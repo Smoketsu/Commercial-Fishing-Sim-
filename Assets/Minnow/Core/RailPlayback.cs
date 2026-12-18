@@ -1,4 +1,5 @@
 using System;
+using Q=System.Numerics.Quaternion;
 using V=System.Numerics.Vector3;
 
 namespace Minnow
@@ -14,6 +15,14 @@ namespace Minnow
         public V Point { get; private set; }
         public float Age { get; private set; }
         public float Turns=>rotation;
+        public float Slack { get; private set; }
+        public Q Swim { get; private set; }
+        public Disturbance Splash { get; private set; }
+        V impact;
+        float strength,impactTime,verticalSpeed,heading,pull;
+        public float Depth { get; private set; }
+        public float Wake=>previous.Phase==RodPhase.Fighting ?
+            1-RodMotion.Ramp((MathF.Abs(Depth)-.03f)/.31f):0;
         public RodMotion Sample(Rod rod,int rail,int clock,float delta,bool local,bool reel)
         {
             bool restart=!seen || clock<lastClock || clock-lastClock>12;
@@ -27,26 +36,48 @@ namespace Minnow
                 phaseTime=now-(restart ? 1:0);
                 crankSpeed=0;
             }
-            // A live transfer keeps the same point and shaft angle. Only a new observation
-            // can change the remote retrieve rate. Boat motion alone does not wind the reel.
-            if(rod.Owner==0 || rod.Phase!=RodPhase.Fighting) crankSpeed=0;
-            else if(local) crankSpeed=reel ? 1.4f:0;
-            else if(!changed && clock>lastClock)
-            {
-                float rate=V.Distance(Fishery.Flat(rod.Point),Fishery.Flat(previous.Point))/
-                    ((clock-lastClock)*Motor.Dt);
-                crankSpeed=rate>1.14f && (!rod.Surge || rod.Tension>previous.Tension) ? 1.4f:0;
-            }
+            // Winding is distinct from inward motion. A fish may approach the boat
+            // while the angler is letting out line, or stay put while taking up slack.
+            crankSpeed=rod.Owner!=0 && rod.Phase==RodPhase.Fighting &&
+                (local ? reel:rod.Winding!=0) ? 1.4f:0;
             if(clock!=lastClock || now<sample+2*Motor.Dt)
                 rotation=(rotation+Math.Clamp(delta,0,.08f)*crankSpeed)%1;
             Point=changed || !rod.Fishing ? rod.Point:
                 V.Lerp(Point,rod.Point,1-MathF.Exp(-27*delta));
+            float priorAge=Age;
             Age=rod.Phase==RodPhase.Alongside || rod.Phase==RodPhase.Broken ?
                 now-phaseTime:RodMotion.Age(rod,rail)+(now-sample);
+            float mix=changed ? 1:1-MathF.Exp(-18*delta);
+            Slack+=(rod.Slack-Slack)*mix;
+            pull+=(rod.Pull-pull)*mix;
+            Depth+=(rod.Depth-Depth)*mix;
+            if(changed) verticalSpeed=0;
+            else if(clock>lastClock)
+                verticalSpeed=(rod.Depth-previous.Depth)/((clock-lastClock)*Motor.Dt);
+            float diff=(rod.Heading-heading+540)%360-180;
+            heading=changed ? rod.Heading:(heading+diff*mix+360)%360;
+            var swim=Q.CreateFromYawPitchRoll(heading*.0174533f,
+                Math.Clamp(verticalSpeed*.22f,-.6f,.6f),
+                Math.Clamp(-diff*.006f,-.55f,.55f));
+            Swim=changed ? swim:Q.Slerp(Swim,swim,mix);
+
+            bool entry=rod.Phase==RodPhase.Fighting && !changed &&
+                ((previous.Depth>0 && rod.Depth<=0) || (previous.Depth<=0 && rod.Depth>0));
+            bool cast=rod.Phase==RodPhase.Waiting && Age>=RodMotion.Impact &&
+                (changed ? Age<RodMotion.Impact+.08f:priorAge<RodMotion.Impact);
+            if(restart || !rod.Fishing || (changed && rod.Phase==RodPhase.Waiting)) strength=0;
+            if(cast || entry || (changed && rod.Phase==RodPhase.Dip && Age<.09f) ||
+                (changed && rod.Phase==RodPhase.Fighting && Age<.09f))
+            {
+                impact=rod.Point+V.UnitY*rod.Depth;
+                impactTime=cast ? now-(Age-RodMotion.Impact):now;
+                strength=cast ? .7f:entry ? (rod.Surge ? 1.24f:1):.5f;
+            }
+            Splash=new Disturbance(impact,now-impactTime,strength);
             previous=rod;
             lastClock=clock;
             seen=true;
-            return new RodMotion(rod.Phase,Age,now,rod.Tension,rotation,rod.Surge);
+            return new RodMotion(rod.Phase,Age,now,rod.Tension,rotation,rod.Surge,pull,Slack);
         }
     }
 }

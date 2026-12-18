@@ -56,7 +56,8 @@ namespace Minnow
         {
             var r=latest.Fishing.At(latest.Fishing.Owned(Me));
             if(r.Phase!=RodPhase.Fighting || Time.unscaledTime<nextClick) return;
-            if(!r.Surge && r.Tension<.72f && (Mouse.current==null || !Mouse.current.leftButton.isPressed)) return;
+            bool winding=Mouse.current!=null && Mouse.current.leftButton.isPressed && !Mouse.current.rightButton.isPressed;
+            if(!winding && (r.Slack>.08f || (!r.Surge && r.Tension<.72f))) return;
             if(!reelAudio)
             {
                 reelAudio=eyes.gameObject.AddComponent<AudioSource>();
@@ -68,7 +69,7 @@ namespace Minnow
                 click.SetData(pulse,0);
             }
             reelAudio.pitch=.82f+r.Tension*.6f;
-            reelAudio.PlayOneShot(click);
+            reelAudio.PlayOneShot(click,r.Slack>.08f ? .42f:1);
             nextClick=Time.unscaledTime+Mathf.Lerp(.19f,.048f,r.Tension);
         }
 
@@ -95,8 +96,9 @@ namespace Minnow
             if(stats && !menu && n>=0)
             {
                 var trace=fish.At(n);
-                GUI.Box(new Rect(16,210,395,26),
-                    $"Rail {n+1}    Hook {trace.Fish}    {trace.Phase}    Rev {trace.Revision}    Box rev {h.Revision}");
+                GUI.Box(new Rect(16,210,395,46),
+                    $"Rail {n+1}    Hook {trace.Fish}    {trace.Phase}    Rev {trace.Revision}    Box rev {h.Revision}\n"+
+                    $"Depth {trace.Depth:F2} m     Slack {trace.Slack:F2} m     Pull {trace.Pull:+0.00;-0.00;0}");
             }
             if(h.Carrier==Me) return Fishery.AtPad(self.Pos,h.Slots) ?
                 $"R  Latch box on pad {h.Slots+1}" : $"Carry to marked pad {h.Slots+1}     G  Return to ice station";
@@ -125,7 +127,9 @@ namespace Minnow
             {
                 var old=GUI.color;
                 float x=width/2-160,y=height-132;
-                GUI.Box(new Rect(x-6,y-2,332,55),$"TENSION   {r.Tension:P0}      {r.Payout:F1} m"+(r.Surge ? "     ▲ SURGE" : ""));
+                string cue=r.Slack>.08f ? $"SLACK  {r.Slack:F1} m":
+                    r.Pull<-.23f ? "◀ LEFT":r.Pull>.23f ? "RIGHT ▶":"STEADY";
+                GUI.Box(new Rect(x-6,y-2,332,55),$"{(r.Surge ? "SURGE":"LOAD")}  {r.Tension:P0}     {r.Payout:F1} m     {cue}");
                 GUI.color=r.Tension>.72f ? new Color(1,.35f,.18f) : new Color(.23f,.89f,.78f);
                 for(int i=0;i<32*r.Tension;i++) GUI.DrawTexture(new Rect(x+10*i,y+26,8,15),Texture2D.whiteTexture);
                 GUI.color=old;
@@ -135,7 +139,13 @@ namespace Minnow
             {
                 case RodPhase.Waiting:return "Watch the float     X  Recover line";
                 case RodPhase.Dip:return "▼  BITE     LMB  Strike now";
-                case RodPhase.Fighting:return r.Surge || r.Tension>.72f ? "Release LMB    Hold RMB to ease" : "Hold LMB to reel     G  Park rod";
+                case RodPhase.Fighting:
+                    if(r.Surge && r.Slack>.08f) return "Let the fish run    Release both buttons";
+                    if(r.Surge || r.Tension>.72f) return "Release LMB    Hold RMB to ease";
+                    if(r.Slack>.08f) return "LMB  Take up slack";
+                    if(Mathf.Abs(r.Pull)>.23f) return r.Pull<0 ?
+                        "Follow left    LMB  Reel" : "Follow right    LMB  Reel";
+                    return "Hold LMB to reel     G  Park rod";
                 case RodPhase.Alongside:return h.Slots==6 ? "Hold full     X  Release fish" : h.Room ? "LMB  Lift mackerel into shared tub" :
                     "G  Park this catch and stow the box     X  Release fish";
             }

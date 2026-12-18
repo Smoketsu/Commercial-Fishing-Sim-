@@ -42,9 +42,19 @@ namespace Minnow.Editor
                     float z=k==0 ? RodMotion.Fore:RodMotion.Section;
                     parent=r.blank[k]=kit.Copy("Blank"+k,parent,Vector3.forward*z);
                 }
-                r.trace=Box(t,"Fishing line","D5EAAF",0,0,0,.0048f,.0048f,1);
+                r.trace=Root(t,"Fishing line",Vector3.zero).gameObject.AddComponent<LineRenderer>();
+                r.trace.sharedMaterial=Paint("D5EAAF");
+                r.trace.useWorldSpace=true;
+                r.trace.positionCount=LineArc.Steps+1;
+                r.trace.startWidth=.0048f;
+                r.trace.endWidth=.0075f;
+                r.trace.numCornerVertices=2;
+                r.trace.generateLightingData=true;
+                r.trace.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 r.bob=kit.Copy("Float",t);
                 r.foam=kit.Copy("Foam",t);
+                r.wash=kit.Copy("Foam",t);
+                r.wake=kit.Copy("Foam",t);
                 r.spray=kit.Copy("Spray",t);
                 r.fish=kit.Fish(t,Vector3.zero,out r.rear,out r.fork);
                 v.lids[i]=Box(t,"Latched box "+(i+1),"12716C",0,0,0,.58f,.018f,.58f);

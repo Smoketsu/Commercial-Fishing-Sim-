@@ -55,7 +55,7 @@ namespace Minnow
             Check(view.Age>begin,"pose stepped at packet rate");
             for(int k=0;k<20;k++) view.Sample(r,0,500,.008f,true,true);
             Check(view.Age<=begin+.0401f,"pose outran a stalled connection");
-            r.Give(5);
+            r.Give(5);r.Winding=1;
             r.Timer+=2;r.Point.X-=.058f;r.Tension+=.02f;
             view.Sample(r,0,502,.04f,false,false);
             Check(view.Turns>first && view.Age>2.9f && view.Point.X<9,"pass lost retrieve");

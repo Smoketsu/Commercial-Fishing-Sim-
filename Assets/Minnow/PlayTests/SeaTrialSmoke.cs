@@ -28,7 +28,7 @@ namespace Minnow
             sample.Fishing.A.Tension=.73f;
             Draw();
             Assert.That(gear.fish.gameObject.activeSelf && !gear.bob.gameObject.activeSelf,Is.True);
-            Vector3 mouth=gear.trace.TransformPoint(Vector3.forward*.5f);
+            Vector3 mouth=gear.trace.GetPosition(LineArc.Steps);
             Assert.That(Vector3.Distance(gear.fish.position,mouth),Is.LessThan(.001f));
             sample.Fishing.A.Owner=0;
             Draw();
@@ -71,6 +71,10 @@ namespace Minnow
                 Assert.That(rod.spool.parent,Is.EqualTo(rod.grip));
                 Assert.That(rod.rear.parent,Is.EqualTo(rod.fish));
                 Assert.That(rod.fork.parent,Is.EqualTo(rod.rear));
+                Assert.That(rod.trace.positionCount,Is.EqualTo(LineArc.Steps+1));
+                Assert.That(rod.trace.useWorldSpace,Is.True);
+                Assert.That(rod.wash,Is.Not.Null);
+                Assert.That(rod.wake,Is.Not.Null);
                 Assert.That(rod.foam,Is.Not.Null);
                 Assert.That(rod.spray,Is.Not.Null);
                 Assert.That(rod.bob,Is.Not.Null);
@@ -129,7 +133,7 @@ namespace Minnow
             Assert.That(v.hull.GetComponentsInChildren<Collider>(true),Is.Empty,
                 "The presentation hull must not push crew or affect buoyancy.");
             Assert.That(trial.vessel.GetComponents<BoxCollider>().Length,Is.EqualTo(1+Deck.Blocks.Length));
-            Assert.That((int)trial.net.NetworkConfig.ProtocolVersion,Is.EqualTo(7));
+            Assert.That((int)trial.net.NetworkConfig.ProtocolVersion,Is.EqualTo(8));
             trial.HostTrial();
             yield return new WaitForSecondsRealtime(4);
             Assert.That(trial.net.IsHost,Is.True);

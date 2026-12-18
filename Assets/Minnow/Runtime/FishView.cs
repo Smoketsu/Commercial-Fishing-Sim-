@@ -8,7 +8,8 @@ namespace Minnow
         [System.Serializable]
         public class Rig
         {
-            public Transform grip,spool,crank,trace,bob,fish,rear,fork,foam,spray;
+            public Transform grip,spool,crank,bob,fish,rear,fork,foam,wash,spray,wake;
+            public LineRenderer trace;
             [System.NonSerialized] public RailPlayback playback;
             public Transform[] blank=new Transform[RodMotion.Sections];
         }
@@ -19,16 +20,6 @@ namespace Minnow
         public Transform hands,right,left,rightSleeve,leftSleeve;
         int epoch;
         public void Hide()=>gameObject.SetActive(false);
-
-        static void Segment(Transform t,Vector3 a,Vector3 b)
-        {
-            var v=b-a;
-            if(v.sqrMagnitude<.000001f) {t.gameObject.SetActive(false);return;}
-            t.gameObject.SetActive(true);
-            t.SetPositionAndRotation((a+b)/2,Quaternion.LookRotation(v));
-            var scale=t.localScale;
-            scale.z=v.magnitude;t.localScale=scale;
-        }
 
         public void Draw(Snapshot world,Sailor self,ShipView view,Ocean ocean,Camera eyes,bool winding)
         {
@@ -69,7 +60,7 @@ namespace Minnow
             }
             for(int i=0;i<6;i++)
             {
-                DrawRod(i,world,self.Id,view,eyes,winding);
+                DrawRod(i,world,self.Id,view,eyes,winding,ocean);
                 bool stored=i<h.Slots;
                 lids[i].gameObject.SetActive(stored);
                 if(stored)
@@ -94,7 +85,7 @@ namespace Minnow
             for(int k=0;k<4;k++) batch[k].gameObject.SetActive(k<h.Count && h.Stage!=Pack.Closed);
         }
 
-        void DrawRod(int i,Snapshot world,ulong me,ShipView view,Camera eyes,bool winding)
+        void DrawRod(int i,Snapshot world,ulong me,ShipView view,Camera eyes,bool winding,Ocean ocean)
         {
             var rig=rods[i];
             var r=world.Fishing.At(i);
@@ -145,13 +136,6 @@ namespace Minnow
             rig.trace.gameObject.SetActive(r.Fishing);
             rig.bob.gameObject.SetActive(r.Fishing && r.Fish==0);
             rig.fish.gameObject.SetActive(r.Fish!=0);
-            float splash=r.Phase switch
-            {
-                RodPhase.Waiting=>age-RodMotion.Impact,
-                RodPhase.Dip=>age,
-                RodPhase.Fighting=>age%.78f,
-                _=>-1
-            };
             var water=rig.playback.Point.U();
             var last=rig.blank.Length-1;
             var tip=rig.blank[last].TransformPoint(RodMotion.Eye(last).U());
@@ -159,14 +143,11 @@ namespace Minnow
             if(r.Fish!=0)
             {
                 float lift=r.Phase==RodPhase.Alongside ? RodMotion.Ramp(age/.48f):0;
-                point+=grip.right*pose.Side+Vector3.up*(.04f+.21f*pose.Surface);
+                // Point is the mouth position, including depth, in the host observation.
                 var target=local ? eye.TransformPoint(new Vector3(-.205f+.04f*pose.Whip,.19f,1.04f)):
                     tip-Vector3.up*.72f;
                 point=Vector3.Lerp(point,target,lift);
-                var up=local ? eye.up:hull.up;
-                var facing=tip-point;
-                var twist=Quaternion.AngleAxis(-47-30*pose.Whip,Vector3.forward);
-                var follow=facing.sqrMagnitude>.0001f ? Quaternion.LookRotation(facing,up)*twist:grip.rotation;
+                var follow=rig.playback.Swim.U();
                 var display=(local ? eye.rotation:grip.rotation)*Quaternion.Euler(-70-9*pose.Surface,0,-61-28*pose.Whip);
                 rig.fish.SetPositionAndRotation(point,Quaternion.Slerp(follow,display,lift));
                 rig.rear.localRotation=pose.Rear.U();
@@ -179,10 +160,12 @@ namespace Minnow
                 point=Vector3.Lerp(tip-Vector3.up*.28f,point,f)+Vector3.up*(2.1f*Mathf.Sin(f*Mathf.PI));
                 rig.bob.SetPositionAndRotation(point,Quaternion.Euler(0,0,8*Mathf.Sin(time*9)));
             }
-            if(r.Fishing) Segment(rig.trace,tip,point);
-            water.x=point.x;
-            water.z=point.z;
-            Disturb(rig,water,splash,time);
+            if(r.Fishing)
+            {
+                var arc=new LineArc(tip.N(),point.N(),rig.playback.Slack);
+                for(int k=0;k<=LineArc.Steps;k++) rig.trace.SetPosition(k,arc.At(k).U());
+            }
+            Disturb(rig,water,time,ocean);
         }
 
         static void Sleeve(Transform sleeve,Transform hand,Transform eye,int side)
@@ -193,21 +176,29 @@ namespace Minnow
             sleeve.SetPositionAndRotation(wrist,Quaternion.LookRotation(elbow-wrist,eye.up));
         }
 
-        // Both meshes share the sampled hook height. No additional water queries or particles.
-        static void Disturb(Rig rig,Vector3 water,float age,float time)
+        static void Disturb(Rig rig,Vector3 mouth,float time,Ocean ocean)
         {
-            bool active=age>.001f && age<.62f;
-            rig.foam.gameObject.SetActive(active);
-            rig.spray.gameObject.SetActive(active);
-            if(!active) return;
-            float u=age/.63f;
-            float fade=1-RodMotion.Ramp((u-.65f)/.35f);
-            var centre=water+Vector3.up*.05f;
+            var burst=rig.playback.Splash;
+            Vector3 centre=burst.Centre.U();
+            // One decorative water projection for a live burst, never per droplet.
+            if(burst.Foam.X>0 || burst.Wash.X>0)
+                centre.y=ocean.DisplayHeight(burst.Centre)+.035f;
             var turn=Quaternion.Euler(0,-time*31,0);
-            rig.foam.SetPositionAndRotation(centre,turn);
-            rig.spray.SetPositionAndRotation(centre,turn);
-            rig.foam.localScale=new Vector3(.12f+u,.48f,.12f+u)*fade;
-            rig.spray.localScale=new Vector3(.12f+u,Mathf.Sin(u*Mathf.PI),.12f+u)*fade;
+            Effect(rig.foam,centre,turn,burst.Foam.U());
+            Effect(rig.wash,centre,turn*Quaternion.Euler(0,80,0),burst.Wash.U());
+            Effect(rig.spray,centre,turn,burst.Spray.U());
+            Vector3 surface=mouth+Vector3.up*(rig.playback.Depth+.035f);
+            Effect(rig.wake,surface,Quaternion.Euler(0,rig.fish.eulerAngles.y,0),
+                new Vector3(.23f,.48f,.41f)*rig.playback.Wake);
+        }
+
+        static void Effect(Transform t,Vector3 position,Quaternion rotation,Vector3 scale)
+        {
+            bool show=scale.sqrMagnitude>.0001f;
+            t.gameObject.SetActive(show);
+            if(!show) return;
+            t.SetPositionAndRotation(position,rotation);
+            t.localScale=scale;
         }
     }
 }
