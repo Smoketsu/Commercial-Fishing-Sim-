@@ -29,7 +29,7 @@ namespace Minnow
             public void Hook()
             {
                 Check(Ask(0,FishAction.Take) && Ask(0,FishAction.Cast),"Take/cast");
-                Wait(150);
+                Wait(w.Fishing.A.Timer);
                 Check(Ask(0,FishAction.Strike) && w.Fishing.A.Fish>0,"Hook failed");
             }
             public void Reel(int i)
@@ -161,7 +161,7 @@ namespace Minnow
             Check(t.Ask(0,FishAction.Cast),"Retry");t.Wait(316);
             Check(w.Fishing.A.Phase==RodPhase.Missed,"Dip expired");
             Check(t.Ask(0,FishAction.Bait) && t.Ask(0,FishAction.Cast),"Bait");
-            t.Wait(95);Check(t.Ask(0,FishAction.Strike),"Strike");
+            t.Wait(w.Fishing.A.Timer);Check(t.Ask(0,FishAction.Strike),"Strike");
             t.keys[0].Keys=Buttons.Reel;t.Wait(240);
             Check(w.Fishing.A.Phase==RodPhase.Broken && w.Fishing.A.Fish==0 && w.Fishing.Hold.Total==0,"Line break");
             Check(t.Ask(0,FishAction.Cast),"Free tackle");

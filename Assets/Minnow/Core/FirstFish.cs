@@ -18,7 +18,23 @@ namespace Minnow
         public ushort Timer,SlackMm;
         public short DepthMm; // Negative when the mouth breaks the surface.
         public sbyte CrossPull;
-        public byte SwimYaw,Winding;
+        public byte SwimYaw;
+        // One byte shared by the presentation flags and the committed bite plan.
+        byte signals;
+        public byte Winding { get=>(byte)(signals&1); set=>signals=(byte)((signals&~1)|(value&1)); }
+        public Approach Style { get=>(Approach)((signals>>1)&3); set=>signals=(byte)((signals&~6)|((int)value<<1)); }
+        public int Source { get=>((signals>>3)&3)-1; set=>signals=(byte)((signals&~24)|((value+1)<<3)); }
+        public bool Forgiving { get=>(signals&32)!=0; set=>signals=(byte)(value ? signals|32:signals&~32); }
+        public bool Wary { get=>(signals&64)!=0; set=>signals=(byte)(value ? signals|64:signals&~64); }
+        public int WaitTicks(int rail)
+        {
+            int baseWait=Bait==0 ? 150:95;
+            int extra=Forgiving ? -(Bait==0 ? 11:5)*(int)Style:(Bait==0 ? 24:19)*(int)Style;
+            return baseWait+rail*4+extra+(Wary ? 38:0);
+        }
+        public int BiteTicks=>Forgiving ? (Bait==0 ? 165:120):
+            (Bait==0 ? 124:80)+(Style==Approach.Circle ? 18:Style==Approach.DoubleTap ? 9:0);
+        public float LeaderLength=>Bait==0 ? .39f:.25f;
         public float Slack=>SlackMm*.001f;
         public float Depth=>DepthMm*.001f;
         public float Pull=>CrossPull/127f;
@@ -71,10 +87,11 @@ namespace Minnow
     }
 
     // Unmanaged layout is shared with the unreliable world snapshot. No per-fish GameObjects on the wire.
-    public struct Fishery
+    public partial struct Fishery
     {
         public Rod A,B,C,D,E,F;
         public CatchHold Hold;
+        public Shoal Port,Starboard,Outer;
         public Rod At(int n)=>n switch {0=>A,1=>B,2=>C,3=>D,4=>E,5=>F,_=>default};
         public int Owned(ulong id)
         {
@@ -98,12 +115,6 @@ namespace Minnow
             float t=clock*Motor.Dt;
             return new V((index==0 ? -13:13)+1.6f*MathF.Sin(.23f*t),0,
                 (index==2 ? 42:-3)+1.7f*MathF.Cos(.18f*t+index));
-        }
-        public bool OnSchool(V point)
-        {
-            for(int k=0;k<(Hold.FirstLanding==0 ? 2:3);k++)
-                if(V.DistanceSquared(Flat(point),School(k,Hold.Clock))<(k==2 ? 121:49)) return true;
-            return false;
         }
         public static bool Outward(Sailor s,int n)=>Motor.Wish(new Command{Yaw=s.Yaw,Z=1}).X*(n<3 ? -1:1)>.52f;
         public static V CastPoint(Sailor s,int n,Frame f)

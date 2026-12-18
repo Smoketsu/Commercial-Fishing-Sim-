@@ -26,8 +26,8 @@ namespace Minnow
         }
         public static float Age(Rod r,int rail)=>Motor.Dt*(r.Phase switch
         {
-            RodPhase.Waiting=>(r.Bait==0?150:95)+rail*4-r.Timer,
-            RodPhase.Dip=>(r.Bait==0?165:105)-r.Timer,
+            RodPhase.Waiting=>r.WaitTicks(rail)-r.Timer,
+            RodPhase.Dip=>r.BiteTicks-r.Timer,
             _=>r.Timer
         });
         public const float Impact=.94f;
