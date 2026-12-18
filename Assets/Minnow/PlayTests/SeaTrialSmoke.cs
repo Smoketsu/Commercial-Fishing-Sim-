@@ -16,18 +16,33 @@ namespace Minnow
             var fish=v.fish;
             var gear=fish.rods[0];
             sample.Fishing.A=new Rod{Owner=sample.A.Id,Phase=RodPhase.Waiting,
-                Point=new System.Numerics.Vector3(-12,0,-2),Timer=100};
+                Point=new System.Numerics.Vector3(-12,0,-2),Timer=100,Source=0};
             void Draw()=>fish.Draw(sample,sample.A,v,trial.ocean,trial.eyes,false);
             Draw();
             Assert.That(fish.hands.gameObject.activeSelf,Is.True);
             Assert.That(gear.bob.gameObject.activeSelf && gear.foam.gameObject.activeSelf,Is.True);
             Assert.That(Vector3.Distance(gear.grip.position,fish.right.position),Is.LessThan(.001f));
             Assert.That(Vector3.Distance(gear.crank.TransformPoint(RodMotion.Handle.U()),fish.left.position),Is.LessThan(.001f));
+            Assert.That(gear.fish.gameObject.activeSelf && gear.strip.gameObject.activeSelf,Is.True);
+            Assert.That(gear.jig.gameObject.activeSelf,Is.False);
+            Assert.That(Vector3.Distance(gear.strip.position,gear.leader.GetPosition(1)),Is.LessThan(.001f));
+            sample.Fishing.A.Source=-1;
+            Draw();
+            Assert.That(gear.fish.gameObject.activeSelf,Is.False);
+            sample.Fishing.A.Source=0;
+            sample.Fishing.A.Bait=1;
+            sample.Fishing.A.Phase=RodPhase.Dip;
+            sample.Fishing.A.Timer=(ushort)(sample.Fishing.A.BiteTicks-15);
+            Draw();
+            Assert.That(gear.jig.gameObject.activeSelf && !gear.strip.gameObject.activeSelf,Is.True);
+            Assert.That(Vector3.Distance(gear.jig.position,gear.fish.position),Is.LessThan(.001f));
             sample.Fishing.A.Phase=RodPhase.Fighting;
             sample.Fishing.A.Fish=20;
             sample.Fishing.A.Tension=.73f;
             Draw();
             Assert.That(gear.fish.gameObject.activeSelf && !gear.bob.gameObject.activeSelf,Is.True);
+            Assert.That(gear.leader.gameObject.activeSelf || gear.jig.gameObject.activeSelf ||
+                gear.strip.gameObject.activeSelf,Is.False);
             Vector3 mouth=gear.trace.GetPosition(LineArc.Steps);
             Assert.That(Vector3.Distance(gear.fish.position,mouth),Is.LessThan(.001f));
             sample.Fishing.A.Owner=0;
@@ -51,6 +66,25 @@ namespace Minnow
             var v=trial.view;
             Assert.That(v.fish,Is.Not.Null,"Regenerate Sea Trial for First Fish.");
             Assert.That(v.fish.rods.Length,Is.EqualTo(6));
+            Assert.That(v.fish.groups.Length,Is.EqualTo(3));
+            for(int i=0;i<3;i++)
+            {
+                var group=v.fish.groups[i];
+                Assert.That(group.members.Length,Is.EqualTo(new Shoal().Count(i)));
+                Assert.That(group.leaders.Length,Is.EqualTo(FeedingMotion.Leaders));
+                foreach(var bird in group.leaders)
+                {
+                    Assert.That(bird.left.parent,Is.EqualTo(bird.gull));
+                    Assert.That(bird.right.parent,Is.EqualTo(bird.gull));
+                }
+                foreach(var swimmer in group.members)
+                {
+                    Assert.That(swimmer.body.parent,Is.EqualTo(v.fish.schools[i]));
+                    Assert.That(swimmer.fin.parent,Is.EqualTo(swimmer.rear));
+                    Assert.That(swimmer.body.GetComponent<MeshFilter>().sharedMesh,
+                        Is.EqualTo(v.fish.rods[0].fish.GetComponent<MeshFilter>().sharedMesh));
+                }
+            }
             foreach(var rod in v.fish.rods)
             {
                 Assert.That(rod.grip,Is.Not.Null);
@@ -71,6 +105,8 @@ namespace Minnow
                 Assert.That(rod.spool.parent,Is.EqualTo(rod.grip));
                 Assert.That(rod.rear.parent,Is.EqualTo(rod.fish));
                 Assert.That(rod.fork.parent,Is.EqualTo(rod.rear));
+                Assert.That(rod.leader.positionCount,Is.EqualTo(2));
+                Assert.That(rod.leader,Is.Not.EqualTo(rod.trace));
                 Assert.That(rod.trace.positionCount,Is.EqualTo(LineArc.Steps+1));
                 Assert.That(rod.trace.useWorldSpace,Is.True);
                 Assert.That(rod.wash,Is.Not.Null);
@@ -133,7 +169,7 @@ namespace Minnow
             Assert.That(v.hull.GetComponentsInChildren<Collider>(true),Is.Empty,
                 "The presentation hull must not push crew or affect buoyancy.");
             Assert.That(trial.vessel.GetComponents<BoxCollider>().Length,Is.EqualTo(1+Deck.Blocks.Length));
-            Assert.That((int)trial.net.NetworkConfig.ProtocolVersion,Is.EqualTo(8));
+            Assert.That((int)trial.net.NetworkConfig.ProtocolVersion,Is.EqualTo(9));
             trial.HostTrial();
             yield return new WaitForSecondsRealtime(4);
             Assert.That(trial.net.IsHost,Is.True);

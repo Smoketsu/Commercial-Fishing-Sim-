@@ -88,7 +88,7 @@ namespace Minnow
                     $"Est. ${(h.StoredCents+h.CurrentCents)/100f:F2}    ·    First fish {h.FirstLanding*Motor.Dt:F1}s"));
                 if(h.FirstLanding>0 && h.Slots<6)
                 {
-                    Vector3 to=Fishery.School(2,h.Clock).U()-latest.Hull.Origin.U();
+                    Vector3 to=fish.Centre(2).U()-latest.Hull.Origin.U();
                     GUI.Box(new Rect(width-315,111,299,25),
                         $"Larger school   {to.magnitude:F0} m    {Mathf.Repeat(Mathf.Atan2(to.x,to.z)*Mathf.Rad2Deg,360):000}°");
                 }
@@ -137,7 +137,9 @@ namespace Minnow
             if(r.Challenger!=0) return $"{NameOf(r.Challenger)} wants the rod    R  Pass    Q  Keep    {r.Tug*Motor.Dt:F1}s";
             switch(r.Phase)
             {
-                case RodPhase.Waiting:return "Watch the float     X  Recover line";
+                case RodPhase.Waiting:
+                    if(r.Wary && r.Source>=0) return "School disturbed    Watch for a full dip";
+                    return "Wait for a full dip     X  Recover line";
                 case RodPhase.Dip:return "▼  BITE     LMB  Strike now";
                 case RodPhase.Fighting:
                     if(r.Surge && r.Slack>.08f) return "Let the fish run    Release both buttons";
@@ -152,6 +154,9 @@ namespace Minnow
             if(h.Slots==6) return "Hold full     G  Rack rod";
             string note=r.Phase==RodPhase.Missed ? "Missed!" : r.Phase==RodPhase.Broken ? "Line broke!" :
                 r.Phase==RodPhase.EmptyWater ? "No bites" : "Rod "+(n+1);
+            if(Mathf.Abs(latest.Throttle)>.36f && Fishery.Outward(self,n) &&
+                fish.FeedingAt(Fishery.CastPoint(self,n,latest.Hull))>=0)
+                return "Engine noise scatters the school    LMB  Cast";
             if(!Fishery.Outward(self,n)) return note+"    Face outboard toward the birds     G  Rack";
             return note+"    LMB  Cast     B  Bait ("+(r.Bait==0 ? "Strip":"Flash jig")+")     G  Rack";
         }

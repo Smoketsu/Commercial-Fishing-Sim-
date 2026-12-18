@@ -20,15 +20,23 @@ namespace Minnow.Editor
             for(int i=0;i<3;i++)
             {
                 var school=v.schools[i]=Root(t,"Feeding school "+(i+1),Vector3.zero);
-                for(int b=0;b<3;b++)
+                var group=v.groups[i]=new FishView.Group();
+                int capacity=i==2 ? FeedingMotion.Members:11;
+                group.members=new FishView.Member[capacity];
+                for(int j=0;j<capacity;j++)
                 {
-                    var gull=v.birds[i*3+b]=Root(school,"Gull",Vector3.zero);
-                    foreach(int s in new[]{-1,1})
-                        Box(gull,"Wing",White,s*.216f,0,0,.47f,.041f,.105f).localRotation=Quaternion.Euler(0,0,16*s);
-                    Box(gull,"Breast",White,0,0,0,.104f,.094f,.27f);
+                    var m=group.members[j]=new FishView.Member();
+                    m.body=kit.Fish(school,Vector3.zero,out m.rear,out m.fin);
                 }
-                for(int k=0;k<4;k++)
-                    v.ripples[i*4+k]=Part(school,"Feeding splash",White,Vector3.zero,Vector3.one,PrimitiveType.Sphere);
+                for(int j=0;j<group.leaders.Length;j++)
+                {
+                    var b=group.leaders[j]=new FishView.Leader();
+                    b.gull=kit.Copy("Gull",school);
+                    b.left=kit.Copy("WingL",b.gull);
+                    b.right=kit.Copy("WingR",b.gull);
+                    b.spray=kit.Copy("Spray",school);
+                    b.foam=kit.Copy("Foam",school);
+                }
             }
             for(int i=0;i<6;i++)
             {
@@ -52,6 +60,12 @@ namespace Minnow.Editor
                 r.trace.generateLightingData=true;
                 r.trace.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 r.bob=kit.Copy("Float",t);
+                r.strip=kit.Copy("Strip",t);
+                r.jig=kit.Copy("Jig",t);
+                r.leader=Object.Instantiate(r.trace,t,false);
+                r.leader.name="Bait leader";
+                r.leader.positionCount=2;
+                r.leader.startWidth=r.leader.endWidth=.0025f;
                 r.foam=kit.Copy("Foam",t);
                 r.wash=kit.Copy("Foam",t);
                 r.wake=kit.Copy("Foam",t);

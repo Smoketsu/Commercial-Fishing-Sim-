@@ -10,7 +10,8 @@ namespace Minnow
             SixRails,TwoCrewCircuit,AccessRules,ForepeakRecovery,
             TransferLiveFish,RecoverFishingGear,BiteAndBreak,SixRodsOneTub,IceAndStow,FirstFishCircuit,BoatPull,
             TackleKinematics,CastTimeline,PassInMotion,
-            DiveAndBreach,SlackAndTransfer,SidePressure,BowLength,ContactEffects,FightOnSwell};
+            DiveAndBreach,SlackAndTransfer,SidePressure,BowLength,ContactEffects,FightOnSwell,
+            QuietApproach,BaitPlans,FalseTap,SchoolPressure,FeedingCues};
         sealed class Sea : ISea { public float Height(V p) => 0; }
         static readonly ISea sea=new Sea();
         static void Check(bool ok,string message) {if (!ok) throw new Exception(message);}

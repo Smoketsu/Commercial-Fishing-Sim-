@@ -3,18 +3,19 @@ using UnityEngine;
 namespace Minnow
 {
     // Editor-created, local presentation only. The host owns every hook and box.
-    public sealed class FishView : MonoBehaviour
+    public sealed partial class FishView : MonoBehaviour
     {
         [System.Serializable]
         public class Rig
         {
             public Transform grip,spool,crank,bob,fish,rear,fork,foam,wash,spray,wake;
-            public LineRenderer trace;
+            public Transform strip,jig;
+            public LineRenderer trace,leader;
             [System.NonSerialized] public RailPlayback playback;
             public Transform[] blank=new Transform[RodMotion.Sections];
         }
         public Rig[] rods=new Rig[6];
-        public Transform[] schools=new Transform[3],birds=new Transform[9],ripples=new Transform[12];
+        public Transform[] schools=new Transform[3];
         public Transform[] lids=new Transform[6],batch=new Transform[4];
         public Transform coast,crate,marker,contents,ice;
         public Transform hands,right,left,rightSleeve,leftSleeve;
@@ -33,31 +34,9 @@ namespace Minnow
             hands.gameObject.SetActive(world.Fishing.Owned(self.Id)>=0);
             var state=world.Fishing;
             var h=state.Hold;
-            float time=h.Clock*Motor.Dt;
             // Distant silhouette follows the camera area. Only the schools are world targets.
             coast.position=new Vector3(hull.position.x,0,hull.position.z);
-            for(int i=0;i<3;i++)
-            {
-                bool show=i<2 || h.FirstLanding>0;
-                schools[i].gameObject.SetActive(show);
-                if(!show) continue;
-                var p=Fishery.School(i,h.Clock);
-                schools[i].position=p.U()+Vector3.up*ocean.DisplayHeight(p);
-                for(int b=0;b<3;b++)
-                {
-                    var bird=birds[i*3+b];
-                    float a=time*(.85f+.13f*b)+2.09f*b;
-                    bird.localPosition=new Vector3(2.8f*Mathf.Cos(a),2.4f+.35f*b+.44f*Mathf.Sin(a*2),2.8f*Mathf.Sin(a));
-                    bird.localRotation=Quaternion.Euler(0,-a*Mathf.Rad2Deg,20*Mathf.Sin(a));
-                }
-                for(int j=0;j<4;j++)
-                {
-                    float cycle=Mathf.Repeat(time*1.15f+j*.25f,1);
-                    var r=ripples[i*4+j];
-                    r.localPosition=new Vector3(Mathf.Sin(31*j+i)*1.9f,.06f+.24f*Mathf.Sin(cycle*Mathf.PI),Mathf.Cos(j*12.8f)*2);
-                    r.localScale=new Vector3(.38f*cycle,.09f,.12f);
-                }
-            }
+            DrawSchools(state,ocean,eyes.transform.position);
             for(int i=0;i<6;i++)
             {
                 DrawRod(i,world,self.Id,view,eyes,winding,ocean);
@@ -134,8 +113,12 @@ namespace Minnow
             rig.spool.localRotation=pose.Rotor.U();
             for(int k=0;k<rig.blank.Length;k++) rig.blank[k].localRotation=pose.Joint(k).U();
             rig.trace.gameObject.SetActive(r.Fishing);
-            rig.bob.gameObject.SetActive(r.Fishing && r.Fish==0);
-            rig.fish.gameObject.SetActive(r.Fish!=0);
+            bool baited=r.Phase==RodPhase.Waiting || r.Phase==RodPhase.Dip;
+            rig.bob.gameObject.SetActive(baited);
+            rig.leader.gameObject.SetActive(baited);
+            rig.strip.gameObject.SetActive(baited && r.Bait==0);
+            rig.jig.gameObject.SetActive(baited && r.Bait!=0);
+            if(!baited) rig.fish.gameObject.SetActive(r.Fish!=0);
             var water=rig.playback.Point.U();
             var last=rig.blank.Length-1;
             var tip=rig.blank[last].TransformPoint(RodMotion.Eye(last).U());
@@ -153,12 +136,25 @@ namespace Minnow
                 rig.rear.localRotation=pose.Rear.U();
                 rig.fork.localRotation=pose.Fin.U();
             }
-            else if(r.Fishing)
+            else if(baited)
             {
-                point+=Vector3.up*(r.Phase==RodPhase.Dip ? -.145f+.05f*pose.Surface:.055f);
+                var toward=r.Source<0 ? default:world.Fishing.Centre(r.Source)-r.Point;
+                var bait=new BaitMotion(r,i,age,time,toward);
                 float f=pose.Flight;
-                point=Vector3.Lerp(tip-Vector3.up*.28f,point,f)+Vector3.up*(2.1f*Mathf.Sin(f*Mathf.PI));
-                rig.bob.SetPositionAndRotation(point,Quaternion.Euler(0,0,8*Mathf.Sin(time*9)));
+                point=Vector3.Lerp(tip-Vector3.up*.28f,water+bait.Float.U(),f)+Vector3.up*(2.1f*Mathf.Sin(f*Mathf.PI));
+                rig.bob.SetPositionAndRotation(point,Quaternion.Euler(0,0,bait.Lean*Mathf.Rad2Deg));
+                Vector3 end=point+(bait.Hook-bait.Float).U();
+                rig.leader.SetPosition(0,point);
+                rig.leader.SetPosition(1,end);
+                (r.Bait==0 ? rig.strip:rig.jig).SetPositionAndRotation(end,Quaternion.Euler(
+                    12*Mathf.Sin(time*5),r.Bait==0 ? 0:time*215,-10*bait.Tap));
+                rig.fish.gameObject.SetActive(bait.Visitor);
+                if(bait.Visitor)
+                {
+                    rig.fish.SetPositionAndRotation(water+bait.Fish.Mouth.U(),bait.Fish.Body.U());
+                    rig.rear.localRotation=bait.Fish.Rear.U();
+                    rig.fork.localRotation=bait.Fish.Fin.U();
+                }
             }
             if(r.Fishing)
             {

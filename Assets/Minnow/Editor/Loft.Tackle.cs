@@ -26,6 +26,7 @@ namespace Minnow.Editor
             g.DeckGloves();
             g.Mackerel();
             g.FloatAndSpray();
+            g.FeedingKit();
         });
 
         void RodHardware()
