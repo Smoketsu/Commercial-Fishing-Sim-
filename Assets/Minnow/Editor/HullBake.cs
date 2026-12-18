@@ -98,7 +98,7 @@ namespace Minnow.Editor
             return material;
         }
 
-        static Transform Bake(string name,Loft.Group part,Transform parent,Dictionary<string,Material> finishes)
+        internal static Transform Bake(string name,Loft.Group part,Transform parent,Dictionary<string,Material> finishes)
         {
             var root=new GameObject(name);
             root.transform.SetParent(parent,false);

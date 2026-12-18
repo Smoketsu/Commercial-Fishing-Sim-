@@ -8,6 +8,37 @@ namespace Minnow
 {
     public sealed class SeaTrialSmoke
     {
+        // Render copied observations synchronously without sending input to the host.
+        static void InspectCast(SeaTrial trial)
+        {
+            var sample=trial.Latest;
+            var v=trial.view;
+            var fish=v.fish;
+            var gear=fish.rods[0];
+            sample.Fishing.A=new Rod{Owner=sample.A.Id,Phase=RodPhase.Waiting,
+                Point=new System.Numerics.Vector3(-12,0,-2),Timer=100};
+            void Draw()=>fish.Draw(sample,sample.A,v,trial.ocean,trial.eyes,false);
+            Draw();
+            Assert.That(fish.hands.gameObject.activeSelf,Is.True);
+            Assert.That(gear.bob.gameObject.activeSelf && gear.foam.gameObject.activeSelf,Is.True);
+            Assert.That(Vector3.Distance(gear.grip.position,fish.right.position),Is.LessThan(.001f));
+            Assert.That(Vector3.Distance(gear.crank.TransformPoint(RodMotion.Handle.U()),fish.left.position),Is.LessThan(.001f));
+            sample.Fishing.A.Phase=RodPhase.Fighting;
+            sample.Fishing.A.Fish=20;
+            sample.Fishing.A.Tension=.73f;
+            Draw();
+            Assert.That(gear.fish.gameObject.activeSelf && !gear.bob.gameObject.activeSelf,Is.True);
+            Vector3 mouth=gear.trace.TransformPoint(Vector3.forward*.5f);
+            Assert.That(Vector3.Distance(gear.fish.position,mouth),Is.LessThan(.001f));
+            sample.Fishing.A.Owner=0;
+            Draw();
+            Assert.That(fish.hands.gameObject.activeSelf,Is.False);
+            Assert.That(gear.trace.gameObject.activeSelf,Is.True);
+            fish.Hide();
+            fish.Draw(trial.Latest,trial.Latest.A,v,trial.ocean,trial.eyes,false);
+            Assert.That(gear.fish.gameObject.activeSelf || gear.trace.gameObject.activeSelf,Is.False);
+        }
+
         [UnityTest]
         public IEnumerator SpawnFloatRecoverAndRestart()
         {
@@ -23,10 +54,30 @@ namespace Minnow
             foreach(var rod in v.fish.rods)
             {
                 Assert.That(rod.grip,Is.Not.Null);
-                Assert.That(rod.blank.Length,Is.EqualTo(5));
+                Assert.That(rod.blank.Length,Is.EqualTo(RodMotion.Sections));
+                Transform parent=rod.grip;
+                foreach(var joint in rod.blank)
+                {
+                    Assert.That(joint.parent,Is.EqualTo(parent));
+                    Assert.That(joint.GetComponent<MeshFilter>().sharedMesh.subMeshCount,Is.EqualTo(1));
+                    parent=joint;
+                }
+                Assert.That(rod.grip.GetComponent<MeshFilter>().sharedMesh,
+                    Is.EqualTo(v.fish.rods[0].grip.GetComponent<MeshFilter>().sharedMesh));
+                var gear=rod.grip.GetComponent<MeshRenderer>().sharedMaterial;
+                Assert.That(gear.GetTexture("_BaseColorMap").width,Is.EqualTo(32));
+                Assert.That(gear.GetTexture("_MaskMap").width,Is.EqualTo(32));
+                Assert.That(rod.crank.parent,Is.EqualTo(rod.grip));
+                Assert.That(rod.spool.parent,Is.EqualTo(rod.grip));
+                Assert.That(rod.rear.parent,Is.EqualTo(rod.fish));
+                Assert.That(rod.fork.parent,Is.EqualTo(rod.rear));
+                Assert.That(rod.foam,Is.Not.Null);
+                Assert.That(rod.spray,Is.Not.Null);
                 Assert.That(rod.bob,Is.Not.Null);
                 Assert.That(rod.fish,Is.Not.Null);
             }
+            Assert.That(v.fish.left.parent,Is.EqualTo(v.fish.hands));
+            Assert.That(v.fish.right.parent,Is.EqualTo(v.fish.hands));
             Assert.That(v.fish.GetComponentsInChildren<Collider>(true),Is.Empty);
             foreach(var fitting in new[]{v.tote,v.ring,v.hatch,v.iceLid,v.wheel,v.lever,
                 v.speedNeedle,v.rudderNeedle,v.engineNeedle})
@@ -87,6 +138,8 @@ namespace Minnow
             Assert.That(v.fish.gameObject.activeInHierarchy,Is.True);
             Assert.That(v.fish.schools[0].gameObject.activeInHierarchy,Is.True);
             Assert.That(v.fish.schools[2].gameObject.activeInHierarchy,Is.False);
+            Assert.That(v.fish.hands.gameObject.activeSelf,Is.False);
+            InspectCast(trial);
             Assert.That(trial.Latest.A.Mode,Is.EqualTo(Mode.Deck));
             Assert.That(trial.Latest.Box.Mode,Is.EqualTo(ToteMode.Deck));
             Assert.That(trial.Latest.Box.Owner,Is.EqualTo(0UL));
