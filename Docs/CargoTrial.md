@@ -1,11 +1,11 @@
 # 0.4 · Shared cargo tote
 
-This branch starts the physical interaction milestone with one turquoise tote on the starboard working deck. It is based on foundation commit `5eb299f`. Keep any newer Unity fixes when integrating. The crew grab, escape, shove, knockdown and recovery actions are still outstanding.
+This branch starts the physical interaction milestone with one turquoise tote on the starboard working deck. It is based on foundation commit `5eb299f`. Keep any newer Unity fixes when integrating. This branch also includes [crew interactions](CrewTrial.md).
 
 ## Unity agent handoff
 
 1. Save current Unity changes in your integration branch. Compare the changes since `5eb299f` with this branch. Merge source changes into a test branch or port the changed C# files into the template project. Preserve your local package, water, physics and connection fixes. The installer is for fresh projects.
-2. Regenerate via **Minnow → 1 Generate and open Sea Trial** in a clean copy. Preserve any manual scene edits first. The ShipView now references Cargo tote 01 and the generated HUD reads Cargo Trial 0.4. If keeping a hand-edited scene, copy the generated tote and wire ShipView.tote. Host and guests require the same protocol 4 build. Rebuild and share one Windows player folder.
+2. Regenerate via **Minnow → 1 Generate and open Sea Trial** in a clean copy. Preserve any manual scene edits first. The ShipView now references Cargo tote 01 and the generated HUD reads Crew Trial 0.4. If keeping a hand-edited scene, copy the generated tote and wire ShipView.tote. Host and guests require the same protocol 5 build. Rebuild and share one Windows player folder.
 3. Run the Edit Mode suite and the updated Play Mode smoke test. The latter checks the generated model, deck placement and refusal of a distant claim in addition to the foundation checks. Check the camera for clipping while turning near rails and crouching. Compare host and guest over the [delayed connection](Testing.md).
 4. Use F3 to record tote state, owner and revision on both screens. Zero owner means free. Compare stable snapshots after network transit. Keep the 0.3 regression results separate.
 

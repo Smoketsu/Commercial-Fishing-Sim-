@@ -1,6 +1,6 @@
 # Commercial Fishing Simulator · Tin Minnow
 
-**0.4 cargo branch** — [Tote controls, verification and Unity integration](Docs/CargoTrial.md). Regenerate the trial scene and use the same protocol 4 build for every player. The foundation notes below describe the 0.3 baseline.
+**0.4 crew branch** — [Crew interactions, solo drills and Unity handoff](Docs/CrewTrial.md) · [Cargo tote](Docs/CargoTrial.md). Regenerate the trial scene and use the same protocol 5 build for every player. Earlier foundation notes describe the 0.3 baseline.
 
 Foundation 0.1–0.3 is an **importable Unity 6.0 LTS HDRP implementation**. This repository contains the game code, installer, generator and tests. Start with a fresh High Definition 3D project. Opening the repository root directly in Unity will skip the template and package setup.
 
@@ -43,7 +43,11 @@ Use the same fresh template. Install the four package IDs and versions from [dep
 | F3 | Toggle frame rate, RTT, acknowledgement, correction and physics readouts |
 | F6, F7 | Send yourself overboard, respawn aboard |
 | 1, 2, 3 on host | Calm, moderate swell, rough storm |
-| F8 on host | Reset hull and crew, clear cargo, line and station claims |
+| Hold E, release E or G | Grab a nearby crew member or assist a fall, then set them down |
+| Space or E while held | Break free |
+| Right click, left click while carrying | Shove with free hands, throw a lifted prank passenger |
+| F8, F9 on host | Reset hull and crew, return only the tote |
+| F10, F11 while hosting alone | Stage a practice partner, start a stern catch drill |
 
 **First rescue.** Leave throttle at zero. Walk aft through the gap between the orange ladder handles, turn around, swim to the ladder and press E. For a team rescue, stand by the orange ring at the starboard stern, take it with E and aim aft. Tilt down for a shorter throw. The swimmer approaches the floating ring and presses E. A deckhand holds left mouse at the rack until the swimmer climbs aboard. F7 recovers a stranded tester. Log each forced reset as a failed trial.
 

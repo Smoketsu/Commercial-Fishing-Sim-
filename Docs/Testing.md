@@ -1,6 +1,6 @@
 # Foundation verification · 18 December 2026
 
-**0.4 cargo branch** — [Tote controls, verification and Unity integration](CargoTrial.md). Regenerate the trial scene and use the same protocol 4 build for every player. The foundation notes below describe the 0.3 baseline.
+**0.4 crew branch** — [Crew interactions, solo drills and Unity handoff](CrewTrial.md) · [Cargo tote](CargoTrial.md). Regenerate the trial scene and use the same protocol 5 build for every player. Earlier foundation notes describe the 0.3 baseline.
 
 ## Executed in the development workspace
 
