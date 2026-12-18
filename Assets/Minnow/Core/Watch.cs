@@ -1,0 +1,208 @@
+using System;
+using V = System.Numerics.Vector3;
+
+namespace Minnow
+{
+    public enum RingMode : byte { Rack, Held, Flying, Floating, Attached, Returning }
+    public enum ActionKey : byte { Use, Throw, Drop, Overboard, Respawn }
+    public struct Ring
+    {
+        public RingMode State;
+        public ulong User;
+        public V Point, Speed;
+    }
+
+    // Authoritative rules. Slots have stable indices for the duration of a connection.
+    public sealed class Watch
+    {
+        public readonly Sailor[] Crew = new Sailor[6];
+        public Ring Line;
+        public ulong Pilot;
+        public int Cargo;
+        public bool Lamp;
+        public float Throttle, Rudder;
+        public int Find(ulong id) => Array.FindIndex(Crew,c=>c.Id==id);
+        public int Join(ulong id)
+        {
+            int i=Find(0);
+            if (id==0 || i<0 || Find(id)>=0) return -1;
+            Crew[i]=new Sailor{Id=id};
+            Crew[i].Board(Deck.Spawn(i));
+            return i;
+        }
+        void Release(ulong id)
+        {
+            if (Pilot==id) {Pilot=0; Rudder=0;}
+            if (Line.User==id) Line=default;
+        }
+        public void Leave(ulong id)
+        {
+            int i=Find(id);
+            if (i<0 || id==0) return;
+            Release(id);
+            Crew[i]=default;
+        }
+        public void Reset()
+        {
+            Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; Lamp=false;
+            for (int i=0;i<6;i++) if (Crew[i].Id!=0) Crew[i].Board(Deck.Spawn(i));
+        }
+        public bool Shift(int side, Frame f)
+        {
+            if (side < -1 || side > 1) return false;
+            foreach (var s in Crew)
+                if (s.Id!=0 && !Deck.CanShift(f.Local(s.World(f)),side)) return false;
+            Cargo=side; return true;
+        }
+
+        public static string Prompt(Sailor s, Frame f, Ring line, int cargo, ulong pilot)
+        {
+            if (s.Mode==Mode.Helm) return "E  Leave helm     C  Camera     W/S  Throttle     A/D  Rudder";
+            if (s.Mode==Mode.Towed) return "On rescue line   /   G  Let go";
+            if (s.Mode==Mode.Climbing) return "Boarding";
+            if (line.State==RingMode.Held && line.User==s.Id) return "LMB  Throw ring     G  Return";
+            if (s.Mode==Mode.Swim && line.State==RingMode.Floating && Reach(s,line))
+                return "E  Catch ring";
+            switch (Deck.Nearby(f.Local(s.World(f)),s.Mode,cargo))
+            {
+                case Fixture.Helm: return pilot==0 ? "E  Take helm" : "Helm occupied";
+                case Fixture.Ring: return line.State==RingMode.Rack ? "E  Take life ring" :
+                    line.State==RingMode.Held ? "Ring in use" : "Hold LMB  Haul line";
+                case Fixture.Ladder: return "E  Climb ladder";
+                case Fixture.Lamp: return "E  Deck light";
+                case Fixture.Ballast: return "E  Shift ballast";
+            }
+            return s.Mode==Mode.Swim ? "Overboard   /   Swim to the orange stern ladder" :
+                s.Braced==1 ? "Braced" : "";
+        }
+
+        static bool Reach(Sailor s,Ring r) => V.Distance(s.Pos+V.UnitY*1.2f,r.Point)<2.2f;
+        public void Act(int i, ActionKey action, Frame f)
+        {
+            if (i<0 || i>=Crew.Length || Crew[i].Id==0) return;
+            ref Sailor s=ref Crew[i];
+            if (action==ActionKey.Respawn || action==ActionKey.Overboard)
+            {
+                Release(s.Id); s.Board(Deck.Spawn(i));
+                if (action==ActionKey.Overboard)
+                {
+                    s.Mode=Mode.Air; s.Pos=f.World(new V(0,.35f,-7.8f));
+                    s.Velocity=f.At(s.Pos);
+                }
+                return;
+            }
+            if (action==ActionKey.Drop)
+            {
+                if (Line.User==s.Id)
+                {
+                    if (s.Mode==Mode.Towed) s.Mode=Mode.Swim;
+                    Line=default;
+                }
+                return;
+            }
+            if (action==ActionKey.Throw && Line.State==RingMode.Held && Line.User==s.Id && s.Mode==Mode.Deck)
+            {
+                float pitch=Math.Clamp(-s.Pitch,-35,45)*.017453293f;
+                V aim=Motor.Wish(new Command{Yaw=s.Yaw,Z=1});
+                Line.Point=f.World(s.Pos+V.UnitY*1.48f);
+                Line.Speed=f.At(Line.Point)+f.Direction(aim*12*MathF.Cos(pitch)+V.UnitY*(3+12*MathF.Sin(pitch)));
+                Line.State=RingMode.Flying; Line.User=0;
+                return;
+            }
+            if (action!=ActionKey.Use) return;
+            if (s.Mode==Mode.Helm) {Release(s.Id); s.Board(Deck.Pilot);return;}
+            if (Line.State==RingMode.Held && Line.User==s.Id) return;
+            if (s.Mode==Mode.Swim && Line.State==RingMode.Floating && Reach(s,Line))
+            {
+                Line.User=s.Id; Line.State=RingMode.Attached;
+                s.Mode=Mode.Towed; s.Velocity=V.Zero; return;
+            }
+            switch (Deck.Nearby(f.Local(s.World(f)),s.Mode,Cargo))
+            {
+                case Fixture.Helm:
+                    if (Pilot!=0) break;
+                    Pilot=s.Id; s.Board(Deck.Pilot); s.Mode=Mode.Helm; break;
+                case Fixture.Ring:
+                    if (Line.State==RingMode.Rack) Line=new Ring{State=RingMode.Held,User=s.Id};
+                    break;
+                case Fixture.Lamp: Lamp=!Lamp; break;
+                case Fixture.Ballast: Shift(Cargo==1 ? -1 : Cargo+1,f); break;
+                case Fixture.Ladder: BeginClimb(ref s); break;
+            }
+        }
+
+        static void BeginClimb(ref Sailor s)
+        {
+            s.Mode=Mode.Climbing; s.Progress=0; s.Velocity=V.Zero; s.Pos=Deck.Ladder-V.UnitY;
+        }
+        public void Tick(Command[] inputs, Frame old, Frame f, ISea sea)
+        {
+            bool pull=false;
+            for (int i=0;i<Crew.Length;i++)
+            {
+                ref Sailor s=ref Crew[i];
+                if (s.Id==0) continue;
+                var input=inputs[i];
+                if (input.Seq>0) s.Ack=input.Seq;
+                if (s.Id==Pilot)
+                {
+                    Throttle=Math.Clamp(Throttle+input.Z*Motor.Dt*.54f,-.55f,1);
+                    Rudder+=.12f*(input.X-Rudder);
+                }
+                Motor.Step(ref s,input,old,f,sea,Cargo);
+                if (s.Mode==Mode.Deck && input.Has(Buttons.Reel) &&
+                    Deck.Nearby(s.Pos,s.Mode,Cargo)==Fixture.Ring) pull=true;
+            }
+            StepRing(f,sea,pull);
+        }
+        void StepRing(Frame f, ISea sea, bool pull)
+        {
+            if (Line.State==RingMode.Rack) return;
+            if (Line.State==RingMode.Held)
+            {
+                int holder=Find(Line.User);
+                if (holder<0 || Crew[holder].Mode!=Mode.Deck) Line=default;
+                return;
+            }
+            V end=f.World(Deck.Ladder);
+            if (Line.State==RingMode.Flying)
+            {
+                Line.Speed.Y-=9.81f*Motor.Dt;
+                Line.Point+=Line.Speed*Motor.Dt;
+                if (Line.Point.Y<=sea.Height(Line.Point))
+                {
+                    if (Deck.Supported(f.Local(Line.Point))) {Line=default;return;}
+                    Line.State=RingMode.Floating;
+                }
+            }
+            bool attached=Line.State==RingMode.Attached;
+            float d=V.Distance(Line.Point,end);
+            if (!attached && (d>32 || pull)) Line.State=RingMode.Returning;
+            if (Line.State==RingMode.Flying) return;
+            if (pull || d>30 || Line.State==RingMode.Returning)
+            {
+                float distance=MathF.Max(5.6f*Motor.Dt,d-30);
+                Line.Point=V.Lerp(Line.Point,end,MathF.Min(1,distance/MathF.Max(.01f,d)));
+            }
+            Line.Point.Y=sea.Height(Line.Point)+.09f;
+            V delta=Line.Point-end; delta.Y=0;
+            if (attached)
+            {
+                int i=Find(Line.User);
+                if (i<0) {Line=default;return;}
+                ref Sailor s=ref Crew[i];
+                if (delta.Length()<1.15f && pull) { BeginClimb(ref s); Line=default; return; }
+                // Route the tether around the nearest side before pulling toward the stern.
+                V local=f.Local(Line.Point);
+                if (local.Z > -5.8f && pull)
+                {
+                    local.X=(local.X<0 ? -1:1)*MathF.Max(MathF.Abs(local.X),2.74f);
+                    local.Z-=.09f;
+                    Line.Point=f.World(local); Line.Point.Y=sea.Height(Line.Point)+.09f;
+                }
+                s.Pos=Motor.OutsideHull(Line.Point-V.UnitY*1.3f,f);
+            }
+            else if (Line.State==RingMode.Returning && delta.Length()<1.1f) Line=default;
+        }
+    }
+}

@@ -1,0 +1,20 @@
+using System;
+using V = System.Numerics.Vector3;
+namespace Minnow
+{
+    public static class Hydro
+    {
+        public const int Points=12;
+        public static V Sample(int i) => new V((i%3-1)*1.78f,-1.48f,(i/3-1.5f)*2.86f);
+        // Per-probe support at rest equals one twelfth of the empty hull weight.
+        public static float Lift(float depth,float verticalSpeed,float emptyMass,float draft,float damping)
+        {
+            if (depth<=0) return 0;
+            float support=9.81f*depth/draft-damping*verticalSpeed*MathF.Min(1,depth/.28f);
+            return Math.Clamp(support,0,34)*emptyMass/Points;
+        }
+        public static V Centre(float dry,float ballast,int side) =>
+            (new V(0,-.85f,0)*dry + Deck.Cargo(side)*ballast)/(dry+ballast);
+        public static float Drag(float speed) => -speed*(.085f+.026f*MathF.Abs(speed));
+    }
+}
