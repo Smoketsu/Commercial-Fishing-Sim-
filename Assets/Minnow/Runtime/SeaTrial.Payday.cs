@@ -99,7 +99,7 @@ namespace Minnow
             if(reserved.TryGetValue(member,out var prior))
             {
                 prior.Id=peer.Key;prior.Ack=0;prior.Revision++;
-                if(prior.Mode!=Mode.Climbing && prior.Local && Deck.Blocked(prior.Pos,prior.Height,sim.Cargo)) prior.Board(Deck.Spawn(slot));
+                if(prior.Mode!=Mode.Ghost && prior.Mode!=Mode.Climbing && prior.Local && Deck.Blocked(prior.Pos,prior.Height,sim.Cargo)) prior.Board(Deck.Spawn(slot));
                 sim.Crew[slot]=prior;reserved.Remove(member);
             }
             publish=true;return true;
@@ -133,7 +133,9 @@ namespace Minnow
             if(before!=after && (after==TripStage.Sailing || after==TripStage.Settlement))
             {
                 reserved.Clear();
-                sim.StartTrip(company.Book.Last.Seed);
+                if(after==TripStage.Sailing) sim.StartTrip(company.Book.Last.Seed);
+                else sim.Reset();
+                ocean.Set(0,1,0);
                 Moor(after==TripStage.Sailing);
                 epoch++;
             }

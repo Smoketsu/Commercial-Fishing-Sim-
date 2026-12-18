@@ -13,7 +13,7 @@ namespace Minnow
             DiveAndBreach,SlackAndTransfer,SidePressure,BowLength,ContactEffects,FightOnSwell,
             QuietApproach,BaitPlans,FalseTap,SchoolPressure,FeedingCues,LooseCatch,PendingBatch,EscapeGate,
             ReceiptMath,BellSafety,ReplayRelief,BuyerTrip,TowAndDeadline,CaptainRelief,FrozenWrite,
-            FloodRates,SquallResponse,PatchRace,ExposureRescue,GhostWatch,WreckLedger};
+            FloodRates,SquallResponse,PatchRace,ExposureRescue,LooseLoad,GhostWatch,WreckLedger};
         sealed class Sea : ISea { public float Height(V p) => 0; }
         static readonly ISea sea=new Sea();
         static void Check(bool ok,string message) {if (!ok) throw new Exception(message);}

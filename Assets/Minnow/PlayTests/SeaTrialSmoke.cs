@@ -185,7 +185,7 @@ namespace Minnow
             Assert.That(v.hull.GetComponentsInChildren<Collider>(true),Is.Empty,
                 "The presentation hull must not push crew or affect buoyancy.");
             Assert.That(trial.vessel.GetComponents<BoxCollider>().Length,Is.EqualTo(1+Deck.Blocks.Length));
-            Assert.That((int)trial.net.NetworkConfig.ProtocolVersion,Is.EqualTo(12));
+            Assert.That((int)trial.net.NetworkConfig.ProtocolVersion,Is.EqualTo(13));
             trial.HostTrial();
             yield return new WaitForSecondsRealtime(4);
             Assert.That(trial.net.IsHost,Is.True);
@@ -260,11 +260,32 @@ namespace Minnow
         }
 
         [UnityTest]
+        public IEnumerator SquallAndFloodDrills()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            trial.HostTrial();
+            yield return new WaitForSecondsRealtime(2);
+            Assert.That(trial.Latest.Risk.Enabled,Is.Zero);
+            Assert.That(trial.Drill(false),Is.True);
+            yield return new WaitForSecondsRealtime(.4f);
+            Assert.That(trial.Latest.Risk.Alert,Is.True);
+            Assert.That(trial.Latest.Weather,Is.EqualTo(1));
+            float mass=trial.vessel.body.mass;
+            Assert.That(trial.Drill(true),Is.True);
+            yield return new WaitForSecondsRealtime(.6f);
+            Assert.That(trial.Latest.Risk.Water.Holes,Is.EqualTo(3));
+            Assert.That(trial.Latest.Risk.Water.Total,Is.Positive);
+            Assert.That(trial.vessel.body.mass,Is.GreaterThan(mass));
+            foreach(var seam in trial.view.seams) Assert.That(seam.gameObject.activeInHierarchy,Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator PaydayWaitsAtPier()
         {
             yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
             var trial=SeaTrial.Active;
-            Assert.That(trial.harbor,Is.Not.Null,"Regenerate Sea Trial for 0.7");
+            Assert.That(trial.harbor,Is.Not.Null,"Regenerate Sea Trial for 0.8");
             trial.HostCompany("qa"+System.Guid.NewGuid().ToString("N").Substring(0,10));
             yield return new WaitForSecondsRealtime(2);
             Assert.That(trial.harbor.gameObject.activeInHierarchy,Is.True);
@@ -277,6 +298,9 @@ namespace Minnow
             Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Pier));
             Assert.That(trial.harbor.GetComponent<BoxCollider>(),Is.Not.Null);
             Assert.That(trial.view.warps.Length,Is.EqualTo(2));
+            Assert.That(trial.view.seams.Length,Is.EqualTo(2));
+            Assert.That(trial.view.bilgeLevel,Is.Not.Null);
+            Assert.That(trial.Drill(true),Is.False,"Company saves reject practice damage");
             Assert.That(trial.Latest.DayClock,Is.LessThan(0));
             Assert.That(trial.Latest.Fishing.Hold.Clock,Is.Zero);
             Assert.That(trial.Practice(false),Is.False);

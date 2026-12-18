@@ -6,7 +6,8 @@ namespace Minnow
         public FishView fish;
         public Transform hull,load,ring,wheel,line,tote;
         public Transform lever,hatch,iceLid,speedNeedle,rudderNeedle,engineNeedle;
-        public Transform[] sailors,warps;
+        public Transform[] sailors,warps,seams,crest;
+        public Transform bilgeLevel;
         public void Mooring(bool tied)
         {
             for(int i=0;i<2;i++)
@@ -153,7 +154,7 @@ namespace Minnow
             for(int i=0;i<sailors.Length;i++)
             {
                 var s=world.At(i); var model=sailors[i];
-                bool visible=s.Id!=0 && (s.Id!=me || showSelf);
+                bool visible=s.Id!=0 && s.Mode!=Mode.Ghost && (s.Id!=me || showSelf);
                 model.gameObject.SetActive(visible);
                 if (!visible) continue;
                 PoseCrew(i,s,world,self);

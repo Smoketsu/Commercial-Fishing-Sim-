@@ -142,9 +142,28 @@ namespace Minnow
             s.Repair=s.Patch=0;
         }
 
+        // Only a fast, approaching deck load can clip ankles. A held item
+        // and a static overlap are harmless. Slow the tote on first contact.
+        void CheckLoad()
+        {
+            if(Box.Mode!=ToteMode.Deck || Box.Velocity.LengthSquared()<4) return;
+            for(int i=0;i<Crew.Length;i++)
+            {
+                ref var s=ref Crew[i];
+                if(s.Id==0 || s.Mode!=Mode.Deck || s.Protected!=0 || s.Braced!=0) continue;
+                var delta=Fishery.Flat(s.Pos-Box.Point);
+                if(delta.LengthSquared()>.53f*.53f || V.Dot(delta,Box.Velocity)<=0) continue;
+                Release(s.Id);
+                s.KnockDown();
+                Box.Velocity*=.25f;
+                return;
+            }
+        }
+
         void StepDanger(Command[] inputs,Frame frame,bool pull)
         {
             if(Risk.Enabled==0 || Risk.End!=Loss.None) return;
+            CheckLoad();
             if(--Risk.Until==0) Impact(frame);
             Risk.Hauling=(byte)(pull && Line.State==RingMode.Attached ? 1:0);
             bool occupied=false;

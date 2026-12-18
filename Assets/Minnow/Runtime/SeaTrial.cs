@@ -35,7 +35,7 @@ namespace Minnow
             Active=this;
             Application.runInBackground=true;
             Time.fixedDeltaTime=Motor.Dt;
-            net.NetworkConfig.ProtocolVersion=12;
+            net.NetworkConfig.ProtocolVersion=13;
             net.NetworkConfig.ConnectionApproval=true;
             net.ConnectionApprovalCallback=Approve;
             net.OnClientDisconnectCallback+=Disconnected;
@@ -48,6 +48,7 @@ namespace Minnow
         {
             if (Active==this) Active=null;
 
+            StopDangerAudio();
             if(click) Destroy(click);
             if(bell) Destroy(bell);
             if (net!=null) net.OnClientDisconnectCallback-=Disconnected;
@@ -130,6 +131,7 @@ namespace Minnow
         void ResetTrial()
         {
             if (!net.IsHost || company!=null) return;
+            if(sim.Risk.Enabled!=0) ocean.Set(0,1,0);
             sim.Leave(PracticeId); sim.Reset(); vessel.ResetAtSea(true); previous=vessel.Pose; epoch++;
         }
         void FixedUpdate()
@@ -163,7 +165,8 @@ namespace Minnow
                 }
                 sim.Tick(commands,previous,pose,ocean);
                 previous=pose;
-                if(company!=null && company.Tick(sim.Fishing))
+                SetFront();
+                if(company!=null && company.Tick(sim.Fishing,sim.Risk.End))
                 {
                     PortTransition(TripStage.Sailing);
                     pose=vessel.Pose;
@@ -172,7 +175,7 @@ namespace Minnow
                 {
                     if(company!=null && company.Book.Tied)
                     {
-                        sim.Throttle=sim.Rudder=0;
+                        sim.Risk.Auto=0;sim.Throttle=sim.Rudder=0;
                         vessel.HoldLines(company.TiePoint);
                     }
                     vessel.Drive(sim,ocean);
@@ -181,7 +184,7 @@ namespace Minnow
             }
             PublishBoard();
             var c=sim.Crew;
-            var snap=new Snapshot{Tick=++tick,Epoch=epoch,Hull=pose,Sea=ocean.SeaState,
+            var snap=new Snapshot{Tick=++tick,Risk=sim.Risk,Epoch=epoch,Hull=pose,Sea=ocean.SeaState,
                 DayClock=company==null ? 0:company.Frozen ? -2:Sailing ? company.Left:-1,
                 Gain=ocean.Gain,Weather=ocean.Weather,OceanTime=ocean.water.simulationTime,
                 Pilot=sim.Pilot,Pranks=(byte)(sim.Pranks ? 1:0),Throttle=sim.Throttle,Rudder=sim.Rudder,Cargo=sim.Cargo,
@@ -203,6 +206,7 @@ namespace Minnow
             if (snap.Tick<=latest.Tick) return;
             if(snap.DayClock>0 && ((latest.DayClock>6000 && snap.DayClock<=6000) ||
                 (latest.DayClock>1500 && snap.DayClock<=1500))) Chime();
+            DangerSounds(snap);
             older=latest; latest=snap; received=Time.unscaledTime;
             if (net.IsServer) return;
             ocean.Set(snap.Sea,snap.Gain,snap.Weather);
@@ -235,6 +239,7 @@ namespace Minnow
             }
             if (local==null || latest.Tick==0)
             {
+                DangerIdle();
                 view.Idle();
                 view.fish.Hide();
                 eyes.transform.position=new Vector3(8,5,-12);
@@ -257,7 +262,9 @@ namespace Minnow
             view.Mooring(board!=null && board.Tied);
             var mouse=UnityEngine.InputSystem.Mouse.current;
             bool winding=!menu && mouse!=null && mouse.leftButton.isPressed && !mouse.rightButton.isPressed;
-            view.fish.Draw(display,self,view,ocean,eyes,winding);
+            RenderDanger(self);
+            if(self.Mode==Mode.Ghost) view.fish.Hide();
+            else view.fish.Draw(display,self,view,ocean,eyes,winding);
         }
     }
 }

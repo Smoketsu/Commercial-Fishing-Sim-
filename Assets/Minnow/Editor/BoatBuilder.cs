@@ -50,6 +50,27 @@ namespace Minnow.Editor
             var h=v.hull=Root(root,"Tin Minnow",new Vector3(0,.8f,0));
             HullBake.Build(v);
             v.fish=BuildInlet(root);
+            v.seams=new Transform[2];
+            for(int i=0;i<2;i++)
+            {
+                float sign=i==0 ? -1:1;
+                var seam=v.seams[i]=Root(h,"Weeping seam",Danger.Seam(i+1).U());
+                Box(seam,"Wet deck","335D65",0,.014f,0,.64f,.009f,.51f);
+                for(int j=0;j<6;j++)
+                    Part(seam,"Spray","BCECED",new Vector3(sign*(.39f-j*.08f),.17f,.035f*(j%3-1)),
+                        new Vector3(.08f,.05f,.057f),PrimitiveType.Sphere);
+                seam.gameObject.SetActive(false);
+            }
+            v.bilgeLevel=Box(h,"Bilge level","287B87",0,-.57f,Deck.Hatch.Z,.99f,.018f,.94f);
+            v.bilgeLevel.gameObject.SetActive(false);
+            Box(h,"Patch locker",Safety,.385f,-.126f,Deck.Hatch.Z+.29f,.2f,.13f,.27f);
+            Box(h,"Locker latch",Black,.385f,-.058f,Deck.Hatch.Z+.25f,.072f,.014f,.055f);
+            v.crest=new Transform[26];
+            for(int i=0;i<v.crest.Length;i++)
+            {
+                v.crest[i]=Part(root,"Breaking foam","D5E9E6",Vector3.zero,Vector3.one,PrimitiveType.Sphere);
+                v.crest[i].gameObject.SetActive(false);
+            }
             Solid(vessel.transform,new Vector3(0,-.76f,0),new Vector3(4.6f,1.52f,11));
             foreach(var block in Deck.Blocks) Solid(vessel.transform,block.Centre.U(),block.Size.U());
             var cabin=Root(h,"Bridge light",new Vector3(0,2.22f,2.68f)).gameObject.AddComponent<Light>();

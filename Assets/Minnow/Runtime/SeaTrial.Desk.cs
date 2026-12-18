@@ -92,7 +92,8 @@ namespace Minnow
                     GUILayout.Space(8);
                     GUILayout.Label("Mackerel    $25 fresh    /    $20 after 4 min    /    $12.50 after 8 min    ·    Ice locks the grade");
                     GUILayout.Label("21 min at sea. Sail north 96 m to the gulls. Return below 2 kn. M ties the lines. Hold H to sell.");
-                    GUILayout.Label("A tow pays half for latched boxes only. Late sales never reduce the quota.");
+                    GUILayout.Label("Late return pays half for latched boxes. A sinking or wipe loses all catch. Neither earns credit.");
+                    GUILayout.Label("Squall expected. Brace with Q. Open the stern hatch for P pump and T patches. Rescue swimmers within 35 s.");
                     if(replay)
                     {
                         GUILayout.Label($"<b>Replay day {b.Last.Day}</b> with the crew aboard now. Original target and seed. Mid-trip cargo resets.");
@@ -124,10 +125,14 @@ namespace Minnow
             var b=board;
             bool paid=d.Signer>=0;
             bool edit=!paid && b.Seat(Me)==b.Captain;
-            string result=d.Late ? "LATE TOW    /    Half price, cash only":"ON TIME";
+            bool wreck=d.Disaster!=Loss.None;
+            string result=d.Disaster==Loss.Flood ? "SANK    /    Bilge at 100+ for 10 seconds" :
+                d.Disaster==Loss.Wipe ? "WIPE    /    No living crew aboard or in water" :
+                d.Late ? "LATE TOW    /    Half price, cash only":"ON TIME";
             GUILayout.Label($"<b>DAY {d.Day}     {result}     /     {d.Ticks/50/60:00}:{d.Ticks/50%60:00} at sea</b>");
+            if(wreck) GUILayout.Label("Tug returned the boat. All catch lost. Everyone revived. Previous quota credit stands.");
             GUILayout.Label($"Opening ${d.Opening}     Sale +${d.Gross}     Quota +${d.Credit}     Before wages ${d.Opening+d.Gross}");
-            GUILayout.Label($"<b>{d.Deposited} deposited</b>    /    Fresh value ${25*d.Deposited}    /    Grade loss ${d.GradeLossCents/100f:F2}    /    Tow loss ${d.OnTimeValue-d.Gross}");
+            GUILayout.Label($"<b>{d.Deposited} deposited</b>    /    Fresh value ${25*d.Deposited}    /    Grade loss ${d.GradeLossCents/100f:F2}    /    Trip loss ${d.OnTimeValue-d.Gross}");
             for(int k=0;k<=d.Boxes.Length;k++)
             {
                 bool tub=k==d.Boxes.Length;
@@ -135,7 +140,7 @@ namespace Minnow
                 string batch=tub ? "Loose tub":"Box "+(k+1);
                 int count=tub ? d.LooseCount:d.InBox(k);
                 int cents=tub ? d.LooseCents:d.Boxes[k];
-                string paidOut=tub && d.Late ? "Lost at tow   $0" : "Paid   $"+Harbor.Price(cents,d.Late);
+                string paidOut=wreck ? "Lost   $0" : tub && d.Late ? "Lost at tow   $0" : "Paid   $"+Harbor.Price(cents,d.Late);
                 GUILayout.BeginHorizontal();
                 GUILayout.Label($"{batch}    × {count}",GUILayout.Width(150));
                 GUILayout.Label($"Fresh   ${count*25}",GUILayout.Width(140));

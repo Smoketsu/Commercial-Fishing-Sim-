@@ -48,6 +48,7 @@ namespace Minnow
                 if (exterior) orbitHeight=Mathf.Clamp(orbitHeight-delta.y,10,69);
                 else pitch=Mathf.Clamp(pitch-delta.y,-83,83);
             }
+            DamageInput(k,self);
             if(board!=null && board.Lines!=0 && (self.Mode==Mode.Deck || self.Mode==Mode.Helm))
             {
                 if(k.mKey.wasPressedThisFrame && (board.Tied || Harbor.Safe(latest.Hull)))
@@ -70,7 +71,8 @@ namespace Minnow
                 }
             }
             saleHeld=0;
-            if(!FishInput(self,k,mouse)) CrewInput(self,k,mouse);
+            if(self.Mode==Mode.Ghost) EndGrip();
+            else if(!FishInput(self,k,mouse)) CrewInput(self,k,mouse);
             ReelSound();
             if (board==null && k.f6Key.wasPressedThisFrame) local.UseRpc(ActionKey.Overboard);
             if (board==null && k.f7Key.wasPressedThisFrame) local.UseRpc(ActionKey.Respawn);
@@ -95,6 +97,7 @@ namespace Minnow
                 cmd.Z=(k.wKey.isPressed ? 1:0)-(k.sKey.isPressed ? 1:0);
                 if (k.leftShiftKey.isPressed) cmd.Keys|=Buttons.Sprint;
                 if (k.leftCtrlKey.isPressed) cmd.Keys|=Buttons.Duck;
+                if (k.tKey.isPressed) cmd.Keys|=Buttons.Work;
                 if (k.qKey.isPressed) cmd.Keys|=Buttons.Brace;
                 if (Mouse.current!=null && Mouse.current.rightButton.isPressed) cmd.Keys|=Buttons.Ease;
                 if (jump) cmd.Keys|=Buttons.Jump;
@@ -144,7 +147,7 @@ namespace Minnow
             if (local==null)
             {
                 GUILayout.BeginArea(new Rect(34,40,360,508),GUI.skin.box);
-                GUILayout.Label("<b> TIN MINNOW    /    PAYDAY    0.7.1 </b>");
+                GUILayout.Label("<b> TIN MINNOW    /    DANGER    0.8 </b>");
                 GUILayout.Space(8);
                 GUILayout.Label("Callsign    /    Use the same name to rejoin");
                 skipper=GUILayout.TextField(skipper,16);
@@ -184,7 +187,9 @@ namespace Minnow
             else if (latest.Box.CanTake(self,latest.Cargo,latest.Line))
                 prompt=Deck.Nearby(self.Pos,self.Mode,latest.Cargo)==Fixture.None
                     ? "E  Take cargo tote" : prompt+"     F  Take tote";
-            prompt=FishingPrompt(self,width,height,CrewPrompt(self,prompt));
+            prompt=self.Mode==Mode.Ghost ? "Ghost   /   WASD inspect deck    T signal a leak or loose tote    Revive at pier" :
+                FishingPrompt(self,width,height,CrewPrompt(self,prompt));
+            DangerHud(self,width,height);
             GUI.Box(new Rect(width/2-325,height-71,650,48),prompt+"\nF1  Trial controls     F3  Diagnostics     Q  Brace");
             GUI.Label(new Rect(width/2-4,height/2-10,18,22),"+");
             string rules=latest.Pranks==0 ? "Rescues only" : "Crew pranks on";
@@ -193,7 +198,7 @@ namespace Minnow
             if (stats)
             {
                 ulong rtt=net.IsServer ? 0 : transport.GetCurrentRtt(NetworkManager.ServerClientId);
-                GUI.Box(new Rect(16,board==null ? 73:151,395,134),
+                GUI.Box(new Rect(16,latest.Risk.Enabled!=0 ? 255:board==null ? 73:151,395,134),
                     $"{(net.IsHost ? "HOST" : "GUEST")}    {fps:F0} fps    RTT {rtt} ms    Tick {latest.Tick}\n"+
                     $"Ack {self.Ack} / {sequence}     Correction {correction:F3} m    Max {peak:F2}\n"+
                     $"Pitch {Mathf.DeltaAngle(0,angles.x):F1}°    Lift {latest.Support/1000:F1} kN    Sea {latest.Sea+1}\n"+
@@ -204,9 +209,11 @@ namespace Minnow
             for (int i=0;i<6;i++)
             {
                 var s=display.At(i);
-                if (s.Id==0 || s.Id==Me) continue;
+                if (s.Id==0 || s.Id==Me || s.Mode==Mode.Ghost) continue;
                 Vector3 p=eyes.WorldToScreenPoint(s.World(display.Hull).U()+Vector3.up*(s.Height+.22f));
-                if (p.z>0 && p.z<80) GUI.Box(new Rect(p.x/GUI.matrix.m00-68,height-p.y/GUI.matrix.m11,136,24),NameOf(s.Id)+"  "+(s.Holding ? "Carrying" : s.Mode.ToString())+(s.Protected>0 ? "  SAFE":""));
+                string tag=Danger.Wet(s.Mode) && latest.Risk.Enabled!=0 ? $"Rescue {(Danger.Exposure-s.Exposed)*.02f:F1}s" :
+                    (s.Holding ? "Carrying" : s.Mode.ToString())+(s.Protected>0 ? "  SAFE":"");
+                if (p.z>0 && p.z<80) GUI.Box(new Rect(p.x/GUI.matrix.m00-96,height-p.y/GUI.matrix.m11,192,24),NameOf(s.Id)+"  "+tag);
             }
             if (!menu) return;
             GUILayout.BeginArea(new Rect(width-365,20,345,Mathf.Min(740,height-28)),GUI.skin.box);
@@ -221,6 +228,10 @@ namespace Minnow
             {
                 if (net.ConnectedClientsIds.Count==1)
                     GUILayout.Label("Solo    F10  Practice mate    F11  Catch drill");
+                GUILayout.BeginHorizontal();
+                if(GUILayout.Button("F4   Squall drill")) Drill(false);
+                if(GUILayout.Button("F5   Two leaks")) Drill(true);
+                GUILayout.EndHorizontal();
                 bool enabledPranks=GUILayout.Toggle(sim.Pranks,"Allow crew pranks");
                 if (enabledPranks!=sim.Pranks)
                 {
