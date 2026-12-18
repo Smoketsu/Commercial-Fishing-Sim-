@@ -3,9 +3,10 @@ using System.Numerics;
 using V = System.Numerics.Vector3;
 namespace Minnow
 {
-    public static class Scenarios
+    public static partial class Scenarios
     {
-        public static readonly Action[] All={Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteThrow};
+        public static readonly Action[] All={Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteThrow,
+            GripLifetime,SafeCarry,ThrowAndRecover,ShoveAndCatch,GripCleanup,CrewPermissions};
         sealed class Sea : ISea { public float Height(V p) => 0; }
         static readonly ISea sea=new Sea();
         static void Check(bool ok,string message) {if (!ok) throw new Exception(message);}
