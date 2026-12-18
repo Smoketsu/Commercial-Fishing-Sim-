@@ -7,3 +7,4 @@ foreach (var scenario in Scenarios.All)
 }
 NetworkModel.Run();
 ProbeBench.Run();
+ToteBench.Run();
