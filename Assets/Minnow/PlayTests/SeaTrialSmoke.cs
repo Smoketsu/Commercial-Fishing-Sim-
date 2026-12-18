@@ -26,6 +26,23 @@ namespace Minnow
                 Assert.That(mesh.vertexCount,Is.GreaterThan(0));
                 Assert.That(fitting.GetComponent<MeshRenderer>().sharedMaterials.Length,Is.EqualTo(mesh.subMeshCount));
             }
+            foreach(string group in new[]{"Welded hull","Working deck","Pilothouse","Bridge fittings"})
+            {
+                Transform part=v.hull.Find(group);
+                Assert.That(part,Is.Not.Null,group);
+                var mesh=part.GetComponent<MeshFilter>().sharedMesh;
+                Assert.That(mesh.uv.Length,Is.EqualTo(mesh.vertexCount),group);
+                Assert.That(mesh.tangents.Length,Is.EqualTo(mesh.vertexCount),group);
+                int textured=0;
+                foreach(var finish in part.GetComponent<MeshRenderer>().sharedMaterials)
+                {
+                    if(!finish.GetTexture("_BaseColorMap")) continue;
+                    Assert.That(finish.GetTexture("_MaskMap"),Is.Not.Null,group);
+                    Assert.That(finish.GetTexture("_NormalMap"),Is.Not.Null,group);
+                    textured++;
+                }
+                Assert.That(textured,Is.GreaterThan(0),group);
+            }
             Assert.That(Vector3.Distance(v.hatch.localPosition,Deck.Hatch.U()),Is.LessThan(.001f));
             Assert.That(v.hull.GetComponentsInChildren<Collider>(true),Is.Empty,
                 "The presentation hull must not push crew or affect buoyancy.");

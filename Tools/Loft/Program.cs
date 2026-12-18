@@ -11,8 +11,16 @@ int total=0, batches=0;
 foreach(var part in boat.Parts)
 {
     int count=0;
-    foreach(var faces in part.Value.Faces.Values)
+    foreach(var batch in part.Value.Faces)
     {
+        var faces=batch.Value;
+        var uv=part.Value.UVs[batch.Key];
+        var normals=part.Value.Normals[batch.Key];
+        for(int j=0;j<faces.Count;j++)
+        {
+            if(!float.IsFinite(uv[j].LengthSquared()) || !(MathF.Abs(normals[j].Length()-1)<.001f))
+                throw new Exception($"Broken surface basis {part.Key}/{batch.Key}");
+        }
         batches++;
         for(int i=0;i<faces.Count;i+=3)
         {
@@ -20,6 +28,9 @@ foreach(var part in boat.Parts)
             float area=Vector3.Cross(b-a,c-a).Length();
             if(!float.IsFinite(area) || area<1e-8f)
                 throw new Exception($"Invalid triangle in {part.Key}");
+            Vector2 u=uv[i+1]-uv[i],v=uv[i+2]-uv[i];
+            if(MathF.Abs(u.X*v.Y-u.Y*v.X)<1e-11f)
+                throw new Exception($"Collapsed UV in {part.Key}/{batch.Key} at {a}");
             count++;
         }
     }
@@ -32,6 +43,9 @@ if(args.Length==1)
     float[] Blender(Vector3 v)=>new[]{v.X,v.Z,v.Y};
     var data=boat.Parts.ToDictionary(p=>p.Key,p=>new {
         pivot=Blender(p.Value.Pivot),
+        maps=p.Value.Faces.Keys.ToDictionary(k=>k,k=>Finishes.Map(k)),
+        uv=p.Value.UVs.ToDictionary(q=>q.Key,q=>q.Value.Select(t=>new[]{t.X,t.Y})),
+        normals=p.Value.Normals.ToDictionary(q=>q.Key,q=>q.Value.Select(Blender)),
         faces=p.Value.Faces.ToDictionary(q=>q.Key,q=>q.Value.Select(v=>Blender(v+p.Value.Pivot)))
     });
     File.WriteAllText(args[0],JsonSerializer.Serialize(data));
@@ -71,4 +85,32 @@ for(int preset=0;preset<3;preset++)
         if(!glass) throw new Exception("Missing glass");
     }
     Console.WriteLine($"PASS  Three horizon rays from {eye.Y} m clear windshield and bow");
+}
+
+if(args.Length==1)
+{
+    foreach(string key in new[]{"Plating","Hardware","Tread","Chart"})
+    {
+        var m=new Finishes.Maps(key);
+        int dark=255,light=0,rough=255,polished=0;
+        for(int i=0;i<m.Colour.Length;i+=4)
+        {
+            dark=Math.Min(dark,m.Colour[i]);light=Math.Max(light,m.Colour[i]);
+            rough=Math.Min(rough,m.Mask[i+3]);polished=Math.Max(polished,m.Mask[i+3]);
+            if(m.Normal[i+2]<127 || m.Normal[i+3]!=255 || m.Colour[i+3]!=255)
+                throw new Exception($"Invalid texture channels in {key}");
+        }
+        if(light-dark<45 || key!="Chart" && polished-rough<40)
+            throw new Exception($"Missing surface variation on {key}");
+        void Save(string type,byte[] bytes)
+        {
+            using var file=new BinaryWriter(File.Create(args[0]+"-"+key+"-"+type+".tga"));
+            file.Write(new byte[]{0,0,2,0,0,0,0,0,0,0,0,0});
+            file.Write((short)m.Width);file.Write((short)m.Height);file.Write((byte)32);file.Write((byte)8);
+            for(int i=0;i<bytes.Length;i+=4) (bytes[i],bytes[i+2])=(bytes[i+2],bytes[i]);
+            file.Write(bytes);
+        }
+        Save("Colour",m.Colour);Save("Mask",m.Mask);Save("Normal",m.Normal);
+        Console.WriteLine($"Baked {key} {m.Width} x {m.Height}");
+    }
 }

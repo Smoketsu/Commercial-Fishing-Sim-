@@ -2,6 +2,8 @@
 
 **0.5 Tin Minnow** · [Vessel setup, controls and Unity handoff](Docs/TinMinnow.md) · [Crew interactions](Docs/CrewTrial.md) · [Cargo tote](Docs/CargoTrial.md). Regenerate Sea Trial and share one protocol 6 build. The foundation notes retain the earlier baseline.
 
+**Weathered vessel update** · Regenerate Sea Trial once to create the new geometry and twelve HDRP textures. The [surface and render guide](Docs/TinMinnow.md#weathering-update) covers caching, Blender export and remaining Unity checks.
+
 Foundation 0.1–0.3 is an **importable Unity 6.0 LTS HDRP implementation**. This repository contains the game code, installer, generator and tests. Start with a fresh High Definition 3D project. Opening the repository root directly in Unity will skip the template and package setup.
 
 **Validation status** — The portable simulation and test tools have been exercised. Unity compilation, the generated scene, a Windows build and live multiplayer are pending. See [test results and outstanding checks](Docs/Testing.md).
