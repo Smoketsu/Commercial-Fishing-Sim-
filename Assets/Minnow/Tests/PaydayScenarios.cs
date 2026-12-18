@@ -51,6 +51,22 @@ namespace Minnow
             Check(!p.Bell(1,trip,p.Book.Lines,Dock(),default),"Old trip");
         }
 
+        static void ReceiptMath()
+        {
+            var t=new Trip();t.Land();
+            var tub=t.w.Fishing.Hold;
+            Check(tub.NextGradeTicks>0,"Fresh grade");
+            tub.Clock+=tub.NextGradeTicks;
+            Check(tub.NextGradeTicks==12000 && tub.CurrentCents==2000,"Second grade");
+            tub.Clock+=12000;
+            Check(tub.NextGradeTicks<0 && tub.CurrentCents==1250,"Lowest grade");
+            var d=new Receipt{Boxes=new[]{10000,5750},Packed=4|(3<<3),LooseCount=1,LooseCents=1250};
+            Check(d.Deposited==8 && d.GradeLossCents==3000 && d.OnTimeValue==171 &&
+                d.Gross==171 && d.Credit==171,"Grade and batch rounding");
+            d.Late=true;
+            Check(d.Gross==79 && d.OnTimeValue-d.Gross==92 && d.Credit==0,"Tow loss and loose tub");
+        }
+
         static void ReplayRelief()
         {
             var p=Staff(2);

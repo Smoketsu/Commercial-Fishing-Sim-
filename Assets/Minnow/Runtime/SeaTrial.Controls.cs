@@ -143,7 +143,7 @@ namespace Minnow
             if (local==null)
             {
                 GUILayout.BeginArea(new Rect(34,40,360,508),GUI.skin.box);
-                GUILayout.Label("<b> TIN MINNOW    /    PAYDAY    0.7 </b>");
+                GUILayout.Label("<b> TIN MINNOW    /    PAYDAY    0.7.1 </b>");
                 GUILayout.Space(8);
                 GUILayout.Label("Callsign    /    Use the same name to rejoin");
                 skipper=GUILayout.TextField(skipper,16);

@@ -74,7 +74,22 @@ namespace Minnow
             get {int n=Count;for(int i=0;i<Slots;i++) n+=InSlot(i);return n;}
         }
         public bool Room=>Slots<6 && Count<4 && Stage==Pack.Filling;
-        int Price(int stamp)=>Clock-stamp>=24000 ? 1250 : Clock-stamp>=12000 ? 2000 : 2500;
+        const int GradeTicks=12000;
+        int Price(int stamp)=>Clock-stamp>=2*GradeTicks ? 1250 : Clock-stamp>=GradeTicks ? 2000 : 2500;
+        public int NextGradeTicks
+        {
+            get
+            {
+                if(Stage!=Pack.Filling || Count==0) return -1;
+                int earliest=int.MaxValue;
+                for(int i=0;i<Count;i++)
+                {
+                    int age=Clock-(i==0 ? a:i==1 ? b:i==2 ? c:d);
+                    if(age<2*GradeTicks) earliest=Math.Min(earliest,(age<GradeTicks ? GradeTicks:2*GradeTicks)-age);
+                }
+                return earliest==int.MaxValue ? -1:earliest;
+            }
+        }
         public int CurrentCents=>Stage!=Pack.Filling ? FrozenCents :
             (Count>0?Price(a):0)+(Count>1?Price(b):0)+(Count>2?Price(c):0)+(Count>3?Price(d):0);
         internal void Land()
