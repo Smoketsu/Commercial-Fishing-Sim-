@@ -44,6 +44,14 @@ The first run bakes four sets of three PNGs under `Assets/MinnowGenerated`. Subs
 
 Each set includes sRGB base color, a linear HDRP mask (red metallic, green occlusion, blue detail, alpha smoothness) and a tangent-space normal map. All UVs, smooth normals and bevels are built at edit time. The wear is fixed to the boat. It does not change with the sea state. The two hull sides share part of the same UV layout, so some features repeat. Glass stays clear for navigation. Radio controls, chain and coils are static visual details.
 
+## Crew fittings
+
+Regenerate Sea Trial to see the new details. The port chart table carries a clipped service reminder, a lighthouse postcard, a vacuum flask and a coffee mug. Look beside the aft door for gloves, shackles, a chipped tool cabinet and bound spare line. These are fixed set dressing. The note and labels do not offer gameplay tasks. Protocol 6, physical mass, colliders, station positions and control pivots are unchanged.
+
+- Change the fittings in `Assets/Minnow/Editor/Loft.Personal.cs`. The clearance test requires each triangle to stay within its mounting area on the console or either side of the aft doorway. This leaves at least 1.4 m between the added fittings. The actual door is narrower.
+- A single 1024 × 1024 sRGB atlas, `Assets/Minnow/Art/Marks.png`, is shared by both detail meshes. Keep it in the project. Its HDRP material uses constant roughness and no normal map. The original drawing is `Tools/Loft/Marks.svg`. Only artists changing the lettering need Caveat Bold and Barlow Condensed Bold. Export the entire page at 1024 × 1024 and replace the PNG in place. Keep the .meta file. The rectangles in `Print` use top-left pixel coordinates.
+- In Unity, check lettering at normal camera distance and oblique angles. Verify the note stays off the forward sightline, the chart prompt works, the ice chest opens clear of the gloves and both door handles stay reachable. Check that the cabinet casts no distracting shadows when the flood is on. The new Play Mode assertions require the shared artwork on both meshes.
+
 ## Reproduce the checks
 
 Run from the repository root with .NET 8. Only the two dotnet commands are needed for the portable checks. The optional Blender 4.3 commands render the same geometry or create an editable derivative with shared corners and separate moving pivots. Run in a scratch directory or point the outputs outside version control. Keep the twelve generated TGA files beside the JSON until Blender has finished.
@@ -53,7 +61,9 @@ dotnet run --project Tools/Checks -c Release
 dotnet run --project Tools/Loft -c Release -- boat.json
 blender -b -P Tools/Loft/Preview.py -- boat.json Minnow-Worn- 1552 Bow Stern Bridge Coast
 blender -b -P Tools/Loft/Preview.py -- boat.json Minnow-Worn- 1256 Quarter
-blender -b -P Tools/Loft/Preview.py -- boat.json Tin-Minnow-Weathered.blend 1552
+blender -b -P Tools/Loft/Preview.py -- boat.json Minnow-Crew- 1344 Chart Bridge Deck Kit
+blender -b -P Tools/Loft/Preview.py -- boat.json Tin-Minnow-Crew.blend 1344
+blender -b Tin-Minnow-Crew.blend --python-exit-code 1 -P Tools/Loft/CheckPacked.py -- boat.json
 ```
 
 Unity builds from the C# source. Edits made to an exported Blender copy do not feed back automatically. The packed model contains the boat and textures. The coastal backdrop, lighting and ocean belong to the Blender preview. Shader response and reflections will differ in HDRP.
@@ -62,7 +72,7 @@ Unity builds from the C# source. Edits made to an exported Blender copy do not f
 
 - The portable harness passed all 22 scenarios. The two-person circuit walked the fixed-step motor from the spawns through all stations and swapped pilots with port, unloaded and starboard ballast. Six crew held the casting positions for 500 ticks per load. Both cover access and forepeak recovery checks passed.
 - The throw sweeps resolved 2,376 tote and 1,620 crew trajectories. The synthetic network harness lost 900 of 45,008 messages with a peak correction of 0.107 m and zero final error. These are model results.
-- The generator emitted 76,194 triangles in 15 meshes and 94 material batches, up from 31,854 triangles and 80 batches. Nine horizontal rays from the three helm eye heights passed through glazing and cleared the bow on a level boat. The portable checks validated UV area, unit normals and texture channels. The Blender derivative reopened with all twelve textures packed. All 15 mesh objects passed Blender validation.
+- The generator emitted 85,878 triangles in 17 meshes and 115 submeshes. The previous weathered model had 76,194 triangles and 94 submeshes. Both fitting groups passed their mounting bounds and artwork UV checks. Nine horizontal rays from the three helm eye heights passed through glazing and cleared the bow on a level boat. The portable checks validated UV area, unit normals and texture channels. The Blender derivative reopened with all 13 packed textures byte-identical to their source files. All 17 mesh objects passed Blender validation.
 
 ### Still to verify in Unity
 

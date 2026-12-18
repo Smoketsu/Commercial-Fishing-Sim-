@@ -38,6 +38,33 @@ foreach(var part in boat.Parts)
     total+=count;
 }
 Console.WriteLine($"{total} triangles / {boat.Parts.Count} meshes / {batches} submeshes");
+// A triangle must fit entirely in one reserved box. Testing vertices in
+// isolation would miss a long bar spanning both sides of the doorway.
+foreach(string name in new[]{"Bridge keepsakes","Deck stowage"})
+{
+    var group=boat.Parts[name];
+    var labels=group.Faces[Finishes.Print];
+    if(labels.Count==0 || group.PrintUV.Count!=labels.Count ||
+        group.PrintUV.Any(t=>t.X<=0 || t.X>=1 || t.Y<=0 || t.Y>=1))
+        throw new Exception($"Invalid crew artwork in {name}");
+    foreach(var points in group.Faces.Values)
+    {
+        for(int k=0;k<points.Count;k+=3)
+        {
+            float side=Math.Sign(points[k].X+group.Pivot.X);
+            for(int i=k;i<k+3;i++)
+            {
+                var p=points[i]+group.Pivot;
+                bool fits=name=="Bridge keepsakes" ?
+                    p.X>=-1.26f && p.X<=-.46f && p.Y>=1.05f && p.Y<=1.45f && p.Z>=3.4f && p.Z<=4.29f :
+                    side*p.X>=.7f && side*p.X<=1.39f && p.Y>=.15f && p.Y<=1.10f && p.Z>=.6f && p.Z<=.86f;
+                if(!fits) throw new Exception($"Fitting outside {name} bounds at {p}");
+            }
+        }
+    }
+    Console.WriteLine($"PASS  {name} clearances and artwork UVs");
+}
+
 if(args.Length==1)
 {
     float[] Blender(Vector3 v)=>new[]{v.X,v.Z,v.Y};

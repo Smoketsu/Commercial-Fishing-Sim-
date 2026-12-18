@@ -43,6 +43,21 @@ namespace Minnow
                 }
                 Assert.That(textured,Is.GreaterThan(0),group);
             }
+            Texture crewAtlas=null;
+            foreach(string group in new[]{"Bridge keepsakes","Deck stowage"})
+            {
+                var part=v.hull.Find(group);
+                Assert.That(part,Is.Not.Null,"Regenerate the scene for the crew fittings.");
+                var materials=part.GetComponent<MeshRenderer>().sharedMaterials;
+                var print=System.Array.Find(materials,m=>m && m.GetTexture("_BaseColorMap") is Texture t && t.name=="Marks");
+                Assert.That(print,Is.Not.Null,group);
+                var image=print.GetTexture("_BaseColorMap");
+                Assert.That(image,Is.Not.Null,group);
+                Assert.That(image.width,Is.EqualTo(1024));
+                Assert.That(image.height,Is.EqualTo(1024));
+                if(crewAtlas) Assert.That(image,Is.EqualTo(crewAtlas),group);
+                crewAtlas=image;
+            }
             Assert.That(Vector3.Distance(v.hatch.localPosition,Deck.Hatch.U()),Is.LessThan(.001f));
             Assert.That(v.hull.GetComponentsInChildren<Collider>(true),Is.Empty,
                 "The presentation hull must not push crew or affect buoyancy.");
