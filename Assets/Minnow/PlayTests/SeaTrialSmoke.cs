@@ -49,6 +49,22 @@ namespace Minnow
             Draw();
             Assert.That(fish.hands.gameObject.activeSelf,Is.False);
             Assert.That(gear.trace.gameObject.activeSelf,Is.True);
+            sample.Fishing.A=new Rod{Phase=RodPhase.Loose,Fish=20,Point=Deck.Casting(0)};
+            Draw();
+            Assert.That(gear.fish.gameObject.activeSelf && !gear.trace.gameObject.activeSelf,Is.True);
+            var centre=gear.fish.TransformPoint(Vector3.back*.19f);
+            Assert.That(Vector3.Distance(centre,v.hull.TransformPoint(Deck.Casting(0).U())),Is.LessThan(.001f));
+            sample.Fishing.A.Phase=RodPhase.Held;
+            sample.Fishing.A.Owner=sample.A.Id;
+            Draw();
+            Assert.That(fish.hands.gameObject.activeSelf,Is.True);
+            Assert.That(Vector3.Distance(fish.right.position,gear.fish.position),Is.LessThan(.15f));
+            sample.Fishing.A=default;
+            sample.Fishing.Hold.Count=1;
+            sample.Ice=1;
+            Draw();
+            Assert.That(fish.crate.gameObject.activeSelf && fish.batch[0].gameObject.activeSelf,Is.True);
+            Assert.That(fish.hands.gameObject.activeSelf || gear.fish.gameObject.activeSelf,Is.False);
             fish.Hide();
             fish.Draw(trial.Latest,trial.Latest.A,v,trial.ocean,trial.eyes,false);
             Assert.That(gear.fish.gameObject.activeSelf || gear.trace.gameObject.activeSelf,Is.False);
@@ -169,7 +185,7 @@ namespace Minnow
             Assert.That(v.hull.GetComponentsInChildren<Collider>(true),Is.Empty,
                 "The presentation hull must not push crew or affect buoyancy.");
             Assert.That(trial.vessel.GetComponents<BoxCollider>().Length,Is.EqualTo(1+Deck.Blocks.Length));
-            Assert.That((int)trial.net.NetworkConfig.ProtocolVersion,Is.EqualTo(9));
+            Assert.That((int)trial.net.NetworkConfig.ProtocolVersion,Is.EqualTo(10));
             trial.HostTrial();
             yield return new WaitForSecondsRealtime(4);
             Assert.That(trial.net.IsHost,Is.True);

@@ -63,6 +63,11 @@ static class FeedingBench
                 Tick();
             }
             Send(2,FishAction.Lift);
+            for(int k=0;k<53;k++) Tick();
+            Send(1,FishAction.GrabFish);
+            host.Crew[0].Board(new Vector3(-.81f,0,-.35f));
+            host.Act(0,ActionKey.OpenIce,f);
+            Send(1,FishAction.Deposit);
             Check(host.Fishing.Hold.Total==1 && host.Fishing.Group(rail/3).Loss==70);
             landed++;
         }

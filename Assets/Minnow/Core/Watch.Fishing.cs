@@ -28,7 +28,8 @@ namespace Minnow
             for(int i=0;i<6;i++)
             {
                 ref Rod r=ref Rail(i);
-                if(r.Owner==id) r.Give(0);
+                if(r.Owner==id && r.Phase==RodPhase.Held) DropCatch(ref r,i);
+                else if(r.Owner==id) r.Give(0);
                 else if(r.Challenger==id) r.Give(r.Owner);
             }
             if(Fishing.Hold.Carrier==id) {Fishing.Hold.Carrier=0;Fishing.Hold.Revision++;}
@@ -44,9 +45,11 @@ namespace Minnow
             if(i<0 || !CrewRules.Available(Crew[i],Box.Owner,Line.User)) return false;
             var s=Crew[i];
             if(n==-1) return PackRequest(s,action,revision);
-            if(n<0 || n>=6 || Fishing.Hold.Carrier==id || !Fishery.Reach(s.Pos,n)) return false;
+            if(n<0 || n>=6 || Fishing.Hold.Carrier==id) return false;
             ref Rod r=ref Rail(n);
             if(r.Revision!=revision) return false;
+            if(r.Handling) return HandleCatch(ref r,n,s,action);
+            if(!Fishery.Reach(s.Pos,n)) return false;
             if(action==FishAction.Take)
             {
                 if(!CanTake(i,n) || r.Challenger!=0) return false;
@@ -86,8 +89,8 @@ namespace Minnow
                     r.Payout=V.Distance(hull.World(Deck.Socket(n)),r.Point);
                     r.Timer=0; r.Tension=.26f; r.Revision++;return true;
                 case FishAction.Lift:
-                    if(r.Phase!=RodPhase.Alongside || !Fishing.Hold.Room) return false;
-                    Fishing.Disturb(r.Source,true);Fishing.Hold.Land();r.Clear();return true;
+                    if(r.Phase!=RodPhase.Alongside || !Fishing.CanLift) return false;
+                    Swing(ref r,n);return true;
                 default:return false;
             }
         }
@@ -103,8 +106,8 @@ namespace Minnow
                 if(action!=FishAction.Stow || !Fishery.AtPad(s.Pos,h.Slots)) return false;
                 h.Latch();return true;
             }
-            if(!Fishery.AtIce(s.Pos)) return false;
-            if(action==FishAction.Ice && IceOpen && h.Stage==Pack.Filling)
+            if(!IceOpen || !Fishery.AtIce(s.Pos)) return false;
+            if(action==FishAction.Ice && Fishing.Pending==0 && h.Stage==Pack.Filling)
             {
                 h.FrozenCents=h.CurrentCents;h.Stage=Pack.Iced;
             }
@@ -123,6 +126,7 @@ namespace Minnow
             for(int n=0;n<6;n++)
             {
                 ref Rod r=ref Rail(n);
+                if(r.Handling) {StepCatch(ref r,n,hull);continue;}
                 if(r.Owner==0 && !r.Fishing) continue;
                 int i=r.Owner==0 ? -1 : Find(r.Owner);
                 if(r.Owner!=0 && (i<0 || Crew[i].Mode!=Mode.Deck || !Fishery.Reach(Crew[i].Pos,n)))

@@ -42,10 +42,20 @@ namespace Minnow
                 keys[i].Keys=0;
                 Check(w.Fishing.A.Phase==RodPhase.Alongside,"Reel to rail");
             }
+            public void Secure(int i,int n=0)
+            {
+                if(w.Fishing.At(n).Phase==RodPhase.Swing) Wait(48);
+                Check(Ask(i,FishAction.GrabFish,n),"Collect fish at rail "+n);
+                w.Crew[i].Board(new V(-.81f,0,-.35f));
+                w.Act(i,ActionKey.OpenIce,hull);
+                Check(Ask(i,FishAction.Deposit,n),"Deposit at chest");
+                Stand(i,n);
+            }
             public void Land()
             {
                 Hook();Reel(0);
-                Check(Ask(0,FishAction.Lift) && Ask(0,FishAction.Rack),"Lift/rack");
+                Check(Ask(0,FishAction.Lift),"Lift");
+                Secure(0);
             }
             public void PackBox(int i)
             {
@@ -76,10 +86,13 @@ namespace Minnow
             WalkTo(corner);WalkTo(Deck.Casting(0));
             t.keys[0]=new Command{Yaw=-90};t.Wait(1);
             Check(Fishery.Nearest(w.Crew[0].Pos)==0,"Find port rod");
-            t.Land();
+            t.Hook();t.Reel(0);
+            Check(t.Ask(0,FishAction.Lift),"Lift on route");
+            t.Wait(55);
+            Check(t.Ask(0,FishAction.GrabFish),"Grab on route");
             WalkTo(corner);WalkTo(new V(-.81f,0,-.35f));
             w.Act(0,ActionKey.OpenIce,t.hull);
-            Check(w.IceOpen && t.Ask(0,FishAction.Ice,-1) && t.Ask(0,FishAction.Seal,-1)
+            Check(w.IceOpen && t.Ask(0,FishAction.Deposit) && t.Ask(0,FishAction.Ice,-1) && t.Ask(0,FishAction.Seal,-1)
                 && t.Ask(0,FishAction.Carry,-1),"Chest operation");
             WalkTo(Deck.Pad(0));
             Check(t.Ask(0,FishAction.Stow,-1) && w.Fishing.Hold.InSlot(0)==1 &&
@@ -119,6 +132,7 @@ namespace Minnow
             Check(!w.FishRequest(1,FishAction.Rack,0,r.Revision,t.hull),"Stale release");
             t.Reel(1);
             Check(!t.Ask(0,FishAction.Lift) && t.Ask(1,FishAction.Lift) && !t.Ask(1,FishAction.Lift),"Duplicate lift");
+            t.Secure(0);
             Check(w.Fishing.Hold.Total==1 && w.Fishing.Hold.FirstLanding<15000,"Five minutes");
         }
 
@@ -136,10 +150,13 @@ namespace Minnow
             w.Join(3); t.Stand(1,0);
             Check(t.Ask(1,FishAction.Take),"Reclaim");
             t.Reel(1);Check(t.Ask(1,FishAction.Lift),"Recovered hook");
-            Check(t.Ask(1,FishAction.Rack),"Release");
+            t.Secure(1);
             t.PackBox(1);int rev=w.Fishing.Hold.Revision;
             w.Leave(3);w.Join(4);
             w.Crew[1].Board(new V(-.81f,0,-.35f));
+            w.Act(1,ActionKey.CloseIce,t.hull);
+            Check(!t.Ask(1,FishAction.Carry,-1),"Lift through closed lid");
+            w.Act(1,ActionKey.OpenIce,t.hull);
             Check(w.Fishing.Hold.Carrier==0 && t.Ask(1,FishAction.Carry,-1),"Lost sealed box");
             w.Crew[1].Board(Deck.Pad(0));
             Check(!w.FishRequest(4,FishAction.Stow,-1,rev,t.hull) && t.Ask(1,FishAction.Stow,-1),"Stale stow");
@@ -185,11 +202,13 @@ namespace Minnow
             for(int i=0;i<6;i++)
             {
                 Check(t.Ask(i,FishAction.Lift,i)==(i<4),"Tub limit");
-                if(i<4) Check(t.Ask(i,FishAction.Rack,i),"Rack");
             }
+            Check(!w.Fishing.CanLift && w.Fishing.Pending==4 && w.Fishing.Hold.Count==0,"Capacity reservation");
+            for(int i=0;i<4;i++) t.Secure(i,i);
             Check(w.Fishing.Hold.Total==4 && w.Fishing.E.Fish!=w.Fishing.F.Fish,"Two reserved hooks");
             t.PackBox(0);w.Crew[0].Board(Deck.Pad(0));
             Check(t.Ask(0,FishAction.Stow,-1) && t.Ask(4,FishAction.Lift,4) && t.Ask(5,FishAction.Lift,5),"Resume");
+            t.Secure(4,4);t.Secure(5,5);
             Check(w.Fishing.Hold.Total==6 && w.Fishing.Hold.InSlot(0)==4,"Six catches");
         }
 
@@ -199,6 +218,7 @@ namespace Minnow
             t.Land();t.Wait(12000);t.Land();
             Check(w.Fishing.Hold.CurrentCents==4500,"Separate ages");
             w.Crew[1].Board(new V(-.81f,0,-.35f));
+            w.Act(1,ActionKey.CloseIce,t.hull);
             Check(!t.Ask(1,FishAction.Ice,-1),"Closed chest");
             t.PackBox(1);t.Wait(24001);
             Check(w.Fishing.Hold.CurrentCents==4500,"Ice did not preserve grades");

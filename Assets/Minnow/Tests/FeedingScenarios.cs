@@ -85,6 +85,7 @@ namespace Minnow
             Check(t.Ask(1,FishAction.Take) && t.Ask(0,FishAction.Accept),"Pass");
             t.Reel(1);
             Check(t.Ask(1,FishAction.Lift) && !t.Ask(1,FishAction.Lift),"Double landing");
+            t.Secure(0);
             f=t.w.Fishing;
             Check(f.Port.Count(0)<11 && f.Starboard.Count(1)==11 && f.Port.Loss==70,
                 "Wrong school or double depletion");

@@ -31,6 +31,16 @@ namespace Minnow
                 h.Velocity,h.Angular,h.Centre);
             b.A=Mix(a.A,b.A,t); b.B=Mix(a.B,b.B,t); b.C=Mix(a.C,b.C,t);
             b.D=Mix(a.D,b.D,t); b.E=Mix(a.E,b.E,t); b.F=Mix(a.F,b.F,t);
+            // Only interpolate within one uninterrupted deck trajectory.
+            // Across lift or deposit Point may refer to a different coordinate space.
+            void Catch(Rod before,ref Rod after)
+            {
+                if(after.Handling && before.Revision==after.Revision && before.Fish==after.Fish && before.Phase==after.Phase)
+                    after.Point=V.Lerp(before.Point,after.Point,t);
+            }
+            Catch(a.Fishing.A,ref b.Fishing.A); Catch(a.Fishing.B,ref b.Fishing.B);
+            Catch(a.Fishing.C,ref b.Fishing.C); Catch(a.Fishing.D,ref b.Fishing.D);
+            Catch(a.Fishing.E,ref b.Fishing.E); Catch(a.Fishing.F,ref b.Fishing.F);
             if (a.Box.Revision==b.Box.Revision)
                 b.Box.Point=V.Lerp(a.Box.Point,b.Box.Point,t);
             if (a.Line.State==b.Line.State) b.Line.Point=V.Lerp(a.Line.Point,b.Line.Point,t);

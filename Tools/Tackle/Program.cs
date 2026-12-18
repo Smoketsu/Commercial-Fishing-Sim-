@@ -160,6 +160,25 @@ for(int i=feeding ? -72:0;i<480;i++)
 }
 if(host.Fishing.A.Phase!=RodPhase.Alongside) throw new Exception("Fish did not reach the rail");
 Ask(FishAction.Lift);
+bool landing=args.Length>1 && args[1]=="landing";
+if(landing) frames.Clear();
+keys[0]=default;
+for(int k=0;k<=300;k++)
+{
+    if(k==136) Ask(FishAction.GrabFish);
+    if(k==156) keys[0].X=.62f;
+    if(k==176) {keys[0].X=0;keys[0].Z=.58f;}
+    if(k==206) {keys[0]=new Command{Yaw=-90};host.Act(0,ActionKey.OpenIce,hull);}
+    if(k==248) Ask(FishAction.Deposit);
+    var r=host.Fishing.A;
+    if(landing && k%2==0)
+    {
+        var p=new CatchPose(r,0,host.Fishing.Hold.Clock*Motor.Dt,r.Timer*Motor.Dt);
+        frames.Add(new{tick=k,phase=r.Phase.ToString(),mouth=Vec(p.Mouth),body=Rot(p.Body),
+            tail=Rot(p.Rear),fork=Rot(p.Fin),feet=Vec(host.Crew[0].Pos),open=host.IceOpen,count=host.Fishing.Hold.Total});
+    }
+    Step();
+}
 if(host.Fishing.Hold.Total!=1) throw new Exception("Catch count");
 Console.WriteLine($"Recorded {frames.Count} poses and one verified lift");
 if(feeding) frames.RemoveAll(x=>!((System.Collections.Generic.Dictionary<string,object>)x).ContainsKey("school"));

@@ -44,7 +44,9 @@ namespace Minnow
             }
             Check(winding.Payout<idle.Payout && winding.Slack<idle.Slack,"Slack was not retrieved");
             a.Reel(1);
-            Check(a.Ask(1,FishAction.Lift) && a.w.Fishing.Hold.Total==1,"Lost slack-line handoff");
+            Check(a.Ask(1,FishAction.Lift),"Lift");
+            a.Secure(0);
+            Check(a.w.Fishing.Hold.Total==1,"Lost slack-line handoff");
         }
 
         static void SidePressure()
