@@ -1,0 +1,121 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace Minnow
+{
+    public static class PortCodec
+    {
+        enum Format : byte { Checkpoint=1, Public=2, Copy=3 }
+        public static byte[] Report(Company b)=>Encode(b,Format.Public);
+        public static Company ReadReport(byte[] bytes)=>Decode(bytes,Format.Public);
+        internal static Company Copy(Company b)=>Decode(Encode(b,Format.Copy),Format.Copy);
+
+        static byte[] Encode(Company book,Format format)
+        {
+            using var stream=new MemoryStream();
+            using var w=new BinaryWriter(stream,Encoding.UTF8,true);
+            w.Write(0x31594643); // CFY1
+            w.Write((byte)format);
+            w.Write((byte)book.Stage);
+            w.Write(book.Generation);w.Write(book.Revision);w.Write(book.Target);
+            w.Write(book.Captain);w.Write(book.Mate);
+            w.Write((byte)book.Members.Count);
+            foreach(var person in book.Members)
+            {
+                if(format!=Format.Public) w.Write(person.Profile.ToByteArray());
+                if(format!=Format.Checkpoint) w.Write(person.Peer);
+                w.Write(person.Name);w.Write(person.Wallet);
+            }
+            w.Write((byte)book.Days.Count);
+            void Numbers(int[] a) {w.Write((byte)a.Length);foreach(int value in a) w.Write(value);}
+            foreach(var d in book.Days)
+            {
+                w.Write(d.Day);w.Write(d.Seed);w.Write(d.Opening);w.Write(d.Signer);
+                w.Write(d.Ticks);w.Write(d.LooseCount);w.Write(d.LooseCents);w.Write(d.Escaped);w.Write(d.Late);
+                Numbers(d.Crew);Numbers(d.Wages);Numbers(d.Boxes);
+            }
+            w.Flush();
+            return stream.ToArray();
+        }
+        static void Check(bool valid)
+        {
+            if(!valid) throw new InvalidDataException("Incompatible or damaged Payday record.");
+        }
+        static Company Decode(byte[] bytes,Format format)
+        {
+            using var stream=new MemoryStream(bytes);
+            using var r=new BinaryReader(stream);
+            Check(r.ReadInt32()==0x31594643 && r.ReadByte()==(byte)format);
+            var b=new Company{Stage=(TripStage)r.ReadByte(),Generation=r.ReadInt32(),Revision=r.ReadInt32(),
+                Target=r.ReadInt32(),Captain=r.ReadInt32(),Mate=r.ReadInt32()};
+            int count=r.ReadByte();
+            Check(count<=18 && b.Captain>=-1 && b.Captain<count && b.Mate>=-1 && b.Mate<count);
+            for(int i=0;i<count;i++)
+            {
+                var m=new Account();
+                if(format!=Format.Public) m.Profile=new Guid(r.ReadBytes(16));
+                if(format!=Format.Checkpoint) m.Peer=r.ReadUInt64();
+                m.Name=r.ReadString();m.Wallet=r.ReadInt32();
+                Check(Payday.ValidName(m.Name) && m.Wallet>=0);
+                b.Members.Add(m);
+            }
+            int days=r.ReadByte();
+            Check(days<=3 && (days==0)==(b.Stage==TripStage.Pier) && (int)b.Stage<=(int)TripStage.Failed);
+            int[] Numbers()
+            {
+                int length=r.ReadByte();Check(length<=6);
+                var result=new int[length];
+                for(int j=0;j<length;j++) result[j]=r.ReadInt32();
+                return result;
+            }
+            for(int i=0;i<days;i++)
+            {
+                var d=new Receipt{Day=r.ReadInt32(),Seed=r.ReadInt32(),Opening=r.ReadInt32(),Signer=r.ReadInt32(),
+                    Ticks=r.ReadInt32(),LooseCount=r.ReadInt32(),LooseCents=r.ReadInt32(),Escaped=r.ReadInt32(),
+                    Late=r.ReadBoolean(),Crew=Numbers(),Wages=Numbers(),Boxes=Numbers()};
+                Check(d.Day==i+1 && d.Opening==b.Cash && d.Crew.Length>=2 &&
+                    d.Crew.Distinct().Count()==d.Crew.Length && d.Crew.All(k=>k>=0 && k<count));
+                Check(d.Signer>=-1 && d.Signer<count && d.Wages.Length==(d.Signer==-1 ? 0:d.Crew.Length) &&
+                    d.Wages.All(v=>v>=0 && v<=10000) && d.Boxes.All(v=>v>0 && v<=10000) &&
+                    d.LooseCount>=0 && d.LooseCount<=4 && d.LooseCents>=0 && d.LooseCents<=10000 && d.Closing>=0);
+                b.Days.Add(d);
+            }
+            Check(stream.Position==stream.Length);
+            return b;
+        }
+
+        public static Company Load(string path)
+        {
+            if(!File.Exists(path)) return new Company();
+            var data=File.ReadAllBytes(path);
+            Check(data.Length>32 && data.Length<8192);
+            int n=data.Length-32;
+            using var hash=SHA256.Create();
+            Check(hash.ComputeHash(data,0,n).SequenceEqual(data.Skip(n)));
+            return Decode(data.Take(n).ToArray(),Format.Checkpoint);
+        }
+        // Write, flush, then replace in the same directory. An old backup could
+        // undo a completed sale, so never automatically roll back on corruption.
+        public static void Save(string path,Company next)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
+            using var guard=new FileStream(path+".lock",FileMode.OpenOrCreate,FileAccess.Write,FileShare.None);
+            if(Load(path).Generation!=next.Generation-1)
+                throw new IOException("Another session changed this company. Reopen it.");
+            byte[] data=Encode(next,Format.Checkpoint);
+            using var hash=SHA256.Create();
+            string temp=path+".new";
+            using(var output=new FileStream(temp,FileMode.Create,FileAccess.Write,FileShare.None))
+            {
+                output.Write(data,0,data.Length);
+                output.Write(hash.ComputeHash(data),0,32);
+                output.Flush(true);
+            }
+            if(File.Exists(path)) File.Replace(temp,path,null);
+            else File.Move(temp,path);
+        }
+    }
+}

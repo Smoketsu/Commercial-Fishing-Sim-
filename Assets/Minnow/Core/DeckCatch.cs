@@ -132,6 +132,7 @@ namespace Minnow
             if(p.Z<-Deck.Length*.5f && Abs(p.X)<.36f)
             {
                 Fishing.Disturb(r.Source,false);
+                Fishing.Hold.Escaped++;
                 r.Clear(RodPhase.Escaped);
             }
         }
