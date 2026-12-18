@@ -1,0 +1,56 @@
+# Commercial Fishing Simulator · Tin Minnow
+
+Foundation 0.1–0.3 is an **importable Unity 6.0 LTS HDRP implementation**. This repository contains the game code, installer, generator and tests. Start with a fresh High Definition 3D project. Opening the repository root directly in Unity will skip the template and package setup.
+
+**Validation status** — The portable simulation and test tools have been exercised. Unity compilation, the generated scene, a Windows build and live multiplayer are pending. See [test results and outstanding checks](Docs/Testing.md).
+
+## First launch on Windows
+
+1. In Unity Hub install Unity 6.0 LTS (6000.0, current patch for that line) with Windows build support. Create a **High Definition 3D** project with HDRP 17.0.x, for example `C:\Unity\FishingTrial`. Let initial package import finish, then close the Editor.
+2. Download this repository as a ZIP and extract it, or clone it. In the extracted folder containing this README, open PowerShell and run the following command with your project location.
+
+   ```powershell
+   .\Tools\Install.ps1 -Project 'C:\Unity\FishingTrial'
+   ```
+
+3. Reopen the new Unity project. Wait for Package Manager and script compilation. If requested, enable the new Input System and restart. Resolve any HDRP Wizard setup warnings for the fresh template.
+4. Select **Minnow → 1  Generate and open Sea Trial**. This replaces the generated trial scene, adds it first in Build Settings, enables Water on the project's HDRP quality assets and creates the network player prefab, hull settings, volumes, materials, light, camera and boat. There are no component fields to wire manually.
+5. Press **Play → Host on LAN**. Walk down the center of the deck into the wheelhouse, face the console and press **E**. Use **W** for throttle and **C** to see the hull. A solo host can drive in this development scene.
+6. For a guest, stop Play Mode and use **Minnow → 2  Build Windows test player**. Start the host again. Run `Build/SeaTrial/Minnow.exe` and use **Join crew** with `127.0.0.1` for the same PC, or the host's private IPv4 address for another PC. Share that same build folder with testers. Separately generated prefabs can have different network hashes. Use a trusted LAN, UDP 7777 by default. The direct connection has no invitation check. Keep it off the public internet.
+
+The script backs up the manifest and player settings in the destination, updates dependencies, enables Both if legacy-only input was selected, and copies the source. It refuses to replace an existing source folder. Keep source edits under version control. Rebuilding the trial overwrites generated scene edits. Adjust the hull settings asset or the generator for durable changes.
+
+### Manual install if PowerShell is unavailable
+
+Use the same fresh template. Install the four package IDs and versions from [dependencies.json](Tools/dependencies.json) through Package Manager. Leave the template's HDRP and core rendering packages paired. Set **Project Settings → Player → Active Input Handling** to **Both** or **Input System Package (New)**. Restart, copy the entire `Assets/Minnow` folder and its contents into the project's Assets folder, and continue at step 4. For an update, close Unity and replace only the previously imported source directory after saving local changes. Preserve the generated folder and its metadata when the two instances need matching prefab IDs.
+
+## Controls
+
+| Input | Result |
+| --- | --- |
+| WASD, mouse | Walk or swim, look around |
+| Left Shift, Left Ctrl, Space | Sprint or swim faster, crouch, jump |
+| Hold Q | Brace in place on deck |
+| E | Use a nearby station, release helm, take ring, catch floating ring, climb from water |
+| W/S, A/D at wheel | Increase or decrease retained throttle through reverse, steer |
+| C at wheel | Toggle exterior view. Leaving restores first person |
+| Left click with ring | Throw along view direction |
+| Hold left mouse by stern rack | Reel in an empty or attached line |
+| G | Return a held ring or release your tow |
+| F1 or Esc | Comfort settings, test controls, disconnect. Close to save settings |
+| F3 | Toggle frame rate, RTT, acknowledgement, correction and physics readouts |
+| F6, F7 | Send yourself overboard, respawn aboard |
+| 1, 2, 3 on host | Calm, moderate swell, rough storm |
+| F8 on host | Reset hull and crew, clear cargo, line and station claims |
+
+**First rescue.** Leave throttle at zero. Walk aft through the gap between the orange ladder handles, turn around, swim to the ladder and press E. For a team rescue, stand by the orange ring at the starboard stern, take it with E and aim aft. Tilt down for a shorter throw. The swimmer approaches the floating ring and presses E. A deckhand holds left mouse at the rack until the swimmer climbs aboard. F7 recovers a stranded tester. Log each forced reset as a failed trial.
+
+**Other shared objects.** E by the yellow switch just inside the port side of the cabin toggles the work light. Near the center of the aft deck at the ballast station, E cycles the test load. F1 on the host offers port, unload and starboard buttons, independent weather and wave strength controls, throttle and stopping controls. A slot occupied by a player rejects the load.
+
+## Development
+
+- [Architecture and technical risks](Docs/Architecture.md)
+- [Results, Unity tests and two-PC procedure](Docs/Testing.md)
+- [Unity agent handoff and milestone status](Docs/Handoff.md)
+
+Design basis is Commercial Fishing Simulator GDD Revision 3. Reference photos and concept artwork stay outside this source repository. No paid assets or Steam credentials are needed.
