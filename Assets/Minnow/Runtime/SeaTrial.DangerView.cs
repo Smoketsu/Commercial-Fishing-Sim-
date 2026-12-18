@@ -14,21 +14,30 @@ namespace Minnow
         // Short mono cues synthesized once per session. All cues have matching text.
         static AudioClip Cue(string name,int kind)
         {
-            var samples=new float[24000];
+            var samples=new float[24000*(kind>=4 && kind<=6 ? 4:1)];
             var random=new System.Random(721+kind);
-            float low=0;
+            float low=0,rumble=0;
             for(int i=0;i<samples.Length;i++)
             {
                 float t=i/24000f;
                 float noise=(float)random.NextDouble()*2-1;
                 low+=.12f*(noise-low);
-                float edge=Mathf.Clamp01(Mathf.Min(t,1-t)*45);
+                rumble+=.027f*(low-rumble);
+                float edge=Mathf.Clamp01(Mathf.Min(t,samples.Length/24000f-t)*45);
+                float phase=t*2*Mathf.PI;
                 float beat=t<.24f ? t:t-.24f;
                 samples[i]=kind switch
                 {
-                    0=>.20f*(noise-low)*(.75f+.22f*Mathf.Sin(t*31)),
+                    0=>edge*(.08f*noise+.61f*low)*(.78f+.19f*Mathf.Sin(t*31)),
                     1=>.55f*Mathf.Exp(-beat*28)*(Mathf.Sin(beat*1175)+low),
                     2=>edge*.22f*(Mathf.Sin(t*2060)+.65f*Mathf.Sin(t*2560)),
+                    4=>edge*(rumble*1.6f+.21f*low)*(.76f+.2f*Mathf.Sin(phase*.75f)),
+                    5=>edge*(.16f*Mathf.Sin(phase*62)+.09f*Mathf.Sin(phase*93)+.42f*rumble)*
+                        (.72f+.28f*Mathf.Sin(phase*15)),
+                    6=>edge*Mathf.Pow(.5f+.5f*Mathf.Sin(phase*.5f),5)*
+                        (.15f*Mathf.Sin(phase*113+4*Mathf.Sin(phase*3))+.34f*low+.1f*Mathf.Sin(phase*179)),
+                    7=>edge*(1-Mathf.Clamp01((t-.75f)*4))*(.21f*Mathf.Sin(phase*137)+
+                        .17f*Mathf.Sin(phase*183)+.09f*Mathf.Sin(phase*274)+.08f*low),
                     _=>edge*Mathf.Exp(-t*3)*(low+.19f*noise)
                 };
             }
@@ -40,6 +49,10 @@ namespace Minnow
             if(warning) return;
             warning=eyes.gameObject.AddComponent<AudioSource>();
             warning.playOnAwake=false;warning.spatialBlend=0;
+            gale=Loop("Gale",4);
+            motor=Loop("Diesel",5);
+            strain=Loop("Hull strain",6);
+            tugHorn=Cue("Pier 07",7);
             hiss=Cue("Pressurized leak",0);knock=Cue("Pipe knock",1);
             horn=Cue("Bilge alarm",2);crash=Cue("Wave strike",3);
             for(int i=0;i<2;i++)
@@ -52,6 +65,10 @@ namespace Minnow
         }
         void StopDangerAudio()
         {
+            if(gale) Destroy(gale.clip);
+            if(motor) Destroy(motor.clip);
+            if(strain) Destroy(strain.clip);
+            if(tugHorn) Destroy(tugHorn);
             if(hiss) Destroy(hiss);
             if(knock) Destroy(knock);
             if(horn) Destroy(horn);
@@ -65,7 +82,9 @@ namespace Minnow
             var last=latest.Epoch==next.Epoch ? latest.Risk:default;
             if((r.Alert && !last.Alert) || (r.Water.Alarm && !last.Water.Alarm) ||
                 (r.Water.Critical>0 && last.Water.Critical==0)) warning.PlayOneShot(horn);
-            if(last.Until>0 && r.Until<=0) warning.PlayOneShot(crash);
+            if(r.Water.Critical>0 && last.Water.Critical>0 && r.Water.Critical/100>last.Water.Critical/100)
+                warning.PlayOneShot(horn,.57f);
+            if(last.Until>0 && r.Until<=0 && r.Storm) warning.PlayOneShot(crash);
             for(int i=0;i<6;i++)
             {
                 var s=next.At(i);
@@ -89,6 +108,9 @@ namespace Minnow
         {
             if(!showingDanger) return;
             showingDanger=false;
+            StopWeather();
+            ocean.Front(-1);
+            Rain(0,0);
             SetGhostVision(false);
             foreach(var seam in view.seams) if(seam.gameObject.activeSelf) seam.gameObject.SetActive(false);
             foreach(var foam in view.crest) if(foam.gameObject.activeSelf) foam.gameObject.SetActive(false);
@@ -101,20 +123,30 @@ namespace Minnow
             showingDanger=true;
             SetGhostVision(s.Mode==Mode.Ghost);
             var water=risk.Water;
-            float clock=display.Fishing.Hold.Clock*.02f;
+            float clock=latest.Tick*Motor.Dt+Mathf.Min(.06f,Time.unscaledTime-received);
+            float severity=risk.Alert ? Recovery.Ease(Danger.Warning,0,risk.Until):
+                risk.Storm ? 1:risk.Easing ? Recovery.Ease(-2750,-2250,risk.Until):0;
+            ocean.Front(risk.Alert || risk.Storm || risk.Easing ? severity:-1);
+            StormSound(risk,severity);
+            bool shelter=!exterior && (s.Mode==Mode.Helm || (s.Local && Danger.InCabin(s.Pos)));
+            Rain(shelter ? 0:severity,risk.FromEast==1 ? -1:1);
             for(int i=0;i<2;i++)
             {
                 Transform seam=view.seams[i];
                 bool active=water.Open(i+1);
                 seam.gameObject.SetActive(active);
                 if(!active) continue;
-                if(leaks[i] && !leaks[i].isPlaying) leaks[i].Play();
+                Mix(leaks[i],.76f+.24f*Mathf.Clamp01(water.Points/100),i==0 ? 1:.89f);
+                float wet=Mathf.Clamp01((i==0 ? water.Left:water.Right)/2200f);
+                seam.GetChild(0).localScale=new Vector3(.66f+.42f*wet,.009f,.48f+.68f*wet);
                 for(int j=1;j<seam.childCount;j++)
                 {
                     var drop=seam.GetChild(j);
-                    float t=Mathf.Repeat(clock*2.7f+j*.17f,1);
-                    drop.localPosition=new Vector3((i==0 ? -1:1)*(.37f-.65f*t),
-                        .035f+.41f*(1-t*t),Mathf.Sin(j*5)*t*.16f);
+                    float t=Mathf.Repeat(clock*(2.48f+.17f*(j%3))+j*.38197f,1);
+                    float reach=.75f+.1f*Mathf.Sin(j*1.25f+clock*5);
+                    drop.localRotation=Quaternion.Euler(0,0,(i==0 ? -1:1)*Mathf.Atan2(1.14f*t,reach)*Mathf.Rad2Deg);
+                    drop.localPosition=new Vector3((i==0 ? -1:1)*(.35f-reach*t),
+                        .024f+.57f*(1-t*t),Mathf.Sin(j*5)*(.015f+t*.1f));
                 }
             }
             view.bilgeLevel.gameObject.SetActive(water.Total>0 && display.Hatch!=0);

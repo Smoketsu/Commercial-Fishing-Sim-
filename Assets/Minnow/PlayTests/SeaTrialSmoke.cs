@@ -185,7 +185,7 @@ namespace Minnow
             Assert.That(v.hull.GetComponentsInChildren<Collider>(true),Is.Empty,
                 "The presentation hull must not push crew or affect buoyancy.");
             Assert.That(trial.vessel.GetComponents<BoxCollider>().Length,Is.EqualTo(1+Deck.Blocks.Length));
-            Assert.That((int)trial.net.NetworkConfig.ProtocolVersion,Is.EqualTo(13));
+            Assert.That((int)trial.net.NetworkConfig.ProtocolVersion,Is.EqualTo(14));
             trial.HostTrial();
             yield return new WaitForSecondsRealtime(4);
             Assert.That(trial.net.IsHost,Is.True);
@@ -278,6 +278,36 @@ namespace Minnow
             Assert.That(trial.Latest.Risk.Water.Total,Is.Positive);
             Assert.That(trial.vessel.body.mass,Is.GreaterThan(mass));
             foreach(var seam in trial.view.seams) Assert.That(seam.gameObject.activeInHierarchy,Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator PracticeRecovery()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            trial.HostTrial();
+            yield return new WaitForSecondsRealtime(2);
+            Assert.That(trial.ReturnDrill(ReturnKind.Sinking),Is.True);
+            yield return new WaitForSecondsRealtime(.5f);
+            Assert.That(trial.Latest.RecoveryClock.Kind,Is.EqualTo(ReturnKind.Sinking));
+            Assert.That(trial.vessel.body.isKinematic,Is.True);
+            Assert.That(trial.tug.gameObject.activeInHierarchy,Is.False);
+            Assert.That(trial.Drill(true),Is.False);
+            Assert.That(trial.ReturnDrill(ReturnKind.Late),Is.False);
+            trial.SkipRecovery();
+            yield return new WaitForSecondsRealtime(.5f);
+            Assert.That(trial.Latest.RecoveryClock.Active,Is.False);
+            Assert.That(trial.vessel.body.isKinematic,Is.False);
+            Assert.That(trial.ReturnDrill(ReturnKind.Wipe),Is.True);
+            yield return new WaitForSecondsRealtime(.5f);
+            Assert.That(trial.tug.gameObject.activeInHierarchy,Is.True);
+            Assert.That(trial.hawser.Length,Is.EqualTo(16));
+            Assert.That(trial.tug.GetComponentInChildren<Collider>(),Is.Null);
+            trial.SkipRecovery();
+            yield return new WaitForSecondsRealtime(.5f);
+            Assert.That(trial.tug.gameObject.activeInHierarchy,Is.False);
+            Assert.That(trial.Latest.Risk.Enabled,Is.Zero);
+            Assert.That(trial.Ledger,Is.Null);
         }
 
         [UnityTest]

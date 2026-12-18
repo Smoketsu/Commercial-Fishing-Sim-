@@ -10,11 +10,16 @@ namespace Minnow
     // Only the host advances this clock. Absolute samples survive missed snapshots.
     public struct ReturnClock
     {
+        public const int SinkTicks=400,TowTicks=500;
         public ReturnKind Kind;
         public sbyte Side;
         public ushort Tick;
         public bool Active=>Kind!=ReturnKind.None;
-        public int Duration=>Kind==ReturnKind.Sinking ? 900:500;
+        public int Duration=>TowTicks+(Kind==ReturnKind.Sinking ? SinkTicks:0);
+        // Maintain monotonic motion through jitter, then stop extrapolating
+        // after two absent 25 Hz snapshots. Only the host can end the return.
+        public float PresentationTime(float previous,float age)=>
+            MathF.Max(previous,Tick*Motor.Dt+Math.Clamp(age,0,.08f));
         public static ReturnKind Cause(Receipt d)=>d.Disaster==Loss.Flood ? ReturnKind.Sinking :
             d.Disaster==Loss.Wipe ? ReturnKind.Wipe:d.Late ? ReturnKind.Late:ReturnKind.None;
         public static ReturnClock Begin(ReturnKind kind,Bilge water)=>new ReturnClock{
@@ -52,7 +57,7 @@ namespace Minnow
 
         public static Recovery Sample(ReturnKind kind,float time,int side)
         {
-            float t=kind==ReturnKind.Sinking ? time-8:time;
+            float t=kind==ReturnKind.Sinking ? time-ReturnClock.SinkTicks*Motor.Dt:time;
             var s=new Recovery{TowTime=t,TugRotation=Quaternion.Identity};
             if(t<0)
             {

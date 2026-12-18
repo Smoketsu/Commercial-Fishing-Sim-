@@ -39,6 +39,7 @@ namespace Minnow.Editor
             boat.body.isKinematic=true;
             boat.transform.position=new Vector3(0,.8f,0);
             trial.view=BoatBuilder.Build(boat);
+            BoatBuilder.BuildRecovery(trial);
             trial.harbor=BoatBuilder.BuildHarbor();
 
             var prefab=new GameObject("CrewPeer");
@@ -53,7 +54,7 @@ namespace Minnow.Editor
             trial.net.NetworkConfig=new NetworkConfig
             {
                 NetworkTransport=trial.transport,PlayerPrefab=asset,TickRate=50,
-                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=13
+                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=14
             };
             EditorUtility.SetDirty(trial.net);
             if (!EditorSceneManager.SaveScene(scene,ScenePath)) throw new InvalidOperationException("Scene save failed");

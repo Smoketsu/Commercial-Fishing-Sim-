@@ -56,9 +56,9 @@ namespace Minnow.Editor
                 float sign=i==0 ? -1:1;
                 var seam=v.seams[i]=Root(h,"Weeping seam",Danger.Seam(i+1).U());
                 Box(seam,"Wet deck","335D65",0,.014f,0,.64f,.009f,.51f);
-                for(int j=0;j<6;j++)
+                for(int j=0;j<22;j++)
                     Part(seam,"Spray","BCECED",new Vector3(sign*(.39f-j*.08f),.17f,.035f*(j%3-1)),
-                        new Vector3(.08f,.05f,.057f),PrimitiveType.Sphere);
+                        new Vector3(j%3==0 ? .145f:.073f,.027f,.024f),PrimitiveType.Sphere);
                 seam.gameObject.SetActive(false);
             }
             v.bilgeLevel=Box(h,"Bilge level","287B87",0,-.57f,Deck.Hatch.Z,.99f,.018f,.94f);

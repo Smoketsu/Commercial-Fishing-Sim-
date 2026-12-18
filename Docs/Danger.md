@@ -1,6 +1,8 @@
 # 0.8 Danger · Unity agent handoff
 
-Work on `feature/0.8-danger`, based on [Payday 0.7.1](https://github.com/Smoketsu/Commercial-Fishing-Sim-/commit/9d1f2b268cf44072c2745054b242ffcb53d17957). Keep the integration copy separate. Reference GDD Revision 3, pages 9, 10, 26 and 31–33. The [large-crew quota option](Payday-Economy.md#deferred-balance-decision--revisit-after-live-q1-trials) stays deferred.
+> **0.8.1** · Follow the [current recovery setup and tests](Recovery.md) for protocol 14. This page describes the underlying 0.8 rules. Completed drills now return automatically.
+
+The original `feature/0.8-danger` branch builds on [Payday 0.7.1](https://github.com/Smoketsu/Commercial-Fishing-Sim-/commit/9d1f2b268cf44072c2745054b242ffcb53d17957). Keep the integration copy separate. Reference GDD Revision 3, pages 9, 10, 26 and 31–33. The [large-crew quota option](Payday-Economy.md#deferred-balance-decision--revisit-after-live-q1-trials) stays deferred.
 
 ## Start here
 
@@ -48,4 +50,4 @@ The core and loft sources compiled against .NET Standard 2.1. All 65 scripts par
 - On a real moving vessel, run the full pickup, overboard, throw, catch and reboard cycle 20 times at two and six players with the [lag proxy](Testing.md#100-ms-and-2-link). Check the last second of exposure, a stopped haul, guest disconnect and timeouts. Measure packet sizes and correction spikes.
 - Confirm an expired player can help but cannot interact with the physical world. Verify no school cues appear. Have a sole survivor leave the helm, repair, return, tie and sell. Confirm everyone receives the correct ledger and can work again.
 - Check the 10-second window, both loss receipts and an ordinary late tow. Reload before and after pay. Repeat the final day with the target already met. Confirm a single disposition in each case.
-- Capture version, commit, crew size, timestamps, logs, F3 levels, mass, heel, heading, cause of loss and screenshots. The tug and sinking resolve directly to the pier. Visible sinking and towing sequences, radio voice and final art remain later work.
+- Capture version, commit, crew size, timestamps, logs, F3 levels, mass, heel, heading, cause of loss and screenshots. See [Storm recovery](Recovery.md) for the sinking and tug sequences added in 0.8.1.

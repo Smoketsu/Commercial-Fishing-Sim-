@@ -27,6 +27,25 @@ namespace Minnow
             }
             if (weather==Weather) return;
             Weather=weather;
+            SetLighting(weather);
+        }
+        float front=-1;
+        public void Front(float amount)
+        {
+            if(front==amount) return;
+            front=amount;
+            if(amount<0) {SetLighting(Weather);return;}
+            sun.intensity=Mathf.Lerp(72000,11500,amount);
+            sun.color=Color.Lerp(new Color(1,.92f,.78f),new Color(.73f,.82f,1),amount);
+            if(sky.profile.TryGet<GradientSky>(out var gradient))
+                gradient.exposure.Override(Mathf.Lerp(10,8.2f,amount));
+            if(sky.profile.TryGet<Fog>(out var fog))
+                fog.meanFreePath.Override(1/Mathf.Lerp(1f/2100,1f/85,amount*amount));
+        }
+        void SetLighting(int weather)
+        {
+            if(sky.profile.TryGet<GradientSky>(out var gradient))
+                gradient.exposure.Override(weather==2 ? 8.2f:weather==1 ? 9.4f:10);
             sun.intensity=weather==0 ? 72000 : weather==1 ? 30000 : 11500;
             sun.color=weather==0 ? new Color(1,.92f,.78f) : new Color(.73f,.82f,1);
             if (sky.profile.TryGet<Fog>(out var fog))
