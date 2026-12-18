@@ -10,3 +10,6 @@ ProbeBench.Run();
 ToteBench.Run();
 ClaimBench.Run(2);
 ClaimBench.Run(6);
+CrewBench.Race(2);
+CrewBench.Race(6);
+CrewBench.Throws();
