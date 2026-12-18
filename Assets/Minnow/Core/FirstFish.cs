@@ -14,7 +14,15 @@ namespace Minnow
         public V Point;
         public float Payout, Tension;
         public int Revision, Fish;
-        public ushort Timer;
+        // Millimetres keep six live fish inside the existing snapshot budget.
+        public ushort Timer,SlackMm;
+        public short DepthMm; // Negative when the mouth breaks the surface.
+        public sbyte CrossPull;
+        public byte SwimYaw,Winding;
+        public float Slack=>SlackMm*.001f;
+        public float Depth=>DepthMm*.001f;
+        public float Pull=>CrossPull/127f;
+        public float Heading=>SwimYaw*(360f/256);
         public byte Tug, Bait;
         public RodPhase Phase;
         public bool Surge=>Phase==RodPhase.Fighting && Timer%200>=135;
