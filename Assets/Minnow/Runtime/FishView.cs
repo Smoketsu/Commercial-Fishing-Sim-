@@ -76,7 +76,7 @@ namespace Minnow
             {
                 var person=h.Carrier==self.Id ? self:world.Get(h.Carrier);
                 rot=Quaternion.Euler(0,person.Yaw,0);
-                pos=person.Pos+rot*new Vector3(0,person.Height-.73f,.56f);
+                pos=person.Pos.U()+rot*new Vector3(0,person.Height-.73f,.56f);
             }
             crate.SetPositionAndRotation(hull.TransformPoint(pos),hull.rotation*rot);
             contents.gameObject.SetActive(h.Stage==Pack.Closed);
