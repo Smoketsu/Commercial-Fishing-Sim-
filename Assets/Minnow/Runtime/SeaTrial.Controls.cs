@@ -54,6 +54,8 @@ namespace Minnow
             if (k.digit3Key.wasPressedThisFrame) Preset(2);
             if (k.f8Key.wasPressedThisFrame) ResetTrial();
             if (k.f9Key.wasPressedThisFrame) sim.Box.Restore();
+            if (k.f10Key.wasPressedThisFrame) Practice(false);
+            if (k.f11Key.wasPressedThisFrame) Practice(true);
         }
         Command ReadCommand(int seq)
         {
@@ -157,7 +159,7 @@ namespace Minnow
                 var s=display.At(i);
                 if (s.Id==0 || s.Id==Me) continue;
                 Vector3 p=eyes.WorldToScreenPoint(s.World(display.Hull).U()+Vector3.up*(s.Height+.22f));
-                if (p.z>0 && p.z<80) GUI.Box(new Rect(p.x/GUI.matrix.m00-68,height-p.y/GUI.matrix.m11,136,24),"#"+s.Id+"  "+(s.Holding ? "Carrying" : s.Mode.ToString())+(s.Protected>0 ? "  SAFE":""));
+                if (p.z>0 && p.z<80) GUI.Box(new Rect(p.x/GUI.matrix.m00-68,height-p.y/GUI.matrix.m11,136,24),NameOf(s.Id)+"  "+(s.Holding ? "Carrying" : s.Mode.ToString())+(s.Protected>0 ? "  SAFE":""));
             }
             if (!menu) return;
             GUILayout.BeginArea(new Rect(width-365,20,345,Mathf.Min(740,height-28)),GUI.skin.box);
@@ -169,6 +171,8 @@ namespace Minnow
             if (GUILayout.Button("Respawn aboard    F7")) local.UseRpc(ActionKey.Respawn);
             if (net.IsHost)
             {
+                if (net.ConnectedClientsIds.Count==1)
+                    GUILayout.Label("Solo    F10  Practice mate    F11  Catch drill");
                 bool enabledPranks=GUILayout.Toggle(sim.Pranks,"Allow crew pranks");
                 if (enabledPranks!=sim.Pranks)
                 {

@@ -87,6 +87,7 @@ namespace Minnow
         {
             if (net.IsServer)
             {
+                if (!peer.IsOwner) sim.Leave(PracticeId);
                 int slot=sim.Join(peer.Key);
                 if (slot<0) {net.DisconnectClient(peer.OwnerClientId);return;}
                 streams[slot]=new InputWindow();
@@ -115,7 +116,7 @@ namespace Minnow
         void ResetTrial()
         {
             if (!net.IsHost) return;
-            sim.Reset(); vessel.ResetAtSea(true); previous=vessel.Pose; epoch++;
+            sim.Leave(PracticeId); sim.Reset(); vessel.ResetAtSea(true); previous=vessel.Pose; epoch++;
         }
         void FixedUpdate()
         {

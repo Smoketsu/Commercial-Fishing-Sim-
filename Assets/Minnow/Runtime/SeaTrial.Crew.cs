@@ -10,6 +10,34 @@ namespace Minnow
         ulong pendingPerson;
         float pressedAt;
 
+        // Local-only stand-in. Real guest registration removes it before assigning a slot.
+        public const ulong PracticeId=ulong.MaxValue;
+        static string NameOf(ulong key) => key==PracticeId ? "Mate" : "#"+key;
+        public bool Practice(bool slipping)
+        {
+            if (!net.IsHost || net.ConnectedClientsIds.Count!=1 || local==null || net.ShutdownInProgress) return false;
+            int host=sim.Find(Me);
+            if (host<0) return false;
+            EndGrip();
+            sim.Leave(PracticeId);
+            int slot=sim.Join(PracticeId);
+            if (slot<0) return false;
+            streams[slot]=new InputWindow();
+            sim.Act(host,ActionKey.Respawn,vessel.Pose);
+            sim.Crew[host].Board(new System.Numerics.Vector3(0,0,-3.72f));
+            sim.Crew[host].Yaw=yaw=180;
+            pitch=10;wasLocal=true;atHelm=exterior=false;
+            ref Sailor mate=ref sim.Crew[slot];
+            mate.Board(new System.Numerics.Vector3(0,0,-4.65f));
+            if (slipping)
+            {
+                mate.Mode=Mode.Stagger;
+                mate.Velocity=-System.Numerics.Vector3.UnitZ*3.4f;
+            }
+            epoch++;
+            return true;
+        }
+
         public void CrewRequest(ulong sender,CrewAction action,ulong target,int actorVersion,int targetVersion,int gesture)
         {
             if (net.IsServer) sim.Interact(sender,action,target,actorVersion,targetVersion,gesture,vessel.Pose);
@@ -122,20 +150,20 @@ namespace Minnow
 
         string CrewPrompt(Sailor self,string fallback)
         {
-            if (self.Mode==Mode.Held) return $"Held by #{self.Partner}     Space or E  Break free";
+            if (self.Mode==Mode.Held) return $"Held by {NameOf(self.Partner)}     Space or E  Break free";
             if (self.Mode==Mode.Down) return $"Down   /   Recovering in {self.Recovery*Motor.Dt:F1} s";
             if (self.Mode==Mode.Stagger) return "Off balance";
             if (self.Holding)
             {
-                if (self.Lift<CrewRules.LiftTicks) return $"Lifting #{self.Partner}    Keep holding E";
-                return $"Carrying #{self.Partner}    Release E to set down"+
+                if (self.Lift<CrewRules.LiftTicks) return $"Lifting {NameOf(self.Partner)}    Keep holding E";
+                return $"Carrying {NameOf(self.Partner)}    Release E to set down"+
                     (self.Rescue==0 && latest.Pranks!=0 ? "    LMB  Throw":"    Rescue");
             }
             var target=Focus(self);
             if (target.Id==0) return fallback;
             if (CrewRules.Rescue(target))
-                return target.Mode==Mode.Down ? $"Hold E  Help #{target.Id} up" : $"E  Catch #{target.Id} now";
-            string hint=$"Hold E  Grab #{target.Id}";
+                return target.Mode==Mode.Down ? $"Hold E  Help {NameOf(target.Id)} up" : $"E  Catch {NameOf(target.Id)} now";
+            string hint=$"Hold E  Grab {NameOf(target.Id)}";
             if (Focus(self,true).Id==target.Id) hint+="    RMB  Shove";
             if (fallback.Length>0) hint+="    /    "+fallback;
             return hint;
