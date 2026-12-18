@@ -1,4 +1,4 @@
-"""blender -b -P Tools/Loft/Preview.py -- path/to/boat.json output-prefix 1500 [Bow Stern Bridge Chart Deck Kit Quarter Coast]"""
+"""blender -b -P Tools/Loft/Preview.py -- path/to/boat.json output-prefix 1500 [Bow Stern Bridge Chart Deck Kit Fender Scuppers Cleat Quarter Coast]"""
 import bpy, json, sys, math, os
 from mathutils import Vector
 from mathutils.noise import noise
@@ -251,13 +251,20 @@ for label,place,target,lens in [
         ('Chart',(-.48,2.96,1.56),(-.77,3.87,1.15),29),
         ('Deck',(.44,-3.04,1.61),(0,.7,1.15),25),
         ('Kit',(-.40,-.78,1.24),(-.99,.76,.66),31),
+        ('Fender',(5.66,-.77,.64),(2.36,.39,.098),43),
+        ('Scuppers',(1.02,-2.12,1.15),(2.24,-3.28,.24),31),
+        ('Cleat',(3.92,4.41,1.65),(2.25,3.04,.58),39),
         ('Quarter',(8.1,1.28,1.52),(2.25,2.75,.36),43),
         ('Coast',(19.7,11.37,2.95),(0,.96,2.05),51)]:
     if len(sys.argv)>sys.argv.index('--')+4 and label not in sys.argv[sys.argv.index('--')+4:]: continue
     sky.sun_rotation=4.17 if label in ('Stern','Deck','Kit') else 1.82
     sky.sun_elevation=.51 if label=='Kit' else .36
     scene.view_settings.exposure=-.83 if label in ('Chart','Bridge') else -1.16
-    if label=='Quarter':
+    if label in ('Fender','Scuppers'):
+        scene.view_settings.exposure=-1.77 if label=='Fender' else -1.39
+        sky.sun_rotation=.85 if label=='Fender' else 4.36
+        sky.sun_elevation=.46
+    if label in ('Quarter','Cleat'):
         sky.sun_rotation=1.1
         scene.view_settings.exposure=-1.38
     if label=='Coast':
@@ -265,7 +272,7 @@ for label,place,target,lens in [
         sky.sun_elevation=.263
         sky.sun_rotation=2.25
         sky.dust_density=3.1
-        scene.view_settings.exposure=-.97
+        scene.view_settings.exposure=-1.24
     if label in ('Bridge','Chart'):
         sky.sun_rotation=2.12
     camera.location=place

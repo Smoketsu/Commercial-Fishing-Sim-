@@ -75,11 +75,11 @@ namespace Minnow.Editor
             DeckDetails();
             // Four plates leave a true inspection well under a walkable grating.
             float z=Deck.Hatch.Z;
-            Box(Finishes.Decking,0,-.06f,(5.5f+z+.5f)/2,4.6f,.12f,5-z);
-            Box(Finishes.Decking,0,-.06f,(-5.5f+z-.5f)/2,4.6f,.12f,z+5);
+            Box(Finishes.Decking,0,-.06f,(5.5f+z+.5f)/2,4.4f,.12f,5-z);
+            Box(Finishes.Decking,0,-.06f,(-5.5f+z-.5f)/2,4.4f,.12f,z+5);
             foreach(int s in Sides)
             {
-                Box(Finishes.Decking,s*1.41f,-.06f,z,1.78f,.12f,1);
+                Box(Finishes.Decking,s*1.36f,-.06f,z,1.68f,.12f,1);
                 Box(Plate,s*.52f,-.315f,z,.027f,.61f,1);
                 Box(Plate,0,-.315f,z+.5f*s,1.04f,.61f,.027f);
                 for(int i=0;i<3;i++)
@@ -102,11 +102,6 @@ namespace Minnow.Editor
                 // Two blank deck fittings reserved for future equipment.
                 Box(Steel,s*1.33f,.009f,-5.125f,.426f,.018f,.318f);
                 Pipe(Rubber,P(s*1.33f,.018f,-5.125f),P(s*1.33f,.025f,-5.125f),.116f,12);
-                foreach(float at in new[]{-5.02f,3.35f})
-                {
-                    Pipe(Dark,P(s*2.25f,.48f,at),P(s*2.25f,.68f,at),.072f);
-                    Pipe(Steel,P(s*2.25f,.68f,at-.22f),P(s*2.25f,.68f,at+.22f),.046f);
-                }
                 Box(Gold,s*.522f,.005f,z,.04f,.01f,1.085f);
                 Box(Gold,0,.005f,z+s*.521f,1.03f,.01f,.04f);
             }

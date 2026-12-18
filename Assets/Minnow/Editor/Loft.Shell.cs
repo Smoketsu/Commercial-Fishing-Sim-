@@ -28,6 +28,12 @@ namespace Minnow.Editor
                     {
                         for(int k=0;k<finish.Length;k++)
                         {
+                            // One opening per straight bay, using matching holes on both skins.
+                            if(j<=Ports.Length && (k==5 || k==7))
+                            {
+                                OpenPlate(s,j-1,k==5,prev,rib);
+                                continue;
+                            }
                             V n=k==0 ? -Y : k==6 ? Y : (k==7 ? -s : s)*X;
                             Panel(k>=2 && k!=6 ? Finishes.Shell : finish[k],n,prev[k],prev[k+1],rib[k+1],rib[k]);
                         }
@@ -37,7 +43,7 @@ namespace Minnow.Editor
                         {
                             Pipe(Plate,prev[5]+Y*.103f,rib[5]+Y*.103f,.045f,12);
                             Pipe(Light,prev[3]+Y*.13f,rib[3]+Y*.13f,.033f,10);
-                            Pipe(Light,prev[8]+Y*.08f,rib[8]+Y*.08f,.028f,8);
+                            if(j>Ports.Length) Pipe(Light,prev[8]+Y*.08f,rib[8]+Y*.08f,.028f,8);
                         }
                         // Raised, sealed forepeak beyond the working deck.
                         if(j>=8)
@@ -79,12 +85,10 @@ namespace Minnow.Editor
                         foreach(float y in new[]{.047f,.513f})
                             Pipe(Steel,P(s*2.302f,y,z),P(s*2.319f,y,z),.014f,6);
                     }
-                    if(i%2==1 && z<2)
-                    {
-                        Box(Rubber,s*2.307f,.32f,z,.022f,.1f,.34f);
-                        Pipe(Light,P(s*2.321f,.38f,z-.175f),P(s*2.321f,.38f,z+.175f),.017f,6);
-                    }
+                    float cap=.56f+.39f*Clamp01((z-1)/6.32f);
+                    Pipe(Plate,P(s*2.25f,cap,z),P(s*2.25f,cap+.037f,z),.049f,10,.038f);
                 }
+                Fabrication(s);
                 // Toe plates, tensioned stays and a chock at each end.
                 foreach(float z in new[]{-4.15f,.71f})
                 {
@@ -96,7 +100,7 @@ namespace Minnow.Editor
                 Pipe(Alloy,P(s*2.25f,.98f,5.45f),P(0,.98f,5.45f),.035f);
                 Pipe(Light,P(s*1.12f,.65f,5.45f),P(s*1.12f,.98f,5.45f),.03f);
                 Box(Plate,s*1.15f,.42f,5.45f,2.3f,.84f,.09f);
-                Mark("TIN MINNOW",Dark,P(s*2.313f,.183f,3.52f),s*Z,Y,.043f);
+                Mark("TIN MINNOW",Dark,P(s*2.313f,.183f,3.716f),s*Z,Y,.043f);
                 // Stand-off bracket for the life ring above the starboard rail.
                 if(s>0)
                     foreach(float x in new[]{1.45f,1.83f})
@@ -130,22 +134,5 @@ namespace Minnow.Editor
             Windlass();
         }
         static float Clamp01(float x)=>Max(0,Min(1,x));
-        void Fender(int s,float z)
-        {
-            float x=2.62f*s;
-            V tip=P(x,.375f,z);
-            for(int side=-1;side<=1;side+=2)
-                Pipe("AE956D",P(2.25f*s,1,z+side*.055f),tip,.012f);
-            Hoop(Dark,tip,X,Y,.053f,.023f,24);
-            // Continuous inflatable body with swaged eye and raised abrasion ribs.
-            float[] r={.037f,.12f,.176f,.235f,.273f,.298f,.318f,.327f,.328f,.323f,.312f,.291f,.26f,.218f,.167f,.111f,.085f,.069f};
-            V Point(int i,int j)=>P(x+r[i]*Cos(j*PI/20),-.677f+.058f*i,z+r[i]*Sin(j*PI/20));
-            for(int i=1;i<r.Length;i++)
-                for(int j=0;j<40;j++)
-                    Panel(i>=15 ? Dark : Red,P(Cos(j*PI/20),0,Sin(j*PI/20)),
-                        Point(i-1,j),Point(i,j),Point(i,j+1),Point(i-1,j+1));
-            foreach(int k in new[]{6,8,10}) Hoop(Red,P(x,-.677f+.058f*k,z),X,Z,r[k],.006f,40);
-            Pipe(Dark,P(x,.28f,z),P(x,.336f,z),.074f,20);
-        }
     }
 }

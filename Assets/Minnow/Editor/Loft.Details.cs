@@ -61,7 +61,7 @@ namespace Minnow.Editor
         {
             foreach(int s in Sides)
             {
-                foreach(float z in new[]{-4.98f,-3.81f,-2.63f,-1.09f,.45f})
+                foreach(float z in new[]{-5.16f,-3.81f,-2.63f,-.79f,.68f})
                 {
                     V p=P(s*2.153f,0,z);
                     Pipe(Plate,p,p+.532f*Y,.033f,8);

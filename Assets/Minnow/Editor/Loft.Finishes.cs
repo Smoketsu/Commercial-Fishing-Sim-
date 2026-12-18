@@ -9,15 +9,15 @@ namespace Minnow.Editor
     // Editor-only finish bake. The offline renderer reads these same pixels, normals and UVs.
     internal static class Finishes
     {
-        public const string Shell="Skin", House="House", Decking="Tread", Paper="Chart", Print="Marks";
+        public const string Shell="Skin", House="House", Decking="Tread", Paper="Chart", Print="Marks", Fender="Buoy";
         public static string Map(string key)
         {
             if(key==Shell || key==House) return "Plating";
-            if(key==Decking || key==Paper || key==Print) return key;
+            if(key==Decking || key==Paper || key==Print || key==Fender) return key;
             return key=="30617B" ? "" : "Hardware";
         }
         public static (int,int) Size(string map) => map switch {
-            "Plating"=>(4096,1024), Decking=>(1024,2048), Paper=>(1024,1024), _=>(1024,1024)
+            "Plating"=>(4096,1024), Decking=>(1024,2048), Fender=>(1024,512), _=>(1024,1024)
         };
 
         // Boat-space mapping is baked at rest, including the loose and moving parts.
@@ -125,7 +125,13 @@ namespace Minnow.Editor
                 a.Layer(hit,new V(188,185,172)+V.One*shade,.76f,.72f,-.53f);
                 // Vertical weld beads and burnish to either side.
                 a.Layer(Ramp(.032f,.006f,seam)*.56f,new V(82,83,80),.61f,.54f);
-                a.Layer(Ramp(.008f,.003f,seam),new V(182,178,165)+V.One*shade,.72f,.71f,1.48f);
+                // Overlapping weld ripples follow the actual frame pitch. The narrow
+                // ground shoulders stay brighter than the surrounding sheet.
+                float ripple=.5f+.5f*Cos((y+seam*.55f)*314+1.7f*patina);
+                float bead=Ramp(.012f,.004f,seam+grain*.003f-ripple*.002f);
+                a.Layer(bead,new V(175,175,165)+V.One*(shade*.52f+34*ripple),.76f,.67f,1.55f+ripple*.96f);
+                float weld=Abs(y-belt-.217f);
+                a.Layer(Ramp(.016f,.004f,weld+patina*.012f),new V(154,155,149)+V.One*shade,.74f,.61f,1.14f);
             }
             // Mineral veil and narrow runs below the cap, window sill and dissimilar fixings.
             float drop=cabin && y<1.09f ? 1.09f-y : upper-y;
@@ -141,11 +147,15 @@ namespace Minnow.Editor
             a.Layer(Ramp(.023f,.003f,run)*depth*1.35f,new V(142,78,37)+V.One*shade,.12f,.32f,.33f);
             if(!cabin)
             {
-                // Rust carried down from fasteners at scupper corners.
-                float port=Gap(x-.90833f,1.81667f);
-                float tail=Abs(port-.16f+drift);
-                float stain=(.52f+.4f*age)*Ramp(.37f,.305f,y)*Ramp(-.47f,.29f,y+wear*.34f)*Ramp(2.15f,1.7f,x);
-                a.Layer(stain*Ramp(.057f,.005f,tail+patina*.05f),Oxide+V.One*shade,.09f,.37f,.25f);
+                // Drainage follows the physical mouths rather than an unrelated repeat.
+                float port=10;
+                for(int i=0;i<Loft.Drains;i++) port=Min(port,Abs(x-Loft.Ports[i]));
+                float drops=Ramp(.028f,-.014f,y)*Ramp(-.66f,-.14f,y+wear*.24f);
+                float wet=drops*Ramp(.197f,.132f,port+drift+wear*.047f);
+                a.Layer(wet*.67f,a.c*.61f,.42f,.85f);
+                float tail=Abs(port-.147f+drift);
+                a.Layer(drops*Ramp(.048f,.004f,tail+patina*.04f),Oxide+V.One*shade,.09f,.37f,.25f);
+                a.Layer(drops*Ramp(.011f,.002f,Abs(port-.187f)+drift)*.58f,Salt,.05f,.25f,.28f);
             }
             a.Layer(Ramp(.35f,.53f,wear)*.66f,Salt,.25f,.32f,.29f);
             a.Layer(Ramp(-.33f,-.58f,wear)*.71f,Oxide,.13f,.28f,-.48f);
@@ -179,6 +189,26 @@ namespace Minnow.Editor
             a.ao=1-.36f*muck;
             return a;
         }
+        static Coat RubberFloat(float u,float v)
+        {
+            // Worn red elastomer with a chalked shoulder, dark neck and dock transfer.
+            float grain=Noise(906*u,440*v)-.5f;
+            float bloom=Field(u*16,v*7)-.5f;
+            float grit=Field(u*101,v*42)-.5f;
+            float drag=Field(u*11+v*4,v*166)+grain*.19f;
+            float rub=Ramp(.32f,.045f,Abs(u-.51f)+bloom*.24f)*Ramp(.41f,.12f,Abs(v-.43f));
+            float low=Ramp(.21f,.05f,v+grit*.12f+bloom*.14f);
+            var a=new Coat(new V(203,63,32)+V.One*(bloom*57+grit*35+grain*28),.016f,
+                .44f+.18f*bloom+.22f*grit,grain*.24f+grit*.31f);
+            a.Layer(.34f*Ramp(.1f,.73f,v)*Ramp(-.32f,.32f,bloom+.31f*grain),new V(238,162,112),.01f,.27f);
+            a.Layer(rub*Ramp(.51f,.72f,drag+bloom*.32f),Tar,.014f,.34f,-.36f);
+            a.Layer(rub*Ramp(.67f,.79f,drag),Salt,.016f,.28f,-.48f);
+            a.Layer(low*.68f,new V(67,54,29)+V.One*(grit*80),.01f,.59f);
+            a.Layer(Ramp(.81f,.43f,v)*.53f,a.c*.82f,.01f,.77f);
+            a.Layer(Ramp(.898f,.905f,v),new V(29,41,51)+V.One*(grit*48+grain*22),.025f,.38f);
+            return a;
+        }
+
         static Coat Hardware(float u,float v)
         {
             float p=Field(u*6,v*6)-.5f,n=Field(u*58,v*58)-.5f;
@@ -217,7 +247,8 @@ namespace Minnow.Editor
                         float u=(i+.5f)/Width;
                         Coat a=key switch {
                             "Plating"=>Plating(20*u,5*v-1.1f),
-                            Decking=>Deck(6*u-3,12*v-6), Paper=>Chart(u,v), _=>Hardware(u,v)
+                            Decking=>Deck(6*u-3,12*v-6), Paper=>Chart(u,v),
+                            Fender=>RubberFloat(u,v), _=>Hardware(u,v)
                         };
                         int pixel=i+j*Width;
                         relief[pixel]=a.h;

@@ -121,6 +121,39 @@ static bool Hits(Vector3 start,Vector3 delta,Vector3 a,Vector3 b,Vector3 c)
     float t=Vector3.Dot(c-a,q)/det;
     return t>0 && t<1;
 }
+// Check both skins on a grid around every port. At the open throat the
+// centreline also needs to clear the actual bars, rail structure and grates.
+var hull=boat.Parts["Welded hull"];
+int panels=0;
+foreach(int side in new[]{-1,1})
+{
+    Vector3 ray=side*.26f*Vector3.UnitX;
+    for(int bay=0;bay<Loft.Ports.Length;bay++)
+    {
+        bool drain=bay<Loft.Drains;
+        float z=Loft.Ports[bay];
+        Vector3 centre=new Vector3(side*2.13f,drain ? .071f : .38f,z);
+        foreach(var group in new[]{hull,boat.Parts["Working deck"]})
+            foreach(var mesh in group.Faces.Values)
+                for(int i=0;i<mesh.Count;i+=3)
+                    if(Hits(centre,ray,mesh[i],mesh[i+1],mesh[i+2]))
+                        throw new Exception($"Blocked passage at {centre}");
+        var skin=hull.Faces[Finishes.Shell];
+        foreach(float offset in new[]{-.222f,-.101f,.012f,.106f,.223f})
+            foreach(float height in new[]{.034f,.093f,.176f,.218f,.262f,.353f,.389f,.509f})
+            {
+                var p=new Vector3(centre.X,height,z+offset);
+                bool open=MathF.Abs(offset)<.14f && (drain ? height<.132f : height>.302f && height<.45f);
+                int count=0;
+                for(int i=0;i<skin.Count;i+=3)
+                    if(Hits(p,ray,skin[i],skin[i+1],skin[i+2])) count++;
+                if(count!=(open ? 0 : 2)) throw new Exception($"Unexpected skin count {count} at {p}");
+                panels++;
+            }
+    }
+}
+Console.WriteLine($"PASS  {2*Loft.Ports.Length} open passages and {panels} plating probes");
+
 for(int preset=0;preset<3;preset++)
 {
     Vector3 eye=Minnow.Deck.Pilot+Vector3.UnitY*Minnow.Deck.Eye(preset);
@@ -145,7 +178,7 @@ for(int preset=0;preset<3;preset++)
 
 if(args.Length==1)
 {
-    foreach(string key in new[]{"Plating","Hardware","Tread","Chart"})
+    foreach(string key in new[]{"Plating","Hardware","Tread","Chart",Finishes.Fender})
     {
         var m=new Finishes.Maps(key);
         int dark=255,light=0,rough=255,polished=0;

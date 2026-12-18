@@ -13,6 +13,7 @@ namespace Minnow.Editor
         {
             public V Pivot;
             public readonly List<System.Numerics.Vector2> PrintUV=new List<System.Numerics.Vector2>();
+            public readonly List<System.Numerics.Vector2> FenderUV=new List<System.Numerics.Vector2>();
             public readonly Dictionary<string,V[]> Normals=new Dictionary<string,V[]>();
             public readonly Dictionary<string,System.Numerics.Vector2[]> UVs=new Dictionary<string,System.Numerics.Vector2[]>();
 
@@ -36,7 +37,8 @@ namespace Minnow.Editor
                             if(!neighbours.TryGetValue(id,out var near)) neighbours[id]=near=new List<V>();
                             if(!near.Contains(n)) near.Add(n);
                             normals[j]=n;
-                            uv[j]=batch.Key==Finishes.Print ? PrintUV[j] : Finishes.UV(batch.Key,v[j]+Pivot,n);
+                            uv[j]=batch.Key==Finishes.Print ? PrintUV[j] :
+                                batch.Key==Finishes.Fender ? FenderUV[j] : Finishes.UV(batch.Key,v[j]+Pivot,n);
                         }
                     }
                 }
