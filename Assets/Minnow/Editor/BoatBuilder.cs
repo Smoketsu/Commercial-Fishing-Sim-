@@ -57,6 +57,12 @@ namespace Minnow.Editor
             v.load=Box(h,"750 kg test load",Yellow,0,0,0,.92f,.8f,.92f);
             for(int i=-1;i<=1;i+=2) Box(v.load,"Tie",Black,i*.3f,0,0,.055f,1.02f,1.01f);
             v.load.gameObject.SetActive(false);
+            v.warps=new Transform[2];
+            for(int j=0;j<2;j++)
+            {
+                v.warps[j]=Box(root,"Mooring line","E6B86D",0,0,0,.045f,.045f,1);
+                v.warps[j].gameObject.SetActive(false);
+            }
             v.line=Box(root,"Lifeline",Yellow,0,0,0,.02f,.02f,1);
             v.workLight=Root(h,"Deck flood",new Vector3(0,2.28f,.58f)).gameObject.AddComponent<Light>();
             v.workLight.type=LightType.Point;v.workLight.range=10;v.workLight.intensity=4200;v.workLight.color=new Color(1,.74f,.39f);

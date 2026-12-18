@@ -185,7 +185,7 @@ namespace Minnow
             Assert.That(v.hull.GetComponentsInChildren<Collider>(true),Is.Empty,
                 "The presentation hull must not push crew or affect buoyancy.");
             Assert.That(trial.vessel.GetComponents<BoxCollider>().Length,Is.EqualTo(1+Deck.Blocks.Length));
-            Assert.That((int)trial.net.NetworkConfig.ProtocolVersion,Is.EqualTo(11));
+            Assert.That((int)trial.net.NetworkConfig.ProtocolVersion,Is.EqualTo(12));
             trial.HostTrial();
             yield return new WaitForSecondsRealtime(4);
             Assert.That(trial.net.IsHost,Is.True);
@@ -275,6 +275,8 @@ namespace Minnow
             trial.PortRequest(1,new PortOrder{Action=PortAction.Depart,Revision=trial.Ledger.Revision});
             yield return new WaitForSecondsRealtime(.3f);
             Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Pier));
+            Assert.That(trial.harbor.GetComponent<BoxCollider>(),Is.Not.Null);
+            Assert.That(trial.view.warps.Length,Is.EqualTo(2));
             Assert.That(trial.Latest.DayClock,Is.LessThan(0));
             Assert.That(trial.Latest.Fishing.Hold.Clock,Is.Zero);
             Assert.That(trial.Practice(false),Is.False);

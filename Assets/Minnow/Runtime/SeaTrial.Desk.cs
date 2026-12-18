@@ -8,16 +8,18 @@ namespace Minnow
     {
         readonly string[] wage=new string[6];
         int page=-1;
+        const float SaleSeconds=.85f;
+        float saleHeld;
         bool inDesk;
         Vector2 scroll;
         void ResetDesk()
         {
-            page=-1;scroll=Vector2.zero;
+            saleHeld=0;page=-1;scroll=Vector2.zero;
             for(int i=0;i<6;i++) wage[i]="";
         }
         void Request(PortAction action,int target=-1)
         {
-            local.PortRpc(new PortOrder{Action=action,Seat=target,Revision=board.Revision});
+            local.PortRpc(new PortOrder{Action=action,Seat=target,Revision=board.Revision,Trip=board.Generation,Lines=board.Lines});
         }
 
         bool DeskInput()
@@ -75,17 +77,21 @@ namespace Minnow
                         GUILayout.EndHorizontal();
                     }
                 }
-                if(b.Planning || b.Stage==TripStage.Replay)
+                if(b.Planning)
                 {
                     bool replay=b.Stage==TripStage.Replay;
                     GUILayout.Space(8);
                     GUILayout.Label("Mackerel    $25 fresh    /    $20 after 4 min    /    $12.50 after 8 min    ·    Ice locks the grade");
-                    GUILayout.Label("21 min at sea. Sail north 96 m to the gulls. Return between the four lamps below 2 kn and press H.");
+                    GUILayout.Label("21 min at sea. Sail north 96 m to the gulls. Return below 2 kn. M ties the lines. Hold H to sell.");
                     GUILayout.Label("A tow pays half for latched boxes only. Late sales never reduce the quota.");
-                    if(replay) GUILayout.Label("Unfinished trip. Returning crew only. The original target and day will be restored.");
+                    if(replay)
+                    {
+                        GUILayout.Label($"<b>Replay day {b.Last.Day}</b> with the crew aboard now. Original target and seed. Mid-trip cargo resets.");
+                        GUILayout.Label("Replacements can join here. Prior wallets stay with their owners. Check officers before departing.");
+                    }
                     if(b.Online<2) GUILayout.Label("Waiting for a second player. Use Join crew on another client.");
                     else if(b.Seat(Me)!=b.Captain) GUILayout.Label("Waiting for the captain to depart.");
-                    else if(GUILayout.Button(replay ? "Replay day "+b.Last.Day:
+                    else if(GUILayout.Button(replay ? $"Replay day {b.Last.Day} with {b.Online} aboard":
                         b.Days.Count==0 ? $"Sign ${goal} quota and depart" : "Same loadout    /    Start day "+(b.Days.Count+1),
                         GUILayout.Height(36))) Request(PortAction.Depart);
                 }
@@ -184,18 +190,31 @@ namespace Minnow
             int seconds=(latest.DayClock+49)/50;
             var cargo=latest.Fishing.Hold;
             int secured=Harbor.Secured(cargo);
-            string alarm=seconds<=30 ? "  ·  LAST CALL":seconds<=120 ? "  ·  RETURN NOW":"";
-            string route=Harbor.Inside(frame) ? Harbor.Safe(frame) ?
-                (self.Mode==Mode.Deck || self.Mode==Mode.Helm ? "H   Ring sale bell now":"Get aboard to sell"):
-                $"Slow below 2 kn    /    {Harbor.Speed(frame):F1} kn":
-                $"Berth   {offset.Length():F0} m    {bearing:000}°    /    Enter below 2 kn";
+            int sale=secured+Harbor.Price(cargo.CurrentCents,false);
             float toward=System.Numerics.Vector3.Dot(offset,frame.Velocity)/Mathf.Max(.1f,offset.Length());
-            if(!Harbor.Inside(frame) && toward>.25f) route+=$"   ·   ~{offset.Length()/toward:F0}s";
+            bool inbound=!Harbor.Inside(frame) && toward>.25f;
+            float eta=offset.Length()/Mathf.Max(.25f,toward)+15;
+            bool tight=inbound && eta>=seconds;
+            string alarm=seconds<=30 ? "  ·  LAST CALL":seconds<=120 ? "  ·  RETURN NOW":tight ? "  ·  LITTLE TIME":"";
+            string route;
+            if(board.Lines==0) route="Leave the lamps    /    Fishing grounds 96 m north";
+            else if(!Harbor.Inside(frame))
+            {
+                route=$"Buyer   {offset.Length():F0} m   {bearing:000}°    /    Approach below 2 kn";
+                if(inbound) route+=$"   ·   ~{eta:F0}s incl. docking";
+            }
+            else if(!Harbor.Safe(frame)) route=$"Slow below 2 kn    /    {Harbor.Speed(frame):F1} kn";
+            else if(self.Mode!=Mode.Deck && self.Mode!=Mode.Helm) route="Get aboard to handle lines or sell";
+            else if(!board.Tied) route="M   Tie up    /    Clock runs until the sale";
+            else if(saleHeld>0) route=$"End day for ${sale}    {saleHeld/SaleSeconds:P0}    /    Release H to cancel";
+            else route=$"M   Cast off     /     Hold H to end day   •   "+(sale==0 ? "EMPTY   $0":"$"+sale);
+            int atRisk=latest.Fishing.Pending;
+            string extra=atRisk==0 ? "":$"    {atRisk} unsold";
             var old=GUI.color;
-            if(seconds<=120) GUI.color=seconds<=30 ? new Color(1,.45f,.3f):new Color(1,.83f,.4f);
-            GUI.Box(new Rect(width/2-230,76,460,66),
+            if(seconds<=120 || tight) GUI.color=seconds<=30 ? new Color(1,.45f,.3f):new Color(1,.83f,.4f);
+            GUI.Box(new Rect(width/2-272,76,544,66),
                 $"<b>DAY {board.Last.Day} / 3     {seconds/60:00}:{seconds%60:00}{alarm}</b>\n"+
-                $"Banked ${board.Banked}    Owed ${board.Owed}    Secured ${secured}\n"+route);
+                $"Owed ${board.Owed}    Sale ${sale}    Tow ${Harbor.Secured(cargo,true)} cash only{extra}\n"+route);
             GUI.color=old;
             if(!Harbor.Inside(frame) && offset.Length()<350)
             {

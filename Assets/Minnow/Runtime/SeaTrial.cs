@@ -35,7 +35,7 @@ namespace Minnow
             Active=this;
             Application.runInBackground=true;
             Time.fixedDeltaTime=Motor.Dt;
-            net.NetworkConfig.ProtocolVersion=11;
+            net.NetworkConfig.ProtocolVersion=12;
             net.NetworkConfig.ConnectionApproval=true;
             net.ConnectionApprovalCallback=Approve;
             net.OnClientDisconnectCallback+=Disconnected;
@@ -155,6 +155,12 @@ namespace Minnow
             Frame pose=vessel.Pose;
             if(Sailing)
             {
+                if(company!=null)
+                {
+                    int lines=company.Book.Lines;
+                    company.Observe(pose);
+                    if(lines!=company.Book.Lines) publish=true;
+                }
                 sim.Tick(commands,previous,pose,ocean);
                 previous=pose;
                 if(company!=null && company.Tick(sim.Fishing))
@@ -162,7 +168,15 @@ namespace Minnow
                     PortTransition(TripStage.Sailing);
                     pose=vessel.Pose;
                 }
-                else if(Sailing) vessel.Drive(sim,ocean);
+                else if(Sailing)
+                {
+                    if(company!=null && company.Book.Tied)
+                    {
+                        sim.Throttle=sim.Rudder=0;
+                        vessel.HoldLines(company.TiePoint);
+                    }
+                    vessel.Drive(sim,ocean);
+                }
                 else if(company.Frozen) vessel.body.isKinematic=true;
             }
             PublishBoard();
@@ -240,6 +254,7 @@ namespace Minnow
                 self.Pos=display.Hull.World(predictionHull.Local(self.Pos));
             CameraPose(self,display.Hull);
             view.Show(display,Me,exterior,self);
+            view.Mooring(board!=null && board.Tied);
             var mouse=UnityEngine.InputSystem.Mouse.current;
             bool winding=!menu && mouse!=null && mouse.leftButton.isPressed && !mouse.rightButton.isPressed;
             view.fish.Draw(display,self,view,ocean,eyes,winding);

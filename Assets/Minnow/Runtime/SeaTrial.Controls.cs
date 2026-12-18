@@ -25,6 +25,7 @@ namespace Minnow
             if(DeskInput()) return;
             if (k.escapeKey.wasPressedThisFrame || k.f1Key.wasPressedThisFrame)
             {
+                saleHeld=0;
                 menu=!menu;
                 if (menu) {EndGrip();Unlock();}
                 else
@@ -47,11 +48,28 @@ namespace Minnow
                 if (exterior) orbitHeight=Mathf.Clamp(orbitHeight-delta.y,10,69);
                 else pitch=Mathf.Clamp(pitch-delta.y,-83,83);
             }
-            if(board!=null && k.hKey.wasPressedThisFrame && Harbor.Safe(latest.Hull))
+            if(board!=null && board.Lines!=0 && (self.Mode==Mode.Deck || self.Mode==Mode.Helm))
             {
-                Request(PortAction.Bell);
-                return;
+                if(k.mKey.wasPressedThisFrame && (board.Tied || Harbor.Safe(latest.Hull)))
+                {
+                    saleHeld=0;
+                    Request(board.Tied ? PortAction.CastOff:PortAction.Tie);
+                    return;
+                }
+                if(board.Tied && Harbor.Safe(latest.Hull) && k.hKey.isPressed)
+                {
+                    // Require a fresh press after tying up. Release or a menu cancels the hold.
+                    if(k.hKey.wasPressedThisFrame) saleHeld=.001f;
+                    if(saleHeld>0) saleHeld+=Mathf.Min(.1f,Time.unscaledDeltaTime);
+                    if(saleHeld>=SaleSeconds)
+                    {
+                        saleHeld=0;
+                        Request(PortAction.Bell);
+                    }
+                    return;
+                }
             }
+            saleHeld=0;
             if(!FishInput(self,k,mouse)) CrewInput(self,k,mouse);
             ReelSound();
             if (board==null && k.f6Key.wasPressedThisFrame) local.UseRpc(ActionKey.Overboard);
