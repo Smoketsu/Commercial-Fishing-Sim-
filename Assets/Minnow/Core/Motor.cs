@@ -4,7 +4,7 @@ using V = System.Numerics.Vector3;
 namespace Minnow
 {
     public enum Mode : byte { Deck, Air, Swim, Climbing, Helm, Towed, Stagger, Down, Held }
-    [Flags] public enum Buttons : byte { Sprint=1, Duck=2, Jump=4, Brace=8, Reel=16, Grip=32 }
+    [Flags] public enum Buttons : byte { Sprint=1, Duck=2, Jump=4, Brace=8, Reel=16, Grip=32, Ease=64 }
     public struct Command
     {
         public int Seq;

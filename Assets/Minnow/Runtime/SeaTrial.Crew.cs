@@ -45,7 +45,7 @@ namespace Minnow
 
         Sailor Focus(Sailor self,bool shove=false)
         {
-            if (!CrewRules.Available(self,latest.Box.Owner,latest.Line.User)) return default;
+            if (latest.Fishing.Busy(self.Id) || !CrewRules.Available(self,latest.Box.Owner,latest.Line.User)) return default;
             var best=default(Sailor);
             float score=float.MaxValue;
             for(int i=0;i<6;i++)

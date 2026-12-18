@@ -15,6 +15,7 @@ namespace Minnow
         public ulong Pilot;
         public Ring Line;
         public Tote Box;
+        public Fishery Fishing;
         public Sailor A,B,C,D,E,F;
         public Sailor At(int i) => i switch {0=>A,1=>B,2=>C,3=>D,4=>E,5=>F,_=>default};
         public Sailor Get(ulong id)
@@ -78,6 +79,12 @@ namespace Minnow
         {
             if (IsServer && info.Receive.SenderClientId==OwnerClientId)
                 SeaTrial.Active.CrewRequest(Key,action,target,actorVersion,targetVersion,gesture);
+        }
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void FishRpc(FishAction action,int rail,int revision,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.HandleFish(Key,action,rail,revision);
         }
         [Rpc(SendTo.NotServer,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
         public void WorldRpc(Snapshot snapshot,RpcParams info=default)

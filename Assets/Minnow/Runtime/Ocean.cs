@@ -32,9 +32,12 @@ namespace Minnow
             if (sky.profile.TryGet<Fog>(out var fog))
                 fog.meanFreePath.Override(weather==0 ? 2100 : weather==1 ? 370 : 85);
         }
-        public float Height(V world)
+        public float Height(V world)=>Project(world,true);
+        // Visual markers must not inflate the host simulation query counters.
+        public float DisplayHeight(V world)=>Project(world,false);
+        float Project(V world,bool gameplay)
         {
-            Samples++;
+            if(gameplay) Samples++;
             var point=new Unity.Mathematics.float3(world.X,0,world.Z);
             var query=new WaterSearchParameters
             {
@@ -44,6 +47,7 @@ namespace Minnow
             if (water.ProjectPointOnWaterSurface(query,out var hit) &&
                 Mathf.Abs(hit.projectedPositionWS.y)<20 && hit.error<.35f)
                 return hit.projectedPositionWS.y;
+            if(!gameplay) return 0;
             Misses++;
             // Fail visibly during HDRP startup or when script interactions are disabled.
             if (Misses==1) Debug.LogWarning("Minnow: water query unavailable. Using sea level for this sample. Check F3.");
