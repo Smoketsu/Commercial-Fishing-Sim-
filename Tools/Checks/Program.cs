@@ -13,3 +13,6 @@ ClaimBench.Run(6);
 CrewBench.Race(2);
 CrewBench.Race(6);
 CrewBench.Throws();
+
+AnglingBench.Run(2);
+AnglingBench.Run(6);

@@ -55,6 +55,52 @@ namespace Minnow
             }
         }
 
+        static void FirstFishCircuit()
+        {
+            var t=new Trip(1);var w=t.w;
+            w.Reset();
+            void WalkTo(V to)
+            {
+                for(int j=0;j<120;j++)
+                {
+                    var diff=to-w.Crew[0].Pos;
+                    if(diff.Length()<.025f) {t.keys[0]=default;return;}
+                    V dir=diff/(3.35f*Motor.Dt*(w.Fishing.Hold.Carrier==1 ? .72f:1));
+                    if(dir.LengthSquared()>1) dir=V.Normalize(dir);
+                    t.keys[0]=new Command{X=dir.X,Z=dir.Z};
+                    t.Wait(1);
+                }
+                throw new Exception($"Fish route blocked at {w.Crew[0].Pos} heading to {to}");
+            }
+            V corner=new V(-.70f,0,-1.50f);
+            WalkTo(corner);WalkTo(Deck.Casting(0));
+            t.keys[0]=new Command{Yaw=-90};t.Wait(1);
+            Check(Fishery.Nearest(w.Crew[0].Pos)==0,"Find port rod");
+            t.Land();
+            WalkTo(corner);WalkTo(new V(-.81f,0,-.35f));
+            w.Act(0,ActionKey.OpenIce,t.hull);
+            Check(w.IceOpen && t.Ask(0,FishAction.Ice,-1) && t.Ask(0,FishAction.Seal,-1)
+                && t.Ask(0,FishAction.Carry,-1),"Chest operation");
+            WalkTo(Deck.Pad(0));
+            Check(t.Ask(0,FishAction.Stow,-1) && w.Fishing.Hold.InSlot(0)==1 &&
+                w.Fishing.Hold.Clock<15000,"First fish route");
+        }
+
+        static void BoatPull()
+        {
+            var t=new Trip();t.Hook();
+            var old=t.hull;
+            for(int i=0;i<165;i++)
+            {
+                var p=old.Origin+V.UnitX*.10f;
+                var next=new Frame(p,old.Rotation,V.UnitX*5,V.Zero,p);
+                t.w.Tick(t.keys,old,next,sea);
+                if(i==89) Check(t.w.Fishing.A.Tension>.6f,"No load before the surge");
+                old=next;
+            }
+            Check(t.w.Fishing.A.Phase==RodPhase.Broken,"Moving away must load the hook");
+        }
+
         static void TransferLiveFish()
         {
             var t=new Trip(3);var w=t.w;
