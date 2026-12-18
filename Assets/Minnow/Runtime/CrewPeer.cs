@@ -1,0 +1,73 @@
+using Unity.Netcode;
+using V=System.Numerics.Vector3;
+using Q=System.Numerics.Quaternion;
+
+namespace Minnow
+{
+    public struct InputPacket : INetworkSerializeByMemcpy { public Command A,B,C; }
+    // Single-version Windows test protocol. All fields are unmanaged, with no object identities on the wire.
+    public struct Snapshot : INetworkSerializeByMemcpy
+    {
+        public int Tick, Epoch, Sea, Weather, Cargo;
+        public float Gain, Throttle, Rudder, OceanTime, Support;
+        public byte Lamp;
+        public Frame Hull;
+        public ulong Pilot;
+        public Ring Line;
+        public Sailor A,B,C,D,E,F;
+        public Sailor At(int i) => i switch {0=>A,1=>B,2=>C,3=>D,4=>E,5=>F,_=>default};
+        public Sailor Get(ulong id)
+        {
+            for(int i=0;i<6;i++) if (At(i).Id==id) return At(i);
+            return default;
+        }
+        public static Snapshot Blend(Snapshot a,Snapshot b,float t)
+        {
+            if (a.Tick==0 || a.Epoch!=b.Epoch) return b;
+            var h=b.Hull;
+            b.Hull=new Frame(V.Lerp(a.Hull.Origin,h.Origin,t),Q.Slerp(a.Hull.Rotation,h.Rotation,t),
+                h.Velocity,h.Angular,h.Centre);
+            b.A=Mix(a.A,b.A,t); b.B=Mix(a.B,b.B,t); b.C=Mix(a.C,b.C,t);
+            b.D=Mix(a.D,b.D,t); b.E=Mix(a.E,b.E,t); b.F=Mix(a.F,b.F,t);
+            if (a.Line.State==b.Line.State) b.Line.Point=V.Lerp(a.Line.Point,b.Line.Point,t);
+            return b;
+        }
+        static Sailor Mix(Sailor a,Sailor b,float t)
+        {
+            if (a.Id==b.Id && a.Mode==b.Mode && V.DistanceSquared(a.Pos,b.Pos)<9)
+            {
+                b.Pos=V.Lerp(a.Pos,b.Pos,t);
+                b.Yaw=UnityEngine.Mathf.LerpAngle(a.Yaw,b.Yaw,t);
+            }
+            return b;
+        }
+    }
+
+    public sealed class CrewPeer : NetworkBehaviour
+    {
+        public ulong Key=>OwnerClientId+1;
+        public override void OnNetworkSpawn() => SeaTrial.Active.Register(this);
+        public override void OnNetworkDespawn()
+        {
+            if (SeaTrial.Active!=null) SeaTrial.Active.Unregister(this);
+        }
+        [Rpc(SendTo.Server,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
+        public void MoveRpc(InputPacket packet,RpcParams info=default)
+        {
+            if (IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.Receive(Key,packet);
+        }
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void UseRpc(ActionKey action,RpcParams info=default)
+        {
+            if (IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.Use(Key,action);
+        }
+        [Rpc(SendTo.NotServer,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
+        public void WorldRpc(Snapshot snapshot,RpcParams info=default)
+        {
+            if (!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.Accept(snapshot);
+        }
+    }
+}

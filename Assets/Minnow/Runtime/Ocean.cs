@@ -1,0 +1,53 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    public sealed class Ocean : MonoBehaviour, ISea
+    {
+        public WaterSurface water;
+        public Volume sky;
+        public Light sun;
+        public int Misses {get;private set;}
+        public int Samples {get;private set;}
+        public int Weather {get;private set;}=-1;
+        public int SeaState {get;private set;}=-1;
+        public float Gain {get;private set;}
+        public void Set(int sea,float gain,int weather)
+        {
+            if (sea!=SeaState || gain!=Gain)
+            {
+                SeaState=sea; Gain=gain;
+                water.largeWindSpeed=sea==0 ? 13 : sea==1 ? 32 : 57;
+                water.largeBand0Multiplier=(sea==0 ? .34f : sea==1 ? .68f : 1f)*gain;
+                water.largeBand1Multiplier=water.largeBand0Multiplier*.72f;
+                water.largeOrientationValue=32;
+            }
+            if (weather==Weather) return;
+            Weather=weather;
+            sun.intensity=weather==0 ? 72000 : weather==1 ? 30000 : 11500;
+            sun.color=weather==0 ? new Color(1,.92f,.78f) : new Color(.73f,.82f,1);
+            if (sky.profile.TryGet<Fog>(out var fog))
+                fog.meanFreePath.Override(weather==0 ? 2100 : weather==1 ? 370 : 85);
+        }
+        public float Height(V world)
+        {
+            Samples++;
+            var point=new Unity.Mathematics.float3(world.X,0,world.Z);
+            var query=new WaterSearchParameters
+            {
+                startPositionWS=point, targetPositionWS=point,
+                error=.015f, maxIterations=10, includeDeformation=false, excludeSimulation=false
+            };
+            if (water.ProjectPointOnWaterSurface(query,out var hit) &&
+                Mathf.Abs(hit.projectedPositionWS.y)<20 && hit.error<.35f)
+                return hit.projectedPositionWS.y;
+            Misses++;
+            // Fail visibly during HDRP startup or when script interactions are disabled.
+            if (Misses==1) Debug.LogWarning("Minnow: water query unavailable. Using sea level for this sample. Check F3.");
+            return 0;
+        }
+    }
+}

@@ -1,0 +1,199 @@
+using System;
+using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using V=System.Numerics.Vector3;
+namespace Minnow
+{
+    public sealed partial class SeaTrial : MonoBehaviour
+    {
+        public static SeaTrial Active {get;private set;}
+        public NetworkManager net;
+        public UnityTransport transport;
+        public Vessel vessel;
+        public Ocean ocean;
+        public ShipView view;
+        public Camera eyes;
+
+        readonly Watch sim=new Watch();
+        readonly InputWindow[] streams=new InputWindow[6];
+        readonly Command[] commands=new Command[6], history=new Command[128];
+        CrewPeer local;
+        Frame previous,predictionHull;
+        Snapshot latest,older,display;
+        Sailor predicted;
+        int tick,epoch,sequence;
+        float received,correction,peak;
+        V smoothing;
+        string status="Ready";
+        bool running;
+        ulong Me=>net.LocalClientId+1;
+
+        void Awake()
+        {
+            Active=this;
+            Application.runInBackground=true;
+            Time.fixedDeltaTime=Motor.Dt;
+            net.NetworkConfig.ConnectionApproval=true;
+            net.ConnectionApprovalCallback=Approve;
+            net.OnClientDisconnectCallback+=Disconnected;
+            ocean.Set(0,1,0);
+            vessel.ResetAtSea(false);
+            LoadComfort();
+        }
+        void OnDestroy()
+        {
+            if (Active==this) Active=null;
+            if (net!=null) net.OnClientDisconnectCallback-=Disconnected;
+            Unlock();
+        }
+        void Approve(NetworkManager.ConnectionApprovalRequest req, NetworkManager.ConnectionApprovalResponse res)
+        {
+            res.Approved=net.ConnectedClientsIds.Count<6;
+            res.CreatePlayerObject=res.Approved;
+            res.Pending=false;
+            if (!res.Approved) res.Reason="Crew full";
+        }
+        void Connect(bool host)
+        {
+            if (net.IsListening || net.ShutdownInProgress || running) return;
+            if (!ushort.TryParse(port,out var udp) || udp==0) {status="Invalid port";return;}
+            if (!host && (!System.Net.IPAddress.TryParse(address,out var ip) ||
+                    ip.AddressFamily!=System.Net.Sockets.AddressFamily.InterNetwork))
+            {status="Enter the host's IPv4 address";return;}
+            local=null; latest=older=display=default; predicted=default;
+            sim.Reset(); Array.Clear(sim.Crew,0,6); Array.Clear(history,0,128);
+            sequence=tick=epoch=0; peak=correction=0; smoothing=V.Zero; exterior=false;
+            jump=false; yaw=pitch=0; wasLocal=true;
+            transport.SetConnectionData(host ? "127.0.0.1" : address,udp,host ? "0.0.0.0" : null);
+            vessel.ResetAtSea(host); previous=vessel.Pose;
+            running=host ? net.StartHost() : net.StartClient();
+            status=running ? "Connecting..." : "Start failed. Check Console.";
+        }
+        void Disconnected(ulong client)
+        {
+            if (net.IsServer) sim.Leave(client+1);
+            if (client==net.LocalClientId || !net.IsServer && client==NetworkManager.ServerClientId)
+                status=string.IsNullOrEmpty(net.DisconnectReason) ? "Disconnected" : net.DisconnectReason;
+        }
+        public void Register(CrewPeer peer)
+        {
+            if (net.IsServer)
+            {
+                int slot=sim.Join(peer.Key);
+                if (slot<0) {net.DisconnectClient(peer.OwnerClientId);return;}
+                streams[slot]=new InputWindow();
+            }
+            if (peer.IsOwner) {local=peer; menu=false; Lock();status="Connected";}
+        }
+        public void Unregister(CrewPeer peer)
+        {
+            if (net.IsServer) sim.Leave(peer.Key);
+            if (peer==local) {local=null; Unlock();}
+        }
+        public void Receive(ulong id,InputPacket packet)
+        {
+            int i=sim.Find(id);
+            if (i<0) return;
+            streams[i].Push(packet.A); streams[i].Push(packet.B); streams[i].Push(packet.C);
+        }
+        public void Use(ulong id,ActionKey action)
+        {
+            if (net.IsServer) sim.Act(sim.Find(id),action,vessel.Pose);
+        }
+        void ResetTrial()
+        {
+            if (!net.IsHost) return;
+            sim.Reset(); vessel.ResetAtSea(true); previous=vessel.Pose; epoch++;
+        }
+        void FixedUpdate()
+        {
+            if (!running || !net.IsListening || net.ShutdownInProgress || local==null || !local.IsSpawned) return;
+            var cmd=ReadCommand(++sequence);
+            history[sequence%128]=cmd;
+            var packet=new InputPacket{A=history[(sequence+126)%128],B=history[(sequence+127)%128],C=cmd};
+            if (net.IsHost) Receive(Me,packet);
+            else
+            {
+                local.MoveRpc(packet);
+                if (predicted.Id!=0) Predict(cmd);
+                return;
+            }
+
+            for(int i=0;i<6;i++) commands[i]=sim.Crew[i].Id!=0 ? streams[i].Take() : default;
+            Frame pose=vessel.Pose;
+            sim.Tick(commands,previous,pose,ocean);
+            previous=pose;
+            vessel.Drive(sim,ocean);
+            var c=sim.Crew;
+            var snap=new Snapshot{Tick=++tick,Epoch=epoch,Hull=pose,Sea=ocean.SeaState,
+                Gain=ocean.Gain,Weather=ocean.Weather,OceanTime=ocean.water.simulationTime,
+                Pilot=sim.Pilot,Throttle=sim.Throttle,Rudder=sim.Rudder,Cargo=sim.Cargo,
+                Support=vessel.Support,Lamp=(byte)(sim.Lamp ? 1:0),Line=sim.Line,
+                A=c[0],B=c[1],C=c[2],D=c[3],E=c[4],F=c[5]};
+            Accept(snap);
+            if (tick%2==0) local.WorldRpc(snap);
+        }
+
+        void Predict(Command cmd)
+        {
+            Frame next=predictionHull.Advance(Motor.Dt);
+            Motor.Step(ref predicted,cmd,predictionHull,next,ocean,latest.Cargo);
+            predictionHull=next;
+        }
+        public void Accept(Snapshot snap)
+        {
+            if (snap.Tick<=latest.Tick) return;
+            older=latest; latest=snap; received=Time.unscaledTime;
+            if (net.IsServer) return;
+            ocean.Set(snap.Sea,snap.Gain,snap.Weather);
+            if (Mathf.Abs(ocean.water.simulationTime-snap.OceanTime)>.22f)
+                ocean.water.simulationTime=snap.OceanTime;
+            var old=predicted;
+            predicted=snap.Get(Me); predictionHull=snap.Hull;
+            if (predicted.Id==0) return;
+            // Replay only unacknowledged inputs; never replay an interaction or a station claim.
+            for(int n=Math.Max(predicted.Ack+1,sequence-24);n<=sequence;n++)
+            {
+                Command cmd=history[n%128];
+                if (cmd.Seq==n) Predict(cmd);
+            }
+            if (old.Id==predicted.Id && old.Mode==predicted.Mode && older.Epoch==snap.Epoch)
+            {
+                V error=old.Pos-predicted.Pos;
+                correction=error.Length(); peak=Mathf.Max(peak,correction);
+                smoothing=correction<.65f ? smoothing+error : V.Zero;
+            }
+            else smoothing=V.Zero;
+        }
+        void LateUpdate()
+        {
+            if (running && !net.IsListening && !net.ShutdownInProgress)
+            {
+                local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);
+                if (status=="Connected" || status=="Connecting...") status="Disconnected";
+            }
+            if (local==null || latest.Tick==0)
+            {
+                view.Idle();
+                eyes.transform.position=new Vector3(8,5,-12);
+                eyes.transform.LookAt(new Vector3(0,1.4f,0));
+                return;
+            }
+            float interval=Mathf.Max(1,latest.Tick-older.Tick)*Motor.Dt;
+            display=Snapshot.Blend(older,latest,Mathf.Clamp01((Time.unscaledTime-received)/interval));
+            Sailor self=net.IsServer ? display.Get(Me) : predicted;
+            if (self.Id==0) return;
+            smoothing*=Mathf.Exp(-Time.deltaTime*18);
+            if (smoothing.LengthSquared()>.65f*.65f) smoothing=V.Zero;
+            self.Pos+=smoothing;
+            // An airborne guest and the delayed render hull must use the same reference time
+            // near takeoff and touchdown. At sea keep the swimmer in world space.
+            if (!net.IsServer && self.Mode==Mode.Air)
+                self.Pos=display.Hull.World(predictionHull.Local(self.Pos));
+            CameraPose(self,display.Hull);
+            view.Show(display,Me,exterior);
+        }
+    }
+}

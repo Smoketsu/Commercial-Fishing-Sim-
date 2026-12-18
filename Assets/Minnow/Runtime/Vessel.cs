@@ -1,0 +1,72 @@
+using UnityEngine;
+using V=System.Numerics.Vector3;
+using Q=System.Numerics.Quaternion;
+namespace Minnow
+{
+    public static class SpaceMath
+    {
+        public static V N(this Vector3 v)=>new V(v.x,v.y,v.z);
+        public static Vector3 U(this V v)=>new Vector3(v.X,v.Y,v.Z);
+        public static Q N(this Quaternion q)=>new Q(q.x,q.y,q.z,q.w);
+        public static Quaternion U(this Q q)=>new Quaternion(q.X,q.Y,q.Z,q.W);
+    }
+
+    // The physical root has no renderers. Everyone renders a separate matched hull/crew pose.
+    public sealed class Vessel : MonoBehaviour
+    {
+        public HullSettings tuning;
+        public Rigidbody body;
+        public Frame Pose => new Frame(body.position.N(),body.rotation.N(),body.linearVelocity.N(),
+            body.angularVelocity.N(),body.worldCenterOfMass.N());
+        public float Support {get;private set;}
+        public void ResetAtSea(bool host)
+        {
+            if (!body.isKinematic) {body.linearVelocity=Vector3.zero;body.angularVelocity=Vector3.zero;}
+            body.isKinematic=!host;
+            body.position=new Vector3(0,.8f,0);body.rotation=Quaternion.identity;
+            body.maxAngularVelocity=1.65f;
+            body.angularDamping=.6f;
+            Configure(0);
+        }
+        int lastSlot;
+        void Configure(int cargo)
+        {
+            lastSlot=cargo;
+            float load=cargo==0 ? 0 : tuning.testLoadKg;
+            body.mass=tuning.dryKg+load;
+            body.centerOfMass=Hydro.Centre(tuning.dryKg,load,cargo).U();
+            body.inertiaTensorRotation=Quaternion.identity;
+            body.inertiaTensor=new Vector3(10.7f,11.9f,2.5f)*body.mass;
+        }
+
+        public void Drive(Watch watch,ISea sea)
+        {
+            if (watch.Cargo!=lastSlot) Configure(watch.Cargo);
+            var f=Pose;
+            Support=0;
+            for(int i=0;i<Hydro.Points;i++)
+            {
+                V p=f.World(Hydro.Sample(i));
+                float lift=Hydro.Lift(sea.Height(p)-p.Y,f.At(p).Y,tuning.dryKg,tuning.draft,tuning.damping);
+                body.AddForceAtPosition(Vector3.up*lift,p.U());
+                Support+=lift;
+            }
+            var forward=Vector3.ProjectOnPlane(body.rotation*Vector3.forward,Vector3.up).normalized;
+            var right=Vector3.Cross(Vector3.up,forward);
+            float surge=Vector3.Dot(body.linearVelocity,forward);
+            float sway=Vector3.Dot(body.linearVelocity,right);
+            float wet=Mathf.Clamp01(Support/(body.mass*6));
+            float thrust=watch.Throttle*tuning.thrustNewtons*wet;
+            body.AddForce(forward*(thrust+Hydro.Drag(surge)*body.mass)
+                -right*(sway*(1.3f+.4f*Mathf.Abs(sway))*body.mass));
+            float flow=surge+watch.Throttle*1.35f;
+            body.AddForceAtPosition(-right*(watch.Rudder*flow*tuning.rudderForce*wet),
+                body.worldCenterOfMass-forward*4.75f);
+            body.AddTorque(-Vector3.up*body.angularVelocity.y*body.mass*6);
+            // Bounded restoring moment for extreme crest hits.
+            Vector3 up=body.rotation*Vector3.up;
+            float heel=Vector3.Angle(up,Vector3.up);
+            if (heel>23) body.AddTorque(Vector3.Cross(up,Vector3.up)*body.mass*Mathf.Min(50,(heel-23)*3));
+        }
+    }
+}
