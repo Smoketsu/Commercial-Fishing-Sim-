@@ -14,6 +14,7 @@ namespace Minnow
         public Frame Hull;
         public ulong Pilot;
         public Ring Line;
+        public Tote Box;
         public Sailor A,B,C,D,E,F;
         public Sailor At(int i) => i switch {0=>A,1=>B,2=>C,3=>D,4=>E,5=>F,_=>default};
         public Sailor Get(ulong id)
@@ -29,6 +30,8 @@ namespace Minnow
                 h.Velocity,h.Angular,h.Centre);
             b.A=Mix(a.A,b.A,t); b.B=Mix(a.B,b.B,t); b.C=Mix(a.C,b.C,t);
             b.D=Mix(a.D,b.D,t); b.E=Mix(a.E,b.E,t); b.F=Mix(a.F,b.F,t);
+            if (a.Box.Revision==b.Box.Revision)
+                b.Box.Point=V.Lerp(a.Box.Point,b.Box.Point,t);
             if (a.Line.State==b.Line.State) b.Line.Point=V.Lerp(a.Line.Point,b.Line.Point,t);
             return b;
         }
@@ -62,6 +65,13 @@ namespace Minnow
         {
             if (IsServer && info.Receive.SenderClientId==OwnerClientId)
                 SeaTrial.Active.Use(Key,action);
+        }
+        // A stale pickup must never operate a nearby station or reclaim a released tote.
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void ToteRpc(ToteAction action,int revision,RpcParams info=default)
+        {
+            if (IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.HandleTote(Key,action,revision);
         }
         [Rpc(SendTo.NotServer,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
         public void WorldRpc(Snapshot snapshot,RpcParams info=default)

@@ -43,6 +43,14 @@ namespace Minnow
         {
             if (watch.Cargo!=lastSlot) Configure(watch.Cargo);
             var f=Pose;
+            // A supported tote transmits its weight at the contact point or carrier's feet.
+            // It is independent of the heavy ballast and stops loading the vessel in flight.
+            if (watch.Box.OnHull && tuning.toteKg>0)
+            {
+                int person=watch.Box.Owner==0 ? -1 : watch.Find(watch.Box.Owner);
+                var contact=person<0 ? watch.Box.Point : watch.Crew[person].Pos;
+                body.AddForceAtPosition(Physics.gravity*tuning.toteKg,f.World(contact).U());
+            }
             Support=0;
             for(int i=0;i<Hydro.Points;i++)
             {

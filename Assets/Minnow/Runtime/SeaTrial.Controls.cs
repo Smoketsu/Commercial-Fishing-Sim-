@@ -35,16 +35,32 @@ namespace Minnow
             }
             if (k.f3Key.wasPressedThisFrame) stats=!stats;
             if (menu) return;
+            bool carrying=latest.Box.Owner==Me;
+            var self=latest.Get(Me);
+            bool canTake=latest.Box.CanTake(self,latest.Cargo,latest.Line);
             if (mouse!=null)
             {
                 Vector2 delta=mouse.delta.ReadValue()*sensitivity;
                 yaw=Mathf.Repeat(yaw+delta.x,360);
                 pitch=Mathf.Clamp(pitch-delta.y,-83,83);
-                if (mouse.leftButton.wasPressedThisFrame && latest.Line.State==RingMode.Held)
-                    local.UseRpc(ActionKey.Throw);
+                if (mouse.leftButton.wasPressedThisFrame)
+                {
+                    if (carrying) local.ToteRpc(ToteAction.Throw,latest.Box.Revision);
+                    else if (latest.Line.State==RingMode.Held && latest.Line.User==Me) local.UseRpc(ActionKey.Throw);
+                }
             }
-            if (k.eKey.wasPressedThisFrame) local.UseRpc(ActionKey.Use);
-            if (k.gKey.wasPressedThisFrame) local.UseRpc(ActionKey.Drop);
+            if (canTake && k.fKey.wasPressedThisFrame) local.ToteRpc(ToteAction.Take,latest.Box.Revision);
+            else if (k.eKey.wasPressedThisFrame)
+            {
+                if (canTake && Deck.Nearby(self.Pos,self.Mode,latest.Cargo)==Fixture.None)
+                    local.ToteRpc(ToteAction.Take,latest.Box.Revision);
+                else if (!carrying) local.UseRpc(ActionKey.Use);
+            }
+            if (k.gKey.wasPressedThisFrame)
+            {
+                if (carrying) local.ToteRpc(ToteAction.Drop,latest.Box.Revision);
+                else local.UseRpc(ActionKey.Drop);
+            }
             if (k.f6Key.wasPressedThisFrame) local.UseRpc(ActionKey.Overboard);
             if (k.f7Key.wasPressedThisFrame) local.UseRpc(ActionKey.Respawn);
             if (k.cKey.wasPressedThisFrame && latest.Pilot==Me) exterior=!exterior;
@@ -54,6 +70,7 @@ namespace Minnow
             if (k.digit2Key.wasPressedThisFrame) Preset(1);
             if (k.digit3Key.wasPressedThisFrame) Preset(2);
             if (k.f8Key.wasPressedThisFrame) ResetTrial();
+            if (k.f9Key.wasPressedThisFrame) sim.Box.Restore();
         }
         Command ReadCommand(int seq)
         {
@@ -67,7 +84,7 @@ namespace Minnow
                 if (k.leftCtrlKey.isPressed) cmd.Keys|=Buttons.Duck;
                 if (k.qKey.isPressed) cmd.Keys|=Buttons.Brace;
                 if (jump) cmd.Keys|=Buttons.Jump;
-                if (Mouse.current!=null && Mouse.current.leftButton.isPressed) cmd.Keys|=Buttons.Reel;
+                if (latest.Box.Owner!=Me && Mouse.current!=null && Mouse.current.leftButton.isPressed) cmd.Keys|=Buttons.Reel;
             }
             jump=false;
             return cmd;
@@ -107,7 +124,7 @@ namespace Minnow
             if (local==null)
             {
                 GUILayout.BeginArea(new Rect(34,40,340,300),GUI.skin.box);
-                GUILayout.Label("<b> TIN MINNOW    /    SEA TRIALS    0.3 </b>");
+                GUILayout.Label("<b> TIN MINNOW    /    CARGO TRIAL    0.4 </b>");
                 GUILayout.Space(10);GUILayout.Label("Host IPv4 address");
                 address=GUILayout.TextField(address,48);
                 GUILayout.Label("UDP port");port=GUILayout.TextField(port,5);
@@ -127,17 +144,23 @@ namespace Minnow
             float knots=Vector3.Dot(h.Velocity.U(),h.Rotation.U()*Vector3.forward)*1.94384f;
             string job=latest.Pilot==0 ? "Free" : "#"+latest.Pilot;
             GUI.Box(new Rect(16,14,525,53),$"<b>MINNOW    /    #{Me}   {self.Mode}      HELM   {job}      {knots:F1} kn      {Mathf.Repeat(h.Heading,360):000}°</b>\nThrottle {latest.Throttle:P0}     Rudder {latest.Rudder:P0}     List {list:F1}°     Load {latest.Cargo}");
-            GUI.Box(new Rect(width/2-255,height-71,510,48),Watch.Prompt(self,h,latest.Line,latest.Cargo,latest.Pilot)+"\nF1  Trial controls     F3  Diagnostics     Q  Brace");
+            string prompt=Watch.Prompt(self,h,latest.Line,latest.Cargo,latest.Pilot);
+            if (latest.Box.Owner==Me) prompt="Tote in hand     G  Drop     LMB  Throw";
+            else if (latest.Box.CanTake(self,latest.Cargo,latest.Line))
+                prompt=Deck.Nearby(self.Pos,self.Mode,latest.Cargo)==Fixture.None
+                    ? "E  Take cargo tote" : prompt+"     F  Take tote";
+            GUI.Box(new Rect(width/2-255,height-71,510,48),prompt+"\nF1  Trial controls     F3  Diagnostics     Q  Brace");
             GUI.Label(new Rect(width/2-4,height/2-10,18,22),"+");
             if (stats)
             {
                 ulong rtt=net.IsServer ? 0 : transport.GetCurrentRtt(NetworkManager.ServerClientId);
-                GUI.Box(new Rect(16,73,372,111),
+                GUI.Box(new Rect(16,73,395,134),
                     $"{(net.IsHost ? "HOST" : "GUEST")}    {fps:F0} fps    RTT {rtt} ms    Tick {latest.Tick}\n"+
                     $"Ack {self.Ack} / {sequence}     Correction {correction:F3} m    Max {peak:F2}\n"+
                     $"Pitch {Mathf.DeltaAngle(0,angles.x):F1}°    Lift {latest.Support/1000:F1} kN    Sea {latest.Sea+1}\n"+
                     $"Local {h.Local(self.World(h)).U():F2}    Ring {latest.Line.State}\n"+
-                    $"Water queries {ocean.Samples}    Fallbacks {ocean.Misses}");
+                    $"Water queries {ocean.Samples}    Fallbacks {ocean.Misses}\n"+
+                    $"Tote {latest.Box.Mode}    Owner {latest.Box.Owner}    Revision {latest.Box.Revision}");
             }
             for (int i=0;i<6;i++)
             {
@@ -176,6 +199,7 @@ namespace Minnow
                 if (GUILayout.Button("Unload")) sim.Shift(0,vessel.Pose);
                 if (GUILayout.Button("Starboard")) sim.Shift(1,vessel.Pose);
                 GUILayout.EndHorizontal();
+                if (GUILayout.Button("Return tote to starboard    F9")) sim.Box.Restore();
                 if (GUILayout.Button("Reset hull and crew    F8")) ResetTrial();
             }
             GUILayout.Space(8);

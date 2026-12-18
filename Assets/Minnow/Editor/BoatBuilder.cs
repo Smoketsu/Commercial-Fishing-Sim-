@@ -110,6 +110,24 @@ namespace Minnow.Editor
                 }
             }
             for(int j=0;j<6;j++) Box(h,"Rung",Metal,0,-j*.31f,-5.65f,.83f,.07f,.16f);
+            // A single open work tote with moulded lips and high-visibility corner tabs.
+            v.tote=Root(root,"Cargo tote 01",h.TransformPoint(Tote.Home.U()));
+            const string plastic="149F98";
+            Box(v.tote,"Floor",plastic,0,-.162f,0,.55f,.046f,.55f);
+            foreach(int side in new[]{-1,1})
+            {
+                Box(v.tote,"Side",plastic,.252f*side,0,0,.031f,.335f,.53f);
+                Box(v.tote,"End",plastic,0,0,.25f*side,.51f,.335f,.035f);
+                Box(v.tote,"Lip",Trim,0,.16f,.25f*side,.56f,.048f,.06f);
+                Box(v.tote,"Lip",Trim,.25f*side,.16f,0,.06f,.048f,.48f);
+                Box(v.tote,"Grip",Yellow,0,.075f,.27f*side,.2f,.055f,.02f);
+                Box(v.tote,"Grip",Yellow,.27f*side,.075f,0,.02f,.055f,.2f);
+                for (int k=-1;k<=1;k+=2)
+                {
+                    Box(v.tote,"Rib",plastic,.265f*side,-.005f,.17f*k,.025f,.29f,.026f);
+                    Box(v.tote,"Rib",plastic,.17f*k,-.005f,.265f*side,.026f,.29f,.025f);
+                }
+            }
             v.load=Box(h,"750 kg test load",Yellow,0,0,0,.92f,.8f,.92f);
             for(int i=-1;i<=1;i+=2) Box(v.load,"Tie",Black,i*.3f,0,0,.055f,1.02f,1.01f);
             v.load.gameObject.SetActive(false);
