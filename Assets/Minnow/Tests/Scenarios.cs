@@ -1,0 +1,180 @@
+using System;
+using System.Numerics;
+using V = System.Numerics.Vector3;
+namespace Minnow
+{
+    public static class Scenarios
+    {
+        public static readonly Action[] All={Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,MovingRescue,Permissions};
+        sealed class Sea : ISea { public float Height(V p) => 0; }
+        static readonly ISea sea=new Sea();
+        static void Check(bool ok,string message) {if (!ok) throw new Exception(message);}
+        static Frame Pose(int tick)
+        {
+            float t=tick*.02f;
+            V p=new V(0,.8f+.22f*MathF.Sin(t),t*2);
+            return new Frame(p,Quaternion.CreateFromYawPitchRoll(0,.07f*MathF.Sin(t),.12f*MathF.Sin(2*t)),
+                new V(0,.22f*MathF.Cos(t),2),new V(.07f*MathF.Cos(t),0,.24f*MathF.Cos(2*t)),p);
+        }
+        static void Idle()
+        {
+            var w=new Watch();
+            for(ulong i=1;i<=6;i++) w.Join(i);
+            var inputs=new Command[6];
+            for(int t=1;t<=30000;t++) w.Tick(inputs,Pose(t-1),Pose(t),sea);
+            for(int i=0;i<6;i++) Check(w.Crew[i].Pos==Deck.Spawn(i),"Drift");
+        }
+        static void Jump()
+        {
+            Sailor s=default; s.Board(Deck.Spawn(0));
+            Frame f=Pose(0);
+            V expected=f.At(s.World(f))+V.UnitY*5.15f;
+            Motor.Step(ref s,new Command{Keys=Buttons.Jump},f,f,sea,0);
+            Check(s.Mode==Mode.Air && V.Distance(expected,s.Velocity)<.0001f,"Takeoff");
+            for(int t=1;t<90;t++) Motor.Step(ref s,default,Pose(t-1),Pose(t),sea,0);
+            Check(s.Mode==Mode.Deck && s.Pos.Y==0,"Deck catch");
+        }
+        static void Walk()
+        {
+            Sailor s=default; s.Board(V.Zero);
+            void WalkFor(float x,float z,int ticks,Buttons keys=0)
+            {
+                for(int i=0;i<ticks;i++) Motor.Step(ref s,new Command{X=x,Z=z,Keys=keys},Pose(0),Pose(0),sea,0);
+            }
+            WalkFor(0,1,100);
+            Check(s.Pos.Z>2.8f && s.Pos.Z<3.1f,"Cockpit");
+            WalkFor(1,0,80);
+            Check(s.Pos.X<1.03f,"Cabin");
+            s.Board(V.Zero); WalkFor(1,0,80,Buttons.Sprint);
+            Check(s.Pos.X>1.7f && s.Pos.X<1.93f,"Rail");
+            V p=s.Pos; WalkFor(0,1,80,Buttons.Brace|Buttons.Jump);
+            Check(s.Pos==p,"Brace");
+        }
+        static void Weight()
+        {
+            float lift=Hydro.Lift(.68f,0,6400,.68f,4)*Hydro.Points;
+            Check(MathF.Abs(lift-6400*9.81f)<.02f,"Displacement");
+            Check(Hydro.Centre(6400,750,-1).X<0 && Hydro.Centre(6400,750,1).X>0,"List");
+            Check(Hydro.Lift(0,-10,6400,.68f,4)==0,"Dry probe");
+            float speed=7,distance=0;
+            for(int i=0;i<1200;i++) {speed+=Hydro.Drag(speed)*.02f;distance+=speed*.02f;}
+            Check(speed<.4f && distance>20,"Coast");
+        }
+        static void Station()
+        {
+            Watch w=new Watch();
+            for(ulong i=1;i<=6;i++) Check(w.Join(i)>=0,"Capacity");
+            Check(w.Join(7)<0,"Seventh");
+            for(int j=0;j<2;j++){w.Crew[j].Board(Deck.Pilot);w.Act(j,ActionKey.Use,Pose(0));}
+            Check(w.Pilot==1 && w.Crew[1].Mode==Mode.Deck,"Double claim");
+            w.Leave(1); w.Leave(1);
+            w.Act(1,ActionKey.Use,Pose(0));
+            Check(w.Pilot==2 && w.Join(7)==0,"Reconnect");
+        }
+        static void Recovery()
+        {
+            Watch w=new Watch();w.Join(1);w.Join(2);
+            Command[] inputs=new Command[6]; int tick=0;
+            void Step(){ tick++; w.Tick(inputs,Pose(tick-1),Pose(tick),sea); }
+            for(int cycle=0;cycle<20;cycle++)
+            {
+                ref Sailor s=ref w.Crew[1]; s.Board(Deck.Landing);
+                inputs[1]=new Command{Z=-1};
+                for(int j=0;j<70 && s.Mode!=Mode.Swim;j++) Step();
+                Check(s.Mode==Mode.Swim,"Water entry");
+                inputs[1]=new Command{Z=1,Keys=Buttons.Sprint};
+                for(int j=0;j<250 && s.Mode==Mode.Swim;j++){Step(); w.Act(1,ActionKey.Use,Pose(tick));}
+                inputs[1]=default;
+                for(int j=0;j<70;j++) Step();
+                Check(s.Mode==Mode.Deck && s.Pos==Deck.Landing,"Ladder cycle "+cycle);
+            }
+        }
+        static void LineRescue()
+        {
+            Watch w=new Watch();w.Join(1);w.Join(2);
+            var commands=new Command[6]; Frame f=Pose(0);
+            void Step()=>w.Tick(commands,f,f,sea);
+            for(int cycle=0;cycle<20;cycle++)
+            {
+                w.Crew[0].Board(new V(1.45f,0,-4.83f));
+                w.Crew[0].Yaw=180; w.Act(0,ActionKey.Use,f); w.Act(0,ActionKey.Throw,f);
+                for(int j=0;j<90;j++) Step();
+                Check(w.Line.State==RingMode.Floating,"Splash");
+                ref Sailor s=ref w.Crew[1];
+                s.Mode=Mode.Swim;s.Pos=w.Line.Point-1.26f*V.UnitY;
+                w.Act(1,ActionKey.Use,f);
+                Check(s.Mode==Mode.Towed,"Hook");
+                commands[0].Keys=Buttons.Reel;
+                for(int j=0;j<320;j++) Step();
+                commands[0].Keys=0;
+                Check(w.Line.State==RingMode.Rack && s.Mode==Mode.Deck,"Ring recovery");
+            }
+        }
+        static void MovingRescue()
+        {
+            foreach(int count in new[]{2,6})
+            {
+                var w=new Watch();
+                for(ulong id=1;id<=(ulong)count;id++) w.Join(id);
+                int tick=0;
+                var inputs=new Command[6];
+                void Step(){ tick++;w.Tick(inputs,Pose(tick-1),Pose(tick),sea); }
+                for(int n=0;n<20;n++)
+                {
+                    int i=1+n%(count-1);
+                    ref Sailor swimmer=ref w.Crew[i];
+                    w.Crew[0].Board(new V(1.45f,0,-4.85f));
+                    inputs[0]=new Command{Yaw=190,Pitch=12};
+                    Step();
+                    w.Act(0,ActionKey.Use,Pose(tick));
+                    Check(w.Line.User==1,"Pickup");
+                    w.Act(i,ActionKey.Overboard,Pose(tick));
+                    for(int j=0;j<40;j++) Step();
+                    Check(swimmer.Mode==Mode.Swim,"Overboard");
+                    w.Act(0,ActionKey.Throw,Pose(tick));
+                    for(int j=0;j<270 && swimmer.Mode==Mode.Swim;j++)
+                    {
+                        if(w.Line.State==RingMode.Floating)
+                        {
+                            V dir=w.Line.Point-swimmer.Pos;dir.Y=0;
+                            if(dir.LengthSquared()>.01f) dir=V.Normalize(dir);
+                            inputs[i]=new Command{X=dir.X,Z=dir.Z,Keys=Buttons.Sprint};
+                            if(dir.LengthSquared()>0 && V.Distance(swimmer.Pos+V.UnitY*1.2f,w.Line.Point)<1.95f)
+                                w.Act(i,ActionKey.Use,Pose(tick));
+                        }
+                        Step();
+                    }
+                    Check(swimmer.Mode==Mode.Towed,"Attach cycle "+n);
+                    inputs[i]=default;inputs[0].Keys=Buttons.Reel;
+                    for(int j=0;j<400 && swimmer.Mode!=Mode.Deck;j++) Step();
+                    Check(swimmer.Mode==Mode.Deck && w.Line.State==RingMode.Rack,"Moving rescue "+n);
+                }
+            }
+        }
+
+        static void Permissions()
+        {
+            var w=new Watch();w.Join(1);w.Join(2);
+            Frame f=Pose(0);
+            w.Act(0,ActionKey.Use,f);
+            Check(w.Pilot==0,"Claim from stern");
+            w.Crew[0].Board(new V(1.45f,0,-4.83f));
+            w.Crew[1].Board(w.Crew[0].Pos);
+            w.Act(0,ActionKey.Use,f);w.Act(1,ActionKey.Use,f);
+            Check(w.Line.User==1,"Duplicate ring");
+            w.Leave(1);Check(w.Line.State==RingMode.Rack,"Lost ring on disconnect");
+            w.Crew[1].Board(new V(1.6f,0,-2.5f));
+            Check(!w.Shift(1,f),"Cargo overlap");
+            w.Crew[1].Board(new V(-.89f,0,1.4f));w.Act(1,ActionKey.Use,f);
+            Check(w.Lamp,"Lamp switch");
+            var input=new InputWindow();
+            input.Push(new Command{Seq=1,X=float.NaN});
+            Check(input.Take().Seq==0,"Invalid move");
+            input.Push(new Command{Seq=1,Z=1,Keys=Buttons.Jump});
+            Check(input.Take().Has(Buttons.Jump),"Jump missing");
+            Check(!input.Take().Has(Buttons.Jump),"Duplicate jump");
+            for(int i=0;i<8;i++) input.Take();
+            Check(input.Take().Z==0,"Stuck input");
+        }
+    }
+}

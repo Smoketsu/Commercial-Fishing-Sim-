@@ -1,0 +1,8 @@
+using System;
+using Minnow;
+foreach (var scenario in Scenarios.All)
+{
+    scenario();
+    Console.WriteLine("PASS  " + scenario.Method.Name);
+}
+NetworkModel.Run();

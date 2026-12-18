@@ -1,0 +1,6 @@
+{
+  "name": "Minnow.Tests",
+  "references": ["Minnow.Core", "Minnow.Runtime"],
+  "includePlatforms": ["Editor"],
+  "optionalUnityReferences": ["TestAssemblies"]
+}
