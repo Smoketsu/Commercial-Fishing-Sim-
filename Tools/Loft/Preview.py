@@ -1,4 +1,4 @@
-"""blender -b -P Tools/Loft/Preview.py -- path/to/boat.json output-prefix 1500 [Bow Stern Bridge Quarter Coast]"""
+"""blender -b -P Tools/Loft/Preview.py -- path/to/boat.json output-prefix 1500 [Bow Stern Bridge Chart Deck Kit Quarter Coast]"""
 import bpy, json, sys, math, os
 from mathutils import Vector
 from mathutils.noise import noise
@@ -53,6 +53,15 @@ def mat(hexcode,texture=''):
         m.node_tree.links.new(b.outputs[0],mix.inputs[2])
         m.node_tree.links.new(mix.outputs[0],m.node_tree.nodes['Material Output'].inputs[0])
         b.inputs['IOR'].default_value=1.46
+    if texture=='Marks':
+        tex=m.node_tree.nodes.new('ShaderNodeTexImage')
+        tex.location=(-420,300)
+        atlas=os.path.join(os.path.dirname(__file__),'../../Assets/Minnow/Art/Marks.png')
+        tex.image=bpy.data.images.load(os.path.abspath(atlas),check_existing=True)
+        m.node_tree.links.new(tex.outputs[0],b.inputs['Base Color'])
+        b.inputs['Roughness'].default_value=.72
+        b.inputs['Metallic'].default_value=0
+        return m
     if texture:
         def node(kind,x,y):
             result=m.node_tree.nodes.new(kind)
@@ -181,7 +190,7 @@ bump.inputs['Distance'].default_value=.043
 water.node_tree.links.new(tex.outputs[0],bump.inputs['Height'])
 water.node_tree.links.new(bump.outputs[0],b.inputs['Normal'])
 bpy.ops.object.light_add(type='AREA',location=(0,2.68,2.29))
-bpy.context.object.data.energy=21
+bpy.context.object.data.energy=52
 bpy.context.object.data.size=1
 bpy.context.object.data.color=(1,.84,.67)
 # A distant, procedural backdrop for the optional low-angle view. No scenery is exported.
@@ -238,10 +247,15 @@ for label,place,target,lens in [
         ('Bow',(17.6,13.4,7.55),(0,.79,1.96),49),
         ('Stern',(-8,-13.4,10.65),(0,-.45,1.09),35),
         ('Bridge',(0,2.57,1.63),(0,4,1.06),14),
+        ('Chart',(-.48,2.96,1.56),(-.77,3.87,1.15),29),
+        ('Deck',(.44,-3.04,1.61),(0,.7,1.15),25),
+        ('Kit',(-.40,-.78,1.24),(-.99,.76,.66),31),
         ('Quarter',(8.1,1.28,1.52),(2.25,2.75,.36),43),
         ('Coast',(19.7,11.37,2.95),(0,.96,2.05),51)]:
     if len(sys.argv)>sys.argv.index('--')+4 and label not in sys.argv[sys.argv.index('--')+4:]: continue
-    sky.sun_rotation=4.17 if label=='Stern' else 1.82
+    sky.sun_rotation=4.17 if label in ('Stern','Deck','Kit') else 1.82
+    sky.sun_elevation=.51 if label=='Kit' else .36
+    scene.view_settings.exposure=-.83 if label in ('Chart','Bridge') else -1.16
     if label=='Quarter':
         sky.sun_rotation=1.1
         scene.view_settings.exposure=-1.38
@@ -251,7 +265,7 @@ for label,place,target,lens in [
         sky.sun_rotation=2.25
         sky.dust_density=3.1
         scene.view_settings.exposure=-.97
-    if label=='Bridge':
+    if label in ('Bridge','Chart'):
         sky.sun_rotation=2.12
     camera.location=place
     camera.rotation_euler=(Vector(target)-Vector(place)).to_track_quat('-Z','Y').to_euler()

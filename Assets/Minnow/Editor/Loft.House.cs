@@ -78,10 +78,6 @@ namespace Minnow.Editor
             Mark("TIN MINNOW",White,P(0,2.309f,.796f),X,Y,.023f);
             Box(Steel,0,2.366f,2.68f,.94f,.065f,.244f);
             Box(White,0,2.329f,2.68f,.882f,.014f,.194f);
-            // Coiled line hangs clear of the door and clear of the casting stations.
-            Pipe(Steel,P(.98f,1.06f,.86f),P(.98f,1.06f,.676f),.029f);
-            for(int i=0;i<5;i++)
-                Hoop("BE883B",P(.98f,.714f,.791f-i*.021f),X,Y*1.68f,.191f+i*.008f,.017f,16);
             Box(Dark,-.81f,1.12f,1,.178f,.25f,.084f);
             Box(Gold,-.81f,1.14f,1.053f,.103f,.104f,.04f);
         }

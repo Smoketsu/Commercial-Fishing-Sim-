@@ -70,6 +70,15 @@ namespace Minnow.Editor
                 material.SetFloat("_Metallic",.06f);
                 material.SetFloat("_Smoothness",.91f);
             }
+            else if(key==Finishes.Print)
+            {
+                const string atlas="Assets/Minnow/Art/Marks.png";
+                var image=AssetDatabase.LoadAssetAtPath<Texture2D>(atlas);
+                if(!image) throw new System.IO.FileNotFoundException("Missing crew artwork",atlas);
+                material.SetTexture("_BaseColorMap",image);
+                material.SetFloat("_Metallic",0);
+                material.SetFloat("_Smoothness",.28f);
+            }
             else
             {
                 bool alloy=hex=="ADBBC0" || hex=="819299" || hex=="526572" || hex=="DBDFDA";

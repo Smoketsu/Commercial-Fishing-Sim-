@@ -9,11 +9,11 @@ namespace Minnow.Editor
     // Editor-only finish bake. The offline renderer reads these same pixels, normals and UVs.
     internal static class Finishes
     {
-        public const string Shell="Skin", House="House", Decking="Tread", Paper="Chart";
+        public const string Shell="Skin", House="House", Decking="Tread", Paper="Chart", Print="Marks";
         public static string Map(string key)
         {
             if(key==Shell || key==House) return "Plating";
-            if(key==Decking || key==Paper) return key;
+            if(key==Decking || key==Paper || key==Print) return key;
             return key=="30617B" ? "" : "Hardware";
         }
         public static (int,int) Size(string map) => map switch {
