@@ -72,10 +72,22 @@ for name,groups in data['parts'].items():
     ob.data.normals_split_custom_set_from_vertices(normals)
 gear['Other']=gear['Sleeve'].copy()
 sc.collection.objects.link(gear['Other'])
-bpy.ops.mesh.primitive_cylinder_add(vertices=8,radius=.0024,depth=1)
-line=bpy.context.object
-line.data.materials.append(mat('D5EAAF'))
-line.rotation_mode='QUATERNION'
+for name in ["Wash","Wake"]:
+    gear[name]=gear["Foam"].copy()
+    sc.collection.objects.link(gear[name])
+cord=bpy.data.curves.new("Leader","CURVE")
+cord.dimensions="3D"
+cord.bevel_depth=.00235
+cord.resolution_u=2
+cord.bevel_resolution=1
+curve=cord.splines.new("POLY")
+curve.points.add(len(data["frames"][0]["arc"])-1)
+line=bpy.data.objects.new("Braid",cord)
+leader=mat("D6EDB8",.19,.57).node_tree.nodes["Principled BSDF"]
+leader.inputs["Emission Color"].default_value=(.48,.74,.28,1)
+leader.inputs["Emission Strength"].default_value=.65
+cord.materials.append(mat("D6EDB8",.19,.57))
+sc.collection.objects.link(line)
 bpy.ops.object.camera_add()
 cam=sc.camera=bpy.context.object
 cam.data.clip_start=.035
@@ -89,14 +101,17 @@ for i in range(N):
     for j in range(N):
         b=(j/(N-1)-.5)*2
         px=b*(depth+7)*1.9
-        h=.106*noise(Vector((px*.5,depth*.76,3)))+.034*noise(Vector((px*1.6,depth*2.9,3)))
-        points.append((px,depth,h-2))
+        h=.052*noise(Vector((px*.5,depth*.76,3)))+.018*noise(Vector((px*1.6,depth*2.9,3)))
+        points.append((px,depth,h-2.43))
         k=len(points)-1
         if i*j:faces.append((k-N-1,k-N,k,k-1))
 sea=mesh('Sea',points,faces)
+bpy.ops.mesh.primitive_plane_add(size=1700,location=(0,0,-2.67))
+extra=bpy.context.object
 for p in sea.data.polygons:p.use_smooth=True
 water=mat('10475C',.12,.77)
 sea.data.materials.append(water)
+extra.data.materials.append(water)
 nodes=water.node_tree.nodes
 tex=nodes.new('ShaderNodeTexNoise')
 tex.inputs['Scale'].default_value=4
@@ -126,12 +141,69 @@ def pose(key,pt,r):
 def ramp(t):
     a=min(1,max(0,t))
     return a*a*(3-2*a)
+# The cutaways share the very same positions as the owner camera.
+import random
+sub=bpy.data.worlds.new('Below the thermocline')
+sub.use_nodes=True
+nodes=sub.node_tree.nodes
+link=sub.node_tree.links.new
+bg=nodes['Background']
+sep=nodes.new('ShaderNodeSeparateXYZ')
+link(nodes.new('ShaderNodeTexCoord').outputs['Normal'],sep.inputs[0])
+remap=nodes.new('ShaderNodeMapRange')
+remap.inputs['From Min'].default_value=-.75
+remap.inputs['From Max'].default_value=.38
+link(sep.outputs[2],remap.inputs[0])
+grad=nodes.new('ShaderNodeValToRGB')
+grad.color_ramp.elements[0].color=(.19,.78,.86,1)
+grad.color_ramp.elements[1].color=(.001,.022,.047,1)
+grad.color_ramp.elements.new(.63).color=(.007,.139,.205,1)
+link(remap.outputs[0],grad.inputs[0])
+link(grad.outputs[0],bg.inputs[0])
+bg.inputs[1].default_value=1.65
+ceiling=mat('126887',.23,.68)
+bs=ceiling.node_tree.nodes['Principled BSDF']
+bs.inputs['Emission Color'].default_value=(.04,.35,.50,1)
+nt=ceiling.node_tree.nodes
+tex=nt.new('ShaderNodeTexNoise')
+tex.inputs['Scale'].default_value=3.3
+tex.inputs['Detail'].default_value=3
+link=ceiling.node_tree.links.new
+link(nt.new('ShaderNodeTexCoord').outputs['Object'],tex.inputs['Vector'])
+contrast=nt.new('ShaderNodeValToRGB')
+contrast.color_ramp.elements[0].position=.11
+contrast.color_ramp.elements[1].position=.81
+link(tex.outputs[0],contrast.inputs[0])
+link(contrast.outputs[0],bs.inputs['Emission Strength'])
+rng=random.Random(186)
+pts,faces=[],[]
+for j in range(3900):
+    p=Vector((rng.uniform(-3.8,3.8),rng.uniform(0,14),rng.uniform(-5.4,-2.52)))
+    radius=rng.uniform(.00045,.0028)
+    k=len(pts)
+    pts.extend([p-radius*x,p+radius*x,p+radius*y,p+radius*z])
+    faces.extend([(k,k+1,k+2),(k,k+2,k+3),(k+1,k+3,k+2),(k,k+3,k+1)])
+dust=mesh('Suspended particles',pts,faces)
+light=mat('8CDAEE',.12,.44)
+light.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value=(.13,.56,.65,1)
+light.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value=.9
+dust.data.materials.append(light)
 def show(i):
     f=data['frames'][i]
     t=f['t']
-    age=f['age']
+    eye=q(f['eye'])
     sea.location=y*t*.17
-    eye=axis(x,-.195+.012*sin(2*t))@axis(y,.014*sin(1.4*t))
+    below=(19<=i<44 or 63<=i<83 or 119<=i<136)
+    for ob in bpy.data.objects:
+        if ob.name.startswith("Headland"): ob.hide_render=below
+    dust.hide_render=not below
+    extra.hide_render=below
+    dust.location=x*(.22*sin(t))+z*(.11*sin(t))
+    sea.data.materials[0]=ceiling if below else water
+    sc.world=sub if below else w
+    sc.view_settings.exposure=-.28 if below else -1.24
+    sun.data.color=(.44,.85,1) if below else (1,1,1)
+    sea.visible_shadow=not below
     cam.location=Vector((0,0,0))
     cam.rotation_quaternion=eye@axis(x,pi/2)
     cam.data.angle=math.radians(98)
@@ -150,43 +222,39 @@ def show(i):
         r=r@q(rot)
         pose('Blank'+str(j),base,r)
         base+=r@y*data['section']
-    tip=eye@v(f['tip'])
-    phase=f['phase']
-    fight=t>=3.05
-    linkup=ramp((t-7.2)/.48)
-    point=Vector((0,max(1.5,10-max(0,t-3.05)*2.18),-1.9))
-    if fight:
-        point+=x*f['Side']+z*(.21*f['Surface']-.06)
-        point=point.lerp(eye@v([-.205+.04*f['Whip'],.19,1.04]),linkup)
-    elif phase=='Dip':point.z-=.22
-    elif phase=='Waiting':
-        fly=f['Flight']
-        point=(tip-z*.28).lerp(point,fly)+z*(2.1*sin(pi*fly))
-    line.hide_render=phase=='Ready'
-    line.location=(tip+point)*.5
-    line.rotation_quaternion=(point-tip).to_track_quat('Z','Y')
-    line.scale.z=(point-tip).length
-    gear['Float'].hide_render=fight or line.hide_render
+    point=v(f['mouth'])
+    cord.bevel_depth=.002 if below else .0065 if 83<=i<119 else .0035
+    for node,pt in zip(curve.points,f['arc']):node.co=(*v(pt),1)
+    gear['Float'].hide_render=f['phase']!='Dip'
     pose('Float',point,axis(y,.13*sin(9*t)))
-    rf=(tip-point).to_track_quat('Y','Z')@axis(y,.82+.52*f['Whip'])
-    if linkup>0:
-        rf=rf.slerp(eye@axis(x,1.22+.15*f['Surface'])@axis(y,1.07+.49*f['Whip']),linkup)
+    rf=q(f['body'])
     pose('Mackerel',point,rf)
     a=point-rf@y*data['tail']
     rf=rf@q(f['rear'])
     pose('Peduncle',a,rf)
     pose('Fork',a-rf@y*(data['fin']-data['tail']),rf@q(f['fin']))
-    for part in ['Mackerel','Peduncle','Fork']:gear[part].hide_render=not fight
-    splash=(age%.78 if fight else age-.94 if phase=='Waiting' else age if phase=='Dip' else -1)
-    for part in ['Foam','Spray']:
-        gear[part].hide_render=phase=='Alongside' or not 0<=splash<.63
-        pose(part,Vector((point.x,point.y,-1.93)),axis(z,t*.54))
-        u=max(0,splash/.63)
-        gear[part].scale=(1-ramp((u-.65)/.35))*Vector((.12+u,.12+u,.48 if part=='Foam' else sin(pi*u)))
-    if i>=183:
-        close=ramp((i-183)/22)
+    for part in ['Mackerel','Peduncle','Fork']:gear[part].hide_render=f['phase']=='Dip'
+    for name in ['Foam','Wash','Spray','Wake']:
+        scale=v(f[name.lower()]) if name!='Wake' else Vector((.23,.48,.41))*f['Wake']
+        gear[name].hide_render=scale.length<.01
+        anchor=v(f['impact']) if name!='Wake' else Vector((point.x,point.y,-2.43))
+        pose(name,anchor+z*.035,axis(z,.6*t+(1.4 if name=='Wash' else 0)))
+        gear[name].scale=scale
+    def track(target,offset,angle):
+        cam.location=target+Vector(offset)
+        cam.rotation_quaternion=(-Vector(offset)).to_track_quat('-Z','Y')
+        cam.data.angle=math.radians(angle)
+    if below:
+        centre=point-q(f['body'])@y*.18
+        track(centre,(-.75,-.17,-.035) if i<44 else (.8,.08,-.035) if i<83 else (-.72,-.17,-.03),49)
+    elif 44<=i<63:
+        track(Vector((0,7.2,-2.36)),(1.32,-1.42,.63),57)
+    elif 83<=i<119:
+        track((point+v(f['tip']))*.5,(4.55,-2.25,2.35),62)
+    elif i>=158:
+        close=ramp((i-158)/19)
         cam.location=eye@v([-.22*close,-.022*close,.37*close])
         cam.data.angle=math.radians(98-19*close)
     sc.render.filepath=prefix+f'{i:03}.png'
     bpy.ops.render.render(write_still=True)
-for i in (map(int,frames) if frames else range(216)):show(i)
+for i in (map(int,frames) if frames else range(len(data['frames']))):show(i)
