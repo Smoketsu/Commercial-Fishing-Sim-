@@ -6,6 +6,78 @@ namespace Minnow
         public Transform hull,load,ring,wheel,line,tote;
         public Transform[] sailors;
         public Light workLight;
+        readonly Transform[] shoulders=new Transform[12];
+        readonly float[] reach=new float[6];
+
+        void Awake()
+        {
+            for (int i=0;i<sailors.Length;i++)
+            {
+                shoulders[2*i]=sailors[i].Find("Left shoulder");
+                shoulders[2*i+1]=sailors[i].Find("Right shoulder");
+            }
+        }
+
+        // Rotate the visual body around its centre. These poses never drive the camera,
+        // the motor footprint or the authoritative throw trajectory.
+        void PoseCrew(int i,Sailor s,Snapshot world,Sailor self)
+        {
+            var model=sailors[i];
+            var frame=world.Hull;
+            var basis=s.Local ? hull.rotation : Quaternion.identity;
+            Vector3 pos=s.World(frame).U();
+            float yaw=s.Yaw, pitch=0, roll=0;
+            float height=s.Duck==1 ? 1.16f : 1.78f;
+            float lift=s.Lift/(float)CrewRules.LiftTicks;
+            float armAngle=0;
+            if (s.Mode==Mode.Down)
+            {
+                // Roll onto the back and ease up during the final quarter second.
+                float fall=Mathf.Clamp01(Mathf.Min(150-s.Recovery,s.Recovery)/12f);
+                pitch=-85*fall;
+                pos+=basis*Vector3.up*(.2f*fall);
+            }
+            else if (s.Mode==Mode.Held)
+            {
+                var carrier=world.Get(s.Partner);
+                if (carrier.Id==self.Id && self.Holding && self.Partner==s.Id)
+                {
+                    carrier=self;
+                    pos=frame.World(CrewRules.CarryPoint(self,world.Cargo)).U()+hull.up*s.Pos.Y;
+                }
+                yaw=carrier.Yaw;
+                roll=82*lift;
+                pos+=hull.up*(.46f*lift);
+                armAngle=26;
+            }
+            else if (s.Mode==Mode.Air && s.Thrown!=0)
+            {
+                pitch=Mathf.Clamp(-s.Velocity.Y*8,-52,55);
+                roll=32;armAngle=122;
+            }
+            else if (s.Mode==Mode.Stagger)
+            {
+                pitch=-17;armAngle=88;
+            }
+            else if (s.Holding) {armAngle=72;pitch=6;}
+            else if (s.ShoveCooldown>19) armAngle=94;
+            else if (s.Braced!=0) {pitch=9;armAngle=35;}
+            else if (world.Box.Owner==s.Id) armAngle=70;
+            var upright=basis*Quaternion.Euler(0,yaw,0);
+            var rotation=upright*Quaternion.Euler(pitch,0,roll);
+            var middle=Vector3.up*(height*.5f);
+            var offset=(upright*middle-rotation*middle);
+            if (s.Mode==Mode.Down || s.Mode==Mode.Held)
+                offset=Vector3.ProjectOnPlane(offset,basis*Vector3.up);
+            model.localScale=new Vector3(1,height/1.78f,1);
+            model.SetPositionAndRotation(pos+offset,rotation);
+            reach[i]=Mathf.MoveTowards(reach[i],armAngle,Time.deltaTime*580);
+            for(int side=0;side<2;side++)
+            {
+                var shoulder=shoulders[2*i+side];
+                if (shoulder) shoulder.localRotation=Quaternion.Euler(-reach[i],0,0);
+            }
+        }
         public void Idle()
         {
             hull.SetPositionAndRotation(new Vector3(0,.8f,0),Quaternion.identity);
@@ -29,9 +101,7 @@ namespace Minnow
                 bool visible=s.Id!=0 && (s.Id!=me || showSelf);
                 model.gameObject.SetActive(visible);
                 if (!visible) continue;
-                model.localScale=new Vector3(1,s.Height/1.78f,1);
-                var rotation=s.Local ? hull.rotation : Quaternion.identity;
-                model.SetPositionAndRotation(s.World(frame).U(),rotation*Quaternion.Euler(0,s.Yaw,0));
+                PoseCrew(i,s,world,self);
             }
             if (tote)
             {

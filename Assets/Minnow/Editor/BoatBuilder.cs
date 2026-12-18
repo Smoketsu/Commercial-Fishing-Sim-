@@ -144,8 +144,9 @@ namespace Minnow.Editor
                 {
                     Box(t,"Boot",Black,.125f*side,.135f,.035f,.2f,.27f,.33f);
                     Box(t,"Bib",Trim,.125f*side,.47f,0,.215f,.51f,.24f);
-                    Box(t,"Sleeve",coats[j],.295f*side,1,0,.14f,.56f,.26f);
-                    Box(t,"Glove",Black,.295f*side,.72f,.045f,.14f,.17f,.19f);
+                    var arm=Root(t,side<0 ? "Left shoulder" : "Right shoulder",new Vector3(.295f*side,1.28f,0));
+                    Box(arm,"Sleeve",coats[j],0,-.28f,0,.14f,.56f,.26f);
+                    Box(arm,"Glove",Black,0,-.56f,.045f,.14f,.17f,.19f);
                     Box(t,"Eye",Black,.065f*side,1.536f,.161f,.038f,.038f,.024f);
                 }
                 Box(t,"Parka",coats[j],0,1,0,.475f,.70f,.34f);

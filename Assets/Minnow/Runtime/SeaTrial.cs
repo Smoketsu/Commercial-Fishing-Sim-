@@ -35,13 +35,14 @@ namespace Minnow
             Active=this;
             Application.runInBackground=true;
             Time.fixedDeltaTime=Motor.Dt;
-            net.NetworkConfig.ProtocolVersion=4;
+            net.NetworkConfig.ProtocolVersion=5;
             net.NetworkConfig.ConnectionApproval=true;
             net.ConnectionApprovalCallback=Approve;
             net.OnClientDisconnectCallback+=Disconnected;
             ocean.Set(0,1,0);
             vessel.ResetAtSea(false);
             LoadComfort();
+            allowPranks=PlayerPrefs.GetInt("minnow.pranks",1)!=0;
         }
         void OnDestroy()
         {
@@ -66,6 +67,8 @@ namespace Minnow
                     ip.AddressFamily!=System.Net.Sockets.AddressFamily.InterNetwork))
             {status="Enter the host's IPv4 address";return;}
             local=null; latest=older=display=default; predicted=default;
+            activeGesture=0;pendingPerson=0;eyeHeight=1.63f;
+            sim.SetPranks(allowPranks);
             sim.Reset(); Array.Clear(sim.Crew,0,6); Array.Clear(history,0,128);
             sequence=tick=epoch=0; peak=correction=0; smoothing=V.Zero; exterior=false;
             jump=false; yaw=pitch=0; wasLocal=true;
@@ -136,7 +139,7 @@ namespace Minnow
             var c=sim.Crew;
             var snap=new Snapshot{Tick=++tick,Epoch=epoch,Hull=pose,Sea=ocean.SeaState,
                 Gain=ocean.Gain,Weather=ocean.Weather,OceanTime=ocean.water.simulationTime,
-                Pilot=sim.Pilot,Throttle=sim.Throttle,Rudder=sim.Rudder,Cargo=sim.Cargo,
+                Pilot=sim.Pilot,Pranks=(byte)(sim.Pranks ? 1:0),Throttle=sim.Throttle,Rudder=sim.Rudder,Cargo=sim.Cargo,
                 Support=vessel.Support,Lamp=(byte)(sim.Lamp ? 1:0),Line=sim.Line,Box=sim.Box,
                 A=c[0],B=c[1],C=c[2],D=c[3],E=c[4],F=c[5]};
             Accept(snap);
@@ -190,7 +193,7 @@ namespace Minnow
             }
             float interval=Mathf.Max(1,latest.Tick-older.Tick)*Motor.Dt;
             display=Snapshot.Blend(older,latest,Mathf.Clamp01((Time.unscaledTime-received)/interval));
-            Sailor self=net.IsServer ? display.Get(Me) : predicted;
+            Sailor self=net.IsServer || predicted.Mode==Mode.Held ? display.Get(Me) : predicted;
             if (self.Id==0) return;
             smoothing*=Mathf.Exp(-Time.deltaTime*18);
             if (smoothing.LengthSquared()>.65f*.65f) smoothing=V.Zero;

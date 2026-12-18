@@ -10,7 +10,7 @@ namespace Minnow
     {
         public int Tick, Epoch, Sea, Weather, Cargo;
         public float Gain, Throttle, Rudder, OceanTime, Support;
-        public byte Lamp;
+        public byte Lamp,Pranks;
         public Frame Hull;
         public ulong Pilot;
         public Ring Line;
@@ -72,6 +72,12 @@ namespace Minnow
         {
             if (IsServer && info.Receive.SenderClientId==OwnerClientId)
                 SeaTrial.Active.HandleTote(Key,action,revision);
+        }
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void CrewRpc(CrewAction action,ulong target,int actorVersion,int targetVersion,int gesture,RpcParams info=default)
+        {
+            if (IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.CrewRequest(Key,action,target,actorVersion,targetVersion,gesture);
         }
         [Rpc(SendTo.NotServer,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
         public void WorldRpc(Snapshot snapshot,RpcParams info=default)
