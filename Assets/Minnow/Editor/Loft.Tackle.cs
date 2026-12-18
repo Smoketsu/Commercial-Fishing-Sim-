@@ -27,7 +27,36 @@ namespace Minnow.Editor
             g.Mackerel();
             g.FloatAndSpray();
             g.FeedingKit();
+            g.Tray();
         });
+
+        void Tray()
+        {
+            Start("Tray");
+            Bevel(Ink,0,-.051f,0,.56f,.019f,.68f,.008f);
+            foreach(int s in Sides)
+            {
+                Bevel(Scale,.27f*s,-.004f,0,.02f,.094f,.68f,.009f);
+                Bevel(Scale,0,-.004f,.33f*s,.55f,.094f,.02f,.009f);
+                Bevel(Jade,.271f*s,.041f,0,.03f,.014f,.69f,.006f);
+                Bevel(Jade,0,.041f,.331f*s,.54f,.014f,.03f,.006f);
+                for(int j=-3;j<=3;j++)
+                    Bevel(Ink,.282f*s,-.004f,j*.083f,.012f,.08f,.025f,.005f);
+            }
+            Start("TrayCap");
+            Bevel(Scale,0,.051f,0,.566f,.021f,.689f,.009f);
+            for(int i=-3;i<=3;i++) Bevel(Jade,0,.061f,i*.081f,.472f,.009f,.026f,.004f);
+            Start("Flakes");
+            var rng=new System.Random(447);
+            float R()=>(float)rng.NextDouble();
+            for(int i=0;i<147;i++)
+            {
+                float a=R()*PI;
+                V u=P(Cos(a),0,Sin(a));
+                Beam(i%3==0 ? White:Pearl,P(.446f*(R()-.5f),-.026f+.023f*R(),.566f*(R()-.5f)),
+                    u*.017f+Y*.008f,Y*.017f-u*.008f,V.Cross(u,Y)*.023f);
+            }
+        }
 
         void RodHardware()
         {

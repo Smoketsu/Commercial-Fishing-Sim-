@@ -119,23 +119,7 @@ namespace Minnow.Editor
             Box(Light,0,.012f,z-.336f,.215f,.015f,.027f);
             for(int i=-3;i<=3;i++) Box(Alloy,i*.115f,.005f,z+.066f,.022f,.009f,.592f);
 
-            Start("Ice station");
-            Bevel(Teal,-1.64f,.29f,-.35f,.85f,.58f,1.25f,0.027f);
-            foreach(int s in Sides)
-            {
-                Box(Teal,-1.64f+s*.39f,.628f,-.35f,.07f,.237f,1.25f);
-                Box(Teal,-1.64f,.628f,-.35f+s*.59f,.78f,.237f,.07f);
-                Box(Rubber,-1.204f,.554f,-.35f+s*.34f,.029f,.097f,.21f);
-                Box(Light,-1.188f,.554f,-.35f+s*.34f,.03f,.042f,.153f);
-            }
-            for(int j=0;j<5;j++)
-                for(int k=0;k<7;k++)
-                    Box((j+k)%3==0 ? White : "BBE6E7",-1.91f+j*.133f,.592f+((j*4+k)%5)*.016f,-.772f+k*.14f,.122f,.079f,.123f);
-            // Hinge runs along the outboard side so the open lid stays inside the chest footprint.
-            Start("Ice lid",P(-2.045f,.762f,-.35f));
-            Bevel(White,-1.64f,.774f,-.35f,.85f,.072f,1.25f,0.022f);
-            Box(Blue,-1.634f,.815f,-.35f,.67f,.011f,.97f);
-            Box(Light,-1.289f,.837f,-.35f,.086f,.038f,.274f);
+            InsulatedChest();
         }
     }
 }
