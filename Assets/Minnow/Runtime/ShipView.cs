@@ -94,7 +94,24 @@ namespace Minnow
             for(int side=0;side<2;side++)
             {
                 var shoulder=shoulders[2*i+side];
-                if (shoulder) shoulder.localRotation=Quaternion.Euler(-reach[i],0,0);
+                if (shoulder)
+                {
+                    shoulder.localScale=Vector3.one;
+                    shoulder.localRotation=Quaternion.Euler(-reach[i],0,0);
+                }
+            }
+        }
+        // The placeholder crew have single-piece sleeves. Aim each one at the actual
+        // grip after its animated pose is known. PoseCrew restores ordinary reach next frame.
+        public void ReachRod(int index,Vector3 left,Vector3 right)
+        {
+            for(int side=0;side<2;side++)
+            {
+                var arm=shoulders[2*index+side];
+                if(!arm) continue;
+                Vector3 target=arm.parent.InverseTransformPoint(side==0 ? left:right)-arm.localPosition;
+                arm.localRotation=Quaternion.FromToRotation(Vector3.down,target);
+                arm.localScale=new Vector3(1,Mathf.Clamp(target.magnitude/.56f,.55f,1.4f),1);
             }
         }
         public void Idle()

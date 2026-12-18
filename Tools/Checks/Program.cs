@@ -16,3 +16,5 @@ CrewBench.Throws();
 
 AnglingBench.Run(2);
 AnglingBench.Run(6);
+FightBench.Run();
+FeedingBench.Run();

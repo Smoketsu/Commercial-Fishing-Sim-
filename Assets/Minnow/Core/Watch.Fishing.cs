@@ -19,6 +19,7 @@ namespace Minnow
         void ResetFishing()
         {
             for(int i=0;i<6;i++) {ref Rod r=ref Rail(i); r=new Rod{Revision=r.Revision+1};}
+            Fishing.Port=Fishing.Starboard=Fishing.Outer=default;
             Fishing.Hold=new CatchHold{Revision=Fishing.Hold.Revision+1};
         }
         void FreeGear(ulong id)
@@ -70,16 +71,23 @@ namespace Minnow
                     r.Clear(RodPhase.Waiting);
                     r.Point=Fishery.CastPoint(s,n,hull);
                     r.Payout=V.Distance(r.Point,Fishery.Flat(hull.World(Deck.Socket(n))));
-                    r.Timer=(ushort)((r.Bait==0 ? 150:95)+n*4);
+                    Fishing.PlanCast(ref r,n);
                     return true;
                 case FishAction.Strike:
-                    if(r.Phase==RodPhase.Waiting) {r.Clear(RodPhase.Missed);return true;}
+                    if(r.Phase==RodPhase.Waiting)
+                    {
+                        if(RodMotion.Age(r,n)>=RodMotion.Impact) Fishing.Disturb(r.Source,false);
+                        r.Clear(RodPhase.Missed);return true;
+                    }
                     if(r.Phase!=RodPhase.Dip) return false;
                     r.Fish=++serial; r.Phase=RodPhase.Fighting;
+                    r.DepthMm=(short)MathF.Round((r.LeaderLength+.145f)*1000);
+                    r.Point.Y-=r.Depth;
+                    r.Payout=V.Distance(hull.World(Deck.Socket(n)),r.Point);
                     r.Timer=0; r.Tension=.26f; r.Revision++;return true;
                 case FishAction.Lift:
                     if(r.Phase!=RodPhase.Alongside || !Fishing.Hold.Room) return false;
-                    Fishing.Hold.Land();r.Clear();return true;
+                    Fishing.Disturb(r.Source,true);Fishing.Hold.Land();r.Clear();return true;
                 default:return false;
             }
         }
@@ -109,6 +117,7 @@ namespace Minnow
         void StepFishing(Command[] inputs,Frame hull,ISea sea)
         {
             Fishing.Hold.Clock++;
+            Fishing.MoveSchools(hull,Throttle);
             int carrier=Find(Fishing.Hold.Carrier);
             if(Fishing.Hold.Carrier!=0 && (carrier<0 || Crew[carrier].Mode!=Mode.Deck)) FreeGear(Fishing.Hold.Carrier);
             for(int n=0;n<6;n++)
@@ -134,29 +143,25 @@ namespace Minnow
                 if(r.Phase==RodPhase.Waiting || r.Phase==RodPhase.Dip)
                 {
                     r.Payout=range;
+                    if(r.Phase==RodPhase.Waiting) r.Source=Fishing.FeedingAt(r.Point);
                     if(--r.Timer==0)
                     {
-                        if(r.Phase==RodPhase.Dip) r.Clear(RodPhase.Missed);
-                        else if(!Fishing.OnSchool(r.Point)) r.Clear(RodPhase.EmptyWater);
-                        else {r.Phase=RodPhase.Dip;r.Timer=(ushort)(r.Bait==0 ? 165:105);r.Revision++;}
+                        if(r.Phase==RodPhase.Dip)
+                        {
+                            Fishing.Disturb(r.Source,false);
+                            r.Clear(RodPhase.Missed);
+                        }
+                        else if(r.Source<0) r.Clear(RodPhase.EmptyWater);
+                        else {r.Phase=RodPhase.Dip;r.Timer=(ushort)r.BiteTicks;r.Revision++;}
                     }
                 }
                 else if(r.Phase==RodPhase.Fighting)
                 {
                     var cmd=i<0 ? default:inputs[i];
-                    bool ease=cmd.Has(Buttons.Ease),reel=cmd.Has(Buttons.Reel) && !ease;
-                    float pull=Math.Clamp((range-r.Payout)/Motor.Dt,-3,6);
-                    // Running away from the hook loads the line. Reel through a surge and it parts.
-                    float stress=r.Surge ? (reel ? .72f : ease ? -.32f : .12f) :
-                        (reel ? .12f : -.44f);
-                    r.Tension=MathF.Max(.06f,r.Tension+Motor.Dt*(stress+.13f*pull));
-                    if(r.Tension>=1) {r.Clear(RodPhase.Broken);continue;}
-                    float change=(reel ? -2.2f : ease ? .92f : 0)+(r.Surge ? .75f : 0);
-                    r.Payout=Math.Clamp(range+change*Motor.Dt,.8f,31f);
-                    if(range>.001f) r.Point=Fishery.Flat(socket)+delta*(r.Payout/range);
-                    r.Timer++;
-                    if(r.Payout<=1.35f) {r.Phase=RodPhase.Alongside;r.Tension=0;r.Revision++;}
+                    FishFight.Step(ref r,n,hull,cmd,sea);
+                    if(r.Phase!=RodPhase.Alongside) continue;
                 }
+                if(!r.Fishing) continue;
                 if(r.Phase==RodPhase.Alongside)
                     r.Point=hull.World(Deck.Socket(n)+new V(n<3 ? -.92f:.92f,0,0));
                 r.Point.Y=sea.Height(r.Point);

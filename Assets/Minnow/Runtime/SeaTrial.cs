@@ -35,7 +35,7 @@ namespace Minnow
             Active=this;
             Application.runInBackground=true;
             Time.fixedDeltaTime=Motor.Dt;
-            net.NetworkConfig.ProtocolVersion=7;
+            net.NetworkConfig.ProtocolVersion=9;
             net.NetworkConfig.ConnectionApproval=true;
             net.ConnectionApprovalCallback=Approve;
             net.OnClientDisconnectCallback+=Disconnected;
@@ -213,7 +213,9 @@ namespace Minnow
                 self.Pos=display.Hull.World(predictionHull.Local(self.Pos));
             CameraPose(self,display.Hull);
             view.Show(display,Me,exterior,self);
-            view.fish.Draw(display,self,view.hull,ocean);
+            var mouse=UnityEngine.InputSystem.Mouse.current;
+            bool winding=!menu && mouse!=null && mouse.leftButton.isPressed && !mouse.rightButton.isPressed;
+            view.fish.Draw(display,self,view,ocean,eyes,winding);
         }
     }
 }

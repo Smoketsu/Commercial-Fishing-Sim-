@@ -3,24 +3,11 @@ namespace Minnow.Editor
 {
     static partial class BoatBuilder
     {
-        static Transform Mackerel(Transform parent,Vector3 point)
-        {
-            Transform t=Root(parent,"Atlantic mackerel",point);
-            Part(t,"Silver flank","B3CFD0",Vector3.zero,new Vector3(.093f,.087f,.386f),PrimitiveType.Sphere);
-            Part(t,"Blue back","266384",new Vector3(0,.021f,0),new Vector3(.087f,.054f,.358f),PrimitiveType.Sphere);
-            foreach(int side in new[]{-1,1})
-            {
-                Box(t,"Fork","304F60",0,side*.032f,-.202f,.014f,.035f,.107f).localRotation=Quaternion.Euler(side*36,0,0);
-                Part(t,"Eye",Black,new Vector3(side*.031f,.005f,.125f),Vector3.one*.017f,PrimitiveType.Sphere);
-            }
-            for(int k=-2;k<=2;k++)
-                Box(t,"Bar",Trim,0,.038f,k*.039f,.069f,.011f,.01f).localRotation=Quaternion.Euler(0,17,0);
-            return t;
-        }
         static FishView BuildInlet(Transform root)
         {
             var t=Root(root,"Gull Inlet",Vector3.zero);
             var v=t.gameObject.AddComponent<FishView>();
+            var kit=new TackleBake(t);
             v.coast=Root(t,"Distant headlands",Vector3.zero);
             for(int i=0;i<17;i++)
             {
@@ -33,36 +20,65 @@ namespace Minnow.Editor
             for(int i=0;i<3;i++)
             {
                 var school=v.schools[i]=Root(t,"Feeding school "+(i+1),Vector3.zero);
-                for(int b=0;b<3;b++)
+                var group=v.groups[i]=new FishView.Group();
+                int capacity=i==2 ? FeedingMotion.Members:11;
+                group.members=new FishView.Member[capacity];
+                for(int j=0;j<capacity;j++)
                 {
-                    var gull=v.birds[i*3+b]=Root(school,"Gull",Vector3.zero);
-                    foreach(int s in new[]{-1,1})
-                        Box(gull,"Wing",White,s*.216f,0,0,.47f,.041f,.105f).localRotation=Quaternion.Euler(0,0,16*s);
-                    Box(gull,"Breast",White,0,0,0,.104f,.094f,.27f);
+                    var m=group.members[j]=new FishView.Member();
+                    m.body=kit.Fish(school,Vector3.zero,out m.rear,out m.fin);
                 }
-                for(int k=0;k<4;k++)
-                    v.ripples[i*4+k]=Part(school,"Feeding splash",White,Vector3.zero,Vector3.one,PrimitiveType.Sphere);
+                for(int j=0;j<group.leaders.Length;j++)
+                {
+                    var b=group.leaders[j]=new FishView.Leader();
+                    b.gull=kit.Copy("Gull",school);
+                    b.left=kit.Copy("WingL",b.gull);
+                    b.right=kit.Copy("WingR",b.gull);
+                    b.spray=kit.Copy("Spray",school);
+                    b.foam=kit.Copy("Foam",school);
+                }
             }
             for(int i=0;i<6;i++)
             {
                 var r=v.rods[i]=new FishView.Rig();
-                r.grip=Root(t,"Rod "+(i+1),Vector3.zero);
-                Box(r.grip,"Cork","BD8448",0,0,0,.042f,.042f,.54f);
-                r.spool=Root(r.grip,"Reel",new Vector3(0,-.069f,-.06f));
-                Part(r.spool,"Drum",Trim,Vector3.zero,new Vector3(.117f,.043f,.117f),PrimitiveType.Cylinder)
-                    .localRotation=Quaternion.Euler(90,0,0);
-                Box(r.spool,"Crank",Yellow,.034f,0,-.056f,.018f,.02f,.055f);
+                r.grip=kit.Copy("Seat",t);
+                r.spool=kit.Copy("Rotor",r.grip,RodMotion.Drum.U());
+                r.crank=kit.Copy("Crank",r.grip,RodMotion.Axle.U());
+                var parent=r.grip;
                 for(int k=0;k<r.blank.Length;k++)
                 {
-                    float d=.027f-.004f*k;
-                    r.blank[k]=Box(t,"Rod blank",k==4 ? Safety:Trim,0,0,0,d,d,1);
+                    float z=k==0 ? RodMotion.Fore:RodMotion.Section;
+                    parent=r.blank[k]=kit.Copy("Blank"+k,parent,Vector3.forward*z);
                 }
-                r.trace=Box(t,"Fishing line","C0E4D8",0,0,0,.007f,.007f,1);
-                r.bob=Part(t,"Float",Safety,Vector3.zero,new Vector3(.162f,.274f,.162f),PrimitiveType.Sphere);
-                r.fish=Mackerel(t,Vector3.zero);
+                r.trace=Root(t,"Fishing line",Vector3.zero).gameObject.AddComponent<LineRenderer>();
+                r.trace.sharedMaterial=Paint("D5EAAF");
+                r.trace.useWorldSpace=true;
+                r.trace.positionCount=LineArc.Steps+1;
+                r.trace.startWidth=.0048f;
+                r.trace.endWidth=.0075f;
+                r.trace.numCornerVertices=2;
+                r.trace.generateLightingData=true;
+                r.trace.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.bob=kit.Copy("Float",t);
+                r.strip=kit.Copy("Strip",t);
+                r.jig=kit.Copy("Jig",t);
+                r.leader=Object.Instantiate(r.trace,t,false);
+                r.leader.name="Bait leader";
+                r.leader.positionCount=2;
+                r.leader.startWidth=r.leader.endWidth=.0025f;
+                r.foam=kit.Copy("Foam",t);
+                r.wash=kit.Copy("Foam",t);
+                r.wake=kit.Copy("Foam",t);
+                r.spray=kit.Copy("Spray",t);
+                r.fish=kit.Fish(t,Vector3.zero,out r.rear,out r.fork);
                 v.lids[i]=Box(t,"Latched box "+(i+1),"12716C",0,0,0,.58f,.018f,.58f);
                 Box(v.lids[i],"Recess",Yellow,0,.59f,0,.33f,.25f,.088f);
             }
+            v.hands=Root(t,"Local fishing hands",Vector3.zero);
+            v.right=kit.Copy("Right",v.hands);
+            v.left=kit.Copy("Left",v.hands);
+            v.rightSleeve=kit.Copy("Sleeve",v.hands);
+            v.leftSleeve=kit.Copy("Sleeve",v.hands);
             v.marker=Box(t,"Next hold slot",Yellow,0,0,0,.59f,.009f,.59f);
             v.crate=Root(t,"Shared tub",Vector3.zero);
             Box(v.crate,"Floor","146C72",0,-.051f,0,.56f,.023f,.68f);
@@ -71,7 +87,12 @@ namespace Minnow.Editor
                 Box(v.crate,"Rim",Trim,.27f*s,0,0,.02f,.092f,.68f);
                 Box(v.crate,"Rim",Trim,0,0,.33f*s,.56f,.092f,.02f);
             }
-            for(int i=0;i<4;i++) v.batch[i]=Mackerel(v.crate,new Vector3((i-1.5f)*.12f,.003f,0));
+            for(int i=0;i<4;i++)
+            {
+                var fish=v.batch[i]=kit.Fish(v.crate,new Vector3((i-1.5f)*.123f,-.008f,.203f),out _,out _);
+                fish.localRotation=Quaternion.Euler(0,0,i%2==0 ? 90:-90);
+            }
+            kit.Finish();
             v.ice=Box(v.crate,"Ice","B8D4D7",0,-.024f,0,.516f,.04f,.62f);
             v.contents=Box(v.crate,"Sealed lid","1B9793",0,.048f,0,.551f,.016f,.677f);
             v.Hide();

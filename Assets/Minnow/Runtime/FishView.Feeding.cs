@@ -1,0 +1,81 @@
+using UnityEngine;
+
+namespace Minnow
+{
+    public sealed partial class FishView
+    {
+        [System.Serializable]
+        public class Member
+        {
+            public Transform body,rear,fin;
+        }
+        [System.Serializable]
+        public class Leader
+        {
+            public Transform gull,left,right,spray,foam;
+        }
+        [System.Serializable]
+        public class Group
+        {
+            public Member[] members;
+            public Leader[] leaders=new Leader[FeedingMotion.Leaders];
+        }
+        public Group[] groups=new Group[3];
+        float schoolTime;
+
+        void DrawSchools(Fishery state,Ocean ocean,Vector3 observer)
+        {
+            float t=state.Hold.Clock*Motor.Dt;
+            schoolTime=Mathf.Clamp(schoolTime+Time.deltaTime,t,t+2*Motor.Dt);
+            for(int i=0;i<schools.Length;i++)
+            {
+                Transform root=schools[i];
+                root.gameObject.SetActive(i<state.SchoolCount);
+                if(i>=state.SchoolCount) continue;
+                var group=groups[i];
+                var shoal=state.Group(i);
+                var centre=state.Centre(i);
+                Vector3 sea=centre.U()+Vector3.up*ocean.DisplayHeight(centre);
+                root.position=sea;
+                float distance=(observer-sea).sqrMagnitude;
+                int visible=distance>65*65 ? 0 : distance>36*36 ? FeedingMotion.Leaders:shoal.Count(i);
+                for(int j=0;j<group.members.Length;j++)
+                {
+                    var member=group.members[j];
+                    member.body.gameObject.SetActive(j<visible);
+                    if(j>=visible) continue;
+                    var fish=FeedingMotion.Member(schoolTime,i,j,shoal);
+                    Vector3 point=fish.Mouth.U();
+                    // Most fish stay submerged. Only the three leaders need a local
+                    // projection as they approach the surface in steep seas.
+                    if(j<FeedingMotion.Leaders && point.y>-.75f)
+                    {
+                        float offset=ocean.DisplayHeight(centre+fish.Mouth)-sea.y;
+                        point.y+=offset*Mathf.Clamp01((point.y+.75f)/.45f);
+                    }
+                    member.body.localPosition=point;
+                    member.body.localRotation=fish.Body.U();
+                    member.rear.localRotation=fish.Rear.U();
+                    member.fin.localRotation=fish.Fin.U();
+                }
+                for(int j=0;j<group.leaders.Length;j++)
+                {
+                    var b=group.leaders[j];
+                    var p=FeedingMotion.Bird(schoolTime,i,j,shoal);
+                    var d=FeedingMotion.Bird(schoolTime+.04f,i,j,shoal)-p;
+                    b.gull.localPosition=p.U();
+                    b.gull.localRotation=FeedingMotion.Facing(d,.42f*Mathf.Sin(schoolTime*2+j)).U();
+                    float wing=19.5f*Mathf.Sin(schoolTime*9+j);
+                    b.left.localRotation=Quaternion.Euler(0,0,-wing);
+                    b.right.localRotation=Quaternion.Euler(0,0,wing);
+                    var mark=FeedingMotion.Boil(schoolTime,i,j,shoal);
+                    Vector3 at=sea+mark.Centre.U();
+                    if(mark.Foam.X>0) at.y=ocean.DisplayHeight(at.N())+.035f;
+                    Quaternion spin=Quaternion.Euler(0,-schoolTime*29,0);
+                    Effect(b.foam,at,spin,mark.Foam.U());
+                    Effect(b.spray,at,spin,mark.Spray.U());
+                }
+            }
+        }
+    }
+}
