@@ -1,0 +1,86 @@
+using System;
+using static System.MathF;
+using V=System.Numerics.Vector3;
+using Q=System.Numerics.Quaternion;
+
+namespace Minnow
+{
+    // Cosmetic rig, in metres and radians. Local +Z runs from the grip towards the tip.
+    // The timeline comes from a rail, never from the player who happens to hold it.
+    public readonly struct RodMotion
+    {
+        public const int Sections=10;
+        public const float Section=.174f, Fore=.306f, TailJoint=.239f, FinJoint=.34f;
+        public static readonly V Axle=new V(-.043f,-.082f,.055f);
+        public static readonly V Handle=new V(-.082f,.05f,0);
+        public static readonly V Drum=new V(0,-.087f,.12f);
+        public static float Guide(int n)=>.010f+.033f*Pow(1-n/(float)Sections,2);
+        public static V Eye(int n)=>new V(0,-Guide(n+1),Section);
+        public readonly V Grip,Left;
+        public readonly Q Aim,Crank,Rotor,Rear,Fin;
+        public readonly float Bend,Flight,Roll,Pitch,Whip,Side,Surface;
+        public static float Ramp(float t)
+        {
+            t=Math.Clamp(t,0,1);
+            return t*t*(3-2*t);
+        }
+        public static float Age(Rod r,int rail)=>Motor.Dt*(r.Phase switch
+        {
+            RodPhase.Waiting=>(r.Bait==0?150:95)+rail*4-r.Timer,
+            RodPhase.Dip=>(r.Bait==0?165:105)-r.Timer,
+            _=>r.Timer
+        });
+        public const float Impact=.94f;
+        public RodMotion(RodPhase phase,float age,float time,float load,float turns,bool surge=false)
+        {
+            bool cast=phase==RodPhase.Waiting, fight=phase==RodPhase.Fighting;
+            bool hanging=phase==RodPhase.Alongside, bite=phase==RodPhase.Dip;
+            float back=cast ? Ramp(age/.24f)-Ramp((age-.24f)/.16f):0;
+            float release=cast ? Ramp((age-.26f)/.15f)-Ramp((age-.41f)/.31f):0;
+            Flight=cast ? Ramp((age-.34f)/(Impact-.34f)):1;
+            float strike=fight ? Ramp(age/.13f)-Ramp((age-.14f)/.4f):0;
+            float lift=hanging ? Ramp(age/.48f):0;
+            float tug=bite ? Sin(age*27)*Exp(-age*2):0;
+            float pump=fight ? (.5f-.5f*Cos(4.3f*age))*Ramp(age/.5f):0;
+            float reel=turns*PI*2;
+            float pull=fight ? Ramp(age/.18f):hanging ? 1-lift:0;
+            float shake=Sin(23*time)+.4f*Sin(41*time);
+            float effort=load*pull;
+            Pitch=14+.9f*Sin(2.3f*time)+54*back-10*release+24*strike+15*pump+
+                7*pull+13*effort+22*lift-3*tug+(phase==RodPhase.Broken ? 13*Exp(-age*6)*Sin(19*age):0);
+            Roll=-9+4*back+2*Sin(reel)+5*effort;
+            Aim=Q.CreateFromYawPitchRoll(( -17+11*back-4*pump)*PI/180,-Pitch*PI/180,Roll*PI/180);
+            Grip=new V(.157f+.035f*back+.009f*Sin(reel),-.166f+.087f*back+.026f*strike+
+                .014f*pump+.005f*Sin(time*2.3f),.401f-.087f*back+.045f*release-.025f*pump);
+            Crank=Q.CreateFromAxisAngle(V.UnitX,reel);
+            Rotor=Q.CreateFromAxisAngle(V.UnitZ,-reel*4);
+            Left=Axle+V.Transform(Handle,Crank);
+            // Whip reverses on release. Under load the last third takes most of the bend.
+            Bend=(5+8*tug+28*pull+55*effort+17*lift+11*strike+
+                (surge ? 9:0)+shake*(pull*3+lift*4)-24*back+26*release)*PI/180;
+            float speed=surge ? 27:19;
+            Whip=Sin(time*speed);
+            Rear=Q.CreateFromAxisAngle(V.UnitY,Whip*.42f);
+            Fin=Q.CreateFromAxisAngle(V.UnitY,Sin(time*speed-1.1f)*.66f);
+            Side=Sin(time*6.4f)*.19f+Whip*.025f;
+            Surface=Sin(time*8.3f);
+        }
+
+        public Q Joint(int n)
+        {
+            float a=n/(float)Sections,b=(n+1f)/Sections;
+            return Q.CreateFromAxisAngle(V.UnitX,Bend*(b*b-a*a));
+        }
+        public V Tip()
+        {
+            V p=V.UnitZ*Fore;
+            Q rotation=Q.Identity;
+            for(int i=0;i<Sections;i++)
+            {
+                rotation*=Joint(i);
+                p+=V.Transform(i==Sections-1 ? Eye(i):V.UnitZ*Section,rotation);
+            }
+            return p;
+        }
+    }
+}
