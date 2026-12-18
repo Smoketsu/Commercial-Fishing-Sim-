@@ -35,7 +35,7 @@ namespace Minnow.Editor
                         Pipe(Plate,prev[2],rib[2],.037f,8);
                         if(j<8)
                         {
-                            Pipe(Steel,prev[5]+Y*.14f,rib[5]+Y*.14f,.045f,8);
+                            Pipe(Dark,prev[5]+Y*.103f,rib[5]+Y*.103f,.045f,8);
                             Pipe(Light,prev[8]+Y*.08f,rib[8]+Y*.08f,.028f,8);
                         }
                         // Raised, sealed forepeak beyond the working deck.
@@ -72,7 +72,13 @@ namespace Minnow.Editor
                     float z=-5.45f+10.9f*i/12;
                     Box(Alloy,s*2.2f,.28f,z,.073f,.56f,.07f);
                     Pipe(Light,P(s*2.25f,.54f,z),P(s*2.25f,.98f,z),.029f,8);
-                    if(i%2==1)
+                    if(i>0 && i<12)
+                    {
+                        Pipe(Plate,P(s*2.302f,.018f,z),P(s*2.302f,.542f,z),.007f,6);
+                        foreach(float y in new[]{.047f,.513f})
+                            Pipe(Steel,P(s*2.302f,y,z),P(s*2.319f,y,z),.014f,6);
+                    }
+                    if(i%2==1 && z<2)
                     {
                         Box(Rubber,s*2.307f,.32f,z,.022f,.1f,.34f);
                         Pipe(Light,P(s*2.321f,.38f,z-.175f),P(s*2.321f,.38f,z+.175f),.017f,6);
@@ -103,6 +109,7 @@ namespace Minnow.Editor
                 Box(i==0 ? Gold : Alloy,0,-.045f-i*.306f,-5.72f,.82f,.062f,.145f);
             // Gap is flush. The ladder has no hidden wall above deck level.
             Box(Plate,0,-.36f,-5.46f,4.6f,.72f,.08f);
+            Box(Stripe,0,-.31f,-5.507f,4.57f,.118f,.016f);
             // Bow roller, chain guide and windlass.
             Box(Steel,0,1.01f,6.76f,.34f,.135f,1.54f);
             Pipe(Alloy,P(-.42f,1.16f,6.22f),P(.42f,1.16f,6.22f),.17f,16);

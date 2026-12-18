@@ -35,7 +35,7 @@ namespace Minnow
             Active=this;
             Application.runInBackground=true;
             Time.fixedDeltaTime=Motor.Dt;
-            net.NetworkConfig.ProtocolVersion=5;
+            net.NetworkConfig.ProtocolVersion=6;
             net.NetworkConfig.ConnectionApproval=true;
             net.ConnectionApprovalCallback=Approve;
             net.OnClientDisconnectCallback+=Disconnected;
@@ -141,6 +141,7 @@ namespace Minnow
             var snap=new Snapshot{Tick=++tick,Epoch=epoch,Hull=pose,Sea=ocean.SeaState,
                 Gain=ocean.Gain,Weather=ocean.Weather,OceanTime=ocean.water.simulationTime,
                 Pilot=sim.Pilot,Pranks=(byte)(sim.Pranks ? 1:0),Throttle=sim.Throttle,Rudder=sim.Rudder,Cargo=sim.Cargo,
+                Hatch=(byte)(sim.HatchOpen ? 1:0),Ice=(byte)(sim.IceOpen ? 1:0),
                 Support=vessel.Support,Lamp=(byte)(sim.Lamp ? 1:0),Line=sim.Line,Box=sim.Box,
                 A=c[0],B=c[1],C=c[2],D=c[3],E=c[4],F=c[5]};
             Accept(snap);

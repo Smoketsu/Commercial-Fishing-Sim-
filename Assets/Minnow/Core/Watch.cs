@@ -29,7 +29,7 @@ namespace Minnow
         }
         public ulong Pilot;
         public int Cargo;
-        public bool Lamp;
+        public bool Lamp, HatchOpen, IceOpen;
         public float Throttle, Rudder;
         public int Find(ulong id) => Array.FindIndex(Crew,c=>c.Id==id);
         public int Join(ulong id)
@@ -56,7 +56,7 @@ namespace Minnow
         }
         public void Reset()
         {
-            Box.Restore(); Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; Lamp=false;
+            Box.Restore(); Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; Lamp=HatchOpen=IceOpen=false;
             for (int i=0;i<6;i++) if (Crew[i].Id!=0)
             {
                 var old=Crew[i];
@@ -72,7 +72,7 @@ namespace Minnow
             Cargo=side; return true;
         }
 
-        public static string Prompt(Sailor s, Frame f, Ring line, int cargo, ulong pilot)
+        public static string Prompt(Sailor s, Frame f, Ring line, int cargo, ulong pilot, bool hatch=false, bool ice=false)
         {
             if (s.Mode==Mode.Helm) return "E  Leave helm     C  Camera     W/S  Throttle     A/D  Rudder";
             if (s.Mode==Mode.Towed) return "On rescue line   /   G  Let go";
@@ -86,6 +86,12 @@ namespace Minnow
                 case Fixture.Ring: return line.State==RingMode.Rack ? "E  Take life ring" :
                     line.State==RingMode.Held ? "Ring in use" : "Hold LMB  Haul line";
                 case Fixture.Ladder: return "E  Climb ladder";
+                case Fixture.Ice: return ice ? "E  Close ice box" : "E  Open ice box";
+                case Fixture.Hatch: return hatch ? "E  Close hatch     Engine (port)   /   Bilge pump (starboard)" : "E  Open service hatch";
+                case Fixture.Chart:
+                    float bearing=MathF.Atan2(-f.Origin.X,-f.Origin.Z)*57.29578f;
+                    float range=MathF.Sqrt(f.Origin.X*f.Origin.X+f.Origin.Z*f.Origin.Z);
+                    return range<1 ? "Chart   /   At trial origin" : $"Chart   /   Trial origin  {range:F0} m   Bearing {(bearing+360)%360:000}°";
                 case Fixture.Lamp: return "E  Deck light";
                 case Fixture.Ballast: return "E  Shift ballast";
             }
@@ -144,6 +150,8 @@ namespace Minnow
                 case Fixture.Ring:
                     if (Line.State==RingMode.Rack) Line=new Ring{State=RingMode.Held,User=s.Id};
                     break;
+                case Fixture.Hatch: HatchOpen=!HatchOpen; break;
+                case Fixture.Ice: IceOpen=!IceOpen; break;
                 case Fixture.Lamp: Lamp=!Lamp; break;
                 case Fixture.Ballast: Shift(Cargo==1 ? -1 : Cargo+1,f); break;
                 case Fixture.Ladder: BeginClimb(ref s); break;

@@ -155,6 +155,14 @@ namespace Minnow
                     {
                         V safe = new V(p.X,0,p.Z);
                         if (FindFooting(ref safe,cargo)) { Land(ref s,safe,now); return; }
+                        // The sealed forepeak is not a walkable platform. Clear its outside edge
+                        // even when a vertical throw arrives with no horizontal velocity.
+                        if(p.Z>Deck.Length/2)
+                        {
+                            p.Z=7.8f;
+                            s.Velocity=now.At(now.World(p))+now.Direction(V.UnitZ);
+                            break;
+                        }
                     }
                     s.Velocity.Y = MathF.Min(0,s.Velocity.Y);
                 }
@@ -198,7 +206,10 @@ namespace Minnow
         public static V OutsideHull(V p,Frame frame)
         {
             V q = frame.Local(p);
-            float dx = Deck.Width/2+.32f-MathF.Abs(q.X), dz = Deck.Length/2+.32f-MathF.Abs(q.Z);
+            // Taper clearance toward the waterline at the stem.
+            float beam=Deck.Width/2+.32f;
+            if(q.Z>5.5f) beam-=MathF.Min(1.9f,(q.Z-5.5f)*1.18f);
+            float dx=beam-MathF.Abs(q.X), dz=q.Z>0 ? 7.15f-q.Z : Deck.Length/2+.32f+q.Z;
             if (dx<=0 || dz<=0) return p;
             if (dx<dz) q.X+=q.X<0 ? -dx : dx;
             else q.Z+=q.Z<0 ? -dz : dz;

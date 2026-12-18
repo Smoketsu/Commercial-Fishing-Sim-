@@ -4,7 +4,25 @@ namespace Minnow
     public sealed class ShipView : MonoBehaviour
     {
         public Transform hull,load,ring,wheel,line,tote;
+        public Transform lever,hatch,iceLid,speedNeedle,rudderNeedle,engineNeedle;
         public Transform[] sailors;
+        [System.NonSerialized] public int heightTrial=1;
+        float opening,lid;
+        void Fittings(Snapshot state,bool reset)
+        {
+            opening=reset ? 0 : Mathf.MoveTowards(opening,state.Hatch,Time.deltaTime*1.8f);
+            lid=reset ? 0 : Mathf.MoveTowards(lid,state.Ice,Time.deltaTime*2.2f);
+            // Recess, then slide beneath the forward deck. The grate remains walkable.
+            hatch.localPosition=Deck.Hatch.U()+Vector3.down*(.063f*Mathf.Clamp01(opening*6))
+                +Vector3.forward*(1.06f*Mathf.Clamp01((opening-.17f)/.83f));
+            iceLid.localRotation=Quaternion.Euler(0,0,lid*87);
+            lever.localRotation=Quaternion.Euler(42*state.Throttle,0,0);
+            wheel.localRotation=Quaternion.Euler(0,0,-state.Rudder*125);
+            float speed=reset ? 0 : Mathf.Abs(Vector3.Dot(state.Hull.Velocity.U(),hull.forward))*1.94384f;
+            speedNeedle.localRotation=Quaternion.Euler(0,0,126-252*Mathf.Clamp01(speed/20));
+            rudderNeedle.localRotation=Quaternion.Euler(0,0,-state.Rudder*126);
+            engineNeedle.localRotation=Quaternion.Euler(0,0,126-252*Mathf.Abs(state.Throttle));
+        }
         public Light workLight;
         readonly Transform[] shoulders=new Transform[12];
         readonly float[] reach=new float[6];
@@ -27,7 +45,7 @@ namespace Minnow
             var basis=s.Local ? hull.rotation : Quaternion.identity;
             Vector3 pos=s.World(frame).U();
             float yaw=s.Yaw, pitch=0, roll=0;
-            float height=s.Duck==1 ? 1.16f : 1.78f;
+            float height=s.Duck==1 ? 1.16f : Deck.Eye(heightTrial)+.15f;
             float lift=s.Lift/(float)CrewRules.LiftTicks;
             float armAngle=0;
             if (s.Mode==Mode.Down)
@@ -81,11 +99,13 @@ namespace Minnow
         public void Idle()
         {
             hull.SetPositionAndRotation(new Vector3(0,.8f,0),Quaternion.identity);
+            Fittings(default,true);
+            workLight.enabled=false;
             if (tote) tote.SetPositionAndRotation(hull.TransformPoint(Tote.Home.U()),hull.rotation);
             foreach (var t in sailors) t.gameObject.SetActive(false);
             load.gameObject.SetActive(false);
             line.gameObject.SetActive(false);
-            ring.SetPositionAndRotation(hull.TransformPoint(Deck.Rack.U()),Quaternion.Euler(90,0,0));
+            ring.SetPositionAndRotation(hull.TransformPoint(Deck.Rack.U()),Quaternion.identity);
         }
         public void Show(Snapshot world,ulong me,bool showSelf,Sailor self)
         {
@@ -93,7 +113,7 @@ namespace Minnow
             hull.SetPositionAndRotation(frame.Origin.U(),frame.Rotation.U());
             load.gameObject.SetActive(world.Cargo!=0);
             load.localPosition=Deck.Cargo(world.Cargo).U();
-            wheel.localRotation=Quaternion.Euler(90,world.Rudder*125,0);
+            Fittings(world,false);
             workLight.enabled=world.Lamp!=0;
             for(int i=0;i<sailors.Length;i++)
             {
@@ -121,7 +141,7 @@ namespace Minnow
                 var holder=world.Get(r.User);
                 point=holder.World(frame).U()+hull.rotation*Quaternion.Euler(0,holder.Yaw,0)*new Vector3(.29f,1.05f,.52f);
             }
-            ring.SetPositionAndRotation(point,stowed ? hull.rotation*Quaternion.Euler(90,0,0) : Quaternion.identity);
+            ring.SetPositionAndRotation(point,stowed ? hull.rotation : Quaternion.Euler(90,0,0));
             line.gameObject.SetActive(!stowed && !held);
             if (line.gameObject.activeSelf && (root-point).sqrMagnitude>.001f)
             {

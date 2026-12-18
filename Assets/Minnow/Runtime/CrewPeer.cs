@@ -10,7 +10,7 @@ namespace Minnow
     {
         public int Tick, Epoch, Sea, Weather, Cargo;
         public float Gain, Throttle, Rudder, OceanTime, Support;
-        public byte Lamp,Pranks;
+        public byte Lamp,Pranks,Hatch,Ice;
         public Frame Hull;
         public ulong Pilot;
         public Ring Line;

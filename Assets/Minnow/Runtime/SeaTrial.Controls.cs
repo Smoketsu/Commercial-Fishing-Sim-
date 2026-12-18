@@ -5,6 +5,7 @@ namespace Minnow
     public sealed partial class SeaTrial
     {
         string address="127.0.0.1",port="7777";
+        float orbitHeight=24;
         bool menu,stats=true,jump,exterior,wasLocal=true,atHelm;
         float pitch,yaw,fov,sensitivity,roll,fps,eyeHeight=1.63f;
         static void Lock() {Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}
@@ -41,7 +42,8 @@ namespace Minnow
             {
                 Vector2 delta=mouse.delta.ReadValue()*sensitivity;
                 yaw=Mathf.Repeat(yaw+delta.x,360);
-                pitch=Mathf.Clamp(pitch-delta.y,-83,83);
+                if (exterior) orbitHeight=Mathf.Clamp(orbitHeight-delta.y,10,69);
+                else pitch=Mathf.Clamp(pitch-delta.y,-83,83);
             }
             CrewInput(self,k,mouse);
             if (k.f6Key.wasPressedThisFrame) local.UseRpc(ActionKey.Overboard);
@@ -89,13 +91,17 @@ namespace Minnow
             var horizon=Quaternion.Euler(0,f.Heading,0);
             if (exterior)
             {
-                eyes.transform.position=f.Origin.U()+Quaternion.Euler(0,f.Heading+yaw,0)*new Vector3(0,6,-12);
-                eyes.transform.LookAt(f.Origin.U()+Vector3.up);
+                Vector3 focus=f.Origin.U()+Vector3.up*1.95f+horizon*Vector3.forward*.7f;
+                float distance=Mathf.Max(14.8f,8.5f/Mathf.Sin(Mathf.Deg2Rad*fov*.5f));
+                eyes.transform.position=focus+Quaternion.Euler(orbitHeight,f.Heading+yaw,0)*Vector3.back*distance;
+                eyes.transform.LookAt(focus);
                 return;
             }
             var tilt=s.Local ? Quaternion.Slerp(horizon,f.Rotation.U(),roll) : Quaternion.identity;
             Vector3 up=s.Local ? f.Rotation.U()*Vector3.up : Vector3.up;
-            eyeHeight=Mathf.MoveTowards(eyeHeight,s.Height-.15f,Time.deltaTime*4.2f);
+            bool standing=(s.Mode==Mode.Helm || s.Mode==Mode.Deck) && s.Duck==0;
+            float target=standing ? Deck.Eye(view.heightTrial) : s.Height-.15f;
+            eyeHeight=Mathf.MoveTowards(eyeHeight,target,Time.deltaTime*4.2f);
             eyes.transform.SetPositionAndRotation(s.World(f).U()+up*eyeHeight,tilt*Quaternion.Euler(pitch,yaw,0));
         }
         void Preset(int index)=>ocean.Set(index,1,index);
@@ -111,7 +117,7 @@ namespace Minnow
             if (local==null)
             {
                 GUILayout.BeginArea(new Rect(34,40,340,340),GUI.skin.box);
-                GUILayout.Label("<b> TIN MINNOW    /    CREW TRIAL    0.4 </b>");
+                GUILayout.Label("<b> TIN MINNOW    /    VESSEL TRIAL    0.5 </b>");
                 GUILayout.Space(10);GUILayout.Label("Host IPv4 address");
                 address=GUILayout.TextField(address,48);
                 GUILayout.Label("UDP port");port=GUILayout.TextField(port,5);
@@ -132,7 +138,13 @@ namespace Minnow
             float knots=Vector3.Dot(h.Velocity.U(),h.Rotation.U()*Vector3.forward)*1.94384f;
             string job=latest.Pilot==0 ? "Free" : "#"+latest.Pilot;
             GUI.Box(new Rect(16,14,525,53),$"<b>MINNOW    /    #{Me}   {self.Mode}      HELM   {job}      {knots:F1} kn      {Mathf.Repeat(h.Heading,360):000}°</b>\nThrottle {latest.Throttle:P0}     Rudder {latest.Rudder:P0}     List {list:F1}°     Load {latest.Cargo}");
-            string prompt=Watch.Prompt(self,h,latest.Line,latest.Cargo,latest.Pilot);
+            string prompt=Watch.Prompt(self,h,latest.Line,latest.Cargo,latest.Pilot,latest.Hatch!=0,latest.Ice!=0);
+            if (self.Mode==Mode.Deck && prompt.Length==0)
+            {
+                for(int i=0;i<6;i++)
+                    if(Vector3.Distance(self.Pos.U(),Deck.Casting(i).U())<.52f)
+                        prompt=$"Casting rail  {i+1}    /    {(i<3 ? "Port" : "Starboard")}";
+            }
             if (latest.Box.Owner==Me) prompt="Tote in hand     G  Drop     LMB  Throw";
             else if (latest.Box.CanTake(self,latest.Cargo,latest.Line))
                 prompt=Deck.Nearby(self.Pos,self.Mode,latest.Cargo)==Fixture.None
@@ -167,6 +179,7 @@ namespace Minnow
             fov=Slider("Field of view",fov,55,105);
             sensitivity=Slider("Mouse sensitivity",sensitivity,.025f,.45f);
             roll=Slider("Hull tilt influence",roll,0,1);
+            view.heightTrial=GUILayout.Toolbar(view.heightTrial,new[]{"Short","Average","Tall"});
             if (GUILayout.Button("Go overboard    F6")) local.UseRpc(ActionKey.Overboard);
             if (GUILayout.Button("Respawn aboard    F7")) local.UseRpc(ActionKey.Respawn);
             if (net.IsHost)
