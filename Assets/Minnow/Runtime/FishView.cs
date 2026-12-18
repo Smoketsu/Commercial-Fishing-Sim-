@@ -50,7 +50,7 @@ namespace Minnow
                 marker.SetPositionAndRotation(hull.TransformPoint(Deck.Pad(h.Slots).U()+Vector3.up*.045f),hull.rotation);
             crate.gameObject.SetActive(h.Count>0);
             if(h.Count==0) return;
-            Vector3 pos=new Vector3(-1.64f,.695f,-.35f);
+            Vector3 pos=new Vector3(-1.64f,.642f,-.35f);
             Quaternion rot=Quaternion.identity;
             if(h.Carrier!=0)
             {
@@ -68,6 +68,8 @@ namespace Minnow
         {
             var rig=rods[i];
             var r=world.Fishing.At(i);
+            var catchState=r;
+            if(r.Handling) r=new Rod{Bait=r.Bait}; // empty rod parked at the socket
             int clock=world.Fishing.Hold.Clock;
             float time=clock*Motor.Dt;
             bool local=r.Owner!=0 && r.Owner==me;
@@ -118,12 +120,16 @@ namespace Minnow
             rig.leader.gameObject.SetActive(baited);
             rig.strip.gameObject.SetActive(baited && r.Bait==0);
             rig.jig.gameObject.SetActive(baited && r.Bait!=0);
-            if(!baited) rig.fish.gameObject.SetActive(r.Fish!=0);
+            if(!baited) rig.fish.gameObject.SetActive(catchState.Fish!=0);
             var water=rig.playback.Point.U();
             var last=rig.blank.Length-1;
             var tip=rig.blank[last].TransformPoint(RodMotion.Eye(last).U());
             Vector3 point=water;
-            if(r.Fish!=0)
+            if(catchState.Handling)
+            {
+                DrawCatch(rig,catchState,i,view,world,eye,me,time);
+            }
+            else if(r.Fish!=0)
             {
                 float lift=r.Phase==RodPhase.Alongside ? RodMotion.Ramp(age/.48f):0;
                 // Point is the mouth position, including depth, in the host observation.
@@ -162,6 +168,36 @@ namespace Minnow
                 for(int k=0;k<=LineArc.Steps;k++) rig.trace.SetPosition(k,arc.At(k).U());
             }
             Disturb(rig,water,time,ocean);
+        }
+
+        void DrawCatch(Rig rig,Rod r,int rail,ShipView view,Snapshot world,Transform eye,ulong me,float time)
+        {
+            var pose=new CatchPose(r,rail,time,r.Timer*Motor.Dt);
+            var basis=view.hull;
+            Vector3 centre=Vector3.zero;
+            if(r.Phase==RodPhase.Held)
+            {
+                if(r.Owner==me)
+                {
+                    basis=eye;
+                    centre=new Vector3(0,-.155f,.516f);
+                    right.SetPositionAndRotation(eye.TransformPoint(centre+new Vector3(.098f,-.019f,0)),eye.rotation*Quaternion.Euler(0,84,0));
+                    left.SetPositionAndRotation(eye.TransformPoint(centre+new Vector3(-.083f,-.015f,0)),eye.rotation);
+                    Sleeve(rightSleeve,right,eye,1);
+                    Sleeve(leftSleeve,left,eye,-1);
+                }
+                else for(int j=0;j<6;j++)
+                {
+                    if(world.At(j).Id!=r.Owner) continue;
+                    basis=view.sailors[j];
+                    centre=new Vector3(0,1.14f,.49f);
+                    view.ReachRod(j,basis.TransformPoint(centre-Vector3.right*.084f),basis.TransformPoint(centre+Vector3.right*.098f));
+                    break;
+                }
+            }
+            rig.fish.SetPositionAndRotation(basis.TransformPoint(centre+pose.Mouth.U()),basis.rotation*pose.Body.U());
+            rig.rear.localRotation=pose.Rear.U();
+            rig.fork.localRotation=pose.Fin.U();
         }
 
         static void Sleeve(Transform sleeve,Transform hand,Transform eye,int side)

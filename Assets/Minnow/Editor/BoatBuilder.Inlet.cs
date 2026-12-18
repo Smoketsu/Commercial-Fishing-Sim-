@@ -80,21 +80,15 @@ namespace Minnow.Editor
             v.rightSleeve=kit.Copy("Sleeve",v.hands);
             v.leftSleeve=kit.Copy("Sleeve",v.hands);
             v.marker=Box(t,"Next hold slot",Yellow,0,0,0,.59f,.009f,.59f);
-            v.crate=Root(t,"Shared tub",Vector3.zero);
-            Box(v.crate,"Floor","146C72",0,-.051f,0,.56f,.023f,.68f);
-            foreach(int s in new[]{-1,1})
-            {
-                Box(v.crate,"Rim",Trim,.27f*s,0,0,.02f,.092f,.68f);
-                Box(v.crate,"Rim",Trim,0,0,.33f*s,.56f,.092f,.02f);
-            }
+            v.crate=kit.Copy("Tray",t);
+            v.ice=kit.Copy("Flakes",v.crate);
+            v.contents=kit.Copy("TrayCap",v.crate);
             for(int i=0;i<4;i++)
             {
-                var fish=v.batch[i]=kit.Fish(v.crate,new Vector3((i-1.5f)*.123f,-.008f,.203f),out _,out _);
-                fish.localRotation=Quaternion.Euler(0,0,i%2==0 ? 90:-90);
+                var fish=v.batch[i]=kit.Fish(v.crate,new Vector3((i-1.5f)*.123f,-.003f,.203f),out _,out _);
+                fish.localRotation=Quaternion.Euler(0,0,i%2==0 ? -90:90);
             }
             kit.Finish();
-            v.ice=Box(v.crate,"Ice","B8D4D7",0,-.024f,0,.516f,.04f,.62f);
-            v.contents=Box(v.crate,"Sealed lid","1B9793",0,.048f,0,.551f,.016f,.677f);
             v.Hide();
             return v;
         }

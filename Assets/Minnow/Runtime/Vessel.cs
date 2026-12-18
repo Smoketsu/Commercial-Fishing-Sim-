@@ -52,13 +52,19 @@ namespace Minnow
                 body.AddForceAtPosition(Physics.gravity*tuning.toteKg,f.World(contact).U());
             }
             // Small prototype loads, applied at the ice station, carrier or latched pads.
+            for(int n=0;n<6;n++)
+            {
+                var catchState=watch.Fishing.At(n);
+                if(catchState.Phase==RodPhase.Held || (catchState.Phase==RodPhase.Loose && catchState.Point.Y<=.053f))
+                    body.AddForceAtPosition(Physics.gravity*.6f,f.World(catchState.Point).U());
+            }
             var hold=watch.Fishing.Hold;
             for(int slot=0;slot<hold.Slots;slot++)
                 body.AddForceAtPosition(Physics.gravity*(3f+hold.InSlot(slot)*.6f),f.World(Deck.Pad(slot)).U());
             if(hold.Count>0)
             {
                 int hand=hold.Carrier==0 ? -1:watch.Find(hold.Carrier);
-                V point=hand<0 ? new V(-.84f,.21f,-.46f) : watch.Crew[hand].Pos;
+                V point=hand<0 ? new V(-1.64f,.642f,-.35f) : watch.Crew[hand].Pos;
                 float kg=hold.Count*.6f+(hold.Stage==Pack.Filling ? 1:3);
                 body.AddForceAtPosition(Physics.gravity*kg,f.World(point).U());
             }

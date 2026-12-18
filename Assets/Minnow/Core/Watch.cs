@@ -71,6 +71,11 @@ namespace Minnow
             if (side < -1 || side > 1 || Box.Obstructs(side,f)) return false;
             foreach (var s in Crew)
                 if (s.Id!=0 && !Deck.CanShift(f.Local(s.World(f)),side)) return false;
+            for(int n=0;n<6;n++)
+            {
+                var rod=Fishing.At(n);
+                if(rod.Phase==RodPhase.Loose && !Deck.CanShift(Fishery.Flat(rod.Point),side)) return false;
+            }
             Cargo=side; return true;
         }
 
@@ -126,6 +131,9 @@ namespace Minnow
                 }
                 return;
             }
+            int rail=Fishing.Owned(s.Id);
+            if (action==ActionKey.OpenIce && rail>=0 && Fishing.At(rail).Phase==RodPhase.Held &&
+                s.Mode==Mode.Deck && Fishery.AtIce(s.Pos)) {IceOpen=true;return;}
             if (Fishing.Busy(s.Id) || s.Partner!=0 || Box.Owner==s.Id) return;
             if (action==ActionKey.Drop)
             {

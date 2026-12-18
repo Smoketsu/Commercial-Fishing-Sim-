@@ -68,10 +68,6 @@ namespace Minnow.Editor
                     Pipe(Steel,p-.105f*s*X,p+.271f*Y,.027f,8);
                     Box(Plate,p.X-s*.045f,.018f,z,.205f,.036f,.101f);
                 }
-                // Bolts, grab bars and molded scuff strips on the ice chest.
-                Box(White,-1.219f,.481f,-.35f+s*.543f,.026f,.087f,.096f);
-                Box(Blue,-1.205f,.197f,-.35f+s*.46f,.027f,.365f,.049f);
-                Box(Blue,-1.64f,.104f,-.35f+s*.622f,.781f,.073f,.024f);
                 for(int i=-2;i<=2;i++)
                 {
                     Pipe(Dark,P(s*.485f,.001f,-3.33f+i*.22f),P(s*.485f,.012f,-3.33f+i*.22f),.014f,6);

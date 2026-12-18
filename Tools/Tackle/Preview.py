@@ -70,7 +70,7 @@ for name,groups in data['parts'].items():
         p.material_index=idx
         p.use_smooth=True
     ob.data.normals_split_custom_set_from_vertices(normals)
-for key in ('Gull','WingL','WingR','Jig','Strip'):
+for key in ('Gull','WingL','WingR','Jig','Strip','Tray','TrayCap','Flakes'):
     gear[key].hide_render=True
 gear['Other']=gear['Sleeve'].copy()
 sc.collection.objects.link(gear['Other'])

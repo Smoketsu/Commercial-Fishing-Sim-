@@ -3,7 +3,8 @@ import json, pathlib, shutil, subprocess, sys, tempfile
 source, prefix, output=sys.argv[1:4]
 frames=json.load(open(source))['frames']
 feeding='school' in frames[0]
-fps=20 if feeding else 24
+landing='feet' in frames[0]
+fps=20 if feeding or landing else 24
 header="""[Script Info]
 ScriptType: v4.00+
 PlayResX: 864
@@ -26,6 +27,16 @@ def draw(i,f):
     def rect(x,y,w,h,colour,alpha='00'):
         return event(x,y,colour,f'm 0 0 l {w} 0 {w} {h} 0 {h}',rf'\p1\alpha&H{alpha}&')
     phase=f['phase']
+    if landing:
+        if phase=='Swing':title,note='Over the rail','The rod parks automatically'
+        elif phase=='Loose':title,note='Loose on deck','R    Grab the mackerel'
+        elif f['count']:title,note='One fish secured','R    Add ice to the batch'
+        elif f['open']:title,note='Chest open','R    Deposit the catch'
+        else:title,note='Carry to port','E    Open the ice chest'
+        accent='54C6FF' if phase=='Loose' else 'C4E660'
+        a=rect(20,397,260,69,'231A0C','17')+rect(20,397,3,69,accent)
+        a+=event(35,404,accent,title,r'\fs23')
+        return a+event(35,433,'FFFFFF',note,r'\fs17')
     if feeding:
         if i<45:title,note='Feeding signs','Watch the gulls and splashes'
         elif i<89:title,note='Atlantic mackerel','A school feeding near the surface'
@@ -79,6 +90,9 @@ with tempfile.TemporaryDirectory() as tmp:
             if i<105 or i>=149:shutil.copyfile(prefix+f'{i:03d}.png',target)
             if not target.is_file():raise FileNotFoundError(target)
         prefix=str(pathlib.Path(tmp)/'view')
+    if landing:
+        for i in range(len(frames)):
+            if not pathlib.Path(prefix+f'{i:03d}.png').is_file():raise FileNotFoundError(i)
     subprocess.run(['ffmpeg','-v','error','-y','-framerate',str(fps),'-i',str(pathlib.Path(prefix+'%03d.png').absolute()),
         '-vf','hqdn3d=5:4:5:4,unsharp=5:5:0.32,ass=readout.ass',
         '-frames:v',str(len(frames)),'-pix_fmt','yuv420p','-c:v','libx264','-crf','16','-movflags','+faststart',

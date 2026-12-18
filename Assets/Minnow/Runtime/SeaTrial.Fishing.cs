@@ -20,6 +20,13 @@ namespace Minnow
             {
                 var r=fish.At(rail);
                 void Send(FishAction a)=>local.FishRpc(a,rail,r.Revision);
+                if(r.Phase==RodPhase.Held)
+                {
+                    if(drop) Send(FishAction.DropFish);
+                    else if(k.eKey.wasPressedThisFrame && latest.Ice==0) local.UseRpc(ActionKey.OpenIce);
+                    else if(use) Send(FishAction.Deposit);
+                    return true;
+                }
                 if(drop) Send(FishAction.Rack);
                 else if(k.xKey.wasPressedThisFrame) Send(FishAction.Cut);
                 else if(use && r.Challenger!=0) Send(FishAction.Accept);
@@ -39,7 +46,13 @@ namespace Minnow
             }
             if(!use || activeGesture!=0 || pendingPerson!=0 || !CrewRules.Available(s,latest.Box.Owner,latest.Line.User)
                 || CrewRules.Rescue(Focus(s))) return false;
-            if(AtTub(s,h))
+            int loose=fish.ClosestFish(s.Pos,latest.Cargo);
+            if(loose>=0)
+            {
+                local.FishRpc(FishAction.GrabFish,loose,fish.At(loose).Revision);
+                return true;
+            }
+            if(AtTub(s,h) && latest.Ice!=0)
             {
                 var action=h.Stage==Pack.Filling ? FishAction.Ice : h.Stage==Pack.Iced ? FishAction.Seal : FishAction.Carry;
                 local.FishRpc(action,-1,h.Revision);
@@ -47,6 +60,7 @@ namespace Minnow
             }
             int n=Fishery.Nearest(s.Pos);
             if(n<0) return false;
+            if(fish.At(n).Handling) return true;
             local.FishRpc(FishAction.Take,n,fish.At(n).Revision);
             return true;
         }
@@ -80,11 +94,12 @@ namespace Minnow
             int n=fish.Owned(Me);
             if(!menu)
             {
-                string goal=h.Slots==6 ? "Hold full" : h.Count==0 ? "Cast toward feeding birds" :
+                int pending=fish.Pending;
+                string goal=pending>0 ? $"Collect catch    {pending} pending" : h.Slots==6 ? "Hold full" : h.Count==0 ? "Cast toward feeding birds" :
                     h.Carrier!=0 ? $"Carry to pad {h.Slots+1}" : $"Port ice chest    {h.Stage}    {h.Count}/4";
                 GUI.Box(new Rect(width-315,49,299,61),
                     $"<b>GULL INLET    /    MACKEREL    {h.Total}</b>\n{goal}    ·    Stowed {h.Slots}/6\n"+
-                    (h.FirstLanding==0 ? "First catch   /   R at a numbered rail" :
+                    (h.FirstLanding==0 ? (pending>0 ? "Deliver to the port ice chest" : "First catch   /   R at a numbered rail") :
                     $"Est. ${(h.StoredCents+h.CurrentCents)/100f:F2}    ·    First fish {h.FirstLanding*Motor.Dt:F1}s"));
                 if(h.FirstLanding>0 && h.Slots<6)
                 {
@@ -105,16 +120,22 @@ namespace Minnow
             if(n<0)
             {
                 if(!CrewRules.Available(self,latest.Box.Owner,latest.Line.User) || CrewRules.Rescue(Focus(self))) return fallback;
+                if(fish.ClosestFish(self.Pos,latest.Cargo)>=0) return "R  Grab the mackerel";
                 if(AtTub(self,h))
                 {
+                    if(latest.Ice==0) return Deck.Nearby(self.Pos,self.Mode,latest.Cargo)==Fixture.Ice ?
+                        "E  Open ice chest" : "Move beside the port ice chest";
                     if(h.Stage==Pack.Closed) return "R  Pick up sealed box";
                     if(h.Stage==Pack.Iced) return "R  Seal the iced box";
-                    if(latest.Ice!=0) return "R  Add ice to this batch";
-                    return Deck.Nearby(self.Pos,self.Mode,latest.Cargo)==Fixture.Ice ? "E  Open ice chest" : "Move beside the port ice chest";
+                    if(fish.Pending>0) return "Collect all loose fish before icing";
+                    return "R  Add ice to this batch";
                 }
                 n=Fishery.Nearest(self.Pos);
                 if(n<0) return fallback;
                 var nearby=fish.At(n);
+                if(nearby.Phase==RodPhase.Escaped) return "Fish escaped    R  Take rod again";
+                if(nearby.Phase==RodPhase.Held) return "Crew carrying this catch to the chest";
+                if(nearby.Handling) return "Look down on deck    R  Grab the fish before it escapes";
                 if(nearby.Challenger==Me) return "Tugging the grip   /   Wait for the angler";
                 if(nearby.Challenger!=0) return "Rod handoff in progress";
                 if(nearby.Owner!=0) return $"R  Request rod {n+1} from {NameOf(nearby.Owner)}";
@@ -137,6 +158,9 @@ namespace Minnow
             if(r.Challenger!=0) return $"{NameOf(r.Challenger)} wants the rod    R  Pass    Q  Keep    {r.Tug*Motor.Dt:F1}s";
             switch(r.Phase)
             {
+                case RodPhase.Held:
+                    if(!Fishery.AtIce(self.Pos)) return "Carry mackerel to port ice chest    G  Drop";
+                    return latest.Ice==0 ? "E  Open ice chest" : "R  Put mackerel in tub";
                 case RodPhase.Waiting:
                     if(r.Wary && r.Source>=0) return "School disturbed    Watch for a full dip";
                     return "Wait for a full dip     X  Recover line";
@@ -148,11 +172,11 @@ namespace Minnow
                     if(Mathf.Abs(r.Pull)>.23f) return r.Pull<0 ?
                         "Follow left    LMB  Reel" : "Follow right    LMB  Reel";
                     return "Hold LMB to reel     G  Park rod";
-                case RodPhase.Alongside:return h.Slots==6 ? "Hold full     X  Release fish" : h.Room ? "LMB  Lift mackerel into shared tub" :
-                    "G  Park this catch and stow the box     X  Release fish";
+                case RodPhase.Alongside:return h.Slots==6 ? "Hold full     X  Release fish" : fish.CanLift ? "LMB  Swing fish aboard" :
+                    fish.Pending>0 ? "G  Park rod and collect loose fish" : "G  Park and stow the box     X  Release";
             }
             if(h.Slots==6) return "Hold full     G  Rack rod";
-            string note=r.Phase==RodPhase.Missed ? "Missed!" : r.Phase==RodPhase.Broken ? "Line broke!" :
+            string note=r.Phase==RodPhase.Escaped ? "Fish escaped!" : r.Phase==RodPhase.Missed ? "Missed!" : r.Phase==RodPhase.Broken ? "Line broke!" :
                 r.Phase==RodPhase.EmptyWater ? "No bites" : "Rod "+(n+1);
             if(Mathf.Abs(latest.Throttle)>.36f && Fishery.Outward(self,n) &&
                 fish.FeedingAt(Fishery.CastPoint(self,n,latest.Hull))>=0)

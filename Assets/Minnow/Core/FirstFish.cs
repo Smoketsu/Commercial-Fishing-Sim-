@@ -3,8 +3,8 @@ using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
-    public enum FishAction : byte { Take, Bait, Cast, Strike, Lift, Rack, Accept, Ice, Seal, Carry, Stow, Return, Cut }
-    public enum RodPhase : byte { Ready, Waiting, Dip, Fighting, Alongside, Missed, Broken, EmptyWater }
+    public enum FishAction : byte { Take, Bait, Cast, Strike, Lift, Rack, Accept, Ice, Seal, Carry, Stow, Return, Cut, GrabFish, DropFish, Deposit }
+    public enum RodPhase : byte { Ready, Waiting, Dip, Fighting, Alongside, Missed, Broken, EmptyWater, Swing, Loose, Held, Escaped }
     public enum Pack : byte { Filling, Iced, Closed }
 
     // One identity per hook. Changing hands never constructs another fish or restarts its fight.
@@ -42,7 +42,8 @@ namespace Minnow
         public byte Tug, Bait;
         public RodPhase Phase;
         public bool Surge=>Phase==RodPhase.Fighting && Timer%200>=135;
-        public bool Fishing=>Phase==RodPhase.Waiting || Phase==RodPhase.Dip || Fish!=0;
+        public bool Handling=>Phase==RodPhase.Swing || Phase==RodPhase.Loose || Phase==RodPhase.Held;
+        public bool Fishing=>Phase==RodPhase.Waiting || Phase==RodPhase.Dip || (Fish!=0 && !Handling);
         public void Clear(RodPhase message=RodPhase.Ready)
         {
             this=new Rod{Owner=Owner,Bait=Bait,Revision=Revision+1,Phase=message};

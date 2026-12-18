@@ -80,6 +80,16 @@ static class AnglingBench
             Require(host.Fishing.A.Phase==RodPhase.Alongside,"reel");
             for(int i=0;i<size;i++) {Request(i,FishAction.Lift); Request(i,FishAction.Lift,420);}
             Advance(990);
+            foreach(var c in copies) Require(c.Hold.Total==0 && c.A.Fish==id && c.A.Phase==RodPhase.Loose,"deck");
+            for(int i=0;i<size;i++) Request(i,FishAction.GrabFish);
+            Advance(490);
+            int helper=(int)copies[0].A.Owner-1;
+            Require(helper>=0,"grab");
+            foreach(var c in copies) Require(c.A.Fish==id && c.A.Owner==(ulong)helper+1,"single pickup");
+            host.Crew[helper].Board(new Vector3(-.81f,0,-.35f));
+            host.Act(helper,ActionKey.OpenIce,f);
+            for(int i=0;i<size;i++) {Request(i,FishAction.Deposit);Request(i,FishAction.Deposit,280);}
+            Advance(500);
             foreach(var c in copies)
                 Require(c.Hold.Total==1 && c.A.Fish==0 && c.Hold.FirstLanding>0,"exactly one landing");
             slowest=Math.Max(slowest,host.Fishing.Hold.FirstLanding);
