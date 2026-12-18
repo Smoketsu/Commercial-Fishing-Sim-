@@ -1,4 +1,4 @@
-"""blender -b -P Tools/Loft/Preview.py -- path/to/boat.json output-prefix 1500 [Bow Stern Bridge Chart Deck Kit Fender Scuppers Cleat Quarter Coast]"""
+"""blender -b -P Tools/Loft/Preview.py -- path/to/boat.json output-prefix 1500 [Chest Open Bow Stern Bridge Chart Deck Kit Fender Scuppers Cleat Quarter Coast]"""
 import bpy, json, sys, math, os
 from mathutils import Vector
 from mathutils.noise import noise
@@ -244,12 +244,20 @@ bpy.ops.object.camera_add()
 camera=scene.camera=bpy.context.object
 camera.data.clip_end=600
 camera.data.clip_start=.03
+if 'Landing' in sys.argv:
+    from pathlib import Path
+    import runpy
+    replay=runpy.run_path(str(Path(__file__).with_name('Landing.py')))
+    replay['render'](scene,sky,camera,prefix,*sys.argv[sys.argv.index('Landing')+1:])
+    sys.exit(0)
 for label,place,target,lens in [
         ('Bow',(17.6,13.4,7.55),(0,.79,1.96),49),
         ('Stern',(-8,-13.4,10.65),(0,-.45,1.09),35),
         ('Bridge',(0,2.57,1.63),(0,4,1.06),14),
         ('Chart',(-.48,2.96,1.56),(-.77,3.87,1.15),29),
         ('Deck',(.44,-3.04,1.61),(0,.7,1.15),25),
+        ('Chest',(.16,-1.69,1.48),(-1.63,-.35,.40),37),
+        ('Open',(.09,-1.26,2.25),(-1.66,-.35,.875),31),
         ('Kit',(-.40,-.78,1.24),(-.99,.76,.66),31),
         ('Fender',(5.66,-.77,.64),(2.36,.39,.098),43),
         ('Scuppers',(1.02,-2.12,1.15),(2.24,-3.28,.24),31),
@@ -275,8 +283,20 @@ for label,place,target,lens in [
         scene.view_settings.exposure=-1.24
     if label in ('Bridge','Chart'):
         sky.sun_rotation=2.12
+    if label in ('Chest','Open'):
+        sky.sun_rotation=2.1
+        sky.sun_elevation=.76
+        scene.view_settings.exposure=-1.13
+        if label=='Open':
+            lid=bpy.data.objects['Ice lid']
+            pivot=Vector((-2.045,-.35,.735))
+            for v in lid.data.vertices: v.co-=pivot
+            lid.location=pivot
+            lid.rotation_euler.y=-math.radians(87)
     camera.location=place
     camera.rotation_euler=(Vector(target)-Vector(place)).to_track_quat('-Z','Y').to_euler()
     camera.data.lens=lens
     scene.render.filepath=prefix+label+'.png'
     bpy.ops.render.render(write_still=True)
+    if label=='Open':
+        lid.rotation_euler.y=0
