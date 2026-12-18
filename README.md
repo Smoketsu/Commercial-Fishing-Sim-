@@ -1,8 +1,8 @@
 # Commercial Fishing Simulator · Tin Minnow
 
-**0.7 Payday** · [Unity setup, sale rules, checkpoints and test handoff](Docs/Payday.md). Use a separate project copy and regenerate Sea Trial for protocol **11**. Keep previously generated branches separate.
+**0.7.1 Payday** · [Unity setup, sale rules, checkpoints and test handoff](Docs/Payday.md). Use a separate project copy and regenerate Sea Trial for protocol **12**. Keep previously generated branches separate.
 
-**Start a company** · Choose a callsign and a host slot. Use **Host company** and have another player **Join crew**. Choose the captain at the pier and sign the target. Sail north about 96 m to the gulls. Return inside the four lamps below 2 knots and press **H** to sell. Enter all wages explicitly, including $0. Reuse the same slot and callsign to resume.
+**Start a company** · Choose a callsign and a host slot. Use **Host company** and have another player **Join crew**. Choose the captain at the pier and sign the target. Sail north about 96 m to the gulls. Return inside the four lamps below 2 knots and press **M** to tie up. Hold **H** for 0.85 seconds to sell. Enter every wage including $0, review and sign. Reuse the same slot and callsign to resume.
 
 **Host practice** starts at the schools with no save. Use this mode for solo tests, reset controls and drills. See [feeding and fishing controls](Docs/FirstFish.md#reading-a-school).
 
@@ -40,7 +40,8 @@ The weather, forced overboard, respawn, practice mate and reset shortcuts are pr
 
 | Input | Result |
 | --- | --- |
-| H in the lit berth | Confirm the sale and end the day when horizontal speed is below 2 knots |
+| M inside the lamps after returning | Tie below 2 knots, or cast off again. The clock continues. |
+| Hold H while tied | Confirm the sale and end the day. Release early to cancel. |
 | WASD, mouse | Walk or swim, look around |
 | Left Shift, Left Ctrl, Space | Sprint or swim faster, crouch, jump |
 | Hold Q | Brace in place on deck |
@@ -68,7 +69,8 @@ The weather, forced overboard, respawn, practice mate and reset shortcuts are pr
 
 ## Development
 
-- [0.7 Payday handoff and verified results](Docs/Payday.md)
+- [Q1 simulation results for two to six players](Docs/Payday-Economy.md)
+- [0.7.1 Payday handoff and verified results](Docs/Payday.md)
 
 - [Architecture and technical risks](Docs/Architecture.md)
 - [Results, Unity tests and two-PC procedure](Docs/Testing.md)
