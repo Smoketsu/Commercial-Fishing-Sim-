@@ -1,0 +1,60 @@
+using System;
+using V=System.Numerics.Vector3;
+using Shot=Minnow.Recovery;
+
+namespace Minnow
+{
+    public static partial class Scenarios
+    {
+        static void ReturnRules()
+        {
+            Check(ReturnClock.Cause(new Receipt())==ReturnKind.None,"Ordinary sale");
+            Check(ReturnClock.Cause(new Receipt{Late=true})==ReturnKind.Late,"Overdue");
+            Check(ReturnClock.Cause(new Receipt{Late=true,Disaster=Loss.Flood})==ReturnKind.Sinking,"Deadline precedence");
+            Check(ReturnClock.Cause(new Receipt{Disaster=Loss.Wipe})==ReturnKind.Wipe,"Empty ship");
+            foreach(var kind in new[]{ReturnKind.Sinking,ReturnKind.Wipe,ReturnKind.Late})
+            {
+                var c=ReturnClock.Begin(kind,new Bilge{Right=70,Left=24});
+                int ticks=kind==ReturnKind.Sinking ? 900:500;
+                for(int i=0;i<ticks;i++)
+                {
+                    Check(c.Tick==i && c.Active && c.Side==-1,"Clock drift");
+                    Check(c.FinishStep()==(i==ticks-1),"Wrong settlement tick");
+                }
+                Check(!c.Active && !c.FinishStep(),"Replayed finish");
+            }
+        }
+
+        static void TowGeometry()
+        {
+            foreach(int side in new[]{-1,1})
+            for(int i=0;i<900;i++)
+            {
+                var r=Shot.Sample(ReturnKind.Sinking,i*Motor.Dt,side);
+                Check(r.Fade>=0 && r.Fade<=1 && V.Distance(r.Eye,r.Focus)>8 &&
+                    MathF.Abs(r.BoatRotation.Length()-1)<.001f,"Invalid camera or attitude");
+                Check(r.Sinking==(i<400),"Recovery edit");
+                if(r.Sinking)
+                {
+                    if(i==170)
+                    {
+                        var bow=V.Transform(V.UnitZ,r.BoatRotation);
+                        Check(bow.Y>0 && V.Transform(V.UnitX,r.BoatRotation).Y*side>0,"Stern or list reversed");
+                    }
+                    if(i==398) Check(r.Boat.Y < -8 && r.Fade>.99f,"Hull visible at refloat");
+                    continue;
+                }
+                var a=r.Boat+V.Transform(Shot.Bow,r.BoatRotation);
+                var b=r.Tug+V.Transform(Shot.Bitt,r.TugRotation);
+                Check(V.Distance(a,r.Hawser(0))<.001f && V.Distance(b,r.Hawser(1))<.001f,"Detached tow");
+                float sag=(a.Y+b.Y)*.5f-r.Hawser(.5f).Y;
+                Check(b.Z-a.Z>3 && sag>.29f && sag<1.46f,"Invalid tow clearance");
+                if(i==400) Check(sag>1.4f && r.Wake==0,"Line already tight");
+                if(i>=650) Check(sag<.33f && r.Wake==1,"Line slack at speed");
+                // A direct tow and a guest joining mid-recovery reach the same pose.
+                var other=Shot.Sample(ReturnKind.Late,(i-400)*Motor.Dt,side);
+                Check(!other.Sinking && V.Distance(other.Tug,r.Tug)<.001f,"Tow mismatch");
+            }
+        }
+    }
+}
