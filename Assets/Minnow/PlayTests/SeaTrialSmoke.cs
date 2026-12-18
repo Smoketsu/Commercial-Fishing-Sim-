@@ -43,6 +43,12 @@ namespace Minnow
                 }
                 Assert.That(textured,Is.GreaterThan(0),group);
             }
+            var hull=v.hull.Find("Welded hull").GetComponent<MeshRenderer>();
+            var rubber=System.Array.Find(hull.sharedMaterials,m=>m &&
+                m.GetTexture("_BaseColorMap") is Texture map && map.name=="Wear-Buoy-Colour");
+            Assert.That(rubber,Is.Not.Null,"Regenerate Sea Trial for the exterior pass.");
+            Assert.That(rubber.GetTexture("_BaseColorMap").width,Is.EqualTo(1024));
+            Assert.That(rubber.GetTexture("_BaseColorMap").height,Is.EqualTo(512));
             Texture crewAtlas=null;
             foreach(string group in new[]{"Bridge keepsakes","Deck stowage"})
             {
@@ -109,6 +115,25 @@ namespace Minnow
             Assert.That(trial.net.IsHost,Is.True);
             Assert.That(trial.Latest.A.Id,Is.EqualTo(1UL));
             Assert.That(trial.Latest.Pilot,Is.Zero);
+
+            // Exercise the host water queries after the preset transition settles.
+            float previousSun=trial.ocean.sun.intensity;
+            for(int preset=1;preset<=2;preset++)
+            {
+                trial.ocean.Set(preset,1,preset);
+                yield return new WaitForSecondsRealtime(2);
+                Assert.That(trial.Latest.Sea,Is.EqualTo(preset));
+                Assert.That(trial.Latest.Weather,Is.EqualTo(preset));
+                Assert.That(trial.ocean.sun.intensity,Is.GreaterThan(0f).And.LessThan(previousSun));
+                previousSun=trial.ocean.sun.intensity;
+                samples=trial.ocean.Samples;
+                misses=trial.ocean.Misses;
+                yield return new WaitForSecondsRealtime(1);
+                queries=trial.ocean.Samples-samples;
+                Assert.That(queries,Is.GreaterThan(0));
+                Assert.That(trial.ocean.Misses-misses,Is.LessThan(queries*.05f),$"Water preset {preset}");
+            }
+            trial.ocean.Set(0,1,0);
         }
 
         [UnityTearDown]
