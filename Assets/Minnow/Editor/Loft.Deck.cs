@@ -43,7 +43,7 @@ namespace Minnow.Editor
             {
                 Pipe(Alloy,P(1.18f*s,2.57f,1.26f),P(.08f*s,4.82f,.91f),.051f);
                 Pipe(Rubber,P(1.4f*s,2.62f,4.35f),P(0,5.3f,.86f),.011f,6);
-                Box(Dark,1.03f*s,4.55f,.955f,.42f,.288f,.194f);
+                Bevel(Dark,1.03f*s,4.55f,.955f,.42f,.288f,.194f,0.03f);
                 Box(White,1.03f*s,4.55f,.85f,.348f,.214f,.018f);
                 Pipe(Steel,P(.72f*s,4.39f,.95f),P(.72f*s,5.91f+s*.25f,.95f),.015f,6,.007f);
                 Pipe(White,P(.72f*s,4.39f,.95f),P(.72f*s,4.86f,.95f),.038f);
@@ -56,10 +56,11 @@ namespace Minnow.Editor
             Pipe(Gold,P(0,5.6f,.84f),P(0,5.8f,.84f),.09f);
             Pipe(Plate,P(0,2.6f,3.4f),P(0,3.37f,3.4f),.087f);
             Pipe(White,P(0,3.27f,3.4f),P(0,3.47f,3.4f),.318f,16);
-            Box(Light,0,3.56f,3.4f,1.62f,.146f,.202f);
+            Bevel(Light,0,3.56f,3.4f,1.62f,.146f,.202f,0.029f);
             Box(Blue,0,3.525f,3.51f,1.26f,.024f,.025f);
             // A fixed stowed lifting spar. Its tackle terminates above crew headroom.
             V tip=P(0,4.43f,-2.14f);
+            MastDetails(tip);
             Pipe(Alloy,P(0,2.76f,1.14f),tip,.069f);
             Pipe(Rubber,P(0,5.27f,.85f),tip,.016f,6);
             Pipe(Rubber,P(0,5.11f,.87f),tip-.12f*Y,.014f,6);
@@ -71,13 +72,14 @@ namespace Minnow.Editor
         void WorkDeck()
         {
             Start("Working deck");
+            DeckDetails();
             // Four plates leave a true inspection well under a walkable grating.
             float z=Deck.Hatch.Z;
-            Box(Floor,0,-.06f,(5.5f+z+.5f)/2,4.6f,.12f,5-z);
-            Box(Floor,0,-.06f,(-5.5f+z-.5f)/2,4.6f,.12f,z+5);
+            Box(Finishes.Decking,0,-.06f,(5.5f+z+.5f)/2,4.6f,.12f,5-z);
+            Box(Finishes.Decking,0,-.06f,(-5.5f+z-.5f)/2,4.6f,.12f,z+5);
             foreach(int s in Sides)
             {
-                Box(Floor,s*1.41f,-.06f,z,1.78f,.12f,1);
+                Box(Finishes.Decking,s*1.41f,-.06f,z,1.78f,.12f,1);
                 Box(Plate,s*.52f,-.315f,z,.027f,.61f,1);
                 Box(Plate,0,-.315f,z+.5f*s,1.04f,.61f,.027f);
                 for(int i=0;i<3;i++)
@@ -91,7 +93,7 @@ namespace Minnow.Editor
                     }
                     Mark((n+1).ToString(),Alloy,pad+Y*.006f,X,Z,.039f);
                     V p=Deck.Socket(n);
-                    Box(Gold,p.X,.963f,p.Z,.145f,.102f,.32f);
+                    Bevel(Gold,p.X,.963f,p.Z,.145f,.102f,.32f,0.013f);
                     Pipe(Steel,p-Y*.315f,p+Y*.032f,.063f);
                     Pipe(Rubber,p+Y*.031f,p+Y*.036f,.049f);
                     Box(Blue,p.X,.416f,p.Z,.05f,.284f,.298f);
@@ -123,7 +125,7 @@ namespace Minnow.Editor
             for(int i=-3;i<=3;i++) Box(Alloy,i*.115f,.005f,z+.066f,.022f,.009f,.592f);
 
             Start("Ice station");
-            Box(Teal,-1.64f,.29f,-.35f,.85f,.58f,1.25f);
+            Bevel(Teal,-1.64f,.29f,-.35f,.85f,.58f,1.25f,0.027f);
             foreach(int s in Sides)
             {
                 Box(Teal,-1.64f+s*.39f,.628f,-.35f,.07f,.237f,1.25f);
@@ -136,7 +138,7 @@ namespace Minnow.Editor
                     Box((j+k)%3==0 ? White : "BBE6E7",-1.91f+j*.133f,.592f+((j*4+k)%5)*.016f,-.772f+k*.14f,.122f,.079f,.123f);
             // Hinge runs along the outboard side so the open lid stays inside the chest footprint.
             Start("Ice lid",P(-2.045f,.762f,-.35f));
-            Box(White,-1.64f,.774f,-.35f,.85f,.072f,1.25f);
+            Bevel(White,-1.64f,.774f,-.35f,.85f,.072f,1.25f,0.022f);
             Box(Blue,-1.634f,.815f,-.35f,.67f,.011f,.97f);
             Box(Light,-1.289f,.837f,-.35f,.086f,.038f,.274f);
         }

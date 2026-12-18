@@ -10,8 +10,8 @@ namespace Minnow.Editor
         void Shell()
         {
             Start("Welded hull");
-            float[] stations={-5.5f,-4,-2,0,1.5f,3,4.4f,5.45f,6.12f,6.67f,7.08f,7.32f};
-            float[] beams={2.3f,2.3f,2.3f,2.3f,2.3f,2.3f,2.3f,2.3f,1.85f,1.28f,.68f,.06f};
+            float[] stations={-5.5f,-4,-2,0,1.5f,3,4.4f,5.35f,5.62f,5.87f,6.12f,6.35f,6.57f,6.78f,6.97f,7.14f,7.29f,7.39f};
+            float[] beams={2.3f,2.3f,2.3f,2.3f,2.3f,2.3f,2.3f,2.3f,2.234f,2.12f,1.966f,1.79f,1.58f,1.34f,1.07f,.77f,.41f,.056f};
             foreach(int s in Sides)
             {
                 V[] prev=null;
@@ -29,13 +29,14 @@ namespace Minnow.Editor
                         for(int k=0;k<finish.Length;k++)
                         {
                             V n=k==0 ? -Y : k==6 ? Y : (k==7 ? -s : s)*X;
-                            Panel(finish[k],n,prev[k],prev[k+1],rib[k+1],rib[k]);
+                            Panel(k>=2 && k!=6 ? Finishes.Shell : finish[k],n,prev[k],prev[k+1],rib[k+1],rib[k]);
                         }
                         Pipe(Light,prev[6],rib[6],.054f);
                         Pipe(Plate,prev[2],rib[2],.037f,8);
                         if(j<8)
                         {
-                            Pipe(Dark,prev[5]+Y*.103f,rib[5]+Y*.103f,.045f,8);
+                            Pipe(Plate,prev[5]+Y*.103f,rib[5]+Y*.103f,.045f,12);
+                            Pipe(Light,prev[3]+Y*.13f,rib[3]+Y*.13f,.033f,10);
                             Pipe(Light,prev[8]+Y*.08f,rib[8]+Y*.08f,.028f,8);
                         }
                         // Raised, sealed forepeak beyond the working deck.
@@ -62,7 +63,7 @@ namespace Minnow.Editor
                 }
 
                 // Reinforced rail with a gap for the swimmer and three sockets per side.
-                Box(Plate,1.45f*s,.28f,-5.45f,1.7f,.56f,.105f);
+                Box(Finishes.Shell,1.45f*s,.28f,-5.45f,1.7f,.56f,.105f);
                 Pipe(Light,P(.61f*s,.56f,-5.5f),P(2.3f*s,.56f,-5.5f),.054f);
                 Pipe(Alloy,P(.61f*s,.98f,-5.45f),P(2.25f*s,.98f,-5.45f),.036f);
                 foreach(float x in new[]{.61f,1.26f,2.25f})
@@ -83,6 +84,13 @@ namespace Minnow.Editor
                         Box(Rubber,s*2.307f,.32f,z,.022f,.1f,.34f);
                         Pipe(Light,P(s*2.321f,.38f,z-.175f),P(s*2.321f,.38f,z+.175f),.017f,6);
                     }
+                }
+                // Toe plates, tensioned stays and a chock at each end.
+                foreach(float z in new[]{-4.15f,.71f})
+                {
+                    Pipe(Steel,P(s*2.25f,.54f,z),P(s*2.25f,.64f,z),.075f,16);
+                    Pipe(Plate,P(s*2.25f,.54f,z),P(s*2.25f,.94f,z),.043f,16);
+                    Hoop(Dark,P(2.275f*s,.987f,z),X,Y,.057f,.013f,18);
                 }
                 Pipe(Light,P(s*2.25f,.98f,-5.45f),P(s*2.25f,.98f,5.45f),.037f);
                 Pipe(Alloy,P(s*2.25f,.98f,5.45f),P(0,.98f,5.45f),.035f);
@@ -108,8 +116,8 @@ namespace Minnow.Editor
             for(int i=0;i<6;i++)
                 Box(i==0 ? Gold : Alloy,0,-.045f-i*.306f,-5.72f,.82f,.062f,.145f);
             // Gap is flush. The ladder has no hidden wall above deck level.
-            Box(Plate,0,-.36f,-5.46f,4.6f,.72f,.08f);
-            Box(Stripe,0,-.31f,-5.507f,4.57f,.118f,.016f);
+            Box(Finishes.Shell,0,-.36f,-5.46f,4.6f,.72f,.08f);
+
             // Bow roller, chain guide and windlass.
             Box(Steel,0,1.01f,6.76f,.34f,.135f,1.54f);
             Pipe(Alloy,P(-.42f,1.16f,6.22f),P(.42f,1.16f,6.22f),.17f,16);
@@ -119,17 +127,25 @@ namespace Minnow.Editor
                 Box(Alloy,s*.14f,1.1f,7.27f,.04f,.18f,.53f);
                 Pipe(Steel,P(.07f*s,1.07f,7.41f),P(.41f*s,.67f,7.37f),.06f,8,.105f);
             }
-            Pipe(Rubber,P(0,1.26f,6.28f),P(0,1.12f,7.41f),.041f);
+            Windlass();
         }
         static float Clamp01(float x)=>Max(0,Min(1,x));
         void Fender(int s,float z)
         {
             float x=2.62f*s;
-            Pipe(Rubber,P(2.25f*s,1,z),P(x,.34f,z),.02f);
-            float[] r={.04f,.17f,.26f,.308f,.32f,.30f,.25f,.14f,.074f,.055f};
+            V tip=P(x,.375f,z);
+            for(int side=-1;side<=1;side+=2)
+                Pipe("AE956D",P(2.25f*s,1,z+side*.055f),tip,.012f);
+            Hoop(Dark,tip,X,Y,.053f,.023f,24);
+            // Continuous inflatable body with swaged eye and raised abrasion ribs.
+            float[] r={.037f,.12f,.176f,.235f,.273f,.298f,.318f,.327f,.328f,.323f,.312f,.291f,.26f,.218f,.167f,.111f,.085f,.069f};
+            V Point(int i,int j)=>P(x+r[i]*Cos(j*PI/20),-.677f+.058f*i,z+r[i]*Sin(j*PI/20));
             for(int i=1;i<r.Length;i++)
-                Pipe(i>=8 ? Dark : Red,P(x,-.66f+.118f*(i-1),z),P(x,-.66f+.118f*i,z),r[i-1],16,r[i]);
-            Pipe(Stripe,P(x,-.207f,z),P(x,-.17f,z),.324f,16);
+                for(int j=0;j<40;j++)
+                    Panel(i>=15 ? Dark : Red,P(Cos(j*PI/20),0,Sin(j*PI/20)),
+                        Point(i-1,j),Point(i,j),Point(i,j+1),Point(i-1,j+1));
+            foreach(int k in new[]{6,8,10}) Hoop(Red,P(x,-.677f+.058f*k,z),X,Z,r[k],.006f,40);
+            Pipe(Dark,P(x,.28f,z),P(x,.336f,z),.074f,20);
         }
     }
 }

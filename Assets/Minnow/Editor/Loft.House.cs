@@ -21,7 +21,7 @@ namespace Minnow.Editor
             for(int i=0;i<16;i++)
             {
                 V a=Corner(i,.05f),b=Corner(i+1,.05f),c=Corner(i,.105f),d=Corner(i+1,.105f);
-                Panel(Alloy,outward,centre+Edge(i),centre+Edge(i+1),centre+b,centre+a);
+                Panel(Finishes.House,outward,centre+Edge(i),centre+Edge(i+1),centre+b,centre+a);
                 Panel(Light,-outward,inner+Edge(i),inner+Edge(i+1),inner+b,inner+a);
                 Panel(Rubber,outward,centre+a,centre+b,centre+d,centre+c);
                 Panel(Rubber,-outward,inner+a,inner+b,inner+d,inner+c);
@@ -36,16 +36,16 @@ namespace Minnow.Editor
             Start("Pilothouse");
             foreach(int s in Sides)
             {
-                Box(Alloy,1.36f*s,.535f,2.64f,.12f,1.07f,3.48f);
-                Box(Plate,1.36f*s,2.31f,2.78f,.12f,.18f,3.76f);
-                Box(Alloy,.96f*s,.535f,.9f,.9f,1.07f,.12f);
-                Box(Alloy,.96f*s,2.31f,.9f,.9f,.18f,.12f);
+                Box(Finishes.House,1.36f*s,.535f,2.64f,.12f,1.07f,3.48f);
+                Box(Finishes.House,1.36f*s,2.31f,2.78f,.12f,.18f,3.76f);
+                Box(Finishes.House,.96f*s,.535f,.9f,.9f,1.07f,.12f);
+                Box(Finishes.House,.96f*s,2.31f,.9f,.9f,.18f,.12f);
                 Window(P(.96f*s,1.645f,.835f),X*.45f,Y*.575f,-Z);
                 // Parallel angled mullions and a forward leaning windshield.
                 for(int i=0;i<3;i++)
                     Window(P(1.42f*s,1.645f,1.596667f+1.173333f*i),Z*.586667f,Y*.575f+Z*.16f,s*X);
-                Box(Plate,1.36f*s,1.65f,.929f,.119f,1.19f,.155f);
-                Panel(Alloy,s*X,P(s*1.42f,1.07f,.86f),P(s*1.42f,2.22f,1.19f),
+                Box(Finishes.House,1.36f*s,1.65f,.929f,.119f,1.19f,.155f);
+                Panel(Finishes.House,s*X,P(s*1.42f,1.07f,.86f),P(s*1.42f,2.22f,1.19f),
                     P(s*1.42f,2.22f,.84f),P(s*1.42f,1.07f,.84f));
                 Box(Dark,.518f*s,1.19f,.9f,.065f,2.38f,.18f);
                 Pipe(Light,P(.62f*s,.64f,.74f),P(.62f*s,1.42f,.74f),.026f);
@@ -65,14 +65,14 @@ namespace Minnow.Editor
                 Pipe(Rubber,P(.95f*s,1.29f,4.51f),P(.95f*s,2.04f,4.73f),.021f,6);
             }
             Pipe(Alloy,P(-1.39f,2.93f,4.37f),P(1.39f,2.93f,4.37f),.027f);
-            Box(Plate,0,.535f,4.32f,2.84f,1.07f,.114f);
-            Box(Plate,0,2.31f,4.64f,2.84f,.18f,.12f);
-            Box(Alloy,0,2.31f,.9f,1.04f,.18f,.12f);
+            Box(Finishes.House,0,.535f,4.32f,2.84f,1.07f,.114f);
+            Box(Finishes.House,0,2.31f,4.64f,2.84f,.18f,.12f);
+            Box(Finishes.House,0,2.31f,.9f,1.04f,.18f,.12f);
             for(int i=-1;i<=1;i++)
                 Window(P(i*.94667f,1.645f,4.54f),X*.47334f,Y*.575f+Z*.16f,Z);
-            Box(Light,0,2.465f,2.7f,3.16f,.13f,4.18f);
+            Bevel(Light,0,2.465f,2.7f,3.16f,.13f,4.18f,0.034f);
             Box(Dark,0,2.532f,2.7f,3.22f,.047f,4.22f);
-            Box(Alloy,0,2.582f,2.7f,3.16f,.055f,4.18f);
+            Bevel(Finishes.House,0,2.582f,2.7f,3.16f,.055f,4.18f,0.018f);
             for(int j=-4;j<=4;j++) Box(Light,.302f*j,2.614f,2.75f,.042f,.02f,3.81f);
             Box(Blue,0,2.309f,.816f,1.51f,.175f,.029f);
             Mark("TIN MINNOW",White,P(0,2.309f,.796f),X,Y,.023f);
@@ -89,28 +89,23 @@ namespace Minnow.Editor
         void Bridge()
         {
             Start("Bridge fittings");
+            Dashboard();
             Box(Dark,0,.507f,3.832f,2.5f,1.014f,.994f);
-            Box(Steel,0,1.028f,3.82f,2.54f,.064f,1);
+            Bevel(Steel,0,1.028f,3.82f,2.54f,.064f,1,0.016f);
             for(int i=-1;i<=1;i++)
             {
-                Box(Plate,i*.8f,.56f,3.327f,.765f,.79f,.025f);
+                Bevel(Plate,i*.8f,.56f,3.327f,.765f,.79f,.025f,0.009f);
                 Box(Rubber,i*.8f,.813f,3.304f,.231f,.048f,.04f);
             }
             // Paper chart, depth contours and a plotting rule.
-            Box(White,-.829f,1.065f,3.742f,.694f,.01f,.642f);
-            for(int i=0;i<5;i++)
-            {
-                Box(Alloy,-1.1f+.133f*i,1.071f,3.74f,.003f,.002f,.59f);
-                Box(Alloy,-.829f,1.071f,3.48f+i*.13f,.65f,.002f,.003f);
-                Hoop(Teal,P(-.91f,1.074f,3.81f),X,Z*.7f,.045f+.028f*i,.003f,10);
-            }
+            Box(Finishes.Paper,-.829f,1.065f,3.742f,.694f,.01f,.642f);
             Pipe(Stripe,P(-1.04f,1.08f,3.45f),P(-.6f,1.08f,3.88f),.01f);
-            Box(Rubber,0,1.163f,3.561f,.84f,.254f,.379f);
+            Bevel(Rubber,0,1.163f,3.561f,.84f,.254f,.379f,0.026f);
             for(int j=-1;j<=1;j++)
             {
                 float x=j*.255f;
-                Pipe(Alloy,P(x,1.17f,3.381f),P(x,1.17f,3.36f),.107f,20);
-                Pipe(Dark,P(x,1.17f,3.36f),P(x,1.17f,3.352f),.096f,20);
+                Pipe(Alloy,P(x,1.17f,3.381f),P(x,1.17f,3.36f),.107f,48);
+                Pipe(Dark,P(x,1.17f,3.36f),P(x,1.17f,3.352f),.096f,48);
                 for(int i=-4;i<=4;i++)
                 {
                     V a=P(Sin(i*.55f),Cos(i*.55f),0);
@@ -119,9 +114,9 @@ namespace Minnow.Editor
                 }
 
             }
-            Box(Steel,.68f,1.118f,3.55f,.228f,.144f,.404f);
+            Bevel(Steel,.68f,1.118f,3.55f,.228f,.144f,.404f,0.016f);
             Box(Rubber,.68f,1.194f,3.55f,.056f,.017f,.362f);
-            Box(Blue,.99f,1.14f,3.84f,.34f,.164f,.39f);
+            Bevel(Blue,.99f,1.14f,3.84f,.34f,.164f,.39f,0.017f);
             for(int i=0;i<4;i++) Box(i==0 ? Red : Gold,.882f+.07f*i,1.224f,3.74f,.041f,.023f,.086f);
             Pipe(Steel,P(0,.95f,3.4f),P(0,1.055f,3.18f),.07f);
             for(int j=-1;j<=1;j++)
@@ -133,13 +128,23 @@ namespace Minnow.Editor
             V t=P(.68f,1.17f,3.55f);
             Start("Throttle",t);
             Pipe(Alloy,t,t+.22f*Y,.021f);
-            Pipe(Stripe,t+.22f*Y-.086f*X,t+.22f*Y+.086f*X,.044f,14);
+            Pipe(Stripe,t+.22f*Y-.086f*X,t+.22f*Y+.086f*X,.044f,30);
             V wheel=P(0,1.055f,3.18f);
             Start("Wheel",wheel);
-            Hoop(Rubber,wheel,X,Y,.283f,.022f,32);
-            Pipe(Plate,wheel-.04f*Z,wheel+.05f*Z,.066f,18);
+            Hoop(Rubber,wheel,X,Y,.283f,.026f,72);
+            Pipe(Plate,wheel-.04f*Z,wheel+.05f*Z,.066f,40);
+            Pipe(Dark,wheel-.041f*Z,wheel-.047f*Z,.051f,40);
+            Hoop(Light,wheel-.048f*Z,X,Y,.041f,.002f,36);
+            Mark("TM",White,wheel-.049f*Z,X,Y,.0047f);
+            for(int j=0;j<6;j++)
+            {
+                V pin=wheel+.058f*P(Sin(j*PI/3),Cos(j*PI/3),0);
+                Pipe(Light,pin-.038f*Z,pin-.046f*Z,.0045f,6);
+            }
             for(int j=0;j<6;j++) Pipe(Alloy,wheel,wheel+.28f*P(Sin(j*PI/3),Cos(j*PI/3),0),.013f,8);
-            Pipe(Gold,wheel+Y*.283f-Z*.045f,wheel+Y*.283f+Z*.045f,.029f);
+            Pipe(Steel,wheel+Y*.283f-Z*.048f,wheel+Y*.283f+Z*.025f,.019f,16);
+            Pipe(Gold,wheel+Y*.283f-Z*.078f,wheel+Y*.283f-Z*.046f,.026f,20,.034f);
+            Pipe(Gold,wheel+Y*.283f-Z*.096f,wheel+Y*.283f-Z*.078f,.016f,20,.026f);
         }
     }
 }
