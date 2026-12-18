@@ -23,7 +23,7 @@ namespace Minnow
         public bool HandleTote(ulong id,ToteAction action,int revision,Frame hull)
         {
             int i=Find(id);
-            if (i<0 || Crew[i].Partner!=0 || !Box.Request(action,revision,Crew[i],hull,Cargo,Line)) return false;
+            if (i<0 || Fishing.Busy(id) || Crew[i].Partner!=0 || !Box.Request(action,revision,Crew[i],hull,Cargo,Line)) return false;
             lastHull=hull;
             return true;
         }
@@ -42,6 +42,7 @@ namespace Minnow
         }
         void Release(ulong id)
         {
+            FreeGear(id);
             Unlink(id);
             if (Pilot==id) {Pilot=0; Rudder=0;}
             if (Line.User==id) Line=default;
@@ -56,6 +57,7 @@ namespace Minnow
         }
         public void Reset()
         {
+            ResetFishing();
             Box.Restore(); Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; Lamp=HatchOpen=IceOpen=false;
             for (int i=0;i<6;i++) if (Crew[i].Id!=0)
             {
@@ -124,7 +126,7 @@ namespace Minnow
                 }
                 return;
             }
-            if (s.Partner!=0 || Box.Owner==s.Id) return;
+            if (Fishing.Busy(s.Id) || s.Partner!=0 || Box.Owner==s.Id) return;
             if (action==ActionKey.Drop)
             {
                 if (Line.User==s.Id)
@@ -194,7 +196,7 @@ namespace Minnow
                 }
                 bool carrying=Box.Owner==s.Id;
                 V before=s.Pos;
-                Motor.Step(ref s,input,old,f,sea,Cargo,carrying);
+                Motor.Step(ref s,input,old,f,sea,Cargo,carrying || Fishing.Hold.Carrier==s.Id);
                 if (carrying)
                 {
                     if (s.Mode==Mode.Deck)
@@ -204,12 +206,13 @@ namespace Minnow
                     }
                     else Box.Release(f,V.Zero);
                 }
-                if (!carrying && !s.Holding && s.Mode==Mode.Deck && input.Has(Buttons.Reel) &&
+                if (!carrying && !Fishing.Busy(s.Id) && !s.Holding && s.Mode==Mode.Deck && input.Has(Buttons.Reel) &&
                     Deck.Nearby(s.Pos,s.Mode,Cargo)==Fixture.Ring) pull=true;
             }
             FollowGrips(inputs);
             Box.Step(old,f,sea,Cargo);
             StepRing(f,sea,pull);
+            StepFishing(inputs,f,sea);
         }
         void StepRing(Frame f, ISea sea, bool pull)
         {

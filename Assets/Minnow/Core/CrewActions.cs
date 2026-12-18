@@ -111,11 +111,12 @@ namespace Minnow
                 target.Mode=Mode.Air; target.Thrown=1; target.Pos=launch;target.Velocity=speed;
                 return true;
             }
-            if (!CrewRules.Available(actor,Box.Owner,Line.User)) return false;
+            if (Fishing.Busy(actorId) || !CrewRules.Available(actor,Box.Owner,Line.User)) return false;
             if (action!=CrewAction.Grab && action!=CrewAction.Shove) return false;
             bool shove=action==CrewAction.Shove;
             if (gesture<=0 || BestTarget(i,hull,shove)!=j) return false;
             bool rescue=CrewRules.Rescue(target);
+            FreeGear(targetId);
             if (Box.Owner==targetId) Box.Release(hull,V.Zero);
             if (Line.User==targetId) Line=default;
             actor.Revision++;
