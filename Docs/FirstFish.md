@@ -1,5 +1,7 @@
 # 0.6 First Fish · Gull Inlet
 
+> **0.7 branch** · Use [Payday](Payday.md) for current setup, protocol 11 and company tests. The earlier milestone below is retained for reference. Use Host practice for unsaved drills.
+
 Use `feature/0.6-first-fish` in its own project copy. The [0.5 Unity handoff](https://github.com/Smoketsu/Commercial-Fishing-Sim-/blob/6e73c2baf69c3c94cea37bcc25ac3511d620541c/Docs/Unity-05.md) stays on the 0.5 line. Bring tested integration fixes forward separately.
 
 GDD Revision 3 pages 6, 8, 12–14, 25 and 33 guide this slice. The acceptance targets are a first landing in under five minutes and a two-person handoff without a lost or duplicate fish. Run both with real players.

@@ -1,6 +1,10 @@
 # Commercial Fishing Simulator · Tin Minnow
 
-**0.6 First Fish** · [Start in Gull Inlet](Docs/FirstFish.md). Regenerate Sea Trial in a separate project copy. Use protocol 10 for all peers on this branch. See [feeding cues, bait and controls](Docs/FirstFish.md#reading-a-school). The Tin Minnow integration agent should use the [pinned protocol 6 handoff](https://github.com/Smoketsu/Commercial-Fishing-Sim-/blob/6e73c2baf69c3c94cea37bcc25ac3511d620541c/Docs/Unity-05.md) on the 0.5 branch.
+**0.7 Payday** · [Unity setup, sale rules, checkpoints and test handoff](Docs/Payday.md). Use a separate project copy and regenerate Sea Trial for protocol **11**. Keep previously generated branches separate.
+
+**Start a company** · Choose a callsign and a host slot. Use **Host company** and have another player **Join crew**. Choose the captain at the pier and sign the target. Sail north about 96 m to the gulls. Return inside the four lamps below 2 knots and press **H** to sell. Enter all wages explicitly, including $0. Reuse the same slot and callsign to resume.
+
+**Host practice** starts at the schools with no save. Use this mode for solo tests, reset controls and drills. See [feeding and fishing controls](Docs/FirstFish.md#reading-a-school).
 
 **Quick start** · Walk to a numbered rail and press **R**. Face the gulls and click to cast. Strike on the dip, hold left mouse to reel and ease with right mouse during a surge. Click to swing the fish aboard. Turn inboard and press **R** near the flopping fish to grab it before it reaches the stern. Walk to the port ice chest, open with **E** and press **R** to deposit. Use **R** again to ice, seal, carry and latch at the highlighted pad. **G** parks a rod or drops a loose fish.
 
@@ -21,7 +25,7 @@ Foundation 0.1–0.3 is an **importable Unity 6.0 LTS HDRP implementation**. Thi
 
 3. Reopen the new Unity project. Wait for Package Manager and script compilation. If requested, enable the new Input System and restart. Resolve any HDRP Wizard setup warnings for the fresh template.
 4. Select **Minnow → 1  Generate and open Sea Trial**. This replaces the generated trial scene, adds it first in Build Settings, enables Water on the project's HDRP quality assets and creates the network player prefab, hull settings, volumes, materials, light, camera and boat. There are no component fields to wire manually.
-5. Press **Play → Host on LAN**. Walk down the center of the deck into the wheelhouse, face the console and press **E**. Use **W** for throttle and **C** to see the hull. A solo host can drive in this development scene.
+5. For an unsaved solo run, press **Play → Host practice**. Walk down the center of the deck into the wheelhouse, face the console and press **E**. Use **W** for throttle and **C** to see the hull. A solo host can drive in this development scene.
 6. For a guest, stop Play Mode and use **Minnow → 2  Build Windows test player**. Start the host again. Run `Build/SeaTrial/Minnow.exe` and use **Join crew** with `127.0.0.1` for the same PC, or the host's private IPv4 address for another PC. Share that same build folder with testers. Separately generated prefabs can have different network hashes. Use a trusted LAN, UDP 7777 by default. The direct connection has no invitation check. Keep it off the public internet.
 
 The script backs up the manifest and player settings in the destination, updates dependencies, enables Both if legacy-only input was selected, and copies the source. It refuses to replace an existing source folder. Keep source edits under version control. Rebuilding the trial overwrites generated scene edits. Adjust the hull settings asset or the generator for durable changes.
@@ -32,8 +36,11 @@ Use the same fresh template. Install the four package IDs and versions from [dep
 
 ## Controls
 
+The weather, forced overboard, respawn, practice mate and reset shortcuts are practice-only. The company clock keeps running inside the F1 menu.
+
 | Input | Result |
 | --- | --- |
+| H in the lit berth | Confirm the sale and end the day when horizontal speed is below 2 knots |
 | WASD, mouse | Walk or swim, look around |
 | Left Shift, Left Ctrl, Space | Sprint or swim faster, crouch, jump |
 | Hold Q | Brace in place on deck |
@@ -60,6 +67,8 @@ Use the same fresh template. Install the four package IDs and versions from [dep
 **Other shared objects.** E by the yellow switch just inside the port side of the cabin toggles the work light. Near the center of the aft deck at the ballast station, E cycles the test load. F1 on the host offers port, unload and starboard buttons, independent weather and wave strength controls, throttle and stopping controls. A slot occupied by a player rejects the load.
 
 ## Development
+
+- [0.7 Payday handoff and verified results](Docs/Payday.md)
 
 - [Architecture and technical risks](Docs/Architecture.md)
 - [Results, Unity tests and two-PC procedure](Docs/Testing.md)

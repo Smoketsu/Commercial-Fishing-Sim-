@@ -1,5 +1,7 @@
 # Unity development handoff
 
+> **0.7 branch** · Use [Payday](Payday.md) for current setup, protocol 11 and company tests. The earlier milestone below is retained for reference. Use Host practice for unsaved drills.
+
 **0.5 Tin Minnow** · [Vessel setup, controls and Unity handoff](TinMinnow.md) · [Crew interactions](CrewTrial.md) · [Cargo tote](CargoTrial.md). Regenerate Sea Trial and share one protocol 6 build. The foundation notes retain the earlier baseline.
 
 **First job** — Import this source into a fresh Unity 6000.0 HDRP project, run the [setup](../README.md) and [verification sequence](Testing.md), and return the first reproducible failure with logs, patch version and commit. Fix and rerun in small commits. All Unity integration and live acceptance remain open.
