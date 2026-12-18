@@ -51,23 +51,48 @@ void Ask(FishAction a)
 {
     if(!host.FishRequest(1,a,0,host.Fishing.A.Revision,hull)) throw new Exception("Rejected "+a);
 }
-Ask(FishAction.Take);Ask(FishAction.Cast);
+bool feeding=args.Length>1 && args[1]=="feeding";
+int wait=0;
+if(feeding)
+{
+    int start=155;
+    var candidate=host.Fishing;
+    // Pick a real cast time that demonstrates the double tap. Never force host state.
+    while(true)
+    {
+        candidate.Hold.Clock=start;
+        var plan=new Rod{Revision=candidate.A.Revision+2};
+        candidate.PlanCast(ref plan,0);
+        if(plan.Style==Approach.DoubleTap) {wait=plan.Timer;break;}
+        start++;
+        if(start>195) throw new Exception("No double tap");
+    }
+    for(int i=0;i<start-150;i++) Step();
+    Console.WriteLine($"Casting on tick {start}");
+}
+Ask(FishAction.Take);
 void Step()=>host.Tick(keys,hull,hull,sea);
-for(int j=0;j<150;j++) Step();
+if(!feeding) {Ask(FishAction.Cast);wait=host.Fishing.A.Timer;for(int j=0;j<wait;j++) Step();}
 var view=new RailPlayback();
 var frames=new System.Collections.Generic.List<object>();
-int tick=0;
-for(int i=0;i<480;i++)
+int tick=feeding ? -150:0;
+for(int i=feeding ? -72:0;i<480;i++)
 {
     while(tick<i*50/24)
     {
-        if(tick==20) Ask(FishAction.Strike);
+        if(tick==20+(feeding ? wait:0)) Ask(FishAction.Strike);
         var rod=host.Fishing.A;
         // First take strain, then ease briefly during the run, retrieve the slack and land.
         keys[0].Keys=rod.Phase!=RodPhase.Fighting ? 0:
             rod.Surge && rod.Timer%200>=148 ? Buttons.Ease:Buttons.Reel;
         Step();
         tick++;
+    }
+    if(feeding && i==0)
+    {
+        Ask(FishAction.Cast);
+        if(host.Fishing.A.Style!=Approach.DoubleTap || host.Fishing.A.Timer!=wait)
+            throw new Exception("Changed bite plan");
     }
     var r=host.Fishing.A;
     if(r.Phase==RodPhase.Broken) throw new Exception("Preview broke line");
@@ -97,12 +122,47 @@ for(int i=0;i<480;i++)
         ["Slack"]=r.Slack,["Depth"]=r.Depth,["Pull"]=r.Pull,["Tension"]=r.Tension,
         ["Surge"]=r.Surge,["Winding"]=r.Winding,["Payout"]=r.Payout,["lift"]=lift
     });
+    if(feeding && i<wait*.48f+42)
+    {
+        var row=(System.Collections.Generic.Dictionary<string,object>)frames[^1];
+        var state=host.Fishing;
+        float seconds=state.Hold.Clock*Motor.Dt;
+        var bait=new BaitMotion(r,0,view.Age,seconds,state.Centre(0)-r.Point);
+        V Dir(V d)=>new V(d.Z,d.Y,-d.X);
+        var centre=Relative(state.Centre(0));
+        var water=Relative(view.Point);
+        var bob=V.Lerp(tip-V.UnitY*.28f,water+Dir(bait.Float),m.Flight)+V.UnitY*(2.1f*Sin(m.Flight*PI));
+        row["bob"]=Vec(bob);
+        row["hook"]=Vec(bob+Dir(bait.Hook-bait.Float));
+        row["lean"]=bait.Lean;
+        row["visitor"]=bait.Visitor;
+        row["tap"]=bait.Tap;
+        row["probe"]=Vec(water+Dir(bait.Fish.Mouth));
+        row["probeRot"]=Rot(Q.CreateFromAxisAngle(V.UnitY,PI/2)*bait.Fish.Body);
+        row["probeRear"]=Rot(bait.Fish.Rear);
+        row["probeFin"]=Rot(bait.Fish.Fin);
+        row["seconds"]=seconds;
+        row["centre"]=Vec(centre);
+        row["school"]=Enumerable.Range(0,state.Port.Count(0)).Select(j=>{
+            var member=FeedingMotion.Member(seconds,0,j,state.Port);
+            return new {pos=Vec(centre+Dir(member.Mouth)),body=Rot(Q.CreateFromAxisAngle(V.UnitY,PI/2)*member.Body),
+                rear=Rot(member.Rear),fin=Rot(member.Fin)};
+        }).ToArray();
+        row["birds"]=Enumerable.Range(0,3).Select(j=>{
+            var pos=FeedingMotion.Bird(seconds,0,j,state.Port);
+            var d=FeedingMotion.Bird(seconds+.04f,0,j,state.Port)-pos;
+            var boil=FeedingMotion.Boil(seconds,0,j,state.Port);
+            return new {pos=Vec(centre+Dir(pos)),body=Rot(FeedingMotion.Facing(Dir(d),.42f*Sin(seconds*2+j))),
+                wing=.34f*Sin(seconds*9+j),at=Vec(centre+Dir(boil.Centre)),spray=Vec(boil.Spray),foam=Vec(boil.Foam)};
+        }).ToArray();
+    }
     if(lift>=1 && view.Age>1.6f) break;
 }
 if(host.Fishing.A.Phase!=RodPhase.Alongside) throw new Exception("Fish did not reach the rail");
 Ask(FishAction.Lift);
 if(host.Fishing.Hold.Total!=1) throw new Exception("Catch count");
 Console.WriteLine($"Recorded {frames.Count} poses and one verified lift");
+if(feeding) frames.RemoveAll(x=>!((System.Collections.Generic.Dictionary<string,object>)x).ContainsKey("school"));
 if(args.Length>0)
 {
     var parts=kit.Parts.ToDictionary(p=>p.Key,p=>p.Value.Faces.Select(b=>{

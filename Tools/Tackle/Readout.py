@@ -1,7 +1,9 @@
 """Draw optional review telemetry from the exported host run. Requires FFmpeg with libass."""
-import json, pathlib, subprocess, sys, tempfile
+import json, pathlib, shutil, subprocess, sys, tempfile
 source, prefix, output=sys.argv[1:4]
 frames=json.load(open(source))['frames']
+feeding='school' in frames[0]
+fps=20 if feeding else 24
 header="""[Script Info]
 ScriptType: v4.00+
 PlayResX: 864
@@ -15,7 +17,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
 def stamp(i):
     # Put subtitle boundaries just before their source frame.
-    n=max(0,int(i*100/24))
+    n=max(0,int(i*100/fps))
     return f'0:00:{n//100:02d}.{n%100:02d}'
 def draw(i,f):
     def event(x,y,colour,content,style=''):
@@ -24,6 +26,22 @@ def draw(i,f):
     def rect(x,y,w,h,colour,alpha='00'):
         return event(x,y,colour,f'm 0 0 l {w} 0 {w} {h} 0 {h}',rf'\p1\alpha&H{alpha}&')
     phase=f['phase']
+    if feeding:
+        if i<45:title,note='Feeding signs','Watch the gulls and splashes'
+        elif i<89:title,note='Atlantic mackerel','A school feeding near the surface'
+        elif i<105:title,note='Strip bait','Watch the float'
+        elif phase=='Waiting':title,note='Two light taps','Wait for the full dip'
+        elif phase=='Dip':title,note='Full dip','Strike now'
+        else:title,note='Fish on','Follow the run'
+        accent='54C6FF' if phase=='Dip' else 'C4E660'
+        a=rect(20,397,267,69,'231A0C','17')+rect(20,397,3,69,accent)
+        a+=event(35,404,accent,title,r'\fs23')
+        a+=event(35,433,'FFFFFF',note,r'\fs17')
+        if 105<=i<149:
+            a+=rect(431,0,2,486,'D1E8E9','36')
+            for u,label in [(20,'FLOAT'),(450,'BAIT')]:
+                a+=rect(u,19,74,26,'231A0C','18')+event(u+11,23,'FFFFFF',label,r'\fsp2\fs15')
+        return a
     load=f['Tension']
     slack=f['Slack']
     depth=f['Depth']
@@ -51,7 +69,17 @@ def draw(i,f):
 with tempfile.TemporaryDirectory() as tmp:
     path=pathlib.Path(tmp)/'readout.ass'
     path.write_text(header+''.join(draw(i,f) for i,f in enumerate(frames)),encoding='utf-8')
-    subprocess.run(['ffmpeg','-v','error','-y','-framerate','24','-i',str(pathlib.Path(prefix+'%03d.png').absolute()),
+    if feeding:
+        # Keep the cameras in lockstep, down to the same recorded simulation tick.
+        subprocess.run(['ffmpeg','-v','error','-y','-start_number','105','-i',prefix+'A%03d.png',
+            '-start_number','105','-i',prefix+'B%03d.png','-filter_complex','hstack=inputs=2',
+            '-start_number','105',str(pathlib.Path(tmp)/'view%03d.png')],check=True)
+        for i in range(len(frames)):
+            target=pathlib.Path(tmp)/f'view{i:03d}.png'
+            if i<105 or i>=149:shutil.copyfile(prefix+f'{i:03d}.png',target)
+            if not target.is_file():raise FileNotFoundError(target)
+        prefix=str(pathlib.Path(tmp)/'view')
+    subprocess.run(['ffmpeg','-v','error','-y','-framerate',str(fps),'-i',str(pathlib.Path(prefix+'%03d.png').absolute()),
         '-vf','hqdn3d=5:4:5:4,unsharp=5:5:0.32,ass=readout.ass',
         '-frames:v',str(len(frames)),'-pix_fmt','yuv420p','-c:v','libx264','-crf','16','-movflags','+faststart',
         str(pathlib.Path(output).absolute())],cwd=tmp,check=True)

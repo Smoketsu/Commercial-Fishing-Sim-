@@ -1,6 +1,6 @@
 # Commercial Fishing Simulator · Tin Minnow
 
-**0.6 First Fish** · [Start in Gull Inlet](Docs/FirstFish.md). Regenerate Sea Trial in a separate project copy. Use protocol 8 for all peers on this branch. See the [fight controls and preview](Docs/FirstFish.md#how-a-fight-works). The Tin Minnow integration agent should use the [pinned protocol 6 handoff](https://github.com/Smoketsu/Commercial-Fishing-Sim-/blob/6e73c2baf69c3c94cea37bcc25ac3511d620541c/Docs/Unity-05.md) on the 0.5 branch.
+**0.6 First Fish** · [Start in Gull Inlet](Docs/FirstFish.md). Regenerate Sea Trial in a separate project copy. Use protocol 9 for all peers on this branch. See [feeding cues, bait and controls](Docs/FirstFish.md#reading-a-school). The Tin Minnow integration agent should use the [pinned protocol 6 handoff](https://github.com/Smoketsu/Commercial-Fishing-Sim-/blob/6e73c2baf69c3c94cea37bcc25ac3511d620541c/Docs/Unity-05.md) on the 0.5 branch.
 
 **Quick start** · Walk to a numbered rail and press **R**. Face the gulls and click to cast. Strike on the dip, hold left mouse to reel and ease with right mouse during a surge. Click to lift. **G** parks the rod. At the port ice station open with **E**, then use **R** to ice, seal, carry and latch the box at the highlighted pad.
 

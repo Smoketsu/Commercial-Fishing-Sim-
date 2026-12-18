@@ -70,6 +70,8 @@ for name,groups in data['parts'].items():
         p.material_index=idx
         p.use_smooth=True
     ob.data.normals_split_custom_set_from_vertices(normals)
+for key in ('Gull','WingL','WingR','Jig','Strip'):
+    gear[key].hide_render=True
 gear['Other']=gear['Sleeve'].copy()
 sc.collection.objects.link(gear['Other'])
 for name in ["Wash","Wake"]:
@@ -257,4 +259,104 @@ def show(i):
         cam.data.angle=math.radians(98-19*close)
     sc.render.filepath=prefix+f'{i:03}.png'
     bpy.ops.render.render(write_still=True)
-for i in (map(int,frames) if frames else range(len(data['frames']))):show(i)
+
+def inlet():
+    # The split-screen frames use the same snapshot twice.
+    for item in gear.values():item.hide_render=True
+    line.hide_render=True
+    def copy(key):
+        item=gear[key].copy()
+        sc.collection.objects.link(item)
+        return item
+    members=[[copy(k) for k in ('Mackerel','Peduncle','Fork')] for _ in range(11)]
+    flock=[[copy(k) for k in ('Gull','WingL','WingR','Foam','Spray')] for _ in range(3)]
+    visitor=[copy(k) for k in ('Mackerel','Peduncle','Fork')]
+    def put(item,p,r,visible=True):
+        item.hide_render=not visible
+        item.location=p
+        item.rotation_quaternion=r
+    def swim(parts,p,r,rear,fin,visible=True):
+        put(parts[0],p,r,visible)
+        a=p-r@y*data['tail']
+        h=r@q(rear)
+        put(parts[1],a,h,visible)
+        put(parts[2],a-h@y*(data['fin']-data['tail']),h@q(fin),visible)
+    def rodline(key):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=7,radius=1,depth=1)
+        obj=bpy.context.object
+        obj.name=key
+        obj.data.materials.append(mat('D6EDB8'))
+        obj.rotation_mode='QUATERNION'
+        return obj
+    dropper=rodline('Leader')
+    braid=rodline('Trace')
+    def span(ob,a,b,rad,visible):
+        put(ob,(a+b)*.5,(b-a).to_track_quat('Z','Y'),visible)
+        ob.scale=(rad,rad,(b-a).length)
+    def render(i,second):
+        f=data['frames'][i]
+        t=f['seconds']
+        centre=v(f['centre'])
+        split=105<=i<149
+        below=45<=i<89 or second or i>=149
+        cam.data.sensor_fit='HORIZONTAL'
+        sc.render.resolution_x=int(size)//2 if split else int(size)
+        extra.hide_render=below
+        dust.hide_render=not below
+        dust.location=x*(.22*sin(t))+z*(.11*sin(t))
+        sea.location=y*t*.14
+        sea.data.materials[0]=ceiling if below else water
+        sc.world=sub if below else w
+        sc.view_settings.exposure=-.25 if below else -1.18
+        sun.data.color=(.4,.87,1) if below else (1,1,1)
+        sea.visible_shadow=not below
+        for ob in bpy.data.objects:
+            if ob.name.startswith('Headland'):ob.hide_render=below
+        for group,mo in zip(members,f['school']):
+            swim(group,v(mo['pos']),q(mo['body']),mo['rear'],mo['fin'],i<105)
+        for group,mo in zip(flock,f['birds']):
+            p,r=v(mo['pos']),q(mo['body'])
+            put(group[0],p,r,i<45)
+            for side,wing in zip([-1,1],group[1:3]):
+                put(wing,p,r@axis(y,-side*mo['wing']),i<45)
+            for ob,key in zip(group[3:],['foam','spray']):
+                ob.scale=v(mo[key])
+                put(ob,v(mo['at'])+z*.025,axis(z,.5*t),ob.scale.length>.01 and i<105)
+        bob,hook=v(f['bob']),v(f['hook'])
+        fishing=i>=89 and i<149
+        put(gear['Float'],bob,axis(y,f['lean']),fishing)
+        put(gear['Strip'],hook,axis(x,.21*sin(5*t)),fishing)
+        span(dropper,bob,hook,.00125,fishing)
+        p=v(f['mouth']) if i>=149 else bob
+        span(braid,v(f['tip']),p,.0018,i>=89)
+        for name,key in [('Foam','foam'),('Wash','wash'),('Spray','spray')]:
+            ob=gear[name]
+            ob.scale=v(f[key])
+            put(ob,v(f['impact'])+z*.027,axis(z,.5*t),i>=89 and ob.scale.length>.01)
+        if i>=149:swim(visitor,p,q(f['body']),f['rear'],f['fin'])
+        else:swim(visitor,v(f['probe']),q(f['probeRot']),f['probeRear'],f['probeFin'],f['visitor'])
+        def track(target,delta,angle):
+            cam.location=target+Vector(delta)
+            cam.rotation_quaternion=(-Vector(delta)).to_track_quat('-Z','Y')
+            cam.data.angle=math.radians(angle)
+        if i<45:
+            track(centre+z*.94,(1.8-1.4*t,-6.3,2.13),74)
+        elif i<89:
+            track(centre-z*.86,(-1.35+.028*(i-45),-2.89,-.18),58)
+        elif i<105:
+            track(Vector((0,11.49,-2.31)),(1.3,-1.34,.63),48)
+        elif split and not second:
+            track(Vector((0,11.49,-2.435)),(.86,-.61,.16),34)
+        elif split:
+            track(Vector((-.04,11.16,-2.90)),(.85,-.12,-.07),56)
+        else:
+            target=p-q(f['body'])@y*.17
+            track(target,(-.89,-.22,-.095),52)
+        sc.render.filepath=prefix+('B' if second else 'A' if split else '')+f'{i:03}.png'
+        bpy.ops.render.render(write_still=True)
+    for i in (map(int,frames) if frames else range(len(data['frames']))):
+        render(i,False)
+        if 105<=i<149:render(i,True)
+if 'school' in data['frames'][0]:inlet()
+else:
+    for i in (map(int,frames) if frames else range(len(data['frames']))):show(i)
