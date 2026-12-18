@@ -1,6 +1,8 @@
 # Commercial Fishing Simulator · Tin Minnow
 
-**0.8 Danger** · [Unity setup and test handoff](Docs/Danger.md) · [Payday rules](Docs/Payday.md). Use a separate project copy and regenerate Sea Trial for protocol **13**. Back up older saves before opening. This branch upgrades CFY2 to CFY3 on write.
+**0.8.1 Storm recovery** · [Unity setup and test handoff](Docs/Recovery.md) · [Payday rules](Docs/Payday.md). Use a separate project copy and regenerate Sea Trial for protocol **14**. Back up older saves before opening. This branch upgrades CFY2 to CFY3 on write.
+
+**Preview a rescue** · In host practice press F2 for sinking and tow, Left Shift + F2 for a crew wipe or Left Ctrl + F2 for a late tow. The host can press Space to skip.
 
 **Try a squall** · Host practice and press F4, or F5 for an immediate two-seam leak. Brace with Q. Open the stern service hatch with E. Start the pump with P, take a patch with T, then hold Q + T at the marked seam. F8 resets the drill.
 
@@ -42,6 +44,8 @@ The weather, forced overboard, respawn, practice mate and reset shortcuts are pr
 
 | Input | Result |
 | --- | --- |
+| F2, Left Shift + F2, Left Ctrl + F2 in host practice | Preview sinking, crew wipe or deadline tow |
+| Space during the return | Skip for the crew as host |
 | F4, F5 in host practice | Start a squall warning or immediate double leak, enabling exposure |
 | P near the open hatch | Start or stop the bilge pump |
 | T at the open hatch, then Q + T at the leak | Take a patch and brace for three seconds to seal |
@@ -76,6 +80,7 @@ The weather, forced overboard, respawn, practice mate and reset shortcuts are pr
 
 ## Development
 
+- [0.8.1 Storm recovery and Unity handoff](Docs/Recovery.md)
 - [0.8 Danger mechanics and outstanding Unity checks](Docs/Danger.md)
 - [Q1 simulation results for two to six players](Docs/Payday-Economy.md)
 - [0.7.1 Payday handoff and verified results](Docs/Payday.md)
