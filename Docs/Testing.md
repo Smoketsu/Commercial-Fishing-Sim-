@@ -1,5 +1,7 @@
 # Foundation verification · 18 December 2026
 
+**0.4 cargo branch** — [Tote controls, verification and Unity integration](CargoTrial.md). Regenerate the trial scene and use the same protocol 4 build for every player. The foundation notes below describe the 0.3 baseline.
+
 ## Executed in the development workspace
 
 The portable C# core compiled against .NET Standard 2.1 with zero errors and warnings. The console harness used SDK 8.0.408. Run it from the repository root with `dotnet run --project Tools/Checks`. No Unity assemblies are loaded by that harness.

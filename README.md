@@ -1,5 +1,7 @@
 # Commercial Fishing Simulator · Tin Minnow
 
+**0.4 cargo branch** — [Tote controls, verification and Unity integration](Docs/CargoTrial.md). Regenerate the trial scene and use the same protocol 4 build for every player. The foundation notes below describe the 0.3 baseline.
+
 Foundation 0.1–0.3 is an **importable Unity 6.0 LTS HDRP implementation**. This repository contains the game code, installer, generator and tests. Start with a fresh High Definition 3D project. Opening the repository root directly in Unity will skip the template and package setup.
 
 **Validation status** — The portable simulation and test tools have been exercised. Unity compilation, the generated scene, a Windows build and live multiplayer are pending. See [test results and outstanding checks](Docs/Testing.md).

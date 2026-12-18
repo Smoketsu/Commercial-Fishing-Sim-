@@ -1,5 +1,7 @@
 # Architecture and remaining risks
 
+**0.4 cargo branch** — [Tote controls, verification and Unity integration](CargoTrial.md). Regenerate the trial scene and use the same protocol 4 build for every player. The foundation notes below describe the 0.3 baseline.
+
 ## Authority and reference frames
 
 The host runs one dynamic Rigidbody and six fixed crew slots at 50 Hz. A NetworkObject represents each connection. It carries commands and identity, while a separate visual model shows the crew. The player prefab deliberately has no NetworkTransform. A second transform stream would give the deck and boots different sample times.

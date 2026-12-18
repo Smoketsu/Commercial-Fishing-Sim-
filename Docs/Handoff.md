@@ -1,5 +1,7 @@
 # Unity development handoff
 
+**0.4 cargo branch** — [Tote controls, verification and Unity integration](CargoTrial.md). Regenerate the trial scene and use the same protocol 4 build for every player. The foundation notes below describe the 0.3 baseline.
+
 **First job** — Import this source into a fresh Unity 6000.0 HDRP project, run the [setup](../README.md) and [verification sequence](Testing.md), and return the first reproducible failure with logs, patch version and commit. Fix and rerun in small commits. All Unity integration and live acceptance remain open.
 
 ## Current implementation
