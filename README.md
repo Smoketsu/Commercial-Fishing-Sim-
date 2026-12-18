@@ -1,8 +1,8 @@
 # Commercial Fishing Simulator · Tin Minnow
 
-**Unity integration agent** · [Start with the pinned 0.5 handoff](Docs/Unity-05.md).
+**0.6 First Fish** · [Start in Gull Inlet](Docs/FirstFish.md). Regenerate Sea Trial in a separate project copy. Use protocol 7 for all peers on this branch. The Tin Minnow integration agent should use the [pinned protocol 6 handoff](https://github.com/Smoketsu/Commercial-Fishing-Sim-/blob/6e73c2baf69c3c94cea37bcc25ac3511d620541c/Docs/Unity-05.md) on the 0.5 branch.
 
-**0.5 Tin Minnow** · [Vessel setup, controls and Unity handoff](Docs/TinMinnow.md) · [Crew interactions](Docs/CrewTrial.md) · [Cargo tote](Docs/CargoTrial.md). Regenerate Sea Trial and share one protocol 6 build. The foundation notes retain the earlier baseline.
+**Quick start** · Walk to a numbered rail and press **R**. Face the gulls and click to cast. Strike on the dip, hold left mouse to reel and ease with right mouse during a surge. Click to lift. **G** parks the rod. At the port ice station open with **E**, then use **R** to ice, seal, carry and latch the box at the highlighted pad.
 
 **Weathered vessel update** · Regenerate Sea Trial once to create the new geometry and fifteen generated HDRP maps. The [surface and render guide](Docs/TinMinnow.md#weathering-update) covers caching, Blender export and remaining Unity checks.
 
