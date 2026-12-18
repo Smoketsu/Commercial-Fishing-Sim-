@@ -21,6 +21,12 @@ namespace Minnow
             fps=Mathf.Lerp(fps,1/Mathf.Max(.001f,Time.unscaledDeltaTime),.075f);
             var k=Keyboard.current;var mouse=Mouse.current;
             if (k==null || local==null || !local.IsSpawned) return;
+            if(latest.RecoveryClock.Active)
+            {
+                if(k.spaceKey.wasPressedThisFrame) SkipRecovery();
+                if(k.escapeKey.wasPressedThisFrame) {menu=!menu;if(menu) Unlock();else Lock();}
+                return;
+            }
             if(DeskInput()) return;
             if (k.escapeKey.wasPressedThisFrame || k.f1Key.wasPressedThisFrame)
             {
@@ -48,6 +54,7 @@ namespace Minnow
                 else pitch=Mathf.Clamp(pitch-delta.y,-83,83);
             }
             DamageInput(k,self);
+            if(returnClock.Active) return;
             if(board!=null && board.Lines!=0 && (self.Mode==Mode.Deck || self.Mode==Mode.Helm))
             {
                 if(k.mKey.wasPressedThisFrame && (board.Tied || Harbor.Safe(latest.Hull)))
@@ -90,7 +97,7 @@ namespace Minnow
         {
             var cmd=new Command{Seq=seq,Yaw=yaw,Pitch=pitch};
             var k=Keyboard.current;
-            if (k!=null && !menu && !AtPier)
+            if (k!=null && !menu && !AtPier && !latest.RecoveryClock.Active)
             {
                 cmd.X=(k.dKey.isPressed ? 1:0)-(k.aKey.isPressed ? 1:0);
                 cmd.Z=(k.wKey.isPressed ? 1:0)-(k.sKey.isPressed ? 1:0);
@@ -146,7 +153,7 @@ namespace Minnow
             if (local==null)
             {
                 GUILayout.BeginArea(new Rect(34,40,360,508),GUI.skin.box);
-                GUILayout.Label("<b> TIN MINNOW    /    DANGER    0.8 </b>");
+                GUILayout.Label("<b> TIN MINNOW    /    STORM RECOVERY    0.8.1 </b>");
                 GUILayout.Space(8);
                 GUILayout.Label("Callsign    /    Use the same name to rejoin");
                 skipper=GUILayout.TextField(skipper,16);
@@ -165,6 +172,10 @@ namespace Minnow
                 GUILayout.Label(status);
                 GUILayout.EndArea();return;
             }
+            if(latest.RecoveryClock.Active) {RecoveryHud(width,height);return;}
+            // The reliable receipt may beat the first unreliable shot by a frame.
+            if(latest.Tick==0 || (board?.Stage==TripStage.Settlement && latest.DayClock>0 &&
+                ReturnClock.Cause(board.Last)!=ReturnKind.None)) return;
             if(AtPier) {Desk(width,height);return;}
             Sailor self=latest.Get(Me);
             if (self.Id==0) return;
@@ -227,6 +238,7 @@ namespace Minnow
             {
                 if (net.ConnectedClientsIds.Count==1)
                     GUILayout.Label("Solo    F10  Practice mate    F11  Catch drill");
+                if(GUILayout.Button("F2   Sinking and tow")) ReturnDrill(ReturnKind.Sinking);
                 GUILayout.BeginHorizontal();
                 if(GUILayout.Button("F4   Squall drill")) Drill(false);
                 if(GUILayout.Button("F5   Two leaks")) Drill(true);

@@ -28,7 +28,7 @@ namespace Minnow
         {
             if(net.IsServer && company!=null && company.Book.Seat(sender)>=0) publish=true;
         }
-        bool Sailing=>company==null || (!company.Frozen && company.Book.Stage==TripStage.Sailing);
+        bool Sailing=>!returnClock.Active && (company==null || (!company.Frozen && company.Book.Stage==TripStage.Sailing));
         bool AtPier=>board!=null && (board.Stage!=TripStage.Sailing || latest.DayClock<0);
         public Company Ledger=>board;
 
@@ -134,8 +134,13 @@ namespace Minnow
             {
                 reserved.Clear();
                 if(after==TripStage.Sailing) sim.StartTrip(company.Book.Last.Seed);
-                else sim.Reset();
-                ocean.Set(0,1,0);
+                else
+                {
+                    // Settlement is durable before any shot starts, including on retry.
+                    returnClock=ReturnClock.Begin(ReturnClock.Cause(company.Book.Last),sim.Risk.Water);
+                    sim.Reset();
+                }
+                ReturnWeather();
                 Moor(after==TripStage.Sailing);
                 epoch++;
             }
@@ -144,7 +149,7 @@ namespace Minnow
         }
         public void PortRequest(ulong sender,PortOrder order)
         {
-            if(!net.IsServer || company==null || company.Book.Seat(sender)<0) return;
+            if(!net.IsServer || returnClock.Active || company==null || company.Book.Seat(sender)<0) return;
             var before=company.Book.Stage;
             var rev=order.Revision;
             switch(order.Action)
@@ -176,12 +181,13 @@ namespace Minnow
         {
             var next=PortCodec.ReadReport(bytes);
             if(board!=null && board.Revision>next.Revision) return;
-            if(board!=null && board.Stage==TripStage.Sailing && next.Stage==TripStage.Settlement) Chime();
+            if(board!=null && board.Stage==TripStage.Sailing && next.Stage==TripStage.Settlement &&
+                ReturnClock.Cause(next.Last)==ReturnKind.None) Chime();
             if(board!=null && board.Stage==TripStage.Settlement && next.Last?.Signer>=0) Chime();
             if(board!=null && board.Lines!=next.Lines) saleHeld=0;
             if(board==null || board.Last?.Day!=next.Last?.Day || board.Stage!=next.Stage) ResetDesk();
             board=next;
-            harbor.gameObject.SetActive(true);
+            harbor.gameObject.SetActive(!latest.RecoveryClock.Active);
         }
         void PublishBoard()
         {

@@ -8,10 +8,11 @@ namespace Minnow
     // Single-version Windows test protocol. All fields are unmanaged, with no object identities on the wire.
     public struct Snapshot : INetworkSerializeByMemcpy
     {
-        public int Tick, Epoch, Sea, Weather, Cargo, DayClock;
+        public int Tick, Epoch, Cargo, DayClock;
         public float Gain, Throttle, Rudder, OceanTime, Support;
-        public byte Lamp,Pranks,Hatch,Ice;
+        public byte Lamp,Pranks,Hatch,Ice,Sea,Weather;
         public Danger Risk;
+        public ReturnClock RecoveryClock;
         public Frame Hull;
         public ulong Pilot;
         public Ring Line;

@@ -19,7 +19,7 @@ namespace Minnow
         }
         public bool Practice(bool slipping)
         {
-            if (company!=null || !net.IsHost || net.ConnectedClientsIds.Count!=1 || local==null || net.ShutdownInProgress) return false;
+            if (returnClock.Active || company!=null || !net.IsHost || net.ConnectedClientsIds.Count!=1 || local==null || net.ShutdownInProgress) return false;
             int host=sim.Find(Me);
             if (host<0) return false;
             EndGrip();
