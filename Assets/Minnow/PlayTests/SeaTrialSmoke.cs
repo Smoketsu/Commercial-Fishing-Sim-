@@ -185,7 +185,7 @@ namespace Minnow
             Assert.That(v.hull.GetComponentsInChildren<Collider>(true),Is.Empty,
                 "The presentation hull must not push crew or affect buoyancy.");
             Assert.That(trial.vessel.GetComponents<BoxCollider>().Length,Is.EqualTo(1+Deck.Blocks.Length));
-            Assert.That((int)trial.net.NetworkConfig.ProtocolVersion,Is.EqualTo(10));
+            Assert.That((int)trial.net.NetworkConfig.ProtocolVersion,Is.EqualTo(11));
             trial.HostTrial();
             yield return new WaitForSecondsRealtime(4);
             Assert.That(trial.net.IsHost,Is.True);
@@ -257,6 +257,27 @@ namespace Minnow
                 Assert.That(trial.ocean.Misses-misses,Is.LessThan(queries*.05f),$"Water preset {preset}");
             }
             trial.ocean.Set(0,1,0);
+        }
+
+        [UnityTest]
+        public IEnumerator PaydayWaitsAtPier()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            Assert.That(trial.harbor,Is.Not.Null,"Regenerate Sea Trial for 0.7");
+            trial.HostCompany("qa"+System.Guid.NewGuid().ToString("N").Substring(0,10));
+            yield return new WaitForSecondsRealtime(2);
+            Assert.That(trial.harbor.gameObject.activeInHierarchy,Is.True);
+            Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Pier));
+            Assert.That(trial.Ledger.Online,Is.EqualTo(1));
+            Assert.That(trial.Ledger.Cash,Is.EqualTo(200));
+            Assert.That(Harbor.Safe(trial.Latest.Hull),Is.True);
+            trial.PortRequest(1,new PortOrder{Action=PortAction.Depart,Revision=trial.Ledger.Revision});
+            yield return new WaitForSecondsRealtime(.3f);
+            Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Pier));
+            Assert.That(trial.Latest.DayClock,Is.LessThan(0));
+            Assert.That(trial.Latest.Fishing.Hold.Clock,Is.Zero);
+            Assert.That(trial.Practice(false),Is.False);
         }
 
         [UnityTearDown]

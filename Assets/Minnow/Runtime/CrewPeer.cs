@@ -8,7 +8,7 @@ namespace Minnow
     // Single-version Windows test protocol. All fields are unmanaged, with no object identities on the wire.
     public struct Snapshot : INetworkSerializeByMemcpy
     {
-        public int Tick, Epoch, Sea, Weather, Cargo;
+        public int Tick, Epoch, Sea, Weather, Cargo, DayClock;
         public float Gain, Throttle, Rudder, OceanTime, Support;
         public byte Lamp,Pranks,Hatch,Ice;
         public Frame Hull;
@@ -95,6 +95,25 @@ namespace Minnow
         {
             if(IsServer && info.Receive.SenderClientId==OwnerClientId)
                 SeaTrial.Active.HandleFish(Key,action,rail,revision);
+        }
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void PortRpc(PortOrder order,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.PortRequest(Key,order);
+        }
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void RequestReportRpc(RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.RequestReport(Key);
+        }
+        // The itemized ledger changes only on pier decisions and roster events.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void ReportRpc(byte[] report,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadBoard(report);
         }
         [Rpc(SendTo.NotServer,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
         public void WorldRpc(Snapshot snapshot,RpcParams info=default)

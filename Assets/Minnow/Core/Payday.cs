@@ -1,0 +1,225 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    public enum TripStage : byte { Pier, Sailing, Replay, Settlement, Paid, Cleared, Failed }
+    public enum PortAction : byte { Captain, Mate, Depart, Bell, Payroll, Retry }
+
+    public static class Harbor
+    {
+        public const int DayTicks=21*60*50;
+        public const float LimitKnots=2,MetresToKnots=1.94384f;
+        public static readonly V Berth=new V(0,0,-96);
+        public static V Offset(Frame f)=>Berth-Fishery.Flat(f.Origin);
+        public static bool Inside(Frame f)=>Math.Abs(Offset(f).X)<=8 && Math.Abs(Offset(f).Z)<=12;
+        public static float Speed(Frame f)=>Fishery.Flat(f.Velocity).Length()*MetresToKnots;
+        public static bool Safe(Frame f)=>Inside(f) && Speed(f)<LimitKnots;
+        public static int Target(int crew)=>crew switch
+        {
+            2=>840,3=>1020,4=>1200,5=>1380,6=>1560,_=>throw new ArgumentOutOfRangeException(nameof(crew))
+        };
+        // Positive cents. Apply the discount before rounding each batch, ties up.
+        public static int Price(int cents,bool late)=>late ? (cents+100)/200:(cents+50)/100;
+        public static int Secured(CatchHold h,bool late=false)
+        {
+            int total=0;
+            for(int i=0;i<h.Slots;i++) total+=Price(h.BatchCents(i),late);
+            return total;
+        }
+    }
+
+    public sealed class Account
+    {
+        public Guid Profile;  // private to the host's checkpoint
+        public string Name;
+        public int Wallet;
+        public ulong Peer;    // connection key, never persisted
+    }
+
+    public sealed class Receipt
+    {
+        public int Day,Seed,Opening,Signer=-1,Ticks,LooseCount,LooseCents,Escaped,Packed,Uncollected;
+        public int InBox(int i)=>(Packed>>(3*i))&7;
+        public int[] Crew=Array.Empty<int>(),Wages=Array.Empty<int>(),Boxes=Array.Empty<int>();
+        public bool Late;
+        public int Gross=>Boxes.Sum(c=>Harbor.Price(c,Late))+(Late ? 0:Harbor.Price(LooseCents,false));
+        public int Credit=>Late ? 0:Gross;
+        public int Closing=>Opening+Gross-Wages.Sum();
+    }
+
+    public sealed class Company
+    {
+        public TripStage Stage;
+        public int Captain=-1,Mate=-1,Target,Revision,Generation;
+        public readonly List<Account> Members=new List<Account>();
+        public readonly List<Receipt> Days=new List<Receipt>();
+        public Receipt Last=>Days.Count==0 ? null:Days[Days.Count-1];
+        public int Cash=>Last?.Closing ?? 200;
+        public int Banked=>Days.Sum(d=>d.Credit);
+        public int Owed=>Math.Max(0,Target-Banked);
+        public bool Finished=>Stage==TripStage.Cleared || Stage==TripStage.Failed;
+        public bool Planning=>Stage==TripStage.Pier || Stage==TripStage.Paid;
+        public int Online=>Members.Count(m=>m.Peer!=0);
+        public int Seat(ulong peer)=>peer==0 ? -1:Members.FindIndex(m=>m.Peer==peer);
+        public bool Connected(int seat)=>seat>=0 && seat<Members.Count && Members[seat].Peer!=0;
+        public string Label(int seat)=>seat<0 ? "Unassigned":Members[seat].Name+" #"+(seat+1);
+    }
+
+    // Only the host owns this object. Peers see a redacted copy of the book.
+    public sealed class Payday
+    {
+        public Company Book {get;private set;}
+        public int Left {get;private set;}
+        public string Error {get;private set;}="";
+        public bool Frozen=>pending!=null;
+        readonly Action<Company> save;
+        readonly int seed;
+        Company pending;
+        public Payday(Company book,Action<Company> save,int seed)
+        {
+            Book=book;
+            this.save=save;
+            this.seed=seed;
+            if(Book.Stage==TripStage.Sailing) Book.Stage=TripStage.Replay;
+        }
+
+        public bool Admits(Guid profile)
+        {
+            if(profile==Guid.Empty || Frozen || Book.Online>=6) return false;
+            int i=Book.Members.FindIndex(m=>m.Profile==profile);
+            if(Book.Connected(i)) return false;
+            if(Book.Stage==TripStage.Sailing || Book.Stage==TripStage.Replay)
+                return Array.IndexOf(Book.Last.Crew,i)>=0;
+            return i>=0 || (!Book.Finished && Book.Members.Count<18);
+        }
+
+        public int Join(Guid profile,string name,ulong peer)
+        {
+            if(!Admits(profile) || peer==0 || Book.Seat(peer)>=0 || !ValidName(name)) return -1;
+            int i=Book.Members.FindIndex(m=>m.Profile==profile);
+            if(i<0)
+            {
+                i=Book.Members.Count;
+                Book.Members.Add(new Account{Profile=profile,Name=name});
+            }
+            Book.Members[i].Peer=peer;
+            if(Book.Captain<0) Book.Captain=i;
+            Book.Revision++;
+            return i;
+        }
+        public static bool ValidName(string name)=>!string.IsNullOrWhiteSpace(name) && name.Length<=16 &&
+            name.All(c=>c>=' ' && c<='~' && c!='<' && c!='>');
+        static void Remove(Company book,ulong peer)
+        {
+            int i=book.Seat(peer);
+            if(i<0) return;
+            book.Members[i].Peer=0;
+            if(book.Captain==i)
+                book.Captain=book.Connected(book.Mate) ? book.Mate:book.Seat(1);
+            if(book.Mate==i || book.Mate==book.Captain) book.Mate=-1;
+            book.Revision++;
+        }
+        public void Leave(ulong peer)
+        {
+            Remove(Book,peer);
+            if(Frozen) Remove(pending,peer);
+        }
+        // Give a saved guest captain time to reconnect. The host may reclaim
+        // authority at the pier if that guest is absent.
+        public bool Choose(ulong actor,int revision,bool captain,int seat)
+        {
+            var b=Book;
+            if(actor!=1 || Frozen || revision!=b.Revision || !b.Connected(seat) || b.Finished ||
+                b.Stage==TripStage.Sailing || (!b.Planning && (b.Connected(b.Captain) || !captain))) return false;
+            if(!b.Planning && Array.IndexOf(b.Last.Crew,seat)<0) return false;
+            if(captain) {b.Captain=seat;if(b.Mate==seat) b.Mate=-1;}
+            else if(seat!=b.Captain) b.Mate=seat;
+            else return false;
+            b.Revision++;return true;
+        }
+        bool Captain(ulong actor,int revision)=>!Frozen && revision==Book.Revision &&
+            Book.Captain>=0 && Book.Seat(actor)==Book.Captain;
+        public bool Depart(ulong actor,int revision)
+        {
+            if(!Captain(actor,revision) || Book.Online<2 || (!Book.Planning && Book.Stage!=TripStage.Replay)) return false;
+            var next=PortCodec.Copy(Book);
+            if(Book.Planning)
+            {
+                if(next.Days.Count==0) next.Target=Harbor.Target(next.Online);
+                var crew=Enumerable.Range(0,next.Members.Count).Where(next.Connected).ToArray();
+                next.Days.Add(new Receipt{Day=next.Days.Count+1,Seed=unchecked(seed+7919*next.Days.Count),Opening=next.Cash,Crew=crew});
+            }
+            next.Stage=TripStage.Sailing;
+            return Commit(next);
+        }
+
+        public bool Bell(ulong actor,int revision,Frame pose,Fishery state)
+        {
+            if(Frozen || revision!=Book.Revision || Book.Stage!=TripStage.Sailing || Book.Seat(actor)<0 ||
+                Left<=0 || !Harbor.Safe(pose)) return false;
+            return Settle(state,false);
+        }
+        public bool Tick(Fishery state)
+        {
+            if(Frozen || Book.Stage!=TripStage.Sailing) return false;
+            if(--Left>0) return false;
+            return Settle(state,true);
+        }
+        bool Settle(Fishery state,bool late)
+        {
+            var next=PortCodec.Copy(Book);
+            var d=next.Last;
+            d.Late=late;
+            d.Ticks=Harbor.DayTicks-Left;
+            var h=state.Hold;
+            d.Boxes=new int[h.Slots];
+            for(int i=0;i<h.Slots;i++) d.Boxes[i]=h.BatchCents(i);
+            d.LooseCount=h.Count;
+            d.LooseCents=h.CurrentCents;
+            d.Escaped=h.Escaped;d.Packed=h.Packed;d.Uncollected=state.Pending;
+            next.Stage=TripStage.Settlement;
+            return Commit(next);
+        }
+        public bool Pay(ulong actor,int revision,int[] wages)
+        {
+            if(!Captain(actor,revision) || Book.Stage!=TripStage.Settlement ||
+                wages==null || wages.Length!=Book.Last.Crew.Length) return false;
+            int balance=Book.Cash;
+            foreach(int money in wages)
+            {
+                if(money<0 || money>balance) return false;
+                balance-=money;
+            }
+            var next=PortCodec.Copy(Book);
+            var d=next.Last;
+            d.Signer=next.Captain;
+            d.Wages=(int[])wages.Clone();
+            for(int i=0;i<wages.Length;i++) next.Members[d.Crew[i]].Wallet+=wages[i];
+            next.Stage=d.Day<3 ? TripStage.Paid:next.Owed==0 ? TripStage.Cleared:TripStage.Failed;
+            return Commit(next);
+        }
+        bool Commit(Company next)
+        {
+            next.Revision++;next.Generation++;
+            pending=next;
+            return Retry();
+        }
+        // Failed writes freeze play. Retrying persists exactly the original intent.
+        public bool Retry()
+        {
+            if(!Frozen) return false;
+            try {save(pending);}
+            catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidDataException)
+            {
+                Error=e.Message;return false;
+            }
+            Book=pending;pending=null;Error="";
+            Left=Book.Stage==TripStage.Sailing ? Harbor.DayTicks:0;
+            return true;
+        }
+    }
+}

@@ -12,10 +12,14 @@ namespace Minnow
 
         // Local-only stand-in. Real guest registration removes it before assigning a slot.
         public const ulong PracticeId=ulong.MaxValue;
-        static string NameOf(ulong key) => key==PracticeId ? "Mate" : "#"+key;
+        string NameOf(ulong key)
+        {
+            int i=board?.Seat(key)??-1;
+            return i>=0 ? board.Label(i):key==PracticeId ? "Mate":"#"+key;
+        }
         public bool Practice(bool slipping)
         {
-            if (!net.IsHost || net.ConnectedClientsIds.Count!=1 || local==null || net.ShutdownInProgress) return false;
+            if (company!=null || !net.IsHost || net.ConnectedClientsIds.Count!=1 || local==null || net.ShutdownInProgress) return false;
             int host=sim.Find(Me);
             if (host<0) return false;
             EndGrip();
@@ -40,7 +44,7 @@ namespace Minnow
 
         public void CrewRequest(ulong sender,CrewAction action,ulong target,int actorVersion,int targetVersion,int gesture)
         {
-            if (net.IsServer) sim.Interact(sender,action,target,actorVersion,targetVersion,gesture,vessel.Pose);
+            if (net.IsServer && Sailing) sim.Interact(sender,action,target,actorVersion,targetVersion,gesture,vessel.Pose);
         }
 
         Sailor Focus(Sailor self,bool shove=false)

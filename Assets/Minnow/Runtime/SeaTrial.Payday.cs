@@ -1,0 +1,186 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using Unity.Netcode;
+using UnityEngine;
+
+namespace Minnow
+{
+    public struct PortOrder : INetworkSerializeByMemcpy
+    {
+        public PortAction Action;
+        public int Revision,Seat,A,B,C,D,E,F;
+    }
+
+    public sealed partial class SeaTrial
+    {
+        public Transform harbor;
+        Payday company;
+        Company board;
+        string skipper,slotName="inlet";
+        Guid profile;
+        readonly Dictionary<ulong,(Guid profile,string name)> boarding=new Dictionary<ulong,(Guid,string)>();
+        readonly Dictionary<int,Sailor> reserved=new Dictionary<int,Sailor>();
+        bool publish;
+        float nextReportRequest;
+        public void RequestReport(ulong sender)
+        {
+            if(net.IsServer && company!=null && company.Book.Seat(sender)>=0) publish=true;
+        }
+        bool Sailing=>company==null || (!company.Frozen && company.Book.Stage==TripStage.Sailing);
+        bool AtPier=>board!=null && (board.Stage!=TripStage.Sailing || latest.DayClock<0);
+        public Company Ledger=>board;
+
+        void PrepareProfile()
+        {
+            skipper=PlayerPrefs.GetString(Application.isEditor ? "minnow.editor":"minnow.name",Application.isEditor ? "Skipper":"Deckhand");
+        }
+        // LAN test identity. Store a different random key per local callsign so
+        // editor and player can share a PC. Never use the display name as ID.
+        bool PreparePort(bool host,bool payday)
+        {
+            if(!Payday.ValidName(skipper)) {status="Enter a short callsign in plain English letters.";return false;}
+            string key="minnow.profile."+skipper;
+            if(!Guid.TryParse(PlayerPrefs.GetString(key,""),out profile))
+            {
+                profile=Guid.NewGuid();
+                PlayerPrefs.SetString(key,profile.ToString("N"));
+            }
+            PlayerPrefs.SetString(Application.isEditor ? "minnow.editor":"minnow.name",skipper);
+            PlayerPrefs.Save();
+            net.NetworkConfig.ConnectionData=Encoding.ASCII.GetBytes(profile.ToString("N")+skipper);
+            company=null;board=null;nextReportRequest=0;inDesk=false;publish=false;boarding.Clear();reserved.Clear();ResetDesk();
+            if(host && payday)
+            {
+                if(string.IsNullOrWhiteSpace(slotName) || slotName.Length>16 ||
+                    !System.Text.RegularExpressions.Regex.IsMatch(slotName,"^[a-zA-Z0-9_-]+$"))
+                {status="Use letters, digits, - or _ for the save slot.";return false;}
+                string path=Path.Combine(Application.persistentDataPath,"Payday","company-"+slotName+".bin");
+                try
+                {
+                    var book=PortCodec.Load(path);
+                    company=new Payday(book,b=>PortCodec.Save(path,b),Guid.NewGuid().GetHashCode());
+                    if(!company.Admits(profile) || (book.Members.Count>0 && book.Members[0].Profile!=profile))
+                    {
+                        status="Resume as "+book.Members[0].Name+" or choose a new save slot.";
+                        company=null;return false;
+                    }
+                }
+                catch(Exception e)
+                {
+                    status="Cannot load company. Save untouched. "+e.Message;company=null;return false;
+                }
+            }
+            harbor.gameObject.SetActive(company!=null);
+            return true;
+        }
+
+        bool ApproveSeat(ulong client,byte[] data)
+        {
+            if(company==null || client==NetworkManager.ServerClientId) return true;
+            if(data==null || data.Length<33 || data.Length>48 ||
+                !Guid.TryParseExact(Encoding.ASCII.GetString(data,0,32),"N",out var id) ||
+                id==profile || !company.Admits(id)) return false;
+            string name=Encoding.ASCII.GetString(data,32,data.Length-32);
+            if(!Payday.ValidName(name)) return false;
+            foreach(var entry in boarding.Values) if(entry.profile==id) return false;
+            boarding[client]=(id,name);
+            return true;
+        }
+        bool BoardSeat(CrewPeer peer,int slot)
+        {
+            if(company==null) return true;
+            var client=peer.OwnerClientId;
+            if(!boarding.TryGetValue(client,out var who) && !peer.IsOwner) return false;
+            boarding.Remove(client);
+            int member=company.Join(peer.IsOwner ? profile:who.profile,peer.IsOwner ? skipper:who.name,peer.Key);
+            if(member<0) return false;
+            if(reserved.TryGetValue(member,out var prior))
+            {
+                prior.Id=peer.Key;prior.Ack=0;prior.Revision++;
+                if(prior.Mode!=Mode.Climbing && prior.Local && Deck.Blocked(prior.Pos,prior.Height,sim.Cargo)) prior.Board(Deck.Spawn(slot));
+                sim.Crew[slot]=prior;reserved.Remove(member);
+            }
+            publish=true;return true;
+        }
+        void ExitSeat(ulong client)
+        {
+            boarding.Remove(client);
+            ulong peer=client+1;
+            int slot=sim.Find(peer);
+            if(slot<0) return;
+            if(company!=null)
+            {
+                int member=company.Book.Seat(peer);
+                if(member>=0 && company.Book.Stage==TripStage.Sailing)
+                    reserved[member]=sim.ReleaseSeat(peer);
+                company.Leave(peer);
+                publish=true;
+            }
+            sim.Leave(peer);
+        }
+
+        void Moor(bool sailing)
+        {
+            vessel.ResetAtSea(sailing);
+            vessel.body.position=Harbor.Berth.U()+Vector3.up*.8f;
+            previous=vessel.Pose;
+        }
+        void PortTransition(TripStage before)
+        {
+            var after=company.Book.Stage;
+            if(before!=after && (after==TripStage.Sailing || after==TripStage.Settlement))
+            {
+                reserved.Clear();
+                sim.StartTrip(company.Book.Last.Seed);
+                Moor(after==TripStage.Sailing);
+                epoch++;
+            }
+            if(company.Frozen && !vessel.body.isKinematic) vessel.body.isKinematic=true;
+            publish=true;
+        }
+        public void PortRequest(ulong sender,PortOrder order)
+        {
+            if(!net.IsServer || company==null || company.Book.Seat(sender)<0) return;
+            var before=company.Book.Stage;
+            var rev=order.Revision;
+            switch(order.Action)
+            {
+                case PortAction.Captain:case PortAction.Mate:
+                    company.Choose(sender,rev,order.Action==PortAction.Captain,order.Seat);break;
+                case PortAction.Depart:company.Depart(sender,rev);break;
+                case PortAction.Bell:
+                    int i=sim.Find(sender);
+                    if(i>=0 && (sim.Crew[i].Mode==Mode.Helm || sim.Crew[i].Mode==Mode.Deck))
+                        company.Bell(sender,rev,vessel.Pose,sim.Fishing);
+                    break;
+                case PortAction.Payroll:
+                    if(before!=TripStage.Settlement) return;
+                    int[] wages={order.A,order.B,order.C,order.D,order.E,order.F};
+                    Array.Resize(ref wages,company.Book.Last.Crew.Length);
+                    company.Pay(sender,rev,wages);break;
+                case PortAction.Retry:if(sender==1 && rev==company.Book.Revision) company.Retry();break;
+                default:return;
+            }
+            PortTransition(before);
+        }
+        public void ReadBoard(byte[] bytes)
+        {
+            var next=PortCodec.ReadReport(bytes);
+            if(board!=null && board.Revision>next.Revision) return;
+            if(board!=null && board.Stage==TripStage.Sailing && next.Stage==TripStage.Settlement) Chime();
+            if(board==null || board.Last?.Day!=next.Last?.Day || board.Stage!=next.Stage) ResetDesk();
+            board=next;
+            harbor.gameObject.SetActive(true);
+        }
+        void PublishBoard()
+        {
+            if(!publish || company==null || local==null) return;
+            var data=PortCodec.Report(company.Book);
+            ReadBoard(data);
+            local.ReportRpc(data);
+            publish=false;
+        }
+    }
+}

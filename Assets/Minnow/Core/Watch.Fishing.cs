@@ -7,6 +7,12 @@ namespace Minnow
     {
         public Fishery Fishing;
         int serial;
+        public void StartTrip(int seed)
+        {
+            Reset();
+            serial=0;
+            Fishing.TripSeed=seed;
+        }
         ref Rod Rail(int n)
         {
             switch(n)
@@ -19,6 +25,7 @@ namespace Minnow
         void ResetFishing()
         {
             for(int i=0;i<6;i++) {ref Rod r=ref Rail(i); r=new Rod{Revision=r.Revision+1};}
+            Fishing.TripSeed=0;
             Fishing.Port=Fishing.Starboard=Fishing.Outer=default;
             Fishing.Hold=new CatchHold{Revision=Fishing.Hold.Revision+1};
         }

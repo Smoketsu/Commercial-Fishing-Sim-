@@ -39,6 +39,7 @@ namespace Minnow.Editor
             boat.body.isKinematic=true;
             boat.transform.position=new Vector3(0,.8f,0);
             trial.view=BoatBuilder.Build(boat);
+            trial.harbor=BoatBuilder.BuildHarbor();
 
             var prefab=new GameObject("CrewPeer");
             prefab.AddComponent<NetworkObject>();
@@ -52,14 +53,14 @@ namespace Minnow.Editor
             trial.net.NetworkConfig=new NetworkConfig
             {
                 NetworkTransport=trial.transport,PlayerPrefab=asset,TickRate=50,
-                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=10
+                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=11
             };
             EditorUtility.SetDirty(trial.net);
             if (!EditorSceneManager.SaveScene(scene,ScenePath)) throw new InvalidOperationException("Scene save failed");
             EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)}
                 .Concat(EditorBuildSettings.scenes.Where(s=>s.path!=ScenePath)).ToArray();
             AssetDatabase.SaveAssets();
-            Debug.Log("Sea Trial ready. Press Play and select Host on LAN.");
+            Debug.Log("Sea Trial ready. Press Play and select Host company or Host practice.");
         }
         static void EnableWater(HDRenderPipelineAsset hd)
         {

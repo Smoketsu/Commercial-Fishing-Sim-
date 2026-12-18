@@ -82,7 +82,7 @@ namespace Minnow
             rod.Source=school;
             rod.Forgiving=Hold.FirstLanding==0;
             rod.Wary=school>=0 && (Group(school).Alarm>30 || Group(school).Loss>=128);
-            uint seed=unchecked((uint)(Hold.Clock*73+rail*37+rod.Revision*101+rod.Bait*61));
+            uint seed=unchecked((uint)(TripSeed+Hold.Clock*73+rail*37+rod.Revision*101+rod.Bait*61));
             seed^=seed>>7;
             rod.Style=rod.Wary ? Approach.Circle:(Approach)(seed%3);
             rod.Timer=(ushort)rod.WaitTicks(rail);

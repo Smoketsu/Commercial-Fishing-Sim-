@@ -22,6 +22,7 @@ namespace Minnow
             fps=Mathf.Lerp(fps,1/Mathf.Max(.001f,Time.unscaledDeltaTime),.075f);
             var k=Keyboard.current;var mouse=Mouse.current;
             if (k==null || local==null || !local.IsSpawned) return;
+            if(DeskInput()) return;
             if (k.escapeKey.wasPressedThisFrame || k.f1Key.wasPressedThisFrame)
             {
                 menu=!menu;
@@ -46,13 +47,18 @@ namespace Minnow
                 if (exterior) orbitHeight=Mathf.Clamp(orbitHeight-delta.y,10,69);
                 else pitch=Mathf.Clamp(pitch-delta.y,-83,83);
             }
+            if(board!=null && k.hKey.wasPressedThisFrame && Harbor.Safe(latest.Hull))
+            {
+                Request(PortAction.Bell);
+                return;
+            }
             if(!FishInput(self,k,mouse)) CrewInput(self,k,mouse);
             ReelSound();
-            if (k.f6Key.wasPressedThisFrame) local.UseRpc(ActionKey.Overboard);
-            if (k.f7Key.wasPressedThisFrame) local.UseRpc(ActionKey.Respawn);
+            if (board==null && k.f6Key.wasPressedThisFrame) local.UseRpc(ActionKey.Overboard);
+            if (board==null && k.f7Key.wasPressedThisFrame) local.UseRpc(ActionKey.Respawn);
             if (k.cKey.wasPressedThisFrame && latest.Pilot==Me) exterior=!exterior;
             if (k.spaceKey.wasPressedThisFrame && self.Mode==Mode.Deck && !self.Holding) jump=true;
-            if (!net.IsHost) return;
+            if (!net.IsHost || company!=null) return;
             if (k.digit1Key.wasPressedThisFrame) Preset(0);
             if (k.digit2Key.wasPressedThisFrame) Preset(1);
             if (k.digit3Key.wasPressedThisFrame) Preset(2);
@@ -65,7 +71,7 @@ namespace Minnow
         {
             var cmd=new Command{Seq=seq,Yaw=yaw,Pitch=pitch};
             var k=Keyboard.current;
-            if (k!=null && !menu)
+            if (k!=null && !menu && !AtPier)
             {
                 cmd.X=(k.dKey.isPressed ? 1:0)-(k.aKey.isPressed ? 1:0);
                 cmd.Z=(k.wKey.isPressed ? 1:0)-(k.sKey.isPressed ? 1:0);
@@ -115,27 +121,35 @@ namespace Minnow
         }
         void OnGUI()
         {
-            GUI.matrix=Matrix4x4.Scale(Vector3.one*Mathf.Clamp(Screen.height/850f,.65f,1.7f));
+            GUI.matrix=Matrix4x4.Scale(Vector3.one*Mathf.Min(Screen.width/1120f,Mathf.Clamp(Screen.height/850f,.65f,1.7f)));
             float width=Screen.width/GUI.matrix.m00, height=Screen.height/GUI.matrix.m11;
             if (local==null)
             {
-                GUILayout.BeginArea(new Rect(34,40,340,340),GUI.skin.box);
-                GUILayout.Label("<b> TIN MINNOW    /    FIRST FISH    0.6 </b>");
-                GUILayout.Space(10);GUILayout.Label("Host IPv4 address");
+                GUILayout.BeginArea(new Rect(34,40,360,508),GUI.skin.box);
+                GUILayout.Label("<b> TIN MINNOW    /    PAYDAY    0.7 </b>");
+                GUILayout.Space(8);
+                GUILayout.Label("Callsign    /    Use the same name to rejoin");
+                skipper=GUILayout.TextField(skipper,16);
+                GUILayout.Label("Host save slot    /    New name for a new company");
+                slotName=GUILayout.TextField(slotName,16);
+                GUILayout.Label("Host IPv4 address");
                 address=GUILayout.TextField(address,48);
                 GUILayout.Label("UDP port");port=GUILayout.TextField(port,5);
                 GUI.enabled=!running && !net.ShutdownInProgress;
                 allowPranks=GUILayout.Toggle(allowPranks,"Allow crew pranks when hosting");
-                if (GUILayout.Button("Host on LAN",GUILayout.Height(34))) Connect(true);
+                if (GUILayout.Button("Host company    /    Start or resume",GUILayout.Height(34))) Connect(true,true);
                 if (GUILayout.Button("Join crew",GUILayout.Height(34))) Connect(false);
+                if (GUILayout.Button("Host practice    /    No saves",GUILayout.Height(30))) HostTrial();
                 GUI.enabled=true;
                 if (running && GUILayout.Button("Cancel")) net.Shutdown();
                 GUILayout.Label(status);
                 GUILayout.EndArea();return;
             }
+            if(AtPier) {Desk(width,height);return;}
             Sailor self=latest.Get(Me);
             if (self.Id==0) return;
             var h=latest.Hull;
+            ReturnHud(width,height,h,self);
             var angles=h.Rotation.U().eulerAngles;
             float list=Mathf.DeltaAngle(0,angles.z);
             float knots=Vector3.Dot(h.Velocity.U(),h.Rotation.U()*Vector3.forward)*1.94384f;
@@ -161,7 +175,7 @@ namespace Minnow
             if (stats)
             {
                 ulong rtt=net.IsServer ? 0 : transport.GetCurrentRtt(NetworkManager.ServerClientId);
-                GUI.Box(new Rect(16,73,395,134),
+                GUI.Box(new Rect(16,board==null ? 73:151,395,134),
                     $"{(net.IsHost ? "HOST" : "GUEST")}    {fps:F0} fps    RTT {rtt} ms    Tick {latest.Tick}\n"+
                     $"Ack {self.Ack} / {sequence}     Correction {correction:F3} m    Max {peak:F2}\n"+
                     $"Pitch {Mathf.DeltaAngle(0,angles.x):F1}°    Lift {latest.Support/1000:F1} kN    Sea {latest.Sea+1}\n"+
@@ -183,9 +197,9 @@ namespace Minnow
             sensitivity=Slider("Mouse sensitivity",sensitivity,.025f,.45f);
             roll=Slider("Hull tilt influence",roll,0,1);
             view.heightTrial=GUILayout.Toolbar(view.heightTrial,new[]{"Short","Average","Tall"});
-            if (GUILayout.Button("Go overboard    F6")) local.UseRpc(ActionKey.Overboard);
-            if (GUILayout.Button("Respawn aboard    F7")) local.UseRpc(ActionKey.Respawn);
-            if (net.IsHost)
+            if (board==null && GUILayout.Button("Go overboard    F6")) local.UseRpc(ActionKey.Overboard);
+            if (board==null && GUILayout.Button("Respawn aboard    F7")) local.UseRpc(ActionKey.Respawn);
+            if (net.IsHost && company==null)
             {
                 if (net.ConnectedClientsIds.Count==1)
                     GUILayout.Label("Solo    F10  Practice mate    F11  Catch drill");

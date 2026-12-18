@@ -62,6 +62,10 @@ namespace Minnow
         public ulong Carrier;
         public int Revision,Clock,Packed,StoredCents,FrozenCents,FirstLanding;
         int a,b,c,d;
+        public int Escaped;
+        // Six exact amounts in half-dollar units (the smallest grade step).
+        ulong batches;
+        public int BatchCents(int i)=>i>=0 && i<Slots ? (int)((batches>>(8*i))&255)*50:0;
         public byte Count,Slots;
         public Pack Stage;
         public int InSlot(int i)=>(Packed>>(3*i))&7;
@@ -81,6 +85,7 @@ namespace Minnow
         }
         internal void Latch()
         {
+            batches|=(ulong)(FrozenCents/50)<<(8*Slots);
             StoredCents+=FrozenCents;
             Packed|=Count<<(3*Slots);
             Slots++;Count=0;FrozenCents=0;Stage=Pack.Filling;Carrier=0;Revision++;
@@ -93,6 +98,7 @@ namespace Minnow
         public Rod A,B,C,D,E,F;
         public CatchHold Hold;
         public Shoal Port,Starboard,Outer;
+        public int TripSeed;
         public Rod At(int n)=>n switch {0=>A,1=>B,2=>C,3=>D,4=>E,5=>F,_=>default};
         public int Owned(ulong id)
         {

@@ -48,13 +48,18 @@ namespace Minnow
             if (Line.User==id) Line=default;
             if (Box.Owner==id) Box.Release(lastHull,V.Zero);
         }
-        public void Leave(ulong id)
+        public Sailor ReleaseSeat(ulong id)
         {
             int i=Find(id);
-            if (i<0 || id==0) return;
+            if(i<0 || id==0) return default;
             Release(id);
+            var s=Crew[i];
+            if(s.Mode==Mode.Helm) s.Board(Deck.Pilot);
+            if(s.Mode==Mode.Towed) s.Mode=Mode.Swim;
             Crew[i]=default;
+            return s;
         }
+        public void Leave(ulong id)=>ReleaseSeat(id);
         public void Reset()
         {
             ResetFishing();
