@@ -16,15 +16,76 @@ namespace Minnow
             return p;
         }
 
+        static void ReturnToBuyer(Payday p)
+        {
+            p.Observe(Dock(9));
+            Check(p.SetLines(1,p.Book.Generation,p.Book.Lines,Dock(),true),"Tie on return");
+        }
+
+        static void BellSafety()
+        {
+            var p=Staff(3);
+            p.Depart(1,p.Book.Revision);
+            var t=new Trip();t.Land();
+            int trip=p.Book.Generation;
+            p.Observe(Dock());
+            Check(!p.SetLines(2,trip,0,Dock(),true) && !p.Bell(2,trip,0,Dock(),default),"Sale at spawn");
+            p.Observe(Dock(-9));
+            Check(!p.SetLines(2,trip,1,Dock(9),true) && !p.SetLines(1,trip,1,Dock(0,1.1f),true)
+                && !p.Bell(2,trip,1,Dock(),default),"Outside, speeding or untied");
+            ReturnToBuyer(p);
+            int stamp=p.Book.Lines;
+            Check(p.SetLines(2,trip,stamp,Dock(),false),"Cast off");
+            ReturnToBuyer(p);
+            Check(!p.Bell(2,trip,stamp,Dock(),default),"Previous tie");
+            p.Observe(Dock(8.1f));
+            Check(!p.Book.Tied,"Breakaway");
+            ReturnToBuyer(p);
+            var sent=PortCodec.ReadReport(PortCodec.Report(p.Book));
+            while(p.Left>1) p.Tick(t.w.Fishing);
+            p.Leave(3);
+            Check(sent.Tied && !p.Bell(3,trip,sent.Lines,Dock(),default) &&
+                p.Bell(2,trip,sent.Lines,Dock(),t.w.Fishing) && p.Book.Banked==25,"Last tick with disconnect");
+            Check(p.Pay(1,p.Book.Revision,new int[3]) && p.Depart(1,p.Book.Revision),"Next day");
+            ReturnToBuyer(p);
+            Check(!p.Bell(1,trip,p.Book.Lines,Dock(),default),"Old trip");
+        }
+
+        static void ReplayRelief()
+        {
+            var p=Staff(2);
+            p.Depart(1,p.Book.Revision);ReturnToBuyer(p);
+            Check(p.Bell(2,p.Book.Generation,p.Book.Lines,Dock(),default) &&
+                p.Pay(1,p.Book.Revision,new[]{0,35}),"Original wage");
+            p.Choose(1,p.Book.Revision,true,1);
+            p.Depart(2,p.Book.Revision);
+            var b=p.Book;
+            var host=b.Members[0].Profile;
+            var guest=b.Members[1].Profile;
+            int seed=b.Last.Seed;
+            foreach(var m in b.Members) m.Peer=0;
+            var r=new Payday(b,_=>{},998);
+            Check(r.Join(host,"Captain",1)==0 && r.Choose(1,b.Revision,true,0) &&
+                !r.Depart(1,b.Revision),"No solo replay");
+            Check(r.Join(Guid.NewGuid(),"Relief",3)==2 && r.Depart(1,b.Revision),"Replacement crew");
+            Check(r.Book.Last.Day==2 && r.Book.Last.Seed==seed && r.Book.Last.Opening==165 &&
+                r.Book.Target==840 && !r.Admits(guest) && r.Book.Last.Crew[1]==2,"Same contract");
+            ReturnToBuyer(r);
+            Check(r.Bell(3,r.Book.Generation,r.Book.Lines,Dock(),default) &&
+                r.Pay(1,r.Book.Revision,new[]{0,5}) && r.Join(guest,"Original",4)==1 &&
+                r.Book.Members[1].Wallet==35 && r.Book.Members[2].Wallet==5,"Separate wallets");
+        }
+
         static void BuyerTrip()
         {
             var p=Staff(2);
             Check(p.Depart(1,p.Book.Revision),"Sign");
             var t=new Trip();t.Land();
-            int stamp=p.Book.Revision;
-            Check(!p.Bell(1,stamp,Dock(8.01f),t.w.Fishing) &&
-                !p.Bell(1,stamp,Dock(0,-1.2f),t.w.Fishing) && !p.Bell(3,stamp,Dock(),t.w.Fishing),"Unsafe sale");
-            Check(p.Bell(2,stamp,Dock(-8,.93f),t.w.Fishing) && !p.Bell(1,stamp,Dock(),t.w.Fishing),"Bell race");
+            ReturnToBuyer(p);
+            int stamp=p.Book.Generation;
+            Check(!p.Bell(1,stamp,p.Book.Lines,Dock(8.01f),t.w.Fishing) &&
+                !p.Bell(1,stamp,p.Book.Lines,Dock(0,-1.2f),t.w.Fishing) && !p.Bell(3,stamp,p.Book.Lines,Dock(),t.w.Fishing),"Unsafe sale");
+            Check(p.Bell(2,stamp,p.Book.Lines,Dock(-8,.93f),t.w.Fishing) && !p.Bell(1,stamp,p.Book.Lines,Dock(),t.w.Fishing),"Bell race");
             var b=p.Book;
             Check(b.Cash==225 && b.Banked==25 && b.Owed==815 && b.Last.LooseCount==1,"Whole fish sale");
             Check(!p.Pay(2,b.Revision,new[]{0,0}) && !p.Pay(1,b.Revision,new[]{-1,1})
@@ -45,10 +106,11 @@ namespace Minnow
             Check(p.Left==1 && p.Tick(t.w.Fishing) && !p.Tick(t.w.Fishing),"Tow once");
             var b=p.Book;
             Check(b.Last.Late && b.Last.LooseCents==2500 && b.Cash==213 && b.Banked==0 &&
-                !p.Bell(1,b.Revision,Dock(),t.w.Fishing),"Late quota credit");
+                !p.Bell(1,b.Generation,b.Lines,Dock(),t.w.Fishing),"Late quota credit");
             Check(p.Pay(1,b.Revision,new[]{0,0}) && p.Depart(1,p.Book.Revision),"Day two");
+            ReturnToBuyer(p);
             for(int k=1;k<Harbor.DayTicks;k++) p.Tick(default);
-            Check(p.Bell(1,p.Book.Revision,Dock(),t.w.Fishing) && p.Book.Banked==50 && !p.Book.Last.Late,"Last tick");
+            Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),t.w.Fishing) && p.Book.Banked==50 && !p.Book.Last.Late,"Last tick");
         }
 
         static void CaptainRelief()
@@ -62,7 +124,8 @@ namespace Minnow
             Check(p.Book.Captain==2 && p.Join(Guid.NewGuid(),"New",5)<0 && p.Join(key,"Back",7)==1 &&
                 p.Join(key,"Clone",8)<0 && p.Book.Captain==2,"Mate or duplicate seat");
             p.Leave(3);p.Leave(7);
-            Check(p.Book.Captain==0 && p.Bell(1,p.Book.Revision,Dock(),default) &&
+            ReturnToBuyer(p);
+            Check(p.Book.Captain==0 && p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),default) &&
                 p.Pay(1,p.Book.Revision,new[]{0,100,0}) && !p.Depart(1,p.Book.Revision),"Lone return");
             Check(p.Join(key,"Return",9)==1 && p.Book.Members[1].Wallet==100 && p.Depart(1,p.Book.Revision)
                 && p.Book.Target==1020,"Locked quota or wallet");
@@ -75,8 +138,9 @@ namespace Minnow
             bool blocked=false;
             var p=Staff(2,_=>{if(blocked) throw new IOException("Disk full");});
             p.Depart(1,p.Book.Revision);
+            ReturnToBuyer(p);
             blocked=true;
-            Check(!p.Bell(1,p.Book.Revision,Dock(),default) && p.Frozen && !p.Tick(default),"Freeze sale");
+            Check(!p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),default) && p.Frozen && !p.Tick(default),"Freeze sale");
             p.Leave(2);
             blocked=false;
             Check(p.Retry() && !p.Retry() && p.Book.Online==1,"Sale retry");

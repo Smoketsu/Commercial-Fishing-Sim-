@@ -108,7 +108,7 @@ namespace Minnow
             if(IsServer && info.Receive.SenderClientId==OwnerClientId)
                 SeaTrial.Active.RequestReport(Key);
         }
-        // The itemized ledger changes only on pier decisions and roster events.
+        // The itemized ledger changes on pier decisions, mooring changes and roster events.
         [Rpc(SendTo.NotServer,RequireOwnership=true)]
         public void ReportRpc(byte[] report,RpcParams info=default)
         {

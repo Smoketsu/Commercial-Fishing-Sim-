@@ -37,6 +37,7 @@ namespace Minnow
                 w.Write(d.Ticks);w.Write(d.LooseCount);w.Write(d.LooseCents);w.Write(d.Escaped);w.Write(d.Packed);w.Write(d.Uncollected);w.Write(d.Late);
                 Numbers(d.Crew);Numbers(d.Wages);Numbers(d.Boxes);
             }
+            if(format==Format.Public) w.Write(book.Lines);
             w.Flush();
             return stream.ToArray();
         }
@@ -83,6 +84,7 @@ namespace Minnow
                     d.LooseCount>=0 && d.LooseCount<=4 && d.LooseCents>=0 && d.LooseCents<=10000 && d.Closing>=0);
                 b.Days.Add(d);
             }
+            if(format==Format.Public) b.Lines=r.ReadInt32();
             Check(stream.Position==stream.Length);
             return b;
         }

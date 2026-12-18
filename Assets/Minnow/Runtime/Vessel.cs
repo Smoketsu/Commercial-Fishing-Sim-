@@ -39,6 +39,14 @@ namespace Minnow
             body.inertiaTensor=new Vector3(10.7f,11.9f,2.5f)*body.mass;
         }
 
+        // Horizontal spring and damping only. Leave buoyancy, pitch and roll live.
+        public void HoldLines(V anchor)
+        {
+            var correction=(anchor-Fishery.Flat(body.position.N()))*3f-Fishery.Flat(body.linearVelocity.N())*4f;
+            body.AddForce(correction.U()*body.mass);
+            body.AddTorque(-Vector3.up*body.angularVelocity.y*body.mass*28);
+        }
+
         public void Drive(Watch watch,ISea sea)
         {
             if (watch.Cargo!=lastSlot) Configure(watch.Cargo);

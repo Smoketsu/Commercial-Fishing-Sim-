@@ -7,7 +7,7 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     public enum TripStage : byte { Pier, Sailing, Replay, Settlement, Paid, Cleared, Failed }
-    public enum PortAction : byte { Captain, Mate, Depart, Bell, Payroll, Retry }
+    public enum PortAction : byte { Captain, Mate, Depart, Bell, Payroll, Retry, Tie, CastOff }
 
     public static class Harbor
     {
@@ -54,6 +54,10 @@ namespace Minnow
     public sealed class Company
     {
         public TripStage Stage;
+        // Only on the live board. 0 outbound, odd returning, positive even tied.
+        // Incrementing prevents a delayed sale from a previous tie-up on this trip.
+        public int Lines;
+        public bool Tied=>Lines>0 && Lines%2==0;
         public int Captain=-1,Mate=-1,Target,Revision,Generation;
         public readonly List<Account> Members=new List<Account>();
         public readonly List<Receipt> Days=new List<Receipt>();
@@ -62,7 +66,7 @@ namespace Minnow
         public int Banked=>Days.Sum(d=>d.Credit);
         public int Owed=>Math.Max(0,Target-Banked);
         public bool Finished=>Stage==TripStage.Cleared || Stage==TripStage.Failed;
-        public bool Planning=>Stage==TripStage.Pier || Stage==TripStage.Paid;
+        public bool Planning=>Stage==TripStage.Pier || Stage==TripStage.Paid || Stage==TripStage.Replay;
         public int Online=>Members.Count(m=>m.Peer!=0);
         public int Seat(ulong peer)=>peer==0 ? -1:Members.FindIndex(m=>m.Peer==peer);
         public bool Connected(int seat)=>seat>=0 && seat<Members.Count && Members[seat].Peer!=0;
@@ -92,7 +96,7 @@ namespace Minnow
             if(profile==Guid.Empty || Frozen || Book.Online>=6) return false;
             int i=Book.Members.FindIndex(m=>m.Profile==profile);
             if(Book.Connected(i)) return false;
-            if(Book.Stage==TripStage.Sailing || Book.Stage==TripStage.Replay)
+            if(Book.Stage==TripStage.Sailing)
                 return Array.IndexOf(Book.Last.Crew,i)>=0;
             return i>=0 || (!Book.Finished && Book.Members.Count<18);
         }
@@ -145,22 +149,44 @@ namespace Minnow
             Book.Captain>=0 && Book.Seat(actor)==Book.Captain;
         public bool Depart(ulong actor,int revision)
         {
-            if(!Captain(actor,revision) || Book.Online<2 || (!Book.Planning && Book.Stage!=TripStage.Replay)) return false;
+            if(!Captain(actor,revision) || Book.Online<2 || !Book.Planning) return false;
             var next=PortCodec.Copy(Book);
-            if(Book.Planning)
+            var crew=Enumerable.Range(0,next.Members.Count).Where(next.Connected).ToArray();
+            if(Book.Stage==TripStage.Replay)
+            {
+                // Replace only the unsigned manifest. Prior wages belong to the original identities.
+                next.Last.Crew=crew;
+                if(!next.Connected(next.Mate)) next.Mate=-1;
+            }
+            else
             {
                 if(next.Days.Count==0) next.Target=Harbor.Target(next.Online);
-                var crew=Enumerable.Range(0,next.Members.Count).Where(next.Connected).ToArray();
                 next.Days.Add(new Receipt{Day=next.Days.Count+1,Seed=unchecked(seed+7919*next.Days.Count),Opening=next.Cash,Crew=crew});
             }
             next.Stage=TripStage.Sailing;
             return Commit(next);
         }
 
-        public bool Bell(ulong actor,int revision,Frame pose,Fishery state)
+        public V TiePoint {get;private set;}
+        public void Observe(Frame pose)
         {
-            if(Frozen || revision!=Book.Revision || Book.Stage!=TripStage.Sailing || Book.Seat(actor)<0 ||
-                Left<=0 || !Harbor.Safe(pose)) return false;
+            if(Frozen || Book.Stage!=TripStage.Sailing) return;
+            if((Book.Lines==0 && !Harbor.Inside(pose)) || (Book.Tied && !Harbor.Safe(pose)))
+                ChangeLines();
+        }
+        void ChangeLines() {Book.Lines++;Book.Revision++;}
+        bool Live(ulong actor,int trip,int lines)=>!Frozen && Book.Stage==TripStage.Sailing &&
+            Left>0 && trip==Book.Generation && lines==Book.Lines && Book.Seat(actor)>=0;
+        public bool SetLines(ulong actor,int trip,int lines,Frame pose,bool tie)
+        {
+            if(!Live(actor,trip,lines) || lines==0 || tie==Book.Tied || (tie && !Harbor.Safe(pose))) return false;
+            if(tie) TiePoint=Fishery.Flat(pose.Origin);
+            ChangeLines();
+            return true;
+        }
+        public bool Bell(ulong actor,int trip,int lines,Frame pose,Fishery state)
+        {
+            if(!Live(actor,trip,lines) || !Book.Tied || !Harbor.Safe(pose)) return false;
             return Settle(state,false);
         }
         public bool Tick(Fishery state)

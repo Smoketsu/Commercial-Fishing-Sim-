@@ -6,7 +6,23 @@ namespace Minnow
         public FishView fish;
         public Transform hull,load,ring,wheel,line,tote;
         public Transform lever,hatch,iceLid,speedNeedle,rudderNeedle,engineNeedle;
-        public Transform[] sailors;
+        public Transform[] sailors,warps;
+        public void Mooring(bool tied)
+        {
+            for(int i=0;i<2;i++)
+            {
+                Transform rope=warps[i];
+                rope.gameObject.SetActive(tied);
+                if(!tied) continue;
+                int end=i==0 ? -1:1;
+                var post=Harbor.Berth.U()+new Vector3(-11.77f,1,end*14);
+                // Use the nearest corner for each post, including stern-first arrivals.
+                var local=hull.InverseTransformPoint(post);
+                var cleat=hull.TransformPoint(new Vector3(Mathf.Sign(local.x)*2,.72f,Mathf.Sign(local.z)*4.4f));
+                rope.SetPositionAndRotation((cleat+post)*.5f,Quaternion.LookRotation(post-cleat));
+                rope.localScale=new Vector3(.045f,.045f,Vector3.Distance(post,cleat));
+            }
+        }
         [System.NonSerialized] public int heightTrial=1;
         float opening,lid;
         void Fittings(Snapshot state,bool reset)
@@ -122,6 +138,7 @@ namespace Minnow
             if (tote) tote.SetPositionAndRotation(hull.TransformPoint(Tote.Home.U()),hull.rotation);
             foreach (var t in sailors) t.gameObject.SetActive(false);
             load.gameObject.SetActive(false);
+            Mooring(false);
             line.gameObject.SetActive(false);
             ring.SetPositionAndRotation(hull.TransformPoint(Deck.Rack.U()),Quaternion.identity);
         }

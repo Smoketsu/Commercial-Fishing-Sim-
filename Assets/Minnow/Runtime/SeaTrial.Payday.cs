@@ -10,7 +10,7 @@ namespace Minnow
     public struct PortOrder : INetworkSerializeByMemcpy
     {
         public PortAction Action;
-        public int Revision,Seat,A,B,C,D,E,F;
+        public int Revision,Trip,Lines,Seat,A,B,C,D,E,F;
     }
 
     public sealed partial class SeaTrial
@@ -150,10 +150,15 @@ namespace Minnow
                 case PortAction.Captain:case PortAction.Mate:
                     company.Choose(sender,rev,order.Action==PortAction.Captain,order.Seat);break;
                 case PortAction.Depart:company.Depart(sender,rev);break;
-                case PortAction.Bell:
+                case PortAction.Tie:case PortAction.CastOff:case PortAction.Bell:
                     int i=sim.Find(sender);
                     if(i>=0 && (sim.Crew[i].Mode==Mode.Helm || sim.Crew[i].Mode==Mode.Deck))
-                        company.Bell(sender,rev,vessel.Pose,sim.Fishing);
+                    {
+                        if(order.Action==PortAction.Bell)
+                            company.Bell(sender,order.Trip,order.Lines,vessel.Pose,sim.Fishing);
+                        else if(company.SetLines(sender,order.Trip,order.Lines,vessel.Pose,order.Action==PortAction.Tie))
+                            sim.Throttle=sim.Rudder=0;
+                    }
                     break;
                 case PortAction.Payroll:
                     if(before!=TripStage.Settlement) return;
@@ -170,6 +175,7 @@ namespace Minnow
             var next=PortCodec.ReadReport(bytes);
             if(board!=null && board.Revision>next.Revision) return;
             if(board!=null && board.Stage==TripStage.Sailing && next.Stage==TripStage.Settlement) Chime();
+            if(board!=null && board.Lines!=next.Lines) saleHeld=0;
             if(board==null || board.Last?.Day!=next.Last?.Day || board.Stage!=next.Stage) ResetDesk();
             board=next;
             harbor.gameObject.SetActive(true);

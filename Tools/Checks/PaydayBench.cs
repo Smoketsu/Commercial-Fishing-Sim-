@@ -8,6 +8,11 @@ static class PaydayBench
 {
     static readonly Frame dock=new Frame(Harbor.Berth,Quaternion.Identity,Vector3.Zero,Vector3.Zero,Vector3.Zero);
     static void Require(bool ok,string test) {if(!ok) throw new Exception(test);}
+    static void Return(Payday p)
+    {
+        p.Observe(new Frame(Vector3.Zero,Quaternion.Identity,Vector3.Zero,Vector3.Zero,Vector3.Zero));
+        Require(p.SetLines(1,p.Book.Generation,p.Book.Lines,dock,true),"Tie");
+    }
     static Fishery Catch(int count,int age=0)
     {
         var state=new Fishery();
@@ -43,6 +48,7 @@ static class PaydayBench
             for(int i=0;i<crew;i++) p.Join(Guid.NewGuid(),"Crew "+i,(ulong)i+1);
             p.Choose(1,p.Book.Revision,true,1);
             p.Depart(2,p.Book.Revision);
+            Return(p);
             var cargo=Catch(4);
             var wire=PortCodec.Report(p.Book);
             int remaining=run%2==0 ? 2:6;
@@ -54,7 +60,7 @@ static class PaydayBench
             {
                 if(ms>0 && ms%20==0) p.Tick(cargo);
                 for(int i=0;i<crew;i++) if(ms==bell[i] || ms==bell[i]+100)
-                    p.Bell((ulong)i+1,PortCodec.ReadReport(wire).Revision,dock,cargo);
+                    p.Bell((ulong)i+1,PortCodec.ReadReport(wire).Generation,PortCodec.ReadReport(wire).Lines,dock,cargo);
             }
             bool late=first>=remaining*20;
             if(late) tows++;else onTime++;
@@ -102,12 +108,14 @@ static class PaydayBench
                     p=Load();
                     Require(p.Book.Stage==TripStage.Replay && p.Book.Last.Day==day &&
                         p.Depart(1,p.Book.Revision) && p.Book.Last.Seed==seed && p.Left==63000,"Replay only unfinished trip");
-                    Require(!old.Bell(1,old.Book.Revision,dock,default) && old.Frozen,"Stale writer");
+                    Return(old);
+                    Require(!old.Bell(1,old.Book.Generation,old.Book.Lines,dock,default) && old.Frozen,"Stale writer");
                     int fish=success ? size==4 ? 14+2*day:24:1;
                     if(success)
                     {
-                        int stamp=p.Book.Revision;
-                        Require(p.Bell(2,stamp,dock,Catch(fish)) && p.Book.Last.InBox(0)==4 && !p.Bell(1,stamp,dock,Catch(fish)),"Duplicate bell");
+                        Return(p);
+                        int stamp=p.Book.Generation;
+                        Require(p.Bell(2,stamp,p.Book.Lines,dock,Catch(fish)) && p.Book.Last.InBox(0)==4 && !p.Bell(1,stamp,p.Book.Lines,dock,Catch(fish)),"Duplicate bell");
                         bank+=fish*25;cash+=fish*25;
                     }
                     else
@@ -118,7 +126,7 @@ static class PaydayBench
                     }
                     p=Load();
                     Require(p.Book.Stage==TripStage.Settlement && p.Book.Banked==bank && p.Book.Cash==cash &&
-                        !p.Depart(1,p.Book.Revision) && !p.Bell(2,p.Book.Revision,dock,Catch(24)),"Reload before pay");
+                        !p.Depart(1,p.Book.Revision) && !p.Bell(2,p.Book.Generation,p.Book.Lines,dock,Catch(24)),"Reload before pay");
                     int[] wages=day==3 && size==4 && success ? new[]{50,0,125,75}:new int[size];
                     int rev=p.Book.Revision;
                     Require(p.Pay(1,rev,wages) && !p.Pay(1,rev,wages),"Pay once");
