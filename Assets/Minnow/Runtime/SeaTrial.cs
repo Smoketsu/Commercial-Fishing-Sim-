@@ -35,7 +35,7 @@ namespace Minnow
             Active=this;
             Application.runInBackground=true;
             Time.fixedDeltaTime=Motor.Dt;
-            net.NetworkConfig.ProtocolVersion=6;
+            net.NetworkConfig.ProtocolVersion=7;
             net.NetworkConfig.ConnectionApproval=true;
             net.ConnectionApprovalCallback=Approve;
             net.OnClientDisconnectCallback+=Disconnected;
@@ -47,6 +47,8 @@ namespace Minnow
         void OnDestroy()
         {
             if (Active==this) Active=null;
+
+            if(click) Destroy(click);
             if (net!=null) net.OnClientDisconnectCallback-=Disconnected;
             Unlock();
         }
@@ -113,6 +115,10 @@ namespace Minnow
         {
             if (net.IsServer) sim.HandleTote(id,action,revision,vessel.Pose);
         }
+        public void HandleFish(ulong id,FishAction action,int rail,int revision)
+        {
+            if(net.IsServer) sim.FishRequest(id,action,rail,revision,vessel.Pose);
+        }
         void ResetTrial()
         {
             if (!net.IsHost) return;
@@ -142,7 +148,7 @@ namespace Minnow
                 Gain=ocean.Gain,Weather=ocean.Weather,OceanTime=ocean.water.simulationTime,
                 Pilot=sim.Pilot,Pranks=(byte)(sim.Pranks ? 1:0),Throttle=sim.Throttle,Rudder=sim.Rudder,Cargo=sim.Cargo,
                 Hatch=(byte)(sim.HatchOpen ? 1:0),Ice=(byte)(sim.IceOpen ? 1:0),
-                Support=vessel.Support,Lamp=(byte)(sim.Lamp ? 1:0),Line=sim.Line,Box=sim.Box,
+                Support=vessel.Support,Lamp=(byte)(sim.Lamp ? 1:0),Line=sim.Line,Box=sim.Box,Fishing=sim.Fishing,
                 A=c[0],B=c[1],C=c[2],D=c[3],E=c[4],F=c[5]};
             Accept(snap);
             if (tick%2==0) local.WorldRpc(snap);
@@ -151,7 +157,7 @@ namespace Minnow
         void Predict(Command cmd)
         {
             Frame next=predictionHull.Advance(Motor.Dt);
-            Motor.Step(ref predicted,cmd,predictionHull,next,ocean,latest.Cargo,latest.Box.Owner==predicted.Id);
+            Motor.Step(ref predicted,cmd,predictionHull,next,ocean,latest.Cargo,latest.Box.Owner==predicted.Id || latest.Fishing.Hold.Carrier==predicted.Id);
             predictionHull=next;
         }
         public void Accept(Snapshot snap)
@@ -189,6 +195,7 @@ namespace Minnow
             if (local==null || latest.Tick==0)
             {
                 view.Idle();
+                view.fish.Hide();
                 eyes.transform.position=new Vector3(8,5,-12);
                 eyes.transform.LookAt(new Vector3(0,1.4f,0));
                 return;
@@ -206,6 +213,7 @@ namespace Minnow
                 self.Pos=display.Hull.World(predictionHull.Local(self.Pos));
             CameraPose(self,display.Hull);
             view.Show(display,Me,exterior,self);
+            view.fish.Draw(display,self,view.hull,ocean);
         }
     }
 }

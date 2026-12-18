@@ -45,7 +45,8 @@ namespace Minnow
                 if (exterior) orbitHeight=Mathf.Clamp(orbitHeight-delta.y,10,69);
                 else pitch=Mathf.Clamp(pitch-delta.y,-83,83);
             }
-            CrewInput(self,k,mouse);
+            if(!FishInput(self,k,mouse)) CrewInput(self,k,mouse);
+            ReelSound();
             if (k.f6Key.wasPressedThisFrame) local.UseRpc(ActionKey.Overboard);
             if (k.f7Key.wasPressedThisFrame) local.UseRpc(ActionKey.Respawn);
             if (k.cKey.wasPressedThisFrame && latest.Pilot==Me) exterior=!exterior;
@@ -70,6 +71,7 @@ namespace Minnow
                 if (k.leftShiftKey.isPressed) cmd.Keys|=Buttons.Sprint;
                 if (k.leftCtrlKey.isPressed) cmd.Keys|=Buttons.Duck;
                 if (k.qKey.isPressed) cmd.Keys|=Buttons.Brace;
+                if (Mouse.current!=null && Mouse.current.rightButton.isPressed) cmd.Keys|=Buttons.Ease;
                 if (jump) cmd.Keys|=Buttons.Jump;
                 if (activeGesture!=0 && k.eKey.isPressed) cmd.Keys|=Buttons.Grip;
                 if (activeGesture==0 && latest.Box.Owner!=Me && Mouse.current!=null && Mouse.current.leftButton.isPressed) cmd.Keys|=Buttons.Reel;
@@ -117,7 +119,7 @@ namespace Minnow
             if (local==null)
             {
                 GUILayout.BeginArea(new Rect(34,40,340,340),GUI.skin.box);
-                GUILayout.Label("<b> TIN MINNOW    /    VESSEL TRIAL    0.5 </b>");
+                GUILayout.Label("<b> TIN MINNOW    /    FIRST FISH    0.6 </b>");
                 GUILayout.Space(10);GUILayout.Label("Host IPv4 address");
                 address=GUILayout.TextField(address,48);
                 GUILayout.Label("UDP port");port=GUILayout.TextField(port,5);
@@ -149,7 +151,7 @@ namespace Minnow
             else if (latest.Box.CanTake(self,latest.Cargo,latest.Line))
                 prompt=Deck.Nearby(self.Pos,self.Mode,latest.Cargo)==Fixture.None
                     ? "E  Take cargo tote" : prompt+"     F  Take tote";
-            prompt=CrewPrompt(self,prompt);
+            prompt=FishingPrompt(self,width,height,CrewPrompt(self,prompt));
             GUI.Box(new Rect(width/2-325,height-71,650,48),prompt+"\nF1  Trial controls     F3  Diagnostics     Q  Brace");
             GUI.Label(new Rect(width/2-4,height/2-10,18,22),"+");
             string rules=latest.Pranks==0 ? "Rescues only" : "Crew pranks on";

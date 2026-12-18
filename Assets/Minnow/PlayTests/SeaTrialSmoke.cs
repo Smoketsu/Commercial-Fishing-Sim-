@@ -18,6 +18,16 @@ namespace Minnow
             var trial=SeaTrial.Active;
             Assert.That(trial,Is.Not.Null);
             var v=trial.view;
+            Assert.That(v.fish,Is.Not.Null,"Regenerate Sea Trial for First Fish.");
+            Assert.That(v.fish.rods.Length,Is.EqualTo(6));
+            foreach(var rod in v.fish.rods)
+            {
+                Assert.That(rod.grip,Is.Not.Null);
+                Assert.That(rod.blank.Length,Is.EqualTo(5));
+                Assert.That(rod.bob,Is.Not.Null);
+                Assert.That(rod.fish,Is.Not.Null);
+            }
+            Assert.That(v.fish.GetComponentsInChildren<Collider>(true),Is.Empty);
             foreach(var fitting in new[]{v.tote,v.ring,v.hatch,v.iceLid,v.wheel,v.lever,
                 v.speedNeedle,v.rudderNeedle,v.engineNeedle})
             {
@@ -68,11 +78,15 @@ namespace Minnow
             Assert.That(v.hull.GetComponentsInChildren<Collider>(true),Is.Empty,
                 "The presentation hull must not push crew or affect buoyancy.");
             Assert.That(trial.vessel.GetComponents<BoxCollider>().Length,Is.EqualTo(1+Deck.Blocks.Length));
-            Assert.That((int)trial.net.NetworkConfig.ProtocolVersion,Is.EqualTo(6));
+            Assert.That((int)trial.net.NetworkConfig.ProtocolVersion,Is.EqualTo(7));
             trial.HostTrial();
             yield return new WaitForSecondsRealtime(4);
             Assert.That(trial.net.IsHost,Is.True);
             Assert.That(trial.Latest.A.Id,Is.EqualTo(1UL));
+            Assert.That(trial.Latest.Fishing.Hold.Clock,Is.Positive);
+            Assert.That(v.fish.gameObject.activeInHierarchy,Is.True);
+            Assert.That(v.fish.schools[0].gameObject.activeInHierarchy,Is.True);
+            Assert.That(v.fish.schools[2].gameObject.activeInHierarchy,Is.False);
             Assert.That(trial.Latest.A.Mode,Is.EqualTo(Mode.Deck));
             Assert.That(trial.Latest.Box.Mode,Is.EqualTo(ToteMode.Deck));
             Assert.That(trial.Latest.Box.Owner,Is.EqualTo(0UL));

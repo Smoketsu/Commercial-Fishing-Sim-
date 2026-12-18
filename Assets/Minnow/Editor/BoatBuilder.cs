@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEditor;
 namespace Minnow.Editor
 {
-    static class BoatBuilder
+    static partial class BoatBuilder
     {
         const string Trim="183749",
             Safety="FF6D20",White="E8E7CF",Black="13222B",Yellow="FFBC32";
@@ -49,6 +49,7 @@ namespace Minnow.Editor
             var v=root.gameObject.AddComponent<ShipView>();
             var h=v.hull=Root(root,"Tin Minnow",new Vector3(0,.8f,0));
             HullBake.Build(v);
+            v.fish=BuildInlet(root);
             Solid(vessel.transform,new Vector3(0,-.76f,0),new Vector3(4.6f,1.52f,11));
             foreach(var block in Deck.Blocks) Solid(vessel.transform,block.Centre.U(),block.Size.U());
             var cabin=Root(h,"Bridge light",new Vector3(0,2.22f,2.68f)).gameObject.AddComponent<Light>();
