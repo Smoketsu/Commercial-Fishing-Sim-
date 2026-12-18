@@ -20,3 +20,6 @@ FightBench.Run();
 FeedingBench.Run();
 LandingBench.Run();
 PaydayBench.Run();
+
+DangerBench.Run(2);
+DangerBench.Run(6);

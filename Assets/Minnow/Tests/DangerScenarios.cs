@@ -96,6 +96,22 @@ namespace Minnow
             }
         }
 
+        static void LooseLoad()
+        {
+            var w=new Watch();w.Join(1);w.StartTrip(7);
+            var f=Dock();var cmd=new Command[6];
+            for(int i=0;i<3;i++)
+            {
+                w.Crew[0].Board(new V(0,0,-2));
+                w.Box.Point=new V(-.42f,Tote.HalfHeight,-2);
+                w.Box.Velocity=V.UnitX*(i==0 ? -3:3);
+                cmd[0].Keys=i==1 ? Buttons.Brace:0;
+                w.Tick(cmd,f,f,sea);
+                Check(w.Crew[0].Mode==(i==2 ? Mode.Down:Mode.Deck),"Approaching load or brace");
+            }
+            Check(w.Box.Velocity.Length()<1 && w.Crew[0].Protected>0,"Repeated tote hit");
+        }
+
         static void GhostWatch()
         {
             var w=new Watch();w.Join(1);w.Join(2);w.StartTrip(6);
