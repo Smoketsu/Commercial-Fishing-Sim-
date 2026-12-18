@@ -1,5 +1,7 @@
 # 0.7.1 Payday · Unity integration and test handoff
 
+> **0.8 branch** · Use [Danger](Danger.md) for current setup, protocol 13 and the Unity checklist. Earlier milestone notes follow for reference.
+
 Use `feature/0.7.1-payday-refinement` in a separate project copy, based on [0.7 Payday](https://github.com/Smoketsu/Commercial-Fishing-Sim-/commit/c90d46a7f8dee8f9463b40d8d0b7215b70a826ab). Keep ongoing Unity integration separate. [The 40,000-contract study](Payday-Economy.md) uses unchanged quotas. Design reference is Commercial Fishing Simulator GDD Revision 3, pages 3, 4, 8, 11, 13, 14, 32 and 33. Character and prop polish stays on the existing roadmap.
 
 ## Run the trial

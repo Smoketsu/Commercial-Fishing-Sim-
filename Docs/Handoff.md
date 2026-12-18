@@ -1,6 +1,6 @@
 # Unity development handoff
 
-> **0.7.1 branch** · Use [Payday](Payday.md) for current setup, protocol 12 and company tests. The earlier milestone below is retained for reference. Use Host practice for unsaved drills.
+> **0.8 branch** · Use [Danger](Danger.md) for current setup, protocol 13 and the Unity checklist. Earlier milestone notes follow for reference.
 
 **0.5 Tin Minnow** · [Vessel setup, controls and Unity handoff](TinMinnow.md) · [Crew interactions](CrewTrial.md) · [Cargo tote](CargoTrial.md). Regenerate Sea Trial and share one protocol 6 build. The foundation notes retain the earlier baseline.
 
