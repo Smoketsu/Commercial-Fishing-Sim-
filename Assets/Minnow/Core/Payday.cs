@@ -46,6 +46,12 @@ namespace Minnow
         public int InBox(int i)=>(Packed>>(3*i))&7;
         public int[] Crew=Array.Empty<int>(),Wages=Array.Empty<int>(),Boxes=Array.Empty<int>();
         public bool Late;
+        public int Deposited
+        {
+            get {int n=LooseCount;for(int i=0;i<Boxes.Length;i++) n+=InBox(i);return n;}
+        }
+        public int GradeLossCents=>Deposited*2500-Boxes.Sum()-LooseCents;
+        public int OnTimeValue=>Boxes.Sum(c=>Harbor.Price(c,false))+Harbor.Price(LooseCents,false);
         public int Gross=>Boxes.Sum(c=>Harbor.Price(c,Late))+(Late ? 0:Harbor.Price(LooseCents,false));
         public int Credit=>Late ? 0:Gross;
         public int Closing=>Opening+Gross-Wages.Sum();

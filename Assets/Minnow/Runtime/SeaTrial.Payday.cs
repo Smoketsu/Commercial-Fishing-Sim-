@@ -175,6 +175,7 @@ namespace Minnow
             var next=PortCodec.ReadReport(bytes);
             if(board!=null && board.Revision>next.Revision) return;
             if(board!=null && board.Stage==TripStage.Sailing && next.Stage==TripStage.Settlement) Chime();
+            if(board!=null && board.Stage==TripStage.Settlement && next.Last?.Signer>=0) Chime();
             if(board!=null && board.Lines!=next.Lines) saleHeld=0;
             if(board==null || board.Last?.Day!=next.Last?.Day || board.Stage!=next.Stage) ResetDesk();
             board=next;

@@ -7,14 +7,14 @@ namespace Minnow
     public sealed partial class SeaTrial
     {
         readonly string[] wage=new string[6];
-        int page=-1;
+        int page=-1,reviewRevision=-1;
         const float SaleSeconds=.85f;
         float saleHeld;
         bool inDesk;
         Vector2 scroll;
         void ResetDesk()
         {
-            saleHeld=0;page=-1;scroll=Vector2.zero;
+            saleHeld=0;reviewRevision=-1;page=-1;scroll=Vector2.zero;
             for(int i=0;i<6;i++) wage[i]="";
         }
         void Request(PortAction action,int target=-1)
@@ -58,6 +58,15 @@ namespace Minnow
                 int goal=b.Target>0 ? b.Target:b.Online>=2 ? Harbor.Target(b.Online):0;
                 GUILayout.Label($"<size=20><b>Company ${b.Cash}      Sold on time ${b.Banked}      Target {(goal==0 ? "—":"$"+goal)}</b></size>");
                 GUILayout.Label($"Captain    {b.Label(b.Captain)}      /      Mate    {b.Label(b.Mate)}      /      {b.Online} aboard");
+                if(b.Target>0 && !b.Finished && b.Stage!=TripStage.Sailing)
+                {
+                    int left=3-b.Days.Count+(b.Stage==TripStage.Replay ? 1:0);
+                    int need=(b.Owed+24)/25;
+                    string outlook=b.Owed==0 ? "Target reached. Complete all three days." :
+                        need>left*24 ? $"Short ${b.Owed}. Even {left} full fresh loads cannot cover it." :
+                        $"${b.Owed} to go    /    {need} fresh fish across {left} remaining trip(s)    /    Capacity {left*24}";
+                    GUILayout.Label(outlook);
+                }
                 if(b.Finished)
                     GUILayout.Label(b.Stage==TripStage.Cleared ? "<b>Quota met. Q1 complete.</b>" :
                         $"<b>Company lost. Short by ${b.Owed}. Final ledger only.</b>");
@@ -118,15 +127,34 @@ namespace Minnow
             string result=d.Late ? "LATE TOW    /    Half price, cash only":"ON TIME";
             GUILayout.Label($"<b>DAY {d.Day}     {result}     /     {d.Ticks/50/60:00}:{d.Ticks/50%60:00} at sea</b>");
             GUILayout.Label($"Opening ${d.Opening}     Sale +${d.Gross}     Quota +${d.Credit}     Before wages ${d.Opening+d.Gross}");
-            GUILayout.Label(d.Boxes.Length==0 ? "No latched boxes":
-                string.Join("     ",d.Boxes.Select((c,i)=>$"Box {i+1} ×{d.InBox(i)}  ${Harbor.Price(c,d.Late)}")));
-            GUILayout.Label($"Tub    {d.LooseCount} fish    "+(d.Late ? $"Lost ${d.LooseCents/100f:F2}" :
-                $"Sold ${Harbor.Price(d.LooseCents,false)}")+ $"     /     Escaped {d.Escaped}    (${25*d.Escaped} fresh value)");
-            if(d.Uncollected>0) GUILayout.Label($"Left out of the tub    {d.Uncollected} fish    /    No credit");
+            GUILayout.Label($"<b>{d.Deposited} deposited</b>    /    Fresh value ${25*d.Deposited}    /    Grade loss ${d.GradeLossCents/100f:F2}    /    Tow loss ${d.OnTimeValue-d.Gross}");
+            for(int k=0;k<=d.Boxes.Length;k++)
+            {
+                bool tub=k==d.Boxes.Length;
+                if(tub && d.LooseCount==0) continue;
+                string batch=tub ? "Loose tub":"Box "+(k+1);
+                int count=tub ? d.LooseCount:d.InBox(k);
+                int cents=tub ? d.LooseCents:d.Boxes[k];
+                string paidOut=tub && d.Late ? "Lost at tow   $0" : "Paid   $"+Harbor.Price(cents,d.Late);
+                GUILayout.BeginHorizontal();
+                GUILayout.Label($"{batch}    × {count}",GUILayout.Width(150));
+                GUILayout.Label($"Fresh   ${count*25}",GUILayout.Width(140));
+                GUILayout.Label($"Graded   ${cents/100f:F2}",GUILayout.Width(170));
+                GUILayout.Label(paidOut);
+                GUILayout.EndHorizontal();
+            }
+            GUILayout.Label($"Excluded    {d.Escaped} escaped    /    {d.Uncollected} outside tub    ·    Buyer rounds each batch after discounts.");
             GUILayout.Space(8);
-            GUILayout.Label(paid ? "Signed by "+b.Label(d.Signer):edit ?
-                "Enter a whole dollar wage for each crew member. Type 0 for no pay. Signing is final." :
-                "Waiting for the captain to sign payroll.");
+            bool reviewing=edit && reviewRevision==b.Revision;
+            int mine=Array.IndexOf(d.Crew,b.Seat(Me));
+            if(paid)
+            {
+                string share=mine<0 ? "Off this manifest":$"Your wage   ${d.Wages[mine]}";
+                GUILayout.Label($"<size=16><b>{share}    /    Signed by {b.Label(d.Signer)}</b></size>");
+            }
+            else GUILayout.Label(!edit ? $"Waiting for {b.Label(b.Captain)} to sign payroll." : reviewing ?
+                "<b>Review every payment. Signing is final and visible to the entire crew.</b>" :
+                "Enter whole dollars for everyone, including yourself. Type 0 for no pay.");
             var amounts=new int[6];
             bool complete=true;
             int sum=0;
@@ -134,24 +162,36 @@ namespace Minnow
             {
                 int i=d.Crew[j];
                 GUILayout.BeginHorizontal();
-                GUILayout.Label(b.Label(i)+(b.Connected(i) ? "":"    (ashore)"),GUILayout.Width(220));
+                GUILayout.Label(b.Label(i)+(j==mine ? "  (you)":b.Connected(i) ? "":"  (ashore)"),GUILayout.Width(220));
                 GUILayout.Label("Wallet now   $"+b.Members[i].Wallet,GUILayout.Width(170));
                 if(edit)
                 {
-                    GUILayout.Label("Pay   $",GUILayout.Width(60));
-                    wage[j]=GUILayout.TextField(wage[j],5,GUILayout.Width(90));
+                    if(!reviewing)
+                    {
+                        GUILayout.Label("Pay   $",GUILayout.Width(60));
+                        wage[j]=GUILayout.TextField(wage[j],5,GUILayout.Width(90));
+                    }
                     if(!int.TryParse(wage[j],System.Globalization.NumberStyles.None,
                         System.Globalization.CultureInfo.InvariantCulture,out amounts[j])) complete=false;
                     sum+=amounts[j];
+                    if(reviewing) GUILayout.Label($"+${amounts[j]}    →    Wallet ${b.Members[i].Wallet+amounts[j]}");
                 }
                 else GUILayout.Label(paid ? "Paid   $"+d.Wages[j]:"Unsigned");
                 GUILayout.EndHorizontal();
             }
             if(paid) GUILayout.Label($"Payroll −${d.Wages.Sum()}     /     Company at close ${d.Closing}");
             if(!edit) return;
-            GUILayout.Label($"Payroll ${sum}      /      Remaining ${b.Cash-sum}");
-            GUI.enabled=complete && sum<=b.Cash;
-            if(GUILayout.Button("Sign and pay    /    Day "+d.Day,GUILayout.Height(34)))
+            int balance=b.Cash-sum;
+            string warning=!complete ? "Enter a number in every field." : balance<0 ? $"Over budget by ${-balance}" :
+                sum==0 ? "Everyone gets $0." : balance==0 ? "This leaves the company empty." : "";
+            GUILayout.Label($"Payroll ${sum}      /      Remaining ${balance}      {warning}");
+            if(reviewing && GUILayout.Button("Edit wages")) reviewRevision=-1;
+            GUI.enabled=complete && balance>=0;
+            if(!reviewing)
+            {
+                if(GUILayout.Button("Review payroll",GUILayout.Height(34))) reviewRevision=b.Revision;
+            }
+            else if(GUILayout.Button($"Sign day {d.Day} and pay ${sum}",GUILayout.Height(34)))
                 local.PortRpc(new PortOrder{Action=PortAction.Payroll,Revision=b.Revision,
                     A=amounts[0],B=amounts[1],C=amounts[2],D=amounts[3],E=amounts[4],F=amounts[5]});
             GUI.enabled=true;
@@ -195,24 +235,25 @@ namespace Minnow
             bool inbound=!Harbor.Inside(frame) && toward>.25f;
             float eta=offset.Length()/Mathf.Max(.25f,toward)+15;
             bool tight=inbound && eta>=seconds;
-            string alarm=seconds<=30 ? "  ·  LAST CALL":seconds<=120 ? "  ·  RETURN NOW":tight ? "  ·  LITTLE TIME":"";
+            string alarm=seconds<=30 ? "  ·  LAST CALL":board.Tied ? "  ·  TIED":
+                seconds<=120 ? "  ·  RETURN NOW":tight ? "  ·  LITTLE TIME":seconds<=180 ? "  ·  PLAN RETURN":"";
             string route;
             if(board.Lines==0) route="Leave the lamps    /    Fishing grounds 96 m north";
             else if(!Harbor.Inside(frame))
             {
                 route=$"Buyer   {offset.Length():F0} m   {bearing:000}°    /    Approach below 2 kn";
-                if(inbound) route+=$"   ·   ~{eta:F0}s incl. docking";
+                if(inbound) route+=$"   ·   ~{eta:F0}s   /   {seconds-eta:+0;-0;0}s spare";
             }
             else if(!Harbor.Safe(frame)) route=$"Slow below 2 kn    /    {Harbor.Speed(frame):F1} kn";
             else if(self.Mode!=Mode.Deck && self.Mode!=Mode.Helm) route="Get aboard to handle lines or sell";
             else if(!board.Tied) route="M   Tie up    /    Clock runs until the sale";
             else if(saleHeld>0) route=$"End day for ${sale}    {saleHeld/SaleSeconds:P0}    /    Release H to cancel";
-            else route=$"M   Cast off     /     Hold H to end day   •   "+(sale==0 ? "EMPTY   $0":"$"+sale);
+            else route="M   Cast off     /     Hold H to end day   •   "+(sale==0 ? "EMPTY   $0":"$"+sale);
             int atRisk=latest.Fishing.Pending;
             string extra=atRisk==0 ? "":$"    {atRisk} unsold";
             var old=GUI.color;
             if(seconds<=120 || tight) GUI.color=seconds<=30 ? new Color(1,.45f,.3f):new Color(1,.83f,.4f);
-            GUI.Box(new Rect(width/2-272,76,544,66),
+            GUI.Box(new Rect(Mathf.Min(width/2-272,width-864),76,544,66),
                 $"<b>DAY {board.Last.Day} / 3     {seconds/60:00}:{seconds%60:00}{alarm}</b>\n"+
                 $"Owed ${board.Owed}    Sale ${sale}    Tow ${Harbor.Secured(cargo,true)} cash only{extra}\n"+route);
             GUI.color=old;

@@ -97,10 +97,19 @@ namespace Minnow
                 int pending=fish.Pending;
                 string goal=pending>0 ? $"Collect catch    {pending} pending" : h.Slots==6 ? "Hold full" : h.Count==0 ? "Cast toward feeding birds" :
                     h.Carrier!=0 ? $"Carry to pad {h.Slots+1}" : $"Port ice chest    {h.Stage}    {h.Count}/4";
+                if(board!=null && h.Count==4 && h.Stage==Pack.Filling) goal="Tub full   /   Ice now";
+                string detail=h.FirstLanding==0 ? (pending>0 ? "Deliver to the port ice chest" : "First catch   /   R at a numbered rail") :
+                    $"Est. ${(h.StoredCents+h.CurrentCents)/100f:F2}    ·    First fish {h.FirstLanding*Motor.Dt:F1}s";
+                if(board!=null && h.Count>0)
+                {
+                    int drop=h.NextGradeTicks;
+                    string hint=h.Stage!=Pack.Filling ? "Grade locked" : drop<0 ? "Lowest grade" :
+                        $"Next price drop in {(drop+49)/50}s";
+                    detail=$"Tub   ${h.CurrentCents/100f:F2}    ·    {hint}";
+                }
                 GUI.Box(new Rect(width-315,49,299,61),
                     $"<b>GULL INLET    /    MACKEREL    {h.Total}</b>\n{goal}    ·    Stowed {h.Slots}/6\n"+
-                    (h.FirstLanding==0 ? (pending>0 ? "Deliver to the port ice chest" : "First catch   /   R at a numbered rail") :
-                    $"Est. ${(h.StoredCents+h.CurrentCents)/100f:F2}    ·    First fish {h.FirstLanding*Motor.Dt:F1}s"));
+                    detail);
                 if(h.FirstLanding>0 && h.Slots<6)
                 {
                     Vector3 to=fish.Centre(2).U()-latest.Hull.Origin.U();
