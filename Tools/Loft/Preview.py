@@ -46,9 +46,10 @@ def mat(hexcode,texture=''):
     b.inputs['Metallic'].default_value=.62 if metal else .08
     if glass:
         transparent=m.node_tree.nodes.new('ShaderNodeBsdfTransparent')
-        transparent.inputs[0].default_value=(.91,.96,.99,1.)
+        # Cycles sees both pane surfaces. Share the HDRP tint and opacity across them.
+        transparent.inputs[0].default_value=(.954,.98,.995,1.)
         mix=m.node_tree.nodes.new('ShaderNodeMixShader')
-        mix.inputs[0].default_value=.23
+        mix.inputs[0].default_value=1-math.sqrt(1-.23)
         m.node_tree.links.new(transparent.outputs[0],mix.inputs[1])
         m.node_tree.links.new(b.outputs[0],mix.inputs[2])
         m.node_tree.links.new(mix.outputs[0],m.node_tree.nodes['Material Output'].inputs[0])

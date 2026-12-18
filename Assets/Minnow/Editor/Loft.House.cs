@@ -27,8 +27,13 @@ namespace Minnow.Editor
                 Panel(Rubber,-outward,inner+a,inner+b,inner+d,inner+c);
                 Panel(Dark,-c,inner+c,inner+d,centre+d,centre+c);
                 V mid=(centre+inner)*.5f;
-                Tri(Glass,outward,mid,mid+c,mid+d);
-                Tri(Glass,-outward,mid,mid+c,mid+d);
+                // Keep the two skin surfaces inside the compression seal. Coincident
+                // glass gave ray tracers ambiguous hits across the triangle fan.
+                foreach(int side in Sides)
+                {
+                    V surface=mid+side*.002f*outward;
+                    Tri(Glass,side*outward,surface,surface+c,surface+d);
+                }
             }
         }
         void House()

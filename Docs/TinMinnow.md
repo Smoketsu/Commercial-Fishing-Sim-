@@ -42,7 +42,7 @@ The first run bakes four sets of three PNGs under `Assets/MinnowGenerated`. Subs
 | Hardware | 1024 × 1024 | Fine scoring and roughness over metal, painted surfaces and rubber |
 | Chart | 1024 × 1024 | Fictional chart with depth bands, grid, compass rose and soundings texture |
 
-Each set includes sRGB base color, a linear HDRP mask (red metallic, green occlusion, blue detail, alpha smoothness) and a tangent-space normal map. All UVs, smooth normals and bevels are built at edit time. The wear is fixed to the boat. It does not change with the sea state. The two hull sides share part of the same UV layout, so some features repeat. Glass stays clear for navigation. Radio controls, chain and coils are static visual details.
+Each set includes sRGB base color, a linear HDRP mask (red metallic, green occlusion, blue detail, alpha smoothness) and a tangent-space normal map. All UVs, smooth normals and bevels are built at edit time. The wear is fixed to the boat. It does not change with the sea state. The two hull sides share part of the same UV layout, so some features repeat. The glazing has two separated faces inside the rubber seal. Avoid coplanar front and back triangles, which produced triangular patches in the Blender preview. Check reflections from both sides after regeneration. Radio controls, chain and coils are static visual details.
 
 ## Crew fittings
 
@@ -72,7 +72,7 @@ Unity builds from the C# source. Edits made to an exported Blender copy do not f
 
 - The portable harness passed all 22 scenarios. The two-person circuit walked the fixed-step motor from the spawns through all stations and swapped pilots with port, unloaded and starboard ballast. Six crew held the casting positions for 500 ticks per load. Both cover access and forepeak recovery checks passed.
 - The throw sweeps resolved 2,376 tote and 1,620 crew trajectories. The synthetic network harness lost 900 of 45,008 messages with a peak correction of 0.107 m and zero final error. These are model results.
-- The generator emitted 85,878 triangles in 17 meshes and 115 submeshes. The previous weathered model had 76,194 triangles and 94 submeshes. Both fitting groups passed their mounting bounds and artwork UV checks. Nine horizontal rays from the three helm eye heights passed through glazing and cleared the bow on a level boat. The portable checks validated UV area, unit normals and texture channels. The Blender derivative reopened with all 13 packed textures byte-identical to their source files. All 17 mesh objects passed Blender validation.
+- The generator emitted 85,878 triangles in 17 meshes and 115 submeshes. The previous weathered model had 76,194 triangles and 94 submeshes. Both fitting groups passed their mounting bounds and artwork UV checks. All 176 paired glazing segments passed the separation check. Nine horizontal rays from the three helm eye heights passed through glazing and cleared the bow on a level boat. The portable checks validated UV area, unit normals and texture channels. The Blender derivative reopened with all 13 packed textures byte-identical to their source files. All 17 mesh objects passed Blender validation.
 
 ### Still to verify in Unity
 

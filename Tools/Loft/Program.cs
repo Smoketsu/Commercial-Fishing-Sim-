@@ -78,6 +78,21 @@ if(args.Length==1)
     File.WriteAllText(args[0],JsonSerializer.Serialize(data));
 }
 
+// Each fan segment has a matching triangle on the other side of the glass.
+// Measure perpendicular to the pane to account for the windshield rake.
+var pane=boat.Parts["Pilothouse"].Faces["30617B"];
+if(pane.Count==0 || pane.Count%6!=0) throw new Exception("Missing glass surface");
+for(int i=0;i<pane.Count;i+=6)
+{
+    var normal=Vector3.Normalize(Vector3.Cross(pane[i+1]-pane[i],pane[i+2]-pane[i]));
+    for(int j=3;j<6;j++)
+    {
+        var thickness=MathF.Abs(Vector3.Dot(normal,pane[i+j]-pane[i]));
+        if(thickness<.0035f || thickness>.0041f) throw new Exception($"Glazing separation {thickness} m");
+    }
+}
+Console.WriteLine($"PASS  {pane.Count/6} paired pane segments clear of coincident faces");
+
 // Segment vs. triangle, two-sided. Test geometry, not the intentionally sealed collision windows.
 static bool Hits(Vector3 start,Vector3 delta,Vector3 a,Vector3 b,Vector3 c)
 {
