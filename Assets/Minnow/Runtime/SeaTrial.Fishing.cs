@@ -111,7 +111,7 @@ namespace Minnow
             if(stats && !menu && n>=0)
             {
                 var trace=fish.At(n);
-                GUI.Box(new Rect(16,210,395,46),
+                GUI.Box(new Rect(16,board==null ? 210:288,395,46),
                     $"Rail {n+1}    Hook {trace.Fish}    {trace.Phase}    Rev {trace.Revision}    Box rev {h.Revision}\n"+
                     $"Depth {trace.Depth:F2} m     Slack {trace.Slack:F2} m     Pull {trace.Pull:+0.00;-0.00;0}");
             }

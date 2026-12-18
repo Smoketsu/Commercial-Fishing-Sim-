@@ -19,8 +19,64 @@ static class PaydayBench
         }
         return state;
     }
+    // 10 ms scheduler, 50 ms each way. Resend dropped reliable intents
+    // after 100 ms. The deadline is evaluated only at host arrival.
+    static void Races()
+    {
+        int onTime=0,tows=0,sent=0,lost=0;
+        var rng=new Random(701);
+        int Delay()
+        {
+            int elapsed=50;
+            while(true)
+            {
+                sent++;
+                if(rng.NextDouble()>=.02) return elapsed;
+                elapsed+=100;lost++;
+            }
+        }
+        foreach(int crew in new[]{2,6})
+        for(int run=0;run<30;run++)
+        {
+            int writes=0;
+            var p=new Payday(new Company(),_=>writes++,run);
+            for(int i=0;i<crew;i++) p.Join(Guid.NewGuid(),"Crew "+i,(ulong)i+1);
+            p.Choose(1,p.Book.Revision,true,1);
+            p.Depart(2,p.Book.Revision);
+            var cargo=Catch(4);
+            var wire=PortCodec.Report(p.Book);
+            int remaining=run%2==0 ? 2:6;
+            while(p.Left>remaining) p.Tick(cargo);
+            int[] bell=new int[crew];
+            for(int i=0;i<crew;i++) bell[i]=Delay();
+            int first=bell.Min();
+            for(int ms=0;ms<=bell.Max()+100;ms+=10)
+            {
+                if(ms>0 && ms%20==0) p.Tick(cargo);
+                for(int i=0;i<crew;i++) if(ms==bell[i] || ms==bell[i]+100)
+                    p.Bell((ulong)i+1,PortCodec.ReadReport(wire).Revision,dock,cargo);
+            }
+            bool late=first>=remaining*20;
+            if(late) tows++;else onTime++;
+            Require(writes==2 && p.Book.Last.Late==late && p.Book.Banked==(late?0:100),"Closing race");
+            wire=PortCodec.Report(p.Book);
+            var wages=Enumerable.Repeat(0,crew).ToArray();wages[0]=5;
+            var arrivals=Enumerable.Range(1,crew).Select(i=>(peer:(ulong)i,time:Delay()+Delay())).OrderBy(x=>x.time);
+            foreach(var pair in arrivals)
+            {
+                int rev=PortCodec.ReadReport(wire).Revision;
+                Require(p.Pay(pair.peer,rev,wages)==(pair.peer==2),"Captain race");
+                Require(!p.Pay(pair.peer,rev,wages),"Repeated payroll");
+            }
+            Require(writes==3 && p.Book.Cash==(late?245:295) && p.Book.Members[0].Wallet==5 &&
+                p.Book.Members[1].Wallet==0,"Raced balance");
+        }
+        Console.WriteLine($"PASS  {onTime} bell wins and {tows} tow wins, 60 single payrolls, {lost}/{sent} synthetic losses");
+    }
+
     public static void Run()
     {
+        Races();
         string root=Path.Combine(Path.GetTempPath(),"minnow-"+Guid.NewGuid().ToString("N"));
         try
         {
@@ -51,7 +107,7 @@ static class PaydayBench
                     if(success)
                     {
                         int stamp=p.Book.Revision;
-                        Require(p.Bell(2,stamp,dock,Catch(fish)) && !p.Bell(1,stamp,dock,Catch(fish)),"Duplicate bell");
+                        Require(p.Bell(2,stamp,dock,Catch(fish)) && p.Book.Last.InBox(0)==4 && !p.Bell(1,stamp,dock,Catch(fish)),"Duplicate bell");
                         bank+=fish*25;cash+=fish*25;
                     }
                     else

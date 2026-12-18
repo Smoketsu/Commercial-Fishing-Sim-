@@ -42,7 +42,8 @@ namespace Minnow
 
     public sealed class Receipt
     {
-        public int Day,Seed,Opening,Signer=-1,Ticks,LooseCount,LooseCents,Escaped;
+        public int Day,Seed,Opening,Signer=-1,Ticks,LooseCount,LooseCents,Escaped,Packed,Uncollected;
+        public int InBox(int i)=>(Packed>>(3*i))&7;
         public int[] Crew=Array.Empty<int>(),Wages=Array.Empty<int>(),Boxes=Array.Empty<int>();
         public bool Late;
         public int Gross=>Boxes.Sum(c=>Harbor.Price(c,Late))+(Late ? 0:Harbor.Price(LooseCents,false));
@@ -134,6 +135,7 @@ namespace Minnow
             var b=Book;
             if(actor!=1 || Frozen || revision!=b.Revision || !b.Connected(seat) || b.Finished ||
                 b.Stage==TripStage.Sailing || (!b.Planning && (b.Connected(b.Captain) || !captain))) return false;
+            if(!b.Planning && Array.IndexOf(b.Last.Crew,seat)<0) return false;
             if(captain) {b.Captain=seat;if(b.Mate==seat) b.Mate=-1;}
             else if(seat!=b.Captain) b.Mate=seat;
             else return false;
@@ -178,7 +180,7 @@ namespace Minnow
             for(int i=0;i<h.Slots;i++) d.Boxes[i]=h.BatchCents(i);
             d.LooseCount=h.Count;
             d.LooseCents=h.CurrentCents;
-            d.Escaped=h.Escaped;
+            d.Escaped=h.Escaped;d.Packed=h.Packed;d.Uncollected=state.Pending;
             next.Stage=TripStage.Settlement;
             return Commit(next);
         }
