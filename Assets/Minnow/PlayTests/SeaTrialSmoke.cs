@@ -17,7 +17,20 @@ namespace Minnow
             yield return SceneManager.LoadSceneAsync(path);
             var trial=SeaTrial.Active;
             Assert.That(trial,Is.Not.Null);
-            Assert.That(trial.view.tote,Is.Not.Null,"Regenerate the Sea Trial for 0.4.");
+            var v=trial.view;
+            foreach(var fitting in new[]{v.tote,v.ring,v.hatch,v.iceLid,v.wheel,v.lever,
+                v.speedNeedle,v.rudderNeedle,v.engineNeedle})
+            {
+                Assert.That(fitting,Is.Not.Null,"Regenerate Sea Trial for 0.5.");
+                Mesh mesh=fitting.GetComponent<MeshFilter>().sharedMesh;
+                Assert.That(mesh.vertexCount,Is.GreaterThan(0));
+                Assert.That(fitting.GetComponent<MeshRenderer>().sharedMaterials.Length,Is.EqualTo(mesh.subMeshCount));
+            }
+            Assert.That(Vector3.Distance(v.hatch.localPosition,Deck.Hatch.U()),Is.LessThan(.001f));
+            Assert.That(v.hull.GetComponentsInChildren<Collider>(true),Is.Empty,
+                "The presentation hull must not push crew or affect buoyancy.");
+            Assert.That(trial.vessel.GetComponents<BoxCollider>().Length,Is.EqualTo(1+Deck.Blocks.Length));
+            Assert.That((int)trial.net.NetworkConfig.ProtocolVersion,Is.EqualTo(6));
             trial.HostTrial();
             yield return new WaitForSecondsRealtime(4);
             Assert.That(trial.net.IsHost,Is.True);

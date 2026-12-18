@@ -3,6 +3,7 @@ import bpy, json, sys, math
 from mathutils import Vector
 from mathutils.noise import noise
 source, prefix, width=sys.argv[sys.argv.index('--')+1:]
+model=prefix.endswith('.blend')
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
 scene.render.engine='CYCLES'
@@ -34,6 +35,7 @@ def mat(hexcode):
     metal=hexcode in ('ADBBC0','DBDFDA','819299','526572')
     glass=hexcode=='30617B'
     col=[(v/255)**2.2 for v in bytes.fromhex(hexcode)]+[1.]
+    m.diffuse_color=col
     b.inputs['Base Color'].default_value=col
     b.inputs['Roughness'].default_value=.09 if glass else .34 if metal else .48
     b.inputs['Metallic'].default_value=.62 if metal else .08
@@ -63,7 +65,8 @@ def mesh(name,verts,faces):
     obj=bpy.data.objects.new(name,m)
     scene.collection.objects.link(obj)
     return obj
-for name,parts in json.load(open(source)).items():
+for name,group in json.load(open(source)).items():
+    parts=group['faces']
     verts,faces,indices=[],[],[]
     for i,(paint,vs) in enumerate(parts.items()):
         offset=len(verts)
@@ -73,6 +76,30 @@ for name,parts in json.load(open(source)).items():
     item=mesh(name,verts,faces)
     for paint in parts: item.data.materials.append(mat(paint))
     item.data.polygons.foreach_set('material_index',indices)
+    if model:
+        import bmesh
+        pivot=Vector(group['pivot'])
+        bm=bmesh.new()
+        bm.from_mesh(item.data)
+        for v in bm.verts: v.co-=pivot
+        bmesh.ops.remove_doubles(bm,verts=list(bm.verts),dist=.00001)
+        bm.to_mesh(item.data)
+        bm.free()
+        item.location=pivot
+if model:
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            if area.type!='VIEW_3D': continue
+            view=area.spaces.active
+            view.overlay.show_overlays=False
+            view.shading.color_type='MATERIAL'
+            view.shading.show_cavity=True
+            view.region_3d.view_rotation=Vector((-16,-10,-6)).to_track_quat('-Z','Y')
+            view.region_3d.view_location=(0,.85,1.85)
+            view.region_3d.view_distance=17
+    bpy.ops.wm.save_as_mainfile(filepath=bpy.path.abspath(prefix),compress=True)
+    sys.exit(0)
+
 # Preview water is only used in Blender. No modifications to the boat mesh.
 n=351
 def point(i):

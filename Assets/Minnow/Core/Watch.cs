@@ -4,7 +4,7 @@ using V = System.Numerics.Vector3;
 namespace Minnow
 {
     public enum RingMode : byte { Rack, Held, Flying, Floating, Attached, Returning }
-    public enum ActionKey : byte { Use, Throw, Drop, Overboard, Respawn }
+    public enum ActionKey : byte { Use, Throw, Drop, Overboard, Respawn, OpenIce, CloseIce, OpenHatch, CloseHatch }
     public struct Ring
     {
         public RingMode State;
@@ -99,6 +99,15 @@ namespace Minnow
                 s.Braced==1 ? "Braced" : "";
         }
 
+        // Send an explicit desired state. Two friends opening the same cover should
+        // leave it open. A delayed request must never toggle an unrelated fitting.
+        public static ActionKey UseKey(Fixture station,bool hatch,bool ice)
+        {
+            if(station==Fixture.Hatch) return hatch ? ActionKey.CloseHatch : ActionKey.OpenHatch;
+            if(station==Fixture.Ice) return ice ? ActionKey.CloseIce : ActionKey.OpenIce;
+            return ActionKey.Use;
+        }
+
         static bool Reach(Sailor s,Ring r) => V.Distance(s.Pos+V.UnitY*1.2f,r.Point)<2.2f;
         public void Act(int i, ActionKey action, Frame f)
         {
@@ -134,7 +143,15 @@ namespace Minnow
                 Line.State=RingMode.Flying; Line.User=0;
                 return;
             }
-            if (action!=ActionKey.Use) return;
+            if (action!=ActionKey.Use)
+            {
+                if (Line.User==s.Id || s.Mode!=Mode.Deck) return;
+                Fixture station=Deck.Nearby(s.Pos,s.Mode,Cargo);
+                if (action!=UseKey(station,HatchOpen,IceOpen)) return;
+                if (station==Fixture.Hatch) HatchOpen=action==ActionKey.OpenHatch;
+                if (station==Fixture.Ice) IceOpen=action==ActionKey.OpenIce;
+                return;
+            }
             if (s.Mode==Mode.Helm) {Release(s.Id); s.Board(Deck.Pilot);return;}
             if (Line.State==RingMode.Held && Line.User==s.Id) return;
             if (s.Mode==Mode.Swim && Line.State==RingMode.Floating && Reach(s,Line))
@@ -150,8 +167,6 @@ namespace Minnow
                 case Fixture.Ring:
                     if (Line.State==RingMode.Rack) Line=new Ring{State=RingMode.Held,User=s.Id};
                     break;
-                case Fixture.Hatch: HatchOpen=!HatchOpen; break;
-                case Fixture.Ice: IceOpen=!IceOpen; break;
                 case Fixture.Lamp: Lamp=!Lamp; break;
                 case Fixture.Ballast: Shift(Cargo==1 ? -1 : Cargo+1,f); break;
                 case Fixture.Ladder: BeginClimb(ref s); break;

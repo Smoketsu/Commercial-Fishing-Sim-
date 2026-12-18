@@ -76,10 +76,10 @@ namespace Minnow
         }
         void TapUse(Sailor self)
         {
-            if (latest.Box.CanTake(self,latest.Cargo,latest.Line) &&
-                Deck.Nearby(self.Pos,self.Mode,latest.Cargo)==Fixture.None)
+            var station=Deck.Nearby(self.Pos,self.Mode,latest.Cargo);
+            if (latest.Box.CanTake(self,latest.Cargo,latest.Line) && station==Fixture.None)
                 local.ToteRpc(ToteAction.Take,latest.Box.Revision);
-            else if (latest.Box.Owner!=Me) local.UseRpc(ActionKey.Use);
+            else if (latest.Box.Owner!=Me) local.UseRpc(Watch.UseKey(station,latest.Hatch!=0,latest.Ice!=0));
         }
 
         // A rail catch dispatches on press. For standing crew, a short tap still
