@@ -5,7 +5,7 @@
 ## First five minutes
 
 1. Integrate into a separate copy of the Unity agent's project. Preserve local foundation fixes. Compare from `27c4346` if you already have the cargo changes, or `5eb299f` for the full 0.4 change. Use the [fresh template instructions](../README.md) only for a new project.
-2. Save hand-edited scenes, then run **Minnow → 1 Generate and open Sea Trial**. This builds the tote and adds shoulder pivots to the crew. Verify the title shows Crew Trial 0.4. Build one Windows player and give all testers that same protocol 5 build.
+2. Save hand-edited scenes, then run **Minnow → 1 Generate and open Sea Trial**. This builds the tote and adds shoulder pivots to the crew. Verify the title shows Vessel Trial 0.5. Build one Windows player and give all testers that same protocol 6 build.
 3. Host alone with crew pranks enabled. **F10** sets you up at the stern facing a practice mate. Hold **E** until the prompt says you can throw. Walk toward the wheelhouse and release E. Repeat, this time left-clicking while still holding E. Press F10 again to reset the pair.
 4. Turn off pranks in F1, close the panel, then press **F11**. The mate staggers toward the stern opening. Hold E immediately to catch them. Back away from the opening, then release E. Repeat and let the mate fall. The practice mate has no autonomous swim or escape controls. F8 clears the trial. A real guest registering removes the stand-in.
 5. Run the [Edit Mode, Play Mode and link tests](Testing.md). The generated scene smoke test now invokes grab and release through the host's player RPC. A second human is still needed to evaluate escaping, remote steering and camera comfort.

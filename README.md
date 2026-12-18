@@ -1,6 +1,6 @@
 # Commercial Fishing Simulator · Tin Minnow
 
-**0.4 crew branch** — [Crew interactions, solo drills and Unity handoff](Docs/CrewTrial.md) · [Cargo tote](Docs/CargoTrial.md). Regenerate the trial scene and use the same protocol 5 build for every player. Earlier foundation notes describe the 0.3 baseline.
+**0.5 Tin Minnow** · [Vessel setup, controls and Unity handoff](Docs/TinMinnow.md) · [Crew interactions](Docs/CrewTrial.md) · [Cargo tote](Docs/CargoTrial.md). Regenerate Sea Trial and share one protocol 6 build. The foundation notes retain the earlier baseline.
 
 Foundation 0.1–0.3 is an **importable Unity 6.0 LTS HDRP implementation**. This repository contains the game code, installer, generator and tests. Start with a fresh High Definition 3D project. Opening the repository root directly in Unity will skip the template and package setup.
 
@@ -35,11 +35,11 @@ Use the same fresh template. Install the four package IDs and versions from [dep
 | Hold Q | Brace in place on deck |
 | E | Use a nearby station, release helm, take ring, catch floating ring, climb from water |
 | W/S, A/D at wheel | Increase or decrease retained throttle through reverse, steer |
-| C at wheel | Toggle exterior view. Leaving restores first person |
+| C at wheel | Toggle exterior view. Mouse orbits and changes elevation. Leaving restores first person |
 | Left click with ring | Throw along view direction |
 | Hold left mouse by stern rack | Reel in an empty or attached line |
 | G | Return a held ring or release your tow |
-| F1 or Esc | Comfort settings, test controls, disconnect. Close to save settings |
+| F1 or Esc | Comfort settings, height trials, test controls, disconnect. Close to save settings |
 | F3 | Toggle frame rate, RTT, acknowledgement, correction and physics readouts |
 | F6, F7 | Send yourself overboard, respawn aboard |
 | 1, 2, 3 on host | Calm, moderate swell, rough storm |
@@ -50,6 +50,8 @@ Use the same fresh template. Install the four package IDs and versions from [dep
 | F10, F11 while hosting alone | Stage a practice partner, start a stern catch drill |
 
 **First rescue.** Leave throttle at zero. Walk aft through the gap between the orange ladder handles, turn around, swim to the ladder and press E. For a team rescue, stand by the orange ring at the starboard stern, take it with E and aim aft. Tilt down for a shorter throw. The swimmer approaches the floating ring and presses E. A deckhand holds left mouse at the rack until the swimmer climbs aboard. F7 recovers a stranded tester. Log each forced reset as a failed trial.
+
+**Vessel fittings.** Press E by the port ice box or the yellow aft service hatch to open or close it. Approach the chart left of the wheel for the bearing to the trial origin.
 
 **Other shared objects.** E by the yellow switch just inside the port side of the cabin toggles the work light. Near the center of the aft deck at the ballast station, E cycles the test load. F1 on the host offers port, unload and starboard buttons, independent weather and wave strength controls, throttle and stopping controls. A slot occupied by a player rejects the load.
 

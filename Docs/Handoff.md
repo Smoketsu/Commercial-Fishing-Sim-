@@ -1,6 +1,6 @@
 # Unity development handoff
 
-**0.4 crew branch** — [Crew interactions, solo drills and Unity handoff](CrewTrial.md) · [Cargo tote](CargoTrial.md). Regenerate the trial scene and use the same protocol 5 build for every player. Earlier foundation notes describe the 0.3 baseline.
+**0.5 Tin Minnow** · [Vessel setup, controls and Unity handoff](TinMinnow.md) · [Crew interactions](CrewTrial.md) · [Cargo tote](CargoTrial.md). Regenerate Sea Trial and share one protocol 6 build. The foundation notes retain the earlier baseline.
 
 **First job** — Import this source into a fresh Unity 6000.0 HDRP project, run the [setup](../README.md) and [verification sequence](Testing.md), and return the first reproducible failure with logs, patch version and commit. Fix and rerun in small commits. All Unity integration and live acceptance remain open.
 
@@ -12,8 +12,9 @@
 | 0.2 Ocean | HDRP setup, 12 probes, rigid hull, wheelhouse, throttle, rudder, exterior camera, sea presets, load shift | Native water success, stable response in three seas, measured load, trim and stopping distance on both screens |
 | 0.4 Interactions | Shared tote, rescue and prank holds, escape, throw, shove, knockdown, practice drills | Live ownership races, throw clearance, release on interruption and comfort review |
 | 0.3 Rescue | Relative motor, velocity inheritance, swim, ladder, one throwable life ring, guest prediction, independent camera tilt | Live 20-cycle runs under loss with two and six players, comfort review and correction traces |
+| 0.5 Tin Minnow | Aluminum hull, glass wheelhouse, deck layout, six casting points, working covers, instruments and orbit camera | Live two- and six-player routes, glass visibility and short/tall comfort checks |
 
-The starter hull and camera features requested for this prototype pull forward a small part of 0.5. The cabin has a clear doorway, solid window openings and schematic controls. The hatch, chart and rail markers are placeholders. The F1 panel is development-only. It permits solo driving and instant recovery. Departures, host migration and persistent crew identity are outside this build.
+The F1 panel is development-only. It permits solo driving and instant recovery. Departures, host migration and persistent crew identity are outside this build.
 
 ## Integration checklist
 

@@ -1,6 +1,6 @@
 # Foundation verification · 18 December 2026
 
-**0.4 crew branch** — [Crew interactions, solo drills and Unity handoff](CrewTrial.md) · [Cargo tote](CargoTrial.md). Regenerate the trial scene and use the same protocol 5 build for every player. Earlier foundation notes describe the 0.3 baseline.
+**0.5 Tin Minnow** · [Vessel setup, controls and Unity handoff](TinMinnow.md) · [Crew interactions](CrewTrial.md) · [Cargo tote](CargoTrial.md). Regenerate Sea Trial and share one protocol 6 build. The foundation notes retain the earlier baseline.
 
 ## Executed in the development workspace
 
