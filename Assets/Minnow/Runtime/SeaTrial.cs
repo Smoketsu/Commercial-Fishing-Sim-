@@ -55,6 +55,8 @@ namespace Minnow
             res.Pending=false;
             if (!res.Approved) res.Reason="Crew full";
         }
+        public Snapshot Latest => latest;
+        public void HostTrial() => Connect(true);
         void Connect(bool host)
         {
             if (net.IsListening || net.ShutdownInProgress || running) return;

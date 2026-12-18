@@ -1,0 +1,54 @@
+using System.Collections;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace Minnow
+{
+    public sealed class SeaTrialSmoke
+    {
+        [UnityTest]
+        public IEnumerator SpawnFloatRecoverAndRestart()
+        {
+            const string path="Assets/MinnowGenerated/SeaTrial.unity";
+            Assert.That(SceneUtility.GetBuildIndexByScenePath(path),Is.GreaterThanOrEqualTo(0),
+                "Use Minnow > 1 Generate and open Sea Trial first.");
+            yield return SceneManager.LoadSceneAsync(path);
+            var trial=SeaTrial.Active;
+            Assert.That(trial,Is.Not.Null);
+            trial.HostTrial();
+            yield return new WaitForSecondsRealtime(4);
+            Assert.That(trial.net.IsHost,Is.True);
+            Assert.That(trial.Latest.A.Id,Is.EqualTo(1UL));
+            Assert.That(trial.Latest.A.Mode,Is.EqualTo(Mode.Deck));
+            int samples=trial.ocean.Samples, misses=trial.ocean.Misses;
+            yield return new WaitForSecondsRealtime(1);
+            int queries=trial.ocean.Samples-samples;
+            Assert.That(queries,Is.GreaterThan(0));
+            Assert.That(trial.ocean.Misses-misses,Is.LessThan(queries*.05f),"HDRP water projection failures");
+            Assert.That(trial.vessel.body.position.y,Is.InRange(-.5f,2f));
+            trial.Use(1,ActionKey.Overboard);
+            yield return new WaitForSecondsRealtime(2);
+            Assert.That(trial.Latest.A.Mode,Is.EqualTo(Mode.Swim));
+            trial.Use(1,ActionKey.Respawn);
+            yield return new WaitForSecondsRealtime(.25f);
+            Assert.That(trial.Latest.A.Mode,Is.EqualTo(Mode.Deck));
+            trial.net.Shutdown();
+            yield return new WaitForSecondsRealtime(1);
+            trial.HostTrial();
+            yield return new WaitForSecondsRealtime(1);
+            Assert.That(trial.net.IsHost,Is.True);
+            Assert.That(trial.Latest.A.Id,Is.EqualTo(1UL));
+            Assert.That(trial.Latest.Pilot,Is.Zero);
+        }
+
+        [UnityTearDown]
+        public IEnumerator Stop()
+        {
+            if (SeaTrial.Active && SeaTrial.Active.net.IsListening) SeaTrial.Active.net.Shutdown();
+            yield return null;
+            yield return null;
+        }
+    }
+}

@@ -6,3 +6,4 @@ foreach (var scenario in Scenarios.All)
     Console.WriteLine("PASS  " + scenario.Method.Name);
 }
 NetworkModel.Run();
+ProbeBench.Run();
