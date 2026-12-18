@@ -1,0 +1,183 @@
+using System;
+using V = System.Numerics.Vector3;
+
+namespace Minnow
+{
+    public enum ToteMode : byte { Deck, Held, Flight, Floating }
+    public enum ToteAction : byte { Take, Drop, Throw }
+
+    // One physical object. Deck and Held store local coordinates. Flight and Floating use world space.
+    public struct Tote
+    {
+        public const float Radius=.28f, HalfHeight=.185f;
+        public static readonly V Home=new V(1.46f,HalfHeight,-1.16f);
+        public static Tote Initial => new Tote{Point=Home,Revision=1};
+        public ToteMode Mode;
+        public ulong Owner;
+        public int Revision;
+        public V Point, Velocity;
+        public bool OnHull => Mode==ToteMode.Deck || Mode==ToteMode.Held;
+        public V World(Frame f) => OnHull ? f.World(Point) : Point;
+
+        public void Restore()
+        {
+            int next=Revision+1;
+            this=Initial;
+            Revision=next;
+        }
+
+        public static V Hand(Sailor s,int cargo)
+        {
+            V direction=Motor.Wish(new Command{Yaw=s.Yaw,Z=1});
+            V result=s.Pos+V.UnitY*(s.Duck==1 ? .57f : 1.05f);
+            // Shorten reach when facing a wall. Never place the box on the far side.
+            for(int i=1;i<=10;i++)
+            {
+                V p=result+direction*.074f;
+                if (Solid(p,cargo)) break;
+                result=p;
+            }
+            return result;
+        }
+
+        public bool CanTake(Sailor s,int cargo,Ring ring)
+        {
+            if (s.Id==0 || s.Mode!=Minnow.Mode.Deck || ring.User==s.Id || Mode!=ToteMode.Deck || Owner!=0) return false;
+            V delta=Point-s.Pos;
+            delta.Y=0;
+            if (delta.LengthSquared()>1.6f*1.6f) return false;
+            // A loose tote underfoot can always be picked up. Otherwise face it.
+            V look=Motor.Wish(new Command{Yaw=s.Yaw,Z=1});
+            if (delta.LengthSquared()>.32f*.32f && V.Dot(delta,look)<.57f*delta.Length()) return false;
+            for(int i=1;i<12;i++)
+            {
+                V p=V.Lerp(s.Pos+V.UnitY*.72f,Point,i/12f);
+                if (Deck.Blocked(p-V.UnitY*.04f,.08f,cargo,.04f)) return false;
+            }
+            return true;
+        }
+
+        public bool Request(ToteAction action,int expected,Sailor s,Frame hull,int cargo,Ring ring)
+        {
+            if (expected!=Revision || s.Mode!=Minnow.Mode.Deck || s.Id==0) return false;
+            if (action==ToteAction.Take)
+            {
+                if (!CanTake(s,cargo,ring)) return false;
+                Owner=s.Id; Mode=ToteMode.Held; Revision++;
+                Point=Hand(s,cargo); Velocity=V.Zero;
+                return true;
+            }
+            if (Owner!=s.Id || Mode!=ToteMode.Held || (action!=ToteAction.Drop && action!=ToteAction.Throw))
+                return false;
+            V impulse=V.Zero;
+            if (action==ToteAction.Throw)
+            {
+                float angle=Math.Clamp(-s.Pitch+13,-32,57)*MathF.PI/180;
+                var forward=Motor.Wish(new Command{Yaw=s.Yaw,Z=1});
+                impulse=7.4f*(forward*MathF.Cos(angle)+V.UnitY*MathF.Sin(angle));
+            }
+            Release(hull,impulse);
+            return true;
+        }
+        public void Release(Frame hull,V impulse)
+        {
+            if (Mode!=ToteMode.Held) return;
+            Point=hull.World(Point);
+            Velocity=hull.At(Point)+hull.Direction(Velocity+impulse);
+            Mode=ToteMode.Flight; Owner=0; Revision++;
+        }
+
+        static bool Solid(V p,int cargo) =>
+            Deck.Blocked(p-V.UnitY*HalfHeight,HalfHeight*2,cargo,Radius);
+
+        public bool Obstructs(int slot, Frame f)
+        {
+            if (slot==0 || Mode==ToteMode.Floating) return false;
+            V p=V.Abs((OnHull ? Point : f.Local(Point))-Deck.Cargo(slot));
+            return p.X<.46f+Radius && p.Z<.46f+Radius && p.Y<.4f+HalfHeight;
+        }
+
+        public void Step(Frame old,Frame hull,ISea sea,int cargo)
+        {
+            if (Mode==ToteMode.Held) return;
+            if (Mode==ToteMode.Floating)
+            {
+                Velocity*=.975f;
+                Point=Motor.OutsideHull(Point+Velocity*Motor.Dt,hull);
+                Point.Y=sea.Height(Point)+.085f;
+                return;
+            }
+            if (Mode==ToteMode.Deck)
+            {
+                // Static friction holds through ordinary motion. Incline and hull acceleration
+                // can overcome it. Use the same local point on successive hull poses.
+                V acceleration=(hull.At(hull.World(Point))-old.At(old.World(Point)))/Motor.Dt;
+                V g=V.Transform(-9.81f*V.UnitY-acceleration,System.Numerics.Quaternion.Conjugate(hull.Rotation));
+                float normal=Math.Clamp(-g.Y,1,20);
+                g.Y=0;
+                if (Velocity.LengthSquared()<.0004f && g.Length()<=.35f*normal) {Velocity=V.Zero;return;}
+                Velocity+=g*Motor.Dt;
+                float speed=Velocity.Length();
+                if (speed>0) Velocity*=Math.Clamp(speed-.26f*normal*Motor.Dt,0,6)/speed;
+                V next=Point+Velocity*Motor.Dt;
+                MoveAlongDeck(ref next,cargo);
+                Point=next;
+                if (Deck.Supported(Point)) return;
+                Point=hull.World(Point);
+                Velocity=hull.At(Point)+hull.Direction(Velocity);
+                Mode=ToteMode.Flight; Revision++;
+                return;
+            }
+
+            Velocity.Y-=9.81f*Motor.Dt;
+            V start=old.Local(Point);
+            V end=hull.Local(Point+Velocity*Motor.Dt);
+            int count=Math.Clamp((int)MathF.Ceiling(V.Distance(start,end)/.05f),1,128);
+            V step=(end-start)/count;
+            V p=start;
+            V rel=V.Transform(Velocity-hull.At(Point),System.Numerics.Quaternion.Conjugate(hull.Rotation));
+            bool contact=false;
+            for(int i=0;i<count;i++)
+            {
+                V x=p+step.X*V.UnitX;
+                if (Solid(x,cargo)) {rel.X*=-.28f;step.X=0;contact=true;} else p=x;
+                V z=p+step.Z*V.UnitZ;
+                if (Solid(z,cargo)) {rel.Z*=-.28f;step.Z=0;contact=true;} else p=z;
+                V y=p+step.Y*V.UnitY;
+                if (step.Y<0 && p.Y>=HalfHeight && y.Y<=HalfHeight && Deck.Supported(p))
+                {
+                    Point=new V(p.X,HalfHeight,p.Z);
+                    Velocity=new V(rel.X,0,rel.Z)*.52f;
+                    Mode=ToteMode.Deck; Revision++;
+                    return;
+                }
+                if (Solid(y,cargo))
+                {
+                    // Deflect from the roof, rails and fittings. A vertical impact needs
+                    // a small sideways kick to avoid hovering indefinitely on a flat top.
+                    if (step.Y<0 && rel.X*rel.X+rel.Z*rel.Z<.64f)
+                    {
+                        rel.X=p.X<0 ? .85f : -.85f;
+                        rel.Z=p.Z>0 ? -.7f : .7f;
+                    }
+                    rel.Y*=-.2f; step.Y=0; contact=true;
+                }
+                else p=y;
+            }
+            Point=hull.World(p);
+            if (contact) Velocity=hull.At(Point)+hull.Direction(rel);
+            if ((!Deck.Supported(p) || p.Y<-.1f) && Point.Y<=sea.Height(Point)+.085f)
+            {
+                Mode=ToteMode.Floating; Revision++;
+                Velocity.Y=0; Velocity*=.34f;
+                Point.Y=sea.Height(Point)+.085f;
+            }
+        }
+
+        void MoveAlongDeck(ref V next,int cargo)
+        {
+            if (Solid(new V(next.X,Point.Y,Point.Z),cargo)) {next.X=Point.X;Velocity.X*=-.18f;}
+            if (Solid(next,cargo)) {next.Z=Point.Z;Velocity.Z*=-.18f;}
+        }
+    }
+}

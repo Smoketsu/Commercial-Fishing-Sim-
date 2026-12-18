@@ -92,11 +92,11 @@ namespace Minnow
             return result.ToArray();
         }
         public static bool Supported(V p) => MathF.Abs(p.X)<=Width/2 && MathF.Abs(p.Z)<=Length/2;
-        public static bool Blocked(V p, float height, int cargo)
+        public static bool Blocked(V p, float height, int cargo, float radius=Radius)
         {
             foreach (Block box in Blocks)
-                if (box.Contains(p,Radius,height)) return true;
-            return cargo!=0 && new Block("Weight",Cargo(cargo).X,.4f,-2.5f,.92f,.8f,.92f).Contains(p,Radius,height);
+                if (box.Contains(p,radius,height)) return true;
+            return cargo!=0 && new Block("Weight",Cargo(cargo).X,.4f,-2.5f,.92f,.8f,.92f).Contains(p,radius,height);
         }
         public static bool CanShift(V p, int side) =>
             side==0 || !new Block("Weight",Cargo(side).X,.4f,-2.5f,.92f,.8f,.92f).Contains(p,Radius,1.8f);

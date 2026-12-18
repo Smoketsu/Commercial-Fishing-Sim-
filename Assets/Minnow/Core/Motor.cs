@@ -45,7 +45,7 @@ namespace Minnow
             return v.LengthSquared()>1 ? V.Normalize(v) : v;
         }
 
-        public static void Step(ref Sailor s, Command input, Frame previous, Frame now, ISea sea, int cargo)
+        public static void Step(ref Sailor s, Command input, Frame previous, Frame now, ISea sea, int cargo, bool carrying=false)
         {
             s.Yaw = input.Yaw; s.Pitch = input.Pitch;
             if (s.Mode==Mode.Helm || s.Mode==Mode.Towed) return;
@@ -64,6 +64,7 @@ namespace Minnow
                 s.Braced = (byte)(input.Has(Buttons.Brace) ? 1 : 0);
                 s.Duck = (byte)(input.Has(Buttons.Duck)||Deck.Blocked(s.Pos,1.78f,cargo) ? 1 : 0);
                 float speed = s.Braced==1 ? 0 : s.Duck==1 ? 1.95f : input.Has(Buttons.Sprint) ? 5.6f : 3.35f;
+                if (carrying) speed*=.72f;
                 V before = s.Pos;
                 MoveXZ(ref s.Pos,wish*speed*Dt,s.Height,cargo);
                 bool jump = input.Has(Buttons.Jump) && s.Braced==0 && s.Duck==0;

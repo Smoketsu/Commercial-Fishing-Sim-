@@ -17,6 +17,16 @@ namespace Minnow
     {
         public readonly Sailor[] Crew = new Sailor[6];
         public Ring Line;
+        public Tote Box=Tote.Initial;
+        Frame lastHull=new Frame(V.Zero,System.Numerics.Quaternion.Identity,V.Zero,V.Zero,V.Zero);
+
+        public bool HandleTote(ulong id,ToteAction action,int revision,Frame hull)
+        {
+            int i=Find(id);
+            if (i<0 || !Box.Request(action,revision,Crew[i],hull,Cargo,Line)) return false;
+            lastHull=hull;
+            return true;
+        }
         public ulong Pilot;
         public int Cargo;
         public bool Lamp;
@@ -34,6 +44,7 @@ namespace Minnow
         {
             if (Pilot==id) {Pilot=0; Rudder=0;}
             if (Line.User==id) Line=default;
+            if (Box.Owner==id) Box.Release(lastHull,V.Zero);
         }
         public void Leave(ulong id)
         {
@@ -44,12 +55,12 @@ namespace Minnow
         }
         public void Reset()
         {
-            Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; Lamp=false;
+            Box.Restore(); Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; Lamp=false;
             for (int i=0;i<6;i++) if (Crew[i].Id!=0) Crew[i].Board(Deck.Spawn(i));
         }
         public bool Shift(int side, Frame f)
         {
-            if (side < -1 || side > 1) return false;
+            if (side < -1 || side > 1 || Box.Obstructs(side,f)) return false;
             foreach (var s in Crew)
                 if (s.Id!=0 && !Deck.CanShift(f.Local(s.World(f)),side)) return false;
             Cargo=side; return true;
@@ -80,6 +91,7 @@ namespace Minnow
         public void Act(int i, ActionKey action, Frame f)
         {
             if (i<0 || i>=Crew.Length || Crew[i].Id==0) return;
+            lastHull=f;
             ref Sailor s=ref Crew[i];
             if (action==ActionKey.Respawn || action==ActionKey.Overboard)
             {
@@ -91,6 +103,7 @@ namespace Minnow
                 }
                 return;
             }
+            if (Box.Owner==s.Id) return;
             if (action==ActionKey.Drop)
             {
                 if (Line.User==s.Id)
@@ -137,6 +150,7 @@ namespace Minnow
         }
         public void Tick(Command[] inputs, Frame old, Frame f, ISea sea)
         {
+            lastHull=f;
             bool pull=false;
             for (int i=0;i<Crew.Length;i++)
             {
@@ -149,10 +163,22 @@ namespace Minnow
                     Throttle=Math.Clamp(Throttle+input.Z*Motor.Dt*.54f,-.55f,1);
                     Rudder+=.12f*(input.X-Rudder);
                 }
-                Motor.Step(ref s,input,old,f,sea,Cargo);
-                if (s.Mode==Mode.Deck && input.Has(Buttons.Reel) &&
+                bool carrying=Box.Owner==s.Id;
+                V before=s.Pos;
+                Motor.Step(ref s,input,old,f,sea,Cargo,carrying);
+                if (carrying)
+                {
+                    if (s.Mode==Mode.Deck)
+                    {
+                        Box.Velocity=(s.Pos-before)/Motor.Dt;
+                        Box.Point=Tote.Hand(s,Cargo);
+                    }
+                    else Box.Release(f,V.Zero);
+                }
+                if (!carrying && s.Mode==Mode.Deck && input.Has(Buttons.Reel) &&
                     Deck.Nearby(s.Pos,s.Mode,Cargo)==Fixture.Ring) pull=true;
             }
+            Box.Step(old,f,sea,Cargo);
             StepRing(f,sea,pull);
         }
         void StepRing(Frame f, ISea sea, bool pull)
