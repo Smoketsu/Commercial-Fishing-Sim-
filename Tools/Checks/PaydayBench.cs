@@ -80,12 +80,59 @@ static class PaydayBench
         Console.WriteLine($"PASS  {onTime} bell wins and {tows} tow wins, 60 single payrolls, {lost}/{sent} synthetic losses");
     }
 
+    static void Wrecks(string root)
+    {
+        foreach(var reason in new[]{Loss.Flood,Loss.Wipe})
+        foreach(int size in new[]{2,6})
+        {
+            var ids=Enumerable.Range(0,size).Select(_=>Guid.NewGuid()).ToArray();
+            string path=Path.Combine(root,"loss"+reason+size);
+            bool fault=false;
+            Payday Load()
+            {
+                var p=new Payday(PortCodec.Load(path),b=>{
+                    if(fault) throw new IOException("Test failure");
+                    PortCodec.Save(path,b);
+                },42);
+                for(int i=0;i<size;i++) Require(p.Join(ids[i],"Crew "+i,(ulong)i+1)==i,"Loss reconnect");
+                return p;
+            }
+            var p=Load();
+            for(int day=1;day<=3;day++)
+            {
+                Require(p.Depart(1,p.Book.Revision),"Pre-wreck departure");
+                if(day<3)
+                {
+                    Return(p);
+                    Require(p.Bell(1,p.Book.Generation,p.Book.Lines,dock,Catch(24)),"Eligible prior sale");
+                }
+                else
+                {
+                    fault=true;
+                    Require(!p.Tick(Catch(24),reason) && p.Frozen && !p.Tick(default,reason),"Lost wreck checkpoint");
+                    fault=false;
+                    Require(p.Retry() && !p.Retry(),"Retry settlement");
+                    p=Load();
+                    Require(p.Book.Last.Disaster==reason && p.Book.Last.Gross==0 && p.Book.Last.Deposited==24 &&
+                        p.Book.Stage==TripStage.Settlement && !p.Tick(default,reason),"Spent day on disk");
+                }
+                var pay=new int[size];pay[1]=10;
+                Require(p.Pay(1,p.Book.Revision,pay),"Disaster wages");
+            }
+            p=Load();
+            Require(p.Book.Banked==1200 && p.Book.Cash==1370 && p.Book.Members[1].Wallet==30 &&
+                p.Book.Stage==(size==2 ? TripStage.Cleared:TripStage.Failed),"Disaster final balance");
+        }
+        Console.WriteLine("PASS  4 day-three loss contracts, forced save retries, unsigned and final reloads");
+    }
+
     public static void Run()
     {
         Races();
         string root=Path.Combine(Path.GetTempPath(),"minnow-"+Guid.NewGuid().ToString("N"));
         try
         {
+            Wrecks(root);
             var ids=Enumerable.Range(0,6).Select(_=>Guid.NewGuid()).ToArray();
             int runs=0;
             foreach(int size in Enumerable.Range(2,5))

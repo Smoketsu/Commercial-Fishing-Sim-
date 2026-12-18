@@ -17,7 +17,7 @@ namespace Minnow
         {
             using var stream=new MemoryStream();
             using var w=new BinaryWriter(stream,Encoding.UTF8,true);
-            w.Write(0x32594643); // CFY2
+            w.Write(0x33594643); // CFY3 adds a per-receipt disaster reason
             w.Write((byte)format);
             w.Write((byte)book.Stage);
             w.Write(book.Generation);w.Write(book.Revision);w.Write(book.Target);
@@ -34,7 +34,7 @@ namespace Minnow
             foreach(var d in book.Days)
             {
                 w.Write(d.Day);w.Write(d.Seed);w.Write(d.Opening);w.Write(d.Signer);
-                w.Write(d.Ticks);w.Write(d.LooseCount);w.Write(d.LooseCents);w.Write(d.Escaped);w.Write(d.Packed);w.Write(d.Uncollected);w.Write(d.Late);
+                w.Write(d.Ticks);w.Write(d.LooseCount);w.Write(d.LooseCents);w.Write(d.Escaped);w.Write(d.Packed);w.Write(d.Uncollected);w.Write(d.Late);w.Write((byte)d.Disaster);
                 Numbers(d.Crew);Numbers(d.Wages);Numbers(d.Boxes);
             }
             if(format==Format.Public) w.Write(book.Lines);
@@ -49,7 +49,8 @@ namespace Minnow
         {
             using var stream=new MemoryStream(bytes);
             using var r=new BinaryReader(stream);
-            Check(r.ReadInt32()==0x32594643 && r.ReadByte()==(byte)format);
+            int version=r.ReadInt32();
+            Check((version==0x33594643 || version==0x32594643) && r.ReadByte()==(byte)format);
             var b=new Company{Stage=(TripStage)r.ReadByte(),Generation=r.ReadInt32(),Revision=r.ReadInt32(),
                 Target=r.ReadInt32(),Captain=r.ReadInt32(),Mate=r.ReadInt32()};
             int count=r.ReadByte();
@@ -76,7 +77,9 @@ namespace Minnow
             {
                 var d=new Receipt{Day=r.ReadInt32(),Seed=r.ReadInt32(),Opening=r.ReadInt32(),Signer=r.ReadInt32(),
                     Ticks=r.ReadInt32(),LooseCount=r.ReadInt32(),LooseCents=r.ReadInt32(),Escaped=r.ReadInt32(),
-                    Packed=r.ReadInt32(),Uncollected=r.ReadInt32(),Late=r.ReadBoolean(),Crew=Numbers(),Wages=Numbers(),Boxes=Numbers()};
+                    Packed=r.ReadInt32(),Uncollected=r.ReadInt32(),Late=r.ReadBoolean(),
+                    Disaster=version==0x32594643 ? Loss.None:(Loss)r.ReadByte(),Crew=Numbers(),Wages=Numbers(),Boxes=Numbers()};
+                Check((byte)d.Disaster<=(byte)Loss.Wipe && (!d.Late || d.Disaster==Loss.None));
                 Check(d.Day==i+1 && d.Opening==b.Cash && d.Crew.Length>=2 &&
                     d.Crew.Distinct().Count()==d.Crew.Length && d.Crew.All(k=>k>=0 && k<count));
                 Check(d.Signer>=-1 && d.Signer<count && d.Wages.Length==(d.Signer==-1 ? 0:d.Crew.Length) &&
