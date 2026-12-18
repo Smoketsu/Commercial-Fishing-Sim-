@@ -1,0 +1,149 @@
+using System;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
+using Object=UnityEngine.Object;
+
+namespace Minnow.Editor
+{
+    public static class TrialBuilder
+    {
+        public const string Dir="Assets/MinnowGenerated";
+        const string ScenePath=Dir+"/SeaTrial.unity";
+
+        [MenuItem("Minnow/1  Generate and open Sea Trial")]
+        public static void Generate()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Stop Play Mode first.");
+            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            var hd=GraphicsSettings.currentRenderPipeline as HDRenderPipelineAsset;
+            if (hd==null) throw new InvalidOperationException("Select the High Definition 3D template and active HDRP quality level.");
+            if (!AssetDatabase.IsValidFolder(Dir)) AssetDatabase.CreateFolder("Assets","MinnowGenerated");
+            EnableWater(hd);
+            if (GraphicsSettings.defaultRenderPipeline is HDRenderPipelineAsset defaultHD) EnableWater(defaultHD);
+            for (int i=0;i<QualitySettings.names.Length;i++)
+                if (QualitySettings.GetRenderPipelineAssetAt(i) is HDRenderPipelineAsset quality) EnableWater(quality);
+
+            var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
+            var trial=new GameObject("Sea Trial").AddComponent<SeaTrial>();
+            trial.ocean=Environment();
+            trial.eyes=CameraRig();
+            var boat=trial.vessel=new GameObject("Tin Minnow - host physics").AddComponent<Vessel>();
+            boat.tuning=Asset<HullSettings>("Hull");
+            boat.body=boat.gameObject.AddComponent<Rigidbody>();
+            boat.body.isKinematic=true;
+            boat.transform.position=new Vector3(0,.8f,0);
+            trial.view=BoatBuilder.Build(boat);
+
+            var prefab=new GameObject("CrewPeer");
+            prefab.AddComponent<NetworkObject>();
+            prefab.AddComponent<CrewPeer>();
+            var asset=PrefabUtility.SaveAsPrefabAsset(prefab,Dir+"/CrewPeer.prefab");
+            Object.DestroyImmediate(prefab);
+            if (!asset) throw new InvalidOperationException("Crew prefab save failed");
+            var manager=new GameObject("Network Manager");
+            trial.transport=manager.AddComponent<UnityTransport>();
+            trial.net=manager.AddComponent<NetworkManager>();
+            trial.net.NetworkConfig=new NetworkConfig
+            {
+                NetworkTransport=trial.transport,PlayerPrefab=asset,TickRate=50,
+                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=3
+            };
+            EditorUtility.SetDirty(trial.net);
+            if (!EditorSceneManager.SaveScene(scene,ScenePath)) throw new InvalidOperationException("Scene save failed");
+            EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)}
+                .Concat(EditorBuildSettings.scenes.Where(s=>s.path!=ScenePath)).ToArray();
+            AssetDatabase.SaveAssets();
+            Debug.Log("Sea Trial ready. Press Play and select Host on LAN.");
+        }
+        static void EnableWater(HDRenderPipelineAsset hd)
+        {
+            var settings=hd.currentPlatformRenderPipelineSettings;
+            if (settings.supportWater) return;
+            settings.supportWater=true;
+            hd.currentPlatformRenderPipelineSettings=settings;
+            EditorUtility.SetDirty(hd);
+        }
+        static T Asset<T>(string name) where T:ScriptableObject
+        {
+            string path=Dir+"/"+name+".asset";
+            var obj=AssetDatabase.LoadAssetAtPath<T>(path);
+            if (obj) return obj;
+            obj=ScriptableObject.CreateInstance<T>();
+            AssetDatabase.CreateAsset(obj,path);
+            return obj;
+        }
+        static Camera CameraRig()
+        {
+            var go=new GameObject("First person"){tag="MainCamera"};
+            var cam=go.AddComponent<Camera>();cam.nearClipPlane=.045f;cam.farClipPlane=3500;
+            go.AddComponent<AudioListener>();
+            var data=go.GetComponent<HDAdditionalCameraData>() ?? go.AddComponent<HDAdditionalCameraData>();
+            data.customRenderingSettings=true;
+            data.clearColorMode=HDAdditionalCameraData.ClearColorMode.Sky;
+            foreach (var f in new[]{FrameSettingsField.TransparentObjects,FrameSettingsField.Refraction,FrameSettingsField.Water})
+            {
+                data.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)f]=true;
+                data.renderingPathCustomFrameSettings.SetEnabled(f,true);
+            }
+            go.transform.position=new Vector3(8,5,-12);
+            go.transform.LookAt(Vector3.up);
+            return cam;
+        }
+        static T Component<T>(VolumeProfile p) where T:VolumeComponent
+        {
+            if (p.TryGet<T>(out var c)) return c;
+            c=p.Add<T>();
+            AssetDatabase.AddObjectToAsset(c,p);
+            EditorUtility.SetDirty(p);
+            return c;
+        }
+        static Ocean Environment()
+        {
+            var sea=new GameObject("Coastal trial area").AddComponent<Ocean>();
+            sea.water=new GameObject("HDRP Ocean").AddComponent<WaterSurface>();
+            sea.water.surfaceType=WaterSurfaceType.OceanSeaLake;
+            sea.water.geometryType=WaterGeometryType.Infinite;
+            sea.water.scriptInteractions=true;
+            sea.water.cpuEvaluateRipples=false;
+            var volume=sea.sky=sea.gameObject.AddComponent<Volume>();
+            volume.isGlobal=true;volume.priority=100;
+            var profile=volume.sharedProfile=Asset<VolumeProfile>("Trial sky");
+            Component<WaterRendering>(profile).enable.Override(true);
+            Component<VisualEnvironment>(profile).skyType.Override((int)SkyType.Gradient);
+            var gradient=Component<GradientSky>(profile);
+            gradient.top.Override(new Color(.09f,.26f,.5f));
+            gradient.middle.Override(new Color(.67f,.8f,.9f));
+            gradient.bottom.Override(new Color(.25f,.44f,.53f));
+            gradient.exposure.Override(10);
+            var exposure=Component<Exposure>(profile);
+            exposure.mode.Override(ExposureMode.Fixed);exposure.fixedExposure.Override(12.6f);
+            var fog=Component<Fog>(profile);
+            fog.enabled.Override(true);fog.meanFreePath.Override(2100);
+            foreach (var item in profile.components) EditorUtility.SetDirty(item);
+            var light=sea.sun=new GameObject("Sun").AddComponent<Light>();
+            light.type=LightType.Directional;
+            if (!light.GetComponent<HDAdditionalLightData>()) light.gameObject.AddComponent<HDAdditionalLightData>();
+            light.transform.rotation=Quaternion.Euler(37,-29,0);
+            light.shadows=LightShadows.Soft;light.intensity=72000;
+            RenderSettings.sun=light;
+            return sea;
+        }
+
+        [MenuItem("Minnow/2  Build Windows test player")]
+        public static void Windows()
+        {
+            if (!AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath)) Generate();
+            System.IO.Directory.CreateDirectory("Build/SeaTrial");
+            var report=BuildPipeline.BuildPlayer(new[]{ScenePath},"Build/SeaTrial/Minnow.exe",
+                BuildTarget.StandaloneWindows64,BuildOptions.Development);
+            if (report.summary.result!=UnityEditor.Build.Reporting.BuildResult.Succeeded)
+                throw new InvalidOperationException("Windows build failed. Inspect the Console.");
+        }
+    }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Minnow.Editor",
+  "includePlatforms": ["Editor"],
+  "references": [
+    "Minnow.Core", "Minnow.Runtime", "Unity.Netcode.Runtime",
+    "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.HighDefinition.Runtime"
+  ]
+}
