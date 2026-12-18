@@ -24,18 +24,41 @@ Stand together at one socket. Have the second player press **R** on the occupied
 
 - `Core/FirstFish.cs` holds six value-type rods and one shared tub. `Core/Watch.Fishing.cs` advances them on the host's 50 Hz tick. A live fish belongs to a rail. A transfer changes control of that rail. A successful lift increments the shared catch and consumes the hook in the same server call. Each discrete action includes the observed revision. The server checks sender, range, hands, phase and revision before committing. Reel and ease use the existing input stream. Full snapshots include catch, timers, holders and challengers for late joiners.
 - The host derives an outward cast from the current view and samples water at the float. Two moving schools start near the boat, with a larger school farther forward after the first landing. Headlands are a decorative backdrop. They have no shore collision or mooring. The fish fight is a distance and tension model. Line snags, a physical rope solver, throwing individual fish and full on-foot rod handling are outside this pass.
-- The manual packing order is one shared four-fish tub, ice, seal, carry, then the next of six numbered hold slots. Partial batches are allowed. The display uses the GDD estimate of $25 per mackerel. Each fish loses grade independently at four and eight minutes (80% and 50%). Ice locks the current batch value. There is no sale, wallet, quota, persistence or dock. The catch applies a provisional 0.6 kg per fish plus 1 kg for the tub or 3 kg with ice. Gear, gulls, distant hills and fish use placeholder meshes. The old test tote is separate.
+- The manual packing order is one shared four-fish tub, ice, seal, carry, then the next of six numbered hold slots. Partial batches are allowed. The display uses the GDD estimate of $25 per mackerel. Each fish loses grade independently at four and eight minutes (80% and 50%). Ice locks the current batch value. There is no sale, wallet, quota, persistence or dock. The catch applies a provisional 0.6 kg per fish plus 1 kg for the tub or 3 kg with ice. Gulls and distant hills still use placeholder meshes. The old test tote is separate.
 - `Runtime/FishView.cs` poses the generated fittings. `Runtime/SeaTrial.Fishing.cs` handles controls, sound and feedback. `Editor/BoatBuilder.Inlet.cs` supplies the new visuals. The original Blender vessel export does not include these Unity scene objects. Regenerate after changing the builder.
 - The .NET layout check measured a 1,128-byte snapshot before NGO and transport overhead, versus 736 bytes for 0.5. Verify actual payload and delivery with six players. Profile the extra water queries and visible meshes in the Editor and Windows build.
 
+## Rod and catch presentation
+
+Regenerate **Minnow → 1 Generate and open Sea Trial** even if your previous scene already uses protocol 7. Existing scenes lack the new rig references. No package changes, Blender installation or Inspector wiring are needed for play.
+
+- The starter model is a graphite spinning rod with an underslung reel, a left-hand crank and a foam grip. The local right hand secures the seat. The left glove follows the knob through its rotation. The rotor spins four times per turn. Remote crew use the existing blockout sleeves with reach adjusted to the same grip and crank.
+- `Editor/Loft.Tackle.cs` produces 22 shared parts. `Editor/TackleBake.cs` creates one HDRP material with colour and mask textures, then reuses the meshes across the six stations and tub. All new pieces are visual only. A station's ten linked sections preserve rod length as load increases. The fish's mouth is the line endpoint. Its rear body and fork move in sequence.
+- `Core/RodMotion.cs` samples the windup, forward stroke, tip recovery, dip, hook set, fight, lift and break. `Core/RailPlayback.cs` keeps the shaft angle with the station, interpolates the hook and limits animation extrapolation to two ticks. Local input drives the crank immediately in a fight. Other peers estimate rotation from the hook's horizontal speed and surge tension. Exact crank phase can differ. The host decides every hit, break and landing.
+- A cast reaches the surface after 0.94 seconds of presentation. The server already knows its destination. An early strike is still a miss. The surfaced fish rises into view on **Alongside** and remains on the line until the host accepts **Lift**. The catch then appears directly in the tub. Foam and spray reuse the hook height and do not displace the HDRP water.
+- The renderer uses a camera-relative pose for the owner and a world pose for observers. Wide turns can pull the line through the boat. The straight line has no snag or occlusion solver. Check wrist, rail and camera clipping in Unity. The remote arms are a temporary single-piece reach approximation.
+
+### Repeat the art check
+
+Run the following in the repo root with .NET 8. For the optional Blender preview, use Blender 4.3 and an existing output folder. Remove the trailing frame numbers to render all 216 frames at 24 fps.
+
+```sh
+dotnet run --project Tools/Tackle -c Release -- gear.json
+blender -b -P Tools/Tackle/Preview.py -- gear.json preview- 1280 40 18 124 211
+```
+
+The tool checks the 22,354 triangles and normals, then samples the same C# motion curves used in play. The demonstration shortens the wait and scripts the fish path, tension, lighting, water and final camera move. The close-up is for art review. The game leaves camera control with the player. The preview files are disposable and should stay outside source control.
+
 ## Evidence and remaining tests
 
-Run `dotnet run --project Tools/Checks -c Release` from the source checkout. All 29 portable scenarios passed, including six simultaneous hooks, a full tub, timed grades, the spawn-to-pad walking route, recovery after disconnect and a moving boat loading the line. A separate fixed-seed harness ran 20 contested handoffs each with two and six simulated crew, 50 ms per leg and 2% independent loss. Every replica finished with one catch per run. Slowest scripted times were 13.96 s and 14.02 s from a prepared rail. This model does not exercise NGO, graphics or human reaction times.
+Run `dotnet run --project Tools/Checks -c Release` from the source checkout. All 32 portable scenarios passed, including six simultaneous hooks, a full tub, timed grades, the spawn-to-pad walking route, recovery after disconnect and a moving boat loading the line. A separate fixed-seed harness ran 20 contested handoffs each with two and six simulated crew, 50 ms per leg and 2% independent loss. Every replica finished with one catch per run. Slowest scripted times were 13.96 s and 14.02 s from a prepared rail. This model does not exercise NGO, graphics or human reaction times.
 
-Unity compilation, import, Play Mode, Windows and live sessions remain unverified. After 0.5 integration, run these on a fresh protocol 7 build.
+The portable checks include bending under load, all 12 rail and bait combinations, mid-cast handoff, stalled snapshots, late join and reset. The Play Mode smoke test now exercises the generated gear using a copy of a host observation. Unity compilation, import, Play Mode, Windows and live sessions remain unverified. After 0.5 integration, run these on a fresh protocol 7 build.
 
 | Trial | What to record |
 | --- | --- |
+| Rod pose | Try FOV 55, 78 and 105. Cast at the shortest and longest range, crouch, turn, then reel and ease. Record clipping, line continuity, finger contact and whether the float remains visible against foam |
+| Late join | Join during each of cast, surge and alongside. Check that the cast does not restart, the correct hand has the crank and the next lift adds exactly one fish. Park, cut and use F8 while watching both screens |
 | First trip | Spawn-to-lift wall time, time to stow, confusing prompts, float visibility in all three seas, rod bend and reel audio |
 | Guest and host swap | Record rail and hook ID, owner before and after, payout, count and any tension jump. Reverse roles. Test Q veto and consent with pranks off |
 | Six crew | Use every rail. Contest one transfer, fill the tub, park two live rods, stow, then lift both. Compare shared counts and grade across peers |
