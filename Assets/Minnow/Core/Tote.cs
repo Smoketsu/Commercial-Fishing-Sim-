@@ -42,7 +42,7 @@ namespace Minnow
 
         public bool CanTake(Sailor s,int cargo,Ring ring)
         {
-            if (s.Id==0 || s.Mode!=Minnow.Mode.Deck || ring.User==s.Id || Mode!=ToteMode.Deck || Owner!=0) return false;
+            if (s.Id==0 || s.Partner!=0 || s.Mode!=Minnow.Mode.Deck || ring.User==s.Id || Mode!=ToteMode.Deck || Owner!=0) return false;
             V delta=Point-s.Pos;
             delta.Y=0;
             if (delta.LengthSquared()>1.6f*1.6f) return false;

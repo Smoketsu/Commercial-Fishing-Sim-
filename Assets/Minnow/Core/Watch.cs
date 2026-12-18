@@ -13,7 +13,7 @@ namespace Minnow
     }
 
     // Authoritative rules. Slots have stable indices for the duration of a connection.
-    public sealed class Watch
+    public sealed partial class Watch
     {
         public readonly Sailor[] Crew = new Sailor[6];
         public Ring Line;
@@ -23,7 +23,7 @@ namespace Minnow
         public bool HandleTote(ulong id,ToteAction action,int revision,Frame hull)
         {
             int i=Find(id);
-            if (i<0 || !Box.Request(action,revision,Crew[i],hull,Cargo,Line)) return false;
+            if (i<0 || Crew[i].Partner!=0 || !Box.Request(action,revision,Crew[i],hull,Cargo,Line)) return false;
             lastHull=hull;
             return true;
         }
@@ -42,6 +42,7 @@ namespace Minnow
         }
         void Release(ulong id)
         {
+            Unlink(id);
             if (Pilot==id) {Pilot=0; Rudder=0;}
             if (Line.User==id) Line=default;
             if (Box.Owner==id) Box.Release(lastHull,V.Zero);
@@ -56,7 +57,12 @@ namespace Minnow
         public void Reset()
         {
             Box.Restore(); Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; Lamp=false;
-            for (int i=0;i<6;i++) if (Crew[i].Id!=0) Crew[i].Board(Deck.Spawn(i));
+            for (int i=0;i<6;i++) if (Crew[i].Id!=0)
+            {
+                var old=Crew[i];
+                Crew[i]=new Sailor{Id=old.Id,Revision=old.Revision,Ack=old.Ack};
+                Crew[i].Board(Deck.Spawn(i));
+            }
         }
         public bool Shift(int side, Frame f)
         {
@@ -103,7 +109,7 @@ namespace Minnow
                 }
                 return;
             }
-            if (Box.Owner==s.Id) return;
+            if (s.Partner!=0 || Box.Owner==s.Id) return;
             if (action==ActionKey.Drop)
             {
                 if (Line.User==s.Id)
@@ -175,9 +181,10 @@ namespace Minnow
                     }
                     else Box.Release(f,V.Zero);
                 }
-                if (!carrying && s.Mode==Mode.Deck && input.Has(Buttons.Reel) &&
+                if (!carrying && !s.Holding && s.Mode==Mode.Deck && input.Has(Buttons.Reel) &&
                     Deck.Nearby(s.Pos,s.Mode,Cargo)==Fixture.Ring) pull=true;
             }
+            FollowGrips(inputs);
             Box.Step(old,f,sea,Cargo);
             StepRing(f,sea,pull);
         }
