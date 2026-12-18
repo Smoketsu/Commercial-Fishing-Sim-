@@ -7,6 +7,7 @@ namespace Minnow.Editor
 {
     internal sealed partial class Loft
     {
+        internal const float GearUVScale=.5f;
         const string Carbon="182831",Eva="232629",Brass="E7AA46",Chrome="BCCCD1",
             Azure="16A4AA",Lime="CADE76",Gum="ED7032",Palm="AF3B20",Oilskin="EFA72A";
         public static (float metal,float gloss) GearFinish(string key)=>key switch

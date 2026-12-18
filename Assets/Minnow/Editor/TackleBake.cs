@@ -61,7 +61,7 @@ namespace Minnow.Editor
                     verts.AddRange(batch.Value);
                     normals.AddRange(part.Value.Normals[key]);
                     foreach(var p in part.Value.UVs[key])
-                        uv.Add(new System.Numerics.Vector2((slots[key]+.5f+p.X)/Width,.5f+p.Y));
+                        uv.Add(new System.Numerics.Vector2((slots[key]+.5f+p.X*Loft.GearUVScale)/Width,.5f+p.Y*Loft.GearUVScale));
                 }
                 joined.Normals["Gear"]=normals.ToArray();
                 joined.UVs["Gear"]=uv.ToArray();
