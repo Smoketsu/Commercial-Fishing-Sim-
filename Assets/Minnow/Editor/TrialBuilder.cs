@@ -52,7 +52,7 @@ namespace Minnow.Editor
             trial.net.NetworkConfig=new NetworkConfig
             {
                 NetworkTransport=trial.transport,PlayerPrefab=asset,TickRate=50,
-                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=3
+                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=6
             };
             EditorUtility.SetDirty(trial.net);
             if (!EditorSceneManager.SaveScene(scene,ScenePath)) throw new InvalidOperationException("Scene save failed");

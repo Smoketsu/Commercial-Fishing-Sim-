@@ -3,8 +3,8 @@ using V = System.Numerics.Vector3;
 
 namespace Minnow
 {
-    public enum Mode : byte { Deck, Air, Swim, Climbing, Helm, Towed }
-    [Flags] public enum Buttons : byte { Sprint=1, Duck=2, Jump=4, Brace=8, Reel=16 }
+    public enum Mode : byte { Deck, Air, Swim, Climbing, Helm, Towed, Stagger, Down, Held }
+    [Flags] public enum Buttons : byte { Sprint=1, Duck=2, Jump=4, Brace=8, Reel=16, Grip=32 }
     public struct Command
     {
         public int Seq;
@@ -23,11 +23,23 @@ namespace Minnow
         public int Ack;
         public float Yaw, Pitch, Progress;
         public byte Duck, Braced;
-        public bool Local => Mode==Mode.Deck || Mode==Mode.Helm || Mode==Mode.Climbing;
+        // A grip links exactly two network IDs. Only the passenger has Mode.Held.
+        public ulong Partner;
+        public int Revision, Gesture;
+        public ushort Protected, Recovery;
+        public byte Lift, MissingGrip, Rescue, Thrown, ShoveCooldown;
+        public bool Holding => Partner!=0 && Mode!=Mode.Held;
+        public bool Local => Mode==Mode.Deck || Mode==Mode.Helm || Mode==Mode.Climbing || Mode==Mode.Down || Mode==Mode.Held || Mode==Mode.Stagger;
         public V World(Frame frame) => Local ? frame.World(Pos) : Pos;
-        public float Height => Duck==1 ? 1.16f : 1.78f;
+        public float Height => Mode==Mode.Down ? .68f : Mode==Mode.Held ? 1.22f : Duck==1 ? 1.16f : 1.78f;
+        public void KnockDown()
+        {
+            Mode=Mode.Down; Recovery=150; Protected=250; Revision++;
+            Velocity=V.Zero; Braced=Duck=Thrown=0;
+        }
         public void Board(V point)
         {
+            Revision++; Recovery=0; Thrown=0;
             Pos = point; Mode = Mode.Deck; Velocity = V.Zero; Braced = Duck = 0; Progress = 0;
         }
     }
@@ -45,10 +57,37 @@ namespace Minnow
             return v.LengthSquared()>1 ? V.Normalize(v) : v;
         }
 
-        public static void Step(ref Sailor s, Command input, Frame previous, Frame now, ISea sea, int cargo)
+        public static void Step(ref Sailor s, Command input, Frame previous, Frame now, ISea sea, int cargo, bool carrying=false)
         {
             s.Yaw = input.Yaw; s.Pitch = input.Pitch;
-            if (s.Mode==Mode.Helm || s.Mode==Mode.Towed) return;
+            if (s.Protected>0) s.Protected--;
+            if (s.ShoveCooldown>0) s.ShoveCooldown--;
+            if (s.Mode==Mode.Helm || s.Mode==Mode.Towed || s.Mode==Mode.Held) return;
+            if (s.Mode==Mode.Down)
+            {
+                if (s.Recovery==0 || --s.Recovery==0) s.Board(s.Pos);
+                return;
+            }
+            if (s.Mode==Mode.Stagger)
+            {
+                V before=s.Pos;
+                MoveXZ(ref s.Pos,s.Velocity*Dt,1.78f,cargo);
+                if (!Deck.Supported(s.Pos))
+                {
+                    s.Pos=now.World(s.Pos);
+                    s.Velocity=now.At(s.Pos)+now.Direction(s.Velocity);
+                    s.Mode=Mode.Air;
+                    return;
+                }
+                if ((s.Pos-before-s.Velocity*Dt).LengthSquared()>.00001f && s.Velocity.Length()>1.85f)
+                {
+                    s.KnockDown();
+                    return;
+                }
+                s.Velocity*=.94f;
+                if (s.Velocity.LengthSquared()<.25f) s.Board(s.Pos);
+                return;
+            }
             if (s.Mode==Mode.Climbing)
             {
                 s.Progress = MathF.Min(1,s.Progress+Dt/1.25f);
@@ -64,8 +103,16 @@ namespace Minnow
                 s.Braced = (byte)(input.Has(Buttons.Brace) ? 1 : 0);
                 s.Duck = (byte)(input.Has(Buttons.Duck)||Deck.Blocked(s.Pos,1.78f,cargo) ? 1 : 0);
                 float speed = s.Braced==1 ? 0 : s.Duck==1 ? 1.95f : input.Has(Buttons.Sprint) ? 5.6f : 3.35f;
+                if (s.Holding) speed=MathF.Min(speed,2.15f);
+                else if (carrying) speed*=.72f;
                 V before = s.Pos;
                 MoveXZ(ref s.Pos,wish*speed*Dt,s.Height,cargo);
+                if (s.Holding)
+                {
+                    if (!Deck.Supported(s.Pos)) s.Pos=before;
+                    s.Velocity=(s.Pos-before)/Dt;
+                    return;
+                }
                 bool jump = input.Has(Buttons.Jump) && s.Braced==0 && s.Duck==0;
                 if (!jump && Deck.Supported(s.Pos)) return;
                 V relative = (s.Pos-before)/Dt;
@@ -97,7 +144,7 @@ namespace Minnow
                 if (p.Y>=0 && p.Y+step.Y<=0 && Deck.Supported(p))
                 {
                     p.Y=0;
-                    s.Board(p);
+                    Land(ref s,p,now);
                     return;
                 }
                 V next = p + V.UnitY*step.Y;
@@ -107,7 +154,15 @@ namespace Minnow
                     if (step.Y<0 && !Deck.Blocked(p,s.Height,cargo))
                     {
                         V safe = new V(p.X,0,p.Z);
-                        if (FindFooting(ref safe,cargo)) { s.Board(safe); return; }
+                        if (FindFooting(ref safe,cargo)) { Land(ref s,safe,now); return; }
+                        // The sealed forepeak is not a walkable platform. Clear its outside edge
+                        // even when a vertical throw arrives with no horizontal velocity.
+                        if(p.Z>Deck.Length/2)
+                        {
+                            p.Z=7.8f;
+                            s.Velocity=now.At(now.World(p))+now.Direction(V.UnitZ);
+                            break;
+                        }
                     }
                     s.Velocity.Y = MathF.Min(0,s.Velocity.Y);
                 }
@@ -116,9 +171,17 @@ namespace Minnow
             s.Pos = now.World(p);
             if ((!Deck.Supported(p) || p.Y<-.12f) && s.Pos.Y <= sea.Height(s.Pos)-.32f)
             {
-                s.Mode=Mode.Swim; s.Duck=0; s.Pos=OutsideHull(s.Pos,now);
+                s.Mode=Mode.Swim; s.Duck=s.Thrown=0; s.Pos=OutsideHull(s.Pos,now);
                 s.Velocity*=.45f;
             }
+        }
+
+        static void Land(ref Sailor s,V p,Frame hull)
+        {
+            float impact=V.Dot(hull.At(hull.World(p))-s.Velocity,hull.Direction(V.UnitY));
+            bool hard=s.Thrown!=0 || impact>7.4f;
+            s.Board(p);
+            if (hard) s.KnockDown();
         }
 
         static bool FindFooting(ref V p,int cargo)
@@ -143,7 +206,10 @@ namespace Minnow
         public static V OutsideHull(V p,Frame frame)
         {
             V q = frame.Local(p);
-            float dx = Deck.Width/2+.32f-MathF.Abs(q.X), dz = Deck.Length/2+.32f-MathF.Abs(q.Z);
+            // Taper clearance toward the waterline at the stem.
+            float beam=Deck.Width/2+.32f;
+            if(q.Z>5.5f) beam-=MathF.Min(1.9f,(q.Z-5.5f)*1.18f);
+            float dx=beam-MathF.Abs(q.X), dz=q.Z>0 ? 7.15f-q.Z : Deck.Length/2+.32f+q.Z;
             if (dx<=0 || dz<=0) return p;
             if (dx<dz) q.X+=q.X<0 ? -dx : dx;
             else q.Z+=q.Z<0 ? -dz : dz;

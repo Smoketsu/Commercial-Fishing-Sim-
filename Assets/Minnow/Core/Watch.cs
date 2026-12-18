@@ -4,7 +4,7 @@ using V = System.Numerics.Vector3;
 namespace Minnow
 {
     public enum RingMode : byte { Rack, Held, Flying, Floating, Attached, Returning }
-    public enum ActionKey : byte { Use, Throw, Drop, Overboard, Respawn }
+    public enum ActionKey : byte { Use, Throw, Drop, Overboard, Respawn, OpenIce, CloseIce, OpenHatch, CloseHatch }
     public struct Ring
     {
         public RingMode State;
@@ -13,13 +13,23 @@ namespace Minnow
     }
 
     // Authoritative rules. Slots have stable indices for the duration of a connection.
-    public sealed class Watch
+    public sealed partial class Watch
     {
         public readonly Sailor[] Crew = new Sailor[6];
         public Ring Line;
+        public Tote Box=Tote.Initial;
+        Frame lastHull=new Frame(V.Zero,System.Numerics.Quaternion.Identity,V.Zero,V.Zero,V.Zero);
+
+        public bool HandleTote(ulong id,ToteAction action,int revision,Frame hull)
+        {
+            int i=Find(id);
+            if (i<0 || Crew[i].Partner!=0 || !Box.Request(action,revision,Crew[i],hull,Cargo,Line)) return false;
+            lastHull=hull;
+            return true;
+        }
         public ulong Pilot;
         public int Cargo;
-        public bool Lamp;
+        public bool Lamp, HatchOpen, IceOpen;
         public float Throttle, Rudder;
         public int Find(ulong id) => Array.FindIndex(Crew,c=>c.Id==id);
         public int Join(ulong id)
@@ -32,8 +42,10 @@ namespace Minnow
         }
         void Release(ulong id)
         {
+            Unlink(id);
             if (Pilot==id) {Pilot=0; Rudder=0;}
             if (Line.User==id) Line=default;
+            if (Box.Owner==id) Box.Release(lastHull,V.Zero);
         }
         public void Leave(ulong id)
         {
@@ -44,18 +56,23 @@ namespace Minnow
         }
         public void Reset()
         {
-            Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; Lamp=false;
-            for (int i=0;i<6;i++) if (Crew[i].Id!=0) Crew[i].Board(Deck.Spawn(i));
+            Box.Restore(); Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; Lamp=HatchOpen=IceOpen=false;
+            for (int i=0;i<6;i++) if (Crew[i].Id!=0)
+            {
+                var old=Crew[i];
+                Crew[i]=new Sailor{Id=old.Id,Revision=old.Revision,Ack=old.Ack};
+                Crew[i].Board(Deck.Spawn(i));
+            }
         }
         public bool Shift(int side, Frame f)
         {
-            if (side < -1 || side > 1) return false;
+            if (side < -1 || side > 1 || Box.Obstructs(side,f)) return false;
             foreach (var s in Crew)
                 if (s.Id!=0 && !Deck.CanShift(f.Local(s.World(f)),side)) return false;
             Cargo=side; return true;
         }
 
-        public static string Prompt(Sailor s, Frame f, Ring line, int cargo, ulong pilot)
+        public static string Prompt(Sailor s, Frame f, Ring line, int cargo, ulong pilot, bool hatch=false, bool ice=false)
         {
             if (s.Mode==Mode.Helm) return "E  Leave helm     C  Camera     W/S  Throttle     A/D  Rudder";
             if (s.Mode==Mode.Towed) return "On rescue line   /   G  Let go";
@@ -69,6 +86,12 @@ namespace Minnow
                 case Fixture.Ring: return line.State==RingMode.Rack ? "E  Take life ring" :
                     line.State==RingMode.Held ? "Ring in use" : "Hold LMB  Haul line";
                 case Fixture.Ladder: return "E  Climb ladder";
+                case Fixture.Ice: return ice ? "E  Close ice box" : "E  Open ice box";
+                case Fixture.Hatch: return hatch ? "E  Close hatch     Engine (port)   /   Bilge pump (starboard)" : "E  Open service hatch";
+                case Fixture.Chart:
+                    float bearing=MathF.Atan2(-f.Origin.X,-f.Origin.Z)*57.29578f;
+                    float range=MathF.Sqrt(f.Origin.X*f.Origin.X+f.Origin.Z*f.Origin.Z);
+                    return range<1 ? "Chart   /   At trial origin" : $"Chart   /   Trial origin  {range:F0} m   Bearing {(bearing+360)%360:000}°";
                 case Fixture.Lamp: return "E  Deck light";
                 case Fixture.Ballast: return "E  Shift ballast";
             }
@@ -76,10 +99,20 @@ namespace Minnow
                 s.Braced==1 ? "Braced" : "";
         }
 
+        // Send an explicit desired state. Two friends opening the same cover should
+        // leave it open. A delayed request must never toggle an unrelated fitting.
+        public static ActionKey UseKey(Fixture station,bool hatch,bool ice)
+        {
+            if(station==Fixture.Hatch) return hatch ? ActionKey.CloseHatch : ActionKey.OpenHatch;
+            if(station==Fixture.Ice) return ice ? ActionKey.CloseIce : ActionKey.OpenIce;
+            return ActionKey.Use;
+        }
+
         static bool Reach(Sailor s,Ring r) => V.Distance(s.Pos+V.UnitY*1.2f,r.Point)<2.2f;
         public void Act(int i, ActionKey action, Frame f)
         {
             if (i<0 || i>=Crew.Length || Crew[i].Id==0) return;
+            lastHull=f;
             ref Sailor s=ref Crew[i];
             if (action==ActionKey.Respawn || action==ActionKey.Overboard)
             {
@@ -91,6 +124,7 @@ namespace Minnow
                 }
                 return;
             }
+            if (s.Partner!=0 || Box.Owner==s.Id) return;
             if (action==ActionKey.Drop)
             {
                 if (Line.User==s.Id)
@@ -109,7 +143,15 @@ namespace Minnow
                 Line.State=RingMode.Flying; Line.User=0;
                 return;
             }
-            if (action!=ActionKey.Use) return;
+            if (action!=ActionKey.Use)
+            {
+                if (Line.User==s.Id || s.Mode!=Mode.Deck) return;
+                Fixture station=Deck.Nearby(s.Pos,s.Mode,Cargo);
+                if (action!=UseKey(station,HatchOpen,IceOpen)) return;
+                if (station==Fixture.Hatch) HatchOpen=action==ActionKey.OpenHatch;
+                if (station==Fixture.Ice) IceOpen=action==ActionKey.OpenIce;
+                return;
+            }
             if (s.Mode==Mode.Helm) {Release(s.Id); s.Board(Deck.Pilot);return;}
             if (Line.State==RingMode.Held && Line.User==s.Id) return;
             if (s.Mode==Mode.Swim && Line.State==RingMode.Floating && Reach(s,Line))
@@ -137,6 +179,7 @@ namespace Minnow
         }
         public void Tick(Command[] inputs, Frame old, Frame f, ISea sea)
         {
+            lastHull=f;
             bool pull=false;
             for (int i=0;i<Crew.Length;i++)
             {
@@ -149,10 +192,23 @@ namespace Minnow
                     Throttle=Math.Clamp(Throttle+input.Z*Motor.Dt*.54f,-.55f,1);
                     Rudder+=.12f*(input.X-Rudder);
                 }
-                Motor.Step(ref s,input,old,f,sea,Cargo);
-                if (s.Mode==Mode.Deck && input.Has(Buttons.Reel) &&
+                bool carrying=Box.Owner==s.Id;
+                V before=s.Pos;
+                Motor.Step(ref s,input,old,f,sea,Cargo,carrying);
+                if (carrying)
+                {
+                    if (s.Mode==Mode.Deck)
+                    {
+                        Box.Velocity=(s.Pos-before)/Motor.Dt;
+                        Box.Point=Tote.Hand(s,Cargo);
+                    }
+                    else Box.Release(f,V.Zero);
+                }
+                if (!carrying && !s.Holding && s.Mode==Mode.Deck && input.Has(Buttons.Reel) &&
                     Deck.Nearby(s.Pos,s.Mode,Cargo)==Fixture.Ring) pull=true;
             }
+            FollowGrips(inputs);
+            Box.Step(old,f,sea,Cargo);
             StepRing(f,sea,pull);
         }
         void StepRing(Frame f, ISea sea, bool pull)

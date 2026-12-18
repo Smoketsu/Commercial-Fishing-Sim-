@@ -17,17 +17,91 @@ namespace Minnow
             yield return SceneManager.LoadSceneAsync(path);
             var trial=SeaTrial.Active;
             Assert.That(trial,Is.Not.Null);
+            var v=trial.view;
+            foreach(var fitting in new[]{v.tote,v.ring,v.hatch,v.iceLid,v.wheel,v.lever,
+                v.speedNeedle,v.rudderNeedle,v.engineNeedle})
+            {
+                Assert.That(fitting,Is.Not.Null,"Regenerate Sea Trial for 0.5.");
+                Mesh mesh=fitting.GetComponent<MeshFilter>().sharedMesh;
+                Assert.That(mesh.vertexCount,Is.GreaterThan(0));
+                Assert.That(fitting.GetComponent<MeshRenderer>().sharedMaterials.Length,Is.EqualTo(mesh.subMeshCount));
+            }
+            foreach(string group in new[]{"Welded hull","Working deck","Pilothouse","Bridge fittings"})
+            {
+                Transform part=v.hull.Find(group);
+                Assert.That(part,Is.Not.Null,group);
+                var mesh=part.GetComponent<MeshFilter>().sharedMesh;
+                Assert.That(mesh.uv.Length,Is.EqualTo(mesh.vertexCount),group);
+                Assert.That(mesh.tangents.Length,Is.EqualTo(mesh.vertexCount),group);
+                int textured=0;
+                foreach(var finish in part.GetComponent<MeshRenderer>().sharedMaterials)
+                {
+                    if(!finish.GetTexture("_BaseColorMap")) continue;
+                    Assert.That(finish.GetTexture("_MaskMap"),Is.Not.Null,group);
+                    Assert.That(finish.GetTexture("_NormalMap"),Is.Not.Null,group);
+                    textured++;
+                }
+                Assert.That(textured,Is.GreaterThan(0),group);
+            }
+            var hull=v.hull.Find("Welded hull").GetComponent<MeshRenderer>();
+            var rubber=System.Array.Find(hull.sharedMaterials,m=>m &&
+                m.GetTexture("_BaseColorMap") is Texture map && map.name=="Wear-Buoy-Colour");
+            Assert.That(rubber,Is.Not.Null,"Regenerate Sea Trial for the exterior pass.");
+            Assert.That(rubber.GetTexture("_BaseColorMap").width,Is.EqualTo(1024));
+            Assert.That(rubber.GetTexture("_BaseColorMap").height,Is.EqualTo(512));
+            Texture crewAtlas=null;
+            foreach(string group in new[]{"Bridge keepsakes","Deck stowage"})
+            {
+                var part=v.hull.Find(group);
+                Assert.That(part,Is.Not.Null,"Regenerate the scene for the crew fittings.");
+                var materials=part.GetComponent<MeshRenderer>().sharedMaterials;
+                var print=System.Array.Find(materials,m=>m && m.GetTexture("_BaseColorMap") is Texture t && t.name=="Marks");
+                Assert.That(print,Is.Not.Null,group);
+                var image=print.GetTexture("_BaseColorMap");
+                Assert.That(image,Is.Not.Null,group);
+                Assert.That(image.width,Is.EqualTo(1024));
+                Assert.That(image.height,Is.EqualTo(1024));
+                if(crewAtlas) Assert.That(image,Is.EqualTo(crewAtlas),group);
+                crewAtlas=image;
+            }
+            Assert.That(Vector3.Distance(v.hatch.localPosition,Deck.Hatch.U()),Is.LessThan(.001f));
+            Assert.That(v.hull.GetComponentsInChildren<Collider>(true),Is.Empty,
+                "The presentation hull must not push crew or affect buoyancy.");
+            Assert.That(trial.vessel.GetComponents<BoxCollider>().Length,Is.EqualTo(1+Deck.Blocks.Length));
+            Assert.That((int)trial.net.NetworkConfig.ProtocolVersion,Is.EqualTo(6));
             trial.HostTrial();
             yield return new WaitForSecondsRealtime(4);
             Assert.That(trial.net.IsHost,Is.True);
             Assert.That(trial.Latest.A.Id,Is.EqualTo(1UL));
             Assert.That(trial.Latest.A.Mode,Is.EqualTo(Mode.Deck));
+            Assert.That(trial.Latest.Box.Mode,Is.EqualTo(ToteMode.Deck));
+            Assert.That(trial.Latest.Box.Owner,Is.EqualTo(0UL));
+            var relative=trial.view.hull.InverseTransformPoint(trial.view.tote.position);
+            Assert.That(Vector3.Distance(relative,trial.Latest.Box.Point.U()),Is.LessThan(.05f));
+            trial.HandleTote(1,ToteAction.Take,trial.Latest.Box.Revision);
+            yield return new WaitForSecondsRealtime(.1f);
+            Assert.That(trial.Latest.Box.Owner,Is.EqualTo(0UL),"Port spawn must be outside pickup range");
             int samples=trial.ocean.Samples, misses=trial.ocean.Misses;
             yield return new WaitForSecondsRealtime(1);
             int queries=trial.ocean.Samples-samples;
             Assert.That(queries,Is.GreaterThan(0));
             Assert.That(trial.ocean.Misses-misses,Is.LessThan(queries*.05f),"HDRP water projection failures");
             Assert.That(trial.vessel.body.position.y,Is.InRange(-.5f,2f));
+            Assert.That(trial.Practice(true),Is.True);
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+            var state=trial.Latest;
+            Assert.That(state.B.Id,Is.EqualTo(SeaTrial.PracticeId));
+            Assert.That(state.B.Mode,Is.EqualTo(Mode.Stagger));
+            var peer=trial.net.LocalClient.PlayerObject.GetComponent<CrewPeer>();
+            peer.CrewRpc(CrewAction.Grab,state.B.Id,state.A.Revision,state.B.Revision,42);
+            yield return new WaitForFixedUpdate();
+            Assert.That(trial.Latest.B.Mode,Is.EqualTo(Mode.Held));
+            Assert.That(trial.Latest.A.Rescue,Is.EqualTo((byte)1));
+            peer.CrewRpc(CrewAction.Release,0,0,0,42);
+            yield return new WaitForFixedUpdate();
+            Assert.That(trial.Latest.B.Mode,Is.EqualTo(Mode.Deck));
+            Assert.That(trial.Latest.B.Protected,Is.GreaterThan(0));
             trial.Use(1,ActionKey.Overboard);
             yield return new WaitForSecondsRealtime(2);
             Assert.That(trial.Latest.A.Mode,Is.EqualTo(Mode.Swim));
@@ -41,6 +115,25 @@ namespace Minnow
             Assert.That(trial.net.IsHost,Is.True);
             Assert.That(trial.Latest.A.Id,Is.EqualTo(1UL));
             Assert.That(trial.Latest.Pilot,Is.Zero);
+
+            // Exercise the host water queries after the preset transition settles.
+            float previousSun=trial.ocean.sun.intensity;
+            for(int preset=1;preset<=2;preset++)
+            {
+                trial.ocean.Set(preset,1,preset);
+                yield return new WaitForSecondsRealtime(2);
+                Assert.That(trial.Latest.Sea,Is.EqualTo(preset));
+                Assert.That(trial.Latest.Weather,Is.EqualTo(preset));
+                Assert.That(trial.ocean.sun.intensity,Is.GreaterThan(0f).And.LessThan(previousSun));
+                previousSun=trial.ocean.sun.intensity;
+                samples=trial.ocean.Samples;
+                misses=trial.ocean.Misses;
+                yield return new WaitForSecondsRealtime(1);
+                queries=trial.ocean.Samples-samples;
+                Assert.That(queries,Is.GreaterThan(0));
+                Assert.That(trial.ocean.Misses-misses,Is.LessThan(queries*.05f),$"Water preset {preset}");
+            }
+            trial.ocean.Set(0,1,0);
         }
 
         [UnityTearDown]

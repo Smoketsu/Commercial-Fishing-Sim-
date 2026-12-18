@@ -6,8 +6,9 @@ namespace Minnow
     public sealed partial class SeaTrial
     {
         string address="127.0.0.1",port="7777";
+        float orbitHeight=24;
         bool menu,stats=true,jump,exterior,wasLocal=true,atHelm;
-        float pitch,yaw,fov,sensitivity,roll,fps;
+        float pitch,yaw,fov,sensitivity,roll,fps,eyeHeight=1.63f;
         static void Lock() {Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}
         static void Unlock() {Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
         void LoadComfort()
@@ -24,7 +25,7 @@ namespace Minnow
             if (k.escapeKey.wasPressedThisFrame || k.f1Key.wasPressedThisFrame)
             {
                 menu=!menu;
-                if (menu) Unlock();
+                if (menu) {EndGrip();Unlock();}
                 else
                 {
                     PlayerPrefs.SetFloat("minnow.look",sensitivity);
@@ -36,25 +37,28 @@ namespace Minnow
             }
             if (k.f3Key.wasPressedThisFrame) stats=!stats;
             if (menu) return;
+            var self=latest.Get(Me);
+            if (self.Id==0) return;
             if (mouse!=null)
             {
                 Vector2 delta=mouse.delta.ReadValue()*sensitivity;
                 yaw=Mathf.Repeat(yaw+delta.x,360);
-                pitch=Mathf.Clamp(pitch-delta.y,-83,83);
-                if (mouse.leftButton.wasPressedThisFrame && latest.Line.State==RingMode.Held)
-                    local.UseRpc(ActionKey.Throw);
+                if (exterior) orbitHeight=Mathf.Clamp(orbitHeight-delta.y,10,69);
+                else pitch=Mathf.Clamp(pitch-delta.y,-83,83);
             }
-            if (k.eKey.wasPressedThisFrame) local.UseRpc(ActionKey.Use);
-            if (k.gKey.wasPressedThisFrame) local.UseRpc(ActionKey.Drop);
+            CrewInput(self,k,mouse);
             if (k.f6Key.wasPressedThisFrame) local.UseRpc(ActionKey.Overboard);
             if (k.f7Key.wasPressedThisFrame) local.UseRpc(ActionKey.Respawn);
             if (k.cKey.wasPressedThisFrame && latest.Pilot==Me) exterior=!exterior;
-            if (k.spaceKey.wasPressedThisFrame) jump=true;
+            if (k.spaceKey.wasPressedThisFrame && self.Mode==Mode.Deck && !self.Holding) jump=true;
             if (!net.IsHost) return;
             if (k.digit1Key.wasPressedThisFrame) Preset(0);
             if (k.digit2Key.wasPressedThisFrame) Preset(1);
             if (k.digit3Key.wasPressedThisFrame) Preset(2);
             if (k.f8Key.wasPressedThisFrame) ResetTrial();
+            if (k.f9Key.wasPressedThisFrame) sim.Box.Restore();
+            if (k.f10Key.wasPressedThisFrame) Practice(false);
+            if (k.f11Key.wasPressedThisFrame) Practice(true);
         }
         Command ReadCommand(int seq)
         {
@@ -68,7 +72,8 @@ namespace Minnow
                 if (k.leftCtrlKey.isPressed) cmd.Keys|=Buttons.Duck;
                 if (k.qKey.isPressed) cmd.Keys|=Buttons.Brace;
                 if (jump) cmd.Keys|=Buttons.Jump;
-                if (Mouse.current!=null && Mouse.current.leftButton.isPressed) cmd.Keys|=Buttons.Reel;
+                if (activeGesture!=0 && k.eKey.isPressed) cmd.Keys|=Buttons.Grip;
+                if (activeGesture==0 && latest.Box.Owner!=Me && Mouse.current!=null && Mouse.current.leftButton.isPressed) cmd.Keys|=Buttons.Reel;
             }
             jump=false;
             return cmd;
@@ -87,13 +92,18 @@ namespace Minnow
             var horizon=Quaternion.Euler(0,f.Heading,0);
             if (exterior)
             {
-                eyes.transform.position=f.Origin.U()+Quaternion.Euler(0,f.Heading+yaw,0)*new Vector3(0,6,-12);
-                eyes.transform.LookAt(f.Origin.U()+Vector3.up);
+                Vector3 focus=f.Origin.U()+Vector3.up*1.95f+horizon*Vector3.forward*.7f;
+                float distance=Mathf.Max(14.8f,8.5f/Mathf.Sin(Mathf.Deg2Rad*fov*.5f));
+                eyes.transform.position=focus+Quaternion.Euler(orbitHeight,f.Heading+yaw,0)*Vector3.back*distance;
+                eyes.transform.LookAt(focus);
                 return;
             }
             var tilt=s.Local ? Quaternion.Slerp(horizon,f.Rotation.U(),roll) : Quaternion.identity;
             Vector3 up=s.Local ? f.Rotation.U()*Vector3.up : Vector3.up;
-            eyes.transform.SetPositionAndRotation(s.World(f).U()+up*(s.Height-.15f),tilt*Quaternion.Euler(pitch,yaw,0));
+            bool standing=(s.Mode==Mode.Helm || s.Mode==Mode.Deck) && s.Duck==0;
+            float target=standing ? Deck.Eye(view.heightTrial) : s.Height-.15f;
+            eyeHeight=Mathf.MoveTowards(eyeHeight,target,Time.deltaTime*4.2f);
+            eyes.transform.SetPositionAndRotation(s.World(f).U()+up*eyeHeight,tilt*Quaternion.Euler(pitch,yaw,0));
         }
         void Preset(int index)=>ocean.Set(index,1,index);
         static float Slider(string label,float n,float min,float max)
@@ -107,12 +117,13 @@ namespace Minnow
             float width=Screen.width/GUI.matrix.m00, height=Screen.height/GUI.matrix.m11;
             if (local==null)
             {
-                GUILayout.BeginArea(new Rect(34,40,340,300),GUI.skin.box);
-                GUILayout.Label("<b> TIN MINNOW    /    SEA TRIALS    0.3 </b>");
+                GUILayout.BeginArea(new Rect(34,40,340,340),GUI.skin.box);
+                GUILayout.Label("<b> TIN MINNOW    /    VESSEL TRIAL    0.5 </b>");
                 GUILayout.Space(10);GUILayout.Label("Host IPv4 address");
                 address=GUILayout.TextField(address,48);
                 GUILayout.Label("UDP port");port=GUILayout.TextField(port,5);
                 GUI.enabled=!running && !net.ShutdownInProgress;
+                allowPranks=GUILayout.Toggle(allowPranks,"Allow crew pranks when hosting");
                 if (GUILayout.Button("Host on LAN",GUILayout.Height(34))) Connect(true);
                 if (GUILayout.Button("Join crew",GUILayout.Height(34))) Connect(false);
                 GUI.enabled=true;
@@ -128,24 +139,40 @@ namespace Minnow
             float knots=Vector3.Dot(h.Velocity.U(),h.Rotation.U()*Vector3.forward)*1.94384f;
             string job=latest.Pilot==0 ? "Free" : "#"+latest.Pilot;
             GUI.Box(new Rect(16,14,525,53),$"<b>MINNOW    /    #{Me}   {self.Mode}      HELM   {job}      {knots:F1} kn      {Mathf.Repeat(h.Heading,360):000}°</b>\nThrottle {latest.Throttle:P0}     Rudder {latest.Rudder:P0}     List {list:F1}°     Load {latest.Cargo}");
-            GUI.Box(new Rect(width/2-255,height-71,510,48),Watch.Prompt(self,h,latest.Line,latest.Cargo,latest.Pilot)+"\nF1  Trial controls     F3  Diagnostics     Q  Brace");
+            string prompt=Watch.Prompt(self,h,latest.Line,latest.Cargo,latest.Pilot,latest.Hatch!=0,latest.Ice!=0);
+            if (self.Mode==Mode.Deck && prompt.Length==0)
+            {
+                for(int i=0;i<6;i++)
+                    if(Vector3.Distance(self.Pos.U(),Deck.Casting(i).U())<.52f)
+                        prompt=$"Casting rail  {i+1}    /    {(i<3 ? "Port" : "Starboard")}";
+            }
+            if (latest.Box.Owner==Me) prompt="Tote in hand     G  Drop     LMB  Throw";
+            else if (latest.Box.CanTake(self,latest.Cargo,latest.Line))
+                prompt=Deck.Nearby(self.Pos,self.Mode,latest.Cargo)==Fixture.None
+                    ? "E  Take cargo tote" : prompt+"     F  Take tote";
+            prompt=CrewPrompt(self,prompt);
+            GUI.Box(new Rect(width/2-325,height-71,650,48),prompt+"\nF1  Trial controls     F3  Diagnostics     Q  Brace");
             GUI.Label(new Rect(width/2-4,height/2-10,18,22),"+");
+            string rules=latest.Pranks==0 ? "Rescues only" : "Crew pranks on";
+            if (self.Protected>0) rules+=$"   /   Protected {self.Protected*Motor.Dt:F1} s";
+            GUI.Box(new Rect(width-268,14,252,28),rules);
             if (stats)
             {
                 ulong rtt=net.IsServer ? 0 : transport.GetCurrentRtt(NetworkManager.ServerClientId);
-                GUI.Box(new Rect(16,73,372,111),
+                GUI.Box(new Rect(16,73,395,134),
                     $"{(net.IsHost ? "HOST" : "GUEST")}    {fps:F0} fps    RTT {rtt} ms    Tick {latest.Tick}\n"+
                     $"Ack {self.Ack} / {sequence}     Correction {correction:F3} m    Max {peak:F2}\n"+
                     $"Pitch {Mathf.DeltaAngle(0,angles.x):F1}°    Lift {latest.Support/1000:F1} kN    Sea {latest.Sea+1}\n"+
                     $"Local {h.Local(self.World(h)).U():F2}    Ring {latest.Line.State}\n"+
-                    $"Water queries {ocean.Samples}    Fallbacks {ocean.Misses}");
+                    $"Water queries {ocean.Samples}    Fallbacks {ocean.Misses}\n"+
+                    $"Tote {latest.Box.Mode}    Owner {latest.Box.Owner}    Revision {latest.Box.Revision}");
             }
             for (int i=0;i<6;i++)
             {
                 var s=display.At(i);
                 if (s.Id==0 || s.Id==Me) continue;
                 Vector3 p=eyes.WorldToScreenPoint(s.World(display.Hull).U()+Vector3.up*(s.Height+.22f));
-                if (p.z>0 && p.z<80) GUI.Box(new Rect(p.x/GUI.matrix.m00-48,height-p.y/GUI.matrix.m11,96,24),"#"+s.Id+"  "+s.Mode);
+                if (p.z>0 && p.z<80) GUI.Box(new Rect(p.x/GUI.matrix.m00-68,height-p.y/GUI.matrix.m11,136,24),NameOf(s.Id)+"  "+(s.Holding ? "Carrying" : s.Mode.ToString())+(s.Protected>0 ? "  SAFE":""));
             }
             if (!menu) return;
             GUILayout.BeginArea(new Rect(width-365,20,345,Mathf.Min(740,height-28)),GUI.skin.box);
@@ -153,10 +180,20 @@ namespace Minnow
             fov=Slider("Field of view",fov,55,105);
             sensitivity=Slider("Mouse sensitivity",sensitivity,.025f,.45f);
             roll=Slider("Hull tilt influence",roll,0,1);
+            view.heightTrial=GUILayout.Toolbar(view.heightTrial,new[]{"Short","Average","Tall"});
             if (GUILayout.Button("Go overboard    F6")) local.UseRpc(ActionKey.Overboard);
             if (GUILayout.Button("Respawn aboard    F7")) local.UseRpc(ActionKey.Respawn);
             if (net.IsHost)
             {
+                if (net.ConnectedClientsIds.Count==1)
+                    GUILayout.Label("Solo    F10  Practice mate    F11  Catch drill");
+                bool enabledPranks=GUILayout.Toggle(sim.Pranks,"Allow crew pranks");
+                if (enabledPranks!=sim.Pranks)
+                {
+                    allowPranks=enabledPranks;
+                    sim.SetPranks(allowPranks);
+                    PlayerPrefs.SetInt("minnow.pranks",allowPranks ? 1 : 0);
+                }
                 GUILayout.Space(8);GUILayout.Label("HOST     /     Ocean and vessel");
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button("1   Calm")) Preset(0);
@@ -177,6 +214,7 @@ namespace Minnow
                 if (GUILayout.Button("Unload")) sim.Shift(0,vessel.Pose);
                 if (GUILayout.Button("Starboard")) sim.Shift(1,vessel.Pose);
                 GUILayout.EndHorizontal();
+                if (GUILayout.Button("Return tote to starboard    F9")) sim.Box.Restore();
                 if (GUILayout.Button("Reset hull and crew    F8")) ResetTrial();
             }
             GUILayout.Space(8);

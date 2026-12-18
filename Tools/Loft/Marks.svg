@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Print sheet. Leave a bleed margin around each region to protect lower mip levels. -->
+  <defs>
+    <linearGradient id="page" x1="0" x2="0.8" y1="0" y2="1"><stop stop-color="#faebbf"/><stop offset=".44" stop-color="#fff1c2"/><stop offset="1" stop-color="#d5b388"/></linearGradient>
+    <linearGradient id="sky" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#447587"/><stop offset=".62" stop-color="#ffb477"/><stop offset="1" stop-color="#eb6f42"/></linearGradient>
+    <pattern id="ruled" width="320" height="61" patternUnits="userSpaceOnUse"><path d="M0 60H321" stroke="#668f9b" stroke-width="2" opacity=".47"/></pattern>
+    <path id="fish" d="M-93 0Q-31-61 58-8L92-34 86-1 94 31 56 9Q-23 56-93 0Z"/>
+    <pattern id="scuff" width="61" height="87" patternUnits="userSpaceOnUse"><path d="M20 5l17 3m-36 2l6-2M48 32l-1 7M31 66l16-2M6 40l4-2M55 49l-14 1" fill="none" stroke="#e8d9b9" opacity=".26" stroke-width="2"/></pattern>
+  </defs>
+  <rect width="1024" height="1024" fill="#faf2d5"/>
+  <rect width="512" height="604" fill="url(#page)"/>
+  <rect x="12" width="492" height="590" fill="url(#ruled)"/>
+  <path d="M66 0v601" stroke="#be6457" stroke-width="3" opacity=".6"/>
+  <g fill="#7c381f" fill-opacity=".09">
+    <path fill-rule="evenodd" d="M492 258a134 134 0 1 0 0 268 134 134 0 0 0 0-268M490 267a125 126 0 1 0 0 252 125 126 0 0 0 0-252"/>
+    <circle cx="369" cy="478" r="11"/><circle cx="387" cy="496" r="6"/><circle cx="319" cy="389" r="6"/>
+  </g>
+  <g fill="#19384a" font-family="Caveat" font-weight="bold" transform="rotate(-3 254 300)">
+    <text x="87" y="102" font-size="67">Port pump</text>
+    <path d="M86 113q114-5 245 2" fill="none" stroke="#893a27" stroke-width="6"/>
+    <g font-size="55">
+      <text x="78" y="201">New seal fitted</text>
+      <text x="83" y="269">Check after run!</text>
+      <text x="79" y="380">Spare belts</text>
+      <text x="84" y="440">under radio</text>
+      <text x="267" y="521" font-size="71">— Jo</text>
+    </g>
+    <path d="M395 171l15 20 44-48M221 280q116-7 220-2" stroke="#9e422d" fill="none" stroke-width="7"/>
+  </g>
+  <!-- Postcard from a fictional home port. -->
+  <g transform="translate(512 0)">
+    <rect width="512" height="604" fill="#ebdfc1"/>
+    <rect x="31" y="33" width="450" height="434" fill="url(#sky)"/>
+    <circle cx="326" cy="217" r="83" fill="#fff1ad"/>
+    <path d="M31 296L127 204 179 238 223 194 278 265 370 301 481 253V389H31Z" fill="#796e67"/>
+    <path d="M31 240L93 221 165 286 230 292 284 336 481 301V412H31Z" fill="#254558"/>
+    <path d="M31 315H481V467H31Z" fill="#316976"/>
+    <path d="M318 316l-50 23h94l-65 13 87 16-153 15 58 8-13 8 142 17-60 6 46 8-112 7" fill="none" stroke="#efaa67" stroke-width="9"/>
+    <path d="M105 304l25-161h39l25 161" fill="#f2d2a1"/>
+    <path d="M117 226h65l5 29h-75M123 186h52l-3-26h-45" fill="#b83b25"/>
+    <path d="M113 155v-12h73v12M119 109l30-27 31 27" fill="#193b48"/>
+    <path d="M130 112h38v28h-38Z" stroke="#193b48" stroke-width="6" fill="#fff6ab"/>
+    <path d="M31 279l93-21 101 50 10 24 37 10H31Zm0 87 113-9-83 20 104 10-134 10Z" fill="#162e39"/>
+    <path d="M277 92q20-7 33 7 16-13 39-9M358 141q14-6 25 6 11-8 26-5" stroke="#263b3e" stroke-width="6" fill="none"/>
+    <text x="256" y="545" text-anchor="middle" font-family="Caveat" font-size="65" font-weight="bold" fill="#153441" transform="rotate(-3 256 545)">Home by six.</text>
+  </g>
+  <g transform="translate(0 604)">
+    <rect width="512" height="197" fill="#e3d1a7"/>
+    <text x="252" y="83" text-anchor="middle" fill="#192938" font-family="Caveat" font-size="77" font-weight="bold">Who took the</text>
+    <text x="244" y="163" text-anchor="middle" fill="#262938" font-family="Caveat" font-size="100" font-weight="bold" transform="rotate(-2 244 163)">10 mm?</text>
+    <path d="M121 178l207-4" stroke="#862b16" stroke-width="5"/>
+    <rect y="197" width="512" height="223" fill="#193a46"/>
+    <path d="M17 217h478v185H17Z" fill="none" stroke="#f0dfae" stroke-width="6"/>
+    <text x="256" y="346" text-anchor="middle" font-family="Barlow Condensed" font-weight="bold" font-size="111" fill="#f0dfae">DECK KIT</text>
+    <rect width="512" height="420" fill="url(#scuff)"/>
+  </g>
+  <g transform="translate(512 604)">
+    <rect width="512" height="420" fill="#efebd2"/>
+    <g transform="translate(257 209)">
+      <ellipse rx="212" ry="167" stroke="#16475a" stroke-width="9" fill="none"/>
+      <use href="#fish" transform="scale(1.69)" fill="#16475a"/>
+      <circle cx="-110" cy="-7" r="8" fill="#eee9cd"/>
+      <path d="M-81-39Q-49-8-75 37M-40 0H84" stroke="#eee9cd" stroke-width="7" fill="none"/>
+      <g font-family="Barlow Condensed" text-anchor="middle" font-weight="bold" fill="#184457">
+        <text y="-75" font-size="58" letter-spacing="3">TIN MINNOW</text>
+        <text y="109" font-size="52" letter-spacing="4">CREW</text>
+      </g>
+    </g>
+  </g>
+</svg>

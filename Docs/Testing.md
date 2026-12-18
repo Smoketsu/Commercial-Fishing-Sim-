@@ -1,5 +1,7 @@
 # Foundation verification · 18 December 2026
 
+**0.5 Tin Minnow** · [Vessel setup, controls and Unity handoff](TinMinnow.md) · [Crew interactions](CrewTrial.md) · [Cargo tote](CargoTrial.md). Regenerate Sea Trial and share one protocol 6 build. The foundation notes retain the earlier baseline.
+
 ## Executed in the development workspace
 
 The portable C# core compiled against .NET Standard 2.1 with zero errors and warnings. The console harness used SDK 8.0.408. Run it from the repository root with `dotnet run --project Tools/Checks`. No Unity assemblies are loaded by that harness.

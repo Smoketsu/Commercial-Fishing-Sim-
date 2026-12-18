@@ -1,0 +1,21 @@
+# Unity agent handoff · Tin Minnow 0.5
+
+Integrate and test the weathered Tin Minnow in **Smoketsu/Commercial-Fishing-Sim-**. Use `feature/0.5-tin-minnow`, code pin `081d23d8c8346610e476cb8d1ed822f75b6403b5`, protocol 6. Work on a separate integration branch off that pin and report the fix commits. Keep 0.6 separate. Preserve uncommitted foundation fixes and existing scene work. Do not merge into main as part of this trial.
+
+## Integrate
+
+1. Record the current project branch, SHA, dirty files, Unity patch, HDRP version, graphics API and GPU. Preserve the working Unity project before regenerating. The Git source is an importable package. Use Unity 6000.0 LTS with High Definition 3D, HDRP 17.0.x and the [pinned packages](../Tools/dependencies.json).
+2. If the foundation project already has Minnow, reconcile the source delta against its last imported revision in a copy or worktree. Preserve local motor, transport and HDRP fixes. Include all of `Assets/Minnow`, especially the Art folder, editor generators, asmdefs and .meta files. Keep existing generated asset IDs. The [fresh installer](../README.md#first-launch-on-windows) refuses an existing source folder. Do not import an exported Blender file over the generated vessel.
+3. With package and compile errors resolved, use **Minnow → 1 Generate and open Sea Trial**. Reopen `Assets/MinnowGenerated/SeaTrial.unity`. Confirm the 0.5 title, generated crew prefab, protocol 6, physical hull, presentation hull, Ocean and global sky. Verify the 17 boat meshes, five base/mask/normal sets and Marks atlas. Check for pink surfaces, duplicated hulls and stray colliders. The boat has 88,910 triangles across 115 submeshes. Water and islands in Blender previews are separate scenery.
+4. Run Edit Mode and Play Mode tests with graphics enabled and UDP 7777 free. Save both XML results, first error and relevant log excerpts. Use **Minnow → 2** once and distribute the same complete Windows build to guests. Regenerating the prefab separately can change its network ID.
+
+## Test in order
+
+- **Solo** — Host on LAN. Check F3 samples and failures, short and tall F1 views, cockpit and exterior C camera, steering, reverse, neutral coast, moving ballast and F8 reset in all three seas. Walk both sides, jump while turning, inspect rail and glass clipping, toggle the lamp, open both covers and check the chart. Compare the [vessel walkthrough](TinMinnow.md#walkthrough). Verify the doorway, ladder and ring stay accessible. Check for black triangles around the drains, hovering fenders and lettering shimmer.
+- **Timings** — Use [Minnow → 3](TinMinnow.md#local-hdrp-profile) while hosting alone, once at the helm and once in exterior view, at the same resolution. Return both CSVs. Note any water fallback after warmup. Profile a Windows player before attributing frame spikes to rendering or simulation.
+- **Two clients including host, then six** — Test on a clean link first. Contest the helm and tote, test grab/release, brace, shove, ring retrieval and the ladder. Test late join while moving with covers open. Disconnect the pilot and a carrier, reconnect, reacquire stations and compare F3 state. Confirm every numbered rail can be occupied at once. Two friends should be able to operate every station without a reset.
+- **Adverse link** — Follow [Testing.md](Testing.md#100-ms-and-2-link) to target 100 ms measured RTT and 2% datagram loss. Complete 20 consecutive rough-water pickup, overboard, rescue and reboarding cycles for each crew size. Alternate swimmers and include tote recovery. Preserve failures in a copy of [TrialLog.csv](TrialLog.csv). Count forced recoveries, stale owners, duplicates and stranded players as failures. Note drift, correction peaks, first divergent tick and whether the issue reproduces without added loss.
+
+## Return to Nate
+
+Report tested commit and local deltas, package versions, pass/fail/blocked per stage, log and timing files, completed cycles per crew size, screenshots from helm, side and stern, and repro steps for each failure. Separate simulation-only checks from live runs. Give a go/no-go recommendation for integrating 0.6 and identify fixes that must also reach the fishing branch. Never count synthetic clients or scripted checks as live multiplayer acceptance.

@@ -1,5 +1,7 @@
 # Unity development handoff
 
+**0.5 Tin Minnow** · [Vessel setup, controls and Unity handoff](TinMinnow.md) · [Crew interactions](CrewTrial.md) · [Cargo tote](CargoTrial.md). Regenerate Sea Trial and share one protocol 6 build. The foundation notes retain the earlier baseline.
+
 **First job** — Import this source into a fresh Unity 6000.0 HDRP project, run the [setup](../README.md) and [verification sequence](Testing.md), and return the first reproducible failure with logs, patch version and commit. Fix and rerun in small commits. All Unity integration and live acceptance remain open.
 
 ## Current implementation
@@ -8,9 +10,11 @@
 | --- | --- | --- |
 | 0.1 Crew | Input System, walking, look, crouch, jump, brace, GUI, owner-checked RPCs, six slots, shared use, diagnostics | Two machines, conflicting helm claims, abrupt disconnect and clean rejoin |
 | 0.2 Ocean | HDRP setup, 12 probes, rigid hull, wheelhouse, throttle, rudder, exterior camera, sea presets, load shift | Native water success, stable response in three seas, measured load, trim and stopping distance on both screens |
+| 0.4 Interactions | Shared tote, rescue and prank holds, escape, throw, shove, knockdown, practice drills | Live ownership races, throw clearance, release on interruption and comfort review |
 | 0.3 Rescue | Relative motor, velocity inheritance, swim, ladder, one throwable life ring, guest prediction, independent camera tilt | Live 20-cycle runs under loss with two and six players, comfort review and correction traces |
+| 0.5 Tin Minnow | Aluminum hull, glass wheelhouse, deck layout, six casting points, working covers, instruments and orbit camera | Live two- and six-player routes, glass visibility and short/tall comfort checks |
 
-The starter hull and camera features requested for this prototype pull forward a small part of 0.5. The cabin has a clear doorway, solid window openings and schematic controls. The hatch, chart and rail markers are placeholders. The F1 panel is development-only. It permits solo driving and instant recovery. Departures, host migration and persistent crew identity are outside this build.
+The F1 panel is development-only. It permits solo driving and instant recovery. Departures, host migration and persistent crew identity are outside this build.
 
 ## Integration checklist
 
@@ -23,4 +27,4 @@ The starter hull and camera features requested for this prototype pull forward a
 
 ## After verification
 
-Resolve persistent drift, repeated projection failure, stuck input or failed rescues before new mechanics. Then start 0.4 with one shared movable test tote. Reuse the host's exclusive claim and release rules, preserve point velocity when dropped, and verify it neither duplicates nor blocks the rescue path after a disconnect. The next steps are crew interactions, a full 0.5 deck walk-through and the 0.6 first fish. Keep economy, progression, weapons and hostile encounters out of this pass.
+Resolve drift, failed projections, stale ownership and stranded players first. Once the foundation and interaction checks pass, the next milestone is the 0.5 Tin Minnow walk-through with six people. Keep fishing, economy, progression and hostile encounters out of this integration.

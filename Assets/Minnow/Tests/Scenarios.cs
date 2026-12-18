@@ -3,9 +3,11 @@ using System.Numerics;
 using V = System.Numerics.Vector3;
 namespace Minnow
 {
-    public static class Scenarios
+    public static partial class Scenarios
     {
-        public static readonly Action[] All={Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,MovingRescue,Permissions};
+        public static readonly Action[] All={Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteThrow,
+            GripLifetime,SafeCarry,ThrowAndRecover,ShoveAndCatch,GripCleanup,CrewPermissions,
+            SixRails,TwoCrewCircuit,AccessRules,ForepeakRecovery};
         sealed class Sea : ISea { public float Height(V p) => 0; }
         static readonly ISea sea=new Sea();
         static void Check(bool ok,string message) {if (!ok) throw new Exception(message);}
@@ -128,7 +130,10 @@ namespace Minnow
                     Step();
                     w.Act(0,ActionKey.Use,Pose(tick));
                     Check(w.Line.User==1,"Pickup");
+                    w.Box.Restore(); AtBox(w,i);
+                    Check(w.HandleTote(swimmer.Id,ToteAction.Take,w.Box.Revision,Pose(tick)),"Tote pickup");
                     w.Act(i,ActionKey.Overboard,Pose(tick));
+                    Check(w.Box.Owner==0 && w.Box.Mode==ToteMode.Flight,"Tote on fall");
                     for(int j=0;j<40;j++) Step();
                     Check(swimmer.Mode==Mode.Swim,"Overboard");
                     w.Act(0,ActionKey.Throw,Pose(tick));
@@ -150,6 +155,100 @@ namespace Minnow
                     Check(swimmer.Mode==Mode.Deck && w.Line.State==RingMode.Rack,"Moving rescue "+n);
                 }
             }
+        }
+
+        static readonly Frame Level=new Frame(new V(0,.8f,0),Quaternion.Identity,V.Zero,V.Zero,V.Zero);
+        static void AtBox(Watch w,int i)
+        {
+            w.Crew[i].Board(new V(1.46f,0,-.26f));
+            w.Crew[i].Yaw=180;
+        }
+        static void ToteAuthority()
+        {
+            var w=new Watch();
+            for(ulong id=1;id<=6;id++) {w.Join(id);AtBox(w,(int)id-1);}
+            int rev=w.Box.Revision;
+            Check(!w.HandleTote(99,ToteAction.Take,rev,Level),"Unknown connection");
+            w.Crew[0].Yaw=0;
+            Check(!w.HandleTote(1,ToteAction.Take,rev,Level),"Facing away");
+            w.Crew[0].Board(Deck.Pilot);
+            Check(!w.HandleTote(1,ToteAction.Take,rev,Level),"Out of reach");
+            AtBox(w,0);
+            for(ulong id=1;id<=6;id++)
+                Check(w.HandleTote(id,ToteAction.Take,rev,Level)==(id==1),"Competing claims");
+            Check(w.Box.Owner==1 && w.Box.Mode==ToteMode.Held,"Missing owner");
+            Check(!w.HandleTote(2,ToteAction.Throw,w.Box.Revision,Level),"Stolen throw");
+            w.Crew[0].Board(Deck.Pilot);w.Act(0,ActionKey.Use,Level);
+            Check(w.Pilot==0,"Busy hands at wheel");
+            w.Crew[0].Board(new V(1.45f,0,-4.83f));w.Act(0,ActionKey.Use,Level);
+            Check(w.Line.State==RingMode.Rack,"Two held objects");
+            w.Leave(1);int released=w.Box.Revision;w.Leave(1);
+            Check(w.Box.Mode==ToteMode.Flight && w.Box.Owner==0 && w.Box.Revision==released,"Disconnect release");
+            w.Join(7);
+            var inputs=new Command[6];
+            for(int i=0;i<80;i++) w.Tick(inputs,Level,Level,sea);
+            Check(w.Box.Mode==ToteMode.Deck,"Dropped tote never landed");
+            w.Crew[1].Yaw=180;
+            Check(!w.HandleTote(2,ToteAction.Take,rev,Level),"Delayed duplicate");
+            Check(w.HandleTote(2,ToteAction.Take,w.Box.Revision,Level),"Handoff after disconnect");
+            int stale=w.Box.Revision; w.Box.Restore();
+            Check(!w.HandleTote(2,ToteAction.Drop,stale,Level) && w.Box.Point==Tote.Home,"Late drop after reset");
+            w.Line=new Ring{User=2,State=RingMode.Held};
+            Check(!w.HandleTote(2,ToteAction.Take,w.Box.Revision,Level),"Ring carrier took tote");
+        }
+
+        static void ToteMotion()
+        {
+            Watch w=new Watch();w.Join(1);AtBox(w,0);
+            var cmd=new Command[6];cmd[0]=new Command{Z=1,Yaw=180};
+            Frame f=Pose(0);
+            Check(w.HandleTote(1,ToteAction.Take,w.Box.Revision,f),"Pickup");
+            w.Tick(cmd,f,Pose(1),sea);
+            Check(MathF.Abs(w.Box.Velocity.Z+3.35f*.72f)<.0001f,"Carry speed");
+            V expected=Pose(1).At(w.Box.World(Pose(1)))+Pose(1).Direction(w.Box.Velocity);
+            Check(w.HandleTote(1,ToteAction.Drop,w.Box.Revision,Pose(1)),"Drop");
+            Check(V.Distance(w.Box.Velocity,expected)<.0001f,"Point velocity");
+            for(int t=2;t<150;t++) w.Tick(new Command[6],Pose(t-1),Pose(t),sea);
+            Check(w.Box.Mode==ToteMode.Deck && w.Box.Point.Y==Tote.HalfHeight,"Moving deck landing");
+            V rest=w.Box.Point;
+            for(int t=150;t<650;t++) w.Tick(cmd,Pose(t-1),Pose(t),sea);
+            Check(w.Box.Point==rest,"Uncommanded slide");
+            w.Reset();AtBox(w,0);
+            Check(w.HandleTote(1,ToteAction.Take,w.Box.Revision,Level),"Second pickup");
+            cmd[0].Keys=Buttons.Jump;
+            w.Tick(cmd,Level,Level,sea);
+            Check(w.Box.Owner==0 && w.Box.Mode==ToteMode.Flight,"Airtime release");
+            w.Reset();
+            w.Box.Point=new V(1.65f,Tote.HalfHeight,-2.5f);
+            Check(!w.Shift(1,Level),"Ballast occupied");
+            w.Box.Point=new V(0,Tote.HalfHeight,-2);
+            var tilt=new Frame(Level.Origin,Quaternion.CreateFromAxisAngle(V.UnitZ,.45f),V.Zero,V.Zero,Level.Origin);
+            for(int t=0;t<100;t++) w.Box.Step(tilt,tilt,sea,0);
+            Check(w.Box.Point.X<-.5f && w.Box.Point.X>=-1.93f,"Slide into rail");
+        }
+
+        static void ToteThrow()
+        {
+            Watch w=new Watch();w.Join(1);
+            void Launch(V feet,float yaw,float pitch)
+            {
+                w.Reset();AtBox(w,0);
+                Check(w.HandleTote(1,ToteAction.Take,w.Box.Revision,Level),"Throw setup");
+                w.Crew[0].Board(feet);
+                var cmd=new Command[6];cmd[0]=new Command{Yaw=yaw,Pitch=pitch};
+                w.Tick(cmd,Level,Level,sea);
+                Check(w.HandleTote(1,ToteAction.Throw,w.Box.Revision,Level),"Throw rejected");
+                for(int t=0;t<250;t++) w.Tick(cmd,Level,Level,sea);
+                Check(w.Box.Owner==0 && w.Box.Mode!=ToteMode.Flight,"Stuck throw");
+            }
+            Launch(new V(0,0,-3.5f),180,-18);
+            Check(w.Box.Mode==ToteMode.Floating && w.Box.Point.Z< -5.5f,"Stern throw");
+            Launch(new V(0,0,-2),90,38);
+            Check(w.Box.Mode==ToteMode.Deck && w.Box.Point.X<1.93f,"Low throw through rail");
+            Launch(new V(0,0,2),90,0);
+            Check(w.Box.Mode==ToteMode.Deck && MathF.Abs(w.Box.Point.X)<1.1f,"Through cabin wall");
+            Launch(new V(0,0,-2),90,-30);
+            Check(w.Box.Mode==ToteMode.Floating,"High throw should clear the rail");
         }
 
         static void Permissions()

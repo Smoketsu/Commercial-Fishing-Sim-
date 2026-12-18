@@ -1,5 +1,7 @@
 # Architecture and remaining risks
 
+**0.5 Tin Minnow** · [Vessel setup, controls and Unity handoff](TinMinnow.md) · [Crew interactions](CrewTrial.md) · [Cargo tote](CargoTrial.md). Regenerate Sea Trial and share one protocol 6 build. The foundation notes retain the earlier baseline.
+
 ## Authority and reference frames
 
 The host runs one dynamic Rigidbody and six fixed crew slots at 50 Hz. A NetworkObject represents each connection. It carries commands and identity, while a separate visual model shows the crew. The player prefab deliberately has no NetworkTransform. A second transform stream would give the deck and boots different sample times.
@@ -20,6 +22,7 @@ A free Rigidbody for each standing player would require friction and network cor
 | Runtime/Ocean | Native HDRP projection behind ISea.Height, global sky and water presets |
 | Runtime/CrewPeer, SeaTrial, Core/InputWindow | NGO ownership, connection, redundant inputs, simulation and guest replay |
 | Runtime/SeaTrial.Controls, ShipView | Local controls, diagnostics, comfort settings and interpolated visuals |
+| Editor/Loft, HullBake | Procedural boat geometry and persistent mesh assets, including moving pivots |
 | Editor/TrialBuilder, BoatBuilder | Generated scene, Windows build, materials, placeholder crew, collision and visual structure |
 
 The deck is 11 × 4.6 m with +Z toward the bow. Those dimensions, the 6,400 kg light hull and the 750 kg test load are provisional engineering choices. Slot zero unloads. Putting weight on one side shifts the mass center sideways and aft, changes draft and affects acceleration. Probe lift scales with dry displacement so adding cargo actually increases immersion. Support caps and angular damping limit violent responses. This is a playability model and has no marine engineering validity.
