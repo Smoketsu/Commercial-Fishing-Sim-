@@ -65,6 +65,20 @@ foreach(string name in new[]{"Bridge keepsakes","Deck stowage"})
     Console.WriteLine($"PASS  {name} clearances and artwork UVs");
 }
 
+// ShipView swings the wheel and lid about local Z, the throttle about X.
+// Bound the full sweep using the wheel radius and the two invariant axes.
+var wheel=boat.Parts["Wheel"];
+float radius=wheel.Faces.Values.SelectMany(v=>v).Max(v=>new Vector2(v.X,v.Y).Length());
+static Vector3[] AtRest(Loft.Group group) =>
+    group.Faces.Values.SelectMany(points=>points).Select(v=>v+group.Pivot).ToArray();
+float chartEdge=AtRest(boat.Parts["Bridge keepsakes"]).Max(v=>v.X);
+float wheelGap=wheel.Pivot.X-radius-chartEdge;
+float leverGap=AtRest(boat.Parts["Throttle"]).Min(v=>v.X)-chartEdge;
+float lidGap=AtRest(boat.Parts["Deck stowage"]).Min(v=>v.Z)-AtRest(boat.Parts["Ice lid"]).Max(v=>v.Z);
+if(MathF.Min(wheelGap,MathF.Min(leverGap,lidGap))<=0)
+    throw new Exception("New fittings enter a moving part's sweep envelope");
+Console.WriteLine($"PASS  Sweep clearance in metres: wheel {wheelGap:F3}, lever {leverGap:F3}, lid {lidGap:F3}");
+
 if(args.Length==1)
 {
     float[] Blender(Vector3 v)=>new[]{v.X,v.Z,v.Y};
