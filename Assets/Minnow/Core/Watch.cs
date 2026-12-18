@@ -54,6 +54,7 @@ namespace Minnow
             if(i<0 || id==0) return default;
             Release(id);
             var s=Crew[i];
+            s.Patch=s.Repair=0;
             if(s.Mode==Mode.Helm) s.Board(Deck.Pilot);
             if(s.Mode==Mode.Towed) s.Mode=Mode.Swim;
             Crew[i]=default;
@@ -62,6 +63,7 @@ namespace Minnow
         public void Leave(ulong id)=>ReleaseSeat(id);
         public void Reset()
         {
+            Risk=default;
             ResetFishing();
             Box.Restore(); Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; Lamp=HatchOpen=IceOpen=false;
             for (int i=0;i<6;i++) if (Crew[i].Id!=0)
@@ -75,7 +77,7 @@ namespace Minnow
         {
             if (side < -1 || side > 1 || Box.Obstructs(side,f)) return false;
             foreach (var s in Crew)
-                if (s.Id!=0 && !Deck.CanShift(f.Local(s.World(f)),side)) return false;
+                if (s.Id!=0 && s.Mode!=Mode.Ghost && !Deck.CanShift(f.Local(s.World(f)),side)) return false;
             for(int n=0;n<6;n++)
             {
                 var rod=Fishing.At(n);
@@ -129,6 +131,7 @@ namespace Minnow
             if (action==ActionKey.Respawn || action==ActionKey.Overboard)
             {
                 Release(s.Id); s.Board(Deck.Spawn(i));
+                s.Patch=s.Repair=0;s.Exposed=s.SignalTicks=0;s.Mark=Signal.None;
                 if (action==ActionKey.Overboard)
                 {
                     s.Mode=Mode.Air; s.Pos=f.World(new V(0,.35f,-7.8f));
@@ -226,6 +229,7 @@ namespace Minnow
             Box.Step(old,f,sea,Cargo);
             StepRing(f,sea,pull);
             StepFishing(inputs,f,sea);
+            StepDanger(inputs,f,pull);
         }
         void StepRing(Frame f, ISea sea, bool pull)
         {

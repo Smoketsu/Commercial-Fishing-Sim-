@@ -12,6 +12,7 @@ namespace Minnow
             Reset();
             serial=0;
             Fishing.TripSeed=seed;
+            Risk=Danger.Start(seed);
         }
         ref Rod Rail(int n)
         {

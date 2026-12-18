@@ -46,13 +46,14 @@ namespace Minnow
         public int InBox(int i)=>(Packed>>(3*i))&7;
         public int[] Crew=Array.Empty<int>(),Wages=Array.Empty<int>(),Boxes=Array.Empty<int>();
         public bool Late;
+        public Loss Disaster;
         public int Deposited
         {
             get {int n=LooseCount;for(int i=0;i<Boxes.Length;i++) n+=InBox(i);return n;}
         }
         public int GradeLossCents=>Deposited*2500-Boxes.Sum()-LooseCents;
         public int OnTimeValue=>Boxes.Sum(c=>Harbor.Price(c,false))+Harbor.Price(LooseCents,false);
-        public int Gross=>Boxes.Sum(c=>Harbor.Price(c,Late))+(Late ? 0:Harbor.Price(LooseCents,false));
+        public int Gross=>Disaster!=Loss.None ? 0:Boxes.Sum(c=>Harbor.Price(c,Late))+(Late ? 0:Harbor.Price(LooseCents,false));
         public int Credit=>Late ? 0:Gross;
         public int Closing=>Opening+Gross-Wages.Sum();
     }
@@ -193,19 +194,21 @@ namespace Minnow
         public bool Bell(ulong actor,int trip,int lines,Frame pose,Fishery state)
         {
             if(!Live(actor,trip,lines) || !Book.Tied || !Harbor.Safe(pose)) return false;
-            return Settle(state,false);
+            return Settle(state,false,Loss.None);
         }
-        public bool Tick(Fishery state)
+        public bool Tick(Fishery state,Loss disaster=Loss.None)
         {
             if(Frozen || Book.Stage!=TripStage.Sailing) return false;
-            if(--Left>0) return false;
-            return Settle(state,true);
+            Left--;
+            // Loss on the deadline takes precedence over a half-price tow.
+            if(disaster!=Loss.None) return Settle(state,false,disaster);
+            return Left==0 && Settle(state,true,Loss.None);
         }
-        bool Settle(Fishery state,bool late)
+        bool Settle(Fishery state,bool late,Loss disaster)
         {
             var next=PortCodec.Copy(Book);
             var d=next.Last;
-            d.Late=late;
+            d.Late=late;d.Disaster=disaster;
             d.Ticks=Harbor.DayTicks-Left;
             var h=state.Hold;
             d.Boxes=new int[h.Slots];

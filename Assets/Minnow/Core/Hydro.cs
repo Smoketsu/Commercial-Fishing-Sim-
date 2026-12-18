@@ -15,6 +15,12 @@ namespace Minnow
         }
         public static V Centre(float dry,float ballast,int side) =>
             (new V(0,-.85f,0)*dry + Deck.Cargo(side)*ballast)/(dry+ballast);
+        public static V LoadedCentre(V centre,float baseMass,Bilge water,float kgPerPoint)
+        {
+            float port=water.Left*(kgPerPoint/50),starboard=water.Right*(kgPerPoint/50);
+            return (centre*baseMass+new V(-1.28f,-1.14f,-1.7f)*port+
+                new V(1.28f,-1.14f,-1.7f)*starboard)/(baseMass+port+starboard);
+        }
         public static float Drag(float speed) => -speed*(.085f+.026f*MathF.Abs(speed));
     }
 }

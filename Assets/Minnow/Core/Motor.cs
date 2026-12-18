@@ -3,8 +3,8 @@ using V = System.Numerics.Vector3;
 
 namespace Minnow
 {
-    public enum Mode : byte { Deck, Air, Swim, Climbing, Helm, Towed, Stagger, Down, Held }
-    [Flags] public enum Buttons : byte { Sprint=1, Duck=2, Jump=4, Brace=8, Reel=16, Grip=32, Ease=64 }
+    public enum Mode : byte { Deck, Air, Swim, Climbing, Helm, Towed, Stagger, Down, Held, Ghost }
+    [Flags] public enum Buttons : byte { Sprint=1, Duck=2, Jump=4, Brace=8, Reel=16, Grip=32, Ease=64, Work=128 }
     public struct Command
     {
         public int Seq;
@@ -28,8 +28,11 @@ namespace Minnow
         public int Revision, Gesture;
         public ushort Protected, Recovery;
         public byte Lift, MissingGrip, Rescue, Thrown, ShoveCooldown;
+        public byte Patch,Repair;
+        public Signal Mark;
+        public ushort Exposed,SignalTicks;
         public bool Holding => Partner!=0 && Mode!=Mode.Held;
-        public bool Local => Mode==Mode.Deck || Mode==Mode.Helm || Mode==Mode.Climbing || Mode==Mode.Down || Mode==Mode.Held || Mode==Mode.Stagger;
+        public bool Local => Mode==Mode.Ghost || Mode==Mode.Deck || Mode==Mode.Helm || Mode==Mode.Climbing || Mode==Mode.Down || Mode==Mode.Held || Mode==Mode.Stagger;
         public V World(Frame frame) => Local ? frame.World(Pos) : Pos;
         public float Height => Mode==Mode.Down ? .68f : Mode==Mode.Held ? 1.22f : Duck==1 ? 1.16f : 1.78f;
         public void KnockDown()
@@ -62,6 +65,11 @@ namespace Minnow
             s.Yaw = input.Yaw; s.Pitch = input.Pitch;
             if (s.Protected>0) s.Protected--;
             if (s.ShoveCooldown>0) s.ShoveCooldown--;
+            if (s.Mode==Mode.Ghost)
+            {
+                s.Pos=V.Clamp(s.Pos+Wish(input)*Dt*4,new V(-1.95f,0,-5),new V(1.95f,0,4.2f));
+                return;
+            }
             if (s.Mode==Mode.Helm || s.Mode==Mode.Towed || s.Mode==Mode.Held) return;
             if (s.Mode==Mode.Down)
             {

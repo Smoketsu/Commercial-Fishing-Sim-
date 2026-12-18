@@ -41,3 +41,7 @@ The CSV reports whole-contract means for deposited fish, sales including late ca
 ## Next evidence
 
 Keep the targets fixed. Run the same route first with two and six people, then with three, four and five. Record departure, first deposit, every fourth deposit, each latch, remaining clock at turnaround, tie-up and sale, late reasons, deposits, lost fish, banked dollars and whether the crew wants another day. Compare turns with 150 and 180 seconds left. Check whether the manual tub limits parallel fishing enough to erase the assumed extra-hand advantage. Decide separately whether a single tow should end any realistic chance of recovery.
+
+## Deferred balance decision · revisit after live Q1 trials
+
+The current five- and six-person opening targets stay at $1,380 and $1,560. If early trials show that one tow makes large-crew starts too punishing, consider lowering only those initial targets. The current two-day ceiling is $1,200, and matching it would still require two perfect fresh loads. No replacement values have been approved. Keep already signed contracts fixed. This decision does not block 0.8.
