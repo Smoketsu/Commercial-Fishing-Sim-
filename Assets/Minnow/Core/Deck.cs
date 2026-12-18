@@ -66,6 +66,9 @@ namespace Minnow
         public static readonly V Ladder = new V(0,-.75f,-5.78f);
         public static readonly V Landing = new V(0,0,-4.68f);
         public static readonly V Rack = new V(1.64f,1.08f,-5.31f);
+        public static readonly V Hatch = new V(0,0,-3.33f);
+        public static V Socket(int n) => new V(n<3 ? -2.14f : 2.14f,1,-1.5f-n%3*1.52f);
+        public static V Pad(int n) => new V(n<3 ? -.83f : .83f,0,-1.31f-n%3*1.11f);
         public static V Spawn(int slot) => new V(slot%2==0 ? -.7f : .7f,0,-.55f-slot/2*1.34f);
         public static V Cargo(int side) => new V(1.65f * side,.4f,-2.5f);
         public static readonly Block[] Blocks = Build();
