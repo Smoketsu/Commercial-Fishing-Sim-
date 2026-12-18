@@ -29,12 +29,15 @@ namespace Minnow
             Configure(0);
         }
         int lastSlot;
-        void Configure(int cargo)
+        int leftWater,rightWater;
+        void Configure(int cargo,Bilge water=default)
         {
             lastSlot=cargo;
             float load=cargo==0 ? 0 : tuning.testLoadKg;
-            body.mass=tuning.dryKg+load;
-            body.centerOfMass=Hydro.Centre(tuning.dryKg,load,cargo).U();
+            leftWater=water.Left;rightWater=water.Right;
+            body.mass=tuning.dryKg+load+water.Points*tuning.bilgeKgPerPoint;
+            var centre=Hydro.Centre(tuning.dryKg,load,cargo);
+            body.centerOfMass=Hydro.LoadedCentre(centre,tuning.dryKg+load,water,tuning.bilgeKgPerPoint).U();
             body.inertiaTensorRotation=Quaternion.identity;
             body.inertiaTensor=new Vector3(10.7f,11.9f,2.5f)*body.mass;
         }
@@ -49,7 +52,14 @@ namespace Minnow
 
         public void Drive(Watch watch,ISea sea)
         {
-            if (watch.Cargo!=lastSlot) Configure(watch.Cargo);
+            var water=watch.Risk.Water;
+            if(watch.Cargo!=lastSlot || leftWater!=water.Left || rightWater!=water.Right)
+                Configure(watch.Cargo,water);
+            if(watch.Risk.Enabled!=0 && watch.Risk.Until==0)
+            {
+                var push=watch.Risk.FromEast==1 ? Vector3.left:Vector3.right;
+                body.AddForceAtPosition(push*body.mass*.8f,body.worldCenterOfMass+Vector3.up*1.15f,ForceMode.Impulse);
+            }
             var f=Pose;
             // A supported tote transmits its weight at the contact point or carrier's feet.
             // It is independent of the heavy ballast and stops loading the vessel in flight.
@@ -89,7 +99,7 @@ namespace Minnow
             float surge=Vector3.Dot(body.linearVelocity,forward);
             float sway=Vector3.Dot(body.linearVelocity,right);
             float wet=Mathf.Clamp01(Support/(body.mass*6));
-            float thrust=watch.Throttle*tuning.thrustNewtons*wet;
+            float thrust=watch.Throttle*tuning.thrustNewtons*wet*(water.Slow ? .55f:1f);
             body.AddForce(forward*(thrust+Hydro.Drag(surge)*body.mass)
                 -right*(sway*(1.3f+.4f*Mathf.Abs(sway))*body.mass));
             float flow=surge+watch.Throttle*1.35f;

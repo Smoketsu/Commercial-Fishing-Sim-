@@ -11,6 +11,7 @@ namespace Minnow
         public int Tick, Epoch, Sea, Weather, Cargo, DayClock;
         public float Gain, Throttle, Rudder, OceanTime, Support;
         public byte Lamp,Pranks,Hatch,Ice;
+        public Danger Risk;
         public Frame Hull;
         public ulong Pilot;
         public Ring Line;
@@ -95,6 +96,12 @@ namespace Minnow
         {
             if(IsServer && info.Receive.SenderClientId==OwnerClientId)
                 SeaTrial.Active.HandleFish(Key,action,rail,revision);
+        }
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void SafetyRpc(SafetyAction action,int revision,int epoch,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.SafetyRequest(Key,action,revision,epoch);
         }
         [Rpc(SendTo.Server,RequireOwnership=true)]
         public void PortRpc(PortOrder order,RpcParams info=default)
