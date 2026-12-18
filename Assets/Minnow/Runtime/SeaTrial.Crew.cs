@@ -105,6 +105,12 @@ namespace Minnow
                 return;
             }
             var target=Focus(self);
+            // A crew member watching the stern can keep E held before the fall.
+            if (k.eKey.isPressed && target.Id!=0 && CrewRules.Falling(target,latest.Hull))
+            {
+                StartGrip(self,target);
+                return;
+            }
             if (k.eKey.wasPressedThisFrame)
             {
                 if (target.Id==0) {TapUse(self);return;}
