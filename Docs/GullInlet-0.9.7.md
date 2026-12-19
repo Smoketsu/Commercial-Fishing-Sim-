@@ -8,15 +8,25 @@ Use [feature/0.9.7-environment](https://github.com/Smoketsu/Commercial-Fishing-S
 | 1ad667ca1d9189e11e8b585bdb0142ab545ea8e9 | Artwork, behavior, generation, presentation, developer controls |
 | f7c012ca854fa7cd6ff65c5711720dc9b537a220 | Tests, performance harness, sightlines and preview source |
 
-## Western mainland revision
+## Forest and helm revision
+
+Integrate c48bb7f on top of the western mainland. At review time main 788a815 contained the previous mainland, the revised Tin Minnow and the gull audio integration. Keep those vessel and audio changes. Regenerate Sea Trial twice. The new Timber partial and its metadata are required. Generated meshes use different part indices. Rebuild the player and use the same shore profile on every client.
+
+- The ordered profile now has 116 control points and remains the shared source for the terrain, hull wall and swimmers. Curved beaches, worn granite, driftwood and low juniper replace the uniform shore strip. The new cuts change individual clearances along the coast. All landmarks remain in place. No new gameplay events, audio bindings, ocean queries, HUD changes or vessel changes.
+- The 6,502 mainland trees sit in 18 sections. Every root is sampled on the actual ground triangles. Both detail levels keep the same placements, with a 165 m switch per section in normal mode. Check the profile at weather transitions. Inspect collision at the point near (−85, 78) and the small beach near (−102, 56). Check the inside corners, casts, docking and the old dry join. The existing Play Mode ray evaluates the updated edge automatically.
+- Reproduce the preview on a clear day from the helm at X −66, Z 133, heading 180°, 6.1 m/s (11.9 kn). Pan from just right of the bow through the starboard window then back to the village. Stop the comparison at Z −25.6 after 26 seconds. Slow before the piers. Repeat in Low Detail. Capture the shoreline at 7, 14 and 17 s and compare against the offline film. The 59° review lens, slight head lean, vessel motion, light, reflections, static instruments and stereo mix are approximations. No steering or camera script is attached in play.
+- All 95 portable scenarios and diagnostics matched the previous mainland output. The runtime-independent core and art compiled against .NET Standard 2.1. Bench checked the 625 stations including endpoints with 10 m clearance, 98 dry cross-sections, 116 terrain bends, 110,265 ledge vertex checks and matching tree totals. The wet boundary and all encounter checks passed. The actual hull collision, HDRP visibility, GPU timing and live multiplayer still need Unity verification.
+- Full art now totals 668,318 triangles in 130 parts and 1,946 palette colors. The reduced meshes remove 439,634 triangles before culling. The moving route selected between 110,388 and 140,409 mainland forest triangles before frustum culling. Use the 0.9.9 performance card on main for memory, shadow cost and frame timing against the previous 373,617-triangle full set. Portable pose medians and p95 during offline rendering were 9.77 and 14.67 µs at the quay, 6.81 and 10.66 µs on the grounds, with zero measured allocations. These timings exclude rendering.
+
+## Western mainland revision (previous pass)
 
 Pull the complete environment branch, including the waterfront revision, before regenerating. At integration check, main at 53dc1f5 carried the earlier island version. Keep the movement, ocean, refit, audio and interaction changes on main. All code changes since 1705bd1 stay inside the environment assignment.
 
 - The western wall at X −137 previously ended in water. The hillside now overlaps a fixed mainland from Z −5200 to +5200 extending west to X −4800. Its endpoints are beyond the normal 3,500 m camera range from the harbor. The land is finite. Two bays flank the port and the northern headland reaches X −85 at Z 78. The eastern grounds, reverse approach, tow, light, schools and berth retain their coordinates. Sailing behind the old town through the hillside is closed.
 - InletMainland supplies the same ordered shore to the terrain, an independent static MeshCollider and swimmer projection. Keep the generated WesternShore.asset. Switching graphics off should leave the boundary intact. Run FixedShoreAndPracticeReturn for the new collider count and disabled-scenery ray. Steer and swim along the new faces at both ends of town, including the joins near (−46, −158) and (−97, −61). Test swell, two clients, reconnect and recovery. No edits to water physics, saves or networking. All peers should use the same build.
-- Compare from (133, 96, 34) looking at (−66, 15, −83), then at the helm heading south near (10, 2.43, 31) looking to starboard. Verify the ridge remains behind the town through the detail switch. The offline 28-second reel cuts to the revised world at 3 seconds and to the helm at 15. Water, light, sound and camera travel are review effects. The reported Unity GPU and collision checks are still pending.
+- Compare from (133, 96, 34) looking at (−66, 15, −83), then at the helm heading south near (10, 2.43, 31) looking to starboard. Verify the ridge remains behind the town through the detail switch. The offline 28-second reel cuts to the revised world at 3 seconds and to the helm at 15. Water, light, sound and camera travel are review effects. Unity GPU and collision checks were pending.
 - All 95 portable cases and their diagnostics matched the prior branch output. WetBoundary now also tests the mainland bends, joins, caps and dry footprint. The mesh harness verified all 64 control points, identical ground vertices in both detail levels and 98 cross-sections one metre apart behind the former edge. Minimum sampled ground elevation was 1.02 m above still water. The core and art compiled against .NET Standard 2.1. The 256-day encounter and simulated network results below were unchanged.
-- Current geometry is 111 parts, 373,617 triangles and 1,827 atlas colors. Reduced meshes save 221,386 triangles before culling. During offline rendering the 12,000-sample pose benchmarks measured median and p95 of 6.02 and 9.81 µs at the quay, 9.63 and 10.58 µs on the grounds, zero measured allocations. Use the 0.9.9 performance card on main for Unity measurements, including shadows at the quay.
+- At 8b71737 the geometry was 111 parts, 373,617 triangles and 1,827 atlas colors. Reduced meshes save 221,386 triangles before culling. During offline rendering the 12,000-sample pose benchmarks measured median and p95 of 6.02 and 9.81 µs at the quay, 9.63 and 10.58 µs on the grounds, zero measured allocations. Use the 0.9.9 performance card on main for Unity measurements, including shadows at the quay.
 
 ## Waterfront revision
 
@@ -167,3 +177,25 @@ python3 movie.py 3 15
 python3 movie.py 15 28
 bash finish-coast.sh
 ```
+
+## Rebuild the helm preview
+
+Use the same offline dependencies as above. The isolated export of integration commit 788a815 supplies the actual helm geometry and audio clips. Only the temporary copy of the neutral gauge fixture changes for the steady cruise reading. Preserve [the recording credits](https://github.com/Smoketsu/Commercial-Fishing-Sim-/blob/788a815/Docs/Gull-Audio-Credits.md) for Kinoton and mycompasstv. Run from the checkout root with both commits available.
+
+```sh
+out=$(mktemp -d)
+mkdir -p "$out/main"
+git archive 788a815 -- Assets/Minnow/Core Assets/Minnow/Editor Assets/Minnow/Art/Marine.bytes Assets/Minnow/Resources/DeckAudio Assets/Minnow/Audio/Gulls Tools/Loft | tar -x -C "$out/main"
+sed -i 's/Harbor.Berth,Quaternion.Identity,new Vector3(1.2f,0,0)/new Vector3(-66,.8f,133),Quaternion.CreateFromAxisAngle(Vector3.UnitY,MathF.PI),new Vector3(0,0,-6.1f)/;s/0,0,new Instruments{Heat=36}/.72f,0,new Instruments{Heat=36}/' "$out/main/Tools/Loft/Program.cs"
+(cd "$out/main" && dotnet run -c Release --project Tools/Loft -- ../boat.json)
+dotnet run -c Release --project Tools/Inlet -- "$out" --village --lod
+cp Tools/Inlet/*.py Tools/Inlet/finish-pilot.sh "$out/"
+cd "$out"
+export VILLAGE=pilot W=1280
+python3 movie.py 0 13
+python3 movie.py 13 26
+python3 pilot_mix.py main
+bash finish-pilot.sh
+```
+
+For the matched baseline, extract the environment sources and Tools/Inlet at 8b71737 to a scratch folder and copy only the new Tools/Inlet/Program.cs over the old exporter to support --lod. Export into a separate folder with --village --lod and point INLET_DATA at that folder's scene.bin. Keep the same boat export, time, optics and shader settings.

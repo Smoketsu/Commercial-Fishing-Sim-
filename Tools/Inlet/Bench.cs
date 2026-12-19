@@ -42,9 +42,43 @@ static class Bench
         }
         Console.WriteLine($"Mainland | {InletMainland.Count} bends | 98 dry seam samples | minimum {minHeight:F2} m above still water");
     }
+    static void CheckTimber(InletArt art,InletArt far)
+    {
+        if(art.MainlandTrees!=far.MainlandTrees || art.ForestPatches!=far.ForestPatches ||
+           art.MainlandTrees<4500 || art.ForestPatches==0)throw new Exception("Forest coverage or LOD mismatch");
+        int low=int.MaxValue,high=0,checks=0;
+        for(int j=0;j<=26*24;j++)
+        {
+            Vector3 hull=new Vector3(-66,.8f,133-6.1f*j/24);
+            if(!InletShore.Open(hull,true,10))throw new Exception("Pilot route clearance");
+            // Upper estimate before frustum culling on the southbound track.
+            int trees=0;
+            for(int i=0;i<far.Parts.Count;i++)
+            {
+                var full=art.Parts[i];
+                if(!full.Name.StartsWith("Cedar woods",StringComparison.Ordinal))continue;
+                float d=Vector3.Distance(hull-Vector3.UnitZ*2.57f,full.Origin);
+                if(d<full.Range)trees+=(d>165?far.Parts[i]:full).Paint.Count;
+            }
+            low=Math.Min(low,trees);high=Math.Max(high,trees);
+        }
+        foreach(var source in new[]{art,far})
+        foreach(var part in source.Parts)
+        {
+            if(!part.Name.StartsWith("Intertidal") && !part.Name.StartsWith("High tide"))continue;
+            foreach(var p in part.Points)
+            {
+                checks++;
+                if(p.X>InletMainland.East(p.Z)+.001f)
+                    throw new Exception("Ledge beyond solid shore "+p);
+            }
+        }
+        Console.WriteLine($"Forest | {art.MainlandTrees} stems in {art.ForestPatches} stands | {low} to {high} forest triangles along helm track | {art.ShoreRocks} ledges | {checks} edge vertices");
+    }
     public static void Run(InletArt art)
     {
         var far=new InletArt(true);
+        CheckTimber(art,far);
         CrewChecks.Run();
         CheckMainland(art,far);
         int colors=art.Parts.Concat(far.Parts).SelectMany(p=>p.Paint).Distinct().Count();
