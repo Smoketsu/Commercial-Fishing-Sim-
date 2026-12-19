@@ -22,18 +22,25 @@ namespace Minnow
             Fill(3,3,Width-6,Height-6,Ink);
             Dial(142,20,4,"KNOTS");
             Dial(754,30,5,"EST RPM");
-            Label("HDG",349,53,31,Silver);
-            Fill(281,94,334,2,Edge);
-            Label("MOTION",359,119,25,Silver);
-            Label("LEVER",538,119,25,Silver);
-            Fill(445,107,2,64,Edge);
-            Fill(281,183,334,2,Edge);
-            Label("PORT",317,207,24,Coral);
-            Label("STBD",579,207,24,Sea);
-            for(int j=-10;j<=10;j++)
-                Fill(446+j*15,230,4,j%5==0 ? 20:10,j<0 ? Coral:j>0 ? Sea:Ivory);
+            // Keep the centerline free for heading, the steering arrow and the wheel.
+            for(int side=-1;side<=1;side+=2)
+            {
+                for(int i=0;i<5;i++)
+                {
+                    int h=i%4==0 ? 20:10;
+                    Fill(446+side*(104+i*14),48-h/2,4,h,Edge);
+                }
+                for(int i=1;i<=70;i++)
+                    Radial(448,185,i*side,72,73,1,Edge);
+                for(int i=1;i<=5;i++)
+                    Radial(448,185,14*i*side,i==5 ? 66:69,78,2,side<0 ? Coral:Sea);
+            }
+            Fill(446,106,5,14,Ivory);
             Fill(12,273,872,2,Edge);
-            for(int i=0;i<3;i++) Fill(12+292*i,284,288,88,Slate);
+            Fill(12,284,260,88,Slate);
+            Fill(278,284,244,88,Slate);
+            Fill(528,284,92,88,Slate);
+            Fill(626,284,258,88,Slate);
             background=(byte[])Pixels.Clone();
         }
 
@@ -102,7 +109,8 @@ namespace Minnow
                 if(major)
                 {
                     float a=degrees*PI/180;
-                    Label((i/2).ToString(),x+(int)(75*Sin(a)),140-(int)(75*Cos(a))-(i==0 || i==stop*2 ? 9:0),21,Ivory);
+                    bool end=i==0 || i==stop*2;
+                    Label((i/2).ToString(),x+(int)((end ? 80:75)*Sin(a)),140-(int)(75*Cos(a))-(end ? 13:0),end ? 18:21,Ivory);
                 }
             }
             Label(caption,x,234,21,Silver);
@@ -117,44 +125,201 @@ namespace Minnow
             Dot(x,140,9,Ink);
             Dot(x,140,4,color);
         }
-        void Status(int n,string top,string bottom,int colour)
+        void Line(int x,int y,int u,int v,int radius,int color)
         {
-            int x=156+n*292;
-            if(colour==Coral || colour==Amber)
-            {
-                Fill(x-144,284,288,88,colour==Coral ? 0x64271F:0x4B361C);
-                Fill(x-144,284,6,88,colour);
-            }
-            Label(top,x,308,27,Ivory);
-            Label(bottom,x,348,27,colour);
+            int n=Math.Max(1,Math.Max(Math.Abs(u-x),Math.Abs(v-y)));
+            for(int i=0;i<=n;i++)
+                Dot(x+(int)Round(i*(u-x)/(float)n),y+(int)Round(i*(v-y)/(float)n),radius,color);
         }
+        void Radial(int x,int y,float angle,int start,int end,int radius,int color)
+        {
+            float a=angle*PI/180,dx=Sin(a),dy=-Cos(a);
+            Line(x+(int)Round(start*dx),y+(int)Round(start*dy),
+                x+(int)Round(end*dx),y+(int)Round(end*dy),radius,color);
+        }
+        void Wheel(float rudder)
+        {
+            const int x=448,y=185;
+            float turn=70*rudder;
+            int accent=Abs(turn)<1 ? Ivory:turn<0 ? Coral:Sea;
+            Dot(x,y,43,Ivory);
+            Dot(x,y,36,Ink);
+            for(int i=0;i<8;i++)
+            {
+                float angle=turn+i*45;
+                Radial(x,y,angle,7,49,3,Ivory);
+                Radial(x,y,angle,48,51,5,Ivory);
+            }
+            Dot(x,y,14,Ivory);
+            Dot(x,y,9,Ink);
+            Dot(x,y,5,accent);
+            // The outlined arrow rides the rim. Straight up is amidships.
+            float a=turn*PI/180,s=Sin(a),c=Cos(a);
+            void Arrow(int tip,int height,int half,int color)
+            {
+                for(int k=0;k<=height;k++)
+                {
+                    int w=k*half/height;
+                    int cx=x+(int)Round((tip-k)*s),cy=y-(int)Round((tip-k)*c);
+                    int dx=(int)Round(w*c),dy=(int)Round(w*s);
+                    Line(cx-dx,cy-dy,cx+dx,cy+dy,1,color);
+                }
+            }
+            Radial(x,y,turn,51,73,10,Ink);
+            Arrow(94,29,24,Ink);
+            Radial(x,y,turn,51,73,6,accent);
+            Arrow(90,22,18,accent);
+        }
+
+        void Motion(HelmReadout r)
+        {
+            const int x=320;
+            // The ship belongs to the speed dial. The lever belongs to the tach.
+            bool moving=r.Motion!=0,drift=!moving && r.Knots>.14f;
+            int c=moving || drift ? Sea:Silver;
+            foreach(int side in Sides)
+            {
+                Line(x,144,x+side*16,159,3,c);
+                Line(x+side*16,159,x+side*12,186,3,c);
+                if(moving)
+                {
+                    int y=r.Motion>0 ? 119:209;
+                    Line(x,y,x+side*13,y+r.Motion*11,4,c);
+                }
+                else if(drift)
+                {
+                    int edge=x+side*36;
+                    Line(edge,166,edge-side*8,158,3,c);
+                    Line(edge,166,edge-side*8,174,3,c);
+                }
+            }
+            Fill(x-13,183,26,6,c);
+            Fill(x-6,160,12,13,c);
+            Label(moving ? r.Motion>0 ? "AHEAD":"ASTERN":drift ? "DRIFT":"STILL",x,237,26,c,101);
+            int command=(int)Round(r.Throttle*100);
+            int dx=(int)Round(24*r.Throttle/(r.Throttle<0 ? .55f:1));
+            Line(554,189,598,189,4,Amber);
+            Dot(576,187,14,Amber);
+            Dot(576,187,7,Ink);
+            Line(576,176,576+dx,136+Math.Abs(dx)/3,5,Amber);
+            Dot(576+dx,136+Math.Abs(dx)/3,12,Amber);
+            Label(command==0 ? "N":(command>0 ? "+":"-")+Abs(command)+"%",576,237,30,Amber,103);
+        }
+        static readonly int[] Sides={-1,1};
+
+        void Waves(int x,int y,int c)
+        {
+            for(int i=-24;i<24;i++)
+                Dot(x+i,y+(int)Round(3*Sin(i*PI/12)),2,c);
+        }
+        void Pump(bool on)
+        {
+            // Overboard discharge. Both silhouette and brightness change.
+            int c=on ? Sea:Silver;
+            if(on) Fill(528,284,92,88,0x103F43);
+            int bg=on ? 0x103F43:Slate;
+            Fill(542,342,40,7,c);
+            Fill(551,332,22,11,c);
+            Dot(562,324,18,c);
+            Dot(562,324,10,bg);
+            Dot(562,324,4,c);
+            Line(562,311,592,311,5,c);
+            Line(592,311,599,318,5,c);
+            Fill(594,318,11,11,c);
+            Fill(590,326,19,5,c);
+            if(on)
+            {
+                for(int i=-1;i<=1;i++)
+                    Line(599+i*6,337,599+i*10,350-Math.Abs(i)*3,2,c);
+                Waves(576,359,c);
+            }
+            else
+            {
+                Line(547,357,605,299,6,Slate);
+                Line(547,357,605,299,3,Silver);
+            }
+        }
+        void Engine(Instruments e)
+        {
+            bool warning=e.Red!=0 || e.Forecast!=0 || e.Blocked!=0;
+            int c=e.Red!=0 ? Coral:warning ? Amber:Sea;
+            int bg=e.Red!=0 ? 0x64271F:warning ? 0x4B361C:Slate;
+            if(warning) Fill(12,284,260,88,bg);
+            // Coolant thermometer.
+            Dot(55,309,8,c);
+            Fill(47,309,17,29,c);
+            Dot(55,337,13,c);
+            Fill(52,308,7,20,bg);
+            for(int i=0;i<3;i++) Fill(68,304+i*9,10,4,c);
+            Waves(55,358,c);
+            Label(e.Heat+"%",171,warning ? 309:328,warning ? 32:40,Ivory);
+            if(warning)
+            {
+                string main=e.Red!=0 ? "REDLINE":e.Forecast!=0 ? "RED "+e.Forecast+" S":"";
+                if(e.Blocked!=0) main+=main.Length==0 ? "INTAKE":" / INTAKE";
+                Label(main,174,349,26,c,177);
+            }
+        }
+        void Water(HelmReadout r)
+        {
+            var w=r.Water;
+            int c=w.Alarm ? Coral:w.Slow ? Amber:Sea;
+            if(w.Slow) Fill(278,284,244,88,w.Alarm ? 0x64271F:0x4B361C);
+            foreach(int s in Sides)
+            {
+                Line(321+26*s,306,321+17*s,346,3,c);
+                Line(321+17*s,346,321,352,3,c);
+            }
+            Waves(321,320,c);
+            Waves(321,333,c);
+            Label(One(w.Points),434,w.Slow ? 308:328,w.Slow ? 32:40,Ivory,151);
+            if(w.Slow) Label(w.Critical>0 ? "SINK "+One(Ceiling(r.Remaining*10)/10)+" S":
+                w.Alarm ? "ALARM":"SLOW",434,349,26,c,160);
+            Pump(w.Pump!=0);
+        }
+        void Dock(HelmReadout r)
+        {
+            int c=!r.Inside ? Silver:r.Safe ? Sea:Amber;
+            int bg=r.Inside && !r.Safe ? 0x4B361C:Slate;
+            Fill(626,284,258,88,bg);
+            Dot(668,306,10,c);
+            Dot(668,306,4,bg);
+            Fill(665,314,7,42,c);
+            Fill(651,320,35,6,c);
+            foreach(int s in Sides)
+            {
+                Line(668,356,668+18*s,348,3,c);
+                Line(668+18*s,348,668+23*s,337,3,c);
+                Line(668+23*s,337,668+13*s,341,3,c);
+            }
+            Label("<"+One(r.Limit)+" KN",760,328,31,Ivory,117);
+            if(!r.Inside) Fill(833,325,32,6,c);
+            else if(r.Safe)
+            {
+                Line(830,329,843,341,4,c);
+                Line(843,341,866,313,4,c);
+            }
+            else for(int y=311;y<=330;y+=19)
+            {
+                Line(833,y,849,y+14,4,c);
+                Line(865,y,849,y+14,4,c);
+            }
+        }
+        static string One(float v)=>v.ToString("F1",Invariant);
 
         public void Paint(HelmReadout r)
         {
             Buffer.BlockCopy(background,0,Pixels,0,Pixels.Length);
-            string One(float v)=>v.ToString("F1",Invariant);
             Needle(142,r.SpeedAngle,Sea);
             Needle(754,r.TachAngle,Amber);
             Label(One(r.Knots),142,184,43,Ivory,92);
             Label((10*Round(r.Rpm/10)).ToString(Invariant),754,184,35,Ivory,88);
-            Label(r.Degrees.ToString("000",Invariant)+"°",490,51,68,Ivory);
-            Label(r.Motion>0 ? "AHEAD":r.Motion<0 ? "ASTERN":r.Knots>.14f ? "DRIFT":"STILL",
-                359,156,32,Sea,156);
-            int command=(int)Round(r.Throttle*100);
-            Label(command==0 ? "NEUTRAL":(command<0 ? "AST ":"AHD ")+Abs(command)+"%",538,156,30,Amber,158);
-            Label("RUDDER "+(int)Round(Abs(r.Rudder)*100)+"%",448,207,24,Ivory,180);
-            int cursor=448+(int)Round(r.Rudder*150);
-            for(int j=0;j<13;j++) Fill(cursor-j,245+j,1+2*j,1,Ivory);
-            var e=r.Engine;
-            string fault=e.Red!=0 ? "! REDLINE":e.Forecast!=0 ? "! RED "+e.Forecast+" S":"NORMAL";
-            if(e.Blocked!=0) fault=e.Red==0 && e.Forecast==0 ? "! INTAKE FOULED":fault+" / INTAKE";
-            Status(0,"HEAT "+e.Heat+"%",fault,e.Red!=0 ? Coral:e.Blocked!=0 || e.Forecast!=0 ? Amber:Sea);
-            var w=r.Water;
-            string pump=w.Pump!=0 ? "PUMP ON":"PUMP OFF";
-            string bilge=w.Critical>0 ? "! SINK "+One(Ceiling(r.Remaining*10)/10)+" S":w.Alarm ? "! ALARM":w.Slow ? "SLOW":"";
-            Status(1,"BILGE "+One(w.Points),bilge.Length==0 ? pump:bilge+" / "+pump,w.Alarm ? Coral:w.Slow ? Amber:Sea);
-            Status(2,"DOCK < "+One(r.Limit)+" KN",!r.Inside ? "OUTSIDE":r.Safe ? "IN LIMIT":"! TOO FAST",
-                !r.Inside ? Silver:r.Safe ? Sea:Amber);
+            Label(r.Degrees.ToString("000",Invariant)+"°",448,48,65,Ivory);
+            Wheel(r.Rudder);
+            Motion(r);
+            Engine(r.Engine);
+            Water(r);
+            Dock(r);
         }
     }
 }
