@@ -27,3 +27,4 @@ RecoveryBench.Run();
 LoopBench.Run();
 StabilityBench.Run();
 foreach(int size in new[]{2,4,6}) RescueLinkBench.Run(size);
+OceanBench.Run();

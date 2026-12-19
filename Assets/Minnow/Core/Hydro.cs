@@ -21,6 +21,13 @@ namespace Minnow
             return (centre*baseMass+new V(-1.28f,-1.14f,-1.7f)*port+
                 new V(1.28f,-1.14f,-1.7f)*starboard)/(baseMass+port+starboard);
         }
+        // Retain fine docking control and the stock cruise, neutral and astern curves.
+        public static float DriveFactor(float lever,float surge,float boost)
+        {
+            float power=Math.Clamp((lever-.25f)/.35f,0,1);
+            float fade=Math.Clamp((6.5f-surge)/3f,0,1);
+            return 1+boost*power*fade*fade*(3-2*fade);
+        }
         public static float Drag(float speed) => -speed*(.085f+.026f*MathF.Abs(speed));
     }
 }
