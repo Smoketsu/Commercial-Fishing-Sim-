@@ -84,6 +84,22 @@ if(MathF.Min(wheelGap,MathF.Min(leverGap,lidGap))<=0)
     throw new Exception("New fittings enter a moving part's sweep envelope");
 Console.WriteLine($"PASS  Sweep clearance in metres: wheel {wheelGap:F3}, lever {leverGap:F3}, lid {lidGap:F3}");
 
+// Project the top of each vertex's entire circular travel onto the glass.
+// A full rotation is conservative even at maximum rudder. Measure the bottom
+// of the status tiles (row 372) from the fixed pilot position.
+var monitor=boat.Parts["Helm glass"];
+float bottom=AtRest(monitor).Min(v=>v.Y);
+float lowerEdge=bottom+(monitor.Pivot.Y-bottom)*2*(HelmFace.Height-372)/HelmFace.Height;
+for(int preset=0;preset<3;preset++)
+{
+    var eye=Deck.Pilot+Vector3.UnitY*Deck.Eye(preset);
+    float highest=wheel.Faces.Values.SelectMany(v=>v).Max(v=>
+        eye.Y+(wheel.Pivot.Y+new Vector2(v.X,v.Y).Length()-eye.Y)
+        *(monitor.Pivot.Z-eye.Z)/(wheel.Pivot.Z+v.Z-eye.Z));
+    if(highest>=lowerEdge) throw new Exception($"Wheel masks status strip at {eye.Y:F2} m");
+    Console.WriteLine($"PASS  Wheel clears status strip by {(lowerEdge-highest)*1000:F1} mm at {eye.Y:F2} m");
+}
+
 // At all angles the outboard edge must stay inboard of the gunwale.
 var kit=Loft.Tackle();
 var lid=boat.Parts["Ice lid"];

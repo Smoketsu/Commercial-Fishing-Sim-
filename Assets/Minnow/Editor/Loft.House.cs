@@ -117,7 +117,7 @@ namespace Minnow.Editor
             Pipe(Stripe,t+.22f*Y-.086f*X,t+.22f*Y+.086f*X,.044f,30);
             V wheel=P(0,.947f,3.18f);
             Start("Wheel",wheel);
-            Hoop(Rubber,wheel,X,Y,.283f,.026f,72);
+            Hoop(Rubber,wheel,X,Y,.189f,.021f,72);
             Pipe(Plate,wheel-.04f*Z,wheel+.05f*Z,.066f,40);
             Pipe(Dark,wheel-.041f*Z,wheel-.047f*Z,.051f,40);
             Hoop(Light,wheel-.048f*Z,X,Y,.041f,.002f,36);
@@ -127,8 +127,8 @@ namespace Minnow.Editor
                 V pin=wheel+.058f*P(Sin(j*PI/3),Cos(j*PI/3),0);
                 Pipe(Light,pin-.038f*Z,pin-.046f*Z,.0045f,6);
             }
-            for(int j=0;j<6;j++) Pipe(Alloy,wheel,wheel+.28f*P(Sin(j*PI/3),Cos(j*PI/3),0),.013f,8);
-            V knob=wheel+P(.2f,-.2f,0);
+            for(int j=0;j<6;j++) Pipe(Alloy,wheel,wheel+.189f*P(Sin(j*PI/3),Cos(j*PI/3),0),.013f,8);
+            V knob=wheel+P(.13364f,-.13364f,0);
             Pipe(Steel,knob-Z*.048f,knob+Z*.025f,.019f,16);
             Pipe(Gold,knob-Z*.078f,knob-Z*.046f,.026f,20,.034f);
             Pipe(Gold,knob-Z*.096f,knob-Z*.078f,.016f,20,.026f);

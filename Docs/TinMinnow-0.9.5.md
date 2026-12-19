@@ -9,6 +9,7 @@
 | 72c79594d6108c9782d052410162524b08ad984d | Chest, tray, lid and ice station anchors |
 | 85a1322619f90c9f1a4bdab9c8766cc8ea678afe | Deck fittings, lockers, service and rescue gear |
 | a683b0954348b8f7b2b5d9eb8a812f8ab0e2f5a8 | Regression coverage, geometry checks and preview tools |
+| be79a321d75e7ed7d4772e004c1b1677e4a91ad7 | Shared symbol panel, moving helm arrow, pump tests and port-to-starboard sweep |
 
 The test results below are portable. The Unity Editor, Windows development build, live network, HDRP lighting, frame times and memory measurements still need a Unity workstation.
 
@@ -26,12 +27,13 @@ The active helm operator gets the HUD in either camera. Holding the captain titl
 | Indication | Source and interpretation |
 | --- | --- |
 | Speed over ground | Harbor.Speed uses horizontal velocity, including sideways drift. The 0–20 kn needle damps at 12/s. The digital value retains overrange speed. The previous forward projection could read zero during a 1.2 m/s lateral slide. The new reading is 2.3 kn. |
-| Docking | Harbor.Inside and Harbor.Safe use the latest hull and actual Soft Dock rank, just like the M prompt. The strict comparison uses full precision. At 2.33 kn inside the lamps the base 2.0 kn limit fails and rank 4 at 2.4 kn passes. IN LIMIT describes speed and position only. |
+| Docking | Harbor.Inside and Harbor.Safe use the latest hull and actual Soft Dock rank, just like the M prompt. The strict comparison uses full precision. At 2.33 kn inside the lamps the base 2.0 kn limit fails and rank 4 at 2.4 kn passes. The anchor has a dash outside the berth, down chevrons when too fast and a check when position and speed are within limits. |
 | Heading and motion | Three-digit heading takes the short path through 359°/000°. Longitudinal motion engages above 0.14 kn and releases below 0.06 kn. Neutral coasting, drift and a reversing lever while still moving ahead are distinct. |
-| Command and RPM | Signed throttle and rudder come from the existing controls. **RPM is estimated** from 700 + 2100 × absolute lever command, limited to the current −0.55…1 range and damped at 5/s. No shaft sensor exists here. This scale has no effect on torque or heat. |
-| Engine and water | Existing heat, redline, intake, earned forecast, bilge points, slowdown, pump, alarm and critical grace time. Text accompanies color. The engine supplies forecast visibility. |
+| Steering | The wheel turns with the signed rudder. The arrow sweeps up to 70° either side of vertical. Left is port, right is starboard. This is steering input after helm smoothing. Heading remains above it and can lag the rudder or change under external forces. |
+| Command and RPM | The amber lever displays signed throttle or N at neutral. **RPM is estimated** from 700 + 2100 × absolute lever command, limited to the current −0.55…1 range and damped at 5/s. No shaft sensor exists here. This scale has no effect on torque or heat. |
+| Engine and water | Existing heat, redline, intake, earned forecast, bilge points, slowdown, pump, alarm and critical grace time. The thermometer shows heat and the flooded hull shows bilge points. A crossed-out pump is off. Discharge streams mean running, even during a flood alarm. Brief text appears for faults, slowdown and critical timers. The engine supplies forecast visibility. |
 
-The display repaints at up to about 25 Hz for normal changes, skips equivalent frames and bypasses throttling on warnings, dock boundaries, operator and epoch changes. The wheel can mask part of the lower center bilge strip at the eye point. The duplicate HUD remains clear in the offline views. Check this at every eye height and under HDRP exposure before adjusting the panel.
+The display repaints at up to about 25 Hz for normal changes, skips equivalent frames and bypasses throttling on warnings, dock boundaries, operator and epoch changes. The 420 mm outside diameter steering rim replaces a 618 mm rim that obscured the pump and bilge. Hub, rotation, helm station and handling are unchanged. Regenerate the boat to get the smaller rim. Projecting the full wheel and spinner sweep onto the bottom of the status tiles gives 1.0, 35.5 and 74.3 mm clearance at the three nominal eye heights. Check the shortest preset under live motion and HDRP exposure as the margin there is tight.
 
 ## Space and contact measurements
 
@@ -46,7 +48,7 @@ Hull-local metres, origin at deck center, Y up, X starboard, Z bow. The referenc
 | Wheel pivot | (0, 1.055, 3.18) | (0, 0.947, 3.18), spinner low starboard |
 | Pilot and lever | (0, 0, 2.57) and (0.68, 1.17, 3.55) | Same |
 | Aft free box-center area | 17.133 m² | 17.561 m² (+2.5%) |
-| Wheel / lever / lid sampled clearance to checked fixed fittings | 175 / 1086 / 332 mm | 176 / 1086 / 332 mm |
+| Wheel / lever / lid sampled clearance to checked fixed fittings | 175 / 1086 / 332 mm | 269 / 1086 / 332 mm |
 
 DeckBench places a nonrotating 0.70 m square on a 10 mm grid over the aft work area, excluding edge bands, chest, tote and ladder hardware without test ballast. This measures possible center positions, not total deck area or crowd flow. A sensitivity case moved the rails and stern for an 11.88 × 5.06 support rectangle, yielding 21.232 m² (+23.9%). It was a footprint study only. Clearing the obstructed fishing station and opening the door solved the measured conflicts without changing hull or harbor physics.
 
@@ -92,7 +94,7 @@ blender -b -P Tools/Loft/Preview.py -- ../boat.json ../TM- 1280 Driver Orbit Pan
 cat ../frames/*.rgba | ffmpeg -f rawvideo -pixel_format rgba -video_size 896x384 -framerate 25 -i - -vf vflip -pix_fmt yuv420p ../gauge.mp4
 ```
 
-Use an empty frames directory. Marine.bytes is checked in. Tools/Helm/type.py is optional for rebuilding the glyphs using Barlow Condensed Bold, Inkscape and ImageMagick. The review set uses matched Blender Cycles views from the original 0.9.1 loft and this refit. The base fishing and movement integration retained the original hull. The 300-frame gauge exercise uses the production C# painter with scripted data. Surrounding UI and the monitor placement in preview composites are illustrative. The renders omit live crew, berth and HDRP ocean.
+Use an empty frames directory. Marine.bytes is checked in. Tools/Helm/type.py is optional for rebuilding the glyphs using Barlow Condensed Bold, Inkscape and ImageMagick. The review set uses matched Blender Cycles views from the original 0.9.1 loft and this refit. The base fishing and movement integration retained the original hull. The 300-frame gauge exercise uses the production C# painter with scripted data. It checks the left, centered and right pointer pixels, pump on and off at four flood levels, and docking safe and slow-down symbols before exporting. Surrounding UI and the monitor placement in preview composites are illustrative. The renders omit live crew, berth and HDRP ocean.
 
 * First baseline 7ad96af passed 73 scenarios. Integrated 99342d4 passed 83. The feature passed 88 plus the full benchmark runner. New cases are MarineSpeed, MarineDrive, MarineAlarm, HelmRelief and BusyDeck. Checked unrounded thresholds for all ranks, north wrap, reverse/coast, flood grace, pilot handover, disconnect and reset.
 * All 15 four-rail combinations with a guest pilot, loaded runner, open hatch and chest passed across three load states (45 setups). All 1,503 center route probes beside the ice worker passed. Existing six-rail, two-crew, forepeak, stowage, landing, payroll, storm and recovery coverage ran, including 180 recovery timelines and 60 linked moving rescues across crews of 2, 4 and 6. Worst linked cycle 7.44 s. Link impairment is simulated at 100 ms RTT and 2% loss where configured.
@@ -112,7 +114,7 @@ Start from the branch base or a descendant with fishing and movement. Keep the f
 
 ## Live acceptance checklist
 
-- [ ] Verify F1 compact persistence and F3, voice, orders, crew labels, docking, warnings, fishing prompts and crosshair at 1280×720, 1920×1080 and 2560×1080. Inspect all eye heights and FOV limits in sun, overcast, storm, glare and dim cabin. Compare the physical screen with the HUD while steering, especially at the lower bilge strip. Capture both C views.
+- [ ] Verify F1 compact persistence and F3, voice, orders, crew labels, docking, warnings, fishing prompts and crosshair at 1280×720, 1920×1080 and 2560×1080. Inspect all eye heights and FOV limits in sun, overcast, storm, glare and dim cabin. Compare the physical screen with the HUD while steering, especially at the lower bilge strip. Verify A moves the arrow left, D moves it right, release centers it and P changes the discharge symbol when the pump toggles at the hatch. Capture both C views.
 - [ ] Try forward, neutral coast, reverse while moving forward, stationary and lateral drift, wrap north, full rudder, intake fault, pump and critical flooding. Approach the lamps just above and below each dock limit. Confirm the M prompt agrees. Transfer from host to guest and back, disconnect pilot, rejoin, enter port, sink, recover and reset practice with F8. Check for orphaned overlays.
 - [ ] Run two crew first, then four and six on the same build, clean LAN and impaired link. Repeat with both 750 kg placements and empty deck. Work every rail, carry past a worker, service the pump, climb the ladder and complete a ring recovery while moving. Inspect handholds, rod arcs, casting sightlines, open lid and dropped tote. Deposit 1–4 fish, ice, seal, carry, stow all six, sell and reload.
 - [ ] Record matching baseline and feature samples using **Minnow → 3 Profile three seas (solo host)** from each camera. Keep resolution, quality, machine and route fixed. The tool skips 90 frames then records 300 per sea, median/p95/p99 and water query misses. Save CSV and capture CPU/GPU, GC, batches, memory, texture uploads and shader behavior separately in the Unity Profiler and Frame Debugger. Repeat on the development player with crew. Attach logs, captures and any regressions before merge.
