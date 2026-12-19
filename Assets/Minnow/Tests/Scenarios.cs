@@ -18,7 +18,8 @@ namespace Minnow
             FloodRates,SquallResponse,PatchRace,ExposureRescue,LooseLoad,GhostWatch,WreckLedger,ReturnRules,TowGeometry,JobRules,LockerTransactions,ReportOrdering,StationJobs,VoiceRoutes,ChartOrders,OperatorBonuses,
             InputAfterOutage,SharedStationTime,VacatedChart,OffManifestRelief,WalkingCredit,DeckContact,TurningLaunch,WetContacts,CameraComfort,
 
-            LaunchControl,PropWash,WakeContinuity,WetShoulder};
+            LaunchControl,PropWash,WakeContinuity,WetShoulder,
+            LandmarkRoute,WetBoundary,PassageClock,NoFalseMark,SceneryParity};
         sealed class Sea : ISea { public float Height(V p) => 0; }
         static readonly ISea sea=new Sea();
         static void Check(bool ok,string message) {if (!ok) throw new Exception(message);}
