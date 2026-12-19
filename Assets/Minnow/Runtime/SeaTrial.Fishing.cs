@@ -109,6 +109,32 @@ namespace Minnow
             nextClick=Time.unscaledTime+(hot ? .045f:loose ? .29f:drag || rod.Warning ? .075f:.15f);
         }
 
+        FightFraming fightCamera;
+        bool focusFish=true;
+        int focusEpoch;
+        void FishingFocusOption()
+        {
+            bool enabled=GUILayout.Toggle(focusFish,"Fishing focus and gentle zoom");
+            if(enabled==focusFish) return;
+            focusFish=enabled;
+            PlayerPrefs.SetInt("minnow.fishFocus",enabled ? 1:0);
+        }
+
+        void FrameFishing(Sailor self)
+        {
+            if(focusEpoch!=display.Epoch || self.Mode!=Mode.Deck || !focusFish)
+                fightCamera=default;
+            focusEpoch=display.Epoch;
+            if(self.Mode!=Mode.Deck || !focusFish) return;
+            var rod=display.Fishing.At(display.Fishing.Owned(self.Id));
+            bool active=!menu && !wheel && rod.Phase==RodPhase.Fighting;
+            var eye=eyes.transform;
+            var target=rod.Point.U()+Vector3.up*(.76f*rod.Depth);
+            fightCamera.Step(eye.InverseTransformPoint(target).N(),active,Time.deltaTime);
+            eye.rotation*=fightCamera.Rotation.U();
+            eyes.fieldOfView=fightCamera.VerticalFov(fov);
+        }
+
         FightGuide guide;
         GUIStyle fightText;
         static readonly Color Ink=new Color(.025f,.075f,.11f,.93f);
@@ -121,6 +147,70 @@ namespace Minnow
             GUI.DrawTexture(new Rect(x-w/2,y-h/2,w,h),Texture2D.whiteTexture);
         }
 
+        Texture2D dialFace,dialNeedle,brightArrow,quietArrow;
+        static Texture2D BakeDial(int width,int height,System.Func<float,float,uint> paint)
+        {
+            const int scale=3;
+            int w=width*scale,h=height*scale;
+            var pixels=new Color32[w*h];
+            for(int j=0;j<h;j++)
+            for(int i=0;i<w;i++)
+            {
+                uint rgba=paint((i+.5f)/scale,(j+.5f)/scale);
+                pixels[(h-1-j)*w+i]=new Color32((byte)(rgba>>24),(byte)(rgba>>16),(byte)(rgba>>8),(byte)rgba);
+            }
+            var texture=new Texture2D(w,h,TextureFormat.RGBA32,true);
+            texture.wrapMode=TextureWrapMode.Clamp;
+            texture.filterMode=FilterMode.Trilinear;
+            texture.SetPixels32(pixels);
+            texture.Apply(true,true);
+            return texture;
+        }
+        void PrepareDial()
+        {
+            dialFace=BakeDial(FightDial.Size,FightDial.Size,FightDial.Meter);
+            dialNeedle=BakeDial(FightDial.NeedleWidth,FightDial.NeedleHeight,FightDial.Needle);
+            brightArrow=BakeDial(FightDial.ArrowWidth,FightDial.ArrowHeight,FightDial.Active);
+            quietArrow=BakeDial(FightDial.ArrowWidth,FightDial.ArrowHeight,FightDial.Quiet);
+        }
+        void DisposeDial()
+        {
+            Destroy(dialFace);Destroy(dialNeedle);Destroy(brightArrow);Destroy(quietArrow);
+        }
+        void DrawDial(float width,float height,float load,Rod rod)
+        {
+            float x=width*.5f, y=height-FightDial.Bottom;
+            GUI.color=Color.white;
+            GUI.DrawTexture(new Rect(x-76,y,FightDial.Size,FightDial.Size),dialFace);
+            var pivot=new Vector2(x-76+FightDial.Pivot,y+FightDial.Pivot);
+            float radius=(FightDial.Outer+FightDial.Inner(load))*.5f;
+            float length=FightDial.PointerScale(load);
+            var previous=GUI.matrix;
+            GUIUtility.RotateAroundPivot(FightDial.Angle(load),pivot);
+            GUI.DrawTexture(new Rect(pivot.x+radius-33*length,pivot.y-14,
+                FightDial.NeedleWidth*length,FightDial.NeedleHeight),dialNeedle);
+            GUI.matrix=previous;
+            for(int sign=-1;sign<=1;sign+=2)
+            {
+                bool on=guide.Turn==sign;
+                float size=on ? 1:.77f;
+                float w=FightDial.ArrowWidth*size,h=FightDial.ArrowHeight*size;
+                float offset=Mathf.Min(width*.225f,height*.34f);
+                var rect=new Rect(x+sign*offset-w*.5f,height*.40f-h*.5f,w,h);
+                GUI.DrawTextureWithTexCoords(rect,on ? brightArrow:quietArrow,
+                    sign<0 ? new Rect(1,0,-1,1):new Rect(0,0,1,1));
+            }
+            bool loose=guide.Hint==RodHint.Slack;
+            if(rod.Warning || rod.Surge || loose || load>=.72f)
+            {
+                string status=load>=.72f ? "HIGH":loose ? "SLACK":rod.Warning ? "RUN SOON":"RUN";
+                float w=rod.Warning ? 120:84;
+                TickMark(x-6-w/2,y+34,w,29,Ink);
+                GUI.color=load>=.72f ? Coral:loose || rod.Warning ? Amber:Mint;
+                GUI.Label(new Rect(x-6-w,y+19,w,30),status,fightText);
+            }
+        }
+
         void RodHud(Rod rod,int rail,float width,float height)
         {
             if(Event.current.type!=EventType.Repaint) return;
@@ -131,7 +221,7 @@ namespace Minnow
                     fontSize=20,fontStyle=FontStyle.Bold};
                 fightText.normal.textColor=Color.white;
             }
-            float x=width/2,y=height-76;
+            float x=width/2;
             string action;
             if(rod.Phase==RodPhase.Dip)
             {
@@ -151,34 +241,7 @@ namespace Minnow
             {
                 float load=Mathf.Clamp01(LoadRatio(rod));
                 guide.Observe(rod,pitch,load);
-                bool slack=guide.Hint==RodHint.Slack;
-                Color accent=load>=.72f ? Coral:slack || rod.Warning ? Amber:Mint;
-                // The gap in the arc, triple high teeth and central arrow also
-                // read in monochrome. No dependency on Unicode arrow glyphs.
-                TickMark(x,y-46,240,105,Ink);
-                for(int j=0;j<=36;j++)
-                {
-                    float u=j/36f,angle=(u-.5f)*2.55f;
-                    float px=x+97*Mathf.Sin(angle),py=y-85*Mathf.Cos(angle);
-                    float size=slack && j%2==1 ? 2:j>=34 ? 15:8;
-                    TickMark(px,py,6,size,u<=load ? accent:j>=34 ? Coral:Color.gray);
-                }
-                float cursor=(load-.5f)*2.55f;
-                TickMark(x+97*Mathf.Sin(cursor),y-85*Mathf.Cos(cursor),10,20,Color.white);
-                int turn=guide.Turn;
-                if(turn==0) TickMark(x,y-48,12,12,accent);
-                else
-                {
-                    TickMark(x,y-48,50,6,Color.white);
-                    for(int j=-4;j<=4;j++)
-                        TickMark(x+turn*(27-3*Mathf.Abs(j)),y-48+3*j,7,6,Color.white);
-                }
-                if(rod.Warning || rod.Surge || slack || load>=.72f)
-                {
-                    GUI.color=accent;
-                    GUI.Label(new Rect(x-82,y-37,164,30),load>=.72f ? "HIGH":slack ? "SLACK":
-                        rod.Warning ? "RUN SOON":"RUN",fightText);
-                }
+                DrawDial(width,height,load,rod);
                 action=guide.Label;
             }
             TickMark(x,height-46,320,47,Ink);
@@ -223,7 +286,7 @@ namespace Minnow
             if(stats && !menu && n>=0)
             {
                 var trace=fish.At(n);
-                GUI.Box(new Rect(16,latest.Risk.Enabled!=0 ? 392:board==null ? 210:288,425,66),
+                GUI.Box(new Rect(16,latest.Risk.Enabled!=0 ? 412:board==null ? 230:308,425,66),
                     $"Rail {n+1}    Hook {trace.Fish}    {trace.Phase}    Rev {trace.Revision}    Box rev {h.Revision}\n"+
                     $"Depth {trace.Depth:F2} m     Slack {trace.Slack:F2} m     Pull {trace.Pull:+0.00;-0.00;0}\n"+
                     $"Load {LoadRatio(trace):P0}    Payout {trace.Payout:F1} m    Pitch {pitch:F0}");
@@ -261,7 +324,7 @@ namespace Minnow
             {
                 RodHud(r,n,width,height);
                 if(r.Challenger!=0)
-                    GUI.Box(new Rect(width/2-205,height-224,410,32),
+                    GUI.Box(new Rect(width/2-205,height-256,410,32),
                         $"{NameOf(r.Challenger)} wants the rod    R  Pass    Q  Keep");
                 return null; // Suppress the generic interaction strip for this frame.
             }

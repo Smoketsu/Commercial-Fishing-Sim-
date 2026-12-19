@@ -61,20 +61,11 @@ for i,f in enumerate(frames):
         hot=load>=.72
         stage='Slack recovery' if loose else 'Run' if f['Surge'] else 'Pump and reel'
         accent=coral if hot else gold if loose or f['warning'] else mint
-        rect(480,461,168,68)
-        for j in range(37):
-            u=j/36
-            a=(u-.5)*2.55
-            rect(480+66*math.sin(a),486-54*math.cos(a),4,2 if loose and j%2 else 10 if j>=34 else 5,
-                 accent if u<=load else coral if j>=34 else '887C6D',1)
-        a=(load-.5)*2.55
-        rect(480+66*math.sin(a),486-54*math.cos(a),6,13,'FFFFFF',2)
-        d=f['turn']
-        if d:
-            rect(480,457,32,4,'FFFFFF',2)
-            for j in range(-4,5): rect(480+d*(17-2*abs(j)),457+2*j,5,4,'FFFFFF',2)
-        else: rect(480,457,8,8,accent,2)
-        label(480,479,'HIGH' if hot else 'SLACK' if loose else 'RUN SOON' if f['warning'] else 'RUN' if f['Surge'] else '',15,accent)
+        state='HIGH' if hot else 'SLACK' if loose else 'RUN SOON' if f['warning'] else 'RUN' if f['Surge'] else ''
+        if state:
+            w=76 if f['warning'] else 54
+            rect(476-w//2,414,w,19)
+            label(476-w//2,414,state,14,accent)
         drag=f['drag']>.12 or f['warning']
         if i*2000>=next_sound and (f['Winding'] or drag or hot or f['Slack']>.25):
             slack=f['Slack']>.25
@@ -86,8 +77,8 @@ for i,f in enumerate(frames):
     label(34,33,'MINNOW    /    0.9.2    /    SIMULATION',13,mint,4)
     label(34,55,stage,22,'FFFFFF',4)
     action={'Alongside':'LMB   Swing fish aboard','Waiting':'Wait for a full dip','Dip':'LMB   Strike now'}.get(phase,f['label'])
-    rect(480,514,250,34)
-    label(480,513,action,18)
+    rect(480,511,206,30)
+    label(480,511,action,16)
 with tempfile.TemporaryDirectory() as work:
     folder=Path(work)
     (folder/'fight.ass').write_text(''.join(events),encoding='utf-8')
@@ -95,5 +86,7 @@ with tempfile.TemporaryDirectory() as work:
         out.setparams((1,2,rate,0,'NONE','NONE'))
         out.writeframes(array.array('h',(round(v*30000) for v in audio)).tobytes())
     subprocess.run(['ffmpeg','-loglevel','error','-y','-framerate','24','-i',str(Path(prefix).resolve())+'%03d.png',
-                    '-i','sound.wav','-vf','hqdn3d=3:3:4:4,ass=fight.ass','-c:v','libx264','-crf','17',
+                    '-f','rawvideo','-pixel_format','rgba','-video_size','960x540','-framerate','24',
+                    '-i',str(Path(src+'.rgba').resolve()),'-i','sound.wav',
+                    '-filter_complex','[0:v]format=yuv444p,median=radius=1:planes=7,hqdn3d=5:4:5:4,bilateral=sigmaS=1.7:sigmaR=0.14:planes=7,unsharp=5:5:0.42,scale=960:540[base];[base][1:v]overlay=shortest=1,ass=fight.ass','-c:v','libx264','-crf','17',
                     '-pix_fmt','yuv420p','-c:a','aac','-movflags','+faststart',str(Path(dest).resolve())],cwd=work,check=True)

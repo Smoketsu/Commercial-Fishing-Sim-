@@ -83,11 +83,9 @@ namespace Minnow
             var eye=eyes.transform;
             if(local)
             {
-                // Keep the hand in frame at narrow FOV without moving the camera or its near plane.
-                float frame=Mathf.Clamp(Mathf.Tan(eyes.fieldOfView*Mathf.Deg2Rad*.5f)/.65f,.8f,1);
-                var p=pose.Grip.U();
-                p.y*=frame;
-                grip.SetPositionAndRotation(eye.TransformPoint(p),eye.rotation*pose.Aim.U());
+                FightFraming.Rig(pose,eyes.fieldOfView,eyes.aspect,r.Phase==RodPhase.Fighting,
+                    out var gripPoint,out var gripRotation);
+                grip.SetPositionAndRotation(eye.TransformPoint(gripPoint.U()),eye.rotation*gripRotation.U());
                 right.SetPositionAndRotation(grip.position,grip.rotation);
                 left.SetPositionAndRotation(grip.TransformPoint(pose.Left.U()),grip.rotation);
                 Sleeve(rightSleeve,right,eye,1);
