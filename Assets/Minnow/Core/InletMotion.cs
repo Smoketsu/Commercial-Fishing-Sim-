@@ -6,7 +6,7 @@ namespace Minnow
 {
     public enum InletMotion
     {
-        Fixed,Flash,Door,Lamps,Buyer,Cable,Stack,Boat,Unload,Flag,Worker,Lean,Sleeve,Load,
+        Fixed,Flash,Door,Lamps,Buyer,Cable,Stack,Boat,Unload,Flag,Worker,Joint,
         Back,Fluke,Blow,Seal,Rest,Look,Contact,Bird,Wing,Fry
     }
 
@@ -18,13 +18,14 @@ namespace Minnow
         public int Water;
     }
 
-    public sealed class InletMotionSet
+    public sealed partial class InletMotionSet
     {
         public readonly SurfacePose[] Surface=new SurfacePose[5];
         public Passage Pass;
         public void Sample(in InletFrame f)
         {
             Pass=Inlet.Schedule(f);
+            ShiftCrew(f);
             for(int i=0;i<3;i++)Surface[i]=Inlet.Cetacean(f,Pass,i);
             for(int i=0;i<2;i++)Surface[3+i]=Inlet.Seal(f,i);
         }
@@ -58,30 +59,8 @@ namespace Minnow
                 case InletMotion.Unload:
                     p.Position.Y=f.Storm?0:.54f*S(.36f,.84f,f.Late)*(.5f+.5f*Sin(t*.72f));break;
                 case InletMotion.Worker:
-                    p.Position.X-=f.Storm?2.55f:f.Late*.44f;
-                    p.Rotation=Turn(id==0?-.59f:PI-.38f);break;
-                case InletMotion.Lean:
-                case InletMotion.Sleeve:
-                case InletMotion.Load:
-                    int who=kind==InletMotion.Sleeve?id/2:id;
-                    float u=(t+who*4.7f)%(who==0?13.4f:10.1f);
-                    float grab=S(1,2.5f,u)*S(9.3f,8,u);
-                    float lift=S(2.6f,3.8f,u)*S(7.9f,6.9f,u);
-                    float move=S(3.7f,5.05f,u)*S(6.9f,5.65f,u);
-                    float lean=grab*(.72f-.49f*lift)+.045f*Sin(t);
-                    V load=new V(0,.34f+.51f*lift,.66f-.22f*move);
-                    if(who==1) load=new V(0,.6f+.2f*lift,.68f-.33f*move);
-                    if(kind==InletMotion.Load) p.Position=load;
-                    else if(kind==InletMotion.Lean)p.Rotation=Turn((1-grab)*.41f*Sin(t),lean);
-                    else
-                    {
-                        float side=id%2==0?-1:1;
-                        p.Position=new V(side*.24f,.79f+.45f*Cos(lean),.45f*Sin(lean));
-                        V delta=V.Lerp(new V(side*.06f,-.59f,.09f),load+X*side*.28f-p.Position,grab);
-                        p.Rotation=Turn(Atan2(delta.X,delta.Z),-Asin(delta.Y/delta.Length()));
-                        p.Scale.Z=delta.Length();
-                    }
-                    break;
+                    p.Rotation=Turn(id==0?0:PI*.5f);break;
+                case InletMotion.Joint:return joints[id];
                 case InletMotion.Back:
                 case InletMotion.Seal:
                 case InletMotion.Contact:

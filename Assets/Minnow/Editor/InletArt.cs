@@ -94,7 +94,12 @@ namespace Minnow.Editor
                 return p+r*P(Cos(a)*Cos(b),Sin(b),Sin(a)*Cos(b));
             }
             for(int i=0;i<n;i++)for(int j=0;j<m;j++)
-                Quad(c,At(i,j),At(i,j+1),At(i+1,j+1),At(i+1,j));
+            {
+                // Polar rings coincide. Avoid zero-area caps from floating point cos(pi/2).
+                V a=At(i,j),d=At(i+1,j+1);
+                if(j<m-1)Tri(c,a,At(i,j+1),d);
+                if(j>0)Tri(c,d,At(i+1,j),a);
+            }
         }
         void Rock(V p,float w,float h,float d,float lean=0,int n=9)
         {
@@ -119,17 +124,6 @@ namespace Minnow.Editor
                 prev=ring;
             }
         }
-        void Fir(V p,float h)
-        {
-            int leaf=Shade(rng.Next(2)==0?0x284f43:0x48684e,R(.68f,1.24f));
-            if(distant){Pole(leaf,p,p+Y*h,h*.225f,6,0);return;}
-            Pole(wood,p,p+Y*h*.46f,h*.022f,5);
-            for(int k=0;k<3;k++)
-            {
-                V basePoint=p+Y*h*(.15f+k*.22f);
-                Pole(Shade(leaf,.8f+.13f*k),basePoint,basePoint+Y*h*.45f,h*(.22f-k*.043f),7,0);
-            }
-        }
         // Gables face the working water (+X). Trim stands clear of the cladding.
         void Shed(V at,float w,float d,float h,int siding,int roof,bool detailed)
         {
@@ -142,7 +136,7 @@ namespace Minnow.Editor
                 Tri(siding,side>0?b:a,side>0?a:b,top);
                 Box(roof,P(0,h+r*.5f,side*w*.25f),P(d+.54f,.2f,w*.59f+.34f),Q.CreateFromAxisAngle(X,side*Atan2(2*r,w)));
                 if(distant)continue;
-                Pole(white,top+X*.29f,P(d/2+.29f,h-.09f,side*(w/2+.15f)),.082f);
+                Pole(white,P(d/2+.29f,h+r,0),P(d/2+.29f,h-.09f,side*(w/2+.15f)),.082f);
                 B(white,d/2,h*.5f,side*(w*.5f-.08f),.18f,h,.19f);
                 for(int j=0;j<(detailed?1:2);j++)
                 {
@@ -167,7 +161,7 @@ namespace Minnow.Editor
                     B(Shade(siding,R(.8f,1.1f)),d/2+.021f,h/2,z+.1f,.04f,h,.182f);
                 for(float x=-d/2;x<=d/2;x+=.44f)
                     for(int s=-1;s<=1;s+=2)Pole(Shade(roof,1.18f),P(x,h+r+.11f,0),P(x,h+.06f,s*w*.5f),.035f,5);
-                B(teal,d/2+.83f,2.58f,0,1.92f,.18f,3.2f);
+                if(at.X!=-23.2f || at.Z!=0)B(teal,d/2+.83f,2.58f,0,1.92f,.18f,3.2f);
             }
             shift=default;
         }

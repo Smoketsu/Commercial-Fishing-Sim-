@@ -1,0 +1,54 @@
+using System;
+using System.Numerics;
+using Minnow;
+using static Minnow.InletMotionSet;
+using V=System.Numerics.Vector3;
+
+static class CrewChecks
+{
+    public static void Run()
+    {
+        var rig=new InletMotionSet();
+        var f=new InletFrame();
+        var maxArm=0f;var maxLeg=0f;var maxGap=0f;var maxStep=0f;
+        V[] last=new V[4];
+        V End(InletPose p)=>p.Position+V.Transform(V.UnitZ*p.Scale.Z,p.Rotation);
+        void Gap(V a,V b)=>maxGap=Math.Max(maxGap,V.Distance(a,b));
+        for(int k=0;k<=7200;k++)
+        {
+            f.Shift=k/120f;rig.Sample(f);
+            for(int id=0;id<2;id++)
+            {
+                InletPose Get(Joint j,int offset=0)=>rig.Pose(InletMotion.Joint,Slot(id,j,offset),default,f);
+                for(int i=0;i<2;i++)
+                {
+                    int r=i*5,s=i*2-1;
+                    var upper=Get(Joint.Arm,r);var cuff=Get(Joint.Cuff,r);var hand=Get(Joint.Glove,r);
+                    var thigh=Get(Joint.Thigh,r);var shin=Get(Joint.Calf,r);
+                    Gap(End(upper),cuff.Position);Gap(End(cuff),hand.Position);
+                    Gap(End(thigh),shin.Position);Gap(End(shin),Boot(s));
+                    maxArm=Math.Max(maxArm,upper.Scale.Z);
+                    maxLeg=Math.Max(maxLeg,thigh.Scale.Z);
+                    if(k>0)maxStep=Math.Max(maxStep,V.Distance(last[id*2+i],hand.Position));
+                    last[id*2+i]=hand.Position;
+                    if(id==1)
+                    {
+                        var rope=Get(Joint.Hawser);
+                        Gap(hand.Position,i==0?rope.Position:End(rope));
+                        Gap(Get(Joint.Lead).Position,Fairlead);
+                        Gap(End(Get(Joint.Spill)),Coil);
+                    }
+                    else
+                    {
+                        var p=Get(Joint.Tote).Position;
+                        if(p.Y<.30f)throw new Exception("Scale penetration");
+                        if(p.Y>.30f)Gap(hand.Position,p+new V(.32f*s,.288f,-.085f));
+                    }
+                }
+            }
+        }
+        Console.WriteLine($"Crew 7201 samples | longest half arm {maxArm:F5} leg {maxLeg:F5} m | joint/grip error {maxGap:F7} m | peak hand step {maxStep:F4} m");
+        if(!(maxGap<.00001f && maxArm<.354f && maxLeg<.4f && maxStep<.035f))
+            throw new Exception("Dock rig out of bounds");
+    }
+}
