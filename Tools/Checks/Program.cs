@@ -44,3 +44,4 @@ foreach(int size in new[]{2,4,6})
     LadderLinkBench.Run(size);
 }
 OceanSpectrum.Run();
+DeckBench.Run();

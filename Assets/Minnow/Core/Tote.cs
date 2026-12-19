@@ -10,7 +10,7 @@ namespace Minnow
     public struct Tote
     {
         public const float Radius=.28f, HalfHeight=.185f;
-        public static readonly V Home=new V(1.46f,HalfHeight,-1.16f);
+        public static readonly V Home=new V(1.8f,HalfHeight,-.38f);
         public static Tote Initial => new Tote{Point=Home,Revision=1};
         public ToteMode Mode;
         public ulong Owner;

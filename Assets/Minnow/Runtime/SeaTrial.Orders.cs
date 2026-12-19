@@ -98,7 +98,7 @@ namespace Minnow
                 if(pos.z<0) {x=x<w/2 ? w:0;y=h/2;}
                 string label=NameOf(m.Sender)+"    "+m.Order+"   /   "+Callouts.Names[(int)m.Anchor];
                 GUI.color=new Color(1,.85f,.36f);
-                GUI.Box(new Rect(Mathf.Clamp(x-144,4,w-292),Mathf.Clamp(y-33,146,h-119),288,27),label);
+                GUI.Box(new Rect(Mathf.Clamp(x-144,4,w-292),Mathf.Clamp(y-33,146,ShowingHelm && x<GaugeWidth(w)+170 ? h-260:h-119),288,27),label);
             }
             GUI.color=old;
         }

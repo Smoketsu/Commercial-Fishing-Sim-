@@ -128,8 +128,11 @@ namespace Minnow.Editor
             foreach(int side in Sides)
             {
                 V peg=P(x-.053f+side*.105f,1.002f,.701f);
+                Start(side<0 ? "Outer cuff peg":"Inner cuff peg",peg);
                 Pipe(Alloy,peg+.124f*Z,peg,.013f);
                 Pipe(Alloy,peg,peg+.037f*Y,.012f);
+                Pipe(Steel,peg+.11f*Z,peg+.138f*Z,.022f,8);
+                Start(side<0 ? "Port glove":"Starboard glove",peg);
                 V down=V.Normalize(-Y+side*.14f*X),across=V.Normalize(X+side*.14f*Y);
                 V cuff=peg+.041f*Z+.006f*Y;
                 // Oval cross sections narrow at the wrist, then open out to a flat palm.
@@ -144,6 +147,8 @@ namespace Minnow.Editor
                     }
                 }
                 Section(Dark,0,.07f,.036f,.014f,.07f,.036f);
+                Section(Rubber,.003f,.063f,.031f,.051f,.05f,.023f);
+                Section(Light,.014f,.071f,.037f,.023f,.069f,.036f);
                 Section(Gold,.014f,.07f,.036f,.075f,.048f,.028f);
                 Section(Gold,.075f,.048f,.028f,.083f,.054f,.032f);
                 Section(Gold,.083f,.054f,.032f,.099f,.044f,.026f);
@@ -160,15 +165,18 @@ namespace Minnow.Editor
                     V root=palm+down*.062f+side*(1.5f-i)*.025f*across;
                     V tip=root+down*(.069f-.011f*Abs(1-i))-.007f*Z;
                     Pipe(Stripe,root,tip,.015f,8,.012f);
-                    Pipe(Stripe,tip,tip+.022f*down-.014f*Z,.012f,8,.009f);
+                    Pipe(Rubber,tip,tip+.022f*down-.014f*Z,.012f,8,.009f);
                 }
             }
             // Shackles beside the gloves.
             V pin=P(-.808f,1,.729f);
-            Pipe(Alloy,pin,pin+.084f*Z,.012f);
+            Start("Spare shackles",pin);
+            Pipe(Alloy,pin,pin+.091f*Z,.012f);
+            Pipe(Steel,pin,pin+.025f*Y,.01f);
             for(int i=0;i<2;i++)
             {
                 V link=pin+Z*(.018f+.032f*i)-.048f*Y;
+                Pipe(Gold,link-.069f*X-.04f*Y,link-.056f*X-.04f*Y,.016f,6);
                 Hoop(Alloy,link,X,1.45f*Y,.043f,.009f,16);
                 Pipe(Dark,link-.062f*X-.04f*Y,link+.062f*X-.04f*Y,.011f,8);
             }
@@ -178,6 +186,8 @@ namespace Minnow.Editor
         {
             // Spare hawser with a whipping at the crown and two sealed ends.
             V hook=P(1.023f,1.014f,.671f);
+            Start("Whipped spare line",hook);
+            Bevel(Plate,hook.X,.997f,.827f,.181f,.101f,.038f,.01f);
             Pipe(Steel,hook+.179f*Z,hook,.022f);
             Pipe(Alloy,hook,hook+.069f*Y,.019f);
             for(int i=0;i<5;i++)
@@ -195,6 +205,7 @@ namespace Minnow.Editor
                 {
                     float t=i*.111f;
                     V b=hook+P(side*(.022f+.072f*t+.037f*Sin(6*t)),.034f-(.48f+.09f*side)*t,.01f-.025f*Sin(PI*t));
+                    if(i==9) b=hook+P(.18f*side,-.509f,.035f);
                     Pipe(i==9 ? Teal : "BE883B",a,b,.014f,8);
                     a=b;
                 }

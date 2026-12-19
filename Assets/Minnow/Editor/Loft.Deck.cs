@@ -16,22 +16,30 @@ namespace Minnow.Editor
             V c=Tote.Home;
             Start("Cargo tote 01",c);
             void Mold(string paint,float x,float y,float z,float w,float h,float d)
-                =>Box(paint,c.X+x,c.Y+y,c.Z+z,w,h,d);
-            Mold(Teal,0,-.162f,0,.55f,.046f,.55f);
+                =>Bevel(paint,c.X+x,c.Y+y,c.Z+z,w,h,d,.008f);
+            Mold(Blue,0,-.166f,0,.526f,.038f,.526f);
             foreach(int s in Sides)
             {
-                Mold(Teal,.252f*s,0,0,.031f,.335f,.53f);
-                Mold(Teal,0,0,.25f*s,.51f,.335f,.035f);
-                Mold(Blue,0,.16f,.25f*s,.56f,.048f,.06f);
-                Mold(Blue,.25f*s,.16f,0,.06f,.048f,.48f);
-                Mold(Gold,0,.075f,.27f*s,.2f,.055f,.02f);
-                Mold(Gold,.27f*s,.075f,0,.02f,.055f,.2f);
-                for(int k=-1;k<=1;k++)
+                // Two open handholds through the short ends with a grippy bridge.
+                Mold(Teal,0,-.059f,.248f*s,.51f,.215f,.026f);
+                foreach(int end in Sides)
                 {
-                    Mold(Teal,.265f*s,-.005f,.17f*k,.025f,.29f,.026f);
-                    Mold(Teal,.17f*k,-.005f,.265f*s,.026f,.29f,.025f);
+                    Mold(Teal,end*.181f,.095f,.248f*s,.143f,.104f,.026f);
+                    Mold(Blue,end*.244f,-.001f,.245f*s,.048f,.327f,.045f);
                 }
+                Mold(Blue,0,.16f,.25f*s,.56f,.048f,.06f);
+                Mold(Gold,0,.152f,.252f*s,.21f,.037f,.054f);
+                Mold(Teal,.245f*s,0,0,.026f,.323f,.52f);
+                Mold(Blue,.25f*s,.16f,0,.06f,.048f,.48f);
+                for(int k=-2;k<=2;k++)
+                {
+                    Box(Teal,c.X+.265f*s,c.Y-.006f,c.Z+k*.094f,.019f,.297f,.021f);
+                    Box(Teal,c.X+k*.093f,c.Y-.049f,c.Z+.265f*s,.017f,.203f,.019f);
+                }
+                Mold(Blue,.267f*s,-.02f,0,.024f,.094f,.265f);
+                Mark("TM",White,c+.28f*s*X-.021f*Y,-s*Z,Y,.011f);
             }
+            for(int j=-2;j<=2;j++) Box(Teal,c.X+.083f*j,c.Y-.145f,c.Z,.024f,.011f,.439f);
         }
 
         void Rig()
@@ -91,11 +99,15 @@ namespace Minnow.Editor
                         Box(Plate,pad.X+j*.313f,.002f,pad.Z,.026f,.004f,.646f);
                         Box(Plate,pad.X,.002f,pad.Z+j*.313f,.651f,.004f,.026f);
                     }
-                    Mark((n+1).ToString(),Alloy,pad+Y*.006f,X,Z,.039f);
+                    Mark((n+1).ToString(),Alloy,pad+Y*.003f+Z*.146f,X,Z,.018f);
                     V p=Deck.Socket(n);
                     Bevel(Gold,p.X,.963f,p.Z,.145f,.102f,.32f,0.013f);
                     Pipe(Steel,p-Y*.315f,p+Y*.032f,.063f);
                     Pipe(Rubber,p+Y*.031f,p+Y*.036f,.049f);
+                    Pipe(Dark,p-Y*.31f,p-Y*.263f,.071f,12);
+                    Pipe(Steel,p-.18f*Y,p-.18f*Y+s*.115f*X,.021f,8);
+                    Pipe(Alloy,p+.033f*Y,p+.04f*Y,.04f,16);
+                    Pipe(Rubber,p+.04f*Y,p+.042f*Y,.035f,16);
                     Box(Blue,p.X,.416f,p.Z,.05f,.284f,.298f);
                     Mark((n+1).ToString(),White,P(s*2.104f,.416f,p.Z),-Z*s,Y,.036f);
                 }
@@ -111,6 +123,28 @@ namespace Minnow.Editor
                 Box(Light,-.18f,-.153f,z-.291f+i*.194f,.365f,.088f,.145f);
             Pipe(Stripe,P(.285f,-.43f,z),P(.285f,-.148f,z),.125f,12);
             Pipe(Blue,P(.285f,-.276f,z-.48f),P(.285f,-.276f,z+.48f),.059f);
+            // A manifold joins the cylinder heads. Flexible suction hose and
+            // flanged unions lead to the wet end under the starboard grate.
+            Pipe(Dark,P(-.407f,-.218f,z-.42f),P(-.407f,-.218f,z+.42f),.031f);
+            for(int i=0;i<4;i++)
+            {
+                float port=z-.291f+i*.194f;
+                Pipe(Steel,P(-.405f,-.218f,port),P(-.283f,-.15f,port),.024f);
+                Pipe(Dark,P(-.064f,-.136f,port),P(-.064f,-.096f,port),.025f,8);
+                for(int j=-1;j<=1;j++) Box(Plate,-.226f,-.107f,port+.032f*j,.18f,.007f,.011f);
+            }
+            V motor=P(.285f,-.148f,z);
+            Pipe(Blue,motor-.026f*Y,motor+.015f*Y,.132f,18);
+            Pipe(Alloy,motor+.015f*Y,motor+.026f*Y,.075f,12);
+            Pipe(Rubber,motor+.026f*Y,motor+.039f*Y,.044f,10);
+            foreach(int side in Sides)
+            {
+                V joint=motor-.128f*Y+.228f*side*Z;
+                Pipe(Alloy,joint-.018f*Z,joint+.018f*Z,.087f,12);
+                Pipe(Stripe,joint+.02f*side*Z,joint+.05f*side*Z,.071f,12);
+                Pipe(Gold,motor-.179f*X+side*.39f*Z,motor-.179f*X+side*.243f*Z,.016f);
+                Pipe(Gold,motor-.179f*X+side*.243f*Z,motor-.115f*X+side*.036f*Z,.016f);
+            }
             for(int j=-5;j<=5;j++) Box(Steel,j*.09f,-.04f,z,.018f,.03f,1);
             for(int j=-2;j<=2;j++) Box(Plate,0,-.046f,z+j*.197f,1.04f,.02f,.014f);
             Start("Service hatch",Deck.Hatch);
@@ -119,6 +153,14 @@ namespace Minnow.Editor
             Box(Light,0,.012f,z-.336f,.215f,.015f,.027f);
             for(int i=-3;i<=3;i++) Box(Alloy,i*.115f,.005f,z+.066f,.022f,.009f,.592f);
 
+            foreach(int s in Sides)
+            {
+                Bevel(Rubber,.368f*s,.005f,z-.337f,.117f,.012f,.079f,.005f);
+                Pipe(Alloy,P(.368f*s,.01f,z-.337f),P(.368f*s,.018f,z-.337f),.03f,8);
+                Box(Dark,.368f*s,.019f,z-.337f,.041f,.003f,.006f);
+                for(int k=0;k<5;k++)
+                    Box(k%2==0 ? Gold:Dark,.46f*s,.006f,z-.34f+k*.159f,.062f,.011f,.11f);
+            }
             InsulatedChest();
         }
     }

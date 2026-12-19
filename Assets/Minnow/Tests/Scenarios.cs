@@ -18,7 +18,8 @@ namespace Minnow
             FloodRates,SquallResponse,PatchRace,ExposureRescue,LooseLoad,GhostWatch,WreckLedger,ReturnRules,TowGeometry,JobRules,LockerTransactions,ReportOrdering,StationJobs,VoiceRoutes,ChartOrders,OperatorBonuses,
             InputAfterOutage,SharedStationTime,VacatedChart,OffManifestRelief,WalkingCredit,DeckContact,TurningLaunch,WetContacts,CameraComfort,
 
-            LaunchControl,PropWash,WakeContinuity,WetShoulder};
+            LaunchControl,PropWash,WakeContinuity,WetShoulder,
+            MarineSpeed,MarineDrive,MarineAlarm,HelmRelief,BusyDeck};
         sealed class Sea : ISea { public float Height(V p) => 0; }
         static readonly ISea sea=new Sea();
         static void Check(bool ok,string message) {if (!ok) throw new Exception(message);}
@@ -171,7 +172,7 @@ namespace Minnow
         static readonly Frame Level=new Frame(new V(0,.8f,0),Quaternion.Identity,V.Zero,V.Zero,V.Zero);
         static void AtBox(Watch w,int i)
         {
-            w.Crew[i].Board(new V(1.46f,0,-.26f));
+            w.Crew[i].Board(new V(Tote.Home.X,0,Tote.Home.Z+.9f));
             w.Crew[i].Yaw=180;
         }
         static void ToteAuthority()

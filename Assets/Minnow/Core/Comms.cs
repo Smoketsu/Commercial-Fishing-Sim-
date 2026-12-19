@@ -25,7 +25,7 @@ namespace Minnow
             return hull.World(a switch
             {
                 Anchor.Helm=>Deck.Pilot+V.UnitY,Anchor.Chart=>Deck.Stations[1].Point+V.UnitY,
-                Anchor.Pump=>Deck.Hatch,Anchor.Ice=>new V(-1.64f,.78f,-.35f),
+                Anchor.Pump=>Deck.Hatch,Anchor.Ice=>IceStation.Opening+V.UnitY*.072f,
                 Anchor.Ring=>Deck.Rack,Anchor.Ladder=>Deck.Ladder,
                 Anchor.Port=>Danger.Seam(1)+V.UnitY*.37f,_=>Danger.Seam(2)+V.UnitY*.37f
             });

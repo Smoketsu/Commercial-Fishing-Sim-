@@ -54,7 +54,7 @@ static class ClaimBench
         for(int i=0;i<size;i++)
         {
             host.Join((ulong)i+1);
-            host.Crew[i].Board(new Vector3(1.46f,0,-.26f));
+            host.Crew[i].Board(new Vector3(Tote.Home.X,0,Tote.Home.Z+.9f));
             inputs[i].Yaw=180;
         }
         void Agree(ToteMode expected)

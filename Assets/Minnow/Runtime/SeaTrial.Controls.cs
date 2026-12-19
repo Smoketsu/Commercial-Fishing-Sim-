@@ -14,6 +14,7 @@ namespace Minnow
         void LoadComfort()
         {
             focusFish=PlayerPrefs.GetInt("minnow.fishFocus",1)!=0;
+            compact=PlayerPrefs.GetInt("minnow.compact")==1;
             sensitivity=PlayerPrefs.GetFloat("minnow.look",.12f);
             fov=PlayerPrefs.GetFloat("minnow.fov",78);
             roll=PlayerPrefs.GetFloat("minnow.roll",.12f);
@@ -51,6 +52,7 @@ namespace Minnow
                     PlayerPrefs.SetFloat("minnow.screenWater",screenWater);
                     PlayerPrefs.SetFloat("minnow.contacts",contactVolume);
                     PlayerPrefs.SetInt("minnow.quietCabin",quietCabin ? 1:0);
+                    PlayerPrefs.SetInt("minnow.compact",compact ? 1:0);
                     PlayerPrefs.Save();Lock();
                 }
                 return;
@@ -217,9 +219,9 @@ namespace Minnow
             ReturnHud(width,height,h,self);
             var angles=h.Rotation.U().eulerAngles;
             float list=Mathf.DeltaAngle(0,angles.z);
-            float knots=Vector3.Dot(h.Velocity.U(),h.Rotation.U()*Vector3.forward)*1.94384f;
             string job=latest.Pilot==0 ? "Free" : "#"+latest.Pilot;
-            GUI.Box(new Rect(16,14,525,53),$"<b>MINNOW    /    #{Me}   {self.Mode}      HELM   {job}      {knots:F1} kn      {Mathf.Repeat(h.Heading,360):000}°</b>\nThrottle {latest.Throttle:P0}     Rudder {latest.Rudder:P0}     List {list:F1}°     Load {latest.Cargo}");
+            string crewSpeed=self.Mode==Mode.Helm ? "" : $"     {Harbor.Speed(h):F1} kn   {readings.Degrees:000}°";
+            GUI.Box(new Rect(16,14,352,53),$"<b>MINNOW    /    #{Me}   {self.Mode}      HELM   {job}</b>\nList {list:F1}°     Load {latest.Cargo}{crewSpeed}");
             string prompt=Watch.Prompt(self,h,latest.Line,latest.Cargo,latest.Pilot,latest.Hatch!=0,latest.Ice!=0);
             if (self.Mode==Mode.Deck && prompt.Length==0)
             {
@@ -234,10 +236,13 @@ namespace Minnow
             prompt=self.Mode==Mode.Ghost ? "Ghost   /   WASD inspect deck    T signal a leak or loose tote    Revive at pier" :
                 FishingPrompt(self,width,height,CrewPrompt(self,prompt));
             DangerHud(self,width,height);
+            bool helm=ShowingHelm;
             if(prompt!=null)
             {
                 WorkHud(self,width,height);
-                GUI.Box(new Rect(width/2-325,height-71,650,48),prompt+"\nF1  Controls & mic    F3  Stats    Q  Brace    MMB  Ping / hold for orders");
+                float left=helm ? Mathf.Max(GaugeWidth(width)+28,width/2-325):width/2-325;
+                if(helm) prompt+="     N  Monitor";
+                GUI.Box(new Rect(left,height-71,Mathf.Min(650,width-left-12),48),prompt+"\nF1  Controls & mic    F3  Stats    Q  Brace    MMB  Ping / hold for orders");
                 GUI.Label(new Rect(width/2-4,height/2-10,18,22),"+");
             }
             string rules=latest.Pranks==0 ? "Rescues only" : "Crew pranks on";
@@ -267,7 +272,7 @@ namespace Minnow
                     (s.Holding ? "Carrying" : s.Mode.ToString())+(s.Protected>0 ? "  SAFE":"");
                 if (p.z>0 && p.z<80) GUI.Box(new Rect(p.x/GUI.matrix.m00-96,height-p.y/GUI.matrix.m11,192,24),NameOf(s.Id)+"  "+tag);
             }
-            if (!menu) {OrderHud(width,height);VoiceHud(width);return;}
+            if (!menu) {OrderHud(width,height);VoiceHud(width);if(helm) DrawGauges(width,height);return;}
             GUILayout.BeginArea(new Rect(width-365,20,345,Mathf.Min(740,height-28)),GUI.skin.box);
             GUILayout.Label("<b>SEA TRIALS     /     F1 to resume</b>");
             if(GUILayout.Button(voiceSettings ? "Back to trial controls":"Crew voice and per-player volume")) voiceSettings=!voiceSettings;
@@ -279,6 +284,7 @@ namespace Minnow
                 GUILayout.EndArea();return;
             }
             trialScroll=GUILayout.BeginScrollView(trialScroll);
+            compact=GUILayout.Toggle(compact,"Compact helm instruments");
             fov=Slider("Field of view",fov,55,105);
             FishingFocusOption();
             sensitivity=Slider("Mouse sensitivity",sensitivity,.025f,.45f);

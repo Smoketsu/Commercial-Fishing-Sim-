@@ -79,7 +79,7 @@ namespace Minnow
 
         void WorkHud(Sailor s,float w,float h)
         {
-            if(menu || s.Mode==Mode.Ghost) return;
+            if(menu || s.Mode==Mode.Ghost || ShowingHelm) return;
             var p=latest.Panel;
             string line="";
             if(s.Mode==Mode.Helm || (s.Mode==Mode.Deck && Danger.AtLocker(s.Pos)))
