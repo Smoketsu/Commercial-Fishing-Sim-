@@ -151,12 +151,13 @@ static partial class OceanBench
         var folder=Environment.GetEnvironmentVariable("MINNOW_OCEAN");
         TextWriter Output(string file)=>folder==null?TextWriter.Null:new StreamWriter(Path.Combine(folder,file+".csv"));
         Maneuvers();
+        Breakers(folder);
         if(folder!=null)Capture(folder);
         using(var drive=Output("drive"))Trials(drive);
         using var csv=Output("seas");
         csv.WriteLine("amplitude_m,heading_deg,load,lever,case,deck_above_mean_m,heave_range_m,pitch_rms_deg,pitch_peak_deg,roll_rms_deg,roll_peak_deg,list_deg,speed_kn,prop_dry_ticks,rail_wet_ticks,settle_s,drift_m,projection_failures");
         int cases=0;
-        foreach(float wave in new[]{.14f,.4f,.82f})
+        foreach(float wave in new[]{.14f,.4f,.82f,1.60f})
         foreach(int heading in new[]{0,45,90,180})
         foreach(int load in new[]{0,-1,1,3,-2,2})
         foreach(float lever in new[]{0,.18f,.85f,-.45f})

@@ -15,7 +15,7 @@ namespace Minnow
             ReceiptMath,BellSafety,ReplayRelief,BuyerTrip,TowAndDeadline,CaptainRelief,FrozenWrite,
             FloodRates,SquallResponse,PatchRace,ExposureRescue,LooseLoad,GhostWatch,WreckLedger,ReturnRules,TowGeometry,JobRules,LockerTransactions,ReportOrdering,StationJobs,VoiceRoutes,ChartOrders,OperatorBonuses,
             InputAfterOutage,SharedStationTime,VacatedChart,OffManifestRelief,
-            LaunchControl,PropWash,WakeContinuity,WetShoulder};
+            LaunchControl,PropWash,WakeContinuity,WetShoulder,OverBow};
         sealed class Sea : ISea { public float Height(V p) => 0; }
         static readonly ISea sea=new Sea();
         static void Check(bool ok,string message) {if (!ok) throw new Exception(message);}

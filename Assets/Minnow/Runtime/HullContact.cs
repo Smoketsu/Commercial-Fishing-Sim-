@@ -13,16 +13,17 @@ namespace Minnow
         public Shader overlay,deformer;
         public bool wake=true,spray=true,displace=true;
         public int Stations=>field.Stations;
-        public int Drops=>field.Drops;
+        public int Drops=>field.Drops+field.Flecks;
+        public float Overwash=>field.Overwash;
         public int ActiveDecals {get;private set;}
         readonly SailingWater field=new SailingWater();
-        readonly WaterDecal[] crests=new WaterDecal[14];
-        readonly List<Vector3> points=new List<Vector3>(3200);
-        readonly List<Vector4> uv=new List<Vector4>(3200);
-        readonly List<int> indices=new List<int>(9600);
+        readonly WaterDecal[] crests=new WaterDecal[15];
+        readonly List<Vector3> points=new List<Vector3>(6000);
+        readonly List<Vector4> uv=new List<Vector4>(6000);
+        readonly List<int> indices=new List<int>(18000);
         Ocean ocean;
         Mesh mesh;
-        Material foam,ridge;
+        Material foam,ridge,shelter;
         AudioSource wash,hiss,lap,impact;
         bool showing;
         float ISea.Height(V p)
@@ -45,6 +46,8 @@ namespace Minnow
             if(deformer && deformer.isSupported)
             {
                 ridge=new Material(deformer);
+                shelter=new Material(deformer);
+                shelter.SetFloat("_Shelter",1);
                 for(int i=0;i<crests.Length;i++)
                 {
                     var go=new GameObject("Pressure "+i);
@@ -64,6 +67,7 @@ namespace Minnow
             if(mesh)Destroy(mesh);
             if(foam)Destroy(foam);
             if(ridge)Destroy(ridge);
+            if(shelter)Destroy(shelter);
         }
         void OnDisable()=>Clear();
         public void Clear()
@@ -85,6 +89,7 @@ namespace Minnow
             showing=true;
             var s=ocean.settings;
             field.Beam=s.halfBeam;field.Transom=s.transom;field.Stem=s.stem;
+            field.Lip=s.lipForward;field.LipHeight=s.lipHeight;
             field.PropDepth=s.propDepth;field.SprayScale=spray?s.spray:0;
             float angle=s.crossWind*Mathf.Deg2Rad;
             field.Wind=new V(Mathf.Cos(angle),0,Mathf.Sin(angle));
@@ -93,6 +98,18 @@ namespace Minnow
             int used=0;
             var hd=GraphicsSettings.currentRenderPipeline as HDRenderPipelineAsset;
             bool native=displace && ridge && hd && hd.currentPlatformRenderPipelineSettings.supportWaterDecals;
+            int limit=native?Mathf.Min(crests.Length,hd.currentPlatformRenderPipelineSettings.maximumWaterDecalCount):0;
+            if(wake && limit>0 && field.Shelter>.005f && s.displacement>0)
+            {
+                var d=crests[used++];
+                d.material=shelter;
+                Vector3 center=frame.World(new V(0,0,SailingWater.CabinZ)).U();
+                d.transform.SetPositionAndRotation(center,Quaternion.Euler(0,frame.Heading,0));
+                d.regionSize=new Vector2(SailingWater.CabinWidth,SailingWater.CabinLength);
+                d.amplitude=field.Shelter;
+                if(!d.gameObject.activeSelf)d.gameObject.SetActive(true);
+            }
+            int budget=Mathf.Min(limit,used+14);
             if(wake)for(int k=0;k<field.Count;k++)
             {
                 var a=field.Patches[k];
@@ -102,9 +119,10 @@ namespace Minnow
                 if(missed!=ocean.DisplayMisses)continue;
                 center.y=height;
                 float lift=a.Lift*s.displacement;
-                if(native && lift>.015f && used<crests.Length && used<hd.currentPlatformRenderPipelineSettings.maximumWaterDecalCount)
+                if(lift>.015f && used<budget)
                 {
                     WaterDecal d=crests[used++];
+                    d.material=ridge;
                     d.transform.SetPositionAndRotation(center,Quaternion.LookRotation(forward));
                     d.regionSize=new Vector2(a.Width,a.Length);
                     d.amplitude=lift;
@@ -130,9 +148,23 @@ namespace Minnow
             {
                 var right=eyes.transform.right;
                 var up=eyes.transform.up;
-                for(int i=0;i<field.Drops;i++)
+                if(field.Overwash>0)
                 {
-                    var d=field.Spray[i];
+                    int offset=points.Count;
+                    const int width=SailingWater.Columns;
+                    for(int row=0;row<SailingWater.Rows;row++)
+                    for(int col=0;col<width;col++)
+                    {
+                        int index=row*width+col;
+                        var a=field.Sheet[index];
+                        points.Add(a.Position.U());
+                        uv.Add(new Vector4(col/(width-1f),row/(SailingWater.Rows-1f),a.Opacity,-2));
+                        if(col<width-1 && row<SailingWater.Rows-1)Quad(offset+index,width);
+                    }
+                }
+                for(int i=0;i<field.Drops+field.Flecks;i++)
+                {
+                    var d=i<field.Drops?field.Spray[i]:field.Spindrift[i-field.Drops];
                     int start=points.Count;
                     for(int y=-1;y<=1;y+=2)
                     for(int x=-1;x<=1;x+=2)
@@ -150,7 +182,7 @@ namespace Minnow
             }
             float gain=s.sound*(duck?.3f:1);
             Mix(wash,Mathf.Abs(field.Wash)*gain,.8f+.35f*Mathf.Abs(field.Wash));
-            Mix(hiss,field.Hiss*gain,1);
+            Mix(hiss,(field.Hiss+.58f*field.Overwash)*gain,1);
             Mix(lap,field.Lap*gain,.87f);
             if(field.Slap>.03f)
             {
