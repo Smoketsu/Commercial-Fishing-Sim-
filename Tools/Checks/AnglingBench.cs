@@ -79,8 +79,11 @@ static class AnglingBench
             for(int j=0;j<350 && copies[(int)winner-1].A.Phase==RodPhase.Fighting;j++) Advance(50);
             Require(host.Fishing.A.Phase==RodPhase.Alongside,"reel");
             for(int i=0;i<size;i++) {Request(i,FishAction.Lift); Request(i,FishAction.Lift,420);}
-            Advance(990);
-            foreach(var c in copies) Require(c.Hold.Total==0 && c.A.Fish==id && c.A.Phase==RodPhase.Loose,"deck");
+            // Lost lift requests add 100 ms per retry. Wait for observed contact,
+            // allowing at most 1.4 s including the swing and return snapshots.
+            for(int ms=0;ms<1400 && Array.Exists(copies,c=>c.A.Phase!=RodPhase.Loose);ms+=20)
+                Advance(20);
+            foreach(var c in copies) Require(c.Hold.Total==0 && c.A.Fish==id && c.A.Phase==RodPhase.Loose,$"deck {c.A.Phase} timer={c.A.Timer} host {host.Fishing.A.Phase} timer={host.Fishing.A.Timer} id {id} rev {c.A.Revision}");
             for(int i=0;i<size;i++) Request(i,FishAction.GrabFish);
             Advance(490);
             int helper=(int)copies[0].A.Owner-1;

@@ -49,11 +49,13 @@ namespace Minnow
             Check(bite.Phase==RodPhase.Dip && bite.Timer==bite.BiteTicks+20,"Strike bonus");
             Check(t.Ask(1,FishAction.Take) && t.Ask(0,FishAction.Accept),"Hand off");
             Check(t.w.Fishing.A.Timer==bite.Timer && t.Ask(1,FishAction.Strike),"Restarted bite");
+            FightState normalState=default;
             var normal=t.w.Fishing.A;
             normal.Tension=1.06f;
+            FightState trainedState=default;
             var trained=normal;
-            FishFight.Step(ref normal,0,t.hull,default,sea);
-            FishFight.Step(ref trained,0,t.hull,default,sea,2);
+            FishFight.Step(ref normal,ref normalState,0,t.hull,default,sea);
+            FishFight.Step(ref trained,ref trainedState,0,t.hull,default,sea,2);
             Check(normal.Phase==RodPhase.Broken && trained.Phase==RodPhase.Fighting,"Stress band");
             var w=t.w;
             w.Reset();w.Crew[0].Board(Deck.Pilot);w.Act(0,ActionKey.Use,t.hull);

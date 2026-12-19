@@ -33,12 +33,14 @@ namespace Minnow
             var after=a.w.Fishing.A;
             Check(after.Slack==before.Slack && after.Depth==before.Depth && after.Fish==before.Fish,
                 "Pass rewound swimmer");
+            FightState windingState=default;
             var winding=after;
+            FightState idleState=default;
             var idle=after;
             for(int i=0;i<8;i++)
             {
-                FishFight.Step(ref winding,0,a.hull,new Command{Yaw=-90,Keys=Buttons.Reel},sea);
-                FishFight.Step(ref idle,0,a.hull,new Command{Yaw=-90},sea);
+                FishFight.Step(ref winding,ref windingState,0,a.hull,new Command{Yaw=-90,Keys=Buttons.Reel},sea);
+                FishFight.Step(ref idle,ref idleState,0,a.hull,new Command{Yaw=-90},sea);
                 Check(winding.Slack>0 && V.Distance(winding.Point,idle.Point)<.001f,
                     "Loose line towed a fish");
             }
@@ -52,13 +54,15 @@ namespace Minnow
         static void SidePressure()
         {
             var t=new Trip();t.Hook();
+            FightState followState=default;
             var follow=t.w.Fishing.A;
+            FightState resistState=default;
             var resist=follow;
             // First fish heads towards +Z from the port side.
             for(int i=0;i<30;i++)
             {
-                FishFight.Step(ref follow,0,t.hull,new Command{Yaw=-65,Keys=Buttons.Reel},sea);
-                FishFight.Step(ref resist,0,t.hull,new Command{Yaw=-115,Keys=Buttons.Reel},sea);
+                FishFight.Step(ref follow,ref followState,0,t.hull,new Command{Yaw=-65,Keys=Buttons.Reel},sea);
+                FishFight.Step(ref resist,ref resistState,0,t.hull,new Command{Yaw=-115,Keys=Buttons.Reel},sea);
             }
             Check(resist.Tension>follow.Tension+.01f && resist.Payout>follow.Payout+.02f,
                 "Opposing a cross-run did not increase resistance");
@@ -115,6 +119,7 @@ namespace Minnow
                 var f=new Frame(V.UnitY*.8f,Quaternion.Identity,V.Zero,V.Zero,V.Zero);
                 V p=Deck.Socket(n)+V.UnitX*(11*sign);
                 p.Y=swell.Height(p);
+                FightState rState=default;
                 var r=new Rod{Owner=1,Fish=1+n,Phase=RodPhase.Fighting,Point=p,
                     Payout=V.Distance(f.World(Deck.Socket(n)),p),Tension=.26f};
                 for(int i=0;i<850 && r.Phase==RodPhase.Fighting;i++)
@@ -124,7 +129,7 @@ namespace Minnow
                     V origin=V.UnitY*(.8f+.21f*MathF.Sin(time*1.7f));
                     f=new Frame(origin,roll,V.Zero,V.Zero,origin);
                     var cmd=new Command{Yaw=90*sign,Keys=r.Surge ? Buttons.Ease:Buttons.Reel};
-                    FishFight.Step(ref r,n,f,cmd,swell);
+                    FishFight.Step(ref r,ref rState,n,f,cmd,swell);
                     Check(r.Phase!=RodPhase.Broken && r.Tension>=0 && r.Tension<1,"Invalid swell load");
                     Check(sign*f.Local(r.Point).X>2.15f,"Swimmer passed into the hull");
                 }
