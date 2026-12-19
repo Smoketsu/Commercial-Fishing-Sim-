@@ -33,6 +33,26 @@ foreach(var part in parts)
         file.Write(v.X);file.Write(v.Y);file.Write(v.Z);file.Write(part.Paint[i/3]);
     }
 }
+// Optional near/far table for the moving helm inspection. Keep the original binary format.
+if(args.Contains("--lod"))
+{
+    var reduced=new InletArt(true);
+    using var stream=new BinaryWriter(File.Create(Path.Combine(folder,"detail.bin")));
+    stream.Write(parts.Count);
+    for(int i=0;i<parts.Count;i++)
+    {
+        var p=parts[i];
+        stream.Write(p.Parent);stream.Write(p.Range);
+        var far=i<reduced.Parts.Count?reduced.Parts[i]:null;
+        if(far==null || far.Points.Count>=p.Points.Count){stream.Write(0);continue;}
+        stream.Write(far.Points.Count);
+        for(int j=0;j<far.Points.Count;j++)
+        {
+            var v=far.Points[j];
+            stream.Write(v.X);stream.Write(v.Y);stream.Write(v.Z);stream.Write(far.Paint[j/3]);
+        }
+    }
+}
 var frames=new Matrix4x4[parts.Count];
 var visible=new bool[parts.Count];
 for(int j=0;j<76*24;j++)

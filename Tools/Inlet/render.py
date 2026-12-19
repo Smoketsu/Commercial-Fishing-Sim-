@@ -12,6 +12,7 @@ def mat(eye,target,angle=50,ortho=0):
  f=1/np.tan(angle*pi/360)
  return np.array([[f*H/W,0,0,0],[0,f,0,0],[0,0,-1.00012,-.1],[0,0,-1,0]])@a
 from village import village,shoreline
+from pilot import pilot
 reel=os.getenv('VILLAGE')
 pts=[]
 def add(v,c,i):
@@ -39,7 +40,7 @@ quay=total()
 for k,b in json.load(open('boat.json')).items():
  for key,a in b['faces'].items():
   if key=='30617B':continue
-  c={'Skin':'889da1','House':'dedfd5','Tread':'6a7e80','Buoy':'ef581c','Chart':'91ad9e','Marks':'dad5ad'}.get(key,key)
+  c={'Resin':'344e56','Helm':'14212b','Skin':'889da1','House':'dedfd5','Tread':'6a7e80','Buoy':'ef581c','Chart':'91ad9e','Marks':'dad5ad'}.get(key,key)
   add(np.array(a)[:,[0,2,1]],int(c,16),N+1)
 boat=total()
 box([-14,2.05,-96],[4,2.8,12],0x1f646d,N)
@@ -54,13 +55,42 @@ for i in range(17):
   return [x*cos(a)+(z+225)*sin(a),y-9,-x*sin(a)+(z+225)*cos(a)-96]
  add([[ridge(j,k),ridge(j,k+1),ridge(j+1,k),ridge(j+1,k),ridge(j,k+1),ridge(j+1,k+1)] for j in range(16) for k in range(9)],0x425858,N)
 end=total()
+review=[]
+if reel=='pilot':
+ # Apply the runtime distance switch to the actual reduced meshes, independent of shot framing.
+ import struct
+ path=os.path.join(os.path.dirname(os.getenv('INLET_DATA','scene.bin')),'detail.bin')
+ with open(path,'rb') as file:
+  assert int.from_bytes(file.read(4),'little')==N
+  off=0
+  for i in range(N):
+   parent,radius,count=struct.unpack('<ifi',file.read(12))
+   near=(off,len(pts[i]))
+   off+=near[1]
+   reduced=near
+   if count:
+    v=np.fromfile(file,'f',count*4).reshape(-1,4)
+    reduced=(total(),count)
+    add(v[:,:3],v[:,3].copy().view('i'),i)
+   review.append((parent,radius,near,reduced))
 buff=ctx.buffer(np.vstack(pts))
 vs='''#version 330
 in vec3 pos,normal,color; in float id;
 uniform mat4 vp,models[192];uniform float reflectY;
-out vec3 n,w,c;
-void main(){mat4 m=models[int(id)];w=(m*vec4(pos,1)).xyz;n=mat3(m)*(normal/vec3(1.,1.,max(.001,dot(m[2].xyz,m[2].xyz))));c=color;gl_Position=vp*vec4(w.x,w.y*reflectY,w.z,1);}
+out vec3 n,w,c;out vec2 dial;
+void main(){
+ dial=vec2(-1);
+ // Integrated helm display lies in a single rectangle on the vessel, in local metres.
+ if(int(id)==BOAT_ID && abs(pos.z-3.342)<.0001 && abs(pos.x)<=.4033 && abs(pos.y-1.25)<=.1729)
+   dial=vec2(.5)+vec2(pos.x,pos.y-1.25)/vec2(.8064,.3456);
+ mat4 m=models[int(id)];
+ w=(m*vec4(pos,1)).xyz;
+ n=mat3(m)*(normal/vec3(1.,1.,max(.001,dot(m[2].xyz,m[2].xyz))));
+ c=color;
+ gl_Position=vp*vec4(w.x,w.y*reflectY,w.z,1);
+}
 '''
+vs=vs.replace('BOAT_ID',str(N+1))
 common='''
 uniform vec3 eye,sun; uniform float late,t;
 float hash(vec2 p){vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
@@ -75,7 +105,7 @@ vec3 sky(vec3 r){
  return mix(sk,mix(vec3(1,.97,.91),vec3(.93,.51,.36),late),smoothstep(.48,.72,clouds)*smoothstep(.01,.24,h)*.72)+vec3(1,.77,.52)*(.28*pow(light,9.)+1.2*pow(light,680.));}
 '''
 fs='''#version 330
-in vec3 n,w,c;out vec4 outc;
+in vec3 n,w,c;in vec2 dial;uniform sampler2D gauges;out vec4 outc;
 uniform float reflectY;uniform mat4 lightvp;uniform sampler2D shadowmap;
 '''+common+'''
 void main(){
@@ -92,7 +122,8 @@ void main(){
  vec3 amb=mix(vec3(.57,.67,.79),vec3(.42,.43,.556),late)*(.85+.21*N.y);
  vec3 warm=mix(vec3(.64,.56,.39),vec3(.84,.427,.182),late);
  vec3 col=rgb*(amb+warm*sh*max(0.,dot(N,sun)))+vec3(.06,.072,.078)*sh*pow(max(dot(normalize(dir+sun),N),0.),36.);
- if(c.r>.97 && c.g>.67)col+=c*.95;
+ if(c.r>.97 && c.g>.67 && w.y>2.45)col+=c*.95;
+ if(dial.x>-.002 && dial.y>-.002)col=texture(gauges,clamp(dial,0.,1.)).rgb;
  if(late>.2 && w.x< -9.){float a=length(vec3(w.x+16.5,w.y-3.74,mod(w.z+98.5,5.)-2.5));col+=vec3(1,.56,.18)*late*.65*exp(-a*.84)*smoothstep(84.,88.,-w.z)*smoothstep(110.,105.,-w.z);}
  col=mix(col,mist(),1.-exp(-dist*FOG));
  outc=vec4(col,1);}
@@ -121,9 +152,16 @@ void main(){
  col=mix(col,mist(),1.-exp(-d*FOG));outc=vec4(col,1.);
  gl_FragDepth=1.00006-.05/(d*dot(r,normalize((inv*vec4(0,0,0,1)).xyz/(inv*vec4(0,0,0,1)).w-eye)));
 }'''
-fs=fs.replace('FOG','.00155' if reel=='coast' else '.0028')
-ocean=ocean.replace('FOG','.00155' if reel=='coast' else '.0026')
+fs=fs.replace('FOG','.00155' if reel in ('coast','pilot') else '.0028')
+ocean=ocean.replace('FOG','.00155' if reel in ('coast','pilot') else '.0026')
 world=ctx.program(vertex_shader=vs,fragment_shader=fs)
+if os.path.exists('boat.json-Helm.tga'):
+ gauge=Image.open('boat.json-Helm.tga').convert('RGB').transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+ plane=ctx.texture(gauge.size,3,gauge.tobytes(),alignment=1)
+else:
+ plane=ctx.texture((1,1),3,bytes([20,33,43]))
+plane.build_mipmaps()
+world['gauges']=2;plane.use(2)
 depth=ctx.program(vertex_shader=vs,fragment_shader='#version 330\nvoid main(){}')
 water=ctx.program(vertex_shader=flat,fragment_shader=ocean)
 vao=ctx.vertex_array(world,[(buff,'3f 3f 3f 1f','pos','normal','color','id')])
@@ -177,6 +215,11 @@ def frame(j):
    models[N+1,0,0]=models[N+1,2,2]=-1
    hull=eye-vec(0,1.63,-2.57)
    hull[1]+=.04*sin(1.84*t);eye[1]=hull[1]+1.63
+ if reel=='pilot':
+  late=0.;sun=unit(vec(.81,.56,.34))
+  hull,basis,eye,tar=pilot(t)
+  models[N+1,:3,:3]=basis
+  fov=59
  models[N+1,3,:3]=hull
  for prog in [world,depth]:prog['models'].write(models.tobytes())
  vp=mat(eye,tar,fov)
@@ -185,8 +228,25 @@ def frame(j):
  if reel:
   light=mat(tar+sun*100,tar,ortho=5 if 13<=t<32 else 53)
  if reel=='coast':light=mat(tar+sun*100,tar,ortho=130)
+ if reel=='pilot':
+  center=eye+(tar-eye)*45
+  light=mat(center+sun*100,center,ortho=81)
+ groups=[]
+ if review:
+  active=[]
+  distances=np.linalg.norm(models[:N,3,:3]-eye,axis=1)
+  for i,(parent,radius,near,far) in enumerate(review):
+   show=(parent<0 or active[parent]) and distances[i]<radius and models[i,3,1]>-450
+   active.append(show)
+   if not show:continue
+   first,count=near if distances[i]<=165 else far
+   if groups and groups[-1][0]+groups[-1][1]==first:groups[-1][1]+=count
+   else:groups.append([first,count])
+  groups.append([coast,boat-coast])
  def draw(v):
-  if old:v.render(vertices=end-coast,first=coast)
+  if groups:
+   for first,count in groups:v.render(vertices=count,first=first)
+  elif old:v.render(vertices=end-coast,first=coast)
   else:v.render(vertices=boat)
  shadow.use();shadow.clear(depth=1);put(depth,'vp',light);depth['reflectY']=1.;draw(svao)
  tex.use(1);put(world,'vp',vp);put(world,'lightvp',light);put(water,'inv',np.linalg.inv(vp))
