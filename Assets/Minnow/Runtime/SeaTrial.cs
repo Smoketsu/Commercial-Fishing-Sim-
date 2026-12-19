@@ -35,7 +35,7 @@ namespace Minnow
             Active=this;
             Application.runInBackground=true;
             Time.fixedDeltaTime=Motor.Dt;
-            net.NetworkConfig.ProtocolVersion=14;
+            net.NetworkConfig.ProtocolVersion=15;
             net.NetworkConfig.ConnectionApproval=true;
             net.ConnectionApprovalCallback=Approve;
             net.OnClientDisconnectCallback+=Disconnected;
@@ -48,6 +48,7 @@ namespace Minnow
         {
             if (Active==this) Active=null;
 
+            ResetComms();
             StopDangerAudio();
             if(rainMesh) Destroy(rainMesh);
             if(click) Destroy(click);
@@ -110,7 +111,7 @@ namespace Minnow
         public void Unregister(CrewPeer peer)
         {
             if (net.IsServer) ExitSeat(peer.OwnerClientId);
-            if (peer==local) {local=null; Unlock();}
+            if (peer==local) {ResetComms();local=null; Unlock();}
         }
         public void Receive(ulong id,InputPacket packet)
         {
@@ -145,7 +146,8 @@ namespace Minnow
             if (net.IsHost) Receive(Me,packet);
             else
             {
-                if(board==null && latest.DayClock!=0 && Time.unscaledTime>=nextReportRequest)
+                if(latest.DayClock!=0 && (board==null || board.Revision<latest.BookRevision) &&
+                    Time.unscaledTime>=nextReportRequest)
                 {
                     local.RequestReportRpc();
                     nextReportRequest=Time.unscaledTime+1;
@@ -167,7 +169,7 @@ namespace Minnow
                 if(company!=null)
                 {
                     int lines=company.Book.Lines;
-                    company.Observe(pose);
+                    company.Observe(pose,sim.DockRank);
                     if(lines!=company.Book.Lines) publish=true;
                 }
                 sim.Tick(commands,previous,pose,ocean);
@@ -197,6 +199,7 @@ namespace Minnow
             PublishBoard();
             var c=sim.Crew;
             var snap=new Snapshot{Tick=++tick,Risk=sim.Risk,RecoveryClock=returnClock,Epoch=epoch,Hull=pose,Sea=(byte)ocean.SeaState,
+                BookRevision=company?.Book.Revision??0,Panel=sim.Readings,
                 DayClock=company==null ? 0:company.Frozen ? -2:Sailing ? company.Left:-1,
                 Gain=ocean.Gain,Weather=(byte)ocean.Weather,OceanTime=ocean.water.simulationTime,
                 Pilot=sim.Pilot,Pranks=(byte)(sim.Pranks ? 1:0),Throttle=sim.Throttle,Rudder=sim.Rudder,Cargo=sim.Cargo,
@@ -247,15 +250,19 @@ namespace Minnow
             if (running && !net.IsListening && !net.ShutdownInProgress)
             {
                 harbor.gameObject.SetActive(false);
-                local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);
+                ResetComms();local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);
                 if (status=="Connected" || status=="Connecting...") status="Disconnected";
             }
+            if(local!=null && local.IsSpawned) VoiceFrame();
+            BuoyView();
             if(local!=null && latest.RecoveryClock.Active)
             {
                 ShowReturn();
                 return;
             }
             ClearReturn();
+            bool showHarbor=local!=null && board!=null && ScreenState!=PortView.Waiting;
+            if(harbor.gameObject.activeSelf!=showHarbor) harbor.gameObject.SetActive(showHarbor);
             if (local==null || latest.Tick==0)
             {
                 DangerIdle();

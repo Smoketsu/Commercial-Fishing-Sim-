@@ -125,7 +125,7 @@ namespace Minnow
                 Release(s.Id);
                 if(severe)
                 {
-                    s.Mode=Mode.Stagger;s.Velocity=impulse*5.4f;s.Revision++;
+                    s.Mode=Mode.Stagger;s.Velocity=impulse*(Equipped(i,Gear.Boots) ? 4.32f:5.4f);s.Revision++;
                 }
                 else s.KnockDown();
             }
@@ -138,6 +138,8 @@ namespace Minnow
                 s.Braced==0 || !CrewRules.Available(s,Box.Owner,Line.User) || Fishing.Busy(s.Id))
             {s.Repair=0;return;}
             if(++s.Repair<Danger.Seal) return;
+            Duties[Find(s.Id)]?.Credit(Contribution.Repair);
+            Assist(side==Bilge.Port ? Signal.Port:Signal.Starboard);
             Risk.Water.Holes&=(byte)~side;
             s.Repair=s.Patch=0;
         }
@@ -180,7 +182,7 @@ namespace Minnow
                 Work(ref s,inputs[i]);
                 if(!Danger.Wet(s.Mode)) {s.Exposed=0;continue;}
                 if(s.Mode==Mode.Towed && Risk.Hauling!=0 && Line.User==s.Id) continue;
-                if(++s.Exposed<Danger.Exposure) continue;
+                if(++s.Exposed<ExposureLimit(i)) continue;
                 Release(s.Id);
                 s.Board(Deck.Spawn(i));s.Mode=Mode.Ghost;s.Patch=s.Repair=0;
             }

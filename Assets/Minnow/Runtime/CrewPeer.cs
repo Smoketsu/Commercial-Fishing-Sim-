@@ -8,7 +8,8 @@ namespace Minnow
     // Single-version Windows test protocol. All fields are unmanaged, with no object identities on the wire.
     public struct Snapshot : INetworkSerializeByMemcpy
     {
-        public int Tick, Epoch, Cargo, DayClock;
+        public int Tick, Epoch, Cargo, DayClock, BookRevision;
+        public Instruments Panel;
         public float Gain, Throttle, Rudder, OceanTime, Support;
         public byte Lamp,Pranks,Hatch,Ice,Sea,Weather;
         public Danger Risk;
@@ -115,6 +116,35 @@ namespace Minnow
         {
             if(IsServer && info.Receive.SenderClientId==OwnerClientId)
                 SeaTrial.Active.RequestReport(Key);
+        }
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void CallRpc(Anchor point,Order order,int epoch,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.HandleOrder(Key,point,order,epoch);
+        }
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void MarkRpc(ulong sender,Anchor point,Order order,int epoch,int issued,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ShowOrder(sender,point,order,epoch,issued);
+        }
+        [Rpc(SendTo.Server,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
+        public void SpeakRpc(int epoch,int sequence,bool radio,byte[] frame,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.RouteSpeech(Key,epoch,sequence,radio,frame);
+        }
+        public void Deliver(ulong recipient,ulong sender,int epoch,int sequence,bool radio,byte[] frame)
+        {
+            if(IsServer && IsOwnedByServer)
+                ListenRpc(sender,epoch,sequence,radio,frame,RpcTarget.Single(recipient-1,RpcTargetUse.Temp));
+        }
+        [Rpc(SendTo.SpecifiedInParams,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
+        public void ListenRpc(ulong sender,int epoch,int sequence,bool radio,byte[] frame,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.Listen(sender,epoch,sequence,radio,frame);
         }
         // The itemized ledger changes on pier decisions, mooring changes and roster events.
         [Rpc(SendTo.NotServer,RequireOwnership=true)]

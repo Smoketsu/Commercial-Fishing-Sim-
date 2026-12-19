@@ -1,5 +1,7 @@
 # 0.8 Danger · Unity agent handoff
 
+> **0.9** · Follow [Full Loop](FullLoop.md) for current setup, save format and protocol 15. The earlier instructions below document the previous build.
+
 > **0.8.1** · Follow the [current recovery setup and tests](Recovery.md) for protocol 14. This page describes the underlying 0.8 rules. Completed drills now return automatically.
 
 The original `feature/0.8-danger` branch builds on [Payday 0.7.1](https://github.com/Smoketsu/Commercial-Fishing-Sim-/commit/9d1f2b268cf44072c2745054b242ffcb53d17957). Keep the integration copy separate. Reference GDD Revision 3, pages 9, 10, 26 and 31–33. The [large-crew quota option](Payday-Economy.md#deferred-balance-decision--revisit-after-live-q1-trials) stays deferred.

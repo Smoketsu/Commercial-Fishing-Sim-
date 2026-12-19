@@ -1,6 +1,6 @@
 # 0.6 First Fish · Gull Inlet
 
-> **0.8.1 branch** · Use [Storm recovery](Recovery.md) for current setup, protocol 14 and the Unity checklist. Earlier milestone notes follow for reference.
+> **0.9 branch** · Use [Full Loop](FullLoop.md) for current setup, protocol 15 and the Unity checklist. Earlier milestone notes follow for reference.
 
 Use `feature/0.6-first-fish` in its own project copy. The [0.5 Unity handoff](https://github.com/Smoketsu/Commercial-Fishing-Sim-/blob/6e73c2baf69c3c94cea37bcc25ac3511d620541c/Docs/Unity-05.md) stays on the 0.5 line. Bring tested integration fixes forward separately.
 

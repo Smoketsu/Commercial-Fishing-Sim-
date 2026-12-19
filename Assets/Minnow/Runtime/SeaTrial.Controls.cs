@@ -7,7 +7,7 @@ namespace Minnow
     {
         string address="127.0.0.1",port="7777";
         float orbitHeight=24;
-        bool menu,stats=true,jump,exterior,wasLocal=true,atHelm;
+        bool waiting,voiceSettings,menu,stats=false,jump,exterior,wasLocal=true,atHelm;
         float pitch,yaw,fov,sensitivity,roll,fps,eyeHeight=1.63f;
         static void Lock() {Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}
         static void Unlock() {Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
@@ -22,18 +22,21 @@ namespace Minnow
             fps=Mathf.Lerp(fps,1/Mathf.Max(.001f,Time.unscaledDeltaTime),.075f);
             var k=Keyboard.current;var mouse=Mouse.current;
             if (k==null || local==null || !local.IsSpawned) return;
+            if(ScreenState!=PortView.Sailing || menu) wheel=false;
             if(latest.RecoveryClock.Active)
             {
                 if(k.spaceKey.wasPressedThisFrame) SkipRecovery();
                 if(k.escapeKey.wasPressedThisFrame) {menu=!menu;if(menu) Unlock();else Lock();}
                 return;
             }
+            if(ScreenState==PortView.Waiting) {saleHeld=0;jump=false;Unlock();waiting=true;return;}
+            if(waiting) {waiting=false;if(!AtPier && !menu) Lock();}
             if(DeskInput()) return;
             if (k.escapeKey.wasPressedThisFrame || k.f1Key.wasPressedThisFrame)
             {
                 saleHeld=0;
                 menu=!menu;
-                if (menu) {EndGrip();Unlock();}
+                if (menu) {wheel=false;EndGrip();Unlock();}
                 else
                 {
                     PlayerPrefs.SetFloat("minnow.look",sensitivity);
@@ -47,6 +50,7 @@ namespace Minnow
             if (menu) return;
             var self=latest.Get(Me);
             if (self.Id==0) return;
+            if(OrderInput(mouse,self)) {saleHeld=0;return;}
             if (mouse!=null)
             {
                 Vector2 delta=mouse.delta.ReadValue()*sensitivity;
@@ -58,13 +62,13 @@ namespace Minnow
             if(returnClock.Active) return;
             if(board!=null && board.Lines!=0 && (self.Mode==Mode.Deck || self.Mode==Mode.Helm))
             {
-                if(k.mKey.wasPressedThisFrame && (board.Tied || Harbor.Safe(latest.Hull)))
+                if(k.mKey.wasPressedThisFrame && (board.Tied || Harbor.Safe(latest.Hull,DockSkill)))
                 {
                     saleHeld=0;
                     Request(board.Tied ? PortAction.CastOff:PortAction.Tie);
                     return;
                 }
-                if(board.Tied && Harbor.Safe(latest.Hull) && k.hKey.isPressed)
+                if(board.Tied && Harbor.Safe(latest.Hull,DockSkill) && k.hKey.isPressed)
                 {
                     // Require a fresh press after tying up. Release or a menu cancels the hold.
                     if(k.hKey.wasPressedThisFrame) saleHeld=.001f;
@@ -98,8 +102,9 @@ namespace Minnow
         {
             var cmd=new Command{Seq=seq,Yaw=yaw,Pitch=pitch};
             var k=Keyboard.current;
-            if (k!=null && !menu && !AtPier && !latest.RecoveryClock.Active)
+            if (k!=null && !menu && !wheel && ScreenState==PortView.Sailing)
             {
+                cmd.Panel=(byte)(k.bKey.isPressed ? 2:k.nKey.isPressed ? 1:0);
                 cmd.X=(k.dKey.isPressed ? 1:0)-(k.aKey.isPressed ? 1:0);
                 cmd.Z=(k.wKey.isPressed ? 1:0)-(k.sKey.isPressed ? 1:0);
                 if (k.leftShiftKey.isPressed) cmd.Keys|=Buttons.Sprint;
@@ -154,7 +159,7 @@ namespace Minnow
             if (local==null)
             {
                 GUILayout.BeginArea(new Rect(34,40,360,508),GUI.skin.box);
-                GUILayout.Label("<b> TIN MINNOW    /    STORM RECOVERY    0.8.1 </b>");
+                GUILayout.Label("<b> TIN MINNOW    /    FULL LOOP    0.9 </b>");
                 GUILayout.Space(8);
                 GUILayout.Label("Callsign    /    Use the same name to rejoin");
                 skipper=GUILayout.TextField(skipper,16);
@@ -174,9 +179,12 @@ namespace Minnow
                 GUILayout.EndArea();return;
             }
             if(latest.RecoveryClock.Active) {RecoveryHud(width,height);return;}
-            // The reliable receipt may beat the first unreliable shot by a frame.
-            if(latest.Tick==0 || (board?.Stage==TripStage.Settlement && latest.DayClock>0 &&
-                ReturnClock.Cause(board.Last)!=ReturnKind.None)) return;
+            if(ScreenState==PortView.Waiting)
+            {
+                if(GUI.Button(new Rect(width/2-90,height/2,180,30),"Disconnect")) net.Shutdown();
+                GUI.Box(new Rect(width/2-150,height/2-38,300,32),"Synchronizing crew and day…");
+                return;
+            }
             if(AtPier) {Desk(width,height);return;}
             Sailor self=latest.Get(Me);
             if (self.Id==0) return;
@@ -201,7 +209,8 @@ namespace Minnow
             prompt=self.Mode==Mode.Ghost ? "Ghost   /   WASD inspect deck    T signal a leak or loose tote    Revive at pier" :
                 FishingPrompt(self,width,height,CrewPrompt(self,prompt));
             DangerHud(self,width,height);
-            GUI.Box(new Rect(width/2-325,height-71,650,48),prompt+"\nF1  Trial controls     F3  Diagnostics     Q  Brace");
+            WorkHud(self,width,height);
+            GUI.Box(new Rect(width/2-325,height-71,650,48),prompt+"\nF1  Controls & mic    F3  Stats    Q  Brace    MMB  Ping / hold for orders");
             GUI.Label(new Rect(width/2-4,height/2-10,18,22),"+");
             string rules=latest.Pranks==0 ? "Rescues only" : "Crew pranks on";
             if (self.Protected>0) rules+=$"   /   Protected {self.Protected*Motor.Dt:F1} s";
@@ -222,13 +231,21 @@ namespace Minnow
                 var s=display.At(i);
                 if (s.Id==0 || s.Id==Me || s.Mode==Mode.Ghost) continue;
                 Vector3 p=eyes.WorldToScreenPoint(s.World(display.Hull).U()+Vector3.up*(s.Height+.22f));
-                string tag=Danger.Wet(s.Mode) && latest.Risk.Enabled!=0 ? $"Rescue {(Danger.Exposure-s.Exposed)*.02f:F1}s" :
+                string tag=Danger.Wet(s.Mode) && latest.Risk.Enabled!=0 ? $"Rescue {(ExposureFor(s.Id)-s.Exposed)*.02f:F1}s" :
                     (s.Holding ? "Carrying" : s.Mode.ToString())+(s.Protected>0 ? "  SAFE":"");
                 if (p.z>0 && p.z<80) GUI.Box(new Rect(p.x/GUI.matrix.m00-96,height-p.y/GUI.matrix.m11,192,24),NameOf(s.Id)+"  "+tag);
             }
-            if (!menu) return;
+            if (!menu) {OrderHud(width,height);VoiceHud(width);return;}
             GUILayout.BeginArea(new Rect(width-365,20,345,Mathf.Min(740,height-28)),GUI.skin.box);
             GUILayout.Label("<b>SEA TRIALS     /     F1 to resume</b>");
+            if(GUILayout.Button(voiceSettings ? "Back to trial controls":"Crew voice and per-player volume")) voiceSettings=!voiceSettings;
+            if(voiceSettings)
+            {
+                VoiceControls();
+                GUILayout.Label("At sea only. Nearby by default. Hold V for crew radio. Ghosts use radio only. Close this menu to speak.");
+                if(GUILayout.Button("Disconnect")) net.Shutdown();
+                GUILayout.EndArea();return;
+            }
             fov=Slider("Field of view",fov,55,105);
             sensitivity=Slider("Mouse sensitivity",sensitivity,.025f,.45f);
             roll=Slider("Hull tilt influence",roll,0,1);

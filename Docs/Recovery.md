@@ -1,5 +1,7 @@
 # Storm recovery 0.8.1 · Unity handoff
 
+> **0.9** · Follow [Full Loop](FullLoop.md) for current setup, save format and protocol 15. The earlier instructions below document the previous build.
+
 Use `feature/0.8.1-storm-recovery`, based on [Danger 0.8](https://github.com/Smoketsu/Commercial-Fishing-Sim-/commit/3eebba44925a05e00ae246ca613742195da8da8d). This pass covers warning readability, damage feedback and the return to port. The [repair, exposure and loss rules](Danger.md#what-the-crew-can-do) and [deferred crew quota decision](Payday-Economy.md#deferred-balance-decision--revisit-after-live-q1-trials) stand.
 
 ## Run the sequence

@@ -97,7 +97,7 @@ namespace Minnow
             return p.X<.46f+Radius && p.Z<.46f+Radius && p.Y<.4f+HalfHeight;
         }
 
-        public void Step(Frame old,Frame hull,ISea sea,int cargo)
+        public void Step(Frame old,Frame hull,ISea sea,int cargo,int steady=0)
         {
             if (Mode==ToteMode.Held) return;
             if (Mode==ToteMode.Floating)
@@ -119,7 +119,7 @@ namespace Minnow
                 Velocity+=g*Motor.Dt;
                 float speed=Velocity.Length();
                 if (speed>0) Velocity*=Math.Clamp(speed-.26f*normal*Motor.Dt,0,6)/speed;
-                V next=Point+Velocity*Motor.Dt;
+                V next=Point+Velocity*Motor.Dt*(1-.06f*steady);
                 MoveAlongDeck(ref next,cargo);
                 Point=next;
                 if (Deck.Supported(Point)) return;
