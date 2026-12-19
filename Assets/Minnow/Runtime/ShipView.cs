@@ -5,7 +5,9 @@ namespace Minnow
     {
         public FishView fish;
         public Transform hull,load,ring,wheel,line,tote;
-        public Transform lever,hatch,iceLid,speedNeedle,rudderNeedle,engineNeedle;
+        public Transform lever,hatch,iceLid;
+        public MeshRenderer panel;
+        public TextAsset lettering;
         public Transform[] sailors,warps,seams,crest;
         public Transform bilgeLevel;
         public void Mooring(bool tied)
@@ -36,10 +38,6 @@ namespace Minnow
             iceLid.localRotation=Quaternion.Euler(0,0,lid*87);
             lever.localRotation=Quaternion.Euler(42*state.Throttle,0,0);
             wheel.localRotation=Quaternion.Euler(0,0,-state.Rudder*125);
-            float speed=reset ? 0 : Mathf.Abs(Vector3.Dot(state.Hull.Velocity.U(),hull.forward))*1.94384f;
-            speedNeedle.localRotation=Quaternion.Euler(0,0,126-252*Mathf.Clamp01(speed/20));
-            rudderNeedle.localRotation=Quaternion.Euler(0,0,-state.Rudder*126);
-            engineNeedle.localRotation=Quaternion.Euler(0,0,126-252*Mathf.Abs(state.Throttle));
         }
         public Light workLight;
         readonly Transform[] shoulders=new Transform[12];

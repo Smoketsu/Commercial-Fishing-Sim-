@@ -135,8 +135,11 @@ namespace Minnow
             Assert.That(v.fish.left.parent,Is.EqualTo(v.fish.hands));
             Assert.That(v.fish.right.parent,Is.EqualTo(v.fish.hands));
             Assert.That(v.fish.GetComponentsInChildren<Collider>(true),Is.Empty);
+            Assert.That(v.lettering,Is.Not.Null);
+            Assert.That(v.panel,Is.Not.Null);
+            Assert.That(v.panel.sharedMaterial.HasProperty("_EmissiveColorMap"),Is.True);
             foreach(var fitting in new[]{v.tote,v.ring,v.hatch,v.iceLid,v.wheel,v.lever,
-                v.speedNeedle,v.rudderNeedle,v.engineNeedle})
+                v.panel.transform})
             {
                 Assert.That(fitting,Is.Not.Null,"Regenerate Sea Trial for 0.5.");
                 Mesh mesh=fitting.GetComponent<MeshFilter>().sharedMesh;

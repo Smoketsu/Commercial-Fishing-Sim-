@@ -46,6 +46,7 @@ namespace Minnow
         }
         void OnDestroy()
         {
+            if(marine) Destroy(marine);
             if (Active==this) Active=null;
 
             ResetComms();
@@ -262,6 +263,7 @@ namespace Minnow
             BuoyView();
             if(local!=null && latest.RecoveryClock.Active)
             {
+                ClearGauges();
                 ShowReturn();
                 return;
             }
@@ -271,6 +273,7 @@ namespace Minnow
             if (local==null || latest.Tick==0)
             {
                 ClearPresence();DangerIdle();
+                ClearGauges();
                 view.Idle();
                 view.fish.Hide();
                 eyes.transform.position=new Vector3(8,5,-12);
@@ -289,6 +292,7 @@ namespace Minnow
             if (!net.IsServer && self.Mode==Mode.Air)
                 self.Pos=display.Hull.World(predictionHull.Local(self.Pos));
             BodyFrame();
+            RefreshGauges();
             CameraPose(self,display.Hull);
             EyeMotion(self);
             view.Show(display,Me,exterior,self);

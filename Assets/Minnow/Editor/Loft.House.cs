@@ -85,6 +85,7 @@ namespace Minnow.Editor
             Box(White,0,2.329f,2.68f,.882f,.014f,.194f);
             Box(Dark,-.81f,1.12f,1,.178f,.25f,.084f);
             Box(Gold,-.81f,1.14f,1.053f,.103f,.104f,.04f);
+            Mark("DECK",White,P(-.81f,1.036f,1.045f),-X,Y,.005f);
         }
 
         void Bridge()
@@ -101,31 +102,15 @@ namespace Minnow.Editor
             // Paper chart, depth contours and a plotting rule.
             Box(Finishes.Paper,-.829f,1.065f,3.742f,.694f,.01f,.642f);
             Pipe(Stripe,P(-1.04f,1.08f,3.45f),P(-.6f,1.08f,3.88f),.01f);
-            Bevel(Rubber,0,1.163f,3.561f,.84f,.254f,.379f,0.026f);
-            for(int j=-1;j<=1;j++)
-            {
-                float x=j*.255f;
-                Pipe(Alloy,P(x,1.17f,3.381f),P(x,1.17f,3.36f),.107f,48);
-                Pipe(Dark,P(x,1.17f,3.36f),P(x,1.17f,3.352f),.096f,48);
-                for(int i=-4;i<=4;i++)
-                {
-                    V a=P(Sin(i*.55f),Cos(i*.55f),0);
-                    V c=P(x,1.17f,3.35f);
-                    Pipe(i==4 ? Red : White,c+a*.072f,c+a*.088f,.004f,5);
-                }
-
-            }
             Bevel(Steel,.68f,1.118f,3.55f,.228f,.144f,.404f,0.016f);
             Box(Rubber,.68f,1.194f,3.55f,.056f,.017f,.362f);
             Bevel(Blue,.99f,1.14f,3.84f,.34f,.164f,.39f,0.017f);
             for(int i=0;i<4;i++) Box(i==0 ? Red : Gold,.882f+.07f*i,1.224f,3.74f,.041f,.023f,.086f);
+            Mark("PWR",White,P(.91f,1.23f,3.842f),X,Z,.0035f);
+            Mark("COM",White,P(1.06f,1.23f,3.842f),X,Z,.0035f);
             Pipe(Steel,P(0,.95f,3.4f),P(0,1.055f,3.18f),.07f);
-            for(int j=-1;j<=1;j++)
-            {
-                V dial=P(j*.255f,1.17f,3.348f);
-                Start(j<0 ? "Speed" : j==0 ? "Rudder" : "Engine",dial);
-                Pipe(Gold,dial,dial+Y*.072f,.006f,6);
-            }
+            Start("Helm glass",P(0,1.25f,3.342f));
+            Rect("Helm",current.Pivot,.4032f*X,.1728f*Y,-Z);
             V t=P(.68f,1.17f,3.55f);
             Start("Throttle",t);
             Pipe(Alloy,t,t+.22f*Y,.021f);
@@ -143,9 +128,10 @@ namespace Minnow.Editor
                 Pipe(Light,pin-.038f*Z,pin-.046f*Z,.0045f,6);
             }
             for(int j=0;j<6;j++) Pipe(Alloy,wheel,wheel+.28f*P(Sin(j*PI/3),Cos(j*PI/3),0),.013f,8);
-            Pipe(Steel,wheel+Y*.283f-Z*.048f,wheel+Y*.283f+Z*.025f,.019f,16);
-            Pipe(Gold,wheel+Y*.283f-Z*.078f,wheel+Y*.283f-Z*.046f,.026f,20,.034f);
-            Pipe(Gold,wheel+Y*.283f-Z*.096f,wheel+Y*.283f-Z*.078f,.016f,20,.026f);
+            V knob=wheel+P(.2f,-.2f,0);
+            Pipe(Steel,knob-Z*.048f,knob+Z*.025f,.019f,16);
+            Pipe(Gold,knob-Z*.078f,knob-Z*.046f,.026f,20,.034f);
+            Pipe(Gold,knob-Z*.096f,knob-Z*.078f,.016f,20,.026f);
         }
     }
 }

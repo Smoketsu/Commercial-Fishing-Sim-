@@ -251,7 +251,7 @@ namespace Minnow
             if(board.Lines==0) route="Leave the lamps    /    Fishing grounds 96 m north";
             else if(!Harbor.Inside(frame))
             {
-                route=$"Buyer   {offset.Length():F0} m   {bearing:000}°    /    Approach below 2 kn";
+                route=$"Buyer   {offset.Length():F0} m   {bearing:000}°    /    Approach below {Harbor.DockLimit(DockSkill):F1} kn";
                 if(inbound) route+=$"   ·   ~{eta:F0}s   /   {seconds-eta:+0;-0;0}s spare";
             }
             else if(!Harbor.Safe(frame,DockSkill)) route=$"Slow below {Harbor.DockLimit(DockSkill):F1} kn    /    {Harbor.Speed(frame):F1} kn";

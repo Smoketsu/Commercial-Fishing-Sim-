@@ -10,7 +10,7 @@ namespace Minnow.Editor
     {
         // Increment when the procedural artwork changes. Cached PNGs keep subsequent
         // regenerations cheap. Importing as a normal map lets Unity choose platform packing.
-        const string Revision="02";
+        const string Revision="03";
         static string PathFor(string key,string channel)=>TrialBuilder.Dir+"/Wear-"+key+"-"+channel+".png";
         static Texture2D Load(string key,string channel)=>
             AssetDatabase.LoadAssetAtPath<Texture2D>(PathFor(key,channel));
@@ -63,7 +63,15 @@ namespace Minnow.Editor
             string key=Finishes.Map(hex);
             Color colour=Color.white;
             if(key=="Hardware" || key=="") ColorUtility.TryParseHtmlString("#"+hex,out colour);
-            if(key=="")
+            if(hex=="Helm")
+            {
+                material.SetTexture("_BaseColorMap",Texture2D.blackTexture);
+                material.SetTexture("_EmissiveColorMap",Texture2D.blackTexture);
+                material.SetColor("_EmissiveColor",Color.white*2f);
+                material.SetFloat("_Smoothness",.15f);
+                colour=Color.white;
+            }
+            else if(key=="")
             {
                 HDMaterial.SetSurfaceType(material,true);
                 colour.a=.23f;
@@ -170,9 +178,11 @@ namespace Minnow.Editor
                     case "Cargo tote 01": view.tote=t;break;
                     case "Wheel": view.wheel=t;break;
                     case "Throttle": view.lever=t;break;
-                    case "Speed": view.speedNeedle=t;break;
-                    case "Engine": view.engineNeedle=t;break;
-                    case "Rudder": view.rudderNeedle=t;break;
+                    case "Helm glass":
+                        view.panel=t.GetComponent<MeshRenderer>();
+                        view.lettering=AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Minnow/Art/Marine.bytes");
+                        if(!view.lettering) throw new FileNotFoundException("Missing marine glyphs");
+                        break;
                     case "Service hatch": view.hatch=t;break;
                     case "Ice lid": view.iceLid=t;break;
                 }

@@ -24,6 +24,7 @@ namespace Minnow.Editor
         public static Vector2 UV(string key,V p,V face)
         {
             V n=V.Abs(face);
+            if(key=="Helm") return new Vector2(.5f+p.X/.8064f,.5f+(p.Y-1.25f)/.3456f);
             if(key==Shell)
             {
                 // Narrow horizontal returns on the transom need a separate projection.
