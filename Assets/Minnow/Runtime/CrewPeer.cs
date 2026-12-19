@@ -34,7 +34,7 @@ namespace Minnow
                 h.Velocity,h.Angular,h.Centre);
             b.A=Mix(a.A,b.A,t); b.B=Mix(a.B,b.B,t); b.C=Mix(a.C,b.C,t);
             b.D=Mix(a.D,b.D,t); b.E=Mix(a.E,b.E,t); b.F=Mix(a.F,b.F,t);
-            // Only interpolate within one uninterrupted deck trajectory.
+            // Only interpolate within one uninterrupted trajectory.
             // Across lift or deposit Point may refer to a different coordinate space.
             void Catch(Rod before,ref Rod after)
             {
@@ -98,6 +98,12 @@ namespace Minnow
         {
             if(IsServer && info.Receive.SenderClientId==OwnerClientId)
                 SeaTrial.Active.HandleFish(Key,action,rail,revision);
+        }
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void HandRpc(HandAction action,int seq,int actor,int rail,int version,int fish,int epoch,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.HandleHands(Key,action,seq,actor,rail,version,fish,epoch);
         }
         [Rpc(SendTo.Server,RequireOwnership=true)]
         public void SafetyRpc(SafetyAction action,int revision,int epoch,RpcParams info=default)

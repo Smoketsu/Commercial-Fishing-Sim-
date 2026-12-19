@@ -99,6 +99,10 @@ namespace Minnow.Editor
                     var arm=Root(t,side<0 ? "Left shoulder" : "Right shoulder",new Vector3(.295f*side,1.28f,0));
                     Box(arm,"Sleeve",coats[j],0,-.28f,0,.14f,.56f,.26f);
                     Box(arm,"Glove",Black,0,-.56f,.045f,.14f,.17f,.19f);
+                    var cuff=Root(arm,"Handling cuff",Vector3.zero);
+                    Box(cuff,"Grip","008987",0,-.497f,0,.158f,.124f,.273f);
+                    Box(cuff,"Band",Yellow,0,-.45f,0,.162f,.017f,.276f);
+                    cuff.gameObject.SetActive(false);
                     Box(t,"Eye",Black,.065f*side,1.536f,.161f,.038f,.038f,.024f);
                 }
                 Box(t,"Parka",coats[j],0,1,0,.475f,.70f,.34f);

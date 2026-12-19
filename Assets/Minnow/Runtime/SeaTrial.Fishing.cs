@@ -9,7 +9,14 @@ namespace Minnow
         AudioClip click;
         float nextClick;
 
-        static bool AtTub(Sailor s,CatchHold h)=>h.Count>0 && h.Carrier==0 && Fishery.AtIce(s.Pos);
+        // Wider aft access overlaps rail one. Facing outboard still selects its rod.
+        static bool WorkingRail(Sailor s)
+        {
+            int n=Fishery.Nearest(s.Pos);
+            return n>=0 && Fishery.Outward(s,n);
+        }
+        bool AtTub(Sailor s,CatchHold h)=>h.Count>0 && h.Carrier==0 &&
+            !WorkingRail(s) && Fishery.AtIce(s.Pos,latest.Cargo);
         bool FishInput(Sailor s,Keyboard k,Mouse mouse)
         {
             var fish=latest.Fishing;
@@ -23,7 +30,8 @@ namespace Minnow
                 if(r.Phase==RodPhase.Held)
                 {
                     if(drop) Send(FishAction.DropFish);
-                    else if(k.eKey.wasPressedThisFrame && latest.Ice==0) local.UseRpc(ActionKey.OpenIce);
+                    else if(k.eKey.wasPressedThisFrame && Fishery.AtIce(s.Pos,latest.Cargo))
+                        local.UseRpc(latest.Ice==0 ? ActionKey.OpenIce:ActionKey.CloseIce);
                     else if(use) Send(FishAction.Deposit);
                     return true;
                 }
@@ -93,6 +101,7 @@ namespace Minnow
             var fish=latest.Fishing;
             var h=fish.Hold;
             int n=fish.Owned(Me);
+            PassCue(width,height);
             if(!menu)
             {
                 int pending=fish.Pending;
@@ -125,23 +134,38 @@ namespace Minnow
                     $"Rail {n+1}    Hook {trace.Fish}    {trace.Phase}    Rev {trace.Revision}    Box rev {h.Revision}\n"+
                     $"Depth {trace.Depth:F2} m     Slack {trace.Slack:F2} m     Pull {trace.Pull:+0.00;-0.00;0}");
             }
+            if(h.Carrier==Me && h.Slots<6 && !menu)
+                Pin(height,Deck.Pad(h.Slots)+System.Numerics.Vector3.UnitY*.16f,"PAD  "+(h.Slots+1));
             if(h.Carrier==Me) return Fishery.AtPad(self.Pos,h.Slots) ?
                 $"R  Latch box on pad {h.Slots+1}" : $"Carry to marked pad {h.Slots+1}     G  Return to ice station";
             if(n<0)
             {
                 if(!CrewRules.Available(self,latest.Box.Owner,latest.Line.User) || CrewRules.Rescue(Focus(self))) return fallback;
-                if(fish.ClosestFish(self.Pos,latest.Cargo)>=0) return "R  Grab the mackerel";
+                if(self.Hands==HandPose.Cuff) return self.Gloves!=0 ? "Grip gloves on" : "Grip gloves returned";
+                if(CanReceive(self) && IceAccess.AtRack(self,latest.Cargo))
+                    return self.Gloves!=0 ? "E  Return handling gloves":"E  Put on handling gloves";
+                if(raised && CanReceive(self)) return self.Gloves!=0 ? "Hands up    /    Grip gloves":"Hands up";
+                int loose=fish.ClosestFish(self.Pos,latest.Cargo);
+                if(loose>=0)
+                {
+                    if(!menu) Pin(height,fish.At(loose).Point+System.Numerics.Vector3.UnitY*.17f,"R   Mackerel   #"+fish.At(loose).Fish);
+                    return "Pick up the marked fish";
+                }
+                if(CanReceive(self))
+                    for(int j=0;j<6;j++) if(fish.At(j).Phase==RodPhase.Thrown) return "Hold LMB   Catch";
+                if(Deck.Nearby(self.Pos,self.Mode,latest.Cargo)==Fixture.Ice && h.Count==0 && !WorkingRail(self))
+                    return latest.Ice==0 ? "E  Open ice chest":"E  Close ice chest";
                 if(AtTub(self,h))
                 {
                     if(latest.Ice==0) return Deck.Nearby(self.Pos,self.Mode,latest.Cargo)==Fixture.Ice ?
                         "E  Open ice chest" : "Move beside the port ice chest";
                     if(h.Stage==Pack.Closed) return "R  Pick up sealed box";
                     if(h.Stage==Pack.Iced) return "R  Seal the iced box";
-                    if(fish.Pending>0) return "Collect all loose fish before icing";
+                    if(fish.Pending>0) return "Hold LMB  Catch     E  Close chest";
                     return "R  Add ice to this batch";
                 }
                 n=Fishery.Nearest(self.Pos);
-                if(n<0) return fallback;
+                if(n<0) return string.IsNullOrEmpty(fallback) && CanReceive(self) ? "Hold LMB   Catch":fallback;
                 var nearby=fish.At(n);
                 if(nearby.Phase==RodPhase.Escaped) return "Fish escaped    R  Take rod again";
                 if(nearby.Phase==RodPhase.Held) return "Crew carrying this catch to the chest";
@@ -170,8 +194,8 @@ namespace Minnow
             switch(r.Phase)
             {
                 case RodPhase.Held:
-                    if(!Fishery.AtIce(self.Pos)) return "Carry mackerel to port ice chest    G  Drop";
-                    return latest.Ice==0 ? "E  Open ice chest" : "R  Put mackerel in tub";
+                    if(!Fishery.AtIce(self.Pos,latest.Cargo)) return "LMB  Toss    Hold for distance    G  Drop";
+                    return latest.Ice==0 ? "E  Open ice chest" : "R  Deposit    E  Close chest";
                 case RodPhase.Waiting:
                     if(r.Wary && r.Source>=0) return "School disturbed    Watch for a full dip";
                     return "Wait for a full dip     X  Recover line";

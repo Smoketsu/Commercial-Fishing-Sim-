@@ -31,7 +31,8 @@ namespace Minnow
                 epoch=world.Epoch;
             }
             Transform hull=view.hull;
-            hands.gameObject.SetActive(world.Fishing.Owned(self.Id)>=0);
+            DrawHands(world,self,view,eyes.transform);
+            Fittings(world,hull);
             var state=world.Fishing;
             var h=state.Hold;
             // Distant silhouette follows the camera area. Only the schools are world targets.
@@ -43,14 +44,14 @@ namespace Minnow
                 bool stored=i<h.Slots;
                 lids[i].gameObject.SetActive(stored);
                 if(stored)
-                    lids[i].SetPositionAndRotation(hull.TransformPoint(Deck.Pad(i).U()+Vector3.up*.013f),hull.rotation);
+                    lids[i].SetPositionAndRotation(hull.TransformPoint(Deck.Pad(i).U()+Vector3.up*(.013f+(i==seenSlots-1 ? .13f*Mathf.Clamp01(1-5*(Time.time-seatTime)):0))),hull.rotation);
             }
             marker.gameObject.SetActive(h.Carrier!=0 && h.Slots<6);
             if(marker.gameObject.activeSelf)
                 marker.SetPositionAndRotation(hull.TransformPoint(Deck.Pad(h.Slots).U()+Vector3.up*.045f),hull.rotation);
             crate.gameObject.SetActive(h.Count>0);
             if(h.Count==0) return;
-            Vector3 pos=new Vector3(-1.64f,.642f,-.35f);
+            Vector3 pos=IceStation.Tray.U();
             Quaternion rot=Quaternion.identity;
             if(h.Carrier!=0)
             {
@@ -180,7 +181,7 @@ namespace Minnow
                 if(r.Owner==me)
                 {
                     basis=eye;
-                    centre=new Vector3(0,-.155f,.516f);
+                    centre=new Vector3(0,-.155f,.516f)+CarryOffset(world,r.Owner);
                     right.SetPositionAndRotation(eye.TransformPoint(centre+new Vector3(.098f,-.019f,0)),eye.rotation*Quaternion.Euler(0,84,0));
                     left.SetPositionAndRotation(eye.TransformPoint(centre+new Vector3(-.083f,-.015f,0)),eye.rotation);
                     Sleeve(rightSleeve,right,eye,1);
@@ -190,12 +191,14 @@ namespace Minnow
                 {
                     if(world.At(j).Id!=r.Owner) continue;
                     basis=view.sailors[j];
-                    centre=new Vector3(0,1.14f,.49f);
+                    centre=new Vector3(0,1.23f,.49f)+CarryOffset(world,r.Owner);
                     view.ReachRod(j,basis.TransformPoint(centre-Vector3.right*.084f),basis.TransformPoint(centre+Vector3.right*.098f));
                     break;
                 }
             }
-            rig.fish.SetPositionAndRotation(basis.TransformPoint(centre+pose.Mouth.U()),basis.rotation*pose.Body.U());
+            if(r.Phase==RodPhase.Thrown)
+                rig.fish.SetPositionAndRotation(pose.Mouth.U(),pose.Body.U());
+            else rig.fish.SetPositionAndRotation(basis.TransformPoint(centre+pose.Mouth.U()),basis.rotation*pose.Body.U());
             rig.rear.localRotation=pose.Rear.U();
             rig.fork.localRotation=pose.Fin.U();
         }

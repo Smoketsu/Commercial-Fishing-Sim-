@@ -22,6 +22,8 @@ namespace Minnow
             fps=Mathf.Lerp(fps,1/Mathf.Max(.001f,Time.unscaledDeltaTime),.075f);
             var k=Keyboard.current;var mouse=Mouse.current;
             if (k==null || local==null || !local.IsSpawned) return;
+            if(ScreenState!=PortView.Sailing || menu || latest.RecoveryClock.Active || !Application.isFocused)
+                CancelPass();
             if(ScreenState!=PortView.Sailing || menu) wheel=false;
             if(latest.RecoveryClock.Active)
             {
@@ -36,7 +38,7 @@ namespace Minnow
             {
                 saleHeld=0;
                 menu=!menu;
-                if (menu) {wheel=false;EndGrip();Unlock();}
+                if (menu) {wheel=false;EndGrip();CancelPass();Unlock();}
                 else
                 {
                     PlayerPrefs.SetFloat("minnow.look",sensitivity);
@@ -50,7 +52,7 @@ namespace Minnow
             if (menu) return;
             var self=latest.Get(Me);
             if (self.Id==0) return;
-            if(OrderInput(mouse,self)) {saleHeld=0;return;}
+            if(OrderInput(mouse,self)) {CancelPass();saleHeld=0;return;}
             if (mouse!=null)
             {
                 Vector2 delta=mouse.delta.ReadValue()*sensitivity;
@@ -64,12 +66,13 @@ namespace Minnow
             {
                 if(k.mKey.wasPressedThisFrame && (board.Tied || Harbor.Safe(latest.Hull,DockSkill)))
                 {
-                    saleHeld=0;
+                    saleHeld=0;CancelPass();
                     Request(board.Tied ? PortAction.CastOff:PortAction.Tie);
                     return;
                 }
                 if(board.Tied && Harbor.Safe(latest.Hull,DockSkill) && k.hKey.isPressed)
                 {
+                    CancelPass();
                     // Require a fresh press after tying up. Release or a menu cancels the hold.
                     if(k.hKey.wasPressedThisFrame) saleHeld=.001f;
                     if(saleHeld>0) saleHeld+=Mathf.Min(.1f,Time.unscaledDeltaTime);
@@ -82,6 +85,7 @@ namespace Minnow
                 }
             }
             saleHeld=0;
+            PassInput(self,k,mouse);
             if(self.Mode==Mode.Ghost) EndGrip();
             else if(!FishInput(self,k,mouse)) CrewInput(self,k,mouse);
             ReelSound();
@@ -114,7 +118,7 @@ namespace Minnow
                 if (Mouse.current!=null && Mouse.current.rightButton.isPressed) cmd.Keys|=Buttons.Ease;
                 if (jump) cmd.Keys|=Buttons.Jump;
                 if (activeGesture!=0 && k.eKey.isPressed) cmd.Keys|=Buttons.Grip;
-                if (activeGesture==0 && latest.Box.Owner!=Me && Mouse.current!=null && Mouse.current.leftButton.isPressed) cmd.Keys|=Buttons.Reel;
+                if (!raised && windRail<0 && activeGesture==0 && latest.Box.Owner!=Me && Mouse.current!=null && Mouse.current.leftButton.isPressed) cmd.Keys|=Buttons.Reel;
             }
             jump=false;
             return cmd;
