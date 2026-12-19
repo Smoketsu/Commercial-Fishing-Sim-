@@ -112,7 +112,7 @@ namespace Minnow
                 if(s.Mode!=Mode.Ghost) alive++;
                 if(Danger.Wet(s.Mode))
                 {
-                    string timer=$"{(Danger.Exposure-s.Exposed)*.02f:F1}s"+
+                    string timer=$"{(ExposureFor(s.Id)-s.Exposed)*.02f:F1}s"+
                         (s.Mode==Mode.Towed && risk.Hauling!=0 ? " paused":"");
                     if(s.Id==Me) distress="OVERBOARD   "+timer+"   /   Swim to the stern ladder or catch the ring";
                     else if(distress.Length==0)

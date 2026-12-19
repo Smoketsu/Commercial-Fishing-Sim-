@@ -17,7 +17,7 @@ namespace Minnow
         {
             using var stream=new MemoryStream();
             using var w=new BinaryWriter(stream,Encoding.UTF8,true);
-            w.Write(0x33594643); // CFY3 adds a per-receipt disaster reason
+            w.Write(0x34594643); // CFY4 adds gear, training and immutable daily awards
             w.Write((byte)format);
             w.Write((byte)book.Stage);
             w.Write(book.Generation);w.Write(book.Revision);w.Write(book.Target);
@@ -28,6 +28,12 @@ namespace Minnow
                 if(format!=Format.Public) w.Write(person.Profile.ToByteArray());
                 if(format!=Format.Checkpoint) w.Write(person.Peer);
                 w.Write(person.Name);w.Write(person.Wallet);
+                var t=person.Training;
+                w.Write((byte)t.Focus);w.Write((byte)t.Kit);
+                for(int j=0;j<4;j++)
+                {
+                    w.Write((ushort)t.XP[j]);w.Write(t.Best[j]);w.Write(t.Pick[j]);w.Write(t.Rank[j]);
+                }
             }
             w.Write((byte)book.Days.Count);
             void Numbers(int[] a) {w.Write((byte)a.Length);foreach(int value in a) w.Write(value);}
@@ -35,7 +41,7 @@ namespace Minnow
             {
                 w.Write(d.Day);w.Write(d.Seed);w.Write(d.Opening);w.Write(d.Signer);
                 w.Write(d.Ticks);w.Write(d.LooseCount);w.Write(d.LooseCents);w.Write(d.Escaped);w.Write(d.Packed);w.Write(d.Uncollected);w.Write(d.Late);w.Write((byte)d.Disaster);
-                Numbers(d.Crew);Numbers(d.Wages);Numbers(d.Boxes);
+                Numbers(d.Crew);Numbers(d.Wages);Numbers(d.Boxes);Numbers(d.Awards);
             }
             if(format==Format.Public) w.Write(book.Lines);
             w.Flush();
@@ -50,7 +56,8 @@ namespace Minnow
             using var stream=new MemoryStream(bytes);
             using var r=new BinaryReader(stream);
             int version=r.ReadInt32();
-            Check((version==0x33594643 || version==0x32594643) && r.ReadByte()==(byte)format);
+            bool training=version==0x34594643;
+            Check((training || version==0x33594643 || version==0x32594643) && r.ReadByte()==(byte)format);
             var b=new Company{Stage=(TripStage)r.ReadByte(),Generation=r.ReadInt32(),Revision=r.ReadInt32(),
                 Target=r.ReadInt32(),Captain=r.ReadInt32(),Mate=r.ReadInt32()};
             int count=r.ReadByte();
@@ -62,6 +69,17 @@ namespace Minnow
                 if(format!=Format.Checkpoint) m.Peer=r.ReadUInt64();
                 m.Name=r.ReadString();m.Wallet=r.ReadInt32();
                 Check(Payday.ValidName(m.Name) && m.Wallet>=0);
+                if(training)
+                {
+                    var t=m.Training;
+                    t.Focus=(Job)r.ReadByte();t.Kit=(Gear)r.ReadByte();
+                    Check((byte)t.Focus<4 && (byte)t.Kit<4);
+                    for(int j=0;j<4;j++)
+                    {
+                        t.XP[j]=r.ReadUInt16();t.Best[j]=r.ReadByte();t.Pick[j]=r.ReadByte();t.Rank[j]=r.ReadByte();
+                        Check(t.XP[j]<=2400 && t.Best[j]>=t.Level(j) && t.Best[j]<=20 && t.CanSet(j,t.Pick[j],t.Rank[j]));
+                    }
+                }
                 b.Members.Add(m);
             }
             int days=r.ReadByte();
@@ -79,6 +97,12 @@ namespace Minnow
                     Ticks=r.ReadInt32(),LooseCount=r.ReadInt32(),LooseCents=r.ReadInt32(),Escaped=r.ReadInt32(),
                     Packed=r.ReadInt32(),Uncollected=r.ReadInt32(),Late=r.ReadBoolean(),
                     Disaster=version==0x32594643 ? Loss.None:(Loss)r.ReadByte(),Crew=Numbers(),Wages=Numbers(),Boxes=Numbers()};
+                if(training)
+                {
+                    d.Awards=Numbers();
+                    Check((d.Awards.Length==0 || d.Awards.Length==d.Crew.Length) &&
+                        d.Awards.All(x=>x>=0 && x/1000<4 && x%1000<=100));
+                }
                 Check((byte)d.Disaster<=(byte)Loss.Wipe && (!d.Late || d.Disaster==Loss.None));
                 Check(d.Day==i+1 && d.Opening==b.Cash && d.Crew.Length>=2 &&
                     d.Crew.Distinct().Count()==d.Crew.Length && d.Crew.All(k=>k>=0 && k<count));

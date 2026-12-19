@@ -29,7 +29,17 @@ namespace Minnow
             if(net.IsServer && company!=null && company.Book.Seat(sender)>=0) publish=true;
         }
         bool Sailing=>!returnClock.Active && (company==null || (!company.Frozen && company.Book.Stage==TripStage.Sailing));
-        bool AtPier=>board!=null && (board.Stage!=TripStage.Sailing || latest.DayClock<0);
+        PortView ScreenState=>PortSync.Resolve(latest.Tick>0,latest.DayClock,latest.BookRevision,latest.RecoveryClock.Active,board);
+        bool AtPier=>ScreenState==PortView.Desk;
+        Training SkillsOf(ulong id)
+        {
+            if(board==null || id==0) return null;
+            for(int i=0;i<board.Members.Count;i++)
+                if(board.Members[i].Peer==id) return board.Members[i].Training;
+            return null;
+        }
+        int DockSkill=>SkillsOf(latest.Pilot)?.Bonus(Talent.SoftDock)??0;
+        int ExposureFor(ulong id)=>Danger.Exposure+(SkillsOf(id)?.Has(Gear.Coat)==true ? 250:0);
         public Company Ledger=>board;
 
         void PrepareProfile()
@@ -102,6 +112,7 @@ namespace Minnow
                 if(prior.Mode!=Mode.Ghost && prior.Mode!=Mode.Climbing && prior.Local && Deck.Blocked(prior.Pos,prior.Height,sim.Cargo)) prior.Board(Deck.Spawn(slot));
                 sim.Crew[slot]=prior;reserved.Remove(member);
             }
+            sim.Duties[slot]=company.WorkFor(peer.Key);
             publish=true;return true;
         }
         void ExitSeat(ulong client)
@@ -133,7 +144,11 @@ namespace Minnow
             if(before!=after && (after==TripStage.Sailing || after==TripStage.Settlement))
             {
                 reserved.Clear();
-                if(after==TripStage.Sailing) sim.StartTrip(company.Book.Last.Seed);
+                if(after==TripStage.Sailing)
+                {
+                    sim.StartTrip(company.Book.Last.Seed);
+                    for(int slot=0;slot<6;slot++) sim.Duties[slot]=company.WorkFor(sim.Crew[slot].Id);
+                }
                 else
                 {
                     // Settlement is durable before any shot starts, including on retry.
@@ -156,14 +171,16 @@ namespace Minnow
             {
                 case PortAction.Captain:case PortAction.Mate:
                     company.Choose(sender,rev,order.Action==PortAction.Captain,order.Seat);break;
+                case PortAction.Train:case PortAction.Spec:case PortAction.Buy:
+                    company.Outfit(sender,rev,order.Action,order.Seat,order.A,order.B);break;
                 case PortAction.Depart:company.Depart(sender,rev);break;
                 case PortAction.Tie:case PortAction.CastOff:case PortAction.Bell:
                     int i=sim.Find(sender);
                     if(i>=0 && (sim.Crew[i].Mode==Mode.Helm || sim.Crew[i].Mode==Mode.Deck))
                     {
                         if(order.Action==PortAction.Bell)
-                            company.Bell(sender,order.Trip,order.Lines,vessel.Pose,sim.Fishing);
-                        else if(company.SetLines(sender,order.Trip,order.Lines,vessel.Pose,order.Action==PortAction.Tie))
+                            company.Bell(sender,order.Trip,order.Lines,vessel.Pose,sim.Fishing,sim.DockRank);
+                        else if(company.SetLines(sender,order.Trip,order.Lines,vessel.Pose,order.Action==PortAction.Tie,sim.DockRank))
                             sim.Throttle=sim.Rudder=0;
                     }
                     break;
@@ -187,7 +204,6 @@ namespace Minnow
             if(board!=null && board.Lines!=next.Lines) saleHeld=0;
             if(board==null || board.Last?.Day!=next.Last?.Day || board.Stage!=next.Stage) ResetDesk();
             board=next;
-            harbor.gameObject.SetActive(!latest.RecoveryClock.Active);
         }
         void PublishBoard()
         {

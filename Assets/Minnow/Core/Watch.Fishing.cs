@@ -98,7 +98,7 @@ namespace Minnow
                     r.Timer=0; r.Tension=.26f; r.Revision++;return true;
                 case FishAction.Lift:
                     if(r.Phase!=RodPhase.Alongside || !Fishing.CanLift) return false;
-                    Swing(ref r,n);return true;
+                    Swing(ref r,n);Duties[i]?.Credit(Contribution.Fish);return true;
                 default:return false;
             }
         }
@@ -112,7 +112,7 @@ namespace Minnow
                 if(h.Carrier!=s.Id) return false;
                 if(action==FishAction.Return) {h.Carrier=0;h.Revision++;return true;}
                 if(action!=FishAction.Stow || !Fishery.AtPad(s.Pos,h.Slots)) return false;
-                h.Latch();return true;
+                h.Latch();Duties[Find(s.Id)]?.Credit(Contribution.Box);return true;
             }
             if(!IceOpen || !Fishery.AtIce(s.Pos)) return false;
             if(action==FishAction.Ice && Fishing.Pending==0 && h.Stage==Pack.Filling)
@@ -164,13 +164,13 @@ namespace Minnow
                             r.Clear(RodPhase.Missed);
                         }
                         else if(r.Source<0) r.Clear(RodPhase.EmptyWater);
-                        else {r.Phase=RodPhase.Dip;r.Timer=(ushort)r.BiteTicks;r.Revision++;}
+                        else {r.Phase=RodPhase.Dip;r.Timer=(ushort)(r.BiteTicks+10*Rank(i,Talent.QuickStrike));r.Revision++;}
                     }
                 }
                 else if(r.Phase==RodPhase.Fighting)
                 {
                     var cmd=i<0 ? default:inputs[i];
-                    FishFight.Step(ref r,n,hull,cmd,sea);
+                    FishFight.Step(ref r,n,hull,cmd,sea,Rank(i,Talent.LightTouch));
                     if(r.Phase!=RodPhase.Alongside) continue;
                 }
                 if(!r.Fishing) continue;

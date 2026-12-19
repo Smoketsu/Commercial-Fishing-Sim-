@@ -24,6 +24,7 @@ namespace Minnow
         {
             int i=Find(id);
             if (i<0 || Fishing.Busy(id) || Crew[i].Partner!=0 || !Box.Request(action,revision,Crew[i],hull,Cargo,Line)) return false;
+            if(action==ToteAction.Take) Assist(Signal.Tote);
             lastHull=hull;
             return true;
         }
@@ -57,6 +58,7 @@ namespace Minnow
             s.Patch=s.Repair=0;
             if(s.Mode==Mode.Helm) s.Board(Deck.Pilot);
             if(s.Mode==Mode.Towed) s.Mode=Mode.Swim;
+            Duties[i]=null;
             Crew[i]=default;
             return s;
         }
@@ -64,6 +66,7 @@ namespace Minnow
         public void Reset()
         {
             Risk=default;
+            ResetWork();
             ResetFishing();
             Box.Restore(); Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; Lamp=HatchOpen=IceOpen=false;
             for (int i=0;i<6;i++) if (Crew[i].Id!=0)
@@ -207,7 +210,8 @@ namespace Minnow
                 if (input.Seq>0) s.Ack=input.Seq;
                 if (s.Id==Pilot)
                 {
-                    Throttle=Math.Clamp(Throttle+input.Z*Motor.Dt*.54f,-.55f,1);
+                    float delay=input.Z<0 && Throttle>0 ? 1-.08f*Rank(i,Talent.FineThrottle):1;
+                    Throttle=Math.Clamp(Throttle+input.Z*Motor.Dt*.54f/delay,-.55f,1);
                     Rudder+=.12f*(input.X-Rudder);
                 }
                 bool carrying=Box.Owner==s.Id;
@@ -226,10 +230,12 @@ namespace Minnow
                     Deck.Nearby(s.Pos,s.Mode,Cargo)==Fixture.Ring) pull=true;
             }
             FollowGrips(inputs);
-            Box.Step(old,f,sea,Cargo);
+            int steady=Pilot!=0 && Harbor.Speed(f)<=5 && MathF.Abs(Rudder)>.05f ? Rank(Find(Pilot),Talent.SteadyTurn):0;
+            Box.Step(old,f,sea,Cargo,steady);
             StepRing(f,sea,pull);
             StepFishing(inputs,f,sea);
             StepDanger(inputs,f,pull);
+            StepWork(inputs,f);
         }
         void StepRing(Frame f, ISea sea, bool pull)
         {

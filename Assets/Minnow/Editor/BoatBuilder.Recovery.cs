@@ -7,6 +7,11 @@ namespace Minnow.Editor
     {
         public static void BuildRecovery(SeaTrial trial)
         {
+            var buoy=trial.practiceBuoy=Root(trial.view.transform,"Practice pot buoy",Vector3.zero);
+            Part(buoy,"Float",Safety,Vector3.zero,new Vector3(.48f,.72f,.48f),PrimitiveType.Sphere);
+            Box(buoy,"Stem",White,0,.53f,0,.042f,.81f,.042f);
+            Box(buoy,"Flag",Yellow,.14f,.84f,0,.32f,.21f,.048f);
+            buoy.gameObject.SetActive(false);
             var root=Root(trial.view.transform,"Return to port",Vector3.zero);
             var rain=Root(root,"Driving rain",Vector3.zero).gameObject;
             trial.streaks=rain.AddComponent<MeshFilter>();

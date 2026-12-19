@@ -10,8 +10,9 @@ namespace Minnow
         public int Seq;
         public float X, Z, Yaw, Pitch;
         public Buttons Keys;
+        public byte Panel;
         public bool Has(Buttons key) => (Keys & key)!=0;
-        public bool Valid => Seq>0 && MathF.Abs(X)<=1 && MathF.Abs(Z)<=1
+        public bool Valid => Panel<=2 && Seq>0 && MathF.Abs(X)<=1 && MathF.Abs(Z)<=1
             && MathF.Abs(Yaw)<=360 && MathF.Abs(Pitch)<=90;
     }
 

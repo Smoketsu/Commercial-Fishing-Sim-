@@ -159,9 +159,10 @@ namespace Minnow
                 float x=width/2-160,y=height-132;
                 string cue=r.Slack>.08f ? $"SLACK  {r.Slack:F1} m":
                     r.Pull<-.23f ? "◀ LEFT":r.Pull>.23f ? "RIGHT ▶":"STEADY";
-                GUI.Box(new Rect(x-6,y-2,332,55),$"{(r.Surge ? "SURGE":"LOAD")}  {r.Tension:P0}     {r.Payout:F1} m     {cue}");
-                GUI.color=r.Tension>.72f ? new Color(1,.35f,.18f) : new Color(.23f,.89f,.78f);
-                for(int i=0;i<32*r.Tension;i++) GUI.DrawTexture(new Rect(x+10*i,y+26,8,15),Texture2D.whiteTexture);
+                float load=r.Tension/(1+.05f*(SkillsOf(r.Owner)?.Bonus(Talent.LightTouch)??0));
+                GUI.Box(new Rect(x-6,y-2,332,55),$"{(r.Surge ? "SURGE":"LOAD")}  {load:P0}     {r.Payout:F1} m     {cue}");
+                GUI.color=load>.72f ? new Color(1,.35f,.18f) : new Color(.23f,.89f,.78f);
+                for(int i=0;i<32*load;i++) GUI.DrawTexture(new Rect(x+10*i,y+26,8,15),Texture2D.whiteTexture);
                 GUI.color=old;
             }
             if(r.Challenger!=0) return $"{NameOf(r.Challenger)} wants the rod    R  Pass    Q  Keep    {r.Tug*Motor.Dt:F1}s";

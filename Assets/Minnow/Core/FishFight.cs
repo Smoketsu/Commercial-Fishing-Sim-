@@ -13,7 +13,7 @@ namespace Minnow
         static V Unit(V v,V fallback)=>v.LengthSquared()>.00001f ? V.Normalize(v):fallback;
         static float Clamp(float x)=>Math.Clamp(x,0,1);
 
-        public static void Step(ref Rod rod,int rail,Frame hull,Command cmd,ISea sea)
+        public static void Step(ref Rod rod,int rail,Frame hull,Command cmd,ISea sea,int lightTouch=0)
         {
             V socket=hull.World(Deck.Socket(rail));
             V outside=Unit(Flat(hull.Direction(rail<3 ? -V.UnitX:V.UnitX)),V.UnitX);
@@ -55,7 +55,7 @@ namespace Minnow
                 wind ? -.20f:ease ? -.66f:-.37f;
             float stress=excess<-.02f ? -.88f:effort+force*.125f+opposition*.24f;
             rod.Tension=Max(.025f,rod.Tension+stress*Dt);
-            if(rod.Tension>=1) {rod.Clear(RodPhase.Broken);return;}
+            if(rod.Tension>=1+.05f*lightTouch) {rod.Clear(RodPhase.Broken);return;}
 
             // A taut line pulls on the swimmer. Keep the mouth outside the gunwale
             // and avoid a negative square root when heave lifts the rail above payout.

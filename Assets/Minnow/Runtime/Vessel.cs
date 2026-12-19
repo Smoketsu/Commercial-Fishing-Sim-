@@ -100,6 +100,8 @@ namespace Minnow
             float sway=Vector3.Dot(body.linearVelocity,right);
             float wet=Mathf.Clamp01(Support/(body.mass*6));
             float thrust=watch.Throttle*tuning.thrustNewtons*wet*(water.Slow ? .55f:1f);
+            // Twice the drag speed gives half the original equilibrium speed at redline.
+            if(watch.Readings.Red!=0) body.AddForce(forward*((Hydro.Drag(2*surge)-Hydro.Drag(surge))*body.mass));
             body.AddForce(forward*(thrust+Hydro.Drag(surge)*body.mass)
                 -right*(sway*(1.3f+.4f*Mathf.Abs(sway))*body.mass));
             float flow=surge+watch.Throttle*1.35f;

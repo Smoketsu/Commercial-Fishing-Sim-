@@ -105,6 +105,7 @@ namespace Minnow
                         b.Days.Count==0 ? $"Sign ${goal} quota and depart" : "Same loadout    /    Start day "+(b.Days.Count+1),
                         GUILayout.Height(36))) Request(PortAction.Depart);
                 }
+                OutfitDesk(b);
                 int settled=b.Days.Count-(b.Stage==TripStage.Replay || b.Stage==TripStage.Sailing ? 1:0);
                 if(settled>0)
                 {
@@ -130,6 +131,8 @@ namespace Minnow
                 d.Disaster==Loss.Wipe ? "WIPE    /    No living crew aboard or in water" :
                 d.Late ? "LATE TOW    /    Half price, cash only":"ON TIME";
             GUILayout.Label($"<b>DAY {d.Day}     {result}     /     {d.Ticks/50/60:00}:{d.Ticks/50%60:00} at sea</b>");
+            for(int i=0;i<d.Awards.Length;i++)
+                GUILayout.Label($"{b.Label(d.Crew[i])}    +{d.Awards[i]%1000} XP    {Training.Names[d.Awards[i]/1000]}");
             if(wreck) GUILayout.Label("Tug returned the boat. All catch lost. Everyone revived. Previous quota credit stands.");
             GUILayout.Label($"Opening ${d.Opening}     Sale +${d.Gross}     Quota +${d.Credit}     Before wages ${d.Opening+d.Gross}");
             GUILayout.Label($"<b>{d.Deposited} deposited</b>    /    Fresh value ${25*d.Deposited}    /    Grade loss ${d.GradeLossCents/100f:F2}    /    Trip loss ${d.OnTimeValue-d.Gross}");
@@ -249,7 +252,7 @@ namespace Minnow
                 route=$"Buyer   {offset.Length():F0} m   {bearing:000}°    /    Approach below 2 kn";
                 if(inbound) route+=$"   ·   ~{eta:F0}s   /   {seconds-eta:+0;-0;0}s spare";
             }
-            else if(!Harbor.Safe(frame)) route=$"Slow below 2 kn    /    {Harbor.Speed(frame):F1} kn";
+            else if(!Harbor.Safe(frame,DockSkill)) route=$"Slow below {Harbor.DockLimit(DockSkill):F1} kn    /    {Harbor.Speed(frame):F1} kn";
             else if(self.Mode!=Mode.Deck && self.Mode!=Mode.Helm) route="Get aboard to handle lines or sell";
             else if(!board.Tied) route="M   Tie up    /    Clock runs until the sale";
             else if(saleHeld>0) route=$"End day for ${sale}    {saleHeld/SaleSeconds:P0}    /    Release H to cancel";
@@ -265,7 +268,7 @@ namespace Minnow
             if(!Harbor.Inside(frame) && offset.Length()<350)
             {
                 var p=eyes.WorldToScreenPoint(Harbor.Berth.U()+Vector3.up*5);
-                if(p.z>0) GUI.Box(new Rect(p.x/GUI.matrix.m00-83,height-p.y/GUI.matrix.m11,166,25),"BUYER    /    2 kn");
+                if(p.z>0) GUI.Box(new Rect(p.x/GUI.matrix.m00-83,height-p.y/GUI.matrix.m11,166,25),$"BUYER    /    {Harbor.DockLimit(DockSkill):F1} kn");
             }
         }
     }

@@ -7,7 +7,7 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     public enum TripStage : byte { Pier, Sailing, Replay, Settlement, Paid, Cleared, Failed }
-    public enum PortAction : byte { Captain, Mate, Depart, Bell, Payroll, Retry, Tie, CastOff }
+    public enum PortAction : byte { Captain, Mate, Depart, Bell, Payroll, Retry, Tie, CastOff, Train, Spec, Buy }
 
     public static class Harbor
     {
@@ -17,7 +17,8 @@ namespace Minnow
         public static V Offset(Frame f)=>Berth-Fishery.Flat(f.Origin);
         public static bool Inside(Frame f)=>Math.Abs(Offset(f).X)<=8 && Math.Abs(Offset(f).Z)<=12;
         public static float Speed(Frame f)=>Fishery.Flat(f.Velocity).Length()*MetresToKnots;
-        public static bool Safe(Frame f)=>Inside(f) && Speed(f)<LimitKnots;
+        public static float DockLimit(int rank)=>LimitKnots*(1+.05f*Math.Clamp(rank,0,4));
+        public static bool Safe(Frame f,int rank=0)=>Inside(f) && Speed(f)<DockLimit(rank);
         public static int Target(int crew)=>crew switch
         {
             2=>840,3=>1020,4=>1200,5=>1380,6=>1560,_=>throw new ArgumentOutOfRangeException(nameof(crew))
@@ -37,6 +38,7 @@ namespace Minnow
         public Guid Profile;  // private to the host's checkpoint
         public string Name;
         public int Wallet;
+        public readonly Training Training=new Training();
         public ulong Peer;    // connection key, never persisted
     }
 
@@ -44,6 +46,7 @@ namespace Minnow
     {
         public int Day,Seed,Opening,Signer=-1,Ticks,LooseCount,LooseCents,Escaped,Packed,Uncollected;
         public int InBox(int i)=>(Packed>>(3*i))&7;
+        public int[] Awards=Array.Empty<int>();
         public int[] Crew=Array.Empty<int>(),Wages=Array.Empty<int>(),Boxes=Array.Empty<int>();
         public bool Late;
         public Loss Disaster;
@@ -81,7 +84,7 @@ namespace Minnow
     }
 
     // Only the host owns this object. Peers see a redacted copy of the book.
-    public sealed class Payday
+    public sealed partial class Payday
     {
         public Company Book {get;private set;}
         public int Left {get;private set;}
@@ -175,25 +178,25 @@ namespace Minnow
         }
 
         public V TiePoint {get;private set;}
-        public void Observe(Frame pose)
+        public void Observe(Frame pose,int rank=0)
         {
             if(Frozen || Book.Stage!=TripStage.Sailing) return;
-            if((Book.Lines==0 && !Harbor.Inside(pose)) || (Book.Tied && !Harbor.Safe(pose)))
+            if((Book.Lines==0 && !Harbor.Inside(pose)) || (Book.Tied && !Harbor.Safe(pose,rank)))
                 ChangeLines();
         }
         void ChangeLines() {Book.Lines++;Book.Revision++;}
         bool Live(ulong actor,int trip,int lines)=>!Frozen && Book.Stage==TripStage.Sailing &&
             Left>0 && trip==Book.Generation && lines==Book.Lines && Book.Seat(actor)>=0;
-        public bool SetLines(ulong actor,int trip,int lines,Frame pose,bool tie)
+        public bool SetLines(ulong actor,int trip,int lines,Frame pose,bool tie,int rank=0)
         {
-            if(!Live(actor,trip,lines) || lines==0 || tie==Book.Tied || (tie && !Harbor.Safe(pose))) return false;
+            if(!Live(actor,trip,lines) || lines==0 || tie==Book.Tied || (tie && !Harbor.Safe(pose,rank))) return false;
             if(tie) TiePoint=Fishery.Flat(pose.Origin);
             ChangeLines();
             return true;
         }
-        public bool Bell(ulong actor,int trip,int lines,Frame pose,Fishery state)
+        public bool Bell(ulong actor,int trip,int lines,Frame pose,Fishery state,int rank=0)
         {
-            if(!Live(actor,trip,lines) || !Book.Tied || !Harbor.Safe(pose)) return false;
+            if(!Live(actor,trip,lines) || !Book.Tied || !Harbor.Safe(pose,rank)) return false;
             return Settle(state,false,Loss.None);
         }
         public bool Tick(Fishery state,Loss disaster=Loss.None)
@@ -216,6 +219,7 @@ namespace Minnow
             d.LooseCount=h.Count;
             d.LooseCents=h.CurrentCents;
             d.Escaped=h.Escaped;d.Packed=h.Packed;d.Uncollected=state.Pending;
+            SettleTraining(next);
             next.Stage=TripStage.Settlement;
             return Commit(next);
         }
@@ -235,6 +239,8 @@ namespace Minnow
             d.Wages=(int[])wages.Clone();
             for(int i=0;i<wages.Length;i++) next.Members[d.Crew[i]].Wallet+=wages[i];
             next.Stage=d.Day<3 ? TripStage.Paid:next.Owed==0 ? TripStage.Cleared:TripStage.Failed;
+            if(next.Stage==TripStage.Failed)
+                foreach(var member in next.Members) member.Training.ResetRun();
             return Commit(next);
         }
         bool Commit(Company next)
@@ -252,6 +258,7 @@ namespace Minnow
             {
                 Error=e.Message;return false;
             }
+            if(pending.Stage==TripStage.Sailing) Array.Clear(duties,0,duties.Length);
             Book=pending;pending=null;Error="";
             Left=Book.Stage==TripStage.Sailing ? Harbor.DayTicks:0;
             return true;
