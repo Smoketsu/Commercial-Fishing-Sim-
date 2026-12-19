@@ -65,6 +65,36 @@ namespace Minnow
             Draw();
             Assert.That(fish.crate.gameObject.activeSelf && fish.batch[0].gameObject.activeSelf,Is.True);
             Assert.That(fish.hands.gameObject.activeSelf || gear.fish.gameObject.activeSelf,Is.False);
+            for(byte count=1;count<=4;count++)
+            {
+                sample.Fishing.Hold.Count=count;
+                Draw();
+                for(int i=0;i<4;i++) Assert.That(fish.batch[i].gameObject.activeSelf,Is.EqualTo(i<count));
+            }
+            sample.Fishing.Hold.Stage=Pack.Iced;
+            Draw();
+            Assert.That(fish.ice.gameObject.activeSelf,Is.True);
+            sample.Fishing.Hold.Stage=Pack.Closed;
+            sample.Fishing.Hold.Carrier=sample.A.Id;
+            Draw();
+            Assert.That(fish.contents.gameObject.activeSelf && !fish.batch[0].gameObject.activeSelf,Is.True);
+            sample.Fishing.Hold.Carrier=0;
+            Draw();
+            Assert.That(Vector3.Distance(fish.crate.position,v.hull.TransformPoint(IceStation.Tray.U())),Is.LessThan(.001f));
+            sample.Fishing.Hold.Count=0;
+            sample.Fishing.Hold.Slots=6;
+            Draw();
+            for(int i=0;i<6;i++)
+            {
+                Assert.That(fish.lids[i].gameObject.activeSelf,Is.True);
+                Assert.That(Vector3.Distance(fish.lids[i].position,v.hull.TransformPoint(Deck.Pad(i).U())),Is.LessThan(.001f));
+            }
+            var properties=new MaterialPropertyBlock();
+            v.panel.GetPropertyBlock(properties);
+            var screen=properties.GetTexture(Shader.PropertyToID("_BaseColorMap"));
+            Assert.That(screen,Is.Not.Null);
+            Assert.That(screen.width,Is.EqualTo(HelmFace.Width));
+            Assert.That(properties.GetTexture(Shader.PropertyToID("_EmissiveColorMap")),Is.SameAs(screen));
             fish.Hide();
             fish.Draw(trial.Latest,trial.Latest.A,v,trial.ocean,trial.eyes,false);
             Assert.That(gear.fish.gameObject.activeSelf || gear.trace.gameObject.activeSelf,Is.False);

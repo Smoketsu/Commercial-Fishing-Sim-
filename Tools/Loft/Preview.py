@@ -32,6 +32,17 @@ nodes['Background'].inputs[1].default_value=.34
 world.node_tree.links.new(sky.outputs[0],nodes['Background'].inputs[0])
 cache={}
 def mat(hexcode,texture=''):
+    if hexcode=='Helm':
+        m=bpy.data.materials.new('Marine display')
+        m.use_nodes=True
+        nt=m.node_tree
+        tex=nt.nodes.new('ShaderNodeTexImage')
+        tex.image=bpy.data.images.load(os.path.abspath(source+'-Helm.tga'))
+        glow=nt.nodes.new('ShaderNodeEmission')
+        glow.inputs[1].default_value=3.6
+        nt.links.new(tex.outputs[0],glow.inputs[0])
+        nt.links.new(glow.outputs[0],nt.nodes['Material Output'].inputs[0])
+        return m
     if texture and texture!='Hardware': hexcode=texture
     if hexcode in cache: return cache[hexcode]
     m=cache[hexcode]=bpy.data.materials.new(hexcode)
@@ -251,6 +262,9 @@ if 'Landing' in sys.argv:
     replay['render'](scene,sky,camera,prefix,*sys.argv[sys.argv.index('Landing')+1:])
     sys.exit(0)
 for label,place,target,lens in [
+        ('Driver',(0,2.57,1.63),(0,4,1.63),12.5),
+        ('Orbit',(0,-12.82,7.97),(0,.7,1.95),12.5),
+        ('Panel',(-.30,2.81,1.51),(.015,3.35,1.22),22),
         ('Bow',(17.6,13.4,7.55),(0,.79,1.96),49),
         ('Stern',(-8,-13.4,10.65),(0,-.45,1.09),35),
         ('Bridge',(0,2.57,1.63),(0,4,1.06),14),
@@ -293,6 +307,7 @@ for label,place,target,lens in [
             for v in lid.data.vertices: v.co-=pivot
             lid.location=pivot
             lid.rotation_euler.y=-math.radians(87)
+    scene.render.resolution_y=int(width)*9//16 if label in ('Driver','Orbit','Panel') else int(int(width)*.625)
     camera.location=place
     camera.rotation_euler=(Vector(target)-Vector(place)).to_track_quat('-Z','Y').to_euler()
     camera.data.lens=lens

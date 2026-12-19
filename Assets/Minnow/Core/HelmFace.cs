@@ -151,7 +151,7 @@ namespace Minnow
             Status(0,"HEAT "+e.Heat+"%",fault,e.Red!=0 ? Coral:e.Blocked!=0 || e.Forecast!=0 ? Amber:Sea);
             var w=r.Water;
             string pump=w.Pump!=0 ? "PUMP ON":"PUMP OFF";
-            string bilge=w.Critical>0 ? "! SINK "+One(r.Remaining)+" S":w.Alarm ? "! ALARM":w.Slow ? "SLOW":"";
+            string bilge=w.Critical>0 ? "! SINK "+One(Ceiling(r.Remaining*10)/10)+" S":w.Alarm ? "! ALARM":w.Slow ? "SLOW":"";
             Status(1,"BILGE "+One(w.Points),bilge.Length==0 ? pump:bilge+" / "+pump,w.Alarm ? Coral:w.Slow ? Amber:Sea);
             Status(2,"DOCK < "+One(r.Limit)+" KN",!r.Inside ? "OUTSIDE":r.Safe ? "IN LIMIT":"! TOO FAST",
                 !r.Inside ? Silver:r.Safe ? Sea:Amber);

@@ -204,7 +204,8 @@ namespace Minnow
             var angles=h.Rotation.U().eulerAngles;
             float list=Mathf.DeltaAngle(0,angles.z);
             string job=latest.Pilot==0 ? "Free" : "#"+latest.Pilot;
-            GUI.Box(new Rect(16,14,352,53),$"<b>MINNOW    /    #{Me}   {self.Mode}      HELM   {job}</b>\nList {list:F1}°     Load {latest.Cargo}");
+            string crewSpeed=self.Mode==Mode.Helm ? "" : $"     {Harbor.Speed(h):F1} kn   {readings.Degrees:000}°";
+            GUI.Box(new Rect(16,14,352,53),$"<b>MINNOW    /    #{Me}   {self.Mode}      HELM   {job}</b>\nList {list:F1}°     Load {latest.Cargo}{crewSpeed}");
             string prompt=Watch.Prompt(self,h,latest.Line,latest.Cargo,latest.Pilot,latest.Hatch!=0,latest.Ice!=0);
             if (self.Mode==Mode.Deck && prompt.Length==0)
             {

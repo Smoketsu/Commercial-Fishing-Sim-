@@ -99,7 +99,7 @@ namespace Minnow.Editor
                         Box(Plate,pad.X+j*.313f,.002f,pad.Z,.026f,.004f,.646f);
                         Box(Plate,pad.X,.002f,pad.Z+j*.313f,.651f,.004f,.026f);
                     }
-                    Mark((n+1).ToString(),Alloy,pad+Y*.003f,X,Z,.018f);
+                    Mark((n+1).ToString(),Alloy,pad+Y*.003f+Z*.146f,X,Z,.018f);
                     V p=Deck.Socket(n);
                     Bevel(Gold,p.X,.963f,p.Z,.145f,.102f,.32f,0.013f);
                     Pipe(Steel,p-Y*.315f,p+Y*.032f,.063f);

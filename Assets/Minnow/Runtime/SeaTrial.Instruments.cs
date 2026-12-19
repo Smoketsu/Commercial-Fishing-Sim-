@@ -11,6 +11,15 @@ namespace Minnow
         bool compact;
         ulong operatorId;
         int shownEpoch;
+        HelmReadout painted;
+        // Avoid re-uploading an identical screen at rest. A change to an alarm,
+        // a boundary or the remaining flood clock always bypasses this filter.
+        static bool Unchanged(HelmReadout p,HelmReadout r)=>
+            p.Degrees==r.Degrees && p.Motion==r.Motion &&
+            Mathf.RoundToInt(p.Knots*10)==Mathf.RoundToInt(r.Knots*10) &&
+            Mathf.Abs(p.NeedleKnots-r.NeedleKnots)<.02f && Mathf.Abs(p.Rpm-r.Rpm)<2 &&
+            p.Throttle==r.Throttle && p.Rudder==r.Rudder && p.Engine.Heat==r.Engine.Heat &&
+            p.Water.Total==r.Water.Total;
         bool ShowingHelm=>!menu && marine && display.Epoch==latest.Epoch && operatorId==latest.Pilot &&
             HelmReadout.Visible(Me,latest.Pilot,latest.Get(Me).Mode,ScreenState,
                 local!=null && local.IsSpawned && net.IsListening && !net.ShutdownInProgress);
@@ -37,8 +46,8 @@ namespace Minnow
                 view.panel.SetPropertyBlock(block);
             }
             var before=readings;
-            // Blend keeps latest velocity and discrete fields. Guard the berth boundary
-            // against the host position as well as the interpolated visual pose.
+            // Blend keeps latest velocity and discrete fields. Use the same unblended
+            // berth boundary as the M prompt when the visual pose lags near the lamps.
             readings.Sample(display.Hull,display.Throttle,display.Rudder,display.Panel,
                 display.Risk.Water,DockSkill,display.Epoch,Time.unscaledDeltaTime);
             readings.Inside=Harbor.Inside(latest.Hull);
@@ -51,6 +60,8 @@ namespace Minnow
                 before.Water.Critical!=readings.Water.Critical;
             if(!urgent && Time.unscaledTime<nextRefresh) return;
             nextRefresh=Time.unscaledTime+.04f;
+            if(!urgent && view.panel.enabled && Unchanged(painted,readings)) return;
+            painted=readings;
             operatorId=display.Pilot;
             shownEpoch=display.Epoch;
             artwork.Paint(readings);
