@@ -178,7 +178,7 @@ for(int preset=0;preset<3;preset++)
 
 if(args.Length==1)
 {
-    foreach(string key in new[]{"Plating","Hardware","Tread","Chart",Finishes.Fender})
+    foreach(string key in new[]{"Plating","Hardware","Tread","Chart",Finishes.Tub,Finishes.Fender})
     {
         var m=new Finishes.Maps(key);
         int dark=255,light=0,rough=255,polished=0;

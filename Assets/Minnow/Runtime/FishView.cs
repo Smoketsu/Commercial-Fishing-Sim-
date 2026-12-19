@@ -51,7 +51,7 @@ namespace Minnow
                 marker.SetPositionAndRotation(hull.TransformPoint(Deck.Pad(h.Slots).U()+Vector3.up*.045f),hull.rotation);
             crate.gameObject.SetActive(h.Count>0);
             if(h.Count==0) return;
-            Vector3 pos=new Vector3(-1.64f,.642f,-.35f);
+            Vector3 pos=IceStation.Tray.U();
             Quaternion rot=Quaternion.identity;
             if(h.Carrier!=0)
             {

@@ -83,7 +83,7 @@ namespace Minnow
             new Interaction(Fixture.Helm,Pilot,1.37f),
             new Interaction(Fixture.Ring,new V(Rack.X,0,Rack.Z),1.52f),
             new Interaction(Fixture.Hatch,Hatch,.88f),
-            new Interaction(Fixture.Ice,new V(-1.27f,0,-.35f),.86f)
+            new Interaction(Fixture.Ice,IceStation.UsePoint,.86f)
         };
         static Block[] Build()
         {
@@ -103,7 +103,7 @@ namespace Minnow
             result.Add(new Block("Windscreen",0,1.2f,4.5f,2.84f,2.4f,.12f));
             result.Add(new Block("Console",0,.53f,3.84f,2.5f,1.06f,1));
             result.Add(new Block("Roof",0,2.49f,2.7f,3,.18f,3.85f));
-            result.Add(new Block("Ice chest",-1.64f,.4f,-.35f,.85f,.8f,1.25f));
+            result.Add(new Block("Ice chest",IceStation.X,.4f,IceStation.Z,.85f,.8f,1.25f));
             return result.ToArray();
         }
         public static bool Supported(V p) => MathF.Abs(p.X)<=Width/2 && MathF.Abs(p.Z)<=Length/2;

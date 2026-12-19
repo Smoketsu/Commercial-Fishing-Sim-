@@ -35,7 +35,7 @@ namespace Minnow
             // Recess, then slide beneath the forward deck. The grate remains walkable.
             hatch.localPosition=Deck.Hatch.U()+Vector3.down*(.063f*Mathf.Clamp01(opening*6))
                 +Vector3.forward*(1.06f*Mathf.Clamp01((opening-.17f)/.83f));
-            iceLid.localRotation=Quaternion.Euler(0,0,lid*87);
+            iceLid.localRotation=Quaternion.Euler(0,0,lid*IceStation.OpenAngle);
             lever.localRotation=Quaternion.Euler(42*state.Throttle,0,0);
             wheel.localRotation=Quaternion.Euler(0,0,-state.Rudder*125);
         }

@@ -85,8 +85,8 @@ namespace Minnow.Editor
             v.contents=kit.Copy("TrayCap",v.crate);
             for(int i=0;i<4;i++)
             {
-                var fish=v.batch[i]=kit.Fish(v.crate,new Vector3((i-1.5f)*.123f,-.003f,.203f),out _,out _);
-                fish.localRotation=Quaternion.Euler(0,0,i%2==0 ? -90:90);
+                var fish=v.batch[i]=kit.Fish(v.crate,IceStation.Fish(i).U(),out _,out _);
+                fish.localRotation=Quaternion.Euler(0,0,-90);
             }
             kit.Finish();
             v.Hide();

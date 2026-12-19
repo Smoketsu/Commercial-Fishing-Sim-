@@ -9,11 +9,12 @@ namespace Minnow.Editor
     // Editor-only finish bake. The offline renderer reads these same pixels, normals and UVs.
     internal static class Finishes
     {
+        public const string Tub="Resin";
         public const string Shell="Skin", House="House", Decking="Tread", Paper="Chart", Print="Marks", Fender="Buoy";
         public static string Map(string key)
         {
             if(key==Shell || key==House) return "Plating";
-            if(key==Decking || key==Paper || key==Print || key==Fender) return key;
+            if(key==Tub || key==Decking || key==Paper || key==Print || key==Fender) return key;
             return key=="30617B" ? "" : "Hardware";
         }
         public static (int,int) Size(string map) => map switch {
@@ -24,6 +25,12 @@ namespace Minnow.Editor
         public static Vector2 UV(string key,V p,V face)
         {
             V n=V.Abs(face);
+            if(key==Tub)
+            {
+                float x=p.X-IceStation.X,z=p.Z-IceStation.Z;
+                if(n.Y>n.X && n.Y>n.Z) return new Vector2(.5f+x,.5f+z*.72f);
+                return new Vector2(.5f+(n.X>n.Z ? z:x)*.75f,p.Y);
+            }
             if(key=="Helm") return new Vector2(.5f+p.X/.8064f,.5f+(p.Y-1.25f)/.3456f);
             if(key==Shell)
             {
@@ -210,6 +217,25 @@ namespace Minnow.Editor
             return a;
         }
 
+        // Vertical UV is height in metres. Wear follows the mouldings and
+        // stays localized under the latch plates, lip and corner rails.
+        static Coat Resin(float u,float v)
+        {
+            float grain=Noise(382*u,431*v)-.5f, cloud=Field(u*11,v*13)-.5f;
+            float z=Abs(u-.5f)/.75f;
+            var a=new Coat(new V(15,106,107)+V.One*(grain*23+cloud*57),.015f,.32f,.14f*grain);
+            float exposed=Ramp(.43f,.76f,v+cloud*.12f);
+            a.Layer(.48f*exposed,new V(105,173,166),0,.23f);
+            float wear=Ramp(.41f,.59f,z)+Ramp(.03f,0,Abs(v-.506f));
+            float streak=Field(u*82,v*210+u*42);
+            a.Layer(wear*Ramp(.54f,.81f,streak+grain*.2f),new V(165,199,180),0,.53f,-.21f);
+            float salt=Ramp(.03f,.001f,Min(Abs(v-.553f),Abs(v-.121f))+grain*.018f);
+            a.Layer(salt*Ramp(.27f,.74f,streak),Salt,0,.17f,.19f);
+            float dirt=Ramp(.102f,.024f,Abs(z-.379f))*Ramp(.4f,.62f,v+cloud*.06f);
+            a.Layer(dirt*.75f,new V(30,49,42),.03f,.45f);
+            a.ao=1-.33f*dirt;
+            return a;
+        }
         static Coat Hardware(float u,float v)
         {
             float p=Field(u*6,v*6)-.5f,n=Field(u*58,v*58)-.5f;
@@ -249,7 +275,7 @@ namespace Minnow.Editor
                         Coat a=key switch {
                             "Plating"=>Plating(20*u,5*v-1.1f),
                             Decking=>Deck(6*u-3,12*v-6), Paper=>Chart(u,v),
-                            Fender=>RubberFloat(u,v), _=>Hardware(u,v)
+                            Fender=>RubberFloat(u,v), Tub=>Resin(u,v), _=>Hardware(u,v)
                         };
                         int pixel=i+j*Width;
                         relief[pixel]=a.h;

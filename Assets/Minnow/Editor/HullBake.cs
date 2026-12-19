@@ -10,7 +10,7 @@ namespace Minnow.Editor
     {
         // Increment when the procedural artwork changes. Cached PNGs keep subsequent
         // regenerations cheap. Importing as a normal map lets Unity choose platform packing.
-        const string Revision="03";
+        const string Revision="04";
         static string PathFor(string key,string channel)=>TrialBuilder.Dir+"/Wear-"+key+"-"+channel+".png";
         static Texture2D Load(string key,string channel)=>
             AssetDatabase.LoadAssetAtPath<Texture2D>(PathFor(key,channel));
@@ -96,8 +96,8 @@ namespace Minnow.Editor
                 material.SetFloat("_NormalScale",1);
                 material.SetFloat("_MetallicRemapMin",0);
                 material.SetFloat("_MetallicRemapMax",key=="Hardware" && !alloy ? .095f : 1);
-                material.SetFloat("_SmoothnessRemapMin",0);
-                material.SetFloat("_SmoothnessRemapMax",1);
+                material.SetFloat("_SmoothnessRemapMin",hex=="A7CBD0" || hex=="B9D7DF" ? .62f:0);
+                material.SetFloat("_SmoothnessRemapMax",hex=="14212A" ? .45f:1);
             }
             material.SetColor("_BaseColor",colour);
             HDMaterial.ValidateMaterial(material);
@@ -165,7 +165,7 @@ namespace Minnow.Editor
 
         internal static void Build(ShipView view)
         {
-            foreach(string map in new[]{"Plating",Finishes.Decking,Finishes.Paper,"Hardware",Finishes.Fender})
+            foreach(string map in new[]{"Plating",Finishes.Decking,Finishes.Paper,Finishes.Tub,"Hardware",Finishes.Fender})
                 Prepare(map);
             var finishes=new Dictionary<string,Material>();
             foreach(var part in new Loft().Parts)

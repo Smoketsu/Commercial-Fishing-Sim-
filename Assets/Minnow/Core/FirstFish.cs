@@ -130,7 +130,7 @@ namespace Minnow
                 if(Reach(feet,n) && (best<0 || V.DistanceSquared(feet,Deck.Casting(n))<V.DistanceSquared(feet,Deck.Casting(best)))) best=n;
             return best;
         }
-        public static bool AtIce(V p)=>V.DistanceSquared(p,new V(-1.23f,0,-.35f))<.9f*.9f && p.Z<.43f;
+        public static bool AtIce(V p)=>V.DistanceSquared(p,IceStation.DepositPoint)<.9f*.9f && p.Z<.43f;
         public static bool AtPad(V p,int pad)=>pad<6 && V.DistanceSquared(p,Deck.Pad(pad))<.74f*.74f;
         public static V Flat(V v)=>new V(v.X,0,v.Z);
         public static V School(int index,int clock)
