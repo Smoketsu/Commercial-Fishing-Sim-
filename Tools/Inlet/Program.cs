@@ -41,6 +41,12 @@ for(int j=0;j<76*24;j++)
     float time=t<13?0:t<30?t-13:t<38?t+9:t<43?t+10:t<54?t+23:t<60?t-49:1100+t;
     var f=new InletFrame{Shift=t,AtSea=t>=13,Buyer=true,Wind=1,Time=time,Seed=8,
         Preview=t>=54 && t<60?Crossing.Whale:Crossing.None,Hull=new Vector3(0,0,t<13?-96:t<30?-96+5.65f*(t-13):t<38?-6:t<60?42:-96)};
+    if(args.Length>1 && args[1]=="--village")
+    {
+        f.Time=t>=38?1150:0;
+        f.AtSea=false;f.Hull=Harbor.Berth;
+        f.Shift=t+3*13.4f-13;
+    }
     motion.Sample(f);
     for(int i=0;i<parts.Count;i++)
     {
