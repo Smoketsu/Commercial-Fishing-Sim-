@@ -70,7 +70,7 @@ namespace Minnow
         }
         void OnApplicationFocus(bool focused)
         {
-            if (!focused) EndGrip();
+            if (!focused) {EndGrip();CancelPass();}
         }
         void StartGrip(Sailor self,Sailor target)
         {
@@ -80,6 +80,11 @@ namespace Minnow
         }
         void TapUse(Sailor self)
         {
+            if(CanReceive(self) && IceAccess.AtRack(self,latest.Cargo))
+            {
+                SendHands(self.Gloves!=0 ? HandAction.Return:HandAction.Equip);
+                return;
+            }
             var station=Deck.Nearby(self.Pos,self.Mode,latest.Cargo);
             if (latest.Box.CanTake(self,latest.Cargo,latest.Line) && station==Fixture.None)
                 local.ToteRpc(ToteAction.Take,latest.Box.Revision);

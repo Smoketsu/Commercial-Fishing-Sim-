@@ -31,7 +31,7 @@ namespace Minnow
         void Fittings(Snapshot state,bool reset)
         {
             opening=reset ? 0 : Mathf.MoveTowards(opening,state.Hatch,Time.deltaTime*1.8f);
-            lid=reset ? 0 : Mathf.MoveTowards(lid,state.Ice,Time.deltaTime*2.2f);
+            lid=reset ? 0 : state.Fishing.Lid/(float)IceAccess.Travel;
             // Recess, then slide beneath the forward deck. The grate remains walkable.
             hatch.localPosition=Deck.Hatch.U()+Vector3.down*(.063f*Mathf.Clamp01(opening*6))
                 +Vector3.forward*(1.06f*Mathf.Clamp01((opening-.17f)/.83f));
@@ -41,6 +41,7 @@ namespace Minnow
         }
         public Light workLight;
         readonly Transform[] shoulders=new Transform[12];
+        readonly Transform[] gripCuffs=new Transform[12];
         readonly float[] reach=new float[6];
 
         void Awake()
@@ -49,6 +50,7 @@ namespace Minnow
             {
                 shoulders[2*i]=sailors[i].Find("Left shoulder");
                 shoulders[2*i+1]=sailors[i].Find("Right shoulder");
+                for(int j=2*i;j<2*i+2;j++) if(shoulders[j]) gripCuffs[j]=shoulders[j].Find("Handling cuff");
             }
         }
 
@@ -109,6 +111,7 @@ namespace Minnow
             for(int side=0;side<2;side++)
             {
                 var shoulder=shoulders[2*i+side];
+                if(gripCuffs[2*i+side]) gripCuffs[2*i+side].gameObject.SetActive(s.Gloves!=0);
                 if (shoulder)
                 {
                     shoulder.localScale=Vector3.one;

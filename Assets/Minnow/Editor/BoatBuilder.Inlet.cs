@@ -79,7 +79,7 @@ namespace Minnow.Editor
             v.left=kit.Copy("Left",v.hands);
             v.rightSleeve=kit.Copy("Sleeve",v.hands);
             v.leftSleeve=kit.Copy("Sleeve",v.hands);
-            v.marker=Box(t,"Next hold slot",Yellow,0,0,0,.59f,.009f,.59f);
+            PassingKit(v,t);
             v.crate=kit.Copy("Tray",t);
             v.ice=kit.Copy("Flakes",v.crate);
             v.contents=kit.Copy("TrayCap",v.crate);

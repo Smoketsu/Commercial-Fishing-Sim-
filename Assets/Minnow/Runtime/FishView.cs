@@ -32,7 +32,8 @@ namespace Minnow
                 epoch=world.Epoch;
             }
             Transform hull=view.hull;
-            hands.gameObject.SetActive(world.Fishing.Owned(self.Id)>=0);
+            DrawHands(world,self,view,eyes.transform);
+            Fittings(world,hull);
             var state=world.Fishing;
             var h=state.Hold;
             // Distant silhouette follows the camera area. Only the schools are world targets.
@@ -44,7 +45,7 @@ namespace Minnow
                 bool stored=i<h.Slots;
                 lids[i].gameObject.SetActive(stored);
                 if(stored)
-                    lids[i].SetPositionAndRotation(hull.TransformPoint(Deck.Pad(i).U()),hull.rotation);
+                    lids[i].SetPositionAndRotation(hull.TransformPoint(Deck.Pad(i).U()+Vector3.up*(i==seenSlots-1 ? .13f*Mathf.Clamp01(1-5*(Time.time-seatTime)):0)),hull.rotation);
             }
             marker.gameObject.SetActive(h.Carrier!=0 && h.Slots<6);
             if(marker.gameObject.activeSelf)
@@ -179,12 +180,14 @@ namespace Minnow
             var pose=new CatchPose(r,rail,time,r.Timer*Motor.Dt);
             var basis=view.hull;
             Vector3 centre=Vector3.zero;
+            Quaternion body=pose.Body.U();
             if(r.Phase==RodPhase.Held)
             {
                 if(r.Owner==me)
                 {
                     basis=eye;
-                    centre=new Vector3(0,-.155f,.516f);
+                    centre=new Vector3(0,-.155f,.516f)+CarryOffset(world,r.Owner)+FishGrip.Shift(r).U();
+                    SettleGrip(rail,r,basis,ref centre,ref body);
                     right.SetPositionAndRotation(eye.TransformPoint(centre+new Vector3(.098f,-.019f,0)),eye.rotation*Quaternion.Euler(0,84,0));
                     left.SetPositionAndRotation(eye.TransformPoint(centre+new Vector3(-.083f,-.015f,0)),eye.rotation);
                     Sleeve(rightSleeve,right,eye,1);
@@ -194,12 +197,23 @@ namespace Minnow
                 {
                     if(world.At(j).Id!=r.Owner) continue;
                     basis=view.sailors[j];
-                    centre=new Vector3(0,1.14f,.49f);
+                    centre=new Vector3(0,1.23f,.49f)+CarryOffset(world,r.Owner)+FishGrip.Shift(r).U();
+                    SettleGrip(rail,r,basis,ref centre,ref body);
                     view.ReachRod(j,basis.TransformPoint(centre-Vector3.right*.084f),basis.TransformPoint(centre+Vector3.right*.098f));
                     break;
                 }
             }
-            rig.fish.SetPositionAndRotation(basis.TransformPoint(centre+pose.Mouth.U()),basis.rotation*pose.Body.U());
+            if(r.Phase==RodPhase.Thrown)
+            {
+                receipts[rail]=new Receipt{Fish=r.Fish,Next=r.Revision+1,Epoch=epoch,
+                    Incoming=true,Centre=r.Point.U(),Body=body};
+                rig.fish.SetPositionAndRotation(pose.Mouth.U(),body);
+            }
+            else
+            {
+                Vector3 mouth=r.Phase==RodPhase.Held ? centre+body*(.19f*Vector3.forward):pose.Mouth.U();
+                rig.fish.SetPositionAndRotation(basis.TransformPoint(mouth),basis.rotation*body);
+            }
             rig.rear.localRotation=pose.Rear.U();
             rig.fork.localRotation=pose.Fin.U();
         }

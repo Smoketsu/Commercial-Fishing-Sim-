@@ -37,6 +37,7 @@ namespace Minnow
         {
             int i=Find(0);
             if (id==0 || i<0 || Find(id)>=0) return -1;
+            hand[i]=default;deckMotion[i]=V.Zero;
             Crew[i]=new Sailor{Id=id};
             Crew[i].Board(Deck.Spawn(i));
             return i;
@@ -56,6 +57,7 @@ namespace Minnow
             Release(id);
             var s=Crew[i];
             s.Patch=s.Repair=0;
+            s.Hands=default;
             if(s.Mode==Mode.Helm) s.Board(Deck.Pilot);
             if(s.Mode==Mode.Towed) s.Mode=Mode.Swim;
             Duties[i]?.BreakObservation();
@@ -145,8 +147,8 @@ namespace Minnow
                 return;
             }
             int rail=Fishing.Owned(s.Id);
-            if (action==ActionKey.OpenIce && rail>=0 && Fishing.At(rail).Phase==RodPhase.Held &&
-                s.Mode==Mode.Deck && Fishery.AtIce(s.Pos)) {IceOpen=true;return;}
+            if ((action==ActionKey.OpenIce || action==ActionKey.CloseIce) && rail>=0 && Fishing.At(rail).Phase==RodPhase.Held &&
+                s.Mode==Mode.Deck && Fishery.AtIce(s.Pos,Cargo)) {IceOpen=action==ActionKey.OpenIce;return;}
             if (Fishing.Busy(s.Id) || s.Partner!=0 || Box.Owner==s.Id) return;
             if (action==ActionKey.Drop)
             {
@@ -217,8 +219,11 @@ namespace Minnow
                     Rudder+=.12f*(input.X-Rudder);
                 }
                 bool carrying=Box.Owner==s.Id;
+                bool onDeck=s.Mode==Mode.Deck;
                 V before=s.Pos;
+                priorFeet[i]=before;
                 Motor.Step(ref s,input,old,f,sea,Cargo,carrying || Fishing.Hold.Carrier==s.Id);
+                deckMotion[i]=onDeck && s.Mode==Mode.Deck ? (s.Pos-before)/Motor.Dt:V.Zero;
                 if (carrying)
                 {
                     if (s.Mode==Mode.Deck)
@@ -235,7 +240,8 @@ namespace Minnow
             int steady=Pilot!=0 && Harbor.Speed(f)<=5 && MathF.Abs(Rudder)>.05f ? Rank(Find(Pilot),Talent.SteadyTurn):0;
             Box.Step(old,f,sea,Cargo,steady);
             StepRing(f,sea,pull);
-            StepFishing(inputs,f,sea);
+            UpdateHands(inputs,f);
+            StepFishing(inputs,old,f,sea);
             StepDanger(inputs,f,pull);
             StepWork(inputs,f);
         }

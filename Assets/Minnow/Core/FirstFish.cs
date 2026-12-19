@@ -4,7 +4,7 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     public enum FishAction : byte { Take, Bait, Cast, Strike, Lift, Rack, Accept, Ice, Seal, Carry, Stow, Return, Cut, GrabFish, DropFish, Deposit }
-    public enum RodPhase : byte { Ready, Waiting, Dip, Fighting, Alongside, Missed, Broken, EmptyWater, Swing, Loose, Held, Escaped }
+    public enum RodPhase : byte { Ready, Waiting, Dip, Fighting, Alongside, Missed, Broken, EmptyWater, Swing, Loose, Held, Escaped, Thrown }
     public enum Pack : byte { Filling, Iced, Closed }
 
     // One identity per hook. Changing hands never constructs another fish or restarts its fight.
@@ -43,7 +43,7 @@ namespace Minnow
         public RodPhase Phase;
         public bool Surge=>Phase==RodPhase.Fighting && new FishMove(this).Running;
         public bool Warning=>Phase==RodPhase.Fighting && new FishMove(this).Warning;
-        public bool Handling=>Phase==RodPhase.Swing || Phase==RodPhase.Loose || Phase==RodPhase.Held;
+        public bool Handling=>Phase==RodPhase.Swing || Phase==RodPhase.Loose || Phase==RodPhase.Held || Phase==RodPhase.Thrown;
         public bool Fishing=>Phase==RodPhase.Waiting || Phase==RodPhase.Dip || (Fish!=0 && !Handling);
         public void Clear(RodPhase message=RodPhase.Ready)
         {
@@ -115,6 +115,7 @@ namespace Minnow
         public CatchHold Hold;
         public Shoal Port,Starboard,Outer;
         public int TripSeed;
+        public ulong Impacts;
         public Rod At(int n)=>n switch {0=>A,1=>B,2=>C,3=>D,4=>E,5=>F,_=>default};
         public int Owned(ulong id)
         {
@@ -130,7 +131,7 @@ namespace Minnow
                 if(Reach(feet,n) && (best<0 || V.DistanceSquared(feet,Deck.Casting(n))<V.DistanceSquared(feet,Deck.Casting(best)))) best=n;
             return best;
         }
-        public static bool AtIce(V p)=>V.DistanceSquared(p,IceStation.DepositPoint)<.9f*.9f && p.Z<.43f;
+        public static bool AtIce(V p,int cargo=0)=>IceAccess.Reach(p,cargo);
         public static bool AtPad(V p,int pad)=>pad<6 && V.DistanceSquared(p,Deck.Pad(pad))<.74f*.74f;
         public static V Flat(V v)=>new V(v.X,0,v.Z);
         public static V School(int index,int clock)

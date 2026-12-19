@@ -59,6 +59,16 @@ namespace Minnow
             Draw();
             Assert.That(fish.hands.gameObject.activeSelf,Is.True);
             Assert.That(Vector3.Distance(fish.right.position,gear.fish.position),Is.LessThan(.15f));
+            sample.Fishing.A=new Rod{Phase=RodPhase.Thrown,Fish=20,Point=new System.Numerics.Vector3(6,3,-5)};
+            sample.A.Hands=HandPose.Ready;
+            sample.A.Gloves=1;
+            Draw();
+            Assert.That(fish.openPalms[0].gameObject.activeSelf && fish.cuffs[1].gameObject.activeSelf,Is.True);
+            Assert.That(fish.right.gameObject.activeSelf,Is.False);
+            centre=gear.fish.TransformPoint(Vector3.back*.19f);
+            Assert.That(Vector3.Distance(centre,sample.Fishing.A.Point.U()),Is.LessThan(.001f));
+            sample.A.Hands=HandPose.Idle;
+            sample.A.Gloves=0;
             sample.Fishing.A=default;
             sample.Fishing.Hold.Count=1;
             sample.Ice=1;
@@ -218,7 +228,7 @@ namespace Minnow
             Assert.That(v.hull.GetComponentsInChildren<Collider>(true),Is.Empty,
                 "The presentation hull must not push crew or affect buoyancy.");
             Assert.That(trial.vessel.GetComponents<BoxCollider>().Length,Is.EqualTo(1+Deck.Blocks.Length));
-            Assert.That((int)trial.net.NetworkConfig.ProtocolVersion,Is.EqualTo(15));
+            Assert.That((int)trial.net.NetworkConfig.ProtocolVersion,Is.EqualTo(16));
             trial.HostTrial();
             yield return new WaitForSecondsRealtime(4);
             Assert.That(trial.net.IsHost,Is.True);

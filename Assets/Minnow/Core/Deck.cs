@@ -103,7 +103,7 @@ namespace Minnow
             result.Add(new Block("Windscreen",0,1.2f,4.5f,2.84f,2.4f,.12f));
             result.Add(new Block("Console",0,.53f,3.84f,2.5f,1.06f,1));
             result.Add(new Block("Roof",0,2.49f,2.7f,3,.18f,3.85f));
-            result.Add(new Block("Ice chest",IceStation.X,.4f,IceStation.Z,.85f,.8f,1.25f));
+            result.Add(IceAccess.Body);
             return result.ToArray();
         }
         public static bool Supported(V p) => MathF.Abs(p.X)<=Width/2 && MathF.Abs(p.Z)<=Length/2;
@@ -126,7 +126,7 @@ namespace Minnow
             {
                 bool inside=station.Kind==Fixture.Helm || station.Kind==Fixture.Lamp || station.Kind==Fixture.Chart;
                 if (inside && (feet.Z<1.17f || MathF.Abs(feet.X)>1.29f)) continue;
-                if (station.InRange(feet)) return station.Kind;
+                if (station.Kind==Fixture.Ice ? IceAccess.Reach(feet,cargo):station.InRange(feet)) return station.Kind;
             }
             if (MathF.Abs(feet.Z+2.5f)<1.02f && MathF.Abs(feet.X-Cargo(cargo).X)<1.7f)
                 return Fixture.Ballast;

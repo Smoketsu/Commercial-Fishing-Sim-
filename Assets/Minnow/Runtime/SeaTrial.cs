@@ -36,7 +36,7 @@ namespace Minnow
             Application.runInBackground=true;
             PrepareDial();
             Time.fixedDeltaTime=Motor.Dt;
-            net.NetworkConfig.ProtocolVersion=15;
+            net.NetworkConfig.ProtocolVersion=16;
             net.NetworkConfig.ConnectionApproval=true;
             net.ConnectionApprovalCallback=Approve;
             net.OnClientDisconnectCallback+=Disconnected;
@@ -54,6 +54,7 @@ namespace Minnow
             ClearPresence();DisposeSpray();
             foreach(var clip in footsteps) if(clip) Destroy(clip);
             StopDangerAudio();
+            foreach(var clip in hits) if(clip) Destroy(clip);
             if(rainMesh) Destroy(rainMesh);
             if(click) Destroy(click);
             if(biteRatchet) Destroy(biteRatchet);
@@ -88,7 +89,7 @@ namespace Minnow
             if(oceanMode!=0)SetOceanMode(0);
             ocean.ReleaseClock();
             returnClock=default;skipReturn=false;
-            local=null; latest=older=display=default; predicted=default;
+            local=null; CancelPass(); latest=older=display=default; predicted=default;
             activeGesture=0;pendingPerson=0;eyeHeight=1.63f;
             sim.SetPranks(allowPranks);
             sim.Reset(); Array.Clear(sim.Crew,0,6); Array.Clear(history,0,128);
@@ -236,6 +237,7 @@ namespace Minnow
                 (latest.DayClock>1500 && snap.DayClock<=1500))) Chime();
             if(latest.RecoveryClock.Active && !snap.RecoveryClock.Active && snap.DayClock==-1) Chime();
             DangerSounds(snap);
+            ImpactSound(snap);
             older=latest; latest=snap; received=Time.unscaledTime;
             if (net.IsServer) {ObservePresence(snap);return;}
             ocean.Set(snap.Sea,snap.Gain,snap.Weather);
