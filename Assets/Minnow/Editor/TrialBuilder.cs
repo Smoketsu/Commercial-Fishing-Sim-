@@ -42,6 +42,7 @@ namespace Minnow.Editor
             trial.view=BoatBuilder.Build(boat);
             BoatBuilder.BuildRecovery(trial);
             trial.harbor=BoatBuilder.BuildHarbor();
+            trial.inlet=InletBuilder.Build();
 
             var prefab=new GameObject("CrewPeer");
             prefab.AddComponent<NetworkObject>();

@@ -38,7 +38,7 @@ namespace Minnow
         public Rig[] rods=new Rig[6];
         public Transform[] schools=new Transform[3];
         public Transform[] lids=new Transform[6],batch=new Transform[4];
-        public Transform coast,crate,marker,contents,ice;
+        public Transform crate,marker,contents,ice;
         public Transform hands,right,left,rightSleeve,leftSleeve;
         int epoch;
         public void Hide()=>gameObject.SetActive(false);
@@ -56,8 +56,6 @@ namespace Minnow
             Fittings(world,hull);
             var state=world.Fishing;
             var h=state.Hold;
-            // Distant silhouette follows the camera area. Only the schools are world targets.
-            coast.position=new Vector3(hull.position.x,0,hull.position.z);
             DrawSchools(state,ocean,eyes.transform.position);
             for(int i=0;i<6;i++)
             {

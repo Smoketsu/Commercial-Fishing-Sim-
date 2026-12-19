@@ -1,0 +1,54 @@
+using System.Collections;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace Minnow
+{
+    public sealed class InletSmoke
+    {
+        [UnityTest]
+        public IEnumerator FixedShoreAndPracticeReturn()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            var inlet=trial.inlet;
+            Assert.That(inlet!=null,Is.True,"Regenerate Sea Trial");
+            Assert.That(Object.FindObjectsByType<InletView>(FindObjectsSortMode.None).Length,Is.EqualTo(1));
+            Assert.That(inlet.GetComponentsInChildren<Collider>(true).Length,Is.EqualTo(InletShore.Land.Length-1));
+            var tower=inlet.parts[0].pivot;
+            Assert.That(tower.position,Is.EqualTo(Inlet.Light.U()));
+            trial.HostTrial();
+            yield return new WaitForSeconds(2);
+            trial.vessel.body.linearVelocity=Vector3.forward*3;
+            yield return new WaitForSeconds(1);
+            Assert.That(tower.position,Is.EqualTo(Inlet.Light.U()));
+            Assert.That(inlet.ActivePieces,Is.Positive);
+            inlet.scenery=false;
+            yield return null;yield return null;
+            Assert.That(inlet.Queries,Is.Zero);
+            Assert.That(tower.gameObject.activeInHierarchy,Is.False);
+            Assert.That(trial.view.fish.schools[0].gameObject.activeInHierarchy,Is.True);
+            Assert.That(inlet.GetComponentsInChildren<Collider>().Length,Is.EqualTo(InletShore.Land.Length-1));
+            inlet.scenery=true;inlet.lowDetail=true;
+            yield return new WaitForSeconds(.1f);
+            Assert.That(tower.gameObject.activeInHierarchy,Is.True);
+            Assert.That(trial.ReturnDrill(ReturnKind.Wipe),Is.True);
+            yield return new WaitForSeconds(.2f);
+            foreach(var p in inlet.parts)
+                if(p.kind==InletMotion.Buyer || p.kind==InletMotion.Back)
+                    Assert.That(p.pivot.gameObject.activeInHierarchy,Is.False);
+            trial.SkipRecovery();
+            yield return new WaitForSeconds(.4f);
+            Assert.That(trial.Latest.RecoveryClock.Active,Is.False);
+            Assert.That(tower.position,Is.EqualTo(Inlet.Light.U()));
+        }
+        [UnityTearDown]
+        public IEnumerator Stop()
+        {
+            if(SeaTrial.Active && SeaTrial.Active.net.IsListening)SeaTrial.Active.net.Shutdown();
+            yield return null;yield return null;
+        }
+    }
+}

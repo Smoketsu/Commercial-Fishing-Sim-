@@ -15,6 +15,7 @@ namespace Minnow
         public Ocean ocean;
         public ShipView view;
         public Camera eyes;
+        public InletView inlet;
 
         readonly Watch sim=new Watch();
         readonly InputWindow[] streams=new InputWindow[6];
@@ -186,6 +187,7 @@ namespace Minnow
                     company.Observe(pose,sim.DockRank);
                     if(lines!=company.Book.Lines) publish=true;
                 }
+                sim.BuyerQuay=company!=null;
                 sim.Tick(commands,previous,pose,ocean);
                 previous=pose;
                 SetFront();
@@ -228,6 +230,7 @@ namespace Minnow
         {
             Frame next=predictionHull.Advance(Motor.Dt);
             Motor.Step(ref predicted,cmd,predictionHull,next,ocean,latest.Cargo,latest.Box.Owner==predicted.Id || latest.Fishing.Hold.Carrier==predicted.Id);
+            if(predicted.Mode==Mode.Swim) predicted.Pos=InletShore.Swimmer(predicted.Pos,next,latest.DayClock>0);
             predictionHull=next;
         }
         public void Accept(Snapshot snap)
@@ -275,6 +278,7 @@ namespace Minnow
                 ocean.ReleaseClock();
             }
             BuoyView();
+            if(inlet) inlet.Show(latest,board,local!=null,ScreenState,ocean,eyes,Time.unscaledTime-received,Radiocall);
             if(local!=null && latest.RecoveryClock.Active)
             {
                 fightCamera=default;
@@ -295,6 +299,9 @@ namespace Minnow
                 eyes.fieldOfView=fov;
                 eyes.transform.position=new Vector3(8,5,-12);
                 eyes.transform.LookAt(new Vector3(0,1.4f,0));
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if(inlet)inlet.IdleCamera(eyes);
+#endif
                 return;
             }
             float interval=Mathf.Max(1,latest.Tick-older.Tick)*Motor.Dt;
