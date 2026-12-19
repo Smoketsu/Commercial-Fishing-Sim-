@@ -16,12 +16,16 @@ namespace Minnow
     {
         public HullSettings tuning;
         public Rigidbody body;
+        public OceanSettings seaSettings;
+        public bool StockDrive {get;set;}
+        public float PropWet {get;private set;}=1;
         public Frame Pose => new Frame(body.position.N(),body.rotation.N(),body.linearVelocity.N(),
             body.angularVelocity.N(),body.worldCenterOfMass.N());
         public float Support {get;private set;}
         public void ResetAtSea(bool host)
         {
             if (!body.isKinematic) {body.linearVelocity=Vector3.zero;body.angularVelocity=Vector3.zero;}
+            PropWet=1;
             body.isKinematic=!host;
             body.position=new Vector3(0,.8f,0);body.rotation=Quaternion.identity;
             body.maxAngularVelocity=1.65f;
@@ -90,7 +94,8 @@ namespace Minnow
             for(int i=0;i<Hydro.Points;i++)
             {
                 V p=f.World(Hydro.Sample(i));
-                float lift=Hydro.Lift(sea.Height(p)-p.Y,f.At(p).Y,tuning.dryKg,tuning.draft,tuning.damping);
+                float surface=sea is Ocean adapter?adapter.Probe(i,p):sea.Height(p);
+                float lift=Hydro.Lift(surface-p.Y,f.At(p).Y,tuning.dryKg,tuning.draft,tuning.damping);
                 body.AddForceAtPosition(Vector3.up*lift,p.U());
                 Support+=lift;
             }
@@ -99,7 +104,17 @@ namespace Minnow
             float surge=Vector3.Dot(body.linearVelocity,forward);
             float sway=Vector3.Dot(body.linearVelocity,right);
             float wet=Mathf.Clamp01(Support/(body.mass*6));
-            float thrust=watch.Throttle*tuning.thrustNewtons*wet*(water.Slow ? .55f:1f);
+            float drive=1;
+            if(seaSettings && !StockDrive)
+            {
+                V prop=f.World(new V(0,-seaSettings.propDepth,-seaSettings.transom));
+                float surface=sea.Height(prop);
+                // A missed query is not evidence of ventilation.
+                if(!(sea is Ocean o) || o.LastValid)
+                    PropWet=Mathf.MoveTowards(PropWet,Mathf.Clamp01((surface-prop.Y)/.32f),Motor.Dt*5);
+                drive=Hydro.DriveFactor(watch.Throttle,surge,watch.Readings.Red!=0?0:seaSettings.launchBoost)*(.35f+.65f*PropWet);
+            }
+            float thrust=watch.Throttle*tuning.thrustNewtons*wet*drive*(water.Slow ? .55f:1f);
             // Twice the drag speed gives half the original equilibrium speed at redline.
             if(watch.Readings.Red!=0) body.AddForce(forward*((Hydro.Drag(2*surge)-Hydro.Drag(surge))*body.mass));
             body.AddForce(forward*(thrust+Hydro.Drag(surge)*body.mass)

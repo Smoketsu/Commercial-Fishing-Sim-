@@ -16,12 +16,13 @@ static class RescueLinkBench
         return new Frame(p,Quaternion.CreateFromYawPitchRoll(0,.07f*MathF.Sin(t),.12f*MathF.Sin(2*t)),
             new V(0,.22f*MathF.Cos(t),2),new V(.07f*MathF.Cos(t),0,.24f*MathF.Cos(2*t)),p);
     }
-    public static void Run(int size)
+    public static void Run(int size,bool swell=false)
     {
         var rng=new Random(904+size);
         int now=0,lost=0,sent=0,worst=0;
         var w=new Watch();
-        var sea=new Sea();
+        var waves=new OceanBench.Waves{Amplitude=.4f,Course=.43f};
+        ISea sea=swell?waves:new Sea();
         var keys=new Command[6];
         var windows=new InputWindow[6];
         var pending=new PriorityQueue<Action,int>();
@@ -80,6 +81,7 @@ static class RescueLinkBench
                     }
                     if(w.Crew[slot].Mode==Mode.Towed){attached=true;keys[0].Keys=Buttons.Reel;}
                     for(int i=1;i<size;i++) keys[i]=windows[i].Take();
+                    waves.Time=now*.001f;
                     w.Tick(keys,Pose(now/20),Pose(now/20+1),sea);
                     Observe(0,now,w.Crew[slot]);
                     if(now%40==0)
@@ -145,6 +147,6 @@ static class RescueLinkBench
                 Check(entries[i]==1 && boards[i]==1,$"Observer {i} saw {entries[i]} entries, {boards[i]} returns");
             worst=Math.Max(worst,now-start);
         }
-        Console.WriteLine($"PASS  {size} crew, 20 linked moving rescues, {lost}/{sent} losses, worst cycle {worst} ms, {size*20} unique entry/return pairs");
+        Console.WriteLine($"PASS  {size} crew, 20 linked moving rescues (swell={swell}), {lost}/{sent} losses, worst cycle {worst} ms, {size*20} unique entry/return pairs");
     }
 }

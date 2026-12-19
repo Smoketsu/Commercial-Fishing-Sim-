@@ -154,6 +154,19 @@ namespace Minnow
             eyeHeight=Mathf.MoveTowards(eyeHeight,target,Time.deltaTime*4.2f);
             eyes.transform.SetPositionAndRotation(s.World(f).U()+up*eyeHeight,tilt*Quaternion.Euler(pitch,yaw,0));
         }
+        int oceanMode;
+        static readonly string[] oceanNames={"Tuned","Stock","Water only","Wake only","No displacement"};
+        void SetOceanMode(int mode)
+        {
+            oceanMode=mode;
+            vessel.StockDrive=mode==1;
+            if(ocean.Stock!=vessel.StockDrive)ocean.Compare(vessel.StockDrive);
+            var fx=ocean.contact;
+            if(!fx)return;
+            fx.Clear();
+            fx.enabled=mode!=2 && mode!=1;
+            fx.wake=true;fx.spray=mode!=3;fx.displace=mode!=4;
+        }
         void Preset(int index)=>ocean.Set(index,1,index);
         static float Slider(string label,float n,float min,float max)
         {
@@ -227,12 +240,15 @@ namespace Minnow
             if (stats)
             {
                 ulong rtt=net.IsServer ? 0 : transport.GetCurrentRtt(NetworkManager.ServerClientId);
-                GUI.Box(new Rect(16,latest.Risk.Enabled!=0 ? 255:board==null ? 73:151,395,154),
+                GUI.Box(new Rect(16,latest.Risk.Enabled!=0 ? 255:board==null ? 73:151,421,174),
                     $"{(net.IsHost ? "HOST" : "GUEST")}    {fps:F0} fps    RTT {rtt} ms    Tick {latest.Tick}\n"+
                     $"Ack {self.Ack} / {sequence}     Correction {correction:F3} m    Max {peak:F2}\n"+
                     $"Pitch {Mathf.DeltaAngle(0,angles.x):F1}°    Lift {latest.Support/1000:F1} kN    Sea {latest.Sea+1}\n"+
                     $"Local {h.Local(self.World(h)).U():F2}    Ring {latest.Line.State}\n"+
                     $"Water queries {ocean.Samples}    Fallbacks {ocean.Misses}\n"+
+                    $"Display {ocean.DisplaySamples}   Misses {ocean.DisplayMisses}   Spikes {ocean.Spikes}\n"+
+                    (ocean.Unavailable?"WATER UNAVAILABLE   /   Invalid run\n":
+                    $"Wake {ocean.contact?.Stations}   Drops {ocean.contact?.Drops}   Decals {ocean.contact?.ActiveDecals}\n")+
                     $"Tote {latest.Box.Mode}    Owner {latest.Box.Owner}    Revision {latest.Box.Revision}\n"+
                     $"Spray and prints {effectCount}    Entries {WaterEntries}");
             }
@@ -280,7 +296,13 @@ namespace Minnow
                     sim.SetPranks(allowPranks);
                     PlayerPrefs.SetInt("minnow.pranks",allowPranks ? 1 : 0);
                 }
-                GUILayout.Space(8);GUILayout.Label("HOST     /     Ocean and vessel");
+                GUILayout.Space(8);
+                if(net.ConnectedClientsIds.Count==1 && ocean.contact)
+                {
+                    if(GUILayout.Button("Ocean comparison   /   "+oceanNames[oceanMode]+"   >"))
+                        SetOceanMode((oceanMode+1)%oceanNames.Length);
+                }
+                else GUILayout.Label("HOST     /     Ocean and vessel");
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button("1   Calm")) Preset(0);
                 if (GUILayout.Button("2   Swell")) Preset(1);
