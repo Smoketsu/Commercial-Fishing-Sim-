@@ -47,6 +47,10 @@ namespace Minnow.Editor
             boat.body.isKinematic=true;
             boat.transform.position=new Vector3(0,.8f,0);
             trial.view=BoatBuilder.Build(boat);
+            var glass=trial.view.hull.gameObject.AddComponent<WindshieldView>();
+            glass.wetPane=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Minnow/Runtime/WetPane.shader");
+            if(!glass.wetPane)throw new InvalidOperationException("Missing WetPane.shader");
+            trial.ocean.contact.windshield=glass;
             BoatBuilder.BuildRecovery(trial);
             trial.harbor=BoatBuilder.BuildHarbor();
             trial.inlet=InletBuilder.Build();

@@ -11,6 +11,7 @@ namespace Minnow
     public sealed class HullContact : MonoBehaviour,ISea
     {
         public Shader overlay,deformer;
+        public WindshieldView windshield;
         public bool wake=true,spray=true,displace=true;
         public int Stations=>field.Stations;
         public int Drops=>field.Drops+field.Flecks;
@@ -78,6 +79,7 @@ namespace Minnow
             if(!showing)return;
             showing=false;
             field.Clear();mesh.Clear();
+            if(windshield)windshield.Show(field.Glass);
             Trim(0);
             wash.Stop();lap.Stop();hiss.Stop();impact.Stop();
         }
@@ -97,6 +99,7 @@ namespace Minnow
             float angle=s.crossWind*Mathf.Deg2Rad;
             field.Wind=new V(Mathf.Cos(angle),0,Mathf.Sin(angle));
             field.Step(frame,this,clock,epoch,lever,ocean.Severity*.5f);
+            if(windshield)windshield.Show(field.Glass);
             points.Clear();uv.Clear();indices.Clear();
             int used=0;
             var hd=GraphicsSettings.currentRenderPipeline as HDRenderPipelineAsset;

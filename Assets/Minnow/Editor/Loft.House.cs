@@ -60,14 +60,12 @@ namespace Minnow.Editor
                 Box(Blue,1.421f*s,.924f,2.64f,.012f,.066f,3.42f);
                 Box(Plate,1.425f*s,.687f,1.53f,.017f,.42f,.84f);
                 for(int j=0;j<7;j++) Box(Dark,1.44f*s,.56f+.045f*j,1.53f,.03f,.021f,.7f);
-                // Roof catwalk rail, side lights and forward windshield wipers.
+                // Roof catwalk rail and side lights.
                 for(int j=0;j<=4;j++)
                     Pipe(Alloy,P(1.39f*s,2.52f,1.01f+j*.84f),P(1.39f*s,2.93f,1.01f+j*.84f),.023f);
                 Pipe(Alloy,P(1.39f*s,2.93f,1.01f),P(1.39f*s,2.93f,4.37f),.027f);
                 Box(Dark,1.45f*s,2.68f,3.51f,.23f,.22f,.46f);
                 Pipe(s<0 ? Red : Teal,P(1.557f*s,2.59f,3.57f),P(1.557f*s,2.764f,3.57f),.083f);
-                Pipe(Rubber,P(.5f*s,1.03f,4.43f),P(.95f*s,1.68f,4.635f),.017f,6);
-                Pipe(Rubber,P(.95f*s,1.29f,4.51f),P(.95f*s,2.04f,4.73f),.021f,6);
             }
             Pipe(Alloy,P(-1.39f,2.93f,4.37f),P(1.39f,2.93f,4.37f),.027f);
             Box(Finishes.House,0,.535f,4.32f,2.84f,1.07f,.114f);
@@ -86,6 +84,38 @@ namespace Minnow.Editor
             Box(Dark,-.81f,1.12f,1,.178f,.25f,.084f);
             Box(Gold,-.81f,1.14f,1.053f,.103f,.104f,.04f);
             Mark("DECK",White,P(-.81f,1.036f,1.045f),-X,Y,.005f);
+            Wipers();
+        }
+
+        void Wipers()
+        {
+            V up=WetGlass.Up,n=WetGlass.Normal;
+            V Pivot(int i)=>WetGlass.Centre(i/2)+up*WetGlass.Mount+X*(i%2*.031f-.028f)+n*.074f;
+            for(int i=0;i<6;i++)
+            {
+                V p=Pivot(i);
+                Pipe(Steel,p-n*.1f,p,.022f);
+                Pipe(Alloy,p,p+n*.015f,.011f);
+            }
+            Start(WetGlass.Rail);
+            for(int i=0;i<3;i++)
+            {
+                V c=WetGlass.Centre(i)+n*.014f-X*WetGlass.Travel+up*WetGlass.BladeY(-WetGlass.Travel);
+                Beam(Rubber,c,X*.009f,up*WetGlass.HalfBlade,n*.009f);
+                Beam(Dark,c+.016f*n,X*.007f,up*.369f,n*.008f);
+                foreach(int sign in Sides)
+                    Pipe(Steel,c+n*.054f,c+n*.023f+up*(.267f*sign),.006f,8);
+                Beam(Dark,c+.060f*n,X*.032f,up*.014f,n*.012f);
+            }
+            for(int i=0;i<6;i++)
+            {
+                V p=Pivot(i);
+                Start(WetGlass.Link(i),p);
+                V pin=p+up*(WetGlass.BladeY(-WetGlass.Travel)-WetGlass.Mount)-X*WetGlass.Travel;
+                Pipe(Rubber,p,pin,i%2==0?.010f:.006f,8);
+
+                Pipe(Alloy,pin-n*.013f,pin+n*.016f,.011f,8);
+            }
         }
 
         void Bridge()
