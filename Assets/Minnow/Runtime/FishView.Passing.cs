@@ -107,7 +107,7 @@ namespace Minnow
                 clasps[i].SetPositionAndRotation(hull.TransformPoint(new Vector3(IceStation.X+.46f,.66f,IceStation.Z+(i==0 ? -.379f:.379f))),
                     hull.rotation*Quaternion.Euler(0,0,angle));
             var h=world.Fishing.Hold;
-            if(h.Slots!=seenSlots) {seenSlots=h.Slots;seatTime=Time.time;}
+            if(h.Slots!=seenSlots) {seatTime=h.Slots==seenSlots+1 ? Time.time:-1;seenSlots=h.Slots;} // only a single new box seats; a load or reset shows lids in place
             seal=Mathf.MoveTowards(seal,h.Stage==Pack.Closed ? 1:0,Time.deltaTime*5);
             contents.localPosition=Vector3.up*(.09f*(1-seal));
             contents.localRotation=Quaternion.Euler(0,0,(1-seal)*-11);
