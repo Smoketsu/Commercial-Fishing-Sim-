@@ -15,6 +15,10 @@ namespace Minnow
         public V Point { get; private set; }
         public float Age { get; private set; }
         public float Turns=>rotation;
+        public bool BiteStarted { get; private set; }
+        public bool OwnerMark { get; private set; }
+        public float Drag { get; private set; }
+        float height;
         public float Slack { get; private set; }
         public Q Swim { get; private set; }
         public Disturbance Splash { get; private set; }
@@ -23,17 +27,23 @@ namespace Minnow
         public float Depth { get; private set; }
         public float Wake=>previous.Phase==RodPhase.Fighting ?
             1-RodMotion.Ramp((MathF.Abs(Depth)-.03f)/.31f):0;
-        public RodMotion Sample(Rod rod,int rail,int clock,float delta,bool local,bool reel)
+        public RodMotion Sample(Rod rod,int rail,int clock,float delta,bool local,bool reel,float pitch=0)
         {
             bool restart=!seen || clock<lastClock || clock-lastClock>12;
             bool changed=restart || rod.Phase!=previous.Phase || rod.Fish!=previous.Fish;
+            // One edge per observed take. A later grip, repeated sample or join
+            // can still see the submerged float, but cannot fire the ratchet again.
+            bool dip=rod.Phase==RodPhase.Dip && !restart && previous.Phase==RodPhase.Waiting;
+            BiteStarted=dip && local;
+            if(changed) OwnerMark=BiteStarted;
+            if(!local || previous.Owner!=rod.Owner) OwnerMark=false;
             if(restart) rotation=0;
             // Fill gaps between snapshots at render rate. Stop after two ticks during a stall.
             float sample=clock*Motor.Dt;
             float now=visualTime=changed ? sample:Math.Clamp(visualTime+delta,sample,sample+2*Motor.Dt);
             if(changed)
             {
-                phaseTime=now-(restart ? 1:0);
+                phaseTime=now-(restart || (rod.Phase==RodPhase.Dip && !dip) ? 1:0);
                 crankSpeed=0;
             }
             // Winding is distinct from inward motion. A fish may approach the boat
@@ -45,9 +55,13 @@ namespace Minnow
             Point=changed || !rod.Fishing ? rod.Point:
                 V.Lerp(Point,rod.Point,1-MathF.Exp(-27*delta));
             float priorAge=Age;
-            Age=rod.Phase==RodPhase.Alongside || rod.Phase==RodPhase.Broken ?
+            Age=rod.Phase==RodPhase.Dip || rod.Phase==RodPhase.Alongside || rod.Phase==RodPhase.Broken ?
                 now-phaseTime:RodMotion.Age(rod,rail)+(now-sample);
             float mix=changed ? 1:1-MathF.Exp(-18*delta);
+            height+=(FishFight.Height(pitch)-height)*mix;
+            if(changed || rod.Phase!=RodPhase.Fighting) Drag=0;
+            else if(clock>lastClock)
+                Drag=Math.Clamp((rod.Payout-previous.Payout)/((clock-lastClock)*Motor.Dt),0,2.5f);
             Slack+=(rod.Slack-Slack)*mix;
             pull+=(rod.Pull-pull)*mix;
             Depth+=(rod.Depth-Depth)*mix;
@@ -66,18 +80,18 @@ namespace Minnow
             bool cast=rod.Phase==RodPhase.Waiting && Age>=RodMotion.Impact &&
                 (changed ? Age<RodMotion.Impact+.08f:priorAge<RodMotion.Impact);
             if(restart || !rod.Fishing || (changed && rod.Phase==RodPhase.Waiting)) strength=0;
-            if(cast || entry || (changed && rod.Phase==RodPhase.Dip && Age<.09f) ||
-                (changed && rod.Phase==RodPhase.Fighting && Age<.09f))
+            if(cast || entry || dip ||
+                (!restart && changed && rod.Phase==RodPhase.Fighting && Age<.09f && strength==0))
             {
                 impact=rod.Point+V.UnitY*rod.Depth;
                 impactTime=cast ? now-(Age-RodMotion.Impact):now;
-                strength=cast ? .7f:entry ? (rod.Surge ? 1.24f:1):.5f;
+                strength=dip ? 1.35f:cast ? .7f:entry ? (rod.Surge ? 1.24f:1):.5f;
             }
             Splash=new Disturbance(impact,now-impactTime,strength);
             previous=rod;
             lastClock=clock;
             seen=true;
-            return new RodMotion(rod.Phase,Age,now,rod.Tension,rotation,rod.Surge,pull,Slack);
+            return new RodMotion(rod.Phase,Age,now,rod.Tension,rotation,rod.Surge,pull,Slack,height,rod.Warning);
         }
     }
 }
