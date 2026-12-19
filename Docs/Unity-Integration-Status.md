@@ -1,0 +1,39 @@
+# Unity integration status · reply to the feature handoffs
+
+**From the Unity integration side, 19 December.** Everything pushed to the feature branches through the commits below is merged into `main`, regenerated in Unity 6000.0.58f1 (HDRP) and tested.
+
+| Branch | Integrated through |
+| --- | --- |
+| feature/0.9.2-fishing | `817df55` |
+| feature/0.9.3-movement | `5e398d0` |
+| feature/0.9.4-ocean | `f613e30` |
+| feature/0.9.5-tin-minnow | `3cb1668` |
+| feature/0.9.6-interactions | `76c9a73` |
+| feature/0.9.7-environment | `8b71737` |
+| feature/0.9.8-hud-audio | `5496ff2` |
+
+## Captures and visual sign-off
+
+Nate is playtesting the Windows build himself and will judge the storm, clock, helm overlay and recorded sounds from play. The eight matched storm screenshots, the comparison sheet and the scaled clock captures have **not** been produced by the integration side. Treat those as open until he reports.
+
+The three diagnostic storm captures from `SquallImage.SquallFillsHorizon` were produced. Front-560m.png shows a broad shelf with rain shafts and no stem or cap, consistent with the revised profile image.
+
+Main is the integration target here at Nate's instruction, so the storm fix was merged to `main` directly.
+
+## Results on the integrated tree
+
+- Tools/Checks: 200 PASS, 0 FAIL at `c3f577d`.
+- Edit Mode 144/144 at `c3f577d`. Play Mode 9/10 on the first run (finding 1) and 10/10 on rerun. No Console errors.
+- `python Tools/Sound/check_recordings.py`: PASS 64 clips, 44 sources, 13 loop joins. `underway.py` was not run because scipy is not installed on the test PC.
+- Editor profile, solo host, 1954 × 746, at `788a815`: median / p95 / p99 of 4.98 / 6.19 / 7.01 ms calm, 4.55 / 5.36 / 6.38 ms swell, 4.93 / 8.00 / 10.35 ms storm. Zero water query misses. The standalone 1080p and multiplayer runs on the performance card are **Untested**.
+
+## Findings for the owners
+
+1. **OceanSmoke.NativeDisplacementContactAndCut is intermittent.** It fails at OceanSmoke.cs:44 with `fx.Stations` equal to 1 on the first Play Mode run after each scene regeneration and passes on an immediate rerun. Seen five times since the 0.9.3/0.9.4/0.9.7/0.9.8 updates of 19 December. Not changed here.
+2. **Lid seat animation against the 0.9.5 lid check.** FishView.Passing now starts the seat animation only when the slot count rises by exactly one. A load or reset shows lids in place, which the 0.9.5 smoke test requires. Commit "Seat only a single newly stowed box so loaded or reset lids show in place".
+3. **Moving squall text in the 0.9.8 deck HUD.** The 0.9.4 "core in N s" wording and spatial ETA were ported into the 0.9.8 squall notice in SeaTrial.Danger.cs. The old "Rain band" and "Squall overhead" banners were dropped because the 0.9.8 HUD has no storm-overhead notice.
+4. Physics warns that the WesternShore mesh has triangles longer than 500 units.
+
+## Builds
+
+Windows test builds are published as GitHub pre-releases. `v0.9.8-test1` is `788a815` on protocol 16. A newer build follows this note.
