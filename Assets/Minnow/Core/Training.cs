@@ -61,7 +61,18 @@ namespace Minnow
         public int Ticks {get;private set;}
         public int Contributions {get;private set;}
         Contribution counted;
-        int active;
+        int active,quiet;
+        // Host-side observations only. No activity is a prompt to ask the
+        // player about downtime, since voice and planning are not measured.
+        public int GhostTicks {get;private set;}
+        public int EngineTicks {get;private set;}
+        public int LongestQuiet {get;private set;}
+        internal void BreakObservation()=>quiet=0;
+        internal void Observe(bool ghost,bool engine)
+        {
+            if(ghost) GhostTicks++;
+            if(engine) EngineTicks++;
+        }
         public void Credit(Contribution type)
         {
             if((counted&type)==0 && Contributions<2) {Contributions++;counted|=type;}
@@ -70,7 +81,8 @@ namespace Minnow
         public void Step(bool working)
         {
             if(working) active=150;
-            if(active>0){active--;Ticks++;}
+            if(active>0){active--;Ticks++;quiet=0;}
+            else LongestQuiet=Math.Max(LongestQuiet,++quiet);
         }
         public int Earned=>Reward(Ticks,Contributions);
         public static int Reward(int ticks,int count)
@@ -83,6 +95,8 @@ namespace Minnow
     public sealed partial class Payday
     {
         readonly Duty[] duties=new Duty[18];
+        public Duty LastDuty(int seat)=>Book.Stage==TripStage.Settlement &&
+            seat>=0 && seat<duties.Length ? duties[seat]:null;
         public Duty WorkFor(ulong actor)
         {
             int i=Book.Seat(actor);

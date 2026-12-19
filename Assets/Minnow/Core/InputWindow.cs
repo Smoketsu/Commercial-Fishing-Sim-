@@ -9,7 +9,9 @@ namespace Minnow
         Command last;
         public void Push(Command c)
         {
-            if (!c.Valid || c.Seq<=used || (long)c.Seq>highest+128L) return;
+            // The client keeps numbering moves while packets are lost. Allow one
+            // additional sequence per silent host step, never extra simulation steps.
+            if (!c.Valid || c.Seq<=used || (long)c.Seq>highest+128L+silent) return;
             highest=Math.Max(highest,c.Seq);
             buffer[c.Seq%64]=c;
         }

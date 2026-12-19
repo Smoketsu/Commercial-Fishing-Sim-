@@ -340,6 +340,71 @@ namespace Minnow
             Assert.That(trial.Practice(false),Is.False);
         }
 
+        // Seed a throwaway unsigned flood receipt with the current host profile.
+        // Exercise the real scene, NGO host lifecycle and host-side order handler.
+        [UnityTest]
+        public IEnumerator RestoreUnsignedFloodAndBuyCoat()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            string slot="qa"+System.Guid.NewGuid().ToString("N").Substring(0,14);
+            string path=System.IO.Path.Combine(Application.persistentDataPath,"Payday","company-"+slot+".bin");
+            foreach(string suffix in new[]{"",".lock",".new"})
+                Assert.That(System.IO.File.Exists(path+suffix),Is.False,"QA slot already exists");
+            try
+            {
+                trial.HostCompany(slot);
+                yield return new WaitForSecondsRealtime(2);
+                Assert.That(trial.net.IsHost,Is.True);
+                Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Pier));
+                var key=System.Text.Encoding.ASCII.GetString(trial.net.NetworkConfig.ConnectionData,0,32);
+                trial.net.Shutdown();
+                yield return new WaitForSecondsRealtime(1);
+                var p=new Payday(new Company(),b=>PortCodec.Save(path,b),84);
+                Assert.That(p.Join(System.Guid.ParseExact(key,"N"),"Tester",1),Is.Zero);
+                Assert.That(p.Join(System.Guid.NewGuid(),"Offline guest",2),Is.EqualTo(1));
+                Assert.That(p.Choose(1,p.Book.Revision,true,1),Is.True);
+                Assert.That(p.Depart(2,p.Book.Revision) && p.Tick(default,Loss.Flood),Is.True);
+
+                trial.HostCompany(slot);
+                yield return new WaitForSecondsRealtime(2);
+                Assert.That(trial.net.IsHost,Is.True);
+                Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Settlement));
+                Assert.That(trial.Latest.RecoveryClock.Active,Is.False);
+                Assert.That(trial.harbor.gameObject.activeInHierarchy,Is.True);
+                Assert.That(trial.Latest.BookRevision,Is.EqualTo(trial.Ledger.Revision));
+                trial.PortRequest(1,new PortOrder{Action=PortAction.Captain,Revision=trial.Ledger.Revision,Seat=0});
+                yield return new WaitForSecondsRealtime(.3f);
+                Assert.That(trial.Ledger.Captain,Is.Zero);
+                var pay=new PortOrder{Action=PortAction.Payroll,Revision=trial.Ledger.Revision,A=75,B=0};
+                trial.PortRequest(1,pay);
+                trial.PortRequest(1,pay);
+                yield return new WaitForSecondsRealtime(.3f);
+                Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Paid));
+                Assert.That(trial.Ledger.Members[0].Wallet,Is.EqualTo(75));
+                trial.PortRequest(1,new PortOrder{Action=PortAction.Buy,Revision=trial.Ledger.Revision,Seat=2});
+                yield return new WaitForSecondsRealtime(.3f);
+                trial.net.Shutdown();
+                yield return new WaitForSecondsRealtime(1);
+                trial.HostCompany(slot);
+                yield return new WaitForSecondsRealtime(2);
+                Assert.That(trial.net.IsHost,Is.True);
+                var book=trial.Ledger;
+                Assert.That(book.Stage,Is.EqualTo(TripStage.Paid));
+                Assert.That(book.Last.Disaster,Is.EqualTo(Loss.Flood));
+                Assert.That(book.Last.Signer,Is.Zero);
+                Assert.That(book.Days.Count,Is.EqualTo(1));
+                Assert.That(book.Cash,Is.EqualTo(125));
+                Assert.That(book.Members[0].Wallet,Is.Zero);
+                Assert.That(book.Members[0].Training.Has(Gear.Coat),Is.True);
+                Assert.That(trial.Latest.BookRevision,Is.EqualTo(book.Revision));
+            }
+            finally
+            {
+                foreach(string suffix in new[]{"",".lock",".new"}) System.IO.File.Delete(path+suffix);
+            }
+        }
+
         [UnityTearDown]
         public IEnumerator Stop()
         {

@@ -91,13 +91,15 @@ namespace Minnow
         readonly float[] buffer=new float[Speech.Samples*10];
         int cursor,count,last;
         bool playing;
-        public bool Push(int sequence,byte[] data)
+        public bool Push(int sequence,byte[] data,bool restart=false)
         {
             if(data==null || data.Length!=Speech.Samples) return false;
             lock(buffer)
             {
                 if(sequence<=last) return false;
-                int gap=last==0 ? 0:Math.Min(2,sequence-last-1);
+                // A late frame from the other route must not erase queued audio.
+                if(restart) {count=0;playing=false;}
+                int gap=last==0 || restart ? 0:Math.Min(2,sequence-last-1);
                 if(count+(gap+1)*Speech.Samples>buffer.Length) {count=0;playing=false;}
                 if(count>0)
                     for(int j=0;j<gap*Speech.Samples;j++) buffer[(cursor+count++)%buffer.Length]=0;
@@ -105,10 +107,6 @@ namespace Minnow
                 last=sequence;
                 return true;
             }
-        }
-        public void Flush()
-        {
-            lock(buffer) {count=0;playing=false;}
         }
         public void Read(float[] output)
         {

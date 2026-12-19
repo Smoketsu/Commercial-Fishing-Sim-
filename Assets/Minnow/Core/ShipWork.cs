@@ -37,6 +37,20 @@ namespace Minnow
             markedBy=null;markUntil=0;
             Readings=default;heat=0;cleanTicks=soundTicks=0;cleaner=sounder=0;
         }
+        void ReleaseWork(int slot)
+        {
+            // A replacement can arrive before the next simulation step.
+            if(Readings.Navigator==slot+1)
+            {
+                Readings.Navigator=Readings.Contact=Readings.Confidence=0;
+                sounder=0;soundTicks=0;
+            }
+            if(Readings.Engineer==slot+1)
+            {
+                Readings.Engineer=Readings.Clear=Readings.Forecast=0;
+                cleaner=0;cleanTicks=0;
+            }
+        }
         void Assist(Signal signal)
         {
             for(int k=0;k<Crew.Length;k++)
@@ -61,14 +75,24 @@ namespace Minnow
                 if(free && c.Panel==2 && Readings.Buoy==0 && MathF.Abs(s.Pos.X)>1.3f &&
                     Fishery.Flat(f.World(s.Pos)-Instruments.FloatPoint).Length()<=Instruments.Reach(Rank(i,Talent.BuoyHook)))
                     Readings.Buoy=1;
-                bool monitor=chart || (panel && (heat>0 || Risk.Water.Total>0)) ||
+            }
+            // Resolve both claims before awarding time. A higher slot can
+            // retain control even if a lower slot also holds N.
+            for(int i=0;i<Crew.Length;i++)
+            {
+                var s=Crew[i];
+                if(s.Id==0 || Duties[i]==null) continue;
+                var c=input[i];
+                bool monitor=i==nav || (i==eng && (heat>0 || Risk.Water.Total>0)) ||
                     (s.Mode==Mode.Helm && c.Panel==1 && Harbor.Speed(f)>.5f);
                 bool gear=Fishing.Owned(s.Id)>=0 && (c.Has(Buttons.Reel) || c.Has(Buttons.Ease));
                 bool moving=s.Mode==Mode.Helm ? MathF.Abs(c.X)+MathF.Abs(c.Z)>.1f :
                     s.Mode==Mode.Deck && s.Velocity.LengthSquared()>.04f;
                 bool work=s.Mode==Mode.Ghost ? s.Mark!=Signal.None : (moving || monitor || gear ||
                     s.Repair>0 || (c.Has(Buttons.Reel) && Risk.Hauling!=0));
-                if(!Harbor.Inside(f)) Duties[i]?.Step(work);
+                Duties[i].Observe(s.Mode==Mode.Ghost,i==eng);
+                if(!Harbor.Inside(f)) Duties[i].Step(work);
+                else Duties[i].BreakObservation();
             }
             Scan(nav,f);
             Engine(eng,eng>=0 && input[eng].Panel==2);

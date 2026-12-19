@@ -153,6 +153,21 @@ namespace Minnow
                 {
                     // Settlement is durable before any shot starts, including on retry.
                     returnClock=ReturnClock.Begin(ReturnClock.Cause(company.Book.Last),sim.Risk.Water);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                    var book=company.Book;
+                    var receipt=book.Last;
+                    Debug.Log($"[Minnow QA] day={receipt.Day} crew={receipt.Crew.Length} ticks={receipt.Ticks} "+
+                        $"firstFishTick={sim.Fishing.Hold.FirstLanding} loss={receipt.Disaster} late={receipt.Late} "+
+                        $"gross={receipt.Gross} owed={book.Owed} generation={book.Generation}");
+                    foreach(int seat in receipt.Crew)
+                    {
+                        var duty=company.LastDuty(seat);
+                        if(duty==null) continue;
+                        Debug.Log($"[Minnow QA] seat={seat+1} job={duty.Skills.Focus} workSec={duty.Ticks/50} "+
+                            $"engineSec={duty.EngineTicks/50} ghostSec={duty.GhostTicks/50} "+
+                            $"quietMaxSec={duty.LongestQuiet/50} reviewIdle={duty.LongestQuiet>=6000}");
+                    }
+#endif
                     sim.Reset();
                 }
                 ReturnWeather();
