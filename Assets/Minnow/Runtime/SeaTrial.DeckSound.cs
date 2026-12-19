@@ -62,6 +62,7 @@ namespace Minnow
             quay.clip=library["Winch"];
             tone[4]=quay.gameObject.AddComponent<AudioLowPassFilter>();
             for(int i=0;i<details.Length;i++)details[i]=Emitter("Deck event",view.hull,V.Zero);
+            PrepareRainAudio();
             PrepareDangerAudio();
         }
         void Caption(string text,float seconds=1.65f)
@@ -227,9 +228,10 @@ namespace Minnow
             else if(throttle>-.01f)lastGear=0;
             float cross=ocean.settings?ocean.settings.crossWind*Mathf.Deg2Rad:0;
             var wind=new V(Mathf.Cos(cross),0,Mathf.Sin(cross))*(2+weather*10)-Fishery.Flat(f.Velocity);
-            float breezeSpeed=Mathf.Clamp01(wind.Length()/17);
+            relativeAir=Mathf.Clamp01(wind.Length()/17);
             breeze.panStereo=.32f*Vector3.Dot(eyes.transform.right,-wind.U().normalized);
-            Mix(breeze,Level(Bus.Sea)*mix.Outside*mix.RadioGain*(.055f+.27f*breezeSpeed),.76f+.36f*breezeSpeed);
+            Mix(breeze,Level(Bus.Sea)*mix.Outside*mix.RadioGain*(.055f+.27f*relativeAir),.76f+.36f*relativeAir);
+            SweepAudio(dt);
             if(ocean.contact)
             {
                 ocean.contact.ListenerLevel=Level(Bus.Sea)*mix.Outside*mix.RadioGain;

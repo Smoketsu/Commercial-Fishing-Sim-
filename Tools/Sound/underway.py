@@ -15,11 +15,11 @@ for path in sorted(root.glob('*.wav')):
     assert hz == rate and pcm.ndim == 1 and pcm.dtype == np.int16
     x = bank[path.stem] = pcm.astype(np.float32)/32768
     assert np.abs(x).max() < .87 and abs(float(x.mean())) < .002
-    if path.stem in ('Block','Exhaust','Water','Air','Spray','Bilge'):
+    if path.stem in ('Block','Exhaust','Water','Air','Spray','Bilge','Rigging','RoofRain','PaneRain'):
         seam = abs(x[0]-x[-1])
         print(f'{path.stem:10} boundary {seam:.4f}   p99.99 step {np.quantile(np.abs(np.diff(x)),.9999):.4f}')
         assert seam < .14
-assert len(bank) == 20 and all(k in bank for k in ('Bow0','Bow1'))
+assert len(bank) == 25 and all(k in bank for k in ('Bow0','Bow1','BladeOut','BladeBack','Rigging','RoofRain','PaneRain'))
 assert len(bank['Block'])==len(bank['Exhaust'])==6*rate
 rng = np.random.default_rng(908)
 length = rate*180

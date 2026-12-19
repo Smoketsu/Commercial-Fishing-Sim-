@@ -6,6 +6,46 @@ namespace Minnow
     {
         AudioSource gale,motor,strain;
         AudioClip tugHorn;
+        AudioSource rigging,roofRain,paneRain,blade;
+        AudioLowPassFilter windFilter;
+        Transform wiperRail;
+        BladeMotion wiperMotion;
+        float relativeAir;
+
+        void PrepareRainAudio()
+        {
+            AudioSource Surface(string label,float x,float y,float z,float blend)
+            {
+                var a=Emitter(label,view.hull,new System.Numerics.Vector3(x,y,z),32);
+                a.clip=library[label];a.loop=true;a.spatialBlend=blend;
+                return a;
+            }
+            rigging=Surface("Rigging",0,4,2,0);
+            windFilter=rigging.gameObject.AddComponent<AudioLowPassFilter>();
+            roofRain=Surface("RoofRain",-.63f,2.38f,2.52f,.68f);
+            paneRain=Surface("PaneRain",.49f,1.64f,4.5f,.85f);
+            blade=Emitter("Wet sweep",view.hull,new System.Numerics.Vector3(0,1.55f,4.5f));
+            blade.spatialBlend=.88f;
+            // Optional on older generated hulls. Resolve the existing rail once.
+            wiperRail=view.hull.Find("Wiper blades");
+        }
+
+        void SweepAudio(float dt)
+        {
+            if(!wiperRail || !wiperRail.gameObject.activeInHierarchy || dt>.12f)
+            {
+                if(blade.isPlaying)blade.Stop();
+                wiperMotion=default;
+                return;
+            }
+            float x=wiperRail.localPosition.x;
+            int stroke=wiperMotion.Observe(x,dt);
+            blade.transform.localPosition=new Vector3(x-.334f,1.55f,4.5f);
+            blade.volume=Level(Bus.Machinery)*mix.BladeGain;
+            if(stroke==0 || blade.volume<=.001f)return;
+            blade.clip=library[stroke>0?"BladeOut":"BladeBack"];
+            blade.Play();
+        }
         // Separate sources let the flood, pump and wind change independently.
         AudioSource Loop(string label,int voice)
         {
@@ -27,6 +67,10 @@ namespace Minnow
         }
         void StopWeather()
         {
+            if(rigging)
+            {
+                rigging.Stop();roofRain.Stop();paneRain.Stop();blade.Stop();wiperMotion=default;
+            }
             if(!gale) return;
             gale.Stop();motor.Stop();strain.Stop();warning.Stop();
         }
@@ -34,6 +78,13 @@ namespace Minnow
         {
             var wet=r.Water;
             var load=Mathf.Clamp01(wet.Points/100);
+            float sea=Level(Bus.Sea);
+            float air=relativeAir;
+            rigging.panStereo=1.55f*breeze.panStereo;
+            windFilter.cutoffFrequency=DeckDisplay.EaseCutoff(18000,980,mix.Room,mix.Under);
+            Mix(rigging,sea*mix.WindHowl(severity,air),.91f+.16f*air);
+            Mix(roofRain,sea*mix.Roof(severity));
+            Mix(paneRain,sea*mix.Pane(severity,ocean.contact?ocean.contact.Overwash:0));
             Mix(gale,severity*.52f*Level(Bus.Sea)*mix.Outside*mix.RadioGain,.78f+severity*.25f);
             Mix(strain,Mathf.Clamp01((load-.3f)*1.28f)*Level(Bus.Machinery)*mix.RadioGain,1.1f-.28f*load);
         }

@@ -14,6 +14,17 @@
 | `e6dcf3e4258b` | Stable digits, long callsigns and sailing audition |
 | `2d94c821edd3` | Integrate the latest helm face and over-bow effects from main |
 
+## Heavy weather revision · integration after b9a23cd
+
+Take the assets and the matching runtime together. Regenerate Sea Trial after integration with the 0.9.4 automatic windshield. The audio branch alone supports older hulls. Those have no moving blades and intentionally produce no wiper sound. Keep the animated **Wiper blades** rail as a direct child of the displayed hull, retain WindshieldView and pass the local weather severity to StormSound before shelter suppresses visible rain. Do not install a second wiper timer. Neither the storm track nor ocean physics changes here.
+
+- Rigging uses shifting resonances, relative wind pan and speed, quadratic storm gain and a 980 Hz cabin cutoff. RoofRain excites damped metal panels. PaneRain has shorter, brighter impacts and gains up to 68% during Overwash. All three use Sea and weather and the existing single radio envelope.
+- BladeOut and BladeBack use one moving Machinery source. The first movement after parking and the return from the far end each start a wet half-stroke. Motion comes from the rail's 0–0.668 m local X excursion. Three linked blades make one combined sound. Ordinary rain alone cannot switch them on. Keep SweepAudio after HullContact.Show. StopWeather also clears the four new sources and direction history.
+- All five new mono 24 kHz PCM clips use original synthesis in Tools/Sound/bake.py. The full 25 WAVs total 3,329,228 bytes. No extra package, recording, RPC, listener, input or user setting. The dry 180 s fixture passed all nine loop boundaries, 90 hull slaps, −8.70 dBFS peak and 0.07 dB mono loss.
+- Tools/Checks Release passed 130 cases before and 131 after, including SquallAudio at 15, 30, 50, 60 and 144 fps. Existing results were unchanged except benchmark timing. Deck math took 45.01 ms over 100,000 iterations with zero measured bytes, previously 44.55 ms. This excludes Unity DSP and rendering.
+- Offline stereo audition combined heavy-sea telemetry and blade motion from 0.9.4 beab151 with the new 0.9.8 gain logic, original PCM and synthetic radio speech through SpeechQueue. At 12.00–12.70 s the call measured 4.1 dB above background on deck and 5.5 dB inside. Deck and wheelhouse MP3s measured −20 and −21 LUFS, both −7.4 dBTP. The comparison plays seconds 8–18 twice, deck then wheelhouse, with the original 0.9.4 windshield and exterior renders. Spatial playback is approximated. No speech is shipped.
+- Pending Unity check in addition to DeckSmoke below. Start a squall, face into a breaking crest and cross the doorway twice. Verify rain remains audible inside when the visible streaks are hidden. Listen for blade reversal and park, then compare Machinery muted with Sea and weather muted. Check four extra sources at most and no extra children after recovery. Verify a human radio call over a wash, including at six crew. Test a reset and a late join mid-sweep. Inspect the Unity Audio Profiler for stealing, clipping and CPU cost.
+
 ## Diesel and hull revision following the first audio review
 
 This follow-up starts at `bf25e47`. The first pass had 18 clips and 129 cases. This revision has **20 clips and 130 cases**. Install both the updated WAVs and runtime together. No new inspector bindings, protocol, save or simulation changes. Preserve the ocean branch's existing Slap, ImpactSide and Overwash signals.

@@ -49,6 +49,31 @@ namespace Minnow
             to+(from-to)*MathF.Exp(-dt/time);
     }
 
+    // Listen to the displayed 0.9.4 linkage. Its lateral travel is 0..0.668 m.
+    // A single direction edge starts a stroke. Never infer motion from rain.
+    public struct BladeMotion
+    {
+        bool primed;
+        int direction;
+        float last;
+        public int Observe(float x,float dt)
+        {
+            float dx=x-last;
+            last=x;
+            if(!primed || dt>.12f || MathF.Abs(dx)>.2f)
+            {
+                primed=true;direction=0;
+                return 0;
+            }
+            if(MathF.Abs(dx)<.0001f)return 0;
+            int sign=dx>0?1:-1;
+            if(direction==sign)return 0;
+            direction=sign;
+            // Ignore mid-stroke joins and resets to the parked position.
+            return (sign>0?x<.06f:x>.608f)?sign:0;
+        }
+    }
+
     public struct DeckMix
     {
         public float Drive,Room,Under,Duck;
@@ -59,6 +84,10 @@ namespace Minnow
         public float HullCutoff=>DeckDisplay.EaseCutoff(18000,1250,Room,Under);
         public float BlockGain=>.28f+.15f*Drive+.135f*Room;
         public float ExhaustGain(float load)=>(.046f+.32f*load)*(1-.29f*Room);
+        public float WindHowl(float storm,float air)=>storm*storm*(.32f+.16f*air)*Outside*RadioGain;
+        public float Roof(float storm)=>storm*(.095f+.195f*Room)*(1-Under)*RadioGain;
+        public float Pane(float storm,float wash)=>storm*(.075f+.122f*Room)*(1+.68f*Math.Clamp(wash,0,1))*(1-Under)*RadioGain;
+        public float BladeGain=>(.045f+.307f*Room)*(1-Under)*RadioGain;
         public float Pitch=>(.76f+.86f*Drive);
         public void Step(float dt,float lever,bool red,float enclosure,bool submerged,bool talking)
         {
