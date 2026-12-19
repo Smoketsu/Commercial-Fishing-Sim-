@@ -51,6 +51,7 @@ namespace Minnow.Editor
             BoatBuilder.BuildRecovery(trial);
             trial.harbor=BoatBuilder.BuildHarbor();
             trial.inlet=InletBuilder.Build();
+            BindGulls(trial.inlet);
 
             var prefab=new GameObject("CrewPeer");
             prefab.AddComponent<NetworkObject>();
@@ -73,6 +74,30 @@ namespace Minnow.Editor
             AssetDatabase.SaveAssets();
             Debug.Log("Sea Trial ready. Press Play and select Host company or Host practice.");
         }
+        static void BindGulls(InletView inlet)
+        {
+            var go=new GameObject("Resident gull calls");
+            go.transform.SetParent(inlet.transform,false);
+            var g=inlet.gulls=go.AddComponent<InletGulls>();
+            g.birds=new Transform[GullCalls.Birds];
+            foreach(var p in inlet.parts)
+                if(p.kind==InletMotion.Bird && p.id>=0 && p.id<g.birds.Length)g.birds[p.id]=p.pivot;
+            if(g.birds.Any(t=>!t))throw new InvalidOperationException("Missing Gull Inlet bird pivot");
+            var names=Enum.GetNames(typeof(GullCalls.Take));
+            g.calls=new AudioClip[names.Length];
+            for(int i=0;i<names.Length;i++)
+            {
+                string path="Assets/Minnow/Audio/Gulls/Gull"+names[i]+".wav";
+                var clip=g.calls[i]=AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+                if(!clip || clip.channels!=1 || clip.frequency!=24000)
+                    throw new InvalidOperationException("Missing or invalid gull recording "+path);
+            }
+            var a=g.voice=go.AddComponent<AudioSource>();
+            a.playOnAwake=false;a.loop=false;a.spatialBlend=1;a.dopplerLevel=0;
+            a.minDistance=5;a.maxDistance=GullCalls.Range;
+            a.rolloffMode=AudioRolloffMode.Linear;a.priority=205;
+        }
+
         static void EnableWater(HDRenderPipelineAsset hd)
         {
             var settings=hd.currentPlatformRenderPipelineSettings;

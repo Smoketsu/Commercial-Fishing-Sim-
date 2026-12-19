@@ -20,6 +20,21 @@ namespace Minnow
                 Assert.That(c.channels,Is.EqualTo(1),c.name);
                 Assert.That(c.frequency,Is.EqualTo(24000),c.name);
             }
+            var gulls=trial.inlet.gulls;
+            Assert.That(gulls.calls.Length,Is.EqualTo(8));
+            foreach(GullCalls.Take take in System.Enum.GetValues(typeof(GullCalls.Take)))
+            {
+                var call=gulls.calls[(int)take];
+                Assert.That(call.name,Is.EqualTo("Gull"+take));
+                Assert.That(call.channels,Is.EqualTo(1));
+                Assert.That(call.frequency,Is.EqualTo(24000));
+            }
+            Assert.That(gulls.birds.Length,Is.EqualTo(7));
+            foreach(var part in trial.inlet.parts)
+                if(part.kind==InletMotion.Bird && part.id<7)
+                    Assert.That(gulls.birds[part.id],Is.SameAs(part.pivot));
+            Assert.That(gulls.voice.loop || gulls.voice.playOnAwake,Is.False);
+            Assert.That(gulls.voice.spatialBlend,Is.EqualTo(1f));
             trial.HostTrial();
             yield return new WaitForSeconds(4);
             Assert.That(trial.Latest.Tick,Is.Positive);
@@ -59,6 +74,7 @@ namespace Minnow
             yield return new WaitForSeconds(.3f);
             Assert.That(diesel.isPlaying || pump.isPlaying || side.isPlaying || exhaust.isPlaying || air.isPlaying,Is.False);
             Assert.That(wind.isPlaying || roof.isPlaying || pane.isPlaying || blade.isPlaying,Is.False);
+            Assert.That(gulls.voice.isPlaying,Is.False);
             trial.SkipRecovery();
             yield return new WaitForSeconds(.5f);
             Assert.That(trial.Latest.RecoveryClock.Active,Is.False);

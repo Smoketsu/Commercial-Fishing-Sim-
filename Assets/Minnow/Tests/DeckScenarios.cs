@@ -152,6 +152,29 @@ namespace Minnow
                     b.Observe(.005f,.2f)==0,"Reset or gap");
             }
         }
+        static void ResidentGulls()
+        {
+            var g=new GullCalls();
+            Check(!g.Start(0,128,false) && !g.Start(10,128,false),"Cormorant called");
+            Check(!g.Start(11,4,false) && g.Start(14,4,false) && g.Bird==2,"Single active gull");
+            Check(!g.Start(80,127,true),"Overlapping voices");
+            g.Silence();
+            Check(g.Bird==-1 && !g.Start(81,127,false),"Stale call on re-entry");
+            int used=0,heard=0,lastBird=-1,lastClip=-1;
+            float last=81;
+            for(int tick=0;tick<12600;tick++)
+            {
+                float now=81+tick*.1f;
+                if(!g.Start(now,255,false))continue;
+                Check(g.Bird>=0 && g.Bird<7 && g.Bird!=lastBird,"Wrong pivot or repeated bird");
+                Check(lastClip!=(int)g.Clip && now-last>=1.19f,"Repeated clip or call burst");
+                if(g.Clip==GullCalls.Take.Reply)Check(lastBird>=0 && now-last<3.3f,"Late answer");
+                last=now;lastBird=g.Bird;lastClip=(int)g.Clip;
+                used|=1<<lastClip;heard++;
+            }
+            Check(used==255 && heard>90 && heard<210,"Take coverage or cadence");
+            Check(!g.Start(1500,0,false) && !g.Start(1600,3,false),"Replayed offshore call");
+        }
         static void DeckLifecycle()
         {
             Check(!DeckDisplay.Continuous(0,1,1,1) && !DeckDisplay.Continuous(9,9,1,1) &&

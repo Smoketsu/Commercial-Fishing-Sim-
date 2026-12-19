@@ -64,6 +64,7 @@ namespace Minnow
         readonly bool[] sounding=new bool[4];
         public enum Cue { Shutter, Breath, Blow, Halyard }
         public float ListenerGain=1;
+        public InletGulls gulls;
         public event System.Action<Cue,Vector3> OnCue;
 
         public void PrepareSound()
@@ -120,6 +121,7 @@ namespace Minnow
             Queries=0;
             if(!scenery)
             {
+                if(gulls)gulls.Silence();
                 if(wasOn || parts[0].pivot.gameObject.activeSelf)
                 {
                     foreach(var part in parts)if(part.parent<0)part.pivot.gameObject.SetActive(false);
@@ -212,6 +214,7 @@ namespace Minnow
                 t.localScale=p.Scale.U();
             }
             bool quiet=cut || reviewing || !connected || f.Return || radio || snap.Risk.Alert || snap.Risk.Water.Alarm || f.Storm;
+            if(gulls)gulls.Present(now,eye,ListenerGain,quiet || !underway || age>.32f || snap.RecoveryClock.Active);
             var a=motion.Surface;
             Sound(0,f.Buyer && Mathf.Cos(f.Shift*.108f)<-.85f,new V(-16.7f,2,-96),quiet);
             Sound(1,a[0].Breath>.55f || a[1].Breath>.55f,a[0].Breath>a[1].Breath?a[0].Point:a[1].Point,quiet);

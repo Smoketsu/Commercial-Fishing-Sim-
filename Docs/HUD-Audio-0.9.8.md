@@ -14,6 +14,16 @@
 | `e6dcf3e4258b` | Stable digits, long callsigns and sailing audition |
 | `2d94c821edd3` | Integrate the latest helm face and over-bow effects from main |
 
+## Resident gulls · integration after ba6241d
+
+Bring in both commits starting with 0b2603a. Keep the eight WAVs and their matching metadata under Assets/Minnow/Audio/Gulls. [Recording credits and source edits](Gull-Audio-Credits.md) cover the approved CC0 clips. The 691,552 WAV bytes and the eight importer files match the audition ZIP. No manual import of that ZIP is needed. The separate DeckAudio bank still contains 25 clips.
+
+- Keep TrialBuilder.BindGulls immediately after InletBuilder.Build. It validates the mono 24 kHz clips and references them from the scene. The 0.9.7 environment tip 8b71737 retains the seven InletMotion.Bird pivots with IDs 0–6. Keep the InletView.gulls reference, silence on scenery disable and Present after updating poses. Preserve all mainland work, the four prior inlet sounds and the current local storm and quiet flags at integration.
+- One extra 3D source follows the chosen active pivot. Range is 64 m with linear falloff from 5 m. The Environment slider, master and cabin gain apply. Solos normally start 6–12 seconds apart. A different bird can answer after 2.2–3.1 seconds. The quieter colony excerpt requires three eligible gulls. No looping, stacking, pitch randomization or simulation inputs. Cormorant ID 7 and the fish-finding flock are excluded.
+- The new voice stops on radio, local bite, alarm, storm, recovery, stale snapshots, loss of its bird, mute or disconnect. A new interval starts after suppression. No calls replay from a backlog. Timing is cosmetic per listener.
+- Release Tools/Checks passed 131 before and 132 after. ResidentGulls checked all eight takes over 21 simulated minutes, excluded ID 7, and covered selection, overlap, timing and reset. Other output was unchanged apart from benchmark timing. A separate .NET probe with stand-ins for the Unity objects exercised movement, cabin gain, mute, deactivation, distance and restart. 100,000 warm updates took 15.74 ms with zero measured managed bytes. This excludes Unity audio and rendering.
+- **Unity verification pending.** Regenerate Sea Trial and run DeckSmoke.AudioImportAndRecovery and InletSmoke.FixedShoreAndPracticeReturn. Host a sailing session in fair weather at the quay with review scrubbing off. Look for one Resident gull calls source under Gull Inlet and check direction while turning. Listen from the wheelhouse and deck. Mute Environment, transmit a radio call, trigger a bite and skip a return. Sail beyond 64 m from all gulls and back. Confirm silence offshore, no backlog on return and no new source after repeated trips.
+
 ## Heavy weather revision · integration after b9a23cd
 
 Take the assets and the matching runtime together. Regenerate Sea Trial after integration with the 0.9.4 automatic windshield. The audio branch alone supports older hulls. Those have no moving blades and intentionally produce no wiper sound. Keep the animated **Wiper blades** rail as a direct child of the displayed hull, retain WindshieldView and pass the local weather severity to StormSound before shelter suppresses visible rain. Do not install a second wiper timer. Neither the storm track nor ocean physics changes here.
