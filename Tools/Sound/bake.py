@@ -38,17 +38,75 @@ def save(label,x,loop=False):
     write(root/(label+'.wav'),rate,np.rint(x*32767).astype('<i2'))
     print(label,len(t),round(float(np.std(x)),3),round(x[0]-x[-1],3))
 
-# Four cylinder, four stroke at 960 rpm. Uneven fires, block resonance,
-# induction, valve lash and separate higher-pressure exhaust under load.
-start(3)
-phase=32*t+.023*sin(1)+.036*sin(2/3)+.008*sin(8)
-cycle=phase%1
-pulse=np.exp(-cycle*6)*(1+.16*np.sin(phase*tau/4)+.1*sin(16))
-def mode(freq,loss):
-    return np.sin(freq*tau*cycle)*np.exp(-loss*cycle)
-block=mode(2.32,3)+.46*mode(4.3,4)+.24*mode(7.55,6)
-save('Block',block*(1+.21*sin(8))+.18*sin(32)+.105*band(43,138)+pulse*(.32*band(180,705)+.16*band(1100,3800)),True)
-save('Exhaust',mode(1.7,3.2)+.67*mode(3.15,3.8)+.16*band(50,240)+pulse*(.8*band(120,670)+.14*band(590,1900)),True)
+# A four-cylinder, four-stroke at 960 rpm before the throttle resampler.
+# Both stems share a firing schedule. Each individual impulse rings past the
+# next ignition rather than retriggering a periodic waveform from its head.
+def diesel():
+    start(6)
+    fires=192
+    gen=np.random.default_rng(3411)
+    # Combustion imbalance, correlated governor wander and timing scatter.
+    spacing=1+np.tile([.008,-.016,.013,-.005],fires//4)
+    spacing+=np.convolve(gen.normal(0,.046,fires),np.ones(7)/7,'same')
+    spacing+=gen.normal(0,.008,fires)
+    at=np.cumsum(spacing)*len(t)/sum(spacing)
+    block=np.zeros_like(t)
+    pipe=np.zeros_like(t)
+    knock=np.zeros_like(t)
+    gas=np.zeros_like(t)
+    u=np.arange(int(.22*rate))/rate
+    def ring(freq,decay,attack):
+        return (1-np.exp(-u/attack))*np.exp(-u/decay)*np.sin(tau*freq*u)
+    for k,pos in enumerate(at):
+        i=(int(round(pos))+np.arange(len(u)))%len(t)
+        strength=[1.12,.95,1.04,.87][k%4]*gen.uniform(.86,1.14)
+        detune=gen.normal(1,.031)
+        block[i]+=strength*(ring(52*detune,.018,.002)+.55*ring(118*detune,.008,.001)
+                   +.23*ring(227*detune,.004,.00042)+.13*ring(446*detune,.003,.0003))
+        knock[i]+=strength*(np.exp(-u/.004)+.43*np.exp(-abs(u-.017)/.0015))
+        # Longer, less regular gas pulse from the wet exhaust at the transom.
+        j=(i+int(rate*gen.uniform(.023,.027)))%len(t)
+        pipe[j]+=strength*(ring(37*detune,.024,.002)+.3*ring(79*detune,.013,.0013))
+        gas[j]+=strength*np.exp(-u/.009)
+    b=block+.242*band(36,78)+.096*band(85,162)
+    b+=knock*(.42*band(178,690)+.137*band(730,2130)+.092*band(2500,5700))
+    p=pipe+.31*band(32,74)+gas*(.51*band(88,490)+.07*band(490,1800))
+    for name,x in [('Block',b),('Exhaust',p)]:
+        x=np.tanh(x*1.37)
+        hp=butter(2,27,btype='highpass',fs=rate,output='sos')
+        x=sosfilt(hp,np.r_[x[-rate:],x])[-len(t):]
+        save(name,np.roll(x,-rate//2),True)
+
+def hull(name,seed,bow):
+    gen=np.random.default_rng(seed)
+    start(1.58 if bow else 1.38)
+    # Short leading sheet, flex of the plating, second fold and an uneven
+    # aerated return. The low transient survives the cabin low-pass filter.
+    k=gen.uniform(.88,1.12)
+    d=gen.uniform(.06,.145)
+    onset=hit(.008,.087*k,.0035)
+    fold=hit(d,.141*k,.019)
+    body=hit(.008,.062*k,.002)
+    x=(1.0 if bow else .65)*body*(sin(93*k)+.57*sin(188*k))
+    x+=(.95*onset+.53*fold)*band(58,325)
+    x+=(.42*onset+.37*fold)*band(330,1540)
+    x+=(.48*onset+(.28 if bow else .21)*fold)*band(1300,6600)
+    x+=hit(.038,.32*k,.034)*(.28*band(120,780)+.17*band(730,4000))
+    for _ in range(156 if bow else 98):
+        start_time=.025+gen.exponential(.21)
+        u=np.maximum(0,t-start_time)
+        hz=gen.uniform(420,3800)
+        x+=gen.uniform(.10,.29)*np.sin(tau*hz*u*(1+2.8*u))*hit(start_time,gen.uniform(.004,.018),.0007)
+    save(name,np.tanh(x*1.18))
+
+# Preserve the other original bakes byte-for-byte, including the fish and gear.
+original=rng
+rng=np.random.default_rng(9182)
+diesel()
+for i in range(3):hull('Slap'+str(i),811+i,False)
+for i in range(2):hull('Bow'+str(i),520+i,True)
+rng=original
+rng.standard_normal(6*3*rate)  # original engine's six noise bands
 start(3.5)
 stroke=.52+.35*sin(4)+.105*sin(8)
 save('Bilge',(.32*band(190,530)+.18*band(900,2700))*stroke+.32*sin(116)+.25*sin(232)*stroke+.22*band(42,147),True)
@@ -61,14 +119,8 @@ start(2.5)
 save('Spray',(band(410,2200)+band(2000,7600)*.78)*(.74+.1*sin(4)+.13*sin(9.6)),True)
 
 for i in range(3):
-    start(1.38)
-    x=hit(.01,.26,.013)*band(59,350)
-    x+=hit(.073,.32,.037)*(.52*band(315,1250)+.16*band(1100,5350))
-    for _ in range(74):
-        u=t-rng.uniform(.035,.73)
-        f=rng.uniform(330,2510)
-        x+=.33*np.sin(tau*f*u*(1+2*u))*hit(t[0]-u[0],.014)
-    save('Slap'+str(i),x)
+    rng.standard_normal(3*round(1.38*rate))  # original slap's three noise bands
+    rng.random(2*74)  # original bubbles
     start(.86)
     f=75+3*i
     x=hit(.01,.055)*(.7*band(49,470)+.4*band(503,2100)+sin(f))+.54*hit(.065,.041)*band(110,650)

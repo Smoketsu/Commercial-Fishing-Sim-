@@ -11,7 +11,11 @@ namespace Minnow
         float Level(Bus bus)=>levels[0]*levels[(int)bus];
         public float EnvironmentGain=>Level(Bus.Environment)*mix.Outside;
         DeckMix mix;
-        AudioSource engine,exhaust,pump,breeze,quay;
+        AudioSource engine,exhaust,pump,breeze,quay,sideWater;
+        AudioLowPassFilter sideFilter;
+        float sideIntensity;
+        int lastSideClip=-1;
+        bool dieselRunning;
         readonly AudioSource[] details=new AudioSource[6];
         readonly Bus[] routes=new Bus[6];
         readonly float[] intensity=new float[6];
@@ -49,6 +53,8 @@ namespace Minnow
             }
             engine=Bed("Block",Deck.Hatch-V.UnitY*.4f,0,.52f);
             exhaust=Bed("Exhaust",new V(.2f,.09f,-5.15f),1,.74f);
+            sideWater=Emitter("Plating wash",view.hull,V.Zero);
+            sideFilter=sideWater.gameObject.AddComponent<AudioLowPassFilter>();
             pump=Bed("Bilge",Deck.Hatch,2,1);
             breeze=Bed("Air",V.Zero,3,0);
             quay=Emitter("Pier winch",transform,V.Zero,78);
@@ -85,7 +91,9 @@ namespace Minnow
         void StopDeckSound()
         {
             underway=false;mix=default;
-            engine.Stop();exhaust.Stop();pump.Stop();breeze.Stop();quay.Stop();
+            engine.Stop();exhaust.Stop();dieselRunning=false;
+            sideWater.Stop();lastSideClip=-1;
+            pump.Stop();breeze.Stop();quay.Stop();
             foreach(var a in details)a.Stop();
             foreach(var a in leaks)a.Stop();
             if(reelAudio)reelAudio.Stop();
@@ -161,6 +169,24 @@ namespace Minnow
             }
         }
 
+        void Diesel(float power,float load)
+        {
+            // Both six-second stems share the same engine cycle. Keep their
+            // sample clocks together across throttle changes and radio fades.
+            engine.pitch=exhaust.pitch=mix.Pitch;
+            engine.volume=power*mix.BlockGain;
+            exhaust.volume=power*mix.ExhaustGain(load);
+            if(power<=.001f)
+            {
+                if(dieselRunning){engine.Stop();exhaust.Stop();dieselRunning=false;}
+                return;
+            }
+            if(dieselRunning)return;
+            double start=AudioSettings.dspTime+.055;
+            engine.PlayScheduled(start);exhaust.PlayScheduled(start);
+            dieselRunning=true;
+        }
+
         void DeckSound(Sailor s,bool stalled)
         {
             float now=Time.unscaledTime;
@@ -188,9 +214,10 @@ namespace Minnow
             float throttle=display.Throttle;
             float load=Mathf.Clamp01(drive*1.25f-speed*.5f+(display.Panel.Red!=0?.21f:0));
             float filter=Mathf.Lerp(Mathf.Lerp(18000,2400,mix.Room),710,mix.Under);
-            for(int i=0;i<tone.Length;i++)tone[i].cutoffFrequency=filter;
-            Mix(engine,power*(.23f+.12f*drive+.065f*mix.Room)*distance,mix.Pitch);
-            Mix(exhaust,power*(.025f+.31f*load)*distance,mix.Pitch);
+            for(int i=2;i<tone.Length;i++)tone[i].cutoffFrequency=filter;
+            tone[0].cutoffFrequency=DeckDisplay.EaseCutoff(18000,1150,mix.Room,mix.Under);
+            tone[1].cutoffFrequency=DeckDisplay.EaseCutoff(18000,690,mix.Room,mix.Under);
+            Diesel(power*distance,load);
             Mix(pump,power*(display.Risk.Water.Pump!=0?.32f:0));
             if(throttle<-.04f && lastGear>=0)
             {
@@ -207,13 +234,23 @@ namespace Minnow
             {
                 ocean.contact.ListenerLevel=Level(Bus.Sea)*mix.Outside*mix.RadioGain;
                 ocean.contact.Cutoff=filter;
+                ocean.contact.StrikeLevel=Level(Bus.Sea)*mix.HullGain*mix.RadioGain;
+                ocean.contact.StrikeCutoff=mix.HullCutoff;
             }
             if(now>=nextSlap && ocean.contact && ocean.contact.isActiveAndEnabled)
             {
                 nextSlap=now+(1.3f+3.3f*(float)detailRandom.NextDouble())/(1+speed+weather);
-                if(now-ocean.contact.LastImpact>.52f)
-                    Spot(slap[variant++%3],new V(detailRandom.Next(2)==0?-2.1f:2.1f,-.47f,detailRandom.Next(-5,4)),.17f+.08f*weather,Bus.Sea);
+                if(now-ocean.contact.LastImpact>.52f && !sideWater.isPlaying)
+                {
+                    lastSideClip=(lastSideClip+detailRandom.Next(1,3))%3;
+                    sideWater.clip=library[slap[lastSideClip]];
+                    sideWater.transform.localPosition=new Vector3(detailRandom.Next(2)==0?-2.1f:2.1f,-.47f,detailRandom.Next(-5,4));
+                    sideIntensity=(.207f+.07f*weather)*(.88f+.24f*(float)detailRandom.NextDouble());
+                    sideWater.Play();
+                }
             }
+            sideFilter.cutoffFrequency=mix.HullCutoff;
+            sideWater.volume=sideIntensity*Level(Bus.Sea)*mix.HullGain*mix.RadioGain;
             if(now>=nextCreak)
             {
                 nextCreak=now+detailRandom.Next(9,24);
