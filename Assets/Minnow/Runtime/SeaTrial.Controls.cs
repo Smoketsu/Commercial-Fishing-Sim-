@@ -16,6 +16,10 @@ namespace Minnow
             sensitivity=PlayerPrefs.GetFloat("minnow.look",.12f);
             fov=PlayerPrefs.GetFloat("minnow.fov",78);
             roll=PlayerPrefs.GetFloat("minnow.roll",.12f);
+            motion=PlayerPrefs.GetFloat("minnow.motion",.65f);
+            screenWater=PlayerPrefs.GetFloat("minnow.screenWater",.75f);
+            contactVolume=PlayerPrefs.GetFloat("minnow.contacts",1);
+            quietCabin=PlayerPrefs.GetInt("minnow.quietCabin",0)!=0;
         }
         void Update()
         {
@@ -42,6 +46,10 @@ namespace Minnow
                     PlayerPrefs.SetFloat("minnow.look",sensitivity);
                     PlayerPrefs.SetFloat("minnow.fov",fov);
                     PlayerPrefs.SetFloat("minnow.roll",roll);
+                    PlayerPrefs.SetFloat("minnow.motion",motion);
+                    PlayerPrefs.SetFloat("minnow.screenWater",screenWater);
+                    PlayerPrefs.SetFloat("minnow.contacts",contactVolume);
+                    PlayerPrefs.SetInt("minnow.quietCabin",quietCabin ? 1:0);
                     PlayerPrefs.Save();Lock();
                 }
                 return;
@@ -139,7 +147,7 @@ namespace Minnow
                 eyes.transform.LookAt(focus);
                 return;
             }
-            var tilt=s.Local ? Quaternion.Slerp(horizon,f.Rotation.U(),roll) : Quaternion.identity;
+            var tilt=s.Local ? Quaternion.Slerp(horizon,f.Rotation.U(),HullTilt(s)) : Quaternion.identity;
             Vector3 up=s.Local ? f.Rotation.U()*Vector3.up : Vector3.up;
             bool standing=(s.Mode==Mode.Helm || s.Mode==Mode.Deck) && s.Duck==0;
             float target=standing ? Deck.Eye(view.heightTrial) : s.Height-.15f;
@@ -189,6 +197,7 @@ namespace Minnow
             Sailor self=latest.Get(Me);
             if (self.Id==0) return;
             var h=latest.Hull;
+            WaterOverlay(width,height);
             ReturnHud(width,height,h,self);
             var angles=h.Rotation.U().eulerAngles;
             float list=Mathf.DeltaAngle(0,angles.z);
@@ -218,13 +227,14 @@ namespace Minnow
             if (stats)
             {
                 ulong rtt=net.IsServer ? 0 : transport.GetCurrentRtt(NetworkManager.ServerClientId);
-                GUI.Box(new Rect(16,latest.Risk.Enabled!=0 ? 255:board==null ? 73:151,395,134),
+                GUI.Box(new Rect(16,latest.Risk.Enabled!=0 ? 255:board==null ? 73:151,395,154),
                     $"{(net.IsHost ? "HOST" : "GUEST")}    {fps:F0} fps    RTT {rtt} ms    Tick {latest.Tick}\n"+
                     $"Ack {self.Ack} / {sequence}     Correction {correction:F3} m    Max {peak:F2}\n"+
                     $"Pitch {Mathf.DeltaAngle(0,angles.x):F1}°    Lift {latest.Support/1000:F1} kN    Sea {latest.Sea+1}\n"+
                     $"Local {h.Local(self.World(h)).U():F2}    Ring {latest.Line.State}\n"+
                     $"Water queries {ocean.Samples}    Fallbacks {ocean.Misses}\n"+
-                    $"Tote {latest.Box.Mode}    Owner {latest.Box.Owner}    Revision {latest.Box.Revision}");
+                    $"Tote {latest.Box.Mode}    Owner {latest.Box.Owner}    Revision {latest.Box.Revision}\n"+
+                    $"Spray and prints {effectCount}    Entries {WaterEntries}");
             }
             for (int i=0;i<6;i++)
             {
@@ -246,9 +256,11 @@ namespace Minnow
                 if(GUILayout.Button("Disconnect")) net.Shutdown();
                 GUILayout.EndArea();return;
             }
+            trialScroll=GUILayout.BeginScrollView(trialScroll);
             fov=Slider("Field of view",fov,55,105);
             sensitivity=Slider("Mouse sensitivity",sensitivity,.025f,.45f);
             roll=Slider("Hull tilt influence",roll,0,1);
+            PresenceMenu();
             view.heightTrial=GUILayout.Toolbar(view.heightTrial,new[]{"Short","Average","Tall"});
             if (board==null && GUILayout.Button("Go overboard    F6")) local.UseRpc(ActionKey.Overboard);
             if (board==null && GUILayout.Button("Respawn aboard    F7")) local.UseRpc(ActionKey.Respawn);
@@ -293,7 +305,9 @@ namespace Minnow
             }
             GUILayout.Space(8);
             if (GUILayout.Button("Disconnect")) net.Shutdown();
+            GUILayout.EndScrollView();
             GUILayout.EndArea();
         }
+        Vector2 trialScroll;
     }
 }

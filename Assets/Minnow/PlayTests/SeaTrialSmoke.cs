@@ -225,12 +225,17 @@ namespace Minnow
             yield return new WaitForFixedUpdate();
             Assert.That(trial.Latest.B.Mode,Is.EqualTo(Mode.Deck));
             Assert.That(trial.Latest.B.Protected,Is.GreaterThan(0));
+            int priorEntries=trial.WaterEntries;
             trial.Use(1,ActionKey.Overboard);
             yield return new WaitForSecondsRealtime(2);
             Assert.That(trial.Latest.A.Mode,Is.EqualTo(Mode.Swim));
+            Assert.That(trial.WaterEntries,Is.EqualTo(priorEntries+1),"Exactly one water entry");
+            trial.Accept(trial.Latest);
+            Assert.That(trial.WaterEntries,Is.EqualTo(priorEntries+1),"Duplicate snapshot");
             trial.Use(1,ActionKey.Respawn);
             yield return new WaitForSecondsRealtime(.25f);
             Assert.That(trial.Latest.A.Mode,Is.EqualTo(Mode.Deck));
+            Assert.That(trial.ActiveMovementEffects,Is.Zero,"Respawn clears spray");
             trial.net.Shutdown();
             yield return new WaitForSecondsRealtime(1);
             trial.HostTrial();
@@ -238,6 +243,7 @@ namespace Minnow
             Assert.That(trial.net.IsHost,Is.True);
             Assert.That(trial.Latest.A.Id,Is.EqualTo(1UL));
             Assert.That(trial.Latest.Pilot,Is.Zero);
+            Assert.That(trial.WaterEntries,Is.Zero,"New session retains no water events");
 
             // Exercise the host water queries after the preset transition settles.
             float previousSun=trial.ocean.sun.intensity;

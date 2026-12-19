@@ -26,15 +26,14 @@ namespace Minnow
             var p=latest.Panel;
             if(p.Navigator>0 && latest.At(p.Navigator-1).Id==self.Id && p.Contact>0 && p.Confidence==100)
                 return (Anchor)((int)Anchor.School1+p.Contact-1);
-            var cam=eyes.transform;
             Anchor result=Anchor.Helm;
             float best=-2;
             for(int j=0;j<(int)Anchor.School1;j++)
             {
                 var a=(Anchor)j;
                 if(a==Anchor.Buoy && p.Buoy!=0 || a==Anchor.Buyer && board==null) continue;
-                Vector3 d=Callouts.Point(a,display.Hull,display.Fishing).U()-cam.position;
-                float score=Vector3.Dot(cam.forward,d.normalized);
+                Vector3 d=Callouts.Point(a,display.Hull,display.Fishing).U()-aimOrigin;
+                float score=Vector3.Dot(aimForward,d.normalized);
                 if(score>best) {best=score;result=a;}
             }
             return result;
