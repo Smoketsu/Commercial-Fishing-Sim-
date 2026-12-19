@@ -34,6 +34,7 @@ namespace Minnow
         {
             Active=this;
             Application.runInBackground=true;
+            PrepareDial();
             Time.fixedDeltaTime=Motor.Dt;
             net.NetworkConfig.ProtocolVersion=15;
             net.NetworkConfig.ConnectionApproval=true;
@@ -53,6 +54,7 @@ namespace Minnow
             if(rainMesh) Destroy(rainMesh);
             if(click) Destroy(click);
             if(biteRatchet) Destroy(biteRatchet);
+            DisposeDial();
             if(bell) Destroy(bell);
             if (net!=null) net.OnClientDisconnectCallback-=Disconnected;
             Unlock();
@@ -258,6 +260,7 @@ namespace Minnow
             BuoyView();
             if(local!=null && latest.RecoveryClock.Active)
             {
+                fightCamera=default;
                 ShowReturn();
                 return;
             }
@@ -269,6 +272,8 @@ namespace Minnow
                 DangerIdle();
                 view.Idle();
                 view.fish.Hide();
+                fightCamera=default;
+                eyes.fieldOfView=fov;
                 eyes.transform.position=new Vector3(8,5,-12);
                 eyes.transform.LookAt(new Vector3(0,1.4f,0));
                 return;

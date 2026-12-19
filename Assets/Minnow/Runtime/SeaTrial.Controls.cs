@@ -13,6 +13,7 @@ namespace Minnow
         static void Unlock() {Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
         void LoadComfort()
         {
+            focusFish=PlayerPrefs.GetInt("minnow.fishFocus",1)!=0;
             sensitivity=PlayerPrefs.GetFloat("minnow.look",.12f);
             fov=PlayerPrefs.GetFloat("minnow.fov",78);
             roll=PlayerPrefs.GetFloat("minnow.roll",.12f);
@@ -133,6 +134,7 @@ namespace Minnow
             var horizon=Quaternion.Euler(0,f.Heading,0);
             if (exterior)
             {
+                fightCamera=default;
                 Vector3 focus=f.Origin.U()+Vector3.up*1.95f+horizon*Vector3.forward*.7f;
                 float distance=Mathf.Max(14.8f,8.5f/Mathf.Sin(Mathf.Deg2Rad*fov*.5f));
                 eyes.transform.position=focus+Quaternion.Euler(orbitHeight,f.Heading+yaw,0)*Vector3.back*distance;
@@ -145,6 +147,7 @@ namespace Minnow
             float target=standing ? Deck.Eye(view.heightTrial) : s.Height-.15f;
             eyeHeight=Mathf.MoveTowards(eyeHeight,target,Time.deltaTime*4.2f);
             eyes.transform.SetPositionAndRotation(s.World(f).U()+up*eyeHeight,tilt*Quaternion.Euler(pitch,yaw,0));
+            FrameFishing(s);
         }
         void Preset(int index)=>ocean.Set(index,1,index);
         static float Slider(string label,float n,float min,float max)
@@ -209,9 +212,12 @@ namespace Minnow
             prompt=self.Mode==Mode.Ghost ? "Ghost   /   WASD inspect deck    T signal a leak or loose tote    Revive at pier" :
                 FishingPrompt(self,width,height,CrewPrompt(self,prompt));
             DangerHud(self,width,height);
-            if(prompt!=null) WorkHud(self,width,height);
-            if(prompt!=null) GUI.Box(new Rect(width/2-325,height-71,650,48),prompt+"\nF1  Controls & mic    F3  Stats    Q  Brace    MMB  Ping / hold for orders");
-            GUI.Label(new Rect(width/2-4,height/2-10,18,22),"+");
+            if(prompt!=null)
+            {
+                WorkHud(self,width,height);
+                GUI.Box(new Rect(width/2-325,height-71,650,48),prompt+"\nF1  Controls & mic    F3  Stats    Q  Brace    MMB  Ping / hold for orders");
+                GUI.Label(new Rect(width/2-4,height/2-10,18,22),"+");
+            }
             string rules=latest.Pranks==0 ? "Rescues only" : "Crew pranks on";
             if (self.Protected>0) rules+=$"   /   Protected {self.Protected*Motor.Dt:F1} s";
             GUI.Box(new Rect(width-268,14,252,28),rules);
@@ -247,6 +253,7 @@ namespace Minnow
                 GUILayout.EndArea();return;
             }
             fov=Slider("Field of view",fov,55,105);
+            FishingFocusOption();
             sensitivity=Slider("Mouse sensitivity",sensitivity,.025f,.45f);
             roll=Slider("Hull tilt influence",roll,0,1);
             view.heightTrial=GUILayout.Toolbar(view.heightTrial,new[]{"Short","Average","Tall"});

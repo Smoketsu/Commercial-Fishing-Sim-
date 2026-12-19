@@ -1,0 +1,91 @@
+using System;
+using System.Numerics;
+using V=System.Numerics.Vector3;
+using Q=System.Numerics.Quaternion;
+
+namespace Minnow
+{
+    public static partial class Scenarios
+    {
+        static void FocusAndRelease()
+        {
+            foreach(int fps in new[]{30,60,144})
+            {
+                var focus=new FightFraming();
+                var target=new V(2,-4,6);
+                float before=78;
+                for(int i=0;i<fps*2;i++)
+                {
+                    focus.Step(target,true,1f/fps);
+                    float after=focus.VerticalFov(78);
+                    Check(after<=before && after>=68 && before-after<50f/fps,"Zoom jumped");
+                    Check(focus.VerticalFov(55)==55,"Narrow view over-zoomed");
+                    before=after;
+                }
+                var centred=V.Transform(target,Q.Inverse(focus.Rotation));
+                Check(Math.Abs(before-68)<.01f && centred.Z>0 && Math.Abs(centred.Y)<1.5f &&
+                    centred.X>0 && centred.X<target.X,"View missed or locked to fish");
+                // Free look, targets behind the camera and loss of ownership.
+                for(int i=0;i<fps*2;i++) focus.Step(-target,true,1f/fps);
+                Check(Math.Abs(focus.VerticalFov(78)-78)<.001f && Q.Dot(focus.Rotation,Q.Identity)>.9999f,
+                    "Turn-away held focus");
+                for(int i=0;i<fps;i++) focus.Step(target,true,1f/fps);
+                for(int i=0;i<fps*2;i++) focus.Step(target,false,1f/fps);
+                Check(focus.VerticalFov(105)>104.999f && Q.Dot(focus.Rotation,Q.Identity)>.9999f,
+                    "Focus survived release");
+            }
+        }
+
+        static void RodInFrame()
+        {
+            foreach(float fov in new[]{55f,68,78,105})
+            foreach(float aspect in new[]{4f/3,16f/9,21f/9})
+            foreach(float side in new[]{-1f,0,1})
+            foreach(float height in new[]{0f,1})
+            foreach(float load in new[]{.03f,.54f,.98f,1.19f})
+            for(int step=0;step<60;step++)
+            {
+                float time=step*.02f;
+                var rod=new RodMotion(RodPhase.Fighting,time,time,load,time*1.4f,
+                    load>.5f,side,0,height);
+                FightFraming.Rig(rod,fov,aspect,true,out var grip,out var aim);
+                float half=MathF.Tan(fov*MathF.PI/360);
+                void Visible(V pt,string part)
+                {
+                    float lim=pt.Z*half;
+                    if(!(pt.Z>0 && Math.Abs(pt.X)<lim*aspect && Math.Abs(pt.Y)<lim))
+                        throw new Exception($"Clipped {part} fov={fov} aspect={aspect} side={side} height={height} load={load} t={time} pos={pt}");
+                }
+                Visible(grip,"grip");
+                Visible(grip+V.Transform(rod.Left,aim),"knob");
+                var joint=Q.Identity;
+                V p=V.UnitZ*RodMotion.Fore;
+                for(int i=0;i<RodMotion.Sections;i++)
+                {
+                    joint*=rod.Joint(i);
+                    p+=V.Transform(i==RodMotion.Sections-1 ? RodMotion.Eye(i):V.UnitZ*RodMotion.Section,joint);
+                    Visible(grip+V.Transform(p,aim),"shaft");
+                }
+            }
+        }
+
+        static void DialSweep()
+        {
+            uint previous=0;
+            for(int i=0;i<8;i++)
+            {
+                float u=(i+.5f)/8;
+                float angle=FightDial.Angle(u)*MathF.PI/180;
+                float radius=(FightDial.Outer+FightDial.Inner(u))*.5f;
+                uint colour=FightDial.Meter(FightDial.Pivot+radius*MathF.Cos(angle),
+                    FightDial.Pivot+radius*MathF.Sin(angle));
+                Check((colour&255)==255 && colour!=previous,"Missing dial band");
+                previous=colour;
+            }
+            Check(FightDial.Angle(-1)==FightDial.Low && FightDial.Angle(2)<0 &&
+                FightDial.Meter(0,0)==0 && FightDial.Meter(27,27)==0,"Dial range or backing");
+            Check((FightDial.Active(25,35)&255)==255 && (FightDial.Quiet(25,35)&255)<128 &&
+                FightDial.Active(53,35)==0 && FightDial.Needle(30,14)!=0,"Missing arrow or indicator");
+        }
+    }
+}
