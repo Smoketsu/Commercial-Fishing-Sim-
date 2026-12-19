@@ -94,10 +94,10 @@ namespace Minnow
                     PinWorld(display.Hull.World(Deck.Pad(fish.Hold.Slots)).U(),"Pad "+(fish.Hold.Slots+1),seaGlass);
                 OrderHud(w,h);
                 if(captions && Time.unscaledTime<captionEnd)
-                    Tile(w-334,h-64,316,40,caption,seaGlass,Icon.Speaker,18);
+                    Tile(w-334,h-64,316,40,caption,seaGlass,DeckIcon.Speaker,18);
                 else if(self.Protected>0 || Time.unscaledTime<rulesUntil)
                     Tile(w-334,h-64,316,40,self.Protected>0?$"Protected  {(self.Protected+49)/50}s":
-                        (latest.Pranks==0?"Rescues only":"Crew pranks on")+"   ·   F1  Controls",seaGlass,Icon.Check,17);
+                        (latest.Pranks==0?"Rescues only":"Crew pranks on")+"   ·   F1  Controls",seaGlass,DeckIcon.Check,17);
                 if(!wheel)CrewNames();
             }
         }
@@ -117,7 +117,7 @@ namespace Minnow
             var h=latest.Fishing.Hold;
             if(board==null || latest.DayClock<=0)
             {
-                if(summary)Tile(16,16,320,40,$"Practice   ·   {h.Total} fish   ·   {h.Slots}/6 stowed",seaGlass,Icon.Box);
+                if(summary)Tile(16,16,320,40,$"Practice   ·   {h.Total} fish   ·   {h.Slots}/6 stowed",seaGlass,DeckIcon.Box);
                 return null;
             }
             var f=latest.Hull;
@@ -128,13 +128,13 @@ namespace Minnow
             bool returning=board.Lines!=0 && (inside || eta>=0 && (to.Length()<=130 || seconds<=180));
             bool urgent=seconds<=120 || raw>=seconds;
             var accent=seconds<=30?signalRed:urgent||seconds<=180?honey:seaGlass;
-            Tile(16,16,222,49,$"DAY {board.Last.Day}    {seconds/60:00}:{seconds%60:00}",accent,Icon.Time,25);
+            Tile(16,16,222,49,$"DAY {board.Last.Day}    {seconds/60:00}:{seconds%60:00}",accent,DeckIcon.Time,23);
             string reminder=seconds<=30?"Last call":seconds<=120?"Return now":raw>=seconds?"Little time":seconds<=180?"Plan return":null;
             if(board.Tied && seconds>30)reminder="Tied · Clock running";
-            if(reminder!=null)Tile(16,71,255,34,reminder,accent,Icon.Alert,18);
+            if(reminder!=null)Tile(16,71,255,34,reminder,accent,DeckIcon.Alert,18);
             if(board.Lines==0)
             {
-                Tile(16,112,306,36,"Leave lamps · Grounds 96 m N",seaGlass,Icon.Arrow,17);
+                Tile(16,112,306,36,"Leave lamps · Grounds 96 m N",seaGlass,DeckIcon.Arrow,17);
                 if(!summary)return null;
             }
             if(returning || summary || seconds<=180 || urgent)
@@ -151,30 +151,30 @@ namespace Minnow
                     route=safe?"Inside berth":"Slow · "+limit;
                     if(near)route=safe?"Inside · "+DeckDisplay.SpeedText(f,DockSkill):"Too fast · "+limit;
                 }
-                Tile(16,y,274,35,route,accent,Icon.None,19);
+                Tile(16,y,274,35,route,accent,DeckIcon.None,19);
                 if(!inside)
                 {
                     int spare=seconds-eta;
                     string time=eta<0?limit:$"Est. {eta/60:00}:{eta%60:00}    {Mathf.Abs(spare)} s "+(spare>=0?"spare":"late");
-                    Tile(16,y+=40,274,35,time,accent,Icon.None,18);
+                    Tile(16,y+=40,274,35,time,accent,DeckIcon.None,18);
                     showBuyer=!menu && to.Length()<350;
                 }
-                Tile(16,y+=40,294,35,$"Banked ${board.Banked}    Owed ${board.Owed}",paper,Icon.None,18);
-                Tile(16,y+=40,294,35,$"Secured est. ${Harbor.Secured(h)} · Sell to count",honey,Icon.Box,17);
+                Tile(16,y+=40,294,35,$"Banked ${board.Banked}    Owed ${board.Owed}",paper,DeckIcon.None,18);
+                Tile(16,y+=40,294,35,$"Secured est. ${Harbor.Secured(h)} · Sell to count",honey,DeckIcon.Box,17);
                 if(summary || inside || h.Count>0 || latest.Fishing.Pending>0)
                 {
-                    Tile(16,y+=40,294,35,$"Loose ${Harbor.Price(h.CurrentCents,false)} at risk · {latest.Fishing.Pending} pending",honey,Icon.None,17);
-                    Tile(16,y+=40,294,35,$"Late tow ${Harbor.Secured(h,true)} cash · No credit",paper,Icon.None,17);
+                    Tile(16,y+=40,294,35,$"Loose ${Harbor.Price(h.CurrentCents,false)} at risk · {latest.Fishing.Pending} pending",honey,DeckIcon.None,17);
+                    Tile(16,y+=40,294,35,$"Late tow ${Harbor.Secured(h,true)} cash · No credit",paper,DeckIcon.None,17);
                 }
                 if(summary)
                 {
-                    Tile(16,y+=40,294,35,$"{h.Slots}/6 boxes · {h.Count}/4 in tub",paper,Icon.None,17);
+                    Tile(16,y+=40,294,35,$"{h.Slots}/6 boxes · {h.Count}/4 in tub",paper,DeckIcon.None,17);
                     if(h.NextGradeTicks>=0 && h.Stage==Pack.Filling && h.Count>0)
-                        Tile(16,y+=40,294,35,$"Next price drop in {(h.NextGradeTicks+49)/50}s",honey,Icon.None,17);
+                        Tile(16,y+=40,294,35,$"Next price drop in {(h.NextGradeTicks+49)/50}s",honey,DeckIcon.None,17);
                     if(h.FirstLanding>0 && h.Slots<6 && self.Mode!=Mode.Ghost)
                     {
                         Vector3 d=latest.Fishing.Centre(2).U()-f.Origin.U();
-                        Tile(16,y+40,294,35,$"Larger school   {d.magnitude:F0} m    {Mathf.Repeat(Mathf.Atan2(d.x,d.z)*Mathf.Rad2Deg,360):000}°",paper,Icon.None,17);
+                        Tile(16,y+40,294,35,$"Larger school   {d.magnitude:F0} m    {Mathf.Repeat(Mathf.Atan2(d.x,d.z)*Mathf.Rad2Deg,360):000}°",paper,DeckIcon.None,17);
                     }
                 }
             }

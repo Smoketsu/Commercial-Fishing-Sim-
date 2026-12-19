@@ -192,7 +192,7 @@ namespace Minnow
             {
                 bool tx=wasLive && !wheel && Application.isFocused && Time.unscaledTime<transmitUntil;
                 Tile(width-314,16,298,34,tx?(previousRadio?"Sending · Radio":"Speaking · Nearby"):"Mic on",tx?seaGlass:paper,
-                    tx && previousRadio?Icon.Radio:Icon.Speaker,17);
+                    tx && previousRadio?DeckIcon.Radio:DeckIcon.Speaker,17);
                 line++;
             }
             foreach(var pair in speakers)
@@ -203,7 +203,7 @@ namespace Minnow
                 string place=s.Mode==Mode.Helm?"Helm":s.Mode==Mode.Deck?
                     Deck.Nearby(s.Pos,s.Mode,latest.Cargo).ToString():s.Mode.ToString();
                 Tile(width-314,16+line++*39,298,34,Tagged(pair.Key," · "+(place=="None"?"Deck":place),241),
-                    l.Radio?honey:seaGlass,l.Radio?Icon.Radio:Icon.Speaker,18);
+                    l.Radio?honey:seaGlass,l.Radio?DeckIcon.Radio:DeckIcon.Speaker,18);
             }
         }
     }

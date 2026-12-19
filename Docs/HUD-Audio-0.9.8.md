@@ -2,6 +2,16 @@
 
 **For Unity integration and the 0.9.9 playtest.** Work lives on `feature/0.9.8-hud-audio`. Started at integrated main `f8ca8387e9fc96c48a69c72942ae21a18d7eb756`. During development main incorporated the refit, interactions and inlet. The feature branch was updated against `ed8e6b99c7568ef15e924b836192da9271cd6ad5`. The final comparison base is integrated main `fa268a9e3839e625eb3ad276d7cee54b1ce1d677`, including the revised five-dial helm and breaking crests. Preserve the OverBow regression and keep overwash on the existing filtered spray source. No writes to main or any other feature branch. Keep protocol **16** on all machines even where older README instructions still say 15. No new packets, simulation rules, damage, save schema, deadlines, talent effects or economy changes from this pass.
 
+## Playtest fix · Scaled clock and panel icons
+
+The company clock broke into displaced strokes below the panel and over the D in DAY. The earlier comparison used an offline overlay and missed this IMGUI issue. The shared renderer now draws each icon as one tinted, mipmapped texture under the panel's existing scale. A circular rim replaces the twelve rotated edges. DAY and the timer share a 23-unit type size with fixed advances for the digits. The timer source, warning thresholds, panel size and HUD settings are unchanged.
+
+Integrate the clock commit as a unit. Include DeckGlyphs.cs and its meta, the DeckIcon call sites, and both PrepareGlyphs and DisposeGlyphs in SeaTrial alongside the existing dial lifecycle. Keep any newer initialization or cleanup from other branches. The 14 masks use about 672 KiB of RGBA32 texels with mipmaps, excluding driver overhead. They are built on scene load and released on teardown. The 0.9.2 fishing dial has a separate rotation path and remains with its owner.
+
+Portable verification passed 133 scenarios including PanelIcons. It samples the rim at 360 angles for each of 15 resolution and preference pairs, checks all eight bearings and checks for clipped masks. The 100,000-frame presentation math check allocated zero bytes. It excludes Unity rendering. A local drawing harness recorded one texture draw for the icon instead of 14 per-stroke draws. The offline comparison uses the new masks and panel coordinates with approximate font metrics.
+
+**Unity capture still required.** Start a company trip with crew, leave the pier and close F1. Practice has no countdown. Capture the upper left in Game view at 1280×720 and 1920×1080 with HUD settings 0.90, 1.00 and 1.24. At 720p default expect a roughly 188×42 px tile with a closed 19 px ring centered about 19 px from the left and 21 px from the top. Check both hands, space before DAY, the 10:00 to 09:59 rollover and amber and red warnings. Check radio, speaker and rescue arrows while turning, then reload the scene and check for retained glyph textures. Use the Game view captures for visual sign-off.
+
 ## Branch history
 
 | Commit | Scope |
