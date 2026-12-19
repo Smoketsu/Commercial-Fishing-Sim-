@@ -41,7 +41,7 @@ namespace Minnow
             net.OnClientDisconnectCallback+=Disconnected;
             ocean.Set(0,1,0);
             vessel.ResetAtSea(false);
-            LoadComfort();PrepareProfile();
+            CacheLimbs();PrepareContacts();PrepareSpray();LoadComfort();PrepareProfile();
             allowPranks=PlayerPrefs.GetInt("minnow.pranks",1)!=0;
         }
         void OnDestroy()
@@ -49,6 +49,8 @@ namespace Minnow
             if (Active==this) Active=null;
 
             ResetComms();
+            ClearPresence();DisposeSpray();
+            foreach(var clip in footsteps) if(clip) Destroy(clip);
             StopDangerAudio();
             if(rainMesh) Destroy(rainMesh);
             if(click) Destroy(click);
@@ -79,6 +81,7 @@ namespace Minnow
                     ip.AddressFamily!=System.Net.Sockets.AddressFamily.InterNetwork))
             {status="Enter the host's IPv4 address";return;}
             if(!PreparePort(host,payday)) return;
+            ClearPresence();
             returnClock=default;skipReturn=false;
             local=null; latest=older=display=default; predicted=default;
             activeGesture=0;pendingPerson=0;eyeHeight=1.63f;
@@ -112,7 +115,7 @@ namespace Minnow
         public void Unregister(CrewPeer peer)
         {
             if (net.IsServer) ExitSeat(peer.OwnerClientId);
-            if (peer==local) {ResetComms();local=null; Unlock();}
+            if (peer==local) {ClearPresence();ResetComms();local=null; Unlock();}
         }
         public void Receive(ulong id,InputPacket packet)
         {
@@ -225,10 +228,11 @@ namespace Minnow
             if(latest.RecoveryClock.Active && !snap.RecoveryClock.Active && snap.DayClock==-1) Chime();
             DangerSounds(snap);
             older=latest; latest=snap; received=Time.unscaledTime;
-            if (net.IsServer) return;
+            if (net.IsServer) {ObservePresence(snap);return;}
             ocean.Set(snap.Sea,snap.Gain,snap.Weather);
             if (Mathf.Abs(ocean.water.simulationTime-snap.OceanTime)>.22f)
                 ocean.water.simulationTime=snap.OceanTime;
+            ObservePresence(snap);
             var old=predicted;
             predicted=snap.Get(Me); predictionHull=snap.Hull;
             if (predicted.Id==0 || snap.DayClock<0 || snap.RecoveryClock.Active) {smoothing=V.Zero;return;}
@@ -266,7 +270,7 @@ namespace Minnow
             if(harbor.gameObject.activeSelf!=showHarbor) harbor.gameObject.SetActive(showHarbor);
             if (local==null || latest.Tick==0)
             {
-                DangerIdle();
+                ClearPresence();DangerIdle();
                 view.Idle();
                 view.fish.Hide();
                 eyes.transform.position=new Vector3(8,5,-12);
@@ -284,8 +288,11 @@ namespace Minnow
             // near takeoff and touchdown. At sea keep the swimmer in world space.
             if (!net.IsServer && self.Mode==Mode.Air)
                 self.Pos=display.Hull.World(predictionHull.Local(self.Pos));
+            BodyFrame();
             CameraPose(self,display.Hull);
+            EyeMotion(self);
             view.Show(display,Me,exterior,self);
+            ShowPresence();
             view.Mooring(board!=null && board.Tied);
             var mouse=UnityEngine.InputSystem.Mouse.current;
             bool winding=!menu && mouse!=null && mouse.leftButton.isPressed && !mouse.rightButton.isPressed;

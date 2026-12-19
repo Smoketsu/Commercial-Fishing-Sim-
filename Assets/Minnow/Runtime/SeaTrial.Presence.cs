@@ -1,0 +1,163 @@
+using UnityEngine;
+
+namespace Minnow
+{
+    public sealed partial class SeaTrial
+    {
+        readonly Presence[] tracks=new Presence[6];
+        struct Body
+        {
+            public float landing,impact,entry,strength,wetUntil,nextDrip,phase,weight,swim,effort;
+            public float surface;
+            public bool breath;
+        }
+        readonly Body[] bodies=new Body[6];
+        int ownSlot=-1;
+        public int ActiveMovementEffects=>effectCount;
+        public int WaterEntries {get;private set;}
+        bool presenceActive,quietCabin;
+        float motion,screenWater;
+        Vector3 aimOrigin,aimForward;
+
+        void ClearBody(int i)
+        {
+            bodies[i]=new Body{landing=-10,entry=-10};
+            ClearSpray(i);
+            for(int j=3*i;j<3*i+3;j++) if(contactSources[j]) contactSources[j].Stop();
+            if(ownSlot==i) ownSlot=-1;
+        }
+        void ClearPresence()
+        {
+            if(!presenceActive) return;
+            presenceActive=false;WaterEntries=0;
+            for(int i=0;i<6;i++) {tracks[i]=default;ClearBody(i);}
+            SubmergeContacts(false);
+            HideSpray();
+        }
+        void ObservePresence(Snapshot snap)
+        {
+            if(snap.DayClock<0 || snap.RecoveryClock.Active || snap.Get(Me).Id==0)
+            {
+                ClearPresence();
+                return;
+            }
+            presenceActive=true;
+            for(int i=0;i<6;i++)
+            {
+                var s=snap.At(i);
+                if(s.Id==0 && tracks[i].Id==0) continue;
+                ref var b=ref bodies[i];
+                float surface=s.Mode==Mode.Air || Danger.Wet(s.Mode) ? ocean.DisplayHeight(s.Pos):0;
+                var cue=tracks[i].Observe(snap.Tick,snap.Epoch,i,s,snap.Hull,surface);
+                if((cue&Contact.Reset)!=0) ClearBody(i);
+                if(s.Id==0 || s.Mode==Mode.Ghost) continue;
+                if(s.Id==Me) ownSlot=i;
+                var t=tracks[i];
+                float now=Time.time;
+                Vector3 point=s.World(snap.Hull).U();
+                b.surface=surface;
+                if((cue&Contact.Enter)!=0)
+                {
+                    WaterEntries++;
+                    b.entry=now;b.strength=t.Impact;b.breath=true;b.wetUntil=0;
+                    point.y=surface;
+                    Burst(i,point,t.Impact,true);
+                    Sound(i,FootCue.Splash,point,.34f+.32f*t.Impact,1.12f-.26f*t.Impact);
+                }
+                if((cue&Contact.Stroke)!=0)
+                {
+                    point.y=surface;
+                    Burst(i,point,.24f,false);
+                    Sound(i,FootCue.Paddle,point,.23f,t.SwimPhase<1 ? 1.07f:.97f);
+                }
+                if((cue&Contact.Rung)!=0) Sound(i,FootCue.Rung,point,.22f,.91f+.25f*s.Progress);
+                if((cue&Contact.Board)!=0)
+                {
+                    b.wetUntil=now+7;b.nextDrip=now+.32f;
+                    Print(i,s,1);
+                }
+                if((cue&(Contact.Board|Contact.Land))!=0)
+                {
+                    b.landing=now;
+                    b.impact=(cue&Contact.Board)!=0 ? .64f:t.Impact;
+                    Sound(i,FootCue.Landing,point,.16f+.31f*b.impact,1.08f-.23f*b.impact);
+                }
+                if((cue&Contact.Step)!=0)
+                {
+                    float speed=Mathf.Clamp01(t.Pace/5.6f);
+                    var sole=Presence.Surface(s.Pos);
+                    Sound(i,(FootCue)sole,point,.12f+.15f*speed,.87f+.23f*speed+.029f*t.Side);
+                    if(b.wetUntil>now) Print(i,s,t.Side);
+                }
+            }
+        }
+
+        // Smooth only the sampled phase. Neither displayed feet nor network error feed the accumulator.
+        static float FollowPhase(float from,float to,float gain)
+            =>Mathf.Repeat(from+(Mathf.Repeat(to-from+1,2)-1)*gain,2);
+        void BodyFrame()
+        {
+            float now=Time.time;
+            float blend=1-Mathf.Exp(-Time.deltaTime*33);
+            for(int i=0;i<6;i++)
+            {
+                var s=display.At(i);
+                var t=tracks[i];
+                if(s.Id==0 || s.Id!=t.Id || s.Mode==Mode.Ghost) continue;
+                ref var b=ref bodies[i];
+                b.phase=FollowPhase(b.phase,t.Phase,blend);
+                b.swim=FollowPhase(b.swim,t.SwimPhase,blend);
+                b.weight=Mathf.Lerp(b.weight,Mathf.Clamp01(t.Pace/4.1f),blend);
+                b.effort=s.Mode==Mode.Swim ? Mathf.Clamp01(Fishery.Flat(s.Velocity).Length()/2.45f):0;
+                Vector3 p=s.World(display.Hull).U();
+                if(Danger.Wet(s.Mode))
+                {
+                    if(b.breath && now-b.entry>.39f && p.y+1.59f>b.surface)
+                    {
+                        b.breath=false;
+                        Sound(i,FootCue.Breath,p,.24f);
+                    }
+                }
+                else b.breath=false;
+                if(now<b.wetUntil && s.Mode==Mode.Deck && now>=b.nextDrip)
+                {
+                    b.nextDrip=now+.37f+(7-(b.wetUntil-now))*.23f;
+                    Sound(i,FootCue.Drip,p,.022f*(b.wetUntil-now),.86f+.18f*Mathf.Repeat(now,1));
+                }
+            }
+        }
+
+        float HullTilt(Sailor s)
+        {
+            if(s.Mode==Mode.Down || s.Mode==Mode.Stagger) return 0;
+            return Presence.Comfort(roll,Presence.Surface(s.Pos)==Sole.Cabin,quietCabin);
+        }
+        void EyeMotion(Sailor s)
+        {
+            aimOrigin=eyes.transform.position;
+            aimForward=eyes.transform.forward;
+            if(ownSlot<0 || exterior || !presenceActive) {SubmergeContacts(false);return;}
+            var b=bodies[ownSlot];
+            float since=Time.time-b.entry;
+            bool wet=Danger.Wet(s.Mode);
+            bool immersed=wet && (aimOrigin.y<b.surface-.04f || since<.12f+.23f*b.strength);
+            SubmergeContacts(immersed);
+            bool deck=s.Mode==Mode.Deck;
+            float amount=Presence.Comfort(motion,deck && Presence.Surface(s.Pos)==Sole.Cabin,quietCabin);
+            float weight=deck && s.Braced==0 && s.Velocity.LengthSquared()>.04f ? b.weight:0;
+            float u=Mathf.Clamp01((Time.time-b.landing)/.29f);
+            float compression=deck ? .085f*b.impact*Mathf.Sin(u*Mathf.PI)*(1-u):0;
+            if(s.Mode==Mode.Climbing) compression=.019f*Mathf.Sin(s.Progress*Mathf.PI*9);
+            var offset=Presence.Offset(b.phase,weight,compression,b.swim,wet ? b.effort:0);
+            eyes.transform.position+=amount*(Vector3.up*offset.Y+eyes.transform.right*offset.X);
+        }
+
+        void PresenceMenu()
+        {
+            motion=Slider("Procedural movement",motion,0,1);
+            screenWater=Slider("Water on screen",screenWater,0,1);
+            contactVolume=Slider("Movement sounds",contactVolume,0,1);
+            quietCabin=GUILayout.Toggle(quietCabin,"Low motion inside wheelhouse");
+        }
+    }
+}

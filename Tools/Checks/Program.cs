@@ -6,6 +6,7 @@ if(Array.IndexOf(args,"--link")>=0)
     return;
 }
 if(Array.IndexOf(args,"--pulse")>=0) {PulseBench.Run();return;}
+MovementBench.Run();
 foreach (var scenario in Scenarios.All)
 {
     scenario();

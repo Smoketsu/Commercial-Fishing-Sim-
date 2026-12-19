@@ -49,6 +49,16 @@ static class RescueLinkBench
             w.Crew[slot].Board(new V(1.46f,0,-.26f));
             bool asked=false,attached=false,done=false;
             int fall=-1;
+            var tracks=new Presence[size];
+            var entries=new int[size];
+            var boards=new int[size];
+            void Observe(int peer,int time,Sailor sailor)
+            {
+                var c=tracks[peer].Observe(time/20+1,1,slot,sailor,Pose(time/20+1));
+                if((c&Contact.Enter)!=0) entries[peer]++;
+                if((c&Contact.Board)!=0) boards[peer]++;
+                Check(tracks[peer].Observe(time/20+1,1,slot,sailor,Pose(time/20+1))==0,"Replayed observation");
+            }
             var history=new Command[3];
             Array.Clear(replicas,0,6);
             for(;now-start<20000;now+=10)
@@ -71,13 +81,19 @@ static class RescueLinkBench
                     if(w.Crew[slot].Mode==Mode.Towed){attached=true;keys[0].Keys=Buttons.Reel;}
                     for(int i=1;i<size;i++) keys[i]=windows[i].Take();
                     w.Tick(keys,Pose(now/20),Pose(now/20+1),sea);
+                    Observe(0,now,w.Crew[slot]);
                     if(now%40==0)
                     {
                         for(int k=1;k<size;k++)
                         {
                             int recipient=k;
                             var frame=(w.Crew[slot],w.Line,w.Box.Revision);
-                            if(!Drop()) pending.Enqueue(()=>replicas[recipient]=frame,now+50);
+                            int sampled=now;
+                            if(!Drop()) pending.Enqueue(()=>
+                            {
+                                replicas[recipient]=frame;
+                                Observe(recipient,sampled,frame.Item1);
+                            },now+50);
                         }
                     }
                     if(attached && w.Crew[slot].Mode==Mode.Deck && w.Line.State==RingMode.Rack)
@@ -125,8 +141,10 @@ static class RescueLinkBench
                 }
             }
             Check(done && w.Box.Owner==0,"Rescue did not converge");
+            for(int i=0;i<size;i++)
+                Check(entries[i]==1 && boards[i]==1,$"Observer {i} saw {entries[i]} entries, {boards[i]} returns");
             worst=Math.Max(worst,now-start);
         }
-        Console.WriteLine($"PASS  {size} crew, 20 linked moving rescues, {lost}/{sent} losses, worst cycle {worst} ms");
+        Console.WriteLine($"PASS  {size} crew, 20 linked moving rescues, {lost}/{sent} losses, worst cycle {worst} ms, {size*20} unique entry/return pairs");
     }
 }
