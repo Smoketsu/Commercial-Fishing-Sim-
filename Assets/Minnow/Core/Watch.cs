@@ -30,6 +30,7 @@ namespace Minnow
         }
         public ulong Pilot;
         public int Cargo;
+        public bool BuyerQuay;
         public bool Lamp, HatchOpen, IceOpen;
         public float Throttle, Rudder;
         public int Find(ulong id) => Array.FindIndex(Crew,c=>c.Id==id);
@@ -219,6 +220,7 @@ namespace Minnow
                 bool carrying=Box.Owner==s.Id;
                 V before=s.Pos;
                 Motor.Step(ref s,input,old,f,sea,Cargo,carrying || Fishing.Hold.Carrier==s.Id);
+                if(s.Mode==Mode.Swim) s.Pos=InletShore.Swimmer(s.Pos,f,BuyerQuay);
                 if (carrying)
                 {
                     if (s.Mode==Mode.Deck)
@@ -268,6 +270,7 @@ namespace Minnow
                 float distance=MathF.Max(5.6f*Motor.Dt,d-30);
                 Line.Point=V.Lerp(Line.Point,end,MathF.Min(1,distance/MathF.Max(.01f,d)));
             }
+            Line.Point=InletShore.Water(Line.Point,BuyerQuay);
             Line.Point.Y=sea.Height(Line.Point)+.09f;
             V delta=Line.Point-end; delta.Y=0;
             if (attached)
@@ -284,7 +287,8 @@ namespace Minnow
                     local.Z-=.09f;
                     Line.Point=f.World(local); Line.Point.Y=sea.Height(Line.Point)+.09f;
                 }
-                s.Pos=Motor.OutsideHull(Line.Point-V.UnitY*1.3f,f);
+                Line.Point=InletShore.Water(Line.Point,BuyerQuay);
+                s.Pos=InletShore.Swimmer(Motor.OutsideHull(Line.Point-V.UnitY*1.3f,f),f,BuyerQuay);
             }
             else if (Line.State==RingMode.Returning && delta.Length()<1.1f) Line=default;
         }

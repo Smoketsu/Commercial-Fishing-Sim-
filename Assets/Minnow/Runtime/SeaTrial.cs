@@ -184,6 +184,7 @@ namespace Minnow
                     company.Observe(pose,sim.DockRank);
                     if(lines!=company.Book.Lines) publish=true;
                 }
+                sim.BuyerQuay=company!=null;
                 sim.Tick(commands,previous,pose,ocean);
                 previous=pose;
                 SetFront();
@@ -226,6 +227,7 @@ namespace Minnow
         {
             Frame next=predictionHull.Advance(Motor.Dt);
             Motor.Step(ref predicted,cmd,predictionHull,next,ocean,latest.Cargo,latest.Box.Owner==predicted.Id || latest.Fishing.Hold.Carrier==predicted.Id);
+            if(predicted.Mode==Mode.Swim) predicted.Pos=InletShore.Swimmer(predicted.Pos,next,latest.DayClock>0);
             predictionHull=next;
         }
         public void Accept(Snapshot snap)
