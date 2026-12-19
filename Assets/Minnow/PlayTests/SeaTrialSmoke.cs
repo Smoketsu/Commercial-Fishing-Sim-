@@ -315,7 +315,9 @@ namespace Minnow
         {
             yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
             var trial=SeaTrial.Active;
-            Assert.That(trial.harbor,Is.Not.Null,"Regenerate Sea Trial for 0.8");
+            Assert.That(trial.harbor,Is.Not.Null,"Regenerate Sea Trial for 0.9");
+            Assert.That(trial.practiceBuoy,Is.Not.Null,"Generate the pot-hook test buoy");
+            Assert.That(trial.practiceBuoy.GetComponentInChildren<Collider>(true),Is.Null);
             trial.HostCompany("qa"+System.Guid.NewGuid().ToString("N").Substring(0,10));
             yield return new WaitForSecondsRealtime(2);
             Assert.That(trial.harbor.gameObject.activeInHierarchy,Is.True);
@@ -332,6 +334,8 @@ namespace Minnow
             Assert.That(trial.view.bilgeLevel,Is.Not.Null);
             Assert.That(trial.Drill(true),Is.False,"Company saves reject practice damage");
             Assert.That(trial.Latest.DayClock,Is.LessThan(0));
+            Assert.That(trial.Latest.BookRevision,Is.EqualTo(trial.Ledger.Revision));
+            Assert.That(trial.practiceBuoy.gameObject.activeInHierarchy,Is.False);
             Assert.That(trial.Latest.Fishing.Hold.Clock,Is.Zero);
             Assert.That(trial.Practice(false),Is.False);
         }

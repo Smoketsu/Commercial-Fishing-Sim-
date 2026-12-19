@@ -93,7 +93,7 @@ namespace Minnow
                     GUILayout.Label("Mackerel    $25 fresh    /    $20 after 4 min    /    $12.50 after 8 min    ·    Ice locks the grade");
                     GUILayout.Label("21 min at sea. Sail north 96 m to the gulls. Return below 2 kn. M ties the lines. Hold H to sell.");
                     GUILayout.Label("Late return pays half for latched boxes. A sinking or wipe loses all catch. Neither earns credit.");
-                    GUILayout.Label("Squall expected. Brace with Q. Open the stern hatch for P pump and T patches. Rescue swimmers within 35 s.");
+                    GUILayout.Label("N monitors helm, chart or open hatch. B clears intake. Q braces. Open the stern hatch for P pump and T patches. Rescue swimmers within 35 s.");
                     if(replay)
                     {
                         GUILayout.Label($"<b>Replay day {b.Last.Day}</b> with the crew aboard now. Original target and seed. Mid-trip cargo resets.");
@@ -106,6 +106,8 @@ namespace Minnow
                         GUILayout.Height(36))) Request(PortAction.Depart);
                 }
                 OutfitDesk(b);
+                if(GUILayout.Button(voiceSettings ? "Hide voice settings":"Crew voice    /    Enable microphone and set volume")) voiceSettings=!voiceSettings;
+                if(voiceSettings) {GUILayout.Label("Voice transmits only at sea. Hold V for radio.");VoiceControls();}
                 int settled=b.Days.Count-(b.Stage==TripStage.Replay || b.Stage==TripStage.Sailing ? 1:0);
                 if(settled>0)
                 {

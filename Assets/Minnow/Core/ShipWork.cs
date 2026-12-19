@@ -34,6 +34,7 @@ namespace Minnow
         void ResetWork()
         {
             Array.Clear(Duties,0,6);
+            markedBy=null;markUntil=0;
             Readings=default;heat=0;cleanTicks=soundTicks=0;cleaner=sounder=0;
         }
         void Assist(Signal signal)
@@ -63,11 +64,12 @@ namespace Minnow
                 bool monitor=chart || (panel && (heat>0 || Risk.Water.Total>0)) ||
                     (s.Mode==Mode.Helm && c.Panel==1 && Harbor.Speed(f)>.5f);
                 bool gear=Fishing.Owned(s.Id)>=0 && (c.Has(Buttons.Reel) || c.Has(Buttons.Ease));
-                bool work=s.Mode!=Mode.Ghost && (MathF.Abs(c.X)+MathF.Abs(c.Z)>.1f || monitor || gear ||
+                bool moving=s.Mode==Mode.Helm ? MathF.Abs(c.X)+MathF.Abs(c.Z)>.1f :
+                    s.Mode==Mode.Deck && s.Velocity.LengthSquared()>.04f;
+                bool work=s.Mode==Mode.Ghost ? s.Mark!=Signal.None : (moving || monitor || gear ||
                     s.Repair>0 || (c.Has(Buttons.Reel) && Risk.Hauling!=0));
                 if(!Harbor.Inside(f)) Duties[i]?.Step(work);
             }
-            if(Risk.Enabled==0 && Duties[0]==null && eng<0 && nav<0 && heat==0 && sounder==0) return;
             Scan(nav,f);
             Engine(eng,eng>=0 && input[eng].Panel==2);
         }

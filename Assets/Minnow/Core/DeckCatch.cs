@@ -68,6 +68,8 @@ namespace Minnow
             if(action!=FishAction.Deposit || !Fishing.Hold.Room || !IceOpen || !Fishery.AtIce(who.Pos)) return false;
             Fishing.Disturb(r.Source,true);
             Fishing.Hold.Land();
+            if(markedBy!=null && Fishing.Hold.Clock<=markUntil && r.Source==markedSchool)
+                markedBy.Credit(Contribution.Mark);
             r.Give(0);
             r.Clear();
             return true;

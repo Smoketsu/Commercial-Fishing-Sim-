@@ -48,6 +48,7 @@ namespace Minnow
         {
             if (Active==this) Active=null;
 
+            ResetComms();
             StopDangerAudio();
             if(rainMesh) Destroy(rainMesh);
             if(click) Destroy(click);
@@ -110,7 +111,7 @@ namespace Minnow
         public void Unregister(CrewPeer peer)
         {
             if (net.IsServer) ExitSeat(peer.OwnerClientId);
-            if (peer==local) {local=null; Unlock();}
+            if (peer==local) {ResetComms();local=null; Unlock();}
         }
         public void Receive(ulong id,InputPacket packet)
         {
@@ -249,9 +250,10 @@ namespace Minnow
             if (running && !net.IsListening && !net.ShutdownInProgress)
             {
                 harbor.gameObject.SetActive(false);
-                local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);
+                ResetComms();local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);
                 if (status=="Connected" || status=="Connecting...") status="Disconnected";
             }
+            if(local!=null && local.IsSpawned) VoiceFrame();
             BuoyView();
             if(local!=null && latest.RecoveryClock.Active)
             {

@@ -66,12 +66,13 @@ namespace Minnow
         }
 
         // A short mechanical ratchet pulse. No external sound assets or per-frame clip allocations.
+        float LoadRatio(Rod r)=>r.Tension/(1+.05f*(SkillsOf(r.Owner)?.Bonus(Talent.LightTouch)??0));
         void ReelSound()
         {
             var r=latest.Fishing.At(latest.Fishing.Owned(Me));
             if(r.Phase!=RodPhase.Fighting || Time.unscaledTime<nextClick) return;
             bool winding=Mouse.current!=null && Mouse.current.leftButton.isPressed && !Mouse.current.rightButton.isPressed;
-            if(!winding && (r.Slack>.08f || (!r.Surge && r.Tension<.72f))) return;
+            if(!winding && (r.Slack>.08f || (!r.Surge && LoadRatio(r)<.72f))) return;
             if(!reelAudio)
             {
                 reelAudio=eyes.gameObject.AddComponent<AudioSource>();
@@ -159,7 +160,7 @@ namespace Minnow
                 float x=width/2-160,y=height-132;
                 string cue=r.Slack>.08f ? $"SLACK  {r.Slack:F1} m":
                     r.Pull<-.23f ? "◀ LEFT":r.Pull>.23f ? "RIGHT ▶":"STEADY";
-                float load=r.Tension/(1+.05f*(SkillsOf(r.Owner)?.Bonus(Talent.LightTouch)??0));
+                float load=LoadRatio(r);
                 GUI.Box(new Rect(x-6,y-2,332,55),$"{(r.Surge ? "SURGE":"LOAD")}  {load:P0}     {r.Payout:F1} m     {cue}");
                 GUI.color=load>.72f ? new Color(1,.35f,.18f) : new Color(.23f,.89f,.78f);
                 for(int i=0;i<32*load;i++) GUI.DrawTexture(new Rect(x+10*i,y+26,8,15),Texture2D.whiteTexture);
@@ -177,7 +178,7 @@ namespace Minnow
                 case RodPhase.Dip:return "▼  BITE     LMB  Strike now";
                 case RodPhase.Fighting:
                     if(r.Surge && r.Slack>.08f) return "Let the fish run    Release both buttons";
-                    if(r.Surge || r.Tension>.72f) return "Release LMB    Hold RMB to ease";
+                    if(r.Surge || LoadRatio(r)>.72f) return "Release LMB    Hold RMB to ease";
                     if(r.Slack>.08f) return "LMB  Take up slack";
                     if(Mathf.Abs(r.Pull)>.23f) return r.Pull<0 ?
                         "Follow left    LMB  Reel" : "Follow right    LMB  Reel";

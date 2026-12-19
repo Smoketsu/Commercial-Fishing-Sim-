@@ -24,3 +24,4 @@ PaydayBench.Run();
 DangerBench.Run(2);
 DangerBench.Run(6);
 RecoveryBench.Run();
+LoopBench.Run();

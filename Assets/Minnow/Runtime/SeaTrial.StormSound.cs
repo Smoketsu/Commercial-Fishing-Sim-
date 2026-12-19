@@ -35,7 +35,8 @@ namespace Minnow
             var wet=r.Water;
             var load=Mathf.Clamp01(wet.Points/100);
             Mix(gale,severity*.8f,.78f+severity*.25f);
-            Mix(motor,wet.Pump==0 ? 0:.63f,1.36f);
+            Mix(motor,(wet.Pump==0 ? .14f+.22f*Mathf.Abs(latest.Throttle):.63f)*(Radiocall ? .32f:1),
+                wet.Pump!=0 ? 1.36f:latest.Panel.Red!=0 ? .63f:.71f+Mathf.Abs(latest.Throttle)*.44f);
             Mix(strain,Mathf.Clamp01((load-.3f)*1.28f),1.1f-.28f*load);
         }
         void ReturnSound(float before)
