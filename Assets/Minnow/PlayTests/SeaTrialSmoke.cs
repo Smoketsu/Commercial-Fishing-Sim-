@@ -229,6 +229,13 @@ namespace Minnow
             trial.Use(1,ActionKey.Overboard);
             yield return new WaitForSecondsRealtime(2);
             Assert.That(trial.Latest.A.Mode,Is.EqualTo(Mode.Swim));
+            var hands=trial.transform.Find("Local movement sleeves");
+            Assert.That(hands,Is.Not.Null);
+            Assert.That(hands.GetComponent<MeshRenderer>().enabled,Is.True,"Swimmer has no visible sleeves");
+            var oilskins=hands.GetComponent<MeshFilter>().sharedMesh;
+            Assert.That(oilskins.vertexCount,Is.GreaterThan(0));
+            Assert.That(oilskins.subMeshCount,Is.EqualTo(5));
+            Assert.That(v.fish.hands.gameObject.activeSelf,Is.False,"Fishing and swimming hands overlap");
             Assert.That(trial.WaterEntries,Is.EqualTo(priorEntries+1),"Exactly one water entry");
             trial.Accept(trial.Latest);
             Assert.That(trial.WaterEntries,Is.EqualTo(priorEntries+1),"Duplicate snapshot");
@@ -244,6 +251,7 @@ namespace Minnow
             Assert.That(trial.Latest.A.Id,Is.EqualTo(1UL));
             Assert.That(trial.Latest.Pilot,Is.Zero);
             Assert.That(trial.WaterEntries,Is.Zero,"New session retains no water events");
+            Assert.That(hands.GetComponent<MeshFilter>().sharedMesh,Is.EqualTo(oilskins),"Restart recreated the rig");
 
             // Exercise the host water queries after the preset transition settles.
             float previousSun=trial.ocean.sun.intensity;
