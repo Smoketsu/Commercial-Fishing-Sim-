@@ -31,6 +31,10 @@ namespace Minnow
                 Check(sound[i]==Speech.Decode(frame[i]) && sound[i+Speech.Samples]==0 &&
                     sound[i+2*Speech.Samples]==sound[i],"Concealment");
             q.Read(sound);Check(Array.TrueForAll(sound,x=>x==0),"Underflow");
+            Check(q.Push(4,frame) && q.Push(6,frame,true) && q.Push(7,frame) && q.Push(8,frame),"Radio start");
+            Check(!q.Push(5,frame,true),"Delayed proximity packet accepted");
+            q.Read(sound);
+            Check(sound[1]!=0 && sound[Speech.Samples*2+1]!=0,"Stale route flushed radio");
         }
 
         static void OperatorBonuses()

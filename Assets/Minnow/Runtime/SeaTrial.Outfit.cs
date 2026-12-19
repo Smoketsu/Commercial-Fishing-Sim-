@@ -87,6 +87,8 @@ namespace Minnow
                 string status=p.Red!=0 ? "REDLINE · Half speed":p.Blocked!=0 ? "Intake fouled":"Normal";
                 string action=s.Mode==Mode.Helm ? "N  Monitor helm":
                     latest.Hatch==0 ? "E  Open hatch":p.Blocked!=0 ? $"Hold B  Clear intake  {p.Clear}%":"Hold N  Monitor";
+                if(s.Mode==Mode.Deck && p.Engineer>0 && latest.At(p.Engineer-1).Id!=s.Id)
+                    action="In use by "+NameOf(latest.At(p.Engineer-1).Id);
                 line=$"ENGINE   {p.Heat}%    {status}    /    {action}";
                 if(p.Forecast>0) line+=$"    Redline in {p.Forecast}s";
             }
@@ -94,6 +96,7 @@ namespace Minnow
             {
                 int k=p.Contact-1;
                 line=p.Navigator==0 ? "Hold N at the chart to scan ahead":
+                    latest.At(p.Navigator-1).Id!=s.Id ? "Chart in use by "+NameOf(latest.At(p.Navigator-1).Id):
                     k<0 ? "No contact   /   Slow below 5 kn and turn toward birds":
                     $"SONAR    {Instruments.Depth(k):F1} m    {latest.Fishing.Group(k).Density:P0} density    "+
                     (p.Confidence<100 ? $"Resolving {p.Confidence}%":"Mackerel    /    MMB to mark");

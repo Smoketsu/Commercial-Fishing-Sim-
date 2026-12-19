@@ -119,8 +119,7 @@ namespace Minnow
                 l.Source.clip=AudioClip.Create("Crew speech",Speech.Rate,1,Speech.Rate,true,l.Queue.Read);
                 l.Source.Play();
             }
-            if(l.Radio!=radio || Time.unscaledTime>l.Until) l.Queue.Flush();
-            if(!l.Queue.Push(sequence,data)) return;
+            if(!l.Queue.Push(sequence,data,l.Radio!=radio || Time.unscaledTime>l.Until)) return;
             l.Radio=radio;l.Until=Time.unscaledTime+.24f;
             if(radio) radioUntil=l.Until;
         }

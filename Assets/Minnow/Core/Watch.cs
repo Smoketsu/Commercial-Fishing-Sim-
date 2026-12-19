@@ -58,6 +58,7 @@ namespace Minnow
             s.Patch=s.Repair=0;
             if(s.Mode==Mode.Helm) s.Board(Deck.Pilot);
             if(s.Mode==Mode.Towed) s.Mode=Mode.Swim;
+            ReleaseWork(i);
             Duties[i]=null;
             Crew[i]=default;
             return s;

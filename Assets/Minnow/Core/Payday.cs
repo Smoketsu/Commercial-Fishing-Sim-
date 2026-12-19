@@ -133,7 +133,9 @@ namespace Minnow
             if(i<0) return;
             book.Members[i].Peer=0;
             if(book.Captain==i)
-                book.Captain=book.Connected(book.Mate) ? book.Mate:book.Seat(1);
+                book.Captain=book.Connected(book.Mate) &&
+                    (book.Stage!=TripStage.Settlement || Array.IndexOf(book.Last.Crew,book.Mate)>=0)
+                    ? book.Mate:book.Seat(1);
             if(book.Mate==i || book.Mate==book.Captain) book.Mate=-1;
             book.Revision++;
         }
@@ -166,13 +168,15 @@ namespace Minnow
             {
                 // Replace only the unsigned manifest. Prior wages belong to the original identities.
                 next.Last.Crew=crew;
-                if(!next.Connected(next.Mate)) next.Mate=-1;
             }
             else
             {
                 if(next.Days.Count==0) next.Target=Harbor.Target(next.Online);
                 next.Days.Add(new Receipt{Day=next.Days.Count+1,Seed=unchecked(seed+7919*next.Days.Count),Opening=next.Cash,Crew=crew});
             }
+            // The previous day's mate may be offline on a restored Paid save.
+            // They must sail on this manifest to inherit the signing authority.
+            if(!next.Connected(next.Mate)) next.Mate=-1;
             next.Stage=TripStage.Sailing;
             return Commit(next);
         }
@@ -225,7 +229,7 @@ namespace Minnow
         }
         public bool Pay(ulong actor,int revision,int[] wages)
         {
-            if(!Captain(actor,revision) || Book.Stage!=TripStage.Settlement ||
+            if(!Captain(actor,revision) || Book.Stage!=TripStage.Settlement || Array.IndexOf(Book.Last.Crew,Book.Captain)<0 ||
                 wages==null || wages.Length!=Book.Last.Crew.Length) return false;
             int balance=Book.Cash;
             foreach(int money in wages)
