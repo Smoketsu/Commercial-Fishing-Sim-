@@ -90,7 +90,7 @@ namespace Minnow
                 if(!hits[kind])
                 {
                     var rng=new System.Random(961+kind);
-                    bool sea=kind==(int)Contact.Sea,ice=kind==(int)Contact.Ice;
+                    bool sea=kind==(int)FishImpact.Sea,ice=kind==(int)FishImpact.Ice;
                     float tone=kind switch {1=>712,2=>123,3=>231,4=>1010,5=>78,6=>149,_=>415};
                     float[] samples=new float[sea ? 11200:5200];
                     float low=0;
@@ -103,7 +103,7 @@ namespace Minnow
                         samples[j]=.58f*splash*Mathf.Exp(-t*(sea ? 8:22))+
                             .23f*Mathf.Sin(6.283f*t*tone)*Mathf.Exp(-t*(kind==1 ? 19:44));
                     }
-                    hits[kind]=AudioClip.Create(((Contact)kind).ToString(),samples.Length,1,24000,false);
+                    hits[kind]=AudioClip.Create(((FishImpact)kind).ToString(),samples.Length,1,24000,false);
                     hits[kind].SetData(samples,0);
                 }
                 impacts.PlayOneShot(hits[kind],.68f);

@@ -26,13 +26,13 @@ namespace Minnow
         void ResetFishing()
         {
             for(int i=0;i<6;i++) {ref Rod r=ref Rail(i); r=new Rod{Revision=r.Revision+1};}
+            Fishing.TripSeed=0;
+            Fishing.Port=Fishing.Starboard=Fishing.Outer=default;
             Array.Clear(hand,0,6);
             Array.Clear(looseAge,0,6);
             Array.Clear(deckMotion,0,6);
             Fishing.Impacts=0;
             Fishing.Lid=0;
-            Fishing.TripSeed=0;
-            Fishing.Port=Fishing.Starboard=Fishing.Outer=default;
             Fishing.Hold=new CatchHold{Revision=Fishing.Hold.Revision+1};
         }
         void FreeGear(ulong id)

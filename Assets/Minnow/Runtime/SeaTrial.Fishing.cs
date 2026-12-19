@@ -98,10 +98,10 @@ namespace Minnow
 
         string FishingPrompt(Sailor self,float width,float height,string fallback)
         {
+            PassCue(width,height);
             var fish=latest.Fishing;
             var h=fish.Hold;
             int n=fish.Owned(Me);
-            PassCue(width,height);
             if(!menu)
             {
                 int pending=fish.Pending;

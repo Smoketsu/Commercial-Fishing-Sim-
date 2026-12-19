@@ -22,6 +22,7 @@ AnglingBench.Run(6);
 FightBench.Run();
 FeedingBench.Run();
 LandingBench.Run();
+InteractionBench.Run();
 PaydayBench.Run();
 
 DangerBench.Run(2);
@@ -30,4 +31,3 @@ RecoveryBench.Run();
 LoopBench.Run();
 StabilityBench.Run();
 foreach(int size in new[]{2,4,6}) RescueLinkBench.Run(size);
-InteractionBench.Run();

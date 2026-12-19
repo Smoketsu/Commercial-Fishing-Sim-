@@ -4,6 +4,17 @@
 
 **First playtest** — Have a friend call “Catch!” Can you raise your hands, catch a mackerel, turn and toss it into the port tray without taking a step?
 
+## When combining with main
+
+Main advanced to `1e8f6defa0fc92853fedf5cb86ff5a6e9927817b` during this work. The published branch remains isolated on its original base. A disposable source comparison found two remaining overlapping edits at that head. The movement branch also defines Contact, so this branch uses FishImpact.
+
+| File | Resolution tested in the disposable copy |
+| --- | --- |
+| Assets/Minnow/Core/FirstFish.cs | Keep main’s FishMove-based Surge and Warning. Keep this branch’s Handling with Swing, Loose, Held and Thrown. Preserve Fishing’s exclusion of all four. |
+| Tools/Checks/Program.cs | Retain both argument dispatch blocks before the scenario loop. Keep the interactions benchmark after LandingBench and the other movement, pumping and ocean runs. |
+
+The resulting portable source passed all 96 scenarios plus the combined benchmark run, including 60/60 relays. No Git merge was performed. This check covers portable C# only. Compare later main changes before integration and check the HUD and release poses in Unity.
+
 ## Build the branch
 
 1. Follow the [foundation import](../README.md#first-launch-on-windows) for Unity 6000.0 LTS, HDRP 17, Input System and NGO 2.4.4. Use a clean project copy. For an existing import, keep local edits safe, close Unity and replace the imported Assets/Minnow source with this branch including metadata. Preserve the existing generated asset IDs. Keep CFY4 saves backed up for company testing.

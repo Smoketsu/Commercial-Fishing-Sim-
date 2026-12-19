@@ -5,7 +5,7 @@ namespace Minnow
 {
     public enum HandAction : byte { Raise, Lower, Wind, Release, Cancel, Equip, Return }
     public enum HandPose : byte { Idle, Ready, Wind, Follow, Receive, Cuff }
-    public enum Contact : byte { None, Metal, Gloves, Lid, Ice, Sea, Deck, Rim }
+    public enum FishImpact : byte { None, Metal, Gloves, Lid, Ice, Sea, Deck, Rim }
 
     public partial struct Fishery
     {
@@ -16,7 +16,7 @@ namespace Minnow
             set=>Impacts=(Impacts&0xffffffffffffUL)|((ulong)value<<48);
         }
         public byte Event(int n)=>(byte)(Impacts>>(n*8));
-        internal void Sound(int n,Contact kind)
+        internal void Sound(int n,FishImpact kind)
         {
             int shift=n*8;
             byte value=(byte)(((Event(n)+8)&248)|(int)kind);

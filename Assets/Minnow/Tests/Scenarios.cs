@@ -8,14 +8,14 @@ namespace Minnow
         public static readonly Action[] All={Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteThrow,
             GripLifetime,SafeCarry,ThrowAndRecover,ShoveAndCatch,GripCleanup,CrewPermissions,
             SixRails,TwoCrewCircuit,AccessRules,ForepeakRecovery,
+            ChestEdges,SharedGloves,GloveWindow,PassSafety,ReservedThrows,HardMiss,WorkingHands,RelayFromHook,PassSettlement,
             TransferLiveFish,RecoverFishingGear,BiteAndBreak,SixRodsOneTub,IceAndStow,FirstFishCircuit,BoatPull,
             TackleKinematics,CastTimeline,PassInMotion,
             DiveAndBreach,SlackAndTransfer,SidePressure,BowLength,ContactEffects,FightOnSwell,
             QuietApproach,BaitPlans,FalseTap,SchoolPressure,FeedingCues,LooseCatch,PendingBatch,EscapeGate,
             ReceiptMath,BellSafety,ReplayRelief,BuyerTrip,TowAndDeadline,CaptainRelief,FrozenWrite,
             FloodRates,SquallResponse,PatchRace,ExposureRescue,LooseLoad,GhostWatch,WreckLedger,ReturnRules,TowGeometry,JobRules,LockerTransactions,ReportOrdering,StationJobs,VoiceRoutes,ChartOrders,OperatorBonuses,
-            InputAfterOutage,SharedStationTime,VacatedChart,OffManifestRelief,
-            ChestEdges,SharedGloves,GloveWindow,PassSafety,ReservedThrows,HardMiss,WorkingHands,RelayFromHook,PassSettlement};
+            InputAfterOutage,SharedStationTime,VacatedChart,OffManifestRelief};
         sealed class Sea : ISea { public float Height(V p) => 0; }
         static readonly ISea sea=new Sea();
         static void Check(bool ok,string message) {if (!ok) throw new Exception(message);}

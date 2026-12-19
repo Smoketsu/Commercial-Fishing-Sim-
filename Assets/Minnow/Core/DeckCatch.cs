@@ -78,7 +78,7 @@ namespace Minnow
 
         void LandFish(ref Rod r,int n)
         {
-            Fishing.Sound(n,Contact.Ice);
+            Fishing.Sound(n,FishImpact.Ice);
             Fishing.Disturb(r.Source,true);
             Fishing.Hold.Land();
             if(markedBy!=null && Fishing.Hold.Clock<=markUntil && r.Source==markedSchool)

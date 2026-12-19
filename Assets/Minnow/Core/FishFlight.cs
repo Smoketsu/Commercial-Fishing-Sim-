@@ -20,9 +20,9 @@ namespace Minnow
         {
             public float T;
             public V Normal;
-            public Contact Kind;
+            public FishImpact Kind;
             public int Slot;
-            public void Offer(float t,V normal,Contact kind,int slot=-1)
+            public void Offer(float t,V normal,FishImpact kind,int slot=-1)
             {
                 if(t<0 || t>1 || t>=T) return;
                 T=t;Normal=normal;Kind=kind;Slot=slot;
@@ -36,7 +36,7 @@ namespace Minnow
             leave=Min(leave,Max(x,y));
             return enter<=leave;
         }
-        static void Sweep(ref Hit h,V a,V b,V half,Contact kind,Q orientation=default)
+        static void Sweep(ref Hit h,V a,V b,V half,FishImpact kind,Q orientation=default)
         {
             V d=b-a,n=default;
             float t=float.NegativeInfinity,end=1;
@@ -51,7 +51,7 @@ namespace Minnow
                 if(V.Dot(n,d)>0) return;
                 t=0;
             }
-            h.Offer(t,kind==Contact.Lid ? V.Transform(n,orientation):n,kind);
+            h.Offer(t,kind==FishImpact.Lid ? V.Transform(n,orientation):n,kind);
         }
         static Q Hinge(byte step)=>Q.CreateFromAxisAngle(V.UnitZ,step*(IceStation.OpenAngle*PI/180/IceAccess.Travel));
         void Surfaces(ref Hit h,V a,V b,bool flight)
@@ -60,32 +60,32 @@ namespace Minnow
             foreach(var block in Deck.Blocks)
             {
                 if(block.Name=="Ice chest") continue;
-                Sweep(ref h,a-block.Centre,b-block.Centre,block.Size*.5f+skin,Contact.Metal);
+                Sweep(ref h,a-block.Centre,b-block.Centre,block.Size*.5f+skin,FishImpact.Metal);
             }
             if(Cargo!=0)
             {
                 V p=Deck.Cargo(Cargo);
-                Sweep(ref h,a-p,b-p,new V(.46f,.4f,.46f)+skin,Contact.Metal);
+                Sweep(ref h,a-p,b-p,new V(.46f,.4f,.46f)+skin,FishImpact.Metal);
             }
             if(Box.OnHull) Sweep(ref h,a-Box.Point,b-Box.Point,
-                new V(Tote.Radius,Tote.HalfHeight,Tote.Radius)+skin,Contact.Metal);
+                new V(Tote.Radius,Tote.HalfHeight,Tote.Radius)+skin,FishImpact.Metal);
 
             Q q=Hinge(Fishing.Lid),prior=flight ? Hinge(previousLid):q;
             V LidSpace(V p,Q rotation)=>V.Transform(p-IceStation.Hinge,Q.Conjugate(rotation))-new V(.405f,.022f,0);
-            Sweep(ref h,LidSpace(a,prior),LidSpace(b,q),new V(.425f,.055f,.625f)+skin,Contact.Lid,q);
+            Sweep(ref h,LidSpace(a,prior),LidSpace(b,q),new V(.425f,.055f,.625f)+skin,FishImpact.Lid,q);
 
             // The expanded body is solid unless a descending centre crosses the clear tray.
             V c=new V(IceStation.X,IceStation.Rim*.5f,IceStation.Z);
             var body=new Hit{T=2};
             // Plane crossing uses the centre. Pad the sides horizontally to stop side entries.
-            Sweep(ref body,a-c,b-c,new V(IceAccess.HalfX+Skin,c.Y,IceAccess.HalfZ+Skin),Contact.Rim);
+            Sweep(ref body,a-c,b-c,new V(IceAccess.HalfX+Skin,c.Y,IceAccess.HalfZ+Skin),FishImpact.Rim);
             if(body.T<=1)
             {
                 V p=V.Lerp(a,b,body.T)-c;
                 bool score=flight && body.Normal.Y>.99f && b.Y<a.Y && a.Y>=IceStation.Rim &&
                     Abs(p.X)<=IceAccess.ClearX-Skin && Abs(p.Z)<=IceAccess.ClearZ-Skin &&
                     IceOpen && previousLid>=19 && Fishing.Hold.Room && Fishing.Hold.Carrier==0;
-                h.Offer(body.T,body.Normal,score ? Contact.Ice:Contact.Rim);
+                h.Offer(body.T,body.Normal,score ? FishImpact.Ice:FishImpact.Rim);
             }
         }
 
@@ -137,7 +137,7 @@ namespace Minnow
                 if(V.Dot(p-feet,Forward(s))<.13f || V.Dot(p-from,reach)<.48f*(p-from).Length()*reach.Length()) continue;
                 var wall=new Hit{T=2};
                 Surfaces(ref wall,from,p,false);
-                if(wall.T>1) best.Offer(t,V.Zero,Contact.Gloves,i);
+                if(wall.T>1) best.Offer(t,V.Zero,FishImpact.Gloves,i);
             }
         }
 
@@ -168,26 +168,26 @@ namespace Minnow
             if(a.Y>=Skin && b.Y<Skin)
             {
                 float t=(a.Y-Skin)/(a.Y-b.Y);
-                if(Deck.Supported(V.Lerp(a,b,t))) hit.Offer(t,V.UnitY,Contact.Deck);
+                if(Deck.Supported(V.Lerp(a,b,t))) hit.Offer(t,V.UnitY,FishImpact.Deck);
             }
             float start=r.Point.Y-sea.Height(r.Point),end=next.Y-sea.Height(next);
             if(end<=0)
             {
                 float t=start<=0 ? 0:start/(start-end);
-                if(!Deck.Supported(V.Lerp(a,b,t)) || b.Y<0) hit.Offer(t,V.UnitY,Contact.Sea);
+                if(!Deck.Supported(V.Lerp(a,b,t)) || b.Y<0) hit.Offer(t,V.UnitY,FishImpact.Sea);
             }
             Receivers(ref hit,a,b,n,hull);
             if(hit.T>1) {r.Point=next;return;}
-            if(hit.Kind==Contact.Ice) {LandFish(ref r,n);return;}
+            if(hit.Kind==FishImpact.Ice) {LandFish(ref r,n);return;}
             Fishing.Sound(n,hit.Kind);
-            if(hit.Kind==Contact.Sea)
+            if(hit.Kind==FishImpact.Sea)
             {
                 Fishing.Disturb(r.Source,false);
                 Fishing.Hold.Escaped++;
                 r.Clear(RodPhase.Escaped);
                 return;
             }
-            if(hit.Kind==Contact.Gloves)
+            if(hit.Kind==FishImpact.Gloves)
             {
                 int i=hit.Slot;
                 r.Give(Crew[i].Id);
@@ -201,7 +201,7 @@ namespace Minnow
             V rel=V.Transform(v-baseSpeed,Q.Conjugate(hull.Rotation));
             float inward=Min(0,V.Dot(rel,hit.Normal));
             rel=(rel-inward*hit.Normal)*.69f-inward*hit.Normal*.38f;
-            if(hit.Kind==Contact.Deck && SettlePoint(ref at))
+            if(hit.Kind==FishImpact.Deck && SettlePoint(ref at))
             {
                 r.Point=at;
                 DropCatch(ref r,n);
@@ -210,14 +210,14 @@ namespace Minnow
             }
             // A closing lid can squeeze the proxy between two faces. Roll out over
             // the nearest clear inboard lip instead of repeatedly hitting at t=0.
-            if(hit.Kind==Contact.Rim && hit.T==0 && at.Y>IceStation.Rim && !IceOpen)
+            if(hit.Kind==FishImpact.Rim && hit.T==0 && at.Y>IceStation.Rim && !IceOpen)
             {
                 at.X=IceAccess.X+IceAccess.HalfX+Skin+.02f;
                 at.Y=IceStation.Rim;
                 rel=new V(1.1f,.34f,0);
             }
             // Don't settle on a lid, coaming or flat ballast. Spill toward the free aisle.
-            if(hit.Normal.Y>.55f && (rel.Y<1.2f || hit.Kind==Contact.Lid || hit.Kind==Contact.Rim))
+            if(hit.Normal.Y>.55f && (rel.Y<1.2f || hit.Kind==FishImpact.Lid || hit.Kind==FishImpact.Rim))
             {
                 if(at.Z>Deck.Length*.5f) {rel.X=at.X<0 ? -2.25f:2.25f;rel.Z=1.3f;}
                 else if(at.Y>2.35f) rel.Z=-2.8f;
