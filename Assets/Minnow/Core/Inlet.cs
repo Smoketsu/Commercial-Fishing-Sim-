@@ -14,7 +14,7 @@ namespace Minnow
         public float Time,Shift,Throttle,Wind;
         public bool Storm,AtSea,Buyer,Return;
         public Crossing Preview;
-        public V Hull;
+        public V Hull,Velocity;
         public Fishery Fish;
         public V[] Rescue;
         public int Rescues;
@@ -101,7 +101,7 @@ namespace Minnow
             if(!whale && pass.North<0) z+=Ease(19,35,Abs(x))*6;
             V p=new V(x,0,z);
             float safe=whale ? 35:20;
-            float away=z>=f.Hull.Z ? 1:-1;
+            float away=Math.Clamp((z-f.Hull.Z)*.25f,-1,1);
             float steer=Ease(safe,6,Range(p,f.Hull));
             p.Z+=away*steer*(whale ? 6:4);
             float distance=Range(p,f.Hull);
@@ -127,15 +127,20 @@ namespace Minnow
             float glide=Ease(4,21,t)-Ease(39,51,t);
             V p=cove ? Shelf+new V(-1-10*glide,0,2*Sin(.13f*t)):
                 new V(12+8*Cos(t*.09106f),0,-33+2*Sin(.09106f*t));
-            float dist=Range(p,f.Hull);
+            // Hold the dive in the wake of a passing hull. Project its last
+            // few seconds from shared velocity, so a late observer need not
+            // carry a local scare timer or start a new encounter.
+            var velocity=Fishery.Flat(f.Velocity);
+            float seconds=Math.Clamp(V.Dot(f.Hull-p,velocity)/Max(.1f,velocity.LengthSquared()),0,4);
+            float dist=Range(p,f.Hull-seconds*velocity);
             float threat=Max(Ease(12+13*Abs(f.Throttle),7,dist),Ease(6,0,f.Clearance(p)));
-            float watch=Max(Ease(8,10,t)*Ease(22,19-6*threat,t),Ease(31,33,t)*Ease(41,38,t));
+            float watch=Max(Ease(8,10,t)*Ease(22-5*threat,19-5*threat,t),Ease(31,33,t)*Ease(41,38,t));
             if(!cove) watch=Max(watch,Ease(49,51,t)*Ease(62,59,t));
             if(f.Storm || !f.AtSea) watch=0;
             float rest=cove ? (f.Storm || !f.AtSea ? 1:1-Ease(3,7,t)*Ease(52,47,t)):0;
             watch*=1-threat;
             p.Y=-1.9f+watch*1.82f+rest*2.62f;
-            if(rest>.99f) p=Shelf+new V(-1,.72f,0);
+            if(rest>0) p=V.Lerp(p,Shelf+new V(-.29f,1.06f,0),rest);
             float yaw=-1.57f+.32f*Sin(t*.2f);
             return new SurfacePose{Active=true,Point=p,Rotation=Q.CreateFromYawPitchRoll(yaw,-.47f*watch+.32f*Ease(3,5,t)*Ease(8,5,t),0),
                 Look=Math.Clamp(Atan2(f.Hull.X-p.X,f.Hull.Z-p.Z)-yaw,-.92f,.92f)*watch,

@@ -8,15 +8,6 @@ namespace Minnow.Editor
             var t=Root(root,"Gull Inlet",Vector3.zero);
             var v=t.gameObject.AddComponent<FishView>();
             var kit=new TackleBake(t);
-            v.coast=Root(t,"Distant headlands",Vector3.zero);
-            for(int i=0;i<17;i++)
-            {
-                float a=(i+1)*Mathf.PI/9;
-                float h=26+14*Mathf.Sin(i*3.71f)+8*Mathf.Cos(i*2);
-                var rock=Part(v.coast,"Far ridge",i%2==0 ? "425858":"425368",
-                    new Vector3(Mathf.Sin(a)*225,-9,Mathf.Cos(a)*225),new Vector3(134,h*2,79),PrimitiveType.Sphere);
-                rock.localRotation=Quaternion.Euler(0,a*Mathf.Rad2Deg,13*Mathf.Cos(3*i));
-            }
             for(int i=0;i<3;i++)
             {
                 var school=v.schools[i]=Root(t,"Feeding school "+(i+1),Vector3.zero);

@@ -15,6 +15,7 @@ namespace Minnow
         public Ocean ocean;
         public ShipView view;
         public Camera eyes;
+        public InletView inlet;
 
         readonly Watch sim=new Watch();
         readonly InputWindow[] streams=new InputWindow[6];
@@ -274,6 +275,7 @@ namespace Minnow
                 ocean.ReleaseClock();
             }
             BuoyView();
+            if(inlet) inlet.Show(latest,board,local!=null,ScreenState,ocean,eyes,Time.unscaledTime-received,Radiocall);
             if(local!=null && latest.RecoveryClock.Active)
             {
                 fightCamera=default;
@@ -292,6 +294,9 @@ namespace Minnow
                 eyes.fieldOfView=fov;
                 eyes.transform.position=new Vector3(8,5,-12);
                 eyes.transform.LookAt(new Vector3(0,1.4f,0));
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if(inlet)inlet.IdleCamera(eyes);
+#endif
                 return;
             }
             float interval=Mathf.Max(1,latest.Tick-older.Tick)*Motor.Dt;
