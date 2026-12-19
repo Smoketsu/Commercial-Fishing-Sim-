@@ -1,6 +1,8 @@
 # Commercial Fishing Simulator · Tin Minnow
 
-**0.8.1 Storm recovery** · [Unity setup and test handoff](Docs/Recovery.md) · [Payday rules](Docs/Payday.md). Use a separate project copy and regenerate Sea Trial for protocol **14**. Back up older saves before opening. This branch upgrades CFY2 to CFY3 on write.
+**0.9 Full Loop** · [Integration guide and playtests](Docs/FullLoop.md) · [Storm recovery](Docs/Recovery.md) · [Payday](Docs/Payday.md). Regenerate Sea Trial and use protocol **15** on all machines. Back up saves first. The first write upgrades legacy CFY2 or CFY3 to CFY4.
+
+**Train and communicate** · At the pier, open the locker and choose a training job. Buy gear after payday. Enable the microphone individually at the pier or via F1. Hold V for radio, tap middle mouse to mark a station or hold it to issue an order.
 
 **Preview a rescue** · In host practice press F2 for sinking and tow, Left Shift + F2 for a crew wipe or Left Ctrl + F2 for a late tow. The host can press Space to skip.
 
@@ -44,6 +46,10 @@ The weather, forced overboard, respawn, practice mate and reset shortcuts are pr
 
 | Input | Result |
 | --- | --- |
+| N held | Scan at the chart or monitor the helm or open service hatch |
+| B held | Clear a fouled intake at the open hatch, or hook the practice buoy from the rail |
+| Middle mouse | Tap to ping or hold and drag for orders |
+| V held | Use crew radio with the mic enabled |
 | F2, Left Shift + F2, Left Ctrl + F2 in host practice | Preview sinking, crew wipe or deadline tow |
 | Space during the return | Skip for the crew as host |
 | F4, F5 in host practice | Start a squall warning or immediate double leak, enabling exposure |
@@ -80,6 +86,7 @@ The weather, forced overboard, respawn, practice mate and reset shortcuts are pr
 
 ## Development
 
+- [0.9 Full Loop and current Unity handoff](Docs/FullLoop.md)
 - [0.8.1 Storm recovery and Unity handoff](Docs/Recovery.md)
 - [0.8 Danger mechanics and outstanding Unity checks](Docs/Danger.md)
 - [Q1 simulation results for two to six players](Docs/Payday-Economy.md)
