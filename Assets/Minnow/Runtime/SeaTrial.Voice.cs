@@ -11,7 +11,7 @@ namespace Minnow
         {
             public AudioSource Source;
             public SpeechQueue Queue;
-            public float Volume=1,Until;
+            public float Volume=1,Until,Heard;
             public bool Muted,Radio;
         }
         struct Budget { public int Since,Frames,Last; }
@@ -22,7 +22,7 @@ namespace Minnow
         string device,voiceHint="";
         float[] microphoneFrame;
         int readHead,voiceSequence,voiceEpoch;
-        float gateUntil,startMic,radioUntil;
+        float gateUntil,startMic,radioUntil,transmitUntil;
         bool wasLive,previousRadio;
         bool Radiocall=>Time.unscaledTime<radioUntil;
         bool RadioKey=>Keyboard.current!=null && Keyboard.current.vKey.isPressed;
@@ -75,6 +75,7 @@ namespace Minnow
                 if(!radio && Time.unscaledTime>=gateUntil) continue;
                 var data=new byte[Speech.Samples];
                 for(int i=0;i<data.Length;i++) data[i]=Speech.Encode(microphoneFrame[i*capture.channels]);
+                transmitUntil=Time.unscaledTime+.19f;
                 local.SpeakRpc(latest.Epoch,++voiceSequence,radio,data);
             }
         }
@@ -113,33 +114,37 @@ namespace Minnow
                 var go=new GameObject("Voice "+sender);
                 go.transform.SetParent(transform,false);
                 l.Source=go.AddComponent<AudioSource>();
-                l.Source.playOnAwake=false;l.Source.loop=true;l.Source.dopplerLevel=0;
+                l.Source.priority=12;l.Source.playOnAwake=false;l.Source.loop=true;l.Source.dopplerLevel=0;
                 l.Source.rolloffMode=AudioRolloffMode.Linear;l.Source.minDistance=2;l.Source.maxDistance=Speech.Range;
                 l.Queue=new SpeechQueue();
                 l.Source.clip=AudioClip.Create("Crew speech",Speech.Rate,1,Speech.Rate,true,l.Queue.Read);
                 l.Source.Play();
             }
-            if(!l.Queue.Push(sequence,data,l.Radio!=radio || Time.unscaledTime>l.Until)) return;
+            bool changed=l.Radio!=radio;
+            if(!l.Queue.Push(sequence,data,changed || Time.unscaledTime>l.Until)) return;
+            if(changed)l.Heard=0;
             l.Radio=radio;l.Until=Time.unscaledTime+.24f;
-            if(radio) radioUntil=l.Until;
+            // V may carry silence. A received packet alone is not speech.
+            for(int i=0;i<data.Length;i++)
+                if(Math.Abs(data[i]-128)>24){l.Heard=l.Until;break;}
         }
         void StopSpeaker(Listener l)
         {
             if(!l.Source) return;
             l.Source.Stop();Destroy(l.Source.clip);Destroy(l.Source.gameObject);
-            l.Source=null;l.Queue=null;
+            l.Source=null;l.Queue=null;l.Until=l.Heard=0;
         }
         void ResetComms()
         {
             StopMic();
             foreach(var l in speakers.Values) StopSpeaker(l);
             speakers.Clear();traffic.Clear();lastCall.Clear();marks.Clear();wheel=false;
-            voiceSequence=0;radioUntil=0;
+            voiceSequence=0;radioUntil=transmitUntil=0;
         }
         void VoiceFrame()
         {
             bool active=ScreenState==PortView.Sailing;
-            retired.Clear();
+            retired.Clear();radioUntil=0;
             foreach(var item in speakers)
             {
                 Sailor person=latest.Get(item.Key);
@@ -149,7 +154,9 @@ namespace Minnow
                 if(!active || l.Muted || voiceEpoch!=latest.Epoch) {StopSpeaker(l);continue;}
                 l.Source.transform.position=person.World(latest.Hull).U()+Vector3.up*1.4f;
                 l.Source.spatialBlend=l.Radio ? 0:1;
-                l.Source.volume=l.Volume;
+                l.Source.volume=l.Volume*Level(Bus.Crew)*(l.Radio || Danger.InCabin(person.Pos) && person.Local?1:1-.19f*mix.Room);
+                if(DeckDisplay.AudibleRadio(l.Radio,l.Muted,l.Source.volume,l.Heard,Time.unscaledTime))
+                    radioUntil=Math.Max(radioUntil,l.Heard);
             }
             foreach(ulong key in retired) speakers.Remove(key);
             voiceEpoch=latest.Epoch;
@@ -178,20 +185,20 @@ namespace Minnow
             int line=0;
             if(capture)
             {
-                bool radio=RadioKey && !wheel && Application.isFocused;
-                GUI.Box(new Rect(width-280,144,264,25),radio ? "V    /    TRANSMITTING RADIO":
-                    latest.Get(Me).Mode==Mode.Ghost ? "GHOST    /    V for radio":"MIC ON    /    Nearby · V for radio");
+                bool tx=wasLive && !wheel && Application.isFocused && Time.unscaledTime<transmitUntil;
+                Tile(width-314,16,298,34,tx?(previousRadio?"Sending · Radio":"Speaking · Nearby"):"Mic on",tx?seaGlass:paper,
+                    tx && previousRadio?Icon.Radio:Icon.Speaker,17);
                 line++;
             }
             foreach(var pair in speakers)
             {
                 var l=pair.Value;
-                if(l.Muted || !l.Source || Time.unscaledTime>=l.Until) continue;
+                if(l.Muted || !l.Source || l.Source.volume<=0 || Time.unscaledTime>=l.Heard)continue;
                 var s=latest.Get(pair.Key);
-                string place=s.Mode==Mode.Helm ? "Helm":s.Mode==Mode.Deck ?
+                string place=s.Mode==Mode.Helm?"Helm":s.Mode==Mode.Deck?
                     Deck.Nearby(s.Pos,s.Mode,latest.Cargo).ToString():s.Mode.ToString();
-                GUI.Box(new Rect(width-280,144+line++*26,264,25),
-                    (l.Radio ? "RADIO   ":"VOICE   ")+NameOf(pair.Key)+"   /   "+(place=="None" ? "Deck":place));
+                Tile(width-314,16+line++*39,298,34,NameOf(pair.Key)+" · "+(place=="None"?"Deck":place),
+                    l.Radio?honey:seaGlass,l.Radio?Icon.Radio:Icon.Speaker,18);
             }
         }
     }

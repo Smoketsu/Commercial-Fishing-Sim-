@@ -43,6 +43,7 @@ namespace Minnow
             GUILayout.EndHorizontal();
             scroll=GUILayout.BeginScrollView(scroll);
             var b=board;
+            GUILayout.Label(latest.Pranks==0?"Rescues only":"Crew pranks on");
             bool frozen=latest.DayClock==-2 || (company!=null && company.Frozen);
             if(frozen)
             {
@@ -229,49 +230,9 @@ namespace Minnow
                 bell=AudioClip.Create("Harbor bell",samples.Length,1,48000,false);
                 bell.SetData(samples,0);
             }
-            bellSource.pitch=1;bellSource.PlayOneShot(bell);
+            bellSource.volume=Level(Bus.Alerts);bellSource.pitch=1;bellSource.PlayOneShot(bell);
         }
 
-        void ReturnHud(float width,float height,Frame frame,Sailor self)
-        {
-            if(board==null || menu || latest.DayClock<=0) return;
-            var offset=Harbor.Offset(frame);
-            float bearing=Mathf.Repeat(Mathf.Atan2(offset.X,offset.Z)*Mathf.Rad2Deg,360);
-            int seconds=(latest.DayClock+49)/50;
-            var cargo=latest.Fishing.Hold;
-            int secured=Harbor.Secured(cargo);
-            int sale=secured+Harbor.Price(cargo.CurrentCents,false);
-            float toward=System.Numerics.Vector3.Dot(offset,frame.Velocity)/Mathf.Max(.1f,offset.Length());
-            bool inbound=!Harbor.Inside(frame) && toward>.25f;
-            float eta=offset.Length()/Mathf.Max(.25f,toward)+15;
-            bool tight=inbound && eta>=seconds;
-            string alarm=seconds<=30 ? "  ·  LAST CALL":board.Tied ? "  ·  TIED":
-                seconds<=120 ? "  ·  RETURN NOW":tight ? "  ·  LITTLE TIME":seconds<=180 ? "  ·  PLAN RETURN":"";
-            string route;
-            if(board.Lines==0) route="Leave the lamps    /    Fishing grounds 96 m north";
-            else if(!Harbor.Inside(frame))
-            {
-                route=$"Buyer   {offset.Length():F0} m   {bearing:000}°    /    Approach below 2 kn";
-                if(inbound) route+=$"   ·   ~{eta:F0}s   /   {seconds-eta:+0;-0;0}s spare";
-            }
-            else if(!Harbor.Safe(frame,DockSkill)) route=$"Slow below {Harbor.DockLimit(DockSkill):F1} kn    /    {Harbor.Speed(frame):F1} kn";
-            else if(self.Mode!=Mode.Deck && self.Mode!=Mode.Helm) route="Get aboard to handle lines or sell";
-            else if(!board.Tied) route="M   Tie up    /    Clock runs until the sale";
-            else if(saleHeld>0) route=$"End day for ${sale}    {saleHeld/SaleSeconds:P0}    /    Release H to cancel";
-            else route="M   Cast off     /     Hold H to end day   •   "+(sale==0 ? "EMPTY   $0":"$"+sale);
-            int atRisk=latest.Fishing.Pending;
-            string extra=atRisk==0 ? "":$"    {atRisk} unsold";
-            var old=GUI.color;
-            if(seconds<=120 || tight) GUI.color=seconds<=30 ? new Color(1,.45f,.3f):new Color(1,.83f,.4f);
-            GUI.Box(new Rect(Mathf.Min(width/2-272,width-864),76,544,66),
-                $"<b>DAY {board.Last.Day} / 3     {seconds/60:00}:{seconds%60:00}{alarm}</b>\n"+
-                $"Owed ${board.Owed}    Sale ${sale}    Tow ${Harbor.Secured(cargo,true)} cash only{extra}\n"+route);
-            GUI.color=old;
-            if(!Harbor.Inside(frame) && offset.Length()<350)
-            {
-                var p=eyes.WorldToScreenPoint(Harbor.Berth.U()+Vector3.up*5);
-                if(p.z>0) GUI.Box(new Rect(p.x/GUI.matrix.m00-83,height-p.y/GUI.matrix.m11,166,25),$"BUYER    /    {Harbor.DockLimit(DockSkill):F1} kn");
-            }
-        }
+
     }
 }

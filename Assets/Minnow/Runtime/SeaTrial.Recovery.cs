@@ -79,7 +79,7 @@ namespace Minnow
             if(tow)
             {
                 tug.SetPositionAndRotation(shot.Tug.U(),shot.TugRotation.U());
-                beacon.intensity=35+470*Mathf.Pow(Mathf.Max(0,Mathf.Sin(shot.TowTime*8)),4);
+                beacon.intensity=reducedFlashes?95:35+470*Mathf.Pow(Mathf.Max(0,Mathf.Sin(shot.TowTime*8)),4);
             }
             Vector3 a=shot.Hawser(0).U();
             for(int i=0;i<hawser.Length;i++)

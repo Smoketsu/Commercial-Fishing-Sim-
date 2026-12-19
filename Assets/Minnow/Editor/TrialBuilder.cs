@@ -24,6 +24,13 @@ namespace Minnow.Editor
             var hd=GraphicsSettings.currentRenderPipeline as HDRenderPipelineAsset;
             if (hd==null) throw new InvalidOperationException("Select the High Definition 3D template and active HDRP quality level.");
             if (!AssetDatabase.IsValidFolder(Dir)) AssetDatabase.CreateFolder("Assets","MinnowGenerated");
+            foreach(string cue in new[]{"Block","Exhaust","Air","Water","Spray","Bilge","Shift","Fender","Winch","Patch","Latch","Ice",
+                "Slap0","Slap1","Slap2","Fish0","Fish1","Fish2"})
+            {
+                var clip=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Minnow/Resources/DeckAudio/"+cue+".wav");
+                if(!clip || clip.channels!=1 || clip.frequency!=24000)
+                    throw new InvalidOperationException("Missing or invalid 24 kHz mono deck audio: "+cue);
+            }
             EnableWater(hd);
             if (GraphicsSettings.defaultRenderPipeline is HDRenderPipelineAsset defaultHD) EnableWater(defaultHD);
             for (int i=0;i<QualitySettings.names.Length;i++)

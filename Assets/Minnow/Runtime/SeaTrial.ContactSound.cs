@@ -7,6 +7,7 @@ namespace Minnow
         readonly AudioClip[] footsteps=new AudioClip[9];
         readonly AudioSource[] contactSources=new AudioSource[18];
         readonly AudioLowPassFilter[] contactFilters=new AudioLowPassFilter[18];
+        readonly float[] contactLevel=new float[18];
         float contactVolume=1;
 
         void PrepareContacts()
@@ -43,7 +44,8 @@ namespace Minnow
             a.spatialBlend=own ? 0:1;
             a.clip=footsteps[(int)cue];
             a.pitch=speed;
-            a.volume=level*(own ? 1:.72f)*contactVolume*(Radiocall ? .52f:1);
+            contactLevel[i*3+channel]=level*(own ? 1:.72f);
+            a.volume=contactLevel[i*3+channel]*contactVolume*Level(Bus.Gear);
             a.Play();
         }
 

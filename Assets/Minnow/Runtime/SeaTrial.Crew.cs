@@ -15,7 +15,7 @@ namespace Minnow
         string NameOf(ulong key)
         {
             int i=board?.Seat(key)??-1;
-            return i>=0 ? board.Label(i):key==PracticeId ? "Mate":"#"+key;
+            return i>=0 ? board.Members[i].Name:key==Me?"You":key==PracticeId?"Mate":"Crew "+key;
         }
         public bool Practice(bool slipping)
         {

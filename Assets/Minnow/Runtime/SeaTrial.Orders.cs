@@ -67,11 +67,19 @@ namespace Minnow
         }
         public void ShowOrder(ulong sender,Anchor a,Order order,int seen,int issued)
         {
-            if(seen<latest.Epoch || issued+300<latest.Tick) return;
+            if(seen!=latest.Epoch || issued+300<latest.Tick || latest.RecoveryClock.Active)return;
+            bool grouped=false;
+            for(int i=marks.Count-1;i>=0;i--)
+            {
+                var prior=marks[i];
+                if(prior.Epoch!=seen || prior.Expires<=issued)continue;
+                if(prior.Sender==sender && prior.Expires>=issued+300)return;
+                if(prior.Anchor==a && prior.Order==order){grouped=true;marks.RemoveAt(i);}
+            }
             for(int i=marks.Count-1;i>=0;i--) if(marks[i].Sender==sender) marks.RemoveAt(i);
             if(marks.Count>=6) marks.RemoveAt(0);
             marks.Add(new Marked{Sender=sender,Anchor=a,Order=order,Epoch=seen,Expires=issued+300});
-            if(warning) warning.PlayOneShot(knock,.35f);
+            if(!grouped && !menu && warning) warning.PlayOneShot(knock,.35f);
         }
         void OrderHud(float w,float h)
         {
@@ -93,12 +101,7 @@ namespace Minnow
                 if(m.Epoch<latest.Epoch || m.Expires<latest.Tick) {marks.RemoveAt(i);continue;}
                 if(m.Epoch!=latest.Epoch) continue;
                 Vector3 point=Callouts.Point(m.Anchor,display.Hull,display.Fishing).U();
-                var pos=eyes.WorldToScreenPoint(point);
-                float x=pos.x/GUI.matrix.m00,y=h-pos.y/GUI.matrix.m11;
-                if(pos.z<0) {x=x<w/2 ? w:0;y=h/2;}
-                string label=NameOf(m.Sender)+"    "+m.Order+"   /   "+Callouts.Names[(int)m.Anchor];
-                GUI.color=new Color(1,.85f,.36f);
-                GUI.Box(new Rect(Mathf.Clamp(x-144,4,w-292),Mathf.Clamp(y-33,146,h-119),288,27),label);
+                PinWorld(point,NameOf(m.Sender)+" · "+m.Order+" · "+Callouts.Names[(int)m.Anchor],honey);
             }
             GUI.color=old;
         }

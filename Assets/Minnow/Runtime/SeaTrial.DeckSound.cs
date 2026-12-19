@@ -1,0 +1,225 @@
+using UnityEngine;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    public sealed partial class SeaTrial
+    {
+        enum Bus { Master, Crew, Machinery, Sea, Environment, Gear, Alerts }
+        static readonly string[] channels={"Master","Crew voice","Machinery","Sea and weather","Environment","Gear","Interface and warnings"};
+        readonly float[] levels=new float[7];
+        float Level(Bus bus)=>levels[0]*levels[(int)bus];
+        public float EnvironmentGain=>Level(Bus.Environment)*mix.Outside;
+        DeckMix mix;
+        AudioSource engine,exhaust,pump,breeze,quay;
+        readonly AudioSource[] details=new AudioSource[6];
+        readonly Bus[] routes=new Bus[6];
+        readonly float[] intensity=new float[6];
+        readonly AudioLowPassFilter[] tone=new AudioLowPassFilter[5];
+        readonly System.Random detailRandom=new System.Random(9078);
+        float nextSlap,nextCreak,nextQuay,lastShift,captionEnd,rulesUntil;
+        int lastGear,variant;
+        string caption;
+        bool underway;
+        static readonly string[] slap={"Slap0","Slap1","Slap2"},fishHit={"Fish0","Fish1","Fish2"};
+        readonly System.Collections.Generic.Dictionary<string,AudioClip> library=new System.Collections.Generic.Dictionary<string,AudioClip>();
+
+        AudioSource Emitter(string name,Transform parent,V p,float reach=16)
+        {
+            var go=new GameObject(name);
+            go.transform.SetParent(parent,false);
+            go.transform.localPosition=p.U();
+            var a=go.AddComponent<AudioSource>();
+            a.playOnAwake=false;a.dopplerLevel=0;a.spatialBlend=1;a.minDistance=2;
+            a.maxDistance=reach;a.rolloffMode=AudioRolloffMode.Linear;
+            a.priority=154;
+            return a;
+        }
+
+        void PrepareDeckSound()
+        {
+            foreach(var clip in Resources.LoadAll<AudioClip>("DeckAudio"))library[clip.name]=clip;
+            AudioSource Bed(string clip,V p,int index,float spatial)
+            {
+                var a=Emitter(clip,view.hull,p,32);
+                a.clip=library[clip];a.loop=true;a.spatialBlend=spatial;
+                tone[index]=a.gameObject.AddComponent<AudioLowPassFilter>();
+                tone[index].cutoffFrequency=20000;
+                return a;
+            }
+            engine=Bed("Block",Deck.Hatch-V.UnitY*.4f,0,.52f);
+            exhaust=Bed("Exhaust",new V(.2f,.09f,-5.15f),1,.74f);
+            pump=Bed("Bilge",Deck.Hatch,2,1);
+            breeze=Bed("Air",V.Zero,3,0);
+            quay=Emitter("Pier winch",transform,V.Zero,78);
+            quay.transform.position=(Harbor.Berth+new V(-12,1,-4)).U();
+            quay.clip=library["Winch"];
+            tone[4]=quay.gameObject.AddComponent<AudioLowPassFilter>();
+            for(int i=0;i<details.Length;i++)details[i]=Emitter("Deck event",view.hull,V.Zero);
+            PrepareDangerAudio();
+        }
+        void Caption(string text,float seconds=1.65f)
+        {
+            if(menu || !captions || captionEnd>Time.unscaledTime && caption=="Reel running · Your rod")return;
+            caption=text;captionEnd=Time.unscaledTime+seconds;
+        }
+        void Spot(string clip,V pos,float gain,Bus bus=Bus.Gear,string words=null)
+        {
+            // One reserved lane for machinery. Never queue a backlog behind an impact.
+            int i=bus==Bus.Machinery ? 5:0;
+            if(i==0)
+            {
+                while(i<5 && details[i].isPlaying)i++;
+                if(i==5)return;
+            }
+            var a=details[i];
+            a.transform.localPosition=pos.U();
+            a.clip=library[clip];routes[i]=bus;intensity[i]=gain;
+            a.volume=gain*Level(bus);a.Play();
+            if(words!=null && (eyes.transform.position-a.transform.position).sqrMagnitude<225) Caption(words);
+        }
+
+        void StopDeckSound()
+        {
+            underway=false;mix=default;
+            engine.Stop();exhaust.Stop();pump.Stop();breeze.Stop();quay.Stop();
+            foreach(var a in details)a.Stop();
+            foreach(var a in leaks)a.Stop();
+            if(reelAudio)reelAudio.Stop();
+            nextClick=captionEnd=rulesUntil=cancelledUntil=0;caption=null;lastGear=0;
+            marks.Clear();
+            StopWeather();
+        }
+
+        void ObserveDeck(Snapshot n)
+        {
+            bool continuous=DeckDisplay.Continuous(latest.Tick,n.Tick,latest.Epoch,n.Epoch);
+            bool active=n.DayClock>=0 && !n.RecoveryClock.Active && n.Get(Me).Id!=0;
+            if(!continuous || !active || latest.RecoveryClock.Active || latest.DayClock<0 || latest.Get(Me).Id==0)
+            {
+                if(underway)StopDeckSound();
+                if(active)rulesUntil=Time.unscaledTime+4;
+                return;
+            }
+            if(n.Pranks!=latest.Pranks)rulesUntil=Time.unscaledTime+4;
+            int oldRail=latest.Fishing.Owned(Me);
+            if(oldRail>=0 && n.Fishing.At(oldRail).Owner!=Me)
+            {
+                if(reelAudio)reelAudio.Stop();
+                nextClick=0;captionEnd=0;
+            }
+            if(oldRail>=0 && DeckDisplay.OwnBite(Me,latest.Fishing.At(oldRail),n.Fishing.At(oldRail)))StartBite();
+            DangerSounds(n);
+            var water=n.Risk.Water;
+            var prev=latest.Risk.Water;
+            if(prev.Pump!=water.Pump)
+                Spot("Shift",Deck.Hatch,.58f,Bus.Machinery,water.Pump!=0?"Pump running":"Pump stopped");
+            if(prev.Holes!=water.Holes)
+            {
+                for(int side=1;side<=2;side++)
+                {
+                    if(prev.Open(side)==water.Open(side))continue;
+                    string where=side==1?"Port":"Starboard";
+                    if(water.Open(side))Caption("Leak · "+where);
+                    else Spot("Patch",Danger.Seam(side),.75f,Bus.Gear,where+" seam sealed");
+                }
+            }
+            if(n.Hatch!=latest.Hatch) Spot("Latch",Deck.Hatch,.47f);
+            var chest=n.Hull.Local(Callouts.Point(Anchor.Ice,n.Hull,n.Fishing));
+            var old=latest.Fishing.Hold;var h=n.Fishing.Hold;
+            if(n.Ice!=latest.Ice)Spot("Latch",chest,.6f);
+            if(h.Slots>old.Slots)Spot("Latch",Deck.Pad(h.Slots-1),.8f,Bus.Gear,"Box secured");
+            else if(h.Count>old.Count)Spot(fishHit[variant++%3],chest,.64f,Bus.Gear,"Fish in tub");
+            else if(h.Stage!=old.Stage && h.Stage!=Pack.Filling)
+                Spot(h.Stage==Pack.Iced?"Ice":"Latch",chest,.66f,Bus.Gear,h.Stage==Pack.Iced?"Ice added":"Box sealed");
+            bool landed=false;
+            for(int i=0;i<6;i++)
+            {
+                var a=latest.Fishing.At(i);var b=n.Fishing.At(i);
+                if(!landed && b.Phase==RodPhase.Loose && a.Phase!=RodPhase.Loose && a.Fish==b.Fish)
+                {
+                    Spot(fishHit[variant++%3],b.Point,.73f,Bus.Gear,"Fish on deck");
+                    landed=true;
+                }
+                var s=n.At(i);
+                if(s.Id==0)continue;
+                var past=latest.Get(s.Id);
+                if(past.Id==0)continue;
+                if(s.Mode==Mode.Deck && (past.Mode==Mode.Climbing || Danger.Wet(past.Mode)))
+                    Caption(NameOf(s.Id)+" aboard");
+            }
+        }
+
+        void DeckSound(Sailor s,bool stalled)
+        {
+            float now=Time.unscaledTime;
+            float dt=Time.unscaledDeltaTime;
+            if(stalled || display.DayClock<0)
+            {
+                if(underway)StopDeckSound();
+                return;
+            }
+            if(!underway)
+            {
+                underway=true;nextSlap=now+1;nextCreak=now+3;nextQuay=now+2;
+                lastGear=display.Throttle<-.04f?-1:0;
+            }
+            var f=display.Hull;
+            float room=exterior || !s.Local ? 0:Mathf.Clamp01((s.Pos.Z-.73f)*1.65f)*Mathf.Clamp01((1.55f-Mathf.Abs(s.Pos.X))*3);
+            mix.Step(dt,display.Throttle,display.Panel.Red!=0,room,muffled,Radiocall);
+            float speed=Mathf.Clamp01(Harbor.Speed(f)/15);
+            float weather=Mathf.Clamp01(ocean.Severity*.5f);
+            for(int i=0;i<contactSources.Length;i++)
+                if(contactSources[i].isPlaying)contactSources[i].volume=contactLevel[i]*contactVolume*Level(Bus.Gear);
+            float power=Level(Bus.Machinery)*mix.RadioGain*(1-.67f*mix.Under);
+            float drive=mix.Drive;
+            float distance=exterior ? 1:1-Mathf.InverseLerp(7,30,(eyes.transform.position-view.hull.position).magnitude);
+            float throttle=display.Throttle;
+            float load=Mathf.Clamp01(drive*1.25f-speed*.5f+(display.Panel.Red!=0?.21f:0));
+            float filter=Mathf.Lerp(Mathf.Lerp(18000,2400,mix.Room),710,mix.Under);
+            for(int i=0;i<tone.Length;i++)tone[i].cutoffFrequency=filter;
+            Mix(engine,power*(.23f+.12f*drive+.065f*mix.Room)*distance,mix.Pitch);
+            Mix(exhaust,power*(.025f+.31f*load)*distance,mix.Pitch);
+            Mix(pump,power*(display.Risk.Water.Pump!=0?.32f:0));
+            if(throttle<-.04f && lastGear>=0)
+            {
+                if(now-lastShift>.65f)Spot("Shift",Deck.Hatch,.82f,Bus.Machinery,"Reverse engaged");
+                lastGear=-1;lastShift=now;
+            }
+            else if(throttle>-.01f)lastGear=0;
+            float cross=ocean.settings?ocean.settings.crossWind*Mathf.Deg2Rad:0;
+            var wind=new V(Mathf.Cos(cross),0,Mathf.Sin(cross))*(2+weather*10)-Fishery.Flat(f.Velocity);
+            float breezeSpeed=Mathf.Clamp01(wind.Length()/17);
+            breeze.panStereo=.32f*Vector3.Dot(eyes.transform.right,-wind.U().normalized);
+            Mix(breeze,Level(Bus.Sea)*mix.Outside*mix.RadioGain*(.055f+.27f*breezeSpeed),.76f+.36f*breezeSpeed);
+            if(ocean.contact)
+            {
+                ocean.contact.ListenerLevel=Level(Bus.Sea)*mix.Outside*mix.RadioGain;
+                ocean.contact.Cutoff=filter;
+            }
+            if(now>=nextSlap && ocean.contact && ocean.contact.isActiveAndEnabled)
+            {
+                nextSlap=now+(1.3f+3.3f*(float)detailRandom.NextDouble())/(1+speed+weather);
+                if(now-ocean.contact.LastImpact>.52f)
+                    Spot(slap[variant++%3],new V(detailRandom.Next(2)==0?-2.1f:2.1f,-.47f,detailRandom.Next(-5,4)),.17f+.08f*weather,Bus.Sea);
+            }
+            if(now>=nextCreak)
+            {
+                nextCreak=now+detailRandom.Next(9,24);
+                Spot("Fender",new V(-2,.35f,-3),.072f+.045f*weather,Bus.Environment);
+            }
+            if(now>=nextQuay && harbor.gameObject.activeInHierarchy && Harbor.Offset(f).Length()<68)
+            {
+                nextQuay=now+detailRandom.Next(12,30);quay.Play();
+            }
+            quay.volume=EnvironmentGain*.25f*mix.RadioGain;
+            for(int i=0;i<details.Length;i++)
+            {
+                if(!details[i].isPlaying)continue;
+                var bus=routes[i];
+                details[i].volume=intensity[i]*Level(bus)*(bus==Bus.Gear?1:mix.RadioGain)*
+                    (bus==Bus.Environment||bus==Bus.Sea?mix.Outside:1-.6f*mix.Under);
+            }
+        }
+    }
+}
