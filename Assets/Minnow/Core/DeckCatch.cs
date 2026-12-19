@@ -80,9 +80,16 @@ namespace Minnow
         void LandFish(ref Rod r,int n)
         {
             Fishing.Sound(n,FishImpact.Ice);
-            Fishing.Disturb(r.Source,true);
+            int source=r.Source;
+            if(Grounds==null)Fishing.Disturb(source,true);
+            else
+            {
+                source=sourceId[n];
+                if(Grounds.Close(claimsByRail[n],true)!=1)return;
+                claimsByRail[n]=0;
+            }
             Fishing.Hold.Land();
-            if(markedBy!=null && Fishing.Hold.Clock<=markUntil && r.Source==markedSchool)
+            if(markedBy!=null && Fishing.Hold.Clock<=markUntil && source==markedSchool)
                 markedBy.Credit(Contribution.Mark);
             r.Give(0);
             r.Clear();
@@ -147,7 +154,7 @@ namespace Minnow
             r.Point=p;
             if(p.Z<-Deck.Length*.5f && Abs(p.X)<.36f)
             {
-                Fishing.Disturb(r.Source,false);
+                Miss(n,r.Source);
                 Fishing.Hold.Escaped++;
                 r.Clear(RodPhase.Escaped);
             }

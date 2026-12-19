@@ -7,6 +7,27 @@ namespace Minnow
     {
         public Fishery Fishing;
         int serial;
+        public Population Grounds {get;private set;}
+        readonly long[] claimsByRail=new long[6];
+        readonly int[] sourceId=new int[6];
+        long nextClaim;
+        public void EnableGrounds(int seed)
+        {
+            Mate=new Navigator();
+            Grounds=new Population(seed);
+            Grounds.Project(ref Fishing,Harbor.Berth);
+        }
+        void ReleaseFish(int n)
+        {
+            if(claimsByRail[n]!=0)Grounds.Close(claimsByRail[n],false);
+            claimsByRail[n]=0;
+        }
+        void Miss(int n,int slot)
+        {
+            if(Grounds==null)Fishing.Disturb(slot,false);
+            else if(claimsByRail[n]!=0)ReleaseFish(n);
+            else if(sourceId[n]>0)Grounds.Groups[sourceId[n]].Alarm=.6f;
+        }
         readonly FightState[] fights=new FightState[6];
         public FightState FightAt(int rail)=>fights[rail];
         public void StartTrip(int seed)
@@ -30,6 +51,9 @@ namespace Minnow
             for(int i=0;i<6;i++) {ref Rod r=ref Rail(i); r=new Rod{Revision=r.Revision+1};}
             Array.Clear(fights,0,fights.Length);
             Fishing.TripSeed=0;
+            Mate=null;Grounds=null;nextClaim=0;
+            Array.Clear(claimsByRail,0,6);
+            Array.Clear(sourceId,0,6);
             Fishing.Port=Fishing.Starboard=Fishing.Outer=default;
             Array.Clear(hand,0,6);
             Array.Clear(looseAge,0,6);
@@ -88,7 +112,7 @@ namespace Minnow
                     if(r.Challenger==0 || s.Braced!=0 || !CanTake(Find(r.Challenger),n)) return false;
                     fights[n].Holder=0;r.Give(r.Challenger);return true;
                 case FishAction.Rack:r.Give(0);return true;
-                case FishAction.Cut:if(!r.Fishing) return false;r.Clear();return true;
+                case FishAction.Cut:if(!r.Fishing) return false;ReleaseFish(n);r.Clear();return true;
                 case FishAction.Bait:
                     if(r.Fishing) return false;
                     r.Bait^=1; r.Revision++;return true;
@@ -98,11 +122,16 @@ namespace Minnow
                     r.Point=Fishery.CastPoint(s,n,hull);
                     r.Payout=V.Distance(r.Point,Fishery.Flat(hull.World(Deck.Socket(n))));
                     Fishing.PlanCast(ref r,n);
+                    if(Grounds!=null)
+                    {
+                        sourceId[n]=Grounds.Patch(r.Point);
+                        r.Source=Grounds.Slot(sourceId[n]);
+                    }
                     return true;
                 case FishAction.Strike:
                     if(r.Phase==RodPhase.Waiting)
                     {
-                        if(RodMotion.Age(r,n)>=RodMotion.Impact) Fishing.Disturb(r.Source,false);
+                        if(RodMotion.Age(r,n)>=RodMotion.Impact) Miss(n,r.Source);
                         r.Clear(RodPhase.Missed);return true;
                     }
                     if(r.Phase!=RodPhase.Dip) return false;
@@ -147,7 +176,12 @@ namespace Minnow
             previousLid=Fishing.Lid;
             if(IceOpen && Fishing.Lid<IceAccess.Travel) Fishing.Lid++;
             if(!IceOpen && Fishing.Lid>0) Fishing.Lid--;
-            Fishing.MoveSchools(hull,Throttle);
+            if(Grounds==null)Fishing.MoveSchools(hull,Throttle);
+            else
+            {
+                Grounds.Advance(hull.Origin,Throttle,Harbor.Speed(hull));
+                if(Grounds.Tick%5==1)Grounds.Project(ref Fishing,hull.Origin);
+            }
             int carrier=Find(Fishing.Hold.Carrier);
             if(Fishing.Hold.Carrier!=0 && (carrier<0 || Crew[carrier].Mode!=Mode.Deck)) FreeGear(Fishing.Hold.Carrier);
             for(int n=0;n<6;n++)
@@ -171,19 +205,33 @@ namespace Minnow
                 V socket=hull.World(Deck.Socket(n));
                 V delta=Fishery.Flat(r.Point-socket);
                 float range=delta.Length();
-                if(range>30) {r.Clear(RodPhase.Broken);continue;}
+                if(range>30) {ReleaseFish(n);r.Clear(RodPhase.Broken);continue;}
                 if(r.Phase==RodPhase.Waiting || r.Phase==RodPhase.Dip)
                 {
                     r.Payout=range;
-                    if(r.Phase==RodPhase.Waiting) r.Source=Fishing.FeedingAt(r.Point);
+                    if(r.Phase==RodPhase.Waiting)
+                    {
+                        if(Grounds==null)r.Source=Fishing.FeedingAt(r.Point);
+                        else
+                        {
+                            sourceId[n]=Grounds.Patch(r.Point);
+                            if(r.Timer==1 && Soundings.Leg(hull.Origin,r.Point,0))
+                            {
+                                long op=++nextClaim;
+                                sourceId[n]=Grounds.Dip(r.Point,n,r.Revision,op);
+                                if(sourceId[n]>=0)claimsByRail[n]=op;
+                            }
+                            r.Source=Grounds.Slot(sourceId[n]);
+                        }
+                    }
                     if(--r.Timer==0)
                     {
                         if(r.Phase==RodPhase.Dip)
                         {
-                            Fishing.Disturb(r.Source,false);
+                            Miss(n,r.Source);
                             r.Clear(RodPhase.Missed);
                         }
-                        else if(r.Source<0) r.Clear(RodPhase.EmptyWater);
+                        else if(Grounds==null?r.Source<0:claimsByRail[n]==0) r.Clear(RodPhase.EmptyWater);
                         else {r.Phase=RodPhase.Dip;r.Timer=(ushort)(r.BiteTicks+10*Rank(i,Talent.QuickStrike));r.Revision++;}
                     }
                 }
@@ -191,6 +239,7 @@ namespace Minnow
                 {
                     var cmd=i<0 ? default:inputs[i];
                     FishFight.Step(ref r,ref fights[n],n,hull,cmd,sea,Rank(i,Talent.LightTouch));
+                    if(!r.Fishing)ReleaseFish(n);
                     if(r.Phase!=RodPhase.Alongside) continue;
                 }
                 if(!r.Fishing) continue;

@@ -111,9 +111,7 @@ namespace Minnow
                 case Fixture.Ice: return ice ? "E  Close ice box" : "E  Open ice box";
                 case Fixture.Hatch: return hatch ? "E  Close hatch     Engine (port)   /   Bilge pump (starboard)" : "E  Open service hatch";
                 case Fixture.Chart:
-                    float bearing=MathF.Atan2(-f.Origin.X,-f.Origin.Z)*57.29578f;
-                    float range=MathF.Sqrt(f.Origin.X*f.Origin.X+f.Origin.Z*f.Origin.Z);
-                    return range<1 ? "Chart   /   At trial origin" : $"Chart   /   Trial origin  {range:F0} m   Bearing {(bearing+360)%360:000}°";
+                    return "Chart   /   Hold N to scan and plot";
                 case Fixture.Lamp: return "E  Deck light";
                 case Fixture.Ballast: return "E  Shift ballast";
             }

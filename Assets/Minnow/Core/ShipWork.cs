@@ -43,7 +43,7 @@ namespace Minnow
             if(Readings.Navigator==slot+1)
             {
                 Readings.Navigator=Readings.Contact=Readings.Confidence=0;
-                sounder=0;soundTicks=0;
+                Mate?.Release();sounder=0;soundTicks=0;
             }
             if(Readings.Engineer==slot+1)
             {
@@ -100,6 +100,14 @@ namespace Minnow
         void Scan(int i,Frame f)
         {
             Readings.Navigator=(byte)(i+1);
+            if(Mate!=null)
+            {
+                sounder=i<0?0:Crew[i].Id;
+                Mate.Scan(Grounds,f,sounder,Rank(i,Talent.WideSweep),Rank(i,Talent.DeepScan),Rank(i,Talent.FishSign));
+                Readings.Contact=0; // Dynamic contacts use versioned plot commands only.
+                Readings.Confidence=Mate.Display.Focus.Progress;
+                return;
+            }
             int hit=-1;
             float best=56;
             if(i>=0)

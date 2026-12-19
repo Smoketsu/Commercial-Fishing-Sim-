@@ -1,0 +1,284 @@
+using System;
+using System.Collections.Generic;
+using static System.MathF;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    // Authored bathymetry in metres below mean water. Never add HDRP wave displacement.
+    public static class Soundings
+    {
+        public static V At(float x,float z)=>new V(x,0,z);
+        public static V Unit(float deg)=>At(Sin(deg*PI/180),Cos(deg*PI/180));
+        public static float Bearing(V d)=>(Atan2(d.X,d.Z)*180/PI+360)%360;
+        public static float Depth(V p)
+        {
+            float gap=p.X-InletMainland.East(p.Z);
+            if(Abs(p.Z)<250 && p.X<210)
+                foreach(var s in InletShore.Land)gap=Min(gap,s.Gap(p));
+            if(gap<=0)return 0;
+            float shelf=19+.019f*p.X+4*Sin(.019f*p.Z+.011f*p.X)+3*Cos(.025f*p.X-.013f*p.Z);
+            return Min(58,Min(3+gap*.39f,Max(10,shelf)));
+        }
+        // Every metre, inflate the clearance by an extra half stride to cover corners.
+        public static bool Leg(V a,V b,float pad=6.3f)
+        {
+            int n=Math.Max(1,(int)Ceiling(Inlet.Range(a,b)));
+            for(int i=0;i<=n;i++) if(!InletShore.Open(V.Lerp(a,b,(float)i/n),true,pad+.51f))return false;
+            return true;
+        }
+        public static bool Beam(V a,V b,float depth)
+        {
+            int n=Math.Max(1,(int)Ceiling(Inlet.Range(a,b)));
+            for(int i=1;i<=n;i++)
+            {
+                V p=V.Lerp(a,b,(float)i/n);
+                if(!InletShore.Open(p,true,.55f)||Depth(p)<=depth*i/n)return false;
+            }
+            return true;
+        }
+        public static bool Suitable(V p,float radius=10)=>Inlet.Range(p,Harbor.Berth)>44+radius &&
+            InletShore.Open(p,true,radius+1) && Depth(p)>9;
+    }
+
+    public enum Habitat : byte { Cove, Headland, Channel, Offshore }
+    public enum StockKind : byte { Mackerel=1 }
+    public readonly struct Bank
+    {
+        public readonly string Name;
+        public readonly Habitat Zone;
+        public readonly V Point;
+        public readonly float Width;
+        public Bank(string name,Habitat zone,float x,float z,float width)
+        {Name=name;Zone=zone;Point=Soundings.At(x,z);Width=width;}
+    }
+    public static class Banks
+    {
+        // Public habitat, not spawn coordinates. The first bank covers the harbor approach.
+        public static readonly Bank[] All={
+            new Bank("Lamp run",Habitat.Cove,1,26,53),
+            new Bank("North hook",Habitat.Headland,-55,126,52),
+            new Bank("Stack race",Habitat.Channel,127,-72,55),
+            new Bank("South bight",Habitat.Cove,-34,-244,47),
+            new Bank("Long ledge",Habitat.Headland,-71,350,112),
+            new Bank("East bank",Habitat.Offshore,294,103,118),
+            new Bank("South drift",Habitat.Channel,119,-433,120),
+            new Bank("Blue reach",Habitat.Offshore,636,273,175),
+            new Bank("Outer sound",Habitat.Offshore,778,-670,218),
+            new Bank("North race",Habitat.Channel,70,811,205),
+            new Bank("Cape edge",Habitat.Headland,-82,-853,116),
+            new Bank("Far shelf",Habitat.Offshore,1120,55,244)};
+    }
+    public readonly struct FishSample
+    {
+        public readonly int Index,Weight;
+        public readonly V Point;
+        public readonly float Depth;
+        public FishSample(int index,V point,float depth){Index=index;Weight=1;Point=point;Depth=depth;}
+    }
+    public struct SchoolView
+    {
+        public int Id,Tick,Available;
+        public StockKind Species;
+        public V Center,Velocity;
+        public float Radius,Alarm;
+    }
+    // Host state only. One bit per fish, including the deep and feeding layers.
+    public sealed class Population
+    {
+        public const int MaxFish=32;
+        public sealed class School
+        {
+            public int Id,Capacity,Home,Feeders;
+            internal int peak;
+            public StockKind Species=StockKind.Mackerel;
+            public float Radius,CoreDepth,Alarm;
+            public V Center,Velocity;
+            internal float phase,course,cruise;
+            internal uint alive,held;
+            public uint Free=>alive&~held;
+            public int Available=>Count(Free);
+            public int Stock=>Count(alive);
+            public int Feeding=>Alarm>.21f ? 0:Count(Free&Mask(Feeders));
+            public float Spread=>Radius*(1+.42f*Alarm);
+            public void Start(int size,int feeders)
+            {
+                Capacity=Math.Clamp(size,1,32);peak=Feeders=Math.Clamp(feeders,0,Capacity);
+                alive=Mask(Capacity);held=0;
+            }
+            public FishSample Sample(int i,int tick)
+            {
+                float t=tick*Motor.Dt;
+                float a=i*2.399963f+phase+.15f*t;
+                float r=Spread*Sqrt((i+.5f)/Capacity);
+                V p=Center+Soundings.At(r*Cos(a),r*.83f*Sin(a));
+                float z=i<Feeders ? 1.42f+.74f*Sin(i*2.54f+t*.7f) : CoreDepth+.56f*Sin(i*1.73f+t*.3f);
+                return new FishSample(i,p,Min(Soundings.Depth(p)-.4f,z+Alarm*6+(Alarm>.21f?1:0)));
+            }
+        }
+        static uint Mask(int n)=>n==32 ? uint.MaxValue:(1u<<n)-1;
+        static int Count(uint n){int i=0;while(n!=0){n&=n-1;i++;}return i;}
+        public readonly int Seed;
+        public int Tick{get;private set;}
+        public readonly School[] Groups;
+        public readonly int[] Visible={0,0,0};
+        public int Captured{get;private set;}
+        public int Releases{get;private set;}
+        public Population(int seed)
+        {
+            Seed=seed;
+            uint state=unchecked((uint)seed*2654435761u+17);
+            float Roll(){state=unchecked(1664525u*state+1013904223u);return (state>>8)/16777216f;}
+            Groups=new School[Banks.All.Length+5];
+            // Group zero is the bounded incidental catch pool. It produces no acoustic target.
+            Groups[0]=new School();Groups[0].Start(6,0);
+            for(int i=1;i<Groups.Length;i++)
+            {
+                int home=(i-1)%Banks.All.Length;
+                Bank bank=Banks.All[home];
+                V p=bank.Point;
+                for(int attempt=0;attempt<64;attempt++)
+                {
+                    V q=bank.Point+Soundings.Unit(360*Roll())*(bank.Width*Sqrt(Roll()));
+                    if(!Soundings.Suitable(q,16))continue;
+                    if(i==1 && (q.Z<5 || Abs(q.X)>32 || !Soundings.Leg(Harbor.Berth,q) ||
+                        !Soundings.Leg(q,q-V.UnitX*13)))continue;
+                    bool apart=true;
+                    for(int k=1;k<i;k++)if(Inlet.Range(Groups[k].Center,q)<29)apart=false;
+                    if(apart){p=q;break;}
+                }
+                bool far=bank.Zone==Habitat.Offshore;
+                var s=Groups[i]=new School{Id=i,Home=home,Center=p,Radius=far?10:7,
+                    course=Roll()*360,phase=Roll()*6.28f,cruise=.26f+Roll()*.36f,
+                    CoreDepth=i%4==0?14:8+Roll()*3};
+                int size=far?26+(int)(Roll()*7):14+(int)(Roll()*9);
+                s.Start(size,i==1?size:i%4==0?0:i%3==0?4:size/2);
+                s.Velocity=Soundings.Unit(s.course)*s.cruise;
+            }
+        }
+        public int Query(int id,int tick,FishSample[] samples,out SchoolView view)
+        {
+            view=default;
+            if(id<1 || id>=Groups.Length || tick!=Tick || samples==null || samples.Length<32)return 0;
+            var s=Groups[id];
+            view=new SchoolView{Id=id,Tick=tick,Center=s.Center,Velocity=s.Velocity,Species=s.Species,
+                Radius=s.Spread,Available=s.Available,Alarm=s.Alarm};
+            int n=0;
+            for(int j=0;j<s.Capacity;j++)if((s.Free&(1u<<j))!=0)samples[n++]=s.Sample(j,tick);
+            return n;
+        }
+        public void Advance(V boat,float throttle,float speed)
+        {
+            Tick++;
+            float noise=Math.Clamp(Max((Abs(throttle)-.16f)/.84f,(speed-5)/9),0,1);
+            for(int i=1;i<Groups.Length;i++)
+            {
+                var s=Groups[i];
+                V away=s.Center-Fishery.Flat(boat);
+                float d=away.Length(),threat=noise*Math.Clamp((31-d)/16,0,1);
+                s.Alarm=Max(threat,Max(0,s.Alarm-.0025f));
+                if(Tick%50==1 && s.Id>1 && s.peak>0)
+                {
+                    float feed=.5f+.5f*Sin(Tick*Motor.Dt*.037f+s.phase);
+                    s.Feeders=(int)Round(s.peak*(.22f+.78f*feed));
+                }
+                if(Tick%10==1)
+                {
+                    var b=Banks.All[s.Home];
+                    var home=b.Point-s.Center;
+                    float theta=s.course+46*Sin(.031f*Tick*Motor.Dt+s.phase);
+                    V desired=Soundings.Unit(theta)*s.cruise;
+                    if(home.Length()>b.Width*.78f)desired+=V.Normalize(home)*.93f;
+                    if(d>.01f)desired+=away/d*(threat*1.7f);
+                    s.Velocity=V.Lerp(s.Velocity,desired,.14f);
+                    if(!Soundings.Suitable(s.Center+s.Velocity*5,s.Radius*1.5f+1))
+                    {s.course+=131;s.Velocity*=-.45f;}
+                }
+                V next=s.Center+s.Velocity*Motor.Dt;
+                if(Soundings.Suitable(next,s.Radius*1.5f))s.Center=next;
+                else {s.course+=92;s.Velocity*=-.5f;}
+            }
+        }
+        public void Project(ref Fishery fish,V boat)
+        {
+            // Retain a visible slot until it fades. Slots are never used as stock keys.
+            for(int j=0;j<3;j++)
+            {
+                int best=0;
+                float range=210;
+                for(int i=1;i<Groups.Length;i++)
+                {
+                    var s=Groups[i];
+                    float d=Inlet.Range(s.Center,boat)+(Visible[j]==i?-12:0);
+                    if(d>=range || s.Feeding==0 || !Soundings.Leg(boat,s.Center,0))continue;
+                    bool used=false;
+                    for(int k=0;k<j;k++)if(Visible[k]==i)used=true;
+                    if(!used){best=i;range=d;}
+                }
+                Visible[j]=best;
+            }
+            fish.Port=Visual(0);fish.Starboard=Visual(1);fish.Outer=Visual(2);
+        }
+        Shoal Visual(int slot)
+        {
+            var s=Groups[Visible[slot]];
+            return new Shoal{EastMm=(short)Round(s.Center.X*10),NorthMm=(short)Round(s.Center.Z*10),
+                Alarm=s.Id==0?(byte)255:(byte)(201+Round(50*s.Alarm)),
+                Loss=(byte)(255-255*s.Feeding/s.Capacity)};
+        }
+        public int Slot(int id)=>id<=0?-1:Array.IndexOf(Visible,id);
+        public int Patch(V point)
+        {
+            for(int i=1;i<Groups.Length;i++)
+            {
+                var s=Groups[i];
+                if(Inlet.Range(s.Center,point)<=s.Radius && s.Feeding>0)return i;
+            }
+            return -1;
+        }
+
+        // A unique operation belongs to one population instance. A closed operation
+        // remains a tombstone for this day. Retries cannot consume or release twice.
+        struct Claim {public int Id;public uint Bits;public bool Closed;}
+        readonly Dictionary<long,Claim> claims=new Dictionary<long,Claim>();
+        public uint Reserve(long op,int id,int observedTick,uint eligible,int cap)
+        {
+            if(op<=0 || id<0 || id>=Groups.Length || observedTick!=Tick || cap<1 || claims.ContainsKey(op))return 0;
+            var s=Groups[id];
+            uint mask=s.Free&eligible,chosen=0;
+            int left=Math.Min(cap,12);
+            while(mask!=0 && left-->0){chosen|=mask&unchecked(0u-mask);mask&=mask-1;}
+            claims.Add(op,new Claim{Id=id,Bits=chosen,Closed=chosen==0});
+            s.held|=chosen;
+            return chosen;
+        }
+        public int Close(long op,bool capture)
+        {
+            if(!claims.TryGetValue(op,out var c)||c.Closed)return 0;
+            c.Closed=true;claims[op]=c;
+            var s=Groups[c.Id];
+            s.held&=~c.Bits;
+            int n=Count(c.Bits);
+            if(capture){s.alive&=~c.Bits;Captured+=n;}
+            else {Releases+=n;s.Alarm=Max(s.Alarm,.58f);}
+            return n;
+        }
+        public int Dip(V point,int rail,int revision,long op)
+        {
+            int id=Patch(point);
+            uint mask;
+            if(id<0)
+            {
+                if(!Soundings.Suitable(point) || Soundings.Depth(point)>36 ||
+                    unchecked((uint)(Seed*137+Tick*43+rail*29+revision*1879))%13!=0)return -1;
+                id=0;mask=uint.MaxValue;
+            }
+            else
+            {
+                var s=Groups[id];mask=0;
+                for(int i=0;i<s.Feeders;i++)if((s.Free&(1u<<i))!=0 && s.Sample(i,Tick).Depth<=2.5f)mask|=1u<<i;
+            }
+            return Reserve(op,id,Tick,mask,1)==0?-1:id;
+        }
+    }
+}

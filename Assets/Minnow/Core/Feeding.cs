@@ -12,8 +12,10 @@ namespace Minnow
     {
         public short EastMm,NorthMm;
         public byte Alarm,Loss;
-        public float Alert=>Alarm/200f;
-        public float Density=>1-Loss/510f;
+        // Protocol 17 reserves 201..251 for moving surface returns and 255 for an idle slot.
+        public bool Moving=>Alarm>200;
+        public float Alert=>Moving?(Alarm==255?1:(Alarm-201)/50f):Alarm/200f;
+        public float Density=>Moving?1-Loss/255f:1-Loss/510f;
         public V Offset=>new V(EastMm*.001f,0,NorthMm*.001f);
         public float Radius(int index)=>(index==2 ? 11:7)*(.6f+.4f*Density-.2f*Alert);
         public int Count(int index)=>(int)Round((index==2 ? 16:11)*Density);
@@ -48,9 +50,9 @@ namespace Minnow
 
     public partial struct Fishery
     {
-        public int SchoolCount=>Hold.FirstLanding>0 ? 3:2;
+        public int SchoolCount=>Port.Moving ? (Port.Alarm==255?0:Starboard.Alarm==255?1:Outer.Alarm==255?2:3) : Hold.FirstLanding>0 ? 3:2;
         public Shoal Group(int i)=>i==0 ? Port:i==1 ? Starboard:Outer;
-        public V Centre(int i)=>School(i,Hold.Clock)+Group(i).Offset;
+        public V Centre(int i)=>Port.Moving ? Group(i).Offset*100 : School(i,Hold.Clock)+Group(i).Offset;
         public void MoveSchools(Frame frame,float throttle)
         {
             float noise=Math.Clamp((Abs(throttle)-.12f)/.88f,0,1);
@@ -81,7 +83,7 @@ namespace Minnow
             int school=FeedingAt(rod.Point);
             rod.Source=school;
             rod.Forgiving=Hold.FirstLanding==0;
-            rod.Wary=school>=0 && (Group(school).Alarm>30 || Group(school).Loss>=128);
+            rod.Wary=school>=0 && (Group(school).Alert>.15f || Group(school).Loss>=128);
             uint seed=unchecked((uint)(TripSeed+Hold.Clock*73+rail*37+rod.Revision*101+rod.Bait*61));
             seed^=seed>>7;
             rod.Style=rod.Wary ? Approach.Circle:(Approach)(seed%3);
