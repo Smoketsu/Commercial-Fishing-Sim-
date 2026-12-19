@@ -37,7 +37,12 @@ namespace Minnow
             var east=Course(new V(8,1,33),V.UnitX*6.3f);
             var initial=risk.Plan(19);
             risk.Advance(19,east);
-            Check(risk.Alert && MathF.Abs(initial.Eta(east)-19.79f)<.1f,"Projected approach");
+            Check(!risk.Alert && MathF.Abs(initial.Eta(east)-30.47f)<.1f,"Early warning");
+            Check(MathF.Abs(initial.X-220.8f)<.001f && initial.Z==188,"Practice footprint");
+            risk.Until=4000;
+            initial=risk.Plan(19);
+            risk.Advance(19,east);
+            Check(risk.Alert && MathF.Abs(initial.Eta(east)-22.24f)<.1f,"Projected approach");
             var north=Course(east.Origin,V.UnitZ*6);
             risk.Advance(19,north);
             Check(!risk.Alert && float.IsPositiveInfinity(risk.Plan(19).Eta(north)),"Stale approach");
@@ -59,6 +64,7 @@ namespace Minnow
                 var cell=new StormFront(seed,0);
                 if(!cell.Active){quiet++;continue;}
                 if(cell.Speed<0)east++;else west++;
+                Check(cell.X>=208 && cell.X<=256 && cell.Z>=180 && cell.Z<=220,"Front dimensions");
                 Check(!cell.Dangerous(Harbor.Berth) && cell.Swell(Harbor.Berth)==0,"Unsafe berth");
                 var down=V.UnitX*MathF.Sign(cell.Speed)*30;
                 var shelf=new V(77,0,-16);

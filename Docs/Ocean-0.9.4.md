@@ -6,10 +6,18 @@ Branch `feature/0.9.4-ocean` starts at integrated main `7ad96af66b6cd133ce7b7f4d
 
 This section supersedes earlier references to an unchanged storm schedule. Regenerate Sea Trial to link the new SquallBank component and shader. Keep one matching build on all PCs. The last padding byte of the 24-byte Danger value now carries local weather and strike flags. Protocol 15 and CFY4 sizes stay fixed. An older build would still interpret the clock as an impact deadline.
 
+### Storm size and silhouette correction
+
+The playtest branch drew a capped tube under a dome. That geometry reproduced the reported mushroom shape. The earlier sky preview had used a separate renderer. SquallBank now draws the back faces of a box only to bound a depth-clipped field of cloud and slanting rain. A 64³ R8 noise texture drives motion in storm coordinates. The weather shader integrates up to eight rain and twenty cloud samples. No new package, renderer feature, water replacement or scene object is required if the existing SquallBank is already linked. Keep both existing asset GUIDs. The cloud can span much farther along the horizon than the wind and rain reaching the boat.
+
+- Import the matching SquallBank.cs, SquallBank.shader and StormFront.cs changes together. Check for shader messages on Direct3D and confirm the bank draws behind the cabin and mast. Confirm the generated camera has a 3500 m far clip. Check angled views, including looking back after exit. Inspect glass and transparent water sorting against the live depth buffer.
+- Run **Minnow.PlayTests → SquallImage.SquallFillsHorizon** with HDRP graphics enabled. The test uses the generated camera at (0, 3, 33), heading 090°, elevation 7.6°, vertical FOV 51°. It logs a temporary directory containing Clear.png, Front-560m.png and Inside.png. Three sky patches must differ from clear at 20%, 50% and 80% of the frame width. This detects missing outer cloud coverage. Inspect the captures for a realistic silhouette and keep a separate capture through the actual windshield.
+- The offline comparison compiled the old and new HLSL shading functions for an independent renderer. The offline sky, water, compositing, depth and exposure differ from the player. Play Mode, visual quality, GPU cost and multiplayer remain to be verified in Unity. Profile the transparent draw at 1080p and 1440p on a clear horizon, on approach and inside the bank. Record GPU time with the renderer enabled and disabled at a fixed forecast tick.
+
 ### How to reproduce
 
-1. Host a practice watch, take the helm and use **F1 → Moving front**. This starts forecast 207 without changing the fishing seed or teleporting the boat. The centre starts at X 286 m, Z 33 m and travels west at 4.4 m/s. It crosses X zero after 65 s. Looking east, watch for the dark cloud shelf, rain shaft and occasional sheet lightning. The storm keeps moving when you turn.
-2. For comparison with the offline tracks, start near X 8 m, Z 33 m on 090° at about 12.2 kn before triggering the front. Hold 72% throttle. Six seconds in, turn to port and steady on 025°. The projected warning should clear. Check for beam roll at the rain edge, a dry bilge and a receding bank to starboard. F8 resets the watch. Repeat on 090° without turning. Expect a single starboard or port seam near the leading core boundary with the bow aligned. Heading errors over 45° above 5 kn still open both seams. A repaired boat can re-enter the same storm without another strike.
+1. Host a practice watch, take the helm and use **F1 → Moving front**. This starts forecast 207 without changing the fishing seed or teleporting the boat. The centre starts at X 440 m, Z 33 m and travels west at 4.4 m/s. It crosses X zero after 100 s. Looking east, watch for the dark cloud shelf, rain shaft and occasional sheet lightning. The storm keeps moving when you turn.
+2. For comparison with the offline tracks, start near X 8 m, Z 33 m on 090° at about 12.2 kn before triggering the front. Hold 72% throttle. Six seconds in, turn to port and steady on 025°. The altered track should avoid a core warning. Check for beam roll at the rain edge, a dry bilge and a receding bank to starboard. F8 resets the watch. Repeat on 090° without turning. Expect a single starboard or port seam near the leading core boundary with the bow aligned. Heading errors over 45° above 5 kn still open both seams. A repaired boat can re-enter the same storm without another strike.
 3. Test F4 in practice for the original 25 s stationary drill. F5 opens both seams. Presets 1–3 leave moving practice and retain existing bilge water. F8 clears the watch. Only the host controls practice. Run Play Mode test BankTravelsWithHostClock, inspect the cloud shader and window sorting in a Windows player and compare rain on deck against rain seen through the wheelhouse windows. Check a late join before and after impact, packet loss, and a reset or tow during passage. The bank should disappear on the cut and no stale crash should play on join.
 
 ### Company weather and boundaries
@@ -20,12 +28,14 @@ HDRP Water remains the single shared ocean. The ship's location controls smooth 
 
 ### Matched portable runs
 
-Run `dotnet run --project Tools/Checks -c Release`. To export both 50 Hz traces, set MINNOW_OCEAN to an existing output directory first. The avoid and enter folders contain heavy.csv, heavy.bin, heavy-sheet.bin and windscreen.bin. The extra CSV columns starting at zero-based index 19 are hull X/Z, storm X/Z, rain radii X/Z, swell, rain, normalized distance, seam mask, warning and wiper cycles. Both 42 s runs use identical approach inputs through 6 s and the same forecast. The capture uses the Watch damage rules and reduced four-wave hull model. Local swell sets synthetic wave scale from 0.14 to 1.60 m. Dynamic bilge loading, GPU readback, network conditions and real HDRP rendering require Unity verification.
+Run `dotnet run --project Tools/Checks -c Release`. To export both 50 Hz traces, set MINNOW_OCEAN to an existing output directory first. The avoid and enter folders contain heavy.csv, heavy.bin, heavy-sheet.bin and windscreen.bin. The extra CSV columns starting at zero-based index 19 are hull X/Z, storm X/Z, rain radii X/Z, swell, rain, normalized distance, seam mask, warning and wiper cycles. Both 69 s runs use identical approach inputs through 6 s and the same forecast. The capture uses the Watch damage rules and reduced four-wave hull model. Local swell sets synthetic wave scale from 0.14 to 1.60 m. Dynamic bilge loading, GPU readback, network conditions and real HDRP rendering require Unity verification.
 
 | Route | Nearest normalized radius | Peak absolute pitch | Peak absolute roll | Stem crossings | Wiper cycles | Result |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Turn to 025° | 0.981 | 4.06° | 7.89° | 0 | 0 | No impact |
-| Hold 090° | 0.000 | 15.12° | 6.66° | 5 | 8 | Starboard seam at 20.14 s |
+| Turn to 025° | 1.034 | 3.10° | 9.93° | 0 | 0 | No impact |
+| Hold 090° | 0.000 | 17.37° | 5.77° | 7 | 13 | Starboard seam at 31.18 s |
+
+For forecast 207 the rain ellipse now measures 441.6 × 376 m across, previously 276 × 188 m. The new radii expand the physical area 3.2 times, including the hazardous core. Practice starts farther east to allow a clear approach. Company passage timing, speed, clear-day frequency and the one-strike rule are unchanged. On the direct run, time in rain increased from 27.68 s to 44.24 s and time in the core from 13.56 s to 21.50 s.
 
 The detour takes the swell more abeam. The direct route pitches harder. The stability contract fixture now uses seeds 810–814 so all five day-two unattended hulls encounter real cores. The timed drill retains separate checks for brace and bow response.
 
