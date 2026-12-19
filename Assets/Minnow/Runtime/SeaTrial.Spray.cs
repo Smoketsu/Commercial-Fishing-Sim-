@@ -10,10 +10,13 @@ namespace Minnow
         {
             readonly Mesh mesh;
             readonly MeshRenderer renderer;
-            readonly List<Vector3> vertices=new List<Vector3>(12288);
-            readonly List<int> faces=new List<int>(49152);
-            public Batch(Transform parent,Material material,string name)
+            readonly List<Vector3> vertices;
+            readonly List<int> faces;
+            int count;
+            public Batch(Transform parent,Material material,string name,bool rounded=false)
             {
+                vertices=new List<Vector3>(rounded ? SurfaceContact.SprayCapacity:6144);
+                faces=new List<int>(rounded ? SurfaceContact.SprayCapacity*5:24576);
                 var go=new GameObject(name);
                 go.transform.SetParent(parent,false);
                 mesh=new Mesh{name=name};
@@ -24,9 +27,18 @@ namespace Minnow
                 renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 renderer.enabled=false;
             }
+            public void Drop(Vector3 p,Vector3 x,Vector3 y,Vector3 z)
+            {
+                int n=vertices.Count;
+                foreach(var v in SurfaceContact.Shell)
+                    vertices.Add(p+x*v.X+y*v.Y+z*v.Z);
+                foreach(var index in SurfaceContact.Faces) faces.Add(n+index);
+                count++;
+            }
             public void Blob(Vector3 p,Vector3 x,Vector3 y,Vector3 z)
             {
                 int n=vertices.Count;
+                count++;
                 vertices.Add(p+x);vertices.Add(p+z);vertices.Add(p-x);vertices.Add(p-z);
                 vertices.Add(p+y);vertices.Add(p-y);
                 for(int j=0;j<4;j++)
@@ -39,21 +51,23 @@ namespace Minnow
             public int Flush()
             {
                 if(!renderer) return 0;
-                int count=vertices.Count/6;
-                renderer.enabled=count>0;
-                if(count==0) return 0;
+                int total=count;
+                count=0;
+                renderer.enabled=total>0;
+                if(total==0) return 0;
                 mesh.Clear();
                 mesh.SetVertices(vertices);
                 mesh.SetTriangles(faces,0);
                 mesh.RecalculateNormals();
                 vertices.Clear();faces.Clear();
-                return count;
+                return total;
             }
             public void Dispose() {Destroy(mesh);if(renderer) Destroy(renderer.gameObject);}
         }
         struct Foam
         {
             public Vector3 centre;
+            public System.Numerics.Vector3 drift;
             public float start,scale;
             public bool active;
         }
@@ -68,7 +82,8 @@ namespace Minnow
         readonly int[] cursor=new int[6];
         Batch spray,soles;
         Material wetPaint;
-        Texture2D bead,film;
+        Texture2D bead;
+        readonly Texture2D[] film=new Texture2D[SurfaceContact.Frames];
         int effectCount;
 
         void PrepareSpray()
@@ -78,24 +93,26 @@ namespace Minnow
             wetPaint=new Material(paint);
             wetPaint.SetColor("_BaseColor",new Color(.081f,.168f,.19f));
             wetPaint.SetFloat("_Smoothness",.9f);
-            spray=new Batch(view.transform,paint,"Swimmer spray");
+            spray=new Batch(view.transform,paint,"Swimmer spray",true);
             soles=new Batch(view.hull,wetPaint,"Wet treads");
-            film=new Texture2D(256,128,TextureFormat.RGBA32,false);
-            for(int x=0;x<256;x++)
+            const int width=320,height=160;
+            var pixels=new Color32[width*height];
+            for(int i=0;i<film.Length;i++)
             {
-                float edge=.56f+.07f*Mathf.Sin(x*.056f)+.026f*Mathf.Sin(x*.182f)+.009f*Mathf.Cos(x*.73f);
-                for(int y=0;y<128;y++)
+                var texture=film[i]=new Texture2D(width,height,TextureFormat.RGBA32,false);
+                for(int y=0;y<height;y++)
+                for(int x=0;x<width;x++)
                 {
-                    float h=edge-y/127f;
-                    Color c=Color.Lerp(new Color(.09f,.31f,.37f),new Color(.29f,.64f,.67f),Mathf.Clamp01(1-h*3));
-                    float crest=Mathf.Exp(-Mathf.Abs(h)*95);
-                    c=Color.Lerp(c,Color.white,crest*.82f);
-                    c.a=Mathf.Clamp01(h*32)*.51f+.3f*crest;
-                    film.SetPixel(x,y,c);
+                    var wash=SurfaceContact.Wash(x/(width-1f),y/(height-1f),i/(film.Length-1f));
+                    Color c=Color.Lerp(new Color(.04f,.23f,.27f),new Color(.39f,.76f,.78f),wash.light);
+                    c=Color.Lerp(c,Color.white,wash.foam);
+                    c.a=wash.alpha;
+                    pixels[y*width+x]=c;
                 }
+                texture.wrapMode=TextureWrapMode.Clamp;
+                texture.SetPixels32(pixels);
+                texture.Apply(false,true);
             }
-            film.wrapMode=TextureWrapMode.Clamp;
-            film.Apply();
             bead=new Texture2D(32,32,TextureFormat.RGBA32,false);
             for(int y=0;y<32;y++)
                 for(int x=0;x<32;x++)
@@ -115,7 +132,7 @@ namespace Minnow
             spray?.Dispose();soles?.Dispose();
             if(wetPaint) Destroy(wetPaint);
             if(bead) Destroy(bead);
-            if(film) Destroy(film);
+            foreach(var frame in film) if(frame) Destroy(frame);
         }
         void ClearSpray(int i)
         {
@@ -128,9 +145,9 @@ namespace Minnow
             if(armRenderer) armRenderer.enabled=false;
             spray.Flush();soles.Flush();effectCount=0;
         }
-        void Burst(int i,Vector3 p,float intensity,bool entry)
+        void Burst(int i,Vector3 p,float intensity,bool entry,Sailor swimmer)
         {
-            foam[2*i+(entry ? 0:1)]=new Foam{centre=p,start=Time.time,scale=intensity,active=true};
+            foam[2*i+(entry ? 0:1)]=new Foam{centre=p,drift=SurfaceContact.Drift(swimmer,entry,tracks[i].SwimPhase),start=Time.time,scale=intensity,active=true};
         }
         void Print(int i,Sailor s,int side)
         {
@@ -154,22 +171,22 @@ namespace Minnow
                 float surface=ocean.DisplayHeight(f.centre.N());
                 for(int j=0;j<SurfaceContact.Limit(big);j++)
                 {
-                    var bead=SurfaceContact.Sample(j,age,f.scale,big);
+                    var bead=SurfaceContact.Sample(j,age,f.scale,big,f.drift);
                     if(bead.Radius<=0) continue;
                     Vector3 p=f.centre+bead.Centre.U();
-                    bool airborne=j<SurfaceContact.Limit(big)*.52f;
+                    bool airborne=SurfaceContact.Airborne(j,big);
                     if(!airborne) p.y=surface+bead.Centre.Y;
                     if(p.y<surface-.045f) continue;
                     // Bound angular size near the lens. Never cut a full-size card
                     // through the eye as a swimmer carries forward momentum.
                     float distance=(p-eyes.transform.position).magnitude;
                     float fade=Mathf.Clamp01((distance-.115f)*4.4f);
-                    float r=Mathf.Min(distance*.015f,bead.Radius)*fade;
+                    float r=Mathf.Min(distance*.013f,bead.Radius)*fade;
                     if(r<.0002f) continue;
                     var axis=bead.Long.U().normalized;
                     var x=Vector3.Cross(Vector3.up,axis).normalized;
                     var y=Vector3.Cross(axis,x);
-                    spray.Blob(p,x*r,y*(airborne ? r:r*.31f),axis*(bead.Long.Length()/bead.Radius*r));
+                    spray.Drop(p,x*r,y*(airborne ? r:r*.31f),axis*(bead.Long.Length()/bead.Radius*r));
                 }
             }
             for(int i=0;i<6;i++)
@@ -230,7 +247,8 @@ namespace Minnow
                 if(motion>0 && wash>0)
                 {
                     GUI.color=new Color(1,1,1,screenWater*wash);
-                    GUI.DrawTexture(new Rect(0,h*(.54f-1.10f*wash*motion),w,h*1.4f),film);
+                    int frame=Mathf.RoundToInt(Mathf.Clamp01(age/.7f)*(film.Length-1));
+                    GUI.DrawTexture(new Rect(0,h*(.41f-1.31f*wash*motion),w,h*1.4f),film[frame]);
                 }
             }
             if(lensAge<5.6f)

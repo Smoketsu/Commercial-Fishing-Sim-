@@ -84,7 +84,7 @@ namespace Minnow
                 var a=SeaMotion.Rail(side,.185f);
                 var b=SeaMotion.Rail(side,.23f);
                 Check(a.Wrist==b.Wrist && a.Curl>.9f,"Grip slid along rail");
-                var palm=a.Wrist+.125f*a.Forward;
+                var palm=a.Wrist+.101f*a.Forward-.065f*a.Up;
                 Check(Math.Abs(palm.X-side*.41f)<.025f && Math.Abs(palm.Z-(Deck.Ladder.Z+.06f))<.025f,
                     "Glove missed rail");
             }
@@ -119,6 +119,103 @@ namespace Minnow
             Check(SeaMotion.Stroke(-1,1,1,-.39f).Wrist.Z<.2f,"No pull through");
         }
 
+        static void SwimRecovery()
+        {
+            const float sea=-.39f;
+            foreach(int side in new[]{-1,1})
+            {
+                var start=SeaMotion.Stroke(side,0,1,sea);
+                var last=start;
+                for(int i=1;i<=400;i++)
+                {
+                    float t=i*.005f;
+                    var hand=SeaMotion.Stroke(side,t,1,sea);
+                    var other=SeaMotion.Stroke(-side,t+1,1,sea);
+                    var mirror=new V(-1,1,1);
+                    Check(V.Distance(hand.Wrist,other.Wrist*mirror)<.00001f,"Asymmetric catch");
+                    Check(V.Distance(last.Wrist,hand.Wrist)<.009f,"Stroke discontinuity");
+                    Check(Math.Abs(V.Dot(hand.Up,hand.Forward))<.0001f,"Invalid wrist basis");
+                    last=hand;
+                }
+                Check(V.Distance(start.Wrist,last.Wrist)<.0001f,"Stroke failed to loop");
+                float offset=side<0 ? 0:1;
+                var reach=SeaMotion.Stroke(side,offset,1,sea);
+                var press=SeaMotion.Stroke(side,offset+.5f,1,sea);
+                var recovery=SeaMotion.Stroke(side,offset+1.5f,1,sea);
+                var elbow=SeaMotion.Bend(side,recovery.Wrist,1,out var shoulder);
+                Check(reach.Wrist.Y>sea && (reach.Wrist+.16f*reach.Forward).Y<sea,"Fingertips missed catch");
+                Check(press.Wrist.Y<sea-.15f && press.Forward.Y<-.8f,"Palm never loaded");
+                Check(recovery.Wrist.Y>sea+.15f && elbow.Y>recovery.Wrist.Y,"No high elbow");
+                Check(V.Distance(shoulder,elbow)<.36f && V.Distance(recovery.Wrist,elbow)<.36f,"Sleeve stretched");
+            }
+        }
+
+        static void RailTransfer()
+        {
+            foreach(float motion in new[]{0f,.65f,1f})
+            {
+                var start=new V(0,-.31f,Deck.Ladder.Z-.69f);
+                int contacts=0;
+                for(int i=1;i<=1000;i++)
+                {
+                    float t=i*.001f;
+                    var eye=SeaMotion.BoardEye(start,t,motion,1.63f);
+                    bool loaded=false;
+                    foreach(int side in new[]{-1,1})
+                    {
+                        var hand=SeaMotion.ClimbHand(side,t,eye);
+                        Check(hand.Wrist.Length()<1.01f && hand.Curl>=0 && hand.Curl<=1,"Unreachable grip");
+                        var axis=eye+hand.Wrist+.101f*hand.Forward-.065f*hand.Up;
+                        float dx=Math.Abs(axis.X-.41f*side);
+                        float dz=axis.Z-(Deck.Ladder.Z+.06f);
+                        bool post=Math.Abs(dz)<.001f;
+                        bool top=Math.Abs(axis.Y-.81f)<.001f && dz>0 && dz<.50f;
+                        bool fixedGrip=dx<.001f && (post || top) && hand.Curl>.86f;
+                        if(fixedGrip) loaded=true;
+                        if(t>.705f && t<.766f && side<0) Check(fixedGrip && top,"Left palm missed top bar");
+                        if(t>.82f && t<.829f && side>0) Check(fixedGrip && top,"Right palm missed top bar");
+                    }
+                    if(t>=.106f && t<.85f) Check(loaded,"Both hands released during pull at "+t+" motion "+motion);
+                    if(SeaMotion.ContactCount(t)>contacts)
+                    {
+                        Check(loaded,"Contact sound before plant");
+                        contacts++;
+                    }
+                }
+                Check(contacts==4,"Lost grip cue");
+            }
+        }
+
+        static void SplashDirection()
+        {
+            var sailor=new Sailor{Velocity=new V(7,-6,0)};
+            V drift=SurfaceContact.Drift(sailor,true,0);
+            Check(drift.X>3 && drift.Length()<3.11f && drift.Y==0,"Entry impulse cap");
+            Check(SurfaceContact.Drift(sailor,false,0).X<0 && SurfaceContact.Drift(sailor,false,1).X>0,
+                "Splash on wrong side");
+            var a=SurfaceContact.Sample(3,.12f,.72f,true);
+            var b=SurfaceContact.Sample(3,.12f,.72f,true,drift);
+            Check(b.Centre.X>a.Centre.X+.1f && b.Centre.Y==a.Centre.Y,"Spray lost momentum");
+            var shell=SurfaceContact.Shell;
+            var faces=SurfaceContact.Faces;
+            for(int i=0;i<faces.Length;i+=3)
+            {
+                V x=shell[faces[i]],y=shell[faces[i+1]],z=shell[faces[i+2]];
+                Check(V.Dot(x,V.Cross(y-x,z-x))>0,"Backwards droplet");
+            }
+            float variation=0;
+            for(int i=0;i<SurfaceContact.Frames;i++)
+            for(int x=0;x<32;x++)
+            {
+                float t=i/(SurfaceContact.Frames-1f);
+                var top=SurfaceContact.Wash(x/31f,1,t);
+                var edge=SurfaceContact.Wash(x/31f,.5f,t);
+                Check(top.alpha<.02f && edge.alpha>=0 && edge.alpha<1,"Wash out of range");
+                variation+=Math.Abs(edge.alpha-SurfaceContact.Wash(x/31f,.5f,0).alpha);
+            }
+            Check(variation>5,"Static waterline");
+        }
+
         static void SprayBudget()
         {
             float Highest(float force)
@@ -135,7 +232,7 @@ namespace Minnow
                 return top;
             }
             Check(Highest(.9f)>Highest(.4f)+.3f,"Entry strength lost");
-            Check(6*(SurfaceContact.Limit(true)+SurfaceContact.Limit(false)+6)*6<12288,"Spray pool exceeded");
+            Check(6*(SurfaceContact.Limit(true)+SurfaceContact.Limit(false)+6)*SurfaceContact.Shell.Length<=SurfaceContact.SprayCapacity,"Spray pool exceeded");
             for(int i=0;i<48;i++)
             {
                 var p=SurfaceContact.Lens(i,.35f,0);

@@ -41,6 +41,14 @@ namespace Minnow
                         body*rush+hiss*spray*(.82f+.12f*Tone(16)+.065f*Tone(37));
                     if(big) sample+=.33f*Tone(84-97*t)*Decay(19)+.22f*n*Decay(15);
                 }
+                else if(sound==FootCue.Rung)
+                {
+                    // A damp rubber slap, then jacket strain as weight transfers.
+                    float grip=(.28f*mid+.7f*low+1.9f*bass)*Decay(38);
+                    float ring=(.077f*Tone(349+16*take)+.03f*Tone(817))*Decay(21);
+                    float rub=(.31f*(mid-low)+.61f*low)*Swell(.071f+.015f*take,.044f);
+                    sample=grip+ring+rub+(.18f*mid+.62f*bass)*Swell(.161f,.071f);
+                }
                 else if(sound==FootCue.Breath)
                     sample=(.68f*(mid-low)+.74f*(low-bass))*(.68f*Swell(.17f,.095f)+.29f*Swell(.49f,.166f));
                 else if(sound==FootCue.Drip)
@@ -48,15 +56,15 @@ namespace Minnow
                 else
                 {
                     bool grate=sound==FootCue.Grate,cabin=sound==FootCue.Cabin;
-                    bool rung=sound==FootCue.Rung,land=sound==FootCue.Landing;
-                    float hz=rung ? 418:grate ? 312:cabin ? 133:217;
+                    bool land=sound==FootCue.Landing;
+                    float hz=grate ? 312:cabin ? 133:217;
                     float metal=(.091f*Tone(hz)+.047f*Tone(hz*2.37f)+.025f*Tone(hz*4.19f))*
-                        Decay(cabin ? 45:rung ? 17:26);
+                        Decay(cabin ? 45:26);
                     float boot=(.27f*Tone((land ? 88:107)-205*t)+2.1f*bass)*Decay(land ? 15:23);
                     float toe=(.84f*low+.82f*bass+.115f*Tone(hz*.61f))*Swell(roll,land ? .036f:.023f);
                     float fabric=(mid-low)*Swell(.164f,.070f)*.094f;
                     sample=metal+boot+toe+(.44f*mid+.61f*low)*Decay(43)+fabric;
-                    if(grate || rung) sample+=.29f*mid*Swell(.039f,.014f);
+                    if(grate) sample+=.29f*mid*Swell(.039f,.014f);
                     if(land) sample+=.61f*low*Swell(.104f,.031f);
                 }
                 last+=.85f*(sample-last);

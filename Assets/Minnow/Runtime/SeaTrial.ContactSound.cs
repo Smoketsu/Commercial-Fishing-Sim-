@@ -42,6 +42,10 @@ namespace Minnow
             a.transform.position=point;
             a.spatialBlend=own ? 0:1;
             int take=(cue==FootCue.Paddle ? tracks[i].SwimPhase<1:tracks[i].Side>0) ? 1:0;
+            bool grip=cue==FootCue.Rung;
+            if(grip) take=SeaMotion.ContactCount(tracks[i].Progress)%2;
+            a.panStereo=own ? grip ? (take==1 ? -.21f:.21f):
+                cue==FootCue.Paddle ? (take==1 ? -.3f:.3f):0:0;
             a.clip=footsteps[(int)cue+take*9];
             a.pitch=speed;
             a.volume=level*(own ? 1:.72f)*contactVolume*(Radiocall ? .52f:1);

@@ -63,10 +63,9 @@ namespace Minnow
                     Vector3 point;
                     if(climb)
                     {
-                        var rail=SeaMotion.Rail(sign,s.Progress);
-                        var grip=display.Hull.World(rail.Wrist+rail.Forward*.10f).U();
-                        point=Vector3.Lerp(grip,model.TransformPoint(new Vector3(sign*.31f,.78f,.12f)),
-                            SeaMotion.Ease((s.Progress-.7f)/.18f));
+                        var eye=SeaMotion.ClimbFeet(s.Progress)+System.Numerics.Vector3.UnitY*1.63f;
+                        var grip=SeaMotion.ClimbHand(sign,s.Progress,eye);
+                        point=display.Hull.World(eye+grip.Wrist+grip.Forward*.1f).U();
                     }
                     else
                     {

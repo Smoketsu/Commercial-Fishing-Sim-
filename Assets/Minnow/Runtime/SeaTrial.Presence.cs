@@ -64,7 +64,7 @@ namespace Minnow
                     WaterEntries++;
                     b.entry=now;b.strength=t.Impact;b.breath=true;b.wetUntil=0;
                     point.y=surface;
-                    Burst(i,point,t.Impact,true);
+                    Burst(i,point,t.Impact,true,s);
                     Sound(i,FootCue.Splash,point,.34f+.32f*t.Impact,1.12f-.26f*t.Impact);
                 }
                 if((cue&Contact.Stroke)!=0)
@@ -72,7 +72,7 @@ namespace Minnow
                     var paddle=SurfaceContact.PaddlePoint(s,t.SwimPhase);
                     point=paddle.U();
                     point.y=ocean.DisplayHeight(paddle);
-                    Burst(i,point,.24f,false);
+                    Burst(i,point,.24f,false,s);
                     Sound(i,FootCue.Paddle,point,.23f,t.SwimPhase<1 ? 1.07f:.97f);
                 }
                 if((cue&Contact.Rung)!=0) Sound(i,FootCue.Rung,point,.22f,.91f+.25f*s.Progress);

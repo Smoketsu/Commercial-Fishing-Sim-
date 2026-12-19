@@ -49,37 +49,51 @@ namespace Minnow
             across=V.Normalize(x);
             up=V.Normalize(V.Cross(forward,across));
         }
-        public void Arm(int side,V elbow,SeaMotion.Palm hand)
+        public void Arm(int side,V shoulder,V elbow,SeaMotion.Palm hand)
         {
             var wrist=hand.Wrist;
             V axis=elbow-wrist;
             float length=axis.Length();
             V dir=length>.001f ? axis/length:-hand.Forward;
+            // Parallel transport the sleeve cross section through a radiused
+            // elbow. Keep the cuff near the wrist as the jacket bunches inside.
+            V upper=shoulder-elbow;
+            V back=V.Normalize(upper);
+            float flex=Math.Clamp((1-V.Dot(dir,back))*.65f,0,1);
             Basis(dir,hand.Up);
             band=0;
             void Sleeve(float at,float radius,Finish kind,float fold=0,bool start=false)
                 =>Row(wrist+axis*at,radius,radius*.94f,kind,start,fold);
             Sleeve(-.036f,.037f,Finish.Rubber,0,true);
-            Sleeve(.09f,.049f,Finish.Rubber);
-            Sleeve(.128f,.052f,Finish.Grip);
-            Sleeve(.14f,.055f,Finish.Seal);
-            Sleeve(.158f,.054f,Finish.Seal);
-            Sleeve(.164f,.052f,Finish.Seal);
-            Sleeve(.178f,.055f,Finish.Seal);
-            Sleeve(.184f,.064f,Finish.Jacket);
-            Sleeve(.226f,.073f,Finish.Jacket,.065f);
-            Sleeve(.267f,.068f,Finish.Jacket,.057f);
-            Sleeve(.30f,.075f,Finish.Jacket);
-            Sleeve(.311f,.076f,Finish.Seal);
-            Sleeve(.361f,.077f,Finish.Reflector);
-            Sleeve(.371f,.077f,Finish.Seal);
-            Sleeve(.431f,.084f,Finish.Jacket,.076f);
-            Sleeve(.474f,.08f,Finish.Jacket,.052f);
-            Sleeve(.530f,.09f,Finish.Jacket,.075f);
-            Sleeve(.65f,.084f,Finish.Jacket,.062f);
-            Sleeve(.88f,.097f,Finish.Jacket,.048f);
-            Sleeve(1,.09f,Finish.Jacket);
-            Sleeve(1.11f,.001f,Finish.Jacket);
+            Sleeve(.13f,.049f,Finish.Rubber);
+            Sleeve(.19f,.052f,Finish.Grip);
+            Sleeve(.22f,.056f,Finish.Seal);
+            Sleeve(.25f,.054f,Finish.Seal);
+            Sleeve(.265f,.052f,Finish.Seal);
+            Sleeve(.28f,.055f,Finish.Seal);
+            Sleeve(.295f,.064f,Finish.Jacket);
+            Sleeve(.36f,.073f,Finish.Jacket,.065f);
+            Sleeve(.415f,.068f,Finish.Jacket,.057f);
+            Sleeve(.49f,.075f,Finish.Jacket);
+            Sleeve(.51f,.076f,Finish.Seal);
+            Sleeve(.611f,.077f,Finish.Reflector);
+            Sleeve(.634f,.077f,Finish.Seal);
+            Sleeve(.687f,.082f,Finish.Jacket,.045f);
+            var startBend=V.Lerp(wrist,elbow,.71f);
+            var endBend=V.Lerp(elbow,shoulder,.29f);
+            for(int i=0;i<=6;i++)
+            {
+                float t=i/6f;
+                V a=V.Lerp(startBend,elbow,t),b=V.Lerp(elbow,endBend,t);
+                Basis(V.Normalize(b-a),up);
+                float r=.088f+.006f*Sin(i*2.4f)+.008f*flex;
+                Row(V.Lerp(a,b,t),r,r*.94f,Finish.Jacket,false,.045f+.06f*flex);
+            }
+            Row(elbow+.46f*upper,.093f,.09f,Finish.Jacket,false,.062f);
+            Row(elbow+.61f*upper,.1f,.098f,Finish.Jacket,false,.051f);
+            Row(elbow+.89f*upper,.106f,.103f,Finish.Jacket,false,.043f);
+            Row(shoulder,.095f,.092f,Finish.Jacket);
+            Row(shoulder+.12f*upper,.001f,.001f,Finish.Jacket);
 
             V f=hand.Forward,n=hand.Up;
             Basis(f,n);
@@ -103,7 +117,8 @@ namespace Minnow
                 Row(p,r,r*1.16f,Finish.Rubber);
                 for(int k=0;k<3;k++)
                 {
-                    float a=.053f+hand.Curl*(.67f+1.16f*k);
+                    float bend=Math.Clamp(hand.Curl+(j-1.5f)*.075f*Sin(PI*hand.Curl),0,1);
+                    float a=.025f+bend*(.49f+.85f*k);
                     V along=forward*Cos(a)-n*Sin(a);
                     Basis(along,n*Cos(a)+forward*Sin(a));
                     p+=along*(scale*(k==0 ? .042f:k==1 ? .026f:.019f));
