@@ -8,7 +8,20 @@ Use [feature/0.9.7-environment](https://github.com/Smoketsu/Commercial-Fishing-S
 | 1ad667ca1d9189e11e8b585bdb0142ab545ea8e9 | Artwork, behavior, generation, presentation, developer controls |
 | f7c012ca854fa7cd6ff65c5711720dc9b537a220 | Tests, performance harness, sightlines and preview source |
 
-## Forest and helm revision
+## Textured foliage and moving sun
+
+**Regenerate Sea Trial after integration.** Main at 60e148b already contains the earlier southbound route. Apply the environment changes after b50372c, including the [Quaternius asset bank](GullInlet-Trees.md) at e932aa9 and Unity code at e1c3df5. Keep the integrated 0.9.8 gull audio and vessel refit. A three-way application in a temporary index retained both. No changes to Ocean, TrialBuilder, the ship, collision, network state or trip rules are needed.
+
+1. Run **Minnow → 1 Generate and open Sea Trial** twice. Inspect one InletForest on the world root with 7,431 instances, sixteen meshes and one instanced HDRP Lit material. The 6,502 mature mainland stems stay in place. The total includes village trees, island trees and new edge saplings. Check for clipped foliage, missing bark, bright borders and white or pink cards in a player build. Keep instancing and alpha-test shader variants in that build.
+2. Run FixedShoreAndPracticeReturn. In the Game view use Scrub at 0, 630 and 1,259 seconds. The existing sun should move east to south to west, at elevations near 6°, 53° and 6°. Toggle Solar Sky off to restore the original direction and gradient. Scenery off must also remove the forest while the solid coast remains active.
+3. Check clear, fog, advancing front, squall and clearing. The local HDRP volume selects Physically Based Sky during clear weather. Ocean retains intensity, color, fog and gradient exposure. Below 9.55 EV the existing gradient resumes while the direction continues tracking trip time. Watch for a visible step at this boundary. Check the reflected disc, moving shadows, helm glare, deep shadows on deck and late return lamps. The sky lighting refresh period is eight seconds. There is no additional timer or change to the 21-minute trip.
+4. Repeat the helm route below and watch the tree silhouettes in both directions. At 76 m full models give way to four-triangle crossed cutouts from the same meshes. Low Detail switches at 34 m, stops forest shadows and drops stands past 900 m. Check transitions and inspect the Frame Debugger for instanced submissions. Compare GPU time, texture overdraw and shadow cost against b50372c.
+
+The portable branch checks reproduced all 95 scenarios and diagnostics byte for byte. The new checks validated all mesh indices and UVs, matching roots, 63,000 solar steps and 625 route samples. Before frustum culling the route selected 81,038–181,866 tree triangles across all stands, peaking at 33,084 on Low Detail. The other 108 parts account for 249,020 full triangles. Motion sampling over 256 simulated days and the two- and six-crew fixtures passed. Checks and the Inlet harness also passed on the temporary 60e148b overlay. These are CPU and geometry checks. Unity compilation, Play Mode and GPU timings remain open.
+
+The 36-second offline reel follows the helm at normal speed for 26 seconds and then shows 810–1,260 trip seconds from the water at 45× speed. It reads the tree meshes, atlas, positions and solar directions directly. Water, clouds, light scattering, color, reflections, shadows and audio mixing are preview approximations. The Unity code uses the HDRP atmosphere and existing weather. The preview cloud pattern is specific to the offline renderer.
+
+## Forest and helm revision (previous pass)
 
 Integrate c48bb7f on top of the western mainland. At review time main 788a815 contained the previous mainland, the revised Tin Minnow and the gull audio integration. Keep those vessel and audio changes. Regenerate Sea Trial twice. The new Timber partial and its metadata are required. Generated meshes use different part indices. Rebuild the player and use the same shore profile on every client.
 
@@ -60,7 +73,7 @@ Nate approved solid hull and swimmer edges without damage or grounding mechanics
 
 At the pier the host tick advances shifts even with the trip clock stopped. At sea the public PortCodec report carries Receipt.Seed. PortSync checks the revision against Snapshot.BookRevision before using it. Elapsed seconds derive from DayClock with at most 40 ms of visual lead. Practice uses Hold.Clock and seed 8. Crossings use independent integer choices in seven slots. No state advances on culling. Vessel position, velocity, throttle, active school offsets, disturbance, lines, swimmers and rescue targets affect display only. Weather closes the shutter, changes the line tender’s stance and suppresses crossings. The existing HDRP fog and sky remain authoritative. Late lamps and stack depletion add shift cues without adding a solar clock.
 
-All new meshes and motions are authored in C# in Editor/InletArt and Core/Inlet*. The supplied village, vessel and commercial handling references and GDD Revision 3 informed the shapes, wardrobe and palette. No reference photos or purchased assets are embedded. InletBuilder bakes a shared grain atlas and two HDRP materials. InletView reuses renderers, water heights and four spatial audio sources. InletView.OnCue exposes shutter, breath, blow and halyard positions for 0.9.8. Review levels alongside radio, bite, distress and the buyer bell.
+Apart from the credited Quaternius foliage, the environmental meshes and motions are authored in C# in Editor/InletArt and Core/Inlet*. The supplied village, vessel and commercial handling references and GDD Revision 3 informed the shapes, wardrobe and palette. No reference photos or purchased assets are embedded. InletBuilder bakes a shared grain atlas and two HDRP materials. InletView reuses renderers, water heights and four spatial audio sources. InletView.OnCue exposes shutter, breath, blow and halyard positions for 0.9.8. Review levels alongside radio, bite, distress and the buyer bell.
 
 ## Local review and capture
 
@@ -129,6 +142,7 @@ dotnet run -c Release --project Tools/Loft -- "$out/boat.json"
 dotnet run -c Release --project Tools/Inlet -- "$out"
 python3 Tools/Inlet/Sightlines.py "$out/boat.json"
 cp Tools/Inlet/*.py Tools/Inlet/finish.sh "$out/"
+cp Assets/Minnow/Art/Inlet*.bytes "$out/"
 cd "$out"
 python3 movie.py 0 38
 python3 movie.py 38 76
@@ -149,6 +163,7 @@ dotnet run -c Release --project "$out/base/Tools/Inlet" -- "$out/old"
 dotnet run -c Release --project Tools/Loft -- "$out/boat.json"
 dotnet run -c Release --project Tools/Inlet -- "$out" --village
 cp Tools/Inlet/*.py Tools/Inlet/finish-village.sh "$out/"
+cp Assets/Minnow/Art/Inlet*.bytes "$out/"
 cd "$out"
 export VILLAGE=1 W=1280
 INLET_DATA=old/scene.bin python3 movie.py 0 3
@@ -170,6 +185,7 @@ dotnet run -c Release --project "$out/base/Tools/Inlet" -- "$out/old" --village
 dotnet run -c Release --project Tools/Loft -- "$out/boat.json"
 dotnet run -c Release --project Tools/Inlet -- "$out" --village
 cp Tools/Inlet/*.py Tools/Inlet/finish-coast.sh "$out/"
+cp Assets/Minnow/Art/Inlet*.bytes "$out/"
 cd "$out"
 export VILLAGE=coast W=960
 INLET_DATA=old/scene.bin python3 movie.py 0 3
@@ -180,22 +196,23 @@ bash finish-coast.sh
 
 ## Rebuild the helm preview
 
-Use the same offline dependencies as above. The isolated export of integration commit 788a815 supplies the actual helm geometry and audio clips. Only the temporary copy of the neutral gauge fixture changes for the steady cruise reading. Preserve [the recording credits](https://github.com/Smoketsu/Commercial-Fishing-Sim-/blob/788a815/Docs/Gull-Audio-Credits.md) for Kinoton and mycompasstv. Run from the checkout root with both commits available.
+Use the same offline dependencies as above. The isolated export of integration commit 60e148b supplies the actual helm geometry and audio clips. Only the temporary copy of the neutral gauge fixture changes for the steady cruise reading. Preserve [the recording credits](https://github.com/Smoketsu/Commercial-Fishing-Sim-/blob/60e148b/Docs/Gull-Audio-Credits.md) for Kinoton and mycompasstv. Run from the checkout root with both commits available.
 
 ```sh
 out=$(mktemp -d)
 mkdir -p "$out/main"
-git archive 788a815 -- Assets/Minnow/Core Assets/Minnow/Editor Assets/Minnow/Art/Marine.bytes Assets/Minnow/Resources/DeckAudio Assets/Minnow/Audio/Gulls Tools/Loft | tar -x -C "$out/main"
+git archive 60e148b -- Assets/Minnow/Core Assets/Minnow/Editor Assets/Minnow/Art/Marine.bytes Assets/Minnow/Resources/DeckAudio Assets/Minnow/Audio/Gulls Tools/Loft | tar -x -C "$out/main"
 sed -i 's/Harbor.Berth,Quaternion.Identity,new Vector3(1.2f,0,0)/new Vector3(-66,.8f,133),Quaternion.CreateFromAxisAngle(Vector3.UnitY,MathF.PI),new Vector3(0,0,-6.1f)/;s/0,0,new Instruments{Heat=36}/.72f,0,new Instruments{Heat=36}/' "$out/main/Tools/Loft/Program.cs"
 (cd "$out/main" && dotnet run -c Release --project Tools/Loft -- ../boat.json)
 dotnet run -c Release --project Tools/Inlet -- "$out" --village --lod
-cp Tools/Inlet/*.py Tools/Inlet/finish-pilot.sh "$out/"
+tools="$PWD/Tools/Inlet"
 cd "$out"
 export VILLAGE=pilot W=1280
-python3 movie.py 0 13
-python3 movie.py 13 26
-python3 pilot_mix.py main
-bash finish-pilot.sh
+python3 "$tools/movie.py" 0 13
+python3 "$tools/movie.py" 13 26
+python3 "$tools/movie.py" 26 36
+python3 "$tools/pilot_mix.py" main --sun
+bash "$tools/finish-foliage.sh"
 ```
 
-For the matched baseline, extract the environment sources and Tools/Inlet at 8b71737 to a scratch folder and copy only the new Tools/Inlet/Program.cs over the old exporter to support --lod. Export into a separate folder with --village --lod and point INLET_DATA at that folder's scene.bin. Keep the same boat export, time, optics and shader settings.
+To compare with the previous forest, export b50372c using its own Tools/Inlet with --village --lod into a separate directory. Point INLET_DATA at that directory’s scene.bin. Keep the same boat, lens and route. The earlier export uses its fixed light. The new export supplies forest.bin and sun.bin.

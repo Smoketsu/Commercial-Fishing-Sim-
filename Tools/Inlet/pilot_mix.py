@@ -1,4 +1,4 @@
-"""26-second review mix. Read 0.9.8 clips from the supplied integration checkout."""
+"""Helm review mix with optional final solar shot. Read 0.9.8 clips from the supplied integration checkout."""
 from pathlib import Path
 import sys
 import numpy as np
@@ -7,7 +7,8 @@ from scipy.signal import butter,sosfilt
 
 assets=Path(sys.argv[1])/'Assets/Minnow'
 rate=24000
-t=np.arange(26*rate)/rate
+duration=36 if '--sun' in sys.argv else 26
+t=np.arange(duration*rate)/rate
 stereo=np.zeros((len(t),2))
 def layer(name,gain,pan,cut,*,start=0,pitch=None):
     folder='Audio/Gulls' if name.startswith('Gull') else 'Resources/DeckAudio'
@@ -37,6 +38,12 @@ for j,a in enumerate([2.14,8.43,15.01,21.29]):
 for name,a,pan,gain in [('Passing',3,.6,.13),('Reply',5.1,.48,.088),
                         ('Short',15.35,-.24,.10),('Colony',20.34,-.19,.046),('Pair',22.90,.37,.128)]:
     layer('Gull'+name,gain,pan,3610,start=a)
-stereo*=np.clip(np.minimum(t,26-t)/.42,0,1)[:,None]
+if duration>26:
+    stereo*=np.clip((26-t)/.65,0,1)[:,None]
+    layer('Water',.13*np.clip((t-26)/.65,0,1),-.12,3400,pitch=.78)
+    layer('Air',.083*np.clip((t-26)/.65,0,1),.22,4600,pitch=.94)
+    layer('GullPassing',.081,-.44,3600,start=28.5)
+    layer('GullPair',.074,.37,3600,start=32.1)
+stereo*=np.clip(np.minimum(t,duration-t)/.42,0,1)[:,None]
 stereo*=min(.83/np.max(np.abs(stereo)),.112/np.sqrt(np.mean(stereo**2)))
 wavfile.write('pilot.wav',rate,(32767*stereo).astype('int16'))

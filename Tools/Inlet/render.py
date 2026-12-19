@@ -102,7 +102,7 @@ vec3 sky(vec3 r){
  vec2 uv=r.xz/(h+.11)*vec2(2.5,4.)+t*.012;
  float clouds=noise(uv)*.55+noise(uv*2.4)*.28+noise(uv*6.)*.12+noise(uv*16.)*.05;
  float light=max(dot(sun,r),0.);
- return mix(sk,mix(vec3(1,.97,.91),vec3(.93,.51,.36),late),smoothstep(.48,.72,clouds)*smoothstep(.01,.24,h)*.72)+vec3(1,.77,.52)*(.28*pow(light,9.)+1.2*pow(light,680.));}
+ return mix(sk,mix(vec3(1,.97,.91),vec3(.93,.51,.36),late),smoothstep(.48,.72,clouds)*smoothstep(.01,.24,h)*.72)+vec3(1,.77,.52)*(.19*pow(light,9.)+.43*pow(light,470.)+2.*smoothstep(.999962,.99998,light));}
 '''
 fs='''#version 330
 in vec3 n,w,c;in vec2 dial;uniform sampler2D gauges;out vec4 outc;
@@ -173,6 +173,9 @@ tex=ctx.depth_texture((sz,sz));tex.compare_func='';tex.filter=(gl.NEAREST,gl.NEA
 shadow=ctx.framebuffer(depth_attachment=tex)
 world['shadowmap']=1;water['refl']=0;ctx.enable(gl.DEPTH_TEST);ctx.depth_func='<='
 def put(prog,k,m):prog[k].write(m.T.astype('f').tobytes())
+from pathlib import Path
+from trees import Trees
+trees=Trees(ctx,Path(os.getenv('INLET_DATA','scene.bin')).parent)
 def frame(j):
  t=j/24; old=t<3;late=float(t>=60)
  sun=unit(vec(.77,.73,-.48) if not late else vec(-.6,.22,-.77))
@@ -220,6 +223,18 @@ def frame(j):
   hull,basis,eye,tar=pilot(t)
   models[N+1,:3,:3]=basis
   fov=59
+  if trees.groups:
+   clock=238+t
+   if t>=26:
+    # Stationary second shot, facing the mainland from open water.
+    clock=810+450*min(1.,(t-26)/10)
+    eye=vec(29,3.6+.05*sin(t*1.7),-19)
+    tar=eye+vec(-.935,.215,-.356)
+    fov=52
+    hull=vec(20,-100,0)
+   a=int(clock)
+   sun=unit(trees.sun[a]+(clock-a)*(trees.sun[min(a+1,len(trees.sun)-1)]-trees.sun[a]))
+   late=max(0.,min(1.,(clock-860)/400))
  models[N+1,3,:3]=hull
  for prog in [world,depth]:prog['models'].write(models.tobytes())
  vp=mat(eye,tar,fov)
@@ -248,12 +263,13 @@ def frame(j):
    for first,count in groups:v.render(vertices=count,first=first)
   elif old:v.render(vertices=end-coast,first=coast)
   else:v.render(vertices=boat)
- shadow.use();shadow.clear(depth=1);put(depth,'vp',light);depth['reflectY']=1.;draw(svao)
+ trees.prepare(eye,tar,sun,late)
+ shadow.use();shadow.clear(depth=1);put(depth,'vp',light);depth['reflectY']=1.;draw(svao);trees.draw(light,depth=True)
  tex.use(1);put(world,'vp',vp);put(world,'lightvp',light);put(water,'inv',np.linalg.inv(vp))
  for prog in (world,water):
   prog['eye']=tuple(eye);prog['sun']=tuple(sun);water['t']=t;prog['late']=late
- mirror.use();mirror.clear(0,0,0,0);world['reflectY']=-1.;draw(vao)
- out.use();out.clear();mirror.color_attachments[0].use(0);sea.render(vertices=3);world['reflectY']=1.;draw(vao)
+ mirror.use();mirror.clear(0,0,0,0);world['reflectY']=-1.;draw(vao);trees.draw(vp,-1)
+ out.use();out.clear();mirror.color_attachments[0].use(0);sea.render(vertices=3);world['reflectY']=1.;draw(vao);trees.draw(vp)
  return out.read(components=3)
 if __name__=='__main__':
  for t in map(float,sys.argv[1:]):
