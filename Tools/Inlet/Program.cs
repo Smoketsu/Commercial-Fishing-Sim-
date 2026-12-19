@@ -21,6 +21,18 @@ for(int seed=0;seed<200;seed++)
 if(args.Length==0){Bench.Run(art);return;}
 var folder=args[0];
 Directory.CreateDirectory(folder);
+using(var trees=new BinaryWriter(File.Create(Path.Combine(folder,"forest.bin"))))
+foreach(var tree in art.Forest)
+{
+    trees.Write(tree.root.X);trees.Write(tree.root.Y);trees.Write(tree.root.Z);
+    trees.Write(tree.height);trees.Write(tree.yaw);trees.Write((float)tree.model);
+}
+using(var daylight=new BinaryWriter(File.Create(Path.Combine(folder,"sun.bin"))))
+for(int second=0;second<=InletSun.Span;second++)
+{
+    var dir=InletSun.Direction(second);
+    daylight.Write(dir.X);daylight.Write(dir.Y);daylight.Write(dir.Z);
+}
 using var file=new BinaryWriter(File.Create(Path.Combine(folder,"scene.bin")));
 var parts=art.Parts;
 file.Write(parts.Count);

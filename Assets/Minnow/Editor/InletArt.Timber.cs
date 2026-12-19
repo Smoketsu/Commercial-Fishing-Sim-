@@ -8,8 +8,13 @@ namespace Minnow.Editor
 {
     public sealed partial class InletArt
     {
-        // A stratum is generated once. The near and far crowns share the roots, height,
-        // species and wind lean. Local origins let the existing distance switch follow the boat.
+        // All LODs use the same world-space root, yaw and species.
+        public readonly List<(V root,float height,float yaw,int model)> Forest=new List<(V,float,float,int)>();
+        void Plant(V p,float h,int key,bool broad,bool gold)
+        {
+            int model=broad?(gold?5:key%3==0?4:6+key%2):key%4;
+            Forest.Add((p,h,(key%360)*PI/180,model));
+        }
         public int MainlandTrees {get;private set;}
         public int ForestPatches {get;private set;}
         void Timber(List<float> rows)
@@ -17,9 +22,6 @@ namespace Minnow.Editor
             for(int band=-9;band<9;band++)
             {
                 float mid=band*106+53;
-                V origin=P(BankLine.East(mid)-44,0,mid);
-                Begin("Cedar woods • "+band,origin,range:2500);
-                shift=-origin;
                 ForestPatches++;
                 var rng=new Random(2816+band*73);
                 float Pick(float a,float b)=>a+(float)rng.NextDouble()*(b-a);
@@ -43,70 +45,11 @@ namespace Minnow.Editor
                     h*=outer?1.35f:.6f+.4f*Inlet.Ease(5,29,d);
                     V root=Root(rows,z,d);
                     bool hardwood=species<.21f+.18f*wet;
-                    int c=hardwood?Crowns[key%7]:Needles[key%Needles.Length];
-                    if(hardwood && Cos(.063f*z-.057f*d)>.73f)c=Crowns[7+key%3];
-                    int detail=distant || outer?0:d>52?1:2;
-                    Stand(root,h,c,key,hardwood,detail);
+                    Plant(root,h,key,hardwood,Cos(.063f*z-.057f*d)>.73f);
+                    // Seedlings along broken edges fill the gaps below the mature trees.
+                    if(d<22 && key%3!=0)
+                        Plant(Root(rows,z+1.6f,d+1.45f),2.4f+key%34*.1f,key/5,key%5==0,false);
                     MainlandTrees++;
-                }
-            }
-            shift=default;
-        }
-        void Stand(V p,float h,int c,int key,bool hardwood,int detail)
-        {
-            float phase=key*.31f;
-            V axis=P(-.053f+.045f*Sin(phase),1,.072f*Cos(phase));
-            float width=h*(hardwood?.317f:.175f+.037f*(key%4));
-            if(detail==2 || (hardwood && detail==1))
-                Pole(0x504438,p-Y*.75f,p+axis*h*.49f,h*.019f,5,h*.009f);
-            else
-            {
-                // A closed triangle fan reaches the same root at silhouette distances.
-                V apex=p+axis*h*.59f;
-                V a=p-Y*.54f+X*h*.027f;
-                V b=p-Y*.54f+P(-.014f,0,.023f)*h;
-                V c0=p-Y*.54f+P(-.014f,0,-.023f)*h;
-                Tri(0x433e32,a,apex,b);Tri(0x433e32,b,apex,c0);Tri(0x433e32,c0,apex,a);
-            }
-            if(hardwood)
-            {
-                V center=p+axis*h*.655f;
-                if(detail==0)
-                {
-                    Ball(c,center,P(width,h*.357f,width),4,3);
-                    return;
-                }
-                Ball(c,center,P(width*.93f,h*.331f,width),6,4);
-                if(detail==2)
-                for(int j=0;j<3;j++)
-                {
-                    float a=phase+j*2.09f;
-                    V branch=width*P(.71f*Cos(a),.33f*Sin(a*2),.71f*Sin(a));
-                    Ball(Shade(c,.89f+.075f*j),center+branch,new V(width*.61f),5,3);
-                }
-                return;
-            }
-            int decks=detail==2?4:detail==1?2:1;
-            int points=detail==2?10:5;
-            for(int k=0;k<decks;k++)
-            {
-                float u=k/(float)decks;
-                float start=detail==0?.075f:.145f;
-                V center=p+axis*h*(start+.79f*u);
-                V tip=p+axis*h*Min(1,start+.79f*u+(detail==2?.34f:detail==1?.60f:1));
-                float r=width*(1-.79f*u)*(detail==0?1.09f:1);
-                V Limb(int i)
-                {
-                    float a=2*PI*(i%points)/points+phase+k*2.39f;
-                    float reach=detail==2 && i%2==1?.54f:.97f+.14f*Sin(3*a+phase);
-                    return center+P(reach*Cos(a),-.22f*reach+.19f*Cos(4*a),reach*Sin(a))*r;
-                }
-                int lit=Shade(c,.8f+.51f*u);
-                for(int j=0;j<points;j++)
-                {
-                    V a=Limb(j),b=Limb(j+1);
-                    Tri(lit,a,tip,b);
-                    if(detail==2 && k<2)Tri(Shade(c,.58f),a,b,center-Y*r*.38f);
                 }
             }
         }

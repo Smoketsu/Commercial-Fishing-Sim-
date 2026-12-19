@@ -19,6 +19,12 @@ namespace Minnow
             Assert.That(inlet.GetComponentsInChildren<Collider>(true).Length,Is.EqualTo(InletShore.Land.Length));
             var mainland=inlet.GetComponentInChildren<MeshCollider>(true);
             Assert.That(mainland.sharedMesh.vertexCount,Is.EqualTo(2*(InletMainland.Count+2)));
+            var trees=inlet.GetComponent<InletForest>();
+            Assert.That(trees,Is.Not.Null);
+            Assert.That(trees.meshes.Length,Is.EqualTo(16));
+            Assert.That(trees.trees.Length,Is.GreaterThan(6502));
+            Assert.That(trees.leaves.enableInstancing,Is.True);
+            Assert.That(trees.leaves.GetFloat("_AlphaCutoffEnable"),Is.EqualTo(1));
             var tower=inlet.parts[0].pivot;
             Assert.That(tower.position,Is.EqualTo(Inlet.Light.U()));
             trial.HostTrial();
@@ -27,9 +33,23 @@ namespace Minnow
             yield return new WaitForSeconds(1);
             Assert.That(tower.position,Is.EqualTo(Inlet.Light.U()));
             Assert.That(inlet.ActivePieces,Is.Positive);
+            Assert.That(trees.Submitted,Is.Positive);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            var sun=trial.ocean.sun;
+            inlet.scrub=true;
+            foreach(float clock in new[]{0f,630f,1259f})
+            {
+                inlet.seconds=clock;
+                yield return new WaitForSeconds(.12f);
+                Assert.That(Vector3.Dot(-sun.transform.forward,InletSun.Direction(clock).U()),Is.GreaterThan(.9999f));
+            }
+            inlet.scrub=false;
+#endif
             inlet.scenery=false;
             yield return null;yield return null;
             Assert.That(inlet.Queries,Is.Zero);
+            Assert.That(trees.Submitted,Is.Zero);
+            Assert.That(Quaternion.Angle(trial.ocean.sun.transform.rotation,Quaternion.Euler(37,-29,0)),Is.LessThan(.1f));
             Assert.That(tower.gameObject.activeInHierarchy,Is.False);
             Assert.That(trial.view.fish.schools[0].gameObject.activeInHierarchy,Is.True);
             Assert.That(inlet.GetComponentsInChildren<Collider>().Length,Is.EqualTo(InletShore.Land.Length));

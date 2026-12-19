@@ -63,6 +63,7 @@ namespace Minnow.Editor
             var mainland=new GameObject("Western mainland");
             mainland.transform.SetParent(root.transform,false);
             mainland.AddComponent<MeshCollider>().sharedMesh=MainlandWall();
+            InletFoliageBake.Build(root,art);
             root.PrepareSound();
             return root;
         }
