@@ -32,6 +32,7 @@ namespace Minnow.Editor
                 if(!clip || clip.channels!=1 || clip.frequency!=24000)
                     throw new InvalidOperationException("Missing or invalid 24 kHz mono deck audio: "+cue);
             }
+            foreach(string name in FieldAudio.Names)FieldAudio.Load(name);
             EnableWater(hd);
             if (GraphicsSettings.defaultRenderPipeline is HDRenderPipelineAsset defaultHD) EnableWater(defaultHD);
             for (int i=0;i<QualitySettings.names.Length;i++)

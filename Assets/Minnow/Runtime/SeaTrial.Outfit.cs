@@ -110,7 +110,7 @@ namespace Minnow
                     line=$"Practice buoy    {distance:F1} m   /   B at the rail    Hook reach {reach:F1} m";
                 }
             }
-            if(line.Length>0) Tile(w/2-268,h*.66f+54,536,37,line,seaGlass,Icon.None,18);
+            if(line.Length>0) Tile(w/2-268,h*.66f+54,536,37,line,seaGlass,DeckIcon.None,18);
         }
     }
 }

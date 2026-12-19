@@ -35,7 +35,7 @@ namespace Minnow
         {
             Active=this;
             Application.runInBackground=true;
-            PrepareDial();
+            PrepareDial();PrepareGlyphs();
             Time.fixedDeltaTime=Motor.Dt;
             net.NetworkConfig.ProtocolVersion=16;
             net.NetworkConfig.ConnectionApproval=true;
@@ -53,14 +53,8 @@ namespace Minnow
 
             ResetComms();
             ClearPresence();DisposeSpray();
-            foreach(var clip in footsteps) if(clip) Destroy(clip);
-            StopDangerAudio();
-            foreach(var clip in hits) if(clip) Destroy(clip);
             if(rainMesh) Destroy(rainMesh);
-            if(click) Destroy(click);
-            if(biteRatchet) Destroy(biteRatchet);
-            DisposeDial();
-            if(bell) Destroy(bell);
+            DisposeDial();DisposeGlyphs();
             if (net!=null) net.OnClientDisconnectCallback-=Disconnected;
             Unlock();
         }

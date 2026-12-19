@@ -28,6 +28,46 @@ namespace Minnow
                 }
             }
         }
+        static void PanelIcons()
+        {
+            const int n=DeckGlyphs.Pixels;
+            int Sample(byte[] mask,float x,float y)
+            {
+                int col=(int)((DeckGlyphs.Size/2+x)*n/DeckGlyphs.Size);
+                int row=(int)((DeckGlyphs.Size/2+y)*n/DeckGlyphs.Size);
+                return mask[(n-1-row)*n+col];
+            }
+            for(int slot=1;slot<DeckGlyphs.Count;slot++)
+            {
+                var mask=DeckGlyphs.Raster(slot);
+                Check(mask.Length==n*n && Array.IndexOf(mask,(byte)255)>=0,"Empty panel icon");
+                for(int i=0;i<n;i++)
+                    Check((mask[i]|mask[n*(n-1)+i]|mask[i*n]|mask[i*n+n-1])==0,"Clipped icon");
+            }
+            for(int d=0;d<8;d++)
+            {
+                float x=MathF.Sin(d*MathF.PI/4),y=-MathF.Cos(d*MathF.PI/4);
+                var arrow=DeckGlyphs.Raster(DeckGlyphs.Slot(DeckIcon.Arrow,d));
+                Check(Sample(arrow,2*x-8*y,2*y+8*x)>200 && Sample(arrow,-2*x-8*y,-2*y+8*x)==0,
+                    "Wrong arrow bearing "+d);
+            }
+            var clock=DeckGlyphs.Raster(DeckGlyphs.Slot(DeckIcon.Time));
+            Check(Sample(clock,0,-6)>200 && Sample(clock,4,3)>200 && Sample(clock,0,6)==0,"Clock hands");
+            foreach(var res in new[]{(1280,720),(1920,1080),(2560,1440),(3440,1440),(3840,2160)})
+            foreach(var pref in new[]{.9f,1f,1.24f})
+            {
+                float s=DeckDisplay.Scale(res.Item1,res.Item2,pref);
+                float cx=(16+DeckGlyphs.Centre)*s,cy=(16+49*.5f)*s;
+                for(int i=0;i<360;i++)
+                {
+                    float a=i*MathF.PI/180;
+                    float px=MathF.Floor(cx+10*s*MathF.Cos(a))+.5f;
+                    float py=MathF.Floor(cy+10*s*MathF.Sin(a))+.5f;
+                    Check(px>20*s && px<(16+DeckGlyphs.TextLeft)*s && py>16*s && py<65*s,"Clock escaped panel");
+                    Check(Sample(clock,(px-cx)/s,(py-cy)/s)>80,"Broken clock ring");
+                }
+            }
+        }
         static void ServicePriority()
         {
             var s=new Sailor{Mode=Mode.Deck,Id=1,Pos=Deck.Hatch};

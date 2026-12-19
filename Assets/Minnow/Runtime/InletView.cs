@@ -84,25 +84,8 @@ namespace Minnow
         void Awake()
         {
             clips=new AudioClip[4];
-            var rng=new System.Random(27);
-            for(int i=0;i<4;i++)
-            {
-                var samples=new float[new[]{22800,7300,32500,4800}[i]];
-                float low=0,mid=0;
-                for(int k=0;k<samples.Length;k++)
-                {
-                    float t=k/24000f,u=k/(float)samples.Length;
-                    float white=(float)rng.NextDouble()*2-1;
-                    mid+=.38f*(white-mid);low+=.071f*(white-low);
-                    float env=Mathf.Min(1,30*u)*(1-u)*(1-u);
-                    samples[k]=env*(i==0?(low+.17f*Mathf.Sin(t*550))*(.65f+.34f*Mathf.Cos(t*96)):
-                        i==3?.3f*Mathf.Sin(3200*t)*Mathf.Exp(-24*t):mid-low);
-                }
-                var clip=clips[i]=AudioClip.Create("Inlet "+(Cue)i,samples.Length,1,24000,false);
-                clip.SetData(samples,0);
-            }
+            for(int i=0;i<clips.Length;i++)clips[i]=FieldAudio.Load("Inlet"+(Cue)i);
         }
-        void OnDestroy(){if(clips!=null)foreach(var clip in clips)if(clip)Destroy(clip);}
         void Sound(int i,bool play,V position,bool quiet)
         {
             var source=sounds[i];

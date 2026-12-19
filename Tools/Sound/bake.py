@@ -1,11 +1,11 @@
 """Original mono Foley and cyclic machinery. Python 3, NumPy and SciPy.
-Run anywhere. The small PCM masters are also the Unity assets."""
+Legacy audition only. Never overwrite the approved recordings."""
 from pathlib import Path
 import numpy as np
 from scipy.signal import butter, sosfilt
 from scipy.io.wavfile import write
 
-root = Path(__file__).resolve().parents[2]/'Assets/Minnow/Resources/DeckAudio'
+root = Path.cwd()/'LegacyDeckAudio'
 root.mkdir(parents=True,exist_ok=True)
 rng = np.random.default_rng(918)
 rate = 24000

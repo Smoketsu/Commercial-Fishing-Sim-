@@ -20,6 +20,9 @@ namespace Minnow
                 Assert.That(c.channels,Is.EqualTo(1),c.name);
                 Assert.That(c.frequency,Is.EqualTo(24000),c.name);
             }
+            Assert.That(Resources.LoadAll<AudioClip>("FieldAudio").Length,Is.EqualTo(39));
+            foreach(string name in FieldAudio.Names)
+                Assert.That(FieldAudio.Load(name).name,Is.EqualTo(name));
             var gulls=trial.inlet.gulls;
             Assert.That(gulls.calls.Length,Is.EqualTo(8));
             foreach(GullCalls.Take take in System.Enum.GetValues(typeof(GullCalls.Take)))

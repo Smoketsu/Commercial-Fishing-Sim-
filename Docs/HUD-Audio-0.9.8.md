@@ -2,6 +2,16 @@
 
 **For Unity integration and the 0.9.9 playtest.** Work lives on `feature/0.9.8-hud-audio`. Started at integrated main `f8ca8387e9fc96c48a69c72942ae21a18d7eb756`. During development main incorporated the refit, interactions and inlet. The feature branch was updated against `ed8e6b99c7568ef15e924b836192da9271cd6ad5`. The final comparison base is integrated main `fa268a9e3839e625eb3ad276d7cee54b1ce1d677`, including the revised five-dial helm and breaking crests. Preserve the OverBow regression and keep overwash on the existing filtered spray source. No writes to main or any other feature branch. Keep protocol **16** on all machines even where older README instructions still say 15. No new packets, simulation rules, damage, save schema, deadlines, talent effects or economy changes from this pass.
 
+## Playtest fix · Scaled clock and panel icons
+
+The company clock broke into displaced strokes below the panel and over the D in DAY. The earlier comparison used an offline overlay and missed this IMGUI issue. The shared renderer now draws each icon as one tinted, mipmapped texture under the panel's existing scale. A circular rim replaces the twelve rotated edges. DAY and the timer share a 23-unit type size with fixed advances for the digits. The timer source, warning thresholds, panel size and HUD settings are unchanged.
+
+Integrate the clock commit as a unit. Include DeckGlyphs.cs and its meta, the DeckIcon call sites, and both PrepareGlyphs and DisposeGlyphs in SeaTrial alongside the existing dial lifecycle. Keep any newer initialization or cleanup from other branches. The 14 masks use about 672 KiB of RGBA32 texels with mipmaps, excluding driver overhead. They are built on scene load and released on teardown. The 0.9.2 fishing dial has a separate rotation path and remains with its owner.
+
+Portable verification passed 133 scenarios including PanelIcons. It samples the rim at 360 angles for each of 15 resolution and preference pairs, checks all eight bearings and checks for clipped masks. The 100,000-frame presentation math check allocated zero bytes. It excludes Unity rendering. A local drawing harness recorded one texture draw for the icon instead of 14 per-stroke draws. The offline comparison uses the new masks and panel coordinates with approximate font metrics.
+
+**Unity capture still required.** Start a company trip with crew, leave the pier and close F1. Practice has no countdown. Capture the upper left in Game view at 1280×720 and 1920×1080 with HUD settings 0.90, 1.00 and 1.24. At 720p default expect a roughly 188×42 px tile with a closed 19 px ring centered about 19 px from the left and 21 px from the top. Check both hands, space before DAY, the 10:00 to 09:59 rollover and amber and red warnings. Check radio, speaker and rescue arrows while turning, then reload the scene and check for retained glyph textures. Use the Game view captures for visual sign-off.
+
 ## Branch history
 
 | Commit | Scope |
@@ -14,7 +24,31 @@
 | `e6dcf3e4258b` | Stable digits, long callsigns and sailing audition |
 | `2d94c821edd3` | Integrate the latest helm face and over-bow effects from main |
 
-## Resident gulls · integration after ba6241d
+## Recorded-effects trial · after 2f89218
+
+This revision supersedes the earlier synthesis and bake instructions. Keep both the audio assets and runtime changes. The [source index](Recorded-Sound-Credits.md) covers 44 CC0 recordings. No changes to authority, weather, controls, voice, the eight gull clips, source counts or protocol. No sound needs a download at runtime.
+
+| Bank | Scope |
+| --- | --- |
+| Resources/DeckAudio | 25 recorded replacements with the existing GUIDs, including machinery, rain, wet wipers, wind, sea, side and bow strikes, catches and equipment. The Yanmar engine and fishing-boat transom are separate field takes with the same six-second loop duration and DSP start. They do not share a mechanical firing sequence. |
+| Resources/FieldAudio | 39 new one-shots and loops. Two takes for each of nine crew contacts, six fish impact materials, two reel cues, eight danger or recovery sounds, a bell and four existing inlet cues. The deck uses the same three fish takes as before. |
+| Audio/Gulls | Retain the eight 0.9.8 calls and their generated references. |
+| Crew | Keep the runtime AudioClip.Create for live voice. No dialogue recordings are included. |
+
+The fish use wet-cloth Foley. Swimming uses water paddling and entry recordings. A recorded water jet and bow wash stand in for porpoise and whale surfacing. A pier creak covers strain and fender movement. The pressurized leak uses running shower water. The alarm is a recorded buzzer. Review these substitutes for recognition.
+
+### Integration and tests
+
+1. Retain the present 0.9.2–0.9.7 gameplay and event logic. Apply only the corresponding audio binding edits in Fishing, Passing, ContactSound, Desk, DeckSound, DangerView, StormSound, SeaTrial and InletView. Keep the new FieldAudio loader. Remove obsolete Destroy calls for shared clips. Keep live voice cleanup. The portable ContactAudio generator remains only as a reference for previous movement tests. The old bake now outputs to LegacyDeckAudio and cannot replace the production assets.
+2. Run `python Tools/Sound/check_recordings.py` and `python Tools/Sound/underway.py`. All 64 mono PCM16 WAVs at 24 kHz passed identity, format, headroom and boundary tests, including 13 loop joins. Total WAV size is 6,720,992 bytes excluding gulls. The previous 25 files were 3,329,228 bytes plus session-generated samples. Measure resident memory in Unity. The 180 s deck fixture had 90 slaps, a −8.29 dBFS sample peak and 0.05 dB mono loss.
+3. Release Tools/Checks passed all 132 cases before and after, including 1,152 reduced sea runs and 180 recovery timelines. Existing portable tests do not play Unity audio. The matched offline 12.0–12.7 s heavy-storm warning measured 4.54 dB above the background on deck and 5.13 dB in the wheelhouse. Offline stereo exports had true peaks of −1.9 dBTP for the A/B, −7.3 for underway and −9.5 for the storm film. The radio is scripted synthetic placeholder speech from the prior review.
+4. Pending Unity checks. Regenerate the trial, run DeckSmoke and both test tabs, then run a Windows host and guest. Check cold start, first bite, moving between deck and wheelhouse, alarm recognition, interleaved calls, reel speed at high tension, splash-to-ladder timing and material direction. Test two consecutive returns, unload and reload. Monitor the Audio Profiler for clipping, voice stealing, DSP, allocations and memory. Listen for recognizable repeated engines or rain and any background voices in the source edits before accepting the trial.
+
+### Review files
+
+Minnow-Recorded-Comparison.mp3 is a sequence of four matched pairs. Generated plays first and recorded second in every pair. At 0 s listen for normal sailing, 20 s for movement and fishing, 40 s for the storm on deck and 60 s for the storm at the helm. Each version lasts 10 s. The fishing montage uses scripted gains and timing. Minnow-Recorded-Underway.mp3 and Minnow-Recorded-Storm.mp4 are recorded-effect previews. Minnow-Sound-Desk.html contains both source versions of all 64 cues before gameplay gain. These are offline comparisons.
+
+## Earlier integration notes · resident gulls · integration after ba6241d
 
 Bring in both commits starting with 0b2603a. Keep the eight WAVs and their matching metadata under Assets/Minnow/Audio/Gulls. [Recording credits and source edits](Gull-Audio-Credits.md) cover the approved CC0 clips. The 691,552 WAV bytes and the eight importer files match the audition ZIP. No manual import of that ZIP is needed. The separate DeckAudio bank still contains 25 clips.
 

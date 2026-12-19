@@ -47,12 +47,12 @@ namespace Minnow
             blade.Play();
         }
         // Separate sources let the flood, pump and wind change independently.
-        AudioSource Loop(string label,int voice)
+        AudioSource Loop(string label)
         {
             var a=eyes.gameObject.AddComponent<AudioSource>();
             a.playOnAwake=false;
             a.loop=true;
-            a.clip=Cue(label,voice);
+            a.clip=FieldAudio.Load(label);
             return a;
         }
         static void Mix(AudioSource track,float volume,float speed=1)

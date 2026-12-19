@@ -73,7 +73,7 @@ namespace Minnow
             return true;
         }
 
-        // A short mechanical ratchet pulse. No external sound assets or per-frame clip allocations.
+        // Preserve tension timing and pitch with a single recorded tooth per pulse.
         float LoadRatio(Rod r)=>r.Tension/(1+.05f*(SkillsOf(r.Owner)?.Bonus(Talent.LightTouch)??0));
         void PrepareReel()
         {
@@ -81,19 +81,6 @@ namespace Minnow
             {
                 reelAudio=eyes.gameObject.AddComponent<AudioSource>();
                 reelAudio.volume=Level(Bus.Gear);reelAudio.priority=20;reelAudio.spatialBlend=0;
-                float[] pulse=new float[1200];
-                for(int i=0;i<pulse.Length;i++)
-                    pulse[i]=.19f*Mathf.Exp(-i*.005f)*(Mathf.Sin(i*.43f)+.58f*Mathf.Sin(i*.73f));
-                click=AudioClip.Create("Minnow ratchet",pulse.Length,1,48000,false);
-                click.SetData(pulse,0);
-                float[] zip=new float[16500];
-                for(int tooth=0;tooth<10;tooth++)
-                {
-                    int start=tooth*900+tooth*tooth*85;
-                    for(int i=0;i<pulse.Length;i++) zip[start+i]+=pulse[i]*(1.6f-.08f*tooth);
-                }
-                biteRatchet=AudioClip.Create("Bite drag",zip.Length,1,48000,false);
-                biteRatchet.SetData(zip,0);
             }
         }
         void StartBite()

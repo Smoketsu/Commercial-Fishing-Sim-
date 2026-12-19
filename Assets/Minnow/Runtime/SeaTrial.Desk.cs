@@ -218,18 +218,6 @@ namespace Minnow
                 bellSource.spatialBlend=0;
                 bellSource.playOnAwake=false;
             }
-            if(!bell)
-            {
-                var samples=new float[48000];
-                for(int i=0;i<samples.Length;i++)
-                {
-                    float t=i/48000f;
-                    samples[i]=.22f*Mathf.Min(1,i/80f)*Mathf.Exp(-6*t)*
-                        (Mathf.Sin(t*3270)+.54f*Mathf.Sin(t*7340)+.24f*Mathf.Sin(t*11270));
-                }
-                bell=AudioClip.Create("Harbor bell",samples.Length,1,48000,false);
-                bell.SetData(samples,0);
-            }
             bellSource.volume=Level(Bus.Alerts);bellSource.pitch=1;bellSource.PlayOneShot(bell);
         }
 
