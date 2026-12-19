@@ -105,12 +105,19 @@ namespace Minnow.Editor
                 if(s>0)
                     foreach(float x in new[]{1.45f,1.83f})
                     {
+                        Bevel(Dark,x,.752f,-5.302f,.092f,.056f,.161f,.016f);
+                        Pipe(Stripe,P(x,.72f,-5.22f),P(x,.84f,-5.22f),.019f);
+                        Pipe(Plate,P(x,1.23f,-5.436f),P(x,1.23f,-5.398f),.039f);
                         Pipe(Steel,P(x,.53f,-5.435f),P(x,1.34f,-5.435f),.022f);
                         Pipe(Steel,P(x,.723f,-5.435f),P(x,.723f,-5.22f),.022f);
                     }
                 for(int i=0;i<2;i++) Fender(s,i==0 ? -4.15f : .71f);
                 // Boarding ladder, with handrails returning over the sill.
                 float lx=s*.41f;
+                Pipe(Plate,P(lx,0,-5.22f),P(lx,.022f,-5.22f),.079f,12);
+                Pipe(Rubber,P(lx,.81f,-5.62f),P(lx,.81f,-5.32f),.048f,12);
+                for(int j=0;j<=4;j++)
+                    Pipe(Gold,P(lx,.81f,-5.61f+j*.067f),P(lx,.81f,-5.602f+j*.067f),.05f,10);
                 Pipe(Stripe,P(lx,-1.8f,-5.72f),P(lx,.81f,-5.72f),.043f);
                 Pipe(Stripe,P(lx,.81f,-5.72f),P(lx,.81f,-5.22f),.043f);
                 Pipe(Stripe,P(lx,.81f,-5.22f),P(lx,0,-5.22f),.043f);
@@ -118,7 +125,11 @@ namespace Minnow.Editor
                     Pipe(Steel,P(lx,-.24f-i*.78f,-5.72f),P(lx,-.24f-i*.78f,-5.36f),.038f);
             }
             for(int i=0;i<6;i++)
+            {
                 Box(i==0 ? Gold : Alloy,0,-.045f-i*.306f,-5.72f,.82f,.062f,.145f);
+                for(int j=-1;j<=1;j++)
+                    Box(Rubber,0,-.012f-i*.306f,-5.72f+j*.037f,.679f,.006f,.017f);
+            }
             // Gap is flush. The ladder has no hidden wall above deck level.
             Box(Finishes.Shell,0,-.36f,-5.46f,4.6f,.72f,.08f);
 

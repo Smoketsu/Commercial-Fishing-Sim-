@@ -44,7 +44,7 @@ namespace Minnow
                 bool stored=i<h.Slots;
                 lids[i].gameObject.SetActive(stored);
                 if(stored)
-                    lids[i].SetPositionAndRotation(hull.TransformPoint(Deck.Pad(i).U()+Vector3.up*.013f),hull.rotation);
+                    lids[i].SetPositionAndRotation(hull.TransformPoint(Deck.Pad(i).U()),hull.rotation);
             }
             marker.gameObject.SetActive(h.Carrier!=0 && h.Slots<6);
             if(marker.gameObject.activeSelf)

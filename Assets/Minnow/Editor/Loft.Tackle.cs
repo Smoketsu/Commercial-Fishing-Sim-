@@ -28,7 +28,30 @@ namespace Minnow.Editor
             g.FloatAndSpray();
             g.FeedingKit();
             g.Tray();
+            for(int n=0;n<6;n++) g.Locker(n);
+
         });
+
+        // A flush lid over a below-deck hold. Leave a real gap for a recessed bail.
+        void Locker(int index)
+        {
+            Start("Hold "+(index+1));
+            Bevel(Eva,0,-.005f,0,.597f,.015f,.597f,.006f);
+            foreach(int s in Sides)
+            {
+                Bevel(Jade,0,.005f,s*.171f,.566f,.019f,.225f,.007f);
+                Bevel(Jade,s*.209f,.005f,0,.148f,.019f,.119f,.006f);
+                Pipe(Chrome,P(s*.108f,.007f,-.01f),P(s*.147f,.007f,-.01f),.007f,6);
+                Bevel(Carbon,.232f*s,.015f,-.228f,.069f,.009f,.082f,.004f);
+                Box(Brass,.232f*s,.02f,-.228f,.043f,.007f,.021f);
+                Pipe(Chrome,P(.172f*s,.014f,.259f),P(.248f*s,.014f,.259f),.01f,8);
+                for(int i=0;i<3;i++) Box(Scale,s*(.159f+i*.041f),.015f,.143f,.012f,.004f,.128f);
+            }
+            Pipe(Chrome,P(-.113f,.01f,-.01f),P(.113f,.01f,-.01f),.011f,10);
+            Bevel(Ink,0,.016f,.166f,.179f,.005f,.147f,.002f);
+            Mark((index+1).ToString(),Pearl,P(0,.019f,.166f),X,Z,.017f);
+            Mark("ICE",Pearl,P(0,.016f,-.152f),X,Z,.008f);
+        }
 
         void Tray()
         {

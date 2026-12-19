@@ -71,8 +71,8 @@ namespace Minnow.Editor
                 r.wake=kit.Copy("Foam",t);
                 r.spray=kit.Copy("Spray",t);
                 r.fish=kit.Fish(t,Vector3.zero,out r.rear,out r.fork);
-                v.lids[i]=Box(t,"Latched box "+(i+1),"12716C",0,0,0,.58f,.018f,.58f);
-                Box(v.lids[i],"Recess",Yellow,0,.59f,0,.33f,.25f,.088f);
+                v.lids[i]=kit.Copy("Hold "+(i+1),t);
+                v.lids[i].name="Latched box "+(i+1);
             }
             v.hands=Root(t,"Local fishing hands",Vector3.zero);
             v.right=kit.Copy("Right",v.hands);
