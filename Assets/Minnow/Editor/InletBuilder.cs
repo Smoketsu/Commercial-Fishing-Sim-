@@ -63,8 +63,30 @@ namespace Minnow.Editor
             var mainland=new GameObject("Western mainland");
             mainland.transform.SetParent(root.transform,false);
             mainland.AddComponent<MeshCollider>().sharedMesh=MainlandWall();
+            InletFoliageBake.Build(root,art);
+            Atmosphere(root);
             root.PrepareSound();
             return root;
+        }
+
+        static void Atmosphere(InletView owner)
+        {
+            var air=owner.gameObject.AddComponent<InletAtmosphere>();
+            air.owner=owner;
+            air.shader=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Minnow/Runtime/InletAir.shader");
+            if(!air.shader)throw new System.InvalidOperationException("Missing InletAir shader");
+            var cube=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            air.boundsMesh=cube.GetComponent<MeshFilter>().sharedMesh;
+            Object.DestroyImmediate(cube);
+            const string path=Folder+"/AirDensity.asset";
+            var texture=AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            bool fresh=!texture;
+            if(fresh)texture=new Texture2D(InletAir.Size,InletAir.Size,TextureFormat.R8,true,true){
+                name="Cove and cloud density",wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear};
+            texture.SetPixelData(InletAir.Density(),0);
+            texture.Apply(true,false);
+            if(fresh)AssetDatabase.CreateAsset(texture,path);else EditorUtility.SetDirty(texture);
+            air.density=texture;
         }
 
         static Mesh MainlandWall()

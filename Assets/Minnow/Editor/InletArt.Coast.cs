@@ -61,7 +61,7 @@ namespace Minnow.Editor
             Loop(iron,Y*13.2f,X*1.88f,Z*1.88f,.054f,16);
             B(iron,2,3.45f,0,.24f,2.16f,1.18f);
             Shed(P(-2,2.16f,5.35f),5.3f,7,3.3f,red,red,true);
-            for(int i=0;i<6;i++)Fir(P(-7,2,-3+i*1.5f),R(3,6));
+            for(int i=0;i<6;i++)Fir(Inlet.Light-Bank+P(-7,2,-3+i*1.5f),R(3,6));
             Begin("Needle • single flash",Inlet.Light+Y*13.23f,InletMotion.Flash,glow:true);
             Pole(0xffdc91,-Y*.48f,Y*.48f,1.17f,12);
             Begin("Sisters • inshore",Inlet.Short);Island(1,10,-2.4f,.54f);
@@ -71,7 +71,7 @@ namespace Minnow.Editor
             for(int i=0;i<58;i++)
             {
                 float a=R(0,PI*2),d=R(0,12);
-                Fir(P(5+d*Cos(a),1.9f,d*Sin(a)),R(5,15));
+                Fir(InletShore.Land[3].Center-Bank+P(5+d*Cos(a),1.9f,d*Sin(a)),R(5,15));
             }
             // A hauled cedar dory with paired strakes, thwarts and a broken oar.
             shift=P(-13.5f,1.57f,6);angle=.34f;

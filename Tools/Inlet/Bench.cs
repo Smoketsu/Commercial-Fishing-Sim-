@@ -46,20 +46,22 @@ static class Bench
     {
         if(art.MainlandTrees!=far.MainlandTrees || art.ForestPatches!=far.ForestPatches ||
            art.MainlandTrees<4500 || art.ForestPatches==0)throw new Exception("Forest coverage or LOD mismatch");
-        int low=int.MaxValue,high=0,checks=0;
+        var tris=CanopyChecks.Check(art,far);
+        int low=int.MaxValue,high=0,checks=0,reducedPeak=0;
         for(int j=0;j<=26*24;j++)
         {
             Vector3 hull=new Vector3(-66,.8f,133-6.1f*j/24);
             if(!InletShore.Open(hull,true,10))throw new Exception("Pilot route clearance");
             // Upper estimate before frustum culling on the southbound track.
-            int trees=0;
-            for(int i=0;i<far.Parts.Count;i++)
+            int trees=0,reduced=0;
+            var eye=hull-Vector3.UnitZ*2.57f+Vector3.UnitY*1.63f;
+            foreach(var tree in art.Forest)
             {
-                var full=art.Parts[i];
-                if(!full.Name.StartsWith("Cedar woods",StringComparison.Ordinal))continue;
-                float d=Vector3.Distance(hull-Vector3.UnitZ*2.57f,full.Origin);
-                if(d<full.Range)trees+=(d>165?far.Parts[i]:full).Paint.Count;
+                float d=Vector3.DistanceSquared(eye,tree.root);
+                if(d<=1800*1800)trees+=tris[tree.model*2+(d>76*76?1:0)];
+                if(d<=900*900)reduced+=tris[tree.model*2+(d>34*34?1:0)];
             }
+            reducedPeak=Math.Max(reduced,reducedPeak);
             low=Math.Min(low,trees);high=Math.Max(high,trees);
         }
         foreach(var source in new[]{art,far})
@@ -73,12 +75,13 @@ static class Bench
                     throw new Exception("Ledge beyond solid shore "+p);
             }
         }
-        Console.WriteLine($"Forest | {art.MainlandTrees} stems in {art.ForestPatches} stands | {low} to {high} forest triangles along helm track | {art.ShoreRocks} ledges | {checks} edge vertices");
+        Console.WriteLine($"Forest | {art.MainlandTrees} stems in {art.ForestPatches} stands | {low} to {high} forest triangles along helm track | {reducedPeak} reduced peak | {art.ShoreRocks} ledges | {checks} edge vertices");
     }
     public static void Run(InletArt art)
     {
         var far=new InletArt(true);
         CheckTimber(art,far);
+        AirChecks.Run(art);
         CrewChecks.Run();
         CheckMainland(art,far);
         int colors=art.Parts.Concat(far.Parts).SelectMany(p=>p.Paint).Distinct().Count();
