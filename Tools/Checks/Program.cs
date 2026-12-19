@@ -1,5 +1,6 @@
 using System;
 using Minnow;
+MovementBench.Run();
 foreach (var scenario in Scenarios.All)
 {
     scenario();

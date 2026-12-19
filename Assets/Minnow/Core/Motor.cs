@@ -123,8 +123,13 @@ namespace Minnow
                     return;
                 }
                 bool jump = input.Has(Buttons.Jump) && s.Braced==0 && s.Duck==0;
-                if (!jump && Deck.Supported(s.Pos)) return;
+                // Measure only the accepted deck-space displacement, even on a blocked step.
                 V relative = (s.Pos-before)/Dt;
+                if (!jump && Deck.Supported(s.Pos))
+                {
+                    s.Velocity=relative;
+                    return;
+                }
                 s.Pos = now.World(s.Pos);
                 s.Velocity = now.At(s.Pos)+now.Direction(relative+(jump ? V.UnitY*5.15f : V.Zero));
                 s.Mode = Mode.Air;
