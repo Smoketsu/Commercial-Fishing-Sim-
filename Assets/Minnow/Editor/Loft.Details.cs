@@ -96,13 +96,19 @@ namespace Minnow.Editor
             Bevel(Steel,0,1.25f,3.366f,.858f,.38f,.024f,.009f);
             Bevel(Dark,0,1.25f,3.351f,.827f,.362f,.014f,.006f);
             Bevel(Rubber,0,1.441f,3.48f,.878f,.022f,.404f,.009f);
+            // Each face pixel covers 0.9 mm at the glass. The shared gauge
+            // centers keep the raised chrome and needles concentric.
+            foreach(var d in new[]{HelmFace.Tach,HelmFace.Heat,HelmFace.Bilge,HelmFace.Speed,HelmFace.Helm})
+            {
+                const float pitch=.0009f;
+                V c=P((d.X-HelmFace.Width/2)*pitch,1.25f+(HelmFace.Height/2-d.Y)*pitch,3.339f);
+                float rim=d.R>=100 ? .0042f:.0027f;
+                Hoop(Alloy,c,X,Y,d.R*pitch-rim,rim,d.R>=100 ? 56:40);
+                if(d.X==HelmFace.Helm.X && d.Y==HelmFace.Helm.Y) continue;
+                Pipe(Rubber,c+.003f*Z,c-.003f*Z,d.R*pitch*.115f,18);
+            }
             foreach(int s in Sides)
             {
-                V c=P(.2754f*s,1.2968f,3.34f);
-                Hoop(Steel,c,X,Y,.114f,.004f,48);
-                Hoop(Light,c-.002f*Z,X,Y,.111f,.0015f,48);
-                Pipe(Plate,c,c-.005f*Z,.009f,14);
-                Pipe(Rubber,c-.005f*Z,c-.007f*Z,.006f,12);
                 foreach(int j in Sides)
                 {
                     V screw=P(.396f*s,1.25f+.162f*j,3.345f);

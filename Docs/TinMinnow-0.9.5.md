@@ -22,6 +22,10 @@ The test results below are portable. The Unity Editor, Windows development build
 
 ## What the skipper sees
 
+**Analog panel revision.** Regenerate Sea Trial even if you imported the previous 0.9.5. The two older metal rings would cross the new instruments. The panel now has five raised alloy bezels and four physical needle caps. The gauge centers in Core/HelmFace.cs set both the painted dial locations and the 3D fittings in Editor/Loft.Details.cs. The new trim adds 880 triangles to the prior refit and retains its material and submesh counts.
+
+The large dial reads estimated RPM. Heat and bilge flank it on the left. Speed and the helm arrow are on the right. The four lamps below the tachometer indicate intake obstruction, heat, flooding and pump operation in that order. A number in seconds under the heat lamp is the earned redline forecast. A number in seconds under the flood lamp is the remaining sinking grace period. The rotary pointer follows the throttle. There is no new ignition, fuel or electrical simulation. Both camera modes use the same instrument texture.
+
 The active helm operator gets the HUD in either camera. Holding the captain title alone does not show it. Nearby crew see the recessed marine monitor, wheel and lever. HelmReadout samples the vessel once on the presentation path. HelmFace paints one 896 × 384 texture for both the IMGUI overlay and the HDRP Lit base and emission maps via MaterialPropertyBlock. No new network messages, write authority, engine model, simulation ticks or camera motion. F1 hides the overlay. Disconnect, release, pilot transfer, ghost mode, port, recovery and epoch resets gate stale readings.
 
 | Indication | Source and interpretation |
@@ -29,11 +33,11 @@ The active helm operator gets the HUD in either camera. Holding the captain titl
 | Speed over ground | Harbor.Speed uses horizontal velocity, including sideways drift. The 0–20 kn needle damps at 12/s. The digital value retains overrange speed. The previous forward projection could read zero during a 1.2 m/s lateral slide. The new reading is 2.3 kn. |
 | Docking | Harbor.Inside and Harbor.Safe use the latest hull and actual Soft Dock rank, just like the M prompt. The strict comparison uses full precision. At 2.33 kn inside the lamps the base 2.0 kn limit fails and rank 4 at 2.4 kn passes. The anchor has a dash outside the berth, down chevrons when too fast and a check when position and speed are within limits. |
 | Heading and motion | Three-digit heading takes the short path through 359°/000°. Longitudinal motion engages above 0.14 kn and releases below 0.06 kn. Neutral coasting, drift and a reversing lever while still moving ahead are distinct. |
-| Steering | The wheel turns with the signed rudder. The arrow sweeps up to 70° either side of vertical. Left is port, right is starboard. This is steering input after helm smoothing. Heading remains above it and can lag the rudder or change under external forces. |
-| Command and RPM | The amber lever displays signed throttle or N at neutral. **RPM is estimated** from 700 + 2100 × absolute lever command, limited to the current −0.55…1 range and damped at 5/s. No shaft sensor exists here. This scale has no effect on torque or heat. |
+| Steering | The wheel turns with the signed rudder. The arrow sweeps up to 70° either side of vertical. Left is port, right is starboard. This is steering input after helm smoothing. Heading appears in the upper right and can lag the rudder or change under external forces. |
+| Command and RPM | The rotary indicator points to R for reverse and F for forward with signed throttle or N underneath. **RPM is estimated** from 700 + 2100 × absolute lever command, limited to the current −0.55…1 range and damped at 5/s. No shaft sensor exists here. This scale has no effect on torque or heat. |
 | Engine and water | Existing heat, redline, intake, earned forecast, bilge points, slowdown, pump, alarm and critical grace time. The thermometer shows heat and the flooded hull shows bilge points. A crossed-out pump is off. Discharge streams mean running, even during a flood alarm. Brief text appears for faults, slowdown and critical timers. The engine supplies forecast visibility. |
 
-The display repaints at up to about 25 Hz for normal changes, skips equivalent frames and bypasses throttling on warnings, dock boundaries, operator and epoch changes. The 420 mm outside diameter steering rim replaces a 618 mm rim that obscured the pump and bilge. Hub, rotation, helm station and handling are unchanged. Regenerate the boat to get the smaller rim. Projecting the full wheel and spinner sweep onto the bottom of the status tiles gives 1.0, 35.5 and 74.3 mm clearance at the three nominal eye heights. Check the shortest preset under live motion and HDRP exposure as the margin there is tight.
+The display repaints at up to about 25 Hz for normal changes, skips equivalent frames and bypasses throttling on warnings, dock boundaries, operator and epoch changes. The 420 mm outside diameter steering rim replaces a 618 mm rim that obscured the pump and bilge. Hub, rotation, helm station and handling are unchanged. Regenerate the boat to get the smaller rim and the five aligned bezels. Projecting the full wheel and spinner sweep onto the bottom of the lamp legends at row 372 gives 1.0, 35.5 and 74.3 mm clearance at the three nominal eye heights. Check the shortest preset under live motion and HDRP exposure as the margin there is tight.
 
 ## Space and contact measurements
 
@@ -73,9 +77,9 @@ The chest now has molded edges, a seal, hinge hardware, runners, a fitted tray a
 
 | Asset metric | Previous | This branch |
 | --- | ---: | ---: |
-| Loft triangles | 97,466 | 98,552 |
+| Loft triangles | 97,466 | 99,432 |
 | Meshes / submeshes / material keys | 17 / 125 / 33 | 21 / 152 / 34 |
-| Approximate vertex and index storage | 6.12 MiB | 6.15 MiB |
+| Approximate vertex and index storage | 6.12 MiB | 6.19 MiB |
 | Chest body / lid triangles | 7,988 / 1,268 | 8,424 / 2,148 |
 | Loose tote triangles | 300 | 1,512 |
 | Tackle library triangles / parts | 27,016 / 30 | 34,020 / 36 |
@@ -94,7 +98,7 @@ blender -b -P Tools/Loft/Preview.py -- ../boat.json ../TM- 1280 Driver Orbit Pan
 cat ../frames/*.rgba | ffmpeg -f rawvideo -pixel_format rgba -video_size 896x384 -framerate 25 -i - -vf vflip -pix_fmt yuv420p ../gauge.mp4
 ```
 
-Use an empty frames directory. Marine.bytes is checked in. Tools/Helm/type.py is optional for rebuilding the glyphs using Barlow Condensed Bold, Inkscape and ImageMagick. The review set uses matched Blender Cycles views from the original 0.9.1 loft and this refit. The base fishing and movement integration retained the original hull. The 300-frame gauge exercise uses the production C# painter with scripted data. It checks the left, centered and right pointer pixels, pump on and off at four flood levels, and docking safe and slow-down symbols before exporting. Surrounding UI and the monitor placement in preview composites are illustrative. The renders omit live crew, berth and HDRP ocean.
+Use an empty frames directory. Marine.bytes is checked in. Tools/Helm/type.py is optional for rebuilding the glyphs using Barlow Condensed Bold, Inkscape and ImageMagick. The review set uses matched Blender Cycles views from the original 0.9.1 loft and this refit. The base fishing and movement integration retained the original hull. The 300-frame gauge exercise uses the production C# painter with scripted data. It checks all four needle midpoints, the intake, forecast, redline and flood lamp thresholds, left, centered and right steering pointer pixels, pump on and off at four flood levels, and docking safe and slow-down symbols before exporting. Surrounding UI and the monitor placement in preview composites are illustrative. The renders omit live crew, berth and HDRP ocean.
 
 * First baseline 7ad96af passed 73 scenarios. Integrated 99342d4 passed 83. The feature passed 88 plus the full benchmark runner. New cases are MarineSpeed, MarineDrive, MarineAlarm, HelmRelief and BusyDeck. Checked unrounded thresholds for all ranks, north wrap, reverse/coast, flood grace, pilot handover, disconnect and reset.
 * All 15 four-rail combinations with a guest pilot, loaded runner, open hatch and chest passed across three load states (45 setups). All 1,503 center route probes beside the ice worker passed. Existing six-rail, two-crew, forepeak, stowage, landing, payroll, storm and recovery coverage ran, including 180 recovery timelines and 60 linked moving rescues across crews of 2, 4 and 6. Worst linked cycle 7.44 s. Link impairment is simulated at 100 ms RTT and 2% loss where configured.
