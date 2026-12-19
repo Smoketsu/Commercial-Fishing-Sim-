@@ -34,7 +34,7 @@ static partial class OceanBench
                 m.velocity.X=5.3f;
                 m.Sea.Course=m.yaw+.06f;
             }
-            int hits=0,impact=-1;
+            int hits=0,impact=-1,rainTicks=0,coreTicks=0;
             float peak=0,nearest=10;
             var fx=new SailingWater();
             var glass=fx.Glass;
@@ -48,7 +48,7 @@ static partial class OceanBench
             int crossings=0,sweeps=0;
             bool over=false;
             float rudder=0,gas=.72f,pitch=0,roll=0,clearance=-10;
-            for(int i=-500;i<(route==null?1000:2100);i++)
+            for(int i=-500;i<(route==null?1000:3450);i++)
             {
                 float t=i*dt;
                 var prev=m.Pose;
@@ -58,7 +58,10 @@ static partial class OceanBench
                     var cell=watch.Risk.Plan(watch.Fishing.TripSeed);
                     if(watch.Risk.HitNow){hits++;impact=i;m.Strike();}
                     float strength=cell.Swell(prev.Origin);
-                    nearest=Math.Min(nearest,cell.Radius(prev.Origin));
+                    float radius=cell.Radius(prev.Origin);
+                    nearest=Math.Min(nearest,radius);
+                    if(i>=0 && radius<1)rainTicks++;
+                    if(i>=0 && radius<=StormFront.Core)coreTicks++;
                     peak=Math.Max(peak,strength);
                     m.Sea.Amplitude=.14f+1.46f*strength;
                     // Turn to 025 degrees after the common run-in.
@@ -122,7 +125,9 @@ static partial class OceanBench
             }
             if(route!=null)
             {
-                Console.WriteLine($"PASS  {route}: {hits} hits, tick {impact}, nearest {nearest:F3}, peak {peak:F2}, {pitch:F2} pitch, {roll:F2} roll, {crossings} crossings, {sweeps} sweeps, holes {watch.Risk.Water.Holes}");
+                Require(route=="avoid" ? coreTicks==0 : coreTicks>=1000 && rainTicks>=2000,
+                    "Front crossing duration");
+                Console.WriteLine($"PASS  {route}: {rainTicks*dt:F2} s rain, {coreTicks*dt:F2} s core, {hits} hits, tick {impact}, nearest {nearest:F3}, peak {peak:F2}, {pitch:F2} pitch, {roll:F2} roll, {crossings} crossings, {sweeps} sweeps, holes {watch.Risk.Water.Holes}");
                 Require(route=="avoid" ? hits==0 && watch.Risk.Water.Total==0 && nearest>StormFront.Core:
                     hits==1 && (watch.Risk.Water.Holes==1 || watch.Risk.Water.Holes==2) && peak>.95f,"Moving storm route");
                 continue;

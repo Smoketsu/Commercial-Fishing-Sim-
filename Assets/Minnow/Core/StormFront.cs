@@ -8,7 +8,7 @@ namespace Minnow
     // never an impact deadline. A snapshot alone reconstructs the entire track.
     public readonly struct StormFront
     {
-        public const int PracticeSeed=207, PracticeTicks=3250;
+        public const int PracticeSeed=207, PracticeTicks=5000;
         public const float Core=.48f;
         public readonly V Center;
         public readonly float X,Z,Speed,Power;
@@ -20,8 +20,9 @@ namespace Minnow
             h^=h>>16;
             Power=h%5==0 ? 0:.85f+.01f*((h>>24)%16);
             Speed=((seed&1)==1 ? -1:1)*(3+.1f*((h>>15)%17));
-            X=130+(h>>20)%31;
-            Z=90+(h>>11)%21;
+            // Extend the rain radii by 60% along the track and double them across it.
+            X=1.6f*(130+(h>>20)%31);
+            Z=2f*(90+(h>>11)%21);
             Center=new V(-Speed*until*Motor.Dt,0,(int)((h>>6)%131)-55);
         }
         static float Fade(float x)
