@@ -1,11 +1,20 @@
 # 0.9.2 fishing overhaul · Unity handoff
 
+## Follow-up for the integrated HUD
+
+For a project that already includes fishing through `54f6690a`, apply only the follow-up commit on `feature/0.9.2-fishing` after that revision. The fishing fix applies by three-way integration to `788a8156`. Keep the current network protocol, HUD scale preference, deck reservations, sound, passing and interaction changes. No asset regeneration or scene change is needed for this fix alone.
+
+- Run the new **DialMatrixTests.NeedleFollowsFace** Edit Mode cases and the **ScaledDial** simulation. In Game view play at 1280 × 720, 1920 × 1080 and an ultrawide resolution. Change F1 HUD scale between 90%, 100% and 124% and resize during a fight.
+- Reproduce the reported view by easing until SLACK. Check for a white indicator across the blue end, then wind through green into yellow. Confirm the needle stays on the arc through a run, the badge remains inside the bend and both direction triangles keep the same height. The prompt and subsequent HUD elements must stay upright. Check again after a pass.
+- The old code rotated an already scaled draw around a pivot in logical units. The fishing draw now builds the full indicator pose in logical coordinates, composes it with the current HUD matrix once and restores the parent in a finally block. The preview uses the inverse of that same pose.
+- **For the 0.9.8 owner** the integrated `SeaTrial.Panels.cs` also uses `GUIUtility.RotateAroundPivot` in Symbol and its Stroke helper. Check the clock, bearing arrow, box and caption glyphs at non-unit scale. If strokes detach, use `parent * Matrix4x4.TRS(pivot, Quaternion.Euler(0,0,degrees), Vector3.one) * Matrix4x4.Translate(-pivot)` with a logical Vector3 pivot and the immediate parent at each nesting level. Restore each parent after its draw. These deck-owned methods are outside the fishing change.
+
+## Standalone milestone build
+
 Use the complete `feature/0.9.2-fishing` branch. Base main was `7ad96af66b6cd133ce7b7f4d87fa047f600df93b`. Keep other development branches separate. [Portable results and reproduction](Results.md) cover the matched fights, network model and first-quota risk.
 
-## Build
-
 1. Preserve local Unity edits and back up Payday. Use [the existing setup](../../README.md#first-launch-on-windows) in a separate Unity 6000.0 LTS HDRP project. Copy the branch's Assets/Minnow including metadata and run **Minnow → 1 Generate and open Sea Trial**. No new packages, bindings or Inspector assignments.
-2. Run Edit Mode (82 scenarios) and Play Mode. Build once via **Minnow → 2** and distribute that exact Windows build. Keep protocol 15 and CFY4. An older client could connect but would show the old cues.
+2. Run Edit Mode (83 scenarios) and Play Mode. Build once via **Minnow → 2** and distribute that exact Windows build. Keep protocol 15 and CFY4. An older client could connect but would show the old cues.
 3. **Start with Host practice and a fresh player.** Give only the goal of getting one fish into the ice chest. Record time to first dip, strike, rail and deposit. Check the five-minute goal. Ask what the arrow meant, what made them ease, why a fish escaped, whether their view felt comfortable and whether they want another cast.
 
 ## Controls for the second attempt
@@ -33,5 +42,5 @@ Compare on and off while standing and crouching. Pump toward the horizon, then b
 ## Shared edits to reconcile
 
 - `SeaTrial.Controls.cs` adds the F1 option and calls FrameFishing at the end of the normal first-person CameraPose. Keep 0.9.3's EyeMotion after CameraPose. Hide the crosshair and generic prompts during the owner HUD. `SeaTrial.cs` prepares and releases dial textures, destroys the bite clip and clears focus on recovery or disconnect. No changes to input capture or network handling.
-- `Tests/Scenarios.cs` registers nine new cases. `Tests/CommsScenarios.cs`, `Tests/FightScenarios.cs` and `Tools/Checks/FightBench.cs` pass separate state to each direct solver call. `Tools/Checks/Program.cs` registers both benchmarks. Keep sibling registrations. `AnglingBench.cs` waits for observed deck contact within a deadline.
+- `Tests/Scenarios.cs` registers ten new cases. `Tests/CommsScenarios.cs`, `Tests/FightScenarios.cs` and `Tools/Checks/FightBench.cs` pass separate state to each direct solver call. `Tools/Checks/Program.cs` registers both benchmarks. Keep sibling registrations. `AnglingBench.cs` waits for observed deck contact within a deadline.
 - The state lives in Watch per rail. Use a distinct `FightState` per hook in custom direct tests. Keep the same state through transfers. No changes to CrewPeer, the wire layout, saves, movement, ocean, hull, stowage, pricing, quota or XP rules.

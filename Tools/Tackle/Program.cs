@@ -193,9 +193,9 @@ for(int i=feeding ? -72:0;i<480;i++)
     var spl=view.Splash;
     overlay?.Write(r,guide.Turn);
     if(i%12==0)Console.WriteLine($"{i} {r.Phase} {r.Tension:F2} slack {r.Slack:F2} depth {r.Depth:F2} pull {r.Pull:F2}  pos {point.X:F1},{point.Z:F1}");
+    var dial=new FightDial.Layout(850*16f/9,850,r.Tension);
     frames.Add(new System.Collections.Generic.Dictionary<string,object>{
-        ["badge"]=new[]{(FightDial.Left(850*16f/9,850)+69*FightDial.Scale)*540/850,
-                        (FightDial.Top(850*16f/9,850)+39*FightDial.Scale)*540/850},
+        ["badge"]=new[]{dial.BadgeRight*540/850,dial.BadgeY*540/850},
         ["hybrid"]=hybrid,["label"]=guide.Label,["turn"]=guide.Turn,["mark"]=view.OwnerMark,
         ["warning"]=r.Warning,["drag"]=view.Drag,["t"]=t,["phase"]=r.Phase.ToString(),["age"]=view.Age,["eye"]=Rot(eye),
         ["fov"]=field,["grip"]=Vec(grip),["aim"]=Rot(aim),["left"]=Vec(m.Left),
