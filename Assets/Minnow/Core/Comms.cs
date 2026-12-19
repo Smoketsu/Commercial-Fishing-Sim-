@@ -84,26 +84,40 @@ namespace Minnow
         }
     }
 
-    // One producer on the network thread and a single Unity audio consumer.
-    // Bound latency, discard late packets and conceal a short gap with silence.
+    // One network producer and one Unity audio consumer per speaker. Keep three
+    // packets in reserve for jitter, with room for a large streaming callback.
     public sealed class SpeechQueue
     {
-        readonly float[] buffer=new float[Speech.Samples*10];
-        int cursor,count,last;
+        const int Frame=Speech.Samples;
+        readonly float[] buffer=new float[Frame*24],previous=new float[Frame],next=new float[Frame];
+        int cursor,count,last,waited,capacity=Frame*10;
         bool playing;
+
+        void Append(float value)
+        {
+            if(count==capacity){cursor=(cursor+1)%buffer.Length;count--;}
+            buffer[(cursor+count++)%buffer.Length]=value;
+        }
         public bool Push(int sequence,byte[] data,bool restart=false)
         {
-            if(data==null || data.Length!=Speech.Samples) return false;
+            if(data==null || data.Length!=Frame) return false;
             lock(buffer)
             {
-                if(sequence<=last) return false;
-                // A late frame from the other route must not erase queued audio.
-                if(restart) {count=0;playing=false;}
-                int gap=last==0 || restart ? 0:Math.Min(2,sequence-last-1);
-                if(count+(gap+1)*Speech.Samples>buffer.Length) {count=0;playing=false;}
-                if(count>0)
-                    for(int j=0;j<gap*Speech.Samples;j++) buffer[(cursor+count++)%buffer.Length]=0;
-                for(int j=0;j<data.Length;j++) buffer[(cursor+count++)%buffer.Length]=Speech.Decode(data[j]);
+                if(sequence<=last)return false;
+                if(restart){count=waited=0;playing=false;}
+                int gap=last==0 || restart || count==0 ? 0 : sequence-last-1;
+                for(int i=0;i<Frame;i++)next[i]=Speech.Decode(data[i]);
+                // Crossfade only isolated missing packets within this utterance.
+                // Do not replay a previous route or stretch a long interruption.
+                if(gap==1 || gap==2)
+                {
+                    for(int i=0;i<gap*Frame;i++)
+                    {
+                        float t=(i+1f)/(gap*Frame+1);
+                        Append(previous[i%Frame]*(1-t)+next[i%Frame]*t);
+                    }
+                }
+                for(int i=0;i<Frame;i++){Append(next[i]);previous[i]=next[i];}
                 last=sequence;
                 return true;
             }
@@ -112,12 +126,23 @@ namespace Minnow
         {
             lock(buffer)
             {
-                if(!playing) playing=count>=Speech.Samples*3;
-                int n=playing ? Math.Min(output.Length,count):0;
-                for(int j=0;j<n;j++) output[j]=buffer[(cursor+j)%buffer.Length];
+                capacity=Math.Min(buffer.Length,Math.Max(capacity,output.Length+6*Frame));
+                int lead=0;
+                if(!playing && count>0)
+                {
+                    // Start partway through a large callback rather than waiting
+                    // another full block. Release even a one-packet transmission.
+                    if(waited<3*Frame || count>3*Frame)
+                        lead=Math.Clamp(output.Length+3*Frame-count,0,output.Length);
+                    if(lead==output.Length)waited+=lead;
+                    else {playing=true;waited=0;}
+                }
+                int n=Math.Min(output.Length-lead,count);
+                Array.Clear(output,0,lead);
+                for(int j=0;j<n;j++)output[lead+j]=buffer[(cursor+j)%buffer.Length];
                 cursor=(cursor+n)%buffer.Length;
                 count-=n;
-                if(n<output.Length) {playing=false;Array.Clear(output,n,output.Length-n);}
+                if(lead+n<output.Length){playing=false;Array.Clear(output,lead+n,output.Length-lead-n);}
             }
         }
     }
