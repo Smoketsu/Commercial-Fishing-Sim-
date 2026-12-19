@@ -1,0 +1,103 @@
+using System;
+using System.Numerics;
+using V=System.Numerics.Vector3;
+namespace Minnow
+{
+    public static partial class Scenarios
+    {
+        sealed class TestWater : ISea
+        {
+            public float Level;
+            public float Height(V p)=>Level;
+        }
+        static Frame Ship(float z,float speed,float x=0,float roll=0)
+        {
+            V o=new V(x,.8f,z);
+            return new Frame(o,Quaternion.CreateFromAxisAngle(V.UnitZ,roll),V.UnitZ*speed,V.Zero,o-V.UnitY*.85f);
+        }
+        static void LaunchControl()
+        {
+            Check(Hydro.DriveFactor(1,0,.2f)==1.2f,"No launch assist");
+            foreach(float speed in new[]{-4f,0,2,5,7})
+            {
+                foreach(float gas in new[]{-.55f,0,.2f,.25f})
+                    Check(Hydro.DriveFactor(gas,speed,.2f)==1,"Docking or reverse assist");
+                Check(Hydro.DriveFactor(1,speed,0)==1,"Stock setting");
+            }
+            float prior=1.2f;
+            for(float v=0;v<10;v+=.02f)
+            {
+                float f=Hydro.DriveFactor(.85f,v,.2f);
+                Check(f<=prior+.000001f && f>=1 && (v<6.5f || f==1),"Cruise fade");
+                prior=f;
+            }
+        }
+        static void PropWash()
+        {
+            var a=new SailingWater();
+            for(int i=0;i<50;i++)a.Step(Ship(0,0),sea,i*.02f,0,1,0);
+            Check(a.Stations==0 && a.Wash>.95f && a.Patches[0].Position.Z< -5.5f,"Standing wash");
+            for(int i=50;i<100;i++)a.Step(Ship(0,0),sea,i*.02f,0,-.55f,0);
+            Check(a.Wash<-.5f && a.Patches[3].Position.Z> -5.5f,"Astern jet");
+            for(int i=100;i<200;i++)a.Step(Ship(i*.1f,5),sea,i*.02f,0,0,0);
+            Check(a.Stations>=9 && MathF.Abs(a.Wash)<.001f && a.Hiss>.5f,"Coasting wake");
+            for(int i=200;i<650;i++)a.Step(Ship(20,0),sea,i*.02f,0,0,0);
+            Check(a.Stations==0 && a.Count==0 && a.Drops==0,"Residual wake");
+        }
+        static void WakeContinuity()
+        {
+            var a=new SailingWater();
+            for(int i=0;i<240;i++)a.Step(Ship(i*.12f,6,800),sea,i*.02f,1,.85f,0);
+            int n=a.Stations;
+            Check(n>=27 && n<30,"Station spacing");
+            a.Step(Ship(29,6,800),sea,4.85f,1,.85f,0);
+            Check(a.Stations>=n,"Packet gap cleared trail");
+            a.Step(Ship(29,6,800),sea,4.8f,1,.85f,0);
+            Check(a.Stations>=n,"Minor clock reversal");
+            a.Step(Ship(29,6,800),sea,4.9f,2,.85f,0);
+            Check(a.Stations==1 && a.Drops==0,"Epoch cut");
+            a.Step(Ship(0,6),sea,4.92f,2,.85f,0);
+            Check(a.Stations==1,"Teleport");
+            a.Step(Ship(0,0),sea,8,2,0,0);
+            Check(a.Stations==0,"Stale display");
+            for(int i=0;i<18000;i++)
+            {
+                float t=i*.02f,yaw=t*.3f;
+                V p=new V(20*(1-MathF.Cos(yaw)),.8f,20*MathF.Sin(yaw));
+                var q=Quaternion.CreateFromAxisAngle(V.UnitY,yaw);
+                a.Step(new Frame(p,q,V.Transform(V.UnitZ*6,q),V.UnitY*.3f,p),sea,t+10,3,.9f,1);
+                Check(a.Count<=a.Patches.Length && a.Drops<=256 && a.Stations<=56,"Unbounded trail");
+            }
+            Check(a.Stations>=40 && a.Drops>0,"Turn trail missing");
+            Check(V.Dot(a.Patches[a.Count-1].Forward,a.Patches[0].Forward)<0,"History rotated with ship");
+            a.Clear();
+            Check(a.Stations+a.Drops+a.Count==0,"Reset");
+        }
+        static void WetShoulder()
+        {
+            var a=new SailingWater();
+            var water=new TestWater();
+            a.Step(Ship(0,5),water,0,1,0,0);
+            water.Level=.07f;
+            a.Step(Ship(.1f,5),water,.02f,1,0,0);
+            Check(a.Slap>.5f && a.Drops>0,"Plunge");
+            water.Level=.14f;
+            a.Step(Ship(.2f,5),water,.04f,1,0,0);
+            Check(a.Slap==0,"Repeated slap");
+            water.Level=float.NaN;
+            a.Step(Ship(.3f,5),water,.06f,1,0,0);
+            Check(a.Hiss==0 && a.Wash==0,"Fallback splash");
+            water.Level=0;
+            a.Step(Ship(.4f,5,0,.4f),water,.08f,1,0,0);
+            Check(a.Slap==0,"False impact on re-acquisition");
+            int wet=0,dry=0;
+            for(int i=0;i<a.Count;i++)
+            {
+                var p=a.Patches[i];
+                if(p.Position.Z<1 || p.Position.Z>5.6f)continue;
+                if(p.Position.X<0)wet++;else dry++;
+            }
+            Check(wet>dry,"Dry shoulder as strong as wet side");
+        }
+    }
+}

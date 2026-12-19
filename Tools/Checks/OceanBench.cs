@@ -51,6 +51,7 @@ static partial class OceanBench
             centre=Hydro.LoadedCentre(Hydro.Centre(6400,ballast,side),6400+ballast,water,10);
             position=centre+V.UnitY*.8f;
         }
+        public void Strike(){velocity.X-=.8f;dr+=.8f*1.15f/2.5f;}
         public void Step(float throttle,float rudder,float boost,float relative=0,bool tied=false,float scale=1)
         {
             var f=Pose;
@@ -149,6 +150,8 @@ static partial class OceanBench
     {
         var folder=Environment.GetEnvironmentVariable("MINNOW_OCEAN");
         TextWriter Output(string file)=>folder==null?TextWriter.Null:new StreamWriter(Path.Combine(folder,file+".csv"));
+        Maneuvers();
+        if(folder!=null)Capture(folder);
         using(var drive=Output("drive"))Trials(drive);
         using var csv=Output("seas");
         csv.WriteLine("amplitude_m,heading_deg,load,lever,case,deck_above_mean_m,heave_range_m,pitch_rms_deg,pitch_peak_deg,roll_rms_deg,roll_peak_deg,list_deg,speed_kn,prop_dry_ticks,rail_wet_ticks,settle_s,drift_m,projection_failures");
@@ -177,6 +180,8 @@ static partial class OceanBench
                 if(m.Sea.Height(a)>a.Y||m.Sea.Height(b)>b.Y)rail++;
             }
             float drift=Fishery.Flat(m.Pose.Origin).Length();
+            if(lever==0 && wave==.4f && heading==90 && load!=0 && load!=3)
+                Require(list*load<0,"Load listed to wrong side");
             m.Sea.Amplitude=0;
             var poses=new V[500];
             for(int i=0;i<poses.Length;i++)

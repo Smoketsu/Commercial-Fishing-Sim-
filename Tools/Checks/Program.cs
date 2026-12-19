@@ -28,3 +28,9 @@ LoopBench.Run();
 StabilityBench.Run();
 foreach(int size in new[]{2,4,6}) RescueLinkBench.Run(size);
 OceanBench.Run();
+foreach(int size in new[]{2,4,6})
+{
+    RescueLinkBench.Run(size,true);
+    LadderLinkBench.Run(size);
+}
+OceanSpectrum.Run();
