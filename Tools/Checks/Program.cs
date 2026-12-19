@@ -1,5 +1,6 @@
 using System;
 using Minnow;
+if(Array.IndexOf(args,"--pulse")>=0) {PulseBench.Run();return;}
 foreach (var scenario in Scenarios.All)
 {
     scenario();
