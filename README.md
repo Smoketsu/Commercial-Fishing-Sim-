@@ -1,5 +1,7 @@
 # Commercial Fishing Simulator · Tin Minnow
 
+**0.9.1 Foundation Stabilization** · [Unity agent checklist, fixes and results](Docs/Stabilization.md). Run the restored payroll test and then a live two-PC company before four and six players.
+
 **0.9 Full Loop** · [Integration guide and playtests](Docs/FullLoop.md) · [Storm recovery](Docs/Recovery.md) · [Payday](Docs/Payday.md). Regenerate Sea Trial and use protocol **15** on all machines. Back up saves first. The first write upgrades legacy CFY2 or CFY3 to CFY4.
 
 **Train and communicate** · At the pier, open the locker and choose a training job. Buy gear after payday. Enable the microphone individually at the pier or via F1. Hold V for radio, tap middle mouse to mark a station or hold it to issue an order.

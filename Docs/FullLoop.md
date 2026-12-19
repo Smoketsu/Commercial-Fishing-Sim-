@@ -1,5 +1,7 @@
 # Full Loop 0.9 · Unity integration and playtest
 
+For the latest tests and fixes, follow [0.9.1 Stabilization](Stabilization.md).
+
 Use `feature/0.9-full-loop` based on [the 0.8.1 merge](https://github.com/Smoketsu/Commercial-Fishing-Sim-/commit/ffd6f7a87d83f6d0784f4d7c52f5f7676c5f0af0). The test is one Q1 contract on the Tin Minnow in Gull Inlet. Keep the existing 21-minute day, six boxes, mackerel prices, deadlines, danger outcomes and [deferred large-crew decision](Payday-Economy.md#deferred-balance-decision--revisit-after-live-q1-trials). The net kit and other boats are outside this build.
 
 ## First session
