@@ -23,24 +23,56 @@ namespace Minnow
         void PoseLimbs(int i,Sailor s,Body b)
         {
             var model=view.sailors[i];
-            if(!model.gameObject.activeSelf) return;
+            bool visible=model.gameObject.activeInHierarchy;
+            bool suit=visible && (s.Mode==Mode.Swim || s.Mode==Mode.Climbing ||
+                (s.Mode==Mode.Air && s.Thrown==0));
+            CrewSleeves(i,suit);
+            if(!visible) return;
             bool walk=s.Mode==Mode.Deck && s.Braced==0 && s.Velocity.LengthSquared()>.04f;
             bool climb=s.Mode==Mode.Climbing;
             bool swim=s.Mode==Mode.Swim;
             var facing=Quaternion.Euler(0,s.Yaw,0);
             var direction=s.Velocity.U().normalized;
-            float angle=Mathf.PI*(climb ? s.Progress*4:swim ? b.swim:b.phase);
+            // Match the hull's interpolation window. Never mix a prior swim,
+            // disconnected slot or previous voyage into this ladder animation.
+            float progress=s.Progress;
+            if(climb && older.Epoch==display.Epoch && display.Tick>older.Tick)
+            {
+                var prior=older.At(i);
+                if(prior.Id==s.Id && prior.Mode==Mode.Climbing && prior.Progress<=progress)
+                {
+                    float interval=(display.Tick-older.Tick)*Motor.Dt;
+                    progress=Mathf.Lerp(prior.Progress,progress,(Time.unscaledTime-received)/interval);
+                }
+            }
+            float phase=SeaMotion.PullPhase(progress);
+            float angle=Mathf.PI*(swim ? b.swim:b.phase);
+            var basis=climb ? view.hull.rotation:facing;
             if(climb)
             {
-                var local=SeaMotion.ClimbFeet(s.Progress);
-                var rotation=Quaternion.Slerp(Quaternion.identity,facing,SeaMotion.Ease((s.Progress-.76f)/.24f));
-                model.SetPositionAndRotation(display.Hull.World(local).U(),view.hull.rotation*rotation);
+                var local=SeaMotion.ClimbFeet(phase);
+                var turn=Quaternion.Slerp(Quaternion.identity,facing,SeaMotion.Ease((phase-.88f)/.12f));
+                model.SetPositionAndRotation(display.Hull.World(local).U(),basis*turn);
             }
             if(swim)
             {
-                var shoulder=model.TransformPoint(Vector3.up*1.28f);
-                model.rotation*=Quaternion.Euler(36*b.effort,0,Mathf.Sin(angle)*9*b.effort);
-                model.position+=shoulder-model.TransformPoint(Vector3.up*1.28f);
+                var eye=SeaMotion.SwimEye(display.Hull,s.Pos+System.Numerics.Vector3.UnitY*1.63f);
+                model.position=eye.U()-Vector3.up*1.63f;
+            }
+            if(suit)
+            {
+                Vector3 eye=model.position+basis*Vector3.up*1.63f;
+                if(swim || climb)
+                {
+                    var shoulder=model.TransformPoint(Vector3.up*1.28f);
+                    float lean=swim ? 36*b.effort:17*Mathf.Sin(Mathf.PI*SeaMotion.Ease((phase-.53f)/.42f));
+                    model.rotation*=Quaternion.Euler(lean,0,swim ? Mathf.Sin(angle)*9*b.effort:0);
+                    model.position+=shoulder-model.TransformPoint(Vector3.up*1.28f);
+                }
+                suitRenderers[i].transform.SetPositionAndRotation(eye,basis);
+                SeaMotion.Pair(oilskins,s.Mode,b.phase,b.weight,b.air,0,b.swim,b.effort,
+                    b.surface-eye.y,display.Hull.Local(eye.N()),phase,true);
+                UploadSleeves(suits[i],ref suitBuilt[i]);
             }
             for(int side=0;side<2;side++)
             {
@@ -50,33 +82,17 @@ namespace Minnow
                 Vector3 rest=new Vector3(sign*.125f,.135f,.035f);
                 var anchor=s.Pos.U()+facing*new Vector3(rest.x,0,rest.z);
                 var delta=contacts[k].Sample(anchor.N(),direction.N(),b.phase,sign,walk ? tracks[i].Pace:0,b.weight);
-                Vector3 step=climb ? new Vector3(0,.16f+.13f*stride,.12f):
+                Vector3 step=climb ? model.InverseTransformPoint(
+                    display.Hull.World(SeaMotion.BoardingBoot(sign,phase)).U())-rest:
                     swim ? new Vector3(0,.23f+.1f*stride,-.28f):Quaternion.Inverse(facing)*delta.U();
                 boots[k].localPosition=rest+step;
+                boots[k].localRotation=climb ? Quaternion.Inverse(model.rotation)*basis:Quaternion.identity;
                 var hip=new Vector3(rest.x,.725f,0);
                 var knee=new Vector3(rest.x,.215f,0)+step;
                 legs[k].localPosition=(hip+knee)*.5f;
                 legs[k].localRotation=Quaternion.FromToRotation(Vector3.down,knee-hip);
                 legs[k].localScale=new Vector3(.215f,(hip-knee).magnitude,.24f);
-                if(climb || swim)
-                {
-                    Vector3 point;
-                    if(climb)
-                    {
-                        var eye=SeaMotion.ClimbFeet(s.Progress)+System.Numerics.Vector3.UnitY*1.63f;
-                        var grip=SeaMotion.ClimbHand(sign,s.Progress,eye);
-                        point=display.Hull.World(eye+grip.Wrist+grip.Forward*.1f).U();
-                    }
-                    else
-                    {
-                        var stroke=SeaMotion.Stroke(sign,b.swim,b.effort,Mathf.Clamp(b.surface-s.Pos.Y-1.63f,-.6f,-.1f));
-                        point=s.Pos.U()+Vector3.up*1.63f+facing*(stroke.Wrist+stroke.Forward*.09f).U();
-                    }
-                    var target=model.InverseTransformPoint(point)-sleeves[k].localPosition;
-                    sleeves[k].localRotation=Quaternion.FromToRotation(Vector3.down,target);
-                    sleeves[k].localScale=new Vector3(1,Mathf.Clamp(target.magnitude/.56f,.61f,1.46f),1);
-                }
-                else if(walk && !s.Holding && s.ShoveCooldown<=19 && display.Box.Owner!=s.Id &&
+                if(walk && !s.Holding && s.ShoveCooldown<=19 && display.Box.Owner!=s.Id &&
                     display.Line.User!=s.Id && !display.Fishing.Busy(s.Id))
                     sleeves[k].localRotation=Quaternion.Euler(21*stride*b.weight,0,0);
             }

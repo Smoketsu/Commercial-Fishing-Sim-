@@ -216,6 +216,76 @@ namespace Minnow
             Check(variation>5,"Static waterline");
         }
 
+        static void BoardingPace()
+        {
+            Check(Motor.ClimbTicks==88,"Unexpected ladder duration");
+            var rig=new Oilskins();
+            float previous=0;
+            for(int i=1;i<=Motor.ClimbTicks;i++)
+            {
+                float t=SeaMotion.PullPhase(i/(float)Motor.ClimbTicks);
+                Check(t>previous && t<=1,"Non-monotonic pull");
+                previous=t;
+                var eye=SeaMotion.ClimbFeet(t)+V.UnitY*1.63f;
+                SeaMotion.Pair(rig,Mode.Climbing,0,0,0,0,0,0,0,eye,t,true);
+                for(int j=0;j<rig.Used;j++)
+                    Check(rig.Points[j].LengthSquared()<3.4f,"Invalid crew sleeve");
+            }
+            foreach(float catchTime in new[]{.188f,.407f,.567f,.817f})
+            {
+                float change=SeaMotion.PullPhase(catchTime+.01f)-SeaMotion.PullPhase(catchTime-.01f);
+                Check(change>0 && change<.012f,"No load transfer at catch");
+            }
+            foreach(int side in new[]{-1,1})
+            {
+                var start=SeaMotion.BoardingBoot(side,0);
+                var finish=SeaMotion.BoardingBoot(side,1);
+                Check(start==SeaMotion.BoardingBoot(side,.18f),"Initial boot slid");
+                Check(V.Distance(finish,Deck.Landing+new V(.125f*side,.135f,.035f))<.0001f,"Boot missed deck");
+                var planted=SeaMotion.BoardingBoot(side,side<0 ? .39f:.55f);
+                Check(planted==SeaMotion.BoardingBoot(side,side<0 ? .48f:.61f),"Foot slipped on rung");
+                Check(Math.Abs(planted.Y-(start.Y+.612f))<.0001f,"Rung spacing changed");
+            }
+        }
+
+        static void EntryCrown()
+        {
+            Check(SurfaceContact.EntryAge(.4f,.65f)>.05f && SurfaceContact.EntryAge(1.2f,.3f)<=.085f,
+                "Entry phase outside initial contact");
+            float Peak(float force)
+            {
+                float peak=0;
+                for(int frame=0;frame<61;frame++)
+                {
+                    float age=.02f*frame;
+                    var wind=V.UnitX*1.4f;
+                    for(int i=0;i<SurfaceContact.Strips;i++)
+                    {
+                        if(!SurfaceContact.EntryStrip(i,age,force,wind,out var fan)) continue;
+                        Check(age>0 && age<SurfaceContact.Lifetime(true),"Expired crest");
+                        for(int n=0;n<SurfaceContact.Rows;n++)
+                        {
+                            var p=fan.Point(n,1);
+                            Check(p.LengthSquared()<16 && p.Y>-.001f,"Invalid crest point");
+                            peak=Math.Max(p.Y,peak);
+                        }
+                    }
+                    for(int i=0;i<SurfaceContact.FrothCount;i++)
+                    {
+                        var q=SurfaceContact.Froth(i,age,force,wind);
+                        Check(q.Radius>=0 && q.Radius<.03f && q.Long.Length()<.073f,"Froth size");
+                        if(age>=.81f) Check(q.Radius==0,"Expired droplet");
+                    }
+                }
+                return peak;
+            }
+            Check(Peak(.95f)>Peak(.35f)+.15f,"Entry sheets ignore impact speed");
+            int perCrew=SurfaceContact.Strips*SurfaceContact.Rows*2+
+                (SurfaceContact.FrothCount+SurfaceContact.Limit(true)+SurfaceContact.Limit(false))*12+6*6;
+            Check(6*perCrew<=SurfaceContact.SprayCapacity && SurfaceContact.SprayCapacity<65536,
+                "Six simultaneous entries overflow mesh");
+        }
+
         static void SprayBudget()
         {
             float Highest(float force)

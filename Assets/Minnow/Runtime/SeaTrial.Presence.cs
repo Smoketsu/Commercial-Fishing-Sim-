@@ -167,9 +167,10 @@ namespace Minnow
             else if(s.Mode==Mode.Climbing)
             {
                 // Keep the viewpoint outside the transom as the grip changes.
+                float phase=SeaMotion.PullPhase(s.Progress);
                 var localEye=b.hasApproach
-                    ? SeaMotion.BoardEye(b.climbStart.N(),s.Progress,amount,eyeHeight)
-                    : SeaMotion.ClimbFeet(s.Progress,amount)+System.Numerics.Vector3.UnitY*eyeHeight;
+                    ? SeaMotion.BoardEye(b.climbStart.N(),phase,amount,eyeHeight)
+                    : SeaMotion.ClimbFeet(phase,amount)+System.Numerics.Vector3.UnitY*eyeHeight;
                 eyes.transform.position=display.Hull.World(localEye).U();
             }
             else b.hasApproach=false;

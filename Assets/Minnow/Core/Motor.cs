@@ -56,6 +56,7 @@ namespace Minnow
     public static class Motor
     {
         public const float Dt = .02f;
+        public const int ClimbTicks=88; // 1.76 seconds for both manual and ring-assisted boarding.
         public static V Wish(Command input)
         {
             float a = input.Yaw * .017453293f;
@@ -102,7 +103,10 @@ namespace Minnow
             }
             if (s.Mode==Mode.Climbing)
             {
-                s.Progress = MathF.Min(1,s.Progress+Dt/1.25f);
+                // Reconstruct the integer step so accumulated round-off cannot add
+                // an idle tick at the top on either the host or a predicting guest.
+                int tick=(int)MathF.Round(s.Progress*ClimbTicks)+1;
+                s.Progress=MathF.Min(1,tick/(float)ClimbTicks);
                 V top = new V(0,.15f,-5.85f);
                 s.Pos = s.Progress < .65f ? V.Lerp(Deck.Ladder-V.UnitY,top,s.Progress/.65f)
                     : V.Lerp(top,Deck.Landing,(s.Progress-.65f)/.35f);

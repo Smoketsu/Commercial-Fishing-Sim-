@@ -6,7 +6,7 @@ namespace Minnow
     public static partial class Scenarios
     {
         public static readonly Action[] All={Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteThrow,
-            PlantedBoots,LadderSightline,ImmersionRig,SprayBudget,SwimRecovery,RailTransfer,SplashDirection,
+            PlantedBoots,LadderSightline,ImmersionRig,SprayBudget,SwimRecovery,RailTransfer,SplashDirection,BoardingPace,EntryCrown,
             GripLifetime,SafeCarry,ThrowAndRecover,ShoveAndCatch,GripCleanup,CrewPermissions,
             SixRails,TwoCrewCircuit,AccessRules,ForepeakRecovery,
             ChestEdges,SharedGloves,GloveWindow,GripRelay,GripRecovery,GripProtection,PassSafety,ReservedThrows,HardMiss,WorkingHands,RelayFromHook,PassSettlement,
@@ -103,7 +103,14 @@ namespace Minnow
                 inputs[1]=new Command{Z=1,Keys=Buttons.Sprint};
                 for(int j=0;j<250 && s.Mode==Mode.Swim;j++){Step(); w.Act(1,ActionKey.Use,Pose(tick));}
                 inputs[1]=default;
-                for(int j=0;j<70;j++) Step();
+                Check(s.Mode==Mode.Climbing && s.Progress==0,"Manual ladder start");
+                for(int j=1;j<Motor.ClimbTicks;j++)
+                {
+                    Step();
+                    Check(s.Mode==Mode.Climbing && Math.Abs(s.Progress-j/(float)Motor.ClimbTicks)<.00001f,
+                        "Early or stalled climb");
+                }
+                Step();
                 Check(s.Mode==Mode.Deck && s.Pos==Deck.Landing,"Ladder cycle "+cycle);
             }
         }
@@ -123,7 +130,13 @@ namespace Minnow
                 w.Act(1,ActionKey.Use,f);
                 Check(s.Mode==Mode.Towed,"Hook");
                 commands[0].Keys=Buttons.Reel;
-                for(int j=0;j<320;j++) Step();
+                int climbing=0;
+                for(int j=0;j<320;j++)
+                {
+                    Step();
+                    if(s.Mode==Mode.Climbing) climbing++;
+                }
+                Check(climbing==Motor.ClimbTicks,"Tow and manual boarding clocks differ");
                 commands[0].Keys=0;
                 Check(w.Line.State==RingMode.Rack && s.Mode==Mode.Deck,"Ring recovery");
             }

@@ -139,7 +139,7 @@ namespace Minnow
             for(int i=0;i<39;i++) {w.Tick(keys,Level,Level,sea);Sample();}
             w.Act(0,ActionKey.Use,Level);Sample();
             keys[0]=default;
-            for(int i=0;i<75;i++) {w.Tick(keys,Level,Level,sea);Sample();}
+            for(int i=0;i<Motor.ClimbTicks+4;i++) {w.Tick(keys,Level,Level,sea);Sample();}
             Check(strokes>0 && rungs==4 && boards==1 && enters==1,$"Swim strokes {strokes}, rungs {rungs}, returns {boards}, entries {enters}");
             w.Act(0,ActionKey.Respawn,Level);
             Check(t.Observe(++tick,0,0,w.Crew[0],Level)==Contact.Reset,"Respawn");

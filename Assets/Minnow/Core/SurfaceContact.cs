@@ -24,7 +24,10 @@ namespace Minnow
         public static int Limit(bool big)=>big ? 224:76;
         public static float Lifetime(bool big)=>big ? 1.18f:.56f;
         // Unit icosahedron shared by the dynamic spray mesh and preview.
-        public const int SprayCapacity=22032; // 6 * (224 + 76 + 6) * 12
+        public const int Jets=42, Rims=84, Strips=Jets+Rims;
+        public const int Rows=5;
+        public const int FrothCount=Jets*9;
+        public const int SprayCapacity=22032+6*(Strips*Rows*2+FrothCount*12);
         const float A=.5257311f,B=.8506508f;
         public static ReadOnlySpan<V> Shell=>shell;
         public static ReadOnlySpan<int> Faces=>faces;
@@ -52,6 +55,99 @@ namespace Minnow
             return v*Min(1.12f,3.1f/Max(.001f,v.Length()));
         }
 
+        // A crest begins as a connected fan of water, narrows into fingers and
+        // falls back under gravity. Separate low strips trace the expanding foam.
+        // All coordinates are relative to entry, in world axes.
+        public struct Strip
+        {
+            public V root,radial,tangent,carry;
+            public float height,reach,width,bend,cut;
+            public bool rim;
+
+            public V Point(int row,int side)
+            {
+                float v=row/(Rows-1f);
+                float arc=Sin(v*PI);
+                if(rim)
+                {
+                    float u=v-.5f;
+                    return root+tangent*(u*reach)+radial*(side*width*(.23f+.77f*arc)
+                        +bend*u*u)+V.UnitY*(height*(.28f+.72f*arc));
+                }
+                float taper=(1-v*.8f)*(1-.48f*Sin(v*3*PI+cut));
+                return root+radial*(reach*v*(.48f+.52f*v))+
+                    tangent*(side*width*taper+bend*arc)+V.UnitY*(height*(v+.14f*arc))+carry*v;
+            }
+        }
+
+        public static bool EntryStrip(int i,float age,float force,V drift,out Strip strip)
+        {
+            strip=default;
+            if(i<0 || i>=Strips || age<0 || age>=Lifetime(true)) return false;
+            bool rim=i>=Jets;
+            float a=Noise(i+101),b=Noise(i+421),c=Noise(i+731);
+            float t=age-(rim ? .13f*a:.042f*a);
+            if(t<=0) return false;
+            float theta=i*2.399963f+.13f*b;
+            var r=new V(Cos(theta),0,Sin(theta));
+            strip.radial=r;
+            strip.tangent=V.Cross(V.UnitY,r);
+            strip.rim=rim;
+            float gain=SeaMotion.Ease(t/.044f);
+            if(rim)
+            {
+                float fade=gain*(1-SeaMotion.Ease((t/(1.18f-.13f*a)-.38f)/.62f));
+                if(fade<.012f) return false;
+                float distance=.22f+(.84f+1.23f*force)*t/(1+.55f*t);
+                if(i%3==0) distance*=.62f;
+                strip.root=r*(distance+(.16f+.21f*t)*(b-.5f))+drift*(t/(1+3*t));
+                strip.height=(.025f+.065f*a)*fade;
+                strip.reach=(.09f+.24f*c)*fade;
+                strip.bend=-.45f*strip.reach*strip.reach/distance;
+                strip.width=(.018f+.032f*b)*fade;
+                return true;
+            }
+            float speed=(1.86f+2.67f*force)*(.66f+.5f*b);
+            float lift=t*(speed-4.905f*t);
+            float tear=1-SeaMotion.Ease((t-.052f-.052f*a)/(.103f+.21f*c));
+            if(lift<.002f || tear<.015f) return false;
+            strip.root=r*(.145f+t*(.54f+.72f*a))+drift*(t/(1+2.7f*t));
+            strip.reach=t*(.35f+1.37f*c);
+            strip.height=lift*(.3f+.54f*tear);
+            strip.width=(.046f+.068f*a)*gain*tear;
+            strip.bend=(b-.5f)*(.18f+.13f*t);
+            strip.cut=c*2*PI;
+            strip.carry=drift*(t*.6f);
+            return true;
+        }
+
+        // The wet state begins after the feet have penetrated the surface.
+        // Start with a partially formed crest, once, on the confirmed entry.
+        public static float EntryAge(float depth,float impact)
+            =>Math.Clamp(depth/Max(2.5f,impact*9),0,.085f);
+
+        public static Bead Froth(int j,float age,float force,V drift)
+        {
+            if(j<0 || j>=FrothCount || age<=0 || age>=.81f) return default;
+            int jet=j/9;
+            float a=Noise(jet+101),b=Noise(jet+421),c=Noise(jet+731);
+            float u=Noise(j+831),v=Noise(j+151),w=Noise(j+461);
+            float t=age-.042f*a-.035f*u;
+            if(t<=0) return default;
+            float speed=(1.86f+2.67f*force)*(.66f+.5f*b)*(.45f+.64f*v);
+            float y=t*(speed-4.905f*t);
+            if(y<=0) return default;
+            float theta=jet*2.399963f+.13f*b+.41f*(w-.5f);
+            V r=new V(Cos(theta),0,Sin(theta));
+            float outward=(.91f+.88f*a+1.34f*c)*(.59f+.56f*u);
+            V vel=r*outward+drift*(.81f+.44f*w);
+            V centre=.205f*r+vel*t+V.UnitY*y;
+            float size=(.006f+.023f*(1-v))*(.42f+.58f*w)*SeaMotion.Ease(t/.044f)*
+                (1-SeaMotion.Ease((t-.096f)/.63f))*Min(1,y*23);
+            V along=vel+V.UnitY*(speed-9.81f*t);
+            return new Bead(centre,along*(size*(1.31f+1.09f*u)/Max(.001f,along.Length())),size);
+        }
+
         public static Bead Sample(int j,float age,float scale,bool big,V drift=default)
         {
             float end=Lifetime(big);
@@ -66,7 +162,7 @@ namespace Minnow
             if(Airborne(j,big))
             {
                 // Adjacent points form short crests, then separate into faster
-                // droplets. The larger drops collapse into small surface rings.
+                // droplets. The surface strips outlast the airborne spray.
                 float rank=(j%4)/3f;
                 float strength=Noise(group+76);
                 float speed=(big ? 1.66f+scale*3.52f:1.48f)*

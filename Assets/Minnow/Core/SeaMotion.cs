@@ -45,6 +45,16 @@ namespace Minnow
             return eye+delta*(Min(1,2.65f/Max(.001f,delta.Length()))*(1-Ease(progress/approach)));
         }
 
+        // Slow through the moment each glove takes the load. The simulation
+        // clock remains linear. Both views and the contact cues use this curve.
+        public static float PullPhase(float clock)
+        {
+            float t=Math.Clamp(clock,0,1);
+            float a=t<.188f ? 0:t<.407f ? .188f:t<.567f ? .407f:t<.817f ? .567f:.817f;
+            float b=t<.188f ? .188f:t<.407f ? .407f:t<.567f ? .567f:t<.817f ? .817f:1;
+            return t-.52f*(b-a)*Sin(2*PI*(t-a)/(b-a))/(2*PI);
+        }
+
         // Each rise trails a locked grip. Unweight the far shoulder to reach,
         // then bring the chest over the sill while pressing down on the returns.
         public static V ClimbFeet(float p,float amount=1)
@@ -52,7 +62,8 @@ namespace Minnow
             float pull=Ease((p-.137f)/.251f);
             float lift=Ease((p-.397f)/.26f);
             float push=Ease((p-.58f)/.222f);
-            float loaded=.56f*pull+.60f*lift+.68f*push;
+            float load=Sin(PI*Ease((p-.157f)/.081f))+.8f*Sin(PI*Ease((p-.375f)/.079f));
+            float loaded=.56f*pull+.60f*lift+.68f*push-.024f*load;
             float rise=1.84f*Ease((p-.139f)/.68f);
             float x=amount*(.043f*Sin(PI*pull)-.052f*Sin(PI*lift)+.033f*Sin(PI*push));
             float z=amount*(.055f*pull+.036f*lift+.068f*Sin(PI*push));
@@ -62,6 +73,24 @@ namespace Minnow
             feet.Z+=(Deck.Landing.Z-feet.Z)*over;
             feet.Y+=(Deck.Landing.Y-feet.Y)*Ease((p-.835f)/.165f);
             return feet;
+        }
+
+        // Boot soles plant on the 306 mm rung spacing in Loft.Shell. Pull
+        // the heel clear before lifting to the next step, then stride over the sill.
+        public static V BoardingBoot(int side,float phase)
+        {
+            bool left=side<0;
+            float step=Ease((phase-(left ? .195f:.353f))/.166f);
+            float next=Ease((phase-(left ? .505f:.654f))/.171f);
+            float aboard=Ease((phase-(left ? .743f:.84f))/(left ? .207f:.16f));
+            float lift=Sin(PI*step)+Sin(PI*next);
+            float rung=(left ? 5:4)-2*step-2*next;
+            var foot=new V(side*.146f,.121f-.306f*rung+.082f*lift,
+                Deck.Ladder.Z-.027f-.124f*lift);
+            var landing=Deck.Landing+new V(side*.125f,.135f,.035f);
+            foot=V.Lerp(foot,landing,aboard);
+            foot.Y+=Sin(PI*aboard)*(left ? .34f:.154f);
+            return foot;
         }
 
         public static int ContactCount(float p)
@@ -153,7 +182,7 @@ namespace Minnow
         }
 
         public static void Pair(Oilskins mesh,Mode mode,float phase,float weight,float air,
-            float landing,float swim,float effort,float water,V deckEye,float progress)
+            float landing,float swim,float effort,float water,V deckEye,float progress,bool observer=false)
         {
             mesh.Begin();
             for(int side=-1;side<=1;side+=2)
@@ -175,6 +204,12 @@ namespace Minnow
                     high=.44f*(1-hand.Curl);
                 }
                 var elbow=Bend(side,hand.Wrist,high,out var shoulder);
+                if(observer)
+                {
+                    var seam=new V(side*.215f,-.305f,0);
+                    elbow+=(seam-shoulder)*.5f;
+                    shoulder=seam;
+                }
                 mesh.Arm(side,shoulder,elbow,hand);
             }
             mesh.FinishPair();

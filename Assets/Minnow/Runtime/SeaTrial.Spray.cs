@@ -35,6 +35,26 @@ namespace Minnow
                 foreach(var index in SurfaceContact.Faces) faces.Add(n+index);
                 count++;
             }
+            public void Crest(Vector3 origin,SurfaceContact.Strip strip,Vector3 viewer)
+            {
+                // Distinct front and back winding would cancel shared normals.
+                // Face each narrow panel toward the eye instead.
+                int n=vertices.Count;
+                for(int row=0;row<SurfaceContact.Rows;row++)
+                {
+                    vertices.Add(origin+strip.Point(row,-1).U());
+                    vertices.Add(origin+strip.Point(row,1).U());
+                }
+                for(int k=n;k<vertices.Count-2;k+=2)
+                {
+                    int a=k,b=k+1,c=k+2,d=k+3;
+                    Vector3 normal=Vector3.Cross(vertices[b]-vertices[a],vertices[c]-vertices[a]);
+                    if(Vector3.Dot(normal,viewer-vertices[a])<0) { a++;b--;c++;d--; }
+                    faces.Add(a);faces.Add(b);faces.Add(c);
+                    faces.Add(c);faces.Add(b);faces.Add(d);
+                }
+                count++;
+            }
             public void Blob(Vector3 p,Vector3 x,Vector3 y,Vector3 z)
             {
                 int n=vertices.Count;
@@ -136,6 +156,7 @@ namespace Minnow
         }
         void ClearSpray(int i)
         {
+            CrewSleeves(i,false);
             foam[2*i]=foam[2*i+1]=default;
             System.Array.Clear(prints,12*i,12);
             cursor[i]=0;
@@ -143,11 +164,14 @@ namespace Minnow
         void HideSpray()
         {
             if(armRenderer) armRenderer.enabled=false;
+            for(int i=0;i<6;i++) CrewSleeves(i,false);
             spray.Flush();soles.Flush();effectCount=0;
         }
         void Burst(int i,Vector3 p,float intensity,bool entry,Sailor swimmer)
         {
-            foam[2*i+(entry ? 0:1)]=new Foam{centre=p,drift=SurfaceContact.Drift(swimmer,entry,tracks[i].SwimPhase),start=Time.time,scale=intensity,active=true};
+            float elapsed=entry ? SurfaceContact.EntryAge(p.y-swimmer.Pos.Y,intensity):0;
+            foam[2*i+(entry ? 0:1)]=new Foam{centre=p,drift=SurfaceContact.Drift(swimmer,entry,tracks[i].SwimPhase),
+                start=Time.time-elapsed,scale=intensity,active=true};
         }
         void Print(int i,Sailor s,int side)
         {
@@ -169,12 +193,31 @@ namespace Minnow
                 bool big=i%2==0;
                 if(age>=SurfaceContact.Lifetime(big)) {f.active=false;continue;}
                 float surface=ocean.DisplayHeight(f.centre.N());
-                for(int j=0;j<SurfaceContact.Limit(big);j++)
+                if(big)
                 {
-                    var bead=SurfaceContact.Sample(j,age,f.scale,big,f.drift);
+                    var origin=f.centre;
+                    origin.y=surface;
+                    var viewer=eyes.transform.position;
+                    for(int j=0;j<SurfaceContact.Strips;j++)
+                    {
+                        if(!SurfaceContact.EntryStrip(j,age,f.scale,f.drift,out var strip)) continue;
+                        // Fade the sheets locally as they approach the swimmer's
+                        // near plane. The finer spray and lens drops remain visible.
+                        var mid=origin+strip.Point(2,0).U();
+                        float distance=Vector3.Distance(mid,viewer);
+                        strip.width*=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.49f,.99f,distance));
+                        if(strip.width>.001f) spray.Crest(origin,strip,viewer);
+                    }
+                }
+                int count=SurfaceContact.Limit(big);
+                int extra=big && age<.81f ? SurfaceContact.FrothCount:0;
+                for(int j=0;j<count+extra;j++)
+                {
+                    var bead=j<count ? SurfaceContact.Sample(j,age,f.scale,big,f.drift):
+                        SurfaceContact.Froth(j-count,age,f.scale,f.drift);
                     if(bead.Radius<=0) continue;
                     Vector3 p=f.centre+bead.Centre.U();
-                    bool airborne=SurfaceContact.Airborne(j,big);
+                    bool airborne=j>=count || SurfaceContact.Airborne(j,big);
                     if(!airborne) p.y=surface+bead.Centre.Y;
                     if(p.y<surface-.045f) continue;
                     // Bound angular size near the lens. Never cut a full-size card
