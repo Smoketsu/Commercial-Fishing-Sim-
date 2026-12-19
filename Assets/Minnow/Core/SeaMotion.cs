@@ -22,6 +22,29 @@ namespace Minnow
             float u=Math.Clamp(age/.32f,0,1);
             return .054f*impact*Sin(PI*Pow(u,.69f))*(1-u);
         }
+        // The swimmer capsule stops almost exactly on the first rung. Ease the
+        // view back before contact, staying level with the water on a pitching hull.
+        // Keep the motor, interaction origin and rescue reach unchanged.
+        public static V SwimEye(Frame frame,V eye)
+        {
+            V p=frame.Local(eye);
+            float across=1-Ease((Abs(p.X)-.9f)/.88f);
+            float distance=p.Z-(Deck.Ladder.Z-.69f);
+            if(across==0 || distance<=-.21f || distance>1.8f) return eye;
+            float shift=distance<.21f ? (distance+.21f)*(distance+.21f)/.84f : distance;
+            V forward=Fishery.Flat(frame.Direction(V.UnitZ));
+            return eye-forward*(across*shift/Max(.25f,forward.LengthSquared()));
+        }
+
+        public static V BoardEye(V start,float progress,float amount,float height)
+        {
+            V eye=ClimbFeet(progress,amount)+V.UnitY*height;
+            V delta=start-eye;
+            float range=V.Distance(start,ClimbFeet(0)+V.UnitY*height);
+            float approach=.17f+.12f*Math.Clamp((range-.65f)/1.6f,0,1);
+            return eye+delta*(Min(1,2.65f/Max(.001f,delta.Length()))*(1-Ease(progress/approach)));
+        }
+
         // Lift in short pulls. Preserve the motor's duration and both endpoints.
         public static V ClimbFeet(float p,float amount=1)
         {
@@ -82,7 +105,9 @@ namespace Minnow
                 V elbow=new V(side*.38f,-.455f,-.155f);
                 if(mode==Mode.Swim || mode==Mode.Towed)
                 {
-                    var stroke=Stroke(side,swim,effort,Math.Clamp(water,-.55f,-.12f));
+                    float close=Ease((1.16f-Abs(deckEye.Z-Deck.Ladder.Z))/.48f)*
+                        (1-Ease((Abs(deckEye.X)-.9f)/.88f));
+                    var stroke=Stroke(side,swim,effort*(1-.82f*close),Math.Clamp(water,-.55f,-.12f));
                     hand=Palm.Blend(hand,stroke,1-air);
                     elbow.Y=-.34f;
                 }

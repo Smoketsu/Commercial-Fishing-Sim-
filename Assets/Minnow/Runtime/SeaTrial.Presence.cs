@@ -159,21 +159,17 @@ namespace Minnow
             {
                 float clearance=Mathf.Max(0,eyes.transform.position.y-b.surface-.075f);
                 eyes.transform.position-=Vector3.up*(Mathf.Min(clearance,.56f)*amount*SeaMotion.Dip(since,b.strength));
+                eyes.transform.position=SeaMotion.SwimEye(display.Hull,eyes.transform.position.N()).U();
                 b.climbStart=display.Hull.Local(eyes.transform.position.N()).U();
                 b.hasApproach=true;
             }
             else if(s.Mode==Mode.Climbing)
             {
                 // Keep the viewpoint outside the transom as the grip changes.
-                var localEye=SeaMotion.ClimbFeet(s.Progress,amount).U()+Vector3.up*eyeHeight;
-                if(b.hasApproach)
-                {
-                    var from=Vector3.MoveTowards(localEye,b.climbStart,2.65f);
-                    float approach=Mathf.Lerp(.17f,.29f,Mathf.InverseLerp(.65f,2.25f,
-                        Vector3.Distance(b.climbStart,SeaMotion.ClimbFeet(0).U()+Vector3.up*eyeHeight)));
-                    localEye=Vector3.Lerp(from,localEye,SeaMotion.Ease(s.Progress/approach));
-                }
-                eyes.transform.position=display.Hull.World(localEye.N()).U();
+                var localEye=b.hasApproach
+                    ? SeaMotion.BoardEye(b.climbStart.N(),s.Progress,amount,eyeHeight)
+                    : SeaMotion.ClimbFeet(s.Progress,amount)+System.Numerics.Vector3.UnitY*eyeHeight;
+                eyes.transform.position=display.Hull.World(localEye).U();
             }
             else b.hasApproach=false;
         }

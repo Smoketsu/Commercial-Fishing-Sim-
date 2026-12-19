@@ -31,6 +31,40 @@ namespace Minnow
 
         static void LadderSightline()
         {
+            // Keep swimming into the stern before Use. The motor can stop at
+            // the rung itself, so testing only the climb misses the obstruction.
+            foreach(float x in new[]{-.64f,0,.64f})
+            for(int tick=0;tick<300;tick+=15)
+            {
+                var frame=Pose(tick);
+                V start=default;
+                for(int n=0;n<=40;n++)
+                {
+                    var feet=Motor.OutsideHull(frame.World(new V(x,-2,-7.2f+n*.049f)),frame);
+                    var raw=feet+V.UnitY*1.63f;
+                    var safe=SeaMotion.SwimEye(frame,raw);
+                    var local=frame.Local(safe);
+                    Check(local.Z<=Deck.Ladder.Z-.68f,"Swimming camera reaches rung before Use");
+                    Check(safe.Y==raw.Y,"Swim clearance changed waterline");
+                    if(n>0) Check(V.Distance(start,local)<.051f,"Approach jerk");
+                    start=local;
+                }
+                var previous=start;
+                for(int n=0;n<=63;n++)
+                {
+                    float t=Math.Min(1,n*.016f);
+                    var eye=SeaMotion.BoardEye(start,t,.65f,1.63f);
+                    Check(V.Distance(previous,eye)<.15f,"Swim to climb jump");
+                    if(t<.60f) Check(eye.Z<=Deck.Ladder.Z-.46f,"Rung blocks approach");
+                    previous=eye;
+                }
+                Check(V.Distance(previous,Deck.Landing+V.UnitY*1.63f)<.0001f,"Approach missed deck");
+                foreach(var p in new[]{new V(x,0,7),new V(2,0,-5.8f),new V(x,0,-7)})
+                {
+                    V outside=frame.World(p);
+                    Check(SeaMotion.SwimEye(frame,outside)==outside,"Swim offset away from ladder");
+                }
+            }
             foreach(float amount in new[]{0f,.65f,1f})
             {
                 var before=SeaMotion.ClimbFeet(0,amount);
