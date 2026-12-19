@@ -94,6 +94,7 @@ namespace Minnow.Editor
                 Ball(Shade(wood,R(.5f,1)),P(18.4f*Cos(a),1.08f,18.4f*Sin(a)),P(.25f,.15f,.41f),6,3);
             }
             Village();
+            Mainland();
             Begin("Municipal tank",Inlet.Tank+Y*(Grade(24,-8)-.56f));
             for(int i=0;i<6;i++)
             {

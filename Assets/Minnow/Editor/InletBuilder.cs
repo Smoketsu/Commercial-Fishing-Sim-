@@ -59,8 +59,36 @@ namespace Minnow.Editor
                     col.size=new Vector3(2*s.X,6.2f,2*s.Z);
                 }
             }
+            // An independent static wall stays active when the scenery renderers are off.
+            var mainland=new GameObject("Western mainland");
+            mainland.transform.SetParent(root.transform,false);
+            mainland.AddComponent<MeshCollider>().sharedMesh=MainlandWall();
             root.PrepareSound();
             return root;
+        }
+
+        static Mesh MainlandWall()
+        {
+            const string path=Folder+"/WesternShore.asset";
+            var wall=AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            bool fresh=!wall;
+            if(fresh)wall=new Mesh{name="Western shore • wet edge"};else wall.Clear();
+            int count=InletMainland.Count+2;
+            var vertices=new Vector3[count*2];
+            var triangles=new int[count*6];
+            for(int i=0;i<count;i++)
+            {
+                int a=i*2,b=(a+2)%vertices.Length,k=i*6;
+                var p=InletMainland.Rim(i).U();
+                vertices[a]=p-Vector3.up*9;
+                vertices[a+1]=p+Vector3.up*6;
+                // Outward winding. The other side is dry ground.
+                triangles[k]=a;triangles[k+1]=a+1;triangles[k+2]=b+1;
+                triangles[k+3]=a;triangles[k+4]=b+1;triangles[k+5]=b;
+            }
+            wall.vertices=vertices;wall.triangles=triangles;wall.RecalculateBounds();
+            if(fresh)AssetDatabase.CreateAsset(wall,path);else EditorUtility.SetDirty(wall);
+            return wall;
         }
 
         static Texture2D Paint(InletArt art,InletArt far,Dictionary<int,int> palette)

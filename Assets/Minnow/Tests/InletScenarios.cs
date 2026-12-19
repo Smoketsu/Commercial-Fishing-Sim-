@@ -23,8 +23,44 @@ namespace Minnow
                 Check(InletShore.Open(Fishery.School(k,tick),true,25),"Cast envelope");
             Check(InletShore.Open(new V(6,0,-12),true,8),"Buoy");
         }
+        static void MainlandBoundary()
+        {
+            // Trace the entire wet face and both inside corners at a swimmer's step size.
+            for(int i=0;i<InletMainland.Count-1;i++)
+            {
+                V a=InletMainland.Point(i),b=InletMainland.Point(i+1);
+                Check(a.Z<b.Z,"Shore profile reverses");
+                for(int j=0;j<51;j++)
+                {
+                    V p=V.Lerp(a,b,j/51f);p.Y=-.23f;
+                    Check(!InletShore.Open(p-V.UnitX*.1f,true),"Mainland gap");
+                    if(p.Z>=InletMainland.South-1 && p.Z<=InletMainland.North+1)continue;
+                    Check(InletShore.Open(p+V.UnitX*2,true),"Invisible wall");
+                    V result=InletShore.Water(p-V.UnitX*.12f,true);
+                    Check(InletShore.Open(result,true) && result.Y==p.Y &&
+                        V.Distance(result,p)<1.2f,"Shore correction "+p+" -> "+result);
+                }
+            }
+            for(int z=-157;z<-61;z++)
+                for(int x=-250;x<=-31;x++)Check(!InletShore.Open(new V(x,0,z),false),"Island seam");
+            foreach(float z in new[]{InletMainland.South,InletMainland.North})
+            {
+                float sign=z==InletMainland.South?-1:1;
+                var corner=new V(InletMainland.East(z),-.11f,z);
+                V pos=corner+new V(1,0,sign);
+                for(int k=0;k<75;k++)
+                {
+                    V next=InletShore.Water(pos-new V(.09f,0,.09f*sign),false);
+                    Check(InletShore.Open(next,false) && V.Distance(pos,next)<.18f,"Corner jump "+pos+" -> "+next);
+                    pos=next;
+                }
+            }
+            foreach(V p in new[]{new V(-4800,0,135),new V(-576,0,-5200),new V(-1584,0,5200)})
+                Check(!InletShore.Open(p,true) && InletShore.Open(InletShore.Water(p,true),true),"Mainland cap");
+        }
         static void WetBoundary()
         {
+            MainlandBoundary();
             var frame=new Frame(V.Zero,Q.Identity,V.Zero,V.Zero,V.Zero);
             foreach(bool quay in new[]{false,true})
             {

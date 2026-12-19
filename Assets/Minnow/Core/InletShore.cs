@@ -37,7 +37,7 @@ namespace Minnow
         public static bool Open(V p,bool quay,float pad=.3f)
         {
             for(int i=0;i<Land.Length-(quay?0:1);i++)if(Land[i].Gap(p)<pad)return false;
-            return true;
+            return !InletMainland.Contains(p,pad);
         }
         // Slide along the wet face. At a concave junction prefer the nearest
         // free point on either adjoining edge, never an interior shared seam.
@@ -46,6 +46,14 @@ namespace Minnow
             if(Open(p,quay))return p;
             float best=float.MaxValue;
             V result=p;
+            if(InletMainland.Contains(p,.3f))
+            {
+                V wet=InletMainland.Slide(p);
+                if(Open(wet,quay))return wet;
+                // At the old western seam both exposed exits are on the town's outer corners.
+                Consider(new V(InletMainland.East(InletMainland.South)+.31f,p.Y,InletMainland.South-.31f));
+                Consider(new V(InletMainland.East(InletMainland.North)+.31f,p.Y,InletMainland.North+.31f));
+            }
             for(int i=0;i<Land.Length-(quay?0:1);i++)
             {
                 Shore s=Land[i];

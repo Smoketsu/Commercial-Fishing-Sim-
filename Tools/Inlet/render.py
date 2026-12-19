@@ -11,7 +11,7 @@ def mat(eye,target,angle=50,ortho=0):
  if ortho:return np.diag([1/ortho,1/ortho,-1/240,1])@a
  f=1/np.tan(angle*pi/360)
  return np.array([[f*H/W,0,0,0],[0,f,0,0],[0,0,-1.00012,-.1],[0,0,-1,0]])@a
-from village import village
+from village import village,shoreline
 reel=os.getenv('VILLAGE')
 pts=[]
 def add(v,c,i):
@@ -94,7 +94,7 @@ void main(){
  vec3 col=rgb*(amb+warm*sh*max(0.,dot(N,sun)))+vec3(.06,.072,.078)*sh*pow(max(dot(normalize(dir+sun),N),0.),36.);
  if(c.r>.97 && c.g>.67)col+=c*.95;
  if(late>.2 && w.x< -9.){float a=length(vec3(w.x+16.5,w.y-3.74,mod(w.z+98.5,5.)-2.5));col+=vec3(1,.56,.18)*late*.65*exp(-a*.84)*smoothstep(84.,88.,-w.z)*smoothstep(110.,105.,-w.z);}
- col=mix(col,mist(),1.-exp(-dist*.0028));
+ col=mix(col,mist(),1.-exp(-dist*FOG));
  outc=vec4(col,1);}
 '''
 flat='''#version 330
@@ -118,9 +118,11 @@ void main(){
  float fr=.16+.72*pow(1.-max(0.,dot(-r,N)),3.);
  vec3 base=mix(vec3(.032,.245,.262),vec3(.036,.105,.143),late)*(.9+v*.69);
  vec3 col=mix(base,mirror,fr)+vec3(1,.84,.57)*1.8*pow(max(0.,dot(rr,sun)),390.);
- col=mix(col,mist(),1.-exp(-d*.0026));outc=vec4(col,1.);
+ col=mix(col,mist(),1.-exp(-d*FOG));outc=vec4(col,1.);
  gl_FragDepth=1.00006-.05/(d*dot(r,normalize((inv*vec4(0,0,0,1)).xyz/(inv*vec4(0,0,0,1)).w-eye)));
 }'''
+fs=fs.replace('FOG','.00155' if reel=='coast' else '.0028')
+ocean=ocean.replace('FOG','.00155' if reel=='coast' else '.0026')
 world=ctx.program(vertex_shader=vs,fragment_shader=fs)
 depth=ctx.program(vertex_shader=vs,fragment_shader='#version 330\nvoid main(){}')
 water=ctx.program(vertex_shader=flat,fragment_shader=ocean)
@@ -167,6 +169,14 @@ def frame(j):
   sun=unit(vec(.62,.61,.77) if not late else vec(-.79,.17,-.4))
   eye,tar,fov=village(t,vec)
   eye[1]+=.021*sin(2*t)
+ if reel=='coast':
+  late=float(t>=23)
+  sun=unit(vec(.72,.53,.57) if not late else vec(-.92,.22,.27))
+  eye,tar,fov=shoreline(t,vec)
+  if 15<=t<23:
+   models[N+1,0,0]=models[N+1,2,2]=-1
+   hull=eye-vec(0,1.63,-2.57)
+   hull[1]+=.04*sin(1.84*t);eye[1]=hull[1]+1.63
  models[N+1,3,:3]=hull
  for prog in [world,depth]:prog['models'].write(models.tobytes())
  vp=mat(eye,tar,fov)
@@ -174,6 +184,7 @@ def frame(j):
  light=mat(center+sun*100,center,ortho=22 if 6<=t<13 or 30<=t<38 else 98)
  if reel:
   light=mat(tar+sun*100,tar,ortho=5 if 13<=t<32 else 53)
+ if reel=='coast':light=mat(tar+sun*100,tar,ortho=130)
  def draw(v):
   if old:v.render(vertices=end-coast,first=coast)
   else:v.render(vertices=boat)

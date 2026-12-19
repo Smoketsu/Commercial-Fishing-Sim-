@@ -20,3 +20,17 @@ def village(t,vec):
         return vec(-87+1.87*u,2.2,-30-1.7*u),vec(-66+u*.84,6.05,-65),35
     u=t-44
     return vec(8-u*1.68,3.2-.24*u,-68-u*1.45),vec(-17,4,-94),41
+
+def shoreline(t,vec):
+    if t<10:
+        u=max(0,t-3)
+        return vec(133-6*u,96-8*u,34-12*u),vec(-66,15,-83),48
+    if t<15:
+        u=t-10
+        return vec(46-u*5,3.6,-66+u*9),vec(-74,10,-101),35
+    if t<23:
+        u=t-15
+        eye=vec(10,2.43,31-7.4*u)
+        return eye,eye+vec(-.72,.035,-1),66
+    u=t-23
+    return vec(46-4*u,10-.65*u,-70-5*u),vec(-61,9,-94),38

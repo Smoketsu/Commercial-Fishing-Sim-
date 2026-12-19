@@ -12,7 +12,12 @@ Dialogue: 0,0:00:00.00,0:01:16.00,Label,,0,0,0,,GULL INLET    /    0.9.7    +   
 '''
 import os
 shots=[(0,3,'Berth   /   Original layout'),(3,6,'Same camera   /   Gull Inlet Fish Co-op'),(6,10,'Morning shift   /   At the scale'),(13,17,'Helm   /   Northbound'),(19,22,'Port   /   Needle Point Light'),(24,27,'Starboard   /   The Sisters'),(30,34,'Kettle Cove   /   Harbour seal'),(38,42,'Looking home   /   Net Loft Row'),(43,47,'Porpoises   /   Shared trip seed 8'),(54,60,'Staged rare sighting   /   Minke whale'),(60,65,'Helm   /   Homeward'),(70,76,'Last light   /   Gull Inlet')]
-if os.getenv('VILLAGE'):
+if os.getenv('VILLAGE')=='coast':
+ base=base.replace('0:01:16.00','0:00:28.00')
+ shots=[(0,3,'Previous build    /    Island'),(3,7,'Same view    /    Western mainland'),
+        (10,13,'Looking west    /    Needle Point'),(15,19,'From the helm    /    Heading home'),
+        (23,27,'Last light    /    Gull Inlet')]
+elif os.getenv('VILLAGE'):
  base=base.replace('0:01:16.00','0:00:50.00')
  shots=[(0,3,'Net Loft Row    /    Previous shoreline'),(3,7,'Same view    /    New waterfront'),
         (8,11,'Along the pilings'),(13,16,'Sol    /    Weighing in'),(26,29,'Mac    /    Taking up slack'),
