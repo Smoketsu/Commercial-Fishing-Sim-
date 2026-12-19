@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9</LangVersion>
+    <OutputType>Exe</OutputType>
+    <CorePath Condition="'$(CorePath)' == ''">$(MSBuildThisFileDirectory)../../Assets/Minnow/Core</CorePath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(CorePath)/*.cs" />
+  </ItemGroup>
+</Project>
