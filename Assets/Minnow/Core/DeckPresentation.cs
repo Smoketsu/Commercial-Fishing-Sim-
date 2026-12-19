@@ -13,12 +13,14 @@ namespace Minnow
         public static bool OwnBite(ulong actor,Rod before,Rod after)=>
             actor!=0 && before.Owner==actor && after.Owner==actor &&
             before.Phase==RodPhase.Waiting && after.Phase==RodPhase.Dip;
-        public static int Eta(Frame f)
+        public static int Eta(Frame f)=>Eta(f,out _);
+        public static int Eta(Frame f,out float raw)
         {
             var offset=Harbor.Offset(f);
             float distance=offset.Length();
             float closing=V.Dot(offset,f.Velocity)/Math.Max(.1f,distance);
-            return Harbor.Inside(f) || closing<=.25f ? -1:(int)MathF.Ceiling(distance/closing+15);
+            raw=Harbor.Inside(f) || closing<=.25f ? -1:distance/closing+15;
+            return (int)MathF.Ceiling(raw);
         }
         public static string SpeedText(Frame f,int rank)
         {

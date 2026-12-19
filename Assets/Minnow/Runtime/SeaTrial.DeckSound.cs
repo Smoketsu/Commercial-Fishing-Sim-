@@ -65,6 +65,8 @@ namespace Minnow
         }
         void Spot(string clip,V pos,float gain,Bus bus=Bus.Gear,string words=null)
         {
+            if(words!=null && !menu && (eyes.transform.position-view.hull.TransformPoint(pos.U())).sqrMagnitude<225)
+                Caption(words);
             // One reserved lane for machinery. Never queue a backlog behind an impact.
             int i=bus==Bus.Machinery ? 5:0;
             if(i==0)
@@ -76,7 +78,6 @@ namespace Minnow
             a.transform.localPosition=pos.U();
             a.clip=library[clip];routes[i]=bus;intensity[i]=gain;
             a.volume=gain*Level(bus);a.Play();
-            if(words!=null && (eyes.transform.position-a.transform.position).sqrMagnitude<225) Caption(words);
         }
 
         void StopDeckSound()
@@ -145,7 +146,8 @@ namespace Minnow
                 if(s.Id==0)continue;
                 var past=latest.Get(s.Id);
                 if(past.Id==0)continue;
-                if(s.Mode==Mode.Deck && (past.Mode==Mode.Climbing || Danger.Wet(past.Mode)))
+                if(s.Mode==Mode.Deck && (past.Mode==Mode.Climbing || Danger.Wet(past.Mode)) &&
+                    (s.Id==Me || (eyes.transform.position-s.World(n.Hull).U()).sqrMagnitude<196))
                     Caption(NameOf(s.Id)+" aboard");
             }
         }

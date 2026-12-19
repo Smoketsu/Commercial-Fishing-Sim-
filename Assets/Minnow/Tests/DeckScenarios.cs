@@ -53,6 +53,7 @@ namespace Minnow
                 Check(!Harbor.Safe(high,i),"Above limit");
             }
             Check(DeckDisplay.Eta(Dock(96,-96f/28))==43 && 60-DeckDisplay.Eta(Dock(96,-96f/28))==17,"Dock allowance");
+            Check(DeckDisplay.Eta(Dock(96,-96f/44.8f),out float raw)==60 && raw<60,"Rounding advanced the warning");
             Check(DeckDisplay.Eta(Dock(96,1))<0 && DeckDisplay.Eta(Dock(96,0))<0,"Invalid ETA");
         }
         static void CargoForecast()

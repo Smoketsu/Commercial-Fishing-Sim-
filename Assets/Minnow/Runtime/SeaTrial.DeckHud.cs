@@ -32,8 +32,8 @@ namespace Minnow
             if(pilot && !menu)layout.Reserve(new Box(16,h-224,Mathf.Min(478,w*.39f),210));
 
             if(stats && !menu)layout.Reserve(new Box(16,250,430,312));
-            bool summary=Keyboard.current!=null && Keyboard.current.tabKey.isPressed;
-            int alive=DangerHud(self,w,h);
+            bool summary=!menu && Keyboard.current!=null && Keyboard.current.tabKey.isPressed;
+            int alive=DangerHud(self,w,h,out int swimmers);
             string dock=TripHud(self,summary);
             if(!menu)VoiceHud(w);
             if(!menu)
@@ -44,7 +44,8 @@ namespace Minnow
                 var station=Deck.Nearby(self.Pos,self.Mode,latest.Cargo);
                 string hint=Watch.Prompt(self,latest.Hull,latest.Line,latest.Cargo,latest.Pilot,latest.Hatch!=0,latest.Ice!=0);
                 if(latest.Box.Owner==Me)hint="G  Drop tote     LMB  Throw";
-                else if(latest.Box.CanTake(self,latest.Cargo,latest.Line) && station==Fixture.None)hint="E  Take cargo tote";
+                else if(latest.Box.CanTake(self,latest.Cargo,latest.Line))
+                    hint=station==Fixture.None?"E  Take cargo tote":hint+"     F  Take tote";
                 if(pilot)hint="";
                 if(station==Fixture.Chart && free)hint="";
                 if(station==Fixture.Hatch && latest.Hatch!=0)hint="E  Close hatch";
@@ -87,6 +88,9 @@ namespace Minnow
                     // Compact fallback for integrated main. 0.9.5 replaces just this call with DrawGauges.
                     PilotFallback(w,h);
                 }
+                // Fixed readouts and the live action claim their space before projected labels.
+                DangerPins(self,swimmers);
+                if(showBuyer)PinWorld(Harbor.Berth.U()+Vector3.up*5,$"Below {Harbor.DockLimit(DockSkill):F1} kn",honey);
                 if(fish.Hold.Carrier==Me && fish.Hold.Slots<6)
                     PinWorld(display.Hull.World(Deck.Pad(fish.Hold.Slots)).U(),"Pad "+(fish.Hold.Slots+1),seaGlass);
                 OrderHud(w,h);
@@ -107,7 +111,7 @@ namespace Minnow
             string throttle=latest.Throttle<-.01f?"ASTERN":latest.Throttle>.01f?"AHEAD":"IDLE";
             Panel(new Box(16,h-105,380,47),$"{speed}    {dir:000}°     {throttle} {Mathf.Abs(latest.Throttle):P0}",seaGlass,Icon.None,0,20);
             string rudder=latest.Rudder<-.02f?"Port":latest.Rudder>.02f?"Starboard":"Midships";
-            Panel(new Box(16,h-58,380,40),$"{rudder} {Mathf.Abs(latest.Rudder):P0}    Heat {p.Heat}%    C  View",p.Red!=0?signalRed:honey,Icon.None,0,17);
+            Panel(new Box(16,h-58,380,40),$"{rudder} {Mathf.Abs(latest.Rudder):P0}    Heat {p.Heat}%    C View    E Leave",p.Red!=0?signalRed:honey,Icon.None,0,17);
         }
         void CrewNames()
         {
@@ -118,8 +122,10 @@ namespace Minnow
                 PinWorld(s.World(display.Hull).U()+Vector3.up*(s.Height+.14f),NameOf(s.Id)+(s.Protected>0?" · Safe":""),seaGlass,false);
             }
         }
+        bool showBuyer;
         string TripHud(Sailor self,bool summary)
         {
+            showBuyer=false;
             var h=latest.Fishing.Hold;
             if(board==null || latest.DayClock<=0)
             {
@@ -128,15 +134,15 @@ namespace Minnow
             }
             var f=latest.Hull;
             int seconds=(latest.DayClock+49)/50;
-            int eta=DeckDisplay.Eta(f);
+            int eta=DeckDisplay.Eta(f,out float raw);
             var to=Harbor.Offset(f);
             bool inside=Harbor.Inside(f);
             bool returning=board.Lines!=0 && (inside || eta>=0 && (to.Length()<=130 || seconds<=180));
-            bool urgent=seconds<=120 || eta>=seconds;
+            bool urgent=seconds<=120 || raw>=seconds;
             var accent=seconds<=30?signalRed:urgent||seconds<=180?honey:seaGlass;
             Tile(16,16,222,49,$"DAY {board.Last.Day}    {seconds/60:00}:{seconds%60:00}",accent,Icon.Time,25);
-            string reminder=seconds<=30?"Last call":seconds<=120?"Return now":eta>=seconds?"Little time":seconds<=180?"Plan return":null;
-            if(board.Tied)reminder="Tied · Clock running";
+            string reminder=seconds<=30?"Last call":seconds<=120?"Return now":raw>=seconds?"Little time":seconds<=180?"Plan return":null;
+            if(board.Tied && seconds>30)reminder="Tied · Clock running";
             if(reminder!=null)Tile(16,71,255,34,reminder,accent,Icon.Alert,18);
             if(board.Lines==0)
             {
@@ -156,7 +162,7 @@ namespace Minnow
                     int spare=seconds-eta;
                     string time=eta<0?limit:$"Est. {eta/60:00}:{eta%60:00}    {Mathf.Abs(spare)} s "+(spare>=0?"spare":"late");
                     Tile(16,y+=40,274,35,time,accent,Icon.None,18);
-                    if(!menu && to.Length()<350)PinWorld(Harbor.Berth.U()+Vector3.up*5,limit,honey);
+                    showBuyer=!menu && to.Length()<350;
                 }
                 Tile(16,y+=40,294,35,$"Banked ${board.Banked}    Owed ${board.Owed}",paper,Icon.None,18);
                 Tile(16,y+=40,294,35,$"Secured est. ${Harbor.Secured(h)} · Sell to count",honey,Icon.Box,17);

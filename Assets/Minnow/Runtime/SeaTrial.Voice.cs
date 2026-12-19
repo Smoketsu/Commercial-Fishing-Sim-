@@ -152,7 +152,12 @@ namespace Minnow
                 if(person.Id==0) {StopSpeaker(l);retired.Add(item.Key);continue;}
                 if(!l.Source) continue;
                 if(!active || l.Muted || voiceEpoch!=latest.Epoch) {StopSpeaker(l);continue;}
-                l.Source.transform.position=person.World(latest.Hull).U()+Vector3.up*1.4f;
+                // Orbiting the camera must not move the skipper out of earshot.
+                // Translate only the local playback proxy. Host range uses the actual bodies.
+                var point=person.World(latest.Hull).U()+Vector3.up*1.4f;
+                if(exterior && !l.Radio && latest.Pilot==Me)
+                    point+=eyes.transform.position-(latest.Get(Me).World(latest.Hull).U()+Vector3.up*1.4f);
+                l.Source.transform.position=point;
                 l.Source.spatialBlend=l.Radio ? 0:1;
                 l.Source.volume=l.Volume*Level(Bus.Crew)*(l.Radio || Danger.InCabin(person.Pos) && person.Local?1:1-.19f*mix.Room);
                 if(DeckDisplay.AudibleRadio(l.Radio,l.Muted,l.Source.volume,l.Heard,Time.unscaledTime))

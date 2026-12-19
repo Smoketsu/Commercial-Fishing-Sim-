@@ -63,19 +63,20 @@ namespace Minnow
             }
         }
 
-        int DangerHud(Sailor self,float width,float height)
+        string TimeLeft(Sailor s)=>latest.Risk.Enabled==0?"":$" · {Mathf.Max(0,ExposureFor(s.Id)-s.Exposed+49)/50}s"+
+            (s.Mode==Mode.Towed && latest.Risk.Hauling!=0?" paused":"");
+
+        int DangerHud(Sailor self,float width,float height,out int others)
         {
             var r=latest.Risk;
             var water=r.Water;
-            int living=0,others=0;
+            int living=0;others=0;
             float span=Mathf.Min(548,width-(menu?690:650)),left=menu?312:(width-span)*.5f,y=16;
             void Notice(string text,Color tint,float fill=-1)
             {
                 Tile(left,y,span,40,text,tint,Icon.Alert,19,fill);
                 y+=45;
             }
-            string TimeLeft(Sailor s)=>r.Enabled==0?"":$" · {Mathf.Max(0,ExposureFor(s.Id)-s.Exposed+49)/50}s"+
-                (s.Mode==Mode.Towed && r.Hauling!=0?" paused":"");
             if(Danger.Wet(self.Mode))
                 Notice((self.Mode==Mode.Towed?"On line":"Overboard · Swim to stern ladder")+TimeLeft(self),signalRed);
             if(water.Critical>0)
@@ -116,6 +117,12 @@ namespace Minnow
             if(stats)GUI.Box(new Rect(16,430,425,44),
                 $"Port {water.Left/50f:F1}    Starboard {water.Right/50f:F1}    Valve {(water.Pump==0?"off":"bilge")}\n"+
                 $"Living {living}    Course hold {(r.Auto==0?"off":"on")}    Holes {water.Holes}");
+            return living;
+        }
+
+        void DangerPins(Sailor self,int others)
+        {
+            var water=latest.Risk.Water;
             for(int i=0;i<6;i++)
             {
                 var s=latest.At(i);
@@ -139,7 +146,6 @@ namespace Minnow
                 else for(int side=1;side<=2;side++)
                     if(water.Open(side))PinWorld(display.Hull.World(Danger.Seam(side)).U(),side==1?"Port seam":"Starboard seam",honey);
             }
-            return living;
         }
     }
 }

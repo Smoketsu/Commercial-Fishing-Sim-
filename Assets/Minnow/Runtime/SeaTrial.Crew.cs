@@ -15,7 +15,11 @@ namespace Minnow
         string NameOf(ulong key)
         {
             int i=board?.Seat(key)??-1;
-            return i>=0 ? board.Members[i].Name:key==Me?"You":key==PracticeId?"Mate":"Crew "+key;
+            if(i>=0)return board.Members[i].Name;
+            if(key==Me)return "You";
+            if(key==PracticeId)return "Mate";
+            for(int slot=0;slot<6;slot++)if(key!=0 && latest.At(slot).Id==key)return "Crew "+(slot+1);
+            return "Crew";
         }
         public bool Practice(bool slipping)
         {
