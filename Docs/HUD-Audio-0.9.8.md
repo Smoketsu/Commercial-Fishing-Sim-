@@ -14,7 +14,31 @@
 | `e6dcf3e4258b` | Stable digits, long callsigns and sailing audition |
 | `2d94c821edd3` | Integrate the latest helm face and over-bow effects from main |
 
-## Resident gulls · integration after ba6241d
+## Recorded-effects trial · after 2f89218
+
+This revision supersedes the earlier synthesis and bake instructions. Keep both the audio assets and runtime changes. The [source index](Recorded-Sound-Credits.md) covers 44 CC0 recordings. No changes to authority, weather, controls, voice, the eight gull clips, source counts or protocol. No sound needs a download at runtime.
+
+| Bank | Scope |
+| --- | --- |
+| Resources/DeckAudio | 25 recorded replacements with the existing GUIDs, including machinery, rain, wet wipers, wind, sea, side and bow strikes, catches and equipment. The Yanmar engine and fishing-boat transom are separate field takes with the same six-second loop duration and DSP start. They do not share a mechanical firing sequence. |
+| Resources/FieldAudio | 39 new one-shots and loops. Two takes for each of nine crew contacts, six fish impact materials, two reel cues, eight danger or recovery sounds, a bell and four existing inlet cues. The deck uses the same three fish takes as before. |
+| Audio/Gulls | Retain the eight 0.9.8 calls and their generated references. |
+| Crew | Keep the runtime AudioClip.Create for live voice. No dialogue recordings are included. |
+
+The fish use wet-cloth Foley. Swimming uses water paddling and entry recordings. A recorded water jet and bow wash stand in for porpoise and whale surfacing. A pier creak covers strain and fender movement. The pressurized leak uses running shower water. The alarm is a recorded buzzer. Review these substitutes for recognition.
+
+### Integration and tests
+
+1. Retain the present 0.9.2–0.9.7 gameplay and event logic. Apply only the corresponding audio binding edits in Fishing, Passing, ContactSound, Desk, DeckSound, DangerView, StormSound, SeaTrial and InletView. Keep the new FieldAudio loader. Remove obsolete Destroy calls for shared clips. Keep live voice cleanup. The portable ContactAudio generator remains only as a reference for previous movement tests. The old bake now outputs to LegacyDeckAudio and cannot replace the production assets.
+2. Run `python Tools/Sound/check_recordings.py` and `python Tools/Sound/underway.py`. All 64 mono PCM16 WAVs at 24 kHz passed identity, format, headroom and boundary tests, including 13 loop joins. Total WAV size is 6,720,992 bytes excluding gulls. The previous 25 files were 3,329,228 bytes plus session-generated samples. Measure resident memory in Unity. The 180 s deck fixture had 90 slaps, a −8.29 dBFS sample peak and 0.05 dB mono loss.
+3. Release Tools/Checks passed all 132 cases before and after, including 1,152 reduced sea runs and 180 recovery timelines. Existing portable tests do not play Unity audio. The matched offline 12.0–12.7 s heavy-storm warning measured 4.54 dB above the background on deck and 5.13 dB in the wheelhouse. Offline stereo exports had true peaks of −1.9 dBTP for the A/B, −7.3 for underway and −9.5 for the storm film. The radio is scripted synthetic placeholder speech from the prior review.
+4. Pending Unity checks. Regenerate the trial, run DeckSmoke and both test tabs, then run a Windows host and guest. Check cold start, first bite, moving between deck and wheelhouse, alarm recognition, interleaved calls, reel speed at high tension, splash-to-ladder timing and material direction. Test two consecutive returns, unload and reload. Monitor the Audio Profiler for clipping, voice stealing, DSP, allocations and memory. Listen for recognizable repeated engines or rain and any background voices in the source edits before accepting the trial.
+
+### Review files
+
+Minnow-Recorded-Comparison.mp3 is a sequence of four matched pairs. Generated plays first and recorded second in every pair. At 0 s listen for normal sailing, 20 s for movement and fishing, 40 s for the storm on deck and 60 s for the storm at the helm. Each version lasts 10 s. The fishing montage uses scripted gains and timing. Minnow-Recorded-Underway.mp3 and Minnow-Recorded-Storm.mp4 are recorded-effect previews. Minnow-Sound-Desk.html contains both source versions of all 64 cues before gameplay gain. These are offline comparisons.
+
+## Earlier integration notes · resident gulls · integration after ba6241d
 
 Bring in both commits starting with 0b2603a. Keep the eight WAVs and their matching metadata under Assets/Minnow/Audio/Gulls. [Recording credits and source edits](Gull-Audio-Credits.md) cover the approved CC0 clips. The 691,552 WAV bytes and the eight importer files match the audition ZIP. No manual import of that ZIP is needed. The separate DeckAudio bank still contains 25 clips.
 

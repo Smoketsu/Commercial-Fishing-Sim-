@@ -62,6 +62,12 @@ namespace Minnow
             quay.clip=library["Winch"];
             tone[4]=quay.gameObject.AddComponent<AudioLowPassFilter>();
             for(int i=0;i<details.Length;i++)details[i]=Emitter("Deck event",view.hull,V.Zero);
+            // Load critical events on setup, never on the first bite or warning.
+            click=FieldAudio.Load("ReelClick");
+            biteRatchet=FieldAudio.Load("ReelDrag");
+            bell=FieldAudio.Load("Bell");
+            for(int k=1;k<hits.Length;k++)
+                if(k!=(int)FishImpact.Deck)hits[k]=FieldAudio.Load("Hit"+(FishImpact)k);
             PrepareRainAudio();
             PrepareDangerAudio();
         }
@@ -172,7 +178,7 @@ namespace Minnow
 
         void Diesel(float power,float load)
         {
-            // Both six-second stems share the same engine cycle. Keep their
+            // Start both recorded six-second stems together. Keep their
             // sample clocks together across throttle changes and radio fades.
             engine.pitch=exhaust.pitch=mix.Pitch;
             engine.volume=power*mix.BlockGain;

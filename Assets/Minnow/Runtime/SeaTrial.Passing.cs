@@ -96,25 +96,6 @@ namespace Minnow
                     Spot(fishHit[variant++%3],point,.7f,Bus.Gear,"Fish on deck");
                     continue;
                 }
-                if(!hits[kind])
-                {
-                    var rng=new System.Random(961+kind);
-                    bool sea=kind==(int)FishImpact.Sea,ice=kind==(int)FishImpact.Ice;
-                    float tone=kind switch {1=>712,2=>123,3=>231,4=>1010,5=>78,6=>149,_=>415};
-                    float[] samples=new float[sea ? 11200:5200];
-                    float low=0;
-                    for(int j=0;j<samples.Length;j++)
-                    {
-                        float t=j/24000f;
-                        float noise=(float)rng.NextDouble()*2-1;
-                        low=.73f*low+.27f*noise;
-                        float splash=ice ? noise*(.38f+.22f*Mathf.Sin(224*t)):low;
-                        samples[j]=.58f*splash*Mathf.Exp(-t*(sea ? 8:22))+
-                            .23f*Mathf.Sin(6.283f*t*tone)*Mathf.Exp(-t*(kind==1 ? 19:44));
-                    }
-                    hits[kind]=AudioClip.Create(((FishImpact)kind).ToString(),samples.Length,1,24000,false);
-                    hits[kind].SetData(samples,0);
-                }
                 string words=material==FishImpact.Ice?"Fish in tub":
                     material==FishImpact.Gloves?NameOf(after.Owner)+" · Catch":
                     material==FishImpact.Sea?"Fish overboard":null;

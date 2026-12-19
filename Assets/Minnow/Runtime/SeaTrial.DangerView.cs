@@ -11,50 +11,17 @@ namespace Minnow
         ColorAdjustments ghostGrade;
         bool ghostVision;
 
-        // Short mono cues synthesized once per session. All cues have matching text.
-        static AudioClip Cue(string name,int kind)
-        {
-            var samples=new float[24000*(kind>=4 && kind<=6 ? 4:1)];
-            var random=new System.Random(721+kind);
-            float low=0,rumble=0;
-            for(int i=0;i<samples.Length;i++)
-            {
-                float t=i/24000f;
-                float noise=(float)random.NextDouble()*2-1;
-                low+=.12f*(noise-low);
-                rumble+=.027f*(low-rumble);
-                float edge=Mathf.Clamp01(Mathf.Min(t,samples.Length/24000f-t)*45);
-                float phase=t*2*Mathf.PI;
-                float beat=t<.24f ? t:t-.24f;
-                samples[i]=kind switch
-                {
-                    0=>edge*(.08f*noise+.61f*low)*(.78f+.19f*Mathf.Sin(t*31)),
-                    1=>.55f*Mathf.Exp(-beat*28)*(Mathf.Sin(beat*1175)+low),
-                    2=>edge*.22f*(Mathf.Sin(t*2060)+.65f*Mathf.Sin(t*2560)),
-                    4=>edge*(rumble*1.6f+.21f*low)*(.76f+.2f*Mathf.Sin(phase*.75f)),
-                    5=>edge*(.16f*Mathf.Sin(phase*62)+.09f*Mathf.Sin(phase*93)+.42f*rumble)*
-                        (.72f+.28f*Mathf.Sin(phase*15)),
-                    6=>edge*Mathf.Pow(.5f+.5f*Mathf.Sin(phase*.5f),5)*
-                        (.15f*Mathf.Sin(phase*113+4*Mathf.Sin(phase*3))+.34f*low+.1f*Mathf.Sin(phase*179)),
-                    7=>edge*(1-Mathf.Clamp01((t-.75f)*4))*(.21f*Mathf.Sin(phase*137)+
-                        .17f*Mathf.Sin(phase*183)+.09f*Mathf.Sin(phase*274)+.08f*low),
-                    _=>edge*Mathf.Exp(-t*3)*(low+.19f*noise)
-                };
-            }
-            var clip=AudioClip.Create(name,samples.Length,1,24000,false);
-            clip.SetData(samples,0);return clip;
-        }
         void PrepareDangerAudio()
         {
             if(warning) return;
             warning=eyes.gameObject.AddComponent<AudioSource>();
             warning.priority=18;warning.volume=Level(Bus.Alerts);warning.playOnAwake=false;warning.spatialBlend=0;
-            gale=Loop("Gale",4);
-            motor=Loop("Diesel",5);
-            strain=Loop("Hull strain",6);
-            tugHorn=Cue("Pier 07",7);
-            hiss=Cue("Pressurized leak",0);knock=Cue("Pipe knock",1);
-            horn=Cue("Bilge alarm",2);crash=Cue("Wave strike",3);
+            gale=Loop("Gale");
+            motor=Loop("TowDiesel");
+            strain=Loop("Strain");
+            tugHorn=FieldAudio.Load("TugHorn");
+            hiss=FieldAudio.Load("Leak");knock=FieldAudio.Load("Knock");
+            horn=FieldAudio.Load("Alarm");crash=FieldAudio.Load("WaveStrike");
             for(int i=0;i<2;i++)
             {
                 var source=leaks[i]=view.seams[i].gameObject.AddComponent<AudioSource>();
@@ -62,17 +29,6 @@ namespace Minnow
                 source.dopplerLevel=0;source.minDistance=1.1f;source.maxDistance=10;
                 source.clip=hiss;source.pitch=i==0 ? 1:.89f;
             }
-        }
-        void StopDangerAudio()
-        {
-            if(gale) Destroy(gale.clip);
-            if(motor) Destroy(motor.clip);
-            if(strain) Destroy(strain.clip);
-            if(tugHorn) Destroy(tugHorn);
-            if(hiss) Destroy(hiss);
-            if(knock) Destroy(knock);
-            if(horn) Destroy(horn);
-            if(crash) Destroy(crash);
         }
         void DangerSounds(Snapshot next)
         {

@@ -53,14 +53,8 @@ namespace Minnow
 
             ResetComms();
             ClearPresence();DisposeSpray();
-            foreach(var clip in footsteps) if(clip) Destroy(clip);
-            StopDangerAudio();
-            foreach(var clip in hits) if(clip) Destroy(clip);
             if(rainMesh) Destroy(rainMesh);
-            if(click) Destroy(click);
-            if(biteRatchet) Destroy(biteRatchet);
             DisposeDial();
-            if(bell) Destroy(bell);
             if (net!=null) net.OnClientDisconnectCallback-=Disconnected;
             Unlock();
         }

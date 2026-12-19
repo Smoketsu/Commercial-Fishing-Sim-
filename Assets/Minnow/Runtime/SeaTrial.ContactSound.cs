@@ -14,10 +14,7 @@ namespace Minnow
         {
             for(int i=0;i<footsteps.Length;i++)
             {
-                var samples=ContactAudio.Bake((FootCue)(i%9),i/9);
-                var clip=AudioClip.Create("Minnow "+(FootCue)(i%9)+" take "+(i/9),samples.Length,1,ContactAudio.Rate,false);
-                clip.SetData(samples,0);
-                footsteps[i]=clip;
+                footsteps[i]=FieldAudio.Load("Foot"+(FootCue)(i%9)+(i/9));
             }
             for(int i=0;i<contactSources.Length;i++)
             {
