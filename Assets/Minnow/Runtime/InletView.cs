@@ -20,6 +20,9 @@ namespace Minnow
         }
         public Piece[] parts;
         public bool solarSky=true;
+        public bool atmosphere=true;
+        public InletAir Air {get;private set;}
+        public Vector3 SunDirection {get;private set;}
         public Camera Viewer {get;private set;}
         readonly InletDaylight daylight=new InletDaylight();
         void OnDisable()=>daylight.Restore();
@@ -168,6 +171,13 @@ namespace Minnow
             // Hold the last view across recovery and unmatched report/snapshot pairs.
             if(solarSky && (reviewing || !connected || (state!=PortView.Waiting && !f.Return)))
                 daylight.Show(ocean,secondsForSky);
+            // Ocean.Front already blends light from clear to full rain. Read
+            // its local influence so distant storms leave this coast alone.
+            var light=ocean?ocean.sun:null;
+            SunDirection=light?-light.transform.forward:Vector3.up;
+            float front=light && snap.Risk.Enabled!=0?
+                Mathf.InverseLerp(72000,11500,light.intensity):0;
+            Air=new InletAir(f.Shift,secondsForSky,f.Wind,snap.Sea,snap.Weather,front);
             var eye=camera.transform.position;
             bool remote=Vector3.Distance(eye,Harbor.Berth.U())>175;
             updateAt=now+(lowDetail?.05f:remote?.033f:0);

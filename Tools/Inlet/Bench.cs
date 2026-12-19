@@ -81,6 +81,7 @@ static class Bench
     {
         var far=new InletArt(true);
         CheckTimber(art,far);
+        AirChecks.Run(art);
         CrewChecks.Run();
         CheckMainland(art,far);
         int colors=art.Parts.Concat(far.Parts).SelectMany(p=>p.Paint).Distinct().Count();

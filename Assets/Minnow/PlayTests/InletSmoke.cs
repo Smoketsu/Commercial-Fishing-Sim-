@@ -19,6 +19,10 @@ namespace Minnow
             Assert.That(inlet.GetComponentsInChildren<Collider>(true).Length,Is.EqualTo(InletShore.Land.Length));
             var mainland=inlet.GetComponentInChildren<MeshCollider>(true);
             Assert.That(mainland.sharedMesh.vertexCount,Is.EqualTo(2*(InletMainland.Count+2)));
+            var air=inlet.GetComponent<InletAtmosphere>();
+            Assert.That(air,Is.Not.Null);
+            Assert.That(air.density.width,Is.EqualTo(InletAir.Size));
+            Assert.That(air.shader.isSupported,Is.True);
             var trees=inlet.GetComponent<InletForest>();
             Assert.That(trees,Is.Not.Null);
             Assert.That(trees.meshes.Length,Is.EqualTo(16));
@@ -34,6 +38,12 @@ namespace Minnow
             Assert.That(tower.position,Is.EqualTo(Inlet.Light.U()));
             Assert.That(inlet.ActivePieces,Is.Positive);
             Assert.That(trees.Submitted,Is.Positive);
+            Assert.That(air.Submitted,Is.True);
+            inlet.atmosphere=false;
+            yield return null;yield return null;
+            Assert.That(air.Submitted,Is.False);
+            Assert.That(trees.Submitted,Is.Positive);
+            inlet.atmosphere=true;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             var sun=trial.ocean.sun;
             inlet.scrub=true;
@@ -49,6 +59,7 @@ namespace Minnow
             yield return null;yield return null;
             Assert.That(inlet.Queries,Is.Zero);
             Assert.That(trees.Submitted,Is.Zero);
+            Assert.That(air.Submitted,Is.False);
             Assert.That(Quaternion.Angle(trial.ocean.sun.transform.rotation,Quaternion.Euler(37,-29,0)),Is.LessThan(.1f));
             Assert.That(tower.gameObject.activeInHierarchy,Is.False);
             Assert.That(trial.view.fish.schools[0].gameObject.activeInHierarchy,Is.True);

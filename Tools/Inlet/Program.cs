@@ -21,6 +21,7 @@ for(int seed=0;seed<200;seed++)
 if(args.Length==0){Bench.Run(art);return;}
 var folder=args[0];
 Directory.CreateDirectory(folder);
+if(args.Contains("--air"))AirReview.Export(folder,art);
 using(var trees=new BinaryWriter(File.Create(Path.Combine(folder,"forest.bin"))))
 foreach(var tree in art.Forest)
 {
