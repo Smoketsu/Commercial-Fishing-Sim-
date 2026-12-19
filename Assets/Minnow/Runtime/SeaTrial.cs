@@ -15,6 +15,7 @@ namespace Minnow
         public Ocean ocean;
         public ShipView view;
         public Camera eyes;
+        public InletView inlet;
 
         readonly Watch sim=new Watch();
         readonly InputWindow[] streams=new InputWindow[6];
@@ -36,7 +37,7 @@ namespace Minnow
             Application.runInBackground=true;
             PrepareDial();
             Time.fixedDeltaTime=Motor.Dt;
-            net.NetworkConfig.ProtocolVersion=15;
+            net.NetworkConfig.ProtocolVersion=16;
             net.NetworkConfig.ConnectionApproval=true;
             net.ConnectionApprovalCallback=Approve;
             net.OnClientDisconnectCallback+=Disconnected;
@@ -47,12 +48,14 @@ namespace Minnow
         }
         void OnDestroy()
         {
+            if(marine) Destroy(marine);
             if (Active==this) Active=null;
 
             ResetComms();
             ClearPresence();DisposeSpray();
             foreach(var clip in footsteps) if(clip) Destroy(clip);
             StopDangerAudio();
+            foreach(var clip in hits) if(clip) Destroy(clip);
             if(rainMesh) Destroy(rainMesh);
             if(click) Destroy(click);
             if(biteRatchet) Destroy(biteRatchet);
@@ -87,7 +90,7 @@ namespace Minnow
             if(oceanMode!=0)SetOceanMode(0);
             ocean.ReleaseClock();
             returnClock=default;skipReturn=false;
-            local=null; latest=older=display=default; predicted=default;
+            local=null; CancelPass(); latest=older=display=default; predicted=default;
             activeGesture=0;pendingPerson=0;eyeHeight=1.63f;
             sim.SetPranks(allowPranks);
             sim.Reset(); Array.Clear(sim.Crew,0,6); Array.Clear(history,0,128);
@@ -184,6 +187,7 @@ namespace Minnow
                     company.Observe(pose,sim.DockRank);
                     if(lines!=company.Book.Lines) publish=true;
                 }
+                sim.BuyerQuay=company!=null;
                 sim.Tick(commands,previous,pose,ocean);
                 previous=pose;
                 SetFront();
@@ -226,6 +230,7 @@ namespace Minnow
         {
             Frame next=predictionHull.Advance(Motor.Dt);
             Motor.Step(ref predicted,cmd,predictionHull,next,ocean,latest.Cargo,latest.Box.Owner==predicted.Id || latest.Fishing.Hold.Carrier==predicted.Id);
+            if(predicted.Mode==Mode.Swim) predicted.Pos=InletShore.Swimmer(predicted.Pos,next,latest.DayClock>0);
             predictionHull=next;
         }
         public void Accept(Snapshot snap)
@@ -276,9 +281,17 @@ namespace Minnow
                 ocean.ReleaseClock();
             }
             BuoyView();
+            if(inlet)
+            {
+                int held=latest.Fishing.Owned(Me);
+                bool bite=held>=0 && latest.Fishing.At(held).Phase==RodPhase.Dip;
+                inlet.ListenerGain=EnvironmentGain;
+                inlet.Show(latest,board,local!=null,ScreenState,ocean,eyes,Time.unscaledTime-received,Radiocall || bite);
+            }
             if(local!=null && latest.RecoveryClock.Active)
             {
                 fightCamera=default;
+                ClearGauges();
                 ShowReturn();
                 return;
             }
@@ -288,12 +301,16 @@ namespace Minnow
             if (local==null || latest.Tick==0)
             {
                 ClearPresence();DangerIdle();
+                ClearGauges();
                 view.Idle();
                 view.fish.Hide();
                 fightCamera=default;
                 eyes.fieldOfView=fov;
                 eyes.transform.position=new Vector3(8,5,-12);
                 eyes.transform.LookAt(new Vector3(0,1.4f,0));
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if(inlet)inlet.IdleCamera(eyes);
+#endif
                 return;
             }
             float interval=Mathf.Max(1,latest.Tick-older.Tick)*Motor.Dt;
@@ -325,6 +342,7 @@ namespace Minnow
             if (!net.IsServer && self.Mode==Mode.Air)
                 self.Pos=display.Hull.World(predictionHull.Local(self.Pos));
             BodyFrame();
+            RefreshGauges();
             CameraPose(self,display.Hull);
             EyeMotion(self);
             view.Show(display,Me,exterior,self);
@@ -337,6 +355,7 @@ namespace Minnow
             else DangerIdle();
             if(self.Mode==Mode.Ghost) view.fish.Hide();
             else view.fish.Draw(display,self,view,ocean,eyes,winding);
+            EmptyHands(self);
         }
     }
 }

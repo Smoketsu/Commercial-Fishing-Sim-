@@ -64,6 +64,8 @@ namespace Minnow
             caption=text;captionEnd=Time.unscaledTime+seconds;
         }
         void Spot(string clip,V pos,float gain,Bus bus=Bus.Gear,string words=null)
+            =>Spot(library[clip],pos,gain,bus,words);
+        void Spot(AudioClip clip,V pos,float gain,Bus bus,string words)
         {
             if(words!=null && !menu && (eyes.transform.position-view.hull.TransformPoint(pos.U())).sqrMagnitude<225)
                 Caption(words);
@@ -76,7 +78,7 @@ namespace Minnow
             }
             var a=details[i];
             a.transform.localPosition=pos.U();
-            a.clip=library[clip];routes[i]=bus;intensity[i]=gain;
+            a.clip=clip;routes[i]=bus;intensity[i]=gain;
             a.volume=gain*Level(bus);a.Play();
         }
 
@@ -111,6 +113,7 @@ namespace Minnow
             }
             if(oldRail>=0 && DeckDisplay.OwnBite(Me,latest.Fishing.At(oldRail),n.Fishing.At(oldRail)))StartBite();
             DangerSounds(n);
+            ImpactSound(n);
             var water=n.Risk.Water;
             var prev=latest.Risk.Water;
             if(prev.Pump!=water.Pump)
@@ -130,14 +133,16 @@ namespace Minnow
             var old=latest.Fishing.Hold;var h=n.Fishing.Hold;
             if(n.Ice!=latest.Ice)Spot("Latch",chest,.6f);
             if(h.Slots>old.Slots)Spot("Latch",Deck.Pad(h.Slots-1),.8f,Bus.Gear,"Box secured");
-            else if(h.Count>old.Count)Spot(fishHit[variant++%3],chest,.64f,Bus.Gear,"Fish in tub");
             else if(h.Stage!=old.Stage && h.Stage!=Pack.Filling)
                 Spot(h.Stage==Pack.Iced?"Ice":"Latch",chest,.66f,Bus.Gear,h.Stage==Pack.Iced?"Ice added":"Box sealed");
             bool landed=false;
             for(int i=0;i<6;i++)
             {
                 var a=latest.Fishing.At(i);var b=n.Fishing.At(i);
-                if(!landed && b.Phase==RodPhase.Loose && a.Phase!=RodPhase.Loose && a.Fish==b.Fish)
+                if(a.Owner==Me && b.Owner==Me && a.Fish==b.Fish && n.Get(Me).Gloves==0 &&
+                    FishGrip.Beat(b)>0 && FishGrip.Beat(b)<FishGrip.Peak && FishGrip.Beat(a)<=0)
+                    Spot(fishHit[variant++%3],n.Get(Me).Pos+V.UnitY,.28f,Bus.Gear,"Fish thrashing");
+                if(!landed && n.Fishing.Event(i)==latest.Fishing.Event(i) && b.Phase==RodPhase.Loose && a.Phase!=RodPhase.Loose && a.Fish==b.Fish)
                 {
                     Spot(fishHit[variant++%3],b.Point,.73f,Bus.Gear,"Fish on deck");
                     landed=true;
@@ -146,6 +151,10 @@ namespace Minnow
                 if(s.Id==0)continue;
                 var past=latest.Get(s.Id);
                 if(past.Id==0)continue;
+                if(s.Hands==HandPose.Fumble && past.Hands!=HandPose.Fumble && s.Id==Me)
+                    Caption("Fish slipped");
+                if(s.Gloves!=past.Gloves && s.Id==Me)
+                    Spot("Latch",s.Pos+V.UnitY,.18f,Bus.Gear,s.Gloves!=0?"Gloves on":"Gloves returned");
                 if(s.Mode==Mode.Deck && (past.Mode==Mode.Climbing || Danger.Wet(past.Mode)) &&
                     (s.Id==Me || (eyes.transform.position-s.World(n.Hull).U()).sqrMagnitude<196))
                     Caption(NameOf(s.Id)+" aboard");

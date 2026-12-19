@@ -15,7 +15,7 @@ namespace Minnow
                 float w=res.Item1/factor,h=res.Item2/factor;
                 l.Begin(w,h);
                 l.Reserve(new Box(w/2-210,h-264,420,250));
-                l.Reserve(new Box(w*.7f-110,h-286,220,278));
+                l.Reserve(DeckDisplay.Meter(w,h));
                 l.Reserve(new Box(w/2-224,h/2-90,448,180));
                 for(int i=0;i<3;i++)Check(l.Place(w/2-250,16+i*45,500,40,out _),"No alarm lane");
                 for(int i=0;i<6;i++)Check(l.Place(w-314,16+i*39,298,34,out _),"Lost speaker");

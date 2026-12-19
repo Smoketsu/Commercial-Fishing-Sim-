@@ -8,15 +8,6 @@ namespace Minnow.Editor
             var t=Root(root,"Gull Inlet",Vector3.zero);
             var v=t.gameObject.AddComponent<FishView>();
             var kit=new TackleBake(t);
-            v.coast=Root(t,"Distant headlands",Vector3.zero);
-            for(int i=0;i<17;i++)
-            {
-                float a=(i+1)*Mathf.PI/9;
-                float h=26+14*Mathf.Sin(i*3.71f)+8*Mathf.Cos(i*2);
-                var rock=Part(v.coast,"Far ridge",i%2==0 ? "425858":"425368",
-                    new Vector3(Mathf.Sin(a)*225,-9,Mathf.Cos(a)*225),new Vector3(134,h*2,79),PrimitiveType.Sphere);
-                rock.localRotation=Quaternion.Euler(0,a*Mathf.Rad2Deg,13*Mathf.Cos(3*i));
-            }
             for(int i=0;i<3;i++)
             {
                 var school=v.schools[i]=Root(t,"Feeding school "+(i+1),Vector3.zero);
@@ -71,22 +62,22 @@ namespace Minnow.Editor
                 r.wake=kit.Copy("Foam",t);
                 r.spray=kit.Copy("Spray",t);
                 r.fish=kit.Fish(t,Vector3.zero,out r.rear,out r.fork);
-                v.lids[i]=Box(t,"Latched box "+(i+1),"12716C",0,0,0,.58f,.018f,.58f);
-                Box(v.lids[i],"Recess",Yellow,0,.59f,0,.33f,.25f,.088f);
+                v.lids[i]=kit.Copy("Hold "+(i+1),t);
+                v.lids[i].name="Latched box "+(i+1);
             }
             v.hands=Root(t,"Local fishing hands",Vector3.zero);
             v.right=kit.Copy("Right",v.hands);
             v.left=kit.Copy("Left",v.hands);
             v.rightSleeve=kit.Copy("Sleeve",v.hands);
             v.leftSleeve=kit.Copy("Sleeve",v.hands);
-            v.marker=Box(t,"Next hold slot",Yellow,0,0,0,.59f,.009f,.59f);
+            PassingKit(v,t);
             v.crate=kit.Copy("Tray",t);
             v.ice=kit.Copy("Flakes",v.crate);
             v.contents=kit.Copy("TrayCap",v.crate);
             for(int i=0;i<4;i++)
             {
-                var fish=v.batch[i]=kit.Fish(v.crate,new Vector3((i-1.5f)*.123f,-.003f,.203f),out _,out _);
-                fish.localRotation=Quaternion.Euler(0,0,i%2==0 ? -90:90);
+                var fish=v.batch[i]=kit.Fish(v.crate,IceStation.Fish(i).U(),out _,out _);
+                fish.localRotation=Quaternion.Euler(0,0,-90);
             }
             kit.Finish();
             v.Hide();

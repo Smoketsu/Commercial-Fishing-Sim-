@@ -18,19 +18,19 @@ namespace Minnow
                 {
                     focus.Step(target,true,1f/fps);
                     float after=focus.VerticalFov(78);
-                    Check(after<=before && after>=68 && before-after<50f/fps,"Zoom jumped");
+                    Check(after<=before && after>=62 && before-after<50f/fps,"Zoom jumped");
                     Check(focus.VerticalFov(55)==55,"Narrow view over-zoomed");
                     before=after;
                 }
                 var centred=V.Transform(target,Q.Inverse(focus.Rotation));
-                Check(Math.Abs(before-68)<.01f && centred.Z>0 && Math.Abs(centred.Y)<1.5f &&
+                Check(Math.Abs(before-62)<.04f && centred.Z>0 && Math.Abs(centred.Y)<1.5f &&
                     centred.X>0 && centred.X<target.X,"View missed or locked to fish");
                 // Free look, targets behind the camera and loss of ownership.
-                for(int i=0;i<fps*2;i++) focus.Step(-target,true,1f/fps);
+                for(int i=0;i<fps*4;i++) focus.Step(-target,true,1f/fps);
                 Check(Math.Abs(focus.VerticalFov(78)-78)<.001f && Q.Dot(focus.Rotation,Q.Identity)>.9999f,
                     "Turn-away held focus");
                 for(int i=0;i<fps;i++) focus.Step(target,true,1f/fps);
-                for(int i=0;i<fps*2;i++) focus.Step(target,false,1f/fps);
+                for(int i=0;i<fps*4;i++) focus.Step(target,false,1f/fps);
                 Check(focus.VerticalFov(105)>104.999f && Q.Dot(focus.Rotation,Q.Identity)>.9999f,
                     "Focus survived release");
             }
@@ -38,7 +38,7 @@ namespace Minnow
 
         static void RodInFrame()
         {
-            foreach(float fov in new[]{55f,68,78,105})
+            foreach(float fov in new[]{55f,62,68,78,105})
             foreach(float aspect in new[]{4f/3,16f/9,21f/9})
             foreach(float side in new[]{-1f,0,1})
             foreach(float height in new[]{0f,1})
@@ -67,6 +67,34 @@ namespace Minnow
                     Visible(grip+V.Transform(p,aim),"shaft");
                 }
             }
+        }
+
+        static void FishRoll()
+        {
+            var rod=new Rod{Phase=RodPhase.Fighting,Owner=1,Fish=4,DepthMm=90,
+                Point=new V(3,-.09f,5),CrossPull=65};
+            var a=new RailPlayback();
+            var b=new RailPlayback();
+            int clear=0;
+            for(ushort tick=1;tick<=100;tick++)
+            {
+                rod.Timer=tick;
+                a.Sample(rod,1,tick,.02f,true,true);
+                b.Sample(rod,1,tick,.02f,false,false);
+                Check(a.Point==rod.Point && a.Point==b.Point && a.Swim==b.Swim &&
+                    Math.Abs(a.Swim.Length()-1)<.0001f,"Swimmer detached or changed by observer");
+                if((a.Point+V.Transform(-V.UnitZ*RodMotion.TailJoint,a.Swim)).Y>0) clear++;
+                Check(a.ScaleLight>1 && a.ScaleLight<=3.9f,"Missing or excessive reflection");
+            }
+            Check(clear>0 && clear<100,"Tail should surface intermittently");
+            rod.DepthMm=1800;
+            rod.Point.Y=-1.8f;
+            for(int t=101;t<=140;t++) a.Sample(rod,1,t,.02f,true,false);
+            Check(a.ScaleLight==1 && a.Wake==0,"Deep swimmer still highlighted");
+            rod.Phase=RodPhase.Alongside;
+            rod.DepthMm=0;
+            a.Sample(rod,1,141,.02f,true,false);
+            Check(a.ScaleLight==1,"Highlight survived lift");
         }
 
         static void DialSweep()

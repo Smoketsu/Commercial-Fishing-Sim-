@@ -9,7 +9,14 @@ namespace Minnow
         AudioClip click,biteRatchet;
         float nextClick;
 
-        static bool AtTub(Sailor s,CatchHold h)=>h.Count>0 && h.Carrier==0 && Fishery.AtIce(s.Pos);
+        // Wider aft access overlaps rail one. Facing outboard still selects its rod.
+        static bool WorkingRail(Sailor s)
+        {
+            int n=Fishery.Nearest(s.Pos);
+            return n>=0 && Fishery.Outward(s,n);
+        }
+        bool AtTub(Sailor s,CatchHold h)=>h.Count>0 && h.Carrier==0 &&
+            !WorkingRail(s) && Fishery.AtIce(s.Pos,latest.Cargo);
         bool FishInput(Sailor s,Keyboard k,Mouse mouse)
         {
             var fish=latest.Fishing;
@@ -23,7 +30,8 @@ namespace Minnow
                 if(r.Phase==RodPhase.Held)
                 {
                     if(drop) Send(FishAction.DropFish);
-                    else if(k.eKey.wasPressedThisFrame && latest.Ice==0) local.UseRpc(ActionKey.OpenIce);
+                    else if(k.eKey.wasPressedThisFrame && Fishery.AtIce(s.Pos,latest.Cargo))
+                        local.UseRpc(latest.Ice==0 ? ActionKey.OpenIce:ActionKey.CloseIce);
                     else if(use) Send(FishAction.Deposit);
                     return true;
                 }
@@ -185,16 +193,17 @@ namespace Minnow
         }
         void DrawDial(float width,float height,float load,Rod rod)
         {
-            float x=width*.5f, y=height-FightDial.Bottom;
+            float x=width*.5f, left=FightDial.Left(width,height), top=FightDial.Top(width,height);
+            const float scale=FightDial.Scale, sizePx=FightDial.Size*scale;
             GUI.color=Color.white;
-            GUI.DrawTexture(new Rect(x-76,y,FightDial.Size,FightDial.Size),dialFace);
-            var pivot=new Vector2(x-76+FightDial.Pivot,y+FightDial.Pivot);
-            float radius=(FightDial.Outer+FightDial.Inner(load))*.5f;
-            float length=FightDial.PointerScale(load);
+            GUI.DrawTexture(new Rect(left,top,sizePx,sizePx),dialFace);
+            var pivot=new Vector2(left+FightDial.Pivot*scale,top+FightDial.Pivot*scale);
+            float radius=(FightDial.Outer+FightDial.Inner(load))*.5f*scale;
+            float length=FightDial.PointerScale(load)*scale;
             var previous=GUI.matrix;
             GUIUtility.RotateAroundPivot(FightDial.Angle(load),pivot);
-            GUI.DrawTexture(new Rect(pivot.x+radius-33*length,pivot.y-14,
-                FightDial.NeedleWidth*length,FightDial.NeedleHeight),dialNeedle);
+            GUI.DrawTexture(new Rect(pivot.x+radius-33*length,pivot.y-14*scale,
+                FightDial.NeedleWidth*length,FightDial.NeedleHeight*scale),dialNeedle);
             GUI.matrix=previous;
             for(int sign=-1;sign<=1;sign+=2)
             {
@@ -211,9 +220,10 @@ namespace Minnow
             {
                 string status=load>=.72f ? "HIGH":loose ? "SLACK":rod.Warning ? "RUN SOON":"RUN";
                 float w=rod.Warning ? 120:84;
-                TickMark(x-6-w/2,y+34,w,29,Ink);
+                float badge=left+69*scale, middle=top+39*scale;
+                TickMark(badge-w/2,middle,w,29,Ink);
                 GUI.color=load>=.72f ? Coral:loose || rod.Warning ? Amber:Mint;
-                GUI.Label(new Rect(x-6-w,y+19,w,30),status,fightText);
+                GUI.Label(new Rect(badge-w,middle-15,w,30),status,fightText);
             }
         }
 
@@ -262,6 +272,7 @@ namespace Minnow
 
         string FishingPrompt(Sailor self,float width,float height,string fallback)
         {
+            PassCue(width,height);
             var fish=latest.Fishing;
             var h=fish.Hold;
             int n=fish.Owned(Me);
@@ -281,18 +292,31 @@ namespace Minnow
             if(n<0)
             {
                 if(!CrewRules.Available(self,latest.Box.Owner,latest.Line.User) || CrewRules.Rescue(Focus(self))) return fallback;
-                if(fish.ClosestFish(self.Pos,latest.Cargo)>=0) return "R  Grab the mackerel";
+                if(self.Hands==HandPose.Cuff) return self.Gloves!=0 ? "Grip gloves on" : "Grip gloves returned";
+                if(CanReceive(self) && IceAccess.AtRack(self,latest.Cargo))
+                    return self.Gloves!=0 ? "E  Return handling gloves":"E  Put on handling gloves";
+                if(raised && CanReceive(self)) return self.Gloves!=0 ? "Hands up    /    Grip gloves":"Hands up";
+                int loose=fish.ClosestFish(self.Pos,latest.Cargo);
+                if(loose>=0)
+                {
+                    PinWorld(display.Hull.World(fish.At(loose).Point).U()+Vector3.up*.17f,"Mackerel",seaGlass);
+                    return "R  Pick up fish";
+                }
+                if(CanReceive(self))
+                    for(int j=0;j<6;j++) if(fish.At(j).Phase==RodPhase.Thrown) return "Hold LMB   Catch";
+                if(Deck.Nearby(self.Pos,self.Mode,latest.Cargo)==Fixture.Ice && h.Count==0 && !WorkingRail(self))
+                    return latest.Ice==0 ? "E  Open ice chest":"E  Close ice chest";
                 if(AtTub(self,h))
                 {
                     if(latest.Ice==0) return Deck.Nearby(self.Pos,self.Mode,latest.Cargo)==Fixture.Ice ?
                         "E  Open ice chest" : "Move beside the port ice chest";
                     if(h.Stage==Pack.Closed) return "R  Pick up sealed box";
                     if(h.Stage==Pack.Iced) return "R  Seal the iced box";
-                    if(fish.Pending>0) return "Collect all loose fish before icing";
+                    if(fish.Pending>0) return "Hold LMB  Catch     E  Close chest";
                     return "R  Add ice to this batch";
                 }
                 n=Fishery.Nearest(self.Pos);
-                if(n<0) return fallback;
+                if(n<0) return string.IsNullOrEmpty(fallback) && CanReceive(self) ? "Hold LMB   Catch":fallback;
                 var nearby=fish.At(n);
                 if(nearby.Phase==RodPhase.Escaped && nearby.Owner==0) return "Fish escaped    R  Take rod again";
                 if(nearby.Phase==RodPhase.Held) return "Crew carrying this catch to the chest";
@@ -317,8 +341,12 @@ namespace Minnow
             switch(r.Phase)
             {
                 case RodPhase.Held:
-                    if(!Fishery.AtIce(self.Pos)) return "G  Drop fish     Carry to port ice chest";
-                    return latest.Ice==0 ? "E  Open ice chest" : "R  Put mackerel in tub";
+                    if(!Fishery.AtIce(self.Pos,latest.Cargo))
+                    {
+                        if(self.Gloves==0 && FishGrip.Strength(r)>.15f)return windRail==n?"Release LMB  Toss · Fish thrashing":"LMB  Toss · Fish thrashing";
+                        return windRail==n?"Release LMB  Toss     RMB  Cancel":"LMB  Toss    Hold for distance    G  Drop";
+                    }
+                    return latest.Ice==0 ? "E  Open ice chest" : "R  Deposit    E  Close chest";
                 case RodPhase.Waiting:
                     if(r.Wary && r.Source>=0) return "School disturbed    Watch for a full dip";
                     return "Wait for a full dip     X  Recover line";
@@ -334,6 +362,8 @@ namespace Minnow
                 fish.FeedingAt(Fishery.CastPoint(self,n,latest.Hull))>=0)
                 return "Engine noise scatters the school    LMB  Cast";
             if(!Fishery.Outward(self,n)) return note+"    Face outboard toward the birds     G  Rack";
+            if(r.Phase==RodPhase.Escaped || r.Phase==RodPhase.Missed || r.Phase==RodPhase.Broken || r.Phase==RodPhase.EmptyWater)
+                return "LMB  Recast · "+note+"     G  Rack";
             return "LMB  Cast     B  Bait ("+(r.Bait==0 ? "Strip":"Flash jig")+")";
         }
     }

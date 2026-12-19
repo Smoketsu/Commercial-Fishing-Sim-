@@ -4,7 +4,7 @@ namespace Minnow
 {
     public sealed partial class SeaTrial
     {
-        readonly AudioClip[] footsteps=new AudioClip[9];
+        readonly AudioClip[] footsteps=new AudioClip[18];
         readonly AudioSource[] contactSources=new AudioSource[18];
         readonly AudioLowPassFilter[] contactFilters=new AudioLowPassFilter[18];
         readonly float[] contactLevel=new float[18];
@@ -14,8 +14,8 @@ namespace Minnow
         {
             for(int i=0;i<footsteps.Length;i++)
             {
-                var samples=ContactAudio.Bake((FootCue)i);
-                var clip=AudioClip.Create("Minnow "+(FootCue)i,samples.Length,1,ContactAudio.Rate,false);
+                var samples=ContactAudio.Bake((FootCue)(i%9),i/9);
+                var clip=AudioClip.Create("Minnow "+(FootCue)(i%9)+" take "+(i/9),samples.Length,1,ContactAudio.Rate,false);
                 clip.SetData(samples,0);
                 footsteps[i]=clip;
             }
@@ -42,7 +42,12 @@ namespace Minnow
             bool own=tracks[i].Id==Me;
             a.transform.position=point;
             a.spatialBlend=own ? 0:1;
-            a.clip=footsteps[(int)cue];
+            int take=(cue==FootCue.Paddle ? tracks[i].SwimPhase<1:tracks[i].Side>0) ? 1:0;
+            bool grip=cue==FootCue.Rung;
+            if(grip) take=SeaMotion.ContactCount(tracks[i].Progress)%2;
+            a.panStereo=own ? grip ? (take==1 ? -.21f:.21f):
+                cue==FootCue.Paddle ? (take==1 ? -.3f:.3f):0:0;
+            a.clip=footsteps[(int)cue+take*9];
             a.pitch=speed;
             contactLevel[i*3+channel]=level*(own ? 1:.72f);
             a.volume=contactLevel[i*3+channel]*contactVolume*Level(Bus.Gear);

@@ -32,6 +32,11 @@ namespace Minnow
         public static string Side(Frame hull,V person)=>hull.Local(person).X<0 ? "Port":"Starboard";
         public static int Arrow(float right,float ahead)=>
             (8+(int)MathF.Round(MathF.Atan2(right,ahead)*4/MathF.PI))%8;
+        public static DeckLayout.Box Meter(float width,float height)
+        {
+            const float size=FightDial.Size*FightDial.Scale;
+            return new DeckLayout.Box(FightDial.Left(width,height)-28,FightDial.Top(width,height)-4,size+32,size+8);
+        }
         public static float Scale(float width,float height,float preference)=>
             MathF.Min(width/1120,MathF.Min(height/685,height/850*Math.Clamp(preference,.9f,1.24f)));
         public static bool Free(Sailor s,Fishery fish,ulong tote,ulong ring)=>

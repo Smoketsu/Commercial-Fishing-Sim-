@@ -62,6 +62,7 @@ namespace Minnow
     public static class Deck
     {
         public const float Width = 4.6f, Length = 11, Radius = .28f;
+        public const float DoorHalf=.61f, AftSide=(1.41f+DoorHalf)/2, AftPanel=1.41f-DoorHalf;
         public static readonly V Pilot = new V(0,0,2.57f);
         public static readonly V Ladder = new V(0,-.75f,-5.78f);
         public static readonly V Landing = new V(0,0,-4.68f);
@@ -82,7 +83,7 @@ namespace Minnow
             new Interaction(Fixture.Helm,Pilot,1.37f),
             new Interaction(Fixture.Ring,new V(Rack.X,0,Rack.Z),1.52f),
             new Interaction(Fixture.Hatch,Hatch,.88f),
-            new Interaction(Fixture.Ice,new V(-1.27f,0,-.35f),.86f)
+            new Interaction(Fixture.Ice,IceStation.UsePoint,.86f)
         };
         static Block[] Build()
         {
@@ -93,7 +94,7 @@ namespace Minnow
                 result.Add(new Block("Side rail",side*2.25f,.5f,0,.1f,1,11));
                 result.Add(new Block("Stern rail",side*1.45f,.5f,-5.45f,1.7f,1,.1f));
                 result.Add(new Block("Cabin side",side*1.36f,1.2f,2.7f,.12f,2.4f,3.6f));
-                result.Add(new Block("Cabin aft",side*.96f,1.2f,.9f,.9f,2.4f,.12f));
+                result.Add(new Block("Cabin aft",side*AftSide,1.2f,.9f,AftPanel,2.4f,.12f));
             }
             result.Add(new Block("Forepeak",0,-.27f,5.86f,3.95f,2.17f,.82f));
             result.Add(new Block("Stem",0,-.12f,6.57f,2.12f,2.05f,.6f));
@@ -102,7 +103,7 @@ namespace Minnow
             result.Add(new Block("Windscreen",0,1.2f,4.5f,2.84f,2.4f,.12f));
             result.Add(new Block("Console",0,.53f,3.84f,2.5f,1.06f,1));
             result.Add(new Block("Roof",0,2.49f,2.7f,3,.18f,3.85f));
-            result.Add(new Block("Ice chest",-1.64f,.4f,-.35f,.85f,.8f,1.25f));
+            result.Add(IceAccess.Body);
             return result.ToArray();
         }
         public static bool Supported(V p) => MathF.Abs(p.X)<=Width/2 && MathF.Abs(p.Z)<=Length/2;
@@ -125,7 +126,7 @@ namespace Minnow
             {
                 bool inside=station.Kind==Fixture.Helm || station.Kind==Fixture.Lamp || station.Kind==Fixture.Chart;
                 if (inside && (feet.Z<1.17f || MathF.Abs(feet.X)>1.29f)) continue;
-                if (station.InRange(feet)) return station.Kind;
+                if (station.Kind==Fixture.Ice ? IceAccess.Reach(feet,cargo):station.InRange(feet)) return station.Kind;
             }
             if (MathF.Abs(feet.Z+2.5f)<1.02f && MathF.Abs(feet.X-Cargo(cargo).X)<1.7f)
                 return Fixture.Ballast;

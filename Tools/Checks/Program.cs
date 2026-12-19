@@ -6,6 +6,11 @@ if(Array.IndexOf(args,"--link")>=0)
     return;
 }
 if(Array.IndexOf(args,"--pulse")>=0) {PulseBench.Run();return;}
+if(args.Length>0 && args[0]=="grip"){InteractionBench.GripBench();return;}
+if(args.Length==2 && args[0]=="slip-capture"){InteractionBench.SlipCapture(args[1]);return;}
+if(args.Length>0 && args[0]=="pass-stress"){InteractionBench.Stress();return;}
+if(args.Length==2 && args[0]=="capture"){InteractionBench.Capture(args[1]);return;}
+if(args.Length>0 && args[0]=="passes"){InteractionBench.Run();return;}
 foreach (var scenario in Scenarios.All)
 {
     scenario();
@@ -29,6 +34,7 @@ FightBench.Run();
 PulseBench.Run();
 FeedingBench.Run();
 LandingBench.Run();
+InteractionBench.Run();
 PaydayBench.Run();
 
 DangerBench.Run(2);
@@ -45,3 +51,4 @@ foreach(int size in new[]{2,4,6})
 }
 OceanSpectrum.Run();
 DeckBench.Run();
+PresentationBench.Run();

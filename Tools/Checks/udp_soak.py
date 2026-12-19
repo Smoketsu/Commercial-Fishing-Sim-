@@ -13,7 +13,7 @@ import time
 HOST = "127.0.0.1"
 HEADER = struct.Struct("!cBId")
 # Send a separate datagram for each raw frame. P is an echo probe.
-LENGTH = {b"C": 72, b"S": 1208, b"V": 320, b"P": 32}
+LENGTH = {b"C": 72, b"S": 1216, b"V": 320, b"P": 32}
 
 
 def trial(guests, seconds):

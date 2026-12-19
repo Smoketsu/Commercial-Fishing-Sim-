@@ -1,0 +1,222 @@
+using UnityEngine;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    public sealed class InletView : MonoBehaviour
+    {
+        [System.Serializable]
+        public class Piece
+        {
+            public Transform pivot;
+            public Vector3 origin;
+            public MeshFilter filter;
+            public Mesh full,far;
+            public InletMotion kind;
+            public int parent,id;
+            public float range;
+            public bool fine;
+            [System.NonSerialized] public bool shown;
+        }
+        public Piece[] parts;
+        public bool scenery=true,lowDetail;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        [Header("Local review only • no simulation input")]
+        public bool scrub;
+        [Range(0,1259)] public float seconds;
+        public int previewSeed=8;
+        public Crossing force;
+        public bool sealDive;
+        [Tooltip("Display a camera station only in the disconnected title scene. No authority over a sailing camera.")]
+        public bool previewStation;
+        public enum Station { Quay, Departure, Kettle, Crossing, Whale, Home }
+        public Station station;
+        [Range(0,1)]public float route;
+        public void IdleCamera(Camera eye)
+        {
+            if(!scrub || !previewStation)return;
+            Vector3 point,target;
+            switch(station)
+            {
+                case Station.Quay:point=new Vector3(-5,2.36f,-98);target=new Vector3(-15,2,-96);break;
+                case Station.Departure:point=new Vector3(0,2.43f,-93.43f+96*route);target=point+Vector3.forward;break;
+                case Station.Kettle:point=new Vector3(40,1.45f,-20);target=new Vector3(48,0,-16);break;
+                case Station.Crossing:point=new Vector3(0,2,67);target=new Vector3(0,0,82);break;
+                case Station.Whale:point=new Vector3(0,2,146);target=new Vector3(-15,1,184);break;
+                default:point=new Vector3(13*(1-route),2.43f,39.43f-133*route);target=new Vector3(-6,2,-101);break;
+            }
+            eye.transform.position=point;eye.transform.LookAt(target);
+        }
+        [Range(0,36)]public float encounterSeconds;
+#endif
+        public int ActivePieces {get;private set;}
+        public int Queries {get;private set;}
+        public int FailedQueries {get;private set;}
+        readonly InletMotionSet motion=new InletMotionSet();
+        readonly V[] rescue=new V[7];
+        readonly float[] height=new float[7],next=new float[7];
+        readonly bool[] valid=new bool[7];
+        bool wasOn;
+        float updateAt,lastTime;
+        int epoch;
+        [SerializeField] AudioSource[] sounds;
+        AudioClip[] clips;
+        readonly bool[] sounding=new bool[4];
+        public enum Cue { Shutter, Breath, Blow, Halyard }
+        public float ListenerGain=1;
+        public event System.Action<Cue,Vector3> OnCue;
+
+        public void PrepareSound()
+        {
+            sounds=new AudioSource[4];
+            for(int i=0;i<4;i++)
+            {
+                var go=new GameObject(((Cue)i).ToString());
+                go.transform.SetParent(transform,false);
+                var a=sounds[i]=go.AddComponent<AudioSource>();
+                a.playOnAwake=false;a.spatialBlend=1;a.dopplerLevel=0;
+                a.minDistance=i==2?24:4;a.maxDistance=i==2?210:i==1?56:36;
+                a.rolloffMode=AudioRolloffMode.Linear;
+                a.volume=i==3?.045f:.085f;
+            }
+        }
+        void Awake()
+        {
+            clips=new AudioClip[4];
+            var rng=new System.Random(27);
+            for(int i=0;i<4;i++)
+            {
+                var samples=new float[new[]{22800,7300,32500,4800}[i]];
+                float low=0,mid=0;
+                for(int k=0;k<samples.Length;k++)
+                {
+                    float t=k/24000f,u=k/(float)samples.Length;
+                    float white=(float)rng.NextDouble()*2-1;
+                    mid+=.38f*(white-mid);low+=.071f*(white-low);
+                    float env=Mathf.Min(1,30*u)*(1-u)*(1-u);
+                    samples[k]=env*(i==0?(low+.17f*Mathf.Sin(t*550))*(.65f+.34f*Mathf.Cos(t*96)):
+                        i==3?.3f*Mathf.Sin(3200*t)*Mathf.Exp(-24*t):mid-low);
+                }
+                var clip=clips[i]=AudioClip.Create("Inlet "+(Cue)i,samples.Length,1,24000,false);
+                clip.SetData(samples,0);
+            }
+        }
+        void OnDestroy(){if(clips!=null)foreach(var clip in clips)if(clip)Destroy(clip);}
+        void Sound(int i,bool play,V position,bool quiet)
+        {
+            var source=sounds[i];
+            source.volume=ListenerGain*(i==3?.045f:.085f);
+            if(!quiet && play && !sounding[i])
+            {
+                source.transform.position=position.U();
+                source.PlayOneShot(clips[i]);
+                OnCue?.Invoke((Cue)i,source.transform.position);
+            }
+            sounding[i]=play;
+            if(quiet && source.isPlaying)source.Stop();
+        }
+        public void Show(in Snapshot snap,Company book,bool connected,PortView state,Ocean ocean,Camera camera,float age,bool radio)
+        {
+            Queries=0;
+            if(!scenery)
+            {
+                if(wasOn || parts[0].pivot.gameObject.activeSelf)
+                {
+                    foreach(var part in parts)if(part.parent<0)part.pivot.gameObject.SetActive(false);
+                    foreach(var source in sounds)source.Stop();
+                }
+                ActivePieces=0;wasOn=false;return;
+            }
+            float now=Time.unscaledTime;
+            bool cut=!wasOn || epoch!=snap.Epoch;
+            if(!cut && now<updateAt)return;
+            wasOn=true;epoch=snap.Epoch;
+            bool company=book!=null && state!=PortView.Waiting && connected;
+            bool underway=connected && state==PortView.Sailing;
+            float extra=Mathf.Clamp(age,0,.04f);
+            var f=new InletFrame{
+                AtSea=underway,Buyer=company && state!=PortView.Return,Return=state==PortView.Return,
+                Storm=snap.Weather==2 || snap.Sea==2 || snap.Risk.Storm,
+                Seed=company?book.Last?.Seed??0:8,Shift=connected?snap.Tick*Motor.Dt+extra:now,
+                Wind=snap.Risk.FromEast==1?-1:1,Hull=snap.Hull.Origin,Velocity=snap.Hull.Velocity,Throttle=snap.Throttle,
+                Time=underway?(snap.DayClock>0?(Harbor.DayTicks-snap.DayClock)*Motor.Dt:snap.Fishing.Hold.Clock*Motor.Dt%1260)+extra:
+                    company && book.Stage==TripStage.Settlement?(book.Last?.Ticks??0)*Motor.Dt:0,
+                Fish=snap.Fishing,Rescue=rescue};
+            for(int i=0;i<6;i++)
+            {
+                var s=snap.At(i);
+                if(s.Id!=0 && (s.Mode==Mode.Swim || s.Mode==Mode.Towed || s.Mode==Mode.Climbing))
+                    rescue[f.Rescues++]=s.World(snap.Hull);
+            }
+            if(snap.Line.State>=RingMode.Flying)rescue[f.Rescues++]=snap.Line.Point;
+            bool reviewing=false;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if(scrub && !f.Return)
+            {
+                reviewing=true;f.Seed=previewSeed;f.AtSea=true;
+                if(!connected && previewStation) f.Buyer=true;
+                f.Shift=f.Time=seconds;
+                if(force!=Crossing.None){f.Preview=force;f.Time=encounterSeconds;}
+                if(sealDive){f.Seed=8;f.Time=34+encounterSeconds;}
+            }
+#endif
+            var eye=camera.transform.position;
+            bool remote=Vector3.Distance(eye,Harbor.Berth.U())>175;
+            updateAt=now+(lowDetail?.05f:remote?.033f:0);
+            if(cut || Mathf.Abs(f.Time-lastTime)>.24f || f.Time<lastTime-.1f)
+            {
+                for(int k=0;k<next.Length;k++){next[k]=0;valid[k]=false;}
+                cut=true;
+            }
+            lastTime=f.Time;
+            motion.Sample(f);
+            int sampled=0;ActivePieces=0;
+            foreach(var part in parts)
+            {
+                if(part.parent>=0 && !parts[part.parent].shown){part.shown=false;continue;}
+                var p=motion.Pose(part.kind,part.id,part.origin.N(),f);
+                var position=p.Position.U();
+                float d=part.parent<0?Vector3.Distance(eye,position):Vector3.Distance(eye,part.pivot.position);
+                bool visible=p.Visible && d<part.range && !(lowDetail && part.fine);
+                if(visible && p.Water>=0)
+                {
+                    int k=p.Water;
+                    if((sampled&(1<<k))==0 && now>=next[k])
+                    {
+                        sampled|=1<<k;
+                        int misses=ocean.DisplayMisses;
+                        float y=ocean.DisplayHeight(p.Position);Queries++;
+                        if(ocean.DisplayMisses!=misses){FailedQueries++;valid[k]=false;}
+                        else{height[k]=y;valid[k]=true;}
+                        next[k]=now+(d>110?.14f:d>52 || lowDetail?.05f:0);
+                    }
+                    if(valid[k])
+                    {
+                        float gain=k==3?1-Inlet.Ease(.08f,.54f,p.Position.Y):1;
+                        position.y+=k==5?Mathf.Clamp(height[k]*.48f,-.31f,.31f):height[k]*gain;
+                    }
+                    else if(k!=5)visible=false;
+                }
+                var t=part.pivot;
+                if(t.gameObject.activeSelf!=visible)t.gameObject.SetActive(visible);
+                part.shown=visible;
+                if(!visible)continue;
+                ActivePieces++;
+                if(part.far)
+                {
+                    Mesh mesh=lowDetail || d>165?part.far:part.full;
+                    if(part.filter.sharedMesh!=mesh)part.filter.sharedMesh=mesh;
+                }
+                if(part.kind==InletMotion.Fixed)continue;
+                t.SetLocalPositionAndRotation(position,p.Rotation.U());
+                t.localScale=p.Scale.U();
+            }
+            bool quiet=cut || reviewing || !connected || f.Return || radio || snap.Risk.Alert || snap.Risk.Water.Alarm || f.Storm;
+            var a=motion.Surface;
+            Sound(0,f.Buyer && Mathf.Cos(f.Shift*.108f)<-.85f,new V(-16.7f,2,-96),quiet);
+            Sound(1,a[0].Breath>.55f || a[1].Breath>.55f,a[0].Breath>a[1].Breath?a[0].Point:a[1].Point,quiet);
+            Sound(2,a[2].Breath>.4f,a[2].Point,quiet);
+            Sound(3,f.Shift%34<.36f,Inlet.Slip+V.UnitY*5,quiet);
+        }
+    }
+}

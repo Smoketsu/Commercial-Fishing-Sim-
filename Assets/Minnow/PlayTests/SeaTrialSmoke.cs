@@ -59,12 +59,52 @@ namespace Minnow
             Draw();
             Assert.That(fish.hands.gameObject.activeSelf,Is.True);
             Assert.That(Vector3.Distance(fish.right.position,gear.fish.position),Is.LessThan(.15f));
+            sample.Fishing.A=new Rod{Phase=RodPhase.Thrown,Fish=20,Point=new System.Numerics.Vector3(6,3,-5)};
+            sample.A.Hands=HandPose.Ready;
+            sample.A.Gloves=1;
+            Draw();
+            Assert.That(fish.openPalms[0].gameObject.activeSelf && fish.cuffs[1].gameObject.activeSelf,Is.True);
+            Assert.That(fish.right.gameObject.activeSelf,Is.False);
+            centre=gear.fish.TransformPoint(Vector3.back*.19f);
+            Assert.That(Vector3.Distance(centre,sample.Fishing.A.Point.U()),Is.LessThan(.001f));
+            sample.A.Hands=HandPose.Idle;
+            sample.A.Gloves=0;
             sample.Fishing.A=default;
             sample.Fishing.Hold.Count=1;
             sample.Ice=1;
             Draw();
             Assert.That(fish.crate.gameObject.activeSelf && fish.batch[0].gameObject.activeSelf,Is.True);
             Assert.That(fish.hands.gameObject.activeSelf || gear.fish.gameObject.activeSelf,Is.False);
+            for(byte count=1;count<=4;count++)
+            {
+                sample.Fishing.Hold.Count=count;
+                Draw();
+                for(int i=0;i<4;i++) Assert.That(fish.batch[i].gameObject.activeSelf,Is.EqualTo(i<count));
+            }
+            sample.Fishing.Hold.Stage=Pack.Iced;
+            Draw();
+            Assert.That(fish.ice.gameObject.activeSelf,Is.True);
+            sample.Fishing.Hold.Stage=Pack.Closed;
+            sample.Fishing.Hold.Carrier=sample.A.Id;
+            Draw();
+            Assert.That(fish.contents.gameObject.activeSelf && !fish.batch[0].gameObject.activeSelf,Is.True);
+            sample.Fishing.Hold.Carrier=0;
+            Draw();
+            Assert.That(Vector3.Distance(fish.crate.position,v.hull.TransformPoint(IceStation.Tray.U())),Is.LessThan(.001f));
+            sample.Fishing.Hold.Count=0;
+            sample.Fishing.Hold.Slots=6;
+            Draw();
+            for(int i=0;i<6;i++)
+            {
+                Assert.That(fish.lids[i].gameObject.activeSelf,Is.True);
+                Assert.That(Vector3.Distance(fish.lids[i].position,v.hull.TransformPoint(Deck.Pad(i).U())),Is.LessThan(.001f));
+            }
+            var properties=new MaterialPropertyBlock();
+            v.panel.GetPropertyBlock(properties);
+            var screen=properties.GetTexture(Shader.PropertyToID("_BaseColorMap"));
+            Assert.That(screen,Is.Not.Null);
+            Assert.That(screen.width,Is.EqualTo(HelmFace.Width));
+            Assert.That(properties.GetTexture(Shader.PropertyToID("_EmissiveColorMap")),Is.SameAs(screen));
             fish.Hide();
             fish.Draw(trial.Latest,trial.Latest.A,v,trial.ocean,trial.eyes,false);
             Assert.That(gear.fish.gameObject.activeSelf || gear.trace.gameObject.activeSelf,Is.False);
@@ -135,8 +175,11 @@ namespace Minnow
             Assert.That(v.fish.left.parent,Is.EqualTo(v.fish.hands));
             Assert.That(v.fish.right.parent,Is.EqualTo(v.fish.hands));
             Assert.That(v.fish.GetComponentsInChildren<Collider>(true),Is.Empty);
+            Assert.That(v.lettering,Is.Not.Null);
+            Assert.That(v.panel,Is.Not.Null);
+            Assert.That(v.panel.sharedMaterial.HasProperty("_EmissiveColorMap"),Is.True);
             foreach(var fitting in new[]{v.tote,v.ring,v.hatch,v.iceLid,v.wheel,v.lever,
-                v.speedNeedle,v.rudderNeedle,v.engineNeedle})
+                v.panel.transform})
             {
                 Assert.That(fitting,Is.Not.Null,"Regenerate Sea Trial for 0.5.");
                 Mesh mesh=fitting.GetComponent<MeshFilter>().sharedMesh;
@@ -185,7 +228,7 @@ namespace Minnow
             Assert.That(v.hull.GetComponentsInChildren<Collider>(true),Is.Empty,
                 "The presentation hull must not push crew or affect buoyancy.");
             Assert.That(trial.vessel.GetComponents<BoxCollider>().Length,Is.EqualTo(1+Deck.Blocks.Length));
-            Assert.That((int)trial.net.NetworkConfig.ProtocolVersion,Is.EqualTo(15));
+            Assert.That((int)trial.net.NetworkConfig.ProtocolVersion,Is.EqualTo(16));
             trial.HostTrial();
             yield return new WaitForSecondsRealtime(4);
             Assert.That(trial.net.IsHost,Is.True);
@@ -229,6 +272,13 @@ namespace Minnow
             trial.Use(1,ActionKey.Overboard);
             yield return new WaitForSecondsRealtime(2);
             Assert.That(trial.Latest.A.Mode,Is.EqualTo(Mode.Swim));
+            var hands=trial.transform.Find("Local movement sleeves");
+            Assert.That(hands,Is.Not.Null);
+            Assert.That(hands.GetComponent<MeshRenderer>().enabled,Is.True,"Swimmer has no visible sleeves");
+            var oilskins=hands.GetComponent<MeshFilter>().sharedMesh;
+            Assert.That(oilskins.vertexCount,Is.GreaterThan(0));
+            Assert.That(oilskins.subMeshCount,Is.EqualTo(5));
+            Assert.That(v.fish.hands.gameObject.activeSelf,Is.False,"Fishing and swimming hands overlap");
             Assert.That(trial.WaterEntries,Is.EqualTo(priorEntries+1),"Exactly one water entry");
             trial.Accept(trial.Latest);
             Assert.That(trial.WaterEntries,Is.EqualTo(priorEntries+1),"Duplicate snapshot");
@@ -244,6 +294,7 @@ namespace Minnow
             Assert.That(trial.Latest.A.Id,Is.EqualTo(1UL));
             Assert.That(trial.Latest.Pilot,Is.Zero);
             Assert.That(trial.WaterEntries,Is.Zero,"New session retains no water events");
+            Assert.That(hands.GetComponent<MeshFilter>().sharedMesh,Is.EqualTo(oilskins),"Restart recreated the rig");
 
             // Exercise the host water queries after the preset transition settles.
             float previousSun=trial.ocean.sun.intensity;

@@ -14,6 +14,7 @@ namespace Minnow
         void LoadComfort()
         {
             focusFish=PlayerPrefs.GetInt("minnow.fishFocus",1)!=0;
+            compact=PlayerPrefs.GetInt("minnow.compact")==1;
             sensitivity=PlayerPrefs.GetFloat("minnow.look",.12f);
             fov=PlayerPrefs.GetFloat("minnow.fov",78);
             roll=PlayerPrefs.GetFloat("minnow.roll",.12f);
@@ -27,6 +28,8 @@ namespace Minnow
             fps=Mathf.Lerp(fps,1/Mathf.Max(.001f,Time.unscaledDeltaTime),.075f);
             var k=Keyboard.current;var mouse=Mouse.current;
             if (k==null || local==null || !local.IsSpawned) return;
+            if(ScreenState!=PortView.Sailing || menu || latest.RecoveryClock.Active || !Application.isFocused)
+                CancelPass();
             if(ScreenState!=PortView.Sailing || menu) wheel=false;
             if(latest.RecoveryClock.Active)
             {
@@ -42,7 +45,7 @@ namespace Minnow
                 saleHeld=0;
                 menu=!menu;
                 captionEnd=0;
-                if (menu) {wheel=false;EndGrip();Unlock();}
+                if (menu) {wheel=false;EndGrip();CancelPass();Unlock();}
                 else
                 {
                     PlayerPrefs.SetFloat("minnow.look",sensitivity);
@@ -52,6 +55,7 @@ namespace Minnow
                     PlayerPrefs.SetFloat("minnow.screenWater",screenWater);
                     PlayerPrefs.SetFloat("minnow.contacts",contactVolume);
                     PlayerPrefs.SetInt("minnow.quietCabin",quietCabin ? 1:0);
+                    PlayerPrefs.SetInt("minnow.compact",compact ? 1:0);
                     SaveDeckOptions();PlayerPrefs.Save();Lock();
                 }
                 return;
@@ -60,7 +64,7 @@ namespace Minnow
             if (menu) return;
             var self=latest.Get(Me);
             if (self.Id==0) return;
-            if(OrderInput(mouse,self)) {saleHeld=0;return;}
+            if(OrderInput(mouse,self)) {CancelPass();saleHeld=0;return;}
             if (mouse!=null)
             {
                 Vector2 delta=mouse.delta.ReadValue()*sensitivity;
@@ -74,12 +78,13 @@ namespace Minnow
             {
                 if(k.mKey.wasPressedThisFrame && (board.Tied || Harbor.Safe(latest.Hull,DockSkill)))
                 {
-                    saleHeld=0;
+                    saleHeld=0;CancelPass();
                     Request(board.Tied ? PortAction.CastOff:PortAction.Tie);
                     return;
                 }
                 if(board.Tied && Harbor.Safe(latest.Hull,DockSkill) && k.hKey.isPressed)
                 {
+                    CancelPass();
                     // Require a fresh press after tying up. Release or a menu cancels the hold.
                     if(k.hKey.wasPressedThisFrame) saleHeld=.001f;
                     if(saleHeld>0) saleHeld+=Mathf.Min(.1f,Time.unscaledDeltaTime);
@@ -93,6 +98,7 @@ namespace Minnow
             }
             if(saleHeld>0 && board!=null && board.Tied && !k.hKey.isPressed)cancelledUntil=Time.unscaledTime+1;
             saleHeld=0;
+            PassInput(self,k,mouse);
             if(self.Mode==Mode.Ghost) EndGrip();
             else if(!FishInput(self,k,mouse)) CrewInput(self,k,mouse);
             ReelSound();
@@ -125,7 +131,7 @@ namespace Minnow
                 if (Mouse.current!=null && Mouse.current.rightButton.isPressed) cmd.Keys|=Buttons.Ease;
                 if (jump) cmd.Keys|=Buttons.Jump;
                 if (activeGesture!=0 && k.eKey.isPressed) cmd.Keys|=Buttons.Grip;
-                if (activeGesture==0 && latest.Box.Owner!=Me && Mouse.current!=null && Mouse.current.leftButton.isPressed) cmd.Keys|=Buttons.Reel;
+                if (!raised && windRail<0 && activeGesture==0 && latest.Box.Owner!=Me && Mouse.current!=null && Mouse.current.leftButton.isPressed) cmd.Keys|=Buttons.Reel;
             }
             jump=false;
             return cmd;
@@ -219,6 +225,8 @@ namespace Minnow
             if(!menu)
             {
                 float scale=DeckDisplay.Scale(Screen.width,Screen.height,hudScale);
+                // Keep the full-size gauge below the flood diagnostics on short screens.
+                if(stats && ShowingHelm)scale=Mathf.Min(scale,Screen.height/720f);
                 GUI.matrix=Matrix4x4.Scale(Vector3.one*scale);
                 width=Screen.width/scale;height=Screen.height/scale;
             }
@@ -254,8 +262,9 @@ namespace Minnow
             }
             trialScroll=GUILayout.BeginScrollView(trialScroll);
             GUILayout.Label(latest.Pranks==0?"Rescues only":"Crew pranks on");
-            GUILayout.Label("Tab  Trip summary     F3  Diagnostics\nWASD  Move     E  Use     Q  Brace     G  Drop\nR  Rod / fish / pack     LMB  Cast / strike / wind\nRMB  Ease     X  Cut     B  Bait / clear intake\nE  Take / leave helm     C  Camera     N  Monitor\nMMB  Ping / hold for orders     V  Radio\nP  Pump     T  Patch     Q + T  Seal seam\nM  Tie / cast off     Hold H  Sell and end day");
+            GUILayout.Label("Tab  Trip summary     F3  Diagnostics\nWASD  Move     E  Use     Q  Brace     G  Drop\nR  Rod / fish / pack     LMB  Cast / strike / wind\nRMB  Ease     X  Cut     B  Bait / clear intake\nE  Take / leave helm     C  Camera     N  Monitor\nLMB  Toss / hold to catch     E  Gloves\nMMB  Ping / hold for orders     V  Radio\nP  Pump     T  Patch     Q + T  Seal seam\nM  Tie / cast off     Hold H  Sell and end day");
 
+            compact=GUILayout.Toggle(compact,"Compact helm instruments");
             fov=Slider("Field of view",fov,55,105);
             FishingFocusOption();
             sensitivity=Slider("Mouse sensitivity",sensitivity,.025f,.45f);

@@ -118,10 +118,10 @@ namespace Minnow
             if(string.IsNullOrWhiteSpace(text) || wheel)return;
             string key=null;
             int at=text.IndexOf("  ",System.StringComparison.Ordinal);
-            if(at>0 && at<=9)
+            if(at>0 && at<=11)
             {
                 string token=text.Substring(0,at);
-                if(token.Length==1 || token=="LMB" || token=="RMB" || token.StartsWith("Hold ") || token=="Space" || token=="Release E")
+                if(token.Length==1 || token=="LMB" || token=="RMB" || token.StartsWith("Hold ") || token=="Space" || token=="Release E" || token=="Release LMB")
                 {
                     key=token;text=text.Substring(at).TrimStart();
                 }

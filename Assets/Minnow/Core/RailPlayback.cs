@@ -25,6 +25,11 @@ namespace Minnow
         V impact;
         float strength,impactTime,verticalSpeed,heading,pull;
         public float Depth { get; private set; }
+        // Boost reflected light on submerged scales. Preserve the dark back,
+        // the surface occlusion and the normal palette when lifted aboard.
+        public float ScaleLight=>previous.Phase==RodPhase.Fighting ?
+            1+RodMotion.Ramp(Depth/.15f)*(1-RodMotion.Ramp((Depth-.72f)/.95f))*
+            (2.1f+.8f*MathF.Abs(MathF.Sin(Age*5.6f))):1;
         public float Wake=>previous.Phase==RodPhase.Fighting ?
             1-RodMotion.Ramp((MathF.Abs(Depth)-.03f)/.31f):0;
         public RodMotion Sample(Rod rod,int rail,int clock,float delta,bool local,bool reel,float pitch=0)
@@ -70,9 +75,23 @@ namespace Minnow
                 verticalSpeed=(rod.Depth-previous.Depth)/((clock-lastClock)*Motor.Dt);
             float diff=(rod.Heading-heading+540)%360-180;
             heading=changed ? rod.Heading:(heading+diff*mix+360)%360;
-            var swim=Q.CreateFromYawPitchRoll(heading*.0174533f,
-                Math.Clamp(verticalSpeed*.22f,-.6f,.6f),
-                Math.Clamp(-diff*.006f,-.55f,.55f));
+            float sweep=0;
+            float pitchDown=Math.Clamp(verticalSpeed*.22f,-.6f,.6f);
+            float bank=Math.Clamp(-diff*.006f,-.55f,.55f);
+            if(rod.Phase==RodPhase.Fighting)
+            {
+                // A hooked mackerel rolls onto its flank as it changes tack.
+                // Anchor the mouth to the line. In the top few centimetres the
+                // tail can kick clear while the head is still underwater.
+                float shallow=1-RodMotion.Ramp((Depth-.06f)/.30f);
+                float flash=.5f+.5f*MathF.Sin(7.2f*Age+rail);
+                float turn=MathF.Tanh(pull*4);
+                bank+=turn*(.42f+.47f*flash)+shallow*.68f*MathF.Sin(Age*8.4f+rail);
+                bank=Math.Clamp(bank,-1.42f,1.42f);
+                sweep=shallow*.96f*MathF.Sin(5.9f*Age+rail+.85f);
+                pitchDown+=shallow*(.26f+.39f*flash);
+            }
+            var swim=Q.CreateFromYawPitchRoll(heading*.0174533f+sweep,pitchDown,bank);
             Swim=changed ? swim:Q.Slerp(Swim,swim,mix);
 
             bool entry=rod.Phase==RodPhase.Fighting && !changed &&

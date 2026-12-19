@@ -6,19 +6,23 @@ namespace Minnow
     public static partial class Scenarios
     {
         public static readonly Action[] All={Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteThrow,
+            PlantedBoots,LadderSightline,ImmersionRig,SprayBudget,SwimRecovery,RailTransfer,SplashDirection,
             GripLifetime,SafeCarry,ThrowAndRecover,ShoveAndCatch,GripCleanup,CrewPermissions,
             SixRails,TwoCrewCircuit,AccessRules,ForepeakRecovery,
+            ChestEdges,SharedGloves,GloveWindow,GripRelay,GripRecovery,GripProtection,PassSafety,ReservedThrows,HardMiss,WorkingHands,RelayFromHook,PassSettlement,
             TransferLiveFish,RecoverFishingGear,BiteAndBreak,SixRodsOneTub,IceAndStow,FirstFishCircuit,BoatPull,
             TackleKinematics,CastTimeline,PassInMotion,
             DiveAndBreach,SlackAndTransfer,SidePressure,BowLength,ContactEffects,FightOnSwell,
             BiteEdge,PumpBudget,PauseAndRegrip,LooseHookRecovery,GuidedSix,
-            FocusAndRelease,RodInFrame,DialSweep,
+            FocusAndRelease,RodInFrame,DialSweep,FishRoll,
             QuietApproach,BaitPlans,FalseTap,SchoolPressure,FeedingCues,LooseCatch,PendingBatch,EscapeGate,
             ReceiptMath,BellSafety,ReplayRelief,BuyerTrip,TowAndDeadline,CaptainRelief,FrozenWrite,
             FloodRates,SquallResponse,PatchRace,ExposureRescue,LooseLoad,GhostWatch,WreckLedger,ReturnRules,TowGeometry,JobRules,LockerTransactions,ReportOrdering,StationJobs,VoiceRoutes,ChartOrders,OperatorBonuses,
             InputAfterOutage,SharedStationTime,VacatedChart,OffManifestRelief,WalkingCredit,DeckContact,TurningLaunch,WetContacts,CameraComfort,
 
             LaunchControl,PropWash,WakeContinuity,WetShoulder,
+            MarineSpeed,MarineDrive,MarineAlarm,HelmRelief,BusyDeck,
+            LandmarkRoute,WetBoundary,PassageClock,NoFalseMark,SceneryParity,
             HudBounds,ServicePriority,BuyerApproach,CargoForecast,SwimmerArrows,TakeAudience,VoiceEnvelope,DeckLifecycle};
         sealed class Sea : ISea { public float Height(V p) => 0; }
         static readonly ISea sea=new Sea();
@@ -172,7 +176,7 @@ namespace Minnow
         static readonly Frame Level=new Frame(new V(0,.8f,0),Quaternion.Identity,V.Zero,V.Zero,V.Zero);
         static void AtBox(Watch w,int i)
         {
-            w.Crew[i].Board(new V(1.46f,0,-.26f));
+            w.Crew[i].Board(new V(Tote.Home.X,0,Tote.Home.Z+.9f));
             w.Crew[i].Yaw=180;
         }
         static void ToteAuthority()

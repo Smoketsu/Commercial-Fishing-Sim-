@@ -5,7 +5,9 @@ namespace Minnow
     {
         public FishView fish;
         public Transform hull,load,ring,wheel,line,tote;
-        public Transform lever,hatch,iceLid,speedNeedle,rudderNeedle,engineNeedle;
+        public Transform lever,hatch,iceLid;
+        public MeshRenderer panel;
+        public TextAsset lettering;
         public Transform[] sailors,warps,seams,crest;
         public Transform bilgeLevel;
         public void Mooring(bool tied)
@@ -29,20 +31,17 @@ namespace Minnow
         void Fittings(Snapshot state,bool reset)
         {
             opening=reset ? 0 : Mathf.MoveTowards(opening,state.Hatch,Time.deltaTime*1.8f);
-            lid=reset ? 0 : Mathf.MoveTowards(lid,state.Ice,Time.deltaTime*2.2f);
+            lid=reset ? 0 : state.Fishing.Lid/(float)IceAccess.Travel;
             // Recess, then slide beneath the forward deck. The grate remains walkable.
             hatch.localPosition=Deck.Hatch.U()+Vector3.down*(.063f*Mathf.Clamp01(opening*6))
                 +Vector3.forward*(1.06f*Mathf.Clamp01((opening-.17f)/.83f));
-            iceLid.localRotation=Quaternion.Euler(0,0,lid*87);
+            iceLid.localRotation=Quaternion.Euler(0,0,lid*IceStation.OpenAngle);
             lever.localRotation=Quaternion.Euler(42*state.Throttle,0,0);
             wheel.localRotation=Quaternion.Euler(0,0,-state.Rudder*125);
-            float speed=reset ? 0 : Mathf.Abs(Vector3.Dot(state.Hull.Velocity.U(),hull.forward))*1.94384f;
-            speedNeedle.localRotation=Quaternion.Euler(0,0,126-252*Mathf.Clamp01(speed/20));
-            rudderNeedle.localRotation=Quaternion.Euler(0,0,-state.Rudder*126);
-            engineNeedle.localRotation=Quaternion.Euler(0,0,126-252*Mathf.Abs(state.Throttle));
         }
         public Light workLight;
         readonly Transform[] shoulders=new Transform[12];
+        readonly Transform[] gripCuffs=new Transform[12];
         readonly float[] reach=new float[6];
 
         void Awake()
@@ -51,6 +50,7 @@ namespace Minnow
             {
                 shoulders[2*i]=sailors[i].Find("Left shoulder");
                 shoulders[2*i+1]=sailors[i].Find("Right shoulder");
+                for(int j=2*i;j<2*i+2;j++) if(shoulders[j]) gripCuffs[j]=shoulders[j].Find("Handling cuff");
             }
         }
 
@@ -111,6 +111,7 @@ namespace Minnow
             for(int side=0;side<2;side++)
             {
                 var shoulder=shoulders[2*i+side];
+                if(gripCuffs[2*i+side]) gripCuffs[2*i+side].gameObject.SetActive(s.Gloves!=0);
                 if (shoulder)
                 {
                     shoulder.localScale=Vector3.one;

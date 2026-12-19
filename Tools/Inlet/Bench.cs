@@ -1,0 +1,121 @@
+using System;
+using System.Diagnostics;
+using System.Linq;
+using System.Numerics;
+using Minnow;
+using Minnow.Editor;
+
+static class Bench
+{
+    public static void Run(InletArt art)
+    {
+        var far=new InletArt(true);
+        int colors=art.Parts.Concat(far.Parts).SelectMany(p=>p.Paint).Distinct().Count();
+        if(colors>4096)throw new Exception("Palette capacity");
+        for(int i=0;i<far.Parts.Count;i++)if(far.Parts[i].Name!=art.Parts[i].Name)throw new Exception("LOD mismatch");
+        int saved=art.Parts.Zip(far.Parts,(a,b)=>Math.Max(0,a.Paint.Count-b.Paint.Count)).Sum();
+        Console.WriteLine($"{colors} palette entries. Far meshes remove {saved} triangles before culling.");
+        int pods=0,whales=0,seal=0,cove=0,quiet=0,empty=0;
+        var m=new InletMotionSet();
+        for(int seed=0;seed<256;seed++)
+        {
+            var f=new InletFrame{Seed=seed,AtSea=true,Hull=new Vector3(0,0,-4)};
+            int last=-1,silence=0;
+            int storm=Danger.Start(seed).Until/50;
+            bool head=false,shelf=false;
+            for(int k=0;k<12600;k++)
+            {
+                f.Time=f.Shift=k*.1f;
+                f.Storm=f.Time>=storm && f.Time<storm+45;
+                f.Fish.Hold.Clock=k*5;
+                if(k>=900)f.Fish.Hold.FirstLanding=4500;
+                m.Sample(f);
+                bool visible=false;
+                for(int i=0;i<3;i++)
+                {
+                    var a=m.Surface[i];
+                    if(!a.Active || a.Contact<=.05f)continue;
+                    if(!InletShore.Open(a.Point,true,1) || f.Clearance(a.Point)<=0)
+                        throw new Exception($"Unsafe {seed} {f.Time} {i} {a.Point}");
+                    visible=true;
+                }
+                if(visible && m.Pass.Slot!=last)
+                {
+                    if(m.Pass.Kind==Crossing.Whale)whales++;else pods++;
+                    last=m.Pass.Slot;
+                }
+                if(visible)silence=0;else quiet=Math.Max(quiet,++silence);
+                if(!head && m.Surface[4].Contact>.15f)seal++;
+                head=m.Surface[4].Contact>.15f;
+                bool up=m.Surface[3].Point.Y>-.21f && m.Surface[3].Point.X<55;
+                if(up && !shelf)cove++;
+                shelf=up;
+            }
+            if(last<0)empty++;
+        }
+        Console.WriteLine($"256 days | {pods} pods | {whales} whales | {seal} near seal surfaces | {cove} shelf surfaces | {empty} quiet days | longest cetacean gap {quiet*.1:F1}s");
+        foreach(int crew in new[]{2,6})
+        {
+            int drops=0,reads=0,joins=0;float maxError=0,phase=0;
+            var rng=new Random(279);
+            for(int id=1;id<crew;id++)
+            {
+                var guest=new InletMotionSet();
+                int seen=-1;
+                for(int k=0;k<1800;k++)
+                {
+                    // 25 Hz publication, one-way 50 ms plus jitter, observations at 50 Hz.
+                    // Skip ten seconds and reconstruct from first returning snapshot.
+                    if(k>=250 && k<750){seen=-1;continue;}
+                    if(k%2==0)
+                    {
+                        if(rng.NextDouble()<.02)drops++;
+                        else{if(seen<0 && k>=750)joins++;seen=k;}
+                    }
+                    if(seen<0)continue;
+                    float age=.05f+(float)rng.NextDouble()*.024f-.012f+(k-seen)*.02f;
+                    var f=new InletFrame{AtSea=true,Seed=8,Time=54+seen*.02f};
+                    guest.Sample(f);m.Sample(f);
+                    if(m.Surface[0].Point!=guest.Surface[0].Point)throw new Exception("Different shared pose");
+                    f.Time+=age;m.Sample(f);
+                    if(m.Surface[0].Active && guest.Surface[0].Active)
+                    {
+                        maxError=Math.Max(maxError,Inlet.Range(m.Surface[0].Point,guest.Surface[0].Point));
+                        phase=Math.Max(phase,age);
+                    }
+                    reads++;
+                }
+            }
+            Console.WriteLine($"{crew} crew | {reads} matching observations | {drops} drops | {joins} rejoins | max lag {phase*1000:F1} ms, {maxError:F3} m XZ");
+        }
+        foreach(bool dock in new[]{true,false})
+        {
+            var f=new InletFrame{AtSea=true,Buyer=true,Seed=8,Hull=dock?Harbor.Berth:Vector3.Zero};
+            long[] ticks=new long[12000];long alloc=0;
+            int peak=0,peakWater=0;
+            bool[] active=new bool[art.Parts.Count];
+            for(int j=-4000;j<ticks.Length;j++)
+            {
+                f.Time=f.Shift=(dock?0:54)+(j+4000)%2100/60f;
+                long before=GC.GetAllocatedBytesForCurrentThread(),start=Stopwatch.GetTimestamp();
+                m.Sample(f);
+                int shown=0,water=0;
+                for(int i=0;i<active.Length;i++)
+                {
+                    var part=art.Parts[i];
+                    var p=m.Pose(part.Motion,part.Id,part.Origin,f);
+                    active[i]=p.Visible && (part.Parent<0?Vector3.Distance(p.Position,f.Hull)<part.Range:active[part.Parent]);
+                    if(!active[i])continue;
+                    if(p.Water>=0)water|=1<<p.Water;
+                    shown++;
+                }
+                if(j<0)continue;
+                ticks[j]=Stopwatch.GetTimestamp()-start;
+                alloc+=GC.GetAllocatedBytesForCurrentThread()-before;
+                peak=Math.Max(peak,shown);peakWater=Math.Max(peakWater,BitOperations.PopCount((uint)water));
+            }
+            Array.Sort(ticks);
+            Console.WriteLine($"{(dock?"Quay":"Grounds")} 12k evaluations | median {ticks[6000]*1e6/Stopwatch.Frequency:F2} us, p95 {ticks[11400]*1e6/Stopwatch.Frequency:F2} us | {alloc} B | {peak} pieces | {peakWater} sample groups");
+        }
+    }
+}

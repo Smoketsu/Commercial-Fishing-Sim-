@@ -26,10 +26,13 @@ namespace Minnow
                 layout.Reserve(new Box(w/2-210,h-264,420,250));
                 float offset=Mathf.Min(w*.225f,h*.34f);
                 for(int d=-1;d<=1;d+=2) layout.Reserve(new Box(w/2+d*offset-30,h*.4f-39,60,78));
-                // Also keep the requested enlarged right-side meter clear for the fishing update.
-                layout.Reserve(new Box(w*.7f-110,h-286,220,278));
+                layout.Reserve(DeckDisplay.Meter(w,h));
             }
-            if(pilot && !menu)layout.Reserve(new Box(16,h-224,Mathf.Min(478,w*.39f),210));
+            if(pilot && !menu)
+            {
+                float size=GaugeWidth(w),high=size*HelmFace.Height/HelmFace.Width;
+                layout.Reserve(new Box(16,h-18-high,size,high));
+            }
 
             if(stats && !menu)layout.Reserve(new Box(16,250,430,312));
             bool summary=!menu && Keyboard.current!=null && Keyboard.current.tabKey.isPressed;
@@ -83,11 +86,7 @@ namespace Minnow
                     ActionHint(hint,progress);
                     if(!rescue && !sealing && free && dock==null)WorkHud(self,w,h);
                 }
-                if(pilot)
-                {
-                    // Compact fallback for integrated main. 0.9.5 replaces just this call with DrawGauges.
-                    PilotFallback(w,h);
-                }
+                if(ShowingHelm)DrawGauges(w,h);
                 // Fixed readouts and the live action claim their space before projected labels.
                 DangerPins(self,swimmers);
                 if(showBuyer)PinWorld(Harbor.Berth.U()+Vector3.up*5,$"Below {Harbor.DockLimit(DockSkill):F1} kn",honey);
@@ -101,17 +100,6 @@ namespace Minnow
                         (latest.Pranks==0?"Rescues only":"Crew pranks on")+"   ·   F1  Controls",seaGlass,Icon.Check,17);
                 if(!wheel)CrewNames();
             }
-        }
-        void PilotFallback(float w,float h)
-        {
-            var f=latest.Hull;
-            float dir=Mathf.Repeat(Mathf.Round(f.Heading),360);
-            var p=latest.Panel;
-            string speed=Harbor.Inside(f)?DeckDisplay.SpeedText(f,DockSkill):$"{Harbor.Speed(f):F1} kn";
-            string throttle=latest.Throttle<-.01f?"ASTERN":latest.Throttle>.01f?"AHEAD":"IDLE";
-            Panel(new Box(16,h-105,380,47),$"{speed}    {dir:000}°     {throttle} {Mathf.Abs(latest.Throttle):P0}",seaGlass,Icon.None,0,20);
-            string rudder=latest.Rudder<-.02f?"Port":latest.Rudder>.02f?"Starboard":"Midships";
-            Panel(new Box(16,h-58,380,40),$"{rudder} {Mathf.Abs(latest.Rudder):P0}    Heat {p.Heat}%    C View    E Leave",p.Red!=0?signalRed:honey,Icon.None,0,17);
         }
         void CrewNames()
         {
@@ -155,7 +143,14 @@ namespace Minnow
                 if(board.Lines==0)y=154;
                 int bearing=(Mathf.RoundToInt(Mathf.Atan2(to.X,to.Z)*Mathf.Rad2Deg)+360)%360;
                 string limit=$"Below {Harbor.DockLimit(DockSkill):F1} kn";
-                string route=inside?(Harbor.Safe(f,DockSkill)?"Inside berth":$"Slow · {limit}"):$"Buyer    {to.Length():F0} m    {bearing:000}°";
+                string route=$"Buyer    {to.Length():F0} m    {bearing:000}°";
+                if(inside)
+                {
+                    bool safe=Harbor.Safe(f,DockSkill);
+                    bool near=Mathf.Abs(Harbor.Speed(f)-Harbor.DockLimit(DockSkill))<.05f;
+                    route=safe?"Inside berth":"Slow · "+limit;
+                    if(near)route=safe?"Inside · "+DeckDisplay.SpeedText(f,DockSkill):"Too fast · "+limit;
+                }
                 Tile(16,y,274,35,route,accent,Icon.None,19);
                 if(!inside)
                 {

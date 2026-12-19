@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using System.Text.Json;
 using Minnow.Editor;
+using Minnow;
 
 // Validate the exact triangle streams consumed by Unity. Optionally export for Blender.
 var boat=new Loft();
@@ -40,13 +41,17 @@ foreach(var part in boat.Parts)
 Console.WriteLine($"{total} triangles / {boat.Parts.Count} meshes / {batches} submeshes");
 // A triangle must fit entirely in one reserved box. Testing vertices in
 // isolation would miss a long bar spanning both sides of the doorway.
-foreach(string name in new[]{"Bridge keepsakes","Deck stowage"})
+var stowage=new[]{"Deck stowage","Port glove","Starboard glove","Outer cuff peg","Inner cuff peg","Spare shackles","Whipped spare line"};
+foreach(string name in stowage.Append("Bridge keepsakes"))
 {
     var group=boat.Parts[name];
-    var labels=group.Faces[Finishes.Print];
-    if(labels.Count==0 || group.PrintUV.Count!=labels.Count ||
-        group.PrintUV.Any(t=>t.X<=0 || t.X>=1 || t.Y<=0 || t.Y>=1))
-        throw new Exception($"Invalid crew artwork in {name}");
+    if(name=="Bridge keepsakes" || name=="Deck stowage")
+    {
+        var labels=group.Faces[Finishes.Print];
+        if(labels.Count==0 || group.PrintUV.Count!=labels.Count ||
+            group.PrintUV.Any(t=>t.X<=0 || t.X>=1 || t.Y<=0 || t.Y>=1))
+            throw new Exception($"Invalid crew artwork in {name}");
+    }
     foreach(var points in group.Faces.Values)
     {
         for(int k=0;k<points.Count;k+=3)
@@ -74,10 +79,66 @@ static Vector3[] AtRest(Loft.Group group) =>
 float chartEdge=AtRest(boat.Parts["Bridge keepsakes"]).Max(v=>v.X);
 float wheelGap=wheel.Pivot.X-radius-chartEdge;
 float leverGap=AtRest(boat.Parts["Throttle"]).Min(v=>v.X)-chartEdge;
-float lidGap=AtRest(boat.Parts["Deck stowage"]).Min(v=>v.Z)-AtRest(boat.Parts["Ice lid"]).Max(v=>v.Z);
+float lidGap=stowage.SelectMany(k=>AtRest(boat.Parts[k])).Min(v=>v.Z)-AtRest(boat.Parts["Ice lid"]).Max(v=>v.Z);
 if(MathF.Min(wheelGap,MathF.Min(leverGap,lidGap))<=0)
     throw new Exception("New fittings enter a moving part's sweep envelope");
 Console.WriteLine($"PASS  Sweep clearance in metres: wheel {wheelGap:F3}, lever {leverGap:F3}, lid {lidGap:F3}");
+
+// Project the top of each vertex's entire circular travel onto the glass.
+// A full rotation is conservative even at maximum rudder. Measure the bottom
+// of the status tiles (row 372) from the fixed pilot position.
+var monitor=boat.Parts["Helm glass"];
+float bottom=AtRest(monitor).Min(v=>v.Y);
+float lowerEdge=bottom+(monitor.Pivot.Y-bottom)*2*(HelmFace.Height-372)/HelmFace.Height;
+for(int preset=0;preset<3;preset++)
+{
+    var eye=Deck.Pilot+Vector3.UnitY*Deck.Eye(preset);
+    float highest=wheel.Faces.Values.SelectMany(v=>v).Max(v=>
+        eye.Y+(wheel.Pivot.Y+new Vector2(v.X,v.Y).Length()-eye.Y)
+        *(monitor.Pivot.Z-eye.Z)/(wheel.Pivot.Z+v.Z-eye.Z));
+    if(highest>=lowerEdge) throw new Exception($"Wheel masks status strip at {eye.Y:F2} m");
+    Console.WriteLine($"PASS  Wheel clears status strip by {(lowerEdge-highest)*1000:F1} mm at {eye.Y:F2} m");
+}
+
+// At all angles the outboard edge must stay inboard of the gunwale.
+var kit=Loft.Tackle();
+var lid=boat.Parts["Ice lid"];
+if(lid.Pivot!=IceStation.Hinge) throw new Exception("Lid pivot drift");
+var tray=AtRest(kit.Parts["Tray"]);
+if(MathF.Abs(tray.Min(v=>v.Y)+IceStation.Tray.Y-IceStation.Seat)>.0001f)
+    throw new Exception("Unsupported tray");
+var load=tray.Concat(AtRest(kit.Parts["TrayCap"])).Concat(AtRest(kit.Parts["Flakes"])).ToList();
+var specimen=new[]{"Mackerel","Peduncle","Fork"}.SelectMany(k=>AtRest(kit.Parts[k])).ToArray();
+float last=float.MinValue;
+for(int k=0;k<4;k++)
+{
+    var fish=specimen.Select(p=>IceStation.Fish(k)+new Vector3(p.Y,-p.X,p.Z)).ToArray();
+    if(fish.Min(p=>p.X)<=last || fish.Min(p=>p.Y)<-.0416f || fish.Max(p=>MathF.Abs(p.X))>=.26f ||
+       fish.Max(p=>MathF.Abs(p.Z))>=.32f) throw new Exception($"Fish {k} clips neighbour or tray");
+    last=fish.Max(p=>p.X);
+    load.AddRange(fish);
+}
+if(load.Any(v=>MathF.Abs(v.X)>=IceStation.Width/2 || MathF.Abs(v.Z)>=IceStation.Length/2))
+    throw new Exception("Load exceeds opening");
+float top=IceStation.Tray.Y+load.Max(v=>v.Y);
+float clearance=100, railGap=100;
+for(int angle=0;angle<=IceStation.OpenAngle;angle++)
+{
+    var rotation=Quaternion.CreateFromAxisAngle(Vector3.UnitZ,angle*MathF.PI/180);
+    foreach(var vertices in lid.Faces.Values)
+    foreach(var vertex in vertices)
+    {
+        var p=lid.Pivot+Vector3.Transform(vertex,rotation);
+        railGap=MathF.Min(railGap,p.X+2.20f);
+        if(p.X>=IceStation.X-IceStation.Width/2) clearance=MathF.Min(clearance,p.Y-top);
+    }
+}
+if(clearance<=0 || railGap<=0) throw new Exception($"Lid sweep: {clearance}, rail {railGap}");
+Console.WriteLine($"PASS  88 lid poses, tray + 4 fish + ice + cap envelope, min vertex margin {clearance*1000:F1} mm, rail {railGap*1000:F1} mm");
+foreach(var part in kit.Parts.Where(p=>p.Key.StartsWith("Hold ")))
+    if(AtRest(part.Value).Any(v=>v.Y>.03f || MathF.Abs(v.X)>.30f || MathF.Abs(v.Z)>.30f))
+        throw new Exception("Proud locker "+part.Key);
+if(kit.Parts.Values.SelectMany(g=>g.Faces.Keys).Distinct().Count()>32) throw new Exception("Gear palette overflow");
 
 if(args.Length==1)
 {
@@ -178,7 +239,22 @@ for(int preset=0;preset<3;preset++)
 
 if(args.Length==1)
 {
-    foreach(string key in new[]{"Plating","Hardware","Tread","Chart",Finishes.Fender})
+    // A repeatable neutral, pure cross-drift observation for the preview.
+    var face=new HelmFace(File.ReadAllBytes("Assets/Minnow/Art/Marine.bytes"));
+    var readout=new HelmReadout();
+    readout.Sample(new Frame(Harbor.Berth,Quaternion.Identity,new Vector3(1.2f,0,0),default,default),
+        0,0,new Instruments{Heat=36},default,0,1,0);
+    face.Paint(readout);
+    using(var output=new BinaryWriter(File.Create(args[0]+"-Helm.tga")))
+    {
+        output.Write(new byte[]{0,0,2,0,0,0,0,0,0,0,0,0});
+        output.Write((short)HelmFace.Width);output.Write((short)HelmFace.Height);
+        output.Write((byte)32);output.Write((byte)8);
+        var b=face.Pixels;
+        for(int i=0;i<b.Length;i+=4) (b[i],b[i+2])=(b[i+2],b[i]);
+        output.Write(b);
+    }
+    foreach(string key in new[]{"Plating","Hardware","Tread","Chart",Finishes.Tub,Finishes.Fender})
     {
         var m=new Finishes.Maps(key);
         int dark=255,light=0,rough=255,polished=0;

@@ -91,28 +91,29 @@ namespace Minnow.Editor
 
         void Dashboard()
         {
-            // Instrument graduations, face screws, bezels and counterweights.
+            // The display sits inside a rolled shadow hood. Its top remains below short eye.
+            Bevel(Rubber,0,1.245f,3.559f,.871f,.389f,.38f,.024f);
+            Bevel(Steel,0,1.25f,3.366f,.858f,.38f,.024f,.009f);
+            Bevel(Dark,0,1.25f,3.351f,.827f,.362f,.014f,.006f);
+            Bevel(Rubber,0,1.441f,3.48f,.878f,.022f,.404f,.009f);
+            foreach(int s in Sides)
+            {
+                V c=P(.2754f*s,1.2968f,3.34f);
+                Hoop(Steel,c,X,Y,.114f,.004f,48);
+                Hoop(Light,c-.002f*Z,X,Y,.111f,.0015f,48);
+                Pipe(Plate,c,c-.005f*Z,.009f,14);
+                Pipe(Rubber,c-.005f*Z,c-.007f*Z,.006f,12);
+                foreach(int j in Sides)
+                {
+                    V screw=P(.396f*s,1.25f+.162f*j,3.345f);
+                    Pipe(Alloy,screw,screw-.006f*Z,.006f,8);
+                    Pipe(Dark,screw-.006f*Z-.004f*X,screw-.006f*Z+.004f*X,.001f,5);
+                }
+            }
             for(int j=-1;j<=1;j++)
             {
-                V centre=P(j*.255f,1.17f,3.348f);
-                Hoop(Light,centre,X,Y,.101f,.006f,40);
-                for(int k=-20;k<=20;k++)
-                {
-                    if(k%5==0) continue;
-                    V dir=P(Sin(k*.11f),Cos(k*.11f),0);
-                    Pipe(White,centre+dir*.08f,centre+dir*.089f,.001f,4);
-                }
-                for(int k=-2;k<=2;k++)
-                {
-                    V p=centre+.055f*P(Sin(k*1.1f),Cos(k*1.1f),0);
-                    int n=j==0 ? (int)Abs(k)*15 : j<0 ? 10+5*k : 50+25*k;
-                    Mark(n.ToString(),White,p,X,Y,.00225f);
-                }
-                Mark(j==0 ? "RUD" : j<0 ? "KN" : "PCT",White,centre-.046f*Y,X,Y,.0026f);
-                Pipe(Plate,centre+.003f*Z,centre-.004f*Z,.012f,16);
                 foreach(int a in Sides)
                 {
-                    Pipe(Light,centre+P(a*.109f,-.095f,.028f),centre+P(a*.109f,-.095f,.018f),.007f,6);
                     Pipe(Dark,P(j*.8f+a*.325f,.899f,3.32f),P(j*.8f+a*.325f,.899f,3.302f),.013f,6);
                     Box(Dark,j*.8f+a*.265f,.193f,3.305f,.123f,.043f,.022f);
                     Pipe(Plate,P(j*.8f+a*.1f,.818f,3.318f),P(j*.8f+a*.1f,.818f,3.246f),.014f);

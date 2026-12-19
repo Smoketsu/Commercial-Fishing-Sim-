@@ -46,7 +46,10 @@ sealed class Overlay : IDisposable
             float c=W*.5f/scale;
             float angle=FightDial.Angle(rod.Tension)*PI/180;
             float radius=(FightDial.Outer+FightDial.Inner(rod.Tension))*.5f;
-            Paint(c-76,850-FightDial.Bottom,152,152,(x,y)=>{
+            const float dialSize=FightDial.Size*FightDial.Scale;
+            Paint(FightDial.Left(2*c,850),FightDial.Top(2*c,850),dialSize,dialSize,(x,y)=>{
+                x/=FightDial.Scale;
+                y/=FightDial.Scale;
                 float dx=x-FightDial.Pivot,dy=y-FightDial.Pivot;
                 uint needle=FightDial.Needle((dx*Cos(angle)+dy*Sin(angle)-radius)/FightDial.PointerScale(rod.Tension)+33,
                     dy*Cos(angle)-dx*Sin(angle)+14);
