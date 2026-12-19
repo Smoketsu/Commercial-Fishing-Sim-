@@ -73,6 +73,49 @@ namespace Minnow
             a.Clear();
             Check(a.Stations+a.Drops+a.Count==0,"Reset");
         }
+        static void WiperSweep()
+        {
+            foreach(int rate in new[]{25,50,60,120})
+            {
+                var w=new WetGlass();
+                float dt=1f/rate;
+                for(int i=0;i<rate;i++)w.Step(dt,V.Zero,0);
+                Check(!w.Wet && w.X== -WetGlass.Travel,"Dry wipe");
+                for(int i=0;i<rate/2;i++)w.Step(dt,V.One,.13f);
+                Check(w.Wet && !w.Sweeping && w.Count>0,"No visible deposit before wipe");
+                int Middle(int pane)
+                {
+                    int n=0;
+                    for(int y=65;y<190;y++)
+                    for(int x=30;x<162;x++)
+                        if(w.Film[WetGlass.Stride*y+pane*WetGlass.Width+x]>0)n++;
+                    return n;
+                }
+                for(int p=0;p<3;p++)Check(Middle(p)>120,"Missed front pane");
+                float far=w.X;
+                for(int i=0;i<rate*4;i++)
+                {
+                    w.Step(dt,V.Zero,-.12f);
+                    far=MathF.Max(far,w.X);
+                    float travel=WetGlass.BladeY(w.X)-WetGlass.Mount;
+                    Check(MathF.Abs(w.X)<=WetGlass.Travel &&
+                        MathF.Abs(WetGlass.BladeY(w.X))+WetGlass.HalfBlade<WetGlass.HalfHeight &&
+                        MathF.Abs(travel*travel+w.X*w.X-WetGlass.Arm*WetGlass.Arm)<.00001f,
+                        "Blade left pane or arm length changed");
+                    if(w.Sweeping)
+                    {
+                        int col=(int)((w.X+WetGlass.HalfWidth)*WetGlass.Width/(2*WetGlass.HalfWidth));
+                        for(int p=0;p<3;p++)
+                        for(int y=65;y<190;y++)
+                            Check(w.Film[y*WetGlass.Stride+p*WetGlass.Width+col]==0,"Missed glass behind blade");
+                    }
+                }
+                Check(far>.33f && w.X== -WetGlass.Travel && w.Cycles==2 && !w.Sweeping,"Sweep range or park");
+                for(int p=0;p<3;p++)Check(Middle(p)<30,"Runoff obscures sightline");
+                w.Step(.24f,V.One,0);
+                Check(!w.Wet && w.Count==0 && Array.TrueForAll(w.Film,h=>h==0),"Glass survived clock cut");
+            }
+        }
         static void OverBow()
         {
             foreach(int rate in new[]{25,50,120})
@@ -110,7 +153,7 @@ namespace Minnow
                 Step();
                 Check(fx.Overwash==0 && fx.Flecks==0,"False breaker on reacquisition");
                 Step();Step(2);
-                Check(fx.Overwash==0 && fx.Flecks==0,"Cut retained old breaker");
+                Check(fx.Overwash==0 && fx.Flecks==0 && !fx.Glass.Wet,"Cut retained old breaker");
                 for(int j=0;j<rate;j++)Step(2,.5f);
                 Check(fx.Overwash==0 && fx.Shelter==0,"Ordinary sea changed");
             }

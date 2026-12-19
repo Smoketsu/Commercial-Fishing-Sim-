@@ -41,6 +41,8 @@ namespace Minnow
         public readonly Drop[] Spindrift=new Drop[384];
         readonly V[] water=new V[Rows];
         public int Flecks {get;private set;}
+        public readonly WetGlass Glass=new WetGlass();
+        V GlassFlux;
         public float Overwash {get;private set;}
         // Draw-only depression under the sealed wheelhouse. No gameplay
         // sampler includes these local deformations. Do not hide the forepeak.
@@ -64,7 +66,7 @@ namespace Minnow
         void Drain()
         {
             Array.Clear(water,0,Rows);
-            validLip=false;Overwash=mist=0;Flecks=0;
+            GlassFlux=V.Zero;validLip=false;Overwash=mist=0;Flecks=0;
         }
         void Forepeak(Frame hull,ISea sea,float now,float dt,float severity)
         {
@@ -107,7 +109,9 @@ namespace Minnow
                 if(d.Age>=d.Life || local.Z<Lip-2.56f || local.Y<.35f)
                     Spindrift[i]=Spindrift[--Flecks];
             }
-            if(Overwash<.002f){Overwash=0;return;}
+            // Only water that has travelled aft on the raised deck can reach the glass.
+            GlassFlux=water[(Rows-1)*4/5];
+            if(Overwash<.002f){GlassFlux=V.Zero;Overwash=0;return;}
             V right=hull.Direction(V.UnitX),forward=hull.Direction(V.UnitZ);
             for(int row=0;row<Rows;row++)
             {
@@ -142,7 +146,7 @@ namespace Minnow
         }
         public void Clear()
         {
-            Drain();Shelter=0;
+            Glass.Clear();Drain();Shelter=0;
             Count=Stations=Drops=head=serial=0;
             Wash=Speed=Slap=Hiss=Lap=0;
             ready=tracking=false;
@@ -171,6 +175,8 @@ namespace Minnow
             Speed=V.Dot(hull.Velocity,fw);
             Cabin(hull,sea,severity);
             Forepeak(hull,sea,now,dt,severity);
+            if(SprayScale<=0)Glass.Clear();
+            else Glass.Step(dt,GlassFlux,-hull.Direction(V.UnitX).Y);
             float ahead=Sat((Speed-.25f)/6.5f);
             float drive=Sat((Abs(Speed)-.25f)/6.5f);
             for(int i=Drops-1;i>=0;i--)

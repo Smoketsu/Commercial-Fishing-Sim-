@@ -20,6 +20,9 @@ namespace Minnow
             var fx=o.contact;
             Assert.That(fx && o.settings && trial.vessel.seaSettings==o.settings,Is.True,"Regenerate Sea Trial");
             Assert.That(fx.overlay && fx.overlay.isSupported && fx.deformer && fx.deformer.isSupported,Is.True);
+            Assert.That(fx.windshield && fx.windshield.wetPane && fx.windshield.wetPane.isSupported,Is.True);
+            Assert.That(fx.windshield.transform.Find(WetGlass.Rail),Is.Not.Null);
+            for(int i=0;i<6;i++)Assert.That(fx.windshield.transform.Find(WetGlass.Link(i)),Is.Not.Null);
             int start=o.Samples,miss=o.Misses,display=o.DisplaySamples,lost=o.DisplayMisses;
             float min=float.MaxValue,max=float.MinValue;
             for(int i=0;i<120;i++)
