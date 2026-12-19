@@ -1,0 +1,65 @@
+using System.Collections;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace Minnow
+{
+    public sealed class DeckSmoke
+    {
+        [UnityTest]
+        public IEnumerator AudioImportAndRecovery()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            var clips=Resources.LoadAll<AudioClip>("DeckAudio");
+            Assert.That(clips.Length,Is.EqualTo(18));
+            foreach(var c in clips)
+            {
+                Assert.That(c.channels,Is.EqualTo(1),c.name);
+                Assert.That(c.frequency,Is.EqualTo(24000),c.name);
+            }
+            trial.HostTrial();
+            yield return new WaitForSeconds(4);
+            Assert.That(trial.Latest.Tick,Is.Positive);
+            int listeners=0;
+            foreach(var l in Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None))
+                if(l.isActiveAndEnabled)listeners++;
+            Assert.That(listeners,Is.EqualTo(1));
+            var hull=trial.view.hull;
+            AudioSource Loop(string name)
+            {
+                var child=hull.Find(name);
+                Assert.That(child,Is.Not.Null,name);
+                var a=child.GetComponent<AudioSource>();
+                Assert.That(a.loop && a.clip && !a.playOnAwake,Is.True,name);
+                Assert.That(a.clip.name,Is.EqualTo(name));
+                Assert.That(a.dopplerLevel,Is.Zero);
+                return a;
+            }
+            var diesel=Loop("Block");
+            var pump=Loop("Bilge");
+            Assert.That(pump.clip,Is.Not.SameAs(diesel.clip));
+            Assert.That(pump.isPlaying,Is.False);
+            var exhaust=Loop("Exhaust");
+            var air=Loop("Air");
+            int count=hull.GetComponentsInChildren<AudioSource>(true).Length;
+            Assert.That(trial.ReturnDrill(ReturnKind.Sinking),Is.True);
+            yield return new WaitForSeconds(.3f);
+            Assert.That(diesel.isPlaying || pump.isPlaying || exhaust.isPlaying || air.isPlaying,Is.False);
+            trial.SkipRecovery();
+            yield return new WaitForSeconds(.5f);
+            Assert.That(trial.Latest.RecoveryClock.Active,Is.False);
+            Assert.That(hull.GetComponentsInChildren<AudioSource>(true).Length,Is.EqualTo(count));
+        }
+
+        [UnityTearDown]
+        public IEnumerator Stop()
+        {
+            if(SeaTrial.Active && SeaTrial.Active.net.IsListening)SeaTrial.Active.net.Shutdown();
+            yield return null;
+            yield return null;
+        }
+    }
+}

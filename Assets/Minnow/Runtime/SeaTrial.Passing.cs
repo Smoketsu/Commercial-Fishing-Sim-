@@ -75,7 +75,6 @@ namespace Minnow
             }
             GUI.color=old;
         }
-        AudioSource impacts;
         readonly AudioClip[] hits=new AudioClip[8];
         void ImpactSound(Snapshot next)
         {
@@ -86,7 +85,17 @@ namespace Minnow
                 if(ev==latest.Fishing.Event(n)) continue;
                 int kind=ev&7;
                 if(kind==0) continue;
-                if(!impacts) impacts=eyes.gameObject.AddComponent<AudioSource>();
+                var after=next.Fishing.At(n);
+                var before=latest.Fishing.At(n);
+                var material=(FishImpact)kind;
+                var point=after.Phase==RodPhase.Thrown ? next.Hull.Local(after.Point):after.Point;
+                if(material==FishImpact.Ice)point=next.Hull.Local(Callouts.Point(Anchor.Ice,next.Hull,next.Fishing));
+                if(material==FishImpact.Sea)point=before.Phase==RodPhase.Thrown?latest.Hull.Local(before.Point):before.Point;
+                if(material==FishImpact.Deck)
+                {
+                    Spot(fishHit[variant++%3],point,.7f,Bus.Gear,"Fish on deck");
+                    continue;
+                }
                 if(!hits[kind])
                 {
                     var rng=new System.Random(961+kind);
@@ -106,7 +115,10 @@ namespace Minnow
                     hits[kind]=AudioClip.Create(((FishImpact)kind).ToString(),samples.Length,1,24000,false);
                     hits[kind].SetData(samples,0);
                 }
-                impacts.PlayOneShot(hits[kind],.68f);
+                string words=material==FishImpact.Ice?"Fish in tub":
+                    material==FishImpact.Gloves?NameOf(after.Owner)+" · Catch":
+                    material==FishImpact.Sea?"Fish overboard":null;
+                Spot(hits[kind],point,.68f,Bus.Gear,words);
             }
         }
     }

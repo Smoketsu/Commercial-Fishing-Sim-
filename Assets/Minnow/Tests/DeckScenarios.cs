@@ -1,0 +1,121 @@
+using System;
+using System.Numerics;
+using Box=Minnow.DeckLayout.Box;
+namespace Minnow
+{
+    public static partial class Scenarios
+    {
+        static void HudBounds()
+        {
+            var l=new DeckLayout();
+            foreach(var res in new[]{(1280,720),(1920,1080),(2560,1440),(2560,1080)})
+            foreach(var scale in new[]{.9f,1,1.24f})
+            {
+                float factor=DeckDisplay.Scale(res.Item1,res.Item2,scale);
+                float w=res.Item1/factor,h=res.Item2/factor;
+                l.Begin(w,h);
+                l.Reserve(new Box(w/2-210,h-264,420,250));
+                l.Reserve(DeckDisplay.Meter(w,h));
+                l.Reserve(new Box(w/2-224,h/2-90,448,180));
+                for(int i=0;i<3;i++)Check(l.Place(w/2-250,16+i*45,500,40,out _),"No alarm lane");
+                for(int i=0;i<6;i++)Check(l.Place(w-314,16+i*39,298,34,out _),"Lost speaker");
+                for(int i=0;i<5;i++)Check(l.Place(-600,h*2,242,33,out _),"Lost swimmer");
+                for(int i=3;i<l.Count;i++)
+                {
+                    var p=l.At(i);
+                    Check(p.X>=12 && p.Y>=12 && p.X+p.W<=w-11 && p.Y+p.H<=h-11,"Off screen");
+                    for(int j=0;j<i;j++)Check(!p.Meets(l.At(j)),"Overlapping cards");
+                }
+            }
+        }
+        static void ServicePriority()
+        {
+            var s=new Sailor{Mode=Mode.Deck,Id=1,Pos=Deck.Hatch};
+            var r=Danger.Start(1,true);
+            bool Offer(bool rescue,bool open,ulong owner)=>DeckDisplay.OfferService(s,DeckDisplay.Free(s,default,owner,0),rescue,r,open);
+            Check(Offer(false,true,0) && !Offer(true,true,0) && !Offer(false,false,0) && !Offer(false,true,1),"Locker conflict");
+            s.Pos=Deck.Pilot;
+            Check(!Offer(false,true,0),"Stale service");
+        }
+        static void BuyerApproach()
+        {
+            for(int i=0;i<=4;i++)
+            {
+                float limit=Harbor.DockLimit(i);
+                var low=Dock(0,(limit-.001f)/Harbor.MetresToKnots);
+                var equal=Dock(0,limit/Harbor.MetresToKnots);
+                var high=Dock(0,(limit+.001f)/Harbor.MetresToKnots);
+                Check(Harbor.Safe(low,i) && DeckDisplay.SpeedText(low,i).StartsWith("<"),"False slow-down");
+                // At rank zero the nearest m/s value maps just below 2.0. The next float maps above.
+                if(i==0)Check(Harbor.Speed(equal)<limit && Harbor.Safe(equal,i) &&
+                    !Harbor.Safe(Dock(0,BitConverter.Int32BitsToSingle(BitConverter.SingleToInt32Bits(equal.Velocity.X)+1)),i),"Adjacent floats");
+                else Check(Harbor.Speed(equal)==limit && !Harbor.Safe(equal,i),"Strict limit");
+                Check(!Harbor.Safe(high,i),"Above limit");
+            }
+            Check(DeckDisplay.Eta(Dock(96,-96f/28))==43 && 60-DeckDisplay.Eta(Dock(96,-96f/28))==17,"Dock allowance");
+            Check(DeckDisplay.Eta(Dock(96,-96f/44.8f),out float raw)==60 && raw<60,"Rounding advanced the warning");
+            Check(DeckDisplay.Eta(Dock(96,1))<0 && DeckDisplay.Eta(Dock(96,0))<0,"Invalid ETA");
+        }
+        static void CargoForecast()
+        {
+            var book=new Company{Target=1200};
+            book.Days.Add(new Receipt{Boxes=new[]{85000}});
+            var t=new Trip();
+            for(int k=0;k<4;k++)
+            {
+                t.Stand(0,0);t.Land();
+                t.w.Fishing.Hold.Count=4;
+                t.PackBox(0);t.w.Crew[0].Board(Deck.Pad(k));
+                Check(t.Ask(0,FishAction.Stow,-1),"Stow estimate");
+            }
+            var h=t.w.Fishing.Hold;
+            Check(DeckDisplay.Estimate(h)==400 && Harbor.Secured(h,true)==200 && book.Banked==850 && book.Owed==350,"Credit before sale");
+            h.Count=1;
+            Check(DeckDisplay.Estimate(h)==425 && Harbor.Secured(h)==400 && book.Owed==350,"Loose estimate");
+        }
+        static void SwimmerArrows()
+        {
+            var f=new Frame(Vector3.One,Quaternion.CreateFromAxisAngle(Vector3.UnitY,1.48f),default,default,default);
+            foreach(int i in new[]{-1,1})
+            {
+                var person=f.World(new Vector3(12*i,0,-3));
+                Check(DeckDisplay.Side(f,person)==(i<0?"Port":"Starboard"),"Hull side");
+                Check(DeckDisplay.Arrow(i,0)!=DeckDisplay.Arrow(-i,0),"Viewer reversal");
+            }
+            Check(DeckDisplay.Arrow(0,-1)==4,"Behind camera");
+        }
+        static void TakeAudience()
+        {
+            var a=new Rod{Owner=1,Phase=RodPhase.Waiting};
+            var b=new Rod{Owner=1,Phase=RodPhase.Dip};
+            Check(DeckDisplay.OwnBite(1,a,b) && !DeckDisplay.OwnBite(2,a,b) && !DeckDisplay.OwnBite(1,b,b),"Audience or replay");
+            b.Owner=2;
+            Check(!DeckDisplay.OwnBite(2,a,b) && !DeckDisplay.OwnBite(1,a,b),"Grip transfer");
+        }
+        static void VoiceEnvelope()
+        {
+            Check(!DeckDisplay.AudibleRadio(true,true,1,3,1) && !DeckDisplay.AudibleRadio(true,false,0,3,1) &&
+                !DeckDisplay.AudibleRadio(false,false,1,3,1),"Muted or local");
+            var mix=new DeckMix();
+            for(int i=0;i<200;i++)
+            {
+                float t=i*.01f;
+                bool active=DeckDisplay.AudibleRadio(true,false,1,.6f,t) || DeckDisplay.AudibleRadio(true,false,1,1,t);
+                mix.Step(.01f,.78f,false,0,false,active);
+                if(i==45 || i==85)Check(Math.Abs(mix.RadioGain-.562f)<.001f,"Stacked reduction");
+                if(i==102)Check(mix.RadioGain<.62f,"Release too fast");
+            }
+            Check(mix.RadioGain>.95f,"Duck stuck");
+        }
+        static void DeckLifecycle()
+        {
+            Check(!DeckDisplay.Continuous(0,1,1,1) && !DeckDisplay.Continuous(9,9,1,1) &&
+                !DeckDisplay.Continuous(9,10,1,2) && !DeckDisplay.Continuous(9,50,1,1) && DeckDisplay.Continuous(9,11,1,1),"Historical events");
+            var m=new DeckMix();
+            for(int n=0;n<300;n++)m.Step(.02f,.6f,false,n>100?1:0,false,false);
+            Check(Math.Abs(m.Pitch-1.276f)<.001f && m.Outside<.37f,"Cabin or load");
+            m=default;
+            Check(m.RadioGain==1 && m.Outside==1 && m.Drive==0,"Session reset");
+        }
+    }
+}

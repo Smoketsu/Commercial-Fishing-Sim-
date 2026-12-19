@@ -22,7 +22,8 @@ namespace Minnow
 
             LaunchControl,PropWash,WakeContinuity,WetShoulder,
             MarineSpeed,MarineDrive,MarineAlarm,HelmRelief,BusyDeck,
-            LandmarkRoute,WetBoundary,PassageClock,NoFalseMark,SceneryParity,OverBow};
+            LandmarkRoute,WetBoundary,PassageClock,NoFalseMark,SceneryParity,OverBow,
+            HudBounds,ServicePriority,BuyerApproach,CargoForecast,SwimmerArrows,TakeAudience,VoiceEnvelope,DeckLifecycle};
         sealed class Sea : ISea { public float Height(V p) => 0; }
         static readonly ISea sea=new Sea();
         static void Check(bool ok,string message) {if (!ok) throw new Exception(message);}

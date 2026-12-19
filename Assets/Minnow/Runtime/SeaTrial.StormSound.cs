@@ -34,21 +34,19 @@ namespace Minnow
         {
             var wet=r.Water;
             var load=Mathf.Clamp01(wet.Points/100);
-            Mix(gale,severity*.8f,.78f+severity*.25f);
-            Mix(motor,(wet.Pump==0 ? .14f+.22f*Mathf.Abs(latest.Throttle):.63f)*(Radiocall ? .32f:1),
-                wet.Pump!=0 ? 1.36f:latest.Panel.Red!=0 ? .63f:.71f+Mathf.Abs(latest.Throttle)*.44f);
-            Mix(strain,Mathf.Clamp01((load-.3f)*1.28f),1.1f-.28f*load);
+            Mix(gale,severity*.52f*Level(Bus.Sea)*mix.Outside*mix.RadioGain,.78f+severity*.25f);
+            Mix(strain,Mathf.Clamp01((load-.3f)*1.28f)*Level(Bus.Machinery)*mix.RadioGain,1.1f-.28f*load);
         }
         void ReturnSound(float before)
         {
             PrepareDangerAudio();
             float t=shot.TowTime;
             float level=1-shot.Fade;
-            Mix(gale,level*(shot.Sinking ? .62f+shot.Wash*.38f:.24f+shot.Wake*.22f),shot.Sinking ? .78f:1);
-            Mix(strain,shot.Sinking ? level:0,Mathf.Lerp(.96f,.53f,shotTime/7));
-            Mix(motor,shot.Sinking ? 0:level*(.44f+.5f*shot.Tension),.61f+shot.Tension*.36f);
+            Mix(gale,Level(Bus.Sea)*level*(shot.Sinking ? .62f+shot.Wash*.38f:.24f+shot.Wake*.22f),shot.Sinking ? .78f:1);
+            Mix(strain,shot.Sinking ? Level(Bus.Machinery)*level:0,Mathf.Lerp(.96f,.53f,shotTime/7));
+            Mix(motor,shot.Sinking ? 0:Level(Bus.Machinery)*level*(.44f+.5f*shot.Tension),.61f+shot.Tension*.36f);
             // Test crossings rather than exact ticks. Never replay a horn on late join.
-            bool Cross(float mark)=>t>=mark && t-(shotTime-before)<mark && t-mark<.18f;
+            bool Cross(float mark)=>shotTime-before<.32f && t>=mark && t-(shotTime-before)<mark && t-mark<.18f;
             if(Cross(-3.8f)) warning.PlayOneShot(crash);
             if(Cross(.72f)) warning.PlayOneShot(tugHorn);
         }

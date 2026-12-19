@@ -75,18 +75,12 @@ namespace Minnow
 
         // A short mechanical ratchet pulse. No external sound assets or per-frame clip allocations.
         float LoadRatio(Rod r)=>r.Tension/(1+.05f*(SkillsOf(r.Owner)?.Bonus(Talent.LightTouch)??0));
-        void ReelSound()
+        void PrepareReel()
         {
-            int rail=latest.Fishing.Owned(Me);
-            if(rail<0) return;
-            var rod=latest.Fishing.At(rail);
-            var playback=view.fish.rods[rail].playback;
-            bool bite=rod.Phase==RodPhase.Dip && playback.BiteStarted;
-            if(!bite && (rod.Phase!=RodPhase.Fighting || Time.unscaledTime<nextClick)) return;
             if(!reelAudio)
             {
                 reelAudio=eyes.gameObject.AddComponent<AudioSource>();
-                reelAudio.spatialBlend=0;
+                reelAudio.volume=Level(Bus.Gear);reelAudio.priority=20;reelAudio.spatialBlend=0;
                 float[] pulse=new float[1200];
                 for(int i=0;i<pulse.Length;i++)
                     pulse[i]=.19f*Mathf.Exp(-i*.005f)*(Mathf.Sin(i*.43f)+.58f*Mathf.Sin(i*.73f));
@@ -101,13 +95,25 @@ namespace Minnow
                 biteRatchet=AudioClip.Create("Bite drag",zip.Length,1,48000,false);
                 biteRatchet.SetData(zip,0);
             }
-            if(bite)
-            {
-                reelAudio.pitch=1;
-                reelAudio.PlayOneShot(biteRatchet);
-                nextClick=Time.unscaledTime+.35f;
-                return;
-            }
+        }
+        void StartBite()
+        {
+            if(menu || wheel)return;
+            PrepareReel();
+
+            reelAudio.pitch=1;
+            reelAudio.PlayOneShot(biteRatchet);
+            Caption("Reel running · Your rod",1.1f);
+            nextClick=Time.unscaledTime+.35f;
+        }
+        void ReelSound()
+        {
+            int rail=latest.Fishing.Owned(Me);
+            if(rail<0 || Time.unscaledTime<nextClick)return;
+            var rod=latest.Fishing.At(rail);
+            if(rod.Phase!=RodPhase.Fighting)return;
+            var playback=view.fish.rods[rail].playback;
+            PrepareReel();
             bool winding=Mouse.current!=null && Mouse.current.leftButton.isPressed && !Mouse.current.rightButton.isPressed;
             float load=LoadRatio(rod);
             bool loose=rod.Slack>.25f,hot=load>.72f,drag=playback.Drag>.12f;
@@ -241,9 +247,13 @@ namespace Minnow
                     var p=eyes.WorldToScreenPoint(rod.Point.U());
                     float mx=p.z>0 ? Mathf.Clamp(p.x/GUI.matrix.m00,35,width-35):x;
                     float my=p.z>0 ? Mathf.Clamp(height-p.y/GUI.matrix.m11-56,110,height-160):height*.4f;
-                    TickMark(mx,my,44,62,Ink);
-                    TickMark(mx,my-8,10,29,Amber);
-                    TickMark(mx,my+17,10,10,Amber);
+                    if(layout.Place(mx-22,my-31,44,62,out var mark))
+                    {
+                        mx=mark.X+22;my=mark.Y+31;
+                        TickMark(mx,my,44,62,Ink);
+                        TickMark(mx,my-8,10,29,Amber);
+                        TickMark(mx,my+17,10,10,Amber);
+                    }
                 }
                 action="LMB   Strike now";
             }
@@ -269,41 +279,14 @@ namespace Minnow
             var phase=fish.At(n).Phase;
             if(phase!=RodPhase.Fighting) guide=default;
             bool focused=phase==RodPhase.Dip || phase==RodPhase.Fighting;
-            if(!menu && !focused)
-            {
-                int pending=fish.Pending;
-                string goal=pending>0 ? $"Collect catch    {pending} pending" : h.Slots==6 ? "Hold full" : h.Count==0 ? "Cast toward feeding birds" :
-                    h.Carrier!=0 ? $"Carry to pad {h.Slots+1}" : $"Port ice chest    {h.Stage}    {h.Count}/4";
-                if(board!=null && h.Count==4 && h.Stage==Pack.Filling) goal="Tub full   /   Ice now";
-                string detail=h.FirstLanding==0 ? (pending>0 ? "Deliver to the port ice chest" : "First catch   /   R at a numbered rail") :
-                    $"Est. ${(h.StoredCents+h.CurrentCents)/100f:F2}    ·    First fish {h.FirstLanding*Motor.Dt:F1}s";
-                if(board!=null && h.Count>0)
-                {
-                    int drop=h.NextGradeTicks;
-                    string hint=h.Stage!=Pack.Filling ? "Grade locked" : drop<0 ? "Lowest grade" :
-                        $"Next price drop in {(drop+49)/50}s";
-                    detail=$"Tub   ${h.CurrentCents/100f:F2}    ·    {hint}";
-                }
-                GUI.Box(new Rect(width-315,49,299,61),
-                    $"<b>GULL INLET    /    MACKEREL    {h.Total}</b>\n{goal}    ·    Stowed {h.Slots}/6\n"+
-                    detail);
-                if(h.FirstLanding>0 && h.Slots<6)
-                {
-                    Vector3 to=fish.Centre(2).U()-latest.Hull.Origin.U();
-                    GUI.Box(new Rect(width-315,111,299,25),
-                        $"Larger school   {to.magnitude:F0} m    {Mathf.Repeat(Mathf.Atan2(to.x,to.z)*Mathf.Rad2Deg,360):000}°");
-                }
-            }
             if(stats && !menu && n>=0)
             {
                 var trace=fish.At(n);
-                GUI.Box(new Rect(16,latest.Risk.Enabled!=0 ? 412:board==null ? 230:308,425,66),
+                GUI.Box(new Rect(16,479,425,66),
                     $"Rail {n+1}    Hook {trace.Fish}    {trace.Phase}    Rev {trace.Revision}    Box rev {h.Revision}\n"+
                     $"Depth {trace.Depth:F2} m     Slack {trace.Slack:F2} m     Pull {trace.Pull:+0.00;-0.00;0}\n"+
                     $"Load {LoadRatio(trace):P0}    Payout {trace.Payout:F1} m    Pitch {pitch:F0}");
             }
-            if(h.Carrier==Me && h.Slots<6 && !menu)
-                Pin(height,Deck.Pad(h.Slots)+System.Numerics.Vector3.UnitY*.16f,"PAD  "+(h.Slots+1));
             if(h.Carrier==Me) return Fishery.AtPad(self.Pos,h.Slots) ?
                 $"R  Latch box on pad {h.Slots+1}" : $"Carry to marked pad {h.Slots+1}     G  Return to ice station";
             if(n<0)
@@ -316,8 +299,8 @@ namespace Minnow
                 int loose=fish.ClosestFish(self.Pos,latest.Cargo);
                 if(loose>=0)
                 {
-                    if(!menu) Pin(height,fish.At(loose).Point+System.Numerics.Vector3.UnitY*.17f,"R   Mackerel   #"+fish.At(loose).Fish);
-                    return "Pick up the marked fish";
+                    PinWorld(display.Hull.World(fish.At(loose).Point).U()+Vector3.up*.17f,"Mackerel",seaGlass);
+                    return "R  Pick up fish";
                 }
                 if(CanReceive(self))
                     for(int j=0;j<6;j++) if(fish.At(j).Phase==RodPhase.Thrown) return "Hold LMB   Catch";
@@ -337,7 +320,7 @@ namespace Minnow
                 var nearby=fish.At(n);
                 if(nearby.Phase==RodPhase.Escaped && nearby.Owner==0) return "Fish escaped    R  Take rod again";
                 if(nearby.Phase==RodPhase.Held) return "Crew carrying this catch to the chest";
-                if(nearby.Handling) return "Look down on deck    R  Grab the fish before it escapes";
+                if(nearby.Handling) return "Move closer to the loose fish";
                 if(nearby.Challenger==Me) return "Tugging the grip   /   Wait for the angler";
                 if(nearby.Challenger!=0) return "Rod handoff in progress";
                 if(nearby.Owner!=0) return $"R  Request rod {n+1} from {NameOf(nearby.Owner)}";
@@ -358,7 +341,11 @@ namespace Minnow
             switch(r.Phase)
             {
                 case RodPhase.Held:
-                    if(!Fishery.AtIce(self.Pos,latest.Cargo)) return "LMB  Toss    Hold for distance    G  Drop";
+                    if(!Fishery.AtIce(self.Pos,latest.Cargo))
+                    {
+                        if(self.Gloves==0 && FishGrip.Strength(r)>.15f)return windRail==n?"Release LMB  Toss · Fish thrashing":"LMB  Toss · Fish thrashing";
+                        return windRail==n?"Release LMB  Toss     RMB  Cancel":"LMB  Toss    Hold for distance    G  Drop";
+                    }
                     return latest.Ice==0 ? "E  Open ice chest" : "R  Deposit    E  Close chest";
                 case RodPhase.Waiting:
                     if(r.Wary && r.Source>=0) return "School disturbed    Watch for a full dip";
@@ -375,7 +362,9 @@ namespace Minnow
                 fish.FeedingAt(Fishery.CastPoint(self,n,latest.Hull))>=0)
                 return "Engine noise scatters the school    LMB  Cast";
             if(!Fishery.Outward(self,n)) return note+"    Face outboard toward the birds     G  Rack";
-            return note+"    LMB  Cast     B  Bait ("+(r.Bait==0 ? "Strip":"Flash jig")+")     G  Rack";
+            if(r.Phase==RodPhase.Escaped || r.Phase==RodPhase.Missed || r.Phase==RodPhase.Broken || r.Phase==RodPhase.EmptyWater)
+                return "LMB  Recast · "+note+"     G  Rack";
+            return "LMB  Cast     B  Bait ("+(r.Bait==0 ? "Strip":"Flash jig")+")";
         }
     }
 }

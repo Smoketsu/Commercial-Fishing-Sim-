@@ -44,6 +44,7 @@ namespace Minnow
             {
                 saleHeld=0;
                 menu=!menu;
+                captionEnd=0;
                 if (menu) {wheel=false;EndGrip();CancelPass();Unlock();}
                 else
                 {
@@ -55,7 +56,7 @@ namespace Minnow
                     PlayerPrefs.SetFloat("minnow.contacts",contactVolume);
                     PlayerPrefs.SetInt("minnow.quietCabin",quietCabin ? 1:0);
                     PlayerPrefs.SetInt("minnow.compact",compact ? 1:0);
-                    PlayerPrefs.Save();Lock();
+                    SaveDeckOptions();PlayerPrefs.Save();Lock();
                 }
                 return;
             }
@@ -95,6 +96,7 @@ namespace Minnow
                     return;
                 }
             }
+            if(saleHeld>0 && board!=null && board.Tied && !k.hKey.isPressed)cancelledUntil=Time.unscaledTime+1;
             saleHeld=0;
             PassInput(self,k,mouse);
             if(self.Mode==Mode.Ghost) EndGrip();
@@ -220,42 +222,20 @@ namespace Minnow
             if (self.Id==0) return;
             var h=latest.Hull;
             WaterOverlay(width,height);
-            ReturnHud(width,height,h,self);
-            var angles=h.Rotation.U().eulerAngles;
-            float list=Mathf.DeltaAngle(0,angles.z);
-            string job=latest.Pilot==0 ? "Free" : "#"+latest.Pilot;
-            string crewSpeed=self.Mode==Mode.Helm ? "" : $"     {Harbor.Speed(h):F1} kn   {readings.Degrees:000}°";
-            GUI.Box(new Rect(16,14,352,53),$"<b>MINNOW    /    #{Me}   {self.Mode}      HELM   {job}</b>\nList {list:F1}°     Load {latest.Cargo}{crewSpeed}");
-            string prompt=Watch.Prompt(self,h,latest.Line,latest.Cargo,latest.Pilot,latest.Hatch!=0,latest.Ice!=0);
-            if (self.Mode==Mode.Deck && prompt.Length==0)
+            if(!menu)
             {
-                for(int i=0;i<6;i++)
-                    if(Vector3.Distance(self.Pos.U(),Deck.Casting(i).U())<.52f)
-                        prompt=$"Casting rail  {i+1}    /    {(i<3 ? "Port" : "Starboard")}";
+                float scale=DeckDisplay.Scale(Screen.width,Screen.height,hudScale);
+                // Keep the full-size gauge below the flood diagnostics on short screens.
+                if(stats && ShowingHelm)scale=Mathf.Min(scale,Screen.height/720f);
+                GUI.matrix=Matrix4x4.Scale(Vector3.one*scale);
+                width=Screen.width/scale;height=Screen.height/scale;
             }
-            if (latest.Box.Owner==Me) prompt="Tote in hand     G  Drop     LMB  Throw";
-            else if (latest.Box.CanTake(self,latest.Cargo,latest.Line))
-                prompt=Deck.Nearby(self.Pos,self.Mode,latest.Cargo)==Fixture.None
-                    ? "E  Take cargo tote" : prompt+"     F  Take tote";
-            prompt=self.Mode==Mode.Ghost ? "Ghost   /   WASD inspect deck    T signal a leak or loose tote    Revive at pier" :
-                FishingPrompt(self,width,height,CrewPrompt(self,prompt));
-            DangerHud(self,width,height);
-            bool helm=ShowingHelm;
-            if(prompt!=null)
+            DeckHud(self,width,height);
+            if (stats && !menu)
             {
-                WorkHud(self,width,height);
-                float left=helm ? Mathf.Max(GaugeWidth(width)+28,width/2-325):width/2-325;
-                if(helm) prompt+="     N  Monitor";
-                GUI.Box(new Rect(left,height-71,Mathf.Min(650,width-left-12),48),prompt+"\nF1  Controls & mic    F3  Stats    Q  Brace    MMB  Ping / hold for orders");
-                GUI.Label(new Rect(width/2-4,height/2-10,18,22),"+");
-            }
-            string rules=latest.Pranks==0 ? "Rescues only" : "Crew pranks on";
-            if (self.Protected>0) rules+=$"   /   Protected {self.Protected*Motor.Dt:F1} s";
-            GUI.Box(new Rect(width-268,14,252,28),rules);
-            if (stats)
-            {
+                var angles=h.Rotation.U().eulerAngles;
                 ulong rtt=net.IsServer ? 0 : transport.GetCurrentRtt(NetworkManager.ServerClientId);
-                GUI.Box(new Rect(16,latest.Risk.Enabled!=0 ? 255:board==null ? 73:151,421,174),
+                GUI.Box(new Rect(16,250,421,174),
                     $"{(net.IsHost ? "HOST" : "GUEST")}    {fps:F0} fps    RTT {rtt} ms    Tick {latest.Tick}\n"+
                     $"Ack {self.Ack} / {sequence}     Correction {correction:F3} m    Max {peak:F2}\n"+
                     $"Pitch {Mathf.DeltaAngle(0,angles.x):F1}°    Lift {latest.Support/1000:F1} kN    Sea {latest.Sea+1}\n"+
@@ -267,19 +247,12 @@ namespace Minnow
                     $"Tote {latest.Box.Mode}    Owner {latest.Box.Owner}    Revision {latest.Box.Revision}\n"+
                     $"Spray and prints {effectCount}    Entries {WaterEntries}");
             }
-            for (int i=0;i<6;i++)
-            {
-                var s=display.At(i);
-                if (s.Id==0 || s.Id==Me || s.Mode==Mode.Ghost) continue;
-                Vector3 p=eyes.WorldToScreenPoint(s.World(display.Hull).U()+Vector3.up*(s.Height+.22f));
-                string tag=Danger.Wet(s.Mode) && latest.Risk.Enabled!=0 ? $"Rescue {(ExposureFor(s.Id)-s.Exposed)*.02f:F1}s" :
-                    (s.Holding ? "Carrying" : s.Mode.ToString())+(s.Protected>0 ? "  SAFE":"");
-                if (p.z>0 && p.z<80) GUI.Box(new Rect(p.x/GUI.matrix.m00-96,height-p.y/GUI.matrix.m11,192,24),NameOf(s.Id)+"  "+tag);
-            }
-            if (!menu) {OrderHud(width,height);VoiceHud(width);if(helm) DrawGauges(width,height);return;}
+            if(!menu)return;
             GUILayout.BeginArea(new Rect(width-365,20,345,Mathf.Min(740,height-28)),GUI.skin.box);
             GUILayout.Label("<b>SEA TRIALS     /     F1 to resume</b>");
-            if(GUILayout.Button(voiceSettings ? "Back to trial controls":"Crew voice and per-player volume")) voiceSettings=!voiceSettings;
+            if(GUILayout.Button(deckOptions ? "Back to trial controls":"HUD, captions and sound mix")){deckOptions=!deckOptions;voiceSettings=false;}
+            if(deckOptions){DeckOptions();GUILayout.EndArea();return;}
+            if(GUILayout.Button(voiceSettings ? "Back to trial controls":"Crew voice and per-player volume"))voiceSettings=!voiceSettings;
             if(voiceSettings)
             {
                 VoiceControls();
@@ -288,6 +261,9 @@ namespace Minnow
                 GUILayout.EndArea();return;
             }
             trialScroll=GUILayout.BeginScrollView(trialScroll);
+            GUILayout.Label(latest.Pranks==0?"Rescues only":"Crew pranks on");
+            GUILayout.Label("Tab  Trip summary     F3  Diagnostics\nWASD  Move     E  Use     Q  Brace     G  Drop\nR  Rod / fish / pack     LMB  Cast / strike / wind\nRMB  Ease     X  Cut     B  Bait / clear intake\nE  Take / leave helm     C  Camera     N  Monitor\nLMB  Toss / hold to catch     E  Gloves\nMMB  Ping / hold for orders     V  Radio\nP  Pump     T  Patch     Q + T  Seal seam\nM  Tie / cast off     Hold H  Sell and end day");
+
             compact=GUILayout.Toggle(compact,"Compact helm instruments");
             fov=Slider("Field of view",fov,55,105);
             FishingFocusOption();

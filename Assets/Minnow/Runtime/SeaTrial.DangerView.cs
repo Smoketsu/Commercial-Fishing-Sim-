@@ -48,7 +48,7 @@ namespace Minnow
         {
             if(warning) return;
             warning=eyes.gameObject.AddComponent<AudioSource>();
-            warning.playOnAwake=false;warning.spatialBlend=0;
+            warning.priority=18;warning.volume=Level(Bus.Alerts);warning.playOnAwake=false;warning.spatialBlend=0;
             gale=Loop("Gale",4);
             motor=Loop("Diesel",5);
             strain=Loop("Hull strain",6);
@@ -135,8 +135,8 @@ namespace Minnow
                 Transform seam=view.seams[i];
                 bool active=water.Open(i+1);
                 seam.gameObject.SetActive(active);
-                if(!active) continue;
-                Mix(leaks[i],.76f+.24f*Mathf.Clamp01(water.Points/100),i==0 ? 1:.89f);
+                if(!active) {leaks[i].Stop();continue;}
+                Mix(leaks[i],Level(Bus.Machinery)*(.76f+.24f*Mathf.Clamp01(water.Points/100))*(1-.67f*mix.Under),i==0 ? 1:.89f);
                 float wet=Mathf.Clamp01((i==0 ? water.Left:water.Right)/2200f);
                 seam.GetChild(0).localScale=new Vector3(.66f+.42f*wet,.009f,.48f+.68f*wet);
                 for(int j=1;j<seam.childCount;j++)

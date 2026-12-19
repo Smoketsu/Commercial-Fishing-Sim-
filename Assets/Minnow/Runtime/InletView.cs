@@ -63,6 +63,7 @@ namespace Minnow
         AudioClip[] clips;
         readonly bool[] sounding=new bool[4];
         public enum Cue { Shutter, Breath, Blow, Halyard }
+        public float ListenerGain=1;
         public event System.Action<Cue,Vector3> OnCue;
 
         public void PrepareSound()
@@ -104,6 +105,7 @@ namespace Minnow
         void Sound(int i,bool play,V position,bool quiet)
         {
             var source=sounds[i];
+            source.volume=ListenerGain*(i==3?.045f:.085f);
             if(!quiet && play && !sounding[i])
             {
                 source.transform.position=position.U();
@@ -210,7 +212,6 @@ namespace Minnow
                 t.localScale=p.Scale.U();
             }
             bool quiet=cut || reviewing || !connected || f.Return || radio || snap.Risk.Alert || snap.Risk.Water.Alarm || f.Storm;
-            for(int i=0;i<6;i++)if(snap.Fishing.At(i).Phase==RodPhase.Dip)quiet=true;
             var a=motion.Surface;
             Sound(0,f.Buyer && Mathf.Cos(f.Shift*.108f)<-.85f,new V(-16.7f,2,-96),quiet);
             Sound(1,a[0].Breath>.55f || a[1].Breath>.55f,a[0].Breath>a[1].Breath?a[0].Point:a[1].Point,quiet);

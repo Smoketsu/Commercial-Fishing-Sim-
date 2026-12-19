@@ -26,6 +26,9 @@ namespace Minnow
         Material foam,ridge,shelter;
         AudioSource wash,hiss,lap,impact;
         bool showing;
+        public float ListenerLevel=1,Cutoff=20000;
+        public float LastImpact {get;private set;}
+        readonly AudioLowPassFilter[] filters=new AudioLowPassFilter[4];
         float ISea.Height(V p)
         {
             int misses=ocean.DisplayMisses;
@@ -63,7 +66,7 @@ namespace Minnow
         }
         void OnDestroy()
         {
-            foreach(var a in new[]{wash,hiss,lap,impact})if(a && a.clip)Destroy(a.clip);
+            foreach(var a in new[]{wash,hiss,lap,impact})if(a && a==impact && a.clip)Destroy(a.clip);
             if(mesh)Destroy(mesh);
             if(foam)Destroy(foam);
             if(ridge)Destroy(ridge);
@@ -180,13 +183,20 @@ namespace Minnow
             {
                 mesh.SetVertices(points);mesh.SetUVs(0,uv);mesh.SetTriangles(indices,0);
             }
-            float gain=s.sound*(duck?.3f:1);
+            float gain=s.sound*ListenerLevel*(duck?.52f:1);
+            var bowAxis=frame.Direction(V.UnitZ).U();
+            Vector3 origin=frame.Origin.U();
+            wash.transform.position=origin-s.transom*bowAxis;
+            hiss.transform.position=origin+s.stem*bowAxis;
+            lap.transform.position=origin;
+            foreach(var filter in filters)filter.cutoffFrequency=Cutoff;
             Mix(wash,Mathf.Abs(field.Wash)*gain,.8f+.35f*Mathf.Abs(field.Wash));
             Mix(hiss,(field.Hiss+.58f*field.Overwash)*gain,1);
             Mix(lap,field.Lap*gain,.87f);
             if(field.Slap>.03f)
             {
-                impact.panStereo=field.ImpactSide*.46f;
+                LastImpact=Time.unscaledTime;
+                impact.transform.position=origin+bowAxis*(s.stem*.62f)+frame.Direction(V.UnitX).U()*(field.ImpactSide*s.halfBeam);
                 impact.PlayOneShot(impact.clip,field.Slap*gain);
             }
         }
@@ -204,23 +214,26 @@ namespace Minnow
         }
         AudioSource Source(int kind)
         {
-            var a=gameObject.AddComponent<AudioSource>();
+            var child=new GameObject("Water contact "+kind);
+            child.transform.SetParent(transform,false);
+            var a=child.AddComponent<AudioSource>();
+            a.spatialBlend=kind==2?.38f:.84f;a.dopplerLevel=0;a.minDistance=3;
+            a.rolloffMode=AudioRolloffMode.Linear;a.maxDistance=34;
+            filters[kind]=child.AddComponent<AudioLowPassFilter>();
             a.playOnAwake=false;a.loop=kind!=3;a.volume=kind==3?1:0;
-            var samples=new float[kind==3?12000:72000];
+            if(kind!=3)
+            {
+                a.clip=Resources.Load<AudioClip>("DeckAudio/"+(kind==1?"Spray":"Water"));
+                return a;
+            }
+            var samples=new float[12000];
             var rng=new System.Random(150+kind);
             float low=0,mid=0;
             for(int i=0;i<samples.Length;i++)
             {
                 float t=i/24000f,n=(float)rng.NextDouble()*2-1;
                 mid+=.21f*(n-mid);low+=.037f*(mid-low);
-                float pulse=.7f+.18f*Mathf.Sin(t*5)+.12f*Mathf.Sin(t*13);
-                float wave=kind switch
-                {
-                    0=>(low*1.6f+.13f*mid)*(.77f+.23f*Mathf.Sin(t*89)),
-                    1=>(.24f*mid+.07f*n)*pulse,
-                    2=>pulse*pulse*(low+.16f*mid),
-                    _=>Mathf.Exp(-t*11)*(1.4f*low+.39f*Mathf.Sin(t*536)+.18f*Mathf.Sin(t*1164)+.22f*mid)
-                };
+                float wave=Mathf.Exp(-t*11)*(1.4f*low+.39f*Mathf.Sin(t*536)+.18f*Mathf.Sin(t*1164)+.22f*mid);
                 samples[i]=Mathf.Clamp(wave,-1,1)*Mathf.Clamp01(Mathf.Min(i,samples.Length-i)/150f);
             }
             a.clip=AudioClip.Create("Tin Minnow contact "+kind,samples.Length,1,24000,false);

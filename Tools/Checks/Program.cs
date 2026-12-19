@@ -51,3 +51,4 @@ foreach(int size in new[]{2,4,6})
 }
 OceanSpectrum.Run();
 DeckBench.Run();
+PresentationBench.Run();

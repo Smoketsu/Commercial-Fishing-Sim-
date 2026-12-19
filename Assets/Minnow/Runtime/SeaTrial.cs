@@ -43,7 +43,7 @@ namespace Minnow
             net.OnClientDisconnectCallback+=Disconnected;
             ocean.Set(0,1,0);
             vessel.ResetAtSea(false);
-            CacheLimbs();PrepareContacts();PrepareSpray();LoadComfort();PrepareProfile();
+            CacheLimbs();PrepareContacts();PrepareSpray();LoadComfort();ReadDeckOptions();PrepareDeckSound();PrepareProfile();
             allowPranks=PlayerPrefs.GetInt("minnow.pranks",1)!=0;
         }
         void OnDestroy()
@@ -236,11 +236,10 @@ namespace Minnow
         public void Accept(Snapshot snap)
         {
             if (snap.Tick<=latest.Tick) return;
-            if(snap.DayClock>0 && ((latest.DayClock>6000 && snap.DayClock<=6000) ||
+            if(DeckDisplay.Continuous(latest.Tick,snap.Tick,latest.Epoch,snap.Epoch) && snap.DayClock>0 && ((latest.DayClock>6000 && snap.DayClock<=6000) ||
                 (latest.DayClock>1500 && snap.DayClock<=1500))) Chime();
             if(latest.RecoveryClock.Active && !snap.RecoveryClock.Active && snap.DayClock==-1) Chime();
-            DangerSounds(snap);
-            ImpactSound(snap);
+            ObserveDeck(snap);
             older=latest; latest=snap; received=Time.unscaledTime;
             if (net.IsServer) {ObservePresence(snap);return;}
             ocean.Set(snap.Sea,snap.Gain,snap.Weather);
@@ -272,13 +271,23 @@ namespace Minnow
                 if (status=="Connected" || status=="Connecting...") status="Disconnected";
             }
             if(local!=null && local.IsSpawned) VoiceFrame();
+            if(underway && (local==null || latest.Get(Me).Id==0 || latest.DayClock<0 || latest.RecoveryClock.Active))StopDeckSound();
+            warning.volume=Level(Bus.Alerts);
+            if(reelAudio)reelAudio.volume=Level(Bus.Gear);
+            if(bellSource)bellSource.volume=Level(Bus.Alerts);
             if(local==null || latest.Tick==0 || latest.DayClock<0 || latest.RecoveryClock.Active)
             {
                 if(ocean.contact)ocean.contact.Clear();
                 ocean.ReleaseClock();
             }
             BuoyView();
-            if(inlet) inlet.Show(latest,board,local!=null,ScreenState,ocean,eyes,Time.unscaledTime-received,Radiocall);
+            if(inlet)
+            {
+                int held=latest.Fishing.Owned(Me);
+                bool bite=held>=0 && latest.Fishing.At(held).Phase==RodPhase.Dip;
+                inlet.ListenerGain=EnvironmentGain;
+                inlet.Show(latest,board,local!=null,ScreenState,ocean,eyes,Time.unscaledTime-received,Radiocall || bite);
+            }
             if(local!=null && latest.RecoveryClock.Active)
             {
                 fightCamera=default;
@@ -323,7 +332,7 @@ namespace Minnow
                     V.Lerp(a.Velocity,b.Velocity,alpha),V.Lerp(a.Angular,b.Angular,alpha),
                     V.Lerp(a.Centre,b.Centre,alpha));
                 ocean.contact.Show(contactFrame,display.Epoch,clock,gas,eyes,
-                    Radiocall || display.Risk.Alert || display.Risk.Water.Alarm || display.Risk.Storm);
+                    display.Risk.Alert || display.Risk.Water.Alarm || display.Risk.Storm);
             }
             smoothing*=Mathf.Exp(-Time.deltaTime*18);
             if (smoothing.LengthSquared()>.65f*.65f) smoothing=V.Zero;
@@ -341,7 +350,9 @@ namespace Minnow
             view.Mooring(board!=null && board.Tied);
             var mouse=UnityEngine.InputSystem.Mouse.current;
             bool winding=!menu && mouse!=null && mouse.leftButton.isPressed && !mouse.rightButton.isPressed;
-            RenderDanger(self);
+            DeckSound(self,stalled);
+            if(!stalled && display.DayClock>=0)RenderDanger(self);
+            else DangerIdle();
             if(self.Mode==Mode.Ghost) view.fish.Hide();
             else view.fish.Draw(display,self,view,ocean,eyes,winding);
             EmptyHands(self);

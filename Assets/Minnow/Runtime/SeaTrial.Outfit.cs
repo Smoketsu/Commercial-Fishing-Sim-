@@ -82,11 +82,11 @@ namespace Minnow
             if(menu || s.Mode==Mode.Ghost || ShowingHelm) return;
             var p=latest.Panel;
             string line="";
-            if(s.Mode==Mode.Helm || (s.Mode==Mode.Deck && Danger.AtLocker(s.Pos)))
+            if(s.Mode==Mode.Deck && latest.Hatch!=0 && Danger.AtLocker(s.Pos))
             {
                 string status=p.Red!=0 ? "REDLINE · Half speed":p.Blocked!=0 ? "Intake fouled":"Normal";
                 string action=s.Mode==Mode.Helm ? "N  Monitor helm":
-                    latest.Hatch==0 ? "E  Open hatch":p.Blocked!=0 ? $"Hold B  Clear intake  {p.Clear}%":"Hold N  Monitor";
+                    p.Blocked!=0 ? $"Hold B  Clear intake  {p.Clear}%":"Hold N  Monitor";
                 if(s.Mode==Mode.Deck && p.Engineer>0 && latest.At(p.Engineer-1).Id!=s.Id)
                     action="In use by "+NameOf(latest.At(p.Engineer-1).Id);
                 line=$"ENGINE   {p.Heat}%    {status}    /    {action}";
@@ -110,7 +110,7 @@ namespace Minnow
                     line=$"Practice buoy    {distance:F1} m   /   B at the rail    Hook reach {reach:F1} m";
                 }
             }
-            if(line.Length>0) GUI.Box(new Rect(w/2-290,h-179,580,28),line);
+            if(line.Length>0) Tile(w/2-268,h*.66f+54,536,37,line,seaGlass,Icon.None,18);
         }
     }
 }

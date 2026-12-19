@@ -63,120 +63,89 @@ namespace Minnow
             }
         }
 
-        void Pin(float height,V point,string text)
+        string TimeLeft(Sailor s)=>latest.Risk.Enabled==0?"":$" · {Mathf.Max(0,ExposureFor(s.Id)-s.Exposed+49)/50}s"+
+            (s.Mode==Mode.Towed && latest.Risk.Hauling!=0?" paused":"");
+
+        int DangerHud(Sailor self,float width,float height,out int others)
         {
-            var p=eyes.WorldToScreenPoint(display.Hull.World(point).U());
-            if(p.z>.05f) GUI.Box(new Rect(p.x/GUI.matrix.m00-88,height-p.y/GUI.matrix.m11-14,176,26),text);
-        }
-        void DangerHud(Sailor self,float width,float height)
-        {
-            var risk=latest.Risk;
-            if(risk.Enabled==0 || menu) return;
-            var water=risk.Water;
-            bool ghost=self.Mode==Mode.Ghost;
-            var old=GUI.color;
-            if(ghost)
+            var r=latest.Risk;
+            var water=r.Water;
+            int living=0;others=0;
+            float span=Mathf.Min(548,width-(menu?690:650)),left=menu?312:(width-span)*.5f,y=16;
+            void Notice(string text,Color tint,float fill=-1)
             {
-                GUI.color=new Color(.68f,.81f,.86f,.13f);
-                GUI.DrawTexture(new Rect(0,0,width,height),Texture2D.whiteTexture);
-                GUI.color=old;
+                Tile(left,y,span,40,text,tint,Icon.Alert,19,fill);
+                y+=45;
             }
-            string banner="";
-            if(risk.End!=Loss.None) banner=$"Drill ended    /    {risk.End}    /    Host F8 to reset";
-            else if(water.Critical>0) banner=$"SINKING IN {(Bilge.Grace-water.Critical)*.02f:F1}s    /    "+
-                (water.Holes==3 ? "Seal a seam and pump below 100":"Pump below 100");
-            else if(risk.Alert)
-            {
-                float turn=Danger.Delta(risk.Bearing,latest.Hull.Heading);
-                string helm=Harbor.Speed(latest.Hull)<=5 ? "Speed safe":
-                    Mathf.Abs(turn)<=45 ? "Bow aligned":(turn<0 ? "Turn port":"Turn starboard")+" or slow to 5 kn";
-                banner=$"SQUALL   {(risk.Until+49)/50}s    {risk.Bearing:000}°    {helm}    /    Q brace";
-            }
-            else if(water.Alarm) banner="FLOOD ALARM    /    Start pump and patch open seams";
-            else if(risk.Storm) banner="Squall overhead    /    Check stern bilge";
-            else if(risk.Easing) banner="Sea easing";
-            string gauge="";
-            if(water.Total>0 || water.Holes!=0 || water.Pump!=0 || latest.Hatch!=0)
-            {
-                string leaks=water.Holes==3 ? "BOTH SEAMS":water.Holes==1 ? "PORT LEAK":
-                    water.Holes==2 ? "STBD LEAK":"SEALED";
-                gauge=$"Bilge {water.Points:F1}    {leaks}    Pump {(water.Pump==0 ? "OFF":"ON")}"+
-                    (water.Slow ? "    Reduced thrust":"");
-            }
-            int alive=0;
-            string distress="";
+            if(Danger.Wet(self.Mode))
+                Notice((self.Mode==Mode.Towed?"On line":"Overboard · Swim to stern ladder")+TimeLeft(self),signalRed);
+            if(water.Critical>0)
+                Notice($"Sinking in {(Bilge.Grace-water.Critical+49)/50}s · Pump below 100"+(water.Holes==3?" and patch":""),signalRed,1-water.Critical/(float)Bilge.Grace);
+            Sailor first=default;
             for(int i=0;i<6;i++)
             {
                 var s=latest.At(i);
-                if(s.Id==0) continue;
-                if(s.Mode!=Mode.Ghost) alive++;
-                if(Danger.Wet(s.Mode))
+                if(s.Id==0)continue;
+                if(s.Mode!=Mode.Ghost)living++;
+                if(s.Id!=Me && Danger.Wet(s.Mode))
                 {
-                    string timer=$"{(ExposureFor(s.Id)-s.Exposed)*.02f:F1}s"+
-                        (s.Mode==Mode.Towed && risk.Hauling!=0 ? " paused":"");
-                    if(s.Id==Me) distress="OVERBOARD   "+timer+"   /   Swim to the stern ladder or catch the ring";
-                    else if(distress.Length==0)
-                    {
-                        var to=Fishery.Flat(s.Pos-latest.Hull.Origin);
-                        float bearing=Mathf.Repeat(Mathf.Atan2(to.X,to.Z)*Mathf.Rad2Deg,360);
-                        distress=$"OVERBOARD    {NameOf(s.Id)}    {timer}    {to.Length():F0} m at {bearing:000}°";
-                    }
+                    if(first.Id==0 || ExposureFor(s.Id)-s.Exposed<ExposureFor(first.Id)-first.Exposed)first=s;
+                    others++;
                 }
+            }
+            if(others>0)
+                Notice(NameOf(first.Id)+(first.Mode==Mode.Towed?" on line":" overboard")+" · "+DeckDisplay.Side(latest.Hull,first.Pos)+TimeLeft(first)+
+                    (others>1?$"   +{others-1}":""),signalRed);
+            if(r.Alert)
+            {
+                float turn=Danger.Delta(r.Bearing,latest.Hull.Heading);
+                string response=self.Mode!=Mode.Helm?"Brace · Q":Harbor.Speed(latest.Hull)<=5?"Speed safe":
+                    Mathf.Abs(turn)<=45?"Bow aligned":(turn<0?"Turn port":"Turn starboard")+" or slow to 5 kn";
+                Notice($"Squall {(r.Until+49)/50}s · {r.Bearing:000}° · {response}",honey,r.Until/(float)Danger.Warning);
+            }
+            if(water.Holes!=0 || water.Alarm || water.Pump!=0 || water.Total>0)
+            {
+                string leak=water.Holes==3?"Both seams":water.Holes==1?"Port leak":water.Holes==2?"Starboard leak":"Sealed";
+                Notice((water.Alarm?"Flood alarm · ":"")+$"{leak} · Bilge {(int)water.Points} · Pump "+(water.Pump!=0?"on":"off")+
+                    (water.Slow?" · Slow":""),water.Alarm?signalRed:honey);
+            }
+            if(latest.Panel.Red!=0 || latest.Panel.Blocked!=0 || latest.Panel.Forecast>0)
+                Notice(latest.Panel.Red!=0?"Redline · Half speed":latest.Panel.Forecast>0?$"Redline in {latest.Panel.Forecast}s":"Intake fouled · Service hatch",honey);
+            if(r.End!=Loss.None)Notice("Drill ended · "+r.End+(net.IsHost?" · F8 to reset":""),honey);
+            if(r.Auto!=0)Notice($"Course held · {r.Course:000}°",seaGlass);
+            if(menu)return living;
+            if(stats)GUI.Box(new Rect(16,430,425,44),
+                $"Port {water.Left/50f:F1}    Starboard {water.Right/50f:F1}    Valve {(water.Pump==0?"off":"bilge")}\n"+
+                $"Living {living}    Course hold {(r.Auto==0?"off":"on")}    Holes {water.Holes}");
+            return living;
+        }
+
+        void DangerPins(Sailor self,int others)
+        {
+            var water=latest.Risk.Water;
+            for(int i=0;i<6;i++)
+            {
+                var s=latest.At(i);
+                if(s.Id==0)continue;
+                if(s.Id!=Me && Danger.Wet(s.Mode))
+                    PinWorld(s.Pos.U()+Vector3.up,Tagged(s.Id,$" · {V.Distance(s.Pos,self.World(latest.Hull)):F0} m"+TimeLeft(s),284),signalRed);
                 if(s.Mark==Signal.Port || s.Mark==Signal.Starboard)
                 {
-                    var side=s.Mark==Signal.Port ? Bilge.Port:Bilge.Starboard;
-                    if(water.Open(side)) Pin(height,Danger.Seam(side)+V.UnitY*1.3f,"KNOCK    /    "+s.Mark);
+                    int side=s.Mark==Signal.Port?1:2;
+                    if(water.Open(side))PinWorld(display.Hull.World(Danger.Seam(side)+V.UnitY).U(),"Knock · "+s.Mark,honey);
                 }
                 if(s.Mark==Signal.Tote && display.Box.Mode==ToteMode.Deck)
-                    Pin(height,display.Box.Point+V.UnitY*.65f,"KNOCK    /    Loose tote");
+                    PinWorld(display.Hull.World(display.Box.Point).U(),"Knock · Loose tote",honey);
             }
-            if(stats)
-                GUI.Box(new Rect(16,440,395,42),
-                    $"Bilge    Port {water.Left/50f:F1}    Starboard {water.Right/50f:F1}    Valve {(water.Pump==0 ? "off":"bilge")}\n"+
-                    $"Open seams {(water.Holes==3 ? 2:water.Holes==0 ? 0:1)}    Living {alive}    Course hold {(risk.Auto==0 ? "off":"on")}");
-            if(water.Holes!=0)
+            bool free=DeckDisplay.Free(self,latest.Fishing,latest.Box.Owner,latest.Line.User);
+            if(others>0 && free && latest.Line.State==RingMode.Rack)
+                PinWorld(display.Hull.World(Deck.Rack).U(),"Life ring",signalRed);
+            if(water.Holes!=0 && (free || self.Mode==Mode.Ghost))
             {
-                for(int side=1;side<=2;side++)
-                    if(water.Open(side) && (ghost || self.Patch!=0))
-                        Pin(height,Danger.Seam(side)+V.UnitY*.6f,side==1 ? "Port seam":"Starboard seam");
-                if(!ghost && self.Patch==0) Pin(height,Deck.Hatch+V.UnitY*.4f,"Pump & patches");
+                if(self.Patch==0 && self.Mode!=Mode.Ghost)PinWorld(display.Hull.World(Deck.Hatch).U(),"Pump and patches",honey);
+                else for(int side=1;side<=2;side++)
+                    if(water.Open(side))PinWorld(display.Hull.World(Danger.Seam(side)).U(),side==1?"Port seam":"Starboard seam",honey);
             }
-            string action="";
-            if(ghost) action=self.SignalTicks>0 ? $"Ghost   /   Signal ready in {self.SignalTicks*.02f:F1}s" :
-                "Ghost   /   Move near an open seam or loose tote and tap T to signal";
-            else if(self.Mode==Mode.Deck && Danger.AtLocker(self.Pos))
-                action=latest.Hatch==0 ? "E   Open stern service hatch" :
-                    (water.Pump==0 ? "P   Start pump":"P   Stop pump")+
-                    (self.Patch!=0 ? "   /   Patch ready":water.Holes!=0 ? "   /   T   Take patch":"");
-            else if(self.Mode==Mode.Deck && self.Patch!=0 && water.Holes!=0)
-                action=water.Open(Danger.Nearby(self.Pos)) ? $"Hold Q + T    /    Sealing {self.Repair*100/Danger.Seal}%" :
-                    "Patch ready   /   Stand at the marked seam";
-            else if(self.Mode==Mode.Helm && alive==1)
-                action=risk.Auto==0 ? "Last survivor   /   P   Hold this heading":"Heading hold   /   P or steer to cancel";
-            else if(water.Holes!=0) action="Stern hatch   /   E open    P pump    T patch";
-            if(risk.Auto!=0 && self.Mode!=Mode.Helm) action+="    ·    Course held";
-            int row=0;
-            void Notice(string line,bool urgent)
-            {
-                if(string.IsNullOrEmpty(line)) return;
-                GUI.color=urgent ? new Color(1,.54f,.34f):old;
-                GUI.Box(new Rect(width/2-276,(board==null ? 145:148)+row++*26,552,25),line);
-                GUI.color=old;
-            }
-            if(water.Critical>0 || risk.Alert)
-            {
-                float remain=water.Critical>0 ? 1-water.Critical/(float)Bilge.Grace:risk.Until/(float)Danger.Warning;
-                float y=board==null ? 139:142;
-                GUI.color=Color.black;
-                GUI.DrawTexture(new Rect(width/2-276,y,552,4),Texture2D.whiteTexture);
-                GUI.color=water.Critical>0 ? new Color(1,.26f,.12f):new Color(1,.77f,.26f);
-                GUI.DrawTexture(new Rect(width/2-276,y,552*Mathf.Clamp01(remain),4),Texture2D.whiteTexture);
-                GUI.color=old;
-            }
-            Notice(banner,water.Alarm || risk.Alert);
-            Notice(distress,true);
-            Notice(gauge,water.Alarm);
-            Notice(action,false);
         }
     }
 }

@@ -62,6 +62,7 @@ namespace Minnow
                 if((cue&Contact.Enter)!=0)
                 {
                     WaterEntries++;
+                    if(s.Id==Me || (eyes.transform.position-point).sqrMagnitude<196)Caption("Splash · "+NameOf(s.Id));
                     b.entry=now;b.strength=t.Impact;b.breath=true;b.wetUntil=0;
                     point.y=surface;
                     Burst(i,point,t.Impact,true,s);
