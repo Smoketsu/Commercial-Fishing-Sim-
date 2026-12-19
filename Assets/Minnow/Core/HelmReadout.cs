@@ -21,8 +21,9 @@ namespace Minnow
         static float Wrap(float a)=>(a%360+360)%360;
         int epoch;
         bool initialized;
-        public static bool Visible(ulong me,ulong pilot,Mode mode,PortView screen,bool connected)=>
-            connected && screen==PortView.Sailing && me!=0 && me==pilot && mode==Mode.Helm;
+        // Only the overlay depends on camera choice. The bridge panel stays live.
+        public static bool Visible(ulong me,ulong pilot,Mode mode,PortView screen,bool connected,bool exterior)=>
+            exterior && connected && screen==PortView.Sailing && me!=0 && me==pilot && mode==Mode.Helm;
 
         public void Sample(Frame pose,float throttle,float rudder,Instruments panel,Bilge water,
             int rank,int vesselEpoch,float dt)

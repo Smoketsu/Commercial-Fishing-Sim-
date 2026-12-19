@@ -75,18 +75,19 @@ namespace Minnow
         {
             var w=new Watch();
             w.Join(1);w.Join(8);
-            bool Visible(int i)=>HelmReadout.Visible(w.Crew[i].Id,w.Pilot,w.Crew[i].Mode,PortView.Sailing,true);
+            bool Visible(int i,bool exterior=true)=>HelmReadout.Visible(w.Crew[i].Id,w.Pilot,w.Crew[i].Mode,PortView.Sailing,true,exterior);
             for(int i=0;i<2;i++) w.Crew[i].Board(Deck.Pilot);
             w.Act(1,ActionKey.Use,Level);
-            Check(Visible(1) && !Visible(0),"Guest helm");
+            Check(!Visible(1,false) && Visible(1,true) && !Visible(1,false),"Guest helm camera round trip");
+            Check(!Visible(0,true),"Non-pilot overlay");
             foreach(var state in new[]{PortView.Waiting,PortView.Desk,PortView.Return})
-                Check(!HelmReadout.Visible(8,8,Mode.Helm,state,true),"Stale HUD");
-            Check(!HelmReadout.Visible(8,8,Mode.Ghost,PortView.Sailing,true) &&
-                !HelmReadout.Visible(8,8,Mode.Helm,PortView.Sailing,false),"Ghost or detached");
+                Check(!HelmReadout.Visible(8,8,Mode.Helm,state,true,true),"Stale HUD");
+            Check(!HelmReadout.Visible(8,8,Mode.Ghost,PortView.Sailing,true,true) &&
+                !HelmReadout.Visible(8,8,Mode.Helm,PortView.Sailing,false,true),"Ghost or detached");
             w.Act(1,ActionKey.Use,Level);
             Check(!Visible(1),"Release");
             w.Act(0,ActionKey.Use,Level);
-            Check(Visible(0) && !Visible(1),"Pilot change");
+            Check(!Visible(0,false) && Visible(0,true) && !Visible(1),"Pilot change");
             w.Leave(1);
             Check(w.Pilot==0 && !Visible(0),"Lost pilot");
             w.Act(1,ActionKey.Use,Level);
