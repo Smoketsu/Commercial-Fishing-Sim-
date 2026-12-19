@@ -73,6 +73,48 @@ namespace Minnow
             a.Clear();
             Check(a.Stations+a.Drops+a.Count==0,"Reset");
         }
+        static void OverBow()
+        {
+            foreach(int rate in new[]{25,50,120})
+            {
+                var fx=new SailingWater();
+                var water=new TestWater{Level=1.68f};
+                float dt=1f/rate;
+                int i=0;
+                void Step(int epoch=1,float severity=1)
+                {
+                    fx.Step(Ship(i*dt*5,5),water,i*dt,epoch,1,severity);
+                    i++;
+                }
+                for(int j=0;j<rate;j++)Step();
+                Check(fx.Overwash==0 && fx.Flecks==0,"Water below lip");
+                water.Level=2.3f;
+                for(int j=0;j<rate/2;j++)Step();
+                Check(fx.Shelter>0 && fx.Overwash>.5f && fx.Flecks>0 &&
+                    fx.Flecks<=fx.Spindrift.Length,"Missing or unbounded breaker");
+                int mid=SailingWater.Columns*(SailingWater.Rows/2)+SailingWater.Columns/2;
+                Check(fx.Sheet[mid].Opacity>.8f,"Crest did not cross forepeak");
+                var hull=Ship((i-1)*dt*5,5);
+                foreach(var p in fx.Sheet)Check(hull.Local(p.Position).Z>4.75f,"Sheet entered cabin");
+                for(int j=0;j<fx.Flecks;j++)
+                    Check(hull.Local(fx.Spindrift[j].Position).Z>4.75f,"Spray entered cabin");
+                water.Level=0;
+                for(int j=0;j<2*rate;j++)Step();
+                Check(fx.Overwash==0 && fx.Flecks==0 && fx.Shelter==0,"Runoff did not clear");
+                water.Level=2.3f;
+                for(int j=0;j<rate/2;j++)Step();
+                water.Level=float.NaN;
+                Step();
+                Check(fx.Overwash==0 && fx.Flecks==0 && fx.Shelter==0,"Lost projection retained sheet");
+                water.Level=2.3f;
+                Step();
+                Check(fx.Overwash==0 && fx.Flecks==0,"False breaker on reacquisition");
+                Step();Step(2);
+                Check(fx.Overwash==0 && fx.Flecks==0,"Cut retained old breaker");
+                for(int j=0;j<rate;j++)Step(2,.5f);
+                Check(fx.Overwash==0 && fx.Shelter==0,"Ordinary sea changed");
+            }
+        }
         static void WetShoulder()
         {
             var a=new SailingWater();

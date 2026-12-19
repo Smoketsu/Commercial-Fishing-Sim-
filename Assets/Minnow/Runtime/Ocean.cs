@@ -56,7 +56,7 @@ namespace Minnow
         void Bands()
         {
             var a=Severity<1 ? Vector3.Lerp(settings.calm,settings.moderate,Severity)
-                : Vector3.Lerp(settings.moderate,settings.rough,Severity-1);
+                : Vector3.Lerp(settings.moderate,settings.rough+settings.stormLift,Severity-1);
             // Changing wind, patch size or orientation invalidates the spectrum.
             // Vary only amplitude, roughness and foam over the same travelling waves.
             float t=water.simulationTime;

@@ -32,8 +32,117 @@ namespace Minnow
         uint noise=3217;
         float Rand(){noise=unchecked(noise*1664525+1013904223);return (noise>>8)/16777216f;}
         static float Sat(float a)=>Math.Clamp(a,0,1);
+        // Transport only the part of a crest that actually clears the raised
+        // forepeak. The three columns are port, stem and starboard. Sample the
+        // native surface without deformation, so our bow wave cannot feed back.
+        public const int Rows=31,Columns=51;
+        public struct Breaker { public V Position; public float Opacity; }
+        public readonly Breaker[] Sheet=new Breaker[Rows*Columns];
+        public readonly Drop[] Spindrift=new Drop[384];
+        readonly V[] water=new V[Rows];
+        public int Flecks {get;private set;}
+        public float Overwash {get;private set;}
+        // Draw-only depression under the sealed wheelhouse. No gameplay
+        // sampler includes these local deformations. Do not hide the forepeak.
+        public const float CabinZ=2.62f,CabinWidth=4.12f,CabinLength=5.28f;
+        public float Shelter {get;private set;}
+        void Cabin(Frame hull,ISea sea,float severity)
+        {
+            Shelter=0;
+            if(severity<=.5f)return;
+            for(int i=0;i<6;i++)
+            {
+                V p=hull.World(new V(i%2==0?-1.28f:1.28f,.12f,1.05f+1.62f*(i/2)));
+                float y=sea.Height(p);
+                if(!float.IsNaN(y))Shelter=Max(Shelter,y-p.Y);
+            }
+            Shelter=Min(2.1f,Shelter*1.23f);
+        }
+        public float Lip=7.36f,LipHeight=.95f;
+        bool validLip;
+        float mist;
+        void Drain()
+        {
+            Array.Clear(water,0,Rows);
+            validLip=false;Overwash=mist=0;Flecks=0;
+        }
+        void Forepeak(Frame hull,ISea sea,float now,float dt,float severity)
+        {
+            if(dt<=0 || dt>.12f || severity<=.5f || SprayScale<=0)
+            {
+                if(validLip || Flecks>0)Drain();
+                return;
+            }
+            float width=Beam*.63f;
+            float Probe(int side)
+            {
+                V p=hull.World(new V(side*width,LipHeight-.04f*Abs(side),Lip-.69f*Abs(side)));
+                return sea.Height(p)-p.Y;
+            }
+            V level=new V(Probe(-1),Probe(0),Probe(1));
+            if(float.IsNaN(level.X+level.Y+level.Z)){Drain();return;}
+            float scale=Sat((severity-.5f)*3);
+            V head=V.Min(new V(1.25f),V.Max(V.Zero,level))*scale;
+            if(!validLip){validLip=true;return;}
+            float flow=2.9f+.49f*Math.Clamp(Speed,0,7);
+            float shift=dt*flow*(Rows-1)/2.5f;
+            Overwash=0;
+            // Walk aft to forward so the source rows still hold the previous frame.
+            for(int row=Rows-1;row>=0;row--)
+            {
+                float a=row-shift;
+                int k=Math.Max(0,(int)a);
+                V h=a<=0 ? V.Lerp(head,water[0],row/shift)
+                    : V.Lerp(water[k],water[Math.Min(Rows-1,k+1)],a-k);
+                water[row]=h;
+                Overwash=Max(Overwash,Max(h.X,Max(h.Y,h.Z))*(1-row/(float)(Rows-1)));
+            }
+            for(int i=Flecks-1;i>=0;i--)
+            {
+                ref var d=ref Spindrift[i];
+                d.Age+=dt;
+                d.Velocity+=(Wind*2.3f-V.UnitY*9.81f)*dt;
+                d.Position+=d.Velocity*dt;
+                V local=hull.Local(d.Position);
+                if(d.Age>=d.Life || local.Z<Lip-2.56f || local.Y<.35f)
+                    Spindrift[i]=Spindrift[--Flecks];
+            }
+            if(Overwash<.002f){Overwash=0;return;}
+            V right=hull.Direction(V.UnitX),forward=hull.Direction(V.UnitZ);
+            for(int row=0;row<Rows;row++)
+            {
+                V h=water[row];
+                float v=row/(float)(Rows-1);
+                float arc=4*v*(1-v);
+                for(int col=0;col<Columns;col++)
+                {
+                    float u=2f*col/(Columns-1)-1,edge=Abs(u);
+                    float height=h.Y*(1-edge)+(u<0?h.X:h.Z)*edge;
+                    float froth=Sat(height*4);
+                    float churn=Sin(15*u+13*v-11*now)+.55f*Sin(29*u-21*v+15*now);
+                    float x=u*(width+.30f*v*Beam)+.07f*churn*arc;
+                    float z=Lip-2.5f*v-.69f*u*u*(1-v);
+                    float y=LipHeight-.04f*u*u-.13f*v+height*(1-.47f*v)
+                        +froth*(.04f+arc*(.42f+.111f*churn)+.028f*churn);
+                    V p=hull.World(new V(x,y,z));
+                    float alpha=froth*Sat((1-v)*5)*Sat((1-edge)*9);
+                    Sheet[row*Columns+col]=new Breaker{Position=p,Opacity=alpha};
+                    // Break off the leading edge. Initial velocity is relative
+                    // to the moving contact, then the drops fly in world space.
+                    if(alpha<=0 || row==0 || Flecks>=Spindrift.Length)continue;
+                    mist+=alpha*dt*SprayScale*(2.08f+.76f*churn);
+                    if(mist<1)continue;
+                    mist-=1;
+                    Spindrift[Flecks++]=new Drop{Position=p,
+                        Velocity=hull.At(p)-forward*(1+4*Rand())+right*(u*3+Rand()*3-1.5f)
+                            +V.UnitY*(.7f+Rand()*3.6f),
+                        Life=.24f+.42f*Rand(),Size=.008f+.042f*Rand()};
+                }
+            }
+        }
         public void Clear()
         {
+            Drain();Shelter=0;
             Count=Stations=Drops=head=serial=0;
             Wash=Speed=Slap=Hiss=Lap=0;
             ready=tracking=false;
@@ -60,6 +169,8 @@ namespace Minnow
             V fw=V.Normalize(Fishery.Flat(hull.Direction(V.UnitZ)));
             V side=V.Cross(V.UnitY,fw);
             Speed=V.Dot(hull.Velocity,fw);
+            Cabin(hull,sea,severity);
+            Forepeak(hull,sea,now,dt,severity);
             float ahead=Sat((Speed-.25f)/6.5f);
             float drive=Sat((Abs(Speed)-.25f)/6.5f);
             for(int i=Drops-1;i>=0;i--)

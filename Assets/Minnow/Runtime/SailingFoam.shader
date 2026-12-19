@@ -41,6 +41,14 @@ Shader "Minnow/Sailing foam"
             float4 Frag(Out i) : SV_Target
             {
                 float edge=saturate(1-dot(i.uv.xy,i.uv.xy));
+                if(i.uv.w<-1.5)
+                {
+                    float2 st=i.uv.xy*float2(6,3.4)-float2(0,_Time.y*5);
+                    float curl=Noise(st)+.5*Noise(3.9*st);
+                    float air=smoothstep(.66,1.54,curl+.55*Noise(13*st+curl));
+                    float3 tint=lerp(float3(.036,.21,.24),float3(.84,.94,.95),air);
+                    return float4(tint,i.uv.z*(.53+.46*air));
+                }
                 if(i.uv.w<0) return float4(.83,.95,1,edge*i.uv.z);
                 float2 p=i.world;
                 float cloud=Noise(p*1.64+_Time.y*.4);
