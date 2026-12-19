@@ -8,6 +8,16 @@ Use [feature/0.9.7-environment](https://github.com/Smoketsu/Commercial-Fishing-S
 | 1ad667ca1d9189e11e8b585bdb0142ab545ea8e9 | Artwork, behavior, generation, presentation, developer controls |
 | f7c012ca854fa7cd6ff65c5711720dc9b537a220 | Tests, performance harness, sightlines and preview source |
 
+## Western mainland revision
+
+Pull the complete environment branch, including the waterfront revision, before regenerating. At integration check, main at 53dc1f5 carried the earlier island version. Keep the movement, ocean, refit, audio and interaction changes on main. All code changes since 1705bd1 stay inside the environment assignment.
+
+- The western wall at X −137 previously ended in water. The hillside now overlaps a fixed mainland from Z −5200 to +5200 extending west to X −4800. Its endpoints are beyond the normal 3,500 m camera range from the harbor. The land is finite. Two bays flank the port and the northern headland reaches X −85 at Z 78. The eastern grounds, reverse approach, tow, light, schools and berth retain their coordinates. Sailing behind the old town through the hillside is closed.
+- InletMainland supplies the same ordered shore to the terrain, an independent static MeshCollider and swimmer projection. Keep the generated WesternShore.asset. Switching graphics off should leave the boundary intact. Run FixedShoreAndPracticeReturn for the new collider count and disabled-scenery ray. Steer and swim along the new faces at both ends of town, including the joins near (−46, −158) and (−97, −61). Test swell, two clients, reconnect and recovery. No edits to water physics, saves or networking. All peers should use the same build.
+- Compare from (133, 96, 34) looking at (−66, 15, −83), then at the helm heading south near (10, 2.43, 31) looking to starboard. Verify the ridge remains behind the town through the detail switch. The offline 28-second reel cuts to the revised world at 3 seconds and to the helm at 15. Water, light, sound and camera travel are review effects. The reported Unity GPU and collision checks are still pending.
+- All 95 portable cases and their diagnostics matched the prior branch output. WetBoundary now also tests the mainland bends, joins, caps and dry footprint. The mesh harness verified all 64 control points, identical ground vertices in both detail levels and 98 cross-sections one metre apart behind the former edge. Minimum sampled ground elevation was 1.02 m above still water. The core and art compiled against .NET Standard 2.1. The 256-day encounter and simulated network results below were unchanged.
+- Current geometry is 111 parts, 373,617 triangles and 1,827 atlas colors. Reduced meshes save 221,386 triangles before culling. During offline rendering the 12,000-sample pose benchmarks measured median and p95 of 6.02 and 9.81 µs at the quay, 9.63 and 10.58 µs on the grounds, zero measured allocations. Use the 0.9.9 performance card on main for Unity measurements, including shadows at the quay.
+
 ## Waterfront revision
 
 **Regenerate Sea Trial after pulling 9c3919c.** The generated motion indices and the part order have changed. Do not open an older generated scene in Play Mode. No edits to ocean physics, Tin Minnow, marker positions, the shore contact model, networking or fish handling are required for this revision.
@@ -19,7 +29,7 @@ Use [feature/0.9.7-environment](https://github.com/Smoketsu/Commercial-Fishing-S
 ## Run the scene
 
 1. Back up project edits and company slots. Follow [Windows setup](../README.md#first-launch-on-windows) for a fresh Unity 6000.0 LTS HDRP 17 project. For an existing project replace the imported Assets/Minnow source with this complete branch including metadata. Keep the generated folder and its GUIDs. Resolve package imports first.
-2. Run **Minnow → 1 Generate and open Sea Trial** twice. Confirm one Gull Inlet world root at identity, seven shore colliders, one company buyer with the original fender, four berth lamps and one set of rigs. Check the Console and verify that the generated Inlet folder reuses the two materials, texture and mesh GUIDs. Nothing requires manual scene wiring.
+2. Run **Minnow → 1 Generate and open Sea Trial** twice. Confirm one Gull Inlet world root at identity, eight shore colliders, one company buyer with the original fender, four berth lamps and one set of rigs. Check the Console and verify that the generated Inlet folder reuses the two materials, texture and mesh GUIDs. Nothing requires manual scene wiring.
 3. Run Edit Mode and Play Mode including FixedShoreAndPracticeReturn and NativeDisplacementContactAndCut. Save XML, Editor.log and graphics settings. Build once with **Minnow → 2 Build Windows test player**. Distribute that exact build to every tester. Protocol 15 and CFY4 stay unchanged. Older peers lack the shore constraints.
 4. Host practice starts by the real schools. The village remains visible. The landing and its people follow the company quay and disappear on tow. In a company, look left before sailing, leave north and return between the original markers below the docking limit. Use M and hold H. Check one settlement and one payroll following immediate sale, late tow, flood, wipe, skip, failed write with retry, guest reconnect and unsigned reload. Compare both screens during out-of-order reports and snapshots. Follow [Full Loop](FullLoop.md) and [Recovery](Recovery.md).
 
@@ -51,7 +61,7 @@ Select the world root in Play Mode. Use the Game view alongside Scene view to in
 - Match berth eye (7,4,−87) looking at (−15,3.15,−96), helm (0,2.43,−93.43) looking north at 78° vertical, port rail (−1.4,2.43,−99) looking west, waterline (−4,.27,−100) looking at (−14,1,−92), outer helm (13,2.43,39.43) looking toward (−7,2,−66). Record the uncut helm run, a close lift and release, cove dive, both guest and host bearings on a crossing, and the return. Only stage the whale after an ordinary day.
 - The earlier 76 s film is an offline reconstruction. It uses the generated environment meshes and motion, exported main hull and an approximate original berth and ridge field. Film water, sky, sound, sunset, boat path and cameras are independent review effects. The pod uses seed 8. The whale is forced. The matched stills include the final retaining-wall rocks and raised shutter adjustment made after the film. Neither artifact substitutes for capture of HDRP, the fishing HUD or an actual crew.
 
-## Evidence from this branch
+## Earlier waterfront benchmark
 
 Reproduce with .NET 8 in the repository root.
 
@@ -136,4 +146,24 @@ python3 movie.py 3 13
 python3 movie.py 13 32
 python3 movie.py 32 50
 bash finish-village.sh
+```
+
+## Rebuild the mainland comparison
+
+Use the same dependencies as the earlier reels. Run from the repository root with the previous revision available locally.
+
+```sh
+out=$(mktemp -d)
+mkdir -p "$out/base"
+git archive 1705bd1 -- Assets/Minnow Tools/Inlet | tar -x -C "$out/base"
+dotnet run -c Release --project "$out/base/Tools/Inlet" -- "$out/old" --village
+dotnet run -c Release --project Tools/Loft -- "$out/boat.json"
+dotnet run -c Release --project Tools/Inlet -- "$out" --village
+cp Tools/Inlet/*.py Tools/Inlet/finish-coast.sh "$out/"
+cd "$out"
+export VILLAGE=coast W=960
+INLET_DATA=old/scene.bin python3 movie.py 0 3
+python3 movie.py 3 15
+python3 movie.py 15 28
+bash finish-coast.sh
 ```
