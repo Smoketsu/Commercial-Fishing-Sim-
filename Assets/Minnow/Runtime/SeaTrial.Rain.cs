@@ -12,7 +12,7 @@ namespace Minnow
 
         // One dynamic mesh. Wrap a deterministic world-space field around the eye
         // so the spray follows the incoming wind even when the player turns.
-        void Rain(float amount,int direction)
+        void Rain(float amount,int direction,bool cabin=false)
         {
             bool active=amount>.1f;
             if(streaks.gameObject.activeSelf!=active) streaks.gameObject.SetActive(active);
@@ -47,6 +47,17 @@ namespace Minnow
                 {
                     vertices[j]=vertices[j+1]=vertices[j+2]=Vector3.zero;
                     continue;
+                }
+                // In the wheelhouse, keep the exterior streaks visible through
+                // the windows. Reject the whole segment inside the cabin.
+                if(cabin)
+                {
+                    var q=display.Hull.Local((anchor+p).N());
+                    if(Mathf.Abs(q.X)<1.84f && q.Z>.55f && q.Z<4.87f)
+                    {
+                        vertices[j]=vertices[j+1]=vertices[j+2]=Vector3.zero;
+                        continue;
+                    }
                 }
                 vertices[j]=p-edge;
                 vertices[j+1]=p+edge;

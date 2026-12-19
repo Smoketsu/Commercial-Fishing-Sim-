@@ -44,11 +44,16 @@ namespace Minnow
             if(contact)contact.Clear();
         }
 
+        float localSea=-1;
+        public void LocalSea(float strength)=>localSea=2*Mathf.Clamp01(strength);
+        float TargetSea=>localSea<0 ? SeaState:localSea;
+        public SquallBank bank;
+
         void FixedUpdate()
         {
             if(!settings || Stock || !configured)return;
             float delta=Time.fixedDeltaTime/settings.blendSeconds;
-            Severity=Mathf.MoveTowards(Severity,SeaState,delta);
+            Severity=Mathf.MoveTowards(Severity,TargetSea,delta);
             smoothGain=Mathf.MoveTowards(smoothGain,Gain,delta);
             Bands();
         }
@@ -75,7 +80,7 @@ namespace Minnow
             if(cut || Mathf.Abs(delta)>1)
             {
                 water.simulationTime=target;
-                if(settings && !Stock && Mathf.Abs(delta)>1){Severity=SeaState;smoothGain=Gain;Bands();}
+                if(settings && !Stock && Mathf.Abs(delta)>1){Severity=TargetSea;smoothGain=Gain;Bands();}
                 if(contact)contact.Clear();
                 delta=0;
             }
@@ -91,6 +96,7 @@ namespace Minnow
         public float Gain {get;private set;}
         public void Set(int sea,float gain,int weather)
         {
+            localSea=-1;
             if (!configured || sea!=SeaState || gain!=Gain)
             {
                 SeaState=sea;Gain=gain;
@@ -130,7 +136,7 @@ namespace Minnow
                 }
             }
             if (weather==Weather) return;
-            Weather=weather;
+            Weather=weather;front=-1;
             SetLighting(weather);
         }
         float front=-1;

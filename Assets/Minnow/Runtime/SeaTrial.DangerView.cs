@@ -84,7 +84,7 @@ namespace Minnow
                 (r.Water.Critical>0 && last.Water.Critical==0)) warning.PlayOneShot(horn);
             if(r.Water.Critical>0 && last.Water.Critical>0 && r.Water.Critical/100>last.Water.Critical/100)
                 warning.PlayOneShot(horn,.57f);
-            if(last.Until>0 && r.Until<=0 && r.Storm) warning.PlayOneShot(crash);
+            if(r.Spatial ? last.Spatial && !last.Spent && r.Spent:last.Until>0 && r.Until<=0 && r.Storm) warning.PlayOneShot(crash);
             for(int i=0;i<6;i++)
             {
                 var s=next.At(i);
@@ -109,6 +109,7 @@ namespace Minnow
             if(!showingDanger) return;
             showingDanger=false;
             StopWeather();
+            if(ocean.bank)ocean.bank.Hide();
             ocean.Front(-1);
             Rain(0,0);
             SetGhostVision(false);
@@ -126,10 +127,19 @@ namespace Minnow
             float clock=latest.Tick*Motor.Dt+Mathf.Min(.06f,Time.unscaledTime-received);
             float severity=risk.Alert ? Recovery.Ease(Danger.Warning,0,risk.Until):
                 risk.Storm ? 1:risk.Easing ? Recovery.Ease(-2750,-2250,risk.Until):0;
-            ocean.Front(risk.Alert || risk.Storm || risk.Easing ? severity:-1);
+            var cell=risk.Plan(display.Fishing.TripSeed);
+            if(ocean.bank)ocean.bank.Show(cell,risk.Until,display.Hull.Origin);
+            if(risk.Spatial)
+            {
+                float rain=cell.Rain(display.Hull.Origin);
+                severity=.28f*cell.Swell(display.Hull.Origin)+.72f*rain;
+                ocean.Front(severity);
+            }
+            else ocean.Front(risk.Alert || risk.Storm || risk.Easing ? severity:-1);
             StormSound(risk,severity);
             bool shelter=!exterior && (s.Mode==Mode.Helm || (s.Local && Danger.InCabin(s.Pos)));
-            Rain(shelter ? 0:severity,risk.FromEast==1 ? -1:1);
+            float streaksAmount=risk.Spatial ? cell.Rain(display.Hull.Origin):shelter ? 0:severity;
+            Rain(streaksAmount,risk.FromEast==1 ? -1:1,shelter);
             for(int i=0;i<2;i++)
             {
                 Transform seam=view.seams[i];
@@ -154,6 +164,17 @@ namespace Minnow
             // A short moving band of white water crosses the host's hit time.
             // Only display samples are used, so graphics do not feed back into lift.
             float offset=risk.Until*.18f*(risk.FromEast==1 ? 1:-1);
+            if(risk.Spatial)
+            {
+                var p=display.Hull.Origin;
+                offset=1000;
+                if(cell.Active && cell.Exposure(p)>.45f)
+                {
+                    float z=(p.Z-cell.Center.Z)/cell.Z;
+                    float span=StormFront.Core*StormFront.Core-z*z;
+                    if(span>0)offset=cell.Center.X-p.X+Mathf.Sign(cell.Speed)*cell.X*Mathf.Sqrt(span);
+                }
+            }
             for(int j=0;j<view.crest.Length;j++)
             {
                 var foam=view.crest[j];

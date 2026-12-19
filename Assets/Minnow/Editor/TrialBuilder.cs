@@ -119,6 +119,8 @@ namespace Minnow.Editor
             sea.water.geometryType=WaterGeometryType.Infinite;
             sea.water.scriptInteractions=true;
             sea.water.cpuEvaluateRipples=false;
+            sea.bank=new GameObject("Moving squall").AddComponent<SquallBank>();
+            sea.bank.shader=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Minnow/Runtime/SquallBank.shader");
             sea.settings=Asset<OceanSettings>("Sailing");
             var fx=sea.contact=sea.gameObject.AddComponent<HullContact>();
             fx.overlay=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Minnow/Runtime/SailingFoam.shader");

@@ -34,7 +34,8 @@ static class StabilityBench
         var cmd=new Command[6];
         var f=new Frame(Vector3.UnitY,Quaternion.Identity,Vector3.UnitZ,Vector3.Zero,Vector3.UnitY);
         var dock=new Frame(Harbor.Berth,Quaternion.Identity,Vector3.Zero,Vector3.Zero,Harbor.Berth);
-        var p=new Payday(new Company(),Save,801+size);
+        // Seeds 810–814 put the unattended hull inside a real core on day two.
+        var p=new Payday(new Company(),Save,808+size);
         ulong captain=2;
         for(int i=0;i<size;i++)
         {
@@ -77,7 +78,7 @@ static class StabilityBench
             Need(w.Risk.Until<0 && w.Fishing.Hold.Slots==6,"Storm or load missing");
             if(flood)
             {
-                Need(w.Risk.End==Loss.Flood && p.Frozen && PortCodec.Load(path).Stage==TripStage.Sailing,"Uncommitted sinking");
+                Need(w.Risk.Spent && w.Risk.End==Loss.Flood && p.Frozen && PortCodec.Load(path).Stage==TripStage.Sailing,"Uncommitted sinking");
                 fault=false;
                 Need(p.Retry() && !p.Retry(),"Retry loss");
             }

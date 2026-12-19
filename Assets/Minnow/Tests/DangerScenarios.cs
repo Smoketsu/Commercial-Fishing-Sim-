@@ -33,12 +33,12 @@ namespace Minnow
             Check(start==w.Risk.Until && !w.Risk.Alert,"Replay forecast");
             var cmd=new Command[6];cmd[0].Keys=Buttons.Brace;
             var f=Dock(0,4);
-            w.Risk.Until=1;
+            w.Risk=Danger.Start(5,true);w.Risk.Until=1;
             Check(w.Risk.Alert,"No alert");
             w.Tick(cmd,f,f,sea);
             Check(w.Risk.Storm && w.Risk.Water.Holes==3 && w.Crew[0].Mode==Mode.Deck &&
                 w.Crew[1].Mode==Mode.Stagger,"Broadside or brace");
-            w.StartTrip(5);w.Risk.Until=1;
+            w.StartTrip(5);w.Risk=Danger.Start(5,true);w.Risk.Until=1;
             var bow=new Frame(f.Origin,Quaternion.CreateFromAxisAngle(V.UnitY,MathF.PI/2),f.Velocity,V.Zero,f.Centre);
             w.Tick(cmd,bow,bow,sea);
             Check(w.Risk.Water.Holes!=3 && w.Risk.Water.Holes!=0 && w.Crew[1].Mode==Mode.Down,"Bow response");

@@ -13,23 +13,32 @@ namespace Minnow
         }
 
         // Host-only shortcuts operate on the unsaved watch. No damage arguments cross the wire.
-        public bool Drill(bool flood)
+        public bool Drill(bool flood,bool moving=false)
         {
             if(returnClock.Active || !net.IsHost || company!=null || local==null || sim.Risk.End!=Loss.None) return false;
-            if(sim.Risk.Enabled==0) sim.Risk=Danger.Start(1,true);
+            sim.Risk.Practice(moving);
             if(flood)
             {
                 sim.Risk.Until=-3000;
                 sim.Risk.Water.Holes=3;
                 ocean.Set(0,1,0);
             }
-            else sim.Risk.Until=Danger.Warning;
+            else if(!moving)ocean.Set(1,1,1);
             return true;
         }
         void SetFront()
         {
             var risk=sim.Risk;
             if(risk.Enabled==0) return;
+            if(risk.Spatial)
+            {
+                var cell=risk.Plan(sim.Fishing.TripSeed);
+                var p=vessel.Pose.Origin;
+                float swell=cell.Swell(p),rain=cell.Rain(p);
+                ocean.Set(swell<.24f ? 0:swell<.72f ? 1:2,1,rain<.1f ? 0:rain<.7f ? 1:2);
+                ocean.LocalSea(swell);
+                return;
+            }
             if(risk.Alert) ocean.Set(1,1,1);
             else if(risk.Storm) ocean.Set(2,1,2);
             else if(risk.Easing) ocean.Set(1,1,1);
@@ -81,6 +90,7 @@ namespace Minnow
                 GUI.DrawTexture(new Rect(0,0,width,height),Texture2D.whiteTexture);
                 GUI.color=old;
             }
+            float eta=risk.Alert && risk.Spatial ? risk.Plan(latest.Fishing.TripSeed).Eta(latest.Hull):risk.Until*Motor.Dt;
             string banner="";
             if(risk.End!=Loss.None) banner=$"Drill ended    /    {risk.End}    /    Host F8 to reset";
             else if(water.Critical>0) banner=$"SINKING IN {(Bilge.Grace-water.Critical)*.02f:F1}s    /    "+
@@ -90,10 +100,12 @@ namespace Minnow
                 float turn=Danger.Delta(risk.Bearing,latest.Hull.Heading);
                 string helm=Harbor.Speed(latest.Hull)<=5 ? "Speed safe":
                     Mathf.Abs(turn)<=45 ? "Bow aligned":(turn<0 ? "Turn port":"Turn starboard")+" or slow to 5 kn";
-                banner=$"SQUALL   {(risk.Until+49)/50}s    {risk.Bearing:000}°    {helm}    /    Q brace";
+                int seconds=Mathf.CeilToInt(eta);
+                banner=risk.Spatial ? $"CORE IN {seconds}s   /   FROM {risk.Bearing:000}°   /   Alter course or brace (Q)":
+                    $"SQUALL   {seconds}s    {risk.Bearing:000}°    {helm}    /    Q brace";
             }
             else if(water.Alarm) banner="FLOOD ALARM    /    Start pump and patch open seams";
-            else if(risk.Storm) banner="Squall overhead    /    Check stern bilge";
+            else if(risk.Storm) banner=risk.Spatial && !risk.Spent ? "Rain band    /    Clear of core":"Squall overhead    /    Check stern bilge";
             else if(risk.Easing) banner="Sea easing";
             string gauge="";
             if(water.Total>0 || water.Holes!=0 || water.Pump!=0 || latest.Hatch!=0)
@@ -165,7 +177,7 @@ namespace Minnow
             }
             if(water.Critical>0 || risk.Alert)
             {
-                float remain=water.Critical>0 ? 1-water.Critical/(float)Bilge.Grace:risk.Until/(float)Danger.Warning;
+                float remain=water.Critical>0 ? 1-water.Critical/(float)Bilge.Grace:eta/(Motor.Dt*Danger.Warning);
                 float y=board==null ? 139:142;
                 GUI.color=Color.black;
                 GUI.DrawTexture(new Rect(width/2-276,y,552,4),Texture2D.whiteTexture);

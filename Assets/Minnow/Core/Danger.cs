@@ -37,8 +37,8 @@ namespace Minnow
         }
     }
 
-    // The host schedules a single front per day. Visual wave phases never
-    // decide damage. Positive ticks count down to the crest, negative count away.
+    // The host schedules at most one front per day. Visual wave phases never
+    // decide damage. The stationary F4 drill keeps its exact countdown.
     public struct Danger
     {
         public const int Warning=1250, Exposure=1750, Seal=150, Cooldown=400, Visible=200;
@@ -48,11 +48,39 @@ namespace Minnow
         public byte Enabled,FromEast,Auto,Hauling;
         public Loss End;
         public int Bearing=>FromEast==1 ? 90:270;
-        public bool Alert=>Enabled!=0 && Until>0 && Until<=Warning;
-        public bool Storm=>Enabled!=0 && Until<=0 && Until>-2250;
-        public bool Easing=>Enabled!=0 && Until<=-2250 && Until>-2750;
+        // Use the last byte of the existing 24-byte snapshot layout.
+        [Flags] enum State : byte { Moving=1, Practice=2, Warn=4, Wet=8, Tail=16, Hit=32, Spent=64 }
+        State front;
+        public bool Spatial=>(front&State.Moving)!=0;
+        public bool Spent=>(front&State.Spent)!=0;
+        public bool HitNow=>Spatial ? (front&State.Hit)!=0:Enabled!=0 && Until==0;
+        public bool Alert=>Spatial ? (front&State.Warn)!=0:Enabled!=0 && Until>0 && Until<=Warning;
+        public bool Storm=>Spatial ? (front&State.Wet)!=0:Enabled!=0 && Until<=0 && Until>-2250;
+        public bool Easing=>Spatial ? (front&State.Tail)!=0:Enabled!=0 && Until<=-2250 && Until>-2750;
         public static Danger Start(int seed,bool drill=false)=>new Danger{
-            Enabled=1,Until=drill ? Warning:50*(625+(int)((uint)seed%121)),FromEast=(byte)(seed&1)};
+            Enabled=1,front=drill ? 0:State.Moving,Until=drill ? Warning:50*(625+(int)((uint)seed%121)),FromEast=(byte)(seed&1)};
+        public void Practice(bool moving)
+        {
+            Enabled=1;FromEast=1;
+            front=moving ? State.Moving|State.Practice:0;
+            Until=moving ? StormFront.PracticeTicks:Warning;
+        }
+        public StormFront Plan(int seed)=>Spatial ?
+            new StormFront((front&State.Practice)!=0 ? StormFront.PracticeSeed:seed,Until):default;
+        public void Advance(int seed,Frame hull)
+        {
+            Until--;
+            if(!Spatial)return;
+            front&=State.Moving|State.Practice|State.Spent;
+            var cell=Plan(seed);
+            if(!cell.Active)return;
+            var p=hull.Origin;
+            if(cell.Rain(p)>.05f)front|=State.Wet;
+            else if((p.X-cell.Center.X)*cell.Speed<0 && cell.Swell(p)>.08f)front|=State.Tail;
+            if(Spent)return;
+            if(cell.Dangerous(p))front|=State.Hit|State.Spent;
+            else if(cell.Eta(hull)<=Warning*Motor.Dt)front|=State.Warn;
+        }
         public static V Seam(int side)=>new V(side==Bilge.Port ? -1.78f:1.78f,0,-1.67f);
         public static int Nearby(V p)=>V.DistanceSquared(p,Seam(Bilge.Port))<.95f ? Bilge.Port:
             V.DistanceSquared(p,Seam(Bilge.Starboard))<.95f ? Bilge.Starboard:0;
@@ -166,7 +194,8 @@ namespace Minnow
         {
             if(Risk.Enabled==0 || Risk.End!=Loss.None) return;
             CheckLoad();
-            if(--Risk.Until==0) Impact(frame);
+            Risk.Advance(Fishing.TripSeed,frame);
+            if(Risk.HitNow) Impact(frame);
             Risk.Hauling=(byte)(pull && Line.State==RingMode.Attached ? 1:0);
             bool occupied=false;
             for(int i=0;i<Crew.Length;i++)

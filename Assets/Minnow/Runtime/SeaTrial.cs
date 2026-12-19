@@ -232,6 +232,8 @@ namespace Minnow
             older=latest; latest=snap; received=Time.unscaledTime;
             if (net.IsServer) return;
             ocean.Set(snap.Sea,snap.Gain,snap.Weather);
+            if(snap.Risk.Spatial && !snap.RecoveryClock.Active && snap.DayClock>=0)
+                ocean.LocalSea(snap.Risk.Plan(snap.Fishing.TripSeed).Swell(snap.Hull.Origin));
             if(older.Tick==0 || older.Epoch!=snap.Epoch)ocean.Follow(snap.OceanTime,true);
             var old=predicted;
             predicted=snap.Get(Me); predictionHull=snap.Hull;
