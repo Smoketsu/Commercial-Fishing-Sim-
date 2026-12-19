@@ -107,6 +107,22 @@ for i in range(N):
         points.append((px,depth,h-2.43))
         k=len(points)-1
         if i*j:faces.append((k-N-1,k-N,k,k-1))
+# A hard turn during a run can reveal the sides of the forward grid.
+# Extend the review surface around the sides and behind the angler.
+if data['frames'][0].get('hybrid', False):
+    edge = (list(range(N)) + list(range(2*N-1,N*N,N))
+            + list(range(N*N-2,N*N-N-1,-1)) + list(range(N*N-2*N,0,-N)))
+    last=edge
+    for distance in (1.3, 2, 4, 10, 40, 160, 400):
+        outer=[]
+        for k in edge:
+            px,py,_=points[k]
+            outer.append(len(points))
+            points.append((px*distance,py*distance,-2.43))
+        # Connect each ring directly to the last.
+        for j in range(len(edge)):
+            faces.append((last[j-1],outer[j-1],outer[j],last[j]))
+        last=outer
 sea=mesh('Sea',points,faces)
 bpy.ops.mesh.primitive_plane_add(size=1700,location=(0,0,-2.67))
 extra=bpy.context.object
