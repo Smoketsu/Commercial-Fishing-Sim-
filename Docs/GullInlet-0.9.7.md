@@ -8,6 +8,14 @@ Use [feature/0.9.7-environment](https://github.com/Smoketsu/Commercial-Fishing-S
 | 1ad667ca1d9189e11e8b585bdb0142ab545ea8e9 | Artwork, behavior, generation, presentation, developer controls |
 | f7c012ca854fa7cd6ff65c5711720dc9b537a220 | Tests, performance harness, sightlines and preview source |
 
+## Waterfront revision
+
+**Regenerate Sea Trial after pulling 9c3919c.** The generated motion indices and the part order have changed. Do not open an older generated scene in Play Mode. No edits to ocean physics, Tin Minnow, marker positions, the shore contact model, networking or fish handling are required for this revision.
+
+- Approach the north face at (−50, 3.6, −20) looking toward (−65, 9, −66). The hillside rises behind five tide houses, with an open pot landing between them. Find the white steeple, water tank, mixed hardwoods, firs and the green hull of Moss. Check the far mesh transition at 165 m and Low Detail. The spaces under the timber braces stay inside the solid coast. They are not navigable passages.
+- At (−11.97, 2.21, −92.05) watch Sol weigh the blue tote. At (−10.52, 2.04, −82.98) follow Mac's alternating pulls to the coil. Both rigs use planted boots with two segments per limb. Scrub 13.4 s for a complete scale cycle and 3.85 s for a pair of pulls. Check clips against the roller bed, incoming shutter, hands, deck edges and ropes from both sides. The scale, ice and line are scenery. There is no economic event or physics tether.
+- At 1,150 seconds check porch lamps, the lit sash windows and the sagging string of lights along the timber walk. Verify intensity and visibility in HDRP fog. The 50 s review reel cuts from the previous bank to the revised bank at 3 s, moves to Sol at 13 s and Mac at 26 s, then shows Moss at 32 s and the late shift at 38 s. The opening uses the previous branch export, not the original prototype. Water, light, camera and sound are offline stand-ins. The final mesh cleanup drops 256 zero-area or near-zero-area cap triangles and stabilizes the distant foundations.
+
 ## Run the scene
 
 1. Back up project edits and company slots. Follow [Windows setup](../README.md#first-launch-on-windows) for a fresh Unity 6000.0 LTS HDRP 17 project. For an existing project replace the imported Assets/Minnow source with this complete branch including metadata. Keep the generated folder and its GUIDs. Resolve package imports first.
@@ -30,7 +38,7 @@ Coordinates use Unity world metres in X, Z. The original boat-following 17-shape
 
 Nate approved solid hull and swimmer edges without damage or grounding mechanics. InletShore defines the same radii and retaining walls used for hull colliders and the swimmer projection. The original quay only applies in company play. Watch uses it for swimmers, floating and attached rescue lines. SeaTrial predicts the same swimmer clearance. Coast contact uses the existing hull rigidbody. No new forces, landing, vehicle, save, RPC or gear rules. The green boat stays at its own mooring with limited heave and a late unloading motion. There is no traffic lane safe for every approach. No new island navigation AI or pathfinding for lines around distant rocks. Test pinch points, cast clipping, a ring landing behind an obstruction and escape from the hull at a wall. Airborne gear still follows existing trajectories.
 
-At the pier the host tick advances shifts even with the trip clock stopped. At sea the public PortCodec report carries Receipt.Seed. PortSync checks the revision against Snapshot.BookRevision before using it. Elapsed seconds derive from DayClock with at most 40 ms of visual lead. Practice uses Hold.Clock and seed 8. Crossings use independent integer choices in seven slots. No state advances on culling. Vessel position, velocity, throttle, active school offsets, disturbance, lines, swimmers and rescue targets affect display only. Weather closes the shutter, moves workers under cover and suppresses crossings. The existing HDRP fog and sky remain authoritative. Late lamps and stack depletion add shift cues without adding a solar clock.
+At the pier the host tick advances shifts even with the trip clock stopped. At sea the public PortCodec report carries Receipt.Seed. PortSync checks the revision against Snapshot.BookRevision before using it. Elapsed seconds derive from DayClock with at most 40 ms of visual lead. Practice uses Hold.Clock and seed 8. Crossings use independent integer choices in seven slots. No state advances on culling. Vessel position, velocity, throttle, active school offsets, disturbance, lines, swimmers and rescue targets affect display only. Weather closes the shutter, changes the line tender’s stance and suppresses crossings. The existing HDRP fog and sky remain authoritative. Late lamps and stack depletion add shift cues without adding a solar clock.
 
 All new meshes and motions are authored in C# in Editor/InletArt and Core/Inlet*. The supplied village, vessel and commercial handling references and GDD Revision 3 informed the shapes, wardrobe and palette. No reference photos or purchased assets are embedded. InletBuilder bakes a shared grain atlas and two HDRP materials. InletView reuses renderers, water heights and four spatial audio sources. InletView.OnCue exposes shutter, breath, blow and halyard positions for 0.9.8. Review levels alongside radio, bite, distress and the buyer bell.
 
@@ -41,7 +49,7 @@ Select the world root in Play Mode. Use the Game view alongside Scene view to in
 - With no connection, enable Scrub and Preview Station. Pick Quay, Departure, Kettle, Crossing, Whale or Home. Route moves the departure and return eye. This lets the art team study the route without moving a live boat. The title UI can remain in Game view. Use the Scene view or capture from the camera for clean frames.
 - Seconds controls local elapsed time and worker phase. Use 0–13 for the tote, 900–1150 for yard lights. Seed 8 with Force None starts a natural northern passage at 54 s. Try 57–86 s looking north from Z 67. Force Porpoises or Whale and scrub Encounter Seconds from 0–36. The whale blows near 6–9. For the cove clear Force, select Seal Dive and use 5–13. Birds and fry are resident. Clear all preview switches before a real run. Scrubbing never writes or pauses a live company.
 - Match berth eye (7,4,−87) looking at (−15,3.15,−96), helm (0,2.43,−93.43) looking north at 78° vertical, port rail (−1.4,2.43,−99) looking west, waterline (−4,.27,−100) looking at (−14,1,−92), outer helm (13,2.43,39.43) looking toward (−7,2,−66). Record the uncut helm run, a close lift and release, cove dive, both guest and host bearings on a crossing, and the return. Only stage the whale after an ordinary day.
-- The supplied 76 s film is an offline reconstruction. It uses the generated environment meshes and motion, exported main hull and an approximate original berth and ridge field. Film water, sky, sound, sunset, boat path and cameras are independent review effects. The pod uses seed 8. The whale is forced. The matched stills include the final retaining-wall rocks and raised shutter adjustment made after the film. Neither artifact substitutes for capture of HDRP, the fishing HUD or an actual crew.
+- The earlier 76 s film is an offline reconstruction. It uses the generated environment meshes and motion, exported main hull and an approximate original berth and ridge field. Film water, sky, sound, sunset, boat path and cameras are independent review effects. The pod uses seed 8. The whale is forced. The matched stills include the final retaining-wall rocks and raised shutter adjustment made after the film. Neither artifact substitutes for capture of HDRP, the fishing HUD or an actual crew.
 
 ## Evidence from this branch
 
@@ -55,12 +63,13 @@ dotnet run -c Release --project Tools/Inlet
 - Baseline 90 core scenarios passed. Final 95 passed. The prior output matched exactly after removing the five new PASS lines. This includes 144 bait transfers and landings, 180 recovery timelines with 90 mid-tow joins, all five storm contracts, 864 reduced sea runs and moving rescues and ladder cycles at two, four and six crew. New scenarios exercise reverse and recovery clearances, active schools, swimmer contact with and without the buyer, shared seed delivery, spacing, pause, return, reset, weather, rejoin, and 12 paired 960-tick fishing and danger comparisons with and without pose sampling.
 - At 10 Hz across 256 simulated 21-minute days using the seeded 45-second squall and a fixed observation hull, 642 pod passages and 27 whale passages reached surface contact. Thirteen days had neither. Longest gap was a full 1,260 seconds. There were 13,724 near-channel seal surface onsets and 11,898 cove surface onsets under the bench thresholds. Seven gulls, one cormorant, two resting seals and a 22-fish group are resident assets with distance and visibility rules. Counts measure available events, not player recognition.
 - A synthetic 25 Hz snapshot model used 50 ms downstream plus jitter for a nominal 100 ms RTT, 2% random loss and a forced ten-second gap in a known crossing. Two crew yielded 1,300 equal same-time observations, 11 drops, one rejoin and up to 0.275 m of position lag. Six yielded 6,500, 64 drops, five rejoins and 0.320 m. This compares the schedule against itself at shared time and measures lag against current time. It does not run NGO, transport or the Unity camera.
-- Full art produces 78 pieces, 105,844 triangles and 1,914 atlas entries. Far meshes remove 45,802 triangles before visibility culling. CPU harness on Linux AMD EPYC 9V74, .NET 8 Release, 4,000 warm-ups then 12,000 evaluations per location, no graphics. The environment kernel allocated zero measured bytes in both samples. Additional .NET Standard 2.1 compatibility compilation of the core and new builder/view sources passed with local Unity stand-ins.
+- The core and InletArt sources built for .NET Standard 2.1 with zero warnings and errors. This pass reproduced all 95 portable scenarios and the additional diagnostics from c629bcd with byte-identical output. CrewChecks samples 60 seconds at 120 Hz inclusive. Maximum joint and grip error was 0.0000002 m, longest arm segment 0.353 m and longest leg segment 0.399 m. The largest step between hand samples was 0.0098 m. The bench also compares the actual foundation vertices of the upper lane across both detail levels.
+- Geometry changed from 78 pieces and 105,844 triangles to 108 pieces and 326,357 triangles. The two detail levels share 1,780 atlas entries. Reduced meshes save 204,781 triangles before visibility culling. Check GPU and shadow costs at the co-op before release. The increased triangle count is a rendering risk. The CPU harness ran on Linux AMD EPYC 9V74 with .NET 8 Release, 4,000 warm-ups and 12,000 evaluations per location during offline rendering. Both samples reported zero managed bytes allocated in the timed kernel.
 
 | Portable pose evaluation | Median | p95 | Peak visible parts | Peak water groups |
 | --- | ---: | ---: | ---: | ---: |
-| Quay | 10.23 µs | 11.75 µs | 66 | 4 |
-| Grounds | 8.50 µs | 12.04 µs | 71 | 5 |
+| Quay | 9.19 µs | 13.74 µs | 95 | 4 |
+| Grounds | 6.21 µs | 6.35 µs | 100 | 5 |
 
 The harness includes pose math and approximate visibility. It excludes renderer submission, Unity transforms and native wave queries. The runtime caps shared display samples at seven per update and slows distant queries. Measure actual draws, queries and frame times separately.
 
@@ -106,4 +115,25 @@ python3 movie.py 38 76
 python3 mix.py
 python3 captions.py
 bash finish.sh
+```
+
+## Rebuild the 50-second comparison
+
+The previous scene export comes from the unmodified environment branch at c629bcd. The current renderer accepts both formats. Use a temporary folder and run from the repository root.
+
+```sh
+out=$(mktemp -d)
+mkdir -p "$out/base"
+git archive c629bcd -- Assets/Minnow Tools/Inlet | tar -x -C "$out/base"
+dotnet run -c Release --project "$out/base/Tools/Inlet" -- "$out/old"
+dotnet run -c Release --project Tools/Loft -- "$out/boat.json"
+dotnet run -c Release --project Tools/Inlet -- "$out" --village
+cp Tools/Inlet/*.py Tools/Inlet/finish-village.sh "$out/"
+cd "$out"
+export VILLAGE=1 W=1280
+INLET_DATA=old/scene.bin python3 movie.py 0 3
+python3 movie.py 3 13
+python3 movie.py 13 32
+python3 movie.py 32 50
+bash finish-village.sh
 ```

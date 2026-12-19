@@ -70,11 +70,21 @@ namespace Minnow.Editor
             Pole(iron,V.Zero,-Y*2.64f,.02f);
             Loop(ochre,-Y*2.84f,Z*.14f,Y*.2f,.047f);
             Begin("Scale and ice",default,parent:dock,range:125);
-            B(iron,-14.4f,.81f,2.15f,1.56f,.2f,1.21f);
-            B(0xadb2a8,-14.4f,.958f,2.15f,1.55f,.096f,1.2f);
+            B(iron,-14.235f,.81f,2.01f,.8f,.2f,.95f);
+            B(0xadb2a8,-14.235f,.955f,2.01f,.81f,.096f,.96f);
+            for(int side=-1;side<=1;side+=2)
+                B(iron,-13.365f,.808f,2.01f+side*.416f,.82f,.21f,.091f);
+            for(int i=0;i<7;i++)
+            {
+                float x=-13.71f+i*.115f;
+                Pole(0x869696,P(x,.951f,1.56f),P(x,.951f,2.46f),.052f,10);
+            }
             Pole(iron,P(-15,.7f,2.7f),P(-15,2.04f,2.7f),.063f);
             B(white,-15,2,2.7f,.23f,.41f,.6f);
             B(iron,-14.876f,2,2.7f,.036f,.29f,.43f);
+            // Three green status segments on the vintage scale. Decorative only.
+            for(int i=0;i<3;i++)
+                B(0x94e5aa,-14.852f,2,2.63f+i*.071f,.014f,.023f,.051f);
             Pole(0x879999,P(-17.1f,3.54f,3.75f),P(-15.41f,1.74f,3.75f),.315f,9);
             for(int i=0;i<3;i++)
             {
@@ -88,6 +98,7 @@ namespace Minnow.Editor
                 Pole(red,P(-16.42f,2,5+i*.39f),P(-16.42f,2.26f,5+i*.39f),.14f,8,.074f);
             }
             Begin("Hose • ropes • fasteners",default,parent:dock,range:58,fine:true);
+            Outfit();
             for(int i=0;i<6;i++)
             {
                 Loop(0x305454,P(-16.43f+i*.044f,1.8f,-3),Y*.48f,Z*.37f,.034f);
@@ -113,29 +124,77 @@ namespace Minnow.Editor
         void Boat()
         {
             int boat=Begin("Moss • coasting seiner",Inlet.Slip,InletMotion.Boat);
-            for(int j=0;j<11;j++)
+            // Fair the topsides through transverse stations. The rising sheer meets a narrow stem.
+            V Hull(int j,int level,int s)
             {
-                float z=-4.7f+j*.934f;
-                float beam=Min(1.98f,2-.09f*Max(0,z-1)*Max(0,z-1));
-                float y=Max(0,z-2)*.19f;
-                B(0x18554d,0,.25f+y*.5f,z,beam*2,1.57f+y,.94f);
-                B(white,0,.84f+y,z,beam*2+.03f,.13f,.95f);
-                B(0x152834,0,1.09f+y,z,beam*2+.1f,.19f,.96f);
-                B(wood,0,1.2f+y,z,beam*2-.27f,.055f,.96f);
+                float z=-4.98f+j*.5f, bow=Max(0,(z-.6f)/4.42f),stern=Max(0,(-z-3)/1.98f);
+                float beam=1.95f-.21f*stern*stern-1.89f*bow*bow;
+                float shear=.61f*bow*bow+.092f*stern;
+                float y=level==0?-1:level==1?.12f:level==2?.87f:level==3?.96f:level==4?1.16f:1.225f;
+                return P(s*beam*(level==0?.68f:level==1?.92f:level==4?1.011f:1),y+Max(0,y)*shear,z);
+            }
+            for(int j=0;j<=20;j++)
+            {
+                for(int level=0;level<5;level++)
+                {
+                    int c=level==0?0x142c29:level==1?0x18554d:level==2?white:level==3?0x152834:ochre;
+                    for(int s=-1;s<=1;s+=2)
+                    {
+                        V a=Hull(j,level,s),b=Hull(j,level+1,s);
+                        if(j<20)
+                        {
+                            V d=Hull(j+1,level,s),e=Hull(j+1,level+1,s);
+                            if(s>0)Quad(c,a,b,e,d);else Quad(c,d,e,b,a);
+                        }
+                    }
+                    if(j==0 || j==20)
+                    {
+                        int side=j==0?-1:1;
+                        Quad(c,Hull(j,level,side),Hull(j,level+1,side),Hull(j,level+1,-side),Hull(j,level,-side));
+                    }
+                }
+                if(j==20)continue;
+                Quad(wood,Hull(j,5,-1),Hull(j+1,5,-1),Hull(j+1,5,1),Hull(j,5,1));
+                for(int s=-1;s<=1;s+=2)
+                {
+                    Pole(white,Hull(j,5,s),Hull(j+1,5,s),.048f,6);
+                    Pole(iron,Hull(j,5,s)+Y*.45f,Hull(j+1,5,s)+Y*.45f,.032f,5);
+                    if(j%2==0)Pole(iron,Hull(j,5,s),Hull(j,5,s)+Y*.45f,.035f,5);
+                }
             }
             B(white,0,2.18f,1.06f,3.24f,2.02f,3.23f);
             B(teal,0,3.27f,1.06f,3.56f,.24f,3.66f);
             for(int i=-1;i<=1;i++)
             {
-                B(glass,1.64f,2.53f,1.06f+i,.06f,.89f,.87f);
+                for(int s=-1;s<=1;s+=2)
+                {
+                    B(iron,s*1.641f,2.53f,1.06f+i,.062f,1,.95f);
+                    B(glass,s*1.673f,2.53f,1.06f+i,.02f,.89f,.85f);
+                    B(teal,s*1.653f,1.84f,1.06f+i,.072f,.12f,1);
+                }
                 B(glass,i,2.53f,2.69f,.86f,.89f,.07f);
                 B(glass,i,2.53f,-.58f,.86f,.89f,.07f);
             }
             B(0xb0b296,1.64f,1.64f,1.05f,.07f,.55f,1.7f);
+            B(teal,0,1.84f,2.703f,3.24f,.12f,.063f);
+            B(0x192e2d,0,3.35f,1,3.73f,.098f,4.02f);
+            B(salt,-.83f,3.61f,1.3f,.68f,.38f,.64f);
+            Pole(white,P(-.83f,3.78f,1.3f),P(-.83f,4.11f,1.3f),.37f,10);
+            Pole(iron,P(1.25f,3.32f,.71f),P(1.25f,5.28f,.71f),.034f,6);
+            Pole(white,P(0,7.8f,1),P(0,8.11f,1),.085f);
             Pole(iron,P(0,3,1),P(0,7.8f,1),.11f,7,.055f);
             Pole(iron,P(-1.71f,6,1),P(1.71f,6,1),.078f);
             for(int s=-1;s<=1;s+=2)
             {
+                Pole(iron,P(0,6.9f,1),P(s*1.56f,6,1),.021f,5);
+                Pole(iron,P(s*1.56f,6,1),P(s*1.87f,1.6f,-3.65f),.02f,5);
+                B(s==1?pine:red,s*1.59f,3.57f,2.58f,.22f,.28f,.24f);
+                for(int i=0;i<3;i++)
+                {
+                    V fender=P(s*1.97f,.79f,-1.28f+.58f*i);
+                    Pole(wood,fender,fender+Y*.84f,.023f,5);
+                    Ball(i==0?rust:white,fender,P(.144f,.34f,.144f),8,5);
+                }
                 Pole(iron,P(0,7.28f,1),P(1.72f*s,1.18f,-4.83f),.025f);
                 Pole(iron,P(0,7.25f,1),P(0,1.71f,5),.022f);
                 Loop(iron,P(1.96f,.81f,s*2.5f),Y*.4f,Z*.4f,.116f);
@@ -148,45 +207,6 @@ namespace Minnow.Editor
             for(int side=-1;side<=1;side+=2)
                 Pole(salt,P(0,2.38f,-2.6f),P(1.3f*side,1.61f,-2.6f),.028f);
             for(int i=0;i<4;i++)for(int j=0;j<2;j++)Tote(P(-1+i*.68f,1.23f+j*.34f,-2.6f));
-        }
-        void Worker(int id,int dock)
-        {
-            V p=id==0?P(-13.53f,.71f,-1):P(-13,.71f,10.85f);
-            int bib=id==0?0xf2ae29:0x28435a,skin=id==0?0xc08159:0x835139;
-            int legs=Begin(id==0?"Sol • weigh-in":"Mac • line tender",p,InletMotion.Worker,id,dock,100);
-            for(int s=-1;s<=1;s+=2)
-            {
-                V foot=P(s*.17f,.15f,s*.105f);
-                Box(iron,foot+Z*.08f,P(.21f,.26f,.4f));
-                Pole(bib,foot,P(s*.145f,.86f,0),.136f,8,.155f);
-            }
-            int chest=Begin("Oilskin",Y*.79f,InletMotion.Lean,id,legs);
-            Pole(bib,V.Zero,Y*.57f,.275f,9,.254f);
-            Pole(iron,Y*.49f,Y*.61f,.24f);
-            Ball(skin,P(0,.75f,.025f),P(.202f,.24f,.19f));
-            Ball(0x53382b,P(0,.676f,.085f),P(.193f,.151f,.161f));
-            Ball(skin,P(0,.763f,.204f),P(.054f,.058f,.079f));
-            for(int s=-1;s<=1;s+=2)
-            {
-                B(iron,s*.081f,.81f,.202f,.043f,.043f,.023f);
-                B(white,s*.135f,.36f,.22f,.064f,.32f,.032f);
-            }
-            Ball(id==0?rust:ochre,Y*.944f,P(.222f,.16f,.217f));
-            Pole(id==0?rust:ochre,Y*.886f,Y*.965f,.23f,12);
-            for(int s=-1;s<=1;s+=2)
-            {
-                Begin("Sleeve",P(s*.24f,1.24f,0),InletMotion.Sleeve,id*2+(s+1)/2,legs);
-                Pole(bib,V.Zero,Z*.83f,.103f,8,.088f);
-                Ball(iron,Z*.96f,P(.097f,.102f,.103f));
-            }
-            Begin(id==0?"Blue tote":"Working line",V.Zero,InletMotion.Load,id,legs);
-            if(id==0)Tote(-Y*.32f);
-            else
-            {
-                Pole(salt,-X*.44f,X*.44f,.038f);
-                Loop(salt,-Y*.23f,X*.28f,Y*.255f,.036f);
-                Loop(salt,-Y*.25f+Z*.048f,X*.24f,Y*.235f,.034f);
-            }
         }
     }
 }

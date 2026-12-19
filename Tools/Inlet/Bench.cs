@@ -10,9 +10,22 @@ static class Bench
     public static void Run(InletArt art)
     {
         var far=new InletArt(true);
+        CrewChecks.Run();
         int colors=art.Parts.Concat(far.Parts).SelectMany(p=>p.Paint).Distinct().Count();
         if(colors>4096)throw new Exception("Palette capacity");
-        for(int i=0;i<far.Parts.Count;i++)if(far.Parts[i].Name!=art.Parts[i].Name)throw new Exception("LOD mismatch");
+        for(int i=0;i<far.Parts.Count;i++)
+        {
+            var a=art.Parts[i];var b=far.Parts[i];
+            if(a.Name!=b.Name || a.Parent!=b.Parent || a.Origin!=b.Origin || a.Motion!=b.Motion)
+                throw new Exception("LOD mismatch "+a.Name);
+            if(a.Name=="Upper lane • clapboards")
+            {
+                // Every foundation uses its own world elevation at both detail levels.
+                var basements=a.Points.Where((p,j)=>a.Paint[j/3]==0x726c5d);
+                if(!basements.SequenceEqual(b.Points.Where((p,j)=>b.Paint[j/3]==0x726c5d)))
+                    throw new Exception("House moved during LOD change");
+            }
+        }
         int saved=art.Parts.Zip(far.Parts,(a,b)=>Math.Max(0,a.Paint.Count-b.Paint.Count)).Sum();
         Console.WriteLine($"{colors} palette entries. Far meshes remove {saved} triangles before culling.");
         int pods=0,whales=0,seal=0,cove=0,quiet=0,empty=0;

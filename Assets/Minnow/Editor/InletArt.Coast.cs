@@ -93,43 +93,8 @@ namespace Minnow.Editor
                 float a=R(2.43f,3.9f);
                 Ball(Shade(wood,R(.5f,1)),P(18.4f*Cos(a),1.08f,18.4f*Sin(a)),P(.25f,.15f,.41f),6,3);
             }
-            Begin("Net Loft Row • granite wall",P(-30,0,-96));
-            B(0x64665d,-53.5f,-1.28f,-13.5f,107,5,97);
-            for(int k=0;k<3;k++)
-            for(int i=0;i<48;i++) B(Shade(0x867f70,R(.72f,1.19f)),0,.03f+k*.46f,i*2-61,.18f,.42f,1.94f);
-            for(int row=0;row<4;row++)
-            {
-                float x=-11-row*13,y=1.2f+row*3.45f;
-                if(row>0)B(0x727654,-(107-x-6)/2,y*.5f-.24f,-13.5f,107+x+6,y,95-row*2);
-                for(int i=0;i<8;i++)
-                {
-                    if(row==1 && i==4) continue;
-                    float z=-52+i*11.1f+R(-.8f,.8f);
-                    int[] walls={0xd8d6c5,0x9c4936,0xd2b677,0x61777a,0xb6ad96,0xdddccf};
-                    Shed(P(x+R(-1,1),y-.38f,z),R(6.6f,9),R(8,10),row==0?4.4f:R(5.8f,8.2f),
-                        walls[(i+row*3)%6],(i+row)%5==0?rust:0x374651,row==0);
-                }
-            }
-            for(int i=0;i<190;i++)
-            {
-                float x=R(-99,-57),z=R(-58,30);
-                Fir(P(x,9,z),R(8,22));
-            }
-            for(int i=0;i<30;i++)Fir(P(R(-52,-15),2+(i%3)*2,R(-54,27)),R(9,17));
-            for(int i=0;i<3;i++)for(int j=0;j<7;j++)
-                Fir(P(-20-i*13,1+i*3.44f,29-j*1.3f),R(7,13));
-            // Expose the granite cut and break the long utility wall up
-            // with scrub, boulders and firs at both ends of the settlement.
-            for(int side=-1;side<=1;side+=2)
-            for(int i=0;i<26;i++)
-            {
-                float x=-3.2f-3.98f*i;
-                float h=Min(12,2.6f+Max(0,-x-13)*.225f);
-                float z=side==1?31:-58;
-                Rock(P(x,0,z),2.85f,h,3.45f,0,7);
-                Fir(P(x,h*.86f,z),R(3.2f,9));
-            }
-            Begin("Municipal tank",Inlet.Tank);
+            Village();
+            Begin("Municipal tank",Inlet.Tank+Y*(Grade(24,-8)-.56f));
             for(int i=0;i<6;i++)
             {
                 V p=P(Cos(i*PI/3),0,Sin(i*PI/3));

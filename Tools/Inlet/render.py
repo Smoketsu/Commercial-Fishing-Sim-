@@ -11,13 +11,15 @@ def mat(eye,target,angle=50,ortho=0):
  if ortho:return np.diag([1/ortho,1/ortho,-1/240,1])@a
  f=1/np.tan(angle*pi/360)
  return np.array([[f*H/W,0,0,0],[0,f,0,0],[0,0,-1.00012,-.1],[0,0,-1,0]])@a
+from village import village
+reel=os.getenv('VILLAGE')
 pts=[]
 def add(v,c,i):
  v=np.array(v,'f').reshape(-1,3,3);a,b,d=v.transpose(1,0,2);n=unit(np.cross(b-a,d-a))
  rgb=np.array(c,dtype='i').reshape(-1,1)
  rgb=(rgb>>np.array([16,8,0])&255)/255.
  pts.append(np.column_stack([v.reshape(-1,3),n.repeat(3,0),np.broadcast_to(rgb,(len(a)*3,3)),np.full(len(a)*3,i)]).astype('f'))
-with open('scene.bin','rb') as file:
+with open(os.getenv('INLET_DATA','scene.bin'),'rb') as file:
  N=int.from_bytes(file.read(4),'little')
  for i in range(N):
   v=np.fromfile(file,'f',int.from_bytes(file.read(4),'little')*4).reshape(-1,4)
@@ -55,9 +57,9 @@ end=total()
 buff=ctx.buffer(np.vstack(pts))
 vs='''#version 330
 in vec3 pos,normal,color; in float id;
-uniform mat4 vp,models[96];uniform float reflectY;
+uniform mat4 vp,models[192];uniform float reflectY;
 out vec3 n,w,c;
-void main(){mat4 m=models[int(id)];w=(m*vec4(pos,1)).xyz;n=mat3(m)*normal;c=color;gl_Position=vp*vec4(w.x,w.y*reflectY,w.z,1);}
+void main(){mat4 m=models[int(id)];w=(m*vec4(pos,1)).xyz;n=mat3(m)*(normal/vec3(1.,1.,max(.001,dot(m[2].xyz,m[2].xyz))));c=color;gl_Position=vp*vec4(w.x,w.y*reflectY,w.z,1);}
 '''
 common='''
 uniform vec3 eye,sun; uniform float late,t;
@@ -87,7 +89,7 @@ void main(){
  float grain=hash(floor(w.xz*105.+w.y*vec2(42.,159.)));
  float wear=noise(w.xy*5.+w.z*.8)+noise(w.zy*vec2(1.,43.)+w.x);
  vec3 rgb=c*(.87+wear*.118+(grain-.5)*.089);
- vec3 amb=mix(vec3(.57,.67,.79),vec3(.39,.408,.53),late)*(.85+.21*N.y);
+ vec3 amb=mix(vec3(.57,.67,.79),vec3(.42,.43,.556),late)*(.85+.21*N.y);
  vec3 warm=mix(vec3(.64,.56,.39),vec3(.84,.427,.182),late);
  vec3 col=rgb*(amb+warm*sh*max(0.,dot(N,sun)))+vec3(.06,.072,.078)*sh*pow(max(dot(normalize(dir+sun),N),0.),36.);
  if(c.r>.97 && c.g>.67)col+=c*.95;
@@ -111,7 +113,7 @@ void main(){
  float v=.74*q+.83*f+.41*z;
  vec3 N=normalize(vec3(.14*f+.117*z,1.,v*.28));
  vec3 rr=reflect(r,N);rr.y=abs(rr.y);
- vec4 above=texture(refl,clamp(st+vec2(f*.043,v*.105)*min(1.,32./d),.001,.999));
+ vec4 above=texture(refl,clamp(st+vec2(f*.021,v*.045)*min(1.,32./d),.001,.999));
  vec3 mirror=mix(sky(rr),above.rgb,above.a);
  float fr=.16+.72*pow(1.-max(0.,dot(-r,N)),3.);
  vec3 base=mix(vec3(.032,.245,.262),vec3(.036,.105,.143),late)*(.9+v*.69);
@@ -134,7 +136,7 @@ def put(prog,k,m):prog[k].write(m.T.astype('f').tobytes())
 def frame(j):
  t=j/24; old=t<3;late=float(t>=60)
  sun=unit(vec(.77,.73,-.48) if not late else vec(-.6,.22,-.77))
- models=np.repeat(np.eye(4,dtype='f')[None],96,0)
+ models=np.repeat(np.eye(4,dtype='f')[None],192,0)
  models[:N]=anim[j]; hull=vec(0,.8,-96)
  if t<6:
   eye=vec(7,4,-87);tar=vec(-15,3.15,-96);fov=48
@@ -159,11 +161,19 @@ def frame(j):
   eye=hull+vec(0,1.63,-2.57);tar=eye+vec(-.16,-.016,-1);fov=66
  else:
   eye=vec(10-(t-70)*1.75,5-(t-70)*.53,-75-(t-70)*1.2);tar=vec(-12,2.5,-94);fov=43
+ if reel:
+  old=False;late=float(t>=38)
+  hull=vec(0,.8+.035*sin(t*1.83),-96)
+  sun=unit(vec(.62,.61,.77) if not late else vec(-.79,.17,-.4))
+  eye,tar,fov=village(t,vec)
+  eye[1]+=.021*sin(2*t)
  models[N+1,3,:3]=hull
  for prog in [world,depth]:prog['models'].write(models.tobytes())
  vp=mat(eye,tar,fov)
  center=tar if t<13 or 30<=t<38 or t>=70 else eye
  light=mat(center+sun*100,center,ortho=22 if 6<=t<13 or 30<=t<38 else 98)
+ if reel:
+  light=mat(tar+sun*100,tar,ortho=5 if 13<=t<32 else 53)
  def draw(v):
   if old:v.render(vertices=end-coast,first=coast)
   else:v.render(vertices=boat)
