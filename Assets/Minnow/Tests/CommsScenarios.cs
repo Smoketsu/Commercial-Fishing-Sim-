@@ -26,15 +26,86 @@ namespace Minnow
             Check(q.Push(1,frame) && !q.Push(1,frame) && !q.Push(2,new byte[3]),"Voice replay");
             Check(q.Push(3,frame) && !q.Push(2,frame),"Reorder");
             float[] sound=new float[Speech.Samples*3];
+            q.Read(sound);Check(Array.TrueForAll(sound,x=>x==0),"Missing jitter reserve");
             q.Read(sound);
             for(int i=0;i<Speech.Samples;i++)
-                Check(sound[i]==Speech.Decode(frame[i]) && sound[i+Speech.Samples]==0 &&
+                Check(sound[i]==Speech.Decode(frame[i]) && Math.Abs(sound[i+Speech.Samples]-sound[i])<1e-5f &&
                     sound[i+2*Speech.Samples]==sound[i],"Concealment");
             q.Read(sound);Check(Array.TrueForAll(sound,x=>x==0),"Underflow");
-            Check(q.Push(4,frame) && q.Push(6,frame,true) && q.Push(7,frame) && q.Push(8,frame),"Radio start");
+            Check(q.Push(4,new byte[320]) && q.Push(6,frame,true) && q.Push(7,frame) && q.Push(8,frame),"Radio start");
             Check(!q.Push(5,frame,true),"Delayed proximity packet accepted");
-            q.Read(sound);
-            Check(sound[1]!=0 && sound[Speech.Samples*2+1]!=0,"Stale route flushed radio");
+            q.Read(sound);q.Read(sound);
+            Check(sound[1]==Speech.Decode(frame[1]) && sound[Speech.Samples*2+1]==sound[1],"Wrong route");
+        }
+
+        static void VoiceDevices()
+        {
+            var inputs=new[]{"Headset","Webcam"};
+            Check(VoiceInput.Resolve(inputs,"Webcam")=="Webcam","Ignored preferred mic");
+            Check(VoiceInput.Resolve(new[]{"Webcam","Headset"},"Headset")=="Headset","Reordered inputs");
+            Check(VoiceInput.Resolve(inputs,"USB")==null && VoiceInput.Resolve(Array.Empty<string>(),"")==null,
+                "Unrequested microphone fallback");
+            var input=new VoiceInput();
+            foreach(int rate in new[]{16000,44100,48000})
+            {
+                int n=rate/50;
+                var stereo=new float[2*n];
+                for(int i=0;i<n;i++)stereo[i*2+1]=.2f;
+                input.Measure(stereo,2);
+                var packet=input.Packet(true,-30,out var onset);
+                Check(packet.Length==320 && onset==null && Math.Abs(input.LevelDb+20)<.01 &&
+                    Array.TrueForAll(packet,x=>x==Speech.Encode(.1f)),"Wrong channel or rate "+rate);
+                Check(VoiceInput.Backlog(rate-2*n,5*n,rate,n)==7*n,"Hitch discarded speech");
+                Check(VoiceInput.Backlog(0,24*n,rate,n)==8*n,"Unbounded catchup");
+            }
+            var samples=new float[Speech.Samples];
+            byte[] Feed(float level,out byte[] start)
+            {
+                Array.Fill(samples,level);
+                input.Measure(samples,1);
+                return input.Packet(false,VoiceInput.DefaultThreshold,out start);
+            }
+            Check(Feed(.001f,out _)==null,"Idle mic sent noise");
+            Check(Feed(.004f,out var lead)!=null && lead[0]==Speech.Encode(.001f),"Clipped onset");
+            for(int i=0;i<18;i++)Check(Feed(0,out _)!=null,"Short gate");
+            Check(Feed(0,out _)==null,"Continuous silence traffic");
+            input.Reset();
+            Check(Feed(.005f,out lead)!=null && lead==null,"Pre-menu audio leaked");
+            input.Reset();
+            Check(Feed(.001f,out _)==null && input.Packet(true,-30,out lead)!=null && lead==null,"Radio gate");
+        }
+
+        static void VoiceContinuity()
+        {
+            var data=new byte[Speech.Samples];
+            Array.Fill(data,Speech.Encode(.15f));
+            // Keep a short V press audible even without another packet.
+            var single=new SpeechQueue();
+            single.Push(1,data);
+            var dst=new float[320];
+            int heard=0;
+            for(int i=0;i<10;i++)
+            {
+                single.Read(dst);
+                foreach(float x in dst)if(x!=0)heard++;
+            }
+            Check(heard==320,"Short call lost or repeated");
+            var burst=new SpeechQueue();
+            for(int i=1;i<=11;i++)burst.Push(i,data);
+            burst.Read(dst);
+            Check(dst[0]>0,"Overflow erased queued speech");
+            foreach(int block in new[]{320,512,1024,2048,4096})
+            {
+                var q=new SpeechQueue();
+                var output=new float[block];
+                int sent=0;
+                for(int t=0;t<Speech.Rate*5;t+=block)
+                {
+                    while(sent*320<=t)q.Push(++sent,data);
+                    q.Read(output);
+                    if(t>Speech.Rate)Check(Array.TrueForAll(output,x=>x>0),"Playback starved at "+block);
+                }
+            }
         }
 
         static void OperatorBonuses()

@@ -5,6 +5,7 @@ if(Array.IndexOf(args,"--link")>=0)
     foreach(int size in new[]{2,6}) {AnglingBench.Run(size);PumpLinkBench.Run(size);}
     return;
 }
+if(Array.IndexOf(args,"--voice")>=0) {VoiceBench.Run();return;}
 if(Array.IndexOf(args,"--pulse")>=0) {PulseBench.Run();return;}
 if(args.Length>0 && args[0]=="grip"){InteractionBench.GripBench();return;}
 if(args.Length==2 && args[0]=="slip-capture"){InteractionBench.SlipCapture(args[1]);return;}

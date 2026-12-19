@@ -2,6 +2,31 @@
 
 **For Unity integration and the 0.9.9 playtest.** Work lives on `feature/0.9.8-hud-audio`. Started at integrated main `f8ca8387e9fc96c48a69c72942ae21a18d7eb756`. During development main incorporated the refit, interactions and inlet. The feature branch was updated against `ed8e6b99c7568ef15e924b836192da9271cd6ad5`. The final comparison base is integrated main `fa268a9e3839e625eb3ad276d7cee54b1ce1d677`, including the revised five-dial helm and breaking crests. Preserve the OverBow regression and keep overwash on the existing filtered spray source. No writes to main or any other feature branch. Keep protocol **16** on all machines even where older README instructions still say 15. No new packets, simulation rules, damage, save schema, deadlines, talent effects or economy changes from this pass.
 
+## Playtest fix · Microphone choice and voice cutouts
+
+In a sailing session open **F1 → Crew voice and per-player volume**. Pick the named input, enable the microphone and speak while watching the level meter. The gold line marks the nearby activation threshold. Move the slider left if soft syllables disappear or right if room noise opens the mic. The menu sends no speech. Close F1 to speak nearby or hold V for crew radio. Refresh after attaching a new headset. An unavailable saved input requires a deliberate selection. Rejoining still requires opting in. Only the input name and threshold are saved locally.
+
+**Unity integration.** Bring over the complete voice fix including Core/VoiceInput.cs and its meta, the SpeechQueue changes in Core/Comms.cs, Runtime/SeaTrial.Voice.cs, the regression scenarios and the optional VoiceBench command. Preserve all newer chart and order code in Comms.cs and other owners' test registrations. The existing F1 menu calls VoiceControls. No scene regeneration specific to voice, new dependencies, RPC changes or mixer changes. Keep the current host authority, rate limit, 18 m nearby range, ghost restrictions, radio key, per-player controls and one stream per talker. Device names are the identifiers provided by Unity. Two inputs with identical names may need distinct names in the OS.
+
+- Capture now mixes the input channels and converts 20 ms frames to the existing 16 kHz mono format. A 140 ms stall used to discard the full backlog. Capture now retains at most the latest 160 ms. Nearby speech uses a −49 dB default opening threshold, a 5 dB lower closing threshold, 20 ms of lead-in and 360 ms of hold. Radio bypasses activation. Focus, route, trip, menu and device changes clear pending input.
+- Playback previously erased the entire queue on overflow and inserted zeros for missing packets. It now grows its usable reserve to fit larger read requests, trims the oldest excess, bridges isolated one- or two-packet losses by crossfading adjacent audio and lets a short call drain. Lost words cannot be reconstructed. A new route clears buffered content after sequence validation.
+
+**Portable checks against 5496ff24188d.** 133 → 135 scenarios passed. VoiceDevices covers input choice, including removal, stereo input at 16/44.1/48 kHz, gate timing and hitches. VoiceContinuity covers short calls, bursts and five playback sizes. A separate stubbed local run exercised 14 capture and privacy checks including live switching, focus, menus, unplug, stalls and teardown.
+
+Run `dotnet run -c Release --project Tools/Checks -- --voice` for a 60 s nonzero signal per case with the first second excluded. The jitter case used seed 314, 50 ms base delay, 0–27 ms additional delay and 2% loss probability. Of 3,000 packets, 62 were dropped and 101 arrived out of sequence and were rejected. Results show the fraction of playback samples left empty.
+
+| Samples requested | Clean before | Clean after | Jitter before | Jitter after |
+| ---: | ---: | ---: | ---: | ---: |
+| 320 | 0% | 0% | 5.424% | 0% |
+| 512 | 0% | 0% | 5.426% | 0% |
+| 1024 | 0% | 0% | 5.497% | 0% |
+| 2048 | 0% | 0% | 5.428% | 0% |
+| 4096 | 78.125% | 0% | 78.906% | 0% |
+
+These are synthetic callback sizes and one network trace. They do not establish the original player's callback size, recover speech content or measure real end-to-end latency.
+
+**Pending in Unity.** Use a host and guest with two distinct devices. Verify the meter responds only to the selected device, the guest hears nothing during setup, switching changes the source, disconnecting the selected mic leaves the other one closed and reconnecting preserves the choice but stays off. Test soft word beginnings, pauses, quick V taps, simultaneous calls, background noise, alt-tab, the order wheel and a trip reset. Repeat with the lag proxy and compare missing words, delay and audible artifacts on both routes. Check the 18 m boundary, helm camera change, mutes and radio ducking. Record the actual audio callback size if gaps persist. Do not attach private speech to the report.
+
 ## Playtest fix · Scaled clock and panel icons
 
 The company clock broke into displaced strokes below the panel and over the D in DAY. The earlier comparison used an offline overlay and missed this IMGUI issue. The shared renderer now draws each icon as one tinted, mipmapped texture under the panel's existing scale. A circular rim replaces the twelve rotated edges. DAY and the timer share a 23-unit type size with fixed advances for the digits. The timer source, warning thresholds, panel size and HUD settings are unchanged.
