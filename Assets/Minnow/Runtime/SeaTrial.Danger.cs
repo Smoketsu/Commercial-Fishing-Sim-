@@ -13,23 +13,32 @@ namespace Minnow
         }
 
         // Host-only shortcuts operate on the unsaved watch. No damage arguments cross the wire.
-        public bool Drill(bool flood)
+        public bool Drill(bool flood,bool moving=false)
         {
             if(returnClock.Active || !net.IsHost || company!=null || local==null || sim.Risk.End!=Loss.None) return false;
-            if(sim.Risk.Enabled==0) sim.Risk=Danger.Start(1,true);
+            sim.Risk.Practice(moving);
             if(flood)
             {
                 sim.Risk.Until=-3000;
                 sim.Risk.Water.Holes=3;
                 ocean.Set(0,1,0);
             }
-            else sim.Risk.Until=Danger.Warning;
+            else if(!moving)ocean.Set(1,1,1);
             return true;
         }
         void SetFront()
         {
             var risk=sim.Risk;
             if(risk.Enabled==0) return;
+            if(risk.Spatial)
+            {
+                var cell=risk.Plan(sim.Fishing.TripSeed);
+                var p=vessel.Pose.Origin;
+                float swell=cell.Swell(p),rain=cell.Rain(p);
+                ocean.Set(swell<.24f ? 0:swell<.72f ? 1:2,1,rain<.1f ? 0:rain<.7f ? 1:2);
+                ocean.LocalSea(swell);
+                return;
+            }
             if(risk.Alert) ocean.Set(1,1,1);
             else if(risk.Storm) ocean.Set(2,1,2);
             else if(risk.Easing) ocean.Set(1,1,1);
@@ -101,7 +110,10 @@ namespace Minnow
                 float turn=Danger.Delta(r.Bearing,latest.Hull.Heading);
                 string response=self.Mode!=Mode.Helm?"Brace · Q":Harbor.Speed(latest.Hull)<=5?"Speed safe":
                     Mathf.Abs(turn)<=45?"Bow aligned":(turn<0?"Turn port":"Turn starboard")+" or slow to 5 kn";
-                Notice($"Squall {(r.Until+49)/50}s · {r.Bearing:000}° · {response}",honey,r.Until/(float)Danger.Warning);
+                float eta=r.Spatial ? r.Plan(latest.Fishing.TripSeed).Eta(latest.Hull):r.Until*Motor.Dt;
+                int seconds=Mathf.CeilToInt(eta);
+                Notice(r.Spatial ? $"Squall core in {seconds}s · from {r.Bearing:000}° · Alter course or brace · Q":
+                    $"Squall {seconds}s · {r.Bearing:000}° · {response}",honey,eta/(Motor.Dt*Danger.Warning));
             }
             if(water.Holes!=0 || water.Alarm || water.Pump!=0 || water.Total>0)
             {

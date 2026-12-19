@@ -317,6 +317,31 @@ namespace Minnow
         }
 
         [UnityTest]
+        public IEnumerator BankTravelsWithHostClock()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            trial.HostTrial();
+            yield return new WaitForSecondsRealtime(2);
+            Assert.That(trial.Drill(false,true),Is.True);
+            yield return new WaitForSecondsRealtime(.5f);
+            var bank=trial.ocean.bank;
+            Assert.That(bank && bank.shader && bank.shader.isSupported,Is.True);
+            var surface=bank.GetComponent<MeshRenderer>();
+            Assert.That(surface && surface.enabled,Is.True);
+            var a=trial.Latest;
+            Assert.That(a.Risk.Spatial && !a.Risk.Spent,Is.True);
+            float x=bank.transform.position.x;
+            yield return new WaitForSecondsRealtime(1);
+            Assert.That(bank.transform.position.x,Is.LessThan(x));
+            Assert.That(trial.Latest.Risk.Water.Holes,Is.Zero);
+            Assert.That(trial.Drill(false),Is.True);
+            yield return new WaitForSecondsRealtime(.3f);
+            Assert.That(surface.enabled,Is.False);
+            Assert.That(trial.Latest.Risk.Alert,Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator SquallAndFloodDrills()
         {
             yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");

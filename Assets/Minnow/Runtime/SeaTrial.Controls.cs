@@ -178,7 +178,15 @@ namespace Minnow
             fx.enabled=mode!=2 && mode!=1;
             fx.wake=true;fx.spray=mode!=3;fx.displace=mode!=4;
         }
-        void Preset(int index)=>ocean.Set(index,1,index);
+        void Preset(int index)
+        {
+            if(sim.Risk.Spatial)
+            {
+                sim.Risk.Practice(false);
+                sim.Risk.Until=-3000;
+            }
+            ocean.Set(index,1,index);
+        }
         static float Slider(string label,float n,float min,float max)
         {
             GUILayout.Label(label+"   "+n.ToString("0.00"));
@@ -279,6 +287,7 @@ namespace Minnow
                     GUILayout.Label("Solo    F10  Practice mate    F11  Catch drill");
                 if(GUILayout.Button("F2   Sinking and tow")) ReturnDrill(ReturnKind.Sinking);
                 GUILayout.BeginHorizontal();
+                if(GUILayout.Button("Moving front")) Drill(false,true);
                 if(GUILayout.Button("F4   Squall drill")) Drill(false);
                 if(GUILayout.Button("F5   Two leaks")) Drill(true);
                 GUILayout.EndHorizontal();
@@ -303,7 +312,7 @@ namespace Minnow
                 GUILayout.EndHorizontal();
                 float gain=Slider("Wave multiplier",ocean.Gain,.1f,1.35f);
                 int weather=GUILayout.Toolbar(ocean.Weather,new[]{"Clear","Overcast","Fog"});
-                ocean.Set(ocean.SeaState,gain,weather);
+                if(!sim.Risk.Spatial)ocean.Set(ocean.SeaState,gain,weather);
                 sim.Throttle=Slider("Throttle",sim.Throttle,-.55f,1);
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button("Neutral")) sim.Throttle=0;

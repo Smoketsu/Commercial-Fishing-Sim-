@@ -51,7 +51,14 @@ static partial class OceanBench
             centre=Hydro.LoadedCentre(Hydro.Centre(6400,ballast,side),6400+ballast,water,10);
             position=centre+V.UnitY*.8f;
         }
-        public void Strike(){velocity.X-=.8f;dr+=.8f*1.15f/2.5f;}
+        public void Strike()
+        {
+            // East-origin impulse applied above the centre of mass. Resolve
+            // its world +Z torque onto pitch and roll at the actual heading.
+            velocity.X-=.8f;
+            dp-=Sin(yaw)*.8f*1.15f/10.7f;
+            dr+=Cos(yaw)*.8f*1.15f/2.5f;
+        }
         public void Step(float throttle,float rudder,float boost,float relative=0,bool tied=false,float scale=1)
         {
             var f=Pose;
@@ -152,6 +159,7 @@ static partial class OceanBench
         TextWriter Output(string file)=>folder==null?TextWriter.Null:new StreamWriter(Path.Combine(folder,file+".csv"));
         Maneuvers();
         Breakers(folder);
+        Routes(folder);
         if(folder!=null)Capture(folder);
         using(var drive=Output("drive"))Trials(drive);
         using var csv=Output("seas");

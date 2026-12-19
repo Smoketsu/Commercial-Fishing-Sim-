@@ -59,7 +59,7 @@ namespace Minnow
             var water=watch.Risk.Water;
             if(watch.Cargo!=lastSlot || leftWater!=water.Left || rightWater!=water.Right)
                 Configure(watch.Cargo,water);
-            if(watch.Risk.Enabled!=0 && watch.Risk.Until==0)
+            if(watch.Risk.HitNow)
             {
                 var push=watch.Risk.FromEast==1 ? Vector3.left:Vector3.right;
                 body.AddForceAtPosition(push*body.mass*.8f,body.worldCenterOfMass+Vector3.up*1.15f,ForceMode.Impulse);

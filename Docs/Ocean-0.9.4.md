@@ -1,6 +1,33 @@
 # Tin Minnow 0.9.4 | Ocean and vessel physics
 
-Branch `feature/0.9.4-ocean` starts at integrated main `7ad96af66b6cd133ce7b7f4d87fa047f600df93b`. Target Unity 6000.0 LTS HDRP 17.0.x on Windows. Use the same protocol 15 build on all PCs. CFY4 and packet layouts are unchanged. This is an isolated integration candidate.
+Branch `feature/0.9.4-ocean` starts at integrated main `7ad96af66b6cd133ce7b7f4d87fa047f600df93b`. Target Unity 6000.0 LTS HDRP 17.0.x on Windows. Use the same protocol 15 build on all PCs. CFY4 and packet sizes are unchanged. This is an isolated integration candidate.
+
+## Moving squalls | December 19 integration amendment
+
+This section supersedes earlier references to an unchanged storm schedule. Regenerate Sea Trial to link the new SquallBank component and shader. Keep one matching build on all PCs. The last padding byte of the 24-byte Danger value now carries local weather and strike flags. Protocol 15 and CFY4 sizes stay fixed. An older build would still interpret the clock as an impact deadline.
+
+### How to reproduce
+
+1. Host a practice watch, take the helm and use **F1 → Moving front**. This starts forecast 207 without changing the fishing seed or teleporting the boat. The centre starts at X 286 m, Z 33 m and travels west at 4.4 m/s. It crosses X zero after 65 s. Looking east, watch for the dark cloud shelf, rain shaft and occasional sheet lightning. The storm keeps moving when you turn.
+2. For comparison with the offline tracks, start near X 8 m, Z 33 m on 090° at about 12.2 kn before triggering the front. Hold 72% throttle. Six seconds in, turn to port and steady on 025°. The projected warning should clear. Check for beam roll at the rain edge, a dry bilge and a receding bank to starboard. F8 resets the watch. Repeat on 090° without turning. Expect a single starboard or port seam near the leading core boundary with the bow aligned. Heading errors over 45° above 5 kn still open both seams. A repaired boat can re-enter the same storm without another strike.
+3. Test F4 in practice for the original 25 s stationary drill. F5 opens both seams. Presets 1–3 leave moving practice and retain existing bilge water. F8 clears the watch. Only the host controls practice. Run Play Mode test BankTravelsWithHostClock, inspect the cloud shader and window sorting in a Windows player and compare rain on deck against rain seen through the wheelhouse windows. Check a late join before and after impact, packet loss, and a reset or tow during passage. The bank should disappear on the cut and no stale crash should play on join.
+
+### Company weather and boundaries
+
+The trip seed determines a clear day (about one in five) or one eastbound or westbound squall. The existing day clock sets the time its centre crosses X zero. The 25 s warning now predicts entry along the boat's ground velocity relative to the moving ellipse. The host applies damage, loose load, crew response and the vessel impulse only on the first exposed entry within 48% of the rain ellipse radii. The advisory recomputes each tick. Rain can fall under cover. Berth shelter and the downwind sides of Needle Point and the shelf reduce swell exposure. These two wind shadows use fixed 0.9.7 reference coordinates. Recheck them against the integrated shoreline if the landmarks move.
+
+HDRP Water remains the single shared ocean. The ship's location controls smooth spectrum gains, foam and local sky exposure. Wind orientation and patch size stay fixed to preserve native wave phase. The bank has world coordinates. A remote observer still sees the same underlying water bands as the crew, so simultaneous independent sea states on distant boats would need another pass. The preview chart is a diagnostic overlay. No navigation instrument, new network channel, save change, shoreline geometry, audio asset or permanent HUD panel is included.
+
+### Matched portable runs
+
+Run `dotnet run --project Tools/Checks -c Release`. To export both 50 Hz traces, set MINNOW_OCEAN to an existing output directory first. The avoid and enter folders contain heavy.csv, heavy.bin, heavy-sheet.bin and windscreen.bin. The extra CSV columns starting at zero-based index 19 are hull X/Z, storm X/Z, rain radii X/Z, swell, rain, normalized distance, seam mask, warning and wiper cycles. Both 42 s runs use identical approach inputs through 6 s and the same forecast. The capture uses the Watch damage rules and reduced four-wave hull model. Local swell sets synthetic wave scale from 0.14 to 1.60 m. Dynamic bilge loading, GPU readback, network conditions and real HDRP rendering require Unity verification.
+
+| Route | Nearest normalized radius | Peak absolute pitch | Peak absolute roll | Stem crossings | Wiper cycles | Result |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Turn to 025° | 0.981 | 4.06° | 7.89° | 0 | 0 | No impact |
+| Hold 090° | 0.000 | 15.12° | 6.66° | 5 | 8 | Starboard seam at 20.14 s |
+
+The detour takes the swell more abeam. The direct route pitches harder. The stability contract fixture now uses seeds 810–814 so all five day-two unattended hulls encounter real cores. The timed drill retains separate checks for brace and bow response.
 
 ## Unity agent | first run
 
@@ -40,7 +67,7 @@ HDRP handles whitecaps and local pressure through up to 14 pooled WaterDecals, s
 
 ## Heavy storm revision
 
-Only rough conditions gain energy. On Sailing.asset check stormLift (.10, .08, .14), lipForward 7.36 and lipHeight .95 after regeneration. A zero stormLift restores the previous spectrum gains. Native band amplitudes remain clamped at 1. This raises estimated rough height RMS from .913 to 1.009 m. The separate synthetic trial increases its four-component scale from .82 to 1.60 m. That earlier clip had just .41 m theoretical RMS, the new one .79 m. These short waves have different slopes and periods from HDRP. **Do not expect the video angles or a guaranteed breaking wave from a given preset.** Match actual support heights, pitch and roll distributions in Unity before accepting. The steering, camera stabilization, mass, restoring moment, storm schedule, damage and network protocol are unchanged.
+Only rough conditions gain energy. On Sailing.asset check stormLift (.10, .08, .14), lipForward 7.36 and lipHeight .95 after regeneration. A zero stormLift restores the previous spectrum gains. Native band amplitudes remain clamped at 1. This raises estimated rough height RMS from .913 to 1.009 m. The separate synthetic trial increases its four-component scale from .82 to 1.60 m. That earlier clip had just .41 m theoretical RMS, the new one .79 m. These short waves have different slopes and periods from HDRP. **Do not expect the video angles or a guaranteed breaking wave from a given preset.** Match actual support heights, pitch and roll distributions in Unity before accepting. The steering, camera stabilization, mass, restoring moment and network protocol are unchanged.
 
 With the dry hull settled for 10 seconds at 72%, turn fully to port at 6 s, center at 10.6 s, then ease to 32% starting at 14 s. In the reduced 50 Hz test the earlier sea reached 10.17° pitch, 6.03° roll and stayed .44 m below the center lip. The stronger sea reached 14.99° pitch, 14.88° roll and rose 1.07 m above the lip. Water crossed at 4.00–4.62 and 6.64–7.06 seconds. The prop went fully dry for 93 of 1,000 steps compared with 45 previously. The same rudder commands turned the boat 84° versus 91°. No scripted disaster impulse in either run. With 750 kg port ballast and 85% throttle in beam seas the selected model peaked at 27.04° in the 30 s matrix. Check loaded maneuverability, the ladder, wheelhouse visibility and rescue timing especially carefully.
 
@@ -63,7 +90,7 @@ Regenerate Sea Trial after importing. TrialBuilder links HullContact to the Wind
 - Twelve supports stay at x = 0, ±1.78 m and z = ±1.43, ±4.29 m. They sit inside the broad waterplane before the bow taper. They are force locations rather than exact plating vertices. The deck is 0.80 m above mean water at dry equilibrium. Stock mass, inertia and draft stay in Hull.asset. Ballast and bilge change mass and center. The supported 32 kg tote, fish and boxes still apply downward point forces. They do not change inertial mass.
 - For 0.9.5 retune stem 6.18, transom 5.5, half-beam 2.3 and prop depth 1.28 m in Sailing.asset. Recheck the shoulder fractions against Loft.Shell, support footprint, prop and draft together. Keep changes to the mesh, deck and gauges separate.
 - SailingWater uses signed surge, angular point velocity, immersion change, per-side cooldown and jet effort. A 56-station ring spaces the path at 1.05 m, fades by eight seconds and caps spray at 256 droplets. HullContact has four synthesized sound sources with gain on Sailing.asset and reduced levels during radio and danger. Listen alongside fish, alarms and crew. Sailing geometry never modifies ISea.Height, swimming, fishing or the ring. Queries exclude deformation. No new hazard, leak, RPC, network field or impulse.
-- Shared edits are limited to TrialBuilder setup, SeaTrialProfile CSV, SeaTrial connect/display and guest clock, SeaTrial.Controls F1/F3, Scenarios.All and Tools/Checks registration and linked harness. Retain sibling additions in those locations. Keep the existing camera, HUD behavior, crest and recovery pool, CrewPeer, settlement, movement and fishing code. The displayed frame and interpolated effort drive local contact. Guests slew small clock errors up to ±16%, rebase on join, epoch changes or over one second of error, and clear stale contact after 320 ms. Test jitter and late joins during a front because the blend phase is reconstructed locally.
+- Before the moving squall amendment, shared edits covered TrialBuilder setup, SeaTrialProfile CSV, SeaTrial connect/display and guest clock, SeaTrial.Controls F1/F3, Scenarios.All and Tools/Checks registration and linked harness. Retain sibling additions in those locations. Keep the existing camera, HUD behavior, crest and recovery pool, CrewPeer, settlement, movement and fishing code. The displayed frame and interpolated effort drive local contact. Guests slew small clock errors up to ±16%, rebase on join, epoch changes or over one second of error, and clear stale contact after 320 ms. Test jitter and late joins during a front because the blend phase is reconstructed locally.
 
 ## Measurements outside Unity
 
