@@ -1,0 +1,183 @@
+using System;
+using System.Numerics;
+using V=System.Numerics.Vector3;
+using static Minnow.Soundings;
+
+namespace Minnow
+{
+    public static partial class Scenarios
+    {
+        static Frame NavHull(V p,float speed=0)=>new Frame(p+V.UnitY*.8f,Quaternion.Identity,V.UnitZ*speed,V.Zero,p);
+        static Population Pool(int feed=10,int count=10)
+        {
+            var pop=new Population(7001);
+            foreach(var other in pop.Groups)other.Center=At(1000,1000);
+            var s=pop.Groups[4];s.Start(count,feed);s.Center=At(300,300);s.CoreDepth=14;
+            return pop;
+        }
+        static void RouteAndFix()
+        {
+            Check(Minnow.Course.Meet(V.Zero,V.UnitX*60,V.UnitX*.5f,2.5f,out var p,out float t) &&
+                t==30 && p.X==75,"Lead geometry");
+            Check(!Minnow.Course.Meet(V.Zero,V.UnitX*60,V.UnitX*3,2,out _,out _) &&
+                !Minnow.Course.Meet(V.Zero,V.UnitX*60,V.Zero,0,out _,out _),"Unreachable lead");
+            Course route=new Course{A=At(120,-16),Count=1};
+            V from=At(39,-16);
+            Check(!route.Length(from,out _,false) && !Beam(from,route.A,1),"Island");
+            route.Insert(0,At(78,34));
+            Check(route.Length(from,out float metres,false) && metres>110,"Bend");
+            Check(!Leg(At(-70,-96),Harbor.Berth)&&!Leg(At(-105,35),At(-109,137)),"Quay or spit");
+            var fix=new Echo{Fix=V.UnitX*60,Drift=V.UnitX*.5f,Passes=2,Seen=100};
+            Check(!fix.Predict(1500,V.Zero,2,out _,out _) && fix.Error(1500)>fix.Error(100),"Stale");
+            PlotState packet=new PlotState{Epoch=7,Tick=80,Revision=2};
+            var newer=packet;newer.Tick=90;newer.Revision++;
+            Check(newer.NewerThan(packet,7)&&!packet.NewerThan(newer,7)&&!newer.NewerThan(default,8),"Packet order");
+        }
+        static void SounderEvidence()
+        {
+            var pop=Pool(0);var mate=new Navigator();
+            var f=NavHull(At(300,260));
+            var fast=NavHull(At(300,260),3);
+            Check(Navigator.Inside(f,f.Origin+V.UnitZ*55,64)&&!Navigator.Inside(f,f.Origin+V.UnitZ*55.1f,64),"Range");
+            Check(!Navigator.Inside(f,f.Origin+Unit(37)*30,64) && Navigator.Inside(f,f.Origin+Unit(37)*30,84),"Sweep");
+            void Ping(Frame hull,int rank=0)
+            {
+                pop.Advance(hull.Origin,0,0);var s=pop.Groups[4];
+                s.Center=At(300+pop.Tick*.008f,300);
+                mate.Scan(pop,hull,1,4,rank,4);
+            }
+            Ping(fast);Check(mate.Display.Cone==38 && !mate.Display.Focus.Live,"Fast width");
+            Ping(f);Check(mate.Display.Cone==84 && !mate.Display.Focus.Live,"Deep leak");
+            for(int i=0;i<89;i++)Ping(f,4);
+            Check(mate.Display.Focus.Progress<100 && mate.Display.Focus.Live,"Early identification");
+            Ping(f,4);Check(mate.Display.Focus.Passes==1,"Fish sign");
+            for(int i=0;i<510;i++)Ping(f,4);
+            Check(mate.Display.Focus.Passes==1,"Parked second pass");
+            Ping(NavHull(At(300,275)),4);
+            Check(mate.Display.Focus.Passes==2 && mate.Display.Focus.Drift.X>0,"Motion");
+            pop.Groups[5].Center=pop.Groups[4].Center;
+            Ping(f,4);Ping(f,4);
+            Check(mate.Display.Focus.Conflict==1 && mate.Display.B.Live && mate.Display.Selected==0,"Confused tracks");
+            mate.Release();
+            Check(!mate.Display.Focus.Live && mate.Display.Focus.Passes>0,"Lease reset");
+            pop=Pool(3);mate=new Navigator();
+            for(int i=0;i<90;i++)Ping(f);
+            var members=new FishSample[32];
+            int n=pop.Query(4,pop.Tick,members,out _);float maxDepth=0;
+            for(int i=0;i<n;i++)if(members[i].Depth<=12)maxDepth=Math.Max(maxDepth,members[i].Depth);
+            Check(mate.Display.Focus.Layer<=25 && mate.Display.Focus.Lower<=120 &&
+                Math.Abs(mate.Display.Focus.Lower*.1f-maxDepth)<.051f && mate.Display.Focus.Passes==1,"Mixed depth disclosure");
+        }
+        // Test-only moving edge. The real 1.1 solver will supply a retained sample mask.
+        static int Pocket(Population pool,long op,float edge,float speed,float reach=5,int id=4)
+        {
+            var samples=new FishSample[32];
+            int n=pool.Query(id,pool.Tick,samples,out var view);
+            uint bits=0;
+            for(int i=0;i<n;i++)
+            {
+                var q=samples[i];
+                if(q.Point.X-view.Center.X<=edge+speed*pool.Tick*.02f && q.Depth<=reach)bits|=1u<<q.Index;
+            }
+            pool.Reserve(op,id,pool.Tick,bits,12);
+            return pool.Close(op,true);
+        }
+        static void PocketLedger()
+        {
+            var p=Pool();var s=p.Groups[4];
+            Check(p.Reserve(1,4,0,1,1)==1 && p.Reserve(2,4,0,2,1)==2,"Rod rights");
+            Check(Pocket(p,3,50,0)==8 && Pocket(p,3,50,0)==0 && s.Stock==2,"Net race");
+            Check(p.Close(1,false)==1 && p.Close(1,false)==0 && p.Close(2,true)==1 && s.Available==1 &&
+                s.Stock+p.Captured==10,"Abandoned rod");
+            Check(Pocket(Pool(0),1,20,0)==0 && Pocket(Pool(4),1,20,0)==4 && Pocket(Pool(22,22),1,20,0)==12,"Layer or cap");
+            var mixed=Pool();var sample=new FishSample[32];
+            mixed.Query(4,0,sample,out _);var first=sample[0];
+            mixed.Advance(V.Zero,0,0);mixed.Query(4,1,sample,out _);
+            Check(first.Index==sample[0].Index && V.Distance(first.Point,sample[0].Point)<.2f &&
+                mixed.Query(4,0,sample,out _)==0,"Sample continuity");
+            int part=Pocket(mixed,4,0,3);
+            Check(part>0&&part<10,"Partial closure");
+            var dive=Pool();
+            for(int i=0;i<100;i++)dive.Advance(dive.Groups[4].Center,1,11);
+            Check(Pocket(dive,4,20,0)==0 && dive.Groups[4].Feeding==0,"Dive");
+            for(int i=0;i<600;i++)dive.Advance(V.Zero,0,0);
+            Check(dive.Groups[4].Feeding>0,"Quiet recovery");
+        }
+        static void DynamicRail()
+        {
+            var w=new Watch();w.Join(1);w.Join(2);w.EnableGrounds(83);
+            var keys=new Command[6];var pop=w.Grounds;var s=pop.Groups[4];
+            s.Start(18,18);s.Center=At(300,300);
+            var f=NavHull(At(300,263));
+            void Tick()=>w.Tick(keys,f,f,sea);
+            for(int i=0;i<2;i++){w.Crew[i].Board(Deck.Stations[1].Point);keys[i].Panel=1;}
+            for(int i=0;i<150;i++)Tick();
+            var d=w.Mate.Display;
+            bool Mark(ulong who)=>w.PlotRequest(who,Plot.Mark,0,default,d.Revision,d.Lease,d.Focus.Number,f);
+            Check(w.Readings.Navigator==1 && !Mark(2)&&Mark(1)&&!Mark(1),"Mark lease");
+            var saved=w.Mate.Display.Mark;
+            keys[0].Panel=0;Tick();Check(!Mark(1)&&w.Readings.Navigator==2&&w.Readings.Confidence<2,"Seat migration");
+            keys[1].Panel=0;
+            f=NavHull(s.Center+At(13,1.5f));
+            for(int i=0;i<2;i++){w.Crew[i].Board(Deck.Casting(0));keys[i].Yaw=w.Crew[i].Yaw=-90;}
+            bool Ask(ulong id,FishAction a)=>w.FishRequest(id,a,0,w.Fishing.A.Revision,f);
+            Check(Ask(1,FishAction.Take)&&Ask(1,FishAction.Cast),"Cast");
+            for(int i=0;i<300 && w.Fishing.A.Phase==RodPhase.Waiting;i++)Tick();
+            Check(s.Available==17 && Ask(1,FishAction.Strike) && Ask(2,FishAction.Take)&&Ask(1,FishAction.Accept),"Handoff");
+            s.Center=At(1100,1100);pop.Project(ref w.Fishing,f.Origin);
+            Check(pop.Slot(4)==-1,"Culling");
+            for(int i=0;i<1300 && w.Fishing.A.Phase==RodPhase.Fighting;i++)
+            {keys[1].Keys=w.Fishing.A.Surge?Buttons.Ease:Buttons.Reel;Tick();}
+            Check(Ask(2,FishAction.Lift),"Lift");
+            for(int i=0;i<53;i++)Tick();
+            Check(Ask(1,FishAction.GrabFish),"Grab");
+            w.Crew[0].Board(At(-.81f,-.35f));w.Act(0,ActionKey.OpenIce,f);
+            Check(Ask(1,FishAction.Deposit)&&!Ask(1,FishAction.Deposit)&&s.Stock==17&&s.Available==17 &&
+                w.Fishing.Hold.Total==1 && w.Mate.Display.Mark==saved,"Source or duplicate");
+            w.Reset();Check(w.Mate==null&&w.Grounds==null,"Rollover");
+        }
+        static void CompoundClaims()
+        {
+            var w=new Watch();w.EnableGrounds(83);
+            var f=NavHull(At(400,400));var keys=new Command[6];
+            var pop=w.Grounds;
+            for(int j=0;j<2;j++)
+            {
+                var s=pop.Groups[1+j];s.Start(j==0?10:22,j==0?10:22);
+                s.Center=At(j==0?387:413,397);s.Velocity=V.Zero;
+            }
+            for(int j=0;j<6;j++)
+            {
+                ulong who=(ulong)j+1;
+                w.Join(who);w.Crew[j].Board(Deck.Casting(j));
+                keys[j].Yaw=w.Crew[j].Yaw=j<3?-90:90;
+                bool Do(FishAction action)=>w.FishRequest(who,action,j,w.Fishing.At(j).Revision,f);
+                Check(Do(FishAction.Take)&&Do(FishAction.Cast),"Six casts");
+            }
+            for(int j=0;j<185;j++)w.Tick(keys,f,f,sea);
+            for(int j=0;j<6;j++)Check(w.Fishing.At(j).Phase==RodPhase.Dip,"Missing bite "+j+" "+w.Fishing.At(j).Phase);
+            w.Leave(1);
+            Check(pop.Groups[1].Available==7 && w.Fishing.A.Owner==0,"Parked claim");
+            Check(Pocket(pop,1000,80,0,5,1)==7 && Pocket(pop,1000,80,0,5,1)==0,"Concurrent set");
+            for(int j=0;j<200;j++)w.Tick(keys,f,f,sea);
+            Check(pop.Groups[1].Available==3 && pop.Groups[2].Available==22 &&
+                pop.Captured==7 && pop.Releases==6,"Six releases");
+        }
+        static void ChartGeometry()
+        {
+            var chart=new Plotter(new byte[48*60*44]);
+            foreach(float zoom in new[]{.18f,1.8f,9})
+            foreach(int width in new[]{1280,1920,3440})
+            foreach(float pref in new[]{.9f,1f,1.24f})
+            {
+                int height=width==1280?720:width==1920?1080:1440;
+                float scale=Plotter.Fit(width,height,pref);
+                Check(Plotter.W*scale<=width && Plotter.H*scale<=height,"HUD overflow");
+                chart.Zoom=zoom;
+                float x=width/2+94*scale,y=height/2-45*scale;
+                V p=chart.World(Plotter.W*.5f+(x-width*.5f)/scale,Plotter.H*.5f-(y-height*.5f)/scale);
+                Check(Inlet.Range(p,chart.World(694,395))<.01f,"Hit test");
+            }
+        }
+    }
+}

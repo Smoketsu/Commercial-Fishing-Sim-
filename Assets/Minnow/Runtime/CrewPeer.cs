@@ -152,6 +152,18 @@ namespace Minnow
             if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
                 SeaTrial.Active.Listen(sender,epoch,sequence,radio,frame);
         }
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void PlotChangeRpc(PlotChange change,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.ChangePlot(Key,change);
+        }
+        [Rpc(SendTo.NotServer,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
+        public void PlotRpc(PlotPacket packet,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReceivePlot(packet);
+        }
         // The itemized ledger changes on pier decisions, mooring changes and roster events.
         [Rpc(SendTo.NotServer,RequireOwnership=true)]
         public void ReportRpc(byte[] report,RpcParams info=default)

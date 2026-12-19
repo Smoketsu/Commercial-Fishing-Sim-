@@ -88,6 +88,7 @@ namespace Minnow
                     if(!rescue && !sealing && free && dock==null)WorkHud(self,w,h);
                 }
                 if(showGauges)DrawGauges(w,h);
+                if(!focus && !wheel && !chartOpen)Guidance(self,w,h);
                 // Fixed readouts and the live action claim their space before projected labels.
                 DangerPins(self,swimmers);
                 if(showBuyer)PinWorld(Harbor.Berth.U()+Vector3.up*5,$"Below {Harbor.DockLimit(DockSkill):F1} kn",honey);
@@ -111,6 +112,7 @@ namespace Minnow
                 PinWorld(s.World(display.Hull).U()+Vector3.up*(s.Height+.14f),NameOf(s.Id)+(s.Protected>0?" · Safe":""),seaGlass,false);
             }
         }
+        static bool LegToBuyer(Frame hull)=>Soundings.Leg(hull.Origin,Harbor.Berth);
         bool showBuyer;
         string TripHud(Sailor self,bool summary)
         {
@@ -135,7 +137,7 @@ namespace Minnow
             if(reminder!=null)Tile(16,71,255,34,reminder,accent,DeckIcon.Alert,18);
             if(board.Lines==0)
             {
-                Tile(16,112,306,36,"Leave lamps · Grounds 96 m N",seaGlass,DeckIcon.Arrow,17);
+                Tile(16,112,306,36,"Look for diving gulls · N at chart",seaGlass,DeckIcon.Arrow,17);
                 if(!summary)return null;
             }
             if(returning || summary || seconds<=180 || urgent)
@@ -144,7 +146,8 @@ namespace Minnow
                 if(board.Lines==0)y=154;
                 int bearing=(Mathf.RoundToInt(Mathf.Atan2(to.X,to.Z)*Mathf.Rad2Deg)+360)%360;
                 string limit=$"Below {Harbor.DockLimit(DockSkill):F1} kn";
-                string route=$"Buyer    {to.Length():F0} m    {bearing:000}°";
+                bool direct=!latest.Fishing.Port.Moving || LegToBuyer(f);
+                string route=direct?$"Buyer    {to.Length():F0} m    {bearing:000}°":"Buyer · Plot around land";
                 if(inside)
                 {
                     bool safe=Harbor.Safe(f,DockSkill);
@@ -153,7 +156,7 @@ namespace Minnow
                     if(near)route=safe?"Inside · "+DeckDisplay.SpeedText(f,DockSkill):"Too fast · "+limit;
                 }
                 Tile(16,y,274,35,route,accent,DeckIcon.None,19);
-                if(!inside)
+                if(!inside && direct)
                 {
                     int spare=seconds-eta;
                     string time=eta<0?limit:$"Est. {eta/60:00}:{eta%60:00}    {Mathf.Abs(spare)} s "+(spare>=0?"spare":"late");
@@ -172,7 +175,7 @@ namespace Minnow
                     Tile(16,y+=40,294,35,$"{h.Slots}/6 boxes · {h.Count}/4 in tub",paper,DeckIcon.None,17);
                     if(h.NextGradeTicks>=0 && h.Stage==Pack.Filling && h.Count>0)
                         Tile(16,y+=40,294,35,$"Next price drop in {(h.NextGradeTicks+49)/50}s",honey,DeckIcon.None,17);
-                    if(h.FirstLanding>0 && h.Slots<6 && self.Mode!=Mode.Ghost)
+                    if(!latest.Fishing.Port.Moving && h.FirstLanding>0 && h.Slots<6 && self.Mode!=Mode.Ghost)
                     {
                         Vector3 d=latest.Fishing.Centre(2).U()-f.Origin.U();
                         Tile(16,y+40,294,35,$"Larger school   {d.magnitude:F0} m    {Mathf.Repeat(Mathf.Atan2(d.x,d.z)*Mathf.Rad2Deg,360):000}°",paper,DeckIcon.None,17);

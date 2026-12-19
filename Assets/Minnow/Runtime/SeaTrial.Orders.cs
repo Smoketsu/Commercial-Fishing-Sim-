@@ -52,7 +52,11 @@ namespace Minnow
                     (drag.x>0 ? Order.Repair:Order.Return):(drag.y>0 ? Order.Help:Order.Brace);
             if(!mouse.middleButton.isPressed)
             {
-                local.CallRpc(choice==Order.Return ? Anchor.Buyer:aim,choice,latest.Epoch);
+                if(chartOpen && choice==Order.Look)
+                {
+                    if(plot.Focus.Progress==100)Submit(Plot.Mark);
+                }
+                else local.CallRpc(choice==Order.Return ? Anchor.Buyer:aim,choice,latest.Epoch);
                 wheel=false;
             }
             return true;
@@ -90,7 +94,7 @@ namespace Minnow
                 {
                     GUI.color=order==choice ? new Color(1,.8f,.32f):old;
                     GUI.Box(new Rect(w*.5f+x-70,h*.5f+y-16,140,32),
-                        order==Order.Look ? Callouts.Names[(int)aim]:order.ToString());
+                        order==Order.Look ? (chartOpen?"Share fix":Callouts.Names[(int)aim]):order.ToString());
                 }
                 Option(Order.Help,0,-70);Option(Order.Repair,151,0);
                 Option(Order.Brace,0,70);Option(Order.Return,-151,0);Option(Order.Look,0,0);

@@ -18,7 +18,7 @@ namespace Minnow
         public static V Point(Anchor a,Frame hull,Fishery fish)
         {
             int index=(int)a;
-            if(index>=(int)Anchor.School1) return fish.Centre(index-(int)Anchor.School1);
+            if(a>=Anchor.School1 && a<=Anchor.School3) return fish.Centre(index-(int)Anchor.School1);
             if(index>=(int)Anchor.Rail1) return hull.World(Deck.Socket(index-(int)Anchor.Rail1));
             if(a==Anchor.Buyer) return Harbor.Berth+V.UnitY*3;
             if(a==Anchor.Buoy) return Instruments.FloatPoint;
@@ -47,7 +47,7 @@ namespace Minnow
         public bool Call(ulong sender,Anchor target,Order order)
         {
             int i=Find(sender);
-            if(sender==0 || !Callouts.Valid(target,order,i,Readings,Fishing.SchoolCount) || Crew[i].Mode==Mode.Ghost)
+            if((Mate!=null && target>=Anchor.School1) || sender==0 || !Callouts.Valid(target,order,i,Readings,Fishing.SchoolCount) || Crew[i].Mode==Mode.Ghost)
                 return false;
             if((int)target>=(int)Anchor.School1)
             {

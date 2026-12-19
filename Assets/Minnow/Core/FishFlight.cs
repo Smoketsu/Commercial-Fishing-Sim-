@@ -187,7 +187,7 @@ namespace Minnow
             Fishing.Sound(n,hit.Kind);
             if(hit.Kind==FishImpact.Sea)
             {
-                Fishing.Disturb(r.Source,false);
+                Miss(n,r.Source);
                 Fishing.Hold.Escaped++;
                 r.Clear(RodPhase.Escaped);
                 return;
