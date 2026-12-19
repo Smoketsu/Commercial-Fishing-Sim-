@@ -7,10 +7,46 @@ using Minnow.Editor;
 
 static class Bench
 {
+    static void CheckMainland(InletArt art,InletArt far)
+    {
+        InletArt.Part Ground(InletArt a)=>a.Parts.Single(p=>p.Name=="Western ranges • mainland");
+        var terrain=Ground(art);
+        if(!terrain.Points.SequenceEqual(Ground(far).Points) || terrain.Range<9000)
+            throw new Exception("Mainland lost on detail change");
+        // Validate the actual surface triangle stream rather than just the height function.
+        // Every 1 m station along the former west wall must have dry terrain immediately
+        // inland. Every exposed bend of the collision profile must meet its visible mesh.
+        var v=terrain.Points;
+        float minHeight=float.PositiveInfinity;
+        for(int z=-158;z<=-61;z++)
+        {
+            float height=float.NegativeInfinity;
+            for(int i=0;i<v.Count;i+=3)
+            {
+                var a=v[i];var b=v[i+1]-a;var c=v[i+2]-a;
+                float x=-137.01f-a.X,y=z-a.Z;
+                float det=b.X*c.Z-b.Z*c.X;
+                if(Math.Abs(det)<1e-6f)continue;
+                float s=(x*c.Z-y*c.X)/det,t=(y*b.X-x*b.Z)/det;
+                if(s<-.0001f || t<-.0001f || s+t>1.0001f)continue;
+                height=Math.Max(height,a.Y+s*b.Y+t*c.Y);
+            }
+            if(!(height>0))throw new Exception("Wet seam at "+z);
+            minHeight=Math.Min(height,minHeight);
+        }
+        for(int i=0;i<InletMainland.Count;i++)
+        {
+            Vector3 p=InletMainland.Point(i);
+            if(!v.Any(q=>Math.Abs(q.X-p.X)<.001f && Math.Abs(q.Z-p.Z)<.001f && q.Y>0))
+                throw new Exception("Missing shore bend "+p);
+        }
+        Console.WriteLine($"Mainland | {InletMainland.Count} bends | 98 dry seam samples | minimum {minHeight:F2} m above still water");
+    }
     public static void Run(InletArt art)
     {
         var far=new InletArt(true);
         CrewChecks.Run();
+        CheckMainland(art,far);
         int colors=art.Parts.Concat(far.Parts).SelectMany(p=>p.Paint).Distinct().Count();
         if(colors>4096)throw new Exception("Palette capacity");
         for(int i=0;i<far.Parts.Count;i++)

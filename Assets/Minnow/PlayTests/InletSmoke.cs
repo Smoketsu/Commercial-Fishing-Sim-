@@ -16,7 +16,9 @@ namespace Minnow
             var inlet=trial.inlet;
             Assert.That(inlet!=null,Is.True,"Regenerate Sea Trial");
             Assert.That(Object.FindObjectsByType<InletView>(FindObjectsSortMode.None).Length,Is.EqualTo(1));
-            Assert.That(inlet.GetComponentsInChildren<Collider>(true).Length,Is.EqualTo(InletShore.Land.Length-1));
+            Assert.That(inlet.GetComponentsInChildren<Collider>(true).Length,Is.EqualTo(InletShore.Land.Length));
+            var mainland=inlet.GetComponentInChildren<MeshCollider>(true);
+            Assert.That(mainland.sharedMesh.vertexCount,Is.EqualTo(2*(InletMainland.Count+2)));
             var tower=inlet.parts[0].pivot;
             Assert.That(tower.position,Is.EqualTo(Inlet.Light.U()));
             trial.HostTrial();
@@ -30,7 +32,10 @@ namespace Minnow
             Assert.That(inlet.Queries,Is.Zero);
             Assert.That(tower.gameObject.activeInHierarchy,Is.False);
             Assert.That(trial.view.fish.schools[0].gameObject.activeInHierarchy,Is.True);
-            Assert.That(inlet.GetComponentsInChildren<Collider>().Length,Is.EqualTo(InletShore.Land.Length-1));
+            Assert.That(inlet.GetComponentsInChildren<Collider>().Length,Is.EqualTo(InletShore.Land.Length));
+            var cast=new Ray(new Vector3(0,.1f,72.5f),Vector3.left);
+            Assert.That(mainland.Raycast(cast,out RaycastHit hit,200),Is.True);
+            Assert.That(hit.point.x,Is.EqualTo(InletMainland.East(72.5f)).Within(.01f));
             inlet.scenery=true;inlet.lowDetail=true;
             yield return new WaitForSeconds(.1f);
             Assert.That(tower.gameObject.activeInHierarchy,Is.True);

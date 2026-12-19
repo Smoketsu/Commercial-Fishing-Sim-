@@ -11,7 +11,7 @@ namespace Minnow.Editor
         static V Bank=>P(-30,0,-96);
         static float Grade(float u,float z)
         {
-            float edge=Inlet.Ease(0,17,Min(35-z,z+62))*Inlet.Ease(0,23,107-u);
+            float edge=Inlet.Ease(0,17,Min(35-z,z+62));
             float fold=1.22f*Sin(.102f*z+.06f*u)+1.5f*Sin(.11f*u-.046f*z)+.45f*Sin(.27f*z);
             float pier=Inlet.Ease(63,57,u)*Inlet.Ease(15,23,z);
             return 1.06f-pier*Inlet.Ease(23,30,z)*3.2f+edge*(1-pier)*(Inlet.Ease(6,86,u)*23+fold*Inlet.Ease(6,35,u))+.16f*Sin(z*.45f+u*.92f);
@@ -19,7 +19,7 @@ namespace Minnow.Editor
         void Village()
         {
             Begin("Low water • split ledges",Bank);
-            int n=distant?18:44;
+            int n=44; // Exact shared elevation samples along the mainland seam.
             V Point(int i,int j)
             {
                 float u=107f*i/n,z=-62+97f*j/n;
