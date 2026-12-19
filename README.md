@@ -1,8 +1,10 @@
 # Commercial Fishing Simulator · Tin Minnow
 
+**0.9.10 Dynamic Fishing Grounds** · [Player controls](Docs/Navigator-Guide.md) · [Unity handoff and trials](Docs/DynamicGrounds-0.9.10.md). Use matching protocol **17** builds. Company trips use moving schools. Practice offers a replay seed or the original fixed arrangement.
+
 **0.9.1 Foundation Stabilization** · [Unity agent checklist, fixes and results](Docs/Stabilization.md). Run the restored payroll test and then a live two-PC company before four and six players.
 
-**0.9 Full Loop** · [Integration guide and playtests](Docs/FullLoop.md) · [Storm recovery](Docs/Recovery.md) · [Payday](Docs/Payday.md). Regenerate Sea Trial and use protocol **15** on all machines. Back up saves first. The first write upgrades legacy CFY2 or CFY3 to CFY4.
+**0.9 Full Loop** · [Integration guide and playtests](Docs/FullLoop.md) · [Storm recovery](Docs/Recovery.md) · [Payday](Docs/Payday.md). Regenerate Sea Trial and use protocol **17** on this feature branch on all machines. Back up saves first. The first write upgrades legacy CFY2 or CFY3 to CFY4.
 
 **Train and communicate** · At the pier, open the locker and choose a training job. Buy gear after payday. Enable the microphone individually at the pier or via F1. Hold V for radio, tap middle mouse to mark a station or hold it to issue an order.
 
@@ -10,9 +12,9 @@
 
 **Try a squall** · Host practice and press F4, or F5 for an immediate two-seam leak. Brace with Q. Open the stern service hatch with E. Start the pump with P, take a patch with T, then hold Q + T at the marked seam. F8 resets the drill.
 
-**Start a company** · Choose a callsign and a host slot. Use **Host company** and have another player **Join crew**. Choose the captain at the pier and sign the target. Sail north about 96 m to the gulls. Return inside the four lamps below 2 knots and press **M** to tie up. Hold **H** for 0.85 seconds to sell. Enter every wage including $0, review and sign. Reuse the same slot and callsign to resume.
+**Start a company** · Choose a callsign and a host slot. Use **Host company** and have another player **Join crew**. Choose the captain at the pier and sign the target. Check the pier chart, watch for diving birds and hold N at the port chart table. Return inside the four lamps below 2 knots and press **M** to tie up. Hold **H** for 0.85 seconds to sell. Enter every wage including $0, review and sign. Reuse the same slot and callsign to resume.
 
-**Host practice** starts at the schools with no save. Use this mode for solo tests, reset controls and drills. See [feeding and fishing controls](Docs/FirstFish.md#reading-a-school).
+**Practice · Original fixed schools** starts at the schools with no save. Use this mode for solo tests, reset controls and drills. See [feeding and fishing controls](Docs/FirstFish.md#reading-a-school).
 
 **Quick start** · Walk to a numbered rail and press **R**. Face the gulls and click to cast. Strike on the dip, hold left mouse to reel and ease with right mouse during a surge. Click to swing the fish aboard. Turn inboard and press **R** near the flopping fish to grab it before it reaches the stern. Walk to the port ice chest, open with **E** and press **R** to deposit. Use **R** again to ice, seal, carry and latch at the highlighted pad. **G** parks a rod or drops a loose fish.
 
@@ -33,7 +35,7 @@ Foundation 0.1–0.3 is an **importable Unity 6.0 LTS HDRP implementation**. Thi
 
 3. Reopen the new Unity project. Wait for Package Manager and script compilation. If requested, enable the new Input System and restart. Resolve any HDRP Wizard setup warnings for the fresh template.
 4. Select **Minnow → 1  Generate and open Sea Trial**. This replaces the generated trial scene, adds it first in Build Settings, enables Water on the project's HDRP quality assets and creates the network player prefab, hull settings, volumes, materials, light, camera and boat. There are no component fields to wire manually.
-5. For an unsaved solo run, press **Play → Host practice**. Walk down the center of the deck into the wheelhouse, face the console and press **E**. Use **W** for throttle and **C** to see the hull. A solo host can drive in this development scene.
+5. For an unsaved solo run, press **Play → Practice → Original fixed schools**. Walk down the center of the deck into the wheelhouse, face the console and press **E**. Use **W** for throttle and **C** to see the hull. A solo host can drive in this development scene.
 6. For a guest, stop Play Mode and use **Minnow → 2  Build Windows test player**. Start the host again. Run `Build/SeaTrial/Minnow.exe` and use **Join crew** with `127.0.0.1` for the same PC, or the host's private IPv4 address for another PC. Share that same build folder with testers. Separately generated prefabs can have different network hashes. Use a trusted LAN, UDP 7777 by default. The direct connection has no invitation check. Keep it off the public internet.
 
 The script backs up the manifest and player settings in the destination, updates dependencies, enables Both if legacy-only input was selected, and copies the source. It refuses to replace an existing source folder. Keep source edits under version control. Rebuilding the trial overwrites generated scene edits. Adjust the hull settings asset or the generator for durable changes.
@@ -82,7 +84,7 @@ The weather, forced overboard, respawn, practice mate and reset shortcuts are pr
 
 **First rescue.** Leave throttle at zero. Walk aft through the gap between the orange ladder handles, turn around, swim to the ladder and press E. For a team rescue, stand by the orange ring at the starboard stern, take it with E and aim aft. Tilt down for a shorter throw. The swimmer approaches the floating ring and presses E. A deckhand holds left mouse at the rack until the swimmer climbs aboard. F7 recovers a stranded tester. Log each forced reset as a failed trial.
 
-**Vessel fittings.** Press E by the port ice box or the yellow aft service hatch to open or close it. Approach the chart left of the wheel for the bearing to the trial origin.
+**Vessel fittings.** Press E by the port ice box or the yellow aft service hatch to open or close it. Hold N at the chart left of the wheel to scan. In moving grounds use middle mouse to share a resolved fix.
 
 **Other shared objects.** E by the yellow switch just inside the port side of the cabin toggles the work light. Near the center of the aft deck at the ballast station, E cycles the test load. F1 on the host offers port, unload and starboard buttons, independent weather and wave strength controls, throttle and stopping controls. A slot occupied by a player rejects the load.
 
