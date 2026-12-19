@@ -122,6 +122,36 @@ namespace Minnow
             m=default;
             Check(m.Room==0 && m.HullGain==1 && m.RadioGain==1,"Stale filters");
         }
+        static void SquallAudio()
+        {
+            var d=new DeckMix();
+            var h=new DeckMix{Room=1};
+            Check(d.WindHowl(0,1)+h.Roof(0)+h.Pane(0,1)==0,"Calm rain");
+            Check(d.WindHowl(1,1)>h.WindHowl(1,1) && h.Roof(1)>d.Roof(1) &&
+                h.Pane(1,1)>h.Pane(1,0) && h.BladeGain>d.BladeGain,"Storm perspective");
+            float roof=h.Roof(1);
+            h.Duck=1;
+            Check(MathF.Abs(h.Roof(1)/roof-.562f)<.001f,"Double duck");
+            h.Under=1;
+            Check(h.Roof(1)+h.Pane(1,1)+h.BladeGain==0,"Submerged rain");
+            foreach(int fps in new[]{15,30,50,60,144})
+            {
+                BladeMotion b=default;
+                int count=0;
+                for(int i=0;i<6*fps;i++)
+                {
+                    int tick=Math.Min(148,i*50/fps);
+                    float x=.334f*(1-MathF.Cos(tick*2*MathF.PI/74));
+                    int stroke=b.Observe(x,1f/fps);
+                    if(stroke==0)continue;
+                    Check(stroke==(count%2==0?1:-1),"Wrong stroke");
+                    count++;
+                }
+                Check(count==4 && b.Observe(0,.02f)==0,"Parked or lost sweep");
+                Check(b.Observe(.668f,.02f)==0 && b.Observe(0,.02f)==0 &&
+                    b.Observe(.005f,.2f)==0,"Reset or gap");
+            }
+        }
         static void DeckLifecycle()
         {
             Check(!DeckDisplay.Continuous(0,1,1,1) && !DeckDisplay.Continuous(9,9,1,1) &&

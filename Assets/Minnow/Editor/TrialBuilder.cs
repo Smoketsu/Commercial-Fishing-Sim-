@@ -25,7 +25,8 @@ namespace Minnow.Editor
             if (hd==null) throw new InvalidOperationException("Select the High Definition 3D template and active HDRP quality level.");
             if (!AssetDatabase.IsValidFolder(Dir)) AssetDatabase.CreateFolder("Assets","MinnowGenerated");
             foreach(string cue in new[]{"Block","Exhaust","Air","Water","Spray","Bilge","Shift","Fender","Winch","Patch","Latch","Ice",
-                "Slap0","Slap1","Slap2","Bow0","Bow1","Fish0","Fish1","Fish2"})
+                "Slap0","Slap1","Slap2","Bow0","Bow1","Fish0","Fish1","Fish2",
+                "Rigging","RoofRain","PaneRain","BladeOut","BladeBack"})
             {
                 var clip=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Minnow/Resources/DeckAudio/"+cue+".wav");
                 if(!clip || clip.channels!=1 || clip.frequency!=24000)

@@ -14,7 +14,7 @@ namespace Minnow
             yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
             var trial=SeaTrial.Active;
             var clips=Resources.LoadAll<AudioClip>("DeckAudio");
-            Assert.That(clips.Length,Is.EqualTo(20));
+            Assert.That(clips.Length,Is.EqualTo(25));
             foreach(var c in clips)
             {
                 Assert.That(c.channels,Is.EqualTo(1),c.name);
@@ -49,10 +49,16 @@ namespace Minnow
             Assert.That(side.loop,Is.False);
             Assert.That(side.GetComponent<AudioLowPassFilter>(),Is.Not.Null);
             var air=Loop("Air");
+            var wind=Loop("Rigging");
+            var roof=Loop("RoofRain");
+            var pane=Loop("PaneRain");
+            var blade=hull.Find("Wet sweep").GetComponent<AudioSource>();
+            Assert.That(blade.loop || blade.playOnAwake,Is.False);
             int count=hull.GetComponentsInChildren<AudioSource>(true).Length;
             Assert.That(trial.ReturnDrill(ReturnKind.Sinking),Is.True);
             yield return new WaitForSeconds(.3f);
             Assert.That(diesel.isPlaying || pump.isPlaying || side.isPlaying || exhaust.isPlaying || air.isPlaying,Is.False);
+            Assert.That(wind.isPlaying || roof.isPlaying || pane.isPlaying || blade.isPlaying,Is.False);
             trial.SkipRecovery();
             yield return new WaitForSeconds(.5f);
             Assert.That(trial.Latest.RecoveryClock.Active,Is.False);

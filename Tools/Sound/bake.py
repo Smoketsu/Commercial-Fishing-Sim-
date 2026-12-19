@@ -142,3 +142,72 @@ bend=np.cumsum(149+35*sin(.8)+5*sin(9)+.75*band(25,200))/rate*tau
 save('Fender',(np.sin(bend)+.41*np.sin(bend*2)+.08*band(590,1800))*(hit(.04,.12,.06)+.8*hit(.34,.19,.08))*(.61+.22*sin(22)))
 start(1.85)
 save('Winch',hit(.04,.53,.056)*(.37*band(110,680)+.25*sin(135)+.23*sin(418)+.45*band(700,2400)*np.maximum(0,sin(9))**4))
+
+# Squall 0.9.8. Separate resonant surfaces and an exposed rigging howl.
+# Wind swells push the centres of *noise bands*, with no steady oscillator.
+from scipy.signal import fftconvolve
+rng=np.random.default_rng(8461)
+
+def unit(x):
+    return x/np.std(x)
+
+def weather_loop(label,x):
+    # Wrap a half-second of extra material across the joint at equal power.
+    n=rate//2
+    u=np.linspace(0,np.pi/2,n)
+    y=x[:-n].copy()
+    y[:n]=x[-n:]*np.cos(u)+x[:n]*np.sin(u)
+    save(label, .63*np.tanh(y/4),True)
+
+def moan(hz,width):
+    p=tau*np.cumsum(hz)/rate
+    def slow():
+        return sosfilt(butter(2,width,fs=rate,output='sos'),rng.normal(size=len(t)))
+    return unit(np.sin(p)*slow()+np.cos(p)*slow())
+
+start(11.83)
+gust=np.interp(t,[0,1.2,2.4,3.7,4.6,5.3,6.6,7.6,9.1,10.3,11.83],
+                  [.58,.89,.23,.71,.53,.93,.44,.21,.99,.79,.51])
+wander=sosfilt(butter(2,2.8,fs=rate,output='sos'),rng.normal(size=len(t)))
+gust+=.043*unit(wander)
+windbody=.51*band(53,235)+.37*band(250,936)+.13*band(950,3800)
+wire=moan(240+190*gust,17)+.44*moan(535+242*gust,33)
+windbody+=.57*gust*wire+.44*moan(119+94*gust,12)
+weather_loop("Rigging",windbody*(.32+1.11*gust))
+
+# Different impact populations excite the wet pane and the bays of the roof.
+# Dozens of small drops in between the large, spatially distinct knocks.
+def rain(glass):
+    start(7.61 if glass else 6.93)
+    out=np.zeros_like(t)
+    shower=1+.12*sin(.39)+.08*sin(1.13)+.07*sin(2.31)
+    for i in range(14):
+        n=int(t[-1]*(31 if glass else 53))
+        hits=np.zeros_like(t)
+        loc=rng.integers(len(t),size=n)
+        np.add.at(hits,loc,(.12+.96*rng.random(n)**3)*shower[loc])
+        u=t[:int(.125*rate)]
+        impulse=np.zeros_like(u)
+        for freq,life,gain in ([(725,.008,.7),(1430,.005,.55),(2900,.003,.46)] if glass else
+                                [(207,.021,.53),(437,.016,.69),(836,.010,.4),(1660,.005,.26)]):
+            impulse+=gain*np.exp(-u/(life*rng.uniform(.6,1.27)))*np.sin(tau*freq*rng.uniform(.72,1.32)*u)
+        impulse+=rng.normal(size=len(u))*np.exp(-u/(.0019 if glass else .001))*.69
+        out+=fftconvolve(hits,impulse)[:len(t)]
+    wash=.39*band(1150,5900)+.32*band(330,1270) if glass else .26*band(480,3380)+.16*band(135,735)
+    weather_loop("PaneRain" if glass else "RoofRain",unit(out)+wash*shower)
+rain(False)
+rain(True)
+
+# One synchronized half-travel. Gear take-up, wet contact under load, then
+# rubber rolling over and linkage settling. The return has its own timbre.
+for back in (False,True):
+    start(.718)
+    v=np.sin(np.pi*t/.718)**.84
+    motor=moan(112+48*v,5)+.36*moan(238+87*v,9)
+    ripple=unit(sosfilt(butter(2,24,fs=rate,output='sos'),rng.normal(size=len(t))))
+    blade=(.57*band(280,950)+.34*band(790,2560)+.12*band(2100,6250))*(1+.13*ripple)
+    skim=moan((628 if back else 526)-201*v+6*ripple,22)
+    flex=hit(.012,.046)+.78*hit(.639,.027)
+    joint=hit(.008,.027)+.62*hit(.665,.014)
+    x=(.43*motor+blade)*v+(.12*v+.64*flex)*skim+joint*(1.43*sin(167)+.75*band(170,1300))
+    save('BladeBack' if back else 'BladeOut',x)
