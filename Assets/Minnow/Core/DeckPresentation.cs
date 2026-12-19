@@ -43,6 +43,8 @@ namespace Minnow
             !fish.Busy(s.Id) && CrewRules.Available(s,tote,ring);
         public static bool OfferService(Sailor s,bool available,bool rescue,Danger risk,bool hatch)=>
             !rescue && available && risk.Enabled!=0 && risk.End==Loss.None && hatch && Danger.AtLocker(s.Pos);
+        public static float EaseCutoff(float outdoor,float indoor,float room,float under)=>
+            (outdoor+(indoor-outdoor)*room)*(1-under)+710*under;
         public static float Ease(float from,float to,float dt,float time)=>
             to+(from-to)*MathF.Exp(-dt/time);
     }
@@ -52,6 +54,11 @@ namespace Minnow
         public float Drive,Room,Under,Duck;
         public float RadioGain=>1-.438f*Duck;
         public float Outside=>(1-.64f*Room)*(1-.79f*Under);
+        // Structure-borne knocks survive the doorway more than spray and wind.
+        public float HullGain=>(1-.45f*Room)*(1-.79f*Under);
+        public float HullCutoff=>DeckDisplay.EaseCutoff(18000,1250,Room,Under);
+        public float BlockGain=>.28f+.15f*Drive+.135f*Room;
+        public float ExhaustGain(float load)=>(.046f+.32f*load)*(1-.29f*Room);
         public float Pitch=>(.76f+.86f*Drive);
         public void Step(float dt,float lever,bool red,float enclosure,bool submerged,bool talking)
         {

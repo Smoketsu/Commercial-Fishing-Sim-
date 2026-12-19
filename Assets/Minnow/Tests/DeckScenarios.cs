@@ -107,6 +107,21 @@ namespace Minnow
             }
             Check(mix.RadioGain>.95f,"Duck stuck");
         }
+        static void DieselAndHull()
+        {
+            var m=new DeckMix{Drive=.7f};
+            float deck=m.BlockGain,pipe=m.ExhaustGain(.5f);
+            Check(m.HullGain==1 && m.HullCutoff==18000 && m.ExhaustGain(1)>pipe,"Deck filter/load");
+            m.Room=1;
+            Check(m.HullGain>m.Outside && m.HullGain<1 && m.HullCutoff==1250,"Cabin impact path");
+            Check(m.BlockGain>deck && m.ExhaustGain(.5f)<pipe,"Cabin machinery balance");
+            m.Duck=1;
+            Check(Math.Abs(m.RadioGain*m.HullGain-.3091f)<.001f,"Radio applied twice");
+            m.Under=1;
+            Check(m.HullCutoff==710 && m.HullGain<.15f,"Immersion");
+            m=default;
+            Check(m.Room==0 && m.HullGain==1 && m.RadioGain==1,"Stale filters");
+        }
         static void DeckLifecycle()
         {
             Check(!DeckDisplay.Continuous(0,1,1,1) && !DeckDisplay.Continuous(9,9,1,1) &&

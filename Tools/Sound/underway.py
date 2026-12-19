@@ -19,7 +19,8 @@ for path in sorted(root.glob('*.wav')):
         seam = abs(x[0]-x[-1])
         print(f'{path.stem:10} boundary {seam:.4f}   p99.99 step {np.quantile(np.abs(np.diff(x)),.9999):.4f}')
         assert seam < .14
-assert len(bank) == 18
+assert len(bank) == 20 and all(k in bank for k in ('Bow0','Bow1'))
+assert len(bank['Block'])==len(bank['Exhaust'])==6*rate
 rng = np.random.default_rng(908)
 length = rate*180
 mix = np.zeros((length,2),np.float32)
@@ -44,19 +45,21 @@ drive = knots((0,0),(12,0),(18,.35),(25,.35),(34,.70),(108,.70),(121,.38),(140,.
 speed = knots((0,0),(13,0),(25,.34),(41,.78),(109,.78),(132,.47),(143,.47),(159,.1),(174,0))
 breeze = (.19+.54*speed+.055*np.sin(.33*t)+.038*np.sin(.81*t)).astype(np.float32)
 wash = speed*(.92+.08*np.cos(1.23*t))
-play('Block',.23+.12*drive,-.04,.76+.86*drive)
-play('Exhaust',.025+.31*np.clip(1.25*drive-.5*speed,0,1),.14,.76+.86*drive)
+play('Block',.28+.15*drive,-.04,.76+.86*drive)
+play('Exhaust',.046+.32*np.clip(1.25*drive-.5*speed,0,1),.14,.76+.86*drive)
 play('Air',.055+.27*breeze,.29*np.sin(t*.11),.76+.36*breeze)
 play('Water',.2*wash,.32,.8+.35*wash)
 play('Water',.063+.032*np.cos(.79*t),-.49,.87)
 play('Spray',.105*wash,-.12,1)
 at = 1
 hits = 0
+clip=-1
 while at<179:
     v = speed[int(at*rate)]
-    play('Slap'+str(hits%3),.17,rng.choice([-1,1])*rng.uniform(.28,.82),at=at)
+    clip=(clip+rng.integers(1,3))%3
+    play('Slap'+str(clip),.207*rng.uniform(.88,1.12),rng.choice([-1,1])*rng.uniform(.28,.82),at=at)
     hits+=1
-    at+=rng.uniform(1.3,4.6)/(1+v)
+    at+=max(1.38,rng.uniform(1.3,4.6)/(1+v))
 at=3
 while at<178:
     play('Fender',.072,-.68,at=at)
