@@ -9,6 +9,7 @@
 | 72c79594d6108c9782d052410162524b08ad984d | Chest, tray, lid and ice station anchors |
 | 85a1322619f90c9f1a4bdab9c8766cc8ea678afe | Deck fittings, lockers, service and rescue gear |
 | a683b0954348b8f7b2b5d9eb8a812f8ab0e2f5a8 | Regression coverage, geometry checks and preview tools |
+| be79a321d75e7ed7d4772e004c1b1677e4a91ad7 | Shared symbol panel, moving helm arrow, pump tests and port-to-starboard sweep |
 
 The test results below are portable. The Unity Editor, Windows development build, live network, HDRP lighting, frame times and memory measurements still need a Unity workstation.
 
@@ -32,7 +33,7 @@ The active helm operator gets the HUD in either camera. Holding the captain titl
 | Command and RPM | The amber lever displays signed throttle or N at neutral. **RPM is estimated** from 700 + 2100 × absolute lever command, limited to the current −0.55…1 range and damped at 5/s. No shaft sensor exists here. This scale has no effect on torque or heat. |
 | Engine and water | Existing heat, redline, intake, earned forecast, bilge points, slowdown, pump, alarm and critical grace time. The thermometer shows heat and the flooded hull shows bilge points. A crossed-out pump is off. Discharge streams mean running, even during a flood alarm. Brief text appears for faults, slowdown and critical timers. The engine supplies forecast visibility. |
 
-The display repaints at up to about 25 Hz for normal changes, skips equivalent frames and bypasses throttling on warnings, dock boundaries, operator and epoch changes. The wheel can mask part of the lower center bilge strip at the eye point. The duplicate HUD remains clear in the offline views. Check this at every eye height and under HDRP exposure before adjusting the panel.
+The display repaints at up to about 25 Hz for normal changes, skips equivalent frames and bypasses throttling on warnings, dock boundaries, operator and epoch changes. The 420 mm outside diameter steering rim replaces a 618 mm rim that obscured the pump and bilge. Hub, rotation, helm station and handling are unchanged. Regenerate the boat to get the smaller rim. Projecting the full wheel and spinner sweep onto the bottom of the status tiles gives 1.0, 35.5 and 74.3 mm clearance at the three nominal eye heights. Check the shortest preset under live motion and HDRP exposure as the margin there is tight.
 
 ## Space and contact measurements
 
@@ -47,7 +48,7 @@ Hull-local metres, origin at deck center, Y up, X starboard, Z bow. The referenc
 | Wheel pivot | (0, 1.055, 3.18) | (0, 0.947, 3.18), spinner low starboard |
 | Pilot and lever | (0, 0, 2.57) and (0.68, 1.17, 3.55) | Same |
 | Aft free box-center area | 17.133 m² | 17.561 m² (+2.5%) |
-| Wheel / lever / lid sampled clearance to checked fixed fittings | 175 / 1086 / 332 mm | 176 / 1086 / 332 mm |
+| Wheel / lever / lid sampled clearance to checked fixed fittings | 175 / 1086 / 332 mm | 269 / 1086 / 332 mm |
 
 DeckBench places a nonrotating 0.70 m square on a 10 mm grid over the aft work area, excluding edge bands, chest, tote and ladder hardware without test ballast. This measures possible center positions, not total deck area or crowd flow. A sensitivity case moved the rails and stern for an 11.88 × 5.06 support rectangle, yielding 21.232 m² (+23.9%). It was a footprint study only. Clearing the obstructed fishing station and opening the door solved the measured conflicts without changing hull or harbor physics.
 
