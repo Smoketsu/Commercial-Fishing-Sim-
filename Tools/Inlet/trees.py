@@ -5,13 +5,18 @@ import numpy as np
 from PIL import Image
 
 vs="""#version 330
-in vec3 p,n,root;in vec2 st;in float height,yaw;
+in vec3 p,n,root;in vec2 st,lean;uniform vec3 ripple;in float height,yaw;
 uniform mat4 vp;uniform float mirror;
 out vec2 uv;out vec3 N,w;out float level;
 void main(){
  float c=cos(yaw),s=sin(yaw);
  mat3 r=mat3(c,0,-s,0,1,0,s,0,c);
- w=root+r*p*height;
+ vec3 q=p;
+ float top=smoothstep(.54,.91,p.y),base=1.-smoothstep(.23,.62,p.y);
+ float flex=dot(ripple,vec3(base,1.-top-base,top))*smoothstep(.028,.29,length(p.xz))*smoothstep(.08,.4,p.y);
+ q+=vec3(.8,.56,.32)*flex;
+ w=root+r*q*height;
+ w.xz+=lean*p.y*height;
  uv=st;N=r*n;level=p.y;
  gl_Position=vp*vec4(w.x,w.y*mirror,w.z,1);
 }"""
@@ -39,6 +44,8 @@ class Trees:
             art=Path(__file__).resolve().parents[2]/'Assets/Minnow/Art'
         self.stems=np.fromfile(folder/'forest.bin','<f4').reshape(-1,6)
         self.sun=np.fromfile(folder/'sun.bin','<f4').reshape(-1,3)
+        self.wind=np.zeros((len(self.stems),2),'f')
+        self.ripples=np.zeros((8,3),'f')
         self.g=ctx.program(vertex_shader=vs,fragment_shader=fs)
         pix=Image.open(art/'InletCanopy.bytes').convert('RGBA').transpose(Image.Transpose.FLIP_TOP_BOTTOM)
         self.tex=ctx.texture(pix.size,4,pix.tobytes())
@@ -48,8 +55,8 @@ class Trees:
         for index in range(16):
             v,f=struct.unpack('<ii',buf.read(8))
             verts=ctx.buffer(buf.read(v*32))
-            inst=ctx.buffer(reserve=20*len(self.stems))
-            va=ctx.vertex_array(self.g,[(verts,'3f 3f 2f','p','n','st'),(inst,'3f 1f 1f /i','root','height','yaw')],
+            inst=ctx.buffer(reserve=28*len(self.stems))
+            va=ctx.vertex_array(self.g,[(verts,'3f 3f 2f','p','n','st'),(inst,'3f 1f 1f 2f /i','root','height','yaw','lean')],
                                 ctx.buffer(buf.read(f*2)),index_element_size=2)
             self.groups.append((inst,va))
 
@@ -63,15 +70,18 @@ class Trees:
         lod=self.stems[:,5]*2+(distance>76)
         self.visible=[]
         for i,(inst,va) in enumerate(self.groups):
-            batch=self.stems[use&(lod==i),:5].copy()
+            mask=use&(lod==i)
+            batch=np.column_stack((self.stems[mask,:5],self.wind[mask]))
             if len(batch):
                 inst.write(batch)
-                self.visible.append((va,len(batch),i%2))
+                self.visible.append((va,len(batch),i))
 
     def draw(self,vp,mirror=1,depth=False):
         if not self.groups:return
         self.g['vp'].write(vp.T.astype('f').tobytes())
         self.g['mirror']=mirror
-        for va,n,card in self.visible:
+        for va,n,i in self.visible:
+            card=i%2
+            self.g['ripple']=(0.,0.,0.) if card else tuple(self.ripples[i//2])
             if depth and card:continue
             va.render(instances=n)

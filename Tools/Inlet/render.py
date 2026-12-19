@@ -14,6 +14,7 @@ def mat(eye,target,angle=50,ortho=0):
 from village import village,shoreline
 from pilot import pilot
 reel=os.getenv('VILLAGE')
+breeze=os.getenv('INLET_AIR')=='1'
 pts=[]
 def add(v,c,i):
  v=np.array(v,'f').reshape(-1,3,3);a,b,d=v.transpose(1,0,2);n=unit(np.cross(b-a,d-a))
@@ -154,6 +155,16 @@ void main(){
 }'''
 fs=fs.replace('FOG','.00155' if reel in ('coast','pilot') else '.0028')
 ocean=ocean.replace('FOG','.00155' if reel in ('coast','pilot') else '.0026')
+if breeze:
+ # Remove the old decorative noise from the sky behind the new HDRP pass.
+ ocean=ocean.replace('smoothstep(.48,.72,clouds)','0.')
+ fs=fs.replace('float z=texture(shadowmap,p.xy).r;sh=smoothstep(-.00024,.00001,z-p.z+.00018);','''
+ sh=0.;
+ for(int x=-2;x<=2;x++)
+ for(int y=-2;y<=2;y++){
+  float z=texture(shadowmap,p.xy+vec2(x,y)/2048.).r;
+  sh+=.04*smoothstep(-.00024,.00001,z-p.z+.00018);
+ }''')
 world=ctx.program(vertex_shader=vs,fragment_shader=fs)
 if os.path.exists('boat.json-Helm.tga'):
  gauge=Image.open('boat.json-Helm.tga').convert('RGB').transpose(Image.Transpose.FLIP_TOP_BOTTOM)
@@ -168,7 +179,7 @@ vao=ctx.vertex_array(world,[(buff,'3f 3f 3f 1f','pos','normal','color','id')])
 svao=ctx.vertex_array(depth,[(buff,'3f 24x 1f','pos','id')])
 sea=ctx.vertex_array(water,[])
 def target(w,h):return ctx.framebuffer(ctx.texture((w,h),4),ctx.depth_renderbuffer((w,h)))
-out=target(W,H);mirror=target(W//2,H//2);sz=1536
+out=target(W,H);mirror=target(W//2,H//2);sz=2048 if breeze else 1536
 tex=ctx.depth_texture((sz,sz));tex.compare_func='';tex.filter=(gl.NEAREST,gl.NEAREST)
 shadow=ctx.framebuffer(depth_attachment=tex)
 world['shadowmap']=1;water['refl']=0;ctx.enable(gl.DEPTH_TEST);ctx.depth_func='<='
@@ -176,6 +187,11 @@ def put(prog,k,m):prog[k].write(m.T.astype('f').tobytes())
 from pathlib import Path
 from trees import Trees
 trees=Trees(ctx,Path(os.getenv('INLET_DATA','scene.bin')).parent)
+if breeze:
+ from air import Air
+ air=Air(ctx,Path(os.getenv('INLET_DATA','scene.bin')).parent,trees,W,H,flat)
+ zbuf=ctx.depth_texture((W,H));zbuf.compare_func='';zbuf.filter=(gl.NEAREST,gl.NEAREST)
+ out=ctx.framebuffer(ctx.texture((W,H),4),zbuf)
 def frame(j):
  t=j/24; old=t<3;late=float(t>=60)
  sun=unit(vec(.77,.73,-.48) if not late else vec(-.6,.22,-.77))
@@ -220,10 +236,12 @@ def frame(j):
    hull[1]+=.04*sin(1.84*t);eye[1]=hull[1]+1.63
  if reel=='pilot':
   late=0.;sun=unit(vec(.81,.56,.34))
-  hull,basis,eye,tar=pilot(t)
+  hull,basis,eye,tar=pilot(t+2 if breeze else t)
   models[N+1,:3,:3]=basis
   fov=59
-  if trees.groups:
+  if breeze:
+   eye,tar,hull,fov,sun,late=air.shot(j,trees,hull,basis,eye,tar)
+  elif trees.groups:
    clock=238+t
    if t>=26:
     # Stationary second shot, facing the mainland from open water.
@@ -244,7 +262,7 @@ def frame(j):
   light=mat(tar+sun*100,tar,ortho=5 if 13<=t<32 else 53)
  if reel=='coast':light=mat(tar+sun*100,tar,ortho=130)
  if reel=='pilot':
-  center=eye+(tar-eye)*45
+  center=eye+unit(tar-eye)*45
   light=mat(center+sun*100,center,ortho=81)
  groups=[]
  if review:
@@ -270,6 +288,7 @@ def frame(j):
   prog['eye']=tuple(eye);prog['sun']=tuple(sun);water['t']=t;prog['late']=late
  mirror.use();mirror.clear(0,0,0,0);world['reflectY']=-1.;draw(vao);trees.draw(vp,-1)
  out.use();out.clear();mirror.color_attachments[0].use(0);sea.render(vertices=3);world['reflectY']=1.;draw(vao);trees.draw(vp)
+ if breeze:return air.finish(out,eye,vp)
  return out.read(components=3)
 if __name__=='__main__':
  for t in map(float,sys.argv[1:]):

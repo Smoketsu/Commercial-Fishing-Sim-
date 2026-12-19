@@ -8,7 +8,43 @@ Use [feature/0.9.7-environment](https://github.com/Smoketsu/Commercial-Fishing-S
 | 1ad667ca1d9189e11e8b585bdb0142ab545ea8e9 | Artwork, behavior, generation, presentation, developer controls |
 | f7c012ca854fa7cd6ff65c5711720dc9b537a220 | Tests, performance harness, sightlines and preview source |
 
-## Textured foliage and moving sun
+## Wind, drifting clouds and coastal mist
+
+**Regenerate Sea Trial after pulling the branch.** If main already has b50372c, include the textured foliage and sun commits below as well. The environment changes applied cleanly in a temporary index based on 60e148b. Preserve the integrated audio and boat work. No edits to Ocean, SquallBank, the Tin Minnow or gameplay state are needed.
+
+The existing shift clock and east/west warning direction drive all motion. The forest applies a traveling bend per root with a separate branch ripple on each shared near mesh. Bend fades from 150 to 210 m. Two cloud layers sample the same periodic density texture at different heights and velocities. Four shallow volumes follow the coves and Kettle in world space. Rays stop at scene depth, the water plane or the edge of each pocket.
+
+The air pass draws for the sailing camera at Transparent−40, behind the ocean team's squall at Transparent−20. It reads the existing 72,000 to 11,500 light intensity range while danger is enabled. If ocean lighting changes, check that mapping. The local mist clears by 60% front strength and the ordinary clouds clear by 91%. No new global fog, rain, light or wind controller is installed.
+
+### Unity acceptance
+
+1. Generate twice. Inspect one InletAtmosphere, its cube mesh, InletAir shader and 512 × 512 R8 density asset. Confirm that generation adds no collider. Run FixedShoreAndPracticeReturn in Play Mode. Compare Atmosphere on and off at the world root. Off should freeze foliage and hide the pass while the sun and simulation continue.
+2. At X −66 and Z 121 head south at 6.1 m/s. Watch the starboard windows for mist leaking through pillars or appearing in front of nearby hardware. Stop near (−76, 50) and look west-southwest at the cove, then check (−74, 99) toward the treetops. Inspect moving shadows, fixed roots, alpha edges, the 76 m transition and any temporal smearing. Check both crew and exterior views, including the horizon and reflected sky. The overlay runs on the game camera only, with no separate reflection-camera pass.
+3. Compare morning, midday and late return. Repeat with a distant squall, then in the rain core. Check that buoys, rescue subjects and the berth remain legible, the rain band draws over ordinary clouds, and mist clears under the front. Check the weather transition after a rejoin. Low Detail retains near-tree sway and a single cloud layer, skips branch uploads and omits mist.
+4. Capture GPU timings and the Frame Debugger with Atmosphere on and off at the same pose and resolution. Check shader variants in a standalone player. The portable tests exclude Unity mesh uploads, HDRP compositing, native water and live multiplayer.
+
+### Validation and preview
+
+The branch matched all 95 baseline scenarios and their diagnostic output. The temporary main overlay passed the Inlet harness and produced 200 PASS lines from Checks. The motion checks cover 2,400 samples and 101 front strengths. Forcing all 7,431 roots and 5,792 vertex weights through the portable math took 0.379 ms median, 0.471 ms p95 and zero managed allocation over 1,200 measured iterations. The shared shader math passed 8,192 rays per view for motion, depth clipping, berth clearance, storm suppression and both detail settings. Shaderc compiled vertex and fragment HLSL with stand-ins for HDRP camera helpers. Unity compilation and GPU timings remain open.
+
+Gull-Inlet-Wind-and-Mist.mp4 is a 36-second offline render at 24 fps with normal-speed shots. At 0 s the helm passes the shore. At 9 s the camera settles near the cove. At 16 s the view turns to the crowns in stronger wind. At 26 s the view cuts to the village from the water. The air pass reads the shader functions, density map, wind samples and solar positions from the branch. The camera track, lighting, water, reflection and audio mix approximate the game.
+
+To reproduce, follow **Rebuild the helm preview** below through the boat export, then use these commands from the checkout root. Use a separate scratch folder for the earlier reel.
+
+```sh
+dotnet run -c Release --project Tools/Inlet -- "$out" --village --lod --air
+python3 Tools/Inlet/air_checks.py "$out"
+tools="$PWD/Tools/Inlet"
+cd "$out"
+export VILLAGE=pilot W=1280 INLET_AIR=1
+python3 "$tools/movie.py" 0 12
+python3 "$tools/movie.py" 12 24
+python3 "$tools/movie.py" 24 36
+python3 "$tools/pilot_mix.py" main --air
+bash "$tools/finish-air.sh"
+```
+
+## Textured foliage and moving sun (previous pass)
 
 **Regenerate Sea Trial after integration.** Main at 60e148b already contains the earlier southbound route. Apply the environment changes after b50372c, including the [Quaternius asset bank](GullInlet-Trees.md) at e932aa9 and Unity code at e1c3df5. Keep the integrated 0.9.8 gull audio and vessel refit. A three-way application in a temporary index retained both. No changes to Ocean, TrialBuilder, the ship, collision, network state or trip rules are needed.
 

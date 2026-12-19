@@ -7,7 +7,8 @@ from scipy.signal import butter,sosfilt
 
 assets=Path(sys.argv[1])/'Assets/Minnow'
 rate=24000
-duration=36 if '--sun' in sys.argv else 26
+air='--air' in sys.argv
+duration=36 if air or '--sun' in sys.argv else 26
 t=np.arange(duration*rate)/rate
 stereo=np.zeros((len(t),2))
 def layer(name,gain,pan,cut,*,start=0,pitch=None):
@@ -38,7 +39,18 @@ for j,a in enumerate([2.14,8.43,15.01,21.29]):
 for name,a,pan,gain in [('Passing',3,.6,.13),('Reply',5.1,.48,.088),
                         ('Short',15.35,-.24,.10),('Colony',20.34,-.19,.046),('Pair',22.90,.37,.128)]:
     layer('Gull'+name,gain,pan,3610,start=a)
-if duration>26:
+if air:
+    stereo*=np.clip((9.15-t)/.55,0,1)[:,None]
+    open_deck=np.clip((t-8.62)/.58,0,1)
+    wind=np.clip(np.minimum(t-15.4,26.4-t)/1.1,0,1)
+    layer('Air',open_deck*(.07+wind*(.08+.035*np.sin(t*1.38))),.14,4900,pitch=1.07)
+    layer('Water',open_deck*(.147+.032*np.sin(1.57*t)),-.17,3700,pitch=.81)
+    layer('Rigging',open_deck*.033,.35,3100,pitch=.85)
+    layer('GullShort',.066,-.33,3600,start=12.2)
+    layer('GullReply',.048,.35,3300,start=20.9)
+    layer('GullPassing',.089,-.31,3900,start=28.1)
+    layer('GullPair',.066,.37,3800,start=32.3)
+elif duration>26:
     stereo*=np.clip((26-t)/.65,0,1)[:,None]
     layer('Water',.13*np.clip((t-26)/.65,0,1),-.12,3400,pitch=.78)
     layer('Air',.083*np.clip((t-26)/.65,0,1),.22,4600,pitch=.94)
@@ -46,4 +58,4 @@ if duration>26:
     layer('GullPair',.074,.37,3600,start=32.1)
 stereo*=np.clip(np.minimum(t,duration-t)/.42,0,1)[:,None]
 stereo*=min(.83/np.max(np.abs(stereo)),.112/np.sqrt(np.mean(stereo**2)))
-wavfile.write('pilot.wav',rate,(32767*stereo).astype('int16'))
+wavfile.write('air.wav' if air else 'pilot.wav',rate,(32767*stereo).astype('int16'))
