@@ -78,6 +78,8 @@ namespace Minnow
                     ip.AddressFamily!=System.Net.Sockets.AddressFamily.InterNetwork))
             {status="Enter the host's IPv4 address";return;}
             if(!PreparePort(host,payday)) return;
+            if(oceanMode!=0)SetOceanMode(0);
+            ocean.ReleaseClock();
             returnClock=default;skipReturn=false;
             local=null; latest=older=display=default; predicted=default;
             activeGesture=0;pendingPerson=0;eyeHeight=1.63f;
@@ -101,7 +103,11 @@ namespace Minnow
         {
             if (net.IsServer)
             {
-                if (!peer.IsOwner) sim.Leave(PracticeId);
+                if (!peer.IsOwner)
+                {
+                    sim.Leave(PracticeId);
+                    if(oceanMode!=0)SetOceanMode(0);
+                }
                 int slot=sim.Join(peer.Key);
                 if (slot<0 || !BoardSeat(peer,slot)) {sim.Leave(peer.Key);net.DisconnectClient(peer.OwnerClientId);return;}
                 streams[slot]=new InputWindow();
@@ -226,8 +232,7 @@ namespace Minnow
             older=latest; latest=snap; received=Time.unscaledTime;
             if (net.IsServer) return;
             ocean.Set(snap.Sea,snap.Gain,snap.Weather);
-            if (Mathf.Abs(ocean.water.simulationTime-snap.OceanTime)>.22f)
-                ocean.water.simulationTime=snap.OceanTime;
+            if(older.Tick==0 || older.Epoch!=snap.Epoch)ocean.Follow(snap.OceanTime,true);
             var old=predicted;
             predicted=snap.Get(Me); predictionHull=snap.Hull;
             if (predicted.Id==0 || snap.DayClock<0 || snap.RecoveryClock.Active) {smoothing=V.Zero;return;}
@@ -254,6 +259,11 @@ namespace Minnow
                 if (status=="Connected" || status=="Connecting...") status="Disconnected";
             }
             if(local!=null && local.IsSpawned) VoiceFrame();
+            if(local==null || latest.Tick==0 || latest.DayClock<0 || latest.RecoveryClock.Active)
+            {
+                if(ocean.contact)ocean.contact.Clear();
+                ocean.ReleaseClock();
+            }
             BuoyView();
             if(local!=null && latest.RecoveryClock.Active)
             {
@@ -273,9 +283,26 @@ namespace Minnow
                 return;
             }
             float interval=Mathf.Max(1,latest.Tick-older.Tick)*Motor.Dt;
-            display=Snapshot.Blend(older,latest,Mathf.Clamp01((Time.unscaledTime-received)/interval));
+            float alpha=older.Tick==0 || older.Epoch!=latest.Epoch ? 1:Mathf.Clamp01((Time.unscaledTime-received)/interval);
+            display=Snapshot.Blend(older,latest,alpha);
+            bool stalled=!net.IsServer && Time.unscaledTime-received>.32f;
+            if(stalled){ocean.ReleaseClock();if(ocean.contact)ocean.contact.Clear();}
+            else if(!net.IsServer)ocean.Follow(Mathf.Lerp(older.OceanTime,latest.OceanTime,alpha),false);
             Sailor self=net.IsServer || predicted.Mode==Mode.Held ? display.Get(Me) : predicted;
-            if (self.Id==0) return;
+            if (self.Id==0) {if(ocean.contact)ocean.contact.Clear();return;}
+            if(ocean.contact && display.DayClock>=0 && !stalled)
+            {
+                float clock=(older.Tick+(latest.Tick-older.Tick)*alpha)*Motor.Dt;
+                float gas=Mathf.Lerp(older.Throttle,latest.Throttle,alpha);
+                // Snapshot.Blend only interpolates position and rotation. Keep point
+                // velocities on this same clock without altering crew prediction.
+                var a=older.Hull;var b=latest.Hull;
+                var contactFrame=new Frame(display.Hull.Origin,display.Hull.Rotation,
+                    V.Lerp(a.Velocity,b.Velocity,alpha),V.Lerp(a.Angular,b.Angular,alpha),
+                    V.Lerp(a.Centre,b.Centre,alpha));
+                ocean.contact.Show(contactFrame,display.Epoch,clock,gas,eyes,
+                    Radiocall || display.Risk.Alert || display.Risk.Water.Alarm || display.Risk.Storm);
+            }
             smoothing*=Mathf.Exp(-Time.deltaTime*18);
             if (smoothing.LengthSquared()>.65f*.65f) smoothing=V.Zero;
             self.Pos+=smoothing;

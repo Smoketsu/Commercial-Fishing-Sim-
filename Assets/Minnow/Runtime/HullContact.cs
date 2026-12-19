@@ -1,0 +1,199 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    // The danger crest and tow own a separate pool. This view has no colliders,
+    // RPCs or references to Watch, Vessel or their authoritative sample stream.
+    public sealed class HullContact : MonoBehaviour,ISea
+    {
+        public Shader overlay,deformer;
+        public bool wake=true,spray=true,displace=true;
+        public int Stations=>field.Stations;
+        public int Drops=>field.Drops;
+        public int ActiveDecals {get;private set;}
+        readonly SailingWater field=new SailingWater();
+        readonly WaterDecal[] crests=new WaterDecal[14];
+        readonly List<Vector3> points=new List<Vector3>(3200);
+        readonly List<Vector4> uv=new List<Vector4>(3200);
+        readonly List<int> indices=new List<int>(9600);
+        Ocean ocean;
+        Mesh mesh;
+        Material foam,ridge;
+        AudioSource wash,hiss,lap,impact;
+        bool showing;
+        float ISea.Height(V p)
+        {
+            int misses=ocean.DisplayMisses;
+            float y=ocean.DisplayHeight(p);
+            return misses==ocean.DisplayMisses?y:float.NaN;
+        }
+        void Start()
+        {
+            ocean=GetComponent<Ocean>();
+            mesh=new Mesh{name="Minnow surface contact"};
+            mesh.MarkDynamic();
+            gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
+            var draw=gameObject.AddComponent<MeshRenderer>();
+            draw.shadowCastingMode=ShadowCastingMode.Off;
+            draw.receiveShadows=false;draw.motionVectorGenerationMode=MotionVectorGenerationMode.ForceNoMotion;
+            foam=new Material(overlay);
+            draw.sharedMaterial=foam;
+            if(deformer && deformer.isSupported)
+            {
+                ridge=new Material(deformer);
+                for(int i=0;i<crests.Length;i++)
+                {
+                    var go=new GameObject("Pressure "+i);
+                    go.SetActive(false);
+                    go.transform.SetParent(transform,false);
+                    var decal=crests[i]=go.AddComponent<WaterDecal>();
+                    decal.material=ridge;
+                    decal.resolution=new Vector2Int(64,64);
+                    decal.surfaceFoamDimmer=decal.deepFoamDimmer=0;
+                }
+            }
+            wash=Source(0);hiss=Source(1);lap=Source(2);impact=Source(3);
+        }
+        void OnDestroy()
+        {
+            foreach(var a in new[]{wash,hiss,lap,impact})if(a && a.clip)Destroy(a.clip);
+            if(mesh)Destroy(mesh);
+            if(foam)Destroy(foam);
+            if(ridge)Destroy(ridge);
+        }
+        void OnDisable()=>Clear();
+        public void Clear()
+        {
+            if(!showing)return;
+            showing=false;
+            field.Clear();mesh.Clear();
+            Trim(0);
+            wash.Stop();lap.Stop();hiss.Stop();impact.Stop();
+        }
+        void Trim(int used)
+        {
+            for(int k=used;k<ActiveDecals;k++)crests[k].gameObject.SetActive(false);
+            ActiveDecals=used;
+        }
+        public void Show(Frame frame,int epoch,float clock,float lever,Camera eyes,bool duck)
+        {
+            if(!isActiveAndEnabled || !mesh || ocean.Stock || !ocean.settings){Clear();return;}
+            showing=true;
+            var s=ocean.settings;
+            field.Beam=s.halfBeam;field.Transom=s.transom;field.Stem=s.stem;
+            field.PropDepth=s.propDepth;field.SprayScale=spray?s.spray:0;
+            float angle=s.crossWind*Mathf.Deg2Rad;
+            field.Wind=new V(Mathf.Cos(angle),0,Mathf.Sin(angle));
+            field.Step(frame,this,clock,epoch,lever,ocean.Severity*.5f);
+            points.Clear();uv.Clear();indices.Clear();
+            int used=0;
+            var hd=GraphicsSettings.currentRenderPipeline as HDRenderPipelineAsset;
+            bool native=displace && ridge && hd && hd.currentPlatformRenderPipelineSettings.supportWaterDecals;
+            if(wake)for(int k=0;k<field.Count;k++)
+            {
+                var a=field.Patches[k];
+                Vector3 center=a.Position.U(),forward=a.Forward.U();
+                int missed=ocean.DisplayMisses;
+                float height=ocean.DisplayPlane(a.Position,out var normal);
+                if(missed!=ocean.DisplayMisses)continue;
+                center.y=height;
+                float lift=a.Lift*s.displacement;
+                if(native && lift>.015f && used<crests.Length && used<hd.currentPlatformRenderPipelineSettings.maximumWaterDecalCount)
+                {
+                    WaterDecal d=crests[used++];
+                    d.transform.SetPositionAndRotation(center,Quaternion.LookRotation(forward));
+                    d.regionSize=new Vector2(a.Width,a.Length);
+                    d.amplitude=lift;
+                    if(!d.gameObject.activeSelf)d.gameObject.SetActive(true);
+                }
+                // HDRP returns the surface tangent plane with the projection.
+                Vector3 along=forward*(a.Length*.5f);
+                Vector3 across=Vector3.Cross(Vector3.up,forward)*(a.Width*.5f);
+                along.y=-Vector3.Dot(normal,along)/normal.y;
+                across.y=-Vector3.Dot(normal,across)/normal.y;
+                int start=points.Count;
+                for(int row=-1;row<=1;row++)
+                for(int col=-1;col<=1;col++)
+                {
+                    float ridgeHeight=row==0 && col==0?lift:0;
+                    points.Add(center+along*row+across*col+Vector3.up*(.035f+ridgeHeight));
+                    uv.Add(new Vector4(col,row,a.Foam,a.Seed+20));
+                }
+                Quad(start,3);Quad(start+1,3);Quad(start+3,3);Quad(start+4,3);
+            }
+            Trim(used);
+            if(spray)
+            {
+                var right=eyes.transform.right;
+                var up=eyes.transform.up;
+                for(int i=0;i<field.Drops;i++)
+                {
+                    var d=field.Spray[i];
+                    int start=points.Count;
+                    for(int y=-1;y<=1;y+=2)
+                    for(int x=-1;x<=1;x+=2)
+                    {
+                        points.Add(d.Position.U()+d.Size*(right*x*.62f+up*y));
+                        uv.Add(new Vector4(x,y,1-d.Age/d.Life,-1));
+                    }
+                    Quad(start,2);
+                }
+            }
+            mesh.Clear();
+            if(points.Count>0)
+            {
+                mesh.SetVertices(points);mesh.SetUVs(0,uv);mesh.SetTriangles(indices,0);
+            }
+            float gain=s.sound*(duck?.3f:1);
+            Mix(wash,Mathf.Abs(field.Wash)*gain,.8f+.35f*Mathf.Abs(field.Wash));
+            Mix(hiss,field.Hiss*gain,1);
+            Mix(lap,field.Lap*gain,.87f);
+            if(field.Slap>.03f)
+            {
+                impact.panStereo=field.ImpactSide*.46f;
+                impact.PlayOneShot(impact.clip,field.Slap*gain);
+            }
+        }
+        void Quad(int n,int stride)
+        {
+            indices.Add(n);indices.Add(n+1);indices.Add(n+stride);
+            indices.Add(n+stride);indices.Add(n+1);indices.Add(n+stride+1);
+        }
+        void Mix(AudioSource a,float volume,float pitch)
+        {
+            a.pitch=pitch;
+            a.volume=Mathf.MoveTowards(a.volume,Mathf.Clamp01(volume),Time.deltaTime*2);
+            if(a.volume>.001f){if(!a.isPlaying)a.Play();}
+            else if(a.isPlaying)a.Stop();
+        }
+        AudioSource Source(int kind)
+        {
+            var a=gameObject.AddComponent<AudioSource>();
+            a.playOnAwake=false;a.loop=kind!=3;a.volume=kind==3?1:0;
+            var samples=new float[kind==3?12000:72000];
+            var rng=new System.Random(150+kind);
+            float low=0,mid=0;
+            for(int i=0;i<samples.Length;i++)
+            {
+                float t=i/24000f,n=(float)rng.NextDouble()*2-1;
+                mid+=.21f*(n-mid);low+=.037f*(mid-low);
+                float pulse=.7f+.18f*Mathf.Sin(t*5)+.12f*Mathf.Sin(t*13);
+                float wave=kind switch
+                {
+                    0=>(low*1.6f+.13f*mid)*(.77f+.23f*Mathf.Sin(t*89)),
+                    1=>(.24f*mid+.07f*n)*pulse,
+                    2=>pulse*pulse*(low+.16f*mid),
+                    _=>Mathf.Exp(-t*11)*(1.4f*low+.39f*Mathf.Sin(t*536)+.18f*Mathf.Sin(t*1164)+.22f*mid)
+                };
+                samples[i]=Mathf.Clamp(wave,-1,1)*Mathf.Clamp01(Mathf.Min(i,samples.Length-i)/150f);
+            }
+            a.clip=AudioClip.Create("Tin Minnow contact "+kind,samples.Length,1,24000,false);
+            a.clip.SetData(samples,0);
+            return a;
+        }
+    }
+}

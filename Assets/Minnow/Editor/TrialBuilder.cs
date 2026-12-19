@@ -35,6 +35,7 @@ namespace Minnow.Editor
             trial.eyes=CameraRig();
             var boat=trial.vessel=new GameObject("Tin Minnow - host physics").AddComponent<Vessel>();
             boat.tuning=Asset<HullSettings>("Hull");
+            boat.seaSettings=trial.ocean.settings;
             boat.body=boat.gameObject.AddComponent<Rigidbody>();
             boat.body.isKinematic=true;
             boat.transform.position=new Vector3(0,.8f,0);
@@ -66,7 +67,8 @@ namespace Minnow.Editor
         static void EnableWater(HDRenderPipelineAsset hd)
         {
             var settings=hd.currentPlatformRenderPipelineSettings;
-            if (settings.supportWater) return;
+            if (settings.supportWater && settings.supportWaterDecals) return;
+            settings.supportWaterDecals=true;
             settings.supportWater=true;
             hd.currentPlatformRenderPipelineSettings=settings;
             EditorUtility.SetDirty(hd);
@@ -88,7 +90,7 @@ namespace Minnow.Editor
             var data=go.GetComponent<HDAdditionalCameraData>() ?? go.AddComponent<HDAdditionalCameraData>();
             data.customRenderingSettings=true;
             data.clearColorMode=HDAdditionalCameraData.ClearColorMode.Sky;
-            foreach (var f in new[]{FrameSettingsField.TransparentObjects,FrameSettingsField.Refraction,FrameSettingsField.Water})
+            foreach (var f in new[]{FrameSettingsField.TransparentObjects,FrameSettingsField.Refraction,FrameSettingsField.Water,FrameSettingsField.WaterDecals})
             {
                 data.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)f]=true;
                 data.renderingPathCustomFrameSettings.SetEnabled(f,true);
@@ -113,10 +115,18 @@ namespace Minnow.Editor
             sea.water.geometryType=WaterGeometryType.Infinite;
             sea.water.scriptInteractions=true;
             sea.water.cpuEvaluateRipples=false;
+            sea.settings=Asset<OceanSettings>("Sailing");
+            var fx=sea.contact=sea.gameObject.AddComponent<HullContact>();
+            fx.overlay=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Minnow/Runtime/SailingFoam.shader");
+            fx.deformer=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Minnow/Runtime/SailingRidge.shader");
+            if(!fx.overlay)throw new InvalidOperationException("Missing SailingFoam.shader");
+            if(!fx.deformer)Debug.LogWarning("Using surface-only bow waves");
+            Debug.Log($"Minnow Water {GraphicsSettings.currentRenderPipeline.name} / {QualitySettings.names[QualitySettings.GetQualityLevel()]} / {((HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline).currentPlatformRenderPipelineSettings.waterScriptInteractionsMode}");
             var volume=sea.sky=sea.gameObject.AddComponent<Volume>();
             volume.isGlobal=true;volume.priority=100;
             var profile=volume.sharedProfile=Asset<VolumeProfile>("Trial sky");
-            Component<WaterRendering>(profile).enable.Override(true);
+            var water=Component<WaterRendering>(profile);
+            water.enable.Override(true);
             Component<VisualEnvironment>(profile).skyType.Override((int)SkyType.Gradient);
             var gradient=Component<GradientSky>(profile);
             gradient.top.Override(new Color(.09f,.26f,.5f));
