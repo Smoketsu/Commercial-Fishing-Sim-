@@ -10,10 +10,13 @@ namespace Minnow
         {
             readonly Mesh mesh;
             readonly MeshRenderer renderer;
-            readonly List<Vector3> vertices=new List<Vector3>(2048);
-            readonly List<int> faces=new List<int>(8192);
-            public Batch(Transform parent,Material material,string name)
+            readonly List<Vector3> vertices;
+            readonly List<int> faces;
+            int count;
+            public Batch(Transform parent,Material material,string name,bool rounded=false)
             {
+                vertices=new List<Vector3>(rounded ? SurfaceContact.SprayCapacity:6144);
+                faces=new List<int>(rounded ? SurfaceContact.SprayCapacity*5:24576);
                 var go=new GameObject(name);
                 go.transform.SetParent(parent,false);
                 mesh=new Mesh{name=name};
@@ -24,9 +27,18 @@ namespace Minnow
                 renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 renderer.enabled=false;
             }
+            public void Drop(Vector3 p,Vector3 x,Vector3 y,Vector3 z)
+            {
+                int n=vertices.Count;
+                foreach(var v in SurfaceContact.Shell)
+                    vertices.Add(p+x*v.X+y*v.Y+z*v.Z);
+                foreach(var index in SurfaceContact.Faces) faces.Add(n+index);
+                count++;
+            }
             public void Blob(Vector3 p,Vector3 x,Vector3 y,Vector3 z)
             {
                 int n=vertices.Count;
+                count++;
                 vertices.Add(p+x);vertices.Add(p+z);vertices.Add(p-x);vertices.Add(p-z);
                 vertices.Add(p+y);vertices.Add(p-y);
                 for(int j=0;j<4;j++)
@@ -39,21 +51,23 @@ namespace Minnow
             public int Flush()
             {
                 if(!renderer) return 0;
-                int count=vertices.Count/6;
-                renderer.enabled=count>0;
-                if(count==0) return 0;
+                int total=count;
+                count=0;
+                renderer.enabled=total>0;
+                if(total==0) return 0;
                 mesh.Clear();
                 mesh.SetVertices(vertices);
                 mesh.SetTriangles(faces,0);
                 mesh.RecalculateNormals();
                 vertices.Clear();faces.Clear();
-                return count;
+                return total;
             }
             public void Dispose() {Destroy(mesh);if(renderer) Destroy(renderer.gameObject);}
         }
         struct Foam
         {
             public Vector3 centre;
+            public System.Numerics.Vector3 drift;
             public float start,scale;
             public bool active;
         }
@@ -69,16 +83,36 @@ namespace Minnow
         Batch spray,soles;
         Material wetPaint;
         Texture2D bead;
+        readonly Texture2D[] film=new Texture2D[SurfaceContact.Frames];
         int effectCount;
 
         void PrepareSpray()
         {
             var paint=view.crest[0].GetComponent<Renderer>().sharedMaterial;
+            PrepareArms(paint);
             wetPaint=new Material(paint);
             wetPaint.SetColor("_BaseColor",new Color(.081f,.168f,.19f));
             wetPaint.SetFloat("_Smoothness",.9f);
-            spray=new Batch(view.transform,paint,"Swimmer spray");
+            spray=new Batch(view.transform,paint,"Swimmer spray",true);
             soles=new Batch(view.hull,wetPaint,"Wet treads");
+            const int width=320,height=160;
+            var pixels=new Color32[width*height];
+            for(int i=0;i<film.Length;i++)
+            {
+                var texture=film[i]=new Texture2D(width,height,TextureFormat.RGBA32,false);
+                for(int y=0;y<height;y++)
+                for(int x=0;x<width;x++)
+                {
+                    var wash=SurfaceContact.Wash(x/(width-1f),y/(height-1f),i/(film.Length-1f));
+                    Color c=Color.Lerp(new Color(.04f,.23f,.27f),new Color(.39f,.76f,.78f),wash.light);
+                    c=Color.Lerp(c,Color.white,wash.foam);
+                    c.a=wash.alpha;
+                    pixels[y*width+x]=c;
+                }
+                texture.wrapMode=TextureWrapMode.Clamp;
+                texture.SetPixels32(pixels);
+                texture.Apply(false,true);
+            }
             bead=new Texture2D(32,32,TextureFormat.RGBA32,false);
             for(int y=0;y<32;y++)
                 for(int x=0;x<32;x++)
@@ -94,9 +128,11 @@ namespace Minnow
         }
         void DisposeSpray()
         {
+            DisposeArms();
             spray?.Dispose();soles?.Dispose();
             if(wetPaint) Destroy(wetPaint);
             if(bead) Destroy(bead);
+            foreach(var frame in film) if(frame) Destroy(frame);
         }
         void ClearSpray(int i)
         {
@@ -106,11 +142,12 @@ namespace Minnow
         }
         void HideSpray()
         {
+            if(armRenderer) armRenderer.enabled=false;
             spray.Flush();soles.Flush();effectCount=0;
         }
-        void Burst(int i,Vector3 p,float intensity,bool entry)
+        void Burst(int i,Vector3 p,float intensity,bool entry,Sailor swimmer)
         {
-            foam[2*i+(entry ? 0:1)]=new Foam{centre=p,start=Time.time,scale=intensity,active=true};
+            foam[2*i+(entry ? 0:1)]=new Foam{centre=p,drift=SurfaceContact.Drift(swimmer,entry,tracks[i].SwimPhase),start=Time.time,scale=intensity,active=true};
         }
         void Print(int i,Sailor s,int side)
         {
@@ -130,28 +167,26 @@ namespace Minnow
                 if(!f.active) continue;
                 float age=now-f.start;
                 bool big=i%2==0;
-                float fade=1-age/(big ? .95f:.42f);
-                if(fade<=0) {f.active=false;continue;}
-                float size=f.scale;
+                if(age>=SurfaceContact.Lifetime(big)) {f.active=false;continue;}
                 float surface=ocean.DisplayHeight(f.centre.N());
-                for(int j=0;j<(big ? 22:9);j++)
+                for(int j=0;j<SurfaceContact.Limit(big);j++)
                 {
-                    float angle=j*2.4f;
-                    var dir=new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle));
-                    var across=Vector3.Cross(Vector3.up,dir);
-                    Vector3 p=f.centre+dir*(.24f+age*(.8f+size));
-                    p.y=surface+.024f+.018f*Mathf.Sin(7*age+j);
-                    float r=(.032f+.048f*size)*fade;
-                    spray.Blob(p,dir*r,Vector3.up*r*.45f,across*(2*r));
-                    float lift=age*((1.6f+3*size)*(.66f+.11f*(j%5))-4.905f*age);
-                    if(lift>0)
-                    {
-                        p=f.centre+dir*(.36f+age*(1.65f+.31f*(j%6)));
-                        p.y+=lift;
-                        // Avoid oversized near-plane spray as the swimmer moves through the crown.
-                        if((p-eyes.transform.position).sqrMagnitude<.32f*.32f) continue;
-                        spray.Blob(p,dir*r*.64f,Vector3.up*r*(1+j%3),across*r*.64f);
-                    }
+                    var bead=SurfaceContact.Sample(j,age,f.scale,big,f.drift);
+                    if(bead.Radius<=0) continue;
+                    Vector3 p=f.centre+bead.Centre.U();
+                    bool airborne=SurfaceContact.Airborne(j,big);
+                    if(!airborne) p.y=surface+bead.Centre.Y;
+                    if(p.y<surface-.045f) continue;
+                    // Bound angular size near the lens. Never cut a full-size card
+                    // through the eye as a swimmer carries forward momentum.
+                    float distance=(p-eyes.transform.position).magnitude;
+                    float fade=Mathf.Clamp01((distance-.115f)*4.4f);
+                    float r=Mathf.Min(distance*.013f,bead.Radius)*fade;
+                    if(r<.0002f) continue;
+                    var axis=bead.Long.U().normalized;
+                    var x=Vector3.Cross(Vector3.up,axis).normalized;
+                    var y=Vector3.Cross(axis,x);
+                    spray.Drop(p,x*r,y*(airborne ? r:r*.31f),axis*(bead.Long.Length()/bead.Radius*r));
                 }
             }
             for(int i=0;i<6;i++)
@@ -168,21 +203,30 @@ namespace Minnow
                     float t=Mathf.Repeat(now*1.95f+j*.617f,1);
                     var p=s.Pos.U()+Quaternion.Euler(0,s.Yaw,0)*
                         new Vector3((j%2==0 ? -1:1)*(.21f+.046f*(j%3)),1.24f-1.24f*t*t,.12f*Mathf.Sin(j*4));
-                    float r=.012f*wet;
+                    float r=.005f*wet;
                     spray.Blob(display.Hull.World(p.N()).U(),Vector3.right*r,Vector3.up*r*2.3f,Vector3.forward*r);
                 }
             }
             foreach(var mark in prints)
             {
                 if(now>=mark.until) continue;
-                float fade=Mathf.Clamp01((mark.until-now)/3);
+                float fade=SeaMotion.Ease((mark.until-now)/3.7f);
                 var z=mark.yaw*Vector3.forward;
                 var x=mark.yaw*Vector3.right;
-                for(int j=0;j<5;j++)
+                // A heel block, arch gap and alternating tread lugs. Each lug
+                // recedes separately, leaving flecks as the transfer dries.
+                for(int j=0;j<9;j++)
                 {
-                    if(j==1) continue;
-                    Vector3 c=mark.foot+Vector3.up*.009f+z*((j-2)*.055f);
-                    soles.Blob(c,x*((j==4 ? .056f:.076f)*fade),Vector3.up*.002f,z*.037f);
+                    if(j==3 || j==4) continue;
+                    float width=j==8 ? .044f:j==0 ? .052f:.065f;
+                    var c=mark.foot+Vector3.up*.008f+z*((j-4)*.032f);
+                    for(int side=-1;side<=1;side+=2)
+                    {
+                        float f=Mathf.Clamp01(1.5f*fade-.06f*((j*7+side+1)%6));
+                        if(f<=0) continue;
+                        var lug=c+x*(side*width*.5f);
+                        soles.Blob(lug,(x-z*(side*.31f))*width*.56f*f,Vector3.up*.0015f,z*.015f*f);
+                    }
                 }
             }
             effectCount=spray.Flush()+soles.Flush();
@@ -193,23 +237,29 @@ namespace Minnow
             if(ownSlot<0 || exterior || screenWater<=0 || Event.current.type!=EventType.Repaint) return;
             var b=bodies[ownSlot];
             float age=Time.time-b.entry;
-            float wash=Mathf.Clamp01(1-age/(.36f+.38f*b.strength));
-            float drops=Mathf.Max(Mathf.Clamp01((b.wetUntil-Time.time-3)/3),Mathf.Clamp01(1-age/2));
+            float wash=SeaMotion.Dip(age,b.strength);
+            float lensAge=b.wetUntil>Time.time ? Time.time-b.wetUntil+7:age;
             var old=GUI.color;
             if(wash>0 || muffled)
             {
-                GUI.color=new Color(.06f,.39f,.48f,screenWater*(wash*.33f+(muffled ? .12f:0)));
+                GUI.color=new Color(.06f,.32f,.41f,screenWater*(wash*.21f+(muffled ? .055f:0)));
                 GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture);
-            }
-            if(drops>0)
-            {
-                GUI.color=new Color(1,1,1,drops*screenWater);
-                for(int i=0;i<14;i++)
+                if(motion>0 && wash>0)
                 {
-                    float x=.018f+.022f*(i%5),y=.07f+Mathf.Repeat(i*.381f,.72f);
-                    float r=10+i%4*5;
-                    float slide=motion*(1-drops)*(.14f+.028f*(i%3));
-                    GUI.DrawTexture(new Rect((i%2==0 ? x:1-x)*w-r/2,(y+slide)*h,r,r*(1.06f+slide*3)),bead);
+                    GUI.color=new Color(1,1,1,screenWater*wash);
+                    int frame=Mathf.RoundToInt(Mathf.Clamp01(age/.7f)*(film.Length-1));
+                    GUI.DrawTexture(new Rect(0,h*(.41f-1.31f*wash*motion),w,h*1.4f),film[frame]);
+                }
+            }
+            if(lensAge<5.6f)
+            {
+                GUI.color=new Color(1,1,1,screenWater);
+                for(int j=0;j<48;j++)
+                {
+                    var drop=SurfaceContact.Lens(j,lensAge,motion);
+                    float d=drop.size*h;
+                    if(d<1) continue;
+                    GUI.DrawTexture(new Rect(drop.x*w-d/2,drop.y*h,d,d*(1.08f+drop.trail)),bead);
                 }
             }
             GUI.color=old;

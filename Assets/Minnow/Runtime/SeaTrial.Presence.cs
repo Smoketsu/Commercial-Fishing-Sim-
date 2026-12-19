@@ -8,7 +8,9 @@ namespace Minnow
         struct Body
         {
             public float landing,impact,entry,strength,wetUntil,nextDrip,phase,weight,swim,effort;
-            public float surface;
+            public float surface,air;
+            public Vector3 climbStart;
+            public bool hasApproach;
             public bool breath;
         }
         readonly Body[] bodies=new Body[6];
@@ -21,6 +23,7 @@ namespace Minnow
 
         void ClearBody(int i)
         {
+            contacts[2*i]=contacts[2*i+1]=default;
             bodies[i]=new Body{landing=-10,entry=-10};
             ClearSpray(i);
             for(int j=3*i;j<3*i+3;j++) if(contactSources[j]) contactSources[j].Stop();
@@ -61,13 +64,15 @@ namespace Minnow
                     WaterEntries++;
                     b.entry=now;b.strength=t.Impact;b.breath=true;b.wetUntil=0;
                     point.y=surface;
-                    Burst(i,point,t.Impact,true);
+                    Burst(i,point,t.Impact,true,s);
                     Sound(i,FootCue.Splash,point,.34f+.32f*t.Impact,1.12f-.26f*t.Impact);
                 }
                 if((cue&Contact.Stroke)!=0)
                 {
-                    point.y=surface;
-                    Burst(i,point,.24f,false);
+                    var paddle=SurfaceContact.PaddlePoint(s,t.SwimPhase);
+                    point=paddle.U();
+                    point.y=ocean.DisplayHeight(paddle);
+                    Burst(i,point,.24f,false,s);
                     Sound(i,FootCue.Paddle,point,.23f,t.SwimPhase<1 ? 1.07f:.97f);
                 }
                 if((cue&Contact.Rung)!=0) Sound(i,FootCue.Rung,point,.22f,.91f+.25f*s.Progress);
@@ -86,7 +91,7 @@ namespace Minnow
                 {
                     float speed=Mathf.Clamp01(t.Pace/5.6f);
                     var sole=Presence.Surface(s.Pos);
-                    Sound(i,(FootCue)sole,point,.12f+.15f*speed,.87f+.23f*speed+.029f*t.Side);
+                    Sound(i,(FootCue)sole,point,.12f+.15f*speed,.92f+.13f*speed+.012f*t.Side);
                     if(b.wetUntil>now) Print(i,s,t.Side);
                 }
             }
@@ -105,10 +110,12 @@ namespace Minnow
                 var t=tracks[i];
                 if(s.Id==0 || s.Id!=t.Id || s.Mode==Mode.Ghost) continue;
                 ref var b=ref bodies[i];
-                b.phase=FollowPhase(b.phase,t.Phase,blend);
+                if(t.Pace>0) b.phase=FollowPhase(b.phase,t.Phase,blend);
+                else if(b.weight<.02f) b.phase=0;
+                b.air=Mathf.Lerp(b.air,s.Mode==Mode.Air ? 1:0,1-Mathf.Exp(-Time.deltaTime*13));
                 b.swim=FollowPhase(b.swim,t.SwimPhase,blend);
-                b.weight=Mathf.Lerp(b.weight,Mathf.Clamp01(t.Pace/4.1f),blend);
-                b.effort=s.Mode==Mode.Swim ? Mathf.Clamp01(Fishery.Flat(s.Velocity).Length()/2.45f):0;
+                b.weight=Mathf.Lerp(b.weight,Mathf.Clamp01(t.Pace/4.1f),t.Pace>0 ? blend:1-Mathf.Exp(-Time.deltaTime*18));
+                b.effort=Mathf.Lerp(b.effort,s.Mode==Mode.Swim ? Mathf.Clamp01(Fishery.Flat(s.Velocity).Length()/2.45f):0,blend);
                 Vector3 p=s.World(display.Hull).U();
                 if(Danger.Wet(s.Mode))
                 {
@@ -137,19 +144,34 @@ namespace Minnow
             aimOrigin=eyes.transform.position;
             aimForward=eyes.transform.forward;
             if(ownSlot<0 || exterior || !presenceActive) {SubmergeContacts(false);return;}
-            var b=bodies[ownSlot];
+            ref var b=ref bodies[ownSlot];
             float since=Time.time-b.entry;
             bool wet=Danger.Wet(s.Mode);
-            bool immersed=wet && (aimOrigin.y<b.surface-.04f || since<.12f+.23f*b.strength);
+            bool immersed=wet && (aimOrigin.y<b.surface-.04f || SeaMotion.Dip(since,b.strength)>.35f);
             SubmergeContacts(immersed);
             bool deck=s.Mode==Mode.Deck;
             float amount=Presence.Comfort(motion,deck && Presence.Surface(s.Pos)==Sole.Cabin,quietCabin);
-            float weight=deck && s.Braced==0 && s.Velocity.LengthSquared()>.04f ? b.weight:0;
-            float u=Mathf.Clamp01((Time.time-b.landing)/.29f);
-            float compression=deck ? .085f*b.impact*Mathf.Sin(u*Mathf.PI)*(1-u):0;
-            if(s.Mode==Mode.Climbing) compression=.019f*Mathf.Sin(s.Progress*Mathf.PI*9);
+            float weight=deck && s.Braced==0 ? b.weight:0;
+            float compression=deck ? SeaMotion.Compression(Time.time-b.landing,b.impact):0;
             var offset=Presence.Offset(b.phase,weight,compression,b.swim,wet ? b.effort:0);
             eyes.transform.position+=amount*(Vector3.up*offset.Y+eyes.transform.right*offset.X);
+            if(wet)
+            {
+                float clearance=Mathf.Max(0,eyes.transform.position.y-b.surface-.075f);
+                eyes.transform.position-=Vector3.up*(Mathf.Min(clearance,.56f)*amount*SeaMotion.Dip(since,b.strength));
+                eyes.transform.position=SeaMotion.SwimEye(display.Hull,eyes.transform.position.N()).U();
+                b.climbStart=display.Hull.Local(eyes.transform.position.N()).U();
+                b.hasApproach=true;
+            }
+            else if(s.Mode==Mode.Climbing)
+            {
+                // Keep the viewpoint outside the transom as the grip changes.
+                var localEye=b.hasApproach
+                    ? SeaMotion.BoardEye(b.climbStart.N(),s.Progress,amount,eyeHeight)
+                    : SeaMotion.ClimbFeet(s.Progress,amount)+System.Numerics.Vector3.UnitY*eyeHeight;
+                eyes.transform.position=display.Hull.World(localEye).U();
+            }
+            else b.hasApproach=false;
         }
 
         void PresenceMenu()

@@ -337,6 +337,7 @@ namespace Minnow
             RenderDanger(self);
             if(self.Mode==Mode.Ghost) view.fish.Hide();
             else view.fish.Draw(display,self,view,ocean,eyes,winding);
+            EmptyHands(self);
         }
     }
 }

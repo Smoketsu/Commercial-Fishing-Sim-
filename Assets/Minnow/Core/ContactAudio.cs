@@ -1,55 +1,90 @@
 using System;
+using static System.MathF;
 
 namespace Minnow
 {
     public enum FootCue { Plate, Grate, Cabin, Landing, Splash, Paddle, Rung, Breath, Drip }
 
-    // Mono one-shots. Synthesize once on scene load. No per-contact buffer allocation.
+    // Bake once. Same surface resonances on each take, independent heel, fabric and spray detail.
     public static class ContactAudio
     {
         public const int Rate=24000;
-        public static float[] Bake(FootCue sound)
+        public static float[] Bake(FootCue sound,int take=0)
         {
-            var random=new Random(903+(int)sound);
-            float duration=sound==FootCue.Splash ? 1.05f:sound==FootCue.Breath ? .72f:.46f;
+            var random=new Random(903+41*take+(int)sound);
+            float duration=sound==FootCue.Splash ? 1.24f:sound==FootCue.Breath ? .83f:
+                sound==FootCue.Paddle ? .59f:.47f;
             var data=new float[(int)(Rate*duration)];
             float bass=0,low=0,mid=0,last=0;
+            float roll=.061f+.017f*(float)random.NextDouble();
             for(int i=0;i<data.Length;i++)
             {
                 float t=i/(float)Rate;
                 float n=(float)random.NextDouble()*2-1;
                 mid+=.48f*(n-mid);low+=.14f*(n-low);bass+=.032f*(low-bass);
-                float Tone(float hz)=>MathF.Sin(t*6.283185f*hz);
-                float Decay(float rate)=>MathF.Exp(-rate*t);
-                float Swell(float at,float width)=>MathF.Exp(-MathF.Pow((t-at)/width,2));
-                float fabric=(mid-low)*Swell(.125f,.061f)*.095f;
-                float wet=.95f*low+.29f*mid+1.3f*bass;
+                float Tone(float hz)=>Sin(t*6.283185f*hz);
+                float Decay(float rate)=>Exp(-rate*t);
+                float Swell(float at,float width)
+                {
+                    float u=(t-at)/width;
+                    return Exp(-u*u);
+                }
                 float sample;
                 if(sound==FootCue.Splash || sound==FootCue.Paddle)
                 {
                     bool big=sound==FootCue.Splash;
-                    sample=wet*(big ? .86f*Decay(3)+.34f*Swell(.26f,.12f):.91f*Swell(.14f,.098f))+
-                        (big ? .42f*Tone(91-44*t)*Decay(13):.09f*Tone(205+223*t)*Decay(15));
-                    sample+=.14f*(n-mid)*Swell(big ? .23f:.19f,.10f);
+                    float hiss=mid-low,body=low-bass;
+                    float rush=big ? .72f*Decay(3.5f)+.51f*Swell(.225f,.14f):
+                        .57f*Swell(.084f,.072f)+.34f*Swell(.24f,.119f);
+                    float spray=big ? .32f*Swell(.185f,.136f)+.17f*Swell(.51f,.21f):.19f*Swell(.137f,.12f);
+                    sample=bass*(big ? 3.1f*Decay(3.2f):1.9f*Swell(.154f,.134f))+
+                        body*rush+hiss*spray*(.82f+.12f*Tone(16)+.065f*Tone(37));
+                    if(big) sample+=.33f*Tone(84-97*t)*Decay(19)+.22f*n*Decay(15);
+                }
+                else if(sound==FootCue.Rung)
+                {
+                    // A damp rubber slap, then jacket strain as weight transfers.
+                    float grip=(.28f*mid+.7f*low+1.9f*bass)*Decay(38);
+                    float ring=(.077f*Tone(349+16*take)+.03f*Tone(817))*Decay(21);
+                    float rub=(.31f*(mid-low)+.61f*low)*Swell(.071f+.015f*take,.044f);
+                    sample=grip+ring+rub+(.18f*mid+.62f*bass)*Swell(.161f,.071f);
                 }
                 else if(sound==FootCue.Breath)
-                    sample=(mid-low+.65f*bass)*(.75f*Swell(.19f,.11f)+.32f*Swell(.48f,.14f));
+                    sample=(.68f*(mid-low)+.74f*(low-bass))*(.68f*Swell(.17f,.095f)+.29f*Swell(.49f,.166f));
                 else if(sound==FootCue.Drip)
-                    sample=.48f*Tone(675+2800*t)*Decay(43)+.22f*mid*Decay(32);
+                    sample=.14f*Tone(857+1790*t)*Decay(77)+.39f*mid*Decay(48)+.27f*low*Swell(.047f,.018f);
                 else
                 {
-                    bool grate=sound==FootCue.Grate, cabin=sound==FootCue.Cabin;
-                    bool rung=sound==FootCue.Rung,land=sound==FootCue.Landing;
-                    float hz=rung ? 594:grate ? 312:cabin ? 133:217;
-                    float metal=(.19f*Tone(hz)+.08f*Tone(hz*2.37f)+.035f*Tone(hz*4.19f))*
-                        Decay(cabin ? 37:rung ? 15:21);
-                    float boot=(.36f*Tone((land ? 101:132)-195*t)+1.1f*bass)*Decay(land ? 16:27);
-                    sample=metal+boot+(mid*.46f+low*.44f)*Decay(37)+fabric;
-                    if(grate || land) sample+=.46f*low*Swell(.067f,.025f);
+                    bool grate=sound==FootCue.Grate,cabin=sound==FootCue.Cabin;
+                    bool land=sound==FootCue.Landing;
+                    float hz=grate ? 312:cabin ? 133:217;
+                    float metal=(.091f*Tone(hz)+.047f*Tone(hz*2.37f)+.025f*Tone(hz*4.19f))*
+                        Decay(cabin ? 45:26);
+                    float boot=(.27f*Tone((land ? 88:107)-205*t)+2.1f*bass)*Decay(land ? 15:23);
+                    float toe=(.84f*low+.82f*bass+.115f*Tone(hz*.61f))*Swell(roll,land ? .036f:.023f);
+                    float fabric=(mid-low)*Swell(.164f,.070f)*.094f;
+                    sample=metal+boot+toe+(.44f*mid+.61f*low)*Decay(43)+fabric;
+                    if(grate) sample+=.29f*mid*Swell(.039f,.014f);
+                    if(land) sample+=.61f*low*Swell(.104f,.031f);
                 }
                 last+=.85f*(sample-last);
-                data[i]=Math.Clamp(last,-.98f,.98f)*Math.Clamp(MathF.Min(t,duration-t)*510,0,1);
+                data[i]=last;
             }
+            // Short, overlapping bubble resonances follow the broad impact.
+            int bubbles=sound==FootCue.Splash ? 180:sound==FootCue.Paddle ? 46:0;
+            for(int j=0;j<bubbles;j++)
+            {
+                int at=(int)(random.NextDouble()*data.Length*.86);
+                float f=380+2650*(float)random.NextDouble();
+                float gain=.046f*(1-(float)at/data.Length);
+                for(int n=0;n<1200 && at+n<data.Length;n++)
+                {
+                    float t=n/(float)Rate;
+                    data[at+n]+=gain*Sin(2*PI*f*t*(1+1.6f*t))*Exp(-t*(65+f*.03f));
+                }
+            }
+            for(int i=0;i<data.Length;i++)
+                data[i]=Math.Clamp(data[i],-.98f,.98f)*Math.Clamp(Min(i,data.Length-1-i)*510f/Rate,0,1);
             return data;
         }
     }
