@@ -26,6 +26,11 @@ namespace Minnow
         void ResetFishing()
         {
             for(int i=0;i<6;i++) {ref Rod r=ref Rail(i); r=new Rod{Revision=r.Revision+1};}
+            Array.Clear(hand,0,6);
+            Array.Clear(looseAge,0,6);
+            Array.Clear(deckMotion,0,6);
+            Fishing.Impacts=0;
+            Fishing.Lid=0;
             Fishing.TripSeed=0;
             Fishing.Port=Fishing.Starboard=Fishing.Outer=default;
             Fishing.Hold=new CatchHold{Revision=Fishing.Hold.Revision+1};
@@ -33,6 +38,8 @@ namespace Minnow
         void FreeGear(ulong id)
         {
             if(id==0) return;
+            int slot=Find(id);
+            if(slot>=0) CancelHands(slot);
             for(int i=0;i<6;i++)
             {
                 ref Rod r=ref Rail(i);
@@ -114,7 +121,7 @@ namespace Minnow
                 if(action!=FishAction.Stow || !Fishery.AtPad(s.Pos,h.Slots)) return false;
                 h.Latch();Duties[Find(s.Id)]?.Credit(Contribution.Box);return true;
             }
-            if(!IceOpen || !Fishery.AtIce(s.Pos)) return false;
+            if(!IceOpen || !Fishery.AtIce(s.Pos,Cargo)) return false;
             if(action==FishAction.Ice && Fishing.Pending==0 && h.Stage==Pack.Filling)
             {
                 h.FrozenCents=h.CurrentCents;h.Stage=Pack.Iced;
@@ -125,15 +132,19 @@ namespace Minnow
             h.Revision++;return true;
         }
 
-        void StepFishing(Command[] inputs,Frame hull,ISea sea)
+        void StepFishing(Command[] inputs,Frame old,Frame hull,ISea sea)
         {
             Fishing.Hold.Clock++;
+            previousLid=Fishing.Lid;
+            if(IceOpen && Fishing.Lid<IceAccess.Travel) Fishing.Lid++;
+            if(!IceOpen && Fishing.Lid>0) Fishing.Lid--;
             Fishing.MoveSchools(hull,Throttle);
             int carrier=Find(Fishing.Hold.Carrier);
             if(Fishing.Hold.Carrier!=0 && (carrier<0 || Crew[carrier].Mode!=Mode.Deck)) FreeGear(Fishing.Hold.Carrier);
             for(int n=0;n<6;n++)
             {
                 ref Rod r=ref Rail(n);
+                if(r.Phase==RodPhase.Thrown) {Fly(ref r,n,old,hull,sea);continue;}
                 if(r.Handling) {StepCatch(ref r,n,hull);continue;}
                 if(r.Owner==0 && !r.Fishing) continue;
                 int i=r.Owner==0 ? -1 : Find(r.Owner);

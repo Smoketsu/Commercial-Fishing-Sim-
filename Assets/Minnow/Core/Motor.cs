@@ -24,6 +24,9 @@ namespace Minnow
         public int Ack;
         public float Yaw, Pitch, Progress;
         public byte Duck, Braced;
+        // Occupy the two bytes of alignment before Partner. Only Gloves survives a seat release.
+        public byte Gloves;
+        public HandPose Hands;
         // A grip links exactly two network IDs. Only the passenger has Mode.Held.
         public ulong Partner;
         public int Revision, Gesture;

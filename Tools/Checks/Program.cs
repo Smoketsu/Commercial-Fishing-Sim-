@@ -1,5 +1,8 @@
 using System;
 using Minnow;
+if(args.Length>0 && args[0]=="pass-stress"){InteractionBench.Stress();return;}
+if(args.Length==2 && args[0]=="capture"){InteractionBench.Capture(args[1]);return;}
+if(args.Length>0 && args[0]=="passes"){InteractionBench.Run();return;}
 foreach (var scenario in Scenarios.All)
 {
     scenario();
@@ -27,3 +30,4 @@ RecoveryBench.Run();
 LoopBench.Run();
 StabilityBench.Run();
 foreach(int size in new[]{2,4,6}) RescueLinkBench.Run(size);
+InteractionBench.Run();

@@ -30,13 +30,16 @@ namespace Minnow
     }
 
     // The parked rail retains the hook ID and reservation until deposit or escape.
-    // Point changes from a world mouth to a deck-local centre on Lift. The host
+    // Point changes from a world mouth to a deck-local centre on Lift and back
+    // to world space during Thrown. The host
     // alone needs the velocities. Observers can join from phase, timer and point.
     public sealed partial class Watch
     {
         readonly V[] deckSpeed=new V[6];
+        readonly ushort[] looseAge=new ushort[6];
         void Swing(ref Rod r,int n)
         {
+            looseAge[n]=0;
             int sign=n<3 ? -1:1;
             r.Give(0);
             r.Phase=RodPhase.Swing;
@@ -49,7 +52,7 @@ namespace Minnow
         void DropCatch(ref Rod r,int n)
         {
             r.Give(0);
-            r.Timer=0;
+            r.Timer=looseAge[n];
             r.Phase=RodPhase.Loose;
             deckSpeed[n]=V.Zero;
         }
@@ -58,21 +61,30 @@ namespace Minnow
         {
             if(action==FishAction.GrabFish && !Fishing.Busy(who.Id) && Fishery.CanGrab(who.Pos,r,Cargo))
             {
+                looseAge[n]=r.Timer;
                 r.Give(who.Id);
                 r.Point=who.Pos+V.UnitY*.86f;
                 r.Phase=RodPhase.Held;
+                CancelHands(Find(who.Id));
                 return true;
             }
             if(r.Phase!=RodPhase.Held || r.Owner!=who.Id) return false;
+            if(action==FishAction.DropFish || action==FishAction.Deposit) CancelHands(Find(who.Id));
             if(action==FishAction.DropFish) {DropCatch(ref r,n);return true;}
-            if(action!=FishAction.Deposit || !Fishing.Hold.Room || !IceOpen || !Fishery.AtIce(who.Pos)) return false;
+            if(action!=FishAction.Deposit || !Fishing.Hold.Room || !IceOpen || !Fishery.AtIce(who.Pos,Cargo)) return false;
+            LandFish(ref r,n);
+            return true;
+        }
+
+        void LandFish(ref Rod r,int n)
+        {
+            Fishing.Sound(n,Contact.Ice);
             Fishing.Disturb(r.Source,true);
             Fishing.Hold.Land();
             if(markedBy!=null && Fishing.Hold.Clock<=markUntil && r.Source==markedSchool)
                 markedBy.Credit(Contribution.Mark);
             r.Give(0);
             r.Clear();
-            return true;
         }
 
         void StepCatch(ref Rod r,int n,Frame hull)
