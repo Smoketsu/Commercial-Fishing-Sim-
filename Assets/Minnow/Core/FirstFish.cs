@@ -41,7 +41,8 @@ namespace Minnow
         public float Heading=>SwimYaw*(360f/256);
         public byte Tug, Bait;
         public RodPhase Phase;
-        public bool Surge=>Phase==RodPhase.Fighting && Timer%200>=135;
+        public bool Surge=>Phase==RodPhase.Fighting && new FishMove(this).Running;
+        public bool Warning=>Phase==RodPhase.Fighting && new FishMove(this).Warning;
         public bool Handling=>Phase==RodPhase.Swing || Phase==RodPhase.Loose || Phase==RodPhase.Held;
         public bool Fishing=>Phase==RodPhase.Waiting || Phase==RodPhase.Dip || (Fish!=0 && !Handling);
         public void Clear(RodPhase message=RodPhase.Ready)

@@ -6,7 +6,7 @@ namespace Minnow
     public sealed partial class SeaTrial
     {
         AudioSource reelAudio;
-        AudioClip click;
+        AudioClip click,biteRatchet;
         float nextClick;
 
         static bool AtTub(Sailor s,CatchHold h)=>h.Count>0 && h.Carrier==0 && Fishery.AtIce(s.Pos);
@@ -69,23 +69,122 @@ namespace Minnow
         float LoadRatio(Rod r)=>r.Tension/(1+.05f*(SkillsOf(r.Owner)?.Bonus(Talent.LightTouch)??0));
         void ReelSound()
         {
-            var r=latest.Fishing.At(latest.Fishing.Owned(Me));
-            if(r.Phase!=RodPhase.Fighting || Time.unscaledTime<nextClick) return;
-            bool winding=Mouse.current!=null && Mouse.current.leftButton.isPressed && !Mouse.current.rightButton.isPressed;
-            if(!winding && (r.Slack>.08f || (!r.Surge && LoadRatio(r)<.72f))) return;
+            int rail=latest.Fishing.Owned(Me);
+            if(rail<0) return;
+            var rod=latest.Fishing.At(rail);
+            var playback=view.fish.rods[rail].playback;
+            bool bite=rod.Phase==RodPhase.Dip && playback.BiteStarted;
+            if(!bite && (rod.Phase!=RodPhase.Fighting || Time.unscaledTime<nextClick)) return;
             if(!reelAudio)
             {
                 reelAudio=eyes.gameObject.AddComponent<AudioSource>();
                 reelAudio.spatialBlend=0;
                 float[] pulse=new float[1200];
                 for(int i=0;i<pulse.Length;i++)
-                    pulse[i]=.16f*Mathf.Exp(-i*.006f)*(Mathf.Sin(i*.43f)+.58f*Mathf.Sin(i*.73f));
+                    pulse[i]=.19f*Mathf.Exp(-i*.005f)*(Mathf.Sin(i*.43f)+.58f*Mathf.Sin(i*.73f));
                 click=AudioClip.Create("Minnow ratchet",pulse.Length,1,48000,false);
                 click.SetData(pulse,0);
+                float[] zip=new float[16500];
+                for(int tooth=0;tooth<10;tooth++)
+                {
+                    int start=tooth*900+tooth*tooth*85;
+                    for(int i=0;i<pulse.Length;i++) zip[start+i]+=pulse[i]*(1.6f-.08f*tooth);
+                }
+                biteRatchet=AudioClip.Create("Bite drag",zip.Length,1,48000,false);
+                biteRatchet.SetData(zip,0);
             }
-            reelAudio.pitch=.82f+r.Tension*.6f;
-            reelAudio.PlayOneShot(click,r.Slack>.08f ? .42f:1);
-            nextClick=Time.unscaledTime+Mathf.Lerp(.19f,.048f,r.Tension);
+            if(bite)
+            {
+                reelAudio.pitch=1;
+                reelAudio.PlayOneShot(biteRatchet);
+                nextClick=Time.unscaledTime+.35f;
+                return;
+            }
+            bool winding=Mouse.current!=null && Mouse.current.leftButton.isPressed && !Mouse.current.rightButton.isPressed;
+            float load=LoadRatio(rod);
+            bool loose=rod.Slack>.25f,hot=load>.72f,drag=playback.Drag>.12f;
+            if(!winding && !loose && !hot && !drag && !rod.Warning) return;
+            reelAudio.pitch=hot ? 1.55f:loose ? .54f:drag || rod.Warning ? 1.18f:.8f+.36f*load;
+            reelAudio.PlayOneShot(click,hot ? 1:loose ? .55f:.8f);
+            nextClick=Time.unscaledTime+(hot ? .045f:loose ? .29f:drag || rod.Warning ? .075f:.15f);
+        }
+
+        FightGuide guide;
+        GUIStyle fightText;
+        static readonly Color Ink=new Color(.025f,.075f,.11f,.93f);
+        static readonly Color Mint=new Color(.29f,1,.82f);
+        static readonly Color Amber=new Color(1,.8f,.27f);
+        static readonly Color Coral=new Color(1,.39f,.24f);
+        static void TickMark(float x,float y,float w,float h,Color tint)
+        {
+            GUI.color=tint;
+            GUI.DrawTexture(new Rect(x-w/2,y-h/2,w,h),Texture2D.whiteTexture);
+        }
+
+        void RodHud(Rod rod,int rail,float width,float height)
+        {
+            if(Event.current.type!=EventType.Repaint) return;
+            var old=GUI.color;
+            if(fightText==null)
+            {
+                fightText=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,
+                    fontSize=20,fontStyle=FontStyle.Bold};
+                fightText.normal.textColor=Color.white;
+            }
+            float x=width/2,y=height-76;
+            string action;
+            if(rod.Phase==RodPhase.Dip)
+            {
+                var v=view.fish.rods[rail].playback;
+                if(v.OwnerMark && v.Age<1.2f)
+                {
+                    var p=eyes.WorldToScreenPoint(rod.Point.U());
+                    float mx=p.z>0 ? Mathf.Clamp(p.x/GUI.matrix.m00,35,width-35):x;
+                    float my=p.z>0 ? Mathf.Clamp(height-p.y/GUI.matrix.m11-56,110,height-160):height*.4f;
+                    TickMark(mx,my,44,62,Ink);
+                    TickMark(mx,my-8,10,29,Amber);
+                    TickMark(mx,my+17,10,10,Amber);
+                }
+                action="LMB   Strike now";
+            }
+            else
+            {
+                float load=Mathf.Clamp01(LoadRatio(rod));
+                guide.Observe(rod,pitch,load);
+                bool slack=guide.Hint==RodHint.Slack;
+                Color accent=load>=.72f ? Coral:slack || rod.Warning ? Amber:Mint;
+                // The gap in the arc, triple high teeth and central arrow also
+                // read in monochrome. No dependency on Unicode arrow glyphs.
+                TickMark(x,y-46,240,105,Ink);
+                for(int j=0;j<=36;j++)
+                {
+                    float u=j/36f,angle=(u-.5f)*2.55f;
+                    float px=x+97*Mathf.Sin(angle),py=y-85*Mathf.Cos(angle);
+                    float size=slack && j%2==1 ? 2:j>=34 ? 15:8;
+                    TickMark(px,py,6,size,u<=load ? accent:j>=34 ? Coral:Color.gray);
+                }
+                float cursor=(load-.5f)*2.55f;
+                TickMark(x+97*Mathf.Sin(cursor),y-85*Mathf.Cos(cursor),10,20,Color.white);
+                int turn=guide.Turn;
+                if(turn==0) TickMark(x,y-48,12,12,accent);
+                else
+                {
+                    TickMark(x,y-48,50,6,Color.white);
+                    for(int j=-4;j<=4;j++)
+                        TickMark(x+turn*(27-3*Mathf.Abs(j)),y-48+3*j,7,6,Color.white);
+                }
+                if(rod.Warning || rod.Surge || slack || load>=.72f)
+                {
+                    GUI.color=accent;
+                    GUI.Label(new Rect(x-82,y-37,164,30),load>=.72f ? "HIGH":slack ? "SLACK":
+                        rod.Warning ? "RUN SOON":"RUN",fightText);
+                }
+                action=guide.Label;
+            }
+            TickMark(x,height-46,320,47,Ink);
+            GUI.color=Color.white;
+            GUI.Label(new Rect(x-160,height-69,320,46),action,fightText);
+            GUI.color=old;
         }
 
         string FishingPrompt(Sailor self,float width,float height,string fallback)
@@ -93,7 +192,10 @@ namespace Minnow
             var fish=latest.Fishing;
             var h=fish.Hold;
             int n=fish.Owned(Me);
-            if(!menu)
+            var phase=fish.At(n).Phase;
+            if(phase!=RodPhase.Fighting) guide=default;
+            bool focused=phase==RodPhase.Dip || phase==RodPhase.Fighting;
+            if(!menu && !focused)
             {
                 int pending=fish.Pending;
                 string goal=pending>0 ? $"Collect catch    {pending} pending" : h.Slots==6 ? "Hold full" : h.Count==0 ? "Cast toward feeding birds" :
@@ -121,9 +223,10 @@ namespace Minnow
             if(stats && !menu && n>=0)
             {
                 var trace=fish.At(n);
-                GUI.Box(new Rect(16,latest.Risk.Enabled!=0 ? 392:board==null ? 210:288,395,46),
+                GUI.Box(new Rect(16,latest.Risk.Enabled!=0 ? 392:board==null ? 210:288,425,66),
                     $"Rail {n+1}    Hook {trace.Fish}    {trace.Phase}    Rev {trace.Revision}    Box rev {h.Revision}\n"+
-                    $"Depth {trace.Depth:F2} m     Slack {trace.Slack:F2} m     Pull {trace.Pull:+0.00;-0.00;0}");
+                    $"Depth {trace.Depth:F2} m     Slack {trace.Slack:F2} m     Pull {trace.Pull:+0.00;-0.00;0}\n"+
+                    $"Load {LoadRatio(trace):P0}    Payout {trace.Payout:F1} m    Pitch {pitch:F0}");
             }
             if(h.Carrier==Me) return Fishery.AtPad(self.Pos,h.Slots) ?
                 $"R  Latch box on pad {h.Slots+1}" : $"Carry to marked pad {h.Slots+1}     G  Return to ice station";
@@ -143,7 +246,7 @@ namespace Minnow
                 n=Fishery.Nearest(self.Pos);
                 if(n<0) return fallback;
                 var nearby=fish.At(n);
-                if(nearby.Phase==RodPhase.Escaped) return "Fish escaped    R  Take rod again";
+                if(nearby.Phase==RodPhase.Escaped && nearby.Owner==0) return "Fish escaped    R  Take rod again";
                 if(nearby.Phase==RodPhase.Held) return "Crew carrying this catch to the chest";
                 if(nearby.Handling) return "Look down on deck    R  Grab the fish before it escapes";
                 if(nearby.Challenger==Me) return "Tugging the grip   /   Wait for the angler";
@@ -154,17 +257,13 @@ namespace Minnow
             }
 
             var r=fish.At(n);
-            if(!menu && r.Phase==RodPhase.Fighting)
+            if(focused && !menu)
             {
-                var old=GUI.color;
-                float x=width/2-160,y=height-132;
-                string cue=r.Slack>.08f ? $"SLACK  {r.Slack:F1} m":
-                    r.Pull<-.23f ? "◀ LEFT":r.Pull>.23f ? "RIGHT ▶":"STEADY";
-                float load=LoadRatio(r);
-                GUI.Box(new Rect(x-6,y-2,332,55),$"{(r.Surge ? "SURGE":"LOAD")}  {load:P0}     {r.Payout:F1} m     {cue}");
-                GUI.color=load>.72f ? new Color(1,.35f,.18f) : new Color(.23f,.89f,.78f);
-                for(int i=0;i<32*load;i++) GUI.DrawTexture(new Rect(x+10*i,y+26,8,15),Texture2D.whiteTexture);
-                GUI.color=old;
+                RodHud(r,n,width,height);
+                if(r.Challenger!=0)
+                    GUI.Box(new Rect(width/2-205,height-224,410,32),
+                        $"{NameOf(r.Challenger)} wants the rod    R  Pass    Q  Keep");
+                return null; // Suppress the generic interaction strip for this frame.
             }
             if(r.Challenger!=0) return $"{NameOf(r.Challenger)} wants the rod    R  Pass    Q  Keep    {r.Tug*Motor.Dt:F1}s";
             switch(r.Phase)
@@ -175,19 +274,13 @@ namespace Minnow
                 case RodPhase.Waiting:
                     if(r.Wary && r.Source>=0) return "School disturbed    Watch for a full dip";
                     return "Wait for a full dip     X  Recover line";
-                case RodPhase.Dip:return "▼  BITE     LMB  Strike now";
-                case RodPhase.Fighting:
-                    if(r.Surge && r.Slack>.08f) return "Let the fish run    Release both buttons";
-                    if(r.Surge || LoadRatio(r)>.72f) return "Release LMB    Hold RMB to ease";
-                    if(r.Slack>.08f) return "LMB  Take up slack";
-                    if(Mathf.Abs(r.Pull)>.23f) return r.Pull<0 ?
-                        "Follow left    LMB  Reel" : "Follow right    LMB  Reel";
-                    return "Hold LMB to reel     G  Park rod";
+                case RodPhase.Dip:
+                case RodPhase.Fighting:return "";
                 case RodPhase.Alongside:return h.Slots==6 ? "Hold full     X  Release fish" : fish.CanLift ? "LMB  Swing fish aboard" :
                     fish.Pending>0 ? "G  Park rod and collect loose fish" : "G  Park and stow the box     X  Release";
             }
             if(h.Slots==6) return "Hold full     G  Rack rod";
-            string note=r.Phase==RodPhase.Escaped ? "Fish escaped!" : r.Phase==RodPhase.Missed ? "Missed!" : r.Phase==RodPhase.Broken ? "Line broke!" :
+            string note=r.Phase==RodPhase.Escaped ? "Fish slipped the slack line" : r.Phase==RodPhase.Missed ? "Missed!" : r.Phase==RodPhase.Broken ? "Line broke!" :
                 r.Phase==RodPhase.EmptyWater ? "No bites" : "Rod "+(n+1);
             if(Mathf.Abs(latest.Throttle)>.36f && Fishery.Outward(self,n) &&
                 fish.FeedingAt(Fishery.CastPoint(self,n,latest.Hull))>=0)

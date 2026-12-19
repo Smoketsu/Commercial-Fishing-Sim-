@@ -209,8 +209,8 @@ namespace Minnow
             prompt=self.Mode==Mode.Ghost ? "Ghost   /   WASD inspect deck    T signal a leak or loose tote    Revive at pier" :
                 FishingPrompt(self,width,height,CrewPrompt(self,prompt));
             DangerHud(self,width,height);
-            WorkHud(self,width,height);
-            GUI.Box(new Rect(width/2-325,height-71,650,48),prompt+"\nF1  Controls & mic    F3  Stats    Q  Brace    MMB  Ping / hold for orders");
+            if(prompt!=null) WorkHud(self,width,height);
+            if(prompt!=null) GUI.Box(new Rect(width/2-325,height-71,650,48),prompt+"\nF1  Controls & mic    F3  Stats    Q  Brace    MMB  Ping / hold for orders");
             GUI.Label(new Rect(width/2-4,height/2-10,18,22),"+");
             string rules=latest.Pranks==0 ? "Rescues only" : "Crew pranks on";
             if (self.Protected>0) rules+=$"   /   Protected {self.Protected*Motor.Dt:F1} s";

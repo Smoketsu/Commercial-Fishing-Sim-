@@ -12,6 +12,7 @@ namespace Minnow
             public Transform strip,jig;
             public LineRenderer trace,leader;
             [System.NonSerialized] public RailPlayback playback;
+            [System.NonSerialized] public float dragAngle;
             public Transform[] blank=new Transform[RodMotion.Sections];
         }
         public Rig[] rods=new Rig[6];
@@ -39,7 +40,7 @@ namespace Minnow
             DrawSchools(state,ocean,eyes.transform.position);
             for(int i=0;i<6;i++)
             {
-                DrawRod(i,world,self.Id,view,eyes,winding,ocean);
+                DrawRod(i,world,self,view,eyes,winding,ocean);
                 bool stored=i<h.Slots;
                 lids[i].gameObject.SetActive(stored);
                 if(stored)
@@ -64,7 +65,7 @@ namespace Minnow
             for(int k=0;k<4;k++) batch[k].gameObject.SetActive(k<h.Count && h.Stage!=Pack.Closed);
         }
 
-        void DrawRod(int i,Snapshot world,ulong me,ShipView view,Camera eyes,bool winding,Ocean ocean)
+        void DrawRod(int i,Snapshot world,Sailor self,ShipView view,Camera eyes,bool winding,Ocean ocean)
         {
             var rig=rods[i];
             var r=world.Fishing.At(i);
@@ -72,8 +73,10 @@ namespace Minnow
             if(r.Handling) r=new Rod{Bait=r.Bait}; // empty rod parked at the socket
             int clock=world.Fishing.Hold.Clock;
             float time=clock*Motor.Dt;
+            ulong me=self.Id;
             bool local=r.Owner!=0 && r.Owner==me;
-            var pose=rig.playback.Sample(r,i,clock,Time.deltaTime,local,winding);
+            float pitch=local ? self.Pitch:world.Get(r.Owner).Pitch;
+            var pose=rig.playback.Sample(r,i,clock,Time.deltaTime,local,winding,pitch);
             float age=rig.playback.Age;
             var hull=view.hull;
             var grip=rig.grip;
@@ -112,7 +115,10 @@ namespace Minnow
                 }
             }
             rig.crank.localRotation=pose.Crank.U();
-            rig.spool.localRotation=pose.Rotor.U();
+            rig.dragAngle=r.Phase==RodPhase.Fighting ?
+                Mathf.Repeat(rig.dragAngle+rig.playback.Drag*Time.deltaTime*720,360):0;
+            // The crank follows the hand. The spool slips independently on payout.
+            rig.spool.localRotation=pose.Rotor.U()*Quaternion.AngleAxis(rig.dragAngle,Vector3.forward);
             for(int k=0;k<rig.blank.Length;k++) rig.blank[k].localRotation=pose.Joint(k).U();
             rig.trace.gameObject.SetActive(r.Fishing);
             bool baited=r.Phase==RodPhase.Waiting || r.Phase==RodPhase.Dip;

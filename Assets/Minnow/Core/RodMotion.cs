@@ -27,11 +27,11 @@ namespace Minnow
         public static float Age(Rod r,int rail)=>Motor.Dt*(r.Phase switch
         {
             RodPhase.Waiting=>r.WaitTicks(rail)-r.Timer,
-            RodPhase.Dip=>r.BiteTicks-r.Timer,
+            RodPhase.Dip=>Math.Max(0,r.BiteTicks-r.Timer),
             _=>r.Timer
         });
         public const float Impact=.94f;
-        public RodMotion(RodPhase phase,float age,float time,float load,float turns,bool surge=false,float pullSide=0,float slack=0)
+        public RodMotion(RodPhase phase,float age,float time,float load,float turns,bool surge=false,float pullSide=0,float slack=0,float height=0,bool warning=false)
         {
             bool cast=phase==RodPhase.Waiting, fight=phase==RodPhase.Fighting;
             bool hanging=phase==RodPhase.Alongside, bite=phase==RodPhase.Dip;
@@ -40,18 +40,18 @@ namespace Minnow
             Flight=cast ? Ramp((age-.34f)/(Impact-.34f)):1;
             float strike=fight ? Ramp(age/.13f)-Ramp((age-.14f)/.4f):0;
             float lift=hanging ? Ramp(age/.48f):0;
-            float tug=bite ? Sin(age*27)*Exp(-age*2):0;
-            float pump=fight ? (.5f-.5f*Cos(4.3f*age))*Ramp(age/.5f):0;
+            float tug=bite ? Ramp(age/.06f)*(1-.65f*Ramp((age-.10f)/.28f)):0;
+            float pump=fight ? height*Ramp(age/.32f):0;
             float reel=turns*PI*2;
             float pull=fight ? Ramp(age/.18f):hanging ? 1-lift:0;
             float shake=Sin(23*time)+.4f*Sin(41*time);
             float taut=1-Ramp(slack/.45f);
             SideLoad=pullSide*taut;
             pull*=taut;
-            pump*=taut;
+
             float effort=load*pull;
-            Pitch=14+.9f*Sin(2.3f*time)+54*back-10*release+24*strike+15*pump+
-                7*pull+13*effort+22*lift-3*tug+(phase==RodPhase.Broken ? 13*Exp(-age*6)*Sin(19*age):0);
+            Pitch=14+.9f*Sin(2.3f*time)+54*back-10*release+24*strike+12*pump+
+                4*pull+7*effort+22*lift-9*tug+(phase==RodPhase.Broken ? 13*Exp(-age*6)*Sin(19*age):0);
             Roll=-9+4*back+2*Sin(reel)+5*effort-11*SideLoad;
             Aim=Q.CreateFromYawPitchRoll(( -17+11*back-4*pump+10*SideLoad)*PI/180,-Pitch*PI/180,Roll*PI/180);
             Grip=new V(.157f+.035f*back+.009f*Sin(reel),-.166f+.087f*back+.026f*strike+
@@ -60,11 +60,11 @@ namespace Minnow
             Rotor=Q.CreateFromAxisAngle(V.UnitZ,-reel*4);
             Left=Axle+V.Transform(Handle,Crank);
             // Whip reverses on release. Under load the last third takes most of the bend.
-            Bend=(5+8*tug+28*pull+55*effort+17*lift+11*strike+
-                (surge ? 9*taut:0)+shake*(pull*3+lift*4)-24*back+26*release)*PI/180;
+            Bend=(5+39*tug+28*pull+55*effort+17*lift+11*strike+
+                (surge ? 9:warning ? 5:0)*taut+shake*(pull*3+lift*4)-24*back+26*release)*PI/180;
             // Keep tail phase continuous across changes of pace.
             float beat=19*time;
-            if(fight) beat+=8*(1.3f*Floor(age/4)+Max(0,age%4-2.7f));
+            if(fight) beat+=.5f*Sin(6*age)*load;
             Whip=Sin(beat);
             Rear=Q.CreateFromAxisAngle(V.UnitY,Whip*.42f);
             Fin=Q.CreateFromAxisAngle(V.UnitY,Sin(beat-1.1f)*.66f);

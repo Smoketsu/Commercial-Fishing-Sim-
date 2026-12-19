@@ -4,6 +4,37 @@ using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
+    // Rail-local, never serialized. A grip change rebases the input, not the fish.
+    public struct FightState
+    {
+        internal ulong Holder;
+        internal float Height,Stroke;
+        internal int LooseTicks;
+        public float Fatigue {get; internal set;}
+    }
+
+    // Every observer can reconstruct the same wind-up without sending a new clock.
+    public readonly struct FishMove
+    {
+        public readonly int Tick,Start,End,Side;
+        public readonly float Power,Turn;
+        public bool Running=>Tick>=Start && Tick<End;
+        public bool Warning=>Tick>=Start-20 && Tick<Start;
+        public FishMove(Rod rod)
+        {
+            int bout=rod.Timer/235;
+            Tick=rod.Timer%235;
+            uint seed=unchecked((uint)(rod.Fish*73856093+rod.Bait*19349663+bout*83492791));
+            seed=unchecked((seed^(seed>>16))*0x45d9f3bu);
+            seed^=seed>>16;
+            Start=91+(int)(seed%58);
+            End=Start+49+(int)((seed>>8)%31);
+            Side=((rod.Fish+bout)&1)==1 ? 1:-1;
+            Power=.83f+((seed>>16)%40)*.01f;
+            Turn=35+(seed>>24)%24;
+        }
+    }
+
     // Host-only, one constrained swimmer per hooked rail. The socket is the gameplay
     // anchor so the camera, hand pose and view distance never alter the line budget.
     public static class FishFight
@@ -13,7 +44,10 @@ namespace Minnow
         static V Unit(V v,V fallback)=>v.LengthSquared()>.00001f ? V.Normalize(v):fallback;
         static float Clamp(float x)=>Math.Clamp(x,0,1);
 
-        public static void Step(ref Rod rod,int rail,Frame hull,Command cmd,ISea sea,int lightTouch=0)
+        // Pitch is positive down. The working sweep stays between level and the water.
+        public static float Height(float pitch)=>Clamp(1-pitch/16);
+
+        public static void Step(ref Rod rod,ref FightState state,int rail,Frame hull,Command cmd,ISea sea,int lightTouch=0)
         {
             V socket=hull.World(Deck.Socket(rail));
             V outside=Unit(Flat(hull.Direction(rail<3 ? -V.UnitX:V.UnitX)),V.UnitX);
@@ -22,40 +56,62 @@ namespace Minnow
             V aim=Unit(Flat(hull.Direction(Motor.Wish(new Command{Z=1,Yaw=cmd.Yaw}))),outside);
             bool ease=cmd.Has(Buttons.Ease), wind=cmd.Has(Buttons.Reel) && !ease;
             rod.Winding=(byte)(wind ? 1:0);
-            // Alternate the first jink. Swim in towards the hull between the dive and
-            // the run. Near the rail the fish has less room to dive or cross the line.
-            float t=rod.Timer*Dt, cycle=(rod.Timer%200)*Dt;
-            float phase=(rod.Fish%11)*.31f;
+            var move=new FishMove(rod);
             float room=Clamp((rod.Payout-2.25f)/3);
-            float cross=Sin(PI*t+phase)*((rod.Fish&1)==0 ? -1:1);
-            float sideways=cross*(rod.Surge ? 2.95f:1.95f)*(.42f+.58f*room);
-            float sprint=rod.Surge ? 1.46f:cycle>1.25f && cycle<2.15f ? -1.35f:.34f;
+            float strength=1-.62f*state.Fatigue;
+            float t=move.Tick;
+            // Bank before reversing. Telegraph the run 400 ms before drag engages.
+            float cross=move.Side*(1-2*RodMotion.Ramp((t-move.Turn)/27)
+                +2*RodMotion.Ramp((t-move.Start+21)/24)-RodMotion.Ramp((t-move.End)/24));
+            float pace=move.Power*strength;
+            float sideways=cross*(move.Running ? 2.75f:1.76f)*pace*(.38f+.62f*room);
+            float approach=RodMotion.Ramp((t-move.Turn)/15)-RodMotion.Ramp((t-move.Start+32)/15);
+            float sprint=move.Running ? 1.72f*pace:(.28f-1.52f*approach)*strength;
             V free=rod.Point+(across*sideways+away*sprint)*Dt;
-
-            // A rising fish can briefly clear the surface. The same sample anchors
-            // both the underwater mouth and any disturbance, even on a swell.
             float surface=sea.Height(free);
-            float wave=Sin(PI*cycle-.93f);
-            float target=room*(.52f+.82f*wave+.1f*Sin(6*t+phase))+.055f;
+            float dive=RodMotion.Ramp(t/23)-RodMotion.Ramp((t-move.Turn)/31);
+            float target=room*(-.21f+1.64f*dive+.97f*RodMotion.Ramp((t-move.Start+14)/30)
+                -.56f*RodMotion.Ramp((t-move.End)/26))*pace+.035f;
             float depth=rod.Depth+Math.Clamp(target-rod.Depth,-2.45f*Dt,2.15f*Dt);
             float drop=socket.Y-surface;
-            float bearing=V.Dot(aim,across);
-            float opposition=rod.Owner==0 ? 0:Clamp(.65f*(1-V.Dot(aim,away))-.5f*bearing*cross);
-            float rate=wind ? -2.35f+.51f*opposition : ease ? 1.18f:0;
-            // Drag pays out during a run. Easing adds real line, even with no load.
-            if(rod.Surge) rate+=.83f;
-            rod.Payout=Math.Clamp(rod.Payout+rate*Dt,.85f,32);
+            float side=V.Dot(V.Cross(V.UnitY,aim),away);
+            float error=side+.29f*cross;
+            float opposition=rod.Owner==0 ? 0:Clamp((Abs(error)-.07f)*1.65f+Max(0,-V.Dot(aim,away)));
+            float tracked=1-opposition;
+
+            // Only actual upward travel on a loaded rod buys distance. Lowering
+            // without winding gives that line back. Cap lift speed, even on a snapped mouse input.
+            float height=Height(cmd.Pitch);
+            if(rod.Owner==0 || state.Holder!=rod.Owner)
+            {
+                state.Holder=rod.Owner;
+                state.Height=height;
+            }
+            float travelUp=Min(height-state.Height,.06f);
+            state.Height=height;
+            float gain=travelUp>0 && !ease && rod.Slack<.08f && !move.Running ?
+                travelUp*1.45f*tracked*Clamp((.86f-rod.Tension)*3):0;
+            gain=Min(gain,1.45f-state.Stroke);
+            float lower=Min(state.Stroke,Max(0,-travelUp)*1.45f);
+            state.Stroke+=gain-lower;
+            float rate=wind ? (rod.Slack>.08f ? -3.1f:-2.22f+.87f*opposition-.36f*state.Fatigue):
+                ease ? 1.18f:0;
+            if(move.Running) rate+=1.05f*pace;
+            rod.Payout=Math.Clamp(rod.Payout+rate*Dt-gain+Max(0,lower-(wind ? .087f:0)),.85f,32);
 
             free.Y=surface-depth;
             float excess=V.Distance(socket,free)-rod.Payout;
-            float force=Math.Clamp(excess/Dt,0,7);
-            // Stress from an outward run, a deep dive and boat separation is felt only
-            // after taking up slack. A crosswise rod slows winding and loads the blank.
-            float effort=rod.Surge ? (wind ? .76f:ease ? -.56f:.03f) :
-                wind ? -.20f:ease ? -.66f:-.37f;
-            float stress=excess<-.02f ? -.88f:effort+force*.125f+opposition*.24f;
-            rod.Tension=Max(.025f,rod.Tension+stress*Dt);
+            float force=Math.Clamp((excess-gain)/Dt,0,7);
+            // An eased clutch dissipates load. A taut cross-run against the brake
+            // still loads a stationary rod, even with the handle released.
+            float effort=move.Running ? (wind ? .79f*pace:ease ? -.79f:.17f*pace) :
+                wind ? -.32f:ease ? -.82f:-.36f;
+            float stress=excess<-.02f ? -.91f:effort+force*.123f+
+                opposition*(move.Running ? .37f:.17f)*strength;
+            rod.Tension=Max(.025f,rod.Tension+stress*Dt+gain*.105f);
             if(rod.Tension>=1+.05f*lightTouch) {rod.Clear(RodPhase.Broken);return;}
+            float work=excess<-.02f ? -.035f:move.Running ? .16f:wind ? .055f*tracked:0;
+            state.Fatigue=Clamp(state.Fatigue+work*Dt+gain*.08f);
 
             // A taut line pulls on the swimmer. Keep the mouth outside the gunwale
             // and avoid a negative square root when heave lifts the rail above payout.
@@ -79,12 +135,14 @@ namespace Minnow
                 rod.SwimYaw=unchecked((byte)(int)Round(Atan2(travel.X,travel.Z)*128/PI));
             rod.DepthMm=(short)Round(depth*1000);
             rod.SlackMm=(ushort)Round(Max(0,rod.Payout-V.Distance(socket,next))*1000);
-            float side=rod.Owner==0 ? 0:V.Dot(V.Cross(V.UnitY,aim),direction);
-            float pull=(side*1.35f+sideways*.18f)*Clamp(1-rod.Slack/.5f);
+            if(rod.Slack>.55f) state.LooseTicks++;
+            else if(rod.Slack<.22f) state.LooseTicks=0;
+            if(state.LooseTicks>=125) {rod.Clear(RodPhase.Escaped);return;}
+            float pull=rod.Owner==0 ? 0:error*1.45f;
             rod.CrossPull=(sbyte)Round(127*Math.Clamp(pull,-1,1));
             rod.Point=next;
             // Wrap at a whole number of fight cycles without replaying the strike.
-            rod.Timer=(ushort)(rod.Timer==59999 ? 400:rod.Timer+1);
+            rod.Timer=(ushort)(rod.Timer==60159 ? 470:rod.Timer+1);
             if(offset.Length()<=1.34f && depth<.22f && rod.Slack<.12f && wind)
             {
                 rod.Phase=RodPhase.Alongside;

@@ -7,6 +7,8 @@ namespace Minnow
     {
         public Fishery Fishing;
         int serial;
+        readonly FightState[] fights=new FightState[6];
+        public FightState FightAt(int rail)=>fights[rail];
         public void StartTrip(int seed)
         {
             Reset();
@@ -26,6 +28,7 @@ namespace Minnow
         void ResetFishing()
         {
             for(int i=0;i<6;i++) {ref Rod r=ref Rail(i); r=new Rod{Revision=r.Revision+1};}
+            Array.Clear(fights,0,fights.Length);
             Fishing.TripSeed=0;
             Fishing.Port=Fishing.Starboard=Fishing.Outer=default;
             Fishing.Hold=new CatchHold{Revision=Fishing.Hold.Revision+1};
@@ -62,7 +65,12 @@ namespace Minnow
             {
                 if(!CanTake(i,n) || r.Challenger!=0) return false;
                 for(int k=0;k<6;k++) if(Fishing.At(k).Challenger==id) return false;
-                if(r.Owner==0) r.Give(id);
+                if(r.Owner==0)
+                {
+                    fights[n].Holder=0;
+                    if(r.Phase==RodPhase.Escaped) r.Phase=RodPhase.Ready;
+                    r.Give(id);
+                }
                 else {r.Challenger=id;r.Tug=75;r.Revision++;}
                 return true;
             }
@@ -71,7 +79,7 @@ namespace Minnow
             {
                 case FishAction.Accept:
                     if(r.Challenger==0 || s.Braced!=0 || !CanTake(Find(r.Challenger),n)) return false;
-                    r.Give(r.Challenger);return true;
+                    fights[n].Holder=0;r.Give(r.Challenger);return true;
                 case FishAction.Rack:r.Give(0);return true;
                 case FishAction.Cut:if(!r.Fishing) return false;r.Clear();return true;
                 case FishAction.Bait:
@@ -91,6 +99,7 @@ namespace Minnow
                         r.Clear(RodPhase.Missed);return true;
                     }
                     if(r.Phase!=RodPhase.Dip) return false;
+                    fights[n]=default;
                     r.Fish=++serial; r.Phase=RodPhase.Fighting;
                     r.DepthMm=(short)MathF.Round((r.LeaderLength+.145f)*1000);
                     r.Point.Y-=r.Depth;
@@ -170,7 +179,7 @@ namespace Minnow
                 else if(r.Phase==RodPhase.Fighting)
                 {
                     var cmd=i<0 ? default:inputs[i];
-                    FishFight.Step(ref r,n,hull,cmd,sea,Rank(i,Talent.LightTouch));
+                    FishFight.Step(ref r,ref fights[n],n,hull,cmd,sea,Rank(i,Talent.LightTouch));
                     if(r.Phase!=RodPhase.Alongside) continue;
                 }
                 if(!r.Fishing) continue;

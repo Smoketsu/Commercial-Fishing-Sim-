@@ -11,6 +11,7 @@ namespace Minnow
             TransferLiveFish,RecoverFishingGear,BiteAndBreak,SixRodsOneTub,IceAndStow,FirstFishCircuit,BoatPull,
             TackleKinematics,CastTimeline,PassInMotion,
             DiveAndBreach,SlackAndTransfer,SidePressure,BowLength,ContactEffects,FightOnSwell,
+            BiteEdge,PumpBudget,PauseAndRegrip,LooseHookRecovery,GuidedSix,
             QuietApproach,BaitPlans,FalseTap,SchoolPressure,FeedingCues,LooseCatch,PendingBatch,EscapeGate,
             ReceiptMath,BellSafety,ReplayRelief,BuyerTrip,TowAndDeadline,CaptainRelief,FrozenWrite,
             FloodRates,SquallResponse,PatchRace,ExposureRescue,LooseLoad,GhostWatch,WreckLedger,ReturnRules,TowGeometry,JobRules,LockerTransactions,ReportOrdering,StationJobs,VoiceRoutes,ChartOrders,OperatorBonuses,

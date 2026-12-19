@@ -52,6 +52,7 @@ namespace Minnow
             StopDangerAudio();
             if(rainMesh) Destroy(rainMesh);
             if(click) Destroy(click);
+            if(biteRatchet) Destroy(biteRatchet);
             if(bell) Destroy(bell);
             if (net!=null) net.OnClientDisconnectCallback-=Disconnected;
             Unlock();

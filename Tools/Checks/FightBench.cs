@@ -20,9 +20,10 @@ static class FightBench
         }
         float Load(float speed)
         {
+            FightState rState=default;
             var r=Hook(0,1,11);
             for(int k=1;k<=80;k++)
-                FishFight.Step(ref r,0,Hull(speed*k*Motor.Dt),new Command{Yaw=-90,Keys=Buttons.Reel},sea);
+                FishFight.Step(ref r,ref rState,0,Hull(speed*k*Motor.Dt),new Command{Yaw=-90,Keys=Buttons.Reel},sea);
             if(r.Phase!=RodPhase.Fighting) throw new Exception("Premature release in boat comparison");
             return r.Tension;
         }
@@ -35,19 +36,21 @@ static class FightBench
         foreach(float length in new[]{5f,8f,11f,15f,19f})
         for(int id=1;id<=22;id++)
         {
+            FightState rState=default;
             var r=Hook(rail,id,length);
             var f=Hull(0);
             var cmd=new Command{Yaw=rail<3 ? -90:90};
+            FightState lockedState=default;
             var locked=r;
             for(int k=0;k<1500 && r.Phase==RodPhase.Fighting;k++)
             {
                 if(locked.Phase==RodPhase.Fighting)
                 {
                     cmd.Keys=Buttons.Reel;
-                    FishFight.Step(ref locked,rail,f,cmd,sea);
+                    FishFight.Step(ref locked,ref lockedState,rail,f,cmd,sea);
                 }
                 cmd.Keys=r.Surge ? (r.Slack>.08f ? 0:Buttons.Ease):Buttons.Reel;
-                FishFight.Step(ref r,rail,f,cmd,sea);
+                FishFight.Step(ref r,ref rState,rail,f,cmd,sea);
                 if(!(r.Tension>=0 && r.Tension<1 && float.IsFinite(r.Point.LengthSquared())))
                     throw new Exception("Invalid hook state");
                 peak=Math.Max(peak,r.Tension);

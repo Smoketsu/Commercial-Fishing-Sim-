@@ -51,6 +51,7 @@ void Ask(FishAction a)
 {
     if(!host.FishRequest(1,a,0,host.Fishing.A.Revision,hull)) throw new Exception("Rejected "+a);
 }
+bool hybrid=args.Length>1 && args[1]=="hybrid";
 bool feeding=args.Length>1 && args[1]=="feeding";
 int wait=0;
 if(feeding)
@@ -72,7 +73,12 @@ if(feeding)
 }
 Ask(FishAction.Take);
 void Step()=>host.Tick(keys,hull,hull,sea);
-if(!feeding) {Ask(FishAction.Cast);wait=host.Fishing.A.Timer;for(int j=0;j<wait;j++) Step();}
+int lead=hybrid ? 55:0;
+if(!feeding) {Ask(FishAction.Cast);wait=host.Fishing.A.Timer;for(int j=0;j<wait-lead;j++) Step();}
+var guide=new FightGuide();
+var response=guide;
+int runStart=-1;
+float drag=0;
 var view=new RailPlayback();
 var frames=new System.Collections.Generic.List<object>();
 int tick=feeding ? -150:0;
@@ -80,11 +86,25 @@ for(int i=feeding ? -72:0;i<480;i++)
 {
     while(tick<i*50/24)
     {
-        if(tick==20+(feeding ? wait:0)) Ask(FishAction.Strike);
+        if(tick==(hybrid ? lead+37:20)+(feeding ? wait:0)) Ask(FishAction.Strike);
         var rod=host.Fishing.A;
-        // First take strain, then ease briefly during the run, retrieve the slack and land.
-        keys[0].Keys=rod.Phase!=RodPhase.Fighting ? 0:
-            rod.Surge && rod.Timer%200>=148 ? Buttons.Ease:Buttons.Reel;
+        if(hybrid)
+        {
+            // A short late reaction to the first run, then recover on the gauge.
+            if(rod.Phase==RodPhase.Fighting)
+            {
+                guide.Observe(rod,keys[0].Pitch,rod.Tension);
+                if(rod.Timer%10==0) response=guide;
+                if(rod.Surge && runStart<0) runStart=rod.Timer;
+                keys[0].Yaw+=response.Turn*.55f;
+                keys[0].Pitch=Math.Clamp(keys[0].Pitch+(response.Hint==RodHint.Raise ? -.63f:.63f),0,16);
+                keys[0].Keys=runStart<0 || rod.Timer-runStart<12 ? Buttons.Reel:
+                    response.Hint==RodHint.Ease ? Buttons.Ease:Buttons.Reel;
+            }
+            else if(rod.Phase==RodPhase.Waiting) keys[0].Pitch=12;
+            else if(rod.Phase==RodPhase.Alongside) keys[0].Keys=0;
+        }
+        else keys[0].Keys=rod.Phase!=RodPhase.Fighting ? 0:rod.Surge ? Buttons.Ease:Buttons.Reel;
         Step();
         tick++;
     }
@@ -97,13 +117,16 @@ for(int i=feeding ? -72:0;i<480;i++)
     var r=host.Fishing.A;
     if(r.Phase==RodPhase.Broken) throw new Exception("Preview broke line");
     float t=i/24f;
-    var m=view.Sample(r,0,host.Fishing.Hold.Clock,1/24f,true,r.Winding!=0);
-    var eye=Q.CreateFromAxisAngle(V.UnitX,.245f+.022f*Sin(t*1.85f));
+    var m=view.Sample(r,0,host.Fishing.Hold.Clock,1/24f,true,r.Winding!=0,keys[0].Pitch);
+    drag+=view.Drag*PI/6;
+    var eye=hybrid ? Q.CreateFromYawPitchRoll((keys[0].Yaw+90)*PI/180,keys[0].Pitch*PI/180,0):Q.CreateFromAxisAngle(V.UnitX,.245f+.022f*Sin(t*1.85f));
     V FromEye(V p)=>V.Transform(p,eye);
     V tip=FromEye(m.Grip+V.Transform(m.Tip(),m.Aim));
     float lift=r.Phase==RodPhase.Alongside ? RodMotion.Ramp(view.Age/.48f):0;
     V point=V.Lerp(Relative(view.Point),FromEye(new V(-.205f+.04f*m.Whip,.19f,1.04f)),lift);
-    if(r.Phase==RodPhase.Dip) point.Y+=-.145f+.05f*m.Surface;
+    if(hybrid && (r.Phase==RodPhase.Dip || r.Phase==RodPhase.Waiting))
+        point+=new BaitMotion(r,0,view.Age,t,V.UnitX).Float;
+    else if(r.Phase==RodPhase.Dip) point.Y+=-.145f+.05f*m.Surface;
     Q swim=Q.CreateFromAxisAngle(V.UnitY,PI/2)*view.Swim;
     var display=eye*Q.CreateFromYawPitchRoll(0,-1.22f-.15f*m.Surface,-1.07f-.49f*m.Whip);
     var body=Rot(Q.Slerp(swim,display,lift));
@@ -112,9 +135,10 @@ for(int i=feeding ? -72:0;i<480;i++)
     var spl=view.Splash;
     if(i%12==0)Console.WriteLine($"{i} {r.Phase} {r.Tension:F2} slack {r.Slack:F2} depth {r.Depth:F2} pull {r.Pull:F2}  pos {point.X:F1},{point.Z:F1}");
     frames.Add(new System.Collections.Generic.Dictionary<string,object>{
-        ["t"]=t,["phase"]=r.Phase.ToString(),["age"]=view.Age,["eye"]=Rot(eye),
+        ["hybrid"]=hybrid,["label"]=guide.Label,["turn"]=guide.Turn,["mark"]=view.OwnerMark,
+        ["warning"]=r.Warning,["drag"]=view.Drag,["t"]=t,["phase"]=r.Phase.ToString(),["age"]=view.Age,["eye"]=Rot(eye),
         ["grip"]=Vec(m.Grip),["aim"]=Rot(m.Aim),["left"]=Vec(m.Left),
-        ["crank"]=Rot(m.Crank),["rotor"]=Rot(m.Rotor),["rear"]=Rot(m.Rear),["fin"]=Rot(m.Fin),["tip"]=Vec(tip),
+        ["crank"]=Rot(m.Crank),["rotor"]=Rot(hybrid ? m.Rotor*Q.CreateFromAxisAngle(V.UnitZ,drag):m.Rotor),["rear"]=Rot(m.Rear),["fin"]=Rot(m.Fin),["tip"]=Vec(tip),
         ["joints"]=Enumerable.Range(0,RodMotion.Sections).Select(j=>Rot(m.Joint(j))).ToArray(),
         ["arc"]=Enumerable.Range(0,LineArc.Steps+1).Select(j=>Vec(arc.At(j))).ToArray(),
         ["body"]=body,["mouth"]=Vec(point),["impact"]=Vec(Relative(spl.Centre)),

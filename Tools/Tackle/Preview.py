@@ -195,7 +195,8 @@ def show(i):
     t=f['t']
     eye=q(f['eye'])
     sea.location=y*t*.17
-    below=(19<=i<44 or 63<=i<83 or 119<=i<136)
+    hybrid=f.get("hybrid",False)
+    below=not hybrid and (19<=i<44 or 63<=i<83 or 119<=i<136)
     for ob in bpy.data.objects:
         if ob.name.startswith("Headland"): ob.hide_render=below
     dust.hide_render=not below
@@ -227,7 +228,8 @@ def show(i):
     point=v(f['mouth'])
     cord.bevel_depth=.002 if below else .0065 if 83<=i<119 else .0035
     for node,pt in zip(curve.points,f['arc']):node.co=(*v(pt),1)
-    gear['Float'].hide_render=f['phase']!='Dip'
+    floating=f['phase'] in ("Dip","Waiting")
+    gear["Float"].hide_render=not floating
     pose('Float',point,axis(y,.13*sin(9*t)))
     rf=q(f['body'])
     pose('Mackerel',point,rf)
@@ -235,7 +237,7 @@ def show(i):
     rf=rf@q(f['rear'])
     pose('Peduncle',a,rf)
     pose('Fork',a-rf@y*(data['fin']-data['tail']),rf@q(f['fin']))
-    for part in ['Mackerel','Peduncle','Fork']:gear[part].hide_render=f['phase']=='Dip'
+    for part in ['Mackerel','Peduncle','Fork']:gear[part].hide_render=floating
     for name in ['Foam','Wash','Spray','Wake']:
         scale=v(f[name.lower()]) if name!='Wake' else Vector((.23,.48,.41))*f['Wake']
         gear[name].hide_render=scale.length<.01
@@ -246,7 +248,10 @@ def show(i):
         cam.location=target+Vector(offset)
         cam.rotation_quaternion=(-Vector(offset)).to_track_quat('-Z','Y')
         cam.data.angle=math.radians(angle)
-    if below:
+    if hybrid:
+        cam.data.angle=math.radians(103)
+        cord.bevel_depth=.005
+    elif below:
         centre=point-q(f['body'])@y*.18
         track(centre,(-.75,-.17,-.035) if i<44 else (.8,.08,-.035) if i<83 else (-.72,-.17,-.03),49)
     elif 44<=i<63:

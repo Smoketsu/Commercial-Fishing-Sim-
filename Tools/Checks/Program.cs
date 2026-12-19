@@ -1,5 +1,11 @@
 using System;
 using Minnow;
+if(Array.IndexOf(args,"--link")>=0)
+{
+    foreach(int size in new[]{2,6}) {AnglingBench.Run(size);PumpLinkBench.Run(size);}
+    return;
+}
+if(Array.IndexOf(args,"--pulse")>=0) {PulseBench.Run();return;}
 foreach (var scenario in Scenarios.All)
 {
     scenario();
@@ -16,7 +22,10 @@ CrewBench.Throws();
 
 AnglingBench.Run(2);
 AnglingBench.Run(6);
+PumpLinkBench.Run(2);
+PumpLinkBench.Run(6);
 FightBench.Run();
+PulseBench.Run();
 FeedingBench.Run();
 LandingBench.Run();
 PaydayBench.Run();
