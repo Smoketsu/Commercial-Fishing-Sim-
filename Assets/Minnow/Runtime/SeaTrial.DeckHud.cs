@@ -28,7 +28,8 @@ namespace Minnow
                 for(int d=-1;d<=1;d+=2) layout.Reserve(new Box(w/2+d*offset-30,h*.4f-39,60,78));
                 layout.Reserve(DeckDisplay.Meter(w,h));
             }
-            if(pilot && !menu)
+            bool showGauges=ShowingHelm;
+            if(showGauges)
             {
                 float size=GaugeWidth(w),high=size*HelmFace.Height/HelmFace.Width;
                 layout.Reserve(new Box(16,h-18-high,size,high));
@@ -86,7 +87,7 @@ namespace Minnow
                     ActionHint(hint,progress);
                     if(!rescue && !sealing && free && dock==null)WorkHud(self,w,h);
                 }
-                if(ShowingHelm)DrawGauges(w,h);
+                if(showGauges)DrawGauges(w,h);
                 // Fixed readouts and the live action claim their space before projected labels.
                 DangerPins(self,swimmers);
                 if(showBuyer)PinWorld(Harbor.Berth.U()+Vector3.up*5,$"Below {Harbor.DockLimit(DockSkill):F1} kn",honey);

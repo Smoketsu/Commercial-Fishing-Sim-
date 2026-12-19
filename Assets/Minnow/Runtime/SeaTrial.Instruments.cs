@@ -22,7 +22,7 @@ namespace Minnow
             p.Water.Total==r.Water.Total;
         bool ShowingHelm=>!menu && marine && display.Epoch==latest.Epoch && operatorId==latest.Pilot &&
             HelmReadout.Visible(Me,latest.Pilot,latest.Get(Me).Mode,ScreenState,
-                local!=null && local.IsSpawned && net.IsListening && !net.ShutdownInProgress);
+                local!=null && local.IsSpawned && net.IsListening && !net.ShutdownInProgress,exterior);
 
         void ClearGauges()
         {
