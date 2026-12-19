@@ -46,7 +46,7 @@ static class RescueLinkBench
             keys[0]=new Command{Yaw=190,Pitch=12};
             w.Box.Restore();
             int setupRevision=w.Box.Revision;
-            w.Crew[slot].Board(new V(1.46f,0,-.26f));
+            w.Crew[slot].Board(new V(Tote.Home.X,0,Tote.Home.Z+.9f));
             bool asked=false,attached=false,done=false;
             int fall=-1;
             var tracks=new Presence[size];

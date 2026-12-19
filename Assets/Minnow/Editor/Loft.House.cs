@@ -43,19 +43,19 @@ namespace Minnow.Editor
             {
                 Box(Finishes.House,1.36f*s,.535f,2.64f,.12f,1.07f,3.48f);
                 Box(Finishes.House,1.36f*s,2.31f,2.78f,.12f,.18f,3.76f);
-                Box(Finishes.House,.96f*s,.535f,.9f,.9f,1.07f,.12f);
-                Box(Finishes.House,.96f*s,2.31f,.9f,.9f,.18f,.12f);
-                Window(P(.96f*s,1.645f,.835f),X*.45f,Y*.575f,-Z);
+                Box(Finishes.House,Deck.AftSide*s,.535f,.9f,Deck.AftPanel,1.07f,.12f);
+                Box(Finishes.House,Deck.AftSide*s,2.31f,.9f,Deck.AftPanel,.18f,.12f);
+                Window(P(Deck.AftSide*s,1.645f,.835f),X*(Deck.AftPanel/2),Y*.575f,-Z);
                 // Parallel angled mullions and a forward leaning windshield.
                 for(int i=0;i<3;i++)
                     Window(P(1.42f*s,1.645f,1.596667f+1.173333f*i),Z*.586667f,Y*.575f+Z*.16f,s*X);
                 Box(Finishes.House,1.36f*s,1.65f,.929f,.119f,1.19f,.155f);
                 Panel(Finishes.House,s*X,P(s*1.42f,1.07f,.86f),P(s*1.42f,2.22f,1.19f),
                     P(s*1.42f,2.22f,.84f),P(s*1.42f,1.07f,.84f));
-                Box(Dark,.518f*s,1.19f,.9f,.065f,2.38f,.18f);
-                Pipe(Light,P(.62f*s,.64f,.74f),P(.62f*s,1.42f,.74f),.026f);
+                Box(Dark,(Deck.DoorHalf+.0325f)*s,1.19f,.9f,.065f,2.38f,.18f);
+                Pipe(Light,P((Deck.DoorHalf+.082f)*s,.64f,.74f),P((Deck.DoorHalf+.082f)*s,1.42f,.74f),.026f);
                 foreach(float y in new[]{.64f,1.42f})
-                    Pipe(Plate,P(.62f*s,y,.74f),P(.62f*s,y,.88f),.026f);
+                    Pipe(Plate,P((Deck.DoorHalf+.082f)*s,y,.74f),P((Deck.DoorHalf+.082f)*s,y,.88f),.026f);
                 Pipe(Light,P(1.45f*s,.995f,.9f),P(1.45f*s,.995f,4.36f),.036f);
                 Box(Blue,1.421f*s,.924f,2.64f,.012f,.066f,3.42f);
                 Box(Plate,1.425f*s,.687f,1.53f,.017f,.42f,.84f);
@@ -108,14 +108,14 @@ namespace Minnow.Editor
             for(int i=0;i<4;i++) Box(i==0 ? Red : Gold,.882f+.07f*i,1.224f,3.74f,.041f,.023f,.086f);
             Mark("PWR",White,P(.91f,1.23f,3.842f),X,Z,.0035f);
             Mark("COM",White,P(1.06f,1.23f,3.842f),X,Z,.0035f);
-            Pipe(Steel,P(0,.95f,3.4f),P(0,1.055f,3.18f),.07f);
+            Pipe(Steel,P(0,.887f,3.4f),P(0,.947f,3.18f),.07f);
             Start("Helm glass",P(0,1.25f,3.342f));
             Rect("Helm",current.Pivot,.4032f*X,.1728f*Y,-Z);
             V t=P(.68f,1.17f,3.55f);
             Start("Throttle",t);
             Pipe(Alloy,t,t+.22f*Y,.021f);
             Pipe(Stripe,t+.22f*Y-.086f*X,t+.22f*Y+.086f*X,.044f,30);
-            V wheel=P(0,1.055f,3.18f);
+            V wheel=P(0,.947f,3.18f);
             Start("Wheel",wheel);
             Hoop(Rubber,wheel,X,Y,.283f,.026f,72);
             Pipe(Plate,wheel-.04f*Z,wheel+.05f*Z,.066f,40);

@@ -168,7 +168,7 @@ namespace Minnow
         static readonly Frame Level=new Frame(new V(0,.8f,0),Quaternion.Identity,V.Zero,V.Zero,V.Zero);
         static void AtBox(Watch w,int i)
         {
-            w.Crew[i].Board(new V(1.46f,0,-.26f));
+            w.Crew[i].Board(new V(Tote.Home.X,0,Tote.Home.Z+.9f));
             w.Crew[i].Yaw=180;
         }
         static void ToteAuthority()
