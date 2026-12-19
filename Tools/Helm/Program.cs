@@ -27,8 +27,7 @@ for(int i=0;i<300;i++)
     if(i%25==0) Console.WriteLine($"{t:F1}s  {helm.Degrees:000}  {helm.Knots:F1} kn  {helm.Rpm:F0} est  safe={helm.Safe}");
 }
 
-// Inspect production RGBA at the pointer tip and discharge. A changed background
-// color alone must not count as an on/off cue.
+// Test the actual face buffer at the sweep extremes, lamp lenses and discharge.
 void CheckSymbols()
 {
     int RGB(int x,int y)
@@ -41,8 +40,7 @@ void CheckSymbols()
     {
         sample.Rudder=direction;
         face.Paint(sample);
-        int x=448+direction*78,y=direction==0 ? 102:157;
-        if(RGB(x,y)!=(direction<0 ? 0xFF7855:direction>0 ? 0x70E1D1:0xFFF4DB))
+        if(RGB(607+direction*55,direction==0 ? 239:278)!=0xFF392E)
             throw new Exception("Steering pointer on wrong side");
     }
     foreach(int level in new[]{0,2500,4000,5000})
@@ -52,16 +50,32 @@ void CheckSymbols()
         {
             sample.Water.Pump=pump;
             face.Paint(sample);
-            bool jet=RGB(599,345)==0x70E1D1,slash=RGB(576,328)==0xADC7CB;
-            if(jet!=(pump==1) || slash!=(pump==0)) throw new Exception("Pump state is ambiguous");
+            int flood=level>=4000 ? 0xFF392E:level>=2500 ? 0xFFC356:0x462426;
+            if(RGB(392,322)!=flood) throw new Exception("Water lamp threshold");
+            bool jet=RGB(476,363)==0x49F6AA,slash=RGB(459,353)==0xE1E8EC;
+            if(jet!=(pump==1) || slash!=(pump==0) || (RGB(466,322)==0x49F6AA)!=jet)
+                throw new Exception("Pump lamp and symbol must agree");
         }
     }
     sample.Inside=true;
     sample.Safe=true;
+    sample.Engine=new Instruments{Forecast=5};
     face.Paint(sample);
-    if(RGB(843,341)!=0x70E1D1) throw new Exception("Missing docking check");
+    if(RGB(846,342)!=0x49F6AA || RGB(318,322)!=0xFFC356)
+        throw new Exception("Missing docking check or forecast");
     sample.Safe=false;
+    sample.Engine=new Instruments{Blocked=1,Heat=100,Red=1};
     face.Paint(sample);
-    if(RGB(849,344)!=0xFFBE58) throw new Exception("Missing slowdown arrow");
-    Console.WriteLine("PASS  Steering extremes and center, pump transitions at four flood levels, dock symbols");
+    if(RGB(850,345)!=0xFFC356 || RGB(318,322)!=0xFF392E || RGB(244,322)!=0xFFC356)
+        throw new Exception("Missing slowdown, redline or fouled intake");
+    // 50% across each scale is straight up. Check four independent needles.
+    sample.Engine=default;
+    sample.Engine.Heat=50;
+    sample.Water=new Bilge{Left=2500};
+    sample.NeedleKnots=10;
+    sample.Rpm=1500;
+    face.Paint(sample);
+    foreach(var d in new[]{HelmFace.Tach,HelmFace.Heat,HelmFace.Bilge,HelmFace.Speed})
+        if(RGB(d.X,d.Y-d.R/2)!=0xFF624A) throw new Exception("Needle calibration");
+    Console.WriteLine("PASS  Four needles, steering, lamps, pump transitions at four flood levels and docking");
 }
