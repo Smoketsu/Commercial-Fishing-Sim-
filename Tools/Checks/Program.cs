@@ -6,7 +6,6 @@ if(Array.IndexOf(args,"--link")>=0)
     return;
 }
 if(Array.IndexOf(args,"--pulse")>=0) {PulseBench.Run();return;}
-MovementBench.Run();
 foreach (var scenario in Scenarios.All)
 {
     scenario();
@@ -14,6 +13,7 @@ foreach (var scenario in Scenarios.All)
 }
 NetworkModel.Run();
 ProbeBench.Run();
+MovementBench.Run();
 ToteBench.Run();
 ClaimBench.Run(2);
 ClaimBench.Run(6);
