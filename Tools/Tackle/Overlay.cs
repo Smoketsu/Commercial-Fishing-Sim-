@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Numerics;
 using Minnow;
 using static System.MathF;
 
@@ -43,24 +44,21 @@ sealed class Overlay : IDisposable
         Array.Clear(bytes,0,bytes.Length);
         if(rod.Phase==RodPhase.Fighting)
         {
-            float c=W*.5f/scale;
-            float angle=FightDial.Angle(rod.Tension)*PI/180;
-            float radius=(FightDial.Outer+FightDial.Inner(rod.Tension))*.5f;
+            var dial=new FightDial.Layout(W/scale,H/scale,rod.Tension);
+            if(!Matrix3x2.Invert(dial.NeedleToHud,out var inverse))
+                throw new InvalidOperationException("Invalid dial transform");
             const float dialSize=FightDial.Size*FightDial.Scale;
-            Paint(FightDial.Left(2*c,850),FightDial.Top(2*c,850),dialSize,dialSize,(x,y)=>{
-                x/=FightDial.Scale;
-                y/=FightDial.Scale;
-                float dx=x-FightDial.Pivot,dy=y-FightDial.Pivot;
-                uint needle=FightDial.Needle((dx*Cos(angle)+dy*Sin(angle)-radius)/FightDial.PointerScale(rod.Tension)+33,
-                    dy*Cos(angle)-dx*Sin(angle)+14);
-                return needle!=0 ? needle:FightDial.Meter(x,y);
+            Paint(dial.X,dial.Y,dialSize,dialSize,(x,y)=>{
+                var uv=Vector2.Transform(new Vector2(x+dial.X,y+dial.Y),inverse);
+                uint needle=FightDial.Needle(uv.X,uv.Y);
+                return needle!=0 ? needle:FightDial.Meter(x/FightDial.Scale,y/FightDial.Scale);
             });
             foreach(int sign in new[]{-1,1})
             {
                 bool on=turn==sign;
                 float size=on ? 1:.77f;
                 float w=FightDial.ArrowWidth*size,h=FightDial.ArrowHeight*size;
-                Paint(c+sign*850*.34f-w*.5f,340-h*.5f,w,h,(x,y)=>{
+                Paint(dial.ArrowX(sign)-w*.5f,dial.ArrowY-h*.5f,w,h,(x,y)=>{
                     float u=(sign>0 ? x:w-x)/size;
                     return on ? FightDial.Active(u,y/size):FightDial.Quiet(u,y/size);
                 });

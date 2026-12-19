@@ -49,7 +49,7 @@ This deliberately assumes every fight-time change passes through to crew-wide th
 
 ## Verification
 
-- .NET SDK 8.0.408 passed 73 original scenarios before changes and 82 after the HUD revision, including nine new fishing and presentation cases. Existing recovery, six-rail, 144 feeding transfers, 660 managed fights, payroll and company benchmarks passed.
+- .NET SDK 8.0.408 passed 73 original scenarios before changes and 83 after the HUD alignment revision, including ten new fishing and presentation cases. Existing recovery, six-rail, 144 feeding transfers, 660 managed fights, payroll and company benchmarks passed.
 - With 50 ms per leg and 2% independent loss, all 20 contested handoffs at each of two and six crew converged on one deposit despite duplicate requests. Slowest prepared landing was 17.24 s at either size. The old fixed 990 ms check once saw Swing tick 39 on the guest while the host had reached Loose. The bench now waits up to 1.4 s for all replicas, preserving the state and identity assertions.
 - Ten more waves at each size drove simultaneous hooks through three-command InputWindow packets and delayed 25 Hz observations. Lost 189/8,916 messages with two and 549/27,090 with six. All 80 reached the rail. Latest observations were 6.34 s and 6.22 s. This model starts after direct strikes and sends the relevant observed rod per client. It measures control timing only.
 - Raw .NET layout from CrewPeer field declarations measured 56 bytes per rod, 1,208 per snapshot and 72 per input packet. Actual NGO overhead remains unmeasured. A .NET Standard 2.1 compile covered Core, scenarios, FishView, ShipView and SeaTrial.Fishing using 2021.3.33 engine references and stand-ins for missing application, Input System, network and ocean dependencies. Unity 6 compilation, generated scene, Edit/Play Mode, HDRP, Windows, human comfort and live networking remain open.
@@ -62,6 +62,12 @@ The preview and Unity share FightDial geometry and FightFraming corrections. The
 - The Tackle clearance check projects both baked glove meshes in 50,400 poses across seven aspect ratios from 4:3 to 21:9 and five vertical fields of view from 55° to 105°. Neither glove bounding box reached the dial square with a 10-unit allowance for the pointer. The smallest remaining separation was 6.9 units at 850 units of HUD height. The check excludes sleeves, other menus and scene occlusion.
 - Compared with `96fa7a17`, all 124 fighting samples retained the same mouth coordinates, tension, slack, direction, depth, surge and payout. The same 44 benchmark rows reproduced exactly. Projected mouth positions were 49–70% down the image, with rod tips at 28–53%. The median projected diagonal of the mackerel body and rear mesh bounds grew from 17.5 to 22.1 pixels at 960 × 540. At least one body or rear vertex cleared the flat reference surface in 24 samples, previously 11. These are geometry checks. They do not establish visibility through HDRP water.
 - The review renderer approximates water transmission with a 52% transparent shader mix, previously 38%. The Unity change is confined to the fishing camera, HUD and tackle presentation. Underwater scale highlights use a local property block on the owner's fish, with normal depth testing. Confirm brightness and framing in the generated Unity scene.
+
+## Scale regression
+
+At half load on a 1920 × 1080 default-scale deck, reproducing the old transform order displaced the white marker by 271.55 pixels. A unit-scale test concealed the error. The previous video used a separate software calculation that always kept the marker on the band.
+
+The new ScaledDial case covers 101 loads, eight resolutions and four scale policies, including the original and integrated HUDs. An independent scratch run against the integrated DeckDisplay.Scale method also checked a translated parent at the three HUD preferences, with a maximum center error below 0.001 pixel across 2,424 measurements. This measures coordinates before rasterization. The feature suite passed 83 scenarios and a detached copy of integrated main at `788a8156` passed 139 with the patch applied. Unity Edit Mode and a live Game view capture remain to be verified.
 
 ## Reproduce
 

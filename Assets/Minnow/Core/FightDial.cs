@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using static System.MathF;
 
 namespace Minnow
@@ -23,6 +24,37 @@ namespace Minnow
         public const float Scale=1.36f;
         public static float Left(float width,float height)=>width-Min(width*.105f,height*.215f)-Size*Scale*.5f;
         public static float Top(float width,float height)=>height*(.45f+.13f*RodMotion.Ramp((width/height-1.74f)/.30f))-Size*Scale*.5f;
+
+        // Coordinates are logical HUD units. Only the enclosing GUI matrix
+        // (or the preview's output scale) converts them to screen pixels.
+        public readonly struct Layout
+        {
+            public readonly float X,Y,BadgeRight,BadgeY,ArrowY;
+            public readonly Matrix3x2 NeedleToHud;
+            readonly float centre,offset;
+            public float ArrowX(int side)=>centre+side*offset;
+
+            public Layout(float width,float height,float load)
+            {
+                X=Left(width,height);
+                Y=Top(width,height);
+                BadgeRight=X+69*Scale;
+                BadgeY=Y+39*Scale;
+                centre=width*.5f;
+                offset=Min(width*.225f,height*.34f);
+                ArrowY=height*.4f;
+                load=Math.Clamp(load,0,1);
+                float radius=(Outer+Inner(load))*.5f*Scale;
+                // (33,14) on the indicator crosses the middle of the band.
+                // Rotate in dial space before translating to the HUD.
+                NeedleToHud=Matrix3x2.CreateTranslation(-33,-NeedleHeight*.5f)
+                    *Matrix3x2.CreateScale(PointerScale(load)*Scale,Scale)
+                    *Matrix3x2.CreateTranslation(radius,0)
+                    *Matrix3x2.CreateRotation(Angle(load)*Rad)
+                    *Matrix3x2.CreateTranslation(X+Pivot*Scale,Y+Pivot*Scale);
+            }
+        }
+
         public static float Inner(float u)=>91-19*u;
         public const float Outer=110;
         public static uint Meter(float x,float y)

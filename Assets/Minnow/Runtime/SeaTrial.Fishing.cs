@@ -177,27 +177,37 @@ namespace Minnow
         {
             Destroy(dialFace);Destroy(dialNeedle);Destroy(brightArrow);Destroy(quietArrow);
         }
+        public static Matrix4x4 DialNeedleMatrix(Matrix4x4 parent,FightDial.Layout dial)
+        {
+            // System.Numerics uses row vectors. Unity uses column vectors.
+            // Apply the parent's scale and translation to the whole indicator,
+            // including its pivot, exactly once.
+            var m=dial.NeedleToHud;
+            var local=Matrix4x4.identity;
+            local.m00=m.M11;local.m01=m.M21;local.m03=m.M31;
+            local.m10=m.M12;local.m11=m.M22;local.m13=m.M32;
+            return parent*local;
+        }
+
         void DrawDial(float width,float height,float load,Rod rod)
         {
-            float x=width*.5f, left=FightDial.Left(width,height), top=FightDial.Top(width,height);
-            const float scale=FightDial.Scale, sizePx=FightDial.Size*scale;
+            var dial=new FightDial.Layout(width,height,load);
+            const float sizePx=FightDial.Size*FightDial.Scale;
             GUI.color=Color.white;
-            GUI.DrawTexture(new Rect(left,top,sizePx,sizePx),dialFace);
-            var pivot=new Vector2(left+FightDial.Pivot*scale,top+FightDial.Pivot*scale);
-            float radius=(FightDial.Outer+FightDial.Inner(load))*.5f*scale;
-            float length=FightDial.PointerScale(load)*scale;
+            GUI.DrawTexture(new Rect(dial.X,dial.Y,sizePx,sizePx),dialFace);
             var previous=GUI.matrix;
-            GUIUtility.RotateAroundPivot(FightDial.Angle(load),pivot);
-            GUI.DrawTexture(new Rect(pivot.x+radius-33*length,pivot.y-14*scale,
-                FightDial.NeedleWidth*length,FightDial.NeedleHeight*scale),dialNeedle);
-            GUI.matrix=previous;
+            try
+            {
+                GUI.matrix=DialNeedleMatrix(previous,dial);
+                GUI.DrawTexture(new Rect(0,0,FightDial.NeedleWidth,FightDial.NeedleHeight),dialNeedle);
+            }
+            finally { GUI.matrix=previous; }
             for(int sign=-1;sign<=1;sign+=2)
             {
                 bool on=guide.Turn==sign;
                 float size=on ? 1:.77f;
                 float w=FightDial.ArrowWidth*size,h=FightDial.ArrowHeight*size;
-                float offset=Mathf.Min(width*.225f,height*.34f);
-                var rect=new Rect(x+sign*offset-w*.5f,height*.40f-h*.5f,w,h);
+                var rect=new Rect(dial.ArrowX(sign)-w*.5f,dial.ArrowY-h*.5f,w,h);
                 GUI.DrawTextureWithTexCoords(rect,on ? brightArrow:quietArrow,
                     sign<0 ? new Rect(1,0,-1,1):new Rect(0,0,1,1));
             }
@@ -206,7 +216,7 @@ namespace Minnow
             {
                 string status=load>=.72f ? "HIGH":loose ? "SLACK":rod.Warning ? "RUN SOON":"RUN";
                 float w=rod.Warning ? 120:84;
-                float badge=left+69*scale, middle=top+39*scale;
+                float badge=dial.BadgeRight, middle=dial.BadgeY;
                 TickMark(badge-w/2,middle,w,29,Ink);
                 GUI.color=load>=.72f ? Coral:loose || rod.Warning ? Amber:Mint;
                 GUI.Label(new Rect(badge-w,middle-15,w,30),status,fightText);

@@ -97,6 +97,35 @@ namespace Minnow
             Check(a.ScaleLight==1,"Highlight survived lift");
         }
 
+        static void ScaledDial()
+        {
+            foreach(var (w,h) in new[]{(960,540),(1024,768),(1280,720),(1440,900),
+                (1920,1080),(2560,1440),(3440,1440),(3840,2160)})
+            foreach(float scale in new[]{Math.Min(w/1120f,Math.Clamp(h/850f,.65f,1.7f)),
+                Math.Min(w/1120f,h/850f*.9f),Math.Min(w/1120f,h/850f),
+                Math.Min(w/1120f,Math.Min(h/685f,h/850f*1.24f))})
+            for(int i=0;i<=100;i++)
+            {
+                float u=i*.01f;
+                var dial=new FightDial.Layout(w/scale,h/scale,u);
+                var screen=Matrix3x2.CreateScale(scale);
+                var toScreen=dial.NeedleToHud*screen;
+                float a=FightDial.Angle(u)*MathF.PI/180;
+                var outward=new Vector2(MathF.Cos(a),MathF.Sin(a));
+                var pivot=new Vector2(dial.X,dial.Y)+new Vector2(FightDial.Pivot*FightDial.Scale);
+                float radius=(FightDial.Outer+FightDial.Inner(u))*.5f;
+                var expected=(pivot+outward*(FightDial.Scale*radius))*scale;
+                var centre=Vector2.Transform(new Vector2(33,14),toScreen);
+                Check(Vector2.Distance(centre,expected)<.01f,"Indicator drift at HUD scale");
+                var axis=Vector2.TransformNormal(Vector2.UnitX,toScreen);
+                Check(Vector2.Dot(Vector2.Normalize(axis),outward)>.99999f,"Pointer turned away from band");
+                Check(dial.ArrowX(-1)>FightDial.ArrowWidth/2 &&
+                    dial.ArrowX(1)+FightDial.ArrowWidth/2<dial.BadgeRight-120 &&
+                    dial.X+FightDial.Size*FightDial.Scale<w/scale &&
+                    Math.Abs(dial.ArrowX(-1)+dial.ArrowX(1)-w/scale)<.01f,"Arrows crowd dial or badge");
+            }
+        }
+
         static void DialSweep()
         {
             uint previous=0;
