@@ -90,7 +90,9 @@ namespace Minnow
                     s.Mode==Mode.Deck && s.Velocity.LengthSquared()>.04f;
                 bool work=s.Mode==Mode.Ghost ? s.Mark!=Signal.None : (moving || monitor || gear ||
                     s.Repair>0 || (c.Has(Buttons.Reel) && Risk.Hauling!=0));
+                Duties[i].Observe(s.Mode==Mode.Ghost,i==eng);
                 if(!Harbor.Inside(f)) Duties[i].Step(work);
+                else Duties[i].BreakObservation();
             }
             Scan(nav,f);
             Engine(eng,eng>=0 && input[eng].Panel==2);
