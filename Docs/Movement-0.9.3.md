@@ -54,3 +54,7 @@ The moving rescue harness uses prepared starting positions, a scripted hull, fla
 ## Merge notes
 
 The likely overlaps are Runtime/SeaTrial.cs (Awake, teardown, Accept and LateUpdate), SeaTrial.Controls.cs (F1, F3 and camera), SeaTrial.Orders.cs (ping origin), Tests/Scenarios.cs, PlayTests/SeaTrialSmoke.cs and Tools/Checks/Program.cs. Preserve sibling registrations. Keep the order BodyFrame → CameraPose → EyeMotion → view.Show → ShowPresence → fishing visuals. Keep ObservePresence out of Predict and replay. No edits to fishing, hull generation, crew wire format, ocean, global mix or saves.
+
+### Fishing integration check
+
+Main advanced to `0614d00afda7d42d0f786c1c4c79c3014fd10f4c` during development. MovementBench runs after ProbeBench to keep the fishing-only command switches intact. Applying this branch's diff to a temporary export of that main revision passed **83/83** portable cases, all benches and the same compatibility compile. This branch still uses the original base. Include the [fishing handoff](https://github.com/Smoketsu/Commercial-Fishing-Sim-/blob/0614d00afda7d42d0f786c1c4c79c3014fd10f4c/Docs/Fishing/Unity.md) when testing both together. Check F3 panel spacing, bite audibility while walking, grip alignment through a footfall and the same pump direction at zero and default camera motion.

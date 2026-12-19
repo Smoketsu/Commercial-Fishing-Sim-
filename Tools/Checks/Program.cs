@@ -1,6 +1,5 @@
 using System;
 using Minnow;
-MovementBench.Run();
 foreach (var scenario in Scenarios.All)
 {
     scenario();
@@ -8,6 +7,7 @@ foreach (var scenario in Scenarios.All)
 }
 NetworkModel.Run();
 ProbeBench.Run();
+MovementBench.Run();
 ToteBench.Run();
 ClaimBench.Run(2);
 ClaimBench.Run(6);
