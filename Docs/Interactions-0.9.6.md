@@ -6,14 +6,14 @@
 
 ## When combining with main
 
-Main advanced to `1e8f6defa0fc92853fedf5cb86ff5a6e9927817b` during this work. The published branch remains isolated on its original base. A disposable source comparison found two remaining overlapping edits at that head. The movement branch also defines Contact, so this branch uses FishImpact.
+Main advanced to `f8ca8387e9fc96c48a69c72942ae21a18d7eb756` during this work. The published branch remains isolated on its original base. A disposable source comparison found two remaining overlapping edits at that head. The movement branch also defines Contact, so this branch uses FishImpact.
 
 | File | Resolution tested in the disposable copy |
 | --- | --- |
 | Assets/Minnow/Core/FirstFish.cs | Keep main’s FishMove-based Surge and Warning. Keep this branch’s Handling with Swing, Loose, Held and Thrown. Preserve Fishing’s exclusion of all four. |
 | Tools/Checks/Program.cs | Retain both argument dispatch blocks before the scenario loop. Keep the interactions benchmark after LandingBench and the other movement, pumping and ocean runs. |
 
-The resulting portable source passed all 96 scenarios plus the combined benchmark run, including 60/60 relays. No Git merge was performed. This check covers portable C# only. Compare later main changes before integration and check the HUD and release poses in Unity.
+The resulting portable source passed all 102 scenarios plus the combined benchmark run, including 60/60 relays. No Git merge was performed. This check covers portable C# only. Compare later main changes before integration and check the HUD and release poses in Unity.
 
 ## Build the branch
 
@@ -38,6 +38,14 @@ The resulting portable source passed all 96 scenarios plus the combined benchmar
 
 The deck catch has no universal post-release allowance. Gloves retain eligibility for eight 20 ms ticks only for fish already moving toward the hands at release. Range, facing, occlusion and free hands still apply. Tugging, rescue, carrying, ring haul, held crew and active rods take priority. Friendly passes work with pranks off. Gloves use the existing company profile seat during a same-trip reconnect. Practice has no persistent profile seat. Replacement slots start empty. A day transition or F8 clears temporary gear.
 
+## Slips and saves
+
+Every pickup or midair catch gets three safe seconds. A hard wriggle builds over the next 0.60 s. At its peak the host makes one slip check. Ordinary handling has a 15% chance, sprinting 25%, and gloves prevent slips altogether. Sprinting requires measured deck speed over 3.4 m/s. Holding Shift in place keeps the ordinary odds. A secure fish settles over 0.30 s. Subsequent peaks are 2.24–3.04 s apart depending on the hook ID. Hand deposit or a deliberate release before the peak avoids the check.
+
+A slip interrupts wind-up and sends the same fish forward and up with a little sideways motion. Its flight inherits crew and vessel motion. The thrower recoils and cannot catch their own slip. A nearby crewmate can raise hands during the warning, with or without gloves. The normal catch, collision, open tray, deck and sea rules apply. If the release is obstructed at the wrists, the fish drops locally. A missed catch preserves the previous time spent loose and the same reservation until storage or loss.
+
+Keep Rod.Timer as the current grip age only during Held. Reset it on both acquisition paths. Keep looseAge separate. The server rolls at FishGrip.Peak and replicates the normal phase and revision with HandPose.Fumble. Clients derive the wrist and tail motion from the replicated grip age. The receive blend only follows a matching hook, successor revision and epoch. Preserve both this transition and the new fishing camera work in FishView. No additional RPC or snapshot bytes are required for slips. Use matching builds on all peers.
+
 ## Integration boundaries
 
 - **0.9.2** keeps the fight, HUD and Lift. Keep the single existing contribution at Lift, then Swing → Loose → Held → Thrown. Thrown is handling, never fighting. Retain the new branch in StepFishing before StepCatch and retain the previous hull parameter. Reconcile Core/FirstFish.cs, Watch.Fishing.cs, DeckCatch.cs, Runtime/SeaTrial.Fishing.cs and FishView.cs by behavior. No new fishing HUD or rod poses. The original landing swing stays separate.
@@ -53,6 +61,8 @@ Run from repository root with .NET 8 and Python 3.
 ```sh
 dotnet run -c Release --project Tools/Checks
 dotnet run -c Release --project Tools/Checks -- passes
+dotnet run -c Release --project Tools/Checks -- grip
+dotnet run -c Release --project Tools/Checks -- slip-capture ../slip.json
 dotnet run -c Release --project Tools/Checks -- pass-stress
 dotnet run -c Release --project Tools/Checks -- capture ../passes.json
 python3 Tools/Checks/udp_soak.py --seconds 15
@@ -60,7 +70,7 @@ python3 Tools/Checks/udp_soak.py --seconds 15
 
 The 0.9.1 base passed 73 portable cases. With centered ballast and a 1.78 m player, all three standing points were unobstructed. At (−1.64, 0, −1.30) both lookups failed. At (−0.36, 0, −0.35) only deposit succeeded. At (−0.81, 0, −0.35) both succeeded. All three and a forward corner now pass opening and deposit. Wall, rail and interior probes are rejected.
 
-All **82** final scenarios passed. The original 432 landing fixtures remained reachable and escaped in 4.54–9.18 s. The full suite also retained the rescue, claim, settlement and 180 recovery timeline checks. New cases cover a real hook through stow, duplicate and stale releases, a contested catch, disconnects on either side of release, overboard, glove seat restoration, hand conflicts, closed and closing lids, rim, full storage, a hand intercept above the mouth, three plus one pending, two same-tick arrivals, sale, sinking and reset. A moving release matches the expected first step to 0.1 mm tolerance.
+All **85** branch scenarios passed. The original 432 landing fixtures remained reachable and escaped in 4.54–9.18 s. The full suite also retained the rescue, claim, settlement and 180 recovery timeline checks. New cases cover a real hook through stow, duplicate and stale releases, a contested catch, disconnects on either side of release, overboard, glove seat restoration, hand conflicts, closed and closing lids, rim, full storage, a hand intercept above the mouth, three plus one pending, two same-tick arrivals, sale, sinking and reset. A moving release matches the expected first step to 0.1 mm tolerance.
 
 | Crew | Valid relays caught and delivered | Simulated drops / attempts | UDP median / p95 RTT | Raw world datagrams received / sent |
 | --- | --- | --- | --- | --- |
@@ -75,6 +85,14 @@ The relay model uses a moving hull, two active passers, remaining observers, 100
 - The additional 5,000 off-axis cases found potential wedging at fittings. After correcting clearance and spill direction, 3,260 reached deck, 1,727 reached water and 13 reached the tray. Longest flight was 227 ticks (4.54 s). No unresolved throws.
 - A .NET Standard 2.1 compatibility compile passed for runtime, scenario tests, smoke source and the new hand generator with older engine assemblies, two temporary Rigidbody API substitutions, package/test stand-ins and a material helper stand-in. This does not exercise Editor generation, NGO codegen or HDRP.
 
+### Grip verification
+
+The grip run measures one peak per condition across 10,000 matched seeds. Walking and stationary Shift each produced 1,500 slips, sprinting 2,501 and gloved sprinting zero. GripRelay, GripRecovery and GripProtection cover the safe boundary, warning, interrupted wind-up, stale release and cancel, protected regrip, retained deck time, glove protection, timer wrap and deliberate throw or storage before the peak.
+
+The slip link model uses a stationary boat, a reproducible slip, a ready receiver 2.1 m away and 200 ms reaction after the first observed warning. Each of the 2, 4 and 6 crew groups caught 20/20 with matching final ownership across replicas at 100 ms RTT, 2% simulated loss and extra stale snapshots. There were 426 dropped snapshots and one retransmitted raise across the three groups. These are prepared catches, with no claim about unprompted human reactions.
+
+The 11.4 s offline preview uses the slip-capture trace from seed 5. Hook 310 leaves player one at tick 180 (3.60 s) and reaches player two at tick 195 (3.90 s). No throw is requested. The replay shows the same event from the receiver's view. Camera work, hands, deckhands and audio are staged. Verify the actual Unity blend separately.
+
 ### Packet budget
 
 The actual unmanaged layouts measured 1,216 bytes per snapshot (previously 1,208) and 72 bytes per three-command input. Two sailor bytes fit alignment padding. A single Fishery ulong stores six contact counters with material codes and the lid position. Late join suppresses initial sounds. Closely spaced impacts on the same rail can coalesce between snapshots.
@@ -87,5 +105,7 @@ NGO 2.4.4 uses a 1,296-byte default nonfragmented batch limit. For a single host
 2. Let a new player attempt a pass and tray shot without explaining inputs. Compare the ordinary walk-up deposit. Try closing from the aft end during flight, recovering the bounce, redirecting a pass at the rim and operating the chest beside a working rail. Confirm mounted, carried, returned and latched tray states.
 3. Fill the deck to six. Race two receivers, send concurrent fish, haul the ring and attempt a rescue. Drop a guest while charging and again in flight. Reconnect the same company profile, then try a different seat. Sell with one pending, repeat with a sinking, reload and compare the ledger. Record first divergent tick, hook ID, rail revision and both views.
 4. Capture both Windows views at 1080p60 with F3 available for diagnostics. Film relay → direct second deposit → closed lid → hand recovery → same late pass twice, changing only gloves. The supplied 24.2-second half-speed video is an offline render of 605 host samples, with staged cameras, poses and sound. The direct clip starts with one fish already in the tray. The capture command exports simulation samples. It does not run Unity or render the movie.
+
+5. Hold a fish through several thrashes, then repeat wearing gloves. Check both views for a warning before release, recoil during a cancelled wind-up and smooth receipt while turning. Confirm that an unattended miss stays recoverable on deck and the same reservation survives a save.
 
 The flight proxy is a swept 52 mm radius around the body with visual tail motion. Fins do not have independent collisions. Moving hands use swept centres and current facing. Tote contact uses its current supported box. Check fast sweeps, highly tilted hulls, low overhead clearance, latch alignment, cuff clipping, grip transitions and short impact sounds in the Editor before signing off.

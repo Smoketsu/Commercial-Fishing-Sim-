@@ -94,15 +94,20 @@ namespace Minnow
             var s=Crew[i];
             if(!(Abs(s.Pitch)<=90 && Abs(s.Yaw)<=360)) return false;
             V a=s.Pos+V.UnitY*(s.Height-.46f),b=HandsAt(s);
+            float angle=Math.Clamp(s.Pitch,-62,72)*PI/180;
+            V push=(Forward(s)*Cos(angle)-V.UnitY*Sin(angle))*(4.25f+charge*5.5f)+V.UnitY*1.85f;
+            return TakeFlight(ref r,i,n,hull,a,b,push);
+        }
+
+        bool TakeFlight(ref Rod r,int i,int n,Frame hull,V a,V b,V push)
+        {
             var hit=new Hit{T=2};
             Surfaces(ref hit,a,b,false);
             if(hit.T<=.06f) return false;
             if(hit.T<=1) b=V.Lerp(a,b,Max(0,hit.T-.04f));
-            float angle=Math.Clamp(s.Pitch,-62,72)*PI/180;
-            V push=(Forward(s)*Cos(angle)-V.UnitY*Sin(angle))*(4.25f+charge*5.5f)+V.UnitY*1.85f;
             r.Point=hull.World(b);
             deckSpeed[n]=hull.At(r.Point)+hull.Direction(deckMotion[i]+push);
-            pitcher[n]=s.Id;
+            pitcher[n]=Crew[i].Id;
             for(int j=0;j<6;j++)
             {
                 ref var g=ref hand[j];
@@ -192,6 +197,7 @@ namespace Minnow
                 int i=hit.Slot;
                 r.Give(Crew[i].Id);
                 r.Phase=RodPhase.Held;
+                r.Timer=0;
                 r.Point=Crew[i].Pos+V.UnitY*.86f;
                 Pose(i,HandPose.Receive,12);
                 return;

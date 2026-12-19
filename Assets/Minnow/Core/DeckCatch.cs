@@ -65,6 +65,7 @@ namespace Minnow
                 r.Give(who.Id);
                 r.Point=who.Pos+V.UnitY*.86f;
                 r.Phase=RodPhase.Held;
+                r.Timer=0;
                 CancelHands(Find(who.Id));
                 return true;
             }
@@ -95,6 +96,7 @@ namespace Minnow
                 if(i>=0 && Crew[i].Mode==Mode.Deck)
                 {
                     r.Point=Crew[i].Pos+V.UnitY*.86f;
+                    GripStep(ref r,n,i,hull);
                     return;
                 }
                 DropCatch(ref r,n);

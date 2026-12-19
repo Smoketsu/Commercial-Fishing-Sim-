@@ -4,7 +4,7 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     public enum HandAction : byte { Raise, Lower, Wind, Release, Cancel, Equip, Return }
-    public enum HandPose : byte { Idle, Ready, Wind, Follow, Receive, Cuff }
+    public enum HandPose : byte { Idle, Ready, Wind, Follow, Receive, Cuff, Fumble }
     public enum FishImpact : byte { None, Metal, Gloves, Lid, Ice, Sea, Deck, Rim }
 
     public partial struct Fishery
@@ -71,7 +71,11 @@ namespace Minnow
             ref var g=ref hand[i];
             ref var s=ref Crew[i];
             g.Seq=seq;
-            if(action==HandAction.Cancel) {CancelHands(i);return true;}
+            if(action==HandAction.Cancel)
+            {
+                if(s.Hands==HandPose.Ready || s.Hands==HandPose.Wind) CancelHands(i);
+                return true;
+            }
             if(s.Revision!=actor || !CrewRules.Available(s,Box.Owner,Line.User)) return false;
             if(action==HandAction.Wind || action==HandAction.Release)
             {

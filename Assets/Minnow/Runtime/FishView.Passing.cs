@@ -16,7 +16,7 @@ namespace Minnow
             var pose=world.Get(self.Id).Hands;
             bool free=owned<0 && self.Mode==Mode.Deck && !self.Holding && world.Box.Owner!=self.Id &&
                 world.Line.User!=self.Id && world.Fishing.Hold.Carrier!=self.Id;
-            bool open=free && (pose==HandPose.Ready || pose==HandPose.Follow || pose==HandPose.Cuff);
+            bool open=free && (pose==HandPose.Ready || pose==HandPose.Follow || pose==HandPose.Fumble || pose==HandPose.Cuff);
             hands.gameObject.SetActive(owned>=0 || open);
             spread=Mathf.MoveTowards(spread,open ? 1:0,Time.deltaTime*9);
             for(int side=0;side<2;side++)
@@ -30,17 +30,19 @@ namespace Minnow
                 var s=world.At(i);
                 if(s.Id==0) continue;
                 if(s.Hands!=previousPose[i]) {reaction[i]=1;previousPose[i]=s.Hands;}
-                float rate=s.Hands==HandPose.Cuff ? 2:4.5f;
+                float rate=s.Hands==HandPose.Cuff ? 2:s.Hands==HandPose.Fumble ? 2.63f:4.5f;
                 reaction[i]=Mathf.MoveTowards(reaction[i],0,Time.deltaTime*rate);
                 pull[i]=Mathf.MoveTowards(pull[i],s.Hands==HandPose.Wind ? 1:0,Time.deltaTime*3.5f);
-                if(s.Hands!=HandPose.Ready && s.Hands!=HandPose.Follow && s.Hands!=HandPose.Cuff) continue;
+                if(s.Hands!=HandPose.Ready && s.Hands!=HandPose.Follow && s.Hands!=HandPose.Cuff && s.Hands!=HandPose.Fumble) continue;
+                float flinch=s.Hands==HandPose.Fumble ? Mathf.Sin(reaction[i]*Mathf.PI):0;
                 float push=s.Hands==HandPose.Follow ? reaction[i]:0;
                 float tug=s.Hands==HandPose.Cuff ? Mathf.Sin(reaction[i]*Mathf.PI):0;
                 if(s.Id!=self.Id)
                 {
                     if(world.Fishing.Busy(s.Id) || s.Mode!=Mode.Deck || s.Partner!=0) continue;
                     Vector3 centre=view.hull.TransformPoint(Watch.HandsAt(s).U());
-                    var extent=view.sailors[i].right*(.19f-.125f*tug);
+                    var extent=view.sailors[i].right*(.19f-.125f*tug+.115f*flinch);
+                    centre+=view.hull.up*.12f*flinch;
                     view.ReachRod(i,centre-extent,centre+extent+view.hull.up*tug*.13f);
                     continue;
                 }
@@ -50,6 +52,7 @@ namespace Minnow
                     int sign=2*side-1;
                     Transform palm=openPalms[side];
                     var offset=new Vector3(sign*(.185f-.115f*tug),-.35f+.22f*spread+sign*.055f*tug+.068f*push,.45f+.13f*push-.11f*tug);
+                    offset+=new Vector3(sign*.084f,.12f,-.09f)*flinch;
                     palm.SetPositionAndRotation(eye.TransformPoint(offset),eye.rotation*Quaternion.Euler(-12-20*tug,-sign*16,sign*31));
                     for(int j=0;j<4;j++) digits[side*4+j].localRotation=Quaternion.Euler(-12-41*tug-28*(1-spread),sign*(j-1.5f)*6,0);
                     var sleeve=side==0 ? leftSleeve:rightSleeve;
@@ -58,6 +61,34 @@ namespace Minnow
                 }
             }
         }
+        // Only the matching flight can lead into a receive. Store contact once in
+        // the receiver's frame so turning or steaming cannot leave the hands behind.
+        struct Receipt
+        {
+            public int Fish,Next,Epoch;
+            public bool Incoming;
+            public Vector3 Centre;
+            public Quaternion Body;
+            public float Time;
+        }
+        readonly Receipt[] receipts=new Receipt[6];
+        void SettleGrip(int rail,Rod r,Transform basis,ref Vector3 centre,ref Quaternion body)
+        {
+            ref var contact=ref receipts[rail];
+            if(contact.Epoch!=epoch || contact.Fish!=r.Fish || contact.Next!=r.Revision || r.Timer>=12) return;
+            if(contact.Incoming)
+            {
+                contact.Incoming=false;
+                Vector3 target=basis.InverseTransformPoint(contact.Centre);
+                contact.Centre=centre+Vector3.ClampMagnitude(target-centre,.24f);
+                contact.Body=Quaternion.Inverse(basis.rotation)*contact.Body;
+                contact.Time=Time.time;
+            }
+            float t=Mathf.SmoothStep(0,1,(Time.time-contact.Time)/.21f);
+            centre=Vector3.Lerp(contact.Centre,centre,t);
+            body=Quaternion.Slerp(contact.Body,body,t);
+        }
+
         Vector3 CarryOffset(Snapshot world,ulong owner)
         {
             for(int i=0;i<6;i++)

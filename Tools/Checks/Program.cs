@@ -1,5 +1,7 @@
 using System;
 using Minnow;
+if(args.Length>0 && args[0]=="grip"){InteractionBench.GripBench();return;}
+if(args.Length==2 && args[0]=="slip-capture"){InteractionBench.SlipCapture(args[1]);return;}
 if(args.Length>0 && args[0]=="pass-stress"){InteractionBench.Stress();return;}
 if(args.Length==2 && args[0]=="capture"){InteractionBench.Capture(args[1]);return;}
 if(args.Length>0 && args[0]=="passes"){InteractionBench.Run();return;}
