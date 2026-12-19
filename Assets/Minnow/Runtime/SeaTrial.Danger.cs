@@ -128,7 +128,7 @@ namespace Minnow
                 var s=latest.At(i);
                 if(s.Id==0)continue;
                 if(s.Id!=Me && Danger.Wet(s.Mode))
-                    PinWorld(s.Pos.U()+Vector3.up,$"{NameOf(s.Id)} · {V.Distance(s.Pos,self.World(latest.Hull)):F0} m"+TimeLeft(s),signalRed);
+                    PinWorld(s.Pos.U()+Vector3.up,Tagged(s.Id,$" · {V.Distance(s.Pos,self.World(latest.Hull)):F0} m"+TimeLeft(s),284),signalRed);
                 if(s.Mark==Signal.Port || s.Mark==Signal.Starboard)
                 {
                     int side=s.Mark==Signal.Port?1:2;

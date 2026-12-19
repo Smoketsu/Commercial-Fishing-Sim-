@@ -60,6 +60,27 @@ namespace Minnow
             type.fontSize=size;measure.text=line;
             return type.CalcSize(measure).x;
         }
+        // Preserve the station or exposure deadline when an unusually wide callsign would clip it.
+        string Tagged(ulong id,string suffix,float room)
+        {
+            string name=NameOf(id);
+            if(name.Length>9 && TextWidth(name+suffix,14)>room)
+                name=name.Substring(0,5)+"…"+name.Substring(name.Length-3);
+            return name+suffix;
+        }
+        static readonly string[] figures={"0","1","2","3","4","5","6","7","8","9"};
+        void PrintTime(Box b,float x,string label,int size)
+        {
+            int first=label.Length-5;
+            Print(new Rect(x,b.Y,74,b.H),label.Substring(0,first).TrimEnd(),size-4,paper);
+            x=b.X+b.W-94;
+            for(int i=first;i<label.Length;i++)
+            {
+                char c=label[i];
+                Print(new Rect(x,b.Y,19,b.H),c==':'?":":figures[c-'0'],size,paper);
+                x+=c==':'?10:17;
+            }
+        }
         void Print(Rect bounds,string line,int size,Color color)
         {
             while(size>14 && TextWidth(line,size)>bounds.width)size--;
@@ -82,7 +103,8 @@ namespace Minnow
                 Print(new Rect(x+7,b.Y,w-10,b.H),key,17,deep);
                 x+=w+12;
             }
-            Print(new Rect(x,b.Y,b.X+b.W-x-10,b.H),label,size,paper);
+            if(icon==Icon.Time)PrintTime(b,x,label,size);
+            else Print(new Rect(x,b.Y,b.X+b.W-x-10,b.H),label,size,paper);
             if(fill>=0)Solid(b.X,b.Y+b.H-4,b.W*Mathf.Clamp01(fill),4,accent);
         }
         void Tile(float x,float y,float w,float h,string label,Color accent,Icon icon=Icon.None,int size=19,float fill=-1)
