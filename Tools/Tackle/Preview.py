@@ -55,6 +55,7 @@ def mesh(name,points,faces):
     ob.rotation_mode='QUATERNION'
     return ob
 gear={}
+scales=[]
 for name,groups in data['parts'].items():
     pts,faces,normals,mi=[],[],[],[]
     for j,g in enumerate(groups):
@@ -65,7 +66,13 @@ for name,groups in data['parts'].items():
             faces.append((k,k+2,k+1))
             mi.append(j)
     gear[name]=ob=mesh(name,pts,faces)
-    for g in groups:ob.data.materials.append(mat(g['colour'],g['metal'],g['gloss']))
+    for g in groups:
+        finish=mat(g['colour'],g['metal'],g['gloss'])
+        if name in ('Mackerel','Peduncle','Fork') and data['frames'][0].get('hybrid'):
+            finish=finish.copy()
+            base=finish.node_tree.nodes['Principled BSDF'].inputs['Base Color']
+            scales.append((base,tuple(base.default_value)[:3]))
+        ob.data.materials.append(finish)
     for p,idx in zip(ob.data.polygons,mi):
         p.material_index=idx
         p.use_smooth=True
@@ -149,7 +156,7 @@ if data['frames'][0].get('hybrid',False):
     glass=nodes.new('ShaderNodeBsdfTransparent')
     glass.inputs[0].default_value=(.39,.91,.96,1)
     mix=nodes.new('ShaderNodeMixShader')
-    mix.inputs[0].default_value=.38
+    mix.inputs[0].default_value=.52
     link(nodes['Principled BSDF'].outputs[0],mix.inputs[1])
     link(glass.outputs[0],mix.inputs[2])
     link(mix.outputs[0],nodes['Material Output'].inputs['Surface'])
@@ -260,6 +267,8 @@ def show(i):
     floating=f['phase'] in ("Dip","Waiting")
     gear["Float"].hide_render=not floating
     pose('Float',point,axis(y,.13*sin(9*t)))
+    for socket,rgb in scales:
+        socket.default_value=tuple(channel*f['scaleLight'] for channel in rgb)+(1,)
     rf=q(f['body'])
     pose('Mackerel',point,rf)
     a=point-rf@y*data['tail']

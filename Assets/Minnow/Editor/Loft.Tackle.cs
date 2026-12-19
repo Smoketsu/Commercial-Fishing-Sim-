@@ -14,7 +14,7 @@ namespace Minnow.Editor
         {
             Chrome or Brass => (.92f,.79f), Carbon => (.53f,.67f), Eva => (0,.22f),
             Gum or Palm or Oilskin => (0,.42f), Azure => (.35f,.67f),
-            Flank or Pearl or Scale or Ink or Jade => (.47f,.77f), _ => (.06f,.54f)
+            Silver => (.26f,.62f), Flank or Pearl or Scale or Ink or Jade => (.47f,.77f), _ => (.06f,.54f)
         };
         Loft(Action<Loft> build)
         {
@@ -164,7 +164,7 @@ namespace Minnow.Editor
             Pipe(Oilskin,Z*.208f,Z*.255f,.082f,12,.078f);
         }
 
-        const string Flank="99C9CC",Pearl="E4E9DC",Scale="427D94",Ink="123350",Jade="389D9E";
+        const string Silver="DCF5F6",Flank="99C9CC",Pearl="E4E9DC",Scale="427D94",Ink="123350",Jade="389D9E";
         // Nose at zero. Lofts meet at the tail stock, with a narrow overlap for yaw.
         void Mackerel()
         {
@@ -189,7 +189,7 @@ namespace Minnow.Editor
                 for(int j=-16;j<16;j++)
                 {
                     float a=j*PI/16,b=(j+1)*PI/16,h=Cos((a+b)/2);
-                    string colour=h>.81f ? Ink:h>.56f ? Scale:h>.36f ? Jade:h>.18f ? Scale:h>-.29f ? Flank:Pearl;
+                    string colour=h>.81f ? Ink:h>.56f ? Scale:h>.36f ? Jade:h>.30f ? Flank:h>-.29f ? Silver:Pearl;
                     float u=length[k],v=length[k+1];
                     Panel(colour,P(Sin(a),h,0),Skin(u,a),Skin(v,a),Skin(v,b),Skin(u,b));
                     if(k==first) Tri(colour,Z,-Z*u,Skin(u,a),Skin(u,b));
@@ -225,7 +225,7 @@ namespace Minnow.Editor
             for(int j=-16;j<16;j++)
             {
                 float a=j*PI/16,b=(j+1)*PI/16;
-                string c=Cos(a)>.4f ? Scale:Cos(a)>-.29f ? Flank:Pearl;
+                string c=Cos(a)>.4f ? Scale:Cos(a)>-.29f ? Silver:Pearl;
                 Panel(c,P(Sin(a),Cos(a),0),Skin(M.TailJoint,a),Skin(.255f,a,-.001f),
                     Skin(.255f,b,-.001f),Skin(M.TailJoint,b));
             }
