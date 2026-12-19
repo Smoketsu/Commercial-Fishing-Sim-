@@ -7,7 +7,7 @@ namespace Minnow
     // Public observations are estimates in world coordinates, never live school references.
     public struct Echo
     {
-        public V Fix,Drift;
+        public V Fix,Drift,Return;
         public int Number,Seen;
         public byte Progress,Layer,Lower,Strength,Passes,Conflict,Species;
         public float Age(int tick)=>Max(0,tick-Seen)*Motor.Dt;
@@ -91,8 +91,8 @@ namespace Minnow
         {
             void Push(ref ulong current,ref ulong past,int value)
             {past=(past<<4)|(current>>60);current=(current<<4)|(uint)value;}
-            Push(ref Recent,ref Previous,Focus.Live?(Focus.Layer+1)/2:0);
-            Push(ref Deep,ref OldDeep,Focus.Live?(Focus.Lower+1)/2:0);
+            Push(ref Recent,ref Previous,Focus.Live?(Focus.Layer+9)/10:0);
+            Push(ref Deep,ref OldDeep,Focus.Live?(Focus.Lower+9)/10:0);
             Push(ref Bottom,ref OldBottom,(int)Min(15,Round(depth/2)));
         }
     }
@@ -169,17 +169,26 @@ namespace Minnow
                 }
                 if(slot<0)continue;
                 var tr=tracks[slot];
-                if(tr.Id!=k || tick-tr.Echo.Seen>3000 || tr.Echo.Number==0)
+                // The hidden key only retains host attribution. Do not carry an old public
+                // track across an implausible gap, even if the stock ID happens to agree.
+                float age=tr.Echo.Age(tick);
+                bool plausible=age<=60 && Inlet.Range(tr.Echo.Fix,fix)<=11+age*2.5f;
+                if(tr.Id!=k || !plausible || tr.Echo.Number==0)
                 {
                     tr.Id=k;tr.Echo=new Echo{Number=++series};tr.Duration=tr.BaseTick=0;
                 }
                 tr.Hit=true;
                 int need=150-sign*15;
                 ref Echo e=ref tr.Echo;
+                e.Return=fix;
                 e.Progress=(byte)Math.Min(100,++tr.Duration*100/need);
-                if(e.Passes>0 && e.Progress<100)continue;
+                e.Layer=(byte)Max(1,Round(top*10));e.Lower=(byte)Min(Display.Reach,Round(low*10));
+                if(e.Passes>0 && e.Progress<100)
+                {
+                    // Keep the resolved chart fix frozen until reacquisition. The sector still follows the new echo.
+                    continue;
+                }
                 e.Fix=fix;e.Seen=tick;
-                e.Layer=(byte)Max(1,Round(top*2));e.Lower=(byte)Round(low*2);
                 e.Strength=(byte)(seen>=12?3:seen>=5?2:1);
                 if(e.Progress<100)continue;
                 e.Species=(byte)s.Species;
@@ -212,7 +221,7 @@ namespace Minnow
                 if(!t.Hit)
                 {
                     t.Duration=0;t.Echo.Progress=0;
-                    if(t.Echo.Passes==0)t.Echo=default;
+                    if(t.Echo.Passes==0 || t.Echo.Age(tick)>120)t.Echo=default;
                 }
                 else if(replacement<0)replacement=j;
             }
@@ -234,7 +243,7 @@ namespace Minnow
                     if(index<0||index>=4||Display.At(index).Number!=number||number==0)return false;
                     Display.Selected=index;break;
                 case Plot.Mark:
-                    if(e.Progress!=100 || e.Number!=number || e.Conflict!=0)return false;
+                    if(!Soundings.Leg(hull.Origin,e.Fix,0) || e.Progress!=100 || e.Number!=number || e.Conflict!=0)return false;
                     Display.Mark=e.Fix;Display.MarkTick=e.Seen;Display.MarkNumber=number;break;
                 case Plot.Lead:
                     if(number!=e.Number || !e.Predict(Display.Tick,hull.Origin,Fishery.Flat(hull.Velocity).Length(),out var lead,out _))return false;

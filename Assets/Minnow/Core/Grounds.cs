@@ -52,6 +52,16 @@ namespace Minnow
         public Bank(string name,Habitat zone,float x,float z,float width)
         {Name=name;Zone=zone;Point=Soundings.At(x,z);Width=width;}
     }
+    public readonly struct HabitatProfile
+    {
+        public readonly StockKind Species;
+        public readonly float MinDepth,MaxDepth,PreferredDepth,Radius,Speed;
+        public HabitatProfile(StockKind species,float lo,float hi,float preferred,float radius,float speed)
+        {Species=species;MinDepth=lo;MaxDepth=hi;PreferredDepth=preferred;Radius=radius;Speed=speed;}
+        public static HabitatProfile Mackerel(Habitat zone)=>zone==Habitat.Offshore ?
+            new HabitatProfile(StockKind.Mackerel,10,58,28,10,.42f):
+            new HabitatProfile(StockKind.Mackerel,9,50,18,7,.26f);
+    }
     public static class Banks
     {
         // Public habitat, not spawn coordinates. The first bank covers the harbor approach.
@@ -91,19 +101,33 @@ namespace Minnow
         {
             public int Id,Capacity,Home,Feeders;
             internal int peak;
+            internal float feedingLevel;
+            internal float startPhase;
             public StockKind Species=StockKind.Mackerel;
             public float Radius,CoreDepth,Alarm;
             public V Center,Velocity;
             internal float phase,course,cruise;
+            internal HabitatProfile habitat;
             internal uint alive,held;
             public uint Free=>alive&~held;
             public int Available=>Count(Free);
             public int Stock=>Count(alive);
-            public int Feeding=>Alarm>.21f ? 0:Count(Free&Mask(Feeders));
+            public int Feeding
+            {
+                get
+                {
+                    if(Alarm>.31f)return 0;
+                    if(Alarm<.052f && feedingLevel>=peak)return Count(Free&Mask(peak));
+                    int n=0;
+                    for(int i=0;i<Feeders;i++)if((Free&(1u<<i))!=0 && Sample(i,clock).Depth<=2.5f)n++;
+                    return n;
+                }
+            }
+            internal int clock;
             public float Spread=>Radius*(1+.42f*Alarm);
             public void Start(int size,int feeders)
             {
-                Capacity=Math.Clamp(size,1,32);peak=Feeders=Math.Clamp(feeders,0,Capacity);
+                Capacity=Math.Clamp(size,1,32);peak=Feeders=Math.Clamp(feeders,0,Capacity);feedingLevel=peak;startPhase=phase;
                 alive=Mask(Capacity);held=0;
             }
             public FishSample Sample(int i,int tick)
@@ -112,8 +136,11 @@ namespace Minnow
                 float a=i*2.399963f+phase+.15f*t;
                 float r=Spread*Sqrt((i+.5f)/Capacity);
                 V p=Center+Soundings.At(r*Cos(a),r*.83f*Sin(a));
-                float z=i<Feeders ? 1.42f+.74f*Sin(i*2.54f+t*.7f) : CoreDepth+.56f*Sin(i*1.73f+t*.3f);
-                return new FishSample(i,p,Min(Soundings.Depth(p)-.4f,z+Alarm*6+(Alarm>.21f?1:0)));
+                float shallow=1.42f+.74f*Sin(i*2.54f+t*.7f);
+                float deep=CoreDepth+.56f*Sin(i*1.73f+t*.3f);
+                float mix=i>=peak?0:Math.Clamp((feedingLevel-i)*.38f+.62f,0,1);
+                float z=deep+(shallow-deep)*mix;
+                return new FishSample(i,p,Min(Soundings.Depth(p)-.4f,z+Alarm*6.5f));
             }
         }
         static uint Mask(int n)=>n==32 ? uint.MaxValue:(1u<<n)-1;
@@ -136,11 +163,12 @@ namespace Minnow
             {
                 int home=(i-1)%Banks.All.Length;
                 Bank bank=Banks.All[home];
+                var habitat=HabitatProfile.Mackerel(bank.Zone);
                 V p=bank.Point;
                 for(int attempt=0;attempt<64;attempt++)
                 {
                     V q=bank.Point+Soundings.Unit(360*Roll())*(bank.Width*Sqrt(Roll()));
-                    if(!Soundings.Suitable(q,16))continue;
+                    if(!Soundings.Suitable(q,16) || Soundings.Depth(q)<habitat.MinDepth || Soundings.Depth(q)>habitat.MaxDepth)continue;
                     if(i==1 && (q.Z<5 || Abs(q.X)>32 || !Soundings.Leg(Harbor.Berth,q) ||
                         !Soundings.Leg(q,q-V.UnitX*13)))continue;
                     bool apart=true;
@@ -148,8 +176,8 @@ namespace Minnow
                     if(apart){p=q;break;}
                 }
                 bool far=bank.Zone==Habitat.Offshore;
-                var s=Groups[i]=new School{Id=i,Home=home,Center=p,Radius=far?10:7,
-                    course=Roll()*360,phase=Roll()*6.28f,cruise=.26f+Roll()*.36f,
+                var s=Groups[i]=new School{Id=i,Home=home,Center=p,habitat=habitat,Species=habitat.Species,Radius=habitat.Radius,
+                    course=Roll()*360,phase=Roll()*6.28f,cruise=habitat.Speed+Roll()*.36f,
                     CoreDepth=i%4==0?14:8+Roll()*3};
                 int size=far?26+(int)(Roll()*7):14+(int)(Roll()*9);
                 s.Start(size,i==1?size:i%4==0?0:i%3==0?4:size/2);
@@ -173,14 +201,16 @@ namespace Minnow
             float noise=Math.Clamp(Max((Abs(throttle)-.16f)/.84f,(speed-5)/9),0,1);
             for(int i=1;i<Groups.Length;i++)
             {
-                var s=Groups[i];
+                var s=Groups[i];s.clock=Tick;
                 V away=s.Center-Fishery.Flat(boat);
                 float d=away.Length(),threat=noise*Math.Clamp((31-d)/16,0,1);
-                s.Alarm=Max(threat,Max(0,s.Alarm-.0025f));
-                if(Tick%50==1 && s.Id>1 && s.peak>0)
+                s.Alarm=Max(Min(threat,s.Alarm+.018f),Max(0,s.Alarm-.0025f));
+                if(s.Id>1 && s.peak>0)
                 {
-                    float feed=.5f+.5f*Sin(Tick*Motor.Dt*.037f+s.phase);
-                    s.Feeders=(int)Round(s.peak*(.22f+.78f*feed));
+                    float feed=.5f+.5f*Sin(Tick*Motor.Dt*.037f+s.startPhase);
+                    float target=s.peak*(.22f+.78f*feed);
+                    s.feedingLevel+=Math.Clamp(target-s.feedingLevel,-.009f,.009f);
+                    s.Feeders=Math.Min(s.peak,(int)Ceiling(s.feedingLevel+1.64f));
                 }
                 if(Tick%10==1)
                 {
@@ -188,6 +218,14 @@ namespace Minnow
                     var home=b.Point-s.Center;
                     float theta=s.course+46*Sin(.031f*Tick*Motor.Dt+s.phase);
                     V desired=Soundings.Unit(theta)*s.cruise;
+                    // A gentle cross-slope correction keeps a travelling school near its depth band.
+                    if(s.Id!=1)
+                    {
+                        float depth=Soundings.Depth(s.Center);
+                        V slope=Soundings.At(Soundings.Depth(s.Center+V.UnitX*4)-depth,
+                            Soundings.Depth(s.Center+V.UnitZ*4)-depth);
+                        desired+=slope*Math.Clamp((s.habitat.PreferredDepth-depth)*.013f,-.16f,.16f);
+                    }
                     if(home.Length()>b.Width*.78f)desired+=V.Normalize(home)*.93f;
                     if(d>.01f)desired+=away/d*(threat*1.7f);
                     s.Velocity=V.Lerp(s.Velocity,desired,.14f);
@@ -226,6 +264,8 @@ namespace Minnow
                 Alarm=s.Id==0?(byte)255:(byte)(201+Round(50*s.Alarm)),
                 Loss=(byte)(255-255*s.Feeding/s.Capacity)};
         }
+        public long NextRodOperation()=> (1L<<48) + ++rodNumber;
+        long rodNumber;
         public int Slot(int id)=>id<=0?-1:Array.IndexOf(Visible,id);
         public int Patch(V point)
         {
@@ -269,6 +309,8 @@ namespace Minnow
             uint mask;
             if(id<0)
             {
+                for(int i=1;i<Groups.Length;i++)
+                    if(Inlet.Range(point,Groups[i].Center)<=Groups[i].Spread)return -1;
                 if(!Soundings.Suitable(point) || Soundings.Depth(point)>36 ||
                     unchecked((uint)(Seed*137+Tick*43+rail*29+revision*1879))%13!=0)return -1;
                 id=0;mask=uint.MaxValue;

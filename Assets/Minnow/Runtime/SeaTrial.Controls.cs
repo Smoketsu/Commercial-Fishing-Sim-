@@ -39,13 +39,21 @@ namespace Minnow
             }
             if(ScreenState==PortView.Waiting) {saleHeld=0;jump=false;Unlock();waiting=true;return;}
             if(waiting) {waiting=false;if(!AtPier && !menu) Lock();}
-            if(DeskInput()) return;
+            if(DeskInput())
+            {
+                if(reviewing)
+                {
+                    if(k.escapeKey.wasPressedThisFrame)reviewing=false;
+                    else PlotInput(k,mouse);
+                }
+                return;
+            }
             if (k.escapeKey.wasPressedThisFrame || k.f1Key.wasPressedThisFrame)
             {
                 saleHeld=0;
                 menu=!menu;
                 captionEnd=0;
-                if (menu) {wheel=false;EndGrip();CancelPass();Unlock();}
+                if (menu) {chartOpen=false;movingNode=-1;wheel=false;EndGrip();CancelPass();Unlock();}
                 else
                 {
                     PlayerPrefs.SetFloat("minnow.look",sensitivity);
@@ -64,6 +72,7 @@ namespace Minnow
             if (menu) return;
             var self=latest.Get(Me);
             if (self.Id==0) return;
+            if(CheckChart(k,mouse,self))return;
             if(OrderInput(mouse,self)) {CancelPass();saleHeld=0;return;}
             if (mouse!=null)
             {
@@ -119,7 +128,13 @@ namespace Minnow
         {
             var cmd=new Command{Seq=seq,Yaw=yaw,Pitch=pitch};
             var k=Keyboard.current;
-            if (k!=null && !menu && !wheel && ScreenState==PortView.Sailing)
+            if(releaseButtons && !chartOpen)return cmd;
+            if(k!=null && Application.isFocused && !menu && ScreenState==PortView.Sailing && k.nKey.isPressed && HasChart(latest.Get(Me)))
+            {
+                cmd.Panel=1;if(k.qKey.isPressed)cmd.Keys|=Buttons.Brace;
+                jump=false;return cmd;
+            }
+            if (k!=null && Application.isFocused && !menu && !wheel && ScreenState==PortView.Sailing)
             {
                 cmd.Panel=(byte)(k.bKey.isPressed ? 2:k.nKey.isPressed ? 1:0);
                 cmd.X=(k.dKey.isPressed ? 1:0)-(k.aKey.isPressed ? 1:0);
@@ -198,7 +213,7 @@ namespace Minnow
             float width=Screen.width/GUI.matrix.m00, height=Screen.height/GUI.matrix.m11;
             if (local==null)
             {
-                GUILayout.BeginArea(new Rect(34,40,360,508),GUI.skin.box);
+                GUILayout.BeginArea(new Rect(34,40,360,555),GUI.skin.box);
                 GUILayout.Label("<b> TIN MINNOW    /    FULL LOOP    0.9 </b>");
                 GUILayout.Space(8);
                 GUILayout.Label("Callsign    /    Use the same name to rejoin");
@@ -212,7 +227,11 @@ namespace Minnow
                 allowPranks=GUILayout.Toggle(allowPranks,"Allow crew pranks when hosting");
                 if (GUILayout.Button("Host company    /    Start or resume",GUILayout.Height(34))) Connect(true,true);
                 if (GUILayout.Button("Join crew",GUILayout.Height(34))) Connect(false);
-                if (GUILayout.Button("Host practice    /    No saves",GUILayout.Height(30))) HostTrial();
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Practice    /    Moving grounds seed",GUILayout.Height(30))) DynamicTrial();
+                testSeed=GUILayout.TextField(testSeed,11,GUILayout.Width(90));
+                GUILayout.EndHorizontal();
+                if (GUILayout.Button("Practice    /    Original fixed schools",GUILayout.Height(30))) HostTrial();
                 GUI.enabled=true;
                 if (running && GUILayout.Button("Cancel")) net.Shutdown();
                 GUILayout.Label(status);
@@ -225,7 +244,16 @@ namespace Minnow
                 GUI.Box(new Rect(width/2-150,height/2-38,300,32),"Synchronizing crew and day…");
                 return;
             }
-            if(AtPier) {Desk(width,height);return;}
+            if(AtPier)
+            {
+                if(reviewing)
+                {
+                    PaintPlot();
+                    if(GUI.Button(new Rect(width/2-78,height-27,156,25),"Close chart    Esc"))reviewing=false;
+                }
+                else Desk(width,height);
+                return;
+            }
             Sailor self=latest.Get(Me);
             if (self.Id==0) return;
             var h=latest.Hull;
@@ -239,6 +267,12 @@ namespace Minnow
                 width=Screen.width/scale;height=Screen.height/scale;
             }
             DeckHud(self,width,height);
+            if(!menu && chartOpen)
+            {
+                PaintPlot();
+                if(wheel && Event.current.type==EventType.Repaint)OrderHud(width,height);
+                return;
+            }
             if (stats && !menu)
             {
                 var angles=h.Rotation.U().eulerAngles;

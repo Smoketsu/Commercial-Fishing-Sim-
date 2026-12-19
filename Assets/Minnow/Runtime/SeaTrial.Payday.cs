@@ -147,6 +147,7 @@ namespace Minnow
                 if(after==TripStage.Sailing)
                 {
                     sim.StartTrip(company.Book.Last.Seed);
+                    sim.EnableGrounds(company.Book.Last.Seed);
                     for(int slot=0;slot<6;slot++) sim.Duties[slot]=company.WorkFor(sim.Crew[slot].Id);
                 }
                 else

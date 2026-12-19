@@ -10,7 +10,6 @@ namespace Minnow
         public Population Grounds {get;private set;}
         readonly long[] claimsByRail=new long[6];
         readonly int[] sourceId=new int[6];
-        long nextClaim;
         public void EnableGrounds(int seed)
         {
             Mate=new Navigator();
@@ -51,7 +50,7 @@ namespace Minnow
             for(int i=0;i<6;i++) {ref Rod r=ref Rail(i); r=new Rod{Revision=r.Revision+1};}
             Array.Clear(fights,0,fights.Length);
             Fishing.TripSeed=0;
-            Mate=null;Grounds=null;nextClaim=0;
+            Mate=null;Grounds=null;
             Array.Clear(claimsByRail,0,6);
             Array.Clear(sourceId,0,6);
             Fishing.Port=Fishing.Starboard=Fishing.Outer=default;
@@ -217,7 +216,7 @@ namespace Minnow
                             sourceId[n]=Grounds.Patch(r.Point);
                             if(r.Timer==1 && Soundings.Leg(hull.Origin,r.Point,0))
                             {
-                                long op=++nextClaim;
+                                long op=Grounds.NextRodOperation();
                                 sourceId[n]=Grounds.Dip(r.Point,n,r.Revision,op);
                                 if(sourceId[n]>=0)claimsByRail[n]=op;
                             }

@@ -62,20 +62,24 @@ namespace Minnow
             Check(!mate.Display.Focus.Live && mate.Display.Focus.Passes>0,"Lease reset");
             pop=Pool(3);mate=new Navigator();
             for(int i=0;i<90;i++)Ping(f);
-            Check(mate.Display.Focus.Lower<=5 && mate.Display.Focus.Passes==1,"Mixed depth disclosure");
+            var members=new FishSample[32];
+            int n=pop.Query(4,pop.Tick,members,out _);float maxDepth=0;
+            for(int i=0;i<n;i++)if(members[i].Depth<=12)maxDepth=Math.Max(maxDepth,members[i].Depth);
+            Check(mate.Display.Focus.Layer<=25 && mate.Display.Focus.Lower<=120 &&
+                Math.Abs(mate.Display.Focus.Lower*.1f-maxDepth)<.051f && mate.Display.Focus.Passes==1,"Mixed depth disclosure");
         }
         // Test-only moving edge. The real 1.1 solver will supply a retained sample mask.
-        static int Pocket(Population pool,long op,float edge,float speed,float reach=5)
+        static int Pocket(Population pool,long op,float edge,float speed,float reach=5,int id=4)
         {
             var samples=new FishSample[32];
-            int n=pool.Query(4,pool.Tick,samples,out var view);
+            int n=pool.Query(id,pool.Tick,samples,out var view);
             uint bits=0;
             for(int i=0;i<n;i++)
             {
                 var q=samples[i];
                 if(q.Point.X-view.Center.X<=edge+speed*pool.Tick*.02f && q.Depth<=reach)bits|=1u<<q.Index;
             }
-            pool.Reserve(op,4,pool.Tick,bits,12);
+            pool.Reserve(op,id,pool.Tick,bits,12);
             return pool.Close(op,true);
         }
         static void PocketLedger()
@@ -131,6 +135,49 @@ namespace Minnow
             Check(Ask(1,FishAction.Deposit)&&!Ask(1,FishAction.Deposit)&&s.Stock==17&&s.Available==17 &&
                 w.Fishing.Hold.Total==1 && w.Mate.Display.Mark==saved,"Source or duplicate");
             w.Reset();Check(w.Mate==null&&w.Grounds==null,"Rollover");
+        }
+        static void CompoundClaims()
+        {
+            var w=new Watch();w.EnableGrounds(83);
+            var f=NavHull(At(400,400));var keys=new Command[6];
+            var pop=w.Grounds;
+            for(int j=0;j<2;j++)
+            {
+                var s=pop.Groups[1+j];s.Start(j==0?10:22,j==0?10:22);
+                s.Center=At(j==0?387:413,397);s.Velocity=V.Zero;
+            }
+            for(int j=0;j<6;j++)
+            {
+                ulong who=(ulong)j+1;
+                w.Join(who);w.Crew[j].Board(Deck.Casting(j));
+                keys[j].Yaw=w.Crew[j].Yaw=j<3?-90:90;
+                bool Do(FishAction action)=>w.FishRequest(who,action,j,w.Fishing.At(j).Revision,f);
+                Check(Do(FishAction.Take)&&Do(FishAction.Cast),"Six casts");
+            }
+            for(int j=0;j<185;j++)w.Tick(keys,f,f,sea);
+            for(int j=0;j<6;j++)Check(w.Fishing.At(j).Phase==RodPhase.Dip,"Missing bite "+j+" "+w.Fishing.At(j).Phase);
+            w.Leave(1);
+            Check(pop.Groups[1].Available==7 && w.Fishing.A.Owner==0,"Parked claim");
+            Check(Pocket(pop,1000,80,0,5,1)==7 && Pocket(pop,1000,80,0,5,1)==0,"Concurrent set");
+            for(int j=0;j<200;j++)w.Tick(keys,f,f,sea);
+            Check(pop.Groups[1].Available==3 && pop.Groups[2].Available==22 &&
+                pop.Captured==7 && pop.Releases==6,"Six releases");
+        }
+        static void ChartGeometry()
+        {
+            var chart=new Plotter(new byte[48*60*44]);
+            foreach(float zoom in new[]{.18f,1.8f,9})
+            foreach(int width in new[]{1280,1920,3440})
+            foreach(float pref in new[]{.9f,1f,1.24f})
+            {
+                int height=width==1280?720:width==1920?1080:1440;
+                float scale=Plotter.Fit(width,height,pref);
+                Check(Plotter.W*scale<=width && Plotter.H*scale<=height,"HUD overflow");
+                chart.Zoom=zoom;
+                float x=width/2+94*scale,y=height/2-45*scale;
+                V p=chart.World(Plotter.W*.5f+(x-width*.5f)/scale,Plotter.H*.5f-(y-height*.5f)/scale);
+                Check(Inlet.Range(p,chart.World(694,395))<.01f,"Hit test");
+            }
         }
     }
 }

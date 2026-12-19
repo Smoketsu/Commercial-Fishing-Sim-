@@ -90,9 +90,10 @@ namespace Minnow
                 if(b.Planning)
                 {
                     bool replay=b.Stage==TripStage.Replay;
+                    if(GUILayout.Button("View Gull Inlet chart    /    Compare grounds")){reviewing=true;refreshChart=0;}
                     GUILayout.Space(8);
                     GUILayout.Label("Mackerel    $25 fresh    /    $20 after 4 min    /    $12.50 after 8 min    ·    Ice locks the grade");
-                    GUILayout.Label("21 min at sea. Sail north 96 m to the gulls. Return below 2 kn. M ties the lines. Hold H to sell.");
+                    GUILayout.Label("21 min at sea. Check the chart and watch for diving gulls. Return below 2 kn. M ties the lines. Hold H to sell.");
                     GUILayout.Label("Late return pays half for latched boxes. A sinking or wipe loses all catch. Neither earns credit.");
                     GUILayout.Label("N monitors helm, chart or open hatch. B clears intake. Q braces. Open the stern hatch for P pump and T patches. Rescue swimmers within 35 s.");
                     if(replay)

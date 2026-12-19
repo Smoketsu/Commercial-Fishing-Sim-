@@ -37,7 +37,7 @@ namespace Minnow
             Application.runInBackground=true;
             PrepareDial();PrepareGlyphs();
             Time.fixedDeltaTime=Motor.Dt;
-            net.NetworkConfig.ProtocolVersion=16;
+            net.NetworkConfig.ProtocolVersion=17;
             net.NetworkConfig.ConnectionApproval=true;
             net.ConnectionApprovalCallback=Approve;
             net.OnClientDisconnectCallback+=Disconnected;
@@ -48,7 +48,7 @@ namespace Minnow
         }
         void OnDestroy()
         {
-            if(marine) Destroy(marine);
+            ClearChart();if(marine) Destroy(marine);
             if (Active==this) Active=null;
 
             ResetComms();
@@ -66,7 +66,14 @@ namespace Minnow
             if (!res.Approved) res.Reason="Crew full, duplicate profile or trip underway. Rejoin with the original callsign.";
         }
         public Snapshot Latest => latest;
-        public void HostTrial() => Connect(true);
+        public void HostTrial() {dynamicPractice=false;Connect(true);}
+        string testSeed="83";
+        int practiceSeed;
+        void DynamicTrial()
+        {
+            if(!int.TryParse(testSeed,out practiceSeed)){status="Enter an integer seed";return;}
+            dynamicPractice=true;Connect(true);
+        }
         public void HostCompany(string slot)
         {
             slotName=slot;
@@ -87,11 +94,12 @@ namespace Minnow
             local=null; CancelPass(); latest=older=display=default; predicted=default;
             activeGesture=0;pendingPerson=0;eyeHeight=1.63f;
             sim.SetPranks(allowPranks);
-            sim.Reset(); Array.Clear(sim.Crew,0,6); Array.Clear(history,0,128);
+            ClearChart();sim.Reset(); Array.Clear(sim.Crew,0,6); Array.Clear(history,0,128);
             sequence=tick=epoch=0; peak=correction=0; smoothing=V.Zero; exterior=false;
             jump=false; yaw=pitch=0; wasLocal=true;
             transport.SetConnectionData(host ? "127.0.0.1" : address,udp,host ? "0.0.0.0" : null);
             if(company!=null) Moor(false);
+            else if(host && dynamicPractice){Moor(true);sim.EnableGrounds(practiceSeed);}
             else {vessel.ResetAtSea(host);previous=vessel.Pose;}
             running=host ? net.StartHost() : net.StartClient();
             status=running ? "Connecting..." : "Start failed. Check Console.";
@@ -120,7 +128,7 @@ namespace Minnow
         public void Unregister(CrewPeer peer)
         {
             if (net.IsServer) ExitSeat(peer.OwnerClientId);
-            if (peer==local) {ClearPresence();ResetComms();local=null; Unlock();}
+            if (peer==local) {ClearPresence();ClearChart();ResetComms();local=null; Unlock();}
         }
         public void Receive(ulong id,InputPacket packet)
         {
@@ -144,7 +152,10 @@ namespace Minnow
         {
             if (!net.IsHost || company!=null || returnClock.Active) return;
             if(sim.Risk.Enabled!=0) ocean.Set(0,1,0);
-            sim.Leave(PracticeId); sim.Reset(); vessel.ResetAtSea(true); previous=vessel.Pose; epoch++;
+            sim.Leave(PracticeId); sim.Reset();
+            if(dynamicPractice){Moor(true);sim.EnableGrounds(practiceSeed);}
+            else {vessel.ResetAtSea(true);previous=vessel.Pose;}
+            epoch++;
         }
         void FixedUpdate()
         {
@@ -218,6 +229,7 @@ namespace Minnow
                 A=c[0],B=c[1],C=c[2],D=c[3],E=c[4],F=c[5]};
             Accept(snap);
             if (tick%2==0) local.WorldRpc(snap);
+            SharePlot();
         }
 
         void Predict(Command cmd)
@@ -230,6 +242,12 @@ namespace Minnow
         public void Accept(Snapshot snap)
         {
             if (snap.Tick<=latest.Tick) return;
+            if(snap.Epoch!=latest.Epoch || snap.RecoveryClock.Active)
+            {
+                plot=default;reviewing=false;
+                if(chartOpen){chartOpen=false;if(snap.DayClock>=0 && !menu)Lock();}
+            }
+            if(chart!=null && chartEpoch==snap.Epoch && snap.DayClock>=0)chart.Trace(snap.Hull.Origin);
             if(DeckDisplay.Continuous(latest.Tick,snap.Tick,latest.Epoch,snap.Epoch) && snap.DayClock>0 && ((latest.DayClock>6000 && snap.DayClock<=6000) ||
                 (latest.DayClock>1500 && snap.DayClock<=1500))) Chime();
             if(latest.RecoveryClock.Active && !snap.RecoveryClock.Active && snap.DayClock==-1) Chime();
@@ -263,7 +281,7 @@ namespace Minnow
             if (running && !net.IsListening && !net.ShutdownInProgress)
             {
                 harbor.gameObject.SetActive(false);
-                ResetComms();local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);
+                ClearChart();ResetComms();local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);
                 if (status=="Connected" || status=="Connecting...") status="Disconnected";
             }
             if(local!=null && local.IsSpawned) VoiceFrame();
@@ -339,6 +357,7 @@ namespace Minnow
                 self.Pos=display.Hull.World(predictionHull.Local(self.Pos));
             BodyFrame();
             RefreshGauges();
+            ShowTable(self);
             CameraPose(self,display.Hull);
             EyeMotion(self);
             view.Show(display,Me,exterior,self);
