@@ -52,6 +52,7 @@ void Ask(FishAction a)
     if(!host.FishRequest(1,a,0,host.Fishing.A.Revision,hull)) throw new Exception("Rejected "+a);
 }
 bool hybrid=args.Length>1 && args[1]=="hybrid";
+using var overlay=hybrid ? new Overlay(args[0]+".rgba"):null;
 bool feeding=args.Length>1 && args[1]=="feeding";
 int wait=0;
 if(feeding)
@@ -80,6 +81,7 @@ var response=guide;
 int runStart=-1;
 float drag=0;
 var view=new RailPlayback();
+var focus=new FightFraming();
 var frames=new System.Collections.Generic.List<object>();
 int tick=feeding ? -150:0;
 for(int i=feeding ? -72:0;i<480;i++)
@@ -120,8 +122,19 @@ for(int i=feeding ? -72:0;i<480;i++)
     var m=view.Sample(r,0,host.Fishing.Hold.Clock,1/24f,true,r.Winding!=0,keys[0].Pitch);
     drag+=view.Drag*PI/6;
     var eye=hybrid ? Q.CreateFromYawPitchRoll((keys[0].Yaw+90)*PI/180,keys[0].Pitch*PI/180,0):Q.CreateFromAxisAngle(V.UnitX,.245f+.022f*Sin(t*1.85f));
+    var grip=m.Grip;
+    var aim=m.Aim;
+    float field=78;
+    if(hybrid)
+    {
+        var target=Relative(r.Point)+V.UnitY*(r.Depth*.76f);
+        focus.Step(V.Transform(target,Q.Inverse(eye)),r.Phase==RodPhase.Fighting,1/24f);
+        eye*=focus.Rotation;
+        field=focus.VerticalFov(78);
+        FightFraming.Rig(m,field,16f/9,r.Phase==RodPhase.Fighting,out grip,out aim);
+    }
     V FromEye(V p)=>V.Transform(p,eye);
-    V tip=FromEye(m.Grip+V.Transform(m.Tip(),m.Aim));
+    V tip=FromEye(grip+V.Transform(m.Tip(),aim));
     float lift=r.Phase==RodPhase.Alongside ? RodMotion.Ramp(view.Age/.48f):0;
     V point=V.Lerp(Relative(view.Point),FromEye(new V(-.205f+.04f*m.Whip,.19f,1.04f)),lift);
     if(hybrid && (r.Phase==RodPhase.Dip || r.Phase==RodPhase.Waiting))
@@ -133,11 +146,12 @@ for(int i=feeding ? -72:0;i<480;i++)
     if(Abs(body.Sum(x=>x*x)-1)>.001f) throw new Exception("Invalid body pose at "+i);
     var arc=new LineArc(tip,point,view.Slack);
     var spl=view.Splash;
+    overlay?.Write(r,guide.Turn);
     if(i%12==0)Console.WriteLine($"{i} {r.Phase} {r.Tension:F2} slack {r.Slack:F2} depth {r.Depth:F2} pull {r.Pull:F2}  pos {point.X:F1},{point.Z:F1}");
     frames.Add(new System.Collections.Generic.Dictionary<string,object>{
         ["hybrid"]=hybrid,["label"]=guide.Label,["turn"]=guide.Turn,["mark"]=view.OwnerMark,
         ["warning"]=r.Warning,["drag"]=view.Drag,["t"]=t,["phase"]=r.Phase.ToString(),["age"]=view.Age,["eye"]=Rot(eye),
-        ["grip"]=Vec(m.Grip),["aim"]=Rot(m.Aim),["left"]=Vec(m.Left),
+        ["fov"]=field,["grip"]=Vec(grip),["aim"]=Rot(aim),["left"]=Vec(m.Left),
         ["crank"]=Rot(m.Crank),["rotor"]=Rot(hybrid ? m.Rotor*Q.CreateFromAxisAngle(V.UnitZ,drag):m.Rotor),["rear"]=Rot(m.Rear),["fin"]=Rot(m.Fin),["tip"]=Vec(tip),
         ["joints"]=Enumerable.Range(0,RodMotion.Sections).Select(j=>Rot(m.Joint(j))).ToArray(),
         ["arc"]=Enumerable.Range(0,LineArc.Steps+1).Select(j=>Vec(arc.At(j))).ToArray(),

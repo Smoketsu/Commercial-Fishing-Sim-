@@ -5,7 +5,7 @@ Use the complete `feature/0.9.2-fishing` branch. Base main was `7ad96af66b6cd133
 ## Build
 
 1. Preserve local Unity edits and back up Payday. Use [the existing setup](../../README.md#first-launch-on-windows) in a separate Unity 6000.0 LTS HDRP project. Copy the branch's Assets/Minnow including metadata and run **Minnow → 1 Generate and open Sea Trial**. No new packages, bindings or Inspector assignments.
-2. Run Edit Mode (78 scenarios) and Play Mode. Build once via **Minnow → 2** and distribute that exact Windows build. Keep protocol 15 and CFY4. An older client could connect but would show the old cues.
+2. Run Edit Mode (81 scenarios) and Play Mode. Build once via **Minnow → 2** and distribute that exact Windows build. Keep protocol 15 and CFY4. An older client could connect but would show the old cues.
 3. **Start with Host practice and a fresh player.** Give only the goal of getting one fish into the ice chest. Record time to first dip, strike, rail and deposit. Check the five-minute goal. Ask what the arrow meant, what made them ease, why a fish escaped, whether their view felt comfortable and whether they want another cast.
 
 ## Controls for the second attempt
@@ -13,6 +13,14 @@ Use the complete `feature/0.9.2-fishing` branch. Base main was `7ad96af66b6cd133
 **R** takes the rod. Aim at a school and click **LMB** to cast. Release, wait for the full dip and click **LMB** to strike. Hold **LMB** to wind. Follow the arrow sideways. Lower toward the water and lift back to level with a small mouse sweep. Wind on the way down to keep the gain. During a run or overload hold **RMB** to ease, then return to **LMB** for slack. At the rail release and click **LMB** again to swing aboard. The existing deck pickup, ice chest and packing sequence follows.
 
 **B** still changes bait before casting. **G** parks a live rod, **X** cuts the line. **R** requests or accepts a pass, **Q** vetoes. F1 leaves the host simulation running. F3 shows hook ID, revision, depth, slack, pull, load, payout and pitch.
+
+## Revised meter and camera
+
+The tapered dial reads from blue at the bottom through green and yellow to the upper red end. Follow the white indicator. The brighter, larger triangle gives the direction to turn. If both arrows are outlines, hold your heading. The action below the dial tells you when to raise, lower, ease or recover slack.
+
+**F1 → Fishing focus and gentle zoom** is on by default. It follows only your fighting fish. At the default 78° vertical FOV, the lens eases to 68°. Zoom stops at 55°. The view favors the water over the hook with a limited sideways correction. Look away to release focus or switch it off to keep the normal camera. Command yaw, pitch, host pressure and pump credit remain independent.
+
+Compare on and off while standing and crouching. Pump toward the horizon, then back toward the water. Check the upper guide, the left hand, the white indicator against the yellow band and arrow contrast against foam. Look away during a run. Verify a clean return after a pass, cut, overboard, F1, reset, disconnect and lift. Check the animation near the rail where the viewing angle changes fastest. Confirm the camera feels comfortable through a whole tub.
 
 ## Live checks still needed
 
@@ -22,6 +30,6 @@ Use the complete `feature/0.9.2-fishing` branch. Base main was `7ad96af66b6cd133
 
 ## Shared edits to reconcile
 
-- `SeaTrial.Controls.cs` skips the work strip and generic prompt when the fishing HUD owns the action. `SeaTrial.cs` destroys the generated bite clip on teardown. Neither changes camera motion, input capture or network handling.
-- `Tests/Scenarios.cs` registers five new cases. `Tests/CommsScenarios.cs`, `Tests/FightScenarios.cs` and `Tools/Checks/FightBench.cs` pass separate state to each direct solver call. `Tools/Checks/Program.cs` registers both benchmarks. Keep sibling registrations. `AnglingBench.cs` waits for observed deck contact within a deadline.
+- `SeaTrial.Controls.cs` adds the F1 option and calls FrameFishing at the end of the normal first-person CameraPose. Keep 0.9.3's EyeMotion after CameraPose. Hide the crosshair and generic prompts during the owner HUD. `SeaTrial.cs` prepares and releases dial textures, destroys the bite clip and clears focus on recovery or disconnect. No changes to input capture or network handling.
+- `Tests/Scenarios.cs` registers eight new cases. `Tests/CommsScenarios.cs`, `Tests/FightScenarios.cs` and `Tools/Checks/FightBench.cs` pass separate state to each direct solver call. `Tools/Checks/Program.cs` registers both benchmarks. Keep sibling registrations. `AnglingBench.cs` waits for observed deck contact within a deadline.
 - The state lives in Watch per rail. Use a distinct `FightState` per hook in custom direct tests. Keep the same state through transfers. No changes to CrewPeer, the wire layout, saves, movement, ocean, hull, stowage, pricing, quota or XP rules.

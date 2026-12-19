@@ -125,6 +125,19 @@ link=water.node_tree.links.new
 link(nodes.new('ShaderNodeTexCoord').outputs['Object'],tex.inputs['Vector'])
 link(tex.outputs['Fac'],bump.inputs['Height'])
 link(bump.outputs[0],nodes['Principled BSDF'].inputs['Normal'])
+if data['frames'][0].get('hybrid',False):
+    # Review ocean only. A tinted surface over a deep backing lets the real
+    # swimmer mesh show through on approach. Unity retains its HDRP material.
+    extra.location.z=-5.5
+    extra.data.materials[0]=mat('093340',.05,.25)
+    glass=nodes.new('ShaderNodeBsdfTransparent')
+    glass.inputs[0].default_value=(.39,.91,.96,1)
+    mix=nodes.new('ShaderNodeMixShader')
+    mix.inputs[0].default_value=.38
+    link(nodes['Principled BSDF'].outputs[0],mix.inputs[1])
+    link(glass.outputs[0],mix.inputs[2])
+    link(mix.outputs[0],nodes['Material Output'].inputs['Surface'])
+    sea.visible_shadow=False
 for layer in range(2):
     pts,faces=[],[]
     for j in range(530):
@@ -206,7 +219,7 @@ def show(i):
     sc.world=sub if below else w
     sc.view_settings.exposure=-.28 if below else -1.24
     sun.data.color=(.44,.85,1) if below else (1,1,1)
-    sea.visible_shadow=not below
+    sea.visible_shadow=not below and not hybrid
     cam.location=Vector((0,0,0))
     cam.rotation_quaternion=eye@axis(x,pi/2)
     cam.data.angle=math.radians(98)
@@ -249,7 +262,7 @@ def show(i):
         cam.rotation_quaternion=(-Vector(offset)).to_track_quat('-Z','Y')
         cam.data.angle=math.radians(angle)
     if hybrid:
-        cam.data.angle=math.radians(103)
+        cam.data.angle=2*math.atan(math.tan(math.radians(f["fov"])/2)*16/9)
         cord.bevel_depth=.005
     elif below:
         centre=point-q(f['body'])@y*.18

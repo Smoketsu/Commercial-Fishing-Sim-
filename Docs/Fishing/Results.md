@@ -49,10 +49,16 @@ This deliberately assumes every fight-time change passes through to crew-wide th
 
 ## Verification
 
-- .NET SDK 8.0.408 passed 73 original scenarios before changes and 78 afterward, including five new fishing cases. Existing recovery, six-rail, 144 feeding transfers, 660 managed fights, payroll and company benchmarks passed.
+- .NET SDK 8.0.408 passed 73 original scenarios before changes and 81 after the HUD revision, including eight new fishing and presentation cases. Existing recovery, six-rail, 144 feeding transfers, 660 managed fights, payroll and company benchmarks passed.
 - With 50 ms per leg and 2% independent loss, all 20 contested handoffs at each of two and six crew converged on one deposit despite duplicate requests. Slowest prepared landing was 17.24 s at either size. The old fixed 990 ms check once saw Swing tick 39 on the guest while the host had reached Loose. The bench now waits up to 1.4 s for all replicas, preserving the state and identity assertions.
 - Ten more waves at each size drove simultaneous hooks through three-command InputWindow packets and delayed 25 Hz observations. Lost 189/8,916 messages with two and 549/27,090 with six. All 80 reached the rail. Latest observations were 6.34 s and 6.22 s. This model starts after direct strikes and sends the relevant observed rod per client. It measures control timing only.
 - Raw .NET layout from CrewPeer field declarations measured 56 bytes per rod, 1,208 per snapshot and 72 per input packet. Actual NGO overhead remains unmeasured. A .NET Standard 2.1 compile covered Core, scenarios, FishView, ShipView and SeaTrial.Fishing using 2021.3.33 engine references and stand-ins for missing application, Input System, network and ocean dependencies. Unity 6 compilation, generated scene, Edit/Play Mode, HDRP, Windows, human comfort and live networking remain open.
+
+## Meter and focus revision
+
+The preview and Unity share FightDial shape functions and FightFraming corrections. The new tests cover all eight colors, arrow states, focus at 30/60/144 Hz, turn-away, release, and 17,280 projected rig poses across FOV, aspect, pull, lift and load. They check shaft joints, final eye, grip and crank knob, without modeling occlusion by the hands, deck, waves or HUD.
+
+In the same 124 fighting frames the old preview camera projected the mouth below frame 16 times. The revised camera kept it at 50–70% of frame height and the tip at 28–53%. For comparison, the old dry-run aiming angles with Unity's default 78° vertical FOV put the mouth at 47–99%. The earlier Blender clip used a 103° horizontal lens. The revised clip uses a 16:9 projection of the simulated vertical FOV. These are projection checks. They do not establish that the fish is visible through the ocean. The fight timeline, payout, tension, slack, lateral pull, depth, winding and surge samples matched the first export.
 
 ## Reproduce
 
@@ -64,10 +70,10 @@ dotnet run -c Release --project Tools/Checks -- --pulse
 dotnet run -c Release --project Tools/Checks -- --link
 ```
 
-For the 8.71 s preview use Blender 4.3, Python 3, Open Sans and FFmpeg with libass. The portable Watch drives the actual gear poses, line and fish at 24 samples/s. The review overlay and synthesized audio approximate Unity. The clip ends alongside during the visual lift. The harness then verifies a single swing and deposit off camera.
+For the 8.71 s preview use Blender 4.3, Python 3, Open Sans and FFmpeg with libass. The portable Watch drives the actual gear poses, line and fish at 24 samples/s. The review captions, translucent sea and synthesized audio approximate Unity. Keep the generated 413 MiB raw RGBA sidecar adjacent to the JSON until encoding. The clip ends alongside during the visual lift. The harness then verifies a single swing and deposit off camera.
 
 ```sh
 dotnet run -c Release --project Tools/Tackle -- ../fight.json hybrid
-blender -b -P Tools/Tackle/Preview.py -- ../fight.json ../pump- 960 7
-python3 Tools/Tackle/Hybrid.py ../fight.json ../pump- ../Minnow-0.9.2-Fishing.mp4
+blender -b -P Tools/Tackle/Preview.py -- ../fight.json ../pump- 864 5
+python3 Tools/Tackle/Hybrid.py ../fight.json ../pump- ../Minnow-0.9.2-Fishing-Focus.mp4
 ```
