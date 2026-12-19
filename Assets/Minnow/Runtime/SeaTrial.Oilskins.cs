@@ -10,6 +10,9 @@ namespace Minnow
         MeshRenderer armRenderer;
         Material[] armPaint;
         bool rigBuilt;
+        readonly Mesh[] suits=new Mesh[6];
+        readonly MeshRenderer[] suitRenderers=new MeshRenderer[6];
+        readonly bool[] suitBuilt=new bool[6];
 
         void PrepareArms(Material basePaint)
         {
@@ -32,11 +35,30 @@ namespace Minnow
                 paint.SetFloat("_Smoothness",i<3 ? .4f:.61f);
             }
             armRenderer.sharedMaterials=armPaint;
+            for(int i=0;i<suits.Length;i++)
+            {
+                var go=new GameObject("Water recovery sleeves");
+                go.transform.SetParent(transform,false);
+                var mesh=suits[i]=new Mesh{name="Wet crew "+i};
+                mesh.MarkDynamic();
+                go.AddComponent<MeshFilter>().sharedMesh=mesh;
+                var renderer=suitRenderers[i]=go.AddComponent<MeshRenderer>();
+                renderer.enabled=false;
+                var paints=(Material[])armPaint.Clone();
+                paints[0]=view.sailors[i].Find("Parka").GetComponent<Renderer>().sharedMaterial;
+                renderer.sharedMaterials=paints;
+            }
         }
 
         void DisposeArms()
         {
+            for(int i=0;i<suits.Length;i++)
+            {
+                if(suits[i]) Destroy(suits[i]);
+                if(suitRenderers[i]) Destroy(suitRenderers[i].gameObject);
+            }
             if(localArms) Destroy(localArms);
+            if(armRenderer) Destroy(armRenderer.gameObject);
             if(armPaint!=null) foreach(var paint in armPaint) if(paint) Destroy(paint);
         }
 
@@ -58,18 +80,33 @@ namespace Minnow
             armRenderer.transform.SetPositionAndRotation(eye,rotation);
             SeaMotion.Pair(oilskins,s.Mode,b.phase,b.weight,b.air,
                 SeaMotion.Compression(Time.time-b.landing,b.impact)*26,b.swim,b.effort,
-                b.surface-eye.y,frame.Local(eye.N()),s.Progress);
+                b.surface-eye.y,frame.Local(eye.N()),SeaMotion.PullPhase(s.Progress));
+            UploadSleeves(localArms,ref rigBuilt);
+        }
+
+        // All visible pairs can share one CPU rig. Mesh.SetVertices copies the
+        // result before the next actor overwrites the scratch vertices.
+        void CrewSleeves(int i,bool active)
+        {
+            var renderer=suitRenderers[i];
+            if(!renderer || renderer.enabled==active) return;
+            renderer.enabled=active;
+            for(int k=i*2;k<i*2+2;k++) sleeves[k].gameObject.SetActive(!active);
+        }
+
+        void UploadSleeves(Mesh target,ref bool built)
+        {
             for(int j=0;j<oilskins.Used;j++) sleeveVertices[j]=oilskins.Points[j].U();
-            localArms.SetVertices(sleeveVertices,0,oilskins.Used);
-            if(!rigBuilt)
+            target.SetVertices(sleeveVertices,0,oilskins.Used);
+            if(!built)
             {
-                localArms.subMeshCount=armPaint.Length;
+                target.subMeshCount=armPaint.Length;
                 for(int j=0;j<armPaint.Length;j++)
-                    localArms.SetTriangles(oilskins.Triangles[j],0,oilskins.Count[j],j,false);
-                rigBuilt=true;
+                    target.SetTriangles(oilskins.Triangles[j],0,oilskins.Count[j],j,false);
+                built=true;
             }
-            localArms.RecalculateNormals();
-            localArms.RecalculateBounds();
+            target.RecalculateNormals();
+            target.RecalculateBounds();
         }
     }
 }

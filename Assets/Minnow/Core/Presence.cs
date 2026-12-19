@@ -14,7 +14,7 @@ namespace Minnow
         int stamp,epoch;
         float distance,stroke,surface;
         public ulong Id=>last.Id;
-        public float Progress=>last.Progress;
+        public float Progress=>SeaMotion.PullPhase(last.Progress);
         public float Phase {get;private set;}
         public float SwimPhase {get;private set;}
         public float Impact {get;private set;}
@@ -77,7 +77,7 @@ namespace Minnow
             if(s.Mode==Mode.Climbing && (wasWet || prev.Mode==Mode.Climbing))
             {
                 float from=wasWet ? 0:prev.Progress;
-                if(SeaMotion.ContactCount(s.Progress)>SeaMotion.ContactCount(from)) cue|=Contact.Rung;
+                if(SeaMotion.ContactCount(Progress)>SeaMotion.ContactCount(SeaMotion.PullPhase(from))) cue|=Contact.Rung;
             }
             if((wasWet || prev.Mode==Mode.Climbing) && s.Mode==Mode.Deck &&
                 V.DistanceSquared(s.Pos,Deck.Landing)<1)
