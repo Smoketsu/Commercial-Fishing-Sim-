@@ -18,7 +18,11 @@ namespace Minnow
         };
         public static float Angle(float load)=>Low-Sweep*Math.Clamp(load,0,1);
         public static float PointerScale(float load)=>.74f+.26f*Math.Clamp(load,0,1);
-        public const float Bottom=232;
+        // Scale the needle and its pivot with the arc. Keep the lower edge
+        // above the cranking glove on narrow screens and outboard on wide ones.
+        public const float Scale=1.36f;
+        public static float Left(float width,float height)=>width-Min(width*.105f,height*.215f)-Size*Scale*.5f;
+        public static float Top(float width,float height)=>height*(.45f+.13f*RodMotion.Ramp((width/height-1.74f)/.30f))-Size*Scale*.5f;
         public static float Inner(float u)=>91-19*u;
         public const float Outer=110;
         public static uint Meter(float x,float y)

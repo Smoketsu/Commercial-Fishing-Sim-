@@ -11,7 +11,7 @@ namespace Minnow
     {
         const float Rad=PI/180;
         float yaw,pitch,zoom;
-        public float VerticalFov(float setting)=>setting-zoom*Min(10,Max(0,setting-55));
+        public float VerticalFov(float setting)=>setting-zoom*Min(16,Max(0,setting-55));
         public Q Rotation=>Q.CreateFromYawPitchRoll(yaw*Rad,pitch*Rad,0);
 
         // The surface disturbance is visible through a dive. Aim partway down
@@ -30,9 +30,9 @@ namespace Minnow
                 float delta=(desired-current)*(1-Exp(-7*dt));
                 return current+Math.Clamp(delta,-speed*dt,speed*dt);
             }
-            yaw=Approach(yaw,weight*Math.Clamp(horizontal*.45f,-8,8),32);
-            pitch=Approach(pitch,weight*Math.Clamp((vertical-3)*.83f,-12,32),56);
-            zoom+=(weight-zoom)*(1-Exp(-5*dt));
+            yaw=Approach(yaw,weight*Math.Clamp(horizontal*.45f+5,-8,8),32);
+            pitch=Approach(pitch,weight*Math.Clamp((vertical-1)*.83f,-12,36),56);
+            zoom+=(weight-zoom)*(1-Exp(-3.1f*dt));
         }
 
         // Compose the local grip and shaft independently of the lens. Protect

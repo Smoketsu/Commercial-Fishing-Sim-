@@ -64,8 +64,9 @@ for i,f in enumerate(frames):
         state='HIGH' if hot else 'SLACK' if loose else 'RUN SOON' if f['warning'] else 'RUN' if f['Surge'] else ''
         if state:
             w=76 if f['warning'] else 54
-            rect(476-w//2,414,w,19)
-            label(476-w//2,414,state,14,accent)
+            x,y=map(round,f['badge'])
+            rect(x-w//2,y,w,19)
+            label(x-w//2,y,state,14,accent)
         drag=f['drag']>.12 or f['warning']
         if i*2000>=next_sound and (f['Winding'] or drag or hot or f['Slack']>.25):
             slack=f['Slack']>.25

@@ -35,6 +35,51 @@ foreach(var part in kit.Parts)
 }
 Console.WriteLine($"{total} triangles across {kit.Parts.Count} shared parts");
 
+// Project the baked glove vertices, including the moving crank hand. Reserve
+// the whole dial square and report the closest gap in 850-high HUD units.
+if(args.Length>0 && args[0]=="--clearance")
+{
+    var hands=new[]{"Right","Left"}.Select(name=>kit.Parts[name].Faces.Values
+        .SelectMany(points=>points).Distinct().ToArray()).ToArray();
+    int count=0,overlaps=0;
+    foreach(float aspect in new[]{4f/3,16f/10,16f/9,1.85f,1.90f,2f,21f/9})
+    foreach(float fov in new[]{55f,62,68,78,105})
+    {
+        const float h=850;
+        float w=h*aspect,x=FightDial.Left(w,h),y=FightDial.Top(w,h);
+        float zoom=h*.5f/Tan(fov*PI/360),gap=float.MaxValue;
+        foreach(float side in new[]{-1f,0,1})
+        foreach(float height in new[]{0f,1})
+        foreach(float load in new[]{.03f,.54f,.98f,1.19f})
+        for(int j=0;j<60;j++)
+        {
+            float time=j*.02f;
+            var pose=new RodMotion(RodPhase.Fighting,time,time,load,1.4f*time,load>.5f,side,0,height);
+            FightFraming.Rig(pose,fov,aspect,true,out var grip,out var aim);
+            for(int hand=0;hand<2;hand++)
+            {
+                V centre=hand==0 ? grip:grip+V.Transform(pose.Left,aim);
+                float right=0,top=h;
+                foreach(var vertex in hands[hand])
+                {
+                    var pt=centre+V.Transform(vertex,aim);
+                    right=Max(right,w*.5f+pt.X*zoom/pt.Z);
+                    top=Min(top,h*.5f-pt.Y*zoom/pt.Z);
+                }
+                // Include the needle protrusion and outline at both limits.
+                float distance=Max(x-right,top-y-FightDial.Scale*FightDial.Size)-10;
+                gap=Min(gap,distance);
+                if(distance<0) overlaps++;
+            }
+            count++;
+        }
+        Console.WriteLine($"Aspect {aspect:F3} FOV {fov} minimum gap {gap:F1}");
+    }
+    Console.WriteLine($"{count} poses, {overlaps} possible glove overlaps");
+    if(overlaps!=0) throw new Exception("Dial clearance");
+    return;
+}
+
 // Record a real Watch fight. Only the inputs, flat water and review camera are staged.
 // Port rail in world space transformed to first-person +Z forward at the camera.
 float[] Vec(V p)=>new[]{p.X,p.Y,p.Z};
@@ -149,13 +194,15 @@ for(int i=feeding ? -72:0;i<480;i++)
     overlay?.Write(r,guide.Turn);
     if(i%12==0)Console.WriteLine($"{i} {r.Phase} {r.Tension:F2} slack {r.Slack:F2} depth {r.Depth:F2} pull {r.Pull:F2}  pos {point.X:F1},{point.Z:F1}");
     frames.Add(new System.Collections.Generic.Dictionary<string,object>{
+        ["badge"]=new[]{(FightDial.Left(850*16f/9,850)+69*FightDial.Scale)*540/850,
+                        (FightDial.Top(850*16f/9,850)+39*FightDial.Scale)*540/850},
         ["hybrid"]=hybrid,["label"]=guide.Label,["turn"]=guide.Turn,["mark"]=view.OwnerMark,
         ["warning"]=r.Warning,["drag"]=view.Drag,["t"]=t,["phase"]=r.Phase.ToString(),["age"]=view.Age,["eye"]=Rot(eye),
         ["fov"]=field,["grip"]=Vec(grip),["aim"]=Rot(aim),["left"]=Vec(m.Left),
         ["crank"]=Rot(m.Crank),["rotor"]=Rot(hybrid ? m.Rotor*Q.CreateFromAxisAngle(V.UnitZ,drag):m.Rotor),["rear"]=Rot(m.Rear),["fin"]=Rot(m.Fin),["tip"]=Vec(tip),
         ["joints"]=Enumerable.Range(0,RodMotion.Sections).Select(j=>Rot(m.Joint(j))).ToArray(),
         ["arc"]=Enumerable.Range(0,LineArc.Steps+1).Select(j=>Vec(arc.At(j))).ToArray(),
-        ["body"]=body,["mouth"]=Vec(point),["impact"]=Vec(Relative(spl.Centre)),
+        ["scaleLight"]=view.ScaleLight,["body"]=body,["mouth"]=Vec(point),["impact"]=Vec(Relative(spl.Centre)),
         ["foam"]=Vec(spl.Foam),["wash"]=Vec(spl.Wash),["spray"]=Vec(spl.Spray),["Wake"]=view.Wake,
         ["Slack"]=r.Slack,["Depth"]=r.Depth,["Pull"]=r.Pull,["Tension"]=r.Tension,
         ["Surge"]=r.Surge,["Winding"]=r.Winding,["Payout"]=r.Payout,["lift"]=lift

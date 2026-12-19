@@ -187,16 +187,17 @@ namespace Minnow
         }
         void DrawDial(float width,float height,float load,Rod rod)
         {
-            float x=width*.5f, y=height-FightDial.Bottom;
+            float x=width*.5f, left=FightDial.Left(width,height), top=FightDial.Top(width,height);
+            const float scale=FightDial.Scale, sizePx=FightDial.Size*scale;
             GUI.color=Color.white;
-            GUI.DrawTexture(new Rect(x-76,y,FightDial.Size,FightDial.Size),dialFace);
-            var pivot=new Vector2(x-76+FightDial.Pivot,y+FightDial.Pivot);
-            float radius=(FightDial.Outer+FightDial.Inner(load))*.5f;
-            float length=FightDial.PointerScale(load);
+            GUI.DrawTexture(new Rect(left,top,sizePx,sizePx),dialFace);
+            var pivot=new Vector2(left+FightDial.Pivot*scale,top+FightDial.Pivot*scale);
+            float radius=(FightDial.Outer+FightDial.Inner(load))*.5f*scale;
+            float length=FightDial.PointerScale(load)*scale;
             var previous=GUI.matrix;
             GUIUtility.RotateAroundPivot(FightDial.Angle(load),pivot);
-            GUI.DrawTexture(new Rect(pivot.x+radius-33*length,pivot.y-14,
-                FightDial.NeedleWidth*length,FightDial.NeedleHeight),dialNeedle);
+            GUI.DrawTexture(new Rect(pivot.x+radius-33*length,pivot.y-14*scale,
+                FightDial.NeedleWidth*length,FightDial.NeedleHeight*scale),dialNeedle);
             GUI.matrix=previous;
             for(int sign=-1;sign<=1;sign+=2)
             {
@@ -213,9 +214,10 @@ namespace Minnow
             {
                 string status=load>=.72f ? "HIGH":loose ? "SLACK":rod.Warning ? "RUN SOON":"RUN";
                 float w=rod.Warning ? 120:84;
-                TickMark(x-6-w/2,y+34,w,29,Ink);
+                float badge=left+69*scale, middle=top+39*scale;
+                TickMark(badge-w/2,middle,w,29,Ink);
                 GUI.color=load>=.72f ? Coral:loose || rod.Warning ? Amber:Mint;
-                GUI.Label(new Rect(x-6-w,y+19,w,30),status,fightText);
+                GUI.Label(new Rect(badge-w,middle-15,w,30),status,fightText);
             }
         }
 

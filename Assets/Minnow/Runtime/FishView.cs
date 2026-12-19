@@ -13,6 +13,26 @@ namespace Minnow
             public LineRenderer trace,leader;
             [System.NonSerialized] public RailPlayback playback;
             [System.NonSerialized] public float dragAngle;
+            [System.NonSerialized] Renderer[] scales;
+            [System.NonSerialized] MaterialPropertyBlock tint;
+            [System.NonSerialized] bool brightened;
+            static readonly int BaseColour=Shader.PropertyToID("_BaseColor");
+
+            public void LightScales(float amount)
+            {
+                if(amount<=1 && !brightened) return;
+                if(scales==null)
+                {
+                    scales=new[]{fish.GetComponent<Renderer>(),rear.GetComponent<Renderer>(),fork.GetComponent<Renderer>()};
+                    tint=new MaterialPropertyBlock();
+                }
+                brightened=amount>1;
+                // Only these three tackle meshes use this block. Never change
+                // the shared material used by the rig, other fish or deck gear.
+                tint.SetVector(BaseColour,new Vector4(amount,amount,amount,1));
+                foreach(var part in scales)
+                    if(part) part.SetPropertyBlock(brightened ? tint:null);
+            }
             public Transform[] blank=new Transform[RodMotion.Sections];
         }
         public Rig[] rods=new Rig[6];
@@ -78,6 +98,7 @@ namespace Minnow
             bool local=r.Owner!=0 && r.Owner==me;
             float pitch=local ? self.Pitch:world.Get(r.Owner).Pitch;
             var pose=rig.playback.Sample(r,i,clock,Time.deltaTime,local,winding,pitch);
+            rig.LightScales(local ? rig.playback.ScaleLight:1);
             float age=rig.playback.Age;
             var hull=view.hull;
             var grip=rig.grip;
