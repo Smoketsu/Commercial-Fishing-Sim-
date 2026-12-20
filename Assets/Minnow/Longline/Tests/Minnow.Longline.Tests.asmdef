@@ -1,0 +1,1 @@
+{"name":"Minnow.Longline.Tests","references":["Minnow.Longline","Minnow.Longline.Play","Minnow.Core"],"includePlatforms":["Editor"],"optionalUnityReferences":["TestAssemblies"]}

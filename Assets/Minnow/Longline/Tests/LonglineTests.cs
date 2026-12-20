@@ -1,0 +1,58 @@
+using NUnit.Framework;
+using UnityEngine;
+using V=System.Numerics.Vector3;
+namespace Minnow.Longline.Tests
+{
+    public sealed class LonglineTests
+    {
+        static bool Send(Set s,Act a,int i=0)
+        {
+            var c=s.Crew[1];return s.Send(1,s.Epoch,s.Revision,c.Lease,c.Seq+1,a,i);
+        }
+        [TestCase(Drill.Empty,Stage.Rack)]
+        [TestCase(Drill.Soaked,Stage.Soak)]
+        [TestCase(Drill.Seven,Stage.Haul)]
+        [TestCase(Drill.OpenWater,Stage.Rack)]
+        [TestCase(Drill.Harbor,Stage.Rack)]
+        public void SpawnAndRejoin(Drill drill,Stage stage)
+        {
+            var t=new Trial(2,drill);Assert.AreEqual(stage,t.Gear.Stage);
+            var v=new Packet.View();byte[] bytes=Packet.Write(t,1);
+            Assert.Less(bytes.Length,1150);Assert.IsTrue(v.Read(bytes));Assert.IsFalse(v.Read(bytes));
+            foreach(var h in v.State.Hooks)if(h.Place==Place.Sea)Assert.AreEqual(Species.None,h.Kind);
+        }
+        [Test] public void BroadsideRequiresHelm()
+        {
+            var t=new Trial(3,Drill.Seven);var s=t.Gear;
+            Assert.IsTrue(Send(s,Act.Run));t.Step();Assert.IsTrue(s.Snagged);
+            Assert.IsTrue(Send(s,Act.Ease));for(int n=0;n<80;n++)t.Step();
+            Assert.IsTrue(Send(s,Act.Brake));Assert.IsFalse(Send(s,Act.Test));
+        }
+        [Test] public void PowerLossIsLatched()
+        {
+            var t=new Trial(1,Drill.Soaked);var s=t.Gear;
+            Assert.IsTrue(Send(s,Act.PickB));Assert.IsTrue(Send(s,Act.Thread));
+            Assert.IsTrue(Send(s,Act.Run));float before=s.Left;
+            s.Step(t.Frame,t.Sea,0);t.Step();
+            Assert.AreEqual(Drive.Brake,s.Drive);Assert.AreEqual(before,s.Left);
+        }
+        [Test] public void BaitReservationReturnsOnce()
+        {
+            var s=new Set(1,1607);s.Join(1);Assert.IsTrue(Send(s,Act.Take));
+            Assert.IsTrue(Send(s,Act.Lift));s.Leave(1);s.Leave(1);Assert.AreEqual(12,s.Loose);
+        }
+        [Test] public void StarboardWalkAndAccessStayOpen()
+        {
+            for(float z=.4f;z<12;z+=.1f)Assert.IsTrue(Trial.Clear(new V(2.58f,0,z)));
+            var stance=new V(1.71f,0,.62f);
+            Assert.IsTrue(Trial.Clear(stance)&&Set.InReach(stance,Set.Ring));Assert.IsTrue(Trial.Clear(new V(1.57f,0,4.9f)));
+        }
+        [Test] public void FittingsAndRecordingsExist()
+        {
+            var kit=UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Minnow/Longline/Kit.csv");
+            Assert.IsNotNull(kit);StringAssert.Contains("Wheel,rod",kit.text);
+            foreach(string name in new[]{"Water","Winch","Block","Shift","Rigging","Latch","Spray","Exhaust","Slap1","Fish0"})
+                Assert.IsNotNull(Resources.Load<AudioClip>("DeckAudio/"+name),name);
+        }
+    }
+}

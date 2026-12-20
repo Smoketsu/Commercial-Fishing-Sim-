@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1220 830">
+<defs>
+ <pattern id="grid" width="96" height="96" patternUnits="userSpaceOnUse"><path d="M96 0H0V96" fill="none" stroke="#244a5a" opacity=".14"/></pattern>
+ <marker id="arrow" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto"><path d="M0 0L6 3 0 6Z" fill="#007c78"/></marker>
+</defs>
+<rect width="1220" height="830" fill="#f7f4ea"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#123345">
+<text x="50" y="48" font-size="28" font-weight="bold">Blue Heron B2   /   Longline fit at S1</text>
+<text x="50" y="81" font-size="17">Proposed removable port guide    •    working deck, aft 11 m    •    1 m grid    •    port above</text>
+<g transform="translate(90 461)">
+<path d="M1056 -326H0V326H1056" fill="#e5e9e3" stroke="#183e51" stroke-width="4"/>
+<rect width="1056" height="652" y="-326" fill="url(#grid)"/>
+<path d="M0 0H1056" stroke="#78939b" stroke-dasharray="7 5"/>
+<g fill="#365567">
+ <rect x="29" y="-289" width="147" height="178"/><rect x="45" y="-346" width="44" height="23"/>
+ <circle cx="196" cy="-290" r="14"/><rect x="303" y="-173" width="75" height="69"/>
+ <rect x="427" y="-237" width="138" height="86" fill="#006e71"/>
+ <rect x="571" y="-237" width="138" height="86" opacity=".34"/><rect x="715" y="-237" width="138" height="86" opacity=".34"/>
+ <rect x="421" y="113" width="98" height="75"/><rect x="542" y="113" width="75" height="75" fill="#006e71"/>
+ <rect x="619" y="113" width="231" height="75"/><rect x="854" y="113" width="106" height="75"/>
+ <rect x="13" y="200" width="132" height="105"/><circle cx="16" cy="164" r="13" fill="#e27030"/>
+</g>
+<g font-size="16" text-anchor="middle" fill="white">
+ <text x="102" y="-207">Stowed net</text><text x="102" y="-183">drum</text><text x="341" y="-135">Wells</text><text x="465" y="-181">S1</text>
+ <text x="470" y="156">E hatch</text><text x="580" y="156">Hand</text><text x="735" y="156">Bin   /   Cod   /   Ice</text><text x="907" y="156">D tote</text><text x="79" y="258">Rescue gate</text>
+</g>
+<path d="M496 -215L195 -201H-24" fill="none" stroke="#b65731" stroke-width="6" stroke-dasharray="12 8"/>
+<path d="M491 -217L501 -258V-345" stroke="#007c78" marker-end="url(#arrow)" stroke-width="7" fill="none"/>
+<path d="M501 -307L508 -131L580 67V107" stroke="#007c78" marker-end="url(#arrow)" stroke-width="5" fill="none" stroke-dasharray="7 6"/>
+<circle cx="452" cy="-237" r="7" fill="#b65731"/><circle cx="499" cy="-98" r="28" fill="#d89134"/>
+<path d="M1050 252H195L100 155H41" stroke="#007c78" marker-end="url(#arrow)" stroke-width="5" fill="none"/>
+<g font-size="16">
+ <text x="510" y="-353" font-weight="bold">Guide F 5.22   /   S −3.53</text>
+ <text x="14" y="-356">F purse only</text><text x="222" y="-286">J boom</text>
+ <text x="203" y="-224" fill="#974321">Reject stern path</text>
+ <text x="537" y="-90">Inboard stance</text>
+ <text x="609" y="-186">S2</text><text x="771" y="-186">S3</text>
+ <text x="596" y="40">Carry one tray across at F 6.04</text>
+ <text x="40" y="139">Ring</text>
+ <text x="473" y="286">Starboard walk stays open to the gate</text>
+ <text x="19" y="32">Transom</text><text x="902" y="32">Forward →</text>
+ <text x="594" y="-286">Knee at F 4.71 stays aft of the guide</text>
+</g>
+</g></g></svg>
