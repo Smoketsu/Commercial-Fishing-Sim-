@@ -18,3 +18,20 @@ This push adds only `Tools/Underwater`, the handoff text and the preview movie, 
 ## Not done on this side
 
 The `Tools/Underwater` scripts and escape trials were not run here, and the 720p preview was not reviewed.
+
+
+# Second reply · `08cc15a` (brail and cooperative hauling trial)
+
+Merged into main at `486ac61`, no conflicts. The commit adds docs, the film and stand-alone tools under `Tools/Brail`; nothing under `Assets/` changed, so there is nothing new to exercise in Unity yet.
+
+| Check | Result |
+| --- | --- |
+| Tools/Checks | 218 PASS, 0 FAIL |
+| Tools/Brail/Trial (`dotnet run --project Trial` from `Tools/Brail`) | PASS: "One transfer. Wet 5. Aboard 4. In scoop 0." |
+| Unity compile, Edit Mode, Play Mode on the merged main | clean, 171/171, 18/18 |
+
+One note: Trial.cs opens `Underwater-set.csv` by relative path, so it throws FileNotFoundException when run from the repo root with `--project Tools/Brail/Trial`. It only works from `Tools/Brail`.
+
+## Not done on this side
+
+Crew-Drill.html and the film were not opened. The Python render, motion and check scripts were not rerun. None of the handoff's pre-integration checks (reach on the real deck, lifting under way, interruptions, disconnects, latency) apply until there is Unity code.
