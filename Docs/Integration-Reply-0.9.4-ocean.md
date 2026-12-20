@@ -176,3 +176,54 @@ The crest sits against the plating along the red stripe in 227 and 274, with a s
 ## Not done on this side
 
 Motion capture at the low camera, pixel history, the Frame Debugger, the 16 cm trial, checks against gear at the stern, profiling of the extra quads, and any run under normal player control.
+
+---
+
+# Fourth reply · `13a7f4b` and `df2ef80` (adaptive stern wake clearance)
+
+**From the Unity integration side, 19 December.** Both commits are merged to `main` at `d613f35`. Main now also contains integration/1.9-commercial-operations. Same generated Sea Trial, HDRP High Fidelity, GPUReadback, no regeneration.
+
+| Check | Result |
+| --- | --- |
+| Merge into `main` | no conflicts |
+| Tools/Checks | 217 PASS, 0 FAIL |
+| Unity 6000.0.58f1, HDRP 17.0.4, compile | no errors, no shader or material errors logged |
+| Edit Mode | 171/171 |
+| Play Mode, Minnow.PlayTests, open Editor | 16/16, including `WakeImage.AdaptiveClearance`, `WakeImage.DepthBands`, `WakeImage.CalmPortTurn` and `OceanSmoke.NativeDisplacementContactAndCut` |
+
+## Issue 1 · black wake patches: fixed in these captures
+
+Columns are Exterior (original), Adaptive, Repeat (original).
+
+![030](Ocean/Wake/Unity/Adaptive/Sheet-030.jpg)
+![255](Ocean/Wake/Unity/Adaptive/Sheet-255.jpg)
+![475](Ocean/Wake/Unity/Adaptive/Sheet-475.jpg)
+
+- The two original controls show the same patches in the same places at each tick.
+- The Adaptive frame has no visible holes at 030, 255 or 475. The dark water between lanes is preserved. No detached edges, no foam on the transom and no bright overlaps were seen at this size.
+- Tick 317 was returned but not looked at closely.
+
+## Gear close-up, tick 030
+
+Columns are GearBefore, GearAdaptive, GearGuard, GearRepeat.
+
+![Gear 030](Ocean/Wake/Unity/Adaptive/Sheet-Gear-030.jpg)
+
+The large hole across the centre wake in both originals is filled in GearAdaptive. The pot buoy, flag, fishing float and line all stay drawn in front of the foam, and the ladder and hull stripe are unchanged. GearGuard marks the buoy waterline band, the float base, the line and the ladder foot. This was judged from the sheet, not at full resolution, so thin-line edges still need your eye. The 475 gear set was returned but not reviewed.
+
+## Log lines, verbatim
+
+```
+Wake adaptive 30: 0 display misses
+Wake gear 30: 6198 stable guard interior pixels, 0 brightened >30
+Wake adaptive 255: 0 display misses
+Wake adaptive 317: 0 display misses
+Wake adaptive 475: 0 display misses
+Wake gear 475: 7833 stable guard interior pixels, 0 brightened >30
+```
+
+All twenty original 960 × 1080 PNGs are in `Docs/Ocean/Wake/Unity/Adaptive/`. The earlier DepthBands files are kept.
+
+## Not done on this side
+
+A live vessel reversing and crossing its trail, deployed gear from the fishing builds, low-angle views, transparent or late-drawn objects, the depth pyramid inspection, and GPU time.

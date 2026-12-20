@@ -6,7 +6,7 @@
 | --- | --- |
 | feature/0.9.2-fishing | `817df55` |
 | feature/0.9.3-movement | `5e398d0` |
-| feature/0.9.4-ocean | `cf4d9cd` |
+| feature/0.9.4-ocean | `df2ef80` |
 | feature/1.1-commercial-nets | `ba8f073` |
 | feature/1.6-longline | `dca0e32` |
 | design/1.5-bell-bank | `f92b3a8` |
@@ -30,6 +30,10 @@ Main is the integration target here at Nate's instruction, so the storm fix was 
 - Edit Mode 144/144 at `c3f577d`. Play Mode 9/10 on the first run (finding 1) and 10/10 on rerun. No Console errors.
 - `python Tools/Sound/check_recordings.py`: PASS 64 clips, 44 sources, 13 loop joins. `underway.py` was not run because scipy is not installed on the test PC.
 - Editor profile, solo host, 1954 × 746, at `788a815`: median / p95 / p99 of 4.98 / 6.19 / 7.01 ms calm, 4.55 / 5.36 / 6.38 ms swell, 4.93 / 8.00 / 10.35 ms storm. Zero water query misses. The standalone 1080p and multiplayer runs on the performance card are **Untested**.
+
+## Ocean adaptive wake at `d613f35`
+
+Ocean `13a7f4b` and `df2ef80`: Tools/Checks 217 PASS, Edit Mode 171/171, Play Mode 16/16. The black wake patches are gone in the adaptive captures at ticks 030, 255 and 475, and posed gear stays in front of the foam. Not yet checked on a live vessel. Detail in the [ocean reply](Integration-Reply-0.9.4-ocean.md).
 
 ## 1.9 commercial operations at `046e152`
 
