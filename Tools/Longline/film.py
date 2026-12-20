@@ -230,6 +230,8 @@ def frame(sec):
    glove([-.92,1.13,6.08],hook+Y*.125+X*.049,-Z,1)
    glove([-.96,1.03,4.92],sling+X*.24-Z*.27+Y*.204,-X,.86)
    rod(sling+.21*X-.29*Z,sling+.8*X-.29*Z,.023,brass)
+ return render(sec,eye,target,sky,sz,fov,wet)
+def render(sec,eye,target,sky,sz,fov,wet=False):
  sun=unit(A([-.52,.83,.38]))
  sm=np.diag([2/sz,2/sz,-.032,1.])@look(target+sun*25,target);sm[2,3]-=.8
  a=1/tan(fov*pi/360);m=A([[a*H/W,0,0,0],[0,a,0,0],[0,0,-1.0002,-.042],[0,0,-1,0]])@look(eye,target)

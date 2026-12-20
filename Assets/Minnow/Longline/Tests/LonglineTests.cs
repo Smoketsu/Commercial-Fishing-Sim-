@@ -21,6 +21,62 @@ namespace Minnow.Longline.Tests
             Assert.Less(bytes.Length,1150);Assert.IsTrue(v.Read(bytes));Assert.IsFalse(v.Read(bytes));
             foreach(var h in v.State.Hooks)if(h.Place==Place.Sea)Assert.AreEqual(Species.None,h.Kind);
         }
+        [Test] public void ReadDrillStartsBlind()
+        {
+            var a=new Trial(2,Drill.Read,0);var b=new Trial(2,Drill.Read,1);var c=new Trial(2,Drill.Read,2);
+            for(int i=0;i<80;i++){a.Step();b.Step();c.Step();}
+            CollectionAssert.AreEqual(Packet.Write(a,1),Packet.Write(b,1));
+            CollectionAssert.AreEqual(Packet.Write(a,1),Packet.Write(c,1));
+            foreach(var t in new[]{a,b,c})
+            {
+                Assert.IsTrue(Send(t.Gear,Act.Slow));
+                for(int j=0;j<100;j++)t.Step();
+                var v=new Packet.View();Assert.IsTrue(v.Read(Packet.Write(t,1)));
+                Assert.AreEqual(Species.None,v.State.Current.Kind);
+                Assert.AreEqual(t.Gear.Meter.LoadN,v.State.Meter.LoadN);
+                Assert.AreEqual(t==c,v.State.Snagged);
+            }
+        }
+        [Test] public void RequestDoesNotMoveControls()
+        {
+            var t=new Trial(3,Drill.Read,1);var s=t.Gear;s.Join(2);
+            Assert.IsTrue(Send(s,Act.Run));t.Step();
+            Assert.IsTrue(s.Send(2,3,s.Revision,1,1,Act.Ping));t.Step();
+            Assert.IsTrue(s.Requesting);Assert.AreEqual(1,s.Driver);
+            Assert.IsTrue(Send(s,Act.Brake));Assert.IsFalse(s.Requesting);
+            float held=s.Left;
+            for(int j=0;j<60;j++)t.Step();
+            Assert.AreEqual(held,s.Left);
+        }
+        [Test] public void UnderwaterSetResolvesOnce()
+        {
+            var t=new BottomWatch();var s=t.Gear;
+            for(int i=0;i<5000&&s.Stage!=Stage.Done;i++)
+            {
+                t.Step();
+                for(int j=0;j<6;j++)
+                {
+                    var h=s.Hooks[j];
+                    if(h.Place!=Place.Sea)continue;
+                    Assert.LessOrEqual(V.Distance(h.P,h.Branch.Eye),Gangion.Length+.0001f);
+                    Assert.GreaterOrEqual(h.Branch.Eye.Y,-BottomWatch.Depth);
+                }
+            }
+            Assert.AreEqual(Stage.Done,s.Stage);Assert.AreEqual(6,s.Returned);
+            Assert.AreEqual(3,s.Count(Cargo.Iced));Assert.AreEqual(0,((PracticeBank)s.Stock).Held);
+            Assert.IsTrue(s.Hooks[0].Stripped&&s.Hooks[3].Bait&&s.Hooks[4].Stripped);
+        }
+        [Test] public void BrakeAndResumeObservation()
+        {
+            var t=new BottomWatch();
+            while(t.Gear.Tick<BottomWatch.HaulTick+45)t.Step();
+            t.Auto=false;Assert.IsTrue(t.Send(Act.Brake));
+            float held=t.Gear.Left;
+            for(int i=0;i<120;i++)t.Step();
+            Assert.AreEqual(held,t.Gear.Left);
+            Assert.IsTrue(t.Send(Act.Slow));t.Step();Assert.Less(t.Gear.Left,held);
+            t.Gear.Finish();Assert.AreEqual(0,((PracticeBank)t.Gear.Stock).Held);
+        }
         [Test] public void BroadsideRequiresHelm()
         {
             var t=new Trial(3,Drill.Seven);var s=t.Gear;

@@ -113,6 +113,7 @@ namespace Minnow.Longline
             }
             motor=Audio("Winch",true,0,wheel);water=Audio("Water",true,.21f,DeckRoot);
             engine=Audio("Exhaust",true,.18f,DeckRoot);click=Audio("Latch",false,.9f,wheel);
+            MountHauler();
         }
         void Span(U a,U b,float sag,float width=.018f)
         {
@@ -126,7 +127,7 @@ namespace Minnow.Longline
         }
         static void Bar(Transform t,U a,U b,float w)
         {
-            t.position=(a+b)*.5f;t.rotation=Q.LookRotation((b-a).normalized);
+            t.position=(a+b)*.5f;if((b-a).sqrMagnitude>1e-9f)t.rotation=Q.LookRotation((b-a).normalized);
             t.localScale=new U(w,w,(b-a).magnitude);
         }
         U D(U p)=>DeckRoot.TransformPoint(p);
@@ -146,8 +147,15 @@ namespace Minnow.Longline
                 var idle=Eyes.transform.TransformPoint(new U(dir*.193f,-.205f,.417f));
                 float reach=elapsed<.48f?Mathf.Sin(Mathf.PI*elapsed/.48f):0;
                 if(c.Target!=0)reach=Mathf.Max(.8f,reach);
+                if(j==1&&S.Driver==Me&&S.Stage==Stage.Haul&&nearRail&&!exterior)
+                {
+                    goal=lever.localPosition+lever.localRotation*U.up*.131f+
+                        new U(.031f,-.012f+.013f*blow,.014f*cross);
+                    reach=1;
+                }
                 if(V.Distance(c.Pos,Set.Control)>2.5f&&c.Gesture!=Act.Lay)reach=0;
-                h.position=U.Lerp(idle,D(goal)+Eyes.transform.right*(dir*.079f),reach);
+                bool grip=j==1&&S.Driver==Me&&S.Stage==Stage.Haul&&nearRail&&!exterior;
+                h.position=U.Lerp(idle,D(goal)+Eyes.transform.right*(grip?0:dir*.079f),reach);
                 h.rotation=Eyes.transform.rotation*Q.Euler(7,-dir*(15+reach*39),dir*19);
                 for(int k=0;k<5;k++)fingers[j,k].localRotation=Q.Euler(16+reach*53,k==4?-33:0,0);
                 Bar(wrists[j],Eyes.transform.TransformPoint(new U(dir*.275f,-.37f,.045f)),h.position,.118f);
@@ -182,7 +190,7 @@ namespace Minnow.Longline
             if(!displayed)travel=s.WheelTravel;
             displayed=true;
             speedNeedle.localRotation=Q.Euler(0,0,111-Mathf.Abs(view.Speed)*53);
-            loadNeedle.localRotation=Q.Euler(0,0,111-s.Load*.027f);
+            DriveInstruments(s,blend);
             leadPointer.localRotation=Q.Euler(0,0,95*s.Side);
             var c=Self;var eyes=Eyes.transform;
             under=Keyboard.current!=null&&Keyboard.current.uKey.isPressed&&s.Released>0;
@@ -203,11 +211,9 @@ namespace Minnow.Longline
             Hands(time);
             travel+=(s.WheelTravel-travel)*blend;
             wheel.localRotation=Q.Euler(0,0,travel*298);
-            lever.localRotation=Q.Euler(s.Drive==Drive.Brake?0:s.Drive==Drive.Ease?-41:35,0,0);
             indicator.GetComponent<Renderer>().sharedMaterial=s.Estop||s.Snagged||s.Crossed!=0?Orange:s.Drive==Drive.Brake?Yellow:Green;
             needle.localRotation=Q.Euler(s.Load*.016f-59,0,0);
-            motor.volume=Mathf.MoveTowards(motor.volume,Mathf.Abs(s.Feed)*.19f+s.Load/22000,Time.deltaTime*2);
-            motor.pitch=.67f+Mathf.Abs(s.Feed)*.24f-s.Load/44000;engine.pitch=.76f+Mathf.Abs(view.Speed)*.09f;
+            engine.pitch=.76f+Mathf.Abs(view.Speed)*.09f;
             var guide=D(U3(Set.Guide));lines=0;
             var home=new U(-2.04f,1.1f,5.23f);
             sling.localPosition=U.MoveTowards(sling.localPosition==U.zero?home:sling.localPosition,
@@ -234,11 +240,8 @@ namespace Minnow.Longline
             tool.gameObject.SetActive(nearRail&&s.Stage==Stage.Soak&&U.Distance(aim.position,guide)<4.8f);
             if(tool.gameObject.activeSelf)Bar(tool,D(U3(Set.Control)+U.up*.46f),aim.position+U.up*.28f,.04f);
             U prev=weightA.position;bool linked=weightA.gameObject.activeSelf;
-            if(afloat)
-            {
-                Span(guide,wheel.position+U.up*.17f,.025f);
-                Span(wheel.position+U.up*.17f,D(new U(-2.03f,.93f,5.03f)),.07f);
-            }
+            RunningLine(s.Stage==Stage.Setting||s.Stage>=Stage.Haul&&s.Stage<=Stage.Supported);
+            if(s.Stage==Stage.Haul)guide=D(Roller+U.forward*(.117f*cross));
             if(s.Stage==Stage.Setting&&s.Released==0)Span(weightA.position,guide,.16f);
             for(int i=0;i<16;i++)
             {

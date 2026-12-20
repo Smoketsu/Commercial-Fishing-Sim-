@@ -4,7 +4,7 @@ using V=System.Numerics.Vector3;
 using Q=System.Numerics.Quaternion;
 namespace Minnow.Longline
 {
-    public enum Drill:byte { Empty, Soaked, Seven, OpenWater, Harbor }
+    public enum Drill:byte { Empty, Soaked, Seven, OpenWater, Harbor, Read }
     public sealed class Trial
     {
         public readonly Set Gear;
@@ -21,8 +21,8 @@ namespace Minnow.Longline
             bool known=mode!=Drill.OpenWater&&mode!=Drill.Harbor;
             Gear=new Set(epoch,seed,known?12:count,known,(known?12:count)+extra);
             Centre=Mid-Set.Guide;Centre.Y=0;
-            var s=Gear;s.Join(1);Update();
-            if(mode!=Drill.Soaked&&mode!=Drill.Seven)return;
+            var s=Gear;bool blind=mode==Drill.Read;s.Join(1);Update();
+            if(mode!=Drill.Soaked&&mode!=Drill.Seven&&!blind)return;
             for(int i=0;i<12;i++)foreach(var a in new[]{Act.Take,Act.Lift,Act.Seat,Act.Park})Must(a,i);
             Must(Act.ArmA);Must(Act.ReleaseA);Must(Act.Run);
             for(int t=0;t<2400&&s.Released<12;t++){Centre.Z+=.04f;Update();}
@@ -43,7 +43,8 @@ namespace Minnow.Longline
                 }
             }
             // Place the rail broadside of the rock. The next haul command loads the snag.
-            Course=90;Centre=s.Current.P+new V(2,0,1)-V.Transform(Set.Guide-Mid,Q.CreateFromAxisAngle(V.UnitY,Course*Deg));
+            Course=blind?-22:90;Centre=s.Current.P+new V(2,0,1)-V.Transform(Set.Guide-Mid,Q.CreateFromAxisAngle(V.UnitY,Course*Deg));
+            if(blind)s.BlindPending=true;
             Centre.Y=0;Sway=0;Update();
         }
         void Must(Act a,int i=0)

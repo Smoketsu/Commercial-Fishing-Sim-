@@ -38,13 +38,40 @@ namespace Minnow.Longline
             res.Approved=Net.ConnectedClientsIds.Count<6;res.CreatePlayerObject=res.Approved;
             res.Pending=false;if(!res.Approved)res.Reason="All six longline seats are taken";
         }
-        void Connect(int index)
+        void Connect(int index,int draw=-1)
         {
             view=new Packet.View();Local=null;serial=walk=0;displayed=false;observed=0;
             Transport.SetConnectionData(index<0?address:"127.0.0.1",7786,"0.0.0.0");
-            if(index>=0){Host=new Trial(++epoch,(Drill)index,1607,count,extra);Net.StartHost();}
+            if(index>=0){Host=new Trial(++epoch,(Drill)index,index==(int)Drill.Read?(draw<0?Random.Range(0,3):draw):1607,count,extra);Net.StartHost();}
             else Net.StartClient();
         }
+#if UNITY_EDITOR
+        void RecordPull(int draw)
+        {
+            if(Net.IsListening||Eyes.GetComponent<GameViewEvidence>())return;
+            Connect((int)Drill.Read,draw);
+            StartCoroutine(WaitForSeat(draw));
+        }
+        System.Collections.IEnumerator WaitForSeat(int draw)
+        {
+            var session=Host;
+            double end=Time.realtimeSinceStartupAsDouble+12;
+            while(Host==session&&Time.realtimeSinceStartupAsDouble<end)
+            {
+                if(Net.IsHost&&Local&&Local.IsSpawned&&S!=null&&S.Epoch==session.Gear.Epoch)
+                {
+                    GameViewEvidence.Begin(Eyes,"pull-"+draw,()=>Local&&Host==session?S:null,()=>
+                    {
+                        if(Local&&Local.IsSpawned&&S.Stage==Stage.Haul&&S.Drive==Drive.Brake&&!S.Snagged)
+                            Send(Act.Slow);
+                    });
+                    yield break;
+                }
+                yield return null;
+            }
+            Debug.LogWarning("Capture skipped. No local seat in the requested session.");
+        }
+#endif
         public void Register(LinePeer peer)
         {
             for(int i=1;i<=6;i++)if(!peers[i])
@@ -54,13 +81,13 @@ namespace Minnow.Longline
         }
         public void Remove(LinePeer peer)
         {
-            if(peer==Local)Local=null;
+            if(peer==Local){Local=null;Silence();}
             int id=peer.Seat;if(id<=0||peers[id]!=peer)return;
             Host?.Gear.Leave(id);peers[id]=null;
         }
         void Exit()
         {
-            Host?.Gear.Finish();if(Net.IsListening)Net.Shutdown();
+            Silence();Host?.Gear.Finish();if(Net.IsListening)Net.Shutdown();
             Local=null;Unlock();
         }
         void OnDestroy(){if(Active==this){Host?.Gear.Finish();if(waves)Destroy(waves);if(bottom)Destroy(bottom);Active=null;Unlock();}}
@@ -68,14 +95,20 @@ namespace Minnow.Longline
         public void Receive(byte[] data)
         {
             bool first=S==null;
+            bool wasPinned=!first&&S.Snagged;
+            bool driving=!first&&S.Driver==Me;
             if(!view.Read(data))return;
+            snapshotAt=Time.unscaledTime;
+            if(!first&&!wasPinned&&S.Snagged&&rumble&&Application.isFocused&&
+                (driving||((Self.Gesture==Act.Run||Self.Gesture==Act.Slow)&&S.Tick-Self.GestureTick<12)))
+                stopUntil=snapshotAt+.12f;
             if(first)
             {
                 yaw=Self.Yaw;pitch=Self.Pitch;slot=0;exterior=false;
                 Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;
             }
             serial=Mathf.Max(serial,Self.Seq);
-            if(S.Event!=observed){observed=S.Event;Cue(S.Call);notice=S.Call.ToString();noticeEnd=Time.time+2;}
+            if(S.Event!=observed){observed=S.Event;if(!first)Cue(S.Call);notice=S.Call.ToString();noticeEnd=Time.time+2;}
         }
         void FixedUpdate()
         {
@@ -141,7 +174,7 @@ namespace Minnow.Longline
         void Update()
         {
             var k=Keyboard.current;var m=Mouse.current;
-            if(!Net.IsListening){if(Cursor.lockState==CursorLockMode.Locked)Unlock();return;}
+            if(!Net.IsListening){Silence();if(Cursor.lockState==CursorLockMode.Locked)Unlock();return;}
             if(k==null||m==null)return;
             if(k.escapeKey.wasPressedThisFrame){Exit();return;}
             if(!Local||S==null||!Local.IsSpawned)return;
@@ -156,6 +189,10 @@ namespace Minnow.Longline
             if(m.leftButton.wasPressedThisFrame){Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}
             yaw=Mathf.DeltaAngle(0,yaw+d.x*.12f);pitch=Mathf.Clamp(pitch-d.y*.12f,-80,85);
             if(k.f1Key.wasPressedThisFrame)hud=!hud;
+            if(k.f8Key.wasPressedThisFrame)rumble=!rumble;
+#if UNITY_EDITOR
+            if(k.f7Key.wasPressedThisFrame)GameViewEvidence.Begin(Eyes,"deck",()=>Local?S:null);
+#endif
             if(k.cKey.wasPressedThisFrame)exterior=!exterior;
             if(k.tabKey.wasPressedThisFrame)glide=!glide;
             chart=k.nKey.isPressed;
@@ -185,6 +222,7 @@ namespace Minnow.Longline
             if(k.qKey.isPressed&&nearRail&&k.tKey.wasPressedThisFrame)Send(Act.Steady);
             else if(k.kKey.wasPressedThisFrame)Send(Act.Emergency);
             else if(m.middleButton.wasPressedThisFrame)Send(Act.Ping);
+            else if(k.hKey.wasPressedThisFrame&&Set.InReach(Self.Pos,Set.Selector))Send(Act.SelectPump,S.Priority?0:1);
             else if(k.gKey.wasPressedThisFrame)Send(Act.Drop);
             else if(k.pKey.wasPressedThisFrame)Send(Act.Pass,Closest());
             else if(k.lKey.wasPressedThisFrame)Send(Act.Gloves);
@@ -219,14 +257,21 @@ namespace Minnow.Longline
         {
             if(!Net.IsListening)
             {
-                GUI.Box(new Rect(20,20,360,389),"NEEDLE SOUND    /    LONG LINE    1.6");
+                GUI.Box(new Rect(20,20,360,432),"NEEDLE SOUND    /    LONG LINE    1.6");
                 string[] modes={"Empty rack   /   scripted return","Soaked set   /   buoy B","Hook 07   /   broadside","Free set   /   moving stock","Harbor   /   empty fitting"};
                 for(int n=0;n<5;n++)if(GUI.Button(new Rect(38,59+39*n,324,33),modes[n]))Connect(n);
-                if(GUI.Button(new Rect(38,261,155,32),"Free set    "+count+" hooks"))count=count==16?8:count+4;
-                if(GUI.Button(new Rect(202,261,160,32),"Extra bait    "+extra))extra=9-extra;
-                address=GUI.TextField(new Rect(38,310,190,30),address);
-                if(GUI.Button(new Rect(233,310,130,30),"Join   /   7786"))Connect(-1);
-                GUI.Label(new Rect(38,352,310,43),"Practice only. No company inventory or pay.\nEsc leaves the session.");
+                if(GUI.Button(new Rect(38,261,324,32),"Read the line   /   blind pull at 07"))Connect((int)Drill.Read);
+                if(GUI.Button(new Rect(38,300,155,32),"Free set    "+count+" hooks"))count=count==16?8:count+4;
+                if(GUI.Button(new Rect(202,300,160,32),"Extra bait    "+extra))extra=9-extra;
+                address=GUI.TextField(new Rect(38,349,190,30),address);
+                if(GUI.Button(new Rect(233,349,130,30),"Join   /   7786"))Connect(-1);
+                GUI.Label(new Rect(38,391,310,43),"Practice only. No company inventory or pay.\nEsc leaves the session.");
+#if UNITY_EDITOR
+                GUI.Box(new Rect(20,458,360,77),"Game view + audio   /   16 s   /   auto slow");
+                if(GUI.Button(new Rect(30,489,106,32),"Record cod"))RecordPull(0);
+                if(GUI.Button(new Rect(143,489,110,32),"Record flatfish"))RecordPull(1);
+                if(GUI.Button(new Rect(260,489,110,32),"Record snag"))RecordPull(2);
+#endif
                 return;
             }
             if(S==null||!Local){GUI.Box(new Rect(20,20,260,42),"Joining crew    /    Esc to leave");return;}
@@ -234,7 +279,7 @@ namespace Minnow.Longline
             var s=S;string hint=next.ToString();
             if(s.Overboard!=0)hint=Self.Swim?"Wait for the ring":next==Act.None?"Go to the orange ring at the stern":hint;
             else if(s.Estop)hint="E   Reset at the stopped drive";
-            else if(s.Snagged)hint="Brake  /  align helm  /  4 ease  /  brake  /  E test";
+            else if(s.Snagged)hint=s.ReadLine();
             else if(s.Armed&&s.Stage==Stage.Rack&&s.Bare>0)hint=$"E   Release A with {s.Bare} bare     /     R wave off";
             else if(s.Carry(Me)!=null&&!nearTable)hint="Carry to the starboard hand table";
             else if(s.Stage==Stage.Done||s.Stage==Stage.Closed)hint=$"{s.Returned} returned   {s.Lost} lost   {s.Count(Cargo.Iced)} iced";
@@ -244,6 +289,7 @@ namespace Minnow.Longline
             if(nearRail)GUI.Box(new Rect(18,106,390,66),$"Slot {slot+1:00}    loose {s.Loose}    bare {s.Bare}    LMB {(glide?"hold":"step")}\n1 slow    2 run    3 neutral    4 ease    RMB brake    K stop\n{s.Released} out    {s.Material:F1} m    side {s.Side:P0}    {(s.SwitchedOff?"POWER OFF":"")}");
             if(view.Guarded)GUI.Box(new Rect(18,178,420,67),$"F9 sacrifice {s.Next+1:00}   /   F10 cut behind {s.Next+1:00}\nOther end {(s.FromB?"A":"B")} keeps {s.Reachable} branches. Wet claims release on loss.\nF11 abandon all wet gear. Landed trays stay aboard.");
             if(exterior)GUI.Box(new Rect(Screen.width-260,20,240,49),$"Heading {Mathf.Repeat(view.Course,360):000}°    {view.Speed*1.944f:F1} kn\nGuide offset {s.Hull.World(Set.Guide).X-s.Track:F1} m");
+            HaulerPanel();
             if(chart)Chart();
             GUI.Label(new Rect(Screen.width/2-4,Screen.height/2-10,20,24),"+");
         }
