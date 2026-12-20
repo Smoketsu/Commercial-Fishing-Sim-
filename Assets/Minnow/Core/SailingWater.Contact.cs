@@ -12,11 +12,33 @@ namespace Minnow
         // Weather can reach the vessel independently of the swell.
         public static V FoamRadiance(float sunLux,float sunHeight,V linearSun,float skyEV)
         {
-            const float reflectance=.19f;
+            // Broad skylight reaches more bubble faces than the direct beam.
+            // Keep the low-light response proportional to incident light. No
+            // emissive floor, and no change to exposure or native whitecaps.
+            float cloud=Sat((10-skyEV)/1.8f);
             float skyLux=19500*Pow(2,skyEV-10);
-            V direct=linearSun*(Max(0,sunLux)*Math.Clamp(sunHeight,0,1));
-            V diffuse=new V(.68f,.84f,1)*skyLux;
-            return (direct+diffuse)*(reflectance/PI);
+            float luma=V.Dot(linearSun,new V(.2126f,.7152f,.0722f));
+            V tint=V.Lerp(linearSun,new V(luma),.60f);
+            V direct=tint*(Max(0,sunLux)*Sat(sunHeight)*.21f);
+            V diffuse=new V(.86f,.95f,1)*(skyLux*(.32f+.20f*cloud));
+            return (direct+diffuse)/PI;
+        }
+
+        // A wide strip supported only by the centre tangent can cut metres
+        // into a wave. Sample under the visible shoulders. Keep the fading
+        // tips on the secant instead of extrapolating a steep centre normal.
+        public static float TrailFit(float severity,float age)
+        {
+            float sea=Sat((severity-.45f)/1.05f);
+            return sea*sea*(3-2*sea)*(1-Sat((age-12)/6));
+        }
+
+        public static float ShoulderOffset(ISea display,V center,V half,float fit)
+        {
+            if(fit<=0)return 0;
+            V shoulder=center+half*.6f;
+            float water=display.Height(shoulder);
+            return float.IsNaN(water)?0:(water+.042f-shoulder.Y)*fit;
         }
 
         // One strip per side. Across runs from just inside the plating to the

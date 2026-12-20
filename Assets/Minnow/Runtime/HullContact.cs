@@ -139,6 +139,54 @@ namespace Minnow
             field.Wind=new V(Mathf.Cos(angle),0,Mathf.Sin(angle));
             field.Step(frame,this,clock,epoch,lever,ocean.Severity*.5f);
             if(windshield)windshield.Show(field.Glass);
+            BuildSurface(frame,eyes,false);
+            FinishSurface(frame,duck);
+        }
+
+        #if UNITY_EDITOR
+        // Keep the HDRP types out of the PlayTests assembly.
+        public float CaptureWaterRate
+        {
+            get=>ocean.water.timeMultiplier;
+            set=>ocean.water.timeMultiplier=value;
+        }
+        public float CaptureWaterTime=>ocean.water.simulationTime;
+
+        // Replay this frame's patches without advancing stations, spray, sound
+        // or physics. The comparison mesh is owned by the Play Mode fixture.
+        public void CopyTangentSurface(Frame frame,Camera eyes,Mesh destination)
+        {
+            BuildSurface(frame,eyes,true);
+            destination.Clear();
+            destination.SetVertices(points);
+            destination.SetUVs(0,uv);
+            destination.SetTriangles(indices,0);
+        }
+        #endif
+
+        int TrailRow(Vector3 center,Vector3 half,float age,float foamAmount,int lane,
+            int last,bool detailed,float fit)
+        {
+            int row=points.Count;
+            float left=SailingWater.ShoulderOffset(this,center.N(),-half.N(),fit);
+            float right=SailingWater.ShoulderOffset(this,center.N(),half.N(),fit);
+            int edge=detailed?2:1;
+            for(int col=-edge;col<=edge;col++)
+            {
+                float u=col==0?0:Mathf.Sign(col)*(Mathf.Abs(col)==edge?1:.6f);
+                Vector3 p=center+u*half;
+                p.y+=(u<0?left:right)*(Mathf.Abs(u)/.6f);
+                points.Add(p);
+                uv.Add(new Vector4(u,age,foamAmount,lane==2?1:2));
+                if(last>=0 && col<edge)Quad(last+col+edge,row-last);
+            }
+            return row;
+        }
+
+        void BuildSurface(Frame frame,Camera eyes,bool tangent)
+        {
+            var s=ocean.settings;
+            bool detailed=!tangent && ocean.Severity>.45f;
             points.Clear();uv.Clear();indices.Clear();
             int used=0;
             var hd=GraphicsSettings.currentRenderPipeline as HDRenderPipelineAsset;
@@ -170,18 +218,29 @@ namespace Minnow
                     center.y=height+.042f;
                     Vector3 half=Vector3.Cross(Vector3.up,forward)*(.5f*a.Width);
                     half.y=-Vector3.Dot(normal,half)/normal.y;
-                    int rowStart=points.Count;
-                    for(int x=-1;x<=1;x++)
+                    if(!a.Join)last=-1;
+                    float fit=detailed?SailingWater.TrailFit(ocean.Severity,a.Age):0;
+                    // The old trail decimates to four or six station spans.
+                    // Subdivide long spans without ever connecting across a cut.
+                    if(last>=0 && fit>0)
                     {
-                        points.Add(center+x*half);
-                        uv.Add(new Vector4(x,a.Age,a.Foam,a.Lane==2?1:2));
+                        Vector3 prior=points[last+2];
+                        Vector3 span=center-prior;
+                        if(span.x*span.x+span.z*span.z>9)
+                        {
+                            Vector3 mid=(center+prior)*.5f;
+                            float y=((ISea)this).Height(mid.N());
+                            if(!float.IsNaN(y))
+                            {
+                                mid.y=Mathf.Lerp(mid.y,y+.042f,fit);
+                                Vector3 width=(half+(points[last+4]-points[last])*.5f)*.5f;
+                                var v=uv[last+2];
+                                last=TrailRow(mid,width,(v.y+a.Age)*.5f,(v.z+a.Foam)*.5f,
+                                    a.Lane,last,true,fit);
+                            }
+                        }
                     }
-                    if(a.Join && last>=0)
-                    {
-                        Quad(last,rowStart-last);
-                        Quad(last+1,rowStart-last);
-                    }
-                    last=rowStart;
+                    last=TrailRow(center,half,a.Age,a.Foam,a.Lane,last,detailed,fit);
                     continue;
                 }
                 if(missed!=ocean.DisplayMisses)continue;
@@ -295,6 +354,10 @@ namespace Minnow
                     Billboard(d.Position.U(),right*(d.Size*.62f),up*d.Size,1-d.Age/d.Life);
                 }
             }
+        }
+        void FinishSurface(Frame frame,bool duck)
+        {
+            var s=ocean.settings;
             mesh.Clear();
             if(points.Count>0)
             {
