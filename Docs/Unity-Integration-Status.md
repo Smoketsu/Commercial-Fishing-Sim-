@@ -10,6 +10,7 @@
 | feature/1.1-commercial-nets | `ba8f073` |
 | feature/1.6-longline | `dca0e32` |
 | design/1.5-bell-bank | `f92b3a8` |
+| integration/1.9-commercial-operations | `8489be0` |
 | feature/0.9.5-tin-minnow | `3cb1668` |
 | feature/0.9.6-interactions | `76c9a73` |
 | feature/0.9.7-environment | `8b71737` |
@@ -29,6 +30,10 @@ Main is the integration target here at Nate's instruction, so the storm fix was 
 - Edit Mode 144/144 at `c3f577d`. Play Mode 9/10 on the first run (finding 1) and 10/10 on rerun. No Console errors.
 - `python Tools/Sound/check_recordings.py`: PASS 64 clips, 44 sources, 13 loop joins. `underway.py` was not run because scipy is not installed on the test PC.
 - Editor profile, solo host, 1954 × 746, at `788a815`: median / p95 / p99 of 4.98 / 6.19 / 7.01 ms calm, 4.55 / 5.36 / 6.38 ms swell, 4.93 / 8.00 / 10.35 ms storm. Zero water query misses. The standalone 1080p and multiplayer runs on the performance card are **Untested**.
+
+## 1.9 commercial operations at `046e152`
+
+Merged at Nate's instruction although its handoff withheld authorization. Tools/Checks 217 PASS, Tools/Operations short test passes, Edit Mode 171/171, Play Mode 15/15. One fix on main: the Operations tools project now excludes the Bell core files it also stages. No trace build, two-PC trip or test matrix yet. Detail in the [1.9 reply](Integration-Reply-1.9-commercial-operations.md).
 
 ## Ocean follow-up at `8bed33f`
 
