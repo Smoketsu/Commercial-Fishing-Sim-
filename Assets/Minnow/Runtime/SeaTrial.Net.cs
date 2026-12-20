@@ -1,0 +1,192 @@
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    // Bounded, independent of WorldRpc. Every motion packet is a complete baseline.
+    // 5 x 8 endpoint pairs, no managed buffers or scene references on the wire.
+    public struct NetImage : INetworkSerializeByMemcpy
+    {
+        public struct Pair {public V Top,Lead;}
+        struct Row
+        {
+            public Pair a,b,c,d,e,f,g,h;
+            public Pair Get(int i)=>i switch {0=>a,1=>b,2=>c,3=>d,4=>e,5=>f,6=>g,_=>h};
+            public void Put(int i,Pair p)
+            {
+                switch(i)
+                {
+                    case 0:a=p;break;case 1:b=p;break;case 2:c=p;break;case 3:d=p;break;
+                    case 4:e=p;break;case 5:f=p;break;case 6:g=p;break;default:h=p;break;
+                }
+            }
+        }
+        Row r0,r1,r2,r3,r4;
+        public int Tick,Epoch,Revision,Count;
+        public ulong Owner;
+        public NetDrive Drive;
+        public byte Relief,InReach;
+        public float Length,Load,Speed;
+        public Pair At(int i)
+        {
+            int j=i%8;
+            return (i/8) switch {0=>r0.Get(j),1=>r1.Get(j),2=>r2.Get(j),3=>r3.Get(j),_=>r4.Get(j)};
+        }
+        public static NetImage Capture(NetGear rig,int tick,int epoch)
+        {
+            var image=new NetImage{Tick=tick,Epoch=epoch,Revision=rig.Revision,Count=rig.Count,
+                Owner=rig.Owner,Drive=rig.Drive,Length=rig.Length,Load=rig.Load,Speed=rig.Speed,
+                Relief=(byte)(rig.Relief?1:0),InReach=(byte)(rig.ReturnTicks==50?1:0)};
+            for(int i=0;i<rig.Count;i++)
+            {
+                int j=i%8;
+                var p=new Pair{Top=rig.Top(i),Lead=rig.Lead(i)};
+                switch(i/8)
+                {
+                    case 0:image.r0.Put(j,p);break;case 1:image.r1.Put(j,p);break;
+                    case 2:image.r2.Put(j,p);break;case 3:image.r3.Put(j,p);break;
+                    default:image.r4.Put(j,p);break;
+                }
+            }
+            return image;
+        }
+    }
+
+    public sealed partial class SeaTrial
+    {
+        bool netPractice;
+        NetRigView netRigView;
+        NetImage netLast,netNow;
+        float netReceived;
+        bool AtNetControl=>netPractice && netNow.Owner==Me && netNow.Epoch==latest.Epoch;
+        public NetImage LatestNet=>netNow;
+        public void HostNetTrial()
+        {
+            dynamicPractice=false;
+            Connect(true,false,true);
+        }
+        void RemoveNet()
+        {
+            netRigView?.Dispose();netRigView=null;
+            netLast=netNow=default;netPractice=false;
+            sim.FitNet(false);
+        }
+        void ConfigureNet(bool enabledRig)
+        {
+            RemoveNet();
+#if MINNOW_COMMERCIAL
+            net.NetworkConfig.ProtocolVersion=19;
+#else
+            net.NetworkConfig.ProtocolVersion=17;
+#endif
+            if(!enabledRig)return;
+            net.NetworkConfig.ProtocolVersion=21;
+            netPractice=true;
+            sim.FitNet(true);
+        }
+        public void HandleNet(ulong id,NetOrder order,int revision,int seenEpoch)
+        {
+            if(!netPractice || !net.IsServer || !Sailing || company!=null || returnClock.Active || seenEpoch!=epoch)return;
+            sim.NetRequest(id,order,revision);
+        }
+        void ShareNet()
+        {
+            if(!netPractice || sim.NetRig==null)return;
+            bool change=netNow.Tick==0 || netNow.Epoch!=epoch || netNow.Revision!=sim.NetRig.Revision;
+            var image=NetImage.Capture(sim.NetRig,tick,epoch);
+            ReadNet(image);
+            if(net.ConnectedClientsIds.Count<2)return;
+            if(change)local.NetChangeRpc(image);
+            else if(tick%5==0)local.NetMotionRpc(image);
+        }
+        public void ReadNet(NetImage image)
+        {
+            if(!netPractice || image.Tick<=netNow.Tick || image.Epoch<latest.Epoch ||
+               image.Epoch<netNow.Epoch || image.Count<0 || image.Count>NetGear.MaxNodes)return;
+            netLast=netNow;
+            netNow=image;
+            netReceived=Time.unscaledTime;
+        }
+        void ShowNet()
+        {
+            if(netNow.Epoch!=latest.Epoch || netNow.Tick==0)
+            {netRigView?.Hide();return;}
+            if(netRigView==null)netRigView=new NetRigView(view);
+            float period=Mathf.Max(1,netNow.Tick-netLast.Tick)*Motor.Dt;
+            float blend=netLast.Epoch!=netNow.Epoch || netLast.Tick==0 ? 1 :
+                Mathf.Clamp01((Time.unscaledTime-netReceived)/period);
+            netRigView.Show(in netLast,in netNow,blend);
+            if(netNow.Owner==0)return;
+            for(int i=0;i<6;i++)
+            {
+                var s=display.At(i);
+                if(s.Id!=netNow.Owner || s.Mode!=Mode.Deck || !NetGear.Reach(s,false))continue;
+                if(s.Id!=Me)
+                    view.ReachRod(i,netRigView.RailGrip,netRigView.ThrottleGrip);
+                else if(NetGear.Reach(s,true) && !display.Fishing.Busy(Me))
+                    view.fish.HoldWinch(eyes.transform,view.hull,netRigView.RailGrip,netRigView.ThrottleGrip);
+            }
+        }
+
+        bool NetInput(Sailor self,Keyboard k,Mouse mouse)
+        {
+            if(!netPractice || netNow.Tick==0 || netNow.Epoch!=latest.Epoch || !Application.isFocused)return false;
+            void Send(NetOrder order)=>local.NetOrderRpc(order,netNow.Revision,latest.Epoch);
+            bool near=NetGear.Reach(self,false);
+            bool aimed=near && NetGear.Reach(self,true);
+            if(near && k.xKey.wasPressedThisFrame && netNow.Drive!=NetDrive.Cut)
+            {
+                if(netNow.Drive!=NetDrive.Stopped)Send(NetOrder.Stop);
+                else if(aimed && k.leftShiftKey.isPressed)Send(NetOrder.Cut);
+                return true;
+            }
+            if(AtNetControl)
+            {
+                if(k.eKey.wasPressedThisFrame)Send(NetOrder.Release);
+                else if(mouse!=null)
+                {
+                    if(mouse.rightButton.wasPressedThisFrame || mouse.leftButton.wasReleasedThisFrame)
+                        Send(NetOrder.Brake);
+                    else if(!mouse.rightButton.isPressed && mouse.leftButton.wasPressedThisFrame && netNow.Drive==NetDrive.Brake)
+                        Send(k.leftShiftKey.isPressed ? NetOrder.Recover : NetOrder.Pay);
+                }
+                return true;
+            }
+            if(aimed && k.eKey.wasPressedThisFrame && netNow.Drive!=NetDrive.Cut &&
+               !CrewRules.Rescue(Focus(self)) && NetHandsFree(self))
+            {
+                EndGrip();CancelPass();
+                if(netNow.Owner==0)Send(netNow.Drive==NetDrive.Stopped ? NetOrder.ResetStop : NetOrder.Claim);
+                return true;
+            }
+            return false;
+        }
+        bool NetHandsFree(Sailor s)=>CrewRules.Available(s,latest.Box.Owner,latest.Line.User) &&
+            !latest.Fishing.Busy(s.Id) && s.Patch==0 && activeGesture==0;
+        string NetHint(Sailor self,string fallback)
+        {
+            if(netNow.Epoch!=latest.Epoch || netNow.Tick==0)return fallback;
+            if(AtNetControl)return "LMB  Pay out    Shift + LMB  Recover    RMB  Brake    X  Stop    E  Leave";
+            if(!NetGear.Reach(self,false))return fallback;
+            if(netNow.Drive==NetDrive.Cut)return "Net cut   /   Host F8 to reset";
+            if(!NetGear.Reach(self,true))return string.IsNullOrEmpty(fallback) ? "Face the striped winch lever" : fallback;
+            if(netNow.Owner!=0)return NameOf(netNow.Owner)+" at winch    X  Emergency stop";
+            if(!NetHandsFree(self))return fallback;
+            if(netNow.Drive==NetDrive.Stopped)return netNow.Count>0 ?
+                "E  Reset stop with brake on     Shift + X  Cut away net" : "E  Reset stop with brake on";
+            return "E  Take winch    X  Emergency stop";
+        }
+        void NetHud(Sailor self,float w,float h)
+        {
+            if(chartOpen || wheel || netNow.Tick==0 || latest.Epoch!=netNow.Epoch || latest.Fishing.Busy(Me))return;
+            bool stale=!net.IsServer && Time.unscaledTime-netReceived>.45f;
+            string state=stale?"LINK":netNow.Relief!=0?"SLIP":netNow.Drive.ToString().ToUpperInvariant();
+            string extra=netNow.InReach!=0?"Marker alongside":netNow.Owner==0?"Port quarter   /   Gold lever":NameOf(netNow.Owner)+" on drum";
+            Tile(16,16,346,39,$"NET  {state}    {netNow.Length:F1} m    {netNow.Load*.001f:F1} kN",
+                stale || netNow.Load>3500 || netNow.Drive==NetDrive.Stopped ? honey:seaGlass,DeckIcon.None,17);
+            Tile(16,58,346,32,extra,seaGlass,DeckIcon.None,16);
+        }
+    }
+}

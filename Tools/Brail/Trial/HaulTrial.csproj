@@ -5,4 +5,7 @@
     <LangVersion>9</LangVersion>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
+  <ItemGroup>
+    <None Include="../Underwater-set.csv;../crew-path.csv" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

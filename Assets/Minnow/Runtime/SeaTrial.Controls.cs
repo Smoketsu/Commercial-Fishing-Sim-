@@ -107,9 +107,12 @@ namespace Minnow
             }
             if(saleHeld>0 && board!=null && board.Tied && !k.hKey.isPressed)cancelledUntil=Time.unscaledTime+1;
             saleHeld=0;
-            PassInput(self,k,mouse);
-            if(self.Mode==Mode.Ghost) EndGrip();
-            else if(!FishInput(self,k,mouse)) CrewInput(self,k,mouse);
+            if(!NetInput(self,k,mouse))
+            {
+                PassInput(self,k,mouse);
+                if(self.Mode==Mode.Ghost) EndGrip();
+                else if(!FishInput(self,k,mouse)) CrewInput(self,k,mouse);
+            }
             ReelSound();
             if (board==null && k.f6Key.wasPressedThisFrame) local.UseRpc(ActionKey.Overboard);
             if (board==null && k.f7Key.wasPressedThisFrame) local.UseRpc(ActionKey.Respawn);
@@ -213,7 +216,7 @@ namespace Minnow
             float width=Screen.width/GUI.matrix.m00, height=Screen.height/GUI.matrix.m11;
             if (local==null)
             {
-                GUILayout.BeginArea(new Rect(34,40,360,555),GUI.skin.box);
+                GUILayout.BeginArea(new Rect(34,40,360,605),GUI.skin.box);
 #if MINNOW_COMMERCIAL
                 GUILayout.Label("<b> COMMERCIAL LEDGER TRIAL    /    Separate save </b>");
 #else
@@ -239,6 +242,10 @@ namespace Minnow
                 testSeed=GUILayout.TextField(testSeed,11,GUILayout.Width(90));
                 GUILayout.EndHorizontal();
                 if (GUILayout.Button("Practice    /    Original fixed schools",GUILayout.Height(30))) HostTrial();
+                GUILayout.BeginHorizontal();
+                if(GUILayout.Button("Practice  /  Host net rig",GUILayout.Height(30))) HostNetTrial();
+                if(GUILayout.Button("Join net rig",GUILayout.Height(30))) Connect(false,false,true);
+                GUILayout.EndHorizontal();
                 GUI.enabled=true;
                 if (running && GUILayout.Button("Cancel")) net.Shutdown();
                 GUILayout.Label(status);
