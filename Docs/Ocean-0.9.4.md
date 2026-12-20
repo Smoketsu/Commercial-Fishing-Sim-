@@ -2,7 +2,20 @@
 
 Branch `feature/0.9.4-ocean` starts at integrated main `7ad96af66b6cd133ce7b7f4d87fa047f600df93b`. Target Unity 6000.0 LTS HDRP 17.0.x on Windows. Use the same protocol 15 build on all PCs. CFY4 and packet sizes are unchanged. This is an isolated integration candidate.
 
-## Adaptive stern wake | Please return matched Unity screenshots
+## Foam lighting | Next Unity capture request
+
+Start with the integrated adaptive wake from [the latest reply](Integration-Reply-0.9.4-ocean.md). Apply the lighting commit as a patch. Keep the integrated HullContact audio changes. No scene or pipeline changes are needed. Leave the earlier Adaptive and DepthBands images intact.
+
+The overlay used nearly white RGB at every light level. It now reads the sun's current intensity, color and elevation plus the weather sky exposure. The foam palette modulates that light, HDRP applies camera exposure through its shader multiplier, and fog reduces the contrast against the rendered water with distance. This covers the wake, prop boils, bow contact, spray and overwash. Native HDRP Water and foam, depth clearance, simulation, weather, audio and fishing are unchanged. Sky fill and distance fog are approximations for the Sea Trial volume. Local shadows and volumetric light shafts are outside this change.
+
+1. Run **WakeImage.FoamDay** and **WakeImage.FoamStorm** as Play Mode tests in the Editor with graphics and the same Sea Trial, HDRP High Fidelity, GPUReadback and fixed exposure. Copy the logged folders to `Docs/Ocean/Wake/Unity/Lighting/Day/` and `Docs/Ocean/Wake/Unity/Lighting/Storm/` on the ocean branch. Return all **20 original PNGs per run** plus the Wake logs and Unity/HDRP versions. Send partial results and errors if a run fails.
+2. Compare **Unlit**, **Lit**, **Repeat** at 030 cruise, 255 and 317 in the turn, and 475 in neutral. Compare within each preset. The unlit controls bypass only the new light and fog factors. All three use the same adaptive depth and opaque guard. Check for persistent glow, lost spray detail, dull or muddy daylight whites and a disappearing storm trail. Compare native whitecaps to the spray and wake. Confirm the two controls agree. Highlight counts are screen-space clues and include unrelated surfaces.
+3. Check **GearUnlit**, **GearLit**, **GearGuard** and **GearRepeat** at 030 and 475. Review the buoy, fine line, float and transom at full resolution. Report any changed guard interiors or zero coverage. Check live deployed gear separately. Test the approach and departure of a moving front at low and high sun. Look for abrupt brightness jumps, trails visible through fog and low-angle leaks. Include a live exterior and helm capture in the squall and note GPU cost if available.
+4. Also run **WakeImage.AdaptiveClearance** and **OceanSmoke.NativeDisplacementContactAndCut**. Keep regression captures separate. Share any projection misses with the frame and preset.
+
+Local checks passed for the portable suite including 1,152 sea runs and 32 drive comparisons. At a 37° sun angle the model predicts storm foam luminance at 17% of clear before exposure and fog. The 100-step front test checks a continuous decrease. The shader was compiled offline with HDRP inputs stubbed. Unity compilation and the final appearance still need verification.
+
+## Adaptive stern wake | Previous capture request
 
 Use the combined tree that includes `cf4d9cd` and the [third integration reply](Integration-Reply-0.9.4-ocean.md). Apply SailingFoam.shader and WakeImage.cs together. Reuse the same generated Sea Trial, HDRP High Fidelity and GPUReadback. No scene regeneration, profile, physics, network, vessel or gear changes are required. The normal material now uses the adaptive correction. The earlier fixed 8 cm trial is still available in DepthBands.
 
