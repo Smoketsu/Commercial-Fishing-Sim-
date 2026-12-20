@@ -42,6 +42,8 @@ namespace Minnow
             for(int i=100;i<200;i++)a.Step(Ship(i*.1f,5),sea,i*.02f,0,0,0);
             Check(a.Stations>=9 && MathF.Abs(a.Wash)<.001f && a.Hiss>.5f,"Coasting wake");
             for(int i=200;i<650;i++)a.Step(Ship(20,0),sea,i*.02f,0,0,0);
+            Check(a.Stations>0 && a.Drops==0 && MathF.Abs(a.Wash)<.001f,"Track lost with engine cut");
+            for(int i=650;i<1410;i++)a.Step(Ship(20,0),sea,i*.02f,0,0,0);
             Check(a.Stations==0 && a.Count==0 && a.Drops==0,"Residual wake");
         }
         static void WakeContinuity()
@@ -66,12 +68,50 @@ namespace Minnow
                 V p=new V(20*(1-MathF.Cos(yaw)),.8f,20*MathF.Sin(yaw));
                 var q=Quaternion.CreateFromAxisAngle(V.UnitY,yaw);
                 a.Step(new Frame(p,q,V.Transform(V.UnitZ*6,q),V.UnitY*.3f,p),sea,t+10,3,.9f,1);
-                Check(a.Count<=a.Patches.Length && a.Drops<=256 && a.Stations<=56,"Unbounded trail");
+                Check(a.Count<=a.Patches.Length && a.Drops<=256 && a.Stations<=SailingWater.Capacity,"Unbounded trail");
             }
             Check(a.Stations>=40 && a.Drops>0,"Turn trail missing");
-            Check(V.Dot(a.Patches[a.Count-1].Forward,a.Patches[0].Forward)<0,"History rotated with ship");
+            bool behind=false;
+            for(int j=0;j<a.Count;j++)
+            {
+                var p=a.Patches[j];
+                if(p.Lane!=2 || p.Age<8 || p.Age>12)continue;
+                behind|=V.Dot(p.Forward,a.Patches[0].Forward)<-.65f;
+            }
+            Check(behind,"History rotated with ship");
             a.Clear();
             Check(a.Stations+a.Drops+a.Count==0,"Reset");
+            foreach(int hz in new[]{25,50,60,120})
+            {
+                a.Clear();
+                a.Wind=V.Zero;
+                for(int i=0;i<=30*hz;i++)
+                {
+                    float t=i/(float)hz;
+                    a.Step(Ship(6*t,6),sea,t,4,.7f,0);
+                }
+                Check(a.Stations>=136 && a.Stations<=138,"Cruise history at "+hz+" Hz");
+                Check(a.Count<=170,"Cruise projection budget");
+                int rows=0;
+                float width=0,oldest=0;
+                for(int j=0;j<a.Count;j++)
+                {
+                    var p=a.Patches[j];
+                    if(p.Lane==0)continue;
+                    Check(p.Age>=0 && p.Age<24 && p.Width>0 && p.Foam>=0,"Invalid strip");
+                    Check(!p.Join || (j>=3 && a.Patches[j-3].Lane==p.Lane),"Strip crosses lanes");
+                    if(p.Lane!=2)continue;
+                    Check(MathF.Abs(p.Position.Z-(174.5f-6*p.Age))<.03f,"Track drift");
+                    Check(p.Width>=width,"Wash contracted");
+                    width=p.Width;oldest=p.Age;rows++;
+                }
+                Check(oldest>22 && rows>35,"Short cruise trail");
+                a.Step(Ship(179.95f,-2),sea,30.02f,4,-.5f,0);
+                int starts=0;
+                for(int j=0;j<a.Count;j++)
+                    if(a.Patches[j].Lane==2 && !a.Patches[j].Join)starts++;
+                Check(starts==2,"Reversal bridged separate wakes");
+            }
         }
         static void WiperSweep()
         {
