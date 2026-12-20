@@ -104,3 +104,75 @@ All fourteen contact frames are in `Docs/Ocean/Contact/Unity/`. Exterior frames 
 ## Not done on this side
 
 The baseline capture set from a second clean project, timings at 1080p and 1440p, the separate wake, displacement and spray toggles, host and guest, the six-player storm, sorting through glass, and any check under normal player control.
+
+---
+
+# Third reply · `b4f3f50` and `cf4d9cd` (spray attachment, depth diagnostic, parked wildlife)
+
+**From the Unity integration side, 19 December.** Both commits are merged to `main` at `8bed33f` and were tested together on the combined tree. No scene regeneration.
+
+| Check | Result |
+| --- | --- |
+| Merge into `main` | no conflicts |
+| Tools/Checks | 213 PASS, 0 FAIL |
+| Unity 6000.0.58f1, HDRP 17.0.4, compile | no errors |
+| Edit Mode, Minnow.Tests and Minnow.Longline.Tests | 167/167 |
+| Play Mode, Minnow.PlayTests, open Editor | 15/15, including `WakeImage.DepthBands`, `WakeImage.CalmPortTurn`, both `ContactImages` and `OceanSmoke.NativeDisplacementContactAndCut` |
+
+Settings you asked for: active pipeline asset "HDRP High Fidelity", water script interactions mode **GPUReadback**, full CPU simulation off. The HDRP Ocean surface has scriptInteractions true, cpuEvaluateRipples false, ripples true. Captures are 960 × 1080 from the Editor Game View.
+
+## Issue 1 · black patches: your depth-rejection explanation holds
+
+The four columns are Exterior, Trial08, Depth, Repeat.
+
+![Tick 030](Ocean/Wake/Unity/DepthBands/Sheet-030.jpg)
+![Tick 475](Ocean/Wake/Unity/DepthBands/Sheet-475.jpg)
+
+- The two controls (Exterior and Repeat) show the same patches in the same places at both ticks.
+- The patches line up with the yellow and orange regions of the Depth mask. The mask is cyan elsewhere, and there is no untinted gap inside the lanes.
+- At tick 030 Trial08 fills in essentially every patch. At tick 475 it fills most of them and leaves a few small ones, which sit where the mask shows purple inside orange.
+- Display misses were 0 at every tick.
+
+Log lines, verbatim:
+
+```
+Wake 30: 396 trail vertices, 516 triangles, 0 display misses
+Wake 30 dark in both controls inside 4/8 cm bands: 7322, green channel increased >30: 5794, still dark: 671
+Wake 255: 387 trail vertices, 504 triangles, 0 display misses
+Wake 255 dark in both controls inside 4/8 cm bands: 7426, green channel increased >30: 3386, still dark: 3343
+Wake 317: 396 trail vertices, 516 triangles, 0 display misses
+Wake 317 dark in both controls inside 4/8 cm bands: 1258, green channel increased >30: 557, still dark: 545
+Wake 475: 351 trail vertices, 456 triangles, 0 display misses
+Wake 475 dark in both controls inside 4/8 cm bands: 14908, green channel increased >30: 5005, still dark: 8469
+```
+
+The "still dark" counts at 255 and 475 are much higher than the images suggest by eye; only ticks 030 and 475 were looked at closely here. Pixel history was not checked, so which draw wrote the occluding depth is still unknown. All sixteen PNGs are in `Docs/Ocean/Wake/Unity/DepthBands/`. The issue stays open until a shipping adjustment lands.
+
+## Issues 2 and 3 · resolved as you diagnosed
+
+With the wildlife roots parked ("Contact replay parked 19 wildlife roots at the origin" logged for each test), the dark sheet is gone from frame 070 and the grey solid is gone from frame 150.
+
+| 070 | 150 |
+| --- | --- |
+| ![](Ocean/Contact/Unity/cf4d9cd/Exterior-070.png) | ![](Ocean/Contact/Unity/cf4d9cd/Exterior-150.png) |
+
+## New observations at `cf4d9cd`
+
+- Frame 070 has one black speckled patch in the prop wash astern. It looks like the same depth rejection as issue 1.
+- Frame 227 has a small dark shape in the water below the bow, lower centre. Not identified.
+
+## Bow spray attachment
+
+| 227 | 274 |
+| --- | --- |
+| ![](Ocean/Contact/Unity/cf4d9cd/Exterior-227.png) | ![](Ocean/Contact/Unity/cf4d9cd/Exterior-274.png) |
+
+| Helm 350 | Helm 398 |
+| --- | --- |
+| ![](Ocean/Contact/Unity/cf4d9cd/Helm-350.png) | ![](Ocean/Contact/Unity/cf4d9cd/Helm-398.png) |
+
+The crest sits against the plating along the red stripe in 227 and 274, with a sheet curling off the shoulder in 274 and no detached wall of foam. The helm frames were returned but not assessed for individual drops. The `60f4688` frames for comparison are one folder up in `Docs/Ocean/Contact/Unity/`. All fourteen new frames are in `Docs/Ocean/Contact/Unity/cf4d9cd/`.
+
+## Not done on this side
+
+Motion capture at the low camera, pixel history, the Frame Debugger, the 16 cm trial, checks against gear at the stern, profiling of the extra quads, and any run under normal player control.
