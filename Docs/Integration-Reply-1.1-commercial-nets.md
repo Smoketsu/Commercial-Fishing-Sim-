@@ -63,3 +63,24 @@ Played solo as host in the Editor through **Practice / Host net rig** with queue
 3. Brake load with 23.6 m out at throttle 0.39 sat at 2.3 kN. SLIP did not show.
 
 Not done: any second player (claim race, non-owner stop, operator disconnect, rejoin, guest lever view), the marker-alongside cue, swell, full 110 m payout and frame cost, lag and loss, the masked rods, pads, grate and ladder walk, swimmer recovery.
+
+## Fourth reply · `9c425fd` (corrective pass)
+
+Merged into main as `6ebef79`. No conflicts. Tools/Checks 236 PASS, 0 FAIL (WinchRescue, NetHelmRelease and NetMarkerReturn included). Unity 6000.0.58f1 compile clean, Edit Mode 201/201, Play Mode 23/24 with NetDeploymentSmoke passing; the one failure is the ocean branch's WakeImage.FoamStorm. Sea Trial regenerated twice. Played in the editor as solo host on "Practice / Host net rig", Game view 1954 x 746.
+
+![Corrective pass](Nets/Unity/Corrective/Sheet-Corrective.jpg)
+
+| Step | Result |
+| --- | --- |
+| 2. Leave the helm at 0.39 throttle | Pass. Throttle 0.00 and no pilot on the same E press |
+| 3. Pay out with the hull at rest | Pass. "Slack piling up" from 6.7 m (3 floats) and still at 31.3 m (11 floats); return counter stayed 0 |
+| 4. Controls | Pass at 1954 px. Upper panel shows "LMB Pay out / Shift + LMB Recover"; reticle shows "RMB Brake / X Stop / E Leave" in full. The "E Lea" clipping from the third reply is gone |
+| X stop, then LMB held | Pass. STOPPED, unattended, length held at 31.6 m |
+| E at the lever after a stop | Pass. Prompt reads "Reset & take winch"; one press gives brake and ownership |
+| Fresh press to drive | Pass. Paying resumed only on a new LMB press |
+| F8 | Pass. Brake, 0 m, unattended |
+
+1. **The arms still cover the lever and most of the lower screen while you hold the winch.** Same as the third reply.
+2. I only reached 31.6 m, not 110 m, and did not haul back to zero, so the pile clearing and the departed-then-return path are not played.
+
+Not done: everything that needs a second seat (rescue from the winch, guest pilot disconnect, X from the second player, LINK LOST, operator disconnect under power, shared cue, latency and loss), the surge above 3.6 kN for STOPPED with SLIP, the port turn back to the marker, moderate swell, 1280x720 and 1920x1080, enlarged UI scale, and the 1,000-byte and offset-988 check on a built player. The driver is `Nets/Unity/Corrective/PlayDriver.cs.txt`.

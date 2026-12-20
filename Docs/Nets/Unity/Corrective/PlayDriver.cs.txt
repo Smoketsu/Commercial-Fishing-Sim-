@@ -1,0 +1,108 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using UnityEngine;
+using UnityEditor;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using Unity.Netcode;
+using Minnow;
+using V=System.Numerics.Vector3;
+
+public static class NetDrive2
+{
+    struct S{public string k,s;public float a,b;}
+    static List<S> steps; static int at,phase,frames,tick0; static string log=""; static float len0;
+    static SeaTrial t; static Watch sim; static NetworkManager net; static bool shift,lmb;
+    static FieldInfo Fi(string n)=>typeof(SeaTrial).GetField(n,BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public);
+    static void Set(string n,object v){Fi(n).SetValue(t,v);}
+    static T Get<T>(string n)=>(T)Fi(n).GetValue(t);
+    static void Keys(params Key[] k){var l=new List<Key>(k);if(shift)l.Add(Key.LeftShift);InputSystem.QueueStateEvent(Keyboard.current,new KeyboardState(l.ToArray()));}
+    static void MouseL(bool down){lmb=down;InputSystem.QueueStateEvent(Mouse.current,new MouseState{buttons=(ushort)(down?1:0)});}
+    static void Say(string m){log+=m+"\n";SessionState.SetString("net.log",log);Debug.Log("NETRIG "+m);}
+    static void A(string k,float a=0,float b=0,string s=""){steps.Add(new S{k=k,a=a,b=b,s=s});}
+    static string St(){var r=sim.NetRig;var me=sim.Crew[sim.Find(1)];return r==null?"no rig":"drive="+r.Drive+" owner="+r.Owner+" len="+r.Length.ToString("0.0")+" load="+r.Load.ToString("0")+" count="+r.Count+" piled="+r.Piled+" ret="+r.ReturnTicks+" rev="+r.Revision+" throttle="+sim.Throttle.ToString("0.00")+" mode="+me.Mode+" pos="+me.Pos.X.ToString("0.00")+","+me.Pos.Z.ToString("0.00")+" hud=["+Get<string>("status")+"]";}
+    static void Build()
+    {
+        steps=new List<S>();
+        A("wait",30);A("key",0,0,"F8|host reset");A("wait",100);A("say");
+        A("gohelm");A("key",0,0,"E|take helm");A("expect",0,0,"helm");A("hold",110,0,"W");A("say");A("key",0,0,"E|leave helm");A("expect",0,0,"coast");A("shot",0,0,"net2-coast");
+        A("go",0f,1.9f);A("go",0f,.2f);A("go",-.78f,-.4f);A("go",-.78f,-4.12f);A("aim");A("key",0,0,"E|take winch");A("expect",0,0,"owner");A("shot",0,0,"net2-lever");
+        A("wait",1500);A("say");
+        A("mouse",1);A("wait",500);A("expect",0,0,"paying");A("expect",0,0,"piled");A("shot",0,0,"net2-slack");A("wait",1500);A("say");A("expect",0,0,"piled");A("shot",0,0,"net2-slack-long");A("mouse",0);A("wait",60);A("expect",0,0,"brake");
+        A("key",0,0,"X|emergency stop");A("wait",30);A("expect",0,0,"stopped");A("shot",0,0,"net2-stopped");A("mouse",1);A("wait",60);A("expect",0,0,"stopped");A("mouse",0);
+        A("aim");A("key",0,0,"E|reset and take");A("wait",30);A("expect",0,0,"brake");A("expect",0,0,"owner");A("shot",0,0,"net2-reset");
+        A("mouse",1);A("wait",60);A("expect",0,0,"paying");A("mouse",0);A("wait",20);
+        A("key",0,0,"F8|host reset");A("wait",120);A("expect",0,0,"restored");
+    }
+    public static string Run()
+    {
+        EditorApplication.update-=Tick;
+        t=SeaTrial.Active; if(!t)return "no trial";
+        sim=Get<Watch>("sim");net=Get<NetworkManager>("net");
+        if(!net.IsListening)t.HostNetTrial();
+        log="";at=0;phase=0;frames=0;shift=lmb=false;Build();SessionState.SetString("net.done","");Say("start focused="+Application.isFocused);
+        EditorApplication.update+=Tick;return "armed "+steps.Count;
+    }
+    static void Done(string m){shift=false;Keys();MouseL(false);EditorApplication.update-=Tick;Say(m);SessionState.SetString("net.done",m);}
+    static void Next(){at++;phase=0;frames=0;}
+    static bool Walk(Sailor me,float x,float z)
+    {
+        float dx=x-me.Pos.X,dz=z-me.Pos.Z;
+        if(dx*dx+dz*dz<.12f*.12f){Keys();return true;}
+        float yaw=Get<float>("yaw");V f=Motor.Wish(new Command{Z=1,Yaw=yaw}),r=Motor.Wish(new Command{X=1,Yaw=yaw});
+        float af=dx*f.X+dz*f.Z,ar=dx*r.X+dz*r.Z;var k=new List<Key>();
+        if(af>.06f)k.Add(Key.W);else if(af<-.06f)k.Add(Key.S);
+        if(ar>.06f)k.Add(Key.D);else if(ar<-.06f)k.Add(Key.A);
+        Keys(k.ToArray());return false;
+    }
+    static void Tick()
+    {
+        try{
+            if(!Application.isPlaying||!t){Done("ABORT session ended at step "+at);return;}
+            if(at>=steps.Count){Done("FINISHED all "+steps.Count+" steps");return;}
+            int s=sim.Find(1);if(s<0||sim.NetRig==null){if(++frames>1500)Done("FAIL no sailor or rig");return;}
+            var me=sim.Crew[s];var st=steps[at];frames++;var r=sim.NetRig;
+            switch(st.k){
+                case "wait":if(frames>=st.a)Next();break;
+                case "say":Say(St());Next();break;
+                case "shot":if(phase==0){ScreenCapture.CaptureScreenshot("Temp/"+st.s+".png");phase=1;}else if(frames>6)Next();break;
+                case "gohelm":case "go":{
+                    float x=st.a,z=st.b;if(st.k=="gohelm"){x=Deck.Pilot.X;z=Deck.Pilot.Z-.35f;}
+                    if(frames>2500){Done("FAIL walk to "+x+","+z+" stuck "+St());return;}
+                    if(Walk(me,x,z)){Say("at "+me.Pos.X.ToString("0.00")+","+me.Pos.Z.ToString("0.00"));Next();}break;}
+                case "aim":{
+                    bool hit=false;float by=0,bp=0,bs=-2;V eye=me.Pos+V.UnitY*(me.Height-.15f);V want=V.Normalize(NetGear.Lever-eye);
+                    for(float yaw=0;yaw<360;yaw+=3)for(float pitch=-10;pitch<=80;pitch+=3){var c=me;c.Yaw=yaw;c.Pitch=pitch;if(!NetGear.Reach(c,true))continue;
+                        float a=pitch*.017453293f;V dir=Motor.Wish(new Command{Z=1,Yaw=yaw})*MathF.Cos(a)-V.UnitY*MathF.Sin(a);float sc=V.Dot(dir,want);if(sc>bs){bs=sc;by=yaw;bp=pitch;hit=true;}}
+                    if(!hit){Done("FAIL cannot aim at lever "+St());return;}
+                    Set("yaw",by);Set("pitch",bp);if(frames>=8){Say("aim yaw="+by+" pitch="+bp);Next();}break;}
+                case "key":{
+                    var kk=st.s.Split('|');
+                    if(phase==0){Keys((Key)Enum.Parse(typeof(Key),kk[0]));phase=1;frames=0;}
+                    else if(phase==1){if(frames>=3){Keys();phase=2;frames=0;}}
+                    else if(frames>=25){Say(kk[0]+" "+kk[1]+" -> "+St());Next();}
+                    break;}
+                case "hold":{if(phase==0){Keys((Key)Enum.Parse(typeof(Key),st.s));phase=1;}else if(frames>=st.a){Keys();Next();}break;}
+                case "shift":shift=st.a>0;Keys();if(frames>=3)Next();break;
+                case "mouse":if(phase==0){len0=r.Length;MouseL(st.a>0);phase=1;}else if(frames>=4){Say((st.a>0?"LMB down":"LMB up")+(shift?" +Shift":"")+" -> "+St());Next();}break;
+                case "expect":{
+                    bool ok=false;
+                    switch(st.s){
+                        case "helm":ok=me.Mode==Mode.Helm;break;
+                        case "deck":ok=me.Mode==Mode.Deck;break;
+                        case "coast":ok=me.Mode==Mode.Deck&&sim.Throttle==0&&sim.Pilot==0;break;
+                        case "piled":ok=r.Piled;break;
+                        case "owner":ok=r.Owner==1;break;
+                        case "paying":ok=r.Drive==NetDrive.Paying&&r.Length>len0;break;
+                        case "recovering":ok=r.Drive==NetDrive.Recovering&&r.Length<len0;break;
+                        case "brake":ok=r.Drive==NetDrive.Brake;break;
+                        case "stopped":ok=r.Drive==NetDrive.Stopped;break;
+                        case "cut":ok=r.Drive==NetDrive.Cut&&r.Count==0&&r.Load<1;break;
+                        case "restored":ok=r.Drive==NetDrive.Brake&&r.Length<.5f&&r.Owner==0;break;
+                    }
+                    Say((ok?"PASS ":"FAIL ")+st.s+" "+St());Next();break;}
+            }
+        }catch(Exception e){Done("EXC "+e);}
+    }
+}
