@@ -37,7 +37,11 @@ namespace Minnow
             Application.runInBackground=true;
             PrepareDial();PrepareGlyphs();
             Time.fixedDeltaTime=Motor.Dt;
+#if MINNOW_COMMERCIAL
+            net.NetworkConfig.ProtocolVersion=19;
+#else
             net.NetworkConfig.ProtocolVersion=17;
+#endif
             net.NetworkConfig.ConnectionApproval=true;
             net.ConnectionApprovalCallback=Approve;
             net.OnClientDisconnectCallback+=Disconnected;
@@ -217,6 +221,7 @@ namespace Minnow
                 }
                 else if(company.Frozen) vessel.body.isKinematic=true;
             }
+            if(company?.Book.Trade!=null && board?.Revision!=company.Book.Revision)publish=true;
             PublishBoard();
             var c=sim.Crew;
             var snap=new Snapshot{Tick=++tick,Risk=sim.Risk,RecoveryClock=returnClock,Epoch=epoch,Hull=pose,Sea=(byte)ocean.SeaState,

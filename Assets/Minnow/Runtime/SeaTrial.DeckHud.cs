@@ -164,15 +164,17 @@ namespace Minnow
                     showBuyer=!menu && to.Length()<350;
                 }
                 Tile(16,y+=40,294,35,$"Banked ${board.Banked}    Owed ${board.Owed}",paper,DeckIcon.None,18);
-                Tile(16,y+=40,294,35,$"Secured est. ${Harbor.Secured(h)} · Sell to count",honey,DeckIcon.Box,17);
+                Tile(16,y+=40,294,35,$"Secured est. ${Harbor.Secured(h)+board.CargoValue(false)} · Sell to count",honey,DeckIcon.Box,17);
                 if(summary || inside || h.Count>0 || latest.Fishing.Pending>0)
                 {
-                    Tile(16,y+=40,294,35,$"Loose ${Harbor.Price(h.CurrentCents,false)} at risk · {latest.Fishing.Pending} pending",honey,DeckIcon.None,17);
-                    Tile(16,y+=40,294,35,$"Late tow ${Harbor.Secured(h,true)} cash · No credit",paper,DeckIcon.None,17);
+                    Tile(16,y+=40,294,35,$"Loose ${Harbor.Price(h.CurrentCents,false)+board.CargoValue(true)} at risk · {latest.Fishing.Pending} pending",honey,DeckIcon.None,17);
+                    Tile(16,y+=40,294,35,$"Late tow ${Harbor.Secured(h,true)+board.CargoValue(false,true)} cash · No credit",paper,DeckIcon.None,17);
                 }
                 if(summary)
                 {
-                    Tile(16,y+=40,294,35,$"{h.Slots}/6 boxes · {h.Count}/4 in tub",paper,DeckIcon.None,17);
+                    if(board.LoadCount>0)
+                        Tile(16,y+=40,294,35,$"Commercial {board.LoadCount} fish · {board.LoadGrams/1000f:F1} kg",paper,DeckIcon.Box,17);
+                    Tile(16,y+=40,294,35,$"{h.Slots}/{6-h.ReservedSlots} rod boxes · {h.Count}/4 in tub",paper,DeckIcon.None,17);
                     if(h.NextGradeTicks>=0 && h.Stage==Pack.Filling && h.Count>0)
                         Tile(16,y+=40,294,35,$"Next price drop in {(h.NextGradeTicks+49)/50}s",honey,DeckIcon.None,17);
                     if(!latest.Fishing.Port.Moving && h.FirstLanding>0 && h.Slots<6 && self.Mode!=Mode.Ghost)
@@ -184,8 +186,8 @@ namespace Minnow
             }
             if(board.Lines==0 || !inside || !Harbor.Safe(f,DockSkill))return null;
             if(!board.Tied)return "M  Tie up";
-            if(saleHeld>0)return $"Hold H  Sell ${DeckDisplay.Estimate(h)} · Release to cancel";
-            return Time.unscaledTime<cancelledUntil?"Sale cancelled · Hold H to retry":$"Hold H  Sell ${DeckDisplay.Estimate(h)} · End day     M  Cast off";
+            if(saleHeld>0)return $"Hold H  Sell ${DeckDisplay.Estimate(h)+board.CargoValue(false)+board.CargoValue(true)} · Release to cancel";
+            return Time.unscaledTime<cancelledUntil?"Sale cancelled · Hold H to retry":$"Hold H  Sell ${DeckDisplay.Estimate(h)+board.CargoValue(false)+board.CargoValue(true)} · End day     M  Cast off";
         }
     }
 }

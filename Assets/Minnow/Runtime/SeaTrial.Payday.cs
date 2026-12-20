@@ -66,10 +66,20 @@ namespace Minnow
                 if(string.IsNullOrWhiteSpace(slotName) || slotName.Length>16 ||
                     !System.Text.RegularExpressions.Regex.IsMatch(slotName,"^[a-zA-Z0-9_-]+$"))
                 {status="Use letters, digits, - or _ for the save slot.";return false;}
+#if MINNOW_COMMERCIAL
+                string path=Path.Combine(Application.persistentDataPath,"Payday-Commercial","company-"+slotName+".bin");
+#else
                 string path=Path.Combine(Application.persistentDataPath,"Payday","company-"+slotName+".bin");
+#endif
                 try
                 {
+#if MINNOW_COMMERCIAL
+                    var book=File.Exists(path)?PortCodec.Load(path):Company.Trial();
+                    if(book.Trade==null)throw new InvalidDataException("Use a separate trial copy.");
+#else
                     var book=PortCodec.Load(path);
+                    if(book.Trade!=null)throw new InvalidDataException("Commercial trial requires protocol 19.");
+#endif
                     company=new Payday(book,b=>PortCodec.Save(path,b),Guid.NewGuid().GetHashCode());
                     if(!company.Admits(profile) || (book.Members.Count>0 && book.Members[0].Profile!=profile))
                     {
@@ -178,6 +188,20 @@ namespace Minnow
             if(company.Frozen && !vessel.body.isKinematic) vessel.body.isKinematic=true;
             publish=true;
         }
+#if MINNOW_COMMERCIAL
+        // Called locally after authoritative gear resolution. Never expose this as a client RPC.
+        public bool CommitLanding(int generation,int revision,params CargoItem[] changed)
+        {
+            if(!net.IsServer || company==null || !Sailing ||
+                !company.TransferCargo(generation,revision,ref sim.Fishing,changed))return false;
+            publish=true;return true;
+        }
+        public int LandingRevision=>company?.HoldRevision??0;
+        // The hull owner supplies a host-side fit check. Without a fitter, leave the counter locked.
+        public Func<Installation,bool> CanInstall {get;set;}
+        bool ledgerOnly;
+        bool FitsTrial(Installation fit)=>CanInstall!=null?CanInstall(fit):ledgerOnly;
+#endif
         public void PortRequest(ulong sender,PortOrder order)
         {
             if(!net.IsServer || returnClock.Active || company==null || company.Book.Seat(sender)<0) return;
@@ -189,6 +213,12 @@ namespace Minnow
                     company.Choose(sender,rev,order.Action==PortAction.Captain,order.Seat);break;
                 case PortAction.Train:case PortAction.Spec:case PortAction.Buy:
                     company.Outfit(sender,rev,order.Action,order.Seat,order.A,order.B);break;
+#if MINNOW_COMMERCIAL
+                case PortAction.Install:
+                    if(order.Seat>=0 && order.Seat<4)
+                        company.PurchaseFit(sender,rev,order.Trip,(Installation)order.Seat,order.A,FitsTrial);
+                    break;
+#endif
                 case PortAction.Depart:company.Depart(sender,rev);break;
                 case PortAction.Tie:case PortAction.CastOff:case PortAction.Bell:
                     int i=sim.Find(sender);
@@ -213,7 +243,8 @@ namespace Minnow
         public void ReadBoard(byte[] bytes)
         {
             var next=PortCodec.ReadReport(bytes);
-            if(board!=null && board.Revision>next.Revision) return;
+            if(board!=null && (board.Trade?.Id!=next.Trade?.Id || board.Revision>next.Revision ||
+                board.Generation>next.Generation))return;
             if(board!=null && board.Stage==TripStage.Sailing && next.Stage==TripStage.Settlement &&
                 ReturnClock.Cause(next.Last)==ReturnKind.None) Chime();
             if(board!=null && board.Stage==TripStage.Settlement && next.Last?.Signer>=0) Chime();
@@ -238,6 +269,10 @@ namespace Minnow
         void PublishBoard()
         {
             if(!publish || company==null || local==null) return;
+#if MINNOW_COMMERCIAL
+            company.Book.CounterReady=CanInstall!=null || ledgerOnly;
+            company.Book.SimulatedFits=CanInstall==null && ledgerOnly;
+#endif
             var data=PortCodec.Report(company.Book);
             ReadBoard(data);
             local.ReportRpc(data);

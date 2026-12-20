@@ -200,7 +200,7 @@ namespace Minnow
                     latest.Risk.Alert?"SQUALL   /   Q BRACE":null;
                 for(int i=0;i<6;i++)if(latest.At(i).Id!=0 && Danger.Wet(latest.At(i).Mode))alert="CREW OVERBOARD";
                 chart.Draw(pose,p,reviewing?1260:latest.DayClock<=0?-1:(latest.DayClock+49)/50,
-                    latest.Panel.Red!=0,latest.Sea,latest.Fishing.Hold.Total,alert);
+                    latest.Panel.Red!=0,latest.Sea,latest.Fishing.Hold.Total+(board?.LoadCount??0),alert);
                 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 if(full && inspect && !reviewing && net.IsHost && sim.Grounds!=null)
                     chart.Inspect(sim.Grounds,p,sim.Mate.MarkedId);
@@ -235,7 +235,7 @@ namespace Minnow
             }
             if(latest.DayClock>0)
             {
-                float speed=Course.Cruise(f,latest.Panel.Red!=0,latest.Sea,latest.Fishing.Hold.Total);
+                float speed=Course.Cruise(f,latest.Panel.Red!=0,latest.Sea,latest.Fishing.Hold.Total+(board?.LoadCount??0));
                 if(!r.Length(f.Origin,out float distance,true))
                 {danger=true;text=(text==null?"":text+"   /   ")+"Check return leg";}
                 else
