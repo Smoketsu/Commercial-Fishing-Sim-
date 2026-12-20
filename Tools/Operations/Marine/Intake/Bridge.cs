@@ -62,6 +62,10 @@ namespace Minnow.Marine.Intake
             }
             bin.Remove(c.Product);c.State=bait?Fate.Bait:Fate.Iced;Rev++;return true;
         }
+        internal void HandToCompany()
+        {
+            foreach(var c in iced)if(c.State==Fate.Iced)c.State=Fate.Consigned;
+        }
         public int Sell()
         {
             int delta=0;

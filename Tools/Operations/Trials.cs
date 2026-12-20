@@ -144,6 +144,13 @@ static partial class Trials
     }
     static void Main(string[] args)
     {
+        if(args.Length==3&&args[0]=="trial-copy")
+        {
+            PortCodec.CreateTrialCopy(args[1],args[2]);
+            var trial=PortCodec.Load(args[2]);
+            Console.WriteLine($"CFY5 trial copy created · Q{trial.Period} · {trial.Stage} · ${trial.Cash}");
+            return;
+        }
         if(args.Length==2&&args[0]=="service"){Test.Measure(args[1]);return;}
         if(args.Length==2&&args[0]=="prices"){Prices(args[1]);return;}
         if(args.Length==1){Directory.CreateDirectory(args[0]);Test.Measure(args[0]);Prices(args[0]);Lines(args[0]);Bell(args[0]);}

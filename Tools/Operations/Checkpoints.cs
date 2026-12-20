@@ -29,6 +29,9 @@ static partial class Trials
             List(0,1);List(0,10);List(10000);if(v>=4)List(0,0);
             byte[] data=mem.ToArray(),source=data.Concat(SHA256.HashData(data)).ToArray();
             File.WriteAllBytes(path,source);
+            PortCodec.CreateTrialCopy(path,path+".trial");
+            var trial=PortCodec.Load(path+".trial");
+            Check(trial.Trade!=null && trial.Cash==290 && trial.Last.InBox(0)==4,"legacy CFY5 copy");
             var b=PortCodec.Load(path);
             var copy=PortCodec.ReadReport(PortCodec.Report(b));
             Check(b.Cash==290&&copy.Last.InBox(0)==4&&copy.Members[1].Wallet==10&&copy.Members.All(m=>m.Profile==Guid.Empty)

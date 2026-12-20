@@ -6,7 +6,7 @@ using Minnow.Marine.Hauler;
 namespace Minnow.Marine
 {
     public enum Method { Rod, Net, Longline }
-    public enum Fate { Reserved, Gear, Table, Iced, Sold, Bait, Lost, Released }
+    public enum Fate { Reserved, Gear, Table, Iced, Sold, Bait, Lost, Released, Consigned }
     public readonly struct Specimen
     {
         public readonly StockKind Kind;

@@ -18,9 +18,10 @@ System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo
 int checks=0;
 void Check(bool ok,string reason){checks++;if(!ok)throw new Exception(reason);}
 var times=new List<double>();
-void Recover(bool reverse,bool bait,bool block)
+void Recover(bool reverse,bool bait,bool block,int seats)
 {
-    var v=new Voyage(18,1607);var t=new Trial(18,Drill.Soaked,voyage:v);var s=t.Gear;
+    var run=new CompanyVoyage(true,seats);
+    var v=new Voyage(run.Trip,1607);var t=new Trial(run.Trip,Drill.Soaked,voyage:v);var s=t.Gear;
     var pending=new List<Catch>();
     void Do(Act a){
         int rev=s.Revision,seq=s.Crew[1].Seq+1;
@@ -66,16 +67,19 @@ void Recover(bool reverse,bool bait,bool block)
     Check(kg>0&&center.X>0&&center.Z<0,"mass placement");
     if(!reverse)WriteLine($"Hydro probe {kg:F3} kg starboard, transverse {center.X*1000:F2} mm, longitudinal {center.Z*1000:F2} mm");
     v.Reconcile();
-    var manifest=Manifest.Read(SpeciesBridge.From(v,1,12).Snapshot());
+    var manifest=Manifest.Read(SpeciesBridge.From(v,run.Trip,12).Snapshot());
     Check(manifest.Sale(false,Loss.None)==(bait?230:270)&&manifest.LoadCount==(bait?5:6),"commercial line");
-    int cash=v.Receiver.Sell();
+    int cash=run.Sell(v,manifest);
     Check(v.HoldCentre(26500,1,out float empty).X==0&&empty==0,"sold mass");
     Check(cash==(bait?23000:27000)&&v.Receiver.Sell()==0,"cash");
     WriteLine($"End {(reverse?"B":"A")}  {(bait?5:6)} iced  {(bait?1:0)} bait  {cash} cents  blocked={block}  mm {string.Join(",",all.Select(x=>x.Fish.Millimetres))}");
 }
-Recover(false,false,false);Recover(true,false,true);Recover(true,true,false);
+for(int seats=2;seats<=6;seats++)
+{
+    Recover(false,false,false,seats);Recover(true,false,true,seats);Recover(true,true,false,seats);
 for(int mode=0;mode<3;mode++){
-    var v=new Voyage(20);var net=new SetReplay(v,mode);
+    var run=new CompanyVoyage(false,seats);
+    var v=new Voyage(run.Trip);var net=new SetReplay(v,mode);
     using var w=new BinaryWriter(File.Create($"net{mode}.bin"));
     while(!net.Done){
         net.Step();var g=net.Curtain;
@@ -99,11 +103,12 @@ for(int mode=0;mode<3;mode++){
         Check(n>0&&v.Receiver.Pour(v,net.Wet,i,0,1,true)==0,"retry");
         for(int j=0;j<n;j++)Check(v.Receiver.FinishOne(rows[i+j]),"net ice");i+=n;
     }
-    var netCargo=Manifest.Read(SpeciesBridge.From(v,1,6).Snapshot());
+    var netCargo=Manifest.Read(SpeciesBridge.From(v,run.Trip,6).Snapshot());
     Check(netCargo.Sale(false,Loss.None)==Harbor.Price(3750*rows.Count,false),"commercial net");
-    Check(v.Receiver.Sell()==3750*rows.Count,"herring");v.Reconcile();
+    Check(run.Sell(v,netCargo)==3750*rows.Count,"herring");v.Reconcile();
 }
 
+}
 foreach(var k in (StockKind[])Enum.GetValues(typeof(StockKind))){
     var sample=Enumerable.Range(1,100000).Select(x=>new Specimen(k,x,(int)k,5)).ToArray();
     var count=sample.Count(f=>f.Trophy());Check(count>870&&count<1130,"rarity");
