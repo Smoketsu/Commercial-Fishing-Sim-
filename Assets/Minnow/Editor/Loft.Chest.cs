@@ -95,7 +95,7 @@ namespace Minnow.Editor
             Pipe(Blue,drain+.055f*X,drain+.061f*X,.026f,10);
             Box(White,x+.43f,.167f,z-.385f,.012f,.01f,.044f);
             Bevel(Blue,x+.397f,.325f,z,.035f,.127f,.314f,.011f);
-            Mark("ICE",White,P(x+.417f,.325f,z),Z,Y,.015f);
+            InkFace(Blue,P(x+.4145f,.325f,z),Z*.146f,Y*.0525f,8,438,180,64);
 
             // Keep the centre clear above the ice bed for the removable tray.
             var rng=new System.Random(487);
@@ -139,7 +139,7 @@ namespace Minnow.Editor
             for(int i=-4;i<=4;i++)
                 if(Abs(i)>1) Bevel(White,x-.046f,.806f,z+i*.106f,.496f,.018f,.056f,.008f);
             Bevel(Blue,x-.04f,.806f,z,.277f,.012f,.166f,.005f);
-            Mark("ICE",White,P(x-.04f,.814f,z),Z,-X,.012f);
+            InkFace(Blue,P(x-.04f,.812f,z),Z*.078f,-X*.1335f,204,358,92,144);
             foreach(int s in Sides)
             {
                 V pin=IceStation.Hinge+s*.379f*Z;

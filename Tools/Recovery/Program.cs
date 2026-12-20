@@ -28,5 +28,6 @@ var shots=Enumerable.Range(0,18*20).Select(i=>{
 }).ToArray();
 Console.WriteLine($"{tug.Faces.Values.Sum(v=>v.Count)/3} tug triangles, {shots.Length} recovery poses");
 if(args.Length==1) File.WriteAllText(args[0],JsonSerializer.Serialize(new {
+    ink=tug.LiveryUV.Select(q=>new[]{q.X,q.Y}),
     mesh=tug.Faces.ToDictionary(p=>p.Key,p=>p.Value.Select(ExportPoint)),
     normals=tug.Normals.ToDictionary(p=>p.Key,p=>p.Value.Select(ExportPoint)),shots}));

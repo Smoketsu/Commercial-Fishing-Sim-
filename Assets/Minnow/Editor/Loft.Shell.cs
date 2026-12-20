@@ -100,7 +100,7 @@ namespace Minnow.Editor
                 Pipe(Alloy,P(s*2.25f,.98f,5.45f),P(0,.98f,5.45f),.035f);
                 Pipe(Light,P(s*1.12f,.65f,5.45f),P(s*1.12f,.98f,5.45f),.03f);
                 Box(Plate,s*1.15f,.42f,5.45f,2.3f,.84f,.09f);
-                Mark("TIN MINNOW",Dark,P(s*2.313f,.183f,3.716f),s*Z,Y,.043f);
+                InkFace(null,P(s*2.303f,.183f,3.716f),s*Z*1.26f,Y*.131f,8,8,1008,100);
                 // Stand-off bracket for the life ring above the starboard rail.
                 if(s>0)
                     foreach(float x in new[]{1.45f,1.83f})

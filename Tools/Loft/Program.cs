@@ -138,7 +138,30 @@ Console.WriteLine($"PASS  88 lid poses, tray + 4 fish + ice + cap envelope, min 
 foreach(var part in kit.Parts.Where(p=>p.Key.StartsWith("Hold ")))
     if(AtRest(part.Value).Any(v=>v.Y>.03f || MathF.Abs(v.X)>.30f || MathF.Abs(v.Z)>.30f))
         throw new Exception("Proud locker "+part.Key);
-if(kit.Parts.Values.SelectMany(g=>g.Faces.Keys).Distinct().Count()>32) throw new Exception("Gear palette overflow");
+int printed=0;
+foreach(var p in boat.Parts.Concat(kit.Parts).Concat(Loft.HarborTug().Parts))
+{
+    if(!p.Value.Faces.TryGetValue(Finishes.Livery,out var face)) continue;
+    bool gear=kit.Parts.ContainsKey(p.Key);
+    if(face.Count!=p.Value.LiveryUV.Count) throw new Exception("Label length "+p.Key);
+    for(int i=0;i<face.Count;i+=3)
+    {
+        Vector2 Point(int j)
+        {
+            var q=p.Value.LiveryUV[i+j];
+            if(gear) q=Loft.GearInk(q);
+            if(!(q.X>0 && q.X<1 && q.Y>(gear ? .125f:0) && q.Y<1)) throw new Exception("Label bounds "+p.Key);
+            return q;
+        }
+        var u=Point(1)-Point(0);var v=Point(2)-Point(0);
+        if(MathF.Abs(u.X*v.Y-u.Y*v.X)<1e-11f) throw new Exception("Label UV "+p.Key);
+    }
+    printed++;
+}
+if(printed!=16) throw new Exception($"Expected 16 marked meshes including gear and relief tug, got {printed}");
+Console.WriteLine("PASS  Livery, moving gear and recovery labels");
+Console.WriteLine($"Kit lids: {kit.Parts.Where(p=>p.Key.StartsWith("Hold ") || p.Key=="TrayCap").Sum(p=>p.Value.Faces.Values.Sum(f=>f.Count/3))} triangles");
+if(kit.Parts.Values.SelectMany(g=>g.Faces.Keys).Where(k=>k!=Finishes.Livery).Distinct().Count()>32) throw new Exception("Gear palette overflow");
 
 if(args.Length==1)
 {

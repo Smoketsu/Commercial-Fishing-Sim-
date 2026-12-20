@@ -117,6 +117,7 @@ namespace Minnow.Heron
         public void Crew()
         {
             Start(Run.Fishing,6);
+            Require(!HeronDeck.Clear(-2.88f,9.63f,false)&&!HeronDeck.Clear(2.97f,1.16f,false),"Mast and exhaust keep-outs");
             Require(!w.Move(0,new Command{Seq=1,X=float.NaN}),"Invalid direction");
             Require(w.Move(0,new Command{Seq=2,Z=1})&&!w.Move(0,new Command{Seq=1}),"Input ordering");
             Act(Job.Helm);
@@ -141,6 +142,7 @@ namespace Minnow.Heron
         public void SixMuster()
         {
             Start(Run.Fishing,6);
+            Require(!HeronDeck.Clear(-2.88f,9.63f,false)&&!HeronDeck.Clear(2.97f,1.16f,false),"Mast and exhaust keep-outs");
             for(int i=0;i<6;i++){
                 var p=w.Crew[i].Pos;
                 Require(HeronDeck.Clear(p.X,p.Z,false)&&Math.Abs(p.X)>.54f,"Invalid muster "+i);

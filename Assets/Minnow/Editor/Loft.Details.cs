@@ -130,7 +130,7 @@ namespace Minnow.Editor
             Bevel(Dark,1.014f,1.165f,3.472f,.327f,.184f,.21f,.019f);
             Box(Rubber,1.014f,1.165f,3.362f,.304f,.143f,.017f);
             Box("80BA91",.979f,1.181f,3.352f,.162f,.062f,.009f);
-            Mark("16",Dark,P(.974f,1.181f,3.345f),X,Y,.009f);
+            InkFace("80BA91",P(.979f,1.181f,3.3475f),X*.081f,Y*.031f,832,250,184,92);
             for(int j=0;j<5;j++)
             {
                 Box(j==0 ? Stripe : Plate,.913f+j*.032f,1.124f,3.348f,.024f,.019f,.021f);

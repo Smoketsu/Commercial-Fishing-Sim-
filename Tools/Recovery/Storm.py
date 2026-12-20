@@ -32,7 +32,13 @@ def material(paint):
  if m:return m
  m=bpy.data.materials.new(paint);m.use_nodes=True
  p=m.node_tree.nodes['Principled BSDF']
- p.inputs['Base Color'].default_value=[(v/255)**2.2 for v in bytes.fromhex(paint)]+[1]
+ if paint=='Livery':
+  tex=m.node_tree.nodes.new('ShaderNodeTexImage')
+  atlas=os.path.join(os.path.dirname(__file__),'../../Assets/Minnow/Art/Livery.png')
+  tex.image=bpy.data.images.load(os.path.abspath(atlas),check_existing=True)
+  m.node_tree.links.new(tex.outputs[0],p.inputs['Base Color'])
+ else:
+  p.inputs['Base Color'].default_value=[(v/255)**2.2 for v in bytes.fromhex(paint)]+[1]
  p.inputs['Roughness'].default_value=.18 if paint=='173947' else .41
  return m
 def mesh(name,verts,faces):
@@ -45,6 +51,10 @@ for i,(paint,v) in enumerate(data['mesh'].items()):
  vv+=v;nn+=data['normals'][paint]
  ff.extend((k,k+2,k+1) for k in range(start,len(vv),3));ids.extend([i]*(len(v)//3))
 tug=mesh('Pier 07',vv,ff)
+if 'ink' in data:
+ coords=[uv for paint,points in data['mesh'].items() for uv in (data['ink'] if paint=='Livery' else [(0,0)]*len(points))]
+ layer=tug.data.uv_layers.new()
+ for loop in tug.data.loops:layer.data[loop.index].uv=coords[loop.vertex_index]
 for paint in data['mesh']:tug.data.materials.append(material(paint))
 tug.data.polygons.foreach_set('material_index',ids)
 for f in tug.data.polygons:f.use_smooth=True

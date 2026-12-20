@@ -20,8 +20,17 @@ foreach(var part in kit.Parts)
         var n=part.Value.Normals[batch.Key];
         for(int i=0;i<p.Count;i++)
         {
-            var uv=part.Value.UVs[batch.Key][i]*Loft.GearUVScale;
-            if(!(Abs(uv.X)<.49f && Abs(uv.Y)<.49f)) throw new Exception("Palette spill in "+part.Key);
+            var point=part.Value.UVs[batch.Key][i];
+            if(batch.Key==Finishes.Livery)
+            {
+                var q=Loft.GearInk(point);
+                if(!(q.X>0 && q.X<1 && q.Y>.125f && q.Y<1)) throw new Exception("Gear label outside atlas");
+            }
+            else
+            {
+                var uv=point*Loft.GearUVScale;
+                if(!(Abs(uv.X)<.49f && Abs(uv.Y)<.49f)) throw new Exception("Palette spill in "+part.Key);
+            }
             if(!float.IsFinite(p[i].LengthSquared()) || !(Abs(n[i].Length()-1)<.001f))
                 throw new Exception("Bad geometry in "+part.Key);
             if(i%3==0 && V.Cross(p[i+1]-p[i],p[i+2]-p[i]).LengthSquared()<1e-15f)
@@ -271,7 +280,8 @@ if(args.Length>0)
 {
     var parts=kit.Parts.ToDictionary(p=>p.Key,p=>p.Value.Faces.Select(b=>{
         var (metal,gloss)=Loft.GearFinish(b.Key);
-        return new {colour=b.Key,metal,gloss,points=b.Value.Select(Vec),normals=p.Value.Normals[b.Key].Select(Vec)};
+        var ink=b.Key==Finishes.Livery ? p.Value.LiveryUV.Select(q=>new[]{q.X,q.Y}) : null;
+        return new {colour=b.Key,metal,gloss,ink,points=b.Value.Select(Vec),normals=p.Value.Normals[b.Key].Select(Vec)};
     }));
     File.WriteAllText(args[0],JsonSerializer.Serialize(new{parts,frames,axle=Vec(RodMotion.Axle),drum=Vec(RodMotion.Drum),
         fore=RodMotion.Fore,section=RodMotion.Section,tail=RodMotion.TailJoint,fin=RodMotion.FinJoint}));

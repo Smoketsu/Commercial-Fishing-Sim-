@@ -42,7 +42,13 @@ def mat(key,metal=0,gloss=.4):
     m=bpy.data.materials.new(key)
     m.use_nodes=True
     b=m.node_tree.nodes['Principled BSDF']
-    b.inputs['Base Color'].default_value=[(c/255)**2.2 for c in bytes.fromhex(key)]+[1]
+    if key=='Livery':
+        tex=m.node_tree.nodes.new('ShaderNodeTexImage')
+        atlas=os.path.join(os.path.dirname(__file__),'../../Assets/Minnow/Art/Livery.png')
+        tex.image=bpy.data.images.load(os.path.abspath(atlas),check_existing=True)
+        m.node_tree.links.new(tex.outputs[0],b.inputs['Base Color'])
+    else:
+        b.inputs['Base Color'].default_value=[(c/255)**2.2 for c in bytes.fromhex(key)]+[1]
     b.inputs['Metallic'].default_value=metal
     b.inputs['Roughness'].default_value=1-gloss
     return m
@@ -66,6 +72,10 @@ for name,groups in data['parts'].items():
             faces.append((k,k+2,k+1))
             mi.append(j)
     gear[name]=ob=mesh(name,pts,faces)
+    if any(g.get('ink') for g in groups):
+        coords=[uv for g in groups for uv in (g.get('ink') or [(0,0)]*len(g['points']))]
+        layer=ob.data.uv_layers.new()
+        for loop in ob.data.loops: layer.data[loop.index].uv=coords[loop.vertex_index]
     for g in groups:
         finish=mat(g['colour'],g['metal'],g['gloss'])
         if name in ('Mackerel','Peduncle','Fork') and data['frames'][0].get('hybrid'):

@@ -78,12 +78,12 @@ namespace Minnow.Editor
             Bevel(Finishes.House,0,2.582f,2.7f,3.16f,.055f,4.18f,0.018f);
             for(int j=-4;j<=4;j++) Box(Light,.302f*j,2.614f,2.75f,.042f,.02f,3.81f);
             Box(Blue,0,2.309f,.816f,1.51f,.175f,.029f);
-            Mark("TIN MINNOW",White,P(0,2.309f,.796f),X,Y,.023f);
+            InkFace(Blue,P(0,2.309f,.8015f),X*.755f,Y*.0875f,8,124,1008,110);
             Box(Steel,0,2.366f,2.68f,.94f,.065f,.244f);
             Box(White,0,2.329f,2.68f,.882f,.014f,.194f);
             Box(Dark,-.81f,1.12f,1,.178f,.25f,.084f);
             Box(Gold,-.81f,1.14f,1.053f,.103f,.104f,.04f);
-            Mark("DECK",White,P(-.81f,1.036f,1.045f),-X,Y,.005f);
+            InkFace(Dark,P(-.81f,1.12f,1.042f),-X*.089f,Y*.125f,312,358,112,144);
             Wipers();
         }
 
@@ -136,8 +136,7 @@ namespace Minnow.Editor
             Box(Rubber,.68f,1.194f,3.55f,.056f,.017f,.362f);
             Bevel(Blue,.99f,1.14f,3.84f,.34f,.164f,.39f,0.017f);
             for(int i=0;i<4;i++) Box(i==0 ? Red : Gold,.882f+.07f*i,1.224f,3.74f,.041f,.023f,.086f);
-            Mark("PWR",White,P(.91f,1.23f,3.842f),X,Z,.0035f);
-            Mark("COM",White,P(1.06f,1.23f,3.842f),X,Z,.0035f);
+            InkFace(Blue,P(.99f,1.222f,3.84f),X*.153f,Z*.178f,440,358,128,144);
             Pipe(Steel,P(0,.887f,3.4f),P(0,.947f,3.18f),.07f);
             Start("Helm glass",P(0,1.25f,3.342f));
             Rect("Helm",current.Pivot,.4032f*X,.1728f*Y,-Z);
@@ -151,7 +150,7 @@ namespace Minnow.Editor
             Pipe(Plate,wheel-.04f*Z,wheel+.05f*Z,.066f,40);
             Pipe(Dark,wheel-.041f*Z,wheel-.047f*Z,.051f,40);
             Hoop(Light,wheel-.048f*Z,X,Y,.041f,.002f,36);
-            Mark("TM",White,wheel-.049f*Z,X,Y,.0047f);
+            InkFace(Dark,wheel-.047f*Z,X*.051f,Y*.051f,680,250,136,92,40);
             for(int j=0;j<6;j++)
             {
                 V pin=wheel+.058f*P(Sin(j*PI/3),Cos(j*PI/3),0);

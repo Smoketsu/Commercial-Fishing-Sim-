@@ -21,14 +21,15 @@ for name, group in groups.items():
 
 # Check the exact bytes so a model with stale or renamed source maps fails here.
 art = Path(__file__).resolve().parents[2] / 'Assets/Minnow/Art/Marks.png'
-maps = {key for group in groups.values() for key in group['maps'].values() if key and key != 'Marks'}
+maps = {key for group in groups.values() for key in group['maps'].values() if key and key not in ('Marks','Livery')}
 files = [Path(f'{source}-{key}-{channel}.tga') for key in maps for channel in ('Colour','Mask','Normal')]
-files.append(art)
+files.extend([art,art.with_name('Livery.png')])
+files.append(Path(f"{source}-Helm.tga"))
 images = [im for im in bpy.data.images if im.source == 'FILE']
 assert len(images) == len(files), "Unexpected texture count"
 for path in files:
     image = bpy.data.images[path.name]
     assert image.packed_file and image.packed_file.data == path.read_bytes(), path
-    color = 'sRGB' if path == art or path.stem.endswith('-Colour') else 'Non-Color'
+    color = 'sRGB' if path.suffix == ".png" or path.stem.endswith("-Helm") or path.stem.endswith('-Colour') else 'Non-Color'
     assert image.colorspace_settings.name == color, path
 print(f'PASS  {len(groups)} meshes, {total} triangles and {len(files)} packed textures')

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UV=System.Numerics.Vector2;
 using V=System.Numerics.Vector3;
 using static System.MathF;
 
@@ -12,10 +13,31 @@ namespace Minnow.Editor
         internal sealed class Group
         {
             public V Pivot;
+            public readonly List<UV> LiveryUV=new List<UV>();
             public readonly List<System.Numerics.Vector2> PrintUV=new List<System.Numerics.Vector2>();
             public readonly List<System.Numerics.Vector2> FenderUV=new List<System.Numerics.Vector2>();
             public readonly Dictionary<string,V[]> Normals=new Dictionary<string,V[]>();
             public readonly Dictionary<string,System.Numerics.Vector2[]> UVs=new Dictionary<string,System.Numerics.Vector2[]>();
+
+            internal void Enamel(string finish,int x)
+            {
+                if(!Faces.TryGetValue(finish,out var src)) return;
+                var dst=Faces[Finishes.Livery];
+                for(int i=0;i<src.Count;i+=3)
+                {
+                    V a=src[i],b=src[i+1],c=src[i+2];
+                    V normal=V.Normalize(V.Cross(b-a,c-a));
+                    for(int j=i;j<i+3;j++)
+                    {
+                        // Give each triangle a valid tangent basis within a solid swatch.
+                        var q=Finishes.UV(finish,src[j]-a,normal)*12;
+                        if(Abs(q.X)>31 || Abs(q.Y)>27) throw new System.InvalidOperationException("Enamel UV overflow");
+                        dst.Add(src[j]);
+                        LiveryUV.Add(new UV((x+q.X)/1024,(37+q.Y)/512));
+                    }
+                }
+                Faces.Remove(finish);
+            }
 
             // Preserve hard chines, caps and gaskets. Smooth the wall of each tube and the
             // longitudinal hull surface even when a finish boundary splits their vertices.
@@ -37,7 +59,8 @@ namespace Minnow.Editor
                             if(!neighbours.TryGetValue(id,out var near)) neighbours[id]=near=new List<V>();
                             if(!near.Contains(n)) near.Add(n);
                             normals[j]=n;
-                            uv[j]=batch.Key==Finishes.Print ? PrintUV[j] :
+                            uv[j]=batch.Key==Finishes.Livery ? LiveryUV[j] :
+                                batch.Key==Finishes.Print ? PrintUV[j] :
                                 batch.Key==Finishes.Fender ? FenderUV[j] : Finishes.UV(batch.Key,v[j]+Pivot,n);
                         }
                     }
@@ -79,7 +102,16 @@ namespace Minnow.Editor
             WorkDeck();
             LooseGear();
             PersonalEffects();
-            foreach(var group in Parts.Values) group.Prepare();
+            foreach(var group in Parts.Values)
+            {
+                // Avoid a second material just for enamel plate edges and the radio surround.
+                if(group.Faces.ContainsKey(Finishes.Livery))
+                {
+                    group.Enamel(Blue,628);
+                    group.Enamel("80BA91",716);
+                }
+                group.Prepare();
+            }
         }
 
         // Explicit outward direction keeps mirrored port and starboard faces consistent.
@@ -166,27 +198,39 @@ namespace Minnow.Editor
                     Panel(paint,Radial(i,j),Point(i,j),Point(i+1,j),Point(i+1,j+1),Point(i,j+1));
         }
         // Small raised stencil. A single stroke alphabet avoids font dependencies.
-        static readonly Dictionary<char,string> Letters=new Dictionary<char,string>
+
+        // Assign an existing plate or cap to the opaque lettering atlas. Matching is
+        // local to the current moving mesh and checked so changed fittings fail the bake.
+        // A null finish denotes a single painted quad on a larger uninterrupted surface.
+        void InkFace(string finish,V centre,V right,V up,int x,int y,int w,int h,int expected=2)
         {
-            ['E']="44040040 0232",['0']="100103143443413010",['7']="044410",['8']="100103143443413010 0242",
-            ['9']="00304143341403021242",['R']="000434433202 2240",['U']="040110304144",
-            ['D']="00042443313000",['K']="0400 0244 0240",['P']="000434433202",['C']="44341403011040",
-            ['T']="0444 2420",['I']="0444 2420 0040",['N']="00044044",
-            ['M']="0004224440",['O']="100103143443413010",['W']="0410223044",
-            ['1']="132420 1030",['2']="0314344332010040",['3']="043443322231413000",
-            ['4']="042242 3430",['5']="44040232413000",['6']="341403011030413202"
-        };
-        void Mark(string text,string paint,V centre,V right,V up,float unit)
-        {
-            for(int i=0;i<text.Length;i++)
+            V origin=centre-current.Pivot, axis=V.Normalize(V.Cross(up,right));
+            float U(V v)=>V.Dot(v-origin,right)/right.LengthSquared();
+            float T(V v)=>V.Dot(v-origin,up)/up.LengthSquared();
+            bool OnFace(V v)=>Abs(V.Dot(v-origin,axis))<.00005f &&
+                Abs(U(v))<1.001f && Abs(T(v))<1.001f;
+            if(!current.Faces.TryGetValue(Finishes.Livery,out var dst))
+                current.Faces.Add(Finishes.Livery,dst=new List<V>());
+            int start=dst.Count;
+            if(finish==null)
+                Rect(Finishes.Livery,centre,right,up,axis);
+            else
             {
-                if(!Letters.TryGetValue(text[i],out string strokes)) continue;
-                V Point(string line,int k)=>centre+unit*(right*((i-(text.Length-1)*.5f)*6+line[k]-'0'-2)
-                    +up*(line[k+1]-'0'-2));
-                foreach(string line in strokes.Split(' '))
-                    for(int k=2;k<line.Length;k+=2)
-                        Pipe(paint,Point(line,k-2),Point(line,k),unit*.44f,6);
+                var src=current.Faces[finish];
+                for(int i=src.Count-3;i>=0;i-=3)
+                {
+                    if(!OnFace(src[i]) || !OnFace(src[i+1]) || !OnFace(src[i+2])) continue;
+                    if(V.Dot(V.Cross(src[i+1]-src[i],src[i+2]-src[i]),axis)<=0) continue;
+                    dst.AddRange(src.GetRange(i,3));
+                    src.RemoveRange(i,3);
+                }
+                if(src.Count==0) current.Faces.Remove(finish);
             }
+            if(dst.Count-start!=3*expected)
+                throw new System.InvalidOperationException($"Livery tile {x},{y} at {centre} found {(dst.Count-start)/3} faces");
+            for(int i=start;i<dst.Count;i++)
+                current.LiveryUV.Add(new UV((x+.5f*w*(1+U(dst[i])))/1024,
+                    1-(y+.5f*h*(1-T(dst[i])))/512));
         }
     }
 }

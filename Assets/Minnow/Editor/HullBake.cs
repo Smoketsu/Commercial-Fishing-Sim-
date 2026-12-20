@@ -78,9 +78,9 @@ namespace Minnow.Editor
                 material.SetFloat("_Metallic",.06f);
                 material.SetFloat("_Smoothness",.91f);
             }
-            else if(key==Finishes.Print)
+            else if(key==Finishes.Print || key==Finishes.Livery)
             {
-                const string atlas="Assets/Minnow/Art/Marks.png";
+                string atlas="Assets/Minnow/Art/"+key+".png";
                 var image=AssetDatabase.LoadAssetAtPath<Texture2D>(atlas);
                 if(!image) throw new System.IO.FileNotFoundException("Missing crew artwork",atlas);
                 material.SetTexture("_BaseColorMap",image);
