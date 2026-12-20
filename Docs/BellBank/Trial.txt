@@ -1,0 +1,31 @@
+PASS Inside Bells both ways 723.2 m, min gap 11.3 m, beyond 60 m 55.6 m, spare s (8 min empty/4/4+front; 3 min 4/slow) 450.5 415.3 295.3 715.3 631.4
+PASS Outer Rib both ways 1636.8 m, min gap 11.3 m, beyond 60 m 42.6 m, spare s (8 min empty/4/4+front; 3 min 4/slow) 53.3 -26.4 -146.4 273.6 83.7
+PASS North Run both ways 2169.5 m, min gap 11.3 m, beyond 60 m 55.6 m, spare s (8 min empty/4/4+front; 3 min 4/slow) -178.3 -283.9 -403.9 16.1 -235.6
+PASS North / west lip both ways 1972.2 m, min gap 11.3 m, beyond 60 m 55.6 m, spare s (8 min empty/4/4+front; 3 min 4/slow) -92.5 -188.5 -308.5 111.5 -117.4
+  <407, 0, 448> min direct axis 13.70
+  <435, 0, 430> min direct axis 45.89
+  <999, 0, 670> min direct axis 30.98
+  <1010, 0, 655> min direct axis 48.37
+PASS blocked shortcut, missed first turn, occlusion, quay, bounds, loaded observed speed, 36 m fillets. 4.6 m/s, 2 s reaction + 0.6 m/s² braking = 26.84 m.
+PASS 2 synthetic seats, 2/100 display packets dropped, 1 delayed copies rejected, rejoin, epoch and expiry
+PASS 4 synthetic seats, 6/300 display packets dropped, 3 delayed copies rejected, rejoin, epoch and expiry
+PASS 6 synthetic seats, 10/500 display packets dropped, 5 delayed copies rejected, rejoin, epoch and expiry
+Model Inside Bells out, empty 170.4s vs empty planner 157.2s. min gap 11.3m, goal 3, speed 2.0kn
+Model Inside Bells home, six slots 170.3s vs empty planner 157.2s. min gap 12.9m, goal 3, speed 2.0kn
+Model Outer Rib out, empty 364.2s vs empty planner 355.8s. min gap 11.3m, goal 3, speed 2.0kn
+Model Outer Rib home, six slots 364.2s vs empty planner 355.8s. min gap 13.4m, goal 3, speed 2.0kn
+Model North Run out, empty 487.5s vs empty planner 471.6s. min gap 11.3m, goal 4, speed 2.0kn
+Model North Run home, six slots 487.7s vs empty planner 471.6s. min gap 12.9m, goal 4, speed 2.0kn
+Model North / west lip out, empty 445.9s vs empty planner 428.7s. min gap 11.3m, goal 4, speed 2.0kn
+Model North / west lip home, six slots 445.9s vs empty planner 428.7s. min gap 12.9m, goal 4, speed 2.0kn
+Model 4.6 m/s, 2 s reaction then astern to 2 kn 19.3m
+PASS mark, stationary, handoff, lease, stale lead, blocked route, waypoint cap, shared stock, deep miss
+PASS tow=False, both warnings, 43 ticks / last tick, speed, repeated confirmation, 12 secured. Practice cash 450, credit 450
+PASS tow=True, both warnings, 43 ticks / last tick, speed, repeated confirmation, 12 secured. Practice cash 225, credit 0
+seed83 mode=0 passes=0 err=100.12753 n=0
+PASS mode 0, 100 sets, empty 86, reserved 96, two fixes 0
+seed83 mode=1 passes=0 err=38.356167 n=0
+PASS mode 1, 100 sets, empty 40, reserved 431, two fixes 0
+seed83 mode=2 passes=2 err=1.8212034 n=12
+PASS mode 2, 100 sets, empty 3, reserved 1142, two fixes 95
+PASS 100/100 replay + next day, 63000 ticks each, reachable lee & 1498600 sample checks every 10 s incl. endpoints

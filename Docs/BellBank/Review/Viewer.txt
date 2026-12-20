@@ -1,0 +1,9 @@
+view 0 PASS
+view 1 PASS
+view 2 PASS
+view 3 PASS
+view 4 PASS
+view 5 PASS
+view 6 PASS
+time 0.81
+PASS WebGL final sample, tender, scrub, play/pause, orbit, fog, zoom, reset and mobile width

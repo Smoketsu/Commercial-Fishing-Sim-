@@ -1,0 +1,121 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Working waters • Regional atlas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#122f39;background:#f4f1e8;font:16px/1.5 system-ui,sans-serif}header,nav{background:#102e39;color:#f7f4ea}header{border-top:5px solid #e39b48}main,.bar,nav>div,footer{max-width:1320px;margin:auto;padding:0 32px}.bar{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-block:17px}.bar b{font:700 22px Georgia}.bar span,.eyebrow,small{font:700 11px/1.4 ui-monospace,monospace;letter-spacing:1.6px;text-transform:uppercase}.bar span{color:#abd6cf}nav>div{display:flex;gap:6px;overflow:auto}button,a,input{cursor:pointer}button{font:600 14px system-ui;background:none;border:1px solid #94a8a4;color:#153f49;border-radius:4px;padding:8px 12px}button:hover{background:#dfebe5}button[aria-pressed=true]{background:#164953;color:white;border-color:#164953}nav button{color:#d9e6e4;border:none;white-space:nowrap;flex:1;border-radius:0;border-bottom:4px solid transparent;padding:10px 14px}nav button:hover{background:#22505e}nav button[aria-pressed=true]{background:#204957;border-color:#eeaf51;color:white}h1,h2,h3,p,figure{margin:0}h1{font:normal clamp(42px,4.7vw,68px)/1.08 Georgia;letter-spacing:-2px}h2{font:normal 29px Georgia;line-height:1.2}h3{font:700 19px Georgia}a{color:#126663;text-underline-offset:3px}p{margin:9px 0}.eyebrow{color:#266c6a;margin-bottom:6px}.title{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:22px 0 18px}.title aside{text-align:right}.columns{display:grid;grid-template-columns:1.3fr 1fr;gap:26px}.map{border:1px solid #6b888a;overflow:hidden;background:#aad2d3;position:relative;aspect-ratio:4/3}svg,canvas{width:100%;display:block;position:absolute;inset:0}svg text{font:650 17px system-ui;fill:#0d3444;paint-order:stroke;stroke:#f6f5e9;stroke-width:4.5;stroke-linejoin:round;text-anchor:middle}svg text.note{font:500 14px monospace;stroke-width:3}svg text.depth{font:italic 15px Georgia;stroke:none;fill:#143e50}#harbour,#concept{background-image:url(@HARBOR@);background-size:200% 300%;aspect-ratio:3;position:relative}#concept{background-image:url(@VIEWS@);background-size:200% 200%;aspect-ratio:1.6}figure small{position:absolute;left:0;bottom:0;padding:5px 9px;background:#0d3039de;color:white;font-size:10px}article{min-width:0}article h2{margin-top:15px}#call{border-left:4px solid #cd743d;padding:6px 0 6px 16px;margin-top:13px;font:italic 21px/1.35 Georgia}.legend{font-size:13px;display:flex;gap:15px;flex-wrap:wrap;padding:8px 0;color:#3e5d61}.buttons{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.scrub{display:flex;align-items:center;gap:12px;margin-top:12px}.scrub input{flex:1;min-width:50px}input{accent-color:#1f716f}output,b{font-variant-numeric:tabular-nums}.scrub output{font:600 13px monospace}section{margin-top:25px;padding:23px 0;border-top:1px solid #8ea7a6}.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:18px}.trio div{padding:12px 6px;border-top:3px solid #327571}.trio div:first-child{border-color:#bf6836}.trio small{color:#417076}.plan{background:#e1e8e1;padding:18px 20px;margin-top:14px}.plan label{display:block;font-size:14px;font-weight:600;margin:10px 0}.plan input[type=range]{width:100%;display:block}.plan output{float:right}.plan strong{display:block;font:normal 34px Georgia;margin-top:10px}#extra[hidden]{display:none}footer{font-size:13px;color:#466066;padding-block:18px 36px}details{padding:15px 0;border-top:1px solid #94a8a4}summary{cursor:pointer;font-weight:600}.spaced{margin-top:15px}#ref{margin-top:12px}#work{font-size:15px}#mode{font:700 12px monospace;letter-spacing:1px}#time{font-size:14px}.quiet{font-size:14px;color:#456068}#concept{margin:10px 0}
+@media(max-width:900px){.columns,.trio{grid-template-columns:1fr}.trio{gap:4px}.bar,main,nav>div,footer{padding-inline:15px}.bar span{font-size:9px}.title{align-items:start;flex-direction:column}.title aside{text-align:left}.scrub{gap:5px}.scrub output{font-size:11px}button{font-size:13px;padding:7px}.legend{gap:7px}svg text{font-size:17px}.title h2{font-size:23px}}
+</style>
+<header><div class="bar"><b>Working waters</b><span>Commercial Fishing Simulator &nbsp; / &nbsp; 1.5 &nbsp; · &nbsp; Design atlas</span></div></header><nav><div id="ports"></div></nav>
+<main>
+<div class="title"><div><div class="eyebrow" id="tag"></div><h1 id="title"></h1></div><aside><div class="eyebrow" id="target"></div><h2 id="job"></h2></aside></div>
+<div class="columns"><div>
+<div class="map"><canvas id="sea" width="800" height="600"></canvas><svg id="map" viewBox="0 0 800 600" role="img"></svg></div>
+<div class="legend"><b>━ Out & back</b><span>┄ Alternative</span><span>▨ Habitat</span><span>＋ Rescue water</span><span>△ Hazard</span></div>
+<div class="buttons" id="routes"></div>
+<div class="scrub"><button id="play">Run passage</button><input id="position" aria-label="Route position" type="range" min="0" max="1000" value="0"><output id="stage"></output></div>
+<p class="quiet" id="phase"></p></div>
+<article><figure id="harbour"><small>Harbor concept · illustration</small></figure>
+<h2 id="port"></h2><p id="take"></p><p id="ref"></p><p id="sound"></p><div id="call"></div><p id="work"></p></article></div>
+<div id="extra">
+<section class="columns"><div><div class="eyebrow">02 / Local knowledge</div><h2>Pass Split Teeth</h2><div class="buttons spaced"><button id="drawing">Concept art</button><button id="model">Tin Minnow mesh</button></div><figure id="concept"><small>Camera concept · illustrative</small></figure>
+<div class="buttons"><button id="helm">Wheelhouse</button><button id="outside">Exterior</button><button id="clear">Clear</button><button id="fog">Fog</button></div>
+<p id="viewNote" class="quiet"></p><p class="quiet">At the second bell the direct course runs 075° true. Outbound, keep both teeth to port and the double diamond to starboard. On the reverse leg, swap sides. Listen to the two buoy studies.</p>
+<div class="buttons"><button id="one">● Low single</button><button id="two">◇ High pair</button><button id="stop">Silence</button></div>
+</div><article><div class="eyebrow">Tin Minnow  /  21-minute day</div><h2>Can we afford another pass?</h2>
+<div class="plan"><div id="mode"></div><label>Work including haul and pack <output id="workLabel"></output><input id="duration" type="range" min="0" max="12" step=".5" value="8"></label><label>Full boxes <output id="bLabel"></output><input id="boxes" type="range" min="0" max="6" value="4"></label>
+<label><input id="front" type="checkbox"> Add a two-minute front</label><strong id="spare"></strong><p id="time"></p><div class="buttons"><button id="short">Try three minutes</button><button id="reset">Reset</button></div></div>
+<p class="quiet">Select a route under the map. Empty speed is 4.6 m/s. Home time rises by 1.4% per fish. Each full box holds four. Allow 15 seconds once for docking. The slower estimate adds 24% to sailing. These estimates assume the catch and do not predict yield.</p>
+<p><a href="https://www.portofsiglufjordur.is/the-herring-era-museum1113ada1" target="_blank" rel="noopener">See the historic salting station and factory reference ↗</a></p>
+</article></section></div>
+<section><div class="eyebrow" id="story"></div><h2 id="again"></h2><div id="beats" class="trio"></div></section>
+<details><summary>Chart conventions and campaign boundaries</summary><p>The first map crops existing Gull Inlet geometry to the buyer and nearby banks. Its grid is 100 m. Bell Bank uses the practice coordinates, 250 m grid and a seabed sampled every 10 m. Figures are metres below mean water. The later four diagrams are north-up layouts without a distance scale. Colored hatching shows potential habitat. No chart reveals school positions. Select any line using the buttons and drag the slider back to port.</p>
+<p>Orange triangles and gray arrows describe proposed approach lanes. The green cross marks room for a rescue or regroup. Retrace the selected route to return, keeping that water free of gear. Routes outside Bell Bank are illustrative. These fictional waters are for game design only.</p><p>Targets shown use Revision 3’s four-seat examples. Preserve signed targets and access to prior grounds. The Blue Heron follows Q2 and the Northbound follows Q4. Keep Q1 peaceful. One major defense event per day at most, no forced overlap, at least 90 seconds of quiet after one. A defense event leaves the sale clock running. Only a closed sole entrance in the proposed Q4 event pauses it.</p></details>
+</main><footer>All port imagery is concept art. Real places inform the work, skyline and environment. The sailing demo follows scripted legs. It does not show a Unity capture.</footer>
+<script>
+const B=@DATA@,G=@GULL@,audio=[new Audio('@ONE@'),new Audio('@TWO@')],$=s=>document.getElementById(s);
+@REGIONS@
+let elapsed=0,q=1,r=1,running=false,ext=0,cloud=0,prev=0;
+const tag=(s,t)=>$(s).textContent=t,active=(e,b)=>e.setAttribute('aria-pressed',b),pt=p=>p.join(','),list=a=>a.map(pt).join(' '),length=p=>p.slice(1).reduce((s,v,j)=>s+Math.hypot(v[0]-p[j][0],v[1]-p[j][1]),0);
+const text=(x,y,s,c='')=>'<text x="'+x+'" y="'+y+'" class="'+c+'">'+s+'</text>';
+const line=(p,c,w,d='')=>'<polyline fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linejoin="round" stroke-dasharray="'+d+'" points="'+list(p)+'"/>';
+const poly=(p,c='#e5d9b8',s='#6c7564')=>'<polygon points="'+list(p)+'" fill="'+c+'" stroke="'+s+'" stroke-width="2"/>';
+const circle=([x,y],rad,c,s)=>'<circle cx="'+x+'" cy="'+y+'" r="'+rad+'" fill="'+c+'" stroke="'+s+'" stroke-width="2"/>';
+function buttons(el,names,id,fn){$(el).replaceChildren();names.forEach((n,i)=>{let a=document.createElement('button');a.textContent=n;active(a,id===i);a.onclick=()=>fn(i);$(el).append(a)})}
+function draw(){
+ const a=regions[q],c=$('sea').getContext('2d');
+ const grad=c.createLinearGradient(0,550,760,0);grad.addColorStop(0,'#c9e3d8');grad.addColorStop(1,q==5?'#396783':'#6fa8b6');c.fillStyle=grad;c.fillRect(0,0,800,600);
+ if(q==1)for(let j=0;j<150;j++)for(let i=0;i<200;i++){let z=B.depth10m[j][i];c.fillStyle=['#d2e9df','#c1dfd9','#a4ced0','#8cbdc4','#75abbc','#639db1','#538ca2'][Math.min(6,Math.floor(z/7))];c.fillRect(i*4,596-j*4,4,4)}
+ let m='<defs><pattern id="h" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><rect width="3" height="10" fill="#156c5d" opacity=".65"/></pattern></defs>';
+ if(q!=1)for(let n=0;n<5;n++){let x=260+n*87;m+='<path d="M'+x+' 0 q-154 179 -8 311 T'+(x-21)+' 640" stroke="#246477" opacity=".33" stroke-width="2" fill="none"/>'}
+ if(q<2)for(let i=0;i<800;i+=100)m+=line([[i,0],[i,600]],'#ffffff88',1)+line([[0,i],[800,i]],'#ffffff88',1);
+ if(!q){
+ m+=poly([[0,910],...G.coast.map(([x,z])=>[x+300,360-z]),[0,-190]]);
+ G.land.forEach(([x,z,w,h])=>{x+=300;let y=360-z;m+=h?poly([[x-w,y-h],[x+w,y-h],[x+w,y+h],[x-w,y+h]]):circle([x,y],w,'#e5d9b8','#6c7564')})
+ }
+ a.land.forEach(p=>m+=poly(p));
+ if(q==1){
+ for(let y=65;y<570;y+=106)for(let x=84;x<792;x+=119){let z=B.depth10m[Math.round(150-y/4)][Math.round(x/4)];if(z>0)m+=text(x,y,z,'depth')}
+ B.habitat.forEach(p=>m+=poly(p.map(([x,y])=>[x*.4,600-y*.4]),'url(#h)','#16644f'));
+ m+=circle([348,268],46,'#efb98a','#a84327')+poly([[320,282],[338,236],[350,270],[367,245],[378,282]],'#383f42','#383f42');
+ m+=circle([174,428],8,'#ffbe4b','#142f3a')+poly([[404,326],[414,338],[404,350],[394,338]],'#ffbe4b','#142f3a')+line([[260,280],[670,200]],'#a43422',2,'4 6')+text(417,255,'×','note');
+ }
+ a.fish.forEach(([x,y,z])=>m+=circle([x,y],z,'url(#h)','#176956'));
+ a.routes.forEach((p,j)=>{if(j!=r)m+=line(p,'#305264',3,'6 8')});
+ const p=a.routes[r];m+=line(p,'#fff7dc',8)+line(p,'#912e16',4);
+ p.forEach(v=>m+=circle(v,6,'#fffbef','#872d17'));
+ const [u,v]=a.safe,[x,y]=a.warn;
+ m+=line([[x,y],p[p.length-1]],'#704933',2,'5 5')+poly([[x,y-12],[x-11,y+9],[x+11,y+9]],'#e99444','#703819')+text(x,y+6,'!','note');
+ m+=circle([u,v],14,'#f3f4df','#0b6454')+line([[u,v-9],[u,v+9]],'#0b6454',4)+line([[u-9,v],[u+9,v]],'#0b6454',4);
+ if(q==4){for(let i=1;i<4;i++){let [x,y]=p[p.length-1];m+=circle([x-80+i*37,y-i*5],12,'#fffdfa','#305264')+text(x-80+i*37,y-i*5+5,i,'note')}}
+ a.marks.forEach(z=>m+=text(...z));m+=text(Math.max(75,p[0][0]),p[0][1]+33,a.port);
+ m+=text(750,35,'N')+poly([[750,46],[741,78],[750,71],[759,78]],'#122f39','#122f39');
+ if(q<2)m+=line([[35,555],[35,564],[235,564],[235,555]],'#102e39',4)+text(136,551,q==0?'200 m':'500 m','note');
+ else m+=text(676,570,'SCHEMATIC','note');
+ m+='<g id="boat"><path d="M0 -17L9 10L0 6L-9 10Z" stroke="#132f3b" stroke-width="3" fill="#ffd76b"/></g>';
+ $('map').innerHTML=m;$('map').setAttribute('aria-label',a.title+' · '+a.names[r]+' route from '+a.port);update();
+}
+function clock(n){let t=Math.round(Math.abs(n));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
+function plan(){
+ if(q!=1)return;
+ let b=+$('boxes').value,t=+$('duration').value,d=length(B.routes[r]),out=d/4.6,back=out*(1+.056*b),s=1245-out-back-t*60-($('front').checked?120:0),low=s-.24*(out+back);
+ tag('mode',B.Names[r]+'   /   '+Math.round(d).toLocaleString('en-US')+' m');tag('workLabel',clock(t*60));tag('bLabel',b+' / 6');
+ let result=n=>clock(n)+(n<0?' late':' spare');tag('spare',result(s));$('spare').style.color=s<0?'#9e3c21':'#15655a';tag('time',clock(out)+' out  ·  '+clock(back+($('front').checked?120:0))+' home  ·  Slower case '+result(low));
+}
+function update(){
+ let t=+$('position').value/1000,home=t>.5,a=regions[q],p=a.routes[r].slice();if(home)p.reverse();
+ let m=(home?t-.5:t)*2*length(p),i=0;while(i<p.length-2&&m>length(p.slice(i,i+2))){m-=length(p.slice(i,i+2));i++}
+ let [x,y]=p[i],dx=p[i+1][0]-x,dy=p[i+1][1]-y,s=m/Math.hypot(dx,dy),ang=(Math.atan2(dx,-dy)*180/Math.PI+360)%360;
+ $('boat').setAttribute('transform','translate('+(x+s*dx)+','+(y+s*dy)+') rotate('+ang+')');
+ tag('stage',t===1?'At berth':(home?'Home ':'Out ')+String(Math.round(ang)%360).padStart(3,'0')+'°');
+ tag('phase',t===1?'Inside the berth, slow and confirm the sale.':q===1?(r===0?'Follow diving birds in the lee. Avoid the dotted red shortcut through the reef.':r===1?(home?'Teeth to starboard. Keep the paired bell to port.':'Teeth to port. The red dotted shortcut crosses the rock exclusion.'):'Stay north of the wash. Check the clock before committing to a full set.'):home?a.hazard[1]:a.work);
+}
+function pause(){running=false;tag('play','Run passage')}
+function frame(now){if(!running)return;elapsed+=Math.min(80,now-prev);let s=elapsed/23;prev=now;$('position').value=Math.round(s);update();if(s>=1000)pause();else requestAnimationFrame(frame)}
+function select(i){pause();r=i;$('position').value=0;buttons('routes',regions[q].names,i,select);draw();plan()}
+function openQ(i){
+ q=i;let a=regions[i];buttons('ports',regions.map((v,j)=>'Q'+(j+1)+'  '+v.title),q,openQ);
+ for(let f of ['title','port','job','tag','take','sound','work','call','again'])tag(f,f==="call"?a.choice:a[f]||a.return);
+ tag('target','Revision 3   /   '+a.quota);$('harbour').style.backgroundPosition=(q%2*100)+'% '+Math.floor(q/2)*50+'%';
+ $('ref').innerHTML='<a href="'+a.url+'" target="_blank" rel="noopener">Reference · '+a.ref+' ↗</a>';
+ $('extra').hidden=q!==1;tag('story',q<1?'A quiet trip':q===1?'Practice water  /  Shark remains a proposal':'Design proposal  /  No encounter code');
+ $('beats').innerHTML=a.hazard.map((h,j)=>'<div><small>0'+(j+1)+'  /  '+['Approach','Crew response','Recovery & later beats'][j]+'</small><p>'+h+'</p></div>').join('');
+ select(q===1?1:0);
+}
+$('play').onclick=()=>{if(running){pause();return}if(+$('position').value===1000)$('position').value=0;elapsed=23*+$("position").value;running=true;prev=performance.now();tag('play','Pause');requestAnimationFrame(frame)};
+$('position').oninput=()=>{pause();update()};
+for(let f of ['duration','boxes','front'])$(f).oninput=plan;
+$('short').onclick=()=>{$('duration').value=3;plan()};$('reset').onclick=()=>{$('duration').value=8;$('boxes').value=4;$('front').checked=false;select(1)};
+const renders=['@HC@','@HF@','@AC@','@AF@'];let model=false;
+$('drawing').onclick=()=>{model=false;view()};$('model').onclick=()=>{model=true;view()};
+function view(){
+active($('model'),model);active($('drawing'),!model);
+let box=$('concept');
+box.style.backgroundImage=model?'url('+renders[ext*2+cloud]+')':'';
+box.style.backgroundSize=model?'cover':'';
+box.style.aspectRatio=model?'16 / 9':'1.6';
+box.querySelector('small').textContent=model?'Blender · offline sightline':'Camera concept · illustrative';
+tag('viewNote',model?'Tin Minnow at E 680, N 614. Blender uses the game hull and reef triangles, a static gauge sample, simple sea and illustrative mist. No HDRP capture.':'Compare the illustrated camera target with the vessel geometry. Landmark placement is approximate in the artwork.');
+for(let [j,k] of ['helm','outside','clear','fog'].entries())active($(k),j<2?ext===j:cloud===j-2);$('concept').style.backgroundPosition=(cloud*100)+'% '+(ext*100)+'%'}
+for(let [j,k] of ['helm','outside','clear','fog'].entries())$(k).onclick=()=>{if(j<2)ext=j;else cloud=j-2;view()};
+$('stop').onclick=()=>audio.forEach(a=>{a.pause();a.currentTime=0});['one','two'].forEach((k,i)=>$(k).onclick=()=>{$('stop').click();audio[i].play()});
+openQ(1);view();
+</script></html>

@@ -15,10 +15,15 @@ namespace Minnow
         public bool Live=>Progress>0;
         public bool Predict(int tick,V from,float speed,out V point,out float seconds)
         {
+            return PredictOn(null,tick,from,speed,out point,out seconds);
+        }
+        internal bool PredictOn(IPracticeWater water,int tick,V from,float speed,out V point,out float seconds)
+        {
             point=default;seconds=0;
             float age=Age(tick);
             if(Passes<2 || Conflict!=0 || age>24 || !Course.Meet(from,Fix+Drift*age,Drift,speed,out point,out seconds))return false;
-            return age+seconds<=65 && Soundings.Leg(Fix,point,0) && Soundings.Leg(from,point);
+            return age+seconds<=65 && (water?.Leg(Fix,point,0)??Soundings.Leg(Fix,point,0))
+                && (water?.Leg(from,point,6.3f)??Soundings.Leg(from,point));
         }
     }
     public enum Plot : byte { Select,Mark,Add,Revise,Clear,Home,Lead,Insert,Remove }
@@ -100,6 +105,8 @@ namespace Minnow
     public sealed class Navigator
     {
         public PlotState Display;
+        internal IPracticeWater Water;
+        bool Leg(V a,V b,float pad=6.3f)=>Water?.Leg(a,b,pad)??Soundings.Leg(a,b,pad);
         sealed class Track
         {
             public int Id,Duration,BaseTick;
@@ -135,7 +142,7 @@ namespace Minnow
         {
             int tick=Display.Tick=sea.Tick;
             V boat=Fishery.Flat(f.Origin);
-            if(Display.Route.Count>0 && Inlet.Range(boat,Display.Route.A)<7 && Soundings.Leg(boat,Display.Route.A))
+            if(Display.Route.Count>0 && Inlet.Range(boat,Display.Route.A)<7 && Leg(boat,Display.Route.A))
             {Display.Route.Remove(0);Display.Route.Arrived=tick;Display.Revision++;}
             if(id!=owner){Release();owner=id;}
             if(id==0)return;
@@ -153,7 +160,7 @@ namespace Minnow
                 for(int j=0;j<n;j++)
                 {
                     var q=samples[j];
-                    if(q.Depth>reach || !Inside(f,q.Point,cone) || !Soundings.Beam(boat,q.Point,q.Depth))continue;
+                    if(q.Depth>reach || !Inside(f,q.Point,cone) || !(Water?.Beam(boat,q.Point,q.Depth)??Soundings.Beam(boat,q.Point,q.Depth)))continue;
                     top=Min(top,q.Depth);low=Max(low,q.Depth);seen++;sum+=q.Point;
                 }
                 if(seen==0)continue;
@@ -228,7 +235,7 @@ namespace Minnow
             if(!tracks[Display.Selected].Hit && replacement>=0 && (tracks[Display.Selected].Echo.Number==0 ||
                 tracks[Display.Selected].Echo.Age(tick)>2))Display.Selected=replacement;
             Copy();
-            if(tick%25==0)Display.Record(Soundings.Depth(boat));
+            if(tick%25==0)Display.Record(Water?.Depth(boat)??Soundings.Depth(boat));
         }
         public int MarkedId=>tracks[Display.Selected].Id;
         public bool Edit(Plot action,int index,V p,int version,int lease,int number,Frame hull)
@@ -243,10 +250,10 @@ namespace Minnow
                     if(index<0||index>=4||Display.At(index).Number!=number||number==0)return false;
                     Display.Selected=index;break;
                 case Plot.Mark:
-                    if(!Soundings.Leg(hull.Origin,e.Fix,0) || e.Progress!=100 || e.Number!=number || e.Conflict!=0)return false;
+                    if(!Leg(hull.Origin,e.Fix,0) || e.Progress!=100 || e.Number!=number || e.Conflict!=0)return false;
                     Display.Mark=e.Fix;Display.MarkTick=e.Seen;Display.MarkNumber=number;break;
                 case Plot.Lead:
-                    if(number!=e.Number || !e.Predict(Display.Tick,hull.Origin,Fishery.Flat(hull.Velocity).Length(),out var lead,out _))return false;
+                    if(number!=e.Number || !e.PredictOn(Water,Display.Tick,hull.Origin,Fishery.Flat(hull.Velocity).Length(),out var lead,out _))return false;
                     r=new Course{A=lead,Count=1};break;
                 case Plot.Home: if(!r.Insert(r.Count,Harbor.Berth))return false;break;
                 case Plot.Add: if(!r.Insert(r.Count,p))return false;break;

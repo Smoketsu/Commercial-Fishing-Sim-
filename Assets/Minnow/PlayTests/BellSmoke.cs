@@ -1,0 +1,74 @@
+#if UNITY_EDITOR
+using System.Collections;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEditor.SceneManagement;
+namespace Minnow
+{
+    public sealed class BellSmoke
+    {
+        [UnityTest] public IEnumerator SeparateBank()
+        {
+            const string path="Assets/MinnowGenerated/BellBank.unity";
+            if(!System.IO.File.Exists(path))Assert.Ignore("Build Bell Bank first.");
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(path,new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var b=Object.FindFirstObjectByType<BellPractice>();
+            Assert.IsNotNull(b);
+            Assert.IsNull(Object.FindFirstObjectByType<SeaTrial>());
+            Assert.IsNull(Object.FindFirstObjectByType<InletView>());
+            Assert.IsNotNull(Resources.Load<AudioClip>("BellBank/Pair"));
+            Assert.AreEqual(Harbor.DayTicks,b.Session.Left);
+            Assert.IsNotNull(b.portSurfaces);
+            Assert.AreEqual(BellFinish.Kinds.Length,b.portSurfaces.Length);
+            foreach(var surface in b.portSurfaces)
+            {
+                Assert.IsNotNull(surface.GetTexture("_BaseColorMap"));
+                Assert.IsNotNull(surface.GetTexture("_NormalMap"));
+                Assert.IsNotNull(surface.GetTexture("_MaskMap"));
+            }
+            Assert.IsTrue(b.airShader && b.airShader.isSupported && b.airNoise && b.airCube);
+            var gulls=b.GetComponentInChildren<InletGulls>();
+            Assert.AreEqual(BellAir.Birds,gulls.birds.Length);
+            Assert.AreEqual(8,gulls.calls.Length);
+            var tender=b.transform.Find("Tender 0");
+            Assert.IsNotNull(tender);
+            Assert.IsNull(tender.GetComponentInChildren<Collider>());
+            var start=tender.position;
+            int batches=0;
+            Mesh motion=null;
+            foreach(var filter in b.GetComponentsInChildren<MeshFilter>())
+            {
+                var mesh=filter.sharedMesh;
+                if(mesh&&mesh.name=="Quay shift")motion=mesh;
+                if(!mesh||mesh.name!="Bell waterfront")continue;
+                batches++;
+                Assert.Greater(mesh.vertexCount,0);
+                Assert.IsTrue(mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord0));
+                Assert.IsTrue(mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Tangent));
+                Assert.Less(mesh.vertexCount,65536);
+                Assert.IsNull(filter.GetComponent<Collider>());
+                Assert.IsTrue(filter.GetComponent<MeshRenderer>().enabled);
+                Assert.Less(Vector3.Distance(filter.transform.position,new Vector3(-225,0,-396)),.01f);
+            }
+            Assert.AreEqual(new BellPort().Faces.Count,batches);
+            Assert.IsNotNull(motion);
+            var initial=motion.vertices;
+            yield return new WaitForSeconds(.3f);
+            Assert.Greater(Vector3.Distance(start,tender.position),.1f);
+            CollectionAssert.AreNotEqual(initial,motion.vertices);
+            Assert.AreEqual(Harbor.DayTicks,b.Session.Left);
+            b.Depart();
+            for(int i=0;i<12;i++)yield return new WaitForFixedUpdate();
+            Assert.Less(b.Session.Left,Harbor.DayTicks);
+            Assert.IsTrue(Harbor.Inside(b.ship.Pose));
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/MinnowGenerated/SeaTrial.unity",new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            Assert.IsNull(Object.FindFirstObjectByType<BellPractice>());
+            Assert.IsNotNull(Object.FindFirstObjectByType<SeaTrial>());
+        }
+    }
+}
+#endif

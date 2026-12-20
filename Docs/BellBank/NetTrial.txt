@@ -1,0 +1,19 @@
+Shared stock OK: 10 eligible, 2 rod claims, 8 net. Duplicate / stale / deep / mixed / dive / cap / release passed.
+lock peak 1710.9 N
+drive peak 2167.2 N
+ease peak 1003.0 N
+miss in baseline trial 19 <1.3937029, 0, -4.724974> Floating <2.1266541, 0.09, 7.515022> <0.046698935, -1.2199998, -7.8>
+baseline 2 seats: 19/20
+baseline 6 seats: 20/20
+verified 2 seats: 20/20
+verified 6 seats: 20/20
+delayed 2 seats: 20/20
+delayed 6 seats: 20/20
+wide=False circular control margin -2.22 m
+tight drift 0.00 fixed 1/1, best exit 1/1, both 1/1
+tight drift 0.04 fixed 7/12, best exit 12/12, both 12/12
+tight drift 0.08 fixed 1/12, best exit 7/12, both 10/12
+wide=True circular control margin -1.97 m
+wide drift 0.00 fixed 1/1, best exit 1/1, both 1/1
+wide drift 0.04 fixed 4/12, best exit 10/12, both 12/12
+wide drift 0.08 fixed 0/12, best exit 6/12, both 7/12
