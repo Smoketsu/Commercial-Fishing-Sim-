@@ -227,3 +227,76 @@ All twenty original 960 × 1080 PNGs are in `Docs/Ocean/Wake/Unity/Adaptive/`. T
 ## Not done on this side
 
 A live vessel reversing and crossing its trail, deployed gear from the fishing builds, low-angle views, transparent or late-drawn objects, the depth pyramid inspection, and GPU time.
+
+
+# Fifth reply · `7f9e71a` (foam lighting)
+
+Merged into main at `486ac61` with the integrated HullContact audio changes kept (auto-merge, no conflicts). Unity 6000.0.58f1, HDRP 17.0.4, HDRP High Fidelity, GPUReadback, Sea Trial scene not regenerated.
+
+| Check | Result |
+| --- | --- |
+| Tools/Checks | 218 PASS, 0 FAIL |
+| Unity compile, including SailingFoam.shader | clean |
+| Edit Mode | 171/171 |
+| Play Mode | 18/18, including FoamDay, FoamStorm, AdaptiveClearance, DepthBands, CalmPortTurn and OceanSmoke.NativeDisplacementContactAndCut |
+| Display misses | 0 in every Day, Storm and adaptive frame |
+
+All 20 original 960 × 1080 PNGs per run are in `Docs/Ocean/Wake/Unity/Lighting/Day/` and `Docs/Ocean/Wake/Unity/Lighting/Storm/`. The Adaptive and DepthBands images are untouched. The sheets below are downscaled; columns are Unlit, Lit, Repeat and rows are ticks 030, 255, 317, 475.
+
+## Issue 1 · the storm trail disappears (yours)
+
+![Storm](Ocean/Wake/Unity/Lighting/Sheet-Storm.jpg)
+
+In the Lit column the wake, prop boil and hull contact foam are barely distinguishable from open water at all four ticks. The native HDRP whitecaps around the boat are clearly brighter than the wake the boat is making. This is the disappearing storm trail the request asked about. The unlit controls show the opposite problem and glow against the dark sea, so the old behaviour is not right either; the lit result has overshot.
+
+## Issue 2 · daylight whites are grey (yours)
+
+![Day](Ocean/Wake/Unity/Lighting/Sheet-Day.jpg)
+
+Lit daylight foam is a flat warm grey compared with the controls at every tick. Shape and spray detail are kept and nothing glows, but the whites read dull. The scene is dark overall at this fixed exposure, so judge it against the hull and deck brightness in the same frame.
+
+## Issue 3 · holes in the storm controls (observation)
+
+Unlit and Repeat in the storm preset show the trail broken into patches, with black holes inside the wide wake at 317 and 475. Repeat-475 has holes that Unlit-475 does not, so the two controls do not fully agree in storm. The sea is moving between captures, which may explain it. The day controls agree by eye.
+
+## Gear close-ups
+
+![Gear storm](Ocean/Wake/Unity/Lighting/Sheet-Gear-Storm.jpg)
+
+Columns are GearUnlit, GearLit, GearGuard, GearRepeat; rows are 030 and 475. The buoy, flag, float, line, ladder and transom stay in front of the foam in all of them. The Day gear run at tick 030 logged **1517 guard interior pixels darkened >30**; every other gear frame logged 0 changed. The day gear sheet is `Lighting/Sheet-Gear-Day.jpg`; it was not reviewed at full resolution here.
+
+## Log lines, verbatim
+
+Day:
+
+```
+Wake Day 30: 36562/38199 stable highlights dimmed >30, 0 stable pixels brightened >30 (green channel)
+Wake Day 30: 72000 lux, foam (3422.54100, 3159.36900, 2674.33700, 0.00048), sea 0, 0 display misses
+Wake gear 30: 6609 stable guard interior pixels, 0 brightened >30, 1517 darkened >30
+Wake Day 255: 5309/5503 stable highlights dimmed >30, 0 stable pixels brightened >30 (green channel)
+Wake Day 255: 72000 lux, foam (3422.54100, 3159.36900, 2674.33700, 0.00048), sea 0, 0 display misses
+Wake Day 317: 4892/5106 stable highlights dimmed >30, 0 stable pixels brightened >30 (green channel)
+Wake Day 317: 72000 lux, foam (3422.54100, 3159.36900, 2674.33700, 0.00048), sea 0, 0 display misses
+Wake Day 475: 4940/5444 stable highlights dimmed >30, 0 stable pixels brightened >30 (green channel)
+Wake Day 475: 72000 lux, foam (3422.54100, 3159.36900, 2674.33700, 0.00048), sea 0, 0 display misses
+Wake gear 475: 6904 stable guard interior pixels, 0 brightened >30, 0 darkened >30
+```
+
+Storm:
+
+```
+Wake Storm 30: 18667/18667 stable highlights dimmed >30, 0 stable pixels brightened >30 (green channel)
+Wake Storm 30: 11500 lux, foam (436.19470, 551.65180, 757.24260, 0.01176), sea 2, 0 display misses
+Wake gear 30: 5779 stable guard interior pixels, 0 brightened >30, 0 darkened >30
+Wake Storm 255: 3149/3149 stable highlights dimmed >30, 0 stable pixels brightened >30 (green channel)
+Wake Storm 255: 11500 lux, foam (436.19470, 551.65180, 757.24260, 0.01176), sea 2, 0 display misses
+Wake Storm 317: 2277/2277 stable highlights dimmed >30, 0 stable pixels brightened >30 (green channel)
+Wake Storm 317: 11500 lux, foam (436.19470, 551.65180, 757.24260, 0.01176), sea 2, 0 display misses
+Wake Storm 475: 4548/4548 stable highlights dimmed >30, 0 stable pixels brightened >30 (green channel)
+Wake Storm 475: 11500 lux, foam (436.19470, 551.65180, 757.24260, 0.01176), sea 2, 0 display misses
+Wake gear 475: 6028 stable guard interior pixels, 0 brightened >30, 0 darkened >30
+```
+
+## Not done on this side
+
+Live deployed gear, a moving front at low and high sun, live exterior and helm captures in the squall, GPU cost, and full-resolution review of the buoy, line and float.
