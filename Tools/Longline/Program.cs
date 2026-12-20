@@ -1,0 +1,162 @@
+using System;
+using System.Linq;
+using Minnow;
+using Minnow.Longline;
+using V=System.Numerics.Vector3;
+using static System.Console;
+System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
+int checks=0;
+void Check(bool ok,string message){checks++;if(!ok)throw new Exception(message);}
+void Do(Set s, Act a,int i=0,int id=1)
+{
+    var c=s.Crew[id];int rev=s.Revision,seq=c.Seq+1;
+    bool Try()=>s.Send(id,s.Epoch,rev,c.Lease,seq,a,i);
+    Check(Try(),$"{a} {i} failed at {s.Stage} h{s.Next+1} {s.Call} load {s.Load} side {s.Side} {s.Eased}");
+    Check(!Try(),"duplicate "+a);
+}
+void Bait(Set s,int i,int id=1){foreach(var a in new[]{Act.Take,Act.Lift,Act.Seat,Act.Park})Do(s,a,i,id);}
+void Wait(Trial t,int n){for(int j=0;j<n;j++)t.Update();}
+void Home(Trial t,bool b,bool reload,bool cut=false)
+{
+    var s=t.Gear;var bank=(PracticeBank)s.Stock;
+    if(reload)s.Join(2);
+    if(!b){t.Centre.Z-=72;Wait(t,3);}
+    Do(s,b?Act.PickB:Act.PickA);Do(s,Act.Thread);
+    for(int j=0;j<12;j++)
+    {
+        int i=b?11-j:j;
+        Check(s.Next==i,"order");Do(s,Act.Run);
+        for(int k=0;k<1500&&s.Stage==Stage.Haul&&!s.Snagged;k++)t.Update();
+        if(s.Snagged)
+        {
+            Check(i==6,"snag id");float before=s.Left;
+            Wait(t,5);Check(s.Left==before&&s.Load>0,"brake");t.Course=90;Wait(t,80);
+            if(cut)
+            {
+                Do(s,Act.Inspect);Do(s,Act.CutMain);Check(s.Lost==1&&s.Stage==Stage.Soak,"cut");
+                t.Course=0;t.Centre.Z=b?4.03f:76.03f;Wait(t,3);Do(s,b?Act.PickA:Act.PickB);
+                Check(s.Current.Id==(b?1:12),"other end");s.Finish();Check(bank.Held==0,"closed");return;
+            }
+            Do(s,Act.Ease);Wait(t,78);Do(s,Act.Brake);
+            Check(!s.Send(1,s.Epoch,s.Revision,1,s.Crew[1].Seq+1,Act.Test),"broadside test");
+            t.Course=0;Wait(t,20);Do(s,Act.Test);Do(s,Act.Run);
+            for(int k=0;k<2000&&s.Stage==Stage.Haul;k++)t.Update();
+        }
+        Check(s.Stage==Stage.Rail,"arrival");
+        var h=s.Current;int air=h.Air;
+        if(h.Reserved)
+        {
+            Do(s,Act.Support);if(s.Stage==Stage.Rail)Do(s,Act.Support);
+            Check(h.Air>=0&&h.Air==air,"air");
+        }
+        Do(s,Act.Unhook);
+        if(h.Cargo==Cargo.Tray)
+        {
+            Check(!s.Send(1,s.Epoch,s.Revision,1,s.Crew[1].Seq+1,Act.Run),"output block");
+            Do(s,Act.LiftTray);
+            if(i==2){s.Leave(1);s.Join(1);Check(h.Cargo==Cargo.Dropped,"drop");Do(s,Act.LiftTray);}
+            s.Crew[1].Pos=Set.Table;Do(s,Act.Lay);Do(s,Act.Ice);s.Crew[1].Pos=Set.Control;
+        }
+        if(reload&&!h.Bait)Bait(s,i,2);
+    }
+    Do(s,Act.Stow);
+    Check(s.Baited==(reload?12:3)&&s.Loose==0&&s.Spent==9&&s.Returned==12&&bank.Held==0&&
+          bank.Captures==6&&s.Count(Cargo.Iced)==6,"accounting");
+    WriteLine($"Known {(b?"B":"A")} | {s.Baited} baited, {s.Spent} spent, {s.Returned} returned, {s.Count(Cargo.Iced)} iced | {s.Tick*.02:F2}s incl scripted soak & approach");
+}
+foreach(bool b in new[]{true,false})foreach(int v in new[]{0,1,2})Home(new Trial(1,Drill.Soaked,1607,12,v==1?9:0),b,v==1,v==2);
+{
+ var t=new Trial(22,Drill.Seven);var s=t.Gear;
+ Do(s,Act.Run);Wait(t,4);Check(s.Snagged,"practice snag");Do(s,Act.Inspect);Do(s,Act.CutLeader);Check(s.Next==5,"branch");
+ Do(s,Act.Run);Wait(t,5);s.SwitchedOff=true;Wait(t,1);float d=s.Left;s.SwitchedOff=false;Wait(t,50);
+ Check(d==s.Left&&s.Driver==0,"power");Do(s,Act.Run);s.Leave(1);Check(s.Drive==Drive.Brake,"disconnect");
+ s.Join(1);Do(s,Act.Emergency);Do(s,Act.Reset);
+ s.Interlock(false);Check(!s.Send(1,22,s.Revision,s.Crew[1].Lease,99,Act.Run),"net mutex");
+ s.Finish();s.Finish();Check(((PracticeBank)s.Stock).Held==0,"finish");
+}
+{
+ var s=new Set(1,1,12,false,1);s.Join(1);s.Join(2);
+ Do(s,Act.Take);Check(!s.Send(2,1,s.Revision,1,1,Act.Take,1),"race");
+ Do(s,Act.Pass,2);Do(s,Act.Lift,0,2);s.Leave(2);s.Leave(2);Check(s.Loose==1,"cancel");
+ Check(!s.Send(1,2,s.Revision,1,2,Act.Take),"epoch");
+}
+{
+ var w=new Watch();w.EnableGrounds(32);var g=w.Grounds;long op=0;
+ var live=new GroundsBridge(w,k=>Species.None,()=>++op);
+ var f=g.Groups[1].Sample(0,g.Tick);var p=f.Point-V.UnitY*f.Depth;
+ Check(!live.Find(p,g.Tick,out _),"no mackerel");
+ var mock=new GroundsBridge(w,k=>Species.Cod,()=>++op);
+ Check(mock.Find(p,g.Tick,out var a)&&mock.Reserve(ref a),"bridge");
+ Check(g.Reserve(g.NextRodOperation(),a.Group,g.Tick,1u<<a.Index,1)==0,"rod contention");
+ Check(mock.Close(a,true)&&!mock.Close(a,true)&&g.Captured==1,"debit");
+}
+foreach(int seats in new[]{2,4,6})
+{
+ var t=new Trial(17,Drill.Soaked);var s=t.Gear;var random=new Random(16);
+ for(int i=2;i<=seats;i++)s.Join(i);
+ var views=Enumerable.Range(0,seats).Select(_=>new Packet.View()).ToArray();
+ var queue=new System.Collections.Generic.List<(int due,int who,byte[] data)>();
+ int sent=0,dropped=0,rejected=0;
+ for(int i=0;i<20;i++)
+ {
+    int victim=2+i%(seats-1);
+    s.Crew[1].Pos=Set.Control;
+    if(i==0){Do(s,Act.PickB);Do(s,Act.Thread);}
+    Do(s,Act.Run);s.Fall(victim);Check(s.Driver==0&&s.Overboard==victim,"stop");
+    s.Crew[1].Pos=Set.Ring;Do(s,Act.ThrowRing);Do(s,Act.Pull);Check(s.Overboard==0,"rescue");
+    for(int z=0;z<50;z++)
+    {
+        t.Update();
+        if(z%5==0)for(int k=0;k<seats;k++)
+        {
+            sent++;if(random.NextDouble()<.02){dropped++;continue;}
+            queue.Add((s.Tick+(z==5?12:3),k,Packet.Write(t,k+1)));
+        }
+        foreach(var m in queue.Where(m=>m.due<=s.Tick).ToArray())
+        {if(!views[m.who].Read(m.data))rejected++;queue.Remove(m);}
+    }
+ }
+ var bytes=Packet.Write(t,1);
+ Check(bytes.Length<1150&&rejected>0,"wire");
+ foreach(var view in views)Check(view.State.Overboard==0&&view.State.Hooks.All(h=>h.Place!=Place.Sea||h.Kind==0),"privacy");
+ WriteLine($"{seats} seats | 20 rescue state cycles / {sent} public views / {dropped} dropped / {rejected} stale / {bytes.Length} bytes");
+}
+
+Comparisons.Run();
+Coop.Checks();
+
+{
+ var t=new Trial(7,Drill.OpenWater);var s=t.Gear;
+ Do(s,Act.ArmA);Do(s,Act.ReleaseA);Do(s,Act.Run);
+ for(int i=0;i<380;i++){t.Centre.Z+=.04f;t.Centre.X+=.012f*MathF.Sin(.012f*i);t.Update();}
+ Do(s,Act.Brake);Do(s,Act.ReleaseB);Check(s.Released==2,"short set");
+ Check(s.Hooks[0].P.X>1&&s.Hooks[0].P.Z>4,"curve");
+ Check(!s.Send(1,7,s.Revision,1,s.Crew[1].Seq+1,Act.ReleaseB),"single end");
+ s.Finish();
+}
+{
+ var t=new Trial(8,Drill.Soaked);var s=t.Gear;
+ Do(s,Act.PickB);Do(s,Act.Thread);
+ for(int n=0;n<3;n++)
+ {
+   Do(s,Act.Run);
+   for(int k=0;k<1250&&s.Stage==Stage.Haul;k++)t.Update();
+   if(s.Current.Reserved){Do(s,Act.Support);if(s.Stage==Stage.Rail)Do(s,Act.Support);}
+   Do(s,Act.Unhook);
+   if(s.At(Cargo.Tray)!=null)
+   {
+     Do(s,Act.LiftTray);s.Crew[1].Pos=Set.Table;
+     Do(s,Act.Lay);
+     if(n==1)Do(s,Act.Ice);
+     else
+     {
+        Do(s,Act.Portion);
+        Check(s.Loose==1&&s.Count(Cargo.Bait)==1&&s.Count(Cargo.Iced)==1,"cod to bait");
+        Check(!s.Send(1,8,s.Revision,1,s.Crew[1].Seq+1,Act.Portion),"no double sale");
+     }
+     s.Crew[1].Pos=Set.Control;
+   }
+ }
+ s.Finish();Check(s.Count(Cargo.Iced)==1,"retain committed iced");
+}
+WriteLine($"PASS {checks} counted assertions plus comparison and cooperation checks");

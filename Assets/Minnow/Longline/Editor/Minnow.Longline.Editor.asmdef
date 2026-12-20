@@ -1,0 +1,1 @@
+{"name":"Minnow.Longline.Editor","references":["Minnow.Longline","Minnow.Longline.Play","Unity.Netcode.Runtime","Unity.Networking.Transport","Unity.RenderPipelines.HighDefinition.Runtime","Unity.RenderPipelines.Core.Runtime"],"includePlatforms":["Editor"]}

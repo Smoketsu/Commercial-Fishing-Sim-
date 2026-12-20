@@ -1,0 +1,1 @@
+{"name":"Minnow.Longline.Play","references":["Minnow.Longline","Minnow.Core","Unity.InputSystem","Unity.Netcode.Runtime","Unity.Collections","Unity.Networking.Transport","Unity.RenderPipelines.HighDefinition.Runtime","Unity.RenderPipelines.Core.Runtime"]}

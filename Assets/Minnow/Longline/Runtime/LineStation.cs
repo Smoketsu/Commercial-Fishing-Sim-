@@ -1,0 +1,267 @@
+using UnityEngine;
+using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
+using UnityEngine.InputSystem;
+using V=System.Numerics.Vector3;
+using U=UnityEngine.Vector3;
+namespace Minnow.Longline
+{
+    public sealed partial class LineStation:MonoBehaviour
+    {
+        public static LineStation Active;
+        public NetworkManager Net;
+        public UnityTransport Transport;
+        public Camera Eyes;
+        public Transform DeckRoot;
+        public Transform SeaTile;
+        public GameObject[] Parts;
+        public Material Metal,Orange,Yellow,Ink,Bait,Light,Green;
+        public LinePeer Local;
+        public Trial Host {get;private set;}
+        readonly LinePeer[] peers=new LinePeer[7];
+        Packet.View view=new Packet.View();
+        string address="127.0.0.1",notice="";
+        int epoch,serial,walk,slot,count=12,extra,observed,delay;
+        float yaw=-90,pitch=32,hold,noticeEnd;
+        bool exterior,chart,hud=true,nearRail,nearTable,nearWheel,aimedB,glide=true;
+        Act next;
+        Set S=>view.State;
+        int Me=>view.Me;
+        Hand Self=>S.Crew[Me];
+        void Awake()
+        {
+            Active=this;Net.ConnectionApprovalCallback=Approve;
+            Assemble();
+        }
+        void Approve(NetworkManager.ConnectionApprovalRequest req,NetworkManager.ConnectionApprovalResponse res)
+        {
+            res.Approved=Net.ConnectedClientsIds.Count<6;res.CreatePlayerObject=res.Approved;
+            res.Pending=false;if(!res.Approved)res.Reason="All six longline seats are taken";
+        }
+        void Connect(int index)
+        {
+            view=new Packet.View();Local=null;serial=walk=0;displayed=false;observed=0;
+            Transport.SetConnectionData(index<0?address:"127.0.0.1",7786,"0.0.0.0");
+            if(index>=0){Host=new Trial(++epoch,(Drill)index,1607,count,extra);Net.StartHost();}
+            else Net.StartClient();
+        }
+        public void Register(LinePeer peer)
+        {
+            for(int i=1;i<=6;i++)if(!peers[i])
+            {
+                peer.Seat=i;peers[i]=peer;Host.Gear.Join(i);Host.ResetMove(i);return;
+            }
+        }
+        public void Remove(LinePeer peer)
+        {
+            if(peer==Local)Local=null;
+            int id=peer.Seat;if(id<=0||peers[id]!=peer)return;
+            Host?.Gear.Leave(id);peers[id]=null;
+        }
+        void Exit()
+        {
+            Host?.Gear.Finish();if(Net.IsListening)Net.Shutdown();
+            Local=null;Unlock();
+        }
+        void OnDestroy(){if(Active==this){Host?.Gear.Finish();if(waves)Destroy(waves);if(bottom)Destroy(bottom);Active=null;Unlock();}}
+        static void Unlock(){Cursor.visible=true;Cursor.lockState=CursorLockMode.None;}
+        public void Receive(byte[] data)
+        {
+            bool first=S==null;
+            if(!view.Read(data))return;
+            if(first)
+            {
+                yaw=Self.Yaw;pitch=Self.Pitch;slot=0;exterior=false;
+                Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;
+            }
+            serial=Mathf.Max(serial,Self.Seq);
+            if(S.Event!=observed){observed=S.Event;Cue(S.Call);notice=S.Call.ToString();noticeEnd=Time.time+2;}
+        }
+        void FixedUpdate()
+        {
+            if(!Net.IsServer||Host==null)return;
+            Host.Step();
+            if(++delay%4!=0)return;
+            for(int i=1;i<=6;i++)if(peers[i]&&peers[i].IsSpawned)
+                peers[i].StateRpc(Packet.Write(Host,i));
+        }
+        void Send(Act action,int index=-1)
+        {
+            if(action==Act.None)return;
+            Local.WorkRpc(S.Epoch,S.Revision,Self.Lease,++serial,action,index<0?slot:index);
+        }
+        int Closest()
+        {
+            int who=0;float best=1.44f;
+            for(int i=1;i<=6;i++)if(i!=Me&&S.Crew[i].Online)
+            {float d=V.Distance(Self.Pos,S.Crew[i].Pos);if(d<best){best=d;who=i;}}
+            return who;
+        }
+        bool HasDrop()
+        {
+            foreach(var h in S.Hooks)if(h.Cargo==Cargo.Dropped&&Set.InReach(Self.Pos,h.Drop))return true;
+            return false;
+        }
+        Act Context()
+        {
+            var s=S;var c=Self;
+            if(c.Swim||s.Stage==Stage.Closed)return Act.None;
+            if(s.Overboard>0)return Set.InReach(c.Pos,Set.Ring)?s.Crew[s.Overboard].Ring?Act.Pull:Act.ThrowRing:Act.None;
+            if(s.Pilot==Me||nearWheel)return Act.Helm;
+            if(s.Carry(Me)!=null)return nearTable?Act.Lay:Act.None;
+            if(nearTable&&s.At(Cargo.Table)!=null)return Act.Ice;
+            if(HasDrop())return Act.LiftTray;
+            if(!nearRail)return Act.None;
+            if(s.Estop)return Act.Reset;
+            if(c.Target!=0||c.Portion)return Prepare();
+            if(s.Crossed>0)return Act.Clear;
+            if(s.Snagged)return s.Drive==Drive.Brake?Act.Test:Act.Brake;
+            if(s.At(Cargo.Tray)!=null)return Act.LiftTray;
+            switch(s.Stage)
+            {
+                case Stage.Rack:return s.Armed?Act.ReleaseA:s.Bare>0?Prepare():Act.ArmA;
+                case Stage.Setting:return s.Released==s.Hooks.Length?Act.ReleaseB:s.Driver==0?Act.Run:Act.Brake;
+                case Stage.Soak:return aimedB?Act.PickB:Act.PickA;
+                case Stage.Picked:return Act.Thread;
+                case Stage.Haul:return s.Driver==0?Act.Run:Act.Brake;
+                case Stage.Rail:return s.Current.Reserved?Act.Support:Act.Unhook;
+                case Stage.Supported:return Act.Unhook;
+                case Stage.Tail:return Act.Stow;
+                default:return Prepare();
+            }
+        }
+        Act Prepare()
+        {
+            var h=S.Hooks[slot];
+            if(!S.CanWork(slot)||h.Claim!=0&&h.Claim!=Me)return Act.None;
+            if(h.Claim==Me)return h.Step==1?Act.Seat:Act.Park;
+            if(h.Bait)return Act.None;
+            return Self.Portion?Act.Lift:Act.Take;
+        }
+        void Update()
+        {
+            var k=Keyboard.current;var m=Mouse.current;
+            if(!Net.IsListening){if(Cursor.lockState==CursorLockMode.Locked)Unlock();return;}
+            if(k==null||m==null)return;
+            if(k.escapeKey.wasPressedThisFrame){Exit();return;}
+            if(!Local||S==null||!Local.IsSpawned)return;
+            if(Net.IsServer)
+            {
+                if(k.f6Key.wasPressedThisFrame)Host.Gear.Fall(Host.Gear.Crew[2].Online?2:1);
+                if(k.f5Key.wasPressedThisFrame)Host.Gear.SwitchedOff=!Host.Gear.SwitchedOff;
+                if(k.endKey.wasPressedThisFrame)Host.Gear.Finish();
+            }
+            var d=m.delta.ReadValue();
+            if(!Application.isFocused)return;
+            if(m.leftButton.wasPressedThisFrame){Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}
+            yaw=Mathf.DeltaAngle(0,yaw+d.x*.12f);pitch=Mathf.Clamp(pitch-d.y*.12f,-80,85);
+            if(k.f1Key.wasPressedThisFrame)hud=!hud;
+            if(k.cKey.wasPressedThisFrame)exterior=!exterior;
+            if(k.tabKey.wasPressedThisFrame)glide=!glide;
+            chart=k.nKey.isPressed;
+            float x=(k.dKey.isPressed?1:0)-(k.aKey.isPressed?1:0),z=(k.wKey.isPressed?1:0)-(k.sKey.isPressed?1:0);
+            if(Time.unscaledTime>=moveAt)
+            {
+                Local.WalkRpc(S.Epoch,Self.Lease,++walk,x,z,yaw,pitch,k.leftCtrlKey.isPressed);
+                moveAt=Time.unscaledTime+.025f;
+            }
+            nearRail=Set.InReach(Self.Pos,Set.Control);
+            nearTable=Set.InReach(Self.Pos,Set.Table);
+            nearWheel=Set.InReach(Self.Pos,Set.Wheel);
+            if(m.scroll.ReadValue().y!=0&&Self.Target==0)
+                slot=(slot+(m.scroll.ReadValue().y>0?1:-1)+S.Hooks.Length)%S.Hooks.Length;
+            if(Self.Target!=0)slot=Self.Target-1;
+            else if(nearRail&&m.leftButton.wasPressedThisFrame&&pitch>14)
+            {
+                // Project the eye ray onto the top of the hook rail. Scroll selection remains a fallback.
+                float h=(Self.Duck?1.09f:1.62f)-.96f;
+                float distance=h/Mathf.Tan(pitch*Trial.Deg);
+                var hit=Self.Pos+new V(Mathf.Sin(yaw*Trial.Deg),0,Mathf.Cos(yaw*Trial.Deg))*distance;
+                if(Mathf.Abs(hit.X+1.69f)<.21f&&hit.Z>4.49f&&hit.Z<5.85f)
+                    slot=Mathf.Clamp(Mathf.RoundToInt((hit.Z-4.57f)*(S.Hooks.Length-1)/1.2f),0,S.Hooks.Length-1);
+            }
+            aimedB=V.Distance(S.Hull.World(Set.Guide),S.B)<=V.Distance(S.Hull.World(Set.Guide),S.A);
+            next=Context();
+            if(k.qKey.isPressed&&nearRail&&k.tKey.wasPressedThisFrame)Send(Act.Steady);
+            else if(k.kKey.wasPressedThisFrame)Send(Act.Emergency);
+            else if(m.middleButton.wasPressedThisFrame)Send(Act.Ping);
+            else if(k.gKey.wasPressedThisFrame)Send(Act.Drop);
+            else if(k.pKey.wasPressedThisFrame)Send(Act.Pass,Closest());
+            else if(k.lKey.wasPressedThisFrame)Send(Act.Gloves);
+            else if(k.eKey.wasPressedThisFrame)Send(next);
+            else if(k.mKey.wasPressedThisFrame)Send(Act.Mark);
+            else if(k.rKey.wasPressedThisFrame&&nearTable)Send(Act.Portion);
+            else if(nearRail)
+            {
+                if(m.rightButton.wasPressedThisFrame)Send(Act.Brake);
+                else if(k.digit1Key.wasPressedThisFrame)Send(Act.Slow);
+                else if(k.digit2Key.wasPressedThisFrame)Send(Act.Run);
+                else if(k.digit3Key.wasPressedThisFrame)Send(Act.Neutral);
+                else if(k.digit4Key.wasPressedThisFrame)Send(Act.Ease);
+                else if(k.rKey.wasPressedThisFrame)Send(S.Stage==Stage.Rack?Act.ArmA:Act.ReleaseB);
+                else if(k.bKey.wasPressedThisFrame)Send(Act.PickB);
+                else if(k.jKey.wasPressedThisFrame)Send(Act.PickA);
+                else if(k.xKey.wasPressedThisFrame)Send(Act.Inspect);
+                else if(k.f9Key.wasPressedThisFrame)Send(Act.CutLeader);
+                else if(k.f10Key.wasPressedThisFrame)Send(Act.CutMain);
+                else if(k.f11Key.wasPressedThisFrame)Send(Act.Abandon);
+                else if(m.leftButton.wasPressedThisFrame||glide&&m.leftButton.isPressed&&Time.time>hold)
+                {
+                    if(Prepare()==Act.None&&glide&&Self.Target==0)
+                        for(int j=1;j<S.Hooks.Length;j++)
+                        {int n=(slot+j)%S.Hooks.Length;var h=S.Hooks[n];if(S.CanWork(n)&&!h.Bait&&h.Claim==0){slot=n;break;}}
+                    Send(Prepare());hold=Time.time+.36f;
+                }
+            }
+        }
+        float moveAt;
+        void OnGUI()
+        {
+            if(!Net.IsListening)
+            {
+                GUI.Box(new Rect(20,20,360,389),"NEEDLE SOUND    /    LONG LINE    1.6");
+                string[] modes={"Empty rack   /   scripted return","Soaked set   /   buoy B","Hook 07   /   broadside","Free set   /   moving stock","Harbor   /   empty fitting"};
+                for(int n=0;n<5;n++)if(GUI.Button(new Rect(38,59+39*n,324,33),modes[n]))Connect(n);
+                if(GUI.Button(new Rect(38,261,155,32),"Free set    "+count+" hooks"))count=count==16?8:count+4;
+                if(GUI.Button(new Rect(202,261,160,32),"Extra bait    "+extra))extra=9-extra;
+                address=GUI.TextField(new Rect(38,310,190,30),address);
+                if(GUI.Button(new Rect(233,310,130,30),"Join   /   7786"))Connect(-1);
+                GUI.Label(new Rect(38,352,310,43),"Practice only. No company inventory or pay.\nEsc leaves the session.");
+                return;
+            }
+            if(S==null||!Local){GUI.Box(new Rect(20,20,260,42),"Joining crew    /    Esc to leave");return;}
+            if(!hud)return;
+            var s=S;string hint=next.ToString();
+            if(s.Overboard!=0)hint=Self.Swim?"Wait for the ring":next==Act.None?"Go to the orange ring at the stern":hint;
+            else if(s.Estop)hint="E   Reset at the stopped drive";
+            else if(s.Snagged)hint="Brake  /  align helm  /  4 ease  /  brake  /  E test";
+            else if(s.Armed&&s.Stage==Stage.Rack&&s.Bare>0)hint=$"E   Release A with {s.Bare} bare     /     R wave off";
+            else if(s.Carry(Me)!=null&&!nearTable)hint="Carry to the starboard hand table";
+            else if(s.Stage==Stage.Done||s.Stage==Stage.Closed)hint=$"{s.Returned} returned   {s.Lost} lost   {s.Count(Cargo.Iced)} iced";
+            else if(next==Act.None)hint="Move to station or scroll to a bare slot";
+            else hint="E   "+hint;
+            GUI.Box(new Rect(18,18,390,83),$"NEEDLE SOUND    /    {view.Mode}     {s.Tick/3000:00}:{s.Tick/50%60:00}\n{hint}\n{(Time.time<noticeEnd?notice:s.Stage.ToString())}    •    {s.Drive}    {s.Load/1000:F1} kN    {s.Eased:F1} m eased");
+            if(nearRail)GUI.Box(new Rect(18,106,390,66),$"Slot {slot+1:00}    loose {s.Loose}    bare {s.Bare}    LMB {(glide?"hold":"step")}\n1 slow    2 run    3 neutral    4 ease    RMB brake    K stop\n{s.Released} out    {s.Material:F1} m    side {s.Side:P0}    {(s.SwitchedOff?"POWER OFF":"")}");
+            if(view.Guarded)GUI.Box(new Rect(18,178,420,67),$"F9 sacrifice {s.Next+1:00}   /   F10 cut behind {s.Next+1:00}\nOther end {(s.FromB?"A":"B")} keeps {s.Reachable} branches. Wet claims release on loss.\nF11 abandon all wet gear. Landed trays stay aboard.");
+            if(exterior)GUI.Box(new Rect(Screen.width-260,20,240,49),$"Heading {Mathf.Repeat(view.Course,360):000}°    {view.Speed*1.944f:F1} kn\nGuide offset {s.Hull.World(Set.Guide).X-s.Track:F1} m");
+            if(chart)Chart();
+            GUI.Label(new Rect(Screen.width/2-4,Screen.height/2-10,20,24),"+");
+        }
+        void Chart()
+        {
+            var s=S;float x=Screen.width-367,y=85;
+            GUI.Box(new Rect(x,y,350,470),$"SET {s.Epoch}   /   Crew {s.Owner}    •    {s.Material:F0} m    •    {s.SoakTime:F0} s soak");
+            void Dot(V p,string label,Color col)
+            {
+                GUI.color=col;GUI.Label(new Rect(x+158+Mathf.Clamp(p.X*3,-141,141),y+370-Mathf.Clamp(p.Z*3,-15,323),48,25),label);
+            }
+            for(int j=0;j<=100;j+=5)Dot(new V(s.Track,0,j),"|",Color.gray);
+            foreach(var h in s.Hooks)if(h.Place==Place.Sea)Dot(h.P,"•",Color.white);
+            if(s.Stage>=Stage.Setting)Dot(s.A,"A",Color.yellow);
+            if(s.Stage>=Stage.Soak)Dot(s.B,"B",new Color(1,.55f,.21f));
+            Dot(s.Hull.World(Set.Guide),"▲",Color.cyan);GUI.color=Color.white;
+            float t=s.Latest(aimedB,360,1,false);
+            GUI.Label(new Rect(x+18,y+410,326,56),$"Latest pickup ~{(int)t/60:00}:{(int)t%60:00} elapsed    /    nearest flag\nAssumes 360 m home, moderate sea and 24% margin");
+        }
+    }
+}
