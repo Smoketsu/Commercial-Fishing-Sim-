@@ -56,6 +56,7 @@ namespace Minnow
             Fishing.Port=Fishing.Starboard=Fishing.Outer=default;
             Array.Clear(hand,0,6);
             Array.Clear(looseAge,0,6);
+            Array.Clear(firstAir,0,6);
             Array.Clear(deckMotion,0,6);
             Fishing.Impacts=0;
             Fishing.Lid=0;

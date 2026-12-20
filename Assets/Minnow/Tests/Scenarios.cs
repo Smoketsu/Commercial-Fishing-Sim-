@@ -5,7 +5,7 @@ namespace Minnow
 {
     public static partial class Scenarios
     {
-        public static readonly Action[] All={RouteAndFix,SounderEvidence,PocketLedger,DynamicRail,CompoundClaims,ChartGeometry,Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteThrow,
+        public static readonly Action[] All={UnpaidGuestReturn,ExposureSurvivesThrow,RouteAndFix,SounderEvidence,PocketLedger,DynamicRail,CompoundClaims,ChartGeometry,Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteThrow,
             PlantedBoots,LadderSightline,ImmersionRig,SprayBudget,SwimRecovery,RailTransfer,SplashDirection,BoardingPace,EntryCrown,
             GripLifetime,SafeCarry,ThrowAndRecover,ShoveAndCatch,GripCleanup,CrewPermissions,
             SixRails,TwoCrewCircuit,AccessRules,ForepeakRecovery,

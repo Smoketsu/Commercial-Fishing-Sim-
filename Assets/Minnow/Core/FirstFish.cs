@@ -93,10 +93,17 @@ namespace Minnow
         }
         public int CurrentCents=>Stage!=Pack.Filling ? FrozenCents :
             (Count>0?Price(a):0)+(Count>1?Price(b):0)+(Count>2?Price(c):0)+(Count>3?Price(d):0);
-        internal void Land()
+        internal void Land() => RecordLanding(Clock);
+        // Capture an already exposed net fish. Rod landings still stamp the current clock.
+        internal void Land(int exposure)
+        {
+            if(!Room || exposure<0 || exposure>Clock) throw new ArgumentOutOfRangeException(nameof(exposure));
+            RecordLanding(exposure);
+        }
+        void RecordLanding(int exposure)
         {
             if(FirstLanding==0) FirstLanding=Math.Max(1,Clock);
-            switch(Count) {case 0:a=Clock;break;case 1:b=Clock;break;case 2:c=Clock;break;case 3:d=Clock;break;}
+            switch(Count) {case 0:a=exposure;break;case 1:b=exposure;break;case 2:c=exposure;break;case 3:d=exposure;break;}
             Count++; Revision++;
         }
         internal void Latch()

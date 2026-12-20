@@ -253,6 +253,11 @@ namespace Minnow
             if(latest.RecoveryClock.Active && !snap.RecoveryClock.Active && snap.DayClock==-1) Chime();
             ObserveDeck(snap);
             older=latest; latest=snap; received=Time.unscaledTime;
+#if MINNOW_OPS_TRACE
+            if(older.BookRevision!=latest.BookRevision || older.Epoch!=latest.Epoch ||
+                older.RecoveryClock.Active!=latest.RecoveryClock.Active || latest.Tick%50==0)
+                TracePort("world");
+#endif
             if (net.IsServer) {ObservePresence(snap);return;}
             ocean.Set(snap.Sea,snap.Gain,snap.Weather);
             if(snap.Risk.Spatial && !snap.RecoveryClock.Active && snap.DayClock>=0)

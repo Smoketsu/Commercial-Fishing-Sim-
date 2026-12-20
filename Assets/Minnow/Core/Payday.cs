@@ -121,7 +121,7 @@ namespace Minnow
                 Book.Members.Add(new Account{Profile=profile,Name=name});
             }
             Book.Members[i].Peer=peer;
-            if(Book.Captain<0) Book.Captain=i;
+            if(Book.Captain<0 && (Book.Stage!=TripStage.Settlement || Array.IndexOf(Book.Last.Crew,i)>=0)) Book.Captain=i;
             Book.Revision++;
             return i;
         }
@@ -136,6 +136,10 @@ namespace Minnow
                 book.Captain=book.Connected(book.Mate) &&
                     (book.Stage!=TripStage.Settlement || Array.IndexOf(book.Last.Crew,book.Mate)>=0)
                     ? book.Mate:book.Seat(1);
+            // A replacement host can reopen an unpaid receipt without being on the manifest.
+            // Leave the office vacant so the host can nominate a returning crew member.
+            if(book.Stage==TripStage.Settlement && Array.IndexOf(book.Last.Crew,book.Captain)<0)
+                book.Captain=-1;
             if(book.Mate==i || book.Mate==book.Captain) book.Mate=-1;
             book.Revision++;
         }

@@ -220,7 +220,21 @@ namespace Minnow
             if(board!=null && board.Lines!=next.Lines) saleHeld=0;
             if(board==null || board.Last?.Day!=next.Last?.Day || board.Stage!=next.Stage) ResetDesk();
             board=next;
+#if MINNOW_OPS_TRACE
+            TracePort("report");
+#endif
         }
+#if MINNOW_OPS_TRACE
+        // Local diagnostics only. No names, profile IDs or changes to the wire layout.
+        void TracePort(string channel)
+        {
+            if(board==null)return;
+            var d=board.Last;
+            Debug.Log($"[OPS19] {channel},{latest.Tick},{latest.Epoch},{latest.BookRevision},{board.Revision},"+
+                $"{board.Generation},{board.Stage},{ScreenState},{board.Cash},{board.Banked},{d?.Day??0},"+
+                $"{d?.Gross??0},{d?.Signer??-1},{(d==null?"":string.Join("|",d.Wages))}");
+        }
+#endif
         void PublishBoard()
         {
             if(!publish || company==null || local==null) return;

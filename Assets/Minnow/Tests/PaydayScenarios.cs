@@ -22,6 +22,24 @@ namespace Minnow
             Check(p.SetLines(1,p.Book.Generation,p.Book.Lines,Dock(),true),"Tie on return");
         }
 
+        static void UnpaidGuestReturn()
+        {
+            var p=Staff(2);
+            Check(p.Depart(1,p.Book.Revision),"depart");
+            ReturnToBuyer(p);
+            Check(p.Bell(2,p.Book.Generation,p.Book.Lines,Dock(),default),"sale");
+            var restored=PortCodec.Copy(p.Book);
+            foreach(var m in restored.Members)m.Peer=0;
+            p=new Payday(restored,_=>{},1);
+            Check(p.Join(Guid.NewGuid(),"Other",1)==2 && p.Join(restored.Members[0].Profile,"Old",4)==0
+                && p.Join(restored.Members[1].Profile,"Crew",5)==1,"reopen under another callsign");
+            p.Leave(4);
+            Check(!p.Pay(1,p.Book.Revision,new[]{0,10}) && p.Choose(1,p.Book.Revision,true,1),"eligible signer reachable");
+            int revision=p.Book.Revision;
+            Check(p.Pay(5,revision,new[]{10,0}) && !p.Pay(5,revision,new[]{10,0}) &&
+                p.Book.Members[0].Wallet==10 && p.Book.Members[1].Wallet==0,"offline payout once");
+        }
+
         static void BellSafety()
         {
             var p=Staff(3);
