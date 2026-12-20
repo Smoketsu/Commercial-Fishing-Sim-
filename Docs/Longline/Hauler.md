@@ -4,7 +4,7 @@ This pass carries the underwater forces through to the deck. The goal for a firs
 
 ## Run the Unity trial
 
-Start on the isolated feature/1.6-longline branch at 276c6252a100f7d916fa7bd60aea1265f65d40d2 with the existing Unity 6 HDRP project. The delivery covers both the underwater work at 45661b1 and this pass. Use one of the installation routes in Start-Here.md. No edit to global project settings, Sea Trial, company profiles, prices or quota is required.
+Use the current feature/1.6-longline branch with the existing Unity 6 HDRP project. Both the underwater and hauler changes are present. See [Unity capture instructions](Unity-Capture.md). No edit to global project settings, Sea Trial, company profiles, prices or quota is required.
 
 1. Generate **Minnow → Longline → Generate Needle Sound practice** twice and reopen Assets/MinnowGeneratedLongline/NeedleSound.unity. Use matching hosts and guests built after regeneration. The private NGO protocol is now **1608**, with 703 bytes for a 12-hook view before transport framing. The practice uses port 7786. Check the existing 0.02-second fixed step in a test profile.
 2. Run Minnow.Longline.Tests, then enter Play and choose **Read the line / blind pull at 07**. The host selects one hidden encounter. Press 1 for slow. Listen and watch for four seconds before calling it. Keep the answer hidden from the other player. A fish is revealed at the rail. The original Hook 07 broadside option remains the repeatable snag exercise.

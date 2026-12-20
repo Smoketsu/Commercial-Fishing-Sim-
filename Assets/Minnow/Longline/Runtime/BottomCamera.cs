@@ -75,6 +75,9 @@ namespace Minnow.Longline
             var k=Keyboard.current;
             if(k!=null)
             {
+#if UNITY_EDITOR
+                if(k.f7Key.wasPressedThisFrame)GameViewEvidence.Begin(Observer,"underwater",()=>watch.Gear);
+#endif
                 if(k.rKey.wasPressedThisFrame)StartSet();
                 if(k.spaceKey.wasPressedThisFrame)paused=!paused;
                 if(k.tabKey.wasPressedThisFrame)selected=selected<0?0:selected==0?1:selected==1?5:-1;

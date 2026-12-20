@@ -4,7 +4,7 @@ This change is isolated to the Longline module on feature/1.6-longline. It targe
 
 ## Review in Unity
 
-Use the existing Unity 6 HDRP project with the original Minnow.Core, Input System, DeckAudio recordings, Netcode, Transport, Collections and Test Framework. The source overlay contains changed files only. Apply it at the repository root on a clean feature branch at the base above, or apply the included Git bundle. Use one method. No other feature branch is required.
+Use the existing Unity 6 HDRP project with the original Minnow.Core, Input System, DeckAudio recordings, Netcode, Transport, Collections and Test Framework. The current feature branch includes this work. For actual Game view footage use the [Unity capture instructions](Unity-Capture.md). No other feature branch is required.
 
 1. Run **Minnow → Longline → Generate underwater drill**. Open Assets/MinnowBottomLab/Underwater.unity and enter Play. Regeneration replaces only the lab output in that directory.
 2. Observe the mainline touch at roughly 3 seconds of simulation time. Watch 01 lose bait at 6.70 s, 02 take a cod at 11.60 s and 06 take a halibut at 18.20 s. Hold Shift for slow motion. Space pauses and Tab cycles automatic framing, 01, 02 and 06.

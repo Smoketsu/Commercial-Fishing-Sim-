@@ -38,13 +38,40 @@ namespace Minnow.Longline
             res.Approved=Net.ConnectedClientsIds.Count<6;res.CreatePlayerObject=res.Approved;
             res.Pending=false;if(!res.Approved)res.Reason="All six longline seats are taken";
         }
-        void Connect(int index)
+        void Connect(int index,int draw=-1)
         {
             view=new Packet.View();Local=null;serial=walk=0;displayed=false;observed=0;
             Transport.SetConnectionData(index<0?address:"127.0.0.1",7786,"0.0.0.0");
-            if(index>=0){Host=new Trial(++epoch,(Drill)index,index==(int)Drill.Read?Random.Range(0,3):1607,count,extra);Net.StartHost();}
+            if(index>=0){Host=new Trial(++epoch,(Drill)index,index==(int)Drill.Read?(draw<0?Random.Range(0,3):draw):1607,count,extra);Net.StartHost();}
             else Net.StartClient();
         }
+#if UNITY_EDITOR
+        void RecordPull(int draw)
+        {
+            if(Net.IsListening||Eyes.GetComponent<GameViewEvidence>())return;
+            Connect((int)Drill.Read,draw);
+            StartCoroutine(WaitForSeat(draw));
+        }
+        System.Collections.IEnumerator WaitForSeat(int draw)
+        {
+            var session=Host;
+            double end=Time.realtimeSinceStartupAsDouble+12;
+            while(Host==session&&Time.realtimeSinceStartupAsDouble<end)
+            {
+                if(Net.IsHost&&Local&&Local.IsSpawned&&S!=null&&S.Epoch==session.Gear.Epoch)
+                {
+                    GameViewEvidence.Begin(Eyes,"pull-"+draw,()=>Local&&Host==session?S:null,()=>
+                    {
+                        if(Local&&Local.IsSpawned&&S.Stage==Stage.Haul&&S.Drive==Drive.Brake&&!S.Snagged)
+                            Send(Act.Slow);
+                    });
+                    yield break;
+                }
+                yield return null;
+            }
+            Debug.LogWarning("Capture skipped. No local seat in the requested session.");
+        }
+#endif
         public void Register(LinePeer peer)
         {
             for(int i=1;i<=6;i++)if(!peers[i])
@@ -163,6 +190,9 @@ namespace Minnow.Longline
             yaw=Mathf.DeltaAngle(0,yaw+d.x*.12f);pitch=Mathf.Clamp(pitch-d.y*.12f,-80,85);
             if(k.f1Key.wasPressedThisFrame)hud=!hud;
             if(k.f8Key.wasPressedThisFrame)rumble=!rumble;
+#if UNITY_EDITOR
+            if(k.f7Key.wasPressedThisFrame)GameViewEvidence.Begin(Eyes,"deck",()=>Local?S:null);
+#endif
             if(k.cKey.wasPressedThisFrame)exterior=!exterior;
             if(k.tabKey.wasPressedThisFrame)glide=!glide;
             chart=k.nKey.isPressed;
@@ -236,6 +266,12 @@ namespace Minnow.Longline
                 address=GUI.TextField(new Rect(38,349,190,30),address);
                 if(GUI.Button(new Rect(233,349,130,30),"Join   /   7786"))Connect(-1);
                 GUI.Label(new Rect(38,391,310,43),"Practice only. No company inventory or pay.\nEsc leaves the session.");
+#if UNITY_EDITOR
+                GUI.Box(new Rect(20,458,360,77),"Game view + audio   /   16 s   /   auto slow");
+                if(GUI.Button(new Rect(30,489,106,32),"Record cod"))RecordPull(0);
+                if(GUI.Button(new Rect(143,489,110,32),"Record flatfish"))RecordPull(1);
+                if(GUI.Button(new Rect(260,489,110,32),"Record snag"))RecordPull(2);
+#endif
                 return;
             }
             if(S==null||!Local){GUI.Box(new Rect(20,20,260,42),"Joining crew    /    Esc to leave");return;}
