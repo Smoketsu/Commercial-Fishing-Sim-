@@ -270,28 +270,6 @@ Columns are GearUnlit, GearLit, GearGuard, GearRepeat; rows are 030 and 475. The
 Day:
 
 ```
-Wake adaptive 30: 0 display misses
-Wake gear 30: 5851 stable guard interior pixels, 0 brightened >30, 0 darkened >30
-Wake adaptive 255: 0 display misses
-Wake adaptive 317: 0 display misses
-Wake adaptive 475: 0 display misses
-Wake gear 475: 7242 stable guard interior pixels, 0 brightened >30, 0 darkened >30
-Wake Normal camera captures in C:/Users/Nate/AppData/Local/Temp/DefaultCompany/FishingTrial\MinnowWake-50ba152ffc1c4508a41a41e2893539e3
-Wake Bands camera captures in C:/Users/Nate/AppData/Local/Temp/DefaultCompany/FishingTrial\MinnowWake-161671da17d44ed3b323b1794523ed33
-Wake 30: 396 trail vertices, 516 triangles, 0 display misses
-Wake 30 dark in both controls inside 4/8 cm bands: 3805, green channel increased >30: 1620, still dark: 1677
-Wake 255: 387 trail vertices, 504 triangles, 0 display misses
-Wake 255 dark in both controls inside 4/8 cm bands: 2407, green channel increased >30: 997, still dark: 1175
-Wake 317: 396 trail vertices, 516 triangles, 0 display misses
-Wake 317 dark in both controls inside 4/8 cm bands: 3145, green channel increased >30: 1041, still dark: 1848
-Wake 475: 351 trail vertices, 456 triangles, 0 display misses
-Wake 475 dark in both controls inside 4/8 cm bands: 4485, green channel increased >30: 189, still dark: 4049
-Wake Day camera captures in C:/Users/Nate/AppData/Local/Temp/DefaultCompany/FishingTrial\MinnowWake-ff85e2d8ddc84fceb8bd1e80959e13fc
-```
-
-Storm:
-
-```
 Wake Day 30: 36562/38199 stable highlights dimmed >30, 0 stable pixels brightened >30 (green channel)
 Wake Day 30: 72000 lux, foam (3422.54100, 3159.36900, 2674.33700, 0.00048), sea 0, 0 display misses
 Wake gear 30: 6609 stable guard interior pixels, 0 brightened >30, 1517 darkened >30
@@ -302,7 +280,21 @@ Wake Day 317: 72000 lux, foam (3422.54100, 3159.36900, 2674.33700, 0.00048), sea
 Wake Day 475: 4940/5444 stable highlights dimmed >30, 0 stable pixels brightened >30 (green channel)
 Wake Day 475: 72000 lux, foam (3422.54100, 3159.36900, 2674.33700, 0.00048), sea 0, 0 display misses
 Wake gear 475: 6904 stable guard interior pixels, 0 brightened >30, 0 darkened >30
-Wake Storm camera captures in C:/Users/Nate/AppData/Local/Temp/DefaultCompany/FishingTrial\MinnowWake-fdbd9a4655e2443b8d19b9a6ced45b74
+```
+
+Storm:
+
+```
+Wake Storm 30: 18667/18667 stable highlights dimmed >30, 0 stable pixels brightened >30 (green channel)
+Wake Storm 30: 11500 lux, foam (436.19470, 551.65180, 757.24260, 0.01176), sea 2, 0 display misses
+Wake gear 30: 5779 stable guard interior pixels, 0 brightened >30, 0 darkened >30
+Wake Storm 255: 3149/3149 stable highlights dimmed >30, 0 stable pixels brightened >30 (green channel)
+Wake Storm 255: 11500 lux, foam (436.19470, 551.65180, 757.24260, 0.01176), sea 2, 0 display misses
+Wake Storm 317: 2277/2277 stable highlights dimmed >30, 0 stable pixels brightened >30 (green channel)
+Wake Storm 317: 11500 lux, foam (436.19470, 551.65180, 757.24260, 0.01176), sea 2, 0 display misses
+Wake Storm 475: 4548/4548 stable highlights dimmed >30, 0 stable pixels brightened >30 (green channel)
+Wake Storm 475: 11500 lux, foam (436.19470, 551.65180, 757.24260, 0.01176), sea 2, 0 display misses
+Wake gear 475: 6028 stable guard interior pixels, 0 brightened >30, 0 darkened >30
 ```
 
 ## Not done on this side
