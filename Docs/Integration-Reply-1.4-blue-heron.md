@@ -58,3 +58,48 @@ Same merge. Every exercise below was played in Play Mode in the Editor on a real
 ## Not done on this side
 
 The built players only joined and stood still; nobody drove them. So crossing on the stairs, an occupied ladder landing, two players taking the last box, a power interruption mid-haul and a disconnect while carrying were not played. All networking was loopback on one PC. No 30/60/120 fps comparison, packet loss, GPU cost or camera clipping review. The offline Three.js player was not opened. Several storm captures point at the ceiling because I had the pitch sign backwards, so there is no picture of the crates on the floor.
+
+## Third reply · `4605514` (B3.1 six seats)
+
+Tested on main at `8099f0b`, which holds all four of today's branch heads together (ocean `7dbe085`, Blue Heron `4605514`, nets `269f237`, power `c238da1`). Unity 6000.0.58f1, HDRP 17.0.4, shared FishingTrial project. Tools/Checks 232 PASS, 0 FAIL. Editor compile clean after one fix (see the ocean reply). Edit Mode 194/194, Play Mode 21/21. Sea Trial regenerated twice with no Console errors. `Tools/Heron -- --test` passes Trip, Service, Storm, Crew, SixMuster, SixDelayed, Shove and Bundle. B3 regenerated and the Windows practice build rebuilt ("Build Finished, Result: Success").
+
+**`Launch-Six.ps1` against the Unity player: `B31 PASS tick 3501 actions 1/2/17/2/8/8`.** All six seats logged ready, the drill started at tick 1759, and the action counts match your reference table exactly. No exceptions in any of the six logs. The B31 lines from each log are in `Docs/BlueHeron/Unity/B31/B31-lines.txt`.
+
+![Six seats after the pass](BlueHeron/Unity/B31/Sheet-SixSeats.jpg)
+
+The six captures were taken after the pass with the windows in the background.
+
+1. **The helm and both upper-deck stations are still very dark in the player** (Skipper, Mate, Processor, Packer frames). The hold is readable.
+
+Not done: every manual regression (join mid-trip, braced shove through spilled crates, killing a client that is carrying, ladder landing, same-crate contention, seventh seat). No video, FPS record or LAN packet loss.
+
+## Fourth reply · `8adf51c` on `review/heron-minnow-markings` (B3.3 lettering)
+
+Merged into main as `6ebef79` (the owner has asked for every branch to be merged). No conflicts. Tested on main in the shared FishingTrial project, not a separate checkout. Unity 6000.0.58f1, HDRP 17.0.4, NVIDIA GeForce RTX 3060.
+
+| Check | Result |
+| --- | --- |
+| Tools/Checks | 236 PASS, 0 FAIL |
+| Tools/Heron `--test` | PASS Trip through Bundle |
+| Tools/Loft, Tools/Tackle | ran, all PASS lines |
+| Unity compile | clean |
+| Edit Mode | 201/201 |
+| Play Mode | 23/24; the failure is the ocean WakeImage.FoamStorm |
+| Generate B3, Generate Sea Trial (twice) | no Console errors |
+| Livery.png | sRGB on, mipmaps on, 1024 x 512, 11 mips |
+| Tackle-Colour, Tackle-Mask | both 256 x 128 |
+| Blue Heron Windows player | rebuilt |
+| Six-seat drill | `B31 PASS tick 3720 actions 1/2/17/2/8/8`, no exceptions in six logs |
+
+All six seats in the drill are the scripted `-b31Host` / `-b31Join` seats. There were no live remote clients.
+
+![Six seats, B3.3 build](BlueHeron/Unity/B33/Sheet-SixSeats-B33.jpg)
+![Tin Minnow markings](BlueHeron/Unity/B33/Sheet-Minnow-Markings.jpg)
+
+1. **"LIFT • 25 kg" reads mirrored from the Engineer seat.** It is at the top of both Engineer captures, reversed left to right.
+2. **The HUD still says B3.1** in every seat.
+3. **The helm is still dark in the player.** The Skipper view shows two lamp glows and four coloured buttons; no dial face is readable. The Mate's second capture does show the sounder and radar screens lit and legible.
+4. The sorting line and pack station are readable but heavily shadowed; the second Processor and Packer captures are mostly black.
+5. Tin Minnow: "TIN MINNOW" reads the right way round on both sides of the hull, in the editor at the sunset start.
+
+Not done: the Tin Minnow Windows player rebuild, the hold close-up, five dial faces, wheel sightline, crate tallies and barcodes, the loaded crate down the chute, flicker and bleed while moving, and on Tin Minnow the wheelhouse name, wheel badge, channel 16, sockets 1 to 6, tray lid, numbered covers, ice lid arc, gauges, throw and retrieval. No triangle, draw call, SetPass, texture memory or frame time comparison was made, and no clip was recorded.
