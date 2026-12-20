@@ -1,0 +1,42 @@
+done=FINISHED all 38 steps
+start mode=hold focused=True
+OK seat and haul stage after 1f -> tick=3623 stage=Haul hook=7 drive=Brake feed=0.00 load=0 needle=0 defl=0.00 eased=0.00 side=0.04 snag=False call=Clear hold=0 driver=0 pilot=0 pri=False off=False next=Run pos=-0.87,4.80 focus=True
+mouse1 lock cursor -> tick=3647 stage=Haul hook=7 drive=Brake feed=0.00 load=0 needle=0 defl=0.00 eased=0.00 side=0.04 snag=False call=Clear hold=0 driver=0 pilot=0 pri=False off=False next=Run pos=-0.87,4.80 focus=True
+start :: tick=3647 stage=Haul hook=7 drive=Brake feed=0.00 load=0 needle=0 defl=0.00 eased=0.00 side=0.04 snag=False call=Clear hold=0 driver=0 pilot=0 pri=False off=False next=Run pos=-0.87,4.80 focus=True
+Digit1 slow -> tick=3651 stage=Haul hook=7 drive=Slow feed=0.54 load=3619 needle=1820 defl=0.00 eased=0.00 side=0.38 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+blind +1s :: tick=3663 stage=Haul hook=7 drive=Slow feed=0.53 load=3445 needle=3447 defl=-0.04 eased=0.00 side=0.41 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+blind +2s :: tick=3675 stage=Haul hook=7 drive=Slow feed=0.52 load=2958 needle=3061 defl=0.33 eased=0.00 side=0.44 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+blind +3s :: tick=3687 stage=Haul hook=7 drive=Slow feed=0.51 load=2491 needle=2592 defl=0.11 eased=0.00 side=0.47 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+blind +4s :: tick=3699 stage=Haul hook=7 drive=Slow feed=0.50 load=1979 needle=2093 defl=-0.45 eased=0.00 side=0.51 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+F1 hide HUD -> tick=3711 stage=Haul hook=7 drive=Slow feed=0.49 load=1493 needle=1593 defl=-0.47 eased=0.00 side=0.54 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+F1 show HUD -> tick=3719 stage=Haul hook=7 drive=Slow feed=0.49 load=1203 needle=1296 defl=-0.31 eased=0.00 side=0.56 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+mouse4 middle click hold request -> tick=3723 stage=Haul hook=7 drive=Slow feed=0.48 load=1060 needle=1152 defl=-0.15 eased=0.00 side=0.58 snag=False call=Ping hold=1 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+Digit3 neutral (must not acknowledge) -> tick=3735 stage=Haul hook=7 drive=Neutral feed=0.00 load=809 needle=860 defl=0.40 eased=0.00 side=0.58 snag=False call=Clear hold=1 driver=0 pilot=0 pri=False off=False next=Run pos=-0.87,4.80 focus=True
+mouse2 brake -> tick=3739 stage=Haul hook=7 drive=Brake feed=0.00 load=749 needle=789 defl=0.43 eased=0.00 side=0.58 snag=False call=Brake hold=0 driver=0 pilot=0 pri=False off=False next=Run pos=-0.87,4.80 focus=True
+Digit1 resume slow -> tick=3747 stage=Haul hook=7 drive=Slow feed=0.48 load=764 needle=768 defl=0.36 eased=0.00 side=0.59 snag=False call=Brake hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+F5 power off -> tick=3755 stage=Haul hook=7 drive=Brake feed=0.00 load=579 needle=597 defl=0.04 eased=0.00 side=0.59 snag=False call=Power hold=0 driver=0 pilot=0 pri=False off=True next=Run pos=-0.87,4.80 focus=True
+power off +1s :: tick=3767 stage=Haul hook=7 drive=Brake feed=0.00 load=880 needle=843 defl=-0.62 eased=0.00 side=0.59 snag=False call=Power hold=0 driver=0 pilot=0 pri=False off=True next=Run pos=-0.87,4.80 focus=True
+F5 power on -> tick=3775 stage=Haul hook=7 drive=Brake feed=0.00 load=816 needle=846 defl=-0.62 eased=0.00 side=0.60 snag=False call=Power hold=0 driver=0 pilot=0 pri=False off=False next=Run pos=-0.87,4.80 focus=True
+power back, no command :: tick=3787 stage=Haul hook=7 drive=Brake feed=0.00 load=582 needle=599 defl=-0.04 eased=0.00 side=0.60 snag=False call=Power hold=0 driver=0 pilot=0 pri=False off=False next=Run pos=-0.87,4.80 focus=True
+Digit1 fresh slow -> tick=3791 stage=Haul hook=7 drive=Slow feed=0.48 load=587 needle=589 defl=-0.01 eased=0.00 side=0.60 snag=False call=Power hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+K emergency stop -> tick=3799 stage=Haul hook=7 drive=Brake feed=0.00 load=0 needle=178 defl=0.04 eased=0.00 side=0.60 snag=False call=Stop hold=0 driver=0 pilot=0 pri=False off=False next=Reset pos=-0.87,4.80 focus=True
+E E after stop -> tick=3807 stage=Haul hook=7 drive=Brake feed=0.00 load=0 needle=37 defl=0.02 eased=0.00 side=0.60 snag=False call=Clear hold=0 driver=0 pilot=0 pri=False off=False next=Run pos=-0.87,4.80 focus=True
+Digit1 slow after stop -> tick=3815 stage=Haul hook=7 drive=Slow feed=0.48 load=585 needle=475 defl=0.00 eased=0.00 side=0.60 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=3835 stage=Haul hook=7 drive=Slow feed=0.48 load=0 needle=370 defl=-0.11 eased=0.00 side=0.60 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=3855 stage=Haul hook=7 drive=Slow feed=0.48 load=887 needle=825 defl=-0.07 eased=0.00 side=0.60 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=3875 stage=Haul hook=7 drive=Slow feed=0.48 load=710 needle=762 defl=0.27 eased=0.00 side=0.60 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=3895 stage=Haul hook=7 drive=Slow feed=0.48 load=870 needle=779 defl=-0.49 eased=0.00 side=0.61 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=3915 stage=Haul hook=7 drive=Slow feed=0.47 load=953 needle=945 defl=-0.40 eased=0.00 side=0.61 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=3935 stage=Haul hook=7 drive=Slow feed=0.47 load=911 needle=911 defl=0.53 eased=0.00 side=0.62 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=3955 stage=Haul hook=7 drive=Slow feed=0.47 load=958 needle=963 defl=-0.48 eased=0.00 side=0.63 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=3971 stage=Haul hook=7 drive=Slow feed=0.47 load=904 needle=920 defl=-0.81 eased=0.00 side=0.64 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=3991 stage=Haul hook=7 drive=Slow feed=0.46 load=881 needle=789 defl=0.23 eased=0.00 side=0.65 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=4011 stage=Haul hook=7 drive=Slow feed=0.46 load=946 needle=937 defl=0.09 eased=0.00 side=0.65 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=4031 stage=Haul hook=7 drive=Slow feed=0.46 load=783 needle=788 defl=-0.48 eased=0.00 side=0.65 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=4051 stage=Haul hook=7 drive=Slow feed=0.46 load=946 needle=920 defl=0.03 eased=0.00 side=0.66 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=4067 stage=Haul hook=7 drive=Slow feed=0.46 load=876 needle=892 defl=0.56 eased=0.00 side=0.66 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=4087 stage=Haul hook=7 drive=Slow feed=0.46 load=992 needle=976 defl=-0.48 eased=0.00 side=0.67 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+TIMEOUT rail -> tick=4107 stage=Haul hook=7 drive=Slow feed=0.46 load=665 needle=758 defl=-0.21 eased=0.00 side=0.68 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+rail :: tick=4111 stage=Haul hook=7 drive=Slow feed=0.46 load=666 needle=691 defl=-0.07 eased=0.00 side=0.68 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+FINISHED all 38 steps
+
