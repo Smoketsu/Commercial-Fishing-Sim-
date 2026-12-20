@@ -104,10 +104,30 @@ namespace Minnow
             for(int k=used;k<ActiveDecals;k++)crests[k].gameObject.SetActive(false);
             ActiveDecals=used;
         }
+        static readonly int foamLight=Shader.PropertyToID("_FoamLight");
+        void LightFoam()
+        {
+            var sun=ocean.sun;
+            bool lit=sun && sun.isActiveAndEnabled;
+            Color c=lit?sun.color.linear:Color.black;
+            float ev=10,extinction=0;
+            if(ocean.sky && ocean.sky.isActiveAndEnabled)
+            {
+                var profile=ocean.sky.profile;
+                if(profile.TryGet<GradientSky>(out var sky))ev=sky.exposure.value;
+                if(profile.TryGet<Fog>(out var fog) && fog.active && fog.enabled.value)
+                    extinction=1/Mathf.Max(1,fog.meanFreePath.value);
+            }
+            V rgb=SailingWater.FoamRadiance(lit?sun.intensity:0,lit?-sun.transform.forward.y:0,
+                new V(c.r,c.g,c.b),ev);
+            foam.SetVector(foamLight,new Vector4(rgb.X,rgb.Y,rgb.Z,extinction));
+        }
+
         public void Show(Frame frame,int epoch,float clock,float lever,Camera eyes,bool duck)
         {
             if(!isActiveAndEnabled || !mesh || ocean.Stock || !ocean.settings){Clear();return;}
             showing=true;
+            LightFoam();
             var s=ocean.settings;
             field.DrawContact=wake;
             field.Displacement=displace?s.displacement:0;

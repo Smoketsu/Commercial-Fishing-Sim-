@@ -3,6 +3,7 @@ Shader "Minnow/Sailing foam"
     Properties
     {
         [HideInInspector] _WakeAudit("Test material only", Float) = 0
+        [HideInInspector] _FoamLight("Radiance and fog extinction", Vector) = (2500,2200,1800,0)
         _Froth("Aerated water", 2D) = "gray" {}
         _Spume("Breaking spray", 2D) = "black" {}
         [HideInInspector] _HasSpume("Spray loaded", Float) = 0
@@ -32,10 +33,12 @@ Shader "Minnow/Sailing foam"
                 float4 uv:TEXCOORD0;
                 float2 world:TEXCOORD1;
                 float2 originalZW:TEXCOORD2;
+                float4 lightAndVisibility:TEXCOORD3;
             };
+            float4 _FoamLight;
             #if defined(MINNOW_WAKE_AUDIT)
             // Cloned Editor material only. 0 = original, 1 = old 8 cm trial,
-            // 2 = mark the protected opaque pixels on the adaptive path.
+            // 2 = mark protected pixels, 3 = adaptive with old unlit colors.
             float _WakeAudit;
             #endif
             Out Vert(In i)
@@ -79,6 +82,13 @@ Shader "Minnow/Sailing foam"
                 }
                 o.uv=i.uv;
                 o.world=i.p.xz;
+                // The destination water is already fogged. Attenuate the
+                // contrast of this layer without adding a second sky color.
+                float visibility=exp(-_FoamLight.w*distance(i.p,_WorldSpaceCameraPos.xyz));
+                o.lightAndVisibility=float4(_FoamLight.rgb*GetCurrentExposureMultiplier(),visibility);
+                #if defined(MINNOW_WAKE_AUDIT)
+                if(_WakeAudit>2.5)o.lightAndVisibility=1;
+                #endif
                 return o;
             }
             Texture2D _Froth, _Lace, _Spume;
@@ -139,10 +149,9 @@ Shader "Minnow/Sailing foam"
                     if(hidden)
                     {
                         #if defined(MINNOW_WAKE_AUDIT)
-                        return float4(1,0,1,1);
-                        #else
-                        return 0;
+                        if(_WakeAudit<2.5)return float4(1,0,1,1);
                         #endif
+                        return 0;
                     }
                 }
                 float edge=saturate(1-dot(i.uv.xy,i.uv.xy));
@@ -152,9 +161,9 @@ Shader "Minnow/Sailing foam"
                     float curl=Noise(st)+.5*Noise(3.9*st);
                     float air=smoothstep(.66,1.54,curl+.55*Noise(13*st+curl));
                     float3 tint=lerp(float3(.036,.21,.24),float3(.84,.94,.95),air);
-                    return float4(tint,i.uv.z*(.53+.46*air));
+                    return i.lightAndVisibility*float4(tint,i.uv.z*(.53+.46*air));
                 }
-                if(i.uv.w<0) return float4(.83,.95,1,edge*i.uv.z);
+                if(i.uv.w<0) return i.lightAndVisibility*float4(.83,.95,1,edge*i.uv.z);
                 if(i.uv.w>8.5)
                 {
                     // Keep a continuous root. Erode only the edge where the
@@ -173,7 +182,7 @@ Shader "Minnow/Sailing foam"
                     float alpha=fade*smoothstep(-.23,.02,v)*(1-smoothstep(.60,1,v));
                     float film=lerp(1,smoothstep(.29,.72,tear+fine*.21),rim);
                     float3 col=lerp(float3(.052,.33,.37),float3(.87,.98,.96),saturate(air+.24*fine));
-                    return float4(col,saturate(alpha*film*i.uv.z*(.96+.38*air)));
+                    return i.lightAndVisibility*float4(col,saturate(alpha*film*i.uv.z*(.96+.38*air)));
                 }
                 if(i.uv.w>3)
                 {
@@ -211,7 +220,7 @@ Shader "Minnow/Sailing foam"
                     float density=shape*i.uv.z;
                     float air=smoothstep(.45,1.14,white+lace*.92+froth*.74+.10*density);
                     float3 tint=lerp(float3(.014,.27,.29),float3(.85,.98,.97),air);
-                    return float4(tint,saturate(density*(.43+.57*air+.44*froth)));
+                    return i.lightAndVisibility*float4(tint,saturate(density*(.43+.57*air+.44*froth)));
                 }
                 // Surface history uses metres in world space so the foam stays
                 // behind when the boat turns. Only the short-lived eddies move.
@@ -246,7 +255,7 @@ Shader "Minnow/Sailing foam"
                 if(jet)opacity=max(opacity,cloud*.50*(.48+eddy));
                 float3 deep=jet ? float3(.018,.30,.31) : float3(.055,.24,.27);
                 float3 surface=lerp(float3(.23,.62,.64),float3(.91,.97,.93),veins);
-                return float4(lerp(deep,surface,air),opacity);
+                return i.lightAndVisibility*float4(lerp(deep,surface,air),opacity);
             }
             ENDHLSL
         }

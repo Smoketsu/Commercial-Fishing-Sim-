@@ -35,7 +35,7 @@ namespace Minnow
         }
         static float Blend(float a,float b,float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
 
-        enum Capture { Normal, Bands, Adaptive }
+        enum Capture { Normal, Bands, Adaptive, Day, Storm }
         [UnityTest]
         public IEnumerator CalmPortTurn()=>Run(Capture.Normal);
 
@@ -44,6 +44,10 @@ namespace Minnow
         public IEnumerator DepthBands()=>Run(Capture.Bands);
         [UnityTest]
         public IEnumerator AdaptiveClearance()=>Run(Capture.Adaptive);
+        [UnityTest]
+        public IEnumerator FoamDay()=>Run(Capture.Day);
+        [UnityTest]
+        public IEnumerator FoamStorm()=>Run(Capture.Storm);
         #endif
 
         // Freeze the original mesh and repeat just its trail triangles five
@@ -146,7 +150,7 @@ namespace Minnow
             // Skip antialiased edges. Magenta shows where the original depth
             // blocked a fragment that would pass with the extra allowance.
             bool Protected(int i)=>marked[i].r>145 && marked[i].b>145 && marked[i].g<85;
-            int count=0,changed=0;
+            int count=0,changed=0,darkened=0;
             for(int i=width+1;i<marked.Length-width-1;i++)
             {
                 if(!Protected(i) || !Protected(i-1) || !Protected(i+1) ||
@@ -154,14 +158,33 @@ namespace Minnow
                 if(Mathf.Abs(before[i].g-repeat[i].g)>8)continue;
                 count++;
                 if(after[i].g>Mathf.Max(before[i].g,repeat[i].g)+30)changed++;
+                if(after[i].g<Mathf.Min(before[i].g,repeat[i].g)-30)darkened++;
             }
-            Debug.Log($"Wake gear {tick}: {count} stable guard interior pixels, {changed} brightened >30");
-            if(count==0 || changed!=0)Debug.LogWarning("Inspect guard captures manually. No automatic clearance sign-off.");
+            Debug.Log($"Wake gear {tick}: {count} stable guard interior pixels, {changed} brightened >30, {darkened} darkened >30");
+            if(count==0 || changed+darkened!=0)Debug.LogWarning("Inspect guard captures manually. No automatic clearance sign-off.");
+        }
+
+        static void ReportLight(Capture mode,int tick,Color32[] before,Color32[] lit,Color32[] repeat)
+        {
+            // Screen-space diagnostic only. This also counts unrelated bright
+            // surfaces, so compare the same view against its own repeat.
+            int bright=0,dimmer=0,brighter=0;
+            for(int i=0;i<before.Length;i++)
+            {
+                if(Mathf.Abs(before[i].g-repeat[i].g)>8)continue;
+                int low=Mathf.Min(before[i].g,repeat[i].g);
+                if(low>=180)bright++;
+                if(low>=180 && lit[i].g<low-30)dimmer++;
+                if(lit[i].g>Mathf.Max(before[i].g,repeat[i].g)+30)brighter++;
+            }
+            Debug.Log($"Wake {mode} {tick}: {dimmer}/{bright} stable highlights dimmed >30, {brighter} stable pixels brightened >30 (green channel)");
         }
 
         static IEnumerator Run(Capture mode)
         {
             bool audit=mode!=Capture.Normal;
+            bool lighting=mode==Capture.Day || mode==Capture.Storm;
+            int preset=mode==Capture.Storm?2:0;
             if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)
                 Assert.Ignore("Requires a graphics device and HDRP.");
             yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
@@ -201,10 +224,11 @@ namespace Minnow
             try
             {
                 Directory.CreateDirectory(folder);
-                Debug.Log("Wake camera captures in "+folder);
+                Debug.Log($"Wake {mode} camera captures in {folder}");
                 trial.enabled=false;
                 Time.captureDeltaTime=.04f;
-                ocean.Set(0,1,0);
+                ocean.Set(preset,1,preset);
+                ocean.Front(-1);
                 ocean.Follow(19,true);
                 cam.targetTexture=rt;
                 cam.fieldOfView=51;
@@ -221,7 +245,8 @@ namespace Minnow
                     Assert.IsTrue(probe.IsKeywordEnabled("MINNOW_WAKE_AUDIT"),"Import matching SailingFoam shader");
                     probe.SetFloat("_WakeAudit",1);
                     baseline=new Material(probe);
-                    baseline.SetFloat("_WakeAudit",0);
+                    // Lighting controls keep the same adaptive Z and opaque guard.
+                    baseline.SetFloat("_WakeAudit",lighting?3:0);
                     if(mode==Capture.Bands)bands=new Mesh{name="Wake depth audit"};
                     else
                     {
@@ -249,24 +274,41 @@ namespace Minnow
                         -Vector3.forward*(9*hi*(1-end));
                     cam.transform.SetPositionAndRotation(focus-angle*Vector3.forward*(23.5f+53*hi-36*end),angle);
                     fx.Show(frame,1,45+t,t<16?.7f:0,cam,false);
+                    if(audit)
+                    {
+                        // Show updates the live material, not its diagnostic copies.
+                        var light=normal.GetVector("_FoamLight");
+                        baseline.SetVector("_FoamLight",light);
+                        probe.SetVector("_FoamLight",light);
+                        if(guard)guard.SetVector("_FoamLight",light);
+                    }
                     yield return null;
                     if(tick!=30 && tick!=255 && tick!=317 && tick!=475)continue;
                     Assert.That(fx.Stations,Is.GreaterThan(10));
-                    Save("Exterior",tick);
+                    Save(lighting?"Unlit":"Exterior",tick);
                     if(!audit)continue;
                     // Paused views share one hull pose and one mesh. The
                     // bands themselves compare all depths in one exposure.
                     var before=image.GetPixels32();
                     Time.timeScale=0;
-                    if(mode==Capture.Adaptive)
+                    if(mode==Capture.Adaptive || lighting)
                     {
                         draw.sharedMaterial=normal;
                         yield return null;
-                        Save("Adaptive",tick);
+                        Save(lighting?"Lit":"Adaptive",tick);
+                        var lit=lighting?image.GetPixels32():null;
                         draw.sharedMaterial=baseline;
                         yield return null;
                         Save("Repeat",tick);
-                        Debug.Log($"Wake adaptive {tick}: {ocean.DisplayMisses-misses} display misses");
+                        if(lighting)
+                        {
+                            ReportLight(mode,tick,before,lit,image.GetPixels32());
+                            var light=normal.GetVector("_FoamLight");
+                            Debug.Log($"Wake {mode} {tick}: {ocean.sun.intensity} lux, foam {light.ToString("F5")}, sea {ocean.Severity}, {ocean.DisplayMisses-misses} display misses");
+                            Assert.That(light.w,Is.EqualTo(1f/(preset==2?85:2100)).Within(.00001f));
+                            Assert.That(ocean.Severity,Is.EqualTo(preset).Within(.01f));
+                        }
+                        else Debug.Log($"Wake adaptive {tick}: {ocean.DisplayMisses-misses} display misses");
                         if(tick==30 || tick==475)
                         {
                             var oldPos=cam.transform.position;
@@ -275,11 +317,11 @@ namespace Minnow
                             PlaceGear(trial,gear.transform,original,cam);
                             yield return null;
                             yield return null;
-                            Save("GearBefore",tick);
+                            Save(lighting?"GearUnlit":"GearBefore",tick);
                             var control=image.GetPixels32();
                             draw.sharedMaterial=normal;
                             yield return null;
-                            Save("GearAdaptive",tick);
+                            Save(lighting?"GearLit":"GearAdaptive",tick);
                             var corrected=image.GetPixels32();
                             draw.sharedMaterial=guard;
                             yield return null;
@@ -329,6 +371,7 @@ namespace Minnow
                 if(probe)Object.Destroy(probe);
                 if(bands)Object.Destroy(bands);
                 if(fx)fx.Clear();
+                if(preset!=0 && ocean)ocean.Set(0,1,0);
                 hull.SetPositionAndRotation(position,rotation);
                 cam.targetTexture=target;
                 cam.fieldOfView=fov;

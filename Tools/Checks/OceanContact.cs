@@ -64,8 +64,37 @@ static partial class OceanBench
     }
     // Repeatable model inputs for both revisions. The optional fixture holds
     // poses and controls only. Each Unity build creates its own effects.
+    static void CheckFoamLight()
+    {
+        float Linear(float v)=>MathF.Pow((v+.055f)/1.055f,2.4f);
+        float Luma(V c)=>V.Dot(c,new V(.2126f,.7152f,.0722f));
+        float elevation=MathF.Sin(37*MathF.PI/180);
+        V Front(float f)
+        {
+            var sun=V.Lerp(new V(1,.92f,.78f),new V(.73f,.82f,1),f);
+            return SailingWater.FoamRadiance(72000-60500*f,elevation,
+                new V(Linear(sun.X),Linear(sun.Y),Linear(sun.Z)),10-1.8f*f);
+        }
+        V day=Front(0),storm=Front(1);
+        float start=Luma(day),previous=start;
+        for(int k=1;k<=100;k++)
+        {
+            float now=Luma(Front(k*.01f));
+            Require(now<previous && previous-now<start*.02f,"Foam jumps during front passage");
+            previous=now;
+        }
+        float ratio=Luma(storm)/start;
+        Require(ratio>.1f && ratio<.25f && storm.Z>storm.X && day.X>day.Z,"Foam weather response");
+        var sky=SailingWater.FoamRadiance(0,1,V.One,10);
+        Require(sky.X>0 && sky==SailingWater.FoamRadiance(72000,-.1f,V.One,10),"Sun below horizon");
+        Require(Luma(SailingWater.FoamRadiance(72000,.1f,V.One,10))<start,"Low sun");
+        Require(MathF.Abs(Luma(SailingWater.FoamRadiance(0,1,V.One,9))/Luma(sky)-.5f)<.0001f,"Sky EV");
+        Console.WriteLine($"PASS  Foam light at 37 degrees, clear {start:F0}, storm {Luma(storm):F0} ({ratio:P1}), 100 continuous steps");
+    }
+
     static void ContactCourse()
     {
+        CheckFoamLight();
         CheckSprayRates();
         string path=Environment.GetEnvironmentVariable("MINNOW_CONTACT");
         using var output=new BinaryWriter(path==null?Stream.Null:File.Create(path));

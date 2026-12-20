@@ -6,6 +6,19 @@ namespace Minnow
 {
     public sealed partial class SailingWater
     {
+        // Scene-linear radiance of the white end of the foam palette.
+        // A porous, partly submerged layer reflects less than solid white.
+        // The sky term approximates diffuse fill for the Sea Trial gradient.
+        // Weather can reach the vessel independently of the swell.
+        public static V FoamRadiance(float sunLux,float sunHeight,V linearSun,float skyEV)
+        {
+            const float reflectance=.19f;
+            float skyLux=19500*Pow(2,skyEV-10);
+            V direct=linearSun*(Max(0,sunLux)*Math.Clamp(sunHeight,0,1));
+            V diffuse=new V(.68f,.84f,1)*skyLux;
+            return (direct+diffuse)*(reflectance/PI);
+        }
+
         // One strip per side. Across runs from just inside the plating to the
         // open water. Along is a travel coordinate in metres for the foam.
         public const int Ribs=28,Across=7;
