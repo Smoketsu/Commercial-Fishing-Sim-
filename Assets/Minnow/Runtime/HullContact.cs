@@ -336,10 +336,10 @@ namespace Minnow
                         // Project a short exposure of the trajectory into the
                         // lens plane. Returning drops follow gravity.
                         Vector3 travel=(speck.Velocity-frame.Velocity).U();
-                        Vector3 tangent=Vector3.ProjectOnPlane(travel,view);
-                        Vector3 dir=tangent.sqrMagnitude>.001f?tangent.normalized:up;
+                        Vector3 drift=Vector3.ProjectOnPlane(travel,view);
+                        Vector3 dir=drift.sqrMagnitude>.001f?drift.normalized:up;
                         Vector3 across=Vector3.Cross(dir,view)*speck.Radius;
-                        Vector3 along=dir*speck.Radius+tangent*.004f;
+                        Vector3 along=dir*speck.Radius+drift*.004f;
                         Billboard(speck.Point.U(),across,along,speck.Opacity);
                     }
                 }
