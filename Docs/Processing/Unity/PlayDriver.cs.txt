@@ -1,0 +1,243 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using UnityEngine;
+using UnityEditor;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using Minnow;
+using Minnow.Processing;
+using V=System.Numerics.Vector3;
+
+public static class ProcDrive
+{
+    struct S{public string k,s;public float a,b;}
+    static float prog; static List<S> steps; static int at,phase,frames,tick0; static string log="";
+    static ProcessingDeck d; static Picture p=>d.Latest; static int seat=>p.Find(d.net.LocalClientId+1);
+    static FieldInfo Fi(string n)=>typeof(ProcessingDeck).GetField(n,BindingFlags.Instance|BindingFlags.NonPublic);
+    static void Set(string n,object v){Fi(n).SetValue(d,v);}
+    static T Get<T>(string n)=>(T)Fi(n).GetValue(d);
+    static void Keys(params Key[] k){InputSystem.QueueStateEvent(Keyboard.current,new KeyboardState(k));}
+    static void Say(string m){log+=m+"\n";SessionState.SetString("proc.log",log);Debug.Log("PROC "+m);}
+    static void A(string k,float a=0,float b=0,string s=""){steps.Add(new S{k=k,a=a,b=b,s=s});}
+    static void Go(float x,float z){A("go",x,z);}
+    static void Aim(string st){A("aim",0,0,st);}
+    static void Press(string key,string note=""){A("key",0,0,key+"|"+note);}
+    static void Wait(int n){A("wait",n);}
+    static void Until(string c){A("until",0,0,c);}
+    static void Expect(string n){A("expect",0,0,n);}
+    static void Shot(string n){A("shot",0,0,n);}
+    static void PackBox(string well)
+    {
+        Go(-.86f,-3.49f);Aim(well);Press("R","draw "+well);Expect("holding");
+        Go(-.82f,-.35f);Aim("Chest");A("lid");Aim("Chest");Press("R","deposit");Expect("emptyhands");
+        Aim("Chest");Press("R","ice");Aim("Chest");Press("R","seal");Aim("Chest");Press("R","lift");A("gopad");
+        Aim("Pad");Press("R","stow");Expect("emptyhands");
+    }
+    static void Build(string scn)
+    {
+        steps=new List<S>();
+        if(scn=="heron"){
+            Press("F8","host reset");Wait(30);Until("eight");Shot("heron-eight-aboard");
+            Go(-1.48f,-3.0f);Aim("Brake");Press("E","brake");Expect("braked");
+            HeronBox("A");Expect("slots1");Shot("heron-first-box");HeronBox("B");Expect("slots2");
+            Go(-1.48f,-3.0f);Aim("Brake");Press("E","release brake");Expect("unbraked");Until("refilled");HeronBox("A");Expect("slots3");Shot("heron-final");Expect("final");
+        }
+        if(scn=="heron4"){
+            Until("output");Go(-1.45f,2.65f);Aim("Output");Press("R","output 1");Aim("Output");Press("R","output 2");Expect("holding");A("gopad");Aim("Pad");Press("R","stow");Until("output");Go(-1.45f,2.65f);Aim("Output");Press("R","output 1");Aim("Output");Press("R","output 2");Expect("holding");A("gopad");Aim("Pad");Press("R","stow");Expect("line");
+            
+            Go(-1.48f,-3.0f);Aim("Brake");Press("E","release brake");Expect("unbraked");Until("refilled");Aim("A");Press("R","draw A");
+            Go(-1.45f,-1.65f);Aim("Sorter");Press("R","feed sorter");Until("cutting");Wait(120);
+            Go(1.3f,-3.0f);Aim("Pump");Press("E","pump on");Expect("nopower");Shot("heron-pump-priority");Wait(150);Expect("progressheld");Aim("Pump");Press("E","pump off");Expect("stilltripped");
+            Go(-1.45f,-.15f);Aim("Cutter");Press("E","restart cutter");Expect("cutting");Until("output");
+            Go(-1.45f,2.65f);Aim("Output");Press("R","output 1");Aim("Output");Press("R","output 2");A("gopad");Aim("Pad");Press("R","stow");Expect("line");Shot("heron-final");
+        }
+        if(scn=="heron3"){
+            Until("output");Go(-1.45f,2.65f);Aim("Output");Press("R","output 1");Aim("Output");Press("R","output 2");Expect("holding");A("gopad");Aim("Pad");Press("R","stow");Until("output");Go(-1.45f,2.65f);Aim("Output");Press("R","output 1");Aim("Output");Press("R","output 2");Expect("holding");A("gopad");Aim("Pad");Press("R","stow");Expect("line");
+            
+            Go(-1.48f,-3.0f);Aim("Brake");Press("E","release brake");Expect("unbraked");Until("refilled");Aim("A");Press("R","draw A");
+            Go(-1.45f,-1.65f);Aim("Sorter");Press("R","feed sorter");Until("cutting");Wait(120);
+            Go(1.3f,-3.0f);Aim("Pump");Press("E","pump on");Expect("nopower");Shot("heron-pump-priority");Wait(150);Expect("progressheld");Aim("Pump");Press("E","pump off");Expect("stilltripped");
+            Go(-1.45f,-.15f);Aim("Cutter");Press("E","restart cutter");Expect("cutting");Until("output");
+            Go(-1.45f,2.65f);Aim("Output");Press("R","output 1");Aim("Output");Press("R","output 2");A("gopad");Aim("Pad");Press("R","stow");Until("output");Go(-1.45f,2.65f);Aim("Output");Press("R","output 1");Aim("Output");Press("R","output 2");Expect("holding");A("gopad");Aim("Pad");Press("R","stow");Expect("line");Expect("line");Shot("heron-final");
+        }
+        if(scn=="heron2"){
+            Shot("heron-warning-emptyice");
+            Go(-1.45f,-.15f);Aim("Cutter");Press("R","clear while running (expect refusal)");Press("E","stop cutter");Expect("cutstopped");Aim("Cutter");Press("R","clear debris");Expect("wear0");Aim("Cutter");Press("E","run cutter");
+            Go(-1.45f,1.35f);Aim("Icer");Press("R","refill ice");Expect("iced");
+            Until("output");Go(-1.45f,2.65f);Aim("Output");Press("R","output 1");Aim("Output");Press("R","output 2");Expect("holding");A("gopad");Aim("Pad");Press("R","stow");Expect("slots2");
+            Go(-1.48f,-3.0f);Aim("Brake");Press("E","release brake");Expect("unbraked");Until("refilled");Aim("A");Press("R","draw A");
+            Go(-1.45f,-1.65f);Aim("Sorter");Press("R","feed sorter");Until("cutting");Wait(120);
+            Go(1.3f,-3.0f);Aim("Pump");Press("E","pump on");Expect("nopower");Shot("heron-pump-priority");Wait(150);Expect("progressheld");Aim("Pump");Press("E","pump off");Expect("stilltripped");
+            Go(-1.45f,-.15f);Aim("Cutter");Press("E","restart cutter");Expect("cutting");Until("output");
+            Go(-1.45f,2.65f);Aim("Output");Press("R","output 1");Aim("Output");Press("R","output 2");A("gopad");Aim("Pad");Press("R","stow");Expect("slots3");Shot("heron-final");
+        }
+        if(scn=="heron5"){
+            Go(-1.48f,-3.0f);Aim("Brake");Press("E","release brake");Expect("unbraked");Until("refilled");Aim("A");Press("R","draw A");
+            Go(-1.45f,-1.65f);Aim("Sorter");Press("R","feed sorter");Until("cutting");Wait(120);
+            Go(1.3f,-3.0f);Aim("Pump");Press("E","pump on");Expect("nopower");Shot("heron-pump-priority");Wait(150);Expect("progressheld");Aim("Pump");Press("E","pump off");Expect("stilltripped");
+            Go(-1.45f,-.15f);Aim("Cutter");Press("E","restart cutter");Expect("cutting");
+            Until("output");Go(-1.45f,2.65f);Aim("Output");Press("R","output 1");Aim("Output");Press("R","output 2");Expect("holding");A("gopad");Aim("Pad");Press("R","stow");Expect("line");Shot("heron-final");
+        }
+        if(scn=="hand"){
+            Go(-1.48f,-3.0f);Aim("A");Press("R","draw A");Expect("holding");
+            Go(.68f,-1.4f);Aim("Table");Press("R","lay on table");Expect("emptyhands");Expect("bins");Shot("heron-hand-table");
+            for(int i=0;i<4;i++){Aim("Table");A("click",0,0,"sort tap");}Expect("bins");
+            Go(.68f,.25f);for(int i=0;i<4;i++){Aim("Cod");A("click",0,0,"prepare tap");}Expect("bins");Shot("heron-cod-guide");
+            Aim("Cod");Press("R","collect cod");Expect("holding");
+            Go(.68f,1.65f);Aim("Chest");A("lid");Aim("Chest");Press("R","deposit");Aim("Chest");Press("R","ice");Aim("Chest");Press("R","seal");Aim("Chest");Press("R","lift");Expect("bins");
+            A("gopad");Aim("Pad");Press("R","stow");Expect("bins");
+            Go(.68f,-.58f);Aim("Silver");Press("R","collect silver");Expect("bins");
+            Go(.68f,1.65f);Aim("Chest");A("lid");Aim("Chest");Press("R","deposit");Aim("Chest");Press("R","ice");Aim("Chest");Press("R","seal");Aim("Chest");Press("R","lift");
+            A("gopad");Aim("Pad");Press("R","stow");Expect("bins");Shot("heron-hand-final");
+        }
+        if(scn=="hand2"){
+            Go(.68f,-.58f);Aim("Silver");Press("R","collect silver");Expect("holding");
+            Go(.68f,1.65f);Aim("Chest");A("lid");Aim("Chest");Press("R","deposit");Expect("bins");Aim("Chest");Press("R","ice");Aim("Chest");Press("R","seal");Aim("Chest");Press("R","lift");Expect("bins");
+            A("gopad");Aim("Pad");Press("R","stow");Expect("bins");Shot("heron-hand-final");
+        }
+        if(scn=="pass"){
+            Expect("crew2");Until("eight");Go(-.86f,-3.49f);Aim("Brake");Press("E","brake");Aim("A");Press("R","draw A");Expect("holding");
+            A("gopeer");A("aimpeer");Shot("pass-before");Press("R","pass to guest");Expect("guestholds");Shot("pass-after");
+        }
+        if(scn=="minnow"){
+            Press("F8","host reset");Wait(30);Until("eight");Shot("minnow-eight-aboard");Expect("eight");
+            Go(-.86f,-3.49f);Aim("Brake");Press("E","brake");Expect("braked");Wait(250);Expect("held8");Shot("minnow-held-scoop");
+            Aim("A");Press("R","draw A");Expect("holding");Press("G","park");Expect("emptyhands");Shot("minnow-parked-tray");
+            Aim("Tray");Press("R","recover");Expect("holding");
+            Go(-.82f,-.35f);Aim("Chest");A("lid");Aim("Chest");Press("R","deposit");Expect("emptyhands");Shot("minnow-partial-chest");
+            Aim("Chest");Press("R","ice");Aim("Chest");Press("R","seal");Aim("Chest");Press("R","lift");Aim("Pad");Press("R","stow from the chest (expect refusal)");A("gopad");
+            Aim("Pad");Press("R","stow");Expect("slots1");Shot("minnow-first-latch");
+            PackBox("B");Expect("slots2");
+            Go(-.86f,-3.49f);Aim("Brake");Press("E","release brake");Expect("unbraked");Until("refilled");
+            PackBox("A");Expect("slots3");Shot("minnow-final");Expect("final");
+        }
+    }
+    static void HeronBox(string well)
+    {
+        Go(-1.48f,-3.0f);Aim(well);Press("R","draw "+well);Expect("holding");
+        Go(-1.45f,-1.65f);Aim("Sorter");Press("R","feed sorter");Expect("emptyhands");
+        Until("output");Expect("line");Go(-1.45f,2.65f);Aim("Output");Press("R","output 1");Aim("Output");Press("R","output 2");Expect("holding");
+        A("gopad");Aim("Pad");Press("R","stow");Expect("emptyhands");
+    }
+    static string Check(string n)
+    {
+        int s=seat;int held=p.Held(s);
+        string st="state="+p.State[0]+"/"+p.State[1]+"/"+p.State[2]+" out="+p.Count(Station.Output)+"("+p.Output+") ice="+p.Ice+" wear="+p.Wear+" pump="+p.Pump+" A="+p.Count(Station.A)+" B="+p.Count(Station.B)+" wet="+p.Wet+" slots="+p.Slots+" cents="+p.Cents+" brake="+p.Brake+" held="+held+" lid="+p.Lid+" stage="+p.Stage+" tick="+p.Tick;
+        bool ok=false;
+        switch(n){
+            case "eight":ok=p.Count(Station.A)==4&&p.Count(Station.B)==4;break;
+            case "braked":ok=p.Brake;break;
+            case "unbraked":ok=!p.Brake;break;
+            case "held8":ok=p.Count(Station.A)==4&&p.Count(Station.B)==4&&p.Brake;break;
+            case "holding":ok=held>=0;break;
+            case "emptyhands":ok=held<0;break;
+            case "slots1":ok=p.Slots==1;break;
+            case "slots2":ok=p.Slots==2;break;
+            case "slots3":ok=p.Slots==3;break;
+            case "refilled":ok=p.Count(Station.A)==4;break;
+            case "output":ok=p.Count(Station.Output)>0&&p.Output==Pack.Iced&&(p.Count(Station.Output)==4||p.State[2]==Fault.Blocked||(p.Count(Station.Icer)==0&&p.Count(Station.Cutter)==0&&p.Count(Station.Sorter)==0&&p.Count(Station.Buffer)==0));break;
+            case "line":ok=true;break;
+            case "cutstopped":ok=p.State[1]==Fault.Stopped;break;
+            case "wear0":ok=p.Wear==0;break;
+            case "iced":ok=p.Ice>0;break;
+            case "cutting":ok=p.State[1]==Fault.Running;break;
+            case "nopower":held=p.Held(s);prog=p.Progress[1];ok=p.State[1]==Fault.NoPower&&p.Pump;st="progress="+prog.ToString("0.000")+" "+st;break;
+            case "progressheld":ok=Math.Abs(p.Progress[1]-prog)<.001f&&p.State[1]==Fault.NoPower;st="progress="+p.Progress[1].ToString("0.000")+" "+st;break;
+            case "stilltripped":ok=!p.Pump&&p.State[1]!=Fault.Running;break;
+            case "bins":{ok=true;string f="";for(int i=0;i<4;i++)f+=p.Fish[4,i];st="table="+p.Count(Station.Table)+" silver="+p.Count(Station.Silver)+" cod="+p.Count(Station.Cod)+" codFish="+f+" chest="+p.Count(Station.Chest)+" "+st;break;}
+            case "crew2":{int cn=0;for(int i=0;i<6;i++)if(p.Crew[i].Id!=0)cn++;ok=cn==2;st="crew="+cn+" clients="+d.net.ConnectedClientsIds.Count+" "+st;break;}
+            case "guestholds":{int o=-1;for(int i=0;i<6;i++)if(p.Crew[i].Id!=0&&i!=s)o=i;ok=o>=0&&p.Held(o)>=0&&held<0;st="guestSeat="+o+" guestHeld="+(o>=0?p.Held(o):-9)+" "+st;break;}
+            case "final":ok=p.Slots==3&&p.Cents==30000;break;
+        }
+        return (ok?"True ":"False ")+st;
+    }
+    public static string Run()
+    {
+        EditorApplication.update-=Tick;
+        d=ProcessingDeck.Active; if(!d)return "no deck";
+        if(!d.net.IsListening)d.Practice();
+        log="";at=0;phase=0;frames=0;Build(SessionState.GetString("proc.scn","minnow"));
+        SessionState.SetString("proc.done","");Say("start heron="+d.heron+" focused="+Application.isFocused);
+        EditorApplication.update+=Tick;return "armed "+steps.Count;
+    }
+    static void Done(string m){Keys();EditorApplication.update-=Tick;Say(m);SessionState.SetString("proc.done",m);}
+    static void Next(){at++;phase=0;frames=0;}
+    static Station Parse(string s){ if(s=="Tray"){for(int i=0;i<6;i++)if(p.Owner[i]<0&&p.Count(10+i)>0)return (Station)(10+i);return (Station)255;} return (Station)Enum.Parse(typeof(Station),s);}
+    static bool AimAt(Station want)
+    {
+        int s=seat;float by=-1,bp=0,bs=-2;var eye=p.Crew[s].Pos+V.UnitY*1.61f;var pt=p.Point(want);
+        // start from the geometric direction, then confirm with the game's own Aim
+        for(float yaw=0;yaw<360;yaw+=2)for(float pitch=-30;pitch<=84;pitch+=3){
+            int i,o;if(p.Aim(s,yaw,pitch,out i,out o)!=want||o>=0)continue;
+            float a=pitch*.017453293f;V dir=Motor.Wish(new Command{Z=1,Yaw=yaw})*MathF.Cos(a)-V.UnitY*MathF.Sin(a);
+            float sc=V.Dot(dir,V.Normalize(pt-eye));if(sc>bs){bs=sc;by=yaw;bp=pitch;}
+        }
+        if(by<0)return false;Set("yaw",by);Set("pitch",bp);return true;
+    }
+    static void Tick()
+    {
+        try{
+            if(!Application.isPlaying||!d){Done("ABORT session ended at step "+at);return;}
+            if(at>=steps.Count){Done("FINISHED all "+steps.Count+" steps");return;}
+            int s=seat;if(s<0)return;var me=p.Crew[s];var st=steps[at];frames++;
+            switch(st.k){
+                case "go":{
+                    if(phase==0){phase=1;tick0=p.Tick;Set("pitch",20f);}
+                    float dx=st.a-me.Pos.X,dz=st.b-me.Pos.Z;
+                    if(dx*dx+dz*dz<.02f){Keys();Next();break;}
+                    if(p.Tick-tick0>1500){Done("FAIL walk to "+st.a+","+st.b+" stuck at "+me.Pos+" step "+at);return;}
+                    float yaw=Get<float>("yaw");V f=Motor.Wish(new Command{Z=1,Yaw=yaw}),r=Motor.Wish(new Command{X=1,Yaw=yaw});
+                    float af=dx*f.X+dz*f.Z,ar=dx*r.X+dz*r.Z;var k=new List<Key>();
+                    if(af>.08f)k.Add(Key.W);else if(af<-.08f)k.Add(Key.S);
+                    if(ar>.08f)k.Add(Key.D);else if(ar<-.08f)k.Add(Key.A);
+                    Keys(k.ToArray());break;}
+                case "gopad":{
+                    if(phase==0){phase=1;tick0=p.Tick;Set("pitch",20f);}
+                    V pad=p.Point(Station.Pad);float dx=pad.X-me.Pos.X,dz=pad.Z-me.Pos.Z;
+                    if(dx*dx+dz*dz<.02f){Keys();Next();break;}
+                    if(p.Tick-tick0>1500){Done("FAIL walk to pad "+pad+" stuck at "+me.Pos);return;}
+                    float yaw=Get<float>("yaw");V f=Motor.Wish(new Command{Z=1,Yaw=yaw}),r=Motor.Wish(new Command{X=1,Yaw=yaw});
+                    float af=dx*f.X+dz*f.Z,ar=dx*r.X+dz*r.Z;var k=new List<Key>();
+                    if(af>.08f)k.Add(Key.W);else if(af<-.08f)k.Add(Key.S);
+                    if(ar>.08f)k.Add(Key.D);else if(ar<-.08f)k.Add(Key.A);
+                    Keys(k.ToArray());break;}
+                case "aim":{
+                    var want=Parse(st.s);
+                    if(!AimAt(want)){if(frames>120){Done("FAIL cannot aim at "+st.s+" from "+me.Pos+" step "+at);return;}break;}
+                    if(frames>=4)Next();break;}
+                case "lid":{ if(p.Lid){Next();break;} if(phase==0){phase=1;frames=0;Keys(Key.E);break;} if(phase==1&&frames>=3){Keys();phase=2;frames=0;break;} if(phase==2&&frames>=20){Say("lid "+(p.Lid?"opened":"NOT opened")+" msg="+Get<string>("message"));Next();} break;}
+                case "key":{
+                    var parts=st.s.Split('|');
+                    if(phase==0){phase=1;frames=0;Keys(parts[0]=="E"?Key.E:parts[0]=="R"?Key.R:parts[0]=="G"?Key.G:parts[0]=="Q"?Key.Q:parts[0]=="F8"?Key.F8:Key.F6);break;}
+                    if(phase==1){if(frames>=3){Keys();phase=2;frames=0;}break;}
+                    if(frames>=25){Say(parts[0]+" "+parts[1]+" -> action="+p.Action[s]+" target="+Get<Station>("target")+" prompt=["+Get<string>("prompt")+"] msg=["+Get<string>("message")+"] tick "+p.Tick);Next();}
+                    break;}
+                case "click":{
+                    if(phase==0){phase=1;frames=0;InputSystem.QueueStateEvent(Mouse.current,new MouseState{buttons=1});break;}
+                    if(phase==1){if(frames>=3){InputSystem.QueueStateEvent(Mouse.current,new MouseState());phase=2;frames=0;}break;}
+                    if(frames>=25){Say("click "+st.s+" -> action="+p.Action[s]+" target="+Get<Station>("target")+" prompt=["+Get<string>("prompt")+"] msg=["+Get<string>("message")+"]");Next();}
+                    break;}
+                case "gopeer":{
+                    int o=-1;for(int i=0;i<6;i++)if(p.Crew[i].Id!=0&&i!=s)o=i;if(o<0){Done("FAIL no guest");return;}
+                    if(phase==0){phase=1;tick0=p.Tick;Set("pitch",10f);}
+                    float dx=p.Crew[o].Pos.X-me.Pos.X,dz=p.Crew[o].Pos.Z-me.Pos.Z;
+                    if(dx*dx+dz*dz<1.3f*1.3f){Keys();Say("near guest at "+p.Crew[o].Pos+" me "+me.Pos);Next();break;}
+                    if(p.Tick-tick0>1500){Done("FAIL walk to guest "+p.Crew[o].Pos+" stuck at "+me.Pos);return;}
+                    float yaw=Get<float>("yaw");V f=Motor.Wish(new Command{Z=1,Yaw=yaw}),r=Motor.Wish(new Command{X=1,Yaw=yaw});
+                    float af=dx*f.X+dz*f.Z,ar=dx*r.X+dz*r.Z;var k=new List<Key>();
+                    if(af>.08f)k.Add(Key.W);else if(af<-.08f)k.Add(Key.S);
+                    if(ar>.08f)k.Add(Key.D);else if(ar<-.08f)k.Add(Key.A);
+                    Keys(k.ToArray());break;}
+                case "aimpeer":{
+                    bool hit=false;for(float yaw=0;yaw<360&&!hit;yaw+=2)for(float pitch=-20;pitch<=40;pitch+=4){int i,o;p.Aim(s,yaw,pitch,out i,out o);if(o>=0){int i2,o2,i3,o3;p.Aim(s,yaw+6,pitch,out i2,out o2);p.Aim(s,yaw+12,pitch,out i3,out o3);if(o2>=0&&o3<0||o2>=0){Set("yaw",yaw+6);Set("pitch",pitch);hit=true;break;}}}
+                    if(!hit){if(frames>120){Done("FAIL cannot aim at guest from "+me.Pos);return;}break;}
+                    if(frames>=4)Next();break;}
+                case "wait":{if(phase==0){phase=1;tick0=p.Tick;}if(p.Tick-tick0>=(int)st.a)Next();break;}
+                case "until":{if(phase==0){phase=1;tick0=p.Tick;}if(Check(st.s).StartsWith("True"))Next();else if(p.Tick-tick0>3000){Done("FAIL until "+st.s+" "+Check(st.s));}break;}
+                case "expect":{var r=Check(st.s);Say((r.StartsWith("True")?"PASS ":"FAIL ")+st.s+" "+r.Substring(r.IndexOf(' ')+1));Next();break;}
+                case "shot":{ if(phase==0){ScreenCapture.CaptureScreenshot("Temp/proc-"+st.s+".png");phase=1;frames=0;} else if(frames>=8)Next(); break;}
+            }
+        }catch(Exception e){Done("ERROR step "+at+" "+e.GetType().Name+" "+e.Message);}
+    }
+}
