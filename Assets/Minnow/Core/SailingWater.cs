@@ -17,7 +17,7 @@ namespace Minnow
             public float Age;
             public bool Join,Jet;
         }
-        public struct Drop { public V Position,Velocity; public float Age,Life,Size,Strength; public bool Fan,Mirror; }
+        public struct Drop { public V Position,Velocity; public float Age,Life,Size,Strength; public bool Fan; public int Seed; }
         struct Station { public V Point,Forward; public float Time,Power,Wash,Turn; public int Id; public bool Start; }
         public const int Capacity=224;
         public float Lifetime=24;
@@ -193,8 +193,9 @@ namespace Minnow
                 ref var d=ref Spray[i];
                 d.Age+=dt;
                 if(d.Age>=d.Life){Spray[i]=Spray[--Drops];continue;}
-                d.Velocity+=(Wind*((d.Fan?2.1f:1.1f)+severity*4)-V.UnitY*9.81f)*dt;
-                d.Position+=d.Velocity*dt;
+                V acceleration=Wind*(1.1f+severity*4)-V.UnitY*9.81f;
+                d.Position+=(d.Velocity+acceleration*(.5f*dt))*dt;
+                d.Velocity+=acceleration*dt;
             }
             V prop=hull.World(new V(0,-PropDepth,-Transom));
             float h=sea.Height(prop);
@@ -263,7 +264,7 @@ namespace Minnow
                     Stamp(p,tangent,.7f+k*.94f,1.88f+k*1.55f,amount*(.86f-.3f*k)+hit*.4f,lift,18*i+j);
                 }
                 Chine(hull,sea,i,outboard,fw,rake,speed*stemWet,pressure,plunge,hit,now);
-                ThrowSpray(i,hull,bow,outboard,fw,level,rake,pressure,plunge,hit,dt,ahead);
+                ThrowSpray(i,hull,bow,outboard,fw,level,pressure,plunge,hit,dt,ahead);
             }
             // Leave stations where the transom actually travelled, independent of heading changes.
             V tail=Fishery.Flat(prop);

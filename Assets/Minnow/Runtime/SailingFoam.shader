@@ -21,6 +21,7 @@ Shader "Minnow/Sailing foam"
             #pragma target 4.5
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma shader_feature_local _ MINNOW_WAKE_AUDIT
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
             struct In { float3 p:POSITION; float4 uv:TEXCOORD0; };
@@ -29,6 +30,30 @@ Shader "Minnow/Sailing foam"
             {
                 Out o;
                 o.clip=TransformWorldToHClip(GetCameraRelativePositionWS(i.p));
+                #if defined(MINNOW_WAKE_AUDIT)
+                // Enabled only on the cloned Play Mode material. Preserve XY,
+                // W, interpolation and texture coordinates on every trial.
+                if(i.uv.w==10)
+                {
+                    // The footprint reference intentionally ignores occlusion.
+                    o.clip.z=UNITY_NEAR_CLIP_VALUE*o.clip.w;
+                }
+                else if(i.uv.w==1 || i.uv.w==2 || (i.uv.w>10 && i.uv.w<14))
+                {
+                    float allowance=i.uv.w==11?.16:(i.uv.w==13?.04:.08);
+                    float3 ray=_WorldSpaceCameraPos.xyz-i.p;
+                    float distanceToEye=length(ray);
+                    float3 towardEye=ray/max(.001,distanceToEye);
+                    // Limit the correction on grazing views and at the transom.
+                    float shift=min(allowance/max(.25,towardEye.y),.24);
+                    shift*=smoothstep(.04,.22,towardEye.y)*smoothstep(.04,.30,i.uv.y);
+                    if(distanceToEye>1 && shift>0)
+                    {
+                        float4 test=TransformWorldToHClip(GetCameraRelativePositionWS(i.p)+towardEye*shift);
+                        if(test.w>0) o.clip.z=test.z*(o.clip.w/test.w);
+                    }
+                }
+                #endif
                 o.uv=i.uv;
                 o.world=i.p.xz;
                 return o;
@@ -56,17 +81,18 @@ Shader "Minnow/Sailing foam"
             }
             float4 Frag(Out i) : SV_Target
             {
-                float edge=saturate(1-dot(i.uv.xy,i.uv.xy));
-                if(i.uv.w<-2.5)
+                #if defined(MINNOW_WAKE_AUDIT)
+                // Draw in index order from footprint to original depth.
+                if(i.uv.w>9.5)
                 {
-                    float age=saturate(-i.uv.w-3);
-                    float f=age*15;
-                    float2 uv=i.uv.xy*.5+.5;
-                    float a=lerp(Spume(uv,floor(f)),Spume(uv,min(15,floor(f)+1)),frac(f));
-                    if(_HasSpume<.5)a=edge*Noise(uv*21);
-                    float life=smoothstep(0,.12,age)*(1-smoothstep(.36,1,age));
-                    return float4(.83,.94,.98,a*life*i.uv.z*.86);
+                    if(i.uv.w<10.5)return float4(1,0,0,1);
+                    if(i.uv.w<11.5)return float4(.82,0,1,1);
+                    if(i.uv.w<12.5)return float4(1,.22,0,1);
+                    if(i.uv.w<13.5)return float4(1,1,0,1);
+                    return float4(0,.85,1,1);
                 }
+                #endif
+                float edge=saturate(1-dot(i.uv.xy,i.uv.xy));
                 if(i.uv.w<-1.5)
                 {
                     float2 st=i.uv.xy*float2(6,3.4)-float2(0,_Time.y*5);
@@ -78,14 +104,23 @@ Shader "Minnow/Sailing foam"
                 if(i.uv.w<0) return float4(.83,.95,1,edge*i.uv.z);
                 if(i.uv.w>8.5)
                 {
+                    // Keep a continuous root. Erode only the edge where the
+                    // sheet thins. Spray breakup lives on the surface itself.
                     float v=i.uv.x;
-                    float2 q=float2(v-_Time.y*1.48,i.uv.y*.88);
-                    float curl=Noise(q*float2(1.9,3.8));
-                    float fringe=_Lace.Sample(sampler_Froth,q*.82+curl*.13).r;
-                    float air=smoothstep(.28,.88,curl*.79+fringe*.88);
-                    float cut=1-smoothstep(.07,.94,v+(.46-air)*.7);
-                    float3 col=lerp(float3(.09,.39,.43),float3(.90,.97,.95),air);
-                    return float4(col,cut*i.uv.z*(.54+.46*air)*(1-smoothstep(.72,1,v)));
+                    float2 q=float2(v-_Time.y*1.21,i.uv.y*.75);
+                    float curl=Noise(q*float2(2.4,4.8));
+                    float fringe=_Lace.Sample(sampler_Froth,q*.73+curl*.14).r;
+                    float cells=Noise(q*float2(7,21)+curl);
+                    float grains=Spume(frac(q*1.6),floor(frac(_Time.y*1.3)*16));
+                    float air=smoothstep(.16,.88,curl*.56+fringe*.9+cells*.32);
+                    float fine=Noise(q*float2(31,63)+cells);
+                    float tear=.45*air+.25*cells+.16*lerp(cells,grains,_HasSpume)+.14*fine;
+                    float rim=smoothstep(.02,.83,v);
+                    float fade=1-smoothstep(.04,.92,v+(.48-tear)*1.08);
+                    float alpha=fade*smoothstep(-.23,.02,v)*(1-smoothstep(.60,1,v));
+                    float film=lerp(1,smoothstep(.29,.72,tear+fine*.21),rim);
+                    float3 col=lerp(float3(.052,.33,.37),float3(.87,.98,.96),saturate(air+.24*fine));
+                    return float4(col,saturate(alpha*film*i.uv.z*(.96+.38*air)));
                 }
                 if(i.uv.w>3)
                 {
@@ -113,7 +148,7 @@ Shader "Minnow/Sailing foam"
                         float ridge=.33+.25*(roll-.5);
                         float crest=1-smoothstep(.025,.27,abs(uv.x-ridge));
                         float tongue=1-smoothstep(.24,.90+.10*roll,uv.x);
-                        shape=saturate(tongue+.23*crest)*smoothstep(0,.18,uv.x);
+                        shape=saturate(tongue+.23*crest)*smoothstep(0,.105,uv.x);
                         white=.018+.31*crest+.17*roll;
                     }
                     float2 at=st+Noise(st*3.1-t*.3)*.17;

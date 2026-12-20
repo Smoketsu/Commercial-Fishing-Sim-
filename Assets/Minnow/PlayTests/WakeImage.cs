@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
 using UnityEngine;
@@ -35,7 +36,68 @@ namespace Minnow
         static float Blend(float a,float b,float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
 
         [UnityTest]
-        public IEnumerator CalmPortTurn()
+        public IEnumerator CalmPortTurn()=>Run(false);
+
+        #if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator DepthBands()=>Run(true);
+        #endif
+
+        // Freeze the original mesh and repeat just its trail triangles five
+        // times. Last visible depth wins in a single draw with depth writes off.
+        static void MakeBands(Mesh source,Mesh bands)
+        {
+            var uv=new List<Vector4>();
+            source.GetUVs(0,uv);
+            var src=source.vertices;
+            var triangles=source.triangles;
+            var points=new List<Vector3>();
+            var codes=new List<Vector4>();
+            var indices=new List<int>();
+            var remap=new int[src.Length];
+            for(int code=10;code<=14;code++)
+            {
+                for(int k=0;k<src.Length;k++)
+                {
+                    var v=uv[k];
+                    if(v.w!=1 && v.w!=2)continue;
+                    remap[k]=points.Count;
+                    points.Add(src[k]);
+                    codes.Add(new Vector4(v.x,v.y,v.z,code));
+                }
+                for(int k=0;k<triangles.Length;k+=3)
+                {
+                    float kind=uv[triangles[k]].w;
+                    if(kind!=1 && kind!=2)continue;
+                    for(int j=0;j<3;j++)indices.Add(remap[triangles[k+j]]);
+                }
+            }
+            Assert.That(indices.Count,Is.GreaterThan(0),"No wake triangles");
+            bands.Clear();
+            bands.SetVertices(points);
+            bands.SetUVs(0,codes);
+            bands.SetTriangles(indices,0);
+        }
+
+        // Post-processed colors are approximate. Treat this as supporting
+        // evidence and always keep the unmodified PNGs for pixel inspection.
+        static void Report(int tick,Color32[] before,Color32[] trial,Color32[] mask,Color32[] repeat)
+        {
+            int stable=0,recovered=0,unchanged=0;
+            for(int i=0;i<mask.Length;i++)
+            {
+                var m=mask[i];
+                // Yellow or orange pixels passed only with 4 or 8 cm extra.
+                if(m.r<125 || m.g<55 || m.b>70 || m.r<m.b+80)continue;
+                if(before[i].g>30 || repeat[i].g>30)continue;
+                stable++;
+                if(trial[i].g>Mathf.Max(before[i].g,repeat[i].g)+30)recovered++;
+                if(trial[i].g<=30)unchanged++;
+            }
+            Debug.Log($"Wake {tick} dark in both controls inside 4/8 cm bands: {stable}, green channel increased >30: {recovered}, still dark: {unchanged}");
+        }
+
+        static IEnumerator Run(bool audit)
         {
             if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)
                 Assert.Ignore("Requires a graphics device and HDRP.");
@@ -51,10 +113,27 @@ namespace Minnow
             var rotation=hull.rotation;
             float fov=cam.fieldOfView,dt=Time.captureDeltaTime;
             var target=cam.targetTexture;
+            float scale=Time.timeScale;
+            MeshFilter filter=null;
+            MeshRenderer draw=null;
+            Mesh original=null,bands=null;
+            Material normal=null,probe=null;
             const int w=960,h=1080;
             var rt=new RenderTexture(w,h,24,RenderTextureFormat.ARGB32);
             var image=new Texture2D(w,h,TextureFormat.RGB24,false);
             string folder=Path.Combine(Application.temporaryCachePath,"MinnowWake-"+System.Guid.NewGuid().ToString("N"));
+            void Save(string name,int tick)
+            {
+                var active=RenderTexture.active;
+                try
+                {
+                    RenderTexture.active=rt;
+                    image.ReadPixels(new Rect(0,0,w,h),0,0);
+                    image.Apply(false);
+                    File.WriteAllBytes(Path.Combine(folder,$"{name}-{tick:D3}.png"),image.EncodeToPNG());
+                }
+                finally {RenderTexture.active=active;}
+            }
             try
             {
                 Directory.CreateDirectory(folder);
@@ -67,6 +146,17 @@ namespace Minnow
                 cam.fieldOfView=51;
                 for(int i=0;i<25;i++)yield return null;
                 Assert.That(fx && fx.overlay && fx.overlay.isSupported,Is.True);
+                if(audit)
+                {
+                    filter=fx.GetComponent<MeshFilter>();
+                    draw=fx.GetComponent<MeshRenderer>();
+                    original=filter.sharedMesh;
+                    normal=draw.sharedMaterial;
+                    probe=new Material(normal);
+                    probe.EnableKeyword("MINNOW_WAKE_AUDIT");
+                    Assert.IsTrue(probe.IsKeywordEnabled("MINNOW_WAKE_AUDIT"),"Import matching SailingFoam shader");
+                    bands=new Mesh{name="Wake depth audit"};
+                }
                 int misses=ocean.DisplayMisses;
                 for(int tick=-625;tick<500;tick++)
                 {
@@ -89,21 +179,39 @@ namespace Minnow
                     yield return null;
                     if(tick!=30 && tick!=255 && tick!=317 && tick!=475)continue;
                     Assert.That(fx.Stations,Is.GreaterThan(10));
-                    var active=RenderTexture.active;
-                    try
-                    {
-                        RenderTexture.active=rt;
-                        image.ReadPixels(new Rect(0,0,w,h),0,0);
-                        image.Apply(false);
-                        File.WriteAllBytes(Path.Combine(folder,$"Exterior-{tick:D3}.png"),image.EncodeToPNG());
-                    }
-                    finally {RenderTexture.active=active;}
+                    Save("Exterior",tick);
+                    if(!audit)continue;
+                    // Paused views share one hull pose and one mesh. The
+                    // bands themselves compare all depths in one exposure.
+                    var before=image.GetPixels32();
+                    Time.timeScale=0;
+                    MakeBands(original,bands);
+                    Debug.Log($"Wake {tick}: {bands.vertexCount/5} trail vertices, {bands.triangles.Length/15} triangles, {ocean.DisplayMisses-misses} display misses");
+                    draw.sharedMaterial=probe;
+                    yield return null;
+                    Save("Trial08",tick);
+                    var after=image.GetPixels32();
+                    filter.sharedMesh=bands;
+                    yield return null;
+                    Save("Depth",tick);
+                    var mask=image.GetPixels32();
+                    filter.sharedMesh=original;
+                    draw.sharedMaterial=normal;
+                    yield return null;
+                    Save("Repeat",tick);
+                    Report(tick,before,after,mask,image.GetPixels32());
+                    Time.timeScale=scale;
                 }
                 Assert.That(ocean.DisplayMisses,Is.EqualTo(misses),"Inspect display projections");
             }
             finally
             {
+                Time.timeScale=scale;
                 Time.captureDeltaTime=dt;
+                if(filter && original)filter.sharedMesh=original;
+                if(draw && normal)draw.sharedMaterial=normal;
+                if(probe)Object.Destroy(probe);
+                if(bands)Object.Destroy(bands);
                 if(fx)fx.Clear();
                 hull.SetPositionAndRotation(position,rotation);
                 cam.targetTexture=target;

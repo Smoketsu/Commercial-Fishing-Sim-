@@ -251,28 +251,28 @@ namespace Minnow
                         if(col<width-1 && row<SailingWater.Rows-1)Quad(offset+index,width);
                     }
                 }
-                for(int i=0;i<field.Drops+field.Flecks;i++)
+                var view=eyes.transform.forward;
+                for(int i=0;i<field.Drops;i++)
                 {
-                    var d=i<field.Drops?field.Spray[i]:field.Spindrift[i-field.Drops];
-                    int start=points.Count;
-                    float age=d.Age/d.Life;
-                    Vector3 across=right*.62f,vertical=up;
-                    if(d.Fan)
+                    var d=field.Spray[i];
+                    int count=d.Fan?SailingWater.PacketSize:1;
+                    for(int k=0;k<count;k++)
                     {
-                        // Align with the outward throw relative to the moving
-                        // rail. In flight the stretched fan breaks into mist.
-                        Vector3 drift=d.Velocity.U()-frame.Velocity.U();
-                        float slope=Mathf.Clamp(Vector3.Dot(right,drift)*.22f,-.94f,.94f);
-                        across=right*((d.Mirror?-1:1)*(.67f+.72f*age));
-                        vertical=(up+right*slope)*(1.48f-.36f*age);
+                        var speck=SailingWater.Fragment(d,k);
+                        // Project a short exposure of the trajectory into the
+                        // lens plane. Returning drops follow gravity.
+                        Vector3 travel=(speck.Velocity-frame.Velocity).U();
+                        Vector3 tangent=Vector3.ProjectOnPlane(travel,view);
+                        Vector3 dir=tangent.sqrMagnitude>.001f?tangent.normalized:up;
+                        Vector3 across=Vector3.Cross(dir,view)*speck.Radius;
+                        Vector3 along=dir*speck.Radius+tangent*.004f;
+                        Billboard(speck.Point.U(),across,along,speck.Opacity);
                     }
-                    for(int y=-1;y<=1;y+=2)
-                    for(int x=-1;x<=1;x+=2)
-                    {
-                        points.Add(d.Position.U()+d.Size*(across*x+vertical*y));
-                        uv.Add(d.Fan?new Vector4(x,y,d.Strength,-3-age):new Vector4(x,y,1-age,-1));
-                    }
-                    Quad(start,2);
+                }
+                for(int i=0;i<field.Flecks;i++)
+                {
+                    var d=field.Spindrift[i];
+                    Billboard(d.Position.U(),right*(d.Size*.62f),up*d.Size,1-d.Age/d.Life);
                 }
             }
             mesh.Clear();
@@ -299,6 +299,17 @@ namespace Minnow
                 impact.PlayOneShot(bowHits[hitIndex],Mathf.Clamp01(s.sound*1.28f*field.Slap));
                 hitIndex=1-hitIndex;
             }
+        }
+        void Billboard(Vector3 p,Vector3 across,Vector3 along,float opacity)
+        {
+            int start=points.Count;
+            for(int y=-1;y<=1;y+=2)
+            for(int x=-1;x<=1;x+=2)
+            {
+                points.Add(p+across*x+along*y);
+                uv.Add(new Vector4(x,y,opacity,-1));
+            }
+            Quad(start,2);
         }
         void Quad(int n,int stride)
         {
