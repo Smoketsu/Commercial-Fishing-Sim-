@@ -34,7 +34,7 @@ Main is the integration target here at Nate's instruction, so the storm fix was 
 
 ## Blue Heron 1.4 at `7de8e23`
 
-Blue Heron `1dd46fc`: Tools/Checks 218 PASS, Tools/Heron --test 5 PASS, Edit Mode 175/175 including the four HeronTests, Play Mode 18/18 on Sea Trial. The B3 scene generates with no errors and a hosted Fishing trip starts in the Editor. Only a start-up smoke check was done; none of the acceptance exercises were played. Detail in the [Blue Heron reply](Integration-Reply-1.4-blue-heron.md).
+Blue Heron `1dd46fc`: Tools/Checks 218 PASS, Tools/Heron --test 5 PASS, Edit Mode 175/175 including the four HeronTests, Play Mode 18/18 on Sea Trial. The B3 scene generates with no errors and a hosted Fishing trip starts in the Editor. All five solo exercises, the spill recovery, a two-player join, a six-player join during a spill and the seventh-seat refusal were then played and pass; the Windows practice build succeeds. Spilled crates can block the aisle to P3. Client-driven crew interactions were not played. Detail in the [Blue Heron reply](Integration-Reply-1.4-blue-heron.md).
 
 ## Foam lighting and brail trial at `486ac61`
 

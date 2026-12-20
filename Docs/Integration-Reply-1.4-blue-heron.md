@@ -22,6 +22,39 @@
 2. One window post on the starboard side renders as a bright, apparently unlit strip while the other posts are dark grey.
 3. The Sea Trial scene was not regenerated after this merge. The existing generated scene loads and passes its Play Mode suite.
 
+# Second reply · acceptance exercises played
+
+Same merge. Every exercise below was played in Play Mode in the Editor on a real hosted session, with keyboard input queued through the Input System (W A S D, E, R, Q) so the station, RPC, host and view path all ran. The driver is `Docs/BlueHeron/Unity/PlayDriver.cs.txt`; it follows the routes in HeronTests. Mouse look was set directly for the captures. No exceptions or Console errors in any session.
+
+| Exercise | Result |
+| --- | --- |
+| Fishing trip | PASS. Took helm, 2.8 kn at full throttle and rudder, released and coasted below 3 kn. Set, early haul refused, hauled, Raw 4. Sorted and processed four lots, two down the lift, third refused at the full chute ("Blocked / return crate to ice bench") and returned. Aft ladder down, both boxes stowed in a rack and latched, forward escape up, back to the helm. |
+| Missed latch | PASS. At tick 700: 6 lost to deck, crank damaged, 48 boxes. |
+| Missed latch, P3 secured early | PASS. R at P3 at tick 286, no spill and no damage at tick 800. |
+| Missed latch recovery | PASS. Braced with Q through the roll (0 hits). Picked up all six crates, restacked, latched P3. Locked the feed on deck, repaired the crank below, unlocked, feed available again. |
+| Balanced | PASS. 48 boxes and 1,200 kg kept at tick 714. HUD heel 16.9° at that tick. |
+| Port heavy | PASS. 48 boxes and 1,200 kg kept. HUD heel 17.9° at the same tick, about 1° more to port than Balanced. |
+| Chute jam | PASS. Locked, unlock refused while jammed, brake set, winding interrupted at 0.46 and resumed, box taken and stowed, inspected twice, reset, diesel off and on, back up, lock released, feed available. |
+| Windows practice build | Build Finished, Result: Success. 166 MB at Build/BlueHeron. |
+| Two crew | PASS. The built player joined the Editor host on 127.0.0.1. Host showed 2 clients, client HUD showed 2/6 crew and drew the host at the wheel. |
+| Join during a spill, six crew | PASS. Five built players joined a Missed latch host after the spill. All five showed 6/6 crew, 1,200 kg, 6 loose and CRANK HIT. |
+| Seventh seat | PASS. The sixth built player was refused with "Connection ended. All six stations are occupied." |
+| Sea Trial | Regenerated after the merge with no errors. Edit Mode 175/175, Play Mode 18/18. |
+
+![Fishing trip](BlueHeron/Unity/Sheet-FishingTrip.jpg)
+
+![Storm, recovery and jam](BlueHeron/Unity/Sheet-StormAndJam.jpg)
+
+![Six clients and the refused seventh](BlueHeron/Unity/Sheet-SixClients.jpg)
+
+## Findings
+
+1. **Spilled crates wall off the aisle.** After the spill the six crates settled on both sides of the aisle between z 7.9 and 9.4. Each blocks about half a metre, so a player carrying a crate could not get past them to P3 at all. The run only finished by opening the nearest empty racks (P4 and S3) and stowing there, then reaching P3 for the last crate. If restacking into P3 is the intended drill, this needs a look.
+2. **A killed client holds its seat for about 12 to 15 seconds.** After the client process was killed the host kept 2 clients and an active seat for four polls three seconds apart before freeing it. The ghost still blocks movement in that time.
+3. **An idle crew member on the centreline stops a straight walk aft.** The second player spawned at (0.5, 6.5) and the host could not pass at x = 0. Walking around works; noting it because every joiner spawns in that lane.
+4. **The wheelhouse is much darker in the Editor than in the build.** Compare `trip-start.png` (Editor) with `Client-Joined.png` (built player) under the same sky.
+5. The bright starboard window post from the first reply is still there in the Editor captures.
+
 ## Not done on this side
 
-None of the acceptance exercises were played: no walking, set and haul, cargo transfer, storm drills, missed latch or chute jam. No second instance, no Windows practice build, no two-to-six crew tests, no frame-rate, packet-loss or GPU notes, and no exterior, engine passage or P3 captures. The offline Three.js player in Tools/Heron was not opened.
+The built players only joined and stood still; nobody drove them. So crossing on the stairs, an occupied ladder landing, two players taking the last box, a power interruption mid-haul and a disconnect while carrying were not played. All networking was loopback on one PC. No 30/60/120 fps comparison, packet loss, GPU cost or camera clipping review. The offline Three.js player was not opened. Several storm captures point at the ceiling because I had the pitch sign backwards, so there is no picture of the crates on the floor.
