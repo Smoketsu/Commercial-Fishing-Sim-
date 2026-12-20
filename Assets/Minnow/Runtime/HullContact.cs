@@ -49,6 +49,14 @@ namespace Minnow
             draw.shadowCastingMode=ShadowCastingMode.Off;
             draw.receiveShadows=false;draw.motionVectorGenerationMode=MotionVectorGenerationMode.ForceNoMotion;
             foam=new Material(overlay);
+            var froth=Resources.Load<Texture2D>("MinnowFoam001");
+            var lace=Resources.Load<Texture2D>("MinnowFoam003");
+            if(froth && lace)
+            {
+                foam.SetTexture("_Froth",froth);
+                foam.SetTexture("_Lace",lace);
+                foam.SetFloat("_HasFoamMaps",1);
+            }
             draw.sharedMaterial=foam;
             if(deformer && deformer.isSupported)
             {
@@ -95,6 +103,7 @@ namespace Minnow
             if(!isActiveAndEnabled || !mesh || ocean.Stock || !ocean.settings){Clear();return;}
             showing=true;
             var s=ocean.settings;
+            field.Lifetime=s.wakeSeconds;
             field.Beam=s.halfBeam;field.Transom=s.transom;field.Stem=s.stem;
             field.Lip=s.lipForward;field.LipHeight=s.lipHeight;
             field.PropDepth=s.propDepth;field.SprayScale=spray?s.spray:0;
@@ -115,15 +124,38 @@ namespace Minnow
                 d.transform.SetPositionAndRotation(center,Quaternion.Euler(0,frame.Heading,0));
                 d.regionSize=new Vector2(SailingWater.CabinWidth,SailingWater.CabinLength);
                 d.amplitude=field.Shelter;
+                d.surfaceFoamDimmer=d.deepFoamDimmer=0;
                 if(!d.gameObject.activeSelf)d.gameObject.SetActive(true);
             }
             int budget=Mathf.Min(limit,used+14);
+            int previous=-1,port=-1,starboard=-1;
             if(wake)for(int k=0;k<field.Count;k++)
             {
                 var a=field.Patches[k];
                 Vector3 center=a.Position.U(),forward=a.Forward.U();
                 int missed=ocean.DisplayMisses;
                 float height=ocean.DisplayPlane(a.Position,out var normal);
+                if(a.Lane!=0)
+                {
+                    ref int last=ref (a.Lane==2 ? ref previous : ref (a.Lane<0 ? ref port : ref starboard));
+                    if(missed!=ocean.DisplayMisses){last=-1;continue;}
+                    center.y=height+.042f;
+                    Vector3 half=Vector3.Cross(Vector3.up,forward)*(.5f*a.Width);
+                    half.y=-Vector3.Dot(normal,half)/normal.y;
+                    int rowStart=points.Count;
+                    for(int x=-1;x<=1;x++)
+                    {
+                        points.Add(center+x*half);
+                        uv.Add(new Vector4(x,a.Age,a.Foam,a.Lane==2?1:2));
+                    }
+                    if(a.Join && last>=0)
+                    {
+                        Quad(last,rowStart-last);
+                        Quad(last+1,rowStart-last);
+                    }
+                    last=rowStart;
+                    continue;
+                }
                 if(missed!=ocean.DisplayMisses)continue;
                 center.y=height;
                 float lift=a.Lift*s.displacement;
@@ -134,6 +166,8 @@ namespace Minnow
                     d.transform.SetPositionAndRotation(center,Quaternion.LookRotation(forward));
                     d.regionSize=new Vector2(a.Width,a.Length);
                     d.amplitude=lift;
+                    d.surfaceFoamDimmer=.44f*a.Foam;
+                    d.deepFoamDimmer=(a.Jet?.96f:.36f)*a.Foam;
                     if(!d.gameObject.activeSelf)d.gameObject.SetActive(true);
                 }
                 // HDRP returns the surface tangent plane with the projection.

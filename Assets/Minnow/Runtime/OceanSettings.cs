@@ -28,6 +28,7 @@ namespace Minnow
         [Header("Local effects")]
         [Range(0,1)] public float sound=.32f;
         [Range(0,2)] public float spray=1;
+        [Range(8,30)] public float wakeSeconds=24;
         [Range(0,1.5f)] public float displacement=1;
     }
 }

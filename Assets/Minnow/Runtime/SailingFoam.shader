@@ -1,5 +1,11 @@
 Shader "Minnow/Sailing foam"
 {
+    Properties
+    {
+        _Froth("Aerated water", 2D) = "gray" {}
+        _Lace("Foam edges", 2D) = "gray" {}
+        [HideInInspector] _HasFoamMaps("Maps loaded", Float) = 0
+    }
     SubShader
     {
         Tags { "RenderPipeline"="HDRenderPipeline" "Queue"="Transparent+15" "RenderType"="Transparent" }
@@ -25,6 +31,9 @@ Shader "Minnow/Sailing foam"
                 o.world=i.p.xz;
                 return o;
             }
+            Texture2D _Froth, _Lace;
+            SamplerState sampler_Froth;
+            float _HasFoamMaps;
             float Hash(float2 p)
             {
                 float3 v=frac(p.xyx*float3(.103,.109,.107));
@@ -50,13 +59,40 @@ Shader "Minnow/Sailing foam"
                     return float4(tint,i.uv.z*(.53+.46*air));
                 }
                 if(i.uv.w<0) return float4(.83,.95,1,edge*i.uv.z);
+                // Surface history uses metres in world space so the foam stays
+                // behind when the boat turns. Only the short-lived eddies move.
+                bool trail=i.uv.w<3;
+                bool jet=i.uv.w<1.5;
+                float age=trail ? i.uv.y : 0;
                 float2 p=i.world;
-                float cloud=Noise(p*1.64+_Time.y*.4);
-                float swirl=Noise(p*5.2-cloud*2+_Time.y*.24);
-                float air=Noise(p*21+swirl*3);
-                float foam=smoothstep(.25,.82,cloud*.41+swirl*.38+air*.42);
-                float coverage=saturate(edge*(.26+foam)*i.uv.z*1.42);
-                return float4(lerp(float3(.075,.32,.36),float3(.84,.95,.92),foam),coverage);
+                float2 flow=float2(Noise(p*.39+_Time.y*.21),Noise(p*.48-_Time.y*.17))-.5;
+                float2 st=p+flow*.69;
+                float eddy=Noise(st*1.08+flow);
+                float froth=_Froth.Sample(sampler_Froth,st*.18+_Time.y*float2(.023,-.014)).r;
+                float lace=_Lace.Sample(sampler_Froth,st.yx*.41+flow*.17).r;
+                if(_HasFoamMaps<.5)
+                {
+                    froth=Noise(st*3.8)*.56;
+                    lace=Noise(st*11)*.49;
+                }
+                float turbulence=saturate(.56*eddy+.93*froth+.62*lace-.14);
+                float x=abs(i.uv.x+.34*flow.x+.16*(eddy-.5));
+                float envelope=trail ? 1-smoothstep(.18,1,x) : saturate(edge*1.5);
+                if(trail)envelope*=1-smoothstep(.81,1,abs(i.uv.x));
+                // Dense white bubbles collapse first. Thin strands separate
+                // from the remaining blue-green patch as it spreads.
+                float density=i.uv.z*envelope;
+                float cloud=saturate(density*(1.15+eddy*.53));
+                float air=smoothstep(.57,1.16,turbulence+.52*density-.017*age);
+                if(jet)air*=.62+.38*exp(-age*.55);
+                float veins=saturate(.20+1.19*lace+.72*froth+.53*eddy);
+                float islands=smoothstep(.14,.81,turbulence+.28*density-.009*age);
+                float thin=jet ? .74 : .34;
+                float opacity=saturate(cloud*lerp(thin,1,air)*(.29+.78*islands)*veins);
+                if(jet)opacity=max(opacity,cloud*.50*(.48+eddy));
+                float3 deep=jet ? float3(.018,.30,.31) : float3(.055,.24,.27);
+                float3 surface=lerp(float3(.23,.62,.64),float3(.91,.97,.93),veins);
+                return float4(lerp(deep,surface,air),opacity);
             }
             ENDHLSL
         }
