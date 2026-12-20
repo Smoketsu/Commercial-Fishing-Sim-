@@ -19,12 +19,14 @@ namespace Minnow
         public OceanSettings seaSettings;
         public bool StockDrive {get;set;}
         public float PropWet {get;private set;}=1;
+        public SeaEncounter Encounter {get;}=new SeaEncounter();
         public Frame Pose => new Frame(body.position.N(),body.rotation.N(),body.linearVelocity.N(),
             body.angularVelocity.N(),body.worldCenterOfMass.N());
         public float Support {get;private set;}
         public void ResetAtSea(bool host)
         {
             if (!body.isKinematic) {body.linearVelocity=Vector3.zero;body.angularVelocity=Vector3.zero;}
+            Encounter.Clear();
             PropWet=1;
             body.isKinematic=!host;
             body.position=new Vector3(0,.8f,0);body.rotation=Quaternion.identity;
@@ -107,10 +109,14 @@ namespace Minnow
             }
 #endif
             Support=0;
+            var native=sea as Ocean;
+            bool active=native && native.EncounterEnabled && seaSettings && !StockDrive;
+            int misses=native?native.Misses:0,spikes=native?native.Spikes:0;
             for(int i=0;i<Hydro.Points;i++)
             {
                 V p=f.World(Hydro.Sample(i));
                 float surface=sea is Ocean adapter?adapter.Probe(i,p):sea.Height(p);
+                if(active)Encounter.Read(i,surface);
                 float lift=Hydro.Lift(surface-p.Y,f.At(p).Y,tuning.dryKg,tuning.draft,tuning.damping);
                 body.AddForceAtPosition(Vector3.up*lift,p.U());
                 Support+=lift;
@@ -130,13 +136,25 @@ namespace Minnow
                     PropWet=Mathf.MoveTowards(PropWet,Mathf.Clamp01((surface-prop.Y)/.32f),Motor.Dt*5);
                 drive=Hydro.DriveFactor(watch.Throttle,surge,watch.Readings.Red!=0?0:seaSettings.launchBoost)*(.35f+.65f*PropWet);
             }
+            if(active)
+            {
+                Encounter.Step(f,forward.N(),surge,wet,PropWet,native.Revision,
+                    native.Misses==misses && native.Spikes==spikes && !watch.Risk.HitNow);
+                if(Encounter.Slam>0)
+                    body.AddForceAtPosition(Vector3.up*(body.mass*Encounter.Slam),
+                        f.World(new V(Encounter.Arm,-1.48f,Hydro.Sample(10).Z)).U());
+                body.AddForce(forward*(body.mass*Encounter.Surge));
+                body.AddForceAtPosition(right*(body.mass*Encounter.Stern),
+                    body.worldCenterOfMass-forward*4.75f);
+            }
+            else Encounter.Clear();
             float thrust=watch.Throttle*tuning.thrustNewtons*wet*drive*(water.Slow ? .55f:1f);
             // Twice the drag speed gives half the original equilibrium speed at redline.
             if(watch.Readings.Red!=0) body.AddForce(forward*((Hydro.Drag(2*surge)-Hydro.Drag(surge))*body.mass));
             body.AddForce(forward*(thrust+Hydro.Drag(surge)*body.mass)
                 -right*(sway*(1.3f+.4f*Mathf.Abs(sway))*body.mass));
             float flow=surge+watch.Throttle*1.35f;
-            body.AddForceAtPosition(-right*(watch.Rudder*flow*tuning.rudderForce*wet),
+            body.AddForceAtPosition(-right*(watch.Rudder*flow*tuning.rudderForce*wet*Encounter.Rudder),
                 body.worldCenterOfMass-forward*4.75f);
             body.AddTorque(-Vector3.up*body.angularVelocity.y*body.mass*6);
             // Bounded restoring moment for extreme crest hits.

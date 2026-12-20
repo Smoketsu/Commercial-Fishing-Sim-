@@ -29,7 +29,19 @@ static class OceanSpectrum
         var tuned=new[]{Rms(54,.51,.10,.17),Rms(54,.51,.35,.44),Rms(54,.51,1,.98)};
         if(!(stock[0]<tuned[0] && tuned[0]<stock[1] && stock[1]<tuned[1] && tuned[1]<tuned[2]))
             throw new Exception("Wave energy progression");
+        double longPower=Pow(Rms(54,.51,1,0),2),shortPower=Pow(Rms(54,.51,0,1),2);
+        double[] large={.10,.35,1},small={.17,.44,.98};
         for(int i=0;i<3;i++)
-            Console.WriteLine($"PASS  Sea {i+1} expected vertical RMS {stock[i]:F3} -> {tuned[i]:F3} m (spectral estimate)");
+        {
+            double total=0;
+            for(int n=0;n<30000;n++)
+            {
+                Minnow.SeaEncounter.Groups(n*Minnow.Motor.Dt,i,out float a,out float b);
+                total+=longPower*Pow(Min(1,large[i]*a),2)+shortPower*Pow(Min(1,small[i]*b),2);
+            }
+            double grouped=Sqrt(total/30000);
+            if(Abs(grouped/tuned[i]-1)>.055)throw new Exception("Excess change to mean wave energy");
+            Console.WriteLine($"PASS  Sea {i+1} expected vertical RMS {stock[i]:F3} -> {tuned[i]:F3} -> {grouped:F3} m (stock, nominal, grouped spectral estimate)");
+        }
     }
 }

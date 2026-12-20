@@ -10,6 +10,10 @@ namespace Minnow
         public WaterSurface water;
         public OceanSettings settings;
         public HullContact contact;
+        // Local A/B switch. Retain the tuned drive, effects and HDRP spectrum.
+        public bool LegacyHandling {get;set;}
+        public int Revision {get;private set;}
+        public bool EncounterEnabled=>settings && !Stock && !LegacyHandling;
         public bool Stock {get;private set;}
         public int DisplaySamples {get;private set;}
         public int DisplayMisses {get;private set;}
@@ -38,14 +42,21 @@ namespace Minnow
 
         public void Compare(bool stock)
         {
+            Revision++;
             Stock=stock;
             configured=false;
             Set(SeaState,Gain,Weather);
             if(contact)contact.Clear();
         }
 
-        float localSea=-1;
-        public void LocalSea(float strength)=>localSea=2*Mathf.Clamp01(strength);
+        float localSea=-1,localChop=-1,shortSea;
+        public void LocalSea(float strength)=>LocalSea(strength,strength);
+        public void LocalSea(float swell,float wind)
+        {
+            localSea=2*Mathf.Clamp01(swell);
+            localChop=Mathf.Lerp(localSea,2*Mathf.Clamp01(wind),.72f);
+        }
+        float TargetChop=>localChop<0 ? SeaState:localChop;
         float TargetSea=>localSea<0 ? SeaState:localSea;
         public SquallBank bank;
 
@@ -54,17 +65,30 @@ namespace Minnow
             if(!settings || Stock || !configured)return;
             float delta=Time.fixedDeltaTime/settings.blendSeconds;
             Severity=Mathf.MoveTowards(Severity,TargetSea,delta);
+            shortSea=Mathf.MoveTowards(shortSea,TargetChop,delta);
             smoothGain=Mathf.MoveTowards(smoothGain,Gain,delta);
             Bands();
         }
 
+        Vector3 Profile(float strength)=>strength<1 ? Vector3.Lerp(settings.calm,settings.moderate,strength)
+            : Vector3.Lerp(settings.moderate,settings.rough+settings.stormLift,strength-1);
+
         void Bands()
         {
-            var a=Severity<1 ? Vector3.Lerp(settings.calm,settings.moderate,Severity)
-                : Vector3.Lerp(settings.moderate,settings.rough+settings.stormLift,Severity-1);
+            var a=Profile(Severity);
             // Changing wind, patch size or orientation invalidates the spectrum.
             // Vary only amplitude, roughness and foam over the same travelling waves.
             float t=water.simulationTime;
+            if(EncounterEnabled)
+            {
+                var wind=Profile(shortSea);
+                SeaEncounter.Groups(t,Severity,out float swell,out float chop);
+                water.largeBand0Multiplier=Mathf.Clamp01(a.x*smoothGain*swell);
+                water.largeBand1Multiplier=Mathf.Clamp01(wind.y*smoothGain*chop);
+                water.simulationFoamAmount=Mathf.Clamp(wind.z*chop,.001f,1);
+                water.startSmoothness=.966f-.025f*shortSea-.02f*(chop-1);
+                return;
+            }
             float group=Mathf.Sin(.43f*t)*Mathf.Sin(.19f*t+1.7f);
             water.largeBand0Multiplier=Mathf.Clamp01(a.x*smoothGain*(1+.045f*group));
             water.largeBand1Multiplier=Mathf.Clamp01(a.y*smoothGain*(1+.085f*group));
@@ -79,8 +103,9 @@ namespace Minnow
             float delta=target-water.simulationTime;
             if(cut || Mathf.Abs(delta)>1)
             {
+                Revision++;
                 water.simulationTime=target;
-                if(settings && !Stock && Mathf.Abs(delta)>1){Severity=TargetSea;smoothGain=Gain;Bands();}
+                if(settings && !Stock && Mathf.Abs(delta)>1){Severity=TargetSea;shortSea=TargetChop;smoothGain=Gain;Bands();}
                 if(contact)contact.Clear();
                 delta=0;
             }
@@ -96,13 +121,13 @@ namespace Minnow
         public float Gain {get;private set;}
         public void Set(int sea,float gain,int weather)
         {
-            localSea=-1;
+            localSea=localChop=-1;
             if (!configured || sea!=SeaState || gain!=Gain)
             {
                 SeaState=sea;Gain=gain;
                 if(!configured)
                 {
-                    Severity=sea;smoothGain=gain;
+                    Severity=shortSea=sea;smoothGain=gain;
                     bool tuned=settings && !Stock;
                     water.ripples=true;
                     water.foam=tuned;

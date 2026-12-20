@@ -274,7 +274,11 @@ namespace Minnow
             if (net.IsServer) {ObservePresence(snap);return;}
             ocean.Set(snap.Sea,snap.Gain,snap.Weather);
             if(snap.Risk.Spatial && !snap.RecoveryClock.Active && snap.DayClock>=0)
-                ocean.LocalSea(snap.Risk.Plan(snap.Fishing.TripSeed).Swell(snap.Hull.Origin));
+            {
+                var cell=snap.Risk.Plan(snap.Fishing.TripSeed);
+                var location=snap.Hull.Origin;
+                ocean.LocalSea(cell.Swell(location),cell.Rain(location)*cell.Exposure(location));
+            }
             if(older.Tick==0 || older.Epoch!=snap.Epoch)ocean.Follow(snap.OceanTime,true);
             ObservePresence(snap);
             var old=predicted;
