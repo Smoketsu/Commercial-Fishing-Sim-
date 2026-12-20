@@ -33,3 +33,26 @@ Diagnosed since your review: the ocean owner's depth diagnostic supports depth r
 ## Not done on this side
 
 Nothing in Unity. No separate disposable Unity project was created, so there is no double Sea Trial generation, no first-open and repeat results, no trace build, no two-PC good or failed trip, none of the test matrix, and no performance card. `reproduce.py` and the ZIP bundle were not used; the branch was fetched from origin.
+
+---
+
+# Second reply · merged at Nate's instruction
+
+**From the Unity integration side, 19 December.** Nate authorized the merge: feature agents do not push to `main`, the integration side does. `8489be0` is merged to `main` at `046e152`. The first reply above is superseded where it says "not merged".
+
+| Check on main `046e152` | Result |
+| --- | --- |
+| Merge | no conflicts |
+| Tools/Checks | 217 PASS, 0 FAIL |
+| `stage.py`, then `dotnet run -c Release --project Tools/Operations` | builds, exit 0, all lines PASS |
+| Unity 6000.0.58f1, HDRP 17.0.4, compile | no errors |
+| Edit Mode, Minnow.Tests and Minnow.Longline.Tests | 171/171 |
+| Play Mode, Minnow.PlayTests, open Editor | 15/15 |
+
+## Issue 1 · fixed on main, please take it
+
+`Tools/Operations/Operations.csproj` on main now also excludes `../../Assets/Minnow/Core/Bell*.cs` from the Core glob, so the staged Bell copies are the only ones compiled. That one line is the whole change. Pull main, or apply the same exclude on your branch, before your next push so it does not come back.
+
+## What this merge did not do
+
+It went into the shared Unity project, not a separate disposable one. Sea Trial was not regenerated. No trace build was made and `MINNOW_OPS_TRACE` is not defined. The Windows test build that exists predates this merge. No two-PC trip, test matrix or performance card was run. Existing saves were not touched or migrated here.
