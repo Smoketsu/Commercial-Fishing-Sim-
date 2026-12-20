@@ -2,6 +2,7 @@ Shader "Minnow/Sailing foam"
 {
     Properties
     {
+        [HideInInspector] _WakeAudit("Test material only", Float) = 0
         _Froth("Aerated water", 2D) = "gray" {}
         _Spume("Breaking spray", 2D) = "black" {}
         [HideInInspector] _HasSpume("Spray loaded", Float) = 0
@@ -25,35 +26,57 @@ Shader "Minnow/Sailing foam"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
             struct In { float3 p:POSITION; float4 uv:TEXCOORD0; };
-            struct Out { float4 clip:SV_POSITION; float4 uv:TEXCOORD0; float2 world:TEXCOORD1; };
+            struct Out
+            {
+                float4 clip:SV_POSITION;
+                float4 uv:TEXCOORD0;
+                float2 world:TEXCOORD1;
+                float2 originalZW:TEXCOORD2;
+            };
+            #if defined(MINNOW_WAKE_AUDIT)
+            // Cloned Editor material only. 0 = original, 1 = old 8 cm trial,
+            // 2 = mark the protected opaque pixels on the adaptive path.
+            float _WakeAudit;
+            #endif
             Out Vert(In i)
             {
                 Out o;
                 o.clip=TransformWorldToHClip(GetCameraRelativePositionWS(i.p));
+                o.originalZW=o.clip.zw;
+                bool trail=i.uv.w==1 || i.uv.w==2;
+                // Age in seconds. The track widens and its station spacing
+                // doubles at 2 s. Increase tolerance before the coarser rows.
+                float ramp=smoothstep(.02,.16,i.uv.y);
+                float allowance=lerp(.08,.16,smoothstep(.30,2.0,i.uv.y));
                 #if defined(MINNOW_WAKE_AUDIT)
-                // Enabled only on the cloned Play Mode material. Preserve XY,
-                // W, interpolation and texture coordinates on every trial.
-                if(i.uv.w==10)
+                if(_WakeAudit<1.5)ramp=smoothstep(.04,.30,i.uv.y);
+                if(i.uv.w==10)o.clip.z=UNITY_NEAR_CLIP_VALUE*o.clip.w;
+                if(i.uv.w>10 && i.uv.w<14)
                 {
-                    // The footprint reference intentionally ignores occlusion.
-                    o.clip.z=UNITY_NEAR_CLIP_VALUE*o.clip.w;
+                    trail=true;
+                    allowance=i.uv.w==11?.16:(i.uv.w==13?.04:.08);
                 }
-                else if(i.uv.w==1 || i.uv.w==2 || (i.uv.w>10 && i.uv.w<14))
+                else if(_WakeAudit<1.5)
                 {
-                    float allowance=i.uv.w==11?.16:(i.uv.w==13?.04:.08);
+                    trail=trail && _WakeAudit>.5;
+                    allowance=.08;
+                }
+                #endif
+                if(trail)
+                {
                     float3 ray=_WorldSpaceCameraPos.xyz-i.p;
                     float distanceToEye=length(ray);
                     float3 towardEye=ray/max(.001,distanceToEye);
-                    // Limit the correction on grazing views and at the transom.
                     float shift=min(allowance/max(.25,towardEye.y),.24);
-                    shift*=smoothstep(.04,.22,towardEye.y)*smoothstep(.04,.30,i.uv.y);
+                    shift*=smoothstep(.04,.22,towardEye.y)*ramp;
                     if(distanceToEye>1 && shift>0)
                     {
+                        // Preserve screen position, UV interpolation and world
+                        // position. Only depth tested against the sea changes.
                         float4 test=TransformWorldToHClip(GetCameraRelativePositionWS(i.p)+towardEye*shift);
-                        if(test.w>0) o.clip.z=test.z*(o.clip.w/test.w);
+                        if(test.w>0)o.clip.z=test.z*(o.clip.w/test.w);
                     }
                 }
-                #endif
                 o.uv=i.uv;
                 o.world=i.p.xz;
                 return o;
@@ -92,6 +115,36 @@ Shader "Minnow/Sailing foam"
                     return float4(0,.85,1,1);
                 }
                 #endif
+                // HDRP binds its opaque depth pyramid for transparent draws.
+                // The hardware test sees water as well. Require the original
+                // trail depth to pass against solid surfaces independently.
+                bool protect=i.uv.w>.5 && i.uv.w<2.5;
+                #if defined(MINNOW_WAKE_AUDIT)
+                protect=protect && _WakeAudit>1.5;
+                #endif
+                if(protect)
+                {
+                    float surface=LoadCameraDepth((uint2)i.clip.xy);
+                    float original=i.originalZW.x/i.originalZW.y;
+                    // Interpolated clip depth and stored raster depth can
+                    // round to opposite sides of a tie. Favor solid pixels
+                    // within eight D24 steps, excluding cleared sky.
+                    const float tie=8.0/16777215.0;
+                    #if UNITY_REVERSED_Z
+                    bool hidden=surface>0 && original<=surface+tie;
+                    #else
+                    original=(original-UNITY_NEAR_CLIP_VALUE)/(1-UNITY_NEAR_CLIP_VALUE);
+                    bool hidden=surface<1 && original>=surface-tie;
+                    #endif
+                    if(hidden)
+                    {
+                        #if defined(MINNOW_WAKE_AUDIT)
+                        return float4(1,0,1,1);
+                        #else
+                        return 0;
+                        #endif
+                    }
+                }
                 float edge=saturate(1-dot(i.uv.xy,i.uv.xy));
                 if(i.uv.w<-1.5)
                 {

@@ -2,7 +2,30 @@
 
 Branch `feature/0.9.4-ocean` starts at integrated main `7ad96af66b6cd133ce7b7f4d87fa047f600df93b`. Target Unity 6000.0 LTS HDRP 17.0.x on Windows. Use the same protocol 15 build on all PCs. CFY4 and packet sizes are unchanged. This is an isolated integration candidate.
 
-## Stern wake investigation | Unity capture requested
+## Adaptive stern wake | Please return matched Unity screenshots
+
+Use the combined tree that includes `cf4d9cd` and the [third integration reply](Integration-Reply-0.9.4-ocean.md). Apply SailingFoam.shader and WakeImage.cs together. Reuse the same generated Sea Trial, HDRP High Fidelity and GPUReadback. No scene regeneration, profile, physics, network, vessel or gear changes are required. The normal material now uses the adaptive correction. The earlier fixed 8 cm trial is still available in DepthBands.
+
+1. Run **Minnow.PlayTests.WakeImage.AdaptiveClearance** in the open Editor with graphics. Return all **20 original 960 × 1080 PNGs** from the logged MinnowWake directory to `Docs/Ocean/Wake/Unity/Adaptive/` on this branch with the Wake console lines, Unity and HDRP versions, and any warnings. Keep the previous DepthBands files. Please return the captures even if the trial fails visual review.
+2. Compare **Exterior** (original), **Adaptive** (new normal material) and **Repeat** (original again) at **030** cruise, **255** in the port turn, **317** later in the turn and **475** in neutral. These are the previous camera and path. Check that controls match. Look for remaining holes, detached edges, foam on the transom and bright overlaps. Preserve dark water between lanes.
+3. At 030 and 475 there are also **GearBefore**, **GearAdaptive**, **GearGuard** and **GearRepeat** close-ups with copies of the actual practice pot buoy, fishing float and line across the center wake. They are posed test objects. Inspect the ladder, hull stripe, buoy edges, float tip and line at full resolution. GearGuard marks in magenta the fragments that would have passed shifted depth but are blocked by the original opaque depth. This overlay is diagnostic only. Compare the same pixels in the other three shots. A zero sample count is inconclusive, not a pass. Check narrow lines by eye even if the interior check is clean.
+4. Confirm with **WakeImage.CalmPortTurn** and **OceanSmoke.NativeDisplacementContactAndCut**. Check an actual vessel reversing and crossing its trail, plus deployed gear from the integrated fishing builds. Include low and overhead angles. Transparent or late-drawn objects that do not contribute opaque depth need separate inspection. If any leaks occur, record frame and camera, then inspect the depth pyramid and ForwardOnly draw at that pixel. Report GPU time and material errors.
+
+### Implementation and local checks
+
+The three historical wake strips widen and use progressively farther-spaced rows. The depth allowance ramps in over the first 0.02–0.16 seconds. It then grows smoothly from 8 cm to 16 cm between ages 0.30 and 2 seconds. It fades at grazing angles, is capped at 24 cm along the ray and is disabled within 1 m of the camera. Only projected Z changes. The hardware depth test stays enabled. Where a solid is present, ties within eight 24-bit depth steps favor that solid. This keeps rounding differences at the intersection from drawing isolated bright pixels. The original projected depth also has to pass against HDRP's opaque depth pyramid, read with LoadCameraDepth. The short prop footprints, bow, spray, water surface and shared samplers are unchanged.
+
+The isolated shader test used the same 12 kn mesh and 32 phases per ripple setting as the earlier offline experiment. These percentages measure missed triangle coverage including feathered edges. They do not measure the number of visible holes in Unity.
+
+| Synthetic ripples | Original | Fixed 8 cm | Adaptive |
+| --- | ---: | ---: | ---: |
+| Half amplitude | 1.89% | 0.011% | 0.004% |
+| Reference | 18.26% | 0.445% | 0.142% |
+| 1.5× amplitude | 27.76% | 3.312% | 0.861% |
+
+Flat-surface control images matched. A rectangular plate, a disk and two thin diagonal lines placed 1, 5, 10, 15 and 19 cm in front of the wake had zero changed foreground pixels in the guarded test. Both depth conventions passed isolated HLSL compilation and SPIR-V validation. Tools/Checks matched the previous run. An additional offline replay used the same four cameras and two close-ups with the Tin Minnow mesh, the C# trail and dimension-matched gear approximations. Early tests showed isolated changes at nearly equal depths. After the tolerance adjustment, switching only the depth shift on and off with the opaque guard active changed zero visible foreground samples above 0.003 per linear color channel across those six views. Native Editor import, gear captures and in-game validation are pending.
+
+## Previous stern wake investigation | Fixed 8 cm diagnostic
 
 Compare the original [cruise frame](Ocean/Wake/Unity/Exterior-030.png) and [second run](Ocean/Wake/Unity/Exterior-030-60f4688.png). The dark islands move. Both runs passed the display miss assertion. A sample near (330,940) from the top left of the original frame has median RGB (0,10,6), very close to open water. The trail shader has a positive teal color floor and the center jet has an opacity floor where density is high. Water showing through is the leading explanation. The editor captures alone cannot distinguish depth rejection, a gap in mesh coverage and a later draw.
 
