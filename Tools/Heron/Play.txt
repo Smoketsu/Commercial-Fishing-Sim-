@@ -1,0 +1,47 @@
+BLUE HERON B3   /   1.4   /   WINDOWS x64 SOLO PRACTICE
+
+Extract the zip and run BlueHeron.exe. This unsigned test build starts a local
+game in your default browser. Keep the console open while playing. If a tab
+doesn't open, copy the entire local URL from the window into a current
+WebGL 2 browser. The address changes with each launch. No separate .NET
+installation, Steam account or internet connection is needed.
+
+Close the console to stop the game. No company save or persistent progress.
+This player runs the shared C# simulation with a WebGL view. The Unity
+scene and LAN multiplayer are separate and available on the test branch.
+
+QUICK START
+For the spill, choose Missed latch. Look toward P3 on the left rack.
+Leave it unlatched and watch the aisle at about 11 seconds. Hold Q to
+brace. Pick up the fallen crates with E. To prevent the spill on a new run,
+move close to P3 and press R before the roll. Esc brings back the menu.
+
+For a working trip, choose Fishing trip. You begin inside the wheelhouse.
+Use E at the wheel to take or release control. Use W/S for throttle and
+A/D for rudder. Leave the wheel to throttle down. The boat will coast.
+Turn around and take the center steps to the working deck.
+
+1  At the stern winch, use E to set the net below 3 knots. Wait four
+   seconds and use E to haul. Six seconds later you have four batches.
+2  Facing the bow, work forward along the left benches. Use E at each
+   station to sort, process and take one 25 kg iced crate.
+3  Walk across to the chute and press E. It holds two. Return an extra
+   box to the ice bench with E if you need your hands free.
+4  Use E at the yellow aft hatch on the right. Pass the diesel and go
+   through the middle opening toward the racks. Stay in the aisle near
+   P3 and the chute to take a box. Approach a rack to get its prompt.
+5  R opens a rack. Wait for the gate to swing clear. E stacks one crate.
+   R latches it. Green indicates secured. You can return via either ladder.
+
+CHUTE JAM
+Lock the feed at the upper chute, go below and set the brake. Hold E to
+wind down. Take and stow the box. Return to inspect, close the panel and
+reset, then release the deck lock upstairs. A damaged handwheel also
+requires locking the feed before repairing below.
+
+WASD   Move              Mouse   Look           Shift   Sprint
+Ctrl   Crouch            Q       Brace          E       Use
+R      Rack gate         V       Camera         T       Weather
+H      Guide             Esc     Pause or change exercise
+
+If mouse capture is declined, return to the menu with Esc and click Resume.

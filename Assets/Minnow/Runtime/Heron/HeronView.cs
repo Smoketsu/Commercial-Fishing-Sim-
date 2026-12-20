@@ -1,0 +1,199 @@
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+using static UnityEngine.Object;
+
+namespace Minnow.Heron
+{
+    // One geometry bundle for both players. The source meshes use a Z reflection for Unity.
+    sealed class HeronView
+    {
+        readonly Transform root,deck;
+        readonly Dictionary<string,Transform> parts=new Dictionary<string,Transform>();
+        readonly Transform[] boxes=new Transform[96],doors=new Transform[12],red=new Transform[12],
+            green=new Transform[12],crew=new Transform[6],arms=new Transform[2],hands=new Transform[2],rollers=new Transform[6];
+        readonly List<Mesh> meshes=new List<Mesh>();
+        readonly Light[] lamps=new Light[4];
+        readonly Camera eyes;
+        readonly Material paint;
+        readonly Texture2D palette;
+        int used;
+        static Vector3 ReadPoint(BinaryReader reader)=>new Vector3(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
+        void Import(TextAsset source)
+        {
+            var swatches=new Dictionary<int,int>();
+            var colors=new Color32[256*256];
+            using var input=new MemoryStream(source.bytes);
+            using var stream=new GZipStream(input,CompressionMode.Decompress);
+            using var r=new BinaryReader(stream);
+            if(r.ReadUInt32()!=0x314D3342)throw new InvalidDataException("Expected B3M1");
+            for(int length=r.ReadByte();length>0;length=r.ReadByte()){
+                var name=System.Text.Encoding.ASCII.GetString(r.ReadBytes(length));
+                var offset=ReadPoint(r);
+                int count=r.ReadInt32();
+                if(count<=0||count>1000000||count%3!=0)throw new InvalidDataException(name);
+                var vertices=new Vector3[count];
+                var normals=new Vector3[count];
+                var uv=new Vector2[count];
+                var triangles=new int[count];
+                for(int i=0;i<count;i++){
+                    vertices[i]=ReadPoint(r);
+                    normals[i]=new Vector3(r.ReadSByte(),r.ReadSByte(),r.ReadSByte())/127f;
+                    var color=new Color32(r.ReadByte(),r.ReadByte(),r.ReadByte(),255);
+                    int rgb=color.r<<16|color.g<<8|color.b;
+                    if(!swatches.TryGetValue(rgb,out int index)){
+                        index=swatches.Count;swatches.Add(rgb,index);colors[index]=color;
+                    }
+                    uv[i]=new Vector2((index%256+.5f)/256,(index/256+.5f)/256);
+                    triangles[i]=i%3==0?i:i%3==1?i+1:i-1;
+                }
+                var mesh=new Mesh{name=name,indexFormat=IndexFormat.UInt32,vertices=vertices,normals=normals,uv=uv,triangles=triangles};
+                mesh.RecalculateBounds();mesh.UploadMeshData(true);meshes.Add(mesh);
+                var obj=new GameObject(name);
+                obj.transform.SetParent(deck,false);
+                obj.transform.localPosition=offset;
+                obj.AddComponent<MeshFilter>().sharedMesh=mesh;
+                obj.AddComponent<MeshRenderer>().sharedMaterial=paint;
+                parts.Add(name,obj.transform);
+            }
+            palette.SetPixels32(colors);palette.Apply(false,true);
+            paint.SetTexture("_BaseColorMap",palette);
+        }
+        public HeronView(HeronStation scene)
+        {
+            eyes=scene.Eyes;eyes.fieldOfView=74;
+            root=new GameObject("Heron motion").transform;
+            deck=new GameObject("B3 model").transform;deck.SetParent(root,false);deck.localPosition=Vector3.back*9;
+            palette=new Texture2D(256,256,TextureFormat.RGBA32,false){filterMode=FilterMode.Point};
+            paint=new Material(scene.Paint);
+            Import(scene.Hull);
+            Transform Copy(string id)=>Instantiate(parts[id],deck,false);
+            for(int i=0;i<96;i++)boxes[i]=Copy("boxP"+i%4);
+            for(int i=0;i<12;i++){doors[i]=Copy("swing");red[i]=Copy("warning");green[i]=Copy("toggle");}
+            for(int i=0;i<6;i++){
+                crew[i]=Copy("crewPlan");
+                rollers[i]=parts["Steel_Roll"+i/3+i%3];
+            }
+            for(int i=0;i<2;i++){hands[i]=Copy("palm");arms[i]=Copy("arm");}
+            foreach(string id in new[]{"swing","camLever","toggle","warning","link","arm","palm","crewPlan","boxP0","boxP1","boxP2","boxP3"})
+                parts[id].gameObject.SetActive(false);
+            for(int i=0;i<lamps.Length;i++){
+                var obj=new GameObject("Hold lamp");
+                obj.transform.SetParent(deck,false);obj.transform.localPosition=new Vector3(0,-.31f,3.9f+3*i);
+                var lamp=lamps[i]=obj.AddComponent<Light>();
+                lamp.type=LightType.Point;lamp.range=5;
+                if(!obj.GetComponent<HDAdditionalLightData>())obj.AddComponent<HDAdditionalLightData>();
+            }
+        }
+        public void Dispose()
+        {
+            foreach(var mesh in meshes)Destroy(mesh);
+            Destroy(palette);Destroy(paint);
+            if(root)Destroy(root.gameObject);
+        }
+        static void Set(Transform obj,float x,float y,float z,float yaw=0,float tilt=0)
+        {
+            obj.gameObject.SetActive(true);
+            obj.SetLocalPositionAndRotation(new Vector3(x,y,z),Quaternion.Euler(0,yaw,tilt));
+        }
+        void Box(float x,float y,float z,float yaw=0,float tilt=0)=>Set(boxes[used++],x,y,z,yaw,tilt);
+        void Visible(string id,bool show)=>parts[id].gameObject.SetActive(show);
+        void Lift(string id,float y){
+            var obj=parts[id];var p=obj.localPosition;p.y=y;obj.localPosition=p;
+        }
+        void Gear(HeronWatch w)
+        {
+            float spin=w.NetPhase==1?(4-w.NetTime)*3:w.NetPhase==3?-(6-w.NetTime)*3:0;
+            var drum=parts["drum"];
+            var hub=new Vector3(-2.07f,1.15f,1.07f);
+            drum.localRotation=Quaternion.Euler(spin*Mathf.Rad2Deg,0,0);
+            drum.localPosition=hub-drum.localRotation*hub;
+            var net=parts["wing"];
+            net.gameObject.SetActive(w.NetPhase!=0);
+            net.position=deck.TransformPoint(-10,0,2);
+            net.position=new Vector3(net.position.x,.11f*Mathf.Sin(w.Time),net.position.z);
+            net.rotation=Quaternion.Euler(0,w.Heading,0);
+            net.localScale=Vector3.one*(w.NetPhase==1?1-w.NetTime/4:w.NetPhase==3?w.NetTime/6:1);
+            Set(parts["shoal"],w.Raw>0?-2.38f:-2.08f,1.008f,w.Raw>0?5.17f:w.Sorted>0?6.67f:8.17f);
+            Visible("shoal",w.Raw+w.Sorted+w.Cut>0);
+            bool stop=w.Locked||w.Damage||w.Fault!=0||!w.Power;
+            Visible("light0",stop);Visible("light1",!stop&&!w.CanFeed);Visible("light2",w.CanFeed);
+            Visible("slot0",w.Waiting>0);Visible("slot1",w.Waiting>1);
+            Lift("gate0",w.CanFeed?.8f:1.01f);Lift("gate1",w.Waiting>0&&w.Drop<=0&&w.Fault!=1?-1.54f:-1.31f);
+            float a=w.Wind*4*Mathf.PI;
+            parts["crank"].localRotation=Quaternion.Euler(a*Mathf.Rad2Deg,0,0);
+            parts["brake"].localRotation=Quaternion.Euler(w.Brake?69:0,0,0);
+            parts["grip"].localPosition=new Vector3(1.073f,-1.767f-.153f*Mathf.Sin(a),8.67f+.153f*Mathf.Cos(a));
+            Visible("Steel_Hold",!w.Panel);Visible("Mist_Hold",!w.Panel);
+            foreach(var roller in rollers)roller.localRotation=Quaternion.Euler(0,0,w.Drop*1146);
+        }
+        void Cargo(HeronWatch w)
+        {
+            used=0;
+            for(int i=0;i<12;i++){
+                int side=HeronDeck.Side(i);float z=HeronDeck.BayZ[i];
+                Set(doors[i],1.084f*side,0,z-.34f,-side*159*w.Gate[i]);
+                Set(w.Shut[i]?green[i]:red[i],1.023f*side,-1.209f,z+.329f);
+                (w.Shut[i]?red[i]:green[i]).gameObject.SetActive(false);
+                for(int j=0;j<w.Count[i];j++)
+                    Box(side*(j<4?1.917f:1.398f),-1.958f+j%4*.294f,z,side<0?180:0);
+            }
+            for(int j=0;j<2;j++){
+                float y=-1.45f+j*.46f;
+                if(j==w.Waiting-1)y=w.Fault==1?-1.105f-.345f*w.Wind:Mathf.Lerp(y,.88f,w.Drop);
+                Lift("skid"+j,y);Visible("skid"+j,j<w.Waiting);
+                if(j<w.Waiting)Box(1.57f,y+.147f,8.67f,0,w.Fault==1?6.3f*(1-w.Wind):0);
+            }
+            foreach(var b in w.Loose)if(b.On)Box(b.X,HeronDeck.Floor+b.Y,b.Z,0,b.Tilt);
+        }
+        public void Draw(HeronWatch w,int me,float yaw,float pitch,bool outside)
+        {
+            root.SetPositionAndRotation(new Vector3(w.X,w.Heave,w.Z),Quaternion.Euler(-w.Pitch,w.Heading,w.Roll));
+            foreach(var lamp in lamps){
+                lamp.intensity=w.Power?18800:4800;
+                lamp.color=w.Power?new Color(.76f,.90f,1):new Color(1,.26f,.08f);
+            }
+            Gear(w);Cargo(w);
+            for(int i=0;i<6;i++){
+                var h=w.Crew[i];var p=h.Pos;
+                bool show=h.Active&&(i!=me||outside)&&!(outside&&h.Lower);
+                crew[i].gameObject.SetActive(show);
+                if(!h.Active)continue;
+                float angle=i==me?yaw:h.Yaw;
+                if(show){
+                    Set(crew[i],p.X,p.Y,p.Z,angle);
+                    crew[i].localScale=new Vector3(1,h.Stun>0?.4f:h.Duck?.65f:1,1);
+                }
+                var rot=Quaternion.Euler(0,angle,0);
+                var feet=new Vector3(p.X,p.Y,p.Z);
+                if(h.Box){
+                    var point=feet+rot*new Vector3(0,h.Duck?.52f:1.06f,.65f);
+                    Box(point.x,point.y,point.z,angle);
+                }
+                if(i!=me)continue;
+                for(int j=0;j<2;j++){
+                    int sign=2*j-1;
+                    float y=(h.Duck?.58f:1.12f)-(h.Box?0:.27f);
+                    var end=feet+rot*new Vector3(sign*.33f,y,h.Box?.55f:.32f);
+                    var begin=feet+rot*new Vector3(sign*.39f,y+.09f,0);
+                    hands[j].SetLocalPositionAndRotation(end,rot);
+                    arms[j].SetLocalPositionAndRotation(begin,Quaternion.FromToRotation(Vector3.up,end-begin));
+                    arms[j].localScale=new Vector3(1,(end-begin).magnitude,1);
+                    arms[j].gameObject.SetActive(!outside&&h.Stun<=0);
+                    hands[j].gameObject.SetActive(!outside&&h.Stun<=0);
+                }
+                if(outside){
+                    eyes.transform.position=root.position+Quaternion.Euler(0,w.Heading-yaw-45,0)*new Vector3(0,10,-20);
+                    eyes.transform.LookAt(root.position);
+                }else{
+                    var eye=feet+Vector3.up*(h.Stun>0?.68f:h.Duck?1.04f:1.63f);
+                    eyes.transform.SetPositionAndRotation(deck.TransformPoint(eye),root.rotation*Quaternion.Euler(pitch,yaw,0));
+                }
+            }
+            while(used<boxes.Length)boxes[used++].gameObject.SetActive(false);
+        }
+    }
+}

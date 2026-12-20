@@ -1,0 +1,53 @@
+using System;
+using V=System.Numerics.Vector3;
+
+namespace Minnow.Heron
+{
+    // X starboard, Y up, Z forward from the transom. All dimensions in metres.
+    public static class HeronDeck
+    {
+        public const float Floor=-2.33f, Radius=.28f;
+        public static readonly float[] BayZ={7.05f,7.85f,8.65f,9.45f,10.25f,11.05f,6.91f,7.68f,9.75f,10.55f,11.35f,12.15f};
+        public static int Side(int bay)=>bay<6?-1:1;
+        public static string Name(int bay)=>(bay<6?"P":"S")+(bay%6+1);
+        public static float Height(float x,float z,bool lower)
+        {
+            if(lower)return Floor;
+            if(z<10.8f || x<-.6f && z<12.5f)return 0;
+            return Math.Clamp((z-10.8f)*.60f,0,1.08f);
+        }
+        // A cylinder footprint against station rectangles, independent of visual level of detail.
+        public static bool Clear(float x,float z,bool lower)
+        {
+            bool Hits(float l,float r,float a,float b)
+            {
+                float dx=x-Math.Clamp(x,l,r),dz=z-Math.Clamp(z,a,b);
+                return dx*dx+dz*dz<Radius*Radius;
+            }
+            if(lower)
+            {
+                if(z<2.29f||z>14.48f||MathF.Abs(x)>2.02f)return false;
+                if(z<6.1f)return !Hits(-.57f,.57f,3.01f,5.29f)&&!Hits(-2.4f,-1.51f,2.18f,5.56f)
+                    &&!Hits(1.83f,2.4f,4.77f,6.40f)&&!Hits(1.2f,1.97f,3.17f,3.67f);
+                if(z<6.72f&&MathF.Abs(x)>.275f)return false;
+                return !Hits(-2.4f,-1.01f,6.64f,11.46f)&&!Hits(1.03f,2.4f,6.51f,12.55f)
+                    &&!Hits(.87f,2.4f,8.09f,9.22f)&&!Hits(-1.22f,.63f,14.12f,14.91f)
+                    &&!Hits(-1.85f,-1.14f,13.15f,13.61f);
+            }
+            if(x< -2.98f||x>2.98f||z<.39f||z>14.64f)return false;
+            if(z>12.25f)
+            {
+                if(MathF.Abs(x)>1.79f)return false;
+                if(z<12.92f&&(x<-.25f||x>.25f&&x<1.13f||x>1.62f))return false;
+            }
+            if(Hits(-3.46f,-.91f,.11f,2.35f)||Hits(-.88f,-.07f,.56f,1.73f)
+                ||Hits(-1.87f,-1.03f,3.14f,3.97f)||Hits(-.91f,-.735f,4.23f,4.4f)
+                ||Hits(-3.41f,-1.72f,4.41f,8.9f)||Hits(1.13f,2f,5.6f,9.26f))return false;
+            if(z>10.5f && z<12.63f)
+                return MathF.Abs(x)<.25f||x>1.13f&&x<1.62f;
+            return true;
+        }
+        public static V Spawn(int i)=>new V(i%2==0?-.45f:.45f,0,6.45f+1.37f*(i/2));
+        public static float Range(V p,float x,float z)=>(p.X-x)*(p.X-x)+(p.Z-z)*(p.Z-z);
+    }
+}

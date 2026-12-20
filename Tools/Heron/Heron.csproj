@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9</LangVersion>
+    <AssemblyName>BlueHeron</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Assets/Minnow/Core/*.cs" />
+    <Compile Include="../../Assets/Minnow/Core/Heron/*.cs" />
+    <Compile Include="../../Assets/Minnow/Tests/Heron/HeronTests.cs" />
+    <EmbeddedResource Include="../../Assets/Minnow/Art/BlueHeron.bytes" LogicalName="mesh"/>
+    <EmbeddedResource Include="Player/*" LogicalName="%(Filename)%(Extension)"/>
+  </ItemGroup>
+</Project>
