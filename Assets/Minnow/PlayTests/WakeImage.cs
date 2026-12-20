@@ -35,12 +35,15 @@ namespace Minnow
         }
         static float Blend(float a,float b,float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
 
+        enum Capture { Normal, Bands, Adaptive }
         [UnityTest]
-        public IEnumerator CalmPortTurn()=>Run(false);
+        public IEnumerator CalmPortTurn()=>Run(Capture.Normal);
 
         #if UNITY_EDITOR
         [UnityTest]
-        public IEnumerator DepthBands()=>Run(true);
+        public IEnumerator DepthBands()=>Run(Capture.Bands);
+        [UnityTest]
+        public IEnumerator AdaptiveClearance()=>Run(Capture.Adaptive);
         #endif
 
         // Freeze the original mesh and repeat just its trail triangles five
@@ -97,8 +100,68 @@ namespace Minnow
             Debug.Log($"Wake {tick} dark in both controls inside 4/8 cm bands: {stable}, green channel increased >30: {recovered}, still dark: {unchanged}");
         }
 
-        static IEnumerator Run(bool audit)
+        // Use copies of the generated Sea Trial gear. Neither presentation
+        // nor authoritative fishing state needs to advance for these shots.
+        static void PlaceGear(SeaTrial trial,Transform parent,Mesh mesh,Camera cam)
         {
+            var hull=trial.view.hull;
+            var uv=new List<Vector4>();
+            mesh.GetUVs(0,uv);
+            var vertices=mesh.vertices;
+            var stern=hull.TransformPoint(new Vector3(0,-.8f,-trial.ocean.settings.transom));
+            var target=stern-hull.forward*2.7f;
+            int row=-1;
+            float closest=float.MaxValue;
+            for(int k=1;k<uv.Count-1;k++)
+            {
+                if(uv[k].w!=1 || uv[k].x!=0 || uv[k].y<.32f)continue;
+                float d=(vertices[k]-target).sqrMagnitude;
+                if(d<closest){row=k;closest=d;}
+            }
+            Assert.That(row,Is.Positive,"No center row for gear test");
+            var center=vertices[row];
+            var side=(vertices[row+1]-vertices[row-1]).normalized;
+            var rig=trial.view.fish.rods[0];
+            var buoy=Object.Instantiate(trial.practiceBuoy,parent,false);
+            buoy.position=center+side*.68f;
+            buoy.gameObject.SetActive(true);
+            var bob=Object.Instantiate(rig.bob,parent,false);
+            bob.position=center-side*.6f;
+            bob.gameObject.SetActive(true);
+            var line=Object.Instantiate(rig.trace,parent,false);
+            line.gameObject.SetActive(true);
+            line.enabled=true;
+            line.useWorldSpace=true;
+            line.positionCount=3;
+            line.SetPosition(0,bob.position+Vector3.up*.09f);
+            line.SetPosition(1,center+Vector3.up*.045f);
+            line.SetPosition(2,buoy.position+Vector3.up*.14f);
+            cam.fieldOfView=44;
+            cam.transform.position=center-hull.forward*3.1f+Vector3.up*1.8f+side*.46f;
+            cam.transform.LookAt(center+hull.forward*.64f);
+        }
+
+        static void CheckGuard(Color32[] before,Color32[] after,Color32[] marked,Color32[] repeat,int width,int tick)
+        {
+            // Skip antialiased edges. Magenta shows where the original depth
+            // blocked a fragment that would pass with the extra allowance.
+            bool Protected(int i)=>marked[i].r>145 && marked[i].b>145 && marked[i].g<85;
+            int count=0,changed=0;
+            for(int i=width+1;i<marked.Length-width-1;i++)
+            {
+                if(!Protected(i) || !Protected(i-1) || !Protected(i+1) ||
+                    !Protected(i-width) || !Protected(i+width))continue;
+                if(Mathf.Abs(before[i].g-repeat[i].g)>8)continue;
+                count++;
+                if(after[i].g>Mathf.Max(before[i].g,repeat[i].g)+30)changed++;
+            }
+            Debug.Log($"Wake gear {tick}: {count} stable guard interior pixels, {changed} brightened >30");
+            if(count==0 || changed!=0)Debug.LogWarning("Inspect guard captures manually. No automatic clearance sign-off.");
+        }
+
+        static IEnumerator Run(Capture mode)
+        {
+            bool audit=mode!=Capture.Normal;
             if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)
                 Assert.Ignore("Requires a graphics device and HDRP.");
             yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
@@ -117,7 +180,8 @@ namespace Minnow
             MeshFilter filter=null;
             MeshRenderer draw=null;
             Mesh original=null,bands=null;
-            Material normal=null,probe=null;
+            Material normal=null,probe=null,baseline=null,guard=null;
+            GameObject gear=null;
             const int w=960,h=1080;
             var rt=new RenderTexture(w,h,24,RenderTextureFormat.ARGB32);
             var image=new Texture2D(w,h,TextureFormat.RGB24,false);
@@ -155,7 +219,16 @@ namespace Minnow
                     probe=new Material(normal);
                     probe.EnableKeyword("MINNOW_WAKE_AUDIT");
                     Assert.IsTrue(probe.IsKeywordEnabled("MINNOW_WAKE_AUDIT"),"Import matching SailingFoam shader");
-                    bands=new Mesh{name="Wake depth audit"};
+                    probe.SetFloat("_WakeAudit",1);
+                    baseline=new Material(probe);
+                    baseline.SetFloat("_WakeAudit",0);
+                    if(mode==Capture.Bands)bands=new Mesh{name="Wake depth audit"};
+                    else
+                    {
+                        guard=new Material(probe);
+                        guard.SetFloat("_WakeAudit",2);
+                    }
+                    draw.sharedMaterial=baseline;
                 }
                 int misses=ocean.DisplayMisses;
                 for(int tick=-625;tick<500;tick++)
@@ -185,6 +258,46 @@ namespace Minnow
                     // bands themselves compare all depths in one exposure.
                     var before=image.GetPixels32();
                     Time.timeScale=0;
+                    if(mode==Capture.Adaptive)
+                    {
+                        draw.sharedMaterial=normal;
+                        yield return null;
+                        Save("Adaptive",tick);
+                        draw.sharedMaterial=baseline;
+                        yield return null;
+                        Save("Repeat",tick);
+                        Debug.Log($"Wake adaptive {tick}: {ocean.DisplayMisses-misses} display misses");
+                        if(tick==30 || tick==475)
+                        {
+                            var oldPos=cam.transform.position;
+                            var oldRot=cam.transform.rotation;
+                            gear=new GameObject("Wake test tackle");
+                            PlaceGear(trial,gear.transform,original,cam);
+                            yield return null;
+                            yield return null;
+                            Save("GearBefore",tick);
+                            var control=image.GetPixels32();
+                            draw.sharedMaterial=normal;
+                            yield return null;
+                            Save("GearAdaptive",tick);
+                            var corrected=image.GetPixels32();
+                            draw.sharedMaterial=guard;
+                            yield return null;
+                            Save("GearGuard",tick);
+                            var protectedPixels=image.GetPixels32();
+                            draw.sharedMaterial=baseline;
+                            yield return null;
+                            Save("GearRepeat",tick);
+                            CheckGuard(control,corrected,protectedPixels,image.GetPixels32(),w,tick);
+                            gear.SetActive(false);
+                            Object.Destroy(gear);
+                            gear=null;
+                            cam.transform.SetPositionAndRotation(oldPos,oldRot);
+                            cam.fieldOfView=51;
+                        }
+                        Time.timeScale=scale;
+                        continue;
+                    }
                     MakeBands(original,bands);
                     Debug.Log($"Wake {tick}: {bands.vertexCount/5} trail vertices, {bands.triangles.Length/15} triangles, {ocean.DisplayMisses-misses} display misses");
                     draw.sharedMaterial=probe;
@@ -196,7 +309,7 @@ namespace Minnow
                     Save("Depth",tick);
                     var mask=image.GetPixels32();
                     filter.sharedMesh=original;
-                    draw.sharedMaterial=normal;
+                    draw.sharedMaterial=baseline;
                     yield return null;
                     Save("Repeat",tick);
                     Report(tick,before,after,mask,image.GetPixels32());
@@ -210,6 +323,9 @@ namespace Minnow
                 Time.captureDeltaTime=dt;
                 if(filter && original)filter.sharedMesh=original;
                 if(draw && normal)draw.sharedMaterial=normal;
+                if(gear)Object.Destroy(gear);
+                if(guard)Object.Destroy(guard);
+                if(baseline)Object.Destroy(baseline);
                 if(probe)Object.Destroy(probe);
                 if(bands)Object.Destroy(bands);
                 if(fx)fx.Clear();
