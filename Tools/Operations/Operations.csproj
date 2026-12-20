@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>12</LangVersion>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Assets/Minnow/Core/*.cs" Exclude="../../Assets/Minnow/Core/FishFight.cs;../../Assets/Minnow/Core/Grounds.cs;../../Assets/Minnow/Core/Navigation.cs;../../Assets/Minnow/Core/Plotter.cs"/>
+    <Compile Include="../NetTrial/Trial.cs"/>
+  </ItemGroup>
+</Project>

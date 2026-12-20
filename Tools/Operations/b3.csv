@@ -1,0 +1,79 @@
+﻿Study,Station,Fit,Floor U (m),Forward (m),Starboard (m),Length (m),Width (m),Face or axis,Operating side,Service,Target height above floor (m),Moving space / use,Revision from B2
+B3 raised,R ring,All,0,0.16,1.71,0.17,0.59,Aft,Forward,Forward,1.08,Throw aft from R,Retained
+B3 raised,G gate + landing,All,0,0.82,2.63,1.37,1.1,Aft,Forward,Inboard,0.94,"Pocket behind ring, 1.00 clear",Retained
+B3 raised,L ladder,All,0,-0.28,2.63,0.46,1,Forward,Sea,Forward,-0.75,"Deploy aft to U -1.96, anchor at -0.75",Retained
+B3 raised,Inner exit,All,1.08,11.675,0,1.75,1.08,Aft,Forward,Sides,1.0,Six 0.18 rises and five 0.35 treads. Reserve 1.00 m level landing at each end.,Revised
+B3 raised,Outer exit,All,1.08,11.675,1.38,1.75,1.08,Aft,Forward,Sides,1.0,Six 0.18 rises and five 0.35 treads. Reserve 1.00 m level landing at each end.,Revised
+B3 raised,W wheel,All,1.08,15.34,-0.86,0.75,1.56,Forward,Aft,Case front,1.07,Dash case unchanged. Offset spindle 0.035 m to S -0.825. Wheel radius 0.24.,Revised
+B3 raised,N chart + sounder,All,1.08,15.34,0.91,0.75,1.59,Forward,Aft,Case front,0.99,0.48 x 0.34 chart,Revised
+B3 raised,X escape,All,1.08,13.4,-1.48,0.96,0.88,Up,Starboard,Port,0.92,3.41 m climb into house. Keep escape cover clear.,Revised
+B3 raised,E personnel,All,0,3.45,1.57,1.02,0.78,Down,Port,Aft,0.08,"Recessed sliding grate, 1.0 clear at foot",Revised
+B3 raised,D cradle,All,0,8.67,1.57,1.1,0.78,Starboard,Port,Aft,0.88,"2.33 vertical, enclosed",Revised
+B3 raised,Roof knee 4.71,All,0,4.71,-2.99,0.12,0.12,Up,Inboard,Inboard,2.38,Rail bracket cantilevers inward. Verify port guide and machine clearance.,Revised
+B3 raised,Roof knee 7.32,All,0,7.32,-2.99,0.12,0.12,Up,Inboard,Inboard,2.38,Rail bracket cantilevers inward. Verify port guide and machine clearance.,Revised
+B3 raised,Roof knee 9.93,All,0,9.93,-2.99,0.12,0.12,Up,Inboard,Inboard,2.38,Rail bracket cantilevers inward. Verify port guide and machine clearance.,Revised
+B3 raised,S1 mount,All,0,5.17,-2.02,0.35,0.35,Port,Starboard,Starboard,0,Flush,Retained
+B3 raised,Sort,Power,0,5.17,-2.42,1.44,0.89,Port,Starboard,Starboard,0.9,Trial offset carrier 0.40 outboard on existing socket. 0.235 guard inboard. Check bracket and service reach.,Revised
+B3 raised,Longline,Rack,0,5.17,-2.02,1.44,0.89,Port,Starboard,Starboard,0.96,"Stow net, no simultaneous haul",Retained
+B3 raised,S2 mount,All,0,6.67,-2.02,0.35,0.35,Port,Starboard,Starboard,0,Flush,Retained
+B3 raised,Cut,Power,0,6.67,-2.42,1.44,0.89,Port,Starboard,Starboard,0.9,Trial offset carrier 0.40 outboard on existing socket. 0.235 guard inboard. Check bracket and service reach.,Revised
+B3 raised,S3 mount,All,0,8.17,-2.02,0.35,0.35,Port,Starboard,Starboard,0,Flush,Retained
+B3 raised,Ice,Power or ice,0,8.17,-2.42,1.44,0.89,Port,Starboard,Starboard,0.9,Trial offset carrier 0.40 outboard on existing socket. 0.235 guard inboard. Check bracket and service reach.,Revised
+B3 raised,S4 mount,All,0,9.6,1.57,0.35,0.35,Down,Port,Port,0,"Flush, no installation envelope assigned",Revised
+B3 raised,S5 mount,All,0,10.22,1.57,0.35,0.35,Down,Port,Port,0,"Flush, no installation envelope assigned",Revised
+B3 raised,Hand,All,0,6.04,1.57,0.78,0.78,Starboard,Centre aisle,End,0.9,0.39 half depth,Retained
+B3 raised,Bin,All,0,6.04,1.57,0.68,0.65,Starboard,Centre aisle,End,0.53,"Below hand table, removable liner, no drawer in aisle. Clear by lifting insert while table idle.",Revised
+B3 raised,Cod,All,0,6.84,1.57,0.78,0.78,Starboard,Centre aisle,End,0.9,0.39 half depth,Revised
+B3 raised,Ice chest,All,0,7.64,1.57,0.78,0.78,Outboard,Centre aisle,End,0.82,Sliding lid within case,Revised
+B3 raised,N1 drum,All,0,1.07,-2.08,1.53,1.85,Transverse axis,Remote K,Forward,1.15,"Guarded flanges, wet pack TBD",Retained
+B3 raised,F roller,All,0,0.7,-3.48,0.46,0.24,Port,Remote K,Inboard,1.24,Purse line only. Separate from web. Projecting fitting needs quay check.,Retained
+B3 raised,J pivot / A support,All,0,2.04,-3.02,0.28,0.28,Port,Remote K,Forward,1.12,See stroke drawing,Retained
+B3 raised,I wells,All,0,3.55,-1.44,0.78,0.72,Port,Forward inboard,Forward,0.85,"Well gates ±0.17 F, 0.85 rim",Retained
+B3 raised,Flag,All,0,4.32,-0.82,0.12,0.12,Aft,Visual,Forward,1.94,Vertical high flag,Retained
+B3 raised,K brake + cut,All,0,1.15,-0.49,1,0.32,Port,Starboard,Forward,1.152,"Guard cut, separate red stop, latch brake",Retained
+B3 raised,Cradle,All,0,1.16,-1.56,0.55,0.55,Down,Remote K,Inboard,2.45,Park over drum,Retained
+B3 raised,P passage,All,-2.33,6.4,0,0.1,1.12,Forward,Both,Starboard,1.05,"Slide to starboard, manual dog both sides",Retained
+B3 raised,M diesel,All,-2.33,4.14,0,2.24,1.04,Aft,Port,Both,1.01,"Guarded drive, strainer slide 0.2",Retained
+B3 raised,B bilge,All,-2.33,2.67,-1.98,0.85,0.7,Port,Starboard,Forward,1,"Strainer forward, 0.2",Retained
+B3 raised,V selector,All,-2.33,3.65,-2.04,0.77,0.53,Port,Starboard,Forward,1.04,Wheel R0.16,Retained
+B3 raised,Patch kit,All,-2.33,4.87,-2.12,1.03,0.44,Port,Starboard,Aft,1.0,Slide cover,Retained
+B3 raised,E foot,All,-2.33,3.45,1.57,1.02,0.78,Up,Forward,Aft,1.16,Clear landing forward,Revised
+B3 raised,AUX board,All,-2.33,5.65,2.05,1.32,0.201,Starboard,Port,Port,1.118,Closed face for load control. Check leaf swing with passage door and engine service.,Revised
+B3 raised,D shelf,All,-2.33,8.67,1.57,1.1,0.78,Starboard,Port,Aft,0.88,"Enclosed brake, 1 box",Revised
+B3 raised,X foot,All,-2.33,13.4,-1.48,0.96,0.88,Up,Starboard,Port,1.16,3.41 m climb into house. Keep escape cover clear.,Revised
+B3 raised,Latch P1,All,-2.33,7.05,-1.46,0.72,0.72,Port,Centre aisle,Top,0.54,"Lift lid inside bay, remove toward aisle",Retained
+B3 raised,Latch P2,All,-2.33,7.85,-1.46,0.72,0.72,Port,Centre aisle,Top,0.54,"Lift lid inside bay, remove toward aisle",Retained
+B3 raised,Latch P3,All,-2.33,8.65,-1.46,0.72,0.72,Port,Centre aisle,Top,0.54,"Lift lid inside bay, remove toward aisle",Retained
+B3 raised,Latch P4,All,-2.33,9.45,-1.46,0.72,0.72,Port,Centre aisle,Top,0.54,"Lift lid inside bay, remove toward aisle",Retained
+B3 raised,Latch P5,All,-2.33,10.25,-1.46,0.72,0.72,Port,Centre aisle,Top,0.54,"Lift lid inside bay, remove toward aisle",Retained
+B3 raised,Latch P6,All,-2.33,11.05,-1.46,0.72,0.72,Port,Centre aisle,Top,0.54,"Lift lid inside bay, remove toward aisle",Retained
+B3 raised,Latch S1,All,-2.33,6.91,1.46,0.72,0.72,Starboard,Centre aisle,Top,0.54,"Lift lid inside bay, remove toward aisle",Retained
+B3 raised,Latch S2,All,-2.33,7.68,1.46,0.72,0.72,Starboard,Centre aisle,Top,0.54,"Lift lid inside bay, remove toward aisle",Retained
+B3 raised,Latch S3,All,-2.33,9.75,1.46,0.72,0.72,Starboard,Centre aisle,Top,0.54,"Lift lid inside bay, remove toward aisle",Revised
+B3 raised,Latch S4,All,-2.33,10.55,1.46,0.72,0.72,Starboard,Centre aisle,Top,0.54,"Lift lid inside bay, remove toward aisle",Retained
+B3 raised,Latch S5,All,-2.33,11.35,1.46,0.72,0.72,Starboard,Centre aisle,Top,0.54,"Lift lid inside bay, remove toward aisle",Retained
+B3 raised,Latch S6,All,-2.33,12.15,1.46,0.72,0.72,Starboard,Centre aisle,Top,0.54,"Lift lid inside bay, remove toward aisle",Retained
+B3 raised,Cold coil,Reserved only,-2.33,14.51,-0.24,0.42,1.54,Forward,Aft,Aft,1.56,"High wall, drain outboard, no gameplay grant",Retained
+B3 raised,W stance,All,1.08,14.55,-0.825,0.56,0.56,Forward,At wheel,Aft,1.63,Test eyes 1.47 / 1.63 / 1.81 above raised sole,Revised
+B3 raised,N stance,All,1.08,14.55,0.36,0.56,0.56,Forward,At chart,Aft,1.63,Start of rescue walk,Revised
+B3 raised,O stance,All,0,1.15,0.18,0.56,0.56,Port,At brake,Forward,1.63,Assumed centered stance. Check real reach to K,Retained
+B3 raised,T web roller,All,0,0,-2.08,0.2,1.85,Transverse,Remote K,Isolated,0.96,Transverse. Axis height assumed. 0.205 m gap to drum guard,Retained
+B3 raised,T guide sweep,All,0,0,-2.08,0.16,1.75,Transverse,Remote K,Isolated,1.31,Stacks above T. Trial 0.55 m carriage on 1.20 m total stroke. Check wet web and hoses.,Retained
+B3 raised,Q purse drive,All,0,1.29,-3.18,0.52,0.26,Port,Remote K,Isolated,1.24,Guarded shared drive along port rail. Internal volume and line capacity unresolved,Retained
+B3 raised,Q ring keeper,All,0,0.31,-3.18,0.36,0.26,Port,Remote K,Isolated,1.18,Separate ring rail outboard of roller end. Check ring stack,Retained
+B3 raised,R marker,All,0,0.16,1.71,0.1,0.14,Forward,Visual,Forward,2.25,"Fixed reflector above R, clear of gate. Check throw.",Retained
+B3 raised,Open canopy,All,0,7.32,-2,5.44,1.76,Up,None,Port,2.38,Underside. No extension. Outboard supports only.,Retained
+B3 raised,M removal plate,All,0,4.14,0,2.54,1.34,Up,Yard,Above,0,Flush. Empty dockside. Move boom away and isolate. Lift height unresolved.,Retained
+B3 raised,V air trunk,All,0,5.83,-3.22,0.42,0.26,Port,None,Inboard,1.48,Side intake box. Outside canopy. Duct below deck to engine. Check spray.,Retained
+B3 raised,V hot outlet,All,0,2.94,-3.26,0.34,0.2,Port,None,Inboard,-0.46,"Below scoop zone, check immersion, heat and snagging. No final outlet choice.",Revised
+B3 raised,H drain,All,-2.33,9.45,-2.04,5.9,0.1,Aft,None,Top,0,Flush liner channel to separate trapped sump. No bilge cue.,Retained
+B3 raised,Scoop path 1,Haul only,0,3.11,-3.88,1.38,1.38,Down,Remote K,Isolated,,Moving circle bounds including 0.40 sway. Height varies. Point 4 aligns over wells.,Retained
+B3 raised,Scoop path 2,Haul only,0,3.12,-1.95,1.38,1.38,Down,Remote K,Isolated,,Moving circle bounds including 0.40 sway. Height varies. Point 4 aligns over wells.,Retained
+B3 raised,Scoop path 3,Haul only,0,3.09,-0.57,1.38,1.38,Down,Remote K,Isolated,,Moving circle bounds including 0.40 sway. Height varies. Point 4 aligns over wells.,Retained
+B3 raised,Scoop path 4,Haul only,0,3.55,-1.44,1.38,1.38,Down,Remote K,Isolated,,Moving circle bounds including 0.40 sway. Height varies. Point 4 aligns over wells.,Retained
+B3 raised,Scoop return,Haul only,0,2.33,-1.44,1.38,1.38,Down,Remote K,Isolated,,Empty lifted return via here to Cradle. Validate U and overhead envelope.,Retained
+B3 raised,House shell,All,0,14.3,0,3.5,4.4,Forward,Aft,Yard,3.43,"Base of house F 12.55 to 16.05. Floor U 1.08. Brow projects 0.24 forward, top U 3.43.",New
+B3 raised,Mast axis,All,0,13.15,0,0.25,0.25,Forward,Aft,Yard,7.05,"Proposed masthead above deck, excluding aerials. Radar and stay clearance open.",New
+B3 raised,Rail guide,Rack,0,5.19,-3.18,0.5,0.44,Port,Remote at rack,Inboard,1.15,"Removable over-rail roller, check 0.17 end clearance from bracket. Projecting end stows at pier.",New
+B3 raised,Hauler,Rack,0,5.19,-2.72,0.46,0.4,Port,Remote at rack,Inboard,1.08,Reversible drive only with net isolated. Local brake at inboard rack face.,New
+B3 raised,Landing trough,Rack,0,3.79,-2.17,0.64,2.24,Port,Inboard,Inboard,1.01,Clip above isolated wells. Supported end at S -1.05. Return leader to rack. Check loaded span and cradle reach.,New

@@ -1,0 +1,52 @@
+Contact, aperture, web length, stock contention and release checks passed.
+#01 Inside exit -1.00 reaction  4.02
+#02    Gap exit  5.17 reaction -1.00
+#03 Inside exit -1.00 reaction  4.30
+#04  Under exit  5.68 reaction -1.00
+#05    Gap exit  4.56 reaction -1.00
+#06 Inside exit -1.00 reaction  5.64
+#07    Gap exit  4.85 reaction -1.00
+#08 Inside exit -1.00 reaction  3.50
+#09 Inside exit -1.00 reaction  6.08
+#10    Gap exit  3.80 reaction -1.00
+#11 Inside exit -1.00 reaction  4.32
+#12  Under exit  7.22 reaction -1.00
+#13 Inside exit -1.00 reaction  2.36
+#14 Inside exit -1.00 reaction  5.44
+#15  Under exit  5.32 reaction -1.00
+#16 Inside exit -1.00 reaction  3.38
+set gap 4 under 3 inside 9 claimed 9
+#01 Inside exit -1.00 reaction  7.88
+#02 Inside exit -1.00 reaction  9.00
+#03 Inside exit -1.00 reaction  8.74
+#04  Under exit  9.73 reaction -1.00
+#05  Under exit  9.91 reaction  8.40
+#06 Inside exit -1.00 reaction  9.88
+#07  Under exit  8.81 reaction -1.00
+#08 Inside exit -1.00 reaction  8.00
+#09 Inside exit -1.00 reaction 10.14
+#10  Under exit  8.24 reaction -1.00
+#11 Inside exit -1.00 reaction  8.54
+#12 Inside exit -1.00 reaction 10.56
+#13 Inside exit -1.00 reaction  7.02
+#14 Inside exit -1.00 reaction  8.96
+#15 Inside exit -1.00 reaction  8.88
+#16 Inside exit -1.00 reaction  7.70
+lead gap 0 under 4 inside 12 claimed 12
+#01 Inside exit -1.00 reaction  4.02
+#02    Gap exit  5.17 reaction -1.00
+#03 Inside exit -1.00 reaction  4.30
+#04  Under exit  5.68 reaction -1.00
+#05    Gap exit  4.56 reaction -1.00
+#06 Inside exit -1.00 reaction  5.64
+#07    Gap exit  4.85 reaction -1.00
+#08 Inside exit -1.00 reaction  3.50
+#09 Inside exit -1.00 reaction  6.08
+#10    Gap exit  3.80 reaction -1.00
+#11 Inside exit -1.00 reaction  4.32
+#12  Under exit  7.22 reaction -1.00
+#13 Inside exit -1.00 reaction  2.36
+#14 Inside exit -1.00 reaction  5.44
+#15  Under exit  5.32 reaction -1.00
+#16 Inside exit -1.00 reaction  3.38
+later-draw gap 4 under 3 inside 9 claimed 9
