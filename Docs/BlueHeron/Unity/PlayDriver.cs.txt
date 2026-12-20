@@ -1,0 +1,188 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using UnityEngine;
+using UnityEditor;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using Minnow.Heron;
+
+public static class HeronDrive
+{
+    struct S{public string k,s;public float a,b;}
+    static List<S> steps; static int at,phase,ticks0,frames; static string log=""; static double t0;
+    static HashSet<int> bad=new HashSet<int>(); static int prog,wait0,waitN,after; static float px,pz;
+    static void Press(Key k,int waitTicks,int then){Keys(k);phase=20;frames=0;waitN=waitTicks;after=then;}
+    static HeronStation st; static HeronWatch w; static int me;
+    static T F<T>(string n){return (T)typeof(HeronStation).GetField(n,BindingFlags.Instance|BindingFlags.NonPublic).GetValue(st);}
+    static void Set(string n,object v){typeof(HeronStation).GetField(n,BindingFlags.Instance|BindingFlags.NonPublic).SetValue(st,v);}
+    static void Keys(params Key[] k){InputSystem.QueueStateEvent(Keyboard.current,new KeyboardState(k));}
+    static void Say(string m){log+=m+"\n";SessionState.SetString("heron.log",log);Debug.Log("HERON "+m);}
+    static void A(string k,float a=0,float b=0,string s=""){steps.Add(new S{k=k,a=a,b=b,s=s});}
+    static void Walk(float x,float z){A("walk",x,z);}
+    static void Act(string job,bool alt=false){A("act",alt?1:0,0,job);}
+    static void Wait(int n){A("wait",n);}
+    static void Shot(string n,float yaw=0,float pitch=0,bool outside=false){A("shot",yaw,pitch,(outside?"O":"I")+n);}
+    static void Expect(string n){A("expect",0,0,n);}
+    static void Hold(string keys,int n){A("hold",n,0,keys);}
+    static void Below(){Walk(.1f,4);Walk(1.57f,3.55f);Act("Ladder");Wait(50);Walk(1.32f,5.72f);Walk(0,5.72f);Walk(0,8.65f);}
+    static void Stack(){Walk(-.48f,7.85f);Act("Gate",true);Wait(36);Act("Stow");Act("Release",true);Wait(35);Walk(0,8.65f);}
+    static void Build(string scn)
+    {
+        steps=new List<S>();
+        if(scn=="trip"){
+            Shot("trip-start");Act("Helm");Hold("W",150);Hold("WD",150);Expect("underway");Shot("trip-helm-underway");Shot("trip-exterior-underway",0,0,true);
+            Act("Helm");Wait(400);Expect("slow");
+            Walk(0,13.6f);Walk(0,2.24f);Shot("trip-stern",180,-10);Act("Net");Expect("earlyhaul");Wait(205);Act("Net");Wait(305);Expect("raw4");
+            Walk(0,5.17f);Walk(-1.1f,5.17f);for(int i=0;i<4;i++)Act("Sort");
+            Walk(-1.1f,6.67f);for(int i=0;i<4;i++)Act("Cut");Shot("trip-benches",-90,-15);
+            for(int i=0;i<3;i++){
+                Walk(-1.1f,8.17f);Act("Pack");Walk(.51f,8.67f);
+                if(i<2){Act("Load");Wait(100);}
+                else{A("press",0,0,"E");Expect("overflow");Shot("trip-chute-full",90,-20);Walk(-1.1f,8.17f);Act("Return");Walk(0,8.67f);}
+            }
+            Below();Shot("trip-hold-aisle",0,0);Act("Take");Stack();Act("Take");Stack();Expect("stowed");Shot("trip-hold-P3",-90,0);
+            Walk(0,5.72f);Shot("trip-engine-passage",90,0);Walk(0,8.65f);
+            Walk(0,13.4f);Walk(-.7f,13.4f);Act("Escape");Wait(51);Expect("upper");
+            Walk(0,13.6f);Walk(-.72f,14.22f);Act("Helm");Shot("trip-end-helm");
+        }
+        if(scn=="spill"){
+            Shot("spill-start",-90,0);A("until",430);Shot("spill-P3-before",-90,0);A("until",520);Shot("spill-P3-open",-90,0);A("until",600);Shot("spill-aisle",-90,-20);
+            A("until",700);Expect("spill6");Shot("spill-after",-90,-25);Shot("spill-exterior",0,0,true);
+        }
+        if(scn=="recover"){
+            A("until",430);Hold("Q",270);Expect("spill6");Say("hits while braced="+w.Hit);A("recover");Expect("restacked");Shot("recover-P3-restacked",-90,0);
+            Act("Release",true);Wait(40);Expect("p3shut");
+            Walk(0,8.65f);Walk(0,5.72f);Walk(1.32f,5.72f);Walk(1.57f,3.55f);Act("Ladder");Wait(50);Walk(.5f,4.6f);Walk(.5f,8.65f);Act("Lock");
+            Below();Act("Repair");Expect("repaired");Shot("recover-crank",90,0);
+            Walk(0,5.72f);Walk(1.32f,5.72f);Walk(1.57f,3.55f);Act("Ladder");Wait(50);Walk(.5f,4.6f);Walk(.5f,8.65f);Act("Unlock");Expect("feedok");
+        }
+        if(scn=="repair"){
+            Act("Ladder");Wait(50);Walk(.5f,4.6f);Walk(.5f,8.65f);Act("Lock");
+            Below();Act("Repair");Expect("repaired");Shot("recover-crank",90,0);
+            Walk(0,5.75f);Walk(1.35f,5.75f);Walk(1.35f,4.18f);Act("Ladder");Wait(50);Walk(.5f,4.6f);Walk(.5f,8.65f);Act("Unlock");Expect("feedok");
+        }
+        if(scn=="secure"){Walk(-.37f,8.65f);Act("Release",true);Shot("secure-P3",-90,0);A("until",800);Expect("nospill");Shot("secure-after",-90,-20);}
+        if(scn=="even"||scn=="port"){Shot(scn+"-start");A("until",350);Shot(scn+"-exterior-350",0,0,true);A("until",700);Expect("kept48");Shot(scn+"-hold-700",-90,0);Shot(scn+"-exterior-700",0,0,true);}
+        if(scn=="jam"){
+            Shot("jam-start");Act("Lock");A("press",0,0,"E");Expect("stilllocked");Below();Shot("jam-chute-below",90,0);Act("Brake");
+            Hold("E",80);Wait(75);Expect("windpartial");Hold("E",110);Wait(20);Act("Take");Stack();
+            Act("Inspect");Act("Inspect");Act("Reset");Walk(0,5.75f);Walk(1.35f,5.75f);Act("Power");Expect("poweroff");Shot("jam-diesel",90,0);Act("Power");
+            Walk(1.35f,4.18f);Act("Ladder");Wait(50);Walk(.5f,4.6f);Walk(.5f,8.65f);Act("Unlock");Expect("jamclear");Shot("jam-end",90,-20);
+        }
+    }
+    static string Check(string n)
+    {
+        var h=w.Crew[me];
+        switch(n){
+            case "underway":return (w.Knots>1)+" knots="+w.Knots.ToString("0.00")+" throttle="+w.Throttle.ToString("0.00")+" rudder="+w.Rudder.ToString("0.00");
+            case "slow":return (Math.Abs(w.Knots)<3)+" knots="+w.Knots.ToString("0.00");
+            case "earlyhaul":return (w.Context(me)==Job.Net&&w.Raw==0)+" raw="+w.Raw+" netTime="+w.NetTime;
+            case "raw4":return (w.Raw==4)+" raw="+w.Raw;
+            case "overflow":return (h.Box&&w.Waiting==2)+" box="+h.Box+" waiting="+w.Waiting;
+            case "stowed":return (w.Count[1]==2&&w.Shut[1]&&w.Waiting==0&&w.Cut==2)+" count1="+w.Count[1]+" shut1="+w.Shut[1]+" waiting="+w.Waiting+" cut="+w.Cut;
+            case "upper":return (!h.Lower)+" pos="+h.Pos;
+            case "spill6":return (w.LostToDeck==6&&w.Damage&&w.Boxes==48)+" lost="+w.LostToDeck+" damage="+w.Damage+" boxes="+w.Boxes;
+            case "nospill":return (w.LostToDeck==0&&!w.Damage)+" lost="+w.LostToDeck+" damage="+w.Damage;
+            case "kept48":return (w.LostToDeck==0&&!w.Damage&&w.Boxes==48)+" lost="+w.LostToDeck+" boxes="+w.Boxes+" catchKg="+w.CatchKg+" heel="+w.Roll.ToString("0.000");
+            case "restacked":{int loose=0;foreach(var q in w.Loose)if(q.On)loose++;return (loose==0&&!h.Box&&w.Boxes==48)+" loose="+loose+" boxes="+w.Boxes+" count2="+w.Count[2]+" hits="+w.Hit;}
+            case "p3shut":return (w.Shut[2])+" shut2="+w.Shut[2];
+            case "repaired":return (!w.Damage)+" damage="+w.Damage;
+            case "feedok":return (w.CanFeed)+" canFeed="+w.CanFeed+" locked="+w.Locked;
+            case "stilllocked":return (w.Locked)+" locked="+w.Locked;
+            case "windpartial":return (w.Wind>0&&w.Wind<1)+" wind="+w.Wind.ToString("0.00");
+            case "poweroff":return (!w.Power)+" power="+w.Power;
+            case "jamclear":return (w.CanFeed&&w.Count[1]==1)+" canFeed="+w.CanFeed+" count1="+w.Count[1];
+        }
+        return "False unknown "+n;
+    }
+    public static string Run()
+    {
+        EditorApplication.update-=Tick;
+        st=HeronStation.Active; if(!st||st.Host==null)return "no host";
+        w=st.Host;me=F<int>("me");log="";at=0;phase=0;frames=0;
+        var scn=SessionState.GetString("heron.scn","trip");Build(scn);
+        SessionState.SetString("heron.done","");
+        Say("scenario "+scn+" me="+me+" start pos="+w.Crew[me].Pos+" tick="+w.Tick+" crew="+w.Crew.Length);
+        t0=EditorApplication.timeSinceStartup;EditorApplication.update+=Tick;
+        return "armed "+steps.Count+" steps";
+    }
+    static void Done(string m){Keys();EditorApplication.update-=Tick;Say(m);SessionState.SetString("heron.done",m);}
+    static void Next(){at++;phase=0;frames=0;}
+    static void Tick()
+    {
+        try{
+            if(!Application.isPlaying||!st||st.Host!=w){Done("ABORT session ended at step "+at);return;}
+            if(at>=steps.Count){Done("FINISHED all "+steps.Count+" steps tick="+w.Tick);return;}
+            var s=steps[at];var h=w.Crew[me];frames++;
+            switch(s.k){
+                case "walk":{
+                    Set("yaw",0f);
+                    if(phase==0){phase=1;ticks0=w.Tick;}
+                    float dx=s.a-h.Pos.X,dz=s.b-h.Pos.Z;const float tol=.07f;
+                    if(Math.Abs(dx)<tol&&Math.Abs(dz)<tol){Keys();Next();break;}
+                    if(w.Tick-ticks0>1500){Done("FAIL walk to "+s.a+","+s.b+" stuck at "+h.Pos+" step "+at);return;}
+                    var k=new List<Key>();
+                    if(dz>tol)k.Add(Key.W);else if(dz<-tol)k.Add(Key.S);
+                    if(dx>tol)k.Add(Key.D);else if(dx<-tol)k.Add(Key.A);
+                    Keys(k.ToArray());break;}
+                case "act":{
+                    bool alt=s.a>0;var job=(Job)Enum.Parse(typeof(Job),s.s);
+                    if(phase==0){
+                        if(h.Climb>0||h.Stun>0){if(frames>600){Done("FAIL act "+s.s+" still climbing/stunned");return;}break;}
+                        var c=w.Context(me,alt);
+                        if(c!=job){Done("FAIL step "+at+" expected "+job+" at "+h.Pos+" got "+c);return;}
+                        ticks0=w.Revision;phase=1;frames=0;Keys(alt?Key.R:Key.E);break;}
+                    if(phase==1){if(frames>=3){Keys();phase=2;frames=0;}break;}
+                    if(frames>=6){Say("ok "+s.s+(alt?" (R)":" (E)")+" at "+h.Pos.X.ToString("0.00")+","+h.Pos.Z.ToString("0.00")+" tick "+w.Tick);Next();}
+                    break;}
+                case "press":{
+                    if(phase==0){phase=1;frames=0;Keys(s.s=="R"?Key.R:Key.E);break;}
+                    if(phase==1){if(frames>=3){Keys();phase=2;frames=0;}break;}
+                    if(frames>=6)Next();break;}
+                case "hold":{
+                    if(phase==0){phase=1;ticks0=w.Tick;}
+                    if(w.Tick-ticks0>=(int)s.a){Keys();Next();break;}
+                    var k=new List<Key>();foreach(char c in s.s)k.Add(c=='W'?Key.W:c=='S'?Key.S:c=='A'?Key.A:c=='D'?Key.D:c=='Q'?Key.Q:Key.E);
+                    Keys(k.ToArray());break;}
+                case "recover":{
+                    Set("yaw",0f);
+                    if(phase==0){phase=1;ticks0=w.Tick;bad.Clear();prog=w.Tick;px=h.Pos.X;pz=h.Pos.Z;}
+                    if(w.Tick-ticks0>12000){Done("FAIL recover timed out at "+h.Pos+" box="+h.Box);return;}
+                    if(phase>=20){ // key press then timed wait, then continue at 'after'
+                        if(phase==20){if(frames>=3){Keys();phase=21;wait0=w.Tick;}break;}
+                        if(w.Tick-wait0>=waitN){phase=after;prog=w.Tick;px=h.Pos.X;pz=h.Pos.Z;}break;}
+                    if(h.Stun>0||h.Climb>0){Keys();break;}
+                    float tx,tz;
+                    if(!h.Box){
+                        int n=-1;float best=1e9f;for(int j=0;j<w.Loose.Length;j++)if(w.Loose[j].On){float d=Math.Abs(w.Loose[j].Z-h.Pos.Z);if(d<best){best=d;n=j;}}
+                        if(n<0){Keys();Next();break;}
+                        if(w.Context(me)==Job.Pickup){Say("pickup at "+h.Pos.X.ToString("0.00")+","+h.Pos.Z.ToString("0.00")+" tick "+w.Tick);Press(Key.E,5,1);bad.Clear();break;}
+                        tx=0;tz=w.Loose[n].Z;
+                    }else{
+                        int bay=-1;float best=1e9f;for(int j=0;j<12;j++)if(w.Count[j]<8&&!bad.Contains(j)){float d=Math.Abs(HeronDeck.BayZ[j]-h.Pos.Z);if(d<best){best=d;bay=j;}}
+                        if(bay<0){Done("FAIL recover no reachable rack from "+h.Pos);return;}
+                        tx=bay<6?-.37f:.37f;tz=HeronDeck.BayZ[bay];
+                        if(w.Bay(h.Pos)==bay&&Math.Abs(h.Pos.Z-tz)<.15f){
+                            if(phase==1&&w.Shut[bay]){Say("open rack "+bay);Press(Key.R,40,2);break;}
+                            if(phase<=2){Say("stow rack "+bay+" at "+h.Pos.X.ToString("0.00")+","+h.Pos.Z.ToString("0.00")+" tick "+w.Tick);Press(Key.E,5,bay==2?1:3);break;}
+                        }
+                        if(w.Tick-prog>120){if(Math.Abs(h.Pos.X-px)+Math.Abs(h.Pos.Z-pz)<.05f){Say("rack "+bay+" blocked from "+h.Pos.X.ToString("0.00")+","+h.Pos.Z.ToString("0.00"));bad.Add(bay);}prog=w.Tick;px=h.Pos.X;pz=h.Pos.Z;}
+                    }
+                    if(phase==3){Say("latch rack");Press(Key.R,40,1);break;}
+                    Key kk;float ddz=tz-h.Pos.Z;
+                    if(Math.Abs(ddz)>.08f){ if(Math.Abs(h.Pos.X)>.12f)kk=h.Pos.X>0?Key.A:Key.D; else kk=ddz>0?Key.W:Key.S; }
+                    else{ float ddx=tx-h.Pos.X; if(Math.Abs(ddx)<.05f){Keys();break;} kk=ddx>0?Key.D:Key.A; }
+                    Keys(kk);break;}
+                case "wait":{if(phase==0){phase=1;ticks0=w.Tick;}if(w.Tick-ticks0>=(int)s.a)Next();break;}
+                case "until":{if(w.Tick>=(int)s.a)Next();break;}
+                case "expect":{var r=Check(s.s);Say((r.StartsWith("True")?"PASS ":"FAIL ")+s.s+" "+r.Substring(r.IndexOf(' ')+1));Next();break;}
+                case "shot":{
+                    if(phase==0){Set("yaw",s.a);Set("pitch",s.b);Set("outside",s.s[0]=='O');Set("help",false);phase=1;frames=0;break;}
+                    if(phase==1&&frames>=8){ScreenCapture.CaptureScreenshot("Temp/heron-"+s.s.Substring(1)+".png");phase=2;frames=0;break;}
+                    if(phase==2&&frames>=8){Set("yaw",0f);Set("pitch",0f);Set("outside",false);Next();}
+                    break;}
+            }
+        }catch(Exception e){Done("ERROR step "+at+" "+e.Message);}
+    }
+}
