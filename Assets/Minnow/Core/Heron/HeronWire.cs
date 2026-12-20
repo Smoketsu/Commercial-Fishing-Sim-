@@ -12,7 +12,7 @@ namespace Minnow.Heron
         {
             using var m=new MemoryStream(1100);
             using var p=new BinaryWriter(m);
-            p.Write((byte)seat);p.Write((byte)w.Scenario);p.Write(w.Tick);p.Write(w.Revision);
+            p.Write((byte)seat);p.Write((byte)w.Scenario);p.Write(w.Tick);p.Write(w.Revision);p.Write(w.Mark);p.Write(w.DrillStart);
             p.Write(w.X);p.Write(w.Z);p.Write(w.Heading);p.Write(w.Throttle);p.Write(w.Rudder);
             p.Write(w.Speed);p.Write(w.Roll);p.Write(w.Pitch);p.Write(w.Heave);p.Write(w.NetTime);p.Write(w.Drop);p.Write(w.Wind);
             p.Write((sbyte)w.Pilot);p.Write((byte)w.Storm);p.Write((byte)w.NetPhase);p.Write((byte)w.Raw);
@@ -38,7 +38,7 @@ namespace Minnow.Heron
             seat=p.ReadByte();var mode=p.ReadByte();
             if(seat>=6||mode>4)throw new InvalidDataException();
             var w=new HeronWatch((Run)mode);
-            w.Tick=p.ReadInt32();w.Revision=p.ReadInt32();
+            w.Tick=p.ReadInt32();w.Revision=p.ReadInt32();w.Mark=p.ReadInt32();w.DrillStart=p.ReadInt32();
             w.X=p.ReadSingle();w.Z=p.ReadSingle();w.Heading=p.ReadSingle();w.Throttle=p.ReadSingle();w.Rudder=p.ReadSingle();
             w.Speed=p.ReadSingle();w.Roll=p.ReadSingle();w.Pitch=p.ReadSingle();w.Heave=p.ReadSingle();
             w.NetTime=p.ReadSingle();w.Drop=p.ReadSingle();w.Wind=p.ReadSingle();
@@ -67,6 +67,7 @@ namespace Minnow.Heron
             var h=w.Crew[i];var job=w.Context(i);int b=w.Bay(h.Pos);
             if(h.Stun>0)return "Hit by a crate  /  recovering";
             if(h.Climb>0)return "On the ladder";
+            if(h.Box&&h.Lower&&b<0&&w.Nearest(h.Pos)>=0)return "Q + walk  Push crates aside";
             if(h.Lower&&b>=0&&job!=Job.Pickup)
             {
                 string prefix=HeronDeck.Name(b)+"  "+w.Count[b]+"/8     ";
@@ -92,10 +93,10 @@ namespace Minnow.Heron
                 case Job.Brake:return "E  Set brake";
                 case Job.Reset:return "E  Reset brake and drive";
                 case Job.Take:return w.Drop>0?"Indexing...":"E  Take from chute";
-                case Job.Pickup:return "E  Recover loose crate";
+                case Job.Pickup:return "E  Recover loose crate    Q + walk  Push aside";
                 case Job.Repair:return w.Locked?"E  Repair handwheel":"Lock feed on deck before repair";
                 case Job.Power:return w.Power?"E  Isolate auxiliary power":"E  Restore power";
-                case Job.Chart:return "Fishing grounds  /  practice set available below 3 kn";
+                case Job.Chart:return w.Made==0?"E  Plot fishing course 012°":"E  Plot return course 192°";
                 case Job.Ladder:case Job.Escape:return h.Lower?"E  Go up":"E  Go below";
                 default:return h.Box?(h.Lower?"Face a rack   /   R opens or latches":"Carry to starboard chute"):
                     w.Fault==1&&!w.Locked?"Jam  /  lock feed on deck":h.Lower?"Forward escape ladder   /   aft engine room":"Stern winch   /   port processing   /   starboard chute";
@@ -104,7 +105,7 @@ namespace Minnow.Heron
         public static string Status(HeronWatch w)
         {
             string chute=w.Damage?"CRANK HIT":w.Fault==1?"JAM":w.Locked?"LOCKED":!w.Power?"POWER OFF":w.Waiting==2?"FULL":w.Drop>0?"MOVING":"READY";
-            return $"Catch {w.CatchKg} kg    Sort {w.Raw}    Cut {w.Sorted}    Ice {w.Cut}    Chute {w.Waiting}/2  {chute}";
+            return $"Catch {w.CatchKg} kg    Sort {w.Raw}    Cut {w.Sorted}    Ice {w.Cut}    Chute {w.Waiting}/2  {chute}"+(w.Mark==0?"":"    Course "+w.Mark.ToString("000")+"°");
         }
     }
 }

@@ -1,4 +1,5 @@
 # Blue Heron B3 | Unity test handoff
+> For B3.1 use [the six-player retest](BlueHeron-B31.md). Regenerate the scene and rebuild all six players before testing.
 
 Branch `feature/1.4-blue-heron` builds a separate 18.5 m practice vessel. It has its own host, movement bounds, cargo inventory and test scene. No company save, purchases, quota, progression, or Sea Trial build list changes.
 

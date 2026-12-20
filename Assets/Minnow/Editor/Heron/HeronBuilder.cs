@@ -62,7 +62,7 @@ namespace Minnow.Editor
             station.Net=manager.AddComponent<NetworkManager>();
             station.Net.NetworkConfig=new NetworkConfig{
                 NetworkTransport=station.Transport,PlayerPrefab=prefab,TickRate=50,
-                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=140
+                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=141
             };
             EditorUtility.SetDirty(station.Net);
             if(!EditorSceneManager.SaveScene(scene,ScenePath))throw new InvalidOperationException("Cannot save B3");

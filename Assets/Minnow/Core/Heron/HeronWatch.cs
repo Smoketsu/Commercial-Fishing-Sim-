@@ -29,10 +29,12 @@ namespace Minnow.Heron
         public readonly float[] Gate=new float[12];
         public readonly FreeBox[] Loose=new FreeBox[96];
         public Run Scenario;
+        public int Mark,DrillStart;
         public int Tick,Revision,Pilot=-1,Storm,NetPhase,Raw,Sorted,Cut,Waiting,Fault,Made,Hit,LostToDeck;
         public bool Locked,Brake,Panel,Power=true,Damage,Serviced;
         public float X,Z,Heading,Speed,Throttle,Rudder,Roll,Pitch,Heave,Drop,NetTime,Wind;
         public const float Dt=.02f;
+        public const int TimeoutTicks=175;
         public float Time=>Tick*Dt;
         public int Boxes
         {
@@ -64,6 +66,7 @@ namespace Minnow.Heron
                 else if(Scenario==Run.Jam){h.Pos=new V(.49f,0,8.65f);h.Yaw=90;}
                 else {h.Pos=new V(.1f,HeronDeck.Floor,10.52f);h.Yaw=-142;h.Pitch=19;}
             }
+            for(int k=1;k<=12&&!Passable(h,h.Pos);k++)h.Pos=Spawn(i+k);
             Revision++;
         }
         public void Leave(int i)
@@ -149,7 +152,10 @@ namespace Minnow.Heron
                     else if(Pilot<0){Pilot=i;h.Pos=new V(-.82f,1.08f,14.49f);}
                     else return false;
                     break;
-                case Job.Chart:break;
+                case Job.Chart:
+                    // Plot the fishing run, then a reciprocal heading to leave the set.
+                    Mark=Made==0?12:192;
+                    break;
                 case Job.Ladder:case Job.Escape:
                     bool fore=expected==Job.Escape;
                     V dest=h.Lower?(fore?new V(-1.22f,1.08f,13.31f):new V(1.57f,0,3.47f)):
@@ -212,9 +218,34 @@ namespace Minnow.Heron
                 if(q.On&&q.Y<.4f&&Range(p,q.X,q.Z)<.25f&&Range(p,q.X,q.Z)<Range(h.Pos,q.X,q.Z))return false;
             return true;
         }
+        // Bracing and walking against a grounded tote kicks it sideways.
+        // Normal movement still stops against it. Step/Slide solves crate contacts.
+        void Shove(Hand h,V delta)
+        {
+            if(!h.Lower||!h.Brace||delta.LengthSquared()<.000001f)return;
+            V dir=V.Normalize(delta);
+            for(int i=0;i<Loose.Length;i++){
+                ref var b=ref Loose[i];
+                if(!b.On||b.Y>.21f)continue;
+                float x=b.X-h.Pos.X,z=b.Z-h.Pos.Z;
+                if(x*x+z*z>.39f||x*dir.X+z*dir.Z<.045f)continue;
+                // Move objects off the path. At a bulkhead, slide along the wall instead.
+                float side=x*dir.Z-z*dir.X>=0?1:-1;
+                float sx=dir.X*.61f+side*dir.Z,sz=dir.Z*.61f-side*dir.X;
+                if(b.X*sx>0&&MathF.Abs(b.X)>.68f){sx=0;sz=dir.Z>=0?1:-1;}
+                if(b.Z<6.86f&&sz<0||b.Z>13.60f&&sz>0){sz=0;sx=b.X>0?-1:1;}
+                bool pinned=false;
+                foreach(var other in Crew)if(other!=h&&other.Active&&other.Lower&&
+                    Range(other.Pos,b.X+sx*.2f,b.Z+sz*.2f)<.28f)pinned=true;
+                if(pinned)continue;
+                b.VX+=Math.Clamp(sx-b.VX,-.19f,.19f);
+                b.VZ+=Math.Clamp(sz-b.VZ,-.19f,.19f);
+            }
+        }
         void Walk(Hand h)
         {
             var delta=Motor.Wish(h.Input)*(Dt*(h.Brace?1.28f:h.Box?1.91f:h.Duck?1.46f:h.Input.Has(Buttons.Sprint)?4.46f:2.88f));
+            Shove(h,delta);
             for(int n=0;n<2;n++){
                 V v=h.Pos;if(n==0)v.X+=delta.X;else v.Z+=delta.Z;
                 v.Y=Height(v.X,v.Z,h.Lower);

@@ -47,7 +47,15 @@ namespace Minnow.Heron
                 return MathF.Abs(x)<.25f||x>1.13f&&x<1.62f;
             return true;
         }
-        public static V Spawn(int i)=>new V(i%2==0?-.45f:.45f,0,6.45f+1.37f*(i/2));
+        // Leave the companionway, centerline, wheel and actual ladder landings free.
+        static readonly V[] Muster={
+            new V(-.72f,1.08f,14.22f),new V(1.16f,1.08f,13.3f),
+            new V(2.35f,0,4.56f),new V(.96f,0,2.14f),
+            new V(-1.24f,0,5.35f),new V(-1.24f,0,8.38f),
+            new V(2.55f,0,2.04f),new V(2.57f,0,6.1f),new V(2.57f,0,7.65f),
+            new V(2.57f,0,9.45f),new V(-1.26f,0,6.89f),new V(-1.31f,0,9.7f)
+        };
+        public static V Spawn(int i)=>Muster[i%Muster.Length];
         public static float Range(V p,float x,float z)=>(p.X-x)*(p.X-x)+(p.Z-z)*(p.Z-z);
     }
 }

@@ -36,8 +36,29 @@ namespace Minnow.Heron
             if(source.clip)source.Play();
             return source;
         }
+        HeronDrill driver;
+        readonly int[] lastInput=new int[6],actions=new int[6];
+        bool automated,reported,priorBackground;
+        void Start()
+        {
+            if(Application.isEditor)return;
+            var args=System.Environment.GetCommandLineArgs();
+            if(System.Array.IndexOf(args,"-b31Host")>=0)StartTrip(0);
+            else if(System.Array.IndexOf(args,"-b31Join")>=0)StartTrip(-1);
+        }
+        public void InputReceived(int seat,Command cmd)
+        {
+            if(Host!=null&&Host.Move(seat,cmd))lastInput[seat]=Host.Tick;
+        }
+        public void Interact(int seat,int sequence,Job job,bool alternate)
+        {
+            if(Host==null||!Host.Use(seat,sequence,job,alternate))return;
+            actions[seat]++;
+            if(Host.DrillStart>0)Debug.Log($"B31 tick {Host.Tick} {HeronDrill.Roles[seat]} {job}");
+        }
         void Awake()
         {
+            priorBackground=Application.runInBackground;Application.runInBackground=true;
             Active=this;priorStep=Time.fixedDeltaTime;Time.fixedDeltaTime=HeronWatch.Dt;
             Net.ConnectionApprovalCallback=Approve;
             preview.Join(0);preview.Step();
@@ -67,6 +88,10 @@ namespace Minnow.Heron
                 notice="Enter the host IPv4 address.";return;
             }
             Transport.SetConnectionData(mode<0?address:"127.0.0.1",7784,"0.0.0.0");
+            var args=System.Environment.GetCommandLineArgs();
+            automated=!Application.isEditor&&(System.Array.IndexOf(args,"-b31Host")>=0||System.Array.IndexOf(args,"-b31Join")>=0);
+            driver=new HeronDrill();reported=false;
+            System.Array.Clear(actions,0,6);
             connecting=true;notice="";move=click=lastChange=lastLost=0;
             if(mode>=0)Host=new HeronWatch((Run)mode);
             if(!(mode<0?Net.StartClient():Net.StartHost()))StopTrip("Could not start networking.");
@@ -74,7 +99,7 @@ namespace Minnow.Heron
         public void Register(HeronPeer peer)
         {
             for(int i=0;i<6;i++)if(!seats[i]){
-                seats[i]=peer;peer.Seat=i;Host.Join(i);
+                seats[i]=peer;peer.Seat=i;Host.Join(i);lastInput[i]=Host.Tick+500;
                 if(peer.IsOwner)Enter(Host,i);
                 return;
             }
@@ -90,7 +115,8 @@ namespace Minnow.Heron
         void Enter(HeronWatch w,int seat)
         {
             me=seat;yaw=w.Crew[seat].Yaw;pitch=w.Crew[seat].Pitch;
-            outside=false;Capture(true);
+            outside=false;Capture(!automated);
+            if(automated)Debug.Log("B31 ready "+HeronDrill.Roles[seat]);
         }
         public void Receive(byte[] packet)
         {
@@ -111,13 +137,18 @@ namespace Minnow.Heron
         }
         void OnDestroy()
         {
-            if(Active==this){Active=null;Capture(false);Time.fixedDeltaTime=priorStep;}
+            if(Active==this){Active=null;Application.runInBackground=priorBackground;Capture(false);Time.fixedDeltaTime=priorStep;}
             view?.Dispose();
         }
         void FixedUpdate()
         {
             var k=Keyboard.current;
-            if(Local&&Local.IsSpawned&&me>=0&&k!=null){
+            if(Local&&Local.IsSpawned&&me>=0&&(automated||k==null)){
+                var cmd=automated?driver.Sample(State,me,++move):new Command{Seq=++move,Yaw=yaw,Pitch=pitch};
+                yaw=cmd.Yaw;pitch=cmd.Pitch;
+                Local.MoveRpc(move,cmd.X,cmd.Z,yaw,pitch,(byte)cmd.Keys);
+                if(automated&&driver.Action!=Job.None)Local.UseRpc(++click,(byte)driver.Action,driver.Alternate);
+            }else if(Local&&Local.IsSpawned&&me>=0&&k!=null){
                 float Axis(bool plus,bool minus)=>(plus?1:0)-(minus?1:0);
                 Buttons buttons=0;
                 if(k.leftShiftKey.isPressed)buttons|=Buttons.Sprint;
@@ -127,7 +158,31 @@ namespace Minnow.Heron
                 Local.MoveRpc(++move,Axis(k.dKey.isPressed,k.aKey.isPressed),Axis(k.wKey.isPressed,k.sKey.isPressed),yaw,pitch,(byte)buttons);
             }
             if(!Net.IsServer||Host==null)return;
+            // Input packets double as heartbeats even for a stationary player. Leave
+            // immediately on expiry, so a stale peer cannot move a reused seat.
+            int live=0;
+            for(int i=0;i<6;i++){
+                var peer=seats[i];
+                if(!peer||!peer.IsSpawned)continue;
+                if(!peer.IsOwner&&Host.Tick-lastInput[i]>=HeronWatch.TimeoutTicks){
+                    ulong owner=peer.OwnerClientId;
+                    Remove(peer);Net.DisconnectClient(owner);
+                }else live++;
+            }
+            if(automated&&Host.DrillStart==0&&live==6){
+                Host.DrillStart=Host.Tick+150;Host.Storm=1;
+                Debug.Log("B31 all six seats connected, drill starts at "+Host.DrillStart);
+            }
             Host.Step();
+            if(automated&&!reported&&Host.DrillStart>0){
+                bool success=Host.Mark==192&&Host.CatchKg==100&&Host.Count[2]==2&&Host.Count[8]==2
+                    &&Host.Shut[2]&&Host.Shut[8]&&Host.Gate[2]==0&&Host.Gate[8]==0&&Host.Waiting==0
+                    &&System.Array.TrueForAll(actions,n=>n>0);
+                if(success||live<6||Host.Tick-Host.DrillStart>4000){
+                    reported=true;
+                    Debug.Log("B31 "+(success&&live==6?"PASS":"INCOMPLETE")+" tick "+Host.Tick+" actions "+string.Join("/",actions));
+                }
+            }
             if(Host.Tick%2!=0)return;
             for(int i=0;i<6;i++)if(seats[i]&&seats[i].IsSpawned&&!seats[i].IsOwner)
                 seats[i].StateRpc(HeronWire.Write(Host,i));
@@ -142,6 +197,11 @@ namespace Minnow.Heron
             if(k==null)return;
             if(k.escapeKey.wasPressedThisFrame){StopTrip("");return;}
             if(me<0||!Local||!Local.IsSpawned)return;
+            if(automated){
+                if(k.vKey.wasPressedThisFrame)outside=!outside;
+                if(k.hKey.wasPressedThisFrame)help=!help;
+                return;
+            }
             if(Mouse.current!=null){
                 var delta=Mouse.current.delta.ReadValue();
                 yaw=(yaw+delta.x*.12f)%360;
@@ -193,7 +253,7 @@ namespace Minnow.Heron
                     if(GUILayout.Button("Join crew",GUILayout.Width(125),GUILayout.Height(28)))StartTrip(-1);
                     GUILayout.EndHorizontal();
                     GUILayout.Space(16);
-                    GUILayout.Label("   WASD   Move or steer       E   Use       R   Rack gate       Q   Brace\n   V   Camera       H   Help       T   Host weather       Esc   Leave");
+                    GUILayout.Label("   WASD   Move or steer       E   Use       R   Rack gate       Q + move   Push\n   V   Camera       H   Help       T   Host weather       Esc   Leave");
                     GUILayout.Label("   "+notice);
                 }
                 GUILayout.EndArea();return;
@@ -203,9 +263,10 @@ namespace Minnow.Heron
             foreach(var member in w.Crew)if(member.Active)count++;
             foreach(var box in w.Loose)if(box.On)loose++;
             GUI.Box(new Rect(18,15,660,54),$"BLUE HERON   /   {modes[(int)w.Scenario]}     {count}/6 crew     {w.Knots:0.0} kn     {(w.Heading+360)%360:000}°     Throttle {w.Throttle:P0}     Heel {w.Roll:0.0}°     {loose} loose\n"+HeronUI.Status(w));
+            if(automated)GUI.Box(new Rect(width-304,15,288,45),"B3.1   /   "+HeronDrill.Roles[me]+(w.DrillStart==0?"   Waiting for crew":"   Auto"));
             if(help)GUI.Box(new Rect(18,74,360,63),h.Lower?
-                "R   Rack gate     E   Stack or recover     Q   Brace\nAft ladder by diesel   /   Forward escape\nV   Camera     H   Help     Esc   Leave":
-                "E   Stern winch → port benches → starboard chute\nShift   Sprint     Ctrl   Duck     Q   Brace\nV   Camera     T   Host weather     H   Help     Esc   Leave");
+                "R   Rack gate     E   Stack or recover     Q + move   Push\nAft ladder by diesel   /   Forward escape\nV   Camera     H   Help     Esc   Leave":
+                "E   Stern winch → port benches → starboard chute\nShift   Sprint     Ctrl   Duck     Q + move   Push\nV   Camera     T   Host weather     H   Help     Esc   Leave");
             GUI.Box(new Rect((width-580)/2,height-68,580,44),HeronUI.Prompt(w,me));
             if(h.Climb>0)GUI.DrawTexture(new Rect(0,0,width,height),Texture2D.blackTexture);
         }

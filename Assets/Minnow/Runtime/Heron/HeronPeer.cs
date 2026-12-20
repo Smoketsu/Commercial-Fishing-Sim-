@@ -18,13 +18,13 @@ namespace Minnow.Heron
         public void MoveRpc(int sequence,float x,float z,float yaw,float pitch,byte buttons,RpcParams rpc=default)
         {
             if(IsServer&&Seat>=0&&rpc.Receive.SenderClientId==OwnerClientId)
-                HeronStation.Active.Host?.Move(Seat,new Command{Seq=sequence,X=x,Z=z,Yaw=yaw,Pitch=pitch,Keys=(Buttons)buttons});
+                HeronStation.Active.InputReceived(Seat,new Command{Seq=sequence,X=x,Z=z,Yaw=yaw,Pitch=pitch,Keys=(Buttons)buttons});
         }
         [Rpc(SendTo.Server,RequireOwnership=true)]
         public void UseRpc(int sequence,byte job,bool alternate,RpcParams rpc=default)
         {
             if(IsServer&&Seat>=0&&rpc.Receive.SenderClientId==OwnerClientId)
-                HeronStation.Active.Host?.Use(Seat,sequence,(Job)job,alternate);
+                HeronStation.Active.Interact(Seat,sequence,(Job)job,alternate);
         }
         [Rpc(SendTo.Owner,Delivery=RpcDelivery.Unreliable)]
         public void StateRpc(byte[] packet,RpcParams rpc=default)
