@@ -15,14 +15,26 @@ This branch now includes runtime code under Assets/Minnow. Start with the port w
 | Hold left mouse | Pay out up to 110 m. The orange marker and floats follow the wet edge. Newly released weights sink toward a 5 m drop. |
 | Release left mouse or press right mouse | Stop motor demand. Passive clutch slip can still feed under load. Observe length, load and SLIP. |
 | Hold left Shift, then press and hold left mouse | Recover empty web. Change direction with a new press. At the limit the motor brakes. |
-| X near controls | Emergency stop available to nearby crew. Aim at the lever and press E to rearm under brake. Require fresh drive input. |
+| X near controls | Emergency stop available to nearby crew. Aim at the lever and press E to reset and take the winch under brake. Require fresh drive input. |
 | Left Shift + X while already stopped and aimed at lever | Cut away a deployed practice net. Confirm zero reaction. The detached web is discarded. Host F8 restores the trial. |
+
+## Two-player corrective pass
+
+Use the same new build on both Windows PCs. Record the build SHA, host and guest screens and any mismatch. Swap skipper and operator, then repeat at 100 ms round-trip latency with 2% loss in each direction. Start in calm water and repeat the turn in moderate swell. Leave catches and sales disabled.
+
+1. **Rescue while paying out.** Look from the occupied winch toward a crewmate stumbling at the stern opening. When the catch prompt appears, press and hold E once. The host must brake, release ownership and catch the valid target on that request. Release E to set them down on clear deck. Also try a downed crewmate, a target that slips out of reach, and ordinary E with nobody in danger. A missed catch should brake without grabbing a standing player. Use the life ring for swimmers. F6 teleports beyond catch range, so use an actual stumble at the rail for the catch test.
+2. **Leave the helm.** At 0.39 throttle step off the wheel. Repeat in reverse with the guest piloting and disconnect that guest. Check zero throttle and rudder, heading hold off, continued coasting and a neutral handoff. A deckhand disconnect must leave the skipper in control. The old solo test that left power on while walking aft no longer applies.
+3. **Set and recover.** With the hull at rest, pay out to 110 m. Expect “Slack piling up” and no pickup cue. Haul back to zero, then pay out while making a port turn. Ease down on the last approach. Compare with a fast pass and an approach stopped short. Check that both players see the same cue and the operator stays identified. The marker must first clear 5 m from the roller. The host compares total horizontal float spans with deployed length. Below 30% spread with at least 6 m out it warns of piling and suppresses pickup. These are trial settings. Log false warnings in swell.
+4. **Read the controls.** Check 1280×720, 1920×1080 and the original 1954 px wide Game view at normal and enlarged UI scale. Verify payout and recovery on the upper panel, brake, stop and leave at the reticle, and the rescue prompt taking priority. Have the second player hit X. E to reset also takes control with the brake engaged. Require a fresh press to drive.
+5. **Surge under emergency stop.** With line remaining on the drum, create load above 3.6 kN while stopped. Verify STOPPED and SLIP together, no operator and no powered motion even with LMB held. Passive payout is possible. At 2.3 kN expect no slip. Interrupt guest updates for over 450 ms and check LINK LOST alongside the last drive state. Resume, disconnect the operator under power, reconnect and confirm brake and current length.
+
+Portable coverage includes the three new crew, helm and marker cases and a stopped-clutch surge. Run **NetStatusKeepsMotorAndClutchVisible** in Unity as well. The host sends the slack flag using a spare byte in the protocol 21 gear image. Verify 1,000 bytes and length offset 988 on the target build. Do not mix builds.
 
 ## Acceptance evidence requested
 
 Append a new section to [the integration reply](Integration-Reply-1.1-commercial-nets.md) with the tested SHA, Unity version, build and test counts, console issues, and any skipped exercises. Return actual Unity captures on this branch. Keep the earlier trial film labelled as a reference.
 
-- Record a first-person guest operating the lever and a simultaneous host view from the helm or C camera. Include payout, a turn back toward the marker, braking, a surge and recovery. Check the marker alongside cue after one second within 3.5 m on the port side below 1.2 m/s relative speed, with at least 70% deployed. The cue is diagnostic. No latch or purse closure yet.
+- Record a first-person guest operating the lever and a simultaneous host view from the helm or C camera. Include payout, a turn back toward the marker, braking, a surge and recovery. After the departure and spread checks above, check the marker alongside cue after one second within 3.5 m on the port side below 1.2 m/s relative speed, with at least 70% deployed. The cue is diagnostic. No latch or purse closure yet.
 - Capture the rail, stern roller, line into the water and weighted edge in calm water and moderate swell. Check for hull penetration, visual gaps, wrong winding direction, hand reach, material stripping in the player, water projection misses and frame cost at full payout.
 - With two, four and six peers, race the claim, test a non-owner stop, disconnect the operator while paying out, rejoin midway, then reset. Repeat at 100 ms RTT and 2% loss in each direction. Check single authority, held brake, current length and matching wet edges after reconnect. Never carry a drive command across a reset.
 - Confirm port rods 2 and 3 are unavailable only on this kit. Walk all six box pads, service grate and stern ladder. Recover a swimmer. Verify ordinary practice and company decks remain unchanged on a new connection.
@@ -33,7 +45,7 @@ The [host model](../Assets/Minnow/Core/NetGear.cs) uses the existing 50 Hz Watch
 
 [Network and controls](../Assets/Minnow/Runtime/SeaTrial.Net.cs) use reliable intent and ownership changes with separate self-contained 10 Hz motion images. Snapshot and WorldRpc are unchanged. Guests interpolate [local web geometry](../Assets/Minnow/Runtime/NetRigView.cs). Collision uses the same practice-only movement blocks on the host and predicted guest. The davit and well are passive fittings. Catch, brailing, processing and sales remain outside this build.
 
-Run `dotnet run --project Tools/Checks` from the root. The added cases are WinchAuthority, NetDeployment, NetBreakaway and NetClearance. Run `dotnet run --project Tools/Brail/Trial` for the separate mock transfer. Its fixture paths now work from the repository root.
+Run `dotnet run --project Tools/Checks` from the root. The added cases are WinchAuthority, NetDeployment, NetBreakaway, NetClearance, WinchRescue, NetHelmRelease and NetMarkerReturn. Run `dotnet run --project Tools/Brail/Trial` for the separate mock transfer. Its fixture paths now work from the repository root.
 
 ## Follow-up design • first lift
 

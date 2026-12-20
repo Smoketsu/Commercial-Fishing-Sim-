@@ -76,12 +76,19 @@ namespace Minnow
         }
         public static void NetBreakaway()
         {
+            // Apply the same surge to a braked motor and an emergency-stopped one.
+            NetSurge(false);
+            NetSurge(true);
+        }
+        static void NetSurge(bool stopped)
+        {
             var s=AtWinch(1);
             NetGear rig=new NetGear();
             var cmd=new Command{Seq=1,Keys=Buttons.Reel};
             Check(rig.Request(s,true,NetOrder.Claim,0) && rig.Request(s,true,NetOrder.Pay,1),"start");
             for(int i=0;i<240;i++)rig.Step(Pose(i),sea,s,true,cmd);
             Check(rig.Request(s,true,NetOrder.Brake,1),"brake during first acknowledgement");
+            if(stopped)Check(rig.Request(s,true,NetOrder.Stop,rig.Revision),"emergency stop before surge");
             float held=rig.Length;
             bool yielded=false;
             float aft=0;
@@ -92,14 +99,107 @@ namespace Minnow
                 rig.Step(hull,sea,s,true,cmd);
                 yielded|=rig.Relief;
                 aft=MathF.Min(aft,rig.Reaction.Z);
-                Check(rig.Load<=5201 && rig.Drive==NetDrive.Brake && rig.Speed==0,"brake keeps motor stopped");
+                Check(rig.Load<=5201 && rig.Drive==(stopped ? NetDrive.Stopped : NetDrive.Brake) &&
+                    rig.Speed==0 && rig.Owner==(stopped ? 0UL:1UL),"passive slip without motor restart");
             }
             Check(aft< -100 && yielded && rig.Length>held,"surge must pull aft and slip");
-            Check(!rig.Request(s,true,NetOrder.Cut,rig.Revision),"unguarded cut");
-            Check(rig.Request(s,true,NetOrder.Stop,rig.Revision),"stop under load");
+            if(!stopped)
+            {
+                Check(!rig.Request(s,true,NetOrder.Cut,rig.Revision),"unguarded cut");
+                Check(rig.Request(s,true,NetOrder.Stop,rig.Revision),"stop under load");
+            }
             Check(rig.Request(s,true,NetOrder.Cut,rig.Revision),"cut under load");
             rig.Step(Pose(0),sea,s,true,cmd);
             Check(rig.Load==0 && rig.Count==0 && rig.Drive==NetDrive.Cut,"no ghost force");
+        }
+
+        public static void WinchRescue()
+        {
+            foreach(Mode mode in new[]{Mode.Air,Mode.Stagger,Mode.Down,Mode.Deck})
+            {
+                var w=Pair();w.FitNet(true);
+                var rig=w.NetRig;
+                w.Crew[0]=AtWinch(1);
+                Check(w.NetRequest(1,NetOrder.Claim,0) && w.NetRequest(1,NetOrder.Pay,1),"start winch");
+                rig.Step(Level,sea,w.Crew[0],true,new Command{Seq=1,Keys=Buttons.Reel});
+                Check(rig.Speed>0,"motor running");
+                w.Crew[0].Yaw=150;
+                ref var mate=ref w.Crew[1];
+                mate.Board(Deck.Landing);
+                mate.Mode=mode;
+                if(mode==Mode.Air)
+                {
+                    mate.Pos=Level.World(new V(0,-.1f,-5.62f));
+                    mate.Velocity=-V.UnitY;
+                }
+                int old=rig.Revision;
+                bool caught=Do(w,CrewAction.Grab);
+                Check(rig.Owner==0 && rig.Drive==NetDrive.Brake && rig.Speed==0,"brake on rescue press");
+                Check(!w.NetRequest(1,NetOrder.Pay,old),"stale payout");
+                if(mode==Mode.Deck)
+                {
+                    Check(!caught && mate.Partner==0,"missed rescue became a prank");
+                    continue;
+                }
+                Check(caught && mate.Mode==Mode.Held && mate.Rescue!=0,"catch "+mode);
+                w.Crew[0].Yaw=239;
+                Run(w,22);
+                Check(Do(w,CrewAction.Release) && mate.Mode==Mode.Deck &&
+                    !NetGear.Blocked(mate.Pos,mate.Height),"safe set-down near drum");
+            }
+        }
+        public static void NetHelmRelease()
+        {
+            for(int n=0;n<3;n++)
+            {
+                var w=Pair();w.FitNet(true);
+                w.Crew[1].Board(Deck.Pilot);
+                w.Act(1,ActionKey.Use,Level);
+                Check(w.Pilot==2,"guest takes helm");
+                w.Throttle=n==1 ? -.4f:.39f;w.Rudder=.6f;w.Risk.Auto=1;
+                w.Leave(1);
+                Check(w.Throttle!=0 && w.Pilot==2,"deckhand loss must not clear pilot");
+                if(n==0)w.Act(1,ActionKey.Use,Level);
+                if(n==1)w.Leave(2);
+                if(n==2)w.Act(1,ActionKey.Overboard,Level);
+                Check(w.Pilot==0 && w.Throttle==0 && w.Rudder==0 && w.Risk.Auto==0,"empty helm "+n);
+            }
+        }
+        public static void NetMarkerReturn()
+        {
+            var rig=new NetGear();
+            var s=AtWinch(1);
+            bool Order(NetOrder o)=>rig.Request(s,true,o,rig.Revision);
+            var pay=new Command{Seq=1,Keys=Buttons.Reel};
+            var haul=new Command{Seq=1,Keys=Buttons.Sprint|Buttons.Reel};
+            Check(Order(NetOrder.Claim) && Order(NetOrder.Pay),"start stationary");
+            for(int i=0;i<3000;i++)
+            {
+                rig.Step(Level,sea,s,true,pay);
+                Check(rig.ReturnTicks==0,"false marker at rest");
+                if(rig.Length>6)Check(rig.Piled,"stationary pile invisible");
+            }
+            Check(rig.Length==110 && Order(NetOrder.Recover),"full pile recoverable");
+            for(int i=0;i<5000 && rig.Count>0;i++)rig.Step(Level,sea,s,true,haul);
+            Check(!rig.Piled && rig.Count==0 && Order(NetOrder.Pay),"clear and redeploy");
+            float distance=0;
+            const float radius=15.5f;
+            int window=0;
+            for(int i=0;i<3000;i++)
+            {
+                float speed=distance>2*MathF.PI*radius-6 ? .6f:2.3f;
+                distance+=Motor.Dt*speed;
+                float a=distance/radius;
+                var p=new V(radius*(MathF.Cos(a)-1),.8f,radius*MathF.Sin(a));
+                var f=new Frame(p,Quaternion.CreateFromAxisAngle(V.UnitY,-a),
+                    new V(-MathF.Sin(a),0,MathF.Cos(a))*speed,new V(0,-speed/radius,0),p);
+                rig.Step(f,sea,s,true,pay);
+                Check(!rig.Piled,"false pile on port turn");
+                if(rig.ReturnTicks==50)window++;
+            }
+            Check(window>=300 && window<=335,"slow approach pickup window "+window);
+            rig.Reset();
+            Check(!rig.Piled && rig.ReturnTicks==0,"reset marker");
         }
 
         public static void NetClearance()

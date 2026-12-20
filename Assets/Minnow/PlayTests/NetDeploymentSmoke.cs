@@ -10,6 +10,18 @@ namespace Minnow
 {
     public sealed class NetDeploymentSmoke
     {
+        [Test]
+        public void NetStatusKeepsMotorAndClutchVisible()
+        {
+            Assert.That(System.Runtime.InteropServices.Marshal.SizeOf<NetImage>(),Is.EqualTo(1000));
+            Assert.That(System.Runtime.InteropServices.Marshal.OffsetOf<NetImage>(nameof(NetImage.Length)).ToInt32(),Is.EqualTo(988));
+            var image=new NetImage{Drive=NetDrive.Stopped,Relief=1};
+            StringAssert.Contains("STOPPED",image.MotorLabel(false));
+            StringAssert.Contains("SLIP",image.MotorLabel(false));
+            StringAssert.Contains("LINK LOST",image.MotorLabel(true));
+            StringAssert.Contains("STOPPED",image.MotorLabel(true));
+        }
+
         [UnityTest]
         public IEnumerator HostRigFeedsRealWaterAndStops()
         {
