@@ -1,0 +1,5 @@
+# Engineering 1.3 | Integration proposal
+
+For 1.1 and 1.2, sample demand once per 50 Hz host step, after safety and before consumers. Pass a bit per requested circuit into `AuxBoard.Resolve`. Stable bit values for Winch, Sorter, Cutter, Icer and Pump are 1, 2, 4, 8 and 16. Draw is fixed at 2, 1, 2, 1 and 2. Read `Supply.Units`, `Reason`, `Trips` and `Revision`. Clear drive on a lost grant, latch the brake in 1.1 and require new operator input. In 1.2 retain the original lot, routing, work, guard and first air tick. Drop demand on pause and only request again after a local safe resume. Gravity and bypass don't request power. Never write inventory from the breaker board.
+
+Replay with other loads held steady. Run batch 1 for ticks [0,200), request pump and priority together for [200,500), then remove the pump request and have the operator confirm and resume. Finish once at tick 700. Uniced age equals 700 ticks, powered work equals 400. Exchange the operator at tick 200 and repeat. This proposal is local for review.
