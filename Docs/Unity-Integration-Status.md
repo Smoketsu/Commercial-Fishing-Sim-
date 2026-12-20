@@ -7,7 +7,7 @@
 | feature/0.9.2-fishing | `817df55` |
 | feature/0.9.3-movement | `5e398d0` |
 | feature/0.9.4-ocean | `1a05ef7` |
-| feature/1.1-commercial-nets | `269f237` |
+| feature/1.1-commercial-nets | `9c425fd` |
 | feature/1.4-blue-heron | `4605514` |
 | feature/1.2-processing | `fdb2b37` |
 | feature/1.3-power | `c238da1` |
@@ -33,6 +33,14 @@ Main is the integration target here at Nate's instruction, so the storm fix was 
 - Edit Mode 144/144 at `c3f577d`. Play Mode 9/10 on the first run (finding 1) and 10/10 on rerun. No Console errors.
 - `python Tools/Sound/check_recordings.py`: PASS 64 clips, 44 sources, 13 loop joins. `underway.py` was not run because scipy is not installed on the test PC.
 - Editor profile, solo host, 1954 × 746, at `788a815`: median / p95 / p99 of 4.98 / 6.19 / 7.01 ms calm, 4.55 / 5.36 / 6.38 ms swell, 4.93 / 8.00 / 10.35 ms storm. Zero water query misses. The standalone 1080p and multiplayer runs on the performance card are **Untested**.
+
+## Nets corrective pass and B3.3 markings at `6ebef79`
+
+Nets `9c425fd` and `review/heron-minnow-markings` `8adf51c` merged with no conflicts. Tools/Checks 236 PASS, 0 FAIL; Heron `--test` PASS; Loft and Tackle tools run. Unity compile clean, Edit Mode 201/201, Play Mode 23/24: `WakeImage.FoamStorm` failed again in the full run (57 display misses). Sea Trial regenerated twice and B3 regenerated, no Console errors. Blue Heron player rebuilt.
+
+- **Nets** (solo host): leaving the helm at 0.39 zeroes the throttle; paying out at rest shows "Slack piling up" from 6.7 m; stop, no drive while stopped, "Reset & take winch", fresh press to drive all pass. The clipped hint bar is fixed. See the [nets reply](Integration-Reply-1.1-commercial-nets.md).
+- **Blue Heron B3.3**: six-seat drill `B31 PASS tick 3720 actions 1/2/17/2/8/8`. Tin Minnow hull name reads correctly on both sides. See the [Blue Heron reply](Integration-Reply-1.4-blue-heron.md).
+- Not done: every two-player nets step, the Heron performance comparison, close-up lettering checks, the Tin Minnow Windows player rebuild.
 
 ## Storm sailing and longline hauler at `eddb2d5`
 

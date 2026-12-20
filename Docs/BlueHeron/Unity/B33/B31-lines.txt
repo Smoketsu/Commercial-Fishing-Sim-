@@ -1,0 +1,40 @@
+      1 B31 PASS tick 3720 actions 1/2/17/2/8/8
+      1 B31 all six seats connected, drill starts at 1974
+      1 B31 ready Engineer
+      1 B31 ready Mate
+      1 B31 ready Packer
+      1 B31 ready Processor
+      1 B31 ready Skipper
+      1 B31 ready Winch
+      1 B31 tick 1974 Skipper Helm
+      1 B31 tick 2046 Mate Chart
+      1 B31 tick 2091 Engineer Ladder
+      1 B31 tick 2277 Winch Net
+      1 B31 tick 2567 Winch Net
+      1 B31 tick 2869 Processor Sort
+      1 B31 tick 2909 Processor Sort
+      1 B31 tick 2949 Processor Sort
+      1 B31 tick 2989 Processor Sort
+      1 B31 tick 3029 Processor Cut
+      1 B31 tick 3031 Packer Pack
+      1 B31 tick 3093 Packer Load
+      1 B31 tick 3105 Processor Cut
+      1 B31 tick 3133 Packer Pack
+      1 B31 tick 3181 Processor Cut
+      1 B31 tick 3185 Engineer Take
+      1 B31 tick 3193 Packer Load
+      1 B31 tick 3209 Engineer Gate
+      1 B31 tick 3233 Packer Pack
+      1 B31 tick 3242 Engineer Stow
+      1 B31 tick 3257 Processor Cut
+      1 B31 tick 3265 Engineer Release
+      1 B31 tick 3287 Engineer Take
+      1 B31 tick 3292 Packer Load
+      1 B31 tick 3332 Engineer Gate
+      1 B31 tick 3332 Packer Pack
+      1 B31 tick 3365 Engineer Stow
+      1 B31 tick 3387 Engineer Release
+      1 B31 tick 3393 Packer Load
+      1 B31 tick 3485 Engineer Take
+      1 B31 tick 3508 Engineer Gate
+      1 B31 tick 3541 Engineer Stow
