@@ -90,6 +90,22 @@ namespace Minnow
                 float kg=hold.Count*.6f+(hold.Stage==Pack.Filling ? 1:3);
                 body.AddForceAtPosition(Physics.gravity*kg,f.World(point).U());
             }
+#if MINNOW_COMMERCIAL
+            // The Tin Minnow trial has no Heron transform. Apply commercial cargo once, using a
+            // conservative centerline point for loose loads or slots outside the six physical pads.
+            var ledger=SeaTrial.Active?.Ledger;
+            if(ledger!=null && ledger.LoadGrams>0)
+            {
+                int looseGrams=ledger.LoadGrams;
+                foreach(var batch in ledger.Freight)
+                {
+                    if(batch.Loose || batch.Slot>=6 || ledger.Trade.Capacity!=6)continue;
+                    looseGrams-=batch.Grams;
+                    body.AddForceAtPosition(Physics.gravity*(batch.Grams*.001f),f.World(Deck.Pad(5-batch.Slot)).U());
+                }
+                if(looseGrams>0)body.AddForceAtPosition(Physics.gravity*(looseGrams*.001f),f.World(V.Zero).U());
+            }
+#endif
             Support=0;
             for(int i=0;i<Hydro.Points;i++)
             {

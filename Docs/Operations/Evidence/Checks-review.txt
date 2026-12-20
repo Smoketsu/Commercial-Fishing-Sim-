@@ -1,0 +1,288 @@
+PASS  UnpaidGuestReturn
+PASS  ExposureSurvivesThrow
+PASS  PoweredWater
+PASS  BracedRepair
+PASS  BatchRelay
+PASS  OverloadRace
+PASS  IsolationAndStop
+PASS  PowerOwnership
+PASS  ParkOrWait
+PASS  AgedCut
+PASS  IntakeLimits
+PASS  RouteAndFix
+PASS  SounderEvidence
+PASS  PocketLedger
+PASS  DynamicRail
+PASS  CompoundClaims
+PASS  ChartGeometry
+PASS  Idle
+PASS  Jump
+PASS  Walk
+PASS  Weight
+PASS  Station
+PASS  Recovery
+PASS  LineRescue
+PASS  MovingRescue
+PASS  Permissions
+PASS  ToteAuthority
+PASS  ToteMotion
+PASS  ToteThrow
+PASS  PlantedBoots
+PASS  LadderSightline
+PASS  ImmersionRig
+PASS  SprayBudget
+PASS  SwimRecovery
+PASS  RailTransfer
+PASS  SplashDirection
+PASS  BoardingPace
+PASS  EntryCrown
+PASS  GripLifetime
+PASS  SafeCarry
+PASS  ThrowAndRecover
+PASS  ShoveAndCatch
+PASS  GripCleanup
+PASS  CrewPermissions
+PASS  SixRails
+PASS  TwoCrewCircuit
+PASS  AccessRules
+PASS  ForepeakRecovery
+PASS  ChestEdges
+PASS  SharedGloves
+PASS  GloveWindow
+PASS  GripRelay
+PASS  GripRecovery
+PASS  GripProtection
+PASS  PassSafety
+PASS  ReservedThrows
+PASS  HardMiss
+PASS  WorkingHands
+PASS  RelayFromHook
+PASS  PassSettlement
+PASS  TransferLiveFish
+PASS  RecoverFishingGear
+PASS  BiteAndBreak
+PASS  SixRodsOneTub
+PASS  IceAndStow
+PASS  FirstFishCircuit
+PASS  BoatPull
+PASS  TackleKinematics
+PASS  CastTimeline
+PASS  PassInMotion
+PASS  DiveAndBreach
+PASS  SlackAndTransfer
+PASS  SidePressure
+PASS  BowLength
+PASS  ContactEffects
+PASS  FightOnSwell
+PASS  BiteEdge
+PASS  PumpBudget
+PASS  PauseAndRegrip
+PASS  LooseHookRecovery
+PASS  GuidedSix
+PASS  FocusAndRelease
+PASS  RodInFrame
+PASS  DialSweep
+PASS  ScaledDial
+PASS  FishRoll
+PASS  QuietApproach
+PASS  BaitPlans
+PASS  FalseTap
+PASS  SchoolPressure
+PASS  FeedingCues
+PASS  LooseCatch
+PASS  PendingBatch
+PASS  EscapeGate
+PASS  ReceiptMath
+PASS  BellSafety
+PASS  ReplayRelief
+PASS  BuyerTrip
+PASS  TowAndDeadline
+PASS  CaptainRelief
+PASS  FrozenWrite
+PASS  FloodRates
+PASS  SquallResponse
+PASS  FrontPassage
+PASS  FrontForecast
+PASS  FrontShelter
+PASS  PatchRace
+PASS  ExposureRescue
+PASS  LooseLoad
+PASS  GhostWatch
+PASS  WreckLedger
+PASS  ReturnRules
+PASS  TowGeometry
+PASS  JobRules
+PASS  LockerTransactions
+PASS  ReportOrdering
+PASS  StationJobs
+PASS  VoiceRoutes
+PASS  ChartOrders
+PASS  OperatorBonuses
+PASS  InputAfterOutage
+PASS  SharedStationTime
+PASS  VacatedChart
+PASS  OffManifestRelief
+PASS  WalkingCredit
+PASS  DeckContact
+PASS  TurningLaunch
+PASS  WetContacts
+PASS  CameraComfort
+PASS  VoiceDevices
+PASS  VoiceContinuity
+PASS  LaunchControl
+PASS  PropWash
+PASS  WakeContinuity
+PASS  WetShoulder
+PASS  MarineSpeed
+PASS  MarineDrive
+PASS  MarineAlarm
+PASS  HelmRelief
+PASS  BusyDeck
+PASS  LandmarkRoute
+PASS  WetBoundary
+PASS  PassageClock
+PASS  NoFalseMark
+PASS  SceneryParity
+PASS  OverBow
+PASS  HudBounds
+PASS  PanelIcons
+PASS  ServicePriority
+PASS  BuyerApproach
+PASS  CargoForecast
+PASS  SwimmerArrows
+PASS  TakeAudience
+PASS  VoiceEnvelope
+PASS  DeckLifecycle
+PASS  WiperSweep
+PASS  DieselAndHull
+PASS  SquallAudio
+PASS  ResidentGulls
+PASS  Synthetic link  lost 900/45008, max correction 0.107 m, final error 0.0000 m
+PASS  Probe model  amplitude 0.03 m, slot 0, RMS roll 0.48 deg, end 0.40 deg
+PASS  Probe model  amplitude 0.26 m, slot 0, RMS roll 4.20 deg, end 3.33 deg
+PASS  Probe model  amplitude 0.72 m, slot 0, RMS roll 11.73 deg, end 8.68 deg
+PASS  Probe model  amplitude 0.00 m, slot -1, RMS roll 4.92 deg, end 4.92 deg
+PASS  Probe model  amplitude 0.00 m, slot 1, RMS roll 4.92 deg, end -4.92 deg
+12 degree roll, influence 0.00, eye peak 0.00 degrees
+12 degree roll, influence 0.12, eye peak 1.44 degrees
+12 degree roll, influence 0.18, eye peak 2.16 degrees
+Ramp=False: full 20 ms, full reversal 20 ms, coast 0.0000 m, contacts 1
+Ramp=True: full 60 ms, full reversal 100 ms, coast 0.0268 m, contacts 1
+Motor 0: first 20ms 3.35, steady 3.35, first reverse -3.35 m/s, coast 0.0000 m
+Motor Sprint: first 20ms 5.60, steady 5.60, first reverse -5.60 m/s, coast 0.0000 m
+Motor Duck: first 20ms 1.95, steady 1.95, first reverse -1.95 m/s, coast 0.0000 m
+Throw sweep  1613 deck, 763 water, 0 unresolved
+PASS  2 contenders  20/20 single winners, all replicas converged, 46/2224 messages lost
+PASS  6 contenders  20/20 single winners, all replicas converged, 123/6625 messages lost
+PASS  2 crew  20 exclusive grips, 20 escapes, 0 stale accepts, 43/1911 messages lost
+PASS  6 crew  20 exclusive grips, 20 escapes, 0 stale accepts, 112/5772 messages lost
+Crew throws  1136 deck recoveries, 484 swimming, 0 invalid
+PASS  Angling 2 crew, 20 handoffs and single landings, slowest 17.24s, 993/48807 lost
+PASS  Angling 6 crew, 20 handoffs and single landings, slowest 17.24s, 2914/146369 lost
+PASS  2 linked pumps x 10, 189/8916 losses, latest observation 6340 ms
+PASS  6 linked pumps x 10, 549/27090 losses, latest observation 6220 ms
+PASS  Same port hook, 1.6 s winding at ±1.5 m/s. Follow 2.5 %, neutral 21.3 %, away 49.3 %
+PASS  660 managed fights alongside, slowest 18.02s, peak 36.6 %. Always winding broke 516/660.
+Water,Plan,Rail,Break,Escape,Timeout,Median,Slowest
+Flat,Held,306,1014,0,0,1.82,3.68
+Flat,Short,228,1092,0,0,7.23,19.30
+Flat,Fast,192,1128,0,0,2.61,15.58
+Flat,Long,306,1014,0,0,10.06,19.34
+Flat,Jitter,232,1088,0,0,7.58,19.74
+Flat,Reference,1320,0,0,0,9.10,19.84
+Flat,LoadOnly,1320,0,0,0,6.34,13.92
+Flat,Beginner,1320,0,0,0,9.68,20.44
+Flat,StraightPump,1320,0,0,0,5.43,10.48
+Flat,TrackPump,1320,0,0,0,4.43,9.98
+Flat,HudOnly,1320,0,0,0,5.05,10.54
+Swell,Held,309,1011,0,0,1.86,3.58
+Swell,Short,255,1065,0,0,6.58,19.34
+Swell,Fast,222,1098,0,0,2.58,15.52
+Swell,Long,345,975,0,0,9.48,19.40
+Swell,Jitter,270,1050,0,0,6.64,19.72
+Swell,Reference,1320,0,0,0,9.51,19.48
+Swell,LoadOnly,1320,0,0,0,6.38,13.74
+Swell,Beginner,1320,0,0,0,9.79,20.30
+Swell,StraightPump,1320,0,0,0,5.43,10.64
+Swell,TrackPump,1320,0,0,0,4.39,9.92
+Swell,HudOnly,1320,0,0,0,5.00,10.72
+Toward,Held,318,1002,0,0,1.80,3.50
+Toward,Short,486,834,0,0,9.70,19.40
+Toward,Fast,360,960,0,0,5.70,16.02
+Toward,Long,714,606,0,0,10.38,19.30
+Toward,Jitter,566,754,0,0,9.97,20.38
+Toward,Reference,1320,0,0,0,7.16,18.98
+Toward,LoadOnly,1320,0,0,0,6.33,11.64
+Toward,Beginner,1320,0,0,0,8.82,20.46
+Toward,StraightPump,1320,0,0,0,5.56,11.02
+Toward,TrackPump,1320,0,0,0,4.49,10.12
+Toward,HudOnly,1320,0,0,0,4.80,10.10
+Away,Held,294,1026,0,0,1.80,3.50
+Away,Short,78,1242,0,0,4.52,18.48
+Away,Fast,108,1212,0,0,2.66,9.08
+Away,Long,132,1188,0,0,7.02,18.28
+Away,Jitter,82,1238,0,0,4.72,19.94
+Away,Reference,1320,0,0,0,9.74,19.52
+Away,LoadOnly,1320,0,0,0,6.62,14.36
+Away,Beginner,1320,0,0,0,9.71,19.62
+Away,StraightPump,1320,0,0,0,5.26,10.24
+Away,TrackPump,1320,0,0,0,4.44,9.62
+Away,HudOnly,1320,0,0,0,5.18,10.92
+PASS  144 pre-bite transfers and landings. Direct 51, taps 48, circle 45. First strip 2.56–3.40s, jig 1.70–2.30s
+PASS  432/432 reachable then escaped through stern in 4.54–9.18s
+PASS  translating and rotating release with deck-relative stride
+PASS  2 crew, 20/20 catches and deposits, all replicas converged, 33/1822 drops
+PASS  4 crew, 20/20 catches and deposits, all replicas converged, 107/5260 drops
+PASS  6 crew, 20/20 catches and deposits, all replicas converged, 198/8702 drops
+PASS  moving throws 1854 deck, 1590 sea, 12 tray
+PASS  30 bell wins and 30 tow wins, 60 single payrolls, 17/737 synthetic losses
+PASS  4 day-three loss contracts, forced save retries, unsigned and final reloads
+Day 1  sold 400, owed 800, cash 600
+Day 2  sold 850, owed 350, cash 1050
+Day 3  sold 1350, owed 0, cash 1300
+PASS  10 Q1 contracts, 30 replay checkpoints, 60 settlement/payroll reloads, 30 stale writer rejections
+PASS  2 crew, 20 active-flood hauls, 124/6280 synthetic losses, last recovery visible by 4210 ms
+PASS  6 crew, 20 active-flood hauls, 100/6280 synthetic losses, last recovery visible by 4210 ms
+PASS  180 recovery timelines including 90 mid-tow joins, 989/40560 drops including forced misses, worst finish delay 160 ms
+PASS  Q1 2 crew, target 840, sold 1800, treasury 1750, 288 XP each
+PASS  Q1 3 crew, target 1020, sold 1800, treasury 1625, 288 XP each
+PASS  Q1 4 crew, target 1200, sold 1800, treasury 1500, 288 XP each
+PASS  Q1 5 crew, target 1380, sold 1800, treasury 1375, 288 XP each
+PASS  Q1 6 crew, target 1560, sold 1800, treasury 1250, 288 XP each
+PASS  Storm contract 2 crew, Cleared, banked 1200/840, treasury 1150, one sinking, one retry, one captain reconnect
+PASS  Storm contract 3 crew, Cleared, banked 1200/1020, treasury 1025, one sinking, one retry, one captain reconnect
+PASS  Storm contract 4 crew, Cleared, banked 1200/1200, treasury 900, one sinking, one retry, one captain reconnect
+PASS  Storm contract 5 crew, Failed, banked 1200/1380, treasury 775, one sinking, one retry, one captain reconnect
+PASS  Storm contract 6 crew, Failed, banked 1200/1560, treasury 650, one sinking, one retry, one captain reconnect
+PASS  2 crew, 20 linked moving rescues (swell=False), 194/9729 losses, worst cycle 7960 ms, 40 unique entry/return pairs
+PASS  4 crew, 20 linked moving rescues (swell=False), 560/28867 losses, worst cycle 7960 ms, 80 unique entry/return pairs
+PASS  6 crew, 20 linked moving rescues (swell=False), 999/48072 losses, worst cycle 7960 ms, 120 unique entry/return pairs
+PASS  Boost 0 % crest peak 12.68 deg, harbor turn 4.35 deg, reverse through zero 2.44 s
+PASS  Boost 20 % crest peak 12.68 deg, harbor turn 4.35 deg, reverse through zero 2.44 s
+PASS  rough turn: 10.17 pitch, 6.03 roll, 0 stem crossings, 0 sweeps, peak water minus lip -0.44 m
+PASS  heavy turn: 14.99 pitch, 14.88 roll, 2 stem crossings, 3 sweeps, peak water minus lip 1.07 m
+PASS  avoid: 0.00 s rain, 0.00 s core, 0 hits, tick -1, nearest 1.034, peak 0.49, 3.10 pitch, 9.93 roll, 0 crossings, 0 sweeps, holes 0
+PASS  enter: 44.24 s rain, 21.50 s core, 1 hits, tick 1559, nearest 0.000, peak 0.99, 17.37 pitch, 5.77 roll, 7 crossings, 13 sweeps, holes 2
+6400,stock,W,1,2.22,4.04,14.87,35.71,25.74,34.58,31.85,31.10
+6400,stock,W,0.85,2.34,4.72,13.51,33.16,25.74,32.22,32.03,30.37
+6400,launch,W,1,2.02,3.48,14.87,35.71,25.74,34.92,31.86,31.21
+6400,launch,W,0.85,2.08,3.96,13.51,33.16,25.74,32.52,32.17,30.58
+6400,cruise,W,1,1.94,3.22,17.09,39.50,25.74,36.67,32.95,32.53
+6400,cruise,W,0.85,1.98,3.60,15.55,36.90,25.74,33.80,33.06,31.85
+6400,flat20,W,1,2.00,3.38,16.54,38.60,25.74,36.15,32.68,32.20
+6400,flat20,W,0.85,2.06,3.82,15.04,36.02,25.74,33.40,32.84,31.50
+PASS  1152 reduced sea runs + mooring and 32 drive comparisons
+PASS  2 crew, 20 linked moving rescues (swell=True), 194/9743 losses, worst cycle 7800 ms, 40 unique entry/return pairs
+PASS  2 crew, 20 linked ladder cycles, 79/4210 losses, worst 3100 ms
+PASS  4 crew, 20 linked moving rescues (swell=True), 561/28909 losses, worst cycle 7800 ms, 80 unique entry/return pairs
+PASS  4 crew, 20 linked ladder cycles, 88/4207 losses, worst 3100 ms
+PASS  6 crew, 20 linked moving rescues (swell=True), 1001/48116 losses, worst cycle 7800 ms, 120 unique entry/return pairs
+PASS  6 crew, 20 linked ladder cycles, 82/4208 losses, worst 3100 ms
+PASS  Sea 1 expected vertical RMS 0.020 -> 0.124 m (spectral estimate)
+PASS  Sea 2 expected vertical RMS 0.258 -> 0.381 m (spectral estimate)
+PASS  Sea 3 expected vertical RMS 1.038 -> 1.009 m (spectral estimate)
+Deck 0: 17.133 m2, tote vs rail 4 -0.220 m
+Deck 1: 17.561 m2, tote vs rail 4 0.560 m
+Deck 2: 21.232 m2, tote vs rail 4 0.560 m
+PASS  1503 carried-box centre probes beside ice worker and over grate
+PASS  Deck math 100000 frames: 53.00 ms, 0 bytes

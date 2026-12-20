@@ -214,7 +214,11 @@ namespace Minnow
             if (local==null)
             {
                 GUILayout.BeginArea(new Rect(34,40,360,555),GUI.skin.box);
+#if MINNOW_COMMERCIAL
+                GUILayout.Label("<b> COMMERCIAL LEDGER TRIAL    /    Separate save </b>");
+#else
                 GUILayout.Label("<b> TIN MINNOW    /    FULL LOOP    0.9 </b>");
+#endif
                 GUILayout.Space(8);
                 GUILayout.Label("Callsign    /    Use the same name to rejoin");
                 skipper=GUILayout.TextField(skipper,16);
@@ -224,6 +228,9 @@ namespace Minnow
                 address=GUILayout.TextField(address,48);
                 GUILayout.Label("UDP port");port=GUILayout.TextField(port,5);
                 GUI.enabled=!running && !net.ShutdownInProgress;
+#if MINNOW_COMMERCIAL
+                ledgerOnly=GUILayout.Toggle(ledgerOnly,"Host simulated fittings in this trial slot");
+#endif
                 allowPranks=GUILayout.Toggle(allowPranks,"Allow crew pranks when hosting");
                 if (GUILayout.Button("Host company    /    Start or resume",GUILayout.Height(34))) Connect(true,true);
                 if (GUILayout.Button("Join crew",GUILayout.Height(34))) Connect(false);

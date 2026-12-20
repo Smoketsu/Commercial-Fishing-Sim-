@@ -1,0 +1,7 @@
+PASS 2 crew | 6 commercial receipts | largest observed public report 1061 B
+PASS 3 crew | 6 commercial receipts | largest observed public report 1188 B
+PASS 4 crew | 6 commercial receipts | largest observed public report 1315 B
+PASS 5 crew | 6 commercial receipts | largest observed public report 1442 B
+PASS 6 crew | 6 commercial receipts | largest observed public report 1569 B
+PASS 60 exact-cent commercial prices, grades, partial boxes and tow values
+PASS 30 commercial receipts and legacy copy tests. No user profiles opened.

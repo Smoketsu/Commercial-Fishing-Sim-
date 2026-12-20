@@ -1,0 +1,160 @@
+using System;
+using static System.MathF;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    internal interface IPracticeWater
+    {
+        float Depth(V p);
+        bool Leg(V a,V b,float pad);
+        bool Beam(V a,V b,float depth);
+        void Move(Population sea,V boat,float throttle,float speed);
+    }
+    public sealed partial class Watch
+    {
+        internal void OpenBank(int seed)
+        {
+            StartTrip(seed);
+            Mate=new Navigator{Water=BellWater.Map};
+            Grounds=BellWater.Map.Spawn(seed);
+        }
+    }
+
+    // All public points are in hull world coordinates. Chart origin is SW.
+    public sealed class BellWater : IPracticeWater
+    {
+        public const string Id="q2.bell-bank.01";
+        public const float Width=2000,Height=1500,Grid=250,ReefRadius=115,BuoyRadius=2;
+        public static readonly BellWater Map=new BellWater();
+        public static V P(float e,float n)=>Harbor.Berth+Soundings.At(e-225,n-300);
+        public static V EN(V p)=>Fishery.Flat(p)-P(0,0);
+        public static readonly V Reef=P(870,830),Low=P(435,430),Pair=P(1010,655);
+        public static readonly string[] Names={"Inside Bells","Outer Rib","North Run","North / west lip"};
+        public static readonly string[] Ids={"lee","rib","north","lip"};
+        public static readonly V[][] Routes={
+            new[]{Harbor.Berth,P(360,500),P(470,780),P(650,800)},
+            new[]{Harbor.Berth,P(520,570),P(1100,730),P(1675,1000)},
+            new[]{Harbor.Berth,P(360,500),P(540,1200),P(1160,1270),P(1675,1000)},
+            new[]{Harbor.Berth,P(360,500),P(540,1200),P(1160,1270),P(1460,1030)}
+        };
+        public static readonly V[][] Land={
+            new[]{P(0,1500),P(170,1500),P(223,1332),P(133,1266),P(172,1131),P(100,972),P(190,849),P(245,760),P(198,665),P(97,596),P(85,413),P(168,364),P(138,252),P(320,212),P(394,100),P(610,0),P(0,0)},
+            new[]{P(669,320),P(695,424),P(784,478),P(877,568),P(971,518),P(1043,534),P(1097,433),P(1142,374),P(1089,250),P(974,211),P(952,139),P(756,208)},
+            new[]{P(1277,0),P(1400,128),P(1452,216),P(1590,178),P(1640,250),P(1727,227),P(1753,98),P(1850,0)},
+            new[]{P(130,283),P(213.68f,283),P(213.68f,317),P(130,317)},
+            new[]{P(128,326),P(187,326),P(187,350),P(128,350)}
+        };
+        public static readonly V[][] Patches={
+            new[]{P(520,760),P(605,690),P(727,735),P(743,851),P(640,921),P(532,859)},
+            new[]{P(1390,925),P(1590,822),P(1850,912),P(1910,1100),P(1750,1190),P(1420,1130)}
+        };
+        public static readonly V[] Shelter={P(175,350),P(510,425),P(753,728),P(740,942),P(312,960)};
+        public static float Edge(V p,V a,V b)
+        {
+            V d=b-a;
+            return (p-a-d*Math.Clamp(V.Dot(p-a,d)/Max(.00001f,d.LengthSquared()),0,1)).Length();
+        }
+        public static float Gap(V p,V[] polygon)
+        {
+            float g=float.MaxValue;
+            bool inside=false;
+            V a=polygon[polygon.Length-1];
+            foreach(V b in polygon)
+            {
+                if((a.Z>p.Z)!=(b.Z>p.Z)&&p.X<(b.X-a.X)*(p.Z-a.Z)/(b.Z-a.Z)+a.X)inside=!inside;
+                g=Min(g,Edge(p,a,b));a=b;
+            }
+            return inside?-g:g;
+        }
+        public float Clearance(V p,bool marks=true)
+        {
+            p=Fishery.Flat(p);
+            V a=EN(p);
+            float g=Min(Min(a.X,Width-a.X),Min(a.Z,Height-a.Z));
+            g=Min(g,V.Distance(p,Reef)-ReefRadius);
+            if(marks)g=Min(g,Min(V.Distance(p,Low),V.Distance(p,Pair))-BuoyRadius);
+            foreach(var poly in Land)g=Min(g,Gap(p,poly));
+            return g;
+        }
+        public float Depth(V p)
+        {
+            float g=Clearance(p,false);
+            if(g<=0)return 0;
+            V a=EN(p);
+            float shelf=12+.009f*a.X+2.5f*Sin(a.Z*.012f)+17/(1+Exp((1600-a.X+.38f*(a.Z-975))/54));
+            return Min(4+.32f*g,shelf);
+        }
+        public bool Leg(V a,V b,float pad=6.3f)
+        {
+            a=Fishery.Flat(a);b=Fishery.Flat(b);
+            // Signed clearance is 1-Lipschitz. Never step beyond the certified gap.
+            float length=V.Distance(a,b);
+            for(float d=0;;)
+            {
+                float gap=Clearance(V.Lerp(a,b,d/Max(length,.0001f)))-pad;
+                if(!(gap>.01f))return false;
+                if(d+gap>length)return true;
+                d+=gap*.95f;
+            }
+        }
+        public bool Beam(V a,V b,float depth)
+        {
+            if(!Leg(a,b,.55f))return false;
+            // A lower bound for the whole beam from the shelf formula and signed distance.
+            float bound=Min(9.5f+.009f*Min(EN(a).X,EN(b).X),4+.32f*(Clearance(a,false)-Inlet.Range(a,b)));
+            if(bound>depth)return true;
+            int n=(int)Max(1,Ceiling(Inlet.Range(a,b)));
+            for(int i=1;i<=n;i++)if(Depth(V.Lerp(a,b,(float)i/n))<=depth*i/n)return false;
+            return true;
+        }
+        public static float Distance(V[] route)
+        {
+            float m=0;
+            for(int i=1;i<route.Length;i++)m+=V.Distance(route[i-1],route[i]);
+            return m;
+        }
+        // Species 2 exists only as a local tag. No mutation of the shared StockKind enum.
+        public const StockKind Ribbon=(StockKind)2;
+        internal Population Spawn(int seed)
+        {
+            uint r=unchecked((uint)seed*2654435761u);
+            float Roll(){r=unchecked(1664525*r+1013904223);return (r>>8)/16777216f;}
+            var groups=new Population.School[5];
+            groups[0]=new Population.School();groups[0].Start(1,0);groups[0].alive=0;
+            for(int i=1;i<=4;i++)
+            {
+                var s=groups[i]=new Population.School{Id=i,Home=i==1?0:1,Radius=i==1?7:10,
+                    Species=i==1?StockKind.Mackerel:Ribbon,phase=Roll()*6.28f,
+                    cruise=.008f+.004f*Roll(),CoreDepth=i==3?10.4f:8.2f};
+                s.Start(i==1?22:32,i==3?0:i==1?22:26);
+                s.Center=Position(s,0);
+            }
+            return new Population(seed,this,groups);
+        }
+        static V Position(Population.School s,int tick)
+        {
+            float a=s.phase+tick*Motor.Dt*s.cruise;
+            float u=Cos(a),v=Sin(a);
+            switch(s.Id)
+            {
+                case 1:return P(647+48*u,800+32*v);
+                case 2:return P(1675+83*u,1000+40*v+20*u);
+                case 3:return P(1700+51*u,1100+22*v);
+                default:return P(1478+39*u,1020+33*v);
+            }
+        }
+        public void Move(Population sea,V boat,float throttle,float speed)
+        {
+            for(int i=1;i<sea.Groups.Length;i++)
+            {
+                var s=sea.Groups[i];
+                s.clock=sea.Tick;
+                var next=Position(s,sea.Tick);
+                s.Velocity=(next-s.Center)/Motor.Dt;s.Center=next;
+                bool loud=(Abs(throttle)>.55f||speed>5)&&Inlet.Range(next,boat)<32;
+                s.Alarm=Math.Clamp(s.Alarm+(loud?.018f:-.0025f),0,1);
+            }
+        }
+    }
+}

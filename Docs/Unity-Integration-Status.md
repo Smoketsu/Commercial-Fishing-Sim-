@@ -6,7 +6,12 @@
 | --- | --- |
 | feature/0.9.2-fishing | `817df55` |
 | feature/0.9.3-movement | `5e398d0` |
-| feature/0.9.4-ocean | `f613e30` |
+| feature/0.9.4-ocean | `7f9e71a` |
+| feature/1.1-commercial-nets | `08cc15a` |
+| feature/1.4-blue-heron | `1dd46fc` |
+| feature/1.6-longline | `dca0e32` |
+| design/1.5-bell-bank | `f92b3a8` |
+| integration/1.9-commercial-operations | `8489be0` |
 | feature/0.9.5-tin-minnow | `3cb1668` |
 | feature/0.9.6-interactions | `76c9a73` |
 | feature/0.9.7-environment | `8b71737` |
@@ -26,6 +31,42 @@ Main is the integration target here at Nate's instruction, so the storm fix was 
 - Edit Mode 144/144 at `c3f577d`. Play Mode 9/10 on the first run (finding 1) and 10/10 on rerun. No Console errors.
 - `python Tools/Sound/check_recordings.py`: PASS 64 clips, 44 sources, 13 loop joins. `underway.py` was not run because scipy is not installed on the test PC.
 - Editor profile, solo host, 1954 × 746, at `788a815`: median / p95 / p99 of 4.98 / 6.19 / 7.01 ms calm, 4.55 / 5.36 / 6.38 ms swell, 4.93 / 8.00 / 10.35 ms storm. Zero water query misses. The standalone 1080p and multiplayer runs on the performance card are **Untested**.
+
+## Blue Heron 1.4 at `7de8e23`
+
+Blue Heron `1dd46fc`: Tools/Checks 218 PASS, Tools/Heron --test 5 PASS, Edit Mode 175/175 including the four HeronTests, Play Mode 18/18 on Sea Trial. The B3 scene generates with no errors and a hosted Fishing trip starts in the Editor. All five solo exercises, the spill recovery, a two-player join, a six-player join during a spill and the seventh-seat refusal were then played and pass; the Windows practice build succeeds. Spilled crates can block the aisle to P3. Client-driven crew interactions were not played. Detail in the [Blue Heron reply](Integration-Reply-1.4-blue-heron.md).
+
+## Foam lighting and brail trial at `486ac61`
+
+Ocean `7f9e71a` and nets `08cc15a`: Tools/Checks 218 PASS, Edit Mode 171/171, Play Mode 18/18 including WakeImage.FoamDay and WakeImage.FoamStorm. The lit storm wake is almost invisible next to the native whitecaps, and the lit daylight foam reads grey. The nets commit adds only docs and stand-alone tools under Tools/Brail, with no Unity code. Detail in the [ocean reply](Integration-Reply-0.9.4-ocean.md) and [nets reply](Integration-Reply-1.1-commercial-nets.md).
+
+## Ocean adaptive wake at `d613f35`
+
+Ocean `13a7f4b` and `df2ef80`: Tools/Checks 217 PASS, Edit Mode 171/171, Play Mode 16/16. The black wake patches are gone in the adaptive captures at ticks 030, 255 and 475, and posed gear stays in front of the foam. Not yet checked on a live vessel. Detail in the [ocean reply](Integration-Reply-0.9.4-ocean.md).
+
+## 1.9 commercial operations at `046e152`
+
+Merged at Nate's instruction although its handoff withheld authorization. Tools/Checks 217 PASS, Tools/Operations short test passes, Edit Mode 171/171, Play Mode 15/15. One fix on main: the Operations tools project now excludes the Bell core files it also stages. No trace build, two-PC trip or test matrix yet. Detail in the [1.9 reply](Integration-Reply-1.9-commercial-operations.md).
+
+## Ocean follow-up at `8bed33f`
+
+Ocean `b4f3f50` and `cf4d9cd`: Tools/Checks 213 PASS, Edit Mode 167/167, Play Mode 15/15. The depth diagnostic supports depth rejection as the cause of the black wake patches; the deck sheet and grey solid were parked wildlife in the test fixture and are gone. Detail in the [ocean reply](Integration-Reply-0.9.4-ocean.md).
+
+## Combined pass at `185e6c4`
+
+Ocean `60f4688`, nets `ba8f073`, longline `dca0e32` and Bell Bank `f92b3a8` were merged and tested together: Tools/Checks 209 PASS, Edit Mode 167/167, Play Mode 14/14 on the first run after regenerating Sea Trial. Each branch has a reply with detail and captures:
+
+- [Ocean](Integration-Reply-0.9.4-ocean.md): three open rendering issues (black patches over the wake, a dark sheet across the deck at departure, a grey solid in the wake).
+- [Bell Bank](Integration-Reply-1.5-bell-bank.md): tests pass; the water flicker report is not yet investigated.
+- [Longline](Integration-Reply-1.6-longline.md) and [nets](Integration-Reply-1.1-commercial-nets.md): no issues found; play checks not done.
+
+## Wake pass `93ffef0` · integrated at `6af5af2`
+
+- Merged cleanly. The 0.9.8 sound code in HullContact is intact. No scene regeneration was done. Sailing.asset reads Wake Seconds 24 and both foam maps load from Resources.
+- Tools/Checks: 208 PASS, 0 FAIL. Unity 6000.0.58f1 compiled with no errors. Edit Mode: every Minnow test passed. Play Mode (Minnow.PlayTests, open Editor): 11/11 on the first run, including `WakeImage.CalmPortTurn` and `OceanSmoke.NativeDisplacementContactAndCut`. No Console errors.
+- The four revised captures are in [Ocean/Wake/Unity](Ocean/Wake/Unity). The stern stays connected and the outer trails open through the turn.
+- **Finding for the ocean owner:** all four frames show opaque black, hard-edged patches scattered over the wake, largest near the stern at cruise (Exterior-030.png). The cause is not diagnosed.
+- Not done: the previous-build capture set for comparison, the helm and C-camera passes, rough water, astern, tow, guest join, the Frame Debugger check and all timings.
 
 ## Findings for the owners
 

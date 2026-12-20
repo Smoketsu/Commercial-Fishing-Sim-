@@ -1,0 +1,282 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using V=System.Numerics.Vector3;
+using U=UnityEngine.Vector3;
+using Q=UnityEngine.Quaternion;
+namespace Minnow.Longline
+{
+    public sealed partial class LineStation
+    {
+        Transform wheel,lever,sling,flagA,flagB,weightA,weightB,tool,needle,indicator,ring;
+        Transform speedNeedle,loadNeedle,leadPointer;
+        bool displayed;
+        U foot;
+        float travel;
+        Transform Instrument(float x)
+        {
+            var face=Group(DeckRoot,"Helm repeater");
+            face.localPosition=new U(x,1.81f,14.97f);face.localRotation=Q.Euler(28,0,0);
+            Ball(face,U.zero,new U(.202f,.202f,.038f),Ink);
+            for(int i=-4;i<=4;i++)
+            {
+                var r=Q.Euler(0,0,28*i);
+                Shape(face,r*new U(0,.079f,-.016f),new U(.008f,.023f,.007f),i< -2?Orange:Light).localRotation=r;
+            }
+            var pivot=Group(face,"Needle");
+            Shape(pivot,new U(0,.035f,-.025f),new U(.009f,.076f,.009f),Yellow);
+            return pivot;
+        }
+        readonly Transform[] hooks=new Transform[16],pieces=new Transform[16],fish=new Transform[16],
+            tails=new Transform[16],trayBait=new Transform[16],bodies=new Transform[7],hands=new Transform[2],wrists=new Transform[2];
+        readonly Transform[,] fingers=new Transform[2,5];
+        readonly LineRenderer[] cables=new LineRenderer[48];
+        int lines;
+        AudioSource motor,water,engine,click;
+        bool under;
+        static U U3(V v)=>new U(v.X,v.Y,v.Z);
+        Transform Spawn(string name,Transform parent=null)
+        {
+            foreach(var part in Parts)if(part.name==name)return Instantiate(part,parent,false).transform;
+            throw new System.InvalidOperationException(name);
+        }
+        Transform Shape(Transform root,U p,U size,Material mat,PrimitiveType type=PrimitiveType.Cube)
+        {
+            var go=GameObject.CreatePrimitive(type);Destroy(go.GetComponent<Collider>());
+            go.transform.SetParent(root,false);go.transform.localPosition=p;go.transform.localScale=size;
+            go.GetComponent<Renderer>().sharedMaterial=mat;return go.transform;
+        }
+        Transform Ball(Transform root,U p,U size,Material mat)=>Shape(root,p,size,mat,PrimitiveType.Sphere);
+        Transform Group(Transform parent,string label)
+        {var tr=new GameObject(label).transform;tr.SetParent(parent,false);return tr;}
+        AudioSource Audio(string clip,bool loop,float volume,Transform point)
+        {
+            var a=point.gameObject.AddComponent<AudioSource>();
+            a.spatialBlend=1;a.minDistance=2;a.maxDistance=30;a.volume=volume;a.loop=loop;
+            a.clip=Resources.Load<AudioClip>("DeckAudio/"+clip);if(loop&&a.clip)a.Play();return a;
+        }
+        void Cue(Call call)
+        {
+            string name=call switch{Call.Snag=>"Block",Call.Cross=>"Rigging",Call.Fish=>"Fish0",Call.Seat=>"Latch",
+                Call.Secure=>"Slap1",Call.Power=>"Shift",Call.Rescue=>"Spray",Call.Stop=>"Block",_=>"Latch"};
+            var clip=Resources.Load<AudioClip>("DeckAudio/"+name);if(clip)click.PlayOneShot(clip);
+        }
+        void Assemble()
+        {
+            MakeSea();
+            speedNeedle=Instrument(-1.12f);loadNeedle=Instrument(-.85f);leadPointer=Instrument(-.58f);
+            wheel=Spawn("Wheel",DeckRoot);wheel.localPosition=new U(-2.69f,1.22f,5.22f);
+            lever=Shape(DeckRoot,new U(-1.58f,1.22f,4.69f),new U(.032f,.27f,.032f),Metal);
+            Ball(lever,new U(0,.5f,0),new U(2.5f,.29f,2.5f),Orange);
+            indicator=Ball(DeckRoot,new U(-1.56f,1.16f,4.82f),U.one*.09f,Yellow);
+            needle=Shape(DeckRoot,new U(-1.51f,1.16f,4.54f),new U(.025f,.16f,.022f),Light);
+            ring=Ball(DeckRoot,new U(1.7f,1,.2f),new U(.52f,.07f,.52f),Orange);
+            sling=Spawn("Sling",DeckRoot);
+            flagA=Spawn("A");flagB=Spawn("B");weightA=Spawn("Weight");weightB=Spawn("Weight");
+            tool=Shape(DeckRoot,U.zero,new U(.033f,.033f,1),Metal);
+            for(int i=0;i<16;i++)
+            {
+                hooks[i]=Spawn("Hook");pieces[i]=Ball(null,U.zero,new U(.049f,.05f,.061f),Bait);
+                trayBait[i]=Shape(DeckRoot,new U(-2.15f+.078f*(i%4),.945f+.027f*(i/8),5.145f+.062f*(i/4)),new U(.067f,.04f,.05f),Bait);
+                var f=fish[i]=Group(null,"Catch "+(i+1));
+                Ball(f,U.zero,new U(.22f,.20f,.78f),Green);Ball(f,new U(0,-.042f,0),new U(.21f,.155f,.72f),Light);
+                tails[i]=Group(f,"Caudal joint");tails[i].localPosition=U.back*.28f;
+                Ball(tails[i],U.back*.105f,new U(.093f,.16f,.33f),Green);
+                for(int j=-1;j<=1;j+=2)
+                {
+                    Ball(f,new U(j*.056f,.06f,.268f),U.one*.029f,Ink);
+                    Ball(f,new U(j*.089f,0,0),new U(.07f,.032f,.25f),Yellow);
+                }
+            }
+            for(int j=0;j<2;j++)
+            {
+                var g=hands[j]=Group(DeckRoot,"Glove");Ball(g,U.zero,new U(.116f,.072f,.148f),Yellow);
+                for(int k=0;k<5;k++)fingers[j,k]=Ball(g,new U((k-1.7f)*.024f,0,k==4?.021f:.076f),new U(.026f,.033f,.092f),Ink);
+                wrists[j]=Ball(DeckRoot,U.zero,U.one,Orange);
+            }
+            for(int i=1;i<=6;i++)
+            {
+                var b=bodies[i]=Group(DeckRoot,"Crew "+i);
+                Ball(b,U.up*1.07f,new U(.51f,.84f,.38f),Orange);
+                Ball(b,U.up*1.56f,new U(.32f,.38f,.32f),Yellow);
+                Ball(b,U.up*1.69f,new U(.35f,.24f,.35f),Ink);
+                for(int j=-1;j<=1;j+=2)
+                {
+                    Ball(b,new U(.11f*j,.45f,0),new U(.19f,.99f,.24f),Ink);
+                    Ball(b,new U(.25f*j,1.14f,.16f),new U(.15f,.52f,.18f),Orange).localRotation=Q.Euler(-46,0,0);
+                    Ball(b,new U(.24f*j,1,.36f),U.one*.14f,Yellow);
+                }
+            }
+            for(int i=0;i<cables.Length;i++)
+            {
+                var l=cables[i]=Group(null,"Working span").gameObject.AddComponent<LineRenderer>();
+                l.useWorldSpace=true;l.positionCount=9;l.sharedMaterial=Yellow;l.numCapVertices=2;
+            }
+            motor=Audio("Winch",true,0,wheel);water=Audio("Water",true,.21f,DeckRoot);
+            engine=Audio("Exhaust",true,.18f,DeckRoot);click=Audio("Latch",false,.9f,wheel);
+        }
+        void Span(U a,U b,float sag,float width=.018f)
+        {
+            if(lines==cables.Length)return;
+            var l=cables[lines++];l.enabled=true;l.widthMultiplier=width;
+            for(int j=0;j<=8;j++)
+            {
+                float u=j/8f;
+                l.SetPosition(j,U.Lerp(a,b,u)-U.up*(4*u*(1-u)*sag));
+            }
+        }
+        static void Bar(Transform t,U a,U b,float w)
+        {
+            t.position=(a+b)*.5f;t.rotation=Q.LookRotation((b-a).normalized);
+            t.localScale=new U(w,w,(b-a).magnitude);
+        }
+        U D(U p)=>DeckRoot.TransformPoint(p);
+        void Hands(float time)
+        {
+            var c=Self;float elapsed=c.Gesture==Act.None?1:(S.Tick-c.GestureTick)*.02f;
+            bool bait=c.Gesture>=Act.Take&&c.Gesture<=Act.Park;
+            U goal=U3(S.Slot(Mathf.Clamp(c.GestureSlot,0,S.Hooks.Length-1)))+new U(.07f,.17f,0);
+            if(c.Gesture==Act.Take)goal=new U(-1.98f,1.02f,5.24f);
+            else if(c.Gesture==Act.Lay||c.Gesture==Act.Ice)goal=U3(Set.Table)+U.up*.18f;
+            else if(!bait)goal=U3(Set.Control)+U.up*.21f;
+            for(int j=0;j<2;j++)
+            {
+                var h=hands[j];bool show=!under&&!(exterior&&S.Pilot==Me)&&!c.Swim;
+                h.gameObject.SetActive(show);wrists[j].gameObject.SetActive(show);if(!show)continue;
+                int dir=j==0?-1:1;
+                var idle=Eyes.transform.TransformPoint(new U(dir*.193f,-.205f,.417f));
+                float reach=elapsed<.48f?Mathf.Sin(Mathf.PI*elapsed/.48f):0;
+                if(c.Target!=0)reach=Mathf.Max(.8f,reach);
+                if(V.Distance(c.Pos,Set.Control)>2.5f&&c.Gesture!=Act.Lay)reach=0;
+                h.position=U.Lerp(idle,D(goal)+Eyes.transform.right*(dir*.079f),reach);
+                h.rotation=Eyes.transform.rotation*Q.Euler(7,-dir*(15+reach*39),dir*19);
+                for(int k=0;k<5;k++)fingers[j,k].localRotation=Q.Euler(16+reach*53,k==4?-33:0,0);
+                Bar(wrists[j],Eyes.transform.TransformPoint(new U(dir*.275f,-.37f,.045f)),h.position,.118f);
+            }
+        }
+        void ShowFish(Hook h,int i,float time)
+        {
+            var f=fish[i];bool visible=h.Kind!=0&&(h.Reserved||h.Cargo>=Cargo.Cradle&&h.Cargo<=Cargo.Table||h.Cargo==Cargo.Dropped);
+            f.gameObject.SetActive(visible);if(!visible)return;
+            bool flat=h.Kind==Species.Halibut;
+            U p=U3(h.P);
+            if(h.Cargo==Cargo.Cradle||h.Cargo==Cargo.Tray)p=sling.position+U.up*.14f;
+            if(h.Cargo==Cargo.Table)p=D(U3(Set.Table)+new U(.38f,.15f,0));
+            if(h.Cargo==Cargo.Hands)
+            {
+                var c=S.Crew[h.HeldBy];p=D(U3(c.Pos)+Q.Euler(0,c.Yaw,0)*new U(0,1.23f,.44f));
+            }
+            if(h.Cargo==Cargo.Dropped)p=D(U3(h.Drop)+U.up*.1f);
+            float kick=flat?Mathf.Sin(5*time)*24:Mathf.Pow(Mathf.Max(0,Mathf.Sin(12*time)),4)*32;
+            f.position=p;f.localScale=flat?new U(2.07f,.58f,1.24f):U.one;
+            f.rotation=DeckRoot.rotation*Q.Euler(0,0,kick);
+            tails[i].localRotation=Q.Euler(0,42*Mathf.Sin(time*11),0);
+        }
+        void LateUpdate()
+        {
+            if(!Local||S==null)return;
+            var s=S;float time=s.Tick*.02f;var q=s.Hull.Rotation;
+            var targetPose=new Q(q.X,q.Y,q.Z,q.W);
+            float blend=displayed?1-Mathf.Exp(-21*Time.deltaTime):1;
+            DeckRoot.SetPositionAndRotation(U.Lerp(DeckRoot.position,U3(s.Hull.Origin),blend),Q.Slerp(DeckRoot.rotation,targetPose,blend));
+            foot=U.Lerp(foot,U3(Self.Pos),blend);
+            if(!displayed)travel=s.WheelTravel;
+            displayed=true;
+            speedNeedle.localRotation=Q.Euler(0,0,111-Mathf.Abs(view.Speed)*53);
+            loadNeedle.localRotation=Q.Euler(0,0,111-s.Load*.027f);
+            leadPointer.localRotation=Q.Euler(0,0,95*s.Side);
+            var c=Self;var eyes=Eyes.transform;
+            under=Keyboard.current!=null&&Keyboard.current.uKey.isPressed&&s.Released>0;
+            if(s.Pilot!=Me)exterior=false;
+            eyes.position=D(foot+U.up*(c.Duck?1.09f:1.62f));
+            eyes.rotation=Q.Euler(pitch,view.Course+yaw,0);
+            if(exterior){eyes.position=D(new U(-10,7,-5));eyes.LookAt(D(new U(-1,0,8)));}
+            if(under){var point=U3((s.Current??s.Hooks[0]).P);eyes.position=point+new U(1.2f,.68f,1.52f);eyes.LookAt(point);}
+            if(c.Swim){eyes.position=D(new U(2.62f,-.91f,-1.2f));eyes.LookAt(D(U3(Set.Ring)));}
+            Surface(time,D(U3(Set.Guide)));
+            for(int j=1;j<=6;j++)
+            {
+                var person=s.Crew[j];var b=bodies[j];
+                b.gameObject.SetActive(person.Online&&(j!=Me||exterior));
+                b.localPosition=person.Swim?new U(2.6f,-2.61f,-1.35f):U.Lerp(b.localPosition,U3(person.Pos),blend);
+                b.localRotation=Q.Euler(0,person.Yaw,0);b.localScale=new U(1,person.Duck?.74f:1,1);
+            }
+            Hands(time);
+            travel+=(s.WheelTravel-travel)*blend;
+            wheel.localRotation=Q.Euler(0,0,travel*298);
+            lever.localRotation=Q.Euler(s.Drive==Drive.Brake?0:s.Drive==Drive.Ease?-41:35,0,0);
+            indicator.GetComponent<Renderer>().sharedMaterial=s.Estop||s.Snagged||s.Crossed!=0?Orange:s.Drive==Drive.Brake?Yellow:Green;
+            needle.localRotation=Q.Euler(s.Load*.016f-59,0,0);
+            motor.volume=Mathf.MoveTowards(motor.volume,Mathf.Abs(s.Feed)*.19f+s.Load/22000,Time.deltaTime*2);
+            motor.pitch=.67f+Mathf.Abs(s.Feed)*.24f-s.Load/44000;engine.pitch=.76f+Mathf.Abs(view.Speed)*.09f;
+            var guide=D(U3(Set.Guide));lines=0;
+            var home=new U(-2.04f,1.1f,5.23f);
+            sling.localPosition=U.MoveTowards(sling.localPosition==U.zero?home:sling.localPosition,
+                s.Stage==Stage.Rail?new U(-3.56f,1.23f,5.22f):home,Time.deltaTime*2.7f);
+            bool afloat=s.Stage>=Stage.Setting&&s.Stage<Stage.Done;
+            bool attached=s.Stage>=Stage.Picked&&s.Stage<Stage.Done;
+            flagA.gameObject.SetActive(afloat&&(!attached?s.FromB||!s.Cut:s.FromB&&!s.Cut));
+            flagB.gameObject.SetActive(afloat&&s.Stage!=Stage.Setting&&(!attached?!s.FromB||!s.Cut:!s.FromB&&!s.Cut));
+            flagA.position=U3(s.A);flagB.position=U3(s.B);
+            weightA.gameObject.SetActive(flagA.gameObject.activeSelf);weightB.gameObject.SetActive(flagB.gameObject.activeSelf);
+            weightA.position=U3(s.A)-U.up*Mathf.Min(time*1.8f,Set.Depth(s.A));
+            weightB.position=U3(s.B)-U.up*Set.Depth(s.B);
+            if(s.Stage==Stage.Rack||s.Stage==Stage.Setting)
+            {
+                var buoy=s.Stage==Stage.Rack?flagA:flagB;var sinker=s.Stage==Stage.Rack?weightA:weightB;
+                buoy.gameObject.SetActive(true);sinker.gameObject.SetActive(true);
+                bool launch=s.Stage==Stage.Rack?s.Armed:s.Released>0&&s.Drive==Drive.Brake;
+                buoy.position=D(launch?new U(-3.44f,1.66f,5.22f):new U(-2.63f,.45f,5.82f));
+                sinker.position=buoy.position-DeckRoot.forward*.21f-U.up*.22f;
+            }
+            if(weightA.gameObject.activeSelf)Span(flagA.position,weightA.position,.03f);
+            if(weightB.gameObject.activeSelf)Span(flagB.position,weightB.position,.03f);
+            var aim=aimedB?flagB:flagA;
+            tool.gameObject.SetActive(nearRail&&s.Stage==Stage.Soak&&U.Distance(aim.position,guide)<4.8f);
+            if(tool.gameObject.activeSelf)Bar(tool,D(U3(Set.Control)+U.up*.46f),aim.position+U.up*.28f,.04f);
+            U prev=weightA.position;bool linked=weightA.gameObject.activeSelf;
+            if(afloat)
+            {
+                Span(guide,wheel.position+U.up*.17f,.025f);
+                Span(wheel.position+U.up*.17f,D(new U(-2.03f,.93f,5.03f)),.07f);
+            }
+            if(s.Stage==Stage.Setting&&s.Released==0)Span(weightA.position,guide,.16f);
+            for(int i=0;i<16;i++)
+            {
+                bool exists=i<s.Hooks.Length&&s.Hooks[i].Place!=Place.Lost;
+                hooks[i].gameObject.SetActive(exists);trayBait[i].gameObject.SetActive(i<s.Loose);
+                if(!exists){fish[i].gameObject.SetActive(false);pieces[i].gameObject.SetActive(false);linked=false;continue;}
+                var h=s.Hooks[i];if(h.Place!=Place.Sea)linked=false;var p=D(U3(s.Slot(i)));
+                if(h.Place==Place.Sea)
+                {
+                    var point=U3(h.P);
+                    if(linked)Span(prev,point,.075f);
+                    linked=true;prev=point;
+                    p=point+new U(.22f+.04f*Mathf.Sin(time*2+i),-.08f,.07f);
+                    if(h==s.Current&&s.Stage>=Stage.Rail)p=sling.position+DeckRoot.forward*.35f+U.up*.15f;
+                    Span(point,p+U.up*.11f,.045f,.007f);
+                }
+                else
+                {
+                    if(i==slot&&nearRail&&h.Claim==0)p+=U.up*.024f;
+                    if(h.Claim>0)p+=DeckRoot.TransformVector(new U(.12f,.14f,0));
+                    if(h.Place==Place.Returned)p+=DeckRoot.TransformVector(new U(-.15f,.06f,0));
+                    if(i==s.Released&&s.Stage==Stage.Setting)
+                    {
+                        float v=Mathf.Clamp01((s.Material/Set.Spacing-i-.68f)/.32f);p=U.Lerp(p,guide,v)+U.up*.24f*Mathf.Sin(v*Mathf.PI);
+                    }
+                    if(s.Crossed>0&&(i==s.Crossed||i==s.Crossed-1))p+=DeckRoot.forward*(i==s.Crossed?-.085f:.085f)+U.up*.09f;
+                }
+                hooks[i].position=p;hooks[i].rotation=DeckRoot.rotation;
+                pieces[i].gameObject.SetActive(h.Bait||Self.Portion&&i==slot);
+                pieces[i].position=h.Bait?p+DeckRoot.TransformVector(new U(0,.034f,.045f)):hands[0].position+hands[0].forward*.08f;
+                ShowFish(h,i,time);
+            }
+            if(s.Released>0&&s.Stage==Stage.Setting)Span(U3(s.Hooks[s.Released-1].P),guide,.08f+s.Slack*.3f);
+            if(s.Stage!=Stage.Setting&&s.Released>0&&weightB.gameObject.activeSelf&&s.Hooks[s.Released-1].Place==Place.Sea)Span(U3(s.Hooks[s.Released-1].P),weightB.position,.1f);
+            if(attached&&s.Current!=null)Span(guide,U3(s.Current.P),Mathf.Min(2,s.Slack*.58f));
+            if(s.Overboard>0&&s.Crew[s.Overboard].Ring){ring.localPosition=new U(2.6f,-1,-1.35f);Span(D(U3(Set.Ring)),ring.position,.15f);}
+            else ring.localPosition=U3(Set.Ring);
+            for(int i=lines;i<cables.Length;i++)cables[i].enabled=false;
+        }
+    }
+}

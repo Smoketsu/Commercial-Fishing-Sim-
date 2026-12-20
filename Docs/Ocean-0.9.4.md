@@ -2,6 +2,172 @@
 
 Branch `feature/0.9.4-ocean` starts at integrated main `7ad96af66b6cd133ce7b7f4d87fa047f600df93b`. Target Unity 6000.0 LTS HDRP 17.0.x on Windows. Use the same protocol 15 build on all PCs. CFY4 and packet sizes are unchanged. This is an isolated integration candidate.
 
+## Foam lighting | Next Unity capture request
+
+Start with the integrated adaptive wake from [the latest reply](Integration-Reply-0.9.4-ocean.md). Apply the lighting commit as a patch. Keep the integrated HullContact audio changes. No scene or pipeline changes are needed. Leave the earlier Adaptive and DepthBands images intact.
+
+The overlay used nearly white RGB at every light level. It now reads the sun's current intensity, color and elevation plus the weather sky exposure. The foam palette modulates that light, HDRP applies camera exposure through its shader multiplier, and fog reduces the contrast against the rendered water with distance. This covers the wake, prop boils, bow contact, spray and overwash. Native HDRP Water and foam, depth clearance, simulation, weather, audio and fishing are unchanged. Sky fill and distance fog are approximations for the Sea Trial volume. Local shadows and volumetric light shafts are outside this change.
+
+1. Run **WakeImage.FoamDay** and **WakeImage.FoamStorm** as Play Mode tests in the Editor with graphics and the same Sea Trial, HDRP High Fidelity, GPUReadback and fixed exposure. Copy the logged folders to `Docs/Ocean/Wake/Unity/Lighting/Day/` and `Docs/Ocean/Wake/Unity/Lighting/Storm/` on the ocean branch. Return all **20 original PNGs per run** plus the Wake logs and Unity/HDRP versions. Send partial results and errors if a run fails.
+2. Compare **Unlit**, **Lit**, **Repeat** at 030 cruise, 255 and 317 in the turn, and 475 in neutral. Compare within each preset. The unlit controls bypass only the new light and fog factors. All three use the same adaptive depth and opaque guard. Check for persistent glow, lost spray detail, dull or muddy daylight whites and a disappearing storm trail. Compare native whitecaps to the spray and wake. Confirm the two controls agree. Highlight counts are screen-space clues and include unrelated surfaces.
+3. Check **GearUnlit**, **GearLit**, **GearGuard** and **GearRepeat** at 030 and 475. Review the buoy, fine line, float and transom at full resolution. Report any changed guard interiors or zero coverage. Check live deployed gear separately. Test the approach and departure of a moving front at low and high sun. Look for abrupt brightness jumps, trails visible through fog and low-angle leaks. Include a live exterior and helm capture in the squall and note GPU cost if available.
+4. Also run **WakeImage.AdaptiveClearance** and **OceanSmoke.NativeDisplacementContactAndCut**. Keep regression captures separate. Share any projection misses with the frame and preset.
+
+Local checks passed for the portable suite including 1,152 sea runs and 32 drive comparisons. At a 37° sun angle the model predicts storm foam luminance at 17% of clear before exposure and fog. The 100-step front test checks a continuous decrease. The shader was compiled offline with HDRP inputs stubbed. Unity compilation and the final appearance still need verification.
+
+## Adaptive stern wake | Previous capture request
+
+Use the combined tree that includes `cf4d9cd` and the [third integration reply](Integration-Reply-0.9.4-ocean.md). Apply SailingFoam.shader and WakeImage.cs together. Reuse the same generated Sea Trial, HDRP High Fidelity and GPUReadback. No scene regeneration, profile, physics, network, vessel or gear changes are required. The normal material now uses the adaptive correction. The earlier fixed 8 cm trial is still available in DepthBands.
+
+1. Run **Minnow.PlayTests.WakeImage.AdaptiveClearance** in the open Editor with graphics. Return all **20 original 960 × 1080 PNGs** from the logged MinnowWake directory to `Docs/Ocean/Wake/Unity/Adaptive/` on this branch with the Wake console lines, Unity and HDRP versions, and any warnings. Keep the previous DepthBands files. Please return the captures even if the trial fails visual review.
+2. Compare **Exterior** (original), **Adaptive** (new normal material) and **Repeat** (original again) at **030** cruise, **255** in the port turn, **317** later in the turn and **475** in neutral. These are the previous camera and path. Check that controls match. Look for remaining holes, detached edges, foam on the transom and bright overlaps. Preserve dark water between lanes.
+3. At 030 and 475 there are also **GearBefore**, **GearAdaptive**, **GearGuard** and **GearRepeat** close-ups with copies of the actual practice pot buoy, fishing float and line across the center wake. They are posed test objects. Inspect the ladder, hull stripe, buoy edges, float tip and line at full resolution. GearGuard marks in magenta the fragments that would have passed shifted depth but are blocked by the original opaque depth. This overlay is diagnostic only. Compare the same pixels in the other three shots. A zero sample count is inconclusive, not a pass. Check narrow lines by eye even if the interior check is clean.
+4. Confirm with **WakeImage.CalmPortTurn** and **OceanSmoke.NativeDisplacementContactAndCut**. Check an actual vessel reversing and crossing its trail, plus deployed gear from the integrated fishing builds. Include low and overhead angles. Transparent or late-drawn objects that do not contribute opaque depth need separate inspection. If any leaks occur, record frame and camera, then inspect the depth pyramid and ForwardOnly draw at that pixel. Report GPU time and material errors.
+
+### Implementation and local checks
+
+The three historical wake strips widen and use progressively farther-spaced rows. The depth allowance ramps in over the first 0.02–0.16 seconds. It then grows smoothly from 8 cm to 16 cm between ages 0.30 and 2 seconds. It fades at grazing angles, is capped at 24 cm along the ray and is disabled within 1 m of the camera. Only projected Z changes. The hardware depth test stays enabled. Where a solid is present, ties within eight 24-bit depth steps favor that solid. This keeps rounding differences at the intersection from drawing isolated bright pixels. The original projected depth also has to pass against HDRP's opaque depth pyramid, read with LoadCameraDepth. The short prop footprints, bow, spray, water surface and shared samplers are unchanged.
+
+The isolated shader test used the same 12 kn mesh and 32 phases per ripple setting as the earlier offline experiment. These percentages measure missed triangle coverage including feathered edges. They do not measure the number of visible holes in Unity.
+
+| Synthetic ripples | Original | Fixed 8 cm | Adaptive |
+| --- | ---: | ---: | ---: |
+| Half amplitude | 1.89% | 0.011% | 0.004% |
+| Reference | 18.26% | 0.445% | 0.142% |
+| 1.5× amplitude | 27.76% | 3.312% | 0.861% |
+
+Flat-surface control images matched. A rectangular plate, a disk and two thin diagonal lines placed 1, 5, 10, 15 and 19 cm in front of the wake had zero changed foreground pixels in the guarded test. Both depth conventions passed isolated HLSL compilation and SPIR-V validation. Tools/Checks matched the previous run. An additional offline replay used the same four cameras and two close-ups with the Tin Minnow mesh, the C# trail and dimension-matched gear approximations. Early tests showed isolated changes at nearly equal depths. After the tolerance adjustment, switching only the depth shift on and off with the opaque guard active changed zero visible foreground samples above 0.003 per linear color channel across those six views. Native Editor import, gear captures and in-game validation are pending.
+
+## Previous stern wake investigation | Fixed 8 cm diagnostic
+
+Compare the original [cruise frame](Ocean/Wake/Unity/Exterior-030.png) and [second run](Ocean/Wake/Unity/Exterior-030-60f4688.png). The dark islands move. Both runs passed the display miss assertion. A sample near (330,940) from the top left of the original frame has median RGB (0,10,6), very close to open water. The trail shader has a positive teal color floor and the center jet has an opacity floor where density is high. Water showing through is the leading explanation. The editor captures alone cannot distinguish depth rejection, a gap in mesh coverage and a later draw.
+
+HullContact.Show samples one height and normal per station per lane. Its tangent plane sits 42 mm above that point. The outer vertices can be metres away. TrialBuilder sets cpuEvaluateRipples to false, Ocean enables visible ripples and the display projection excludes deformation. Check the active waterScriptInteractionsMode before attributing any residual to CPU sampling. The mesh can cross the visible surface even with zero projection misses. Do not change the shared water simulation or the buoyancy sampler for this test.
+
+### Run in the Editor on the combined scene
+
+1. Take WakeImage.cs and SailingFoam.shader together. Leave the current scene and Sailing settings in place. The extra shader variant is enabled only on a temporary material by **Minnow.PlayTests.WakeImage.DepthBands**. The production path is unchanged. Run that test in an open Editor with graphics. Use the logged MinnowWake folder. Record Unity, HDRP, resolution, active water script interactions mode and any errors.
+2. Return the four PNGs per tick for 030, 255, 317 and 475 plus the Wake log lines. **Exterior** is normal. **Trial08** tests up to 8 cm of extra vertical clearance by changing projected depth only. **Depth** compares all five copies of the identical trail geometry against one depth buffer in one draw. **Repeat** restores normal rendering. The test pauses scaled time between captures. Check that the controls match before comparing the other images. Rendering history or late readbacks can shift the water.
+3. Inspect the interior of the center and outer lanes away from hull, gear and land. The diagnostic covers the full mesh including intentionally transparent edges. A color in the mask indicates the smallest tested depth allowance at which any trail triangle at that pixel passes. The allowance fades near the transom and at grazing angles, with a 24 cm limit along the ray.
+
+| Depth image | Interpretation |
+| --- | --- |
+| Cyan | Passes at normal depth. If dark, inspect foam alpha and later draws. |
+| Yellow | First passes at up to 4 cm extra. |
+| Orange | First passes at up to 8 cm extra. |
+| Purple | Needs the 16 cm trial. |
+| Red | Only the footprint reference passed. This can include legitimate foreground occlusion. |
+| No diagnostic tint | No trail triangle there. Check strip joins, winding and projection misses. |
+
+4. A patch that stays dark in both controls, aligns with yellow or orange and fills in Trial08 demonstrates depth rejection. Check pixel history to identify which draw wrote the occluding depth. The log counts approximate yellow/orange pixels dark in both controls and how many brightened. Its thresholds assume these captures' exposure. Do not use them for automatic visual sign-off. If the mask is cyan across the hole, inspect ForwardOnly and the subsequent transparent draws. Check the trial against gear and the stern before choosing a shipping adjustment. Keep normal depth testing enabled.
+5. Rerun **ContactImages.Exterior** and **ContactImages.Helm**. Return 070, 150 and 540 as well as the bow spray comparison requested below. The integrated fixture disables SeaTrial before InletView.Show moves its staged animals off the origin. InletArt.Animals places a Minke and Downwind spout there. The fin tip (0,3.042,-1.872) projects to pixel (388,293) in 070 and the nose projects to (53,387) in 150. Both match the reported intrusions. The test now temporarily hides only those unplaced wildlife roots and restores them on exit. No changes to live scenery, vessel position or instruments. This is separate from the wake at Z above 200 m.
+
+### Offline control
+
+![Stern wake depth experiment](Ocean/Wake/DepthTrial.jpg)
+
+The experiment used the 12 kn course mesh at tick 274, the project textures and compiled vertex and fragment functions with a replacement projection wrapper, a flat sampled surface and synthetic depth. A top-down perspective camera at 18 m recorded 640 × 800 pixels. Four waves had amplitudes of 47, 29, 22 and 13 mm. The measure is the rejected fraction of the projected triangle footprint, including feathered edges. These are not Unity measurements or estimates of the percentage of visible foam lost in game.
+
+| Ripple amplitudes | Original rejection | With up to 8 cm extra |
+| --- | ---: | ---: |
+| Flat control | 0% | 0% |
+| Half | 1.89% | 0.01% |
+| As specified | 18.26% | 0.44% |
+| 1.5 times | 27.76% | 3.31% |
+
+Each nonzero case used 32 phases. The flat images matched exactly. The HLSL stages compiled and passed SPIR-V validation with and without the test keyword. The C# files passed syntax checks and Tools/Checks output matched the previous run. Native Unity compilation, the depth capture and the final choice of clearance are pending.
+
+## Bow spray attachment | Unity retest
+
+Compare to `60f4688`. The [integration reply](Integration-Reply-0.9.4-ocean.md) at `7069ef4` covers the earlier wake only. Keep its captures and the integrated audio work. Apply both the contact pass and the attachment revision if coming from `93ffef0`. Use the existing scene, rig, HDRP Water and materials. No new dependencies, controls, network data, physics changes or scene regeneration.
+
+[Low starboard close-up, frame 227](Ocean/Contact/Attached.jpg) · [Helm through the starboard window, frame 350](Ocean/Contact/SheetHelm.jpg)
+
+These are offline model comparisons with the previous version on the left or top. They use the boat mesh, matched poses, C# contact and spray data and compiled foam fragment functions. Synthetic waves, depth, lighting and glass differ from HDRP. The editor still needs to confirm that the crest meets the visible plating.
+
+- The previous broad airborne sprites could move away from the hull as a unit. The new sheet shares two positions at each rib with the bow crest, which builds closer to the plate. Its outer edge curls aft. Moving spray starts on a valid edge of the sheet. A stationary impact can still splash at the sampled bow waterline. Lost projections interrupt the mesh. The atlas now textures the thinning edge.
+- Packets split into 16 small droplets that start together and separate under their own launch velocities, shared gravity and wind. Short streaks use projected velocity relative to the vessel. The storm sheet, glass, wipers, prop drive, persistent track and host sampling contract are unchanged.
+- Run `Minnow.PlayTests.ContactImages.Exterior` and `.Helm` on both builds with wake, displacement and spray enabled. Return 227 and 274 at cruise and 350 and 398 in the turn. Include 2–3 seconds of motion at the low camera if possible. Inspect the visible seam against the red stripe, especially when rolling out of the water. Watch for a floating wall of foam, droplets from a dry shoulder, a cut through the base or spray visible inside the cabin. The helm should see intermittent individual drops beyond the side glass.
+- The additional quads need profiling. The 625-frame course peaked at 224/256 source slots, 51 packets and 987 drawn droplets. The cruise mean was 586 small quads versus 122 mixed quads before. The old large translucent cards are gone. Compare CPU mesh upload, GPU overdraw and allocations in the same warmed shots. No additional display projections are needed. The F3 source counter is not the rendered quad count.
+
+### Portable verification
+
+`dotnet run --project Tools/Checks -c Release` passed. Regenerated ContactCourse.bytes matched exactly. All 30,880 sampled root positions coincided and all 1,518 sampled forward launches were within 0.1 mm of a valid edge. The peak sampled contact surface rose from 0.69 to 0.80 m above the model sea, excluding the curled sheet and airborne droplets. Extra tests checked 1,477 launches at 25, 50 and 120 Hz with missing starboard projections during the last second. The previous and revised logs match outside the contact measurements, including 1,152 reduced sea runs and 32 drive comparisons. The isolated foam fragment compiled and passed SPIR-V validation. Unity shader import and Play Mode remain outstanding.
+
+## Earlier bow, hull, spray and propeller pass | 60f4688
+
+The baseline is the merged wake at `93ffef0` (integrated in `6af5af2`). This pass keeps the 24-second track, native HDRP 17 Water, vessel forces, shared sampling contract and multiplayer payloads. It changes the immediate water contact only. Take the changes as a patch on the integrated game and retain the audio upgrades in HullContact. No changes to the production camera, rig, controls, boat mesh, crew, shoreline, fishing or overboard systems.
+
+### Visual targets
+
+[Acceleration and prop wash](Ocean/Contact/Prop.jpg) · [Starboard bow at cruise](Ocean/Contact/Starboard.jpg) · [Spray through the side window](Ocean/Contact/Helm.jpg)
+
+These are offline comparisons. The earlier wake is on the left or top. The synthetic renderer uses the 0.9.4 loft, both compiled SailingFoam fragment functions, C# poses, spray and mesh samples. It approximates surface projection, compositing, illumination and distant terrain. It omits native decal injection, exposure, pane reflections, live instruments, animated controls and crew. The side-window shot crops in from the helm. The small stern camera is a review inset only. No window at the helm provides a clear view of the actual screw.
+
+- At departure the prop wash should begin while the hull barely moves. Powered reverse throws water around both transom corners. Watch the older trail continue to disperse after neutral.
+- At 12 kn look for a continuous curved crest at each wet shoulder. A thin sheet peels outward above it. White spray should come and go at the window edges. No constant spray curtain at the wheel.
+- In the port turn check the two sides independently. A shoulder lifting clear should lose its crest. A failed projection must leave a gap instead of a triangle down to sea level. Keep the sealed cabin depression and the previous storm wash over the forepeak.
+- Use the same Sailing asset and scene references. Include the new SailingWater.Contact.cs and Resources/MinnowSpume.png with their metadata. The latter is an original, linear 4×4 spray atlas. Regenerate with `python Tools/Ocean/spume.py` from the repo root. It bakes a deterministic particle fan. At runtime the existing pooled particles supply trajectory, gravity and wind. The short-range churn uses the existing native surface and deep foam channels plus a textured overlay. It does not model underwater propeller blades or solve cavitation.
+
+### Unity comparison
+
+1. Run clean generated Sea Trial copies on the same graphics hardware and quality settings. For the baseline, copy only ContactImages.cs, ContactCourse.bytes and both meta files into PlayTests. For the candidate, include the complete patch. The F1 stock mode disables contact and cannot reproduce the prior wake.
+2. Run **Minnow.PlayTests → ContactImages.Exterior** and **ContactImages.Helm** in Editor Play Mode with graphics enabled. Both tests log a temporary folder containing seven PNGs each. Return both sets from both revisions with Unity and HDRP versions, timing and any console errors. Normal and close lenses vary per shot. Images exclude preview labels and the review inset.
+3. Run **OceanSmoke.NativeDisplacementContactAndCut**, including the first run after regeneration. Verify the resource, camera, deformation and foam passes. Report any intermittent station count failure with the simulation clock and display misses. Check **WakeImage.CalmPortTurn** for long-trail regressions. Repeat the shots under normal player control to verify the live waterline. The fixture replays poses against a different wave field, so exact splash timing will differ from the model.
+4. Use warm 1080p and 1440p runs for cost comparisons. Toggle wake, displacement and spray separately. Check host and guest plus a six-player storm. Inspect transparent sorting through glass, depth near the rail, fog, rapid yaw, cuts, FPS drops and wake continuity after reversal. Never feed display-only queries into buoyancy.
+
+| Frames at 25 fps | Pass | Captures |
+| --- | --- | --- |
+| 0–99 | Calm departure with throttle ramp | 070 |
+| 100–299 | Bow quarter and low close-up at cruise | 150, 227, 274 |
+| 300–474 | Hard port turn through moderate swells | 350, 398 |
+| 475–624 | Low-speed approach, astern thrust and neutral | 540 |
+
+### Portable measurements
+
+Run `dotnet run --project Tools/Checks -c Release`. To regenerate the fixture, set MINNOW_CONTACT to an output file and compare that file with Assets/Minnow/PlayTests/ContactCourse.bytes. It holds 850 little-endian records of 80 bytes, including 75 warm-up frames for each maneuver. Each record holds shot and simulation step as two int32 values followed by float32 clock, lever, origin, xyzw rotation, velocity, angular velocity and centre of mass. The input model steps at 50 Hz. The preview samples the effects every second tick. Editor playback updates the contact mesh at 25 Hz.
+
+The 625-frame model peaked at 205 of 256 spray slots including up to 47 animated fans. Mean values below cover 7.00–11.96 s at approximately 12 kn. Crest values refer to the highest overlay vertex per frame relative to the synthetic sea. They are not measurements of HDRP water height.
+
+| Metric | Earlier wake | Contact pass |
+| --- | ---: | ---: |
+| Mean highest bow overlay point | 0.17 m | 0.46 m |
+| Mean displayed droplets and fans | 29 | 122 |
+| Mean contact mesh vertices | 534 | 1,296 |
+| Mean display projection requests | 100 | 132 |
+
+These counts assume successful projections. Each side adds twenty height requests and replaces four old hull patches. No new gameplay probes or decals. All 82 portable scenarios, 1,152 reduced sea runs and 32 drive comparisons passed. Additional checks cover contact geometry, invalid projections, reset, the disabled path, spray and reverse. Verify actual GPU and CPU cost in Unity before accepting these settings.
+
+## Calm-water wake comparison | Unity handoff
+
+Compare against `f613e30cd4a2577b7853c35e2f89169b2de1678f` on this feature branch. This pass changes local rendering only. Keep the integrated 0.9.8 sound changes to HullContact when applying the visual edits. No edits to the vessel solver, rudder, hull mesh, cameras, weather, saves or network. Keep the existing scene, shaders and GUIDs. Copy both Resources images and their importer metadata. A previously configured 0.9.4 scene needs no new references. Confirm **Sailing → Wake Seconds** is 24 on the active asset. The tuning range is 8–30 s and the path also has a 224-station distance cap.
+
+[Exterior at cruise](Ocean/Wake/Cruise.jpg) and [exterior after turning to port](Ocean/Wake/Port.jpg) show the previous version on the left and this candidate on the right. These are offline reference frames from the branch's lofted vessel and both versions of SailingWater and the SailingFoam fragment program. The preview converts the HLSL fragment functions through SPIR-V to GLSL, reconstructs the overlay geometry, and uses synthetic waves, lighting, camera and compositing. It omits native HDRP decal displacement and foam injection. The existing Tools/Ocean movies use an older patch-only representation. Use the new Unity capture for acceptance.
+
+### Reproduction and evidence
+
+The matched model used a dry 6,400 kg hull and a 50 Hz step. Set OceanBench.Model(0) sea time to 10, amplitude to 0.14 m and course to 0.06 rad. Start 35 s before the clip. Use 70% ahead, launch assist 0.2 and port rudder −0.79 from 5 s until 11 s. Centre the rudder and cut to neutral at 16 s. Both sides used the same pose, sun, phase, exposure and 51° vertical lens for 500 frames at 25 fps. Cruise was 12.06 kn, falling to 10.78 kn at rudder release. Heading change reached 98°. These are reduced-model results.
+
+| Mean over the first 125 displayed frames | Previous | Revised |
+| --- | ---: | ---: |
+| History limit | 8 s | 24 s |
+| Furthest retained position aft of transom | 48.0 m | 146.9 m |
+| Overlay surface projections per frame | 149.1 | 154.2 |
+| Mesh vertices including ordinary spray | 1,429 | 711 |
+
+Retained distance includes fading samples. The full length need not appear white. Counts assume successful projections and exclude common bow and prop contact probes. They do not measure frame time. The portable suite passed before and after, including 82 scenarios, 1,152 reduced sea trials and 32 drive comparisons. Wake tests now check track position, taper lifetime, spacing, bounded counts and reversal at 25/50/60/120 Hz. Fragment checks passed with glslang and spirv-val. Unity import, shader variants, actual frames, native foam persistence and live network behavior remain unverified.
+
+### Capture in Unity 6000.0 with HDRP 17.0.x
+
+1. Use separate clean generated Sea Trial projects with the same graphics settings. For the previous build, copy only WakeImage.cs and its meta from this change into PlayTests. Keep the previous water code intact. The F1 stock setting changes the whole ocean and is unsuitable as the previous wake.
+2. Run **Minnow.PlayTests → WakeImage.CalmPortTurn** with graphics enabled in both. It uses the generated camera, a 25 s warm-up, interpolated one-second horizontal route samples and water-height following. Roll and pitch are level for repeatability. This is a visual fixture. The test logs a temporary directory containing Exterior-030.png, Exterior-255.png, Exterior-317.png and Exterior-475.png. Return both sets at native resolution with Unity/HDRP versions, console errors and projection misses. Confirm the stern stays connected, outer foam opens through the turn and neutral kills white prop churn before the older track disappears.
+3. Run **OceanSmoke.NativeDisplacementContactAndCut** and repeat the route at the helm and with the normal exterior C camera on a live vessel. Inspect the low rail for clipping or hovering, then rough water, astern, abrupt steering, cut, tow and guest join. Watch for a stale ribbon across a reset. HDRP owns an independent near-field foam buffer which can decay after mesh clearing. Check the Frame Debugger for DeformationAndFoam and FoamDecal. Confirm surface and deep foam remain local and the wheelhouse shelter never emits.
+4. Compare CPU/GPU timings, display queries, misses, overdraw and allocations at 1080p and 1440p with wake, spray and displacement individually toggled. Check a six-person host and guest. Keep gameplay queries unchanged. Inspect for overly bright foam at different exposures. Report actual player images before signing off.
+
+### Free asset provenance
+
+The two unchanged 1K JPG opacity maps come from ambientCG [Foam001](https://ambientcg.com/view?id=Foam001) and [Foam003](https://ambientcg.com/view?id=Foam003), released under [CC0](https://docs.ambientcg.com/license/). The matching imports are MinnowFoam001.jpg and MinnowFoam003.jpg in Runtime/Resources, with linear sampling, repeat wrap and mipmaps. Missing maps fall back to procedural breakup. No external package is required.
+
 ## Moving squalls | December 19 integration amendment
 
 This section supersedes earlier references to an unchanged storm schedule. Regenerate Sea Trial to link the new SquallBank component and shader. Keep one matching build on all PCs. The last padding byte of the 24-byte Danger value now carries local weather and strike flags. Protocol 15 and CFY4 sizes stay fixed. An older build would still interpret the clock as an impact deadline.
@@ -73,7 +239,7 @@ In WaterSurface.Simulation.cs changing speed, chaos, orientation or patch size i
 
 OceanSpectrum sums expected variance over independent 256² Phillips modes and two 500 m / ~68 m bands before horizontal remapping, fades and gusts. These estimates guided the presets. They are independent of the synthetic sea trials below. Confirm visible crests and CPU heights in Unity.
 
-HDRP handles whitecaps and local pressure through up to 14 pooled WaterDecals, sharing a cached 64² footprint in a 64 m region. SailingRidge targets HDRP 17.0's DeformationAndFoam atlas pass and writes pressure only. Check the installed package's pass name, target tag, atlas and Frame Debugger in both Editor and player. Native foam injection has independent texture history. A separate mesh makes the old track easy to clear exactly on cuts and keeps visible contact if decals are unavailable. SailingFoam draws broken surface patches and ballistic spray. Inspect transparent order through glass and over steep faces. A tangent plane is an approximation on a breaking crest. If the optional pressure pass fails, compare No displacement and keep the overlay.
+HDRP handles whitecaps and local pressure through up to 14 pooled WaterDecals, sharing a cached 64² footprint in a 64 m region. SailingRidge targets HDRP 17.0's DeformationAndFoam atlas pass and writes pressure, surface foam and deep foam into the X, Y and Z channels. Check the installed package's pass name, target tag, atlas and Frame Debugger in both Editor and player. Native foam injection has independent texture history. A separate mesh makes the old track easy to clear exactly on cuts and keeps visible contact if decals are unavailable. SailingFoam draws the local patches, three connected trails and ballistic spray. Inspect transparent order through glass and over steep faces. A tangent plane is an approximation on a breaking crest. If the optional pressure pass fails, compare No displacement and keep the overlay.
 
 ## Heavy storm revision
 
@@ -99,7 +265,7 @@ Regenerate Sea Trial after importing. TrialBuilder links HullContact to the Wind
 - `Hydro.DriveFactor` adds up to 20% ahead thrust at lever ≥0.60 and speed ≤3.5 m/s. It ramps in above 0.25 lever, fades smoothly to zero extra at 6.5 m/s and is disabled at redline. No reverse assist. The measured prop depth ramps thrust from 35% when fully exposed to full at 0.32 m immersion, with a 0.2 s full-scale transition. Existing support, rudder, heat, redline drag, flood factor, throttle ramp, docking limits and talents remain. Steering is still speed dependent.
 - Twelve supports stay at x = 0, ±1.78 m and z = ±1.43, ±4.29 m. They sit inside the broad waterplane before the bow taper. They are force locations rather than exact plating vertices. The deck is 0.80 m above mean water at dry equilibrium. Stock mass, inertia and draft stay in Hull.asset. Ballast and bilge change mass and center. The supported 32 kg tote, fish and boxes still apply downward point forces. They do not change inertial mass.
 - For 0.9.5 retune stem 6.18, transom 5.5, half-beam 2.3 and prop depth 1.28 m in Sailing.asset. Recheck the shoulder fractions against Loft.Shell, support footprint, prop and draft together. Keep changes to the mesh, deck and gauges separate.
-- SailingWater uses signed surge, angular point velocity, immersion change, per-side cooldown and jet effort. A 56-station ring spaces the path at 1.05 m, fades by eight seconds and caps spray at 256 droplets. HullContact has four synthesized sound sources with gain on Sailing.asset and reduced levels during radio and danger. Listen alongside fish, alarms and crew. Sailing geometry never modifies ISea.Height, swimming, fishing or the ring. Queries exclude deformation. No new hazard, leak, RPC, network field or impulse.
+- SailingWater uses signed surge, angular point velocity, immersion change, per-side cooldown and jet effort. A 224-station ring spaces the path at 1.05 m, fades by 24 seconds by default and caps spray at 256 droplets. HullContact has four synthesized sound sources with gain on Sailing.asset and reduced levels during radio and danger. Listen alongside fish, alarms and crew. Sailing geometry never modifies ISea.Height, swimming, fishing or the ring. Queries exclude deformation. No new hazard, leak, RPC, network field or impulse.
 - Before the moving squall amendment, shared edits covered TrialBuilder setup, SeaTrialProfile CSV, SeaTrial connect/display and guest clock, SeaTrial.Controls F1/F3, Scenarios.All and Tools/Checks registration and linked harness. Retain sibling additions in those locations. Keep the existing camera, HUD behavior, crest and recovery pool, CrewPeer, settlement, movement and fishing code. The displayed frame and interpolated effort drive local contact. Guests slew small clock errors up to ±16%, rebase on join, epoch changes or over one second of error, and clear stale contact after 320 ms. Test jitter and late joins during a front because the blend phase is reconstructed locally.
 
 ## Measurements outside Unity

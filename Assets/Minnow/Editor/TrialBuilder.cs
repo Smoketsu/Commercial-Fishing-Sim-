@@ -103,7 +103,7 @@ namespace Minnow.Editor
             a.rolloffMode=AudioRolloffMode.Linear;a.priority=205;
         }
 
-        static void EnableWater(HDRenderPipelineAsset hd)
+        internal static void EnableWater(HDRenderPipelineAsset hd)
         {
             var settings=hd.currentPlatformRenderPipelineSettings;
             if (settings.supportWater && settings.supportWaterDecals) return;
@@ -121,7 +121,7 @@ namespace Minnow.Editor
             AssetDatabase.CreateAsset(obj,path);
             return obj;
         }
-        static Camera CameraRig()
+        internal static Camera CameraRig()
         {
             var go=new GameObject("First person"){tag="MainCamera"};
             var cam=go.AddComponent<Camera>();cam.nearClipPlane=.045f;cam.farClipPlane=3500;
@@ -146,7 +146,7 @@ namespace Minnow.Editor
             EditorUtility.SetDirty(p);
             return c;
         }
-        static Ocean Environment()
+        internal static Ocean Environment(string prefix="")
         {
             var sea=new GameObject("Coastal trial area").AddComponent<Ocean>();
             sea.water=new GameObject("HDRP Ocean").AddComponent<WaterSurface>();
@@ -156,7 +156,7 @@ namespace Minnow.Editor
             sea.water.cpuEvaluateRipples=false;
             sea.bank=new GameObject("Moving squall").AddComponent<SquallBank>();
             sea.bank.shader=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Minnow/Runtime/SquallBank.shader");
-            sea.settings=Asset<OceanSettings>("Sailing");
+            sea.settings=Asset<OceanSettings>(prefix+"Sailing");
             var fx=sea.contact=sea.gameObject.AddComponent<HullContact>();
             fx.overlay=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Minnow/Runtime/SailingFoam.shader");
             fx.deformer=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Minnow/Runtime/SailingRidge.shader");
@@ -165,7 +165,7 @@ namespace Minnow.Editor
             Debug.Log($"Minnow Water {GraphicsSettings.currentRenderPipeline.name} / {QualitySettings.names[QualitySettings.GetQualityLevel()]} / {((HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline).currentPlatformRenderPipelineSettings.waterScriptInteractionsMode}");
             var volume=sea.sky=sea.gameObject.AddComponent<Volume>();
             volume.isGlobal=true;volume.priority=100;
-            var profile=volume.sharedProfile=Asset<VolumeProfile>("Trial sky");
+            var profile=volume.sharedProfile=Asset<VolumeProfile>(prefix+"Trial sky");
             var water=Component<WaterRendering>(profile);
             water.enable.Override(true);
             Component<VisualEnvironment>(profile).skyType.Override((int)SkyType.Gradient);

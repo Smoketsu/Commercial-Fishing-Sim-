@@ -5,18 +5,25 @@ using static System.MathF;
 namespace Minnow
 {
     // Display-space only. Never submit any of these points to the solver.
-    public sealed class SailingWater
+    public sealed partial class SailingWater
     {
         public struct Patch
         {
             public V Position,Forward;
             public float Width,Length,Foam,Lift,Seed;
+            // Lane zero is an isolated hull patch. A joined row follows the
+            // same lane three entries earlier (wash, port, starboard).
+            public int Lane;
+            public float Age;
+            public bool Join,Jet;
         }
-        public struct Drop { public V Position,Velocity; public float Age,Life,Size; }
-        struct Station { public V Point,Forward; public float Time,Power,Wash,Seed,Turn; }
-        public const int Capacity=56;
+        public struct Drop { public V Position,Velocity; public float Age,Life,Size,Strength; public bool Fan; public int Seed; }
+        struct Station { public V Point,Forward; public float Time,Power,Wash,Turn; public int Id; public bool Start; }
+        public const int Capacity=224;
+        public float Lifetime=24;
+        const float Spacing=1.05f;
         readonly Station[] history=new Station[Capacity];
-        public readonly Patch[] Patches=new Patch[Capacity*3+16];
+        public readonly Patch[] Patches=new Patch[Capacity*3+28];
         public readonly Drop[] Spray=new Drop[256];
         readonly float[] depth=new float[2],cool=new float[2],carry=new float[2];
         readonly bool[] primed=new bool[2];
@@ -26,7 +33,7 @@ namespace Minnow
         public float Wash,Speed,Slap,Hiss,Lap;
         public int ImpactSide;
         int epoch,head,serial;
-        bool ready,tracking;
+        bool ready,tracking,astern;
         float time;
         V last,origin;
         uint noise=3217;
@@ -146,17 +153,17 @@ namespace Minnow
         }
         public void Clear()
         {
-            Glass.Clear();Drain();Shelter=0;
+            Glass.Clear();Drain();ResetContact();Shelter=0;
             Count=Stations=Drops=head=serial=0;
             Wash=Speed=Slap=Hiss=Lap=0;
             ready=tracking=false;
             for(int i=0;i<2;i++){primed[i]=false;cool[i]=carry[i]=0;}
         }
-        void Stamp(V p,V forward,float width,float length,float foam,float lift,float seed)
+        void Stamp(V p,V forward,float width,float length,float foam,float lift,float seed,bool jet=false)
         {
             if(foam<.006f && lift<.005f)return;
             Patches[Count++]=new Patch{Position=p,Forward=forward,Width=width,Length=length,
-                Foam=Sat(foam),Lift=lift,Seed=seed};
+                Foam=Sat(foam),Lift=lift,Seed=seed,Jet=jet};
         }
         // The supplied sea returns NaN for missing display queries. Never make
         // a splash or an immersion derivative from a sea-level fallback.
@@ -173,6 +180,8 @@ namespace Minnow
             V fw=V.Normalize(Fishery.Flat(hull.Direction(V.UnitZ)));
             V side=V.Cross(V.UnitY,fw);
             Speed=V.Dot(hull.Velocity,fw);
+            Flow=(Flow+dt*Max(0,Speed))%4096;
+            Array.Clear(ValidRib,0,ValidRib.Length);
             Cabin(hull,sea,severity);
             Forepeak(hull,sea,now,dt,severity);
             if(SprayScale<=0)Glass.Clear();
@@ -184,8 +193,9 @@ namespace Minnow
                 ref var d=ref Spray[i];
                 d.Age+=dt;
                 if(d.Age>=d.Life){Spray[i]=Spray[--Drops];continue;}
-                d.Velocity+=(Wind*(1.1f+severity*4)-V.UnitY*9.81f)*dt;
-                d.Position+=d.Velocity*dt;
+                V acceleration=Wind*(1.1f+severity*4)-V.UnitY*9.81f;
+                d.Position+=(d.Velocity+acceleration*(.5f*dt))*dt;
+                d.Velocity+=acceleration*dt;
             }
             V prop=hull.World(new V(0,-PropDepth,-Transom));
             float h=sea.Height(prop);
@@ -199,9 +209,15 @@ namespace Minnow
             {
                 float k=i/3f;
                 V jet=Wash<0?fw:-fw;
-                float spread=Wash<0?(i%2*2-1)*(Beam+.16f):.21f*Sin(now*5+i);
-                V p=prop-fw*.35f+jet*(.2f+k*(Wash<0?1.75f:3.3f))+side*spread;
-                Stamp(p,fw,1.2f+k*1.5f,1.8f,churn*(1-.57f*k),churn*(.042f+.022f*Sin(13*now+i)),i);
+                float turn=Math.Clamp(hull.Angular.Y,-.45f,.45f);
+                float pulse=Sin(now*8.1f-i*1.9f);
+                float spread=Wash<0?(i%2*2-1)*(Beam+.22f+.47f*k):
+                    (.12f+.2f*k)*pulse-3.5f*turn*k*k;
+                V p=prop-fw*.36f+jet*(.28f+k*(Wash<0?2.24f:4.55f))+side*spread;
+                float load=churn*(1+.44f*(1-drive));
+                float width=(Wash<0?1.78f:2.04f)+k*(Wash<0?1.17f:2.67f);
+                Stamp(p,fw,width,3.0f+k,load*(1-.34f*k),
+                    load*(.095f+.045f*pulse),i,true);
             }
             for(int i=0;i<2;i++)
             {
@@ -243,59 +259,78 @@ namespace Minnow
                     float z=Stem+rake*(1-k)-k*k*4.3f-.16f*k;
                     V p=hull.World(new V(sign*x,-.8f,z));
                     float amount=j<2?speed*stemWet:pressure;
-                    float lift=(.13f-.066f*k)*amount;
+                    float lift=(.235f-.118f*k)*amount;
                     V tangent=V.Normalize(fw-outboard*(j<2?1.7f:.25f));
                     Stamp(p,tangent,.7f+k*.94f,1.88f+k*1.55f,amount*(.86f-.3f*k)+hit*.4f,lift,18*i+j);
                 }
-                carry[i]+=SprayScale*(dt*pressure*(8+29*ahead+plunge*28)+hit*46);
-                int n=(int)carry[i];carry[i]-=n;
-                for(int j=0;j<n && Drops<Spray.Length;j++)
-                {
-                    float up=.55f+Rand()*(1.6f*ahead+hit*3.9f);
-                    V start=bow+outboard*(.37f+Rand()*.34f)+fw*(rake*.53f-Rand()*.35f);
-                    start.Y=level+.07f;
-                    Spray[Drops++]=new Drop{Position=start,Velocity=hull.At(bow)*.48f+
-                        outboard*(1.3f+Rand()*2.4f)+V.UnitY*up,Age=0,
-                        Life=.16f+up*.13f,Size=.016f+.057f*Rand()};
-                }
+                Chine(hull,sea,i,outboard,fw,rake,speed*stemWet,pressure,plunge,hit,now);
+                ThrowSpray(i,hull,bow,outboard,fw,level,pressure,plunge,hit,dt,ahead);
             }
             // Leave stations where the transom actually travelled, independent of heading changes.
             V tail=Fishery.Flat(prop);
+            bool reverse=Speed<0;
             if(drive<=0 || wet<=0 || float.IsNaN(h)) tracking=false;
             else
             {
-                if(!tracking){last=tail;tracking=true;Record(tail,now);}
-                float distance=V.Distance(last,tail);
-                while(distance>=1.05f)
+                if(!tracking || astern!=reverse)
                 {
-                    last+=(tail-last)*(1.05f/distance);
+                    last=tail;tracking=true;astern=reverse;Record(tail,now,true);
+                }
+                float distance=V.Distance(last,tail);
+                while(distance>=Spacing)
+                {
+                    last+=(tail-last)*(Spacing/distance);
                     distance=V.Distance(last,tail);
-                    Record(last,now-Min(dt,distance/Max(.25f,Abs(Speed))));
+                    Record(last,now-Min(dt,distance/Max(.25f,Abs(Speed))),false);
                 }
             }
-            void Record(V point,float stamp)
+            void Record(V point,float stamp,bool start)
             {
                 history[head]=new Station{Point=point,Forward=fw,Time=stamp,Power=drive,
-                    Wash=churn,Seed=serial++%997,Turn=hull.Angular.Y};
+                    Wash=churn,Id=serial++,Turn=hull.Angular.Y,Start=start};
                 head=(head+1)%Capacity;Stations=Math.Min(Stations+1,Capacity);
             }
-            for(int j=0;j<Stations;j++)
+            // Thin distant samples by permanent ID. Re-indexing from the
+            // stern would shift the entire mesh on every new station.
+            float lifetime=Math.Clamp(Lifetime,8,30);
+            bool join=false;
+            // Bridge the fraction of a spacing since the last emission.
+            // This temporary row never becomes part of the saved track.
+            for(int j=tracking ? -1:0;j<Stations;j++)
             {
-                var a=history[(head-1-j+Capacity)%Capacity];
+                var a=j<0 ? new Station{Point=tail,Forward=fw,Time=now,
+                    Power=drive,Wash=churn,Turn=hull.Angular.Y}
+                    : history[(head-1-j+Capacity)%Capacity];
                 float age=now-a.Time;
-                if(age>=8){Stations=j;break;}
-                float fade=Sat(1-age/8);
-                float intensity=a.Power*fade*(.75f+.23f*Cos(a.Seed*2.4f+age*1.3f));
+                if(j>=0 && age>=lifetime){Stations=j;break;}
+                int stride=age<2?1:age<5?2:age<11?4:6;
+                if(join && !a.Start && a.Id%stride!=0 && j+1<Stations)continue;
+                float fade=Sat(1-age/lifetime);
+                float energy=a.Power*fade*(.58f+.42f*fade);
                 V axis=V.Cross(V.UnitY,a.Forward);
                 V center=a.Point+Wind*(.055f*age);
-                // Bubbles break up with age, the wash outlives the engine effort.
-                Stamp(center,a.Forward,1.65f+age*.6f,2.5f,intensity*(.26f+.62f*a.Wash)*fade,0,a.Seed);
-                for(int s=-1;s<=1;s+=2)
+                float spread=age*(.53f+1.05f*a.Power);
+                // Limit the inner crest before it folds through the turn centre.
+                float radius=Max(Beam+1,(.25f+6.5f*a.Power)/Max(.01f,Abs(a.Turn)));
+                float bend=Math.Clamp(a.Turn*1.35f,-.58f,.58f);
+                for(int lane=0;lane<3;lane++)
                 {
-                    float spread=Beam+age*(.54f+.95f*a.Power)+.2f*Sin(a.Seed+age);
-                    Stamp(center+axis*(s*spread),V.Normalize(a.Forward-axis*(s*.22f)),1+age*.41f,2.5f,
-                        intensity*(.66f+.39f*s*a.Turn),.042f*intensity*fade,a.Seed+s*17);
+                    int sign=lane==0?0:lane==1?-1:1;
+                    float offset=Beam+.24f+spread;
+                    if(sign*a.Turn>0)offset=Min(offset,.70f*radius);
+                    float width=sign==0 ? 3.4f+2.05f*Sqrt(age)+.27f*age
+                        : 2.4f+1.12f*Sqrt(age)+.24f*age;
+                    // Feather the open ends after a dry prop, stop or reversal.
+                    float taper=a.Start?0:(!join && j>=0?0:1);
+                    float foam=sign==0 ? energy*(.34f+1.04f*a.Wash)
+                        : energy*(.84f-.44f*sign*bend);
+                    Patches[Count++]=new Patch{Position=center+axis*(sign*offset),
+                        Forward=a.Forward,Width=width,Foam=foam*taper,Age=age,
+                        // Approximate footprint for the legacy patch-only film exporter.
+                        Length=2.5f*stride,
+                        Lane=sign==0?2:sign,Join=join};
                 }
+                join=!a.Start;
             }
         }
     }

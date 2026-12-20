@@ -36,10 +36,13 @@ namespace Minnow
     public sealed partial class Watch
     {
         readonly V[] deckSpeed=new V[6];
+        // Host only. Grip and flight timers restart during handoffs. Exposure never does.
+        readonly int[] firstAir=new int[6];
         readonly ushort[] looseAge=new ushort[6];
         void Swing(ref Rod r,int n)
         {
             looseAge[n]=0;
+            firstAir[n]=Fishing.Hold.Clock+1; // zero means no swing (direct rehearsal injection)
             int sign=n<3 ? -1:1;
             r.Give(0);
             r.Phase=RodPhase.Swing;
@@ -88,7 +91,8 @@ namespace Minnow
                 if(Grounds.Close(claimsByRail[n],true)!=1)return;
                 claimsByRail[n]=0;
             }
-            Fishing.Hold.Land();
+            Fishing.Hold.Land(firstAir[n]==0 ? Fishing.Hold.Clock : firstAir[n]-1);
+            firstAir[n]=0;
             if(markedBy!=null && Fishing.Hold.Clock<=markUntil && source==markedSchool)
                 markedBy.Credit(Contribution.Mark);
             r.Give(0);

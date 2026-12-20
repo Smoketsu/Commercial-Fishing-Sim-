@@ -130,6 +130,7 @@ namespace Minnow
                 Capacity=Math.Clamp(size,1,32);peak=Feeders=Math.Clamp(feeders,0,Capacity);feedingLevel=peak;startPhase=phase;
                 alive=Mask(Capacity);held=0;
             }
+            internal Func<V,float> floor;
             public FishSample Sample(int i,int tick)
             {
                 float t=tick*Motor.Dt;
@@ -140,7 +141,7 @@ namespace Minnow
                 float deep=CoreDepth+.56f*Sin(i*1.73f+t*.3f);
                 float mix=i>=peak?0:Math.Clamp((feedingLevel-i)*.38f+.62f,0,1);
                 float z=deep+(shallow-deep)*mix;
-                return new FishSample(i,p,Min(Soundings.Depth(p)-.4f,z+Alarm*6.5f));
+                return new FishSample(i,p,Min((floor==null?Soundings.Depth(p):floor(p))-.4f,z+Alarm*6.5f));
             }
         }
         static uint Mask(int n)=>n==32 ? uint.MaxValue:(1u<<n)-1;
@@ -151,6 +152,13 @@ namespace Minnow
         public readonly int[] Visible={0,0,0};
         public int Captured{get;private set;}
         public int Releases{get;private set;}
+        // Optional per-trip adapter. Existing Gull voyages have no regional overrides.
+        readonly IPracticeWater practice;
+        internal Population(int seed,IPracticeWater water,School[] schools)
+        {
+            Seed=seed;practice=water;Groups=schools;
+            foreach(var group in Groups)group.floor=water.Depth;
+        }
         public Population(int seed)
         {
             Seed=seed;
@@ -198,6 +206,7 @@ namespace Minnow
         public void Advance(V boat,float throttle,float speed)
         {
             Tick++;
+            if(practice!=null){practice.Move(this,boat,throttle,speed);return;}
             float noise=Math.Clamp(Max((Abs(throttle)-.16f)/.84f,(speed-5)/9),0,1);
             for(int i=1;i<Groups.Length;i++)
             {
@@ -248,7 +257,7 @@ namespace Minnow
                 {
                     var s=Groups[i];
                     float d=Inlet.Range(s.Center,boat)+(Visible[j]==i?-12:0);
-                    if(d>=range || s.Feeding==0 || !Soundings.Leg(boat,s.Center,0))continue;
+                    if(d>=range || s.Feeding==0 || !(practice?.Leg(boat,s.Center,0)??Soundings.Leg(boat,s.Center,0)))continue;
                     bool used=false;
                     for(int k=0;k<j;k++)if(Visible[k]==i)used=true;
                     if(!used){best=i;range=d;}
@@ -311,7 +320,7 @@ namespace Minnow
             {
                 for(int i=1;i<Groups.Length;i++)
                     if(Inlet.Range(point,Groups[i].Center)<=Groups[i].Spread)return -1;
-                if(!Soundings.Suitable(point) || Soundings.Depth(point)>36 ||
+                if(practice!=null || !Soundings.Suitable(point) || Soundings.Depth(point)>36 ||
                     unchecked((uint)(Seed*137+Tick*43+rail*29+revision*1879))%13!=0)return -1;
                 id=0;mask=uint.MaxValue;
             }

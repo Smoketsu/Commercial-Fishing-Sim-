@@ -1,0 +1,22 @@
+Known B | 3 baited, 9 spent, 12 returned, 6 iced | 103.24s incl scripted soak & approach
+Known B | 12 baited, 9 spent, 12 returned, 6 iced | 103.24s incl scripted soak & approach
+Known A | 3 baited, 9 spent, 12 returned, 6 iced | 104.98s incl scripted soak & approach
+Known A | 12 baited, 9 spent, 12 returned, 6 iced | 104.98s incl scripted soak & approach
+2 seats | 20 rescue state cycles / 400 public views / 5 dropped / 40 stale / 683 bytes
+4 seats | 20 rescue state cycles / 800 public views / 13 dropped / 79 stale / 683 bytes
+6 seats | 20 rescue state cycles / 1200 public views / 17 dropped / 118 stale / 683 bytes
+aligned 11.88 0.00 1.94 6.81 1860.06 66.63 19.05 0.54
+fast 11.94 1.00 1.81 7.06 5372.62 70.71 20.32 3.42
+bunched 11.94 1.00 2.00 6.81 5079.06 70.25 20.03 3.24
+barren 0.00 0.00 2.62 0.00 1242.50 51.40 6.68 0.54
+early 10.94 0.00 0.62 3.12 1759.50 61.00 13.99 0.54
+late 11.88 0.00 2.88 8.62 1906.88 68.51 20.96 0.54
+broadside 11.88 0.00 1.94 6.81 2938.88 104.69 19.76 1.03
+Model 2 seats, 50 ms each way, p=.02 | sends 416, drops 6, commands 54, accepted 53
+2 seats | 20 independent B pickup / fall / throw / pull / close cycles
+Model 4 seats, 50 ms each way, p=.02 | sends 481, drops 13, commands 60, accepted 57
+4 seats | 20 independent B pickup / fall / throw / pull / close cycles
+Model 6 seats, 50 ms each way, p=.02 | sends 547, drops 5, commands 66, accepted 61
+6 seats | 20 independent B pickup / fall / throw / pull / close cycles
+Hook 07 live core steering inputs, corrected in 3.38s, 06 landed, 150 ticks safe
+PASS 1531 counted assertions plus comparison and cooperation checks

@@ -5,6 +5,7 @@ Shader "Minnow/Water pressure"
     Properties
     {
         [HideInInspector] _AffectDeformation("Deformation", Float) = 1
+        [HideInInspector] _AffectFoam("Foam", Float) = 1
         [HideInInspector] _Shelter("Wheelhouse", Float) = 0
     }
     SubShader
@@ -37,7 +38,8 @@ Shader "Minnow/Water pressure"
                 }
                 float r=dot(i.uv,i.uv);
                 float v=saturate(1-r);
-                return float4(v*v*(1-2.25*r),0,0,0);
+                // HDRP 17 reads YZ as surface and deep foam per second.
+                return float4(v*v*(1-2.25*r),2.2*v*v,2.8*v,0);
             }
             ENDHLSL
         }

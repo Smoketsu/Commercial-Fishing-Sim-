@@ -1,0 +1,5 @@
+B3 rack against Sort plan overlap m2 0.7056
+B3 rack against Cut plan overlap m2 0.0
+B3 rack against Ice plan overlap m2 0.0
+PASS trace parser, synthetic report ahead, divergence and stale desk
+PASS 3 frozen CSVs, 510000 days, 170 contract summaries, 30 cohorts

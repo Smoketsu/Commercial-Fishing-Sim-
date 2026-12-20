@@ -7,7 +7,7 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     public enum TripStage : byte { Pier, Sailing, Replay, Settlement, Paid, Cleared, Failed }
-    public enum PortAction : byte { Captain, Mate, Depart, Bell, Payroll, Retry, Tie, CastOff, Train, Spec, Buy }
+    public enum PortAction : byte { Captain, Mate, Depart, Bell, Payroll, Retry, Tie, CastOff, Train, Spec, Buy, Install }
 
     public static class Harbor
     {
@@ -45,6 +45,10 @@ namespace Minnow
     public sealed class Receipt
     {
         public int Day,Seed,Opening,Signer=-1,Ticks,LooseCount,LooseCents,Escaped,Packed,Uncollected;
+        internal CargoItem[] Items=Array.Empty<CargoItem>();
+        public CargoBatch[] Cargo {get;internal set;}=Array.Empty<CargoBatch>();
+        public IReadOnlyList<CargoItem> Audit=>Array.AsReadOnly(Items);
+        public int FreshCents=>(Deposited-Cargo.Sum(c=>c.Count))*2500+Cargo.Sum(c=>c.Fresh);
         public int InBox(int i)=>(Packed>>(3*i))&7;
         public int[] Awards=Array.Empty<int>();
         public int[] Crew=Array.Empty<int>(),Wages=Array.Empty<int>(),Boxes=Array.Empty<int>();
@@ -52,11 +56,11 @@ namespace Minnow
         public Loss Disaster;
         public int Deposited
         {
-            get {int n=LooseCount;for(int i=0;i<Boxes.Length;i++) n+=InBox(i);return n;}
+            get {int n=LooseCount+Cargo.Sum(c=>c.Count);for(int i=0;i<Boxes.Length;i++) n+=InBox(i);return n;}
         }
-        public int GradeLossCents=>Deposited*2500-Boxes.Sum()-LooseCents;
-        public int OnTimeValue=>Boxes.Sum(c=>Harbor.Price(c,false))+Harbor.Price(LooseCents,false);
-        public int Gross=>Disaster!=Loss.None ? 0:Boxes.Sum(c=>Harbor.Price(c,Late))+(Late ? 0:Harbor.Price(LooseCents,false));
+        public int GradeLossCents=>FreshCents-Boxes.Sum()-LooseCents-Cargo.Sum(c=>c.Cents);
+        public int OnTimeValue=>Cargo.Sum(c=>Harbor.Price(c.Cents,false))+Boxes.Sum(c=>Harbor.Price(c,false))+Harbor.Price(LooseCents,false);
+        public int Gross=>Disaster!=Loss.None ? 0:Cargo.Sum(c=>Late && c.Loose?0:Harbor.Price(c.Cents,Late))+Boxes.Sum(c=>Harbor.Price(c,Late))+(Late ? 0:Harbor.Price(LooseCents,false));
         public int Credit=>Late ? 0:Gross;
         public int Closing=>Opening+Gross-Wages.Sum();
     }
@@ -72,7 +76,22 @@ namespace Minnow
         public readonly List<Account> Members=new List<Account>();
         public readonly List<Receipt> Days=new List<Receipt>();
         public Receipt Last=>Days.Count==0 ? null:Days[Days.Count-1];
-        public int Cash=>Last?.Closing ?? 200;
+        public Commercial Trade {get;internal set;}
+        public static Company Trial()=>new Company{Trade=new Commercial()};
+        public int Period=>Trade?.Period??1;
+        public bool Continue=>Trade!=null && Stage==TripStage.Cleared && Period<3;
+        public bool AtCounter=>Continue || Trade!=null && Stage==TripStage.Paid;
+        public int LoadGrams,LoadCount,CargoRevision;
+        public bool CounterReady,SimulatedFits;
+        public CargoBatch[] Freight=Array.Empty<CargoBatch>();
+        public int Cash=>Trade?.Cash(this) ?? Last?.Closing ?? 200;
+        public int CargoValue(bool loose,bool late=false)
+        {
+            int amount=0;
+            foreach(var batch in Freight)
+                if(batch.Loose==loose && !(late && loose))amount+=Harbor.Price(batch.Cents,late);
+            return amount;
+        }
         public int Banked=>Days.Sum(d=>d.Credit);
         public int Owed=>Math.Max(0,Target-Banked);
         public bool Finished=>Stage==TripStage.Cleared || Stage==TripStage.Failed;
@@ -108,7 +127,7 @@ namespace Minnow
             if(Book.Connected(i)) return false;
             if(Book.Stage==TripStage.Sailing)
                 return Array.IndexOf(Book.Last.Crew,i)>=0;
-            return i>=0 || (!Book.Finished && Book.Members.Count<18);
+            return i>=0 || ((!Book.Finished || Book.Continue) && Book.Members.Count<18);
         }
 
         public int Join(Guid profile,string name,ulong peer)
@@ -121,7 +140,7 @@ namespace Minnow
                 Book.Members.Add(new Account{Profile=profile,Name=name});
             }
             Book.Members[i].Peer=peer;
-            if(Book.Captain<0) Book.Captain=i;
+            if(Book.Captain<0 && (Book.Stage!=TripStage.Settlement || Array.IndexOf(Book.Last.Crew,i)>=0)) Book.Captain=i;
             Book.Revision++;
             return i;
         }
@@ -136,6 +155,10 @@ namespace Minnow
                 book.Captain=book.Connected(book.Mate) &&
                     (book.Stage!=TripStage.Settlement || Array.IndexOf(book.Last.Crew,book.Mate)>=0)
                     ? book.Mate:book.Seat(1);
+            // A replacement host can reopen an unpaid receipt without being on the manifest.
+            // Leave the office vacant so the host can nominate a returning crew member.
+            if(book.Stage==TripStage.Settlement && Array.IndexOf(book.Last.Crew,book.Captain)<0)
+                book.Captain=-1;
             if(book.Mate==i || book.Mate==book.Captain) book.Mate=-1;
             book.Revision++;
         }
@@ -149,9 +172,9 @@ namespace Minnow
         public bool Choose(ulong actor,int revision,bool captain,int seat)
         {
             var b=Book;
-            if(actor!=1 || Frozen || revision!=b.Revision || !b.Connected(seat) || b.Finished ||
-                b.Stage==TripStage.Sailing || (!b.Planning && (b.Connected(b.Captain) || !captain))) return false;
-            if(!b.Planning && Array.IndexOf(b.Last.Crew,seat)<0) return false;
+            if(actor!=1 || Frozen || revision!=b.Revision || !b.Connected(seat) || b.Finished && !b.Continue ||
+                b.Stage==TripStage.Sailing || (!b.Planning && !b.Continue && (b.Connected(b.Captain) || !captain))) return false;
+            if(!b.Planning && !b.Continue && Array.IndexOf(b.Last.Crew,seat)<0) return false;
             if(captain) {b.Captain=seat;if(b.Mate==seat) b.Mate=-1;}
             else if(seat!=b.Captain) b.Mate=seat;
             else return false;
@@ -161,8 +184,14 @@ namespace Minnow
             Book.Captain>=0 && Book.Seat(actor)==Book.Captain;
         public bool Depart(ulong actor,int revision)
         {
-            if(!Captain(actor,revision) || Book.Online<2 || !Book.Planning) return false;
+            if(!Captain(actor,revision) || Book.Online<2 || !Book.Planning && !Book.Continue) return false;
             var next=PortCodec.Copy(Book);
+            if(next.Continue)
+            {
+                next.Trade.history.AddRange(next.Days);
+                next.Trade.targets.Add(next.Target);
+                next.Days.Clear();
+            }
             var crew=Enumerable.Range(0,next.Members.Count).Where(next.Connected).ToArray();
             if(Book.Stage==TripStage.Replay)
             {
@@ -171,8 +200,8 @@ namespace Minnow
             }
             else
             {
-                if(next.Days.Count==0) next.Target=Harbor.Target(next.Online);
-                next.Days.Add(new Receipt{Day=next.Days.Count+1,Seed=unchecked(seed+7919*next.Days.Count),Opening=next.Cash,Crew=crew});
+                if(next.Days.Count==0) next.Target=Commercial.Target(next.Period,next.Online);
+                next.Days.Add(new Receipt{Day=next.Days.Count+1,Seed=unchecked(seed+7919*((next.Period-1)*3+next.Days.Count)),Opening=next.Cash,Crew=crew});
             }
             // The previous day's mate may be offline on a restored Paid save.
             // They must sail on this manifest to inherit the signing authority.
@@ -207,6 +236,10 @@ namespace Minnow
         {
             if(Frozen || Book.Stage!=TripStage.Sailing) return false;
             Left--;
+            if(hold!=null && hold.NextDrop==Harbor.DayTicks-Left)
+            {
+                Book.Freight=Inventory();Book.Revision++;
+            }
             // Loss on the deadline takes precedence over a half-price tow.
             if(disaster!=Loss.None) return Settle(state,false,disaster);
             return Left==0 && Settle(state,true,Loss.None);
@@ -223,6 +256,7 @@ namespace Minnow
             d.LooseCount=h.Count;
             d.LooseCents=h.CurrentCents;
             d.Escaped=h.Escaped;d.Packed=h.Packed;d.Uncollected=state.Pending;
+            RecordCargo(d);
             SettleTraining(next);
             next.Stage=TripStage.Settlement;
             return Commit(next);
@@ -234,7 +268,7 @@ namespace Minnow
             int balance=Book.Cash;
             foreach(int money in wages)
             {
-                if(money<0 || money>balance) return false;
+                if(money<0 || money>balance || Book.Trade!=null && money>10000) return false;
                 balance-=money;
             }
             var next=PortCodec.Copy(Book);
@@ -250,6 +284,7 @@ namespace Minnow
         bool Commit(Company next)
         {
             next.Revision++;next.Generation++;
+            if(next.Trade!=null)next.Trade.CommitId=Guid.NewGuid();
             pending=next;
             return Retry();
         }
@@ -263,6 +298,8 @@ namespace Minnow
                 Error=e.Message;return false;
             }
             if(pending.Stage==TripStage.Sailing) Array.Clear(duties,0,duties.Length);
+            hold=pending.Trade!=null && pending.Stage==TripStage.Sailing ?
+                new CommercialHold(pending.Generation,pending.Trade.Capacity):null;
             Book=pending;pending=null;Error="";
             Left=Book.Stage==TripStage.Sailing ? Harbor.DayTicks:0;
             return true;

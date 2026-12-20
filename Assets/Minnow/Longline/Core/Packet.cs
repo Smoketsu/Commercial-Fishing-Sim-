@@ -1,0 +1,82 @@
+using System;
+using System.IO;
+using V=System.Numerics.Vector3;
+using Q=System.Numerics.Quaternion;
+namespace Minnow.Longline
+{
+    // Full, replaceable public view. Never include stock, pending decisions or submerged outcomes.
+    public static class Packet
+    {
+        public static byte[] Write(Trial t,int viewer)
+        {
+            var s=t.Gear;
+            using var buffer=new MemoryStream(1000);
+            using var w=new BinaryWriter(buffer);
+            void Vec(V v){w.Write(v.X);w.Write(v.Y);w.Write(v.Z);}
+            void B(int value)=>w.Write((byte)value);
+            w.Write(s.Epoch);w.Write(s.Tick);w.Write(s.Revision);B(viewer);B((int)t.Mode);
+            B(s.Hooks.Length);B((int)s.Stage);B((int)s.Drive);B(s.Driver);B(s.Pilot);B(s.Owner);
+            B(s.Released);B(s.Next+1);B(s.Crossed);B(s.Overboard);B(s.Steadier);
+            w.Write(s.Event);B((int)s.Call);w.Write(s.Armed);w.Write(s.Estop);w.Write(s.Cut);
+            w.Write(s.FromB);w.Write(s.Snagged);w.Write(s.SwitchedOff);w.Write(s.Guarded(viewer));
+            B(s.Loose);B(s.Spent);B(s.Lost);B(s.Returned);
+            Vec(s.A);Vec(s.B);Vec(s.Hull.Origin);
+            var q=s.Hull.Rotation;w.Write(q.X);w.Write(q.Y);w.Write(q.Z);w.Write(q.W);
+            w.Write(t.Speed);w.Write(t.Course);w.Write(s.Load);w.Write(s.Feed);w.Write(s.Left);w.Write(s.Material);
+            w.Write(s.Side);w.Write(s.Slack);w.Write(s.WheelTravel);w.Write(s.Eased);w.Write(s.Track);
+            for(int i=1;i<=6;i++)
+            {
+                var c=s.Crew[i];w.Write(c.Online);w.Write(c.Swim);w.Write(c.Ring);w.Write(c.Duck);w.Write(c.Gloves);
+                w.Write(c.Portion);B(c.Target);w.Write(c.Lease);w.Write(c.Seq);
+                Vec(c.Pos);w.Write(c.Yaw);w.Write(c.Pitch);B((int)c.Gesture);w.Write(c.GestureTick);B(c.GestureSlot);
+            }
+            foreach(var h in s.Hooks)
+            {
+                bool show=h.Place!=Place.Sea||s.Current==h&&(s.Stage==Stage.Rail||s.Stage==Stage.Supported||
+                    s.Stage==Stage.Haul&&h.P.Y> -1);
+                B((int)h.Place);B(h.Claim);B(h.Step);B(h.HeldBy);B((int)h.Cargo);B(show?(int)h.Kind:0);
+                w.Write(show&&h.Reserved);w.Write(show&&h.Bait);w.Write(show&&h.Stripped);
+                Vec(h.Cargo==Cargo.Dropped?h.Drop:h.P);w.Write(h.Soak);
+            }
+            return buffer.ToArray();
+        }
+        public sealed class View
+        {
+            public Set State;
+            public Drill Mode;
+            public int Me;
+            public float Speed,Course;
+            public bool Guarded;
+            public bool Read(byte[] data)
+            {
+                using var buffer=new MemoryStream(data);
+                using var r=new BinaryReader(buffer);
+                int I()=>r.ReadInt32();int B()=>r.ReadByte();float F()=>r.ReadSingle();bool Flag()=>r.ReadBoolean();
+                V Vec()=>new V(F(),F(),F());
+                int epoch=I(),tick=I(),rev=I();
+                if(State!=null&&(epoch<State.Epoch||epoch==State.Epoch&&tick<=State.Tick))return false;
+                Me=B();Mode=(Drill)B();int count=B();
+                if(State==null||State.Epoch!=epoch)State=new Set(epoch,0,count);
+                var s=State;s.Tick=tick;s.Revision=rev;
+                s.Stage=(Stage)B();s.Drive=(Drive)B();s.Driver=B();s.Pilot=B();s.Owner=B();
+                s.Released=B();s.Next=B()-1;s.Crossed=B();s.Overboard=B();s.Steadier=B();
+                s.Event=I();s.Call=(Call)B();s.Armed=Flag();s.Estop=Flag();s.Cut=Flag();s.FromB=Flag();
+                s.Snagged=Flag();s.SwitchedOff=Flag();Guarded=Flag();s.Loose=B();s.Spent=B();s.Lost=B();s.Returned=B();
+                s.A=Vec();s.B=Vec();s.Hull=new Frame(Vec(),new Q(F(),F(),F(),F()),default,default,default);
+                Speed=F();Course=F();s.Load=F();s.Feed=F();s.Left=F();s.Material=F();s.Side=F();s.Slack=F();s.WheelTravel=F();s.Eased=F();s.Track=F();
+                for(int i=1;i<=6;i++)
+                {
+                    var c=s.Crew[i];c.Online=Flag();c.Swim=Flag();c.Ring=Flag();c.Duck=Flag();c.Gloves=Flag();
+                    c.Portion=Flag();c.Target=B();c.Lease=I();c.Seq=I();
+                    c.Pos=Vec();c.Yaw=F();c.Pitch=F();c.Gesture=(Act)B();c.GestureTick=I();c.GestureSlot=B();
+                }
+                foreach(var h in s.Hooks)
+                {
+                    h.Place=(Place)B();h.Claim=B();h.Step=B();h.HeldBy=B();h.Cargo=(Cargo)B();
+                    h.Sample.Kind=(Species)B();h.Reserved=Flag();h.Bait=Flag();h.Stripped=Flag();h.P=Vec();h.Drop=h.P;h.Soak=I();
+                }
+                return true;
+            }
+        }
+    }
+}

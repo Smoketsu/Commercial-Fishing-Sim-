@@ -42,6 +42,8 @@ namespace Minnow
             for(int i=100;i<200;i++)a.Step(Ship(i*.1f,5),sea,i*.02f,0,0,0);
             Check(a.Stations>=9 && MathF.Abs(a.Wash)<.001f && a.Hiss>.5f,"Coasting wake");
             for(int i=200;i<650;i++)a.Step(Ship(20,0),sea,i*.02f,0,0,0);
+            Check(a.Stations>0 && a.Drops==0 && MathF.Abs(a.Wash)<.001f,"Track lost with engine cut");
+            for(int i=650;i<1410;i++)a.Step(Ship(20,0),sea,i*.02f,0,0,0);
             Check(a.Stations==0 && a.Count==0 && a.Drops==0,"Residual wake");
         }
         static void WakeContinuity()
@@ -66,12 +68,50 @@ namespace Minnow
                 V p=new V(20*(1-MathF.Cos(yaw)),.8f,20*MathF.Sin(yaw));
                 var q=Quaternion.CreateFromAxisAngle(V.UnitY,yaw);
                 a.Step(new Frame(p,q,V.Transform(V.UnitZ*6,q),V.UnitY*.3f,p),sea,t+10,3,.9f,1);
-                Check(a.Count<=a.Patches.Length && a.Drops<=256 && a.Stations<=56,"Unbounded trail");
+                Check(a.Count<=a.Patches.Length && a.Drops<=256 && a.Stations<=SailingWater.Capacity,"Unbounded trail");
             }
             Check(a.Stations>=40 && a.Drops>0,"Turn trail missing");
-            Check(V.Dot(a.Patches[a.Count-1].Forward,a.Patches[0].Forward)<0,"History rotated with ship");
+            bool behind=false;
+            for(int j=0;j<a.Count;j++)
+            {
+                var p=a.Patches[j];
+                if(p.Lane!=2 || p.Age<8 || p.Age>12)continue;
+                behind|=V.Dot(p.Forward,a.Patches[0].Forward)<-.65f;
+            }
+            Check(behind,"History rotated with ship");
             a.Clear();
             Check(a.Stations+a.Drops+a.Count==0,"Reset");
+            foreach(int hz in new[]{25,50,60,120})
+            {
+                a.Clear();
+                a.Wind=V.Zero;
+                for(int i=0;i<=30*hz;i++)
+                {
+                    float t=i/(float)hz;
+                    a.Step(Ship(6*t,6),sea,t,4,.7f,0);
+                }
+                Check(a.Stations>=136 && a.Stations<=138,"Cruise history at "+hz+" Hz");
+                Check(a.Count<=170,"Cruise projection budget");
+                int rows=0;
+                float width=0,oldest=0;
+                for(int j=0;j<a.Count;j++)
+                {
+                    var p=a.Patches[j];
+                    if(p.Lane==0)continue;
+                    Check(p.Age>=0 && p.Age<24 && p.Width>0 && p.Foam>=0,"Invalid strip");
+                    Check(!p.Join || (j>=3 && a.Patches[j-3].Lane==p.Lane),"Strip crosses lanes");
+                    if(p.Lane!=2)continue;
+                    Check(MathF.Abs(p.Position.Z-(174.5f-6*p.Age))<.03f,"Track drift");
+                    Check(p.Width>=width,"Wash contracted");
+                    width=p.Width;oldest=p.Age;rows++;
+                }
+                Check(oldest>22 && rows>35,"Short cruise trail");
+                a.Step(Ship(179.95f,-2),sea,30.02f,4,-.5f,0);
+                int starts=0;
+                for(int j=0;j<a.Count;j++)
+                    if(a.Patches[j].Lane==2 && !a.Patches[j].Join)starts++;
+                Check(starts==2,"Reversal bridged separate wakes");
+            }
         }
         static void WiperSweep()
         {
@@ -158,8 +198,51 @@ namespace Minnow
                 Check(fx.Overwash==0 && fx.Shelter==0,"Ordinary sea changed");
             }
         }
+        sealed class MissingStrip : ISea
+        {
+            public int Queries;
+            public float Height(V p)
+            {
+                Queries++;
+                return p.Z>-.6f && p.Z<1.3f && p.X<0?float.NaN:0;
+            }
+        }
+        static void ContactGeometry()
+        {
+            var fx=new SailingWater();
+            var gap=new MissingStrip();
+            fx.Step(Ship(0,6),gap,0,1,.7f,0);
+            Check(gap.Queries==45,"Extra display probes");
+            int left=0,right=0;
+            for(int i=0;i<SailingWater.Ribs;i++)
+            {
+                if(fx.ValidRib[i])left++;
+                if(fx.ValidRib[i+SailingWater.Ribs])right++;
+            }
+            Check(left>0 && left<right && right==SailingWater.Ribs,"Projection gap bridged");
+            for(int i=1;i<=100;i++)fx.Step(Ship(i*.12f,6),sea,i*.02f,1,.7f,0);
+            int fans=0;
+            for(int k=0;k<fx.Drops;k++)if(fx.Spray[k].Fan)fans++;
+            Check(fans>0 && fans<fx.Drops,"Spray breakup");
+            for(int side=0;side<2;side++)
+            {
+                int rib=side*SailingWater.Ribs+8;
+                var root=fx.Contact[rib*SailingWater.Across+2];
+                int row=(side*SailingWater.PeelRows+8)*SailingWater.PeelWidth;
+                var tip=fx.Peel[row+SailingWater.PeelWidth-1];
+                Check(fx.Peel[row].Position==fx.Contact[rib*SailingWater.Across+1].Position &&
+                    fx.Peel[row+1].Position==root.Position,"Detached bow sheet");
+                Check(MathF.Abs(tip.Position.X)>MathF.Abs(root.Position.X) && tip.Position.Y>root.Position.Y,"Sheet folded inward");
+            }
+            fx.Clear();
+            Check(!Array.Exists(fx.ValidRib,v=>v) && fx.Drops==0 && fx.Flow==0,"Stale contact on cut");
+            fx.DrawContact=false;fx.SprayScale=0;
+            for(int i=0;i<50;i++)fx.Step(Ship(i*.12f,6),sea,i*.02f,2,.7f,0);
+            Check(!Array.Exists(fx.ValidRib,v=>v) && fx.Drops==0,"Disabled contact");
+        }
         static void WetShoulder()
         {
+            ContactGeometry();
             var a=new SailingWater();
             var water=new TestWater();
             a.Step(Ship(0,5),water,0,1,0,0);

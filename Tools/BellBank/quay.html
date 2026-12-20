@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bell Quay • Under the cloud line</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1820;color:#f3efde;font:16px system-ui}main{width:min(96%,1320px,calc(147vh - 145px));margin:0 auto;padding:20px 0}
+header,section,nav,aside{display:flex;align-items:center;justify-content:space-between;gap:10px}header{margin-bottom:13px}h1{font:normal clamp(26px,3.1vw,44px) Georgia;margin:0;letter-spacing:-.03em}
+i,small,b{color:#f7b65b;font:600 12px monospace;letter-spacing:.11em;text-transform:uppercase}i{color:#99b9c0}button{cursor:pointer;border:1px solid #38515e;background:#132630;color:#d8e3df;padding:11px 14px;font:600 14px system-ui;border-radius:4px}
+button[aria-pressed=true]{background:#efb555;border-color:#efb555;color:#152631}button:hover{border-color:#efb555}button:focus-visible{outline:2px solid #fff}
+figure{margin:0;position:relative;overflow:hidden;border-radius:5px;aspect-ratio:16/9;background:#132630}img,canvas{width:100%;height:100%;display:block}canvas{cursor:grab;touch-action:none}canvas:active{cursor:grabbing}nav{gap:5px;margin:10px 0}nav button{flex:1}aside{position:absolute;right:10px;bottom:10px;gap:4px}aside button{padding:8px 12px;background:#0c1d29e0}
+section{align-items:start;margin-top:18px;gap:24px}small{white-space:nowrap;line-height:1.7}p{color:#bdd0d6;margin:0;line-height:1.48;max-width:840px}strong{color:#f4f0df}footer{margin-top:17px;border-top:1px solid #243f4a;padding-top:10px;font:12px system-ui;color:#94afb9}
+[hidden]{display:none!important}@media(max-width:820px),(max-height:520px){main{width:95%}section{display:block}nav{display:grid;grid-template-columns:repeat(3,1fr)}button{font-size:13px;padding:10px 3px}i{display:none}header b{font-size:10px}p{font-size:14px}}
+#compare{position:absolute;left:12px;bottom:12px;background:#102834eb;border-color:#edb460;color:#fff}#compare[aria-pressed=true]{background:#eab365;color:#122936}
+#transport{display:flex;align-items:center;gap:10px;margin:8px 0}#scrub{flex:1;min-width:40px;accent-color:#efb555}output{font:14px monospace;color:#edb460}
+@media(max-width:920px){nav{display:grid;grid-template-columns:repeat(4,1fr)}nav button{font-size:12px;padding:9px 2px}#transport{gap:5px}aside button{font-size:12px;padding:5px 9px}#transport button{padding:8px}output{font-size:12px}}
+</style>
+<main>
+<header><h1>Bell Quay</h1><i>Bell Bank &nbsp; / &nbsp; Under the cloud line</i><b>1.5 &nbsp; • &nbsp; Low ceiling</b></header>
+<figure><img id="still" alt="The Tin Minnow approaches the herring works"><canvas id="orbit" hidden aria-label="3D port. Drag to orbit, scroll to zoom. Use arrow keys and plus or minus when focused." tabindex="0"></canvas>
+<button id="compare" hidden>Show first pass</button><aside hidden><button id="yard">Dock</button><button id="lane">Tender</button><button id="fog">Fog</button><button id="out" aria-label="Zoom out">−</button><button id="closer" aria-label="Zoom in">+</button><button id="reset">Reset</button></aside></figure>
+<div id="transport" hidden><button id="play">Play</button><input type="range" id="scrub" min="0" max="23.99" step=".01" value="0" aria-label="Shift time in seconds"><output>0.0 / 24 s</output></div>
+<nav aria-label="Choose a view"></nav>
+<section aria-live="polite"><small></small><p></p></section>
+<footer>Commercial Fishing Simulator &nbsp; / &nbsp; Offline Blender studies and a WebGL model from the practice geometry. The 3D view uses simplified shading and the same 24-second crew sequence as practice. Lighting, buyer hardware and water are illustrative. Instruments show a fixed sample. Unity playback is pending.</footer>
+</main>
+<script>
+const shots=[
+['Arrival','Under the cloud line','Find the striped stack above the roofline. The red salting house and gray ice plant share the landing. The blue seiner is up on blocks on a separate apron.'],
+['Offshore','171 m • Hull to berth','Navigator • Identify the two white bands. Check the plotted return before calling the next course. The stack identifies the harbor, but a straight line to it can cross land.'],
+['Helm','51 m • Hull to berth','Captain • The roof hides the upper band here. Keep the red gable in view. Ask the mate to call the low markers through the glare and slow below two knots before tying up.'],
+['Water','The landing','Follow the ice chute from the gray works to the trolley lane. Look along the south wall for the boarded loading gate and the newer concrete over old timber.'],
+['Town','The old slip','Compare the wide commercial apron with the separate slip to the north. Trace the route from the houses to the plant, the ice conveyor and the landing.'],
+['Traffic','North of the quay','The blue tender works the protected lane. Look for the A-frame above the stern. Local traffic does not mark a fishing ground.'],
+['Fog','171 m • Same approach','Compare Far helm. When the stack fades, use the chart to call the next leg and confirm the outer marks before closing on the quay.'],
+['Orbit','A change of watch','Play the 24-second study. Try Tender, then toggle Fog to judge the silhouette. Drag to orbit, scroll to zoom or scrub to hold a moment. Reset returns to the approach.']
+];
+const names=['Arrival','Far helm','Near helm','Waterline','Overhead','Tender','Fog','Live 3D'],data=__PHOTOS__;
+const $=s=>document.querySelector(s),canvas=$('#orbit'),img=$('#still'),nav=$('nav');
+let draw,az,el,r,fog,cx,cy,cz,first=true;
+function home(){cx=-3;cy=82;cz=9;az=-.07;el=-.028;r=100;fog=false;$('#fog').setAttribute('aria-pressed',fog);if(draw)draw()}
+function show(i){
+ [...nav.children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+ const [id,title,copy]=shots[i];
+ $('small').textContent='0'+(i+1)+'  /  '+title;$('p').textContent=copy;
+ const live=i===7;
+ $('#transport').hidden=!live;
+ const switcher=$('#compare');
+ switcher.hidden=!data['old'+id];
+ function compare(old){switcher.setAttribute('aria-pressed',old);switcher.textContent=old?'Previous  /  Show overcast':'Overcast  /  Show previous';img.src='data:image/jpeg;base64,'+data[(old?'old':'')+id]}
+ switcher.onclick=()=>compare(switcher.getAttribute('aria-pressed')!=='true');
+ canvas.hidden=$('aside').hidden=!live;img.hidden=live;
+ if(!live){compare(false);img.alt=title+' • '+copy;return}
+ try{if(!draw)start();if(first){home();first=false}draw();canvas.focus({preventScroll:true})}catch(e){
+   $('#transport').hidden=canvas.hidden=$('aside').hidden=true;img.hidden=false;
+   $('p').textContent='The orbit view requires WebGL. All seven still views remain available.';console.warn(e)
+ }
+}
+names.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>show(i);nav.appendChild(b)});
+home();show(0);
+function start(){
+ const g=canvas.getContext('webgl',{antialias:true,alpha:false});if(!g)throw Error('WebGL unavailable');
+ const p=g.createProgram();
+ function compile(type,src,program=p){
+ const s=g.createShader(type);g.shaderSource(s,src);g.compileShader(s);if(!g.getShaderParameter(s,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(s));g.attachShader(program,s)}
+ compile(g.VERTEX_SHADER,`attribute vec3 xyz,n;attribute vec4 col;
+ uniform vec3 eye,side,up,look;uniform float aspect,mirror;
+ varying vec3 pos,normal;varying vec4 color;
+ void main(){pos=xyz;normal=n;color=col;vec3 point=xyz;if(mirror>.5)point.z=-1.57-point.z;vec3 d=point-eye;float f=dot(d,look);
+ gl_Position=vec4(dot(d,side)*2.45/aspect,dot(d,up)*2.45,1.0004*f-.80,f);}`);
+ const project=`vec3 lightSpace(vec3 p){vec3 a=p-vec3(4.,85.,5.);return vec3(dot(a,vec3(.8,-.6,0.))/55.,dot(a,vec3(.444,.592,.673))/50.,-dot(a,vec3(-.6,-.8,1.1))/145.);}`;
+ compile(g.FRAGMENT_SHADER,`precision highp float;
+ uniform sampler2D tiles,shade,noiseMap,waterView;
+ uniform float pixel,mirror,clock;uniform vec2 viewport;
+ ${project}
+ varying vec3 pos,normal;varying vec4 color;uniform vec3 eye;uniform float density;
+ float air(vec2 p){return texture2D(noiseMap,p).r;}
+ vec3 bank(vec3 c,vec3 ray,float dist,float i,float mid,float span){
+   float t=(391.+(i<.5?0.:(i<1.5?173.:341.))-eye.y)/max(.001,ray.y);
+   if(t>=dist||t<=0.)return c;
+   vec3 p=eye+ray*t;
+   float y=p.z+.785;
+   if(y<8.||y>410.)return c;
+   float x=(p.x+96.-3.2*clock)*.00093+i*.334,v=y*.0034+i*.27;
+   float broad=air(vec2(.48*x,.41*i+.67));
+   float f=air(vec2(x,v))+.34*(air(vec2(2.81*x,2.11*v))-.5);
+   float env=abs((y-mid+(broad-.5)*84.)/span);
+   float a=smoothstep(.33,.67,f)*(1.-smoothstep(.13,1.03,env+.33-f*.69))*(i<.5?.55:.84);
+   float light=clamp(.76+.51*(f-air(vec2(x+.012,v+.045)))+.13*(y-mid)/span,.4,.98);
+   return mix(c,vec3(.89,.97,1.)*light,a*(1.-smoothstep(780.,1100.,abs(p.x)))*(1.-smoothstep(.0013,.008,density)));
+ }
+ void main(){
+ if(mirror>.5&&pos.z<=-.785)discard;
+ vec3 d=eye-pos;float dist=length(d);vec3 v=normalize(d);
+ vec3 sun=normalize(vec3(-.6,-.8,1.1));
+ float id=floor(color.a*255.+.5);
+ vec3 base=color.rgb;
+ float gloss=.18;
+ if(id>.5&&id<5.5){
+    vec3 q=vec3(276.-pos.y,pos.z+.785,300.+pos.x);
+    vec3 m=abs(normal.yzx);
+    vec2 uv=m.y>=max(m.x,m.z)?q.xz:vec2(m.x>m.z?q.z:q.x,q.y-.65);
+    uv/=id<2.5?4.08:(id<3.5?13.:(id<4.5?8.:3.));
+    if(id==3.&&q.x<=3.01)uv=vec2((q.z+.18*q.x)/173.,(q.y-.30*q.x)/141.);
+    vec2 origin=vec2(mod(id-1.,4.),floor((id-1.)/4.));
+    vec4 paint=texture2D(tiles,(origin+(fract(uv)*255.+.5)/256.)/vec2(4.,2.));
+    base*=mix(paint.rgb,vec3(.85),smoothstep(55.,220.,dist)*(id==3.?0.:1.));
+    gloss=paint.a;
+ }
+ float occlusion=1.;
+ vec3 at=lightSpace(pos+.045*normal)*.5+.5;
+ if(at.x>.002&&at.y>.002&&at.x<.998&&at.y<.998){
+   float coverage=0.;
+   for(int k=-1;k<=1;k++)for(int j=-1;j<=1;j++){
+     vec2 sampleDepth=texture2D(shade,at.xy+vec2(float(k),float(j))*pixel).rg;
+     coverage+=step(at.z-.00055,sampleDepth.r+sampleDepth.g/255.);
+   }
+   occlusion=.16+.84*coverage/9.;
+ }
+ vec3 c=base*(vec3(.53,.59,.66)+occlusion*vec3(.44,.43,.4)*max(0.,dot(normal,sun)));
+ if(gloss>.5)c+=.36*pow(gloss,3.)*(.55+.45*sin(pos.x*1.45))*(1.-abs(v.z))+.23*gloss*occlusion*pow(max(0.,dot(reflect(-v,normal),sun)),9.);
+ if(id<.5){
+   vec2 a=pos.xy;
+   float ripple=air(.13*a+clock*vec2(.04,.09))-.5;
+   float wave=sin(a.x*.91+a.y*3.9+.4*sin(a.y)+clock*2.)+sin(a.y*1.76-a.x*.42-clock*1.23);
+   vec2 uv=gl_FragCoord.xy/viewport+vec2(.0035,.009)*(wave+4.*ripple);
+   vec3 reflection=texture2D(waterView,clamp(uv,.002,.998)).rgb;
+   c=mix(vec3(.08,.20,.215),reflection,.26+.58*pow(1.-abs(v.z),4.))+.018*wave+.15*ripple;
+ }
+ if(base.r>.94&&base.g>.74&&base.b<.69)c=vec3(1.,.89,.68);
+ float haze=1.-exp(-density*dist);
+ c=mix(c,vec3(.69,.755,.795),haze);
+ if(id==254.)c=vec3(.65,.71,.76)+.15*(air(pos.xy*.00035+clock*.0012)-.5)-.08*abs(v.z);
+ if(v.y<-.01&&dist>215.){
+   c=bank(c,-v,dist,2.,228.,123.);c=bank(c,-v,dist,1.,147.,74.);c=bank(c,-v,dist,0.,91.,41.);
+ }
+ c=mix(c,vec3(.69,.755,.795),smoothstep(650.,1050.,dist)*(1.-smoothstep(.015,.09,abs(v.z))));
+ float veil=smoothstep(.32,.69,air((eye.xy-v.xy*min(100.,dist)-vec2(0.,clock*2.))*.004));
+ c=mix(c,vec3(.74,.79,.83),veil*smoothstep(12.,132.,dist)*(1.-smoothstep(.01,.145,abs(v.z)))*mix(.14,.39,smoothstep(.001,.009,density)));
+ gl_FragColor=vec4(c,1.);}`);
+ g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error(g.getProgramInfoLog(p));g.useProgram(p);
+ const raw=Uint8Array.from(atob('__MESH__'),c=>c.charCodeAt(0));
+ const stage=g.createBuffer();
+ g.bindBuffer(g.ARRAY_BUFFER,stage);
+ const poses=new Float32Array(Uint8Array.from(atob('__POSES__'),c=>c.charCodeAt(0)).buffer);
+ const details=__PARTS__;
+ const unit=[],index=[],paint=[];
+ details.forEach(({Paint,Round},i)=>{
+    const sides=Round?10:4,R=Round?.5:Math.SQRT1_2;
+    function rim(k,h){const a=(k+(Round?0:.5))*2*Math.PI/sides;return [R*Math.cos(a),h,R*Math.sin(a)]}
+    for(let j=0;j<sides;j++){
+      const a=rim(j,-.5),b=rim(j+1,-.5),c=rim(j+1,.5),d=rim(j,.5);
+      unit.push(a,d,c,a,c,b,[0,-.5,0],a,b,[0,.5,0],c,d);
+      for(let k=0;k<12;k++){index.push(i);paint.push(parseInt(Paint,16))}
+    }
+ });
+ const rig=unit.length,tender=__BOATS__;
+ const tracks=new Float32Array(Uint8Array.from(atob('__AIR__'),c=>c.charCodeAt(0)).buffer);
+ if(tracks.length!==300*1020)throw Error("Incomplete flight track");
+ for(let boat=0;boat<2;boat++)for(const [hex,list] of Object.entries(tender)){
+   for(const vertex of list){unit.push(vertex);paint.push(parseInt(boat&&hex==='235979'?'A13B2B':hex,16))}
+ }
+ const wings=unit.length;
+ for(let i=0;i<7*48;i++){unit.push(null);paint.push(i%24>=12&&i%24<18?0x262e36:0xe7ebdd)}
+ const sky=unit.length;
+ for(let i=0;i<4;i++){
+    const a=i*Math.PI/2,b=a+Math.PI/2;
+    const point=(angle,h)=>[1650*Math.cos(angle),1650*Math.sin(angle),h];
+    unit.push(point(a,-2),point(b,-2),point(b,1600),point(a,-2),point(b,1600),point(a,1600));
+ }
+ const offset=raw.length,buf=new ArrayBuffer(unit.length*20),bytes=new Uint8Array(buf),f32=new Float32Array(buf);
+ g.bufferData(g.ARRAY_BUFFER,offset+buf.byteLength,g.DYNAMIC_DRAW);
+ g.bufferSubData(g.ARRAY_BUFFER,0,raw);
+ const frames=poses.length/12/details.length;
+ for(let i=0;i<unit.length;i++){
+    const k=i*20;bytes[k+16]=paint[i]>>16;bytes[k+17]=paint[i]>>8;bytes[k+18]=paint[i];bytes[k+19]=i>=sky?254:255;
+ }
+ let tick=0,running=false,base=0,last=-1;
+ function crew(){
+   const frame=Math.floor(tick*frames/24)%frames;
+   if(frame===last)return;
+   last=frame;
+   for(let i=0;i<rig;i++){
+     const k=i*5,j=(frame*details.length+index[i])*12;
+     const [a,b,c]=unit[i];
+     f32[k]=poses[j+2]+a*poses[j+5]+b*poses[j+8]+c*poses[j+11]-300;
+     f32[k+1]=276-poses[j]-a*poses[j+3]-b*poses[j+6]-c*poses[j+9];
+     f32[k+2]=poses[j+1]+a*poses[j+4]+b*poses[j+7]+c*poses[j+10]-.785;
+   }
+   const q=Math.floor(tick*12.5)*1020;
+   const point=(i,e,h,n)=>{f32[i*5]=n-300;f32[i*5+1]=276-e;f32[i*5+2]=h-.785};
+   for(let i=rig;i<wings;i++){
+      const j=q+(i-rig>=(wings-rig)/2?6:0),[x,y,z]=unit[i],de=tracks[j+3],dn=tracks[j+5];
+      point(i,tracks[j]+dn*x+de*z,tracks[j+1]+y,tracks[j+2]-de*x+dn*z)
+   }
+   for(let i=wings;i<sky;i++){
+      let j=q+12+(i-wings)*3;point(i,tracks[j],tracks[j+1],tracks[j+2])
+   }
+   for(let i=sky;i<unit.length;i++)f32.set(unit[i],i*5);
+   for(let k=0;k<f32.length;k+=15){
+     const a=f32[k+5]-f32[k],b=f32[k+6]-f32[k+1],c=f32[k+7]-f32[k+2],d=f32[k+10]-f32[k],e=f32[k+11]-f32[k+1],f=f32[k+12]-f32[k+2];
+     const x=b*f-c*e,y=c*d-a*f,z=a*e-b*d,L=127/Math.max(1e-9,Math.hypot(x,y,z));
+     for(let j=k*4+12;j<=k*4+52;j+=20){bytes[j]=Math.round(x*L);bytes[j+1]=Math.round(y*L);bytes[j+2]=Math.round(z*L)}
+   }
+   g.bufferSubData(g.ARRAY_BUFFER,offset,bytes)
+ }
+ let raf;
+ function run(value){
+    running=value;cancelAnimationFrame(raf);$('#play').textContent=value?'Pause':'Play';
+    if(value){base=performance.now()-tick*1000;raf=requestAnimationFrame(step)}
+ }
+ function step(now){
+    if(canvas.hidden){run(false);return}
+    tick=((now-base)*.001+24)%24;
+    if(Math.floor(tick*frames/24)!==last)draw();
+    raf=requestAnimationFrame(step)
+ }
+ $('#play').onclick=()=>run(!running);
+ $('#scrub').oninput=e=>{run(false);tick=+e.target.value;draw()};
+ function focus(){
+    home();az=-.63;el=.20;r=17;cx=6;cy=74;cz=2.32;draw()
+ }
+ $('#yard').onclick=focus;
+ $('#lane').onclick=()=>{az=-1.19;cx=139;cy=62;cz=8;el=-.04;r=112;draw()};
+
+ function attr(key,count,type,at){const k=g.getAttribLocation(p,key);g.enableVertexAttribArray(k);g.vertexAttribPointer(k,count,type,type!==g.FLOAT,20,at)}
+ attr('xyz',3,g.FLOAT,0);attr('n',3,g.BYTE,12);attr('col',4,g.UNSIGNED_BYTE,16);
+ const uni=k=>g.getUniformLocation(p,k);g.enable(g.DEPTH_TEST);g.clearColor(.71,.79,.82,1);
+ const tex=(unit,w,h,data,filter)=>{
+   const t=g.createTexture();g.activeTexture(g.TEXTURE0+unit);g.bindTexture(g.TEXTURE_2D,t);
+   g.texImage2D(g.TEXTURE_2D,0,g.RGBA,w,h,0,g.RGBA,g.UNSIGNED_BYTE,data);
+   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,filter);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,filter);return t
+ };
+ tex(0,1024,512,Uint8Array.from(atob('__SURFACE__'),c=>c.charCodeAt(0)),g.LINEAR);
+ g.uniform1i(uni('tiles'),0);g.uniform1i(uni('shade'),1);
+ const dimension=Math.min(1536,g.getParameter(g.MAX_TEXTURE_SIZE),g.getParameter(g.MAX_RENDERBUFFER_SIZE));
+ const color=tex(1,dimension,dimension,null,g.NEAREST);
+ const fb=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,fb);
+ g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,color,0);
+ const rb=g.createRenderbuffer();g.bindRenderbuffer(g.RENDERBUFFER,rb);
+ g.renderbufferStorage(g.RENDERBUFFER,g.DEPTH_COMPONENT16,dimension,dimension);
+ g.framebufferRenderbuffer(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.RENDERBUFFER,rb);
+ if(g.checkFramebufferStatus(g.FRAMEBUFFER)!==g.FRAMEBUFFER_COMPLETE)throw Error('Shadow target unavailable');
+ const noise=g.createTexture();g.activeTexture(g.TEXTURE2);g.bindTexture(g.TEXTURE_2D,noise);
+ g.texImage2D(g.TEXTURE_2D,0,g.LUMINANCE,512,512,0,g.LUMINANCE,g.UNSIGNED_BYTE,Uint8Array.from(atob('__NOISE__'),c=>c.charCodeAt(0)));
+ g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.uniform1i(uni('noiseMap'),2);
+ const reflect=tex(3,768,432,null,g.LINEAR);
+ for(const axis of [g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(g.TEXTURE_2D,axis,g.CLAMP_TO_EDGE);
+ const pool=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,pool);
+ g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,reflect,0);
+ const depth=g.createRenderbuffer();g.bindRenderbuffer(g.RENDERBUFFER,depth);
+ g.renderbufferStorage(g.RENDERBUFFER,g.DEPTH_COMPONENT16,768,432);
+ g.framebufferRenderbuffer(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.RENDERBUFFER,depth);
+ if(g.checkFramebufferStatus(g.FRAMEBUFFER)!==g.FRAMEBUFFER_COMPLETE)throw Error('Reflection target unavailable');
+ const shadow=g.createProgram();
+ compile(g.VERTEX_SHADER,'attribute vec3 xyz;'+project+' void main(){gl_Position=vec4(lightSpace(xyz),1.);}',shadow);
+ compile(g.FRAGMENT_SHADER,'precision highp float;void main(){float z=gl_FragCoord.z*255.;gl_FragColor=vec4(floor(z)/255.,fract(z),0.,1.);}',shadow);
+ g.bindAttribLocation(shadow,g.getAttribLocation(p,'xyz'),'xyz');g.linkProgram(shadow);
+ if(!g.getProgramParameter(shadow,g.LINK_STATUS))throw Error(g.getProgramInfoLog(shadow));
+ g.uniform1f(uni('pixel'),1/dimension);
+ function shadows(){
+   g.bindFramebuffer(g.FRAMEBUFFER,fb);g.useProgram(shadow);
+   g.viewport(0,0,dimension,dimension);g.clearColor(1,1,1,1);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
+   g.drawArrays(g.TRIANGLES,0,raw.length/20+unit.length);
+   g.useProgram(p);g.bindFramebuffer(g.FRAMEBUFFER,null);g.clearColor(.71,.79,.82,1)
+ }
+ draw=function(){
+ if(canvas.hidden)return;
+ const w=Math.min(2100,Math.round(canvas.clientWidth*devicePixelRatio));
+ if(canvas.width!==w){canvas.width=w;canvas.height=Math.round(w*9/16)}
+ crew();shadows();g.viewport(0,0,canvas.width,canvas.height);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
+ el=Math.max(-.05,Math.min(1.25,el));r=Math.max(cz<4?12:37,Math.min(235,r));az=Math.max(-1.62,Math.min(1.62,az));
+ const s=Math.sin(az),c=Math.cos(az),a=Math.sin(el),b=Math.cos(el);
+ g.uniform3f(uni('eye'),cx+r*s*b,cy-r*c*b,cz+r*a);
+ g.uniform3f(uni('side'),c,s,0);g.uniform3f(uni('up'),-s*a,c*a,b);g.uniform3f(uni('look'),-s*b,c*b,-a);
+ g.uniform1f(uni('aspect'),16/9);g.uniform1f(uni('density'),(1-fog)/975+fog/106);
+ g.uniform2f(uni('viewport'),canvas.width,canvas.height);g.uniform1f(uni('clock'),tick);
+ g.uniform1f(uni('mirror'),1);g.uniform1i(uni('waterView'),2);
+ g.bindFramebuffer(g.FRAMEBUFFER,pool);g.viewport(0,0,768,432);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
+ g.drawArrays(g.TRIANGLES,6,raw.length/20+unit.length-6);
+ g.bindFramebuffer(g.FRAMEBUFFER,null);g.viewport(0,0,canvas.width,canvas.height);
+ g.uniform1f(uni('mirror'),0);g.uniform1i(uni('waterView'),3);
+ g.drawArrays(g.TRIANGLES,0,raw.length/20+unit.length);
+ $('#scrub').value=tick;$('output').textContent=tick.toFixed(1)+' / 24 s'
+ };
+ let prev;canvas.onpointerdown=e=>{prev=e;canvas.setPointerCapture(e.pointerId)};
+ canvas.onpointermove=e=>{if(!prev)return;az-=(e.clientX-prev.clientX)*.007;el+=(e.clientY-prev.clientY)*.006;prev=e;draw()};
+ canvas.onlostpointercapture=()=>prev=null;
+ canvas.onwheel=e=>{e.preventDefault();r*=Math.exp(e.deltaY*.001);draw()};
+ canvas.onkeydown=e=>{switch(e.key){case 'ArrowRight':az+=.09;break;case 'ArrowLeft':az-=.09;break;case 'ArrowUp':el+=.08;break;case 'ArrowDown':el-=.08;break;case '+':case '=':r*=.85;break;case '-':r*=1.15;break;default:return}e.preventDefault();draw()};
+ $('#reset').onclick=home;$('#fog').onclick=()=>{fog=!fog;$('#fog').setAttribute('aria-pressed',fog);draw()};
+ $('#closer').onclick=()=>{r*=.8;draw()};$('#out').onclick=()=>{r*=1.25;draw()};window.addEventListener('resize',draw)
+}
+</script></html>

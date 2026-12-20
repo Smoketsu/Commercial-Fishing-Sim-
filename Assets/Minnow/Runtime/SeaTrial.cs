@@ -37,7 +37,11 @@ namespace Minnow
             Application.runInBackground=true;
             PrepareDial();PrepareGlyphs();
             Time.fixedDeltaTime=Motor.Dt;
+#if MINNOW_COMMERCIAL
+            net.NetworkConfig.ProtocolVersion=19;
+#else
             net.NetworkConfig.ProtocolVersion=17;
+#endif
             net.NetworkConfig.ConnectionApproval=true;
             net.ConnectionApprovalCallback=Approve;
             net.OnClientDisconnectCallback+=Disconnected;
@@ -217,6 +221,7 @@ namespace Minnow
                 }
                 else if(company.Frozen) vessel.body.isKinematic=true;
             }
+            if(company?.Book.Trade!=null && board?.Revision!=company.Book.Revision)publish=true;
             PublishBoard();
             var c=sim.Crew;
             var snap=new Snapshot{Tick=++tick,Risk=sim.Risk,RecoveryClock=returnClock,Epoch=epoch,Hull=pose,Sea=(byte)ocean.SeaState,
@@ -253,6 +258,11 @@ namespace Minnow
             if(latest.RecoveryClock.Active && !snap.RecoveryClock.Active && snap.DayClock==-1) Chime();
             ObserveDeck(snap);
             older=latest; latest=snap; received=Time.unscaledTime;
+#if MINNOW_OPS_TRACE
+            if(older.BookRevision!=latest.BookRevision || older.Epoch!=latest.Epoch ||
+                older.RecoveryClock.Active!=latest.RecoveryClock.Active || latest.Tick%50==0)
+                TracePort("world");
+#endif
             if (net.IsServer) {ObservePresence(snap);return;}
             ocean.Set(snap.Sea,snap.Gain,snap.Weather);
             if(snap.Risk.Spatial && !snap.RecoveryClock.Active && snap.DayClock>=0)

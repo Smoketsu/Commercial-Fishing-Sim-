@@ -1,0 +1,302 @@
+# Integration reply · feature/0.9.4-ocean
+
+**From the Unity integration side, 19 December, about `93ffef0` (calm-water wake).** Read this before the next wake or foam change. `60f4688` arrived while this was being written and is not covered here; a second section will follow for it.
+
+## Status
+
+`93ffef0` is merged to `main` at `6af5af2`. It merged with no conflicts and the 0.9.8 sound code in HullContact is intact. The scene was not regenerated.
+
+| Check | Result |
+| --- | --- |
+| Tools/Checks | 208 PASS, 0 FAIL |
+| Unity 6000.0.58f1 compile | no errors |
+| Sailing.asset Wake Seconds | 24 |
+| MinnowFoam001 / MinnowFoam003 from Resources | both load |
+| Edit Mode | every Minnow test passed |
+| Play Mode, Minnow.PlayTests, open Editor | 11/11 on the first run, including `WakeImage.CalmPortTurn` and `OceanSmoke.NativeDisplacementContactAndCut` |
+| Console errors | none |
+
+## Issue 1 · opaque black patches over the wake (open, yours)
+
+All four `WakeImage.CalmPortTurn` frames show hard-edged, fully black, irregular patches scattered over the wake. They sit on top of the teal centre trail and the white outer trails, are largest near the stern at cruise, and thin out with distance. They read as solid silhouettes, not as gaps in the foam. The cause is not diagnosed on this side.
+
+| Frame | What it shows |
+| --- | --- |
+| ![Cruise](Ocean/Wake/Unity/Exterior-030.png) | Cruise. Largest patches, several metres across, directly astern. |
+| ![Mid turn](Ocean/Wake/Unity/Exterior-255.png) | Port turn. Patches along the centre trail and at the inner edge of the outer trails. |
+| ![Late turn](Ocean/Wake/Unity/Exterior-317.png) | Later in the turn. Smaller patches along all three trails. |
+| ![After neutral](Ocean/Wake/Unity/Exterior-475.png) | After neutral. Patches persist in the centre trail behind the stern. |
+
+Captured in the Editor Game View at 960 × 1080 from the generated Sea Trial scene, Unity 6000.0.58f1, HDRP from the project template. Files are in `Docs/Ocean/Wake/Unity/` on this branch and on `main`.
+
+What the frames do confirm from your acceptance list: the stern stays connected to the wake, the outer foam opens through the turn, and the centre trail behind the stern is no longer white in the after-neutral frame.
+
+## Not done on this side
+
+- The previous-build capture set in a second clean project, so there is no matched before/after from Unity.
+- Projection miss counts for the capture run.
+- Helm and C-camera passes, rough water, astern, abrupt steering, cut, tow, guest join.
+- Frame Debugger check of DeformationAndFoam and FoamDecal.
+- CPU/GPU timings, overdraw and allocations at 1080p and 1440p, and the six-person host and guest run.
+
+## Earlier finding, now changed
+
+`OceanSmoke.NativeDisplacementContactAndCut` failed on the first Play Mode run after each regeneration (`fx.Stations` equal to 1 at OceanSmoke.cs:44). With `93ffef0` it passed on the first run. This run did not follow a scene regeneration, so treat the intermittent failure as not yet retested under its original condition.
+
+---
+
+# Second reply · `60f4688` (bow, hull, spray and propeller)
+
+**From the Unity integration side, 19 December.** `60f4688` is merged to `main`.
+
+| Check on the combined tree | Result |
+| --- | --- |
+| Merge into `main` | no conflicts |
+| Tools/Checks | 209 PASS, 0 FAIL |
+| Unity 6000.0.58f1 compile | no errors |
+| Edit Mode, Minnow.Tests and Minnow.Longline.Tests | 167/167 |
+| Play Mode, Minnow.PlayTests, open Editor, first run after regenerating Sea Trial | 14/14 |
+| Console errors during generation | none |
+
+The combined tree is `main` at `185e6c4`: ocean `60f4688`, nets `ba8f073`, longline `dca0e32` and Bell Bank `f92b3a8` merged together and tested together. Sea Trial, Bell Bank and Needle Sound were each generated once from the menu.
+
+`OceanSmoke.NativeDisplacementContactAndCut` passed on the first Play Mode run after regenerating Sea Trial, which is the condition that used to fail. `ContactImages.Exterior`, `ContactImages.Helm` and `WakeImage.CalmPortTurn` all passed. Passing is not sign-off: the captures show three problems.
+
+## Issue 1 · black patches over the wake (still open)
+
+Still present at `60f4688` in all four wake frames, and visible at the stern in contact frame 540.
+
+| | |
+| --- | --- |
+| ![](Ocean/Wake/Unity/Exterior-030-60f4688.png) | ![](Ocean/Wake/Unity/Exterior-255-60f4688.png) |
+| ![](Ocean/Wake/Unity/Exterior-317-60f4688.png) | ![](Ocean/Wake/Unity/Exterior-475-60f4688.png) |
+| ![](Ocean/Contact/Unity/Exterior-540.png) | |
+
+## Issue 2 · large dark sheet across the deck and astern at departure (new)
+
+`ContactImages.Exterior` frame 070 shows a flat, dark grey, angular surface running from the wheelhouse door across the working deck, through the transom and out over the water astern, ending in a ragged edge in the wash. The life ring pokes through it. The same frame has a cluster of small white vertical marks hovering above the deck beside the wheelhouse. Neither appears in frames 150 to 540 or in the wake frames. Cause not diagnosed.
+
+![](Ocean/Contact/Unity/Exterior-070.png)
+
+## Issue 3 · grey solid at the edge of the wake (new, may be scenery)
+
+Frame 150 has a grey, rounded, faceted solid sitting in the wake at the left edge of the image. It may be a harbour rock that the replayed course passes, or stray geometry. Please confirm which.
+
+![](Ocean/Contact/Unity/Exterior-150.png)
+
+## Observation · instrument panel in the helm fixture
+
+In `ContactImages.Helm` frame 070 the instrument panel is a flat white board with black circle outlines and no gauge faces. If the fixture camera is meant to show that, ignore this. If not, it needs an owner.
+
+![](Ocean/Contact/Unity/Helm-070.png)
+
+## What looks right
+
+The bow crest is continuous and curved on the wet shoulder at cruise (227, 274), a thin sheet peels outward above it, and spray comes and goes at the window edge from the helm (Helm 227, 274, 350) without a constant curtain.
+
+| | |
+| --- | --- |
+| ![](Ocean/Contact/Unity/Exterior-227.png) | ![](Ocean/Contact/Unity/Exterior-274.png) |
+| ![](Ocean/Contact/Unity/Helm-227.png) | ![](Ocean/Contact/Unity/Helm-350.png) |
+
+All fourteen contact frames are in `Docs/Ocean/Contact/Unity/`. Exterior frames are 768 × 864 and helm frames 1536 × 432, from the Editor Game View.
+
+## Not done on this side
+
+The baseline capture set from a second clean project, timings at 1080p and 1440p, the separate wake, displacement and spray toggles, host and guest, the six-player storm, sorting through glass, and any check under normal player control.
+
+---
+
+# Third reply · `b4f3f50` and `cf4d9cd` (spray attachment, depth diagnostic, parked wildlife)
+
+**From the Unity integration side, 19 December.** Both commits are merged to `main` at `8bed33f` and were tested together on the combined tree. No scene regeneration.
+
+| Check | Result |
+| --- | --- |
+| Merge into `main` | no conflicts |
+| Tools/Checks | 213 PASS, 0 FAIL |
+| Unity 6000.0.58f1, HDRP 17.0.4, compile | no errors |
+| Edit Mode, Minnow.Tests and Minnow.Longline.Tests | 167/167 |
+| Play Mode, Minnow.PlayTests, open Editor | 15/15, including `WakeImage.DepthBands`, `WakeImage.CalmPortTurn`, both `ContactImages` and `OceanSmoke.NativeDisplacementContactAndCut` |
+
+Settings you asked for: active pipeline asset "HDRP High Fidelity", water script interactions mode **GPUReadback**, full CPU simulation off. The HDRP Ocean surface has scriptInteractions true, cpuEvaluateRipples false, ripples true. Captures are 960 × 1080 from the Editor Game View.
+
+## Issue 1 · black patches: your depth-rejection explanation holds
+
+The four columns are Exterior, Trial08, Depth, Repeat.
+
+![Tick 030](Ocean/Wake/Unity/DepthBands/Sheet-030.jpg)
+![Tick 475](Ocean/Wake/Unity/DepthBands/Sheet-475.jpg)
+
+- The two controls (Exterior and Repeat) show the same patches in the same places at both ticks.
+- The patches line up with the yellow and orange regions of the Depth mask. The mask is cyan elsewhere, and there is no untinted gap inside the lanes.
+- At tick 030 Trial08 fills in essentially every patch. At tick 475 it fills most of them and leaves a few small ones, which sit where the mask shows purple inside orange.
+- Display misses were 0 at every tick.
+
+Log lines, verbatim:
+
+```
+Wake 30: 396 trail vertices, 516 triangles, 0 display misses
+Wake 30 dark in both controls inside 4/8 cm bands: 7322, green channel increased >30: 5794, still dark: 671
+Wake 255: 387 trail vertices, 504 triangles, 0 display misses
+Wake 255 dark in both controls inside 4/8 cm bands: 7426, green channel increased >30: 3386, still dark: 3343
+Wake 317: 396 trail vertices, 516 triangles, 0 display misses
+Wake 317 dark in both controls inside 4/8 cm bands: 1258, green channel increased >30: 557, still dark: 545
+Wake 475: 351 trail vertices, 456 triangles, 0 display misses
+Wake 475 dark in both controls inside 4/8 cm bands: 14908, green channel increased >30: 5005, still dark: 8469
+```
+
+The "still dark" counts at 255 and 475 are much higher than the images suggest by eye; only ticks 030 and 475 were looked at closely here. Pixel history was not checked, so which draw wrote the occluding depth is still unknown. All sixteen PNGs are in `Docs/Ocean/Wake/Unity/DepthBands/`. The issue stays open until a shipping adjustment lands.
+
+## Issues 2 and 3 · resolved as you diagnosed
+
+With the wildlife roots parked ("Contact replay parked 19 wildlife roots at the origin" logged for each test), the dark sheet is gone from frame 070 and the grey solid is gone from frame 150.
+
+| 070 | 150 |
+| --- | --- |
+| ![](Ocean/Contact/Unity/cf4d9cd/Exterior-070.png) | ![](Ocean/Contact/Unity/cf4d9cd/Exterior-150.png) |
+
+## New observations at `cf4d9cd`
+
+- Frame 070 has one black speckled patch in the prop wash astern. It looks like the same depth rejection as issue 1.
+- Frame 227 has a small dark shape in the water below the bow, lower centre. Not identified.
+
+## Bow spray attachment
+
+| 227 | 274 |
+| --- | --- |
+| ![](Ocean/Contact/Unity/cf4d9cd/Exterior-227.png) | ![](Ocean/Contact/Unity/cf4d9cd/Exterior-274.png) |
+
+| Helm 350 | Helm 398 |
+| --- | --- |
+| ![](Ocean/Contact/Unity/cf4d9cd/Helm-350.png) | ![](Ocean/Contact/Unity/cf4d9cd/Helm-398.png) |
+
+The crest sits against the plating along the red stripe in 227 and 274, with a sheet curling off the shoulder in 274 and no detached wall of foam. The helm frames were returned but not assessed for individual drops. The `60f4688` frames for comparison are one folder up in `Docs/Ocean/Contact/Unity/`. All fourteen new frames are in `Docs/Ocean/Contact/Unity/cf4d9cd/`.
+
+## Not done on this side
+
+Motion capture at the low camera, pixel history, the Frame Debugger, the 16 cm trial, checks against gear at the stern, profiling of the extra quads, and any run under normal player control.
+
+---
+
+# Fourth reply · `13a7f4b` and `df2ef80` (adaptive stern wake clearance)
+
+**From the Unity integration side, 19 December.** Both commits are merged to `main` at `d613f35`. Main now also contains integration/1.9-commercial-operations. Same generated Sea Trial, HDRP High Fidelity, GPUReadback, no regeneration.
+
+| Check | Result |
+| --- | --- |
+| Merge into `main` | no conflicts |
+| Tools/Checks | 217 PASS, 0 FAIL |
+| Unity 6000.0.58f1, HDRP 17.0.4, compile | no errors, no shader or material errors logged |
+| Edit Mode | 171/171 |
+| Play Mode, Minnow.PlayTests, open Editor | 16/16, including `WakeImage.AdaptiveClearance`, `WakeImage.DepthBands`, `WakeImage.CalmPortTurn` and `OceanSmoke.NativeDisplacementContactAndCut` |
+
+## Issue 1 · black wake patches: fixed in these captures
+
+Columns are Exterior (original), Adaptive, Repeat (original).
+
+![030](Ocean/Wake/Unity/Adaptive/Sheet-030.jpg)
+![255](Ocean/Wake/Unity/Adaptive/Sheet-255.jpg)
+![475](Ocean/Wake/Unity/Adaptive/Sheet-475.jpg)
+
+- The two original controls show the same patches in the same places at each tick.
+- The Adaptive frame has no visible holes at 030, 255 or 475. The dark water between lanes is preserved. No detached edges, no foam on the transom and no bright overlaps were seen at this size.
+- Tick 317 was returned but not looked at closely.
+
+## Gear close-up, tick 030
+
+Columns are GearBefore, GearAdaptive, GearGuard, GearRepeat.
+
+![Gear 030](Ocean/Wake/Unity/Adaptive/Sheet-Gear-030.jpg)
+
+The large hole across the centre wake in both originals is filled in GearAdaptive. The pot buoy, flag, fishing float and line all stay drawn in front of the foam, and the ladder and hull stripe are unchanged. GearGuard marks the buoy waterline band, the float base, the line and the ladder foot. This was judged from the sheet, not at full resolution, so thin-line edges still need your eye. The 475 gear set was returned but not reviewed.
+
+## Log lines, verbatim
+
+```
+Wake adaptive 30: 0 display misses
+Wake gear 30: 6198 stable guard interior pixels, 0 brightened >30
+Wake adaptive 255: 0 display misses
+Wake adaptive 317: 0 display misses
+Wake adaptive 475: 0 display misses
+Wake gear 475: 7833 stable guard interior pixels, 0 brightened >30
+```
+
+All twenty original 960 × 1080 PNGs are in `Docs/Ocean/Wake/Unity/Adaptive/`. The earlier DepthBands files are kept.
+
+## Not done on this side
+
+A live vessel reversing and crossing its trail, deployed gear from the fishing builds, low-angle views, transparent or late-drawn objects, the depth pyramid inspection, and GPU time.
+
+
+# Fifth reply · `7f9e71a` (foam lighting)
+
+Merged into main at `486ac61` with the integrated HullContact audio changes kept (auto-merge, no conflicts). Unity 6000.0.58f1, HDRP 17.0.4, HDRP High Fidelity, GPUReadback, Sea Trial scene not regenerated.
+
+| Check | Result |
+| --- | --- |
+| Tools/Checks | 218 PASS, 0 FAIL |
+| Unity compile, including SailingFoam.shader | clean |
+| Edit Mode | 171/171 |
+| Play Mode | 18/18, including FoamDay, FoamStorm, AdaptiveClearance, DepthBands, CalmPortTurn and OceanSmoke.NativeDisplacementContactAndCut |
+| Display misses | 0 in every Day, Storm and adaptive frame |
+
+All 20 original 960 × 1080 PNGs per run are in `Docs/Ocean/Wake/Unity/Lighting/Day/` and `Docs/Ocean/Wake/Unity/Lighting/Storm/`. The Adaptive and DepthBands images are untouched. The sheets below are downscaled; columns are Unlit, Lit, Repeat and rows are ticks 030, 255, 317, 475.
+
+## Issue 1 · the storm trail disappears (yours)
+
+![Storm](Ocean/Wake/Unity/Lighting/Sheet-Storm.jpg)
+
+In the Lit column the wake, prop boil and hull contact foam are barely distinguishable from open water at all four ticks. The native HDRP whitecaps around the boat are clearly brighter than the wake the boat is making. This is the disappearing storm trail the request asked about. The unlit controls show the opposite problem and glow against the dark sea, so the old behaviour is not right either; the lit result has overshot.
+
+## Issue 2 · daylight whites are grey (yours)
+
+![Day](Ocean/Wake/Unity/Lighting/Sheet-Day.jpg)
+
+Lit daylight foam is a flat warm grey compared with the controls at every tick. Shape and spray detail are kept and nothing glows, but the whites read dull. The scene is dark overall at this fixed exposure, so judge it against the hull and deck brightness in the same frame.
+
+## Issue 3 · holes in the storm controls (observation)
+
+Unlit and Repeat in the storm preset show the trail broken into patches, with black holes inside the wide wake at 317 and 475. Repeat-475 has holes that Unlit-475 does not, so the two controls do not fully agree in storm. The sea is moving between captures, which may explain it. The day controls agree by eye.
+
+## Gear close-ups
+
+![Gear storm](Ocean/Wake/Unity/Lighting/Sheet-Gear-Storm.jpg)
+
+Columns are GearUnlit, GearLit, GearGuard, GearRepeat; rows are 030 and 475. The buoy, flag, float, line, ladder and transom stay in front of the foam in all of them. The Day gear run at tick 030 logged **1517 guard interior pixels darkened >30**; every other gear frame logged 0 changed. The day gear sheet is `Lighting/Sheet-Gear-Day.jpg`; it was not reviewed at full resolution here.
+
+## Log lines, verbatim
+
+Day:
+
+```
+Wake Day 30: 36562/38199 stable highlights dimmed >30, 0 stable pixels brightened >30 (green channel)
+Wake Day 30: 72000 lux, foam (3422.54100, 3159.36900, 2674.33700, 0.00048), sea 0, 0 display misses
+Wake gear 30: 6609 stable guard interior pixels, 0 brightened >30, 1517 darkened >30
+Wake Day 255: 5309/5503 stable highlights dimmed >30, 0 stable pixels brightened >30 (green channel)
+Wake Day 255: 72000 lux, foam (3422.54100, 3159.36900, 2674.33700, 0.00048), sea 0, 0 display misses
+Wake Day 317: 4892/5106 stable highlights dimmed >30, 0 stable pixels brightened >30 (green channel)
+Wake Day 317: 72000 lux, foam (3422.54100, 3159.36900, 2674.33700, 0.00048), sea 0, 0 display misses
+Wake Day 475: 4940/5444 stable highlights dimmed >30, 0 stable pixels brightened >30 (green channel)
+Wake Day 475: 72000 lux, foam (3422.54100, 3159.36900, 2674.33700, 0.00048), sea 0, 0 display misses
+Wake gear 475: 6904 stable guard interior pixels, 0 brightened >30, 0 darkened >30
+```
+
+Storm:
+
+```
+Wake Storm 30: 18667/18667 stable highlights dimmed >30, 0 stable pixels brightened >30 (green channel)
+Wake Storm 30: 11500 lux, foam (436.19470, 551.65180, 757.24260, 0.01176), sea 2, 0 display misses
+Wake gear 30: 5779 stable guard interior pixels, 0 brightened >30, 0 darkened >30
+Wake Storm 255: 3149/3149 stable highlights dimmed >30, 0 stable pixels brightened >30 (green channel)
+Wake Storm 255: 11500 lux, foam (436.19470, 551.65180, 757.24260, 0.01176), sea 2, 0 display misses
+Wake Storm 317: 2277/2277 stable highlights dimmed >30, 0 stable pixels brightened >30 (green channel)
+Wake Storm 317: 11500 lux, foam (436.19470, 551.65180, 757.24260, 0.01176), sea 2, 0 display misses
+Wake Storm 475: 4548/4548 stable highlights dimmed >30, 0 stable pixels brightened >30 (green channel)
+Wake Storm 475: 11500 lux, foam (436.19470, 551.65180, 757.24260, 0.01176), sea 2, 0 display misses
+Wake gear 475: 6028 stable guard interior pixels, 0 brightened >30, 0 darkened >30
+```
+
+## Not done on this side
+
+Live deployed gear, a moving front at low and high sun, live exterior and helm captures in the squall, GPU cost, and full-resolution review of the buoy, line and float.

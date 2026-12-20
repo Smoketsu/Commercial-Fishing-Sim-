@@ -1,0 +1,85 @@
+using System;
+using Minnow.Heron;
+using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+
+namespace Minnow.Editor
+{
+    public static class HeronBuilder
+    {
+        const string Dir=TrialBuilder.Dir, ScenePath=Dir+"/BlueHeron.unity";
+        [MenuItem("Minnow/Blue Heron/Generate and open B3")]
+        public static void Generate()
+        {
+            if(EditorApplication.isPlayingOrWillChangePlaymode)throw new InvalidOperationException("Exit Play Mode first");
+            if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
+            Create();
+        }
+        static void Create()
+        {
+            if(!(GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset hd))
+                throw new InvalidOperationException("An active HDRP quality level is required.");
+            var mesh=AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Minnow/Art/BlueHeron.bytes");
+            if(!mesh)throw new InvalidOperationException("Missing B3 mesh bundle");
+            if(!AssetDatabase.IsValidFolder(Dir))AssetDatabase.CreateFolder("Assets","MinnowGenerated");
+            TrialBuilder.EnableWater(hd);
+            if(GraphicsSettings.defaultRenderPipeline is HDRenderPipelineAsset pipeline)TrialBuilder.EnableWater(pipeline);
+            for(int i=0;i<QualitySettings.names.Length;i++)
+                if(QualitySettings.GetRenderPipelineAssetAt(i) is HDRenderPipelineAsset asset)TrialBuilder.EnableWater(asset);
+            var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
+            var station=new GameObject("Blue Heron B3").AddComponent<HeronStation>();
+            station.Sea=TrialBuilder.Environment("B3 ");
+            station.Eyes=TrialBuilder.CameraRig();
+            station.Hull=mesh;
+            const string path=Dir+"/BlueHeron.mat";
+            var paint=AssetDatabase.LoadAssetAtPath<Material>(path);
+            if(!paint){
+                paint=new Material(Shader.Find("HDRP/Lit"));
+                AssetDatabase.CreateAsset(paint,path);
+            }
+            paint.SetFloat("_DoubleSidedEnable",1);
+            paint.SetFloat("_CullMode",0);
+            paint.SetFloat("_CullModeForward",0);
+            paint.SetFloat("_Smoothness",.29f);
+            paint.EnableKeyword("_DOUBLESIDED_ON");
+            paint.SetColor("_BaseColor",Color.white);
+            EditorUtility.SetDirty(paint);
+            station.Paint=paint;
+
+            var peer=new GameObject("BlueHeronPeer");
+            peer.AddComponent<NetworkObject>();
+            peer.AddComponent<HeronPeer>();
+            var prefab=PrefabUtility.SaveAsPrefabAsset(peer,Dir+"/BlueHeronPeer.prefab");
+            UnityEngine.Object.DestroyImmediate(peer);
+            if(!prefab)throw new InvalidOperationException("Missing crew prefab");
+            var manager=new GameObject("B3 network");
+            station.Transport=manager.AddComponent<UnityTransport>();
+            station.Net=manager.AddComponent<NetworkManager>();
+            station.Net.NetworkConfig=new NetworkConfig{
+                NetworkTransport=station.Transport,PlayerPrefab=prefab,TickRate=50,
+                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=140
+            };
+            EditorUtility.SetDirty(station.Net);
+            if(!EditorSceneManager.SaveScene(scene,ScenePath))throw new InvalidOperationException("Cannot save B3");
+            AssetDatabase.SaveAssets();
+            Debug.Log("Blue Heron ready. Press Play and host a practice trip.");
+        }
+        [MenuItem("Minnow/Blue Heron/Build Windows practice")]
+        public static void BuildWindows()
+        {
+            if(EditorApplication.isPlayingOrWillChangePlaymode)return;
+            if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
+            Create();
+            System.IO.Directory.CreateDirectory("Build/BlueHeron");
+            var report=BuildPipeline.BuildPlayer(new[]{ScenePath},"Build/BlueHeron/BlueHeron.exe",
+                BuildTarget.StandaloneWindows64,BuildOptions.None);
+            if(report.summary.result!=UnityEditor.Build.Reporting.BuildResult.Succeeded)
+                throw new InvalidOperationException("B3 build failed. See Unity console.");
+        }
+    }
+}

@@ -1,0 +1,14 @@
+PASS  real grounds ledger, 2 rod claims, 8 net, 4 stowed, 4 cut, speed boundary, one capture debit
+PASS  8 aboard / 4 held, blocked twice, replayed tip, three latches $300 / $0 banked
+PASS  partial well, cancellation, disconnect twice, recover, cut, overflow, timeout, epoch, stop and reset
+PASS  rod vs tray, tick zero, both grades, iced partial, bell/tow/flood/wipe, CFY4 reload and payroll once
+16s cold: sorted 4, cut 1, iced 0, latched 0
+16s primed: sorted 3, cut 2, iced 1, latched 1
+PASS  valid species, single premium, jam lockout, retained power progress and age
+PASS  Minnow 10524 reachable floor samples, all work positions and pads
+PASS  Heron 14893 reachable floor samples, all work positions and pads
+PASS  rolling deck tray stop and Q steady
+PASS  63 matched crew/load/mode runs, all cargo reconciled
+PASS  2 crew 20/20 delayed relays + rescues, 21/981 modeled drops, mean 104.4 ms, 610 B baseline
+PASS  4 crew 20/20 delayed relays + rescues, 23/983 modeled drops, mean 104.8 ms, 610 B baseline
+PASS  6 crew 20/20 delayed relays + rescues, 14/974 modeled drops, mean 102.9 ms, 610 B baseline

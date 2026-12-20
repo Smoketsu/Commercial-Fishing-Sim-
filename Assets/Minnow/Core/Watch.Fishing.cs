@@ -56,6 +56,7 @@ namespace Minnow
             Fishing.Port=Fishing.Starboard=Fishing.Outer=default;
             Array.Clear(hand,0,6);
             Array.Clear(looseAge,0,6);
+            Array.Clear(firstAir,0,6);
             Array.Clear(deckMotion,0,6);
             Fishing.Impacts=0;
             Fishing.Lid=0;
@@ -116,7 +117,7 @@ namespace Minnow
                     if(r.Fishing) return false;
                     r.Bait^=1; r.Revision++;return true;
                 case FishAction.Cast:
-                    if(r.Fishing || !Fishery.Outward(s,n) || Fishing.Hold.Slots==6) return false;
+                    if(r.Fishing || !Fishery.Outward(s,n) || Fishing.Hold.Full) return false;
                     r.Clear(RodPhase.Waiting);
                     r.Point=Fishery.CastPoint(s,n,hull);
                     r.Payout=V.Distance(r.Point,Fishery.Flat(hull.World(Deck.Socket(n))));
