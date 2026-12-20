@@ -74,7 +74,9 @@ namespace Minnow
         {
             get {int n=Count;for(int i=0;i<Slots;i++) n+=InSlot(i);return n;}
         }
-        public bool Room=>Slots<6 && Count<4 && Stage==Pack.Filling;
+        public byte ReservedSlots;
+        public bool Full=>Slots+ReservedSlots>=6;
+        public bool Room=>!Full && Count<4 && Stage==Pack.Filling;
         const int GradeTicks=12000;
         int Price(int stamp)=>Clock-stamp>=2*GradeTicks ? 1250 : Clock-stamp>=GradeTicks ? 2000 : 2500;
         public int NextGradeTicks

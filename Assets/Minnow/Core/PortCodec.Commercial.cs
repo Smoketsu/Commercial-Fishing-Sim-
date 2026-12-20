@@ -1,0 +1,189 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+
+namespace Minnow
+{
+    public static partial class PortCodec
+    {
+        const int CFY5=0x35594643;
+
+        // Explicit dry run on a copy. Save() refuses to replace the source format or another company's UUID.
+        public static Company TrialCopy(string source)
+        {
+            if(!File.Exists(source))throw new FileNotFoundException();
+            var b=Load(source);
+            Check(b.Trade==null);
+            b.Trade=new Commercial();
+            ValidateTrade(b,Format.Checkpoint);
+            return b;
+        }
+        public static void CreateTrialCopy(string source,string destination)
+        {
+            var b=TrialCopy(source);
+            var data=Encode(b,Format.Checkpoint);
+            Decode(data,Format.Checkpoint);
+            using var hash=System.Security.Cryptography.SHA256.Create();
+            string tmp=destination+"."+Guid.NewGuid().ToString("N")+".tmp";
+            try
+            {
+                using(var file=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                {
+                    file.Write(data,0,data.Length);file.Write(hash.ComputeHash(data),0,32);file.Flush(true);
+                }
+                File.Move(tmp,destination);
+            }
+            finally {if(File.Exists(tmp))File.Delete(tmp);}
+        }
+
+        static void WriteTrade(BinaryWriter w,Company b,Format format)
+        {
+            var t=b.Trade;
+            w.Write(t.Id.ToByteArray());
+            if(format!=Format.Public)w.Write(t.CommitId.ToByteArray());
+            w.Write((byte)t.Period);
+            foreach(int target in t.targets)w.Write(target);
+            w.Write((byte)t.purchases.Count);
+            foreach(var x in t.purchases)
+            {
+                w.Write((byte)x.AfterDay);w.Write((byte)x.Signer);w.Write(x.Generation);
+                w.Write((byte)x.Item);w.Write(x.Price);
+            }
+            if(format==Format.Public)
+            {
+                w.Write(b.CounterReady);w.Write(b.SimulatedFits);
+                w.Write(b.LoadGrams);w.Write(b.LoadCount);w.Write(b.CargoRevision);
+                WriteBatches(w,b.Freight);
+            }
+        }
+        static void ReadTrade(BinaryReader r,Company b,Format format)
+        {
+            var t=b.Trade=new Commercial(new Guid(r.ReadBytes(16)));
+            if(format!=Format.Public)t.CommitId=new Guid(r.ReadBytes(16));
+            int n=r.ReadByte();Check(n>=1 && n<=3);
+            for(int i=1;i<n;i++)t.targets.Add(r.ReadInt32());
+            n=r.ReadByte();Check(n<=4);
+            for(int i=0;i<n;i++)t.purchases.Add(new Purchase(r.ReadByte(),r.ReadByte(),r.ReadInt32(),
+                (Installation)r.ReadByte(),r.ReadInt32()));
+            if(format==Format.Public)
+            {
+                b.CounterReady=r.ReadBoolean();b.SimulatedFits=r.ReadBoolean();
+                b.LoadGrams=r.ReadInt32();b.LoadCount=r.ReadInt32();b.CargoRevision=r.ReadInt32();
+                b.Freight=ReadBatches(r);
+                Check(b.LoadGrams>=0 && b.LoadGrams<=256000000 && b.LoadCount>=0 && b.LoadCount<=512 &&
+                    b.CargoRevision>=0 && b.Freight.Length<=t.Capacity && b.Freight.Sum(x=>x.Count)<=b.LoadCount &&
+                    b.Freight.Sum(x=>x.Grams)<=b.LoadGrams &&
+                    (b.Stage==TripStage.Sailing || b.LoadGrams==0 && b.LoadCount==0 && b.CargoRevision==0));
+            }
+        }
+        static void WriteBatches(BinaryWriter w,CargoBatch[] batches)
+        {
+            w.Write((byte)batches.Length);
+            foreach(var x in batches)
+            {
+                w.Write((byte)(x.Slot+1));w.Write((byte)x.Kind);w.Write((byte)x.Count);
+                w.Write(x.Fresh);w.Write(x.Cents);w.Write(x.Grams);
+            }
+        }
+        static CargoBatch[] ReadBatches(BinaryReader r)
+        {
+            int n=r.ReadByte();Check(n<=20);
+            var bins=new CargoBatch[n];int slot=0;
+            for(int i=0;i<n;i++)
+            {
+                var x=bins[i]=new CargoBatch{Slot=r.ReadByte()-1,Kind=(MarketFish)r.ReadByte(),Count=r.ReadByte(),
+                    Fresh=r.ReadInt32(),Cents=r.ReadInt32(),Grams=r.ReadInt32()};
+                Check((x.Loose?i==0:x.Slot==slot++) && x.Count>=1 && x.Count<=4 && x.Grams>0 && x.Grams<=2000000);
+                int unit=x.Kind switch {MarketFish.Mackerel=>2500,MarketFish.Herring=>3750,MarketFish.Cod=>4000,
+                    MarketFish.Halibut=>5500,_=>0};
+                int extra=x.Fresh-unit*x.Count;
+                Check(unit>0 && extra>=0 && extra<=(x.Kind==MarketFish.Cod?1000*x.Count:0) && extra%1000==0 &&
+                    x.Cents>=x.Fresh/2 && x.Cents<=x.Fresh);
+            }
+            return bins;
+        }
+        static void WriteCargo(BinaryWriter w,Receipt d,Format format)
+        {
+            if(format==Format.Public){WriteBatches(w,d.Cargo);return;}
+            w.Write((ushort)d.Items.Length);
+            foreach(var p in d.Items)
+            {
+                w.Write(p.Lot);w.Write((byte)p.Offset);w.Write(p.School);w.Write((byte)p.Sample);w.Write((byte)p.Kind);
+                w.Write(p.Air);w.Write(p.Grams);w.Write((byte)p.Place);w.Write((byte)(p.Slot+1));w.Write(p.Ice);
+                w.Write(p.Prepared);w.Write(p.Supported);
+            }
+        }
+        static void ReadCargo(BinaryReader r,Receipt d,Format format)
+        {
+            if(format==Format.Public){d.Cargo=ReadBatches(r);return;}
+            int n=r.ReadUInt16();Check(n<=512);
+            if(n==0)return;
+            d.Items=new CargoItem[n];
+            for(int i=0;i<n;i++)d.Items[i]=new CargoItem(r.ReadInt64(),r.ReadByte(),r.ReadInt32(),r.ReadByte(),
+                (MarketFish)r.ReadByte(),r.ReadInt32(),r.ReadInt32(),(Custody)r.ReadByte(),r.ReadByte()-1,
+                r.ReadInt32(),r.ReadBoolean(),r.ReadBoolean());
+            var hold=new CommercialHold(1,20);
+            Check(hold.Transfer(1,0,d.Ticks,0,d.Items));
+            d.Cargo=hold.Batches(d.Ticks);
+        }
+        static bool ValidTarget(int period,int target)=>Enumerable.Range(2,5).Any(n=>Commercial.Target(period,n)==target);
+        static void ValidateTrade(Company b,Format format)
+        {
+            var t=b.Trade;
+            Check(t.CommitId!=Guid.Empty && t.Id!=Guid.Empty && b.Generation>=0 && b.Revision>=0 && b.Online<=6 &&
+                b.Members.Where(m=>m.Peer!=0).Select(m=>m.Peer).Distinct().Count()==b.Online);
+            if(format!=Format.Public)Check(b.Members.All(m=>m.Profile!=Guid.Empty) &&
+                b.Members.Select(m=>m.Profile).Distinct().Count()==b.Members.Count);
+            Check(b.Stage==TripStage.Pier ? b.Period==1 && b.Target==0 : ValidTarget(b.Period,b.Target));
+            Check(b.Finished ? b.Days.Count==3 && (b.Owed==0)==(b.Stage==TripStage.Cleared) :
+                b.Stage!=TripStage.Paid || b.Days.Count<3);
+            var all=t.history.Concat(b.Days).ToArray();
+            int cash=200,order=0,serial=0,cleared=0,credit=0;
+            var owned=new HashSet<Installation>();
+            for(int i=0;i<all.Length;i++)
+            {
+                var d=all[i];
+                bool active=i==all.Length-1 && (b.Stage==TripStage.Sailing || b.Stage==TripStage.Replay);
+                bool unpaid=active || i==all.Length-1 && b.Stage==TripStage.Settlement;
+                Check(d.Opening==cash && d.Ticks>=0 && d.Ticks<=Harbor.DayTicks && d.Uncollected>=0 && d.Escaped>=0 &&
+                    (unpaid?d.Signer==-1:d.Crew.Contains(d.Signer)) && (!d.Late || d.Ticks==Harbor.DayTicks));
+                Check(!active || d.Deposited==0 && d.Items.Length==0 && d.Awards.Length==0 && d.Ticks==0 &&
+                    d.Disaster==Loss.None && !d.Late);
+                Check(d.Boxes.Length+d.Cargo.Length+(d.LooseCount>0?1:0)<=(owned.Contains(Installation.Heron)?12:6));
+                Check(d.Packed>=0 && d.Packed>>(3*d.Boxes.Length)==0);
+                for(int k=0;k<d.Boxes.Length;k++)Check(ValidRod(d.InBox(k),d.Boxes[k]) && d.InBox(k)>0);
+                Check(ValidRod(d.LooseCount,d.LooseCents));
+                bool Permitted(MarketFish kind)=>owned.Contains(kind==MarketFish.Cod || kind==MarketFish.Halibut?
+                    Installation.Rack:Installation.Net);
+                Check(d.Cargo.All(x=>Permitted(x.Kind)) && d.Items.All(x=>Permitted(x.Kind)));
+                cash=d.Closing;credit+=d.Credit;
+                if(i%3==2 && !unpaid)
+                {
+                    int target=i/3<t.targets.Count?t.targets[i/3]:b.Target;
+                    Check(ValidTarget(i/3+1,target));
+                    if(credit>=target)cleared++;
+                    else Check(i==all.Length-1 && b.Stage==TripStage.Failed);
+                    credit=0;
+                }
+                while(order<t.purchases.Count && t.purchases[order].AfterDay==i+1)
+                {
+                    var x=t.purchases[order++];
+                    Check(!unpaid && !(i==all.Length-1 && b.Finished && !b.Continue) &&
+                        x.Generation>serial && x.Generation<=b.Generation && x.Signer>=0 && x.Signer<b.Members.Count &&
+                        Commercial.Allowed(x.Item,cleared,owned.Contains) && Commercial.Cost(x.Item)==x.Price && cash>=x.Price);
+                    owned.Add(x.Item);cash-=x.Price;serial=x.Generation;
+                }
+            }
+            Check(order==t.purchases.Count && b.Cash==cash);
+        }
+        static bool ValidRod(int count,int cents)
+        {
+            if(count<0 || count>4)return false;
+            for(int fresh=0;fresh<=count;fresh++)
+                for(int mid=0;mid<=count-fresh;mid++)
+                    if(cents==fresh*2500+mid*2000+(count-mid-fresh)*1250)return true;
+            return false;
+        }
+    }
+}
