@@ -50,14 +50,15 @@ namespace Minnow
         public static bool Rescue(Sailor s) => s.Mode==Mode.Air || s.Mode==Mode.Stagger || s.Mode==Mode.Down;
 
         // Keep a standing footprint available even while carrying under a low ceiling.
-        public static V CarryPoint(Sailor carrier,int cargo)
+        public static V CarryPoint(Sailor carrier,int cargo,bool netFitted=false)
         {
             V aim=Motor.Wish(new Command{Yaw=carrier.Yaw,Z=1});
             V result=carrier.Pos;
             for(int n=1;n<=10;n++)
             {
                 var p=carrier.Pos+aim*(n*.082f);
-                if (!Deck.Supported(p) || Deck.Blocked(p,1.78f,cargo)) break;
+                if (!Deck.Supported(p) || Deck.Blocked(p,1.78f,cargo) ||
+                    (netFitted && NetGear.Blocked(p,1.78f))) break;
                 result=p;
             }
             return result;
@@ -94,10 +95,15 @@ namespace Minnow
                 if (actor.Mode!=Mode.Held || actor.Partner!=targetId) return false;
                 Unlink(actorId);return true;
             }
+            // A winch operator uses the same reliable Grab as the rest of the crew.
+            // Even if the casualty has moved, stop the drum on this press. A missed
+            // rescue must never become a standing grab or release a different owner.
+            bool fromWinch=action==CrewAction.Grab && gesture>0 && NetRig?.Owner==actorId;
+            if(fromWinch)NetRig.Leave(actorId);
             int j=Find(targetId);
             if (targetId==0 || i==j || j<0) return false;
             ref Sailor target=ref Crew[j];
-            if (target.Revision!=targetRevision) return false;
+            if (target.Revision!=targetRevision || (fromWinch && !CrewRules.Rescue(target))) return false;
             if (action==CrewAction.Throw)
             {
                 if (!Pranks || !actor.Holding || actor.Partner!=targetId || actor.Gesture!=gesture ||
@@ -116,6 +122,7 @@ namespace Minnow
             bool shove=action==CrewAction.Shove;
             if (gesture<=0 || BestTarget(i,hull,shove)!=j) return false;
             bool rescue=CrewRules.Rescue(target);
+            NetRig?.Leave(targetId);
             FreeGear(targetId);
             if (Box.Owner==targetId) Box.Release(hull,V.Zero);
             if (Line.User==targetId) Line=default;
@@ -131,7 +138,7 @@ namespace Minnow
             actor.Partner=targetId;actor.Lift=actor.MissingGrip=0;
             actor.Gesture=gesture;actor.Rescue=(byte)(rescue ? 1:0);
             actor.Velocity=V.Zero;
-            target.Board(CrewRules.CarryPoint(actor,Cargo));
+            target.Board(CrewRules.CarryPoint(actor,Cargo,NetRig!=null));
             target.Mode=Mode.Held;target.Partner=actorId;target.Rescue=actor.Rescue;
             return true;
         }
@@ -183,7 +190,7 @@ namespace Minnow
                 ref Sailor b=ref Crew[j];
                 if (a.Lift<CrewRules.LiftTicks) a.Lift++;
                 b.Lift=a.Lift;
-                b.Pos=CrewRules.CarryPoint(a,Cargo)+V.UnitY*(a.Lift*.024f);
+                b.Pos=CrewRules.CarryPoint(a,Cargo,NetRig!=null)+V.UnitY*(a.Lift*.024f);
             }
         }
     }

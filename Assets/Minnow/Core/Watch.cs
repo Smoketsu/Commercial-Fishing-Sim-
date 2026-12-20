@@ -48,7 +48,12 @@ namespace Minnow
             NetRig?.Leave(id);
             FreeGear(id);
             Unlink(id);
-            if (Pilot==id) {Pilot=0; Rudder=0;}
+            if (Pilot==id)
+            {
+                Pilot=0; Rudder=0;
+                // Net practice has no unattended drive. Let the hull coast.
+                if(NetRig!=null){Throttle=0;Risk.Auto=0;}
+            }
             if (Line.User==id) Line=default;
             if (Box.Owner==id) Box.Release(lastHull,V.Zero);
         }

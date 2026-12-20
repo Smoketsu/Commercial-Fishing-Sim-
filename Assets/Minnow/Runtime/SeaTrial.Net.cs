@@ -27,8 +27,15 @@ namespace Minnow
         public int Tick,Epoch,Revision,Count;
         public ulong Owner;
         public NetDrive Drive;
-        public byte Relief,InReach;
+        // Slack occupies the remaining byte before Length. Same 1,000-byte image.
+        public byte Relief,InReach,Slack;
         public float Length,Load,Speed;
+        public string MotorLabel(bool stale)
+        {
+            string slip=Relief!=0 ? "   SLIP":"";
+            string link=stale ? "   LINK LOST":"";
+            return $"NET   {Drive.ToString().ToUpperInvariant()}{slip}{link}";
+        }
         public Pair At(int i)
         {
             int j=i%8;
@@ -38,7 +45,8 @@ namespace Minnow
         {
             var image=new NetImage{Tick=tick,Epoch=epoch,Revision=rig.Revision,Count=rig.Count,
                 Owner=rig.Owner,Drive=rig.Drive,Length=rig.Length,Load=rig.Load,Speed=rig.Speed,
-                Relief=(byte)(rig.Relief?1:0),InReach=(byte)(rig.ReturnTicks==50?1:0)};
+                Relief=(byte)(rig.Relief?1:0),InReach=(byte)(rig.ReturnTicks==50?1:0),
+                Slack=(byte)(rig.Piled?1:0)};
             for(int i=0;i<rig.Count;i++)
             {
                 int j=i%8;
@@ -144,8 +152,24 @@ namespace Minnow
             }
             if(AtNetControl)
             {
-                if(k.eKey.wasPressedThisFrame)Send(NetOrder.Release);
-                else if(mouse!=null)
+                // While the guest still sees the old owner image, keep routing
+                // grip release to the crew handler and suppress new motor orders.
+                if(activeGesture!=0 || self.Holding)
+                {
+                    CrewInput(self,k,mouse);
+                    return true;
+                }
+                if(k.eKey.wasPressedThisFrame || k.eKey.isPressed)
+                {
+                    var target=Focus(self);
+                    if(CrewRules.Rescue(target))
+                    {
+                        StartGrip(self,target);
+                        return true;
+                    }
+                    if(k.eKey.wasPressedThisFrame){Send(NetOrder.Release);return true;}
+                }
+                if(mouse!=null)
                 {
                     if(mouse.rightButton.wasPressedThisFrame || mouse.leftButton.wasReleasedThisFrame)
                         Send(NetOrder.Brake);
@@ -167,26 +191,37 @@ namespace Minnow
             !latest.Fishing.Busy(s.Id) && s.Patch==0 && activeGesture==0;
         string NetHint(Sailor self,string fallback)
         {
-            if(netNow.Epoch!=latest.Epoch || netNow.Tick==0)return fallback;
-            if(AtNetControl)return "LMB  Pay out    Shift + LMB  Recover    RMB  Brake    X  Stop    E  Leave";
+            if(netNow.Epoch!=latest.Epoch || netNow.Tick==0 || self.Holding)return fallback;
+            if(AtNetControl)
+                return "RMB  Brake    X  Stop    E  Leave";
             if(!NetGear.Reach(self,false))return fallback;
             if(netNow.Drive==NetDrive.Cut)return "Net cut   /   Host F8 to reset";
             if(!NetGear.Reach(self,true))return string.IsNullOrEmpty(fallback) ? "Face the striped winch lever" : fallback;
-            if(netNow.Owner!=0)return NameOf(netNow.Owner)+" at winch    X  Emergency stop";
+            if(netNow.Owner!=0)return NameOf(netNow.Owner)+" at winch";
             if(!NetHandsFree(self))return fallback;
             if(netNow.Drive==NetDrive.Stopped)return netNow.Count>0 ?
-                "E  Reset stop with brake on     Shift + X  Cut away net" : "E  Reset stop with brake on";
-            return "E  Take winch    X  Emergency stop";
+                "E  Reset & take winch    Shift + X  Cut net" : "E  Reset & take winch";
+            return "E  Take winch";
         }
-        void NetHud(Sailor self,float w,float h)
+        void NetHud(Sailor self,float w,bool rescue)
         {
             if(chartOpen || wheel || netNow.Tick==0 || latest.Epoch!=netNow.Epoch || latest.Fishing.Busy(Me))return;
             bool stale=!net.IsServer && Time.unscaledTime-netReceived>.45f;
-            string state=stale?"LINK":netNow.Relief!=0?"SLIP":netNow.Drive.ToString().ToUpperInvariant();
-            string extra=netNow.InReach!=0?"Marker alongside":netNow.Owner==0?"Port quarter   /   Gold lever":NameOf(netNow.Owner)+" on drum";
-            Tile(16,16,346,39,$"NET  {state}    {netNow.Length:F1} m    {netNow.Load*.001f:F1} kN",
-                stale || netNow.Load>3500 || netNow.Drive==NetDrive.Stopped ? honey:seaGlass,DeckIcon.None,17);
-            Tile(16,58,346,32,extra,seaGlass,DeckIcon.None,16);
+            // Show the last reported motor state, clutch and link independently.
+            bool alarm=stale || netNow.Relief!=0 || netNow.Load>3500 || netNow.Drive==NetDrive.Stopped;
+            float width=Mathf.Min(362,w-32);
+            Tile(16,16,width,36,netNow.MotorLabel(stale),alarm?honey:seaGlass,DeckIcon.None,17);
+            string owner=netNow.Owner==0 ? "Unattended" : Tagged(netNow.Owner," on drum",145);
+            Tile(16,58,width,32,$"{owner}    {netNow.Length:F1} m    {netNow.Load*.001f:F1} kN",
+                seaGlass,DeckIcon.None,16);
+            string cue=stale ? null : netNow.Slack!=0 ? "Slack piling up" : netNow.InReach!=0 ? "Marker alongside" : null;
+            if(cue!=null)Tile(16,96,width,32,cue,netNow.Slack!=0?honey:seaGlass,DeckIcon.None,16);
+            if(!stale && !rescue && AtNetControl && activeGesture==0 && !self.Holding)
+                Tile(16,cue==null?96:134,width,32,"LMB  Pay out    Shift + LMB  Recover",seaGlass,DeckIcon.None,16);
+            else if(NetGear.Reach(self,false) && netNow.Drive!=NetDrive.Stopped && netNow.Drive!=NetDrive.Cut)
+                Tile(16,cue==null?96:134,width,32,"X  Emergency stop",honey,DeckIcon.None,16);
+            else if(!stale && cue==null && netNow.Owner==0 && netNow.Count==0 && netNow.Drive==NetDrive.Brake)
+                Tile(16,96,width,32,"Port quarter   /   Gold lever",seaGlass,DeckIcon.None,16);
         }
     }
 }

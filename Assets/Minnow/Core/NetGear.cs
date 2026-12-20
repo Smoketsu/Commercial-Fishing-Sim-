@@ -46,6 +46,13 @@ namespace Minnow
         public bool Relief {get;private set;}
         public int Count {get;private set;}
         public int ReturnTicks {get;private set;}
+        public bool Piled {get;private set;}
+        bool departed;
+        void ClearApproach()
+        {
+            ReturnTicks=0;
+            departed=Piled=false;
+        }
         public float Load=>Reaction.Length();
         public V Top(int i)=>top[i];
         public V Lead(int i)=>lead[i];
@@ -57,7 +64,7 @@ namespace Minnow
         bool Moving=>Drive==NetDrive.Paying || Drive==NetDrive.Recovering;
         public void Reset()
         {
-            Count=clock=ReturnTicks=0;Length=0;Reaction=V.Zero;Relief=false;
+            ClearApproach();Count=clock=0;Length=0;Reaction=V.Zero;Relief=false;
             Set(NetDrive.Brake,0);
         }
         void Set(NetDrive drive,ulong owner)
@@ -150,7 +157,7 @@ namespace Minnow
             if((Drive==NetDrive.Paying && Length>=Capacity) ||
                (Drive==NetDrive.Recovering && Length<=0))Set(NetDrive.Brake,Owner);
             int n=Math.Min(MaxNodes,(int)MathF.Ceiling(Length/Pitch));
-            if(n==0){Count=ReturnTicks=0;Reaction=V.Zero;Relief=false;return;}
+            if(n==0){ClearApproach();Count=0;Reaction=V.Zero;Relief=false;return;}
 
             V roller=f.World(Roller);
             V wet=roller+f.Direction(new V(-.41f,0,-.41f));
@@ -195,9 +202,14 @@ namespace Minnow
             }
             Anchor(ref top[last],wet,tail+.025f);
             Anchor(ref lead[last],wet,tail+.25f);
+            // Sum horizontal panel spans. The marker alone can be near the
+            // roller on both a clean return and a pile of unspread floats.
+            float spread=0;
             V drag=V.Zero;
             for(int i=0;i<n;i++)
             {
+                V span=top[i]-(i==last ? wet:top[i+1]);span.Y=0;
+                spread+=span.Length();
                 velocity[i]=Limit((top[i]-before[i])/dt,7);
                 bottomVelocity[i]=Limit((lead[i]-bottomBefore[i])/dt,7);
                 V v=(velocity[i]+bottomVelocity[i])*.5f;v.Y=0;
@@ -207,7 +219,13 @@ namespace Minnow
             Reaction=Limit(Limit(drag,2100)+line*(MathF.Min(tension,4800)/MathF.Max(.05f,line.Length())),5200);
             V relative=velocity[0]-f.At(roller);relative.Y=0;
             V offset=f.Local(top[0])-Roller;offset.Y=0;
-            ReturnTicks=Length>=Capacity*.7f && offset.X<=0 && offset.Length()<=3.5f && relative.Length()<=1.2f
+            // Clear the approach after hauling back to the first panel, even
+            // if the operator pays out again before the last float is aboard.
+            if(Length<=Pitch)departed=false;
+            else if(offset.LengthSquared()>5f*5f)departed=true;
+            Piled=Length>=2*Pitch && spread<Length*.30f;
+            ReturnTicks=departed && !Piled && Length>=Capacity*.7f && offset.X<=0 &&
+                offset.LengthSquared()<=3.5f*3.5f && relative.Length()<=1.2f
                 ? Math.Min(50,ReturnTicks+1) : 0;
         }
     }
