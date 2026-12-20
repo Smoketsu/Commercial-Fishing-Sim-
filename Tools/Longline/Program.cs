@@ -5,6 +5,7 @@ using Minnow.Longline;
 using V=System.Numerics.Vector3;
 using static System.Console;
 System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
+if(args.Contains("--bottom")){BottomTrace.Run();return;}
 int checks=0;
 void Check(bool ok,string message){checks++;if(!ok)throw new Exception(message);}
 void Do(Set s, Act a,int i=0,int id=1)
@@ -122,6 +123,52 @@ foreach(int seats in new[]{2,4,6})
  WriteLine($"{seats} seats | 20 rescue state cycles / {sent} public views / {dropped} dropped / {rejected} stale / {bytes.Length} bytes");
 }
 
+{
+    var t=new BottomWatch();var s=t.Gear;var bank=(PracticeBank)s.Stock;
+    bool floor=true,limited=true,jaw=true,slack=true;
+    float roll=0,yaw=0,pullCod=0,pullFlat=0;
+    int contact=0,steals=0;
+    for(int tick=1;tick<5000&&s.Stage!=Stage.Done;tick++)
+    {
+        t.Step();
+        for(int i=0;i<6;i++)
+        {
+            var h=s.Hooks[i];if(h.Place!=Place.Sea)continue;
+            var b=h.Branch;var pose=BottomWatch.See(h);
+            float gap=V.Distance(h.P,b.Eye);
+            floor&=b.Eye.Y>=-BottomWatch.Depth;
+            limited&=gap<=Gangion.Length+.0001f;
+            if(gap<Gangion.Length-.006f)slack&=b.Pull==V.Zero;
+            if(h.Soak==BottomWatch.Decision(h.Id)&&(i==0||i==1||i==5))
+            {
+                jaw&=pose.Visible&&V.Distance(pose.Mouth,b.Eye)<.001f;
+                if(h.Reserved)contact++;
+                if(h.Stripped)steals++;
+            }
+            if(i==1){yaw=Math.Max(yaw,Math.Abs(b.Yaw));pullCod=Math.Max(pullCod,b.Pull.Length());}
+            if(i==5){roll=Math.Max(roll,Math.Abs(b.Bank));pullFlat=Math.Max(pullFlat,b.Pull.Length());}
+        }
+    }
+    Check(floor&&limited,"hook floor & length");
+    Check(slack,"slack transmits no load");
+    Check(contact==2&&steals==1&&jaw,"featured fish contact");
+    Check(yaw>.48f&&roll>.58f&&pullFlat>pullCod&&pullCod>200,"species motion and load");
+    Check(s.Stage==Stage.Done&&s.Returned==6&&s.Spent==5&&s.Baited==1,"short set ledger");
+    Check(bank.Held==0&&bank.Captures==3&&s.Count(Cargo.Iced)==3,"one claim per landing");
+    t=new BottomWatch();s=t.Gear;
+    while(s.Tick<BottomWatch.HaulTick+72)t.Step();
+    t.Auto=false;
+    Check(t.Send(Act.Brake),"stop observation hauler");
+    float held=s.Left;
+    for(int i=0;i<60;i++)t.Step();
+    Check(s.Drive==Drive.Brake&&s.Left==held,"persistent brake");
+    Check(t.Send(Act.Ease),"release line");
+    for(int i=0;i<40;i++)t.Step();
+    Check(s.Left>held+.7f&&s.Load==0,"ease to unload");
+    s.Finish();s.Finish();bank=(PracticeBank)s.Stock;
+    Check(bank.Held==0&&bank.Releases==3&&bank.Captures==0,"cancel returns claims once");
+    WriteLine("Underwater | 6 returned, 3 iced, 2 stripped, 1 intact | brake, ease, contact, clearance, closure");
+}
 Comparisons.Run();
 Coop.Checks();
 

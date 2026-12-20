@@ -25,6 +25,7 @@ namespace Minnow.Longline
         public Species Kind=>Sample.Kind;
         public Cargo Cargo;
         public V P,Velocity,Drop;
+        public readonly Gangion Branch=new Gangion();
         public int Grade(int tick)=>Frozen>0?Frozen:tick-Air>=24000?50:tick-Air>=12000?80:100;
     }
     public sealed class Hand

@@ -12,6 +12,7 @@ namespace Minnow.Longline
     public sealed partial class Set
     {
         ISea water;
+        internal bool Observation;
         float mismatch,previous,approach;
         V lastGuide;
         public V Flow=new V(.19f,0,.04f);
@@ -62,7 +63,8 @@ namespace Minnow.Longline
             int i=h.Id;
             if(Known)
             {
-                if(h.Soak!=50)return;
+                int bite=Observation?BottomWatch.Decision(i):50;
+                if(h.Soak!=bite)return;
                 h.Snag=i==7;
                 if(i==4||i==7||i==9)return;
                 if(i==1||i==5||i==12){Strip(h);return;}
@@ -91,7 +93,7 @@ namespace Minnow.Longline
                 var h=Hooks[i];if(h.Place!=Place.Sea)continue;
                 bool working=Stage>=Stage.Picked&&Stage<=Stage.Supported&&h==Current;
                 if(working&&Stage>=Stage.Rail)continue;
-                float floor=-Bottom(h.P)+.12f;
+                float floor=-Bottom(h.P)+(Observation?.021f:.12f);
                 if(h.P.Y>floor+.01f)
                 {
                     h.Velocity+=(Flow-h.Velocity)*(.85f*Dt)-V.UnitY*1.74f*Dt;
@@ -162,8 +164,9 @@ namespace Minnow.Longline
             }
             float stretch=Max(0,delta.Length()-Left);
             Slack=Max(0,Left-delta.Length());
-            float pulse=h.Kind==Species.Cod?520*Pow(Max(0,Sin(Tick*.18f)),6):
-                        h.Kind==Species.Halibut?690+490*Sin(Tick*.067f):0;
+            // Project branch force onto the loaded span. A slack mainline cannot
+            // transmit the fish's effort through the guide.
+            float pulse=h.Reserved?Max(0,V.Dot(dir,h.Branch.Pull)):0;
             // A newly presented branch or a camera-independent fixture relocation is
             // not a physical velocity. Bound the damping term to the guide speed envelope.
             float damping=Min(4,Max(0,(delta.Length()-previous)/Dt))*85;
@@ -187,7 +190,7 @@ namespace Minnow.Longline
                     adjacent.Velocity=default;end=adjacent.P;
                 }
             }
-            if(h.Reserved&&h.Air<0&&h.P.Y>=Surface(h.P).Y)h.Air=Tick;
+            if(h.Reserved&&h.Air<0&&h.Branch.Eye.Y>=Surface(h.P).Y)h.Air=Tick;
             if(!Snagged&&Left<.01f&&V.Distance(guide,h.P)<.14f)
             {
                 h.P=guide;Stage=Stage.Rail;
@@ -211,6 +214,14 @@ namespace Minnow.Longline
             if(Stage==Stage.Setting)Pay(g,approach);
             if(Stage==Stage.Haul)Haul(g);
             if(Stage==Stage.Rail||Stage==Stage.Supported)Current.P=g;
+            for(int j=0;j<Released;j++)
+            {
+                var h=Hooks[j];if(h.Place!=Place.Sea)continue;
+                bool taut=Stage==Stage.Haul&&h==Current&&Load>0;
+                float bed=-Bottom(h.P);
+                float standOff=Observation?(j==5?.088f:j==1?.145f:j==0?.072f:0):0;
+                h.Branch.Step(h,Tick*Dt,bed,Flow,taut||h.P.Y>bed+.35f&&h.Soak>0,standOff);
+            }
             Peak=Max(Load,Peak);
             foreach(var h in Hooks)if(h.HeldBy>0)
             {
