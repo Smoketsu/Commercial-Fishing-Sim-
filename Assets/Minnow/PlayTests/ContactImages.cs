@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
 using UnityEngine;
@@ -60,12 +61,33 @@ namespace Minnow
         [UnityTest] public IEnumerator Helm()=>Capture(true);
         [UnityTest] public IEnumerator Exterior()=>Capture(false);
 
+        // The integrated inlet stages its animal models at (0,0,0). This
+        // fixture disables SeaTrial before its first wildlife update. Only
+        // hide unplaced actors during the replay. Leave the course unchanged.
+        static void ParkAnimals(List<GameObject> hidden)
+        {
+            var inlet=GameObject.Find("Gull Inlet • world");
+            if(!inlet)return; // The standalone ocean branch has no inlet.
+            foreach(Transform part in inlet.transform)
+            {
+                if(!part.gameObject.activeSelf || part.position.sqrMagnitude>.0001f)continue;
+                string id=part.name;
+                if(id!="Minke" && id!="Downwind spout" && id!="Surface rings" && id!="Cormorant" &&
+                    !id.StartsWith("Harbour porpoise ") && !id.StartsWith("Harbour seal ") &&
+                    !id.StartsWith("Herring gull "))continue;
+                hidden.Add(part.gameObject);
+                part.gameObject.SetActive(false);
+            }
+            Debug.Log($"Contact replay parked {hidden.Count} wildlife roots at the origin");
+        }
+
         static IEnumerator Capture(bool helm)
         {
             if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)
                 Assert.Ignore("Requires graphics and HDRP.");
             yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
             var trial=SeaTrial.Active;
+            var hidden=new List<GameObject>();
             var ocean=trial.ocean;
             var fx=ocean.contact;
             var hull=trial.view.hull;
@@ -86,6 +108,7 @@ namespace Minnow
                 Directory.CreateDirectory(folder);
                 Debug.Log(name+" comparison frames in "+folder);
                 trial.enabled=false;
+                ParkAnimals(hidden);
                 Time.captureDeltaTime=.04f;
                 cam.targetTexture=rt;
                 using var file=new BinaryReader(File.OpenRead(Path.Combine(Application.dataPath,"Minnow/PlayTests/ContactCourse.bytes")));
@@ -130,6 +153,7 @@ namespace Minnow
             }
             finally
             {
+                foreach(var animal in hidden)if(animal)animal.SetActive(true);
                 Time.captureDeltaTime=dt;
                 fx.Clear();
                 ocean.Set(0,1,0);

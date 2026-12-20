@@ -21,6 +21,7 @@ Shader "Minnow/Sailing foam"
             #pragma target 4.5
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma shader_feature_local _ MINNOW_WAKE_AUDIT
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
             struct In { float3 p:POSITION; float4 uv:TEXCOORD0; };
@@ -29,6 +30,30 @@ Shader "Minnow/Sailing foam"
             {
                 Out o;
                 o.clip=TransformWorldToHClip(GetCameraRelativePositionWS(i.p));
+                #if defined(MINNOW_WAKE_AUDIT)
+                // Enabled only on the cloned Play Mode material. Preserve XY,
+                // W, interpolation and texture coordinates on every trial.
+                if(i.uv.w==10)
+                {
+                    // The footprint reference intentionally ignores occlusion.
+                    o.clip.z=UNITY_NEAR_CLIP_VALUE*o.clip.w;
+                }
+                else if(i.uv.w==1 || i.uv.w==2 || (i.uv.w>10 && i.uv.w<14))
+                {
+                    float allowance=i.uv.w==11?.16:(i.uv.w==13?.04:.08);
+                    float3 ray=_WorldSpaceCameraPos.xyz-i.p;
+                    float distanceToEye=length(ray);
+                    float3 towardEye=ray/max(.001,distanceToEye);
+                    // Limit the correction on grazing views and at the transom.
+                    float shift=min(allowance/max(.25,towardEye.y),.24);
+                    shift*=smoothstep(.04,.22,towardEye.y)*smoothstep(.04,.30,i.uv.y);
+                    if(distanceToEye>1 && shift>0)
+                    {
+                        float4 test=TransformWorldToHClip(GetCameraRelativePositionWS(i.p)+towardEye*shift);
+                        if(test.w>0) o.clip.z=test.z*(o.clip.w/test.w);
+                    }
+                }
+                #endif
                 o.uv=i.uv;
                 o.world=i.p.xz;
                 return o;
@@ -56,6 +81,17 @@ Shader "Minnow/Sailing foam"
             }
             float4 Frag(Out i) : SV_Target
             {
+                #if defined(MINNOW_WAKE_AUDIT)
+                // Draw in index order from footprint to original depth.
+                if(i.uv.w>9.5)
+                {
+                    if(i.uv.w<10.5)return float4(1,0,0,1);
+                    if(i.uv.w<11.5)return float4(.82,0,1,1);
+                    if(i.uv.w<12.5)return float4(1,.22,0,1);
+                    if(i.uv.w<13.5)return float4(1,1,0,1);
+                    return float4(0,.85,1,1);
+                }
+                #endif
                 float edge=saturate(1-dot(i.uv.xy,i.uv.xy));
                 if(i.uv.w<-1.5)
                 {
