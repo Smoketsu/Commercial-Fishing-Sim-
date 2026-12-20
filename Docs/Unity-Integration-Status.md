@@ -9,6 +9,7 @@
 | feature/0.9.4-ocean | `7f9e71a` |
 | feature/1.1-commercial-nets | `08cc15a` |
 | feature/1.4-blue-heron | `1dd46fc` |
+| feature/1.2-processing | `fdb2b37` |
 | feature/1.6-longline | `dca0e32` |
 | design/1.5-bell-bank | `f92b3a8` |
 | integration/1.9-commercial-operations | `8489be0` |
@@ -31,6 +32,10 @@ Main is the integration target here at Nate's instruction, so the storm fix was 
 - Edit Mode 144/144 at `c3f577d`. Play Mode 9/10 on the first run (finding 1) and 10/10 on rerun. No Console errors.
 - `python Tools/Sound/check_recordings.py`: PASS 64 clips, 44 sources, 13 loop joins. `underway.py` was not run because scipy is not installed on the test PC.
 - Editor profile, solo host, 1954 × 746, at `788a815`: median / p95 / p99 of 4.98 / 6.19 / 7.01 ms calm, 4.55 / 5.36 / 6.38 ms swell, 4.93 / 8.00 / 10.35 ms storm. Zero water query misses. The standalone 1080p and multiplayer runs on the performance card are **Untested**.
+
+## Processing 1.2 at `08e688a`
+
+Processing `fdb2b37`: Tools/Checks 218 PASS, Tools/Processing 12 PASS with the 63-row CSV reproduced, Edit Mode 178/178, Play Mode 19/19 including ProcessingSmoke. Both practice decks generate, the Minnow first playtest, the Heron line, service, pump drill and hand table were played and pass, both Windows trials build, and a built guest joined, received a passed tray and was disconnected cleanly. The ring rescue, the uncleared jam and cod hand preparation were not played. Detail in the [processing reply](Integration-Reply-1.2-processing.md).
 
 ## Blue Heron 1.4 at `7de8e23`
 
