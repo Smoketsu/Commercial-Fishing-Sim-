@@ -2,7 +2,25 @@
 
 Branch `feature/0.9.4-ocean` starts at integrated main `7ad96af66b6cd133ce7b7f4d87fa047f600df93b`. Target Unity 6000.0 LTS HDRP 17.0.x on Windows. Use the same protocol 15 build on all PCs. CFY4 and packet sizes are unchanged. This is an isolated integration candidate.
 
-## Foam lighting | Next Unity capture request
+## Wake refinement | Current Unity request
+
+Apply only this refinement commit to the integrated tree containing `486ac61`. Preserve the integrated HullContact sound and listener code. The [fifth reply](Integration-Reply-0.9.4-ocean.md) and the original Lighting images are the baseline. Keep their files intact. Use the existing Sea Trial, High Fidelity, GPUReadback and fixed EV 12.6.
+
+1. Run **WakeImage.FoamDay** and **WakeImage.FoamStorm** in Play Mode in the Editor with graphics. Return the complete logged folders on the ocean branch under `Docs/Ocean/Wake/Unity/Refinement/Day/` and `Docs/Ocean/Wake/Unity/Refinement/Storm/`. Include Unity and HDRP versions and the Wake console log. Return partial images and errors on failure. Day produces 30 PNGs, Storm 34.
+2. **Pair** shows the last shipped lighting and tangent mesh on the left and the revised production material and mesh on the right. Return 030 cruise, 255 port turn, 317 late turn and 475 neutral. Include **GearPair** at 030 and 475. Each half is a 960 × 1080 capture. Keep the original **Before**, **After**, **Repeat** and gear PNGs. The controls use the previous lit model, not the original glowing shader.
+3. Time scale and the water clock pause while the readback settles. Compare Before and Repeat first. Report control changes, any remaining jumps in wave position or stale frames, and display misses. The storm **LightOnly** shot uses the new light with the old tangent mesh. Compare it to After for gaps at 317 and 475. Confirm white foam in daylight, a visible trail near the brightness of native whitecaps during the storm, and no illuminated ribbon through the fog.
+4. Check **GearBefore**, **GearAfter** and **GearRepeat** at full size for the buoy waterline, float tip, line, ladder and transom. **GearGuard** shows rejected fragments in magenta. **GearNoTrail** and **GearNoTrailRepeat** only suppress the three history strips. These are the controls for the interior pixel test, so changes to prop wash lighting no longer count as trail leaks. Report changes or missing coverage. Check thin edges separately. The fixtures use posed gear. Also run a live pass with deployed gear, reverse across the trail and capture the exterior and helm during a moving front at low and high sun.
+5. Run **WakeImage.AdaptiveClearance**, **WakeImage.DepthBands**, **WakeImage.CalmPortTurn** and **OceanSmoke.NativeDisplacementContactAndCut**. Profile CPU projection count, HullContact time and GPU time during actual sailing. Exclude the Editor comparison mesh, PNG readbacks and writes. Report extra cost in rough water.
+
+### Scope and local evidence
+
+The overlay responds to sun and diffuse skylight separately. At 37° elevation its scene-linear luminance goes from 3,180 to 4,306 in daylight and 542 to 1,159 in storm. The latter is about 27% of the new clear value before fog and camera processing. The weather sky exposure is a proxy for overcast. Native water, exposure, the 8–16 cm depth allowance, opaque guard, gameplay and network state are unchanged.
+
+The additional queries use the display channel only. Calm water retains three vertices per row and no extra queries. As the sea builds, two shoulder samples support each row. Long spans over 3 m receive a middle row. Extra fitting fades between ages 12 and 18 s. A failed shoulder query keeps the local tangent. A failed station still breaks the strip.
+
+The portable suite passed including 1,152 reduced sea cases and 32 drive comparisons. Over 6,144 synthetic cross-swell samples, mean vertical error went from 0.379 to 0.112 m and points more than 16 cm submerged fell from 1,340 to 560. Those counts measure geometry on a sine wave, not missing pixels in Unity. Shader stages passed isolated compilation and SPIR-V validation with stubbed HDRP inputs. Native captures and performance remain open.
+
+## Foam lighting | Previous Unity capture request
 
 Start with the integrated adaptive wake from [the latest reply](Integration-Reply-0.9.4-ocean.md). Apply the lighting commit as a patch. Keep the integrated HullContact audio changes. No scene or pipeline changes are needed. Leave the earlier Adaptive and DepthBands images intact.
 

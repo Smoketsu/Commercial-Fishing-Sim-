@@ -84,17 +84,72 @@ static partial class OceanBench
             previous=now;
         }
         float ratio=Luma(storm)/start;
-        Require(ratio>.1f && ratio<.25f && storm.Z>storm.X && day.X>day.Z,"Foam weather response");
+        Require(ratio>.24f && ratio<.32f && storm.Z>storm.X && day.X>day.Z,"Foam weather response");
         var sky=SailingWater.FoamRadiance(0,1,V.One,10);
         Require(sky.X>0 && sky==SailingWater.FoamRadiance(72000,-.1f,V.One,10),"Sun below horizon");
         Require(Luma(SailingWater.FoamRadiance(72000,.1f,V.One,10))<start,"Low sun");
-        Require(MathF.Abs(Luma(SailingWater.FoamRadiance(0,1,V.One,9))/Luma(sky)-.5f)<.0001f,"Sky EV");
+        // Ratios against the measured 7f9e71a controls at the same pose.
+        Require(start>3180*1.25f && start<3180*1.45f,"Daylight overcorrection");
+        Require(Luma(storm)>542*1.9f && Luma(storm)<542*2.35f,"Storm overcorrection");
+        float dim=Luma(SailingWater.FoamRadiance(0,1,V.One,9));
+        Require(dim>0 && dim<Luma(sky) && Luma(SailingWater.FoamRadiance(0,1,V.One,-10))<.01f,"Sky response or glow");
         Console.WriteLine($"PASS  Foam light at 37 degrees, clear {start:F0}, storm {Luma(storm):F0} ({ratio:P1}), 100 continuous steps");
+    }
+
+    sealed class WakeWave : ISea
+    {
+        public int Queries;
+        public float Phase;
+        public bool Missing;
+        public float Height(V p)
+        {
+            Queries++;
+            return Missing?float.NaN:1.1f*MathF.Sin(Phase+.52f*p.X);
+        }
+    }
+
+    static void CheckTrailFit()
+    {
+        var wave=new WakeWave();
+        float oldError=0,newError=0;
+        int samples=0,oldHoles=0,newHoles=0;
+        Require(SailingWater.ShoulderOffset(wave,V.Zero,V.UnitX,SailingWater.TrailFit(0,1))==0 &&
+            wave.Queries==0,"Extra calm wake queries");
+        Require(SailingWater.TrailFit(2,2)==1 && SailingWater.TrailFit(2,18)==0 &&
+            SailingWater.TrailFit(1,2)>0 && SailingWater.TrailFit(1,2)<1,"Sea or age blend");
+        wave.Missing=true;
+        Require(SailingWater.ShoulderOffset(wave,V.Zero,V.UnitX,1)==0,"Bad extra wake projection");
+        wave.Missing=false;
+        for(int phase=0;phase<64;phase++)
+        {
+            wave.Phase=phase*MathF.PI/32;
+            V center=V.UnitY*(wave.Height(V.Zero)+.042f);
+            foreach(float width in new[]{-6f,-4f,-2f,2f,4f,6f})
+            {
+                var half=new V(width,width*.572f*MathF.Cos(wave.Phase),0);
+                float offset=SailingWater.ShoulderOffset(wave,center,half,1);
+                for(int x=1;x<=16;x++)
+                {
+                    float u=x*.05f;
+                    V point=center+half*u;
+                    float old=point.Y-wave.Height(point);
+                    float fitted=old+offset*(u/.6f);
+                    oldError+=MathF.Abs(old-.042f);
+                    newError+=MathF.Abs(fitted-.042f);
+                    if(old<-.16f)oldHoles++;
+                    if(fitted<-.16f)newHoles++;
+                    samples++;
+                }
+            }
+        }
+        Require(newError<oldError*.5f && newHoles<oldHoles*.6f,"Wake does not follow cross swell");
+        Console.WriteLine($"PASS  Cross swell, {samples} points, mean error {oldError/samples:F3} -> {newError/samples:F3} m, below 16 cm {oldHoles} -> {newHoles}");
     }
 
     static void ContactCourse()
     {
         CheckFoamLight();
+        CheckTrailFit();
         CheckSprayRates();
         string path=Environment.GetEnvironmentVariable("MINNOW_CONTACT");
         using var output=new BinaryWriter(path==null?Stream.Null:File.Create(path));

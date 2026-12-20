@@ -38,7 +38,7 @@ Shader "Minnow/Sailing foam"
             float4 _FoamLight;
             #if defined(MINNOW_WAKE_AUDIT)
             // Cloned Editor material only. 0 = original, 1 = old 8 cm trial,
-            // 2 = mark protected pixels, 3 = adaptive with old unlit colors.
+            // 2 = mark protected pixels, 3 = old unlit colors, 4 = omit trails.
             float _WakeAudit;
             #endif
             Out Vert(In i)
@@ -87,7 +87,7 @@ Shader "Minnow/Sailing foam"
                 float visibility=exp(-_FoamLight.w*distance(i.p,_WorldSpaceCameraPos.xyz));
                 o.lightAndVisibility=float4(_FoamLight.rgb*GetCurrentExposureMultiplier(),visibility);
                 #if defined(MINNOW_WAKE_AUDIT)
-                if(_WakeAudit>2.5)o.lightAndVisibility=1;
+                if(_WakeAudit>2.5 && _WakeAudit<3.5)o.lightAndVisibility=1;
                 #endif
                 return o;
             }
@@ -130,6 +130,7 @@ Shader "Minnow/Sailing foam"
                 // trail depth to pass against solid surfaces independently.
                 bool protect=i.uv.w>.5 && i.uv.w<2.5;
                 #if defined(MINNOW_WAKE_AUDIT)
+                if(protect && _WakeAudit>3.5)return 0;
                 protect=protect && _WakeAudit>1.5;
                 #endif
                 if(protect)
