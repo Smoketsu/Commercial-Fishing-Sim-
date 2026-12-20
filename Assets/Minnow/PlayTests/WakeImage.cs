@@ -146,8 +146,8 @@ namespace Minnow
 
         static void CheckGuard(Color32[] before,Color32[] after,Color32[] marked,Color32[] repeat,int width,int tick)
         {
-            // Skip antialiased edges. Magenta shows where the original depth
-            // blocked a fragment that would pass with the extra allowance.
+            // Skip antialiased edges. Magenta identifies fragments rejected
+            // by the opaque waterline check on history strips and prop boils.
             bool Protected(int i)=>marked[i].r>145 && marked[i].b>145 && marked[i].g<85;
             int count=0,changed=0,darkened=0;
             for(int i=width+1;i<marked.Length-width-1;i++)
@@ -269,8 +269,8 @@ namespace Minnow
                     baseline.SetFloat("_WakeAudit",0);
                     if(lighting)
                     {
-                        // Before uses the production shader with the previous light.
-                        baseline.DisableKeyword("MINNOW_WAKE_AUDIT");
+                        // Retain the previous opaque guard for the control.
+                        baseline.SetFloat("_WakeAudit",5);
                         tangent=new Mesh{name="Previous tangent wake"};
                         probe.SetFloat("_WakeAudit",4);
                     }
@@ -338,18 +338,21 @@ namespace Minnow
                     Assert.That(fx.Stations,Is.GreaterThan(10));
                     Save(lighting?"Before":"Exterior",tick);
                     if(!audit)continue;
-                    // Lighting captures change only the mesh fit and light.
+                    // Lighting captures share a pose and a frozen water clock.
                     // The older depth tests continue to share a single mesh.
                     var before=image.GetPixels32();
                     Time.timeScale=0;
                     if(mode==Capture.Adaptive || lighting)
                     {
-                        draw.sharedMaterial=normal;
                         if(mode==Capture.Storm)
                         {
+                            var oldLight=baseline.GetVector("_FoamLight");
+                            baseline.SetVector("_FoamLight",normal.GetVector("_FoamLight"));
                             yield return null;
                             Save("LightOnly",tick);
+                            baseline.SetVector("_FoamLight",oldLight);
                         }
+                        draw.sharedMaterial=normal;
                         filter.sharedMesh=original;
                         yield return null;
                         Save(lighting?"After":"Adaptive",tick);
@@ -382,11 +385,11 @@ namespace Minnow
                             filter.sharedMesh=original;
                             if(lighting)
                             {
-                                // Remove ONLY the history strips. Prop wash and native
-                                // foam must not be counted as a depth-guard leak.
+                                // Remove only the protected draws. Native foam, bow
+                                // spray and all other material inputs remain identical.
                                 draw.sharedMaterial=probe;
                                 yield return null;
-                                Save("GearNoTrail",tick);
+                                Save("GearNoWash",tick);
                                 control=image.GetPixels32();
                             }
                             draw.sharedMaterial=normal;
@@ -402,7 +405,7 @@ namespace Minnow
                             {
                                 draw.sharedMaterial=probe;
                                 yield return null;
-                                Save("GearNoTrailRepeat",tick);
+                                Save("GearNoWashRepeat",tick);
                                 CheckGuard(control,corrected,protectedPixels,image.GetPixels32(),w,tick);
                                 filter.sharedMesh=tangent;
                             }

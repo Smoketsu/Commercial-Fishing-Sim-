@@ -38,7 +38,8 @@ Shader "Minnow/Sailing foam"
             float4 _FoamLight;
             #if defined(MINNOW_WAKE_AUDIT)
             // Cloned Editor material only. 0 = original, 1 = old 8 cm trial,
-            // 2 = mark protected pixels, 3 = old unlit colors, 4 = omit trails.
+            // 2 = mark protected pixels, 3 = old unlit colors,
+            // 4 = omit trails and boils, 5 = previous guard and mesh.
             float _WakeAudit;
             #endif
             Out Vert(In i)
@@ -65,14 +66,30 @@ Shader "Minnow/Sailing foam"
                     allowance=.08;
                 }
                 #endif
-                if(trail)
+                bool boil=i.uv.w>4.5 && i.uv.w<8.5;
+                bool contact=boil || i.uv.w==1 || i.uv.w==2;
+                #if defined(MINNOW_WAKE_AUDIT)
+                contact=contact && _WakeAudit>1.5 && _WakeAudit<4.5;
+                #endif
+                if(trail || contact)
                 {
                     float3 ray=_WorldSpaceCameraPos.xyz-i.p;
                     float distanceToEye=length(ray);
                     float3 towardEye=ray/max(.001,distanceToEye);
                     float shift=min(allowance/max(.25,towardEye.y),.24);
                     shift*=smoothstep(.04,.22,towardEye.y)*ramp;
-                    if(distanceToEye>1 && shift>0)
+                    // The overlay mesh sits 42 mm above the sea. A prop boil
+                    // can stand higher still. Test the waterline behind this
+                    // small lift against opaque gear, along the SAME screen ray.
+                    // Never move the rendered vertices or the sea depth test.
+                    if(contact && distanceToEye>1 && towardEye.y>0)
+                    {
+                        float lift=boil?.10:.045;
+                        float back=min(lift/max(.25,towardEye.y),.22);
+                        float4 baseClip=TransformWorldToHClip(GetCameraRelativePositionWS(i.p)-towardEye*back);
+                        if(baseClip.w>0)o.originalZW=baseClip.zw;
+                    }
+                    if(trail && distanceToEye>1 && shift>0)
                     {
                         // Preserve screen position, UV interpolation and world
                         // position. Only depth tested against the sea changes.
@@ -126,11 +143,13 @@ Shader "Minnow/Sailing foam"
                 }
                 #endif
                 // HDRP binds its opaque depth pyramid for transparent draws.
-                // The hardware test sees water as well. Require the original
-                // trail depth to pass against solid surfaces independently.
-                bool protect=i.uv.w>.5 && i.uv.w<2.5;
+                // The hardware test sees water as well. Require the waterline
+                // to pass against solid surfaces independently.
+                bool history=i.uv.w>.5 && i.uv.w<2.5;
+                bool protect=history || (i.uv.w>4.5 && i.uv.w<8.5);
                 #if defined(MINNOW_WAKE_AUDIT)
-                if(protect && _WakeAudit>3.5)return 0;
+                if(protect && _WakeAudit>3.5 && _WakeAudit<4.5)return 0;
+                if(_WakeAudit>4.5)protect=history;
                 protect=protect && _WakeAudit>1.5;
                 #endif
                 if(protect)
