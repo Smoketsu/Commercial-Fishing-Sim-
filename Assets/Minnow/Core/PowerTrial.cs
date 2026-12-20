@@ -198,3 +198,16 @@ namespace Minnow
         }
     }
 }
+
+namespace Minnow
+{
+    public sealed partial class Watch
+    {
+        // Called only by the host's unsaved practice shortcut. Use the stock
+        // engine and talent path for all heat after the initial condition.
+        public void PracticeIntake()
+        {
+            heat=68;Readings.Heat=68;Readings.Red=Readings.Blocked=Readings.Clear=0;cleanTicks=0;
+        }
+    }
+}

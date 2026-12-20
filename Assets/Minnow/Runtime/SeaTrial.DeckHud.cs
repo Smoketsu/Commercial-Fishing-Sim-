@@ -70,7 +70,7 @@ namespace Minnow
                     if(sealing){hint="Hold Q+T  Seal seam";progress=self.Repair/(float)Danger.Seal;}
                     else if(service)
                     {
-                        hint=water.Pump==0?"P  Start pump":"P  Stop pump";
+                        hint=Powered?"Pump at starboard board":water.Pump==0?"P  Start pump":"P  Stop pump";
                         hint+=self.Patch==0 && water.Holes!=0?"     T  Take patch":"     E  Close hatch";
                     }
                     else if(pilot && risk.Enabled!=0 && alive==1)hint=risk.Auto!=0?"P  Release course":"P  Hold heading";
@@ -85,7 +85,8 @@ namespace Minnow
                         Solid(w/2-2,h/2-2,4,4,paper);
                     }
                     ActionHint(hint,progress);
-                    if(!rescue && !sealing && free && dock==null)WorkHud(self,w,h);
+                    if(!rescue && !sealing && free && dock==null)
+                    {if(Powered && nearStation>=0)BoardHud(w,h);else WorkHud(self,w,h);}
                 }
                 if(showGauges)DrawGauges(w,h);
                 if(!focus && !wheel && !chartOpen)Guidance(self,w,h);

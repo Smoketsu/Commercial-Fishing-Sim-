@@ -47,12 +47,12 @@ namespace Minnow
             net.OnClientDisconnectCallback+=Disconnected;
             ocean.Set(0,1,0);
             vessel.ResetAtSea(false);
-            CacheLimbs();PrepareContacts();PrepareSpray();LoadComfort();ReadDeckOptions();PrepareDeckSound();PrepareProfile();
+            CacheLimbs();PrepareContacts();PrepareSpray();LoadComfort();ReadDeckOptions();PrepareDeckSound();PrepareEngineering();PrepareProfile();
             allowPranks=PlayerPrefs.GetInt("minnow.pranks",1)!=0;
         }
         void OnDestroy()
         {
-            ClearChart();if(marine) Destroy(marine);
+            DisposeEngineering();ClearChart();if(marine) Destroy(marine);
             if (Active==this) Active=null;
 
             ResetComms();
@@ -95,7 +95,7 @@ namespace Minnow
             if(oceanMode!=0)SetOceanMode(0);
             ocean.ReleaseClock();
             returnClock=default;skipReturn=false;
-            local=null; CancelPass(); latest=older=display=default; predicted=default;
+            ClearPower();local=null; CancelPass(); latest=older=display=default; predicted=default;
             activeGesture=0;pendingPerson=0;eyeHeight=1.63f;
             sim.SetPranks(allowPranks);
             ClearChart();sim.Reset(); Array.Clear(sim.Crew,0,6); Array.Clear(history,0,128);
@@ -106,6 +106,7 @@ namespace Minnow
             else if(host && dynamicPractice){Moor(true);sim.EnableGrounds(practiceSeed);}
             else {vessel.ResetAtSea(host);previous=vessel.Pose;}
             running=host ? net.StartHost() : net.StartClient();
+            if(running)RegisterPower();
             status=running ? "Connecting..." : "Start failed. Check Console.";
         }
         void Disconnected(ulong client)
@@ -156,7 +157,7 @@ namespace Minnow
         {
             if (!net.IsHost || company!=null || returnClock.Active) return;
             if(sim.Risk.Enabled!=0) ocean.Set(0,1,0);
-            sim.Leave(PracticeId); sim.Reset();
+            ClearPower();sim.Leave(PracticeId); sim.Reset();
             if(dynamicPractice){Moor(true);sim.EnableGrounds(practiceSeed);}
             else {vessel.ResetAtSea(true);previous=vessel.Pose;}
             epoch++;
@@ -197,6 +198,7 @@ namespace Minnow
                     if(lines!=company.Book.Lines) publish=true;
                 }
                 sim.BuyerQuay=company!=null;
+                RunBoard();
                 sim.Tick(commands,previous,pose,ocean);
                 previous=pose;
                 SetFront();
@@ -247,6 +249,7 @@ namespace Minnow
         public void Accept(Snapshot snap)
         {
             if (snap.Tick<=latest.Tick) return;
+            if(snap.Epoch!=latest.Epoch || snap.RecoveryClock.Active)ClearPower();
             if(snap.Epoch!=latest.Epoch || snap.RecoveryClock.Active)
             {
                 plot=default;reviewing=false;
@@ -291,7 +294,7 @@ namespace Minnow
             if (running && !net.IsListening && !net.ShutdownInProgress)
             {
                 harbor.gameObject.SetActive(false);
-                ClearChart();ResetComms();local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);
+                ClearPower();ClearChart();ResetComms();local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);
                 if (status=="Connected" || status=="Connecting...") status="Disconnected";
             }
             if(local!=null && local.IsSpawned) VoiceFrame();
@@ -380,7 +383,8 @@ namespace Minnow
             else DangerIdle();
             if(self.Mode==Mode.Ghost) view.fish.Hide();
             else view.fish.Draw(display,self,view,ocean,eyes,winding);
-            EmptyHands(self);
+            EngineeringView(stalled);
+            if(!WorkHands(self))EmptyHands(self);
         }
     }
 }

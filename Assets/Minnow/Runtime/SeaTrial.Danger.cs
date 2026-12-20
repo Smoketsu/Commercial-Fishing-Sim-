@@ -8,6 +8,7 @@ namespace Minnow
     {
         public void SafetyRequest(ulong sender,SafetyAction action,int revision,int seenEpoch)
         {
+            if(trialPower!=null && (action==SafetyAction.PumpOn || action==SafetyAction.PumpOff))return;
             if(net.IsServer && Sailing && epoch==seenEpoch)
                 sim.Safety(sender,action,revision,vessel.Pose);
         }
@@ -67,7 +68,7 @@ namespace Minnow
                 Send(risk.Auto==0 ? SafetyAction.HoldCourse:SafetyAction.ReleaseCourse);
             else if(s.Mode==Mode.Deck && latest.Hatch!=0 && Danger.AtLocker(s.Pos))
             {
-                if(k.pKey.wasPressedThisFrame) Send(risk.Water.Pump==0 ? SafetyAction.PumpOn:SafetyAction.PumpOff);
+                if(!Powered && k.pKey.wasPressedThisFrame) Send(risk.Water.Pump==0 ? SafetyAction.PumpOn:SafetyAction.PumpOff);
                 if(k.tKey.wasPressedThisFrame && s.Patch==0) Send(SafetyAction.TakePatch);
             }
         }
@@ -115,10 +116,17 @@ namespace Minnow
                 Notice(r.Spatial ? $"Squall core in {seconds}s · from {r.Bearing:000}° · Alter course or brace · Q":
                     $"Squall {seconds}s · {r.Bearing:000}° · {response}",honey,eta/(Motor.Dt*Danger.Warning));
             }
+            if(Powered && others==0)
+            {
+                var supply=bench.Power;
+                if(supply.Warning>0)Notice($"{supply.Requested} requested / 6 available · {supply.Demand&~supply.Granted} waiting · {supply.NextTrip} trip in {(150-supply.Warning+49)/50}s",signalRed);
+                else if(bench.Held)Notice($"Cutter · {bench.CutStatus} · Hand route open",honey);
+            }
             if(water.Holes!=0 || water.Alarm || water.Pump!=0 || water.Total>0)
             {
                 string leak=water.Holes==3?"Both seams":water.Holes==1?"Port leak":water.Holes==2?"Starboard leak":"Sealed";
-                Notice((water.Alarm?"Flood alarm · ":"")+$"{leak} · Bilge {(int)water.Points} · Pump "+(water.Pump!=0?"on":"off")+
+                Notice((water.Alarm?"Flood alarm · ":"")+$"{leak} · Bilge {(int)water.Points} · Pump "+(water.Pump!=0?"on":Powered && bench.Pump?"waiting":"off")+
+                    (water.Holes==3 || water.Holes!=0 && water.Pump==0?" · Rising":water.Pump!=0 && water.Total>0?" · Falling":"")+
                     (water.Slow?" · Slow":""),water.Alarm?signalRed:honey);
             }
             if(latest.Panel.Red!=0 || latest.Panel.Blocked!=0 || latest.Panel.Forecast>0)

@@ -81,6 +81,7 @@ namespace Minnow
                 if (exterior) orbitHeight=Mathf.Clamp(orbitHeight-delta.y,10,69);
                 else pitch=Mathf.Clamp(pitch-delta.y,-83,83);
             }
+            PowerInput(k,self);
             DamageInput(k,self);
             if(returnClock.Active) return;
             if(board!=null && board.Lines!=0 && (self.Mode==Mode.Deck || self.Mode==Mode.Helm))

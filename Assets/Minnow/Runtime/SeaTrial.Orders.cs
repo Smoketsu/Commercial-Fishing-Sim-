@@ -94,7 +94,7 @@ namespace Minnow
                 {
                     GUI.color=order==choice ? new Color(1,.8f,.32f):old;
                     GUI.Box(new Rect(w*.5f+x-70,h*.5f+y-16,140,32),
-                        order==Order.Look ? (chartOpen?"Share fix":Callouts.Names[(int)aim]):order.ToString());
+                        order==Order.Look ? (chartOpen?"Share fix":PowerName(aim)):order.ToString());
                 }
                 Option(Order.Help,0,-70);Option(Order.Repair,151,0);
                 Option(Order.Brace,0,70);Option(Order.Return,-151,0);Option(Order.Look,0,0);
@@ -105,7 +105,7 @@ namespace Minnow
                 if(m.Epoch<latest.Epoch || m.Expires<latest.Tick) {marks.RemoveAt(i);continue;}
                 if(m.Epoch!=latest.Epoch) continue;
                 Vector3 point=Callouts.Point(m.Anchor,display.Hull,display.Fishing).U();
-                PinWorld(point,NameOf(m.Sender)+" · "+m.Order+" · "+Callouts.Names[(int)m.Anchor],honey);
+                PinWorld(point,NameOf(m.Sender)+" · "+m.Order+" · "+PowerName(m.Anchor),honey);
             }
             GUI.color=old;
         }

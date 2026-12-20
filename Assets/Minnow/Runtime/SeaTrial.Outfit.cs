@@ -89,7 +89,7 @@ namespace Minnow
                     p.Blocked!=0 ? $"Hold B  Clear intake  {p.Clear}%":"Hold N  Monitor";
                 if(s.Mode==Mode.Deck && p.Engineer>0 && latest.At(p.Engineer-1).Id!=s.Id)
                     action="In use by "+NameOf(latest.At(p.Engineer-1).Id);
-                line=$"ENGINE   {p.Heat}%    {status}    /    {action}";
+                line=$"Heat {p.Heat}% {(latest.Throttle>.9f && p.Heat<100?"rising":latest.Throttle<=.9f && p.Heat>0?"falling":"steady")} · {status} / {action}";
                 if(p.Forecast>0) line+=$"    Redline in {p.Forecast}s";
             }
             else if(Deck.Nearby(s.Pos,s.Mode,latest.Cargo)==Fixture.Chart)
