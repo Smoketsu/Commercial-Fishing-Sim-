@@ -5,7 +5,68 @@ namespace Minnow
 {
     public sealed partial class SeaTrial
     {
-        EngineeringKit service;
+        EngineeringKit service,patchTemplate;
+        readonly Transform[] plates=new Transform[2],locks=new Transform[2];
+        readonly LineRenderer[] rivulets=new LineRenderer[2];
+        int priorHoles,closedSeams;
+        void SeamWork(Bilge water)
+        {
+            closedSeams=(closedSeams|priorHoles)&~water.Holes;
+            priorHoles=water.Holes;
+            for(int i=0;i<2;i++)
+            {
+                int bit=i+1;float sign=i==0?-1:1;
+                if(water.Open(bit) && !rivulets[i])
+                {
+                    var go=new GameObject("Bilge runnel");go.transform.SetParent(view.hull,false);
+                    var line=rivulets[i]=go.AddComponent<LineRenderer>();line.useWorldSpace=false;
+                    line.sharedMaterial=view.seams[i].GetChild(0).GetComponent<Renderer>().sharedMaterial;
+                    line.positionCount=5;line.numCornerVertices=3;
+                    for(int j=0;j<5;j++)
+                    {
+                        float k=j*.25f;
+                        line.SetPosition(j,new Vector3(sign*(1.63f-1.14f*k+.052f*Mathf.Sin(11*k)),.018f,-1.67f-1.65f*k));
+                    }
+                }
+                if(rivulets[i])
+                {
+                    rivulets[i].enabled=water.Open(bit);
+                    rivulets[i].startWidth=.069f+.011f*Mathf.Sin(display.Tick*.14f);
+                    rivulets[i].endWidth=.022f;
+                }
+                float progress=(closedSeams&bit)!=0?1:0;
+                for(int slot=0;slot<6;slot++)
+                {
+                    var actor=display.At(slot);
+                    if(actor.Id!=0 && actor.Repair>0 && Danger.Nearby(actor.Pos)==bit)
+                        progress=Mathf.Max(progress,actor.Repair/(float)Danger.Seal);
+                }
+                if(progress>0 && !plates[i])
+                {
+                    if(patchTemplate==null)
+                    {
+                        patchTemplate=new EngineeringKit(view.hull,"Seal",Vector3.zero,Quaternion.identity);
+                        patchTemplate.Root.gameObject.SetActive(false);
+                    }
+                    plates[i]=Instantiate(patchTemplate.Root,view.hull,false);
+                    locks[i]=plates[i].Find("clamp");
+                }
+                if(!plates[i])continue;
+                var plate=plates[i];plate.gameObject.SetActive(progress>0);
+                plate.localRotation=Quaternion.Euler(0,sign*90,0);
+                plate.localPosition=new Vector3(sign*2.105f,.54f-.39f*Mathf.Clamp01(1-progress*3),-1.67f);
+                locks[i].localRotation=Quaternion.Euler(0,0,90*(1-progress));
+            }
+        }
+        void ResetSeams()
+        {
+            priorHoles=closedSeams=0;
+            for(int i=0;i<2;i++)
+            {
+                if(rivulets[i])rivulets[i].enabled=false;
+                if(plates[i])plates[i].gameObject.SetActive(false);
+            }
+        }
         readonly EngineeringKit[] fixtures=new EngineeringKit[3];
         readonly string[] runKeys={"run0","run1","run2","run3","run4"};
         readonly string[] tripKeys={"flag0","flag1","flag2","flag3","flag4"};
@@ -23,11 +84,12 @@ namespace Minnow
         }
         void DisposeEngineering()
         {
-            service?.Dispose();foreach(var kit in fixtures)kit?.Dispose();
+            patchTemplate?.Dispose();service?.Dispose();foreach(var kit in fixtures)kit?.Dispose();
         }
         void EngineeringView(bool stalled)
         {
             var p=display.Panel;var b=display.Risk.Water;
+            if(display.Risk.Enabled!=0)SeamWork(b);else if(priorHoles!=0 || closedSeams!=0)ResetSeams();
             float rough=p.Blocked!=0?.42f:.24f*Mathf.InverseLerp(53,70,p.Heat);
             Mix(choked,stalled?0:rough*Level(Bus.Machinery)*mix.RadioGain*(1-.67f*mix.Under),.86f+.2f*display.Throttle);
             bool open=display.Hatch!=0 && view.hatch.localPosition.z-Deck.Hatch.Z>.51f;

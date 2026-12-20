@@ -20,9 +20,12 @@ namespace Minnow
         public int Epoch, Tick, BoardLease, DrumLease, LineLease, LastTick, LastStation;
         public byte Engineer, Operator, Processor;
         public Switch Last;
+        public ulong LastSender;
         public int CompletedAge, IceAge, Cut, Sort, Ice, CutBoxes, SortBoxes, IceBoxes, Age, FrozenAge, Bypass, Hopper, Turns;
         public bool Pump, Priority, Ready, Preview, Brake, Guard, Jam, StopDrive, StopLine, Held, Shed;
         public int Projected=>AuxBoard.Draw(Power.Demand|Circuit.Winch);
+        public int CutLot=>CutBoxes+1;
+        public int CutGrade=>Age>=24000?50:Age>=12000?80:100;
         public int Lease(int i)=>i==0?BoardLease:i==1?DrumLease:LineLease;
         public byte Seat(int i)=>i==0?Engineer:i==1?Operator:Processor;
         public string CutStatus=>StopLine?"STOP LATCHED":Jam?"JAM":(Power.Trips&Circuit.Cutter)!=0?"TRIPPED":
@@ -111,7 +114,7 @@ namespace Minnow
                 for(int j=0;j<3;j++)if(j!=i && owners[j]==sender)Owner(j,0,-1);
                 Owner(i,sender,slot);
             }
-            state.Last=r.Key;state.LastStation=i;state.LastTick=state.Tick+1;return true;
+            state.LastSender=sender;state.Last=r.Key;state.LastStation=i;state.LastTick=state.Tick+1;return true;
         }
         bool Act(int station,Switch key)
         {
@@ -179,11 +182,12 @@ namespace Minnow
             if(state.Pump)requests|=Circuit.Pump;
             var p=state.Power=board.Resolve(requests,state.Priority,isolated,reset);
             reset=0;
-            if((p.Paused|p.Trips)!=0 && !state.Held)
+            if(((p.Paused|p.Trips)&Circuit.Cutter)!=0 && !state.Held)
             {
                 state.Shed=p.Paused!=0;state.Held=true;state.Guard=false;Touch(2);
             }
-            if(previous.Units(Circuit.Winch)>0 && p.Units(Circuit.Winch)==0){Park();Touch(1);}
+            // Never store a denied lever command for an automatic start later.
+            if((haul || previous.Units(Circuit.Winch)>0) && p.Units(Circuit.Winch)==0){Park();Touch(1);}
             state.Brake=p.Units(Circuit.Winch)==0;
             state.Ready=state.Preview && !state.StopDrive && (isolated&Circuit.Winch)==0 && state.Projected<=6;
             if(!state.Brake)state.Turns++;

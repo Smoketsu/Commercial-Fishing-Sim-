@@ -26,14 +26,14 @@ namespace Minnow
         void ReceiveSwitch(ulong sender,FastBufferReader input)
         {
             if(!net.IsServer || trialPower==null || company!=null || !Sailing ||
-                input.Length-input.Position!=FastBufferWriter.GetWriteSize<SwitchPacket>())return;
+                input.Length-input.Position!=Unity.Collections.LowLevel.Unsafe.UnsafeUtility.SizeOf<SwitchPacket>())return;
             input.ReadValueSafe(out SwitchPacket msg);
             if(trialPower.View.Epoch==epoch)trialPower.Submit(sim,sender+1,msg.Value);
         }
         void ReceivePower(ulong sender,FastBufferReader input)
         {
             if(net.IsServer || sender!=NetworkManager.ServerClientId ||
-                input.Length-input.Position!=FastBufferWriter.GetWriteSize<SupplyPacket>())return;
+                input.Length-input.Position!=Unity.Collections.LowLevel.Unsafe.UnsafeUtility.SizeOf<SupplyPacket>())return;
             input.ReadValueSafe(out SupplyPacket msg);
             if(msg.Value.Epoch==latest.Epoch && latest.Tick>0 && latest.DayClock==0 &&
                 !latest.RecoveryClock.Active && msg.Value.Tick>bench.Tick)ReadSupply(msg.Value);
@@ -69,10 +69,9 @@ namespace Minnow
             else if(next.LastTick!=prior.LastTick)
             {
                 Spot(relayClip,PowerTrial.Point(next.LastStation),.34f,Bus.Machinery,null);
-                if(next.Last==Switch.Stop || next.Seat(next.LastStation)>0 && latest.At(next.Seat(next.LastStation)-1).Id==Me)
+                if(next.LastSender==Me)
                 {
-                    if(next.Last!=Switch.Stop || lastPress==Switch.Stop)
-                    {stroke=Time.unscaledTime;strokeStation=next.LastStation;lastPress=next.Last;}
+                    stroke=Time.unscaledTime;strokeStation=next.LastStation;lastPress=next.Last;
                 }
             }
             if(prior.Power.Units(Circuit.Cutter)>0 && next.Power.Units(Circuit.Cutter)==0)
@@ -82,7 +81,7 @@ namespace Minnow
         }
         void ClearPower()
         {
-            trialPower=null;bench=default;stroke=-5;choiceIndex=-1;
+            ResetSeams();nearStation=-1;trialPower=null;bench=default;stroke=-5;choiceIndex=-1;
             foreach(var kit in fixtures)if(kit!=null)kit.Root.gameObject.SetActive(false);
             if(service!=null)service.Root.gameObject.SetActive(false);
             if(choked)choked.Stop();
@@ -151,7 +150,7 @@ namespace Minnow
             else if(!k.uKey.wasPressedThisFrame || hit<0)return;
             var r=new SwitchRequest{Epoch=bench.Epoch,Actor=self.Revision,Sequence=++switchSequence,
                 Station=index,Lease=bench.Lease(index),Key=key};
-            lastPress=key;
+
             if(net.IsHost)trialPower?.Submit(sim,Me,r);
             else
             {
@@ -177,9 +176,13 @@ namespace Minnow
             var p=bench.Power;int seat=bench.Seat(nearStation);
             string owner=seat==0?"Free":NameOf(latest.At(seat-1).Id);
             string use=selected==Switch.Leave?"Aim at control":("U  "+selected);
-            string summary=nearStation==0 ? $"Bus {p.Used}/6    Lift {bench.Projected}/6    Pump "+(p.Units(Circuit.Pump)>0?"RUN":bench.Pump?"WAIT":"OFF"):
+            if(nearStation==1 && selected==Switch.Haul && bench.Projected>6 && !bench.Priority)use="Free two units first";
+            if(nearStation==2 && bench.Held && selected==Switch.Resume && !bench.Guard)use="Check guard first";
+            if(nearStation==0 && selected==Switch.TripReset && p.Trips==0)use="No trip";
+            if(nearStation==0 && selected==Switch.TripReset && p.Trips!=0 && p.Requested>4)use="Free two units first";
+            string summary=nearStation==0 ? $"Bus {p.Used}/6    Lift {(bench.Preview?bench.Projected+"/6":"?")}    Pump "+(p.Units(Circuit.Pump)>0?"RUN":bench.Pump?"WAIT":"OFF"):
                 nearStation==1 ? (bench.StopDrive?"STOPPED":bench.Brake?"BRAKE SET":"HAULING")+(bench.Ready?"   ·   Ready":""):
-                $"Lot {bench.CutBoxes+1}   {bench.Cut/50f:F1}/8s   {bench.CutStatus}    Hand {bench.Bypass}";
+                $"Lot {bench.CutLot}   {bench.Cut/50f:F1}/8s   {bench.CutStatus}   Hand {bench.Bypass}   {bench.CutGrade}%";
             Tile(w/2-268,h*.66f+10,536,37,summary,honey,DeckIcon.None,18);
             Tile(w/2-268,h*.66f+52,536,37,$"{owner}    {use}    Y  Select    J  Leave    K  Stop",seaGlass,DeckIcon.None,17);
         }

@@ -321,6 +321,8 @@ namespace Minnow
             roll=Slider("Hull tilt influence",roll,0,1);
             PresenceMenu();
             view.heightTrial=GUILayout.Toolbar(view.heightTrial,new[]{"Short","Average","Tall"});
+            if(board==null && net.IsHost)GUILayout.Label("Insert  Power trial     Home  Warm intake     End  Jam cutter");
+            if(Powered)GUILayout.Label("Aim + U  Use    Y  Select    J  Release    K  Stop    P  Board pump");
             if (board==null && GUILayout.Button("Go overboard    F6")) local.UseRpc(ActionKey.Overboard);
             if (board==null && GUILayout.Button("Respawn aboard    F7")) local.UseRpc(ActionKey.Respawn);
             if (net.IsHost && company==null)

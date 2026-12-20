@@ -27,8 +27,8 @@ namespace Minnow
                 var hand=SeaMotion.Palm.Blend(rest,grip,sign<0&&!seal&&!intake?0:press);
                 var elbow=SeaMotion.Bend(sign,hand.Wrist,.1f,out var shoulder);
                 // Lean into low fittings without pushing the view.
-                shoulder+=.42f*press*(hand.Wrist-shoulder);
-                elbow=V.Lerp(elbow,(shoulder+hand.Wrist)*.5f,.56f*press);
+                shoulder=new V(.225f*sign,-.32f,-.09f);
+                elbow=V.Lerp(elbow,V.Lerp(shoulder,hand.Wrist,.52f)+new V(.085f*sign,-.16f,0),press);
                 suit.Arm(sign,shoulder,elbow,hand);
             }
             suit.FinishPair();

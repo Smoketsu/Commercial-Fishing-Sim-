@@ -16,7 +16,7 @@ static class RescueLinkBench
         return new Frame(p,Quaternion.CreateFromYawPitchRoll(0,.07f*MathF.Sin(t),.12f*MathF.Sin(2*t)),
             new V(0,.22f*MathF.Cos(t),2),new V(.07f*MathF.Cos(t),0,.24f*MathF.Cos(2*t)),p);
     }
-    public static void Run(int size,bool swell=false)
+    public static void Run(int size,bool swell=false,bool engineering=false)
     {
         var rng=new Random(904+size);
         int now=0,lost=0,sent=0,worst=0;
@@ -42,6 +42,34 @@ static class RescueLinkBench
             void Check(bool ok,string issue)
             {
                 if(!ok) throw new Exception($"{size} crew cycle {cycle+1} at {now-start} ms: {issue}");
+            }
+            PowerTrial board=null;
+            int repairer=-1;
+            if(engineering)
+            {
+                board=new PowerTrial(cycle+1);
+                w.Risk=new Danger{Enabled=1,Until=-5000,Water=new Bilge{Holes=3,Left=450,Right=450}};
+                w.HatchOpen=true;
+                int sequence=0;
+                void Send(int i,int panel,Switch action)
+                {
+                    EngineeringBench.Stand(w,i,panel);
+                    Check(board.Submit(w,w.Crew[i].Id,new SwitchRequest{Epoch=cycle+1,Station=panel,Key=action,
+                        Actor=w.Crew[i].Revision,Sequence=++sequence,Lease=board.View.Lease(panel)}),"Panel "+action);
+                }
+                int driver=0;
+                for(int i=1;i<size;i++)if(i!=slot){driver=i;break;}
+                Send(driver,1,Switch.Haul);Send(slot,0,Switch.Priority);Send(slot,0,Switch.PumpOn);
+                board.Step(w);
+                Check(board.View.Power.Used==6 && board.View.Shed,"Initial conflict");
+                Send(driver,1,Switch.Brake);
+                if(size>2)
+                {
+                    for(int i=1;i<size;i++)if(i!=slot && i!=driver){repairer=i;break;}
+                    w.Crew[repairer].Board(Deck.Hatch);
+                    Check(w.Safety((ulong)repairer+1,SafetyAction.TakePatch,w.Crew[repairer].Revision,Pose(now/20)),"Patch access");
+                    w.Crew[repairer].Pos=Danger.Seam(Bilge.Port);
+                }
             }
             w.Crew[0].Board(new V(1.45f,0,-4.85f));
             keys[0]=new Command{Yaw=190,Pitch=12};
@@ -81,6 +109,13 @@ static class RescueLinkBench
                     }
                     if(w.Crew[slot].Mode==Mode.Towed){attached=true;keys[0].Keys=Buttons.Reel;}
                     for(int i=1;i<size;i++) keys[i]=windows[i].Take();
+                    if(engineering)
+                    {
+                        board.Step(w);
+                        if(repairer>=0)keys[repairer].Keys=Buttons.Brace|Buttons.Work;
+                        Check(board.View.Brake && board.View.Hopper==8 && board.View.Cut==0 &&
+                            board.View.Power.Units(Circuit.Pump)==2,"Parked full hopper");
+                    }
                     waves.Time=now*.001f;
                     w.Tick(keys,Pose(now/20),Pose(now/20+1),sea);
                     Observe(0,now,w.Crew[slot]);
@@ -142,11 +177,13 @@ static class RescueLinkBench
                     }
                 }
             }
+            if(engineering && size>2)Check(w.Risk.Water.Holes==2,"Concurrent patch");
             Check(done && w.Box.Owner==0,"Rescue did not converge");
             for(int i=0;i<size;i++)
                 Check(entries[i]==1 && boards[i]==1,$"Observer {i} saw {entries[i]} entries, {boards[i]} returns");
             worst=Math.Max(worst,now-start);
         }
+        if(engineering)Console.Write("ENGINEERING ");
         Console.WriteLine($"PASS  {size} crew, 20 linked moving rescues (swell={swell}), {lost}/{sent} losses, worst cycle {worst} ms, {size*20} unique entry/return pairs");
     }
 }

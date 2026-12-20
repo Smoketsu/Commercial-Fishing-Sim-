@@ -56,7 +56,7 @@ namespace Minnow
             w.HatchOpen=true;w.Crew[2].Board(Deck.Hatch);
             bool Patch()=>w.Safety(3,SafetyAction.TakePatch,w.Crew[2].Revision,r.Hull);
             Check(Patch()&&!Patch(),"Patch single");
-            w.Crew[2].Board(Danger.Seam(1));w.Crew[2].Patch=1;
+            w.Crew[2].Pos=Danger.Seam(1);
             r.Keys[2].Keys=Buttons.Work|Buttons.Brace;r.Step(85);
             Check(w.Crew[2].Repair==85,"Partial");
             r.Keys[2].Keys=Buttons.Work;r.Step();Check(w.Crew[2].Repair==0,"Brace interruption");
@@ -128,6 +128,27 @@ namespace Minnow
             a=r.Message(2,0,Switch.PumpOn);a.Epoch--;Check(!r.P.Submit(w,3,a),"Epoch");
             a.Epoch++;a.Actor--;Check(!r.P.Submit(w,3,a),"Actor");
             w.Risk.End=Loss.Flood;int t=r.S.Tick;r.Step();Check(r.S.Tick==t && !r.Send(0,Switch.Preview,2),"Terminal");
+        }
+        static void ParkOrWait()
+        {
+            var r=new Rig();r.Send(1,Switch.Haul);r.Step(200);
+            r.Send(0,Switch.PumpOn);r.Send(1,Switch.Brake);r.Step(200);
+            Check(r.S.Brake && r.S.Power.Warning==0 && r.S.CutBoxes==1 &&
+                r.S.Power.Units(Circuit.Pump)==2,"Finish while parked");
+            r.Send(1,Switch.Haul);r.Step();
+            Check(r.S.Brake && r.S.Power.Used==6,"Denied drive");
+            r.Send(0,Switch.PumpOff);r.Step();
+            Check(r.S.Brake && r.S.Turns==200,"No deferred drive");
+            Check(r.Send(1,Switch.Haul),"Fresh lever");r.Step();Check(!r.S.Brake,"Fresh motion");
+        }
+        static void AgedCut()
+        {
+            var r=new Rig();r.Step(200);r.Send(2,Switch.HoldCut);
+            r.Step(11799);Check(r.S.CutGrade==100,"First grade");
+            r.Step();Check(r.S.CutGrade==80 && r.S.CutLot==1,"Four minutes");
+            r.Step(12000);Check(r.S.CutGrade==50 && r.S.Cut==200,"Eight minutes");
+            r.Send(2,Switch.Inspect);r.Send(2,Switch.Resume);r.Step(200);
+            Check(r.S.CutBoxes==1 && r.S.CompletedAge==24200 && r.S.CutLot==2,"No refreshed age");
         }
         static void IntakeLimits()
         {

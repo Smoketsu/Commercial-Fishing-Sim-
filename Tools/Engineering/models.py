@@ -171,3 +171,68 @@ part('Drum')
 for x,n,c in zip([-.33,-.11,.11,.33],['HAUL','BRAKE','REARM','STOP'],[green,gold,white,red]):control(x,-.248,n,c)
 lamp(-.4,.254,'braked',amber);lamp(.4,.254,'primed')
 end('Drum')
+begin('Seal')
+box(0,0,0,.336,.225,.03,ink)
+box(0,0,.019,.31,.206,.02,gold)
+for y in [-.068,.068]:
+ for x in [-.12,.12]:bolt(x,y,.033,.015)
+label(0,0,.03,.184,.041,'TEMP  SEAL',gold,ink)
+part('clamp',(0,0,.035))
+for x in (-.108,.108):
+ box(x,0,.052,.028,.198,.039,metal)
+box(0,0,.075,.282,.043,.02,frame)
+disc(0,0,.095,.032,.024,metal,6);box(0,0,.107,.126,.017,.028,red)
+end('Seal')
+if os.environ.get('OFFLINE'):
+ root=Path(os.environ['OFFLINE'])
+ begin('Set')
+ box(0,.32,-.63,6,4,.25,frame)
+ for i in range(-6,7):
+  x=.34*i
+  box(x,0,-.442,.33,3.3,.095,green if i%3==1 else '416160')
+  for j in range(-4,5):bolt(x-.13,j*.28,-.386,.013)
+ for i in [-1,1]:
+  x=.88*i
+  for j,c in enumerate([gold,metal,blue]):
+   a=x+i*.122*j
+   pipe((a,-1.46,-.25),(a,1.63,-.25),.053,c,18)
+   for y in [-.64,-.608,.32,.531,.56]:pipe((a,y,-.25),(a,y+.026,-.25),.072,dark if y==.32 else grey,12)
+  for j in range(-3,4):box(x-i*.092,j*.22,-.396,.072,.095,.073,metal)
+  box(.721*i,0,-.17,.048,2.75,.166,ink)
+ for j in [-1,1]:
+  box(0,j*.74,-.221,1.45,.056,.126,metal)
+  for k in range(-12,13):box(k*.055,j*.74,-.154,.027,.051,.012,gold if k%2 else ink)
+ box(0,-.97,0,4,.12,4,frame)
+ for k in range(-15,16):box(k*.099,-.893,0,.033,.025,4,metal)
+ end('Set')
+ begin('Leak')
+ box(0,0,-.15,4,3,.23,'526b71')
+ for x in [-.5,.5]:
+  box(x,0,-.02,.069,2,.127,frame)
+  for j in range(-4,5):bolt(x,.165*j,.049,.018)
+ for x in [-.241,.241]:
+  box(x,0,-.01,.464,1.65,.026,'647c77')
+  for k in range(-7,8):bolt(x*.78,k*.18,.013)
+ for j in [-1,1]:
+  pipe((-.82,j*.35,.042),(.82,j*.35,.042),.034,metal)
+ for j in range(-7,8):box(0,j*.062,.014,.023,.062,.021,ink,(-1)**j*11)
+ label(.23,.224,.027,.311,.076,'FRAME   12')
+ for j in range(6):
+  part('jet'+str(j))
+  for i in range(20):
+   t=i/21;d=.001+.006*(1-t)
+   box((j-2.5)*.088*t,-.48*t*t+.068*sin(j)*t,.02+.44*t,d,.006+.014*t,d*2,'98c9d7',j*20)
+ end('Leak')
+ begin('Sump')
+ box(0,0,-.16,3,2,.15,green)
+ for j in range(-9,10):
+  x=j*.09;box(x,0,-.055,.018,1.2,.045,metal)
+  if j%2:box(0,j*.09,-.046,2,.017,.026,frame)
+ for j in [-1,1]:
+  box(j*.51,0,0,.038,1.42,.067,gold)
+  box(0,j*.46,0,1.42,.04,.056,gold)
+  for y in [-.4,.4]:bolt(j*.508,y,.04,.014)
+  x=.72*j
+  pipe((x,-1,.04),(x,1,.04),.055,ink)
+  for y in [-.26,.3,.33]:pipe((x,y,.04),(x,y+.02,.04),.061,grey)
+ end('Sump')
