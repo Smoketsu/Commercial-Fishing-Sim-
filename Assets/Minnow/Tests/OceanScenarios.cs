@@ -198,8 +198,50 @@ namespace Minnow
                 Check(fx.Overwash==0 && fx.Shelter==0,"Ordinary sea changed");
             }
         }
+        sealed class MissingStrip : ISea
+        {
+            public int Queries;
+            public float Height(V p)
+            {
+                Queries++;
+                return p.Z>-.6f && p.Z<1.3f && p.X<0?float.NaN:0;
+            }
+        }
+        static void ContactGeometry()
+        {
+            var fx=new SailingWater();
+            var gap=new MissingStrip();
+            fx.Step(Ship(0,6),gap,0,1,.7f,0);
+            Check(gap.Queries==45,"Extra display probes");
+            int left=0,right=0;
+            for(int i=0;i<SailingWater.Ribs;i++)
+            {
+                if(fx.ValidRib[i])left++;
+                if(fx.ValidRib[i+SailingWater.Ribs])right++;
+            }
+            Check(left>0 && left<right && right==SailingWater.Ribs,"Projection gap bridged");
+            for(int i=1;i<=100;i++)fx.Step(Ship(i*.12f,6),sea,i*.02f,1,.7f,0);
+            int fans=0;
+            for(int k=0;k<fx.Drops;k++)if(fx.Spray[k].Fan)fans++;
+            Check(fans>0 && fans<fx.Drops,"Spray breakup");
+            for(int side=0;side<2;side++)
+            {
+                int rib=side*SailingWater.Ribs+8;
+                var root=fx.Contact[rib*SailingWater.Across+2];
+                int row=(side*SailingWater.PeelRows+8)*SailingWater.PeelWidth;
+                var tip=fx.Peel[row+SailingWater.PeelWidth-1];
+                Check(V.Distance(root.Position,fx.Peel[row].Position)<.03f,"Detached bow sheet");
+                Check(MathF.Abs(tip.Position.X)>MathF.Abs(root.Position.X) && tip.Position.Y>root.Position.Y,"Sheet folded inward");
+            }
+            fx.Clear();
+            Check(!Array.Exists(fx.ValidRib,v=>v) && fx.Drops==0 && fx.Flow==0,"Stale contact on cut");
+            fx.DrawContact=false;fx.SprayScale=0;
+            for(int i=0;i<50;i++)fx.Step(Ship(i*.12f,6),sea,i*.02f,2,.7f,0);
+            Check(!Array.Exists(fx.ValidRib,v=>v) && fx.Drops==0,"Disabled contact");
+        }
         static void WetShoulder()
         {
+            ContactGeometry();
             var a=new SailingWater();
             var water=new TestWater();
             a.Step(Ship(0,5),water,0,1,0,0);
