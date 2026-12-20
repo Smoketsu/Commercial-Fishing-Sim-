@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tin Minnow • First lift</title>
+<style>
+*{box-sizing:border-box}
+body{background:#061719;color:#eeefdf;font:16px/1.45 system-ui;margin:0}
+main{max-width:min(1060px,133vh);margin:auto;padding:16px}
+header,section,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{margin-bottom:12px}strong,small{font:bold .79rem/1.5 monospace;letter-spacing:.14em;color:#79dbbf}
+video{display:block;width:100%;aspect-ratio:16/9;background:#102e32}
+section{background:#103033;padding:18px 20px;border-top:3px solid #68d5b5}
+h1{font-size:clamp(20px,3vw,28px);line-height:1.1;margin:4px 0 7px}
+p{margin:0;color:#ccdcda;font-size:.94rem}
+button{border:1px solid #34656b;border-radius:6px;padding:10px 16px;background:transparent;color:#d5ede8;font:600 .91rem system-ui;cursor:pointer}
+button[aria-pressed=true]{background:#672c22;color:#ffdebc;border-color:#f29a72}button:hover{border-color:#f5ba51}button:focus-visible{outline:3px solid ivory}
+#act{min-width:188px;min-height:56px;background:#ffc15a;color:#101e20;border:0;font-size:1.07rem;touch-action:none;user-select:none}
+#act:active{background:#ea8c2f}
+nav{margin-top:12px}#log{color:#ffd990;min-height:1.5em;margin-top:12px}
+@media(max-width:750px){#act{width:100%}section{padding:14px}nav button{flex:1}}
+</style>
+<main>
+<header><strong>TIN MINNOW &nbsp; / &nbsp; FIRST LIFT</strong><small>1.1 &nbsp; • &nbsp; TIMING DRILL</small></header>
+<video id="film" src="../../Docs/NetFishing/Minnow-1.1-Brail.mp4" preload="auto" playsinline></video>
+<section><div aria-live="polite"><small id="stage">01 / 05</small><h1 id="title">Take the port station</h1><p id="hint">Play the lift and follow the crew. Space also operates the gold control.</p></div>
+<button id="act">Start drill</button></section>
+<nav><button id="again">Reset</button><button id="hold">Pause</button><button id="audio">Mute</button><button id="block" aria-pressed="false">Fill one slot</button><button id="watch">Watch film</button></nav>
+<p id="log" role="status"></p>
+</main>
+<script>
+const $=id=>document.getElementById(id), v=$('film'),a=$('act'),notice=$('log')
+const data=[
+[1.78,'Brake the drum','Stop the drum before the rail crew takes the web.','Set brake'],
+[2.91,'Gather the loose web','Hold for the first stroke, then release the grip.','Hold strap'],
+[4.66,'Lock the rail strap','Hold through the second stroke until the keeper sets.','Hold strap'],
+[11.4,'Steer the brail','Hold to guide the hoop down and sweep under the school.','Hold pole'],
+[14.4,'Get the catch clear','Call the winch operator for the lift.','Call lift'],
+[20.57,'Watch the signal','Wait until the hand goes down. Hold the orange ring to release.','Hold trip ring'],
+[21.12,'Finish the pull','Keep tension on the trip line to open the bag.','Hold trip ring'],
+[24,'Watch the hopper','The fish are dropping into the receiver.','Landing…']]
+let blocked=false,index=-1,pressed=false,run=false,paused=false,watch=false,activeKey=false
+function show(){
+ let d=data[index]
+ $('stage').textContent=watch?'FILM':index===8?'LIFT COMPLETE':index<0?'CREW REHEARSAL':'STATION '+['01','02','02','03','03','04','04','05'][index]+' / 05'
+ $('title').textContent=watch?'First lift':index===8?'Four aboard, five still wet':index<0?'Take the port station':d[1]
+ $('hint').textContent=watch?'Watch the full 24-second sequence.':index===8?'The pocket stays secured for the next lift.':index<0?'Follow the crew. Space also operates the gold control.':d[2]
+ a.textContent=watch?'Start drill':index===8?'Run again':index<0?'Start drill':d[3]
+ $('hold').textContent=paused?'Resume':'Pause'
+}
+function start(){v.play().catch(e=>{if(e.name!=='AbortError')notice.textContent='Check that the film is present in Docs/NetFishing in this checkout.'})}
+function capacity(state){
+ blocked=state;$('block').setAttribute('aria-pressed',String(blocked))
+ $('block').textContent=blocked?'Clear hopper':'Fill one slot'
+}
+$('block').onclick=()=>{
+ capacity(!blocked)
+ notice.textContent=blocked?'One slot occupied. Three slots remain.':'Four slots free.'
+}
+function reset(mode=false){
+ capacity(false);$('block').disabled=mode
+ v.pause();v.currentTime=0;watch=mode;run=false;paused=false;index=-1;pressed=false;notice.textContent=''
+ show();if(watch)start()
+}
+function advance(){
+ index++;run=false;pressed=false;notice.textContent='';show()
+ if([0,5,7].includes(index)){run=true;start()}
+ else v.pause()
+}
+function down(){
+ if(watch||index===8)reset()
+ if(paused){pause();return}
+ if(index===-1){advance();return}
+ if(index===0){if(v.currentTime>=1.75)advance();else notice.textContent='Wait for the last web to clear the roller.';return}
+ if(index===4){run=true;start();return}
+ if(index===5){
+  if(v.currentTime<20){notice.textContent='Hold off. The deckhand has not cleared the release. The four fish stay in the brail.';return}
+  if(blocked){notice.textContent='Four fish in the scoop and only three slots free. Clear the hopper first.';return}
+  index=6;$('block').disabled=true;show()
+ }
+ if([1,2,3,6].includes(index)){notice.textContent='';pressed=run=true;start()}
+}
+function up(){
+ if(pressed){pressed=run=false;v.pause();notice.textContent='Brake set. Hold again to continue.'}
+}
+function pause(){
+ if(index===8||(!watch&&index<0))return
+ paused=!paused
+ if(paused)v.pause();else if(run||watch)start()
+ show()
+}
+function tick(){
+ if(!watch&&!paused&&run&&index>=0&&index<7&&v.currentTime>=data[index][0]){
+  if(index===0||index===5){
+   v.pause();run=false
+   if(index===0)notice.textContent='Last web clear. Set the brake.'
+   else notice.textContent=blocked?'Hopper blocked. Clear one slot before pulling.':'Ready. Pull the ring now.'
+  }else advance()
+ }
+ requestAnimationFrame(tick)
+}
+a.onpointerdown=e=>{a.setPointerCapture(e.pointerId);down()}
+a.onpointerup=a.onpointercancel=up
+document.onkeydown=e=>{if((e.code==='Space'||(e.key==='Enter'&&e.target===a))&&!e.repeat){e.preventDefault();activeKey=true;down()}}
+document.onkeyup=e=>{if(activeKey&&['Space','Enter'].includes(e.code)){activeKey=false;up()}}
+window.onblur=up
+document.onvisibilitychange=()=>{if(document.hidden){up();if(!paused&&run)pause()}}
+v.onended=()=>{if(watch){reset();return}index=8;run=false;show()}
+$('again').onclick=()=>reset()
+$('hold').onclick=pause
+$('watch').onclick=()=>reset(true)
+$('audio').onclick=()=>{v.muted=!v.muted;$('audio').textContent=v.muted?'Sound on':'Mute'}
+show();tick()
+</script></html>

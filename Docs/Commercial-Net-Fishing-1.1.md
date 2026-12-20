@@ -4,6 +4,38 @@
 
 Base [5d258d7](https://github.com/Smoketsu/Commercial-Fishing-Sim-/commit/5d258d74d5c6d2f0b117f95258aae890132dd6c3) already includes the Dynamic Fishing Grounds population. Preserve any newer local integration fixes. Use an isolated practice copy. Keep the company, prices, quota, purchases, checkpoint format and production loadout unchanged.
 
+## Hauling update • first lift
+
+**Unity integration request.** Extend step 7 in the practice build on the current combined tree. Keep newer integration work. The [prior reply](Integration-Reply-1.1-commercial-nets.md) covers the underwater merge only. Run the standalone checks explicitly, then exercise the working gear in Unity. A clean Editor compile alone cannot test these files under Tools.
+
+- [Watch the deckhand reference](NetFishing/Minnow-1.1-Brail.mp4) and open [the timing drill](../Tools/Brail/Crew-Drill.html) locally in the checkout. In the drill, occupy one slot, wait for the palm to drop and try a pull. Clear the intake and retry. Timings, offsets, overlays and fish paths are review aids.
+- Run these commands from the repository root with .NET 8, Python 3 and NumPy. The console test uses two local CSV fixtures. See [setup and expected results](../Tools/Brail/README.md).
+
+```sh
+cd Tools/Brail
+dotnet run --project Trial/HaulTrial.csproj
+python3 check.py
+```
+
+### Implement the deck interaction
+
+1. Brake the drum and draw a local fold of the pocket to the rail eye at (−2.276, 1.037, −3.228) with two ratchet strokes. Latch the strap between strokes and station changes. Preserve depth under the raised web. Check the sweep against submerged mesh as well as the float line.
+2. Give the rail hand a grabbable pole with a rim joint. Drive the submerged hoop from the grip and hoist, sample wet drag and sway, and let the sweep miss. Load at most four fish from the host's wet pocket. Keep the pole hand and winch claims separate. Only a supported, braked load can wait unattended while a two-person crew changes jobs.
+3. Check intake space before swing. The pole hand guides the basket over the port receiver. A raised palm means hold. Give the receiving player a separate, visible orange ring and require a fresh manual pull after clearance. Check the actual moving intake and relative speed again at release. Start with 0.32 m of ring travel, a 0.28 m envelope, clear half-widths 0.34 and 0.35 m and tip speed below 0.30 m/s. Validate vertical clearance, ownership and range in the scene. Discard early inputs. Never auto-dump on power restoration or after space returns.
+4. Use [Trial.cs](../Tools/Brail/Trial/Trial.cs) as a local guard test. Keep its queue, counter, Main and CSV input out of Assets. The film's one-based IDs 1, 3, 6, 8 land once, leaving 9, 11, 13, 14, 16 wet. Live play must use the reserved IDs actually swept, preserving wet, suspended, in-flight and accepted ownership. Follow the 1.2 transfer contract below. Reserve before opening, resolve the same transfer on retries and keep unaccepted IDs accounted for. Do not debit the grounds twice.
+
+### Return evidence on this feature branch
+
+Append a dated section to the integration reply with the tested commit, Unity version, standalone output and separate Editor and live results. Include matching deckhand and guest clips of the strap, sweep, raised palm, release and blocked recovery. Report unavailable tests explicitly.
+
+| Practice scenario | Pass condition |
+| --- | --- |
+| Two players without voice | Swap jobs with the brake set, keep the web latched and finish one lift with visible signals. |
+| Off-centre load, fast swing, early or partial pull, or one slot occupied | Retain the load. Correct the condition and require a new pull. |
+| Stop, power loss or operator departure mid-lift | Brake, retain the load and reject stale commands. A fresh local rearm restores control. |
+| Guest reconnect and duplicated release during a drop | Restore the active operation from the host. Resolve every tag once, including any still in flight. |
+| Six crew in moderate swell | Verify rail and hatch access, pole reach, mesh and hull clearance, and the rescue route while the hopper is blocked. |
+
 ## Underwater integration update
 
 [Watch the 34-second underwater trial](NetFishing/Minnow-1.1-Underwater.mp4) and [run the fish and mesh checks](../Tools/Underwater/README.md). The new trial extends step 4 below. Use the original bench for deck, return and winch checks. Its static depth slice remains a diagnostic only.
