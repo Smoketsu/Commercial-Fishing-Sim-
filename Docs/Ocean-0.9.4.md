@@ -13,7 +13,7 @@ Use the combined tree that includes `cf4d9cd` and the [third integration reply](
 
 ### Implementation and local checks
 
-The three historical wake strips widen and use progressively farther-spaced rows. The depth allowance ramps in over the first 0.02–0.16 seconds. It then grows smoothly from 8 cm to 16 cm between ages 0.30 and 2 seconds. It fades at grazing angles, is capped at 24 cm along the ray and is disabled within 1 m of the camera. Only projected Z changes. The hardware depth test stays enabled. The original projected depth also has to pass against HDRP's opaque depth pyramid, read with LoadCameraDepth. The short prop footprints, bow, spray, water surface and shared samplers are unchanged.
+The three historical wake strips widen and use progressively farther-spaced rows. The depth allowance ramps in over the first 0.02–0.16 seconds. It then grows smoothly from 8 cm to 16 cm between ages 0.30 and 2 seconds. It fades at grazing angles, is capped at 24 cm along the ray and is disabled within 1 m of the camera. Only projected Z changes. The hardware depth test stays enabled. Where a solid is present, ties within eight 24-bit depth steps favor that solid. This keeps rounding differences at the intersection from drawing isolated bright pixels. The original projected depth also has to pass against HDRP's opaque depth pyramid, read with LoadCameraDepth. The short prop footprints, bow, spray, water surface and shared samplers are unchanged.
 
 The isolated shader test used the same 12 kn mesh and 32 phases per ripple setting as the earlier offline experiment. These percentages measure missed triangle coverage including feathered edges. They do not measure the number of visible holes in Unity.
 
@@ -23,7 +23,7 @@ The isolated shader test used the same 12 kn mesh and 32 phases per ripple setti
 | Reference | 18.26% | 0.445% | 0.142% |
 | 1.5× amplitude | 27.76% | 3.312% | 0.861% |
 
-Flat-surface control images matched. A rectangular plate, a disk and two thin diagonal lines placed 1, 5, 10, 15 and 19 cm in front of the wake had zero changed foreground pixels in the guarded test. Both depth conventions passed isolated HLSL compilation and SPIR-V validation. Tools/Checks matched the previous run. Native Editor import, gear captures and in-game validation are pending.
+Flat-surface control images matched. A rectangular plate, a disk and two thin diagonal lines placed 1, 5, 10, 15 and 19 cm in front of the wake had zero changed foreground pixels in the guarded test. Both depth conventions passed isolated HLSL compilation and SPIR-V validation. Tools/Checks matched the previous run. An additional offline replay used the same four cameras and two close-ups with the Tin Minnow mesh, the C# trail and dimension-matched gear approximations. Early tests showed isolated changes at nearly equal depths. After the tolerance adjustment, switching only the depth shift on and off with the opaque guard active changed zero visible foreground samples above 0.003 per linear color channel across those six views. Native Editor import, gear captures and in-game validation are pending.
 
 ## Previous stern wake investigation | Fixed 8 cm diagnostic
 

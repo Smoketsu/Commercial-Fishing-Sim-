@@ -126,11 +126,15 @@ Shader "Minnow/Sailing foam"
                 {
                     float surface=LoadCameraDepth((uint2)i.clip.xy);
                     float original=i.originalZW.x/i.originalZW.y;
+                    // Interpolated clip depth and stored raster depth can
+                    // round to opposite sides of a tie. Favor solid pixels
+                    // within eight D24 steps, excluding cleared sky.
+                    const float tie=8.0/16777215.0;
                     #if UNITY_REVERSED_Z
-                    bool hidden=original<surface;
+                    bool hidden=surface>0 && original<=surface+tie;
                     #else
                     original=(original-UNITY_NEAR_CLIP_VALUE)/(1-UNITY_NEAR_CLIP_VALUE);
-                    bool hidden=original>surface;
+                    bool hidden=surface<1 && original>=surface-tie;
                     #endif
                     if(hidden)
                     {
