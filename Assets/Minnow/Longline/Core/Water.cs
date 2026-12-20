@@ -12,7 +12,7 @@ namespace Minnow.Longline
     public sealed partial class Set
     {
         ISea water;
-        internal bool Observation;
+        internal bool Observation,BlindPending;
         float mismatch,previous,approach;
         V lastGuide;
         public V Flow=new V(.19f,0,.04f);
@@ -140,6 +140,22 @@ namespace Minnow.Longline
         {
             var h=Current;
             if(h==null)return;
+            if(BlindPending)
+            {
+                // Hold the fixture still until the first powered pull. The decision
+                // is private. Every outcome consumes exactly one portion.
+                if(Drive!=Drive.Slow&&Drive!=Drive.Run)return;
+                BlindPending=false;
+                int draw=(Seed&int.MaxValue)%3;
+                if(draw==2)Strip(h);
+                else
+                {
+                    h.Snag=false;
+                    h.Sample=new Sample{Group=1,Index=h.Id,Tick=Tick,Kind=draw==0?Species.Cod:Species.Halibut};
+                    if(!Stock.Reserve(ref h.Sample))throw new InvalidOperationException("07 reservation");
+                    h.Reserved=true;h.Bait=false;Spent++;
+                }
+            }
             var delta=h.P-guide;var dir=delta/Max(.001f,delta.Length());
 
             var along=V.UnitZ;
@@ -159,7 +175,7 @@ namespace Minnow.Longline
             }
             else if(Drive>=Drive.Slow&&!Snagged)
             {
-                Feed=Min(Left/Dt,(Drive==Drive.Run?1.8f:.72f)/(1+Side*.85f+Load/9000));
+                Feed=Min(Left/Dt,(Drive==Drive.Run?(Boost?2.21f:1.8f):.72f)/(1+Side*.85f+Load/9000));
                 Left=Max(0,Left-Feed*Dt);WheelTravel+=Feed*Dt;
             }
             float stretch=Max(0,delta.Length()-Left);
@@ -207,6 +223,8 @@ namespace Minnow.Longline
             if(Driver!=0&&(!InReach(Crew[Driver].Pos,Control)||!Crew[Driver].Online||!NetIsolated||grant<2||SwitchedOff))
                 Brake(grant<2||SwitchedOff?Call.Power:Call.Brake);
             Tripped=SwitchedOff;
+            if(!Requesting)HoldSeat=HoldUntil=0;
+            Boost=RequiredUnits==3&&grant>=3;
             for(int i=1;i<=6;i++)if(Crew[i].Target>0&&!InReach(Crew[i].Pos,Slot(Crew[i].Target-1)))Cancel(i);
             if(Steadier!=0&&!InReach(Crew[Steadier].Pos,Control))Steadier=0;
             if(Drive==Drive.Brake&&Stage>=Stage.Haul&&Stage<=Stage.Supported)Stopped++;
@@ -222,6 +240,7 @@ namespace Minnow.Longline
                 float standOff=Observation?(j==5?.088f:j==1?.145f:j==0?.072f:0):0;
                 h.Branch.Step(h,Tick*Dt,bed,Flow,taut||h.P.Y>bed+.35f&&h.Soak>0,standOff);
             }
+            SampleGuide();
             Peak=Max(Load,Peak);
             foreach(var h in Hooks)if(h.HeldBy>0)
             {

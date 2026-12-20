@@ -13,7 +13,7 @@ namespace Minnow.Longline
         None, Take, Lift, Seat, Park, Cancel, ArmA, ReleaseA, ReleaseB, PickA, PickB, Thread,
         Slow, Run, Ease, Neutral, Brake, Emergency, Reset, Clear, Test, Support, Unhook, LiftTray,
         Lay, Ice, Portion, Stow, CutLeader, CutMain, Abandon, Ping, Helm, ThrowRing, Pull, Gloves,
-        Pass, Inspect, Drop, Mark, Steady
+        Pass, Inspect, Drop, Mark, Steady, SelectPump
     }
     public enum Call:byte { Ready, Brake, Slack, Cross, Fish, TableFull, Clear, Power, Rescue, Snag, Miss, Stop, Lost, Slow, Turn, Seat, Ping, Secure }
     public sealed class Hook
@@ -57,7 +57,7 @@ namespace Minnow.Longline
         public Frame Hull;
         public Hook Current=>Next>=0&&Next<Released?Hooks[Next]:null;
         public V Slot(int i)=>new V(-1.69f,.96f,4.57f+i*1.2f/(Hooks.Length-1));
-        public int RequiredUnits=>Drive>=Drive.Slow?2:0;
+        public int RequiredUnits=>Drive<Drive.Slow?0:Priority&&Stage==Stage.Haul&&Drive==Drive.Run?3:2;
         public int Bare {get {int n=0;foreach(var h in Hooks)if(h.Place==Place.Slot&&!h.Bait)n++;return n;}}
         public int HeldBait {get{int n=0;foreach(var c in Crew)if(c!=null&&c.Portion)n++;return n;}}
         public int Count(Cargo c){int n=0;foreach(var h in Hooks)if(h.Cargo==c)n++;return n;}
@@ -98,6 +98,7 @@ namespace Minnow.Longline
         void Release(int id)
         {
             Cancel(id);Drop(id);
+            if(HoldSeat==id)HoldSeat=HoldUntil=0;
             if(Driver==id)Brake();
             if(Pilot==id)Pilot=0;
             if(Steadier==id)Steadier=0;
@@ -110,7 +111,7 @@ namespace Minnow.Longline
         public void Signal(Call call){Call=call;Event++;}
         void Brake(Call call=Call.Brake)
         {
-            Drive=Drive.Brake;Driver=0;Feed=0;Revision++;Signal(call);
+            Drive=Drive.Brake;Driver=0;Feed=0;Boost=false;HoldSeat=HoldUntil=0;Revision++;Signal(call);
         }
         public void Interlock(bool isolated)
         {
@@ -139,7 +140,15 @@ namespace Minnow.Longline
                 if(act!=Act.Pull||!s.Ring)return false;
                 s.Pos=new V(2.6f,0,1);s.Ring=s.Swim=false;Overboard=0;Revision++;Signal(Call.Clear);return true;
             }
-            if(act==Act.Ping){Signal(Call.Ping);return true;}
+            if(act==Act.Ping)
+            {
+                if(Stage==Stage.Haul&&Drive>=Drive.Slow)
+                {
+                    if(Requesting)return false;
+                    HoldSeat=id;HoldUntil=Tick+200;
+                }
+                Signal(Call.Ping);return true;
+            }
             if(act==Act.Cancel){Cancel(id);return true;}
             if(act==Act.Drop){Drop(id);Cancel(id);return true;}
             if(act==Act.Gloves){c.Gloves=!c.Gloves;return true;}
@@ -172,6 +181,14 @@ namespace Minnow.Longline
                 if(h==null)return false;h.HeldBy=id;h.Cargo=Cargo.Hands;h.Grip=0;return true;
             }
             if(!NetIsolated||Estop&&act!=Act.Reset)return false;
+            if(act==Act.SelectPump&&Stage==Stage.Haul&&InReach(c.Pos,Selector)&&!SwitchedOff
+                &&!Snagged&&c.Target==0&&!c.Portion&&Pilot!=id)
+            {
+                // A selector detent changes neither ownership nor brake state.
+                // An absolute setting is safe to repeat. Do not invalidate a brake in flight.
+                if(i!=0&&i!=1)return false;
+                Priority=i==1;return true;
+            }
             if(act>=Act.Take&&act<=Act.Park)
             {
                 if(!CanWork(i)||!InReach(c.Pos,Slot(i)))return false;
@@ -199,7 +216,7 @@ namespace Minnow.Longline
             if(act==Act.Clear&&Crossed>0&&Drive==Drive.Brake)
             {Crossed=0;mismatch=0;Revision++;Signal(Call.Clear);return true;}
             if(act==Act.Neutral&&!Snagged&&(Driver==0||Driver==id))
-            {Brake();Drive=Drive.Neutral;return true;}
+            {Drive=Drive.Neutral;Feed=0;Boost=false;Driver=0;Revision++;Signal(Call.Clear);return true;}
             if(act==Act.Test&&Snagged&&Drive==Drive.Brake)
             {
                 if(Eased<1.2f||Side>.34f||Load>4400){Signal(Eased<1.2f?Call.Slack:Call.Turn);return false;}
@@ -207,6 +224,7 @@ namespace Minnow.Longline
             }
             if(act==Act.Slow||act==Act.Run||act==Act.Ease)
             {
+                if(BlindPending&&act==Act.Ease)return false;
                 if(Tripped||Crossed!=0||Driver!=0&&Driver!=id||Stage!=Stage.Haul&&Stage!=Stage.Setting||
                    Snagged&&act!=Act.Ease||Stage==Stage.Setting&&(BusyBank(Released)||Released==Hooks.Length||act==Act.Ease)||
                    Stage==Stage.Haul&&At(Cargo.Tray)!=null&&act!=Act.Ease)return false;

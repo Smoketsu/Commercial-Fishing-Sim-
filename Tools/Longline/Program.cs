@@ -6,6 +6,7 @@ using V=System.Numerics.Vector3;
 using static System.Console;
 System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
 if(args.Contains("--bottom")){BottomTrace.Run();return;}
+if(args.Contains("--hauler")){HaulerTrace.Run();return;}
 int checks=0;
 void Check(bool ok,string message){checks++;if(!ok)throw new Exception(message);}
 void Do(Set s, Act a,int i=0,int id=1)
@@ -169,6 +170,7 @@ foreach(int seats in new[]{2,4,6})
     Check(bank.Held==0&&bank.Releases==3&&bank.Captures==0,"cancel returns claims once");
     WriteLine("Underwater | 6 returned, 3 iced, 2 stripped, 1 intact | brake, ease, contact, clearance, closure");
 }
+HaulerChecks.Run(Check);
 Comparisons.Run();
 Coop.Checks();
 

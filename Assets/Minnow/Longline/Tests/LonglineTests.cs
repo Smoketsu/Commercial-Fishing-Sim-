@@ -21,6 +21,33 @@ namespace Minnow.Longline.Tests
             Assert.Less(bytes.Length,1150);Assert.IsTrue(v.Read(bytes));Assert.IsFalse(v.Read(bytes));
             foreach(var h in v.State.Hooks)if(h.Place==Place.Sea)Assert.AreEqual(Species.None,h.Kind);
         }
+        [Test] public void ReadDrillStartsBlind()
+        {
+            var a=new Trial(2,Drill.Read,0);var b=new Trial(2,Drill.Read,1);var c=new Trial(2,Drill.Read,2);
+            for(int i=0;i<80;i++){a.Step();b.Step();c.Step();}
+            CollectionAssert.AreEqual(Packet.Write(a,1),Packet.Write(b,1));
+            CollectionAssert.AreEqual(Packet.Write(a,1),Packet.Write(c,1));
+            foreach(var t in new[]{a,b,c})
+            {
+                Assert.IsTrue(Send(t.Gear,Act.Slow));
+                for(int j=0;j<100;j++)t.Step();
+                var v=new Packet.View();Assert.IsTrue(v.Read(Packet.Write(t,1)));
+                Assert.AreEqual(Species.None,v.State.Current.Kind);
+                Assert.AreEqual(t.Gear.Meter.LoadN,v.State.Meter.LoadN);
+                Assert.AreEqual(t==c,v.State.Snagged);
+            }
+        }
+        [Test] public void RequestDoesNotMoveControls()
+        {
+            var t=new Trial(3,Drill.Read,1);var s=t.Gear;s.Join(2);
+            Assert.IsTrue(Send(s,Act.Run));t.Step();
+            Assert.IsTrue(s.Send(2,3,s.Revision,1,1,Act.Ping));t.Step();
+            Assert.IsTrue(s.Requesting);Assert.AreEqual(1,s.Driver);
+            Assert.IsTrue(Send(s,Act.Brake));Assert.IsFalse(s.Requesting);
+            float held=s.Left;
+            for(int j=0;j<60;j++)t.Step();
+            Assert.AreEqual(held,s.Left);
+        }
         [Test] public void UnderwaterSetResolvesOnce()
         {
             var t=new BottomWatch();var s=t.Gear;

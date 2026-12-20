@@ -24,6 +24,8 @@ namespace Minnow.Longline
             var q=s.Hull.Rotation;w.Write(q.X);w.Write(q.Y);w.Write(q.Z);w.Write(q.W);
             w.Write(t.Speed);w.Write(t.Course);w.Write(s.Load);w.Write(s.Feed);w.Write(s.Left);w.Write(s.Material);
             w.Write(s.Side);w.Write(s.Slack);w.Write(s.WheelTravel);w.Write(s.Eased);w.Write(s.Track);
+            w.Write(s.Meter.LoadN);w.Write(s.Meter.Deflection);w.Write(s.Meter.Knock);
+            w.Write(s.Priority);w.Write(s.Boost);B(s.HoldSeat);w.Write(s.HoldUntil);w.Write(s.NetIsolated);
             for(int i=1;i<=6;i++)
             {
                 var c=s.Crew[i];w.Write(c.Online);w.Write(c.Swim);w.Write(c.Ring);w.Write(c.Duck);w.Write(c.Gloves);
@@ -33,7 +35,7 @@ namespace Minnow.Longline
             foreach(var h in s.Hooks)
             {
                 bool show=h.Place!=Place.Sea||s.Current==h&&(s.Stage==Stage.Rail||s.Stage==Stage.Supported||
-                    s.Stage==Stage.Haul&&h.P.Y> -1);
+                    t.Mode!=Drill.Read&&s.Stage==Stage.Haul&&h.P.Y> -1);
                 B((int)h.Place);B(h.Claim);B(h.Step);B(h.HeldBy);B((int)h.Cargo);B(show?(int)h.Kind:0);
                 w.Write(show&&h.Reserved);w.Write(show&&h.Bait);w.Write(show&&h.Stripped);
                 Vec(h.Cargo==Cargo.Dropped?h.Drop:h.P);w.Write(h.Soak);
@@ -64,6 +66,8 @@ namespace Minnow.Longline
                 s.Snagged=Flag();s.SwitchedOff=Flag();Guarded=Flag();s.Loose=B();s.Spent=B();s.Lost=B();s.Returned=B();
                 s.A=Vec();s.B=Vec();s.Hull=new Frame(Vec(),new Q(F(),F(),F(),F()),default,default,default);
                 Speed=F();Course=F();s.Load=F();s.Feed=F();s.Left=F();s.Material=F();s.Side=F();s.Slack=F();s.WheelTravel=F();s.Eased=F();s.Track=F();
+                s.Meter=new Hauler{LoadN=F(),Deflection=F(),Knock=F()};
+                s.Priority=Flag();s.Boost=Flag();s.HoldSeat=B();s.HoldUntil=I();s.NetIsolated=Flag();
                 for(int i=1;i<=6;i++)
                 {
                     var c=s.Crew[i];c.Online=Flag();c.Swim=Flag();c.Ring=Flag();c.Duck=Flag();c.Gloves=Flag();
