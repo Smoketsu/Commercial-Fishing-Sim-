@@ -57,6 +57,12 @@ namespace Minnow
                 foam.SetTexture("_Lace",lace);
                 foam.SetFloat("_HasFoamMaps",1);
             }
+            var spume=Resources.Load<Texture2D>("MinnowSpume");
+            if(spume)
+            {
+                foam.SetTexture("_Spume",spume);
+                foam.SetFloat("_HasSpume",1);
+            }
             draw.sharedMaterial=foam;
             if(deformer && deformer.isSupported)
             {
@@ -103,6 +109,8 @@ namespace Minnow
             if(!isActiveAndEnabled || !mesh || ocean.Stock || !ocean.settings){Clear();return;}
             showing=true;
             var s=ocean.settings;
+            field.DrawContact=wake;
+            field.Displacement=displace?s.displacement:0;
             field.Lifetime=s.wakeSeconds;
             field.Beam=s.halfBeam;field.Transom=s.transom;field.Stem=s.stem;
             field.Lip=s.lipForward;field.LipHeight=s.lipHeight;
@@ -158,7 +166,7 @@ namespace Minnow
                 }
                 if(missed!=ocean.DisplayMisses)continue;
                 center.y=height;
-                float lift=a.Lift*s.displacement;
+                float lift=a.Lift*field.Displacement;
                 if(lift>.015f && used<budget)
                 {
                     WaterDecal d=crests[used++];
@@ -170,6 +178,9 @@ namespace Minnow
                     d.deepFoamDimmer=(a.Jet?.96f:.36f)*a.Foam;
                     if(!d.gameObject.activeSelf)d.gameObject.SetActive(true);
                 }
+                // Continuous geometry below covers the hull. Only the four
+                // prop boils still use individual surface footprints.
+                if(!a.Jet)continue;
                 // HDRP returns the surface tangent plane with the projection.
                 Vector3 along=forward*(a.Length*.5f);
                 Vector3 across=Vector3.Cross(Vector3.up,forward)*(a.Width*.5f);
@@ -181,13 +192,49 @@ namespace Minnow
                 {
                     float ridgeHeight=row==0 && col==0?lift:0;
                     points.Add(center+along*row+across*col+Vector3.up*(.035f+ridgeHeight));
-                    uv.Add(new Vector4(col,row,a.Foam,a.Seed+20));
+                    uv.Add(new Vector4(col,row,a.Foam,a.Seed+5));
                 }
                 Quad(start,3);Quad(start+1,3);Quad(start+3,3);Quad(start+4,3);
             }
             Trim(used);
+            if(wake)
+            {
+                const int stride=SailingWater.Across;
+                for(int rib=0;rib<field.ValidRib.Length;rib++)
+                {
+                    if(!field.ValidRib[rib])continue;
+                    int start=points.Count;
+                    bool link=rib%SailingWater.Ribs!=0 && field.ValidRib[rib-1];
+                    for(int k=0;k<stride;k++)
+                    {
+                        var p=field.Contact[rib*stride+k];
+                        points.Add(p.Position.U());
+                        uv.Add(new Vector4(p.Across,p.Along-field.Flow,p.Foam,4));
+                        if(link && k<stride-1)Quad(start-stride+k,stride);
+                    }
+                }
+            }
             if(spray)
             {
+                if(wake)
+                {
+                    const int cols=SailingWater.PeelWidth;
+                    for(int side=0;side<2;side++)
+                    for(int j=0;j<SailingWater.PeelRows;j++)
+                    {
+                        int rib=side*SailingWater.Ribs+j;
+                        if(!field.ValidRib[rib] || field.SprayScale<=0)continue;
+                        int first=points.Count;
+                        int row=side*SailingWater.PeelRows+j;
+                        for(int k=0;k<cols;k++)
+                        {
+                            var p=field.Peel[row*cols+k];
+                            points.Add(p.Position.U());
+                            uv.Add(new Vector4(p.Across,p.Along-field.Flow,p.Foam,9));
+                            if(j>0 && field.ValidRib[rib-1] && k<cols-1)Quad(first-cols+k,cols);
+                        }
+                    }
+                }
                 var right=eyes.transform.right;
                 var up=eyes.transform.up;
                 if(field.Overwash>0)
@@ -208,11 +255,22 @@ namespace Minnow
                 {
                     var d=i<field.Drops?field.Spray[i]:field.Spindrift[i-field.Drops];
                     int start=points.Count;
+                    float age=d.Age/d.Life;
+                    Vector3 across=right*.62f,vertical=up;
+                    if(d.Fan)
+                    {
+                        // Align with the outward throw relative to the moving
+                        // rail. In flight the stretched fan breaks into mist.
+                        Vector3 drift=d.Velocity.U()-frame.Velocity.U();
+                        float slope=Mathf.Clamp(Vector3.Dot(right,drift)*.22f,-.94f,.94f);
+                        across=right*((d.Mirror?-1:1)*(.67f+.72f*age));
+                        vertical=(up+right*slope)*(1.48f-.36f*age);
+                    }
                     for(int y=-1;y<=1;y+=2)
                     for(int x=-1;x<=1;x+=2)
                     {
-                        points.Add(d.Position.U()+d.Size*(right*x*.62f+up*y));
-                        uv.Add(new Vector4(x,y,1-d.Age/d.Life,-1));
+                        points.Add(d.Position.U()+d.Size*(across*x+vertical*y));
+                        uv.Add(d.Fan?new Vector4(x,y,d.Strength,-3-age):new Vector4(x,y,1-age,-1));
                     }
                     Quad(start,2);
                 }

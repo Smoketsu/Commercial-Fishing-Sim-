@@ -2,6 +2,50 @@
 
 Branch `feature/0.9.4-ocean` starts at integrated main `7ad96af66b6cd133ce7b7f4d87fa047f600df93b`. Target Unity 6000.0 LTS HDRP 17.0.x on Windows. Use the same protocol 15 build on all PCs. CFY4 and packet sizes are unchanged. This is an isolated integration candidate.
 
+## Bow, hull, spray and propeller | Unity handoff
+
+The baseline is the merged wake at `93ffef0` (integrated in `6af5af2`). This pass keeps the 24-second track, native HDRP 17 Water, vessel forces, shared sampling contract and multiplayer payloads. It changes the immediate water contact only. Take the changes as a patch on the integrated game and retain the audio upgrades in HullContact. No changes to the production camera, rig, controls, boat mesh, crew, shoreline, fishing or overboard systems.
+
+### Visual targets
+
+[Acceleration and prop wash](Ocean/Contact/Prop.jpg) · [Starboard bow at cruise](Ocean/Contact/Starboard.jpg) · [Spray through the side window](Ocean/Contact/Helm.jpg)
+
+These are offline comparisons. The earlier wake is on the left or top. The synthetic renderer uses the 0.9.4 loft, both compiled SailingFoam fragment functions, C# poses, spray and mesh samples. It approximates surface projection, compositing, illumination and distant terrain. It omits native decal injection, exposure, pane reflections, live instruments, animated controls and crew. The side-window shot crops in from the helm. The small stern camera is a review inset only. No window at the helm provides a clear view of the actual screw.
+
+- At departure the prop wash should begin while the hull barely moves. Powered reverse throws water around both transom corners. Watch the older trail continue to disperse after neutral.
+- At 12 kn look for a continuous curved crest at each wet shoulder. A thin sheet peels outward above it. White spray should come and go at the window edges. No constant spray curtain at the wheel.
+- In the port turn check the two sides independently. A shoulder lifting clear should lose its crest. A failed projection must leave a gap instead of a triangle down to sea level. Keep the sealed cabin depression and the previous storm wash over the forepeak.
+- Use the same Sailing asset and scene references. Include the new SailingWater.Contact.cs and Resources/MinnowSpume.png with their metadata. The latter is an original, linear 4×4 spray atlas. Regenerate with `python Tools/Ocean/spume.py` from the repo root. It bakes a deterministic particle fan. At runtime the existing pooled particles supply trajectory, gravity and wind. The short-range churn uses the existing native surface and deep foam channels plus a textured overlay. It does not model underwater propeller blades or solve cavitation.
+
+### Unity comparison
+
+1. Run clean generated Sea Trial copies on the same graphics hardware and quality settings. For the baseline, copy only ContactImages.cs, ContactCourse.bytes and both meta files into PlayTests. For the candidate, include the complete patch. The F1 stock mode disables contact and cannot reproduce the prior wake.
+2. Run **Minnow.PlayTests → ContactImages.Exterior** and **ContactImages.Helm** in Editor Play Mode with graphics enabled. Both tests log a temporary folder containing seven PNGs each. Return both sets from both revisions with Unity and HDRP versions, timing and any console errors. Normal and close lenses vary per shot. Images exclude preview labels and the review inset.
+3. Run **OceanSmoke.NativeDisplacementContactAndCut**, including the first run after regeneration. Verify the resource, camera, deformation and foam passes. Report any intermittent station count failure with the simulation clock and display misses. Check **WakeImage.CalmPortTurn** for long-trail regressions. Repeat the shots under normal player control to verify the live waterline. The fixture replays poses against a different wave field, so exact splash timing will differ from the model.
+4. Use warm 1080p and 1440p runs for cost comparisons. Toggle wake, displacement and spray separately. Check host and guest plus a six-player storm. Inspect transparent sorting through glass, depth near the rail, fog, rapid yaw, cuts, FPS drops and wake continuity after reversal. Never feed display-only queries into buoyancy.
+
+| Frames at 25 fps | Pass | Captures |
+| --- | --- | --- |
+| 0–99 | Calm departure with throttle ramp | 070 |
+| 100–299 | Bow quarter and low close-up at cruise | 150, 227, 274 |
+| 300–474 | Hard port turn through moderate swells | 350, 398 |
+| 475–624 | Low-speed approach, astern thrust and neutral | 540 |
+
+### Portable measurements
+
+Run `dotnet run --project Tools/Checks -c Release`. To regenerate the fixture, set MINNOW_CONTACT to an output file and compare that file with Assets/Minnow/PlayTests/ContactCourse.bytes. It holds 850 little-endian records of 80 bytes, including 75 warm-up frames for each maneuver. Each record holds shot and simulation step as two int32 values followed by float32 clock, lever, origin, xyzw rotation, velocity, angular velocity and centre of mass. The input model steps at 50 Hz. The preview samples the effects every second tick. Editor playback updates the contact mesh at 25 Hz.
+
+The 625-frame model peaked at 205 of 256 spray slots including up to 47 animated fans. Mean values below cover 7.00–11.96 s at approximately 12 kn. Crest values refer to the highest overlay vertex per frame relative to the synthetic sea. They are not measurements of HDRP water height.
+
+| Metric | Earlier wake | Contact pass |
+| --- | ---: | ---: |
+| Mean highest bow overlay point | 0.17 m | 0.46 m |
+| Mean displayed droplets and fans | 29 | 122 |
+| Mean contact mesh vertices | 534 | 1,296 |
+| Mean display projection requests | 100 | 132 |
+
+These counts assume successful projections. Each side adds twenty height requests and replaces four old hull patches. No new gameplay probes or decals. All 82 portable scenarios, 1,152 reduced sea runs and 32 drive comparisons passed. Additional checks cover contact geometry, invalid projections, reset, the disabled path, spray and reverse. Verify actual GPU and CPU cost in Unity before accepting these settings.
+
 ## Calm-water wake comparison | Unity handoff
 
 Compare against `f613e30cd4a2577b7853c35e2f89169b2de1678f` on this feature branch. This pass changes local rendering only. Keep the integrated 0.9.8 sound changes to HullContact when applying the visual edits. No edits to the vessel solver, rudder, hull mesh, cameras, weather, saves or network. Keep the existing scene, shaders and GUIDs. Copy both Resources images and their importer metadata. A previously configured 0.9.4 scene needs no new references. Confirm **Sailing → Wake Seconds** is 24 on the active asset. The tuning range is 8–30 s and the path also has a 224-station distance cap.

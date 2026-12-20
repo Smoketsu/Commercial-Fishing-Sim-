@@ -5,7 +5,7 @@ using static System.MathF;
 namespace Minnow
 {
     // Display-space only. Never submit any of these points to the solver.
-    public sealed class SailingWater
+    public sealed partial class SailingWater
     {
         public struct Patch
         {
@@ -17,7 +17,7 @@ namespace Minnow
             public float Age;
             public bool Join,Jet;
         }
-        public struct Drop { public V Position,Velocity; public float Age,Life,Size; }
+        public struct Drop { public V Position,Velocity; public float Age,Life,Size,Strength; public bool Fan,Mirror; }
         struct Station { public V Point,Forward; public float Time,Power,Wash,Turn; public int Id; public bool Start; }
         public const int Capacity=224;
         public float Lifetime=24;
@@ -153,7 +153,7 @@ namespace Minnow
         }
         public void Clear()
         {
-            Glass.Clear();Drain();Shelter=0;
+            Glass.Clear();Drain();ResetContact();Shelter=0;
             Count=Stations=Drops=head=serial=0;
             Wash=Speed=Slap=Hiss=Lap=0;
             ready=tracking=false;
@@ -180,6 +180,8 @@ namespace Minnow
             V fw=V.Normalize(Fishery.Flat(hull.Direction(V.UnitZ)));
             V side=V.Cross(V.UnitY,fw);
             Speed=V.Dot(hull.Velocity,fw);
+            Flow=(Flow+dt*Max(0,Speed))%4096;
+            Array.Clear(ValidRib,0,ValidRib.Length);
             Cabin(hull,sea,severity);
             Forepeak(hull,sea,now,dt,severity);
             if(SprayScale<=0)Glass.Clear();
@@ -191,7 +193,7 @@ namespace Minnow
                 ref var d=ref Spray[i];
                 d.Age+=dt;
                 if(d.Age>=d.Life){Spray[i]=Spray[--Drops];continue;}
-                d.Velocity+=(Wind*(1.1f+severity*4)-V.UnitY*9.81f)*dt;
+                d.Velocity+=(Wind*((d.Fan?2.1f:1.1f)+severity*4)-V.UnitY*9.81f)*dt;
                 d.Position+=d.Velocity*dt;
             }
             V prop=hull.World(new V(0,-PropDepth,-Transom));
@@ -206,9 +208,15 @@ namespace Minnow
             {
                 float k=i/3f;
                 V jet=Wash<0?fw:-fw;
-                float spread=Wash<0?(i%2*2-1)*(Beam+.16f):.21f*Sin(now*5+i);
-                V p=prop-fw*.35f+jet*(.2f+k*(Wash<0?1.75f:3.3f))+side*spread;
-                Stamp(p,fw,1.5f+k*1.9f,2.25f,churn*(1-.46f*k),churn*(.058f+.019f*Sin(13*now+i)),i,true);
+                float turn=Math.Clamp(hull.Angular.Y,-.45f,.45f);
+                float pulse=Sin(now*8.1f-i*1.9f);
+                float spread=Wash<0?(i%2*2-1)*(Beam+.22f+.47f*k):
+                    (.12f+.2f*k)*pulse-3.5f*turn*k*k;
+                V p=prop-fw*.36f+jet*(.28f+k*(Wash<0?2.24f:4.55f))+side*spread;
+                float load=churn*(1+.44f*(1-drive));
+                float width=(Wash<0?1.78f:2.04f)+k*(Wash<0?1.17f:2.67f);
+                Stamp(p,fw,width,3.0f+k,load*(1-.34f*k),
+                    load*(.095f+.045f*pulse),i,true);
             }
             for(int i=0;i<2;i++)
             {
@@ -250,29 +258,12 @@ namespace Minnow
                     float z=Stem+rake*(1-k)-k*k*4.3f-.16f*k;
                     V p=hull.World(new V(sign*x,-.8f,z));
                     float amount=j<2?speed*stemWet:pressure;
-                    float lift=(.165f-.078f*k)*amount;
+                    float lift=(.235f-.118f*k)*amount;
                     V tangent=V.Normalize(fw-outboard*(j<2?1.7f:.25f));
                     Stamp(p,tangent,.7f+k*.94f,1.88f+k*1.55f,amount*(.86f-.3f*k)+hit*.4f,lift,18*i+j);
                 }
-                // Flush along the chine between the bow crest and the transom.
-                for(int j=0;j<4;j++)
-                {
-                    float u=(j+.5f)*.25f;
-                    float z=(Stem-4.3f)*(1-u)-Transom*u;
-                    V p=hull.World(new V(sign*(Beam+.22f+.16f*u),-.8f,z));
-                    Stamp(p,fw,1.55f+u*.85f,3.65f,pressure*(.63f-.24f*u),0,40+i*4+j);
-                }
-                carry[i]+=SprayScale*(dt*pressure*(8+43*ahead+plunge*31)+hit*46);
-                int n=(int)carry[i];carry[i]-=n;
-                for(int j=0;j<n && Drops<Spray.Length;j++)
-                {
-                    float up=.55f+Rand()*(1.6f*ahead+hit*3.9f);
-                    V start=bow+outboard*(.37f+Rand()*.34f)+fw*(rake*.53f-Rand()*.35f);
-                    start.Y=level+.07f;
-                    Spray[Drops++]=new Drop{Position=start,Velocity=hull.At(bow)*.48f+
-                        outboard*(1.3f+Rand()*2.4f)+V.UnitY*up,Age=0,
-                        Life=.16f+up*.13f,Size=.016f+.057f*Rand()};
-                }
+                Chine(hull,sea,i,outboard,fw,rake,speed*stemWet,pressure,plunge,hit,now);
+                ThrowSpray(i,hull,bow,outboard,fw,level,rake,pressure,plunge,hit,dt,ahead);
             }
             // Leave stations where the transom actually travelled, independent of heading changes.
             V tail=Fishery.Flat(prop);
