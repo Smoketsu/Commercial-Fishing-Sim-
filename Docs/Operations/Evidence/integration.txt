@@ -1,0 +1,52 @@
+Hydro probe 62.071 kg starboard, transverse 3.86 mm, longitudinal -5.84 mm
+End A  6 iced  0 bait  27000 cents  blocked=False  mm 904,895,1262,433,734,1218
+End B  6 iced  0 bait  27000 cents  blocked=True  mm 904,895,1262,433,734,1218
+End B  5 iced  1 bait  23000 cents  blocked=False  mm 904,895,1262,433,734,1218
+Set 0: Inside 1,2,3,4,5,6,7,8,9,10,11,12  committed 12
+Set 1: Inside 1,2,5,7,9,10,12  Gap 3,4,6,8,11  committed 7
+Set 2: Inside 1,2,5,7,9,10,12  Under 3,4,6,8,11  committed 7
+Mackerel  929/100000 exceptional   104 to 1836 g
+Herring  961/100000 exceptional   35 to 382 g
+Pollock  1029/100000 exceptional   256 to 4838 g
+Cod  965/100000 exceptional   690 to 12610 g
+Halibut  999/100000 exceptional   3829 to 65809 g
+rod 1   Held   378
+rod 3   Held   371
+Fixed tap drill 1 -> Alongside
+Fixed tap drill 3 -> Broken
+Handling 0 Held holder 2 bounces 0
+Handling 1 Loose holder 0 bounces 3
+Handling 2 Iced holder 0 bounces 0
+2 seats    loss fixture   8451 B/s aggregate payload    6 snapshots dropped    practice core p95 0.5065 ms
+4 seats    loss fixture   25354 B/s aggregate payload    20 snapshots dropped    practice core p95 0.0825 ms
+6 seats    loss fixture   42260 B/s aggregate payload    47 snapshots dropped    practice core p95 0.0718 ms
+07 brake, ease, align, retest -> paired support, reconnect, 06 iced
+Mode 0 Echo   0.7 - 2.2 m     100%     Mackerel
+Mode 1 Echo   0.5 - 1.9 m     100%     unconfirmed
+Mode 2 Echo   1.0 - 10.7 m     100%     Pollock
+Mode 3 Below beam or out of range
+Mode 4 Below beam or out of range
+Mode 5 Pollock  591 mm    Iced   Chest open   Bare
+Mode 7 Pocket   12     Iced   12     E  brail and ice
+Mode 8 Pocket   7     Iced   7     E  brail and ice
+Mode 9 Pocket   7     Iced   7     E  brail and ice
+100 synthetic form submissions validated. No human recognition data.
+Grip lost on peak at tick 3005. Glove kept the same sample and caught at grace tick 7.
+Measure 1790 mm / 58569 g   cradle 1880   bench 1600   overhang 190 mm
+TOTAL PASS 42458 assertions
+PASS one Watch population, rod contention, hook identity, foreign close, gear interlock and replacement trip
+PASS 6/12/20 slots, partial tub, stable IDs, price, invalid payloads
+PASS AuxBoard + Line | 200 sorter ticks, 400 work + 300 paused, one cut on cutter tick 700
+PASS B pickup, snag, dropped tray, recovery | 6 iced, 0 bait, 270 whole
+PASS B pickup, snag, dropped tray, recovery | 5 iced, 1 bait, 230 whole
+PASS 2 seats | 12 committed, 2 full refusals, 3 latches, 300 secured
+PASS CFY2/3/4 synthetic signed day -> public report, no original changed, corrupt copy rejected
+TRACE 2 seats day 1 tick 62999 host rev 7 guest rev 7 credit 300 stage Settlement
+TRACE 2 seats day 2 tick 62999 host rev 14 guest rev 14 credit 600 stage Settlement
+TRACE 2 seats day 3 tick 62999 host rev 21 guest rev 21 credit 900 stage Settlement
+PASS 2 seats | Q1 cleared, gear once, Q2 signed and paid, Q3 tow then flood | {"Revision":20,"Cash":1875,"Credit":0,"Target":1610,"Period":3,"Day":2,"Captain":0,"Wallets":[30,15],"Owned":[0,1,2,3],"Stage":"Unpaid"}
+PASS 6 seats | 12 committed, 2 full refusals, 3 latches, 300 secured
+TRACE 6 seats day 1 tick 62999 host rev 12 guest rev 12 credit 400 stage Settlement
+TRACE 6 seats day 2 tick 62999 host rev 23 guest rev 23 credit 1000 stage Settlement
+TRACE 6 seats day 3 tick 62999 host rev 34 guest rev 34 credit 1600 stage Settlement
+PASS 6 seats | Q1 cleared, gear once, Q2 signed and paid, Q3 tow then flood | {"Revision":20,"Cash":2575,"Credit":0,"Target":2990,"Period":3,"Day":2,"Captain":2,"Wallets":[30,15,0,0,0,0],"Owned":[0,1,2,3],"Stage":"Unpaid"}

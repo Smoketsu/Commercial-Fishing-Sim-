@@ -321,7 +321,7 @@ namespace Minnow
                 if(nearby.Challenger==Me) return "Tugging the grip   /   Wait for the angler";
                 if(nearby.Challenger!=0) return "Rod handoff in progress";
                 if(nearby.Owner!=0) return $"R  Request rod {n+1} from {NameOf(nearby.Owner)}";
-                if(h.Slots==6 && !nearby.Fishing) return "Six boxes stowed   /   Trial complete";
+                if(h.Full && !nearby.Fishing) return "Hold full   /   Return to port";
                 return $"R  Take rod {n+1}"+(nearby.Fish!=0 ? "   /   Fish on!" : "");
             }
 
@@ -349,10 +349,10 @@ namespace Minnow
                     return "Wait for a full dip     X  Recover line";
                 case RodPhase.Dip:
                 case RodPhase.Fighting:return "";
-                case RodPhase.Alongside:return h.Slots==6 ? "Hold full     X  Release fish" : fish.CanLift ? "LMB  Swing fish aboard" :
+                case RodPhase.Alongside:return h.Full ? "Hold full     X  Release fish" : fish.CanLift ? "LMB  Swing fish aboard" :
                     fish.Pending>0 ? "G  Park rod and collect loose fish" : "G  Park and stow the box     X  Release";
             }
-            if(h.Slots==6) return "Hold full     G  Rack rod";
+            if(h.Full) return "Hold full     G  Rack rod";
             string note=r.Phase==RodPhase.Escaped ? "Fish slipped the slack line" : r.Phase==RodPhase.Missed ? "Missed!" : r.Phase==RodPhase.Broken ? "Line broke!" :
                 r.Phase==RodPhase.EmptyWater ? "No bites" : "Rod "+(n+1);
             if(Mathf.Abs(latest.Throttle)>.36f && Fishery.Outward(self,n) &&

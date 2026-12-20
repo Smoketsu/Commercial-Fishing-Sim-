@@ -127,6 +127,25 @@ namespace Minnow
                 Check(t.Ask(1,FishAction.Deposit,5),"Preload via hand delivery");
             }
         }
+        static void ExposureSurvivesThrow()
+        {
+            var t=new Trip();var w=t.w;
+            t.Hook();t.Reel(0);
+            int air=w.Fishing.Hold.Clock;
+            Check(t.Ask(0,FishAction.Lift),"lift");
+            t.Wait(48);
+            Check(t.Ask(0,FishAction.GrabFish),"grab");
+            w.IceOpen=true;
+            Aim(t,0,new V(-1.64f,0,-3.43f),0,-2);
+            Aim(t,1,new V(-.8f,0,-.35f),0);
+            t.Wait(24);
+            w.Fishing.Hold.Clock=air+11999;
+            Toss(t);t.Wait(60);
+            Check(w.Fishing.Hold.Total==1 && w.Fishing.Hold.CurrentCents==2000,"first air survives throw");
+            w.Fishing.Hold.Clock=air+24000;
+            Check(w.Fishing.Hold.CurrentCents==1250,"eight minute threshold");
+        }
+
         static void ReservedThrows()
         {
             var t=ToIce();var w=t.w;

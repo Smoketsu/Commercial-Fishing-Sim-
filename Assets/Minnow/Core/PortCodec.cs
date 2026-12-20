@@ -6,7 +6,7 @@ using System.Text;
 
 namespace Minnow
 {
-    public static class PortCodec
+    public static partial class PortCodec
     {
         enum Format : byte { Checkpoint=1, Public=2, Copy=3 }
         public static byte[] Report(Company b)=>Encode(b,Format.Public);
@@ -17,7 +17,8 @@ namespace Minnow
         {
             using var stream=new MemoryStream();
             using var w=new BinaryWriter(stream,Encoding.UTF8,true);
-            w.Write(0x34594643); // CFY4 adds gear, training and immutable daily awards
+            bool trade=book.Trade!=null;
+            w.Write(trade?CFY5:0x34594643);
             w.Write((byte)format);
             w.Write((byte)book.Stage);
             w.Write(book.Generation);w.Write(book.Revision);w.Write(book.Target);
@@ -35,13 +36,15 @@ namespace Minnow
                     w.Write((ushort)t.XP[j]);w.Write(t.Best[j]);w.Write(t.Pick[j]);w.Write(t.Rank[j]);
                 }
             }
+            if(trade) WriteTrade(w,book,format);
             w.Write((byte)book.Days.Count);
             void Numbers(int[] a) {w.Write((byte)a.Length);foreach(int value in a) w.Write(value);}
-            foreach(var d in book.Days)
+            foreach(var d in trade ? book.Trade.history.Concat(book.Days) : book.Days)
             {
                 w.Write(d.Day);w.Write(d.Seed);w.Write(d.Opening);w.Write(d.Signer);
                 w.Write(d.Ticks);w.Write(d.LooseCount);w.Write(d.LooseCents);w.Write(d.Escaped);w.Write(d.Packed);w.Write(d.Uncollected);w.Write(d.Late);w.Write((byte)d.Disaster);
                 Numbers(d.Crew);Numbers(d.Wages);Numbers(d.Boxes);Numbers(d.Awards);
+                if(trade) WriteCargo(w,d,format);
             }
             if(format==Format.Public) w.Write(book.Lines);
             w.Flush();
@@ -56,7 +59,8 @@ namespace Minnow
             using var stream=new MemoryStream(bytes);
             using var r=new BinaryReader(stream);
             int version=r.ReadInt32();
-            bool training=version==0x34594643;
+            bool trade=version==CFY5;
+            bool training=trade || version==0x34594643;
             Check((training || version==0x33594643 || version==0x32594643) && r.ReadByte()==(byte)format);
             var b=new Company{Stage=(TripStage)r.ReadByte(),Generation=r.ReadInt32(),Revision=r.ReadInt32(),
                 Target=r.ReadInt32(),Captain=r.ReadInt32(),Mate=r.ReadInt32()};
@@ -82,6 +86,7 @@ namespace Minnow
                 }
                 b.Members.Add(m);
             }
+            if(trade) ReadTrade(r,b,format);
             int days=r.ReadByte();
             Check(days<=3 && (days==0)==(b.Stage==TripStage.Pier) && (int)b.Stage<=(int)TripStage.Failed);
             int[] Numbers()
@@ -91,7 +96,8 @@ namespace Minnow
                 for(int j=0;j<length;j++) result[j]=r.ReadInt32();
                 return result;
             }
-            for(int i=0;i<days;i++)
+            int archived=(b.Period-1)*3;
+            for(int i=0;i<days+archived;i++)
             {
                 var d=new Receipt{Day=r.ReadInt32(),Seed=r.ReadInt32(),Opening=r.ReadInt32(),Signer=r.ReadInt32(),
                     Ticks=r.ReadInt32(),LooseCount=r.ReadInt32(),LooseCents=r.ReadInt32(),Escaped=r.ReadInt32(),
@@ -104,14 +110,16 @@ namespace Minnow
                         d.Awards.All(x=>x>=0 && x/1000<4 && x%1000<=100));
                 }
                 Check((byte)d.Disaster<=(byte)Loss.Wipe && (!d.Late || d.Disaster==Loss.None));
-                Check(d.Day==i+1 && d.Opening==b.Cash && d.Crew.Length>=2 &&
+                if(trade) ReadCargo(r,d,format);
+                Check(d.Day==i%3+1 && (trade || d.Opening==b.Cash) && d.Crew.Length>=2 &&
                     d.Crew.Distinct().Count()==d.Crew.Length && d.Crew.All(k=>k>=0 && k<count));
                 Check(d.Signer>=-1 && d.Signer<count && d.Wages.Length==(d.Signer==-1 ? 0:d.Crew.Length) &&
                     d.Wages.All(v=>v>=0 && v<=10000) && d.Boxes.All(v=>v>0 && v<=10000) &&
                     d.LooseCount>=0 && d.LooseCount<=4 && d.LooseCents>=0 && d.LooseCents<=10000 && d.Closing>=0);
-                b.Days.Add(d);
+                if(i<archived)b.Trade.history.Add(d);else b.Days.Add(d);
             }
             if(format==Format.Public) b.Lines=r.ReadInt32();
+            if(trade) ValidateTrade(b,format);
             Check(stream.Position==stream.Length);
             return b;
         }
@@ -120,7 +128,7 @@ namespace Minnow
         {
             if(!File.Exists(path)) return new Company();
             var data=File.ReadAllBytes(path);
-            Check(data.Length>32 && data.Length<8192);
+            Check(data.Length>32 && data.Length<(BitConverter.ToInt32(data,0)==CFY5?262144:8192));
             int n=data.Length-32;
             using var hash=SHA256.Create();
             Check(hash.ComputeHash(data,0,n).SequenceEqual(data.Skip(n)));
@@ -132,9 +140,18 @@ namespace Minnow
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
             using var guard=new FileStream(path+".lock",FileMode.OpenOrCreate,FileAccess.Write,FileShare.None);
-            if(Load(path).Generation!=next.Generation-1)
+            var prior=Load(path);
+            // Lost acknowledgement after atomic replacement. Only this pending intent may retry successfully.
+            if(next.Trade!=null && prior.Trade?.Id==next.Trade.Id && prior.Generation==next.Generation &&
+                prior.Trade.CommitId==next.Trade.CommitId)return;
+            if(prior.Generation!=next.Generation-1 || (File.Exists(path) && prior.Trade?.Id!=next.Trade?.Id))
                 throw new IOException("Another session changed this company. Reopen it.");
             byte[] data=Encode(next,Format.Checkpoint);
+            if(next.Trade!=null)
+            {
+                Check(data.Length+32<262144);
+                Decode(data,Format.Checkpoint);
+            }
             using var hash=SHA256.Create();
             string temp=path+".new";
             using(var output=new FileStream(temp,FileMode.Create,FileAccess.Write,FileShare.None))

@@ -9,12 +9,14 @@ namespace Minnow
         readonly string[] wage=new string[6];
         int page=-1,reviewRevision=-1;
         const float SaleSeconds=.85f;
+        int quoteRevision=-1;
+        Installation quoted;
         float saleHeld;
         bool inDesk;
         Vector2 scroll;
         void ResetDesk()
         {
-            saleHeld=0;reviewRevision=-1;page=-1;scroll=Vector2.zero;
+            saleHeld=0;reviewRevision=-1;quoteRevision=-1;page=-1;scroll=Vector2.zero;
             for(int i=0;i<6;i++) wage[i]="";
         }
         void Request(PortAction action,int target=-1)
@@ -38,7 +40,7 @@ namespace Minnow
             float w=Mathf.Min(790,width-32),h=Mathf.Min(770,height-28);
             GUILayout.BeginArea(new Rect((width-w)/2,(height-h)/2,w,h),GUI.skin.box);
             GUILayout.BeginHorizontal();
-            GUILayout.Label("<b>GULL INLET     /     BUYER & PAYROLL     /     Q1</b>");
+            GUILayout.Label($"<b>GULL INLET     /     BUYER & PAYROLL     /     Q{board.Period}</b>");
             if(GUILayout.Button("Disconnect",GUILayout.Width(110))) net.Shutdown();
             GUILayout.EndHorizontal();
             scroll=GUILayout.BeginScrollView(scroll);
@@ -66,12 +68,12 @@ namespace Minnow
                     string outlook=b.Owed==0 ? "Target reached. Complete all three days." :
                         need>left*24 ? $"Short ${b.Owed}. Even {left} full fresh loads cannot cover it." :
                         $"${b.Owed} to go    /    {need} fresh fish across {left} remaining trip(s)    /    Capacity {left*24}";
-                    GUILayout.Label(outlook);
+                    GUILayout.Label(b.Period==1?outlook:$"${b.Owed} outstanding    /    {left} trip(s) remaining");
                 }
                 if(b.Finished)
-                    GUILayout.Label(b.Stage==TripStage.Cleared ? "<b>Quota met. Q1 complete.</b>" :
+                    GUILayout.Label(b.Stage==TripStage.Cleared ? $"<b>Quota met. Q{b.Period} complete.</b>" :
                         $"<b>Company lost. Short by ${b.Owed}. Final ledger only.</b>");
-                if(b.Planning || !b.Connected(b.Captain))
+                if(b.Planning || b.Continue || !b.Connected(b.Captain))
                 {
                     GUILayout.Space(6);
                     for(int i=0;i<b.Members.Count;i++)
@@ -79,14 +81,15 @@ namespace Minnow
                         if(!b.Connected(i)) continue;
                         GUILayout.BeginHorizontal();
                         GUILayout.Label($"{b.Label(i)}    ·    Wallet ${b.Members[i].Wallet}"+(b.Members[i].Peer==Me ? "    (you)":""));
-                        if(net.IsHost && !b.Finished && i!=b.Captain && (b.Planning || Array.IndexOf(b.Last.Crew,i)>=0))
+                        if(net.IsHost && (!b.Finished || b.Continue) && i!=b.Captain && (b.Planning || b.Continue || Array.IndexOf(b.Last.Crew,i)>=0))
                         {
                             if(GUILayout.Button("Make captain",GUILayout.Width(138))) Request(PortAction.Captain,i);
-                            if(b.Planning && i!=b.Mate && GUILayout.Button("Make mate",GUILayout.Width(124))) Request(PortAction.Mate,i);
+                            if((b.Planning || b.Continue) && i!=b.Mate && GUILayout.Button("Make mate",GUILayout.Width(124))) Request(PortAction.Mate,i);
                         }
                         GUILayout.EndHorizontal();
                     }
                 }
+                if(b.Trade!=null)CommercialDesk(b);
                 if(b.Planning)
                 {
                     bool replay=b.Stage==TripStage.Replay;
@@ -125,6 +128,43 @@ namespace Minnow
             GUILayout.EndArea();
         }
 
+        void CommercialDesk(Company b)
+        {
+            foreach(var order in b.Trade.Orders)
+                GUILayout.Label($"Order {order.Generation}    {order.Item}    −${order.Price}    /    {b.Label(order.Signer)}");
+            if(!b.AtCounter)return;
+            bool captain=b.Seat(Me)==b.Captain;
+            if(b.Continue)
+            {
+                if(b.Online<2)GUILayout.Label("Two crew needed to sign the next contract.");
+                else if(!captain)GUILayout.Label("Waiting for the captain to sign.");
+                else if(GUILayout.Button($"Sign Q{b.Period+1} for ${Commercial.Target(b.Period+1,b.Online)} and depart"))
+                    Request(PortAction.Depart);
+            }
+            if(!captain)return;
+            if(!b.CounterReady){GUILayout.Label("Orders locked. No host fitting service available.");return;}
+            GUILayout.Label(b.SimulatedFits?"Trial orders affect the ledger only. Hull and deck models stay as they are.":
+                "Orders require host fitting approval. The current contract keeps all earned credit.");
+            for(int i=0;i<4;i++)
+            {
+                var fit=(Installation)i;
+                if(!b.Trade.Offered(b,fit))continue;
+                int cost=Commercial.Cost(fit);
+                if(cost>b.Cash){GUILayout.Label($"{fit}    ${cost}    /    Short ${cost-b.Cash}");continue;}
+                if(quoteRevision==b.Revision && quoted==fit)
+                {
+                    if(GUILayout.Button($"Confirm {fit}    −${cost}    /    ${b.Cash-cost} remaining"))
+                    {
+                        local.PortRpc(new PortOrder{Action=PortAction.Install,Revision=quoteRevision,
+                            Trip=b.Generation,Seat=i,A=cost});
+                        quoteRevision=-1;
+                    }
+                    if(GUILayout.Button("Cancel order"))quoteRevision=-1;
+                }
+                else if(GUILayout.Button($"Review {fit}    ${cost}")){quoted=fit;quoteRevision=b.Revision;}
+            }
+        }
+
         void Slip(Receipt d)
         {
             var b=board;
@@ -139,7 +179,7 @@ namespace Minnow
                 GUILayout.Label($"{b.Label(d.Crew[i])}    +{d.Awards[i]%1000} XP    {Training.Names[d.Awards[i]/1000]}");
             if(wreck) GUILayout.Label("Tug returned the boat. All catch lost. Everyone revived. Previous quota credit stands.");
             GUILayout.Label($"Opening ${d.Opening}     Sale +${d.Gross}     Quota +${d.Credit}     Before wages ${d.Opening+d.Gross}");
-            GUILayout.Label($"<b>{d.Deposited} deposited</b>    /    Fresh value ${25*d.Deposited}    /    Grade loss ${d.GradeLossCents/100f:F2}    /    Trip loss ${d.OnTimeValue-d.Gross}");
+            GUILayout.Label($"<b>{d.Deposited} deposited</b>    /    Fresh value ${d.FreshCents/100f:F2}    /    Grade loss ${d.GradeLossCents/100f:F2}    /    Trip loss ${d.OnTimeValue-d.Gross}");
             for(int k=0;k<=d.Boxes.Length;k++)
             {
                 bool tub=k==d.Boxes.Length;
@@ -154,6 +194,12 @@ namespace Minnow
                 GUILayout.Label($"Graded   ${cents/100f:F2}",GUILayout.Width(170));
                 GUILayout.Label(paidOut);
                 GUILayout.EndHorizontal();
+            }
+            foreach(var bin in d.Cargo)
+            {
+                string where=bin.Loose?"Tub":$"Lot {bin.Slot+1}";
+                int cash=wreck || bin.Loose && d.Late?0:Harbor.Price(bin.Cents,d.Late);
+                GUILayout.Label($"{where}    {bin.Kind} × {bin.Count}    /    ${bin.Cents/100f:F2} graded    /    ${cash} paid");
             }
             GUILayout.Label($"Excluded    {d.Escaped} escaped    /    {d.Uncollected} outside tub    ·    Buyer rounds each batch after discounts.");
             GUILayout.Space(8);

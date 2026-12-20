@@ -22,6 +22,30 @@ namespace Minnow
             Check(p.SetLines(1,p.Book.Generation,p.Book.Lines,Dock(),true),"Tie on return");
         }
 
+        static void UnpaidGuestReturn()
+        {
+            string dir=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
+            string path=Path.Combine(dir,"guest");
+            Company restored;
+            try
+            {
+                var first=Staff(2,c=>PortCodec.Save(path,c));
+                Check(first.Depart(1,first.Book.Revision),"depart");
+                ReturnToBuyer(first);
+                Check(first.Bell(2,first.Book.Generation,first.Book.Lines,Dock(),default),"sale");
+                restored=PortCodec.Load(path);
+            }
+            finally {if(Directory.Exists(dir))Directory.Delete(dir,true);}
+            var p=new Payday(restored,_=>{},1);
+            Check(p.Join(Guid.NewGuid(),"Other",1)==2 && p.Join(restored.Members[0].Profile,"Old",4)==0
+                && p.Join(restored.Members[1].Profile,"Crew",5)==1,"reopen under another callsign");
+            p.Leave(4);
+            Check(!p.Pay(1,p.Book.Revision,new[]{0,10}) && p.Choose(1,p.Book.Revision,true,1),"eligible signer reachable");
+            int revision=p.Book.Revision;
+            Check(p.Pay(5,revision,new[]{10,0}) && !p.Pay(5,revision,new[]{10,0}) &&
+                p.Book.Members[0].Wallet==10 && p.Book.Members[1].Wallet==0,"offline payout once");
+        }
+
         static void BellSafety()
         {
             var p=Staff(3);
