@@ -369,3 +369,5 @@ Left is before, right is after, at ticks 0100, 0300, 0500 and 0700; the head-sea
 5. `prop_wet` reads 0.00 at its minimum in all four takes, including the before takes.
 
 Not done: the paired videos (the frame sets exist locally, but this PC has no FFmpeg), frame rate and spike timing, sound against pitch, and all of step 4 (Moving front with a guest, late join, reverse, loaded turn with gear, recovery, wake recheck). No guest seat was available.
+
+**Addendum, same day.** WakeImage.FoamStorm failed a second time in a full Minnow.PlayTests run (57 display misses, main `993c396`). Both failures were in full runs where StormSailing.Helm and .Exterior ran first; it has not failed when run alone. Treat it as reproducible in the full suite.
