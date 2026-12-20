@@ -1,0 +1,16 @@
+Raw unmanaged sizes 24 and 128 bytes
+LINK 2: 20 sessions, trip edges 20, worst view delay 130 ms, command drops 0/80, snapshot drops 24/1160, attempted payloads 150400 bytes including attempts
+ENGINEERING PASS  2 crew, 20 linked moving rescues (swell=True), 194/9743 losses, worst cycle 7800 ms, 40 unique entry/return pairs
+DAY 2 quiet inputs+seals=4 away=1254.80s red=0.00s peak=0.00 cutterDown=0.00s wait=0.00s dry=0.00s affectedLots=0
+DAY 2 planned inputs+seals=13 away=1251.04s red=0.00s peak=71.18 cutterDown=26.20s wait=0.00s dry=40.24s affectedLots=0
+DAY 2 trip inputs+seals=12 away=1255.02s red=0.00s peak=80.12 cutterDown=23.22s wait=2.98s dry=43.22s affectedLots=0
+LINK 4: 20 sessions, trip edges 60, worst view delay 250 ms, command drops 2/82, snapshot drops 61/3180, attempted payloads 409008 bytes including attempts
+ENGINEERING PASS  4 crew, 20 linked moving rescues (swell=True), 561/28909 losses, worst cycle 7800 ms, 80 unique entry/return pairs
+DAY 4 quiet inputs+seals=4 away=1254.80s red=0.00s peak=0.00 cutterDown=0.00s wait=0.00s dry=0.00s affectedLots=0
+DAY 4 planned inputs+seals=13 away=1251.04s red=0.00s peak=71.18 cutterDown=26.20s wait=0.00s dry=40.24s affectedLots=0
+DAY 4 trip inputs+seals=12 away=1253.02s red=0.00s peak=80.12 cutterDown=23.22s wait=2.98s dry=43.22s affectedLots=0
+LINK 6: 20 sessions, trip edges 100, worst view delay 270 ms, command drops 3/83, snapshot drops 117/5500, attempted payloads 705992 bytes including attempts
+ENGINEERING PASS  6 crew, 20 linked moving rescues (swell=True), 1001/48116 losses, worst cycle 7800 ms, 120 unique entry/return pairs
+DAY 6 quiet inputs+seals=4 away=1254.80s red=0.00s peak=0.00 cutterDown=0.00s wait=0.00s dry=0.00s affectedLots=0
+DAY 6 planned inputs+seals=13 away=1251.04s red=0.00s peak=71.18 cutterDown=26.20s wait=0.00s dry=40.24s affectedLots=0
+DAY 6 trip inputs+seals=12 away=1253.02s red=0.00s peak=80.12 cutterDown=23.22s wait=2.98s dry=43.22s affectedLots=0

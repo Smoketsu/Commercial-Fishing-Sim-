@@ -1,4 +1,23 @@
-# Engineering 1.3 | Integration proposal
+# Engineering 1.3 | Unity integration handoff
+
+**Start in Sea Trial → Practice / Original fixed schools. Press Insert on the host before starting a flood.** The starboard panel, port drum and processing station appear in this unsaved exercise. The main menu's company mode and the separate Blue Heron B3 scene do not launch it. For the ordinary Tin Minnow service check, use the stern hatch without pressing Insert.
+
+Fetch the branch in a clean local worktree from the repository root.
+
+```powershell
+git fetch origin feature/1.3-power
+git worktree add --detach ../Minnow-Engineering FETCH_HEAD
+Set-Location ../Minnow-Engineering
+dotnet run -c Release --project Tools/Checks
+dotnet run -c Release --project Tools/Checks -- engineering
+dotnet run -c Release --project Tools/Heron -- --test
+```
+
+**Integration status, 20 December 2026.** Replayed the reviewed code on main at `89f06cc8930a541990f8776fa6660221c3270b46`. Preserved the commercial test list, cargo HUD, ledger updates and separate protocol definitions. Ordinary Sea Trial stays on protocol 17. MINNOW_COMMERCIAL stays on 19. The default exercise is the acceptance target for 1.3. In the [engineering results](Engineering-1.3-results.txt) the linked tests use simulated timing. On the updated base Tools/Checks printed 218 PASS lines before and 227 after. The Blue Heron portable Trip, Service, Storm, Crew and Bundle checks passed. No live Unity or Windows multiplayer results are claimed for this branch.
+
+**Unity agent return requested.** Record the tested commit, Editor compile and regeneration results, Windows builds and 2/4/6-player results. Capture the hatch and both panel and cutter views of a priority stop, an ignored overload and a guarded restart. Include the guest view, directional sound, any bad first action and observed time away from the panel. Repeat a loss of station during a rescue. Report what still needs wiring to HeronWatch separately. Do not overwrite B3's placeholder machinery or change the commercial ledger during this test.
+
+## Power interface
 
 For 1.1 and 1.2, sample demand once per 50 Hz host step, after safety and before consumers. Pass a bit per requested circuit into `AuxBoard.Resolve`. Stable bit values for Winch, Sorter, Cutter, Icer and Pump are 1, 2, 4, 8 and 16. Draw is fixed at 2, 1, 2, 1 and 2. Read `Supply.Units`, `Reason`, `Trips` and `Revision`. Clear drive on a lost grant, latch the brake in 1.1 and require new operator input. In 1.2 retain the original lot, routing, work, guard and first air tick. Drop demand on pause and only request again after a local safe resume. Gravity and bypass don't request power. Never write inventory from the breaker board.
 
@@ -6,27 +25,17 @@ Replay with other loads held steady. Run batch 1 for ticks [0,200), request pump
 
 ## Review build • 19 December 2026
 
-Local branch `feature/1.3-power` starts at `5d258d74d5c6d2f0b117f95258aae890132dd6c3`. The separate compatibility run used `0080596559f858ed92df6437159a7cd86fcee56c` with the engineering delta applied in scratch. The intervening merge added the 1.1 notes and net bench. No shared branch was changed. Protocol 17 and the production WorldRpc layout stay intact. Use matching builds for this trial.
+The original local review used base `5d258d7`. The GitHub branch includes the later integration work described above. Use matching builds on all stations. The production WorldRpc layout stays intact.
 
 The first-person film is a 40-second offline OpenGL replay using the branch meshes, the game's Oilskins rig, recorded C# state and a separate stereo mix. It uses a staged machinery space, selected camera angles and time cuts including the drain. The Unity trial uses the actual practice deck. Treat the film as a timing and interaction reference. The finished hull, live net drum and processing economy remain with their owners.
 
 ### Bring it into Unity
 
-1. In a clean checkout with the base available, verify the bundle from the review ZIP. Fetch into a fresh local review branch. The commands below assume the ZIP was unpacked next to the repository. Skip this step on the existing local feature branch.
+1. Start from the isolated worktree above. All equipment, metadata, sounds and generators are on the branch.
 2. Use the existing 6000.0.58f1 HDRP setup and package list in Tools/dependencies.json. Use the repository's normal clean installation workflow for a fresh project. In an existing integration copy, preserve local edits and import the changed Assets/Minnow files with their metadata. Keep Tools and Docs outside Assets.
 3. Run **Minnow → 1 Generate and open Sea Trial** twice. Check Console after each regeneration. All model packs are included. SeaTrial builds each rig once at runtime. No scene editing or manual component assignment is needed.
 4. Enter Play, host ordinary practice, then connect matching guests. At the hatch, open with E. Test Home and F5 separately. F8 returns to the standard unsaved boat. On a clean practice deck press **Insert** to enable the Blue Heron load trial. The trial starts with a braked drum and four units feeding three machines. It uses the Tin Minnow as a temporary test platform. It does not install the 1.1 kit or change the company's starter boat.
 5. Run Edit Mode including FoundationTests. Run Play Mode including EngineeringSmoke.UnsavedSupply, DeckSmoke and the existing SeaTrial and ocean checks. Record any first-run OceanSmoke.NativeDisplacementContactAndCut issue separately as flagged in Unity-Integration-Status. Re-run the 0.9.9 card before authorizing a merge. Roll back by returning to the original checkout and regenerating. No save migration is needed.
-
-```powershell
-git bundle verify ../Minnow-1.3-Review/Engineering.bundle
-git fetch ../Minnow-1.3-Review/Engineering.bundle refs/heads/feature/1.3-power:refs/heads/review/engineering-1.3
-git switch review/engineering-1.3
-dotnet run -c Release --project Tools/Checks
-dotnet run -c Release --project Tools/Checks -- engineering
-```
-
-The exact feature branch is also available in the originating workspace. The optional delta patch in the review kit is an alternative import for a separate disposable checkout. Never apply both the patch and the bundle to one tree. Check it with `git apply --check` first. The source excerpt in the archive is for inspection. Avoid copying whole shared files over a newer integration tree.
 
 ## Play the job
 
