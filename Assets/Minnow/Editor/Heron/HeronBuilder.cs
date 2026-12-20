@@ -50,6 +50,21 @@ namespace Minnow.Editor
             paint.SetColor("_BaseColor",Color.white);
             EditorUtility.SetDirty(paint);
             station.Paint=paint;
+            const string panePath=Dir+"/BlueHeronGlass.mat";
+            var glass=AssetDatabase.LoadAssetAtPath<Material>(panePath);
+            if(!glass){
+                glass=new Material(Shader.Find("HDRP/Lit"));
+                AssetDatabase.CreateAsset(glass,panePath);
+            }
+            glass.SetFloat("_SurfaceType",1);
+            glass.SetFloat("_BlendMode",0);
+            glass.SetFloat("_DoubleSidedEnable",1);
+            glass.SetColor("_BaseColor",new Color(.11f,.22f,.27f,.21f));
+            glass.SetFloat("_Smoothness",.76f);
+            glass.renderQueue=3000;
+            HDMaterial.ValidateMaterial(glass);
+            EditorUtility.SetDirty(glass);
+            station.Glazing=glass;
 
             var peer=new GameObject("BlueHeronPeer");
             peer.AddComponent<NetworkObject>();

@@ -56,7 +56,7 @@ namespace Minnow.Editor
                     Pipe(Rubber,P(s*1.65f,2.61f,z),P(s*1.72f,2.61f,z),.255f,18);
                     Pipe(pane,P(s*1.72f,2.61f,z),P(s*1.735f,2.61f,z),.191f,18);
                 }
-                Mark("PIER 07",White,P(1.69f*s,2,1.16f),-Z*s,Y,.073f);
+                InkFace(null,P(1.69f*s,2,1.16f),Z*s*1.53f,Y*.209f,584,358,176,64);
                 // Paired exhaust trunks, stack bands and raked outlets.
                 V foot=P(1.17f*s,1.5f,-1.94f);
                 Pipe(navy,foot,foot+Y*3.9f,.36f,18);

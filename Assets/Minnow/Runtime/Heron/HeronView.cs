@@ -21,6 +21,8 @@ namespace Minnow.Heron
         readonly Camera eyes;
         readonly Material paint;
         readonly Texture2D palette;
+        Texture2D atlas;
+        Material uniform,glass;
         int used;
         static Vector3 ReadPoint(BinaryReader reader)=>new Vector3(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
         void Import(TextAsset source)
@@ -55,7 +57,7 @@ namespace Minnow.Heron
                     triangles[i]=i%3==0?i:i%3==1?i+1:i-1;
                 }
                 var mesh=new Mesh{name=name,indexFormat=IndexFormat.UInt32,vertices=vertices,normals=normals,uv=uv,triangles=triangles};
-                mesh.RecalculateBounds();mesh.UploadMeshData(true);meshes.Add(mesh);
+                mesh.RecalculateBounds();meshes.Add(mesh);
                 var obj=new GameObject(name);
                 obj.transform.SetParent(deck,false);
                 obj.transform.localPosition=offset;
@@ -65,6 +67,25 @@ namespace Minnow.Heron
             }
             HeronSuit.Reserve(colors);palette.SetPixels32(colors);palette.Apply(false,true);
             paint.SetTexture("_BaseColorMap",palette);
+            uniform=new Material(paint);
+            // Optional UV32 extension. Empty tail is the B3.1 vertex palette.
+            int first=stream.ReadByte();
+            if(first>=0){
+                if(first!='U'||r.ReadByte()!='V'||r.ReadByte()!='3'||r.ReadByte()!='2')
+                    throw new InvalidDataException("Unknown B3 surface bundle");
+                int size=r.ReadInt32();
+                if(size<1||size>24000000)throw new InvalidDataException("Invalid atlas");
+                atlas=new Texture2D(2,2,TextureFormat.RGBA32,true,false){name="Heron wear and decals",anisoLevel=4};
+                if(!ImageConversion.LoadImage(atlas,r.ReadBytes(size),true))throw new InvalidDataException("Bad B3.2 JPEG");
+                atlas.filterMode=FilterMode.Trilinear;
+                paint.SetTexture("_BaseColorMap",atlas);
+                foreach(var mesh in meshes){
+                    var coords=new Vector2[mesh.vertexCount];
+                    for(int i=0;i<coords.Length;i++)coords[i]=new Vector2(r.ReadUInt16()/65535f,r.ReadUInt16()/65535f);
+                    mesh.uv=coords;
+                }
+            }
+            foreach(var mesh in meshes)mesh.UploadMeshData(true);
         }
         public HeronView(HeronStation scene)
         {
@@ -74,6 +95,14 @@ namespace Minnow.Heron
             palette=new Texture2D(256,256,TextureFormat.RGBA32,false){filterMode=FilterMode.Point};
             paint=new Material(scene.Paint);
             Import(scene.Hull);
+            if(parts.TryGetValue("Wheelhouse_glazing",out var panes)){
+                // Regenerate the scene to bind the HDRP transparent material.
+                if(scene.Glazing){
+                    glass=new Material(scene.Glazing);
+                    panes.GetComponent<MeshRenderer>().sharedMaterial=glass;
+                    panes.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
+                }else panes.gameObject.SetActive(false);
+            }
             Transform Copy(string id)=>Instantiate(parts[id],deck,false);
             for(int i=0;i<96;i++)boxes[i]=Copy("boxP"+i%4);
             for(int i=0;i<12;i++){doors[i]=Copy("swing");red[i]=Copy("warning");green[i]=Copy("toggle");}
@@ -81,6 +110,7 @@ namespace Minnow.Heron
                 crew[i]=Copy("crewPlan");
                 var suit=new Mesh{name="Oilskins "+i};
                 meshes.Add(suit);crew[i].GetComponent<MeshFilter>().sharedMesh=suit;
+                crew[i].GetComponent<MeshRenderer>().sharedMaterial=uniform;
                 suits[i]=new HeronSuit(suit);
                 rollers[i]=parts["Steel_Roll"+i/3+i%3];
             }
@@ -107,7 +137,7 @@ namespace Minnow.Heron
         public void Dispose()
         {
             foreach(var mesh in meshes)Destroy(mesh);
-            Destroy(palette);Destroy(paint);
+            Destroy(palette);Destroy(paint);Destroy(uniform);if(atlas)Destroy(atlas);if(glass)Destroy(glass);
             if(root)Destroy(root.gameObject);
         }
         static void Set(Transform obj,float x,float y,float z,float yaw=0,float tilt=0)

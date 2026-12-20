@@ -8,7 +8,7 @@ namespace Minnow.Editor
     // Shared point-sampled colour and HDRP mask atlases keep each moving piece to one draw.
     internal sealed class TackleBake
     {
-        const int Width=32;
+        const int Slots=32, Width=256, Height=128, Band=16;
         readonly Dictionary<string,int> slots=new Dictionary<string,int>();
         readonly Dictionary<string,Transform> models=new Dictionary<string,Transform>();
         readonly Material material;
@@ -17,17 +17,34 @@ namespace Minnow.Editor
             var source=Loft.Tackle();
             var colour=Palette("Colour",false);
             var mask=Palette("Mask",true);
+            // Keep one submesh per moving kit part. Read the authored atlas at bake time
+            // without retaining a readable texture in the player. Lower band = paint chips.
+            var raw=new Texture2D(2,2,TextureFormat.RGBA32,false);
+            try
+            {
+                if(!raw.LoadImage(System.IO.File.ReadAllBytes("Assets/Minnow/Art/Livery.png")) ||
+                    raw.width!=1024 || raw.height!=512) throw new System.IO.InvalidDataException("Livery dimensions");
+                colour.SetPixels(raw.GetPixels(768,0,Width,Height));
+            }
+            finally { Object.DestroyImmediate(raw); }
+            var ink=new Color[Width*Height];
+            System.Array.Fill(ink,new Color(.05f,1,0,.28f));
+            mask.SetPixels(ink);
             foreach(var part in source.Parts.Values)
             foreach(string key in part.Faces.Keys)
             {
-                if(slots.ContainsKey(key)) continue;
+                if(key==Finishes.Livery || slots.ContainsKey(key)) continue;
                 int i=slots.Count;
-                if(i>=Width) throw new System.InvalidOperationException("Gear palette overflow");
+                if(i>=Slots) throw new System.InvalidOperationException("Gear palette overflow");
                 slots.Add(key,i);
                 ColorUtility.TryParseHtmlString("#"+key,out var tint);
                 var (metal,gloss)=Loft.GearFinish(key);
-                colour.SetPixel(i,0,tint);
-                mask.SetPixel(i,0,new Color(metal,1,0,gloss));
+                for(int x=i*8;x<(i+1)*8;x++)
+                for(int y=0;y<Band;y++)
+                {
+                    colour.SetPixel(x,y,tint);
+                    mask.SetPixel(x,y,new Color(metal,1,0,gloss));
+                }
             }
             colour.Apply(); mask.Apply();
             EditorUtility.SetDirty(colour);
@@ -61,7 +78,9 @@ namespace Minnow.Editor
                     verts.AddRange(batch.Value);
                     normals.AddRange(part.Value.Normals[key]);
                     foreach(var p in part.Value.UVs[key])
-                        uv.Add(new System.Numerics.Vector2((slots[key]+.5f+p.X*Loft.GearUVScale)/Width,.5f+p.Y*Loft.GearUVScale));
+                        uv.Add(key==Finishes.Livery ? Loft.GearInk(p) :
+                            new System.Numerics.Vector2((slots[key]+.5f+p.X*Loft.GearUVScale)/Slots,
+                                (.5f+p.Y*Loft.GearUVScale)*Band/Height));
                 }
                 joined.Normals["Gear"]=normals.ToArray();
                 joined.UVs["Gear"]=uv.ToArray();
@@ -76,9 +95,11 @@ namespace Minnow.Editor
             var texture=AssetDatabase.LoadAssetAtPath<Texture2D>(path);
             if(!texture)
             {
-                texture=new Texture2D(Width,1,TextureFormat.RGBA32,false,linear);
+                texture=new Texture2D(Width,Height,TextureFormat.RGBA32,false,linear);
                 AssetDatabase.CreateAsset(texture,path);
             }
+            else if((texture.width!=Width || texture.height!=Height) && !texture.Reinitialize(Width,Height))
+                throw new System.InvalidOperationException("Cannot resize tackle palette");
             texture.filterMode=FilterMode.Point;
             texture.wrapMode=TextureWrapMode.Clamp;
             return texture;

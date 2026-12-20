@@ -13,7 +13,7 @@ namespace Minnow.Heron
         public Camera Eyes;
         public Ocean Sea;
         public TextAsset Hull;
-        public Material Paint;
+        public Material Paint,Glazing;
         public HeronPeer Local {get;set;}
         public HeronWatch Host {get;private set;}
         readonly HeronPeer[] seats=new HeronPeer[6];

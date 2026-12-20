@@ -37,7 +37,7 @@ namespace Minnow.Editor
                     Box(Teal,c.X+k*.093f,c.Y-.049f,c.Z+.265f*s,.017f,.203f,.019f);
                 }
                 Mold(Blue,.267f*s,-.02f,0,.024f,.094f,.265f);
-                Mark("TM",White,c+.28f*s*X-.021f*Y,-s*Z,Y,.011f);
+                InkFace(Blue,c+.279f*s*X-.02f*Y,s*Z*.1245f,Y*.039f,8,358,180,64);
             }
             for(int j=-2;j<=2;j++) Box(Teal,c.X+.083f*j,c.Y-.145f,c.Z,.024f,.011f,.439f);
         }
@@ -99,7 +99,7 @@ namespace Minnow.Editor
                         Box(Plate,pad.X+j*.313f,.002f,pad.Z,.026f,.004f,.646f);
                         Box(Plate,pad.X,.002f,pad.Z+j*.313f,.651f,.004f,.026f);
                     }
-                    Mark((n+1).ToString(),Alloy,pad+Y*.003f+Z*.146f,X,Z,.018f);
+                    InkFace(null,pad+Y*.002f+Z*.146f,X*.064f,Z*.061f,8+112*n,250,96,92);
                     V p=Deck.Socket(n);
                     Bevel(Gold,p.X,.963f,p.Z,.145f,.102f,.32f,0.013f);
                     Pipe(Steel,p-Y*.315f,p+Y*.032f,.063f);
@@ -109,7 +109,7 @@ namespace Minnow.Editor
                     Pipe(Alloy,p+.033f*Y,p+.04f*Y,.04f,16);
                     Pipe(Rubber,p+.04f*Y,p+.042f*Y,.035f,16);
                     Box(Blue,p.X,.416f,p.Z,.05f,.284f,.298f);
-                    Mark((n+1).ToString(),White,P(s*2.104f,.416f,p.Z),-Z*s,Y,.036f);
+                    InkFace(Blue,P(s*2.115f,.416f,p.Z),-Z*s*.149f,Y*.142f,8+112*n,250,96,92);
                 }
                 // Two blank deck fittings reserved for future equipment.
                 Box(Steel,s*1.33f,.009f,-5.125f,.426f,.018f,.318f);

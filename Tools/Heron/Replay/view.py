@@ -1,6 +1,6 @@
 from geometry import *
 from math import sin,cos,pi,sqrt
-import moderngl as gl,json,os,sys,time
+import moderngl as gl,json,os,sys,time,io
 from PIL import Image,ImageDraw,ImageFont
 V=lambda *x:np.array(x,dtype='f')
 I=np.eye(3,dtype='f')
@@ -25,11 +25,11 @@ W=int(os.getenv('WIDTH','1280'));H=W*9//16
 ctx=gl.create_standalone_context(backend='egl')
 fb=ctx.simple_framebuffer((W,H));fb.use()
 pr=ctx.program(vertex_shader="""#version 330
-in vec3 v,n,c;uniform mat4 vp;uniform mat3 R;uniform vec3 P;
+in vec3 v,n,c;in vec2 uv;out vec2 st;uniform mat4 vp;uniform mat3 R;uniform vec3 P;
 out vec3 p,N,C;
-void main(){p=R*v+P;N=R*n;C=c;gl_Position=vp*vec4(p,1.);}
+void main(){st=uv;p=R*v+P;N=R*n;C=c;gl_Position=vp*vec4(p,1.);}
 """,fragment_shader="""#version 330
-in vec3 p,N,C;out vec4 frag;uniform vec3 eye;uniform int room;
+in vec3 p,N,C;in vec2 st;uniform sampler2D atlas;uniform bool textured;out vec4 frag;uniform vec3 eye;uniform int room;
 void main(){
 vec3 n=normalize(N),e=normalize(eye-p),sun=normalize(vec3(0.44,.79,-.38));
 if(dot(n,e)<0.)n=-n;
@@ -49,7 +49,7 @@ if(room==2||p.y<-.18&&room==1){
  light=vec3(.53,.63,.66)*(.86+n.y*.34)+vec3(.78,.66,.45)*max(0.,dot(n,normalize(vec3(sign(p.x)*.85,3.1,14.6)-p)));
 }else if(p.y<-.07&&room==0)ao*=.69;
 float rim=pow(1.-max(dot(n,e),0.),4.)*.067;
-vec3 col=C*light+gloss+rim*vec3(.61,.81,.83);
+vec3 col=(textured?texture(atlas,st).rgb:C)*light+gloss+rim*vec3(.61,.81,.83);
 col=col*ao+vec3(.013,.023,.03);col=col/(1.+.28*max(col-.72,0.));
 frag=vec4(col,1.);}
 """)
@@ -84,9 +84,13 @@ frag=vec4(col,1);}
 """)
 back=ctx.vertex_array(sky,[])
 def vao(buf):return ctx.vertex_array(pr,[(buf,'3f 3f 3f','v','n','c')])
-parts={k:vao(ctx.buffer(a.tobytes())) for k,(a,p) in m.items()}
+tex=Image.open(io.BytesIO(image_bytes)).convert('RGB').transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+atlas=ctx.texture(tex.size,3,tex.tobytes());atlas.build_mipmaps();atlas.use(0)
+parts={k:ctx.vertex_array(pr,[(ctx.buffer(np.c_[a,uvs[k]].astype('f').tobytes()),'3f 3f 3f 2f','v','n','c','uv')]) for k,(a,p) in m.items()}
 buf=ctx.buffer(reserve=6000000,dynamic=True);crewVA=vao(buf)
 def show(k,P=None,R=I):
+ if k=='Wheelhouse_glazing':return  # Transparent glass omitted in the depth-only pass.
+ pr['textured'].value=True
  pr['P'].value=tuple(m[k][1] if P is None else P)
  pr['R'].write(R.T.astype('f').tobytes());parts[k].render()
 def capsule():
@@ -150,7 +154,7 @@ def crew():
  v=mesh[:,:3]@a.transpose(0,2,1)+b[:,None,:]
  n=mesh[:,3:]@(a/(np.sum(a*a,axis=1,keepdims=True)+1e-8)).transpose(0,2,1)
  data=np.concatenate([v,n,np.broadcast_to(c[:,None,:],v.shape)],axis=2).astype('f')
- buf.write(data.tobytes());pr['P'].value=(0,0,0);pr['R'].write(I.tobytes());crewVA.render(vertices=data.size//9)
+ pr['textured'].value=False;buf.write(data.tobytes());pr['P'].value=(0,0,0);pr['R'].write(I.tobytes());crewVA.render(vertices=data.size//9)
 frames=[json.loads(l)['sim'] for l in open('crew.jsonl')]
 def state(t):return frames[min(len(frames)-1,max(0,round(t*50)-1))]
 def scene(t,o,target,fov=65,room=0,hide=-1):

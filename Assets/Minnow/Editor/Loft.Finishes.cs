@@ -10,15 +10,15 @@ namespace Minnow.Editor
     internal static class Finishes
     {
         public const string Tub="Resin";
-        public const string Shell="Skin", House="House", Decking="Tread", Paper="Chart", Print="Marks", Fender="Buoy";
+        public const string Shell="Skin", House="House", Decking="Tread", Paper="Chart", Livery="Livery", Print="Marks", Fender="Buoy";
         public static string Map(string key)
         {
             if(key==Shell || key==House) return "Plating";
-            if(key==Tub || key==Decking || key==Paper || key==Print || key==Fender) return key;
+            if(key==Tub || key==Decking || key==Paper || key==Livery || key==Print || key==Fender) return key;
             return key=="30617B" ? "" : "Hardware";
         }
         public static (int,int) Size(string map) => map switch {
-            "Plating"=>(4096,1024), Decking=>(1024,2048), Fender=>(1024,512), _=>(1024,1024)
+            Livery=>(1024,512), "Plating"=>(4096,1024), Decking=>(1024,2048), Fender=>(1024,512), _=>(1024,1024)
         };
 
         // Boat-space mapping is baked at rest, including the loose and moving parts.

@@ -40,6 +40,20 @@ async function meshes(){
  const mat=signal?new T.MeshBasicMaterial({vertexColors:true}):new T.MeshStandardMaterial({roughness:.73,metalness:id.startsWith('Steel')?.38:.04,vertexColors:true,side:T.DoubleSide})
  const g=groups[id]=new T.Mesh(geo,mat);boat.add(g);place(g,x,y,z)
  }
+ if(o<buf.byteLength){
+  if(buf.getUint32(o,true)!==0x32335655)throw Error('Unknown finish')
+  o+=4;let len=buf.getUint32(o,true);o+=4
+  const url=URL.createObjectURL(new Blob([new Uint8Array(buf.buffer,o,len)],{type:'image/jpeg'}));o+=len
+  const atlas=await new T.TextureLoader().loadAsync(url);URL.revokeObjectURL(url)
+  atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=4
+  for(const [id,m] of Object.entries(groups)){
+   const uv=new Float32Array(m.geometry.attributes.position.count*2)
+   for(let j=0;j<uv.length;j++,o+=2)uv[j]=buf.getUint16(o,true)/65535
+   m.geometry.setAttribute('uv',new T.BufferAttribute(uv,2))
+   m.material.vertexColors=false;m.material.map=atlas;m.material.needsUpdate=true
+   if(id==='Wheelhouse_glazing'){m.material.transparent=true;m.material.opacity=.25;m.material.depthWrite=false}
+  }
+ }
  function copy(id){let g=groups[id].clone();boat.add(g);return g}
  for(let n=0;n<96;n++)crates.push(copy('boxP'+(n%4)))
  for(let i=0;i<12;i++){doors.push(copy('swing'));red.push(copy('warning'));green.push(copy('toggle'))}

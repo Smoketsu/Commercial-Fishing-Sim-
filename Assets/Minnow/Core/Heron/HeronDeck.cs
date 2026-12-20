@@ -35,6 +35,8 @@ namespace Minnow.Heron
                     &&!Hits(-1.85f,-1.14f,13.15f,13.61f);
             }
             if(x< -2.98f||x>2.98f||z<.39f||z>14.64f)return false;
+            // Outboard deck fittings added with the B3.2 model.
+            if(Hits(-3.31f,-2.445f,9.195f,10.065f)||Hits(3.07f,3.43f,.98f,1.34f))return false;
             if(z>12.25f)
             {
                 if(MathF.Abs(x)>1.79f)return false;

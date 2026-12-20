@@ -50,7 +50,7 @@ def mat(hexcode,texture=''):
     b=m.node_tree.nodes.get('Principled BSDF')
     metal=hexcode in ('ADBBC0','DBDFDA','819299','526572')
     glass=hexcode=='30617B'
-    col=[(v/255)**2.2 for v in bytes.fromhex(hexcode)]+[1.] if len(hexcode)==6 and hexcode!="Tread" else [1.]*4
+    col=[(v/255)**2.2 for v in bytes.fromhex(hexcode)]+[1.] if len(hexcode)==6 and all(c in "0123456789abcdefABCDEF" for c in hexcode) else [1.]*4
     m.diffuse_color=col
     b.inputs['Base Color'].default_value=col
     b.inputs['Roughness'].default_value=.09 if glass else .34 if metal else .48
@@ -65,10 +65,10 @@ def mat(hexcode,texture=''):
         m.node_tree.links.new(b.outputs[0],mix.inputs[2])
         m.node_tree.links.new(mix.outputs[0],m.node_tree.nodes['Material Output'].inputs[0])
         b.inputs['IOR'].default_value=1.46
-    if texture=='Marks':
+    if texture in ('Marks','Livery'):
         tex=m.node_tree.nodes.new('ShaderNodeTexImage')
         tex.location=(-420,300)
-        atlas=os.path.join(os.path.dirname(__file__),'../../Assets/Minnow/Art/Marks.png')
+        atlas=os.path.join(os.path.dirname(__file__),'../../Assets/Minnow/Art/'+texture+'.png')
         tex.image=bpy.data.images.load(os.path.abspath(atlas),check_existing=True)
         m.node_tree.links.new(tex.outputs[0],b.inputs['Base Color'])
         b.inputs['Roughness'].default_value=.72
@@ -262,6 +262,9 @@ if 'Landing' in sys.argv:
     replay['render'](scene,sky,camera,prefix,*sys.argv[sys.argv.index('Landing')+1:])
     sys.exit(0)
 for label,place,target,lens in [
+        ('Name',(5.86,5.36,.68),(2.3,3.76,.25),38),
+        ('Board',(.53,-2.59,2.91),(0,.86,2.32),57),
+        ('Lid',(-.50,-.72,1.46),(-1.63,-.35,.61),40),
         ('Driver',(0,2.57,1.63),(0,4,1.63),12.5),
         ('Orbit',(0,-12.82,7.97),(0,.7,1.95),12.5),
         ('Panel',(-.30,2.81,1.51),(.015,3.35,1.22),22),

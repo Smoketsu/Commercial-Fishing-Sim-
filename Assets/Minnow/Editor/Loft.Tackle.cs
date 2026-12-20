@@ -7,6 +7,8 @@ namespace Minnow.Editor
 {
     internal sealed partial class Loft
     {
+        internal static System.Numerics.Vector2 GearInk(System.Numerics.Vector2 p)
+            =>new System.Numerics.Vector2(p.X*4-3,p.Y*4);
         internal const float GearUVScale=.5f;
         const string Carbon="182831",Eva="232629",Brass="E7AA46",Chrome="BCCCD1",
             Azure="16A4AA",Lime="CADE76",Gum="ED7032",Palm="AF3B20",Oilskin="EFA72A";
@@ -49,8 +51,8 @@ namespace Minnow.Editor
             }
             Pipe(Chrome,P(-.113f,.01f,-.01f),P(.113f,.01f,-.01f),.011f,10);
             Bevel(Ink,0,.016f,.166f,.179f,.005f,.147f,.002f);
-            Mark((index+1).ToString(),Pearl,P(0,.019f,.166f),X,Z,.017f);
-            Mark("ICE",Pearl,P(0,.016f,-.152f),X,Z,.008f);
+            InkFace(Ink,P(0,.0185f,.166f),X*.0875f,Z*.0715f,772+42*index,388,34,32);
+            InkFace(Jade,P(0,.0145f,-.171f),X*.276f,Z*.1055f,772,428,110,42);
         }
 
         void Tray()
@@ -83,7 +85,7 @@ namespace Minnow.Editor
                 for(int i=1;i<=3;i++) Bevel(Jade,0,.055f,s*i*.084f,.472f,.007f,.026f,.003f);
                 Box(Brass,s*.281f,.022f,0,.014f,.067f,.091f);
             }
-            Mark("ICE",Pearl,P(0,.056f,0),X,Z,.009f);
+            InkFace(Scale,P(0,.055f,0),X*.278f,Z*.3395f,891,428,84,60);
             Start("Flakes");
             var rng=new System.Random(447);
             float R()=>(float)rng.NextDouble();
