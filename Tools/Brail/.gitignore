@@ -1,0 +1,7 @@
+__pycache__/
+Trial/obj/
+Trial/bin/
+silent.mp4
+deck.wav
+test*.rgb
+test*.png

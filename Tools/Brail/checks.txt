@@ -1,0 +1,8 @@
+Carried over from A [1, 3, 6, 8, 9, 11, 13, 14, 16]
+Trip guard refused an offset basket, high speed, missing ready signal and insufficient room.
+Four tags [1, 3, 6, 8] aboard, [9, 11, 13, 14, 16] still wet.
+Over rail 0.239 m minimum vertical clearance. During pull 0.0054 m/s peak, 0.058 m minimum side margin.
+19.00 to 21.10 s mean centre offset guided 0.31 cm, free 4.38 cm.
+Ring travel 0.359 m
+First dip, estimated minimum side clearance 0.184 m
+PASS. Scripted lift, 100 Hz transfer observations, 20 Hz web samples.
