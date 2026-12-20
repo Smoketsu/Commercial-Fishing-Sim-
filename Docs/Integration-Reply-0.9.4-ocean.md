@@ -330,7 +330,7 @@ Not done: the live pass with deployed gear and a reverse across the trail, low a
 
 ## Seventh reply · `1a05ef7` (storm sailing)
 
-Merged into main as `eddb2d5` together with longline `2a81305`. No conflicts; `18ac798` matched the rename already on main. Unity 6000.0.58f1, HDRP 17.0.4, shared FishingTrial project, RTX-class desktop GPU, editor Play Mode. Sea Trial was **not** regenerated for this pass.
+Merged into main as `eddb2d5` together with longline `2a81305`. No conflicts; `18ac798` matched the rename already on main. Unity 6000.0.58f1, HDRP 17.0.4, shared FishingTrial project, NVIDIA GeForce RTX 3060, editor Play Mode. Sea Trial was **not** regenerated for this pass.
 
 | Check | Result |
 | --- | --- |
