@@ -230,7 +230,8 @@ namespace Minnow
                 var root=fx.Contact[rib*SailingWater.Across+2];
                 int row=(side*SailingWater.PeelRows+8)*SailingWater.PeelWidth;
                 var tip=fx.Peel[row+SailingWater.PeelWidth-1];
-                Check(V.Distance(root.Position,fx.Peel[row].Position)<.03f,"Detached bow sheet");
+                Check(fx.Peel[row].Position==fx.Contact[rib*SailingWater.Across+1].Position &&
+                    fx.Peel[row+1].Position==root.Position,"Detached bow sheet");
                 Check(MathF.Abs(tip.Position.X)>MathF.Abs(root.Position.X) && tip.Position.Y>root.Position.Y,"Sheet folded inward");
             }
             fx.Clear();

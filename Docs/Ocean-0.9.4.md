@@ -2,7 +2,30 @@
 
 Branch `feature/0.9.4-ocean` starts at integrated main `7ad96af66b6cd133ce7b7f4d87fa047f600df93b`. Target Unity 6000.0 LTS HDRP 17.0.x on Windows. Use the same protocol 15 build on all PCs. CFY4 and packet sizes are unchanged. This is an isolated integration candidate.
 
-## Bow, hull, spray and propeller | Unity handoff
+## Bow spray attachment | Unity retest
+
+Compare to `60f4688`. The [integration reply](Integration-Reply-0.9.4-ocean.md) at `7069ef4` covers the earlier wake only. Keep its captures and the integrated audio work. Apply both the contact pass and the attachment revision if coming from `93ffef0`. Use the existing scene, rig, HDRP Water and materials. No new dependencies, controls, network data, physics changes or scene regeneration.
+
+[Low starboard close-up, frame 227](Ocean/Contact/Attached.jpg) · [Helm through the starboard window, frame 350](Ocean/Contact/SheetHelm.jpg)
+
+These are offline model comparisons with the previous version on the left or top. They use the boat mesh, matched poses, C# contact and spray data and compiled foam fragment functions. Synthetic waves, depth, lighting and glass differ from HDRP. The editor still needs to confirm that the crest meets the visible plating.
+
+- The previous broad airborne sprites could move away from the hull as a unit. The new sheet shares two positions at each rib with the bow crest, which builds closer to the plate. Its outer edge curls aft. Moving spray starts on a valid edge of the sheet. A stationary impact can still splash at the sampled bow waterline. Lost projections interrupt the mesh. The atlas now textures the thinning edge.
+- Packets split into 16 small droplets that start together and separate under their own launch velocities, shared gravity and wind. Short streaks use projected velocity relative to the vessel. The storm sheet, glass, wipers, prop drive, persistent track and host sampling contract are unchanged.
+- Run `Minnow.PlayTests.ContactImages.Exterior` and `.Helm` on both builds with wake, displacement and spray enabled. Return 227 and 274 at cruise and 350 and 398 in the turn. Include 2–3 seconds of motion at the low camera if possible. Inspect the visible seam against the red stripe, especially when rolling out of the water. Watch for a floating wall of foam, droplets from a dry shoulder, a cut through the base or spray visible inside the cabin. The helm should see intermittent individual drops beyond the side glass.
+- The additional quads need profiling. The 625-frame course peaked at 224/256 source slots, 51 packets and 987 drawn droplets. The cruise mean was 586 small quads versus 122 mixed quads before. The old large translucent cards are gone. Compare CPU mesh upload, GPU overdraw and allocations in the same warmed shots. No additional display projections are needed. The F3 source counter is not the rendered quad count.
+
+### Portable verification
+
+`dotnet run --project Tools/Checks -c Release` passed. Regenerated ContactCourse.bytes matched exactly. All 30,880 sampled root positions coincided and all 1,518 sampled forward launches were within 0.1 mm of a valid edge. The peak sampled contact surface rose from 0.69 to 0.80 m above the model sea, excluding the curled sheet and airborne droplets. Extra tests checked 1,477 launches at 25, 50 and 120 Hz with missing starboard projections during the last second. The previous and revised logs match outside the contact measurements, including 1,152 reduced sea runs and 32 drive comparisons. The isolated foam fragment compiled and passed SPIR-V validation. Unity shader import and Play Mode remain outstanding.
+
+### Open integration finding | Dark patches aft
+
+The [Unity cruise capture](Ocean/Wake/Unity/Exterior-030.png) at 960 × 1080 has median RGB (0,10,6) in a 17 × 17 region around (330,940) from the top left. Nearby open water around (800,932) reads (0,8,4). This is consistent with exposed water. A screenshot alone cannot establish the cause. The trail uses a tangent plane with 42 mm clearance and the bow uses interpolated heights with 34 mm base clearance. Display projections exclude local deformation. A shared mesh seam does not guarantee visibility through the water depth buffer.
+
+Recheck `WakeImage.CalmPortTurn` with frame 030 and capture the same area before and after the Sailing foam ForwardOnly draw. Use the Frame Debugger and, if available, pixel history in RenderDoc. Compare a dark pixel and adjacent foam. If the draw fails depth, inspect the native water depth against the mesh and repeat with displacement off. If it passes, inspect coverage, sampled alpha and subsequent transparent draws. Check frame 227 at the bow for the same behavior. Return the failing event and display miss counts with the images. Preserve normal depth testing so foam stays behind the vessel. The stern artifact remains open.
+
+## Earlier bow, hull, spray and propeller pass | 60f4688
 
 The baseline is the merged wake at `93ffef0` (integrated in `6af5af2`). This pass keeps the 24-second track, native HDRP 17 Water, vessel forces, shared sampling contract and multiplayer payloads. It changes the immediate water contact only. Take the changes as a patch on the integrated game and retain the audio upgrades in HullContact. No changes to the production camera, rig, controls, boat mesh, crew, shoreline, fishing or overboard systems.
 
