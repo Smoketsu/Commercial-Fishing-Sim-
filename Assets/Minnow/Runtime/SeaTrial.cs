@@ -52,6 +52,7 @@ namespace Minnow
         }
         void OnDestroy()
         {
+            RemoveNet();
             ClearChart();if(marine) Destroy(marine);
             if (Active==this) Active=null;
 
@@ -83,7 +84,7 @@ namespace Minnow
             slotName=slot;
             Connect(true,true);
         }
-        void Connect(bool host,bool payday=false)
+        void Connect(bool host,bool payday=false,bool fitNet=false)
         {
             if (net.IsListening || net.ShutdownInProgress || running) return;
             if (!ushort.TryParse(port,out var udp) || udp==0) {status="Invalid port";return;}
@@ -91,6 +92,7 @@ namespace Minnow
                     ip.AddressFamily!=System.Net.Sockets.AddressFamily.InterNetwork))
             {status="Enter the host's IPv4 address";return;}
             if(!PreparePort(host,payday)) return;
+            ConfigureNet(fitNet && !payday);
             ClearPresence();
             if(oceanMode!=0)SetOceanMode(0);
             ocean.ReleaseClock();
@@ -218,6 +220,8 @@ namespace Minnow
                         vessel.HoldLines(company.TiePoint);
                     }
                     vessel.Drive(sim,ocean);
+                    if(sim.NetRig!=null && sim.NetRig.Count>0)
+                        vessel.body.AddForceAtPosition(sim.NetRig.Reaction.U(),pose.World(NetGear.Roller).U());
                 }
                 else if(company.Frozen) vessel.body.isKinematic=true;
             }
@@ -235,12 +239,13 @@ namespace Minnow
             Accept(snap);
             if (tick%2==0) local.WorldRpc(snap);
             SharePlot();
+            ShareNet();
         }
 
         void Predict(Command cmd)
         {
             Frame next=predictionHull.Advance(Motor.Dt);
-            Motor.Step(ref predicted,cmd,predictionHull,next,ocean,latest.Cargo,latest.Box.Owner==predicted.Id || latest.Fishing.Hold.Carrier==predicted.Id);
+            Motor.Step(ref predicted,cmd,predictionHull,next,ocean,latest.Cargo,latest.Box.Owner==predicted.Id || latest.Fishing.Hold.Carrier==predicted.Id,netPractice);
             if(predicted.Mode==Mode.Swim) predicted.Pos=InletShore.Swimmer(predicted.Pos,next,latest.DayClock>0);
             predictionHull=next;
         }
@@ -290,6 +295,7 @@ namespace Minnow
         {
             if (running && !net.IsListening && !net.ShutdownInProgress)
             {
+                RemoveNet();
                 harbor.gameObject.SetActive(false);
                 ClearChart();ResetComms();local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);
                 if (status=="Connected" || status=="Connecting...") status="Disconnected";
@@ -305,6 +311,7 @@ namespace Minnow
                 ocean.ReleaseClock();
             }
             BuoyView();
+            if(netRigView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))netRigView.Hide();
             if(inlet)
             {
                 int held=latest.Fishing.Owned(Me);
@@ -380,6 +387,7 @@ namespace Minnow
             else DangerIdle();
             if(self.Mode==Mode.Ghost) view.fish.Hide();
             else view.fish.Draw(display,self,view,ocean,eyes,winding);
+            if(netPractice)ShowNet();
             EmptyHands(self);
         }
     }

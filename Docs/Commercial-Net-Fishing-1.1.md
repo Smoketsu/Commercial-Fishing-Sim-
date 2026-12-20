@@ -1,12 +1,43 @@
-# Commercial net fishing 1.1 • Unity handoff
+# Commercial net fishing 1.1 • Tin Minnow deployment
 
-**Start with one practice set on the Tin Minnow.** Nate approved the port-quarter mount, manual steering with a persistent brake and emergency stop, and host simulation of the two edges with locally rendered mesh. This branch contains the design, a standalone C# test bench and reference results. The Unity scene is unchanged. Pulling this branch alone will not put a net on the boat.
+## Unity agent • test the practice rig first
 
-Base [5d258d7](https://github.com/Smoketsu/Commercial-Fishing-Sim-/commit/5d258d74d5c6d2f0b117f95258aae890132dd6c3) already includes the Dynamic Fishing Grounds population. Preserve any newer local integration fixes. Use an isolated practice copy. Keep the company, prices, quota, purchases, checkpoint format and production loadout unchanged.
+This branch now includes runtime code under Assets/Minnow. Start with the port winch and an empty set. The later sections describe the catch and hauling design targets. They are separate from the deployment test.
 
-## Hauling update • first lift
+1. Use the current branch in an isolated Unity 6 HDRP project. Update Assets/Minnow including metadata, wait for compilation and regenerate **Minnow → 1 Generate and open Sea Trial**. Keep water script interactions enabled. Build the Windows clients from that same generation. No inspector wiring is required.
+2. Run Edit Mode and Play Mode including **NetDeploymentSmoke.HostRigFeedsRealWaterAndStops**. The test places a host at the controls, advances the production solver with synthetic input and actual scene water, checks the visible mesh and verifies the stop. The manual pass below exercises input, reach and networking.
+3. Select **Practice / Host net rig**. Guests enter the host IPv4 address and port and select **Join net rig**. These two buttons select protocol 21. The standard Host company, Join crew and rod practice paths keep their original protocol and deck. The rig is created at run time under the display hull as **Port net station**.
+4. Start with a skipper and a deckhand. The skipper takes the helm and steers manually at roughly 4–5 kn. The deckhand walks aft to port, stands just inboard of the winch around local X −0.78, Z −4.12 and looks down at the striped gold lever. Use the normal F3 overlay to inspect local position.
 
-**Unity integration request.** Extend step 7 in the practice build on the current combined tree. Keep newer integration work. The [prior reply](Integration-Reply-1.1-commercial-nets.md) covers the underwater merge only. Run the standalone checks explicitly, then exercise the working gear in Unity. A clean Editor compile alone cannot test these files under Tools.
+| Input | Expected behavior |
+| --- | --- |
+| E on lever | Claim or leave. Only one operator at a time. Walking away, losing free hands or disconnecting sets the brake. |
+| Hold left mouse | Pay out up to 110 m. The orange marker and floats follow the wet edge. Newly released weights sink toward a 5 m drop. |
+| Release left mouse or press right mouse | Stop motor demand. Passive clutch slip can still feed under load. Observe length, load and SLIP. |
+| Hold left Shift, then press and hold left mouse | Recover empty web. Change direction with a new press. At the limit the motor brakes. |
+| X near controls | Emergency stop available to nearby crew. Aim at the lever and press E to rearm under brake. Require fresh drive input. |
+| Left Shift + X while already stopped and aimed at lever | Cut away a deployed practice net. Confirm zero reaction. The detached web is discarded. Host F8 restores the trial. |
+
+## Acceptance evidence requested
+
+Append a new section to [the integration reply](Integration-Reply-1.1-commercial-nets.md) with the tested SHA, Unity version, build and test counts, console issues, and any skipped exercises. Return actual Unity captures on this branch. Keep the earlier trial film labelled as a reference.
+
+- Record a first-person guest operating the lever and a simultaneous host view from the helm or C camera. Include payout, a turn back toward the marker, braking, a surge and recovery. Check the marker alongside cue after one second within 3.5 m on the port side below 1.2 m/s relative speed, with at least 70% deployed. The cue is diagnostic. No latch or purse closure yet.
+- Capture the rail, stern roller, line into the water and weighted edge in calm water and moderate swell. Check for hull penetration, visual gaps, wrong winding direction, hand reach, material stripping in the player, water projection misses and frame cost at full payout.
+- With two, four and six peers, race the claim, test a non-owner stop, disconnect the operator while paying out, rejoin midway, then reset. Repeat at 100 ms RTT and 2% loss in each direction. Check single authority, held brake, current length and matching wet edges after reconnect. Never carry a drive command across a reset.
+- Confirm port rods 2 and 3 are unavailable only on this kit. Walk all six box pads, service grate and stern ladder. Recover a swimmer. Verify ordinary practice and company decks remain unchanged on a new connection.
+
+## Implementation and limits
+
+The [host model](../Assets/Minnow/Core/NetGear.cs) uses the existing 50 Hz Watch tick, up to 37 float and lead pairs, local water height samples, panel age, buoyancy, drag and tension-only constraints. SeaTrial applies one bounded reaction at the physical roller. The model approximates bulk resistance in still water with waves. It does not resolve net contact with the hull, seabed, propeller or individual fish. Verify the tuning in Unity.
+
+[Network and controls](../Assets/Minnow/Runtime/SeaTrial.Net.cs) use reliable intent and ownership changes with separate self-contained 10 Hz motion images. Snapshot and WorldRpc are unchanged. Guests interpolate [local web geometry](../Assets/Minnow/Runtime/NetRigView.cs). Collision uses the same practice-only movement blocks on the host and predicted guest. The davit and well are passive fittings. Catch, brailing, processing and sales remain outside this build.
+
+Run `dotnet run --project Tools/Checks` from the root. The added cases are WinchAuthority, NetDeployment, NetBreakaway and NetClearance. Run `dotnet run --project Tools/Brail/Trial` for the separate mock transfer. Its fixture paths now work from the repository root.
+
+## Follow-up design • first lift
+
+**After deployment acceptance.** Extend step 7 in the practice build on the current combined tree. Keep newer integration work. The [prior reply](Integration-Reply-1.1-commercial-nets.md) also covers the standalone brail trial. Run the standalone checks explicitly, then exercise the working gear in Unity. A clean Editor compile alone cannot test these files under Tools.
 
 - [Watch the deckhand reference](NetFishing/Minnow-1.1-Brail.mp4) and open [the timing drill](../Tools/Brail/Crew-Drill.html) locally in the checkout. In the drill, occupy one slot, wait for the palm to drop and try a pull. Clear the intake and retry. Timings, offsets, overlays and fish paths are review aids.
 - Run these commands from the repository root with .NET 8, Python 3 and NumPy. The console test uses two local CSV fixtures. See [setup and expected results](../Tools/Brail/README.md).

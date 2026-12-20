@@ -62,11 +62,11 @@ namespace MinnowHaulTrial
         }
         static void Main()
         {
-            var ids=File.ReadLines("Underwater-set.csv").Skip(1).Select(r=>r.Split(','))
+            var ids=File.ReadLines(Path.Combine(AppContext.BaseDirectory,"Underwater-set.csv")).Skip(1).Select(r=>r.Split(','))
                 .Where(c=>c[0]=="29.50" && c[6]=="Inside").Select(c=>int.Parse(c[1])).ToArray();
             var trial=new Transfer(ids);
             Check(ids.Length==9 && !trial.Scoop(0),"initial state");
-            var rows=File.ReadLines("crew-path.csv").Skip(1).Select(r=>r.Split(',')).ToList();
+            var rows=File.ReadLines(Path.Combine(AppContext.BaseDirectory,"crew-path.csv")).Skip(1).Select(r=>r.Split(',')).ToList();
             float Read(int tick,int col)=>float.Parse(rows[tick][col],System.Globalization.CultureInfo.InvariantCulture);
             Check(trial.Rearm(0,true,true),"arm");
             Check(!trial.Secure(0,Read(300,2)) && !trial.Scoop(0,true),"no loose scoop");

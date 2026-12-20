@@ -84,6 +84,7 @@ namespace Minnow
                         Solid(w/2-3,h/2-3,6,6,deep);
                         Solid(w/2-2,h/2-2,4,4,paper);
                     }
+                    if(netPractice && !rescue)hint=NetHint(self,hint);
                     ActionHint(hint,progress);
                     if(!rescue && !sealing && free && dock==null)WorkHud(self,w,h);
                 }
@@ -95,6 +96,7 @@ namespace Minnow
                 if(fish.Hold.Carrier==Me && fish.Hold.Slots<6)
                     PinWorld(display.Hull.World(Deck.Pad(fish.Hold.Slots)).U(),"Pad "+(fish.Hold.Slots+1),seaGlass);
                 OrderHud(w,h);
+                if(netPractice && !summary)NetHud(self,w,h);
                 if(captions && Time.unscaledTime<captionEnd)
                     Tile(w-334,h-64,316,40,caption,seaGlass,DeckIcon.Speaker,18);
                 else if(self.Protected>0 || Time.unscaledTime<rulesUntil)

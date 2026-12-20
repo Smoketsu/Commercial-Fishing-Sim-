@@ -87,7 +87,7 @@ namespace Minnow
             if(i<0 || !CrewRules.Available(Crew[i],Box.Owner,Line.User)) return false;
             var s=Crew[i];
             if(n==-1) return PackRequest(s,action,revision);
-            if(n<0 || n>=6 || Fishing.Hold.Carrier==id) return false;
+            if(n<0 || n>=6 || (NetRig!=null && NetGear.Masked(n)) || Fishing.Hold.Carrier==id) return false;
             ref Rod r=ref Rail(n);
             if(r.Revision!=revision) return false;
             if(r.Handling) return HandleCatch(ref r,n,s,action);

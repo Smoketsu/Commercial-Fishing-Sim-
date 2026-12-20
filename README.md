@@ -1,5 +1,7 @@
 # Commercial Fishing Simulator · Tin Minnow
 
+**1.1 Tin Minnow net practice** · [Deployment controls and Unity test plan](Docs/Commercial-Net-Fishing-1.1.md). Regenerate Sea Trial. Select **Practice / Host net rig** and **Join net rig** on matching builds (protocol 21). Face the gold lever at the port stern and press E. This build supports payout and empty recovery.
+
 **0.9.10 Dynamic Fishing Grounds** · [Player controls](Docs/Navigator-Guide.md) · [Unity handoff and trials](Docs/DynamicGrounds-0.9.10.md). Use matching protocol **17** builds. Company trips use moving schools. Practice offers a replay seed or the original fixed arrangement.
 
 **0.9.1 Foundation Stabilization** · [Unity agent checklist, fixes and results](Docs/Stabilization.md). Run the restored payroll test and then a live two-PC company before four and six players.

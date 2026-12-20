@@ -65,7 +65,7 @@ namespace Minnow
             return v.LengthSquared()>1 ? V.Normalize(v) : v;
         }
 
-        public static void Step(ref Sailor s, Command input, Frame previous, Frame now, ISea sea, int cargo, bool carrying=false)
+        public static void Step(ref Sailor s, Command input, Frame previous, Frame now, ISea sea, int cargo, bool carrying=false,bool netRig=false)
         {
             s.Yaw = input.Yaw; s.Pitch = input.Pitch;
             if (s.Protected>0) s.Protected--;
@@ -84,7 +84,7 @@ namespace Minnow
             if (s.Mode==Mode.Stagger)
             {
                 V before=s.Pos;
-                MoveXZ(ref s.Pos,s.Velocity*Dt,1.78f,cargo);
+                MoveXZ(ref s.Pos,s.Velocity*Dt,1.78f,cargo,netRig);
                 if (!Deck.Supported(s.Pos))
                 {
                     s.Pos=now.World(s.Pos);
@@ -117,12 +117,12 @@ namespace Minnow
             if (s.Mode==Mode.Deck)
             {
                 s.Braced = (byte)(input.Has(Buttons.Brace) ? 1 : 0);
-                s.Duck = (byte)(input.Has(Buttons.Duck)||Deck.Blocked(s.Pos,1.78f,cargo) ? 1 : 0);
+                s.Duck = (byte)(input.Has(Buttons.Duck)||Obstructed(s.Pos,1.78f,cargo,netRig) ? 1 : 0);
                 float speed = s.Braced==1 ? 0 : s.Duck==1 ? 1.95f : input.Has(Buttons.Sprint) ? 5.6f : 3.35f;
                 if (s.Holding) speed=MathF.Min(speed,2.15f);
                 else if (carrying) speed*=.72f;
                 V before = s.Pos;
-                MoveXZ(ref s.Pos,wish*speed*Dt,s.Height,cargo);
+                MoveXZ(ref s.Pos,wish*speed*Dt,s.Height,cargo,netRig);
                 if (s.Holding)
                 {
                     if (!Deck.Supported(s.Pos)) s.Pos=before;
@@ -161,7 +161,7 @@ namespace Minnow
             V p = from;
             for (int i=0;i<steps;i++)
             {
-                MoveXZ(ref p,step,s.Height,cargo);
+                MoveXZ(ref p,step,s.Height,cargo,netRig);
                 if (p.Y>=0 && p.Y+step.Y<=0 && Deck.Supported(p))
                 {
                     p.Y=0;
@@ -169,13 +169,13 @@ namespace Minnow
                     return;
                 }
                 V next = p + V.UnitY*step.Y;
-                if (Deck.Blocked(next,s.Height,cargo))
+                if (Obstructed(next,s.Height,cargo,netRig))
                 {
                     // A falling jumper on a rail or chest must not stick forever.
-                    if (step.Y<0 && !Deck.Blocked(p,s.Height,cargo))
+                    if (step.Y<0 && !Obstructed(p,s.Height,cargo,netRig))
                     {
                         V safe = new V(p.X,0,p.Z);
-                        if (FindFooting(ref safe,cargo)) { Land(ref s,safe,now); return; }
+                        if (FindFooting(ref safe,cargo,netRig)) { Land(ref s,safe,now); return; }
                         // The sealed forepeak is not a walkable platform. Clear its outside edge
                         // even when a vertical throw arrives with no horizontal velocity.
                         if(p.Z>Deck.Length/2)
@@ -205,23 +205,26 @@ namespace Minnow
             if (hard) s.KnockDown();
         }
 
-        static bool FindFooting(ref V p,int cargo)
+        static bool FindFooting(ref V p,int cargo,bool netRig)
         {
             for(int i=0;i<=12;i++)
                 for(int j=0;j<12;j++)
                 {
                     V q = p + new V(MathF.Cos(j*.523599f),0,MathF.Sin(j*.523599f))*(i*.1f);
-                    if (Deck.Supported(q) && !Deck.Blocked(q,1.78f,cargo)) {p=q;return true;}
+                    if (Deck.Supported(q) && !Obstructed(q,1.78f,cargo,netRig)) {p=q;return true;}
                 }
             return false;
         }
 
-        static void MoveXZ(ref V p,V delta,float height,int cargo)
+        static bool Obstructed(V p,float height,int cargo,bool netRig)=>
+            Deck.Blocked(p,height,cargo) || (netRig && NetGear.Blocked(p,height));
+
+        static void MoveXZ(ref V p,V delta,float height,int cargo,bool netRig)
         {
             V next = p + V.UnitX*delta.X;
-            if (!Deck.Blocked(next,height,cargo)) p=next;
+            if (!Obstructed(next,height,cargo,netRig)) p=next;
             next = p + V.UnitZ*delta.Z;
-            if (!Deck.Blocked(next,height,cargo)) p=next;
+            if (!Obstructed(next,height,cargo,netRig)) p=next;
         }
 
         public static V OutsideHull(V p,Frame frame)

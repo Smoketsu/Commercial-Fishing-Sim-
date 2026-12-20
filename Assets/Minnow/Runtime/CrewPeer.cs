@@ -68,6 +68,24 @@ namespace Minnow
         {
             if (SeaTrial.Active!=null) SeaTrial.Active.Unregister(this);
         }
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void NetOrderRpc(NetOrder order,int revision,int epoch,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.HandleNet(Key,order,revision,epoch);
+        }
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void NetChangeRpc(NetImage image,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadNet(image);
+        }
+        [Rpc(SendTo.NotServer,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
+        public void NetMotionRpc(NetImage image,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadNet(image);
+        }
         [Rpc(SendTo.Server,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
         public void MoveRpc(InputPacket packet,RpcParams info=default)
         {
