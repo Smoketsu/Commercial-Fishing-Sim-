@@ -6,10 +6,11 @@
 | --- | --- |
 | feature/0.9.2-fishing | `817df55` |
 | feature/0.9.3-movement | `5e398d0` |
-| feature/0.9.4-ocean | `7f9e71a` |
-| feature/1.1-commercial-nets | `08cc15a` |
-| feature/1.4-blue-heron | `1dd46fc` |
+| feature/0.9.4-ocean | `7dbe085` |
+| feature/1.1-commercial-nets | `269f237` |
+| feature/1.4-blue-heron | `4605514` |
 | feature/1.2-processing | `fdb2b37` |
+| feature/1.3-power | `c238da1` |
 | feature/1.6-longline | `dca0e32` |
 | design/1.5-bell-bank | `f92b3a8` |
 | integration/1.9-commercial-operations | `8489be0` |
@@ -32,6 +33,10 @@ Main is the integration target here at Nate's instruction, so the storm fix was 
 - Edit Mode 144/144 at `c3f577d`. Play Mode 9/10 on the first run (finding 1) and 10/10 on rerun. No Console errors.
 - `python Tools/Sound/check_recordings.py`: PASS 64 clips, 44 sources, 13 loop joins. `underway.py` was not run because scipy is not installed on the test PC.
 - Editor profile, solo host, 1954 × 746, at `788a815`: median / p95 / p99 of 4.98 / 6.19 / 7.01 ms calm, 4.55 / 5.36 / 6.38 ms swell, 4.93 / 8.00 / 10.35 ms storm. Zero water query misses. The standalone 1080p and multiplayer runs on the performance card are **Untested**.
+
+## Four branches at `8099f0b`
+
+Ocean `7dbe085`, Blue Heron `4605514`, nets `269f237` and the new power branch `c238da1` merged together. Tools/Checks 232 PASS, Edit Mode 194/194, Play Mode 21/21. The ocean branch did not compile (duplicate `tangent` in HullContact.BuildSurface); fixed on main in `8099f0b`. Power conflicted with nets in SeaTrial.cs and Scenarios.cs; both sides kept. Played: the net winch end to end, the three engineering consoles solo, and the B3.1 six-seat drill in the Windows build (`B31 PASS`). Wake refinement captures returned. Detail in the [ocean](Integration-Reply-0.9.4-ocean.md), [nets](Integration-Reply-1.1-commercial-nets.md), [power](Integration-Reply-1.3-power.md) and [Blue Heron](Integration-Reply-1.4-blue-heron.md) replies.
 
 ## Processing 1.2 at `08e688a`
 

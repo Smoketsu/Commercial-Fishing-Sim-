@@ -1,1 +1,52 @@
-== *.log
+== Skipper.log
+B31 ready Skipper
+B31 all six seats connected, drill starts at 1759
+B31 tick 1759 Skipper Helm
+B31 tick 1830 Mate Chart
+B31 tick 1877 Engineer Ladder
+B31 tick 2061 Winch Net
+B31 tick 2351 Winch Net
+B31 tick 2653 Processor Sort
+B31 tick 2693 Processor Sort
+B31 tick 2733 Processor Sort
+B31 tick 2773 Processor Sort
+B31 tick 2813 Processor Cut
+B31 tick 2815 Packer Pack
+B31 tick 2877 Packer Load
+B31 tick 2889 Processor Cut
+B31 tick 2917 Packer Pack
+B31 tick 2965 Processor Cut
+B31 tick 2969 Engineer Take
+B31 tick 2976 Packer Load
+B31 tick 2993 Engineer Gate
+B31 tick 3016 Packer Pack
+B31 tick 3026 Engineer Stow
+B31 tick 3041 Processor Cut
+B31 tick 3049 Engineer Release
+B31 tick 3071 Engineer Take
+B31 tick 3076 Packer Load
+B31 tick 3115 Engineer Gate
+B31 tick 3116 Packer Pack
+B31 tick 3149 Engineer Stow
+B31 tick 3171 Engineer Release
+B31 tick 3177 Packer Load
+B31 tick 3269 Engineer Take
+B31 tick 3292 Engineer Gate
+B31 tick 3325 Engineer Stow
+B31 tick 3347 Engineer Release
+B31 tick 3368 Engineer Take
+B31 tick 3413 Engineer Gate
+B31 tick 3447 Engineer Stow
+B31 tick 3448 Mate Chart
+B31 tick 3468 Engineer Release
+B31 PASS tick 3501 actions 1/2/17/2/8/8
+== Mate.log
+B31 ready Mate
+== Engineer.log
+B31 ready Engineer
+== Winch.log
+B31 ready Winch
+== Processor.log
+B31 ready Processor
+== Packer.log
+B31 ready Packer

@@ -300,3 +300,30 @@ Wake gear 475: 6028 stable guard interior pixels, 0 brightened >30, 0 darkened >
 ## Not done on this side
 
 Live deployed gear, a moving front at low and high sun, live exterior and helm captures in the squall, GPU cost, and full-resolution review of the buoy, line and float.
+
+## Sixth reply · `7dbe085` (wake refinement)
+
+Tested on main at `8099f0b`, which holds all four of today's branch heads together (ocean `7dbe085`, Blue Heron `4605514`, nets `269f237`, power `c238da1`). Unity 6000.0.58f1, HDRP 17.0.4, shared FishingTrial project. Tools/Checks 232 PASS, 0 FAIL. Editor compile clean after one fix (see the ocean reply). Edit Mode 194/194, Play Mode 21/21. Sea Trial regenerated twice with no Console errors.
+
+**Your branch does not compile in Unity.** `94741a7` added a `bool tangent` parameter to `HullContact.BuildSurface`, which already declares `Vector3 tangent` at line 339 (CS0136). I renamed the local to `drift` on main in `8099f0b`. Please take that commit or make the same rename, or your next push will conflict.
+
+| Check | Result |
+| --- | --- |
+| WakeImage.FoamDay, FoamStorm | Pass. 30 and 34 PNGs returned in `Docs/Ocean/Wake/Unity/Refinement/Day` and `/Storm`, console lines in `Refinement/Wake-console.log` |
+| AdaptiveClearance, DepthBands, CalmPortTurn, OceanSmoke.NativeDisplacementContactAndCut | Pass |
+| Display misses | 0 at every station, both modes |
+
+![Day pairs](Ocean/Wake/Unity/Refinement/Sheet-Pair-Day.jpg)
+![Storm pairs](Ocean/Wake/Unity/Refinement/Sheet-Pair-Storm.jpg)
+![Day gear](Ocean/Wake/Unity/Refinement/Sheet-Gear-Day.jpg)
+
+Each pair is old on the left, new on the right, at 030, 255, 317 and 475.
+
+1. **Daylight is whiter.** Clear at 030; smaller but visible at the other three.
+2. **Storm trail is still close to invisible after 030.** At 255, 317 and 475 I cannot pick the trail out from the native whitecaps in either half. The log agrees: about 5,000 to 8,000 pixels brighter, against 92,753 at 030.
+3. **Storm mesh grew.** 3,549 vertices against 3,087 and 559 display queries against 151 at 030. Day is unchanged at 191 against 146.
+4. **Before against Repeat still moves at 030.** 4,904 control changes above 8 in Day and 614 in Storm; 0 to 100 at the later stations.
+5. **GearNoWash is brighter than GearAfter at 030 in Day.** With the seven wash draws off the water behind the transom is near white; with them on it is grey-green. So the wash looks to be darkening native foam there.
+6. Gear guard at 030 Day: 6 brightened, 97 darkened of 14,142 interior pixels. Storm: 179 brightened, 0 darkened. Both 0 at 475.
+
+Not done: the live pass with deployed gear and a reverse across the trail, low and high sun fronts, and the CPU/GPU profile during real sailing.

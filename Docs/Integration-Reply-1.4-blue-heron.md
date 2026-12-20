@@ -58,3 +58,17 @@ Same merge. Every exercise below was played in Play Mode in the Editor on a real
 ## Not done on this side
 
 The built players only joined and stood still; nobody drove them. So crossing on the stairs, an occupied ladder landing, two players taking the last box, a power interruption mid-haul and a disconnect while carrying were not played. All networking was loopback on one PC. No 30/60/120 fps comparison, packet loss, GPU cost or camera clipping review. The offline Three.js player was not opened. Several storm captures point at the ceiling because I had the pitch sign backwards, so there is no picture of the crates on the floor.
+
+## Third reply · `4605514` (B3.1 six seats)
+
+Tested on main at `8099f0b`, which holds all four of today's branch heads together (ocean `7dbe085`, Blue Heron `4605514`, nets `269f237`, power `c238da1`). Unity 6000.0.58f1, HDRP 17.0.4, shared FishingTrial project. Tools/Checks 232 PASS, 0 FAIL. Editor compile clean after one fix (see the ocean reply). Edit Mode 194/194, Play Mode 21/21. Sea Trial regenerated twice with no Console errors. `Tools/Heron -- --test` passes Trip, Service, Storm, Crew, SixMuster, SixDelayed, Shove and Bundle. B3 regenerated and the Windows practice build rebuilt ("Build Finished, Result: Success").
+
+**`Launch-Six.ps1` against the Unity player: `B31 PASS tick 3501 actions 1/2/17/2/8/8`.** All six seats logged ready, the drill started at tick 1759, and the action counts match your reference table exactly. No exceptions in any of the six logs. The B31 lines from each log are in `Docs/BlueHeron/Unity/B31/B31-lines.txt`.
+
+![Six seats after the pass](BlueHeron/Unity/B31/Sheet-SixSeats.jpg)
+
+The six captures were taken after the pass with the windows in the background.
+
+1. **The helm and both upper-deck stations are still very dark in the player** (Skipper, Mate, Processor, Packer frames). The hold is readable.
+
+Not done: every manual regression (join mid-trip, braced shove through spilled crates, killing a client that is carrying, ladder landing, same-crate contention, seventh seat). No video, FPS record or LAN packet loss.

@@ -35,3 +35,31 @@ One note: Trial.cs opens `Underwater-set.csv` by relative path, so it throws Fil
 ## Not done on this side
 
 Crew-Drill.html and the film were not opened. The Python render, motion and check scripts were not rerun. None of the handoff's pre-integration checks (reach on the real deck, lifting under way, interruptions, disconnects, latency) apply until there is Unity code.
+
+## Third reply · `269f237` (net station in Unity)
+
+Tested on main at `8099f0b`, which holds all four of today's branch heads together (ocean `7dbe085`, Blue Heron `4605514`, nets `269f237`, power `c238da1`). Unity 6000.0.58f1, HDRP 17.0.4, shared FishingTrial project. Tools/Checks 232 PASS, 0 FAIL. Editor compile clean after one fix (see the ocean reply). Edit Mode 194/194, Play Mode 21/21. Sea Trial regenerated twice with no Console errors. NetDeploymentSmoke.HostRigFeedsRealWaterAndStops passes. Tools/Brail/Trial now passes from the repository root.
+
+Played solo as host in the Editor through **Practice / Host net rig** with queued keyboard and mouse input. Driver in `Docs/Nets/Unity/PlayDriver.cs.txt`.
+
+| Step | Result |
+| --- | --- |
+| Take helm, throttle to 0.39, leave helm, walk aft | Pass. Throttle holds after leaving |
+| E on lever | Pass. Owner set, brake on |
+| Hold LMB | Pass. Paying, 0 to 7.6 m, three float pairs out |
+| Release LMB | Pass. Brake, 8.0 m, load settled near 1.2 kN |
+| Shift + LMB | Pass. Recovering, 8.0 to 5.8 m |
+| Pay out again | Pass. 23.2 m, eight pairs |
+| X | Pass. Stopped, owner cleared, 2.3 kN held |
+| LMB while stopped | Pass. No drive |
+| E to rearm | Pass. Brake, and it also hands me the winch |
+| X, then Shift + X | Pass. Cut, length 0, load 0, "Net cut / Host F8 to reset" |
+| F8 | Pass. Rig restored |
+
+![Net rig](Nets/Unity/Sheet.jpg)
+
+1. **The hint bar is cut off at the winch.** "LMB Pay out  Shift + LMB Recover  RMB Brake  X Stop  E Lea" runs past its tile at a 1954 px wide view.
+2. Rearming with E also claims the winch, so a second E drops it again. Fine if intended; the prompt only says "Reset stop".
+3. Brake load with 23.6 m out at throttle 0.39 sat at 2.3 kN. SLIP did not show.
+
+Not done: any second player (claim race, non-owner stop, operator disconnect, rejoin, guest lever view), the marker-alongside cue, swell, full 110 m payout and frame cost, lag and loss, the masked rods, pads, grate and ladder walk, swimmer recovery.
