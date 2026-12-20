@@ -131,6 +131,11 @@ namespace Minnow
             ImpactSound(n);
             var water=n.Risk.Water;
             var prev=latest.Risk.Water;
+            if(latest.Panel.Blocked!=0 && n.Panel.Blocked==0)
+                Spot(flushClip,Deck.Hatch,.55f,Bus.Machinery,"Intake flowing");
+            else if(latest.Panel.Clear>0 && n.Panel.Clear==0 && n.Panel.Blocked!=0)Caption("Intake still obstructed");
+            var before=latest.Get(Me);
+            if(before.Repair>0 && n.Get(Me).Repair==0 && prev.Holes==water.Holes)Caption("Seal interrupted · Brace and hold");
             if(prev.Pump!=water.Pump)
                 Spot("Shift",Deck.Hatch,.58f,Bus.Machinery,water.Pump!=0?"Pump running":"Pump stopped");
             if(prev.Holes!=water.Holes)
