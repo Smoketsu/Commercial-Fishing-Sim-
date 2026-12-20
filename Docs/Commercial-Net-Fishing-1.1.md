@@ -4,6 +4,15 @@
 
 Base [5d258d7](https://github.com/Smoketsu/Commercial-Fishing-Sim-/commit/5d258d74d5c6d2f0b117f95258aae890132dd6c3) already includes the Dynamic Fishing Grounds population. Preserve any newer local integration fixes. Use an isolated practice copy. Keep the company, prices, quota, purchases, checkpoint format and production loadout unchanged.
 
+## Underwater integration update
+
+[Watch the 34-second underwater trial](NetFishing/Minnow-1.1-Underwater.mp4) and [run the fish and mesh checks](../Tools/Underwater/README.md). The new trial extends step 4 below. Use the original bench for deck, return and winch checks. Its static depth slice remains a diagnostic only.
+
+1. Reproduce the paired sets before changing the gear model. In set A, tag 10 clears the open end. Tag 12 passes below the last sinking panel after the surface ends join. In set B, the same tag turns along the mesh. The numbers on the film are one-based. Population indices are zero-based.
+2. Keep the simulation on the host. Bind actual deployed float and leadline pairs to the hull and water samples, preserve each panel's deployment tick, and use the local moving mesh for avoidance and contact. Replace the circular test geometry, scripted draw curve and fixed escape direction when hooking up live vessel motion. Leave the test seed, Main, stock reset and debug overlays outside Assets.
+3. Use the existing Population and recheck availability at lock. Reserve surviving sample IDs with a fresh operation ID for each set. Honor the mask actually granted, including prior rod claims and the 12-fish limit. Release on abort and commit once on capture. Keep wet catch separate from the processing hopper.
+4. Return matching underwater and deck captures, one host and one guest, including a late join during pursing. Log the two escape routes, the local edge depth at the crossing and final reserved IDs. Check the seam, a fast approach, stop and restart, an empty haul and a cut. Keep true fish positions and gold tracking markers out of normal player views.
+
 ## Start here
 
 - [Illustrated proposal](NetFishing/Minnow-1.1-Net-Design.pdf) covers deck dimensions on pages 2–3, turning and escape on pages 4–6, crew and load on pages 7–11, and synchronization and trials on pages 13–15. The stock, protocol and ownership notes below supersede the early design.
