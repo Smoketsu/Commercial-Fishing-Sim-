@@ -24,3 +24,55 @@ The combined tree is `main` at `185e6c4`: ocean `60f4688`, nets `ba8f073`, longl
 ## Not done on this side
 
 Nobody has entered Play in Needle Sound. Hook 07, the two-player recovery trial, landing, cut, rescue drill, captions and input routing are all untested. `Tools/Longline` was not run.
+
+## Second reply · `2a81305` (read the line, underwater drill, capture)
+
+Merged into main as `eddb2d5` together with ocean `1a05ef7`. No conflicts. Tested in the shared FishingTrial project on main, not an isolated copy. Unity 6000.0.58f1, HDRP 17.0.4, editor Play Mode, Game view 1954 x 746, one seat (host only).
+
+| Check | Result |
+| --- | --- |
+| Tools/Checks | 233 PASS, 0 FAIL |
+| Tools/Longline | PASS, 1,632 counted assertions |
+| Tools/Longline `--hauler`, `--bottom` | ran; bottom ends "5 spent 6 returned 3 iced" |
+| Unity compile | clean |
+| Edit Mode, Minnow.Tests and Minnow.Longline.Tests | 198/198 |
+| Generate Needle Sound practice twice, Generate underwater drill | no Console errors |
+| Fixed step | 0.02 s |
+
+### Both scenes render white
+
+**In Play, Needle Sound and the Underwater drill are almost pure white. Only the HUD boxes are visible.** Every recorded frame has a mean of about 250 of 255. So none of the frames I can return show the rope, glove, lever, gauge needles, fish or seabed, and the visual questions in your request are unanswered.
+
+![Cod and flatfish pulls](Longline/Unity/Sheet-Pulls.jpg)
+![Underwater drill](Longline/Unity/Sheet-Underwater.jpg)
+
+What I found: the saved Needle Sound scene has "Winter sun" at **100,000 lux**, not the 5.2 that `LonglineBuilder` sets, with the fixed exposure of 0. Forcing every light to 5.2 in Play brings back the sky and a faint outline of the deck, but it is still washed out:
+
+![Cod pull with lights forced to 5.2](Longline/Unity/Sheet-Lit-Cod.jpg)
+
+So the light value is one cause and not the only one. I did not look further. This is on the shared project with main's HDRP settings; I have not tried an isolated copy.
+
+### Played on state (host seat, keyboard and mouse events)
+
+Logs are in `Longline/Unity/run-*.txt`; the driver is `Longline/Unity/PlayDriver.cs.txt`. Recorder CSVs and one frame each are in `Longline/Unity/Evidence`.
+
+| Drill | Result |
+| --- | --- |
+| Record cod | Pass. Slow command at 1 s; load 3.9 kN falling to about 0.9 kN; guide deflection swings between -0.74 and +0.54; fish at rail, E support, E unhook, tray full |
+| Record flatfish | Pass. Load 3.8 kN falling to about 1.5 kN and staying higher than cod; deflection mostly one-sided; rail and support reached |
+| Record snag | Pass. Latched before the scripted slow command, 5.6 kN, feed 0. Key 4 eased to 1.28 m (load 3.9 kN), RMB brake, early E test refused with "Turn" at side 37%. Walked to the wheel, E helm, a short D turn took side to 33%, walked back, E test cleared, key 1 resumed |
+| Hold request on a live cod pull | Pass. Middle-click set hold seat 1; key 3 went to neutral and the hold stayed; RMB brake cleared it; key 1 resumed |
+| F5 power cut | Pass. Brake latched with call Power; restoring power did not restart; key 1 restarted |
+| K emergency stop | Pass. Brake, prompt Reset; E reset; key 1 restarted |
+| F1 HUD off and on | toggles; nothing else visible to judge |
+| H selector, matched halibut at Run | Steady 260 ticks (5.20 s), Priority 208 ticks (4.16 s). Your figures were 5.08 and 4.10 |
+| Blind pull, random draw | Drew the snag; it latched on the first slow command |
+| Underwater drill | Runs. Hook 02 took at about 11.8 s, hook 06 at about 18.4 s, haul started by 25 s, 5 returned and 2 iced at 56 s with hook 06 still coming up. I stopped watching there, before the end state |
+
+1. **The 16 s recording is too short for the slow pulls.** The cod reached the rail about 13 s after the slow command, so the rail work falls outside or at the very end of the clip. `pull-0` ends at Haul; `pull-1` ends on the first Rail frame.
+2. **With no pilot the side reading climbs through the whole pull.** 4% at rest, 38% at the first load, 74% by the rail. A solo operator cannot hold it.
+3. **The snag only needed 37% down to 34%.** One tap of D for a quarter second was enough, so the helm step is barely a task in this drill.
+4. **In the snag recording the scripted slow command never shows.** The snag latched first, so the frames.csv has Brake throughout.
+5. Listener audio was written for all five recordings (`listener.wav` present). I did not listen to it.
+
+Not done: MP4s (no FFmpeg on this PC, and the frames are white anyway), a second player (join on 7786, hold seen from both stations, relief, departure and rejoin under load, voice, latency), the controller rumble, the muted-machine pass, the first 7 s and the end of the underwater drill, fin clipping and hook-at-mouth checks, and Hook 07 broadside, both-end retrieval and reconnection with two, four and six players.

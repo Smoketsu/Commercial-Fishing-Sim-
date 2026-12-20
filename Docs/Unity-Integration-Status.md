@@ -6,12 +6,12 @@
 | --- | --- |
 | feature/0.9.2-fishing | `817df55` |
 | feature/0.9.3-movement | `5e398d0` |
-| feature/0.9.4-ocean | `7dbe085` |
+| feature/0.9.4-ocean | `1a05ef7` |
 | feature/1.1-commercial-nets | `269f237` |
 | feature/1.4-blue-heron | `4605514` |
 | feature/1.2-processing | `fdb2b37` |
 | feature/1.3-power | `c238da1` |
-| feature/1.6-longline | `dca0e32` |
+| feature/1.6-longline | `2a81305` |
 | design/1.5-bell-bank | `f92b3a8` |
 | integration/1.9-commercial-operations | `8489be0` |
 | feature/0.9.5-tin-minnow | `3cb1668` |
@@ -33,6 +33,14 @@ Main is the integration target here at Nate's instruction, so the storm fix was 
 - Edit Mode 144/144 at `c3f577d`. Play Mode 9/10 on the first run (finding 1) and 10/10 on rerun. No Console errors.
 - `python Tools/Sound/check_recordings.py`: PASS 64 clips, 44 sources, 13 loop joins. `underway.py` was not run because scipy is not installed on the test PC.
 - Editor profile, solo host, 1954 × 746, at `788a815`: median / p95 / p99 of 4.98 / 6.19 / 7.01 ms calm, 4.55 / 5.36 / 6.38 ms swell, 4.93 / 8.00 / 10.35 ms storm. Zero water query misses. The standalone 1080p and multiplayer runs on the performance card are **Untested**.
+
+## Storm sailing and longline hauler at `eddb2d5`
+
+Ocean `1a05ef7` and longline `2a81305` merged with no conflicts. Tools/Checks 233 PASS, 0 FAIL. Tools/Longline 1,632 assertions PASS, hauler and bottom traces run. Unity compile clean, Edit Mode 198/198, Play Mode 22/23 on the full run: `WakeImage.FoamStorm` failed once with 291 display misses and passed alone and again straight after `StormSailing.Helm`. Details and captures are in the [ocean](Integration-Reply-0.9.4-ocean.md) and [longline](Integration-Reply-1.6-longline.md) replies.
+
+- **Ocean:** StormSailing.Helm and .Exterior pass. Following score 0.523 astern against 0.002 ahead, two bow strikes in the head sea, none astern, 0 misses and 0 spikes. No video (no FFmpeg on this PC); frames, CSVs and sheets are in [Ocean/Storm-Integration/Unity/Sailing](Ocean/Storm-Integration/Unity/Sailing).
+- **Longline:** every solo drill played and passed on state (cod, flatfish, snag recovery, hold request, power cut, emergency stop, steady 5.20 s against priority 4.16 s, underwater drill). **Both longline scenes render almost pure white in Play**, so none of the returned frames show the deck, rope or fish.
+- Not done: the Moving front sail with a guest, and every two-player longline step.
 
 ## Four branches at `8099f0b`
 

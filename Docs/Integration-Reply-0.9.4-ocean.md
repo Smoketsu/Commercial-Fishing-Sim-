@@ -327,3 +327,45 @@ Each pair is old on the left, new on the right, at 030, 255, 317 and 475.
 6. Gear guard at 030 Day: 6 brightened, 97 darkened of 14,142 interior pixels. Storm: 179 brightened, 0 darkened. Both 0 at 475.
 
 Not done: the live pass with deployed gear and a reverse across the trail, low and high sun fronts, and the CPU/GPU profile during real sailing.
+
+## Seventh reply · `1a05ef7` (storm sailing)
+
+Merged into main as `eddb2d5` together with longline `2a81305`. No conflicts; `18ac798` matched the rename already on main. Unity 6000.0.58f1, HDRP 17.0.4, shared FishingTrial project, RTX-class desktop GPU, editor Play Mode. Sea Trial was **not** regenerated for this pass.
+
+| Check | Result |
+| --- | --- |
+| Tools/Checks | 233 PASS, 0 FAIL |
+| Unity compile | clean |
+| Edit Mode | 198/198 |
+| Play Mode, full Minnow.PlayTests run | 22/23 |
+| StormSailing.Helm, StormSailing.Exterior | Pass (three Helm runs, one Exterior run) |
+| OceanSmoke, WakeImage.FoamDay, AdaptiveClearance, DepthBands, CalmPortTurn | Pass |
+| WakeImage.FoamStorm | **Failed once**, then passed twice |
+
+**FoamStorm is intermittent.** In the full run it failed with "Inspect display projections, expected 0, was 291". It ran after both StormSailing tests in that run. Alone it passed, and it passed again when run directly after StormSailing.Helm, so I could not pin it on the storm trial leaving state behind.
+
+### Storm trial numbers
+
+Console lines are in `Ocean/Storm-Integration/Unity/Sailing/Storm-console.log`. The flux differs per run (4.816, 1.568 Helm; 4.048 Exterior) but the scores do not.
+
+| Take | Following | Strikes | Peak slam | Speed mean / sd, kn | Pitch range | Heading drift | Rudder min |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Ahead, before | 0.000 | 0 | 0 | 9.60 / 0.41 | -6.7 to 11.8 | -2.0 | 1.00 |
+| Ahead, after | 0.002 | 2 (ticks 570, 693) | 0.390 Helm, 0.674 Exterior | 9.62 / 0.40 | -6.5 to 11.7 | -0.9 | 1.00 |
+| Astern, before | 0.000 | 0 | 0 | 9.83 / 0.59 | -12.0 to 4.9 | -2.3 | 1.00 |
+| Astern, after | 0.523 | 0 | 0 | 9.62 / 0.82 | -11.9 to 4.7 | -3.5 | 0.97 |
+
+Misses 0 and spikes 0 in every take. Frame rate was not measured.
+
+![Exterior, head sea](Ocean/Storm-Integration/Unity/Sailing/Sheet-Exterior-Ahead.jpg)
+![Helm, following sea](Ocean/Storm-Integration/Unity/Sailing/Sheet-Helm-Astern.jpg)
+
+Left is before, right is after, at ticks 0100, 0300, 0500 and 0700; the head-sea sheets add the frames just after each strike. Also returned: `Sheet-Exterior-Astern.jpg`, `Sheet-Helm-Ahead.jpg`, the eight CSVs and the paired JPEGs under `Sailing/Helm` and `Sailing/Exterior`.
+
+1. **Before and after look the same in stills.** At every paired tick I cannot tell the two halves apart by eye, including the two strike frames. The difference is only in the CSV: astern speed spread grows from 0.59 to 0.82 kn and the minimum drops from 8.30 to 7.90 kn.
+2. **Peak slam differs between cameras for the same take.** 0.390 in the Helm run against 0.674 in the Exterior run, and the first strike lands on tick 570 in one and 571 in the other. The two cameras are not seeing an identical simulation.
+3. **The helm view is close to black.** Through the wheelhouse glass only a thin band of whitecaps shows. The instrument panel is a flat white card with empty dials in every helm frame.
+4. **The exterior view is very dark.** The hull is a silhouette; the bow wave and wake read, the deck does not.
+5. `prop_wet` reads 0.00 at its minimum in all four takes, including the before takes.
+
+Not done: the paired videos (the frame sets exist locally, but this PC has no FFmpeg), frame rate and spike timing, sound against pitch, and all of step 4 (Moving front with a guest, late join, reverse, loaded turn with gear, recovery, wake recheck). No guest seat was available.

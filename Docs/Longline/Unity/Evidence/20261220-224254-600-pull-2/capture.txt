@@ -1,0 +1,4 @@
+Unity 6000.0.58f1   WindowsEditor   1954x746
+Scene Assets/MinnowGeneratedLongline/NeedleSound.unity
+Run pull-2   fixedDeltaTime 0.01999999
+Scripted slow command at one second. Other controls live.

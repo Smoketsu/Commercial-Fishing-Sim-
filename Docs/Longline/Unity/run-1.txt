@@ -1,0 +1,32 @@
+done=FINISHED all 26 steps
+start mode=1 focused=True
+OK seat and haul stage after 1f -> tick=3623 stage=Haul hook=7 drive=Brake feed=0.00 load=0 needle=0 defl=0.00 eased=0.00 side=0.04 snag=False call=Clear hold=0 driver=0 pilot=0 pri=False off=False next=Run pos=-0.87,4.80 focus=True
+start :: tick=3623 stage=Haul hook=7 drive=Brake feed=0.00 load=0 needle=0 defl=0.00 eased=0.00 side=0.04 snag=False call=Clear hold=0 driver=0 pilot=0 pri=False off=False next=Run pos=-0.87,4.80 focus=True
+  .. tick=3663 stage=Haul hook=7 drive=Brake feed=0.00 load=0 needle=0 defl=0.00 eased=0.00 side=0.04 snag=False call=Clear hold=0 driver=0 pilot=0 pri=False off=False next=Run pos=-0.87,4.80 focus=True
+OK scripted slow command after 132f -> tick=3675 stage=Haul hook=7 drive=Slow feed=0.54 load=3942 needle=1104 defl=0.00 eased=0.00 side=0.38 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+pull +1s :: tick=3691 stage=Haul hook=7 drive=Slow feed=0.53 load=3777 needle=3786 defl=-0.09 eased=0.00 side=0.42 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+pull +2s :: tick=3711 stage=Haul hook=7 drive=Slow feed=0.51 load=2956 needle=3059 defl=0.41 eased=0.00 side=0.47 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+pull +3s :: tick=3731 stage=Haul hook=7 drive=Slow feed=0.50 load=2284 needle=2369 defl=0.50 eased=0.00 side=0.53 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+pull +4s :: tick=3747 stage=Haul hook=7 drive=Slow feed=0.48 load=1739 needle=1828 defl=0.22 eased=0.00 side=0.57 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=3787 stage=Haul hook=7 drive=Slow feed=0.48 load=1282 needle=1296 defl=-1.00 eased=0.00 side=0.60 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=3823 stage=Haul hook=7 drive=Slow feed=0.47 load=1045 needle=1129 defl=-0.47 eased=0.00 side=0.61 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=3863 stage=Haul hook=7 drive=Slow feed=0.47 load=1107 needle=1050 defl=0.70 eased=0.00 side=0.61 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=3895 stage=Haul hook=7 drive=Slow feed=0.47 load=1322 needle=1307 defl=-0.04 eased=0.00 side=0.62 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=3923 stage=Haul hook=7 drive=Slow feed=0.47 load=1411 needle=1406 defl=-0.97 eased=0.00 side=0.63 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=3955 stage=Haul hook=7 drive=Slow feed=0.47 load=1421 needle=1422 defl=-1.00 eased=0.00 side=0.64 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=3983 stage=Haul hook=7 drive=Slow feed=0.46 load=1349 needle=1364 defl=-0.01 eased=0.00 side=0.65 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=4015 stage=Haul hook=7 drive=Slow feed=0.46 load=1288 needle=1283 defl=0.82 eased=0.00 side=0.66 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=4047 stage=Haul hook=7 drive=Slow feed=0.46 load=1402 needle=1353 defl=0.06 eased=0.00 side=0.66 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=4083 stage=Haul hook=7 drive=Slow feed=0.46 load=1345 needle=1345 defl=-1.00 eased=0.00 side=0.68 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=4111 stage=Haul hook=7 drive=Slow feed=0.45 load=1527 needle=1515 defl=-0.83 eased=0.00 side=0.69 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=4163 stage=Haul hook=7 drive=Slow feed=0.45 load=1362 needle=1374 defl=0.78 eased=0.00 side=0.70 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=4191 stage=Haul hook=7 drive=Slow feed=0.45 load=1382 needle=1396 defl=-0.14 eased=0.00 side=0.70 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+  .. tick=4223 stage=Haul hook=7 drive=Slow feed=0.45 load=1432 needle=1428 defl=-0.99 eased=0.00 side=0.70 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+TIMEOUT fish at rail -> tick=4279 stage=Haul hook=7 drive=Slow feed=0.44 load=1487 needle=1482 defl=0.17 eased=0.00 side=0.73 snag=False call=Clear hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+E support -> tick=4295 stage=Haul hook=7 drive=Brake feed=0.00 load=1455 needle=1466 defl=0.77 eased=0.00 side=0.73 snag=False call=Brake hold=0 driver=0 pilot=0 pri=False off=False next=Run pos=-0.87,4.80 focus=True
+E unhook -> tick=4311 stage=Haul hook=7 drive=Run feed=1.11 load=1555 needle=1525 defl=0.95 eased=0.00 side=0.74 snag=False call=Brake hold=0 driver=1 pilot=0 pri=False off=False next=Brake pos=-0.87,4.80 focus=True
+E next -> tick=4335 stage=Rail hook=7 drive=Brake feed=0.00 load=0 needle=0 defl=0.00 eased=0.00 side=0.74 snag=False call=Secure hold=0 driver=0 pilot=0 pri=False off=False next=Support pos=-0.87,4.80 focus=True
+E next -> tick=4359 stage=Supported hook=7 drive=Brake feed=0.00 load=0 needle=0 defl=0.00 eased=0.00 side=0.74 snag=False call=Secure hold=0 driver=0 pilot=0 pri=False off=False next=Unhook pos=-0.87,4.80 focus=True
+after landing :: tick=4371 stage=Supported hook=7 drive=Brake feed=0.00 load=0 needle=0 defl=0.00 eased=0.00 side=0.74 snag=False call=Secure hold=0 driver=0 pilot=0 pri=False off=False next=Unhook pos=-0.87,4.80 focus=True
+FINISHED all 26 steps
+
