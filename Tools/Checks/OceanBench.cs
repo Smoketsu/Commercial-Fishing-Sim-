@@ -14,9 +14,11 @@ static partial class OceanBench
     public sealed class Waves : ISea
     {
         public float Time,Amplitude=1,Course;
+        public Func<V,float,float> Record;
         public float Height(V p)=>At(p,Time);
         public float At(V p,float t)
         {
+            if(Record!=null)return Record(p,t);
             float Wave(float k,float a)=>Sin(k*(p.X*Sin(a)+p.Z*Cos(a))+Sqrt(9.81f*k)*t);
             return Amplitude*(.58f*Wave(.156f,Course)+.32f*Wave(.231f,Course+.19f)
                 +.21f*Wave(.49f,Course-.68f)+.086f*Wave(.91f,Course+.52f));
@@ -26,6 +28,7 @@ static partial class OceanBench
     sealed class Model
     {
         public readonly Waves Sea=new Waves();
+        public SeaEncounter Encounter;
         readonly V centre;
         readonly float mass;
         readonly bool hold,slow;
@@ -74,6 +77,7 @@ static partial class OceanBench
             {
                 V p=f.World(Hydro.Sample(j));
                 float h=Sea.Height(p);
+                Encounter?.Read(j,h);
                 // Same world point at both times, an optimistic estimate without readback jitter.
                 float rate=relative==0 ? 0 : Math.Clamp((h-Sea.At(p,Sea.Time-dt))/dt,-1,1);
                 Add(Hydro.Lift(h-p.Y,f.At(p).Y-relative*rate,6400,.68f,4.6f),p-position);
@@ -82,21 +86,28 @@ static partial class OceanBench
             if(hold) for(int i=0;i<6;i++) Add(-5.4f*9.81f,f.World(Deck.Pad(i))-position);
             var stern=f.World(new V(0,-1.28f,-5.5f));
             prop=Math.Clamp((Sea.Height(stern)-stern.Y)/.32f,0,1);
+            surge=V.Dot(velocity,fw);
+            wetProp+=Math.Clamp(prop-wetProp,-5*dt,5*dt);
+            if(Encounter!=null)
+            {
+                Encounter.Step(f,fw,surge,wet,wetProp,0,true);
+                if(Encounter.Slam>0)Add(mass*Encounter.Slam,f.World(new V(Encounter.Arm,-1.48f,Hydro.Sample(10).Z))-position);
+            }
             float heel=Acos(Math.Clamp(f.Direction(V.UnitY).Y,-1,1))*deg;
             float restore=mass*Math.Clamp((heel-23)*3,0,50);
             dp=(dp+dt*(tx-restore*Sin(pitch))/(mass*10.7f))*.988f;
             dr=(dr+dt*(tz-restore*Sin(roll))/(mass*2.5f))*.988f;
             pitch+=dt*dp;roll+=dt*dr;
-            surge=V.Dot(velocity,fw);
             float sway=V.Dot(velocity,right);
-            wetProp+=Math.Clamp(prop-wetProp,-5*dt,5*dt);
             float thrust=13900*scale*throttle*wet*(slow?.55f:1)*Hydro.DriveFactor(throttle,surge,boost)
                 *(boost>0?.35f+.65f*wetProp:1);
             float steer=950*rudder*(surge+throttle*1.35f)*wet;
+            if(Encounter!=null)steer=steer*Encounter.Rudder-mass*Encounter.Stern;
             dy=(dy+dt*(4.75f*steer/mass-(tied?34:6)*dy)/11.9f)*.988f;
             yaw+=dy*dt;
             V acceleration=fw*(thrust/mass+Hydro.Drag(surge))
                 -right*(steer/mass+sway*(1.3f+.4f*Abs(sway)))+V.UnitY*(force/mass-9.81f);
+            if(Encounter!=null)acceleration+=fw*Encounter.Surge;
             if(tied) acceleration-=Fishery.Flat(position-centre)*3+Fishery.Flat(velocity)*4;
             velocity+=dt*acceleration;
             position+=dt*velocity;
@@ -157,6 +168,7 @@ static partial class OceanBench
     {
         var folder=Environment.GetEnvironmentVariable("MINNOW_OCEAN");
         TextWriter Output(string file)=>folder==null?TextWriter.Null:new StreamWriter(Path.Combine(folder,file+".csv"));
+        using(var encounters=Output("encounters"))Encounters(encounters);
         Maneuvers();
         ContactCourse();
         Breakers(folder);

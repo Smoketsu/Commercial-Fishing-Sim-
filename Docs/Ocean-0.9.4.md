@@ -2,7 +2,11 @@
 
 Branch `feature/0.9.4-ocean` starts at integrated main `7ad96af66b6cd133ce7b7f4d87fa047f600df93b`. Target Unity 6000.0 LTS HDRP 17.0.x on Windows. Use the same protocol 15 build on all PCs. CFY4 and packet sizes are unchanged. This is an isolated integration candidate.
 
-## Wake refinement | Current Unity request
+## Storm sailing | Current Unity request
+
+Follow [Storm sailing in Unity](Ocean/Storm-Sailing.md) for integration, the paired helm and exterior trials, the existing asset dependencies and the [80-run comparison](Ocean/encounters.csv). The [sixth Unity reply](Integration-Reply-0.9.4-ocean.md) covers the previous wake work. Keep those captures intact.
+
+## Wake refinement | Previous Unity request
 
 Apply the two ocean commits after `7557daa` in order, starting with `94741a7`, to the integrated tree containing `486ac61`. Preserve the integrated HullContact sound and listener code. The [fifth reply](Integration-Reply-0.9.4-ocean.md) and the original Lighting images are the baseline. Keep their files intact. Use the existing Sea Trial, High Fidelity, GPUReadback and fixed EV 12.6.
 
