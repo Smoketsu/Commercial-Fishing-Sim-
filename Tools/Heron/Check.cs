@@ -9,7 +9,7 @@ static class Check
     public static void All()
     {
         var test=new HeronTests();
-        foreach(Action scenario in new Action[]{test.Trip,test.Service,test.Storm,test.Crew,Bundle}){
+        foreach(Action scenario in new Action[]{test.Trip,test.Service,test.Storm,test.Crew,test.SixMuster,test.SixDelayed,test.Shove,Bundle}){
             scenario();Console.WriteLine("PASS "+scenario.Method.Name);
         }
     }

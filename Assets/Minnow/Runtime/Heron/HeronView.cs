@@ -16,7 +16,8 @@ namespace Minnow.Heron
         readonly Transform[] boxes=new Transform[96],doors=new Transform[12],red=new Transform[12],
             green=new Transform[12],crew=new Transform[6],arms=new Transform[2],hands=new Transform[2],rollers=new Transform[6];
         readonly List<Mesh> meshes=new List<Mesh>();
-        readonly Light[] lamps=new Light[4];
+        readonly Light[] lamps=new Light[4],bridge=new Light[2];
+        readonly HeronSuit[] suits=new HeronSuit[6];
         readonly Camera eyes;
         readonly Material paint;
         readonly Texture2D palette;
@@ -43,6 +44,9 @@ namespace Minnow.Heron
                     vertices[i]=ReadPoint(r);
                     normals[i]=new Vector3(r.ReadSByte(),r.ReadSByte(),r.ReadSByte())/127f;
                     var color=new Color32(r.ReadByte(),r.ReadByte(),r.ReadByte(),255);
+                    // Matte inner trim on the wheelhouse posts reduces grazing sun glare.
+                    if(name=="13_Bridge_base"&&vertices[i].y>1.97f&&vertices[i].z>15.9f&&color.r>180)
+                        color=new Color32(120,133,133,255);
                     int rgb=color.r<<16|color.g<<8|color.b;
                     if(!swatches.TryGetValue(rgb,out int index)){
                         index=swatches.Count;swatches.Add(rgb,index);colors[index]=color;
@@ -59,7 +63,7 @@ namespace Minnow.Heron
                 obj.AddComponent<MeshRenderer>().sharedMaterial=paint;
                 parts.Add(name,obj.transform);
             }
-            palette.SetPixels32(colors);palette.Apply(false,true);
+            HeronSuit.Reserve(colors);palette.SetPixels32(colors);palette.Apply(false,true);
             paint.SetTexture("_BaseColorMap",palette);
         }
         public HeronView(HeronStation scene)
@@ -75,11 +79,23 @@ namespace Minnow.Heron
             for(int i=0;i<12;i++){doors[i]=Copy("swing");red[i]=Copy("warning");green[i]=Copy("toggle");}
             for(int i=0;i<6;i++){
                 crew[i]=Copy("crewPlan");
+                var suit=new Mesh{name="Oilskins "+i};
+                meshes.Add(suit);crew[i].GetComponent<MeshFilter>().sharedMesh=suit;
+                suits[i]=new HeronSuit(suit);
                 rollers[i]=parts["Steel_Roll"+i/3+i%3];
             }
             for(int i=0;i<2;i++){hands[i]=Copy("palm");arms[i]=Copy("arm");}
             foreach(string id in new[]{"swing","camLever","toggle","warning","link","arm","palm","crewPlan","boxP0","boxP1","boxP2","boxP3"})
                 parts[id].gameObject.SetActive(false);
+            for(int i=0;i<2;i++){
+                var obj=new GameObject("Bridge task light");
+                obj.transform.SetParent(deck,false);
+                obj.transform.localPosition=new Vector3(i==0?-.88f:.88f,3.09f,14.64f);
+                var fill=bridge[i]=obj.AddComponent<Light>();
+                fill.type=LightType.Point;fill.range=2.16f;
+                if(!obj.GetComponent<HDAdditionalLightData>())obj.AddComponent<HDAdditionalLightData>();
+                fill.color=new Color(1,.88f,.69f);
+            }
             for(int i=0;i<lamps.Length;i++){
                 var obj=new GameObject("Hold lamp");
                 obj.transform.SetParent(deck,false);obj.transform.localPosition=new Vector3(0,-.31f,3.9f+3*i);
@@ -156,6 +172,7 @@ namespace Minnow.Heron
                 lamp.intensity=w.Power?18800:4800;
                 lamp.color=w.Power?new Color(.76f,.90f,1):new Color(1,.26f,.08f);
             }
+            foreach(var fill in bridge)fill.intensity=w.Power?9100:1300;
             Gear(w);Cargo(w);
             for(int i=0;i<6;i++){
                 var h=w.Crew[i];var p=h.Pos;
@@ -164,6 +181,7 @@ namespace Minnow.Heron
                 if(!h.Active)continue;
                 float angle=i==me?yaw:h.Yaw;
                 if(show){
+                    suits[i].Draw(w,i);
                     Set(crew[i],p.X,p.Y,p.Z,angle);
                     crew[i].localScale=new Vector3(1,h.Stun>0?.4f:h.Duck?.65f:1,1);
                 }

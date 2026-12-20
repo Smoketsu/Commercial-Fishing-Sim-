@@ -13,7 +13,7 @@ scene and LAN multiplayer are separate and available on the test branch.
 QUICK START
 For the spill, choose Missed latch. Look toward P3 on the left rack.
 Leave it unlatched and watch the aisle at about 11 seconds. Hold Q to
-brace. Pick up the fallen crates with E. To prevent the spill on a new run,
+brace. Walk while braced to nudge grounded crates aside. Pick up the fallen crates with E. To prevent the spill on a new run,
 move close to P3 and press R before the roll. Esc brings back the menu.
 
 For a working trip, choose Fishing trip. You begin inside the wheelhouse.

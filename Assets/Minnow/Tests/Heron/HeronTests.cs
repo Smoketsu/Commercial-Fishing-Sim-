@@ -134,5 +134,88 @@ namespace Minnow.Heron
             var data=HeronWire.Write(w,5);
             Require(data.Length<1200&&HeronWire.Read(data,out int seat).Boxes==96&&seat==5,"Snapshot capacity");
         }
+
+#if UNITY_EDITOR
+        [Test]
+#endif
+        public void SixMuster()
+        {
+            Start(Run.Fishing,6);
+            for(int i=0;i<6;i++){
+                var p=w.Crew[i].Pos;
+                Require(HeronDeck.Clear(p.X,p.Z,false)&&Math.Abs(p.X)>.54f,"Invalid muster "+i);
+                for(int j=0;j<i;j++)
+                    Require(V.Distance(p,w.Crew[j].Pos)>.54f,"Overlapping crew");
+            }
+            Walk(0,13.4f);Walk(0,2.35f);
+            var old=w.Crew[2].Pos;
+            w.Leave(2);w.Crew[4].Pos=old;w.Join(2);
+            Require(V.Distance(old,w.Crew[2].Pos)>.54f,"No fallback berth");
+            w.Crew[3].Pos=new V(1.57f,0,3.47f);
+            w.Crew[5].Pos=new V(1.36f,HeronDeck.Floor,4.15f);
+            Require(!w.Use(3,1,Job.Ladder),"Occupied landing");
+            w.Leave(5);Require(w.Use(3,2,Job.Ladder),"Reopened landing");
+            w.Crew[3].Climb=0;w.Crew[3].Pos=new V(.04f,HeronDeck.Floor,8.37f);
+            w.Crew[4].Pos=new V(.06f,HeronDeck.Floor,9.04f);
+            w.Waiting=w.Made=1;
+            var job=w.Context(4);
+            Require(job==Job.Take&&w.Use(3,3,Job.Take)&&!w.Use(4,1,job),"Contested crate");
+            w.Leave(3);w.Leave(3);
+            Require(w.Boxes==1&&w.LostToDeck==1&&w.Loose[0].On,"Disconnect settlement");
+        }
+#if UNITY_EDITOR
+        [Test]
+#endif
+        public void Shove()
+        {
+            Start(Run.Spill);Advance(720);
+            Require(w.Damage&&w.LostToDeck==6,"Spill setup");
+            // Stick to the center until blocked, pick up a crate, then kick a path
+            // to the P3 gate without using either overflow rack.
+            Walk(0,10.55f);
+            bool blocked=false;
+            for(int k=0;k<180;k++){
+                float z=Player.Pos.Z;
+                w.Move(0,new Command{Seq=++seq,Z=-1});Advance(1);
+                if(Math.Abs(z-Player.Pos.Z)<.001f){blocked=true;break;}
+            }
+            Require(blocked,"Spill must obstruct normal movement");
+            Act(Job.Pickup);
+            for(int k=0;k<300;k++){
+                float dx=-.37f-Player.Pos.X,dz=8.65f-Player.Pos.Z;
+                if(w.Context(0)==Job.Stow&&w.Bay(Player.Pos)==2)break;
+                w.Move(0,new Command{Seq=++seq,X=Math.Clamp(dx*4,-1,1),Z=Math.Clamp(dz*4,-1,1),Keys=Buttons.Brace});
+                Advance(1);
+            }
+            w.Move(0,new Command{Seq=++seq});
+            Require(w.Bay(Player.Pos)==2,"Could not push to P3 from "+Player.Pos);
+            Act(Job.Stow);Act(Job.Release,true);Advance(60);
+            Require(w.Count[2]==3&&w.Boxes==48&&w.CatchKg==1200,"Cargo after kick");
+        }
+#if UNITY_EDITOR
+        [Test]
+#endif
+        public void SixDelayed()
+        {
+            Start(Run.Fishing,6);w.DrillStart=100;w.Storm=1;
+            var bots=new HeronDrill[6];
+            var actions=new int[6];var packets=new byte[6,8][];
+            for(int i=0;i<6;i++)bots[i]=new HeronDrill();
+            for(int step=0;step<3600;step++){
+                for(int i=0;i<6;i++){
+                    if(step%2==0)packets[i,step%8]=HeronWire.Write(w,i);
+                    if(step<6)continue;
+                    var copy=i==0?w:HeronWire.Read(packets[i,((step-6)/2*2)%8],out _);
+                    var command=bots[i].Sample(copy,i,step+1);
+                    if((step+i)%13!=0)w.Move(i,command);
+                    if(bots[i].Action!=Job.None&&w.Use(i,step+1,bots[i].Action,bots[i].Alternate))actions[i]++;
+                }
+                if(step==775||step==843)w.Power=!w.Power;
+                Advance(1);
+                if(w.Mark==192&&w.Shut[2]&&w.Shut[8])break;
+            }
+            Require(w.Mark==192&&w.Count[2]==2&&w.Count[8]==2&&w.Shut[2]&&w.Shut[8]&&w.CatchKg==100
+                &&Array.TrueForAll(actions,n=>n>0),"Delayed drill incomplete "+string.Join("/",actions));
+        }
     }
 }

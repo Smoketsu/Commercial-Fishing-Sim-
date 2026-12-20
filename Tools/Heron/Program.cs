@@ -78,6 +78,7 @@ static class Program
     }
     static async Task Main(string[] args)
     {
+        if(Array.IndexOf(args,"--crew")>=0||Array.IndexOf(args,"--seat")>=0){CrewRun.Launch(args);return;}
         if(Array.IndexOf(args,"--test")>=0){Check.All();return;}
         using var listener=new TcpListener(IPAddress.Loopback,0);listener.Start();
         int port=((IPEndPoint)listener.LocalEndpoint).Port;

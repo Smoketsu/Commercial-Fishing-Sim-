@@ -119,7 +119,7 @@ async function frame(mode=-1){
  $('note').textContent='Heel '+w.Roll.toFixed(1)+'°   /   '+w.Loose.filter(b=>b.On).length+' loose'
  $('cues').textContent=result.help
  $('fade').style.opacity=h.Climb>0?Math.min(1,h.Climb*2.6):0
- $('guide').textContent=h.Lower?'HOLD   /   R toggles a gate\nE picks up or places a crate\nAft ladder by diesel • Forward escape\nQ braces against loose cargo':w.Pilot===0?'Drive below 3 kn for net work.\nPress E to leave the wheel.':'E   Stern winch → set and haul\nPort benches → sort, cut, ice\nStarboard → chute and ladder\nQ   Brace   /   R   Rack latch'
+ $('guide').textContent=h.Lower?'HOLD   /   R toggles a gate\nE picks up or places a crate\nAft ladder by diesel • Forward escape\nQ + move pushes loose crates':w.Pilot===0?'Drive below 3 kn for net work.\nPress E to leave the wheel.':'E   Stern winch → set and haul\nPort benches → sort, cut, ice\nStarboard → chute and ladder\nQ   Brace   /   R   Rack latch'
  }catch(e){$('message').textContent='Connection lost. Restart the practice player.';pause()}finally{if(count===ticket)busy=false}
 }
 function pause(){if(document.pointerLockElement)document.exitPointerLock();paused=true;action=storm=0;$('menu').hidden=false;$('hud').hidden=true;for(let k in key)key[k]=false}
