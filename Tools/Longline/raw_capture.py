@@ -7,12 +7,15 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
 
-def export(root, output, setting=False):
+def export(root, output, setting=False, recover=False):
     with (root/'frames.csv').open(encoding='utf-8-sig', newline='') as stream:
         rows = list(csv.DictReader(stream))
     if len(rows) < 2:
         raise ValueError('Empty capture')
-    if setting:
+    if recover:
+        from pair import validate_recovery
+        validate_recovery(rows)
+    elif setting:
         from pair import validate_set
         validate_set(rows)
     last = -1

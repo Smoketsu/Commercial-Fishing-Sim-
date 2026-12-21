@@ -7,19 +7,21 @@ static class DeploymentChecks
 {
     public static void Run(Action<bool,string> check)
     {
+        foreach(bool recover in new[]{false,true})
         foreach(int period in new[]{4,8,12})
         {
             var t=new Trial(201,Drill.Deployment);
             t.JoinDeck(1);t.JoinDeck(2);
             var s=t.Gear;
             var actors=new[]{null,new SettingDrill(),new SettingDrill()};
+            actors[1].Recover=actors[2].Recover=recover;
             var views=new[]{null,new Packet.View(),new Packet.View()};
             int last=0;
             var positions=new V[12];float jump=0;
             for(int j=0;j<6400;j++)
             {
                 t.Step();
-                for(int n=0;n<s.Released;n++)
+                for(int n=0;n<s.Released&&s.Stage<=Stage.Soak;n++)
                 {
                     if(n<last)jump=Math.Max(jump,V.Distance(s.Hooks[n].P,positions[n]));
                     positions[n]=s.Hooks[n].P;
@@ -38,13 +40,18 @@ static class DeploymentChecks
                     if(v.Hooks.Any(h=>h.Place==Place.Sea&&(h.Kind!=Species.None||h.Reserved)))
                         throw new Exception("submerged outcome sent");
                     var act=actor.Read(v,id,state.Speed);
-                    t.Move(id,v.Epoch,hand.Lease,j+1,0,actor.Forward,id==1?-90:0,15,false);
+                    t.Move(id,v.Epoch,hand.Lease,j+1,0,actor.Forward,id==1?-83:0,15,false);
                     if(act!=Act.None&&!t.Command(id,v.Epoch,v.Revision,hand.Lease,hand.Seq+1,act,actor.Rack.Slot))
-                        throw new Exception($"seat {id} rejected {act} at {s.Tick} speed {state.Speed}");
+                        throw new Exception($"seat {id} rejected {act} at {s.Tick} speed {state.Speed} marker {s.Hull.Local(s.B)}");
                 }
                 if(actors[1].Complete&&actors[2].Complete)break;
             }
             Console.WriteLine($"Setting period {period}, tick {s.Tick}, {s.Phase}, {s.Released} out, {s.Fouls} cross, {s.Hooks.Count(h=>h.Soak>0)} wet, max travel {jump:F3} m, {Packet.Write(t,1).Length} bytes");
+            if(recover)
+            {
+                for(int id=1;id<=2;id++)check(actors[id].Returned(views[id].State),"return drill "+id+" "+s.Stage+" "+s.Recovery);
+                continue;
+            }
             for(int id=1;id<=2;id++)check(actors[id].Passed(views[id].State),"paired trial "+id);
             check(jump<.11f,"continuous descent");
             check(s.Fouls==1&&s.Hooks.All(h=>h.Soak>0)&&s.Baited+s.Spent==12,"complete ledger");
@@ -85,7 +92,35 @@ static class DeploymentChecks
             var target=b?s.B:s.A;
             var delta=target-s.Hull.World(Set.Guide)+new V(1,0,0);delta.Y=0;
             trial.Centre+=delta;Step(3);
-            check(Send(1,b?Act.PickB:Act.PickA)&&Send(1,Act.Thread)&&Send(1,Act.Slow),"return after set");
+            check(Send(1,b?Act.PickB:Act.PickA)&&!Send(1,Act.Thread)&&!Send(1,Act.Run),"catch before threading");
+            trial.Centre.Z+=.1f;trial.Update();
+            check(s.Stage==Stage.Soak&&s.Misses==1&&s.Released==count,"lost approach releases catch");
+            Step(3);
+            check(Send(1,b?Act.PickB:Act.PickA),"second approach");
+            Step(24);
+            for(int stroke=0;stroke<7&&s.Recovery==RecoveryPhase.Hooked;stroke++)
+            {
+                check(Send(1+stroke%seats,Act.Draw)&&!Send(1,Act.Draw),"one stroke at a time");
+                Step(24);
+            }
+            check(s.Recovery==RecoveryPhase.AtRail&&!Send(1,Act.Thread)&&Send(seats,Act.Belay),"cleat");
+            s.Leave(seats);Step(30);
+            check(s.Recovery==RecoveryPhase.Belayed&&Send(1,Act.Thread)&&Send(1,Act.Run),"handoff under support");
+            Step(115);
+            s.SwitchedOff=true;Step(2);
+            float remaining=s.Left;Step(50);
+            check(s.Drive==Drive.Brake&&remaining>0&&s.Left==remaining&&!Send(1,Act.Run),"blackout holds suspended anchor");
+            s.SwitchedOff=false;Step(2);
+            trial.JoinDeck(seats);
+            s.Crew[seats].Pos=Set.Control; // The returning operator must be at the lever.
+            check(Send(seats,Act.Run),"other seat takes hauler");
+            Step(30);s.Leave(seats);remaining=s.Left;Step(10);
+            check(s.Drive==Drive.Brake&&s.Left==remaining&&Send(1,Act.Run),"driver leaves");
+            Step(900);
+            var v=new Packet.View();v.Read(Packet.Write(trial,1));
+            check(v.State.Recovery==RecoveryPhase.AtRoller&&v.State.Drive==Drive.Brake&&
+                V.Distance(v.State.WorkingAnchor,s.Hull.World(Set.Guide))<.02f,"weight at roller");
+            check(!Send(1,Act.Run)&&Send(1,Act.StowWeight)&&Send(1,Act.Slow)&&s.Stage==Stage.Haul,"clear roller for first branch");
         }
         {
             var t=new Trial(203,Drill.Deployment);var s=t.Gear;

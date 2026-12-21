@@ -32,6 +32,32 @@ namespace Minnow.Longline.Tests
             Assert.AreEqual(s.AnchorA,client.State.AnchorA);
             Assert.IsTrue(Send(s,Act.Run));
         }
+        [Test] public void SecuredMarkerAllowsReliefButNoInstantHaul()
+        {
+            var t=new Trial(41,Drill.Deployment);
+            var s=t.Gear;
+            t.JoinDeck(1);t.JoinDeck(2);
+            s.Released=1;s.Hooks[0].Place=Place.Sea;
+            s.Phase=EndPhase.Complete;s.Stage=Stage.Soak;
+            s.B=s.Hull.World(Set.Guide)-V.UnitX;s.B.Y=0;
+            s.AnchorB=new V(s.B.X,-Set.Depth(s.B)+.12f,s.B.Z);
+            s.Hooks[0].P=s.AnchorB;
+            s.Crew[1].Yaw=-90;
+            Assert.IsTrue(Send(s,Act.PickB));
+            Assert.IsFalse(Send(s,Act.Run));
+            for(int j=0;j<7&&s.Recovery==RecoveryPhase.Hooked;j++)
+            {
+                for(int i=0;i<25;i++)t.Step();
+                if(s.Recovery==RecoveryPhase.Hooked)Assert.IsTrue(Send(s,Act.Draw));
+            }
+            Assert.AreEqual(RecoveryPhase.AtRail,s.Recovery);
+            Assert.IsFalse(Send(s,Act.Thread));
+            Assert.IsTrue(Send(s,Act.Belay));
+            s.Leave(1);
+            Assert.IsTrue(s.Send(2,s.Epoch,s.Revision,s.Crew[2].Lease,1,Act.Thread));
+            Assert.AreEqual(RecoveryPhase.Threaded,s.Recovery);
+            Assert.AreEqual(Drive.Brake,s.Drive);
+        }
         [TestCase(Drill.Deployment,Stage.Rack)]
         [TestCase(Drill.Empty,Stage.Rack)]
         [TestCase(Drill.Soaked,Stage.Soak)]

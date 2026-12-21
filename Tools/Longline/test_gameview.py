@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from gameview import pack
-from pair import validate_set
+from pair import validate_set, validate_recovery
 
 
 class CaptureTests(unittest.TestCase):
@@ -42,6 +42,20 @@ class CaptureTests(unittest.TestCase):
         for key, invalid in [('pilot', '0'), ('lifted', 'False'), ('settled', 'False'), ('released', '9')]:
             with self.assertRaises(ValueError):
                 validate_set([dict(row, **{key: invalid}) for row in rows])
+
+    def test_recovery_evidence(self):
+        rows = [dict(phase=phase, settled=str(phase=='Complete'), released='12', pilot='2', driver='1',
+                     lifted='True' if phase == 'Paying' else 'False', crossed='1')
+                for phase in 'HeldA CastA FloatA LeadDown Paying TailDown HeldB CastB Complete'.split()]
+        for phase, drive in [('Hooked','Brake'),('AtRail','Brake'),('Belayed','Brake'),
+                             ('Threaded','Run'),('Threaded','Brake'),('Threaded','Run'),
+                             ('AtRoller','Brake'),('Idle','Slow'),('Idle','Brake')]:
+            rows.append(dict(recovery=phase, drive=drive, stage='Haul' if phase=='Idle' else 'Picked',
+                             feed='0' if drive=='Brake' else '1', settled='False'))
+        validate_recovery(rows)
+        for index in range(9, len(rows)):
+            with self.assertRaises(ValueError):
+                validate_recovery(rows[:index]+rows[index+1:])
 
     def test_raw_capture(self):
         import io

@@ -13,7 +13,7 @@ namespace Minnow.Longline
         None, Take, Lift, Seat, Park, Cancel, ArmA, ReleaseA, ReleaseB, PickA, PickB, Thread,
         Slow, Run, Ease, Neutral, Brake, Emergency, Reset, Clear, Test, Support, Unhook, LiftTray,
         Lay, Ice, Portion, Stow, CutLeader, CutMain, Abandon, Ping, Helm, ThrowRing, Pull, Gloves,
-        Pass, Inspect, Drop, Mark, Steady, SelectPump, Pierce, Reseat, CrossLead, Untwist, ArmB, Weight, LiftLead
+        Pass, Inspect, Drop, Mark, Steady, SelectPump, Pierce, Reseat, CrossLead, Untwist, ArmB, Weight, LiftLead, Draw, Belay, StowWeight
     }
     public enum Call:byte { Ready, Brake, Slack, Cross, Fish, TableFull, Clear, Power, Rescue, Snag, Miss, Stop, Lost, Slow, Turn, Seat, Ping, Secure, Splash }
     public sealed class Hook
@@ -216,6 +216,7 @@ namespace Minnow.Longline
             if(!InReach(c.Pos,Control)||c.Portion||c.Target!=0)return false;
             if(act==Act.Reset&&Estop){Estop=false;Brake(Call.Clear);return true;}
             if(act==Act.Brake){Brake();return true;}
+            if(Recovering&&act!=Act.Inspect&&act!=Act.Abandon)return WorkEnd(id,act);
             if(PhysicalDeployment)
             {
                 if(act==Act.ArmA||act==Act.ReleaseA||act==Act.ArmB||act==Act.ReleaseB||act==Act.Weight)

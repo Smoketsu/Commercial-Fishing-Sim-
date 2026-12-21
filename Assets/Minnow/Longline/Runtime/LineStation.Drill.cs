@@ -17,7 +17,7 @@ namespace Minnow.Longline
             serverRun=Array.IndexOf(flags,"-lineHost")>=0;
             if(!serverRun&&Array.IndexOf(flags,"-lineJoin")<0)return;
             script=new CrewDrill();
-            if(Array.IndexOf(flags,"-lineSet")>=0){setTest=new SettingDrill();rackTest=setTest.Rack;}
+            if(Array.IndexOf(flags,"-lineSet")>=0){setTest=new SettingDrill{Recover=Array.IndexOf(flags,"-lineRecover")>=0};rackTest=setTest.Rack;}
             else if(Array.IndexOf(flags,"-lineBait")>=0)rackTest=new BaitDrill();
             Application.runInBackground=true;
             recordingRun=Array.IndexOf(flags,"-lineCapture")>=0;
@@ -114,10 +114,12 @@ namespace Minnow.Longline
             var s=S;
             // The guest exits first. Require the two-seat acknowledgement latched
             // while both were online, then recheck inventory at process exit.
-            bool pass=success&&s!=null&&(setTest!=null?setTest.Passed(s):rackTest!=null?rackTest.Complete&&rackTest.Balanced(s):script.Passed(s));
+            bool pass=success&&s!=null&&(setTest!=null?(setTest.Recover?setTest.Returned(s):setTest.Passed(s)):rackTest!=null?rackTest.Complete&&rackTest.Balanced(s):script.Passed(s));
             var recorder=Eyes.GetComponent<GameViewEvidence>();
             if(recorder)recorder.Close();
-            if(setTest!=null)
+            if(setTest!=null&&setTest.Recover)
+                Debug.Log($"{(pass?"PASS":"FAIL")} tick={s?.Tick} pickedB={s?.FromB} cleat={setTest.SawCleat} weight={setTest.SawWeight} pause={setTest.Paused}");
+            else if(setTest!=null)
                 Debug.Log($"{(pass?"PASS":"FAIL")} tick={s?.Tick} deployed={s?.Released} settled={s?.Settled} recovery={setTest.Relieved} pilot={setTest.SawPilot}");
             else if(rackTest!=null)
                 Debug.Log($"{(pass?"PASS":"FAIL")} tick={s?.Tick} baited={s?.Baited} loose={s?.Loose} repairs={s?.Repairs} "+

@@ -20,6 +20,7 @@ namespace Minnow.Longline
             w.Write(s.Event);B((int)s.Call);w.Write(s.Armed);w.Write(s.Estop);w.Write(s.Cut);
             w.Write(s.FromB);w.Write(s.Snagged);w.Write(s.SwitchedOff);w.Write(s.Guarded(viewer));
             B(s.Loose);B(s.Spent);B(s.Lost);B(s.Returned);
+            B((int)s.Recovery);B(s.Strokes);w.Write(s.StrokeTick);
             w.Write(s.PhysicalDeployment);B((int)s.Phase);B(s.Handler);w.Write(s.PhaseTick);w.Write(s.Lifted);
             Vec(s.AnchorA);Vec(s.AnchorB);Vec(s.A);Vec(s.B);Vec(s.Hull.Origin);
             var q=s.Hull.Rotation;w.Write(q.X);w.Write(q.Y);w.Write(q.Z);w.Write(q.W);
@@ -65,6 +66,7 @@ namespace Minnow.Longline
                 s.Released=B();s.Next=B()-1;s.Crossed=B();s.Overboard=B();s.Steadier=B();
                 s.Event=I();s.Call=(Call)B();s.Armed=Flag();s.Estop=Flag();s.Cut=Flag();s.FromB=Flag();
                 s.Snagged=Flag();s.SwitchedOff=Flag();Guarded=Flag();s.Loose=B();s.Spent=B();s.Lost=B();s.Returned=B();
+                s.Recovery=(RecoveryPhase)B();s.Strokes=B();s.StrokeTick=I();
                 s.PhysicalDeployment=Flag();s.Phase=(EndPhase)B();s.Handler=B();s.PhaseTick=I();s.Lifted=Flag();
                 s.AnchorA=Vec();s.AnchorB=Vec();s.A=Vec();s.B=Vec();s.Hull=new Frame(Vec(),new Q(F(),F(),F(),F()),default,default,default);
                 Speed=F();Course=F();s.Load=F();s.Feed=F();s.Left=F();s.Material=F();s.Side=F();s.Slack=F();s.WheelTravel=F();s.Eased=F();s.Track=F();
