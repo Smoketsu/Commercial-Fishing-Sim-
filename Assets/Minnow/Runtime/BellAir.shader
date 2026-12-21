@@ -132,7 +132,15 @@ Shader "Minnow/Bell air"
                 return result*(1-alpha)+float4(float3(.67,.75,.8)*alpha,alpha);
             }
             // Light-space occlusion against the BellPort mesh, independent of camera depth.
-            // Compare before interpolation to keep a narrow stack from clipping the whole shaft.
+            // Solid receivers still use the first surface. Haze uses integrated coverage.
+            Texture3D<float> _BeamScatter;
+            SamplerState sampler_BeamScatter;
+            float FogLight(float3 q)
+            {
+                float r=max(.01,length(q.xz));
+                float3 p=float3(atan2(q.x,q.z)*114.591559,q.y/r*125+14,r/8);
+                return _BeamScatter.SampleLevel(sampler_BeamScatter,(p+.5)/float3(720,25,65),0);
+            }
             Texture2D<float> _BeamDepth;
             float LitAt(int2 cell,float radius)
             {
@@ -167,7 +175,7 @@ Shader "Minnow/Bell air"
                     {
                         float weight=(.31*exp(-22*d*d)+.26*exp(-4.5*d*d))*(1-smoothstep(24.,510.,s))/(1+.005*s);
                         float facing=.72+.58*saturate(dot(a,normalize(p)));
-                        result=float3(.96,.92,.81)*(VisibilityAt(q,0)*facing*weight*exp(-u*.00187));
+                        result=float3(.96,.92,.81)*(FogLight(q)*facing*weight*exp(-u*.00187));
                     }
                 }
                 // A small patch of scattered light at the first visible opaque receiver.

@@ -135,6 +135,7 @@ namespace Minnow
         {
             if(skyLayer)Destroy(skyLayer);
             if(beamDepth)Destroy(beamDepth);
+            if(beamScatter)Destroy(beamScatter);
             if(wingMesh)Destroy(wingMesh);
             if(tenderMesh)Destroy(tenderMesh);
         }

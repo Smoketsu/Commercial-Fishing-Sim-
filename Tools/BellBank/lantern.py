@@ -27,7 +27,13 @@ def cast(c,vp,eye,t,h,raw,pg,axis):
     global beam,lights
     if beam is None:
         beam=pg("""in vec3 p;uniform mat4 vp;out vec3 point;
-void main(){point=p;gl_Position=vp*vec4(p,1.);}""",occlusion+"""
+void main(){point=p;gl_Position=vp*vec4(p,1.);}""","""
+uniform sampler3D scattering;
+float fogLight(vec3 q){
+    float r=max(.01,length(q.xz));
+    vec3 p=vec3(atan(q.x,q.z)*114.591559, q.y/r*125.+14., r/8.);
+    return textureLod(scattering,(p+.5)/vec3(720.,25.,65.),0.).r;
+}
 in vec3 point;uniform vec3 eye,axis;out vec4 color;
 void main(){
  vec3 q=point-vec3(154.,28.,365.);
@@ -35,7 +41,7 @@ void main(){
  float y=length(q-r*axis)/(.95+.061*r);
  float b=(.31*exp(-y*y*22.)+.26*exp(-y*y*4.5))*(1.-smoothstep(24.,510.,r))/(1.+.005*r);
  b*=.72+.58*max(0.,dot(axis,normalize(eye-vec3(154.,28.,365.))));
- color=vec4(vec3(.96,.92,.81),visible(q,0.)*b*exp(-length(eye-point)*.00187));
+ color=vec4(vec3(.96,.92,.81),fogLight(q)*b*exp(-length(eye-point)*.00187));
 }""")
         lights=pg("""in vec3 p,hue;in float scale;uniform mat4 vp;uniform float height;out vec3 tint;
 void main(){gl_Position=vp*vec4(p,1);float z=gl_Position.w;
@@ -49,7 +55,7 @@ void main(){vec2 q=gl_PointCoord*2.-1.;float r=length(q);
     c.blend_func=gl.SRC_ALPHA,gl.ONE
     fb=c.fbo;fb.depth_mask=False
     lens=np.array([154.,28.,365.])
-    beam['ranges']=5
+    beam['scattering']=6
     side=np.cross(axis,eye-lens);side/=np.linalg.norm(side)
     end=lens+axis*560
     beam['eye']=tuple(eye);beam['axis']=tuple(axis);beam['vp'].write(vp)

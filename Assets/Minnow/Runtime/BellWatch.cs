@@ -10,6 +10,7 @@ namespace Minnow
         Transform station;
         Light sweep;
         Texture2D beamDepth;
+        Texture3D beamScatter;
         Color dayColor;
         Quaternion dayAngle;
         int previousRoute;
@@ -42,9 +43,18 @@ namespace Minnow
             {
                 beamDepth=new Texture2D(BellNight.Columns,BellNight.Rows,TextureFormat.RFloat,false,true);
                 beamDepth.name="Bell Point static range";
-                beamDepth.SetPixelData(BellNight.BeamDepth(new BellPort()),0);
+                var ranges=BellNight.BeamDepth(new BellPort());
+                beamDepth.SetPixelData(ranges,0);
                 beamDepth.Apply(false,true);
                 skyLayer.SetTexture("_BeamDepth",beamDepth);
+                beamScatter=new Texture3D(BellNight.FogColumns,BellNight.Rows,BellNight.FogSlices,TextureFormat.R8,false)
+                {
+                    name="Bell Point atmospheric coverage",filterMode=FilterMode.Bilinear,
+                    wrapModeU=TextureWrapMode.Repeat,wrapModeV=TextureWrapMode.Clamp,wrapModeW=TextureWrapMode.Clamp
+                };
+                beamScatter.SetPixelData(BellNight.BeamScatter(ranges),0);
+                beamScatter.Apply(false,true);
+                skyLayer.SetTexture("_BeamScatter",beamScatter);
             }
             var flood=new GameObject("Tower flood");
             flood.transform.SetParent(station,false);
@@ -84,10 +94,69 @@ namespace Minnow
             if(skyLayer)skyLayer.SetVector("_LightStation",Vector4.zero);
         }
 
+#if UNITY_EDITOR
+        // Isolated review from the pier. Only the optic is advanced in fixed angular steps.
+        float? captureBearing;
+
+        [ContextMenu("Capture kiln crossing (Play Mode at pier)")]
+        void CaptureKiln()
+        {
+            if(!Application.isPlaying||!isActiveAndEnabled||trip==null||sailing||captureBearing.HasValue||!skyLayer)
+            {
+                Debug.LogWarning("Start Bell Bank in Play Mode with the sky shader active and remain at the pier.");
+                return;
+            }
+            StartCoroutine(KilnFrames());
+        }
+
+        System.Collections.IEnumerator KilnFrames()
+        {
+            string folder=System.IO.Path.Combine(Application.temporaryCachePath,"BellPoint-"+System.Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(folder);
+            float fov=eyes.fieldOfView;
+            var endFrame=new WaitForEndOfFrame();
+            try
+            {
+                StartNightReturn();
+                // Reposition only this throwaway exercise. Keep the live ocean and normal helm camera.
+                safe=P(303.32f,321.45f);
+                ship.body.position=safe.U()+Vector3.up*.8f;
+                ship.body.rotation=Quaternion.Euler(0,220.5f,0);
+                eyes.fieldOfView=45.6f;
+                localClock=351;
+                for(int i=-20;i<51;i++)
+                {
+                    yield return null;
+                    if(!NightReturn)yield break;
+                    external=scan=false;glance=52.35f;lean=.334f;
+                    captureBearing=150+1.2f*i;
+                    yield return endFrame;
+                    if(i<0)continue;
+                    var frame=ScreenCapture.CaptureScreenshotAsTexture();
+                    try
+                    {
+                        System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder,$"Kiln-{i:000}.png"),frame.EncodeToPNG());
+                    }
+                    finally{Destroy(frame);}
+                }
+                Debug.Log("Bell Point crossing frames saved in "+folder);
+            }
+            finally
+            {
+                captureBearing=null;
+                if(eyes)eyes.fieldOfView=fov;
+                if(this&&isActiveAndEnabled&&NightReturn)ResetPier();
+            }
+        }
+#endif
+
         void LightStation()
         {
             var lens=BellNight.Lens.U();
             float angle=BellNight.Bearing(localClock);
+#if UNITY_EDITOR
+            angle=captureBearing??angle;
+#endif
             sweep.transform.rotation=Quaternion.Euler(.92f,angle,0);
             if(!skyLayer)return;
             var axis=sweep.transform.forward;

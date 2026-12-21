@@ -57,6 +57,48 @@ namespace Minnow
             }
             return depth;
         }
+        // A narrow obstruction in the direct light map cannot stand in for the
+        // whole scattering volume. Accumulate angular coverage at each range,
+        // once per launch. A fully blocked neighbourhood remains dark.
+        public const int FogColumns=Columns/2,FogSlices=65;
+        public const float FogStep=8;
+        public static byte[] BeamScatter(float[] depth)
+        {
+            if(depth==null||depth.Length!=Columns*Rows)throw new ArgumentException(nameof(depth));
+            var values=new byte[FogColumns*Rows*FogSlices];
+            const int taps=48;
+            var kernel=new float[2*taps+1];
+            float sum=0;
+            // Gaussian angular footprint with a four-degree standard deviation.
+            for(int i=-taps;i<=taps;i++)
+                sum+=kernel[i+taps]=MathF.Exp(-.5f*i*i/(16*16));
+            for(int i=0;i<kernel.Length;i++)kernel[i]/=sum;
+            var bins=new float[FogSlices+1];
+            for(int y=0;y<Rows;y++)
+            for(int x=0;x<FogColumns;x++)
+            {
+                Array.Clear(bins,0,bins.Length);
+                for(int i=-taps;i<=taps;i++)
+                {
+                    float stop=depth[Columns*y+(2*x+i+Columns)%Columns];
+                    if(stop>=Reach)continue;
+                    float sample=stop/FogStep;
+                    int index=(int)sample;
+                    float weight=kernel[i+taps],fraction=sample-index;
+                    bins[index]+=weight*(1-fraction);
+                    bins[index+1]+=weight*fraction;
+                }
+                float blocked=0;
+                for(int z=0;z<FogSlices;z++)
+                {
+                    blocked=Math.Min(1,blocked+bins[z]);
+                    // Softer partial shadows approximate light scattered in from
+                    // the rest of the cone. No history or dependence on frame rate.
+                    values[(z*Rows+y)*FogColumns+x]=(byte)MathF.Round(255*(1-blocked*blocked));
+                }
+            }
+            return values;
+        }
         public static BellTrip Prepare()
         {
             var trip=new BellTrip(83);

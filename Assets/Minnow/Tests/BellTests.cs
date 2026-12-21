@@ -14,6 +14,17 @@ namespace Minnow
             Assert.Greater(Range(171),100f);
             Assert.Greater(Range(189),100f);
         }
+        [Test] public void KilnShadowsSolidsWithoutBlinkingOutTheFog()
+        {
+            var depth=BellNight.BeamDepth(new BellPort());
+            var fog=BellNight.BeamScatter(depth);
+            byte Sample(int bearing,int slice)=>fog[(slice*BellNight.Rows+12)*BellNight.FogColumns+bearing*2];
+            Assert.Less(depth[12*BellNight.Columns+720],50);
+            Assert.That((int)Sample(180,14),Is.InRange(205,248));
+            Assert.AreEqual(255,Sample(90,14));
+            Assert.AreEqual(0,Sample(270,56));
+            Assert.AreEqual(255,Sample(180,4));
+        }
         [Test] public void LoadedWatchKeepsTheApproachOnRetrace()
         {
             var trip=BellNight.Prepare();

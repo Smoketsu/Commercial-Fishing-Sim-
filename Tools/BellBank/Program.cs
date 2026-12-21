@@ -200,6 +200,7 @@ partial class Bench
             {
                 File.WriteAllText(Path.Combine(args[1],"beacon.json"),JsonSerializer.Serialize(BellPort.Lighthouse().Faces.ToDictionary(k=>k.Key,k=>k.Value.Select(v=>new[]{v.X,v.Y,v.Z}))));
                 var depth=BellNight.BeamDepth(new BellPort());
+                File.WriteAllBytes(Path.Combine(args[1],"scatter.r8"),BellNight.BeamScatter(depth));
                 using var file=new BinaryWriter(File.Create(Path.Combine(args[1],"beam.f32")));
                 foreach(var range in depth)file.Write(range);
                 return;

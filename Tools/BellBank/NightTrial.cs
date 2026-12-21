@@ -42,6 +42,28 @@ static partial class OceanBench
             compared++;
         }
         Console.WriteLine($"PASS {compared} direct ray checks within five centimetres of the table");
+        var fog=BellNight.BeamScatter(depth);
+        float Fog(float bearing,int slice)
+        {
+            float col=(bearing%360+360)%360*2;
+            int n=BellNight.FogColumns,i=(int)col%n,offset=(slice*BellNight.Rows+12)*n;
+            return (fog[offset+i]+(col-(int)col)*(fog[offset+(i+1)%n]-fog[offset+i]))/255f;
+        }
+        Require(Fog(270,56)==0 && Fog(180,4)==1 && Fog(90,14)==1,"ridge, near field, open water");
+        Require(Fog(180,14)>.8f&&Fog(180,14)<.97f,"soft partial shadow");
+        foreach(int hz in new[]{24,25,30,60,120})
+        {
+            float peak=0,minimum=1;
+            for(int i=0;i<hz*2;i++)
+            {
+                float a=150+i*30f/hz;
+                float light=Fog(a,14);
+                minimum=Min(minimum,light);
+                peak=Max(peak,Abs(light-Fog(a+30f/hz,14)));
+            }
+            Require(peak<.05f&&minimum>.8f,"kiln flash");
+            Console.WriteLine($"PASS {hz} Hz kiln sweep at 112 m, min transmission {minimum:F3}, largest step {peak:F3}");
+        }
         float At(int deg)=>depth[12*BellNight.Columns+4*deg];
         for(int i=0;i<360;i+=15)Console.Write($"{i}={At(i):F1} ");
         Console.WriteLine();

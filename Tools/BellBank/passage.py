@@ -21,6 +21,11 @@ if night:
     shadow=C.texture((1440,25),1,(root/'beam.f32').read_bytes(),dtype='f4')
     shadow.repeat_y=False
     shadow.use(5)
+    glow=C.texture3d((720,25,65),1,(root/'scatter.r8').read_bytes())
+    glow.repeat_x=True
+    glow.repeat_y=glow.repeat_z=False
+    glow.filter=(gl.LINEAR,gl.LINEAR)
+    glow.use(6)
 def pg(v,f):
     if night:f='#define NIGHT\n'+f
     return C.program(vertex_shader='#version 330\n'+v,fragment_shader='#version 330\n'+f)
