@@ -41,7 +41,7 @@ else if(args.Length==1){
 }
 else {
  string report="";
- HostChecks.Run(); PairChecks.Run();
+ HostChecks.Run(); PairChecks.Run(); SetChecks.Run();
  void Check(bool pass,string msg){if(!pass)throw new Exception(msg);}
  foreach(int n in new[]{20,40}){
   var p=Haul(n);var s=new Landing(p,1.66,6.24,11.58,4.32);

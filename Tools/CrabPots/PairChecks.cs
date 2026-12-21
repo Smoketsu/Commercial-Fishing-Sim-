@@ -89,13 +89,17 @@ static class PairChecks
         socket.NoDelay=true;
         using var writer=new BinaryWriter(socket.GetStream());
         using var reader=new BinaryReader(socket.GetStream());
-        for(int i=0;i<1000;i++)
+        foreach(var mode in new[]{PotRun.Coordinated,PotRun.SetScript})
         {
-            writer.Write(i);
-            writer.Write((byte)PotInputs.For(Guide,PotInputs.Example(i)));
-            Need(reader.ReadInt32()==i+1,"ack");
+            int total=mode==PotRun.SetScript?PotInputs.SetTransfer+850:1000;
+            for(int i=0;i<total;i++)
+            {
+                writer.Write(i);
+                writer.Write((byte)PotInputs.For(Guide,PotInputs.Example(i,mode)));
+                Need(reader.ReadInt32()==i+1,"ack");
+            }
+            Need(reader.ReadBoolean(),"remote latch");
         }
-        Need(reader.ReadBoolean(),"remote latch");
     }
     public static void Loopback()
     {
@@ -114,16 +118,21 @@ static class PairChecks
             socket.NoDelay=true;
             using var reader=new BinaryReader(socket.GetStream());
             using var writer=new BinaryWriter(socket.GetStream());
-            var pair=new PotPair(1,81,Brake);
-            for(int i=0;i<1000;i++)
+            foreach(var mode in new[]{PotRun.Coordinated,PotRun.SetScript})
             {
-                Need(pair.Enqueue(81,1,reader.ReadInt32(),(PotKeys)reader.ReadByte()),"socket");
-                Need(pair.Enqueue(0,1,i,PotInputs.For(Brake,PotInputs.Example(i))) && pair.Step(),"step");
-                writer.Write(pair.Host.Tick);
+                var pair=new PotPair(1,81,Brake,mode==PotRun.SetScript);
+                for(int i=0;!pair.Host.Complete;i++)
+                {
+                    Need(pair.Enqueue(81,1,reader.ReadInt32(),(PotKeys)reader.ReadByte()),"socket");
+                    Need(pair.Enqueue(0,1,i,PotInputs.For(Brake,PotInputs.Example(i,mode))) && pair.Step(),"step");
+                    writer.Write(pair.Host.Tick);
+                }
+                var end=pair.Host.Read();
+                writer.Write(mode==PotRun.SetScript?PotInputs.CyclePassed(end):end.Secured);
+                Console.WriteLine($"PASS two .NET processes / loopback TCP / {mode} / {end.Tick} paired commands / secured={end.Secured}");
             }
-            writer.Write(pair.Host.Read().Secured);
             Need(child.WaitForExit(5000) && child.ExitCode==0,"guest process");
-            Console.WriteLine("PASS two .NET processes / loopback TCP / 1000 paired commands / secured");
+
         }
         finally { listener.Stop(); }
     }

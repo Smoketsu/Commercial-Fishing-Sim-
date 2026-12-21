@@ -10,8 +10,8 @@ namespace Minnow.Pots
     // Dedicated two-seat LAN drill. No shared Sea Trial network or save types.
     public sealed class NorthboundCrew : MonoBehaviour
     {
-        const string Orders = "NB20/inputs/2", States = "NB20/pose/2";
-        const string Receipt="NB20/result/2";
+        const string Orders = "NB20/inputs/3", States = "NB20/pose/3";
+        const string Receipt="NB20/result/3";
         const int Port=7820;
         public TextAsset vessel;
         public Material paint;
@@ -38,7 +38,8 @@ namespace Minnow.Pots
         {
             var args=Environment.GetCommandLineArgs();
             auto=Array.IndexOf(args,"-nbAuto")>=0;
-            deadline=Now+240;
+            fullSuite=Array.IndexOf(args,"-nbCycle")>=0;
+            deadline=Now+(fullSuite?480:300);
             if (vessel==null || paint==null) { message="R6 missing. Regenerate the scene."; if(auto) MarkExit(false,message); return; }
             Application.runInBackground=true;
             deck = gameObject.AddComponent<NorthboundDeck>();
@@ -59,7 +60,7 @@ namespace Minnow.Pots
             var transport=go.AddComponent<UnityTransport>();
             net=go.AddComponent<NetworkManager>();
             net.NetworkConfig=new NetworkConfig {
-                NetworkTransport=transport, EnableSceneManagement=false, ProtocolVersion=202,
+                NetworkTransport=transport, EnableSceneManagement=false, ProtocolVersion=203,
                 TickRate=50, ConnectionApproval=true
             };
             transport.SetConnectionData(server ? "127.0.0.1" : address,Port,server ? "0.0.0.0" : null);
@@ -110,17 +111,17 @@ namespace Minnow.Pots
         }
         void StartClock(int tick)
         {
-            if(!server && tick>0 && tick<1000) resumes++;
+            if(!server && tick>0 && tick<pose.EndTick) resumes++;
             next=tick; reply=false;
             keys.Begin(tick);
-            playing=tick<CrabHaulHost.LastTick;
+            playing=tick<pose.EndTick;
             message="Connected";
             pulse=0;
         }
         void Begin(PotRun mode)
         {
             if (!server || remote==0) return;
-            pair=new PotPair(++generation,remote,local);
+            pair=new PotPair(++generation,remote,local,mode==PotRun.SetScript || mode==PotRun.SetLive);
             run=mode;
             pose=pair.Host.Read();
             serial=lastSent=0;
@@ -148,6 +149,7 @@ namespace Minnow.Pots
                 generation=p.Generation;
                 run=(PotRun)s.Mode;
                 local=(PotStation)s.Station;
+                pose=p;
                 StartClock(p.Tick);
             }
             received=s.Serial;
@@ -159,7 +161,7 @@ namespace Minnow.Pots
             if (remote==0) return;
             pose=pair.Host.Read();
             State packet=new State { Pose=pose,Serial=++serial,Mode=(int)run,Station=1-(int)local };
-            using(var w=new FastBufferWriter(384,Allocator.Temp))
+            using(var w=new FastBufferWriter(512,Allocator.Temp))
             {
                 w.WriteValueSafe(packet);
                 net.CustomMessagingManager.SendNamedMessage(States,remote,w,NetworkDelivery.ReliableSequenced);
@@ -180,12 +182,14 @@ namespace Minnow.Pots
         }
         void Finish()
         {
-            if (pose.Tick<CrabHaulHost.LastTick || !playing) return;
+            if (!pose.Done || !playing) return;
             playing=false;
             message=pose.Secured?"Secured":"Unsecured";
             Debug.Log($"NB20 {run} {local} generation {generation} tick {pose.Tick} brake {pose.BrakeTick} lower {pose.LowerTick} rail {pose.PeakRail:F1} table {pose.PeakTable:F1} secured {pose.Secured}");
         }
         // Unattended checks use the same named messages as the keyboard path.
+        bool fullSuite;
+        int RunCount => fullSuite ? 2 : 4;
         bool auto, rejoining, leftLoaded, exiting, reply;
         int runs, joins, drops, finalCode, resumes;
         double deadline, actionAt, exitAt;
@@ -196,34 +200,40 @@ namespace Minnow.Pots
             exiting=true;
             finalCode=pass ? 0 : 1;
             exitAt=Now+(server?2.0:1.0);
-            Debug.Log($"{(pass?"PASS":"FAIL")} NB20 {(server?"host":"client")} tick={pose.Tick} runs={runs} joins={joins} drops={drops} resumed={resumes} rail={pose.PeakRail:F1} table={pose.PeakTable:F1} secured={pose.Secured} {why}");
+            Debug.Log($"{(pass?"PASS":"FAIL")} NB20 {(server?"host":"client")} tick={pose.Tick} runs={runs} mode={run} joins={joins} drops={drops} resumed={resumes} rail={pose.PeakRail:F1} table={pose.PeakTable:F1} secured={pose.Secured} {why}");
         }
         void OnReceipt(ulong sender,FastBufferReader reader)
         {
             if(!auto || exiting || (server ? sender!=remote : sender!=0)) return;
             reader.ReadValueSafe(out State result);
-            if(result.Pose.Generation!=generation || result.Pose.Tick!=CrabHaulHost.LastTick) return;
+            if(result.Pose.Generation!=generation || !result.Pose.Done) return;
             if(server)
             {
                 if(sender!=remote || result.Mode!=(int)run || runs>=generation) return;
                 if(!pose.Equals(result.Pose) || !PassRun()) { MarkExit(false,"end state diverged"); return; }
                 runs++;
-                using(var w=new FastBufferWriter(384,Allocator.Temp))
+                using(var w=new FastBufferWriter(512,Allocator.Temp))
                 {
                     w.WriteValueSafe(result);
                     net.CustomMessagingManager.SendNamedMessage(Receipt,remote,w,NetworkDelivery.ReliableSequenced);
                 }
-                if(runs==4) MarkExit(true,"four matched results");
+                if(runs==RunCount) MarkExit(true,"all end states matched");
                 else actionAt=Now+1.3;
             }
             else if(sender==0 && result.Pose.Equals(pose) && runs<generation)
             {
                 runs++;
-                if(runs==4) MarkExit(PassRun(),"server confirmed results");
+                if(runs==RunCount) MarkExit(PassRun(),"server confirmed results");
             }
         }
         bool PassRun()
         {
+            if(fullSuite)
+            {
+                bool counts=generation==1 ? joins==1 && drops==0 && resumes==0 :
+                                           joins==2 && drops==1 && resumes==1;
+                return counts && run==PotRun.SetScript && PotInputs.CyclePassed(pose);
+            }
             if (pose.Id!=3 || pose.Tick!=1000 || pose.LowerTick!=PotInputs.Release) return false;
             if (generation==4 && (joins!=2 || drops!=1 || resumes!=1)) return false;
             if (run==PotRun.Late) return !pose.Secured && pose.PeakRail>0 && pose.BrakeTick==PotInputs.LateBrake;
@@ -254,23 +264,32 @@ namespace Minnow.Pots
             if (!started || rejoining) return;
             if(server)
             {
-                if(remote!=0 && runs==generation && !playing && Now>=actionAt && runs<4)
+                if(remote!=0 && runs==generation && !playing && Now>=actionAt && runs<RunCount)
                 {
+                    if(fullSuite)
+                    {
+                        local=runs==0 ? PotStation.Brake : PotStation.Guide;
+                        Begin(PotRun.SetScript);
+                        return;
+                    }
                     local=runs==3 ? PotStation.Guide : PotStation.Brake;
                     Begin(runs==1 ? PotRun.NoGuide : runs==2 ? PotRun.Late : PotRun.Coordinated);
                 }
                 return;
             }
-            if(generation==4 && !leftLoaded && pose.Tick>=540 && pose.Tick<600 && pose.Braking && pose.Tension>0)
+            bool disconnect=fullSuite ?
+                generation==2 && pose.Phase==SetPhase.Hauling && pose.Tension>1200 && pose.U> -17 :
+                generation==4 && pose.Tick>=540 && pose.Tick<600 && pose.Braking && pose.Tension>0;
+            if(disconnect && !leftLoaded)
             {
                 StartCoroutine(Reconnect());
                 return;
             }
-            if(!playing && pose.Tick==1000 && generation==runs+1 && !reply)
+            if(!playing && pose.Done && generation==runs+1 && !reply)
             {
                 if(!PassRun()){ MarkExit(false,"unexpected landing or reconnect"); return; }
                 reply=true;
-                using(var w=new FastBufferWriter(384,Allocator.Temp))
+                using(var w=new FastBufferWriter(512,Allocator.Temp))
                 {
                     var state=new State{Pose=pose,Mode=(int)run};
                     w.WriteValueSafe(state);
@@ -286,7 +305,9 @@ namespace Minnow.Pots
             if(!auto && started && server && remote!=0 && k!=null)
             {
                 if (k.tabKey.wasPressedThisFrame && !playing) local=(PotStation)(1-(int)local);
-                if (k.rKey.wasPressedThisFrame) Begin(PotRun.Live);
+                if (k.rKey.wasPressedThisFrame) Begin(PotRun.SetLive);
+                if (k.digit4Key.wasPressedThisFrame) Begin(PotRun.SetScript);
+                if (k.hKey.wasPressedThisFrame) Begin(PotRun.Live);
                 if (k.digit1Key.wasPressedThisFrame) Begin(PotRun.Coordinated);
                 if (k.digit2Key.wasPressedThisFrame) Begin(PotRun.NoGuide);
                 if (k.digit3Key.wasPressedThisFrame) Begin(PotRun.Late);
@@ -295,12 +316,12 @@ namespace Minnow.Pots
             {
                 // Keep a bounded lead over acknowledged host motion. Neither side
                 // can advance a tick with a guessed or repeated partner command.
-                int limit=Math.Min(CrabHaulHost.LastTick,pose.Tick+16);
+                int limit=Math.Min(pose.EndTick,pose.Tick+16);
                 if(keys.Due>limit+8) keys.Begin(next);
                 int due=Math.Min(limit,keys.Due);
                 while(next<due)
                 {
-                    var v=PotInputs.For(local,run==PotRun.Live ? keys.Sample(next) : PotInputs.Example(next,run));
+                    var v=PotInputs.For(local,(run==PotRun.Live || run==PotRun.SetLive) ? keys.Sample(next) : PotInputs.Example(next,run));
                     if(server) { if(!pair.Enqueue(0,generation,next,v)) break; }
                     else Send(next,v);
                     next++;
@@ -312,8 +333,48 @@ namespace Minnow.Pots
                     Finish();
                 }
             }
+            if(pose.Phase!=lastPhase || pose.Generation!=seen)
+            {
+                seen=pose.Generation; lastPhase=pose.Phase;
+                Debug.Log($"NB20 phase {pose.Phase} run={seen} pot={pose.Id} tick={pose.Tick} S={pose.S:F3} U={pose.U:F3} scope={pose.Paid:F2}");
+            }
             deck.Show(pose,local);
             capture?.Record(pose,local,run);
+        }
+        int seen=-1;
+        SetPhase lastPhase;
+        string Hint()
+        {
+            bool op=local==PotStation.Brake;
+            switch(pose.Phase)
+            {
+                case SetPhase.Ready:
+                case SetPhase.Tilting:
+                    return op ? (pose.Clear ? "Hold SPACE to tilt until release" : "Wait for deck clearance") :
+                        "Hold F to confirm clear until release";
+                case SetPhase.Rolling: return "Stops open. Stand clear of line.";
+                case SetPhase.Released:
+                case SetPhase.Sinking:
+                case SetPhase.Settling: return "Release controls. Watch the marker.";
+                case SetPhase.Set:
+                case SetPhase.Casting:
+                case SetPhase.Recovering: return op ? "Wait for the line in the block" : "Hold F to cast and pull the marker";
+                case SetPhase.Feeding: return op ? "Wait for the gate" : (pose.Feed>0 ? "Feeding line" : "Release F and tap E to feed line");
+                case SetPhase.Gate: return "Gate closing";
+                case SetPhase.Power:
+                case SetPhase.Hauling: return op ? "Hold SPACE to haul" : "Watch line tension";
+                case SetPhase.Secured: return "Pot 003 secured";
+                default:
+                    int i=pose.Tick-pose.TransferAt;
+                    if(op)
+                    {
+                        if(pose.LowerTick>=0) return "Lowering";
+                        if(pose.BrakeTick>=0) return i<579 ? $"Hold brake   release in {(579-i)*.02:F1}s" : "Release SPACE to lower";
+                        return i<312 ? $"Hands off   brake in {(312-i)*.02:F1}s" : "Hold SPACE now";
+                    }
+                    if(pose.Seated) return "Tap E to latch";
+                    return i<451 ? $"Guide in {(451-i)*.02:F1}s" : i<503 ? "Hold F to guide" : "Release F and wait for both feet";
+            }
         }
         void OnDestroy()
         {
@@ -337,10 +398,20 @@ namespace Minnow.Pots
             }
             else
             {
+                if(pose.Phase!=SetPhase.HaulOnly)
+                {
+                    string who=local==PotStation.Brake?"Winch":"Deckhand";
+                    string control=run==PotRun.SetScript?"SCRIPTED":"MANUAL";
+                    GUI.Label(new Rect(24,36,657,24),$"{(server?"HOST":"CLIENT")}   {who}   {control}   {pose.Phase}    {pose.Tick*.02:F2}s    C camera");
+                    GUI.Label(new Rect(24,62,657,24),$"{Hint()}    Line {pose.Paid:F1} m    {pose.Tension:F0} N");
+                    GUI.Label(new Rect(24,87,657,24),$"Tick {pose.Tick}   Bottom depth 21 m   Rail {pose.PeakRail:F0} N   Secured {pose.Secured}");
+                    GUI.matrix=Matrix4x4.identity;
+                    return;
+                }
                 string help=local==PotStation.Brake ? "SPACE brake / release to lower" : "F guide / E latch when seated";
                 GUI.Label(new Rect(24,36,657,24),$"{(server?"HOST":"CLIENT")}    {local}    {run}    {pose.Tick*.02:F2} s    {help}    C camera");
                 GUI.Label(new Rect(24,62,657,24),$"Brake {pose.Braking}    Guide {pose.GuideLoad:F0} N    Seated {pose.Seated}    Secured {pose.Secured}    Rail peak {pose.PeakRail:F0} N");
-                GUI.Label(new Rect(24,87,657,24),server ? "R live    Tab swap before start    1 synced test    2 no guide    3 late brake" :
+                GUI.Label(new Rect(24,87,657,24),server ? "R set + haul    4 scripted set    Tab swap    H haul only    1–3 haul tests" :
                     $"Host controls start   /   Tick {pose.Tick}    Table peak {pose.PeakTable:F0} N");
             }
             GUI.matrix=Matrix4x4.identity;

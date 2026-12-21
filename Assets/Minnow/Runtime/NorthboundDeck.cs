@@ -15,6 +15,10 @@ namespace Minnow.Pots
         readonly Dictionary<int,Texture2D> maps = new Dictionary<int,Texture2D>();
         Transform hull, cameraRig, brakeCrew, guideCrew, trolley, cable, lever;
         NorthboundPotTrial rig;
+        NorthboundSetter setter;
+        HDAdditionalCameraData hd;
+        Color sky;
+        Camera cam;
         Mesh surface;
         Vector3[] points;
         Color32[] foam;
@@ -72,7 +76,7 @@ namespace Minnow.Pots
             var parents=new[]{hull,brakeCrew,guideCrew};
             using (var file=new BinaryReader(new MemoryStream(bytes.bytes)))
             {
-                if(file.ReadUInt32()!=0x3630424e) throw new InvalidDataException("Expected NB06");
+                if(file.ReadUInt32()!=0x3730424e) throw new InvalidDataException("Expected NB07. Run StageR6.py again for the moving table.");
                 int images=file.ReadInt32();
                 for(int i=0;i<images;i++)
                 {
@@ -128,14 +132,15 @@ namespace Minnow.Pots
             rig.external=true;rig.hull=hull;
             root.SetActive(true);
             cameraRig=Child("Station camera",transform);
-            var cam=cameraRig.gameObject.AddComponent<Camera>();
+            cam=cameraRig.gameObject.AddComponent<Camera>();
             cameraRig.gameObject.AddComponent<AudioListener>();
             cam.fieldOfView=64; cam.nearClipPlane=.05f;
             cam.clearFlags=CameraClearFlags.SolidColor;
             cam.backgroundColor=new Color(.23f,.31f,.36f);
-            var hd=cameraRig.GetComponent<HDAdditionalCameraData>() ?? cameraRig.gameObject.AddComponent<HDAdditionalCameraData>();
+            hd=cameraRig.GetComponent<HDAdditionalCameraData>() ?? cameraRig.gameObject.AddComponent<HDAdditionalCameraData>();
             hd.clearColorMode=HDAdditionalCameraData.ClearColorMode.Color;
-            hd.backgroundColorHDR=cam.backgroundColor;
+            sky=hd.backgroundColorHDR=cam.backgroundColor;
+            setter=new NorthboundSetter(hull,color=>Paint(color));
             Water();
         }
         void Water()
@@ -160,7 +165,7 @@ namespace Minnow.Pots
             seaMap.wrapMode=TextureWrapMode.Clamp;
             Part(transform,surface,Paint(Color.white,seaMap),"Trial sea / scripted swell");
         }
-        void Waves(float t)
+        void Waves(float t,CrabHaulHost.Pose pose)
         {
             float u=t+1.66f;
             for(int i=0;i<points.Length;i++)
@@ -169,6 +174,15 @@ namespace Minnow.Pots
                 float a=.235f*x+.228f*y-1.29f*u+1.8f,b=.49f*(x-3.1f)-.33f*y-2.07f*u+.2f;
                 float ripple=1.9f*(x-3.1f)+1.53f*y-3.05f*u;
                 float h=.99f*Mathf.Sin(a)+.44f*Mathf.Sin(b)+.095f*Mathf.Sin(ripple);
+                if(pose.Phase!=SetPhase.HaulOnly)
+                {
+                    float mix=pose.TransferAt<0 ? 0f : Mathf.SmoothStep(0,1,(pose.Tick-pose.TransferAt)/100f);
+                    if(mix<1f)
+                    {
+                        float localHeight=(float)Pickup.Wave(x-4.5,y,pose.WaveTime)+1.06f;
+                        h=Mathf.Lerp(localHeight,h,mix);
+                    }
+                }
                 points[i].y=h-1.06f;
                 float slope=.2f*Mathf.Cos(a)+.19f*Mathf.Cos(b)+.17f*Mathf.Cos(ripple);
                 float f=Mathf.Clamp01((h-1.02f)*2.2f+Mathf.Max(0,slope)*.7f);
@@ -186,6 +200,7 @@ namespace Minnow.Pots
                 for(int i=0;i<drops.Length;i++) { drops[i]=-1;runoff[i].enabled=false; }
             }
             float clock=p.Tick*.02f;
+            if(p.Phase!=SetPhase.HaulOnly && p.TransferAt<0) return;
             if(wet && p.Immersion<.86) { wet=false; release=clock; }
             if(wet) return;
             var rotation=Quaternion.Euler(0,0,(float)p.Angle*Mathf.Rad2Deg);
@@ -214,14 +229,19 @@ namespace Minnow.Pots
             if(Keyboard.current!=null && Keyboard.current.cKey.wasPressedThisFrame) angle=(angle+1)%3;
             hull.localPosition=V(0,p.Heave,0);
             hull.localRotation=Quaternion.Euler(0,0,(float)p.Roll*Mathf.Rad2Deg);
+            setter.Show(p);
             rig.Present(p);
             trolley.localPosition=V(p.HookS,5.64,20);
             cable.localPosition=V(p.HookS,(5.64+p.HookU)/2,20);
             cable.localScale=V(.05,5.64-p.HookU,.05);
-            lever.localRotation=Quaternion.Euler(p.Braking?-38:28,0,0);
-            handle.localRotation=Quaternion.Euler(0,0,p.GuideLoad>0?44:-8);
-            guideCrew.localPosition=V(-3.15+(p.GuideLoad>0?-.085:0),0,.42);
-            if(rendered!=p.Tick || p.Generation!=runId) { Drain(p); Waves(p.Tick*.02f-3); rendered=p.Tick; }
+            lever.localRotation=Quaternion.Euler(p.Braking || p.Power?-38:28,0,0);
+            handle.localRotation=Quaternion.Euler(0,0,p.GuideLoad>0 || p.Pulling?44:-8);
+            bool cycle=p.Phase!=SetPhase.HaulOnly;
+            bool setting=cycle && p.TransferAt<0;
+            float shiftToConsole=setting ? Mathf.SmoothStep(0,1,(float)p.Feed) : 1f;
+            guideCrew.localPosition=Vector3.Lerp(V(.20,0,-.08),V(-3.15+(p.GuideLoad>0?-.085:0),0,.42),shiftToConsole);
+            brakeCrew.localPosition=V(p.Power?.09:0,0,0);
+            if(rendered!=p.Tick || p.Generation!=runId) { Drain(p); Waves(cycle ? (p.TransferAt<0 ? p.Tick*.02f : (p.Tick-p.TransferAt)*.02f) : p.Tick*.02f-3,p); rendered=p.Tick; }
             var head=seat==PotStation.Brake ? V(1.55,1.68,18.03) : V(.65,1.66,18.65);
             bool follow=angle==2 || (angle==0 && p.Tick<283);
             bool outside=angle==1 || (angle==0 && p.Tick<307);
@@ -234,6 +254,42 @@ namespace Minnow.Pots
                 float shift=Mathf.SmoothStep(0,1,(p.Tick-225)/58f);
                 eye=Vector3.Lerp(V(p.S+3.2,p.U+1.25,15.8),V(6.42,4.3,13.5),shift);
             }
+            if(cycle)
+            {
+                bool op=seat==PotStation.Brake;
+                bool recovery=setting && p.SetAt>=0 && p.HaulAt<0;
+                bool sub=setting && p.Immersion>.86 && (!recovery || p.Tick-p.SetAt<46);
+                double haulTime=(p.Tick-p.TransferAt)*.02;
+                if(angle==0)
+                {
+                    follow=op && (sub || (!setting && haulTime<2.5));
+                    outside=op && !follow;
+                }
+                if(follow)
+                {
+                    eye=V(p.S+3.05,p.U+1.35,16.34);
+                    look=V(p.S,p.U+.19);
+                }
+                else if(outside)
+                {
+                    eye=V(8.5,4.62,24.92);
+                    look=recovery ? V(p.BuoyS,.25,20+p.BuoyF) :
+                        V((p.S+3.1)*.5,Math.Max(.31,p.U*.74));
+                }
+                else
+                {
+                    eye=op ? V(1.55,1.68,18.03) :
+                        Vector3.Lerp(V(3.94,1.7,18.38),V(.65,1.66,18.65),shiftToConsole);
+                    look=setting && p.ReleasedAt>=0 ? Vector3.Lerp(V(p.BuoyS,p.BuoyU,20+p.BuoyF),
+                        V(p.HookS,p.HookU),(float)p.Feed) : V(p.S,Math.Max(.27,p.U));
+                    if(setting && p.ReleasedAt<0 && !op) look=V(p.S,1.33);
+                }
+                brakeCrew.gameObject.SetActive(outside || follow || !op);
+                guideCrew.gameObject.SetActive(outside || follow || op);
+            }
+            bool below=eye.y< -1.06f;
+            hd.backgroundColorHDR=below ? new Color(.014f,.108f,.148f) : sky;
+            cam.fieldOfView=cycle && !outside && !follow ? 79 : 64;
             cameraRig.position=hull.TransformPoint(eye);
             cameraRig.LookAt(hull.TransformPoint(look),Vector3.up);
         }

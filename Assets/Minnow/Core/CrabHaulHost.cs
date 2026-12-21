@@ -15,7 +15,10 @@ namespace Minnow.Pots
         public readonly bool Replay;
         public int Tick { get; private set; }
         public bool Paused { get; private set; }
-        public bool Complete => Tick >= LastTick;
+        public int EndTick {get; private set;} = LastTick;
+        public bool Complete => Tick >= EndTick;
+        readonly CrabSet cycle;
+        int transfer=-1;
         readonly Pickup pickup = new Pickup();
         Landing landing;
         bool braked, lowering;
@@ -30,10 +33,17 @@ namespace Minnow.Pots
         }
         readonly Seat brake = new Seat(), guide = new Seat();
         Seat Get(PotStation s) => s == PotStation.Brake ? brake : s == PotStation.Guide ? guide : null;
-        public CrabHaulHost(int generation, bool replay = false)
+        public CrabHaulHost(int generation, bool replay = false, bool fullCycle = false)
         {
             Generation = generation;
             Replay = replay;
+            if(fullCycle)
+            {
+                if(replay) throw new ArgumentException("Cycle requires both seats");
+                cycle=new CrabSet(pickup);
+                EndTick=CrabSet.Timeout;
+                return;
+            }
             for (int i = 0; i < 800; i++) AdvancePickup(i);
         }
         void AdvancePickup(int i)
@@ -70,7 +80,7 @@ namespace Minnow.Pots
             if (s == null || !s.Taken || s.Owner != sender || generation != Generation ||
                 s.Lease != lease || seq <= s.Sequence || Complete) return false;
             if (!eligible) { Leave(sender); return false; }
-            if (latch && (role != PotStation.Guide || active || landing == null || !landing.ready)) return false;
+            if (latch && (role != PotStation.Guide || active || (landing == null ? cycle==null || cycle.Phase!=SetPhase.Feeding : !landing.ready))) return false;
             s.At = serviceTick;
             s.Sequence = seq; s.Fresh = true;
             s.Active = active;
@@ -90,7 +100,17 @@ namespace Minnow.Pots
                 serviceTick++;
                 if (Paused) return false;
             }
-            if (Tick < Transition)
+            if(cycle!=null && landing==null)
+            {
+                cycle.Advance(Tick,brake.Active,guide.Active,guide.Latch);
+                if(cycle.Transfer)
+                {
+                    transfer=Tick+1;
+                    landing=new Landing(pickup,1.66,99,99,4.32);
+                    EndTick=System.Math.Min(CrabSet.Timeout,transfer+850);
+                }
+            }
+            else if (Tick < Transition)
             {
                 AdvancePickup(800 + Tick);
                 if (Tick + 1 == Transition)
@@ -100,6 +120,12 @@ namespace Minnow.Pots
             {
                 var keys = PotInputs.Example(Tick);
                 bool pressed = Replay ? (keys & PotKeys.Brake) != 0 : brake.Active;
+                if(cycle!=null && !cycle.BrakeReady)
+                {
+                    // A held haul control cannot double as a brake command.
+                    cycle.BrakeReady=!pressed;
+                    pressed=false;
+                }
                 if (!braked && pressed) { brakeTick = Tick; landing.brake = landing.t; braked = true; }
                 if (braked && !lowering && !pressed) { lowerTick = Tick; landing.down = landing.t; lowering = true; }
                 bool pull = Replay ? (keys & PotKeys.Pull) != 0 : guide.Active;
@@ -115,7 +141,11 @@ namespace Minnow.Pots
         // in the transom frame. A client does not need to run either solver.
         public struct Pose
         {
-            public int Generation, Tick, Id;
+            public int Generation, Tick, Id, EndTick, ReleasedAt, ContactAt, SetAt, CastAt, HaulAt, TransferAt;
+            public SetPhase Phase;
+            public double WaveTime, Tilt, BuoyS, BuoyU, BuoyF, GaffS, GaffU, GaffF, Feed, Gate;
+            public bool Clear, Power, Pulling;
+            public bool Done => EndTick>0 && Tick>=EndTick;
             public double S, U, Angle, EyeS, EyeU, HookS, HookU, Paid, Tension, GuideLoad;
             public double Roll, Heave, Immersion, RailN, TableN, PeakRail, PeakTable, PeakLine;
             public int BrakeTick, LowerTick;
@@ -126,11 +156,20 @@ namespace Minnow.Pots
         {
             var a = landing;
             var b = new Pose { BrakeTick=brakeTick, LowerTick=lowerTick, Generation = Generation, Tick = Tick, Id = PotId, Paused = Paused };
+            b.EndTick=EndTick;
+            if(cycle!=null)
+            {
+                cycle.Fill(ref b);
+                b.TransferAt=transfer; b.Power=brake.Active; b.Pulling=guide.Active;
+                b.Clear=guide.Active && cycle.ReleasedAt<0;
+                if(!cycle.Picking) return b;
+                if(a!=null) b.Phase=a.locked?SetPhase.Secured:SetPhase.Landing;
+            }
             if (a == null)
             {
-                b.S = 4.5 + pickup.px; b.U = pickup.pz - Pickup.deck; b.Angle = pickup.angle;
-                b.EyeS = 4.5 + pickup.eyeX; b.EyeU = pickup.eyeZ - Pickup.deck;
-                b.HookS = 4.5 + pickup.anchorX; b.HookU = pickup.anchorZ - Pickup.deck;
+                b.S = 4.5 + pickup.px; b.U = pickup.pz - pickup.Bottom; b.Angle = pickup.angle;
+                b.EyeS = 4.5 + pickup.eyeX; b.EyeU = pickup.eyeZ - pickup.Bottom;
+                b.HookS = 4.5 + pickup.anchorX; b.HookU = pickup.anchorZ - pickup.Bottom;
                 b.Paid = pickup.paid; b.Tension = pickup.tension; b.Immersion = 1;
             }
             else
@@ -139,7 +178,7 @@ namespace Minnow.Pots
                 b.EyeS = TableS + a.ex; b.EyeU = a.ez;
                 b.HookS = TableS + a.hook; b.HookU = a.arm;
                 b.Paid = a.length; b.Tension = a.tension; b.GuideLoad = a.tag;
-                b.Roll = a.roll; b.Heave = a.heave; b.Immersion = Tick == Transition ? 1 : a.wet;
+                b.Roll = a.roll; b.Heave = a.heave; b.Immersion = (Tick == Transition || Tick == transfer) ? 1 : a.wet;
                 b.Braking = a.held; b.Seated = a.ready; b.Secured = a.locked;
                 b.PeakRail = a.peakRail; b.PeakTable = a.peakTable; b.PeakLine = a.peakT;
                 b.RailN = a.rail; b.TableN = a.table;

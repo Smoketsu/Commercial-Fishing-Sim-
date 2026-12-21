@@ -16,9 +16,9 @@ namespace Minnow.Pots {
   }
   public Landing(Pickup p,double wave=0,double stop=6.9,double lower=11.5,double traverse=4.2){
    phase=wave;brake=stop;down=lower;pace=traverse;
-   x=p.px+1.4;z=p.pz-Pickup.deck;a=p.angle;vx=p.vx;vz=p.vz;w=p.w;
-   ex=p.eyeX+1.4;ez=p.eyeZ-Pickup.deck;evx=p.ex;evz=p.ez;
-   hook=p.anchorX+1.4;arm=p.anchorZ-Pickup.deck;length=p.paid;rate=-p.rate;tension=p.tension;
+   x=p.px+1.4;z=p.pz-p.Bottom;a=p.angle;vx=p.vx;vz=p.vz;w=p.w;
+   ex=p.eyeX+1.4;ez=p.eyeZ-p.Bottom;evx=p.ex;evz=p.ez;
+   hook=p.anchorX+1.4;arm=p.anchorZ-p.Bottom;length=p.paid;rate=-p.rate;tension=p.tension;
   }
   public double lugX=>x-1.025*Cos(a);
   public double lugZ=>z-1.025*Sin(a);

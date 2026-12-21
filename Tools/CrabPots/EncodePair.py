@@ -7,8 +7,15 @@ def encode(folder, dest):
         rows=list(csv.DictReader(f))
     if len(rows)<2: raise ValueError('Need at least two logged frames')
     print(folder,len(rows),'frames',rows[0]['mode'],'ticks',rows[0]['tick'],'to',rows[-1]['tick'])
-    if int(rows[0]['tick'])>5 or rows[-1]['tick']!='1000':
-        raise ValueError('Incomplete run. Wait for a complete capture including tick 1000.')
+    expected=int(rows[-1].get('endTick','1000'))
+    if int(rows[0]['tick'])>5 or int(rows[-1]['tick'])!=expected:
+        raise ValueError('Incomplete run. Wait for the terminal frame.')
+    if rows[0]['mode']=='SetScript':
+        phases={r['phase'] for r in rows}
+        if expected!=3114 or not {'Tilting','Sinking','Set','Recovering','Hauling','Landing','Secured'}<=phases:
+            raise ValueError('Missing a full set-and-retrieve capture')
+    if any(int(b['tick'])<=int(a['tick']) for a,b in zip(rows,rows[1:])):
+        raise ValueError('Unordered captures')
     lines=['ffconcat version 1.0']
     for i,row in enumerate(rows):
         path=row['image']
@@ -26,14 +33,14 @@ def encode(folder, dest):
                         '-vf','fps=30,pad=ceil(iw/2)*2:ceil(ih/2)*2,tpad=stop_mode=clone:stop_duration=1',
                         '-c:v','libx264','-crf','17','-pix_fmt','yuv420p','-movflags','+faststart',str(dest)],check=True)
     finally: Path(f.name).unlink(missing_ok=True)
-    return rows[0]['station'],rows[0]['mode'],float(rows[-1]['elapsed'])
+    return rows[0]['station'],rows[0]['mode'],float(rows[-1]['elapsed']),rows[-1].get('run'),expected
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('host',type=Path);parser.add_argument('client',type=Path)
     args=parser.parse_args()
     a=encode(args.host,'NB20-host.mp4')
     b=encode(args.client,'NB20-client.mp4')
-    if a[0]==b[0] or a[1]!=b[1]: raise ValueError('Use opposite stations in the same run')
+    if a[0]==b[0] or a[1]!=b[1] or a[3:]!=b[3:]: raise ValueError('Use opposite stations in the same run')
     subprocess.run(['ffmpeg','-n','-v','error','-i','NB20-host.mp4','-i','NB20-client.mp4',
                     '-filter_complex','[0:v]scale=960:540[l];[1:v]scale=960:540[r];[l][r]hstack=inputs=2',
                     '-c:v','libx264','-crf','17','-pix_fmt','yuv420p','-movflags','+faststart','NB20-pair.mp4'],check=True)
