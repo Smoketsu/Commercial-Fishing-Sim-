@@ -93,6 +93,10 @@ namespace Minnow
     public sealed partial class Watch
     {
         public Danger Risk;
+        // RejoinTicks: how long the last living sailor has to reconnect, 60 seconds at 50 ticks a second.
+        public const int RejoinTicks=3000;
+        // away: ticks left of that wait, 0 when nobody is awaited. Host only, so it is not in Danger or Snapshot.
+        int away;
         public int Living
         {
             get
@@ -222,7 +226,9 @@ namespace Minnow
                 Rudder=Math.Clamp(Danger.Delta(Risk.Course,frame.Heading)*.045f-frame.Angular.Y*1.6f,-1,1);
             Risk.Water.Step();
             if(Risk.Water.Sunk) Risk.End=Loss.Flood;
-            else if(occupied && live==0) Risk.End=Loss.Wipe;
+            // Losing the connection is not dying. Wait for the last living sailor before calling a wipe.
+            else if(live>0) away=0;
+            else if(occupied && (away==0 || --away==0)) Risk.End=Loss.Wipe;
         }
     }
 }

@@ -112,6 +112,37 @@ namespace Minnow
             Check(w.Box.Velocity.Length()<1 && w.Crew[0].Protected>0,"Repeated tote hit");
         }
 
+        // A lost connection must not end the day at once when only ghosts are left aboard.
+        static void LastSailorDrops()
+        {
+            // w: the host's crew. f: a boat at the dock. cmd: no input from anyone.
+            var w=new Watch();var f=Dock();var cmd=new Command[6];
+            // Seat 0 is the host's ghost and seat 1 is the last living guest.
+            void Setup()
+            {
+                Array.Clear(w.Crew,0,6);w.Join(1);w.Join(2);w.StartTrip(6);
+                w.Crew[0].Mode=Mode.Ghost;w.Tick(cmd,f,f,sea);
+            }
+            void Run(int ticks) {for(int n=0;n<ticks;n++) w.Tick(cmd,f,f,sea);}
+
+            Setup();
+            var prior=w.ReleaseSeat(2); // prior: the guest's state, kept for their return.
+            w.Leave(2); // Sea Trial calls this again for the same guest.
+            Run(Watch.RejoinTicks-1);
+            Check(w.Risk.End==Loss.None,"Wiped while waiting for a reconnect");
+            int slot=w.Join(3);prior.Id=3;w.Crew[slot]=prior;Run(Watch.RejoinTicks);
+            Check(w.Risk.End==Loss.None && w.Living==1,"Reconnect did not save the day");
+            w.Crew[slot].Mode=Mode.Ghost;Run(1);
+            Check(w.Risk.End==Loss.Wipe,"Old wait delayed a real wipe");
+
+            Setup();w.Leave(2);Run(Watch.RejoinTicks-1);
+            Check(w.Risk.End==Loss.None,"Early wipe");
+            Run(1);Check(w.Risk.End==Loss.Wipe,"Nobody returned");
+
+            Setup();w.Leave(2);Setup();w.Crew[1].Mode=Mode.Ghost;Run(1);
+            Check(w.Risk.End==Loss.Wipe,"Wait carried into the next day");
+        }
+
         static void GhostWatch()
         {
             var w=new Watch();w.Join(1);w.Join(2);w.StartTrip(6);
