@@ -29,6 +29,8 @@ namespace Minnow
         V smoothing;
         string status="Ready";
         bool running;
+        VesselEvidence evidence;
+        bool evidenceStarted;
         ulong Me=>net.LocalClientId+1;
 
         void Awake()
@@ -48,10 +50,12 @@ namespace Minnow
             ocean.Set(0,1,0);
             vessel.ResetAtSea(false);
             CacheLimbs();PrepareContacts();PrepareSpray();LoadComfort();ReadDeckOptions();PrepareDeckSound();PrepareEngineering();PrepareProfile();
+            evidence=VesselEvidence.Open(this,false);
             allowPranks=PlayerPrefs.GetInt("minnow.pranks",1)!=0;
         }
         void OnDestroy()
         {
+            evidence?.Dispose();
             RemoveNet();
             DisposeEngineering();ClearChart();if(marine) Destroy(marine);
             if (Active==this) Active=null;
@@ -91,7 +95,9 @@ namespace Minnow
             if (!host && (!System.Net.IPAddress.TryParse(address,out var ip) ||
                     ip.AddressFamily!=System.Net.Sockets.AddressFamily.InterNetwork))
             {status="Enter the host's IPv4 address";return;}
-            if(!PreparePort(host,payday)) return;
+            // Standalone profiling uses only practice. Do not rewrite player identity or saves.
+            if(evidence==null){if(!PreparePort(host,payday))return;}
+            else if(payday)return;
             ConfigureNet(fitNet && !payday);
             ClearPresence();
             if(oceanMode!=0)SetOceanMode(0);
@@ -167,7 +173,7 @@ namespace Minnow
         void FixedUpdate()
         {
             if (!running || !net.IsListening || net.ShutdownInProgress || local==null || !local.IsSpawned) return;
-            var cmd=ReadCommand(++sequence);
+            var cmd=evidence==null?ReadCommand(++sequence):new Command{Seq=++sequence,Yaw=yaw,Pitch=pitch};
             history[sequence%128]=cmd;
             var packet=new InputPacket{A=history[(sequence+126)%128],B=history[(sequence+127)%128],C=cmd};
             if (net.IsHost) Receive(Me,packet);
@@ -300,6 +306,18 @@ namespace Minnow
         }
         void LateUpdate()
         {
+            if(evidence!=null){
+                if(!evidenceStarted){
+                    evidenceStarted=true;
+                    Connect(evidence.Seat==0);
+                    if(evidence.Seat==0)Preset(1);
+                }
+                if(local && local.IsSpawned && latest.Tick>0){
+                    int count=0;
+                    for(int i=0;i<6;i++)if(latest.At(i).Id!=0)count++;
+                    evidence.Step(count,latest.Tick,-1,true);
+                }
+            }
             if (running && !net.IsListening && !net.ShutdownInProgress)
             {
                 RemoveNet();

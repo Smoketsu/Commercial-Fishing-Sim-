@@ -36,6 +36,7 @@ namespace Minnow.Heron
             if(source.clip)source.Play();
             return source;
         }
+        VesselEvidence evidence;
         HeronDrill driver;
         readonly int[] lastInput=new int[6],actions=new int[6];
         bool automated,reported,priorBackground;
@@ -43,7 +44,9 @@ namespace Minnow.Heron
         {
             if(Application.isEditor)return;
             var args=System.Environment.GetCommandLineArgs();
-            if(System.Array.IndexOf(args,"-b31Host")>=0)StartTrip(0);
+            evidence=VesselEvidence.Open(this,true);
+            if(evidence!=null)StartTrip(evidence.Seat==0?0:-1);
+            else if(System.Array.IndexOf(args,"-b31Host")>=0)StartTrip(0);
             else if(System.Array.IndexOf(args,"-b31Join")>=0)StartTrip(-1);
         }
         public void InputReceived(int seat,Command cmd)
@@ -89,7 +92,7 @@ namespace Minnow.Heron
             }
             Transport.SetConnectionData(mode<0?address:"127.0.0.1",7784,"0.0.0.0");
             var args=System.Environment.GetCommandLineArgs();
-            automated=!Application.isEditor&&(System.Array.IndexOf(args,"-b31Host")>=0||System.Array.IndexOf(args,"-b31Join")>=0);
+            automated=evidence!=null||!Application.isEditor&&(System.Array.IndexOf(args,"-b31Host")>=0||System.Array.IndexOf(args,"-b31Join")>=0);
             driver=new HeronDrill();reported=false;
             System.Array.Clear(actions,0,6);
             connecting=true;notice="";move=click=lastChange=lastLost=0;
@@ -116,6 +119,7 @@ namespace Minnow.Heron
         {
             me=seat;yaw=w.Crew[seat].Yaw;pitch=w.Crew[seat].Pitch;
             outside=false;Capture(!automated);
+            if(automated)help=false;
             if(automated)Debug.Log("B31 ready "+HeronDrill.Roles[seat]);
         }
         public void Receive(byte[] packet)
@@ -138,6 +142,7 @@ namespace Minnow.Heron
         void OnDestroy()
         {
             if(Active==this){Active=null;Application.runInBackground=priorBackground;Capture(false);Time.fixedDeltaTime=priorStep;}
+            evidence?.Dispose();
             view?.Dispose();
         }
         void FixedUpdate()
@@ -146,6 +151,8 @@ namespace Minnow.Heron
             if(Local&&Local.IsSpawned&&me>=0&&(automated||k==null)){
                 var cmd=automated?driver.Sample(State,me,++move):new Command{Seq=++move,Yaw=yaw,Pitch=pitch};
                 yaw=cmd.Yaw;pitch=cmd.Pitch;
+                // Angle only the local review camera. Leave steering and network inputs unchanged.
+                if(automated&&me==0&&State.Pilot==0)pitch=23;
                 Local.MoveRpc(move,cmd.X,cmd.Z,yaw,pitch,(byte)cmd.Keys);
                 if(automated&&driver.Action!=Job.None)Local.UseRpc(++click,(byte)driver.Action,driver.Alternate);
             }else if(Local&&Local.IsSpawned&&me>=0&&k!=null){
@@ -170,7 +177,7 @@ namespace Minnow.Heron
                 }else live++;
             }
             if(automated&&Host.DrillStart==0&&live==6){
-                Host.DrillStart=Host.Tick+150;Host.Storm=1;
+                Host.DrillStart=Host.Tick+(evidence!=null&&!evidence.Film?1500:150);Host.Storm=1;
                 Debug.Log("B31 all six seats connected, drill starts at "+Host.DrillStart);
             }
             Host.Step();
@@ -194,7 +201,7 @@ namespace Minnow.Heron
             if(!Net.IsListening||(me>=0&&!Local)){
                 StopTrip("Connection ended. "+Net.DisconnectReason);return;
             }
-            if(k==null)return;
+            if(k==null || evidence!=null)return;
             if(k.escapeKey.wasPressedThisFrame){StopTrip("");return;}
             if(me<0||!Local||!Local.IsSpawned)return;
             if(automated){
@@ -227,6 +234,11 @@ namespace Minnow.Heron
             wind.volume=lower?.04f:.14f+.095f*w.Storm;
             winch.volume=w.NetTime>0&&w.Power&&Mathf.Abs(w.Knots)<3.5f?.28f:0;
             if(me<0)return;
+            if(evidence!=null){
+                int live=0;
+                foreach(var crew in w.Crew)if(crew.Active)live++;
+                evidence.Step(live,w.Tick-w.DrillStart,w.Boxes,w.DrillStart>0 || live==1);
+            }
             if(w.LostToDeck!=lastLost&&impact)effect.PlayOneShot(impact,.69f);
             else if(w.Revision!=lastChange&&latch)effect.PlayOneShot(latch,.24f);
             lastLost=w.LostToDeck;lastChange=w.Revision;

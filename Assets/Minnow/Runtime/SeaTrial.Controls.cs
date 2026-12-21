@@ -25,6 +25,7 @@ namespace Minnow
         }
         void Update()
         {
+            if(evidence!=null)return;
             fps=Mathf.Lerp(fps,1/Mathf.Max(.001f,Time.unscaledDeltaTime),.075f);
             var k=Keyboard.current;var mouse=Mouse.current;
             if (k==null || local==null || !local.IsSpawned) return;
