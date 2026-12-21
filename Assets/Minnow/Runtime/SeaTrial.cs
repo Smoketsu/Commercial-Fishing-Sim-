@@ -107,6 +107,9 @@ namespace Minnow
             if(company!=null) Moor(false);
             else if(host && dynamicPractice){Moor(true);sim.EnableGrounds(practiceSeed);}
             else {vessel.ResetAtSea(host);previous=vessel.Pose;}
+#if DEVELOPMENT_BUILD
+            if(host && netScript)transport.SetConnectionData("127.0.0.1",udp,"127.0.0.1");
+#endif
             running=host ? net.StartHost() : net.StartClient();
             status=running ? "Connecting..." : "Start failed. Check Console.";
         }

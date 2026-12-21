@@ -26,6 +26,9 @@ namespace Minnow
         void Update()
         {
             fps=Mathf.Lerp(fps,1/Mathf.Max(.001f,Time.unscaledDeltaTime),.075f);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            if(UpdateNetTrial())return;
+#endif
             var k=Keyboard.current;var mouse=Mouse.current;
             if (k==null || local==null || !local.IsSpawned) return;
             if(ScreenState!=PortView.Sailing || menu || latest.RecoveryClock.Active || !Application.isFocused)
@@ -130,6 +133,9 @@ namespace Minnow
         Command ReadCommand(int seq)
         {
             var cmd=new Command{Seq=seq,Yaw=yaw,Pitch=pitch};
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            if(netScript){DriveNetTrial(ref cmd);return cmd;}
+#endif
             var k=Keyboard.current;
             if(releaseButtons && !chartOpen)return cmd;
             if(k!=null && Application.isFocused && !menu && ScreenState==PortView.Sailing && k.nKey.isPressed && HasChart(latest.Get(Me)))

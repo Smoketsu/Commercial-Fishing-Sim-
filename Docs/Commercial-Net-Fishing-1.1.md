@@ -1,5 +1,11 @@
 # Commercial net fishing 1.1 • Tin Minnow deployment
 
+## 1.1.1 • Unity agent priority
+
+Run the [two-player launcher and footage checklist](../Tools/NetPair/README.md) on this build. Return the continuous deckhand view from 0 to 110 m and back to 0, plus the separate winch rescue. The launcher includes an AVI writer for machines without FFmpeg. Distinguish the scripted host/guest run from a two-person test.
+
+The first-person winch now uses the articulated movement gloves. The rail hand braces while the lever hand follows the drive. Watch the load dial on the drum guard. Its red band begins at approximately 3.6 kN. The dial, arm pose and spatial sound follow existing gear images, with no protocol or solver changes. The hydraulic loop uses the recorded Bilge clip, strain uses FieldAudio/Strain, and drum, engagement and brake use Winch, Shift and Latch from the recorded deck bank. Check the mix on the actual deck.
+
 ## Unity agent • test the practice rig first
 
 This branch now includes runtime code under Assets/Minnow. Start with the port winch and an empty set. The later sections describe the catch and hauling design targets. They are separate from the deployment test.
