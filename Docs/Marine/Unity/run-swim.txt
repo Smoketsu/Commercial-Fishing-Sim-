@@ -1,0 +1,15 @@
+done=FINISHED all 42 steps
+start mode=swim focused=True
+compare Mackerel -> tick=-1 mode=0 load=0.00 pull=0.00 slack=0.00 count=0 holder=0 prompt=[] event=[]
+swim -> tick=-1 mode=0 load=0.00 pull=0.00 slack=0.00 count=0 holder=0 prompt=[] event=[]
+compare Herring -> tick=-1 mode=0 load=0.00 pull=0.00 slack=0.00 count=0 holder=0 prompt=[] event=[]
+swim -> tick=-1 mode=0 load=0.00 pull=0.00 slack=0.00 count=0 holder=0 prompt=[] event=[]
+compare Pollock -> tick=-1 mode=0 load=0.00 pull=0.00 slack=0.00 count=0 holder=0 prompt=[] event=[]
+swim -> tick=-1 mode=0 load=0.00 pull=0.00 slack=0.00 count=0 holder=0 prompt=[] event=[]
+compare Cod -> tick=-1 mode=0 load=0.00 pull=0.00 slack=0.00 count=0 holder=0 prompt=[] event=[]
+swim -> tick=-1 mode=0 load=0.00 pull=0.00 slack=0.00 count=0 holder=0 prompt=[] event=[]
+compare Halibut -> tick=-1 mode=0 load=0.00 pull=0.00 slack=0.00 count=0 holder=0 prompt=[] event=[]
+swim -> tick=-1 mode=0 load=0.00 pull=0.00 slack=0.00 count=0 holder=0 prompt=[] event=[]
+back -> tick=-1 mode=0 load=0.00 pull=0.00 slack=0.00 count=0 holder=0 prompt=[] event=[]
+FINISHED all 42 steps
+
