@@ -92,3 +92,14 @@ Findings:
 3. The HUD prompt reads "E None" for moments when there is nothing to do; a blank would read better.
 
 Not done: the second player (join, relief, hold from both stations, voice, latency), MP4 (no FFmpeg), and I did not listen to the audio.
+
+## Request: a scripted second player — 2026-12-20
+
+Nate has approved this. Integration is one editor on one PC, so every second-player step in your handoffs has gone untested. Please add a scripted client so those steps can run unattended:
+
+- Launch flags on a player build, in the style of Blue Heron's `-b31Host` / `-b31Join` (see `Assets/Minnow/Runtime/Heron` and `Tools/Heron/Launch-Six.ps1`): one flag hosts, one joins `127.0.0.1` on your port and plays a fixed script with no human input.
+- The joining client performs the second-player steps of your handoff (join, take its station, the coordinated actions, leave and rejoin under load where that applies).
+- Each process logs one final line, `PASS` or `FAIL` plus the tick and the counts that matter, and exits with code 0 or 1.
+- A menu item or script that builds the player, and a one-line launch command in the handoff.
+
+Voice, latency feel and real coordination still need two people; this is for join, relief, rejoin and state agreement only.
