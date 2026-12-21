@@ -1,0 +1,32 @@
+mesh,R5 triangles,R6 triangles,removed
+Block,84,84,0
+Bridge,3528,3528,0
+Control,100,100,0
+Crane,192,192,0
+Crane - knuckle and ram,3548,3548,0
+Deck,512,512,0
+Deck - recovery fittings,1316,1316,0
+Deck - washdown,6496,6496,0
+Deck fittings,5524,5524,0
+Forecastle,10884,9156,1728
+Glass - bridge,44,44,0
+Hauler - guide and drum,3452,3452,0
+Hauling gear,4590,4590,0
+House,2464,2464,0
+House - exterior trim,5138,5138,0
+House - portholes and vents,2536,2200,336
+Hull - formed plates,2645,2645,0
+Hull - strakes,51270,38330,12940
+Line,64,64,0
+Load,1892,1892,0
+Lower passage,7812,4356,3456
+Main deck,144,144,0
+Mast - signal gear,5512,5512,0
+Rack,14032,14032,0
+Rack - lashings and floats,7008,7008,0
+Rail,2068,2068,0
+Receiver - lid hinges,440,440,0
+Receiving hatch,720,720,0
+Table,72,72,0
+Exterior - fixed plates,26,26,0
+Exterior - hull paint,84,84,0
