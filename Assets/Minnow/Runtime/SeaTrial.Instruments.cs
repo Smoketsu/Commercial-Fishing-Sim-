@@ -41,6 +41,23 @@ namespace Minnow
             view.panel.SetPropertyBlock(litPanel);
         }
 
+        MaterialPropertyBlock dayPanel,litPanel;
+        float panelLevel;
+        void PanelLight(float level)
+        {
+            if(panelLevel==level || !view.panel)return;
+            panelLevel=level;
+            if(level==0)
+            {
+                view.panel.SetPropertyBlock(dayPanel);
+                return;
+            }
+            // Preserve the live texture and its warning colours, even when
+            // the readings are static and the normal repaint is skipped.
+            litPanel.SetVector("_EmissiveColor",new Vector4(2+340*level,2+310*level,2+270*level,1));
+            view.panel.SetPropertyBlock(litPanel);
+        }
+
         void ClearGauges()
         {
             PanelLight(0);
