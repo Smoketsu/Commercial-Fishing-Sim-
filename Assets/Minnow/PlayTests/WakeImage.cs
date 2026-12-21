@@ -197,6 +197,7 @@ namespace Minnow
             // releases its buffers. This fence is solely for Play Mode tests.
             if(SystemInfo.supportsAsyncGPUReadback)AsyncGPUReadback.WaitAllRequests();
             yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            yield return null; // HullContact finds its Ocean in Start, which the warmup below reads
             var trial=SeaTrial.Active;
             var ocean=trial.ocean;
             var fx=ocean.contact;
