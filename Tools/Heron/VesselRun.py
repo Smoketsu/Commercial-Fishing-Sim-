@@ -26,7 +26,7 @@ def summary(path):
                 p50_ms=percentile(50), p95_ms=percentile(95), p99_ms=percentile(99),
                 over_50_ms=sum(t > 50 for t in times), first_tick=int(rows[0]["tick"]),
                 last_tick=int(rows[-1]["tick"]), max_boxes=max(int(r["boxes"]) for r in rows),
-                medians={k:median(k) for k in ("cpu_ms","gpu_ms","draw_calls","setpass","triangles","texture_bytes")})
+                medians={k:median(k) for k in ("cpu_ms","main_ms","wait_ms","render_ms","gpu_ms","draw_calls","setpass","triangles","texture_bytes")})
 
 def log(path):
     return path.read_text(encoding="utf-8",errors="replace") if path.is_file() else ""
@@ -45,7 +45,8 @@ def wait_for(processes, logs, test, seconds):
         time.sleep(.5)
     raise TimeoutError(f"Player timeout. Inspect {logs[0].parent}")
 
-def play(player, out, film, count, heron):
+def play(player, out, film, count, heron, without=""):
+    # without: comma-separated scene parts for the player to switch off, such as "sea,shadows".
     if not player.is_file() or not player.with_name(player.stem+"_Data").is_dir():
         raise ValueError(f"Supply a built Unity player and data folder for {player}")
     roles = ROLES[:count] if heron else ["Minnow"+str(i+1) for i in range(count)]
@@ -58,6 +59,8 @@ def play(player, out, film, count, heron):
             cmd=[str(player),"-screen-fullscreen","0","-screen-width",str(width),
                  "-screen-height",str(height),"-logFile",str(logs[-1]),
                  "-vesselRun",mode,str(count),str(i),str(out/name)]
+            if without:
+                cmd += ["-vesselWithout", without]
             processes.append(subprocess.Popen(cmd,cwd=str(player.parent)))
             wait_for(processes,logs,lambda t: f"VESSEL READY {i}" in t[-1],150)
             if heron and f"B31 ready {name}" not in log(logs[-1]):
@@ -130,7 +133,10 @@ if __name__=="__main__":
     p.add_argument("--build",type=Path,default=Path("Build"))
     p.add_argument("--seats",type=int,choices=[1,6],default=6)
     p.add_argument("--boat",choices=["both","heron","minnow"],default="both")
+    p.add_argument("--without",default="",help="Blue Heron parts to switch off: sea,shadows,lamps,glass,hull,hud")
     args=p.parse_args()
+    if args.without and (args.mode!="profile" or args.boat!="heron"):
+        p.error("--without needs profile and --boat heron")
     root=args.output.resolve()
     build=args.build.resolve()
     if args.mode in ("film","assemble") and not shutil.which("ffmpeg"):
@@ -141,7 +147,7 @@ if __name__=="__main__":
         for boat,exe in [("minnow","SeaTrial/Minnow.exe"),("heron","BlueHeron/BlueHeron.exe")]:
             if args.boat in ("both",boat):
                 (root/boat).mkdir()
-                play(build/exe,root/boat,False,args.seats,boat=="heron")
+                play(build/exe,root/boat,False,args.seats,boat=="heron",args.without)
     else:
         if args.mode=="film":
             play(build/"BlueHeron/BlueHeron.exe",root,True,6,True)

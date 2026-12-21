@@ -104,6 +104,9 @@ namespace Minnow.Editor
             if(EditorApplication.isPlayingOrWillChangePlaymode)return;
             if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
             Create();
+            // Release players report no CPU or GPU times unless this project setting is on.
+            // Tin Minnow's builder makes a development player, where it is always on.
+            PlayerSettings.enableFrameTimingStats=true;
             System.IO.Directory.CreateDirectory("Build/BlueHeron");
             var report=BuildPipeline.BuildPlayer(new[]{ScenePath},"Build/BlueHeron/BlueHeron.exe",
                 BuildTarget.StandaloneWindows64,BuildOptions.None);

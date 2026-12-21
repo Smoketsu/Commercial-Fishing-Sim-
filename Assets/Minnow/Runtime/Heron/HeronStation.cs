@@ -46,6 +46,7 @@ namespace Minnow.Heron
             if(Application.isEditor)return;
             var args=System.Environment.GetCommandLineArgs();
             evidence=VesselEvidence.Open(this,true);
+            evidence?.Strip(Sea,GameObject.Find("Heron motion"));
             if(evidence!=null)StartTrip(evidence.Seat==0?0:-1);
             else if(System.Array.IndexOf(args,"-b31Host")>=0)StartTrip(0);
             else if(System.Array.IndexOf(args,"-b31Join")>=0)StartTrip(-1);
@@ -246,6 +247,7 @@ namespace Minnow.Heron
         }
         void OnGUI()
         {
+            if(evidence!=null&&evidence.Without("hud"))return;
             float scale=Mathf.Min(Screen.width/990f,Screen.height/550f);
             GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
             float width=Screen.width/scale,height=Screen.height/scale;
