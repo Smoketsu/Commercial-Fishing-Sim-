@@ -1,0 +1,14 @@
+Wake Storm 30: 193 control changes >8, 253501 brighter and 664 darker by >12 on stable pixels (green channel)
+Wake Storm 30: 11500 lux, foam (1196.99000, 1322.11100, 1400.63500, 0.01176), sea 2, 0 display misses
+Wake Storm 255: 1855 vertices vs 1393, 453 live display queries, 115 control mesh queries
+Wake Storm 255: 12 control changes >8, 70923 brighter and 13 darker by >12 on stable pixels (green channel)
+Wake Storm 255: 11500 lux, foam (1196.99000, 1322.11100, 1400.63500, 0.01176), sea 2, 0 display misses
+Wake Storm 317: 4264 vertices vs 3793, 530 live display queries, 137 control mesh queries
+Wake Storm 317: 0 control changes >8, 79678 brighter and 7 darker by >12 on stable pixels (green channel)
+Wake Storm 317: 11500 lux, foam (1196.99000, 1322.11100, 1400.63500, 0.01176), sea 2, 0 display misses
+Wake Storm 475: 1394 vertices vs 975, 480 live display queries, 123 control mesh queries
+Wake Storm 475: 0 control changes >8, 125592 brighter and 12 darker by >12 on stable pixels (green channel)
+Wake Storm 475: 11500 lux, foam (1196.99000, 1322.11100, 1400.63500, 0.01176), sea 2, 0 display misses
+Wake Storm course, retries=28 recovered=6 unavailable=0 rejected=0
+Wake Storm prior rejects=2 recovered by wide search=2 budget hits=0 first wide tick=-63
+Storm gear port=65.3 starboard=54.0 continuous reverse=6.42s gear gaps=0 host misses=0 display misses=0 wide=0 recovered=0 limited=0

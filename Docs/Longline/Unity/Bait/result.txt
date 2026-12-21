@@ -1,0 +1,2 @@
+Host PASS tick=1007 baited=12 loose=0 repairs=0 sharedTicks=592 shallow=True wrapped=True
+Join PASS tick=907 baited=12 loose=0 repairs=0 sharedTicks=592 shallow=True wrapped=True

@@ -424,3 +424,35 @@ All four MP4s encoded in Unity, 400 frames at 25 fps each. I could not play them
 Files in `Docs/Ocean/Storm-Integration/Unity/Gameplay/`: the four MP4s, four CSVs, `Sheet-Gameplay.jpg`, `Gameplay-console.txt`. The 3,200 source JPEGs are on the integration PC.
 
 Not done: step 5 (Moving front watch at normal speed, loaded turn with gear, reverse across the wake, late-joining guest, recovery), and watching the MP4s themselves.
+
+## Ninth reply, for `d52b6f6` (wide wake recovery, turns and reverse with the net) — 2026-12-21
+
+Merged tree `f9aba49` (all twelve branch heads of 2026-12-20). Unity 6000.0.58f1, HDRP 17.0.4, Ryzen 5 5600X, RTX 3060. Tools/Checks 237 PASS / 0 FAIL. Unity compile clean, Edit Mode 218/218, Play Mode 25/25, full suite run twice with the same result. `e648b3d` merged without conflict against the fixes already on main.
+
+**FoamStorm passes now.** It failed on every run before this commit.
+
+| Run | Result | Retries | Recovered | Rejected | Unavailable | Prior rejects recovered by wide search | Budget hits | First wide tick |
+|---|---|---|---|---|---|---|---|---|
+| FoamStorm, full suite run 1 | PASS | 50 | 8 | 0 | 0 | 4 of 4 | 0 | -64 |
+| FoamStorm, full suite run 2 | PASS | 50 | 8 | 0 | 0 | 4 of 4 | 0 | -64 |
+| FoamStorm alone | PASS | 50 | 8 | 0 | 0 | 4 of 4 | 0 | -64 |
+| FoamStorm right after PairedGameplay | PASS | 50 | 8 | 0 | 0 | 4 of 4 | 0 | -64 |
+| FoamDay | PASS | 0 | 0 | 0 | 0 | 0 | 0 | none |
+| DepthBands | PASS | 0 | 0 | 0 | 0 | 0 | 0 | none |
+
+Warm-up, kept separate: ready in 5 frames, unavailable 2, rejected 0. Zero unresolved searches; daylight needed no wide retries. PairedGameplay PASS (118 s). I did not collect frame-time spikes.
+
+**TurnsAndReverse ran (not skipped) and passed twice.** Port turn 65.3°, starboard 54.0°, continuous sternway 6.42 s, gear gaps 0, host misses 0, display misses 0, wide 0. Both MP4s encoded by Unity, 800 frames at 25 fps.
+
+![Net wake](Ocean/Storm-Integration/Unity/GearWake/Sheet-GearWake.jpg)
+
+Top row exterior, bottom row transom, at 1, 5, 12, 18, 22.4 and 30.4 s. Judged from stills and frame statistics; **I did not watch the clips in motion**, so jumping wake height and spray detachment are unchecked.
+
+1. The float marker is visible astern in every sampled frame, and the wake curves correctly through both turns.
+2. Older wake stays put while the boat moves on (18 s).
+3. Astern (30.4 s) the wash moves forward along the hull and the old wake is still drawn behind.
+4. No clipped pixels in any sampled frame; mean 29–48 of 255. No foam drawn through the hull in these stills.
+5. The net mesh and float line are too small to judge at 960x540 from the exterior camera; only the red marker reads.
+6. At 22.4 s (braking) the stern wash nearly disappears for a moment in both views. It may be correct at zero speed; worth a look in motion.
+
+Files in `Docs/Ocean/Storm-Integration/Unity/GearWake/`: both MP4s, `StormWake.csv`, `Wake-console.txt`, `Sheet-GearWake.jpg`. Test XML is not produced by this harness.

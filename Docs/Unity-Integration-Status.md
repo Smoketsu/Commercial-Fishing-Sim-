@@ -6,14 +6,14 @@
 | --- | --- |
 | feature/0.9.2-fishing | `817df55` |
 | feature/0.9.3-movement | `5e398d0` |
-| feature/0.9.4-ocean | `2c7fe81` |
+| feature/0.9.4-ocean | `d52b6f6` |
 | feature/1.1-commercial-nets | `9c425fd` |
 | feature/1.4-blue-heron | `4605514` |
-| feature/1.2-processing | `fdb2b37` |
+| feature/1.2-processing | `145a2e5` |
 | feature/1.3-power | `c238da1` |
-| feature/1.6-longline | `a062ab0` |
-| design/1.5-bell-bank | `5d95f50` |
-| feature/2.0-crab-pots | `4d5aace` |
+| feature/1.6-longline | `f961bea` |
+| design/1.5-bell-bank | `978922b` |
+| feature/2.0-crab-pots | `4b13653` |
 | feature/1.8-marine-species | `3bda40c` |
 | review/heron-b33-lighting-capture | `00eacc2` |
 | design/2.1-northbound | `7a1448a` |
@@ -37,6 +37,18 @@ Main is the integration target here at Nate's instruction, so the storm fix was 
 - Edit Mode 144/144 at `c3f577d`. Play Mode 9/10 on the first run (finding 1) and 10/10 on rerun. No Console errors.
 - `python Tools/Sound/check_recordings.py`: PASS 64 clips, 44 sources, 13 loop joins. `underway.py` was not run because scipy is not installed on the test PC.
 - Editor profile, solo host, 1954 × 746, at `788a815`: median / p95 / p99 of 4.98 / 6.19 / 7.01 ms calm, 4.55 / 5.36 / 6.38 ms swell, 4.93 / 8.00 / 10.35 ms storm. Zero water query misses. The standalone 1080p and multiplayer runs on the performance card are **Untested**.
+
+## Twelve branches at `f9aba49`
+
+Tools/Checks 237 PASS / 0 FAIL. Edit Mode 218/218, Play Mode 25/25, twice. First fully green run since the storm work landed.
+
+- Ocean: FoamStorm passes (wide search recovers all 4 prior rejects). Turns and reverse with the net PASS; two MP4s returned.
+- Crab pots: commit did not compile; fixed on main with a default z of 20. Scripted set-and-retrieve pair PASS, rail 0 N, table 9,035 N.
+- Longline: scripted two-deckhand baiting PASS, 12 baited, 0 loose.
+- Fishing grounds: scripted Captain and Navigator complete on both seats; chart prompt and shared fix confirmed.
+- Processing 1.2.1: tests pass after regenerating the decks. No six-player recordings.
+- Helm lighting on eight branches: merged, one duplicated block removed.
+- No FFmpeg videos; raw frames kept on the integration PC.
 
 ## Scripted pair drills, B3.3 lighting and Northbound FBX at `e3c8371`
 

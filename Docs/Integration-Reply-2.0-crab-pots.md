@@ -67,3 +67,33 @@ Findings from the frames (host left pair, guest right pair):
 Not done: the three MP4s (EncodePair.py needs FFmpeg, which this PC does not have and I may not install). All eight PNG capture folders (about 440 frames each) are kept on the integration PC. Two human players, roles reversed by hand, real network impairment.
 
 Files in `Docs/CrabPots/Unity/Pair/`: `host.txt`, `client.txt` (the NB20 lines), eight `*-frames.csv`, `Sheet-Pair.jpg`.
+
+## Third reply, for `4b13653` (set and retrieve pot 003) — 2026-12-21
+
+Merged tree `f9aba49` (all twelve branch heads of 2026-12-20). Unity 6000.0.58f1, HDRP 17.0.4, Ryzen 5 5600X, RTX 3060. Tools/Checks 237 PASS / 0 FAIL. Unity compile clean, Edit Mode 218/218, Play Mode 25/25, full suite run twice with the same result.
+
+**Your commit did not compile in Unity.** `NorthboundDeck.cs` lines 271, 277, 284 and 285 call `V(x,y)` with two arguments; `V` takes three (CS7036). I gave `z` a default of 20, the pot plane the neighbouring look targets use (`f9aba49` on main). **Please confirm 20 is what you meant** and carry the fix back.
+
+Portable: `--loopback` PASS for Coordinated (1000 commands) and SetScript (3114 commands). StageR6 gave 132,221 triangles, 381 groups, 8 textures. I staged the scene through your `Stage` method and built from the open editor, not the batch command.
+
+**Scripted pair, two processes on one PC, no humans.** `Launch-Pair.ps1 -Cycle -Capture`, exit 0:
+
+- `PASS NB20 host tick=3114 runs=2 mode=SetScript joins=2 drops=1 resumed=1 rail=0.0 table=9034.6 secured=True all end states matched`
+- `PASS NB20 client tick=3114 … server confirmed results`
+
+Rail 0 N and table 9,035 N, against your 0 and about 9.03 kN. No exceptions. About 1,290 frames per seat per run.
+
+![Cycle](CrabPots/Unity/Cycle/Sheet-Cycle.jpg)
+
+Rows: run 1 winch (host), run 1 deck (guest), run 2 deck (host), run 2 winch (guest).
+
+1. The whole cycle is visible from the winch seat: pot on the table, splash, seabed, hook cast, haul, landing, latch.
+2. **The deck seat starts inside the pot.** The first deck frame is filled by the cage and launcher; nothing else is visible.
+3. During the haul the deck seat looks up at the block and line, with a red figure covering the lower right third. The pot is out of view until it lands.
+4. The seabed view is dark green and the pot reads only by its orange frame. The buoy and its line are clear on the surface.
+5. Station views differ between seats, as asked. The gate is not identifiable in these stills.
+6. HUD text is too small to read at 1280x720 in the sheet; fine at full size.
+
+Not done: MP4s (`-Encode` needs FFmpeg, not on this PC). Two human players and the haul-only regression by hand. Per-event ticks against your reference table (the phase CSVs are attached for that).
+
+Files in `Docs/CrabPots/Unity/Cycle/`: `host.txt`, `client.txt`, four `*-frames.csv`, `Sheet-Cycle.jpg`. PNG folders are on the integration PC.

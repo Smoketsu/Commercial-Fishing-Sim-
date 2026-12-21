@@ -1,0 +1,4 @@
+Unity 6000.0.58f1   WindowsPlayer   1280x720
+Scene Assets/MinnowGeneratedLongline/NeedleSound.unity
+Run script-rack-guest   fixedDeltaTime 0.01999999
+Scripted first-person rack test, public view. No human operators.
