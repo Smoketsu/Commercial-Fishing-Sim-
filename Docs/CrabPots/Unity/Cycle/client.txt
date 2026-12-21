@@ -1,0 +1,36 @@
+NB20 ready client
+NB20 phase HaulOnly run=0 pot=3 tick=0 S=5.708 U=-8.454 scope=10.48
+NB20 phase Ready run=1 pot=3 tick=0 S=3.100 U=1.300 scope=2.45
+NB20 phase Tilting run=1 pot=3 tick=56 S=3.102 U=1.305 scope=2.45
+NB20 phase Rolling run=1 pot=3 tick=154 S=3.334 U=1.971 scope=2.45
+NB20 phase Released run=1 pot=3 tick=206 S=4.784 U=1.457 scope=2.45
+NB20 phase Sinking run=1 pot=3 tick=233 S=6.241 U=-0.539 scope=2.45
+NB20 phase Settling run=1 pot=3 tick=705 S=10.739 U=-21.551 scope=26.47
+NB20 phase Set run=1 pot=3 tick=765 S=10.773 U=-21.610 scope=26.47
+NB20 phase Casting run=1 pot=3 tick=854 S=10.776 U=-21.614 scope=26.47
+NB20 phase Recovering run=1 pot=3 tick=937 S=10.778 U=-21.614 scope=26.47
+NB20 phase Feeding run=1 pot=3 tick=1105 S=10.784 U=-21.614 scope=26.47
+NB20 phase Gate run=1 pot=3 tick=1240 S=10.788 U=-21.614 scope=26.47
+NB20 phase Power run=1 pot=3 tick=1261 S=10.789 U=-21.614 scope=26.47
+NB20 phase Hauling run=1 pot=3 tick=1366 S=10.792 U=-21.614 scope=26.47
+NB20 phase Landing run=1 pot=3 tick=2264 S=6.741 U=-4.867 scope=7.18
+NB20 phase Secured run=1 pot=3 tick=3022 S=3.063 U=1.295 scope=3.06
+NB20 SetScript Guide generation 1 tick 3114 brake 2576 lower 2843 rail 0.0 table 9034.6 secured True
+NB20 phase Ready run=2 pot=3 tick=0 S=3.100 U=1.300 scope=2.45
+NB20 phase Tilting run=2 pot=3 tick=57 S=3.103 U=1.310 scope=2.45
+NB20 phase Rolling run=2 pot=3 tick=154 S=3.334 U=1.971 scope=2.45
+NB20 phase Released run=2 pot=3 tick=207 S=4.838 U=1.432 scope=2.45
+NB20 phase Sinking run=2 pot=3 tick=234 S=6.292 U=-0.639 scope=2.45
+NB20 phase Settling run=2 pot=3 tick=704 S=10.735 U=-21.557 scope=26.47
+NB20 phase Set run=2 pot=3 tick=767 S=10.773 U=-21.613 scope=26.47
+NB20 phase Casting run=2 pot=3 tick=852 S=10.775 U=-21.614 scope=26.47
+NB20 phase Recovering run=2 pot=3 tick=935 S=10.778 U=-21.614 scope=26.47
+NB20 phase Feeding run=2 pot=3 tick=1105 S=10.784 U=-21.614 scope=26.47
+NB20 phase Gate run=2 pot=3 tick=1241 S=10.788 U=-21.614 scope=26.47
+NB20 phase Power run=2 pot=3 tick=1261 S=10.789 U=-21.614 scope=26.47
+NB20 phase Hauling run=2 pot=3 tick=1366 S=10.792 U=-21.614 scope=26.47
+NB20 ready client
+NB20 phase Landing run=2 pot=3 tick=2265 S=6.745 U=-4.845 scope=7.15
+NB20 phase Secured run=2 pot=3 tick=3020 S=3.063 U=1.295 scope=3.06
+NB20 SetScript Brake generation 2 tick 3114 brake 2576 lower 2843 rail 0.0 table 9034.6 secured True
+PASS NB20 client tick=3114 runs=2 mode=SetScript joins=2 drops=1 resumed=1 rail=0.0 table=9034.6 secured=True server confirmed results
