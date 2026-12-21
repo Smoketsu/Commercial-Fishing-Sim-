@@ -110,6 +110,45 @@ namespace Minnow
             Assert.That(gear.fish.gameObject.activeSelf || gear.trace.gameObject.activeSelf,Is.False);
         }
 
+        static void InspectHelmLight(ShipView v)
+        {
+            float saved=v.helmDimmer;
+            bool deck=v.workLight.enabled;
+            try
+            {
+                v.helmDimmer=1;
+                v.SetHelmLight(11500,12.6f);
+                var mount=v.hull.Find("Tin Minnow helm downlight");
+                Assert.That(mount,Is.Not.Null);
+                var lamp=mount.GetComponent<Light>();
+                float storm=lamp.intensity;
+                Assert.That(lamp.enabled && storm>0,Is.True);
+                Assert.That(lamp.type,Is.EqualTo(LightType.Spot));
+                Assert.That(mount.localPosition.z+lamp.range,Is.LessThan(4.38f));
+                var delta=v.wheel.position-mount.position;
+                Assert.That(delta.magnitude,Is.LessThan(lamp.range));
+                Assert.That(Vector3.Angle(mount.forward,delta),Is.LessThan(lamp.spotAngle*.5f));
+                v.SetHelmLight(11500,11.6f);
+                Assert.That(lamp.intensity,Is.EqualTo(storm*.5f).Within(.1f));
+                v.SetHelmLight(1650,12.6f);
+                Assert.That(lamp.intensity,Is.GreaterThan(storm));
+                v.helmDimmer=0;
+                v.SetHelmLight(1650,12.6f);
+                Assert.That(lamp.enabled,Is.False);
+                v.helmDimmer=1;
+                v.SetHelmLight(11500,12.6f);
+                Assert.That(lamp.enabled,Is.True);
+                v.SetHelmLight(30000,12.6f);
+                Assert.That(lamp.enabled,Is.False);
+                Assert.That(v.workLight.enabled,Is.EqualTo(deck));
+            }
+            finally
+            {
+                v.helmDimmer=saved;
+                v.LightHelm(null);
+            }
+        }
+
         [UnityTest]
         public IEnumerator SpawnFloatRecoverAndRestart()
         {
@@ -120,6 +159,7 @@ namespace Minnow
             var trial=SeaTrial.Active;
             Assert.That(trial,Is.Not.Null);
             var v=trial.view;
+            InspectHelmLight(v);
             Assert.That(v.fish,Is.Not.Null,"Regenerate Sea Trial for First Fish.");
             Assert.That(v.fish.rods.Length,Is.EqualTo(6));
             Assert.That(v.fish.groups.Length,Is.EqualTo(3));

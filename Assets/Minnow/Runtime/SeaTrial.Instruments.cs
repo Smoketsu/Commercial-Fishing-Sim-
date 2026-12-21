@@ -24,8 +24,26 @@ namespace Minnow
             HelmReadout.Visible(Me,latest.Pilot,latest.Get(Me).Mode,ScreenState,
                 local!=null && local.IsSpawned && net.IsListening && !net.ShutdownInProgress);
 
+        MaterialPropertyBlock dayPanel,litPanel;
+        float panelLevel;
+        void PanelLight(float level)
+        {
+            if(panelLevel==level || !view.panel)return;
+            panelLevel=level;
+            if(level==0)
+            {
+                view.panel.SetPropertyBlock(dayPanel);
+                return;
+            }
+            // Preserve the live texture and its warning colours, even when
+            // the readings are static and the normal repaint is skipped.
+            litPanel.SetVector("_EmissiveColor",new Vector4(2+340*level,2+310*level,2+270*level,1));
+            view.panel.SetPropertyBlock(litPanel);
+        }
+
         void ClearGauges()
         {
+            PanelLight(0);
             operatorId=0;
             readings=default;
             nextRefresh=0;
@@ -40,11 +58,15 @@ namespace Minnow
                 artwork=new HelmFace(view.lettering.bytes);
                 marine=new Texture2D(HelmFace.Width,HelmFace.Height,TextureFormat.RGBA32,false)
                     {name="Minnow marine display",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
-                var block=new MaterialPropertyBlock();
-                block.SetTexture("_BaseColorMap",marine);
-                block.SetTexture("_EmissiveColorMap",marine);
-                view.panel.SetPropertyBlock(block);
+                dayPanel=new MaterialPropertyBlock();
+                dayPanel.SetTexture("_BaseColorMap",marine);
+                dayPanel.SetTexture("_EmissiveColorMap",marine);
+                view.panel.SetPropertyBlock(dayPanel);
+                litPanel=new MaterialPropertyBlock();
+                view.panel.GetPropertyBlock(litPanel);
+                panelLevel=0;
             }
+            PanelLight(view.HelmLevel);
             var before=readings;
             // Blend keeps latest velocity and discrete fields. Use the same unblended
             // berth boundary as the M prompt when the visual pose lags near the lamps.
