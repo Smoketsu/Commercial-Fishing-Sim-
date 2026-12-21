@@ -5,16 +5,35 @@ using Q = System.Numerics.Quaternion;
 
 namespace Minnow.Processing
 {
+    // Horizontal drift is tolerated. A tap remains an equivalent accessibility input.
+    public static class KnifeGuide
+    {
+        public static bool Tap(float x, float y) => x*x + y*y <= 144;
+        public static float Travel(float x, float y) => Math.Clamp((-y - Math.Max(0, Math.Abs(x) - 18) * .65f) / 76f, 0f, 1f);
+        public static bool Complete(float x, float y) => Tap(x,y) || Travel(x,y) >= 1;
+    }
+
     // The wire picture contains no balances, lot IDs, exposure ledger or historical events.
     public sealed class Picture
     {
         public int Tick, Epoch, Rev, HoldRev, Slots, Cents, Wet, Ice, Wear, Winner, Pending;
+        public int BoardVersion, CodVersion, ChestVersion;
+        public bool Steady;
+        public int RevisionFor(Work w, Station s) => Expected(w, s, Rev, BoardVersion, CodVersion, ChestVersion);
+        internal static int Expected(Work w, Station s, int revision, int board, int cod, int chest)
+        {
+            if (s == Station.Cod && w == Work.Stroke) return cod;
+            if (s == Station.Table && (w == Work.Sort || w == Work.Sweep)) return board;
+            if (s == Station.Chest && (w == Work.Ice || w == Work.Seal)) return chest;
+            return revision;
+        }
         public bool Heron, Lid, Brake, Pump, Whole, High;
         public float Swing;
         public Pack Stage, Output;
         public Ring Ring;
         public readonly Sailor[] Crew = new Sailor[6];
         public readonly int[] ActionTick = new int[6], Grade = new int[20], Space = new int[2], Age = new int[2];
+        public readonly byte[] CutSlot = new byte[6];
         public readonly Work[] Action = new Work[6];
         public readonly Station[] Target = new Station[6];
         public readonly int[] Owner = new int[6];
@@ -61,6 +80,10 @@ namespace Minnow.Processing
             b.Write(Tick);
             b.Write(Rev);
             b.Write(HoldRev);
+            b.Write(BoardVersion);
+            b.Write(CodVersion);
+            b.Write(ChestVersion);
+            b.Write(Steady);
             b.Write(Heron);
             b.Write(Lid);
             b.Write(Brake);
@@ -100,6 +123,7 @@ namespace Minnow.Processing
                 b.Write(ActionTick[i]);
                 b.Write((byte)Action[i]);
                 b.Write((byte)Target[i]);
+                b.Write(CutSlot[i]);
             }
             for (int i = 0; i < 20; i++)
             {
@@ -123,6 +147,10 @@ namespace Minnow.Processing
             Tick = tick;
             Rev = b.ReadInt32();
             HoldRev = b.ReadInt32();
+            BoardVersion = b.ReadInt32();
+            CodVersion = b.ReadInt32();
+            ChestVersion = b.ReadInt32();
+            Steady = b.ReadBoolean();
             Heron = b.ReadBoolean();
             Lid = b.ReadBoolean();
             Brake = b.ReadBoolean();
@@ -164,6 +192,7 @@ namespace Minnow.Processing
                 ActionTick[i] = b.ReadInt32();
                 Action[i] = (Work)b.ReadByte();
                 Target[i] = (Station)b.ReadByte();
+                CutSlot[i] = b.ReadByte();
             }
             for (int i = 0; i < 20; i++)
             {
@@ -276,6 +305,7 @@ namespace Minnow.Processing
                 last[i] = 0;
                 View.ActionTick[i] = -100;
                 View.Action[i] = Work.None;
+                View.CutSlot[i] = 0;
             }
             return i;
         }
@@ -341,7 +371,7 @@ namespace Minnow.Processing
                     if (Line.Transfer(1, Line.Epoch, ++transfer, next, Line.Source(next), Line.Rev, Lift, well, Line.Intake.Reserve).Ok)
                         swing = 1;
                 }
-                else if (swing > 0 && ++swing >= 120)
+                else if (swing > 0 && (swing += Line.Steady ? 1 : 2) >= 239)
                 {
                     if (Line.Transfer(1, Line.Epoch, ++transfer, next, Line.Source(next), Line.Rev, Lift, well, Line.Intake.Tip, true).Ok)
                         next++;
@@ -374,11 +404,16 @@ namespace Minnow.Processing
             var aimed = View.Aim(seat, yaw, pitch, out _, out int peer);
             if (job == Work.Pass ? arg != peer : job != Work.Park && at != aimed)
                 return Cause.Reach;
-            var result = Line.Do(actor, 1, epoch, seq, rev, job, at, arg, hold);
+            // Only rebase a gesture when its source is unchanged. Destination capacity,
+            // inventory, actor, item kind and hold revision are checked again inside Do.
+            if (rev != Picture.Expected(job, at, Line.Rev, Line.BoardVersion, Line.CodVersion, Line.ChestVersion))
+                return Cause.Stale;
+            var result = Line.Do(actor, 1, epoch, seq, Line.Rev, job, at, arg, hold);
             if (result.Ok)
             {
                 View.ActionTick[seat] = Tick;
                 View.Action[seat] = job;
+                if (job == Work.Stroke) View.CutSlot[seat] = (byte)arg;
                 View.Target[seat] = at;
                 if (job == Work.Brake)
                     swing = 0;
@@ -394,6 +429,10 @@ namespace Minnow.Processing
             v.Epoch = Line.Epoch;
             v.Heron = Line.Heron;
             v.Rev = Line.Rev;
+            v.BoardVersion = Line.BoardVersion;
+            v.CodVersion = Line.CodVersion;
+            v.ChestVersion = Line.ChestVersion;
+            v.Steady = Line.Steady;
             v.HoldRev = h.Revision;
             v.Ring = Watch.Line;
             v.Pending = Watch.Fishing.Pending;
@@ -403,7 +442,7 @@ namespace Minnow.Processing
             v.Brake = Line.Brake;
             v.Pump = Line.Pump;
             v.Whole = Line.Whole;
-            v.Swing = swing / 120f;
+            v.Swing = swing / 239f;
             v.High = Line.High;
             v.Space[0] = Line.Space(0);
             v.Space[1] = Line.Space(1);

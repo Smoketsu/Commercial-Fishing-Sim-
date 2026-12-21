@@ -284,7 +284,12 @@ partial class Test
         x.Act(Work.Stop, Cutter);
         x.Act(Work.Clear, Cutter);
         x.Act(Work.Run, Cutter);
-        x.Advance(300);
+        // A trip under load changes the point of seizure. Only finish retained travel.
+        int remaining = d.Duration - d.Elapsed;
+        Assert(remaining > 0 && remaining < d.Duration);
+        x.Advance(remaining - 1);
+        Assert(d.Completed == 2);
+        x.Advance(1);
         Assert(d.Completed == 3);
         var m = new Test(true);
         m.Offer(1, 4, Kind.Cod, 0, true);
@@ -310,6 +315,7 @@ partial class Test
         Net();
         Price();
         Machines();
+        Refinement();
         Routes();
         More();
     }

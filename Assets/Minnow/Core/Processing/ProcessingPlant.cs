@@ -85,12 +85,16 @@ namespace Minnow.Processing
             get; private set;
         }
         public int Ice { get; private set; } = 2;
-        public int Wear
-        {
-            get; private set;
-        }
-        public bool Debris => Wear >= 2;
-        public bool Jam => Wear >= 3;
+        // Accumulate actual loaded knife travel. Idle, blocked and stopped time are free.
+        // A lost feed under load leaves extra debris once per trip. No random failures.
+        const int JamLoad = 12000;
+        int debrisLoad;
+        public bool Steady { get; private set; }
+        public int Wear => 100 * debrisLoad / JamLoad;
+        public bool Debris => Wear >= 70;
+        public bool Jam => debrisLoad >= JamLoad;
+        public static int RequestedLoad(bool brake, bool steady, bool pump) =>
+            (brake ? 0 : steady ? 1 : 2) + (pump ? 2 : 0) + (steady ? 3 : 4);
         readonly bool[] sealedTray = new bool[6];
         public bool Sealed(int i) => sealedTray[i];
         public Pack Output
@@ -111,7 +115,7 @@ namespace Minnow.Processing
             if (t >= 0 && sealedTray[t])
             {
                 if (w != Work.Stow || at != Station.Pad || Boxes >= 12 ||
-                   V.DistanceSquared(Host.Crew[Host.Find(actor)].Pos, Point(true, at, Boxes)) > .95f * .95f)
+                   !AtStow(true, Host.Crew[Host.Find(actor)].Pos, Boxes))
                     return Cause.Invalid;
                 n = tray.Count;
                 foreach (var f in tray)
@@ -229,9 +233,9 @@ namespace Minnow.Processing
                     d.Stopped = true;
                     return Cause.OK;
                 }
-                if (w == Work.Clear && at == Station.Cutter && d.Stopped && Wear > 0)
+                if (w == Work.Clear && at == Station.Cutter && d.Stopped && debrisLoad > 0)
                 {
-                    Wear = 0;
+                    debrisLoad = 0;
                     return Cause.OK;
                 }
                 if (w == Work.Run && (d.Stopped || d.Trip) && d.Powered && !(at == Station.Cutter && Jam))
@@ -305,7 +309,7 @@ namespace Minnow.Processing
             }
             if (!Heron)
                 return;
-            Granted = Power.Allocate(Brake ? 0 : 2, Pump ? 2 : 0, 1, 2, 1);
+            Granted = Power.Allocate(Brake ? 0 : Steady ? 1 : 2, Pump ? 2 : 0, 1, Steady ? 1 : 2, 1);
             Advance(2, Granted.Icer);
             Advance(1, Granted.Cutter);
             if (bins[6].Count == 0 && bins[19].Count > 0)
@@ -320,11 +324,13 @@ namespace Minnow.Processing
         {
             Drive d = Drives[i];
             var b = bins[5 + i];
-            d.Powered = grant >= d.Draw;
+            d.Powered = grant >= (i == 1 && Steady ? 1 : d.Draw);
             if (!d.Powered)
             {
                 if (!d.Trip)
                 {
+                    if (i == 1 && !d.Stopped && d.Elapsed > 0 && d.Elapsed < d.Duration)
+                        debrisLoad = Math.Min(JamLoad, debrisLoad + 400 * b.Count);
                     d.Trip = true;
                     Rev++;
                 }
@@ -336,14 +342,14 @@ namespace Minnow.Processing
                 d.State = Fault.Stopped;
                 return;
             }
-            if (d.Trip)
-            {
-                d.State = Fault.Reset;
-                return;
-            }
             if (i == 1 && Jam)
             {
                 d.State = Fault.Jam;
+                return;
+            }
+            if (d.Trip)
+            {
+                d.State = Fault.Reset;
                 return;
             }
             if (b.Count == 0)
@@ -356,12 +362,20 @@ namespace Minnow.Processing
                 d.State = Fault.EmptyIce;
                 return;
             }
-            if (i == 1 && Debris && d.Elapsed == 100)
+            if (i == 1 && d.Elapsed < d.Duration)
             {
-                Wear = 3;
-                d.State = Fault.Jam;
-                Rev++;
-                return;
+                if (Steady && (Clock & 1) != 0)
+                {
+                    d.State = Debris ? Fault.Warning : Fault.Running;
+                    return;
+                }
+                debrisLoad = Math.Min(JamLoad, debrisLoad + b.Count * (Steady ? 1 : 3));
+                if (Jam)
+                {
+                    d.State = Fault.Jam;
+                    Rev++;
+                    return;
+                }
             }
             d.State = i == 1 && Debris ? Fault.Warning : Fault.Running;
             if (d.Elapsed < d.Duration && ++d.Elapsed == d.Duration && i == 0)
@@ -402,7 +416,6 @@ namespace Minnow.Processing
                 foreach (var f in b)
                     f.Cut = true;
                 Move(b, bins[7], b.Count);
-                Wear++;
             }
             else
             {

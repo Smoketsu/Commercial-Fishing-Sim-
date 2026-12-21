@@ -54,7 +54,7 @@ namespace Minnow.Editor
                     EnableSceneManagement = false,
                     ConnectionApproval = true,
                     TickRate = 50,
-                    ProtocolVersion = (ushort)(big ? 1202 : 1201)
+                    ProtocolVersion = (ushort)(big ? 1212 : 1211)
                 };
                 EditorUtility.SetDirty(demo.net);
                 demo.ship.fish.gameObject.SetActive(false);

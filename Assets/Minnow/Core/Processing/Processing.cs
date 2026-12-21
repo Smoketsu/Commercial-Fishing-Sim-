@@ -15,7 +15,7 @@ namespace Minnow.Processing
     public enum Work : byte
     {
         None, Draw, Recover, Park, Pass, Deposit, Lid, Ice, Seal, Lift, Stow, Lay, Sort, Sweep,
-        Undo, Stroke, Collect, Feed, Route, Divert, Stop, Clear, Run, Refill, Pump, Brake, Tip, Ring, Throw, Swim, Release
+        Undo, Stroke, Collect, Feed, Route, Divert, Stop, Clear, Run, Refill, Pump, Brake, Tip, Ring, Throw, Swim, Release, Pace
     }
     public enum Fault : byte
     {
@@ -121,6 +121,15 @@ namespace Minnow.Processing
         {
             get; private set;
         }
+        // Tokens cover the contents of a gesture's source, including identical replacements.
+        // All other operations retain the line-wide optimistic concurrency check.
+        public int BoardVersion { get; private set; }
+        public int CodVersion { get; private set; }
+        public int ChestVersion { get; private set; }
+        public static bool AtStow(bool big, V pos, int slot) => slot >= 0 && (big
+            ? slot < 12 && V.DistanceSquared(pos, Point(true, Station.Pad, slot)) <= .95f * .95f
+            : Fishery.AtPad(pos, slot));
+
         public bool Brake
         {
             get; private set;
@@ -402,7 +411,18 @@ namespace Minnow.Processing
             Result Done(Cause reason, int n = 0)
             {
                 if (reason == Cause.OK)
+                {
                     Rev++;
+                    // Pass and park carry the current aim too, but do not edit that station.
+                    if (work != Work.Pass && work != Work.Park)
+                    {
+                        if (at == Station.Chest) ChestVersion = Rev;
+                        if (at == Station.Table || work == Work.Divert || work == Work.Undo)
+                            BoardVersion = Rev;
+                        if (at == Station.Cod || ((work == Work.Sort || work == Work.Sweep) && (arg & 1) != 0))
+                            CodVersion = Rev;
+                    }
+                }
                 return results[(actor, op)] = new Result(Rev, reason, n, t < 0 ? 0 : bins[10 + t].Count);
             }
             if (Closed || a < 0 || expected != Rev)
@@ -422,6 +442,8 @@ namespace Minnow.Processing
             if (!Heron && at == Station.Chest && !IceAccess.Reach(s.Pos, Host.Cargo))
                 return Done(Cause.Reach);
             var tray = t < 0 ? null : bins[t + 10];
+            if (work == Work.Stow && at == Station.Pad && !AtStow(Heron, s.Pos, Slots))
+                return Done(Slots >= (Heron ? 12 : 6) ? Cause.Full : Cause.Reach);
             if (work == Work.Park)
             {
                 if (t >= 0)
@@ -465,7 +487,8 @@ namespace Minnow.Processing
                 tray = bins[10 + t];
                 if (tray.Count > 0 && (!Uniform(tray) || !Uniform(well) || well[0].Kind != tray[0].Kind))
                     return Done(Cause.Invalid);
-                int count = Math.Min(4 - tray.Count, well.Count);
+                if (arg < 0 || arg > 4) return Done(Cause.Invalid);
+                int count = Math.Min(arg == 0 ? 4 : arg, Math.Min(4 - tray.Count, well.Count));
                 if (count == 0)
                     return Done(Cause.Full);
                 Move(well, tray, count);
@@ -504,6 +527,11 @@ namespace Minnow.Processing
                     && Host.FishRequest(actor, action, -1, holdRev, default))
                     return Done(Cause.OK);
                 return Done(Cause.Invalid);
+            }
+            if (work == Work.Pace && at == Station.Brake && t < 0)
+            {
+                Steady = !Steady;
+                return Done(Cause.OK);
             }
             var why = Operate(actor, work, at, arg, ref t, out int moved);
             return Done(why, moved);

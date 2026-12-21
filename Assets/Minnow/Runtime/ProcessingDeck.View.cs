@@ -136,7 +136,8 @@ namespace Minnow.Processing
         Vector3 Carry(int i)
         {
             var s = p.Crew[i];
-            return s.Pos.U() + Quaternion.Euler(0, i == seat ? yaw : s.Yaw, 0) * new Vector3(0, s.Braced != 0 ? .89f : 1.015f, .51f);
+            return s.Pos.U() + Quaternion.Euler(0, i == seat ? yaw : s.Yaw, 0) * new Vector3(i == seat ? -.22f : 0,
+                (s.Braced != 0 ? .89f : 1.015f) - (i == seat ? .13f : 0), i == seat ? .38f : .51f);
         }
         Vector3 Centre(int i)
         {
@@ -166,7 +167,7 @@ namespace Minnow.Processing
             {
                 deck.SetPositionAndRotation(pose.Origin.U(), pose.Rotation.U());
                 hinge.localRotation = Quaternion.Euler(0, 0, -87 * (open = Mathf.MoveTowards(open, p.Lid ? 1 : 0, Time.deltaTime * 2.2f)));
-                snag.gameObject.SetActive(p.Wear >= 2);
+                snag.gameObject.SetActive(p.Wear >= 70);
                 for (int i = 0; i < 3; i++)
                 {
                     var state = p.State[i];
@@ -178,7 +179,7 @@ namespace Minnow.Processing
                     lamp[i].gameObject.SetActive(state != Fault.Idle && (running || Time.time % 1 < .65f));
                     if (!fresh && state != previous[i] && (state == Fault.Jam || state == Fault.Blocked || state == Fault.NoPower))
                         Play(bump);
-                    motors[i].pitch = .62f + .18f * i;
+                    motors[i].pitch = (.62f + .18f * i) * (i == 1 && p.Steady ? .72f : 1);
                     motors[i].volume = Mathf.MoveTowards(motors[i].volume, running ? .14f : 0, Time.deltaTime);
                     previous[i] = state;
                 }
@@ -269,6 +270,8 @@ namespace Minnow.Processing
                     }
                     if (i == 4 && kind == 2)
                         offset.x += .097f;
+                    if (i == 4 && kind == 1 && drag && stroke.Job == Work.Stroke && stroke.Arg == j)
+                        offset.y -= .009f * Mathf.Sin(Mathf.PI * KnifeTravel);
                     if (i >= 10 && i < 16 || i == 8)
                     {
                         var parent = i == 8 ? box : trays[i - 10];
@@ -340,7 +343,7 @@ namespace Minnow.Processing
             {
                 reach = 1;
                 job = stroke.Job;
-                f = Mathf.Clamp01(delta.magnitude / 100);
+                f = job == Work.Stroke ? KnifeTravel : Mathf.Clamp01(delta.magnitude / 100);
             }
 
             var offset = rot * Vector3.right * .339f;
@@ -349,14 +352,21 @@ namespace Minnow.Processing
             point += Vector3.up * .18f;
             if (job == Work.Stroke)
             {
-                point.x += .45f * (f - .5f);
-                point.z += ((drag ? stroke.Arg : slot) - 1.5f) * .14f;
+                point.x += .21f - .42f * f;
+                point.y -= .073f * Mathf.Sin(Mathf.PI * f);
+                point.z += ((i == seat && drag ? stroke.Arg : p.CutSlot[i]) - 1.5f) * .14f;
             }
-            if (job == Work.Sort && drag)
+            if (job == Work.Sort && i == seat && drag)
                 point.z += Mathf.Clamp(delta.x * .003f, -.29f, .29f);
             var right = holding ? mid + offset + Vector3.up * .12f : Vector3.Lerp(mid + offset - Vector3.up * .32f, point, reach);
             var left = holding ? mid - offset + Vector3.up * .12f : Vector3.Lerp(mid - offset - Vector3.up * .32f, point - offset, reach);
-            if (!holding && p.Crew[i].Braced != 0)
+            if (!holding && job == Work.Stroke && reach > 0)
+            {
+                // Brace beside the selected guide while the knife travels toward the near stripe.
+                var guide = p.Point(Cod).U();
+                left = Vector3.Lerp(left, new Vector3(guide.x + .08f, guide.y + .13f, point.z + .13f), reach);
+            }
+            if (!holding && reach <= 0 && p.Crew[i].Braced != 0)
                 for (int k = 0; k < 6; k++)
                 {
                     if (p.Owner[k] >= 0 || p.Count(10 + k) == 0 || Vector3.Distance(p.Crew[i].Pos.U(), p.Parked[k].U()) >= .85f)
@@ -376,8 +386,8 @@ namespace Minnow.Processing
             {
                 var tool = job == Work.Ice ? scoop : knife;
                 tool.gameObject.SetActive(true);
-                tool.localPosition = right;
-                tool.localRotation = rot;
+                tool.localRotation = job == Work.Stroke ? Quaternion.Euler(0, 180, 12 - 22 * f) : rot;
+                tool.localPosition = job == Work.Stroke ? right + tool.localRotation * Vector3.right * .076f : right;
             }
             for (int k = 0; k < 2; k++)
             {
@@ -390,11 +400,12 @@ namespace Minnow.Processing
                     continue;
                 hand.localPosition = k == 0 ? left : right;
                 hand.localRotation = rot * Quaternion.Euler(30 + reach * 22, 0, k == 0 ? 0 : 180);
-                var start = p.Crew[i].Pos.U() + Vector3.up * 1.26f + offset * (k == 0 ? -1 : 1);
+                var start = p.Crew[i].Pos.U() + Vector3.up * (holding ? 1.07f : 1.19f)
+                    + offset * (k == 0 ? -1 : 1) - rot * Vector3.forward * .09f;
                 arm.localPosition = (start + hand.localPosition) * .5f;
                 var d = hand.localPosition - start;
                 arm.localRotation = Quaternion.LookRotation(d);
-                arm.localScale = new Vector3(.125f, .13f, d.magnitude);
+                arm.localScale = new Vector3(.087f, .095f, d.magnitude);
             }
         }
     }
