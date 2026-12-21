@@ -121,7 +121,7 @@ namespace Minnow.Longline.Editor
             var net=new GameObject("Longline practice network");station.Transport=net.AddComponent<UnityTransport>();
             station.Net=net.AddComponent<NetworkManager>();
             station.Net.NetworkConfig=new NetworkConfig{PlayerPrefab=player,NetworkTransport=station.Transport,
-                TickRate=50,ProtocolVersion=1609,EnableSceneManagement=false,ConnectionApproval=true};
+                TickRate=50,ProtocolVersion=1610,EnableSceneManagement=false,ConnectionApproval=true};
             EditorUtility.SetDirty(station);EditorUtility.SetDirty(station.Net);
             if(!EditorSceneManager.SaveScene(scene,Path))throw new InvalidOperationException("Save failed");
             AssetDatabase.SaveAssets();

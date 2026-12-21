@@ -35,7 +35,7 @@ namespace Minnow.Longline
         readonly LineRenderer[] cables=new LineRenderer[48];
         int lines;
         AudioSource motor,water,engine,click;
-        bool under;
+        bool under,watchingGear;
         static U U3(V v)=>new U(v.X,v.Y,v.Z);
         Transform Spawn(string name,Transform parent=null)
         {
@@ -60,7 +60,7 @@ namespace Minnow.Longline
         void Cue(Call call)
         {
             string name=call switch{Call.Snag=>"Block",Call.Cross=>"Rigging",Call.Fish=>"Fish0",Call.Seat=>"Latch",
-                Call.Secure=>"Slap1",Call.Power=>"Shift",Call.Rescue=>"Spray",Call.Stop=>"Block",_=>"Latch"};
+                Call.Secure=>"Slap1",Call.Power=>"Shift",Call.Rescue=>"Spray",Call.Splash=>"Spray",Call.Stop=>"Block",_=>"Latch"};
             var clip=Resources.Load<AudioClip>("DeckAudio/"+name);if(clip)click.PlayOneShot(clip);
         }
         void Assemble()
@@ -138,7 +138,7 @@ namespace Minnow.Longline
             else if(!bait)goal=U3(Set.Control)+U.up*.21f;
             for(int j=0;j<2;j++)
             {
-                var h=hands[j];bool show=!under&&!tracking&&!(exterior&&S.Pilot==Me)&&!c.Swim;
+                var h=hands[j];bool show=!watchingGear&&!under&&!tracking&&!(exterior&&S.Pilot==Me)&&!c.Swim;
                 h.gameObject.SetActive(show);wrists[j].gameObject.SetActive(show);if(!show)continue;
                 int dir=j==0?-1:1;
                 var idle=Eyes.transform.TransformPoint(new U(dir*.193f,-.205f,.417f));
@@ -149,6 +149,21 @@ namespace Minnow.Longline
                     goal=lever.localPosition+lever.localRotation*U.up*.131f+
                         new U(.031f,-.012f+.013f*blow,.014f*cross);
                     reach=1;
+                }
+                if(S.Handler==Me)
+                {
+                    goal=U3(S.GripPoint(Me))+new U(.018f,.06f,dir*.074f);
+                    reach=Mathf.Clamp01((S.Tick-S.PhaseTick)/8f);
+                }
+                else if((c.Gesture==Act.ReleaseA||c.Gesture==Act.ReleaseB)&&elapsed<.42f)
+                {
+                    float u=elapsed/.42f;
+                    goal=U3(c.Pos)+new U(-.47f-.37f*Mathf.Sin(u*Mathf.PI),1.24f+.23f*Mathf.Sin(u*Mathf.PI),-.05f);
+                    reach=1-u*u;
+                }
+                else if(S.Crossed>0&&S.Lifted&&nearRail&&c.Gesture==Act.LiftLead)
+                {
+                    goal=U3(S.Slot(S.Crossed-1))+new U(.085f,.26f,0);reach=1;
                 }
                 if(V.Distance(c.Pos,Set.Control)>2.5f&&c.Gesture!=Act.Lay)reach=0;
                 bool grip=j==1&&S.Driver==Me&&S.Stage==Stage.Haul&&nearRail&&!exterior;
@@ -269,12 +284,20 @@ namespace Minnow.Longline
             DriveInstruments(s,blend);
             leadPointer.localRotation=Q.Euler(0,0,95*s.Side);
             var c=Self;var eyes=Eyes.transform;
-            under=Keyboard.current!=null&&Keyboard.current.uKey.isPressed&&s.Released>0;
+            bool watch=setTest!=null?setTest.Follow:Keyboard.current!=null&&Keyboard.current.uKey.isPressed;
+            watchingGear=under=watch&&s.Released>0;
             if(s.Pilot!=Me)exterior=false;
             eyes.position=D(foot+U.up*(c.Duck?1.09f:1.62f));
             eyes.rotation=Q.Euler(pitch,view.Course+yaw,0);
             if(exterior){eyes.position=D(new U(-10,7,-5));eyes.LookAt(D(new U(-1,0,8)));}
-            if(under){var point=U3((s.Current??s.Hooks[0]).P);eyes.position=point+new U(1.2f,.68f,1.52f);eyes.LookAt(point);}
+            if(under)
+            {
+                var subject=s.PhysicalDeployment&&s.Stage<=Stage.Soak?
+                    s.Hooks[setTest!=null&&s.Stage==Stage.Setting?1:s.Released-1]:s.Current??s.Hooks[0];
+                var point=U3(subject.P);
+                eyes.position=point+new U(-1.6f,.72f,1.34f);eyes.LookAt(point);
+                if(s.PhysicalDeployment)under=eyes.position.y<sampler.Height(subject.P);
+            }
             if(c.Swim){eyes.position=D(new U(2.62f,-.91f,-1.2f));eyes.LookAt(D(U3(Set.Ring)));}
             Eyes.fieldOfView=73;
             if(tracking)FollowCatch(Host.Gear);else lastShot=-1;
@@ -307,7 +330,21 @@ namespace Minnow.Longline
             weightA.gameObject.SetActive(flagA.gameObject.activeSelf);weightB.gameObject.SetActive(flagB.gameObject.activeSelf);
             weightA.position=U3(s.A)-U.up*(view.Mode==Drill.Seabed?BottomWatch.Depth:Mathf.Min(time*1.8f,Set.Depth(s.A)));
             weightB.position=U3(s.B)-U.up*(view.Mode==Drill.Seabed?BottomWatch.Depth:Set.Depth(s.B));
-            if(s.Stage==Stage.Rack||s.Stage==Stage.Setting)
+            if(s.PhysicalDeployment)
+            {
+                if(s.Stage<=Stage.Setting)
+                {
+                    bool second=s.Phase>=EndPhase.Paying;
+                    flagA.gameObject.SetActive(true);weightA.gameObject.SetActive(true);
+                    flagB.gameObject.SetActive(second);weightB.gameObject.SetActive(second);
+                    U grip=s.Handler>0?D(U3(s.GripPoint(s.Handler))):D(new U(-2.05f,.83f,5.99f));
+                    if(s.Phase<EndPhase.CastA)flagA.position=grip;
+                    if(s.Phase<EndPhase.CastB)flagB.position=grip;
+                }
+                weightA.position=s.Phase>=EndPhase.LeadDown?U3(s.AnchorA):D(new U(-3.42f,1.25f,5.22f));
+                weightB.position=s.TailOut?U3(s.AnchorB):D(new U(-3.36f,1.25f,5.46f));
+            }
+            else if(s.Stage==Stage.Rack||s.Stage==Stage.Setting)
             {
                 var buoy=s.Stage==Stage.Rack?flagA:flagB;var sinker=s.Stage==Stage.Rack?weightA:weightB;
                 buoy.gameObject.SetActive(true);sinker.gameObject.SetActive(true);
@@ -321,7 +358,7 @@ namespace Minnow.Longline
             tool.gameObject.SetActive(nearRail&&s.Stage==Stage.Soak&&U.Distance(aim.position,guide)<4.8f);
             if(tool.gameObject.activeSelf)Bar(tool,D(U3(Set.Control)+U.up*.46f),aim.position+U.up*.28f,.04f);
             U prev=weightA.position;bool linked=weightA.gameObject.activeSelf;
-            RunningLine(s.Stage==Stage.Setting||s.Stage>=Stage.Haul&&s.Stage<=Stage.Supported);
+            RunningLine(s.Stage==Stage.Setting&&!s.TailOut||s.Stage>=Stage.Haul&&s.Stage<=Stage.Supported);
             if(s.Stage==Stage.Haul)guide=D(Roller+U.forward*(.117f*cross));
             if(s.Stage==Stage.Setting&&s.Released==0)Span(weightA.position,guide,.16f);
             for(int i=0;i<16;i++)
@@ -336,6 +373,12 @@ namespace Minnow.Longline
                     if(linked)Span(prev,point,view.Mode==Drill.Seabed?.008f:.075f);
                     linked=true;prev=point;
                     p=point+new U(.22f+.04f*Mathf.Sin(time*2+i),-.08f,.07f);
+                    if(s.PhysicalDeployment&&s.Stage<=Stage.Soak)
+                    {
+                        float swing=Mathf.Clamp01((-point.y+2.6f)*.35f);
+                        p=point+new U(-.22f-.25f*swing,-.14f-.42f*swing,.14f*Mathf.Sin(time*2+i));
+                        p.y=Mathf.Max(p.y,-Set.Depth(new V(p.x,0,p.z))+.06f);
+                    }
                     if(h==s.Current&&s.Stage>=Stage.Rail)p=sling.position+DeckRoot.forward*.35f+U.up*.15f;
                     if(!rig)Span(point,p+U.up*.11f,.045f,.007f);
                     else hooks[i].gameObject.SetActive(false);
@@ -345,11 +388,12 @@ namespace Minnow.Longline
                     if(i==slot&&nearRail&&h.Claim==0)p+=U.up*.024f;
                     if(h.Claim>0)p+=DeckRoot.TransformVector(new U(.12f,.14f,0));
                     if(h.Place==Place.Returned)p+=DeckRoot.TransformVector(new U(-.15f,.06f,0));
-                    if(i==s.Released&&s.Stage==Stage.Setting)
+                    if(i==s.Released&&s.Stage==Stage.Setting&&!s.TailOut)
                     {
-                        float v=Mathf.Clamp01((s.Material/Set.Spacing-i-.68f)/.32f);p=U.Lerp(p,guide,v)+U.up*.24f*Mathf.Sin(v*Mathf.PI);
+                        float v=Mathf.Clamp01((s.Material/Set.Spacing-i-.68f)/.32f);var drum=D(Drum+U.up*.18f);
+                        p=(v<.5f?U.Lerp(p,drum,2*v):U.Lerp(drum,guide,2*v-1))+U.up*.12f*Mathf.Sin(v*Mathf.PI);
                     }
-                    if(s.Crossed>0&&(i==s.Crossed||i==s.Crossed-1))p+=DeckRoot.forward*(i==s.Crossed?-.085f:.085f)+U.up*.09f;
+                    if(s.Crossed>0&&(i==s.Crossed||i==s.Crossed-1))p+=DeckRoot.forward*(i==s.Crossed?-.085f:.085f)+U.up*(s.Lifted?.26f:.09f);
                 }
                 hooks[i].position=p;hooks[i].rotation=DeckRoot.rotation;
                 pieces[i].gameObject.SetActive(h.Bait||Self.Portion&&i==slot);
@@ -360,8 +404,8 @@ namespace Minnow.Longline
                     HideFish(i);
                 else ShowFish(h,i,time);
             }
-            if(s.Released>0&&s.Stage==Stage.Setting)Span(U3(s.Hooks[s.Released-1].P),guide,.08f+s.Slack*.3f);
-            if(s.Stage!=Stage.Setting&&s.Released>0&&weightB.gameObject.activeSelf&&s.Hooks[s.Released-1].Place==Place.Sea)Span(U3(s.Hooks[s.Released-1].P),weightB.position,view.Mode==Drill.Seabed?.008f:.1f);
+            if(s.Released>0&&s.Stage==Stage.Setting&&!s.TailOut)Span(U3(s.Hooks[s.Released-1].P),guide,.08f+s.Slack*.3f);
+            if((s.Stage!=Stage.Setting||s.TailOut)&&s.Released>0&&weightB.gameObject.activeSelf&&s.Hooks[s.Released-1].Place==Place.Sea)Span(U3(s.Hooks[s.Released-1].P),weightB.position,view.Mode==Drill.Seabed?.008f:.1f);
             if(attached&&s.Current!=null)Span(guide,U3(rig&&Host.Gear.Current!=null?Host.Gear.Current.P:s.Current.P),Mathf.Min(2,s.Slack*.58f));
             if(s.Overboard>0&&s.Crew[s.Overboard].Ring){ring.localPosition=new U(2.6f,-1,-1.35f);Span(D(U3(Set.Ring)),ring.position,.15f);}
             else ring.localPosition=U3(Set.Ring);

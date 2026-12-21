@@ -93,12 +93,20 @@ namespace Minnow.Longline
                 bool parking=c.Target==0&&c.Gesture==Act.Park&&age<.42f;
                 bool active=c.Online&&!c.Swim&&(c.Target>0||parking)&&s.CanWork(i)&&
                     (c.Target>0||s.Hooks[i].Claim==0);
-                bool other=active&&id!=Me;
+                bool marker=c.Online&&s.Handler==id&&id!=Me;
+                bool other=(active||marker)&&id!=Me;
                 restingArms[id].gameObject.SetActive(!other);
                 for(int n=id*2;n<id*2+2;n++)
                 {
                     palms[n].gameObject.SetActive(other);
                     sleeves[n].gameObject.SetActive(other);forearms[n].gameObject.SetActive(other);
+                }
+                if(marker)
+                {
+                    var grip=U3(s.GripPoint(id))+U.up*.06f;
+                    Grip(id,0,grip-U.forward*.12f,1,1);
+                    Grip(id,1,grip+U.forward*.12f,1,1);
+                    continue;
                 }
                 if(!active)continue;
                 if(c.GestureTick!=lastRackSound[id]&&age<.25f&&Set.RackAction(c.Gesture))

@@ -4,7 +4,7 @@ using V=System.Numerics.Vector3;
 using Q=System.Numerics.Quaternion;
 namespace Minnow.Longline
 {
-    public enum Drill:byte { Empty, Soaked, Seven, OpenWater, Harbor, Read, Seabed, Baiting }
+    public enum Drill:byte { Empty, Soaked, Seven, OpenWater, Harbor, Read, Seabed, Baiting, Deployment }
     public sealed class Trial
     {
         public readonly Set Gear;
@@ -20,7 +20,8 @@ namespace Minnow.Longline
             Mode=mode;
             bool known=mode!=Drill.OpenWater&&mode!=Drill.Harbor;
             Gear=new Set(epoch,seed,known?12:count,known,(known?12:count)+extra);
-            Gear.PhysicalRack=mode==Drill.Baiting;
+            Gear.PhysicalRack=mode==Drill.Baiting||mode==Drill.Deployment;
+            Gear.PhysicalDeployment=mode==Drill.Deployment;
             Centre=Mid-Set.Guide;Centre.Y=0;
             // Start in the same descending six-hook set as the observation bench.
             // Only seed positions and bite timing. All work still goes through Command.
@@ -68,7 +69,7 @@ namespace Minnow.Longline
         public void JoinDeck(int seat)
         {
             Gear.Join(seat);ResetMove(seat);
-            if(Mode!=Drill.Baiting||seat>2)return;
+            if(Mode!=Drill.Baiting&&Mode!=Drill.Deployment||seat>2)return;
             var hand=Gear.Crew[seat];
             hand.Pos=new V(-1.02f,0,seat==1?4.84f:5.5f);
             hand.Yaw=seat==1?-77:-103;

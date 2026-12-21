@@ -105,6 +105,7 @@ namespace Minnow.Longline
                     if(!working||Stage==Stage.Picked)Fish(h);
                 }
             }
+            if(PhysicalDeployment&&Stage<=Stage.Soak){BoundSpans();return;}
             // Unilateral distance projection. Anchored, fouled and bottomed points resist drift.
             for(int pass=0;pass<3;pass++)
             for(int i=1;i<Released;i++)
@@ -121,19 +122,26 @@ namespace Minnow.Longline
         {
             if(Drive<Drive.Slow)return;
             float limit=Drive==Drive.Run?2:1;
-            Feed=Min(limit,.34f+speed*1.15f);
+            Feed=Min(limit,PhysicalDeployment?Max(.34f,speed):.34f+speed*1.15f);
             float error=speed-Feed;
             Slack=Max(0,Slack-error*Dt);
             mismatch=Max(0,mismatch+(error>.45f||Slack>2.4f?Dt:-2*Dt));
             Load=Min(6000,Max(0,error)*1950);
+            if(PhysicalDeployment)
+            {
+                Lead=Released>0?Hooks[Released-1].P:AnchorA;
+                var delta=Lead-guide;
+                Reaction=delta*(Load/Max(.01f,delta.Length()));
+            }
             if(mismatch>.42f&&Call!=Call.Slow)Signal(Call.Slow);
             if(mismatch>1.65f)
             {
-                Crossed=Released+1;Fouls++;Slack=0;Brake(Call.Cross);return;
+                Crossed=Released+1;Fouls++;if(!PhysicalDeployment)Slack=0;Brake(Call.Cross);return;
             }
             Material+=Feed*Dt;WheelTravel-=Feed*Dt;
             if(Material+.0001f<(Released+1)*Spacing)return;
-            var h=Hooks[Released++];h.Place=Place.Sea;h.P=Surface(guide);h.Velocity=Flow;
+            var h=Hooks[Released++];h.Place=Place.Sea;h.P=PhysicalDeployment?guide:Surface(guide);
+            h.Velocity=PhysicalDeployment?Hull.Direction(new V(-.46f,-.8f,0)):Flow;
             if(h.Step==Shallow){Strip(h);h.Step=Free;}
             if(Released==Hooks.Length||BusyBank(Released))Brake(Call.Secure);
         }
@@ -220,7 +228,9 @@ namespace Minnow.Longline
             if(Stage==Stage.Closed)return;
             Tick++;Hull=hull;water=sea;
             var g=hull.World(Guide);approach=Tick==1?0:Range(lastGuide,g)/Dt;lastGuide=g;
-            A=Surface(A);B=Surface(B);Reaction=default;Feed=Load=0;
+            if(PhysicalDeployment)AdvanceEnds(g);
+            else {A=Surface(A);B=Surface(B);}
+            Reaction=default;Feed=Load=0;
             if(Driver!=0&&(!InReach(Crew[Driver].Pos,Control)||!Crew[Driver].Online||!NetIsolated||grant<2||SwitchedOff))
                 Brake(grant<2||SwitchedOff?Call.Power:Call.Brake);
             Tripped=SwitchedOff;
@@ -230,7 +240,11 @@ namespace Minnow.Longline
             if(Steadier!=0&&!InReach(Crew[Steadier].Pos,Control))Steadier=0;
             if(Drive==Drive.Brake&&Stage>=Stage.Haul&&Stage<=Stage.Supported)Stopped++;
             Settle();
-            if(Stage==Stage.Setting)Pay(g,approach);
+            if(Stage==Stage.Setting&&(!PhysicalDeployment||Phase==EndPhase.Paying))
+            {
+                if(PhysicalDeployment&&Drive==Drive.Brake)BrakeLoad(g);
+                else Pay(g,approach);
+            }
             if(Stage==Stage.Haul)Haul(g);
             if(Stage==Stage.Rail||Stage==Stage.Supported)Current.P=g;
             for(int j=0;j<Released;j++)

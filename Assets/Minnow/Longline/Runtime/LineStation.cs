@@ -49,7 +49,9 @@ namespace Minnow.Longline
             follow=index==(int)Drill.Seabed;Host=null;
             view=new Packet.View();Local=null;serial=walk=0;displayed=false;observed=0;
             Transport.SetConnectionData(index<0?address:"127.0.0.1",7786,script!=null?"127.0.0.1":"0.0.0.0");
-            if(index>=0){Host=new Trial(++epoch,(Drill)index,index==(int)Drill.Read?(draw<0?Random.Range(0,3):draw):1607,count,extra);Host.Gear.PhysicalRack=true;Net.StartHost();}
+            if(index>=0){Host=new Trial(++epoch,(Drill)index,index==(int)Drill.Read?(draw<0?Random.Range(0,3):draw):1607,count,extra);Host.Gear.PhysicalRack=true;
+                Host.Gear.PhysicalDeployment=Host.Gear.Stage==Stage.Rack&&Host.Mode!=Drill.Harbor;
+                Net.StartHost();}
             else Net.StartClient();
         }
 #if UNITY_EDITOR
@@ -158,6 +160,18 @@ namespace Minnow.Longline
             if(!nearRail)return Act.None;
             if(s.Estop)return Act.Reset;
             if(c.Target!=0||c.Portion)return Prepare();
+            if(s.PhysicalDeployment&&s.Stage<=Stage.Setting)
+            {
+                if(s.Handler!=0)return s.Handler!=Me?Act.None:s.Armed?Act.ReleaseA:Act.ReleaseB;
+                if(s.Crossed>0)return s.Lifted?Act.Clear:Act.LiftLead;
+                if(s.Stage==Stage.Setting)return s.Phase switch
+                {
+                    EndPhase.FloatA=>Act.Weight,
+                    EndPhase.Paying=>s.Driver!=0?Act.Brake:s.Released==s.Hooks.Length?Act.Weight:Act.Run,
+                    EndPhase.TailDown=>Act.ArmB,
+                    _=>Act.None
+                };
+            }
             if(s.Crossed>0)return Act.Clear;
             if(s.Snagged)return s.Drive==Drive.Brake?Act.Test:Act.Brake;
             if(s.At(Cargo.Tray)!=null)return Act.LiftTray;
@@ -245,6 +259,9 @@ namespace Minnow.Longline
             else if(k.pKey.wasPressedThisFrame)Send(Act.Pass,Closest());
             else if(k.lKey.wasPressedThisFrame)Send(Act.Gloves);
             else if(k.eKey.wasPressedThisFrame)Send(next);
+            else if(S.Handler==Me&&m.leftButton.wasReleasedThisFrame)Send(next);
+            else if(nearRail&&m.leftButton.wasPressedThisFrame&&(next==Act.ArmA||next==Act.ArmB||
+                next==Act.Weight||next==Act.LiftLead||next==Act.Clear))Send(next);
             else if(k.mKey.wasPressedThisFrame)Send(Act.Mark);
             else if(k.rKey.wasPressedThisFrame&&nearTable)Send(Act.Portion);
             else if(nearRail)
@@ -254,7 +271,8 @@ namespace Minnow.Longline
                 else if(k.digit2Key.wasPressedThisFrame)Send(Act.Run);
                 else if(k.digit3Key.wasPressedThisFrame)Send(Act.Neutral);
                 else if(k.digit4Key.wasPressedThisFrame)Send(Act.Ease);
-                else if(k.rKey.wasPressedThisFrame)Send(S.Stage==Stage.Rack?Act.ArmA:Act.ReleaseB);
+                else if(k.rKey.wasPressedThisFrame&&S.Stage<=Stage.Setting)
+                    Send(S.Handler==Me?Act.Cancel:S.Stage==Stage.Rack?Act.ArmA:Act.Weight);
                 else if(k.bKey.wasPressedThisFrame)Send(Act.PickB);
                 else if(k.jKey.wasPressedThisFrame)Send(Act.PickA);
                 else if(k.xKey.wasPressedThisFrame)Send(Act.Inspect);
@@ -263,6 +281,29 @@ namespace Minnow.Longline
                 else if(k.f11Key.wasPressedThisFrame)Send(Act.Abandon);
                 else WorkRack(m);
             }
+        }
+        string SettingHint(Set s)
+        {
+            if(s.Crossed!=0)return s.Load>Set.LiftLimit?"Loaded leader   /   Back toward the line":
+                Mathf.Abs(view.Speed)>.5f?"Crossed leader   /   Stop the boat":
+                s.Pilot==Me?"Hold position while crew clears the leader":
+                s.Lifted?"E   Lay the leader fair":"E   Lift crossed leader "+s.Crossed;
+            if(s.Pilot==Me)return s.Drive==Drive.Brake?"Brake set   /   Hold position":
+                s.Slack>1?"Take up slack   /   Increase speed":Mathf.Abs(view.Speed)>s.Feed+.4f?
+                "Tension rising   /   Slow down":"Match payout   /   "+(s.Drive==Drive.Run?"1.8":"0.9")+" m/s";
+            if(s.Handler!=0)return s.Handler!=Me?$"Seat {s.Handler} holding marker":
+                $"Release LMB or E   Throw {(s.Armed?"A":"B")}   {Mathf.Clamp01((s.Tick-s.PhaseTick-12)/33f):P0}   G cancel";
+            if(s.Stage==Stage.Rack)return next==Act.ArmA?"Hold LMB or E   Lift marker A":"Prepare hooks   /   R lift A with bare hooks";
+            if(s.Phase==EndPhase.Paying&&s.Released>0&&s.Drive==Drive.Brake&&Mathf.Abs(view.Speed)>1.6f)
+                return "Slow below 1.6 m/s to drop tail weight";
+            return next switch
+            {
+                Act.Weight=>s.Phase==EndPhase.FloatA?"E   Drop lead weight":"E   Drop tail weight",
+                Act.ArmB=>"Hold LMB or E   Lift marker B",
+                Act.Brake=>"E   Brake   /   Match boat speed to payout",
+                Act.Run=>s.Released==0?"E   Start payout":"E   Resume payout   /   R finish short",
+                _=>s.Phase==EndPhase.LeadDown?"Waiting for lead weight to clear":"Marker in flight"
+            };
         }
         float moveAt;
         void OnGUI()
@@ -287,6 +328,8 @@ namespace Minnow.Longline
 #endif
                 if(GUI.Button(new Rect(20,583,360,36),"Baiting rack    /    two deckhands"))
                     Connect((int)Drill.Baiting);
+                if(GUI.Button(new Rect(20,625,360,36),"Set the line    /    rack to seabed"))
+                    Connect((int)Drill.Deployment);
                 if(FollowRig&&GUI.Button(new Rect(20,541,360,36),"Seabed to deck    /    crew haul"))
                     Connect((int)Drill.Seabed);
                 return;
@@ -311,6 +354,8 @@ namespace Minnow.Longline
             if(s.Overboard!=0)hint=Self.Swim?"Wait for the ring":next==Act.None?"Go to the orange ring at the stern":hint;
             else if(s.Estop)hint="E   Reset at the stopped drive";
             else if(s.Snagged)hint=s.ReadLine();
+            else if(s.PhysicalDeployment&&s.Stage<=Stage.Setting&&(nearRail||s.Pilot==Me)&&!Working)
+                hint=SettingHint(s);
             else if(s.Armed&&s.Stage==Stage.Rack&&s.Bare>0)hint=$"E   Release A with {s.Bare} bare     /     R wave off";
             else if(s.Carry(Me)!=null&&!nearTable)hint="Carry to the starboard hand table";
             else if(s.Stage==Stage.Done||s.Stage==Stage.Closed)hint=$"{s.Returned} returned   {s.Lost} lost   {s.Count(Cargo.Iced)} iced";
@@ -324,6 +369,10 @@ namespace Minnow.Longline
                 GUI.Box(new Rect(18,106,390,66),$"Hook {slot+1:00}     {s.Baited}/{s.Hooks.Length} baited     {s.Loose} loose     {s.Repairs} to fix\n"+
                     $"{action}\nE step    G cancel    Tab {(glide?"manual":"assist")}    R arm");
             }
+            else if(s.PhysicalDeployment&&s.Stage<=Stage.Setting&&(nearRail||s.Pilot==Me))
+                GUI.Box(new Rect(18,106,390,66),$"{s.Released}/{s.Hooks.Length} out    {s.Material:F1} m    {s.Slack:F1} m slack    {s.Bare} bare\n"+
+                    $"Boat {view.Speed:F1} m/s    Feed {s.Feed:F1} m/s    {s.Phase}\n"+
+                    (s.Pilot==Me?"W / S throttle     A / D steer     E leave helm":"1 slow    2 run    RMB brake    K stop    U underwater"));
             else if(nearRail)GUI.Box(new Rect(18,106,390,66),$"Slot {slot+1:00}    loose {s.Loose}    bare {s.Bare}    LMB {(glide?"hold":"step")}\n1 slow    2 run    3 neutral    4 ease    RMB brake    K stop\n{s.Released} out    {s.Material:F1} m    side {s.Side:P0}    {(s.SwitchedOff?"POWER OFF":"")}");
             if(view.Guarded)GUI.Box(new Rect(18,178,420,67),$"F9 sacrifice {s.Next+1:00}   /   F10 cut behind {s.Next+1:00}\nOther end {(s.FromB?"A":"B")} keeps {s.Reachable} branches. Wet claims release on loss.\nF11 abandon all wet gear. Landed trays stay aboard.");
             if(exterior)GUI.Box(new Rect(Screen.width-260,20,240,49),$"Heading {Mathf.Repeat(view.Course,360):000}°    {view.Speed*1.944f:F1} kn\nGuide offset {s.Hull.World(Set.Guide).X-s.Track:F1} m");

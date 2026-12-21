@@ -6,6 +6,7 @@ namespace Minnow.Longline
     {
         CrewDrill script;
         BaitDrill rackTest;
+        SettingDrill setTest;
         bool serverRun, recordingRun, exiting;
         double deadline, reconnectAt, finishAt;
         int seenTick = -1;
@@ -16,14 +17,15 @@ namespace Minnow.Longline
             serverRun=Array.IndexOf(flags,"-lineHost")>=0;
             if(!serverRun&&Array.IndexOf(flags,"-lineJoin")<0)return;
             script=new CrewDrill();
-            if(Array.IndexOf(flags,"-lineBait")>=0)rackTest=new BaitDrill();
+            if(Array.IndexOf(flags,"-lineSet")>=0){setTest=new SettingDrill();rackTest=setTest.Rack;}
+            else if(Array.IndexOf(flags,"-lineBait")>=0)rackTest=new BaitDrill();
             Application.runInBackground=true;
             recordingRun=Array.IndexOf(flags,"-lineCapture")>=0;
             deadline=Time.realtimeSinceStartupAsDouble+165;
             Connect(serverRun?(int)TestMode:-1);
         }
 
-        Drill TestMode=>rackTest==null?Drill.Seabed:Drill.Baiting;
+        Drill TestMode=>setTest!=null?Drill.Deployment:rackTest==null?Drill.Seabed:Drill.Baiting;
 
         void ScriptFrame()
         {
@@ -56,13 +58,13 @@ namespace Minnow.Longline
             if(recordingRun)
             {
                 recordingRun=false;
-                string label=rackTest==null?"script-haul-":"script-rack-";
+                string label=setTest!=null?"script-set-":rackTest==null?"script-haul-":"script-rack-";
                 if(!GameViewEvidence.Begin(Eyes,label+(serverRun?"host":"guest"),()=>serverRun&&rackTest==null?Host.Gear:lastSnapshot))
                 { EndRun(false);return; }
             }
             if(S.Tick<=seenTick)return;
             seenTick=S.Tick;
-            Act act=rackTest!=null?rackTest.Read(S,Me):script.Read(S,Me);
+            Act act=setTest!=null?setTest.Read(S,Me,view.Speed):rackTest!=null?rackTest.Read(S,Me):script.Read(S,Me);
             if(script.Disconnect)
             {
                 Debug.Log($"Guest leaving tick={S.Tick} driver={S.Driver} load={S.Load}");
@@ -70,13 +72,18 @@ namespace Minnow.Longline
                 Exit();
                 return;
             }
-            if(rackTest!=null?rackTest.Complete:script.Complete)
+            if(setTest!=null?setTest.Complete:rackTest!=null?rackTest.Complete:script.Complete)
             {
                 // Leave time for the guest to receive its final ping echoed by the host.
                 finishAt=now+(serverRun?3:1);
                 return;
             }
-            if(rackTest!=null)
+            if(setTest!=null&&rackTest.Complete)
+            {
+                yaw=Me==1?Mathf.LerpAngle(yaw,-83,.33f):0;
+                pitch=Me==1?19:10;
+            }
+            else if(rackTest!=null)
             {
                 slot=rackTest.Slot;
                 // Look slightly across the shared rack so both pairs of hands stay visible.
@@ -89,10 +96,11 @@ namespace Minnow.Longline
                 yaw=script.Yaw;
                 pitch=script.Forward>0?22:30;
             }
+            nearWheel=Set.InReach(Self.Pos,Set.Wheel);
             nearRail=Set.InReach(Self.Pos,Set.Control);
             nearTable=Set.InReach(Self.Pos,Set.Table);
             next=Context();
-            Local.WalkRpc(S.Epoch,Self.Lease,++walk,0,script.Forward,yaw,pitch,false);
+            Local.WalkRpc(S.Epoch,Self.Lease,++walk,0,setTest!=null?setTest.Forward:script.Forward,yaw,pitch,false);
             if(act!=Act.None)
             {
                 Debug.Log($"Seat {Me} tick={S.Tick} sends {act} hook={(rackTest!=null?slot:S.Next)+1} drive={S.Drive}");
@@ -106,10 +114,12 @@ namespace Minnow.Longline
             var s=S;
             // The guest exits first. Require the two-seat acknowledgement latched
             // while both were online, then recheck inventory at process exit.
-            bool pass=success&&s!=null&&(rackTest!=null?rackTest.Complete&&rackTest.Balanced(s):script.Passed(s));
+            bool pass=success&&s!=null&&(setTest!=null?setTest.Passed(s):rackTest!=null?rackTest.Complete&&rackTest.Balanced(s):script.Passed(s));
             var recorder=Eyes.GetComponent<GameViewEvidence>();
             if(recorder)recorder.Close();
-            if(rackTest!=null)
+            if(setTest!=null)
+                Debug.Log($"{(pass?"PASS":"FAIL")} tick={s?.Tick} deployed={s?.Released} settled={s?.Settled} recovery={setTest.Relieved} pilot={setTest.SawPilot}");
+            else if(rackTest!=null)
                 Debug.Log($"{(pass?"PASS":"FAIL")} tick={s?.Tick} baited={s?.Baited} loose={s?.Loose} repairs={s?.Repairs} "+
                     $"sharedTicks={rackTest.SharedTicks} shallow={rackTest.SawLoose} wrapped={rackTest.SawWrap}");
             else Debug.Log($"{(pass?"PASS":"FAIL")} tick={s?.Tick} returned={s?.Returned} iced={s?.Count(Cargo.Iced)} lost={s?.Lost} "+

@@ -55,6 +55,7 @@ namespace Minnow.Longline
         }
         void SampleGuide()
         {
+            if(PhysicalDeployment&&Stage==Stage.Setting){Meter.Sample(Load,V.Dot(Reaction,Hull.Direction(V.UnitX)));return;}
             if(Stage!=Stage.Haul){Meter=default;return;}
             var force=Current.Branch.Pull;
             // Remove the component parallel to the working span. The remainder
