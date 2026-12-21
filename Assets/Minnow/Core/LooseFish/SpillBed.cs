@@ -1,0 +1,186 @@
+using System;
+using V = System.Numerics.Vector2;
+
+namespace Minnow.Spill
+{
+    public enum Origin : byte { Brail, Trawl }
+    public enum Phase : byte { Loose, Falling, Received }
+
+    // Lot and original offset are stable across transfers, unlike a visual pool index.
+    public readonly struct Tag
+    {
+        public readonly long Lot;
+        public readonly int Offset;
+        public readonly Origin Source;
+        public Tag(long lot, int offset, Origin source)
+        {
+            Lot = lot;
+            Offset = offset;
+            Source = source;
+        }
+    }
+
+    public struct Blade
+    {
+        public V Center, Along;
+        public bool Down;
+        public const float Half = .75f;
+    }
+
+    // Deck metres (x,z). Two contacting lobes constrained to one length allow
+    // off-centre hits to turn fish. Only the mouth of the chute leaves the plane.
+    public sealed class SpillBed
+    {
+        public const int Capacity = 96;
+        public const float Width = 3.2f, Stern = -3.6f, Bow = 3.6f;
+        public const float Mouth = -1.58f, Lip = 1.15f, Back = 2.55f, HalfHatch = 1f;
+        public const float Radius = .073f, Spine = .137f;
+        const float Dt = .01f;
+        public struct Fish
+        {
+            public Tag Id;
+            public Phase State;
+            public V A, B;
+            internal V VA, VB, OldA, OldB;
+            public int FallTicks;
+            public V Center => (A + B) * .5f;
+        }
+
+        readonly Fish[] pool = new Fish[Capacity];
+        public Fish At(int slot) => pool[slot];
+        public int Count { get; private set; }
+        public int Received { get; private set; }
+        public int Falling { get; private set; }
+        public int Loose => Count - Received - Falling;
+        public bool Open = true;
+        public int Touches(int side) => touches[side];
+        readonly int[] touches = new int[2];
+        public const int DropTicks = 18;
+        public static bool InHatch(V p) => Math.Abs(p.X) < HalfHatch && p.Y > Lip && p.Y < Back;
+        static bool Finite(V p) => Math.Abs(p.X) < 10000 && Math.Abs(p.Y) < 10000;
+
+        // False leaves custody with the caller. One bed per live set, no recycling
+        // even after receipt. Retry identity is lot + offset, independent of method.
+        public bool TrySpill(Tag id, V center, V velocity, float yaw)
+        {
+            if (Count == Capacity || id.Lot <= 0 || id.Offset < 0 ||
+                !Finite(center) || !Finite(velocity) || !(Math.Abs(yaw) <= 360) ||
+                Math.Abs(center.X) > Width - .15f || center.Y < Stern + .15f || center.Y > Bow - .15f)
+                return false;
+            for (int i = 0; i < Count; ++i)
+                if (pool[i].Id.Lot == id.Lot && pool[i].Id.Offset == id.Offset) return false;
+            V d = new V(MathF.Sin(yaw), MathF.Cos(yaw)) * (Spine * .5f);
+            pool[Count++] = new Fish { Id = id, A = center - d, B = center + d, VA = Limit(velocity), VB = Limit(velocity) };
+            return true;
+        }
+
+        static V Limit(V v) => v.LengthSquared() > 16 ? V.Normalize(v) * 4 : v;
+        static V Slide(V v, V gravity)
+        {
+            v += gravity * Dt;
+            float speed = v.Length();
+            return speed < .008f ? V.Zero : Limit(v * (.994f - .008f / speed));
+        }
+
+        static void Separate(ref V a, ref V b)
+        {
+            V d = b - a;
+            float d2 = d.LengthSquared();
+            if (d2 >= 4 * Radius * Radius) return;
+            V shift = d2 < 1e-10f ? new V(Radius, 0) : d * (Radius / MathF.Sqrt(d2) - .5f);
+            a -= shift;
+            b += shift;
+        }
+
+        static void Walls(ref V p)
+        {
+            p.X = Math.Clamp(p.X, -Width + Radius, Width - Radius);
+            p.Y = Math.Clamp(p.Y, Stern + Radius, Bow - Radius);
+            if (Math.Abs(p.X) < 1.10f + Radius && p.Y < Mouth + Radius)
+            {
+                if (1.10f - Math.Abs(p.X) < Mouth - p.Y) p.X = (p.X < 0 ? -1 : 1) * (1.10f + Radius);
+                else p.Y = Mouth + Radius;
+            }
+        }
+
+        static bool Push(ref V p, Blade blade)
+        {
+            if (!blade.Down) return false;
+            V side = blade.Along;
+            V d = p - blade.Center;
+            float along = Math.Clamp(V.Dot(d, side), -Blade.Half, Blade.Half);
+            V normal = d - side * along;
+            const float clear = Radius + .031f;
+            float d2 = normal.LengthSquared();
+            if (d2 >= clear * clear) return false;
+            p += d2 < 1e-10f ? new V(-side.Y, side.X) * clear : normal * (clear / MathF.Sqrt(d2) - 1);
+            return true;
+        }
+
+        static void SpineConstraint(ref Fish f)
+        {
+            V d = f.B - f.A;
+            V correction = d.LengthSquared() < 1e-10f ? new V(Spine * .5f, 0) :
+                d * (Spine * .5f / d.Length() - .5f);
+            f.A -= correction;
+            f.B += correction;
+        }
+
+        // One 50 Hz host tick. Inputs are validated, deck-local, kinematic blades.
+        public void Step(V gravity, Blade port, Blade starboard)
+        {
+            for (int i = 0; i < Count; ++i)
+            {
+                ref Fish f = ref pool[i];
+                if (f.State != Phase.Falling || ++f.FallTicks < DropTicks) continue;
+                f.State = Phase.Received;
+                Falling--;
+                Received++;
+            }
+            for (int sub = 0; sub < 2; sub++)
+            {
+                for (int i = 0; i < Count; i++)
+                {
+                    ref Fish f = ref pool[i];
+                    if (f.State != Phase.Loose) continue;
+                    f.OldA = f.A; f.OldB = f.B;
+                    f.A += Slide(f.VA, gravity) * Dt;
+                    f.B += Slide(f.VB, gravity) * Dt;
+                }
+                for (int pass = 0; pass < 3; pass++)
+                {
+                    for (int i = 0; i < Count; i++)
+                    {
+                        ref Fish f = ref pool[i];
+                        if (f.State != Phase.Loose) continue;
+                        for (int j = i + 1; j < Count; j++)
+                        {
+                            ref Fish other = ref pool[j];
+                            if (other.State != Phase.Loose ||
+                                V.DistanceSquared(f.Center, other.Center) > .40f * .40f) continue;
+                            Separate(ref f.A, ref other.A);
+                            Separate(ref f.A, ref other.B);
+                            Separate(ref f.B, ref other.A);
+                            Separate(ref f.B, ref other.B);
+                        }
+                        if (Push(ref f.A, port) | Push(ref f.B, port)) touches[0]++;
+                        if (Push(ref f.A, starboard) | Push(ref f.B, starboard)) touches[1]++;
+                        SpineConstraint(ref f);
+                        Walls(ref f.A);
+                        Walls(ref f.B);
+                    }
+                }
+                for (int i = 0; i < Count; i++)
+                {
+                    ref Fish f = ref pool[i];
+                    if (f.State != Phase.Loose) continue;
+                    f.VA = Limit((f.A - f.OldA) / Dt);
+                    f.VB = Limit((f.B - f.OldB) / Dt);
+                    if (!Open || !InHatch(f.Center)) continue;
+                    f.State = Phase.Falling;
+                    Falling++;
+                }
+            }
+        }
+    }
+}
