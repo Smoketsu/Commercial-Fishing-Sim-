@@ -15,8 +15,7 @@ namespace Minnow.Pots
         CrabHaulHost host;
         CrabHaulHost.Pose view;
         int epoch, brake, guide;
-        float time;
-        bool latch;
+        PotKeyboard keyboard;
         Material steel, amber, red, green;
         static Vector3 At(double s, double u, double f = 20) => new Vector3((float)s,(float)u,(float)f);
 
@@ -103,13 +102,14 @@ namespace Minnow.Pots
                 if (guideLine) Destroy(guideLine.gameObject);
                 foreach (var l in legs) if (l) Destroy(l.gameObject);
             }
+            keyboard?.Dispose();
             Destroy(steel); Destroy(amber); Destroy(red); Destroy(green);
         }
         void Restart(bool replay)
         {
             host = new CrabHaulHost(++epoch,replay);
-            time = 0;
-            latch = false;
+            if (keyboard == null) keyboard = new PotKeyboard();
+            keyboard.Begin(0);
             if (!replay)
             {
                 brake = host.Claim(PotStation.Brake,0,epoch,true);
@@ -125,18 +125,18 @@ namespace Minnow.Pots
             {
                 if (k.rKey.wasPressedThisFrame) Restart(true);
                 if (k.digit2Key.wasPressedThisFrame) Restart(false);
-                if (k.eKey.wasPressedThisFrame) latch = true;
+
             }
-            time += Time.deltaTime;
-            while (time >= .02f && !host.Complete)
+            while (host.Tick < keyboard.Due && !host.Complete)
             {
-                time -= .02f;
+
                 if (!host.Replay)
                 {
                     int seq = host.Tick + 1;
-                    host.Input(PotStation.Brake,0,epoch,brake,seq,true,k != null && k.spaceKey.isPressed);
-                    host.Input(PotStation.Guide,1,epoch,guide,seq,true,k != null && k.fKey.isPressed,latch);
-                    latch = false;
+                    var keys = keyboard.Sample(host.Tick);
+                    host.Input(PotStation.Brake,0,epoch,brake,seq,true,(keys & PotKeys.Brake)!=0);
+                    bool pull=(keys & PotKeys.Pull)!=0;
+                    host.Input(PotStation.Guide,1,epoch,guide,seq,true,pull,!pull && host.Read().Seated && (keys & PotKeys.Latch)!=0);
                 }
                 if (!host.Advance()) break;
             }
@@ -172,9 +172,12 @@ namespace Minnow.Pots
         void OnGUI()
         {
             if (external || host == null) return;
-            GUI.Box(new Rect(10,10,650,76),host.Replay ? "Northbound / recorded controls" : "Northbound / local pair");
+            GUI.matrix = Matrix4x4.Scale(Vector3.one * Mathf.Clamp(Screen.width/1000f,0.8f,2f));
+            GUI.Box(new Rect(10,10,690,102),host.Replay ? "Northbound / recorded controls" : "Northbound / local pair");
             GUI.Label(new Rect(22,34,620,22),"R replay    2 manual    Space hold brake, release to lower    F guide    E latch");
             GUI.Label(new Rect(22,56,620,22),$"{view.Tick*.02f:F2} s    {view.Tension:F0} N    brake {view.Braking}    guide {view.GuideLoad:F0} N    seated {view.Seated}    secured {view.Secured}");
+            GUI.Label(new Rect(22,78,660,22),$"Solver peaks    rail {view.PeakRail:F0} N    table {view.PeakTable:F0} N    brake tick {view.BrakeTick}");
+            GUI.matrix = Matrix4x4.identity;
         }
     }
 }

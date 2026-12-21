@@ -19,6 +19,7 @@ namespace Minnow.Pots
         readonly Pickup pickup = new Pickup();
         Landing landing;
         bool braked, lowering;
+        int brakeTick=-1, lowerTick=-1;
         int serviceTick;
 
         sealed class Seat
@@ -93,18 +94,16 @@ namespace Minnow.Pots
             {
                 AdvancePickup(800 + Tick);
                 if (Tick + 1 == Transition)
-                    landing = new Landing(pickup, 1.66, Replay ? 6.23 : 99, Replay ? 11.58 : 99, 4.32);
+                    landing = new Landing(pickup, 1.66, 99, 99, 4.32);
             }
             else
             {
-                int i = Tick - Transition;
-                if (!Replay)
-                {
-                    if (!braked && brake.Active) { landing.brake = landing.t; braked = true; }
-                    if (braked && !lowering && !brake.Active) { landing.down = landing.t; lowering = true; }
-                }
-                bool pull = Replay ? i >= 451 && i < 503 : guide.Active;
-                bool latch = Replay ? i >= 755 : guide.Latch;
+                var keys = PotInputs.Example(Tick);
+                bool pressed = Replay ? (keys & PotKeys.Brake) != 0 : brake.Active;
+                if (!braked && pressed) { brakeTick = Tick; landing.brake = landing.t; braked = true; }
+                if (braked && !lowering && !pressed) { lowerTick = Tick; landing.down = landing.t; lowering = true; }
+                bool pull = Replay ? (keys & PotKeys.Pull) != 0 : guide.Active;
+                bool latch = Replay ? (keys & PotKeys.Latch) != 0 : guide.Latch;
                 for (int j = 0; j < 20; j++) landing.Step(.001, pull ? 1 : 0, latch);
             }
             guide.Latch = false;
@@ -118,14 +117,15 @@ namespace Minnow.Pots
         {
             public int Generation, Tick, Id;
             public double S, U, Angle, EyeS, EyeU, HookS, HookU, Paid, Tension, GuideLoad;
-            public double Roll, Heave, Immersion, RailN, TableN;
+            public double Roll, Heave, Immersion, RailN, TableN, PeakRail, PeakTable, PeakLine;
+            public int BrakeTick, LowerTick;
             public bool Braking, Seated, Secured, Paused;
             public bool NewerThan(Pose other) => Generation == other.Generation && Id == other.Id && Tick > other.Tick;
         }
         public Pose Read()
         {
             var a = landing;
-            var b = new Pose { Generation = Generation, Tick = Tick, Id = PotId, Paused = Paused };
+            var b = new Pose { BrakeTick=brakeTick, LowerTick=lowerTick, Generation = Generation, Tick = Tick, Id = PotId, Paused = Paused };
             if (a == null)
             {
                 b.S = 4.5 + pickup.px; b.U = pickup.pz - Pickup.deck; b.Angle = pickup.angle;
@@ -141,6 +141,7 @@ namespace Minnow.Pots
                 b.Paid = a.length; b.Tension = a.tension; b.GuideLoad = a.tag;
                 b.Roll = a.roll; b.Heave = a.heave; b.Immersion = Tick == Transition ? 1 : a.wet;
                 b.Braking = a.held; b.Seated = a.ready; b.Secured = a.locked;
+                b.PeakRail = a.peakRail; b.PeakTable = a.peakTable; b.PeakLine = a.peakT;
                 b.RailN = a.rail; b.TableN = a.table;
             }
             return b;

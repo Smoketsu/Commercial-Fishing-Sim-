@@ -8,5 +8,6 @@
     <Compile Include="../../Assets/Minnow/Core/Pickup.cs" />
     <Compile Include="../../Assets/Minnow/Core/Landing.cs" />
     <Compile Include="../../Assets/Minnow/Core/CrabHaulHost.cs" />
+    <Compile Include="../../Assets/Minnow/Core/PotInputs.cs" />
   </ItemGroup>
 </Project>
