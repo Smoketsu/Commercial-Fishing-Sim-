@@ -2,19 +2,19 @@
 import moderngl as gl,numpy as np
 from math import sin,cos,radians
 beam=lights=None
-def cast(c,vp,eye,t,h,raw,pg):
+def cast(c,vp,eye,t,h,raw,pg,power):
     global beam,lights
     if beam is None:
         beam=pg("""in vec3 p;uniform mat4 vp;out vec3 point;
 void main(){point=p;gl_Position=vp*vec4(p,1.);}""","""
-in vec3 point;uniform vec3 eye,axis;out vec4 color;
+in vec3 point;uniform vec3 eye,axis;uniform float beamPower;out vec4 color;
 void main(){
  vec3 q=point-vec3(154.,28.,365.);
  float r=dot(q,axis);
  float y=length(q-r*axis)/(.95+.061*r);
- float b=(.5*exp(-y*y*33.)+.32*exp(-y*y*5.))*(1.-smoothstep(40.,550.,r));
- b*=.8+.38*max(0.,dot(axis,normalize(eye-vec3(154.,28.,365.))));
- color=vec4(vec3(.91,.92,.81),b*exp(-length(eye-point)*.00187));
+ float b=(.19*exp(-y*y*19.)+.21*exp(-y*y*4.))*(1.-smoothstep(30.,510.,r));
+ b*=.72+.58*max(0.,dot(axis,normalize(eye-vec3(154.,28.,365.))));
+ color=vec4(vec3(.96,.92,.81),beamPower*b*exp(-length(eye-point)*.00187));
 }""")
         lights=pg("""in vec3 p,hue;in float scale;uniform mat4 vp;uniform float height;out vec3 tint;
 void main(){gl_Position=vp*vec4(p,1);float z=gl_Position.w;
@@ -29,13 +29,15 @@ void main(){vec2 q=gl_PointCoord*2.-1.;float r=length(q);
     fb=c.fbo;fb.depth_mask=False
     lens=np.array([154.,28.,365.])
     a=radians(50+30*t);axis=np.array([sin(a),-.016,cos(a)]);axis/=np.linalg.norm(axis)
-    side=np.cross(axis,eye-lens);side/=np.linalg.norm(side)
-    end=lens+axis*560
-    beam['eye']=tuple(eye);beam['axis']=tuple(axis);beam['vp'].write(vp)
-    v=[lens-.9*side,lens+.9*side,end+side*36,end-side*36]
-    strip=raw(beam,np.array(v)[[0,1,2,2,3,0]],'3f','p');strip.render();strip.release()
+    if power>0:
+        beam['beamPower']=power
+        side=np.cross(axis,eye-lens);side/=np.linalg.norm(side)
+        end=lens+axis*560
+        beam['eye']=tuple(eye);beam['axis']=tuple(axis);beam['vp'].write(vp)
+        v=[lens-.9*side,lens+.9*side,end+side*36,end-side*36]
+        strip=raw(beam,np.array(v)[[0,1,2,2,3,0]],'3f','p');strip.render();strip.release()
     face=(eye-lens);face/=np.linalg.norm(face)
-    flash=max(0.,axis@face)**150
+    flash=power*max(0.,axis@face)**150
     bulbs=[[*list(lens+2.2*face),1+.6*flash,.8+.72*flash,.53+.85*flash,17+60*flash],
            [154,36.7,315,1,.12,.035,5.6]]
     for z in [285,315]:bulbs.append([205,6.34,z,1.35,.9,.45,7])

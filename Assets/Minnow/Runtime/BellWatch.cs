@@ -34,7 +34,7 @@ namespace Minnow
             lens.transform.position=BellNight.Lens.U();
             sweep=lens.AddComponent<Light>();
             sweep.type=LightType.Spot;sweep.spotAngle=7;sweep.range=510;
-            sweep.shadows=LightShadows.None;sweep.color=new Color(1,.9f,.73f);sweep.intensity=48000;
+            sweep.shadows=LightShadows.None;sweep.color=new Color(1,.9f,.73f);sweep.intensity=0;
             var flood=new GameObject("Tower flood");
             flood.transform.SetParent(station,false);
             flood.transform.position=BellNight.Lens.U()+new Vector3(7,-17,0);
@@ -78,9 +78,13 @@ namespace Minnow
             var lens=BellNight.Lens.U();
             float angle=BellNight.Bearing(localClock);
             sweep.transform.rotation=Quaternion.Euler(.92f,angle,0);
+            float light=BellNight.Transmission(angle);
+            sweep.intensity=48000*light;
+            // The tower flood and steady lamp remain visible while the optic turns behind the screen.
             if(!skyLayer)return;
+            var axis=sweep.transform.forward;
             skyLayer.SetVector("_LightStation",new Vector4(lens.x,lens.y,lens.z,1));
-            skyLayer.SetVector("_SweepAxis",sweep.transform.forward);
+            skyLayer.SetVector("_SweepAxis",new Vector4(axis.x,axis.y,axis.z,light));
         }
     }
 }

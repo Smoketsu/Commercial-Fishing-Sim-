@@ -6,7 +6,9 @@ from scipy.io import wavfile
 from scipy.signal import butter,sosfilt
 fog='--fog' in sys.argv
 night='--night' in sys.argv
-if night:from night_film import cuts
+screen='--screen' in sys.argv
+if screen:cuts=[(346,12)]
+elif night:from night_film import cuts
 elif fog:from fog_film import cuts
 else:from offshore import cuts
 out=Path(sys.argv[1])
@@ -44,6 +46,14 @@ for stereo,offset in [(-.78,0),(.78,3.2)]:
     loop('Air',.006+.021*outer,.92,stereo,offset*.6)
     loop('Spray',.012*speed*outer,.95,stereo,offset)
 loop('Rigging',.003+.004*outer,.91,.4)
+if screen:
+    add(.12,load('FieldAudio/InletHalyard'),.011,.6)
+    for j,t in enumerate([1.7,5.31,8.34,11.2]):
+        add(t,load('DeckAudio/Slap'+str(j%3)),.013,-.53 if j%2 else .53)
+    bed=sosfilt(butter(2,[38,7800],btype='bandpass',fs=sr,output='sos'),mix,axis=0)
+    env=np.clip(np.minimum(np.arange(n)/(.35*sr),np.arange(n)[::-1]/(.68*sr)),0,1)
+    wavfile.write(out/'screen.wav',sr,(.94*np.tanh(1.38*bed)*env[:,None]*32767).astype('int16'))
+    sys.exit(0)
 if night:
     from night_audio import mix_night
     mix_night(out,mix,load,add,sr)

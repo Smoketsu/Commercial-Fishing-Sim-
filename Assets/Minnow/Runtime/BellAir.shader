@@ -135,17 +135,19 @@ Shader "Minnow/Bell air"
             // Clamp to the camera depth so the beam stays behind the wheelhouse.
             float3 BeamGlow(float3 eye,float3 ray,float stop)
             {
+                if(_SweepAxis.w<=0)return 0;
                 float3 a=_SweepAxis.xyz;
                 float3 p=eye-_LightStation.xyz;
                 float ca=dot(ray,a);
                 float u=clamp((ca*dot(p,a)-dot(p,ray))/max(.0001,1-ca*ca),0.,stop);
                 float3 q=p+ray*u;
                 float s=dot(q,a);
-                if(s<=0||s>550||u<.5)return 0;
+                if(s<=0||s>510||u<.5)return 0;
                 float width=.95+.061*s;
                 float d=length(q-s*a)/width;
-                float weight=(.5*exp(-33*d*d)+.32*exp(-5*d*d))*(1-smoothstep(40.,550.,s));
-                return float3(.91,.92,.81)*weight*exp(-u*.00187);
+                float weight=(.19*exp(-19*d*d)+.21*exp(-4*d*d))*(1-smoothstep(30.,510.,s));
+                float facing=.72+.58*saturate(dot(a,normalize(p)));
+                return float3(.96,.92,.81)*(_SweepAxis.w*facing*weight*exp(-u*.00187));
             }
             float4 Frag(Varying i):SV_Target
             {

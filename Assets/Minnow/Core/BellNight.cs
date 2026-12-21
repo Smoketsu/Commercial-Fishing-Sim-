@@ -11,6 +11,15 @@ namespace Minnow
         public static readonly V Lens=P(154,365)+28*V.UnitY;
         public static readonly V[] Home={Routes[1][3],Routes[1][2],Routes[1][1],P(285,300),Harbor.Berth};
         public static float Bearing(float seconds)=>(seconds*30+50)%360;
+        // A fixed screen on the landward side of the lantern. The rotating optic
+        // clears the north bluff, then disappears before the inner pier.
+        public const float OpenAt=18,FullAt=33,DimAt=94,ShutAt=109;
+        public static float Transmission(float bearing)
+        {
+            float a=(bearing%360+360)%360;
+            float u=Math.Clamp(Math.Min((a-OpenAt)/(FullAt-OpenAt),(ShutAt-a)/(ShutAt-DimAt)),0,1);
+            return u*u*(3-2*u);
+        }
         public static BellTrip Prepare()
         {
             var trip=new BellTrip(83);

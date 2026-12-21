@@ -3,6 +3,20 @@ namespace Minnow
 {
     public sealed class BellTests
     {
+        [Test] public void BellPointScreensTheKilnAndKeepsTheApproachLit()
+        {
+            Assert.AreEqual(0f,BellNight.Transmission(180));
+            Assert.AreEqual(0f,BellNight.Transmission(0));
+            Assert.AreEqual(1f,BellNight.Transmission(70));
+            Assert.AreEqual(.5f,BellNight.Transmission(25.5f));
+            Assert.AreEqual(.5f,BellNight.Transmission(101.5f));
+            for(int i=0;i<=1200;i++)
+            {
+                float t=i*.01f;
+                Assert.AreEqual(BellNight.Transmission(BellNight.Bearing(t)),
+                    BellNight.Transmission(BellNight.Bearing(t+12)),.0001f);
+            }
+        }
         [Test] public void LoadedWatchKeepsTheApproachOnRetrace()
         {
             var trip=BellNight.Prepare();

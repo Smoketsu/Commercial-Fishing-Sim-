@@ -16,6 +16,10 @@ mirror=C.framebuffer([reflect],C.depth_renderbuffer(reflect.size))
 reflect.repeat_x=reflect.repeat_y=False
 reflect.use(3)
 night='--night' in sys.argv
+if night:
+    # Exported by --beacon from the Unity practice model, at 0.1 degree intervals.
+    sector=np.array(json.loads((root/'sector.json').read_text()))
+    assert sector.shape==(3601,)
 def pg(v,f):
     if night:f='#define NIGHT\n'+f
     return C.program(vertex_shader='#version 330\n'+v,fragment_shader='#version 330\n'+f)
@@ -43,9 +47,10 @@ vec3 moon=normalize(vec3(-.38,.177,.91));
 float nightLight(vec3 p, vec3 origin,float spread){
  vec3 z=p-origin;return 1./(1.+dot(z,z)/spread);
 }
+uniform float beamPower;
 float blink(){
  float a=radians(50.+30.*t);
- return pow(max(dot(normalize(eye.xz-lamp.xz),vec2(sin(a),cos(a))),0.),150.);
+ return beamPower*pow(max(dot(normalize(eye.xz-lamp.xz),vec2(sin(a),cos(a))),0.),150.);
 }
 #else
 vec3 haze=mix(vec3(.71,.783,.815),vec3(.654,.714,.739),sqrt(bank));
@@ -368,6 +373,9 @@ def camera(i,yaw,pitch,fov,lean=0,bank=0):
     y=math.tan(math.radians(fov/2));x=y*w/h
     m=np.vstack((side/x,up/y,fw*1.000035,fw))
     vp=np.column_stack((m,-m@eye+[0,0,-.1,0])).T.astype('f').tobytes()
+    if night:
+        power=float(np.interp((50+30*float(r[0]))%360*10,np.arange(3601),sector))
+        for p in [land,sea]:p['beamPower']=power
     if night and 'eye' in sky:sky['eye'].value=tuple(eye)
     sky['rays'].write(np.stack([side*x,up*y,fw]).astype('f').tobytes())
     for p in [sky,land,sea]:
@@ -396,7 +404,7 @@ def camera(i,yaw,pitch,fov,lean=0,bank=0):
         drops=raw(spray,cloud,'3f 1f','pos','scale');drops.render(gl.POINTS);drops.release()
     if night:
         import lantern
-        lantern.cast(C,vp,eye,r[0],h,raw,pg)
+        lantern.cast(C,vp,eye,r[0],h,raw,pg,power)
     C.disable(gl.BLEND);helm.write(panel[i//5]);helm.build_mipmaps()
     for tex,mesh,kind in models:
         tex.use(0);boat['kind']=kind

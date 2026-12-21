@@ -6,6 +6,36 @@ using static Minnow.BellWater;
 using V=System.Numerics.Vector3;
 static partial class OceanBench
 {
+    public static void ScreenTrial()
+    {
+        int open=0,checks=0;
+        float prev=0;
+        for(int i=0;i<3600;i++)
+        {
+            float a=i*.1f,g=BellNight.Transmission(a);
+            Require(g>=0&&g<=1&&Abs(g-prev)<.011f,"smooth sector");
+            if(a<=18||a>=109)Require(g==0,"dark over the quay");
+            if(a>=33&&a<=94)Require(g==1,"clear offshore");
+            prev=g;
+            if(g==0)continue;
+            open++;
+            // Check the centreline and both edges of the 7-degree beam.
+            // Start outside the rock footing. Only the plan view is tested.
+            for(int edge=-1;edge<=1;edge++)
+            {
+                V axis=Soundings.Unit(a+3.5f*edge);
+                for(int d=25;d<=510;d+=5)
+                {
+                    V point=Fishery.Flat(BellNight.Lens)+axis*d;
+                    foreach(var polygon in Land)
+                        Require(Gap(point,polygon)>0,"screen leaks over land");
+                    checks++;
+                }
+            }
+        }
+        Require(open==909&&BellNight.Transmission(385.5f)==.5f&&BellNight.Transmission(-258.5f)==.5f,"wrapped edges");
+        Console.WriteLine($"PASS Bell Point screen, 3600 angles, {open} transmitted, {checks} footprint samples clear of charted land");
+    }
     public static void Night(string folder=null,bool late=false)
     {
         var r=BellNight.Home;var m=new Model(3);var trip=BellNight.Prepare();
