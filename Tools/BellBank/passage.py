@@ -17,9 +17,10 @@ reflect.repeat_x=reflect.repeat_y=False
 reflect.use(3)
 night='--night' in sys.argv
 if night:
-    # Exported by --beacon from the Unity practice model, at 0.1 degree intervals.
-    sector=np.array(json.loads((root/'sector.json').read_text()))
-    assert sector.shape==(3601,)
+    import lantern
+    shadow=C.texture((1440,25),1,(root/'beam.f32').read_bytes(),dtype='f4')
+    shadow.repeat_y=False
+    shadow.use(5)
 def pg(v,f):
     if night:f='#define NIGHT\n'+f
     return C.program(vertex_shader='#version 330\n'+v,fragment_shader='#version 330\n'+f)
@@ -47,10 +48,11 @@ vec3 moon=normalize(vec3(-.38,.177,.91));
 float nightLight(vec3 p, vec3 origin,float spread){
  vec3 z=p-origin;return 1./(1.+dot(z,z)/spread);
 }
-uniform float beamPower;
+uniform vec3 optic;
+""" + (lantern.occlusion if night else '') + """
 float blink(){
  float a=radians(50.+30.*t);
- return beamPower*pow(max(dot(normalize(eye.xz-lamp.xz),vec2(sin(a),cos(a))),0.),150.);
+ return pow(max(dot(normalize(eye.xz-lamp.xz),vec2(sin(a),cos(a))),0.),150.);
 }
 #else
 vec3 haze=mix(vec3(.71,.783,.815),vec3(.654,.714,.739),sqrt(bank));
@@ -134,6 +136,16 @@ void main(){
  if(B.r>.98&&B.g>.79&&B.g<.89&&B.b>.49&&B.b<.59)c=vec3(1.5,1.07,.54);
  if(B.r>.945&&B.g>.65&&B.g<.78&&B.b<.26)c=vec3(1.,.57,.11)*(.71+.18*cos(t));
  if(length(P.xz-lamp.xz)<4.&&P.y>26.97&&P.y<29.05)c+=vec3(.45,.38,.25)+blink();
+ vec3 rel=P-lamp;
+ float reach=dot(rel,optic);
+ if(reach>3.&&reach<510.){
+   float radial=length(rel-optic*reach)/(.95+.061*reach);
+   if(radial<1.25){
+     float receive=visible(rel,2.0)*(.33+.67*abs(dot(n,optic)));
+     float flux=(.35*exp(-6.*radial*radial)+.13*exp(-2.8*radial*radial))/(1.+.00002*reach*reach);
+     c+=vec3(1.,.92,.72)*flux*receive*(1.-smoothstep(410.,510.,reach));
+   }
+ }
  c=mix(c,haze,1.-exp(-r*.00114));
 #else
  c=mix(c,haze,veil(d,r,.00142));
@@ -274,6 +286,7 @@ water=C.vertex_array(sea,[(C.buffer(grid),'2f','grid')],C.buffer(idx))
 sea['sources'].write(breaks[:,[0,2]].astype('f').tobytes())
 sea['mirror']=3;sea['ripples']=4;sea['viewport']=(w,h)
 for prog in [sea,sky,land]:prog['clouds']=2
+if night:land['ranges']=5
 boat=pg("""uniform mat4 vp;uniform mat3 rot;uniform vec3 org;
 in vec3 xyz,n,c;in vec2 uv;out vec2 tex;out vec3 P,N,B;
 void main(){P=org+rot*xyz;tex=uv;N=rot*n;B=c;gl_Position=vp*vec4(P,1);}""","""
@@ -374,8 +387,8 @@ def camera(i,yaw,pitch,fov,lean=0,bank=0):
     m=np.vstack((side/x,up/y,fw*1.000035,fw))
     vp=np.column_stack((m,-m@eye+[0,0,-.1,0])).T.astype('f').tobytes()
     if night:
-        power=float(np.interp((50+30*float(r[0]))%360*10,np.arange(3601),sector))
-        for p in [land,sea]:p['beamPower']=power
+        axis=lantern.direction(float(r[0]))
+        land['optic']=tuple(axis)
     if night and 'eye' in sky:sky['eye'].value=tuple(eye)
     sky['rays'].write(np.stack([side*x,up*y,fw]).astype('f').tobytes())
     for p in [sky,land,sea]:
@@ -403,8 +416,7 @@ def camera(i,yaw,pitch,fov,lean=0,bank=0):
         spray['height']=h*1.8
         drops=raw(spray,cloud,'3f 1f','pos','scale');drops.render(gl.POINTS);drops.release()
     if night:
-        import lantern
-        lantern.cast(C,vp,eye,r[0],h,raw,pg,power)
+        lantern.cast(C,vp,eye,r[0],h,raw,pg,axis)
     C.disable(gl.BLEND);helm.write(panel[i//5]);helm.build_mipmaps()
     for tex,mesh,kind in models:
         tex.use(0);boat['kind']=kind

@@ -6,35 +6,55 @@ using static Minnow.BellWater;
 using V=System.Numerics.Vector3;
 static partial class OceanBench
 {
-    public static void ScreenTrial()
+    public static void BeamTrial()
     {
-        int open=0,checks=0;
-        float prev=0;
-        for(int i=0;i<3600;i++)
+        var port=new BellPort();
+        var depth=BellNight.BeamDepth(port);
+        // Compare against direct two-sided ray casts, without the angular or height culling.
+        float Trace(V ray)
         {
-            float a=i*.1f,g=BellNight.Transmission(a);
-            Require(g>=0&&g<=1&&Abs(g-prev)<.011f,"smooth sector");
-            if(a<=18||a>=109)Require(g==0,"dark over the quay");
-            if(a>=33&&a<=94)Require(g==1,"clear offshore");
-            prev=g;
-            if(g==0)continue;
-            open++;
-            // Check the centreline and both edges of the 7-degree beam.
-            // Start outside the rock footing. Only the plan view is tested.
-            for(int edge=-1;edge<=1;edge++)
+            V start=new V(154,28,365);
+            float nearest=510;
+            foreach(var vertices in port.Faces.Values)
+            for(int k=0;k<vertices.Count;k+=3)
             {
-                V axis=Soundings.Unit(a+3.5f*edge);
-                for(int d=25;d<=510;d+=5)
-                {
-                    V point=Fishery.Flat(BellNight.Lens)+axis*d;
-                    foreach(var polygon in Land)
-                        Require(Gap(point,polygon)>0,"screen leaks over land");
-                    checks++;
-                }
+                V a=vertices[k],e=vertices[k+1]-a,f=vertices[k+2]-a;
+                V p=V.Cross(ray,f),v=start-a;
+                float det=V.Dot(e,p);
+                if(Abs(det)<1e-7f)continue;
+                float u=V.Dot(v,p)/det;
+                if(u<-.00001f||u>1.00001f)continue;
+                V q=V.Cross(v,e);
+                float b=V.Dot(ray,q)/det;
+                if(b<-.00001f||b+u>1.00001f)continue;
+                float r=V.Dot(f,q)/det;
+                if(r>2)nearest=Min(r,nearest);
             }
+            return nearest;
         }
-        Require(open==909&&BellNight.Transmission(385.5f)==.5f&&BellNight.Transmission(-258.5f)==.5f,"wrapped edges");
-        Console.WriteLine($"PASS Bell Point screen, 3600 angles, {open} transmitted, {checks} footprint samples clear of charted land");
+        int compared=0;
+        for(int a=0;a<360;a+=15)
+        foreach(int row in new[]{4,12,20})
+        {
+            V ray=Soundings.Unit(a)+V.UnitY*((row-14)*.008f);
+            float hit=Trace(ray);
+            Require(Abs(depth[row*BellNight.Columns+a*4]-hit)<.05f,$"direct cast at {a} row {row} vs {hit}");
+            compared++;
+        }
+        Console.WriteLine($"PASS {compared} direct ray checks within five centimetres of the table");
+        float At(int deg)=>depth[12*BellNight.Columns+4*deg];
+        for(int i=0;i<360;i+=15)Console.Write($"{i}={At(i):F1} ");
+        Console.WriteLine();
+        int hits=0;
+        foreach(float range in depth)
+        {
+            Require(range>2&&range<=BellNight.Reach,"finite light path");
+            if(range<BellNight.Reach)hits++;
+        }
+        Require(At(90)==510&&At(180)>47&&At(180)<50&&At(270)>151&&At(270)<510,"sea, stack, ridge");
+        Require(At(171)>100&&At(189)>100,"stack only shadows its footprint");
+        Require(At(0)>75&&At(135)>100&&At(225)>100,"beam continues behind the old screen");
+        Console.WriteLine($"PASS continuous rotation, {depth.Length} depth samples, {hits} hits, {depth.Length-hits} clear");
     }
     public static void Night(string folder=null,bool late=false)
     {

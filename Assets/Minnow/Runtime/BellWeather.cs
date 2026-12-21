@@ -134,6 +134,7 @@ namespace Minnow
         void EndWeather()
         {
             if(skyLayer)Destroy(skyLayer);
+            if(beamDepth)Destroy(beamDepth);
             if(wingMesh)Destroy(wingMesh);
             if(tenderMesh)Destroy(tenderMesh);
         }

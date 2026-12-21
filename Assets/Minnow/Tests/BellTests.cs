@@ -3,19 +3,16 @@ namespace Minnow
 {
     public sealed class BellTests
     {
-        [Test] public void BellPointScreensTheKilnAndKeepsTheApproachLit()
+        [Test] public void LighthouseReachesTheActualFirstSurface()
         {
-            Assert.AreEqual(0f,BellNight.Transmission(180));
-            Assert.AreEqual(0f,BellNight.Transmission(0));
-            Assert.AreEqual(1f,BellNight.Transmission(70));
-            Assert.AreEqual(.5f,BellNight.Transmission(25.5f));
-            Assert.AreEqual(.5f,BellNight.Transmission(101.5f));
-            for(int i=0;i<=1200;i++)
-            {
-                float t=i*.01f;
-                Assert.AreEqual(BellNight.Transmission(BellNight.Bearing(t)),
-                    BellNight.Transmission(BellNight.Bearing(t+12)),.0001f);
-            }
+            var map=BellNight.BeamDepth(new BellPort());
+            Assert.AreEqual(BellNight.Rows*BellNight.Columns,map.Length);
+            float Range(int bearing)=>map[12*BellNight.Columns+4*bearing];
+            Assert.AreEqual(510f,Range(90));
+            Assert.That(Range(180),Is.InRange(47f,50f));
+            Assert.That(Range(270),Is.InRange(280f,300f));
+            Assert.Greater(Range(171),100f);
+            Assert.Greater(Range(189),100f);
         }
         [Test] public void LoadedWatchKeepsTheApproachOnRetrace()
         {

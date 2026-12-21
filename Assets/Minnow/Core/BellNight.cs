@@ -11,14 +11,51 @@ namespace Minnow
         public static readonly V Lens=P(154,365)+28*V.UnitY;
         public static readonly V[] Home={Routes[1][3],Routes[1][2],Routes[1][1],P(285,300),Harbor.Berth};
         public static float Bearing(float seconds)=>(seconds*30+50)%360;
-        // A fixed screen on the landward side of the lantern. The rotating optic
-        // clears the north bluff, then disappears before the inner pier.
-        public const float OpenAt=18,FullAt=33,DimAt=94,ShutAt=109;
-        public static float Transmission(float bearing)
+        // Static, cylindrical light-space depth. Rows span slopes -0.112 to +0.080.
+        // Forward is chart north. The centre row follows the optic's 0.92 degree dip.
+        public const int Columns=1440,Rows=25;
+        public const float Reach=510;
+        public static float[] BeamDepth(BellPort harbor)
         {
-            float a=(bearing%360+360)%360;
-            float u=Math.Clamp(Math.Min((a-OpenAt)/(FullAt-OpenAt),(ShutAt-a)/(ShutAt-DimAt)),0,1);
-            return u*u*(3-2*u);
+            var depth=new float[Columns*Rows];
+            Array.Fill(depth,Reach);
+            var axes=new V[Columns];
+            for(int i=0;i<Columns;i++)axes[i]=Soundings.Unit(i*.25f);
+            V origin=EN(Lens)+V.UnitY*Lens.Y;
+            float Index(V v)=>MathF.Atan2(v.X,v.Z)*(Columns/(2*MathF.PI));
+            float Near(float x,float pivot)=>x-Columns*MathF.Round((x-pivot)/Columns);
+            foreach(var faces in harbor.Faces.Values)
+            for(int k=0;k<faces.Count;k+=3)
+            {
+                V a=faces[k]-origin,b=faces[k+1]-origin,c=faces[k+2]-origin;
+                float span=Math.Max(a.Length(),Math.Max(b.Length(),c.Length()));
+                if(Math.Max(a.Y,Math.Max(b.Y,c.Y))<-.112f*span ||
+                   Math.Min(a.Y,Math.Min(b.Y,c.Y))>.08f*span)continue;
+                float x=Index(a),y=Near(Index(b),x),z=Near(Index(c),x);
+                int first=(int)MathF.Ceiling(Math.Min(x,Math.Min(y,z)));
+                int last=(int)MathF.Floor(Math.Max(x,Math.Max(y,z)));
+                // Only test azimuths covered by this triangle. No per-frame mesh queries.
+                V e=b-a,f=c-a,h=V.Cross(e,f),u=V.Cross(a,f),v=V.Cross(e,a);
+                float offset=V.Dot(h,a);
+                for(int i=first;i<=last;i++)
+                {
+                    int col=(i+Columns)%Columns;
+                    var ray=axes[col];
+                    float dz=V.Dot(h,ray),du=V.Dot(u,ray),dv=V.Dot(v,ray);
+                    for(int row=0;row<Rows;row++)
+                    {
+                        float slope=(row-14)*.008f;
+                        float d=dz+slope*h.Y;
+                        if(Math.Abs(d)<1e-7f)continue;
+                        float length=offset/d;
+                        int index=row*Columns+col;
+                        if(length<=2||length>=depth[index])continue;
+                        float s=-(du+slope*u.Y)/d,t=-(dv+slope*v.Y)/d;
+                        if(s>=-1e-5f&&t>=-1e-5f&&s+t<=1.00001f)depth[index]=length;
+                    }
+                }
+            }
+            return depth;
         }
         public static BellTrip Prepare()
         {

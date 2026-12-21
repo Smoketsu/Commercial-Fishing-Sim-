@@ -1,3 +1,5 @@
+> Archived comparison only. The cutoff was removed in the next revision. Follow [Bell Point continuous sweep](Bell-Point-Continuous.md) to build the current treatment.
+
 # Bell Point lighthouse • Shoreline correction
 
 The light still rotates once every 12 seconds. A fixed screen prevents the rotating beam from crossing the inner pier, kiln and ridge. Its light fades in over half a second from 018° to 033°, stays at full power through 094° and fades out by 109°. The lantern and tower illumination remain steady. The atmospheric beam has a softer core and fades out at the spotlight's 510 m limit.

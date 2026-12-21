@@ -9,6 +9,7 @@ namespace Minnow
         public bool NightReturn {get;private set;}
         Transform station;
         Light sweep;
+        Texture2D beamDepth;
         Color dayColor;
         Quaternion dayAngle;
         int previousRoute;
@@ -34,7 +35,17 @@ namespace Minnow
             lens.transform.position=BellNight.Lens.U();
             sweep=lens.AddComponent<Light>();
             sweep.type=LightType.Spot;sweep.spotAngle=7;sweep.range=510;
-            sweep.shadows=LightShadows.None;sweep.color=new Color(1,.9f,.73f);sweep.intensity=0;
+            // Start shadow casting outside the lantern glazing. The lamp stays on through north.
+            sweep.shadowNearPlane=2.5f;sweep.shadows=LightShadows.Soft;
+            sweep.color=new Color(1,.9f,.73f);sweep.intensity=48000;
+            if(skyLayer)
+            {
+                beamDepth=new Texture2D(BellNight.Columns,BellNight.Rows,TextureFormat.RFloat,false,true);
+                beamDepth.name="Bell Point static range";
+                beamDepth.SetPixelData(BellNight.BeamDepth(new BellPort()),0);
+                beamDepth.Apply(false,true);
+                skyLayer.SetTexture("_BeamDepth",beamDepth);
+            }
             var flood=new GameObject("Tower flood");
             flood.transform.SetParent(station,false);
             flood.transform.position=BellNight.Lens.U()+new Vector3(7,-17,0);
@@ -78,13 +89,10 @@ namespace Minnow
             var lens=BellNight.Lens.U();
             float angle=BellNight.Bearing(localClock);
             sweep.transform.rotation=Quaternion.Euler(.92f,angle,0);
-            float light=BellNight.Transmission(angle);
-            sweep.intensity=48000*light;
-            // The tower flood and steady lamp remain visible while the optic turns behind the screen.
             if(!skyLayer)return;
             var axis=sweep.transform.forward;
             skyLayer.SetVector("_LightStation",new Vector4(lens.x,lens.y,lens.z,1));
-            skyLayer.SetVector("_SweepAxis",new Vector4(axis.x,axis.y,axis.z,light));
+            skyLayer.SetVector("_SweepAxis",new Vector4(axis.x,axis.y,axis.z,0));
         }
     }
 }

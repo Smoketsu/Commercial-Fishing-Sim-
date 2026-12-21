@@ -88,9 +88,15 @@ namespace Minnow
             Assert.IsTrue(station.gameObject.activeInHierarchy);
             var optic=station.Find("Rotating optic");
             yield return null;
+            var lamp=optic.GetComponent<Light>();
+            Assert.IsTrue(lamp.enabled);
+            Assert.Greater(lamp.intensity,0);
             var axis=optic.forward;
             yield return new WaitForSeconds(.25f);
             Assert.Greater(Vector3.Angle(axis,optic.forward),1);
+            // At 30 degrees per second, 4.5 s advances past the former shore cutoff.
+            yield return new WaitForSeconds(4.5f);
+            Assert.Greater(lamp.intensity,0,"The lamp must stay lit over the works");
             Assert.Less(b.Session.Left,410*50);
             Assert.AreEqual(1,Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>(
                 FindObjectsSortMode.None).Length);

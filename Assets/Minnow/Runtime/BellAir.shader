@@ -131,23 +131,58 @@ Shader "Minnow/Bell air"
                 float alpha=.57*(1-exp(-.046*mass*_Breeze.w));
                 return result*(1-alpha)+float4(float3(.67,.75,.8)*alpha,alpha);
             }
-            // Closest visible point between the view ray and a finite sweeping cone.
-            // Clamp to the camera depth so the beam stays behind the wheelhouse.
+            // Light-space occlusion against the BellPort mesh, independent of camera depth.
+            // Compare before interpolation to keep a narrow stack from clipping the whole shaft.
+            Texture2D<float> _BeamDepth;
+            float LitAt(int2 cell,float radius)
+            {
+                int2 p=int2((cell.x+1440)%1440,clamp(cell.y,0,24));
+                float z=_BeamDepth.Load(int3(p,0));
+                return 1-smoothstep(z-.6,z+.6,radius);
+            }
+            float VisibilityAt(float3 q,float bias)
+            {
+                float r=max(.01,length(q.xz));
+                float2 uv=float2(atan2(q.x,q.z)*229.183118,q.y/r*125+14);
+                int2 cell=int2(floor(uv));
+                float2 f=frac(uv);
+                r-=bias;
+                return lerp(lerp(LitAt(cell,r),LitAt(cell+int2(1,0),r),f.x),
+                            lerp(LitAt(cell+int2(0,1),r),LitAt(cell+int2(1,1),r),f.x),f.y);
+            }
             float3 BeamGlow(float3 eye,float3 ray,float stop)
             {
-                if(_SweepAxis.w<=0)return 0;
                 float3 a=_SweepAxis.xyz;
                 float3 p=eye-_LightStation.xyz;
                 float ca=dot(ray,a);
                 float u=clamp((ca*dot(p,a)-dot(p,ray))/max(.0001,1-ca*ca),0.,stop);
                 float3 q=p+ray*u;
                 float s=dot(q,a);
-                if(s<=0||s>510||u<.5)return 0;
-                float width=.95+.061*s;
-                float d=length(q-s*a)/width;
-                float weight=(.19*exp(-19*d*d)+.21*exp(-4*d*d))*(1-smoothstep(30.,510.,s));
-                float facing=.72+.58*saturate(dot(a,normalize(p)));
-                return float3(.96,.92,.81)*(_SweepAxis.w*facing*weight*exp(-u*.00187));
+                float3 result=0;
+                if(s>0&&s<510&&u>.5)
+                {
+                    float width=.95+.061*s;
+                    float d=length(q-s*a)/width;
+                    if(d<1.4)
+                    {
+                        float weight=(.31*exp(-22*d*d)+.26*exp(-4.5*d*d))*(1-smoothstep(24.,510.,s))/(1+.005*s);
+                        float facing=.72+.58*saturate(dot(a,normalize(p)));
+                        result=float3(.96,.92,.81)*(VisibilityAt(q,0)*facing*weight*exp(-u*.00187));
+                    }
+                }
+                // A small patch of scattered light at the first visible opaque receiver.
+                float3 hit=p+ray*stop;
+                float reach=dot(hit,a);
+                if(reach>3&&reach<510&&stop>5)
+                {
+                    float d=length(hit-reach*a)/(.95+.061*reach);
+                    if(d<1.25)
+                    {
+                        float flux=(.35*exp(-6*d*d)+.13*exp(-2.8*d*d))/(1+.00002*reach*reach);
+                        result+=float3(1,.92,.72)*flux*VisibilityAt(hit,2)*(1-smoothstep(410.,510.,reach))*exp(-stop*.00114);
+                    }
+                }
+                return result;
             }
             float4 Frag(Varying i):SV_Target
             {
