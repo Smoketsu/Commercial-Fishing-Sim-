@@ -9,7 +9,7 @@ python Tools/Astra/astra.py LobsterTrap "Weathered wooden lobster trap, 0.9 m lo
 python Tools/Astra/astra.py LobsterTrap --change "Make the netting green"
 ```
 
-Give real dimensions in the request. Then in Unity choose **Minnow → Import Astra models** and drag the prefab from `Assets/MinnowGenerated/Astra` into a scene.
+Give real dimensions in the request. Then in Unity choose **Minnow → Import Astra models** and drag the prefab from `Assets/MinnowGenerated/Astra` into a scene. Unity writes a `.meta` file beside each new file on first import. Commit those as Unity wrote them. A hand-made one with only an id makes Unity import the textures as cube maps.
 
 | Option | Meaning | Default |
 | --- | --- | --- |

@@ -20,7 +20,6 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
-import uuid
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent            # Tools/Astra
@@ -220,14 +219,6 @@ def build(script, name, folder, args):
     return json.loads(stats.read_text()), None
 
 
-def give_id(path):
-    """Write a small Unity .meta for path if it has none, so every PC shares the same asset id."""
-    meta = Path(str(path) + ".meta")
-    if not meta.exists():
-        guid = uuid.uuid5(uuid.NAMESPACE_URL, "minnow/" + path.relative_to(REPO).as_posix()).hex
-        meta.write_text(f"fileFormatVersion: 2\nguid: {guid}\n" + ("folderAsset: yes\n" if path.is_dir() else ""))
-
-
 def text(words):
     """Wrap words as a Responses API text part."""
     return {"type": "input_text", "text": words}
@@ -312,8 +303,6 @@ def main():
         SAVED.mkdir(exist_ok=True)
         for suffix in (".fbx", "-Colour.png", "-Normal.png", "-Mask.png"):
             (target / (args.name + suffix)).write_bytes((folder / (args.name + suffix)).read_bytes())
-        for path in (ART, target, *(p for p in target.iterdir() if p.suffix != ".meta")):
-            give_id(path)
         (SAVED / f"{args.name}.png").write_bytes((folder / "preview.png").read_bytes())
         (SAVED / f"{args.name}.py").write_text(script, encoding="utf-8")
         record_file.write_text(json.dumps({"requests": history, "tris": args.tris, "stats": stats},
