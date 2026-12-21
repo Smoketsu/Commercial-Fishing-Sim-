@@ -11,6 +11,7 @@ namespace Minnow.Longline.Tests
         }
         [TestCase(Drill.Empty,Stage.Rack)]
         [TestCase(Drill.Soaked,Stage.Soak)]
+        [TestCase(Drill.Seabed,Stage.Soak)]
         [TestCase(Drill.Seven,Stage.Haul)]
         [TestCase(Drill.OpenWater,Stage.Rack)]
         [TestCase(Drill.Harbor,Stage.Rack)]
@@ -20,6 +21,29 @@ namespace Minnow.Longline.Tests
             var v=new Packet.View();byte[] bytes=Packet.Write(t,1);
             Assert.Less(bytes.Length,1150);Assert.IsTrue(v.Read(bytes));Assert.IsFalse(v.Read(bytes));
             foreach(var h in v.State.Hooks)if(h.Place==Place.Sea)Assert.AreEqual(Species.None,h.Kind);
+        }
+        [Test] public void SeabedCrewControlsPickupAndBrake()
+        {
+            var trial=new Trial(7,Drill.Seabed);
+            var s=trial.Gear;
+            s.Join(2);
+            for(int j=0;j<1200;j++)trial.Step();
+            Assert.AreEqual(Stage.Soak,s.Stage);
+            Assert.AreEqual(Species.Cod,s.Hooks[1].Kind);
+            Assert.AreEqual(Species.Halibut,s.Hooks[5].Kind);
+            var guest=new Packet.View();
+            Assert.IsTrue(guest.Read(Packet.Write(trial,2)));
+            Assert.AreEqual(Species.None,guest.State.Hooks[5].Kind);
+            Assert.IsTrue(Send(s,Act.PickA));
+            Assert.IsTrue(Send(s,Act.Thread));
+            Assert.IsTrue(Send(s,Act.Run));
+            for(int j=0;j<40;j++)trial.Step();
+            Assert.IsTrue(Send(s,Act.Brake));
+            var remaining=s.Left;
+            for(int j=0;j<50;j++)trial.Step();
+            Assert.AreEqual(remaining,s.Left);
+            s.Finish();
+            Assert.AreEqual(0,((PracticeBank)s.Stock).Held);
         }
         [Test] public void ReadDrillStartsBlind()
         {

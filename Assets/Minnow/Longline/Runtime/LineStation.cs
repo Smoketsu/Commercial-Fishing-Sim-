@@ -12,6 +12,10 @@ namespace Minnow.Longline
         public NetworkManager Net;
         public UnityTransport Transport;
         public Camera Eyes;
+        public BottomCamera FollowRig;
+        public UnityEngine.Rendering.Volume WetVolume;
+        bool ready,follow;
+        bool LiveRig=>Net.IsHost&&Host!=null&&Host.Mode==Drill.Seabed&&FollowRig;
         public Transform DeckRoot;
         public Transform SeaTile;
         public GameObject[] Parts;
@@ -40,6 +44,8 @@ namespace Minnow.Longline
         }
         void Connect(int index,int draw=-1)
         {
+            ready=index!=(int)Drill.Seabed;
+            follow=!ready;Host=null;
             view=new Packet.View();Local=null;serial=walk=0;displayed=false;observed=0;
             Transport.SetConnectionData(index<0?address:"127.0.0.1",7786,"0.0.0.0");
             if(index>=0){Host=new Trial(++epoch,(Drill)index,index==(int)Drill.Read?(draw<0?Random.Range(0,3):draw):1607,count,extra);Net.StartHost();}
@@ -113,10 +119,14 @@ namespace Minnow.Longline
         void FixedUpdate()
         {
             if(!Net.IsServer||Host==null)return;
-            Host.Step();
+            if(ready)Host.Step();
             if(++delay%4!=0)return;
             for(int i=1;i<=6;i++)if(peers[i]&&peers[i].IsSpawned)
                 peers[i].StateRpc(Packet.Write(Host,i));
+        }
+        internal void Work(int seat,int session,int revision,int lease,int seq,Act action,int index)
+        {
+            if(ready)Host.Command(seat,session,revision,lease,seq,action,index);
         }
         void Send(Act action,int index=-1)
         {
@@ -188,10 +198,22 @@ namespace Minnow.Longline
             if(!Application.isFocused)return;
             if(m.leftButton.wasPressedThisFrame){Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}
             yaw=Mathf.DeltaAngle(0,yaw+d.x*.12f);pitch=Mathf.Clamp(pitch-d.y*.12f,-80,85);
+            if(LiveRig)
+            {
+                if(k.vKey.wasPressedThisFrame)follow=!follow;
+                if(!ready&&k.enterKey.wasPressedThisFrame)
+                {
+                    ready=true;
+#if UNITY_EDITOR
+                    GameViewEvidence.Begin(Eyes,"seabed-to-deck",()=>Local&&LiveRig?Host.Gear:null);
+#endif
+                }
+            }
             if(k.f1Key.wasPressedThisFrame)hud=!hud;
             if(k.f8Key.wasPressedThisFrame)rumble=!rumble;
 #if UNITY_EDITOR
-            if(k.f7Key.wasPressedThisFrame)GameViewEvidence.Begin(Eyes,"deck",()=>Local?S:null);
+            if(k.f7Key.wasPressedThisFrame&&ready)
+                GameViewEvidence.Toggle(Eyes,"deck",()=>Local?S:null);
 #endif
             if(k.cKey.wasPressedThisFrame)exterior=!exterior;
             if(k.tabKey.wasPressedThisFrame)glide=!glide;
@@ -267,15 +289,30 @@ namespace Minnow.Longline
                 if(GUI.Button(new Rect(233,349,130,30),"Join   /   7786"))Connect(-1);
                 GUI.Label(new Rect(38,391,310,43),"Practice only. No company inventory or pay.\nEsc leaves the session.");
 #if UNITY_EDITOR
-                GUI.Box(new Rect(20,458,360,77),"Game view + audio   /   16 s   /   auto slow");
+                GUI.Box(new Rect(20,458,360,77),"Game view + audio   /   F7 stops   /   auto slow");
                 if(GUI.Button(new Rect(30,489,106,32),"Record cod"))RecordPull(0);
                 if(GUI.Button(new Rect(143,489,110,32),"Record flatfish"))RecordPull(1);
                 if(GUI.Button(new Rect(260,489,110,32),"Record snag"))RecordPull(2);
 #endif
+                if(FollowRig&&GUI.Button(new Rect(20,541,360,36),"Seabed to deck    /    crew haul"))
+                    Connect((int)Drill.Seabed);
                 return;
             }
             if(S==null||!Local){GUI.Box(new Rect(20,20,260,42),"Joining crew    /    Esc to leave");return;}
+            if(LiveRig&&!ready)
+                GUI.Box(new Rect(Screen.width/2-205,Screen.height-63,410,48),
+                    "Waiting for crew    /    Host press Enter to start\nV    Follow hook or return to first person");
             if(!hud)return;
+            if(LiveRig&&follow&&ready)
+            {
+                var gear=Host.Gear;
+                string status=gear.Requesting?"HOLD REQUEST":gear.Estop?"EMERGENCY STOP":gear.Stage.ToString();
+                GUI.Box(new Rect(18,18,386,64),
+                    $"NEEDLE SOUND    /    LIVE PRACTICE    {gear.Tick*Set.Dt:F1} s\n"+
+                    $"Hook {Focus(gear)+1:00}     {status}     {gear.Drive}     {gear.Load/1000:F1} kN\n"+
+                    $"V deck view     E {next}     1 slow     2 run     RMB brake");
+                return;
+            }
             var s=S;string hint=next.ToString();
             if(s.Overboard!=0)hint=Self.Swim?"Wait for the ring":next==Act.None?"Go to the orange ring at the stern":hint;
             else if(s.Estop)hint="E   Reset at the stopped drive";

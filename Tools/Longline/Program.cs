@@ -208,4 +208,47 @@ Coop.Checks();
  }
  s.Finish();Check(s.Count(Cargo.Iced)==1,"retain committed iced");
 }
+{
+    // Two seats, one authoritative descending set. The operator never teleports
+    // gear or calls BottomWatch.Step. The second seat clears the tray.
+    var t=new Trial(17,Drill.Seabed);var s=t.Gear;s.Join(2);
+    var guest=new Packet.View();
+    Check(s.Stage==Stage.Soak&&s.Released==6&&s.Hooks[0].P.Y> -6,"descent");
+    while(s.Tick<BottomWatch.HaulTick)t.Step();
+    Check(s.Hooks[0].Stripped&&s.Hooks[1].Reserved&&s.Hooks[5].Reserved,"soak");
+    Check(guest.Read(Packet.Write(t,2))&&guest.State.Hooks.All(h=>h.Kind==Species.None),"observer privacy");
+    Do(s,Act.PickA);Do(s,Act.Thread);
+    for(int i=0;i<6;i++)
+    {
+        var h=s.Hooks[i];
+        Do(s,Act.Run);
+        if(i==1)
+        {
+            for(int j=0;j<30;j++)t.Step();
+            Do(s,Act.Ping,0,2);Do(s,Act.Brake);
+            Check(s.Driver==0&&!s.Requesting,"brake acknowledged");
+            Do(s,Act.Run,0,2);s.Leave(2);t.Step();
+            Check(s.Drive==Drive.Brake&&s.Current==h,"relief disconnect");
+            s.Join(2);Do(s,Act.Run);
+        }
+        for(int j=0;j<1600&&s.Stage==Stage.Haul;j++)t.Step();
+        Check(s.Stage==Stage.Rail&&s.Current==h,"same hook reached rail");
+        if(h.Reserved)
+        {
+            Check(h.Air>=0&&h.Branch.Attached,"surface crossing");
+            if(h.Kind==Species.Halibut)Do(s,Act.Steady,0,2);
+            Do(s,Act.Support);
+        }
+        Do(s,Act.Unhook);
+        t.Step();
+        if(h.Cargo!=Cargo.Tray)continue;
+        Check(guest.Read(Packet.Write(t,2))&&guest.State.Hooks[i].Cargo==Cargo.Tray,"replicated landing");
+        Do(s,Act.LiftTray,0,2);
+        s.Crew[2].Pos=Set.Table;Do(s,Act.Lay,0,2);Do(s,Act.Ice,0,2);
+        s.Crew[2].Pos=Set.Control;
+    }
+    Do(s,Act.Stow);
+    Check(s.Returned==6&&s.Spent==5&&s.Count(Cargo.Iced)==3&&((PracticeBank)s.Stock).Held==0,"full retrieval");
+    WriteLine($"Seabed to deck, two modeled seats, {s.Tick*Set.Dt:F2}s, 6 returned, 3 iced");
+}
 WriteLine($"PASS {checks} counted assertions plus comparison and cooperation checks");
