@@ -1,0 +1,20 @@
+using System;using System.Collections.Generic;using System.Reflection;using UnityEngine;using UnityEditor;using UnityEngine.InputSystem;using UnityEngine.InputSystem.LowLevel;using Minnow;using Minnow.Pots;
+public static class CrabDrive{
+ static NorthboundPotTrial t;static string log="",mode;static int stage,frames;static double rail,table;static bool[] did=new bool[12];static List<Key> last=new List<Key>();static bool eDone;
+ const BindingFlags BF=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
+ static CrabHaulHost.Pose V=>(CrabHaulHost.Pose)typeof(NorthboundPotTrial).GetField("view",BF).GetValue(t);
+ static void Say(string m){log+=m+"\n";SessionState.SetString("ld.log",log);}
+ static void Keys(List<Key> k){if(k.Count==last.Count&&k.TrueForAll(last.Contains))return;last=new List<Key>(k);InputSystem.QueueStateEvent(Keyboard.current,new KeyboardState(k.ToArray()));}
+ static string St(){var v=V;return "t="+(v.Tick*.02).ToString("0.00")+" S="+v.S.ToString("0.000")+" U="+v.U.ToString("0.000")+" tension="+v.Tension.ToString("0")+" guide="+v.GuideLoad.ToString("0")+" rail="+v.RailN.ToString("0")+" table="+v.TableN.ToString("0")+" braking="+v.Braking+" seated="+v.Seated+" secured="+v.Secured+" paused="+v.Paused+" peakRail="+rail.ToString("0")+" peakTable="+table.ToString("0");}
+ public static string Run(){EditorApplication.update-=Tick;t=UnityEngine.Object.FindFirstObjectByType<NorthboundPotTrial>();if(!t)return "no trial";mode=SessionState.GetString("ld.mode","replay");
+  log="";stage=0;frames=0;rail=table=0;did=new bool[12];eDone=false;last=new List<Key>();SessionState.SetString("ld.done","");Say("start mode="+mode+" focus="+Application.isFocused);EditorApplication.update+=Tick;return "armed";}
+ static void Tick(){try{
+  if(!Application.isPlaying||!t){EditorApplication.update-=Tick;SessionState.SetString("ld.done","ABORT");return;}
+  frames++;var k=new List<Key>();
+  if(stage==0){if(frames<5){k.Add(mode=="replay"?Key.R:Key.Digit2);Keys(k);return;}Keys(k);stage=1;frames=0;rail=table=0;Say("restarted "+St());return;}
+  var v=V;double s=v.Tick*.02;rail=Math.Max(rail,v.RailN);table=Math.Max(table,v.TableN);
+  if(mode!="replay"){double b0=mode=="late"?10.19:9.24;if(s>=b0&&s<14.58)k.Add(Key.Space);if(mode!="noguide"&&s>=12.02&&s<13.06)k.Add(Key.F);if(s>=18.10&&s<18.22)k.Add(Key.E);}
+  Keys(k);
+  double[] marks={9.3,12.1,13.2,14.7,16.1,18.4,19.8};for(int i=0;i<marks.Length;i++)if(!did[i]&&s>=marks[i]){did[i]=true;Say(St());ScreenCapture.CaptureScreenshot("Temp/crab2-"+mode+"-"+marks[i].ToString("00.0")+".png");}
+  if(s>=19.95||frames>60000){Keys(new List<Key>());Say("end "+St());EditorApplication.update-=Tick;SessionState.SetString("ld.done","FINISHED");}
+ }catch(Exception e){EditorApplication.update-=Tick;Say("EXC "+e);SessionState.SetString("ld.done","EXCEPTION");}}}
