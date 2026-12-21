@@ -1,0 +1,163 @@
+using System;
+using static System.MathF;
+using V=System.Numerics.Vector3;
+
+namespace Minnow.Longline
+{
+    // Where a deckhand is working on Tin Minnow's kit.
+    public enum KitSpot : byte { None, Hauler, Tub, Chest, Deck }
+
+    // Turns the state a player last received into the one next useful action and its on-screen words.
+    // It reads only the public copy of the line, so the host and guests get the same answers.
+    public static class KitGuide
+    {
+        // self: the player. set: last received line. ice: chest open.
+        // slot: hook under the player's view when the answer is Tub, otherwise 0.
+        public static KitSpot Find(Sailor self,Set set,int seat,int cargo,out int slot)
+        {
+            slot=0;
+            if(self.Id==0 || self.Mode!=Mode.Deck || seat<1)return KitSpot.None;
+            V eye=self.Pos+V.UnitY*(self.Height-.15f);
+            float pitch=self.Pitch*PI/180;
+            V view=Motor.Wish(new Command{Yaw=self.Yaw,Z=1})*Cos(pitch)-V.UnitY*Sin(pitch); // Direction looked in.
+            float Aim(V p){V d=p-eye;return V.Dot(view,d)/Max(.01f,d.Length());} // 1 is dead centre.
+            if((set.Carry(seat)!=null || set.At(Cargo.Table)!=null) && Fishery.AtIce(self.Pos,cargo) &&
+                (set.Carry(seat)!=null || Aim(IceStation.Opening)>.7f))return KitSpot.Chest;
+            if(set.Handler==seat || set.Driver==seat)return KitSpot.Hauler;
+            if(set.Carry(seat)==null)foreach(var h in set.Hooks)
+                if(h.Cargo==Cargo.Dropped && Set.InReach(self.Pos,h.Drop) && Aim(h.Drop+V.UnitY*.1f)>.75f)return KitSpot.Deck;
+            float best=.86f; // Aim needed to pick a hook.
+            for(int i=0;i<set.Hooks.Length;i++)
+            {
+                bool mine=set.Crew[seat].Target==i+1; // Finish the hook in hand before starting another.
+                if(!Set.InReach(self.Pos,set.Slot(i)) || set.RackNext(seat,i)==Act.None && !mine)continue;
+                float aim=Aim(set.Slot(i))+(mine?1:0);
+                if(aim>best){best=aim;slot=i;}
+            }
+            if(best>.86f)return KitSpot.Tub;
+            // Looking over the port rail, or at a floating marker, also counts as working the hauler.
+            return Set.InReach(self.Pos,LineRig.Control) && (Aim(LineRig.Control)>.8f || view.X<-.5f ||
+                set.Stage==Stage.Soak && Max(Aim(set.Hull.Local(set.A)),Aim(set.Hull.Local(set.B)))>.7f) ?
+                KitSpot.Hauler : KitSpot.None;
+        }
+
+        // The one action that moves the work on, or None while waiting.
+        public static Act Next(Set s,int seat,KitSpot spot,int slot,bool iceOpen)
+        {
+            bool carrying=s.Carry(seat)!=null;
+            if(spot==KitSpot.Chest)return !iceOpen?Act.None:s.At(Cargo.Table)!=null?(carrying?Act.None:Act.Ice):carrying?Act.Lay:Act.None;
+            if(spot==KitSpot.Deck)return Act.LiftTray;
+            if(spot==KitSpot.Tub)return s.RackNext(seat,slot);
+            if(spot!=KitSpot.Hauler || carrying)return Act.None;
+            var hand=s.Crew[seat];
+            if(hand.Portion || hand.Target!=0)return Act.None; // Bait still in hand.
+            if(s.Estop)return Act.Reset;
+            if(s.Handler==seat)return s.Phase==EndPhase.HeldA?Act.ReleaseA:Act.ReleaseB;
+            if(s.Handler!=0 || s.Driver!=0 && s.Driver!=seat)return Act.None;
+            if(s.At(Cargo.Tray)!=null && s.Drive==Drive.Brake)return Act.LiftTray;
+            switch(s.Stage)
+            {
+                case Stage.Rack:return Act.ArmA;
+                case Stage.Setting:
+                    if(s.Phase==EndPhase.FloatA)return Act.Weight;
+                    if(s.Phase==EndPhase.TailDown)return Act.ArmB;
+                    if(s.Phase!=EndPhase.Paying)return Act.None;
+                    if(s.Crossed!=0)return s.Lifted?Act.Clear:Act.LiftLead;
+                    if(s.Released==s.Hooks.Length)return Act.Weight;
+                    return s.Driver==0?Act.Run:Act.None;
+                case Stage.Soak:
+                    float a=Gap(s,s.A),b=Gap(s,s.B); // Metres from the roller to each float.
+                    if(s.Cut)return s.FromB?Act.PickA:Act.PickB;
+                    return Min(a,b)>4.7f?Act.None:a<b?Act.PickA:Act.PickB;
+                case Stage.Picked:
+                    var act=s.RecoveryAction();return act==Act.Brake?Act.None:act;
+                case Stage.Haul:
+                    if(s.Snagged)return s.Eased<1.2f?(s.Drive==Drive.Ease?Act.None:Act.Ease):
+                        s.Drive!=Drive.Brake?Act.Brake:Act.Test;
+                    return s.Driver==0?Act.Run:Act.None;
+                case Stage.Rail:return s.Current!=null && s.Current.Reserved?Act.Support:Act.Unhook;
+                case Stage.Supported:return Act.Unhook;
+                case Stage.Tail:return Act.Stow;
+                default:return Act.Restow;
+            }
+        }
+        public static float Gap(Set s,V point)=>V.Distance(s.Hull.World(LineRig.Guide),point);
+
+        // Short words for the prompt under the crosshair. Null when the player is not at the kit.
+        public static string Hint(Set s,int seat,KitSpot spot,int slot,bool iceOpen,bool powered,bool overboard)
+        {
+            if(spot==KitSpot.None)return null;
+            if(spot==KitSpot.Chest)
+            {
+                if(!iceOpen)return "E  Open ice chest     G  Put fish down";
+                if(s.At(Cargo.Table)!=null)return s.Carry(seat)!=null?"Ice the fish on the chest first":
+                    s.At(Cargo.Table).Kind==Species.Cod?"E  Ice cod     R  Cut for bait":"E  Ice halibut";
+                return "E  Lay fish on chest     G  Put down";
+            }
+            if(spot==KitSpot.Deck)return "E  Pick up fish";
+            var act=Next(s,seat,spot,slot,iceOpen);
+            if(spot==KitSpot.Tub)
+            {
+                string hook=$"hook {slot+1}";
+                return act switch {
+                    Act.Take=>$"Hold LMB  Bait {hook}",Act.Lift=>$"Hold LMB  Lift {hook}",Act.Pierce=>"Hold LMB  Push hook through bait",
+                    Act.Seat=>"Hold LMB  Seat bait on the bend",Act.Park=>"Hold LMB  Hang hook on the rim",
+                    Act.Reseat=>$"Hold LMB  Reseat bait on {hook}",Act.Untwist=>$"Hold LMB  Untwist {hook}",_=>null};
+            }
+            if(s.Carry(seat)!=null)return "Carry fish to the ice chest     G  Put down";
+            if(s.Crew[seat].Portion)return "Finish the hook in your hand     G  Put bait back";
+            if(s.Estop)return "E  Reset emergency stop";
+            if(overboard)return "Crew in the water   /   Hauler braked";
+            if(s.Driver==seat)return s.Drive==Drive.Ease?"Letting line out     RMB  Brake":"RMB  Brake     Shift + LMB  Slow     X  Stop";
+            if(s.Driver!=0)return "Crew at the hauler";
+            if(s.Handler!=0 && s.Handler!=seat)return "Crew holding the marker";
+            if(!powered && (act==Act.Run || act==Act.Slow || act==Act.Ease))return "No power to the hauler";
+            bool last=s.Released==s.Hooks.Length; // Every hook is over the side.
+            switch(act)
+            {
+                case Act.ArmA:return $"E  Pick up first marker     {s.Baited}/{s.Hooks.Length} hooks baited";
+                case Act.ReleaseA:case Act.ReleaseB:return "Release LMB or press E  Throw marker     G  Put back";
+                case Act.Weight:return last?"E  Drop end weight     Boat stopped":"E  Drop first weight";
+                case Act.ArmB:return "E  Pick up second marker";
+                case Act.Run:return s.Stage==Stage.Setting?"LMB  Pay out     Keep the boat near 3 kn":"LMB  Haul     Shift + LMB  Slow";
+                case Act.Slow:return "LMB  Haul up weight     Shift + LMB  Slow";
+                case Act.LiftLead:return "E  Lift crossed line     Boat stopped";
+                case Act.Clear:return "E  Clear crossed line";
+                case Act.PickA:case Act.PickB:return "E  Hook the marker     Look straight at it";
+                case Act.Draw:return "E  Pull marker in";
+                case Act.Belay:return "E  Tie line to cleat";
+                case Act.Thread:return "E  Thread hauler";
+                case Act.StowWeight:return "E  Stow weight";
+                case Act.Ease:return "Snagged     R  Let line out";
+                case Act.Test:return "Brake set     E  Test snag     Line up with the rope";
+                case Act.Brake:return "RMB  Brake";
+                case Act.Support:return s.Current.Kind==Species.Halibut && s.Steadier==0?"E  Steady halibut":"E  Lift fish aboard";
+                case Act.Unhook:return s.Stage==Stage.Supported?"E  Unhook fish":"E  Take hook aboard";
+                case Act.LiftTray:return "E  Pick up fish";
+                case Act.Stow:return "E  Coil and finish the set";
+                case Act.Restow:return "E  Rack a fresh line";
+            }
+            if(s.Stage==Stage.Soak)return s.Settled?"Line soaking     Bring a marker to the port rail":"Line sinking";
+            return s.Phase==EndPhase.LeadDown?"Weight sinking":"";
+        }
+        // One line describing the whole set, for the corner readout.
+        public static string Status(Set s,bool powered)
+        {
+            if(s.Estop)return "Stopped";
+            if(!powered)return "No power";
+            if(s.Snagged)return "Snagged";
+            if(s.Crossed!=0)return "Line crossed";
+            switch(s.Stage)
+            {
+                case Stage.Rack:return "On deck";
+                case Stage.Setting:return $"Setting   {s.Released}/{s.Hooks.Length} out";
+                case Stage.Soak:return $"Soaking   {s.SoakTime:F0} s";
+                case Stage.Picked:return "End weight coming up";
+                case Stage.Haul:return s.Drive>=Drive.Slow?$"Hauling hook {s.Next+1}":$"Hook {s.Next+1} next   Brake on";
+                case Stage.Rail:case Stage.Supported:return $"Hook {s.Next+1} at the rail";
+                case Stage.Tail:return "All hooks aboard";
+                default:return "Set finished";
+            }
+        }
+    }
+}

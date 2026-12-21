@@ -31,7 +31,6 @@ namespace Minnow.Longline
         public bool Priority,Boost;
         public int HoldSeat,HoldUntil;
         public bool Requesting=>HoldSeat!=0&&Tick<HoldUntil;
-        public static readonly V Selector=new V(-1.53f,1.12f,5.85f);
         public string ReadLine()
         {
             if(Overboard!=0)return "Rescue   /   Brake on";

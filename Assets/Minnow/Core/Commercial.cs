@@ -5,7 +5,7 @@ using System.IO;
 
 namespace Minnow
 {
-    public enum Installation : byte { Net, Heron, Rack, Icer }
+    public enum Installation : byte { Net, Heron, Rack, Icer, LineKit } // Saved by number. Add new items at the end.
     public readonly struct Purchase
     {
         public readonly int AfterDay,Signer,Generation,Price;
@@ -28,7 +28,8 @@ namespace Minnow
         public Commercial():this(Guid.NewGuid()){}
         internal Commercial(Guid id){Id=id;}
         public static int Cost(Installation item)=>item switch {
-            Installation.Net=>600,Installation.Heron=>1800,Installation.Rack=>450,Installation.Icer=>350,_=>-1};
+            Installation.Net=>600,Installation.Heron=>1800,Installation.Rack=>450,Installation.Icer=>350,
+            Installation.LineKit=>300,_=>-1};
         public static int Target(int period,int seats)
         {
             if(seats<2 || seats>6 || period<1 || period>3)throw new ArgumentOutOfRangeException();
@@ -40,6 +41,8 @@ namespace Minnow
             switch(item)
             {
                 case Installation.Net:return cleared>=1 && !owns(Installation.Heron);
+                // The small longline kit bolts to Tin Minnow's rail. Blue Heron buys her own rack below.
+                case Installation.LineKit:return cleared>=1 && !owns(Installation.Heron);
                 case Installation.Heron:return cleared>=2;
                 case Installation.Rack:case Installation.Icer:return cleared>=2 && owns(Installation.Heron);
                 default:return false;
@@ -47,6 +50,10 @@ namespace Minnow
         }
         public bool Offered(Company b,Installation item)=>b.Trade==this && b.AtCounter &&
             Allowed(item,Period-(b.Stage==TripStage.Cleared?0:1),Owns);
+        // Gear that may land this species: longline gear of either size for cod and halibut, the net for the rest.
+        internal static bool Permits(MarketFish kind,Func<Installation,bool> owns)=>
+            kind==MarketFish.Cod || kind==MarketFish.Halibut ?
+                owns(Installation.Rack) || owns(Installation.LineKit) : owns(Installation.Net);
         internal int Cash(Company b)
         {
             int day=history.Count+b.Days.Count;
@@ -70,10 +77,7 @@ namespace Minnow
             if(Frozen || b.Stage!=TripStage.Sailing || hold==null || generation!=b.Generation ||
                 changes==null || fishing.Hold.Clock!=Harbor.DayTicks-Left)return false;
             foreach(var c in changes)
-            {
-                bool bottom=c.Kind==MarketFish.Cod || c.Kind==MarketFish.Halibut;
-                if(bottom ? !b.Trade.Owns(Installation.Rack) : !b.Trade.Owns(Installation.Net))return false;
-            }
+                if(!Commercial.Permits(c.Kind,b.Trade.Owns))return false;
             int rods=fishing.Hold.Slots+(fishing.Hold.Count+fishing.Pending>0?1:0);
             if(!hold.Transfer(generation,revision,fishing.Hold.Clock,rods,changes))return false;
             fishing.Hold.ReservedSlots=(byte)Math.Max(0,6-hold.Capacity+hold.Used);

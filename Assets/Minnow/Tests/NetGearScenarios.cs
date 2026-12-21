@@ -217,7 +217,7 @@ namespace Minnow
             var cmd=new Command{X=-1};
             for(int t=0;t<20;t++)
             {
-                Motor.Step(ref a,cmd,Pose(t),Pose(t+1),sea,0,false,true);
+                Motor.Step(ref a,cmd,Pose(t),Pose(t+1),sea,0,false,RailKit.Net);
                 Motor.Step(ref b,cmd,Pose(t),Pose(t+1),sea,0);
             }
             Check(!NetGear.Blocked(a.Pos,a.Height) && b.Pos.X<a.Pos.X-.3f,"practice-only collisions");

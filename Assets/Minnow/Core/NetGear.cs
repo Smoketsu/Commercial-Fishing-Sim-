@@ -233,7 +233,12 @@ namespace Minnow
     public sealed partial class Watch
     {
         public NetGear NetRig {get;private set;}
-        public void FitNet(bool fitted)=>NetRig=fitted ? new NetGear():null;
+        // Returns false when the longline kit already uses the port rail.
+        public bool FitNet(bool fitted)
+        {
+            if(fitted && lineFitted)return false;
+            NetRig=fitted ? new NetGear():null;return true;
+        }
         bool FreeForNet(Sailor s)=>CrewRules.Available(s,Box.Owner,Line.User) && !Fishing.Busy(s.Id) &&
             s.Patch==0 && s.Hands==HandPose.Idle;
         public bool NetRequest(ulong id,NetOrder order,int revision)

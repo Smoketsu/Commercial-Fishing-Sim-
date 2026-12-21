@@ -3,5 +3,6 @@
   <ItemGroup>
     <Compile Include="../../Assets/Minnow/Core/**/*.cs" />
     <Compile Include="../../Assets/Minnow/Longline/Core/*.cs" />
+    <Compile Include="../../Assets/Minnow/Longline/Tests/DeckKitScenarios.cs" />
   </ItemGroup>
 </Project>

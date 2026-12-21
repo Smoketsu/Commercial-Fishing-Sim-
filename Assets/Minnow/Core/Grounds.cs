@@ -79,6 +79,30 @@ namespace Minnow
             new Bank("Cape edge",Habitat.Headland,-82,-853,116),
             new Bank("Far shelf",Habitat.Offshore,1120,55,244)};
     }
+    // Charted longline grounds inside a day's run. Public habitat, like the banks above.
+    public readonly struct BottomGround
+    {
+        public readonly string Name;       // Shown on the longline readout.
+        public readonly StockKind Species; // Cod or Halibut.
+        public readonly V Point;           // Middle of the ground, world metres.
+        public readonly int Stock;         // Fish in the school on each new day, at most 32.
+        public BottomGround(string name,StockKind species,float x,float z,int stock)
+        {Name=name;Species=species;Point=Soundings.At(x,z);Stock=stock;}
+        public const float Width=26;       // Metres the school may wander from the middle.
+        public static readonly BottomGround[] All={
+            new BottomGround("Stack race",StockKind.Cod,155,-72,24),
+            new BottomGround("Long ledge",StockKind.Cod,-23,398,28),
+            new BottomGround("East bank",StockKind.Cod,244,53,26),
+            new BottomGround("South drift",StockKind.Halibut,119,-361,14),
+            new BottomGround("East hole",StockKind.Halibut,365,103,14),
+            new BottomGround("Blue reach",StockKind.Halibut,636,273,18)};
+        public static int Nearest(V p) // Index into All. p: world position.
+        {
+            int best=0;
+            for(int i=1;i<All.Length;i++)if(Inlet.Range(p,All[i].Point)<Inlet.Range(p,All[best].Point))best=i;
+            return best;
+        }
+    }
     public readonly struct FishSample
     {
         public readonly int Index,Weight;
@@ -108,6 +132,10 @@ namespace Minnow
             public V Center,Velocity;
             internal float phase,course,cruise;
             internal HabitatProfile habitat;
+            internal V den;       // Middle of the water this school keeps to.
+            internal float range; // How far it may wander from den, in metres.
+            // Cod and halibut lie on the bottom, below any rod, so rods and gulls ignore them.
+            public bool Bottom=>Species==StockKind.Cod || Species==StockKind.Halibut;
             internal uint alive,held;
             public uint Free=>alive&~held;
             public int Available=>Count(Free);
@@ -156,7 +184,7 @@ namespace Minnow
         static int Count(uint n){int i=0;while(n!=0){n&=n-1;i++;}return i;}
         public readonly int Seed;
         public int Tick{get;private set;}
-        public readonly School[] Groups;
+        public School[] Groups{get;private set;}
         public readonly int[] Visible={0,0,0};
         public int Captured{get;private set;}
         public int Releases{get;private set;}
@@ -166,6 +194,26 @@ namespace Minnow
         {
             Seed=seed;practice=water;Groups=schools;
             foreach(var group in Groups)group.floor=water.Depth;
+        }
+        // bottomFish adds the longline grounds after the usual schools. They use their own random numbers,
+        // so the mackerel of a given seed are the same with and without them.
+        public Population(int seed,bool bottomFish):this(seed)
+        {
+            if(!bottomFish)return;
+            int first=Groups.Length; // Index of the first cod school.
+            var all=Groups;Array.Resize(ref all,first+BottomGround.All.Length);Groups=all;
+            var dice=new Random(seed^0x4c494e45);
+            for(int k=0;k<BottomGround.All.Length;k++)
+            {
+                var g=BottomGround.All[k];bool flat=g.Species==StockKind.Halibut;
+                var habitat=new HabitatProfile(g.Species,12,58,Soundings.Depth(g.Point),flat?20:22,flat?.05f:.08f);
+                var s=Groups[first+k]=new School{Id=first+k,Home=0,den=g.Point,range=BottomGround.Width,habitat=habitat,
+                    Center=g.Point+Soundings.Unit((float)dice.NextDouble()*360)*(BottomGround.Width*.7f*(float)dice.NextDouble()),
+                    Species=g.Species,Radius=habitat.Radius,cruise=habitat.Speed,CoreDepth=100,
+                    course=(float)dice.NextDouble()*360,phase=(float)dice.NextDouble()*6.28f};
+                s.Start(g.Stock,0);
+                s.Velocity=Soundings.Unit(s.course)*s.cruise;
+            }
         }
         public Population(int seed)
         {
@@ -192,7 +240,7 @@ namespace Minnow
                     if(apart){p=q;break;}
                 }
                 bool far=bank.Zone==Habitat.Offshore;
-                var s=Groups[i]=new School{Id=i,Home=home,Center=p,habitat=habitat,Species=habitat.Species,Radius=habitat.Radius,
+                var s=Groups[i]=new School{Id=i,Home=home,den=bank.Point,range=bank.Width,Center=p,habitat=habitat,Species=habitat.Species,Radius=habitat.Radius,
                     course=Roll()*360,phase=Roll()*6.28f,cruise=habitat.Speed+Roll()*.36f,
                     CoreDepth=i%4==0?14:8+Roll()*3};
                 int size=far?26+(int)(Roll()*7):14+(int)(Roll()*9);
@@ -231,8 +279,7 @@ namespace Minnow
                 }
                 if(Tick%10==1)
                 {
-                    var b=Banks.All[s.Home];
-                    var home=b.Point-s.Center;
+                    var home=s.den-s.Center;
                     float theta=s.course+46*Sin(.031f*Tick*Motor.Dt+s.phase);
                     V desired=Soundings.Unit(theta)*s.cruise;
                     // A gentle cross-slope correction keeps a travelling school near its depth band.
@@ -243,7 +290,7 @@ namespace Minnow
                             Soundings.Depth(s.Center+V.UnitZ*4)-depth);
                         desired+=slope*Math.Clamp((s.habitat.PreferredDepth-depth)*.013f,-.16f,.16f);
                     }
-                    if(home.Length()>b.Width*.78f)desired+=V.Normalize(home)*.93f;
+                    if(home.Length()>s.range*.78f)desired+=V.Normalize(home)*.93f;
                     if(d>.01f)desired+=away/d*(threat*1.7f);
                     s.Velocity=V.Lerp(s.Velocity,desired,.14f);
                     if(!Soundings.Suitable(s.Center+s.Velocity*5,s.Radius*1.5f+1))
@@ -327,7 +374,7 @@ namespace Minnow
             if(id<0)
             {
                 for(int i=1;i<Groups.Length;i++)
-                    if(Inlet.Range(point,Groups[i].Center)<=Groups[i].Spread)return -1;
+                    if(!Groups[i].Bottom && Inlet.Range(point,Groups[i].Center)<=Groups[i].Spread)return -1;
                 if(practice!=null || !Soundings.Suitable(point) || Soundings.Depth(point)>36 ||
                     unchecked((uint)(Seed*137+Tick*43+rail*29+revision*1879))%13!=0)return -1;
                 id=0;mask=uint.MaxValue;
