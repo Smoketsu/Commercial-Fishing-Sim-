@@ -12,6 +12,7 @@ namespace Minnow.Longline
         // Deck-local places to stand, in metres.
         public static readonly V Rail=new V(-1.2f,0,-2.5f),TubA=new V(-1.25f,0,-3.4f),
             TubB=new V(-1.25f,0,-3.8f),Chest=new V(-.8f,0,-.35f);
+        public float Soak=45; // Seconds to leave the line down before going back for it.
         int wait;   // Ticks before the next action, about the pace of a careful player.
         bool away;  // Helm: opening the range because the marker is inside the turning circle.
 
@@ -47,13 +48,13 @@ namespace Minnow.Longline
             var spot=KitGuide.Find(self,s,seat,cargo,out slot);
             openIce=spot==KitSpot.Chest && !ice;
             act=KitGuide.Next(s,seat,spot,slot,ice);
+            if(s.Stage==Stage.Soak && s.SoakTime<Soak)act=Act.None;
             if(openIce || act!=Act.None)wait=12;
             return cmd;
         }
 
         // Throttle and rudder for the helm. hull: boat. heading: course in degrees while setting.
-        // soak: seconds to leave the line down before going back for it.
-        public (float throttle,float rudder) Helm(Frame hull,Set s,float heading,float soak)
+        public (float throttle,float rudder) Helm(Frame hull,Set s,float heading)
         {
             if(s==null)return (0,0);
             float speed=V.Dot(hull.Velocity,hull.Direction(V.UnitZ)); // Forward, in metres per second.
@@ -69,7 +70,9 @@ namespace Minnow.Longline
                 float to=Soundings.Bearing(along);
                 return Drive(.8f,Abs(Danger.Delta(to,hull.Heading))>90?to+180:to);
             }
-            if(s.Stage!=Stage.Soak || !s.Settled || s.SoakTime<soak)return (0,0);
+            if(s.Stage!=Stage.Soak)return (0,0);
+            // Clear the line while it fishes, so the crew has to find the marker again.
+            if(!s.Settled || s.SoakTime<Soak)return Drive(KitGuide.Gap(s,s.B)<30?1.5f:0,heading);
             V d=(s.Cut && s.FromB?s.A:s.B)-hull.World(LineRig.Guide);d.Y=0; // Roller to the marker.
             float range=d.Length(),bearing=Soundings.Bearing(d);
             if(range<3.2f && hull.Velocity.Length()<1.1f){away=false;return (0,0);}

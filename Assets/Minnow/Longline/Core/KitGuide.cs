@@ -146,7 +146,7 @@ namespace Minnow.Longline
             }
             if(s.Stage>=Stage.Done)return "Ice the last fish, then rack a fresh line";
             if(s.Stage==Stage.Soak)return s.Settled?"Line soaking     Bring a marker to the port rail":"Line sinking";
-            return s.Phase==EndPhase.LeadDown?"Weight sinking":"";
+            return s.Phase==EndPhase.LeadDown?"Weight sinking":s.Stage==Stage.Setting?"Marker going out":"Wait for the line";
         }
         // One line describing the whole set, for the corner readout.
         public static string Status(Set s,bool powered)

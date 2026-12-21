@@ -17,7 +17,7 @@ namespace Minnow
         bool drillCompany;      // Buy the kit, then sell the catch, instead of the free practice.
         bool drillWorking;      // The boat is on the grounds and the script may act.
         string drillDir;        // Folder for this window's report and pictures.
-        const float DrillCourse=40,DrillSoak=45; // Setting course in degrees, soak in seconds.
+        const float DrillCourse=40; // Setting course in degrees.
 
         // Starts the drill when the game was launched with its options.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -32,7 +32,8 @@ namespace Minnow
             if(!drillWorking || s==null || self.Id==0)return new Command{Seq=seq,Yaw=yaw,Pitch=pitch};
             if(drillHost)
             {
-                (sim.Throttle,sim.Rudder)=lineDrill.Helm(vessel.Pose,s,DrillCourse,DrillSoak);
+                (sim.Throttle,sim.Rudder)=lineDrill.Helm(vessel.Pose,s,DrillCourse);
+                yaw=205;pitch=12; // Look aft over the port rail.
                 return new Command{Seq=seq,Yaw=yaw,Pitch=pitch};
             }
             int seat=LineSeat();
@@ -117,9 +118,9 @@ namespace Minnow
 #endif
                 }
                 else ResetTrial();
-                DrillPlace(BottomGround.All[1].Point-Soundings.Unit(DrillCourse)*24,DrillCourse);
+                // Long ledge holds cod for the company trip. South drift holds halibut for the practice.
+                DrillPlace(BottomGround.All[drillCompany?1:3].Point-Soundings.Unit(DrillCourse)*24,DrillCourse);
                 sim.Crew[0].Board(Deck.Pilot);sim.Act(0,ActionKey.Use,vessel.Pose);
-                yaw=205;pitch=12; // Look aft over the port rail.
                 yield return new WaitForSecondsRealtime(1);
                 if(sim.Pilot!=Me){EndDrill("host could not take the helm");yield break;}
             }

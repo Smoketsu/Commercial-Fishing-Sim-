@@ -230,8 +230,12 @@ namespace Minnow
             {
                 Vector3 marker=s.Recovery>=RecoveryPhase.Belayed?cleat:s.FromB?b:a; // Tied off once at the cleat.
                 Vector3 weight=s.Recovery==RecoveryPhase.AtRoller?guide:s.FromB?sinkB:sinkA;
+                if(s.Recovery>=RecoveryPhase.Belayed)
+                {
+                    marker=s.FromB?stowB:stowA;Span(marker,cleat,.15f); // The float hangs outside the rail, clear of the hauler.
+                }
                 if(s.FromB){buoyB=marker;deepB=weight;downB=true;}else{buoyA=marker;deepA=weight;downA=true;}
-                if(s.Recovery>=RecoveryPhase.Belayed){Span(marker,guide,.08f);Span(guide,weight,.05f+Mathf.Min(.4f,s.Slack*.25f));}
+                if(s.Recovery>=RecoveryPhase.Belayed){Span(cleat,guide,.08f);Span(guide,weight,.05f+Mathf.Min(.4f,s.Slack*.25f));}
                 else Span(marker,weight,.1f);
             }
             var upright=Quaternion.Euler(0,hull.eulerAngles.y,0); // Markers float level, facing with the boat.
@@ -287,6 +291,8 @@ namespace Minnow
                     // The host knows every bite, but a fish shows only once it nears the surface.
                     if(h.Reserved && line.y>-1.2f)Lay(body,line-Y*(.45f+half),hang);
                     break;
+                // Lifted fish lies along the rail, where the deckhand can see it.
+                case Cargo.Cradle when s.Stage==Stage.Supported:Lay(body,hull.TransformPoint(LineRig.Guide.U()+X*.2f+Y*.12f),hull.rotation*Quaternion.Euler(0,90,0));break;
                 case Cargo.Cradle:Lay(body,line-hull.up*(.2f+half),hang);break;
                 case Cargo.Tray:Lay(body,hull.TransformPoint(LineRig.Control.U()+Y*.1f),hull.rotation*Quaternion.Euler(0,90,0));break;
                 case Cargo.Table:Lay(body,hull.TransformPoint(IceStation.Opening.U()+Y*.1f),hull.rotation*Quaternion.Euler(0,90,0));break;

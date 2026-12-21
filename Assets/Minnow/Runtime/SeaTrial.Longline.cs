@@ -168,6 +168,8 @@ namespace Minnow
                 return mouse.leftButton.isPressed;
             }
             if(k.eKey.wasPressedThisFrame && next!=Act.None && !motor){SendLine(s,seat,next);return true;}
+            // Between steps E waits for the line. Otherwise it would shift the ballast stored beside the hauler.
+            if(k.eKey.wasPressedThisFrame && spot==KitSpot.Hauler && s.Stage>Stage.Rack && s.Stage<Stage.Done && s.Stage!=Stage.Soak)return true;
             if(spot!=KitSpot.Hauler || carrying)return carrying && k.rKey.wasPressedThisFrame;
             if(s.Handler==seat)
             {
@@ -247,6 +249,13 @@ namespace Minnow
             if(s==null || latest.DayClock<0 || latest.RecoveryClock.Active){lineKitView?.Hide();return;}
             if(lineKitView==null)lineKitView=new LineKitView(view);
             lineKitView.Show(lineSeen,display,Me,eyes.transform,Level(Bus.Gear));
+            if(s.Handler!=0)
+            {
+                // Both hands on the marker's pole. grip: its world position. pole: along the pole.
+                Vector3 grip=view.hull.TransformPoint(s.GripPoint(s.Handler).U()),pole=view.hull.up*.12f;
+                if(display.At(s.Handler-1).Id!=Me)view.ReachRod(s.Handler-1,grip+pole,grip+pole*3);
+                else view.fish.HoldLever(eyes.transform,view.hull,grip+pole,grip+pole*3);
+            }
             if(s.Driver==0)return;
             var hand=display.At(s.Driver-1); // Whoever is running the hauler.
             if(hand.Id==0 || hand.Mode!=Mode.Deck)return;

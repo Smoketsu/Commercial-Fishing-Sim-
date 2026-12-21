@@ -429,7 +429,7 @@ namespace Minnow.Longline
             for(int i=0;i<60000 && b.Kit.Gear.Epoch==1;i++)
             {
                 guest.Step();
-                (b.W.Throttle,b.W.Rudder)=helm.Helm(b.H.Pose,s,40,30);
+                (b.W.Throttle,b.W.Rudder)=helm.Helm(b.H.Pose,s,40);
                 b.Step();
                 if(!left && s.Stage==Stage.Haul && s.Driver==2 && s.Returned>=2)
                 {
