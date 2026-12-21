@@ -13,7 +13,8 @@ namespace Minnow.Heron
         public Camera Eyes;
         public Ocean Sea;
         public TextAsset Hull;
-        public Material Paint,Glazing;
+        public Material Paint,Glazing,Instruments;
+        public const string Revision="B3.3";
         public HeronPeer Local {get;set;}
         public HeronWatch Host {get;private set;}
         readonly HeronPeer[] seats=new HeronPeer[6];
@@ -36,6 +37,7 @@ namespace Minnow.Heron
             if(source.clip)source.Play();
             return source;
         }
+        VesselEvidence evidence;
         HeronDrill driver;
         readonly int[] lastInput=new int[6],actions=new int[6];
         bool automated,reported,priorBackground;
@@ -43,7 +45,9 @@ namespace Minnow.Heron
         {
             if(Application.isEditor)return;
             var args=System.Environment.GetCommandLineArgs();
-            if(System.Array.IndexOf(args,"-b31Host")>=0)StartTrip(0);
+            evidence=VesselEvidence.Open(this,true);
+            if(evidence!=null)StartTrip(evidence.Seat==0?0:-1);
+            else if(System.Array.IndexOf(args,"-b31Host")>=0)StartTrip(0);
             else if(System.Array.IndexOf(args,"-b31Join")>=0)StartTrip(-1);
         }
         public void InputReceived(int seat,Command cmd)
@@ -89,7 +93,7 @@ namespace Minnow.Heron
             }
             Transport.SetConnectionData(mode<0?address:"127.0.0.1",7784,"0.0.0.0");
             var args=System.Environment.GetCommandLineArgs();
-            automated=!Application.isEditor&&(System.Array.IndexOf(args,"-b31Host")>=0||System.Array.IndexOf(args,"-b31Join")>=0);
+            automated=evidence!=null||!Application.isEditor&&(System.Array.IndexOf(args,"-b31Host")>=0||System.Array.IndexOf(args,"-b31Join")>=0);
             driver=new HeronDrill();reported=false;
             System.Array.Clear(actions,0,6);
             connecting=true;notice="";move=click=lastChange=lastLost=0;
@@ -116,6 +120,7 @@ namespace Minnow.Heron
         {
             me=seat;yaw=w.Crew[seat].Yaw;pitch=w.Crew[seat].Pitch;
             outside=false;Capture(!automated);
+            if(automated)help=false;
             if(automated)Debug.Log("B31 ready "+HeronDrill.Roles[seat]);
         }
         public void Receive(byte[] packet)
@@ -138,6 +143,7 @@ namespace Minnow.Heron
         void OnDestroy()
         {
             if(Active==this){Active=null;Application.runInBackground=priorBackground;Capture(false);Time.fixedDeltaTime=priorStep;}
+            evidence?.Dispose();
             view?.Dispose();
         }
         void FixedUpdate()
@@ -146,6 +152,8 @@ namespace Minnow.Heron
             if(Local&&Local.IsSpawned&&me>=0&&(automated||k==null)){
                 var cmd=automated?driver.Sample(State,me,++move):new Command{Seq=++move,Yaw=yaw,Pitch=pitch};
                 yaw=cmd.Yaw;pitch=cmd.Pitch;
+                // Angle only the local review camera. Leave steering and network inputs unchanged.
+                if(automated&&me==0&&State.Pilot==0)pitch=23;
                 Local.MoveRpc(move,cmd.X,cmd.Z,yaw,pitch,(byte)cmd.Keys);
                 if(automated&&driver.Action!=Job.None)Local.UseRpc(++click,(byte)driver.Action,driver.Alternate);
             }else if(Local&&Local.IsSpawned&&me>=0&&k!=null){
@@ -170,7 +178,7 @@ namespace Minnow.Heron
                 }else live++;
             }
             if(automated&&Host.DrillStart==0&&live==6){
-                Host.DrillStart=Host.Tick+150;Host.Storm=1;
+                Host.DrillStart=Host.Tick+(evidence!=null&&!evidence.Film?1500:150);Host.Storm=1;
                 Debug.Log("B31 all six seats connected, drill starts at "+Host.DrillStart);
             }
             Host.Step();
@@ -194,7 +202,7 @@ namespace Minnow.Heron
             if(!Net.IsListening||(me>=0&&!Local)){
                 StopTrip("Connection ended. "+Net.DisconnectReason);return;
             }
-            if(k==null)return;
+            if(k==null || evidence!=null)return;
             if(k.escapeKey.wasPressedThisFrame){StopTrip("");return;}
             if(me<0||!Local||!Local.IsSpawned)return;
             if(automated){
@@ -227,6 +235,11 @@ namespace Minnow.Heron
             wind.volume=lower?.04f:.14f+.095f*w.Storm;
             winch.volume=w.NetTime>0&&w.Power&&Mathf.Abs(w.Knots)<3.5f?.28f:0;
             if(me<0)return;
+            if(evidence!=null){
+                int live=0;
+                foreach(var crew in w.Crew)if(crew.Active)live++;
+                evidence.Step(live,w.Tick-w.DrillStart,w.Boxes,w.DrillStart>0 || live==1);
+            }
             if(w.LostToDeck!=lastLost&&impact)effect.PlayOneShot(impact,.69f);
             else if(w.Revision!=lastChange&&latch)effect.PlayOneShot(latch,.24f);
             lastLost=w.LostToDeck;lastChange=w.Revision;
@@ -239,7 +252,7 @@ namespace Minnow.Heron
             if(me<0){
                 GUILayout.BeginArea(new Rect((width-580)/2,(height-348)/2,580,348),GUI.skin.box);
                 GUILayout.Space(18);
-                GUILayout.Label("BLUE HERON    /    B3      •      1.4     CREW PRACTICE",new GUIStyle(GUI.skin.label){fontSize=20,alignment=TextAnchor.MiddleCenter});
+                GUILayout.Label("BLUE HERON    /    "+Revision+"    •    1.4    CREW PRACTICE",new GUIStyle(GUI.skin.label){fontSize=20,alignment=TextAnchor.MiddleCenter});
                 if(connecting)GUILayout.Label("Joining crew...     Esc to leave");
                 else{
                     GUILayout.Space(14);
@@ -262,8 +275,8 @@ namespace Minnow.Heron
             int count=0,loose=0;
             foreach(var member in w.Crew)if(member.Active)count++;
             foreach(var box in w.Loose)if(box.On)loose++;
-            GUI.Box(new Rect(18,15,660,54),$"BLUE HERON   /   {modes[(int)w.Scenario]}     {count}/6 crew     {w.Knots:0.0} kn     {(w.Heading+360)%360:000}°     Throttle {w.Throttle:P0}     Heel {w.Roll:0.0}°     {loose} loose\n"+HeronUI.Status(w));
-            if(automated)GUI.Box(new Rect(width-304,15,288,45),"B3.1   /   "+HeronDrill.Roles[me]+(w.DrillStart==0?"   Waiting for crew":"   Auto"));
+            GUI.Box(new Rect(18,15,660,54),$"BLUE HERON {Revision}   /   {modes[(int)w.Scenario]}     {count}/6 crew     {w.Knots:0.0} kn     {(w.Heading+360)%360:000}°     Throttle {w.Throttle:P0}     Heel {w.Roll:0.0}°     {loose} loose\n"+HeronUI.Status(w));
+            if(automated)GUI.Box(new Rect(width-304,15,288,45),Revision+"   /   "+HeronDrill.Roles[me]+(w.DrillStart==0?"   Waiting for crew":"   Auto"));
             if(help)GUI.Box(new Rect(18,74,360,63),h.Lower?
                 "R   Rack gate     E   Stack or recover     Q + move   Push\nAft ladder by diesel   /   Forward escape\nV   Camera     H   Help     Esc   Leave":
                 "E   Stern winch → port benches → starboard chute\nShift   Sprint     Ctrl   Duck     Q + move   Push\nV   Camera     T   Host weather     H   Help     Esc   Leave");

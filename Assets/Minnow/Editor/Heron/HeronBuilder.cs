@@ -49,7 +49,21 @@ namespace Minnow.Editor
             paint.EnableKeyword("_DOUBLESIDED_ON");
             paint.SetColor("_BaseColor",Color.white);
             EditorUtility.SetDirty(paint);
+            HDMaterial.ValidateMaterial(paint);
             station.Paint=paint;
+            // Serialize a lit emission variant so player shader stripping sees it.
+            const string dialPath=Dir+"/BlueHeronInstruments.mat";
+            var dials=AssetDatabase.LoadAssetAtPath<Material>(dialPath);
+            if(!dials){
+                dials=new Material(paint);
+                AssetDatabase.CreateAsset(dials,dialPath);
+            }else dials.CopyPropertiesFromMaterial(paint);
+            dials.SetTexture("_EmissiveColorMap",Texture2D.whiteTexture);
+            dials.SetColor("_EmissiveColor",Color.white*3500f);
+            dials.SetFloat("_EmissiveExposureWeight",1f);
+            HDMaterial.ValidateMaterial(dials);
+            EditorUtility.SetDirty(dials);
+            station.Instruments=dials;
             const string panePath=Dir+"/BlueHeronGlass.mat";
             var glass=AssetDatabase.LoadAssetAtPath<Material>(panePath);
             if(!glass){
