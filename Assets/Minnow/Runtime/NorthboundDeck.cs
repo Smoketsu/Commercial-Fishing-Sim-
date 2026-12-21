@@ -33,7 +33,7 @@ namespace Minnow.Pots
         float release;
         int runId=-1;
         const int N=129;
-        static Vector3 V(double x,double y,double z) => new Vector3((float)x,(float)y,(float)z);
+        static Vector3 V(double x,double y,double z=20) => new Vector3((float)x,(float)y,(float)z);
         T Keep<T>(T resource) where T:UnityEngine.Object { owned.Add(resource); return resource; }
         void OnDestroy() { foreach (var x in owned) if (x) Destroy(x); }
         Transform Child(string label,Transform parent)
