@@ -283,7 +283,8 @@ namespace Minnow
             for(int i=0;i<4;i++)
             {
                 var s=trip.Sea.Groups[i+1];
-                bool show=s.Feeding>0&&Inlet.Range(f.Origin,s.Center)<Mathf.Lerp(210,106,mist)&&Map.Leg(f.Origin,s.Center,0);
+                float reach=fogRun?Mathf.Min(210,BellFog.Range(mist)*1.8f):Mathf.Lerp(210,106,mist);
+                bool show=s.Feeding>0&&Inlet.Range(f.Origin,s.Center)<reach&&Map.Leg(f.Origin,s.Center,0);
                 flock[i].gameObject.SetActive(show);
                 if(!show)continue;
                 flock[i].position=s.Center.U()+Vector3.up*(ocean.DisplayHeight(s.Center)+.16f*Mathf.Sin(t*4));

@@ -29,11 +29,21 @@ waterNoise=C.texture((512,512),3,np.random.default_rng(83).integers(256,size=(51
 waterNoise.build_mipmaps();waterNoise.use(4)
 light="""
 uniform sampler2D clouds;
+uniform float bank;
 uniform vec3 eye;
 uniform float t;
 vec3 sun=normalize(vec3(.92,.29,.2));
-vec3 haze=vec3(.71,.783,.815);
+vec3 haze=mix(vec3(.71,.783,.815),vec3(.654,.714,.739),sqrt(bank));
 float air(vec2 uv){return texture(clouds,uv).r;}
+float veil(vec3 d,float r,float clear){
+ if(bank<=0.)return 1.-exp(-r*clear);
+ float sigma=mix(1./975.,1./37.,bank);
+ vec2 uv=normalize(d).xz;
+ float wisps=air(.33*uv+t*vec2(.006,.0009)+d.y*.0009);
+ float slope=1.+.38*(wisps-.5);
+ return 1.-exp(-r*sigma*slope);
+}
+
 vec3 skyColor(vec3 d){
  float y=max(.001,d.y);
  vec2 p=d.xz/(y+.045)*.077+t*vec2(-.00065,.00018);
@@ -44,7 +54,7 @@ vec3 skyColor(vec3 d){
  vec3 cloud=mix(vec3(.93,.925,.90),vec3(.33,.41,.477),smoothstep(.33,.77,b));
  col=mix(col,cloud,smoothstep(.29,.48,b));
  col+=vec3(1,.85,.66)*(.28*light+.51*pow(f,170.))*(1.13-b);
- return mix(haze,col,smoothstep(.0,.12,y));
+ return mix(haze,col,smoothstep(.0,.12,y)*exp(-bank*3.9));
 }
 """
 sky=pg("""in vec2 q;uniform mat3 rays;out vec3 dir;
@@ -73,10 +83,11 @@ void main(){
     c+=vec3(.35,.35,.32)*smoothstep(.63,.74,stain)*smoothstep(16.,27.,P.y);
     c*=.55+.45*smoothstep(1.,4.,P.y);
  }
- c=mix(c,haze,1.-exp(-r*.00142));
+ c=mix(c,haze,veil(d,r,.00142));
  c=mix(c,haze,smoothstep(1100.,1830.,r));
  if(P.x<155.)c=mix(c,haze,.65*smoothstep(.31,.65,air(vec2(P.z*.0012-t*.003,P.y*.005)))*smoothstep(45.,90.,P.y));
- color=vec4(c,1);
+ float opacity=flip<0.?exp(-bank*r/37.):1.;
+ color=vec4(c*opacity,opacity);
 }""")
 def faces(a,c):
     a=np.asarray(a).reshape(-1,3,3)
@@ -156,7 +167,7 @@ void main(){
  vec2 st=gl_FragCoord.xy/viewport+vec2(.044,.135)*slope*(1.-smoothstep(50.,350.,r));
  vec4 m=textureLod(mirror,clamp(st,.002,.998),1.1);
  col=col*(1.-.76*m.a)+.76*m.rgb;
- float spec=max(0.,dot(sun,ray));
+ float spec=max(0.,dot(sun,ray))*(1.-.08*bank);
  col+=vec3(1.,.91,.73)*(.23*pow(spec,95.)+.69*pow(spec,540.))*(1.-smoothstep(25.,150.,r));
  float foam=0.;
  if(length(P.xz-vec2(870.,830.))<115.){
@@ -168,7 +179,7 @@ void main(){
  foam=max(foam,.77*(1.-smoothstep(.1,9.,length(P.xz-shoal))));
  float froth=smoothstep(.25,.76,foam+.47*a.z+.62*b.z+.4*c.z);
  col=mix(col,vec3(.86,.93,.92),min(1.,foam*1.55)*(.28+.7*froth));
- color=vec4(mix(col,haze,1.-exp(-r*.00285)),1.);
+ color=vec4(mix(col,haze,veil(P-eye,r,.00285)),1.);
 }""")
 x=np.arange(-133,134);x=x*.29+np.sign(x)*np.maximum(abs(x)-88,0)**3*.023
 grid=np.stack(np.meshgrid(x,x),-1).astype('f')
@@ -206,10 +217,10 @@ for k,arr in sorted(groups.items(),key=lambda x:x[0]==''):
     else:
         tex=texture(Image.open('Assets/Minnow/Art/Marks.png' if k=='Marks' else root/('hull.json-'+k+'-Colour.tga')) if k else Image.new('RGB',(2,2),'white'))
     models.append((tex,raw(boat,np.vstack(arr),'3f 3f 3f 2f','xyz','n','c','uv'),2 if k=='Helm' else 1 if not k else 0))
-spray=pg("""in vec3 pos;in float scale;uniform mat4 vp;uniform float height;
-void main(){gl_Position=vp*vec4(pos,1);gl_PointSize=clamp(height*scale/gl_Position.w,1.,22.);}""","""
-out vec4 color;
-void main(){float r=length(2.*gl_PointCoord-1.);color=vec4(.97,1.,1.,.81*(1.-smoothstep(.0,1.,r)));}""")
+spray=pg("""in vec3 pos;in float scale;uniform mat4 vp;uniform float height,bank;out float alpha;
+void main(){gl_Position=vp*vec4(pos,1);alpha=exp(-max(gl_Position.w,0.)*bank/37.);gl_PointSize=clamp(height*scale/gl_Position.w,1.,22.);}""","""
+in float alpha;out vec4 color;
+void main(){float r=length(2.*gl_PointCoord-1.);color=vec4(.97,1.,1.,.81*alpha*(1.-smoothstep(.0,1.,r)));}""")
 def mist(t,shoal,org):
     b=np.arange(12)[:,None];j=np.arange(64)[None,:]
     tm=(t+17+b*.77+.22*np.sin(j*8.7))%(4.35+.6*np.cos(b*3))
@@ -254,7 +265,8 @@ def dynamics(r):
                 pieces.append(faces([c+.2*along,c-.28*along,elbow+.12*along,c-.28*along,elbow-.13*along,elbow+.12*along,elbow+.12*along,elbow-.13*along,tip],rgb('E9EBE6')))
                 pieces.append(faces([elbow-.13*along,tip,tip-.18*along],rgb('253040')))
     return batch(pieces),shoal
-def camera(i,yaw,pitch,fov,lean=0):
+def camera(i,yaw,pitch,fov,lean=0,bank=0):
+    for p in [land,sky,sea,spray]:p['bank']=float(bank)
     r=track[i];rot=r[6:15].reshape(3,3).T;org=r[3:6]
     eye=org+rot@np.array([lean,1.63,2.57])
     a,b=np.radians([yaw,pitch])

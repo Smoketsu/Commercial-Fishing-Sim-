@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bell Bank • The fog watch</title>
+<style>
+:root{color-scheme:dark;--ink:#eff3ee;--warm:#f5c37b;--mint:#83e0c8;--shade:#142e38;--rule:#355460}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(#122831,#091a21 80%);min-height:100vh;color:var(--ink);font:16px/1.48 system-ui,sans-serif}
+main{width:min(1330px,94vw);margin:auto;padding:3vh 0 30px}
+h1,h2{font:normal clamp(26px,3.15vw,46px)/1.1 Georgia;margin:4px 0 14px}h2{font-size:clamp(24px,2.4vw,34px);margin:12px 0}
+small,output,b{font:600 13px/1.35 monospace;letter-spacing:.06em;color:var(--mint)}b{color:var(--warm)}p{margin:6px 0 16px;color:#cadae0}
+header,nav,.row,.meters{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+button{border:1px solid var(--rule);border-radius:6px;background:var(--shade);color:inherit;padding:10px 13px;font:inherit;font-size:15px;cursor:pointer}
+button:hover,button:focus-visible{border-color:var(--mint)}
+button[aria-pressed=true],#advance{background:var(--warm);color:#12242d}
+nav{border-block:1px solid var(--rule);padding:12px 0;margin:6px 0 22px}nav button{flex:auto;border:none;padding:9px}
+section{display:grid;grid-template-columns:1.95fr 1fr;gap:2.6vw}
+article,aside{min-width:0}
+#stage{position:relative;aspect-ratio:16/9;border-radius:6px;overflow:hidden;background:#091a21}
+img{width:100%;display:block}#base,#over{position:absolute;inset:0}#over{clip-path:inset(0 50% 0 0)}
+#cut{position:absolute;width:2px;top:0;bottom:0;left:50%;background:var(--warm);pointer-events:none}
+#drag{position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:ew-resize;opacity:0;touch-action:pan-y}
+#stage:focus-within{outline:2px solid var(--warm)}
+.label{position:absolute;top:14px;left:14px;background:#0d242de6;padding:5px 10px;border-radius:3px;color:white}
+#fog{left:auto;right:14px}#slide{flex:1;min-width:55px;accent-color:var(--warm)}
+.row{margin:12px 0}aside{padding:4px 0}
+.meters{padding:14px 0;margin-top:10px;border-top:1px solid var(--rule)}.meters span{font:normal clamp(15px,1.6vw,24px) monospace;color:var(--ink);display:block;margin-top:5px}
+#answers button{display:block;text-align:left;width:100%;margin:8px 0}
+#answers button.good{border-color:var(--mint);color:var(--mint)}#answers button.retry{border-color:var(--warm);color:var(--warm)}
+#note{font-size:15px;line-height:1.5;margin:13px 0}
+#listen{color:var(--mint)}footer{border-top:1px solid var(--rule);margin-top:22px;padding:14px 0;color:#9eb8c1;font-size:13px}
+dialog{max-width:min(96vw,1230px);padding:12px;background:#0c2028;border:1px solid var(--rule);border-radius:10px}
+dialog::backdrop{background:#071a22da}dialog img{max-height:75vh;object-fit:contain}
+@media(max-width:880px){section{display:block}main{padding-top:12px}nav{margin:8px 0 14px;gap:5px}nav button{flex:1 0 30%;padding:7px;font-size:13px}aside{margin-top:14px}.row{gap:5px}small,b,output{font-size:11px}button{font-size:14px;padding:8px}.label{top:7px;left:7px}#fog{right:7px}.meters{padding:9px 0}.meters span{font-size:16px}}
+</style>
+<main>
+<header><div><small>TIN MINNOW &nbsp; / &nbsp; OUTER RIB</small><h1>Bell Bank in fog</h1></div><div><output id="score"></output> &nbsp; <button id="reset">Reset</button></div></header>
+<nav aria-label="Review a leg"></nav>
+<section>
+<article>
+<div id="stage"><img id="base" alt="View from the helm in fog"><img id="over" alt="The same view in clear weather">
+<div id="cut"></div><small class="label" id="clear">CLEAR</small><small class="label" id="fog">FOG</small>
+<input aria-label="Reveal clear view" type="range" value="50" id="drag"></div>
+<div class="row"><button id="onlyClear">Clear</button><input type="range" id="slide" aria-label="Amount of clear scene" value="50"><button id="onlyFog">Fog</button></div>
+<div class="meters"><small>HEADING<span id="hd"></span></small><small>SPEED<span id="kn"></span></small><small>DEPTH<span id="bed"></span></small><small>VOYAGE<span id="t"></span></small><small>FILM<span id="movie"></span></small></div>
+<div class="row"><button id="listen">▶ Listen from the helm</button><button id="mate">Open mate’s chart</button></div>
+</article>
+<aside><b id="role"></b><h2 id="prompt"></h2><p id="context"></p><div id="answers"></div><p id="note" aria-live="polite"></p><button hidden id="advance">Next leg →</button></aside>
+</section>
+<footer>Drag the divider to compare identical camera positions. The clock follows one simulated passage. Each audio excerpt is taken from the boat-only mix. Chart views are timed observations from the mate’s station. Fictional game exercise for Commercial Fishing Simulator.</footer>
+<dialog><div class="row"><b id="chartTime"></b><button id="close">Close</button></div><img id="chart" alt="Recorded Bell Bank plotter with route, sonar and depth history"></dialog>
+</main>
+<script>
+const data=/*DATA*/null;
+const quiz=[
+ ['01  Departure','Mate','Which mark is that?','Listen for the pattern. Look for the shape above the float.',['Pair, the double bell','Low, the single bell'],1,'One low strike and a single drum identify Low. Keep it to starboard on this outbound leg.','The double bell has two yellow diamonds. Listen once more.'],
+ ['02  The gap','Captain','The peaks just vanished.','The boat has slowed to five knots. Look at the mate’s chart five seconds after this view.',['Hold 075° south of the reef','Cut left through the gap'],0,'The chart places both peaks and the gap inside one exclusion. The next bend is beyond the paired mark.','The gap is inside the reef. Open the chart and follow the dashed track.'],
+ ['03  Breakers','Mate','What does the wash tell you?','Listen through the port window. Drag the divider to see which rocks are making the sound.',['The visible rocks mark the edge of the reef','The rocks extend beyond the peaks'],1,'A few low rocks remain visible. The boat centre passes about 42 m outside the exclusion. Use the chart to judge the margin.','The white water is only a partial view of the reef. Compare the two sides of the image.'],
+ ['04  The bend','Captain','Two bells to starboard. Turn now?','The double diamond identifies Pair. Check where the next bend sits on the plot.',['Wait for the charted bend, then turn to 065°','Turn as soon as the bell is abeam'],0,'Pair confirms where you are on this leg. The bend lies farther east at E1100 N730.','At this point the boat is still west of the bend. The mark and the turn are separate.'],
+ ['05  Birds','Captain','How do you get a return?','Look slightly left of the bow. The boat is still making nearly nine knots.',['Keep 065° at cruising speed','Ease down and come left toward 050°'],1,'Below five knots the forward scan opens from 38° to 64°. The first fix comes after holding the return in the sector.','The sounder only sees 55 m ahead, and its sector narrows at speed.'],
+ ['06  The set','Mate','Do you have a drift estimate?','Open the mate’s sounder. Compare the first observation with the later shared mark.',['Use the second fix to judge drift','Aim for the first return and set immediately'],0,'The two fixes were nine seconds apart. The echo covered 0.7–8.7 m of depth. Check the approach again before committing the gear.','One return gives a position. You need separated observations for motion.']
+];
+const $=s=>document.querySelector(s),solved=new Set(),clip=new Audio(),dialog=$('dialog');
+let current=0,plot=0;
+function clock(t){return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
+function slide(n){$('#drag').value=$('#slide').value=n;$('#over').style.clipPath='inset(0 '+(100-n)+'% 0 0)';$('#cut').style.left=n+'%';$('#clear').hidden=n<28;$('#fog').hidden=n>72}
+for(const id of ['#drag','#slide'])$(id).oninput=e=>slide(+e.target.value);
+$('#onlyClear').onclick=()=>slide(100);$('#onlyFog').onclick=()=>slide(0);
+function stop(){clip.pause();$('#listen').textContent='▶ Listen from the helm'}
+clip.onended=stop;
+$('#listen').onclick=async()=>{if(!clip.paused)return stop();clip.currentTime=0;try{await clip.play();$('#listen').textContent='Ⅱ Pause sound'}catch{$('#listen').textContent='Audio unavailable'}};
+const nav=quiz.map(([tag],i)=>{const b=document.createElement('button');b.onclick=()=>show(i);$('nav').append(b);return b});
+function progress(){$('#score').textContent=solved.size+' / 6 CORRECT';nav.forEach((b,i)=>{b.textContent=(solved.has(i)?'✓ ':'')+quiz[i][0];b.setAttribute('aria-pressed',i===current)})}
+function show(i){
+ current=i;stop();progress();const s=data.shots[i], [tag,role,title,ctx,opts,best,ok,no]=quiz[i];
+ $('#base').src=s.fog;$('#over').src=s.clear;slide(i===0?48:0);clip.src=s.sound;
+ $('#hd').textContent=String(s.heading).padStart(3,'0')+'°';$('#kn').textContent=s.speed.toFixed(1)+' kn';$('#bed').textContent=s.depth.toFixed(1)+' m';$('#t').textContent=clock(s.t);$('#movie').textContent=clock(s.film);
+ $('#role').textContent=role.toUpperCase()+'  /  '+(i+1)+' OF 6';$('#prompt').textContent=title;$('#context').textContent=ctx;
+ $('#answers').replaceChildren();$('#note').textContent=solved.has(i)?ok:'';$('#advance').hidden=!solved.has(i);$('#advance').textContent=i===5?'Review from departure':'Next leg →';
+ opts.forEach((opt,j)=>{const b=document.createElement('button');b.textContent=opt;if(solved.has(i)&&j===best)b.className='good';b.onclick=()=>{
+ for(const button of $('#answers').children)button.className='';
+ const pass=j===best;b.className=pass?'good':'retry';$('#note').textContent=pass?ok:no;
+ if(pass){solved.add(i);progress()}$('#advance').hidden=!pass
+ };$('#answers').append(b)});
+ $('#mate').textContent=i<4?'Open mate’s chart':'Compare sounder fixes'
+}
+$('#advance').onclick=()=>show((current+1)%6);
+$('#reset').onclick=()=>{solved.clear();show(0)};
+function chart(){ $('#chart').src=data.plot[plot];$('#chartTime').textContent=['2:24   /   Approach to the reef','6:34   /   First fix','6:44   /   Shared mark'][plot];toggle.hidden=plot===0;toggle.textContent=plot===1?'See second fix':'See first fix'}
+const toggle=document.createElement('button');$('#close').before(toggle);toggle.onclick=()=>{plot=3-plot;chart()};
+$('#mate').onclick=()=>{plot=current>=4?1:0;chart();dialog.showModal()};$('#close').onclick=()=>dialog.close();
+show(0)
+</script></html>

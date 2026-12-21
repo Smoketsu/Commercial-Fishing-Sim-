@@ -76,7 +76,12 @@ namespace Minnow
             Assert.Greater(Vector3.Distance(start,tender.position),.1f);
             CollectionAssert.AreNotEqual(initial,motion.vertices);
             Assert.AreEqual(Harbor.DayTicks,b.Session.Left);
+            Assert.IsFalse(b.FogRun);
+            b.SetFogRun(true);
+            Assert.IsTrue(b.FogRun);
             b.Depart();
+            b.SetFogRun(false);
+            Assert.IsTrue(b.FogRun,"The exercise is selected at the pier.");
             for(int i=0;i<12;i++)yield return new WaitForFixedUpdate();
             Assert.Less(b.Session.Left,Harbor.DayTicks);
             Assert.IsTrue(Harbor.Inside(b.ship.Pose));

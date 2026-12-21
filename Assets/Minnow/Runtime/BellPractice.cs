@@ -15,7 +15,16 @@ namespace Minnow
         public int seed=83;
         public BellTrip Session=>trip;
         BellTrip trip;
-        bool sailing,fog,external,scan,mute,waitRelease;
+        bool sailing,fog,external,scan,mute,waitRelease,fogRun;
+        BellReport report;
+        public bool FogRun=>fogRun;
+        public void SetFogRun(bool enabled)
+        {
+            if(sailing)return;
+            fogRun=enabled;
+            if(enabled)fog=false;
+            report=default;
+        }
         int route=1,drag=-1,pierView;
         float lastChart,lastDash,oldStep,glance,lean;
         V safe;
@@ -41,6 +50,7 @@ namespace Minnow
         void ResetPier()
         {
             sailing=scan=external=waitRelease=false;seat=2;glance=lean=0;ocean.LocalSea(0);pierView=0;drag=-1;lastBell=-1;noticeTo=0;
+            report=default;
             foreach(var a in bells)a.Stop();
             ship.ResetAtSea(false);safe=Harbor.Berth;
             ship.body.position=safe.U()+Vector3.up*.8f;
@@ -62,7 +72,12 @@ namespace Minnow
             var k=Keyboard.current;
             if(k==null||trip==null)return;
             if(k.f8Key.wasPressedThisFrame){ResetPier();return;}
-            if(k.fKey.wasPressedThisFrame)fog=!fog;
+            if(!sailing&&k.lKey.wasPressedThisFrame)SetFogRun(!fogRun);
+            if(k.fKey.wasPressedThisFrame)
+            {
+                if(fogRun&&sailing)Announce("Fog run active   /   F8 to leave   •   L at pier to disable");
+                else{SetFogRun(false);fog=!fog;}
+            }
             if(k.uKey.wasPressedThisFrame)
             {
                 mute=!mute;
@@ -92,11 +107,20 @@ namespace Minnow
             lean=Mathf.MoveTowards(lean,angle==36?.36f*look:0,Time.deltaTime*.82f);
             if(scan&&k.hKey.isPressed)waitRelease=true;
             if(!k.hKey.isPressed)waitRelease=false;
-            if(k.vKey.wasPressedThisFrame){seat=seat==1?2UL:1UL;Announce("Chart handoff / resolve again");}
+            if(k.vKey.wasPressedThisFrame){seat=seat==1?2UL:1UL;report=default;Announce("Chart handoff / resolve again");}
             if(k.cKey.wasPressedThisFrame)
             {
                 if(scan)chart.Center=Fishery.Flat(f.Origin);
                 else external=!external;
+            }
+            if(fogRun&&k.qKey.wasPressedThisFrame&&!chart.Compare)
+            {
+                if(scan)
+                {
+                    if(!report.Send(trip.Nav.Display,f.Origin))Announce("No clear course   /   Check route");
+                }
+                else if(!report.ReadBack(trip.Nav.Display,f.Origin))
+                    Announce("Hold N and tap Q for a fresh course report");
             }
             if(k.yKey.wasPressedThisFrame)
                 Announce(trip.Route(route,true,f.Origin)?"Retrace "+Names[route]:"No clear join / plot a bend");
@@ -268,12 +292,17 @@ namespace Minnow
                 float x=Plotter.W*Scale,y=Plotter.H*Scale;
                 GUI.DrawTexture(new Rect((width-x)/2,(h-y)/2,x,y),mapTexture);
                 if(!sailing)Bar(h-30,"1–4  Choose   /   G  Close comparison   /   Enter  Depart");
+                else if(fogRun&&scan&&!chart.Compare)
+                {
+                    bool sent=report.Valid(trip.Nav.Display,f.Origin);
+                    Bar(h-30,$"Q  {(sent?"Report sent  /  Release N for readback":"Call course and depth")}    •    Bottom {Map.Depth(f.Origin):0.0} m    /    HDG {f.Heading:000}°");
+                }
                 else if(!scan)Bar(h-30,"G  Close comparison   /   Buyer clock running");
                 return;
             }
             if(!sailing)
             {
-                Bar(15,$"BELL QUAY     /     LOCAL PRACTICE    •    Seed {seed}    /    Page Up  Next day    /    F  {(fog?"Fog":"Overcast")}    /    G  Compare",20);
+                Bar(15,$"BELL QUAY     /     LOCAL PRACTICE    •    Seed {seed}    /    Page Up  Next day    /    {(fogRun?"L  Fog run ON":"L  Fog run OFF    /    F  "+(fog?"Fog":"Overcast"))}    /    G  Compare",20);
                 Bar(h-128,"1  Inside Bells   •   2  Outer Rib   •   3  North Run   •   4  West lip");
                 Bar(h-96,$"{Names[route]}   /   {Distance(Routes[route]):0} m   /   "+(route==0?"Lee mackerel • rods":route==1?"Herring • teeth to port":"Herring • wide and exposed"));
                 Bar(h-64,"Enter  Depart  /  WASD  Helm  /  Arrows  Look (Ctrl lean, Shift aft)  /  Space  Neutral  /  Hold N  Chart  /  C  Pier views  /  F8  Reset");
@@ -284,15 +313,31 @@ namespace Minnow
             string cue="N  Chart   /   Y  Retrace";
             if(r.Count>0)cue=BellTrip.Length(f.Origin,r,out _)?
                 $"Steer {Soundings.Bearing(r.A-f.Origin):000}°  /  {Inlet.Range(f.Origin,r.A):0} m":"BLOCKED  /  plot bend";
+            if(fogRun)cue=$"HDG {f.Heading:000}°   /   {Harbor.Speed(f):0.0} kn   /   N + Q  Mate";
             int left=(trip.Left+49)/50;float eta=trip.HomeSeconds(f);
             string margin=eta<0?"Plot return":$"{left-eta:+0;-0;0} s after return";
             Bar(8,$"{(trip.Warning==2?"FINAL 30":trip.Warning==1?"CLOSING":"BUYER")}  {left/60:00}:{left%60:00}    |    {cue}    |    {margin}    |    {trip.Boxes}/6 latched",18);
-            string sound=Bell(f,Low,"● Single")+Bell(f,Pair,"◇ Pair");
+            string sound;
+            if(fogRun)
+            {
+                sound=report.Line(trip.Nav.Display,f.Origin);
+                // The caption follows the audible strike. It conveys neither exact bearing nor range.
+                if(lastBell>=0 && trip.Sea.Tick%200<105)
+                {
+                    bool single=lastBell%2==0;var mark=single?Low:Pair;
+                    if(Inlet.Range(f.Origin,mark)<355)
+                    {
+                        bool port=V.Dot(mark-f.Origin,f.Direction(V.UnitX))<0;
+                        Bar(104,$"{(single?"Single bell":"Double bell")}    /    {(port?"Port":"Starboard")}");
+                    }
+                }
+            }
+            else sound=Bell(f,Low,"● Single")+Bell(f,Pair,"◇ Pair");
             if(sound!="")Bar(40,sound);
             if(Map.Clearance(f.Origin)<40&&!Harbor.Inside(f))Bar(72,"SHOAL OR MARK   /   Check track and slow down");
             Bar(h-100,Time.time<noticeTo?notice:trip.Log+$"    /    Set {trip.Progress}%   Wet {trip.Pending}   Deck {trip.Loose}   Secured {trip.Fish}");
             Bar(h-68,"N  Chart    Y  Return bends    T  Pocket    R  Rod    B  Brake    Hold J  Haul    K  Latch    X  Cut");
-            Bar(h-36,$"M  Tie   /   Hold H  Sell {trip.HoldTicks*100/43}%    •    F  Fog   U  Local sound   C  Camera   V  Swap mate   F8  Reset");
+            Bar(h-36,$"M  Tie   /   Hold H  Sell {trip.HoldTicks*100/43}%    •    {(fogRun?"Fog run":"F  Fog")}   U  Local sound   C  Camera   V  Swap mate   F8  Reset");
         }
         void OnDestroy()
         {

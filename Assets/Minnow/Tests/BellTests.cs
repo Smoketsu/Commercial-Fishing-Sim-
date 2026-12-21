@@ -3,6 +3,27 @@ namespace Minnow
 {
     public sealed class BellTests
     {
+        [Test] public void MateReportExpiresAtTenSecondsOrOnRouteChange()
+        {
+            var mate=new BellReport();
+            var voyage=new BellTrip(83);
+            var start=Harbor.Berth;
+            Assert.IsTrue(voyage.Route(1,false,start));
+            var state=voyage.Nav.Display;
+            Assert.IsTrue(mate.Send(state,start));
+            Assert.IsTrue(mate.ReadBack(state,start));
+            Assert.IsFalse(mate.ReadBack(state,start));
+            state.Tick+=500;
+            Assert.IsFalse(mate.Valid(state,start));
+            Assert.IsTrue(mate.Send(state,start));
+            state.Revision++;
+            Assert.IsFalse(mate.Valid(state,start));
+        }
+        [Test] public void BanksLeaveThePierClear()
+        {
+            Assert.AreEqual(0,BellFog.Density(Harbor.Berth));
+            Assert.Less(BellFog.Contrast(250,BellFog.Density(BellWater.P(760,630))),.002f);
+        }
         [Test] public void OuterRibPassageStaysInsideChartedReef()
         {
             var vertices=BellPassage.Columns();
