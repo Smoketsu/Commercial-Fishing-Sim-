@@ -33,6 +33,22 @@ namespace Minnow
             var gulls=b.GetComponentInChildren<InletGulls>();
             Assert.AreEqual(BellAir.Birds,gulls.birds.Length);
             Assert.AreEqual(8,gulls.calls.Length);
+            int rocks=0,flocks=0;
+            foreach(var filter in b.GetComponentsInChildren<MeshFilter>(true))
+            {
+                var m=filter.sharedMesh;
+                if(!m)continue;
+                if(m.name=="Basalt facets")
+                {
+                    rocks++;
+                    Assert.IsTrue(m.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Tangent));
+                }
+                if(m.name=="Diving gulls")flocks++;
+            }
+            Assert.AreEqual(3,rocks);
+            Assert.AreEqual(4,flocks);
+            Assert.AreEqual(1,Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>(
+                FindObjectsSortMode.None).Length);
             var tender=b.transform.Find("Tender 0");
             Assert.IsNotNull(tender);
             Assert.IsNull(tender.GetComponentInChildren<Collider>());

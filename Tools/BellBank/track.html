@@ -1,0 +1,78 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bell Bank • Outer Rib</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1d24;color:#ecf5ed;font:16px/1.45 system-ui,sans-serif}
+main{width:min(1270px,96%);margin:3vh auto}header,nav,section,.row,.values{display:flex;align-items:center;gap:12px}
+header{justify-content:space-between;margin-bottom:20px}h1{font:normal clamp(27px,3.6vw,46px) Georgia;margin:0}small,b,output{font:600 13px/1.4 monospace;letter-spacing:.08em;color:#ffcf79}small{color:#98c8c6}
+section{align-items:start;gap:24px}article{width:59%;min-width:0}aside{flex:1;min-width:0}
+canvas,img{width:100%;display:block;border:1px solid #44646d}img{aspect-ratio:16/9}
+h2{font:normal 29px Georgia;margin:10px 0 6px}p{margin:0 0 12px;color:#c5dcdd}
+.row{margin:12px 0;justify-content:space-between}button{background:#16343f;color:inherit;border:1px solid #456874;cursor:pointer;padding:9px 12px;font:inherit;font-size:14px;border-radius:4px}
+input{width:0;flex:1;accent-color:#ffcd7b;cursor:pointer}nav{flex-wrap:wrap;gap:6px}
+button[aria-current=true],button:hover,#play{color:#0c232b;background:#fbcc7e}
+.values{justify-content:space-between;margin:14px 0;gap:3px}.values span{font:500 clamp(16px,2.2vw,28px) monospace;display:block;color:#fff}
+footer{border-top:1px solid #36535b;font-size:13px;color:#9ab8bf;padding:14px 0;margin-top:16px}label,output{white-space:nowrap}
+@media(max-width:800px){section{display:block}article{width:100%}aside{margin-top:24px}small,b,output{font-size:11px}button{padding:8px}.row{gap:5px}header{margin-bottom:12px}header small{max-width:105px;text-align:right}}
+</style>
+<main>
+<header><h1>Bell Bank &nbsp; / &nbsp; Outer Rib</h1><small>TIN MINNOW &nbsp; · &nbsp; SEED 83</small></header>
+<section>
+<article>
+<canvas width="1600" height="900" aria-label="North-up chart of Bell Quay, the reef and the herring grounds"></canvas>
+<div class="row"><button id="play">Play 8×</button><input id="bar" aria-label="Passage time" type="range" min="0" value="0" step="1"><output id="clock"></output></div>
+<div class="values"><small>HEADING<span id="hd"></span></small><small>SPEED<span id="kn"></span></small><small>DEPTH<span id="dep"></span></small><small>REEF MARGIN<span id="gap"></span></small></div>
+</article>
+<aside>
+<img id="photo" alt="Helm reference for the selected leg"><div class="row"><small id="shot"></small><b id="film"></b></div>
+<h2 id="title"></h2><p id="call"></p>
+<nav aria-label="Jump to helm view"></nav>
+</aside></section>
+<footer>North up &nbsp; • &nbsp; Yellow track shows the recorded run. Dashes show the plan. Red marks the 115 m reef exclusion. The margin uses the boat’s centre. &nbsp; • &nbsp; Each helm still represents one leg. Times in the film skip ahead. &nbsp; • &nbsp; Fictional waters for game testing only.</footer>
+</main>
+<script>
+const data=/*EXPORT*/null;
+const legs=[
+ ['Departure','Bell Quay','Steer 048°. Check the working pier is clear before bringing up the revs.'],
+ ['Low','Single bell','Keep the yellow drum to starboard. Call the distance to the first bend on the chart.'],
+ ['Turn','First bend','Come right to 075°. Continuing straight puts the reef across the bow.'],
+ ['Teeth','Split Teeth','Find both peaks through the port glass. The gap between them is inside the reef.'],
+ ['Reef','White water','Hold the line while the rocks slide abeam. The nearest skerries are hard to pick out in the swell.'],
+ ['Pair','Double bell','Look for two diamonds to starboard. Wait for the charted turn, then steer 065°.'],
+ ['Slow','Outer Rib','Look for feeding birds. Ease back early so the mate can read successive returns.'],
+ ['School','Herring grounds','The birds are to port on this run. Confirm the school on the sounder before committing the gear.']
+];
+const $=s=>document.querySelector(s),bar=$('#bar'),play=$('#play'),cv=$('canvas'),g=cv.getContext('2d');
+const buffer=document.createElement('canvas');buffer.width=1600;buffer.height=900;
+const c=buffer.getContext('2d'),X=x=>.8*x,Y=z=>1000-.8*z;
+function path(ctx,pts){ctx.beginPath();for(const [x,z] of pts)ctx.lineTo(X(x),Y(z))}
+function txt(t,x,z,color='#ebf6ef',size=31){c.fillStyle=color;c.font='600 '+size+'px system-ui';c.strokeStyle='#112f39';c.lineWidth=7;c.strokeText(t,X(x),Y(z));c.fillText(t,X(x),Y(z))}
+function ring(x,z,r,col){c.beginPath();c.arc(X(x),Y(z),.8*r,0,7);c.fillStyle=col;c.fill();c.stroke()}
+for(let j=0;j<150;j++)for(let i=0;i<200;i++){
+ const d=data.depth10m[j][i];c.fillStyle=d<9?'#356771':d<18?'#285765':d<28?'#204757':d<36?'#173b4b':'#103041';c.fillRect(X(i*10),Y(j*10)-8,8,8)}
+c.strokeStyle='#a9ddda33';c.lineWidth=2;
+for(let i=0;i<=2000;i+=250){path(c,[[i,0],[i,1500]]);c.stroke();path(c,[[0,i],[2000,i]]);c.stroke()}
+for(const poly of data.land){path(c,poly);c.closePath();c.fillStyle='#63735f';c.fill();c.strokeStyle='#b1b89b';c.stroke()}
+path(c,data.habitat[1]);c.closePath();c.fillStyle='#83d5aa29';c.fill();c.strokeStyle='#87d3b6';c.setLineDash([6,8]);c.stroke();c.setLineDash([]);
+c.strokeStyle='#ee927d';c.lineWidth=4;ring(...data.reef,data.ReefRadius,'#8a443b90');
+for(const [x,z] of [[850,865],[890,800]])ring(x,z,21,'#341e20');
+for(const m of [data.low,data.pair]){c.strokeStyle='#ffce75';ring(...m,11,'#ffd384')}
+path(c,data.route);c.strokeStyle='#c4d9dd';c.setLineDash([15,11]);c.stroke();c.setLineDash([]);
+txt('BELL QUAY',62,211);txt('01   LOW',458,412);txt('SPLIT TEETH',715,992);txt('02   PAIR',1037,615);txt('HERRING GROUNDS',1446,1150,'#a4dfca');txt('OUTER RIB',1440,795);txt('048°',210,501);txt('075°',670,666);txt('065°',1200,850);
+txt('↑ N',58,1150);txt('250 m',1545,255);path(c,[[1545,220],[1795,220]]);c.strokeStyle='#ddede7';c.lineWidth=7;c.stroke();
+let current=-1,playing=false,start=0;
+function time(s){return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')}
+function stop(){playing=false;play.textContent='Play 8×'}
+const marks=legs.map(([tag],i)=>{const b=document.createElement('button');b.textContent=tag;b.onclick=()=>{stop();bar.value=data.shots[i][0]*5;update()};$('nav').append(b);return b});
+bar.max=data.track.length-1;
+function update(){
+ const n=+bar.value,t=n/5,[x,z,h,k,d]=data.track[n],idx=[0,37,78,112,159,190,225,350].filter(v=>t>=v).length-1;
+ if(idx!==current){
+ current=idx;const [s,m,url]=data.shots[idx];$('#photo').src='data:image/jpeg;base64,'+url;
+ $('#shot').textContent='HELM STILL  '+time(s);$('#film').textContent='FILM  '+time(m);$('#title').textContent=legs[idx][1];$('#call').textContent=legs[idx][2];marks.forEach((b,i)=>b.setAttribute('aria-current',i===idx))}
+ g.drawImage(buffer,0,0);path(g,data.track.slice(0,n+1));g.strokeStyle='#ffd084';g.lineWidth=7;g.stroke();
+ g.save();g.translate(X(x),Y(z));g.rotate(h*Math.PI/180);g.beginPath();g.moveTo(0,-28);g.lineTo(16,18);g.lineTo(0,10);g.lineTo(-16,18);g.closePath();g.strokeStyle='#041e24';g.stroke();g.fillStyle='#fff';g.fill();g.restore();
+ $('#clock').textContent=time(t)+' / '+time(bar.max/5);$('#hd').textContent=String(Math.round(h)).padStart(3,'0')+'°';$('#kn').textContent=k.toFixed(1)+' kn';$('#dep').textContent=d.toFixed(1)+' m';$('#gap').textContent=(Math.hypot(x-data.reef[0],z-data.reef[1])-data.ReefRadius).toFixed(1)+' m'}
+function loop(now){if(!playing)return;bar.value=Math.max(0,Math.floor((now-start)*.04));update();if(+bar.value>=+bar.max)stop();else requestAnimationFrame(loop)}
+play.onclick=()=>{if(playing)return stop();if(+bar.value===+bar.max)bar.value=0;start=performance.now()-bar.value*25;playing=true;play.textContent='Pause';requestAnimationFrame(loop)};
+bar.oninput=()=>{stop();update()};update()
+</script></html>

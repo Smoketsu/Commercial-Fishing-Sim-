@@ -3,6 +3,18 @@ namespace Minnow
 {
     public sealed class BellTests
     {
+        [Test] public void OuterRibPassageStaysInsideChartedReef()
+        {
+            var vertices=BellPassage.Columns();
+            Assert.Greater(vertices.Length,0);
+            Assert.Less(vertices.Length,65536);
+            Assert.AreEqual(0,vertices.Length%3);
+            float radius=0;
+            foreach(var p in vertices)radius=System.Math.Max(radius,Fishery.Flat(p).Length());
+            Assert.Less(radius,BellWater.ReefRadius);
+            Assert.AreEqual(0f,BellPassage.Exposure(Harbor.Berth));
+            Assert.AreEqual(1f,BellPassage.Exposure(BellWater.Pair));
+        }
         [Test] public void OriginalInletAndPracticeCanCoexist()
         {
             var watch=new Watch();watch.EnableGrounds(83);

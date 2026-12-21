@@ -17,7 +17,7 @@ namespace Minnow
         BellTrip trip;
         bool sailing,fog,external,scan,mute,waitRelease;
         int route=1,drag=-1,pierView;
-        float lastChart,lastDash,oldStep,glance;
+        float lastChart,lastDash,oldStep,glance,lean;
         V safe;
         ulong seat=2;
         string notice="";
@@ -40,7 +40,7 @@ namespace Minnow
         }
         void ResetPier()
         {
-            sailing=scan=external=waitRelease=false;seat=2;glance=0;pierView=0;drag=-1;lastBell=-1;noticeTo=0;
+            sailing=scan=external=waitRelease=false;seat=2;glance=lean=0;ocean.LocalSea(0);pierView=0;drag=-1;lastBell=-1;noticeTo=0;
             foreach(var a in bells)a.Stop();
             ship.ResetAtSea(false);safe=Harbor.Berth;
             ship.body.position=safe.U()+Vector3.up*.8f;
@@ -87,7 +87,9 @@ namespace Minnow
             var f=ship.Pose;
             scan=k.nKey.isPressed;
             float look=(k.rightArrowKey.isPressed?1:0)-(k.leftArrowKey.isPressed?1:0);
-            glance=Mathf.MoveTowards(glance,look*70,Time.deltaTime*95);
+            float angle=scan?0:k.leftShiftKey.isPressed?115:k.leftCtrlKey.isPressed?36:70;
+            glance=Mathf.MoveTowards(glance,look*angle,Time.deltaTime*95);
+            lean=Mathf.MoveTowards(lean,angle==36?.36f*look:0,Time.deltaTime*.82f);
             if(scan&&k.hKey.isPressed)waitRelease=true;
             if(!k.hKey.isPressed)waitRelease=false;
             if(k.vKey.wasPressedThisFrame){seat=seat==1?2UL:1UL;Announce("Chart handoff / resolve again");}
@@ -173,6 +175,7 @@ namespace Minnow
             else w.Throttle=w.Rudder=0;
             trip.Step(f,scan?seat:0,k!=null&&!waitRelease&&k.hKey.isPressed,k!=null&&!scan&&k.jKey.isPressed);
             if(trip.Done){ship.body.isKinematic=true;return;}
+            ocean.LocalSea(.34f*BellPassage.Exposure(f.Origin));
             ship.Drive(w,ocean);
             int extra=trip.Loose-w.Fishing.Hold.Count;
             if(extra>0)ship.body.AddForceAtPosition(Physics.gravity*(.6f*extra),f.World(new V(-1.64f,.642f,-.35f)).U());
@@ -217,8 +220,9 @@ namespace Minnow
             }
             else
             {
-                cam.position=f.World(Deck.Pilot+V.UnitY*Deck.Eye(1)).U();
-                cam.rotation=Quaternion.Euler(10,f.Heading+glance,0);
+                cam.position=f.World(Deck.Pilot+V.UnitY*Deck.Eye(1)+V.UnitX*lean).U();
+                var attitude=Quaternion.LookRotation(f.Direction(V.UnitZ).U(),f.Direction(V.UnitY).U());
+                cam.rotation=attitude*Quaternion.Euler(Mathf.Lerp(7,-1,Mathf.Abs(glance)/65),glance,0);
             }
             if(sailing&&!trip.Done)ocean.contact.Show(f,1,trip.Sea.Tick*.02f,w.Throttle,eyes,false);
             Weather();AnimatePort(f);
@@ -272,7 +276,7 @@ namespace Minnow
                 Bar(15,$"BELL QUAY     /     LOCAL PRACTICE    •    Seed {seed}    /    Page Up  Next day    /    F  {(fog?"Fog":"Overcast")}    /    G  Compare",20);
                 Bar(h-128,"1  Inside Bells   •   2  Outer Rib   •   3  North Run   •   4  West lip");
                 Bar(h-96,$"{Names[route]}   /   {Distance(Routes[route]):0} m   /   "+(route==0?"Lee mackerel • rods":route==1?"Herring • teeth to port":"Herring • wide and exposed"));
-                Bar(h-64,"Enter  Depart  /  WASD  Helm  /  Arrows  Look  /  Space  Neutral  /  Hold N  Chart  /  C  Pier views  /  F8  Reset");
+                Bar(h-64,"Enter  Depart  /  WASD  Helm  /  Arrows  Look (Ctrl lean, Shift aft)  /  Space  Neutral  /  Hold N  Chart  /  C  Pier views  /  F8  Reset");
                 return;
             }
             if(external)GUI.DrawTexture(new Rect(12,h-255,300,129),dash);
@@ -295,6 +299,8 @@ namespace Minnow
             if(oldStep>0)Time.fixedDeltaTime=oldStep;
             if(dash)Destroy(dash);if(mapTexture)Destroy(mapTexture);
             if(shiftMesh)Destroy(shiftMesh);
+            if(breakMesh)Destroy(breakMesh);
+            if(feedMesh)Destroy(feedMesh);
             EndWeather();
             if(coastSkin)Destroy(coastSkin);
             if(coastCollision)Destroy(coastCollision);

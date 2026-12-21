@@ -195,6 +195,7 @@ partial class Bench
     {
         if(args.Length==2)
         {
+            if(args[0]=="--outbound"){OceanBench.Outbound(args[1]);return;}
             if(args[0]=="--air"){Air(args[1]);return;}
             if(args[0]=="--shift"){Shift(args[1]);return;}
             if(args[0]=="--surfaces"){Surfaces(args[1]);return;}
@@ -203,6 +204,6 @@ partial class Bench
         }
         if(args.Length==1){Film(args[0]);return;}
         Air();Shift();Surfaces(null);Port();Export();Survey();Replay();
-        OceanBench.BankTrials();Interactions();Trip(false);Trip(true);Search();Seeds();
+        OceanBench.BankTrials();OceanBench.Outbound();Interactions();Trip(false);Trip(true);Search();Seeds();
     }
 }
