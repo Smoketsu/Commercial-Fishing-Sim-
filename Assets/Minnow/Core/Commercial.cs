@@ -99,6 +99,32 @@ namespace Minnow
             next.Trade.purchases.Add(new Purchase(t.history.Count+b.Days.Count,b.Captain,generation+1,item,quoted));
             return Commit(next);
         }
+        // For test builds: writes a new save that has just cleared its first contract, so the shop is open.
+        // Every step goes through the normal ledger, so the save passes the same checks as a played one.
+        // path: save file, which must not exist yet. host, name: the player who will host it.
+        // A second, absent member signs on as the other crew.
+        public static void CreateTestCompany(string path,Guid host,string name)
+        {
+            if(File.Exists(path))throw new IOException("That save slot is already in use.");
+            var p=new Payday(Company.Trial(),b=>PortCodec.Save(path,b),1);
+            p.Join(host,name,1);p.Join(Guid.NewGuid(),"Dockhand",2);
+            var berth=new Frame(Harbor.Berth+System.Numerics.Vector3.UnitY,System.Numerics.Quaternion.Identity,default,default,default);
+            var catches=default(Fishery); // Six full boxes of fresh mackerel, sold on each of the three days.
+            for(int box=0;box<6;box++)
+            {
+                for(int i=0;i<4;i++)catches.Hold.Land();
+                catches.Hold.FrozenCents=catches.Hold.CurrentCents;catches.Hold.Latch();
+            }
+            for(int day=0;day<3;day++)
+            {
+                p.Depart(1,p.Book.Revision);p.Observe(berth);
+                p.Observe(new Frame(berth.Origin+System.Numerics.Vector3.UnitX*99,berth.Rotation,default,default,default));
+                p.SetLines(1,p.Book.Generation,p.Book.Lines,berth,true);
+                p.Bell(1,p.Book.Generation,p.Book.Lines,berth,catches);
+                p.Pay(1,p.Book.Revision,new[]{0,0});
+            }
+            if(!p.Book.Continue)throw new InvalidDataException("Test company did not clear its contract. "+p.Error);
+        }
         void RecordCargo(Receipt d)
         {
             if(hold==null)return;

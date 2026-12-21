@@ -112,6 +112,8 @@ namespace Minnow.Longline
             }
             // The brake always works. Moving the line needs power and nobody in the water.
             if((Overboard || !Powered) && (act==Act.Slow || act==Act.Run || act==Act.Ease || act==Act.Neutral))return false;
+            // Giving up a line closes the set, so landed fish must be iced first or they would be stranded.
+            if(act==Act.Abandon && KitGuide.OnDeck(Gear))return false;
             bool atChest=act==Act.Lay || act==Act.Ice || act==Act.Portion;
             if(atChest && (!watch.IceOpen || !Fishery.AtIce(hand.Pos,watch.Cargo)))return false;
             var fish=act==Act.Ice?Gear.At(Cargo.Table):null; // The fish about to be iced.
@@ -123,16 +125,7 @@ namespace Minnow.Longline
         }
         // A finished or abandoned line can be racked again once every fish is off the deck.
         // shortcut: fresh bait and lost hooks are replaced free of charge, until gear upkeep has a price.
-        public bool CanRestow
-        {
-            get
-            {
-                if(Gear.Stage!=Stage.Done && Gear.Stage!=Stage.Closed)return false;
-                foreach(var h in Gear.Hooks)
-                    if(h.Cargo!=Cargo.None && h.Cargo!=Cargo.Iced && h.Cargo!=Cargo.Bait && h.Cargo!=Cargo.Lost)return false;
-                return true;
-            }
-        }
+        public bool CanRestow=>(Gear.Stage==Stage.Done || Gear.Stage==Stage.Closed) && !KitGuide.OnDeck(Gear);
         int Open(MarketFish kind){int n=0;foreach(var f in iced)if(f.Kind==kind)n++;return n;}
         // Pads promised to longline boxes: closed ones plus one for each species with loose iced fish.
         int Reserved=>Boxes+(Open(MarketFish.Cod)>0?1:0)+(Open(MarketFish.Halibut)>0?1:0);

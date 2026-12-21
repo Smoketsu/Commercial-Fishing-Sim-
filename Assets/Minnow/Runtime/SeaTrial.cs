@@ -36,11 +36,12 @@ namespace Minnow
         // Raise the matching number whenever a struct sent over the network changes layout.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=19;
+        public const ushort Protocol=20;
 #else
         public const ushort Protocol=17;
 #endif
         public const ushort NetPracticeProtocol=21;
+        public const ushort LinePracticeProtocol=22;
 
         void Awake()
         {
@@ -61,7 +62,7 @@ namespace Minnow
         void OnDestroy()
         {
             evidence?.Dispose();
-            RemoveNet();
+            RemoveNet();RemoveLine();
             DisposeEngineering();ClearChart();if(marine) Destroy(marine);
             if (Active==this) Active=null;
 
@@ -93,7 +94,7 @@ namespace Minnow
             slotName=slot;
             Connect(true,true);
         }
-        void Connect(bool host,bool payday=false,bool fitNet=false)
+        void Connect(bool host,bool payday=false,RailKit rig=RailKit.None)
         {
             if (net.IsListening || net.ShutdownInProgress || running) return;
             if (!ushort.TryParse(port,out var udp) || udp==0) {status="Invalid port";return;}
@@ -103,7 +104,7 @@ namespace Minnow
             // Standalone profiling uses only practice. Do not rewrite player identity or saves.
             if(evidence==null){if(!PreparePort(host,payday))return;}
             else if(payday)return;
-            ConfigureNet(fitNet && !payday);
+            ConfigureRig(payday?RailKit.None:rig);
             ClearPresence();
             if(oceanMode!=0)SetOceanMode(0);
             ocean.ReleaseClock();
@@ -216,7 +217,9 @@ namespace Minnow
                 }
                 sim.BuyerQuay=company!=null;
                 RunBoard();
+                StowLine(company!=null && (company.Book.Tied || company.Left<=1));
                 sim.Tick(commands,previous,pose,ocean);
+                StepLine(pose);
                 previous=pose;
                 SetFront();
                 if(company==null && sim.Risk.End!=Loss.None)
@@ -239,6 +242,7 @@ namespace Minnow
                     vessel.Drive(sim,ocean);
                     if(sim.NetRig!=null && sim.NetRig.Count>0)
                         vessel.body.AddForceAtPosition(sim.NetRig.Reaction.U(),pose.World(NetGear.Roller).U());
+                    LoadLine(pose);
                 }
                 else if(company.Frozen) vessel.body.isKinematic=true;
             }
@@ -257,12 +261,13 @@ namespace Minnow
             if (tick%2==0) local.WorldRpc(snap);
             SharePlot();
             ShareNet();
+            ShareLine();
         }
 
         void Predict(Command cmd)
         {
             Frame next=predictionHull.Advance(Motor.Dt);
-            Motor.Step(ref predicted,cmd,predictionHull,next,ocean,latest.Cargo,latest.Box.Owner==predicted.Id || latest.Fishing.Hold.Carrier==predicted.Id,netPractice);
+            Motor.Step(ref predicted,cmd,predictionHull,next,ocean,latest.Cargo,latest.Box.Owner==predicted.Id || latest.Fishing.Hold.Carrier==predicted.Id,Rigged);
             if(predicted.Mode==Mode.Swim) predicted.Pos=InletShore.Swimmer(predicted.Pos,next,latest.DayClock>0);
             predictionHull=next;
         }
@@ -329,7 +334,7 @@ namespace Minnow
             }
             if (running && !net.IsListening && !net.ShutdownInProgress)
             {
-                RemoveNet();
+                RemoveNet();RemoveLine();
                 harbor.gameObject.SetActive(false);
                 ClearPower();ClearChart();ResetComms();local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);
                 if (status=="Connected" || status=="Connecting...") status="Disconnected";
@@ -347,6 +352,7 @@ namespace Minnow
             view.LightHelm(local!=null && ScreenState==PortView.Sailing ? ocean : null);
             BuoyView();
             if(netRigView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))netRigView.Hide();
+            if(lineKitView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))lineKitView.Hide();
             if(inlet)
             {
                 int held=latest.Fishing.Owned(Me);
@@ -423,6 +429,7 @@ namespace Minnow
             if(self.Mode==Mode.Ghost) view.fish.Hide();
             else view.fish.Draw(display,self,view,ocean,eyes,winding);
             if(netPractice)ShowNet();
+            ShowLine();
             EngineeringView(stalled);
             if(!WorkHands(self))EmptyHands(self);
         }

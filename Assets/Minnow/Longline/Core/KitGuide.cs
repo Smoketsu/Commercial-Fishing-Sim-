@@ -78,8 +78,15 @@ namespace Minnow.Longline
                 case Stage.Rail:return s.Current!=null && s.Current.Reserved?Act.Support:Act.Unhook;
                 case Stage.Supported:return Act.Unhook;
                 case Stage.Tail:return Act.Stow;
-                default:return Act.Restow;
+                default:return OnDeck(s)?Act.None:Act.Restow;
             }
+        }
+        // A landed fish is still in the cradle, tray, hands or chest opening, or lies on deck.
+        public static bool OnDeck(Set s)
+        {
+            foreach(var h in s.Hooks)
+                if(h.Cargo!=Cargo.None && h.Cargo!=Cargo.Iced && h.Cargo!=Cargo.Bait && h.Cargo!=Cargo.Lost)return true;
+            return false;
         }
         public static float Gap(Set s,V point)=>V.Distance(s.Hull.World(LineRig.Guide),point);
 
@@ -137,6 +144,7 @@ namespace Minnow.Longline
                 case Act.Stow:return "E  Coil and finish the set";
                 case Act.Restow:return "E  Rack a fresh line";
             }
+            if(s.Stage>=Stage.Done)return "Ice the last fish, then rack a fresh line";
             if(s.Stage==Stage.Soak)return s.Settled?"Line soaking     Bring a marker to the port rail":"Line sinking";
             return s.Phase==EndPhase.LeadDown?"Weight sinking":"";
         }

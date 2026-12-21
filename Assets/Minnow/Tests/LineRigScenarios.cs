@@ -76,6 +76,26 @@ namespace Minnow
             Check(fitted.Groups.Any(g=>g.Species==StockKind.Cod) && fitted.Groups.Any(g=>g.Species==StockKind.Halibut),"cod and halibut placed");
         }
 
+        // The shortcut that test builds offer must pass the same load checks as a played company.
+        static void LineKitTestCompany()
+        {
+            string file=Path.Combine(Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N"));
+            try
+            {
+                var host=Guid.NewGuid();
+                Payday.CreateTestCompany(file,host,"Skipper");
+                bool refused=false;
+                try{Payday.CreateTestCompany(file,host,"Skipper");}catch(IOException){refused=true;}
+                Check(refused,"an existing company is never overwritten");
+                var p=new Payday(PortCodec.Load(file),b=>PortCodec.Save(file,b),1);
+                Check(p.Join(host,"Skipper",1)==0 && p.Join(Guid.NewGuid(),"Guest",2)==2,"host and a new guest join");
+                Check(p.Choose(1,p.Book.Revision,true,0) || p.Book.Captain==0,"host is captain");
+                Check(p.Book.Cash>=300 && p.PurchaseFit(1,p.Book.Revision,p.Book.Generation,Installation.LineKit,300,x=>true) &&
+                    p.Depart(1,p.Book.Revision),"kit bought, second contract starts");
+            }
+            finally {File.Delete(file);File.Delete(file+".lock");}
+        }
+
         // Buying the small kit, landing cod with it, and reloading the save.
         static void LineKitPurchase()
         {

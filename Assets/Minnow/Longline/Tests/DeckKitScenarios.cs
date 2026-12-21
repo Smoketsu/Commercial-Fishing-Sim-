@@ -9,7 +9,7 @@ namespace Minnow.Longline
     // They use the real crew, stock and line rules. Only the hull is a stand-in for the Unity Rigidbody.
     public static class DeckKitScenarios
     {
-        public static readonly Action[] All={ItemNumbers,WholeTrip,LeavingAndPower,Overboard,IceNeedsRoom,PartBoxes,GuestByPackets};
+        public static readonly Action[] All={ItemNumbers,WholeTrip,LeavingAndPower,GiveUpLine,Overboard,IceNeedsRoom,PartBoxes,GuestByPackets};
         public static Action<string> Log=_=>{}; // Optional sink for measured numbers.
         static void Check(bool ok,string what){if(!ok)throw new Exception("Deck kit: "+what);}
 
@@ -323,9 +323,20 @@ namespace Minnow.Longline
             Check(hook.Cargo==Cargo.Dropped && Deck.Supported(hook.Drop),"carried fish stays on deck");
             b.W.Join(12);b.Stand(12,hook.Drop);b.Step();b.Do(12,Act.LiftTray);
             Check(hook.HeldBy==2 && b.W.Grounds.Captured==1,"picked up again, still one fish");
+            b.Do(12,Act.Drop);b.Stand(12,Boat.Rail);b.Step();b.Do(12,Act.Inspect);
+            Check(!b.Try(12,Act.Abandon),"a landed fish blocks abandoning the line");
+            b.Stand(12,hook.Drop);b.Step();b.Do(12,Act.LiftTray);
             // Taking the helm puts the fish down instead of losing it.
             b.Helm(12);b.Step();
             Check(hook.Cargo==Cargo.Dropped,"helm frees the hands");
+        }
+        static void GiveUpLine()
+        {
+            var b=Hauling(out var hook);var s=b.Kit.Gear;
+            b.Do(2,Act.Inspect);b.Do(2,Act.Abandon);
+            Check(s.Stage==Stage.Closed && Claimed(b.W)==0 && b.W.Grounds.Captured==0,"wet fish go free, none landed");
+            b.Do(2,Act.Restow);b.Step();
+            Check(b.Kit.Gear.Stage==Stage.Rack && b.Kit.Gear.Epoch==2,"a fresh line can be racked");
         }
         static void Overboard()
         {
@@ -382,12 +393,13 @@ namespace Minnow.Longline
         sealed class Guest
         {
             readonly Boat b;
-            Packet.View view=new Packet.View{Fit=Fitting.TinMinnow}; // Everything this guest has been told.
+            KitPacket view=new KitPacket(); // Everything this guest has been told.
             public ulong Id;           // Network id. Changes when the guest rejoins.
             public int Seat,Orders;    // Seat 1-6, and orders the host accepted.
+            public static int Largest; // Biggest packet seen, in bytes.
             int wait;                  // Ticks before the next key press.
             public Guest(Boat boat,ulong id){b=boat;Rejoin(id);}
-            public void Rejoin(ulong id){Id=id;Seat=b.W.Find(id)+1;view=new Packet.View{Fit=Fitting.TinMinnow};wait=0;}
+            public void Rejoin(ulong id){Id=id;Seat=b.W.Find(id)+1;view=new KitPacket();wait=0;}
             void Look(V feet,V target)
             {
                 V d=target-feet-V.UnitY*(1.78f-.15f);
@@ -397,8 +409,14 @@ namespace Minnow.Longline
             }
             public void Step()
             {
-                if(b.Kit.Gear.Tick%4==0)view.Read(Packet.Write(b.Kit.Gear,Seat,Drill.OpenWater,0,0));
-                var s=view.State;
+                if(b.Kit.Gear.Tick%5==0) // Ten times a second, as SeaTrial sends it.
+                {
+                    var data=KitPacket.Write(b.Kit,1);
+                    Largest=Math.Max(Largest,data.Length);Check(data.Length<=1100,"packet of "+data.Length+" bytes must fit one unreliable message");
+                    Check(view.Read(data) && !view.Read(data),"each packet read once");
+                    foreach(var h in view.Line.Hooks)Check(h.Place!=Place.Sea || h.P.Y>-1.2f || h.Kind==Species.None,"a fish below the surface was sent");
+                }
+                var s=view.Line;
                 if(s==null || --wait>0)return;
                 if(s.Carry(Seat)!=null || s.At(Cargo.Table)!=null)Look(Boat.Chest,IceStation.Opening);
                 else
@@ -448,6 +466,7 @@ namespace Minnow.Longline
             Until(()=>b.Kit.Gear.Epoch==2,null,"racking again");
             Check(left && b.Kit.Cod+b.Kit.Halibut==b.W.Grounds.Captured,"every fish counted once after the rejoin");
             Check(b.Kit.Cod>0,"guest iced a fish");
+            Log($"Guest trip: {guest.Orders} accepted orders, one rejoin, {b.Kit.Cod} cod, largest packet {Guest.Largest} bytes");
         }
     }
 }

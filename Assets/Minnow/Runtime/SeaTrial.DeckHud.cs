@@ -85,6 +85,7 @@ namespace Minnow
                         Solid(w/2-2,h/2-2,4,4,paper);
                     }
                     if(netPractice && !rescue)hint=NetHint(self,hint);
+                    if(dock==null && !rescue)hint=LineHint(self,hint);
                     bool drawn=ActionHint(hint,progress);
 #if DEVELOPMENT_BUILD
                     if(groundsCrew!=null && drawn && hint==Plotter.OpenTable)
@@ -94,6 +95,7 @@ namespace Minnow
                     {if(Powered && nearStation>=0)BoardHud(w,h);else WorkHud(self,w,h);}
                 }
                 if(netPractice && !summary)NetHud(self,w,rescue);
+                if(!summary)LineHud(w,h);
                 if(showGauges)DrawGauges(w,h);
                 if(!focus && !wheel && !chartOpen)Guidance(self,w,h);
                 // Fixed readouts and the live action claim their space before projected labels.

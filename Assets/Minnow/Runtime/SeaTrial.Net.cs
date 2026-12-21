@@ -73,22 +73,13 @@ namespace Minnow
         public void HostNetTrial()
         {
             dynamicPractice=false;
-            Connect(true,false,true);
+            Connect(true,false,RailKit.Net);
         }
         void RemoveNet()
         {
             netRigView?.Dispose();netRigView=null;
             netLast=netNow=default;netPractice=false;
             sim.FitNet(false);
-        }
-        void ConfigureNet(bool enabledRig)
-        {
-            RemoveNet();
-            net.NetworkConfig.ProtocolVersion=Protocol;
-            if(!enabledRig)return;
-            net.NetworkConfig.ProtocolVersion=NetPracticeProtocol;
-            netPractice=true;
-            sim.FitNet(true);
         }
         public void HandleNet(ulong id,NetOrder order,int revision,int seenEpoch)
         {
