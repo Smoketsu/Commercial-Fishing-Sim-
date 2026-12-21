@@ -134,6 +134,7 @@ namespace Minnow.Longline
             Material+=Feed*Dt;WheelTravel-=Feed*Dt;
             if(Material+.0001f<(Released+1)*Spacing)return;
             var h=Hooks[Released++];h.Place=Place.Sea;h.P=Surface(guide);h.Velocity=Flow;
+            if(h.Step==Shallow){Strip(h);h.Step=Free;}
             if(Released==Hooks.Length||BusyBank(Released))Brake(Call.Secure);
         }
         void Haul(V guide)

@@ -121,6 +121,31 @@ namespace Minnow.Longline.Tests
             var s=new Set(1,1607);s.Join(1);Assert.IsTrue(Send(s,Act.Take));
             Assert.IsTrue(Send(s,Act.Lift));s.Leave(1);s.Leave(1);Assert.AreEqual(12,s.Loose);
         }
+        [Test] public void TwoDeckhandsShareOneRack()
+        {
+            var trial=new Trial(101,Drill.Baiting);
+            trial.JoinDeck(1);trial.JoinDeck(2);
+            var gear=trial.Gear;
+            var views=new[]{new Packet.View(),new Packet.View()};
+            var drills=new[]{new BaitDrill(),new BaitDrill()};
+            for(int t=0;t<1300&&!System.Array.TrueForAll(drills,d=>d.Complete);t++)
+            {
+                trial.Step();
+                for(int n=0;n<2;n++)
+                {
+                    if(t%4!=n)continue;
+                    int seat=n+1;
+                    Assert.IsTrue(views[n].Read(Packet.Write(trial,seat)));
+                    var snapshot=views[n].State;
+                    var hand=snapshot.Crew[seat];
+                    var act=drills[n].Read(snapshot,seat);
+                    if(act!=Act.None)Assert.IsTrue(trial.Command(seat,snapshot.Epoch,snapshot.Revision,
+                        hand.Lease,hand.Seq+1,act,drills[n].Slot));
+                    Assert.AreEqual(12,gear.Baited+gear.Loose+gear.HeldBait);
+                }
+            }
+            foreach(var drill in drills)Assert.IsTrue(drill.Complete&&drill.Passed(gear));
+        }
         [Test] public void StarboardWalkAndAccessStayOpen()
         {
             for(float z=.4f;z<12;z+=.1f)Assert.IsTrue(Trial.Clear(new V(2.58f,0,z)));

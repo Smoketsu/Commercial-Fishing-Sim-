@@ -13,12 +13,12 @@ namespace Minnow.Longline
         None, Take, Lift, Seat, Park, Cancel, ArmA, ReleaseA, ReleaseB, PickA, PickB, Thread,
         Slow, Run, Ease, Neutral, Brake, Emergency, Reset, Clear, Test, Support, Unhook, LiftTray,
         Lay, Ice, Portion, Stow, CutLeader, CutMain, Abandon, Ping, Helm, ThrowRing, Pull, Gloves,
-        Pass, Inspect, Drop, Mark, Steady, SelectPump
+        Pass, Inspect, Drop, Mark, Steady, SelectPump, Pierce, Reseat, CrossLead, Untwist
     }
     public enum Call:byte { Ready, Brake, Slack, Cross, Fish, TableFull, Clear, Power, Rescue, Snag, Miss, Stop, Lost, Slow, Turn, Seat, Ping, Secure }
     public sealed class Hook
     {
-        public int Id, Claim, Step, Air=-1, Soak, HeldBy, Grip, Frozen, WetTick=-1;
+        public int Id, Claim, Step, RackTick, Air=-1, Soak, HeldBy, Grip, Frozen, WetTick=-1;
         public Place Place;
         public bool Bait, Stripped, Snag, Eligible, Damaged, Reserved;
         public Sample Sample;
@@ -83,7 +83,7 @@ namespace Minnow.Longline
         void Cancel(int id)
         {
             var c=Crew[id];if(c.Portion){Loose++;c.Portion=false;}
-            foreach(var h in Hooks)if(h.Claim==id){h.Claim=h.Step=0;}
+            foreach(var h in Hooks)if(h.Claim==id){h.Claim=0;if(h.Step!=Wrapped)h.Step=Free;}
             c.Target=0;
         }
         void Drop(int id)
@@ -160,7 +160,14 @@ namespace Minnow.Longline
             {
                 var load=Carry(id);
                 if(load!=null){load.HeldBy=i;load.Grip=0;return true;}
-                if(!c.Portion||c.Target!=0)return false;
+                if(!c.Portion)return false;
+                if(c.Target!=0)
+                {
+                    var hook=Hooks[c.Target-1];
+                    if(!PhysicalRack||hook.Step!=PickedBait||hook.Claim!=id||
+                        !InReach(Crew[i].Pos,Slot(c.Target-1))||Driver==i||Pilot==i)return false;
+                    hook.Claim=i;Crew[i].Target=c.Target;c.Target=0;
+                }
                 c.Portion=false;Crew[i].Portion=true;return true;
             }
             if(act==Act.Lay&&InReach(c.Pos,Table)&&At(Cargo.Table)==null&&Carry(id)!=null)
@@ -189,6 +196,7 @@ namespace Minnow.Longline
                 if(i!=0&&i!=1)return false;
                 Priority=i==1;return true;
             }
+            if(PhysicalRack&&RackAction(act))return RackWork(id,act,i);
             if(act>=Act.Take&&act<=Act.Park)
             {
                 if(!CanWork(i)||!InReach(c.Pos,Slot(i)))return false;
@@ -259,7 +267,7 @@ namespace Minnow.Longline
         }
         int guard,expires,guardRev;
         public bool Guarded(int id)=>guard==id&&Tick<expires&&guardRev==Revision;
-        bool BusyBank(int i){for(int k=i;k<Hooks.Length&&k/4==i/4;k++)if(Hooks[k].Claim!=0)return true;return false;}
+        bool BusyBank(int i){for(int k=i;k<Hooks.Length&&k/4==i/4;k++)if(Hooks[k].Claim!=0||Hooks[k].Step==Wrapped)return true;return false;}
         void Lose(Hook h)
         {
             if(h.Reserved){Stock.Close(h.Sample,false);h.Reserved=false;}

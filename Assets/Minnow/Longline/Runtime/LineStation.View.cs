@@ -91,14 +91,15 @@ namespace Minnow.Longline
             for(int i=1;i<=6;i++)
             {
                 var b=bodies[i]=Group(DeckRoot,"Crew "+i);
+                restingArms[i]=Group(b,"Resting arms");
                 Ball(b,U.up*1.07f,new U(.51f,.84f,.38f),Orange);
                 Ball(b,U.up*1.56f,new U(.32f,.38f,.32f),Yellow);
                 Ball(b,U.up*1.69f,new U(.35f,.24f,.35f),Ink);
                 for(int j=-1;j<=1;j+=2)
                 {
                     Ball(b,new U(.11f*j,.45f,0),new U(.19f,.99f,.24f),Ink);
-                    Ball(b,new U(.25f*j,1.14f,.16f),new U(.15f,.52f,.18f),Orange).localRotation=Q.Euler(-46,0,0);
-                    Ball(b,new U(.24f*j,1,.36f),U.one*.14f,Yellow);
+                    Ball(restingArms[i],new U(.25f*j,1.14f,.16f),new U(.15f,.52f,.18f),Orange).localRotation=Q.Euler(-46,0,0);
+                    Ball(restingArms[i],new U(.24f*j,1,.36f),U.one*.14f,Yellow);
                 }
             }
             for(int i=0;i<cables.Length;i++)
@@ -109,6 +110,7 @@ namespace Minnow.Longline
             motor=Audio("Winch",true,0,wheel);water=Audio("Water",true,.21f,DeckRoot);
             engine=Audio("Exhaust",true,.18f,DeckRoot);click=Audio("Latch",false,.9f,wheel);
             MountHauler();
+            BuildRackHands();
         }
         void Span(U a,U b,float sag,float width=.018f)
         {
@@ -351,7 +353,8 @@ namespace Minnow.Longline
                 }
                 hooks[i].position=p;hooks[i].rotation=DeckRoot.rotation;
                 pieces[i].gameObject.SetActive(h.Bait||Self.Portion&&i==slot);
-                pieces[i].position=h.Bait?p+DeckRoot.TransformVector(new U(0,.034f,.045f)):hands[0].position+hands[0].forward*.08f;
+                pieces[i].rotation=DeckRoot.rotation;
+                pieces[i].position=h.Bait?p+DeckRoot.TransformVector(h.Step==Set.Shallow?new U(0,.052f,.044f):new U(0,.023f,.031f)):hands[0].position+hands[0].forward*.08f;
                 if(rig&&h.Place==Place.Sea)pieces[i].gameObject.SetActive(false);
                 if(rig&&(i==1||i==2||i==5)&&(h.Place==Place.Sea||h.Cargo==Cargo.Tray))
                     HideFish(i);
@@ -362,6 +365,7 @@ namespace Minnow.Longline
             if(attached&&s.Current!=null)Span(guide,U3(rig&&Host.Gear.Current!=null?Host.Gear.Current.P:s.Current.P),Mathf.Min(2,s.Slack*.58f));
             if(s.Overboard>0&&s.Crew[s.Overboard].Ring){ring.localPosition=new U(2.6f,-1,-1.35f);Span(D(U3(Set.Ring)),ring.position,.15f);}
             else ring.localPosition=U3(Set.Ring);
+            RackView();
             for(int i=lines;i<cables.Length;i++)cables[i].enabled=false;
         }
     }

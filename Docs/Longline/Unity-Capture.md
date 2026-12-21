@@ -2,6 +2,25 @@
 
 Use the tip of `feature/1.6-longline` in an isolated copy of FishingTrial (Unity 6000.0.58f1, HDRP 17.0.4). Leave main, project defaults and shared build settings alone. Record the Git SHA. The earlier white frames and solo results are in [the integration reply](../Integration-Reply-1.6-longline.md). The new capture still needs a human visual check.
 
+## First priority • both deckhands baiting in first person
+
+Use the isolated branch tip in the full Unity project. Regenerate **Needle Sound practice** twice and reopen the saved scene. Both players need protocol **1609**. Run the Edit Mode tests including TwoDeckhandsShareOneRack, then **Minnow → Longline → Build crew test (Windows)**. Keep both windows visible, with rendering and stereo audio enabled. Install FFmpeg on PATH or use the Python imageio-ffmpeg package. From the checkout run
+
+```sh
+python Tools/Longline/pair.py --bait --capture
+```
+
+This uses two actual standalone Unity players over loopback with scripted commands. Each player records its own first-person Game view. No input injection, camera replacement or pre-rendered animation. The host prepares 01–06 and the guest 07–12. Look for a shallow cut on 03 and a crossed leader on 10. Each needs to be fixed. The run ends after both clients see the repairs, concurrent work, twelve parked hooks and no loose or held portions. Logs should each contain PASS and zero exit status. Use the same command without --capture for the timing comparison.
+
+Return **both original GameView.mp4 files** under separate seat names and **Baiting-Both-Seats.mp4** from the launcher log folder. The review copy matches the two feeds near tick 50 and uses host audio. Return each CSV, capture.txt, log and commit SHA. If encoding fails, preserve the complete JPEG sequence, listener WAV and CSV for each seat. Please return the full videos or recording folders, since a contact sheet cannot show the timing of the gloves. Label a scripted pair as scripted Unity gameplay.
+
+### Human input pass
+
+1. Start **Baiting rack / two deckhands** and have a second player join on 7786. F7 toggles each player's local recording. Agree on voice capture first. The automated test cannot evaluate manual mouse feel.
+2. Aim at a slot or use the scroll wheel. Hold left mouse to take a cut and lift the hook. Drag right through the cut, then pull down to seat it. Release to return it. E steps through the same sequence. Tab enables assisted repeat. G returns an uncommitted cut. P passes it to a nearby free deckhand before lifting.
+3. Release after piercing before seating. Select the orange marker and reseat the cut, or deliberately launch it and verify the shallow bait washes off once. Pull sideways after seating to cross a leader, click to untwist, then release. Confirm the affected bank cannot feed with the tangle. Have a player leave with a hook raised, then check the refund and claim release.
+4. Inspect the aim, glove pinch, bait visibility, line routing and finger intersections from both seats. Verify simultaneous work, no duplicate portion when racing for a slot, and no unexpected camera turning during the stroke. Capture a second manual take with F1 hiding the HUD.
+
 ## Two-process test on the integration PC
 
 Regenerate Needle Sound and check the open scene as below. Use **Minnow → Longline → Build crew test (Windows)**. This produces a standalone player with just NeedleSound, without editing the shared build list. Keep both windows visible. From the checkout use Python 3 with FFmpeg on PATH or the imageio-ffmpeg package installed.
@@ -30,7 +49,7 @@ With capture enabled the launcher packages each seat separately and prints the p
 
 ## One continuous take
 
-- Host selects **Seabed to deck / crew haul**. A second player joins the same revision of NeedleSound on port 7786, protocol 1608. The host holds the simulation at tick 1 until **Enter**. Check the guest has joined before starting. The host Editor begins recording on Enter. The guest can use F7 in a second Editor or a normal screen recording in a player build. Agree on any voice recording beforehand.
+- Host selects **Seabed to deck / crew haul**. A second player joins the same revision of NeedleSound on port 7786, protocol 1609. The host holds the simulation at tick 1 until **Enter**. Check the guest has joined before starting. The host Editor begins recording on Enter. The guest can use F7 in a second Editor or a normal screen recording in a player build. Agree on any voice recording beforehand.
 - Host **V** switches between following the hook and first person on the same Game camera. F1 toggles HUD. Guest stays in the ordinary crew view, with submerged outcomes withheld. The practice set starts mid-descent. Bites are seeded. The crew controls pickup, the hauler, brakes and handling. No automatic driver runs. This is a practice hull and a sampled sea surface, not a company voyage.
 - Watch 01 lose bait, 02 take cod around 12 s and 06 take halibut around 18 s. At about 22 s, with the operator looking to port from the starting position, press **J** to pick A, then **E** to thread. Wait for each acknowledgement. Use **2** to run, **1** for slow and **RMB** to brake. The camera follows the working branch and stays on the tray until lifted. Check for a lost fish at the surface, hook separation and hull clipping. Keep the take running.
 - At the rail press **E** to support a fish, **E** again to unhook. For halibut have the other hand **Q+T** to steady before support, or use a separate E press to steady. For empty hooks just unhook. With a fish in the tray, the second hand uses **E** at the rail to lift, then **E** at the starboard table to lay and **E** again to ice. Resume after each hook with **2**. Coordinate the helm to follow the line as the set advances. Stow with **E** at Tail. Expect six returned and three iced if all catches are kept. **F7** stops capture, with a 180 s limit. Stop before leaving Play.

@@ -27,7 +27,7 @@ namespace Minnow.Longline
         string address="127.0.0.1",notice="";
         int epoch,serial,walk,slot,count=12,extra,observed,delay;
         float yaw=-90,pitch=32,hold,noticeEnd;
-        bool exterior,chart,hud=true,nearRail,nearTable,nearWheel,aimedB,glide=true;
+        bool exterior,chart,hud=true,nearRail,nearTable,nearWheel,aimedB,glide;
         Act next;
         Set S=>view.State;
         int Me=>view.Me;
@@ -44,11 +44,12 @@ namespace Minnow.Longline
         }
         void Connect(int index,int draw=-1)
         {
-            ready=index!=(int)Drill.Seabed;
-            follow=!ready;Host=null;
+            previousStep=-1;releaseHook=false;awaiting=0;hold=0;
+            ready=index!=(int)Drill.Seabed&&!(rackTest!=null&&serverRun);
+            follow=index==(int)Drill.Seabed;Host=null;
             view=new Packet.View();Local=null;serial=walk=0;displayed=false;observed=0;
             Transport.SetConnectionData(index<0?address:"127.0.0.1",7786,script!=null?"127.0.0.1":"0.0.0.0");
-            if(index>=0){Host=new Trial(++epoch,(Drill)index,index==(int)Drill.Read?(draw<0?Random.Range(0,3):draw):1607,count,extra);Net.StartHost();}
+            if(index>=0){Host=new Trial(++epoch,(Drill)index,index==(int)Drill.Read?(draw<0?Random.Range(0,3):draw):1607,count,extra);Host.Gear.PhysicalRack=true;Net.StartHost();}
             else Net.StartClient();
         }
 #if UNITY_EDITOR
@@ -82,7 +83,7 @@ namespace Minnow.Longline
         {
             for(int i=1;i<=6;i++)if(!peers[i])
             {
-                peer.Seat=i;peers[i]=peer;Host.Gear.Join(i);Host.ResetMove(i);return;
+                peer.Seat=i;peers[i]=peer;Host.JoinDeck(i);return;
             }
         }
         public void Remove(LinePeer peer)
@@ -110,7 +111,7 @@ namespace Minnow.Longline
                 stopUntil=snapshotAt+.12f;
             if(first)
             {
-                yaw=Self.Yaw;pitch=Self.Pitch;slot=0;exterior=false;
+                yaw=Self.Yaw;pitch=Self.Pitch;slot=view.Mode==Drill.Baiting&&Me==2?6:0;exterior=false;
                 Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;
             }
             serial=Mathf.Max(serial,Self.Seq);
@@ -162,7 +163,7 @@ namespace Minnow.Longline
             if(s.At(Cargo.Tray)!=null)return Act.LiftTray;
             switch(s.Stage)
             {
-                case Stage.Rack:return s.Armed?Act.ReleaseA:s.Bare>0?Prepare():Act.ArmA;
+                case Stage.Rack:return s.Armed?Act.ReleaseA:s.Bare>0||s.Repairs>0?Prepare():Act.ArmA;
                 case Stage.Setting:return s.Released==s.Hooks.Length?Act.ReleaseB:s.Driver==0?Act.Run:Act.Brake;
                 case Stage.Soak:return aimedB?Act.PickB:Act.PickA;
                 case Stage.Picked:return Act.Thread;
@@ -172,14 +173,6 @@ namespace Minnow.Longline
                 case Stage.Tail:return Act.Stow;
                 default:return Prepare();
             }
-        }
-        Act Prepare()
-        {
-            var h=S.Hooks[slot];
-            if(!S.CanWork(slot)||h.Claim!=0&&h.Claim!=Me)return Act.None;
-            if(h.Claim==Me)return h.Step==1?Act.Seat:Act.Park;
-            if(h.Bait)return Act.None;
-            return Self.Portion?Act.Lift:Act.Take;
         }
         void Update()
         {
@@ -198,6 +191,10 @@ namespace Minnow.Longline
             var d=m.delta.ReadValue();
             if(!Application.isFocused)return;
             if(m.leftButton.wasPressedThisFrame){Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}
+            if(Working&&!glide&&(m.leftButton.isPressed||m.leftButton.wasReleasedThisFrame))
+            {
+                Stroke(m,d);d=Vector2.zero;
+            }
             yaw=Mathf.DeltaAngle(0,yaw+d.x*.12f);pitch=Mathf.Clamp(pitch-d.y*.12f,-80,85);
             if(LiveRig)
             {
@@ -212,12 +209,10 @@ namespace Minnow.Longline
             }
             if(k.f1Key.wasPressedThisFrame)hud=!hud;
             if(k.f8Key.wasPressedThisFrame)rumble=!rumble;
-#if UNITY_EDITOR
             if(k.f7Key.wasPressedThisFrame&&ready)
-                GameViewEvidence.Toggle(Eyes,"deck",()=>Local?S:null);
-#endif
+                GameViewEvidence.Toggle(Eyes,view.Mode==Drill.Baiting?"manual-rack-"+Me:"deck",()=>Local?S:null);
             if(k.cKey.wasPressedThisFrame)exterior=!exterior;
-            if(k.tabKey.wasPressedThisFrame)glide=!glide;
+            if(k.tabKey.wasPressedThisFrame){glide=!glide;releaseHook=false;across=down=drift=0;}
             chart=k.nKey.isPressed;
             float x=(k.dKey.isPressed?1:0)-(k.aKey.isPressed?1:0),z=(k.wKey.isPressed?1:0)-(k.sKey.isPressed?1:0);
             if(Time.unscaledTime>=moveAt)
@@ -266,13 +261,7 @@ namespace Minnow.Longline
                 else if(k.f9Key.wasPressedThisFrame)Send(Act.CutLeader);
                 else if(k.f10Key.wasPressedThisFrame)Send(Act.CutMain);
                 else if(k.f11Key.wasPressedThisFrame)Send(Act.Abandon);
-                else if(m.leftButton.wasPressedThisFrame||glide&&m.leftButton.isPressed&&Time.time>hold)
-                {
-                    if(Prepare()==Act.None&&glide&&Self.Target==0)
-                        for(int j=1;j<S.Hooks.Length;j++)
-                        {int n=(slot+j)%S.Hooks.Length;var h=S.Hooks[n];if(S.CanWork(n)&&!h.Bait&&h.Claim==0){slot=n;break;}}
-                    Send(Prepare());hold=Time.time+.36f;
-                }
+                else WorkRack(m);
             }
         }
         float moveAt;
@@ -296,6 +285,8 @@ namespace Minnow.Longline
                 if(GUI.Button(new Rect(143,489,110,32),"Record flatfish"))RecordPull(1);
                 if(GUI.Button(new Rect(260,489,110,32),"Record snag"))RecordPull(2);
 #endif
+                if(GUI.Button(new Rect(20,583,360,36),"Baiting rack    /    two deckhands"))
+                    Connect((int)Drill.Baiting);
                 if(FollowRig&&GUI.Button(new Rect(20,541,360,36),"Seabed to deck    /    crew haul"))
                     Connect((int)Drill.Seabed);
                 return;
@@ -323,10 +314,17 @@ namespace Minnow.Longline
             else if(s.Armed&&s.Stage==Stage.Rack&&s.Bare>0)hint=$"E   Release A with {s.Bare} bare     /     R wave off";
             else if(s.Carry(Me)!=null&&!nearTable)hint="Carry to the starboard hand table";
             else if(s.Stage==Stage.Done||s.Stage==Stage.Closed)hint=$"{s.Returned} returned   {s.Lost} lost   {s.Count(Cargo.Iced)} iced";
+            else if(nearRail&&s.Stage==Stage.Rack&&s.Repairs>0)hint="Check the orange rack markers";
             else if(next==Act.None)hint="Move to station or scroll to a bare slot";
             else hint="E   "+hint;
             GUI.Box(new Rect(18,18,390,83),$"NEEDLE SOUND    /    {view.Mode}     {s.Tick/3000:00}:{s.Tick/50%60:00}\n{hint}\n{(Time.time<noticeEnd?notice:s.Stage.ToString())}    •    {s.Drive}    {s.Load/1000:F1} kN    {s.Eased:F1} m eased");
-            if(nearRail)GUI.Box(new Rect(18,106,390,66),$"Slot {slot+1:00}    loose {s.Loose}    bare {s.Bare}    LMB {(glide?"hold":"step")}\n1 slow    2 run    3 neutral    4 ease    RMB brake    K stop\n{s.Released} out    {s.Material:F1} m    side {s.Side:P0}    {(s.SwitchedOff?"POWER OFF":"")}");
+            if(nearRail&&(Working||s.Stage==Stage.Rack&&!s.Armed||s.Stage==Stage.Done))
+            {
+                string action=glide?"Hold LMB for assisted steps":RackPrompt();
+                GUI.Box(new Rect(18,106,390,66),$"Hook {slot+1:00}     {s.Baited}/{s.Hooks.Length} baited     {s.Loose} loose     {s.Repairs} to fix\n"+
+                    $"{action}\nE step    G cancel    Tab {(glide?"manual":"assist")}    R arm");
+            }
+            else if(nearRail)GUI.Box(new Rect(18,106,390,66),$"Slot {slot+1:00}    loose {s.Loose}    bare {s.Bare}    LMB {(glide?"hold":"step")}\n1 slow    2 run    3 neutral    4 ease    RMB brake    K stop\n{s.Released} out    {s.Material:F1} m    side {s.Side:P0}    {(s.SwitchedOff?"POWER OFF":"")}");
             if(view.Guarded)GUI.Box(new Rect(18,178,420,67),$"F9 sacrifice {s.Next+1:00}   /   F10 cut behind {s.Next+1:00}\nOther end {(s.FromB?"A":"B")} keeps {s.Reachable} branches. Wet claims release on loss.\nF11 abandon all wet gear. Landed trays stay aboard.");
             if(exterior)GUI.Box(new Rect(Screen.width-260,20,240,49),$"Heading {Mathf.Repeat(view.Course,360):000}°    {view.Speed*1.944f:F1} kn\nGuide offset {s.Hull.World(Set.Guide).X-s.Track:F1} m");
             HaulerPanel();
