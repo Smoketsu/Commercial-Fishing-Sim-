@@ -135,7 +135,7 @@ namespace Minnow
         Command ReadCommand(int seq)
         {
             #if UNITY_EDITOR
-            if(stormTake)return new Command{Seq=seq,Yaw=yaw,Pitch=pitch};
+            if(stormTake)return StormCommand(seq);
             #endif
             var cmd=new Command{Seq=seq,Yaw=yaw,Pitch=pitch};
             var k=Keyboard.current;

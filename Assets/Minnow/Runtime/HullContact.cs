@@ -151,6 +151,7 @@ namespace Minnow
             set=>ocean.water.timeMultiplier=value;
         }
         public float CaptureWaterTime=>ocean.water.simulationTime;
+        public float CaptureWash=>field.Wash;
 
         // Replay this frame's patches without advancing stations, spray, sound
         // or physics. The comparison mesh is owned by the Play Mode fixture.

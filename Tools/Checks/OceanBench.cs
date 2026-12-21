@@ -168,6 +168,7 @@ static partial class OceanBench
     {
         var folder=Environment.GetEnvironmentVariable("MINNOW_OCEAN");
         TextWriter Output(string file)=>folder==null?TextWriter.Null:new StreamWriter(Path.Combine(folder,file+".csv"));
+        WakeTrials();
         using(var encounters=Output("encounters"))Encounters(encounters);
         Maneuvers();
         ContactCourse();

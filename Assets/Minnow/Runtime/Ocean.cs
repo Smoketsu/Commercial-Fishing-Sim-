@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
 using V=System.Numerics.Vector3;
+using XZ=System.Numerics.Vector2;
 
 namespace Minnow
 {
@@ -19,6 +20,10 @@ namespace Minnow
         public int DisplayMisses {get;private set;}
         public int DisplayRetries {get;private set;}
         public int DisplayRecovered {get;private set;}
+        public int WideSearches {get;private set;}
+        public int WideRecovered {get;private set;}
+        public int WideLimited {get;private set;}
+        int wideFrame=-1,wideThisFrame;
         public int DisplayUnavailable {get;private set;}
         public int DisplayRejected=>DisplayMisses-DisplayUnavailable;
         public int Spikes {get;private set;}
@@ -230,23 +235,43 @@ namespace Minnow
             };
             bool available=water.ProjectPointOnWaterSurface(query,out var hit);
             bool valid=available && Mathf.Abs(hit.projectedPositionWS.y)<20 && hit.error<.35f;
-            // A steep crest can leave the horizontal inverse search on the
-            // wrong fold. Retry display queries only, with the same target,
-            // normal requirement and acceptance limits. Never reuse stale Y.
             if(!gameplay && !LegacyStormPresentation && available && !valid)
             {
                 query.maxIterations=24;
-                for(int i=0;i<5 && !valid;i++)
+                var target=new XZ(point.x,point.z);
+                var best=hit;
+                bool wide=false;
+                for(int i=0;i<WakeSearch.Local+WakeSearch.Wide;i++)
                 {
-                    float x=i==1 ? .85f:i==2 ? -.85f:0;
-                    float z=i==3 ? .85f:i==4 ? -.85f:0;
-                    query.startPositionWS=point+new Unity.Mathematics.float3(x,0,z);
+                    if(i==WakeSearch.Local)
+                    {
+                        // Only a failed local search pays for the wider stencil.
+                        // Bound extra work even during widespread readback faults.
+                        if(wideFrame!=Time.frameCount){wideFrame=Time.frameCount;wideThisFrame=0;}
+                        WideSearches++;
+                        if(++wideThisFrame>12){WideLimited++;break;}
+                        wide=true;
+                    }
+                    var start=wide ? WakeSearch.WideStart(target,
+                        new XZ(best.candidateLocationWS.x,best.candidateLocationWS.z),i-WakeSearch.Local)
+                        : target+WakeSearch.LocalOffset(i);
+                    query.startPositionWS=new Unity.Mathematics.float3(start.X,0,start.Y);
                     DisplayRetries++;
                     available=water.ProjectPointOnWaterSurface(query,out hit);
                     if(!available)break;
-                    valid=Mathf.Abs(hit.projectedPositionWS.y)<20 && hit.error<.35f;
+                    if(WakeSearch.Accept(hit.projectedPositionWS.y,hit.error))
+                    {
+                        DisplayRecovered++;
+                        if(wide)WideRecovered++;
+                        valid=true;
+                        break;
+                    }
+                    if(!wide && (float.IsNaN(best.error) || hit.error<best.error))best=hit;
                 }
-                if(valid)DisplayRecovered++;
+                #if UNITY_EDITOR
+                if(wide && WideSearches<=6)
+                    Debug.Log($"Wake search target={world} water={water.simulationTime:F3} plane={plane} localError={best.error:F4} finalError={hit.error:F4} accepted={valid}");
+                #endif
             }
             if(valid)
             {
