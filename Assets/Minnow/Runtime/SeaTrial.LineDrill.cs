@@ -96,7 +96,7 @@ namespace Minnow
 #endif
             }
             else if(drillHost){testSeed="84";HostLineTrial();}
-            else Connect(false,false,RailKit.Longline);
+            else Connect(false,lineRig:true);
             if(!running){EndDrill("could not start: "+status);yield break;}
             while(local==null || latest.Tick==0){if(!running || Late()){EndDrill("no connection: "+status);yield break;}yield return null;}
             DrillNote("protocol",net.NetworkConfig.ProtocolVersion.ToString());
@@ -167,7 +167,7 @@ namespace Minnow
                     left=true;drillWorking=false;net.Shutdown();
                     while(running || net.ShutdownInProgress)yield return null;
                     yield return new WaitForSecondsRealtime(3);
-                    Connect(false,false,drillCompany?RailKit.None:RailKit.Longline);
+                    Connect(false,lineRig:!drillCompany);
                     while(Rope==null){if(!running || Late()){EndDrill("could not rejoin: "+status);yield break;}yield return null;}
                     lineDrill=new LineCrew();drillWorking=true;DrillNote("rejoined",Rope.Stage.ToString());
                 }

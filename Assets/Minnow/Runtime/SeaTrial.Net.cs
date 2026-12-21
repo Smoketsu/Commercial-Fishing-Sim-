@@ -73,7 +73,7 @@ namespace Minnow
         public void HostNetTrial()
         {
             dynamicPractice=false;
-            Connect(true,false,RailKit.Net);
+            Connect(true,false,true);
         }
         void RemoveNet()
         {

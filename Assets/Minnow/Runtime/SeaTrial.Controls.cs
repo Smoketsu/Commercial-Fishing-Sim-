@@ -262,11 +262,11 @@ namespace Minnow
                 if (GUILayout.Button("Practice    /    Original fixed schools",GUILayout.Height(30))) HostTrial();
                 GUILayout.BeginHorizontal();
                 if(GUILayout.Button("Practice  /  Host net rig",GUILayout.Height(30))) HostNetTrial();
-                if(GUILayout.Button("Join net rig",GUILayout.Height(30))) Connect(false,false,RailKit.Net);
+                if(GUILayout.Button("Join net rig",GUILayout.Height(30))) Connect(false,false,true);
                 GUILayout.EndHorizontal();
                 GUILayout.BeginHorizontal();
                 if(GUILayout.Button("Practice  /  Host longline kit",GUILayout.Height(30))) HostLineTrial();
-                if(GUILayout.Button("Join longline kit",GUILayout.Height(30))) Connect(false,false,RailKit.Longline);
+                if(GUILayout.Button("Join longline kit",GUILayout.Height(30))) Connect(false,lineRig:true);
                 GUILayout.EndHorizontal();
                 GUI.enabled=true;
                 if (running && GUILayout.Button("Cancel")) net.Shutdown();

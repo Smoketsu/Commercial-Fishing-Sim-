@@ -94,7 +94,8 @@ namespace Minnow
             slotName=slot;
             Connect(true,true);
         }
-        void Connect(bool host,bool payday=false,RailKit rig=RailKit.None)
+        // payday: play the company save. netRig, lineRig: the practice kit to fit, at most one.
+        void Connect(bool host,bool payday=false,bool netRig=false,bool lineRig=false)
         {
             if (net.IsListening || net.ShutdownInProgress || running) return;
             if (!ushort.TryParse(port,out var udp) || udp==0) {status="Invalid port";return;}
@@ -104,7 +105,7 @@ namespace Minnow
             // Standalone profiling uses only practice. Do not rewrite player identity or saves.
             if(evidence==null){if(!PreparePort(host,payday))return;}
             else if(payday)return;
-            ConfigureRig(payday?RailKit.None:rig);
+            ConfigureRig(payday?RailKit.None:netRig?RailKit.Net:lineRig?RailKit.Longline:RailKit.None);
             ClearPresence();
             if(oceanMode!=0)SetOceanMode(0);
             ocean.ReleaseClock();

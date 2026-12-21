@@ -32,7 +32,7 @@ namespace Minnow
         {
             if(!int.TryParse(testSeed,out practiceSeed)){status="Enter an integer seed";return;}
             dynamicPractice=true;
-            Connect(true,false,RailKit.Longline);
+            Connect(true,lineRig:true);
         }
         void RemoveLine()
         {
@@ -252,7 +252,7 @@ namespace Minnow
             if(hand.Id==0 || hand.Mode!=Mode.Deck)return;
             if(hand.Id!=Me)view.ReachRod(s.Driver-1,lineKitView.RailGrip,lineKitView.LeverGrip);
             else if(!display.Fishing.Busy(Me))
-                view.fish.HoldWinch(eyes.transform,view.hull,lineKitView.RailGrip,lineKitView.LeverGrip);
+                view.fish.HoldLever(eyes.transform,view.hull,lineKitView.RailGrip,lineKitView.LeverGrip);
         }
 #if MINNOW_COMMERCIAL && (UNITY_EDITOR || DEVELOPMENT_BUILD)
         // Test builds only. Saves playing three full days before the shop opens.
