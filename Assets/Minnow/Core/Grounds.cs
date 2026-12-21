@@ -42,7 +42,7 @@ namespace Minnow
     }
 
     public enum Habitat : byte { Cove, Headland, Channel, Offshore }
-    public enum StockKind : byte { Mackerel=1 }
+    public enum StockKind : byte { Mackerel=1, Herring=2, Pollock=3, Cod=4, Halibut=5 }
     public readonly struct Bank
     {
         public readonly string Name;
@@ -117,7 +117,7 @@ namespace Minnow
                 get
                 {
                     if(Alarm>.31f)return 0;
-                    if(Alarm<.052f && feedingLevel>=peak)return Count(Free&Mask(peak));
+                    if(SampleProfile==null && Alarm<.052f && feedingLevel>=peak)return Count(Free&Mask(peak));
                     int n=0;
                     for(int i=0;i<Feeders;i++)if((Free&(1u<<i))!=0 && Sample(i,clock).Depth<=2.5f)n++;
                     return n;
@@ -131,6 +131,13 @@ namespace Minnow
                 alive=Mask(Capacity);held=0;
             }
             internal Func<V,float> floor;
+            // Configure motion without restarting the school or modifying ownership.
+            public void SetHabitat(HabitatProfile profile){
+                habitat=profile;Species=profile.Species;Radius=profile.Radius;cruise=profile.Speed;
+                Velocity=Soundings.Unit(course)*cruise;
+            }
+            // Optional practice habitat. Company schools keep the original sampler.
+            public Func<School,FishSample,int,FishSample> SampleProfile;
             public FishSample Sample(int i,int tick)
             {
                 float t=tick*Motor.Dt;
@@ -141,7 +148,8 @@ namespace Minnow
                 float deep=CoreDepth+.56f*Sin(i*1.73f+t*.3f);
                 float mix=i>=peak?0:Math.Clamp((feedingLevel-i)*.38f+.62f,0,1);
                 float z=deep+(shallow-deep)*mix;
-                return new FishSample(i,p,Min((floor==null?Soundings.Depth(p):floor(p))-.4f,z+Alarm*6.5f));
+                var sample=new FishSample(i,p,Min((floor==null?Soundings.Depth(p):floor(p))-.4f,z+Alarm*6.5f));
+                return SampleProfile==null ? sample : SampleProfile(this,sample,tick);
             }
         }
         static uint Mask(int n)=>n==32 ? uint.MaxValue:(1u<<n)-1;

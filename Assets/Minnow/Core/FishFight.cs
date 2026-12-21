@@ -47,7 +47,7 @@ namespace Minnow
         // Pitch is positive down. The working sweep stays between level and the water.
         public static float Height(float pitch)=>Clamp(1-pitch/16);
 
-        public static void Step(ref Rod rod,ref FightState state,int rail,Frame hull,Command cmd,ISea sea,int lightTouch=0)
+        public static void Step(ref Rod rod,ref FightState state,int rail,Frame hull,Command cmd,ISea sea,int lightTouch=0,StockKind species=0,float size=1,bool atlantic=false)
         {
             V socket=hull.World(Deck.Socket(rail));
             V outside=Unit(Flat(hull.Direction(rail<3 ? -V.UnitX:V.UnitX)),V.UnitX);
@@ -64,14 +64,31 @@ namespace Minnow
             float cross=move.Side*(1-2*RodMotion.Ramp((t-move.Turn)/27)
                 +2*RodMotion.Ramp((t-move.Start+21)/24)-RodMotion.Ramp((t-move.End)/24));
             float pace=move.Power*strength;
+            if(species!=0)pace*=Math.Clamp(.75f+.25f*size,.82f,1.22f);
             float sideways=cross*(move.Running ? 2.75f:1.76f)*pace*(.38f+.62f*room);
             float approach=RodMotion.Ramp((t-move.Turn)/15)-RodMotion.Ramp((t-move.Start+32)/15);
             float sprint=move.Running ? 1.72f*pace:(.28f-1.52f*approach)*strength;
+            if(species==StockKind.Mackerel){
+                sprint-=(atlantic?1.44f:2.05f)*approach*strength;
+                if(atlantic)sideways*=1.24f;
+            }
+            if(species==StockKind.Pollock)
+            {
+                sideways*=atlantic?.43f:.24f;
+                sprint=(move.Running ? .92f : -.16f)*pace;
+                cross*=.25f;
+            }
             V free=rod.Point+(across*sideways+away*sprint)*Dt;
             float surface=sea.Height(free);
             float dive=RodMotion.Ramp(t/23)-RodMotion.Ramp((t-move.Turn)/31);
             float target=room*(-.21f+1.64f*dive+.97f*RodMotion.Ramp((t-move.Start+14)/30)
                 -.56f*RodMotion.Ramp((t-move.End)/26))*pace+.035f;
+            if(species==StockKind.Pollock)
+            {
+                float first=RodMotion.Ramp(t/(34+move.Turn*.25f));
+                float second=RodMotion.Ramp((t-move.Start)/39);
+                target=room*pace*(atlantic?3.14f*first+1.08f*second:2.25f*first+2.35f*second)*(1-RodMotion.Ramp((t-move.End)/26))+.12f;
+            }
             float depth=rod.Depth+Math.Clamp(target-rod.Depth,-2.45f*Dt,2.15f*Dt);
             float drop=socket.Y-surface;
             float side=V.Dot(V.Cross(V.UnitY,aim),away);
@@ -106,6 +123,7 @@ namespace Minnow
             // still loads a stationary rod, even with the handle released.
             float effort=move.Running ? (wind ? .79f*pace:ease ? -.79f:.17f*pace) :
                 wind ? -.32f:ease ? -.82f:-.36f;
+            if(species==StockKind.Pollock&&move.Running&&wind)effort+=1.25f*strength;
             float stress=excess<-.02f ? -.91f:effort+force*.123f+
                 opposition*(move.Running ? .37f:.17f)*strength;
             rod.Tension=Max(.025f,rod.Tension+stress*Dt+gain*.105f);

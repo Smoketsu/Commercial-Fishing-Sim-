@@ -1,0 +1,50 @@
+Hydro probe 62.071 kg starboard, transverse 3.86 mm, longitudinal -5.84 mm
+End A  6 iced  0 bait  27000 cents  blocked=False  mm 904,895,1262,433,734,1218
+End B  6 iced  0 bait  27000 cents  blocked=True  mm 904,895,1262,433,734,1218
+End B  5 iced  1 bait  23000 cents  blocked=False  mm 904,895,1262,433,734,1218
+Set 0: Inside 1,2,3,4,5,6,7,8,9,10,11,12  committed 12
+Set 1: Inside 1,2,5,7,9,10,12  Gap 3,4,6,8,11  committed 7
+Set 2: Inside 1,2,5,7,9,10,12  Under 3,4,6,8,11  committed 7
+Mackerel  929/100000 exceptional   104 to 1836 g
+Herring  961/100000 exceptional   35 to 382 g
+Pollock  1029/100000 exceptional   256 to 4838 g
+Cod  965/100000 exceptional   690 to 12610 g
+Halibut  999/100000 exceptional   3829 to 65809 g
+rod 1   Held   378
+rod 3   Held   371
+Fixed tap drill 1 -> Alongside
+Fixed tap drill 3 -> Broken
+Handling 0 Held holder 2 bounces 0
+Handling 1 Loose holder 0 bounces 3
+Handling 2 Iced holder 0 bounces 0
+2 seats    loss fixture   8526 B/s aggregate payload    6 snapshots dropped    practice core p95 0.3869 ms
+4 seats    loss fixture   25579 B/s aggregate payload    20 snapshots dropped    practice core p95 0.1127 ms
+6 seats    loss fixture   42635 B/s aggregate payload    47 snapshots dropped    practice core p95 0.1116 ms
+07 brake, ease, align, retest -> paired support, reconnect, 06 iced
+07 brake, ease, align, retest -> paired support, reconnect, 06 iced
+07 brake, ease, align, retest -> paired support, reconnect, 06 iced
+Mode 0 Echo   0.7 - 2.2 m     100%     Mackerel
+Mode 1 Echo   0.5 - 1.9 m     100%     unconfirmed
+Mode 2 Echo   1.0 - 10.7 m     100%     Pollock
+Mode 3 Echo   11.0 - 11.4 m     100%     Cod
+Mode 4 Below beam or out of range
+Mode 5 Alaska pollock  591 mm    Iced   Chest open   Bare
+Mode 7 Pocket   12     Iced   12     E  brail and ice
+Mode 8 Pocket   7     Iced   7     E  brail and ice
+Mode 9 Pocket   7     Iced   7     E  brail and ice
+100 synthetic form submissions validated. No human recognition data.
+Grip lost on peak at tick 3005. Glove kept the same sample and caught at grace tick 7.
+Measure 1790 mm / 58569 g   cradle 1880   bench 1600   overhang 190 mm
+BellBank Summer set 0 retained 12 / 12
+BellBank Summer set 1 retained 7 / 12
+BellBank Summer set 2 retained 7 / 12
+IceStrait Summer set 0 retained 12 / 12
+IceStrait Summer set 1 retained 7 / 12
+IceStrait Summer set 2 retained 6 / 12
+BellBank Winter set 0 retained 12 / 12
+BellBank Winter set 1 retained 7 / 12
+BellBank Winter set 2 retained 7 / 12
+IceStrait Winter set 0 retained 12 / 12
+IceStrait Winter set 1 retained 4 / 12
+IceStrait Winter set 2 retained 4 / 12
+TOTAL PASS 153818 assertions
