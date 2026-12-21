@@ -17,6 +17,14 @@ namespace Minnow
             trial.HostTrial();
             yield return new WaitForSeconds(4);
             var o=trial.ocean;
+            float day=o.CameraEV;
+            Assert.That(day,Is.EqualTo(12.6f).Within(.01f));
+            o.Front(1);
+            Assert.That(o.CameraEV,Is.EqualTo(day-2.1f).Within(.01f));
+            for(int n=0;n<3;n++){o.Front(.85f);o.Front(1);}
+            Assert.That(o.CameraEV,Is.EqualTo(day-2.1f).Within(.01f));
+            o.Front(-1);
+            Assert.That(o.CameraEV,Is.EqualTo(day).Within(.01f));
             var fx=o.contact;
             Assert.That(fx && o.settings && trial.vessel.seaSettings==o.settings,Is.True,"Regenerate Sea Trial");
             Assert.That(fx.overlay && fx.overlay.isSupported && fx.deformer && fx.deformer.isSupported,Is.True);
