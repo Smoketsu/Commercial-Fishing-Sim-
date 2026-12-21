@@ -1,12 +1,15 @@
 """Turn one Astra script into a game model. Started by astra.py, needs `pip install bpy`.
 
-    python build.py script.py output-folder Name triangle-budget texture-size
+    python build.py script.py output-folder Name triangle-budget texture-size canary-file
 
+astra.py starts this inside Codex's sandbox. It stops if it finds that it is not isolated.
 Writes Name.fbx, three HDRP textures, preview.png and stats.json to the output folder.
 """
 import ast
 import json
 import math
+import os
+import socket
 import sys
 from pathlib import Path
 
@@ -15,7 +18,7 @@ BLOCKED = {"open", "exec", "eval", "compile", "__import__"}  # built-ins an Astr
 
 
 def check(source):
-    """Reject scripts that reach outside modelling. This catches mistakes; it is not a security sandbox."""
+    """Reject scripts that reach outside modelling. This catches mistakes; the sandbox is the real barrier."""
     for node in ast.walk(ast.parse(source)):
         names = []                                           # modules this statement imports
         if isinstance(node, ast.Import):
@@ -27,6 +30,22 @@ def check(source):
                 raise ValueError(f"import of {name} is not allowed")
         if isinstance(node, ast.Name) and node.id in BLOCKED:
             raise ValueError(f"{node.id} is not allowed")
+
+
+def require_isolation(canary):
+    """Stop unless personal files and the network are out of reach. canary: file that must not open."""
+    for mode in ("r", "a"):
+        try:
+            open(canary, mode).close()
+        except OSError:
+            continue
+        sys.exit("not isolated: files in the home folder can be opened")
+    try:
+        socket.create_connection(("api.openai.com", 443), 3).close()
+    except OSError:
+        print("ISOLATED", flush=True)
+        return
+    sys.exit("not isolated: the network can be reached")
 
 
 def principled(material):
@@ -243,4 +262,7 @@ def main(script, folder, name, budget, size):
 
 
 if __name__ == "__main__":
+    require_isolation(sys.argv[6])
+    # Blender keeps its settings and scratch files in the output folder, the only place it may write.
+    os.environ.update(dict.fromkeys(("HOME", "USERPROFILE", "TEMP", "TMP", "TMPDIR", "BLENDER_USER_RESOURCES"), sys.argv[2]))
     main(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), sys.argv[3], int(sys.argv[4]), int(sys.argv[5]))

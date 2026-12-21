@@ -81,16 +81,20 @@ def codex_env():
 
 
 def find_codex():
-    """Return the path of the Codex program, or stop with instructions when the plan cannot be used."""
+    """Return the path of the Codex program, which is needed to isolate Blender on either route."""
     codex = shutil.which("codex")                 # finds codex.cmd on Windows too
     if not codex:
-        sys.exit("Codex is not installed. Run: npm install -g @openai/codex   then: codex login")
+        sys.exit("Codex is not installed. Run: npm install -g @openai/codex")
+    return codex
+
+
+def require_plan(codex):
+    """Stop unless Codex is signed in with ChatGPT. codex: path of the Codex program."""
     status = subprocess.run([codex, "login", "status"], env=codex_env(), capture_output=True,
                             text=True, encoding="utf-8", errors="replace")
     if "ChatGPT" not in status.stdout + status.stderr:
         # An API key saved in Codex would be billed, so do not use it silently.
         sys.exit("Codex is not signed in with ChatGPT. Run: codex login")
-    return codex
 
 
 def ask_plan(content, previous, args, usage):
@@ -164,8 +168,25 @@ def script_in(answer):
     return max(blocks, key=len) if blocks else None
 
 
+def isolated(codex, folder, command):
+    """Wrap command so Codex's sandbox runs it without network or access to personal files.
+
+    codex: path of the Codex program; folder: the only folder the command may write; command: argument list
+    """
+    program = Path(codex)
+    # npm keeps Codex's own files beside codex.cmd on Windows and behind the codex link elsewhere.
+    package = (program.parent / "node_modules/@openai" if os.name == "nt" else program.resolve().parents[2])
+    # Readable: the tool itself, this Python with bpy, and the sandbox program. Everything else is refused.
+    rules = {":minimal": "read", str(folder): "write"}
+    for path in (HERE, sys.prefix, sys.base_prefix, package):
+        rules.setdefault(str(Path(path).resolve()), "read")
+    table = ", ".join(f"{json.dumps(path)} = {json.dumps(access)}" for path, access in rules.items())
+    return [codex, "sandbox", "-c", f"permissions.astra.filesystem={{ {table} }}",
+            "-c", "permissions.astra.network={ enabled = false }", "-P", "astra", "-C", str(folder), "--", *command]
+
+
 def build(script, name, folder, args):
-    """Run one Astra script through Blender.
+    """Run one Astra script through Blender, cut off from personal files and the network.
 
     script: Astra's Python source; name: model name; folder: empty folder for the output
     Returns (stats dict, None) on success or (None, error text) on failure.
@@ -174,14 +195,25 @@ def build(script, name, folder, args):
     source.write_text(script, encoding="utf-8")
     # Model-written code gets no API key: only the variables a program needs to start.
     safe = {k: v for k, v in os.environ.items() if k.upper() in (
-        "PATH", "SYSTEMROOT", "TEMP", "TMP", "HOME", "LANG", "USERPROFILE", "APPDATA", "LOCALAPPDATA")}
+        "PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "COMSPEC", "TEMP", "TMP", "HOME", "LANG",
+        "USERPROFILE", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "CODEX_HOME")}
+    # A private file in the home folder. build.py refuses to run the script if it can open this.
+    handle, canary = tempfile.mkstemp(prefix=".astra-canary-", dir=Path.home())
+    os.close(handle)
     try:
-        run = subprocess.run([sys.executable, str(HERE / "build.py"), str(source), str(folder), name,
-                              str(args.tris), str(args.size)],
+        run = subprocess.run(isolated(args.codex, folder, [
+                                 sys.executable, str(HERE / "build.py"), str(source), str(folder), name,
+                                 str(args.tris), str(args.size), canary]),
                              cwd=folder, env=safe, capture_output=True, text=True, encoding="utf-8",
                              errors="replace", timeout=BUILD_LIMIT)
     except subprocess.TimeoutExpired:
         return None, f"The build took longer than {BUILD_LIMIT} s. Simplify it."
+    finally:
+        os.unlink(canary)
+    if "ISOLATED" not in run.stdout:              # printed by build.py once its own checks pass
+        sys.exit("Blender could not be isolated, so Astra's script was not run.\n" + (run.stderr or run.stdout)[-1500:])
+    if any(path.is_symlink() for path in folder.iterdir()):
+        sys.exit("Astra's script made a link to another file. Nothing was saved.")
     stats = folder / "stats.json"                 # written last by build.py, so it marks success
     if run.returncode or not stats.exists():
         return None, (run.stderr or run.stdout)[-3000:]
@@ -227,9 +259,11 @@ def main():
         cli.error(f"{args.name} does not exist yet.")
     args.tris = args.tris or (old["tris"] if old else 8000)
 
+    args.codex = find_codex()                     # path of the Codex program
     ask = ask_api                                 # function that talks to Astra
     if args.via == "plan":
-        ask, args.codex = ask_plan, find_codex()  # args.codex: path of the Codex program
+        require_plan(args.codex)
+        ask = ask_plan
     history = old["requests"] if old else []      # every request made for this model, oldest first
     history = history + [args.change or args.request]
     usage = {"input": 0, "output": 0}
@@ -250,7 +284,7 @@ def main():
             if not script and best:
                 print("Astra is satisfied." if answer.strip().strip(".") == "DONE" else "Astra sent no script: " + answer[:300])
                 break
-            folder = Path(temp) / str(reviews + fixes)
+            folder = Path(temp).resolve() / str(reviews + fixes)
             folder.mkdir()
             print("Building in Blender...", flush=True)
             stats, error = build(script, args.name, folder, args) if script else (None, "No python code block.")

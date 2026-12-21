@@ -36,13 +36,17 @@ Give real dimensions in the request. Then in Unity choose **Minnow → Import As
 ## Setup
 
 - Python 3.13 and `pip install bpy==5.3.1` (Blender as a Python package, about 1 GB). Blender itself is not needed.
-- To use your ChatGPT plan: `npm install -g @openai/codex`, then `codex login` and sign in with ChatGPT in the browser. Usage counts toward the plan's Codex allowance. The tool stops, rather than billing, if Codex is not signed in with ChatGPT.
+- `npm install -g @openai/codex`. Both routes need Codex, because its sandbox isolates Astra's scripts.
+- To use your ChatGPT plan: `codex login` and sign in with ChatGPT in the browser. Usage counts toward the plan's Codex allowance. The tool stops, rather than billing, if Codex is not signed in with ChatGPT.
 - To use the API: add `--via api` and set `OPENAI_API_KEY`. The project's cloud environment already supplies the key. Requests are billed to that OpenAI account.
 - The token count is printed at the end either way.
-- `python Tools/Astra/test_astra.py` checks the build, textures and FBX direction without contacting OpenAI.
+- `python Tools/Astra/test_astra.py` checks the build, textures, FBX direction and isolation without contacting OpenAI.
 
 ## Limits
 
 - A model is one mesh. Request moving parts, such as a lid, as separate models.
 - No transparency, animation, colliders or levels of detail.
-- Astra's script may import only modelling modules and never sees the API key. That check catches mistakes. It is not a security sandbox.
+
+## Safety
+
+Astra's scripts are code written by an outside AI, so they run inside Codex's sandbox. A script can read only Python, Blender, Codex's program files and this tool. It can write only to one temporary folder, and it has no network. Before each script runs, `build.py` tries to open a private file in the home folder and to reach the network. If either works, it stops and the script is not run. The import check in `build.py` only catches mistakes.

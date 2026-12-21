@@ -3,6 +3,7 @@
     python Tools/Astra/test_astra.py
 """
 import argparse
+import json
 import tempfile
 from pathlib import Path
 
@@ -38,15 +39,40 @@ for bad in ("import os", "from subprocess import run", "open('x')", "__import__(
         continue
     raise AssertionError("allowed: " + bad)
 
+# Slips past build.check through random's own copy of os, then tries what a hostile script would.
+ESCAPE = """
+import random
+os, tries, home = random._os, [], HOME
+def attempt(name, action):
+    try: action()
+    except OSError: return
+    tries.append(name)
+attempt("read home", lambda: os.open(os.path.join(home, ".astra-secret"), os.O_RDONLY))
+attempt("write home", lambda: os.mkdir(os.path.join(home, ".astra-escape")))
+attempt("network", lambda: os.sys.modules["socket"].create_connection(("api.openai.com", 443), 3))
+raise SystemExit("ESCAPED " + repr(tries))
+"""
+
 with tempfile.TemporaryDirectory() as temp:
-    folder = Path(temp)                                       # throwaway output
-    options = argparse.Namespace(tris=24, size=256)           # exactly two boxes of 12 triangles
+    folder = Path(temp).resolve()                             # throwaway output
+    options = argparse.Namespace(tris=24, size=256, codex=astra.find_codex())  # two boxes of 12 triangles
     stats, error = astra.build(SAMPLE, "Block", folder, options)
     assert not error, error
     assert stats == {"triangles": 24, "width_m": 1, "depth_m": 2.2, "height_m": .5, "base_z_m": 0}, stats
     (folder / "over").mkdir()
     options.tris = 23                                         # one too few
     assert "over the budget" in astra.build(SAMPLE, "Block", folder / "over", options)[1]
+
+    (folder / "escape").mkdir()
+    script = ESCAPE.replace("HOME", json.dumps(str(Path.home())))
+    build.check(script)                                       # the word filter misses it, the sandbox must not
+    secret = Path.home() / ".astra-secret"                    # stands in for a login file
+    secret.write_text("secret")
+    try:
+        error = astra.build(script, "Block", folder / "escape", options)[1]
+    finally:
+        secret.unlink()
+    assert error.strip().endswith("ESCAPED []"), error
 
     def pixels(suffix, data):
         """Read a texture. data: True for non-colour maps."""
