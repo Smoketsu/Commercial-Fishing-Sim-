@@ -1,0 +1,13 @@
+{
+  "requests": [
+    "Traditional New England wooden lobster trap: half-round top, oak lath slats on bent bows, flat slatted base, knotted twine netting funnel entrance on one end, rope bridle, a bronze-coloured hinge pair and a wooden button latch on the door. 0.9 m long, 0.55 m wide, 0.4 m high. Weathered grey wood with green algae low down, slightly wet."
+  ],
+  "tris": 12000,
+  "stats": {
+    "triangles": 11208,
+    "width_m": 0.55,
+    "depth_m": 0.9,
+    "height_m": 0.4,
+    "base_z_m": 0.0
+  }
+}

@@ -1,0 +1,76 @@
+"""Checks for the Astra tool. Free to run: nothing here contacts OpenAI.
+
+    python Tools/Astra/test_astra.py
+"""
+import argparse
+import tempfile
+from pathlib import Path
+
+import bpy
+import numpy as np
+
+import astra
+import build
+
+# A painted 1 x 2 x 0.5 m block with a small metal knob on its front (-Y) face.
+SAMPLE = """
+import bpy
+def paint(name, colour, metal, rough):
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = colour
+    b.inputs["Metallic"].default_value = metal
+    b.inputs["Roughness"].default_value = rough
+    return m
+for spot, size, m in (((0, 0, .25), (1, 2, .5), paint("Red", (1, 0, 0, 1), 0, .75)),
+                      ((0, -1.1, .25), (.2, .2, .2), paint("Steel", (0, 0, 1, 1), 1, .25))):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=spot)
+    bpy.context.object.scale = size
+    bpy.context.object.data.materials.append(m)
+"""
+
+assert astra.script_in("Sure\n```python\nimport bpy\n```\n") == "import bpy\n"
+assert astra.script_in("DONE") is None
+for bad in ("import os", "from subprocess import run", "open('x')", "__import__('os')"):
+    try:
+        build.check(bad)
+    except ValueError:
+        continue
+    raise AssertionError("allowed: " + bad)
+
+with tempfile.TemporaryDirectory() as temp:
+    folder = Path(temp)                                       # throwaway output
+    options = argparse.Namespace(tris=24, size=256)           # exactly two boxes of 12 triangles
+    stats, error = astra.build(SAMPLE, "Block", folder, options)
+    assert not error, error
+    assert stats == {"triangles": 24, "width_m": 1, "depth_m": 2.2, "height_m": .5, "base_z_m": 0}, stats
+    (folder / "over").mkdir()
+    options.tris = 23                                         # one too few
+    assert "over the budget" in astra.build(SAMPLE, "Block", folder / "over", options)[1]
+
+    def pixels(suffix, data):
+        """Read a texture. data: True for non-colour maps."""
+        image = bpy.data.images.load(str(folder / ("Block" + suffix)))
+        image.colorspace_settings.name = "Non-Color" if data else "sRGB"
+        image.alpha_mode = "CHANNEL_PACKED"
+        return np.array(image.pixels).reshape(-1, 4)
+    colour, mask = pixels("-Colour.png", False), pixels("-Mask.png", True)
+    red, blue = colour[:, 0] > .9, colour[:, 2] > .9          # texels of the block and the knob
+    assert red.any() and blue.any()
+    assert np.median(mask[red, 0]) < .02 and abs(np.median(mask[red, 3]) - .25) < .02
+    assert np.median(mask[blue, 0]) > .98 and abs(np.median(mask[blue, 3]) - .75) < .02
+
+    # The raw FBX must hold the knob toward +Z with Y up: Unity's forward and up.
+    from io_scene_fbx import parse_fbx
+    def find(node, key):
+        """Yield every FBX element called key below node."""
+        for child in node.elems:
+            if child.id == key:
+                yield child
+            yield from find(child, key)
+    root = parse_fbx.parse(str(folder / "Block.fbx"))[0]
+    points = np.array(next(find(root, b"Vertices")).props[0]).reshape(-1, 3)
+    points = points / (points[:, 0].max() * 2)                # back to metres, block is 1 m wide
+    assert np.allclose(points.max(0), (.5, .5, 1.2), atol=.01), points.max(0)
+    assert np.allclose(points.min(0), (-.5, 0, -1), atol=.01), points.min(0)
+print("PASS")
