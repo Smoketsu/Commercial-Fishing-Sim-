@@ -95,54 +95,65 @@ namespace Minnow
         }
 
 #if UNITY_EDITOR
-        // Isolated review from the pier. Only the optic is advanced in fixed angular steps.
+        // Capture the actual HDRP Game view. Use the normal optic clock throughout the full turn.
         float? captureBearing;
+        public string LastSweepFolder {get;private set;}
 
         [ContextMenu("Capture kiln crossing (Play Mode at pier)")]
-        void CaptureKiln()
-        {
-            if(!Application.isPlaying||!isActiveAndEnabled||trip==null||sailing||captureBearing.HasValue||!skyLayer)
-            {
-                Debug.LogWarning("Start Bell Bank in Play Mode with the sky shader active and remain at the pier.");
-                return;
-            }
-            StartCoroutine(KilnFrames());
-        }
+        void CaptureKiln()=>StartCoroutine(CaptureFromHelm(false));
 
-        System.Collections.IEnumerator KilnFrames()
+        [ContextMenu("Capture full lighthouse sweep (Play Mode at pier)")]
+        void CaptureSweep()=>StartCoroutine(CaptureFromHelm(true));
+
+        public System.Collections.IEnumerator CaptureFromHelm(bool full)
         {
+            if(!Application.isPlaying||!isActiveAndEnabled||trip==null||sailing||captureBearing.HasValue||!skyLayer||Time.timeScale!=1)
+            {
+                Debug.LogWarning("Start Bell Bank in Play Mode with the sky shader active at normal speed and remain at the pier.");
+                yield break;
+            }
+            LastSweepFolder=null;
             string folder=System.IO.Path.Combine(Application.temporaryCachePath,"BellPoint-"+System.Guid.NewGuid().ToString("N"));
             System.IO.Directory.CreateDirectory(folder);
-            float fov=eyes.fieldOfView;
+            float fov=eyes.fieldOfView,previousStep=Time.captureDeltaTime;
             var endFrame=new WaitForEndOfFrame();
+            var report=new System.Text.StringBuilder("frame,clock,bearing\n");
+            string prefix=full?"Helm":"Kiln";
             try
             {
+                if(full)Time.captureDeltaTime=1f/25;
                 StartNightReturn();
                 // Reposition only this throwaway exercise. Keep the live ocean and normal helm camera.
                 safe=P(303.32f,321.45f);
                 ship.body.position=safe.U()+Vector3.up*.8f;
                 ship.body.rotation=Quaternion.Euler(0,220.5f,0);
                 eyes.fieldOfView=45.6f;
-                localClock=351;
-                for(int i=-20;i<51;i++)
+                localClock=full?345.16f:351f;
+                for(int i=-20;i<(full?300:51);i++)
                 {
                     yield return null;
                     if(!NightReturn)yield break;
                     external=scan=false;glance=52.35f;lean=.334f;
-                    captureBearing=150+1.2f*i;
+                    if(!full)captureBearing=150+1.2f*i;
+                    // Align the start once, before LateUpdate advances the clock.
+                    else if(i==0)localClock=346f-Time.deltaTime;
                     yield return endFrame;
                     if(i<0)continue;
+                    report.AppendLine(System.FormattableString.Invariant($"{i},{localClock:F5},{sweep.transform.eulerAngles.y:F4}"));
                     var frame=ScreenCapture.CaptureScreenshotAsTexture();
                     try
                     {
-                        System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder,$"Kiln-{i:000}.png"),frame.EncodeToPNG());
+                        System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder,$"{prefix}-{i:000}.png"),frame.EncodeToPNG());
                     }
                     finally{Destroy(frame);}
                 }
-                Debug.Log("Bell Point crossing frames saved in "+folder);
+                System.IO.File.WriteAllText(System.IO.Path.Combine(folder,"bearings.csv"),report.ToString());
+                if(full)LastSweepFolder=folder;
+                Debug.Log("Bell Point "+prefix+" frames saved in "+folder);
             }
             finally
             {
+                if(full)Time.captureDeltaTime=previousStep;
                 captureBearing=null;
                 if(eyes)eyes.fieldOfView=fov;
                 if(this&&isActiveAndEnabled&&NightReturn)ResetPier();

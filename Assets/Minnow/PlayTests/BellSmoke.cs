@@ -9,6 +9,35 @@ namespace Minnow
 {
     public sealed class BellSmoke
     {
+        // Run explicitly in the Editor with a visible, graphics-backed Game view.
+        [UnityTest,Explicit] public IEnumerator FullLighthouseSweep()
+        {
+            const string path="Assets/MinnowGenerated/BellBank.unity";
+            if(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null||Application.isBatchMode)
+                Assert.Ignore("The helm capture needs an interactive HDRP Game view.");
+            if(!System.IO.File.Exists(path))Assert.Ignore("Build Bell Bank first.");
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(path,new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var b=Object.FindFirstObjectByType<BellPractice>();
+            Assert.IsNotNull(b);
+            float step=Time.captureDeltaTime;
+            yield return b.CaptureFromHelm(true);
+            Assert.AreEqual(step,Time.captureDeltaTime,1e-6f);
+            Assert.IsFalse(b.NightReturn);
+            string folder=b.LastSweepFolder;
+            Assert.IsNotNull(folder);
+            var lines=System.IO.File.ReadAllLines(System.IO.Path.Combine(folder,"bearings.csv"));
+            Assert.AreEqual(301,lines.Length);
+            for(int i=0;i<300;i++)
+            {
+                var image=new System.IO.FileInfo(System.IO.Path.Combine(folder,$"Helm-{i:000}.png"));
+                Assert.IsTrue(image.Exists&&image.Length>0);
+                float bearing=float.Parse(lines[i+1].Split(',')[2],System.Globalization.CultureInfo.InvariantCulture);
+                Assert.Less(Mathf.Abs(Mathf.DeltaAngle(350+1.2f*i,bearing)),.2f,$"Frame {i}");
+            }
+            Debug.Log("Check frames 154–164 for the kiln crossing. Game view sequence in "+folder);
+        }
+
         [UnityTest] public IEnumerator SeparateBank()
         {
             const string path="Assets/MinnowGenerated/BellBank.unity";
