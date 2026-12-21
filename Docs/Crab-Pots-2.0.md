@@ -1,40 +1,83 @@
-# Commercial crab fishing 2.0 • Northbound integration trial
+# Northbound 2.0 • Two-player Unity handoff
 
-Base `main` at `63bb880b5e11888643a5a9491e27a3d86512ccf5`. Test on an isolated Unity 6 HDRP project. This change adds a practice viewer and a portable host model. **The Unity agent still needs to bind live crew, water and transport.** Nothing is registered in Sea Trial, company saves, inventory or economy. No merge is requested.
+This update answers the scripted second-player request in [the integration reply](Integration-Reply-2.0-crab-pots.md). Please run the two Windows players on one PC first. Return both logs and the actual in-game recordings for the host and client, including the failed landing and reconnect. Label scripted runs separately from sessions with two human players. Keep testing isolated.
 
-## Check the recorded landing first
+## Build the player
 
-1. Copy Assets/Minnow with metadata into the test project using the repository setup. Keep the Input System enabled. Let the editor compile.
-2. Choose **Minnow → Trials → Northbound 2.0 continuous haul** and enter Play. This creates an unsaved proxy scene. The red block marks a held brake. An amber guide means it is pulling. The latch flag turns amber when ready and green when secured.
-3. **R** restarts the recorded controls. **2** starts a local pair on one keyboard. Hold **Space** at 9.24 s, pull **F** at 12.02 s, ease F at 13.06 s and release Space at 14.58 s to lower. Tap **E** once both sides are down, around 18.10 s. Use the viewer clock. The trial supports one brake and release per approach. R or 2 resets a miss.
-4. Repeat with no guide pull and then with the brake almost one second late. Record rail contact, support state and whether both players can identify the useful braking point without the clock.
+1. Use the matching Unity 6 HDRP project with the Input System, NGO 2.4.4, Transport 2.5.2 and the complete Assets/Minnow from this branch. Use a disposable copy of the project. Do not regenerate Sea Trial. Stop any prior LAN test.
+2. Get the 2.1 art in a separate worktree from the repository root. If the full R6 model is already unpacked, only the final command is needed with its path. StageR6 requires Python and NumPy. It checks the pinned digest, converts axes and winding once, and emits the review deck beside the script. It requires no glTF package or package changes.
 
-The scene uses primitive shapes, a hull-relative observer and a scripted wave. It starts 16 s into the full pickup simulation. The pickup inputs up to handoff are automated. The 400 kg pot and moving bridle advance continuously in a transverse section. The original offline movie's rain, mesh drainage, posed crew, detailed vessel and sound are presentation references. They are not bundled as runtime assets.
+```powershell
+git fetch origin design/2.1-northbound
+git worktree add --detach ../NB20-Art f069181db333244d5e4cd2894558d7af3e0da3a1
+py -3 ../NB20-Art/Tools/Northbound/R6/Unpack.py full
+py -3 Tools/CrabPots/StageR6.py ../NB20-Art/Tools/Northbound/R6/Northbound-A2-R6.glb
+```
 
-## Bind Northbound
+3. Choose **Minnow → Trials → Northbound 2.0 LAN pair**. Select **Tools/CrabPots/Northbound.deck.bytes**. The command creates a separate folder in the Unity test project with a material, deck file and Pair scene. It does not change shared build settings. Verify that the asset and material are assigned. Leave that scene open.
+4. Choose **Minnow → Trials → Build Northbound LAN Windows**. The build includes just that scene. Allow multiple instances in the test project. Use matching Windows x64 players. No Steam, Relay, remote services or separate machines are required.
 
-Use [the separate R6 handoff](https://github.com/Smoketsu/Commercial-Fishing-Sim-/blob/4eec647f884e97684e077bd8e1f5cfcc857d3646/Docs/Northbound/R6/README.md). Use a separate worktree for the model, run its unpacker and import the full GLB into the disposable test project. Hide the six reference crew and any static hanging pot, line or block that duplicates the moving rig. Drag the vessel's unscaled, transom-centred transform into **Hull** on the trial component before Play. This bypasses the proxy deck. An assigned ship keeps its own motion.
+## One-command test with captures
 
-R6 retains the R5 station coordinates. Unity local axes are starboard, up, forward in metres. The table centre is (3.10, 0.85, 20.00), brake control (1.54, 1.19, 18.31), fixed line block (5.00, 2.94, 19.50). The prototype guide lead is (1.00, 1.28, 18.91). The trolley rises to U 5.25. The solver collapses the 0.50 m fore-aft difference between block and table. Check reach and clearance on R6. The extended trolley and guide are trial fittings.
+From the repository root, substitute the absolute path of the test project if needed.
 
-## Connect two peers
+```powershell
+powershell -NoProfile -File Tools/CrabPots/Launch-Pair.ps1 -Player "C:\Unity\FishingTrial\Build\NorthboundPair\NorthboundPair.exe" -Capture
+```
 
-- Use matching projects and the existing server authority pattern in CrewPeer. The base uses Motor.Dt of 0.02 s, NGO 2.4.4 and Unity Transport 2.5.2. SeaTrial selects protocol 17 or 19 under MINNOW_COMMERCIAL. This branch leaves those versions and the packet layout alone. Negotiate a matching test build before adding any new messages.
-- Instantiate one **CrabHaulHost** on the server with a fresh positive generation per run, replay false. Use **Claim** for Brake and Guide. Supply the sender from the transport. Derive eligibility on the server from station reach, permissions and current crew state. Never accept eligibility or sender identity from a client. A zero lease means rejected.
-- Send held states with monotonic sequences and the returned lease to **Input**. Keep refreshing both stations, including neutral states. Guide owns the latch action. Deliver latch edges reliably, check the result, and pass zero pull to latch. Call **Leave** on disconnect or lost eligibility. Call **Advance** once per host tick, even while paused. It runs twenty 1 ms substeps. Missing heartbeats pause this fixture after 15 ticks. A departed owner needs a new lease, and both owners must refresh. Pausing freezes the entire trial clock. Replace this with a live load hold before running an independently moving sea.
-- Read **Read()** on the host. Set **External** before scene startup on each viewer and supply **Present(pose)** from the adapter. External mode leaves cameras to Sea Trial. Send an initial full pose on join, then interpolate timestamped hull-local positions only within the same generation and pot ID. Use **NewerThan** for motion after initialization. Replicate lease, pause, latch and reset changes reliably and separately because pause can change at the same tick. Clients never simulate contacts or decide a latch. The pose is a presentation record, not a checkpoint or an NGO wire format.
-- Replace the prescribed Tilt, Lift and Surface together with actual hull motion and server Ocean.Height samples at the cage corners. Preserve the deck/world conversion once. Avoid applying the wave twice. The proxy has no crew impact, catch transaction, rack, save migration or full 3D rope collision implementation.
+The launcher starts one host and one joining player on 127.0.0.1 UDP 7820 with independent logs. It uses `-nbHost -nbAuto` and `-nbJoin 127.0.0.1 -nbAuto`. Neither window requires keyboard focus. Leave both visible during capture. For a faster test without PNGs omit `-Capture`. Each process writes a final **PASS NB20** or **FAIL NB20** line with tick, counts and terminal state, and exits 0 or 1. The launcher requires success on both. Its log directory is printed at startup. A timeout or missing result is a failure.
 
-## Portable evidence and requested live results
+| Run | Host / guest | Expected |
+|---|---|---|
+| 1 | Brake / guide | Zero rail strike, both supports, one secured pot |
+| 2 | Brake / guide | No guide pull, rail strike, eventual latch |
+| 3 | Brake / guide | Late brake, strike, latch refused |
+| 4 | Guide / brake | Client disconnects under tension around tick 540, returns with a new connection, takes the brake and finishes the same load |
 
-From Tools/CrabPots run `dotnet run -c Release` with .NET 8. It creates local Lead.csv, Voyage.csv and Checks.txt. Add three seconds to the landing clock to compare with the viewer. The default run checks the transfer and compares the replay with a two-sender host loop, including duplicate, stale and unauthorized input, a disconnect, expiry and takeover.
+The two clients send only their assigned controls in scripted mode. Each run compares the guest's received final pose to the server's full pose before proceeding. Require tick 1000, four matched results, two connections, one disconnect and one resumption per process. Collect exceptions and both logs on failure. The controlled pause while the station is vacant is deliberate in this practice scene. It does not model an unattended live winch on a sailing trip.
 
-| Recorded controls | Rail peak at 1 kHz | Outcome |
-| --- | ---: | --- |
-| Coordinated | 0 N | Touchdown 16.010 s, latched 18.101 s, 35 mm inboard |
-| No guide | 22,229 N | Rail strike followed by seating |
-| Brake 0.95 s later | 27,419 N | Rail strike, unsecured at 20 s |
+## Requested footage
 
-These are simulated game loads. The 2 kHz comparison reproduced all three outcomes. Quantizing the manual brake to a 50 Hz tick shifted the pot by at most 9.2 mm from replay in the tested host loop. Unity compilation and live multiplayer remain unverified.
+Each client with `-nbCapture` records its Unity Game view and a timestamped frames.csv to a separate directory printed as **NB20 capture**. Allow disk space for several thousand PNGs. Record both windows at the same resolution. After both processes exit, use the corresponding folders from one run. Run the command in a fresh output directory per pair. FFmpeg must be on PATH.
 
-Start with two peers, then repeat with four and six, first locally and then at 100 ms RTT with 2% loss. Swap the host and client station roles. Try simultaneous claims, delayed motion after a reset, loss of the guide during braking and a late join mid-swing. Check matching pot IDs, all eight corner positions at matched ticks, rail strikes, stable seating and exactly one latch. Report build SHA, vessel revision, host and remote video, corrections, peak error, test conditions and any blocked cases in Docs/Integration-Reply-2.0-crab-pots.md on the test branch.
+```powershell
+py -3 Tools/CrabPots/EncodePair.py "<host capture folder>" "<client capture folder>"
+```
+
+Return **NB20-host.mp4**, **NB20-client.mp4**, **NB20-pair.mp4**, the two CSVs, the logs and the tested SHA. Use separate links or artifact storage for videos. The encoder uses actual rendered frames from both players and preserves elapsed gaps. It creates silent video, aligns each view by its first recorded frame and holds the last frame. Compare CSV rows by tick when inspecting differences. Please add results and links in Docs/Integration-Reply-2.0-crab-pots.md on this feature branch. Do not substitute the prior offline movie.
+
+## Two people
+
+Run the same build on each PC without `-nbAuto`. Host on the local network, enter the host's address on the second machine and join. To record this run, launch each player with `-nbCapture`. One player per machine avoids focus conflicts. With both players connected, use Tab before starting to swap jobs. Host presses R for **Live**, or 1, 2, 3 for the labeled scripted cases. R restarts the drill. Press C to cycle station, exterior and follow views.
+
+- Brake station holds Space to arrest payout and releases it once to lower.
+- Guide station holds F to check the swing, releases F, then taps E when seated. Earlier latches are refused.
+- The host assigns two fixed stations. No free walking, voice, company saves, catch transactions or broader Sea Trial protocol changes are included. A disconnected guest can relaunch and rejoin. Use the same station input when returning under load.
+- Repeat with operator roles reversed. Check the visibility of the lever, guide and latch, delay in the controls, hull clearance and whether the crew can judge the moment without the clock. Record real network impairment separately from the ordered-input tests.
+
+## Braking fix and portable evidence
+
+The old replay applied at 9.23 s, between 50 Hz input ticks. The local pair used 9.24 s. The old Unity driver released the late case at 14.58 s even though its report listed 15.53 s. Reading one force per render frame also missed short spikes. All reference runs now use one 50 Hz schedule, with 20 physics steps per command. The solver accumulates peak forces every millisecond. Live inputs use timestamped keyboard edges, never a correction toward a successful result.
+
+| Drill | Brake on | Release | Guide | Latch | Rail / table peaks, N |
+|---|---:|---:|---|---:|---|
+| Coordinated | 462 | 729 | 601–652 | 905 | 0 / 9,150 |
+| No guide | 462 | 729 | none | 905 | 22,966 / 19,809 |
+| Late | 510 | 729 | 601–652 | 905 | 33,129 / 10,327 |
+
+Ticks are zero-based, measured from the first visible frame. Divide by 50 for seconds. Late is now exactly 48 ticks (0.96 s) later, with the same release. The old **Northbound 2.0 continuous haul** menu remains an offline proxy for quick checks. Read the new peak fields instead of estimating from rendered frames. Do not reuse the old frame-based PlayDriver as the timing reference.
+
+Run both commands with .NET 8 from Tools/CrabPots.
+
+```powershell
+dotnet run -c Release
+dotnet run -c Release -- --loopback
+```
+
+The portable checks cover the solver, handoff, leases, invalid inputs, both roles and 24 frame/arrival schedules with rejoin. The two-process loopback test uses TCP as an ordered test link. Neither test runs Unity Transport. Unity compilation, live NGO play, human feedback and actual footage must be verified on the Unity machine.
+
+## Scope
+
+The dedicated NGO practice session has its own protocol 202. The host simulates once per pair of ordered commands and returns complete poses. It pauses on a missing command, clears queued controls on a disconnect and refuses old generations, wrong roles and duplicates. The second station remains required throughout. This protects the trial result at the cost of visible stalls under poor connectivity.
+
+The trial uses the R6 deck, hull, gear, two station figures, markings and surface colors with simplified shading. It replaces the stationary review load and overlapping gear with the active rig. Check the R6 credits in Tools/Northbound/R6 on the art branch. The trial wave follows the transverse solver and the vessel rolls and heaves. This is a fixed-station drill with scripted pickup, one brake stroke and a working guide. It does not yet use production HDRP water, a freely piloted vessel, articulated player bodies or the full 3D rope and crew collision model.
