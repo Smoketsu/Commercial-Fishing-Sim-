@@ -68,7 +68,7 @@ namespace Minnow
                     for(int n=0;n<count;n++)
                     {
                         string file=Source(side,n);
-                        var entry=zip.CreateEntry(Path.GetFileName(file),CompressionLevel.NoCompression);
+                        var entry=zip.CreateEntry(Path.GetFileName(file),System.IO.Compression.CompressionLevel.NoCompression);
                         using(var src=File.OpenRead(file))
                         using(var dst=entry.Open())src.CopyTo(dst);
                     }
