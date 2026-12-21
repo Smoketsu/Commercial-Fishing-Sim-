@@ -2,7 +2,40 @@
 
 Branch `feature/0.9.4-ocean` starts at integrated main `7ad96af66b6cd133ce7b7f4d87fa047f600df93b`. Target Unity 6000.0 LTS HDRP 17.0.x on Windows. Use matching builds on all PCs. The standalone ocean branch uses protocol 15. Preserve the current integrated protocol for net testing. CFY4 and packet sizes are unchanged. This is an isolated integration candidate.
 
-## Storm wake and deployed net | Current Unity request
+## Current Unity request | Braking wash, close views and six players
+
+Apply the change following `879ca97` to the integrated project with commercial net practice and the latest SeaTrial controls. Keep the integrated protocol, audio, HUD and ship changes. Use the [ninth reply](Integration-Reply-0.9.4-ocean.md) and original GearWake as the baseline. Keep all earlier recordings intact. Return evidence under `Docs/Ocean/Storm-Integration/Unity/GearWake-Braking/` and append the tested revisions, hardware, Unity/HDRP versions, results and any missing runs to the integration reply.
+
+### What changed
+
+At 22.4 s the old CSV shows 1.604 kn ahead with signed wash −0.550. Reverse thrust moved the four prop footprints outboard while the speed-driven trail faded. At low speed a submerged reversing prop now divides part of that foam between the corners and a short central boil. It adds at most one display projection, no displacement decal, and fades away by 1.8 m/s astern. Forces, steering, audio, water search limits and network messages are unchanged. The new CSV field `brake_foam` measures the central patch before depth testing. It cannot prove visibility or occlusion.
+
+### Checked locally
+
+Run `dotnet run -c Release --project Tools/Checks` and `dotnet run -c Release --project Tools/Ocean/StormCheck` from the repo root. The ocean branch lacks NetGear and skips the six-seat portion. On a local copy of integrated `9e04907` with this patch, the portable suite printed 237 PASS lines. The pre-fix patch geometry failed the new braking assertion at 25 Hz. Updated tests cover 25, 50, 60 and 120 Hz, dry and missing prop samples, reset and spray strip attachment on both sides under roll.
+
+The original track replay on flat water produced center foam at all 82 low-speed steps with strong reverse wash. In a separate prescribed course with Watch and NetGear, the sixth seat joined at impact (38.80 s), one strike occurred, 14.51 m remained deployed, and reset cleared the net and retained the crew. These checks use no Unity renderer, network transport or PhysX.
+
+### Unity playback and camera checks
+
+1. Run Edit Mode and Play Mode twice, with graphics. Repeat FoamStorm alone and following PairedGameplay. Include FoamDay, DepthBands, AdaptiveClearance, CalmPortTurn and gear occlusion. Report unavailable, rejected, recovered and budget-limited samples separately from warm-up. Require zero unresolved queries. Keep failed logs and captures.
+2. Explicitly run both StormSailing tests below. They each capture a single host with the actual net and scripted winch operator. Within each pair, frame n matches step 2n of that pair's CSV. The two pairs run separately. Compare heading, speed and tick before pairing frames across runs.
+
+| Test | Return continuous 32 s, 25 fps clips | Telemetry |
+| --- | --- | --- |
+| TurnsAndReverse | StormWake-Exterior.mp4 and StormWake-Transom.mp4 | StormWake.csv |
+| CaptainAndDeckhand | CrewWake-Captain.mp4 and CrewWake-Deckhand.mp4 | CrewWake.csv |
+
+3. Check both turns, then watch 19.5–26 s in motion and scrub 22.4 s (frame 560) through zero speed. Compare the unchanged wide camera against the baseline. Check both corners and the center as sternway builds. Reject a hard switch, a bright stationary patch after reversal, foam on top of solid floats or hull, detached spray or an abrupt height jump. Check spray roots during peak roll. Include full-size paired stills at peak turn, braking and sustained reverse. If the line or mesh is too small or hidden, mark it unresolved and return a closer angle. Do not treat an active mesh as visual proof.
+
+### Live crew and performance
+
+1. Use matching standalone builds. In practice choose **Host net rig** and **Join net rig**. Start with a host and one guest, then a host and five guests. Use separate machines for acceptance. Label local clients sharing a PC as a load test. Keep scripted mates off. Run clean first, then repeat with 100 ms measured round trip and 2% loss each direction.
+2. Run **Moving front** at normal speed outside sheltered water. Film the captain steering toward the front and a real deckhand operating the winch. Keep the net out through a loaded turn and reverse. Include the exterior bow impact and close transom. Match water clock, vessel pose, gear, rain, blade motion and wake history by host tick. In a second pass start with five, join the sixth at peak weather and verify no duplicate strike or replayed crash. Exercise overboard rescue and reboarding, then a separate F2 tow during the storm. Check for stale wake, net, spray, glass and sounds across the epoch cut. Log any conflicting ownership, trap or forced reset.
+3. Profile separately from filming. Follow the [0.9.9 targets on main](https://github.com/Smoketsu/Commercial-Fishing-Sim-/blob/main/Docs/Minnow-0.9.9-Performance-Targets.md). Launch each normal player with `-stormProfile` alone for measurement. Enable Frame Timing Stats when building. Avoid `-vesselRun`, which drives a different trial. Once all six are present the observer waits 30 s then records 60 s. A crew drop restarts the window. Use a fresh launch for each view. Keep the rig loaded and hold heavy weather over the measuring window. Report partial weather coverage explicitly.
+4. Return each player's `MinnowProfiles/Storm-*.csv` from persistent data and the Player log. Label host, guest, view, role and hardware. Report average FPS, p95/p99, frames over 50 ms and actual time in storm. Zero CPU/GPU timings mean unavailable. Inspect weather and sea columns before classifying a run. At 1080p investigate heavy-storm average below 50 FPS, p95 over 25 ms, p99 over 33.3 ms or repeated spikes. Compare to the same route and quality on the previous build. Use a separate development profiler pass for wake, spray and windshield costs. Do not use fixed-step movie capture for timing.
+
+## Previous request | Storm wake and deployed net
 
 Apply the **wake commit immediately after `e648b3d`** on this branch to the integrated tree containing the eighth [Unity reply](Integration-Reply-0.9.4-ocean.md) and commercial net practice. `e648b3d` brings the two existing Unity compilation and startup fixes back to the feature branch. Skip it on integrated builds that already contain them. The independent helm lighting commit `e3197f1` stays separate. Preserve the integrated audio, helm, network, HUD and ship changes.
 

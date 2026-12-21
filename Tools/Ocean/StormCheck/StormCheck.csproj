@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9</LangVersion>
+    <DefineConstants Condition="Exists('../../../Assets/Minnow/Core/NetGear.cs')">$(DefineConstants);HAS_NET</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../Assets/Minnow/Core/*.cs" />
+  </ItemGroup>
+</Project>
