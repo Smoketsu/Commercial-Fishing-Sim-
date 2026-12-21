@@ -36,6 +36,40 @@ namespace Minnow
             previous=vessel.Pose;
         }
 
+        int gearSlot=-1,gearSteps;
+        public Watch StartGearTake()
+        {
+            StartStormTake(false,new V(260,0,190),V.UnitZ);
+            gearSlot=sim.Join(PracticeId);
+            if(gearSlot<0)throw new System.InvalidOperationException("No berth for winch operator");
+            gearSteps=0;
+            streams[gearSlot]=new InputWindow();
+            ref var mate=ref sim.Crew[gearSlot];
+            mate.Board(new V(-.78f,0,-4.12f));
+            mate.Yaw=239;mate.Pitch=44;
+            exterior=true;yaw=23;orbitHeight=39;
+            return sim;
+        }
+
+        Command StormCommand(int seq)
+        {
+            if(gearSlot<0)return new Command{Seq=seq,Yaw=yaw,Pitch=pitch};
+            if(sim.Crew[gearSlot].Id!=PracticeId)
+                throw new System.InvalidOperationException("Practice mate left the trial");
+            streams[gearSlot].Push(WakeCourse.Mate(gearSteps));
+            return WakeCourse.Helm(gearSteps++,seq,yaw,pitch);
+        }
+
+        public void PlaceWakeCamera(Camera camera,bool detail)
+        {
+            var f=display.Hull;
+            var horizon=Quaternion.Euler(0,f.Heading,0);
+            Vector3 focus=f.Origin.U()+horizon*(detail ? new Vector3(-1.6f,.3f,-6.4f):new Vector3(-1,0,-8));
+            camera.fieldOfView=detail ? 54:61;
+            var rotation=Quaternion.Euler(detail ? 28:39,f.Heading+(detail ? 34:23),0);
+            camera.transform.SetPositionAndRotation(focus+rotation*Vector3.back*(detail ? 11.5f:26),rotation);
+        }
+
         public void PlaceStormCamera(Camera other)
         {
             // Same frame as CameraPose. The second camera never drives the
@@ -52,6 +86,7 @@ namespace Minnow
 
         public void StopStormTake()
         {
+            gearSlot=-1;
             stormTake=false;
             ocean.CompareStormPresentation(false);
         }

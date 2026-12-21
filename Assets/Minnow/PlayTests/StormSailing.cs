@@ -13,7 +13,7 @@ namespace Minnow
 {
     // Two views of one host. A fresh camera pair and a single telemetry
     // stream per take, never a second simulation to get a different angle.
-    public sealed class StormSailing
+    public sealed partial class StormSailing
     {
         const int Steps=800,Settle=250;
         const int W=960,H=540;

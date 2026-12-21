@@ -315,7 +315,8 @@ namespace Minnow
                 int misses=ocean.DisplayMisses;
                 int unavailable=ocean.DisplayUnavailable,rejected=ocean.DisplayRejected;
                 int retries=ocean.DisplayRetries,recovered=ocean.DisplayRecovered;
-                int firstLoss=int.MinValue;
+                int wide=ocean.WideSearches,rescued=ocean.WideRecovered,limited=ocean.WideLimited;
+                int firstLoss=int.MinValue,firstWide=int.MinValue;
                 for(int tick=-625;tick<500;tick++)
                 {
                     bool photo=tick==30 || tick==255 || tick==317 || tick==475;
@@ -346,6 +347,7 @@ namespace Minnow
                     cam.transform.SetPositionAndRotation(focus-angle*Vector3.forward*(23.5f+53*hi-36*end),angle);
                     int displayStart=ocean.DisplaySamples;
                     fx.Show(frame,1,45+t,t<16?.7f:0,cam,false);
+                    if(firstWide==int.MinValue && ocean.WideSearches!=wide)firstWide=tick;
                     if(firstLoss==int.MinValue && ocean.DisplayMisses!=misses)
                     {
                         firstLoss=tick;
@@ -483,7 +485,9 @@ namespace Minnow
                     Time.timeScale=scale;
                 }
                 Debug.Log($"Wake {mode} course, retries={ocean.DisplayRetries-retries} recovered={ocean.DisplayRecovered-recovered} unavailable={ocean.DisplayUnavailable-unavailable} rejected={ocean.DisplayRejected-rejected}");
+                Debug.Log($"Wake {mode} prior rejects={ocean.WideSearches-wide} recovered by wide search={ocean.WideRecovered-rescued} budget hits={ocean.WideLimited-limited} first wide tick={(firstWide==int.MinValue?"none":firstWide.ToString())}");
                 Assert.That(ocean.DisplayMisses,Is.EqualTo(misses),"Inspect display projections");
+                Assert.That(ocean.WideRecovered-rescued,Is.EqualTo(ocean.WideSearches-wide),"Unresolved native wake search");
             }
             finally
             {

@@ -1,8 +1,44 @@
 # Tin Minnow 0.9.4 | Ocean and vessel physics
 
-Branch `feature/0.9.4-ocean` starts at integrated main `7ad96af66b6cd133ce7b7f4d87fa047f600df93b`. Target Unity 6000.0 LTS HDRP 17.0.x on Windows. Use the same protocol 15 build on all PCs. CFY4 and packet sizes are unchanged. This is an isolated integration candidate.
+Branch `feature/0.9.4-ocean` starts at integrated main `7ad96af66b6cd133ce7b7f4d87fa047f600df93b`. Target Unity 6000.0 LTS HDRP 17.0.x on Windows. Use matching builds on all PCs. The standalone ocean branch uses protocol 15. Preserve the current integrated protocol for net testing. CFY4 and packet sizes are unchanged. This is an isolated integration candidate.
 
-## Storm lighting, paired gameplay and wake regression | Current Unity request
+## Storm wake and deployed net | Current Unity request
+
+Apply the **wake commit immediately after `e648b3d`** on this branch to the integrated tree containing the eighth [Unity reply](Integration-Reply-0.9.4-ocean.md) and commercial net practice. `e648b3d` brings the two existing Unity compilation and startup fixes back to the feature branch. Skip it on integrated builds that already contain them. The independent helm lighting commit `e3197f1` stays separate. Preserve the integrated audio, helm, network, HUD and ship changes.
+
+### Reproduce the rejected searches
+
+1. In Unity 6000.0.58f1 with HDRP 17.0.4, use High Fidelity, GPU readback and the generated Sea Trial. Keep the current tuned water, storm exposure, foam assets, capture seed and clock. Run the portable checks and Edit Mode suite.
+2. Run **WakeImage.FoamStorm** alone and immediately after **StormSailing.PairedGameplay**. Run the complete Play Mode suite twice. Include FoamDay, CalmPortTurn, AdaptiveClearance, DepthBands and the existing gear occlusion checks. Preserve the old gameplay videos.
+3. Return first wide retry and first missed tick, rejected and unavailable samples, retries, recoveries, budget hits and frame time spikes for each run. Keep warmup separate. Require **zero unresolved searches across ticks −625 through 499**, including the old −64/−63 failures. Daylight should need no wider retries. If a failure remains, send the first target, clock, local and final errors and the console log. Leave the threshold and lead-in intact.
+
+### Return two synced gameplay videos
+
+Run **Minnow.StormSailing.TurnsAndReverse** explicitly in graphics-enabled Play Mode on the integrated project. A skip means the net or graphics dependency is missing and the capture is still outstanding. This is a practice host with a scripted mate and the commercial winch, net solver, floats and mesh. It does not certify network play. The test sets the initial conditions once, then uses live controls and vessel physics for the entire course. Allow six seconds for payout before recording.
+
+| Video time | Maneuver | Inspect |
+| --- | --- | --- |
+| 0–2 s | Straight with the net deployed | Visible float line and steady stern wash |
+| 2–8 s | Port turn | Curved inner trail and port roller clearance |
+| 8–16 s | Starboard turn | Crossing foam, marker, mesh and wake continuity |
+| 16–19.5 s | Straighten | Older wake stays in place as the boat moves |
+| 19.5–32 s | Brake through neutral and back down | Reverse jet, wash direction change, net and transom occlusion |
+
+The Console prints the temporary GearWake folder. Return the following under `Docs/Ocean/Storm-Integration/Unity/GearWake/` with the tested commits, XML, logs and next integration reply. Keep failed captures for review.
+
+- `StormWake-Exterior.mp4` and `StormWake-Transom.mp4`, 960 × 540, 800 frames each at 25 fps. If the encoder fails, return both numbered JPEG archives.
+- `StormWake.csv` with 50 Hz host data including payout. Video frame n corresponds to step 2n after payout.
+- Inspect both clips in motion for dark gaps, jumping wake height, overly bright foam, spray detachment, and foam drawn through solid hull, floats or gear. Report timestamps and paired stills at maximum turn and during sternway. A live mesh alone cannot establish correct occlusion.
+
+Require both turns over 12 degrees, at least 5 m of deployed net with three or more nodes and an active mesh throughout recording, zero host and display misses, and at least 1.5 continuous seconds moving astern faster than 1 m/s with reverse throttle, negative wash and retained wake stations.
+
+### Change and local evidence
+
+The original display search and five local retries run first. Only unresolved searches with native data available try two staggered rings around the best native candidate. The target stays fixed. Each retry must return a fresh native height within the existing limits of 0.35 m horizontal error and 20 m absolute height, both exclusive. The extra work is capped at 16 starts for each of 12 queries per frame. Unresolved queries still count as misses. Host sampling, forces and visual materials are unchanged.
+
+On four synthetic displacement fields of 8,192 queries each, the two folded cases went from 5 and 215 unresolved points to zero. Flat and gentle fields needed zero extra calls. A separate eight-heading exercise using the integrated Watch and NetGear with reduced vessel dynamics and translational net reaction kept about 14.5 m out. Port turns measured 52–71 degrees, starboard 80–92 degrees and sustained sternway 6.84–7.96 seconds. The simplified vessel omits the off-centre torque from net reaction. Unity must still verify HDRP, PhysX and visible results.
+
+## Storm lighting, paired gameplay and wake regression | Previous Unity request
 
 Apply the ocean commit after `dc9608c`. Run **StormSailing.PairedGameplay** and the full-suite wake checks in the [current integration handoff](Ocean/Storm-Sailing.md). Return the four gameplay videos, telemetry and repeated wake results under `Docs/Ocean/Storm-Integration/Unity/Gameplay/`. Keep [the seventh reply](Integration-Reply-0.9.4-ocean.md) and the original stills intact.
 
