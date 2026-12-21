@@ -1,0 +1,93 @@
+tile,use,mesh,F_m,S_m,U_m,reused_triangles,left_px,top_px,width_px,height_px
+NORTHBOUND   /   A2,face,Bridge outfit,9.168,0.405,5.289,2,12,676,1100,92
+RADIO,face,Bridge outfit,9.169,-1.924,5.351,2,1136,524,356,92
+CIRC,face,Bridge outfit,9.173,1.78,5.31,2,1516,576,252,92
+bin-01,face,Cold hold,11.965,-1.518,-2.33,2,1784,1504,124,80
+bin-06,face,Cold hold,11.965,-1.518,-1.72,2,1784,1608,124,80
+bin-02,face,Cold hold,12.713,-1.518,-2.33,2,1740,1712,124,80
+bin-07,face,Cold hold,12.713,-1.518,-1.72,2,1888,1712,124,80
+bin-03,face,Cold hold,13.461,-1.518,-2.33,2,1496,1732,124,80
+bin-08,face,Cold hold,13.461,-1.518,-1.72,2,12,1736,124,80
+bin-04,face,Cold hold,14.209,-1.518,-2.33,2,160,1736,124,80
+bin-09,face,Cold hold,14.209,-1.518,-1.72,2,308,1736,124,80
+bin-05,face,Cold hold,14.957,-1.518,-2.33,2,1644,1816,124,80
+bin-10,face,Cold hold,14.957,-1.518,-1.72,2,1792,1816,124,80
+bin-11,face,Cold hold,11.965,1.518,-2.33,2,1496,1836,124,80
+bin-16,face,Cold hold,11.965,1.518,-1.72,2,12,1840,124,80
+bin-12,face,Cold hold,12.713,1.518,-2.33,2,160,1840,124,80
+bin-17,face,Cold hold,12.713,1.518,-1.72,2,308,1840,124,80
+bin-13,face,Cold hold,13.461,1.518,-2.33,2,456,1844,124,80
+bin-18,face,Cold hold,13.461,1.518,-1.72,2,604,1844,124,80
+bin-14,face,Cold hold,14.209,1.518,-2.33,2,752,1844,124,80
+bin-19,face,Cold hold,14.209,1.518,-1.72,2,900,1844,124,80
+bin-15,face,Cold hold,14.957,1.518,-2.33,2,1048,1844,124,80
+bin-20,face,Cold hold,14.957,1.518,-1.72,2,1196,1844,124,80
+NB   02,face,Crane - knuckle and ram,18.5,-2.295,0.94,2,1136,640,252,92
+SORT  /  DOWN,face,Forecastle,26.348,-1.6,2.236,2,1412,692,472,92
+BAIT STORE,face,Forecastle,26.348,1.6,2.236,2,12,792,472,92
+STOP,face,Hauling gear,16.657,-1.165,0.903,2,1136,756,220,92
+LOCAL STOP,face,Hauling gear,16.664,-1.39,1.306,2,508,792,356,92
+BRAKE,face,Hauling gear,18.15,1.54,0.78,2,1380,808,248,92
+RADAR,face,Helm - display surround,9.404,-1.0,3.942,2,596,1620,548,88
+CHART,face,Helm - display surround,9.404,1.146,3.942,2,1168,1620,548,88
+PUMP     LIGHTS     HORN,face,Helm - steering wheel,9.392,-1.064,3.702,2,596,1732,876,88
+EXIT  /  STERN,face,House outfit,1.483,0.0,2.334,2,12,908,528,92
+CREW,face,House outfit,5.815,0.0,2.337,2,1652,808,364,92
+WORK DECK,face,House outfit,9.845,0.0,2.415,2,564,908,500,92
+MESS  /  BRIDGE,face,House outfit,10.137,0.0,2.539,2,1088,924,608,92
+NORTHBOUND,face,House outfit,10.323,0.372,5.778,2,12,1040,1056,92
+WATCH LIST,face,House outfit,6.955,3.154,2.311,2,1092,1040,680,92
+locker-01,face,House outfit,3.8,0.971,0.77,2,1644,1920,152,80
+locker-04,face,House outfit,3.8,0.971,1.78,2,1820,1920,152,80
+locker-02,face,House outfit,4.383,0.971,0.77,2,1344,1940,152,80
+locker-05,face,House outfit,4.383,0.971,1.78,2,12,1944,152,80
+locker-03,face,House outfit,4.966,0.971,0.77,2,188,1944,152,80
+locker-06,face,House outfit,4.966,0.971,1.78,2,364,1948,152,80
+LOW FLOW,face,Live wells,19.677,-1.318,-1.723,2,12,1156,436,92
+STOP,face,Live wells,19.681,-1.31,-1.569,2,1136,756,220,92
+CIRC  /  2 AUX,face,Live wells,19.688,-1.535,-1.166,2,472,1156,356,92
+LIVE  01,face,Live wells,16.91,-1.167,-2.115,2,852,1156,332,92
+LIVE  02,face,Live wells,18.827,-1.167,-2.115,2,1208,1156,332,92
+LIVE  03,face,Live wells,16.91,1.167,-2.115,2,1564,1156,332,92
+LIVE  04,face,Live wells,18.827,1.167,-2.115,2,12,1272,332,92
+HOLD,face,Lower passage,10.208,2.734,1.54,2,368,1272,372,92
+EXIT  /  UP,face,Lower passage,10.233,1.49,-1.16,2,764,1272,416,92
+LIVE WELLS,face,Lower passage,15.637,0.0,-0.415,2,1204,1272,464,92
+BOX HOLD,face,Lower passage,15.863,0.0,-0.415,2,12,1388,464,92
+SORT ROOM,face,Lower passage,19.937,0.0,-0.415,2,500,1388,464,92
+LIVE WELLS,face,Lower passage,20.163,0.0,-0.415,2,1204,1272,464,92
+LIVE  /  INTAKE,face,Receiving hatch,23.503,1.95,0.688,2,988,1388,416,92
+WAIT FOR TANK,face,Receiving hatch,24.615,1.95,1.53,2,1428,1388,488,92
+UP  /  BOW,face,Sorting,30.617,0.0,-1.24,2,12,1504,416,92
+MANUAL BYPASS,face,Sorting,22.62,-1.437,-1.932,2,452,1504,724,92
+SORT  /  01,face,Sorting,21.48,1.136,-1.915,2,1200,1504,560,92
+RECEIVE,face,Sorting,23.13,1.136,-1.915,2,12,1620,560,92
+side STB,paint,Hull - formed plates,6.08333,4.49325,-0.8075,16,12,328,596,172
+side PORT,paint,Hull - formed plates,6.08333,-4.49325,-0.8075,16,632,328,596,172
+stern,paint,Hull - formed plates,-0.0,0.0,-0.73483,4,12,524,924,128
+bow STB,paint,Hull - strakes,31.5,2.87254,1.5295,24,12,12,508,292
+bow PORT,paint,Hull - strakes,31.5,-2.87254,1.5295,24,544,12,508,292
+engine,dial,Engineering - prior refit,4.491,2.305,-1.164,32,1076,12,292,292
+engine,dial,Engineering - prior refit,6.129,2.305,-1.164,32,1076,12,292,292
+engine,dial,Engineering - prior refit,6.948,2.305,-1.164,32,1076,12,292,292
+engine,dial,Engineering - prior refit,2.23,2.398,-1.049,32,1076,12,292,292
+engine,dial,Engineering - prior refit,3.247,2.398,-1.049,32,1076,12,292,292
+engine,dial,Engineering - prior refit,1.623,-0.39,-1.479,32,1076,12,292,292
+engine,dial,Engineering - prior refit,1.623,0.0,-1.479,32,1076,12,292,292
+engine,dial,Engineering - prior refit,1.623,0.39,-1.479,32,1076,12,292,292
+engine,dial,Engineering - prior refit,7.928,-0.159,-1.318,32,1076,12,292,292
+engine,dial,Engineering - prior refit,7.928,0.117,-1.318,32,1076,12,292,292
+engine,dial,Engineering - prior refit,7.928,0.393,-1.318,32,1076,12,292,292
+helm,dial,Helm - binnacle,9.431,-1.96,4.137,28,1392,12,292,292
+helm,dial,Helm - binnacle,9.431,-1.586,4.137,28,1392,12,292,292
+helm,dial,Helm - binnacle,9.431,-0.382,4.137,28,1392,12,292,292
+helm,dial,Helm - binnacle,9.431,0.592,4.137,28,1392,12,292,292
+helm,dial,Helm - binnacle,9.431,1.583,4.137,28,1392,12,292,292
+note 2,watch card,Galley,6.686,3.212,1.7,2,1708,12,148,164
+note 3,watch card,Galley,6.686,3.212,2.13,2,1880,12,148,164
+note 4,watch card,Galley,7.102,3.212,1.7,2,1708,200,148,164
+note 5,watch card,Galley,7.102,3.212,2.13,2,1880,200,148,164
+note 6,watch card,Galley,7.518,3.212,1.7,2,1252,328,148,164
+note 7,watch card,Galley,7.518,3.212,2.13,2,1424,328,148,164
+note 0,watch card,Galley,6.27,3.212,1.7,2,1596,388,148,164
+note 1,watch card,Galley,6.27,3.212,2.13,2,1768,388,148,164

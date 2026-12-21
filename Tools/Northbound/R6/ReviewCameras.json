@@ -1,0 +1,100 @@
+[
+  {
+    "station": "Cold hold",
+    "eyeUnityS_U_F": [
+      0.42,
+      -1.295,
+      14.08
+    ],
+    "targetUnityS_U_F": [
+      1.6,
+      -1.94,
+      13.5
+    ],
+    "horizontalFov": 69
+  },
+  {
+    "station": "Switchboard",
+    "eyeUnityS_U_F": [
+      1.54,
+      -1.365,
+      7.22
+    ],
+    "targetUnityS_U_F": [
+      2.35,
+      -1.33,
+      6.42
+    ],
+    "horizontalFov": 78
+  },
+  {
+    "station": "Lower passage",
+    "eyeUnityS_U_F": [
+      0.22,
+      -1.25,
+      16.84
+    ],
+    "targetUnityS_U_F": [
+      0.83,
+      -2.76,
+      18.31
+    ],
+    "horizontalFov": 77
+  },
+  {
+    "station": "Crew lockers",
+    "eyeUnityS_U_F": [
+      -0.12,
+      1.03,
+      3.65
+    ],
+    "targetUnityS_U_F": [
+      0.81,
+      0.29,
+      4.23
+    ],
+    "horizontalFov": 53
+  },
+  {
+    "station": "Port vent",
+    "eyeUnityS_U_F": [
+      -3.95,
+      1.67,
+      6.46
+    ],
+    "targetUnityS_U_F": [
+      -2.78,
+      1.55,
+      7.45
+    ],
+    "horizontalFov": 65
+  },
+  {
+    "station": "Searchlight",
+    "eyeUnityS_U_F": [
+      1.7,
+      4.56,
+      4.19
+    ],
+    "targetUnityS_U_F": [
+      2.56,
+      4.225,
+      3.77
+    ],
+    "horizontalFov": 48
+  },
+  {
+    "station": "Tool rail",
+    "eyeUnityS_U_F": [
+      1.73,
+      -1.265,
+      7.67
+    ],
+    "targetUnityS_U_F": [
+      2.91,
+      -1.27,
+      8.23
+    ],
+    "horizontalFov": 52
+  }
+]

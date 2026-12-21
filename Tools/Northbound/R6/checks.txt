@@ -1,0 +1,20 @@
+Northbound-A2-R6.glb {'bytes': 39586760, 'meshes': 67, 'primitives': 204, 'vertices': 744606, 'triangles': 369474} 124 mapped panels
+SHA-256 c43685e48af92d29dff79d581c29326ffe865edcb6aa2c2a4267ff0ad72fe6d0
+Northbound-A2-R6-Exterior.glb {'bytes': 14415908, 'meshes': 31, 'primitives': 87, 'vertices': 269387, 'triangles': 125737} 60 mapped panels
+SHA-256 d3add43a6140287a8d958f65b9d24149194674a456139f711975acbb1608d52c
+Port passage 0.464 House - portholes and vents
+Bow to port 0.61 Deck
+Rack crossing 0.484 Lower passage
+Mess to bunk exit 0.447 House - portholes and vents
+Rail to intake 0.553 Receiver - lid hinges
+Runner to intake 0.53 Table
+Refused basket 0.555 Receiving hatch
+Sort to wells 0.58 Crew - Tank
+Lower passage 0.442 Forecastle
+Bridge landing 0.479 House
+['A2 R6', 1.95, 1.47, 'clear', 'clear', 'clear', 'clear', np.str_('Table')]
+['A2 R6', 1.95, 1.63, 'clear', 'clear', 'clear', 'clear', np.str_('Table')]
+['A2 R6', 1.95, 1.81, 'clear', 'clear', 'clear', 'clear', np.str_('Table')]
+['A2 R6', -1.96, 1.47, np.str_('Helm - binnacle'), 'clear', np.str_('Crew - Brake'), 'clear', 'clear']
+['A2 R6', -1.96, 1.63, np.str_('House - exterior trim'), 'clear', np.str_('Crew - Brake'), 'clear', 'clear']
+['A2 R6', -1.96, 1.81, np.str_('House - exterior trim'), 'clear', np.str_('Crew - Brake'), 'clear', 'clear']

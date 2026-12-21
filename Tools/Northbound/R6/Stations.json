@@ -1,0 +1,525 @@
+{
+  "study": "NB-A2-34.6",
+  "basis": "F,S,U metres from transom at deck height. Unity = (S,U,F). GLB = (S,U,-F).",
+  "positions": {
+    "wheel": [
+      9.06,
+      0.105,
+      4.023
+    ],
+    "brake": [
+      18.31,
+      1.54,
+      1.19
+    ],
+    "line_block": [
+      19.5,
+      5,
+      2.94
+    ],
+    "rack_crane": [
+      18.5,
+      -1.78,
+      0
+    ],
+    "davit": [
+      21.83,
+      4.14,
+      0
+    ],
+    "table": [
+      20,
+      3.1,
+      0.85
+    ],
+    "local_stop": [
+      16.63,
+      -1.165,
+      1.08
+    ],
+    "intake": [
+      24.15,
+      1.95,
+      0.95
+    ],
+    "hold_waiting": [
+      24.1,
+      3.29,
+      0
+    ],
+    "receiver": [
+      24.15,
+      1.95,
+      -1.34
+    ],
+    "manual_bench": [
+      22.65,
+      -2.19,
+      -1.85
+    ],
+    "circulation": [
+      19.7,
+      -1.53,
+      -1.35
+    ],
+    "ladder_hold": [
+      10.98,
+      2.82,
+      0
+    ],
+    "bow_stair": [
+      26.89,
+      -1.6,
+      0
+    ],
+    "rescue": [
+      0,
+      -2,
+      0
+    ],
+    "aft_door": [
+      1.3,
+      0,
+      0
+    ],
+    "mess": [
+      6.955,
+      2.19,
+      0.98
+    ],
+    "bridge_stair": [
+      6.23,
+      -1.66,
+      3.15
+    ],
+    "engine_stair": [
+      6.23,
+      -1.66,
+      0
+    ],
+    "live_01": [
+      16.91,
+      -2.14,
+      -1.755
+    ],
+    "live_02": [
+      18.827,
+      -2.14,
+      -1.755
+    ],
+    "live_03": [
+      16.91,
+      2.14,
+      -1.755
+    ],
+    "live_04": [
+      18.827,
+      2.14,
+      -1.755
+    ]
+  },
+  "views": [
+    {
+      "label": "Northbound",
+      "eye": [
+        3.1,
+        32.2,
+        15.4
+      ],
+      "yaw_to_starboard": -67,
+      "pitch_up": -22
+    },
+    {
+      "label": "Helm",
+      "eye": [
+        8.23,
+        0.105,
+        4.65
+      ],
+      "yaw_to_starboard": 0,
+      "pitch_up": -23
+    },
+    {
+      "label": "Haul window",
+      "eye": [
+        8.97,
+        1.964,
+        4.775
+      ],
+      "yaw_to_starboard": 7,
+      "pitch_up": -16
+    },
+    {
+      "label": "Chart desk",
+      "eye": [
+        5.66,
+        0.91,
+        4.73
+      ],
+      "yaw_to_starboard": 127,
+      "pitch_up": -19
+    },
+    {
+      "label": "Mess & galley",
+      "eye": [
+        9.035,
+        0.26,
+        1.64
+      ],
+      "yaw_to_starboard": 134,
+      "pitch_up": -10
+    },
+    {
+      "label": "Crew bunks",
+      "eye": [
+        5.24,
+        0.04,
+        1.61
+      ],
+      "yaw_to_starboard": 180,
+      "pitch_up": -11
+    },
+    {
+      "label": "Port passage",
+      "eye": [
+        11.01,
+        -3.18,
+        1.62
+      ],
+      "yaw_to_starboard": 173,
+      "pitch_up": -15
+    },
+    {
+      "label": "Rack crane",
+      "eye": [
+        16.43,
+        -3.65,
+        1.64
+      ],
+      "yaw_to_starboard": 48,
+      "pitch_up": 21
+    },
+    {
+      "label": "Hauling rail",
+      "eye": [
+        17.02,
+        0.045,
+        1.627
+      ],
+      "yaw_to_starboard": 39,
+      "pitch_up": 0
+    },
+    {
+      "label": "Receiving hatch",
+      "eye": [
+        22.09,
+        0.033,
+        1.61
+      ],
+      "yaw_to_starboard": 41,
+      "pitch_up": -14
+    },
+    {
+      "label": "Bow doors",
+      "eye": [
+        23.67,
+        -1.53,
+        1.635
+      ],
+      "yaw_to_starboard": 15,
+      "pitch_up": -4
+    },
+    {
+      "label": "Bait store",
+      "eye": [
+        26.97,
+        1.554,
+        1.62
+      ],
+      "yaw_to_starboard": 5,
+      "pitch_up": -15
+    },
+    {
+      "label": "Foredeck",
+      "eye": [
+        31.76,
+        -0.25,
+        4.01
+      ],
+      "yaw_to_starboard": 180,
+      "pitch_up": -16
+    },
+    {
+      "label": "Sorting room",
+      "eye": [
+        25.86,
+        -0.082,
+        -1.228
+      ],
+      "yaw_to_starboard": 158,
+      "pitch_up": -11
+    },
+    {
+      "label": "Manual bypass",
+      "eye": [
+        21.47,
+        0.173,
+        -1.27
+      ],
+      "yaw_to_starboard": -61,
+      "pitch_up": -17
+    },
+    {
+      "label": "Live wells",
+      "eye": [
+        19.63,
+        -0.038,
+        -1.23
+      ],
+      "yaw_to_starboard": 177,
+      "pitch_up": -24
+    },
+    {
+      "label": "Box hold",
+      "eye": [
+        15.24,
+        0.006,
+        -1.227
+      ],
+      "yaw_to_starboard": 180,
+      "pitch_up": -14
+    },
+    {
+      "label": "Hold ladder",
+      "eye": [
+        12.14,
+        0.56,
+        -1.24
+      ],
+      "yaw_to_starboard": 126,
+      "pitch_up": 6
+    },
+    {
+      "label": "Engine room",
+      "eye": [
+        8.485,
+        1.649,
+        -1.249
+      ],
+      "yaw_to_starboard": 199,
+      "pitch_up": -11
+    },
+    {
+      "label": "Recovery ladder",
+      "eye": [
+        0.835,
+        -2.695,
+        1.54
+      ],
+      "yaw_to_starboard": 143,
+      "pitch_up": -51
+    }
+  ],
+  "routes": [
+    {
+      "label": "Port passage",
+      "deck": 0,
+      "FS": [
+        [
+          25.37,
+          -3.38
+        ],
+        [
+          11,
+          -3.38
+        ],
+        [
+          1.44,
+          -3.38
+        ],
+        [
+          0.67,
+          -3.34
+        ],
+        [
+          0.67,
+          -2.0
+        ]
+      ]
+    },
+    {
+      "label": "Bow to port",
+      "deck": 0,
+      "FS": [
+        [
+          26.05,
+          -1.62
+        ],
+        [
+          25.38,
+          -1.62
+        ],
+        [
+          25.38,
+          -3.38
+        ]
+      ]
+    },
+    {
+      "label": "Rack crossing",
+      "deck": 0,
+      "FS": [
+        [
+          10.9,
+          1.86
+        ],
+        [
+          10.9,
+          -3.38
+        ]
+      ]
+    },
+    {
+      "label": "Mess to bunk exit",
+      "deck": 0,
+      "FS": [
+        [
+          10.9,
+          0
+        ],
+        [
+          0.675,
+          0
+        ],
+        [
+          0.675,
+          -2
+        ]
+      ]
+    },
+    {
+      "label": "Rail to intake",
+      "deck": 0,
+      "FS": [
+        [
+          21.79,
+          1.45
+        ],
+        [
+          22.24,
+          1.21
+        ],
+        [
+          22.78,
+          0.82
+        ],
+        [
+          23.4,
+          0.82
+        ]
+      ]
+    },
+    {
+      "label": "Runner to intake",
+      "deck": 0,
+      "FS": [
+        [
+          21.71,
+          2.57
+        ],
+        [
+          22.38,
+          2.64
+        ],
+        [
+          22.68,
+          2.07
+        ]
+      ]
+    },
+    {
+      "label": "Refused basket",
+      "deck": 0,
+      "FS": [
+        [
+          22.68,
+          2.07
+        ],
+        [
+          22.72,
+          3.29
+        ],
+        [
+          23.06,
+          3.29
+        ]
+      ]
+    },
+    {
+      "label": "Sort to wells",
+      "deck": -2.85,
+      "FS": [
+        [
+          24.01,
+          0
+        ],
+        [
+          16.47,
+          0
+        ]
+      ]
+    },
+    {
+      "label": "Lower passage",
+      "deck": -2.85,
+      "FS": [
+        [
+          30.1,
+          -1.59
+        ],
+        [
+          30.1,
+          0
+        ],
+        [
+          11.0,
+          0
+        ],
+        [
+          10.99,
+          2.82
+        ]
+      ]
+    },
+    {
+      "label": "Bridge landing",
+      "deck": 3.15,
+      "FS": [
+        [
+          8.85,
+          1.72
+        ],
+        [
+          8.85,
+          1.16
+        ],
+        [
+          7.38,
+          1.08
+        ],
+        [
+          7.31,
+          -0.6
+        ],
+        [
+          5.79,
+          -0.6
+        ],
+        [
+          5.79,
+          -1.65
+        ]
+      ]
+    }
+  ]
+}

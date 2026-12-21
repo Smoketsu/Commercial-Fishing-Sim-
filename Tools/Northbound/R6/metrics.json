@@ -1,0 +1,48 @@
+{
+  "full": {
+    "R4": {
+      "meshes": 67,
+      "primitives": 200,
+      "triangles": 505128,
+      "vertices": 1180984,
+      "bytes": 51747964
+    },
+    "R5": {
+      "meshes": 67,
+      "primitives": 199,
+      "triangles": 478019,
+      "vertices": 1113112,
+      "bytes": 51045364
+    },
+    "R6": {
+      "meshes": 67,
+      "primitives": 204,
+      "triangles": 369474,
+      "vertices": 744606,
+      "bytes": 39586760
+    }
+  },
+  "exterior": {
+    "R4": {
+      "meshes": 29,
+      "primitives": 84,
+      "triangles": 150979,
+      "vertices": 311014,
+      "bytes": 23375012
+    },
+    "R5": {
+      "meshes": 31,
+      "primitives": 84,
+      "triangles": 144197,
+      "vertices": 298789,
+      "bytes": 15441736
+    },
+    "R6": {
+      "meshes": 31,
+      "primitives": 87,
+      "triangles": 125737,
+      "vertices": 269387,
+      "bytes": 14415908
+    }
+  }
+}
