@@ -108,6 +108,10 @@ namespace Minnow
             Assert.IsFalse(b.FogRun);
             b.SetFogRun(true);
             Assert.IsTrue(b.FogRun);
+            var panel=b.view.panel;
+            var original=new MaterialPropertyBlock();
+            panel.GetPropertyBlock(original);
+            var material=panel.sharedMaterial;
             b.StartNightReturn();
             Assert.IsTrue(b.NightReturn);
             Assert.IsFalse(b.FogRun);
@@ -117,6 +121,33 @@ namespace Minnow
             Assert.IsTrue(station.gameObject.activeInHierarchy);
             var optic=station.Find("Rotating optic");
             yield return null;
+            var mount=b.view.hull.Find("Night helm downlight");
+            Assert.IsNotNull(mount);
+            var downlight=mount.GetComponent<Light>();
+            Assert.IsTrue(downlight.enabled && downlight.intensity>0);
+            Assert.AreEqual(LightType.Spot,downlight.type);
+            Assert.AreEqual(0f,downlight.GetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>().volumetricDimmer);
+            foreach(var target in new[]{b.view.wheel,panel.transform})
+            {
+                var delta=target.position-mount.position;
+                Assert.Less(delta.magnitude,downlight.range);
+                Assert.Less(Vector3.Angle(mount.forward,delta),downlight.spotAngle*.5f);
+            }
+            Assert.Less(mount.localPosition.z+downlight.range,4.38f,"Keep off front panes");
+            var props=new MaterialPropertyBlock();
+            panel.GetPropertyBlock(props);
+            Assert.AreSame(material,panel.sharedMaterial);
+            Assert.Greater(props.GetVector("_EmissiveColor").x,original.GetVector("_EmissiveColor").x);
+            Assert.IsNotNull(props.GetTexture("_EmissiveColorMap"));
+            Assert.AreSame(original.GetTexture("_EmissiveColorMap"),props.GetTexture("_EmissiveColorMap"));
+            b.helmDimmer=0;
+            yield return null;
+            Assert.IsFalse(downlight.enabled);
+            panel.GetPropertyBlock(props);
+            Assert.AreEqual(original.GetVector("_EmissiveColor"),props.GetVector("_EmissiveColor"));
+            b.helmDimmer=1;
+            yield return null;
+            Assert.IsTrue(downlight.enabled);
             var lamp=optic.GetComponent<Light>();
             Assert.IsTrue(lamp.enabled);
             Assert.Greater(lamp.intensity,0);
@@ -131,6 +162,10 @@ namespace Minnow
                 FindObjectsSortMode.None).Length);
             b.SendMessage("ResetPier");
             Assert.IsFalse(b.NightReturn);
+            Assert.IsFalse(downlight.enabled);
+            panel.GetPropertyBlock(props);
+            Assert.AreEqual(original.GetVector("_EmissiveColor"),props.GetVector("_EmissiveColor"));
+            Assert.AreSame(original.GetTexture("_BaseColorMap"),props.GetTexture("_BaseColorMap"));
             Assert.IsFalse(station.gameObject.activeSelf);
             Assert.AreEqual(0,b.Session.Boxes);
             Assert.AreEqual(Harbor.DayTicks,b.Session.Left);

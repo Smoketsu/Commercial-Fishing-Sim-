@@ -26,7 +26,7 @@ namespace Minnow
             report=default;
         }
         int route=1,drag=-1,pierView;
-        float lastChart,lastDash,oldStep,glance,lean;
+        float lastChart,lastDash,oldStep,glance,lean,dashLook;
         V safe;
         ulong seat=2;
         string notice="";
@@ -50,6 +50,7 @@ namespace Minnow
         void ResetPier()
         {
             LeaveNight();
+            dashLook=0;
             sailing=scan=external=waitRelease=false;seat=2;glance=lean=0;ocean.LocalSea(0);pierView=0;drag=-1;lastBell=-1;noticeTo=0;
             report=default;
             foreach(var a in bells)a.Stop();
@@ -115,6 +116,9 @@ namespace Minnow
                 if(scan)chart.Center=Fishery.Flat(f.Origin);
                 else external=!external;
             }
+            // A deliberate glance at the physical controls. Preserve the normal horizon and FOV.
+            bool checkDash=NightReturn && !external && !scan && !chart.Compare && k.downArrowKey.isPressed;
+            dashLook=Mathf.MoveTowards(dashLook,checkDash?1:0,Time.deltaTime*4);
             if((fogRun||NightReturn)&&k.qKey.wasPressedThisFrame&&!chart.Compare)
             {
                 if(scan)
@@ -246,9 +250,11 @@ namespace Minnow
             }
             else
             {
-                cam.position=f.World(Deck.Pilot+V.UnitY*Deck.Eye(1)+V.UnitX*lean).U();
+                float tilt=Mathf.SmoothStep(0,1,dashLook);
+                cam.position=f.World(Deck.Pilot+V.UnitY*Deck.Eye(1)+V.UnitX*(lean*(1-tilt))).U();
                 var attitude=Quaternion.LookRotation(f.Direction(V.UnitZ).U(),f.Direction(V.UnitY).U());
-                cam.rotation=attitude*Quaternion.Euler(Mathf.Lerp(7,-1,Mathf.Abs(glance)/65),glance,0);
+                float pitch=Mathf.Lerp(7,-1,Mathf.Abs(glance)/65);
+                cam.rotation=attitude*Quaternion.Euler(Mathf.Lerp(pitch,39,tilt),glance*(1-tilt),0);
             }
             if(sailing&&!trip.Done)ocean.contact.Show(f,1,trip.Sea.Tick*.02f,w.Throttle,eyes,false);
             Weather();AnimatePort(f);
@@ -343,11 +349,12 @@ namespace Minnow
                 Harbor.Inside(f)?"Ease below 2 kn before tying":Inlet.Range(f.Origin,Harbor.Berth)<90?
                 "Line up between the four lamps   /   Slow below 2 kn":"N + Q   Mate call   /   Q   Read back";
             Bar(h-100,Time.time<noticeTo?notice:NightReturn?order:trip.Log+$"    /    Set {trip.Progress}%   Wet {trip.Pending}   Deck {trip.Loose}   Secured {trip.Fish}");
-            Bar(h-68,NightReturn?$"Bell Quay   /   {trip.Fish} herring   •   {Harbor.Speed(f):0.0} kn   •   N   Chart   /   Space   Neutral":"N  Chart    Y  Return bends    T  Pocket    R  Rod    B  Brake    Hold J  Haul    K  Latch    X  Cut");
+            Bar(h-68,NightReturn?$"Bell Quay   /   {trip.Fish} herring   •   {Harbor.Speed(f):0.0} kn   •   N  Chart  /  Space  Neutral"+(external?"":"  /  Hold Down  Instruments"):"N  Chart    Y  Return bends    T  Pocket    R  Rod    B  Brake    Hold J  Haul    K  Latch    X  Cut");
             Bar(h-36,$"M  Tie   /   Hold H  Sell {trip.HoldTicks*100/43}%    •    {(fogRun?"Fog run":"F  Fog")}   U  Local sound   C  Camera   V  Swap mate   F8  Reset");
         }
         void OnDestroy()
         {
+            if(helmLamp)Destroy(helmLamp.gameObject);
             if(oldStep>0)Time.fixedDeltaTime=oldStep;
             if(dash)Destroy(dash);if(mapTexture)Destroy(mapTexture);
             if(shiftMesh)Destroy(shiftMesh);
