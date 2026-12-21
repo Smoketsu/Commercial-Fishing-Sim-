@@ -1,0 +1,22 @@
+{
+  "Skipper": {
+    "frames": 2456,
+    "elapsed_s": 60.00797360000009,
+    "fps": 40.92789428903495,
+    "p50_ms": 24.4073,
+    "p95_ms": 28.8497,
+    "p99_ms": 29.5301,
+    "over_50_ms": 0,
+    "first_tick": 1424,
+    "last_tick": 4423,
+    "max_boxes": 0,
+    "medians": {
+      "cpu_ms": null,
+      "gpu_ms": null,
+      "draw_calls": 109.0,
+      "setpass": 36.0,
+      "triangles": 394483.0,
+      "texture_bytes": 84330177.0
+    }
+  }
+}

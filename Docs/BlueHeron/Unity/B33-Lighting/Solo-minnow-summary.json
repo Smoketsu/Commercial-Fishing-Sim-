@@ -1,0 +1,22 @@
+{
+  "Minnow1": {
+    "frames": 11220,
+    "elapsed_s": 60.00420319999977,
+    "fps": 186.98690094429918,
+    "p50_ms": 5.2898,
+    "p95_ms": 6.215,
+    "p99_ms": 6.5975,
+    "over_50_ms": 0,
+    "first_tick": 1502,
+    "last_tick": 4502,
+    "max_boxes": -1,
+    "medians": {
+      "cpu_ms": 5.2446,
+      "gpu_ms": 5.0176,
+      "draw_calls": 927.0,
+      "setpass": 54.0,
+      "triangles": 1149315.0,
+      "texture_bytes": 109122933.0
+    }
+  }
+}

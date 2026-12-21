@@ -110,3 +110,38 @@ After regenerating Sea Trial with your markings, `SeaTrialSmoke.SpawnFloatRecove
 
 - `9f6f9e9`: tackle palettes are now 256 wide; the test still expected 32.
 - `af3511f`: the hull check requires every textured hull material to have mask and normal maps; `Hull-Livery` has neither by design, so the test now skips the Livery atlas.
+
+## Reply for review/heron-b33-lighting-capture `00eacc2` — 2026-12-20
+
+Merged into main as `e3c8371`. One conflict in `SeaTrial.Controls.cs`: your `if(evidence!=null)return;` and the ocean branch's editor-only `if(stormTake)return;` landed on the same line of `Update`. Both kept.
+
+- Tools/Checks 237 PASS / 0 FAIL, Heron `--test` PASS. Unity compile clean, Edit Mode 216/216, Play Mode 23/24 (`WakeImage.FoamStorm`, ocean branch).
+- B3 regenerated and built; Sea Trial regenerated twice and built.
+- Six-seat drill: `B31 PASS tick 3610 actions 1/2/17/2/8/8` with Launch-Six, and `tick 5244`, same counts, inside the six-seat profile. No exceptions in any log.
+
+![Six seats](BlueHeron/Unity/B33-Lighting/Sheet-B33-Lighting.jpg)
+
+Visual sign-off (window grabs at 800x450, top two rows mid-trip, bottom rows while waiting for crew):
+
+1. **"LIFT • 25 kg" now reads correctly** from the engineer's view. Fixed.
+2. **HUD and menu say B3.3.** Fixed.
+3. **The mate's side of the bridge is good**: sounder and plotter displays lit, dials visible, ceiling lit.
+4. **The skipper's seat is still dark.** Mid-trip the five dials are faintly backlit and the needles can be made out, but the dash, wheel and windscreen surround are near black and the sea is barely visible through the glass.
+5. The working deck is well lit under the flood; winch, sorting and packing stations all read. Hard shadows from the crane fall across the sorting table.
+6. Not checked: backlights off with power, emergency lighting, P1–P6/S1–S6 and crate markings, the Minnow player's lettering.
+
+Performance, 1920x1080 requested, Direct3D12, High Fidelity, non-development build, 30 s warm-up + 60 s. **The Unity editor was open during all runs**, so treat these as lower bounds.
+
+| Run | FPS | p50 ms | p95 ms | p99 ms | Frames over 50 ms | Draw calls | Triangles |
+|---|---|---|---|---|---|---|---|
+| Minnow solo | 187.0 | 5.3 | 6.2 | 6.6 | 0 | 927 | 1.15 M |
+| Heron solo (Skipper) | 40.9 | 24.4 | 28.8 | 29.5 | 0 | 109 | 0.39 M |
+| Heron six, per seat | 6.3–10.8 | 99–153 | 170–299 | 195–347 | 81–86% | 139–427 | 0.50–1.03 M |
+| Minnow six, per seat | 6.0–9.0 | 111–164 | 195–330 | 285–397 | 80–88% | 970–1,390 | 1.17–1.28 M |
+
+- **Heron solo is 4.5 times slower than Minnow solo with a third of the triangles and an eighth of the draw calls.** p50 24.4 ms with a tight p95 looks like a cap or a fixed per-frame cost, not scene load. Heron reports null for cpu_ms and gpu_ms where Minnow reports both (5.2 / 5.0 ms), so frame timing stats are not reaching the Heron player.
+- Six windows on one PC is contention, as your note says; it says nothing about networked play.
+
+Not done: `VesselRun.py film` and Six-Seats.mp4 (needs FFmpeg, which this PC does not have and I may not install), the matched comparisons against `7cd4ab2` and `8f3bb80`, and I cannot post to the GitHub issue (no `gh` here).
+
+Files in `Docs/BlueHeron/Unity/B33-Lighting/`: `Sheet-B33-Lighting.jpg`, four `*-summary.json`, `system.txt`. Per-seat frames.csv are on the integration PC.

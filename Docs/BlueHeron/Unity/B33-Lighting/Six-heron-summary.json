@@ -1,0 +1,122 @@
+{
+  "Skipper": {
+    "frames": 381,
+    "elapsed_s": 60.03546669999998,
+    "fps": 6.346248658378465,
+    "p50_ms": 152.8309,
+    "p95_ms": 289.9232,
+    "p99_ms": 344.5228,
+    "over_50_ms": 328,
+    "first_tick": 17,
+    "last_tick": 3007,
+    "max_boxes": 4,
+    "medians": {
+      "cpu_ms": null,
+      "gpu_ms": null,
+      "draw_calls": 390.0,
+      "setpass": 36.0,
+      "triangles": 863653.0,
+      "texture_bytes": 84330177.0
+    }
+  },
+  "Mate": {
+    "frames": 441,
+    "elapsed_s": 60.181404400000005,
+    "fps": 7.327844944741767,
+    "p50_ms": 137.4149,
+    "p95_ms": 282.5831,
+    "p99_ms": 346.8131,
+    "over_50_ms": 367,
+    "first_tick": 16,
+    "last_tick": 3020,
+    "max_boxes": 4,
+    "medians": {
+      "cpu_ms": null,
+      "gpu_ms": null,
+      "draw_calls": 393.0,
+      "setpass": 35.0,
+      "triangles": 955525.0,
+      "texture_bytes": 84330177.0
+    }
+  },
+  "Engineer": {
+    "frames": 646,
+    "elapsed_s": 60.071464100000014,
+    "fps": 10.753858086838273,
+    "p50_ms": 98.624,
+    "p95_ms": 169.7814,
+    "p99_ms": 195.4147,
+    "over_50_ms": 443,
+    "first_tick": 8,
+    "last_tick": 3008,
+    "max_boxes": 4,
+    "medians": {
+      "cpu_ms": null,
+      "gpu_ms": null,
+      "draw_calls": 325.0,
+      "setpass": 30.0,
+      "triangles": 760710.0,
+      "texture_bytes": 84330177.0
+    }
+  },
+  "Winch": {
+    "frames": 549,
+    "elapsed_s": 60.06546670000005,
+    "fps": 9.14002720967787,
+    "p50_ms": 120.2636,
+    "p95_ms": 193.7565,
+    "p99_ms": 249.3015,
+    "over_50_ms": 412,
+    "first_tick": 8,
+    "last_tick": 3008,
+    "max_boxes": 4,
+    "medians": {
+      "cpu_ms": null,
+      "gpu_ms": null,
+      "draw_calls": 139.0,
+      "setpass": 34.0,
+      "triangles": 496877.0,
+      "texture_bytes": 84330177.0
+    }
+  },
+  "Processor": {
+    "frames": 402,
+    "elapsed_s": 60.09670019999999,
+    "fps": 6.6892191861143155,
+    "p50_ms": 145.2375,
+    "p95_ms": 299.3676,
+    "p99_ms": 334.0127,
+    "over_50_ms": 343,
+    "first_tick": 16,
+    "last_tick": 3008,
+    "max_boxes": 4,
+    "medians": {
+      "cpu_ms": null,
+      "gpu_ms": null,
+      "draw_calls": 430.0,
+      "setpass": 34.0,
+      "triangles": 1038055.0,
+      "texture_bytes": 84330177.0
+    }
+  },
+  "Packer": {
+    "frames": 429,
+    "elapsed_s": 60.05382130000006,
+    "fps": 7.143592043159458,
+    "p50_ms": 138.4748,
+    "p95_ms": 287.8203,
+    "p99_ms": 326.7994,
+    "over_50_ms": 371,
+    "first_tick": 16,
+    "last_tick": 3008,
+    "max_boxes": 4,
+    "medians": {
+      "cpu_ms": null,
+      "gpu_ms": null,
+      "draw_calls": 427.0,
+      "setpass": 34.0,
+      "triangles": 1032083.0,
+      "texture_bytes": 84330177.0
+    }
+  }
+}
