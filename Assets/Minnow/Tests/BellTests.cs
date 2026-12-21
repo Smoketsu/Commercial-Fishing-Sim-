@@ -3,6 +3,22 @@ namespace Minnow
 {
     public sealed class BellTests
     {
+        [Test] public void LoadedWatchKeepsTheApproachOnRetrace()
+        {
+            var trip=BellNight.Prepare();
+            Assert.AreEqual(410*50,trip.Left);
+            Assert.AreEqual(6,trip.Boxes);
+            Assert.AreEqual(24,trip.Fish);
+            Assert.AreEqual(0,trip.Loose);
+            Assert.IsFalse(trip.Tied);
+            Assert.IsTrue(trip.Route(1,true,BellNight.Home[0]));
+            var course=trip.Nav.Display.Route;
+            Assert.AreEqual(4,course.Count);
+            Assert.AreEqual(BellWater.P(285,300),course.At(2));
+            Assert.AreEqual(Harbor.Berth,course.At(3));
+            Assert.AreEqual(BellNight.Bearing(0),BellNight.Bearing(12));
+            Assert.AreEqual(140,BellNight.Bearing(3));
+        }
         [Test] public void MateReportExpiresAtTenSecondsOrOnRouteChange()
         {
             var mate=new BellReport();

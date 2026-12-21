@@ -18,6 +18,9 @@ def mix_fog(out,mix,load,add,sr):
         add(t,load(key),gain,pan)
     for j,t in enumerate([.35,3.4,6.43,8.77,12.2,16.7,21.7,25.31,28.34,35.8,38.95,43.6,48.4,52.84,59.1,63.1]):
         add(t,load('DeckAudio/Slap'+str(j%3)),.019,-.53 if j%2 else .53)
+    finish(out,mix,add,sr,lines)
+
+def finish(out,mix,add,sr,lines,name='Bell-Bank-Fog',duration=65):
     n=len(mix)
     env=np.clip(np.minimum(np.arange(n)/(.33*sr),np.arange(n)[::-1]/(1.58*sr)),0,1)
     bed=sosfilt(butter(2,[38,7800],btype='bandpass',fs=sr,output='sos'),mix,axis=0)
@@ -26,12 +29,12 @@ def mix_fog(out,mix,load,add,sr):
     def stamp(t):
         sec=int(round(t*1000))
         return f'00:{sec//60000:02}:{sec//1000%60:02},{sec%1000:03}'
-    with open(out/'Bell-Bank-Fog.srt','w') as subs:
+    with open(out/(name+'.srt'),'w') as subs:
         for i,(t,role,words,*caption) in enumerate(lines):
             rate,data=wavfile.read(out/'lines'/f'{i:02}.wav')
             a=resample_poly(data.astype(float),160,147)
             seconds=len(a)/sr
-            end=lines[i+1][0] if i+1<len(lines) else 65
+            end=lines[i+1][0] if i+1<len(lines) else duration
             assert rate==22050 and t+seconds<end
             # A short wooden cabin response, with more direct sound at the captain's ear.
             captain=role=='Captain'

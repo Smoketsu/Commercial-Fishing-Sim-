@@ -67,6 +67,7 @@ namespace Minnow
         // Small shore tender. Local Y is up, bow along +Z, waterline at zero.
         BellPort(bool tender)
         {
+            if(!tender){Tower();return;}
             float[] z={-8,-6,2,5,7.4f,8.3f},w={1.94f,2.6f,2.58f,2.04f,1.01f,.05f};
             float[] h={1.9f,1.7f,1.7f,2.12f,2.6f,2.8f};
             V Rim(int k,int s,int row)=>At(s*w[k]*(row==0?.68f:1),row==0?-1.4f:row==1?.22f:row==2?h[k]-.16f:h[k],z[k]);

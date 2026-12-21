@@ -1,0 +1,86 @@
+using UnityEngine;
+using static Minnow.BellWater;
+
+namespace Minnow
+{
+    // All night lighting and the practice catch belong to the generated scene.
+    public sealed partial class BellPractice
+    {
+        public bool NightReturn {get;private set;}
+        Transform station;
+        Light sweep;
+        Color dayColor;
+        Quaternion dayAngle;
+        int previousRoute;
+        bool previousFog,previousRun;
+
+        void BuildStation()
+        {
+            station=Root("Bell Point light",P(0,0));
+            foreach(var batch in BellPort.Lighthouse().Faces)
+            {
+                var obj=new GameObject("Light station "+batch.Key);
+                obj.transform.SetParent(station,false);
+                int n=batch.Value.Count;
+                var vertices=new Vector3[n];var order=new int[n];
+                for(int i=0;i<n;i++){vertices[i]=batch.Value[i].U();order[i]=i;}
+                var mesh=new Mesh{name="Bell waterfront",vertices=vertices,triangles=order};
+                MapSurface(mesh,vertices,batch.Key,false);
+                obj.AddComponent<MeshFilter>().sharedMesh=mesh;
+                obj.AddComponent<MeshRenderer>().sharedMaterial=Finish(batch.Key);
+            }
+            var lens=new GameObject("Rotating optic");
+            lens.transform.SetParent(station,false);
+            lens.transform.position=BellNight.Lens.U();
+            sweep=lens.AddComponent<Light>();
+            sweep.type=LightType.Spot;sweep.spotAngle=7;sweep.range=510;
+            sweep.shadows=LightShadows.None;sweep.color=new Color(1,.9f,.73f);sweep.intensity=48000;
+            var flood=new GameObject("Tower flood");
+            flood.transform.SetParent(station,false);
+            flood.transform.position=BellNight.Lens.U()+new Vector3(7,-17,0);
+            var light=flood.AddComponent<Light>();light.type=LightType.Point;
+            light.color=new Color(.87f,.88f,1);light.intensity=1800;light.range=24;
+            light.shadows=LightShadows.None;
+            station.gameObject.SetActive(false);
+        }
+
+        public void StartNightReturn()
+        {
+            if(sailing||trip==null)return;
+            var loaded=BellNight.Prepare();
+            if(!station)BuildStation();
+            previousRoute=route;previousFog=fog;previousRun=fogRun;
+            dayAngle=ocean.sun.transform.rotation;dayColor=ocean.sun.color;
+            fogRun=fog=false;mist=0;route=1;report=default;
+            NightReturn=true;station.gameObject.SetActive(true);
+            trip=loaded;safe=BellNight.Home[0];localClock=0;
+            chart=Plotter.Bank(view.lettering.bytes);
+            var yaw=Soundings.Bearing(BellNight.Home[1]-safe);
+            ship.body.rotation=Quaternion.Euler(0,yaw,0);
+            Depart();
+            ocean.LocalSea(.34f);
+            ocean.sun.transform.rotation=Quaternion.LookRotation(new Vector3(.38f,-.177f,-.91f));
+            ocean.sun.color=new Color(.48f,.68f,1);
+            Announce("Outer Rib   /   24 herring secured   /   Follow the return bends");
+        }
+
+        void LeaveNight()
+        {
+            if(!NightReturn)return;
+            NightReturn=false;station.gameObject.SetActive(false);
+            route=previousRoute;fog=previousFog;fogRun=previousRun;
+            ocean.sun.transform.rotation=dayAngle;ocean.sun.color=dayColor;
+            if(skyLayer)skyLayer.SetVector("_LightStation",Vector4.zero);
+        }
+
+        void LightStation()
+        {
+            var lens=BellNight.Lens.U();
+            float angle=BellNight.Bearing(localClock);
+            sweep.transform.rotation=Quaternion.Euler(.92f,angle,0);
+            if(!skyLayer)return;
+            skyLayer.SetVector("_LightStation",new Vector4(lens.x,lens.y,lens.z,1));
+            skyLayer.SetVector("_SweepAxis",sweep.transform.forward);
+        }
+    }
+}

@@ -15,7 +15,9 @@ reflect=C.texture((w//2,h//2),4)
 mirror=C.framebuffer([reflect],C.depth_renderbuffer(reflect.size))
 reflect.repeat_x=reflect.repeat_y=False
 reflect.use(3)
+night='--night' in sys.argv
 def pg(v,f):
+    if night:f='#define NIGHT\n'+f
     return C.program(vertex_shader='#version 330\n'+v,fragment_shader='#version 330\n'+f)
 def raw(p,arr,fmt,*keys):
     return C.vertex_array(p,[(C.buffer(arr.astype('f')),fmt,*keys)])
@@ -33,7 +35,21 @@ uniform float bank;
 uniform vec3 eye;
 uniform float t;
 vec3 sun=normalize(vec3(.92,.29,.2));
+#ifdef NIGHT
+vec3 haze=vec3(.135,.208,.282)+.001*bank;
+vec3 amber=vec3(1.,.60,.28);
+vec3 lamp=vec3(154.,28.,365.);
+vec3 moon=normalize(vec3(-.38,.177,.91));
+float nightLight(vec3 p, vec3 origin,float spread){
+ vec3 z=p-origin;return 1./(1.+dot(z,z)/spread);
+}
+float blink(){
+ float a=radians(50.+30.*t);
+ return pow(max(dot(normalize(eye.xz-lamp.xz),vec2(sin(a),cos(a))),0.),150.);
+}
+#else
 vec3 haze=mix(vec3(.71,.783,.815),vec3(.654,.714,.739),sqrt(bank));
+#endif
 float air(vec2 uv){return texture(clouds,uv).r;}
 float veil(vec3 d,float r,float clear){
  if(bank<=0.)return 1.-exp(-r*clear);
@@ -48,6 +64,20 @@ vec3 skyColor(vec3 d){
  float y=max(.001,d.y);
  vec2 p=d.xz/(y+.045)*.077+t*vec2(-.00065,.00018);
  float b=air(p)+.32*(air(p*2.8+1.5)-.5)+.15*(air(p*7.)-.5);
+#ifdef NIGHT
+ float f=length(d-moon);
+ vec3 col=mix(vec3(.158,.237,.348),vec3(.012,.032,.084),smoothstep(.0,.53,y));
+ float warm=pow(max(0.,-d.x),5.)*exp(-y*10.);
+ col+=warm*vec3(.22,.102,.056);
+ col+=vec3(.34,.43,.53)*exp(-f*6.)+vec3(.75,.81,.85)*exp(-f*37.);
+ vec2 star=d.xz/(d.y+.5)*590.;
+ vec2 id=floor(star);
+ float seed=fract(sin(dot(id,vec2(12.989,78.233)))*4375.);
+ col+=smoothstep(.996,1.,seed)*max(0.,1.-length(fract(star)-.5)*3.)*.71*smoothstep(.05,.25,y);
+ col=mix(col,vec3(1.,.96,.82),1.-smoothstep(.017,.019,f));
+ vec3 cloud=vec3(.062,.102,.164)+exp(-f*4.)*vec3(.21,.256,.31)+vec3(.13,.07,.05)*warm;
+ return mix(col,cloud,smoothstep(.40,.755,b)*.94);
+#else
  float f=max(0.,dot(d,sun));
  float light=pow(f,9.);
  vec3 col=mix(haze,vec3(.255,.41,.53),smoothstep(0.,.64,y));
@@ -55,6 +85,7 @@ vec3 skyColor(vec3 d){
  col=mix(col,cloud,smoothstep(.29,.48,b));
  col+=vec3(1,.85,.66)*(.28*light+.51*pow(f,170.))*(1.13-b);
  return mix(haze,col,smoothstep(.0,.12,y)*exp(-bank*3.9));
+#endif
 }
 """
 sky=pg("""in vec2 q;uniform mat3 rays;out vec3 dir;
@@ -83,9 +114,27 @@ void main(){
     c+=vec3(.35,.35,.32)*smoothstep(.63,.74,stain)*smoothstep(16.,27.,P.y);
     c*=.55+.45*smoothstep(1.,4.,P.y);
  }
+#ifdef NIGHT
+ vec3 lit=vec3(.19,.281,.435)*(.50+.7*max(n.y,0.)+.3*abs(n.x));
+ if(P.x<245.){
+  float apron=nightLight(P,vec3(204,6,285),36.)+nightLight(P,vec3(204,6,315),36.);
+  float works=nightLight(P,vec3(192,5,291),45.)+nightLight(P,vec3(189,6,307),39.);
+  lit+=apron*vec3(.97,.685,.415)+vec3(1.15,.63,.26)*works;
+  lit+=vec3(.85,.70,.54)*nightLight(P,vec3(164.,12.,365.),92.);
+  lit+=vec3(1.,.32,.09)*nightLight(P,vec3(157.,25.,315.),38.);
+  lit+=vec3(.22,.36,.47)*nightLight(P,vec3(188.,12.,342.),110.);
+  if(P.x>207.)lit+=vec3(.4,.39,.32)*nightLight(P,eye,256.);
+ }
+ c=B*lit*(.77+.38*stone+.13*stain);
+ if(B.r>.98&&B.g>.79&&B.g<.89&&B.b>.49&&B.b<.59)c=vec3(1.5,1.07,.54);
+ if(B.r>.945&&B.g>.65&&B.g<.78&&B.b<.26)c=vec3(1.,.57,.11)*(.71+.18*cos(t));
+ if(length(P.xz-lamp.xz)<4.&&P.y>26.97&&P.y<29.05)c+=vec3(.45,.38,.25)+blink();
+ c=mix(c,haze,1.-exp(-r*.00114));
+#else
  c=mix(c,haze,veil(d,r,.00142));
  c=mix(c,haze,smoothstep(1100.,1830.,r));
  if(P.x<155.)c=mix(c,haze,.65*smoothstep(.31,.65,air(vec2(P.z*.0012-t*.003,P.y*.005)))*smoothstep(45.,90.,P.y));
+ #endif
  float opacity=flip<0.?exp(-bank*r/37.):1.;
  color=vec4(c*opacity,opacity);
 }""")
@@ -108,6 +157,8 @@ port=port[:-6]
 v=port[:,:12].copy().view('f4')
 n=port[:,12:15].view('i1')/127.
 quay=batch([np.column_stack([276-v[:,1],v[:,2]+.785,v[:,0]+300,-n[:,1],n[:,2],n[:,0],port[:,16:19]/255])])
+if night:
+    tower=batch([faces(np.asarray(v),rgb(col)) for col,v in json.load(open(root/'beacon.json')).items()])
 stones=np.fromfile(root/'teeth.bin','f').reshape(-1,3)
 breaks=stones[-12:]+[870,0,830]
 rock=[faces(stones[:-12]+[870,0,830],rgb('475051'))]
@@ -169,6 +220,30 @@ void main(){
  col=col*(1.-.76*m.a)+.76*m.rgb;
  float spec=max(0.,dot(sun,ray))*(1.-.08*bank);
  col+=vec3(1.,.91,.73)*(.23*pow(spec,95.)+.69*pow(spec,540.))*(1.-smoothstep(25.,150.,r));
+ #ifdef NIGHT
+ col=mix(vec3(.012,.049,.078),skyColor(vec3(ray.x,abs(ray.y),ray.z)),.16+.54*rim);
+ vec2 uv=gl_FragCoord.xy/viewport;
+ vec2 disp=(.22+.78*rim)*slope*vec2(.17,.48);
+ vec4 ref=textureLod(mirror,clamp(uv+disp,.002,.998),.55);
+ col=col*(1.-.79*ref.a)+.79*ref.rgb;
+ vec3 glint=vec3(.56,.66,.8)*pow(max(0.,dot(moon,ray)),390.);
+ col+=glint*(1.-ref.a)*.66;
+ if(eye.x<800.){
+    vec2 k=normalize(P.xz-eye.xz);
+    vec3 fire=vec3(0);
+    for(int i=0;i<9;i++){
+        vec2 pos=i==0?lamp.xz:i==1?vec2(204.,315.):i==2?vec2(204.,285.):i==3?vec2(188.,304.):i==4?vec2(191.,292.):vec2(i<7?217.:233.,(i==5||i==7)?288.:312.);
+        vec2 delta=pos-eye.xz;
+        float z=length(delta);
+        vec2 u=delta/z;
+        float lateral=k.x*u.y-k.y*u.x;
+        float expected=(i==0?28.:i<5?6.:1.36)/max(1.,z-r);
+        float sparkle=exp(-abs(lateral+dot(slope,vec2(u.y,-u.x))*.62)*91.-abs(expected-ray.y)*6.);
+        fire+=sparkle*step(r,z)*(i==0?(.45+1.65*blink()):i<5?1.34:1.22)*exp(-z*.003)*(i==0?vec3(.78,.87,1.):amber);
+    }
+    col+=fire;
+ }
+ #endif
  float foam=0.;
  if(length(P.xz-vec2(870.,830.))<115.){
    for(int i=0;i<12;i++){
@@ -179,7 +254,12 @@ void main(){
  foam=max(foam,.77*(1.-smoothstep(.1,9.,length(P.xz-shoal))));
  float froth=smoothstep(.25,.76,foam+.47*a.z+.62*b.z+.4*c.z);
  col=mix(col,vec3(.86,.93,.92),min(1.,foam*1.55)*(.28+.7*froth));
+ #ifdef NIGHT
+ col=mix(col,vec3(.52,.63,.71),foam*.53);
+ color=vec4(mix(col,haze,veil(P-eye,r,.002)),1.);
+ #else
  color=vec4(mix(col,haze,veil(P-eye,r,.00285)),1.);
+ #endif
 }""")
 x=np.arange(-133,134);x=x*.29+np.sign(x)*np.maximum(abs(x)-88,0)**3*.023
 grid=np.stack(np.meshgrid(x,x),-1).astype('f')
@@ -195,15 +275,26 @@ void main(){P=org+rot*xyz;tex=uv;N=rot*n;B=c;gl_Position=vp*vec4(P,1);}""","""
 uniform sampler2D skin;uniform int kind;uniform vec3 eye;
 in vec2 tex;in vec3 P,N,B;out vec4 color;
 void main(){
+#ifdef NIGHT
+ if(kind==2){color=vec4(texture(skin,tex).rgb*vec3(.76,.89,.82),1.);return;}
+#else
  if(kind==2){color=vec4(texture(skin,tex).rgb,1);return;}
+ #endif
  vec3 a=texture(skin,tex).rgb*B;
  vec3 n=normalize(N);
  float key=max(0.,dot(n,normalize(vec3(.5,.9,-.3))));
  vec3 v=normalize(eye-P);
  float rim=pow(1.-abs(dot(n,v)),4.);
  vec3 b=a*(vec3(.47,.54,.60)+.14*n.y+vec3(.46,.41,.33)*key)+.076*rim;
+ #ifdef NIGHT
+ float dash=exp(-abs(P.y-eye.y+.62)*2.8)*exp(-length(P-eye)*.37);
+ b=b*vec3(.185,.266,.358)+a*vec3(.69,.263,.086)*dash+.055*rim*vec3(.41,.63,.91);
+ if(kind==1)color=vec4(.08,.17,.26,.028+.042*rim);
+ else color=vec4(b,1.);
+ #else
  if(kind==1)color=vec4(.18,.32,.38,.035+.04*rim);
  else color=vec4(b,1.);
+ #endif
 }""")
 models=[];groups={}
 for name,g in json.load(open(root/'hull.json')).items():
@@ -248,7 +339,7 @@ def dynamics(r):
         if math.hypot(x-r[3],z-r[5])>900:continue
         for col,vs in tender.items():
             pieces.append(faces(np.array(vs)@np.array([[dz,0,-dx],[0,1,0],[dx,0,dz]])+[x,.14*sin(t*1.3+i),z],rgb('AA4932' if i and col=='235979' else col)))
-    if r[3]<400:
+    if not night and r[3]<400:
         gull=aircraft[int(t*12.5)%300,4:,:]
         pieces.append(faces(gull,rgb('DEE3DF')))
     for x,y,z,feed in r[20:36].reshape(-1,4):
@@ -266,7 +357,8 @@ def dynamics(r):
                 pieces.append(faces([elbow-.13*along,tip,tip-.18*along],rgb('253040')))
     return batch(pieces),shoal
 def camera(i,yaw,pitch,fov,lean=0,bank=0):
-    for p in [land,sky,sea,spray]:p['bank']=float(bank)
+    for p in [land,sky,sea,spray]:
+        if 'bank' in p:p['bank']=float(bank)
     r=track[i];rot=r[6:15].reshape(3,3).T;org=r[3:6]
     eye=org+rot@np.array([lean,1.63,2.57])
     a,b=np.radians([yaw,pitch])
@@ -276,6 +368,7 @@ def camera(i,yaw,pitch,fov,lean=0,bank=0):
     y=math.tan(math.radians(fov/2));x=y*w/h
     m=np.vstack((side/x,up/y,fw*1.000035,fw))
     vp=np.column_stack((m,-m@eye+[0,0,-.1,0])).T.astype('f').tobytes()
+    if night and 'eye' in sky:sky['eye'].value=tuple(eye)
     sky['rays'].write(np.stack([side*x,up*y,fw]).astype('f').tobytes())
     for p in [sky,land,sea]:
         if p!=sky:p['eye']=tuple(eye)
@@ -288,7 +381,8 @@ def camera(i,yaw,pitch,fov,lean=0,bank=0):
     def drawland(flip):
         land['flip']=flip
         actors.render();teeth.render();islands.render()
-        if org[0]<735 or yaw<-90:quay.render()
+        if night:tower.render()
+        if org[0]<(1180 if night else 735) or yaw<-90:quay.render()
     mirror.use();mirror.clear(0,0,0,0);C.enable_only(gl.DEPTH_TEST);drawland(-1.)
     reflect.build_mipmaps()
     ms.use();ms.clear();C.enable_only(gl.NOTHING);quad.render()
@@ -300,6 +394,9 @@ def camera(i,yaw,pitch,fov,lean=0,bank=0):
     if len(cloud):
         spray['height']=h*1.8
         drops=raw(spray,cloud,'3f 1f','pos','scale');drops.render(gl.POINTS);drops.release()
+    if night:
+        import lantern
+        lantern.cast(C,vp,eye,r[0],h,raw,pg)
     C.disable(gl.BLEND);helm.write(panel[i//5]);helm.build_mipmaps()
     for tex,mesh,kind in models:
         tex.use(0);boat['kind']=kind

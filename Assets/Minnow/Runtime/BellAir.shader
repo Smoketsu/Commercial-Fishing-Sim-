@@ -30,6 +30,8 @@ Shader "Minnow/Bell air"
             float4 _Breeze; // seconds, signed wind, cloud opacity, mist weight
             float4 _Daylight; // sun direction, low sun warmth
             float _Drift;
+            float4 _LightStation;
+            float4 _SweepAxis;
             Texture2D<float> _AirNoise;
             SamplerState sampler_AirNoise;
             float AirNoise(float2 uv,float mip)
@@ -129,13 +131,40 @@ Shader "Minnow/Bell air"
                 float alpha=.57*(1-exp(-.046*mass*_Breeze.w));
                 return result*(1-alpha)+float4(float3(.67,.75,.8)*alpha,alpha);
             }
+            // Closest visible point between the view ray and a finite sweeping cone.
+            // Clamp to the camera depth so the beam stays behind the wheelhouse.
+            float3 BeamGlow(float3 eye,float3 ray,float stop)
+            {
+                float3 a=_SweepAxis.xyz;
+                float3 p=eye-_LightStation.xyz;
+                float ca=dot(ray,a);
+                float u=clamp((ca*dot(p,a)-dot(p,ray))/max(.0001,1-ca*ca),0.,stop);
+                float3 q=p+ray*u;
+                float s=dot(q,a);
+                if(s<=0||s>550||u<.5)return 0;
+                float width=.95+.061*s;
+                float d=length(q-s*a)/width;
+                float weight=(.5*exp(-33*d*d)+.32*exp(-5*d*d))*(1-smoothstep(40.,550.,s));
+                return float3(.91,.92,.81)*weight*exp(-u*.00187);
+            }
             float4 Frag(Varying i):SV_Target
             {
                 float3 ray=normalize(i.ray);
                 float depth=LoadCameraDepth(uint2(i.clip.xy));
                 float forward=max(.001,abs(mul((float3x3)UNITY_MATRIX_V,ray).z));
                 float stop=LinearEyeDepth(depth,_ZBufferParams)/forward;
-                return BellLayer(_WorldSpaceCameraPos,ray,stop,depth==UNITY_RAW_FAR_CLIP_VALUE?1.0:0.0);
+                float4 sky=BellLayer(_WorldSpaceCameraPos,ray,stop,depth==UNITY_RAW_FAR_CLIP_VALUE?1.0:0.0);
+                if(_LightStation.w>.5)
+                {
+                    sky.rgb*=float3(.13,.20,.30);
+                    if(depth==UNITY_RAW_FAR_CLIP_VALUE)
+                    {
+                        float disc=length(ray-normalize(_Daylight.xyz));
+                        sky.rgb+=float3(.65,.78,1.)*(1.-sky.a)*(.23*exp(-disc*7.)+1.-smoothstep(.017,.019,disc));
+                    }
+                    sky.rgb+=BeamGlow(_WorldSpaceCameraPos,ray,stop);
+                }
+                return sky;
             }
             ENDHLSL
         }

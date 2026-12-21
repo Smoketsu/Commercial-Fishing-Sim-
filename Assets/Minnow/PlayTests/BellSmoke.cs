@@ -79,6 +79,27 @@ namespace Minnow
             Assert.IsFalse(b.FogRun);
             b.SetFogRun(true);
             Assert.IsTrue(b.FogRun);
+            b.StartNightReturn();
+            Assert.IsTrue(b.NightReturn);
+            Assert.IsFalse(b.FogRun);
+            Assert.AreEqual(6,b.Session.Boxes);
+            Assert.AreEqual(24,b.Session.Fish);
+            var station=b.transform.Find("Bell Point light");
+            Assert.IsTrue(station.gameObject.activeInHierarchy);
+            var optic=station.Find("Rotating optic");
+            yield return null;
+            var axis=optic.forward;
+            yield return new WaitForSeconds(.25f);
+            Assert.Greater(Vector3.Angle(axis,optic.forward),1);
+            Assert.Less(b.Session.Left,410*50);
+            Assert.AreEqual(1,Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>(
+                FindObjectsSortMode.None).Length);
+            b.SendMessage("ResetPier");
+            Assert.IsFalse(b.NightReturn);
+            Assert.IsFalse(station.gameObject.activeSelf);
+            Assert.AreEqual(0,b.Session.Boxes);
+            Assert.AreEqual(Harbor.DayTicks,b.Session.Left);
+            Assert.IsTrue(b.FogRun);
             b.Depart();
             b.SetFogRun(false);
             Assert.IsTrue(b.FogRun,"The exercise is selected at the pier.");

@@ -195,6 +195,8 @@ partial class Bench
     {
         if(args.Length==2)
         {
+            if(args[0]=="--beacon"){File.WriteAllText(Path.Combine(args[1],"beacon.json"),JsonSerializer.Serialize(BellPort.Lighthouse().Faces.ToDictionary(k=>k.Key,k=>k.Value.Select(v=>new[]{v.X,v.Y,v.Z}))));return;}
+            if(args[0]=="--night"){OceanBench.Night(args[1]=="test"?null:args[1]);return;}
             if(args[0]=="--fog"){OceanBench.Outbound(args[1],true);return;}
             if(args[0]=="--outbound"){OceanBench.Outbound(args[1]);return;}
             if(args[0]=="--air"){Air(args[1]);return;}
@@ -205,6 +207,6 @@ partial class Bench
         }
         if(args.Length==1){Film(args[0]);return;}
         Air();Shift();Surfaces(null);Port();Export();Survey();Replay();
-        OceanBench.BankTrials();OceanBench.Outbound();FogTrial();OceanBench.Outbound(null,true);Interactions();Trip(false);Trip(true);Search();Seeds();
+        OceanBench.BankTrials();OceanBench.Outbound();FogTrial();OceanBench.Night();OceanBench.Night(null,true);OceanBench.Outbound(null,true);Interactions();Trip(false);Trip(true);Search();Seeds();
     }
 }

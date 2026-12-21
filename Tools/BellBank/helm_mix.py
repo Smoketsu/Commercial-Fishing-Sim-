@@ -5,7 +5,9 @@ import numpy as np
 from scipy.io import wavfile
 from scipy.signal import butter,sosfilt
 fog='--fog' in sys.argv
-if fog:from fog_film import cuts
+night='--night' in sys.argv
+if night:from night_film import cuts
+elif fog:from fog_film import cuts
 else:from offshore import cuts
 out=Path(sys.argv[1])
 assets=Path("Assets/Minnow")
@@ -42,6 +44,10 @@ for stereo,offset in [(-.78,0),(.78,3.2)]:
     loop('Air',.006+.021*outer,.92,stereo,offset*.6)
     loop('Spray',.012*speed*outer,.95,stereo,offset)
 loop('Rigging',.003+.004*outer,.91,.4)
+if night:
+    from night_audio import mix_night
+    mix_night(out,mix,load,add,sr)
+    sys.exit(0)
 if fog:
     from fog_audio import mix_fog
     mix_fog(out,mix,load,add,sr)

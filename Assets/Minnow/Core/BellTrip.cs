@@ -101,10 +101,11 @@ namespace Minnow
             else if(verb!=Plot.Mark&&verb!=Plot.Select)LeadUntil=0;
             return true;
         }
+        internal V[] ReturnTrack;
         public bool Route(int i,bool reverse,V from)
         {
             if(i<0||i>=Routes.Length||Done)return false;
-            var r=Routes[i];
+            var r=reverse && ReturnTrack!=null?ReturnTrack:Routes[i];
             Course c=default;
             if(!reverse)for(int k=1;k<r.Length;k++)c.Insert(c.Count,r[k]);
             else
