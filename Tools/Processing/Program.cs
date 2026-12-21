@@ -316,6 +316,7 @@ partial class Test
         Price();
         Machines();
         Refinement();
+        WalkingCrew();
         Routes();
         More();
     }

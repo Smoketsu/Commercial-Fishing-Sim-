@@ -1,5 +1,7 @@
 # Processing 1.2.1 · Unity retest and six-player recording request
 
+**Unattended Windows integration** — Use [the six-player launcher and recording instructions](Processing-1.2.2-Unity.md) for the scripted run. The instructions below cover the separate human playtest.
+
 Please return **two continuous in-game recordings of the same six-person crew** using the Heron processing practice scene. The first covers manual preparation and the second covers powered processing. Include synchronized first-person host and guest footage. Keep the original speed, HUD and game audio. Target 1080p60 and report actual frame rate. Also capture a short jam and recovery sequence from each side of the line.
 
 ## Setup

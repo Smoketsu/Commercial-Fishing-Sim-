@@ -51,6 +51,10 @@ def check(path, epoch, route):
         raise SystemExit("Manual take requires 24 strokes and no machine feeds.")
     if route == "powered" and (counts["Feed"] != 6 or counts["Stroke"] or counts["Lay"] or counts["Divert"]):
         raise SystemExit("Powered take requires six full feeds without hand processing.")
+    if route == "recovery" and (counts["Feed"] != 6 or counts["Divert"] != 1 or
+                                counts["Pump"] != 2 or counts["Clear"] != 1 or
+                                counts["Run"] != 2 or counts["Stroke"] or last.get("cents") != "116000"):
+        raise SystemExit("Recovery needs a protected whole batch, pump trip, cutter service and two restarts.")
     if last["delivered"] != "24" or last["slots"] != "6":
         raise SystemExit("Final manifest mismatch.")
     print("Host action checks passed. Secured cents", last["cents"])
@@ -67,7 +71,7 @@ if __name__ == "__main__":
     test = commands.add_parser("check")
     test.add_argument("log", type=Path)
     test.add_argument("epoch", type=int)
-    test.add_argument("route", choices=["manual", "powered"])
+    test.add_argument("route", choices=["manual", "powered", "recovery"])
     args = parser.parse_args()
     if args.task == "record":
         record(args.title, args.output, args.seconds)

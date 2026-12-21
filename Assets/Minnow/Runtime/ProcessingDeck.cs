@@ -77,6 +77,7 @@ namespace Minnow.Processing
         {
             if (Active == this)
                 Active = null;
+            CloseFrames();
             writer?.Dispose();
             Lock(false);
         }
@@ -97,14 +98,14 @@ namespace Minnow.Processing
                 host = new Drill(heron, 1);
                 p = host.View;
             }
-            transport.SetConnectionData(server ? "127.0.0.1" : address, (ushort)(heron ? 7792 : 7791), server ? "0.0.0.0" : null);
+            transport.SetConnectionData(server ? "127.0.0.1" : address, (ushort)(heron ? 7792 : 7791), server ? (pilot == null ? "0.0.0.0" : "127.0.0.1") : null);
             if (!(server ? net.StartHost() : net.StartClient()))
                 message = "Could not start practice";
         }
         public void Bind(ProcessingPeer who)
         {
             peer = who;
-            Lock(who != null);
+            Lock(who != null && pilot == null);
             baseline = false;
             drag = false;
         }
@@ -120,7 +121,16 @@ namespace Minnow.Processing
         }
         public Cause Execute(ulong who, Intent c)
         {
+            int worker = host.Watch.Find(who);
+            if (pilot != null && !pilot.Matches(cue, worker, c.Sequence, c.Job, c.At, c.Arg))
+                return Cause.Stale;
             var result = host.Apply(who, c.Epoch, c.Sequence, c.Revision, c.Hold, c.Job, c.At, c.Arg, c.Yaw, c.Pitch);
+            if (pilot != null && result == Cause.OK)
+            {
+                contributions[worker]++;
+                cue++;
+                cueStart = host.Tick;
+            }
             if (showTake)
                 Debug.Log($"[Processing121] run={host.Line.Epoch} tick={host.Tick} seat={host.Watch.Find(who)+1} " +
                     $"seq={c.Sequence} action={c.Job} at={c.At} arg={c.Arg} result={result} " +
@@ -143,7 +153,7 @@ namespace Minnow.Processing
         public void Receive(byte[] data)
         {
             using var r = new BinaryReader(new MemoryStream(data));
-            p.Read(r);
+            if (p.Read(r) && pilot != null) cue = r.ReadInt32();
         }
         void ResetRun(bool cod)
         {
@@ -163,7 +173,8 @@ namespace Minnow.Processing
                 return;
             var k = Keyboard.current;
             var cmd = new Command { Seq = ++motion, Yaw = yaw, Pitch = pitch };
-            if (k != null && !paused && Application.isFocused)
+            if (pilot != null) cmd = CrewCommand(motion);
+            else if (k != null && !paused && Application.isFocused)
             {
                 cmd.X = (k.dKey.isPressed ? 1 : 0) - (k.aKey.isPressed ? 1 : 0);
                 cmd.Z = (k.wKey.isPressed ? 1 : 0) - (k.sKey.isPressed ? 1 : 0);
@@ -185,11 +196,13 @@ namespace Minnow.Processing
                     host.Input[i].Keys = 0;
                 }
             host.Step();
+            if (pilot != null) ObserveCrew();
             if (host.Tick % 3 == 0 && net.ConnectedClientsIds.Count > 1)
             {
                 wire.SetLength(0);
                 wire.Position = 0;
                 p.Write(writer);
+                if (pilot != null) writer.Write(cue);
                 peer.PictureRpc(wire.ToArray());
             }
         }
@@ -207,6 +220,7 @@ namespace Minnow.Processing
         }
         void Update()
         {
+            if (pilot != null) { CrewUpdate(); return; }
             if (!peer || !peer.IsSpawned)
                 return;
             var k = Keyboard.current;

@@ -1,0 +1,26 @@
+PASS  real grounds ledger, 2 rod claims, 8 net, 4 stowed, 4 cut, speed boundary, one capture debit
+PASS  8 aboard / 4 held, blocked twice, replayed tip, three latches $300 / $0 banked
+PASS  partial well, cancellation, disconnect twice, recover, cut, overflow, timeout, epoch, stop and reset
+PASS  rod vs tray, tick zero, both grades, iced partial, bell/tow/flood/wipe, CFY4 reload and payroll once
+16s cold: sorted 4, cut 1, iced 0, latched 0
+16s primed: sorted 3, cut 2, iced 1, latched 1
+PASS  valid species, single premium, jam lockout, retained power progress and age
+PASS  tap, guided stroke, split 2+2, half-load 20%, fast 40%, steady 13% under pump, warned jam
+PASS  six scripted seats manual, accepted actions 13/13/13/14/13/13, 24 cod / 6 boxes / $1200, zero loss
+PASS  six scripted seats powered, accepted actions 5/6/5/8/6/8, 24 cod / 6 boxes / $1200, zero loss
+PASS  walk manual lag=0t ticks=4941 actions=24/12/6/6/19/18 retries=0 cents=120000
+PASS  walk manual lag=3t ticks=5357 actions=24/12/6/6/19/18 retries=0 cents=120000
+PASS  walk manual lag=7t ticks=6874 actions=24/12/6/6/19/18 retries=1 cents=120000
+PASS  walk powered lag=0t ticks=8694 actions=6/12/6/2/2/18 retries=0 cents=120000
+PASS  walk powered lag=3t ticks=8978 actions=6/12/6/2/2/18 retries=0 cents=120000
+PASS  walk powered lag=7t ticks=9730 actions=6/12/6/2/2/18 retries=0 cents=120000
+PASS  walk recovery lag=0t ticks=8274 actions=4/13/7/3/5/18 retries=0 cents=116000
+PASS  walk recovery lag=3t ticks=8591 actions=4/13/7/3/5/18 retries=0 cents=116000
+PASS  walk recovery lag=7t ticks=9601 actions=4/13/7/3/5/18 retries=1 cents=116000
+PASS  Minnow 10524 reachable floor samples, all work positions and pads
+PASS  Heron 14893 reachable floor samples, all work positions and pads
+PASS  rolling deck tray stop and Q steady
+PASS  63 matched crew/load/mode runs, all cargo reconciled
+PASS  2 crew 20/20 delayed relays + rescues, 21/981 modeled drops, mean 104.4 ms, 629 B baseline
+PASS  4 crew 20/20 delayed relays + rescues, 23/983 modeled drops, mean 104.8 ms, 629 B baseline
+PASS  6 crew 20/20 delayed relays + rescues, 14/974 modeled drops, mean 102.9 ms, 629 B baseline
