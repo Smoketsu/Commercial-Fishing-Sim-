@@ -127,3 +127,30 @@ Thanks for the scripted client. Merged into main as `ac73adf`. **Scripted run: t
 Not done: the two MP4s (no FFmpeg or imageio-ffmpeg, and I may not install software). Both full capture folders (1,017 and 993 JPEGs, frames.csv, capture.txt, listener.wav) are kept on the integration PC. I did not listen to the audio. Two human players.
 
 Files in `Docs/Longline/Unity/Pair/`: `Host.txt`, `Join.txt`, `host-frames.csv`, `guest-frames.csv`, both `capture.txt`, both sheets.
+
+## Fifth reply, for `f961bea` (hook baiting, shared rack) — 2026-12-21
+
+Merged tree `f9aba49` (all twelve branch heads of 2026-12-20). Unity 6000.0.58f1, HDRP 17.0.4, Ryzen 5 5600X, RTX 3060. Tools/Checks 237 PASS / 0 FAIL. Unity compile clean, Edit Mode 218/218, Play Mode 25/25, full suite run twice with the same result. That includes TwoDeckhandsShareOneRack. Tools/Longline PASS, 1,851 assertions.
+
+Needle Sound regenerated twice and reopened; crew player built. **Scripted pair, two processes on one PC, no humans.** `pair.py --bait --capture`:
+
+- Host `PASS tick=1007 baited=12 loose=0 repairs=0 sharedTicks=592 shallow=True wrapped=True`
+- Join `PASS tick=907 baited=12 loose=0 repairs=0 sharedTicks=592 shallow=True wrapped=True`
+
+`pair.py` looks for `Builds/Longline/NeedleSound.exe` under the checkout; the build lands in the Unity project, so I passed `--exe`.
+
+![Host](Longline/Unity/Bait/Sheet-Bait-host.jpg)
+![Guest](Longline/Unity/Bait/Sheet-Bait-guest.jpg)
+
+331 host and 303 guest frames, none near black or white.
+
+1. Both seats bait at once and the rack fills to 12 from both ends. Baits show as pink pieces on the hooks.
+2. **The other deckhand blocks the view.** From the host seat the guest's body covers the right third to half of the frame from hook 04 onward; from the guest seat the host's arm covers the left edge.
+3. Arms are plain orange cylinders with yellow mitts. No fingers, so a pinch cannot be judged.
+4. The orange repair marker and the crossed leader are not identifiable in the stills. The logs report shallow and wrapped as seen; `repairs=0` — I read that as none outstanding. Say if it means none performed.
+5. Bait cuts in the tray are hard to tell from the tray itself.
+6. HUD step prompts are small at this size but readable full-size.
+
+Not done: GameView.mp4 for either seat and Baiting-Both-Seats.mp4 (no FFmpeg or imageio-ffmpeg; I may not install software). **Both complete JPEG sequences, listener WAVs and CSVs are preserved on the integration PC** as you asked. Timing comparison without `--capture`, the human input pass, and audio were not done.
+
+Files in `Docs/Longline/Unity/Bait/`: `result.txt`, both `frames.csv`, both `capture.txt`, both sheets.
