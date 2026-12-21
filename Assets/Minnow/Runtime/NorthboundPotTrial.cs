@@ -1,0 +1,180 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Minnow.Pots
+{
+    // Disposable scene viewer. Local input is a stand-in for two station owners.
+    // In external mode the network adapter supplies host poses via Present().
+    public sealed class NorthboundPotTrial : MonoBehaviour
+    {
+        public Transform hull;
+        public bool external;
+        Transform deck, pot, block, flag, cameraRig;
+        LineRenderer mainLine, guideLine;
+        readonly LineRenderer[] legs = new LineRenderer[4];
+        CrabHaulHost host;
+        CrabHaulHost.Pose view;
+        int epoch, brake, guide;
+        float time;
+        bool latch;
+        Material steel, amber, red, green;
+        static Vector3 At(double s, double u, double f = 20) => new Vector3((float)s,(float)u,(float)f);
+
+        Material Paint(Color color)
+        {
+            var mat = new Material(Shader.Find("HDRP/Unlit") ?? Shader.Find("Unlit/Color"));
+            if (mat.HasProperty("_UnlitColor")) mat.SetColor("_UnlitColor", color);
+            else mat.color = color;
+            return mat;
+        }
+        Transform Node(Transform parent, string label)
+        {
+            var t = new GameObject(label).transform;
+            t.SetParent(parent, false);
+            return t;
+        }
+        Transform Box(Transform parent, Vector3 pos, Vector3 size, Material material)
+        {
+            var t = GameObject.CreatePrimitive(PrimitiveType.Cube).transform;
+            t.SetParent(parent, false);
+            t.localPosition = pos;
+            t.localScale = size;
+            Destroy(t.GetComponent<Collider>());
+            t.GetComponent<Renderer>().sharedMaterial = material;
+            return t;
+        }
+        LineRenderer Rope(string label, Material mat)
+        {
+            var line = Node(deck,label).gameObject.AddComponent<LineRenderer>();
+            line.useWorldSpace = false;
+            line.positionCount = 2;
+            line.startWidth = line.endWidth = .035f;
+            line.sharedMaterial = mat;
+            return line;
+        }
+        void Awake()
+        {
+            steel = Paint(new Color(.085f,.16f,.2f));
+            amber = Paint(new Color(.99f,.57f,.05f));
+            red = Paint(new Color(.84f,.12f,.04f));
+            green = Paint(new Color(.08f,.86f,.46f));
+            deck = hull != null ? hull : Node(transform,"A2 R6 proxy / transom");
+            if (hull == null)
+            {
+                Box(deck,At(0,-.18,17),At(9,.36,34),steel);
+                Box(deck,At(3.1,.78),At(2.31,.14,2.36),amber);
+                Box(deck,At(4.5,.53),At(.26,1.06,3),red);
+                Box(deck,At(1.54,.595,18.31),At(.27,1.19,.23),red);
+                Box(deck,At(1,.64,18.91),At(.23,1.28,.21),amber);
+            }
+            pot = Node(deck,"003 / 400 kg");
+            for (int side = 0; side < 4; side++)
+            {
+                var face = Node(pot,"Mesh");
+                face.localRotation = Quaternion.Euler(0,90*side,0);
+                Box(face,At(-1,0,-1),At(.08,.90,.08),amber);
+                for (int j = -6; j <= 6; j++)
+                    Box(face,At(j/6f,0,-1),At(.022,.85,.022),steel);
+                for (int j = -3; j <= 3; j++)
+                    Box(face,At(0,.143*j,-1),At(2.07,.04,.04),Mathf.Abs(j)==3 ? amber : steel);
+                legs[side] = Rope("Bridle",amber);
+            }
+            Box(pot,At(0,-.28,0),At(1.91,.26,1.91),red);
+            flag = Box(deck,At(1.9,1.02,19.04),At(.12,.27,.12),red);
+            block = Box(deck,Vector3.zero,At(.31,.38,.27),amber);
+            mainLine = Rope("Hoist",amber);
+            guideLine = Rope("Guide",red);
+            if (external) return;
+            cameraRig = Node(transform,"Trial camera");
+            var cam = cameraRig.gameObject.AddComponent<Camera>();
+            cam.fieldOfView = 52;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(.08f,.22f,.28f);
+            Restart(true);
+        }
+        void OnDestroy()
+        {
+            if (hull != null)
+            {
+                if (pot) Destroy(pot.gameObject);
+                if (block) Destroy(block.gameObject);
+                if (flag) Destroy(flag.gameObject);
+                if (mainLine) Destroy(mainLine.gameObject);
+                if (guideLine) Destroy(guideLine.gameObject);
+                foreach (var l in legs) if (l) Destroy(l.gameObject);
+            }
+            Destroy(steel); Destroy(amber); Destroy(red); Destroy(green);
+        }
+        void Restart(bool replay)
+        {
+            host = new CrabHaulHost(++epoch,replay);
+            time = 0;
+            latch = false;
+            if (!replay)
+            {
+                brake = host.Claim(PotStation.Brake,0,epoch,true);
+                guide = host.Claim(PotStation.Guide,1,epoch,true);
+            }
+            Present(host.Read());
+        }
+        void Update()
+        {
+            if (external || host == null) return;
+            var k = Keyboard.current;
+            if (k != null)
+            {
+                if (k.rKey.wasPressedThisFrame) Restart(true);
+                if (k.digit2Key.wasPressedThisFrame) Restart(false);
+                if (k.eKey.wasPressedThisFrame) latch = true;
+            }
+            time += Time.deltaTime;
+            while (time >= .02f && !host.Complete)
+            {
+                time -= .02f;
+                if (!host.Replay)
+                {
+                    int seq = host.Tick + 1;
+                    host.Input(PotStation.Brake,0,epoch,brake,seq,true,k != null && k.spaceKey.isPressed);
+                    host.Input(PotStation.Guide,1,epoch,guide,seq,true,k != null && k.fKey.isPressed,latch);
+                    latch = false;
+                }
+                if (!host.Advance()) break;
+            }
+            Present(host.Read());
+            cameraRig.position = deck.TransformPoint(At(5.4,view.U+1.65,13.5));
+            cameraRig.LookAt(pot.position);
+        }
+        public void Present(CrabHaulHost.Pose p)
+        {
+            view = p;
+            if (hull == null)
+            {
+                deck.localPosition = At(0,p.Heave,0);
+                deck.localRotation = Quaternion.Euler(0,0,(float)p.Roll*Mathf.Rad2Deg);
+            }
+            pot.localPosition = At(p.S,p.U);
+            pot.localRotation = Quaternion.Euler(0,0,(float)p.Angle*Mathf.Rad2Deg);
+            block.localPosition = At(p.HookS,p.HookU);
+            var eye = At(p.EyeS,p.EyeU);
+            mainLine.SetPosition(0,block.localPosition);
+            mainLine.SetPosition(1,eye);
+            for (int i = 0; i < 4; i++)
+            {
+                legs[i].SetPosition(0,pot.localPosition + pot.localRotation*At(i<2?-.98:.98,.40,i%2==0?-.98:.98));
+                legs[i].SetPosition(1,eye);
+            }
+            guideLine.SetPosition(0,At(1,1.28,18.91));
+            guideLine.SetPosition(1,pot.localPosition + pot.localRotation*At(-1.025,0,-1.09));
+            guideLine.sharedMaterial = p.GuideLoad > 0 ? amber : steel;
+            block.GetComponent<Renderer>().sharedMaterial = p.Braking ? red : amber;
+            flag.GetComponent<Renderer>().sharedMaterial = p.Secured ? green : p.Seated ? amber : red;
+        }
+        void OnGUI()
+        {
+            if (external || host == null) return;
+            GUI.Box(new Rect(10,10,650,76),host.Replay ? "Northbound / recorded controls" : "Northbound / local pair");
+            GUI.Label(new Rect(22,34,620,22),"R replay    2 manual    Space hold brake, release to lower    F guide    E latch");
+            GUI.Label(new Rect(22,56,620,22),$"{view.Tick*.02f:F2} s    {view.Tension:F0} N    brake {view.Braking}    guide {view.GuideLoad:F0} N    seated {view.Seated}    secured {view.Secured}");
+        }
+    }
+}
