@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
 using static Minnow.BellWater;
 
 namespace Minnow
@@ -15,6 +16,58 @@ namespace Minnow
         Quaternion dayAngle;
         int previousRoute;
         bool previousFog,previousRun;
+
+        [Range(0,1.5f),Tooltip("Night return only. Zero restores the original helm lighting.")]
+        public float helmDimmer=1;
+        Light helmLamp;
+        MaterialPropertyBlock dayDash,nightDash;
+        float appliedDimmer=-1;
+
+        void SetHelmLight(float level)
+        {
+            level=Mathf.Clamp(level,0,1.5f);
+            if(level==appliedDimmer)return;
+            appliedDimmer=level;
+            if(level==0)
+            {
+                if(helmLamp)helmLamp.enabled=false;
+                if(dayDash!=null && view && view.panel)view.panel.SetPropertyBlock(dayDash);
+                return;
+            }
+            if(!helmLamp)
+            {
+                // Hull coordinates. The cone ends inside the house, short of the glass.
+                var mount=new GameObject("Night helm downlight").transform;
+                mount.SetParent(view.hull,false);
+                mount.localPosition=new Vector3(-.10f,2.10f,2.48f);
+                mount.localRotation=Quaternion.LookRotation(view.wheel.localPosition-mount.localPosition);
+                helmLamp=mount.gameObject.AddComponent<Light>();
+                helmLamp.type=LightType.Spot;
+                var hd=mount.GetComponent<HDAdditionalLightData>() ?? mount.gameObject.AddComponent<HDAdditionalLightData>();
+                hd.volumetricDimmer=0;
+                helmLamp.shadows=LightShadows.None;
+                helmLamp.range=1.76f;
+                helmLamp.spotAngle=72;
+                helmLamp.innerSpotAngle=38;
+                helmLamp.color=new Color(1,.76f,.49f);
+            }
+            // Keep both live instrument maps and leave the shared hull material alone.
+            if(dayDash==null)
+            {
+                dayDash=new MaterialPropertyBlock();
+                nightDash=new MaterialPropertyBlock();
+                view.panel.GetPropertyBlock(dayDash);
+                view.panel.GetPropertyBlock(nightDash);
+            }
+            helmLamp.intensity=4100*level;
+            helmLamp.enabled=true;
+            // Supply linear HDR values directly. Black pixels stay black, including between gauges.
+            nightDash.SetVector("_EmissiveColor",new Vector4(2+340*level,2+310*level,2+270*level,1));
+            view.panel.SetPropertyBlock(nightDash);
+        }
+
+        void OnDisable()=>SetHelmLight(0);
+        void OnEnable(){if(NightReturn)SetHelmLight(helmDimmer);}
 
         void BuildStation()
         {
@@ -74,6 +127,7 @@ namespace Minnow
             dayAngle=ocean.sun.transform.rotation;dayColor=ocean.sun.color;
             fogRun=fog=false;mist=0;route=1;report=default;
             NightReturn=true;station.gameObject.SetActive(true);
+            SetHelmLight(helmDimmer);
             trip=loaded;safe=BellNight.Home[0];localClock=0;
             chart=Plotter.Bank(view.lettering.bytes);
             var yaw=Soundings.Bearing(BellNight.Home[1]-safe);
@@ -89,6 +143,7 @@ namespace Minnow
         {
             if(!NightReturn)return;
             NightReturn=false;station.gameObject.SetActive(false);
+            SetHelmLight(0);
             route=previousRoute;fog=previousFog;fogRun=previousRun;
             ocean.sun.transform.rotation=dayAngle;ocean.sun.color=dayColor;
             if(skyLayer)skyLayer.SetVector("_LightStation",Vector4.zero);
@@ -133,7 +188,7 @@ namespace Minnow
                 {
                     yield return null;
                     if(!NightReturn)yield break;
-                    external=scan=false;glance=52.35f;lean=.334f;
+                    external=scan=false;glance=52.35f;lean=.334f;dashLook=0;
                     if(!full)captureBearing=150+1.2f*i;
                     // Align the start once, before LateUpdate advances the clock.
                     else if(i==0)localClock=346f-Time.deltaTime;
@@ -163,6 +218,7 @@ namespace Minnow
 
         void LightStation()
         {
+            SetHelmLight(helmDimmer);
             var lens=BellNight.Lens.U();
             float angle=BellNight.Bearing(localClock);
 #if UNITY_EDITOR
