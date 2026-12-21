@@ -387,4 +387,13 @@ namespace Minnow
             return Reserve(op,id,Tick,mask,1)==0?-1:id;
         }
     }
+    public sealed partial class Watch
+    {
+        // Adds the cod and halibut grounds when the longline kit is fitted. seed is the trip seed, so the
+        // mackerel stay the same as without the kit.
+        partial void StockBottom(int seed)
+        {
+            if(Fitted==RailKit.Longline)Grounds=new Population(seed,true);
+        }
+    }
 }

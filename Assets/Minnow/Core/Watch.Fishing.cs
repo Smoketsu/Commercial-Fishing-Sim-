@@ -13,9 +13,12 @@ namespace Minnow
         public void EnableGrounds(int seed)
         {
             Mate=new Navigator();
-            Grounds=new Population(seed,Fitted==RailKit.Longline);
+            Grounds=new Population(seed);
+            StockBottom(seed);
             Grounds.Project(ref Fishing,Harbor.Berth);
         }
+        // Written in Grounds.cs. Tools/Operations builds with an older Grounds.cs, where this call drops out.
+        partial void StockBottom(int seed);
         void ReleaseFish(int n)
         {
             if(claimsByRail[n]!=0)Grounds.Close(claimsByRail[n],false);
