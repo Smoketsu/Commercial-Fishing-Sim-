@@ -14,7 +14,7 @@ namespace Minnow.Pots
             var rig=Object.FindFirstObjectByType<NorthboundCrew>();
             if (!rig || rig.gameObject.scene!=scene || !rig.paint || !rig.vessel || string.IsNullOrEmpty(scene.path))
                 throw new System.InvalidOperationException("Open the generated LAN pair scene first.");
-            if(!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            if(!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                 scenes=new[]{scene.path}, target=BuildTarget.StandaloneWindows64,
                 locationPathName="Build/NorthboundPair/NorthboundPair.exe",options=BuildOptions.Development
@@ -29,6 +29,23 @@ namespace Minnow.Pots
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             string src=EditorUtility.OpenFilePanel("Choose StageR6 output","", "bytes");
             if (string.IsNullOrEmpty(src) || !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            Stage(src);
+        }
+
+        public static void Batch()
+        {
+            if(!Application.isBatchMode) throw new System.InvalidOperationException("Use -batchmode in a disposable project.");
+            var args=System.Environment.GetCommandLineArgs();
+            int i=System.Array.IndexOf(args,"-nbDeck");
+            if(i<0 || i+1>=args.Length) throw new System.ArgumentException("Missing -nbDeck path");
+            Stage(args[i+1]);
+            Build();
+        }
+
+        static void Stage(string src)
+        {
+            using(var file=new System.IO.BinaryReader(System.IO.File.OpenRead(src)))
+                if(file.ReadUInt32()!=0x3730424e) throw new System.IO.InvalidDataException("Regenerate NB07 with StageR6.py");
             string dir=AssetDatabase.GUIDToAssetPath(AssetDatabase.CreateFolder("Assets","NorthboundPair"));
             if (string.IsNullOrEmpty(dir)) throw new System.IO.IOException("Cannot create trial folder");
             string dest=dir+"/Northbound.deck.bytes";

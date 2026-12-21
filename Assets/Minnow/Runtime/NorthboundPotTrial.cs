@@ -9,7 +9,7 @@ namespace Minnow.Pots
     {
         public Transform hull;
         public bool external;
-        Transform deck, pot, block, flag, cameraRig;
+        Transform deck, pot, block, flag, cameraRig, catchLoad, bait;
         LineRenderer mainLine, guideLine;
         readonly LineRenderer[] legs = new LineRenderer[4];
         CrabHaulHost host;
@@ -72,13 +72,34 @@ namespace Minnow.Pots
                 var face = Node(pot,"Mesh");
                 face.localRotation = Quaternion.Euler(0,90*side,0);
                 Box(face,At(-1,0,-1),At(.08,.90,.08),amber);
+                if(external && side%2!=0)
+                {
+                    // Leave an entrance in the netting on the two transverse faces.
+                    for(int j=0;j<16;j++)
+                    {
+                        float a=j*Mathf.PI/8;
+                        var edge=At(.39*Mathf.Cos(a),.274*Mathf.Sin(a),-1);
+                        Box(face,edge,At(.16,.042,.05),amber).localRotation=Quaternion.Euler(0,0,90+a*Mathf.Rad2Deg);
+                        var strand=Box(face,At(.31*Mathf.Cos(a),.222*Mathf.Sin(a),-.786),At(.016,.016,.455),steel);
+                        strand.localRotation=Quaternion.LookRotation(At(-.16*Mathf.Cos(a),-.104*Mathf.Sin(a),.428));
+                    }
+                }
                 for (int j = -6; j <= 6; j++)
+                    if(!external || side%2==0 || Mathf.Abs(j)>=3)
                     Box(face,At(j/6f,0,-1),At(.022,.85,.022),steel);
                 for (int j = -3; j <= 3; j++)
+                    if(!external || side%2==0 || Mathf.Abs(j)>=2)
                     Box(face,At(0,.143*j,-1),At(2.07,.04,.04),Mathf.Abs(j)==3 ? amber : steel);
                 legs[side] = Rope("Bridle",amber);
             }
-            Box(pot,At(0,-.28,0),At(1.91,.26,1.91),red);
+            catchLoad=Box(pot,At(0,-.28,0),At(1.91,.26,1.91),red);
+            bait=Box(pot,At(0,0,0),At(.24,.5,.24),amber);
+            for(int j=-6;j<=6;j++)
+            {
+                Box(pot,At(j/6f,.414,0),At(.019,.018,2),steel);
+                Box(pot,At(0,.414,j/6f),At(2,.018,.019),steel);
+                Box(pot,At(0,-.417,j/6f),At(2,.018,.021),steel);
+            }
             flag = Box(deck,At(1.9,1.02,19.04),At(.12,.27,.12),red);
             block = Box(deck,Vector3.zero,At(.31,.38,.27),amber);
             mainLine = Rope("Hoist",amber);
@@ -156,8 +177,19 @@ namespace Minnow.Pots
             pot.localRotation = Quaternion.Euler(0,0,(float)p.Angle*Mathf.Rad2Deg);
             block.localPosition = At(p.HookS,p.HookU);
             var eye = At(p.EyeS,p.EyeU);
-            mainLine.SetPosition(0,block.localPosition);
-            mainLine.SetPosition(1,eye);
+            bool full=p.Phase!=SetPhase.HaulOnly;
+            catchLoad.gameObject.SetActive(!full);
+            bait.gameObject.SetActive(full);
+            mainLine.enabled=!full || p.Feed>=1;
+            guideLine.enabled=!full || p.TransferAt>=0 && p.Tick-p.TransferAt>=150;
+            mainLine.positionCount=13;
+            for(int j=0;j<=12;j++)
+            {
+                float f=j/12f;
+                float slack=Mathf.Clamp((float)p.Paid-Vector3.Distance(block.localPosition,eye),0,3);
+                mainLine.SetPosition(j,Vector3.Lerp(block.localPosition,eye,f)+Vector3.right*(slack*f*(1-f)));
+            }
+
             for (int i = 0; i < 4; i++)
             {
                 legs[i].SetPosition(0,pot.localPosition + pot.localRotation*At(i<2?-.98:.98,.40,i%2==0?-.98:.98));

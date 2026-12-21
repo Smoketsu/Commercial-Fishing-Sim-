@@ -27,7 +27,7 @@ include={'Bridge','Bridge outfit','Crew - Brake','Crew - Hook','Control','Deck',
          'Deck - washdown','Deck fittings','Forecastle','Glass - bridge','House','House - exterior trim',
          'House - portholes and vents','Hull - formed plates','Hull - strakes','Main deck','Mast - signal gear',
          'Rack','Rack - lashings and floats','Rail','Receiver - lid hinges','Receiving hatch','Sorting',
-         'Sorting - splash guards','Table','Outfit - lifebuoy'}
+         'Sorting - splash guards','Outfit - lifebuoy'}
 items={}
 for mesh in doc['meshes']:
     name=mesh['name']
@@ -58,7 +58,7 @@ for mesh in doc['meshes']:
 images=sorted(set(k[1] for k in items if k[1]>=0))
 total=0
 with out.open('wb') as f:
-    f.write(b'NB06'+pack('i',len(images)))
+    f.write(b'NB07'+pack('i',len(images)))
     for i in images:
         image=data(doc['images'][i]['bufferView'])
         f.write(pack('ii',i,len(image))); f.write(image)
