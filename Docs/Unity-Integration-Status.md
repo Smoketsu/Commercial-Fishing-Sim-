@@ -6,7 +6,7 @@
 | --- | --- |
 | feature/0.9.2-fishing | `817df55` |
 | feature/0.9.3-movement | `5e398d0` |
-| feature/0.9.4-ocean | `1a05ef7` |
+| feature/0.9.4-ocean | `2c7fe81` |
 | feature/1.1-commercial-nets | `9c425fd` |
 | feature/1.4-blue-heron | `4605514` |
 | feature/1.2-processing | `fdb2b37` |
@@ -14,6 +14,7 @@
 | feature/1.6-longline | `a0a2e14` |
 | design/1.5-bell-bank | `5d95f50` |
 | feature/2.0-crab-pots | `faadeae` |
+| feature/1.8-marine-species | `3bda40c` |
 | design/2.1-northbound | `4eec647` |
 | integration/1.9-commercial-operations | `8489be0` |
 | feature/0.9.5-tin-minnow | `3cb1668` |
@@ -35,6 +36,13 @@ Main is the integration target here at Nate's instruction, so the storm fix was 
 - Edit Mode 144/144 at `c3f577d`. Play Mode 9/10 on the first run (finding 1) and 10/10 on rerun. No Console errors.
 - `python Tools/Sound/check_recordings.py`: PASS 64 clips, 44 sources, 13 loop joins. `underway.py` was not run because scipy is not installed on the test PC.
 - Editor profile, solo host, 1954 × 746, at `788a815`: median / p95 / p99 of 4.98 / 6.19 / 7.01 ms calm, 4.55 / 5.36 / 6.38 ms swell, 4.93 / 8.00 / 10.35 ms storm. Zero water query misses. The standalone 1080p and multiplayer runs on the performance card are **Untested**.
+
+## Storm exposure and marine species at `7caacab`
+
+Tools/Checks 237 PASS / 0 FAIL, Tools/Marine 153,818 assertions. Edit Mode 216/216. Play Mode 23/24 in two full runs: `WakeImage.FoamStorm` now fails every time with 2 unresolved projections (was 291 and 57, intermittent).
+
+- Ocean: storm exposure fix makes the helm and exterior readable; four paired MP4s returned. Two main fixes so the branch compiles and the wake tests start.
+- Marine species: scene generates, five swim pairs and mackerel and pollock fights played solo. No second seat.
 
 ## Bell Point sweep, longline repair, crab pots and Northbound at `af3511f`
 

@@ -1,0 +1,68 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using UnityEngine;
+using UnityEditor;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using Minnow.Marine;
+using Minnow;
+
+public static class MarineDrive
+{
+    static MarineStation t; static string log="",mode; static int at,frames,phase; static List<Func<bool>> steps;
+    static int mouse; static Key tap; static int tapFrames;
+    const BindingFlags BF=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
+    static object G(string n){var f=typeof(MarineStation).GetField(n,BF);if(f!=null)return f.GetValue(t);return typeof(MarineStation).GetProperty(n,BF).GetValue(t);}
+    static void SetF(string n,object v){typeof(MarineStation).GetField(n,BF).SetValue(t,v);}
+    static void Call(string m,params object[] a){typeof(MarineStation).GetMethod(m,BF).Invoke(t,a);}
+    static Minnow.Marine.Display S=>(Minnow.Marine.Display)G("State");
+    static void Keys(){InputSystem.QueueStateEvent(Keyboard.current,tapFrames>0?new KeyboardState(tap):new KeyboardState());}
+    static void Mouse(int b){if(b==mouse)return;mouse=b;InputSystem.QueueStateEvent(UnityEngine.InputSystem.Mouse.current,new MouseState{buttons=(ushort)b});}
+    static void Say(string m){log+=m+"\n";SessionState.SetString("ld.log",log);}
+    static string St(){var s=S;return s==null?"no state":"tick="+s.Tick+" mode="+s.Mode+" load="+s.Load.ToString("0.00")+" pull="+s.Pull.ToString("0.00")+" slack="+s.Slack.ToString("0.00")+" count="+s.Count+" holder="+s.Holder+" prompt=["+s.Prompt+"] event=["+s.Event+"]";}
+    static Func<bool> W(int n)=>()=>frames>=n;
+    static Func<bool> Shot(string n)=>()=>{if(phase==0){ScreenCapture.CaptureScreenshot("Temp/mar-"+n+".png");phase=1;}return frames>6;};
+    static Func<bool> Do(Action a,string label)=>()=>{a();Say(label+" -> "+St());return true;};
+    static Func<bool> Tap(Key k)=>()=>{if(phase==0){tap=k;tapFrames=4;Keys();phase=1;}else if(tapFrames>0){if(--tapFrames==0)Keys();}return frames>=20;};
+    static string last="";static int shots,clickCool;
+    static bool Fight(){
+        var s=S;if(s==null)return frames>600;
+        string p=s.Prompt;
+        if(p!=last){last=p;Say("  f="+frames+" "+St());if(shots<14)ScreenCapture.CaptureScreenshot("Temp/mar-"+mode+"-"+(shots++).ToString("00")+".png");}
+        if(frames%300==0)Say("  .. f="+frames+" "+St());
+        if(frames>9000){Mouse(0);Say("TIMEOUT fight "+St());return true;}
+        if(clickCool>0){clickCool--;if(clickCool==20)Mouse(0);return false;}
+        if(p.StartsWith("Bite")||p.StartsWith("Click to lift")){Mouse(1);clickCool=24;return false;}
+        if(p=="Run"||p.StartsWith("Brace")||s.Load>.85f)Mouse(2);
+        else if(p=="Recover slack"||p=="Follow the lead")Mouse(1);
+        else Mouse(0);
+        if(s.Event=="Deck"||p.Contains(" mm ")){Mouse(0);Say("landed "+St());return true;}
+        return false;}
+    static void Build(){
+        steps=new List<Func<bool>>();Action<Func<bool>> A=steps.Add;
+        if(mode=="swim"){
+            A(Shot("menu"));
+            for(int k=1;k<=5;k++){int kk=k;
+                A(Do(()=>{SetF("swimming",false);Call("Compare",(StockKind)kk);},"compare "+(StockKind)kk));A(W(40));A(Shot("profile-"+kk));
+                A(Do(()=>SetF("swimming",true),"swim"));A(W(150));A(Shot("swim-"+kk+"a"));A(W(120));A(Shot("swim-"+kk+"b"));}
+            A(Do(()=>Call("ReturnToGuide"),"back"));
+        }else{ // mackerel / pollock line camera, solo host
+            A(Do(()=>Call("Connect",5,mode=="pollock"?1:0),"connect line camera "+mode));A(W(120));A(Shot(mode+"-standby"));
+            A(Tap(Key.E));A(Do(()=>{last="";shots=0;clickCool=0;},"E pressed"));A(Fight);A(W(60));A(Shot(mode+"-landed"));
+            A(Tap(Key.C));A(W(30));A(Shot(mode+"-station-view"));A(Do(()=>{},"end"));
+        }
+    }
+    public static string Run(){
+        EditorApplication.update-=Tick;t=MarineStation.Active;if(!t)return "no station";
+        mode=SessionState.GetString("ld.mode","swim");log="";at=0;frames=0;phase=0;mouse=0;tapFrames=0;Build();SessionState.SetString("ld.done","");Say("start mode="+mode+" focused="+Application.isFocused);
+        EditorApplication.update+=Tick;return "armed "+steps.Count;}
+    static void Done(string m){tapFrames=0;Keys();Mouse(0);EditorApplication.update-=Tick;Say(m);SessionState.SetString("ld.done",m);}
+    static void Tick(){
+        try{
+            if(!Application.isPlaying||!t){Done("ABORT session ended at step "+at);return;}
+            if(at>=steps.Count){Done("FINISHED all "+steps.Count+" steps");return;}
+            frames++;if(steps[at]()){at++;frames=0;phase=0;}
+        }catch(Exception e){Done("EXCEPTION at step "+at+" "+e);}
+    }
+}

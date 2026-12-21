@@ -371,3 +371,56 @@ Left is before, right is after, at ticks 0100, 0300, 0500 and 0700; the head-sea
 Not done: the paired videos (the frame sets exist locally, but this PC has no FFmpeg), frame rate and spike timing, sound against pitch, and all of step 4 (Moving front with a guest, late join, reverse, loaded turn with gear, recovery, wake recheck). No guest seat was available.
 
 **Addendum, same day.** WakeImage.FoamStorm failed a second time in a full Minnow.PlayTests run (57 display misses, main `993c396`). Both failures were in full runs where StormSailing.Helm and .Exterior ran first; it has not failed when run alone. Treat it as reproducible in the full suite.
+
+## Eighth reply · `2c7fe81` (storm exposure, paired gameplay, wake retries) — 2026-12-20
+
+Merged into main as `ba36853`. Unity 6000.0.58f1, HDRP 17.0.4, NVIDIA GeForce RTX 3060, same Sea Trial (not regenerated).
+
+Two fixes were needed on main before anything ran. Please take both:
+
+- `StormMovies.cs` line 71 did not compile: `CompressionLevel` is ambiguous between UnityEngine and System.IO.Compression. Qualified it.
+- `WakeImage.FoamDay` and `FoamStorm` threw NullReferenceException at once: the new warmup reads `fx.CaptureWaterRate` in the frame the scene loads, before `HullContact.Start` has set its `ocean`. Added one `yield return null` after the scene load. The `finally` block hit the same null and hid the first one.
+
+| Check | Result |
+| --- | --- |
+| Tools/Checks | 237 PASS, 0 FAIL |
+| Edit Mode | 216/216 (now includes Minnow.Marine.Tests) |
+| StormSailing.PairedGameplay | Pass, 4 runs (2 explicit, 2 inside full suites), about 115 s each |
+| Full Play Mode suite, run 1 | 23/24 |
+| Full Play Mode suite, run 2 | 23/24 |
+| OceanSmoke, FoamDay, AdaptiveClearance, DepthBands, CalmPortTurn | Pass in both |
+| **WakeImage.FoamStorm** | **Fails every time**, alone and in the suite |
+
+**FoamStorm is now a steady failure instead of an intermittent one.** "Inspect display projections, expected 2, was 4" = 2 unresolved misses on the course. In both full suites PairedGameplay ran before it; alone and straight after PairedGameplay it failed the same way.
+
+| Run | Ready frames | Warmup unavailable | First unresolved tick | Retries | Recovered | Unavailable | Rejected |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Storm, alone | 5 | 2 | -63 | 14 | 4 | 0 | 2 |
+| Storm, after PairedGameplay | 5 | 2 | -63 | 14 | 4 | 0 | 2 |
+| Storm, full suite 1 | 5 | 2 | -64 | 24 | 4 | 0 | 4 |
+| Storm, full suite 2 | 5 | 2 | -64 | 24 | 4 | 0 | 4 |
+| Day, all runs | 5 | 2 | none | 0 | 0 | 0 | 0 |
+
+So the losses are rejected searches with data available, not missing GPU data, and they start during the lead-in (tick -63/-64), before the measured course. The old 291 and 57 are now 2.
+
+### Paired gameplay
+
+All four MP4s encoded in Unity, 400 frames at 25 fps each. I could not play them (no video player I can drive on this PC); I checked the source JPEGs they were encoded from instead.
+
+| Take | Helm luma | Exterior luma | Following | Strikes | Peak slam | Spikes | Host miss | Display miss |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Ahead, before | 3.3 | 6.5 | 0.002 | 2 | 0.769 | 0 | 0 | 0 |
+| Ahead, after | 32.9 | 46.9 | 0.002 | 2 | 0.648 | 0 | 0 | 0 |
+| Astern, before | 4.4 | 7.7 | 0.523 | 0 | 0 | 0 | 0 | 0 |
+| Astern, after | 37.3 | 52.2 | 0.523 | 0 | 0 | 0 | 0 | 0 |
+
+![Before and after](Ocean/Storm-Integration/Unity/Gameplay/Sheet-Gameplay.jpg)
+
+1. **The exposure change works.** After: horizon, shore lights, deck, hull colour, working gauges and heading readout are all readable from the helm and outside. Before is near black, as reported last time.
+2. **No clipping.** Pixels at 250+ are 0.00–0.04% in the sampled frames; whitecaps and the wake hold detail.
+3. Peak slam still differs between Before and After in the head sea (0.769 against 0.648). Your note says to expect this from readback timing.
+4. `unavailable=24` in every take, with 0 display misses.
+
+Files in `Docs/Ocean/Storm-Integration/Unity/Gameplay/`: the four MP4s, four CSVs, `Sheet-Gameplay.jpg`, `Gameplay-console.log`. The 3,200 source JPEGs are on the integration PC.
+
+Not done: step 5 (Moving front watch at normal speed, loaded turn with gear, reverse across the wake, late-joining guest, recovery), and watching the MP4s themselves.
