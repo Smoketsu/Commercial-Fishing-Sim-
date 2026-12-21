@@ -32,8 +32,54 @@ namespace Minnow
                 prior=f;
             }
         }
+        static void BrakeWash()
+        {
+            // Exercise the braking interval around 22.4 s of the GearWake capture.
+            // Measure actual foam footprints, independent of the signed lever.
+            foreach(int hz in new[]{25,50,60,120})
+            {
+                var fx=new SailingWater();
+                var water=new TestWater();
+                float z=0;
+                float Behind(Frame f)
+                {
+                    float peak=0;
+                    for(int j=0;j<fx.Count;j++)
+                    {
+                        var patch=fx.Patches[j];
+                        V p=f.Local(patch.Position);
+                        if(patch.Jet && MathF.Abs(p.X)<.5f && p.Z< -fx.Transom-.5f)
+                            peak=MathF.Max(peak,patch.Foam);
+                    }
+                    return peak;
+                }
+                for(int i=0;i<=6*hz;i++)
+                {
+                    float t=i/(float)hz,speed=3.25f-1.21f*t;
+                    z+=speed/hz;
+                    var f=Ship(z,speed);
+                    fx.Step(f,water,t,1,t<.5f?.52f:-.55f,1);
+                    if(MathF.Abs(speed)<1 && t>1)
+                        Check(Behind(f)>.08f,"Bare transom while braking at "+hz+" Hz");
+                    if(speed< -2)Check(Behind(f)==0,"Braking foam followed sustained reverse");
+                }
+                var stationary=Ship(z,0);
+                fx.Step(stationary,water,6.02f,1,-.55f,1);
+                Check(Behind(stationary)>0,"No low-speed boil");
+                water.Level=-3;
+                fx.Step(stationary,water,6.04f,1,-.55f,1);
+                Check(Behind(stationary)==0,"Dry prop made braking foam");
+                water.Level=float.NaN;
+                fx.Step(stationary,water,6.06f,1,-.55f,1);
+                Check(Behind(stationary)==0 && fx.Wash==0,"Missing prop sample left braking foam");
+                water.Level=0;
+                fx.Step(stationary,water,6.08f,2,0,1);
+                Check(fx.Count==0,"Tow retained braking foam");
+            }
+        }
         static void PropWash()
         {
+            BrakeWash();
             var a=new SailingWater();
             for(int i=0;i<50;i++)a.Step(Ship(0,0),sea,i*.02f,0,1,0);
             Check(a.Stations==0 && a.Wash>.95f && a.Patches[0].Position.Z< -5.5f,"Standing wash");
@@ -234,6 +280,27 @@ namespace Minnow
                     fx.Peel[row+1].Position==root.Position,"Detached bow sheet");
                 Check(MathF.Abs(tip.Position.X)>MathF.Abs(root.Position.X) && tip.Position.Y>root.Position.Y,"Sheet folded inward");
             }
+            // Sweep both rails through a heavy roll. Every rendered spray
+            // strip must start on the matching contact strip, at both roll extremes.
+            int[] attached=new int[2];
+            for(int i=1;i<=400;i++)
+            {
+                float t=2+i*.02f,roll=.48f*MathF.Sin(t*1.6f);
+                fx.Step(Ship(6*t,6,0,roll),sea,t,1,.7f,1);
+                for(int side=0;side<2;side++)
+                for(int j=0;j<SailingWater.PeelRows;j++)
+                {
+                    int rib=side*SailingWater.Ribs+j;
+                    if(!fx.ValidRib[rib])continue;
+                    int row=(side*SailingWater.PeelRows+j)*SailingWater.PeelWidth;
+                    if(fx.Peel[row+1].Foam<=0)continue;
+                    if(MathF.Abs(roll)>.35f)attached[side]++;
+                    for(int k=0;k<2;k++)
+                        Check(fx.Peel[row+k].Position==fx.Contact[rib*SailingWater.Across+k+1].Position,
+                            "Rolling spray root detached");
+                }
+            }
+            Check(attached[0]>0 && attached[1]>0,"No spray at peak roll");
             fx.Clear();
             Check(!Array.Exists(fx.ValidRib,v=>v) && fx.Drops==0 && fx.Flow==0,"Stale contact on cut");
             fx.DrawContact=false;fx.SprayScale=0;

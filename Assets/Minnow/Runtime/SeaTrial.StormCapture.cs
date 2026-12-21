@@ -37,7 +37,7 @@ namespace Minnow
         }
 
         int gearSlot=-1,gearSteps;
-        public Watch StartGearTake()
+        public Watch StartGearTake(bool crewView=false)
         {
             StartStormTake(false,new V(260,0,190),V.UnitZ);
             gearSlot=sim.Join(PracticeId);
@@ -47,7 +47,8 @@ namespace Minnow
             ref var mate=ref sim.Crew[gearSlot];
             mate.Board(new V(-.78f,0,-4.12f));
             mate.Yaw=239;mate.Pitch=44;
-            exterior=true;yaw=23;orbitHeight=39;
+            // Keep the normal first-person helm for the crew take.
+            if(!crewView){exterior=true;yaw=23;orbitHeight=39;}
             return sim;
         }
 
@@ -60,14 +61,31 @@ namespace Minnow
             return WakeCourse.Helm(gearSteps++,seq,yaw,pitch);
         }
 
+        // Editor witness camera on the winch operator. Use the displayed
+        // sailor and hull from the same snapshot as the captain's view.
+        public void PlaceWinchCamera(Camera camera)
+        {
+            var mate=display.Get(PracticeId);
+            if(mate.Id!=PracticeId)return; // Initial payout warm-up.
+            var f=display.Hull;
+            var rotation=f.Rotation.U();
+            var eye=mate.World(f).U()+rotation*Vector3.up*Deck.Eye(view.heightTrial);
+            camera.fieldOfView=72;
+            camera.nearClipPlane=.35f; // Clear the operator's own head.
+            camera.transform.SetPositionAndRotation(eye,rotation*Quaternion.Euler(29,216,0));
+        }
+
         public void PlaceWakeCamera(Camera camera,bool detail)
         {
             var f=display.Hull;
             var horizon=Quaternion.Euler(0,f.Heading,0);
-            Vector3 focus=f.Origin.U()+horizon*(detail ? new Vector3(-1.6f,.3f,-6.4f):new Vector3(-1,0,-8));
-            camera.fieldOfView=detail ? 54:61;
-            var rotation=Quaternion.Euler(detail ? 28:39,f.Heading+(detail ? 34:23),0);
-            camera.transform.SetPositionAndRotation(focus+rotation*Vector3.back*(detail ? 11.5f:26),rotation);
+            // Follow the port corner through roll and pitch. Keep the horizon
+            // level and the original wide lens for comparison with GearWake.
+            Vector3 focus=detail ? f.World(new V(-1.1f,-.48f,-6.35f)).U()
+                : f.Origin.U()+horizon*new Vector3(-1,0,-8);
+            camera.fieldOfView=detail ? 49:61;
+            var rotation=Quaternion.Euler(detail ? 36:39,f.Heading+(detail ? 34:23),0);
+            camera.transform.SetPositionAndRotation(focus+rotation*Vector3.back*(detail ? 6.6f:26),rotation);
         }
 
         public void PlaceStormCamera(Camera other)

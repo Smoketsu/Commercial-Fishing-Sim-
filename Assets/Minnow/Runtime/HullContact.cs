@@ -152,6 +152,7 @@ namespace Minnow
         }
         public float CaptureWaterTime=>ocean.water.simulationTime;
         public float CaptureWash=>field.Wash;
+        public float CaptureBrakeFoam=>field.BrakeFoam;
 
         // Replay this frame's patches without advancing stations, spray, sound
         // or physics. The comparison mesh is owned by the Play Mode fixture.
@@ -258,7 +259,7 @@ namespace Minnow
                     d.deepFoamDimmer=(a.Jet?.96f:.36f)*a.Foam;
                     if(!d.gameObject.activeSelf)d.gameObject.SetActive(true);
                 }
-                // Continuous geometry below covers the hull. Only the four
+                // Continuous geometry below covers the hull. Only the
                 // prop boils still use individual surface footprints.
                 if(!a.Jet)continue;
                 // HDRP returns the surface tangent plane with the projection.

@@ -31,6 +31,7 @@ namespace Minnow
         public V Wind=new V(.5f,0,.85f);
         public int Count,Stations,Drops;
         public float Wash,Speed,Slap,Hiss,Lap;
+        public float BrakeFoam {get;private set;}
         public int ImpactSide;
         int epoch,head,serial;
         bool ready,tracking,astern;
@@ -155,7 +156,7 @@ namespace Minnow
         {
             Glass.Clear();Drain();ResetContact();Shelter=0;
             Count=Stations=Drops=head=serial=0;
-            Wash=Speed=Slap=Hiss=Lap=0;
+            BrakeFoam=Wash=Speed=Slap=Hiss=Lap=0;
             ready=tracking=false;
             for(int i=0;i<2;i++){primed[i]=false;cool[i]=carry[i]=0;}
         }
@@ -204,7 +205,16 @@ namespace Minnow
             Wash+=(target-Wash)*(1-Exp(-dt*9));
             if(float.IsNaN(h))Wash=0;
             float churn=Abs(Wash);
-            // Astern churn is deflected around the two transom corners.
+            // As headway dies the speed-driven trail fades, but a reversing
+            // prop is still churning water. Divert some of the four corner
+            // patches' foam into a short boil clear of the transom. No extra
+            // displacement or historic station. Fade it out under sternway.
+            float load=churn*(1+.44f*(1-drive));
+            float brake=Wash<0 ? wet*Sat((Speed+1.8f)/1.8f)*Sat((3.4f-Speed)/2.4f) : 0;
+            float boil=.62f*load*brake*brake*(3-2*brake);
+            // Corner weights sum to 4 - .34 * (0 + 1/3 + 2/3 + 1).
+            BrakeFoam=boil>=.006f?boil:0;
+            float corner=load-BrakeFoam/3.32f;
             for(int i=0;i<4;i++)
             {
                 float k=i/3f;
@@ -214,11 +224,12 @@ namespace Minnow
                 float spread=Wash<0?(i%2*2-1)*(Beam+.22f+.47f*k):
                     (.12f+.2f*k)*pulse-3.5f*turn*k*k;
                 V p=prop-fw*.36f+jet*(.28f+k*(Wash<0?2.24f:4.55f))+side*spread;
-                float load=churn*(1+.44f*(1-drive));
                 float width=(Wash<0?1.78f:2.04f)+k*(Wash<0?1.17f:2.67f);
-                Stamp(p,fw,width,3.0f+k,load*(1-.34f*k),
+                Stamp(p,fw,width,3.0f+k,corner*(1-.34f*k),
                     load*(.095f+.045f*pulse),i,true);
             }
+            if(BrakeFoam>0)
+                Stamp(prop-fw*1.45f,fw,Beam*1.16f,2.6f,BrakeFoam,0,0,true);
             for(int i=0;i<2;i++)
             {
                 int sign=i*2-1;
