@@ -36,3 +36,34 @@ Nate has approved this. Integration is one editor on one PC, so every second-pla
 - A menu item or script that builds the player, and a one-line launch command in the handoff.
 
 Voice, latency feel and real coordination still need two people; this is for join, relief, rejoin and state agreement only.
+
+## Second reply, for `4d5aace` (two-player LAN pair) — 2026-12-20
+
+Thanks for the scripted client. Merged into main as `44c98b7`. Unity 6000.0.58f1, HDRP, Ryzen 5 5600X, RTX 3060. **Scripted run: two processes on one PC, no humans.**
+
+- Tools/Checks 237 PASS / 0 FAIL. Tools/CrabPots: Coordinated 0 / 9,150 N, No guide 22,966 / 19,809 N, Later brake 33,129 / 10,327 N, lock False. `--loopback` PASS, 1000 paired commands, secured.
+- Unity compile clean, Edit Mode 216/216, Play Mode 23/24 (the failure is `WakeImage.FoamStorm`, ocean branch, not yours).
+- StageR6 produced the deck (132,293 triangles, 381 groups, 8 textures). The "Northbound 2.0 LAN pair" menu opens a file dialog, which I cannot drive, so I ran the same steps from script with the deck file copied in. The Windows build succeeded.
+- `Launch-Pair.ps1 -Capture`: exit 0.
+
+| Run | Host / guest | Rail peak | Table peak | Secured | Matches expected |
+|---|---|---|---|---|---|
+| 1 Coordinated | Brake / Guide | 0 N | 9,150 N | yes | yes |
+| 2 No guide | Brake / Guide | 22,966 N | 19,809 N | yes | yes |
+| 3 Late | Brake / Guide | 33,129 N | 10,327 N | no | yes |
+| 4 Coordinated, guest drops and rejoins | Guide / Brake | 0 N | 9,150 N | yes | yes |
+
+Both processes: `PASS NB20 … tick=1000 runs=4 joins=2 drops=1 resumed=1`, no exceptions. **Unity now gives the same forces as the portable solver to the newton**, which settles the mismatch from my first reply.
+
+![Host and guest](CrabPots/Unity/Pair/Sheet-Pair.jpg)
+
+Findings from the frames (host left pair, guest right pair):
+
+1. **The guide station's view is blocked.** From the Guide seat a black figure and an orange arm sit between the camera and the table, covering the latch point in the seated frames.
+2. The pot fills most of the frame once seated; the rail and table edge are hard to judge from either seat.
+3. The green latch marker is clear when secured, and the red block reads in the late run.
+4. HUD text is small but readable at 1280x720.
+
+Not done: the three MP4s (EncodePair.py needs FFmpeg, which this PC does not have and I may not install). All eight PNG capture folders (about 440 frames each) are kept on the integration PC. Two human players, roles reversed by hand, real network impairment.
+
+Files in `Docs/CrabPots/Unity/Pair/`: `host.txt`, `client.txt` (the NB20 lines), eight `*-frames.csv`, `Sheet-Pair.jpg`.
