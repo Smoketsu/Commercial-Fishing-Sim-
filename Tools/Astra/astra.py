@@ -5,12 +5,15 @@
 
 Astra cannot output a mesh. It writes a Blender script, build.py runs that script and takes
 pictures, and Astra then looks at the pictures and corrects its own work. See README.md.
+
+Requests use the ChatGPT plan signed in to Codex. Add --via api to use a billed OpenAI API key.
 """
 import argparse
 import base64
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -72,8 +75,59 @@ def call(url, body=None):
         sys.exit(f"OpenAI refused the request ({error.code}): {error.read().decode(errors='replace')[:600]}")
 
 
-def ask(content, previous, args, usage):
-    """Send Astra one message and wait for the answer.
+def codex_env():
+    """Return the environment for Codex without API keys, so it can only use the saved sign-in."""
+    return {k: v for k, v in os.environ.items() if k.upper() not in ("OPENAI_API_KEY", "CODEX_API_KEY")}
+
+
+def find_codex():
+    """Return the path of the Codex program, or stop with instructions when the plan cannot be used."""
+    codex = shutil.which("codex")                 # finds codex.cmd on Windows too
+    if not codex:
+        sys.exit("Codex is not installed. Run: npm install -g @openai/codex   then: codex login")
+    status = subprocess.run([codex, "login", "status"], env=codex_env(), capture_output=True,
+                            text=True, encoding="utf-8", errors="replace")
+    if "ChatGPT" not in status.stdout + status.stderr:
+        # An API key saved in Codex would be billed, so do not use it silently.
+        sys.exit("Codex is not signed in with ChatGPT. Run: codex login")
+    return codex
+
+
+def ask_plan(content, previous, args, usage):
+    """Same job as ask_api, through Codex and the ChatGPT plan. previous: Codex session id or None."""
+    with tempfile.TemporaryDirectory() as desk:   # empty working folder, so Codex sees no project files
+        answer = Path(desk) / "answer.txt"        # Codex writes its last message here
+        command = [args.codex, "exec"] + (["resume", previous] if previous else []) + [
+            "--json", "--skip-git-repo-check", "--ignore-user-config", "--disable", "shell_tool",
+            "-m", args.model, "-c", f'model_reasoning_effort="{args.effort}"', "-c", 'sandbox_mode="read-only"']
+        words = [] if previous else [RULES.format(tris=args.tris),
+                                     "Answer in your reply only. Do not run commands or write files."]
+        for part in content:
+            if part["type"] == "input_text":
+                words.append(part["text"])
+            else:
+                picture = Path(desk) / "preview.png"
+                picture.write_bytes(base64.b64decode(part["image_url"].split(",", 1)[1]))
+                command += ["-i", str(picture)]
+        command += ["-o", str(answer), "-"]       # "-" reads the message from standard input
+        try:
+            run = subprocess.run(command, input="\n\n".join(words), cwd=desk, env=codex_env(), capture_output=True,
+                                 text=True, encoding="utf-8", errors="replace", timeout=REPLY_LIMIT)
+        except subprocess.TimeoutExpired:
+            sys.exit(f"Astra did not answer within {REPLY_LIMIT} s.")
+        events = [json.loads(line) for line in run.stdout.splitlines() if line.startswith("{")]
+        done = next((e for e in events if e["type"] == "turn.completed"), None)  # present only on success
+        if run.returncode or not done or not answer.exists():
+            problems = [str(e.get("message") or e.get("error")) for e in events if e["type"] in ("error", "turn.failed")]
+            sys.exit("Codex stopped: " + ("\n".join(problems[-2:]) or run.stderr[-600:]))
+        usage["input"] += done["usage"]["input_tokens"]
+        usage["output"] += done["usage"]["output_tokens"]
+        session = next((e["thread_id"] for e in events if e["type"] == "thread.started"), previous)
+        return session, answer.read_text(encoding="utf-8")
+
+
+def ask_api(content, previous, args, usage):
+    """Send Astra one message through the billed API and wait for the answer.
 
     content: list of Responses API input parts (text and images)
     previous: id of the earlier reply this continues, or None for a new conversation
@@ -119,11 +173,13 @@ def build(script, name, folder, args):
     source = folder / f"{name}.py"                # script file handed to build.py
     source.write_text(script, encoding="utf-8")
     # Model-written code gets no API key: only the variables a program needs to start.
-    safe = {k: v for k, v in os.environ.items() if k in ("PATH", "SYSTEMROOT", "TEMP", "TMP", "HOME", "LANG")}
+    safe = {k: v for k, v in os.environ.items() if k.upper() in (
+        "PATH", "SYSTEMROOT", "TEMP", "TMP", "HOME", "LANG", "USERPROFILE", "APPDATA", "LOCALAPPDATA")}
     try:
         run = subprocess.run([sys.executable, str(HERE / "build.py"), str(source), str(folder), name,
                               str(args.tris), str(args.size)],
-                             cwd=folder, env=safe, capture_output=True, text=True, timeout=BUILD_LIMIT)
+                             cwd=folder, env=safe, capture_output=True, text=True, encoding="utf-8",
+                             errors="replace", timeout=BUILD_LIMIT)
     except subprocess.TimeoutExpired:
         return None, f"The build took longer than {BUILD_LIMIT} s. Simplify it."
     stats = folder / "stats.json"                 # written last by build.py, so it marks success
@@ -155,6 +211,8 @@ def main():
     cli.add_argument("--rounds", type=int, default=2, help="how many times Astra may review its pictures")
     cli.add_argument("--effort", default="medium", choices=["low", "medium", "high", "xhigh", "max"])
     cli.add_argument("--model", default=MODEL)
+    cli.add_argument("--via", default="plan", choices=["plan", "api"],
+                     help="plan: your ChatGPT plan through Codex. api: a billed OpenAI API key")
     args = cli.parse_args()
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9]*", args.name):
         cli.error("name must be letters and digits only")
@@ -169,6 +227,9 @@ def main():
         cli.error(f"{args.name} does not exist yet.")
     args.tris = args.tris or (old["tris"] if old else 8000)
 
+    ask = ask_api                                 # function that talks to Astra
+    if args.via == "plan":
+        ask, args.codex = ask_plan, find_codex()  # args.codex: path of the Codex program
     history = old["requests"] if old else []      # every request made for this model, oldest first
     history = history + [args.change or args.request]
     usage = {"input": 0, "output": 0}

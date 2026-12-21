@@ -21,6 +21,7 @@ Give real dimensions in the request. Then in Unity choose **Minnow → Import As
 | `--rounds` | How many times Astra reviews its own pictures | 2 |
 | `--effort` | How hard Astra thinks: low, medium, high, xhigh, max | medium |
 | `--model` | OpenAI model name | gpt-6.3-astra |
+| `--via` | `plan` uses your ChatGPT plan through Codex. `api` uses a billed OpenAI API key | plan |
 
 ## Files for each model
 
@@ -35,7 +36,9 @@ Give real dimensions in the request. Then in Unity choose **Minnow → Import As
 ## Setup
 
 - Python 3.13 and `pip install bpy==5.3.1` (Blender as a Python package, about 1 GB). Blender itself is not needed.
-- The project's cloud environment already supplies the OpenAI key. On a PC set `OPENAI_API_KEY`. Each request is billed to that OpenAI account, and the token count is printed at the end.
+- To use your ChatGPT plan: `npm install -g @openai/codex`, then `codex login` and sign in with ChatGPT in the browser. Usage counts toward the plan's Codex allowance. The tool stops, rather than billing, if Codex is not signed in with ChatGPT.
+- To use the API: add `--via api` and set `OPENAI_API_KEY`. The project's cloud environment already supplies the key. Requests are billed to that OpenAI account.
+- The token count is printed at the end either way.
 - `python Tools/Astra/test_astra.py` checks the build, textures and FBX direction without contacting OpenAI.
 
 ## Limits
