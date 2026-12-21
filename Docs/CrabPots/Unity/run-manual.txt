@@ -1,0 +1,12 @@
+done=FINISHED
+start mode=manual focus=True
+restarted t=0.02 S=5.704 U=-8.440 tension=3564 guide=0 rail=0 table=0 braking=False seated=False secured=False paused=False peakRail=0 peakTable=0
+t=9.30 S=6.725 U=2.302 tension=4940 guide=0 rail=0 table=0 braking=True seated=False secured=False paused=False peakRail=0 peakTable=0
+t=12.10 S=2.638 U=2.282 tension=4031 guide=0 rail=0 table=0 braking=True seated=False secured=False paused=False peakRail=0 peakTable=0
+t=13.20 S=2.485 U=2.283 tension=3821 guide=0 rail=0 table=0 braking=True seated=False secured=False paused=False peakRail=0 peakTable=0
+t=14.70 S=3.824 U=2.289 tension=3391 guide=0 rail=0 table=0 braking=False seated=False secured=False paused=False peakRail=0 peakTable=0
+t=16.10 S=3.101 U=1.298 tension=2345 guide=0 rail=0 table=969 braking=False seated=False secured=False paused=False peakRail=0 peakTable=9150
+t=18.40 S=3.074 U=1.295 tension=0 guide=0 rail=0 table=3627 braking=False seated=True secured=True paused=False peakRail=0 peakTable=9150
+t=19.80 S=3.074 U=1.295 tension=0 guide=0 rail=0 table=3627 braking=False seated=True secured=True paused=False peakRail=0 peakTable=9150
+end t=19.96 S=3.074 U=1.295 tension=0 guide=0 rail=0 table=3627 braking=False seated=True secured=True paused=False peakRail=0 peakTable=9150
+

@@ -42,6 +42,26 @@ public static class LineDrive
     static Func<bool> Do(Action a)=>()=>{a();return true;};
     static void Call(string m,params object[] a){typeof(LineStation).GetMethod(m,BF).Invoke(t,a);}
 
+
+    static int cool;static string lastKey="";
+    static bool Work(){
+        var s=S;var me=s.Crew[Me];Act n=(Act)G("next");int iced=0;foreach(var h in s.Hooks)if(h.Cargo==Cargo.Iced)iced++;
+        string key=s.Stage+"/"+n+"/"+s.Returned+"/"+iced+"/"+(s.Carry(Me)!=null);
+        if(key!=lastKey){lastKey=key;Say("  t="+((s.Tick-tick0)*.02f).ToString("0.0")+" stage="+s.Stage+" next="+n+" returned="+s.Returned+" iced="+iced+" lost="+s.Lost+" drive="+s.Drive+" hook="+(s.Next+1)+" load="+s.Load.ToString("0")+" pos="+me.Pos.X.ToString("0.0")+","+me.Pos.Z.ToString("0.0"));}
+        if(frames%600==0)ScreenCapture.CaptureScreenshot("Temp/ll-haul-"+(frames/600).ToString("00")+".png");
+        if(s.Stage>=Stage.Done)return Fin("haul complete");
+        if(frames>36000)return Fin("TIMEOUT haul");
+        if(tapFrames>0){if(--tapFrames==0)Push();return false;}
+        if(cool>0){cool--;return false;}
+        float tx=-1.2f,tz=4.7f;bool carry=s.Carry(Me)!=null;
+        if(carry||n==Act.Ice){tx=.55f;tz=6.0f;}
+        float dx=tx-me.Pos.X,dz=tz-me.Pos.Z;bool there=dx*dx+dz*dz<.15f*.15f;
+        bool act=n==Act.Lay||n==Act.Ice||(!carry&&(n==Act.Support||n==Act.Unhook||n==Act.LiftTray||n==Act.Stow||n==Act.Thread||n==Act.Reset||n==Act.Clear));
+        if(act&&(there||n==Act.Lay||n==Act.Ice||n==Act.LiftTray)){held.Clear();tap=Key.E;tapFrames=3;Push();cool=35;return false;}
+        if(!there){SetF("yaw",Mathf.Atan2(dx,dz)*Mathf.Rad2Deg);if(held.Count==0){held.Add(Key.W);Push();}return false;}
+        if(held.Count>0){held.Clear();Push();}
+        if(s.Stage==Stage.Haul&&s.Drive==Drive.Brake&&n==Act.Run){tap=Key.Digit2;tapFrames=3;Push();cool=35;}
+        return false;}
     static void Build()
     {
         steps=new List<Func<bool>>();
@@ -87,6 +107,13 @@ public static class LineDrive
             A(Tap(Key.F5,"power off"));A(W(60));A(Log("power off +1s"));A(Shot("blind-poweroff"));A(Tap(Key.F5,"power on"));A(W(60));A(Log("power back, no command"));
             A(Tap(Key.Digit1,"fresh slow"));A(Tap(Key.K,"emergency stop"));A(Shot("blind-estop"));A(Tap(Key.E,"E after stop"));A(Tap(Key.Digit1,"slow after stop"));
             A(Until(rail,1500,"rail"));A(Shot("blind-rail"));A(Log("rail"));
+        }
+        else if(mode=="haul")
+        {
+            A(Do(()=>Call("Connect",(int)Drill.Seabed,-1)));
+            A(Until(s=>s!=null,600,"seat"));A(W(60));A(Log("waiting view"));A(Shot("haul-waiting"));A(Do(()=>tick0=S.Tick));A(Tap(Key.Enter,"start"));
+            A(Until(s=>s.Tick-tick0>=600,6000,"12 s"));A(Shot("haul-12s"));A(Until(s=>s.Tick-tick0>=920,6000,"18.4 s"));A(Shot("haul-18s"));
+            A(Until(s=>s.Tick-tick0>=1100,6000,"22 s"));A(Log("at 22 s"));A(Tap(Key.J,"pick A"));A(Tap(Key.E,"thread"));A(Log("threaded"));A(Do(()=>{cool=0;lastKey="";}));A(Work);A(Log("end"));A(Shot("haul-end"));
         }
         else // pri0 / pri1 : matched halibut, normal speed, steady vs priority
         {

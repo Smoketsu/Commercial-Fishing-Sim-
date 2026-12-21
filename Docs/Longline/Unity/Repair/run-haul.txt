@@ -1,0 +1,61 @@
+  "result": "AllDeviceInputAlwaysGoesToGameView/IgnoreFocus asset= focused=True",
+  "result": "ok",
+fg 1 30784
+  "result": "focusedWindow=GameView",
+  "result": "mode haul",
+{"success":true,"message":"Executed (legacy Run()).","data":{"result":"armed 20","compiler":"Roslyn"},"context":{"project_id":"f2288ff1afa2db3e7c60bccde1b3d0c6f517dc440745005acef628ba6bd68334","instance_id":"ac57d54f82db411da80206d19511e63a","editor_epoch":"0decafe7d2754283a3c1746d96ea6327","project_path":"C:\\Unity\\FishingTrial","expected_context":"f2288ff1afa2db3e7c60bccde1b3d0c6f517dc440745005acef628ba6bd68334:ac57d54f82db411da80206d19511e63a"}}
+done=FINISHED all 20 steps
+start mode=haul focused=True
+OK seat after 1f -> tick=1 stage=Soak hook=1 drive=Brake feed=0.00 load=0 needle=0 defl=0.00 eased=0.00 side=0.00 snag=False call=Ready hold=0 driver=0 pilot=0 pri=False off=False next=PickA pos=-0.87,4.80 focus=True
+waiting view :: tick=1 stage=Soak hook=1 drive=Brake feed=0.00 load=0 needle=0 defl=0.00 eased=0.00 side=0.00 snag=False call=Ready hold=0 driver=0 pilot=0 pri=False off=False next=PickA pos=-0.87,4.80 focus=True
+Enter start -> tick=12 stage=Soak hook=1 drive=Brake feed=0.00 load=0 needle=0 defl=0.00 eased=0.00 side=0.00 snag=False call=Ready hold=0 driver=0 pilot=0 pri=False off=False next=PickA pos=-0.87,4.80 focus=True
+OK 12 s after 1590f -> tick=604 stage=Soak hook=1 drive=Brake feed=0.00 load=0 needle=0 defl=0.00 eased=0.00 side=0.00 snag=False call=Ready hold=0 driver=0 pilot=0 pri=False off=False next=PickA pos=-0.87,4.80 focus=True
+OK 18.4 s after 743f -> tick=924 stage=Soak hook=1 drive=Brake feed=0.00 load=0 needle=0 defl=0.00 eased=0.00 side=0.00 snag=False call=Ready hold=0 driver=0 pilot=0 pri=False off=False next=PickA pos=-0.87,4.80 focus=True
+OK 22 s after 460f -> tick=1104 stage=Soak hook=1 drive=Brake feed=0.00 load=0 needle=0 defl=0.00 eased=0.00 side=0.00 snag=False call=Ready hold=0 driver=0 pilot=0 pri=False off=False next=PickA pos=-0.87,4.80 focus=True
+at 22 s :: tick=1104 stage=Soak hook=1 drive=Brake feed=0.00 load=0 needle=0 defl=0.00 eased=0.00 side=0.00 snag=False call=Ready hold=0 driver=0 pilot=0 pri=False off=False next=PickA pos=-0.87,4.80 focus=True
+J pick A -> tick=1116 stage=Picked hook=1 drive=Brake feed=0.00 load=0 needle=0 defl=0.00 eased=0.00 side=0.00 snag=False call=Secure hold=0 driver=0 pilot=0 pri=False off=False next=Thread pos=-0.87,4.80 focus=True
+E thread -> tick=1124 stage=Haul hook=1 drive=Brake feed=0.00 load=0 needle=0 defl=0.00 eased=0.00 side=0.00 snag=False call=Clear hold=0 driver=0 pilot=0 pri=False off=False next=Run pos=-0.87,4.80 focus=True
+threaded :: tick=1124 stage=Haul hook=1 drive=Brake feed=0.00 load=0 needle=0 defl=0.00 eased=0.00 side=0.00 snag=False call=Clear hold=0 driver=0 pilot=0 pri=False off=False next=Run pos=-0.87,4.80 focus=True
+  t=22.5 stage=Haul next=Run returned=0 iced=0 lost=0 drive=Brake hook=1 load=0 pos=-0.9,4.8
+  t=23.0 stage=Haul next=Brake returned=0 iced=0 lost=0 drive=Run hook=1 load=0 pos=-1.2,4.5
+  t=30.2 stage=Rail next=Unhook returned=0 iced=0 lost=0 drive=Brake hook=1 load=0 pos=-1.2,4.8
+  t=30.3 stage=Haul next=Run returned=1 iced=0 lost=0 drive=Brake hook=2 load=488 pos=-1.2,4.8
+  t=30.5 stage=Haul next=Brake returned=1 iced=0 lost=0 drive=Run hook=2 load=82 pos=-1.2,4.8
+  t=34.1 stage=Rail next=Support returned=1 iced=0 lost=0 drive=Brake hook=2 load=0 pos=-1.2,4.8
+  t=34.2 stage=Supported next=Unhook returned=1 iced=0 lost=0 drive=Brake hook=2 load=0 pos=-1.2,4.8
+  t=34.5 stage=Haul next=LiftTray returned=2 iced=0 lost=0 drive=Brake hook=3 load=396 pos=-1.2,4.8
+  t=34.9 stage=Haul next=None returned=2 iced=0 lost=0 drive=Brake hook=3 load=267 pos=-1.2,4.8
+  t=35.8 stage=Haul next=Lay returned=2 iced=0 lost=0 drive=Brake hook=3 load=130 pos=0.5,6.0
+  t=36.0 stage=Haul next=Ice returned=2 iced=0 lost=0 drive=Brake hook=3 load=94 pos=0.6,6.1
+  t=36.2 stage=Haul next=None returned=2 iced=1 lost=0 drive=Brake hook=3 load=0 pos=0.6,6.1
+  t=36.9 stage=Haul next=Run returned=2 iced=1 lost=0 drive=Brake hook=3 load=59 pos=-0.4,5.3
+  t=37.3 stage=Haul next=Brake returned=2 iced=1 lost=0 drive=Run hook=3 load=328 pos=-1.2,4.7
+  t=40.9 stage=Rail next=Support returned=2 iced=1 lost=0 drive=Brake hook=3 load=0 pos=-1.2,4.7
+  t=40.9 stage=Supported next=Unhook returned=2 iced=1 lost=0 drive=Brake hook=3 load=0 pos=-1.2,4.7
+  t=41.3 stage=Haul next=LiftTray returned=3 iced=1 lost=0 drive=Brake hook=4 load=61 pos=-1.2,4.7
+  t=41.6 stage=Haul next=None returned=3 iced=1 lost=0 drive=Brake hook=4 load=58 pos=-1.2,4.7
+  t=42.4 stage=Haul next=Lay returned=3 iced=1 lost=0 drive=Brake hook=4 load=55 pos=0.0,5.6
+  t=42.5 stage=Haul next=Ice returned=3 iced=1 lost=0 drive=Brake hook=4 load=0 pos=0.0,5.6
+  t=42.7 stage=Haul next=None returned=3 iced=2 lost=0 drive=Brake hook=4 load=0 pos=0.0,5.6
+  t=43.1 stage=Haul next=Run returned=3 iced=2 lost=0 drive=Brake hook=4 load=0 pos=-0.4,5.3
+  t=43.5 stage=Haul next=Brake returned=3 iced=2 lost=0 drive=Run hook=4 load=68 pos=-1.1,4.8
+  t=47.0 stage=Rail next=Unhook returned=3 iced=2 lost=0 drive=Brake hook=4 load=0 pos=-1.1,4.8
+  t=47.1 stage=Haul next=Run returned=4 iced=2 lost=0 drive=Brake hook=5 load=0 pos=-1.1,4.8
+  t=47.3 stage=Haul next=Brake returned=4 iced=2 lost=0 drive=Run hook=5 load=67 pos=-1.1,4.8
+  t=51.0 stage=Rail next=Unhook returned=4 iced=2 lost=0 drive=Brake hook=5 load=0 pos=-1.1,4.8
+  t=51.2 stage=Haul next=Run returned=5 iced=2 lost=0 drive=Brake hook=6 load=696 pos=-1.1,4.8
+  t=51.6 stage=Haul next=Brake returned=5 iced=2 lost=0 drive=Run hook=6 load=1027 pos=-1.1,4.8
+  t=54.9 stage=Rail next=Support returned=5 iced=2 lost=0 drive=Brake hook=6 load=0 pos=-1.1,4.8
+  t=55.3 stage=Supported next=Unhook returned=5 iced=2 lost=0 drive=Brake hook=6 load=0 pos=-1.1,4.8
+  t=55.7 stage=Tail next=LiftTray returned=6 iced=2 lost=0 drive=Brake hook=7 load=0 pos=-1.1,4.8
+  t=56.1 stage=Tail next=None returned=6 iced=2 lost=0 drive=Brake hook=7 load=0 pos=-1.1,4.8
+  t=56.8 stage=Tail next=Lay returned=6 iced=2 lost=0 drive=Brake hook=7 load=0 pos=-0.1,5.5
+  t=56.9 stage=Tail next=Ice returned=6 iced=2 lost=0 drive=Brake hook=7 load=0 pos=-0.1,5.5
+  t=57.2 stage=Tail next=None returned=6 iced=3 lost=0 drive=Brake hook=7 load=0 pos=-0.1,5.5
+  t=57.6 stage=Tail next=Stow returned=6 iced=3 lost=0 drive=Brake hook=7 load=0 pos=-0.4,5.3
+  t=58.0 stage=Done next=Take returned=6 iced=3 lost=0 drive=Brake hook=7 load=0 pos=-1.2,4.7
+haul complete -> tick=2900 stage=Done hook=7 drive=Brake feed=0.00 load=0 needle=0 defl=0.00 eased=0.00 side=0.01 snag=False call=Secure hold=0 driver=0 pilot=0 pri=False off=False next=Take pos=-1.17,4.72 focus=True
+end :: tick=2900 stage=Done hook=7 drive=Brake feed=0.00 load=0 needle=0 defl=0.00 eased=0.00 side=0.01 snag=False call=Secure hold=0 driver=0 pilot=0 pri=False off=False next=Take pos=-1.17,4.72 focus=True
+FINISHED all 20 steps
+
+  "result": "stopping",
