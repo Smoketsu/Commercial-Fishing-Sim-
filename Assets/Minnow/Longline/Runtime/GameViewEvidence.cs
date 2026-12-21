@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System;
 using System.Collections;
 using System.Globalization;
@@ -31,7 +30,7 @@ namespace Minnow.Longline
             {
                 Color pixel=image.GetPixel(image.width*(i+4)/32,image.height*(j+2)/16);
                 if(Mathf.Min(pixel.r,Mathf.Min(pixel.g,pixel.b))>.96f)bright++;
-                if(pixel.maxColorComponent<.025f)dark++;
+                if(pixel.maxColorComponent<.15f)dark++;
             }
             if(bright>259||dark>259)
             {
@@ -85,7 +84,8 @@ namespace Minnow.Longline
                 File.WriteAllText(Path.Combine(folder,"capture.txt"),
                     $"Unity {Application.unityVersion}   {Application.platform}   {Screen.width}x{Screen.height}\n"+
                     $"Scene {gameObject.scene.path}\nRun {run}   fixedDeltaTime {Time.fixedDeltaTime}\n"+
-                    (run=="underwater"?"Scripted bottom observation with manual overrides":
+                    (run.StartsWith("script-")?"Scripted two-process practice. No human operators.":
+                     run=="underwater"?"Scripted bottom observation with manual overrides":
                      run=="seabed-to-deck"?"Live host. Seeded bites, manual crew, V toggles follow camera.":
                      pull==null?"Manual controls":"Scripted slow request at one second. Other controls live."));
                 Debug.Log("Longline capture started. F7 stops. "+folder);
@@ -98,7 +98,7 @@ namespace Minnow.Longline
                     yield return frameEnd;
                     double now=Time.realtimeSinceStartupAsDouble,t=now-start;
                     var s=read();
-                    if(stop||s==null||t>=MaxSeconds)break;
+                    if(closed||stop||s==null||t>=MaxSeconds)break;
                     if(pull!=null&&t>=1){pull();pull=null;}
                     if(now<next)continue;
                     next=now+Interval;
@@ -119,6 +119,7 @@ namespace Minnow.Longline
             finally{Finish();Destroy(this);}
         }
 
+        public void Close()=>Finish();
         void OnDisable()=>Finish();
         void Finish()
         {
@@ -142,4 +143,3 @@ namespace Minnow.Longline
         }
     }
 }
-#endif

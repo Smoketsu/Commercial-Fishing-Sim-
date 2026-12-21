@@ -98,14 +98,28 @@ namespace Minnow.Longline.Editor
             }
             var fog = Ensure<Fog>(water);
             fog.enabled.Override(true);
-            fog.meanFreePath.Override(9);
+            fog.meanFreePath.Override(16);
             fog.baseHeight.Override(0);
             fog.maximumHeight.Override(20);
+            // Lift shadows beneath the hull independently of the tested deck profile.
+            var underwaterExposure = Ensure<Exposure>(water);
+            underwaterExposure.mode.Override(ExposureMode.Fixed);
+            underwaterExposure.fixedExposure.Override(12.1f);
+            var fill = wet.gameObject.AddComponent<Light>();
+            fill.type = LightType.Directional;
+            if (!fill.GetComponent<HDAdditionalLightData>())
+                fill.gameObject.AddComponent<HDAdditionalLightData>();
+            fill.transform.rotation = Quaternion.Euler(33, 105, 0);
+            fill.shadows = LightShadows.None;
+            fill.color = new Color(.62f,.9f,1);
+            fill.lightUnit = UnityEngine.Rendering.LightUnit.Lux;
+            fill.intensity = 8500;
+            fill.enabled = submerged;
             var deep = Ensure<GradientSky>(water);
             deep.top.Override(new Color(.055f, .34f, .41f));
             deep.middle.Override(new Color(.023f, .15f, .18f));
             deep.bottom.Override(new Color(.014f, .055f, .06f));
-            Ensure<ColorAdjustments>(water).colorFilter.Override(new Color(.58f, .93f, 1));
+            Ensure<ColorAdjustments>(water).colorFilter.Override(new Color(.72f, .96f, 1));
             EditorUtility.SetDirty(water);
             wet.sharedProfile = water;
             return wet;
