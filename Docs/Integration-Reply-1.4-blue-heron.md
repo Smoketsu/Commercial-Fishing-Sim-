@@ -103,3 +103,10 @@ All six seats in the drill are the scripted `-b31Host` / `-b31Join` seats. There
 5. Tin Minnow: "TIN MINNOW" reads the right way round on both sides of the hull, in the editor at the sunset start.
 
 Not done: the Tin Minnow Windows player rebuild, the hold close-up, five dial faces, wheel sightline, crate tallies and barcodes, the loaded crate down the chute, flicker and bleed while moving, and on Tin Minnow the wheelhouse name, wheel badge, channel 16, sockets 1 to 6, tray lid, numbered covers, ice lid arc, gauges, throw and retrieval. No triangle, draw call, SetPass, texture memory or frame time comparison was made, and no clip was recorded.
+
+## Note for review/heron-minnow-markings — 2026-12-20
+
+After regenerating Sea Trial with your markings, `SeaTrialSmoke.SpawnFloatRecoverAndRestart` failed twice. Both fixed on main, please keep them when you rebase:
+
+- `9f6f9e9`: tackle palettes are now 256 wide; the test still expected 32.
+- `af3511f`: the hull check requires every textured hull material to have mask and normal maps; `Hull-Livery` has neither by design, so the test now skips the Livery atlas.
