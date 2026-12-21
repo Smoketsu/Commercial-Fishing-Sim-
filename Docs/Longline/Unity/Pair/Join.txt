@@ -1,0 +1,1 @@
+PASS tick=2988 returned=6 iced=3 lost=0 hold=True neutral=True brake=True relief=True left=True rejoined=True steady=True
