@@ -128,6 +128,8 @@ namespace Minnow
                 if(!running || Late()){EndDrill("never went sailing: "+status);yield break;}yield return null;
             }
             drillWorking=true;
+            while(Rope==null){if(!running || Late()){EndDrill("no line state");yield break;}yield return null;}
+            int first=Rope.Epoch; // Number of the line worked in this drill. A practice reset has already used one.
 
             // Work the line. The guest drops out once, and the host cuts the power once, while hauling.
             string shown="";      // Last step photographed.
@@ -139,7 +141,7 @@ namespace Minnow
                 if(latest.RecoveryClock.Active || drillCompany && latest.DayClock<0){EndDrill("trip ended early");yield break;}
                 var s=Rope;
                 if(s==null){yield return null;continue;}
-                if(s.Epoch==2)break; // The guest coiled the first line and racked a fresh one.
+                if(s.Epoch>first)break; // The guest coiled the first line and racked a fresh one.
                 string step=$"{s.Stage}-{s.Phase}-{s.Recovery}";
                 if(step!=shown && !File.Exists(Path.Combine(drillDir,step+".png")))
                 {

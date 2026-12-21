@@ -33,9 +33,9 @@ namespace Minnow
             int seq=0; // Order number, which must rise.
             bool Do(Act act)
             {
-                var line=trial.LatestLine.Line;int before=line.Revision;
+                var line=trial.LatestLine.Line;
                 trial.HandleLine(1,trial.Latest.Epoch,line.Epoch,line.Revision,line.Crew[1].Lease,++seq,act,0);
-                return line.Revision!=before;
+                return line.Crew[1].Gesture==act; // Set only when the host accepts the order.
             }
             foreach(var act in new[]{Act.Take,Act.Lift,Act.Pierce,Act.Seat,Act.Park})
             {
