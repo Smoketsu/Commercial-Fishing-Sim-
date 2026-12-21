@@ -96,21 +96,10 @@ namespace Minnow.Longline.Editor
             var cam=new GameObject("Deck camera"){tag="MainCamera"};
             station.Eyes=cam.AddComponent<Camera>();cam.AddComponent<AudioListener>();
             station.Eyes.nearClipPlane=.025f;station.Eyes.fieldOfView=73;
-            var hd=cam.GetComponent<HDAdditionalCameraData>()??cam.AddComponent<HDAdditionalCameraData>();
-            hd.clearColorMode=HDAdditionalCameraData.ClearColorMode.Color;hd.backgroundColorHDR=new Color(.5f,.67f,.74f);
-            var light=new GameObject("Winter sun").AddComponent<Light>();light.type=LightType.Directional;
-            light.shadows=LightShadows.Soft;light.intensity=5.2f;light.transform.rotation=Quaternion.Euler(47,-28,0);
-            var vol=new GameObject("Practice exposure").AddComponent<Volume>();vol.isGlobal=true;
-            const string profilePath=Dir+"/Exposure.asset";
-            var profile=AssetDatabase.LoadAssetAtPath<VolumeProfile>(profilePath);
-            if(!profile)
-            {
-                profile=ScriptableObject.CreateInstance<VolumeProfile>();AssetDatabase.CreateAsset(profile,profilePath);
-                var exposure=profile.Add<Exposure>();AssetDatabase.AddObjectToAsset(exposure,profile);
-                exposure.mode.Override(ExposureMode.Fixed);exposure.fixedExposure.Override(0);
-                EditorUtility.SetDirty(exposure);EditorUtility.SetDirty(profile);
-            }
-            vol.sharedProfile=profile;
+            station.WetVolume=PracticeLighting.Install(station.Eyes,Dir+"/Exposure.asset",false);
+            station.FollowRig=BottomBuilder.CreateRig(true);
+            station.FollowRig.Observer=station.Eyes;
+            station.FollowRig.gameObject.SetActive(false);
             var water=GameObject.CreatePrimitive(PrimitiveType.Plane);water.name="ISea / practice surface";
             water.transform.localScale=new Vector3(30,1,30);water.GetComponent<Renderer>().sharedMaterial=Paint("246270");
             Object.DestroyImmediate(water.GetComponent<Collider>());station.SeaTile=water.transform;

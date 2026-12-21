@@ -8,10 +8,39 @@ using UnityEngine;
 namespace Minnow.Longline
 {
     // Opt-in Play Mode capture. No replacement camera, staged geometry, frame clock
-    // override or overlay. All station readings come from the local public view.
+    // override or overlay. The follow camera logs server gear. Deck-only sessions log public views.
     public sealed class GameViewEvidence : MonoBehaviour
     {
-        const int MaxSeconds=16;
+        const int MaxSeconds=180;
+        bool stop;
+        int clipped;
+        public static void Toggle(Camera camera,string run,Func<Set> read)
+        {
+            var active=camera.GetComponent<GameViewEvidence>();
+            if(active)active.stop=true;
+            else Begin(camera,run,read);
+        }
+
+        // Check pixels inside the Game view away from the corner HUD. Leave
+        // them untouched on disk, particularly if the scene is still white.
+        string CheckFrame(Texture2D image)
+        {
+            int bright=0,dark=0;
+            for(int j=0;j<12;j++)
+            for(int i=0;i<24;i++)
+            {
+                Color pixel=image.GetPixel(image.width*(i+4)/32,image.height*(j+2)/16);
+                if(Mathf.Min(pixel.r,Mathf.Min(pixel.g,pixel.b))>.96f)bright++;
+                if(pixel.maxColorComponent<.025f)dark++;
+            }
+            if(bright>259||dark>259)
+            {
+                if(++clipped==3)Debug.LogWarning("Longline capture is nearly solid "+(bright>dark?"white":"black")+
+                    ". Check HDRP, exposure and active camera before continuing. "+folder);
+            }
+            else clipped=0;
+            return bright+","+dark;
+        }
         const double Interval=1.0/20;
         float[] samples;
         int written,channels,rate;
@@ -50,13 +79,16 @@ namespace Minnow.Longline
                     DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff",CultureInfo.InvariantCulture)+"-"+run);
                 Directory.CreateDirectory(folder);
                 trace=new StreamWriter(Path.Combine(folder,"frames.csv"));
-                trace.WriteLine("frame,seconds,tick,stage,hook,drive,feed,load,needle,deflection,side,snag,request,driver");
+                trace.WriteLine("frame,seconds,tick,stage,hook,drive,feed,load,needle,deflection,side,snag,request,driver,returned,iced,cradle,tray,white288,black288");
                 rate=AudioSettings.outputSampleRate;
                 samples=new float[rate*MaxSeconds*2];
                 File.WriteAllText(Path.Combine(folder,"capture.txt"),
                     $"Unity {Application.unityVersion}   {Application.platform}   {Screen.width}x{Screen.height}\n"+
                     $"Scene {gameObject.scene.path}\nRun {run}   fixedDeltaTime {Time.fixedDeltaTime}\n"+
-                    (pull==null?"Manual controls":"Scripted slow command at one second. Other controls live."));
+                    (run=="underwater"?"Scripted bottom observation with manual overrides":
+                     run=="seabed-to-deck"?"Live host. Seeded bites, manual crew, V toggles follow camera.":
+                     pull==null?"Manual controls":"Scripted slow request at one second. Other controls live."));
+                Debug.Log("Longline capture started. F7 stops. "+folder);
                 var frameEnd=new WaitForEndOfFrame();
                 int index=0;
                 double start=Time.realtimeSinceStartupAsDouble,next=start;
@@ -66,19 +98,21 @@ namespace Minnow.Longline
                     yield return frameEnd;
                     double now=Time.realtimeSinceStartupAsDouble,t=now-start;
                     var s=read();
-                    if(s==null||t>=MaxSeconds)break;
+                    if(stop||s==null||t>=MaxSeconds)break;
                     if(pull!=null&&t>=1){pull();pull=null;}
                     if(now<next)continue;
                     next=now+Interval;
                     Texture2D image=ScreenCapture.CaptureScreenshotAsTexture();
                     if(!image)throw new IOException("No Game view pixels");
+                    string levels;
                     try
                     {
+                        levels=CheckFrame(image);
                         File.WriteAllBytes(Path.Combine(folder,$"{index:D5}.jpg"),image.EncodeToJPG(91));
                     }
                     finally{Destroy(image);}
                     trace.WriteLine(FormattableString.Invariant(
-                        $"{index},{t:F6},{s.Tick},{s.Stage},{s.Next+1},{s.Drive},{s.Feed:F3},{s.Load:F1},{s.Meter.LoadN:F1},{s.Meter.Deflection:F3},{s.Side:F3},{s.Snagged},{s.HoldSeat},{s.Driver}"));
+                        $"{index},{t:F6},{s.Tick},{s.Stage},{s.Next+1},{s.Drive},{s.Feed:F3},{s.Load:F1},{s.Meter.LoadN:F1},{s.Meter.Deflection:F3},{s.Side:F3},{s.Snagged},{s.HoldSeat},{s.Driver},{s.Returned},{s.Count(Cargo.Iced)},{s.Count(Cargo.Cradle)},{s.Count(Cargo.Tray)},{levels}"));
                     index++;
                 }
             }

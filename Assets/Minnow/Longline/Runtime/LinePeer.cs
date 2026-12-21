@@ -17,7 +17,7 @@ namespace Minnow.Longline
         public void WorkRpc(int epoch,int revision,int lease,int seq,Act action,int index,RpcParams rpc=default)
         {
             if(IsServer&&Seat>0&&rpc.Receive.SenderClientId==OwnerClientId)
-                LineStation.Active.Host.Command(Seat,epoch,revision,lease,seq,action,index);
+                LineStation.Active.Work(Seat,epoch,revision,lease,seq,action,index);
         }
         [Rpc(SendTo.Server,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
         public void WalkRpc(int epoch,int lease,int seq,float x,float z,float yaw,float pitch,bool duck,RpcParams rpc=default)

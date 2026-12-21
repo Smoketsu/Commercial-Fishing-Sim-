@@ -4,7 +4,7 @@ using V=System.Numerics.Vector3;
 using Q=System.Numerics.Quaternion;
 namespace Minnow.Longline
 {
-    public enum Drill:byte { Empty, Soaked, Seven, OpenWater, Harbor, Read }
+    public enum Drill:byte { Empty, Soaked, Seven, OpenWater, Harbor, Read, Seabed }
     public sealed class Trial
     {
         public readonly Set Gear;
@@ -21,6 +21,17 @@ namespace Minnow.Longline
             bool known=mode!=Drill.OpenWater&&mode!=Drill.Harbor;
             Gear=new Set(epoch,seed,known?12:count,known,(known?12:count)+extra);
             Centre=Mid-Set.Guide;Centre.Y=0;
+            // Start in the same descending six-hook set as the observation bench.
+            // Only seed positions and bite timing. All work still goes through Command.
+            if(mode==Drill.Seabed)
+            {
+                BottomWatch.Seed(Gear);
+                Centre.Z=Mid.Z-Set.Guide.Z;
+                Centre.X-=.43f;
+                Gear.Loose+=extra;
+                Update();
+                return;
+            }
             var s=Gear;bool blind=mode==Drill.Read;s.Join(1);Update();
             if(mode!=Drill.Soaked&&mode!=Drill.Seven&&!blind)return;
             for(int i=0;i<12;i++)foreach(var a in new[]{Act.Take,Act.Lift,Act.Seat,Act.Park})Must(a,i);

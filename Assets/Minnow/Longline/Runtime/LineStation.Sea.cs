@@ -50,7 +50,7 @@ namespace Minnow.Longline
                     float Offset(float x)=>x*(1+Mathf.Pow(Mathf.Abs(x)/32,5)*5);
                     var p=new V(center.x+Offset(i%Grid-32),0,center.z+Offset(i/Grid-32));
                     surface[i]=new U(p.X,sampler.Height(p),p.Z);
-                    floor[i]=new U(p.X,-Set.Depth(p),p.Z);
+                    floor[i]=new U(p.X,view.Mode==Drill.Seabed?-BottomWatch.Depth:-Set.Depth(p),p.Z);
                 }
                 waves.vertices=surface;waves.RecalculateNormals();waves.RecalculateBounds();
                 if(under){bottom.vertices=floor;bottom.RecalculateNormals();bottom.RecalculateBounds();}

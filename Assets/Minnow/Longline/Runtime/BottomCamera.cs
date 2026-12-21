@@ -9,15 +9,16 @@ namespace Minnow.Longline
     public sealed class BottomCamera : MonoBehaviour
     {
         public Camera Observer;
+        public bool Embedded; // In Needle Sound the server owns the clock and the set.
         public SkinnedMeshRenderer[] Fish;
         public Material Cord, Steel, Rope, Flesh, Brass;
         public AudioSource Motor, Water, Splash;
         public AudioClip Bite, Kick;
-        readonly Transform[][] bones=new Transform[3][];
+        readonly Transform[][] bones=new Transform[4][];
         readonly LineRenderer[] leads=new LineRenderer[6],hooks=new LineRenderer[6];
         readonly Transform[] bait=new Transform[6],stops=new Transform[6];
         readonly bool[] baitSeen=new bool[6];
-        static readonly int[] specimens={0,1,5};
+        static readonly int[] specimens={0,1,5,2};
         LineRenderer ground;
         BottomWatch watch;
         bool paused;
@@ -31,7 +32,7 @@ namespace Minnow.Longline
             var go=new GameObject(label);
             go.transform.SetParent(transform,false);
             var line=go.AddComponent<LineRenderer>();
-            line.sharedMaterial=material;line.positionCount=count;
+            line.generateLightingData=true;line.sharedMaterial=material;line.positionCount=count;
             line.startWidth=line.endWidth=width;line.numCapVertices=3;
             return line;
         }
@@ -53,8 +54,8 @@ namespace Minnow.Longline
                 bait[i]=Ball("Cut bait",new U(.087f,.052f,.047f),Flesh);
                 stops[i]=Ball("Swivel",new U(.055f,.052f,.118f),Brass);
             }
-            for(int i=0;i<3;i++)bones[i]=Fish[i].bones;
-            StartSet();
+            for(int i=0;i<Fish.Length;i++)bones[i]=Fish[i].bones;
+            if(!Embedded)StartSet();
         }
         void StartSet()
         {
@@ -72,11 +73,12 @@ namespace Minnow.Longline
         }
         void Update()
         {
+            if(Embedded)return;
             var k=Keyboard.current;
             if(k!=null)
             {
 #if UNITY_EDITOR
-                if(k.f7Key.wasPressedThisFrame)GameViewEvidence.Begin(Observer,"underwater",()=>watch.Gear);
+                if(k.f7Key.wasPressedThisFrame)GameViewEvidence.Toggle(Observer,"underwater",()=>watch.Gear);
 #endif
                 if(k.rKey.wasPressedThisFrame)StartSet();
                 if(k.spaceKey.wasPressedThisFrame)paused=!paused;
@@ -110,6 +112,13 @@ namespace Minnow.Longline
             if(s.Hooks[focus].Place!=Place.Sea)focus=Mathf.Clamp(s.Next,0,5);
             Motor.volume=.31f*Mathf.Clamp01(Mathf.Abs(s.Feed));
             Motor.pitch=.53f+Mathf.Abs(s.Feed)*.18f;
+            RenderGear(s,focus,null);
+            Aim(s,focus);
+        }
+
+        // Embedded mode reads the live server hooks. Never create another BottomWatch.
+        internal void RenderGear(Set s,int focus,Transform sling)
+        {
             int n=0;
             ground.positionCount=8;
             ground.SetPosition(n++,s.Stage==Stage.Soak?World(s.Hooks[0].P)-U.forward*6:World(s.Hull.World(Set.Guide)));
@@ -119,11 +128,13 @@ namespace Minnow.Longline
                 leads[i].enabled=hooks[i].enabled=wet;
                 bait[i].gameObject.SetActive(wet&&h.Bait);stops[i].gameObject.SetActive(wet);
                 if(!wet)continue;
-                if(baitSeen[i]&&!h.Bait&&focus==i)Splash.PlayOneShot(Bite,.44f);
+                if(!Embedded&&baitSeen[i]&&!h.Bait&&focus==i)Splash.PlayOneShot(Bite,.44f);
                 baitSeen[i]=h.Bait;
                 var knot=stops[i].position=World(h.P);
                 ground.SetPosition(n++,knot);
                 var mouth=World(h.Branch.Eye);
+                if(Embedded&&h==s.Current)
+                    mouth=U.Lerp(mouth,Landing(sling,h),Transfer(s,h));
                 var eye=mouth+new U(-.052f,.033f,.014f);
                 var d=eye-knot;
                 var bow=U.Cross(d,U.down).normalized*.414f-U.up*.155f;
@@ -143,23 +154,58 @@ namespace Minnow.Longline
                 }
                 bait[i].position=mouth+new U(-.009f,-.019f,.017f);
             }
-            ground.positionCount=n;ground.enabled=n>1;
-            for(int i=0;i<3;i++)
+            ground.positionCount=n;ground.enabled=!Embedded&&n>1;
+            for(int i=0;i<Fish.Length;i++)
             {
                 var h=s.Hooks[specimens[i]];var pose=BottomWatch.See(h);
+                if(h.Id==3&&h.Reserved)
+                {
+                    var branch=h.Branch;
+                    pose.Visible=true;pose.Mouth=branch.Eye;pose.Yaw=branch.Yaw;
+                    pose.Pitch=branch.Pitch;pose.Bank=branch.Bank;pose.Jaw=branch.Open;
+                    pose.Beat=branch.Effort;pose.Phase=branch.Phase;
+                }
+                bool landed=Embedded&&(h.Cargo==Cargo.Cradle||h.Cargo==Cargo.Tray||
+                    h==s.Current&&s.Stage==Stage.Rail&&h.Reserved);
+                if(landed)
+                {
+                    pose.Visible=true;
+                    pose.Beat=.34f;pose.Phase=s.Tick*.21f;
+                }
                 Fish[i].enabled=pose.Visible;
                 if(!pose.Visible)continue;
                 var root=Fish[i].transform;
-                root.SetPositionAndRotation(World(pose.Mouth),Turn(U.up,pose.Yaw)*Turn(U.forward,pose.Pitch)*Turn(U.right,pose.Bank));
+                var at=World(pose.Mouth);
+                var rotation=Turn(U.up,pose.Yaw)*Turn(U.forward,pose.Pitch)*Turn(U.right,pose.Bank);
+                if(Embedded)
+                {
+                    float blend=landed?1:Transfer(s,h);
+                    at=U.Lerp(at,Landing(sling,h),blend);
+                    rotation=Quaternion.Slerp(rotation,sling.rotation*Quaternion.Euler(0,90,0),blend);
+                }
+                root.SetPositionAndRotation(at,rotation);
                 root.localScale=U.one*pose.Length;
                 for(int j=0;j<14;j++)
                 {
                     bool z=((j<8||j==11||j==12)&&pose.Flat)||(j==8&&!pose.Flat)||j==13;
                     bones[i][j].localRotation=Quaternion.AngleAxis(pose.Joint(j),z?U.forward:U.up);
                 }
-                if(focus==specimens[i]&&h.Reserved&&h.Branch.Strain>.65f&&!Splash.isPlaying)
+                if(!Embedded&&focus==specimens[i]&&h.Reserved&&h.Branch.Strain>.65f&&!Splash.isPlaying)
                     Splash.PlayOneShot(Kick,.15f);
             }
+        }
+        // Blend hook and jaw together as the last metre comes over the roller.
+        static float Transfer(Set s,Hook h)
+        {
+            if(h!=s.Current)return 0;
+            if(s.Stage==Stage.Rail||s.Stage==Stage.Supported)return 1;
+            return s.Stage==Stage.Haul?Mathf.SmoothStep(0,1,Mathf.Clamp01(1-s.Left)):0;
+        }
+        static U Landing(Transform sling,Hook h)
+            =>sling.position+U.up*.17f+sling.forward*(h.Id==6?.55f:.35f);
+
+        void Aim(Set s,int focus)
+        {
             var item=s.Hooks[focus];var fpose=BottomWatch.See(item);
             var center=World(item.Branch.Eye);
             var target=U.Lerp(center,World(item.P),.18f)+new U(.4f,.055f,0);

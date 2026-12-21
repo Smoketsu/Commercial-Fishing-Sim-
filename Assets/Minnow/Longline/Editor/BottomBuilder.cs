@@ -79,6 +79,21 @@ namespace Minnow.Longline.Editor
             a.gameObject.AddComponent<AudioLowPassFilter>().cutoffFrequency=515;
             return a;
         }
+        internal static BottomCamera CreateRig(bool embedded=false)
+        {
+            if(!AssetDatabase.IsValidFolder(Out))AssetDatabase.CreateFolder("Assets","MinnowBottomLab");
+            var bench=new GameObject("Bottom observation").AddComponent<BottomCamera>();
+            var cod=Bake("Cod");
+            bench.Embedded=embedded;
+            bench.Fish=embedded
+                ?new[]{cod,Object.Instantiate(cod),Bake("Halibut"),Object.Instantiate(cod)}
+                :new[]{cod,Object.Instantiate(cod),Bake("Halibut")};
+            bench.Cord=Paint("Twine","E4DFB8");bench.Steel=Paint("Steel","ABBBC4");
+            bench.Brass=Paint("Swivel","F59E38");bench.Rope=Paint("Groundline","885828");
+            bench.Flesh=Paint("Bait","FF7049");
+            foreach(var rig in bench.Fish)rig.transform.SetParent(bench.transform,false);
+            return bench;
+        }
         [MenuItem("Minnow/Longline/Generate underwater drill")]
         public static void Generate()
         {
@@ -87,12 +102,7 @@ namespace Minnow.Longline.Editor
             if(!(GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset))throw new System.InvalidOperationException("Open the HDRP project");
             if(!AssetDatabase.IsValidFolder(Out))AssetDatabase.CreateFolder("Assets","MinnowBottomLab");
             var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
-            var bench=new GameObject("Bottom observation").AddComponent<BottomCamera>();
-            var cod=Bake("Cod");
-            bench.Fish=new[]{cod,Object.Instantiate(cod),Bake("Halibut")};
-            bench.Cord=Paint("Twine","E4DFB8");bench.Steel=Paint("Steel","ABBBC4");
-            bench.Brass=Paint("Swivel","F59E38");bench.Rope=Paint("Groundline","885828");
-            bench.Flesh=Paint("Bait","FF7049");
+            var bench=CreateRig();
             var floor=GameObject.CreatePrimitive(PrimitiveType.Plane);
             floor.transform.position=new U(0,-BottomWatch.Depth,14);
             floor.transform.localScale=U.one*7;
@@ -101,28 +111,7 @@ namespace Minnow.Longline.Editor
             cam.gameObject.tag="MainCamera";cam.gameObject.AddComponent<AudioListener>();
             cam.fieldOfView=39;cam.nearClipPlane=.018f;
             cam.transform.position=new U(1,-4,3);cam.transform.LookAt(new U(.42f,-5,0));
-            var hd=cam.GetComponent<HDAdditionalCameraData>()??cam.gameObject.AddComponent<HDAdditionalCameraData>();
-            hd.clearColorMode=HDAdditionalCameraData.ClearColorMode.Color;
-            hd.backgroundColorHDR=new Color(.016f,.122f,.148f);
-            for(int i=0;i<2;i++)
-            {
-                var sun=new GameObject(i==0?"Key":"Bounce").AddComponent<Light>();
-                sun.type=LightType.Directional;sun.intensity=i==0?6:2;
-                sun.transform.rotation=i==0?Quaternion.Euler(63,131,0):Quaternion.Euler(-16,-150,0);
-                sun.color=i==0?new Color(.78f,1,.96f):new Color(.5f,.78f,.88f);
-                if(i==0)sun.shadows=LightShadows.Soft;
-            }
-            var vol=new GameObject("Fixed exposure").AddComponent<Volume>();vol.isGlobal=true;
-            const string profilePath=Out+"/Light.asset";
-            var profile=AssetDatabase.LoadAssetAtPath<VolumeProfile>(profilePath);
-            if(!profile)
-            {
-                profile=ScriptableObject.CreateInstance<VolumeProfile>();AssetDatabase.CreateAsset(profile,profilePath);
-                var exposure=profile.Add<Exposure>();AssetDatabase.AddObjectToAsset(exposure,profile);
-                exposure.mode.Override(ExposureMode.Fixed);exposure.fixedExposure.Override(0);
-                EditorUtility.SetDirty(exposure);EditorUtility.SetDirty(profile);
-            }
-            vol.sharedProfile=profile;
+            PracticeLighting.Install(cam,Out+"/Light.asset",true);
             bench.Water=Sound("Water",.28f);bench.Water.pitch=.68f;
             bench.Motor=Sound("Winch",0);bench.Splash=Sound("Strikes",.6f);
             bench.Bite=Clip("Fish0");bench.Kick=Clip("Slap0");

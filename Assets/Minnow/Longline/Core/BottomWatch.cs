@@ -18,7 +18,10 @@ namespace Minnow.Longline
         public static int Decision(int id)=>id==1?184:id==2?433:id==6?762:50;
         public BottomWatch()
         {
-            var s=Gear;
+            Seed(Gear);
+        }
+        internal static void Seed(Set s)
+        {
             s.Join(1);s.Observation=true;s.Bottom=_=>Depth;s.Flow=new V(.133f,0,.026f);
             s.Owner=1;s.Stage=Stage.Soak;s.Released=6;s.Material=6*Set.Spacing;
             s.Loose=6;s.A=V.Zero;s.B=new V(0,0,36);
