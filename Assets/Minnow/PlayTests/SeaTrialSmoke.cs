@@ -155,8 +155,8 @@ namespace Minnow
                 Assert.That(rod.grip.GetComponent<MeshFilter>().sharedMesh,
                     Is.EqualTo(v.fish.rods[0].grip.GetComponent<MeshFilter>().sharedMesh));
                 var gear=rod.grip.GetComponent<MeshRenderer>().sharedMaterial;
-                Assert.That(gear.GetTexture("_BaseColorMap").width,Is.EqualTo(32));
-                Assert.That(gear.GetTexture("_MaskMap").width,Is.EqualTo(32));
+                Assert.That(gear.GetTexture("_BaseColorMap").width,Is.EqualTo(256));
+                Assert.That(gear.GetTexture("_MaskMap").width,Is.EqualTo(256));
                 Assert.That(rod.crank.parent,Is.EqualTo(rod.grip));
                 Assert.That(rod.spool.parent,Is.EqualTo(rod.grip));
                 Assert.That(rod.rear.parent,Is.EqualTo(rod.fish));
