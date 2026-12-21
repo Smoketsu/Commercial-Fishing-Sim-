@@ -51,9 +51,9 @@ namespace Minnow
                 else if(latest.Box.CanTake(self,latest.Cargo,latest.Line))
                     hint=station==Fixture.None?"E  Take cargo tote":hint+"     F  Take tote";
                 if(pilot)hint="";
-                if(station==Fixture.Chart && free)hint="";
                 if(station==Fixture.Hatch && latest.Hatch!=0)hint="E  Close hatch";
-                hint=CrewPrompt(self,hint);
+                if(station==Fixture.Chart && free && !rescue)hint=TableAction(self);
+                else hint=CrewPrompt(self,hint);
                 if(self.Mode!=Mode.Ghost)hint=FishingPrompt(self,w,h,hint);
                 var risk=latest.Risk;var water=risk.Water;
                 bool service=DeckDisplay.OfferService(self,free,rescue,risk,latest.Hatch!=0);
@@ -85,7 +85,11 @@ namespace Minnow
                         Solid(w/2-2,h/2-2,4,4,paper);
                     }
                     if(netPractice && !rescue)hint=NetHint(self,hint);
-                    ActionHint(hint,progress);
+                    bool drawn=ActionHint(hint,progress);
+#if DEVELOPMENT_BUILD
+                    if(groundsCrew!=null && drawn && hint==Plotter.OpenTable)
+                        promptFrame=Time.frameCount;
+#endif
                     if(!rescue && !sealing && free && dock==null)
                     {if(Powered && nearStation>=0)BoardHud(w,h);else WorkHud(self,w,h);}
                 }

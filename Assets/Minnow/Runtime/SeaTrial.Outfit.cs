@@ -94,11 +94,10 @@ namespace Minnow
             }
             else if(Deck.Nearby(s.Pos,s.Mode,latest.Cargo)==Fixture.Chart)
             {
+                // Only the original fixed-school monitor needs this secondary readout.
+                if(latest.Fishing.Port.Moving || p.Navigator==0 || latest.At(p.Navigator-1).Id!=s.Id)return;
                 int k=p.Contact-1;
-                line=p.Navigator==0 ? "Hold N at the chart to scan ahead":
-                    latest.At(p.Navigator-1).Id!=s.Id ? "Chart in use by "+NameOf(latest.At(p.Navigator-1).Id):
-                    latest.Fishing.Port.Moving?"Chart   /   N to scan and plot":
-                    k<0 ? "No contact   /   Slow below 5 kn and turn toward birds":
+                line=k<0 ? "No contact   /   Slow below 5 kn and turn toward birds":
                     $"SONAR    {Instruments.Depth(k):F1} m    {latest.Fishing.Group(k).Density:P0} density    "+
                     (p.Confidence<100 ? $"Resolving {p.Confidence}%":"Mackerel    /    MMB to mark");
             }
