@@ -8,6 +8,15 @@ namespace Minnow
     // Same bottom-up RGBA instrument and marine type strip for Unity and portable review.
     public sealed partial class Plotter
     {
+        public const string OpenTable="Hold N  Open chart and sonar";
+        public static string TablePrompt(bool moving,bool open,bool occupied,string other)
+        {
+            if(open)return "";
+            if(other!=null)return "Chart in use by "+other;
+            if(moving)return OpenTable;
+            return occupied ? "Release N  Stop scanning":"Hold N  Scan ahead";
+        }
+
         public const int W=1200,H=700;
         public static float Fit(float w,float h,float pref)=>Min(w/(W+32),h/(H+44))*Min(1,pref);
         const int X=22,Y=84,R=730,B=550,CX=376,CY=317;

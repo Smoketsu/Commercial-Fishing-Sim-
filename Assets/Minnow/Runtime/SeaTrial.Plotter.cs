@@ -69,6 +69,12 @@ namespace Minnow
         bool HasChart(Sailor self)=>latest.Fishing.Port.Moving && self.Mode==Mode.Deck &&
             DeckDisplay.Free(self,latest.Fishing,latest.Box.Owner,latest.Line.User) &&
             Deck.Nearby(self.Pos,self.Mode,latest.Cargo)==Fixture.Chart;
+        string TableAction(Sailor self)
+        {
+            int slot=latest.Panel.Navigator-1;
+            string other=slot>=0 && latest.At(slot).Id!=self.Id ? NameOf(latest.At(slot).Id):null;
+            return Plotter.TablePrompt(latest.Fishing.Port.Moving,chartOpen,slot>=0,other);
+        }
         void PlotInput(Keyboard k,Mouse m)
         {
             InitChart();
@@ -131,9 +137,9 @@ namespace Minnow
             if(k.xKey.wasPressedThisFrame)Submit(Plot.Clear);
             if(k.backspaceKey.wasPressedThisFrame)Submit(Plot.Remove);
         }
-        bool CheckChart(Keyboard k,Mouse m,Sailor self)
+        void HoldChart(bool held,Sailor self)
         {
-            bool active=k.nKey.isPressed && HasChart(self) && Application.isFocused &&
+            bool active=held && HasChart(self) &&
                 latest.Panel.Navigator>0 && latest.At(latest.Panel.Navigator-1).Id==Me;
             if(active!=chartOpen)
             {
@@ -142,7 +148,11 @@ namespace Minnow
                 if(active){releaseButtons=false;Unlock();}
                 else {Lock();releaseButtons=true;}
             }
-            if(!active)
+        }
+        bool CheckChart(Keyboard k,Mouse m,Sailor self)
+        {
+            HoldChart(k.nKey.isPressed && Application.isFocused,self);
+            if(!chartOpen)
             {
                 if(releaseButtons && m!=null && (m.leftButton.isPressed||m.rightButton.isPressed))return true;
                 releaseButtons=false;

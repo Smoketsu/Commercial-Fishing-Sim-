@@ -128,9 +128,9 @@ namespace Minnow
                 GUI.color=Color.white;
             }
         }
-        void ActionHint(string text,float fill=-1)
+        bool ActionHint(string text,float fill=-1)
         {
-            if(string.IsNullOrWhiteSpace(text) || wheel)return;
+            if(string.IsNullOrWhiteSpace(text) || wheel)return false;
             string key=null;
             int at=text.IndexOf("  ",System.StringComparison.Ordinal);
             if(at>0 && at<=11)
@@ -142,8 +142,9 @@ namespace Minnow
                 }
             }
             float w=Mathf.Min(560,TextWidth(text,21)+36+(key==null?0:Mathf.Max(30,TextWidth(key,17)+14)+12));
-            if(layout.Place((layout.Width-w)/2,layout.Height*.66f,w,46,out var b))
-                Panel(b,text,seaGlass,DeckIcon.None,0,21,fill,key);
+            if(!layout.Place((layout.Width-w)/2,layout.Height*.66f,w,46,out var b))return false;
+            Panel(b,text,seaGlass,DeckIcon.None,0,21,fill,key);
+            return true;
         }
     }
 }

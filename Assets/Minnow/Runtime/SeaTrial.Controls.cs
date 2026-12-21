@@ -25,6 +25,9 @@ namespace Minnow
         }
         void Update()
         {
+#if DEVELOPMENT_BUILD
+            if(groundsCrew!=null)return;
+#endif
             #if UNITY_EDITOR
             if(stormTake)return;
             #endif
@@ -133,6 +136,9 @@ namespace Minnow
         }
         Command ReadCommand(int seq)
         {
+#if DEVELOPMENT_BUILD
+            if(groundsCrew!=null)return GroundsInput(seq);
+#endif
             #if UNITY_EDITOR
             if(stormTake)return new Command{Seq=seq,Yaw=yaw,Pitch=pitch};
             #endif

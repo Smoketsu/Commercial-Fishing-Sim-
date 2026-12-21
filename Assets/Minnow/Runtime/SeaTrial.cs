@@ -103,7 +103,11 @@ namespace Minnow
             ClearChart();sim.Reset(); Array.Clear(sim.Crew,0,6); Array.Clear(history,0,128);
             sequence=tick=epoch=0; peak=correction=0; smoothing=V.Zero; exterior=false;
             jump=false; yaw=pitch=0; wasLocal=true;
-            transport.SetConnectionData(host ? "127.0.0.1" : address,udp,host ? "0.0.0.0" : null);
+            string bind="0.0.0.0";
+#if DEVELOPMENT_BUILD
+            if(groundsCrew!=null)bind="127.0.0.1";
+#endif
+            transport.SetConnectionData(host ? "127.0.0.1" : address,udp,host ? bind : null);
             if(company!=null) Moor(false);
             else if(host && dynamicPractice){Moor(true);sim.EnableGrounds(practiceSeed);}
             else {vessel.ResetAtSea(host);previous=vessel.Pose;}
