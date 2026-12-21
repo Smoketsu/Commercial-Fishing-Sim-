@@ -274,6 +274,7 @@ namespace Minnow
                 if(ocean.contact)ocean.contact.Clear();
                 ocean.ReleaseClock();
             }
+            view.LightHelm(local!=null && ScreenState==PortView.Sailing ? ocean : null);
             BuoyView();
             if(inlet) inlet.Show(latest,board,local!=null,ScreenState,ocean,eyes,Time.unscaledTime-received,Radiocall);
             if(local!=null && latest.RecoveryClock.Active)
