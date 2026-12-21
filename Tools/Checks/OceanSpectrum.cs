@@ -25,6 +25,21 @@ static class OceanSpectrum
     }
     public static void Run()
     {
+        float prev=0;
+        for(int j=0;j<=1000;j++)
+        {
+            float front=j/1000f;
+            float stops=Minnow.StormLight.Stops(front);
+            float ev=10-1.8f*front;
+            float sky=Minnow.StormLight.Overcast(ev);
+            if(stops<prev || stops-prev>.005f || stops>2.101f || sky<ev ||
+               (sky<9.55f)!=(ev<9.55f) || (j<=350 && stops!=0))
+                throw new Exception("Storm light discontinuity or changed sky type");
+            prev=stops;
+        }
+        if(Abs(prev-2.1f)>.001f || Abs(Minnow.StormLight.Overcast(8.2f)-9)>.001f)
+            throw new Exception("Storm light endpoint");
+        Console.WriteLine("PASS  1001 storm light steps, clear baseline, full rain and sky transition");
         var stock=new[]{Rms(13,.8,.34,.2448),Rms(32,.8,.68,.4896),Rms(57,.8,1,.72)};
         var tuned=new[]{Rms(54,.51,.10,.17),Rms(54,.51,.35,.44),Rms(54,.51,1,.98)};
         if(!(stock[0]<tuned[0] && tuned[0]<stock[1] && stock[1]<tuned[1] && tuned[1]<tuned[2]))

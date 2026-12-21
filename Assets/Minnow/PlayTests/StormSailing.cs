@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
 using UnityEngine;
@@ -10,164 +11,194 @@ using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
-    // Run individually on a graphics machine. The trial uses live PhysX and
-    // native projections. Only throttle, initial pose and the cameras are set.
+    // Two views of one host. A fresh camera pair and a single telemetry
+    // stream per take, never a second simulation to get a different angle.
     public sealed class StormSailing
     {
-        [UnityTest,Explicit] public IEnumerator Helm()=>Run(true);
-        [UnityTest,Explicit] public IEnumerator Exterior()=>Run(false);
+        const int Steps=800,Settle=250;
+        const int W=960,H=540;
+        const string Scene="Assets/MinnowGenerated/SeaTrial.unity";
+        static readonly string[] Views={"Helm","Exterior"};
 
-        static void View(Camera cam,Frame pose,bool helm)
+        [UnityTest,Explicit]
+        public IEnumerator PairedGameplay()
         {
-            var heading=Quaternion.Euler(0,pose.Heading,0);
-            cam.fieldOfView=helm?58:48;
-            if(helm)
+            if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)
+                Assert.Ignore("Storm sailing requires graphics and HDRP");
+            var folder=Path.Combine(Application.temporaryCachePath,"StormGameplay-"+System.Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            Debug.Log("Storm gameplay folder "+folder);
+            string[] courses={"Ahead","Astern"};
+            float[] response=new float[4],brightness=new float[8];
+            int[] misses=new int[4];
+            float dt=Time.captureDeltaTime,scale=Time.timeScale;
+            try
             {
-                cam.transform.SetPositionAndRotation(pose.World(Deck.Pilot+V.UnitY*Deck.Eye(1)).U(),
-                    Quaternion.Slerp(heading,pose.Rotation.U(),.12f)*Quaternion.Euler(6,0,0));
-                return;
+                Time.timeScale=1;
+                Time.captureDeltaTime=Motor.Dt;
+                for(int n=0;n<4;n++)
+                {
+                    yield return SceneManager.LoadSceneAsync(Scene);
+                    var trial=SeaTrial.Active;
+                    trial.HostTrial();
+                    for(int wait=0;wait<500 && trial.Latest.Tick<50;wait++)yield return null;
+                    Assert.That(trial.Latest.Tick,Is.GreaterThanOrEqualTo(50),"Host did not board");
+                    yield return Take(trial,folder,courses[n/2],n,response,brightness,misses);
+                    yield return Disconnect();
+                }
             }
-            var look=Quaternion.Euler(19,pose.Heading-52,0);
-            cam.transform.SetPositionAndRotation(pose.Origin.U()+Vector3.up-look*Vector3.forward*21,look);
+            finally
+            {
+                Time.timeScale=scale;
+                Time.captureDeltaTime=dt;
+            }
+            // Preserve all source frames even if the platform encoder fails.
+            foreach(string course in courses)
+            foreach(string view in Views)
+                yield return StormMovies.Encode(folder,course,view,W,H,Steps/2);
+            for(int n=0;n<4;n++)
+                Assert.That(misses[n],Is.Zero,$"Projection loss in take {n}. See Storm log for type.");
+            for(int pair=0;pair<4;pair++)
+            {
+                int b=4*(pair/2)+pair%2;
+                Assert.That(brightness[b+2],Is.GreaterThan(brightness[b]*1.2f),"Review "+Views[pair%2]+" storm exposure");
+            }
+            Assert.That(response[3],Is.GreaterThan(response[1]),"Review native travel direction");
         }
 
-        static IEnumerator Run(bool helm)
+        [UnityTearDown]
+        public IEnumerator Disconnect()
         {
-            if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)Assert.Ignore("Requires graphics and HDRP.");
-            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
             var trial=SeaTrial.Active;
-            var cam=trial.eyes;
+            if(trial && trial.net && trial.net.IsListening)trial.net.Shutdown();
+            for(int i=0;i<100 && trial && trial.net && (trial.net.IsListening || trial.net.ShutdownInProgress);i++)
+                yield return null;
+            yield return null;
+            yield return null;
+            if(SystemInfo.supportsAsyncGPUReadback)AsyncGPUReadback.WaitAllRequests();
+        }
+
+        static IEnumerator Take(SeaTrial trial,string folder,string course,int run,float[] response,float[] brightness,int[] misses)
+        {
+            bool before=run%2==0;
             var ocean=trial.ocean;
             var fx=ocean.contact;
             var boat=trial.vessel;
-            var hull=trial.view.hull;
-            var mode=Physics.simulationMode;
-            var previous=cam.targetTexture;
-            var cp=cam.transform.position;
-            var cr=cam.transform.rotation;
-            var hp=hull.position;
-            var hr=hull.rotation;
-            float fov=cam.fieldOfView,dt=Time.captureDeltaTime;
-            const int w=1280,h=720;
-            var rt=new RenderTexture(w,h,24,RenderTextureFormat.ARGB32);
-            var image=new Texture2D(w,h,TextureFormat.RGB24,false);
-            var folder=Path.Combine(Application.temporaryCachePath,"Storm-"+(helm?"Helm-":"Exterior-")+System.Guid.NewGuid().ToString("N"));
-            bool movie=System.Environment.GetEnvironmentVariable("MINNOW_STORM_MOVIE")=="1";
-            var origin=new V(0,0,150);
+            var helm=trial.eyes;
+            var original=helm.targetTexture;
+            var outside=Object.Instantiate(helm);
+            outside.tag="Untagged";
+            outside.name="Storm exterior";
+            if(outside.TryGetComponent<AudioListener>(out var listener))listener.enabled=false;
+            var textures=new[]{new RenderTexture(W,H,24,RenderTextureFormat.ARGB32),
+                new RenderTexture(W,H,24,RenderTextureFormat.ARGB32)};
+            var image=new Texture2D(W,H,TextureFormat.RGBA32,false);
+            string name=course+(before?"Before":"After");
+            int helmFrame=-1,deckFrame=-1;
+            void Position(ScriptableRenderContext context,List<Camera> cameras)
+            {
+                if(cameras.Contains(outside))trial.PlaceStormCamera(outside);
+            }
+            void Rendered(ScriptableRenderContext context,Camera camera)
+            {
+                if(camera==helm)helmFrame=Time.frameCount;
+                if(camera==outside)deckFrame=Time.frameCount;
+            }
             try
             {
-                Directory.CreateDirectory(folder);
-                Debug.Log("Storm trial output in "+folder);
-                trial.enabled=false;
-                Physics.simulationMode=SimulationMode.Script;
-                Time.captureDeltaTime=Motor.Dt;
-                cam.targetTexture=rt;
-                ocean.Set(2,1,2);
-                ocean.Follow(31,true);
-                cam.transform.SetPositionAndRotation(origin.U()+Vector3.up*7,Quaternion.Euler(16,0,0));
-                for(int i=0;i<30;i++)yield return null;
-                Assert.That(ocean.EncounterEnabled && boat.seaSettings && !boat.StockDrive,Is.True);
+                helm.targetTexture=textures[0];
+                outside.targetTexture=textures[1];
+                RenderPipelineManager.beginContextRendering+=Position;
+                RenderPipelineManager.endCameraRendering+=Rendered;
                 var foam=fx.GetComponent<MeshRenderer>().sharedMaterial;
                 Assert.That(foam.GetTexture("_Froth").name,Is.EqualTo("MinnowFoam001"));
                 Assert.That(foam.GetTexture("_Lace").name,Is.EqualTo("MinnowFoam003"));
                 Assert.That(foam.GetTexture("_Spume").name,Is.EqualTo("MinnowSpume"));
-                // Resolve the sign of the native spectrum from an unoccupied
-                // fixed station. Use the same two reciprocal courses in both runs.
+                // The seventh reply measured positive flux on this axis in
+                // every run. Keep the course fixed across all comparisons.
                 float a=ocean.settings.direction*Mathf.Deg2Rad;
                 V axis=new V(Mathf.Cos(a),0,Mathf.Sin(a));
-                float flux=0,last=ocean.DisplayHeight(origin);
-                int displayStart=ocean.DisplayMisses;
-                for(int i=0;i<350;i++)
+                ocean.Set(2,1,2);
+                ocean.CompareStormPresentation(before);
+                ocean.Follow(18,true);
+                for(int warm=0;warm<20;warm++)yield return null;
+                trial.StartStormTake(before,new V(0,0,150),run<2?-axis:axis);
+                Assert.That(ocean.EncounterEnabled && boat.seaSettings && !boat.StockDrive,Is.True);
+                Assert.That(ocean.CameraEV,Is.EqualTo(before?12.6f:10.5f).Within(.02f));
+                int hits=0,shots=0,first=trial.Latest.Tick;
+                int lost=ocean.Misses,spikes=ocean.Spikes,display=ocean.DisplayMisses;
+                float peak=0;
+                using var csv=new StreamWriter(Path.Combine(folder,name+".csv"));
+                csv.WriteLine("tick,host_tick,frame,clock,x,y,z,heading,pitch,roll,speed_kn,slam_mps2,strike,following,stern_mps2,rudder,prop_wet,misses,spikes,display_misses,ev");
+                for(int i=-Settle;i<Steps;i++)
                 {
-                    yield return null;
-                    float y=ocean.DisplayHeight(origin);
-                    flux-=(ocean.DisplayHeight(origin+axis*3)-ocean.DisplayHeight(origin-axis*3))*(y-last);
-                    last=y;
-                }
-                Assert.That(ocean.DisplayMisses,Is.EqualTo(displayStart));
-                Assert.That(Mathf.Abs(flux),Is.GreaterThan(.001f),"No measurable native travel");
-                if(flux<0)axis=-axis;
-                int misses=ocean.Misses;
-                float ahead=0,astern=0;
-                foreach(bool following in new[]{false,true})
-                foreach(bool legacy in new[]{true,false})
-                {
-                    string name=(following?"Astern":"Ahead")+(legacy?"Before":"After");
-                    var watch=new Watch{Throttle=.52f};
-                    boat.ResetAtSea(false);
-                    ocean.LegacyHandling=legacy;
-                    ocean.Follow(18,true);
-                    for(int i=0;i<20;i++)yield return null;
-                    var direction=following?axis:-axis;
-                    boat.ResetAtSea(true);
-                    boat.body.rotation=Quaternion.LookRotation(direction.U());
-                    boat.body.position=origin.U()+Vector3.up*(.8f+ocean.DisplayHeight(origin));
-                    boat.body.linearVelocity=direction.U()*5.14f;
-                    int hits=0,spikes=ocean.Spikes;
-                    float peak=0,ride=0;
-                    using var csv=new StreamWriter(Path.Combine(folder,name+".csv"));
-                    csv.WriteLine("tick,clock,x,y,z,heading,pitch,roll,speed_kn,slam_mps2,strike,following,stern_mps2,rudder,prop_wet,misses,spikes");
-                    for(int i=-250;i<800;i++)
+                    var snap=trial.Latest;
+                    if(i>=0)
                     {
-                        boat.Drive(watch,ocean);
-                        Physics.Simulate(Motor.Dt);
-                        var pose=boat.Pose;
+                        Assert.That(snap.Tick,Is.EqualTo(first+i+Settle),"Skipped or duplicated host step");
+                        Assert.That(snap.Pilot,Is.Not.Zero,"Lost helm");
+                        var f=snap.Hull;
                         var e=boat.Encounter;
-                        hull.SetPositionAndRotation(pose.Origin.U(),pose.Rotation.U());
-                        View(cam,pose,helm);
-                        float clock=fx.CaptureWaterTime;
-                        fx.Show(pose,1,clock,watch.Throttle,cam,false);
-                        if(i>=0)
-                        {
-                            if(e.Strike)hits++;
-                            peak=Mathf.Max(peak,e.Slam);
-                            ride+=e.Following/800;
-                            Vector3 up=pose.Direction(V.UnitY).U();
-                            Assert.That(up.y,Is.GreaterThan(.45f),"Unstable rotation");
-                            var angles=pose.Rotation.U().eulerAngles;
-                            float pitch=Mathf.DeltaAngle(0,angles.x),roll=Mathf.DeltaAngle(0,angles.z);
-                            float speed=Fishery.Flat(pose.Velocity).Length()*1.94384f;
-                            csv.WriteLine(System.FormattableString.Invariant($"{i},{clock:F4},{pose.Origin.X:F3},{pose.Origin.Y:F3},{pose.Origin.Z:F3},{pose.Heading:F3},{pitch:F3},{roll:F3},{speed:F3},{e.Slam:F4},{(e.Strike?1:0)},{e.Following:F4},{e.Stern:F4},{e.Rudder:F4},{boat.PropWet:F4},{ocean.Misses-misses},{ocean.Spikes-spikes}"));
-                        }
-                        yield return null;
-                        if(i<0 || (movie?i%2!=0:i%100!=0 && !e.Strike))continue;
+                        if(e.Strike)hits++;
+                        response[run]+=e.Following/Steps;
+                        peak=Mathf.Max(peak,e.Slam);
+                        var angles=f.Rotation.U().eulerAngles;
+                        float pitch=Mathf.DeltaAngle(0,angles.x),roll=Mathf.DeltaAngle(0,angles.z);
+                        float speed=Fishery.Flat(f.Velocity).Length()*1.94384f;
+                        Assert.That(f.Direction(V.UnitY).Y,Is.GreaterThan(.45f),"Unstable rotation");
+                        csv.WriteLine(System.FormattableString.Invariant($"{i},{snap.Tick},{Time.frameCount},{fx.CaptureWaterTime:F4},{f.Origin.X:F3},{f.Origin.Y:F3},{f.Origin.Z:F3},{f.Heading:F3},{pitch:F3},{roll:F3},{speed:F3},{e.Slam:F4},{(e.Strike?1:0)},{e.Following:F4},{e.Stern:F4},{e.Rudder:F4},{boat.PropWet:F4},{ocean.Misses-lost},{ocean.Spikes-spikes},{ocean.DisplayMisses-display},{ocean.CameraEV:F2}"));
+                    }
+                    int frame=Time.frameCount;
+                    yield return null;
+                    if(i<0 || i%2!=0)continue;
+                    Assert.That(helmFrame,Is.EqualTo(frame),"Missing helm render");
+                    Assert.That(deckFrame,Is.EqualTo(frame),"Missing exterior render");
+                    for(int j=0;j<2;j++)
+                    {
                         var active=RenderTexture.active;
                         try
                         {
-                            RenderTexture.active=rt;
-                            image.ReadPixels(new Rect(0,0,w,h),0,0);
+                            RenderTexture.active=textures[j];
+                            image.ReadPixels(new Rect(0,0,W,H),0,0,false);
                             image.Apply(false);
-                            File.WriteAllBytes(Path.Combine(folder,$"{name}-{i:D4}.jpg"),image.EncodeToJPG(92));
+                            File.WriteAllBytes(Path.Combine(folder,$"{name}-{Views[j]}-{shots:D4}.jpg"),image.EncodeToJPG(94));
+                            if(shots%25==0)brightness[run*2+j]+=Mean(image)/(Steps/50);
                         }
                         finally{RenderTexture.active=active;}
                     }
-                    Debug.Log($"Storm {name} flux={flux:F3} follow={ride:F3} strikes={hits} peak={peak:F3} spikes={ocean.Spikes-spikes} misses={ocean.Misses-misses}");
-                    if(legacy)Assert.That(peak+ride,Is.Zero);
-                    else if(following)astern=ride;
-                    else ahead=ride;
+                    shots++;
                 }
-                Assert.That(astern,Is.GreaterThan(ahead),"Review course sign, water clock and GPU readback");
-                Assert.That(ocean.Misses,Is.EqualTo(misses));
-                Assert.That(ocean.DisplayMisses,Is.EqualTo(displayStart));
+                Debug.Log($"Storm {name} paired={shots} helm={brightness[run*2]:F1} exterior={brightness[run*2+1]:F1} follow={response[run]:F3} strikes={hits} peak={peak:F3} spikes={ocean.Spikes-spikes} hostMiss={ocean.Misses-lost} displayMiss={ocean.DisplayMisses-display} recovered={ocean.DisplayRecovered} unavailable={ocean.DisplayUnavailable} rejected={ocean.DisplayRejected}");
+                Assert.That(shots,Is.EqualTo(Steps/2));
+                // Never lose a take to a failed quality check. Encode all four
+                // movies before reporting projection or exposure failures.
+                misses[run]=(ocean.Misses-lost)+(ocean.DisplayMisses-display);
             }
             finally
             {
-                Physics.simulationMode=mode;
-                Time.captureDeltaTime=dt;
-                ocean.LegacyHandling=false;
-                boat.ResetAtSea(false);
-                ocean.Set(0,1,0);
-                ocean.Follow(0,true);
-                fx.Clear();
-                cam.targetTexture=previous;
-                cam.fieldOfView=fov;
-                hull.SetPositionAndRotation(hp,hr);
-                cam.transform.SetPositionAndRotation(cp,cr);
-                trial.enabled=true;
-                rt.Release();
-                Object.Destroy(rt);
+                RenderPipelineManager.beginContextRendering-=Position;
+                RenderPipelineManager.endCameraRendering-=Rendered;
+                outside.enabled=false;
+                outside.targetTexture=null;
+                helm.targetTexture=original;
+                trial.StopStormTake();
+                if(SystemInfo.supportsAsyncGPUReadback)AsyncGPUReadback.WaitAllRequests();
+                foreach(var rt in textures){rt.Release();Object.Destroy(rt);}
+                Object.Destroy(outside.gameObject);
                 Object.Destroy(image);
             }
+        }
+
+        static float Mean(Texture2D image)
+        {
+            var pixels=image.GetPixels32();
+            float sum=0;
+            for(int i=0;i<pixels.Length;i+=5)
+            {
+                var p=pixels[i];
+                sum+=.2126f*p.r+.7152f*p.g+.0722f*p.b;
+            }
+            return 5*sum/pixels.Length;
         }
     }
 }

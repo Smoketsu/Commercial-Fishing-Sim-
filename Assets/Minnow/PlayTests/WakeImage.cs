@@ -193,6 +193,9 @@ namespace Minnow
             int preset=mode==Capture.Storm?2:0;
             if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)
                 Assert.Ignore("Requires a graphics device and HDRP.");
+            // Finish pending requests from the outgoing scene before HDRP
+            // releases its buffers. This fence is solely for Play Mode tests.
+            if(SystemInfo.supportsAsyncGPUReadback)AsyncGPUReadback.WaitAllRequests();
             yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
             var trial=SeaTrial.Active;
             var ocean=trial.ocean;
@@ -247,12 +250,35 @@ namespace Minnow
                 Directory.CreateDirectory(folder);
                 Debug.Log($"Wake {mode} camera captures in {folder}");
                 trial.enabled=false;
+                Time.timeScale=1;
                 Time.captureDeltaTime=.04f;
                 ocean.Set(preset,1,preset);
                 ocean.Front(-1);
                 ocean.Follow(19,true);
                 cam.targetTexture=rt;
                 cam.fieldOfView=51;
+                #if UNITY_EDITOR
+                if(lighting)
+                {
+                    // Warm at the same clock every time. An unavailable GPU
+                    // slice is distinct from a bad inverse search on a crest.
+                    waterRate=fx.CaptureWaterRate;
+                    fx.CaptureWaterRate=0;
+                    int ready=0,frames=0;
+                    while(ready<5 && frames<100)
+                    {
+                        frames++;
+                        yield return null;
+                        int lost=ocean.DisplayMisses;
+                        ocean.DisplayHeight(new V(0,0,47));
+                        ocean.DisplayPlane(new V(2,0,43),out _);
+                        ready=lost==ocean.DisplayMisses ? ready+1:0;
+                    }
+                    Debug.Log($"Wake {mode} ready in {frames} frames, warmup unavailable={ocean.DisplayUnavailable} rejected={ocean.DisplayRejected}");
+                    Assert.That(ready,Is.EqualTo(5),"Native water never became ready");
+                    fx.CaptureWaterRate=waterRate;
+                }
+                #endif
                 for(int i=0;i<25;i++)yield return null;
                 Assert.That(fx && fx.overlay && fx.overlay.isSupported,Is.True);
                 if(audit)
@@ -286,6 +312,9 @@ namespace Minnow
                 waterRate=fx.CaptureWaterRate;
                 #endif
                 int misses=ocean.DisplayMisses;
+                int unavailable=ocean.DisplayUnavailable,rejected=ocean.DisplayRejected;
+                int retries=ocean.DisplayRetries,recovered=ocean.DisplayRecovered;
+                int firstLoss=int.MinValue;
                 for(int tick=-625;tick<500;tick++)
                 {
                     bool photo=tick==30 || tick==255 || tick==317 || tick==475;
@@ -316,6 +345,11 @@ namespace Minnow
                     cam.transform.SetPositionAndRotation(focus-angle*Vector3.forward*(23.5f+53*hi-36*end),angle);
                     int displayStart=ocean.DisplaySamples;
                     fx.Show(frame,1,45+t,t<16?.7f:0,cam,false);
+                    if(firstLoss==int.MinValue && ocean.DisplayMisses!=misses)
+                    {
+                        firstLoss=tick;
+                        Debug.LogWarning($"Wake {mode} first unresolved projection at {tick}, unavailable={ocean.DisplayUnavailable-unavailable} rejected={ocean.DisplayRejected-rejected}");
+                    }
                     if(audit)
                     {
                         // Show updates the live material, not its diagnostic copies.
@@ -447,6 +481,7 @@ namespace Minnow
                     Report(tick,before,after,mask,image.GetPixels32());
                     Time.timeScale=scale;
                 }
+                Debug.Log($"Wake {mode} course, retries={ocean.DisplayRetries-retries} recovered={ocean.DisplayRecovered-recovered} unavailable={ocean.DisplayUnavailable-unavailable} rejected={ocean.DisplayRejected-rejected}");
                 Assert.That(ocean.DisplayMisses,Is.EqualTo(misses),"Inspect display projections");
             }
             finally
@@ -463,6 +498,7 @@ namespace Minnow
                 if(tangent)Object.Destroy(tangent);
                 #if UNITY_EDITOR
                 if(fx && lighting)fx.CaptureWaterRate=waterRate;
+                if(SystemInfo.supportsAsyncGPUReadback)AsyncGPUReadback.WaitAllRequests();
                 #endif
                 if(fx)fx.Clear();
                 if(preset!=0 && ocean)ocean.Set(0,1,0);

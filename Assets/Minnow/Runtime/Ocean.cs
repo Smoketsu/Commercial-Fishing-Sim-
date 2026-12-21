@@ -17,6 +17,10 @@ namespace Minnow
         public bool Stock {get;private set;}
         public int DisplaySamples {get;private set;}
         public int DisplayMisses {get;private set;}
+        public int DisplayRetries {get;private set;}
+        public int DisplayRecovered {get;private set;}
+        public int DisplayUnavailable {get;private set;}
+        public int DisplayRejected=>DisplayMisses-DisplayUnavailable;
         public int Spikes {get;private set;}
         public bool LastValid {get;private set;}
         public float Severity {get;private set;}
@@ -165,6 +169,31 @@ namespace Minnow
             SetLighting(weather);
         }
         float front=-1;
+        Exposure lens;
+        float clearEV;
+        public float CameraEV=>lens?lens.fixedExposure.value:float.NaN;
+        public bool LegacyStormPresentation {get;private set;}
+        #if UNITY_EDITOR
+        public void CompareStormPresentation(bool legacy)
+        {
+            LegacyStormPresentation=legacy;
+            float amount=front;
+            front=-1;
+            if(amount<0)SetLighting(Weather);
+            else Front(amount);
+        }
+        #endif
+        void Illuminate(float skyEV,float intensity)
+        {
+            var profile=sky.profile;
+            if(profile.TryGet<GradientSky>(out var gradient))
+                gradient.exposure.Override(LegacyStormPresentation ? skyEV:StormLight.Overcast(skyEV));
+            if(!profile.TryGet<Exposure>(out var current) || current.mode.value!=ExposureMode.Fixed)return;
+            // Always derive the target from the local volume's original setting.
+            // Repeated front updates must never accumulate stops.
+            if(lens!=current){lens=current;clearEV=lens.fixedExposure.value;}
+            lens.fixedExposure.Override(clearEV-(LegacyStormPresentation ? 0:StormLight.Stops(intensity)));
+        }
         public void Front(float amount)
         {
             if(front==amount) return;
@@ -172,15 +201,13 @@ namespace Minnow
             if(amount<0) {SetLighting(Weather);return;}
             sun.intensity=Mathf.Lerp(72000,11500,amount);
             sun.color=Color.Lerp(new Color(1,.92f,.78f),new Color(.73f,.82f,1),amount);
-            if(sky.profile.TryGet<GradientSky>(out var gradient))
-                gradient.exposure.Override(Mathf.Lerp(10,8.2f,amount));
+            Illuminate(Mathf.Lerp(10,8.2f,amount),amount);
             if(sky.profile.TryGet<Fog>(out var fog))
                 fog.meanFreePath.Override(1/Mathf.Lerp(1f/2100,1f/85,amount*amount));
         }
         void SetLighting(int weather)
         {
-            if(sky.profile.TryGet<GradientSky>(out var gradient))
-                gradient.exposure.Override(weather==2 ? 8.2f:weather==1 ? 9.4f:10);
+            Illuminate(weather==2 ? 8.2f:weather==1 ? 9.4f:10,weather==2?1:0);
             sun.intensity=weather==0 ? 72000 : weather==1 ? 30000 : 11500;
             sun.color=weather==0 ? new Color(1,.92f,.78f) : new Color(.73f,.82f,1);
             if (sky.profile.TryGet<Fog>(out var fog))
@@ -201,15 +228,41 @@ namespace Minnow
                 startPositionWS=point, targetPositionWS=point,
                 error=.015f, maxIterations=10, outputNormal=plane, includeDeformation=false, excludeSimulation=false
             };
-            if (water.ProjectPointOnWaterSurface(query,out var hit) &&
-                Mathf.Abs(hit.projectedPositionWS.y)<20 && hit.error<.35f)
+            bool available=water.ProjectPointOnWaterSurface(query,out var hit);
+            bool valid=available && Mathf.Abs(hit.projectedPositionWS.y)<20 && hit.error<.35f;
+            // A steep crest can leave the horizontal inverse search on the
+            // wrong fold. Retry display queries only, with the same target,
+            // normal requirement and acceptance limits. Never reuse stale Y.
+            if(!gameplay && !LegacyStormPresentation && available && !valid)
+            {
+                query.maxIterations=24;
+                for(int i=0;i<5 && !valid;i++)
+                {
+                    float x=i==1 ? .85f:i==2 ? -.85f:0;
+                    float z=i==3 ? .85f:i==4 ? -.85f:0;
+                    query.startPositionWS=point+new Unity.Mathematics.float3(x,0,z);
+                    DisplayRetries++;
+                    available=water.ProjectPointOnWaterSurface(query,out hit);
+                    if(!available)break;
+                    valid=Mathf.Abs(hit.projectedPositionWS.y)<20 && hit.error<.35f;
+                }
+                if(valid)DisplayRecovered++;
+            }
+            if(valid)
             {
                 if(gameplay){LastValid=true;consecutive=0;}
                 if(plane && hit.normalWS.y>.35f)
                     normal=new Vector3(hit.normalWS.x,hit.normalWS.y,hit.normalWS.z);
                 return hit.projectedPositionWS.y;
             }
-            if(!gameplay){DisplayMisses++;return 0;}
+            if(!gameplay)
+            {
+                DisplayMisses++;
+                if(!available)DisplayUnavailable++;
+                if(DisplayMisses==1)
+                    Debug.LogWarning($"Ocean display miss at {world}, t={water.simulationTime:F3}, available={available}, error={hit.error:G4}, plane={plane}");
+                return 0;
+            }
             LastValid=false;
             if(++consecutive==50) Debug.LogWarning("Minnow water unavailable for 50 consecutive queries. Discard this run and check the active HDRP asset, Water Rendering and Script Interactions.");
             Misses++;

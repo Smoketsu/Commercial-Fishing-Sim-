@@ -2,9 +2,9 @@
 
 Branch `feature/0.9.4-ocean` starts at integrated main `7ad96af66b6cd133ce7b7f4d87fa047f600df93b`. Target Unity 6000.0 LTS HDRP 17.0.x on Windows. Use the same protocol 15 build on all PCs. CFY4 and packet sizes are unchanged. This is an isolated integration candidate.
 
-## Storm sailing | Current Unity request
+## Storm lighting, paired gameplay and wake regression | Current Unity request
 
-Follow [Storm sailing in Unity](Ocean/Storm-Sailing.md) for integration, the paired helm and exterior trials, the existing asset dependencies and the [80-run comparison](Ocean/encounters.csv). The [sixth Unity reply](Integration-Reply-0.9.4-ocean.md) covers the previous wake work. Keep those captures intact.
+Apply the ocean commit after `dc9608c`. Run **StormSailing.PairedGameplay** and the full-suite wake checks in the [current integration handoff](Ocean/Storm-Sailing.md). Return the four gameplay videos, telemetry and repeated wake results under `Docs/Ocean/Storm-Integration/Unity/Gameplay/`. Keep [the seventh reply](Integration-Reply-0.9.4-ocean.md) and the original stills intact.
 
 ## Wake refinement | Previous Unity request
 
