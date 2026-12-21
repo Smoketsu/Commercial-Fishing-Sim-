@@ -2,7 +2,19 @@
 
 This isolated art package contains the 34 m A2 crabber. The models live outside Assets so the standard Sea Trial scene and project setup stay unchanged.
 
-## Start here
+## Start here for Unity · FBX and six crew
+
+Open the [six-crew testing prompt](Northbound-R6-Unity-Prompt.md). The FBX attachment it refers to ships in this branch. From the root of the handoff checkout, use Python 3.10 or newer to reconstruct the ZIP and extract both verified models in one step.
+
+```sh
+python Tools/Northbound/R6/FBX/Unpack.py
+```
+
+On Windows, `py -3` can replace `python`. The unpacker needs only the standard library. Keep this checkout separate from the current main worktree used for the playable trial. Bring the files from `Tools/Northbound/R6/FBX/Ready` into that trial following the extracted README. Use the Full folder for the walkthrough and the Exterior folder for distant views. Each has its own texture directory and Materials.json. No glTF importer is needed for this route.
+
+Return the first-person Windows walkthrough, separate host and guest measurements, and the solo versus six-crew comparison. Distinguish scripted clients on one PC from independent-machine testing. Keep results and blockers with the 2.1 integration reply.
+
+## Optional GLB source checks
 
 From the repository root, run the following with Python 3.10 or newer. Windows users can substitute py -3 for python.
 
