@@ -23,7 +23,7 @@ namespace Minnow
             using var bytes = new MemoryStream();
             using var writer = new BinaryWriter(bytes);
             d.View.Write(writer);
-            Assert.AreEqual(610, bytes.Length);
+            Assert.AreEqual(629, bytes.Length);
             bytes.Position = 0;
             using var reader = new BinaryReader(bytes);
             var guest = new Picture();
@@ -31,6 +31,22 @@ namespace Minnow
             bytes.Position = 0;
             Assert.IsFalse(guest.Read(reader));
             Assert.AreEqual(remaining, guest.Wet);
+        }
+
+        [Test]
+        public void GuideAndStowFeedback()
+        {
+            Assert.IsTrue(KnifeGuide.Complete(1, 2));
+            Assert.IsTrue(KnifeGuide.Complete(6, -78));
+            Assert.IsFalse(KnifeGuide.Complete(86, 0));
+            Assert.IsFalse(KnifeGuide.Complete(1, 90));
+            foreach (bool big in new[] { false, true })
+            {
+                var center = Fishery.Flat(Line.Point(big, Station.Pad, 0));
+                Assert.IsTrue(Line.AtStow(big, center, 0));
+                Assert.IsFalse(Line.AtStow(big, center + V.UnitX, 0));
+                Assert.IsFalse(Line.AtStow(big, center, big ? 12 : 6));
+            }
         }
 
         [Test]

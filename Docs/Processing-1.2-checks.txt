@@ -5,10 +5,13 @@ PASS  rod vs tray, tick zero, both grades, iced partial, bell/tow/flood/wipe, CF
 16s cold: sorted 4, cut 1, iced 0, latched 0
 16s primed: sorted 3, cut 2, iced 1, latched 1
 PASS  valid species, single premium, jam lockout, retained power progress and age
+PASS  tap, guided stroke, split 2+2, half-load 20%, fast 40%, steady 13% under pump, warned jam
+PASS  six scripted seats manual, accepted actions 13/13/13/14/13/13, 24 cod / 6 boxes / $1200, zero loss
+PASS  six scripted seats powered, accepted actions 5/6/5/8/6/8, 24 cod / 6 boxes / $1200, zero loss
 PASS  Minnow 10524 reachable floor samples, all work positions and pads
 PASS  Heron 14893 reachable floor samples, all work positions and pads
 PASS  rolling deck tray stop and Q steady
 PASS  63 matched crew/load/mode runs, all cargo reconciled
-PASS  2 crew 20/20 delayed relays + rescues, 21/981 modeled drops, mean 104.4 ms, 610 B baseline
-PASS  4 crew 20/20 delayed relays + rescues, 23/983 modeled drops, mean 104.8 ms, 610 B baseline
-PASS  6 crew 20/20 delayed relays + rescues, 14/974 modeled drops, mean 102.9 ms, 610 B baseline
+PASS  2 crew 20/20 delayed relays + rescues, 21/981 modeled drops, mean 104.4 ms, 629 B baseline
+PASS  4 crew 20/20 delayed relays + rescues, 23/983 modeled drops, mean 104.8 ms, 629 B baseline
+PASS  6 crew 20/20 delayed relays + rescues, 14/974 modeled drops, mean 102.9 ms, 629 B baseline

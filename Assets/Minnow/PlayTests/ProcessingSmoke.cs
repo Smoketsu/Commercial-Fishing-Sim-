@@ -21,6 +21,7 @@ namespace Minnow
                 Assert.AreEqual(1,all.Length);
                 var test=all[0];
                 Assert.AreEqual(deck=="Heron",test.heron);
+                Assert.AreEqual(test.heron ? 1212 : 1211, (int)test.net.NetworkConfig.ProtocolVersion);
                 test.Practice();
                 float until=Time.realtimeSinceStartup+25;
                 while(test.Latest.Tick<255&&Time.realtimeSinceStartup<until)yield return null;

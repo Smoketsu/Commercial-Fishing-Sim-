@@ -62,7 +62,7 @@ partial class Test
                 int op = 0;
                 void Send(Work job, Station at, int who = 0, int arg = 0)
                 {
-                    int revision = line.Rev;
+                    int revision = d.View.RevisionFor(job, at);
                     int hold = w.Fishing.Hold.Revision;
                     var s = w.Crew[who];
                     var eye = s.Pos + V.UnitY * 1.61f;
