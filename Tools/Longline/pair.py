@@ -12,12 +12,30 @@ def read(log):
     return log.read_text(encoding='utf-8', errors='replace') if log.exists() else ''
 
 
-def rack_pair(host, guest, output):
+def validate_set(rows):
+    """Require recorded frames from every phase, independently of the final log."""
+    if not rows or rows[-1]['settled'] != 'True' or int(rows[-1]['released']) != 12:
+        raise ValueError('Missing full set or seabed contact')
+    stages = iter(('HeldA', 'CastA', 'FloatA', 'LeadDown', 'Paying', 'TailDown', 'HeldB', 'CastB', 'Complete'))
+    expected = next(stages)
+    lifted = pilot = False
+    for row in rows:
+        if row['phase'] == expected:
+            expected = next(stages, None)
+        lifted |= row['lifted'] == 'True' and int(row['crossed']) > 0
+        pilot |= int(row['pilot']) == 2 and int(row['driver']) == 1
+    if expected or not lifted or not pilot:
+        raise ValueError(f'Missing deployment evidence (next phase {expected}, lift {lifted}, helm {pilot})')
+
+
+def rack_pair(host, guest, output, setting=False):
     """Keep the originals. Align the review copy at the first second of shared simulation."""
     def anchor(folder):
         with (folder/'frames.csv').open(encoding='utf-8-sig', newline='') as stream:
             rows = list(csv.DictReader(stream))
-        if not rows or int(rows[-1]['baited']) != 12 or int(rows[-1]['repairs']) != 0:
+        if setting:
+            validate_set(rows)
+        elif not rows or int(rows[-1]['baited']) != 12 or int(rows[-1]['repairs']) != 0:
             raise ValueError(f'Incomplete rack footage in {folder}')
         if not any(int(r['seat1hook']) and int(r['seat2hook']) for r in rows):
             raise ValueError('No simultaneous rack work recorded')
@@ -33,10 +51,10 @@ def rack_pair(host, guest, output):
             '-map', '0:a?', '-c:a', 'aac', '-c:v', 'libx264', '-crf', '17', '-fps_mode', 'vfr',
             '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(output)]
     subprocess.run(cmd, check=True)
-    print(f'First-person rack comparison (host left, guest right, host mix): {output}')
+    print(f'Paired Game views (host left, guest right, host mix): {output}')
 
 
-def run(exe, capture, bait=False):
+def run(exe, capture, bait=False, setting=False, raw=False):
     exe = exe.resolve(strict=True)
     out = exe.parent / time.strftime('Crew-%Y%m%d-%H%M%S')
     out.mkdir()
@@ -47,7 +65,9 @@ def run(exe, capture, bait=False):
         log = out / (role + '.log')
         args = [str(exe), '-line' + role, '-screen-fullscreen', '0',
                 '-screen-width', '1280', '-screen-height', '720', '-logFile', str(log)]
-        if bait:
+        if setting:
+            args += ['-lineSet']
+        elif bait:
             args += ['-lineBait']
         if capture:
             args += ['-lineCapture']
@@ -79,7 +99,8 @@ def run(exe, capture, bait=False):
         lines = read(log)
         verdict = re.findall(r'^(?:PASS|FAIL) tick=.*$', lines, re.M)
         print(role, verdict or 'No final verdict')
-        expected = (r'PASS tick=\d+ baited=12 loose=0 repairs=0\b' if bait else
+        expected = (r'PASS tick=\d+ deployed=12 settled=True recovery=True pilot=True' if setting else
+                    r'PASS tick=\d+ baited=12 loose=0 repairs=0\b' if bait else
                     r'PASS tick=\d+ returned=6 iced=3 lost=0\b')
         if process.returncode or len(verdict) != 1 or not re.match(expected, verdict[0]):
             failures.append(role + ' simulation')
@@ -90,12 +111,18 @@ def run(exe, capture, bait=False):
                 continue
             root = Path(paths[0].strip())
             try:
+                if raw:
+                    from raw_capture import export
+                    export(root, out/role, setting)
+                    continue
                 pack(root)
                 recordings.append(root)
             except (OSError, ValueError, subprocess.CalledProcessError, SystemExit) as exc:
                 print(f'{exc}\nKeep the full original capture folder at {root}')
                 failures.append(role + ' MP4')
-    if not failures and bait and capture:
+    if not failures and setting and capture and not raw:
+        rack_pair(*recordings, out/'Deployment-Both-Seats.mp4', setting=True)
+    elif not failures and bait and capture and not raw:
         rack_pair(*recordings, out/'Baiting-Both-Seats.mp4')
     if failures:
         raise SystemExit('Review ' + ', '.join(failures))
@@ -105,6 +132,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--exe', type=Path, default=Path('Builds/Longline/NeedleSound.exe'))
     parser.add_argument('--capture', action='store_true')
-    parser.add_argument('--bait', action='store_true', help='Two first-person views at the hook rack')
+    parser.add_argument('--raw', action='store_true', help='Capture and export original frames without FFmpeg')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--set', dest='setting', action='store_true', help='Rack to seabed, deckhand and helm')
+    mode.add_argument('--bait', action='store_true', help='Two first-person views at the hook rack')
     args = parser.parse_args()
-    run(args.exe, args.capture, args.bait)
+    run(args.exe, args.capture or args.raw, args.bait, args.setting, args.raw)

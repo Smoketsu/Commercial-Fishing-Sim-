@@ -13,9 +13,9 @@ namespace Minnow.Longline
         None, Take, Lift, Seat, Park, Cancel, ArmA, ReleaseA, ReleaseB, PickA, PickB, Thread,
         Slow, Run, Ease, Neutral, Brake, Emergency, Reset, Clear, Test, Support, Unhook, LiftTray,
         Lay, Ice, Portion, Stow, CutLeader, CutMain, Abandon, Ping, Helm, ThrowRing, Pull, Gloves,
-        Pass, Inspect, Drop, Mark, Steady, SelectPump, Pierce, Reseat, CrossLead, Untwist
+        Pass, Inspect, Drop, Mark, Steady, SelectPump, Pierce, Reseat, CrossLead, Untwist, ArmB, Weight, LiftLead
     }
-    public enum Call:byte { Ready, Brake, Slack, Cross, Fish, TableFull, Clear, Power, Rescue, Snag, Miss, Stop, Lost, Slow, Turn, Seat, Ping, Secure }
+    public enum Call:byte { Ready, Brake, Slack, Cross, Fish, TableFull, Clear, Power, Rescue, Snag, Miss, Stop, Lost, Slow, Turn, Seat, Ping, Secure, Splash }
     public sealed class Hook
     {
         public int Id, Claim, Step, RackTick, Air=-1, Soak, HeldBy, Grip, Frozen, WetTick=-1;
@@ -82,6 +82,7 @@ namespace Minnow.Longline
         }
         void Cancel(int id)
         {
+            ReturnMarker(id);
             var c=Crew[id];if(c.Portion){Loose++;c.Portion=false;}
             foreach(var h in Hooks)if(h.Claim==id){h.Claim=0;if(h.Step!=Wrapped)h.Step=Free;}
             c.Target=0;
@@ -151,11 +152,12 @@ namespace Minnow.Longline
             }
             if(act==Act.Cancel){Cancel(id);return true;}
             if(act==Act.Drop){Drop(id);Cancel(id);return true;}
+            if(Handler==id&&act!=Act.ReleaseA&&act!=Act.ReleaseB&&act!=Act.Brake&&act!=Act.Reset)return false;
             if(act==Act.Gloves){c.Gloves=!c.Gloves;return true;}
             if(act==Act.Helm&&InReach(c.Pos,Wheel)&&Carry(id)==null&&(Pilot==0||Pilot==id))
             {Pilot=Pilot==id?0:id;Revision++;return true;}
             if(act==Act.Mark&&InReach(c.Pos,new V(.91f,0,15.34f))){Track=Hull.World(Guide).X;MarkedBy=id;return true;}
-            if(act==Act.Pass&&i>0&&i<=6&&i!=id&&Crew[i].Online&&!Crew[i].Swim&&InReach(c.Pos,Crew[i].Pos)
+            if(act==Act.Pass&&i>0&&i<=6&&i!=id&&i!=Handler&&Crew[i].Online&&!Crew[i].Swim&&InReach(c.Pos,Crew[i].Pos)
                 &&Carry(i)==null&&!Crew[i].Portion&&Crew[i].Target==0)
             {
                 var load=Carry(id);
@@ -214,6 +216,14 @@ namespace Minnow.Longline
             if(!InReach(c.Pos,Control)||c.Portion||c.Target!=0)return false;
             if(act==Act.Reset&&Estop){Estop=false;Brake(Call.Clear);return true;}
             if(act==Act.Brake){Brake();return true;}
+            if(PhysicalDeployment)
+            {
+                if(act==Act.ArmA||act==Act.ReleaseA||act==Act.ArmB||act==Act.ReleaseB||act==Act.Weight)
+                    return Deploy(id,act);
+                if(act==Act.Clear||act==Act.LiftLead)return FreeCross(act);
+                if(Stage<=Stage.Setting&&act==Act.Neutral)return false;
+                if(Stage==Stage.Setting&&Phase!=EndPhase.Paying&&(act==Act.Slow||act==Act.Run))return false;
+            }
             if(act==Act.ArmA&&Stage==Stage.Rack){Armed=!Armed;Revision++;return true;}
             if(act==Act.ReleaseA&&Stage==Stage.Rack&&Armed&&!BusyBank(0))
             {Owner=id;A=Surface(Hull.World(Guide));Stage=Stage.Setting;Brake(Call.Ready);return true;}

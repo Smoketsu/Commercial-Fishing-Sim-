@@ -20,7 +20,8 @@ namespace Minnow.Longline
             w.Write(s.Event);B((int)s.Call);w.Write(s.Armed);w.Write(s.Estop);w.Write(s.Cut);
             w.Write(s.FromB);w.Write(s.Snagged);w.Write(s.SwitchedOff);w.Write(s.Guarded(viewer));
             B(s.Loose);B(s.Spent);B(s.Lost);B(s.Returned);
-            Vec(s.A);Vec(s.B);Vec(s.Hull.Origin);
+            w.Write(s.PhysicalDeployment);B((int)s.Phase);B(s.Handler);w.Write(s.PhaseTick);w.Write(s.Lifted);
+            Vec(s.AnchorA);Vec(s.AnchorB);Vec(s.A);Vec(s.B);Vec(s.Hull.Origin);
             var q=s.Hull.Rotation;w.Write(q.X);w.Write(q.Y);w.Write(q.Z);w.Write(q.W);
             w.Write(t.Speed);w.Write(t.Course);w.Write(s.Load);w.Write(s.Feed);w.Write(s.Left);w.Write(s.Material);
             w.Write(s.Side);w.Write(s.Slack);w.Write(s.WheelTravel);w.Write(s.Eased);w.Write(s.Track);
@@ -37,7 +38,7 @@ namespace Minnow.Longline
                 bool show=h.Place!=Place.Sea||s.Current==h&&(s.Stage==Stage.Rail||s.Stage==Stage.Supported||
                     t.Mode!=Drill.Read&&s.Stage==Stage.Haul&&h.P.Y> -1);
                 B((int)h.Place);B(h.Claim);B(h.Step);B(h.HeldBy);B((int)h.Cargo);B(show?(int)h.Kind:0);
-                w.Write(show&&h.Reserved);w.Write(show&&h.Bait);w.Write(show&&h.Stripped);
+                w.Write(show&&h.Reserved);w.Write((show||s.PhysicalDeployment&&s.Stage<=Stage.Soak&&h.Soak==0)&&h.Bait);w.Write(show&&h.Stripped);
                 Vec(h.Cargo==Cargo.Dropped?h.Drop:h.P);w.Write(h.Soak);
             }
             return buffer.ToArray();
@@ -64,7 +65,8 @@ namespace Minnow.Longline
                 s.Released=B();s.Next=B()-1;s.Crossed=B();s.Overboard=B();s.Steadier=B();
                 s.Event=I();s.Call=(Call)B();s.Armed=Flag();s.Estop=Flag();s.Cut=Flag();s.FromB=Flag();
                 s.Snagged=Flag();s.SwitchedOff=Flag();Guarded=Flag();s.Loose=B();s.Spent=B();s.Lost=B();s.Returned=B();
-                s.A=Vec();s.B=Vec();s.Hull=new Frame(Vec(),new Q(F(),F(),F(),F()),default,default,default);
+                s.PhysicalDeployment=Flag();s.Phase=(EndPhase)B();s.Handler=B();s.PhaseTick=I();s.Lifted=Flag();
+                s.AnchorA=Vec();s.AnchorB=Vec();s.A=Vec();s.B=Vec();s.Hull=new Frame(Vec(),new Q(F(),F(),F(),F()),default,default,default);
                 Speed=F();Course=F();s.Load=F();s.Feed=F();s.Left=F();s.Material=F();s.Side=F();s.Slack=F();s.WheelTravel=F();s.Eased=F();s.Track=F();
                 s.Meter=new Hauler{LoadN=F(),Deflection=F(),Knock=F()};
                 s.Priority=Flag();s.Boost=Flag();s.HoldSeat=B();s.HoldUntil=I();s.NetIsolated=Flag();

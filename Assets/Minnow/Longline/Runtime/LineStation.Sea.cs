@@ -61,7 +61,16 @@ namespace Minnow.Longline
             for(int i=0;i<spray.Length;i++)
             {
                 float u=Mathf.Repeat(t*2.4f+i*.147f,1);
-                spray[i].gameObject.SetActive(S.Stage==Stage.Haul&&S.Feed>.02f);
+                float age=(S.Tick-S.PhaseTick)*Set.Dt;
+                bool hit=S.PhysicalDeployment&&age<.58f&&(S.Phase==EndPhase.FloatA||S.Phase==EndPhase.Complete);
+                spray[i].gameObject.SetActive(hit||S.Stage==Stage.Haul&&S.Feed>.02f);
+                if(hit)
+                {
+                    var center=U3(S.Phase==EndPhase.FloatA?S.A:S.B);
+                    float a=i*2.4f;
+                    spray[i].position=center+new U(Mathf.Cos(a)*age,(2.4f+.44f*Mathf.Sin(i))*age-4.9f*age*age,Mathf.Sin(a)*age);
+                    continue;
+                }
                 spray[i].position=guide+new U(Mathf.Sin(i*11)*u*.22f,-1.74f*u*u,Mathf.Cos(i*16)*u*.23f);
             }
         }

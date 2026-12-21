@@ -11,6 +11,7 @@ CrewDrillChecks.Run();
 int checks=0;
 void Check(bool ok,string message){checks++;if(!ok)throw new Exception(message);}
 BaitChecks.Run(Check);
+DeploymentChecks.Run(Check);
 void Do(Set s, Act a,int i=0,int id=1)
 {
     var c=s.Crew[id];int rev=s.Revision,seq=c.Seq+1;

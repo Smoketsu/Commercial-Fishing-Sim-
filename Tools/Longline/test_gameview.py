@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from gameview import pack
+from pair import validate_set
 
 
 class CaptureTests(unittest.TestCase):
@@ -29,6 +30,38 @@ class CaptureTests(unittest.TestCase):
         pack(self.path)
         run.assert_called_once()
         self.assertIn('03599.jpg', (self.path/'frames.ffconcat').read_text())
+
+    def test_setting_evidence(self):
+        rows = [dict(phase=phase, settled='True', released='12', pilot='2', driver='1',
+                     lifted='True' if phase == 'Paying' else 'False', crossed='1')
+                for phase in 'HeldA CastA FloatA LeadDown Paying TailDown HeldB CastB Complete'.split()]
+        validate_set(rows)
+        for i in range(len(rows)):
+            with self.assertRaises(ValueError):
+                validate_set(rows[:i]+rows[i+1:])
+        for key, invalid in [('pilot', '0'), ('lifted', 'False'), ('settled', 'False'), ('released', '9')]:
+            with self.assertRaises(ValueError):
+                validate_set([dict(row, **{key: invalid}) for row in rows])
+
+    def test_raw_capture(self):
+        import io
+        import os
+        import zipfile
+        from raw_capture import export
+        self.log([0, .09, .16])
+        output = self.path/'return'
+        jpeg = os.urandom(940000)
+        (self.path/'00001.jpg').write_bytes(jpeg)
+        (self.path/'listener.wav').write_bytes(b'audio')
+        export(self.path, output)
+        parts = sorted(output.iterdir())
+        self.assertEqual(len(parts), 2)
+        with zipfile.ZipFile(io.BytesIO(b''.join(p.read_bytes() for p in parts))) as z:
+            self.assertEqual(z.read('00001.jpg'), jpeg)
+            self.assertEqual(z.read('listener.wav'), b'audio')
+            self.assertEqual(z.read('frames.csv'), (self.path/'frames.csv').read_bytes())
+        with self.assertRaises(FileExistsError):
+            export(self.path, output)
 
     def test_bad_clocks(self):
         for times in [[0,181],[0,0],[0,float('nan')],[0,2,1]]:

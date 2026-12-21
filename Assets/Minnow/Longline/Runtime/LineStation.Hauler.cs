@@ -59,7 +59,7 @@ namespace Minnow.Longline
         void DriveInstruments(Set s,float blend)
         {
             bool fresh=Application.isFocused&&Time.unscaledTime-snapshotAt<.36f;
-            bool haul=s.Stage==Stage.Haul;
+            bool haul=s.Stage==Stage.Haul||s.PhysicalDeployment&&s.Stage==Stage.Setting;
             var m=s.Meter;
             float target=haul?m.Dial:Mathf.Clamp01(s.Load/8000);
             dialPos=Mathf.Lerp(dialPos,target,blend);

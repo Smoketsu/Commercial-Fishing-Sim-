@@ -78,7 +78,7 @@ namespace Minnow.Longline
                     DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff",CultureInfo.InvariantCulture)+"-"+run);
                 Directory.CreateDirectory(folder);
                 trace=new StreamWriter(Path.Combine(folder,"frames.csv"));
-                trace.WriteLine("frame,seconds,tick,stage,hook,drive,feed,load,needle,deflection,side,snag,request,driver,returned,iced,cradle,tray,white288,black288,baited,loose,held,repairs,seat1hook,seat2hook,seat1action,seat2action");
+                trace.WriteLine("frame,seconds,tick,stage,hook,drive,feed,load,needle,deflection,side,snag,request,driver,returned,iced,cradle,tray,white288,black288,baited,loose,held,repairs,seat1hook,seat2hook,seat1action,seat2action,phase,released,slack,crossed,lifted,pilot,settled");
                 rate=AudioSettings.outputSampleRate;
                 samples=new float[rate*MaxSeconds*2];
                 File.WriteAllText(Path.Combine(folder,"capture.txt"),
@@ -113,7 +113,7 @@ namespace Minnow.Longline
                     }
                     finally{Destroy(image);}
                     trace.WriteLine(FormattableString.Invariant(
-                        $"{index},{t:F6},{s.Tick},{s.Stage},{s.Next+1},{s.Drive},{s.Feed:F3},{s.Load:F1},{s.Meter.LoadN:F1},{s.Meter.Deflection:F3},{s.Side:F3},{s.Snagged},{s.HoldSeat},{s.Driver},{s.Returned},{s.Count(Cargo.Iced)},{s.Count(Cargo.Cradle)},{s.Count(Cargo.Tray)},{levels},{s.Baited},{s.Loose},{s.HeldBait},{s.Repairs},{s.Crew[1].Target},{s.Crew[2].Target},{s.Crew[1].Gesture},{s.Crew[2].Gesture}"));
+                        $"{index},{t:F6},{s.Tick},{s.Stage},{s.Next+1},{s.Drive},{s.Feed:F3},{s.Load:F1},{s.Meter.LoadN:F1},{s.Meter.Deflection:F3},{s.Side:F3},{s.Snagged},{s.HoldSeat},{s.Driver},{s.Returned},{s.Count(Cargo.Iced)},{s.Count(Cargo.Cradle)},{s.Count(Cargo.Tray)},{levels},{s.Baited},{s.Loose},{s.HeldBait},{s.Repairs},{s.Crew[1].Target},{s.Crew[2].Target},{s.Crew[1].Gesture},{s.Crew[2].Gesture},{s.Phase},{s.Released},{s.Slack:F3},{s.Crossed},{s.Lifted},{s.Pilot},{s.Settled}"));
                     index++;
                 }
             }

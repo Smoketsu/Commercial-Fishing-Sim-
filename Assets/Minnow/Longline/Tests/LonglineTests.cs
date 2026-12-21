@@ -9,6 +9,30 @@ namespace Minnow.Longline.Tests
         {
             var c=s.Crew[1];return s.Send(1,s.Epoch,s.Revision,c.Lease,c.Seq+1,a,i);
         }
+        [Test] public void CastCannotSkipWeightOrConsumeAnotherPlayersMarker()
+        {
+            var trial=new Trial(9,Drill.Deployment);
+            var s=trial.Gear;
+            trial.JoinDeck(1);trial.JoinDeck(2);
+            Assert.IsTrue(Send(s,Act.ArmA));
+            for(int i=0;i<32;i++)trial.Step();
+            var crew=s.Crew[2];
+            Assert.IsFalse(s.Send(2,s.Epoch,s.Revision,crew.Lease,1,Act.ReleaseA));
+            Assert.IsTrue(Send(s,Act.ReleaseA));
+            Assert.IsFalse(Send(s,Act.Run));
+            Assert.IsFalse(Send(s,Act.Weight));
+            for(int i=0;i<85;i++)trial.Step();
+            Assert.AreEqual(EndPhase.FloatA,s.Phase);
+            Assert.IsTrue(Send(s,Act.Weight));
+            Assert.IsFalse(Send(s,Act.Run));
+            for(int i=0;i<85;i++)trial.Step();
+            var client=new Packet.View();
+            Assert.IsTrue(client.Read(Packet.Write(trial,2)));
+            Assert.AreEqual(EndPhase.Paying,client.State.Phase);
+            Assert.AreEqual(s.AnchorA,client.State.AnchorA);
+            Assert.IsTrue(Send(s,Act.Run));
+        }
+        [TestCase(Drill.Deployment,Stage.Rack)]
         [TestCase(Drill.Empty,Stage.Rack)]
         [TestCase(Drill.Soaked,Stage.Soak)]
         [TestCase(Drill.Seabed,Stage.Soak)]
