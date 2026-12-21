@@ -9,6 +9,35 @@ namespace Minnow
 {
     public sealed class BellSmoke
     {
+        // Run explicitly in the Editor with a visible, graphics-backed Game view.
+        [UnityTest,Explicit] public IEnumerator FullLighthouseSweep()
+        {
+            const string path="Assets/MinnowGenerated/BellBank.unity";
+            if(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null||Application.isBatchMode)
+                Assert.Ignore("The helm capture needs an interactive HDRP Game view.");
+            if(!System.IO.File.Exists(path))Assert.Ignore("Build Bell Bank first.");
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(path,new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var b=Object.FindFirstObjectByType<BellPractice>();
+            Assert.IsNotNull(b);
+            float step=Time.captureDeltaTime;
+            yield return b.CaptureFromHelm(true);
+            Assert.AreEqual(step,Time.captureDeltaTime,1e-6f);
+            Assert.IsFalse(b.NightReturn);
+            string folder=b.LastSweepFolder;
+            Assert.IsNotNull(folder);
+            var lines=System.IO.File.ReadAllLines(System.IO.Path.Combine(folder,"bearings.csv"));
+            Assert.AreEqual(301,lines.Length);
+            for(int i=0;i<300;i++)
+            {
+                var image=new System.IO.FileInfo(System.IO.Path.Combine(folder,$"Helm-{i:000}.png"));
+                Assert.IsTrue(image.Exists&&image.Length>0);
+                float bearing=float.Parse(lines[i+1].Split(',')[2],System.Globalization.CultureInfo.InvariantCulture);
+                Assert.Less(Mathf.Abs(Mathf.DeltaAngle(350+1.2f*i,bearing)),.2f,$"Frame {i}");
+            }
+            Debug.Log("Check frames 154–164 for the kiln crossing. Game view sequence in "+folder);
+        }
+
         [UnityTest] public IEnumerator SeparateBank()
         {
             const string path="Assets/MinnowGenerated/BellBank.unity";
@@ -33,6 +62,22 @@ namespace Minnow
             var gulls=b.GetComponentInChildren<InletGulls>();
             Assert.AreEqual(BellAir.Birds,gulls.birds.Length);
             Assert.AreEqual(8,gulls.calls.Length);
+            int rocks=0,flocks=0;
+            foreach(var filter in b.GetComponentsInChildren<MeshFilter>(true))
+            {
+                var m=filter.sharedMesh;
+                if(!m)continue;
+                if(m.name=="Basalt facets")
+                {
+                    rocks++;
+                    Assert.IsTrue(m.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Tangent));
+                }
+                if(m.name=="Diving gulls")flocks++;
+            }
+            Assert.AreEqual(3,rocks);
+            Assert.AreEqual(4,flocks);
+            Assert.AreEqual(1,Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>(
+                FindObjectsSortMode.None).Length);
             var tender=b.transform.Find("Tender 0");
             Assert.IsNotNull(tender);
             Assert.IsNull(tender.GetComponentInChildren<Collider>());
@@ -60,7 +105,39 @@ namespace Minnow
             Assert.Greater(Vector3.Distance(start,tender.position),.1f);
             CollectionAssert.AreNotEqual(initial,motion.vertices);
             Assert.AreEqual(Harbor.DayTicks,b.Session.Left);
+            Assert.IsFalse(b.FogRun);
+            b.SetFogRun(true);
+            Assert.IsTrue(b.FogRun);
+            b.StartNightReturn();
+            Assert.IsTrue(b.NightReturn);
+            Assert.IsFalse(b.FogRun);
+            Assert.AreEqual(6,b.Session.Boxes);
+            Assert.AreEqual(24,b.Session.Fish);
+            var station=b.transform.Find("Bell Point light");
+            Assert.IsTrue(station.gameObject.activeInHierarchy);
+            var optic=station.Find("Rotating optic");
+            yield return null;
+            var lamp=optic.GetComponent<Light>();
+            Assert.IsTrue(lamp.enabled);
+            Assert.Greater(lamp.intensity,0);
+            var axis=optic.forward;
+            yield return new WaitForSeconds(.25f);
+            Assert.Greater(Vector3.Angle(axis,optic.forward),1);
+            // At 30 degrees per second, 4.5 s advances past the former shore cutoff.
+            yield return new WaitForSeconds(4.5f);
+            Assert.Greater(lamp.intensity,0,"The lamp must stay lit over the works");
+            Assert.Less(b.Session.Left,410*50);
+            Assert.AreEqual(1,Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>(
+                FindObjectsSortMode.None).Length);
+            b.SendMessage("ResetPier");
+            Assert.IsFalse(b.NightReturn);
+            Assert.IsFalse(station.gameObject.activeSelf);
+            Assert.AreEqual(0,b.Session.Boxes);
+            Assert.AreEqual(Harbor.DayTicks,b.Session.Left);
+            Assert.IsTrue(b.FogRun);
             b.Depart();
+            b.SetFogRun(false);
+            Assert.IsTrue(b.FogRun,"The exercise is selected at the pier.");
             for(int i=0;i<12;i++)yield return new WaitForFixedUpdate();
             Assert.Less(b.Session.Left,Harbor.DayTicks);
             Assert.IsTrue(Harbor.Inside(b.ship.Pose));

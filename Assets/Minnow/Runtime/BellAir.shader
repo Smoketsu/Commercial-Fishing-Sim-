@@ -30,6 +30,8 @@ Shader "Minnow/Bell air"
             float4 _Breeze; // seconds, signed wind, cloud opacity, mist weight
             float4 _Daylight; // sun direction, low sun warmth
             float _Drift;
+            float4 _LightStation;
+            float4 _SweepAxis;
             Texture2D<float> _AirNoise;
             SamplerState sampler_AirNoise;
             float AirNoise(float2 uv,float mip)
@@ -129,13 +131,85 @@ Shader "Minnow/Bell air"
                 float alpha=.57*(1-exp(-.046*mass*_Breeze.w));
                 return result*(1-alpha)+float4(float3(.67,.75,.8)*alpha,alpha);
             }
+            // Light-space occlusion against the BellPort mesh, independent of camera depth.
+            // Solid receivers still use the first surface. Haze uses integrated coverage.
+            Texture3D<float> _BeamScatter;
+            SamplerState sampler_BeamScatter;
+            float FogLight(float3 q)
+            {
+                float r=max(.01,length(q.xz));
+                float3 p=float3(atan2(q.x,q.z)*114.591559,q.y/r*125+14,r/8);
+                return _BeamScatter.SampleLevel(sampler_BeamScatter,(p+.5)/float3(720,25,65),0);
+            }
+            Texture2D<float> _BeamDepth;
+            float LitAt(int2 cell,float radius)
+            {
+                int2 p=int2((cell.x+1440)%1440,clamp(cell.y,0,24));
+                float z=_BeamDepth.Load(int3(p,0));
+                return 1-smoothstep(z-.6,z+.6,radius);
+            }
+            float VisibilityAt(float3 q,float bias)
+            {
+                float r=max(.01,length(q.xz));
+                float2 uv=float2(atan2(q.x,q.z)*229.183118,q.y/r*125+14);
+                int2 cell=int2(floor(uv));
+                float2 f=frac(uv);
+                r-=bias;
+                return lerp(lerp(LitAt(cell,r),LitAt(cell+int2(1,0),r),f.x),
+                            lerp(LitAt(cell+int2(0,1),r),LitAt(cell+int2(1,1),r),f.x),f.y);
+            }
+            float3 BeamGlow(float3 eye,float3 ray,float stop)
+            {
+                float3 a=_SweepAxis.xyz;
+                float3 p=eye-_LightStation.xyz;
+                float ca=dot(ray,a);
+                float u=clamp((ca*dot(p,a)-dot(p,ray))/max(.0001,1-ca*ca),0.,stop);
+                float3 q=p+ray*u;
+                float s=dot(q,a);
+                float3 result=0;
+                if(s>0&&s<510&&u>.5)
+                {
+                    float width=.95+.061*s;
+                    float d=length(q-s*a)/width;
+                    if(d<1.4)
+                    {
+                        float weight=(.31*exp(-22*d*d)+.26*exp(-4.5*d*d))*(1-smoothstep(24.,510.,s))/(1+.005*s);
+                        float facing=.72+.58*saturate(dot(a,normalize(p)));
+                        result=float3(.96,.92,.81)*(FogLight(q)*facing*weight*exp(-u*.00187));
+                    }
+                }
+                // A small patch of scattered light at the first visible opaque receiver.
+                float3 hit=p+ray*stop;
+                float reach=dot(hit,a);
+                if(reach>3&&reach<510&&stop>5)
+                {
+                    float d=length(hit-reach*a)/(.95+.061*reach);
+                    if(d<1.25)
+                    {
+                        float flux=(.35*exp(-6*d*d)+.13*exp(-2.8*d*d))/(1+.00002*reach*reach);
+                        result+=float3(1,.92,.72)*flux*VisibilityAt(hit,2)*(1-smoothstep(410.,510.,reach))*exp(-stop*.00114);
+                    }
+                }
+                return result;
+            }
             float4 Frag(Varying i):SV_Target
             {
                 float3 ray=normalize(i.ray);
                 float depth=LoadCameraDepth(uint2(i.clip.xy));
                 float forward=max(.001,abs(mul((float3x3)UNITY_MATRIX_V,ray).z));
                 float stop=LinearEyeDepth(depth,_ZBufferParams)/forward;
-                return BellLayer(_WorldSpaceCameraPos,ray,stop,depth==UNITY_RAW_FAR_CLIP_VALUE?1.0:0.0);
+                float4 sky=BellLayer(_WorldSpaceCameraPos,ray,stop,depth==UNITY_RAW_FAR_CLIP_VALUE?1.0:0.0);
+                if(_LightStation.w>.5)
+                {
+                    sky.rgb*=float3(.13,.20,.30);
+                    if(depth==UNITY_RAW_FAR_CLIP_VALUE)
+                    {
+                        float disc=length(ray-normalize(_Daylight.xyz));
+                        sky.rgb+=float3(.65,.78,1.)*(1.-sky.a)*(.23*exp(-disc*7.)+1.-smoothstep(.017,.019,disc));
+                    }
+                    sky.rgb+=BeamGlow(_WorldSpaceCameraPos,ray,stop);
+                }
+                return sky;
             }
             ENDHLSL
         }

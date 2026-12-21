@@ -15,9 +15,18 @@ namespace Minnow
         public int seed=83;
         public BellTrip Session=>trip;
         BellTrip trip;
-        bool sailing,fog,external,scan,mute,waitRelease;
+        bool sailing,fog,external,scan,mute,waitRelease,fogRun;
+        BellReport report;
+        public bool FogRun=>fogRun;
+        public void SetFogRun(bool enabled)
+        {
+            if(sailing)return;
+            fogRun=enabled;
+            if(enabled)fog=false;
+            report=default;
+        }
         int route=1,drag=-1,pierView;
-        float lastChart,lastDash,oldStep,glance;
+        float lastChart,lastDash,oldStep,glance,lean;
         V safe;
         ulong seat=2;
         string notice="";
@@ -40,7 +49,9 @@ namespace Minnow
         }
         void ResetPier()
         {
-            sailing=scan=external=waitRelease=false;seat=2;glance=0;pierView=0;drag=-1;lastBell=-1;noticeTo=0;
+            LeaveNight();
+            sailing=scan=external=waitRelease=false;seat=2;glance=lean=0;ocean.LocalSea(0);pierView=0;drag=-1;lastBell=-1;noticeTo=0;
+            report=default;
             foreach(var a in bells)a.Stop();
             ship.ResetAtSea(false);safe=Harbor.Berth;
             ship.body.position=safe.U()+Vector3.up*.8f;
@@ -62,7 +73,13 @@ namespace Minnow
             var k=Keyboard.current;
             if(k==null||trip==null)return;
             if(k.f8Key.wasPressedThisFrame){ResetPier();return;}
-            if(k.fKey.wasPressedThisFrame)fog=!fog;
+            if(!sailing&&k.pKey.wasPressedThisFrame){StartNightReturn();return;}
+            if(!sailing&&k.lKey.wasPressedThisFrame)SetFogRun(!fogRun);
+            if(k.fKey.wasPressedThisFrame)
+            {
+                if(fogRun&&sailing)Announce("Fog run active   /   F8 to leave   •   L at pier to disable");
+                else{SetFogRun(false);fog=!fog;}
+            }
             if(k.uKey.wasPressedThisFrame)
             {
                 mute=!mute;
@@ -87,14 +104,25 @@ namespace Minnow
             var f=ship.Pose;
             scan=k.nKey.isPressed;
             float look=(k.rightArrowKey.isPressed?1:0)-(k.leftArrowKey.isPressed?1:0);
-            glance=Mathf.MoveTowards(glance,look*70,Time.deltaTime*95);
+            float angle=scan?0:k.leftShiftKey.isPressed?115:k.leftCtrlKey.isPressed?36:70;
+            glance=Mathf.MoveTowards(glance,look*angle,Time.deltaTime*95);
+            lean=Mathf.MoveTowards(lean,angle==36?.36f*look:0,Time.deltaTime*.82f);
             if(scan&&k.hKey.isPressed)waitRelease=true;
             if(!k.hKey.isPressed)waitRelease=false;
-            if(k.vKey.wasPressedThisFrame){seat=seat==1?2UL:1UL;Announce("Chart handoff / resolve again");}
+            if(k.vKey.wasPressedThisFrame){seat=seat==1?2UL:1UL;report=default;Announce("Chart handoff / resolve again");}
             if(k.cKey.wasPressedThisFrame)
             {
                 if(scan)chart.Center=Fishery.Flat(f.Origin);
                 else external=!external;
+            }
+            if((fogRun||NightReturn)&&k.qKey.wasPressedThisFrame&&!chart.Compare)
+            {
+                if(scan)
+                {
+                    if(!report.Send(trip.Nav.Display,f.Origin))Announce("No clear course   /   Check route");
+                }
+                else if(!report.ReadBack(trip.Nav.Display,f.Origin))
+                    Announce("Hold N and tap Q for a fresh course report");
             }
             if(k.yKey.wasPressedThisFrame)
                 Announce(trip.Route(route,true,f.Origin)?"Retrace "+Names[route]:"No clear join / plot a bend");
@@ -173,6 +201,7 @@ namespace Minnow
             else w.Throttle=w.Rudder=0;
             trip.Step(f,scan?seat:0,k!=null&&!waitRelease&&k.hKey.isPressed,k!=null&&!scan&&k.jKey.isPressed);
             if(trip.Done){ship.body.isKinematic=true;return;}
+            ocean.LocalSea(.34f*BellPassage.Exposure(f.Origin));
             ship.Drive(w,ocean);
             int extra=trip.Loose-w.Fishing.Hold.Count;
             if(extra>0)ship.body.AddForceAtPosition(Physics.gravity*(.6f*extra),f.World(new V(-1.64f,.642f,-.35f)).U());
@@ -217,8 +246,9 @@ namespace Minnow
             }
             else
             {
-                cam.position=f.World(Deck.Pilot+V.UnitY*Deck.Eye(1)).U();
-                cam.rotation=Quaternion.Euler(10,f.Heading+glance,0);
+                cam.position=f.World(Deck.Pilot+V.UnitY*Deck.Eye(1)+V.UnitX*lean).U();
+                var attitude=Quaternion.LookRotation(f.Direction(V.UnitZ).U(),f.Direction(V.UnitY).U());
+                cam.rotation=attitude*Quaternion.Euler(Mathf.Lerp(7,-1,Mathf.Abs(glance)/65),glance,0);
             }
             if(sailing&&!trip.Done)ocean.contact.Show(f,1,trip.Sea.Tick*.02f,w.Throttle,eyes,false);
             Weather();AnimatePort(f);
@@ -264,42 +294,70 @@ namespace Minnow
                 float x=Plotter.W*Scale,y=Plotter.H*Scale;
                 GUI.DrawTexture(new Rect((width-x)/2,(h-y)/2,x,y),mapTexture);
                 if(!sailing)Bar(h-30,"1–4  Choose   /   G  Close comparison   /   Enter  Depart");
+                else if((fogRun||NightReturn)&&scan&&!chart.Compare)
+                {
+                    bool sent=report.Valid(trip.Nav.Display,f.Origin);
+                    Bar(h-30,$"Q  {(sent?"Report sent  /  Release N for readback":"Call course and depth")}    •    Bottom {Map.Depth(f.Origin):0.0} m    /    HDG {f.Heading:000}°");
+                }
                 else if(!scan)Bar(h-30,"G  Close comparison   /   Buyer clock running");
                 return;
             }
             if(!sailing)
             {
-                Bar(15,$"BELL QUAY     /     LOCAL PRACTICE    •    Seed {seed}    /    Page Up  Next day    /    F  {(fog?"Fog":"Overcast")}    /    G  Compare",20);
+                Bar(15,$"BELL QUAY     /     LOCAL PRACTICE    •    Seed {seed}    /    Page Up  Next day    /    {(fogRun?"L  Fog run ON":"L  Fog run OFF    /    F  "+(fog?"Fog":"Overcast"))}    /    G  Compare",20);
+                Bar(h-160,"P   Night return   /   Outer Rib   •   Six boxes aboard   •   Buyer closes in 6:50",18);
                 Bar(h-128,"1  Inside Bells   •   2  Outer Rib   •   3  North Run   •   4  West lip");
                 Bar(h-96,$"{Names[route]}   /   {Distance(Routes[route]):0} m   /   "+(route==0?"Lee mackerel • rods":route==1?"Herring • teeth to port":"Herring • wide and exposed"));
-                Bar(h-64,"Enter  Depart  /  WASD  Helm  /  Arrows  Look  /  Space  Neutral  /  Hold N  Chart  /  C  Pier views  /  F8  Reset");
+                Bar(h-64,"Enter  Depart  /  WASD  Helm  /  Arrows  Look (Ctrl lean, Shift aft)  /  Space  Neutral  /  Hold N  Chart  /  C  Pier views  /  F8  Reset");
                 return;
             }
             if(external)GUI.DrawTexture(new Rect(12,h-255,300,129),dash);
             var r=trip.Nav.Display.Route;
             string cue="N  Chart   /   Y  Retrace";
+            if(NightReturn&&r.Count==0)cue="Bell Quay  /  Check lamps";
             if(r.Count>0)cue=BellTrip.Length(f.Origin,r,out _)?
                 $"Steer {Soundings.Bearing(r.A-f.Origin):000}°  /  {Inlet.Range(f.Origin,r.A):0} m":"BLOCKED  /  plot bend";
+            if(fogRun)cue=$"HDG {f.Heading:000}°   /   {Harbor.Speed(f):0.0} kn   /   N + Q  Mate";
             int left=(trip.Left+49)/50;float eta=trip.HomeSeconds(f);
             string margin=eta<0?"Plot return":$"{left-eta:+0;-0;0} s after return";
             Bar(8,$"{(trip.Warning==2?"FINAL 30":trip.Warning==1?"CLOSING":"BUYER")}  {left/60:00}:{left%60:00}    |    {cue}    |    {margin}    |    {trip.Boxes}/6 latched",18);
-            string sound=Bell(f,Low,"● Single")+Bell(f,Pair,"◇ Pair");
+            string sound;
+            if(fogRun||NightReturn)
+            {
+                sound=report.Line(trip.Nav.Display,f.Origin);
+                // The caption follows the audible strike. It conveys neither exact bearing nor range.
+                if(lastBell>=0 && trip.Sea.Tick%200<105)
+                {
+                    bool single=lastBell%2==0;var mark=single?Low:Pair;
+                    if(Inlet.Range(f.Origin,mark)<355)
+                    {
+                        bool port=V.Dot(mark-f.Origin,f.Direction(V.UnitX))<0;
+                        Bar(104,$"{(single?"Single bell":"Double bell")}    /    {(port?"Port":"Starboard")}");
+                    }
+                }
+            }
+            else sound=Bell(f,Low,"● Single")+Bell(f,Pair,"◇ Pair");
             if(sound!="")Bar(40,sound);
             if(Map.Clearance(f.Origin)<40&&!Harbor.Inside(f))Bar(72,"SHOAL OR MARK   /   Check track and slow down");
-            Bar(h-100,Time.time<noticeTo?notice:trip.Log+$"    /    Set {trip.Progress}%   Wet {trip.Pending}   Deck {trip.Loose}   Secured {trip.Fish}");
-            Bar(h-68,"N  Chart    Y  Return bends    T  Pocket    R  Rod    B  Brake    Hold J  Haul    K  Latch    X  Cut");
-            Bar(h-36,$"M  Tie   /   Hold H  Sell {trip.HoldTicks*100/43}%    •    F  Fog   U  Local sound   C  Camera   V  Swap mate   F8  Reset");
+            string order=trip.Tied?"Lines on   /   Hold H to sell":Harbor.Safe(f)?"Inside lamps   /   M to tie":
+                Harbor.Inside(f)?"Ease below 2 kn before tying":Inlet.Range(f.Origin,Harbor.Berth)<90?
+                "Line up between the four lamps   /   Slow below 2 kn":"N + Q   Mate call   /   Q   Read back";
+            Bar(h-100,Time.time<noticeTo?notice:NightReturn?order:trip.Log+$"    /    Set {trip.Progress}%   Wet {trip.Pending}   Deck {trip.Loose}   Secured {trip.Fish}");
+            Bar(h-68,NightReturn?$"Bell Quay   /   {trip.Fish} herring   •   {Harbor.Speed(f):0.0} kn   •   N   Chart   /   Space   Neutral":"N  Chart    Y  Return bends    T  Pocket    R  Rod    B  Brake    Hold J  Haul    K  Latch    X  Cut");
+            Bar(h-36,$"M  Tie   /   Hold H  Sell {trip.HoldTicks*100/43}%    •    {(fogRun?"Fog run":"F  Fog")}   U  Local sound   C  Camera   V  Swap mate   F8  Reset");
         }
         void OnDestroy()
         {
             if(oldStep>0)Time.fixedDeltaTime=oldStep;
             if(dash)Destroy(dash);if(mapTexture)Destroy(mapTexture);
             if(shiftMesh)Destroy(shiftMesh);
+            if(breakMesh)Destroy(breakMesh);
+            if(feedMesh)Destroy(feedMesh);
             EndWeather();
             if(coastSkin)Destroy(coastSkin);
             if(coastCollision)Destroy(coastCollision);
             foreach(var m in paints.Values)Destroy(m);
-            foreach(var m in GetComponentsInChildren<MeshFilter>())
+            foreach(var m in GetComponentsInChildren<MeshFilter>(true))
                 if(m.sharedMesh&&(m.sharedMesh.name=="Bell waterfront"||m.sharedMesh.name=="Basalt facets"||m.sharedMesh.name=="Bell shore wall"||m.sharedMesh.name=="Quay or ledge"))Destroy(m.sharedMesh);
         }
     }

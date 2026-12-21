@@ -10,7 +10,15 @@ namespace Minnow
     {
         readonly Dictionary<string,Material> paints=new Dictionary<string,Material>();
         Transform cart,gear;
-        Transform[] flock=new Transform[4],marks=new Transform[2],wash=new Transform[18];
+        Transform[] flock=new Transform[4],marks=new Transform[2];
+        readonly Transform[] boils=new Transform[4];
+        readonly V[] birdPoints=new V[BellPassage.Gulls*BellPassage.WingVertices];
+        readonly Vector3[] feedPoints=new Vector3[BellPassage.Gulls*BellPassage.WingVertices];
+        readonly Vector3[] foamPoints=new Vector3[BellPassage.Bursts*BellPassage.Spray*3];
+        Mesh feedMesh,breakMesh;
+        MeshRenderer breakers;
+        AudioSource surf,wind,water;
+        int lastStrike=-1;
         AudioSource[] bells=new AudioSource[2];
         AudioSource engine,ice;
         const string Steel="55636A",Rust="9C4933",Soot="262C2D",Ochre="EDAB37",Snow="E7EBDD";
@@ -125,23 +133,69 @@ namespace Minnow
                 }
             }
             var reef=Root("Split Teeth / chart exclusion",Reef);
-            for(int j=0;j<2;j++)
+            for(int j=0;j<3;j++)
             {
-                var go=new GameObject(j==0?"High tooth":"Low tooth");
+                var go=new GameObject(j==0?"High tooth":j==1?"Low tooth":"Outer skerries");
                 go.transform.SetParent(reef,false);
-                var facets=BellRocks.Faces(j);
+                var facets=j==2?BellPassage.Columns():BellRocks.Faces(j);
                 var vertices=new Vector3[facets.Length];var ids=new int[facets.Length];
                 for(int k=0;k<facets.Length;k++){vertices[k]=facets[k].U();ids[k]=k;}
                 var rock=new Mesh{name="Basalt facets",vertices=vertices,triangles=ids};
-                rock.RecalculateNormals();
+                string paint=j==0?"343B3E":"454A49";
+                MapSurface(rock,vertices,paint,false);
                 go.AddComponent<MeshFilter>().sharedMesh=rock;
-                go.AddComponent<MeshRenderer>().sharedMaterial=Paint(j==0?Soot:"343B3D");
+                go.AddComponent<MeshRenderer>().sharedMaterial=Finish(paint);
             }
-            for(int i=0;i<wash.Length;i++)
+            breakMesh=MovingMesh("Windward spray",foamPoints);
+            breakers=MovingView(reef,breakMesh);
+            surf=Voice(reef,"FieldAudio/WaveStrike",410,.52f);
+        }
+        static Mesh MovingMesh(string label,Vector3[] points)
+        {
+            int[] triangles=new int[points.Length];
+            for(int i=0;i<points.Length;i++)triangles[i]=i;
+            var mesh=new Mesh{name=label};
+            mesh.MarkDynamic();mesh.vertices=points;mesh.triangles=triangles;
+            return mesh;
+        }
+        MeshRenderer MovingView(Transform parent,Mesh mesh)
+        {
+            var go=new GameObject(mesh.name);
+            go.transform.SetParent(parent,false);
+            go.AddComponent<MeshFilter>().sharedMesh=mesh;
+            var r=go.AddComponent<MeshRenderer>();
+            r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.sharedMaterial=Paint(Snow);
+            return r;
+        }
+        void Breakers(float t,V boat)
+        {
+            breakers.enabled=Inlet.Range(boat,Reef)<510;
+            if(!breakers.enabled)return;
+            // Face each spray fleck toward the practice camera. The sea owns all water pixels.
+            Vector3 right=eyes.transform.right,up=eyes.transform.up;
+            int k=0;
+            for(int i=0;i<BellPassage.Bursts;i++)
             {
-                float angle=i*360f/wash.Length;
-                var t=wash[i]=Prop("Wash",reef,Soundings.Unit(angle).U()*107,new Vector3(32,.5f,9),Snow,PrimitiveType.Sphere);
-                t.localRotation=Quaternion.Euler(0,angle,0);
+                var p=BellPassage.Break(i);
+                var source=p.U()+Vector3.up*ocean.DisplayHeight(Reef+p);
+                for(int j=0;j<BellPassage.Spray;j++)
+                {
+                    var point=BellPassage.Drop(i,j,t,out float size);
+                    if(size==0)continue;
+                    var c=source+point.U();
+                    foamPoints[k++]=c+up*size;
+                    foamPoints[k++]=c+(right-up)*size*.59f;
+                    foamPoints[k++]=c-(right+up)*size*.59f;
+                }
+            }
+            System.Array.Clear(foamPoints,k,foamPoints.Length-k);
+            breakMesh.vertices=foamPoints;breakMesh.RecalculateNormals();breakMesh.RecalculateBounds();
+            int strike=(int)(t/4.35f);
+            if(strike!=lastStrike)
+            {
+                lastStrike=strike;
+                if(Inlet.Range(boat,Reef)<410)surf.Play();
             }
         }
         void Quay()
@@ -188,18 +242,21 @@ namespace Minnow
             for(int i=0;i<4;i++)
             {
                 var t=flock[i]=Root("Surface activity",V.Zero);
+                if(!feedMesh)feedMesh=MovingMesh("Diving gulls",feedPoints);
+                MovingView(t,feedMesh);
+                var boil=boils[i]=new GameObject("Surface boil").transform;
+                boil.SetParent(t,false);
                 for(int j=0;j<12;j++)
                 {
                     var a=Soundings.Unit(j*137).U()*(j*.65f);
-                    Prop("Silver boil",t,a,new Vector3(1.9f,.26f,.7f),Snow,PrimitiveType.Sphere);
-                    if(j>=5)continue;
-                    foreach(int side in new[]{-1,1})
-                        Prop("Diving bird",t,a*2+new Vector3(side*.44f,4+j*.8f,0),new Vector3(.96f,.14f,.36f),Snow)
-                            .localRotation=Quaternion.Euler(0,0,side*22);
+                    Prop("Silver boil",boil,a,new Vector3(1.9f,.26f,.7f),Snow,PrimitiveType.Sphere);
                 }
             }
             gear=Prop("Test pocket float",transform,Vector3.zero,Vector3.one*1.3f,Ochre,PrimitiveType.Sphere);
             engine=Voice(view.hull,"DeckAudio/Exhaust",50,.2f,true);
+            wind=Voice(transform,"DeckAudio/Air",50,0,true);
+            water=Voice(transform,"DeckAudio/Water",50,0,true);
+            wind.spatialBlend=water.spatialBlend=0;
         }
         int lastBell=-1;
         void AnimatePort(Frame f)
@@ -218,18 +275,28 @@ namespace Minnow
                 lastBell=(int)(t/4);int i=lastBell%2;
                 if(Inlet.Range(i==0?Low:Pair,f.Origin)<355)bells[i].Play();
             }
-            for(int i=0;i<wash.Length;i++)
-            {
-                var w=wash[i];var a=w.localPosition;a.y=.2f+.29f*Mathf.Sin(1.7f*t+i);w.localPosition=a;
-            }
+            Breakers(t,f.Origin);
+            float exposure=BellPassage.Exposure(f.Origin);
+            wind.volume=.025f+.10f*exposure;
+            water.volume=.04f+.06f*exposure+.12f*Mathf.Clamp01(Harbor.Speed(f)/9);
+            bool active=false;
             for(int i=0;i<4;i++)
             {
                 var s=trip.Sea.Groups[i+1];
-                bool show=s.Feeding>0&&Inlet.Range(f.Origin,s.Center)<Mathf.Lerp(210,106,mist)&&Map.Leg(f.Origin,s.Center,0);
+                float reach=fogRun?Mathf.Min(210,BellFog.Range(mist)*1.8f):Mathf.Lerp(210,106,mist);
+                bool show=s.Feeding>0&&Inlet.Range(f.Origin,s.Center)<reach&&Map.Leg(f.Origin,s.Center,0);
                 flock[i].gameObject.SetActive(show);
                 if(!show)continue;
                 flock[i].position=s.Center.U()+Vector3.up*(ocean.DisplayHeight(s.Center)+.16f*Mathf.Sin(t*4));
-                flock[i].rotation=Quaternion.Euler(0,t*31,0);
+                boils[i].localRotation=Quaternion.Euler(0,t*31,0);
+                active=true;
+            }
+            if(active)
+            {
+                for(int j=0;j<BellPassage.Gulls;j++)
+                    BellPassage.Gull(j,t,birdPoints,j*BellPassage.WingVertices);
+                for(int j=0;j<birdPoints.Length;j++)feedPoints[j]=birdPoints[j].U();
+                feedMesh.vertices=feedPoints;feedMesh.RecalculateNormals();feedMesh.RecalculateBounds();
             }
             gear.gameObject.SetActive(trip.Setting||trip.Pending>0);
             if(gear.gameObject.activeSelf)gear.position=trip.SetPoint.U()+Vector3.up*ocean.DisplayHeight(trip.SetPoint);

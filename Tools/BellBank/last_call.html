@@ -1,0 +1,69 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Last call at Bell Quay</title>
+<style>
+*{box-sizing:border-box}body{background:#08121b;color:#f8f2e6;font:16px/1.45 system-ui;margin:0}
+main{width:min(94%,930px);margin:3vh auto}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:10px}
+small,dt{font-weight:700;letter-spacing:.15em;color:#84dec8;font-size:12px;text-transform:uppercase}
+h1{font:clamp(27px,4vw,40px) Georgia;margin:2px 0 12px}p{color:#b4c4d0;margin:10px 0}
+video{display:block;width:100%;aspect-ratio:16/9;background:#101e29}section{position:relative;overflow:hidden;border:1px solid #385364;border-radius:10px}
+dl{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;margin:0;padding:12px;background:linear-gradient(#04101ce8,transparent)}
+dd{margin:0;font:bold clamp(20px,3vw,27px) ui-monospace,monospace}#clock{color:#ffb68f}
+aside{position:absolute;inset:auto 0 0;background:#06111be8;padding:13px 16px;font-weight:600}
+i{height:4px;position:absolute;bottom:0;left:0;background:#82efd2}
+button{cursor:pointer;border:1px solid #436375;background:#152b39;color:#eef6f8;font:700 16px system-ui;border-radius:7px;padding:13px;touch-action:none;user-select:none;-webkit-user-select:none}
+button:focus-visible{outline:3px solid white}nav{margin:14px 0 0}nav button{flex:1}button:disabled{opacity:.55;cursor:default}
+#start,#ring:active:not(:disabled){background:#83e4cb;color:#06201e;border-color:#83e4cb}
+#ring{color:#ffcd96}footer{font-size:13px;color:#93a9bc;border-top:1px solid #23333e;padding:10px 0;margin-top:16px}
+@media(max-width:570px){header small:last-child{display:none}dl{padding:7px}dt{font-size:10px}button{font-size:14px;padding:12px 6px}aside{font-size:13px;padding:8px}nav{gap:5px}p{font-size:14px}main{margin-top:16px}}
+</style><main>
+<header><small>Bell Bank &nbsp; / &nbsp; Night watch</small><small>Tin Minnow &nbsp; · &nbsp; 24 herring</small></header>
+<h1>Last call at Bell Quay</h1>
+<section><video preload="auto" muted playsinline src="data:video/mp4;base64,VIDEO_DATA"></video>
+<dl><div><dt>Buyer closes</dt><dd id="clock">18.00</dd></div><div><dt>Speed</dt><dd id="speed">2.42 kn</dd></div><div><dt>Berth</dt><dd id="gap">4.8 m</dd></div></dl>
+<aside role="status" id="status">Six boxes aboard. Bring the catch in before closing.</aside><i></i></section>
+<nav><button id="start">Start run</button><button id="tie" disabled>M · Tie up</button><button id="ring" disabled>Hold H · Bell</button></nav>
+<p>The captain handles the approach. Once you’re inside the lamps and below 2 knots, press <b>M</b> to make fast. Hold <b>H</b> for 0.86 seconds to sell. You can also use the buttons.</p>
+<footer>Timing practice · The view follows a recorded approach and pauses when you tie up. The clock keeps running. Practice proceeds stay here.</footer>
+<audio src="data:audio/wav;base64,BELL_DATA"></audio></main>
+<script>
+const rows=TRACK_DATA, $=s=>document.querySelector(s), film=$('video'),go=$('#start'),tie=$('#tie'),ring=$('#ring');
+const note=s=>$('#status').textContent=s;
+let playing=false,tied=false,held=null,elapsed=0,lineTime=0,fastAt=0,request=0;
+function end(ok){
+  playing=false;film.pause();tie.disabled=ring.disabled=true;go.textContent='Retry';
+  note(ok?'Sold for $900  ·  $900 quota credit':'Buyer closed  ·  $450 recovery  ·  No quota credit');
+  if(ok)$('audio').play().catch(()=>{});
+}
+function tick(){
+ if(!playing)return;
+ elapsed=tied?lineTime+(performance.now()-fastAt)/1000:film.currentTime;
+ const [kn,m,inLane]=rows[Math.min(474,Math.floor(elapsed*25))];
+ const ticks=Math.floor(elapsed*50);
+ const hold=held===null?0:Math.max(0,Math.min(43,ticks-held,900-held));
+ $('#clock').textContent=Math.max(0,18-elapsed).toFixed(2);
+ $('#speed').textContent=(tied?'0.00':kn.toFixed(2))+' kn';
+ $('#gap').textContent=(tied||m<=0&&inLane)?'Inside':m.toFixed(1)+' m';
+ $('i').style.width=100*hold/43+'%';
+ if(hold===43)return end(true);
+ if(elapsed>=18)return end(false);
+ tie.disabled=tied||kn>=2||m>0||!inLane;
+ ring.disabled=!tied;
+ const text=tied?(held!==null?'Ringing the buyer’s bell…':'Lines fast. Hold H to sell.'):(kn>=2?'Wait for the captain to ease below 2 knots.':tie.disabled?'Almost there. Watch the lamps.':'Inside the lamps. Make fast now.');
+ if($('#status').textContent!==text)note(text);
+}
+function animate(){tick();if(playing)request=requestAnimationFrame(animate)}
+go.onclick=async()=>{
+ cancelAnimationFrame(request);playing=tied=false;held=null;film.currentTime=0;go.textContent='Restart';
+ $('audio').pause();$('audio').currentTime=0;
+ try{await film.play();playing=true;animate()}catch{note('Open this file in a browser with H.264 playback.')}
+};
+tie.onclick=()=>{tick();if(!playing||tie.disabled)return;lineTime=elapsed;fastAt=performance.now();tied=true;film.pause();tick()};
+function press(){tick();if(playing&&tied&&held===null)held=Math.floor(elapsed*50)}
+function release(){tick();held=null}
+ring.onpointerdown=e=>{ring.setPointerCapture(e.pointerId);press()};
+ring.onpointerup=ring.onpointercancel=ring.onlostpointercapture=release;
+ring.oncontextmenu=e=>e.preventDefault();
+window.onkeydown=e=>{if(e.repeat)return;if(e.code==='KeyM')tie.click();if(e.code==='KeyH')press()};
+window.onkeyup=e=>{if(e.code==='KeyH')release()};
+window.onblur=release;
+</script></html>

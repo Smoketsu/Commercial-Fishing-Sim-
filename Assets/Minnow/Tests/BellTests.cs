@@ -3,6 +3,77 @@ namespace Minnow
 {
     public sealed class BellTests
     {
+        [Test] public void LighthouseReachesTheActualFirstSurface()
+        {
+            var map=BellNight.BeamDepth(new BellPort());
+            Assert.AreEqual(BellNight.Rows*BellNight.Columns,map.Length);
+            float Range(int bearing)=>map[12*BellNight.Columns+4*bearing];
+            Assert.AreEqual(510f,Range(90));
+            Assert.That(Range(180),Is.InRange(47f,50f));
+            Assert.That(Range(270),Is.InRange(280f,300f));
+            Assert.Greater(Range(171),100f);
+            Assert.Greater(Range(189),100f);
+        }
+        [Test] public void KilnShadowsSolidsWithoutBlinkingOutTheFog()
+        {
+            var depth=BellNight.BeamDepth(new BellPort());
+            var fog=BellNight.BeamScatter(depth);
+            byte Sample(int bearing,int slice)=>fog[(slice*BellNight.Rows+12)*BellNight.FogColumns+bearing*2];
+            Assert.Less(depth[12*BellNight.Columns+720],50);
+            Assert.That((int)Sample(180,14),Is.InRange(205,248));
+            Assert.AreEqual(255,Sample(90,14));
+            Assert.AreEqual(0,Sample(270,56));
+            Assert.AreEqual(255,Sample(180,4));
+        }
+        [Test] public void LoadedWatchKeepsTheApproachOnRetrace()
+        {
+            var trip=BellNight.Prepare();
+            Assert.AreEqual(410*50,trip.Left);
+            Assert.AreEqual(6,trip.Boxes);
+            Assert.AreEqual(24,trip.Fish);
+            Assert.AreEqual(0,trip.Loose);
+            Assert.IsFalse(trip.Tied);
+            Assert.IsTrue(trip.Route(1,true,BellNight.Home[0]));
+            var course=trip.Nav.Display.Route;
+            Assert.AreEqual(4,course.Count);
+            Assert.AreEqual(BellWater.P(285,300),course.At(2));
+            Assert.AreEqual(Harbor.Berth,course.At(3));
+            Assert.AreEqual(BellNight.Bearing(0),BellNight.Bearing(12));
+            Assert.AreEqual(140,BellNight.Bearing(3));
+        }
+        [Test] public void MateReportExpiresAtTenSecondsOrOnRouteChange()
+        {
+            var mate=new BellReport();
+            var voyage=new BellTrip(83);
+            var start=Harbor.Berth;
+            Assert.IsTrue(voyage.Route(1,false,start));
+            var state=voyage.Nav.Display;
+            Assert.IsTrue(mate.Send(state,start));
+            Assert.IsTrue(mate.ReadBack(state,start));
+            Assert.IsFalse(mate.ReadBack(state,start));
+            state.Tick+=500;
+            Assert.IsFalse(mate.Valid(state,start));
+            Assert.IsTrue(mate.Send(state,start));
+            state.Revision++;
+            Assert.IsFalse(mate.Valid(state,start));
+        }
+        [Test] public void BanksLeaveThePierClear()
+        {
+            Assert.AreEqual(0,BellFog.Density(Harbor.Berth));
+            Assert.Less(BellFog.Contrast(250,BellFog.Density(BellWater.P(760,630))),.002f);
+        }
+        [Test] public void OuterRibPassageStaysInsideChartedReef()
+        {
+            var vertices=BellPassage.Columns();
+            Assert.Greater(vertices.Length,0);
+            Assert.Less(vertices.Length,65536);
+            Assert.AreEqual(0,vertices.Length%3);
+            float radius=0;
+            foreach(var p in vertices)radius=System.Math.Max(radius,Fishery.Flat(p).Length());
+            Assert.Less(radius,BellWater.ReefRadius);
+            Assert.AreEqual(0f,BellPassage.Exposure(Harbor.Berth));
+            Assert.AreEqual(1f,BellPassage.Exposure(BellWater.Pair));
+        }
         [Test] public void OriginalInletAndPracticeCanCoexist()
         {
             var watch=new Watch();watch.EnableGrounds(83);

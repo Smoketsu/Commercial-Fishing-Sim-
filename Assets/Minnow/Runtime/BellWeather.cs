@@ -97,10 +97,12 @@ namespace Minnow
         void Weather()
         {
             localClock+=Time.deltaTime;
-            mist=Mathf.MoveTowards(mist,fog?1:0,Time.deltaTime/6);
-            if(seaFog)seaFog.meanFreePath.Override(BellAir.Range(mist));
-            if(skyTint)skyTint.exposure.Override(9.2f-.8f*mist);
-            ocean.sun.intensity=Mathf.Lerp(25000,11500,mist);
+            if(fogRun)mist=sailing?BellFog.Density(ship.Pose.Origin):0;
+            else mist=Mathf.MoveTowards(mist,fog?1:0,Time.deltaTime/6);
+            if(seaFog)seaFog.meanFreePath.Override(fogRun?BellFog.Range(mist):BellAir.Range(mist));
+            if(skyTint)skyTint.exposure.Override(NightReturn?5.9f-.65f*mist:9.2f-.8f*mist);
+            ocean.sun.intensity=NightReturn?Mathf.Lerp(1650,970,mist):Mathf.Lerp(25000,11500,mist);
+            if(NightReturn)LightStation();
             var eye=eyes.transform.position;
             if(skyLayer && eye.y>=0)
             {
@@ -132,6 +134,8 @@ namespace Minnow
         void EndWeather()
         {
             if(skyLayer)Destroy(skyLayer);
+            if(beamDepth)Destroy(beamDepth);
+            if(beamScatter)Destroy(beamScatter);
             if(wingMesh)Destroy(wingMesh);
             if(tenderMesh)Destroy(tenderMesh);
         }

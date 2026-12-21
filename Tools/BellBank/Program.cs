@@ -193,8 +193,21 @@ partial class Bench
     }
     static void Main(string[] args)
     {
+        if(args.Length==1&&args[0]=="--beam"){OceanBench.BeamTrial();return;}
         if(args.Length==2)
         {
+            if(args[0]=="--beacon")
+            {
+                File.WriteAllText(Path.Combine(args[1],"beacon.json"),JsonSerializer.Serialize(BellPort.Lighthouse().Faces.ToDictionary(k=>k.Key,k=>k.Value.Select(v=>new[]{v.X,v.Y,v.Z}))));
+                var depth=BellNight.BeamDepth(new BellPort());
+                File.WriteAllBytes(Path.Combine(args[1],"scatter.r8"),BellNight.BeamScatter(depth));
+                using var file=new BinaryWriter(File.Create(Path.Combine(args[1],"beam.f32")));
+                foreach(var range in depth)file.Write(range);
+                return;
+            }
+            if(args[0]=="--night"){OceanBench.Night(args[1]=="test"?null:args[1]);return;}
+            if(args[0]=="--fog"){OceanBench.Outbound(args[1],true);return;}
+            if(args[0]=="--outbound"){OceanBench.Outbound(args[1]);return;}
             if(args[0]=="--air"){Air(args[1]);return;}
             if(args[0]=="--shift"){Shift(args[1]);return;}
             if(args[0]=="--surfaces"){Surfaces(args[1]);return;}
@@ -203,6 +216,6 @@ partial class Bench
         }
         if(args.Length==1){Film(args[0]);return;}
         Air();Shift();Surfaces(null);Port();Export();Survey();Replay();
-        OceanBench.BankTrials();Interactions();Trip(false);Trip(true);Search();Seeds();
+        OceanBench.BankTrials();OceanBench.Outbound();FogTrial();OceanBench.BeamTrial();OceanBench.Night();OceanBench.Night(null,true);OceanBench.Outbound(null,true);Interactions();Trip(false);Trip(true);Search();Seeds();
     }
 }

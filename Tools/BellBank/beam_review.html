@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bell Point • Lighthouse review</title>
+<style>
+:root{color-scheme:dark;--teal:#8bd6c6;--dim:#abc0c7;--line:#2c4452}
+*{box-sizing:border-box}body{background:#07131e;color:#f1f4ed;margin:0;font:16px/1.4 system-ui}
+main{width:min(96%,1000px,129vh);margin:2vh auto}header,nav,.bar,.places{display:flex;gap:8px;align-items:center}
+header{justify-content:space-between;margin:0 0 12px}h1{font:clamp(24px,4vw,36px) Georgia;margin:0}
+small{letter-spacing:2px;color:var(--teal);font-weight:650;font-size:11px}
+#scene{position:relative;aspect-ratio:16/9;background:#0e1923;border-radius:8px;overflow:hidden;cursor:pointer}
+video{display:block;width:100%;height:300%;position:absolute;top:-200%;pointer-events:none}
+button{border-radius:7px;font:inherit;font-weight:600;border:1px solid var(--line);background:#102537;color:#e0ebee;cursor:pointer;padding:9px 12px;line-height:1.28}
+button:hover{border-color:var(--teal)}button[aria-pressed=true]{background:var(--teal);color:#082920;border-color:var(--teal)}
+nav{margin-bottom:10px}nav button{flex:1;font-size:15px}nav span{opacity:.73;padding-right:8px}
+.bar{margin:11px 0;gap:14px}input[type=range]{accent-color:var(--teal);flex:1;min-width:60px;cursor:pointer}
+#time{font:15px ui-monospace,monospace;font-variant-numeric:tabular-nums;color:#dbe7e7}
+#play{min-width:78px}p{color:var(--dim);font-size:14px;margin:.65em 0}
+.places{justify-content:space-between;padding:11px 0;border-top:1px solid var(--line)}
+.places button{font-weight:500;font-size:14px;color:var(--teal);border:1px solid transparent;padding:6px 10px;background:transparent}
+.places button:hover{border-color:var(--line)}#bearing{font:15px ui-monospace,monospace;color:#ffcd90;margin-left:auto}
+#sound{min-width:84px;font-size:14px}
+@media(max-width:620px){main{width:94%;margin:18px auto}header small{display:none}nav button{font-size:13px;padding:9px 3px;min-height:42px}nav span{display:none}.bar{gap:6px}#play,#sound{min-width:0;padding:10px 7px;font-size:13px}#time{font-size:12px}.places{display:grid;grid-template-columns:1fr 1fr}.places button{border-color:var(--line);padding:10px 3px}#bearing{grid-column:1/-1;margin:5px auto}p{font-size:14px}}
+</style>
+</head><body><main>
+<header><h1>Bell Point lighthouse</h1><small>TIN MINNOW &nbsp; / &nbsp; NIGHT RETURN</small></header>
+<nav aria-label="Light treatment">
+<button aria-pressed="false"><span>1</span>Original</button>
+<button aria-pressed="false"><span>2</span>Shore cutoff</button>
+<button aria-pressed="true"><span>3</span>Terrain</button></nav>
+<div id="scene"><video muted playsinline preload="auto" loop src="data:video/mp4;base64,BEAM_MOVIE"></video></div>
+<div class="bar"><button id="play">Play</button><input id="scrub" type="range" min="0" max="299" step="1" value="0" aria-label="Rotation frame"><output id="time">0.00 s</output><button id="sound">Unmute</button></div>
+<div class="places"><button data-frame="54">Open water</button><button data-frame="121">Over the roofs</button><button data-frame="159">Kiln stack</button><button data-frame="219">Hillside</button><output id="bearing"></output></div>
+<p id="hint">Switch views during playback or pause and compare the same frame. Use 1, 2 and 3 to change views and the arrow keys to step one frame.</p>
+<p>One 12-second rotation from the helm. All three views use the same camera and vessel motion. The distance shows the terrain version’s modeled centerline reach. Offline render.</p>
+</main>
+<script>
+const $=s=>document.querySelector(s),v=$('video'),buttons=[...document.querySelectorAll('nav button')],slider=$('#scrub');
+const casts=BEAM_RANGES;
+function choose(n){
+ buttons.forEach((button,i)=>button.setAttribute('aria-pressed',i===n?'true':'false'));
+ v.style.top=(-100*n)+'%';
+}
+buttons.forEach((b,i)=>b.onclick=()=>choose(i));
+function update(){
+ const frame=Math.min(299,Math.floor(v.currentTime*25+.0001));
+ slider.value=frame;
+ $('#time').textContent=(frame/25).toFixed(2)+' s';
+ const [angle,metres]=casts[frame];
+ $('#bearing').textContent=String(angle).padStart(3,'0')+'°  ·  '+metres+' m';
+}
+function seek(i){
+ v.pause();v.currentTime=(Math.min(299,Math.max(0,i))+.1)/25;update();
+}
+function play(){if(v.paused)v.play().catch(()=>$('#hint').textContent='Open in a browser with H.264 playback.');else v.pause()}
+v.onplaying=()=>$('#play').textContent='Pause';
+v.onpause=()=>$('#play').textContent='Play';
+v.onloadeddata=update;
+$('#scene').onclick=$('#play').onclick=play;
+$('#sound').onclick=()=>{v.muted=!v.muted;$('#sound').textContent=v.muted?'Unmute':'Mute'};
+slider.oninput=()=>seek(+slider.value);
+document.querySelectorAll('[data-frame]').forEach(b=>b.onclick=()=>seek(+b.dataset.frame));
+window.onkeydown=e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey)return;
+ if(['1','2','3'].includes(e.key))choose(+e.key-1);
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(+slider.value+(e.key==='ArrowLeft'?-1:1))}
+ if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();play()}
+};
+function draw(){if(!v.paused)update();requestAnimationFrame(draw)}
+update();draw();
+</script></body></html>
