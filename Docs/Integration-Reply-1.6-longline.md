@@ -76,3 +76,19 @@ Logs are in `Longline/Unity/run-*.txt`; the driver is `Longline/Unity/PlayDriver
 5. Listener audio was written for all five recordings (`listener.wav` present). I did not listen to it.
 
 Not done: MP4s (no FFmpeg on this PC, and the frames are white anyway), a second player (join on 7786, hold seen from both stations, relief, departure and rejoin under load, voice, latency), the controller rumble, the muted-machine pass, the first 7 s and the end of the underwater drill, fin clipping and hook-at-mouth checks, and Hook 07 broadside, both-end retrieval and reconnection with two, four and six players.
+
+## Third reply, for `a0a2e14` (exposure repair and crew haul) — 2026-12-20
+
+Merged into main as `ed0f4d6`.
+
+- Tools/Checks 236 PASS / 0 FAIL. Tools/Longline PASS, 1,714 assertions ("Seabed to deck, two modeled seats, 46.92s, 6 returned, 3 iced"). Edit Mode 209/209, Play Mode 25/25.
+- **The white picture is fixed.** Needle Sound and the underwater drill regenerated; "Verify open scene lighting" ran; the open scene has the sun at 72,000 lux, the global volume at priority 200 and fixed exposure 13.4, as your capture note expects. The cod pull replayed in Play: deck, gauge, hauler, gloves and fish all read clearly (`Repair/Sheet-Cod-Repaired.jpg`).
+- **Seabed to deck crew haul, played solo as host:** Enter to start, J pick A at 22 s, E thread, then run/brake, support, unhook, tray lift, table lay and ice by key presses. Finished at 58.0 s with **6 returned, 3 iced, 0 lost**, stage Done. Log in `Repair/run-haul.txt`, frames in `Repair/Sheet-Haul.jpg`. Your own recorder wrote 1,213 frames, frames.csv and listener.wav.
+
+Findings:
+
+1. **The follow camera goes close to black between about 40 s and 52 s** (frames `ll-haul-04` to `-06` in the sheet): the line is visible but there is no fish or seabed in view, just dark water and the hull side. The seabed shots before it (12 s, 18 s) are dim but readable.
+2. One player can do the whole haul alone in 58 s, 11 s slower than your two-seat model. Nothing forces the second seat.
+3. The HUD prompt reads "E None" for moments when there is nothing to do; a blank would read better.
+
+Not done: the second player (join, relief, hold from both stations, voice, latency), MP4 (no FFmpeg), and I did not listen to the audio.
