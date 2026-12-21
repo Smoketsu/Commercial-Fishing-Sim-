@@ -1,0 +1,122 @@
+{
+  "Minnow1": {
+    "frames": 378,
+    "elapsed_s": 60.1255064,
+    "fps": 6.286849336207836,
+    "p50_ms": 159.1792,
+    "p95_ms": 321.9646,
+    "p99_ms": 381.6077,
+    "over_50_ms": 334,
+    "first_tick": 7103,
+    "last_tick": 10079,
+    "max_boxes": -1,
+    "medians": {
+      "cpu_ms": 158.99394999999998,
+      "gpu_ms": 28.8727,
+      "draw_calls": 993.0,
+      "setpass": 55.0,
+      "triangles": 1169988.0,
+      "texture_bytes": 109122933.0
+    }
+  },
+  "Minnow2": {
+    "frames": 361,
+    "elapsed_s": 60.16468950000004,
+    "fps": 6.00019717545455,
+    "p50_ms": 164.4791,
+    "p95_ms": 329.7707,
+    "p99_ms": 396.8426,
+    "over_50_ms": 316,
+    "first_tick": 7102,
+    "last_tick": 10078,
+    "max_boxes": -1,
+    "medians": {
+      "cpu_ms": 164.6966,
+      "gpu_ms": 24.614915,
+      "draw_calls": 970.0,
+      "setpass": 55.0,
+      "triangles": 1170900.0,
+      "texture_bytes": 109124005.0
+    }
+  },
+  "Minnow3": {
+    "frames": 519,
+    "elapsed_s": 60.072818199999965,
+    "fps": 8.639514768095232,
+    "p50_ms": 117.4525,
+    "p95_ms": 214.885,
+    "p99_ms": 318.6064,
+    "over_50_ms": 422,
+    "first_tick": 7094,
+    "last_tick": 10068,
+    "max_boxes": -1,
+    "medians": {
+      "cpu_ms": 117.194,
+      "gpu_ms": 66.49651,
+      "draw_calls": 1390.0,
+      "setpass": 61.0,
+      "triangles": 1271414.0,
+      "texture_bytes": 109124005.0
+    }
+  },
+  "Minnow4": {
+    "frames": 537,
+    "elapsed_s": 60.027572,
+    "fps": 8.945889065777973,
+    "p50_ms": 111.4996,
+    "p95_ms": 205.3592,
+    "p99_ms": 300.9174,
+    "over_50_ms": 436,
+    "first_tick": 7094,
+    "last_tick": 10068,
+    "max_boxes": -1,
+    "medians": {
+      "cpu_ms": 111.764,
+      "gpu_ms": 47.42349,
+      "draw_calls": 1379.0,
+      "setpass": 61.0,
+      "triangles": 1278178.0,
+      "texture_bytes": 109124005.0
+    }
+  },
+  "Minnow5": {
+    "frames": 542,
+    "elapsed_s": 60.002892799999984,
+    "fps": 9.032897827219424,
+    "p50_ms": 114.0967,
+    "p95_ms": 195.3923,
+    "p99_ms": 285.309,
+    "over_50_ms": 432,
+    "first_tick": 7094,
+    "last_tick": 10068,
+    "max_boxes": -1,
+    "medians": {
+      "cpu_ms": 114.1842,
+      "gpu_ms": 48.34509,
+      "draw_calls": 1744.0,
+      "setpass": 69.0,
+      "triangles": 1409504.0,
+      "texture_bytes": 109124005.0
+    }
+  },
+  "Minnow6": {
+    "frames": 532,
+    "elapsed_s": 60.03740649999991,
+    "fps": 8.86114226136667,
+    "p50_ms": 113.7201,
+    "p95_ms": 200.7864,
+    "p99_ms": 294.9769,
+    "over_50_ms": 427,
+    "first_tick": 7094,
+    "last_tick": 10068,
+    "max_boxes": -1,
+    "medians": {
+      "cpu_ms": 113.0462,
+      "gpu_ms": 57.715199999999996,
+      "draw_calls": 1698.0,
+      "setpass": 69.0,
+      "triangles": 1376086.0,
+      "texture_bytes": 109124005.0
+    }
+  }
+}

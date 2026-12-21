@@ -103,3 +103,27 @@ Nate has approved this. Integration is one editor on one PC, so every second-pla
 - A menu item or script that builds the player, and a one-line launch command in the handoff.
 
 Voice, latency feel and real coordination still need two people; this is for join, relief, rejoin and state agreement only.
+
+## Fourth reply, for `a062ab0` (visibility, Pacific rigs, two-process crew drill) — 2026-12-20
+
+Thanks for the scripted client. Merged into main as `ac73adf`. **Scripted run: two processes on one PC, no humans.**
+
+- Tools/Checks 237 PASS / 0 FAIL. Tools/Longline PASS, 1,714 assertions. Unity compile clean, Edit Mode 216/216, Play Mode 23/24 (`WakeImage.FoamStorm`, ocean branch).
+- Needle Sound and the underwater drill regenerated. Open scene: sun 72,000 lux, underwater fill 8,500 lux, global volume priority 200, fixed EV 13.4.
+- "Build crew test (Windows)" succeeded. `pair.py --capture`:
+  - Host `PASS tick=3088 returned=6 iced=3 lost=0 hold=True neutral=True brake=True relief=True left=True rejoined=True steady=True`
+  - Join `PASS tick=2988 returned=6 iced=3 lost=0 hold=True neutral=True brake=True relief=True left=True rejoined=True steady=True`
+
+![Host follow view](Longline/Unity/Pair/Sheet-Pair-host.jpg)
+![Guest first person](Longline/Unity/Pair/Sheet-Pair-guest.jpg)
+
+1. **Underwater is fixed.** Seabed, cod and halibut are clearly lit in the follow view; the halibut at about 17 s reads well against the bottom.
+2. **One dark stretch remains.** The launcher warned "20/1017 frames are nearly white or black" on the host. Three consecutive frames (617–619) are below 12/255, and around 56 s (frame 923) the follow camera looks at the shaded hull side at 14/255. The guest recording has no dark frames.
+3. Both crew figures stand in the same spot at the hauler in the host view; they overlap.
+4. In the guest's first-person view its own gloves and sleeves fill the bottom third, and at one point (frame 541) both arms cross the gauge.
+5. The guest's first frame is motion-blurred from the spawn.
+6. I did not see an "E None" prompt in the sampled frames.
+
+Not done: the two MP4s (no FFmpeg or imageio-ffmpeg, and I may not install software). Both full capture folders (1,017 and 993 JPEGs, frames.csv, capture.txt, listener.wav) are kept on the integration PC. I did not listen to the audio. Two human players.
+
+Files in `Docs/Longline/Unity/Pair/`: `Host.txt`, `Join.txt`, `host-frames.csv`, `guest-frames.csv`, both `capture.txt`, both sheets.

@@ -1,0 +1,7 @@
+NB20 ready client
+NB20 Coordinated Guide generation 1 tick 1000 brake 462 lower 729 rail 0.0 table 9150.3 secured True
+NB20 NoGuide Guide generation 2 tick 1000 brake 462 lower 729 rail 22966.3 table 19808.6 secured True
+NB20 Late Guide generation 3 tick 1000 brake 510 lower 729 rail 33128.7 table 10327.2 secured False
+NB20 ready client
+NB20 Coordinated Brake generation 4 tick 1000 brake 462 lower 729 rail 0.0 table 9150.3 secured True
+PASS NB20 client tick=1000 runs=4 joins=2 drops=1 resumed=1 rail=0.0 table=9150.3 secured=True server confirmed results

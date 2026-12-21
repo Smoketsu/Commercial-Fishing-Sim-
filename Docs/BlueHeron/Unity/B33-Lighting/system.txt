@@ -1,0 +1,8 @@
+6000.0.58f1
+929c98d250d940c19acc2380b9a097eb
+AMD Ryzen 5 5600X 6-Core Processor 
+NVIDIA GeForce RTX 3060
+Direct3D12
+High Fidelity
+RAM 32711 MB, VRAM 12110 MB
+1920x1080, development=False, seats=1, index=0, film=False

@@ -1,0 +1,10 @@
+Storm trial output in <temp>/Storm-Exterior-a366e4b9226c4711882cdef2b9687135
+Storm AheadBefore flux=4.048 follow=0.000 strikes=0 peak=0.000 spikes=0 misses=0
+Storm AheadAfter flux=4.048 follow=0.002 strikes=2 peak=0.674 spikes=0 misses=0
+Storm AsternBefore flux=4.048 follow=0.000 strikes=0 peak=0.000 spikes=0 misses=0
+Storm AsternAfter flux=4.048 follow=0.523 strikes=0 peak=0.000 spikes=0 misses=0
+Storm trial output in <temp>/Storm-Helm-7cddaf786641443aa0441d649d5fa04f
+Storm AheadBefore flux=4.816 follow=0.000 strikes=0 peak=0.000 spikes=0 misses=0
+Storm AheadAfter flux=4.816 follow=0.002 strikes=2 peak=0.390 spikes=0 misses=0
+Storm AsternBefore flux=4.816 follow=0.000 strikes=0 peak=0.000 spikes=0 misses=0
+Storm AsternAfter flux=4.816 follow=0.523 strikes=0 peak=0.000 spikes=0 misses=0

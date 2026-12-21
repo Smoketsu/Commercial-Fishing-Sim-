@@ -346,7 +346,7 @@ Merged into main as `eddb2d5` together with longline `2a81305`. No conflicts; `1
 
 ### Storm trial numbers
 
-Console lines are in `Ocean/Storm-Integration/Unity/Sailing/Storm-console.log`. The flux differs per run (4.816, 1.568 Helm; 4.048 Exterior) but the scores do not.
+Console lines are in `Ocean/Storm-Integration/Unity/Sailing/Storm-console.txt`. The flux differs per run (4.816, 1.568 Helm; 4.048 Exterior) but the scores do not.
 
 | Take | Following | Strikes | Peak slam | Speed mean / sd, kn | Pitch range | Heading drift | Rudder min |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -421,6 +421,6 @@ All four MP4s encoded in Unity, 400 frames at 25 fps each. I could not play them
 3. Peak slam still differs between Before and After in the head sea (0.769 against 0.648). Your note says to expect this from readback timing.
 4. `unavailable=24` in every take, with 0 display misses.
 
-Files in `Docs/Ocean/Storm-Integration/Unity/Gameplay/`: the four MP4s, four CSVs, `Sheet-Gameplay.jpg`, `Gameplay-console.log`. The 3,200 source JPEGs are on the integration PC.
+Files in `Docs/Ocean/Storm-Integration/Unity/Gameplay/`: the four MP4s, four CSVs, `Sheet-Gameplay.jpg`, `Gameplay-console.txt`. The 3,200 source JPEGs are on the integration PC.
 
 Not done: step 5 (Moving front watch at normal speed, loaded turn with gear, reverse across the wake, late-joining guest, recovery), and watching the MP4s themselves.

@@ -1,0 +1,4 @@
+Unity 6000.0.58f1   WindowsPlayer   1280x720
+Scene Assets/MinnowGeneratedLongline/NeedleSound.unity
+Run script-host   fixedDeltaTime 0.01999999
+Scripted two-process practice. No human operators.

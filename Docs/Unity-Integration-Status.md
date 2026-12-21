@@ -11,11 +11,12 @@
 | feature/1.4-blue-heron | `4605514` |
 | feature/1.2-processing | `fdb2b37` |
 | feature/1.3-power | `c238da1` |
-| feature/1.6-longline | `a0a2e14` |
+| feature/1.6-longline | `a062ab0` |
 | design/1.5-bell-bank | `5d95f50` |
-| feature/2.0-crab-pots | `faadeae` |
+| feature/2.0-crab-pots | `4d5aace` |
 | feature/1.8-marine-species | `3bda40c` |
-| design/2.1-northbound | `4eec647` |
+| review/heron-b33-lighting-capture | `00eacc2` |
+| design/2.1-northbound | `7a1448a` |
 | integration/1.9-commercial-operations | `8489be0` |
 | feature/0.9.5-tin-minnow | `3cb1668` |
 | feature/0.9.6-interactions | `76c9a73` |
@@ -36,6 +37,16 @@ Main is the integration target here at Nate's instruction, so the storm fix was 
 - Edit Mode 144/144 at `c3f577d`. Play Mode 9/10 on the first run (finding 1) and 10/10 on rerun. No Console errors.
 - `python Tools/Sound/check_recordings.py`: PASS 64 clips, 44 sources, 13 loop joins. `underway.py` was not run because scipy is not installed on the test PC.
 - Editor profile, solo host, 1954 × 746, at `788a815`: median / p95 / p99 of 4.98 / 6.19 / 7.01 ms calm, 4.55 / 5.36 / 6.38 ms swell, 4.93 / 8.00 / 10.35 ms storm. Zero water query misses. The standalone 1080p and multiplayer runs on the performance card are **Untested**.
+
+## Scripted pair drills, B3.3 lighting and Northbound FBX at `e3c8371`
+
+Tools/Checks 237 PASS / 0 FAIL. Edit Mode 216/216, Play Mode 23/24 (`WakeImage.FoamStorm`).
+
+- Crab pots: two-process scripted pair PASS on host and guest, four runs including drop and rejoin; Unity forces equal the portable solver.
+- Longline: two-process scripted crew drill PASS on both seats, 6 returned, 3 iced; underwater view fixed.
+- Blue Heron B3.3: lettering and revision fixed, skipper seat still dark; six-seat drill PASS. Solo 187 fps Minnow, 41 fps Heron.
+- Northbound FBX imports (67 meshes, 369,474 triangles, 34.26 m) but faces backwards and is untextured. The six-crew walkthrough trial is not built.
+- No MP4s from any of these: no FFmpeg on the integration PC.
 
 ## Storm exposure and marine species at `7caacab`
 
