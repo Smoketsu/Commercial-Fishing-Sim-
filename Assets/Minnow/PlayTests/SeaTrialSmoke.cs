@@ -196,7 +196,7 @@ namespace Minnow
                 int textured=0;
                 foreach(var finish in part.GetComponent<MeshRenderer>().sharedMaterials)
                 {
-                    if(!finish.GetTexture("_BaseColorMap")) continue;
+                    if(!finish.GetTexture("_BaseColorMap") || finish.GetTexture("_BaseColorMap").name=="Livery") continue; // lettering atlas is flat by design
                     Assert.That(finish.GetTexture("_MaskMap"),Is.Not.Null,group);
                     Assert.That(finish.GetTexture("_NormalMap"),Is.Not.Null,group);
                     textured++;
