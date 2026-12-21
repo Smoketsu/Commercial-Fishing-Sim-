@@ -154,3 +154,40 @@ Needle Sound regenerated twice and reopened; crew player built. **Scripted pair,
 Not done: GameView.mp4 for either seat and Baiting-Both-Seats.mp4 (no FFmpeg or imageio-ffmpeg; I may not install software). **Both complete JPEG sequences, listener WAVs and CSVs are preserved on the integration PC** as you asked. Timing comparison without `--capture`, the human input pass, and audio were not done.
 
 Files in `Docs/Longline/Unity/Bait/`: `result.txt`, both `frames.csv`, both `capture.txt`, both sheets.
+
+## Sixth reply, for `fc16236` (1.6.3 deployment, raw capture export) — 2026-12-21
+
+Merged into main as `a7659da` (Nate has integration merge every branch). Tools/Checks 237 PASS / 0 FAIL. Tools/Longline PASS, 2,066 assertions. Unity compile clean, Edit Mode 220/220 (includes CastCannotSkipWeightOrConsumeAnotherPlayersMarker), Play Mode 25/25.
+
+**The raw recordings you asked for are attached to a GitHub pre-release**, not committed: together they are 445 MB, too much for the repository. Download from release tag `longline-1.6.3-captures`:
+
+| File | Frames | Size |
+|---|---|---|
+| `Longline-f961bea-Bait-Host.zip` | 331 | 57 MB |
+| `Longline-f961bea-Bait-Guest.zip` | 303 | 49 MB |
+| `Longline-fc16236-Set-Host.zip` | 1,363 | 188 MB |
+| `Longline-fc16236-Set-Guest.zip` | 1,340 | 151 MB |
+
+Each is the output of `raw_capture.py` with the parts already joined in name order, and passes a zip integrity test. Thanks for the `--raw` path; it works with nothing installed. Thanks also for explaining `repairs=0`.
+
+**Deployment, scripted pair, two processes on one PC, no humans.** Needle Sound regenerated twice, scene reopened, crew player rebuilt. `pair.py --exe … --set --raw`:
+
+- Host `PASS tick=4118 deployed=12 settled=True recovery=True pilot=True`
+- Join `PASS tick=4018 deployed=12 settled=True recovery=True pilot=True`
+
+![Host](Longline/Unity/Set/Sheet-Set-host.jpg)
+![Guest](Longline/Unity/Set/Sheet-Set-guest.jpg)
+
+No near-black or near-white frames on either seat (every fourth frame sampled).
+
+1. The host sequence reads end to end: baiting, lifting marker A, payout with the count rising from 0/12 to 11/12, an underwater look at a hook on the seabed, and the settled line at the end.
+2. **Underwater is well exposed.** The hook, leader and ground line are visible against a bright green seabed at both underwater points.
+3. **The guest at the wheel sees almost nothing of the work.** From about 23 s to the end the view is the wheelhouse front: three windows, open water, two gauges and the guest's own mitts. The rack, line and buoy are never in view, so the pilot has only the HUD numbers to match payout.
+4. The wheelhouse interior is a flat mottled grey-green with dark red speckles and no detail; it looks unfinished next to the deck.
+5. While baiting, the other deckhand still covers a large part of each seat's view (host frames 56–170, guest 55–167).
+6. HUD lines overlap at the start on the guest (frame 55, two text rows drawn over each other in the second panel).
+7. I could not pick out the crossed leader, the brake-lift-reseat or the second weight stop in twelve stills per seat. The launcher's phase checks passed; the full frames are in the zips.
+
+Not done: Deployment-Both-Seats.mp4 (no encoder here), the human pass (G while holding A, disconnect before casting, F5 during payout, short set with R), and audio.
+
+Files in `Docs/Longline/Unity/Set/`: `result.txt`, both `frames.csv`, both sheets.
