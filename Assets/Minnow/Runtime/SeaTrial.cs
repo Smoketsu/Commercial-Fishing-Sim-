@@ -117,7 +117,7 @@ namespace Minnow
             jump=false; yaw=pitch=0; wasLocal=true;
             string bind="0.0.0.0";
 #if DEVELOPMENT_BUILD
-            if(groundsCrew!=null)bind="127.0.0.1";
+            if(groundsCrew!=null || lineDrill!=null)bind="127.0.0.1";
 #endif
             transport.SetConnectionData(host ? "127.0.0.1" : address,udp,host ? bind : null);
             if(company!=null) Moor(false);

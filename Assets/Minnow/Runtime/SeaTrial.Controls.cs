@@ -26,7 +26,7 @@ namespace Minnow
         void Update()
         {
 #if DEVELOPMENT_BUILD
-            if(groundsCrew!=null)return;
+            if(groundsCrew!=null || lineDrill!=null)return;
 #endif
             #if UNITY_EDITOR
             if(stormTake)return;
@@ -139,6 +139,7 @@ namespace Minnow
         {
 #if DEVELOPMENT_BUILD
             if(groundsCrew!=null)return GroundsInput(seq);
+            if(lineDrill!=null)return DrillInput(seq);
 #endif
             #if UNITY_EDITOR
             if(stormTake)return StormCommand(seq);

@@ -397,16 +397,9 @@ namespace Minnow.Longline
             public ulong Id;           // Network id. Changes when the guest rejoins.
             public int Seat,Orders;    // Seat 1-6, and orders the host accepted.
             public static int Largest; // Biggest packet seen, in bytes.
-            int wait;                  // Ticks before the next key press.
+            LineCrew hands=new LineCrew(); // Walks the deck and picks the next action.
             public Guest(Boat boat,ulong id){b=boat;Rejoin(id);}
-            public void Rejoin(ulong id){Id=id;Seat=b.W.Find(id)+1;view=new KitPacket();wait=0;}
-            void Look(V feet,V target)
-            {
-                V d=target-feet-V.UnitY*(1.78f-.15f);
-                b.Stand(Id,feet,Atan2(d.X,d.Z)*180/PI);
-                float pitch=-Atan2(d.Y,Sqrt(d.X*d.X+d.Z*d.Z))*180/PI;
-                b.W.Crew[Seat-1].Pitch=pitch;b.Keys[Seat-1].Pitch=pitch;
-            }
+            public void Rejoin(ulong id){Id=id;Seat=b.W.Find(id)+1;view=new KitPacket();hands=new LineCrew();}
             public void Step()
             {
                 if(b.Kit.Gear.Tick%5==0) // Ten times a second, as SeaTrial sends it.
@@ -417,43 +410,27 @@ namespace Minnow.Longline
                     foreach(var h in view.Line.Hooks)Check(h.Place!=Place.Sea || h.P.Y>-1.2f || h.Kind==Species.None,"a fish below the surface was sent");
                 }
                 var s=view.Line;
-                if(s==null || --wait>0)return;
-                if(s.Carry(Seat)!=null || s.At(Cargo.Table)!=null)Look(Boat.Chest,IceStation.Opening);
-                else
-                {
-                    Hook next=null;int slot=0; // The first hook that still needs bait.
-                    if(s.Stage==Stage.Rack)for(int i=0;i<s.Hooks.Length && next==null;i++)
-                        if(!s.Hooks[i].Bait || s.Crew[Seat].Target==i+1){next=s.Hooks[i];slot=i;}
-                    Hook dropped=null;foreach(var h in s.Hooks)if(h.Cargo==Cargo.Dropped)dropped=h;
-                    if(dropped!=null)Look(dropped.Drop+V.UnitX*.5f,dropped.Drop);
-                    else if(next!=null)Look(slot<4?new V(-1.25f,0,-3.4f):Boat.TubB,s.Slot(slot));
-                    else Look(Boat.Rail,s.Stage==Stage.Soak?s.Hull.Local(s.B):LineRig.Control);
-                }
-                var spot=KitGuide.Find(b.W.Crew[Seat-1],s,Seat,b.W.Cargo,out int hook);
-                var act=KitGuide.Next(s,Seat,spot,hook,b.W.IceOpen);
+                if(s==null)return;
+                var self=b.W.Crew[Seat-1];
+                b.Keys[Seat-1]=hands.Deckhand(self.Ack+1,self,s,Seat,b.W.Cargo,b.W.IceOpen,out var act,out int hook,out bool openIce);
+                if(openIce)b.W.Act(Seat-1,ActionKey.OpenIce,b.H.Pose);
                 if(act==Act.None)return;
+                var spot=KitGuide.Find(self,s,Seat,b.W.Cargo,out _);
                 Check(!string.IsNullOrEmpty(KitGuide.Hint(s,Seat,spot,hook,b.W.IceOpen,true,false)),"no prompt for "+act);
-                if(b.Kit.Request(Id,s.Epoch,s.Revision,s.Crew[Seat].Lease,s.Crew[Seat].Seq+1,act,hook)){Orders++;wait=9;}
+                if(b.Kit.Request(Id,s.Epoch,s.Revision,s.Crew[Seat].Lease,s.Crew[Seat].Seq+1,act,hook))Orders++;
             }
         }
         static void GuestByPackets()
         {
             var ground=BottomGround.All[1]; // Long ledge: the longest haul of the six.
-            var b=new Boat(ground.Point-Soundings.Unit(40)*24,40,84);b.W.IceOpen=true;b.Helm(1);
-            var s=b.Kit.Gear;var guest=new Guest(b,2);
-            void Until(Func<bool> done,Action helm,string what)
-            {
-                for(int i=0;i<16000;i++){if(done())return;guest.Step();helm?.Invoke();b.Step();}
-                Check(false,$"guest stuck {what} in {s.Stage}/{s.Phase}/{s.Recovery}, drive {s.Drive}, call {s.Call}");
-            }
-            Until(()=>s.Baited==DeckKit.HookCount && s.Loose==0,null,"baiting");
-            Until(()=>s.Stage==Stage.Soak,()=>b.Drive(s.Crossed!=0 || s.Released==DeckKit.HookCount?0:1.5f,40),"setting");
-            b.W.Throttle=b.W.Rudder=0;b.Step(2500);
-            b.Reach(()=>s.B);
+            var b=new Boat(ground.Point-Soundings.Unit(40)*24,40,84);b.Helm(1);
+            var s=b.Kit.Gear;var guest=new Guest(b,2);var helm=new LineCrew();
             bool left=false; // The guest has dropped out once, with the hauler running.
-            Until(()=>s.Stage==Stage.Tail,()=>
+            for(int i=0;i<60000 && b.Kit.Gear.Epoch==1;i++)
             {
-                if(s.Snagged)Face(b);else b.W.Throttle=b.W.Rudder=0;
+                guest.Step();
+                (b.W.Throttle,b.W.Rudder)=helm.Helm(b.H.Pose,s,40,30);
+                b.Step();
                 if(!left && s.Stage==Stage.Haul && s.Driver==2 && s.Returned>=2)
                 {
                     left=true;int claims=Claimed(b.W),landed=b.W.Grounds.Captured;
@@ -461,9 +438,8 @@ namespace Minnow.Longline
                     Check(s.Drive==Drive.Brake && Claimed(b.W)==claims && b.W.Grounds.Captured==landed,"guest loss brakes, fish kept");
                     b.W.Join(7);guest.Rejoin(7);
                 }
-            },"hauling");
-            Until(()=>s.Count(Cargo.Iced)==b.W.Grounds.Captured && s.Carry(2)==null,null,"icing");
-            Until(()=>b.Kit.Gear.Epoch==2,null,"racking again");
+            }
+            Check(b.Kit.Gear.Epoch==2,$"guest stuck in {s.Stage}/{s.Phase}/{s.Recovery}, drive {s.Drive}, call {s.Call}, at {b.W.Crew[1].Pos}");
             Check(left && b.Kit.Cod+b.Kit.Halibut==b.W.Grounds.Captured,"every fish counted once after the rejoin");
             Check(b.Kit.Cod>0,"guest iced a fish");
             Log($"Guest trip: {guest.Orders} accepted orders, one rejoin, {b.Kit.Cod} cod, largest packet {Guest.Largest} bytes");

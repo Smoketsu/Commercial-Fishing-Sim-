@@ -57,6 +57,10 @@ A fresh cod pays $40 and a halibut $55. Older landings pay less, as for other fi
 - [ ] Hauler, tubs and markers look right from each player height, and at the helm.
 - [ ] Needle Sound, the net practice and an older company save still work.
 
+## Scripted host and guest
+
+`python Tools/LineKit/pair.py` starts two windows of a development build. A scripted guest baits, sets, hauls and ices over the network while a scripted host steers. The guest drops out once while hauling and rejoins, and the host cuts the hauler power once. The script then compares both windows and saves pictures and reports in `Build/LineKit`. Add `--company` with a commercial test build to buy the kit and sell the catch too. It starts the boat on the ground and places it back at the berth, and it presses no keys, so steering home, prompts and the shop buttons still need a person.
+
 ## Purchase rules
 
 | Item | Price | Rule |
@@ -87,6 +91,9 @@ Either one allows cod and halibut to be sold. Old saves load without conversion,
 | `Longline/Core/KitPacket.cs` | What guests receive |
 | `Runtime/SeaTrial.Longline.cs` | Keys, messages, forces and the readout |
 | `Runtime/LineKitView.cs` | Models, ropes and sound |
+| `Longline/Core/LineCrew.cs` | Scripted deckhand and helm for tests |
+| `Runtime/SeaTrial.LineDrill.cs` | Two-window drill. Development builds only |
+| `PlayTests/LineKitSmoke.cs` | Unity play test: the kit fits, baits and brakes in the real scene |
 
 | Value | Tin Minnow | Needle Sound | Meaning |
 | --- | --- | --- | --- |

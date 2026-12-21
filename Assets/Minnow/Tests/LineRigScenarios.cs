@@ -145,7 +145,7 @@ namespace Minnow
                 Sell(f);
                 Check(p.Book.Last.Gross==160,"four cod at 40 dollars, sold once");
                 Resume();
-                Check(p.Book.Last.Items.Length==4 && p.Book.Trade.Owns(Installation.LineKit),"cod receipt reloads");
+                Check(p.Book.Last.Audit.Count==4 && p.Book.Trade.Owns(Installation.LineKit),"cod receipt reloads");
             }
             finally {Directory.Delete(folder,true);}
         }

@@ -35,7 +35,7 @@ namespace Minnow
             if(seats<2 || seats>6 || period<1 || period>3)throw new ArgumentOutOfRangeException();
             return period==1?Harbor.Target(seats):(period==2?1600:2300)*(70+15*(seats-2))/100;
         }
-        internal static bool Allowed(Installation item,int cleared,Func<Installation,bool> owns)
+        public static bool Allowed(Installation item,int cleared,Func<Installation,bool> owns)
         {
             if(owns(item))return false;
             switch(item)
