@@ -13,7 +13,8 @@ namespace Minnow.Heron
         public Camera Eyes;
         public Ocean Sea;
         public TextAsset Hull;
-        public Material Paint,Glazing;
+        public Material Paint,Glazing,Instruments;
+        public const string Revision="B3.3";
         public HeronPeer Local {get;set;}
         public HeronWatch Host {get;private set;}
         readonly HeronPeer[] seats=new HeronPeer[6];
@@ -251,7 +252,7 @@ namespace Minnow.Heron
             if(me<0){
                 GUILayout.BeginArea(new Rect((width-580)/2,(height-348)/2,580,348),GUI.skin.box);
                 GUILayout.Space(18);
-                GUILayout.Label("BLUE HERON    /    B3      •      1.4     CREW PRACTICE",new GUIStyle(GUI.skin.label){fontSize=20,alignment=TextAnchor.MiddleCenter});
+                GUILayout.Label("BLUE HERON    /    "+Revision+"    •    1.4    CREW PRACTICE",new GUIStyle(GUI.skin.label){fontSize=20,alignment=TextAnchor.MiddleCenter});
                 if(connecting)GUILayout.Label("Joining crew...     Esc to leave");
                 else{
                     GUILayout.Space(14);
@@ -274,8 +275,8 @@ namespace Minnow.Heron
             int count=0,loose=0;
             foreach(var member in w.Crew)if(member.Active)count++;
             foreach(var box in w.Loose)if(box.On)loose++;
-            GUI.Box(new Rect(18,15,660,54),$"BLUE HERON   /   {modes[(int)w.Scenario]}     {count}/6 crew     {w.Knots:0.0} kn     {(w.Heading+360)%360:000}°     Throttle {w.Throttle:P0}     Heel {w.Roll:0.0}°     {loose} loose\n"+HeronUI.Status(w));
-            if(automated)GUI.Box(new Rect(width-304,15,288,45),"B3.1   /   "+HeronDrill.Roles[me]+(w.DrillStart==0?"   Waiting for crew":"   Auto"));
+            GUI.Box(new Rect(18,15,660,54),$"BLUE HERON {Revision}   /   {modes[(int)w.Scenario]}     {count}/6 crew     {w.Knots:0.0} kn     {(w.Heading+360)%360:000}°     Throttle {w.Throttle:P0}     Heel {w.Roll:0.0}°     {loose} loose\n"+HeronUI.Status(w));
+            if(automated)GUI.Box(new Rect(width-304,15,288,45),Revision+"   /   "+HeronDrill.Roles[me]+(w.DrillStart==0?"   Waiting for crew":"   Auto"));
             if(help)GUI.Box(new Rect(18,74,360,63),h.Lower?
                 "R   Rack gate     E   Stack or recover     Q + move   Push\nAft ladder by diesel   /   Forward escape\nV   Camera     H   Help     Esc   Leave":
                 "E   Stern winch → port benches → starboard chute\nShift   Sprint     Ctrl   Duck     Q + move   Push\nV   Camera     T   Host weather     H   Help     Esc   Leave");

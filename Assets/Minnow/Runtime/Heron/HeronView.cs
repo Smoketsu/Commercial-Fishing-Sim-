@@ -16,7 +16,9 @@ namespace Minnow.Heron
         readonly Transform[] boxes=new Transform[96],doors=new Transform[12],red=new Transform[12],
             green=new Transform[12],crew=new Transform[6],arms=new Transform[2],hands=new Transform[2],rollers=new Transform[6];
         readonly List<Mesh> meshes=new List<Mesh>();
-        readonly Light[] lamps=new Light[4],bridge=new Light[2];
+        readonly Light[] lamps=new Light[4],bridge=new Light[2],work=new Light[4];
+        Material instruments;
+        bool? lit;
         readonly HeronSuit[] suits=new HeronSuit[6];
         readonly Camera eyes;
         readonly Material paint;
@@ -85,7 +87,65 @@ namespace Minnow.Heron
                     mesh.uv=coords;
                 }
             }
+            if(instruments && atlas){
+                instruments.SetTexture("_BaseColorMap",atlas);
+                instruments.SetTexture("_EmissiveColorMap",atlas);
+                Backlight("05_Helm",true);
+                Backlight("Navigation",false);
+            }
             foreach(var mesh in meshes)mesh.UploadMeshData(true);
+        }
+
+        // Repartition existing triangles only. Keep the surround, needle and buttons matte.
+        void Backlight(string id,bool dial)
+        {
+            var part=parts[id];
+            var mesh=part.GetComponent<MeshFilter>().sharedMesh;
+            var index=mesh.triangles;
+            var uv=mesh.uv;
+            var surface=new List<int>(index.Length);
+            var face=new List<int>();
+            for(int i=0;i<index.Length;i+=3){
+                var p=(uv[index[i]]+uv[index[i+1]]+uv[index[i+2]])/3;
+                var dst=HeronOptics.Backlit(dial,p.x,p.y)?face:surface;
+                dst.Add(index[i]);dst.Add(index[i+1]);dst.Add(index[i+2]);
+            }
+            if(face.Count!=(dial?120:4)*3){
+                Debug.LogWarning("Unexpected B3.3 dial or display UVs in "+id);
+                return;
+            }
+            mesh.subMeshCount=2;
+            mesh.SetTriangles(surface,0,false);
+            mesh.SetTriangles(face,1,false);
+            part.GetComponent<MeshRenderer>().sharedMaterials=new[]{paint,instruments};
+        }
+
+        Light Fixture(string name,Vector3 position,float range,Color tint)
+        {
+            var obj=new GameObject(name);
+            obj.transform.SetParent(deck,false);
+            obj.transform.localPosition=position;
+            var bulb=obj.AddComponent<Light>();
+            bulb.type=LightType.Point;
+            if(!obj.GetComponent<HDAdditionalLightData>())obj.AddComponent<HDAdditionalLightData>();
+            bulb.lightUnit=LightUnit.Candela;
+            bulb.range=range;
+            bulb.color=tint;
+            bulb.shadows=LightShadows.None;
+            return bulb;
+        }
+
+        void Power(bool on)
+        {
+            if(lit==on)return;
+            lit=on;
+            if(instruments)instruments.SetColor("_EmissiveColor",on?Color.white*3500f:Color.black);
+            foreach(var lamp in lamps){
+                lamp.intensity=on?18800:4800;
+                lamp.color=on?new Color(.76f,.90f,1):new Color(1,.26f,.08f);
+            }
+            foreach(var fill in bridge)fill.intensity=on?8400:720;
+            foreach(var lamp in work)lamp.intensity=on?14500:640;
         }
         public HeronView(HeronStation scene)
         {
@@ -94,6 +154,7 @@ namespace Minnow.Heron
             deck=new GameObject("B3 model").transform;deck.SetParent(root,false);deck.localPosition=Vector3.back*9;
             palette=new Texture2D(256,256,TextureFormat.RGBA32,false){filterMode=FilterMode.Point};
             paint=new Material(scene.Paint);
+            if(scene.Instruments)instruments=new Material(scene.Instruments);
             Import(scene.Hull);
             if(parts.TryGetValue("Wheelhouse_glazing",out var panes)){
                 // Regenerate the scene to bind the HDRP transparent material.
@@ -117,26 +178,23 @@ namespace Minnow.Heron
             for(int i=0;i<2;i++){hands[i]=Copy("palm");arms[i]=Copy("arm");}
             foreach(string id in new[]{"swing","camLever","toggle","warning","link","arm","palm","crewPlan","boxP0","boxP1","boxP2","boxP3"})
                 parts[id].gameObject.SetActive(false);
-            for(int i=0;i<2;i++){
-                var obj=new GameObject("Bridge task light");
-                obj.transform.SetParent(deck,false);
-                obj.transform.localPosition=new Vector3(i==0?-.88f:.88f,3.09f,14.64f);
-                var fill=bridge[i]=obj.AddComponent<Light>();
-                fill.type=LightType.Point;fill.range=2.16f;
-                if(!obj.GetComponent<HDAdditionalLightData>())obj.AddComponent<HDAdditionalLightData>();
-                fill.color=new Color(1,.88f,.69f);
-            }
-            for(int i=0;i<lamps.Length;i++){
-                var obj=new GameObject("Hold lamp");
-                obj.transform.SetParent(deck,false);obj.transform.localPosition=new Vector3(0,-.31f,3.9f+3*i);
-                var lamp=lamps[i]=obj.AddComponent<Light>();
-                lamp.type=LightType.Point;lamp.range=5;
-                if(!obj.GetComponent<HDAdditionalLightData>())obj.AddComponent<HDAdditionalLightData>();
-            }
+            // Forward-facing consoles need light from aft, below the roof lip.
+            var warm=new Color(1,.9f,.76f);
+            var cool=new Color(.84f,.94f,1);
+            bridge[0]=Fixture("Helm",new Vector3(-.82f,2.91f,14.08f),2.06f,warm);
+            bridge[1]=Fixture("Plotter",new Vector3(.93f,2.91f,14.08f),2.06f,warm);
+            work[0]=Fixture("Sort and cut",new Vector3(-1.22f,2.16f,5.44f),2.75f,cool);
+            work[1]=Fixture("Pack",new Vector3(-1.22f,2.16f,7.84f),2.75f,cool);
+            work[2]=Fixture("Feed",new Vector3(.82f,2.2f,8.12f),2.55f,warm);
+            work[3]=Fixture("Winch",new Vector3(-.36f,2.32f,2.59f),2.88f,warm);
+            for(int i=0;i<lamps.Length;i++)
+                lamps[i]=Fixture("Hold lamp",new Vector3(0,-.31f,3.9f+3*i),5,cool);
+            Power(true);
         }
         public void Dispose()
         {
             foreach(var mesh in meshes)Destroy(mesh);
+            if(instruments)Destroy(instruments);
             Destroy(palette);Destroy(paint);Destroy(uniform);if(atlas)Destroy(atlas);if(glass)Destroy(glass);
             if(root)Destroy(root.gameObject);
         }
@@ -198,11 +256,7 @@ namespace Minnow.Heron
         public void Draw(HeronWatch w,int me,float yaw,float pitch,bool outside)
         {
             root.SetPositionAndRotation(new Vector3(w.X,w.Heave,w.Z),Quaternion.Euler(-w.Pitch,w.Heading,w.Roll));
-            foreach(var lamp in lamps){
-                lamp.intensity=w.Power?18800:4800;
-                lamp.color=w.Power?new Color(.76f,.90f,1):new Color(1,.26f,.08f);
-            }
-            foreach(var fill in bridge)fill.intensity=w.Power?9100:1300;
+            Power(w.Power);
             Gear(w);Cargo(w);
             for(int i=0;i<6;i++){
                 var h=w.Crew[i];var p=h.Pos;
