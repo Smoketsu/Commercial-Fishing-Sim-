@@ -1,0 +1,60 @@
+Storm AheadBefore paired=400 helm=3.3 exterior=6.5 follow=0.002 strikes=2 peak=0.769 spikes=0 hostMiss=0 displayMiss=0 recovered=0 unavailable=24 rejected=0
+Storm AheadAfter paired=400 helm=33.1 exterior=46.8 follow=0.002 strikes=2 peak=0.653 spikes=0 hostMiss=0 displayMiss=0 recovered=0 unavailable=24 rejected=0
+Storm AsternBefore paired=400 helm=4.4 exterior=7.8 follow=0.523 strikes=0 peak=0.000 spikes=0 hostMiss=0 displayMiss=0 recovered=0 unavailable=24 rejected=0
+Storm AsternAfter paired=400 helm=37.3 exterior=52.5 follow=0.523 strikes=0 peak=0.000 spikes=0 hostMiss=0 displayMiss=0 recovered=0 unavailable=24 rejected=0
+Storm movie <temp>/StormGameplay-8df8d9c5489d4403bbc4b4c1d92a8c93\Ahead-Helm.mp4, 400 frames at 25 fps, Before left and After right
+Storm movie <temp>/StormGameplay-8df8d9c5489d4403bbc4b4c1d92a8c93\Ahead-Exterior.mp4, 400 frames at 25 fps, Before left and After right
+Storm movie <temp>/StormGameplay-8df8d9c5489d4403bbc4b4c1d92a8c93\Astern-Helm.mp4, 400 frames at 25 fps, Before left and After right
+Storm movie <temp>/StormGameplay-8df8d9c5489d4403bbc4b4c1d92a8c93\Astern-Exterior.mp4, 400 frames at 25 fps, Before left and After right
+Wake Storm camera captures in <temp>/MinnowWake-35918646d4494a1993cc1e1a2d065689
+Storm gameplay folder <temp>/StormGameplay-e27df9d57a174377af692e6b033babdd
+Storm AheadBefore paired=400 helm=3.3 exterior=6.5 follow=0.002 strikes=2 peak=0.769 spikes=0 hostMiss=0 displayMiss=0 recovered=0 unavailable=24 rejected=0
+Storm AheadAfter paired=400 helm=33.1 exterior=46.8 follow=0.002 strikes=2 peak=0.653 spikes=0 hostMiss=0 displayMiss=0 recovered=0 unavailable=24 rejected=0
+Storm AsternBefore paired=400 helm=4.4 exterior=7.7 follow=0.523 strikes=0 peak=0.000 spikes=0 hostMiss=0 displayMiss=0 recovered=0 unavailable=24 rejected=0
+Storm AsternAfter paired=400 helm=37.4 exterior=52.5 follow=0.523 strikes=0 peak=0.000 spikes=0 hostMiss=0 displayMiss=0 recovered=0 unavailable=24 rejected=0
+Storm movie <temp>/StormGameplay-e27df9d57a174377af692e6b033babdd\Ahead-Helm.mp4, 400 frames at 25 fps, Before left and After right
+Storm movie <temp>/StormGameplay-e27df9d57a174377af692e6b033babdd\Ahead-Exterior.mp4, 400 frames at 25 fps, Before left and After right
+Storm movie <temp>/StormGameplay-e27df9d57a174377af692e6b033babdd\Astern-Helm.mp4, 400 frames at 25 fps, Before left and After right
+Storm movie <temp>/StormGameplay-e27df9d57a174377af692e6b033babdd\Astern-Exterior.mp4, 400 frames at 25 fps, Before left and After right
+Wake Storm camera captures in <temp>/MinnowWake-dc41191162c7466f9eabd12a6553194c
+Wake Storm camera captures in <temp>/MinnowWake-ebee6104d46e46c5a9a7ccb0eb2b1092
+Wake Storm ready in 5 frames, warmup unavailable=2 rejected=0
+Wake Storm first unresolved projection at -63, unavailable=0 rejected=1
+Wake Storm 30: 3965 vertices vs 3476, 563 live display queries, 146 control mesh queries
+Wake Storm 30: 193 control changes >8, 253440 brighter and 662 darker by >12 on stable pixels (green channel)
+Wake Storm 30: 11500 lux, foam (1196.99000, 1322.11100, 1400.63500, 0.01176), sea 2, 2 display misses
+Wake Storm 255: 2079 vertices vs 1617, 453 live display queries, 115 control mesh queries
+Wake Storm 255: 10 control changes >8, 70927 brighter and 13 darker by >12 on stable pixels (green channel)
+Wake Storm 255: 11500 lux, foam (1196.99000, 1322.11100, 1400.63500, 0.01176), sea 2, 2 display misses
+Wake Storm 317: 4100 vertices vs 3629, 530 live display queries, 137 control mesh queries
+Wake Storm 317: 0 control changes >8, 79571 brighter and 6 darker by >12 on stable pixels (green channel)
+Wake Storm 317: 11500 lux, foam (1196.99000, 1322.11100, 1400.63500, 0.01176), sea 2, 2 display misses
+Wake Storm 475: 1439 vertices vs 1026, 471 live display queries, 120 control mesh queries
+Wake Storm 475: 0 control changes >8, 126755 brighter and 23 darker by >12 on stable pixels (green channel)
+Wake Storm 475: 11500 lux, foam (1196.99000, 1322.11100, 1400.63500, 0.01176), sea 2, 2 display misses
+Wake Storm course, retries=14 recovered=4 unavailable=0 rejected=2
+Storm gameplay folder <temp>/StormGameplay-edb5bdef320348288c2cc1d8709fd2a3
+Storm AheadBefore paired=400 helm=3.3 exterior=6.5 follow=0.002 strikes=2 peak=0.769 spikes=0 hostMiss=0 displayMiss=0 recovered=0 unavailable=24 rejected=0
+Storm AheadAfter paired=400 helm=32.9 exterior=46.9 follow=0.002 strikes=2 peak=0.648 spikes=0 hostMiss=0 displayMiss=0 recovered=0 unavailable=24 rejected=0
+Storm AsternBefore paired=400 helm=4.4 exterior=7.7 follow=0.523 strikes=0 peak=0.000 spikes=0 hostMiss=0 displayMiss=0 recovered=0 unavailable=24 rejected=0
+Storm AsternAfter paired=400 helm=37.3 exterior=52.2 follow=0.523 strikes=0 peak=0.000 spikes=0 hostMiss=0 displayMiss=0 recovered=0 unavailable=24 rejected=0
+Storm movie <temp>/StormGameplay-edb5bdef320348288c2cc1d8709fd2a3\Ahead-Helm.mp4, 400 frames at 25 fps, Before left and After right
+Storm movie <temp>/StormGameplay-edb5bdef320348288c2cc1d8709fd2a3\Ahead-Exterior.mp4, 400 frames at 25 fps, Before left and After right
+Storm movie <temp>/StormGameplay-edb5bdef320348288c2cc1d8709fd2a3\Astern-Helm.mp4, 400 frames at 25 fps, Before left and After right
+Storm movie <temp>/StormGameplay-edb5bdef320348288c2cc1d8709fd2a3\Astern-Exterior.mp4, 400 frames at 25 fps, Before left and After right
+Wake Storm camera captures in <temp>/MinnowWake-1f4fdeee39634ee49c30b386a08b64d1
+Wake Storm ready in 5 frames, warmup unavailable=2 rejected=0
+Wake Storm first unresolved projection at -63, unavailable=0 rejected=1
+Wake Storm 30: 3965 vertices vs 3476, 563 live display queries, 146 control mesh queries
+Wake Storm 30: 188 control changes >8, 253438 brighter and 664 darker by >12 on stable pixels (green channel)
+Wake Storm 30: 11500 lux, foam (1196.99000, 1322.11100, 1400.63500, 0.01176), sea 2, 2 display misses
+Wake Storm 255: 2079 vertices vs 1617, 453 live display queries, 115 control mesh queries
+Wake Storm 255: 11 control changes >8, 70953 brighter and 14 darker by >12 on stable pixels (green channel)
+Wake Storm 255: 11500 lux, foam (1196.99000, 1322.11100, 1400.63500, 0.01176), sea 2, 2 display misses
+Wake Storm 317: 4100 vertices vs 3629, 530 live display queries, 137 control mesh queries
+Wake Storm 317: 0 control changes >8, 79551 brighter and 6 darker by >12 on stable pixels (green channel)
+Wake Storm 317: 11500 lux, foam (1196.99000, 1322.11100, 1400.63500, 0.01176), sea 2, 2 display misses
+Wake Storm 475: 1458 vertices vs 1039, 480 live display queries, 123 control mesh queries
+Wake Storm 475: 0 control changes >8, 125671 brighter and 9 darker by >12 on stable pixels (green channel)
+Wake Storm 475: 11500 lux, foam (1196.99000, 1322.11100, 1400.63500, 0.01176), sea 2, 2 display misses
+Wake Storm course, retries=14 recovered=4 unavailable=0 rejected=2
