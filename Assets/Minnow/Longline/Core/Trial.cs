@@ -4,7 +4,7 @@ using V=System.Numerics.Vector3;
 using Q=System.Numerics.Quaternion;
 namespace Minnow.Longline
 {
-    public enum Drill:byte { Empty, Soaked, Seven, OpenWater, Harbor, Read, Seabed }
+    public enum Drill:byte { Empty, Soaked, Seven, OpenWater, Harbor, Read, Seabed, Baiting }
     public sealed class Trial
     {
         public readonly Set Gear;
@@ -20,6 +20,7 @@ namespace Minnow.Longline
             Mode=mode;
             bool known=mode!=Drill.OpenWater&&mode!=Drill.Harbor;
             Gear=new Set(epoch,seed,known?12:count,known,(known?12:count)+extra);
+            Gear.PhysicalRack=mode==Drill.Baiting;
             Centre=Mid-Set.Guide;Centre.Y=0;
             // Start in the same descending six-hook set as the observation bench.
             // Only seed positions and bite timing. All work still goes through Command.
@@ -63,6 +64,15 @@ namespace Minnow.Longline
             var s=Gear;
             if(!Command(1,s.Epoch,s.Revision,s.Crew[1].Lease,s.Crew[1].Seq+1,a,i))
                 throw new InvalidOperationException($"Drill {a} / {i} at {s.Stage} {s.Call} with {s.Released}");
+        }
+        public void JoinDeck(int seat)
+        {
+            Gear.Join(seat);ResetMove(seat);
+            if(Mode!=Drill.Baiting||seat>2)return;
+            var hand=Gear.Crew[seat];
+            hand.Pos=new V(-1.02f,0,seat==1?4.84f:5.5f);
+            hand.Yaw=seat==1?-77:-103;
+            hand.Pitch=40;
         }
         public bool Command(int id,int epoch,int rev,int lease,int seq,Act a,int i)
         {
