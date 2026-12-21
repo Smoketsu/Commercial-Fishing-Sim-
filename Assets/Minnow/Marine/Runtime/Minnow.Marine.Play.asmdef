@@ -1,0 +1,1 @@
+{"name":"Minnow.Marine.Play","references":["Minnow.Marine","Minnow.Core","Unity.InputSystem","Unity.Netcode.Runtime","Unity.Collections","Unity.Networking.Transport","Unity.RenderPipelines.HighDefinition.Runtime","Unity.RenderPipelines.Core.Runtime"]}

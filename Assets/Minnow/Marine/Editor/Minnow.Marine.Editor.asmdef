@@ -1,0 +1,1 @@
+{"name":"Minnow.Marine.Editor","references":["Minnow.Core","Minnow.Marine","Minnow.Marine.Play","Unity.Netcode.Runtime","Unity.Networking.Transport","Unity.RenderPipelines.HighDefinition.Runtime","Unity.RenderPipelines.Core.Runtime"],"includePlatforms":["Editor"]}

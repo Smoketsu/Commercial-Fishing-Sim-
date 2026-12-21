@@ -1,0 +1,22 @@
+from review import *
+def specimen_plate():
+ im=Image.new('RGB',(1280,1440),ink);d=ImageDraw.Draw(im);fb.clear()
+ for n,(i,y,width) in enumerate([(0,189,590),(1,462,590),(2,191,585),(3,445,570)]):
+  x=324+632*(n//2)
+  fish(i,x,y,width,RY(-.18)@RX(-.06))
+  label(im,x-(width/2)+18,y+(120 if i==3 else 96),names[i].upper(),19,cream,True)
+  label(im,x+width/2-20,y+(120 if i==3 else 96),['Wave bars','Silver flank','Projecting jaw','Chin barbel'][i],18,teal,False,'rm')
+ read(im)
+ head(im,'Gull Inlet   /   Five species','Original 3D meshes     •     Profiles enlarged individually','01')
+ d.line((35,337,1240,337),'#466168');d.line((640,109,640,589),'#466168')
+ d.line((35,593,1240,593),'#466168')
+ fb.clear();fish(4,640,301,1080,RX(1.43)@RY(-.02));im.paste(read(Image.new('RGB',(1280,720),ink)),(0,604))
+ label(im,103,1212,'PACIFIC HALIBUT',22,cream,True);label(im,1170,1212,'Upper face   /   Two eyes on one side',20,teal,False,'rm')
+ d.line((35,1261,1240,1261),'#466168')
+ label(im,53,1328,'FIELD MARKS',17,gold,True)
+ label(im,256,1328,'Compare the dorsal fins on pollock and cod, then look below the jaw.',23,cream)
+ label(im,256,1370,'Herring have one dorsal fin. Look for small finlets ahead of the mackerel’s tail.',19,teal)
+ im.save('../../../Minnow-1.8-Field-Marks.jpg',quality=95)
+specimen_plate()
+plate(0).save('../../Docs/Marine/Measure.jpg',quality=94)
+plate(0,True).save('../../Docs/Marine/Silhouettes.jpg',quality=94)

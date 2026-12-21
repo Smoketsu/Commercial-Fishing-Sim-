@@ -1,0 +1,264 @@
+// Private 1.8 practice adaptation of 1.6 dca0e32. See Docs/Marine.
+using System;
+using static System.MathF;
+using V=System.Numerics.Vector3;
+
+namespace Minnow.Marine.Hauler
+{
+    public enum Stage:byte { Rack, Setting, Soak, Picked, Haul, Rail, Supported, Tail, Done, Closed }
+    public enum Place:byte { Slot, Sea, Returned, Lost }
+    public enum Cargo:byte { None, Cradle, Tray, Hands, Table, Iced, Bait, Dropped, Lost, Received }
+    public enum Drive:byte { Brake, Neutral, Slow, Run, Ease }
+    public enum Act:byte
+    {
+        None, Take, Lift, Seat, Park, Cancel, ArmA, ReleaseA, ReleaseB, PickA, PickB, Thread,
+        Slow, Run, Ease, Neutral, Brake, Emergency, Reset, Clear, Test, Support, Unhook, LiftTray,
+        Lay, Ice, Portion, Stow, CutLeader, CutMain, Abandon, Ping, Helm, ThrowRing, Pull, Gloves,
+        Pass, Inspect, Drop, Mark, Steady
+    }
+    public enum Call:byte { Ready, Brake, Slack, Cross, Fish, TableFull, Clear, Power, Rescue, Snag, Miss, Stop, Lost, Slow, Turn, Seat, Ping, Secure }
+    public sealed class Hook
+    {
+        public int Id, Claim, Step, Air=-1, Soak, HeldBy, Grip, Frozen, WetTick=-1;
+        public Place Place;
+        public bool Bait, Stripped, Snag, Eligible, Damaged, Reserved;
+        public Sample Sample;
+        public Species Kind=>Sample.Kind;
+        public Cargo Cargo;
+        public V P,Velocity,Drop;
+        public int Grade(int tick)=>Frozen>0?Frozen:tick-Air>=24000?50:tick-Air>=12000?80:100;
+    }
+    public sealed class Hand
+    {
+        public int Seq, Lease, Target, LastMove, GestureTick, GestureSlot;
+        public V Pos;
+        public float Yaw,Pitch;
+        public bool Online, Portion, Gloves=true, Swim, Ring, Duck;
+        public Act Gesture;
+    }
+    public sealed partial class Set
+    {
+        public const float Spacing=6, Dt=.02f;
+        public static readonly V Guide=new V(-3.53f,1.32f,5.22f), Control=new V(-1.55f,1,4.69f),
+            Table=new V(1.18f,.9f,6.04f), Wheel=new V(-.825f,1.79f,15.34f), Ring=new V(1.71f,1,.16f);
+        public readonly Hook[] Hooks;
+        public readonly Hand[] Crew=new Hand[7];
+        public readonly int Epoch, Seed;
+        public readonly IStock Stock;
+        public readonly bool Known;
+        public int Tick, Revision=1, Loose, Spent, Released, Next, Direction, Driver, Pilot, Owner, Event, Crossed, Returned, Lost,
+                   WetLoss, Overboard, Stopped, Fouls, SnagTicks, Misses, Steadier, MarkedBy;
+        public float Left, Feed, Load, Peak, Material, Eased, Slack, Side, Track, WheelTravel;
+        public bool Armed, Estop, Tripped, NetIsolated=true, Snagged, Engaged, Cut, FromB, SwitchedOff;
+        public Stage Stage;
+        public Drive Drive;
+        public Call Call;
+        public V A,B,Reaction,Lead,Pin;
+        public Frame Hull;
+        public Hook Current=>Next>=0&&Next<Released?Hooks[Next]:null;
+        public V Slot(int i)=>new V(-1.69f,.96f,4.57f+i*1.2f/(Hooks.Length-1));
+        public int RequiredUnits=>Drive>=Drive.Slow?2:0;
+        public int Bare {get {int n=0;foreach(var h in Hooks)if(h.Place==Place.Slot&&!h.Bait)n++;return n;}}
+        public int HeldBait {get{int n=0;foreach(var c in Crew)if(c!=null&&c.Portion)n++;return n;}}
+        public int Count(Cargo c){int n=0;foreach(var h in Hooks)if(h.Cargo==c)n++;return n;}
+        public int Baited {get{int n=0;foreach(var h in Hooks)if(h.Bait)n++;return n;}}
+        public int FreeEnd=>FromB?1:2;
+        public int Reachable {get{int n=0;foreach(var h in Hooks)if(h.Place==Place.Sea&&h!=Current)n++;return n;}}
+        public static int WatchSeconds(int rank)=>3*Math.Clamp(rank,0,4);
+        public Set(int epoch,int seed,int count=12,bool known=false,int portions=-1,IStock stock=null)
+        {
+            if(count!=8&&count!=12&&count!=16)throw new ArgumentOutOfRangeException(nameof(count));
+            if(known&&(count!=12||stock!=null && !(stock is Voyage)))throw new ArgumentException("Known return is practice only");
+            Seed=seed;Epoch=epoch;Known=known;Stock=stock??new PracticeBank();
+            Hooks=new Hook[count];Loose=portions<0?count:portions;
+            for(int i=0;i<count;i++)Hooks[i]=new Hook{Id=i+1};
+            for(int i=1;i<=6;i++)Crew[i]=new Hand();
+        }
+        public void Join(int id)
+        {
+            var c=Crew[id];if(c.Online)return;
+            c.Online=true;c.Lease++;c.Seq=0;c.Pos=new V(-.87f,0,4.8f+.43f*(id-1));c.Yaw=-90;c.Pitch=30;
+            Revision++;
+        }
+        void Cancel(int id)
+        {
+            var c=Crew[id];if(c.Portion){Loose++;c.Portion=false;}
+            foreach(var h in Hooks)if(h.Claim==id){h.Claim=h.Step=0;}
+            c.Target=0;
+        }
+        void Drop(int id)
+        {
+            foreach(var h in Hooks)if(h.HeldBy==id){h.Cargo=Cargo.Dropped;h.Drop=Crew[id].Pos;h.HeldBy=0;}
+        }
+        public void Leave(int id)
+        {
+            var c=Crew[id];if(!c.Online)return;
+            Release(id);c.Online=false;c.Lease++;Revision++;
+        }
+        void Release(int id)
+        {
+            Cancel(id);Drop(id);
+            if(Driver==id)Brake();
+            if(Pilot==id)Pilot=0;
+            if(Steadier==id)Steadier=0;
+        }
+        public void Fall(int id)
+        {
+            if(!Crew[id].Online||Crew[id].Swim||Overboard!=0)return;
+            Release(id);Crew[id].Swim=true;Overboard=id;Brake(Call.Rescue);Revision++;
+        }
+        public void Signal(Call call){Call=call;Event++;}
+        void Brake(Call call=Call.Brake)
+        {
+            Drive=Drive.Brake;Driver=0;Feed=0;Revision++;Signal(call);
+        }
+        public void Interlock(bool isolated)
+        {
+            if(NetIsolated==isolated)return;
+            NetIsolated=isolated;Brake(Call.Stop);
+        }
+        public Hook Carry(int id){foreach(var h in Hooks)if(h.HeldBy==id)return h;return null;}
+        public Hook At(Cargo c){foreach(var h in Hooks)if(h.Cargo==c)return h;return null;}
+        static float Range(V a,V b){a.Y=b.Y=0;return V.Distance(a,b);}
+        public static bool InReach(V pos,V target)=>Range(pos,target)<=1.43f;
+        public bool CanWork(int i)=>i>=0&&i<Hooks.Length&&(Hooks[i].Place==Place.Returned||
+            Hooks[i].Place==Place.Slot&&(Stage!=Stage.Setting||Drive==Drive.Brake||i/4>Released/4));
+        public bool Send(int id,int epoch,int rev,int lease,int seq,Act act,int i=0)
+        {
+            if(id<1||id>6||epoch!=Epoch||Stage==Stage.Closed)return false;
+            var c=Crew[id];
+            if(!c.Online||c.Swim||lease!=c.Lease||seq<=c.Seq)return false;
+            c.Seq=seq;
+            if(act==Act.Emergency&&InReach(c.Pos,Control)){Estop=true;Brake(Call.Stop);return true;}
+            if(rev!=Revision)return false;
+            if(Overboard!=0)
+            {
+                if(!InReach(c.Pos,Ring))return false;
+                var s=Crew[Overboard];
+                if(act==Act.ThrowRing&&!s.Ring){s.Ring=true;Revision++;return true;}
+                if(act!=Act.Pull||!s.Ring)return false;
+                s.Pos=new V(2.6f,0,1);s.Ring=s.Swim=false;Overboard=0;Revision++;Signal(Call.Clear);return true;
+            }
+            if(act==Act.Ping){Signal(Call.Ping);return true;}
+            if(act==Act.Cancel){Cancel(id);return true;}
+            if(act==Act.Drop){Drop(id);Cancel(id);return true;}
+            if(act==Act.Gloves){c.Gloves=!c.Gloves;return true;}
+            if(act==Act.Helm&&InReach(c.Pos,Wheel)&&Carry(id)==null&&(Pilot==0||Pilot==id))
+            {Pilot=Pilot==id?0:id;Revision++;return true;}
+            if(act==Act.Mark&&InReach(c.Pos,new V(.91f,0,15.34f))){Track=Hull.World(Guide).X;MarkedBy=id;return true;}
+            if(act==Act.Pass&&i>0&&i<=6&&i!=id&&Crew[i].Online&&!Crew[i].Swim&&InReach(c.Pos,Crew[i].Pos)
+                &&Carry(i)==null&&!Crew[i].Portion&&Crew[i].Target==0)
+            {
+                var load=Carry(id);
+                if(load!=null){load.HeldBy=i;load.Grip=0;return true;}
+                if(!c.Portion||c.Target!=0)return false;
+                c.Portion=false;Crew[i].Portion=true;return true;
+            }
+            if(act==Act.Lay&&InReach(c.Pos,Table)&&At(Cargo.Table)==null&&Carry(id)!=null)
+            {var h=Carry(id);h.Cargo=Cargo.Table;h.HeldBy=0;Signal(Call.Clear);return true;}
+            if((act==Act.Ice||act==Act.Portion)&&InReach(c.Pos,Table)&&At(Cargo.Table)!=null&&Carry(id)==null)
+            {
+                var h=At(Cargo.Table);
+                if(Stock is Voyage)return false;
+                if(act==Act.Portion){if(h.Kind!=Species.Cod)return false;h.Cargo=Cargo.Bait;Loose++;}
+                else {h.Frozen=h.Grade(Tick);h.Cargo=Cargo.Iced;}
+                Signal(Call.Clear);return true;
+            }
+            if(Carry(id)!=null)return false;
+            if(act==Act.LiftTray&&!c.Portion&&c.Target==0)
+            {
+                var h=At(Cargo.Tray);
+                if(h==null||!InReach(c.Pos,Slot(Hooks.Length-1)))
+                {h=null;foreach(var d in Hooks)if(d.Cargo==Cargo.Dropped&&InReach(c.Pos,d.Drop)){h=d;break;}}
+                if(h==null)return false;h.HeldBy=id;h.Cargo=Cargo.Hands;h.Grip=0;return true;
+            }
+            if(!NetIsolated||Estop&&act!=Act.Reset)return false;
+            if(act>=Act.Take&&act<=Act.Park)
+            {
+                if(!CanWork(i)||!InReach(c.Pos,Slot(i)))return false;
+                var h=Hooks[i];
+                if(act==Act.Take&&Loose>0&&!c.Portion&&c.Target==0&&!h.Bait&&h.Claim==0)
+                {Loose--;c.Portion=true;return true;}
+                if(act==Act.Lift&&c.Portion&&c.Target==0&&h.Claim==0&&!h.Bait)
+                {h.Claim=id;h.Step=1;c.Target=i+1;return true;}
+                if(h.Claim!=id)return false;
+                if(act==Act.Seat&&h.Step==1&&c.Portion)
+                {h.Bait=true;c.Portion=false;h.Step=2;Signal(Call.Seat);return true;}
+                if(act==Act.Park&&h.Step==2){Cancel(id);Signal(Call.Ready);return true;}
+                return false;
+            }
+            if(!InReach(c.Pos,Control)||c.Portion||c.Target!=0)return false;
+            if(act==Act.Reset&&Estop){Estop=false;Brake(Call.Clear);return true;}
+            if(act==Act.Brake){Brake();return true;}
+            if(act==Act.ArmA&&Stage==Stage.Rack){Armed=!Armed;Revision++;return true;}
+            if(act==Act.ReleaseA&&Stage==Stage.Rack&&Armed&&!BusyBank(0))
+            {Owner=id;A=Surface(Hull.World(Guide));Stage=Stage.Setting;Brake(Call.Ready);return true;}
+            if(act==Act.ReleaseB&&Stage==Stage.Setting&&Released>0&&Drive==Drive.Brake)
+            {B=Surface(Hull.World(Guide));Stage=Stage.Soak;Crossed=0;Revision++;Signal(Call.Secure);return true;}
+            if(act==Act.PickA||act==Act.PickB)return Pickup(act==Act.PickB,c);
+            if(act==Act.Thread&&Stage==Stage.Picked){Stage=Stage.Haul;Brake(Call.Clear);return true;}
+            if(act==Act.Clear&&Crossed>0&&Drive==Drive.Brake)
+            {Crossed=0;mismatch=0;Revision++;Signal(Call.Clear);return true;}
+            if(act==Act.Neutral&&!Snagged&&(Driver==0||Driver==id))
+            {Brake();Drive=Drive.Neutral;return true;}
+            if(act==Act.Test&&Snagged&&Drive==Drive.Brake)
+            {
+                if(Eased<1.2f||Side>.34f||Load>4400){Signal(Eased<1.2f?Call.Slack:Call.Turn);return false;}
+                Current.Snag=false;Snagged=false;Revision++;Signal(Call.Clear);return true;
+            }
+            if(act==Act.Slow||act==Act.Run||act==Act.Ease)
+            {
+                if(Tripped||Crossed!=0||Driver!=0&&Driver!=id||Stage!=Stage.Haul&&Stage!=Stage.Setting||
+                   Snagged&&act!=Act.Ease||Stage==Stage.Setting&&(BusyBank(Released)||Released==Hooks.Length||act==Act.Ease)||
+                   Stage==Stage.Haul&&At(Cargo.Tray)!=null&&act!=Act.Ease)return false;
+                Driver=id;Drive=act==Act.Run?Drive.Run:act==Act.Ease?Drive.Ease:Drive.Slow;Revision++;return true;
+            }
+            if(Drive!=Drive.Brake)return false;
+            if(act==Act.Steady&&Stage==Stage.Rail&&Current.Kind==Species.Halibut&&Steadier==0)
+            {Steadier=id;return true;}
+            if(act==Act.Support&&Stage==Stage.Rail&&Current.Reserved)
+            {
+                var h=Current;
+                if(h.Kind==Species.Halibut&&Steadier==0){Steadier=id;Signal(Call.Secure);return true;}
+                if(!Stock.Close(h.Sample,true))return false;
+                h.Reserved=false;h.Cargo=Cargo.Cradle;Stage=Stage.Supported;Steadier=0;Revision++;return true;
+            }
+            if(act==Act.Unhook&&(Stage==Stage.Supported||Stage==Stage.Rail&&!Current.Reserved))
+            {
+                if(Stage==Stage.Supported){if(At(Cargo.Tray)!=null)return false;Current.Cargo=Cargo.Tray;}
+                ReturnOne();return true;
+            }
+            if(act==Act.Stow&&Stage==Stage.Tail){Stage=Stage.Done;Revision++;Signal(Call.Secure);return true;}
+            if(act==Act.Inspect&&(Snagged||Stage!=Stage.Done))
+            {guard=id;expires=Tick+160;guardRev=Revision;return true;}
+            if(guard!=id||Tick>=expires||Revision!=guardRev)return false;
+            guard=0;
+            if(act==Act.Abandon){Finish();return true;}
+            if(!Snagged||act!=Act.CutLeader&&act!=Act.CutMain)return false;
+            Lose(Current);Snagged=false;Eased=0;
+            if(act==Act.CutMain){Cut=true;Stage=Reachable>0?Stage.Soak:Stage.Tail;Brake(Call.Lost);}
+            else Advance();
+            return true;
+        }
+        int guard,expires,guardRev;
+        public bool Guarded(int id)=>guard==id&&Tick<expires&&guardRev==Revision;
+        bool BusyBank(int i){for(int k=i;k<Hooks.Length&&k/4==i/4;k++)if(Hooks[k].Claim!=0)return true;return false;}
+        void Lose(Hook h)
+        {
+            if(h.Reserved){Stock.Close(h.Sample,false);h.Reserved=false;}
+            if(h.Bait){Spent++;h.Bait=false;}
+            if(h.Cargo==Cargo.Cradle){
+                if(Stock is Voyage v)v.Lose(v.Lot(h.Sample.Operation)[0]);
+                WetLoss++;h.Cargo=Cargo.Lost;
+            }
+            h.Damaged=true;h.Place=Place.Lost;Lost++;
+        }
+        public void Finish()
+        {
+            if(Stage==Stage.Closed)return;
+            for(int id=1;id<=6;id++)Release(id);
+            foreach(var h in Hooks)if(h.Place==Place.Sea)Lose(h);
+            Stage=Stage.Closed;Snagged=false;Brake(Lost>0?Call.Lost:Call.Secure);
+        }
+    }
+}

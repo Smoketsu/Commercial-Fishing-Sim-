@@ -1,0 +1,6 @@
+{
+ "name":"Minnow.Marine.Tests",
+ "references":["Minnow.Core","Minnow.Marine","Minnow.Marine.Play","Minnow.Marine.Editor"],
+ "includePlatforms":["Editor"],
+ "optionalUnityReferences":["TestAssemblies"]
+}
