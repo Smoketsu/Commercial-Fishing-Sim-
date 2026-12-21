@@ -146,4 +146,6 @@ Ocean `60f4688`, nets `ba8f073`, longline `dca0e32` and Bell Bank `f92b3a8` were
 
 ## Builds
 
+**One player with every trial.** `Minnow/Build all trials in one player (Windows)` builds `Build/AllTrials/Minnow.exe` with a first-screen menu (`TrialMenu`) over whichever generated trial scenes exist: Tin Minnow, Bell Bank, Blue Heron, both processing decks, Needle Sound, Northbound pots, marine species practice. Each trial is unchanged and still runs as its own practice scene on its own protocol. `-trial <number or title>` skips the menu, so scripted launchers can add it to their existing flags. Left Ctrl + Left Shift + M restarts the program back at the menu. Generate each trial's scene first; missing ones are left out with a warning. Screens in `Docs/AllTrials/Sheet-AllTrials.jpg`.
+
 Windows test builds are published as GitHub pre-releases. `v0.9.8-test1` is `788a815` on protocol 16. A newer build follows this note.
