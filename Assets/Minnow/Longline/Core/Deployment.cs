@@ -123,15 +123,15 @@ namespace Minnow.Longline
                 }
                 if(first)A=p;else B=p;
             }
-            if(Phase>=EndPhase.LeadDown)
+            if(Phase>=EndPhase.LeadDown&&(!Recovering||FromB))
             {
                 Sink(ref AnchorA,ref leadVelocity);
                 if(Phase==EndPhase.LeadDown&&AnchorA.Y<Surface(AnchorA).Y-.6f)
                     Transition(EndPhase.Paying,Call.Clear);
             }
-            if(TailOut)Sink(ref AnchorB,ref tailVelocity);
-            if(Phase>=EndPhase.FloatA)A=Float(A,Phase==EndPhase.FloatA?guide:AnchorA);
-            if(Phase==EndPhase.Complete)B=Float(B,AnchorB);
+            if(TailOut&&(!Recovering||!FromB))Sink(ref AnchorB,ref tailVelocity);
+            if(Phase>=EndPhase.FloatA&&(!Recovering||FromB))A=Float(A,Phase==EndPhase.FloatA?guide:AnchorA);
+            if(Phase==EndPhase.Complete&&(!Recovering||!FromB))B=Float(B,AnchorB);
         }
         void BrakeLoad(V guide)
         {

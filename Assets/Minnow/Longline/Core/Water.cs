@@ -40,7 +40,10 @@ namespace Minnow.Longline
             FromB=b;Direction=b?-1:1;Next=b?Released-1:0;
             if(Current==null||Current.Place!=Place.Sea)return false;
             Stage=Stage.Picked;Left=Max(Spacing,V.Distance(Current.P,Hull.World(Guide))+.6f);
-            previous=Left;Eased=0;Revision++;Signal(Call.Secure);return true;
+            previous=Left;Eased=0;
+            if(PhysicalDeployment)StartRecovery();
+            else {Revision++;Signal(Call.Secure);}
+            return true;
         }
         void Advance()
         {
@@ -245,6 +248,7 @@ namespace Minnow.Longline
                 if(PhysicalDeployment&&Drive==Drive.Brake)BrakeLoad(g);
                 else Pay(g,approach);
             }
+            if(Recovering)RecoverEnd(g);
             if(Stage==Stage.Haul)Haul(g);
             if(Stage==Stage.Rail||Stage==Stage.Supported)Current.P=g;
             for(int j=0;j<Released;j++)

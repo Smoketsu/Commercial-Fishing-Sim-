@@ -76,6 +76,8 @@ namespace Minnow.Longline
             ring=Ball(DeckRoot,new U(1.7f,1,.2f),new U(.52f,.07f,.52f),Orange);
             sling=Spawn("Sling",DeckRoot);
             flagA=Spawn("A");flagB=Spawn("B");weightA=Spawn("Weight");weightB=Spawn("Weight");
+            Shape(DeckRoot,U3(Set.Cleat)-U.up*.08f,new U(.09f,.17f,.09f),Metal);
+            Shape(DeckRoot,U3(Set.Cleat),new U(.075f,.045f,.32f),Metal);
             tool=Shape(DeckRoot,U.zero,new U(.033f,.033f,1),Metal);
             for(int i=0;i<16;i++)
             {
@@ -144,13 +146,20 @@ namespace Minnow.Longline
                 var idle=Eyes.transform.TransformPoint(new U(dir*.193f,-.205f,.417f));
                 float reach=elapsed<.48f?Mathf.Sin(Mathf.PI*elapsed/.48f):0;
                 if(c.Target!=0)reach=Mathf.Max(.8f,reach);
-                if(j==1&&S.Driver==Me&&S.Stage==Stage.Haul&&nearRail&&!exterior)
+                if(j==1&&S.Driver==Me&&(S.Stage==Stage.Haul||S.Recovering)&&nearRail&&!exterior)
                 {
                     goal=lever.localPosition+lever.localRotation*U.up*.131f+
                         new U(.031f,-.012f+.013f*blow,.014f*cross);
                     reach=1;
                 }
-                if(S.Handler==Me)
+                if(S.Recovering&&nearRail&&S.Recovery==RecoveryPhase.Hooked)
+                {
+                    float pull=Mathf.SmoothStep(0,1,Mathf.Clamp01((S.Tick-S.StrokeTick)/21f));
+                    goal=U3(Set.Control)+new U(-.44f+.39f*pull-.2f*j,.4f+.07f*pull,.13f*j);
+                    reach=1;
+                }
+                else if(S.Recovering&&c.Gesture==Act.Belay)goal=U3(Set.Cleat);
+                else if(S.Handler==Me)
                 {
                     goal=U3(S.GripPoint(Me))+new U(.018f,.06f,dir*.074f);
                     reach=Mathf.Clamp01((S.Tick-S.PhaseTick)/8f);
@@ -166,7 +175,7 @@ namespace Minnow.Longline
                     goal=U3(S.Slot(S.Crossed-1))+new U(.085f,.26f,0);reach=1;
                 }
                 if(V.Distance(c.Pos,Set.Control)>2.5f&&c.Gesture!=Act.Lay)reach=0;
-                bool grip=j==1&&S.Driver==Me&&S.Stage==Stage.Haul&&nearRail&&!exterior;
+                bool grip=j==1&&S.Driver==Me&&(S.Stage==Stage.Haul||S.Recovering)&&nearRail&&!exterior;
                 h.position=U.Lerp(idle,D(goal)+Eyes.transform.right*(grip?0:dir*.079f),reach);
                 h.rotation=Eyes.transform.rotation*Q.Euler(7,-dir*(15+reach*39),dir*19);
                 for(int k=0;k<5;k++)fingers[j,k].localRotation=Q.Euler(16+reach*53,k==4?-33:0,0);
@@ -294,7 +303,7 @@ namespace Minnow.Longline
             {
                 var subject=s.PhysicalDeployment&&s.Stage<=Stage.Soak?
                     s.Hooks[setTest!=null&&s.Stage==Stage.Setting?1:s.Released-1]:s.Current??s.Hooks[0];
-                var point=U3(subject.P);
+                var point=U3(s.Recovering?s.WorkingAnchor:subject.P);
                 eyes.position=point+new U(-1.6f,.72f,1.34f);eyes.LookAt(point);
                 if(s.PhysicalDeployment)under=eyes.position.y<sampler.Height(subject.P);
             }
@@ -352,13 +361,26 @@ namespace Minnow.Longline
                 buoy.position=D(launch?new U(-3.44f,1.66f,5.22f):new U(-2.63f,.45f,5.82f));
                 sinker.position=buoy.position-DeckRoot.forward*.21f-U.up*.22f;
             }
-            if(weightA.gameObject.activeSelf)Span(flagA.position,weightA.position,.03f);
-            if(weightB.gameObject.activeSelf)Span(flagB.position,weightB.position,.03f);
-            var aim=aimedB?flagB:flagA;
-            tool.gameObject.SetActive(nearRail&&s.Stage==Stage.Soak&&U.Distance(aim.position,guide)<4.8f);
+            if(s.Recovering)
+            {
+                var buoy=s.FromB?flagB:flagA;
+                var weight=s.FromB?weightB:weightA;
+                buoy.gameObject.SetActive(true);weight.gameObject.SetActive(true);
+                if(s.Recovery>=RecoveryPhase.Belayed)
+                {
+                    Span(buoy.position,guide,.095f);
+                    Span(guide,weight.position,.05f+Mathf.Min(.33f,s.Slack*.24f));
+                }
+                else Span(buoy.position,weight.position,.05f);
+            }
+            if(weightA.gameObject.activeSelf&&(!s.Recovering||s.FromB))Span(flagA.position,weightA.position,.03f);
+            if(weightB.gameObject.activeSelf&&(!s.Recovering||!s.FromB))Span(flagB.position,weightB.position,.03f);
+            var aim=(s.Recovering?s.FromB:aimedB)?flagB:flagA;
+            tool.gameObject.SetActive(nearRail&&(s.Stage==Stage.Soak&&U.Distance(aim.position,guide)<4.8f||
+                s.Recovering&&s.Recovery<=RecoveryPhase.AtRail));
             if(tool.gameObject.activeSelf)Bar(tool,D(U3(Set.Control)+U.up*.46f),aim.position+U.up*.28f,.04f);
             U prev=weightA.position;bool linked=weightA.gameObject.activeSelf;
-            RunningLine(s.Stage==Stage.Setting&&!s.TailOut||s.Stage>=Stage.Haul&&s.Stage<=Stage.Supported);
+            RunningLine(s.Recovering&&s.Recovery>=RecoveryPhase.Threaded||s.Stage==Stage.Setting&&!s.TailOut||s.Stage>=Stage.Haul&&s.Stage<=Stage.Supported);
             if(s.Stage==Stage.Haul)guide=D(Roller+U.forward*(.117f*cross));
             if(s.Stage==Stage.Setting&&s.Released==0)Span(weightA.position,guide,.16f);
             for(int i=0;i<16;i++)
@@ -406,7 +428,7 @@ namespace Minnow.Longline
             }
             if(s.Released>0&&s.Stage==Stage.Setting&&!s.TailOut)Span(U3(s.Hooks[s.Released-1].P),guide,.08f+s.Slack*.3f);
             if((s.Stage!=Stage.Setting||s.TailOut)&&s.Released>0&&weightB.gameObject.activeSelf&&s.Hooks[s.Released-1].Place==Place.Sea)Span(U3(s.Hooks[s.Released-1].P),weightB.position,view.Mode==Drill.Seabed?.008f:.1f);
-            if(attached&&s.Current!=null)Span(guide,U3(rig&&Host.Gear.Current!=null?Host.Gear.Current.P:s.Current.P),Mathf.Min(2,s.Slack*.58f));
+            if(attached&&!s.Recovering&&s.Current!=null)Span(guide,U3(rig&&Host.Gear.Current!=null?Host.Gear.Current.P:s.Current.P),Mathf.Min(2,s.Slack*.58f));
             if(s.Overboard>0&&s.Crew[s.Overboard].Ring){ring.localPosition=new U(2.6f,-1,-1.35f);Span(D(U3(Set.Ring)),ring.position,.15f);}
             else ring.localPosition=U3(Set.Ring);
             RackView();

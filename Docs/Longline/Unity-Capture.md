@@ -13,6 +13,18 @@ python Tools/Longline/raw_capture.py "<guest folder>" BaitGuest
 
 The repair count is the number still outstanding. The shallow and wrapped flags confirm both appeared. The 592 shared ticks measure concurrent hook claims.
 
+## Extended pickup and weight recovery
+
+Build both players on protocol 1611. Run the Edit Mode test SecuredMarkerAllowsReliefButNoInstantHaul. In addition to the deployment run below, record the extended route.
+
+```sh
+python Tools/Longline/pair.py --exe "<Unity project>/Builds/Longline/NeedleSound.exe" --recover --raw
+```
+
+This starts at the bait rack and uses a shorter throw for B. Look for the pole reaching the marker, paced pulls to the rail, a cleated float, threading, suspended weight, brake hold, restart and automatic stop at the roller. The host follows the anchor underwater for part of the lift. The final state is the first branch under brake after a short powered pull. Check both CSVs for a full phase sequence, the load response and resumed feed. With an encoder use --recover --capture to generate Recovery-Both-Seats.mp4. Label the recording as scripted two-process Unity gameplay.
+
+In a separate manual run, miss a fast pass, approach again, swap operator after belaying, disconnect the driver with the weight suspended, then restore power after F5. Verify that no power or join event starts the drum automatically. Repeat from A. Return original evidence and report which steps were actually run.
+
 ## Deployment from rack to seabed
 
 Regenerate twice, reopen the scene, run Edit Mode including CastCannotSkipWeightOrConsumeAnotherPlayersMarker and rebuild the crew test. Use the executable in the Unity project. No FFmpeg installation is needed with --raw.
@@ -27,7 +39,7 @@ For a human pass, select Set the line / rack to seabed. Test G while holding A, 
 
 ## First priority • both deckhands baiting in first person
 
-Use the isolated branch tip in the full Unity project. Regenerate **Needle Sound practice** twice and reopen the saved scene. Both players need protocol **1610**. Run the Edit Mode tests including TwoDeckhandsShareOneRack, then **Minnow → Longline → Build crew test (Windows)**. Keep both windows visible, with rendering and stereo audio enabled. Install FFmpeg on PATH or use the Python imageio-ffmpeg package. From the checkout run
+Use the isolated branch tip in the full Unity project. Regenerate **Needle Sound practice** twice and reopen the saved scene. Both players need protocol **1611**. Run the Edit Mode tests including TwoDeckhandsShareOneRack, then **Minnow → Longline → Build crew test (Windows)**. Keep both windows visible, with rendering and stereo audio enabled. Install FFmpeg on PATH or use the Python imageio-ffmpeg package. From the checkout run
 
 ```sh
 python Tools/Longline/pair.py --bait --capture
@@ -72,7 +84,7 @@ With capture enabled the launcher packages each seat separately and prints the p
 
 ## One continuous take
 
-- Host selects **Seabed to deck / crew haul**. A second player joins the same revision of NeedleSound on port 7786, protocol 1610. The host holds the simulation at tick 1 until **Enter**. Check the guest has joined before starting. The host Editor begins recording on Enter. The guest can use F7 in a second Editor or a normal screen recording in a player build. Agree on any voice recording beforehand.
+- Host selects **Seabed to deck / crew haul**. A second player joins the same revision of NeedleSound on port 7786, protocol 1611. The host holds the simulation at tick 1 until **Enter**. Check the guest has joined before starting. The host Editor begins recording on Enter. The guest can use F7 in a second Editor or a normal screen recording in a player build. Agree on any voice recording beforehand.
 - Host **V** switches between following the hook and first person on the same Game camera. F1 toggles HUD. Guest stays in the ordinary crew view, with submerged outcomes withheld. The practice set starts mid-descent. Bites are seeded. The crew controls pickup, the hauler, brakes and handling. No automatic driver runs. This is a practice hull and a sampled sea surface, not a company voyage.
 - Watch 01 lose bait, 02 take cod around 12 s and 06 take halibut around 18 s. At about 22 s, with the operator looking to port from the starting position, press **J** to pick A, then **E** to thread. Wait for each acknowledgement. Use **2** to run, **1** for slow and **RMB** to brake. The camera follows the working branch and stays on the tray until lifted. Check for a lost fish at the surface, hook separation and hull clipping. Keep the take running.
 - At the rail press **E** to support a fish, **E** again to unhook. For halibut have the other hand **Q+T** to steady before support, or use a separate E press to steady. For empty hooks just unhook. With a fish in the tray, the second hand uses **E** at the rail to lift, then **E** at the starboard table to lay and **E** again to ice. Resume after each hook with **2**. Coordinate the helm to follow the line as the set advances. Stow with **E** at Tail. Expect six returned and three iced if all catches are kept. **F7** stops capture, with a 180 s limit. Stop before leaving Play.

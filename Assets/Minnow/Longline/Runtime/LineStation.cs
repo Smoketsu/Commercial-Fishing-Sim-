@@ -190,7 +190,7 @@ namespace Minnow.Longline
                 case Stage.Rack:return s.Armed?Act.ReleaseA:s.Bare>0||s.Repairs>0?Prepare():Act.ArmA;
                 case Stage.Setting:return s.Released==s.Hooks.Length?Act.ReleaseB:s.Driver==0?Act.Run:Act.Brake;
                 case Stage.Soak:return aimedB?Act.PickB:Act.PickA;
-                case Stage.Picked:return Act.Thread;
+                case Stage.Picked:return s.Recovering?s.RecoveryAction():Act.Thread;
                 case Stage.Haul:return s.Driver==0?Act.Run:Act.Brake;
                 case Stage.Rail:return s.Current.Reserved?Act.Support:Act.Unhook;
                 case Stage.Supported:return Act.Unhook;
@@ -271,6 +271,8 @@ namespace Minnow.Longline
             else if(k.lKey.wasPressedThisFrame)Send(Act.Gloves);
             else if(k.eKey.wasPressedThisFrame)Send(next);
             else if(S.Handler==Me&&m.leftButton.wasReleasedThisFrame)Send(next);
+            else if(nearRail&&m.leftButton.wasPressedThisFrame&&(next==Act.PickA||next==Act.PickB||
+                next==Act.Draw||next==Act.Belay||next==Act.Thread||next==Act.StowWeight))Send(next);
             else if(nearRail&&m.leftButton.wasPressedThisFrame&&(next==Act.ArmA||next==Act.ArmB||
                 next==Act.Weight||next==Act.LiftLead||next==Act.Clear))Send(next);
             else if(k.mKey.wasPressedThisFrame)Send(Act.Mark);
@@ -365,6 +367,15 @@ namespace Minnow.Longline
             if(s.Overboard!=0)hint=Self.Swim?"Wait for the ring":next==Act.None?"Go to the orange ring at the stern":hint;
             else if(s.Estop)hint="E   Reset at the stopped drive";
             else if(s.Snagged)hint=s.ReadLine();
+            else if(s.Recovering&&(nearRail||s.Pilot==Me))
+                hint=s.Pilot==Me?"Hold position for the deck crew":s.Recovery switch
+                {
+                    RecoveryPhase.Hooked=>Mathf.Abs(view.Speed)>1.1f?"Slow down to draw the marker":"LMB or E   Pull the pole toward you",
+                    RecoveryPhase.AtRail=>"LMB or E   Secure marker on cleat",
+                    RecoveryPhase.Belayed=>"LMB or E   Thread the hauler",
+                    RecoveryPhase.Threaded=>s.Driver==0?"1 or 2   Raise weight":"RMB   Brake and hold",
+                    _=>"LMB or E   Stow weight and free the guide"
+                };
             else if(s.PhysicalDeployment&&s.Stage<=Stage.Setting&&(nearRail||s.Pilot==Me)&&!Working)
                 hint=SettingHint(s);
             else if(s.Armed&&s.Stage==Stage.Rack&&s.Bare>0)hint=$"E   Release A with {s.Bare} bare     /     R wave off";
@@ -380,6 +391,10 @@ namespace Minnow.Longline
                 GUI.Box(new Rect(18,106,390,66),$"Hook {slot+1:00}     {s.Baited}/{s.Hooks.Length} baited     {s.Loose} loose     {s.Repairs} to fix\n"+
                     $"{action}\nE step    G cancel    Tab {(glide?"manual":"assist")}    R arm");
             }
+            else if(s.Recovering&&(nearRail||s.Pilot==Me))
+                GUI.Box(new Rect(18,106,390,66),$"Marker {(s.FromB?"B":"A")}    {s.Recovery}    {s.Left:F1} m remaining\n"+
+                    $"Speed {view.Speed:F1} m/s    Slack {s.Slack:F1} m    Load {s.Load*.001f:F1} kN\n"+
+                    $"Feed {s.Feed:F1} m/s    {s.Drive}    {(s.SwitchedOff?"POWER OFF":"")}");
             else if(s.PhysicalDeployment&&s.Stage<=Stage.Setting&&(nearRail||s.Pilot==Me))
                 GUI.Box(new Rect(18,106,390,66),$"{s.Released}/{s.Hooks.Length} out    {s.Material:F1} m    {s.Slack:F1} m slack    {s.Bare} bare\n"+
                     $"Boat {view.Speed:F1} m/s    Feed {s.Feed:F1} m/s    {s.Phase}\n"+
