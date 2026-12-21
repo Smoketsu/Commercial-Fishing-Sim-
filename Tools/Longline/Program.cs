@@ -7,6 +7,7 @@ using static System.Console;
 System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
 if(args.Contains("--bottom")){BottomTrace.Run();return;}
 if(args.Contains("--hauler")){HaulerTrace.Run();return;}
+CrewDrillChecks.Run();
 int checks=0;
 void Check(bool ok,string message){checks++;if(!ok)throw new Exception(message);}
 void Do(Set s, Act a,int i=0,int id=1)

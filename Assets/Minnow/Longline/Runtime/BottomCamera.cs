@@ -134,7 +134,7 @@ namespace Minnow.Longline
                 ground.SetPosition(n++,knot);
                 var mouth=World(h.Branch.Eye);
                 if(Embedded&&h==s.Current)
-                    mouth=U.Lerp(mouth,Landing(sling,h),Transfer(s,h));
+                    mouth=U.Lerp(World(HaulView.Jaw(s,h)),Landing(sling,h),Transfer(s,h));
                 var eye=mouth+new U(-.052f,.033f,.014f);
                 var d=eye-knot;
                 var bow=U.Cross(d,U.down).normalized*.414f-U.up*.155f;
@@ -180,18 +180,28 @@ namespace Minnow.Longline
                 if(Embedded)
                 {
                     float blend=landed?1:Transfer(s,h);
+                    if(h.Reserved&&h==s.Current)
+                    {
+                        at=World(HaulView.Jaw(s,h));
+                        rotation=Quaternion.Slerp(rotation,sling.rotation*Quaternion.Euler(0,90,0)*
+                            Turn(U.forward,pose.Pitch)*Turn(U.right,pose.Bank),HaulView.Alongside(s,h));
+                    }
                     at=U.Lerp(at,Landing(sling,h),blend);
                     rotation=Quaternion.Slerp(rotation,sling.rotation*Quaternion.Euler(0,90,0),blend);
                 }
                 root.SetPositionAndRotation(at,rotation);
                 root.localScale=U.one*pose.Length;
-                for(int j=0;j<14;j++)
-                {
-                    bool z=((j<8||j==11||j==12)&&pose.Flat)||(j==8&&!pose.Flat)||j==13;
-                    bones[i][j].localRotation=Quaternion.AngleAxis(pose.Joint(j),z?U.forward:U.up);
-                }
+                Animate(bones[i],pose);
                 if(!Embedded&&focus==specimens[i]&&h.Reserved&&h.Branch.Strain>.65f&&!Splash.isPlaying)
                     Splash.PlayOneShot(Kick,.15f);
+            }
+        }
+        internal static void Animate(Transform[] joints,BottomWatch.Pose pose)
+        {
+            for(int j=0;j<14;j++)
+            {
+                bool z=((j<8||j==11||j==12)&&pose.Flat)||(j==8&&!pose.Flat)||j==13;
+                joints[j].localRotation=Quaternion.AngleAxis(pose.Joint(j),z?U.forward:U.up);
             }
         }
         // Blend hook and jaw together as the last metre comes over the roller.

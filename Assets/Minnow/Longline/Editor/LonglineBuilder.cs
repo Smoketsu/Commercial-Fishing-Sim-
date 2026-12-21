@@ -66,6 +66,19 @@ namespace Minnow.Longline.Editor
             Object.DestroyImmediate(go);if(!result)throw new InvalidOperationException("Cannot save fitting");
             return result;
         }
+        [MenuItem("Minnow/Longline/Build crew test (Windows)")]
+        public static void BuildCrew()
+        {
+            if(!System.IO.File.Exists(Path)||UnityEngine.SceneManagement.SceneManager.GetActiveScene().path!=Path||
+                UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty)
+                throw new InvalidOperationException("Regenerate Needle Sound and open the saved scene first.");
+            PracticeLighting.Verify();
+            var result=BuildPipeline.BuildPlayer(new[]{Path},"Builds/Longline/NeedleSound.exe",
+                BuildTarget.StandaloneWindows64,BuildOptions.None);
+            if(result.summary.result!=UnityEditor.Build.Reporting.BuildResult.Succeeded)
+                throw new InvalidOperationException("Crew test build failed.");
+        }
+
         [MenuItem("Minnow/Longline/Generate Needle Sound practice")]
         public static void Build()
         {

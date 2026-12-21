@@ -47,7 +47,7 @@ namespace Minnow.Longline
             ready=index!=(int)Drill.Seabed;
             follow=!ready;Host=null;
             view=new Packet.View();Local=null;serial=walk=0;displayed=false;observed=0;
-            Transport.SetConnectionData(index<0?address:"127.0.0.1",7786,"0.0.0.0");
+            Transport.SetConnectionData(index<0?address:"127.0.0.1",7786,script!=null?"127.0.0.1":"0.0.0.0");
             if(index>=0){Host=new Trial(++epoch,(Drill)index,index==(int)Drill.Read?(draw<0?Random.Range(0,3):draw):1607,count,extra);Net.StartHost();}
             else Net.StartClient();
         }
@@ -183,6 +183,7 @@ namespace Minnow.Longline
         }
         void Update()
         {
+            if(script!=null){ScriptFrame();return;}
             var k=Keyboard.current;var m=Mouse.current;
             if(!Net.IsListening){Silence();if(Cursor.lockState==CursorLockMode.Locked)Unlock();return;}
             if(k==null||m==null)return;
@@ -279,6 +280,7 @@ namespace Minnow.Longline
         {
             if(!Net.IsListening)
             {
+                if(script!=null){GUI.Box(new Rect(20,20,340,42),"Crew drill   /   Connecting to host");return;}
                 GUI.Box(new Rect(20,20,360,432),"NEEDLE SOUND    /    LONG LINE    1.6");
                 string[] modes={"Empty rack   /   scripted return","Soaked set   /   buoy B","Hook 07   /   broadside","Free set   /   moving stock","Harbor   /   empty fitting"};
                 for(int n=0;n<5;n++)if(GUI.Button(new Rect(38,59+39*n,324,33),modes[n]))Connect(n);
@@ -306,11 +308,12 @@ namespace Minnow.Longline
             if(LiveRig&&follow&&ready)
             {
                 var gear=Host.Gear;
+                string prompt=next==Act.None?"":"E "+next+"     ";
                 string status=gear.Requesting?"HOLD REQUEST":gear.Estop?"EMERGENCY STOP":gear.Stage.ToString();
                 GUI.Box(new Rect(18,18,386,64),
                     $"NEEDLE SOUND    /    LIVE PRACTICE    {gear.Tick*Set.Dt:F1} s\n"+
                     $"Hook {Focus(gear)+1:00}     {status}     {gear.Drive}     {gear.Load/1000:F1} kN\n"+
-                    $"V deck view     E {next}     1 slow     2 run     RMB brake");
+                    $"V deck view     {prompt}1 slow     2 run     RMB brake");
                 return;
             }
             var s=S;string hint=next.ToString();

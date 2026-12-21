@@ -27,7 +27,10 @@ namespace Minnow.Longline
             return pivot;
         }
         readonly Transform[] hooks=new Transform[16],pieces=new Transform[16],fish=new Transform[16],
-            tails=new Transform[16],trayBait=new Transform[16],bodies=new Transform[7],hands=new Transform[2],wrists=new Transform[2];
+            trayBait=new Transform[16],bodies=new Transform[7],hands=new Transform[2],wrists=new Transform[2];
+        readonly Transform[][] spines=new Transform[16][];
+        readonly Species[] skins=new Species[16];
+        UnityEngine.Light fill;
         readonly Transform[,] fingers=new Transform[2,5];
         readonly LineRenderer[] cables=new LineRenderer[48];
         int lines;
@@ -63,6 +66,7 @@ namespace Minnow.Longline
         void Assemble()
         {
             MakeSea();
+            if(WetVolume)fill=WetVolume.GetComponent<UnityEngine.Light>();
             speedNeedle=Instrument(-1.12f);loadNeedle=Instrument(-.85f);leadPointer=Instrument(-.58f);
             wheel=Spawn("Wheel",DeckRoot);wheel.localPosition=new U(-2.69f,1.22f,5.22f);
             lever=Shape(DeckRoot,new U(-1.58f,1.22f,4.69f),new U(.032f,.27f,.032f),Metal);
@@ -77,15 +81,6 @@ namespace Minnow.Longline
             {
                 hooks[i]=Spawn("Hook");pieces[i]=Ball(null,U.zero,new U(.049f,.05f,.061f),Bait);
                 trayBait[i]=Shape(DeckRoot,new U(-2.15f+.078f*(i%4),.945f+.027f*(i/8),5.145f+.062f*(i/4)),new U(.067f,.04f,.05f),Bait);
-                var f=fish[i]=Group(null,"Catch "+(i+1));
-                Ball(f,U.zero,new U(.22f,.20f,.78f),Green);Ball(f,new U(0,-.042f,0),new U(.21f,.155f,.72f),Light);
-                tails[i]=Group(f,"Caudal joint");tails[i].localPosition=U.back*.28f;
-                Ball(tails[i],U.back*.105f,new U(.093f,.16f,.33f),Green);
-                for(int j=-1;j<=1;j+=2)
-                {
-                    Ball(f,new U(j*.056f,.06f,.268f),U.one*.029f,Ink);
-                    Ball(f,new U(j*.089f,0,0),new U(.07f,.032f,.25f),Yellow);
-                }
             }
             for(int j=0;j<2;j++)
             {
@@ -163,28 +158,48 @@ namespace Minnow.Longline
         }
         void ShowFish(Hook h,int i,float time)
         {
-            var f=fish[i];bool visible=h.Kind!=0&&(h.Reserved||h.Cargo>=Cargo.Cradle&&h.Cargo<=Cargo.Table||h.Cargo==Cargo.Dropped);
-            f.gameObject.SetActive(visible);if(!visible)return;
+            bool visible=h.Kind!=0&&(h.Reserved||h.Cargo>=Cargo.Cradle&&h.Cargo<=Cargo.Table||h.Cargo==Cargo.Dropped);
+            if(!visible||!FollowRig){HideFish(i);return;}
             bool flat=h.Kind==Species.Halibut;
-            U p=U3(h.P);
-            if(h.Cargo==Cargo.Cradle||h.Cargo==Cargo.Tray)p=sling.position+U.up*.14f;
-            if(h.Cargo==Cargo.Table)p=D(U3(Set.Table)+new U(.38f,.15f,0));
+            if(!fish[i]||skins[i]!=h.Kind)
+            {
+                if(fish[i])Destroy(fish[i].gameObject);
+                // Clone the 1.8 skinned renderer and its bone hierarchy only on reveal.
+                var skin=Instantiate(FollowRig.Fish[flat?2:1],transform);
+                skin.enabled=true;
+                fish[i]=skin.transform;
+                spines[i]=skin.bones;
+                skins[i]=h.Kind;
+            }
+            var root=fish[i];
+            root.gameObject.SetActive(true);
+            float length=flat?1.23f:.76f;
+            var rotation=DeckRoot.rotation*Q.Euler(0,90,0);
+            var center=sling.position+U.up*.17f;
+            if(h.Cargo==Cargo.Table)center=D(U3(Set.Table)+new U(.38f,.15f,0));
+            if(h.Cargo==Cargo.Dropped)center=D(U3(h.Drop)+U.up*.13f);
             if(h.Cargo==Cargo.Hands)
             {
-                var c=S.Crew[h.HeldBy];p=D(U3(c.Pos)+Q.Euler(0,c.Yaw,0)*new U(0,1.23f,.44f));
+                var c=S.Crew[h.HeldBy];
+                var turn=Q.Euler(0,c.Yaw,0);
+                rotation=DeckRoot.rotation*turn;
+                center=D(U3(c.Pos)+turn*new U(0,1.22f,.56f));
             }
-            if(h.Cargo==Cargo.Dropped)p=D(U3(h.Drop)+U.up*.1f);
-            float kick=flat?Mathf.Sin(5*time)*24:Mathf.Pow(Mathf.Max(0,Mathf.Sin(12*time)),4)*32;
-            f.position=p;f.localScale=flat?new U(2.07f,.58f,1.24f):U.one;
-            f.rotation=DeckRoot.rotation*Q.Euler(0,0,kick);
-            tails[i].localRotation=Q.Euler(0,42*Mathf.Sin(time*11),0);
+            var mouth=center-rotation*U.right*(length*.46f);
+            if(h.Reserved&&S.Stage==Stage.Haul)mouth=U3(h.P)+U.down*.26f;
+            root.SetPositionAndRotation(mouth,rotation);
+            root.localScale=U.one*length;
+            var pose=new BottomWatch.Pose{Flat=flat,Phase=time*(flat?7:12),Beat=h.Reserved?.94f:.36f,Jaw=.12f};
+            BottomCamera.Animate(spines[i],pose);
         }
+        void HideFish(int i){if(fish[i])fish[i].gameObject.SetActive(false);}
         bool tracking;
+        int lastShot=-1;
         U followPosition,followTarget;
         static int Focus(Set gear)
         {
             // Stay with the landing until the fish leaves the tray.
-            var tray=gear.At(Cargo.Tray);
+            var tray=gear.At(Cargo.Tray)??gear.At(Cargo.Hands)??gear.At(Cargo.Table);
             if(tray!=null)return tray.Id-1;
             if(gear.Stage==Stage.Soak)return gear.Tick<403?0:gear.Tick<695?1:5;
             return Mathf.Clamp(gear.Next,0,5);
@@ -193,11 +208,18 @@ namespace Minnow.Longline
         {
             var h=gear.Hooks[Focus(gear)];
             var pose=BottomWatch.See(h);
-            var target=U3(h.Branch.Eye)+U.right*.36f;
+            float alongside=HaulView.Alongside(gear,h);
+            var target=U3(HaulView.Jaw(gear,h))+U.Lerp(U.right,-DeckRoot.forward,alongside)*(.43f*pose.Length);
             if(pose.Visible&&!h.Reserved)target+=(U3(pose.Mouth)-U3(h.Branch.Eye))*.38f;
             target.y-=h.Branch.Lift*pose.Length*.26f;
-            bool rail=gear.Stage>=Stage.Rail||h.Cargo==Cargo.Tray;
-            if(rail)target=sling.position+U.up*.16f;
+            bool deck=HaulView.OnDeck(gear,h);
+            // Frame empty returns at the working roller, not a submerged bare hook.
+            if(deck)
+            {
+                target=sling.position+U.up*.16f;
+                if(h.Cargo==Cargo.Hands)target=D(U3(gear.Crew[h.HeldBy].Pos)+U.up*1.15f);
+                if(h.Cargo==Cargo.Table)target=D(U3(Set.Table)+U.up*.15f);
+            }
             var offset=h.Id==6?new U(-.55f,1.36f,2.12f):new U(-.32f,.66f,1.93f);
             // Rise outboard of the port roller before looking down into the cradle.
             float lift=Mathf.SmoothStep(0,1,Mathf.InverseLerp(-4,1,target.y));
@@ -206,9 +228,16 @@ namespace Minnow.Longline
             // practice surface cannot hide the ascent for the last two metres.
             float crossing=Mathf.Clamp01(1.45f-Mathf.Abs(target.y));
             offset.y=Mathf.Lerp(offset.y,.08f,crossing);
-            float blend=ready&&followPosition!=U.zero?1-Mathf.Exp(-Time.deltaTime*8):1;
+            if(deck)offset=DeckRoot.TransformDirection(new U(-1.4f,2.15f,-2.3f));
+            // Reframe a new hook immediately. Interpolating between widely separated
+            // hooks would drive the camera straight through the ship.
+            int shot=Focus(gear);
+            float blend=ready&&followPosition!=U.zero&&shot==lastShot?1-Mathf.Exp(-Time.deltaTime*10):1;
+            lastShot=shot;
             followPosition=U.Lerp(followPosition,target+offset,blend);
             followTarget=U.Lerp(followTarget,target,blend);
+            var local=DeckRoot.InverseTransformPoint(followPosition);
+            followPosition=D(U3(HaulView.Lens(new V(local.x,local.y,local.z))));
             Eyes.transform.position=followPosition;
             Eyes.transform.LookAt(followTarget);
             Eyes.fieldOfView=Mathf.Lerp(43,53,lift);
@@ -223,6 +252,7 @@ namespace Minnow.Longline
             if(!Local||S==null)
             {
                 if(WetVolume)WetVolume.weight=0;
+                if(fill)fill.enabled=false;
                 return;
             }
             tracking=rig&&follow&&!Self.Swim&&S.Pilot!=Me;
@@ -245,8 +275,9 @@ namespace Minnow.Longline
             if(under){var point=U3((s.Current??s.Hooks[0]).P);eyes.position=point+new U(1.2f,.68f,1.52f);eyes.LookAt(point);}
             if(c.Swim){eyes.position=D(new U(2.62f,-.91f,-1.2f));eyes.LookAt(D(U3(Set.Ring)));}
             Eyes.fieldOfView=73;
-            if(tracking)FollowCatch(Host.Gear);
-            if(WetVolume)WetVolume.weight=under?1:0;
+            if(tracking)FollowCatch(Host.Gear);else lastShot=-1;
+            if(WetVolume)WetVolume.weight=Mathf.MoveTowards(WetVolume.weight,under?1:0,Time.deltaTime*6);
+            if(fill)fill.enabled=under;
             Surface(time,D(U3(Set.Guide)));
             for(int j=1;j<=6;j++)
             {
@@ -295,7 +326,7 @@ namespace Minnow.Longline
             {
                 bool exists=i<s.Hooks.Length&&s.Hooks[i].Place!=Place.Lost;
                 hooks[i].gameObject.SetActive(exists);trayBait[i].gameObject.SetActive(i<s.Loose);
-                if(!exists){fish[i].gameObject.SetActive(false);pieces[i].gameObject.SetActive(false);linked=false;continue;}
+                if(!exists){HideFish(i);pieces[i].gameObject.SetActive(false);linked=false;continue;}
                 var h=s.Hooks[i];if(h.Place!=Place.Sea)linked=false;var p=D(U3(s.Slot(i)));
                 if(h.Place==Place.Sea)
                 {
@@ -323,7 +354,7 @@ namespace Minnow.Longline
                 pieces[i].position=h.Bait?p+DeckRoot.TransformVector(new U(0,.034f,.045f)):hands[0].position+hands[0].forward*.08f;
                 if(rig&&h.Place==Place.Sea)pieces[i].gameObject.SetActive(false);
                 if(rig&&(i==1||i==2||i==5)&&(h.Place==Place.Sea||h.Cargo==Cargo.Tray))
-                    fish[i].gameObject.SetActive(false);
+                    HideFish(i);
                 else ShowFish(h,i,time);
             }
             if(s.Released>0&&s.Stage==Stage.Setting)Span(U3(s.Hooks[s.Released-1].P),guide,.08f+s.Slack*.3f);
