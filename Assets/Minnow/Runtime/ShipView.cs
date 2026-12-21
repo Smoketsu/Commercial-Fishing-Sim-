@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
 namespace Minnow
 {
     public sealed class ShipView : MonoBehaviour
@@ -8,6 +9,58 @@ namespace Minnow
         public Transform lever,hatch,iceLid,speedNeedle,rudderNeedle,engineNeedle;
         public Transform[] sailors,warps,seams,crest;
         public Transform bilgeLevel;
+        [Range(0,1.5f),Tooltip("Tin Minnow wheel and gauge lighting in low light. Set to zero to compare.")]
+        public float helmDimmer=1;
+        public float HelmLevel {get;private set;}
+        Light helmSpot;
+
+        // Only Sea Trial supplies weather here. Bell Bank owns its own night return.
+        public void LightHelm(Ocean sea)
+        {
+            float lux=sea && sea.sun ? sea.sun.intensity : 72000;
+            float ev=12.6f;
+            if(lux<30000 && sea && sea.sky && sea.sky.profile &&
+                sea.sky.profile.TryGet<Exposure>(out var lens) && lens.mode.value==ExposureMode.Fixed)
+                ev=lens.fixedExposure.value;
+            SetHelmLight(lux,ev);
+        }
+
+        public void SetHelmLight(float sunLux,float cameraEV)
+        {
+            // Fade in below the overcast preset. Compensate only for existing
+            // exposure lift, without changing the volume or the exterior lights.
+            float dim=Mathf.SmoothStep(0,1,Mathf.InverseLerp(30000,1650,sunLux));
+            float level=dim*Mathf.Clamp(helmDimmer,0,1.5f)*Mathf.Pow(2,Mathf.Clamp(cameraEV-12.6f,-4,0));
+            if(level==HelmLevel)return;
+            HelmLevel=level;
+            if(level<=0)
+            {
+                if(helmSpot)helmSpot.enabled=false;
+                return;
+            }
+            if(!helmSpot)
+            {
+                var mount=new GameObject("Tin Minnow helm downlight").transform;
+                mount.SetParent(hull,false);
+                mount.localPosition=new Vector3(-.10f,2.10f,2.48f);
+                mount.localRotation=Quaternion.LookRotation(wheel.localPosition-mount.localPosition);
+                helmSpot=mount.gameObject.AddComponent<Light>();
+                helmSpot.type=LightType.Spot;
+                var hd=mount.GetComponent<HDAdditionalLightData>() ?? mount.gameObject.AddComponent<HDAdditionalLightData>();
+                hd.volumetricDimmer=0;
+                helmSpot.shadows=LightShadows.None;
+                helmSpot.range=1.76f;
+                helmSpot.spotAngle=72;
+                helmSpot.innerSpotAngle=38;
+                helmSpot.color=new Color(1,.76f,.49f);
+            }
+            helmSpot.intensity=4100*level;
+            helmSpot.enabled=true;
+        }
+
+        void OnDisable()=>LightHelm(null);
+        void OnDestroy(){if(helmSpot)Destroy(helmSpot.gameObject);}
+
         public void Mooring(bool tied)
         {
             for(int i=0;i<2;i++)
@@ -133,6 +186,7 @@ namespace Minnow
         }
         public void Idle()
         {
+            LightHelm(null);
             hull.SetPositionAndRotation(new Vector3(0,.8f,0),Quaternion.identity);
             Fittings(default,true);
             workLight.enabled=false;
