@@ -1,6 +1,6 @@
 # Foundation verification · 18 December 2026
 
-> **0.9.1** · [Current Unity handoff and stabilization results](Stabilization.md). · Use [Full Loop](FullLoop.md) for current setup, protocol 15 and the Unity checklist. Earlier milestone notes follow for reference.
+> **0.9.1** · [Current Unity handoff and stabilization results](Stabilization.md). · Use [Full Loop](FullLoop.md) for current setup and the Unity checklist. The current protocol number is in [SeaTrial.cs](../Assets/Minnow/Runtime/SeaTrial.cs). Earlier milestone notes follow for reference.
 
 **0.5 Tin Minnow** · [Vessel setup, controls and Unity handoff](TinMinnow.md) · [Crew interactions](CrewTrial.md) · [Cargo tote](CargoTrial.md). Regenerate Sea Trial and share one protocol 6 build. The foundation notes retain the earlier baseline.
 

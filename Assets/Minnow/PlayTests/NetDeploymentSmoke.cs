@@ -22,6 +22,12 @@ namespace Minnow
             StringAssert.Contains("STOPPED",image.MotorLabel(true));
         }
 
+        // One world update must fit one unreliable packet. Netcode allows 1,296 bytes and can add 56 of its own.
+        // If a new field fails this, shrink something else or send it separately, and raise SeaTrial.Protocol.
+        [Test]
+        public void SnapshotFitsOnePacket() =>
+            Assert.That(Unity.Collections.LowLevel.Unsafe.UnsafeUtility.SizeOf<Snapshot>(),Is.LessThanOrEqualTo(1216));
+
         [UnityTest]
         public IEnumerator HostRigFeedsRealWaterAndStops()
         {
@@ -30,7 +36,7 @@ namespace Minnow
             trial.HostNetTrial();
             yield return new WaitForSecondsRealtime(2);
             Assert.That(trial.net.IsHost,Is.True);
-            Assert.That((int)trial.net.NetworkConfig.ProtocolVersion,Is.EqualTo(21));
+            Assert.That((int)trial.net.NetworkConfig.ProtocolVersion,Is.EqualTo(SeaTrial.NetPracticeProtocol));
             var root=trial.view.hull.Find("Port net station");
             Assert.That(root,Is.Not.Null);
             Assert.That(root.GetComponentsInChildren<Collider>(true),Is.Empty);

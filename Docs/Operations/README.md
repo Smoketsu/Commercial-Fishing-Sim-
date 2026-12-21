@@ -4,6 +4,10 @@ Start with [the commercial ledger handoff](Minnow-1.9-Commercial-Ledger.md). Use
 
 The handoff's bundle imports apply only to the offline package. For this GitHub branch use a full clone with the feature histories available. From the repository root, run `python Tools/Operations/ledger-check.py` and `dotnet run -c Release --project Tools/Checks`. For the archived economic run use [the daily records instructions](Days/README.md). The 17 segments reconstruct the exact original archive.
 
+## What this study does and does not test
+
+`Tools/Operations` is an archived study. It runs the current buyer and ledger code from `Assets/Minnow/Core` against pinned older copies of the marine, processing, longline and Bell Bank rules, so the published results can be reproduced. A pass says nothing about the current marine or processing rules. Use `Tools/Marine` and `Tools/Processing` for those.
+
 ## Commit cross-reference
 
 GitHub assigned new commit IDs on upload. The following commits have the same source content as their local counterparts. The final packaging commit adds the segmented daily records, these notes and the restore script.

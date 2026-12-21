@@ -24,7 +24,8 @@ namespace Minnow.Longline
         public Trial Host {get;private set;}
         readonly LinePeer[] peers=new LinePeer[7];
         Packet.View view=new Packet.View();
-        string address="127.0.0.1",notice="";
+        string address="127.0.0.1",notice="",trouble="";
+        bool connecting;
         int epoch,serial,walk,slot,count=12,extra,observed,delay;
         float yaw=-90,pitch=32,hold,noticeEnd;
         bool exterior,chart,hud=true,nearRail,nearTable,nearWheel,aimedB,glide;
@@ -44,6 +45,11 @@ namespace Minnow.Longline
         }
         void Connect(int index,int draw=-1)
         {
+            if(Net.IsListening||Net.ShutdownInProgress)return;
+            if(index<0&&(!System.Net.IPAddress.TryParse(address,out var ip)||
+                ip.AddressFamily!=System.Net.Sockets.AddressFamily.InterNetwork))
+            {trouble="Enter the host IPv4 address.";return;}
+            trouble="";connecting=true;
             previousStep=-1;releaseHook=false;awaiting=0;hold=0;
             ready=index!=(int)Drill.Seabed&&!(rackTest!=null&&serverRun);
             follow=index==(int)Drill.Seabed;Host=null;
@@ -51,8 +57,12 @@ namespace Minnow.Longline
             Transport.SetConnectionData(index<0?address:"127.0.0.1",7786,script!=null?"127.0.0.1":"0.0.0.0");
             if(index>=0){Host=new Trial(++epoch,(Drill)index,index==(int)Drill.Read?(draw<0?Random.Range(0,3):draw):1607,count,extra);Host.Gear.PhysicalRack=true;
                 Host.Gear.PhysicalDeployment=Host.Gear.Stage==Stage.Rack&&Host.Mode!=Drill.Harbor;
-                Net.StartHost();}
-            else Net.StartClient();
+                if(!Net.StartHost())Fail("Could not host. Another program may be using port 7786.");}
+            else if(!Net.StartClient())Fail("Could not start networking.");
+        }
+        void Fail(string message)
+        {
+            Exit();Host=null;trouble=message;
         }
 #if UNITY_EDITOR
         void RecordPull(int draw)
@@ -96,7 +106,7 @@ namespace Minnow.Longline
         }
         void Exit()
         {
-            Silence();Host?.Gear.Finish();if(Net.IsListening)Net.Shutdown();
+            connecting=false;Silence();Host?.Gear.Finish();if(Net.IsListening)Net.Shutdown();
             Local=null;Unlock();
         }
         void OnDestroy(){if(Active==this){Host?.Gear.Finish();if(waves)Destroy(waves);if(bottom)Destroy(bottom);Active=null;Unlock();}}
@@ -192,6 +202,7 @@ namespace Minnow.Longline
         {
             if(script!=null){ScriptFrame();return;}
             var k=Keyboard.current;var m=Mouse.current;
+            if(!Net.IsListening&&connecting)Fail("The host left or did not answer. "+Net.DisconnectReason);
             if(!Net.IsListening){Silence();if(Cursor.lockState==CursorLockMode.Locked)Unlock();return;}
             if(k==null||m==null)return;
             if(k.escapeKey.wasPressedThisFrame){Exit();return;}
@@ -319,7 +330,7 @@ namespace Minnow.Longline
                 if(GUI.Button(new Rect(202,300,160,32),"Extra bait    "+extra))extra=9-extra;
                 address=GUI.TextField(new Rect(38,349,190,30),address);
                 if(GUI.Button(new Rect(233,349,130,30),"Join   /   7786"))Connect(-1);
-                GUI.Label(new Rect(38,391,310,43),"Practice only. No company inventory or pay.\nEsc leaves the session.");
+                GUI.Label(new Rect(38,391,310,43),trouble!=""?trouble:"Practice only. No company inventory or pay.\nEsc leaves the session.");
 #if UNITY_EDITOR
                 GUI.Box(new Rect(20,458,360,77),"Game view + audio   /   F7 stops   /   auto slow");
                 if(GUI.Button(new Rect(30,489,106,32),"Record cod"))RecordPull(0);

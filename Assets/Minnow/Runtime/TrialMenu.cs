@@ -9,6 +9,7 @@ namespace Minnow
     {
         public string[] titles, notes, scenes;
         bool picked;
+        float leaveBy;
 
         void Start()
         {
@@ -34,6 +35,8 @@ namespace Minnow
             var k=Keyboard.current;
             if(picked && k!=null && k.leftCtrlKey.isPressed && k.leftShiftKey.isPressed && k.mKey.wasPressedThisFrame)
             {
+                // The same keys crouch, sprint and tie up in Sea Trial, so one press must not end a crew's session.
+                if(Time.unscaledTime>leaveBy){leaveBy=Time.unscaledTime+3;return;}
                 System.Diagnostics.Process.Start(System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName);
                 Application.Quit();
             }
@@ -41,10 +44,19 @@ namespace Minnow
 
         void OnGUI()
         {
-            if(picked)return;
+            if(picked && Time.unscaledTime>leaveBy)return;
             float s=Mathf.Max(1,Screen.height/720f);
             GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));
             float w=Screen.width/s,h=Screen.height/s;
+            if(picked)
+            {
+                GUI.depth=-100;
+                GUI.color=new Color(.04f,.09f,.12f,.92f);
+                GUI.DrawTexture(new Rect(w/2-230,h/2-32,460,64),Texture2D.whiteTexture);
+                GUI.color=Color.white;
+                GUI.Box(new Rect(w/2-230,h/2-32,460,64),"\nPress Left Ctrl + Left Shift + M again to leave this trial.\nA host ends the session for everyone.");
+                return;
+            }
             GUI.color=new Color(.04f,.09f,.12f);
             GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture);
             GUI.color=Color.white;
@@ -60,7 +72,7 @@ namespace Minnow
                     Open(i);
                 GUI.Label(new Rect(x+266,y,400,row-12),notes[i],new GUIStyle(small){alignment=TextAnchor.MiddleLeft});
             }
-            GUI.Label(new Rect(0,h-50,w,22),"Left Ctrl + Left Shift + M returns here from any trial (the program restarts).",small);
+            GUI.Label(new Rect(0,h-50,w,22),"Left Ctrl + Left Shift + M, pressed twice, returns here from any trial (the program restarts).",small);
             if(GUI.Button(new Rect(w/2-60,h-28,120,24),"Quit"))Application.Quit();
         }
     }

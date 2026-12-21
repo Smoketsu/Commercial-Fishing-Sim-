@@ -32,7 +32,8 @@ namespace Minnow.Marine
         RailHud meter;
         Waters area=Waters.GullInlet;
         Season season;
-        string address="127.0.0.1";
+        string address="127.0.0.1",trouble="";
+        bool connecting;
         int seat,sequence,epoch,frame,lastBits=-1;
         float aim=90,lift=10,sim;
         int guide;
@@ -81,11 +82,22 @@ namespace Minnow.Marine
         }
         bool closeView=true;
         void Connect(int mode,int filmSeed=-1){
-            closeView=true;
+            if(Net.IsListening||Net.ShutdownInProgress)return;
+            if(mode<0&&(!System.Net.IPAddress.TryParse(address,out var ip)||
+                ip.AddressFamily!=System.Net.Sockets.AddressFamily.InterNetwork)){
+                trouble="Enter the host IPv4 address.";return;
+            }
+            closeView=true;trouble="";connecting=true;remote.Forget();seat=0;lastBits=-1;
             Transport.SetConnectionData(mode<0?address:"127.0.0.1",7788,"0.0.0.0");
-            if(mode<0){Net.StartClient();return;}
+            if(mode<0){if(!Net.StartClient())Leave("Could not start networking.");return;}
             PlayerPrefs.SetInt("Marine18Practice-Epoch",++epoch);PlayerPrefs.Save();
-            Host=new Practice(epoch,mode,filmSeed<0?Random.Range(0,2):filmSeed,book,area,season,filmSeed>=0);Net.StartHost();
+            Host=new Practice(epoch,mode,filmSeed<0?Random.Range(0,2):filmSeed,book,area,season,filmSeed>=0);
+            if(!Net.StartHost())Leave("Could not host. Another program may be using port 7788.");
+        }
+        void Leave(string message){
+            Cursor.lockState=CursorLockMode.None;if(Net.IsListening)Net.Shutdown();
+            Host=null;ReturnToGuide();guide=0;records=chartView=connecting=false;
+            remote.Forget();seat=0;lastBits=-1;trouble=message;
         }
         public void Register(MarinePeer p){
             for(int i=1;i<=6;i++)if(!peers[i]){peers[i]=p;p.Seat=i;Host.Join(i);if(i==1)seat=i;return;}
@@ -109,12 +121,11 @@ namespace Minnow.Marine
         }
         void Update(){
             if(Keyboard.current!=null&&Keyboard.current.f7Key.wasPressedThisFrame)ToggleFilm();
+            if(!Net.IsListening&&connecting){Leave("The host left or did not answer. "+Net.DisconnectReason);return;}
             if(!Net.IsListening){if(comparison!=0)CompareStep();else Observe();return;}
             var k=Keyboard.current;var m=Mouse.current;
             if(k!=null&&m!=null){
-                if(k.escapeKey.wasPressedThisFrame){
-                    Cursor.lockState=CursorLockMode.None;Net.Shutdown();Host=null;ReturnToGuide();guide=0;records=chartView=false;remote.Tick=-1;remote.Epoch=0;seat=0;lastBits=-1;return;
-                }
+                if(k.escapeKey.wasPressedThisFrame){Leave("");return;}
                 if(k.f1Key.wasPressedThisFrame){guide=(guide+1)%3;records=false;}
                 if(k.f2Key.wasPressedThisFrame){guide=0;records=!records;}
                 chartView=k.tabKey.isPressed;
@@ -243,9 +254,10 @@ namespace Minnow.Marine
                 if(Regional.Allows(area,10)&&GUI.Button(new Rect(949,212,300,38),"Line camera    /    Hook 07"))Connect(10,0);
                 address=GUI.TextField(new Rect(32,614,155,32),address,48);
                 if(GUI.Button(new Rect(192,614,91,32),"Join"))Connect(-1);
+                GUI.Label(new Rect(294,614,640,38),trouble,text);
                 return;
             }
-            var v=State;if(v==null||v.Tick<0)return;
+            var v=State;if(v==null||v.Tick<0){GUI.Label(new Rect(34,61,1200,42),"Joining crew    /    Esc to leave",text);return;}
             GUI.Label(new Rect(34,61,1200,42),$"{Regional.Place(v.Area)}   ·   {v.Season}   /   Seat {seat}   /   {v.Prompt}",text);
             GUI.Box(new Rect(16,595,1248,114),"");
             string controls=v.Mode==5?(v.Event=="Deck"?"L gloves    Click throw    Hold R catch    G drop    E lid    I deposit    T toss at chest":"Click strike or lift    Hold left to reel    Right to ease    Mouse to track and pump"):

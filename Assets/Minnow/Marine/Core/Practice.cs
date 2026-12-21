@@ -23,6 +23,8 @@ namespace Minnow.Marine
         public string Prompt="",Event="";
         public V Tip;
         public readonly Pose[] Fish=new Pose[16];
+        // Epochs only order one host's runs. Another PC keeps its own count, so forget them between sessions.
+        public void Forget(){Epoch=0;Tick=-1;}
         public byte[] Write(){
             using var stream=new MemoryStream(700);using var w=new BinaryWriter(stream);
             void Vec(V v){w.Write(v.X);w.Write(v.Y);w.Write(v.Z);}

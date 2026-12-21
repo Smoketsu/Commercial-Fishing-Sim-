@@ -33,17 +33,22 @@ namespace Minnow
         bool evidenceStarted;
         ulong Me=>net.LocalClientId+1;
 
+        // Raise the matching number whenever a struct sent over the network changes layout.
+        // This is the only place that sets it. The scene generator reads it from here.
+#if MINNOW_COMMERCIAL
+        public const ushort Protocol=19;
+#else
+        public const ushort Protocol=17;
+#endif
+        public const ushort NetPracticeProtocol=21;
+
         void Awake()
         {
             Active=this;
             Application.runInBackground=true;
             PrepareDial();PrepareGlyphs();
             Time.fixedDeltaTime=Motor.Dt;
-#if MINNOW_COMMERCIAL
-            net.NetworkConfig.ProtocolVersion=19;
-#else
-            net.NetworkConfig.ProtocolVersion=17;
-#endif
+            net.NetworkConfig.ProtocolVersion=Protocol;
             net.NetworkConfig.ConnectionApproval=true;
             net.ConnectionApprovalCallback=Approve;
             net.OnClientDisconnectCallback+=Disconnected;

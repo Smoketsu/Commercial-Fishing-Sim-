@@ -30,6 +30,14 @@ namespace Minnow.Marine
             Assert.AreEqual(StockKind.Pollock,v.Fish[0].Kind);
             Assert.IsFalse(Regional.Has(Waters.IceStrait,StockKind.Mackerel));
         }
+        [Test] public void AcceptsAnotherHostWithAnOlderCount(){
+            var view=new Display();
+            Assert.IsTrue(view.Read(new Display{Epoch=12,Tick=900}.Write()));
+            var next=new Display{Epoch=3,Tick=2}.Write();
+            Assert.IsFalse(view.Read(next),"Late frames of an old run stay refused within one session");
+            view.Forget();
+            Assert.IsTrue(view.Read(next));
+        }
         [Test] public void RigInventory(){
             foreach(StockKind k in System.Enum.GetValues(typeof(StockKind)))
             foreach(string prefix in new[]{"","Atlantic"})

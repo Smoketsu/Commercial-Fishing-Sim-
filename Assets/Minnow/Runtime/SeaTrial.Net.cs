@@ -84,13 +84,9 @@ namespace Minnow
         void ConfigureNet(bool enabledRig)
         {
             RemoveNet();
-#if MINNOW_COMMERCIAL
-            net.NetworkConfig.ProtocolVersion=19;
-#else
-            net.NetworkConfig.ProtocolVersion=17;
-#endif
+            net.NetworkConfig.ProtocolVersion=Protocol;
             if(!enabledRig)return;
-            net.NetworkConfig.ProtocolVersion=21;
+            net.NetworkConfig.ProtocolVersion=NetPracticeProtocol;
             netPractice=true;
             sim.FitNet(true);
         }

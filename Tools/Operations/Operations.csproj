@@ -6,6 +6,9 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
+  <!-- Archived 1.9 study, not a test of the current game. The buyer and ledger are the current ones from Assets/Minnow/Core.
+       Marine/, Processing/ and deps/ are pinned to the commits the published results were made with, so their rules
+       (for example cutter wear) are older than the game's. Test current rules with Tools/Marine and Tools/Processing. -->
   <ItemGroup>
     <Compile Include="../../Assets/Minnow/Core/*.cs" Exclude="../../Assets/Minnow/Core/FishFight.cs;../../Assets/Minnow/Core/Grounds.cs;../../Assets/Minnow/Core/Navigation.cs;../../Assets/Minnow/Core/Plotter.cs;../../Assets/Minnow/Core/Bell*.cs"/>
     <Compile Include="../NetTrial/Trial.cs"/>

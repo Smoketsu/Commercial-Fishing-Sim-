@@ -24,7 +24,7 @@
 
 Foundation 0.1–0.3 is an **importable Unity 6.0 LTS HDRP implementation**. This repository contains the game code, installer, generator and tests. Start with a fresh High Definition 3D project. Opening the repository root directly in Unity will skip the template and package setup.
 
-**Validation status** — The portable simulation and test tools have been exercised. Unity compilation, the generated scene, a Windows build and live multiplayer are pending. See [test results and outstanding checks](Docs/Testing.md).
+**Validation status** — The game compiles in Unity 6000.0.58f1, its Edit Mode and Play Mode tests pass and Windows builds have been played, including multiplayer drills. Several two-player exercises are still open. See the [Unity integration status](Docs/Unity-Integration-Status.md) for the latest results and what has not been played.
 
 ## First launch on Windows
 
