@@ -24,7 +24,10 @@ namespace Minnow
         readonly Dictionary<int,Sailor> reserved=new Dictionary<int,Sailor>();
         bool publish;
         bool testRequest=false; // True only while the test menu is hosting or joining. Picks the test save folder and protocol.
-        RailKit railChoice; // Host only. The captain's pick when the company owns both kits. Not saved: a reload fits the newest.
+        RailKit railChoice; // Host only. The captain's pick for this contract when the company owns both kits. Not saved.
+        // Host only. The kit to fit next: the captain's pick, or else the one that catches the signed contract's fish.
+        RailKit NextRail=>railChoice!=RailKit.None || company.Book.Trade==null || company.Book.Continue?railChoice:
+            company.Book.Trade.KitFor(company.Book.Contract.Fish,RailKit.None);
         float nextReportRequest;
         public void RequestReport(ulong sender)
         {
@@ -156,6 +159,7 @@ namespace Minnow
         void PortTransition(TripStage before)
         {
             var after=company.Book.Stage;
+            if(before!=after && after==TripStage.Cleared)railChoice=RailKit.None; // The next contract may need the other kit.
             if(before!=after && (after==TripStage.Sailing || after==TripStage.Settlement))
             {
                 reserved.Clear();
@@ -165,7 +169,7 @@ namespace Minnow
                     Region.Use(company.Book.Contract.Region); // Before the trip, whose storm and schools depend on it.
                     sim.StartTrip(company.Book.Last.Seed);
                     // Before the grounds open, because each kit also places its own fish. Clear the last trip's kit first.
-                    var rail=Fitting(company.Book,railChoice);
+                    var rail=Fitting(company.Book,NextRail);
                     sim.FitNet(false);sim.FitLine(false);
                     if(rail==RailKit.Net)sim.FitNet(true,true);else sim.FitLine(rail==RailKit.Longline);
                     sim.EnableGrounds(company.Book.Last.Seed);
@@ -298,7 +302,7 @@ namespace Minnow
             if(!publish || company==null || local==null) return;
             company.Book.CounterReady=CanInstall!=null || Simulated;
             company.Book.SimulatedFits=CanInstall==null && Simulated;
-            company.Book.Rail=railChoice;
+            company.Book.Rail=NextRail;
             var data=PortCodec.Report(company.Book);
             ReadBoard(data);
             local.ReportRpc(data);

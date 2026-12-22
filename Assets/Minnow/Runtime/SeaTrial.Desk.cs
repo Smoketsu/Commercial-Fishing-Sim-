@@ -167,7 +167,8 @@ namespace Minnow
             if(b.Trade.Owns(Installation.Net) && b.Trade.Owns(Installation.LineKit) && !OwnsHeron(b))
             {
                 bool ring=b.Trade.Fit(b.Rail)==RailKit.Net; // The kit that will be fitted next.
-                if(GUILayout.Button($"Next trip:  {(ring?"Net":"LineKit")}     /     Fit the {(ring?"LineKit":"Net")} instead"))
+                if(b.Continue)GUILayout.Label("The kit your contract needs is fitted when you sign. You can change it between days.");
+                else if(GUILayout.Button($"Next trip:  {(ring?"Net":"LineKit")}     /     Fit the {(ring?"LineKit":"Net")} instead"))
                     Request(PortAction.Rail,(int)(ring?RailKit.Longline:RailKit.Net));
             }
             GUILayout.Label("Heron is the Blue Heron, a bigger boat with a stern net, a packing line and a hold for 12 boxes. She replaces Tin Minnow from the next trip. Tin Minnow's net and line kit do not fit her.");

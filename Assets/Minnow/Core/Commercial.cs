@@ -27,6 +27,10 @@ namespace Minnow
         public const int LastPeriod=255;            // The save has one byte for the contract number.
         public bool Owns(Installation item)=>purchases.Any(p=>p.Item==item);
         public int Capacity=>Owns(Installation.Heron)?12:6;
+        // The kit that catches a contract's fish, when the company owns it. Otherwise choice, the captain's last pick.
+        public RailKit KitFor(MarketFish fish,RailKit choice)=>
+            fish==MarketFish.Herring && Owns(Installation.Net)?RailKit.Net:
+            (fish==MarketFish.Cod || fish==MarketFish.Halibut) && Owns(Installation.LineKit)?RailKit.Longline:choice;
         // The kit on Tin Minnow's port rail, where only one fits. choice: the captain's pick, used when the company owns both.
         // Without a pick the newest purchase is fitted.
         public RailKit Fit(RailKit choice)

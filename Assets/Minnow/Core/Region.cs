@@ -40,6 +40,9 @@ namespace Minnow
                 Fish=new[]{MarketFish.Herring},
                 Weather=new[]{TripWeather.Unsettled,TripWeather.Rough},
                 Threats=new[]{new ThreatRule(ThreatKind.Sharks,MarketFish.Herring,false)}},
+            new Region{Id=RegionId.NeedleSound,Code="q3.needle-sound.01",Name="Needle Sound",From=3,Open=true,Share=90,
+                Fish=new[]{MarketFish.Cod,MarketFish.Halibut},
+                Weather=new[]{TripWeather.Fair,TripWeather.Unsettled,TripWeather.Rough}},
         };
         public static Region Of(RegionId id)=>Array.Find(All,r=>r.Id==id);
 

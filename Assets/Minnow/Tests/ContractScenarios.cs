@@ -99,6 +99,83 @@ namespace Minnow
                     Power(TripWeather.Fair)==0 && Power(TripWeather.Rough)>=.95f,"weather of a day");
             }
         }
+        // Walks a swimmer into every stretch of a coast. clearance: metres to the nearest shore of the region in use. They must stay wet and never jump.
+        static void WalkShore(Func<V,float> clearance,V[] land)
+        {
+            for(int i=0;i<land.Length;i++)
+            {
+                V a=land[i],b=land[(i+1)%land.Length],mid=(a+b)/2;
+                V side=V.Normalize(new V(b.Z-a.Z,0,a.X-b.X));
+                if(clearance(mid+side)<0)side=-side;
+                V p=mid+side*2;
+                if(clearance(p)<1)continue; // Off the chart, or two coasts that meet.
+                for(int k=0;k<60;k++)
+                {
+                    V next=InletShore.Water(p-side*.08f,true);
+                    Check(clearance(next)>=.3f && V.Distance(p,next)<.3f,"swimmer at the shore "+i);
+                    p=next;
+                }
+            }
+        }
+        // Steers a boat straight at goal for 400 seconds. It must never touch. room: metres each hull keeps, small boat then Blue Heron.
+        static void SailAt(Func<V,float> clearance,V from,V goal)
+        {
+            foreach(float room in new[]{3f,3.5f})
+            {
+                V at=from;
+                for(int k=0;k<60*400;k++)
+                {
+                    at+=Region.Fend(at,V.Normalize(goal-at)*5,room)*Motor.Dt;
+                    if(clearance(at)<room-3.2f)throw new Exception("ran aground "+BellWater.EN(at));
+                }
+            }
+        }
+        static void NeedleWater()
+        {
+            var map=NeedleSound.Map;
+            try
+            {
+                Region.Use(RegionId.NeedleSound);
+                Check(Soundings.Depth(Harbor.Berth)>4 && !Region.Shoal(Harbor.Berth) && Region.Shoal(map.Stacks[0].Point+V.UnitX*20),"berth and warning");
+                foreach(var land in map.Land)WalkShore(map.Clearance,land);
+                foreach(var stack in map.Stacks)
+                {
+                    WalkShore(map.Clearance,NeedleArt.Rim(stack));
+                    SailAt(map.Clearance,stack.Point+Soundings.Unit(70)*(stack.Radius+60),stack.Point);
+                }
+                foreach(var goal in new[]{NeedleSound.Lighthouse,ChartedWater.P(700,-50),ChartedWater.P(700,1100),ChartedWater.P(2200,800)})SailAt(map.Clearance,ChartedWater.P(850,480),goal);
+                // Every ground is deep, clear of rock, and at most one turn away from the quay.
+                void Reach(V p,string name,float room)
+                {
+                    bool Turn()
+                    {
+                        for(int e=100;e<1900;e+=50)for(int n=100;n<1400;n+=50)
+                        {V via=ChartedWater.P(e,n);if(map.Leg(Harbor.Berth,via) && map.Leg(via,p))return true;}
+                        return false;
+                    }
+                    Check(map.Clearance(p)>room && map.Depth(p)>15 && (map.Leg(Harbor.Berth,p) || Turn()),"no way to "+name);
+                }
+                foreach(var g in map.Bottom)Reach(g.Point,g.Name,80);
+                foreach(var b in map.Banks)Reach(b.Point,b.Name,40);
+                // The scenery stands on the land the rules know, and leaves the sea open.
+                foreach(var p in new NeedleArt().Faces.Values.SelectMany(f=>f))
+                    if(p.Y>.5f && map.Shore(p)>3)throw new Exception("scenery over open water "+ChartedWater.EN(p));
+                var w=new Watch();w.StartTrip(5);w.FitLine(true);w.EnableGrounds(5);
+                Check(w.Grounds.Groups.Count(g=>g.Species==StockKind.Cod)==3 && w.Grounds.Groups.Count(g=>g.Species==StockKind.Halibut)==2 &&
+                    w.Grounds.Patch(w.Grounds.Groups[1].Center)==1,"schools");
+            }
+            finally{Region.Use(RegionId.GullInlet);}
+            var offers=Enumerable.Range(0,60).Select(n=>(Early:Contracts.Offers(Firm(n),2,4,600,x=>x==Installation.LineKit),
+                Later:Contracts.Offers(Firm(n),3,4,600,x=>x==Installation.LineKit))).ToArray();
+            Check(offers.All(o=>o.Early.All(c=>c.Region!=RegionId.NeedleSound) && o.Later.Any(c=>c.Region==RegionId.NeedleSound)),"offered from contract three");
+            // Signing fits the kit the contract needs, if the company has it.
+            var firm=Tester();
+            RailKit Kit(MarketFish fish)=>firm.Book.Trade.KitFor(fish,RailKit.None);
+            Check(Kit(MarketFish.Cod)==RailKit.None && Kit(MarketFish.Herring)==RailKit.None,"no kit owned");
+            Check(firm.TestGear(Installation.LineKit,true) && firm.TestGear(Installation.Net,true),"both kits");
+            Check(Kit(MarketFish.Cod)==RailKit.Longline && Kit(MarketFish.Halibut)==RailKit.Longline && Kit(MarketFish.Herring)==RailKit.Net &&
+                firm.Book.Trade.KitFor(MarketFish.Mackerel,RailKit.Longline)==RailKit.Longline,"kit for the fish");
+        }
         static void RegionSwitch()
         {
             V deep=BellWater.P(1300,1000),beach=BellWater.P(150,800); // Open water, and dry land, at Bell Bank.
@@ -116,32 +193,10 @@ namespace Minnow
                 Check(InletShore.Open(deep,true) && !InletShore.Open(beach,true) && !Soundings.Leg(deep,beach) &&
                     Soundings.Leg(BellWater.Routes[1][0],BellWater.Routes[1][1],1),"coast");
                 Check(Banks.All.All(b=>BellWater.Map.Depth(b.Point)>5) && HerringGround.All.Length==2 && BottomGround.All.Length==0,"grounds");
-                // Walk a swimmer into every stretch of the first shore. They must stay wet and never jump.
-                var land=BellWater.Land[1];
-                for(int i=0;i<land.Length;i++)
-                {
-                    V a=land[i],b=land[(i+1)%land.Length],mid=(a+b)/2;
-                    V side=V.Normalize(new V(b.Z-a.Z,0,a.X-b.X));
-                    if(BellWater.Map.Clearance(mid+side)<0)side=-side;
-                    V p=mid+side*2;
-                    for(int k=0;k<60;k++)
-                    {
-                        V next=InletShore.Water(p-side*.08f,true);
-                        Check(BellWater.Map.Clearance(next)>=.3f && V.Distance(p,next)<.3f,"swimmer at the shore "+i);
-                        p=next;
-                    }
-                }
+                WalkShore(p=>BellWater.Map.Clearance(p),BellWater.Land[1]);
                 // Sail at the reef, a buoy, an island and all four edges. The boat always stops short, and a clear course is never touched.
                 foreach(var goal in new[]{BellWater.Reef,BellWater.Low,BellWater.P(900,400),BellWater.P(2100,1000),BellWater.P(1300,1600),BellWater.P(1200,-100)})
-                foreach(float room in new[]{3f,3.5f})
-                {
-                    V at=BellWater.P(1300,740);if(goal==BellWater.Low)at=BellWater.P(520,570);
-                    for(int k=0;k<60*400;k++)
-                    {
-                        at+=Region.Fend(at,V.Normalize(goal-at)*5,room)*Motor.Dt;
-                        if(BellWater.Map.Clearance(at)<room-3.2f)throw new Exception("ran aground "+BellWater.EN(at));
-                    }
-                }
+                    SailAt(p=>BellWater.Map.Clearance(p),goal==BellWater.Low?BellWater.P(520,570):BellWater.P(1300,740),goal);
                 V speed=new V(5,.4f,1); // Metres a second, with some heave.
                 foreach(var route in BellWater.Routes)foreach(var stop in route.Skip(1))Check(Region.Fend(stop,speed,3.5f)==speed,"clear course");
                 Check(!Region.Shoal(Harbor.Berth) && !Region.Shoal(deep) && Region.Shoal(BellWater.Reef+V.UnitX*130),"shoal warning");
