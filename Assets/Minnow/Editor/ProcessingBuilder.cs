@@ -131,7 +131,7 @@ namespace Minnow.Editor
         // Reads one fish file into a still mesh. source: file to read. path: where the finished mesh is saved.
         static Mesh FishMesh(string source, string path)
         {
-            const float length = .48f, nose = .22f;              // metres: fish length, and nose position ahead of the tray centre
+            const float length = .48f, nose = .22f, drop = .025f; // metres: fish length, nose position ahead of the tray centre, and how far a flat fish sits below an upright one
             var raw = AssetDatabase.LoadAssetAtPath<TextAsset>(source);
             if (!raw)
                 throw new InvalidOperationException("Missing fish " + source);
@@ -145,11 +145,12 @@ namespace Minnow.Editor
             var uv = new Vector2[count];                         // position of each point on the painted skin
             for (int i = 0; i < count; i++)
             {
-                // The file has the nose at x = 0 and tail at x = 1. Turn it so the nose faces +X, as the sorting table expects.
+                // The file has the nose at x = 0 and tail at x = 1. Turn it so the nose faces +X, as the sorting table expects,
+                // and lay it on its side with its back toward +Z, as a dead fish lies.
                 var p = Point();
-                points[i] = new Vector3(nose - p.x * length, p.y * length, -p.z * length);
+                points[i] = new Vector3(nose - p.x * length, p.z * length - drop, p.y * length);
                 var n = Point();
-                normals[i] = new Vector3(-n.x, n.y, -n.z);
+                normals[i] = new Vector3(-n.x, n.z, n.y);
                 uv[i] = new Vector2(r.ReadSingle(), r.ReadSingle());
                 r.ReadSingle();                                  // joint number, unused on a still fish
             }
