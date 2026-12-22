@@ -17,6 +17,7 @@ namespace Minnow
         {
             yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
             var trial=SeaTrial.Active;
+            Assert.That(trial.view.MissingGear(),Is.Null);
             trial.HostLineTrial();
             yield return new WaitForSecondsRealtime(2);
             Assert.That(trial.net.IsHost,Is.True);
@@ -49,6 +50,25 @@ namespace Minnow
             yield return new WaitForSecondsRealtime(.2f);
             Assert.That(trial.LatestLine.Powered,Is.False);
             Assert.That(trial.LatestLine.Line.Drive,Is.EqualTo(Drive.Brake));
+        }
+        // An old scene must refuse to start rather than sail without its hauler.
+        [UnityTest]
+        public IEnumerator OldSceneRefusesToStart()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var copy=Object.Instantiate(SeaTrial.Active.view.gear.gameObject); // The model holder, to be thinned out.
+            Object.DestroyImmediate(copy.transform.Find("HaulerStand").gameObject);
+            var root=new GameObject("Old scene");root.SetActive(false);        // Off, so nothing starts before it is set up.
+            var old=root.AddComponent<SeaTrial>();
+            var boat=new GameObject("Old boat");boat.SetActive(false);        // Stays off. Only its list of models is read.
+            old.view=boat.AddComponent<ShipView>();old.view.gear=copy.transform;
+            Assert.That(old.view.MissingGear(),Is.EqualTo("HaulerStand"));
+            LogAssert.Expect(LogType.Error,"Generate Sea Trial again. This scene has no HaulerStand.");
+            root.SetActive(true);
+            Assert.That(old.enabled,Is.False);
+            Assert.That(SeaTrial.Active,Is.Not.EqualTo(old));
+            Object.Destroy(root);Object.Destroy(boat);Object.Destroy(copy);
+            yield return null;
         }
         static FieldInfo Field(string name)=>typeof(SeaTrial).GetField(name,BindingFlags.Instance|BindingFlags.NonPublic);
         [UnityTearDown]

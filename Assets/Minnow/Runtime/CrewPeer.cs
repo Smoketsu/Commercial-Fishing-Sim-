@@ -63,7 +63,19 @@ namespace Minnow
     public sealed class CrewPeer : NetworkBehaviour
     {
         public ulong Key=>OwnerClientId+1;
-        public override void OnNetworkSpawn() => SeaTrial.Active.Register(this);
+        // How this player looks: the CrewLook number they chose, or 0 for the usual look of their place. The host keeps it, so every PC draws the same.
+        public readonly NetworkVariable<ulong> Look=new NetworkVariable<ulong>(0,NetworkVariableReadPermission.Everyone,NetworkVariableWritePermission.Server);
+        public override void OnNetworkSpawn()
+        {
+            if(IsOwner)LookRpc(CrewWardrobe.Mine);
+            SeaTrial.Active.Register(this);
+        }
+        // look: a CrewLook number. Only the first real one counts, because each change makes every PC rebuild the figure.
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void LookRpc(ulong look,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId && Look.Value==0)Look.Value=look;
+        }
         public override void OnNetworkDespawn()
         {
             if (SeaTrial.Active!=null) SeaTrial.Active.Unregister(this);

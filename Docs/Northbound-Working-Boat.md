@@ -2,7 +2,7 @@
 
 The 34 m Northbound sails in the main game. She sets and lifts crab pots, keeps king crab alive in four live wells, and sells it.
 
-**Status:** in Unity she compiles, her model and the Sea Trial scene build, and all 285 Edit Mode tests passed at commit 1768a46. Play Mode, a Windows build, two players and keyboard play have not been checked yet.
+**Status:** merged with the combined update (PR 39). Its Edit Mode tests, her Play Mode test, the Windows builds and the scripted two-window trip passed. Nobody has played her with a keyboard yet, and her frame rate has not been measured.
 
 ## Try her
 
@@ -97,7 +97,7 @@ The names a change is most likely to need:
 | `Crab` | Her working deck: the real one on the host, the newest packet on a guest |
 | `crabEpoch`, `crabTick` | Trial and tick of that packet. Older ones are ignored |
 | `NorthboundView.follow` | .08 s, the time over which a guest's pot moves from one packet to the next |
-| `NorthboundPracticeProtocol` = 31 | Network version of her practice |
+| `NorthboundPracticeProtocol` = 107 | Network version of her practice |
 
 On screen the pot and the moving table are the ones from the [pot practice](Crab-Pots-2.0.md). The pot is Astra's CrabPot model, or a plain frame if the scene was generated before it. The model's own still pot, line, table and six figures are hidden. The pot passes about 30 cm through the hauler block beside the table, because the practice was measured without that block.
 

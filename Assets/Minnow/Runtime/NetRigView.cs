@@ -132,15 +132,7 @@ namespace Minnow
             view.AddGear("NetBoom",root,foot,Mathf.Atan2(.32f,.71f)*Mathf.Rad2Deg); // Arm turned to reach the tip.
             Pipe(root,rubber,tip,tip-Y*.53f,.014f);
             Pipe(root,iron,tip-Y*.51f,tip-Y*.64f,.037f);
-            Vector3 well=new Vector3(-1.78f,0,-3.49f);
-            Box(rubber,well+Y*.2f,.71f,.39f,.77f);
-            for(int s=-1;s<=1;s+=2)
-            {
-                Box(blue,well+Y*.425f+X*(.34f*s),.04f,.85f,.78f);
-                Box(blue,well+Y*.425f+Z*(.37f*s),.66f,.85f,.04f);
-                Box(gold,well+Y*.85f+X*(.34f*s),.05f,.04f,.78f);
-                Box(iron,well+Y*.85f+Z*(.37f*s),.66f,.04f,.05f);
-            }
+            view.AddGear("LandingWell",root,new Vector3(-1.78f,0,-3.49f),90); // Its two outlets toward the crew.
             webRoot=Group(root,"Wet net",Vector3.zero);
             cloth=new Mesh{name="Seine and leadline"};cloth.MarkDynamic();
             webRoot.gameObject.AddComponent<MeshFilter>().sharedMesh=cloth;

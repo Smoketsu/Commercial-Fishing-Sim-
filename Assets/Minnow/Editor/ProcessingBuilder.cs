@@ -72,6 +72,7 @@ namespace Minnow.Editor
                 foreach (string key in "well stop basket board bin guide sort cut chill cleats blade snag chest out tote cap frost loin glove knife scoop".Split(' '))
                     Bake(key, demo.templates);
                 // Detailed models take the place of these simple ones. A station sits at board height, so table and post hang down to the floor.
+                Swap("well", "LandingWell", Vector3.down * .85f, 90, 1, demo.templates);   // its two outlets at the two gates
                 Swap("stop", "StopPost", Vector3.down, 90, 1, demo.templates);             // button toward +X, the working side
                 foreach (string key in new[] { "board", "bin", "guide" })
                     Swap(key, "SortingTable", Vector3.down * .9f, 90, 1.02f, demo.templates, key == "guide" ? "FFBB37" : null); // the two cutting marks stay. A hair taller, so the fish touch the board
