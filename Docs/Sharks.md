@@ -6,7 +6,7 @@ Sharks are the game's first threat. They follow a net that stays in the water an
 
 ## What the crew sees
 
-1. **Trailing.** An alarm sounds, three fins circle the net and a notice counts down 25 seconds. Nothing is lost yet. With no fish in the net, the sharks only follow it.
+1. **Trailing.** An alarm sounds, three fins circle the net, a **Sharks** label points to them and a notice counts down 25 seconds. Nothing is lost yet. With no fish in the net, the sharks only follow it.
 2. **At the net.** Every 8 seconds a shark takes one fish, for at most a minute. The notice counts the losses.
 3. **Gone.** They do not come back that day.
 

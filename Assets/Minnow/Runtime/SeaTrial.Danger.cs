@@ -145,6 +145,7 @@ namespace Minnow
         void DangerPins(Sailor self,int others)
         {
             var water=latest.Risk.Water;
+            if(ThreatNotice(out _)!=null)PinWorld(NetMiddle().U()+Vector3.up*1.4f,"Sharks",honey); // Points the crew at the fins.
             for(int i=0;i<6;i++)
             {
                 var s=latest.At(i);

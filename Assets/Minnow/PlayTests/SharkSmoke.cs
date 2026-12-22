@@ -30,17 +30,15 @@ namespace Minnow
             yield return new WaitForSecondsRealtime(1.5f);
             Assert.That(watch.Threat.Stage,Is.EqualTo(ThreatStage.Quiet),"no net in the water yet");
 
-            // Pay some net out from the lever, then stop and look at it.
+            // Take the lever, put some net out and look at it.
             void Look(float yaw,float pitch){Field("yaw").SetValue(trial,yaw);Field("pitch").SetValue(trial,pitch);}
             var s=watch.Crew[0];s.Board(new V(-.78f,0,-4.12f));s.Yaw=239;s.Pitch=41;watch.Crew[0]=s;Look(239,41);
             yield return new WaitForSecondsRealtime(.3f);
             void Order(NetOrder order)=>trial.HandleNet(1,order,watch.NetRig.Revision,trial.Latest.Epoch);
             Order(NetOrder.Claim);
-            for(int i=0;i<200 && watch.NetRig.Length<5;i++) // The lever springs back without a held button, so ask again.
-            {
-                if(watch.NetRig.Drive==NetDrive.Brake)Order(NetOrder.Pay);
-                yield return new WaitForFixedUpdate();
-            }
+            // The drum only turns while a real button is held, so put 12 m of net out directly.
+            typeof(NetGear).GetProperty("Length").SetValue(watch.NetRig,12f);
+            yield return new WaitForSecondsRealtime(.2f);
             Assert.That(watch.NetRig.Count,Is.GreaterThan(0),"net in the water");
             yield return new WaitForSecondsRealtime(.5f);
             Assert.That(Seen().Stage,Is.EqualTo(ThreatStage.Warning));

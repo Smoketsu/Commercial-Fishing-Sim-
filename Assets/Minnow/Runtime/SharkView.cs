@@ -14,7 +14,7 @@ namespace Minnow
         const float Near=8;             // Circle at the end of the warning, metres.
         const float Biting=5;           // Circle during the attack, metres.
         const float Pace=3.2f;          // Swimming speed, metres per second.
-        const float Shallow=.42f;       // Depth of the body with the fin showing, metres.
+        const float Shallow=.3f;       // Depth of the body with the fin showing, metres.
         const float Deep=3;             // Depth when hidden or passing under the boat, metres.
 
         readonly Transform hull,root;   // Drawn hull, and the parent of the sharks.
@@ -34,7 +34,7 @@ namespace Minnow
             root=NetRigView.Group(hull,"Sharks",Vector3.zero);
             Shader lit=Shader.Find("HDRP/Lit");
             if(!lit)lit=ship.panel.sharedMaterial.shader;
-            var back=NetRigView.Paint(paints,lit,"Shark back",new Color(.09f,.115f,.13f),0);
+            var back=NetRigView.Paint(paints,lit,"Shark back",new Color(.24f,.28f,.31f),0);
             var belly=NetRigView.Paint(paints,lit,"Shark belly",new Color(.62f,.65f,.64f),0);
             // Front, rear left, rear right and tip. Corners are repeated so each side is flat.
             Vector3 a=new Vector3(0,0,.5f),b=new Vector3(-.07f,0,-.5f),c=new Vector3(.07f,0,-.5f),d=new Vector3(0,1,-.62f);
