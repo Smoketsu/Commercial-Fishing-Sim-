@@ -96,6 +96,16 @@ namespace Minnow
                     Power(TripWeather.Fair)==0 && Power(TripWeather.Rough)>=.95f,"weather of a day");
             }
         }
+        // Signing fits the kit the contract needs, if the company has it.
+        static void KitForFish()
+        {
+            var firm=Tester();
+            RailKit Kit(MarketFish fish)=>firm.Book.Trade.KitFor(fish,RailKit.None);
+            Check(Kit(MarketFish.Cod)==RailKit.None && Kit(MarketFish.Herring)==RailKit.None,"no kit owned");
+            Check(firm.TestGear(Installation.LineKit,true) && firm.TestGear(Installation.Net,true),"both kits");
+            Check(Kit(MarketFish.Cod)==RailKit.Longline && Kit(MarketFish.Halibut)==RailKit.Longline && Kit(MarketFish.Herring)==RailKit.Net &&
+                firm.Book.Trade.KitFor(MarketFish.Mackerel,RailKit.Longline)==RailKit.Longline,"kit for the fish");
+        }
         static void RegionSwitch()
         {
             V deep=BellWater.P(1300,1000),beach=BellWater.P(150,800); // Open water, and dry land, at Bell Bank.
