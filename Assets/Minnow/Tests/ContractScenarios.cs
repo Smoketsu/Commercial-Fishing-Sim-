@@ -152,13 +152,13 @@ namespace Minnow
                 }
                 // Sail at the reef, a buoy, an island and all four edges. The boat always stops short, and a clear course is never touched.
                 foreach(var goal in new[]{BellWater.Reef,BellWater.Low,BellWater.P(900,400),BellWater.P(2100,1000),BellWater.P(1300,1600),BellWater.P(1200,-100)})
-                foreach(bool big in new[]{false,true}) // Tin Minnow, then the Blue Heron.
+                foreach(var (side,reach) in new[]{(3f,6.3f),(3.5f,10f),(5f,18f)}) // Tin Minnow, the Blue Heron and the Northbound, as in KeepOffShoals.
                 {
                     V at=BellWater.P(1300,740);if(goal==BellWater.Low)at=BellWater.P(520,570);
                     for(int k=0;k<60*400;k++)
                     {
-                        at+=Region.Fend(at,V.Normalize(goal-at)*5,big?3.5f:3,big?10:6.3f)*Motor.Dt;
-                        if(BellWater.Map.Clearance(at)<(big?.3f:-.2f) || BellWater.Map.Bare(at)<(big?9.8f:6.1f))throw new Exception("ran aground "+BellWater.EN(at));
+                        at+=Region.Fend(at,V.Normalize(goal-at)*5,side,reach)*Motor.Dt;
+                        if(BellWater.Map.Clearance(at)<side-3.2f || BellWater.Map.Bare(at)<reach-.2f)throw new Exception("ran aground "+BellWater.EN(at));
                     }
                 }
                 V speed=new V(5,.4f,1); // Metres a second, with some heave.

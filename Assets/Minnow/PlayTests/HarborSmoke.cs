@@ -58,6 +58,9 @@ namespace Minnow
                 Assert.That(trial.Latest.A.Pos.Y,Is.EqualTo(.8f).Within(.02f),"stands on Tin Minnow's deck");
                 Assert.That(Shown("Gangway • Tin Minnow") && Shown("Gangway • Display") && !Shown("Gangway • Blue Heron"),Is.True);
                 Assert.That(Deck.Big,Is.False,"a Heron on display is not the crew's boat");
+                var model=GameObject.Find("Heron motion"); // Her drawn model. Find skips hidden objects.
+                Assert.That(model && Vector3.Distance(model.transform.position,Quayside.Display.Origin.U())<.01f,Is.True,"drawn where people walk, not on Tin Minnow");
+                Assert.That(Quaternion.Angle(model.transform.rotation,Quayside.Display.Rotation.U()),Is.LessThan(.1f),"points south");
                 yield return Picture("0 Desk on arrival");
                 Open(Stop.None);
                 Look(180,5);yield return Picture("1 Gangway from the deck");

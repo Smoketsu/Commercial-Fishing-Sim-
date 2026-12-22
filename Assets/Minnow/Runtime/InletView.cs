@@ -110,11 +110,11 @@ namespace Minnow
         {
             Queries=0;
             Viewer=camera;
-            // Another region has its own coast. Only the sun and sky here still follow the time of day.
+            // Another region has its own coast. Only the sun and sky here still follow the time of day, unless its practice hides this scenery.
             bool away=Region.Now.Id!=RegionId.GullInlet;
             if(gameObject.activeSelf==away)gameObject.SetActive(!away);
             if(!scenery || !solarSky)daylight.Restore();
-            if(!scenery && !away)
+            if(!scenery)
             {
                 if(gulls)gulls.Silence();
                 if(wasOn || parts[0].pivot.gameObject.activeSelf)
