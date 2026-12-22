@@ -1,14 +1,15 @@
 {
   "requests": [
-    "Fish sorting table, 0.79 m wide, 0.78 m deep, 1.0 m high to the top of its raised side rails, working surface at 0.9 m. Blue-green cutting-board top, folded stainless side rails, round legs with adjustable feet, cross braces, drain gutter and spout. Part of one fish-processing line on a working boat. Photorealistic food-grade stainless steel with brushed grain, swirling scratches, dents, ground welds and water beads. Blue-green plastic parts are scratched and stained. Fish scales in corners. No lettering, no fish, no ice."
+    "Fish sorting table, 0.79 m wide, 0.78 m deep, 1.0 m high to the top of its raised side rails, working surface at 0.9 m. Blue-green cutting-board top, folded stainless side rails, round legs with adjustable feet, cross braces, drain gutter and spout. Part of one fish-processing line on a working boat. Photorealistic food-grade stainless steel with brushed grain, swirling scratches, dents, ground welds and water beads. Blue-green plastic parts are scratched and stained. Fish scales in corners. No lettering, no fish, no ice.",
+    "Keep the size, the shape, the parts and the layout exactly. Fix the surfaces. (1) Cutting board: many scratches show as rows of separate dots, and they are spread evenly like a pattern. Draw every cut as one continuous thin line with soft uneven depth, hundreds of fine knife cuts mostly running across the board, a few long deep ones, all densest in the middle where fish are cut and crossing at varied angles. No dots. Wear the middle paler, rough and slightly hollow. Stain it with faint brown and pink fish juices, darker along the edges and in the cuts. (2) Edges of the board: small nicks and rounded, bruised corners. (3) Steel: far too clean. Add brushed grain that follows each part, swirling wipe marks, a few shallow dents on the side rails, dull water spots, grey salt haze, brown tea-coloured stains at welds, bolts and seams, and dirt gathered in the drain gutter. (4) Fish scales: the few white blobs in the corners look like confetti. Use small thin translucent scales of varied size, scattered in uneven clusters in the gutter, by the rails and near the drain. (5) A few water beads and a thin wet film near the drain. No lettering."
   ],
   "tris": 12000,
   "stats": {
-    "triangles": 11786,
+    "triangles": 11966,
     "width_m": 0.79,
     "depth_m": 0.78,
     "height_m": 1.0,
     "base_z_m": 0.0,
-    "texture_used": 0.707
+    "texture_used": 0.643
   }
 }
