@@ -34,7 +34,7 @@ namespace Minnow
                     Assert.Less(lod.size,.8f,fish);
                 }
                 // The detailed models must take the place of the simple shapes, except the guide table's yellow cutting marks.
-                foreach(string piece in new[]{"stop/StopPost","board/SortingTable","bin/SortingTable","guide/SortingTable","sleeve/OilskinSleeve"})
+                foreach(string piece in new[]{"stop/StopPost","board/SortingTable","bin/SortingTable","guide/SortingTable","tote/FishTote","cap/ToteLid","sleeve/OilskinSleeve"})
                 {
                     var model=test.templates.Find(piece);
                     Assert.IsNotNull(model,piece);

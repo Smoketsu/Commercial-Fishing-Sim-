@@ -85,14 +85,11 @@ namespace Minnow
                 }
                 for(int i=0;i<3;i++)NetRigView.Pipe(root,rope,mid+Y*(.06f+i*.09f),mid+Y*(.13f+i*.09f),.2f-.015f*i);
             }
-            // The model's float sits .32 m up, and its flag must point along +X.
+            // Each model's float sits .32 m up, and its flag must point along +X.
             floatA=NetRigView.Group(root,"First marker",Vector3.zero);
             view.AddGear("FlagBuoy",floatA,-Y*.32f,180);
-            // The white-flagged marker keeps its simple shapes until its model is approved.
             floatB=NetRigView.Group(root,"Second marker",Vector3.zero);
-            NetRigView.Part(floatB,PrimitiveType.Sphere,orange,Y*.05f,new Vector3(.4f,.5f,.4f));
-            NetRigView.Pipe(floatB,iron,Y*.25f,Y*1.3f,.014f);
-            NetRigView.Part(floatB,PrimitiveType.Cube,white,Y*1.15f+X*.14f,new Vector3(.28f,.2f,.02f));
+            view.AddGear("FlagBuoyWhite",floatB,-Y*.32f,180);
             Transform Weight(string name)
             {
                 var t=NetRigView.Group(root,name,Vector3.zero);

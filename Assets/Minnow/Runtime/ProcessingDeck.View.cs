@@ -136,8 +136,15 @@ namespace Minnow.Processing
         Vector3 Carry(int i)
         {
             var s = p.Crew[i];
-            return s.Pos.U() + Quaternion.Euler(0, i == seat ? yaw : s.Yaw, 0) * new Vector3(i == seat ? -.22f : 0,
+            var at = s.Pos.U() + Quaternion.Euler(0, i == seat ? yaw : s.Yaw, 0) * new Vector3(i == seat ? -.22f : 0,
                 (s.Braced != 0 ? .89f : 1.015f) - (i == seat ? .13f : 0), i == seat ? .38f : .51f);
+            if (heron)
+            {
+                // Lift the tray over the three sorting tables. over: 0 = clear of them, 1 = above them. Metres on deck.
+                float over = Mathf.Min(Mathf.InverseLerp(.78f, .91f, at.x), Mathf.InverseLerp(-2.3f, -2.15f, at.z), Mathf.InverseLerp(1.15f, 1, at.z));
+                at.y = Mathf.Lerp(at.y, Mathf.Max(at.y, 1.1f), over); // 1.1 clears the dividers and the fish
+            }
+            return at;
         }
         Vector3 Centre(int i)
         {

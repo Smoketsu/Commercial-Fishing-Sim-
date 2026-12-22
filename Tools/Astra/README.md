@@ -40,10 +40,10 @@ Give real dimensions in the request. Then in Unity choose **Minnow → Import As
 
 | Scene | Builder | Models |
 | --- | --- | --- |
-| Sea Trial, net and longline kits | `BoatBuilder` keeps one hidden copy of each in `ShipView.gear`. `NetRigView`, `NetCatchView` and `LineKitView` copy them when that kit is aboard | NetWinchFrame, NetDrum, NetRoller, NetControlStand, NetLever, NetBoom, PackingCod, PackingMackerel, FlagBuoy |
-| Fish-packing practice | `ProcessingBuilder.Swap` and `Fish` | StopPost, SortingTable, OilskinSleeve, PackingCod, PackingMackerel |
+| Sea Trial, net and longline kits | `BoatBuilder` keeps one hidden copy of each in `ShipView.gear`. `NetRigView`, `NetCatchView` and `LineKitView` copy them when that kit is aboard | NetWinchFrame, NetDrum, NetRoller, NetControlStand, NetLever, NetBoom, PackingCod, PackingMackerel, FlagBuoy, FlagBuoyWhite |
+| Fish-packing practice | `ProcessingBuilder.Swap` and `Fish` | StopPost, SortingTable, FishTote, ToteLid, OilskinSleeve, PackingCod, PackingMackerel |
 
-CrabPot, LobsterTrap and LineHaulerWheel are not placed in a scene yet.
+CrabPot, LobsterTrap, LineHaulerWheel and RoundBuoy are not placed in a scene yet.
 
 ## Texture sizes
 
