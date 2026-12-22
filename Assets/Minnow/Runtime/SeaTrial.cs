@@ -34,16 +34,17 @@ namespace Minnow
         bool evidenceStarted;
         ulong Me=>net.LocalClientId+1;
 
-        // Raise the matching number whenever a struct sent over the network changes layout or a new Mode is added.
+        // Raise the matching number whenever a struct sent over the network changes layout, a new Mode is added, or a region or
+        // offer changes, because every player works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=42;
+        public const ushort Protocol=61;
 #else
-        public const ushort Protocol=41;
+        public const ushort Protocol=60;
 #endif
         public const ushort NetPracticeProtocol=21;
         public const ushort LinePracticeProtocol=22;
-        public const ushort TestProtocol=43; // Test companies. Raise it with either number above.
+        public const ushort TestProtocol=62; // Test companies. Raise it with either number above.
         public const ushort NetFishingProtocol=24;
         public const ushort HeronPracticeProtocol=26;
 
