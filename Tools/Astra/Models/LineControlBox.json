@@ -1,0 +1,14 @@
+{
+  "requests": [
+    "Small hydraulic control box that is bolted to the side of a table, no post. Exact sizes: body 0.33 m wide, 0.13 m deep, 0.22 m high, centred left to right. Cast weatherproof steel box with rounded corners, a bolted lid and a gasket. On the front face three push buttons 0.072 m across in a row, 0.10 m apart, the middle one in the centre: red, yellow, green from left to right, each standing out 0.03 m with a low metal guard ring. On top, centred, a rubber boot with a slot for a separate lever; no lever. A bracket with four bolts on the back, and two hydraulic fittings underneath, each with a short hose stub. The bottom of the hose stubs is on the ground. Part of one commercial longline station on a steel fishing boat. Photorealistic. Marine blue enamel worn to bare galvanised steel on working edges, rust at welds and feet, dried bait and a few fish scales in corners, salt staining, wet surfaces. Varied, uneven wear: worn areas of clearly different size and shape, never repeated and never evenly sprinkled. No lettering, no rope, no hooks.\nTexture rules: every scratch, crack or line is at least two texture pixels wide and fades at its edges, otherwise it breaks into dashes. Scratches are slightly curved, never in neat parallel groups. No concentric rings or ripple patterns. Grooves are shallow."
+  ],
+  "tris": 8000,
+  "stats": {
+    "triangles": 7976,
+    "width_m": 0.408,
+    "depth_m": 0.172,
+    "height_m": 0.403,
+    "base_z_m": 0.0,
+    "texture_used": 0.809
+  }
+}
