@@ -54,7 +54,7 @@ namespace Minnow
             void StartBox()
             {
                 GUILayout.BeginArea(new Rect(408,40,320,196),GUI.skin.box);
-                GUILayout.Label("<b> TEST COMPANY    /    Never touches real saves </b>");
+                GUILayout.Label("<b> TEST COMPANY    /    Separate saves </b>");
                 GUILayout.Label("Add money, fit any gear, pick the day, weather and time, and sail alone. Uses the callsign, slot, address and port on the left.");
                 GUI.enabled=!trial.running && !trial.net.ShutdownInProgress;
                 if(GUILayout.Button("Host test company    /    Start or resume",GUILayout.Height(32)))trial.HostTestSession();
@@ -158,11 +158,13 @@ namespace Minnow
                 if(GUILayout.Button("Two leaks"))Say(trial.Drill(true),"Both seams are leaking");
 
                 GUILayout.Space(8);GUILayout.Label("<b>Fish</b>");
-                if(GUILayout.Button("Fill the ice chest and all free pads"))
+                // The chest and its pads are Tin Minnow's. The Heron keeps her catch in crates in the hold.
+                if(Deck.Big)GUILayout.Label("The Blue Heron has no ice chest to fill. Catch fish with her net.");
+                else if(GUILayout.Button("Fill the ice chest and all free pads"))
                 {
                     // Iced longline or net fish still need a pad of their own, or the sale would be refused.
                     bool loose=trial.kit!=null && trial.kit.Iced.Count>0 || trial.haul!=null && trial.haul.Count(Berth.Iced)>0;
-                    Say(!loose && !Deck.Big && sim.TestFill(),"Every free pad has a sealed box of mackerel",
+                    Say(!loose && sim.TestFill(),"Every free pad has a sealed box of mackerel",
                         loose?"Finish the open box of iced fish first":"Already full, or someone is holding a fish or a box");
                 }
             }
