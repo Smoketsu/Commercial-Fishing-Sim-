@@ -102,5 +102,5 @@ Its `Depth` must end with `Min(Shoals.Shelve(p,gap), ...)`, where `gap` is the d
 - The launch passes through piers, islands and other gear if they are in her way. She picks a course over open water to avoid it, but on her way out she can still cross a small rock.
 - To reach a boat on the beach, the launch works in as little as 1.3 m of water beside Tin Minnow and 0.3 m beside the Blue Heron. She never grounds.
 - Backing up to the Northbound she can brush the hull by up to 7 cm.
-- The launch keeps clear of a boat that floats off by herself, but not always of one that backs into her at full power. That happened in 36 of 4,564 tries with Tin Minnow.
+- The launch keeps clear of a boat that floats off by herself, but not always of one that backs into her at full power. That happened in 39 of 4,564 tries with Tin Minnow.
 - The full sweeps of `OddCorners` and `LaunchKeepsClear` run in `Tools/Checks`. Unity runs a sample, because it stops a test after 3 minutes (`Scenarios.Full`).

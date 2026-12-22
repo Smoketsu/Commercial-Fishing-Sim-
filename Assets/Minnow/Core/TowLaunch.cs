@@ -140,7 +140,8 @@ namespace Minnow
             if(Stage==TowStage.None)return;
             Ticks++;
             V way=Soundings.Unit(Course);
-            if((free || Ticks>Patience) && (Stage==TowStage.Coming || Stage==TowStage.Backing))Next(TowStage.Leaving);
+            // She stays a tick, because close to Entry she would be gone at once and StepTow would never see her leave.
+            if((free || Ticks>Patience) && (Stage==TowStage.Coming || Stage==TowStage.Backing)){Next(TowStage.Leaving);return;}
             switch(Stage)
             {
                 case TowStage.Coming:

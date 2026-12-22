@@ -474,19 +474,24 @@ namespace Minnow
             for(int i=0;i<60;i++)w.Tick(none,At(0),At(0),sea);
             Check(!w.Held && w.Stuck>0,"an old strike is forgotten");
             // Dug in but swinging without end, so the launch never gets into place. She gives up and the boat is let go.
-            w=new Watch();w.Join(1);w.StartTrip(32);w.Tick(none,At(5),At(5),sea);
-            for(int i=0;i<60;i++)w.Tick(none,At(0),At(0),sea);
-            Check(w.Held && Ask(At(0)),"call for a swinging boat");
-            int waited=0;                                     // Ticks until the launch gives up.
-            while(waited<7000 && w.Tug.Stage!=TowStage.Leaving)
+            // near: she came from close by, so she is gone right after she gives up.
+            foreach(bool near in new[]{false,true})
             {
-                var swing=new Frame(At(0).Origin,Quaternion.CreateFromYawPitchRoll(-PI/2+(waited++%2==0?.6f:-.6f),0,0),V.Zero,V.Zero,V.Zero);
-                w.Tick(none,swing,swing,sea);
-                Check(w.Tug.Stage<TowStage.Tying || w.Tug.Stage==TowStage.Leaving,"no line to a swinging boat");
+                w=new Watch();w.Join(1);w.StartTrip(32);w.Tick(none,At(5),At(5),sea);
+                for(int i=0;i<60;i++)w.Tick(none,At(0),At(0),sea);
+                Check(w.Held && Ask(At(0)),"call for a swinging boat");
+                int waited=0;                                     // Ticks until the launch gives up.
+                while(waited<7000 && w.Tug.Stage!=TowStage.Leaving && w.Tug.Stage!=TowStage.None)
+                {
+                    var swing=new Frame(At(0).Origin,Quaternion.CreateFromYawPitchRoll(-PI/2+(waited++%2==0?.6f:-.6f),0,0),V.Zero,V.Zero,V.Zero);
+                    if(near)w.Tug.Entry=w.Tug.Point;
+                    w.Tick(none,swing,swing,sea);
+                    Check(w.Tug.Stage!=TowStage.Tying,"no line to a swinging boat");
+                }
+                Check(waited>3000 && waited<=6100 && !w.Held,"the launch gives up in time and frees her");
+                while(waited++<10000 && w.Tug.Stage!=TowStage.None)w.Tick(none,open,open,sea);
+                Check(w.Tug.Stage==TowStage.None,"another launch can be called");
             }
-            Check(waited>3000 && waited<=6100 && !w.Held,"the launch gives up in time");
-            while(waited++<10000 && w.Tug.Stage!=TowStage.None)w.Tick(none,open,open,sea);
-            Check(w.Tug.Stage==TowStage.None,"another launch can be called");
             // Practice, where nothing can sink.
             w=new Watch();w.Join(1);w.Tick(none,At(1),At(1),sea);Check(Ask(At(0)),"practice can call");
         }
