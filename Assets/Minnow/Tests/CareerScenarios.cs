@@ -65,16 +65,20 @@ namespace Minnow
                 Check(p.Book.Cash==1550 && p.Book.Continue && p.Book.Period==1 && desk.Length==3,"a finished company goes on");
                 Check(before.SequenceEqual(File.ReadAllBytes(path)) && desk.SequenceEqual(Open(path).Book.Offers()),"looking changes nothing");
                 var stale=Open(path); // A second copy of the game with the same company open.
-                Check(p.Depart(1,p.Book.Revision,2) && p.Book.Period==2 && p.Book.Target==desk[2].Target && p.Book.Contract.Equals(desk[2]) &&
+                int pick=Array.FindLastIndex(desk,p.Book.Equipped),shop=Array.FindIndex(desk,c=>!p.Book.Equipped(c)); // One to sign now, and one that needs gear.
+                Check(shop>0 && !p.Depart(1,p.Book.Revision,shop) && !p.Frozen,"gear comes first");
+                Check(p.Depart(1,p.Book.Revision,pick) && p.Book.Period==2 && p.Book.Target==desk[pick].Target && p.Book.Contract.Equals(desk[pick]) &&
                     p.Book.Banked==0 && p.Book.Cash==1550,"signed");
-                Check(!stale.Depart(1,stale.Book.Revision,1) && stale.Frozen,"stale copy refused");
+                Check(!stale.Depart(1,stale.Book.Revision) && stale.Frozen,"stale copy refused");
                 p=Open(path);
-                Check(p.Book.Stage==TripStage.Replay && p.Book.Contract.Equals(desk[2]) && p.Book.Trade.History.Count==3 && p.Book.Cash==1550,"reload");
+                Check(p.Book.Stage==TripStage.Replay && p.Book.Contract.Equals(desk[pick]) && p.Book.Trade.History.Count==3 && p.Book.Cash==1550,"reload");
 
                 Put(ClearedSave);
                 // A shop purchase can be the first thing written to an old save.
                 p=Open(path);
-                Check(p.PurchaseFit(1,p.Book.Revision,p.Book.Generation,Installation.Net,600,x=>true) && Open(path).Book.Cash==950,"shop opens");
+                var buy=Contracts.PlanFor(desk[shop],2,p.Book.Cash,p.Book.Trade.Owns).Buy.Value;int cost=Commercial.Cost(buy); // What the job needs.
+                Check(p.PurchaseFit(1,p.Book.Revision,p.Book.Generation,buy,cost,x=>true) && Open(path).Book.Cash==1550-cost,"shop opens");
+                Check(p.Book.Offers()[shop].Equals(desk[shop]) && p.Depart(1,p.Book.Revision,shop) && p.Book.Contract.Equals(desk[shop]),"bought, then signed");
                 Put(ClearedSave);
                 bool lost=true; // The first write reaches the disk but reports a failure.
                 p=new Payday(PortCodec.Load(path),b=>{PortCodec.Save(path,b);if(lost){lost=false;throw new IOException("lost");}},9);
@@ -104,6 +108,22 @@ namespace Minnow
                 other.Join(OldHost,"Skipper",1);other.Join(OldMate,"Mate",2);
                 Put(PaidSave);
                 Check(!other.Depart(1,other.Book.Revision) && other.Frozen,"another company");
+
+                // Two companies of one host, both about to clear contract one at the same step. Neither may replace the other.
+                Payday Third(string file,int seed)
+                {
+                    var c=new Payday(new Company(),b=>PortCodec.Save(file,b),seed);
+                    c.Join(OldHost,"Skipper",1);c.Join(OldMate,"Mate",2);
+                    Work(c);Work(c);
+                    Check(c.Depart(1,c.Book.Revision),"day three");ReturnToBuyer(c);
+                    Check(c.Bell(1,c.Book.Generation,c.Book.Lines,Dock(),RodLoad(6)),"sold");return c;
+                }
+                File.Delete(path);
+                var first=Third(path,4);var second=Third(path+"2",5);
+                Check(first.Book.Generation==second.Book.Generation,"same step");
+                File.Copy(path+"2",path,true);before=File.ReadAllBytes(path);
+                Check(!first.Pay(1,first.Book.Revision,new[]{0,0}) && first.Frozen && File.ReadAllBytes(path).SequenceEqual(before),"the other company is kept");
+                Check(second.Pay(1,second.Book.Revision,new[]{0,0}) && second.Book.Continue,"its own file goes on");
             }
             finally{Directory.Delete(dir,true);}
         }
@@ -140,7 +160,7 @@ namespace Minnow
         {
             // Whatever a company buys while it chooses, and in any order, the job it bought for stays and every job can be fished.
             var items=(Installation[])Enum.GetValues(typeof(Installation));
-            var dice=new Random(12);int bought=0;
+            var dice=new Random(12);int bought=0,moved=0; // moved: jobs bought for that were not on the first desk.
             foreach(int seats in new[]{2,3,4,5,6})
             foreach(int period in new[]{2,3,4,5,6,7,9,14,40})
             foreach(int cash in new[]{0,300,700,1200,1900,2500,3600,6000,12000})
@@ -149,27 +169,32 @@ namespace Minnow
             {
                 Func<Installation,bool> then=x=>Array.IndexOf(fleet,x)>=0;
                 var desk=Contracts.Offers(Firm(n),period,seats,cash,then);
-                Check(desk.SequenceEqual(Contracts.Desk(Firm(n),period,seats,cash,then,cash,then)),"nothing bought");
+                Check(desk.SequenceEqual(Contracts.Desk(Firm(n),period,seats,cash,then,Array.Empty<Purchase>())),"nothing bought");
                 var owned=fleet.ToList();int left=cash; // Gear and money after each purchase.
+                var orders=new System.Collections.Generic.List<Purchase>();
                 foreach(var buy in items.OrderBy(x=>dice.Next()))
                 {
                     if(Commercial.Cost(buy)>left || !Commercial.Allowed(buy,period-1,owned.Contains))continue;
                     var before=owned.ToArray();
-                    var shown=Contracts.Desk(Firm(n),period,seats,cash,then,left,x=>Array.IndexOf(before,x)>=0); // Desk before this purchase.
-                    owned.Add(buy);left-=Commercial.Cost(buy);bought++;
-                    var after=Contracts.Desk(Firm(n),period,seats,cash,then,left,owned.Contains);
+                    var shown=Contracts.Desk(Firm(n),period,seats,cash,then,orders); // Desk before this purchase.
+                    owned.Add(buy);left-=Commercial.Cost(buy);bought++;orders.Add(new Purchase(0,0,0,buy,Commercial.Cost(buy)));
+                    var after=Contracts.Desk(Firm(n),period,seats,cash,then,orders);
                     Check(after.Length==3 && after.Select(o=>(o.Region,o.Fish,o.Days)).Distinct().Count()==3 &&
                         after.All(o=>o.Target>0 && Contracts.PlanFor(o,period,left,owned.Contains)!=null) &&
                         Contracts.PlanFor(after[0],period,left,owned.Contains).Ready(owned.Contains),"desk after buying "+buy);
                     for(int i=0;i<3;i++)
-                        if(desk[i].Equals(shown[i]) && CatchPlan.All.Any(p=>p.Fish==desk[i].Fish && p.Buy==buy &&
-                            !p.Ready(x=>Array.IndexOf(before,x)>=0) && p.Ready(owned.Contains) && desk[i].Target<=p.Day*desk[i].Days*7/8))
-                            Check(after[i].Equals(desk[i]),"bought for this job");
+                        // Also for an offer that only came onto the desk after an earlier purchase.
+                        if(CatchPlan.All.Any(p=>p.Fish==shown[i].Fish && p.Buy==buy &&
+                            !p.Ready(x=>Array.IndexOf(before,x)>=0) && p.Ready(owned.Contains) && shown[i].Target<=p.Day*shown[i].Days*7/8))
+                        {
+                            Check(after[i].Equals(shown[i]),"bought for this job");
+                            if(!desk[i].Equals(shown[i]))moved++;
+                        }
                 }
             }
-            Check(bought>5000,"purchases tried "+bought);
+            Check(bought>5000 && moved>20,$"purchases tried {bought}, for later offers {moved}");
             // The case that once left a company without a desk.
-            Check(Contracts.Desk(Firm(0),6,2,1900,x=>false,1600,x=>x==Installation.LineKit).Length==3,"one line kit");
+            Check(Contracts.Desk(Firm(0),6,2,1900,x=>false,new[]{new Purchase(0,0,0,Installation.LineKit,300)}).Length==3,"one line kit");
         }
     }
 }

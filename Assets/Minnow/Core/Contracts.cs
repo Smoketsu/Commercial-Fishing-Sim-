@@ -112,9 +112,22 @@ namespace Minnow
 
         // What the crew sees: the offers from when the last contract was cleared, less any that gear or money spent since has put out of reach.
         // Those give way to offers made for the company as it is now. Buying the gear an offer asks for never removes that offer.
-        public static Contract[] Desk(Guid company,int period,int seats,int cashThen,Func<Installation,bool> ownsThen,int cashNow,Func<Installation,bool> ownsNow)
+        // cash and owns: as in Offers. bought: purchases since then, oldest first. They are replayed one at a time, so an offer that
+        // came onto the desk after one purchase also stays as it was after the next.
+        public static Contract[] Desk(Guid company,int period,int seats,int cash,Func<Installation,bool> owns,IEnumerable<Purchase> bought)
         {
-            var desk=Offers(company,period,seats,cashThen,ownsThen);
+            var desk=Offers(company,period,seats,cash,owns);
+            var added=new List<Installation>(); // Gear bought so far.
+            foreach(var p in bought)
+            {
+                added.Add(p.Item);cash-=p.Price;
+                Restock(desk,company,period,seats,cash,x=>owns(x) || added.Contains(x));
+            }
+            return desk;
+        }
+        // Replaces the offers on desk that a company with this money and gear can no longer fish.
+        static void Restock(Contract[] desk,Guid company,int period,int seats,int cashNow,Func<Installation,bool> ownsNow)
+        {
             var now=Offers(company,period,seats,cashNow,ownsNow);
             bool Can(Contract c,bool bought)=>PlanFor(c,period,cashNow,ownsNow) is CatchPlan p && (bought || p.Ready(ownsNow));
             bool Same(Contract a,Contract b)=>a.Region==b.Region && a.Fish==b.Fish && a.Days==b.Days;
@@ -128,7 +141,6 @@ namespace Minnow
                     new Contract(now[0].Region,now[0].Fish,days,Target(period,seats,days,own.Day),now[0].Weather,now[0].Threat));
                 desk[i]=now.Concat(more).First(n=>Can(n,i>0) && !desk.Where((d,k)=>k!=i).Any(d=>Same(d,n)));
             }
-            return desk;
         }
         // How this company would fish an offer: with gear it owns if that can reach the quota, or else one purchase away. Null when neither works.
         // period, cash and owns: as in Offers, but as they are now.

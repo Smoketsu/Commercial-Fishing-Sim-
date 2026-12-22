@@ -106,6 +106,7 @@ namespace Minnow
                 PortOrder Sign(int offer)=>new PortOrder{Action=PortAction.Depart,Revision=company.Book.Revision,Seat=offer};
                 trial.PortRequest(1,Sign(-1));
                 Assert.That(company.Book.Stage,Is.EqualTo(TripStage.Cleared),"nothing is signed without a pick");
+                Assert.That(company.Book.Equipped(offers[2]),Is.True,"rods are enough with so little money");
                 trial.PortRequest(1,Sign(2));
                 yield return new WaitForSecondsRealtime(1);
                 Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Sailing));

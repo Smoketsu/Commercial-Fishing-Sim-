@@ -18,7 +18,9 @@ Contract one is always the same. From contract two, the game writes three offers
 
 Every sale counts toward the quota, whichever fish the buyer asked for.
 
-The desk keeps the offers made when the last contract was cleared, so buying gear does not reshuffle them. An offer the company can no longer fish, for example after spending the money it needed, gives way to a new one.
+The desk keeps the offers made when the last contract was cleared, so buying gear does not reshuffle them. An offer the company can no longer fish, for example after spending the money it needed, gives way to a new one. The new one then stays too, with its days, weather and quota, while the crew goes on shopping.
+
+Some offers need gear the company does not own yet. The captain buys it first and signs then. The host refuses the signature until the gear is there.
 
 A company keeps its gear, money, crew and training from one contract to the next. Missing a quota still ends it.
 
@@ -64,6 +66,9 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `CatchPlan.Buy`, `Heron` | Contracts.cs | Gear to buy first, and whether it needs the Blue Heron |
 | `Contract.Region`, `Fish`, `Days`, `Target`, `Weather`, `Threat` | Contracts.cs | What the crew signs |
 | `Contracts.Desk`, `PlanFor` | Contracts.cs | Offers as the crew sees them after shopping, and the gear this company would use for one |
+| `Company.Equipped(offer)` | Payday.cs | The company owns gear that can reach this offer's quota, so it can sign |
+| `Payday.MaxWage` | Payday.cs | 10,000, the most dollars one person can be paid for a day |
+| `Payday.TestStartLimit` | TestCompany.cs | 2,000,000, the most dollars a test company may have begun with, counting money added later |
 | `Company.Contract`, `Offers()` | Payday.cs | The job being worked, and the ones on the desk once it is cleared |
 | `Payday.Career` | Payday.cs | The one switch. False ends ordinary companies after contract one |
 | `Payday.Depart(offer)` | Payday.cs | Which offer to sign, counted from 0. The desk sends it in `PortOrder.Seat` |

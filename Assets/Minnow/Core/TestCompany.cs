@@ -9,13 +9,15 @@ namespace Minnow
     {
         // Most money the menu will give a company or a wallet, in dollars.
         public const int TestCashLimit=1000000;
+        // Most dollars a test company may have begun with. A save with more does not open.
+        public const int TestStartLimit=2*TestCashLimit;
         // The books may be changed now: a test company, in port, with no failed save waiting.
         bool TestPort=>Book.Testing && !Frozen && Book.Stage!=TripStage.Sailing && Book.Online>0;
 
         // company: dollars added to the company. wallet: dollars added to each connected player's wallet.
         public bool TestMoney(int company,int wallet)
         {
-            if(!TestPort || company<0 || wallet<0 || company>TestCashLimit-Book.Cash ||
+            if(!TestPort || company<0 || wallet<0 || company>TestCashLimit-Book.Cash || company>TestStartLimit-Book.Start ||
                 Book.Members.Any(m=>m.Peer!=0 && wallet>TestCashLimit-m.Wallet))return false;
             var next=PortCodec.Copy(Book);
             // As if the company had started richer, so every later day still adds up.

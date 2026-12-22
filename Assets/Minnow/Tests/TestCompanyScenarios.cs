@@ -27,6 +27,19 @@ namespace Minnow
             Check(p.TestCrew() && p.Book.Members.All(m=>m.Training.Has(Gear.Boots) && m.Training.Has(Gear.Coat) &&
                 Enumerable.Range(0,4).All(j=>m.Training.Level(j)==20)),"crew");
 
+            // Topping up a company that pays out every day must stop before the save would be refused.
+            var rich=Tester(6);bool refused=false;
+            for(int day=0;day<20;day++)
+            {
+                int gap=Payday.TestCashLimit-rich.Book.Cash,room=Payday.TestStartLimit-rich.Book.Start; // Dollars to the cash limit and to the start limit.
+                Check(rich.TestMoney(gap,0)==(gap<=room) && !rich.Frozen,"top up "+day);refused|=gap>room;
+                Check(rich.Depart(1,rich.Book.Revision),"rich day");ReturnToBuyer(rich);
+                Check(rich.Bell(1,rich.Book.Generation,rich.Book.Lines,Dock(),RodLoad(6)) &&
+                    !rich.Pay(1,rich.Book.Revision,new[]{Payday.MaxWage+1,0,0,0,0,0}) &&
+                    rich.Pay(1,rich.Book.Revision,Enumerable.Repeat(Payday.MaxWage,6).ToArray()),"most wages");
+            }
+            Check(refused,"start limit reached");
+
             // A paid order is refunded in full, even after another day has been worked.
             Check(p.TestDay(2,2) && p.PurchaseFit(1,p.Book.Revision,p.Book.Generation,Installation.LineKit,300,x=>true) &&
                 p.Book.Cash==900,"shop still charges");
@@ -57,8 +70,9 @@ namespace Minnow
                     Check(p.TestDay(contract,day) && p.Book.Cash==700 && p.Book.Trade.Owns(Installation.LineKit),at);
                     var desk=p.Book.Offers(); // Empty unless this is the first day of a later contract.
                     Check(desk.Length==(contract>1 && day==1?3:0),"offers "+at);
-                    Check(p.Depart(1,p.Book.Revision,desk.Length>0?1:0) && p.Book.Period==contract && p.Book.Last.Day==day && p.Left==Harbor.DayTicks &&
-                        p.Book.Target==(desk.Length>0?desk[1].Target:Commercial.Target(contract,Math.Max(2,crew))),"depart "+at);
+                    int pick=Math.Max(0,Array.FindLastIndex(desk,p.Book.Equipped)); // The last job this company has the gear for.
+                    Check(p.Depart(1,p.Book.Revision,pick) && p.Book.Period==contract && p.Book.Last.Day==day && p.Left==Harbor.DayTicks &&
+                        p.Book.Target==(desk.Length>0?desk[pick].Target:Commercial.Target(contract,Math.Max(2,crew))),"depart "+at);
                     Check(!p.TestDay(1,1) && !p.TestMoney(1,0) && !p.TestGear(Installation.Net,true) && !p.TestCrew(),"port only");
                     ReturnToBuyer(p);
                     Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),default) && p.Pay(1,p.Book.Revision,new int[crew]),"settle "+at);

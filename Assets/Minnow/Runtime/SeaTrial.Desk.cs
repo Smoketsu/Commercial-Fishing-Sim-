@@ -155,10 +155,15 @@ namespace Minnow
                 for(int i=0;i<desk.Length;i++)
                 {
                     var plan=Contracts.PlanFor(desk[i],b.Period+1,b.Cash,b.Trade.Owns); // How this company would fish it.
-                    string how=plan==null?"":plan.Ready(b.Trade.Owns)?$"    /    {plan.Gear}, already aboard":
-                        $"    /    {plan.Gear}, ${Commercial.Cost(plan.Buy.Value)} in the shop";
+                    bool equipped=b.Equipped(desk[i]);
+                    // Tin Minnow's rail holds one kit, so a company that owns both may have to change it.
+                    var kit=plan?.Buy==Installation.Net?RailKit.Net:plan?.Buy==Installation.LineKit?RailKit.Longline:RailKit.None;
+                    string how=plan==null?"":!equipped?$"    /    {plan.Gear}, ${Commercial.Cost(plan.Buy.Value)} in the shop":
+                        kit!=RailKit.None && b.Trade.Fit(b.Rail)!=kit?$"    /    {plan.Gear}, owned but not fitted. Fit it below first":$"    /    {plan.Gear}, owned";
                     GUILayout.Label($"{Terms(desk[i])}{how}");
-                    if(b.Crewed && captain && GUILayout.Button(Stragglers()+$"Sign for ${desk[i].Target} in {desk[i].Days} days and depart"))
+                    if(!b.Crewed || !captain)continue;
+                    if(!equipped)GUILayout.Label($"Buy the {plan?.Buy} below before you sign this one.");
+                    else if(GUILayout.Button(Stragglers()+$"Sign for ${desk[i].Target} in {desk[i].Days} days and depart"))
                         Request(PortAction.Depart,i);
                 }
                 if(!b.Crewed)GUILayout.Label("Two crew needed to sign the next contract.");
@@ -254,7 +259,7 @@ namespace Minnow
                 "<b>Review every payment. Signing is final and visible to the entire crew.</b>" :
                 "Enter whole dollars for everyone, including yourself. Type 0 for no pay.");
             var amounts=new int[6];
-            bool complete=true;
+            bool complete=true,high=false; // high: a wage is over the most one person can be paid.
             int sum=0;
             for(int j=0;j<d.Crew.Length;j++)
             {
@@ -271,7 +276,7 @@ namespace Minnow
                     }
                     if(!int.TryParse(wage[j],System.Globalization.NumberStyles.None,
                         System.Globalization.CultureInfo.InvariantCulture,out amounts[j])) complete=false;
-                    sum+=amounts[j];
+                    sum+=amounts[j];high|=b.Trade!=null && amounts[j]>Payday.MaxWage;
                     if(reviewing) GUILayout.Label($"+${amounts[j]}    →    Wallet ${b.Members[i].Wallet+amounts[j]}");
                 }
                 else GUILayout.Label(paid ? "Paid   $"+d.Wages[j]:"Unsigned");
@@ -280,11 +285,11 @@ namespace Minnow
             if(paid) GUILayout.Label($"Payroll −${d.Wages.Sum()}     /     Company at close ${d.Closing}");
             if(!edit) return;
             int balance=b.Cash-sum;
-            string warning=!complete ? "Enter a number in every field." : balance<0 ? $"Over budget by ${-balance}" :
+            string warning=!complete ? "Enter a number in every field." : high ? $"The most one person can be paid for a day is ${Payday.MaxWage}." : balance<0 ? $"Over budget by ${-balance}" :
                 sum==0 ? "Everyone gets $0." : balance==0 ? "This leaves the company empty." : "";
             GUILayout.Label($"Payroll ${sum}      /      Remaining ${balance}      {warning}");
             if(reviewing && GUILayout.Button("Edit wages")) reviewRevision=-1;
-            GUI.enabled=complete && balance>=0;
+            GUI.enabled=complete && !high && balance>=0;
             if(!reviewing)
             {
                 if(GUILayout.Button("Review payroll",GUILayout.Height(34))) reviewRevision=b.Revision;

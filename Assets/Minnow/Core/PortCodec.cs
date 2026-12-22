@@ -90,7 +90,7 @@ namespace Minnow
                 b.Members.Add(m);
             }
             if(trade) ReadTrade(r,b,format,version==CFY6 || version==CFYU);
-            if(test) {b.Start=r.ReadInt32();Check(b.Start>=0 && b.Start<=2*Payday.TestCashLimit);}
+            if(test) {b.Start=r.ReadInt32();Check(b.Start>=0 && b.Start<=Payday.TestStartLimit);}
             int days=r.ReadByte();
             Check(days<=b.Contract.Days && (days==0)==(b.Stage==TripStage.Pier) && (int)b.Stage<=(int)TripStage.Failed);
             int[] Numbers()
@@ -120,7 +120,7 @@ namespace Minnow
                 Check(d.Day==order[i] && (trade || d.Opening==b.Cash) && d.Crew.Length>=(test?1:2) &&
                     d.Crew.Distinct().Count()==d.Crew.Length && d.Crew.All(k=>k>=0 && k<count));
                 Check(d.Signer>=-1 && d.Signer<count && d.Wages.Length==(d.Signer==-1 ? 0:d.Crew.Length) &&
-                    d.Wages.All(v=>v>=0 && v<=10000) && d.Boxes.All(v=>v>0 && v<=10000) &&
+                    d.Wages.All(v=>v>=0 && v<=Payday.MaxWage) && d.Boxes.All(v=>v>0 && v<=10000) &&
                     d.LooseCount>=0 && d.LooseCount<=4 && d.LooseCents>=0 && d.LooseCents<=10000 && d.Closing>=0);
                 if(i<archived)b.Trade.history.Add(d);else b.Days.Add(d);
             }
@@ -159,8 +159,9 @@ namespace Minnow
                 if(Encode(prior,Format.Checkpoint).SequenceEqual(Encode(next,Format.Checkpoint)))return;
             }
             // An ordinary company that has just cleared contract one starts keeping commercial books in the same file.
+            // The file's own days give the id, so another company in this file is never overwritten.
             bool opens=prior.Trade==null && next.Trade!=null && !next.Testing && prior.Members.Count>0 &&
-                next.Trade.Id==BooksId(next) && prior.Members[0].Profile==next.Members[0].Profile;
+                next.Trade.Id==BooksId(prior) && prior.Members[0].Profile==next.Members[0].Profile;
             if(prior.Generation!=next.Generation-1 || (File.Exists(path) && prior.Trade?.Id!=next.Trade?.Id && !opens))
                 throw new IOException("Another session changed this company. Reopen it.");
             byte[] data=Encode(next,Format.Checkpoint);

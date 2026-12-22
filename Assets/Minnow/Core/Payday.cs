@@ -92,8 +92,10 @@ namespace Minnow
         {
             if(!Continue)return Array.Empty<Contract>();
             int day=Trade.Archived+Days.Count; // Purchases with this number were made since the contract was cleared.
-            return Contracts.Desk(Trade.Id,Period+1,Seats,Last.Closing,x=>Trade.Orders.Any(p=>p.Item==x && p.AfterDay<day),Cash,Trade.Owns);
+            return Contracts.Desk(Trade.Id,Period+1,Seats,Last.Closing,x=>Trade.Orders.Any(p=>p.Item==x && p.AfterDay<day),Trade.Orders.Where(p=>p.AfterDay>=day));
         }
+        // The company already owns gear that can reach this offer's quota. Until then it cannot sign it.
+        public bool Equipped(Contract offer)=>Contracts.PlanFor(offer,Period+1,Cash,Trade.Owns)?.Ready(Trade.Owns)==true;
         public bool AtCounter=>Continue || Trade!=null && Stage==TripStage.Paid;
         public int LoadGrams,LoadCount,CargoRevision;
         public bool CounterReady,SimulatedFits;
@@ -205,7 +207,7 @@ namespace Minnow
         {
             if(!Captain(actor,revision) || !Book.Crewed || !Book.Planning && !Book.Continue) return false;
             var desk=Book.Offers();
-            if(Book.Continue && (offer<0 || offer>=desk.Length))return false;
+            if(Book.Continue && (offer<0 || offer>=desk.Length || !Book.Equipped(desk[offer])))return false;
             var next=PortCodec.Copy(Book);
             if(next.Continue)
             {
@@ -283,6 +285,7 @@ namespace Minnow
             next.Stage=TripStage.Settlement;
             return Commit(next);
         }
+        public const int MaxWage=10000; // Most one person can be paid for a day once a company has commercial books, in dollars.
         public bool Pay(ulong actor,int revision,int[] wages)
         {
             if(!Captain(actor,revision) || Book.Stage!=TripStage.Settlement || Array.IndexOf(Book.Last.Crew,Book.Captain)<0 ||
@@ -290,7 +293,7 @@ namespace Minnow
             int balance=Book.Cash;
             foreach(int money in wages)
             {
-                if(money<0 || money>balance || Book.Trade!=null && money>10000) return false;
+                if(money<0 || money>balance || Book.Trade!=null && money>MaxWage) return false;
                 balance-=money;
             }
             var next=PortCodec.Copy(Book);
