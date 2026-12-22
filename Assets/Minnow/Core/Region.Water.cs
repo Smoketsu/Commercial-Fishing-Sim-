@@ -13,7 +13,7 @@ namespace Minnow
                 RegionId.BellBank=>BellWater.Map,
                 _=>null
             };
-            if(Water!=null)Coast=Water.Clearance;
+            if(Water!=null){Coast=Water.Clearance;Bare=Water.Bare;}
         }
     }
 }

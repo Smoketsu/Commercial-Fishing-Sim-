@@ -12,6 +12,7 @@ namespace Minnow
         void Move(Population sea,V boat,float throttle,float speed);
         // The rest is used when the main game sails here, see Region.
         float Clearance(V p);              // Metres of open water to the nearest shore, negative on land.
+        float Bare(V p);                   // Metres to the nearest hazard the scenery has no solid shape for, such as a mark or the map's edge.
         Population Open(int seed);         // The day's schools for the main game. Rods must not reach net or bottom fish.
         Bank[] Banks {get;}                // Named habitat drawn on the chart.
         BottomGround[] Bottom {get;}       // Longline grounds. May be empty.
@@ -73,13 +74,19 @@ namespace Minnow
             }
             return inside?-g:g;
         }
-        public float Clearance(V p,bool marks=true)
+        // Metres to the map's edge, the reef or, with marks, a bell buoy. None of them can stop a boat by itself.
+        public float Bare(V p,bool marks=true)
         {
             p=Fishery.Flat(p);
             V a=EN(p);
             float g=Min(Min(a.X,Width-a.X),Min(a.Z,Height-a.Z));
             g=Min(g,V.Distance(p,Reef)-ReefRadius);
-            if(marks)g=Min(g,Min(V.Distance(p,Low),V.Distance(p,Pair))-BuoyRadius);
+            return marks?Min(g,Min(V.Distance(p,Low),V.Distance(p,Pair))-BuoyRadius):g;
+        }
+        public float Clearance(V p,bool marks=true)
+        {
+            p=Fishery.Flat(p);
+            float g=Bare(p,marks);
             foreach(var poly in Land)g=Min(g,Gap(p,poly));
             return g;
         }
@@ -123,6 +130,7 @@ namespace Minnow
         // Species 2 exists only as a local tag. No mutation of the shared StockKind enum.
         public const StockKind Ribbon=(StockKind)2;
         float IPracticeWater.Clearance(V p)=>Clearance(p);
+        float IPracticeWater.Bare(V p)=>Bare(p);
         // The mackerel and the two feeding herring schools, in the order Spawn makes them.
         public Bank[] Banks {get;}={
             new Bank("Inside bells",Habitat.Cove,P(647,800).X,P(647,800).Z,48),

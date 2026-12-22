@@ -41,9 +41,9 @@ A company keeps its gear, money, crew and training from one contract to the next
 
 `Region.Use(id)` moves the main game there. Depth, coast, swimmers, schools and the chart follow it.
 
-In the company game the contract picks the region. The host switches as the trip starts, and guests switch when they get the news. When the trip is over, everyone is back in Gull Inlet, where the crew walks the quay and shops (`SeaTrial.Waters`). Leaving the game also goes back there.
+In the company game the contract picks the region. The host switches as the trip starts, and guests switch when they get the news. When the trip is over, everyone is back in Gull Inlet, where the crew walks the quay and shops (`SeaTrial.Waters`). Leaving the game also goes back there. A guest can see the wrong coast for a moment as a trip starts or ends, when that news arrives just before the boat's new place. It corrects itself and changes no rule.
 
-6. Give the region its scenery in [SeaTrial.Region.cs](../Assets/Minnow/Runtime/SeaTrial.Region.cs), next to Bell Bank's. Land needs collision shapes there. Reefs, buoys and the map's edge do not: the host turns the boat away wherever `Clearance` gets small.
+6. Give the region its scenery in [SeaTrial.Region.cs](../Assets/Minnow/Runtime/SeaTrial.Region.cs), next to Bell Bank's. Land needs collision shapes there. Reefs, buoys and the map's edge do not: the host turns the boat away before any part of the hull reaches them, as long as the water's `Bare` counts them.
 7. Set `Share` from the sailing time, so quotas fit the shorter day.
 
 ## Bell Bank
@@ -75,7 +75,8 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `Region.Open` | Region.cs | False keeps the region out of the offers |
 | `Region.Fish`, `Weather`, `Threats` | Region.cs | What its contracts can ask for or meet |
 | `Region.Share` | Region.cs | Percent of a Gull Inlet day's catch left after the longer run |
-| `Region.Fend`, `Shoal` | Region.cs | Turns the boat away from reefs and marks, and when to warn on screen |
+| `Region.Fend`, `Shoal` | Region.cs | Turns the boat away from shores and hazards, and when to warn on screen |
+| `Region.Bare`, `BellWater.Bare` | Region.cs, BellWater.cs | Metres to the nearest reef, buoy or map edge, which have no collision shape. The boat's middle stays 6.3 m off them in Tin Minnow and 10 m in the Blue Heron, so no part of the hull reaches them |
 | `BellPractice.Visit`, `Present` | BellPractice.Visit.cs | Builds Bell Bank's coast for the main game, and moves its buoys, bells and quay |
 | `SeaTrial.bellSurfaces` | SeaTrial.Region.cs | Textures of Bell Quay, set when the scene is generated |
 | `Commercial.KitFor` | Commercial.cs | The kit for a contract's fish, or the captain's last pick |

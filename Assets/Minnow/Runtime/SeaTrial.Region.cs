@@ -22,7 +22,7 @@ namespace Minnow
         {
             if(Region.Now.Id==RegionId.GullInlet)return;
             var way=vessel.body.linearVelocity;
-            var clear=Region.Fend(pose.Origin,way.N(),Deck.Big?3.5f:3).U();
+            var clear=Region.Fend(pose.Origin,way.N(),Deck.Big).U();
             vessel.body.linearVelocity=new Vector3(clear.x,way.y,clear.z);
         }
     }
