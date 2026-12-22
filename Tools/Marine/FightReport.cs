@@ -113,7 +113,7 @@ static class FightReport
         (Waters.GullInlet,0,"Atlantic mackerel"),(Waters.PacificCoast,0,"Pacific mackerel"),
         (Waters.GullInlet,1,"Atlantic pollock"),(Waters.IceStrait,1,"Alaska pollock")};
 
-    // Fails the Marine checks if the easy fight comes back or a skilled player can no longer win.
+    // Fails the Marine checks if mackerel stops being a beginner's fish, or pollock stops asking for skill.
     public static void Verify(Action<bool,string> check)
     {
         foreach(var f in fish)
@@ -122,11 +122,21 @@ static class FightReport
             var before=Play(Angler.Buttons,f.Kind,f.Atlantic,false);
             var lazy=Play(Angler.Buttons,f.Kind,f.Atlantic,true);
             var skilled=Play(Angler.Both,f.Kind,f.Atlantic,true);
+            if(f.Kind==StockKind.Mackerel)
+            {
+                check(before.Landed==before.Fights,f.Name+" is too hard for a beginner");
+                check(Play(Angler.Both,f.Kind,f.Atlantic,false).Median<.8*before.Median,f.Name+" gives no reward for pumping and aiming");
+                continue;
+            }
             check(lazy.Landed<=before.Landed*.8f&&lazy.Median>=2*before.Median,f.Name+" lands too easily on buttons alone");
             check(skilled.Landed==skilled.Fights&&skilled.Slowest<30,f.Name+" is unfair to a player who pumps and aims");
         }
         foreach(var s in stations)
+        {
             check(Station(s.Area,s.Seed,true).Seconds<30,s.Name+" station cannot be won by following its prompts");
+            double lazy=Station(s.Area,s.Seed,false).Seconds; // NaN when not landed in 60 s.
+            check(s.Seed==0?lazy<30:double.IsNaN(lazy),s.Name+" station has the wrong difficulty for buttons alone");
+        }
     }
 
     public static void Run()

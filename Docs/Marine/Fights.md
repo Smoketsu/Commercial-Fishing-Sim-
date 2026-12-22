@@ -14,17 +14,19 @@ Nothing is wrong with the model. Herring lean over now and then to flash a silve
 |---|---|---|
 | `HerringRoll` | `Marine/Core/Regional.cs` | Furthest lean in degrees, 36. Used by the regional swim path and the older five-species school, which had 66. |
 
-## Fights won without pumping or aiming
+## Pollock won without pumping
 
 **Cause.** The fight code is shared. With the reel held, a tight line came in at up to 2.2 m a second whatever the rod was doing, and reeling lowered the load. Pumping only saved time. The main game has the same behavior.
 
 **Reproduced.** The practice station played by the Unity report's method (reel or ease by prompt, mouse still) reached the rail in 13.9 s for Atlantic mackerel and 10.3 s for Atlantic pollock. The Unity logs show 13.8 s and 10.3 s.
 
-**Fix.** Species practice now turns on a `demanding` rule. The main game does not, and its results are identical to before.
+**Decision, 21 December 2026.** Nate chose to ask for skill only on tougher fish. Mackerel is the beginner's fish and keeps its easy fight, where pumping and aiming simply lands it sooner. The review studies favored an easy first hour, and the economy study showed that slower catches make the first quota much harder.
+
+**Fix.** Pollock in species practice now turns on a `demanding` rule. The main game never does. It only has mackerel on rods, and its results are identical to before. Cod, halibut and herring are not caught by rod.
 
 | Variable | File | Meaning |
 |---|---|---|
-| `demanding` | `Core/FishFight.cs` | Turns the rule on for one fight. Off unless the caller asks. `Marine/Core/Handling.cs` asks. |
+| `demanding` | `Core/FishFight.cs` | Turns the rule on for one fight. Off unless the caller asks. `Marine/Core/Handling.cs` asks for every fish but mackerel. |
 | `CrankShare` | `Core/FishFight.cs` | 0.2. Share of reel speed left on a tight line with the rod aimed at the fish. It falls to nothing as the aim goes off. Slack still comes in at full speed. |
 | `MisaimLoad` | `Core/FishFight.cs` | 0.9. Line load added per second when reeling with the rod pointed fully the wrong way. |
 | `guide` | `Marine/Core/Practice.cs` | Remembers whether the pump stroke is going up or down, so the prompt can say so. |
@@ -35,16 +37,16 @@ The prompt "Follow the lead" is now "Reel and lift", "Reel and lower" or "Ease o
 
 | Fish | Buttons only, before | Buttons only, after | Pump and aim, before | Pump and aim, after |
 |---|---|---|---|---|
-| Atlantic mackerel | 13.9 s | Not landed in 60 s | 5.2 s | 13.8 s |
-| Pacific mackerel | 10.8 s | Not landed in 60 s | 5.2 s | 13.3 s |
+| Atlantic mackerel | 13.9 s | 13.9 s | 5.2 s | 5.2 s |
+| Pacific mackerel | 10.8 s | 10.8 s | 5.2 s | 5.2 s |
 | Atlantic pollock | 10.3 s | Not landed in 60 s | 4.6 s | 9.9 s |
 | Alaska pollock | 10.2 s | Not landed in 60 s | 4.9 s | 10.2 s |
 
 ### 220 fights per row
 
-Fish landed within 60 s, then the median time of those landed. Two rails, five distances from 5 to 19 m, 22 run patterns.
+Fish landed within 60 s, then the median time of those landed. Two rails, five distances from 5 to 19 m, 22 run patterns. Mackerel uses the rule-off column in play, pollock the rule-on column.
 
-| Fish | Player | Before | After |
+| Fish | Player | Rule off | Rule on |
 |---|---|---|---|
 | Atlantic mackerel | Buttons only | 220/220, 8.7 s | 100/220, 25.4 s |
 | Atlantic mackerel | Buttons and aim | 220/220, 6.3 s | 137/220, 25.7 s |
@@ -63,7 +65,7 @@ Fish landed within 60 s, then the median time of those landed. Two rails, five d
 | Alaska pollock | Buttons and pump | 220/220, 5.0 s | 220/220, 9.9 s |
 | Alaska pollock | Pump and aim | 220/220, 4.7 s | 220/220, 9.5 s |
 
-Someone who never pumps can still land a fish that is hooked close or swims in. Lines rarely break for them (at most 5 in 220). They mostly stop making progress until they pump. Aiming matters less for pollock, which dive more than they turn.
+Someone who never pumps can still land a fish that is hooked close or swims in. Lines rarely break for them (at most 5 in 220). They mostly stop making progress until they pump. For pollock it is the pumping that counts. They dive more than they turn, so aiming adds little.
 
 ### If the main game used the same rule
 
@@ -72,7 +74,7 @@ Someone who never pumps can still land a fish that is hooked close or swims in. 
 | Buttons only | 220/220, 9.4 s | 0/220 |
 | Pump and aim | 220/220, 4.9 s | 220/220, 13.5 s |
 
-That would change early fishing noticeably, so it is left for Nate to decide.
+These numbers are why the main game's mackerel stays as it is.
 
 ## Run it again
 

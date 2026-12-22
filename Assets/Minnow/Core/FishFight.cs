@@ -52,7 +52,7 @@ namespace Minnow
         public static float Height(float pitch)=>Clamp(1-pitch/16);
 
         // demanding: the reel alone barely moves a tight line, so the player has to pump and aim.
-        // Off by default. The main game leaves it off and the species practice turns it on.
+        // Off by default. The main game leaves it off and the species practice turns it on for every fish but mackerel.
         public static void Step(ref Rod rod,ref FightState state,int rail,Frame hull,Command cmd,ISea sea,int lightTouch=0,StockKind species=0,float size=1,bool atlantic=false,bool demanding=false)
         {
             V socket=hull.World(Deck.Socket(rail));
