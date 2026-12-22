@@ -30,8 +30,8 @@ Asking for "a net winch" in one go gives one solid lump that cannot turn, and As
 | --- | --- | --- |
 | NetControlStand | 12000 | Winch control stand, 0.27 m wide, 0.32 m deep, 1.08 m high. A folded steel cabinet on a bolted foot plate, sloped drip lip round the top plate, side access cover with four screws, two hydraulic hoses with crimped fittings entering low at the back, a red mushroom stop button with a steel guard ring at the right of the top, and a slot in the centre of the top where a separate lever will fit. Do not make the lever. |
 | NetLever | 3000 | Hydraulic control lever only, 0.235 m high and 0.08 m wide. A 36 mm steel shaft rising from a rubber boot at the base to a worn black grip with a yellow collar. Upright, centred on its base. |
-| NetDrum | 20000 | Net winch drum only, lying on its side with its axle left to right. 0.74 m along the axle, 0.73 m across the end plates. Two round end plates 0.55 m apart, each with eight welded spokes and a rolled rim, on a hollow core 0.27 m across, with axle stubs 0.22 m across sticking out each end. Empty, no net. |
-| NetWinchFrame | 15000 | Frame that holds a net winch drum, without the drum. Base 0.96 m wide, 0.74 m deep, 0.18 m high, with two upright side plates 0.27 m wide and 0.08 m thick, 0.63 m apart front to back, rising to 1.0 m overall, each with an open round bearing housing centred 0.84 m above the ground. A hydraulic motor with hoses on the back plate. |
+| NetDrum | 20000 | Net winch drum only, lying on its side with its axle left to right. 0.74 m along the axle, 0.73 m across the end plates. Two round end plates about 0.55 m apart, each with eight welded spokes and a rolled rim, on a hollow core 0.27 m across. Everything except the axle stays within 0.292 m of the middle, so it turns inside the frame. Axle stubs 0.13 m across sticking out each end. Empty, no net. |
+| NetWinchFrame | 15000 | Frame that holds a net winch drum, without the drum. Base 0.96 m wide, 0.74 m deep, 0.18 m high, with two upright side plates 0.27 m wide and 0.08 m thick, their inner faces 0.62 m apart front to back, rising to 1.0 m overall, each with an open round bearing housing 0.136 m across inside, centred 0.84 m above the ground. A hydraulic motor with hoses on the back plate. |
 | NetRoller | 5000 | Outboard net roller only, lying with its axle left to right. 0.52 m long, 0.19 m across, steel core with worn black rubber sleeve and one raised rubber rib along its length, short axle stubs. |
 | NetBoom | 12000 | Small deck boom. A round post 0.19 m across and 2.61 m high on a bolted foot, with an arm 0.15 m across reaching 0.78 m forward from the top, a diagonal brace below it, a sheave block at the tip and four faded yellow warning bands on the post. No rope or hook. |
 
@@ -55,10 +55,10 @@ The main game's gloves stay. The arm is one stiff piece, as it is now.
 
 | Name | Budget | Request |
 | --- | --- | --- |
-| LineHaulerWheel | 12000 | Hydraulic line hauler wheel only, lying with its axle left to right, 0.40 m across and 0.49 m along the axle. Two pressed steel sheave discs gripping a V-shaped rubber-lined groove, bolted hub, polished where line runs. |
-| BaitTable | 15000 | Baiting table, 0.89 m wide, 1.44 m deep, 0.98 m high. Folded stainless top with raised edges, a dark rubber hook rail along the right side with brass slot plates every 0.1 m, four square legs with bolted feet, and a lower shelf. |
-| BaitTray | 5000 | Open bait tray, 0.40 m wide, 0.55 m deep, 0.09 m high. Orange fish-box plastic, scratched and stained, with moulded handles and drain holes. Empty. |
-| LineControlBox | 8000 | Hydraulic control box on a post, 0.45 m wide, 0.30 m deep, 1.22 m high. Weatherproof steel box with a sloped face carrying red, yellow and green push buttons with metal guards, conduit down the post and a bolted foot. A slot on top for a separate lever. No lever. |
+| LineHaulerWheel | 12000 | Hydraulic line hauler wheel only, lying with its axle left to right, 0.456 m across and 0.49 m along the axle. Two pressed steel discs either side of a shallow rubber-lined drum of 0.198 m radius, with no deep groove, because the game lays the line at 0.221 m, bolted hub, polished where line runs. |
+| BaitTable | 15000 | Baiting table, 0.89 m wide, 1.44 m deep, 0.98 m high. Folded stainless top with raised edges, a dark rubber hook rail along the right side with brass slot plates every 0.1 m, four square legs with bolted feet. No lower shelf, because the line tubs stand there. |
+| BaitTray | 5000 | Open bait tray, 0.404 m wide, 0.324 m deep, 0.09 m high, with its floor 0.022 m up. Orange fish-box plastic, scratched and stained, with moulded handles and drain holes. Empty. |
+| LineControlBox | 8000 | Small hydraulic control box that bolts to the side of the bait table, 0.33 m wide, 0.13 m deep, 0.22 m high. No post. Weatherproof steel box with a sloped face carrying red, yellow and green push buttons with metal guards, with a conduit fitting underneath. A slot on top for a separate lever. No lever. |
 
 ## Fish-packing gear
 
