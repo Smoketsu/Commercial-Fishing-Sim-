@@ -11,6 +11,7 @@ import time
 
 SEATS = ("Host", "Guest")
 BOATS = ("TinMinnow", "BlueHeron")
+SKIN = 200  # Grams. Less than this on a patch counts as bare metal. IceField.Skin in the game.
 
 
 def report(folder):
@@ -36,6 +37,8 @@ def compare(host, guest, boat):
         need(key in host and host[key] == guest.get(key), f"{key}: host {host.get(key)}, guest {guest.get(key)}")
     need(int(host.get("grown", 0)) > 0, "no ice grew in open water")
     need(int(host.get("loose", 0)) > 0, "no broken ice on deck")
+    for name, seen, key in (("Host", host, "rail-left"), ("Host", host, "rail-back"), ("Guest", guest, "rail-back")):
+        need(int(seen.get(key, SKIN)) < SKIN, f"{name} {key}: {seen.get(key)} g on the cleared rail")
     need(host.get("tool-left") == "False", "the empty seat kept the mallet")
     need(guest.get("tool-back") == "False", "the guest came back holding a mallet")
     need(guest.get("away") == "GullInlet", f"after leaving, the guest saw {guest.get('away')}")
@@ -47,6 +50,7 @@ def play(exe, root, boat, port):
     """Run one boat in two windows. Returns what is wrong with it."""
     root.mkdir(parents=True)
     players = []
+    errors = []
     try:
         for seat in SEATS:
             players.append(subprocess.Popen(
@@ -61,14 +65,19 @@ def play(exe, root, boat, port):
         deadline = time.monotonic() + 240  # Seconds. The game gives up by itself after 180.
         while any(p.poll() is None for p in players) and time.monotonic() < deadline:
             time.sleep(.5)
+        for seat, player in zip(SEATS, players):
+            code = player.poll()  # None while the window is still open.
+            if code != 0:
+                errors.append(f"{seat} ran out of time" if code is None else f"{seat} closed with error {code}")
     finally:
         for player in players:
             if player.poll() is None:
                 player.terminate()
+                player.wait(30)  # Seconds. The next boat needs the port and the logs.
     host, guest = report(root / "Host"), report(root / "Guest")
     print("Host ", host)
     print("Guest", guest)
-    errors = compare(host, guest, boat)
+    errors += compare(host, guest, boat)
     for seat in SEATS:
         log = root / f"{seat}.log"
         if log.exists() and "Exception" in log.read_text(encoding="utf-8", errors="replace"):
