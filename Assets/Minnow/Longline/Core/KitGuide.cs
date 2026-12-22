@@ -42,10 +42,11 @@ namespace Minnow.Longline
         }
 
         // The one action that moves the work on, or None while waiting.
-        public static Act Next(Set s,int seat,KitSpot spot,int slot,bool iceOpen)
+        // full: no room for the fish on the chest.
+        public static Act Next(Set s,int seat,KitSpot spot,int slot,bool iceOpen,bool full)
         {
             bool carrying=s.Carry(seat)!=null;
-            if(spot==KitSpot.Chest)return !iceOpen?Act.None:s.At(Cargo.Table)!=null?(carrying?Act.None:Act.Ice):carrying?Act.Lay:Act.None;
+            if(spot==KitSpot.Chest)return !iceOpen?Act.None:s.At(Cargo.Table)!=null?(carrying?Act.None:full?Act.Drop:Act.Ice):carrying?Act.Lay:Act.None;
             if(spot==KitSpot.Deck)return Act.LiftTray;
             if(spot==KitSpot.Tub)return s.RackNext(seat,slot);
             if(spot!=KitSpot.Hauler || carrying)return Act.None;
@@ -91,18 +92,19 @@ namespace Minnow.Longline
         public static float Gap(Set s,V point)=>V.Distance(s.Hull.World(LineRig.Guide),point);
 
         // Short words for the prompt under the crosshair. Null when the player is not at the kit.
-        public static string Hint(Set s,int seat,KitSpot spot,int slot,bool iceOpen,bool powered,bool overboard)
+        public static string Hint(Set s,int seat,KitSpot spot,int slot,bool iceOpen,bool full,bool powered,bool overboard)
         {
             if(spot==KitSpot.None)return null;
             if(spot==KitSpot.Chest)
             {
                 if(!iceOpen)return "E  Open ice chest     G  Put fish down";
-                if(s.At(Cargo.Table)!=null)return s.Carry(seat)!=null?"Ice the fish on the chest first":
+                if(s.At(Cargo.Table)!=null)return s.Carry(seat)!=null?(full?"Clear the fish on the chest first":"Ice the fish on the chest first"):
+                    full?(s.At(Cargo.Table).Kind==Species.Cod?"No room for cod     R  Cut for bait     G  Throw back":"No room for halibut     G  Throw back"):
                     s.At(Cargo.Table).Kind==Species.Cod?"E  Ice cod     R  Cut for bait":"E  Ice halibut";
                 return "E  Lay fish on chest     G  Put down";
             }
             if(spot==KitSpot.Deck)return "E  Pick up fish";
-            var act=Next(s,seat,spot,slot,iceOpen);
+            var act=Next(s,seat,spot,slot,iceOpen,full);
             if(spot==KitSpot.Tub)
             {
                 string hook=$"hook {slot+1}";

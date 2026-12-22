@@ -114,11 +114,18 @@ namespace Minnow.Longline
             if((Overboard || !Powered) && (act==Act.Slow || act==Act.Run || act==Act.Ease || act==Act.Neutral))return false;
             // Giving up a line closes the set, so landed fish must be iced first or they would be stranded.
             if(act==Act.Abandon && KitGuide.OnDeck(Gear))return false;
+            // Tin Minnow has no key for handing over a fish, and one pushed on the hauler driver would block the brake.
+            if(act==Act.Pass)return false;
             bool atChest=act==Act.Lay || act==Act.Ice || act==Act.Portion;
             if(atChest && (!watch.IceOpen || !Fishery.AtIce(hand.Pos,watch.Cargo)))return false;
             var fish=act==Act.Ice?Gear.At(Cargo.Table):null; // The fish about to be iced.
             if(act==Act.Ice && (fish==null || !Room(fish.Kind)))return false;
+            // Drop with empty hands at the open chest throws back a fish that no box has room for.
+            // It is dead, so it does not return to the stock.
+            var scrap=act==Act.Drop && Full && watch.IceOpen && Fishery.AtIce(hand.Pos,watch.Cargo) &&
+                Gear.Carry(seat)==null && !hand.Portion && hand.Target==0?Gear.At(Cargo.Table):null;
             if(!Gear.Send(seat,epoch,revision,lease,seq,act,slot))return false;
+            if(scrap!=null)scrap.Cargo=Cargo.Lost;
             hand.Gesture=act;hand.GestureTick=Gear.Tick;hand.GestureSlot=slot;
             if(fish!=null)Pack(fish);
             return true;
@@ -136,6 +143,8 @@ namespace Minnow.Longline
             int rods=hold.Slots+(hold.Count+watch.Fishing.Pending>0?1:0); // Pads used or promised to rod fish.
             return Open(Market(kind))>0 || Reserved+rods<MaxBoxes;
         }
+        // The fish lying on the chest cannot be iced, because no box or pad is left for its kind.
+        public bool Full{get{var fish=Gear.At(Cargo.Table);return fish!=null && !Room(fish.Kind);}}
         void Pack(Hook h)
         {
             iced.Add(new CargoItem(h.Sample.Operation,0,h.Sample.Group,h.Sample.Index,Market(h.Kind),h.Air,

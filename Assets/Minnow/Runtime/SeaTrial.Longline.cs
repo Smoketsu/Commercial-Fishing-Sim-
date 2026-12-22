@@ -145,17 +145,18 @@ namespace Minnow
             {
                 SendLine(s,seat,Act.Drop);return true;
             }
-            var next=KitGuide.Next(s,seat,spot,slot,latest.Ice!=0);
+            var next=KitGuide.Next(s,seat,spot,slot,latest.Ice!=0,lineSeen.Full);
             bool motor=next==Act.Run || next==Act.Slow || next==Act.Ease || next==Act.Brake; // Moves by mouse, not by E.
             if(spot==KitSpot.Chest)
             {
                 if(k.eKey.wasPressedThisFrame)
                 {
                     if(latest.Ice==0)local.UseRpc(ActionKey.OpenIce);
-                    else if(next!=Act.None)SendLine(s,seat,next);
+                    else if(next!=Act.None && next!=Act.Drop)SendLine(s,seat,next);
                     return true;
                 }
-                if(k.rKey.wasPressedThisFrame && next==Act.Ice){SendLine(s,seat,Act.Portion);return true;}
+                if(k.gKey.wasPressedThisFrame && next==Act.Drop){SendLine(s,seat,Act.Drop);return true;}
+                if(k.rKey.wasPressedThisFrame && (next==Act.Ice || next==Act.Drop)){SendLine(s,seat,Act.Portion);return true;}
                 return carrying;
             }
             if(spot==KitSpot.Tub)
@@ -203,7 +204,7 @@ namespace Minnow
             if(spot==KitSpot.Hauler && Time.unscaledTime<cutUntil)
                 return s.Snagged?"Z  Cut hook free     Shift + Z  Cut whole line":
                     KitGuide.OnDeck(s)?"Ice the fish on deck before abandoning the line":"Ctrl + Z  Abandon the whole line";
-            string hint=KitGuide.Hint(s,seat,spot,slot,latest.Ice!=0,lineSeen.Powered,lineSeen.Overboard);
+            string hint=KitGuide.Hint(s,seat,spot,slot,latest.Ice!=0,lineSeen.Full,lineSeen.Powered,lineSeen.Overboard);
             return string.IsNullOrEmpty(hint)?fallback:hint;
         }
         void LineHud(float w,float h)

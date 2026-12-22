@@ -373,6 +373,20 @@ namespace Minnow.Longline
             Check(b.W.Fishing.Hold.Full && !b.Try(2,Act.Ice),"last pad promised, fish iced once");
             Table(b,Species.Halibut,1,20);
             Check(!b.Try(2,Act.Ice),"second species needs its own box");
+            // The crew must be able to clear that fish, or it blocks the chest and the next line.
+            var s=b.Kit.Gear;var halibut=s.Hooks[0];var seen=new KitPacket();
+            Check(seen.Read(KitPacket.Write(b.Kit,1)) && seen.Full,"guests are told there is no room");
+            Check(KitGuide.Next(seen.Line,2,KitSpot.Chest,0,true,seen.Full)==Act.Drop &&
+                KitGuide.Hint(seen.Line,2,KitSpot.Chest,0,true,seen.Full,true,false).StartsWith("No room"),"prompt says no room");
+            Check(KitGuide.OnDeck(s) && !b.Try(2,Act.Abandon),"fish on the chest blocks giving up the line");
+            int landed=b.Kit.Cod+b.Kit.Halibut;
+            b.Do(2,Act.Drop);
+            Check(halibut.Cargo==Cargo.Lost && !KitGuide.OnDeck(s) && b.Kit.Cod+b.Kit.Halibut==landed && b.Kit.Iced.Count==1,"thrown back, never counted");
+            Table(b,Species.Cod,2,17);b.Do(2,Act.Ice);
+            Check(b.Kit.Iced.Count==2,"cod still fits its own box");
+            Table(b,Species.Cod,3,17);b.Do(2,Act.Drop);
+            Check(s.Hooks[0].Cargo==Cargo.Table,"a fish with room is never thrown back");
+            Check(!b.Try(2,Act.Pass,1),"no handing fish to the hauler driver");
         }
         static void PartBoxes()
         {
@@ -412,11 +426,11 @@ namespace Minnow.Longline
                 var s=view.Line;
                 if(s==null)return;
                 var self=b.W.Crew[Seat-1];
-                b.Keys[Seat-1]=hands.Deckhand(self.Ack+1,self,s,Seat,b.W.Cargo,b.W.IceOpen,out var act,out int hook,out bool openIce);
+                b.Keys[Seat-1]=hands.Deckhand(self.Ack+1,self,s,Seat,b.W.Cargo,b.W.IceOpen,view.Full,out var act,out int hook,out bool openIce);
                 if(openIce)b.W.Act(Seat-1,ActionKey.OpenIce,b.H.Pose);
                 if(act==Act.None)return;
                 var spot=KitGuide.Find(self,s,Seat,b.W.Cargo,out _);
-                Check(!string.IsNullOrEmpty(KitGuide.Hint(s,Seat,spot,hook,b.W.IceOpen,true,false)),"no prompt for "+act);
+                Check(!string.IsNullOrEmpty(KitGuide.Hint(s,Seat,spot,hook,b.W.IceOpen,view.Full,true,false)),"no prompt for "+act);
                 if(b.Kit.Request(Id,s.Epoch,s.Revision,s.Crew[Seat].Lease,s.Crew[Seat].Seq+1,act,hook))Orders++;
             }
         }

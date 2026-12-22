@@ -218,7 +218,7 @@ namespace Minnow
                 }
                 sim.BuyerQuay=company!=null;
                 RunBoard();
-                StowLine(company!=null && (company.Book.Tied || company.Left<=1));
+                StowLine(company!=null && company.Left<=1);
                 sim.Tick(commands,previous,pose,ocean);
                 StepLine(pose);
                 previous=pose;

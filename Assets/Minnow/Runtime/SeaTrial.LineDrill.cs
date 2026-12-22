@@ -37,7 +37,7 @@ namespace Minnow
                 return new Command{Seq=seq,Yaw=yaw,Pitch=pitch};
             }
             int seat=LineSeat();
-            var cmd=lineDrill.Deckhand(seq,self,s,seat,latest.Cargo,latest.Ice!=0,out var act,out int slot,out bool openIce);
+            var cmd=lineDrill.Deckhand(seq,self,s,seat,latest.Cargo,latest.Ice!=0,lineSeen.Full,out var act,out int slot,out bool openIce);
             yaw=cmd.Yaw;pitch=cmd.Pitch;
             if(openIce)local.UseRpc(ActionKey.OpenIce);
             else if(act!=Act.None)SendLine(s,seat,act,slot);

@@ -18,8 +18,8 @@ namespace Minnow.Longline
 
         // Next movement keys for the deckhand, and the action to send. act is None while walking or waiting.
         // self: the deckhand. s: last received line. seat: their seat, 1-6. cargo: totes on deck.
-        // ice: chest open. slot: hook the action is for. openIce: press E on the closed chest instead.
-        public Command Deckhand(int seq,Sailor self,Set s,int seat,int cargo,bool ice,out Act act,out int slot,out bool openIce)
+        // ice: chest open. full: no room for the fish on it. slot: hook the action is for. openIce: press E on the closed chest instead.
+        public Command Deckhand(int seq,Sailor self,Set s,int seat,int cargo,bool ice,bool full,out Act act,out int slot,out bool openIce)
         {
             act=Act.None;slot=0;openIce=false;
             var cmd=new Command{Seq=seq,Yaw=self.Yaw,Pitch=self.Pitch};
@@ -47,7 +47,7 @@ namespace Minnow.Longline
             if(wait>0 || Abs(Danger.Delta(cmd.Yaw,self.Yaw))>3 || Abs(cmd.Pitch-self.Pitch)>3)return cmd;
             var spot=KitGuide.Find(self,s,seat,cargo,out slot);
             openIce=spot==KitSpot.Chest && !ice;
-            act=KitGuide.Next(s,seat,spot,slot,ice);
+            act=KitGuide.Next(s,seat,spot,slot,ice,full);
             if(s.Stage==Stage.Soak && s.SoakTime<Soak)act=Act.None;
             if(openIce || act!=Act.None)wait=12;
             return cmd;

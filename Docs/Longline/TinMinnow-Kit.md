@@ -23,7 +23,7 @@ Host and guests must use the same build. The kit practice uses network version 2
 8. Bring a marker within about 4.5 m of the port rail at under 3 kn. Look straight at it and press **E**.
 9. Press **E** to pull it in, tie it off and thread the hauler. Press **LMB** to haul. Press **E** to stow the weight, then **LMB** to haul again.
 10. At each fish the hauler stops. **E** lifts it and **E** unhooks it. A halibut needs one more **E** to steady it. **E** picks it up.
-11. Carry it to the ice chest. **E** opens the chest, lays the fish down and ices it. **R** cuts a cod for bait instead.
+11. Carry it to the ice chest. **E** opens the chest, lays the fish down and ices it. **R** cuts a cod for bait instead. If no box has room, the prompt says so, and **G** throws the fish back.
 12. If the line snags, hold a course along the rope. **R** lets line out, **RMB** brakes, **E** tests the snag.
 13. After the last hook press **E** to finish, then **E** again to rack a fresh line.
 
@@ -32,7 +32,7 @@ Host and guests must use the same build. The kit practice uses network version 2
 | LMB, Shift + LMB | Run or slow the hauler |
 | RMB | Brake |
 | X | Emergency stop. **E** resets it |
-| G | Put down a fish, bait or marker |
+| G | Put down a fish, bait or marker. At the chest, throw back a fish with no box |
 | Shift + X, then Z, Shift + Z or Ctrl + Z | Cut the snagged hook, cut the line, or abandon the line |
 | Delete | Practice host only: hauler power off or on |
 
@@ -41,7 +41,7 @@ Host and guests must use the same build. The kit practice uses network version 2
 1. In a commercial test build, type a new save slot and press **New test company / First contract already cleared**. This button exists only in development builds. It fills in one finished contract, so the shop is open without playing three days first.
 2. Join with a second player. As captain, press **Review LineKit $300**, then **Confirm**.
 3. Sign the next contract and depart. The kit is on deck from the start of the trip.
-4. Fish as above. Four fish of one kind close a box by themselves. Tying up closes part-full boxes.
+4. Fish as above. Four fish of one kind close a box by themselves. Selling closes part-full boxes. Tying up alone does not.
 5. Tie up with **M** and hold **H** to sell. Compare fish, boxes and money on both screens.
 
 A fresh cod pays $40 and a halibut $55. Older landings pay less, as for other fish.
@@ -99,6 +99,7 @@ Either one allows cod and halibut to be sold. Old saves load without conversion,
 ## Limits
 
 - Eight hooks, four in each tub. One line at a time.
+- A fish thrown back is dead. It earns nothing and does not return to the stock.
 - Bait and lost hooks are replaced free. There is no price for upkeep yet.
 - Longline boxes share the six deck pads with rod boxes. Cod and halibut need separate boxes.
 - Rope and markers do not collide with the hull or propellers. Players do not collide with each other, so a fish can be carried past a second player.

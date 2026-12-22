@@ -230,7 +230,11 @@ namespace Minnow
                     {
                         if(order.Action==PortAction.Bell)
                         {
-                            StowLine(true); // Close part-full boxes so every iced fish is in the sale.
+                            // Close part-full boxes only when the sale can go ahead, so every iced fish is in it.
+                            if(!company.Book.Tied || order.Trip!=company.Book.Generation || order.Lines!=company.Book.Lines ||
+                                !Harbor.Safe(vessel.Pose,sim.DockRank))break;
+                            StowLine(true);
+                            if(kit!=null && kit.Iced.Count>0)break; // A box was refused. Selling now would lose its fish.
                             company.Bell(sender,order.Trip,order.Lines,vessel.Pose,sim.Fishing,sim.DockRank);
                         }
                         else if(company.SetLines(sender,order.Trip,order.Lines,vessel.Pose,order.Action==PortAction.Tie,sim.DockRank))

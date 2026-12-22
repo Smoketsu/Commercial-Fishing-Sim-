@@ -11,13 +11,13 @@ namespace Minnow.Longline
         public int Boxes;                   // Closed longline boxes on the pads.
         public int Loose;                   // Iced fish waiting for a full box.
         public int Cod,Halibut;             // Fish iced this trip.
-        public bool Powered,Overboard;      // Hauler has power. Someone is in the water.
+        public bool Powered,Overboard,Full; // Hauler has power. Someone is in the water. No room for the fish on the chest.
         readonly Packet.View view=new Packet.View{Fit=Fitting.TinMinnow}; // Rebuilds Line from bytes.
 
         void Take(DeckKit kit,int sea)
         {
             Sea=sea;Boxes=kit.Boxes;Loose=kit.Iced.Count;Cod=kit.Cod;Halibut=kit.Halibut;
-            Powered=kit.Powered;Overboard=kit.Overboard;
+            Powered=kit.Powered;Overboard=kit.Overboard;Full=kit.Full;
         }
         public void Follow(DeckKit kit,int sea){Take(kit,sea);Line=kit.Gear;}
         public static byte[] Write(DeckKit kit,int sea)
@@ -26,7 +26,7 @@ namespace Minnow.Longline
             using var buffer=new MemoryStream(1150);
             using var w=new BinaryWriter(buffer);
             w.Write(p.Sea);w.Write((byte)p.Boxes);w.Write((byte)p.Loose);w.Write((byte)p.Cod);w.Write((byte)p.Halibut);
-            w.Write(p.Powered);w.Write(p.Overboard);
+            w.Write(p.Powered);w.Write(p.Overboard);w.Write(p.Full);
             // Viewer 0: one copy serves every guest. The boat's own speed and course are already in the world snapshot.
             w.Write(Packet.Write(kit.Gear,0,Drill.OpenWater,0,0));
             return buffer.ToArray();
@@ -38,9 +38,9 @@ namespace Minnow.Longline
             int sea=r.ReadInt32();
             if(sea<Sea)return false;
             int boxes=r.ReadByte(),loose=r.ReadByte(),cod=r.ReadByte(),halibut=r.ReadByte();
-            bool powered=r.ReadBoolean(),overboard=r.ReadBoolean();
+            bool powered=r.ReadBoolean(),overboard=r.ReadBoolean(),full=r.ReadBoolean();
             if(!view.Read(r.ReadBytes(data.Length)))return false;
-            Sea=sea;Boxes=boxes;Loose=loose;Cod=cod;Halibut=halibut;Powered=powered;Overboard=overboard;
+            Sea=sea;Boxes=boxes;Loose=loose;Cod=cod;Halibut=halibut;Powered=powered;Overboard=overboard;Full=full;
             Line=view.State;return true;
         }
     }
