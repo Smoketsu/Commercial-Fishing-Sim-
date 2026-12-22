@@ -16,6 +16,6 @@ for f in sorted(src.glob('*.bytes')):
  assert (v[:,6:8]>=0).all() and (v[:,6:8]<=1).all()
  assert abs(np.ptp(v[:,0])-1)<.012
  assert np.min(np.linalg.norm(v[:,3:6],axis=1))>.95, f
- if not 'Shoal' in f.name:
+ if not ('Shoal' in f.name or 'Tray' in f.name): # lighter versions share the detailed fish's skin
   assert Image.open(f.with_suffix('.png')).size==(1536,1024)
  print(f.stem, n, 'vertices',m,'triangles', 'length %.4f'%np.ptp(v[:,0]))

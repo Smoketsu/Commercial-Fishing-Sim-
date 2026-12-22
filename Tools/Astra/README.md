@@ -16,6 +16,7 @@ Give real dimensions in the request. Then in Unity choose **Minnow → Import As
 | `name` | Model name, letters and digits only | required |
 | `request` | What to make | required for a new model |
 | `--change` | What to change on an existing model | none |
+| `--picture` | Reference picture to show Astra, `.png` or `.jpg`. Repeat it for more. Pictures are sent to OpenAI and not saved with the model | none |
 | `--tris` | Triangle budget for the whole model | 8000, or the saved budget |
 | `--size` | Texture width and height in pixels | 1024 |
 | `--rounds` | How many times Astra reviews its own pictures | 2 |
@@ -40,13 +41,14 @@ Give real dimensions in the request. Then in Unity choose **Minnow → Import As
 - To use your ChatGPT plan: `codex login` and sign in with ChatGPT in the browser. Usage counts toward the plan's Codex allowance. The tool stops, rather than billing, if Codex is not signed in with ChatGPT.
 - To use the API: add `--via api` and set `OPENAI_API_KEY`. The project's cloud environment already supplies the key. Requests are billed to that OpenAI account.
 - The token count is printed at the end either way.
+- `python Tools/Astra/far_crab_pot.py` makes the crab pot's simple far version, with flat see-through netting that doesn't shimmer. **Import Astra models** uses any `<Name>-Far.fbx` and `<Name>-Net.png` it finds.
 - `python Tools/Astra/test_astra.py` checks the build, textures, FBX direction and isolation without contacting OpenAI.
 
 ## Limits
 
 - A model is one mesh. Request moving parts, such as a lid, as separate models.
-- No transparency, animation, colliders or levels of detail.
+- No transparency, animation or colliders. Only the crab pot has a far version.
 
 ## Safety
 
-Astra's scripts are code written by an outside AI, so they run inside Codex's sandbox. A script can read only Python, Blender, Codex's program files and this tool. It can write only to one temporary folder, and it has no network. Before each script runs, `build.py` tries to open a private file in the home folder and to reach the network. If either works, it stops and the script is not run. The import check in `build.py` only catches mistakes.
+Astra's scripts are code written by an outside AI, so they run inside Codex's sandbox. A script can read only Python, Blender, Codex's program files and `build.py`. It can write only to one temporary folder, and it has no network. Before each script runs, `build.py` tries to open a private file in the home folder and to reach the network. If either works, it stops and the script is not run. The import check in `build.py` only catches mistakes.

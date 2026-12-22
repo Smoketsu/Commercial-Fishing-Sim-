@@ -11,9 +11,15 @@ using Q=System.Numerics.Quaternion;
 using static System.Console;
 using static System.MathF;
 System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
+if(args.Length>0&&args[0]=="--fights"){FightReport.Run();return;}
 int checks=0;
 void Check(bool ok,string reason){checks++;if(!ok)throw new Exception(reason);}
 var times=new List<double>();
+// The next rod height for an angler who pumps: guide holds the stroke direction, pitch is the height now (0 up, 16 down).
+float Pump(ref FightGuide guide,float pitch,Rod rod){
+    guide.Observe(rod,pitch,rod.Tension);
+    return Math.Clamp(pitch+(guide.Hint==RodHint.Raise?-.63f:.63f),0,16);
+}
 void Recover(bool reverse,bool bait,bool block)
 {
     var v=new Voyage(18,1607);var t=new Trial(18,Drill.Soaked,voyage:v);var s=t.Gear;
@@ -103,11 +109,13 @@ foreach(var k in (StockKind[])Enum.GetValues(typeof(StockKind))){
 foreach(int id in new[]{1,3}){
     var d=new RodDrill(new Voyage(42),id);
     using var w=File.CreateText($"rod{id}.csv");
+    var guide=new FightGuide();float pitch=10;
     for(int i=0;i<2400&&d.Hands==null;i++){
         var r=d.Rod;
         float yaw=Soundings.Bearing(r.Point-d.Boat.World(Deck.Socket(3)));
         bool hold=r.Tension<.57f&&(!r.Surge||r.Slack>.1f);
-        d.Step(true,hold,!hold&&r.Tension>.53f,yaw,10);
+        pitch=Pump(ref guide,pitch,r);
+        d.Step(true,hold,!hold&&r.Tension>.53f,yaw,pitch);
         r=d.Rod;
         var p=r.Point-d.Boat.World(Deck.Socket(3));
         if(r.Phase==RodPhase.Fighting)w.WriteLine($"{p.Z},{p.X},{r.Depth},{r.Tension},{r.Slack},{r.Pull},{(r.Warning?1:0)},{(r.Surge?1:0)},{(hold?1:0)}");
@@ -235,6 +243,7 @@ foreach(var longArea in new[]{Waters.Unspecified,Waters.NeedleSound,Waters.White
 }
 foreach(int mode in new[]{0,1,2,3,4,5,7,8,9}){
     var p=new Practice(101,mode,1);p.Join(1);
+    var guide=new FightGuide();float pitch=10;
     Check(!p.Input(1,99,1,Keys.Run,90,10),"bad epoch");
     for(int i=0;i<1700;i++){
         if(mode==5){
@@ -243,7 +252,8 @@ foreach(int mode in new[]{0,1,2,3,4,5,7,8,9}){
             var k=rod.Phase==RodPhase.Dip||rod.Phase==RodPhase.Alongside?Keys.Click:
                 rod.Tension<.57f&&(!rod.Surge||rod.Slack>.1f)?Keys.Reel:rod.Tension>.53f?Keys.Ease:0;
             if(p.Rod.Hands!=null)k=p.Rod.Hands.Age==4?Keys.Use:p.Rod.Hands.Age==5?Keys.Chest:0;
-            p.Input(1,101,i+1,k,yaw,10);
+            pitch=Pump(ref guide,pitch,rod);
+            p.Input(1,101,i+1,k,yaw,pitch);
         }else if(i%2==1)p.Input(1,101,i+1,i%4==1?Keys.Use:0,90,10);
         p.Step();
         if(mode==5&&p.Rod.Hands==null)Check(p.View.Count==0&&!p.View.Prompt.Contains("Pollock"),"hidden");
@@ -430,11 +440,13 @@ foreach(bool atl in new[]{true,false}){
         foreach(int group in new[]{1,3}){
             var site=atl?Waters.GullInlet:group==1?Waters.PacificCoast:Waters.IceStrait;
             var v=new Voyage(104,27,site,season);var d=new RodDrill(v,group);
+            var guide=new FightGuide();float pitch=10;
             for(int i=0;i<2400&&d.Hands==null;i++){
                 var r=d.Rod;
                 float yaw=Soundings.Bearing(r.Point-d.Boat.World(Deck.Socket(3)));
                 bool wind=r.Tension<.57f&&(!r.Surge||r.Slack>.1f);
-                d.Step(true,wind,!wind&&r.Tension>.53f,yaw,10);
+                pitch=Pump(ref guide,pitch,r);
+                d.Step(true,wind,!wind&&r.Tension>.53f,yaw,pitch);
             }
             Check(d.Hands!=null,$"landing {site} {group} {season} {d.Rod.Phase}");
             var fish=d.Row.Fish;
@@ -464,12 +476,14 @@ foreach(int seed in new[]{0,1}){
     for(int j=0;j<180;j++)film.Step();
     Check(film.Trip.Tick==0&&film.View.Event==Practice.Standby,"host starts recording trial");
     var guest=new Minnow.Marine.Display();int fight=0;
+    var guide=new FightGuide();float pitch=10;
     for(int i=1;i<=1500&&film.Rod.Hands==null;i++){
         var r=film.Rod.Rod;
         float yaw=Soundings.Bearing(r.Point-film.Rod.Boat.World(Deck.Socket(3)));
         Keys cmd=r.Phase==RodPhase.Dip||r.Phase==RodPhase.Alongside?Keys.Click:
             r.Tension<.57f&&(!r.Surge||r.Slack>.1f)?Keys.Reel:r.Tension>.53f?Keys.Ease:0;
-        film.Input(1,991,i,i==1?Keys.Use:cmd,yaw,10);blind.Input(1,991,i,cmd,yaw,10);
+        pitch=Pump(ref guide,pitch,r);
+        film.Input(1,991,i,i==1?Keys.Use:cmd,yaw,pitch);blind.Input(1,991,i,cmd,yaw,pitch);
         film.Step();blind.Step();
         Check(film.Rod.Rod.Point==blind.Rod.Rod.Point&&film.View.Load==blind.View.Load,"same solver during recording");
         Check(guest.Read(film.View.Write())&&guest.Lift==film.View.Lift,"camera snapshot");
@@ -483,4 +497,11 @@ foreach(int seed in new[]{0,1}){
     Check(fight>50&&film.Rod.Hands!=null&&film.View.Event=="Deck","camera to deck");
     film.Trip.Reconcile();
 }
+foreach(bool atl in new[]{true,false}){
+    // Watch one herring for five minutes: it must flash its side without showing a level camera its belly.
+    var fish=new Specimen(StockKind.Herring,27,2,0,atl?Waters.BellBank:Waters.IceStrait);
+    float lean=Enumerable.Range(0,15000).Max(t=>Abs(Regional.Track(fish,t*.02f,0).Bank));
+    Check(lean>20&&lean<=40,$"herring leans {lean} degrees");
+}
+FightReport.Verify(Check);
 WriteLine($"TOTAL PASS {checks} assertions");

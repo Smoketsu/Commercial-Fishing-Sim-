@@ -58,6 +58,100 @@ def principled(material):
     return links[0].from_node, output
 
 
+def unwrap(body, size):
+    """Lay body's surface out flat on the texture. size: texture width in pixels.
+
+    Blender's automatic layout alone used under 1% of the texture on a crab pot, because one ring-shaped
+    piece can enclose a mostly empty square. Here such pieces are cut into strips, thin twine gets fewer
+    pixels than bars and panels, and everything is packed one pixel apart.
+    Returns the share of the texture used, 0 to 1.
+    """
+    import bpy
+    import numpy as np
+    mesh = body.data
+    while mesh.uv_layers:
+        mesh.uv_layers.remove(mesh.uv_layers[0])
+    mesh.uv_layers.new(name="UVMap")
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0)
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.average_islands_scale()                       # same pixels per metre everywhere, to start from
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    flat = np.empty(len(mesh.loops) * 2, np.float32)
+    mesh.uv_layers[0].data.foreach_get("uv", flat)
+    flat = flat.reshape(-1, 2)                               # texture position of each face corner
+    solid = np.empty(len(mesh.vertices) * 3, np.float32)
+    mesh.vertices.foreach_get("co", solid)
+    solid = solid.reshape(-1, 3)                             # position of each vertex in metres
+    corners = [np.array(p.loop_indices) for p in mesh.polygons]         # corner numbers of each face
+    points = [np.array(p.vertices) for p in mesh.polygons]              # vertex numbers of each face
+    metres = np.array([p.area for p in mesh.polygons])                  # real area of each face
+
+    def groups(edges):
+        """Group faces that share an edge. edges: function giving the edge names of face number f."""
+        parent, first = list(range(len(corners))), {}        # face -> face it was joined to, edge -> first face seen
+
+        def root(f):
+            while parent[f] != f:
+                parent[f] = parent[parent[f]]
+                f = parent[f]
+            return f
+        for f in range(len(corners)):
+            for edge in edges(f):
+                parent[root(f)] = root(first.setdefault(edge, f))
+        found = {}                                           # root face -> its group
+        for f in range(len(corners)):
+            found.setdefault(root(f), []).append(f)
+        return [np.array(g) for g in found.values()]
+
+    def solid_edges(f):
+        return [frozenset((int(a), int(b))) for a, b in zip(points[f], np.roll(points[f], 1))]
+
+    def flat_edges(f):
+        ends = [(int(v), *xy) for v, xy in zip(points[f], np.round(flat[corners[f]], 6).tolist())]
+        return [frozenset((a, b)) for a, b in zip(ends, ends[-1:] + ends[:-1])]
+
+    share = np.ones(len(corners))                            # pixel density of each face, .35 to 1
+    for part in groups(solid_edges):
+        ends = solid[np.concatenate([points[f] for f in part])]
+        length = np.linalg.norm(np.ptp(ends, axis=0))        # longest reach of this loose part in metres
+        width = metres[part].sum() / (math.pi * max(length, 1e-6))      # diameter if the part were a rod
+        share[part] = np.clip(width / .02, .35, 1)           # rods of 2 cm and more, and all panels, get full detail
+
+    area = np.empty(len(corners))                            # texture area of each face
+    for f, c in enumerate(corners):
+        a, b = flat[c], np.roll(flat[c], 1, 0)
+        area[f] = abs((a[:, 0] * b[:, 1] - b[:, 0] * a[:, 1]).sum()) / 2
+    middle = np.array([flat[c].mean(0) for c in corners])    # texture centre of each face
+    todo, pieces = groups(flat_edges), []                    # pieces to test, pieces compact enough to pack
+    while todo:
+        piece = todo.pop()
+        outline = flat[np.concatenate([corners[f] for f in piece])]
+        axes = np.linalg.svd(outline - outline.mean(0), full_matrices=False)[2]        # its long and short directions
+        along = middle[piece] @ axes[0]
+        if area[piece].sum() < .3 * np.prod(np.ptp(outline @ axes.T, axis=0)) and np.ptp(along) > 1e-6:
+            half = along <= (along.max() + along.min()) / 2  # mostly empty box: cut it across the middle
+            todo += [piece[half], piece[~half]]
+        else:
+            pieces.append(piece)
+    row = math.ceil(math.sqrt(len(pieces)))                  # pieces per row while they are kept apart for packing
+    for i, piece in enumerate(pieces):
+        c = np.concatenate([corners[f] for f in piece])
+        flat[c] = (flat[c] - flat[c].min(0)) * share[piece[0]] + (i % row * 2, i // row * 2)
+    mesh.uv_layers[0].data.foreach_set("uv", flat.ravel())
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(rotate=True, margin_method="FRACTION", margin=1 / size, shape_method="CONCAVE")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    mesh.uv_layers[0].data.foreach_get("uv", flat.reshape(-1))
+    if flat.min() < -.001 or flat.max() > 1.001:
+        raise ValueError("the texture layout does not fit")
+    return float(sum(abs((flat[c][:, 0] * np.roll(flat[c][:, 1], 1) - np.roll(flat[c][:, 0], 1) * flat[c][:, 1]).sum())
+                     for c in corners) / 2)
+
+
 def bake(body, size):
     """Bake the materials of body to pixel arrays of shape (size, size, 4), keyed by map name."""
     import bpy
@@ -68,7 +162,8 @@ def bake(body, size):
     # Each entry: map name -> Principled input to read, or None for Blender's own bake pass.
     for name, socket in {"Colour": "Base Color", "Metal": "Metallic", "Rough": "Roughness",
                          "Normal": None, "AO": None}.items():
-        image = bpy.data.images.new(name, size, size, alpha=False)
+        side = size // 2 if name == "AO" else size           # soft shading needs half the detail, at a quarter of the time
+        image = bpy.data.images.new(name, side, side, alpha=False)
         image.colorspace_settings.name = "sRGB" if name == "Colour" else "Non-Color"
         undo = []                                            # (tree, temporary node, original link ends)
         for material in materials:
@@ -88,11 +183,12 @@ def bake(body, size):
                     glow.inputs["Color"].default_value = tuple(value) if socket == "Base Color" else (value,) * 3 + (1,)
                 tree.links.new(glow.outputs[0], output.inputs["Surface"])
             undo.append((tree, shader, output, target, glow))
-        scene.cycles.samples = 32 if name == "AO" else 4
+        # One sample per pixel keeps paint edges crisp. More made a full 4096 texture take over 15 minutes.
+        scene.cycles.samples = 8 if name == "AO" else 1
         bpy.ops.object.bake(type="EMIT" if socket else name.upper(), margin=8)
-        pixels = np.empty(size * size * 4, dtype=np.float32)
+        pixels = np.empty(side * side * 4, dtype=np.float32)
         image.pixels.foreach_get(pixels)
-        maps[name] = pixels.reshape(size, size, 4).copy()
+        maps[name] = pixels.reshape(side, side, 4).repeat(size // side, 0).repeat(size // side, 1)
         for tree, shader, output, target, glow in undo:
             tree.links.new(shader.outputs[0], output.inputs["Surface"])
             tree.nodes.remove(target)
@@ -234,13 +330,7 @@ def main(script, folder, name, budget, size):
     if not all(map(math.isfinite, (*low, *high))) or (high - low).length < .001:
         raise ValueError("the geometry has no usable size")
 
-    while body.data.uv_layers:
-        body.data.uv_layers.remove(body.data.uv_layers[0])
-    body.data.uv_layers.new(name="UVMap")
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.003)
-    bpy.ops.object.mode_set(mode="OBJECT")
+    used = unwrap(body, size)
 
     scene.render.engine, scene.cycles.device = "CYCLES", "CPU"
     maps = bake(body, size)
@@ -258,7 +348,7 @@ def main(script, folder, name, budget, size):
     size_m = high - low                                      # width, depth and height in metres
     (folder / "stats.json").write_text(json.dumps({
         "triangles": tris, "width_m": round(size_m.x, 3), "depth_m": round(size_m.y, 3),
-        "height_m": round(size_m.z, 3), "base_z_m": round(low.z, 3)}))
+        "height_m": round(size_m.z, 3), "base_z_m": round(low.z, 3), "texture_used": round(used, 3)}))
 
 
 if __name__ == "__main__":
