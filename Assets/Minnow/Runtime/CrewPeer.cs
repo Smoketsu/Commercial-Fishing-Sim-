@@ -132,6 +132,13 @@ namespace Minnow
             if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
                 SeaTrial.Active.ReadHaul(data);
         }
+        // The day's threat, at each change and once a second while it matters.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void ThreatRpc(ThreatImage image,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadThreat(image);
+        }
         // Blue Heron deck. epoch: trial the player sees. click: rises with every press. job, alt: what the press was for.
         [Rpc(SendTo.Server,RequireOwnership=true)]
         public void ShipOrderRpc(int epoch,int click,byte job,bool alt,RpcParams info=default)
