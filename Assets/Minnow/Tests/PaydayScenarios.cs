@@ -46,6 +46,41 @@ namespace Minnow
                 p.Book.Members[0].Wallet==10 && p.Book.Members[1].Wallet==0,"offline payout once");
         }
 
+        // The save reaches the disk but reports a failure. Retry must notice that and continue.
+        static void SavedButReportedFailed()
+        {
+            // dir and path: a throwaway save. lost: fail the next save after it is written.
+            string dir=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
+            string path=Path.Combine(dir,"company");
+            bool lost=false;
+            void Save(Company c)
+            {
+                PortCodec.Save(path,c);
+                if(lost){lost=false;throw new IOException("lost acknowledgement");}
+            }
+            try
+            {
+                var p=Staff(3,Save);
+                Check(p.Choose(1,p.Book.Revision,true,2),"guest captain");
+                lost=true;
+                Check(!p.Depart(3,p.Book.Revision) && p.Frozen,"departure freeze");
+                p.Leave(3); // The captain drops out while play is frozen.
+                Check(p.Retry() && !p.Frozen && p.Book.Stage==TripStage.Sailing && p.Book.Captain==0,"departure retry");
+                ReturnToBuyer(p);
+                var t=new Trip();t.Land();
+                Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),t.w.Fishing),"sale");
+                // rival: a second game that opened the same save before anyone was paid.
+                var rival=new Payday(PortCodec.Load(path),Save,9);
+                Check(rival.Join(p.Book.Members[0].Profile,"Mate 1",1)==0,"rival host");
+                lost=true;
+                Check(!p.Pay(1,p.Book.Revision,new[]{10,0,0}) && p.Retry() &&
+                    p.Book.Members[0].Wallet==10 && PortCodec.Load(path).Members[0].Wallet==10,"paid once");
+                Check(!rival.Pay(1,rival.Book.Revision,new[]{0,10,0}) && !rival.Retry() && rival.Frozen &&
+                    PortCodec.Load(path).Members[0].Wallet==10,"different save refused");
+            }
+            finally {if(Directory.Exists(dir))Directory.Delete(dir,true);}
+        }
+
         static void BellSafety()
         {
             var p=Staff(3);
