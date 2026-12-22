@@ -103,7 +103,9 @@ namespace Minnow
                     .ThenBy(x=>used.Count(u=>u.place==x.place)).ThenBy(x=>used.Count(u=>u.plan.Fish==x.plan.Fish)).ThenBy(x=>x.order).First();
                 int again=used.Count(u=>u.place==next.place && u.plan.Fish==next.plan.Fish); // The same fish there again gets a different length.
                 int slot=offers.Count,days=Shortest+(int)((Roll((int)next.place.Id,(int)next.plan.Fish,2)%3+again)%3);
-                var threats=next.place.Threats.Where(t=>t.Ready && t.Fish==next.plan.Fish).ToArray();
+                // Threats this job can meet. Sharks follow only Tin Minnow's net, so jobs for other gear never name them.
+                var threats=next.place.Threats.Where(t=>t.Ready && t.Fish==next.plan.Fish &&
+                    (t.Kind!=ThreatKind.Sharks || next.plan.Buy==Installation.Net)).ToArray();
                 uint threat=Roll(slot,0,3)%(uint)(threats.Length+1); // Zero is a quiet contract.
                 offers.Add(new Contract(next.place.Id,next.plan.Fish,days,Target(period,seats,days,Most(next.place,next.plan,days)),
                     next.place.Weather[Roll(slot,0,4)%(uint)next.place.Weather.Length],threat==0?ThreatKind.None:threats[threat-1].Kind));

@@ -85,6 +85,7 @@ namespace Minnow
             var bell=Region.Of(RegionId.BellBank);var before=bell.Threats;
             int Sharks()=>Enumerable.Range(0,200).SelectMany(n=>Contracts.Offers(Firm(n),3,4,600,x=>x==Installation.Net))
                 .Count(o=>o.Threat!=ThreatKind.None);
+            Check(before.Single().Ready,"Bell Bank's sharks are switched on");
             AllOpen(()=>{
                 try
                 {
@@ -95,6 +96,9 @@ namespace Minnow
                     var herring=all.Where(o=>o.Region==RegionId.BellBank && o.Fish==MarketFish.Herring).ToArray();
                     Check(all.All(o=>o.Threat==ThreatKind.None || o.Region==RegionId.BellBank && o.Fish==MarketFish.Herring) &&
                         herring.Any(o=>o.Threat==ThreatKind.Sharks) && herring.Any(o=>o.Threat==ThreatKind.None),"only where allowed, and not always");
+                    var big=Enumerable.Range(0,200).SelectMany(n=>Contracts.Offers(Firm(n),3,4,600,x=>x==Installation.Heron))
+                        .Where(o=>o.Region==RegionId.BellBank).ToArray(); // Bell Bank jobs for a company that sails the Blue Heron.
+                    Check(big.Length>0 && big.All(o=>o.Threat==ThreatKind.None),"none for the Blue Heron, whose net draws no sharks");
                 }
                 finally{bell.Threats=before;}
             });

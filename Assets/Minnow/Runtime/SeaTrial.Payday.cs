@@ -177,6 +177,8 @@ namespace Minnow
                     sim.FitNet(false);sim.FitLine(false);
                     if(rail==RailKit.Net)sim.FitNet(true,true);else sim.FitLine(rail==RailKit.Longline);
                     sim.EnableGrounds(company.Book.Last.Seed);
+                    // The sharks of a signed contract, on every day of it. Only Tin Minnow's net draws them, so other gear meets none.
+                    if(rail==RailKit.Net)sim.Threat=Threat.Start(company.Book.Contract.Threat,company.Book.Last.Seed);
                     for(int slot=0;slot<6;slot++) sim.Duties[slot]=company.WorkFor(sim.Crew[slot].Id);
                 }
                 else
