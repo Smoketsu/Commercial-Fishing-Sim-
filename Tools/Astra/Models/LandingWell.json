@@ -1,0 +1,15 @@
+{
+  "requests": [
+    "Receiving hopper for wet fish, 0.76 m wide, 0.71 m deep, 0.87 m high, open at the top. Folded steel sides on four short legs with bolted feet, a rolled galvanised rim, a smooth floor inside that slopes down to the front. In the front, two outlet openings side by side, each 0.24 m wide and 0.24 m high, centred 0.17 m left and right of the middle and 0.56 m up, with guide rails for separate sliding gates and one shared drip lip. No gates, no fish."
+  ],
+  "made": "by hand as a Blender script, no Astra request",
+  "tris": 12000,
+  "stats": {
+    "triangles": 6306,
+    "width_m": 0.76,
+    "depth_m": 0.71,
+    "height_m": 0.87,
+    "base_z_m": 0.0,
+    "texture_used": 0.655
+  }
+}

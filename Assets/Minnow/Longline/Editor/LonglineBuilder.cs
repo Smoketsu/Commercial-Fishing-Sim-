@@ -108,6 +108,7 @@ namespace Minnow.Longline.Editor
             Detail("Rack","BaitTray",new Vector3(-2.03f,.903f,5.24f),0);      // on the table top
             Detail("Rack","LineControlBox",new Vector3(-1.59f,.735f,4.69f),90); // on the table's side, buttons toward the crew
             Detail("Wheel","LineHaulerWheel",Vector3.down*.228f,90);          // the piece turns about its middle, along the boat
+            Detail("Weight","LineWeight",Vector3.down*.15f,0);                // the line meets it just under the steel eye
             Detail("Lever","NetLever",new Vector3(-.01f,-.112f,0),90).localScale=new Vector3(1,1.1f,1); // its plate on the box's roof, its grip at the hand
             var parts=new List<GameObject>();
             foreach(var pair in models)parts.Add(Save(pair.Value));
