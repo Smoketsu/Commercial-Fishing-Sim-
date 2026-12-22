@@ -1,13 +1,15 @@
 {
   "requests": [
-    "One empty forearm sleeve of an oilskin jacket, standing upright on its wide elbow end. 0.42 m high, 0.19 m across at the elbow, narrowing to 0.14 m at the wrist. Soft compression folds near the elbow, one welded seam along the underside, a white reflective band 25 mm wide near the wrist, and an elastic storm cuff. Open at both ends with real fabric thickness. No hand, no glove. Photorealistic commercial fishing oilskins, seen from half a metre away in first person. Heavy yellow PVC-coated fabric, wet and slightly glossy, with creases, fish slime, salt marks and grey scuffs on the outer edge."
+    "One empty forearm sleeve of an oilskin jacket, standing upright on its wide elbow end. 0.42 m high, 0.19 m across at the elbow, narrowing to 0.14 m at the wrist. Soft compression folds near the elbow, one welded seam along the underside, a white reflective band 25 mm wide near the wrist, and an elastic storm cuff. Open at both ends with real fabric thickness. No hand, no glove. Photorealistic commercial fishing oilskins, seen from half a metre away in first person. Heavy yellow PVC-coated fabric, wet and slightly glossy, with creases, fish slime, salt marks and grey scuffs on the outer edge.",
+    "Keep the size, elbow folds, scuffs, seam and wet shine. Replace the stiff rubber-looking cuff with a soft gathered elastic storm cuff of the same yellow fabric, puckered into many small uneven pleats, with a worn hem. Make the wrist edge smooth and round, not jagged. Add small irregular drape creases and dents through the plain middle section so it reads as heavy fabric, not moulded plastic. Make the reflective band a fine silver-grey woven or prismatic tape, stitched along both edges, scuffed and slightly peeling. Add thin smears of fish slime and dried salt on the outer side."
   ],
   "tris": 10000,
   "stats": {
-    "triangles": 9972,
+    "triangles": 9984,
     "width_m": 0.19,
     "depth_m": 0.184,
     "height_m": 0.42,
-    "base_z_m": 0.0
+    "base_z_m": 0.0,
+    "texture_used": 0.638
   }
 }
