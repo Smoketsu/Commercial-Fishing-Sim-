@@ -84,7 +84,7 @@ namespace Minnow
             GUILayout.Label($"<size=20><b>Company ${b.Cash}{(seat<0?"":$"      Your wallet ${b.Members[seat].Wallet}")}</b></size>");
             if(b.Stage==TripStage.Settlement)GUILayout.Label("Payroll comes first. The captain signs it at the buyer's desk.");
             else if(section==Stop.Outfitter)OutfitDesk(b);
-            else if(b.Trade==null || !b.AtCounter)GUILayout.Label("Nothing on sale here now. More is offered as contracts are met.");
+            else if(b.Trade==null || !b.AtCounter)GUILayout.Label(b.Trade==null?"Nothing on sale here now.":"This counter opens when the crew has been paid after a trip.");
             else CommercialDesk(b);
         }
         // Start of the depart button while crew are still on the quay.
@@ -122,7 +122,7 @@ namespace Minnow
                 PinWorld(Quayside.Foot.U()+Vector3.up*1.3f,"Ladder",honey);
             }
             foreach(var stop in Quayside.Stops)
-                if(stop.kind!=near)PinWorld(stop.point.U()+Vector3.up*1.9f,stop.name,seaGlass,false);
+                if(stop.kind!=near)PinWorld(stop.point.U()+Vector3.up*2.9f,stop.name,seaGlass,false);
             CrewNames();
         }
     }

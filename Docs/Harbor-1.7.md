@@ -50,6 +50,7 @@ The solid sizes in `Quayside.Props` must match what `InletArt` draws. The stack 
 | `Stops`, `Reach` | `Quayside.cs` | Name and standing place of each stop, and how near is near enough, 1.3 m. |
 | `Props` | `Quayside.cs` | Solid things on the quay, measured from the berth. |
 | `Spot` | `Quayside.cs` | A clear place on the quay for each crew slot. |
+| `port` in `ShipView.Mooring` | `ShipView.cs` | She lies at the quay between trips, so her stern line goes to a nearer post, clear of the gangway. |
 | `ashore` | `SeaTrial.Harbor.cs` | This player closed the desk and is walking. |
 | `section` | `SeaTrial.Harbor.cs` | Part of the desk on screen. |
 | `Walking` | `SeaTrial.Harbor.cs` | This screen shows the harbor instead of the desk. |

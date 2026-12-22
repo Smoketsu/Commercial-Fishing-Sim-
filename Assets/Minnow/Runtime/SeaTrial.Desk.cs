@@ -38,9 +38,10 @@ namespace Minnow
         void Desk(float width,float height)
         {
             float w=Mathf.Min(790,width-32),h=Mathf.Min(770,height-28);
+            Solid((width-w)/2,(height-h)/2,w,h,deep); // Signs on the quay must not show through the words.
             GUILayout.BeginArea(new Rect((width-w)/2,(height-h)/2,w,h),GUI.skin.box);
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"<b>GULL INLET     /     BUYER & PAYROLL     /     Q{board.Period}</b>");
+            GUILayout.Label($"<b>GULL INLET     /     {(section==Stop.Desk?"BUYER & PAYROLL":Array.Find(Quayside.Stops,s=>s.kind==section).name.ToUpperInvariant())}     /     Q{board.Period}</b>");
             bool frozen=latest.DayClock==-2 || (company!=null && company.Frozen);
             if(!frozen && GUILayout.Button("Walk the quay    Esc",GUILayout.Width(160))) OpenDesk(Stop.None);
             if(GUILayout.Button("Disconnect",GUILayout.Width(110))) net.Shutdown();

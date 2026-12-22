@@ -443,7 +443,7 @@ namespace Minnow
             EyeMotion(self);
             view.Show(display,Me,exterior,self);
             ShowPresence();
-            view.Mooring(latest.DayClock<0 || board!=null && board.Tied);
+            view.Mooring(latest.DayClock<0 || board!=null && board.Tied,latest.DayClock<0);
             var mouse=UnityEngine.InputSystem.Mouse.current;
             bool winding=!menu && mouse!=null && mouse.leftButton.isPressed && !mouse.rightButton.isPressed;
             DeckSound(self,stalled);
