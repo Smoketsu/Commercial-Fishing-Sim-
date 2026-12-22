@@ -78,7 +78,7 @@ namespace Minnow
 
         /// <summary>
         /// Puts a figure on a box crew member. sailor: the box crew member. closet: every model and paint.
-        /// worn: item index for each wardrobe slot. To change clothes, destroy the figure and dress again.
+        /// worn: item index for each wardrobe slot. To change clothes, Remove the figure and dress again.
         /// </summary>
         public static CrewFigure Dress(Transform sailor,CrewCloset closet,int[] worn)
         {
@@ -138,7 +138,11 @@ namespace Minnow
             size=Mathf.Sqrt(BoxEye/Local(eyes[0]).y);
             blinkAt=Time.time+2+sailor.GetSiblingIndex()*.7f;    // The crew do not blink together.
         }
-        void OnDestroy(){foreach(var paint in paints.Values)Destroy(paint);}
+        /// <summary>Takes the figure away. Destroying it is not enough: Unity never calls OnDestroy on one that was never shown.</summary>
+        public void Remove(){Release();Destroy(gameObject);}
+        /// <summary>Frees this figure's own paints. Safe to call twice.</summary>
+        public void Release(){foreach(var paint in paints.Values)Destroy(paint);paints.Clear();}
+        void OnDestroy()=>Release();
         // This figure's own copy of the paint called set, tinted where the player picks the colour.
         Material Paint(string set)
         {
@@ -315,7 +319,7 @@ namespace Minnow
                 Turn(eyes[side],up,-face.Gaze.x);
                 Turn(eyes[side],axis,-face.Gaze.y);
                 // A shell waits behind each upper lid and swings down over the eye. 14 is where a calm lid rests.
-                Turn(lids[side],axis,Mathf.Lerp(Mathf.Max(0,face.Lid.x-14)*1.4f,120,shut));
+                Turn(lids[side],axis,Mathf.Lerp(Mathf.Max(0,face.Lid[side]-14)*1.4f,120,shut));
             }
         }
 

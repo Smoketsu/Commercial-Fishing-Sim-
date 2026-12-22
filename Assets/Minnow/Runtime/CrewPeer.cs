@@ -65,6 +65,9 @@ namespace Minnow
         public ulong Key=>OwnerClientId+1;
         // How this player looks: a CrewLook number they chose. Cosmetic, so they set it themselves and everyone reads it.
         public readonly NetworkVariable<ulong> Look=new NetworkVariable<ulong>(0,NetworkVariableReadPermission.Everyone,NetworkVariableWritePermission.Owner);
+        ulong first;                                             // The first look that arrived, or 0 before one has.
+        /// <summary>What this player wears for as long as they stay. Later changes are ignored, because each one makes every PC rebuild the figure.</summary>
+        public ulong Worn {get{if(first==0)first=Look.Value;return first;}}
         public override void OnNetworkSpawn()
         {
             if(IsOwner)Look.Value=CrewWardrobe.Mine;

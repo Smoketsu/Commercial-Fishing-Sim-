@@ -148,7 +148,12 @@ namespace Minnow
         }
 
         void OnDisable()=>LightHelm(null);
-        void OnDestroy(){if(helmSpot)Destroy(helmSpot.gameObject);heron?.Dispose();}
+        void OnDestroy()
+        {
+            if(helmSpot)Destroy(helmSpot.gameObject);
+            heron?.Dispose();
+            if(figures!=null)foreach(var figure in figures)if(figure)figure.Release(); // Places nobody took were never shown.
+        }
 
         // port: she lies at the quay between trips. The stern line then keeps clear of the gangway.
         public void Mooring(bool tied,bool port=false)
@@ -207,7 +212,7 @@ namespace Minnow
         public void Wear(int i,ulong look)
         {
             if(figures==null || looks[i]==look)return;
-            Destroy(figures[i].gameObject);
+            figures[i].Remove();
             looks[i]=look;figures[i]=CrewFigure.Dress(sailors[i],closet,closet.Clothes.Worn(look,i));
         }
 

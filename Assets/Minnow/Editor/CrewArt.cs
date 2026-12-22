@@ -39,13 +39,21 @@ namespace Minnow.Editor
         }
 
         /// <summary>
-        /// Makes or refreshes the closet: every model, one material per set of textures, and the wardrobe. Null without the model files.
+        /// Makes or refreshes the closet: every model, one material per set of textures, and the wardrobe. Null when any model file is missing.
         /// Refreshed in place, because boats in other scenes already point at it.
         /// </summary>
         public static CrewCloset Closet()
         {
             var wardrobe=AssetDatabase.LoadAssetAtPath<TextAsset>(Source+"/Wardrobe.json");
             if(!wardrobe)return null;
+            var heads=AssetDatabase.LoadAssetAtPath<GameObject>(Source+"/Heads.fbx");
+            var bodies=System.Array.ConvertAll(JsonUtility.FromJson<CrewWardrobe>(wardrobe.text).Shapes,
+                s=>AssetDatabase.LoadAssetAtPath<GameObject>(Source+"/"+s.Key+".fbx"));
+            if(!heads || System.Array.Exists(bodies,b=>!b))
+            {
+                Debug.LogWarning("Crew models are missing from "+Source+". The box crew is used.");
+                return null;
+            }
             string folder=TrialBuilder.Dir+"/Crew";
             Directory.CreateDirectory(folder);AssetDatabase.Refresh();
             var closet=AssetDatabase.LoadAssetAtPath<CrewCloset>(folder+"/Closet.asset");
@@ -55,9 +63,7 @@ namespace Minnow.Editor
                 AssetDatabase.CreateAsset(closet,folder+"/Closet.asset");
             }
             closet.wardrobe=wardrobe;
-            closet.heads=AssetDatabase.LoadAssetAtPath<GameObject>(Source+"/Heads.fbx");
-            closet.bodies=System.Array.ConvertAll(JsonUtility.FromJson<CrewWardrobe>(wardrobe.text).Shapes,
-                s=>AssetDatabase.LoadAssetAtPath<GameObject>(Source+"/"+s.Key+".fbx"));
+            closet.heads=heads;closet.bodies=bodies;
             var paints=new List<Material>{Flat("Ice","DFF2FA",.9f),Flat("Grips","F0641E",.55f)}; // Two plain ones, for what the game shows and hides.
             foreach(string file in Directory.GetFiles(Source,"*-Colour.jpg"))
             {

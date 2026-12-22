@@ -57,7 +57,7 @@ namespace Minnow
             {
                 for(int n=0;n<3;n++)
                 {
-                    if(figures[n])Object.Destroy(figures[n].gameObject);
+                    if(figures[n])figures[n].Remove();
                     var stand=stands[n];
                     stand.localPosition=middle+turn*Vector3.right*(1-n)*1.05f;stand.localRotation=turn;
                     stand.localScale=new Vector3(1,pose==1 && n==1 ? .62f:1,1); // The game squashes the boxes to crouch.
@@ -94,38 +94,41 @@ namespace Minnow
             var creator=Object.FindFirstObjectByType<TrialMenu>().creator;
             Assert.That(creator,Is.Not.Null,"The menu has no creation screen");
             string folder=Folder();
-            ulong before=CrewWardrobe.Mine;                      // This computer's own choice, put back at the end.
-            creator.Show();
-            var clothes=creator.closet.Clothes;
-            // Every item of every slot goes on, and each one brings a mesh with it.
-            for(int slot=0;slot<clothes.Slots.Length;slot++)
-                for(int item=0;item<clothes.Slots[slot].Items.Length;item++)
-                {
-                    creator.Change(slot,1);
-                    string key=clothes.Slots[slot].Key,name=clothes.Slots[slot].Items[creator.Worn[slot]];
-                    var shown=creator.Figure.GetComponentsInChildren<SkinnedMeshRenderer>().Select(m=>m.name.Split('~')[0]).ToArray();
-                    foreach(string must in new[]{"body_neck","outfit_","eyes_","mouth_","nose_"})Assert.That(shown.Any(n=>n.StartsWith(must)),must+" with "+name);
-                    if(key!="body" && key!="skin" && key!="dye" && name!="none")Assert.That(shown,Does.Contain(key+"_"+name));
-                    foreach(var mesh in creator.Figure.GetComponentsInChildren<SkinnedMeshRenderer>())Assert.That(mesh.sharedMaterial,Is.Not.Null,mesh.name);
-                    if(item==0)yield return null;
-                }
-            IEnumerator Shot(string name)
+            ulong before=CrewWardrobe.Mine;                      // This computer's own choice, put back even when the test fails.
+            try
             {
-                for(int i=0;i<90;i++)yield return null;          // The camera glides into place.
-                yield return new WaitForEndOfFrame();
-                var shot=ScreenCapture.CaptureScreenshotAsTexture();
-                File.WriteAllBytes(Path.Combine(folder,name+".png"),shot.EncodeToPNG());
-                Object.Destroy(shot);
+                creator.Show();
+                var clothes=creator.closet.Clothes;
+                // Every item of every slot goes on, and each one brings a mesh with it.
+                for(int slot=0;slot<clothes.Slots.Length;slot++)
+                    for(int item=0;item<clothes.Slots[slot].Items.Length;item++)
+                    {
+                        creator.Change(slot,1);
+                        string key=clothes.Slots[slot].Key,name=clothes.Slots[slot].Items[creator.Worn[slot]];
+                        var shown=creator.Figure.GetComponentsInChildren<SkinnedMeshRenderer>().Select(m=>m.name.Split('~')[0]).ToArray();
+                        foreach(string must in new[]{"body_neck","outfit_","eyes_","mouth_","nose_"})Assert.That(shown.Any(n=>n.StartsWith(must)),must+" with "+name);
+                        if(key!="body" && key!="skin" && key!="dye" && name!="none")Assert.That(shown,Does.Contain(key+"_"+name));
+                        foreach(var mesh in creator.Figure.GetComponentsInChildren<SkinnedMeshRenderer>())Assert.That(mesh.sharedMaterial,Is.Not.Null,mesh.name);
+                        if(item==0)yield return null;
+                    }
+                IEnumerator Shot(string name)
+                {
+                    for(int i=0;i<90;i++)yield return null;          // The camera glides into place.
+                    yield return new WaitForEndOfFrame();
+                    var shot=ScreenCapture.CaptureScreenshotAsTexture();
+                    File.WriteAllBytes(Path.Combine(folder,name+".png"),shot.EncodeToPNG());
+                    Object.Destroy(shot);
+                }
+                yield return Shot("Creator-face");
+                creator.Shuffle();
+                yield return Shot("Creator-body");
+                int[] picked=(int[])creator.Worn.Clone();
+                creator.Keep();
+                Assert.That(clothes.Worn(CrewWardrobe.Mine,3),Is.EqualTo(picked),"The saved look");
+                Assert.That(creator.Open,Is.False);
+                yield return Shot("Menu");
             }
-            yield return Shot("Creator-face");
-            creator.Shuffle();
-            yield return Shot("Creator-body");
-            int[] picked=(int[])creator.Worn.Clone();
-            creator.Keep();
-            Assert.That(clothes.Worn(CrewWardrobe.Mine,3),Is.EqualTo(picked),"The saved look");
-            Assert.That(creator.Open,Is.False);
-            yield return Shot("Menu");
-            CrewWardrobe.Mine=before;
+            finally{CrewWardrobe.Mine=before;}
         }
     }
 }

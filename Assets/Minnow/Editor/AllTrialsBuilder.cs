@@ -62,6 +62,7 @@ namespace Minnow.Editor
             menu.notes=found.Select(f=>f[1]).ToArray();
             menu.scenes=found.Select(f=>f[2]).ToArray();
             menu.creator=CrewArt.Studio(cam);
+            AssetDatabase.SaveAssets();                          // The crew's materials and the studio light.
             if(!EditorSceneManager.SaveScene(scene,Menu))throw new System.InvalidOperationException("Cannot save the trial menu");
             return menu;
         }

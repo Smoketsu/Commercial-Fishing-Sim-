@@ -43,7 +43,8 @@ the other bodies, so a new outfit is written once and comes out for all three.
 **Movement.** The old box crew is still there, unseen, and still takes every pose. After each frame's posing the figure reads the boxes and
 bends real joints to match. Movement, collision and reach did not change. With no crew models in the project the box crew is drawn.
 
-**Online.** `CrewPeer.Look` holds the player's look. Only its owner can set it, and it changes nothing but appearance. A number that asks
+**Online.** `CrewPeer.Look` holds the player's look. Only its owner can set it, and it changes nothing but appearance.
+The first look a player sends is the one they wear until they leave, so a tampered game cannot make everyone rebuild figures nonstop. A number that asks
 for an item that does not exist gets the first item in that slot. The network version numbers in `SeaTrial.cs` went up with it.
 
 **Saving.** The look is kept in PlayerPrefs under `minnow.crewLook`. Company saves are not touched, and nothing costs money.
@@ -72,6 +73,8 @@ A mesh is named `slot_item~Set`. `Set` is the group of textures and the material
        python build.py export
 
 3. In Unity: **Minnow/1  Generate and open Sea Trial**, then **Minnow/Make the main menu scene**.
+   Generate Sea Trial again before **Build all trials in one player** too. That command uses the boat already saved in the scene, so
+   skipping this leaves the old box crew aboard.
 
 A new head part shares textures with the others in its set, so bake that whole set again.
 

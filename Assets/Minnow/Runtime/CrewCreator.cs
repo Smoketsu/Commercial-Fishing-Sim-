@@ -27,8 +27,11 @@ namespace Minnow
             if(!stand)stand=Stand(transform);
             worn=closet.Clothes.Worn(CrewWardrobe.Mine,0);
             Open=true;near=false;turn=0;
+            stand.gameObject.SetActive(true);
             Dress();
         }
+        // Leaves the screen and puts the crew member away, so that nobody moves behind the menu.
+        void Shut(){Open=false;stand.gameObject.SetActive(false);}
         /// <summary>
         /// A stand-in for the box crew member that a figure follows: boots and shoulders where a standing one has them.
         /// BoatBuilder sets the same places.
@@ -46,7 +49,7 @@ namespace Minnow
         }
         void Dress()
         {
-            if(Figure)Destroy(Figure.gameObject);
+            if(Figure)Figure.Remove();
             Figure=CrewFigure.Dress(stand,closet,(int[])worn.Clone());
         }
         /// <summary>Puts on another item. slot: which row. step: how many items along, either way.</summary>
@@ -65,7 +68,7 @@ namespace Minnow
         public void Keep()
         {
             CrewWardrobe.Mine=CrewLook.Pack(worn);
-            Open=false;
+            Shut();
         }
 
         void LateUpdate()
@@ -109,7 +112,7 @@ namespace Minnow
             if(GUI.Button(new Rect(28,h-88,186,38),"Surprise me",button))Shuffle();
             if(GUI.Button(new Rect(226,h-88,186,38),"Save",button))Keep();
             if(GUI.Button(new Rect(28,h-44,186,28),near ? "Show all of them":"Show the face"))near=!near;
-            if(GUI.Button(new Rect(226,h-44,186,28),"Cancel"))Open=false;
+            if(GUI.Button(new Rect(226,h-44,186,28),"Cancel"))Shut();
             GUI.Label(new Rect(460,h-40,w-480,24),"Drag to turn them round.",new GUIStyle(label){alignment=TextAnchor.MiddleCenter,fontSize=13});
         }
     }
