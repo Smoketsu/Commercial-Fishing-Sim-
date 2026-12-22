@@ -228,7 +228,7 @@ namespace Minnow
                 if(b.LostAt!=lost)Revision++;
             }
             if(any && ++water==BlockAt(seed)){Blocked=true;Revision++;}
-            if(clock%10==0)Search(hull,clock);
+            Search(hull,clock); // Every tick, so the readout always names the pot that E would lift.
         }
         void StepRail(Sailor[] crew,Command[] inputs,Frame hull,int clock)
         {
@@ -358,7 +358,10 @@ namespace Minnow
             int f=r.ReadByte();s.Power=(f&1)!=0;s.Blocked=(f&2)!=0;s.Winding=(f&4)!=0;s.TooFast=(f&8)!=0;
             s.BuoyRange=r.ReadInt16();s.BuoyBearing=r.ReadInt16();s.BuoyCrab=r.ReadByte();
             for(int i=0;i<PotCount;i++)
+            {
                 s.Pots[i]=new CrabPot{State=(CrabPotState)r.ReadByte(),Point=Point(),Since=r.ReadInt32(),Ground=r.ReadByte()};
+                if(s.Pots[i].Ground>CrabGround.All.Length)return null;
+            }
             for(int i=0;i<Baskets;i++)
             {
                 var b=new Basket{Place=(BasketPlace)r.ReadByte(),Where=r.ReadByte(),Count=r.ReadByte()};

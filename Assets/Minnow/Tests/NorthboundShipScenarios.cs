@@ -267,6 +267,7 @@ namespace Minnow
             t.Hull=Ship(home+new V(0,0,16));
             t.Run(20);Check(ship.BuoyCrab==10 && ship.BuoyRange<3,"a pot in reach comes before a fuller one out of reach");
             t.Hull=Ship(home+new V(0,0,8));
+            t.Run();Check(ship.BuoyCrab==20,"the readout follows within one tick");
             t.Must(1,CrabJob.Recover);Check(ship.Rail==0,"the pot on the readout comes up");
             string Hint(NorthboundShip s)=>CrabGuide.Hint(s,0,t.W.Crew[0].Pos,false,false); // The winch hand's prompt on this copy.
             NorthboundShip Guest(){int epoch=-1,tick=0;return NorthboundShip.Read(ship.Write(1,1),ref epoch,ref tick);}
@@ -276,8 +277,13 @@ namespace Minnow
                 if(ship.Pose.Phase==SetPhase.Feeding)t.Do(2,CrabJob.Lead);
                 t.Run();
             }
-            t.Run(400);
-            Check(ship.Pose.BrakeTick<0 && Hint(ship).StartsWith("Let go of LMB") && Hint(Guest())==Hint(ship),"the held key does not brake, "+Hint(ship));
+            void Held(string when)=>Check(ship.Pose.BrakeTick<0 && Hint(ship).StartsWith("Let go of LMB") && Hint(Guest())==Hint(ship),
+                "the held key does not brake "+when+", "+Hint(ship));
+            t.Run(400);Held("after the haul");
+            int first=ship.Pose.TransferAt; // When it left the water. A new lift changes it.
+            for(int n=0;n<1000 && ship.Pose.TransferAt==first;n++)t.Run();
+            Check(ship.Pose.TransferAt>first+1000,"a missed pot is lifted again");
+            t.Run(50);Held("after a new lift");
             t.Inputs[0].Keys=0;t.Run();
             Check(Hint(ship).StartsWith("Hold LMB  Brake") && Hint(Guest())==Hint(ship),"ready to brake");
             t.Inputs[0].Keys=Buttons.Reel;t.Run();
@@ -348,7 +354,9 @@ namespace Minnow
                 seen.Pots.SequenceEqual(ship.Pots) && seen.Live.Select(b=>(b.Place,b.Where,b.Count,b.Latched,b.LostAt)).SequenceEqual(
                     ship.Live.Select(b=>(b.Place,b.Where,b.Count,b.Latched,b.LostAt))) && seen.Pose.Phase==ship.Pose.Phase &&
                 Math.Abs(seen.Pose.Immersion-ship.Pose.Immersion)<1e-5,"crew packet "+data.Length);
+            var badGround=(byte[])data.Clone();badGround[21+17]=4;int badEpoch=-1,badTick=0; // The first pot's ground. There are three.
             Check(NorthboundShip.Read(data,ref epoch,ref tick)==null && NorthboundShip.Read(new byte[40],ref epoch,ref tick)==null &&
+                NorthboundShip.Read(badGround,ref badEpoch,ref badTick)==null &&
                 NorthboundShip.Read(ship.Write(2,200),ref epoch,ref tick)==null,"late, old and broken packets are ignored");
             t.W.StartTrip(6);
             Check(t.Ship!=ship && t.Ship.Booked==0 && t.Ship.Pots.All(p=>p.State==CrabPotState.Aboard),"fresh trip");
