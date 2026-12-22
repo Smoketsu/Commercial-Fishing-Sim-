@@ -1,0 +1,13 @@
+{
+  "requests": [
+    "Commercial Alaskan king crab pot, photorealistic, hard-used for several seasons. Overall 2.1 m wide, 2.1 m deep, 0.9 m high, a flat square box. Welded frame of round steel bar, 32 mm at the outer edges and 20 mm for the inner braces, rounded welded corners with visible weld beads. The frame has worn orange paint, chipped to bare steel and brown rust at corners, welds and the bottom edges, with pale salt staining. All six sides are covered in black-green knotted nylon netting as real geometry: twine 5 mm thick, diamond mesh with about 130 mm openings, pulled slightly slack so it sags a little between bars, laced to the frame with spiral-wrapped twine. Two opposite sides (left and right) each have a funnel entrance: a rectangular steel-ringed tunnel opening about 0.9 m wide and 0.25 m high in the outer face, with netting sloping inward and slightly up to a smaller ring about 0.4 m inside. The front half of the top is a hinged door frame, shown closed, held by two rubber straps with steel hooks and simple bar hinges. Four short lifting eyes at the top corners. Sacrificial zinc blocks bolted to two lower bars. A small amount of dried weed and a few barnacles low on the frame, not cartoonish. Empty: no crabs, no bait, no lifting rope or bridle, no buoy, no lettering. Netting must be attached at every edge with no gaps or floating strands."
+  ],
+  "tris": 40000,
+  "stats": {
+    "triangles": 40000,
+    "width_m": 2.1,
+    "depth_m": 2.1,
+    "height_m": 0.9,
+    "base_z_m": 0.0
+  }
+}
