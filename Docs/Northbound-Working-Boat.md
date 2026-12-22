@@ -2,7 +2,7 @@
 
 The 34 m Northbound sails in the main game. She sets and lifts crab pots, keeps king crab alive in four live wells, and sells it.
 
-**Status:** the rules pass the portable checks and the code compiles the way Unity compiles it. Nothing has been checked in Unity yet.
+**Status:** in Unity she compiles, her model and the Sea Trial scene build, and all 285 Edit Mode tests passed at commit 1768a46. Play Mode, a Windows build, two players and keyboard play have not been checked yet.
 
 ## Try her
 

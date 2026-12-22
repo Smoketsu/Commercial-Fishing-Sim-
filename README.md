@@ -46,7 +46,7 @@ More detail: [mate's guide to the chart](Docs/Navigator-Guide.md) · [reading a 
 
 ## Practice trials
 
-The first seven are buttons on the Tin Minnow start screen. The others each have their own scene. The menu command creates that scene in Unity. Every trial except Bell Bank can be hosted on a local network at the UDP port shown. Guests use the join button in the same trial, which for the net rig is **Join net rig**, for net fishing is **Join net fishing**, for the longline kit is **Join longline kit** for the Blue Heron is **Join Blue Heron** and for the Northbound is **Join Northbound**.
+The first seven are buttons on the Tin Minnow start screen. The others each have their own scene. The menu command creates that scene in Unity. Every trial except Bell Bank can be hosted on a local network at the UDP port shown. Guests use the join button in the same trial, which for the net rig is **Join net rig**, for net fishing is **Join net fishing**, for the longline kit is **Join longline kit**, for the Blue Heron is **Join Blue Heron** and for the Northbound is **Join Northbound**.
 
 | Trial | What you practice | Players | UDP port | Unity menu command, under **Minnow** |
 | --- | --- | --- | --- | --- |
