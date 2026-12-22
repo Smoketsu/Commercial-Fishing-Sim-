@@ -590,7 +590,7 @@ def stainless():
         welded * 0.25, color, (0.202, 0.190, 0.163, 1.0)
     )
     color = s.mix(
-        arcs * 0.36, color, (0.451, 0.479, 0.487, 1.0)
+        arcs * 0.09, color, (0.451, 0.479, 0.487, 1.0)
     )
     color = s.mix(
         wipes * 0.21, color, (0.110, 0.134, 0.142, 1.0)
@@ -615,7 +615,7 @@ def stainless():
         base_rough + grain * 0.059 + medium * 0.053
         + broad * 0.035 * ordinary
         + brush_lines * 0.063
-        + arcs * 0.098 + wipes * 0.084
+        + arcs * 0.05 + wipes * 0.084
         + spots * 0.132 + spot_rims * 0.154
         + salt * 0.176 + tea * 0.117
         - run_mask * 0.052
