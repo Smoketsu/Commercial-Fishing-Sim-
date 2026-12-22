@@ -37,6 +37,8 @@ namespace Minnow.Icing
             Reach = 1.9,             // m from a player to the ice they strike
             Grab = 1.1,              // m to a station or tool
             Pace = 2.3, Pushing = 1.3; // m/s walking, and with a blade down
+        public const double RackF = 18.5; // m, where someone stands to take a tool from the rack
+        public static double RackS(int tool) => -1.25 + tool * .5; // m, each tool's place along the rack
         public static readonly double[] PostS = { 0, -2.3, 2, 2.9 }, PostF = { 0, 18.4, 12.9, 18.4 }; // m, station positions by Post
 
         public readonly int Epoch;   // run number. Messages from another run are ignored
@@ -77,7 +79,7 @@ namespace Minnow.Icing
             // The same 1,300 kg with no side to it: all of it high on the middle of the stack.
             if (begin == Start.HighCentred) { Ice.Place(IceField.Index("RK3"), 650000); Ice.Place(IceField.Index("RK4"), 650000); }
             for (int i = 0; i < Seats; i++)
-                Tools[i] = new Item { Kind = (Tool)(i % 2), Owner = -1, S = -1.25 + i * .5, F = 18.5 };
+                Tools[i] = new Item { Kind = (Tool)(i % 2), Owner = -1, S = RackS(i), F = RackF };
             Weigh();
             Hull.Step(0); // sets the opening pose without moving time
         }

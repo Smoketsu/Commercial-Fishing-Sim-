@@ -64,6 +64,7 @@ The host saves a recording to the `Icing` folder in the game's data folder at ev
 | Restart for a guest | A guest breaks ice for a minute, the host presses F8, the guest swings again | The mallet works within a second |
 | More players | `--people 4` and `--people 6` | `PASS` |
 | Looks right | F3 and first person | Ice is easy to see, stays on its surface, the sea stays out of the hull, text does not overlap |
+| Nothing floats | Look at the tool rack, rails, pot stack and wheelhouse wall. Drop a mallet and a pusher | Racked tools touch the rack, dropped tools lie flat, ice sits on the rails, stack and wall or on top of them |
 | Real players | Two people, voice off | They can name the heavy side and say why breaking ice alone did not level her |
 
 Not run anywhere yet: anything in Unity, real network lag, two PCs, frame rate, memory, and the 20 stop, rescue and reboard cycles in the design.

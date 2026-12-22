@@ -11,6 +11,7 @@ namespace Minnow.Icing
     public sealed partial class IcingDeck
     {
         const float Eye = 1.63f;             // m, eye height above the deck
+        const double RackEdge = 18.775;      // m, front edge of the tool rack. Its back is the wheelhouse wall
         Transform deck, boom, line, pot, lever, wheel; // moving boat parts
         Transform[] people, bodies, tools;   // crew, their bodies, and the six hand tools
         Transform[] crust, falling, heaps;   // ice on each patch, ice dropping from it, loose heaps
@@ -100,7 +101,11 @@ namespace Minnow.Icing
             Part(deck, 15, P(hs, 3.78, hf + .5), P(hw, .16, hl - .8));
             Part(deck, 8, P(hs, 2.6, IceDeck.HouseAft), P(hw, .08, .08));
             Rod(deck, 8, P(hs, 3.8, hf), P(hs, 7.5, hf), .14f);
-            foreach (double s in new[] { -2.0, 2.6 }) Part(deck, 17, P(s, 2.95, IceDeck.HouseAft - .06), P(.35, .18, .1));
+            foreach (double s in new[] { -2.0, 2.6 })
+            {
+                Part(deck, 17, P(s, 2.95, IceDeck.HouseAft - .06), P(.35, .18, .1));
+                Part(deck, 8, P(s, 2.68, IceDeck.HouseAft - .03), P(.06, .4, .06)); // bracket holding the lamp above the roof edge
+            }
             for (int i = 0; i < 2; i++)
             {
                 var lamp = Group(deck, "Work lamp", P(i == 0 ? -2 : 2.6, 2.9, IceDeck.HouseAft - .2)).gameObject.AddComponent<Light>();
@@ -142,6 +147,7 @@ namespace Minnow.Icing
             pot = Group(deck, "Working pot", P(3.4, 1.3, 11)); Pot(pot, Vector3.zero);
             // Hauler brake drum above the rail, where the ice slows it
             Part(deck, 16, P(3.6, 1.5, 11), P(.5, .16, .5), PrimitiveType.Cylinder).localRotation = Quaternion.Euler(0, 0, 90);
+            Part(deck, 1, P(3.6, 1.05, 11), P(.12, .45, .3)); // stand between the table and the drum
             arc = new Transform[14];
             for (int i = 0; i < arc.Length; i++)
             {
@@ -158,7 +164,7 @@ namespace Minnow.Icing
             Part(deck, 1, At(Post.Panel, .5) + P(0, 1.2, 0), P(1.3, .7, .12));
             lamps = new Transform[7];
             for (int i = 0; i < 7; i++) lamps[i] = Part(deck, 13, At(Post.Panel, .42) + P((i - 3) * .17, 1.25, 0), P(.1, .1, .04));
-            Part(deck, 1, P(0, .9, 18.85), P(3.2, .1, .15)); // tool rack
+            Part(deck, 1, P(0, .9, (RackEdge + IceDeck.HouseAft) / 2), P(3.2, .1, IceDeck.HouseAft - RackEdge)); // tool rack, fixed to the wall
         }
         void BuildIce()
         {
@@ -174,6 +180,19 @@ namespace Minnow.Icing
                 {
                     float a = (float)(rng.NextDouble() * 2 - 1) * longWay, b = (float)(rng.NextDouble() * 2 - 1) * tall, c = (float)(rng.NextDouble() - .5) * .15f; // m, offsets
                     if (p.Zone == "RK") b -= tall * .6f;
+                    if (p.Zone == "SR" || p.Zone == "PR" || p.Zone == "BW")
+                    {
+                        // Wrap it around the two rail bars, which follow the narrowing bow. The rules' point is a little inboard.
+                        c += (float)(Math.Sign(p.S) * IceDeck.Half(p.F + a) - p.S);
+                        b = (b > 0 ? 1.1f : .65f) - (float)p.U;
+                    }
+                    float top = (p.Zone == "RK" ? 2.78f : p.Zone == "HT" ? 2.5f : 99) - (float)p.U; // m, upper edge of the stack or wall, from the patch point
+                    if (b > top)
+                    {
+                        // Nothing to hold on to above the edge, so that ice lies on top instead, as far in as it would have stood up.
+                        c += (b - top) * (across ? (p.NF > 0 ? -1 : 1) : -Math.Sign(p.NS));
+                        b = top;
+                    }
                     var lump = Part(crust[i], 10, across ? P(a, b, c) : P(c, b, a), Vector3.one, PrimitiveType.Sphere);
                     lump.localRotation = Quaternion.Euler(rng.Next(360), rng.Next(360), rng.Next(360));
                 }
@@ -348,7 +367,18 @@ namespace Minnow.Icing
                 bool held = item.Owner >= 0;
                 var parent = held ? people[item.Owner] : deck;
                 if (t.parent != parent) t.SetParent(parent, false);
-                if (!held) { t.gameObject.SetActive(true); t.localPosition = P(item.S, item.F > 18.4 ? .25 : .06, item.F); t.localRotation = item.F > 18.4 ? Quaternion.identity : Quaternion.Euler(0, 0, 88); continue; }
+                if (!held)
+                {
+                    t.gameObject.SetActive(true);
+                    bool racked = Math.Abs(item.S - IceTrial.RackS(i)) < .01 && Math.Abs(item.F - IceTrial.RackF) < .01, // never moved from its place
+                        push = item.Kind == Tool.Pusher;
+                    // Racked: a mallet hangs by its head, a pusher stands on its blade and leans on the rack. The 10 degree turn keeps
+                    // neighbouring blades apart. Otherwise it lies flat on the deck. Each height puts the lowest part on its support.
+                    t.localRotation = racked ? (push ? Quaternion.Euler(46, 10, 0) : Quaternion.identity) : push ? Quaternion.Euler(-55.9f, 0, 0) : Quaternion.Euler(0, 0, 90);
+                    t.localPosition = racked ? (push ? P(item.S, .705, RackEdge - .03) - Quaternion.Euler(0, 10, 0) * P(0, 0, .936) : P(item.S, .165, RackEdge - .025))
+                        : P(item.S, push ? -.762 : .066, item.F);
+                    continue;
+                }
                 Hand c = view.Crew[item.Owner];
                 t.gameObject.SetActive(c.At == Post.None);
                 if (item.Kind == Tool.Pusher) { t.localPosition = P(0, c.Act ? 0 : .22, 0); t.localRotation = Quaternion.identity; continue; }
