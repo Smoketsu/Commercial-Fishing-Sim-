@@ -24,7 +24,7 @@ namespace Minnow
             VoiceDevices,VoiceContinuity,
             LaunchControl,PropWash,WakeContinuity,WetShoulder,
             MarineSpeed,MarineDrive,MarineAlarm,HelmRelief,BusyDeck,
-            HeronWalk,HeronOverboard,HeronFishing,HeronTrouble,HeronDrill,HeronStability,HeronPurchase,
+            HeronWalk,HeronOverboard,HeronFishing,HeronTrouble,HeronDrill,HeronStability,HeronPurchase,QuayWalk,QuayEdge,
             IceStraitChart,IceStraitShelter,IceStraitFish,IceStraitRegion,IceStraitShapes,
             BoatIceDeck,BoatIceFull,BoatIceTools,BoatIceGrowth,BoatIceWash,BoatIcePacket,BoatIceGuide,
             NorthboundWalk,NorthboundOverboard,NorthboundCrab,NorthboundPrompts,NorthboundTrouble,NorthboundStability,NorthboundPurchase,

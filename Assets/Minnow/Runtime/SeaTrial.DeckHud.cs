@@ -8,11 +8,15 @@ namespace Minnow
     public sealed partial class SeaTrial
     {
         float cancelledUntil;
+        void ReadyType() // Makes the readouts' text style on first use. Only works inside OnGUI.
+        {
+            if(type==null)type=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold,
+                alignment=TextAnchor.MiddleLeft,wordWrap=false,richText=false,clipping=TextClipping.Clip,padding=new RectOffset()};
+        }
         void DeckHud(Sailor self,float w,float h)
         {
             if(Event.current.type!=EventType.Repaint)return;
-            if(type==null)type=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold,
-                alignment=TextAnchor.MiddleLeft,wordWrap=false,richText=false,clipping=TextClipping.Clip,padding=new RectOffset()};
+            ReadyType();
             layout.Begin(w,h);
             var fish=latest.Fishing;
             int rail=fish.Owned(Me);

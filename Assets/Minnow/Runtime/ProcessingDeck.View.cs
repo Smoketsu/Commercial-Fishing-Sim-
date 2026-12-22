@@ -91,7 +91,7 @@ namespace Minnow.Processing
             {
                 gates[i] = Bar("stop/FFBB37", deck, At((Station)i) + new Vector3(.342f, -.29f, 0), new Vector3(.033f, .055f, .235f));
                 gloves[i] = Model("glove", deck, Vector3.zero);
-                sleeves[i] = Bar("stop/FFBB37", deck, Vector3.zero, Vector3.one);
+                sleeves[i] = Model("sleeve", deck, Vector3.zero);
                 frost[i] = Model("frost", deck, Vector3.zero);
                 caps[i] = Model("cap", deck, Vector3.zero);
             }
@@ -405,7 +405,7 @@ namespace Minnow.Processing
                 arm.localPosition = (start + hand.localPosition) * .5f;
                 var d = hand.localPosition - start;
                 arm.localRotation = Quaternion.LookRotation(d);
-                arm.localScale = new Vector3(.087f, .095f, d.magnitude);
+                arm.localScale = new Vector3(1, 1, d.magnitude); // the model is one metre long
             }
         }
     }

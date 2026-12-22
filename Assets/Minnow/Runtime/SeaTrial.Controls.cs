@@ -51,7 +51,7 @@ namespace Minnow
                 return;
             }
             if(ScreenState==PortView.Waiting) {saleHeld=0;jump=false;Unlock();waiting=true;return;}
-            if(waiting) {waiting=false;if(!AtPier && !menu) Lock();}
+            if(waiting) {waiting=false;if((!AtPier || ashore) && !menu) Lock();}
             if(DeskInput())
             {
                 if(reviewing)
@@ -59,6 +59,7 @@ namespace Minnow
                     if(k.escapeKey.wasPressedThisFrame)reviewing=false;
                     else PlotInput(k,mouse);
                 }
+                else HarborInput(k,mouse);
                 return;
             }
             if (k.escapeKey.wasPressedThisFrame || k.f1Key.wasPressedThisFrame)
@@ -166,7 +167,7 @@ namespace Minnow
                 cmd.Panel=1;if(k.qKey.isPressed)cmd.Keys|=Buttons.Brace;
                 jump=false;return cmd;
             }
-            if (k!=null && Application.isFocused && !menu && !wheel && ScreenState==PortView.Sailing)
+            if (k!=null && Application.isFocused && !menu && !wheel && (ScreenState==PortView.Sailing || Walking))
             {
                 cmd.Panel=(byte)(k.bKey.isPressed ? 2:k.nKey.isPressed ? 1:0);
                 cmd.X=(k.dKey.isPressed ? 1:0)-(k.aKey.isPressed ? 1:0);
@@ -206,7 +207,7 @@ namespace Minnow
             }
             var tilt=s.Local ? Quaternion.Slerp(horizon,f.Rotation.U(),HullTilt(s)) : Quaternion.identity;
             Vector3 up=s.Local ? f.Rotation.U()*Vector3.up : Vector3.up;
-            bool standing=(s.Mode==Mode.Helm || s.Mode==Mode.Deck) && s.Duck==0;
+            bool standing=(s.Mode==Mode.Helm || s.Afoot) && s.Duck==0;
             float target=standing ? Deck.Eye(view.heightTrial) : s.Height-.15f;
             eyeHeight=Mathf.MoveTowards(eyeHeight,target,Time.deltaTime*4.2f);
             eyes.transform.SetPositionAndRotation(s.World(f).U()+up*eyeHeight,tilt*Quaternion.Euler(pitch,yaw,0));
@@ -315,6 +316,7 @@ namespace Minnow
                     PaintPlot();
                     if(GUI.Button(new Rect(width/2-78,height-27,156,25),"Close chart    Esc"))reviewing=false;
                 }
+                else if(Walking)QuayHud();
                 else Desk(width,height);
                 return;
             }
