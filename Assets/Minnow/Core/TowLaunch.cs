@@ -133,17 +133,17 @@ namespace Minnow
                     break;
                 case TowStage.Towing:
                 {
-                    // Past the goal, the launch is near the far end of the deep water. Until the boat is afloat the line comes first, so
-                    // she crosses what shallows there are.
-                    bool blocked=free && V.Dot(Point-Goal,way)>0 && depth(Point+way*7)<2;
-                    bool wait=Stretch(f)>1.6f || blocked;  // The boat is not following, or there is no room, so she gets no further ahead.
+                    bool wait=Stretch(f)>1.6f;             // The boat is not following, so the launch gets no further ahead.
                     // She ties on beside the way out that Call found clear, so she edges over to its middle while she pulls.
                     V aside=Point-Goal;aside-=way*V.Dot(aside,way);   // Metres from that middle line.
                     V along=V.Normalize(way-aside*Min(.08f,.5f/Max(.01f,aside.Length())));
                     Turn(Soundings.Bearing(along),10);
                     Velocity=along*Ease(Velocity.Length(),wait?0:Steady,wait?4:.8f);
+                    // Past the goal with shallows close ahead, so this is as far out as the boat should go. It never stops the launch,
+                    // because a line that is not tight yet would then stay slack.
+                    bool end=V.Dot(Point-Goal,way)>0 && depth(Point+along*7)<2;
                     // Let go once the boat is out as far as she can be, with real water under all of her and no part touching.
-                    if((blocked || V.Dot(Fishery.Flat(f.Origin)-Goal,way)>-1) && Shoals.Under(f,depth,out _)>=Shoals.Shoaling &&
+                    if((end || V.Dot(Fishery.Flat(f.Origin)-Goal,way)>-1) && Shoals.Under(f,depth,out _)>=Shoals.Shoaling &&
                         !Shoals.Touches(f,depth,out _) || Ticks>Longest)Next(TowStage.Leaving);
                     break;
                 }
