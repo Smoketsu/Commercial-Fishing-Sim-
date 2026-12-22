@@ -1,102 +1,94 @@
-"""Bake a crew member's paint and export the rigged model for Unity.
+"""Export the crew's bodies, clothes and looks for Unity.
 
-    python Tools/Crew/export.py [LOOK] [--size 2048]
+    python Tools/Crew/export.py
 
-Writes Assets/Minnow/Art/Crew/Fisherman/: Fisherman.fbx (body, ice, handling grips and skeleton), Fisherman-Colour.png,
-Fisherman-Frost.png (the same paint under frost), Fisherman-Normal.png and Fisherman-Mask.png
-(metallic, occlusion, unused, smoothness). The coat is its own material slot, baked pale, so the game can dye it.
+Writes Assets/Minnow/Art/Crew/: one FBX per body shape, each with the skeleton and every piece of clothing as its own
+mesh (body_head, hat_crab, extra_duck ...), and Wardrobe.json with the paints, slots and finished looks.
+Every face points at one column of a paint strip. The game fills that strip, so any colour can be changed there.
 """
-import argparse
+import json
 import sys
 from pathlib import Path
 
 import bpy
-import numpy as np
+import bmesh                                                 # only exists once bpy is loaded
 
-HERE = Path(__file__).resolve().parent                       # Tools/Crew
-sys.path[:0] = [str(HERE), str(HERE.parent / "Astra")]
-import build as astra                                        # unwrap, bake and save are shared with the prop tool
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import crew
 
-NAME = "Fisherman"
-OUT = HERE.parent.parent / "Assets/Minnow/Art/Crew" / NAME
+OUT = Path(__file__).resolve().parents[2] / "Assets/Minnow/Art/Crew"
+KEYS = list(crew.PAINT)                                      # paint strip columns, left to right
+GLOSS = {"metal", "gold"}                                    # paints that are bare metal
 
 
-def paint(body, weather):
-    """Give the body its materials for a weather. weather: wet and ice, 0 to 1. The slot order stays the same."""
-    crew.WEATHER.update(weather)
-    for i, key in enumerate(crew.PAINT):
-        body.data.materials[i] = crew.material(key)
-
-
-def main(key, size):
-    """key: look in crew.LOOKS. size: texture width in pixels."""
-    crew.PAINT["coat"] = ("d8d4cc", *crew.PAINT["coat"][1:])  # pale, so a dye colour in Unity shows true
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
-    crew.WEATHER.update(wet=0, ice=0)
-    rig, body = crew.build(crew.LOOKS[key], NAME)
-    count = len(body.data.polygons)                          # faces of the body, before any ice is added
-    import bmesh
-    extras = {}                                              # name in Unity -> mesh switched on by the game
-    for label in ("Ice", "Grips"):
-        spare, extra = crew.build(crew.LOOKS[key], label, label.lower())    # the same body again, with the extra after it
-        bm = bmesh.new()
-        bm.from_mesh(extra.data)
-        bm.faces.ensure_lookup_table()
-        bmesh.ops.delete(bm, geom=bm.faces[:count], context="FACES")
-        bm.to_mesh(extra.data)
-        bm.free()
-        extra.parent, extra.modifiers["Rig"].object = rig, rig
-        extra.hide_render = True                             # keep its shadow out of the baked shading
-        bpy.data.objects.remove(spare)
-        extras[label] = extra
+def add(name, piece, rig):
+    """Turn one fitted Mesh into a skinned object. name: slot_item. piece: crew.Mesh. rig: the skeleton."""
+    data = bpy.data.meshes.new(name)
+    data.from_pydata(piece.points, [], piece.faces)
+    data.materials.append(bpy.data.materials.get("Crew") or bpy.data.materials.new("Crew"))
+    data.polygons.foreach_set("material_index", [0] * len(data.polygons))
+    paint = data.uv_layers.new(name="UVMap")
+    for face, key in zip(data.polygons, piece.paints):       # the whole face sits on its paint's column
+        for corner in face.loop_indices:
+            paint.data[corner].uv = ((KEYS.index(key) + .5) / len(KEYS), .5)
     bm = bmesh.new()
-    bm.from_mesh(body.data)
-    bmesh.ops.triangulate(bm, faces=bm.faces)                # Unity and the bump texture then agree on every fold
-    bm.to_mesh(body.data)
+    bm.from_mesh(data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    bm.to_mesh(data)
     bm.free()
+    item = bpy.data.objects.new(name, data)
+    bpy.context.collection.objects.link(item)
+    groups = {b.name: item.vertex_groups.new(name=b.name) for b in rig.data.bones}
+    for i, weights in enumerate(piece.weights):
+        total = sum(weights.values())
+        for bone, share in weights.items():
+            if share > 0:
+                groups[bone].add([i], share / total, "REPLACE")
+    item.parent = rig
+    item.modifiers.new("Rig", "ARMATURE").object = rig
+    return len(data.polygons)
 
-    scene.render.engine, scene.cycles.device = "CYCLES", "CPU"
-    for o in scene.objects:
-        o.select_set(o == body)
-    bpy.context.view_layer.objects.active = body
-    used = astra.unwrap(body, size)
-    paint(body, dict(wet=0, ice=0))
-    maps = astra.bake(body, size)
+
+def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    file = lambda end: OUT / f"{NAME}-{end}.png"
-    astra.save(maps["Colour"], file("Colour"), False)
-    astra.save(maps["Normal"], file("Normal"), True)
-    astra.save(np.dstack([maps["Metal"][..., 0], maps["AO"][..., 0], np.zeros((size, size), np.float32), 1 - maps["Rough"][..., 0]]),
-               file("Mask"), True)
-    paint(body, dict(wet=0, ice=1))
-    # shortcut: this bakes all five maps to use one. Split astra.bake if exports get slow.
-    astra.save(astra.bake(body, size)["Colour"], file("Frost"), False)
-
-    keys = list(crew.PAINT)
-    def slots(item, names):
-        """Replace the paints of a mesh. names: Unity material slot -> paints it takes, or None for the rest."""
-        pick = [next(i for i, wanted in enumerate(names.values()) if wanted is None or keys[f.material_index] in wanted) for f in item.data.polygons]
-        item.data.materials.clear()
-        for name in names:
-            item.data.materials.append(bpy.data.materials.new(name))
-        item.data.polygons.foreach_set("material_index", pick)
-    slots(body, {"Coat": ("coat",), "Body": None})
-    slots(extras["Ice"], {"Ice": None})
-    slots(extras["Grips"], {"Band": ("band",), "Grip": None})
-    for o in scene.objects:
-        o.select_set(True)
-    # Blender's front (-Y) becomes Unity forward (+Z). Bones keep their names and get no extra end bones.
-    bpy.ops.export_scene.fbx(filepath=str(OUT / f"{NAME}.fbx"), use_selection=True, object_types={"MESH", "ARMATURE"},
-                             axis_forward="-Z", axis_up="Y", apply_scale_options="FBX_SCALE_ALL", add_leaf_bones=False,
-                             bake_anim=False, mesh_smooth_type="FACE", use_tspace=True)
-    print("texture used", round(used, 3), "extra faces", [len(e.data.polygons) for e in extras.values()], "bones", len(rig.data.bones))
+    for shape in crew.SHAPES:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        plain = next(k for k in crew.LOOKS.values() if k["shape"] == shape)         # any look on this body
+        rig, whole = crew.build(plain, shape)
+        bpy.data.objects.remove(whole)
+        made = {}                                            # piece name -> fitted mesh
+        for slot, items in crew.WARDROBE.items():
+            for item in items:
+                parts = crew.pieces({**plain, slot: item})
+                made.update({f"body_{k}": v for k, v in parts.items() if k not in crew.WARDROBE})
+                if item != "none":
+                    made[f"{slot}_{item}"] = parts[slot]
+        # The raincoat's hood is up under a cap or bare head and down under any other hat.
+        made["outfit_raincoat"] = crew.pieces({**plain, "outfit": "raincoat", "hat": "cap"})["outfit"]
+        made["outfit_raincoat_down"] = crew.pieces({**plain, "outfit": "raincoat", "hat": "beanie"})["outfit"]
+        for label, make in (("state_ice", lambda m: crew.icicles(m, plain, crew.base_joints(plain), crew.V())),
+                            ("state_grips", lambda m: crew.grips(m, plain, crew.base_joints(plain)))):
+            made[label] = crew.Mesh()
+            make(made[label])
+        tris = 0
+        for name, piece in made.items():
+            crew.fit(plain, piece)
+            tris += add(name, piece, rig)
+        for o in bpy.context.scene.objects:
+            o.select_set(True)
+        # Blender's front (-Y) becomes Unity forward (+Z). Bones keep their names and get no extra end bones.
+        bpy.ops.export_scene.fbx(filepath=str(OUT / f"{shape}.fbx"), use_selection=True, object_types={"MESH", "ARMATURE"},
+                                 axis_forward="-Z", axis_up="Y", apply_scale_options="FBX_SCALE_ALL", add_leaf_bones=False,
+                                 bake_anim=False, mesh_smooth_type="FACE")
+        print(shape, len(made), "pieces,", tris, "triangles in the whole wardrobe")
+    (OUT / "Wardrobe.json").write_text(json.dumps({
+        "Paints": [{"Key": k, "Hex": v[0], "Rough": v[1], "Metal": int(k in GLOSS)} for k, v in crew.PAINT.items()],
+        "Slots": [{"Key": k, "Items": list(v)} for k, v in crew.WARDROBE.items()],
+        "Looks": [{"Name": n, "Shape": v["shape"], "Worn": [v[slot] for slot in crew.WARDROBE],
+                   "Dyes": [{"Key": k, "Hex": h} for k, h in v["dye"].items()]} for n, v in crew.LOOKS.items()],
+    }, indent=1) + "\n")
 
 
 if __name__ == "__main__":
-    p = argparse.ArgumentParser()
-    p.add_argument("look", nargs="?", default="A", choices=crew.LOOKS)
-    p.add_argument("--size", type=int, default=2048)
-    o = p.parse_args()
-    main(o.look, o.size)
+    main()

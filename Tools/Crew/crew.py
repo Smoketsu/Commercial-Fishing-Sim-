@@ -60,6 +60,16 @@ LOOKS = {
     "Nugget": dict(shape="Nugget", outfit="lifevest", hat="mackerel", hair="none", eyewear="goggles", boots="flippers", extra="none",
                    dye={"bib": "2f7f86", "cuff": "3a949b", "wool": "e9c13b", "stripe": "2d3a52", "skin": "a86a48", "nose": "9a5138", "brow": "2a1c18", "beard": "2a1c18", "glove": "d9482b"}),
 }
+# Three more, so that six players all look different.
+LOOKS.update({
+    "Skipper": dict(shape="Barrel", outfit="sweater", hat="captain", hair="chops", eyewear="none", boots="boots", extra="none",
+                    dye={"bib": "26436b", "cuff": "31548a", "wool": "f0e6d2", "stripe": "b3352c", "beard": "6b4a32", "brow": "4f3422", "glove": "c98f2c"}),
+    "Stretch": dict(shape="Beanpole", outfit="raincoat", hat="bucket", hair="none", eyewear="glasses", boots="flippers", extra="none",
+                    dye={"coat": "4f8f4a", "lining": "2c4a2c", "bib": "7a4a9c", "cuff": "8d5bb0", "skin": "8a5638", "nose": "7a4630", "brow": "241a16", "beard": "241a16",
+                         "glove": "e8c33a", "flipper": "e2572b"}),
+    "Pebble": dict(shape="Nugget", outfit="sweater", hat="crab", hair="braids", eyewear="patch", boots="boots", extra="duck",
+                   dye={"bib": "b8402e", "cuff": "cc5341", "wool": "8fc1b5", "stripe": "2f5f63", "beard": "d9922e", "brow": "a8661a", "glove": "5a3f8f"}),
+})
 for _look in list(LOOKS.values()):
     _look.update({k: v for k, v in BASE.items() if k not in _look})
     _look["grip"] = BASE["glove"] * SHAPES[_look["shape"]]["hand"][0]        # finished glove size, for closing hands on things

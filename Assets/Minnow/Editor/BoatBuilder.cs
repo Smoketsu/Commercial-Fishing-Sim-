@@ -112,7 +112,7 @@ namespace Minnow.Editor
                 Box(t,"Nose","BB7751",0,1.49f,.18f,.076f,.07f,.085f);
                 Box(t,"Watch cap",coats[j],0,1.699f,0,.34f,.165f,.35f);
             }
-            CrewArt.Dress(v,coats);
+            CrewArt.Dress(v);
             v.Idle();
             return v;
         }

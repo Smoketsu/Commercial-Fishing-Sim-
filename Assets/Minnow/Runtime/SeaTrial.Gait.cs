@@ -29,7 +29,7 @@ namespace Minnow
             CrewSleeves(i,suit);
             if(!visible) return;
             var figure=view.Figure(i);                          // The modelled crew member, or null.
-            if(figure) figure.Wet(s.Mode==Mode.Swim || s.Mode==Mode.Climbing ? 1:Mathf.Clamp01((b.wetUntil-Time.unscaledTime)/5));
+            if(figure) figure.Wet(s.Mode==Mode.Swim || s.Mode==Mode.Climbing ? 1:Mathf.Clamp01((b.wetUntil-Time.time)/5));
             bool walk=s.Mode==Mode.Deck && s.Braced==0 && s.Velocity.LengthSquared()>.04f;
             bool climb=s.Mode==Mode.Climbing;
             bool swim=s.Mode==Mode.Swim;

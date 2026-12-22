@@ -10,8 +10,11 @@ namespace Minnow
         public MeshRenderer panel;
         public TextAsset lettering;
         public Transform[] sailors,warps,seams,crest;
-        public CrewFigure[] figures;                             // The modelled crew, one per sailor. Empty without the model.
-        public bool boxCrew;                                     // Tick to draw the old box crew instead.
+        [Header("Modelled crew")]
+        public GameObject[] crewBodies;                          // One model per body shape. Empty draws the box crew.
+        public Material crewPaint;                               // Shine of every crew paint. Each figure adds its own colours.
+        public TextAsset wardrobe;                               // Wardrobe.json from Tools/Crew.
+        CrewFigure[] figures;                                    // One per sailor, made at start.
         public Transform bilgeLevel;
         [Header("Blue Heron")]
         public TextAsset heronMesh;                              // The B3 model bundle.
@@ -174,11 +177,16 @@ namespace Minnow
                 shoulders[2*i+1]=sailors[i].Find("Right shoulder");
                 for(int j=2*i;j<2*i+2;j++) if(shoulders[j]) gripCuffs[j]=shoulders[j].Find("Handling cuff");
             }
-            if(figures==null) return;
-            foreach(var figure in figures) figure.gameObject.SetActive(!boxCrew);
-            if(boxCrew) {figures=null;return;}
-            foreach(var t in sailors)                            // The boxes still take every pose. The figures follow them.
-                foreach(var box in t.GetComponentsInChildren<MeshRenderer>(true)) box.enabled=false;
+            if(!wardrobe || crewBodies==null || crewBodies.Length==0) return;
+            var clothes=JsonUtility.FromJson<CrewWardrobe>(wardrobe.text);
+            figures=new CrewFigure[sailors.Length];
+            for(int i=0;i<sailors.Length;i++)
+            {
+                // The boxes still take every pose. The figure follows them.
+                foreach(var box in sailors[i].GetComponentsInChildren<MeshRenderer>(true)) box.enabled=false;
+                var look=clothes.Looks[i%clothes.Looks.Length];
+                figures[i]=CrewFigure.Dress(sailors[i],System.Array.Find(crewBodies,b=>b.name==look.Shape),crewPaint,clothes,look);
+            }
         }
 
         // Rotate the visual body around its centre. These poses never drive the camera,

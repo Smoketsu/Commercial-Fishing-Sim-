@@ -19,6 +19,21 @@ namespace Minnow
             var a=w.Crew[from];var b=w.Crew[to];
             return w.Interact(a.Id,action,b.Id,a.Revision,b.Revision,gesture,Level);
         }
+        // The crew's arms and legs keep their length wherever the hand or boot is asked to go.
+        static void CrewReach()
+        {
+            const float upper=.27f,lower=.24f;                  // Bone lengths, metres.
+            var root=new V(.2f,1.3f,0);
+            var bend=new V(.7f,0,-.5f);                         // The way the elbow points.
+            foreach(var way in new[]{V.UnitX,-V.UnitY,V.UnitZ,Vector3.Normalize(bend)})
+                foreach(float far in new[]{0,.05f,.3f,.51f,2})
+                {
+                    var hand=root+way*far;
+                    var joint=CrewLimb.Joint(root,ref hand,upper,lower,bend);
+                    Check(MathF.Abs(V.Distance(root,joint)-upper)<.001f && MathF.Abs(V.Distance(joint,hand)-lower)<.001f,"limb stretched");
+                    if(far==.3f)Check(V.Distance(hand,root+way*far)<.001f,"hand missed a point in reach");
+                }
+        }
         static void Run(Watch w,int ticks,bool grip=true)
         {
             var input=new Command[6];

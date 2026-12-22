@@ -7,18 +7,22 @@ namespace Minnow
     public enum Mood : byte { Calm, Grin, Glance, Alarm, Strain, Sheepish }
 
     /// <summary>
-    /// The modelled fisherman. The box crew member stays underneath, unseen, and keeps taking every pose the game
+    /// A modelled crew member, dressed from the wardrobe. The box crew member stays underneath, unseen, and keeps taking every pose the game
     /// gives it. After each frame's posing this reads the boxes and bends real joints to match, so nothing that
     /// moves the crew has to know about the skeleton. Tools/Crew makes the model.
     /// </summary>
     [DefaultExecutionOrder(10000)]                               // After every LateUpdate that poses the boxes.
     public sealed class CrewFigure : MonoBehaviour
     {
-        public SkinnedMeshRenderer skin,ice,grips;               // The body, its icicles and its handling cuffs.
-        public Texture2D clean,frost;                            // Paint without and with frost.
-        public Transform[] boots=new Transform[2],shoulders=new Transform[2]; // Boxes to follow, left then right.
+        CrewWardrobe wardrobe;CrewWardrobe.Look look;
+        GameObject ice,grips;                                    // Icicles, and the cuffs that show handling gloves are on.
+        Material paint;Texture2D strip;                          // This figure's own copies, so each can be dyed and wetted.
+        readonly Transform[] boots=new Transform[2],shoulders=new Transform[2]; // Boxes to follow, left then right.
+        float size;                                              // Drawn size against the model file.
 
-        const float Stand=1.78f;                                 // Height the box crew is drawn at, metres.
+        const float BoxEye=1.536f;                               // Eye height of the box crew, metres.
+        const float Sleeve=.56f;                                 // Length of a box sleeve, shoulder to glove, metres.
+        const float Stretch=1.4f;                                // Longest an arm is drawn to reach a grip, as the box sleeves do.
         static readonly string[] Sides={".L",".R"};
         static readonly string[] Digits={"index","middle","ring","pinky"};
         static readonly Vector3 BootRest=new Vector3(.125f,.135f,.035f); // Where a standing box boot is, right side.
@@ -28,6 +32,7 @@ namespace Minnow
             public Transform Upper,Lower,End;                    // Arm, forearm, hand or thigh, shin, foot.
             public float UpperLength,LowerLength;                // Metres in the model's own size.
             public Vector3 Rest;                                 // Where End is in the rest pose.
+            public Quaternion Turn;                              // End's rotation in the rest pose, in the model's own frame.
         }
         readonly Limb[] arms=new Limb[2],legs=new Limb[2];
         readonly Transform[,,] fingers=new Transform[2,4,3];     // Side, finger, joint.
@@ -37,8 +42,7 @@ namespace Minnow
         Transform[] bones;
         Vector3[] places;Quaternion[] turns;                     // Rest pose of every bone, against its parent.
         Transform hips,spine,chest,head,jaw;
-        MaterialPropertyBlock block;
-        Color[] dyes;                                            // Dry colour of each body material.
+        Quaternion headTurn;                                     // The head's rotation in the rest pose.
 
         float tall=1,crouch,pitch,wet,shownWet=-1,blinkAt;       // Size, 0 to 1 squat, look down in degrees, 0 to 1 soaked.
         float[] grip=new float[2];                               // 0 is a resting hand, 1 a closed one.
@@ -68,12 +72,47 @@ namespace Minnow
             new Face(new Vector2(.016f,.016f),new Vector2(-20,-20),new Vector2(16,4),new Vector2(20,-14),3,new Vector2(.012f,.01f)),
         };
 
-        void Awake()
+        /// <summary>
+        /// Puts a figure on a box crew member. sailor: the box crew member. model: the FBX of look's body shape.
+        /// lit: material with the paint strip's shine. To change clothes, destroy the figure and dress again.
+        /// </summary>
+        public static CrewFigure Dress(Transform sailor,GameObject model,Material lit,CrewWardrobe wardrobe,CrewWardrobe.Look look)
         {
-            bones=transform.GetComponentsInChildren<Transform>(true);
+            var figure=Instantiate(model,sailor,false).AddComponent<CrewFigure>();
+            figure.name=look.Name;
+            figure.wardrobe=wardrobe;figure.look=look;
+            figure.Fit(sailor,lit);
+            return figure;
+        }
+        void Fit(Transform sailor,Material lit)
+        {
+            transform.localPosition=Vector3.zero;transform.localRotation=Quaternion.identity;
+            strip=new Texture2D(wardrobe.Paints.Length,1,TextureFormat.RGBA32,false){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
+            wardrobe.Colour(strip,look,0);
+            paint=new Material(lit);paint.SetTexture("_BaseColorMap",strip);
+            // shortcut: each worn piece is its own skinned mesh, about nine a figure. Merge them if six crew cost too much.
+            foreach(var piece in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                bool state=piece.name.StartsWith("state_");      // Shown and hidden during play.
+                if(piece.name=="state_ice")ice=piece.gameObject;
+                if(piece.name=="state_grips")grips=piece.gameObject;
+                piece.gameObject.SetActive(!state && wardrobe.Wears(look,piece.name));
+                if(!state && !piece.gameObject.activeSelf){Destroy(piece.gameObject);continue;}
+                piece.sharedMaterial=paint;
+                // Arms reach well past the resting shape, so keep the bounds wide enough to hold them.
+                piece.localBounds=new Bounds(piece.localBounds.center,piece.localBounds.size+Vector3.one*1.2f);
+            }
+            foreach(Transform child in sailor)
+            {
+                int side=child.localPosition.x>0 ? 1:0;
+                if(child.name=="Boot")boots[side]=child;
+                if(child.name.EndsWith(" shoulder"))shoulders[side]=child;
+            }
+            bones=System.Array.FindAll(GetComponentsInChildren<Transform>(true),b=>b!=transform && !b.GetComponent<Renderer>());
             places=new Vector3[bones.Length];turns=new Quaternion[bones.Length];
             for(int i=0;i<bones.Length;i++){places[i]=bones[i].localPosition;turns[i]=bones[i].localRotation;}
             hips=Bone("hips");spine=Bone("spine");chest=Bone("chest");head=Bone("head");jaw=Bone("jaw");
+            headTurn=Quaternion.Inverse(transform.rotation)*head.rotation;
             for(int s=0;s<2;s++)
             {
                 arms[s]=Make("arm","forearm","hand",s);legs[s]=Make("thigh","shin","foot",s);
@@ -83,16 +122,14 @@ namespace Minnow
                 upper[s]=Bone("lidU"+Sides[s]);lower[s]=Bone("lidD"+Sides[s]);
                 // The middle finger continues the forearm. Index to pinky runs across the hand.
                 along[s]=(Local(fingers[s,1,0])-Local(arms[s].End)).normalized;
-                var across=Local(fingers[s,0,0])-Local(fingers[s,3,0]);
-                palm[s]=Vector3.Cross(along[s],across).normalized*(s==0 ? 1:-1);
+                palm[s]=Vector3.Cross(along[s],Local(fingers[s,0,0])-Local(fingers[s,3,0])).normalized;
                 if(palm[s].x*(s==0 ? 1:-1)<0)palm[s]=-palm[s];   // Resting palms face the thighs.
             }
-            block=new MaterialPropertyBlock();
-            var paints=skin.sharedMaterials;
-            dyes=new Color[paints.Length];
-            for(int i=0;i<paints.Length;i++)dyes[i]=paints[i].GetColor("_BaseColor");
-            blinkAt=2+transform.parent.GetSiblingIndex()*.7f;    // The crew do not blink together.
+            // Halfway to the box crew's eye height: near enough to talk to, and still a short one and a tall one.
+            size=Mathf.Sqrt(BoxEye/Local(eyes[0]).y);
+            blinkAt=Time.time+2+sailor.GetSiblingIndex()*.7f;    // The crew do not blink together.
         }
+        void OnDestroy(){Destroy(paint);Destroy(strip);}
         Transform Bone(string name)
         {
             foreach(var b in bones)if(b.name==name)return b;
@@ -102,7 +139,7 @@ namespace Minnow
         Limb Make(string a,string b,string c,int side)
         {
             var l=new Limb{Upper=Bone(a+Sides[side]),Lower=Bone(b+Sides[side]),End=Bone(c+Sides[side])};
-            l.Rest=Local(l.End);
+            l.Rest=Local(l.End);l.Turn=Quaternion.Inverse(transform.rotation)*l.End.rotation;
             l.UpperLength=Vector3.Distance(Local(l.Upper),Local(l.Lower));
             l.LowerLength=Vector3.Distance(Local(l.Lower),l.Rest);
             return l;
@@ -112,7 +149,7 @@ namespace Minnow
         public void Feel(Sailor s,bool busy)
         {
             pitch=s.Pitch;
-            if(grips.gameObject.activeSelf!=(s.Gloves!=0))grips.gameObject.SetActive(s.Gloves!=0);
+            if(grips.activeSelf!=(s.Gloves!=0))grips.SetActive(s.Gloves!=0);
             bool falling=s.Mode==Mode.Down || s.Mode==Mode.Stagger || s.Mode==Mode.Held || (s.Mode==Mode.Air && s.Thrown!=0);
             if(falling)mood=Mood.Alarm;
             else if(s.ShoveCooldown>19)mood=Mood.Grin;
@@ -132,9 +169,9 @@ namespace Minnow
         // White paint and icicles for freezing spray.
         public void Freeze(bool on)
         {
-            ice.gameObject.SetActive(on);
-            block.SetTexture("_BaseColorMap",on ? frost:clean);
-            shownWet=-1;
+            if(ice.activeSelf==on)return;
+            ice.SetActive(on);
+            wardrobe.Colour(strip,look,on ? .4f:0);
         }
 
         void LateUpdate()
@@ -143,8 +180,8 @@ namespace Minnow
             bool squat=height<.8f;
             if(!squat)tall=height;
             crouch=Mathf.MoveTowards(crouch,squat ? 1:0,Time.deltaTime*6);
-            transform.localScale=new Vector3(tall,tall/height,tall);
-            for(int i=1;i<bones.Length;i++){bones[i].localPosition=places[i];bones[i].localRotation=turns[i];}
+            transform.localScale=new Vector3(tall,tall/height,tall)*size;
+            for(int i=0;i<bones.Length;i++){bones[i].localPosition=places[i];bones[i].localRotation=turns[i];}
 
             hips.position+=transform.TransformVector(new Vector3(0,-.40f*crouch-.012f,-.05f*crouch));
             float breath=Mathf.Sin(Time.time*1.7f+blinkAt);
@@ -168,10 +205,13 @@ namespace Minnow
             bone.rotation=Quaternion.FromToRotation(now,want)*bone.rotation;
         }
         // Returns where the limb ended, which is nearer than target when that is out of reach.
-        Vector3 Reach(Limb l,Vector3 target,Vector3 bend,float extra=0)
+        // extra: how far past End the target is held, metres. give: how many times its length the limb may stretch.
+        Vector3 Reach(Limb l,Vector3 target,Vector3 bend,float extra=0,float give=1)
         {
+            float need=Mathf.Clamp(Vector3.Distance(Local(l.Upper),target)/(l.UpperLength+l.LowerLength+extra),1,give);
+            l.Lower.localPosition*=need;l.End.localPosition*=need;
             var end=target.N();
-            var joint=CrewLimb.Joint(Local(l.Upper).N(),ref end,l.UpperLength,l.LowerLength+extra,bend.N());
+            var joint=CrewLimb.Joint(Local(l.Upper).N(),ref end,l.UpperLength*need,l.LowerLength*need+extra,bend.N());
             Aim(l.Upper,l.Lower,joint.U());
             Aim(l.Lower,l.End,end.U());
             return end.U();
@@ -182,19 +222,11 @@ namespace Minnow
             float sign=side==0 ? -1:1;
             var boot=boots[side];                                // Its walk, swim and ladder steps are in its place and tilt.
             var rest=new Vector3(BootRest.x*sign,BootRest.y,BootRest.z);
-            Reach(legs[side],legs[side].Rest+(boot.localPosition-rest)/tall,new Vector3(sign*.25f,0,1));
+            Reach(legs[side],legs[side].Rest+(boot.localPosition-rest)/(tall*size),new Vector3(sign*.25f,0,1));
             var foot=legs[side].End;
             // The shin tilted the foot. Put it back to the deck's angle, then add the boot's own.
-            foot.rotation=transform.rotation*boot.localRotation*RestTurn(foot);
+            foot.rotation=transform.rotation*boot.localRotation*legs[side].Turn;
         }
-        // Rotation of a bone in the rest pose, in the model's own frame.
-        Quaternion RestTurn(Transform bone)
-        {
-            var turn=Quaternion.identity;
-            for(var b=bone;b!=transform;b=b.parent)turn=turns[System.Array.IndexOf(bones,b)]*turn;
-            return turn;
-        }
-
         void Arm(int side)
         {
             float sign=side==0 ? -1:1;
@@ -206,32 +238,37 @@ namespace Minnow
             {
                 var hand=strokes[side];
                 var wrist=transform.InverseTransformPoint(strokeEye+strokeBasis*hand.Wrist.U());
-                Reach(limb,wrist,new Vector3(sign*.7f,-.3f,-.5f));
+                Reach(limb,wrist,new Vector3(sign*.7f,-.3f,-.5f),0,Stretch);
                 way=transform.InverseTransformDirection(strokeBasis*hand.Forward.U());
                 face=-transform.InverseTransformDirection(strokeBasis*hand.Up.U());
                 curl=hand.Curl;grip[side]=curl;
             }
             else
             {
-                // The box sleeve is .56 m long and ends in its glove. Raised past a walking swing, it is holding something.
-                float raised=Mathf.InverseLerp(26,52,Quaternion.Angle(box.localRotation,Quaternion.identity));
+                // The box sleeve ends in its glove. Raised past a walking swing, it is holding something.
+                // Only a sleeve aimed at a grip is ever resized, so that counts as holding at any angle.
+                float raised=box.localScale.y!=1 ? 1:Mathf.InverseLerp(26,52,Quaternion.Angle(box.localRotation,Quaternion.identity));
                 grip[side]=Mathf.MoveTowards(grip[side],raised,Time.deltaTime*7);
                 curl=grip[side];
-                var glove=transform.InverseTransformPoint(box.TransformPoint(0,-.56f,0));
-                glove+=new Vector3(sign*.045f,0,.03f)*(1-raised);  // Resting hands clear the wide coat.
+                var glove=transform.InverseTransformPoint(box.TransformPoint(0,-Sleeve,0));
+                // A resting arm hangs where this body's own shoulder and belly put it, and only takes the box's swing.
+                var shoulder=Local(limb.Upper);
+                var hang=Vector3.Lerp(limb.Rest,shoulder+Vector3.down*(limb.UpperLength+limb.LowerLength),.4f);
+                var still=transform.InverseTransformPoint(box.parent.TransformPoint(box.localPosition+Vector3.down*Sleeve));
+                glove=Vector3.Lerp(hang+glove-still,glove,raised);
                 const float Middle=.09f;                         // Wrist to the middle of the palm.
-                Reach(limb,glove,new Vector3(sign*.75f,-.45f*raised,-.6f),Middle);
+                Reach(limb,glove,new Vector3(sign*.75f,-.45f*raised,-.6f),Middle*raised,Stretch);
                 way=(Local(limb.End)-Local(limb.Lower)).normalized;
                 face=Vector3.Slerp(new Vector3(-sign,0,.1f),new Vector3(-sign*.45f,-.9f,0),raised);
             }
             face=Vector3.ProjectOnPlane(face,way).normalized;
             limb.End.rotation=transform.rotation*Quaternion.LookRotation(way,face)*
-                Quaternion.Inverse(Quaternion.LookRotation(along[side],palm[side]))*RestTurn(limb.End);
+                Quaternion.Inverse(Quaternion.LookRotation(along[side],palm[side]))*limb.Turn;
 
             var hinge=Vector3.Cross(way,face);
             for(int f=0;f<4;f++)for(int j=0;j<3;j++)
                 Turn(fingers[side,f,j],hinge,Mathf.Lerp(14+3*f,66,curl)*(j==2 ? .7f:1));
-            var thumb=Vector3.Cross(Vector3.Cross(face,way)*(Vector3.Dot(Vector3.Cross(face,way),Local(thumbs[side,0])-Local(fingers[side,3,0]))<0 ? -1:1),face);
+            var thumb=Vector3.Cross(Local(thumbs[side,1])-Local(thumbs[side,0]),face).normalized;
             Turn(thumbs[side,0],thumb,Mathf.Lerp(8,50,curl));
         }
 
@@ -244,8 +281,8 @@ namespace Minnow
                 shut=1-Mathf.Abs(Time.time-blinkAt-.08f)/.08f;
                 if(shut<0){shut=0;blinkAt=Time.time+2.3f+Mathf.Repeat(blinkAt*7.31f,3.4f);}
             }
-            var axis=transform.InverseTransformDirection(head.rotation*Quaternion.Inverse(RestTurn(head))*Vector3.right);
-            var ahead=transform.InverseTransformDirection(head.rotation*Quaternion.Inverse(RestTurn(head))*Vector3.forward);
+            var turned=Quaternion.Inverse(transform.rotation)*head.rotation*Quaternion.Inverse(headTurn); // How far the head has turned from rest.
+            Vector3 axis=turned*Vector3.right,ahead=turned*Vector3.forward;
             var up=Vector3.Cross(ahead,axis);
             var lift=transform.TransformVector(up);
             Turn(jaw,axis,face.Jaw);
@@ -267,13 +304,9 @@ namespace Minnow
         {
             if(Mathf.Abs(wet-shownWet)<.01f)return;
             shownWet=wet;
-            for(int i=0;i<dyes.Length;i++)
-            {
-                var dye=dyes[i]*Mathf.Lerp(1,.56f,wet);dye.a=1;
-                block.SetColor("_BaseColor",dye);
-                block.SetFloat("_SmoothnessRemapMin",.62f*wet);
-                skin.SetPropertyBlock(block,i);
-            }
+            float dark=Mathf.Lerp(1,.56f,wet);
+            paint.SetColor("_BaseColor",new Color(dark,dark,dark));
+            paint.SetFloat("_SmoothnessRemapMin",.62f*wet);
         }
     }
 }
