@@ -238,6 +238,13 @@ namespace Minnow
             NorthboundShip seen=null;int epoch=-1,tick=0,ticks=0;
             for(;ship.Live[0].Place!=BasketPlace.Well || !ship.Live[0].Latched;ticks++)
             {
+                if(ship.Rail<0 && ship.Table>0)
+                {
+                    // Someone who never saw the pot in the water still sorts what is on the table.
+                    var newcomer=w.Crew[1];newcomer.Pos=NorthboundHull.Sorting;
+                    new CrabCrew(false).Step(1,newcomer,ship,1,false,false,out var first);
+                    Check(first==CrabJob.Sort,"a missed packet leaves the rail worker waiting");
+                }
                 Check(ticks<12000,$"stuck: rail {ship.Rail} phase {ship.Pose.Phase} table {ship.Table} basket {ship.Live[0].Place} at {w.Crew[0].Pos} and {w.Crew[1].Pos}");
                 if(ship.Rail<0)ship.Ripen();
                 if(ticks%4==0)late.Enqueue(ship.Write(1,ticks+1));

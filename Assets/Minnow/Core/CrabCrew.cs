@@ -27,7 +27,8 @@ namespace Minnow
             if(s==null || self.Mode!=Mode.Deck)return still;
             if(wait>0)wait--;
             set|=Array.Exists(s.Pots,p=>p.State==CrabPotState.Down);
-            lifted|=set && s.Rail>=0 && s.Pose.Phase>=SetPhase.Casting;
+            // Crab on the table or in a basket also proves it. A pot can go down and come up between two packets.
+            lifted|=set && s.Rail>=0 && s.Pose.Phase>=SetPhase.Casting || s.Table>0 || Array.Exists(s.Live,b=>b.Place!=BasketPlace.None);
             var want=Plan(s,self,seat,out V at);
             if(DeckWalk.Range(self.Pos,at)>.15f)return walk.Step(seq,self,at,winch?null:NorthboundHull.Brake);
             if(want!=CrabJob.None && wait==0 && s.Context(seat,self.Pos,hooks,red,out _)==want){job=want;wait=25;}
