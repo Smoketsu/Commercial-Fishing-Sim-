@@ -78,6 +78,19 @@ This changes the existing model, so it uses `--change` in place of a new request
 python Tools/Astra/astra.py LobsterTrap --size 2048 --rounds 4 --effort high --change "Make it look fished hard for years. Vary each slat in width, height and tone. Split and splinter several slat ends, and leave one cracked. Replace the clean nail heads with rusted ones that streak down the wood. Add dried weed caught in the lower gaps, a few barnacles near the base and frayed twine at the entrance. Dull the hinges to stained bronze. Keep the size, the shape and the working parts."
 ```
 
+## Fish for the packing trays
+
+Nate asked for a realism check on these. Up close the species practice fish fail it: button eyes with a painted white dot, a gill cover drawn as a raised hook, a plank for a mouth, flat card fins that stick out, and coarse stripes for fin rays. They were made to be seen swimming, not held. These two replace them in the trays only.
+
+**Finish:** "Photorealistic freshly caught dead fish, seen from half a metre away in first person. Lying flat on its right side on the ground plane, head toward the front, back toward the left, relaxed and very slightly curved, not swimming. One continuous sculpted body, with no parts that look stuck on. The eye is a flat disc set flush in the socket, clear and slightly domed, black pupil, thin metallic iris, no painted highlight. The gill cover is a thin overlapping plate with a soft shadowed edge, part of the head surface, not a line or a wire. The mouth is a natural closed seam with a thin upper lip and jaw bone. Fins are thin and translucent-looking with fine uneven rays, partly folded against the body, edges slightly ragged, the ones underneath pressed flat. Fine small scales in the bump detail only. Wet film of slime, sharp highlights, natural blotchy colour with soft edges, no hard drawn lines. No tray, no ice, no blood, no hook."
+
+| Name | Budget | Request |
+| --- | --- | --- |
+| PackingCod | 14000 | Atlantic cod, 0.48 m from snout to tail. Heavy head, upper jaw overhanging the lower, one short thin chin barbel no longer than the eye is wide, plump belly tapering to a narrow tail stalk. Three separate rounded dorsal fins, two anal fins, tail edge almost straight. Small slender pelvic fins on the throat, just ahead of the pectoral fins. Olive to grey-brown back densely freckled with small darker brown spots that fade out down the side, creamy white belly. A pale lateral line, slightly raised, arching over the pectoral fin then running straight to the tail. |
+| PackingMackerel | 14000 | Atlantic mackerel, 0.36 m from snout to tail. Firm, slim, spindle-shaped body with a pointed snout and a very narrow tail stalk. Two dorsal fins far apart, the first folded down into its groove, the second small, then five tiny finlets above and five below, and a deeply forked stiff tail. Short pectoral fin set high behind the gill cover. Steel blue-green back with about 25 to 30 irregular wavy near-black bars that stop near the middle of the side, no dark line along the body, pearly silver sides with faint pink and gold iridescence, clean white belly. Skin looks smooth and metallic, scales almost invisible. |
+
+The mackerel is shorter than today's 48 cm because that is closer to a usual one. These sizes and markings come from general knowledge of the species. Check them against photographs when the models are reviewed.
+
 ## No model needed
 
 | Item | Plan |
