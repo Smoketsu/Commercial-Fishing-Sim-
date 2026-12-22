@@ -28,7 +28,7 @@ namespace Minnow
                 (s.Mode==Mode.Air && s.Thrown==0));
             CrewSleeves(i,suit);
             if(!visible) return;
-            bool walk=s.Mode==Mode.Deck && s.Braced==0 && s.Velocity.LengthSquared()>.04f;
+            bool walk=s.Afoot && s.Braced==0 && s.Velocity.LengthSquared()>.04f;
             bool climb=s.Mode==Mode.Climbing;
             bool swim=s.Mode==Mode.Swim;
             var facing=Quaternion.Euler(0,s.Yaw,0);

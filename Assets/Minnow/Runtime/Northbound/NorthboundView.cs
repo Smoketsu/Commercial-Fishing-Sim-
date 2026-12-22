@@ -52,8 +52,8 @@ namespace Minnow
         // Where a basket rests in live well i, model metres. From Stations.json.
         static Vector3 Seat(int i)=>new Vector3(i<2?-2.14f:2.14f,-1.75f,i%2==0?16.91f:18.83f);
 
-        // prefab: the ship saved by NorthboundWalkBuilder. paint: a plain HDRP/Lit material. hull: the moving boat.
-        public NorthboundView(GameObject prefab,Material paint,Transform hull)
+        // prefab: the ship saved by NorthboundWalkBuilder. paint: a plain HDRP/Lit material. hull: the moving boat. gear: copies the detailed pot.
+        public NorthboundView(GameObject prefab,Material paint,Transform hull,ShipView gear)
         {
             source=paint;
             Root=Node(hull,"Northbound",Vector3.zero);
@@ -66,6 +66,7 @@ namespace Minnow
             potRig.SetActive(false); // Its Awake must see the fields below.
             pot=potRig.AddComponent<NorthboundPotTrial>();
             pot.external=true;pot.hull=potRig.transform;pot.paint=paint;
+            pot.art=gear.AddGear("CrabPot",potRig.transform,Vector3.down*.45f); // Its base is at zero, and the pot turns about its middle.
             potRig.SetActive(true);
 
             Material amber=Paint(new Color(1,.48f,.03f)),pale=Paint(new Color(.79f,.86f,.83f)),dark=Paint(new Color(.07f,.09f,.1f)),

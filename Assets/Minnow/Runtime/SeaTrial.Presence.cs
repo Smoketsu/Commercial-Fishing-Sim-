@@ -39,7 +39,7 @@ namespace Minnow
         }
         void ObservePresence(Snapshot snap)
         {
-            if(snap.DayClock<0 || snap.RecoveryClock.Active || snap.Get(Me).Id==0)
+            if(snap.DayClock<-1 || snap.RecoveryClock.Active || snap.Get(Me).Id==0)
             {
                 ClearPresence();
                 return;
@@ -91,7 +91,7 @@ namespace Minnow
                 if((cue&Contact.Step)!=0)
                 {
                     float speed=Mathf.Clamp01(t.Pace/5.6f);
-                    var sole=Presence.Surface(s.Pos);
+                    var sole=s.Mode==Mode.Ashore?Sole.Cabin:Presence.Surface(s.Pos); // The quay is planked too.
                     Sound(i,(FootCue)sole,point,.12f+.15f*speed,.92f+.13f*speed+.012f*t.Side);
                     if(b.wetUntil>now) Print(i,s,t.Side);
                 }
@@ -150,8 +150,8 @@ namespace Minnow
             bool wet=Danger.Wet(s.Mode);
             bool immersed=wet && (aimOrigin.y<b.surface-.04f || SeaMotion.Dip(since,b.strength)>.35f);
             SubmergeContacts(immersed);
-            bool deck=s.Mode==Mode.Deck;
-            float amount=Presence.Comfort(motion,deck && Presence.Surface(s.Pos)==Sole.Cabin,quietCabin);
+            bool deck=s.Afoot;
+            float amount=Presence.Comfort(motion,s.Mode==Mode.Deck && Presence.Surface(s.Pos)==Sole.Cabin,quietCabin);
             float weight=deck && s.Braced==0 ? b.weight:0;
             float compression=deck ? SeaMotion.Compression(Time.time-b.landing,b.impact):0;
             var offset=Presence.Offset(b.phase,weight,compression,b.swim,wet ? b.effort:0);

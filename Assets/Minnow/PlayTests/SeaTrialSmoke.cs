@@ -446,7 +446,7 @@ namespace Minnow
             Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Pier));
             Assert.That(trial.Ledger.Online,Is.EqualTo(1));
             Assert.That(trial.Ledger.Cash,Is.EqualTo(200));
-            Assert.That(Harbor.Safe(trial.Latest.Hull),Is.True);
+            Assert.That(System.Numerics.Vector3.Distance(Fishery.Flat(trial.Latest.Hull.Origin),Quayside.Moored(Boat.TinMinnow)),Is.LessThan(.05f));
             trial.PortRequest(1,new PortOrder{Action=PortAction.Depart,Revision=trial.Ledger.Revision});
             yield return new WaitForSecondsRealtime(.3f);
             Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Pier));

@@ -34,9 +34,33 @@ Give real dimensions in the request. Then in Unity choose **Minnow → Import As
 | `Tools/Astra/Models/<Name>.py` | Astra's Blender script, reused by `--change` |
 | `Tools/Astra/Models/<Name>.json` | Every request made, triangle budget and measured size |
 
+## Where the models are used
+
+`AstraModels.Place` puts a prefab into a scene while a menu builds it. It imports the models first if that hasn't been done. Generate the scene again after pulling a new model.
+
+| Scene | Builder | Models |
+| --- | --- | --- |
+| Sea Trial, net and longline kits | `BoatBuilder` keeps one hidden copy of each in `ShipView.gear`. `NetRigView`, `NetCatchView` and `LineKitView` copy them when that kit is aboard | NetWinchFrame, NetDrum, NetRoller, NetControlStand, NetLever, NetBoom, PackingCod, PackingMackerel, FlagBuoy |
+| Sea Trial, Northbound | The same hidden copies. `NorthboundView` copies it for the pot at the rail | CrabPot |
+| Fish-packing practice | `ProcessingBuilder.Swap` and `Fish` | StopPost, SortingTable, OilskinSleeve, PackingCod, PackingMackerel |
+
+LobsterTrap and LineHaulerWheel are not placed in a scene yet.
+
+## Texture sizes
+
+`shrink.py` makes the textures the game uses from the full-size bakes. Git keeps only these copies.
+
+| Width of colour and normal maps | Models |
+| --- | --- |
+| 2048 | CrabPot, LobsterTrap, NetWinchFrame, NetBoom, SortingTable, OilskinSleeve |
+| 1024 | All others |
+
+The mask map is 1024 wide at most, except LobsterTrap's. The large pieces and the sleeve, which is always close to the player's eyes, looked blurred at 1024 from normal playing distance. The others did not.
+
 ## Setup
 
 - Python 3.13 and `pip install bpy==5.3.1` (Blender as a Python package, about 1 GB). Blender itself is not needed.
+- `pip install numpy pillow` for `shrink.py`.
 - `npm install -g @openai/codex`. Both routes need Codex, because its sandbox isolates Astra's scripts.
 - To use your ChatGPT plan: `codex login` and sign in with ChatGPT in the browser. Usage counts toward the plan's Codex allowance. The tool stops, rather than billing, if Codex is not signed in with ChatGPT.
 - To use the API: add `--via api` and set `OPENAI_API_KEY`. The project's cloud environment already supplies the key. Requests are billed to that OpenAI account.
@@ -46,7 +70,7 @@ Give real dimensions in the request. Then in Unity choose **Minnow → Import As
 
 ## Limits
 
-- A model is one mesh. Request moving parts, such as a lid, as separate models.
+- A model is one mesh, plus any moving parts the request asks for. Say which part moves and where it turns, for example "the tail is a moving part that swings at its root". It arrives as a child object named after the part, with its origin on the hinge and the same texture. Models that existed before this need a new request or `--change` to get one.
 - No transparency, animation or colliders. Only the crab pot has a far version.
 
 ## Safety

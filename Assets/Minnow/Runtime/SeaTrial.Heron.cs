@@ -21,6 +21,7 @@ namespace Minnow
         float blinkEnd;                   // Unscaled time in seconds when the ladder blink is over.
         int heardRevision,heardLost;      // Plant revision and spilled crate count already heard.
         AudioSource netWinch;             // Winch loop of the big boats.
+        readonly HeronWatch idlePlant=new HeronWatch{Fitted=true}; // An empty working deck to draw until a trip starts.
 
         // Her model was generated with this scene. Without it nobody can buy her or sail her.
         bool HasNorthbound=>view && view.northbound;
@@ -64,6 +65,7 @@ namespace Minnow
             if(!vessel || !view)return; // The scene is closing.
             vessel.Fit(ocean);
             var at=vessel.body.position;at.y=vessel.FloatHeight;vessel.body.position=at;
+            if(AtQuay)Remoor(); // Bought or loaded in port.
             view.Fit(ocean);
             if(service!=null)
             {
@@ -204,7 +206,7 @@ namespace Minnow
             self.Yaw=yaw; // The camera turns every frame, the sailor only every tick.
             if(Deck.Boat==Boat.Northbound){ShowCrab(self,below);return;}
             var w=Plant;
-            view.ShowHeron(w,display,self,Me,below,exterior,ocean);
+            view.ShowHeron(w??idlePlant,display,self,Me,below,exterior,ocean);
             if(w==null)return;
             ShipWinch(w.NetTime>0 && w.Power && Mathf.Abs(w.Knots)<3.5f,new Vector3(-2,1.2f,-7.9f));
             // A guest's plant runs ahead between packets and is then replaced, so only react to a rise.

@@ -14,6 +14,8 @@ In a company she costs $5,200 after four cleared contracts. The quickest way is 
 
 A company that owns both the Blue Heron and the Northbound picks one for each trip at the shop desk. The pick is not saved: after a reload the Northbound sails. Tin Minnow's net and line kit fit neither.
 
+In port she lies at the quay with her stern at the gangway. The crew boards through the gap in her stern rail. [Harbor on foot](Harbor-1.7.md) explains walking there.
+
 ## One catch, start to finish
 
 | Step | Where | Key |
@@ -97,7 +99,7 @@ The names a change is most likely to need:
 | `NorthboundView.follow` | .08 s, the time over which a guest's pot moves from one packet to the next |
 | `NorthboundPracticeProtocol` = 31 | Network version of her practice |
 
-On screen the pot and the moving table are the ones from the [pot practice](Crab-Pots-2.0.md). The model's own still pot, line, table and six figures are hidden. The pot passes about 30 cm through the hauler block beside the table, because the practice was measured without that block.
+On screen the pot and the moving table are the ones from the [pot practice](Crab-Pots-2.0.md). The pot is Astra's CrabPot model, or a plain frame if the scene was generated before it. The model's own still pot, line, table and six figures are hidden. The pot passes about 30 cm through the hauler block beside the table, because the practice was measured without that block.
 
 `Deck.Boat` says which boat sails. `Deck.Pick(tin, heron, northbound)` gives the value for that boat. `Deck.Big` is true on both bigger boats.
 

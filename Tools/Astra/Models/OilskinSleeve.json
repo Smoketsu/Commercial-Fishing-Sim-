@@ -1,0 +1,16 @@
+{
+  "requests": [
+    "One empty forearm sleeve of an oilskin jacket, standing upright on its wide elbow end. 0.42 m high, 0.19 m across at the elbow, narrowing to 0.14 m at the wrist. Soft compression folds near the elbow, one welded seam along the underside, a white reflective band 25 mm wide near the wrist, and an elastic storm cuff. Open at both ends with real fabric thickness. No hand, no glove. Photorealistic commercial fishing oilskins, seen from half a metre away in first person. Heavy yellow PVC-coated fabric, wet and slightly glossy, with creases, fish slime, salt marks and grey scuffs on the outer edge.",
+    "Keep the size, elbow folds, scuffs, seam and wet shine. Replace the stiff rubber-looking cuff with a soft gathered elastic storm cuff of the same yellow fabric, puckered into many small uneven pleats, with a worn hem. Make the wrist edge smooth and round, not jagged. Add small irregular drape creases and dents through the plain middle section so it reads as heavy fabric, not moulded plastic. Make the reflective band a fine silver-grey woven or prismatic tape, stitched along both edges, scuffed and slightly peeling. Add thin smears of fish slime and dried salt on the outer side.",
+    "Change only two things and keep everything else exactly as it is: size, folds, seam, tape, colours, scuffs, slime and salt. (1) Looking into the cuff shows dark brown jagged patches where the inner lining cuts through the outer cloth. Build the lining from the same rings of points as the outer cloth, moved inward along the surface by at least 3 mm at every point, so it follows every pleat and fold and never crosses it. Join it to the outer cloth only at the smooth rolled wrist edge and the bottom hem. In the script, check every lining point against the outer surface and stop with an error if any is closer than 2 mm away from those two edges. No crossing patches may show from any angle. (2) The cuff has a few fat pleats like a pumpkin. Replace them with many small, tight elastic gathers: about 40 to 60 narrow puckers of uneven width, depth and length, shallow, pulled in tightest at two or three stitched elastic lines, with fine creases in the bump between them. Stay within 10000 triangles."
+  ],
+  "tris": 10000,
+  "stats": {
+    "triangles": 10000,
+    "width_m": 0.19,
+    "depth_m": 0.184,
+    "height_m": 0.42,
+    "base_z_m": 0.0,
+    "texture_used": 0.672
+  }
+}

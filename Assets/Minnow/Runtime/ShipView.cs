@@ -11,6 +11,7 @@ namespace Minnow
         public TextAsset lettering;
         public Transform[] sailors,warps,seams,crest;
         public Transform bilgeLevel;
+        public Transform gear;                                   // Hidden holder of the detailed models that the net, line and catch views copy.
         [Header("Blue Heron")]
         public TextAsset heronMesh;                              // The B3 model bundle.
         public Material heronPaint,heronGlass,heronDials;        // Same materials as the Blue Heron practice scene.
@@ -23,6 +24,22 @@ namespace Minnow
         Light[] smallLamps;                                      // Tin Minnow's cabin light.
         Vector3 lampPlace;                                       // Where Tin Minnow's deck light hangs.
         float lampRange;                                         // And how far it reaches, metres.
+        // Copies a detailed model from the holder. name: model name. parent: what it moves with.
+        // at: where its base goes. yaw: turn about the vertical, degrees.
+        internal Transform AddGear(string name,Transform parent,Vector3 at,float yaw=0)
+        {
+            var source=gear?gear.Find(name):null;                // Missing when the scene was generated before these models.
+            if(!source)
+            {
+                Debug.LogWarning("No "+name+" in this scene. Generate Sea Trial again.");
+                return null;
+            }
+            var copy=Instantiate(source,parent,false);
+            copy.name=name;
+            copy.localPosition=at;
+            copy.localRotation=Quaternion.Euler(0,yaw,0);
+            return copy;
+        }
         // Draws the boat that Deck says is sailing. sea: the drawn water, for the net ring.
         public void Fit(Ocean sea)
         {
@@ -30,7 +47,7 @@ namespace Minnow
             if(big)
             {
                 if(lampRange==0){lampPlace=workLight.transform.localPosition;lampRange=workLight.range;}
-                if(Deck.Boat==Boat.Northbound)crabber??=new NorthboundView(northbound,load.GetComponentInChildren<Renderer>(true).sharedMaterial,hull);
+                if(Deck.Boat==Boat.Northbound)crabber??=new NorthboundView(northbound,load.GetComponentInChildren<Renderer>(true).sharedMaterial,hull,this);
                 else if(heron==null)
                 {
                     heron=new Minnow.Heron.HeronView(null,heronMesh,heronPaint,heronGlass,heronDials,hull);
@@ -143,7 +160,8 @@ namespace Minnow
         void OnDisable()=>LightHelm(null);
         void OnDestroy(){if(helmSpot)Destroy(helmSpot.gameObject);heron?.Dispose();crabber?.Dispose();}
 
-        public void Mooring(bool tied)
+        // port: she lies at the quay between trips. The stern line then keeps clear of the gangway.
+        public void Mooring(bool tied,bool port=false)
         {
             for(int i=0;i<2;i++)
             {
@@ -151,7 +169,7 @@ namespace Minnow
                 rope.gameObject.SetActive(tied);
                 if(!tied) continue;
                 int end=i==0 ? -1:1;
-                var post=Harbor.Berth.U()+new Vector3(-11.77f,1,end*14);
+                var post=Harbor.Berth.U()+new Vector3(-11.77f,1,port && end<0?-5.02f:end*14);
                 // Use the nearest corner for each post, including stern-first arrivals.
                 var local=hull.InverseTransformPoint(post);
                 var corner=Deck.Pick(new Vector3(2,.72f,4.4f),new Vector3(3.35f,.97f,7),new Vector3(4.55f,1.05f,8.5f)); // Tops of the side rails.
