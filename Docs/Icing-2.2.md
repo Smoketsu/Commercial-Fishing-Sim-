@@ -61,6 +61,7 @@ The host saves a recording to the `Icing` folder in the game's data folder at ev
 | Automatic scene test | Play Mode test `IcingSmoke.HostStrikeAndRestart` | Pass |
 | Two scripted players | `python Tools/Icing/crew.py Build/Icing/Icing.exe C:/IcingRuns/drill --people 2` | `PASS`, pot secured |
 | Matched comparison | Same command with `--plan no-action`, `wrong-side`, `loaded-side`, `high-first`, a new folder each | Same order as the table above |
+| Restart for a guest | A guest breaks ice for a minute, the host presses F8, the guest swings again | The mallet works within a second |
 | More players | `--people 4` and `--people 6` | `PASS` |
 | Looks right | F3 and first person | Ice is easy to see, stays on its surface, the sea stays out of the hull, text does not overlap |
 | Real players | Two people, voice off | They can name the heavy side and say why breaking ice alone did not level her |

@@ -123,7 +123,6 @@ namespace Minnow.Icing
             host = next;
             view = new IceFrame();
             view.Capture(host);
-            swungAt = -999;
         }
         // Writes the shared WS-01 columns next to the game's other data.
         string SaveTrace()
@@ -207,7 +206,8 @@ namespace Minnow.Icing
                 Hand c = view.Crew[Seat];
                 aim = Aim(c);
                 // Holding the button keeps swinging, so nobody has to click hundreds of times.
-                if (act && aim >= 0 && c.At == Post.None && Has(c, Tool.Mallet) && view.Tick - swungAt >= 32)
+                // Abs, because a new run counts from 0 again and an old swing must not lock the mallet.
+                if (act && aim >= 0 && c.At == Post.None && Has(c, Tool.Mallet) && Mathf.Abs(view.Tick - swungAt) >= 32)
                 {
                     swungAt = view.Tick;
                     Send(Order.Strike, aim, view.Revision[aim]);
