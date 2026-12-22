@@ -70,7 +70,7 @@ namespace Minnow
         {
             if(period<2 || seats<2 || seats>6)throw new ArgumentOutOfRangeException();
             uint seed=2166136261;
-            foreach(byte b in company.ToByteArray())seed=(seed^b)*16777619;
+            foreach(byte b in company.ToByteArray())seed=unchecked((seed^b)*16777619);
             uint Roll(int a,int b,int c)
             {
                 uint n=unchecked(seed+(uint)period*2654435761u+(uint)a*2246822519u+(uint)b*3266489917u+(uint)c*668265263u);
