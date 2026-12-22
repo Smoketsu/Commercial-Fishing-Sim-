@@ -45,6 +45,8 @@ More detail: [mate's guide to the chart](Docs/Navigator-Guide.md) · [reading a 
 
 **Host test company** on the start screen makes a separate company where the host can add money, fit gear, pick the day, weather and time, and sail alone. It never touches a real save. See the [test menu guide](Docs/Test-Menu.md).
 
+Between trips, press **Esc** at the desk to [walk around the harbor](Docs/Harbor-1.7.md) and shop at the quay.
+
 ## Practice trials
 
 The first six are buttons on the Tin Minnow start screen. The others each have their own scene. The menu command creates that scene in Unity. Every trial except Bell Bank can be hosted on a local network at the UDP port shown. Guests use the join button in the same trial, which for the net rig is **Join net rig**, for net fishing is **Join net fishing**, for the longline kit is **Join longline kit** and for the Blue Heron is **Join Blue Heron**.

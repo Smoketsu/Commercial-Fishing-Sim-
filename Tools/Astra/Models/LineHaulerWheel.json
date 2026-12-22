@@ -1,0 +1,14 @@
+{
+  "requests": [
+    "Hydraulic line hauler wheel only, lying with its axle left to right. Exact sizes, because a rope 0.046 m thick runs over it in the game: 0.49 m along the axle, 0.456 m across the two steel end discs, discs 0.38 m apart. Between them a wide drum whose middle 0.10 m, where the rope runs, is a shallow rubber-lined channel with its bottom at radius 0.198 m; from there the drum rises gently to radius 0.215 m near the discs. Nothing may stick up above radius 0.198 m in that middle channel. The rubber is ribbed across, worn smooth and shiny in the middle. Pressed steel discs with a rolled rim, a hub 0.18 m across on each side with six bolts, a grease nipple, polished steel where line rubs. One bolt head and one rib painted worn yellow, so you can see it turn. Part of one commercial longline station on a steel fishing boat. Photorealistic. Marine blue enamel worn to bare galvanised steel on working edges, rust at welds and bolts, dried bait and a few fish scales in corners, salt staining, wet surfaces. Varied, uneven wear: worn areas of clearly different size and shape, never repeated and never evenly sprinkled. No lettering, no rope, no hooks, no stand."
+  ],
+  "tris": 12000,
+  "stats": {
+    "triangles": 11928,
+    "width_m": 0.49,
+    "depth_m": 0.456,
+    "height_m": 0.456,
+    "base_z_m": 0.0,
+    "texture_used": 0.641
+  }
+}

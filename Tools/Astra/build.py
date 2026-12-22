@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 ALLOWED = {"bpy", "bmesh", "mathutils", "math", "random"}    # modules an Astra script may import
+MOVING = "Move_"                                             # an object named Move_Tail stays a separate child, Tail
 BLOCKED = {"open", "exec", "eval", "compile", "__import__"}  # built-ins an Astra script may not name
 
 
@@ -238,6 +239,34 @@ def finish(body, colour, normal, mask):
     body.data.polygons.foreach_set("material_index", [0] * len(body.data.polygons))
 
 
+def detach(body, pivots):
+    """Cut the moving parts back out of the joined model, so each can turn on its own in the game.
+
+    body: the joined, textured model. pivots: part name -> its turning point in metres.
+    Every part becomes a child of body, keeps the shared texture and has its origin on its pivot.
+    """
+    import bpy
+    import numpy as np
+    from mathutils import Matrix
+    for name, pivot in pivots.items():
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_mode(type="FACE")
+        bpy.ops.mesh.select_all(action="DESELECT")
+        bpy.ops.object.mode_set(mode="OBJECT")
+        mine = np.empty(len(body.data.polygons), bool)       # which faces belong to this part
+        body.data.attributes[MOVING + name].data.foreach_get("value", mine)
+        body.data.polygons.foreach_set("select", mine)
+        before = set(bpy.data.objects)                       # to recognise the new object
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.separate(type="SELECTED")
+        bpy.ops.object.mode_set(mode="OBJECT")
+        part, = set(bpy.data.objects) - before
+        part.name = part.data.name = name
+        part.data.transform(Matrix.Translation(-pivot))
+        part.parent, part.location = body, pivot
+    bpy.context.view_layer.update()
+
+
 def photograph(low, high, folder):
     """Render four views into one 2 x 2 preview.png. low, high: corners of the model's bounds."""
     import bpy
@@ -294,6 +323,7 @@ def main(script, folder, name, budget, size):
     bpy.context.view_layer.update()
     graph = bpy.context.evaluated_depsgraph_get()            # scene with modifiers applied
     parts = []                                               # plain mesh copies in world space
+    pivots = {}                                              # moving part's name -> its origin in metres
     for item in list(scene.objects):
         if item.type not in {"MESH", "CURVE", "SURFACE", "FONT"} or item.hide_render:
             continue
@@ -306,15 +336,19 @@ def main(script, folder, name, budget, size):
         if not mesh.materials or not all(mesh.materials):
             raise ValueError(f"object {item.name} has no material")
         parts.append(bpy.data.objects.new(item.name, mesh))
-    if not parts:
-        raise ValueError("the script made no visible geometry")
+        if item.name.startswith(MOVING):
+            pivots[item.name[len(MOVING):]] = item.matrix_world.translation.copy()
+            mark = mesh.attributes.new(item.name, "BOOLEAN", "FACE")     # survives joining, for detach()
+            mark.data.foreach_set("value", [True] * len(mesh.polygons))
+    if len(parts) == len(pivots):
+        raise ValueError("the script made no visible geometry that stays still" if parts
+                         else "the script made no visible geometry")
     for item in list(scene.objects):
         bpy.data.objects.remove(item)
     for part in parts:
         scene.collection.objects.link(part)
         part.select_set(True)
     body = bpy.context.view_layer.objects.active = parts[0]  # the joined model
-    # shortcut: one mesh per model, split moving parts into their own request until models need hinges
     if len(parts) > 1:
         bpy.ops.object.join()
     body.name = body.data.name = name
@@ -340,6 +374,10 @@ def main(script, folder, name, budget, size):
     finish(body, save(maps["Colour"], folder / f"{name}-Colour.png", False),
            save(maps["Normal"], folder / f"{name}-Normal.png", True),
            save(mask, folder / f"{name}-Mask.png", True))
+    if pivots:
+        detach(body, pivots)
+        for part in body.children:
+            part.select_set(True)
     # These axes bring Blender's front (-Y) into Unity as forward (+Z), at scale 1 with no rotation.
     bpy.ops.export_scene.fbx(filepath=str(folder / f"{name}.fbx"), use_selection=True, object_types={"MESH"},
                              axis_forward="-Z", axis_up="Y", bake_space_transform=True,

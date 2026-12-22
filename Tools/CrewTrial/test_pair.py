@@ -14,13 +14,16 @@ GOOD = {  # case: (changes in both, changes in the host, changes in the guest)
              {"rejoined": "Sailing", "hands-on-return": "-1"}),
     "sale": ({"stage": "Paid", "deposited": "1", "gross": "25", "wallets": "10/15"}, {"caught": "1"},
              {"rejoined": "Paid", "sold-for": "25"}),
+    "harbor": ({"stage": "Sailing", "walking": "True", "ashore": "True", "mate-ashore": "True", "new-boat": "True", "aboard": "True"},
+               {"stragglers": "True"}, {"correction": "0.004"}),
 }
 # case, window, name, wrong value. Each must turn a pass into a failure.
 BAD = [("rejoin", 0, "ended", "2001"), ("rejoin", 0, "back", "5200"), ("absent", 0, "ended", "2001"),
        ("absent", 0, "ended", "6000"), ("last", 0, "all-dead", "3000"), ("last", 0, "exposed", "900"),
        ("hold", 0, "fish-aboard", "2"), ("hold", 1, "hands-on-return", "3"), ("hold", 1, "iced", "0"),
        ("sale", 1, "cash", "185"), ("sale", 0, "wallets", "20/30"), ("sale", 1, "result", "failed: no sale"),
-       ("sale", 1, "rejoined", "Settlement")]
+       ("sale", 1, "rejoined", "Settlement"),
+       ("harbor", 1, "aboard", "False"), ("harbor", 0, "mate-ashore", "False"), ("harbor", 1, "correction", "0.6")]
 
 
 def reports(case):
