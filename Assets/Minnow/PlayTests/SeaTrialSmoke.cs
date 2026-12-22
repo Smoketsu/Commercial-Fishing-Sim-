@@ -527,6 +527,63 @@ namespace Minnow
             }
         }
 
+#if !MINNOW_COMMERCIAL
+        // An ordinary trip without any kit: one full box of fresh mackerel is worth $100 at the buyer.
+        // Uses nothing newer than the company game, so it also runs on versions without the longline kit.
+        [UnityTest]
+        public IEnumerator OrdinaryCatchSells()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            string slot="qa"+System.Guid.NewGuid().ToString("N").Substring(0,14); // Throwaway save.
+            string path=System.IO.Path.Combine(Application.persistentDataPath,"Payday","company-"+slot+".bin");
+            var hidden=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+            void Place(System.Numerics.Vector3 at) // Moves the boat to a world point, stopped and level.
+            {
+                trial.vessel.body.linearVelocity=trial.vessel.body.angularVelocity=Vector3.zero;
+                trial.vessel.body.position=at.U()+Vector3.up*.8f;trial.vessel.body.rotation=Quaternion.identity;
+            }
+            PortOrder Order(PortAction action)=>new PortOrder{Action=action,Revision=trial.Ledger.Revision,
+                Trip=trial.Ledger.Generation,Lines=trial.Ledger.Lines};
+            try
+            {
+                trial.HostCompany(slot);
+                yield return new WaitForSecondsRealtime(2);
+                var company=(Payday)typeof(SeaTrial).GetField("company",hidden).GetValue(trial);
+                Assert.That(company.Join(System.Guid.NewGuid(),"Offline guest",2),Is.EqualTo(1));
+                yield return new WaitForSecondsRealtime(.3f);
+                trial.PortRequest(1,Order(PortAction.Depart));
+                yield return new WaitForSecondsRealtime(.3f);
+                Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Sailing));
+                Place(Harbor.Berth+System.Numerics.Vector3.UnitX*100);
+                yield return new WaitForSecondsRealtime(.5f);
+                var watch=(Watch)typeof(SeaTrial).GetField("sim",hidden).GetValue(trial);
+                object hold=watch.Fishing.Hold; // Boxed copy, because landing and latching are private to the game rules.
+                void Call(string name)=>typeof(CatchHold).GetMethod(name,hidden,null,System.Type.EmptyTypes,null).Invoke(hold,null);
+                for(int i=0;i<4;i++)Call("Land");
+                var full=(CatchHold)hold;full.FrozenCents=full.CurrentCents;hold=full; // Ice locks the price in.
+                Call("Latch");watch.Fishing.Hold=(CatchHold)hold;
+                Place(Harbor.Berth);
+                yield return new WaitForSecondsRealtime(4);
+                trial.PortRequest(1,Order(PortAction.Bell));
+                yield return new WaitForSecondsRealtime(.3f);
+                Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Sailing),"no sale before tying up");
+                trial.PortRequest(1,Order(PortAction.Tie));
+                yield return new WaitForSecondsRealtime(1);
+                Assert.That(trial.Ledger.Tied,Is.True);
+                trial.PortRequest(1,Order(PortAction.Bell));
+                yield return new WaitForSecondsRealtime(.5f);
+                Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Settlement));
+                Assert.That(trial.Ledger.Last.Deposited,Is.EqualTo(4));
+                Assert.That(trial.Ledger.Last.Gross,Is.EqualTo(100));
+            }
+            finally
+            {
+                foreach(string suffix in new[]{"",".lock",".new"}) System.IO.File.Delete(path+suffix);
+            }
+        }
+#endif
+
         [UnityTearDown]
         public IEnumerator Stop()
         {
