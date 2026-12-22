@@ -93,6 +93,7 @@ namespace Minnow.Editor
             net.SetFloat("_Smoothness",.3f);
             net.SetFloat("_SurfaceType",1);                      // see-through
             net.SetFloat("_BlendMode",0);                        // ordinary alpha blending, which stays calm where cut-out edges shimmer
+            net.SetFloat("_EnableBlendModePreserveSpecularLighting",0); // otherwise the empty gaps shine too, like a milky pane
             net.SetFloat("_DoubleSidedEnable",1);
             net.renderQueue=3000;
             HDMaterial.ValidateMaterial(net);
@@ -104,8 +105,10 @@ namespace Minnow.Editor
             var simple=far.GetComponentsInChildren<Renderer>();  // its bars and its netting
             foreach(var part in simple)part.sharedMaterial=part.name=="Net"?net:material;
             var levels=copy.AddComponent<LODGroup>();
-            // Numbers are the share of screen height the model fills. A 2 m pot changes about 8 m away, and is never hidden.
+            // Numbers are the share of screen height the model fills. A 2 m pot changes about 6 m away, and is never hidden.
             levels.SetLODs(new[]{new LOD(.22f,near),new LOD(0,simple)});
+            levels.fadeMode=LODFadeMode.CrossFade;               // blend the two versions briefly instead of jumping
+            levels.animateCrossFading=true;
             levels.RecalculateBounds();
         }
 
