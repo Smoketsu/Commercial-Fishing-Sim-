@@ -7,7 +7,7 @@ A co-op commercial fishing game for one to six players on Windows, made in Unity
 ## What works today
 
 - **The company game** runs on the Tin Minnow. It has saves, crew jobs and training, rod fishing on moving schools, a chart and sonar table, squalls, leaks, rescues, towing, selling and payroll.
-- **Nets, longlining, crab pots, fish processing, Bell Bank and the larger boats are separate practice trials.** Nothing carries between them and the company game: no shared save, money, boat or catch. The one exception is the [Tin Minnow longline kit](Docs/Longline/TinMinnow-Kit.md), which the commercial ledger test build can buy and use to sell cod and halibut. That build can also buy and sail the [Blue Heron](Docs/BlueHeron-Working-Boat.md), which has not been run in Unity yet.
+- **Nets, longlining, crab pots, fish processing, Bell Bank and the larger boats are separate practice trials.** Nothing carries between them and the company game: no shared save, money, boat or catch. The one exception is the [Tin Minnow longline kit](Docs/Longline/TinMinnow-Kit.md), which the commercial ledger test build can buy and use to sell cod and halibut. That build can also buy and sail the [Blue Heron](Docs/BlueHeron-Working-Boat.md). A scripted two-player trip aboard her passes in Unity.
 - **Testing so far is automated tests and scripted players on one PC.** No session between two separate PCs has a recorded result yet. See [Test status](#test-status).
 
 ## Play a ready-made build
@@ -50,7 +50,7 @@ The first five are buttons on the Tin Minnow start screen. The others each have 
 | Original fixed schools | Fishing, driving, rescues, squalls and leaks, with reset keys. | 1–6 | 7777 | 1  Generate and open Sea Trial |
 | [Net rig](Docs/Commercial-Net-Fishing-1.1.md) | Paying out and recovering an empty net. It does not catch fish yet. | 1–6 | 7777 | 1  Generate and open Sea Trial |
 | [Tin Minnow longline kit](Docs/Longline/TinMinnow-Kit.md) | Baiting, setting and hauling eight hooks, and icing cod and halibut. | 1–6 | 7777 | 1  Generate and open Sea Trial |
-| [Blue Heron at sea](Docs/BlueHeron-Working-Boat.md) | Driving the bigger boat, netting real schools, packing, stowing and keeping the power on. Not yet run in Unity. | 1–6 | 7777 | 1  Generate and open Sea Trial |
+| [Blue Heron at sea](Docs/BlueHeron-Working-Boat.md) | Driving the bigger boat, netting real schools, packing, stowing and keeping the power on. Scripted players only so far. | 1–6 | 7777 | 1  Generate and open Sea Trial |
 | [Bell Bank](Docs/BellBank/Bell-Bank-Unity.md) | Night and fog passages. | 1 | none | Practice → Build Bell Bank from Sea Trial |
 | [Blue Heron](Docs/BlueHeron-1.4.md) | Working trips on an 18.5 m second boat. | 1–6 | 7784 | Blue Heron → Generate and open B3 |
 | [Processing](Docs/Processing-1.2.md) | Hand and powered fish processing, on a Minnow deck and a Heron deck. | 1–6 | 7791 Minnow, 7792 Heron | Processing 1.2 → Generate both practice decks |

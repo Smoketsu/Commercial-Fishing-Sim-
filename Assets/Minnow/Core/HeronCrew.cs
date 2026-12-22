@@ -18,6 +18,7 @@ namespace Minnow
         List<V> route=new List<V>();      // Grid points still ahead, deck metres.
         V goal=new V(99);                 // Where the route leads.
         int wait;                         // Ticks until the next press, so that the answer can arrive first.
+        int set;                          // Ticks the net has lain in the water. It stays two seconds, so it can be seen.
         int hauls;                        // Nets hauled so far.
         // Deckhand: ready to shoot, or the net is out and ready to haul. The skipper may move the boat now.
         public bool AtNet {get;private set;}
@@ -34,6 +35,7 @@ namespace Minnow
             var w=seen.Plant;
             if(w==null || self.Mode!=Mode.Deck)return still;
             if(wait>0)wait--;
+            set=w.NetPhase==2?set+1:0;
             var want=Plan(w,seen,self,out V at,out alt);
             var hand=w.Crew[seat];
             hand.Pos=self.Pos+V.UnitZ*HeronHull.Mid;hand.Active=true;
@@ -57,7 +59,7 @@ namespace Minnow
                 at=Spot(.3f,1.45f);
                 if(hauls>0 && w.NetPhase!=2 || w.NetTime>0 || w.NetPhase==1 || w.NetPhase==3)return Chore.None;
                 AtNet=Range(self.Pos,at)<=.15f;
-                return seen.InRing>=catchFish?Chore.Net:Chore.None;
+                return seen.InRing>=catchFish && (w.NetPhase!=2 || set>100)?Chore.Net:Chore.None;
             }
             if(self.Pos.Y>-1){at=Spot(-1.2f,13.31f);return Chore.Escape;} // Down the ladder in the wheelhouse.
             bool finished=w.Count[bay]>0 && w.Raw+w.Sorted+w.Cut+w.Waiting==0 && !crate && !Array.Exists(w.Crew,h=>h.Active && h.Box);

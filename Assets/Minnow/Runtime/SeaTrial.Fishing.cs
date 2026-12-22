@@ -270,6 +270,7 @@ namespace Minnow
         string FishingPrompt(Sailor self,float width,float height,string fallback)
         {
             PassCue(width,height);
+            if(Deck.Big)return fallback; // The Heron has no rods, so nobody swings a fish aboard to catch.
             var fish=latest.Fishing;
             var h=fish.Hold;
             int n=fish.Owned(Me);

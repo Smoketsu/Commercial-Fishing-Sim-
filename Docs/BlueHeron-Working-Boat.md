@@ -2,7 +2,9 @@
 
 The Blue Heron now sails in the main game. She has her own sea handling, a stern net that catches the same schools as the rods, a packing line, a chute to the hold, racks to latch and a breaker that can trip. The old [Blue Heron practice scene](BlueHeron-1.4.md) is still there and works as before.
 
-**Status:** the rules pass the portable checks and the code compiles the way Unity compiles it. She has not been run in Unity yet, so handling, looks, sound, frame rate and two real windows are all unproven.
+**Status:** the rules pass the portable checks and the code compiles the way Unity compiles it. In Unity at `70070c3`, Edit Mode passed 244 of 244, Play Mode passed 26 with 6 skipped, and one scripted two-player trip passed: both windows agreed on 3 crates, she floated at 1.28 m and reached 10.8 knots. Standing still she ran at about 202 to 212 frames per second, against 243 to 250 for Tin Minnow.
+
+Still untested in Unity: playing by keyboard, buying her in a company, the boat change at the dock, the unlatched crate warning, and jams, breaker trips, spills or storms with a crew.
 
 ## Try her
 
