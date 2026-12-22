@@ -38,6 +38,9 @@ namespace Minnow.Editor
             if(EditorApplication.isPlayingOrWillChangePlaymode)throw new System.InvalidOperationException("Stop Play Mode first.");
             if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
             // Every input is checked before anything is deleted.
+            // The game reads this same value before it asks for a join code.
+            if(string.IsNullOrEmpty(Application.cloudProjectId))
+                throw new System.InvalidOperationException("Link this project to Unity Cloud first, or join codes will not work. See Docs/Online-Play.md.");
             string full=Option("-nbFull"),deck=Option("-nbDeck"),pots=null;
             if(full==null&&!NorthboundWalkBuilder.Imported)
             {

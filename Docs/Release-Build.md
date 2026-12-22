@@ -14,7 +14,7 @@ Unlike **Build all trials in one player (Windows)**, it leaves out Unity's devel
    py -3 Tools/CrabPots/StageR6.py
    ```
 
-2. Copy `Assets/Minnow` into the Unity project. For join codes, link that project to Unity Cloud first, see [Online play](Online-Play.md).
+2. Copy `Assets/Minnow` into the Unity project. Link that project to Unity Cloud first, see [Online play](Online-Play.md). The command stops without the link, because join codes would not work.
 3. Close Unity and run this. Put quotes around paths that contain spaces.
 
    ```powershell
@@ -23,6 +23,8 @@ Unlike **Build all trials in one player (Windows)**, it leaves out Unity's devel
      -nbFull <repository>\Tools\Northbound\R6\FBX\Ready\Full `
      -nbDeck <repository>\Tools\CrabPots\Northbound.deck.bytes
    ```
+
+Unity can still log "you need to link your Unity project" in a linked project. It also says that when nobody is signed in to the editor, which is usual in an unattended build. If the command did not stop, the link is in the game.
 
 **Minnow → Build release with every trial (Windows)** does the same from an open project. It asks for the `Full` folder if the ship was never imported, and it uses the pot scene already in the project.
 
@@ -51,6 +53,7 @@ Two editor test benches are not in either build: **Longline → Generate underwa
 | `folder` | `AllTrialsBuilder.cs` | Where the player is written, `Build/Release` or `Build/AllTrials`. |
 | `-nbFull`, `full` | `AllTrialsBuilder.cs` | Folder with the Northbound's model and textures. Left out, the last imported copy is used. |
 | `-nbDeck`, `deck` | `AllTrialsBuilder.cs` | Deck file for the crab pot trial. Left out, the pot scene already in the project is used. |
+| `Application.cloudProjectId` | Unity | ID of the linked Unity Cloud project, empty when there is none. Never put it on GitHub. |
 | `Option(name)` | `AllTrialsBuilder.cs` | Reads the word after a launch option. Stops if the option is there without one. |
 | `Create(source)` | `NorthboundWalkBuilder.cs` | Builds the walkable ship. `source` is the `Full` folder or null. |
 | `Imported` | `NorthboundWalkBuilder.cs` | True once the ship's files were copied into the project. |
