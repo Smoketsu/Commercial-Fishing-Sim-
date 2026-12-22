@@ -1,11 +1,15 @@
 import bpy
+import mathutils
 import math
 import random
 
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+
 # OilskinSleeve
-# Continuous hollow garment shell.
-# Construction dimensions are in millimetres.
-# All stored mesh positions are in metres.
+# Continuous, double-walled oilskin garment.
+# Construction and clearance calculations use millimetres.
+# Final mesh coordinates use metres.
 # Front -Y, up +Z, elbow resting on the XY plane.
 
 random.seed(18473)
@@ -17,24 +21,21 @@ cos = math.cos
 exp = math.exp
 
 N = 36
-CUFF_N = 72
 STEP = tau / N
 SEAM_ANGLE = -0.61
 
-verts = []
-faces = []
+PLEAT_COUNT = 42
+MOUTH_N = 60
 
-handling = []
-compression = []
-fabric_coordinates = []
-tape_lift = []
-gather_residue = []
+MIN_OFFSET = 3.0
+MIN_CLEARANCE = 2.0
+TARGET_CLEARANCE = 3.035
+TRIANGLE_LIMIT = 10000
 
-film_faces = []
-cuff_faces = []
-lining_faces = []
-weld_faces = []
-hem_faces = []
+outer_points = []
+outer_data = []
+outer_faces = []
+outer_regions = []
 
 
 def clamp(x, lo=0.0, hi=1.0):
@@ -59,7 +60,7 @@ def lerp(a, b, t):
 
 
 # ------------------------------------------------------------------
-# Coated cloth form
+# Original coated cloth form
 # ------------------------------------------------------------------
 
 long_creases = []
@@ -117,8 +118,6 @@ def compression_shape(s, a):
     return d
 
 
-# The middle carries long tension folds interrupted by shorter,
-# diagonally displaced compression pockets.
 drape_features = (
     (-1.18, 214.0, 63.0, 0.163, 5.05,  0.0044,  1.0),
     (-0.33, 253.0, 54.0, 0.149, 5.65, -0.0042, -1.0),
@@ -162,8 +161,6 @@ def middle_drape(s, a):
             -valley + 0.48 * shoulder + 0.16 * return_fold
         )
 
-    # These asymmetric banks follow displaced material stations.
-    # Each fold tapers away before it can form a complete ring.
     bank_a = (
         1.00 * angular_bell(a, -0.74, 0.63)
         + 0.79 * angular_bell(a, 2.18, 0.62)
@@ -210,7 +207,6 @@ def middle_drape(s, a):
         * bell(s, 249.0, 57.0)
     )
 
-    # Slight oval buckling and a change in the direction of tension.
     displacement += (
         2.85 * sin(2.0 * a + 0.013 * s - 1.24)
         * bell(s, 231.0, 83.0)
@@ -265,7 +261,6 @@ def raw_body(s, q):
     )
 
     angle = a + twist
-
     r = 95.0 - 25.0 * t
 
     r -= (
@@ -337,8 +332,8 @@ def section_fit(s, width, depth):
     xs = [p[0] for p in samples]
     ys = [p[1] for p in samples]
 
-    x0 = (min(xs) + max(xs)) * 0.5
-    y0 = (min(ys) + max(ys)) * 0.5
+    x0 = 0.5 * (min(xs) + max(xs))
+    y0 = 0.5 * (min(ys) + max(ys))
 
     sx = width / (max(xs) - min(xs))
     sy = depth / (max(ys) - min(ys))
@@ -394,26 +389,12 @@ def body_sample(s, q, offset=0.0):
 
 
 # ------------------------------------------------------------------
-# Fabric shell and heat-welded longitudinal lap
+# Original welded lap and reflective tape geometry
 # ------------------------------------------------------------------
 
 seam_fractions = (0.0, 0.095, 0.235, 0.765, 0.905, 1.0)
 seam_relief = (0.0, 1.12, 0.51, 0.65, 1.16, 0.0)
 seam_tone = (0.40, 0.96, 0.35, 0.98, 0.39)
-
-
-def put_vertex(x, y, z, wear, dirt, q, s, lift=0.0, gather=0.0):
-    index = len(verts)
-
-    verts.append((x * 0.001, y * 0.001, z * 0.001))
-    handling.append(clamp(wear))
-    compression.append(clamp(dirt))
-
-    fabric_coordinates.append((cos(q), sin(q), s * 0.001))
-    tape_lift.append(clamp(lift))
-    gather_residue.append(clamp(gather))
-
-    return index
 
 
 def reflective_edge(s, q):
@@ -455,14 +436,32 @@ def reflective_edge(s, q):
     return 0.0, 0.0, 0.0
 
 
-def body_ring(s, offset, detailed=True, relief=1.0, tape=False):
+def make_sample(x, y, z, wear, dirt, q, s,
+                lift=0.0, gather=0.0, angle=None):
+    if angle is None:
+        angle = q + SEAM_ANGLE + 0.055
+
+    return (
+        Vector((x, y, z)),
+        (
+            clamp(wear),
+            clamp(dirt),
+            q,
+            s,
+            clamp(lift),
+            clamp(gather),
+            angle,
+        ),
+    )
+
+
+def body_ring_samples(s, offset, detailed=True, relief=1.0, tape=False):
     samples = []
 
     for i in range(N):
         q = (i - 0.5) * STEP
 
         x, y, z, wear, dirt, angle = body_sample(s, q, offset)
-
         lift = 0.0
 
         if tape:
@@ -475,14 +474,16 @@ def body_ring(s, offset, detailed=True, relief=1.0, tape=False):
 
         samples.append((x, y, z, wear, dirt, angle, lift))
 
-    indices = []
+    result = []
 
     for i, sample in enumerate(samples):
         q = (i - 0.5) * STEP
         x, y, z, wear, dirt, angle, lift = sample
 
-        indices.append(
-            put_vertex(x, y, z, wear, dirt, q, s, lift)
+        result.append(
+            make_sample(
+                x, y, z, wear, dirt, q, s, lift, 0.0, angle
+            )
         )
 
         if i == 0 and detailed:
@@ -513,286 +514,68 @@ def body_ring(s, offset, detailed=True, relief=1.0, tape=False):
 
                 ll = lerp(lift, other[6], t)
 
-                indices.append(
-                    put_vertex(xx, yy, zz, ww, dd, aq, s, ll)
+                result.append(
+                    make_sample(
+                        xx, yy, zz, ww, dd, aq, s, ll, 0.0, aa
+                    )
                 )
 
-    return indices
+    return result
+
+
+def add_outer(sample):
+    index = len(outer_points)
+    outer_points.append(sample[0].copy())
+    outer_data.append(sample[1])
+    return index
+
+
+def outer_triangle(a, b, c, zone='PVC', weld=0.0):
+    if len({a, b, c}) != 3:
+        raise RuntimeError("Repeated vertex in outer surface triangle")
+
+    area = (
+        (outer_points[b] - outer_points[a])
+        .cross(outer_points[c] - outer_points[a])
+    ).length
+
+    if area < 1.0e-7:
+        raise RuntimeError("Degenerate outer surface triangle")
+
+    outer_faces.append((a, b, c))
+    outer_regions.append((zone, weld))
+
+
+def outer_quad(a, b, c, d, zone='PVC', weld=0.0):
+    ac = (outer_points[a] - outer_points[c]).length_squared
+    bd = (outer_points[b] - outer_points[d]).length_squared
+
+    if ac <= bd:
+        outer_triangle(a, b, c, zone, weld)
+        outer_triangle(a, c, d, zone, weld)
+    else:
+        outer_triangle(a, b, d, zone, weld)
+        outer_triangle(b, c, d, zone, weld)
 
 
 # ------------------------------------------------------------------
-# Soft gathered fabric storm cuff
-# ------------------------------------------------------------------
-
-# Sixteen irregular pleats share a slowly drifting phase.
-# The negative half of each wave is compressed to form a narrower
-# trough between broad fabric ridges.
-pleat_count = 16
-
-
-def cuff_pleats(s, q):
-    a = q + SEAM_ANGLE
-    t = clamp((s - 365.4) / 42.0)
-
-    phase = (
-        pleat_count * a
-        + 0.83 * sin(3.0 * a + 0.87 + 0.52 * t)
-        + 0.52 * sin(5.0 * a - 0.34 - 0.47 * t)
-        + 0.25 * sin(2.0 * a + 1.16)
-        + 0.48 * sin(2.7 * t + 2.0 * a)
-    )
-
-    wave = cos(phase)
-
-    strength = (
-        0.94
-        + 0.17 * sin(3.0 * a + 0.73)
-        + 0.12 * cos(7.0 * a - 0.26)
-        + 0.08 * sin(5.0 * a + 2.2 * t)
-    )
-
-    pleat = strength * (
-        0.90 * wave
-        - 0.22 * cos(2.0 * phase)
-        + 0.09
-    )
-
-    pleat += (
-        0.13 * sin(5.0 * a + 1.8 * t)
-        + 0.10 * cos(8.0 * a - 2.3 * t)
-        + 0.08 * sin(3.0 * a + 0.56)
-    )
-
-    valley = clamp((0.28 - wave) / 1.23)
-
-    return pleat, valley
-
-
-def cuff_target(s, radius, amplitude, q):
-    a = q + SEAM_ANGLE
-    angle = a + 0.055
-
-    pleat, valley = cuff_pleats(s, q)
-
-    edge_smooth = smooth(403.5, 417.8, s)
-    shape_fade = 1.0 - edge_smooth
-
-    broad_shape = shape_fade * (
-        1.30 * sin(3.0 * a + 0.63)
-        + 0.78 * cos(5.0 * a - 0.44)
-        + 0.37 * sin(7.0 * a + 1.1)
-    )
-
-    r = radius + amplitude * pleat + broad_shape
-
-    cx = 1.30 + 1.25 * sin(pi * clamp((s - 365.4) / 54.6))
-    cy = -0.87 + 0.67 * cos(pi * clamp((s - 365.4) / 54.6))
-
-    flatten = lerp(0.971, 1.0, edge_smooth)
-
-    x = cx + r * sin(angle)
-    y = cy - r * cos(angle) * flatten
-
-    wrist_wave = station_height(365.4, a) - 365.4
-
-    z = s + (
-        wrist_wave * (1.0 - smooth(365.4, 411.0, s))
-        + (
-            1.34 * sin(5.0 * a + 0.32)
-            + 0.65 * cos(9.0 * a - 0.52)
-            + 0.42 * sin(15.0 * a + 0.67)
-        )
-        * smooth(365.4, 376.0, s)
-        * (1.0 - smooth(399.7, 417.8, s))
-    )
-
-    return x, y, z, pleat, valley
-
-
-def cuff_ring(s, radius, amplitude, inside=False):
-    indices = []
-
-    for i in range(CUFF_N):
-        q = -0.5 * STEP + tau * i / CUFF_N
-        a = q + SEAM_ANGLE
-
-        x, y, z, pleat, valley = cuff_target(s, radius, amplitude, q)
-
-        if s < 372.4:
-            # Start the fine pleats from the actual coarse outline.
-            # This avoids a separate floating cuff or a rigid shoulder.
-            j = i // 2
-
-            q0 = (j - 0.5) * STEP
-            q1 = (j + 0.5) * STEP
-
-            p0 = body_sample(365.4, q0, -1.05)
-            p1 = body_sample(365.4, q1, -1.05)
-
-            f = 0.5 if i % 2 else 0.0
-
-            bx = lerp(p0[0], p1[0], f)
-            by = lerp(p0[1], p1[1], f)
-            bz = lerp(p0[2], p1[2], f)
-
-            tx, ty, tz, pleat, valley = cuff_target(
-                372.4, 66.7, 3.05, q
-            )
-
-            b = (s - 365.4) / 7.0
-
-            x = lerp(bx, tx, b) + 0.43 * sin(a + 0.055)
-            y = lerp(by, ty, b) - 0.43 * cos(a + 0.055)
-            z = lerp(bz, tz, b)
-
-        gather = valley * clamp(amplitude / 4.0)
-
-        wear = (
-            0.105
-            + 0.51 * bell(s, 418.3, 3.6)
-            + 0.19 * bell(s, 405.4, 2.1)
-            + 0.13 * bell(s, 368.0, 4.8)
-            + 0.13 * angular_bell(a, 0.89, 0.59)
-            + 0.135 * max(0.0, pleat) * clamp(amplitude / 3.0)
-        )
-
-        dirt = (
-            0.075
-            + 0.44 * gather
-            + 0.24 * bell(s, 366.8, 3.0)
-            + 0.27 * bell(s, 404.0, 1.8)
-            + 0.17 * bell(s, 413.0, 1.5)
-        )
-
-        indices.append(
-            put_vertex(x, y, z, wear, dirt, q, s, 0.0, gather)
-        )
-
-    return indices
-
-
-# ------------------------------------------------------------------
-# Topology
-# ------------------------------------------------------------------
-
-def add_face(indices, zone, weld=0.0):
-    clean = []
-
-    for v in indices:
-        if not clean or clean[-1] != v:
-            clean.append(v)
-
-    if len(clean) > 1 and clean[0] == clean[-1]:
-        clean.pop()
-
-    if len(clean) < 3:
-        return
-
-    faces.append(tuple(clean))
-
-    film_faces.append(1.0 if zone == 'FILM' else 0.0)
-
-    cuff_faces.append(
-        1.0 if zone in ('CUFF', 'CUFF_HEM', 'CUFF_IN') else 0.0
-    )
-
-    lining_faces.append(
-        1.0 if zone in ('LINING', 'CUFF_IN') else 0.0
-    )
-
-    hem_faces.append(
-        1.0 if zone == 'CUFF_HEM' else 0.0
-    )
-
-    weld_faces.append(weld if zone == 'PVC' else 0.0)
-
-
-def expand_coarse_ring(ring):
-    return [ring[0]] * 3 + [ring[1]] * 3 + ring[2:]
-
-
-def bridge_double_resolution(coarse, dense, zone, reverse=False):
-    assert len(dense) == 2 * len(coarse)
-
-    for i in range(len(coarse)):
-        j = (i + 1) % len(coarse)
-
-        a = coarse[i]
-        b = coarse[j]
-
-        p = dense[2 * i]
-        m = dense[2 * i + 1]
-        q = dense[(2 * i + 2) % len(dense)]
-
-        triangles = (
-            (a, b, m),
-            (a, m, p),
-            (b, q, m),
-        )
-
-        for tri in triangles:
-            add_face(tuple(reversed(tri)) if reverse else tri, zone)
-
-
-def connect_rings(lower, upper, zone='PVC', weld_strength=1.0):
-    a = lower
-    b = upper
-
-    if len(a) == N and len(b) == CUFF_N:
-        bridge_double_resolution(a, b, zone)
-        return
-
-    if len(a) == CUFF_N and len(b) == N:
-        bridge_double_resolution(b, a, zone, True)
-        return
-
-    if len(a) != len(b):
-        if len(a) == N:
-            a = expand_coarse_ring(a)
-        if len(b) == N:
-            b = expand_coarse_ring(b)
-
-    assert len(a) == len(b)
-
-    count = len(a)
-
-    for i in range(count):
-        j = (i + 1) % count
-        weld = 0.0
-
-        if count == N + 4 and i < 5:
-            weld = seam_tone[i] * weld_strength
-
-        add_face((a[i], a[j], b[j], b[i]), zone, weld)
-
-
-ring_history = []
-
-
-def append_ring(ring, zone='PVC', weld_strength=1.0):
-    if ring_history:
-        connect_rings(ring_history[-1], ring, zone, weld_strength)
-
-    ring_history.append(ring)
-
-
-# ------------------------------------------------------------------
-# Elbow opening and reinforced lower hem
+# Original body stations
+#
+# Preserve all source samples at the seam, tape and opening profiles.
+# Between these regions, reduce redundant longitudinal samples using
+# measured interpolation error. Retained points are never repositioned.
+# The recovered budget is used by the matching inner wall and gathers.
 # ------------------------------------------------------------------
 
 hem_profile = (
     (0.00, -1.25, 0.00),
     (0.48, -0.34, 0.18),
-    (1.45,  0.00, 0.46),
+    (1.45, 0.00, 0.46),
     (11.60, 0.00, 0.88),
     (13.00, -0.46, 0.83),
     (14.00, -1.12, 0.76),
     (17.00, -0.78, 0.96),
 )
-
-for s, offset, relief in hem_profile:
-    append_ring(body_ring(s, offset, True, relief), 'PVC', relief)
-
 
 body_stations = (
     23.0, 29.0, 35.0, 39.8, 44.2, 51.0, 58.5,
@@ -802,171 +585,1345 @@ body_stations = (
     239.0, 245.0, 251.0, 263.0, 277.0, 289.0,
 )
 
-for s in body_stations:
-    append_ring(body_ring(s, 0.0))
-
-
-# ------------------------------------------------------------------
-# Stitched reflective band with lifted edges
-# ------------------------------------------------------------------
-
-append_ring(body_ring(307.0, 0.0, True, 1.0, True))
-
-for s, offset, relief in (
-    (307.48, 0.54, 0.80),
-    (309.20, 0.30, 0.70),
-    (319.50, 0.62, 0.65),
-    (329.80, 0.30, 0.70),
-    (331.52, 0.54, 0.80),
-    (332.00, 0.00, 1.00),
-):
-    append_ring(body_ring(s, offset, True, relief, True), 'FILM')
-
-
-# ------------------------------------------------------------------
-# Wrist housing
-# ------------------------------------------------------------------
-
-for s, offset, relief in (
-    (339.00,  0.00, 1.00),
-    (348.00, -0.39, 0.96),
-    (356.00, -0.43, 0.86),
-    (361.60,  0.00, 0.66),
-    (363.60, -0.24, 0.31),
-):
-    append_ring(body_ring(s, offset, True, relief), 'PVC', relief)
-
-append_ring(body_ring(365.40, -1.05, False), 'PVC', 0.12)
-
-
-# ------------------------------------------------------------------
-# Deep fabric gathers, elastic channel and circular rolled mouth
-# ------------------------------------------------------------------
-
-outer_cuff_profile = (
-    (367.60, 67.50, 1.55, 'CUFF'),
-    (372.40, 66.70, 3.05, 'CUFF'),
-    (380.80, 66.10, 4.55, 'CUFF'),
-    (390.20, 64.15, 5.18, 'CUFF'),
-    (399.70, 57.85, 4.05, 'CUFF'),
-    (404.00, 54.10, 1.85, 'CUFF'),
-    (405.80, 54.58, 1.20, 'CUFF_HEM'),
-    (413.00, 55.25, 0.46, 'CUFF_HEM'),
-    (417.80, 56.00, 0.00, 'CUFF_HEM'),
-    (419.40, 55.65, 0.00, 'CUFF_HEM'),
-    (420.00, 54.40, 0.00, 'CUFF_HEM'),
-)
-
-for s, radius, amplitude, zone in outer_cuff_profile:
-    append_ring(cuff_ring(s, radius, amplitude), zone)
-
-
-inner_cuff_profile = (
-    (419.48, 53.15, 0.00, 'CUFF_HEM'),
-    (417.80, 52.65, 0.00, 'CUFF_IN'),
-    (404.00, 51.20, 1.85, 'CUFF_IN'),
-    (399.70, 55.50, 4.05, 'CUFF_IN'),
-    (390.20, 61.90, 5.18, 'CUFF_IN'),
-    (380.80, 63.85, 4.55, 'CUFF_IN'),
-    (372.40, 64.25, 3.05, 'CUFF_IN'),
-)
-
-for s, radius, amplitude, zone in inner_cuff_profile:
-    append_ring(cuff_ring(s, radius, amplitude, True), zone)
-
-append_ring(body_ring(365.40, -4.25, False), 'CUFF_IN')
-
-
-# ------------------------------------------------------------------
-# Textile lining and returned elbow edge
-# ------------------------------------------------------------------
-
-for s, offset in (
-    (361.60, -2.32),
-    (356.00, -2.22),
-    (348.00, -2.10),
-    (339.00, -1.55),
-    (332.00, -1.50),
-    (319.50, -1.50),
-    (307.00, -1.50),
-):
-    append_ring(body_ring(s, offset, False), 'LINING')
-
-for s in reversed(body_stations):
-    append_ring(body_ring(s, -1.50, False), 'LINING')
-
-for s, offset in (
-    (17.00, -2.26),
-    (14.00, -2.70),
-    (11.60, -3.18),
-    (1.45,  -3.30),
-    (0.00,  -2.35),
-):
-    append_ring(body_ring(s, offset, False), 'LINING')
-
-connect_rings(ring_history[-1], ring_history[0], 'PVC', 0.0)
-
-
-# ------------------------------------------------------------------
-# Mesh and topology validation
-# ------------------------------------------------------------------
-
-base_indices = [
-    i for i, p in enumerate(verts)
-    if abs(p[2]) < 1.0e-10
+body_specs = [
+    (s, offset, relief, False)
+    for s, offset, relief in hem_profile
 ]
 
-base_cx = 0.5 * (
-    min(verts[i][0] for i in base_indices)
-    + max(verts[i][0] for i in base_indices)
+body_specs.extend(
+    (s, 0.0, 1.0, False)
+    for s in body_stations
 )
 
-base_cy = 0.5 * (
-    min(verts[i][1] for i in base_indices)
-    + max(verts[i][1] for i in base_indices)
-)
+body_specs.extend((
+    (307.00, 0.00, 1.00, True),
+    (307.48, 0.54, 0.80, True),
+    (309.20, 0.30, 0.70, True),
+    (319.50, 0.62, 0.65, True),
+    (329.80, 0.30, 0.70, True),
+    (331.52, 0.54, 0.80, True),
+    (332.00, 0.00, 1.00, True),
+    (339.00, 0.00, 1.00, False),
+    (348.00, -0.39, 0.96, False),
+    (356.00, -0.43, 0.86, False),
+    (361.60, 0.00, 0.66, False),
+    (363.60, -0.24, 0.31, False),
+))
 
-verts = [
-    (x - base_cx, y - base_cy, z)
-    for x, y, z in verts
+source_rows = [
+    body_ring_samples(s, offset, True, relief, tape)
+    for s, offset, relief, tape in body_specs
 ]
+
+source_s = [spec[0] for spec in body_specs]
+body_columns = N + 4
+row_count = len(source_rows)
+
+# The opening ring, four detailed gather rings, three elastic rings,
+# smooth mouth and three rolled-edge rings use a fixed triangle budget.
+cuff_outer_count = (
+    4 * PLEAT_COUNT * 3
+    + 3 * PLEAT_COUNT * 2
+    + MOUTH_N
+)
+
+roll_count = 3 * MOUTH_N
+
+# A closed double wall with two annular returns has Euler characteristic
+# zero. For this fully triangulated surface, F = 2V.
+body_point_budget = (
+    (TRIANGLE_LIMIT // 2 - roll_count) // 2
+    - cuff_outer_count
+    - N
+)
+
+protected_stations = {
+    0.0, 0.48, 1.45, 11.6, 14.0, 17.0,
+    307.0, 307.48, 309.2, 319.5, 329.8, 331.52, 332.0,
+    361.6, 363.6,
+}
+
+kept_rows = [
+    list(range(row_count))
+    for _ in range(body_columns)
+]
+
+
+def removal_error(column, left, right):
+    p0 = source_rows[left][column][0]
+    p1 = source_rows[right][column][0]
+
+    zspan = p1.z - p0.z
+
+    if zspan <= 1.0e-5:
+        return 1.0e12
+
+    error = 0.0
+
+    for k in range(left + 1, right):
+        point, data = source_rows[k][column]
+        t = clamp((point.z - p0.z) / zspan)
+        fitted = p0.lerp(p1, t)
+
+        positional = (point - fitted).length
+        d0 = source_rows[left][column][1]
+        d1 = source_rows[right][column][1]
+
+        wear_error = abs(data[0] - lerp(d0[0], d1[0], t))
+        dirt_error = abs(data[1] - lerp(d0[1], d1[1], t))
+
+        error = max(
+            error,
+            positional + 0.24 * wear_error + 0.34 * dirt_error,
+        )
+
+    interval = source_s[right] - source_s[left]
+
+    return (
+        error
+        + 0.00038 * interval * interval
+        + 0.028 * (right - left - 1) ** 2
+    )
+
+
+def best_removal(column):
+    # Preserve the complete heat-welded profile.
+    if column <= 5:
+        return None
+
+    rows = kept_rows[column]
+    best = None
+
+    for j in range(1, len(rows) - 1):
+        current = rows[j]
+
+        if source_s[current] in protected_stations:
+            continue
+
+        left = rows[j - 1]
+        right = rows[j + 1]
+
+        cost = removal_error(column, left, right)
+
+        candidate = (cost, column, j)
+
+        if best is None or candidate < best:
+            best = candidate
+
+    return best
+
+
+candidates = [
+    best_removal(column)
+    for column in range(body_columns)
+]
+
+current_body_points = body_columns * row_count
+
+while current_body_points > body_point_budget:
+    eligible = [item for item in candidates if item is not None]
+
+    if not eligible:
+        raise RuntimeError("Insufficient body samples for triangle budget")
+
+    cost, column, j = min(eligible)
+
+    kept_rows[column].pop(j)
+    candidates[column] = best_removal(column)
+    current_body_points -= 1
+
+
+column_indices = []
+
+for column in range(body_columns):
+    indices = {}
+
+    for row in kept_rows[column]:
+        indices[row] = add_outer(source_rows[row][column])
+
+    column_indices.append(indices)
+
+
+def body_region(column, row):
+    s = source_s[row]
+
+    if 307.0 < s <= 332.0:
+        return 'FILM', 0.0
+
+    weld = 0.0
+
+    if column < 5:
+        weld = seam_tone[column] * body_specs[row][2]
+
+    return 'PVC', weld
+
+
+def connect_body_columns(column):
+    other = (column + 1) % body_columns
+
+    left = kept_rows[column]
+    right = kept_rows[other]
+
+    a_map = column_indices[column]
+    b_map = column_indices[other]
+
+    i = 0
+    j = 0
+
+    while i + 1 < len(left) or j + 1 < len(right):
+        a = a_map[left[i]]
+        b = b_map[right[j]]
+
+        can_left = i + 1 < len(left)
+        can_right = j + 1 < len(right)
+
+        next_left = left[i + 1] if can_left else None
+        next_right = right[j + 1] if can_right else None
+
+        if (
+            can_left
+            and can_right
+            and left[i] == right[j]
+            and next_left == next_right
+        ):
+            zone, weld = body_region(column, next_left)
+
+            outer_quad(
+                a, b, b_map[next_right], a_map[next_left],
+                zone, weld,
+            )
+
+            i += 1
+            j += 1
+            continue
+
+        if not can_right:
+            advance_left = True
+        elif not can_left:
+            advance_left = False
+        elif next_left == right[j]:
+            advance_left = True
+        elif next_right == left[i]:
+            advance_left = False
+        else:
+            left_mid = 0.5 * (
+                source_s[left[i]] + source_s[next_left]
+            )
+
+            right_mid = 0.5 * (
+                source_s[right[j]] + source_s[next_right]
+            )
+
+            advance_left = left_mid <= right_mid
+
+        if advance_left:
+            zone, weld = body_region(column, next_left)
+            outer_triangle(a, b, a_map[next_left], zone, weld)
+            i += 1
+        else:
+            zone, weld = body_region(column, next_right)
+            outer_triangle(a, b, b_map[next_right], zone, weld)
+            j += 1
+
+
+for column in range(body_columns):
+    connect_body_columns(column)
+
+
+bottom_ring = [
+    column_indices[column][0]
+    for column in range(body_columns)
+]
+
+housing_ring = [
+    column_indices[column][row_count - 1]
+    for column in range(body_columns)
+]
+
+cuff_root = [
+    add_outer(sample)
+    for sample in body_ring_samples(365.4, -1.05, False)
+]
+
+
+# ------------------------------------------------------------------
+# Ring transitions with unequal angular sampling
+# ------------------------------------------------------------------
+
+def angular_positions(ring):
+    start = -0.5 * STEP
+
+    return [
+        (outer_data[index][2] - start) / tau
+        for index in ring
+    ]
+
+
+def connect_outer_rings(lower, upper, zone='CUFF', seam_end=False):
+    na = len(lower)
+    nb = len(upper)
+
+    ua = angular_positions(lower) + [1.0]
+    ub = angular_positions(upper) + [1.0]
+
+    i = 0
+    j = 0
+
+    while i < na or j < nb:
+        a = lower[i % na]
+        p = upper[j % nb]
+
+        next_a = ua[i + 1] if i < na else 2.0
+        next_b = ub[j + 1] if j < nb else 2.0
+
+        weld = 0.0
+
+        if seam_end and i < 5:
+            weld = seam_tone[i] * 0.12
+
+        if i < na and j < nb and abs(next_a - next_b) < 1.0e-8:
+            b = lower[(i + 1) % na]
+            q = upper[(j + 1) % nb]
+
+            outer_quad(a, b, q, p, zone, weld)
+
+            i += 1
+            j += 1
+
+        elif i < na and (
+            j >= nb
+            or 0.5 * (ua[i] + next_a) <= 0.5 * (ub[j] + next_b)
+        ):
+            b = lower[(i + 1) % na]
+            outer_triangle(a, b, p, zone, weld)
+            i += 1
+
+        else:
+            q = upper[(j + 1) % nb]
+            outer_triangle(a, q, p, zone, weld)
+            j += 1
+
+
+connect_outer_rings(housing_ring, cuff_root, 'PVC', True)
+
+
+# ------------------------------------------------------------------
+# Fine gathered elastic storm cuff
+#
+# Each pucker has its own width, depth, shoulder balance, start height,
+# length and small lean. The dense rings resolve narrow valleys and
+# softer shoulders. The two elastic channels compress these gathers.
+# ------------------------------------------------------------------
+
+gather_rng = random.Random(721643)
+
+widths = []
+
+for i in range(PLEAT_COUNT):
+    a = tau * i / PLEAT_COUNT
+
+    widths.append(
+        gather_rng.uniform(0.81, 1.19)
+        * (1.0 + 0.077 * sin(5.0 * a + 0.31))
+    )
+
+width_total = sum(widths)
+
+pleats = []
+running = 0.0
+
+for i, width in enumerate(widths):
+    span = tau * width / width_total
+    start = running
+
+    pleats.append((
+        start,
+        span,
+        gather_rng.uniform(0.72, 1.21),
+        gather_rng.uniform(365.5, 378.5),
+        gather_rng.uniform(385.5, 397.5),
+        gather_rng.uniform(0.78, 1.16),
+        gather_rng.uniform(0.275, 0.392),
+        gather_rng.uniform(0.605, 0.755),
+        gather_rng.uniform(-0.12, 0.12),
+        gather_rng.uniform(0.0, tau),
+    ))
+
+    running += span
+
+
+def gather_station(s, radius, amplitude, resolution):
+    ring = []
+
+    for i, spec in enumerate(pleats):
+        (
+            start, span, depth, begin, peak,
+            shoulder_balance, f1, f2, lean, phase,
+        ) = spec
+
+        if resolution == 3:
+            fractions = (0.0, f1, f2)
+        else:
+            fractions = (0.0, 0.5 * (f1 + f2))
+
+        for k, f in enumerate(fractions):
+            q = -0.5 * STEP + start + span * f
+            a = q + SEAM_ANGLE
+
+            rise = smooth(begin - 5.0, begin + 12.0, s)
+
+            extent = (
+                0.68
+                + 0.32 * bell(s, peak, 13.0 + 3.0 * sin(phase))
+            )
+
+            amount = (
+                (0.20 + 0.80 * rise)
+                * extent
+                * depth
+            )
+
+            if s >= 404.0:
+                amount = (
+                    0.81
+                    + 0.19 * depth
+                    + 0.08 * sin(phase + 0.60)
+                )
+
+            if k == 0:
+                profile = -1.0
+                valley = 1.0
+            elif resolution == 3 and k == 1:
+                profile = 0.47 * shoulder_balance
+                valley = 0.075
+            elif resolution == 3:
+                profile = 0.52 / shoulder_balance
+                valley = 0.050
+            else:
+                profile = 0.57 * shoulder_balance
+                valley = 0.035
+
+            local_amplitude = amplitude * amount
+
+            # Longitudinal variation remains gentle enough for the
+            # corresponding lining to follow the same narrow gathers.
+            wander = (
+                0.012 * sin(3.0 * a + 0.043 * (s - 365.4))
+                + 0.006 * sin(7.0 * a - 0.021 * s)
+            )
+
+            wander += (
+                span * lean
+                * sin(pi * clamp((s - 365.4) / 47.5))
+                * sin(pi * f)
+            )
+
+            wander *= 1.0 - smooth(402.0, 417.8, s)
+
+            angle = a + 0.055 + wander
+
+            broad_fade = 1.0 - smooth(396.0, 417.8, s)
+
+            broad_shape = broad_fade * (
+                1.30 * sin(3.0 * a + 0.63)
+                + 0.78 * cos(5.0 * a - 0.44)
+                + 0.37 * sin(7.0 * a + 1.1)
+            )
+
+            feeding = (
+                0.43 * sin(10.0 * a + 0.62)
+                * (1.0 - smooth(370.0, 388.0, s))
+            )
+
+            r = (
+                radius
+                + broad_shape
+                + feeding
+                + local_amplitude * profile
+            )
+
+            t = clamp((s - 365.4) / 54.6)
+
+            cx = 1.30 + 1.25 * sin(pi * t)
+            cy = -0.87 + 0.67 * cos(pi * t)
+
+            edge_smooth = smooth(403.5, 417.8, s)
+            flatten = lerp(0.971, 1.0, edge_smooth)
+
+            x = cx + r * sin(angle)
+            y = cy - r * cos(angle) * flatten
+
+            wrist_wave = station_height(365.4, a) - 365.4
+
+            z = s + (
+                wrist_wave * (1.0 - smooth(365.4, 411.0, s))
+                + (
+                    1.34 * sin(5.0 * a + 0.32)
+                    + 0.65 * cos(9.0 * a - 0.52)
+                    + 0.42 * sin(15.0 * a + 0.67)
+                )
+                * smooth(365.4, 376.0, s)
+                * (1.0 - smooth(399.7, 417.8, s))
+            )
+
+            z += (
+                0.37 * sin(phase + 1.7 * f)
+                * smooth(367.0, 380.0, s)
+                * (1.0 - smooth(396.0, 405.65, s))
+            )
+
+            gather = valley * clamp(local_amplitude / 2.25)
+
+            wear = (
+                0.105
+                + 0.51 * bell(s, 418.3, 3.6)
+                + 0.19 * bell(s, 405.4, 2.1)
+                + 0.13 * bell(s, 368.0, 4.8)
+                + 0.13 * angular_bell(a, 0.89, 0.59)
+                + 0.135 * max(0.0, profile)
+                * clamp(local_amplitude / 1.85)
+            )
+
+            dirt = (
+                0.075
+                + 0.44 * gather
+                + 0.24 * bell(s, 366.8, 3.0)
+                + 0.27 * bell(s, 404.0, 1.8)
+                + 0.17 * bell(s, 413.0, 1.5)
+            )
+
+            ring.append(
+                add_outer(
+                    make_sample(
+                        x, y, z, wear, dirt,
+                        q, s, 0.0, gather, angle,
+                    )
+                )
+            )
+
+    return ring
+
+
+gather_profile = (
+    (372.40, 66.70, 1.31, 3, 'CUFF'),
+    (380.80, 66.10, 1.91, 3, 'CUFF'),
+    (390.20, 64.15, 2.22, 3, 'CUFF'),
+    (399.70, 57.85, 1.70, 3, 'CUFF'),
+    (405.65, 54.08, 0.48, 2, 'CUFF_HEM'),
+    (409.35, 55.52, 0.94, 2, 'CUFF_HEM'),
+    (412.90, 54.79, 0.31, 2, 'CUFF_HEM'),
+)
+
+previous_ring = cuff_root
+
+for s, radius, amplitude, resolution, zone in gather_profile:
+    ring = gather_station(s, radius, amplitude, resolution)
+
+    connect_outer_rings(previous_ring, ring, zone)
+    previous_ring = ring
+
+
+def smooth_mouth_sample(s, radius, i):
+    q = -0.5 * STEP + tau * i / MOUTH_N
+    a = q + SEAM_ANGLE
+    angle = a + 0.055
+
+    t = clamp((s - 365.4) / 54.6)
+
+    cx = 1.30 + 1.25 * sin(pi * t)
+    cy = -0.87 + 0.67 * cos(pi * t)
+
+    x = cx + radius * sin(angle)
+    y = cy - radius * cos(angle)
+
+    wear = (
+        0.105
+        + 0.51 * bell(s, 418.3, 3.6)
+        + 0.19 * bell(s, 405.4, 2.1)
+        + 0.13 * angular_bell(a, 0.89, 0.59)
+    )
+
+    dirt = (
+        0.075
+        + 0.27 * bell(s, 404.0, 1.8)
+        + 0.17 * bell(s, 413.0, 1.5)
+    )
+
+    return make_sample(
+        x, y, s, wear, dirt, q, s, 0.0, 0.0, angle
+    )
+
+
+mouth_ring = [
+    add_outer(smooth_mouth_sample(417.8, 56.0, i))
+    for i in range(MOUTH_N)
+]
+
+connect_outer_rings(previous_ring, mouth_ring, 'CUFF_HEM')
+
+
+# ------------------------------------------------------------------
+# Outer topology and shared offset field
+#
+# The lining is generated exclusively from the finished outer vertices.
+# No independently evaluated inner profile or separate cuff is used.
+# All triangles, angular transitions, seam samples and folds correspond
+# one-to-one across the two walls.
+# ------------------------------------------------------------------
+
+outer_count = len(outer_points)
+
+outer_tree = BVHTree.FromPolygons(
+    outer_points,
+    outer_faces,
+    all_triangles=True,
+    epsilon=0.0,
+)
+
+neighbours = [set() for _ in range(outer_count)]
+vertex_faces = [[] for _ in range(outer_count)]
+outer_edges = set()
+
+weighted_normals = [
+    Vector((0.0, 0.0, 0.0))
+    for _ in range(outer_count)
+]
+
+radials = []
+
+for data in outer_data:
+    angle = data[6]
+    radials.append(Vector((sin(angle), -cos(angle), 0.0)))
+
+for fi, tri in enumerate(outer_faces):
+    a, b, c = tri
+
+    p = outer_points[a]
+    q = outer_points[b]
+    r = outer_points[c]
+
+    normal = (q - p).cross(r - p)
+
+    if normal.length < 1.0e-8:
+        raise RuntimeError("Zero area in finished outer wall")
+
+    unit = normal.normalized()
+
+    for k in range(3):
+        v = tri[k]
+        w = tri[(k + 1) % 3]
+        u = tri[(k + 2) % 3]
+
+        neighbours[v].add(w)
+        neighbours[v].add(u)
+        vertex_faces[v].append(fi)
+
+        outer_edges.add((min(v, w), max(v, w)))
+
+        e1 = outer_points[w] - outer_points[v]
+        e2 = outer_points[u] - outer_points[v]
+
+        angle_weight = math.atan2(
+            e1.cross(e2).length,
+            e1.dot(e2),
+        )
+
+        weighted_normals[v] += unit * angle_weight
+
+
+for i, normal in enumerate(weighted_normals):
+    if normal.length < 1.0e-8:
+        weighted_normals[i] = radials[i].copy()
+    else:
+        normal.normalize()
+
+        if normal.dot(radials[i]) < 0.0:
+            normal.negate()
+
+
+# Regularize the offset direction across short edges. The actual
+# outer surface remains completely unchanged.
+smoothed_normals = [n.copy() for n in weighted_normals]
+
+for iteration in range(3):
+    next_normals = []
+
+    for i, normal in enumerate(smoothed_normals):
+        total = normal * 2.0
+        weight = 2.0
+
+        for j in neighbours[i]:
+            distance = (outer_points[j] - outer_points[i]).length
+            influence = 1.0 / (1.0 + (distance / 5.5) ** 2)
+
+            total += smoothed_normals[j] * influence
+            weight += influence
+
+        total /= weight
+
+        if total.length < 1.0e-8:
+            total = radials[i].copy()
+        else:
+            total.normalize()
+
+        next_normals.append(total)
+
+    smoothed_normals = next_normals
+
+
+def closest_distance(tree, point):
+    hit = tree.find_nearest(point)
+
+    if hit is None or hit[0] is None:
+        raise RuntimeError("Failed to query cloth clearance")
+
+    return hit[3]
+
+
+def check_surface_self_intersection(points, triangles, tree):
+    # Shared edges and shared vertices are the intended connectivity.
+    for a, b in tree.overlap(tree):
+        if a >= b:
+            continue
+
+        fa = triangles[a]
+        fb = triangles[b]
+
+        if (
+            fa[0] in fb
+            or fa[1] in fb
+            or fa[2] in fb
+        ):
+            continue
+
+        return a, b
+
+    return None
+
+
+outer_overlap = check_surface_self_intersection(
+    outer_points, outer_faces, outer_tree
+)
+
+if outer_overlap is not None:
+    raise RuntimeError(
+        "Outer cloth intersects itself at triangles "
+        + str(outer_overlap)
+    )
+
+
+def offset_direction(index, normal_weight):
+    s = outer_data[index][3]
+    radial = radials[index]
+
+    # Keep the two edges level and circular.
+    edge_influence = (
+        smooth(1.45, 18.0, s)
+        * (1.0 - smooth(409.35, 417.8, s))
+    )
+
+    normal = smoothed_normals[index]
+
+    # Limit tangential drift where the fold radius is smaller than
+    # the fabric thickness. This also protects narrow weld shoulders.
+    blend = normal_weight * edge_influence
+
+    if s >= 365.4:
+        blend *= 0.72
+
+    if 307.0 <= s <= 332.0:
+        blend *= 0.48
+
+    direction = radial.lerp(normal, blend)
+
+    if direction.length < 1.0e-8:
+        return radial.copy()
+
+    direction.normalize()
+
+    if direction.dot(radial) < 0.76:
+        direction = direction.lerp(radial, 0.53).normalized()
+
+    return direction
+
+
+def initial_offset(s):
+    if s < 0.01:
+        return 3.16
+
+    if s < 0.70:
+        return 4.35
+
+    if s < 1.60:
+        return 4.62
+
+    if s <= 11.60:
+        return 3.90
+
+    if s >= 417.79:
+        return 3.35
+
+    if s >= 365.4:
+        return 3.34
+
+    return 3.24
+
+
+def make_inner_point(i, direction, distance):
+    point = outer_points[i] - direction * distance
+
+    if outer_data[i][3] == 0.0:
+        point.z = 0.0
+
+    return point
+
+
+def solve_point_offset(i, direction, initial, target):
+    # Measure distance to the complete triangulated garment, including
+    # neighbouring fold banks and the edges of the reflective tape.
+    distance = max(initial, MIN_OFFSET + 0.025)
+
+    point = make_inner_point(i, direction, distance)
+
+    if closest_distance(outer_tree, point) >= target:
+        return point, distance
+
+    lower = distance
+    upper = distance
+
+    for _ in range(64):
+        upper += 0.30
+
+        point = make_inner_point(i, direction, upper)
+        measured = closest_distance(outer_tree, point)
+
+        if measured >= target:
+            break
+
+        lower = upper
+    else:
+        raise RuntimeError(
+            "Could not find a safe inward offset for point "
+            + str(i)
+        )
+
+    for _ in range(13):
+        middle = 0.5 * (lower + upper)
+        point = make_inner_point(i, direction, middle)
+
+        if closest_distance(outer_tree, point) >= target:
+            upper = middle
+        else:
+            lower = middle
+
+    upper += 0.018
+
+    return make_inner_point(i, direction, upper), upper
+
+
+def interior_segment_distance_squared(p0, p1, q0, q1):
+    # Distance between the interiors of two line segments.
+    # Endpoint cases are already covered by vertex-to-surface tests.
+    u = p1 - p0
+    v = q1 - q0
+    w = p0 - q0
+
+    aa = u.dot(u)
+    bb = u.dot(v)
+    cc = v.dot(v)
+    dd = u.dot(w)
+    ee = v.dot(w)
+
+    denominator = aa * cc - bb * bb
+
+    if denominator <= 1.0e-10 * max(aa * cc, 1.0):
+        return None
+
+    s = (bb * ee - cc * dd) / denominator
+    t = (aa * ee - bb * dd) / denominator
+
+    if not (0.0 < s < 1.0 and 0.0 < t < 1.0):
+        return None
+
+    delta = w + u * s - v * t
+    return delta.length_squared
+
+
+def clearance_violations(inner_points, inner_tree, limit):
+    # Test vertices in both directions and interior edge pairs.
+    # Together with triangle intersection testing this also catches
+    # a narrow outer ridge approaching the middle of a lining face.
+    corrections = {}
+
+    def require(index, amount):
+        corrections[index] = max(
+            corrections.get(index, 0.0),
+            amount,
+        )
+
+    for i, point in enumerate(inner_points):
+        distance = closest_distance(outer_tree, point)
+
+        if distance < limit:
+            require(i, limit - distance + 0.14)
+
+    for point in outer_points:
+        nearest = inner_tree.find_nearest(point)
+
+        if nearest[0] is None:
+            raise RuntimeError("Failed reverse clearance query")
+
+        if nearest[3] < limit:
+            amount = limit - nearest[3] + 0.14
+
+            for i in outer_faces[nearest[2]]:
+                require(i, amount)
+
+    limit_squared = limit * limit
+
+    for ia, ib in outer_edges:
+        p0 = inner_points[ia]
+        p1 = inner_points[ib]
+
+        midpoint = (p0 + p1) * 0.5
+        search_radius = 0.5 * (p1 - p0).length + limit + 0.002
+
+        nearby = outer_tree.find_nearest_range(
+            midpoint,
+            search_radius,
+        )
+
+        seen = set()
+
+        for hit in nearby:
+            tri = outer_faces[hit[2]]
+
+            for k in range(3):
+                a = tri[k]
+                b = tri[(k + 1) % 3]
+
+                key = (min(a, b), max(a, b))
+
+                if key in seen:
+                    continue
+
+                seen.add(key)
+
+                distance_squared = interior_segment_distance_squared(
+                    p0, p1, outer_points[a], outer_points[b]
+                )
+
+                if (
+                    distance_squared is not None
+                    and distance_squared < limit_squared
+                ):
+                    distance = math.sqrt(max(0.0, distance_squared))
+                    amount = limit - distance + 0.14
+
+                    require(ia, amount)
+                    require(ib, amount)
+
+    return corrections
+
+
+def build_matching_lining(normal_weight):
+    directions = [
+        offset_direction(i, normal_weight)
+        for i in range(outer_count)
+    ]
+
+    distances = []
+    inner_points = []
+
+    for i in range(outer_count):
+        s = outer_data[i][3]
+
+        point, distance = solve_point_offset(
+            i,
+            directions[i],
+            initial_offset(s),
+            TARGET_CLEARANCE,
+        )
+
+        inner_points.append(point)
+        distances.append(distance)
+
+    # Prevent abrupt thickness changes between adjacent points.
+    # Only increase distances, preserving the minimum offset.
+    for iteration in range(4):
+        new_distances = list(distances)
+
+        for a, b in outer_edges:
+            edge_length = (outer_points[a] - outer_points[b]).length
+            allowed_change = 0.58 * edge_length + 0.10
+
+            if outer_data[a][3] > 1.45 and outer_data[a][3] < 417.79:
+                new_distances[a] = max(
+                    new_distances[a],
+                    distances[b] - allowed_change,
+                )
+
+            if outer_data[b][3] > 1.45 and outer_data[b][3] < 417.79:
+                new_distances[b] = max(
+                    new_distances[b],
+                    distances[a] - allowed_change,
+                )
+
+        for i, distance in enumerate(new_distances):
+            if distance > distances[i] + 1.0e-6:
+                point, distance = solve_point_offset(
+                    i, directions[i], distance, TARGET_CLEARANCE,
+                )
+
+                inner_points[i] = point
+                distances[i] = distance
+
+    for iteration in range(10):
+        inner_tree = BVHTree.FromPolygons(
+            inner_points,
+            outer_faces,
+            all_triangles=True,
+            epsilon=0.0,
+        )
+
+        self_hit = check_surface_self_intersection(
+            inner_points, outer_faces, inner_tree
+        )
+
+        if self_hit is not None:
+            return None
+
+        corrections = {}
+
+        intersections = outer_tree.overlap(inner_tree)
+
+        for outer_index, inner_index in intersections:
+            for i in outer_faces[inner_index]:
+                corrections[i] = max(
+                    corrections.get(i, 0.0), 0.65
+                )
+
+        if not intersections:
+            corrections = clearance_violations(
+                inner_points, inner_tree, MIN_CLEARANCE + 0.035
+            )
+
+        if not corrections:
+            return inner_points, directions, distances, inner_tree
+
+        for i, amount in corrections.items():
+            if outer_data[i][3] >= 417.79:
+                return None
+
+            distance = distances[i] + max(0.20, amount * 1.35)
+
+            point, distance = solve_point_offset(
+                i, directions[i], distance, TARGET_CLEARANCE,
+            )
+
+            inner_points[i] = point
+            distances[i] = distance
+
+    return None
+
+
+# Use the local surface normals wherever the curvature permits.
+# Progressively constrain tangential movement if offsetting a tight
+# concavity would fold the inner triangulation over itself.
+lining_result = None
+
+for weight in (0.90, 0.68, 0.46, 0.24, 0.10, 0.0):
+    result = build_matching_lining(weight)
+
+    if result is not None:
+        lining_result = result
+        accepted_normal_weight = weight
+        break
+
+if lining_result is None:
+    raise RuntimeError(
+        "Unable to construct a non-intersecting lining "
+        "with the required minimum clearance"
+    )
+
+inner_points, offset_directions, offset_distances, inner_tree = (
+    lining_result
+)
+
+
+# ------------------------------------------------------------------
+# Mandatory independent lining validation
+# ------------------------------------------------------------------
+
+minimum_vertex_clearance = float('inf')
+minimum_paired_offset = float('inf')
+
+for i, point in enumerate(inner_points):
+    separation = (outer_points[i] - point).length
+
+    minimum_paired_offset = min(
+        minimum_paired_offset, separation
+    )
+
+    if separation < MIN_OFFSET - 0.0001:
+        raise RuntimeError(
+            "Lining offset below 3 mm at vertex "
+            + str(i)
+            + " (" + str(separation) + " mm)"
+        )
+
+    inward = (outer_points[i] - point).dot(radials[i])
+
+    if inward <= 0.0:
+        raise RuntimeError(
+            "Outward-facing lining offset at vertex " + str(i)
+        )
+
+    nearest = outer_tree.find_nearest(point)
+
+    if nearest[0] is None:
+        raise RuntimeError(
+            "Missing outer surface near lining vertex " + str(i)
+        )
+
+    distance = nearest[3]
+
+    minimum_vertex_clearance = min(
+        minimum_vertex_clearance, distance
+    )
+
+    if distance < MIN_CLEARANCE:
+        raise RuntimeError(
+            "Lining clearance below 2 mm at vertex "
+            + str(i)
+            + " (" + str(distance) + " mm)"
+        )
+
+    if point.z < -0.0001 or point.z > 420.0001:
+        raise RuntimeError("Lining escapes the garment height")
+
+if outer_tree.overlap(inner_tree):
+    raise RuntimeError("The lining crosses the outer fabric")
+
+if clearance_violations(
+    inner_points, inner_tree, MIN_CLEARANCE
+):
+    raise RuntimeError(
+        "A lining edge or face violates the 2 mm clearance"
+    )
+
+if check_surface_self_intersection(
+    inner_points, outer_faces, inner_tree
+) is not None:
+    raise RuntimeError("The lining intersects itself")
+
+
+# ------------------------------------------------------------------
+# Matched inner triangulation and the two permitted edge returns
+# ------------------------------------------------------------------
+
+points = [p.copy() for p in outer_points]
+points.extend(p.copy() for p in inner_points)
+
+vertex_data = list(outer_data)
+vertex_data.extend(outer_data)
+
+faces = []
+regions = []
+
+
+def final_triangle(a, b, c, zone, weld=0.0):
+    if len({a, b, c}) != 3:
+        raise RuntimeError("Degenerate final triangle")
+
+    faces.append((a, b, c))
+    regions.append((zone, weld))
+
+
+def final_quad(a, b, c, d, zone):
+    ac = (points[a] - points[c]).length_squared
+    bd = (points[b] - points[d]).length_squared
+
+    if ac <= bd:
+        final_triangle(a, b, c, zone)
+        final_triangle(a, c, d, zone)
+    else:
+        final_triangle(a, b, d, zone)
+        final_triangle(b, c, d, zone)
+
+
+for tri, region in zip(outer_faces, outer_regions):
+    a, b, c = tri
+    zone, weld = region
+
+    final_triangle(a, b, c, zone, weld)
+
+    inside_zone = (
+        'CUFF_IN'
+        if zone in ('CUFF', 'CUFF_HEM')
+        else 'LINING'
+    )
+
+    final_triangle(
+        c + outer_count,
+        b + outer_count,
+        a + outer_count,
+        inside_zone,
+    )
+
+
+# Lower hem. This is the only lower connection between the walls.
+for i in range(len(bottom_ring)):
+    j = (i + 1) % len(bottom_ring)
+
+    a = bottom_ring[i]
+    b = bottom_ring[j]
+
+    final_quad(
+        a + outer_count,
+        b + outer_count,
+        b,
+        a,
+        'PVC',
+    )
+
+
+def add_roll_ring(s, radius):
+    ring = []
+
+    for i in range(MOUTH_N):
+        sample = smooth_mouth_sample(s, radius, i)
+
+        ring.append(len(points))
+        points.append(sample[0])
+        vertex_data.append(sample[1])
+
+    return ring
+
+
+def connect_return_rings(a, b, zone):
+    if len(a) != len(b):
+        raise RuntimeError("Mismatched rolled-edge rings")
+
+    for i in range(len(a)):
+        j = (i + 1) % len(a)
+        final_quad(a[i], a[j], b[j], b[i], zone)
+
+
+# The smooth rolled wrist edge is the only upper connection.
+roll_outer = add_roll_ring(419.40, 55.65)
+roll_crown = add_roll_ring(420.00, 54.40)
+roll_inner = add_roll_ring(419.48, 53.15)
+
+inner_mouth = [index + outer_count for index in mouth_ring]
+
+connect_return_rings(mouth_ring, roll_outer, 'CUFF_HEM')
+connect_return_rings(roll_outer, roll_crown, 'CUFF_HEM')
+connect_return_rings(roll_crown, roll_inner, 'CUFF_HEM')
+connect_return_rings(roll_inner, inner_mouth, 'CUFF_HEM')
+
+
+# ------------------------------------------------------------------
+# Validate the complete closed cloth thickness
+# ------------------------------------------------------------------
+
+if len(faces) > TRIANGLE_LIMIT:
+    raise RuntimeError(
+        "Triangle budget exceeded: " + str(len(faces))
+    )
 
 edge_uses = {}
+volume6 = 0.0
 
-for polygon in faces:
-    for i, a in enumerate(polygon):
-        b = polygon[(i + 1) % len(polygon)]
+for a, b, c in faces:
+    p = points[a]
+    q = points[b]
+    r = points[c]
 
-        key = (min(a, b), max(a, b))
+    area_vector = (q - p).cross(r - p)
+
+    if area_vector.length < 1.0e-7:
+        raise RuntimeError("Zero-area triangle in finished sleeve")
+
+    volume6 += p.dot(q.cross(r))
+
+    for x, y in ((a, b), (b, c), (c, a)):
+        key = (min(x, y), max(x, y))
 
         if key not in edge_uses:
             edge_uses[key] = [0, 0]
 
         edge_uses[key][0] += 1
-        edge_uses[key][1] += 1 if a < b else -1
+        edge_uses[key][1] += 1 if x < y else -1
 
-assert all(
-    count == 2 and winding == 0
-    for count, winding in edge_uses.values()
-)
+for edge, usage in edge_uses.items():
+    count, winding = usage
 
-volume6 = 0.0
-
-for polygon in faces:
-    p = verts[polygon[0]]
-
-    for i in range(1, len(polygon) - 1):
-        q = verts[polygon[i]]
-        r = verts[polygon[i + 1]]
-
-        volume6 += (
-            p[0] * (q[1] * r[2] - q[2] * r[1])
-            + p[1] * (q[2] * r[0] - q[0] * r[2])
-            + p[2] * (q[0] * r[1] - q[1] * r[0])
+    if count != 2 or winding != 0:
+        raise RuntimeError(
+            "Non-manifold or inconsistent edge " + str(edge)
         )
 
 if volume6 < 0.0:
-    faces = [tuple(reversed(f)) for f in faces]
+    faces = [(c, b, a) for a, b, c in faces]
+
+if abs(volume6) < 1.0:
+    raise RuntimeError("The finished cloth has no enclosed volume")
+
+final_tree = BVHTree.FromPolygons(
+    points,
+    faces,
+    all_triangles=True,
+    epsilon=0.0,
+)
+
+final_overlap = check_surface_self_intersection(
+    points, faces, final_tree
+)
+
+if final_overlap is not None:
+    raise RuntimeError(
+        "Finished garment intersects itself at triangles "
+        + str(final_overlap)
+    )
+
+# Confirm the inner and outer walls connect only at their two borders.
+bottom_set = set(bottom_ring)
+mouth_set = set(mouth_ring)
+
+for a, b in edge_uses:
+    if a < outer_count and outer_count <= b < 2 * outer_count:
+        if a not in bottom_set or b - outer_count not in bottom_set:
+            raise RuntimeError("Unexpected connection between cloth walls")
+
+
+# ------------------------------------------------------------------
+# Mesh assembly and material attributes
+# ------------------------------------------------------------------
+
+base_indices = [
+    i for i, p in enumerate(points)
+    if abs(p.z) < 1.0e-7
+]
+
+base_cx = 0.5 * (
+    min(points[i].x for i in base_indices)
+    + max(points[i].x for i in base_indices)
+)
+
+base_cy = 0.5 * (
+    min(points[i].y for i in base_indices)
+    + max(points[i].y for i in base_indices)
+)
+
+verts = [
+    (
+        (p.x - base_cx) * 0.001,
+        (p.y - base_cy) * 0.001,
+        p.z * 0.001,
+    )
+    for p in points
+]
 
 mesh = bpy.data.meshes.new("OilskinSleeve")
 mesh.from_pydata(verts, [], faces)
@@ -986,6 +1943,41 @@ def float_attribute(name, domain, values):
     attribute.data.foreach_set("value", values)
     return attribute
 
+
+handling = [d[0] for d in vertex_data]
+compression = [d[1] for d in vertex_data]
+tape_lift = [d[4] for d in vertex_data]
+gather_residue = [d[5] for d in vertex_data]
+
+fabric_coordinates = [
+    (cos(d[2]), sin(d[2]), d[3] * 0.001)
+    for d in vertex_data
+]
+
+film_faces = [
+    1.0 if zone == 'FILM' else 0.0
+    for zone, weld in regions
+]
+
+cuff_faces = [
+    1.0 if zone in ('CUFF', 'CUFF_HEM', 'CUFF_IN') else 0.0
+    for zone, weld in regions
+]
+
+lining_faces = [
+    1.0 if zone in ('LINING', 'CUFF_IN') else 0.0
+    for zone, weld in regions
+]
+
+hem_faces = [
+    1.0 if zone == 'CUFF_HEM' else 0.0
+    for zone, weld in regions
+]
+
+weld_faces = [
+    weld if zone == 'PVC' else 0.0
+    for zone, weld in regions
+]
 
 float_attribute("HandlingWear", 'POINT', handling)
 float_attribute("FoldResidue", 'POINT', compression)
@@ -1012,9 +2004,14 @@ fabric_attr.data.foreach_set(
 mesh.update()
 mesh.calc_loop_triangles()
 
-assert len(mesh.loop_triangles) <= 10000
-assert abs(min(v.co.z for v in mesh.vertices)) < 0.000001
-assert abs(max(v.co.z for v in mesh.vertices) - 0.420) < 0.000001
+if len(mesh.loop_triangles) > TRIANGLE_LIMIT:
+    raise RuntimeError("Final mesh exceeds 10000 triangles")
+
+if abs(min(v.co.z for v in mesh.vertices)) > 0.000001:
+    raise RuntimeError("The elbow does not rest on z=0")
+
+if abs(max(v.co.z for v in mesh.vertices) - 0.420) > 0.000001:
+    raise RuntimeError("The sleeve height is incorrect")
 
 obj = bpy.data.objects.new("OilskinSleeve", mesh)
 bpy.context.scene.collection.objects.link(obj)
@@ -1257,8 +2254,6 @@ fine = noise(position, 335.0, 3.2, 0.65, 0.07, "Embedded fine grit")
 grain = noise(position, 1480.0, 2.0, 0.57, 0.0, "PVC micrograin")
 
 
-# Fabric-space strokes use a wrapped angular difference.
-# The stroke width and length are specified in metres.
 def fabric_stroke(
     centre_angle,
     centre_height,
@@ -1279,7 +2274,6 @@ def fabric_stroke(
     )
 
     delta = sub(fabric_angle, drifting)
-
     along = absolute(divide(ds, half_length))
 
     across = mul(
@@ -1621,7 +2615,6 @@ thread_color = mix_color(
 
 color = mix_color(color, thread_color, mul(thread, 0.95))
 
-
 cuff_thread_a, cuff_holes_a, cuff_channel_a = stitch_row(
     0.40565, 101, 0.72, 0.000295, mottle
 )
@@ -1707,18 +2700,16 @@ scuff_core = mul(
     contact,
 )
 
-# Larger broken scuffs are concentrated on plausible contact edges.
-# Their paths follow the material through the folds.
 contact_strokes = (
-    ( 0.96, 0.087, 0.0080, 0.025, -6.6,  0.042),
-    ( 1.09, 0.098, 0.0038, 0.022, -7.0,  0.030),
-    (-1.34, 0.146, 0.0067, 0.030,  5.4, -0.028),
-    (-1.25, 0.153, 0.0025, 0.021,  5.9, -0.018),
-    (-0.20, 0.202, 0.0042, 0.020, -8.0,  0.026),
-    ( 0.63, 0.251, 0.0056, 0.025,  4.8, -0.037),
-    ( 2.68, 0.123, 0.0072, 0.028, -5.7,  0.032),
-    (-2.73, 0.225, 0.0047, 0.026,  6.1,  0.030),
-    ( 1.58, 0.354, 0.0041, 0.015, -8.0,  0.014),
+    (0.96, 0.087, 0.0080, 0.025, -6.6, 0.042),
+    (1.09, 0.098, 0.0038, 0.022, -7.0, 0.030),
+    (-1.34, 0.146, 0.0067, 0.030, 5.4, -0.028),
+    (-1.25, 0.153, 0.0025, 0.021, 5.9, -0.018),
+    (-0.20, 0.202, 0.0042, 0.020, -8.0, 0.026),
+    (0.63, 0.251, 0.0056, 0.025, 4.8, -0.037),
+    (2.68, 0.123, 0.0072, 0.028, -5.7, 0.032),
+    (-2.73, 0.225, 0.0047, 0.026, 6.1, 0.030),
+    (1.58, 0.354, 0.0041, 0.015, -8.0, 0.014),
 )
 
 stroke_mask = 0.0
@@ -1943,16 +2934,14 @@ smear_edge = mul(
     ),
 )
 
-# Longer distinct handling smears cross the middle of the sleeve.
-# Narrow satellite streaks soften the boundary of each wiped patch.
 slime_strokes = (
-    ( 0.37, 0.185, 0.0100, 0.048, -3.8,  0.056),
-    ( 0.51, 0.181, 0.0027, 0.046, -3.9,  0.044),
-    ( 0.26, 0.194, 0.0022, 0.036, -3.6,  0.057),
-    (-0.87, 0.262, 0.0066, 0.036,  4.3, -0.037),
-    (-0.78, 0.263, 0.0025, 0.033,  4.5, -0.036),
-    ( 1.25, 0.124, 0.0060, 0.035, -3.2,  0.025),
-    ( 2.38, 0.232, 0.0068, 0.046,  3.6, -0.042),
+    (0.37, 0.185, 0.0100, 0.048, -3.8, 0.056),
+    (0.51, 0.181, 0.0027, 0.046, -3.9, 0.044),
+    (0.26, 0.194, 0.0022, 0.036, -3.6, 0.057),
+    (-0.87, 0.262, 0.0066, 0.036, 4.3, -0.037),
+    (-0.78, 0.263, 0.0025, 0.033, 4.5, -0.036),
+    (1.25, 0.124, 0.0060, 0.035, -3.2, 0.025),
+    (2.38, 0.232, 0.0068, 0.046, 3.6, -0.042),
 )
 
 organic_strokes = 0.0
@@ -2192,36 +3181,138 @@ normal = bump_node(
     "Secondary pressure wrinkles in the hanging cloth",
 )
 
+
+# ------------------------------------------------------------------
+# Fine fabric creases between the narrow elastic gathers
+# ------------------------------------------------------------------
+
+pucker_coords = combine_vector(
+    mul(add(px, mul(pz, 0.046)), 3.8),
+    mul(sub(py, mul(pz, 0.031)), 3.8),
+    mul(pz, 0.48),
+    "Fine longitudinal cuff creases",
+)
+
+pucker_noise = noise(
+    pucker_coords,
+    59.0, 3.0, 0.58, 0.11,
+    "Uneven elastic pucker lengths",
+)
+
 pucker_phase = add(
     add(
-        mul(angle, 47.0),
-        mul(sub(mottle, 0.5), 2.25),
+        mul(angle, 113.0),
+        mul(sub(mottle, 0.5), 3.65),
     ),
-    mul(station, 56.0),
+    add(
+        mul(station, 72.0),
+        mul(sub(pucker_noise, 0.5), 2.30),
+    ),
+)
+
+secondary_phase = add(
+    mul(angle, 157.0),
+    add(
+        mul(station, -103.0),
+        mul(sub(pucker_noise, 0.5), 4.6),
+    ),
 )
 
 pucker_wave = cosine_pattern(pucker_phase)
+secondary_wave = cosine_pattern(secondary_phase)
+
+pucker_valley = narrow_line(
+    absolute(sub(pucker_wave, 0.085)),
+    0.016, 0.155,
+)
+
+secondary_valley = narrow_line(
+    absolute(sub(secondary_wave, 0.112)),
+    0.014, 0.138,
+)
 
 pucker_support = mul(
     outer_cuff,
     mul(
         remap(station, 0.365, 0.374),
-        invert(remap(station, 0.403, 0.417)),
+        invert(remap(station, 0.413, 0.4178)),
+    ),
+)
+
+elastic_distance = minimum(
+    absolute(sub(station, 0.40565)),
+    absolute(sub(station, 0.41290)),
+)
+
+elastic_relief = remap(
+    elastic_distance,
+    0.00035, 0.0028,
+    0.15, 1.0,
+)
+
+pucker_variation = remap(
+    pucker_noise,
+    0.29, 0.72,
+    0.29, 1.0,
+)
+
+pucker_height = sub(
+    mul(pucker_wave, 0.26),
+    add(
+        mul(pucker_valley, 0.64),
+        mul(secondary_valley, 0.28),
     ),
 )
 
 pucker_height = mul(
-    mul(pucker_wave, pucker_support),
-    add(0.35, mul(gather, 0.65)),
+    pucker_height,
+    mul(
+        mul(pucker_support, elastic_relief),
+        mul(
+            pucker_variation,
+            add(0.52, mul(gather, 0.48)),
+        ),
+    ),
 )
 
 normal = bump_node(
     pucker_height,
-    0.000285,
-    0.51,
+    0.000345,
+    0.56,
     normal,
-    "Fine puckering around the elastic gathers",
+    "Fine irregular creases between elastic gathers",
 )
+
+channel_wrinkle = narrow_line(
+    absolute(sub(pucker_noise, 0.485)),
+    0.012, 0.094,
+)
+
+channel_support = mul(
+    outer_cuff,
+    mul(
+        remap(station, 0.402, 0.40565),
+        invert(remap(station, 0.41290, 0.4165)),
+    ),
+)
+
+channel_wrinkle = mul(
+    channel_wrinkle,
+    mul(channel_support, elastic_relief),
+)
+
+normal = bump_node(
+    sub(0.0, channel_wrinkle),
+    0.000155,
+    0.41,
+    normal,
+    "Short fabric wrinkles between stitched elastic lines",
+)
+
+
+# ------------------------------------------------------------------
+# Raised stitching and surface deposits
+# ------------------------------------------------------------------
 
 thread_height = add(
     sub(mul(thread, 0.88), mul(needle_holes, 0.64)),
@@ -2295,6 +3386,13 @@ links.new(bsdf.outputs["BSDF"], output.inputs["Surface"])
 # ------------------------------------------------------------------
 
 node_depths = {}
+dependencies = {
+    n.as_pointer(): []
+    for n in nodes
+}
+
+for link in links:
+    dependencies[link.to_node.as_pointer()].append(link.from_node)
 
 
 def dependency_depth(n):
@@ -2303,11 +3401,7 @@ def dependency_depth(n):
     if key in node_depths:
         return node_depths[key]
 
-    upstream = [
-        link.from_node
-        for socket in n.inputs
-        for link in socket.links
-    ]
+    upstream = dependencies[key]
 
     depth = 0 if not upstream else 1 + max(
         dependency_depth(parent) for parent in upstream
@@ -2363,9 +3457,19 @@ obj["wrist_housing_width_m"] = 0.140
 obj["reflective_band_width_m"] = 0.025
 obj["triangle_count"] = len(mesh.loop_triangles)
 obj["material_count"] = len(mesh.materials)
-obj["cuff_pleat_count"] = pleat_count
+obj["cuff_pleat_count"] = PLEAT_COUNT
+obj["elastic_stitch_rows"] = 2
+obj["paired_outer_vertices"] = outer_count
+obj["paired_inner_vertices"] = outer_count
+obj["minimum_paired_offset_mm"] = minimum_paired_offset
+obj["minimum_vertex_clearance_mm"] = minimum_vertex_clearance
+obj["minimum_required_clearance_mm"] = MIN_CLEARANCE
+obj["offset_normal_weight"] = accepted_normal_weight
+obj["lining_clearance_checked"] = True
+obj["surface_intersections_checked"] = True
 obj["construction"] = (
-    "Continuous open yellow PVC sleeve with textile backing, "
-    "asymmetric drape creases, welded lap seam, stitched silver-grey "
-    "reflective tape and gathered elastic fabric storm cuff"
+    "Continuous open yellow PVC sleeve with matched inward-offset "
+    "textile backing, asymmetric drape creases, welded lap seam, "
+    "stitched silver-grey reflective tape, 42 irregular shallow "
+    "elastic gathers and a smooth rolled wrist opening"
 )
