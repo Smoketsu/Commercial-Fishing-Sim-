@@ -41,9 +41,10 @@ Give real dimensions in the request. Then in Unity choose **Minnow → Import As
 | Scene | Builder | Models |
 | --- | --- | --- |
 | Sea Trial, net and longline kits | `BoatBuilder` keeps one hidden copy of each in `ShipView.gear`. `NetRigView`, `NetCatchView` and `LineKitView` copy them when that kit is aboard | NetWinchFrame, NetDrum, NetRoller, NetControlStand, NetLever, NetBoom, PackingCod, PackingMackerel, FlagBuoy, FlagBuoyWhite |
-| Fish-packing practice | `ProcessingBuilder.Swap` and `Fish` | StopPost, SortingTable, FishTote, ToteLid, OilskinSleeve, PackingCod, PackingMackerel |
+| Fish-packing practice | `ProcessingBuilder.Swap` and `Fish` | StopPost, LiftBasket, SortingTable, FishTote, ToteLid, IceScoop, OilskinSleeve, PackingCod, PackingMackerel |
+| Longline practice | `LonglineBuilder` | BaitTable, BaitTray, LineControlBox, LineHaulerWheel |
 
-CrabPot, LobsterTrap, LineHaulerWheel and RoundBuoy are not placed in a scene yet.
+CrabPot, LobsterTrap and RoundBuoy are not placed in a scene yet.
 
 ## Texture sizes
 
@@ -51,7 +52,7 @@ CrabPot, LobsterTrap, LineHaulerWheel and RoundBuoy are not placed in a scene ye
 
 | Width of colour and normal maps | Models |
 | --- | --- |
-| 2048 | CrabPot, LobsterTrap, NetWinchFrame, NetBoom, SortingTable, OilskinSleeve |
+| 2048 | CrabPot, LobsterTrap, NetWinchFrame, NetBoom, SortingTable, BaitTable, LineControlBox, OilskinSleeve |
 | 1024 | All others |
 
 The mask map is 1024 wide at most, except LobsterTrap's. The large pieces and the sleeve, which is always close to the player's eyes, looked blurred at 1024 from normal playing distance. The others did not.

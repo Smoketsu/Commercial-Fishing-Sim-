@@ -1,0 +1,14 @@
+{
+  "requests": [
+    "Open bait tray, with exact sizes because bait pieces lie in it. 0.404 m wide (left to right), 0.324 m deep, 0.09 m high. Floor flat, its top 0.022 m above the ground; walls 0.02 m thick and almost upright, so at least 0.36 m by 0.28 m of the floor stays free. Orange fish-box plastic, sun-faded, scratched and stained, with rounded corners, a rolled rim, moulded grip openings in the two short sides, ribs outside and a few small drain holes in the floor. Knife cuts and dark bait juice inside, scuffed white edges. Empty. Part of one commercial longline station on a steel fishing boat. Photorealistic. Marine blue enamel worn to bare galvanised steel on working edges, rust at welds and feet, dried bait and a few fish scales in corners, salt staining, wet surfaces. Varied, uneven wear: worn areas of clearly different size and shape, never repeated and never evenly sprinkled. No lettering, no rope, no hooks. The blue enamel and steel belong to the rest of the station, not to this plastic tray."
+  ],
+  "tris": 5000,
+  "stats": {
+    "triangles": 4932,
+    "width_m": 0.404,
+    "depth_m": 0.324,
+    "height_m": 0.09,
+    "base_z_m": 0.0,
+    "texture_used": 0.726
+  }
+}

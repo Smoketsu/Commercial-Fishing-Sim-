@@ -33,13 +33,13 @@ namespace Minnow
                     Assert.Greater(lod.size,.2f,fish);           // metres, or it would switch to the far version too close
                     Assert.Less(lod.size,.8f,fish);
                 }
-                // The detailed models must take the place of the simple shapes, except the guide table's yellow cutting marks.
-                foreach(string piece in new[]{"stop/StopPost","board/SortingTable","bin/SortingTable","guide/SortingTable","tote/FishTote","cap/ToteLid","sleeve/OilskinSleeve"})
+                // The detailed models must take the place of the simple shapes, except the guide table's cutting marks, the basket's wire and the scoop's ice.
+                foreach(string piece in new[]{"stop/StopPost","basket/LiftBasket","scoop/IceScoop","board/SortingTable","bin/SortingTable","guide/SortingTable","tote/FishTote","cap/ToteLid","sleeve/OilskinSleeve"})
                 {
                     var model=test.templates.Find(piece);
                     Assert.IsNotNull(model,piece);
                     foreach(var part in model.parent.GetComponentsInChildren<MeshFilter>(true))
-                        if(!part.transform.IsChildOf(model) && !(piece=="guide/SortingTable" && part.name=="FFBB37"))
+                        if(!part.transform.IsChildOf(model) && System.Array.IndexOf(new[]{"guide/FFBB37","basket/779094","scoop/B1DFEA"},model.parent.name+"/"+part.name)<0)
                             Assert.IsTrue(part.sharedMesh==null,piece+" still shows "+part.name);
                 }
                 test.Practice();
