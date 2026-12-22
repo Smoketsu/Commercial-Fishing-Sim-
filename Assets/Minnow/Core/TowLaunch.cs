@@ -14,7 +14,9 @@ namespace Minnow
     {
         public const float Line=9;                 // Length of the tow line in metres before it pulls.
         const float Swift=8,Slow=2.5f,Steady=2.4f; // Speeds in m/s: running, backing up, towing.
-        const float Tail=4.65f,Gap=2.4f;           // Metres from the launch's middle to her stern, and stern to boat while tying.
+        const float Tail=4.65f,Gap=2.4f;           // Metres from the launch's middle to her stern, and stern to cleat while tying, at least.
+        const float HalfWide=2.6f,Clear=.8f;       // Metres from her middle to her side, and between her stern and the boat's side while tying.
+        const float Turning=6;                     // Metres further out than her tying place where she stops to turn round.
         static float Pull0=>Deck.Pick(4.5f,4.5f,2); // Strongest pull, m/s2 on the whole boat. More rolls the Northbound over on a slope.
         const int Leap=40,Fast=85,Back=200,Home=245,TyingTicks=260; // Ticks of Tying: he leaps, is across, leaps back, is home, and it ends.
         const int Longest=4500;                    // Ticks after which a tow that gets nowhere lets go, 90 seconds.
@@ -70,22 +72,53 @@ namespace Minnow
                 // Come in over the longest open water, from the harbor side when there is a choice, and never across the boat.
                 V harbor=Harbor.Berth-launch.Goal;harbor/=Max(1,harbor.Length());
                 float most=0;
+                V wait=launch.Waiting(f);
                 launch.Entry=launch.Goal+way*room*.5f;
                 for(int a=0;a<360;a+=10)
                 {
                     V side=Soundings.Unit(a);
                     if(V.Dot(side,way)<-.3f)continue;
                     float run=0;
-                    while(run<160 && depth(launch.Goal+side*(run+4))>=2.5f)run+=4;
+                    while(run<160 && depth(wait+side*(run+1))>=2.5f)run++;
                     float score=run+15*V.Dot(side,harbor);
-                    if(score>most && run>20){most=score;launch.Entry=launch.Goal+side*run;}
+                    if(score>most && run>20){most=score;launch.Entry=wait+side*run;}
                 }
                 launch.Point=launch.Entry;
-                launch.Heading=Soundings.Bearing(launch.Goal-launch.Entry);
+                launch.Heading=Soundings.Bearing(wait-launch.Entry);
                 launch.Stage=TowStage.Coming;
                 return true;
             }
             return false;
+        }
+
+        // Half width of the boat's hull at deck level, metres. z: deck metres along her.
+        static float Side(float z)
+        {
+            if(Deck.Big)return (Deck.Boat==Boat.Northbound?NorthboundHull.HalfBeam(z):HeronHull.HalfBeam(z))-.32f; // They add .32 for a swimmer.
+            float q=Math.Clamp((z-5.35f)/2.04f,0,1);       // 0 at the shoulder, 1 at the stem.
+            return 2.3f*Sqrt(1-q*q);
+        }
+        // The launch's middle while her hand works: straight out from the cleat, far enough to clear the boat's side when she lies at an angle.
+        V Close(Frame f)
+        {
+            V way=Soundings.Unit(Course),side=Soundings.Unit(Course+90),cleat=Fishery.Flat(f.World(Cleat));
+            float gap=Gap,front=Deck.Pick(7.39f,9.3f,17.1f),back=Deck.Pick(-6.2f,-9.4f,-17.2f); // Metres cleat to stern, and the boat's ends.
+            for(int i=0;i<=60;i++)
+            {
+                float z=back+(front-back)*i/60;            // Place along the boat, looked at on both sides.
+                for(int s=-1;s<=1;s+=2)
+                {
+                    V p=Fishery.Flat(f.World(new V(s*Side(z),0,z)))-cleat;
+                    if(Abs(V.Dot(p,side))<HalfWide)gap=Max(gap,V.Dot(p,way)+Clear);
+                }
+            }
+            return cleat+way*(gap+Tail);
+        }
+        // Where she stops to turn round: on the clear way out, far enough from the boat to swing.
+        V Waiting(Frame f)
+        {
+            V way=Soundings.Unit(Course);
+            return Goal+way*Max(0,V.Dot(Close(f)-Goal,way)+Turning);
         }
 
         void Next(TowStage stage){Stage=stage;Ticks=0;}
@@ -104,14 +137,13 @@ namespace Minnow
         {
             if(Stage==TowStage.None)return;
             Ticks++;
-            V way=Soundings.Unit(Course),cleat=Fishery.Flat(f.World(Cleat));
-            V close=cleat+way*(Gap+Tail);                  // The launch's place while her hand works.
+            V way=Soundings.Unit(Course);
             if(free && (Stage==TowStage.Coming || Stage==TowStage.Backing))Next(TowStage.Leaving);
             switch(Stage)
             {
                 case TowStage.Coming:
                 {
-                    V to=Goal-Point;
+                    V to=Waiting(f)-Point;
                     float left=to.Length();                // Metres still to run.
                     if(left<.5f){Velocity=V.Zero;Next(TowStage.Backing);break;}
                     Velocity=to/left*Min(Swift,.6f+left*.5f);
@@ -121,14 +153,16 @@ namespace Minnow
                 {
                     Velocity=V.Zero;
                     if(!Turn(Course,50))break;
-                    V to=close-Point;
+                    V to=Close(f)-Point;
+                    // Get in line with the cleat before closing, or her side would sweep across the boat.
+                    to+=way*Min(Turning,1.5f*(to-way*V.Dot(to,way)).Length());
                     float left=to.Length();
                     if(left<.3f){Next(TowStage.Tying);break;}
                     Velocity=to/left*Min(Slow,.3f+left*.6f);
                     break;
                 }
                 case TowStage.Tying:
-                    Velocity=(close-Point)*2;              // Keeps her place as the boat moves on the swell.
+                    Velocity=(Close(f)-Point)*2;             // Keeps her place as the boat moves on the swell.
                     if(Velocity.Length()>1)Velocity=V.Normalize(Velocity);
                     if(Ticks>=TyingTicks){Velocity=V.Zero;Next(TowStage.Towing);}
                     break;
@@ -143,8 +177,8 @@ namespace Minnow
                     // Past the goal with shallows close ahead, so this is as far out as the boat should go. It never stops the launch,
                     // because a line that is not tight yet would then stay slack.
                     bool end=V.Dot(Point-Goal,way)>0 && depth(Point+along*7)<2;
-                    // Let go once the boat is out as far as she can be, with real water under all of her and no part touching.
-                    if((end || V.Dot(Fishery.Flat(f.Origin)-Goal,way)>-1) && Shoals.Under(f,depth,out _)>=Shoals.Shoaling &&
+                    // Let go once the boat is out as far as she can be, with real water under all of her and no part touching. A swell may lift a boat that is still dug in, so the line must pull first.
+                    if(free && (end || V.Dot(Fishery.Flat(f.Origin)-Goal,way)>-1) && Shoals.Under(f,depth,out _)>=Shoals.Shoaling &&
                         !Shoals.Touches(f,depth,out _) || Ticks>Longest)Next(TowStage.Leaving);
                     break;
                 }

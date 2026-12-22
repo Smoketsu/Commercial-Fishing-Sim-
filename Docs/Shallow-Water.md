@@ -64,7 +64,11 @@ The launch, in `Core/TowLaunch.cs`:
 | --- | --- | --- |
 | `Line` | 9 m | Length of the tow line before it pulls |
 | `Swift`, `Slow`, `Steady` | 8, 2.5, 2.4 m/s | Her speed running, backing up and towing |
-| `Tail`, `Gap` | 4.65, 2.4 m | From her middle to her stern, and from her stern to the boat while tying |
+| `Tail`, `Gap` | 4.65, 2.4 m | From her middle to her stern, and from her stern to the cleat while tying, at least |
+| `HalfWide`, `Clear` | 2.6, 0.8 m | From her middle to her side, and between her stern and the boat's side while tying. When the boat lies at an angle she stays further out than `Gap` |
+| `Turning` | 6 m | How much further out than her tying place she stops to turn round |
+| `Side(z)` | m | Half width of the boat at deck level, `z` metres along her |
+| `Close`, `Waiting` | | Places worked out from the boat: where the launch lies while tying, and where she turns round |
 | `Pull0` | 4.5 m/s² | Strongest pull on the whole boat |
 | `Leap`, `Fast`, `Back`, `Home`, `TyingTicks` | 40, 85, 200, 245, 260 | Ticks of 1/50 second in the tying stage: he leaps, is across, leaps back, is home, and it ends |
 | `Longest` | 4500 ticks | A tow that gets nowhere lets go after 90 seconds |
@@ -89,4 +93,6 @@ Its `Depth` must end with `Min(Shoals.Shelve(p,gap), ...)`, where `gap` is the d
 - There are no shoals away from the shores yet.
 - If no straight way to deep water exists, no launch comes, but calling her frees the boat to go astern. None of the 105 groundings tested along the Gull Inlet mainland needed this.
 - The tow is not tuned for the Northbound, which cannot be sailed in the main game yet. In a trial run the pull heeled her too far.
-- The launch passes through piers, islands and other gear if they are in her way. She picks a course over open water to avoid it.
+- The launch passes through piers, islands and other gear if they are in her way. She picks a course over open water to avoid it, but on her way out she can still cross a small rock.
+- To reach a boat on the beach, the launch works in as little as 1.3 m of water beside Tin Minnow and 0.3 m beside the Blue Heron. She never grounds.
+- Backing up to the Northbound she can brush the hull by up to 7 cm.
