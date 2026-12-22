@@ -41,7 +41,7 @@ namespace Minnow
         {
             if(sim.Threat.Kind==ThreatKind.None && Menace.Kind==ThreatKind.None)return;
             var was=Menace; // What everybody last heard.
-            bool change=was.Stage!=sim.Threat.Stage || was.Losses!=sim.Threat.Losses;
+            bool change=was.Stage!=sim.Threat.Stage || was.Losses!=sim.Threat.Losses || was.Hungry!=sim.Threat.Hungry;
             if(!change && tick%50!=4)return; // Once a second is enough in between.
             var next=new ThreatImage{Tick=tick,Epoch=epoch,State=sim.Threat};
             ReadThreat(next);
@@ -50,12 +50,13 @@ namespace Minnow
         public void ReadThreat(ThreatImage next)
         {
             if(next.Tick<=threatSeen.Tick || next.Epoch<latest.Epoch || next.Epoch<threatSeen.Epoch)return;
-            var was=next.Epoch==threatSeen.Epoch?threatSeen.State:default;
+            bool first=threatSeen.Tick==0 || next.Epoch!=threatSeen.Epoch; // Joined or rejoined: what is over is not news.
+            var was=first?default:threatSeen.State;
             threatSeen=next;threatReceived=Time.unscaledTime;
             var now=next.State;
             if(now.Stage!=was.Stage)
             {
-                if(now.Stage==ThreatStage.Over)Caption("Sharks moved off",3);
+                if(now.Stage==ThreatStage.Over){if(!first)Caption("Sharks moved off",3);}
                 else if(now.Stage!=ThreatStage.Quiet)
                 {
                     PrepareDangerAudio();
@@ -64,7 +65,7 @@ namespace Minnow
                     Caption(now.Stage==ThreatStage.Warning?"Alarm · Sharks":"Splashing at the net",3);
                 }
             }
-            if(now.Losses>was.Losses)
+            if(!first && now.Losses>was.Losses)
                 Spot("Slap2",latest.Hull.Local(NetMiddle()),1,Bus.Environment,"Shark took a fish");
         }
         // Middle of the floats, world metres. The roller when no net is out.

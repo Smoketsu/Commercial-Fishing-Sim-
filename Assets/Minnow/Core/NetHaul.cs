@@ -219,10 +219,11 @@ namespace Minnow
             }
         }
         // Sharks follow a net that is in the water, and sooner when it holds fish. A shut net without fish bores them.
+        bool Prey=>ring.Count+Count(Berth.Pocket)>0; // The net holds fish they can reach.
         void StepSharks(Frame hull)
         {
             if(watch.Threat.Kind!=ThreatKind.Sharks)return;
-            bool food=ring.Count+Count(Berth.Pocket)>0; // Fish they can reach.
+            bool food=Prey;
             int lure=gear.Count==0 || gear.Drive==NetDrive.Cut?0:food?3:gear.Purse<1?1:0;
             if(!watch.StepThreat(hull,lure,food,Threat.SharkBite))return;
             var prey=fish.Find(f=>f.At==Berth.Pocket);
@@ -308,7 +309,7 @@ namespace Minnow
                     if(!well || held>0 || !Full || Count(Berth.Pocket)==0)return false;
                     Lose(Berth.Pocket);return true;
                 case HaulAct.Feed: // Over the side by the net. The sharks leave the net to eat it.
-                    if(!well || held==0 || watch.Threat.Stage!=ThreatStage.Attack)return false;
+                    if(!well || held==0 || !watch.Threat.Hungry || !Prey)return false; // It would buy nothing.
                     fish.Find(f=>f.At==Berth.Held && f.Seat==slot).At=Berth.Lost;Sweep();
                     watch.Threat.Distract(Threat.SharkMeal);return true;
                 default:return false;

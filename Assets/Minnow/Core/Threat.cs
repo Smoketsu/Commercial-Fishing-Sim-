@@ -22,23 +22,27 @@ namespace Minnow
 
         public ThreatKind Kind;
         public ThreatStage Stage;
+        public bool Bait;               // There was something to attack at the last tick.
         public byte Losses;             // Strikes that cost the crew something.
         public int Left;                // Time left in this stage. A warning can stay at 0 while there is nothing to attack.
         public int Next;                // Time until the next strike.
         public int Interest;            // How much more lure it takes before this threat notices the boat.
         int rest;                       // Quiet time still owed after another danger.
+        // Sharks want a fish now: they are at a net that still holds some, and are not busy with the last one thrown.
+        public bool Hungry=>Stage==ThreatStage.Attack && Bait && Next<=SharkBite;
 
         // seed: the day's trip seed. The threat needs 90 to 149 seconds of plain lure first.
         public static Threat Start(ThreatKind kind,int seed)=>new Threat{Kind=kind,Interest=50*(90+(int)((uint)seed%60))};
 
         // One tick. Returns true when a strike lands.
         // busy: another danger is here now, so this one stays away or breaks off.
-        // clear: nothing else is due soon and nobody is swimming, so a warning may begin.
+        // clear: nothing else is due soon and nobody is swimming, so a warning or an attack may begin.
         // lure: 0 when there is nothing to come for, otherwise how strongly it draws. bait: there is something to attack.
         // every: time between strikes.
         public bool Step(bool busy,bool clear,int lure,bool bait,int every)
         {
             if(Kind==ThreatKind.None || Stage==ThreatStage.Over)return false;
+            Bait=bait;
             if(Stage==ThreatStage.Quiet)
             {
                 rest=busy?Calm:Math.Max(0,rest-1);
@@ -51,7 +55,7 @@ namespace Minnow
             if(Stage==ThreatStage.Warning)
             {
                 if(Left>0)Left--;
-                else if(bait){Stage=ThreatStage.Attack;Left=Longest;Next=every;}
+                else if(bait && clear){Stage=ThreatStage.Attack;Left=Longest;Next=every;}
                 return false;
             }
             if(--Left<=0){Stage=ThreatStage.Over;return false;}
@@ -72,11 +76,12 @@ namespace Minnow
             bool swimmer=false; // Someone is in the water. That is enough trouble to start with.
             foreach(var s in Crew)swimmer|=s.Id!=0 && Danger.Wet(s.Mode);
             bool busy=Risk.Alert || Risk.Storm || Risk.Easing || Risk.Water.Holes!=0 || Risk.Water.Alarm;
-            const int span=Threat.Warning+Threat.Longest+Threat.Calm; // The whole visit and the calm after it.
+            // What is left of the visit, and the calm after it. A long wait for bait uses up the time before a squall.
+            int span=(Threat.Stage==ThreatStage.Warning?Threat.Left:Threat.Warning)+Threat.Longest+Threat.Calm;
             // As if the boat lay still, because its course swings right round while it sets a net.
             var still=new Frame(hull.Origin,hull.Rotation,V.Zero,V.Zero,hull.Centre);
             bool due=Risk.Enabled!=0 && (Risk.Spatial ? !Risk.Spent && Risk.Plan(Fishing.TripSeed).Eta(still)<span*Motor.Dt :
-                Risk.Until>0 && Risk.Until<span); // A squall would arrive before all that is over.
+                Risk.Until>0 && Risk.Until<span); // A squall would arrive before that is over.
             return Threat.Step(busy,!due && !swimmer,lure,bait,every);
         }
     }

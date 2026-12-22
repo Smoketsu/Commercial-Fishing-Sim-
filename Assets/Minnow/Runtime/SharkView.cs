@@ -79,6 +79,7 @@ namespace Minnow
             draw.sharedMaterial=ocean.contact?ocean.contact.Foam:null;
             draw.enabled=draw.sharedMaterial;
             draw.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;draw.receiveShadows=false;
+            Hide();
         }
         // White water of shark i, bent along its circle. angle: its place there, radians. reach: the circle, metres.
         void Wash(int i,float angle,float reach,Ocean ocean)
@@ -123,7 +124,14 @@ namespace Minnow
             t.gameObject.AddComponent<MeshFilter>().sharedMesh=fin;
             t.gameObject.AddComponent<MeshRenderer>().sharedMaterial=paint;
         }
-        public void Hide(){if(root)root.gameObject.SetActive(false);if(sheet)sheet.SetActive(false);}
+        // Out of sight. The next visit starts from far away again.
+        public void Hide()
+        {
+            if(root)root.gameObject.SetActive(false);
+            if(sheet)sheet.SetActive(false);
+            radius=Far;lunge=0;
+            for(int i=0;i<Pack;i++)depth[i]=Deep;
+        }
         public void Dispose()
         {
             Hide();
@@ -139,8 +147,8 @@ namespace Minnow
         {
             bool here=t.Stage==ThreatStage.Warning || t.Stage==ThreatStage.Attack;
             bool shown=root.gameObject.activeSelf;
-            if(!here && (!shown || radius>=Far)){Hide();radius=Far;losses=0;return;}
-            if(!shown){root.gameObject.SetActive(true);sheet.SetActive(true);centre=net;}
+            if(!here && (!shown || radius>=Far)){Hide();return;}
+            if(!shown){root.gameObject.SetActive(true);sheet.SetActive(true);centre=net;losses=t.Losses;}
             float dt=Time.deltaTime;
             if(wet)centre=Vector3.MoveTowards(centre,net,dt*8);
             float goal=!here?Far:t.Stage==ThreatStage.Attack?Biting:Mathf.Lerp(Near,Far,left/Threat.Warning); // Circle to reach.

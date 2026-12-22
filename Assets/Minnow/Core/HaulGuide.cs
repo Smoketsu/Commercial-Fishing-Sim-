@@ -84,7 +84,7 @@ namespace Minnow
         }
         // Actions for the E, R and G keys. Any of them may be None. slot: this player's crew slot.
         // use: what E does. take: what R does. drop: what G does. The returned words are null away from the net's work places.
-        // sharks: they are at the net, so a fish thrown from beside the well draws them off.
+        // sharks: Threat.Hungry, so a fish thrown from beside the well draws them off.
         public static string Find(Sailor self,HaulState s,int slot,int cargo,bool iceOpen,out HaulAct use,out HaulAct take,out HaulAct drop,bool sharks=false)
         {
             use=take=drop=HaulAct.None;

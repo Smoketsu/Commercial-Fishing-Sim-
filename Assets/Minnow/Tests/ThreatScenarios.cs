@@ -38,15 +38,29 @@ namespace Minnow
             t.Step(false,true,1,true,400);Check(t.Stage==ThreatStage.Warning,"then it may come");
         }
 
+        // A waiting warning turns into an attack only while the attack and the calm after it still fit before a squall.
+        static void ThreatWaitsForSquall()
+        {
+            foreach(int spare in new[]{-10,10}) // Ticks left over between that calm and the squall.
+            {
+                var w=new Watch();w.Threat=new Threat{Kind=ThreatKind.Sharks,Stage=ThreatStage.Warning};
+                w.Risk.Enabled=1;w.Risk.Until=Threat.Longest+Threat.Calm+spare;
+                w.StepThreat(new Frame(V.Zero,System.Numerics.Quaternion.Identity,V.Zero,V.Zero,V.Zero),1,true,Threat.SharkBite);
+                Check(w.Threat.Stage==(spare>0?ThreatStage.Attack:ThreatStage.Warning),"attack with "+spare+" ticks to spare");
+            }
+        }
+
         // Every scheduled squall leaves room for the whole visit and the calm after it, or the visit does not begin.
         static void ThreatAndSquall()
         {
             int visits=0,storms=0;
+            foreach(int late in new[]{0,1}) // 1: fish enter the net only after a long wait, a different one for each seed.
             foreach(int seed in Enumerable.Range(1,40))
             {
                 var w=new Watch();w.Join(1);w.StartTrip(seed);
                 w.Threat=Threat.Start(ThreatKind.Sharks,seed);
                 var hull=new Frame(new V(150,.8f,-20),System.Numerics.Quaternion.Identity,V.Zero,V.Zero,new V(150,.8f,-20));
+                int fish=late*1500*seed; // Tick at which there is something to attack.
                 int over=-1; // Tick at which the visit ended.
                 for(int i=0;i<63000;i++)
                 {
@@ -58,11 +72,11 @@ namespace Minnow
                         Check(over<0 || !w.Risk.HitNow || i-over>=Threat.Calm,"squall too soon after, seed "+seed);
                     }
                     var before=w.Threat.Stage;
-                    w.StepThreat(hull,1,true,Threat.SharkBite);
+                    w.StepThreat(hull,1,i>=fish,Threat.SharkBite);
                     if(before==ThreatStage.Attack && w.Threat.Stage==ThreatStage.Over){over=i;visits++;}
                 }
             }
-            Check(visits>=30 && storms>0,$"visits {visits}, storm ticks {storms}");
+            Check(visits>=50 && storms>0,$"visits {visits}, storm ticks {storms}");
         }
 
         // Skipper and deckhand with a ring closed round fish and hungry sharks nearby.
@@ -88,6 +102,7 @@ namespace Minnow
             Check(drop==HaulAct.Drop,"ordinary prompt");
             int held=b.Kit.Held(1);
             Check(b.Kit.Request(2,HaulAct.Feed) && b.Kit.Held(1)==held-1,"one fish thrown");
+            Check(!b.W.Threat.Hungry && !b.Kit.Request(2,HaulAct.Feed) && b.Kit.Held(1)==held-1,"no second fish while they eat");
             b.Step(Threat.SharkMeal-5);Check(b.W.Threat.Losses==0,"the meal keeps them off the net");
             b.Step(10);Check(b.W.Threat.Losses==1,"then they are back");
             b.Same(2); // One thrown and one bitten.
@@ -96,6 +111,15 @@ namespace Minnow
             Check(b.Kit.Held(1)+b.Kit.Count(Berth.Well)+b.Kit.Count(Berth.Deck)==safe,"fish aboard are safe");
             b.Same(b.W.Threat.Losses+1);
             b.Step(5000);Check(b.W.Threat.Stage==ThreatStage.Over,"once a day");
+
+            // Every fish is out of the net. One in hand buys nothing.
+            b=SharkBoat();b.W.Threat.Interest=1<<20;b.Ring();b.Haul();b.Order(NetOrder.Release);
+            b.ScoopOne();Check(b.Kit.Request(2,HaulAct.Take),"fish in hand");
+            foreach(var f in b.Kit.All)if(f.At==Berth.Pocket)f.At=Berth.Deck;
+            b.W.Threat.Stage=ThreatStage.Attack;b.W.Threat.Left=Threat.Longest;b.W.Threat.Next=Threat.SharkBite;b.W.Threat.Bait=true;
+            held=b.Kit.Held(1);
+            Check(held>0 && !b.Kit.Request(2,HaulAct.Feed) && b.Kit.Held(1)==held,"nothing thrown for an empty net");
+            b.Step();Check(!b.W.Threat.Hungry,"and no prompt for it");
         }
 
         // Ways out that need no fight: bring the net home, cut it, or be nowhere near ready to lose fish.

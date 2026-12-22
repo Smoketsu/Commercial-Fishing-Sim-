@@ -54,7 +54,9 @@ namespace Minnow
         {
             if(sim.Fitted!=RailKit.Net || !sim.NetRig.Catching || sim.Grounds==null){haul=null;return;}
             if(haul==null || !haul.For(sim.Grounds,sim.NetRig))haul=new NetHaul(sim); // A new trip has new fish.
+            int lost=sim.Threat.Losses; // Fish the sharks had taken before this tick.
             haul.Step(pose);
+            haulChanged|=lost!=sim.Threat.Losses; // The fish and the count leave together.
         }
         // Host, after the hull forces. The net's own pull is added beside the winch.
         void LoadHaul(Frame pose)=>
@@ -108,7 +110,7 @@ namespace Minnow
                 if(!pressed || act==HaulAct.None)return false;
                 local.HaulOrderRpc(act,latest.Epoch);return true;
             }
-            string words=HaulGuide.Find(self,s,seat-1,latest.Cargo,latest.Ice!=0,out var use,out var take,out var drop,Menace.Stage==ThreatStage.Attack);
+            string words=HaulGuide.Find(self,s,seat-1,latest.Cargo,latest.Ice!=0,out var use,out var take,out var drop,Menace.Hungry);
             if(words==null)return false;
             if(k.eKey.wasPressedThisFrame && s.Held[seat-1]>0 && latest.Ice==0 && Fishery.AtIce(self.Pos,latest.Cargo))
             {
@@ -123,7 +125,7 @@ namespace Minnow
             var s=HaulNow;int seat=LineSeat();
             if(s==null || seat==0 || AtNetControl || !LineHandsFree(self))return fallback;
             if(NetGear.Reach(self,true) && s.Held[seat-1]==0)return fallback; // Looking at the lever, which answers E first.
-            return HaulGuide.Find(self,s,seat-1,latest.Cargo,latest.Ice!=0,out _,out _,out _,Menace.Stage==ThreatStage.Attack)??fallback;
+            return HaulGuide.Find(self,s,seat-1,latest.Cargo,latest.Ice!=0,out _,out _,out _,Menace.Hungry)??fallback;
         }
         void HaulHud(float w)
         {

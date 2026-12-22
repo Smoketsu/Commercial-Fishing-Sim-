@@ -26,6 +26,11 @@ namespace Minnow
             var watch=(Watch)Field("sim").GetValue(trial);
             Threat Seen()=>((ThreatImage)Field("threatSeen").GetValue(trial)).State; // What the screen was told.
             Assert.That(watch.Threat.Kind,Is.EqualTo(ThreatKind.None),"no sharks unless asked for");
+            // Far from the world's origin, where the fins must still start round the net.
+            trial.vessel.body.linearVelocity=trial.vessel.body.angularVelocity=Vector3.zero;
+            trial.vessel.body.position=new Vector3(150,trial.vessel.FloatHeight,-20);
+            Physics.SyncTransforms();Field("previous").SetValue(trial,trial.vessel.Pose);
+            yield return new WaitForSecondsRealtime(4);
             Assert.That(trial.SharkDrill(),Is.True);
             yield return new WaitForSecondsRealtime(1.5f);
             Assert.That(watch.Threat.Stage,Is.EqualTo(ThreatStage.Quiet),"no net in the water yet");
@@ -45,6 +50,11 @@ namespace Minnow
             var pack=trial.view.hull.Find("Sharks");
             Assert.That(pack && pack.gameObject.activeSelf,Is.True,"fins shown");
             Assert.That(pack.GetComponentsInChildren<Collider>(true),Is.Empty);
+            var view=Field("sharks").GetValue(trial);
+            var middle=(Vector3)view.GetType().GetField("centre",Private).GetValue(view); // Middle of their circle.
+            var netAt=(V)typeof(SeaTrial).GetMethod("NetMiddle",Private).Invoke(trial,null);
+            Assert.That(netAt.Length(),Is.GreaterThan(100),"a net far from the origin");
+            Assert.That(Vector3.Distance(middle,new Vector3(netAt.X,netAt.Y,netAt.Z)),Is.LessThan(5),"circling the net from the start");
 
             // A fin stands out of the water in view, clear of the edges and the notice.
             bool InView()

@@ -16,7 +16,7 @@ Sharks are the game's first threat. They follow a net that stays in the water an
 | --- | --- |
 | Bring the net home during the warning | Nothing |
 | Scoop faster. Fish in the scoop, the well or on deck are safe | A fish for every 8 seconds |
-| Stand by the well with a fish in hand and press **G** | That fish. The sharks leave the net alone for 16 seconds |
+| Stand by the well with a fish in hand and press **G** | That fish. The sharks leave the net alone for 16 seconds. The next throw counts 8 seconds after that one, and only while the net holds fish |
 | Stop the winch and cut the net (**X**, then **Shift + X**) | The fish still in it, and 30 seconds to rig the spare |
 | Wait | At most 7 fish of 12 |
 
@@ -25,7 +25,7 @@ Sharks are the game's first threat. They follow a net that stays in the water an
 - The day's threat is chosen at departure. A day with no threat stays quiet.
 - Sharks notice a net after 90 to 149 seconds in the water, three times sooner while it holds fish.
 - At most one visit a day.
-- They do not start while someone is in the water, during a squall or leak, or for 90 seconds after one. They also stay away when a squall is due within about three minutes, so that 90 quiet seconds follow them.
+- They do not start while someone is in the water, during a squall or leak, or for 90 seconds after one. They also stay away when a squall is due within about three minutes, so that 90 quiet seconds follow them. If they have trailed an empty net until too little time is left, they keep trailing and do not attack.
 - If a squall warning or a leak begins anyway, they leave at once.
 
 ## Where the code is, and what each value means
@@ -51,6 +51,8 @@ Paths are under `Assets/Minnow`. Each field also has a comment in the code.
 | `Threat.Interest` | 4500 to 7450 at the start | Lure still needed before they notice. An empty net gives 1 a tick, a net with fish 3 |
 | `Threat.Left`, `Next` | ticks | Time left in this stage, and until the next bite |
 | `Threat.Losses` | count | Fish taken so far |
+| `Threat.Bait` | yes or no | The net holds fish they can reach |
+| `Threat.Hungry` | yes or no | A thrown fish would draw them off now. Decides the **G** prompt |
 | `TestProtocol` | 27 | Network version of test companies, raised from 25 because guests receive a new message |
 
 ### Adding another threat
