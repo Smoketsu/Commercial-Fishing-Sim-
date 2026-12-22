@@ -6,7 +6,7 @@ The 34 m Northbound sails in the main game. She sets and lifts crab pots, keeps 
 
 ## Try her
 
-1. Make her model once. Run `python Tools/Northbound/R6/FBX/Unpack.py`, then **Minnow → Northbound → Generate and open walkable ship** in Unity and choose the `Ready/Full` folder. Her model is too large for the repository. Everyone who plays needs it in their game: without it, a company that owns her cannot be opened or joined, and the start screen says why.
+1. Make her model once. Run `python Tools/Northbound/R6/FBX/Unpack.py`, then **Minnow → Northbound → Generate and open walkable ship** in Unity and choose the `Ready/Full` folder. Her model is too large for the repository. Everyone who plays needs it in their game: without it, a company that owns her cannot be opened or joined, and the start screen says why. A guest without it gets in for a moment before the game sends them back.
 2. Run **Minnow → 1  Generate and open Sea Trial**. Without step 1 it warns, and she is left out of the start screen and the shop.
 3. Press Play and choose **Practice / Host Northbound**. Others choose **Join Northbound**, at UDP port 7777.
 

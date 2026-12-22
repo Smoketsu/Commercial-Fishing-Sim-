@@ -73,7 +73,7 @@ namespace Minnow
                     string outlook=b.Owed==0 ? $"Target reached. Complete all {b.Contract.Days} days." :
                         need>left*24 ? $"Short ${b.Owed}. Even {left} full fresh loads cannot cover it." :
                         $"${b.Owed} to go    /    {need} fresh fish across {left} remaining trip(s)    /    Capacity {left*24}";
-                    GUILayout.Label(b.Period==1?outlook:$"${b.Owed} outstanding    /    {left} trip(s) remaining");
+                    GUILayout.Label(b.Period==1 && BoatFor(b,b.Rail)==Boat.TinMinnow?outlook:$"${b.Owed} outstanding    /    {left} trip(s) remaining");
                 }
                 if(b.Period>1 && !b.Finished)GUILayout.Label("Contract    /    "+Terms(b.Contract));
                 if(b.Finished)
@@ -142,6 +142,9 @@ namespace Minnow
             return $"<b>{Region.Of(c.Region).Name}</b>    /    {c.Fish} wanted    /    ${c.Target} in {c.Days} days    /    {sky}"+
                 (c.Threat==ThreatKind.None?"":$"    /    {c.Threat} reported");
         }
+        // When a boat for sale goes out. item: her entry in the shop. boat: the same boat at sea.
+        string Sails(Company b,Installation item,Boat boat)=>b.Trade.Owns(item)?BoatFor(b,b.Rail)==boat?"She sails on the next trip.":"She stays in port on the next trip.":
+            item==Installation.Heron && b.Trade.Owns(Installation.Northbound)?"Once you own both, you pick one for each trip.":"Once bought, she sails from the next trip.";
         void CommercialDesk(Company b)
         {
             foreach(var order in b.Trade.Orders)
@@ -186,9 +189,9 @@ namespace Minnow
             }
             if(boats)
             {
-                GUILayout.Label("Heron is the Blue Heron, a bigger boat with a stern net, a packing line and a hold for 12 boxes. She replaces Tin Minnow from the next trip. Tin Minnow's net and line kit do not fit her.");
+                GUILayout.Label("Heron is the Blue Heron, a bigger boat with a stern net, a packing line and a hold for 12 boxes. "+Sails(b,Installation.Heron,Boat.BlueHeron)+" Tin Minnow's net and line kit do not fit her.");
                 if(HasNorthbound)
-                    GUILayout.Label("Northbound is a 34 m crab boat with pots and four live wells. Crab $12.50 each, 20 to a basket. Half price after a minute without water. She sails from the next trip.");
+                    GUILayout.Label("Northbound is a 34 m crab boat with pots and four live wells. Crab $12.50 each, 20 to a basket. Half price after a minute without water. "+Sails(b,Installation.Northbound,Boat.Northbound));
                 if(captain && TwoBoats(b))
                 {
                     bool heron=BoatFor(b,b.Rail)==Boat.BlueHeron; // The Blue Heron goes out next.
