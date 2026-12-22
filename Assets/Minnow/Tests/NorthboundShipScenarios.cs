@@ -158,6 +158,7 @@ namespace Minnow
                 for(int t=0,near=0,left=0;t<9000 && Ship.Rail>=0;t++)
                 {
                     var p=Ship.Pose;
+                    Check(CrabGuide.Pot(Ship).Length<=26,"too long for the readout: "+CrabGuide.Pot(Ship));
                     if(left>0 && p.TransferAt>left)Misses++;
                     left=p.TransferAt;
                     bool idle=p.TransferAt>0 && near++<clumsy;
