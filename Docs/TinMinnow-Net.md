@@ -23,7 +23,7 @@ Host and guests must use the same build.
 ## One set, step by step
 
 1. Host presses **Practice / Host net fishing**. Guests enter the address and press **Join net fishing**.
-2. Steer to a school. The top right names the nearest herring ground, with its distance and bearing. Mackerel can be ringed too.
+2. Steer to a school. The top right names the nearest herring ground, with its distance and bearing. Mackerel can be ringed too. Schools keep swimming, about 14 m while you set the net, so put the ring ahead of them.
 3. A deckhand looks at the striped lever at the port quarter and presses **E** to take the winch. Hold **LMB** to pay out.
 4. The skipper turns to port, round the school, and comes back to the marker. A label shows how far it is.
 5. When the prompt says so, press **E** to hook the marker. The marker must be within 4.5 m and nearly still beside the boat, with at least 44 m of net out.

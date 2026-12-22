@@ -96,8 +96,10 @@ namespace Minnow
                 else ResetTrial();
                 if(sim.Fitted!=RailKit.Net){EndDrill("net not fitted: "+sim.Fitted);yield break;}
                 // Start 19 m east of a herring school, heading north, so a turn to port goes round it.
-                var school=sim.Grounds.Groups.First(g=>g.Species==StockKind.Herring).Center;
-                DrillPlace(school+System.Numerics.Vector3.UnitX*19,0);
+                // Setting takes about 50 seconds and the school swims about 14 m meanwhile, so aim 30 seconds ahead of it.
+                var school=sim.Grounds.Groups.First(g=>g.Species==StockKind.Herring);
+                DrillPlace(school.Center+school.Velocity*30+System.Numerics.Vector3.UnitX*19,0);
+                DrillNote("seed",sim.Grounds.Seed.ToString()); // The fish of this trip. A company draws its own seed.
                 sim.Crew[0].Board(Deck.Pilot);sim.Act(0,ActionKey.Use,vessel.Pose);
                 yield return new WaitForSecondsRealtime(1);
                 if(sim.Pilot!=Me){EndDrill("host could not take the helm");yield break;}
@@ -111,6 +113,7 @@ namespace Minnow
             // Work one set. The host cuts the power once, and the guest drops out once, while hauling.
             string shown="";             // Last step photographed.
             bool left=false,cut=false,back=false,set=false; // set: the ring has been closed.
+            int ring=0;                  // Host: most fish inside the closed ring before any dived out.
             while(true)
             {
                 var s=HaulNow;
@@ -119,6 +122,7 @@ namespace Minnow
                 if(latest.RecoveryClock.Active || drillCompany && latest.DayClock<0){EndDrill("trip ended early");yield break;}
                 if(s==null){yield return null;continue;}
                 set|=s.Phase>=HaulPhase.Pursing;
+                if(drillHost)ring=Math.Max(ring,haul.InRing);
                 if(drillHost?set && s.Phase==HaulPhase.Ready && s.InWell+s.OnDeck.Count+s.Held.Sum(n=>n)==0:netCrew.Done)break;
                 string step=$"{s.Phase}-{(s.Scoop>0?"scoop":s.InWell>0?"well":"net")}";
                 if(step!=shown && !File.Exists(Path.Combine(drillDir,step+".png")))
@@ -155,6 +159,7 @@ namespace Minnow
             }
             yield return new WaitForSecondsRealtime(1);
             DrillNote("mackerel",haulSeen.IcedMackerel.ToString());DrillNote("herring",haulSeen.IcedHerring.ToString());
+            if(drillHost)DrillNote("ring",ring.ToString());
             if(drillHost)DrillNote("captured",sim.Grounds.Captured.ToString());
             drillWorking=false;
             if(drillCompany)
