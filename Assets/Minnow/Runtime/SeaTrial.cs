@@ -140,7 +140,7 @@ namespace Minnow
             jump=false; yaw=pitch=0; wasLocal=true;
             string bind="0.0.0.0";
 #if DEVELOPMENT_BUILD
-            if(testCrew!=null || groundsCrew!=null || lineDrill!=null || netCrew!=null || shipDrill!=null)bind="127.0.0.1";
+            if(testCrew!=null || groundsCrew!=null || lineDrill!=null || netCrew!=null || shipDrill!=null || iceDrill)bind="127.0.0.1";
 #endif
             // The last of these two calls decides whether the transport goes direct or through the relay.
             if(route.HasValue)transport.SetRelayServerData(route.Value);

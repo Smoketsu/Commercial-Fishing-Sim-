@@ -93,6 +93,7 @@ Estimated lean with nobody clearing, steering north in the open. Sums from the w
 | [IceGuide.cs](../Assets/Minnow/Core/IceStrait/IceGuide.cs) | Aim and words on screen |
 | [IceCoast.cs](../Assets/Minnow/Core/IceStrait/IceCoast.cs) | Shapes of the mountains, shore ice and icebergs |
 | [SeaTrial.Ice.cs](../Assets/Minnow/Runtime/SeaTrial.Ice.cs) | Starts the practice, sends orders and ice, keys and tiles |
+| [SeaTrial.IceDrill.cs](../Assets/Minnow/Runtime/SeaTrial.IceDrill.cs) | The scripted host and guest. `iceDrill` is on in a window that plays the script |
 | [BoatIceView.cs](../Assets/Minnow/Runtime/BoatIceView.cs) | Draws ice, heaps, tools and the rack |
 | [IceScenery.cs](../Assets/Minnow/Runtime/IceScenery.cs) | Draws the coast, icebergs and pier, with colliders for the hull |
 
@@ -130,6 +131,8 @@ Estimated lean with nobody clearing, steering north in the open. Sums from the w
 They cover both channels and the cove being wide enough, depth matching the coast, the north channel being shorter and windier, the cove being calm, every school staying afloat and off land for a minute, rods ignoring net and bottom fish, and the region switch. They also cover the drawn coast staying on the charted one.
 
 `BoatIce` checks run on both boats: every patch can be reached and cleared from the deck, tools, growth and shelter, flooding against one pump, the network packet, and prompts that match what the host allows. `IceStraitSmoke` is the Play Mode test. It hosts each boat, breaks ice and checks that Gull Inlet comes back afterwards.
+
+`python Tools/IceTrip/pair.py` starts two windows of a development build, for each boat. A scripted guest takes a mallet, clears one rail, drops out and comes back. The script then compares the ice both windows see, and saves reports and pictures in `Build/IceTrip`. `--exe`, `--port` and `--output` name the built game, the port (17927 unless changed) and the folder for reports. It presses no keys, so the prompts and the pusher still need a person.
 
 ## Not built
 
