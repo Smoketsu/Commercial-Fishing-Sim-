@@ -1,0 +1,14 @@
+{
+  "requests": [
+    "Ice scoop lying on its back with its open side up and its mouth pointing to the front. 0.17 m wide, 0.37 m long overall, about 0.06 m high. One piece of dented cast aluminium: scoop 0.23 m long with a flat floor, low curved side walls and a rounded back, slightly grainy cast surface, dull grey oxidised in the hollows and polished by ice on the floor, a front edge worn thin and uneven with fine scratches running back from it and small nicks. Behind it in the middle a straight round cast handle with a worn dark blue rubber grip 0.034 m across and 0.16 m long, with a hanging hole at the end; the grip is rubbed smooth and dirty where the hand goes and torn a little at one end. Wet: water beads and a thin film of water, a little fish slime. Empty, no ice. Photorealistic, hard-used for years on a wet, salty commercial fishing deck; nothing looks new. Varied, uneven wear: worn areas of clearly different size and shape, gathered where hands, rope and deck really rub, never repeated and never evenly sprinkled. No lettering, no brand.\nTexture rules: every scratch, crack or line is at least two texture pixels wide and fades at its edges, otherwise it breaks into dashes. Scratches are slightly curved, never in neat parallel groups. No concentric rings or ripple patterns. Grooves are shallow."
+  ],
+  "tris": 5000,
+  "stats": {
+    "triangles": 4822,
+    "width_m": 0.168,
+    "depth_m": 0.37,
+    "height_m": 0.06,
+    "base_z_m": 0.0,
+    "texture_used": 0.657
+  }
+}
