@@ -30,7 +30,7 @@ namespace Minnow
             if(!visible) return;
             var figure=view.Figure(i);                          // The modelled crew member, or null.
             if(figure) figure.Wet(s.Mode==Mode.Swim || s.Mode==Mode.Climbing ? 1:Mathf.Clamp01((b.wetUntil-Time.time)/5));
-            bool walk=s.Mode==Mode.Deck && s.Braced==0 && s.Velocity.LengthSquared()>.04f;
+            bool walk=s.Afoot && s.Braced==0 && s.Velocity.LengthSquared()>.04f;
             bool climb=s.Mode==Mode.Climbing;
             bool swim=s.Mode==Mode.Swim;
             var facing=Quaternion.Euler(0,s.Yaw,0);

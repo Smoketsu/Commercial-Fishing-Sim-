@@ -1,0 +1,470 @@
+using System;
+using System.IO;
+using Minnow.Pots;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    // King crab grounds inside a day's run. Public habitat, like the cod and herring grounds.
+    public readonly struct CrabGround
+    {
+        public readonly string Name; // Shown on the pot readout.
+        public readonly V Point;     // Middle of the ground, world metres.
+        public readonly int Stock;   // Keepers on the ground each new day. Trial value.
+        CrabGround(string name,float x,float z,int stock){Name=name;Point=new V(x,0,z);Stock=stock;}
+        public const float Radius=45; // A pot this close to the middle fishes at the full rate, metres.
+        public static readonly CrabGround[] All={
+            new CrabGround("South shelf",160,-300,60),
+            new CrabGround("East hole",390,60,80),
+            new CrabGround("Blue reach",560,250,100)};
+        public static int Nearest(V p) // Index into All. p: world position.
+        {
+            int best=0;
+            for(int i=1;i<All.Length;i++)if(Inlet.Range(p,All[i].Point)<Inlet.Range(p,All[best].Point))best=i;
+            return best;
+        }
+    }
+
+    public enum CrabPotState : byte { Aboard, Rail, Down }
+    public struct CrabPot
+    {
+        public CrabPotState State;
+        public V Point;         // Buoy in the world while the pot is down.
+        public int Since;       // Trip clock when it reached the bottom.
+        public byte Ground;     // Crab ground it stands on plus 1, 0 on poor bottom.
+    }
+
+    public enum BasketPlace : byte { None, Hands, Deck, Receiver, Well }
+    // Up to 20 crab that stay together from the sorting table to the sale.
+    public struct Basket
+    {
+        public BasketPlace Place;
+        public byte Where;      // Crew slot in hands, live well 0-3 in a well, otherwise 0.
+        public byte Count;      // Crab in it.
+        public bool Latched;    // Locked onto its water port. Only a latched basket gets water.
+        public bool Booked;     // In the company's books. It stays in its well until the sale.
+        public bool Marked;     // The books know that it lost its grade.
+        public bool Clock;      // Has been in a well, so its water clock runs.
+        public V Point;         // Feet height deck position while it stands on deck.
+        public int Id;          // Counts up from 1 each trip.
+        public int Air;         // Trip clock when the crab was sorted.
+        public int Debt,LostAt; // See CrabWater.Step.
+    }
+
+    // What E does at each working place of the Northbound.
+    public enum CrabJob : byte { None, Launch, Recover, Lead, Sort, Lower, Take, Seat, Latch, Pickup, Clear, Power, Ladder }
+
+    // The Northbound's working deck in the main game. CrabHaulHost moves the pot over the rail exactly as in the
+    // practice scene. This class adds what the main game needs: many pots, soak time, crab, live wells and power.
+    // Only the host changes it. Guests read CrabPacket.
+    public sealed class NorthboundShip
+    {
+        public const int PotCount=4;          // Pots aboard at the start of a day. Trial value.
+        public const int Baskets=4;           // Live wells, from the design.
+        public const int PerBasket=20;        // Crab in a full basket, from the design's $250 example.
+        public const int CrabGrams=5000;      // One crab, from the design's 100 kg basket.
+        public const int SoakTicks=4*60*50;   // A pot on a crab ground is full after four minutes. Trial value.
+        public const int PoorBottom=5;        // Away from the grounds a pot fills this many times slower. Trial value.
+        public const float BuoyReach=12;      // The hook reaches a buoy this close to the launcher, metres.
+        public const float WorkSpeed=1.6f;    // Pots are worked below this speed through the water, m/s (3 knots).
+        public const int PowerUnits=10;       // What the generator carries, from the design.
+        public const int TankUnits=2,WinchUnits=2,PumpUnits=2; // Loads, as in the live tank practice. Icing heat adds two.
+        const int missTicks=1000;             // A pot that is not on the table 20 seconds after it left the water is lifted again.
+        const int cycleLimit=int.MaxValue;    // A pot waits at the rail for as long as the crew needs.
+
+        public readonly CrabPot[] Pots=new CrabPot[PotCount];
+        public readonly Basket[] Live=new Basket[Baskets];
+        public readonly int[] Stock=new int[CrabGround.All.Length]; // Keepers left on each ground. Host only: a guest's copy is always full.
+        public int Rail {get;private set;}=-1;        // Pot on the launcher or its line, -1 when the rail is clear.
+        public int Table {get;private set;}           // Crab waiting on the sorting table.
+        public bool Power {get;private set;}=true;    // Winch and tank pump have electricity.
+        public bool Blocked {get;private set;}        // The return pipe of the live wells is blocked.
+        public bool Winding {get;private set;}        // The winch pulled during the last tick.
+        public bool TooFast {get;private set;}        // The pot waits until the boat slows down.
+        public int Units {get;private set;}           // Power drawn now, of PowerUnits.
+        public int Revision {get;private set;}        // Rises with every change that is not plain motion.
+        public CrabHaulHost.Pose Pose {get;private set;} // The pot at the rail, in the frame of the practice scene.
+        public bool Flow=>Power && !Blocked;          // Water moves through the wells.
+        public int BuoyRange {get;private set;}=-1;   // Metres from the launcher to the pot in the water that is best lifted next, -1 when none.
+        public int BuoyBearing {get;private set;}     // Compass bearing to it, degrees.
+        public int BuoyCrab {get;private set;}        // Crab in that pot now.
+        readonly CrabHaulHost[] hosts=new CrabHaulHost[PotCount]; // Rail motion of each pot, null while it is stowed.
+        readonly int[] seats=new int[PotCount*2];     // Seat leases for winch and guide of each pot.
+        int water;                                    // Ticks during which at least one basket had water.
+        int sequence,lastBasket,cycles;               // Count up, so inputs, baskets and pot cycles stay distinct.
+        int landing;                                  // Crab in the pot on its way up.
+
+        public NorthboundShip(){for(int i=0;i<Stock.Length;i++)Stock[i]=CrabGround.All[i].Stock;}
+        // Ticks of running water until the return pipe blocks, once a trip: one to three minutes. Trial value.
+        public static int BlockAt(int seed)=>3000+(int)(unchecked((uint)(seed*7919))%6000);
+
+        static bool Near(V a,V b,float reach)=>V.DistanceSquared(a,b)<=reach*reach;
+        public int Held(int seat)=>At(BasketPlace.Hands,seat); // Basket carried by a crew slot, or -1.
+        public int InWell(int well)=>At(BasketPlace.Well,well);
+        int At(BasketPlace place,int where)=>Array.FindIndex(Live,b=>b.Place==place && b.Where==where);
+        int Free=>Array.FindIndex(Live,b=>b.Place==BasketPlace.None);
+        public bool Full=>Free<0;
+        int Stowed=>Array.FindIndex(Pots,p=>p.State==CrabPotState.Aboard);
+
+        // Crab in a pot after soaking until clock, before the stock of its ground is counted.
+        static int Soaked(in CrabPot p,int clock)=>
+            Math.Min(PerBasket,(clock-p.Since)*PerBasket/(SoakTicks*(p.Ground==0?PoorBottom:1)));
+        int Crab(in CrabPot p,int clock)=>Math.Min(Soaked(p,clock),p.Ground==0?PerBasket:Stock[p.Ground-1]);
+
+        // The pot in the water worth lifting next, or -1: the fullest, and the closest of equals.
+        // hull: the boat now. clock: trip clock. reach: how far from the launcher to look, metres.
+        int Buoy(Frame hull,int clock,float reach=BuoyReach)
+        {
+            int best=-1,most=0;float near=0;V rail=hull.World(NorthboundHull.Launcher); // Best pot so far, its crab and its distance.
+            for(int i=0;i<PotCount;i++)
+            {
+                if(Pots[i].State!=CrabPotState.Down)continue;
+                float d=Inlet.Range(Pots[i].Point,rail);int crab=Crab(Pots[i],clock);
+                if(d>reach || best>=0 && (crab<most || crab==most && d>=near))continue;
+                best=i;most=crab;near=d;
+            }
+            return best;
+        }
+
+        // What E does for crew slot seat with feet at this deck position. arg: basket or well it applies to.
+        // buoy: a buoy is in reach. red: the engine is overheated. The host and the prompt both ask here.
+        public CrabJob Context(int seat,V feet,bool buoy,bool red,out int arg)
+        {
+            arg=-1;
+            int held=Held(seat);
+            if(held>=0)
+            {
+                for(int w=0;w<Baskets;w++)
+                    if(InWell(w)<0 && Near(feet,NorthboundHull.Well(w),1)){arg=w;return CrabJob.Seat;}
+                return Near(feet,NorthboundHull.Intake,1.1f) && At(BasketPlace.Receiver,0)<0?CrabJob.Lower:CrabJob.None;
+            }
+            for(int l=0;l<4;l++)if(Near(feet,NorthboundHull.Ladders[l],.8f)){arg=l;return CrabJob.Ladder;}
+            bool guide=Near(feet,NorthboundHull.Guide,1.1f);
+            if(guide || Near(feet,NorthboundHull.Brake,1.1f))
+            {
+                if(Rail>=0)return guide && (Pose.Phase==SetPhase.Feeding || Pose.Phase==SetPhase.Landing && Pose.Seated)?CrabJob.Lead:CrabJob.None;
+                if(buoy && Table==0)return Full?CrabJob.None:CrabJob.Recover; // A fifth catch would stay on the table for good.
+                return Stowed>=0?CrabJob.Launch:CrabJob.None;
+            }
+            if(Table>0 && !Full && Near(feet,NorthboundHull.Sorting,1.3f))return CrabJob.Sort;
+            for(int i=0;i<Baskets;i++)
+                if(Live[i].Place==BasketPlace.Deck && Near(feet,Live[i].Point,1.2f)){arg=i;return CrabJob.Pickup;}
+            if(At(BasketPlace.Receiver,0)>=0 && Near(feet,NorthboundHull.Receiver,1.2f))return CrabJob.Take;
+            if(Blocked && Near(feet,NorthboundHull.Valve,.8f))return CrabJob.Clear;
+            for(int w=0;w<Baskets;w++)
+            {
+                int b=InWell(w);
+                if(b>=0 && !Live[b].Latched && Near(feet,NorthboundHull.Well(w),1)){arg=w;return CrabJob.Latch;}
+            }
+            return !Power && !red && Near(feet,NorthboundHull.Service,1.1f)?CrabJob.Power:CrabJob.None;
+        }
+
+        // One press by crew slot seat. expected: the job the player saw. clock: trip clock in ticks.
+        // moved: where the press puts the feet, for a ladder. False when nothing happened.
+        internal bool Use(int seat,V feet,CrabJob expected,Frame hull,bool red,int clock,out V moved)
+        {
+            moved=feet;
+            int buoy=Buoy(hull,clock);
+            if(expected==CrabJob.None || Context(seat,feet,buoy>=0,red,out int arg)!=expected)return false;
+            switch(expected)
+            {
+                case CrabJob.Launch:
+                    Rail=Stowed;Begin(Rail);Pots[Rail].State=CrabPotState.Rail;landing=0;
+                    break;
+                case CrabJob.Recover:
+                    Rail=buoy;landing=Crab(Pots[Rail],clock);
+                    if(Pots[Rail].Ground!=0)Stock[Pots[Rail].Ground-1]-=landing;
+                    Pots[Rail].State=CrabPotState.Rail;Pose=hosts[Rail].Read();
+                    break;
+                case CrabJob.Lead:lead=true;break;
+                case CrabJob.Sort:
+                    int free=Free;
+                    Live[free]=new Basket{Place=BasketPlace.Hands,Where=(byte)seat,Count=(byte)Table,Id=++lastBasket,Air=clock};
+                    Table=0;break;
+                case CrabJob.Lower:Put(Held(seat),BasketPlace.Receiver,0);break;
+                case CrabJob.Take:Put(At(BasketPlace.Receiver,0),BasketPlace.Hands,seat);break;
+                case CrabJob.Pickup:Put(arg,BasketPlace.Hands,seat);break;
+                case CrabJob.Seat:
+                    int b=Held(seat);
+                    Put(b,BasketPlace.Well,arg);Live[b].Clock=true;break;
+                case CrabJob.Latch:Live[InWell(arg)].Latched=true;break;
+                case CrabJob.Clear:Blocked=false;break;
+                case CrabJob.Power:Power=true;break;
+                case CrabJob.Ladder:moved=NorthboundHull.Ladders[arg^1];break;
+            }
+            Revision++;return true;
+        }
+        bool lead; // The guide pressed E: lead the line into the hauler, or shut the table latch.
+        void Put(int basket,BasketPlace place,int where){Live[basket].Place=place;Live[basket].Where=(byte)where;}
+        void Begin(int pot)
+        {
+            var h=hosts[pot]=new CrabHaulHost(++cycles,false,true,cycleLimit);
+            seats[pot*2]=h.Claim(PotStation.Brake,1,cycles,true);seats[pot*2+1]=h.Claim(PotStation.Guide,2,cycles,true);
+            Pose=h.Read();
+        }
+        // Crew slot seat puts the basket down at feet. Used by G, falls and players who leave.
+        internal void Drop(int seat,V feet)
+        {
+            int b=Held(seat);
+            if(b<0)return;
+            Put(b,BasketPlace.Deck,0);Live[b].Point=feet;Revision++;
+        }
+
+        // One 50 Hz tick after the crew has moved. crew, inputs: by slot. pumping: the bilge pump runs.
+        // red: the engine is overheated. clock: trip clock. seed: of this trip.
+        internal void Step(Sailor[] crew,Command[] inputs,Frame hull,bool pumping,bool red,int clock,int seed)
+        {
+            if(red && Power){Power=false;Revision++;}
+            StepRail(crew,inputs,hull,clock);
+            Units=(Power?TankUnits+(Winding?WinchUnits:0):0)+(pumping?PumpUnits:0);
+            bool any=false;
+            for(int i=0;i<Baskets;i++)
+            {
+                ref var b=ref Live[i];
+                if(!b.Clock || b.Place==BasketPlace.None)continue;
+                bool wet=Flow && b.Latched;any|=wet;
+                int lost=b.LostAt;
+                CrabWater.Step(ref b.Debt,ref b.LostAt,wet,clock);
+                if(b.LostAt!=lost)Revision++;
+            }
+            if(any && ++water==BlockAt(seed)){Blocked=true;Revision++;}
+            Search(hull,clock); // Every tick, so the readout always names the pot that E would lift.
+        }
+        void StepRail(Sailor[] crew,Command[] inputs,Frame hull,int clock)
+        {
+            bool winch=false,pull=false,brakeman=false,guideman=false; // Held controls, and who stands at them.
+            for(int pass=0;pass<2;pass++) // First see who stands where, then read the keys.
+                for(int i=0;i<crew.Length;i++)
+                {
+                    var s=crew[i];
+                    if(s.Id==0 || s.Mode!=Mode.Deck || s.Partner!=0 || s.Hands==HandPose.Crate)continue;
+                    bool g=Near(s.Pos,NorthboundHull.Guide,1.1f),b=!g && Near(s.Pos,NorthboundHull.Brake,1.1f);
+                    if(pass==0){guideman|=g;brakeman|=b;continue;}
+                    // One person alone works both controls from either place.
+                    if(b || g && !brakeman)winch|=inputs[i].Has(Buttons.Reel);
+                    if(g || b && !guideman)pull|=inputs[i].Has(Buttons.Ease);
+                }
+            Winding=false;TooFast=false;
+            if(Rail<0){lead=false;return;}
+            TooFast=Fishery.Flat(hull.Velocity).Length()>WorkSpeed;
+            if(TooFast)return;
+            var h=hosts[Rail];
+            winch&=Power;Winding=winch;
+            sequence++;
+            bool latch=lead && !pull;
+            h.Input(PotStation.Brake,1,h.Generation,seats[Rail*2],sequence,true,winch);
+            // A refused latch must not stop the cycle, so send the plain input instead.
+            if(!h.Input(PotStation.Guide,2,h.Generation,seats[Rail*2+1],sequence,true,pull,latch))
+                h.Input(PotStation.Guide,2,h.Generation,seats[Rail*2+1],sequence,true,pull);
+            if(latch)lead=false;
+            h.Advance();
+            var was=Pose.Phase;Pose=h.Read();
+            if(Pose.Phase==SetPhase.Landing && !Pose.Seated && Pose.Tick-Pose.TransferAt>missTicks){h.Relift();Pose=h.Read();Revision++;}
+            if(Pose.Phase!=was)Revision++;
+            if(Pose.Phase==SetPhase.Set && was!=SetPhase.Set && Pose.CastAt<0)
+            {
+                V at=Fishery.Flat(hull.World(NorthboundHull.Launcher));
+                int ground=CrabGround.Nearest(at);
+                Pots[Rail]=new CrabPot{State=CrabPotState.Down,Point=at,Since=clock,
+                    Ground=(byte)(Inlet.Range(at,CrabGround.All[ground].Point)<=CrabGround.Radius?ground+1:0)};
+                Rail=-1;Search(hull,clock);
+            }
+            else if(Pose.Phase==SetPhase.Secured)
+            {
+                Pots[Rail]=default;hosts[Rail]=null;Table=landing;Rail=-1;
+            }
+        }
+        // Fills the readout: the pot that E would lift here, or the best one to steer to when none is in reach.
+        void Search(Frame hull,int clock)
+        {
+            BuoyRange=-1;BuoyCrab=0;
+            int pot=Buoy(hull,clock);
+            if(pot<0)pot=Buoy(hull,clock,float.MaxValue);
+            if(pot<0)return;
+            V to=Pots[pot].Point-hull.World(NorthboundHull.Launcher); // From the launcher to the buoy.
+            BuoyRange=(int)Inlet.Range(to,V.Zero);BuoyCrab=Crab(Pots[pot],clock);
+            BuoyBearing=((int)(MathF.Atan2(to.X,to.Z)*57.29578f)+360)%360;
+        }
+        // A buoy is close enough to hook. The clock only decides which one, so any clock does here.
+        public bool Hooks(Frame hull)=>Buoy(hull,0)>=0;
+
+        // Books every newly latched basket, and the lost grade of a booked one. commit: changes the company's hold
+        // and says whether it accepted. Null in practice, where baskets are only counted.
+        public bool Stow(Func<CargoItem[],bool> commit)
+        {
+            bool changed=false;
+            for(int i=0;i<Baskets;i++)
+            {
+                ref var b=ref Live[i];
+                if(b.Place!=BasketPlace.Well || !b.Latched || b.Booked && (b.Marked || b.LostAt==0))continue;
+                var crab=new CargoItem[b.Count];
+                // Basket numbers count from 1, so they can match the lot or school number of a fish. Nothing fills her
+                // boxes yet. Whoever adds that must keep the two kinds of number apart.
+                for(int n=0;n<b.Count;n++) // Crab has no school, so its basket number stands in for one.
+                    crab[n]=new CargoItem(b.Id,n,b.Id,n,MarketFish.KingCrab,b.Air,CrabGrams,Custody.Well,
+                        CommercialHold.LiveSlot+b.Where,b.LostAt==0?-1:b.LostAt);
+                if(commit!=null && !commit(crab))continue;
+                b.Booked=true;b.Marked=b.LostAt!=0;Revision++;changed=true;
+            }
+            return changed;
+        }
+        public int Booked {get{int n=0;foreach(var b in Live)if(b.Booked)n++;return n;}}
+
+        // Everything a guest needs to draw and prompt, about 400 bytes. epoch: trial, the same number as Snapshot.Epoch.
+        public byte[] Write(int epoch,int tick)
+        {
+            using var data=new MemoryStream();using var w=new BinaryWriter(data);
+            void Put(V p){w.Write(p.X);w.Write(p.Y);w.Write(p.Z);}
+            w.Write(epoch);w.Write(tick);w.Write(Revision);
+            w.Write((sbyte)Rail);w.Write((byte)Table);w.Write((byte)Units);
+            w.Write((byte)((Power?1:0)|(Blocked?2:0)|(Winding?4:0)|(TooFast?8:0)));
+            w.Write((short)BuoyRange);w.Write((short)BuoyBearing);w.Write((byte)BuoyCrab);
+            foreach(var p in Pots){w.Write((byte)p.State);Put(p.Point);w.Write(p.Since);w.Write(p.Ground);}
+            foreach(var b in Live)
+            {
+                w.Write((byte)b.Place);w.Write(b.Where);w.Write(b.Count);
+                w.Write((byte)((b.Latched?1:0)|(b.Booked?2:0)|(b.Clock?4:0)));
+                Put(b.Point);w.Write((short)b.Debt);w.Write(b.LostAt);
+            }
+            var a=Pose;
+            foreach(int n in new[]{a.Generation,a.Tick,a.EndTick,a.ReleasedAt,a.ContactAt,a.SetAt,a.CastAt,a.HaulAt,a.TransferAt,a.BrakeTick,a.LowerTick})w.Write(n);
+            w.Write((byte)a.Phase);
+            w.Write((byte)((a.Clear?1:0)|(a.Power?2:0)|(a.Pulling?4:0)|(a.Braking?8:0)|(a.Seated?16:0)|(a.Secured?32:0)|(a.Paused?64:0)));
+            foreach(double x in new[]{a.WaveTime,a.Tilt,a.BuoyS,a.BuoyU,a.BuoyF,a.GaffS,a.GaffU,a.GaffF,a.Feed,a.Gate,a.S,a.U,a.Angle,
+                a.EyeS,a.EyeU,a.HookS,a.HookU,a.Paid,a.Tension,a.GuideLoad,a.Roll,a.Heave,a.Immersion})w.Write((float)x);
+            return data.ToArray();
+        }
+        public const int Bytes=21+PotCount*18+Baskets*22+46+23*4; // Length of every packet.
+        // Guest copy of the host's deck. seenEpoch, seenTick: the newest packet already shown. Null when this one is
+        // damaged, late or from an earlier trial.
+        public static NorthboundShip Read(byte[] data,ref int seenEpoch,ref int seenTick)
+        {
+            if(data==null || data.Length!=Bytes)return null;
+            using var r=new BinaryReader(new MemoryStream(data));
+            V Point()=>new V(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
+            int epoch=r.ReadInt32(),tick=r.ReadInt32();
+            if(epoch<seenEpoch || epoch==seenEpoch && tick<=seenTick)return null;
+            var s=new NorthboundShip{Revision=r.ReadInt32(),Rail=r.ReadSByte(),Table=r.ReadByte(),Units=r.ReadByte()};
+            int f=r.ReadByte();s.Power=(f&1)!=0;s.Blocked=(f&2)!=0;s.Winding=(f&4)!=0;s.TooFast=(f&8)!=0;
+            s.BuoyRange=r.ReadInt16();s.BuoyBearing=r.ReadInt16();s.BuoyCrab=r.ReadByte();
+            for(int i=0;i<PotCount;i++)
+            {
+                s.Pots[i]=new CrabPot{State=(CrabPotState)r.ReadByte(),Point=Point(),Since=r.ReadInt32(),Ground=r.ReadByte()};
+                if(s.Pots[i].Ground>CrabGround.All.Length)return null;
+            }
+            for(int i=0;i<Baskets;i++)
+            {
+                var b=new Basket{Place=(BasketPlace)r.ReadByte(),Where=r.ReadByte(),Count=r.ReadByte()};
+                f=r.ReadByte();b.Latched=(f&1)!=0;b.Booked=(f&2)!=0;b.Clock=(f&4)!=0;
+                b.Point=Point();b.Debt=r.ReadInt16();b.LostAt=r.ReadInt32();
+                s.Live[i]=b;
+                if(b.Place>BasketPlace.Well || b.Where>=(b.Place==BasketPlace.Well?Baskets:6))return null;
+            }
+            var a=new CrabHaulHost.Pose{Id=CrabHaulHost.PotId,Generation=r.ReadInt32(),Tick=r.ReadInt32(),EndTick=r.ReadInt32(),
+                ReleasedAt=r.ReadInt32(),ContactAt=r.ReadInt32(),SetAt=r.ReadInt32(),CastAt=r.ReadInt32(),HaulAt=r.ReadInt32(),
+                TransferAt=r.ReadInt32(),BrakeTick=r.ReadInt32(),LowerTick=r.ReadInt32(),Phase=(SetPhase)r.ReadByte()};
+            f=r.ReadByte();a.Clear=(f&1)!=0;a.Power=(f&2)!=0;a.Pulling=(f&4)!=0;a.Braking=(f&8)!=0;
+            a.Seated=(f&16)!=0;a.Secured=(f&32)!=0;a.Paused=(f&64)!=0;
+            a.WaveTime=r.ReadSingle();a.Tilt=r.ReadSingle();a.BuoyS=r.ReadSingle();a.BuoyU=r.ReadSingle();a.BuoyF=r.ReadSingle();
+            a.GaffS=r.ReadSingle();a.GaffU=r.ReadSingle();a.GaffF=r.ReadSingle();a.Feed=r.ReadSingle();a.Gate=r.ReadSingle();
+            a.S=r.ReadSingle();a.U=r.ReadSingle();a.Angle=r.ReadSingle();a.EyeS=r.ReadSingle();a.EyeU=r.ReadSingle();
+            a.HookS=r.ReadSingle();a.HookU=r.ReadSingle();a.Paid=r.ReadSingle();a.Tension=r.ReadSingle();a.GuideLoad=r.ReadSingle();
+            a.Roll=r.ReadSingle();a.Heave=r.ReadSingle();a.Immersion=r.ReadSingle();
+            s.Pose=a;
+            if(s.Rail<-1 || s.Rail>=PotCount || a.Phase>SetPhase.Secured)return null;
+            seenEpoch=epoch;seenTick=tick;
+            return s;
+        }
+    }
+
+    // Words for the Northbound's stations.
+    public static class CrabGuide
+    {
+        // Prompt for a crew member, or null when no station is in reach. feet: deck position. hooks: a buoy is in reach.
+        public static string Hint(NorthboundShip s,int seat,V feet,bool hooks,bool red)
+        {
+            switch(s.Context(seat,feet,hooks,red,out int arg))
+            {
+                case CrabJob.Launch:return "E  Put a pot on the launcher";
+                case CrabJob.Recover:return "E  Lift this pot";
+                case CrabJob.Lead:return s.Pose.Phase==SetPhase.Feeding?"E  Lead the line into the hauler":"E  Shut the table latch";
+                case CrabJob.Sort:return $"E  Sort {s.Table} crab into a basket";
+                case CrabJob.Lower:return "E  Lower the basket to the hold     G  Put down";
+                case CrabJob.Take:return "E  Take the basket";
+                case CrabJob.Seat:return $"E  Set the basket in well {arg+1}     G  Put down";
+                case CrabJob.Latch:return $"E  Latch well {arg+1}";
+                case CrabJob.Pickup:return "E  Pick up the basket";
+                case CrabJob.Clear:return "E  Clear the return pipe";
+                case CrabJob.Power:return "E  Reset breaker";
+                case CrabJob.Ladder:return arg%2==0?"E  Climb up":"E  Climb down";
+            }
+            if(s.Held(seat)>=0)return "Live crab   /   Intake hatch or a free well     G  Put down";
+            bool post=V.DistanceSquared(feet,NorthboundHull.Guide)<1.21f || V.DistanceSquared(feet,NorthboundHull.Brake)<1.21f;
+            if(post)return s.Rail>=0?Rail(s):s.Table>0?"Clear the sorting table first":hooks && s.Full?"All four baskets are in use":null;
+            return null;
+        }
+        // What the pot at the rail needs next.
+        public static string Rail(NorthboundShip s)
+        {
+            if(s.TooFast)return "Slow down   /   Under 3 knots";
+            if(!s.Power && s.Pose.Phase!=SetPhase.Set)return "No power   /   Reset the breaker below";
+            switch(s.Pose.Phase)
+            {
+                case SetPhase.Ready:case SetPhase.Tilting:return "Hold LMB + RMB  Tip the pot over the rail";
+                case SetPhase.Rolling:case SetPhase.Released:case SetPhase.Sinking:case SetPhase.Settling:return "Pot going down   /   Stand clear";
+                case SetPhase.Set:case SetPhase.Casting:case SetPhase.Recovering:return "Hold RMB  Throw the hook and pull in the buoy line";
+                case SetPhase.Feeding:return "Lead the line into the hauler from the rail";
+                case SetPhase.Gate:return "Hauler gate closing";
+                case SetPhase.Power:case SetPhase.Hauling:return "Hold LMB  Haul";
+                default:return s.Pose.Seated?"Shut the table latch from the rail":
+                    s.Pose.LowerTick>=0?"Pot coming down on the table":
+                    // The brake takes a new press. LMB still held from the haul does nothing.
+                    s.Winding && s.Pose.BrakeTick<0?"Let go of LMB, then hold it to brake":
+                    "Hold LMB  Brake     RMB  Pull the pot in     Release LMB  Lower";
+            }
+        }
+        public static string Water(NorthboundShip s)=>!s.Power?"No power":s.Blocked?"Return pipe blocked":"Running";
+    }
+
+    public sealed partial class Watch
+    {
+        // The Northbound's deck machinery, null aboard the other boats.
+        public NorthboundShip Crab {get;private set;}
+        // Host only. A press on one of the Northbound's own stations. job: what the player's prompt offered.
+        // click: rises with every press of this player, so a repeated message does nothing.
+        public bool CrabRequest(ulong id,int click,CrabJob job,Frame hull)
+        {
+            int i=Find(id);
+            if(Crab==null || id==0 || i<0 || click<=crabClicks[i])return false;
+            ref var s=ref Crew[i];
+            bool crate=s.Hands==HandPose.Crate;
+            if(s.Mode!=Mode.Deck || s.Partner!=0 || s.Patch!=0 && job!=CrabJob.Ladder && job!=CrabJob.Power ||
+                !crate && !CrewRules.Available(s,Box.Owner,Line.User))return false;
+            crabClicks[i]=click;
+            if(!Crab.Use(i,s.Pos,job,hull,Readings.Red!=0,Fishing.Hold.Clock,out V moved))return false;
+            // shortcut: the inside ladders move a person at once, add a climb when there is an animation for it
+            if(moved!=s.Pos)s.Board(moved);
+            s.Hands=Crab.Held(i)>=0?HandPose.Crate:HandPose.Idle;
+            return true;
+        }
+        readonly int[] crabClicks=new int[6];
+        void DropBasket(ulong id)=>DropBasket(Find(id));
+        void DropBasket(int i)
+        {
+            if(Crab==null || i<0 || Crab.Held(i)<0)return;
+            // Someone already over the side drops it where they last stood.
+            Crab.Drop(i,Crew[i].Local?Crew[i].Pos:priorFeet[i]);
+            if(Crew[i].Hands==HandPose.Crate)Crew[i].Hands=HandPose.Idle;
+        }
+        void StepCrab(Command[] inputs,Frame hull)
+        {
+            if(Crab==null)return;
+            for(int i=0;i<6;i++) // A basket falls when its carrier is knocked down, grabbed or washed away.
+                if(Crab.Held(i)>=0 && (Crew[i].Mode!=Mode.Deck || Crew[i].Partner!=0))DropBasket(i);
+            Crab.Step(Crew,inputs,hull,Risk.Water.Pump!=0,Readings.Red!=0,Fishing.Hold.Clock,Fishing.TripSeed);
+            for(int i=0;i<6;i++)
+                if(Crab.Held(i)>=0)Crew[i].Hands=HandPose.Crate;
+                else if(Crew[i].Hands==HandPose.Crate)Crew[i].Hands=HandPose.Idle;
+        }
+    }
+}

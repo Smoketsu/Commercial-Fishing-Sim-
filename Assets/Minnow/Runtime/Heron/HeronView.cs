@@ -194,7 +194,8 @@ namespace Minnow.Heron
                 suits[i]=new HeronSuit(suit);
                 rollers[i]=parts["Steel_Roll"+i/3+i%3];
             }
-            for(int i=0;i<2;i++){hands[i]=Copy("palm");arms[i]=Copy("arm");}
+            // Hidden until Draw needs them. Nobody works the deck in port, so they would hang through the stern.
+            for(int i=0;i<2;i++){hands[i]=Copy("palm");arms[i]=Copy("arm");hands[i].gameObject.SetActive(false);arms[i].gameObject.SetActive(false);}
             foreach(string id in new[]{"swing","camLever","toggle","warning","link","arm","palm","crewPlan","boxP0","boxP1","boxP2","boxP3"})
                 parts[id].gameObject.SetActive(false);
             // Forward-facing consoles need light from aft, below the roof lip.

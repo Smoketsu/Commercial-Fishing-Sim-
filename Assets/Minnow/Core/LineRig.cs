@@ -3,7 +3,7 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     // Removable gear fitted to Tin Minnow's port rail. Both kits need the same space, so only one fits.
-    // Drum is the Blue Heron's own stern net. It replaces every rod, so all six sockets are masked.
+    // Drum is what a bigger boat fishes with instead: the Blue Heron's stern net or the Northbound's pots. It replaces every rod, so all six sockets are masked.
     public enum RailKit : byte { None, Net, Longline, Drum }
 
     // Solid parts of whichever kit is fitted. Shared by the host and by guest prediction.
