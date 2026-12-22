@@ -51,9 +51,9 @@ namespace Minnow
             if(owns(item))return false;
             switch(item)
             {
-                case Installation.Net:return cleared>=1 && !owns(Installation.Heron);
+                case Installation.Net:
                 // The small longline kit bolts to Tin Minnow's rail. Blue Heron buys her own rack below.
-                case Installation.LineKit:return cleared>=1 && !owns(Installation.Heron);
+                case Installation.LineKit:return cleared>=1 && !owns(Installation.Heron) && !owns(Installation.Northbound);
                 case Installation.Heron:return cleared>=2;
                 case Installation.Rack:case Installation.Icer:return cleared>=2 && owns(Installation.Heron);
                 case Installation.Northbound:return cleared>=4; // The third boat, from the design.

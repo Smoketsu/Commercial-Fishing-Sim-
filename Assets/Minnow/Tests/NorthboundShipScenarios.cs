@@ -192,7 +192,7 @@ namespace Minnow
             // Two people set a pot, then one person alone sets the next one 25 m on.
             t.Stand(1,NorthboundHull.Brake);t.Stand(2,NorthboundHull.Guide);
             t.Must(1,CrabJob.Launch);t.Work(1,2,"set");
-            Check(ship.Pots.Count(p=>p.State==PotState.Down)==1 && ship.Pots[0].Ground==2,"a pot soaks on the ground");
+            Check(ship.Pots.Count(p=>p.State==CrabPotState.Down)==1 && ship.Pots[0].Ground==2,"a pot soaks on the ground");
             t.Hull=Ship(home+new V(0,0,25));t.Stand(1,V.UnitZ*-6.2f);
             t.Must(2,CrabJob.Launch);t.Work(2,2,"set alone");
             // Leaving the ground costs most of the catch.
@@ -205,7 +205,7 @@ namespace Minnow
             Check(ship.BuoyCrab==20 && ship.BuoyRange<2,"the full pot is offered first, "+ship.BuoyCrab+" crab at "+ship.BuoyRange);
             int stock=ship.Stock[1];
             t.Stand(1,NorthboundHull.Brake);t.Must(1,CrabJob.Recover);t.Work(1,2,"lift");
-            Check(ship.Table==20 && ship.Stock[1]==stock-20 && ship.Pots[0].State==PotState.Aboard,"twenty crab on the table, got "+ship.Table);
+            Check(ship.Table==20 && ship.Stock[1]==stock-20 && ship.Pots[0].State==CrabPotState.Aboard,"twenty crab on the table, got "+ship.Table);
             t.Hull=Ship(home+new V(0,0,25));
             t.Run(20);Check(ship.Hooks(t.Hull) && !t.Do(1,CrabJob.Recover),"the table must be cleared first");
             // Below with the crab. Only a latched basket gets water and counts.
@@ -290,7 +290,7 @@ namespace Minnow
             Check(NorthboundShip.Read(data,ref epoch,ref tick)==null && NorthboundShip.Read(new byte[40],ref epoch,ref tick)==null &&
                 NorthboundShip.Read(ship.Write(2,200),ref epoch,ref tick)==null,"late, old and broken packets are ignored");
             t.W.StartTrip(6);
-            Check(t.Ship!=ship && t.Ship.Booked==0 && t.Ship.Pots.All(p=>p.State==PotState.Aboard),"fresh trip");
+            Check(t.Ship!=ship && t.Ship.Booked==0 && t.Ship.Pots.All(p=>p.State==CrabPotState.Aboard),"fresh trip");
         });
 
         // The numbers of NorthboundHull in the same forces as Vessel.Drive, without Unity. See HeronStability.
@@ -357,6 +357,8 @@ namespace Minnow
             bool Allowed(int cleared,params Installation[] owned)=>Commercial.Allowed(Installation.Northbound,cleared,owned.Contains);
             Check(!Allowed(3) && Allowed(4) && Allowed(4,Installation.Heron) && !Allowed(4,Installation.Northbound) &&
                 Commercial.Cost(Installation.Northbound)==5200,"$5,200 after the fourth contract");
+            foreach(var kit in new[]{Installation.Net,Installation.LineKit})
+                Check(Commercial.Allowed(kit,4,_=>false) && !Commercial.Allowed(kit,4,i=>i==Installation.Northbound),"no kit that she cannot fit");
             string folder=Path.Combine(Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);
             try

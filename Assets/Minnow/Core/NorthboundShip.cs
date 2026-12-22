@@ -25,10 +25,10 @@ namespace Minnow
         }
     }
 
-    public enum PotState : byte { Aboard, Rail, Down }
+    public enum CrabPotState : byte { Aboard, Rail, Down }
     public struct CrabPot
     {
-        public PotState State;
+        public CrabPotState State;
         public V Point;         // Buoy in the world while the pot is down.
         public int Since;       // Trip clock when it reached the bottom.
         public byte Ground;     // Crab ground it stands on plus 1, 0 on poor bottom.
@@ -104,7 +104,7 @@ namespace Minnow
         int At(BasketPlace place,int where)=>Array.FindIndex(Live,b=>b.Place==place && b.Where==where);
         int Free=>Array.FindIndex(Live,b=>b.Place==BasketPlace.None);
         public bool Full=>Free<0;
-        int Stowed=>Array.FindIndex(Pots,p=>p.State==PotState.Aboard);
+        int Stowed=>Array.FindIndex(Pots,p=>p.State==CrabPotState.Aboard);
 
         // Crab in a pot after soaking until clock, before the stock of its ground is counted.
         static int Soaked(in CrabPot p,int clock)=>
@@ -117,7 +117,7 @@ namespace Minnow
             int best=-1;float near=BuoyReach;V rail=hull.World(NorthboundHull.Launcher);
             for(int i=0;i<PotCount;i++)
             {
-                if(Pots[i].State!=PotState.Down)continue;
+                if(Pots[i].State!=CrabPotState.Down)continue;
                 float d=Inlet.Range(Pots[i].Point,rail);
                 if(d<=near){near=d;best=i;}
             }
@@ -167,12 +167,12 @@ namespace Minnow
             switch(expected)
             {
                 case CrabJob.Launch:
-                    Rail=Stowed;Begin(Rail);Pots[Rail].State=PotState.Rail;landing=0;
+                    Rail=Stowed;Begin(Rail);Pots[Rail].State=CrabPotState.Rail;landing=0;
                     break;
                 case CrabJob.Recover:
                     Rail=buoy;landing=Crab(Pots[Rail],clock);
                     if(Pots[Rail].Ground!=0)Stock[Pots[Rail].Ground-1]-=landing;
-                    Pots[Rail].State=PotState.Rail;Pose=hosts[Rail].Read();
+                    Pots[Rail].State=CrabPotState.Rail;Pose=hosts[Rail].Read();
                     break;
                 case CrabJob.Lead:lead=true;break;
                 case CrabJob.Sort:
@@ -263,7 +263,7 @@ namespace Minnow
             {
                 V at=Fishery.Flat(hull.World(NorthboundHull.Launcher));
                 int ground=CrabGround.Nearest(at);
-                Pots[Rail]=new CrabPot{State=PotState.Down,Point=at,Since=clock,
+                Pots[Rail]=new CrabPot{State=CrabPotState.Down,Point=at,Since=clock,
                     Ground=(byte)(Inlet.Range(at,CrabGround.All[ground].Point)<=CrabGround.Radius?ground+1:0)};
                 Rail=-1;Search(hull,clock);
             }
@@ -279,7 +279,7 @@ namespace Minnow
             V rail=hull.World(NorthboundHull.Launcher);
             foreach(var p in Pots)
             {
-                if(p.State!=PotState.Down)continue;
+                if(p.State!=CrabPotState.Down)continue;
                 int range=(int)Inlet.Range(p.Point,rail),crab=Crab(p,clock);
                 if(BuoyRange>=0 && (crab<BuoyCrab || crab==BuoyCrab && range>=BuoyRange))continue;
                 BuoyRange=range;BuoyCrab=crab;
@@ -347,7 +347,7 @@ namespace Minnow
             int f=r.ReadByte();s.Power=(f&1)!=0;s.Blocked=(f&2)!=0;s.Winding=(f&4)!=0;s.TooFast=(f&8)!=0;
             s.BuoyRange=r.ReadInt16();s.BuoyBearing=r.ReadInt16();s.BuoyCrab=r.ReadByte();
             for(int i=0;i<PotCount;i++)
-                s.Pots[i]=new CrabPot{State=(PotState)r.ReadByte(),Point=Point(),Since=r.ReadInt32(),Ground=r.ReadByte()};
+                s.Pots[i]=new CrabPot{State=(CrabPotState)r.ReadByte(),Point=Point(),Since=r.ReadInt32(),Ground=r.ReadByte()};
             for(int i=0;i<Baskets;i++)
             {
                 var b=new Basket{Place=(BasketPlace)r.ReadByte(),Where=r.ReadByte(),Count=r.ReadByte()};
