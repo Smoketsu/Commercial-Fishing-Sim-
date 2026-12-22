@@ -31,6 +31,13 @@ for spot, size, m in (((0, 0, .25), (1, 2, .5), paint("Red", (1, 0, 0, 1), 0, .7
     bpy.context.object.data.materials.append(m)
 """
 
+# The same block with the knob as a moving part, hinged where it meets the block.
+HINGED = SAMPLE + """
+bpy.context.object.name = "Move_Knob"
+for v in bpy.context.object.data.vertices: v.co.y -= .5
+bpy.context.object.location.y += .1
+"""
+
 assert astra.script_in("Sure\n```python\nimport bpy\n```\n") == "import bpy\n"
 assert astra.script_in("DONE") is None
 for bad in ("import os", "from subprocess import run", "open('x')", "__import__('os')"):
@@ -108,6 +115,22 @@ with tempfile.TemporaryDirectory() as temp:
     points = points / (points[:, 0].max() * 2)                # back to metres, block is 1 m wide
     assert np.allclose(points.max(0), (.5, .5, 1.2), atol=.01), points.max(0)
     assert np.allclose(points.min(0), (-.5, 0, -1), atol=.01), points.min(0)
+    # A moving part must arrive in Unity's axes as a child on its hinge, with the other textures shared.
+    (folder / "hinged").mkdir()
+    options.tris = 24
+    stats, error = astra.build(HINGED, "Block", folder / "hinged", options)
+    assert not error, error
+    assert stats["triangles"] == 24 and stats["depth_m"] == 2.2, stats
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.fbx(filepath=str(folder / "hinged/Block.fbx"))
+    knob, block = bpy.data.objects["Knob"], bpy.data.objects["Block"]
+    assert knob.parent == block and len(knob.data.polygons) == 6 and len(block.data.polygons) == 6
+    assert np.allclose(knob.matrix_world.translation, (0, -1, .25), atol=.001), knob.matrix_world
+    reach = np.array([knob.matrix_world @ v.co for v in knob.data.vertices])
+    assert np.allclose(reach.min(0), (-.1, -1.2, .15), atol=.001) and np.allclose(reach.max(0), (.1, -1, .35), atol=.001), reach
+    root = parse_fbx.parse(str(folder / "hinged/Block.fbx"))[0]
+    turns = [p.props[4:7] for p in find(root, b"P") if p.props[0] == b"Lcl Rotation"]
+    assert np.allclose(turns, 0, atol=.001), turns            # Unity must not see a tilted hinge
 # A request that fails during review must still save the version that worked.
 with tempfile.TemporaryDirectory() as temp:
     replies = iter([("first", "```python\nscript\n```")])     # one good answer, then the plan runs out

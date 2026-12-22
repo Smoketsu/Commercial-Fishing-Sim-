@@ -188,8 +188,9 @@ namespace Minnow.Marine
             View.Tip=new V(-d.Z,-r.Depth,d.X);
             View.Prompt=r.Phase switch {
                 RodPhase.Waiting=>"Watch the line", RodPhase.Dip=>"Bite!   Click to strike",
-                RodPhase.Alongside=>"Click to lift",RodPhase.Fighting=>r.Warning?"Brace for a run":r.Slack>.06f?"Recover slack":r.Surge?"Run":
-                    guide.Hint switch {RodHint.Ease=>"Ease off",RodHint.Raise=>"Reel and lift",_=>"Reel and lower"},
+                RodPhase.Alongside=>"Click to lift",RodPhase.Fighting=>r.Warning?"Brace for a run":
+                    // The guide holds each hint until the line has clearly changed, so the words do not flicker.
+                    guide.Hint switch {RodHint.Slack=>"Recover slack",RodHint.Ease=>r.Surge?"Run":"Ease off",RodHint.Raise=>"Reel and lift",_=>"Reel and lower"},
                 _=>r.Phase.ToString()};
             if(follow&&(r.Phase==RodPhase.Fighting||r.Phase==RodPhase.Alongside)){
                 float yaw=r.SwimYaw*PI/128f;

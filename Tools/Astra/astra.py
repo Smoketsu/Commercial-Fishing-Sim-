@@ -50,7 +50,10 @@ Hard rules:
 - Every mesh needs a material whose surface is a single Principled BSDF. Only Base Color,
   Metallic, Roughness and Normal are kept: they are baked to textures. Procedural nodes are
   welcome for wear, grain, rust and salt. No transparency, emission, displacement or mix shaders.
-- Do not unwrap UVs. All objects are joined into one mesh with one texture set after your script runs.
+- Do not unwrap UVs. All objects but moving parts are joined into one mesh with one texture set after your script runs.
+- Only when the request asks for a moving part: name that one object Move_<Part>, for example
+  Move_Lid, with its object origin on the hinge. It stays a separate child on the same texture.
+  Overlap it with the body so no gap opens when it turns.
 - Prefer bmesh and bpy.data over bpy.ops where practical. The script runs without a window.
 """
 

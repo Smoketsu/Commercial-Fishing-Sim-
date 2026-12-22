@@ -99,3 +99,36 @@ The mackerel is shorter than today's 48 cm because that is closer to a usual one
 | --- | --- |
 | Fish in packing practice | Uses the detailed cod and mackerel already in species practice |
 | Blue Heron surfaces | Worn paint and rust textures on the existing shapes, after its frame rate is measured |
+
+## Shark for Bell Bank
+
+Run with `--size 1024`. The tail is a moving part, so it needs a `build.py` that knows `Move_` names.
+
+| Name | Triangles | Request |
+| --- | --- | --- |
+| Porbeagle | 3000 | One adult porbeagle shark, 3.0 m from nose to upper tail tip, swimming pose, straight along its length, nose toward -Y, back up. True proportions: stout spindle body, pointed cone snout, five gill slits, large dark eye, mouth closed, long pectoral fins held slightly down, small second dorsal and anal fins, a flat keel each side of the tail stalk, and a crescent tail with the upper lobe a little longer. The first dorsal fin is tall and upright, starts above the pectoral fins, and has a pale patch at its lower rear edge. Players mostly see that fin and the upper tail tip above the water from 5 to 40 m away, and a dark back just below the surface, so spend triangles on those outlines and on a smooth back. Dark blue-grey back, ragged edge to a white belly, wet skin, a few old pale scratches and nicks in the fin edges. No blood, no wounds. The tail is a moving part: one object named Move_Tail with the rear 0.75 m of the body and the tail fin, its origin on the middle line of the body at its front end. Round off its front end and let it reach 5 cm inside the body, so no gap opens when it swings 25 degrees either way. |
+
+## Second round: what is still a simple shape beside the new gear
+
+Once the approved models are in the scenes, these are the plain shapes left next to them. Fish use the packing-tray fish finish above, with their own colours. Everything else uses this one.
+
+**Finish:** "Part of the working deck of a small Atlantic fishing boat. Photorealistic. Marine green enamel worn to bare galvanised steel on working edges, rust streaks at welds and bolts, salt stains, fish scales in corners, wet surfaces. No lettering."
+
+For HaulerStand, HaulerSheave, BrailScoop and LandingWell add `--picture Tools/Astra/Sources/TinMinnow.jpg` and put this first: "The picture is our boat: match how its paint has faded, chipped and streaked."
+
+| Name | Budget | Texture | Request |
+| --- | --- | --- | --- |
+| PackingHerring | 8000 | 1024 | Atlantic herring, 0.26 m from snout to tail. Slim, deep-sided body pressed flat from side to side, lower jaw jutting past the upper, one small soft dorsal fin at mid length, small pelvic fins directly below it, no finlets, deeply forked tail. Large loose silver scales, a few missing. Blue-green back fading to bright silver sides with a pink sheen, silver-white belly. No spots, no bars, no side line. |
+| LandedHalibut | 12000 | 2048 | Atlantic halibut, 1.10 m from snout to tail, 0.48 m wide across the fins, 0.09 m thick. A flatfish lying on its white blind side with both eyes up on the right side of the body, large mouth reaching below the eye, side line arching over the pectoral fin, long fringing fins that are widest at the middle, tail with a slightly hollow edge. Mottled olive to dark chocolate brown, smooth wet skin. Head toward -Y. |
+| FishBox | 8000 | 2048 | Closed insulated fish box, 0.64 m wide, 0.42 m deep, 0.33 m high. Scuffed blue-green moulded body with ribs and a recessed hand grip at each end, thick off-white lid 0.04 m high overhanging by 0.01 m, two black rubber latches on the front, a drain plug low at one end. |
+| LineTub | 10000 | 2048 | Open longline tub, 0.55 m wide, 0.55 m deep, 0.55 m high. Scuffed blue-green plastic with a thick rolled rim, two rope handles, drain holes. A loosely flaked coil of tan tarred ground line, 8 mm thick, fills it to 0.35 m. The rim is bare because hooks are added separately. No hooks. |
+| HaulerStand | 14000 | 2048 | Stand of a small rail-mounted line hauler, without its wheel or lever. The crew stands at the front and the sea is at the back. A bolted foot plate 0.45 m wide and 0.50 m deep, a round post 0.15 m across, and on top a hydraulic motor box 0.36 m wide, 0.2 m high, its top 1.0 m up, reaching from 0.17 m behind the centre to 0.27 m in front of it. On the box top: a slot 0.2 m in front of the centre where a separate lever will fit, and a red stop button in line with it, 0.13 m to the right. A horn cleat on a bracket, 0.26 m to the right of the centre, 1.02 m up, horns pointing left and right. A clamp reaching 0.35 m behind the centre at 1.01 m up, to grip a rail. A braced arm rising from the box to a two-sided fork 0.59 m behind the centre, whose axle hole is 1.23 m up. The fork has a clear gap 0.12 m wide and 0.30 m across for a separate wheel. Two hydraulic hoses. |
+| HaulerSheave | 6000 | 1024 | Wheel of a line hauler only, lying with its axle left to right. 0.274 m across, 0.10 m along the axle. Two pressed steel discs with five lightening holes each, and a deep V groove between them lined with black ribbed rubber worn smooth at the bottom. One yellow paint mark on a disc so turning shows. |
+| BrailScoop | 12000 | 2048 | Brailing scoop for lifting small fish out of a net, hanging as if from a crane. A round hoop 0.62 m across of 0.036 m yellow-painted steel pipe, 0.42 m above the lowest point. A deep bag of dark green knotted twine below it, modelled as real strands with a mesh about 0.06 m, gathered at the bottom by a rope purse ring. Three ropes rise from the hoop to one steel ring 0.75 m above the lowest point. Empty. |
+| LineWeight | 3000 | 1024 | Longline end weight, 0.12 m across and 0.34 m high. A cast iron cylinder with rounded edges, rough rusty casting, chipped yellow paint, and a welded steel eye on top. |
+| LandingWell | 12000 | 2048 | Receiving hopper for wet fish, 0.74 m wide, 0.76 m deep, 0.87 m high, open at the top. Folded steel sides on four short legs with bolted feet, a rolled galvanised rim, a smooth floor inside that slopes down to the front. In the front, two outlet openings side by side, each 0.24 m wide and 0.24 m high, centred 0.17 m left and right of the middle and 0.56 m up, with guide rails for separate sliding gates and one shared drip lip. No gates, no fish. |
+| FilletKnife | 3000 | 1024 | Fish filleting knife lying flat, 0.39 m long, point toward -Y. Slim flexible stainless blade 0.25 m long with sharpening marks, worn black textured plastic handle. Clean, no blood. |
+| CodLoin | 4000 | 1024 | One raw skinless cod loin lying flat, 0.385 m long, 0.12 m wide, 0.044 m thick, thick end toward -Y. Pearly white translucent flesh with soft natural flakes, a faint pink centre line and wet highlights. No blood, no bones. |
+| WorkGlove | 8000 | 1024 | One left-hand commercial fishing glove with a hand inside, 0.12 m across the knuckles and 0.25 m long. Orange PVC with a rough textured palm, creases at the joints, scuffed fingertips, slime and scales, short knitted cuff. Fingers toward -Y, slightly curled as if about to grip, palm down. The cuff is closed by a dark disc so nothing hollow shows. |
+
+Herring lie in tens in the well, so theirs is the small budget.

@@ -31,7 +31,7 @@ namespace Minnow
             if(!drillWorking || Plant==null || seat<0)return new Command{Seq=seq,Yaw=yaw,Pitch=pitch};
             if(!net.IsServer)self.Pos=predicted.Pos;
             var cmd=shipDrill.Step(seq,self,shipSeen,seat,out var job,out bool alt);
-            if(shipDrill.AtNet){yaw=265;pitch=14;} // Look at the ring over the port rail while waiting.
+            if(shipDrill.Watching){yaw=260;pitch=22;} // From the port rail down to the middle of the ring.
             else {yaw=cmd.Yaw;pitch=12;}
             if(job!=Chore.None)local.ShipOrderRpc(latest.Epoch,++shipClick,(byte)job,alt);
             return cmd;
@@ -126,7 +126,7 @@ namespace Minnow
                 {placed=Time.unscaledTime;DrillSchool();}
                 bool box=latest.Get(Me).Hands==HandPose.Crate;
                 string step=drillHost?box?"Hold with crate":w.Waiting>0?"Chute":"":
-                    w.NetPhase==2?"Net set":w.NetPhase==3?"Net hauling":w.Raw>0?"Sorting table":box?"Crate on deck":"";
+                    w.NetPhase==2 && shipDrill.Watching?"Net set":w.NetPhase==3?"Net hauling":w.Raw>0?"Sorting table":box?"Crate on deck":"";
                 if(step!="" && step!=shown && !File.Exists(Path.Combine(drillDir,step+".png")))
                 {shown=step;yield return new WaitForSecondsRealtime(.7f);yield return DrillPicture(step);}
                 yield return null;
