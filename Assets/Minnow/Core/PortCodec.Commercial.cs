@@ -64,7 +64,7 @@ namespace Minnow
             if(format!=Format.Public)t.CommitId=new Guid(r.ReadBytes(16));
             int n=r.ReadByte();Check(n>=1 && n<=3);
             for(int i=1;i<n;i++)t.targets.Add(r.ReadInt32());
-            n=r.ReadByte();Check(n<=5); // One order for each Installation.
+            n=r.ReadByte();Check(n<=Enum.GetValues(typeof(Installation)).Length); // One order for each Installation.
             for(int i=0;i<n;i++)t.purchases.Add(new Purchase(r.ReadByte(),r.ReadByte(),r.ReadInt32(),
                 (Installation)r.ReadByte(),r.ReadInt32()));
             if(format==Format.Public)
@@ -73,7 +73,7 @@ namespace Minnow
                 b.LoadGrams=r.ReadInt32();b.LoadCount=r.ReadInt32();b.CargoRevision=r.ReadInt32();
                 b.Freight=ReadBatches(r);
                 Check(b.LoadGrams>=0 && b.LoadGrams<=256000000 && b.LoadCount>=0 && b.LoadCount<=512 &&
-                    b.CargoRevision>=0 && b.Freight.Length<=t.Capacity && b.Freight.Sum(x=>x.Count)<=b.LoadCount &&
+                    b.CargoRevision>=0 && b.Freight.Count(x=>x.Kind!=MarketFish.KingCrab)<=t.Capacity && b.Freight.Sum(x=>x.Count)<=b.LoadCount &&
                     b.Freight.Sum(x=>x.Grams)<=b.LoadGrams &&
                     (b.Stage==TripStage.Sailing || b.LoadGrams==0 && b.LoadCount==0 && b.CargoRevision==0));
             }
@@ -89,15 +89,19 @@ namespace Minnow
         }
         static CargoBatch[] ReadBatches(BinaryReader r)
         {
-            int n=r.ReadByte();Check(n<=20);
+            int n=r.ReadByte();Check(n<=CommercialHold.LiveSlot+CommercialHold.LiveSlots);
+            int well=CommercialHold.LiveSlot; // Lowest live well the next crab basket may stand in.
             var bins=new CargoBatch[n];int slot=0;
             for(int i=0;i<n;i++)
             {
                 var x=bins[i]=new CargoBatch{Slot=r.ReadByte()-1,Kind=(MarketFish)r.ReadByte(),Count=r.ReadByte(),
                     Fresh=r.ReadInt32(),Cents=r.ReadInt32(),Grams=r.ReadInt32()};
-                Check((x.Loose?i==0:x.Slot==slot++) && x.Count>=1 && x.Count<=4 && x.Grams>0 && x.Grams<=2000000);
+                bool crab=x.Kind==MarketFish.KingCrab;
+                Check(crab?x.Slot>=well && x.Slot<CommercialHold.LiveSlot+CommercialHold.LiveSlots:x.Loose?i==0:x.Slot==slot++);
+                if(crab)well=x.Slot+1;
+                Check(x.Count>=1 && x.Count<=(crab?CommercialHold.LiveCount:4) && x.Grams>0 && x.Grams<=500000*x.Count);
                 int unit=x.Kind switch {MarketFish.Mackerel=>2500,MarketFish.Herring=>3750,MarketFish.Cod=>4000,
-                    MarketFish.Halibut=>5500,_=>0};
+                    MarketFish.Halibut=>5500,MarketFish.KingCrab=>1250,_=>0};
                 int extra=x.Fresh-unit*x.Count;
                 Check(unit>0 && extra>=0 && extra<=(x.Kind==MarketFish.Cod?1000*x.Count:0) && extra%1000==0 &&
                     x.Cents>=x.Fresh/2 && x.Cents<=x.Fresh);
@@ -158,7 +162,8 @@ namespace Minnow
                     (unpaid?d.Signer==-1:d.Crew.Contains(d.Signer)) && (!d.Late || d.Ticks==Harbor.DayTicks));
                 Check(!active || d.Deposited==0 && d.Items.Length==0 && d.Awards.Length==0 && d.Ticks==0 &&
                     d.Disaster==Loss.None && !d.Late);
-                Check(d.Boxes.Length+d.Cargo.Length+(d.LooseCount>0?1:0)<=(owned.Contains(Installation.Heron)?12:6));
+                Check(d.Boxes.Length+d.Cargo.Count(x=>x.Kind!=MarketFish.KingCrab)+(d.LooseCount>0?1:0)<=
+                    (owned.Contains(Installation.Northbound)?20:owned.Contains(Installation.Heron)?12:6));
                 Check(d.Packed>=0 && d.Packed>>(3*d.Boxes.Length)==0);
                 for(int k=0;k<d.Boxes.Length;k++)Check(ValidRod(d.InBox(k),d.Boxes[k]) && d.InBox(k)>0);
                 Check(ValidRod(d.LooseCount,d.LooseCents));

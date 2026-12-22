@@ -48,6 +48,7 @@ namespace Minnow
         public float Exposure(V p)
         {
             float harbor=Fade((V.Distance(Fishery.Flat(p),Harbor.Berth)-20)/30);
+            if(Region.Coast!=null)return harbor; // The two lees below are Gull Inlet's.
             return harbor*(1-.86f*Max(Lee(p,77,-16,20),Lee(p,-36,-47,11)));
         }
         public float Swell(V p)

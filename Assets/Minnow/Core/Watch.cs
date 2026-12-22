@@ -38,7 +38,7 @@ namespace Minnow
         {
             int i=Find(0);
             if (id==0 || i<0 || Find(id)>=0) return -1;
-            hand[i]=default;deckMotion[i]=V.Zero;
+            hand[i]=default;deckMotion[i]=V.Zero;crabClicks[i]=0;
             Crew[i]=new Sailor{Id=id};
             Crew[i].Board(Deck.Spawn(i));
             return i;
@@ -48,7 +48,7 @@ namespace Minnow
             NetRig?.Leave(id);
             FreeGear(id);
             Unlink(id);
-            DropCrate(id);
+            DropCrate(id);DropBasket(id);
             if (Pilot==id)
             {
                 Pilot=0; Rudder=0;
@@ -82,7 +82,7 @@ namespace Minnow
             NetRig?.Reset();
             ResetWork();ResetGround();
             ResetFishing();
-            Box.Restore(); Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; Lamp=IceOpen=false; HatchOpen=Deck.Big; // The Heron's service point has no lid.
+            Box.Restore(); Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; Lamp=IceOpen=false; HatchOpen=Deck.Big; // A bigger boat's service point has no lid.
             ResetShip();
             for (int i=0;i<6;i++) if (Crew[i].Id!=0)
             {
@@ -150,7 +150,7 @@ namespace Minnow
                 s.Patch=s.Repair=0;s.Exposed=s.SignalTicks=0;s.Mark=Signal.None;
                 if (action==ActionKey.Overboard)
                 {
-                    s.Mode=Mode.Air; s.Pos=f.World(new V(0,.35f,Deck.Big ? -11.2f:-7.8f));
+                    s.Mode=Mode.Air; s.Pos=f.World(new V(0,.35f,Deck.Pick(-7.8f,-11.2f,-19.2f)));
                     s.Velocity=f.At(s.Pos);
                 }
                 return;
@@ -158,7 +158,7 @@ namespace Minnow
             int rail=Fishing.Owned(s.Id);
             if ((action==ActionKey.OpenIce || action==ActionKey.CloseIce) && rail>=0 && Fishing.At(rail).Phase==RodPhase.Held &&
                 s.Mode==Mode.Deck && Fishery.AtIce(s.Pos,Cargo)) {IceOpen=action==ActionKey.OpenIce;return;}
-            if (action==ActionKey.Drop && s.Hands==HandPose.Crate) {DropCrate(s.Id);return;}
+            if (action==ActionKey.Drop && s.Hands==HandPose.Crate) {DropCrate(s.Id);DropBasket(i);return;}
             if (Fishing.Busy(s.Id) || s.Partner!=0 || Box.Owner==s.Id || s.Hands==HandPose.Crate) return;
             if (action==ActionKey.Drop)
             {
@@ -258,6 +258,7 @@ namespace Minnow
             StepWork(inputs,f);
             StepNet(inputs,f,sea);
             StepShip(inputs,f);
+            StepCrab(inputs,f);
         }
         void StepRing(Frame f, ISea sea, bool pull)
         {
@@ -299,9 +300,9 @@ namespace Minnow
                 if (delta.Length()<1.15f && pull) { BeginClimb(ref s); Line=default; return; }
                 // Route the tether around the nearest side before pulling toward the stern.
                 V local=f.Local(Line.Point);
-                if (local.Z > (Deck.Big ? -9.36f:-5.8f) && pull)
+                if (local.Z > Deck.Pick(-5.8f,-9.36f,-17.36f) && pull)
                 {
-                    local.X=(local.X<0 ? -1:1)*MathF.Max(MathF.Abs(local.X),Deck.Big ? 3.81f:2.74f);
+                    local.X=(local.X<0 ? -1:1)*MathF.Max(MathF.Abs(local.X),Deck.Pick(2.74f,3.81f,5.05f));
                     local.Z-=.09f;
                     Line.Point=f.World(local); Line.Point.Y=sea.Height(Line.Point)+.09f;
                 }

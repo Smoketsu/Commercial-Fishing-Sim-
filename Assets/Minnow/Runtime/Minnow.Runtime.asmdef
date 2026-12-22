@@ -3,6 +3,7 @@
   "references": [
     "Minnow.Core", "Minnow.Longline", "Unity.Netcode.Runtime", "Unity.InputSystem",
     "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.HighDefinition.Runtime",
-    "Unity.Mathematics", "Unity.Collections", "Unity.Networking.Transport"
+    "Unity.Mathematics", "Unity.Collections", "Unity.Networking.Transport",
+    "Unity.Services.Core", "Unity.Services.Authentication", "Unity.Services.Multiplayer"
   ]
 }
