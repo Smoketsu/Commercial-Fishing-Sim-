@@ -295,8 +295,9 @@ namespace Minnow
                 if(GUILayout.Button("Join Blue Heron",GUILayout.Height(30))) Connect(false,boat:Boat.BlueHeron);
                 GUILayout.EndHorizontal();
                 GUILayout.BeginHorizontal();
-                if(GUILayout.Button("Practice  /  Host Ice Strait",GUILayout.Height(30))) HostIceTrial(false);
-                if(GUILayout.Button("On Blue Heron",GUILayout.Height(30))) HostIceTrial(true);
+                if(GUILayout.Button("Practice  /  Host Ice Strait",GUILayout.Height(30))) HostIceTrial(Boat.TinMinnow);
+                if(GUILayout.Button("On Blue Heron",GUILayout.Height(30))) HostIceTrial(Boat.BlueHeron);
+                if(HasNorthbound && GUILayout.Button("On Northbound",GUILayout.Height(30))) HostIceTrial(Boat.Northbound);
                 if(GUILayout.Button("Join",GUILayout.Height(30))) JoinIceTrial();
                 GUILayout.EndHorizontal();
                 if(HasNorthbound)

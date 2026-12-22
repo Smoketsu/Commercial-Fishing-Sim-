@@ -28,19 +28,19 @@ namespace Minnow
             string[] args=Environment.GetCommandLineArgs();
             string seat=TakeOption(args,"-iceSeat"),root=TakeOption(args,"-iceTake");
             if(seat!="Host" && seat!="Guest" || string.IsNullOrEmpty(root) || !Directory.Exists(root) ||
-               !ushort.TryParse(TakeOption(args,"-icePort"),out var udp) || udp<1024)
+               !ushort.TryParse(TakeOption(args,"-icePort"),out var udp) || udp<1024 ||
+               !Enum.TryParse(TakeOption(args,"-iceBoat"),out Boat boat)) // Only the host uses it. The guest learns the boat from the ice.
             {Debug.LogError("Invalid ice drill options");Application.Quit(2);yield break;}
             drillDir=Path.Combine(root,seat);
             if(Directory.Exists(drillDir)){Debug.LogError("Use a fresh folder for each ice drill");Application.Quit(2);yield break;}
             Directory.CreateDirectory(drillDir);
             drillHost=seat=="Host";iceDrill=true;
-            bool heron=Array.IndexOf(args,"-iceHeron")>=0; // Sail the Blue Heron. The guest is not told in advance.
             QualitySettings.vSyncCount=0;Application.targetFrameRate=60;
             yield return null;
             port=udp.ToString();address="127.0.0.1";skipper=drillHost?"DrillHost":"DrillGuest";
             float until=Time.realtimeSinceStartup+180; // Whole drill, in seconds.
             bool Late()=>!running || Time.realtimeSinceStartup>until;
-            if(drillHost){testSeed="83";HostIceTrial(heron);}
+            if(drillHost){testSeed="83";HostIceTrial(boat);}
             else JoinIceTrial();
             if(!running){EndDrill("could not start: "+status);yield break;}
             while(IceNow==null || latest.Tick==0){if(Late()){EndDrill("no ice arrived: "+status);yield break;}yield return null;}

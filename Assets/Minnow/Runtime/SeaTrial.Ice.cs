@@ -9,7 +9,7 @@ namespace Minnow
     // This file starts the Ice Strait practice, carries orders and ice between players, and shows keys and prompts.
     public sealed partial class SeaTrial
     {
-        public const ushort IcePracticeProtocol=108;
+        public const ushort IcePracticeProtocol=120;
         bool iceRequest;              // The next connection is the Ice Strait practice. Set only while Connect runs.
         bool icePractice;             // Hosting or joining that practice, without a company.
         IceState iceSeen;             // What this screen knows about the ice. Null on a trip without any.
@@ -24,12 +24,12 @@ namespace Minnow
         IceState IceNow=>iceSeen!=null && iceSeen.Sea==latest.Epoch && iceSeen.Attached.Length==BoatIce.Plan.Patches.Length?iceSeen:null;
         public IceState LatestIce=>iceSeen;
 
-        // heron: sail the Blue Heron instead of Tin Minnow.
-        public void HostIceTrial(bool heron)
+        public void HostIceTrial(Boat boat)
         {
+            if(boat==Boat.Northbound && !HasNorthbound){status="Generate the Northbound's model first";return;}
             if(!int.TryParse(testSeed,out practiceSeed)){status="Enter an integer seed";return;}
             dynamicPractice=true;iceRequest=true;
-            Connect(true,boat:heron?Boat.BlueHeron:Boat.TinMinnow);
+            Connect(true,boat:boat);
             iceRequest=false;
         }
         // Guests learn which boat it is from the first ice they receive.
@@ -73,7 +73,11 @@ namespace Minnow
         public void ReadIce(byte[] data)
         {
             if(net.IsServer || data==null)return;
-            if(icePractice && data.Length>IceState.BoatByte)FitBoat((data[IceState.BoatByte]&IceState.BigBit)!=0?Boat.BlueHeron:Boat.TinMinnow);
+            if(icePractice && IceState.BoatOf(data) is Boat boat)
+            {
+                if(boat==Boat.Northbound && !HasNorthbound){status="The host sails the Northbound, and this game was built without her model.";net.Shutdown();return;}
+                FitBoat(boat);
+            }
             var next=IceState.Read(data);
             if(next!=null && (iceSeen==null || next.Tick>iceSeen.Tick && next.Sea>=iceSeen.Sea))iceSeen=next;
         }
@@ -116,6 +120,7 @@ namespace Minnow
             if(aim<0 && (h.Has || Deck.Big) && !string.IsNullOrWhiteSpace(fallback))return fallback;
             return IceGuide.Hint(s,h,aim,self.Pos)??fallback;
         }
+        // The bigger boats' readouts share the column and start below these two.
         void IceHud(float w)
         {
             var s=IceNow;
