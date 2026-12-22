@@ -32,6 +32,7 @@ namespace Minnow.LiveCatch
         int generation;                 // Run counter on the host.
         int rank;                       // Reserve Air rank used by the next reset.
         FlowSource heard = FlowSource.Main; // Last flow state announced in a caption.
+        bool turned = true;             // Whether the pump was turning at that caption.
         int answered;                   // Last request whose reply was shown.
         int lost;                       // Number of half-value baskets already announced.
         string caption = "";            // Large message line.
@@ -206,10 +207,10 @@ namespace Minnow.LiveCatch
             int seat = Seat;
             if (seat < 0) return;
             var flow = view.Flow;
-            if (flow != heard)
+            if (flow != heard || view.Turning != turned) // A blocked pump can stop without the flow changing.
                 Say(flow == FlowSource.Main ? "Water is moving again" : flow == FlowSource.Reserve ? "Main power lost. Backup is moving the water" :
                     view.Turning ? "Pump is running but no water is moving. Clear the return valve" : "Pump stopped. No water is moving");
-            heard = flow;
+            heard = flow; turned = view.Turning;
             int half = 0; // Baskets at half value now.
             foreach (var l in view.Lots) if (l.Halved) half++;
             if (half > lost) Say("Crab went too long without water and dropped to half value");

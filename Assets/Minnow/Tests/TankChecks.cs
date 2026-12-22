@@ -263,6 +263,11 @@ namespace Minnow
             var bad = (byte[])data.Clone(); bad[bad.Length - 32 + 17] = 77; bad[4]++; // Impossible place.
             Check(guest.Read(bad) == null, "damaged");
             Check(guest.Read(new TankTrial(2).State.Encode()).Epoch == 2, "new run replaces the old");
+            var edge = new Bench(); // A player at the very edge of reach, and a call on the first tick.
+            Check(edge.Do(1, new V(1.941581f, 12.218421f), Verb.Take, 3) == Answer.Done, "host reaches the pot");
+            Check(TankState.Near(new TankState().Read(edge.S.Encode()).Crew[0].Position, TankState.Pot), "guest reaches the pot");
+            edge.Do(1, ByPot, Verb.CallHold);
+            Check(new TankState().Read(edge.S.Encode())?.CallAt > 0, "a call on tick 0 is seen");
         }
         static void Routes()
         {

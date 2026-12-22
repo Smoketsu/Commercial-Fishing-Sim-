@@ -37,7 +37,7 @@ def main():
                 w.terminate()
     codes = [w.wait(30) for w in windows]  # exit codes: 0 only for a window that finished and closed itself
 
-    results = [p.read_text() if p.exists() else "FAIL no result" for p in (out / "P1.txt", out / "P2.txt")]
+    results = [(p.read_text() if p.exists() else "").strip() or "FAIL no result" for p in (out / "P1.txt", out / "P2.txt")]
     print("\n".join(results))
     errors = [line for n in (1, 2) if (out / f"P{n}.log").exists()
               for line in (out / f"P{n}.log").read_text(errors="replace").splitlines() if "Exception" in line]
