@@ -48,7 +48,7 @@ namespace Minnow
             {
                 at=w.NetPhase==3?Spot(2.6f,3.2f):Spot(.3f,1.45f); // Clear of the stern while the cod end comes in.
                 alt=!t.On;
-                want=!t.On?Chore.Gear:w.NetPhase==0 || w.NetPhase==2 && HaulNow?Chore.Net:Chore.None;
+                want=!t.On?Chore.FitTrawl:w.NetPhase==0 || w.NetPhase==2 && HaulNow?Chore.Net:Chore.None;
             }
             else if(lead && t.Landed && !t.Open && (t.Holds(seat) || !pushes)){at=Spot(HeronTrawl.Knot.X,HeronTrawl.Knot.Y);want=Chore.Untie;}
             else
@@ -62,7 +62,7 @@ namespace Minnow
                     stay=false; // Nothing left that a blade can reach.
                 }
                 bool rack=pushes && t.Pushers[0].Seat!=-1 && t.Pushers[1].Seat!=-1; // Both are taken.
-                if(t.Holds(seat)?!stay:pushes && !rack && bags==0){at=Spot(HeronTrawl.Rack.X,HeronTrawl.Rack.Y);want=Chore.Rack;}
+                if(t.Holds(seat)?!stay:pushes && !rack && bags==0){at=Spot(HeronTrawl.Rack.X,HeronTrawl.Rack.Y);want=t.Holds(seat)?Chore.HangUp:Chore.TakePusher;}
                 else if(!t.Holds(seat) && lying>0 && Closest(t,self,out at))want=Chore.Toss;
                 else {at=lead?Spot(-.3f,6.2f):Spot(2.6f,5);want=Chore.None;}
             }

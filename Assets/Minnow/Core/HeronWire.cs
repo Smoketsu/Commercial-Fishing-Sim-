@@ -33,7 +33,8 @@ namespace Minnow.Heron
             }
             p.Write((byte)255);return m.ToArray();
         }
-        public static HeronWatch Read(byte[] packet,out int seat)
+        // anyone: also accept a packet whose seat is empty. The main game sends one packet to everybody, and nobody may be on deck.
+        public static HeronWatch Read(byte[] packet,out int seat,bool anyone=false)
         {
             using var m=new MemoryStream(packet,false);using var p=new BinaryReader(m);
             seat=p.ReadByte();var mode=p.ReadByte();
@@ -57,7 +58,7 @@ namespace Minnow.Heron
                 if(i>=96||w.Loose[i].On)throw new InvalidDataException();
                 w.Loose[i]=new FreeBox{On=true,X=p.ReadSByte()/120f,Z=p.ReadUInt16()*.001f,Y=p.ReadByte()*.01f,Tilt=p.ReadByte()};
             }
-            if(m.Position!=m.Length||!w.Crew[seat].Active||w.Pilot>=6||w.Waiting>2)throw new InvalidDataException();
+            if(m.Position!=m.Length||!anyone&&!w.Crew[seat].Active||w.Pilot>=6||w.Waiting>2)throw new InvalidDataException();
             return w;
         }
     }

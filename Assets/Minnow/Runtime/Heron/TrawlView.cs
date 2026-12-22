@@ -128,7 +128,7 @@ namespace Minnow.Heron
             for(int n=0;n<2;n++)
             {
                 var p=t.Pushers[n];var tool=tools[n];
-                // Nothing is sent while nobody stands on deck, so a guest may still know a holder who has fallen over the side.
+                // Until the next packet a guest may still know a holder who has just fallen over the side.
                 if(p.Seat<0 || !w.Crew[p.Seat].Active)
                 {
                     // Upright against the starboard bulwark, either side of the place to take them.

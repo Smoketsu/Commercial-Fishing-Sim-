@@ -188,7 +188,8 @@ namespace Minnow
             for(int k=0;k<96;k++)was[k]=Plant.Loose[k].On;
             bool hauling=Plant.NetPhase==3;
             if(hauling && claim!=0 && MathF.Abs(Plant.Knots)>SpillKnots){Release(grounds);Escaped=true;}
-            if(hauling && Trawl.On && astern)Plant.NetTime=MathF.Max(Plant.NetTime,.1f); // The winch waits until they stand clear.
+            Trawl.Blocked=hauling && Trawl.On && astern && Plant.NetTime<=.1f;
+            if(Trawl.Blocked)Plant.NetTime=.1f; // The winch waits until they stand clear.
             Plant.Step();
             Trawl.Tow(Plant,grounds,hull,MaxBoxes-Stowed);
             if(hauling && Plant.NetPhase==0)
@@ -271,14 +272,11 @@ namespace Minnow
             InRing=s.InRing;Aboard=s.Aboard;Booked=s.Booked;Tripped=s.Tripped;Escaped=s.Escaped;
             SchoolRange=s.SchoolRange;SchoolBearing=s.SchoolBearing;
         }
-        // Null when nobody stands on deck, because HeronWire needs one active seat.
         public static byte[] Write(HeronShip s,int epoch)
         {
-            int seat=Array.FindIndex(s.Plant.Crew,h=>h.Active);
-            if(seat<0)return null;
             var trawl=new MemoryStream();
             s.Trawl.Write(new BinaryWriter(trawl));
-            byte[] plant=HeronWire.Write(s.Plant,seat),data=new byte[header+trawl.Length+plant.Length];
+            byte[] plant=HeronWire.Write(s.Plant,0),data=new byte[header+trawl.Length+plant.Length];
             BitConverter.GetBytes(epoch).CopyTo(data,0);
             data[4]=(byte)s.InRing;data[5]=(byte)s.Aboard;data[6]=(byte)s.Booked;
             data[7]=(byte)((s.Tripped?1:0)|(s.Escaped?2:0));
@@ -300,7 +298,7 @@ namespace Minnow
             HeronWatch next;
             try
             {
-                next=HeronWire.Read(data.AsSpan(split).ToArray(),out _);
+                next=HeronWire.Read(data.AsSpan(split).ToArray(),out _,true);
                 var trawl=new MemoryStream(data,header,split-header);
                 next.Trawl=HeronTrawl.Read(new BinaryReader(trawl));
                 if(trawl.Position!=trawl.Length)return false;
@@ -330,12 +328,12 @@ namespace Minnow
             var other=w.Context(seat,true);   // What R would do here.
             var t=w.Trawl;
             if(job==Chore.Untie)return $"E  Untie cod end   /   {t.Bag} fish";
-            if(t.Holds(seat))return job==Chore.Rack?"E  Hang up pusher":"Hold LMB + walk  Push fish     G  Put pusher back";
-            if(job==Chore.Rack)return "E  Take deck pusher";
+            if(t.Holds(seat))return job==Chore.HangUp?"E  Hang up pusher":"Hold LMB + walk  Push fish     G  Put pusher back";
+            if(job==Chore.TakePusher)return "E  Take deck pusher";
             if(job==Chore.None && other==Chore.None && !h.Box)return w.Fault==1 && h.Lower?"Chute jam   /   Lock feed on deck first":null;
             if(job==Chore.Net && w.NetTime<=0 && w.Power && Math.Abs(w.Knots)<=3)
             {
-                string gear=t.On?"trawl":"net",swap=other!=Chore.Gear?"":t.On?"     R  Fit ring net":"     R  Fit trawl";
+                string gear=t.On?"trawl":"net",swap=other==Chore.FitRing?"     R  Fit ring net":other==Chore.FitTrawl?"     R  Fit trawl":"";
                 return w.NetPhase==0?t.Landed?"Empty the cod end first":
                     p.Full?$"Hold full   /   {HeronShip.MaxBoxes} boxes aboard":"E  Shoot "+gear+swap:
                     $"E  Haul {gear}   /   {p.InRing} fish in the {(t.On?"net":"ring")}";
@@ -347,7 +345,7 @@ namespace Minnow
         public static string Net(ShipPacket p)
         {
             var w=p.Plant;var t=w.Trawl;
-            if(t.On && w.NetPhase==3 && w.NetTime<=.1f && w.Power && Math.Abs(w.Knots)<3.5f)return "Stand clear of the stern";
+            if(t.Blocked && w.Power && Math.Abs(w.Knots)<3.5f)return "Stand clear of the stern";
             if(w.NetTime>0)
             {
                 string what=w.NetPhase==1?"Shooting":"Hauling";

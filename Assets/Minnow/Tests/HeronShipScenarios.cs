@@ -308,7 +308,7 @@ namespace Minnow
             {
                 live.Follow(ship,1);
                 byte[] data=ShipPacket.Write(ship,1);
-                if(tick%4==1 && data!=null)guest.Read(data);else guest.Plant?.Step();
+                if(tick%4==1)guest.Read(data);else guest.Plant?.Step();
                 t.Inputs[0]=stower.Step(tick,t.W.Crew[0],live,0,out var a,out bool altA);
                 t.Inputs[1]=deckhand.Step(tick,t.W.Crew[1],guest,1,out var b,out bool altB);
                 if(a!=Chore.None)t.Do(1,a,altA);
@@ -364,7 +364,7 @@ namespace Minnow
         static HeronTrip Trawling(int crew=2) // Trawl fitted and in the water, nothing caught yet.
         {
             var t=new HeronTrip(crew);
-            t.Stand(1,.3f,1.45f);t.Must(1,Chore.Gear,true);
+            t.Stand(1,.3f,1.45f);t.Must(1,Chore.FitTrawl,true);
             t.Must(1,Chore.Net);t.Run(420);
             Check(t.Ship.Plant.NetPhase==2 && t.Ship.Trawl.Bag==0,"trawl is out");
             return t;
@@ -374,13 +374,13 @@ namespace Minnow
             // The ring net stays the gear she sails with, and works as before after a change there and back.
             var t=new HeronTrip(2);
             Check(!t.Ship.Trawl.On,"ring net first");
-            t.Stand(1,.3f,1.45f);t.Must(1,Chore.Gear,true);
-            Check(!t.Do(1,Chore.Gear,true) && t.Ship.Trawl.On,"a second press at once does not swap it back");
-            t.Run(51);t.Must(1,Chore.Gear,true);
+            t.Stand(1,.3f,1.45f);t.Must(1,Chore.FitTrawl,true);
+            t.Run(200);Check(!t.Do(1,Chore.FitTrawl,true) && t.Ship.Trawl.On,"a late second press does not swap it back");
+            t.Must(1,Chore.FitRing,true);
             Check(!t.Ship.Trawl.On && t.Haul()==3,"ring net again");
 
             t=Trawling();var trawl=t.Ship.Trawl;var plant=t.Ship.Plant;var grounds=t.W.Grounds;
-            Check(!t.Do(1,Chore.Gear,true),"no change of gear with the net out");
+            Check(!t.Do(1,Chore.FitRing,true),"no change of gear with the net out");
             TowPast(t,1,.3f,20);
             Check(trawl.Shut && trawl.Bag==0,"too slow to open the mouth");
             int alive=grounds.Groups[1].Stock;
@@ -417,7 +417,7 @@ namespace Minnow
             t.Run(60);
             Check(t.Ship.Stow(box=>hold.Transfer(1,hold.Revision,t.W.Fishing.Hold.Clock,0,box)) && hold.Aboard==bag && hold.Used==boxes,"the whole bag is sold as usual, "+hold.Aboard);
         });
-        static ShipPacket Seen(HeronTrip t){var p=new ShipPacket();p.Follow(t.Ship,1);return p;}
+        static ShipPacket Seen(HeronTrip t){var p=new ShipPacket();Check(p.Read(ShipPacket.Write(t.Ship,1)),"packet");return p;} // As a guest sees it.
 
         // Fish left on deck, people who let go, a storm, and how long the deck takes with fewer or no pushers.
         static void HeronDeckFish()=>OnHeron(()=>
@@ -435,14 +435,14 @@ namespace Minnow
 
             var t=Trawling();var trawl=t.Ship.Trawl;var plant=t.Ship.Plant;
             TowPast(t,1,1.5f);TowPast(t,2,1.5f);
-            t.Stand(2,2.75f,7);t.Must(2,Chore.Rack);
+            t.Stand(2,2.75f,7);t.Must(2,Chore.TakePusher);
             Check(t.W.Crew[1].Hands==HandPose.Pusher && !CrewRules.Available(t.W.Crew[1],0,0) && trawl.Holds(1),"both hands on the pusher");
             t.W.Act(1,ActionKey.Drop,t.Hull);t.Run(1);
             Check(t.W.Crew[1].Hands==HandPose.Idle && !trawl.Holds(1),"put back");
-            Check(!t.Do(2,Chore.Rack),"a quick press does not take it again");t.Run(51);
-            t.Must(2,Chore.Rack);t.W.Crew[1].KnockDown();t.Run(1);
+            Check(!t.Do(2,Chore.HangUp) && !trawl.Holds(1),"a press for hanging it up does not take it again");
+            t.Must(2,Chore.TakePusher);t.W.Crew[1].KnockDown();t.Run(1);
             Check(t.W.Crew[1].Hands==HandPose.Idle && !trawl.Holds(1),"let go when knocked down");t.Run(300);
-            t.Stand(2,2.75f,7);t.Must(2,Chore.Rack);t.W.Leave(2);t.W.Join(3);t.Run(1);
+            t.Stand(2,2.75f,7);t.Must(2,Chore.TakePusher);t.W.Leave(2);t.W.Join(3);t.Run(1);
             Check(!trawl.Holds(1) && t.W.Crew[1].Hands==HandPose.Idle,"a newcomer does not inherit it");
             Check(trawl.Bag>=8,"fish for the next part, "+trawl.Bag);
             t.Stand(1,.3f,1.45f);t.W.Crew[1].Board(new V(2.6f,0,-4));
@@ -476,7 +476,7 @@ namespace Minnow
             Console.WriteLine($"      {left} strays under the second bag, slowest tick with {most} loose fish {busy:F2} ms, {trawl.Loose.Count} left after ten minutes of storm");
             Check(most>=20 && Raw(t.Ship)<=bag && t.Ship.Aboard<=12,"boxes "+t.Ship.Aboard+", loose "+most);
             // A blade on the deck beside the life ring's post does not haul the ring in.
-            t.Stand(3,2.75f,7);t.Must(3,Chore.Rack);t.Stand(3,1.9f,.8f);
+            t.Stand(3,2.75f,7);t.Must(3,Chore.TakePusher);t.Stand(3,1.9f,.8f);
             t.W.Line.State=RingMode.Floating;t.W.Line.Point=t.Hull.World(Deck.Ladder)-V.UnitZ*10;
             t.Inputs[1]=new Command{Seq=1,Keys=Buttons.Reel};t.Run(5);
             Check(Deck.Nearby(t.W.Crew[1].Pos,Mode.Deck,0)==Fixture.Ring && t.W.Line.State==RingMode.Floating,"the ring stays out");
@@ -487,9 +487,12 @@ namespace Minnow
             var seen=new ShipPacket();byte[] data=ShipPacket.Write(t.Ship,2);
             for(int n=0;n<data.Length;n++)Check(!seen.Read(data.Take(n).ToArray()),"cut at "+n);
             Check(seen.Read(data) && seen.Plant.Trawl.Loose.Count==trawl.Loose.Count && seen.Plant.Trawl.On && seen.InRing==t.Ship.InRing,"whole packet");
-            for(int n=15;n<31;n++){ // The trawl's own 16 bytes.
+            for(int n=15;n<32;n++){ // The trawl's own bytes, up to the number of loose fish.
                 var bad=(byte[])data.Clone();bad[n]=255;new ShipPacket().Read(bad); // Refused or not, it must never throw.
             }
+            for(int i=0;i<2;i++)t.W.Crew[i].Mode=Mode.Ghost;
+            t.Run(1);data=ShipPacket.Write(t.Ship,2);
+            Check(!t.Ship.Plant.Crew.Any(h=>h.Active) && seen.Read(data),"guests still hear from an empty deck");
             t.W.StartTrip(5);t.Run(1);
             Check(!HeronHull.Bagged && !t.Ship.Trawl.On && t.Ship.Trawl.Loose.Count==0,"a new trip starts clean");
         });

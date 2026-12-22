@@ -55,15 +55,13 @@ namespace Minnow.Heron
         readonly List<Catch> hopper=new List<Catch>(); // Under the hatch, waiting for a full box of one school.
         readonly List<long> claims=new List<long>();   // Population claims of the fish in the towed net.
         readonly int[] nextThrow=new int[6];           // Plant tick at which each crew slot may throw again.
-        readonly int[] nextRack=new int[6];            // Plant tick at which each crew slot may take or hang up a pusher again.
-        const int pause=50;                            // Ticks after a change of gear or pusher in which a second press does nothing.
-        int nextGear,now;                              // Plant tick at which the gear may change again, and the tick of the last Step.
         Bed bed=new Bed();
         int bags,opened;                               // Bags opened so far, and the plant tick of the last untying.
 
         public bool On;                                // The trawl is on the drum. Otherwise the ring net is.
         public bool Landed {get;private set;}          // The cod end lies on the stern deck with fish in it.
         public bool Open {get;private set;}            // It is untied and running out.
+        public bool Blocked {get;internal set;}        // Somebody stands where the cod end comes down, so the winch waits.
         public int Bag {get;private set;}              // Fish in the net or cod end.
         public V Mouth {get;private set;}              // Mouth of the towed net in the world, at sea level.
         public float Pace {get;private set;}           // Smoothed speed of the mouth, metres a second. Host only.
@@ -81,9 +79,9 @@ namespace Minnow.Heron
             if(h.Box)return Job.None;
             if(alternate && !Holds(seat) && Nearest(h.Pos)>=0)return Job.Toss; // First, so that a fish beside a station is never out of reach.
             if(Landed && !Open && Near(h.Pos,Knot,.6f))return Job.Untie;
-            if(Near(h.Pos,Rack,.8f) && (Holds(seat) || Held(-1)>=0))return Job.Rack;
+            if(Near(h.Pos,Rack,.8f) && (Holds(seat) || Held(-1)>=0))return Holds(seat)?Job.HangUp:Job.TakePusher;
             if(!alternate || Holds(seat))return Job.None;
-            if(w.NetPhase==0 && !Landed && Near(h.Pos,new F(-.48f,1.45f),1.21f))return Job.Gear;
+            if(w.NetPhase==0 && !Landed && Near(h.Pos,new F(-.48f,1.45f),1.21f))return On?Job.FitRing:Job.FitTrawl;
             return Job.None;
         }
         // Slot of the loose fish nearest to p, or -1. p: feet in model metres.
@@ -103,15 +101,12 @@ namespace Minnow.Heron
         {
             switch(job)
             {
-                case Job.Gear: // Two people who press together must not swap it there and back.
-                    if(w.Tick<nextGear)return false;
-                    nextGear=w.Tick+pause;On=!On;return true;
+                case Job.FitTrawl:On=true;return true;
+                case Job.FitRing:On=false;return true;
                 case Job.Untie:Untie(w.Tick);return true;
-                case Job.Rack:
-                    if(w.Tick<nextRack[seat])return false;
-                    if(Holds(seat)){PutBack(seat);return true;}
+                case Job.HangUp:PutBack(seat);return true;
+                case Job.TakePusher:
                     int free=Held(-1); // A pusher still on the rack.
-                    nextRack[seat]=w.Tick+pause;
                     Pushers[free]=new Pusher{Seat=seat,Yaw=w.Crew[seat].Yaw*.017453293f};
                     return true;
                 case Job.Toss:
@@ -124,8 +119,7 @@ namespace Minnow.Heron
         internal void PutBack(int seat)
         {
             int n=Held(seat);
-            if(n<0)return;
-            Pushers[n]=new Pusher{Seat=-1};nextRack[seat]=now+pause;
+            if(n>=0)Pushers[n]=new Pusher{Seat=-1};
         }
         static int Boxes(params List<Catch>[] lists)
         {
@@ -209,7 +203,6 @@ namespace Minnow.Heron
         // One tick on deck. packed: called with each box that is ready for the sorting table.
         internal void Step(HeronWatch w,Action<FishLot> packed)
         {
-            now=w.Tick;
             if(Open && (w.Tick-opened)%10==1)
                 for(int lane=0;lane<7 && net.Count>0;lane++) // Side by side, spaced as in the deck practice.
                 {
@@ -313,10 +306,10 @@ namespace Minnow.Heron
             }
         }
 
-        // ---- Packet: 16 bytes, and 8 for each loose fish. ----
+        // ---- Packet: 17 bytes, and 8 for each loose fish. ----
         internal void Write(BinaryWriter w)
         {
-            w.Write((byte)((On?1:0)|(Landed?2:0)|(Open?4:0)|(Shut?8:0)));w.Write((byte)Bag);
+            w.Write((byte)((On?1:0)|(Landed?2:0)|(Open?4:0)|(Shut?8:0)|(Blocked?16:0)));w.Write((byte)Bag);
             w.Write(Mouth.X);w.Write(Mouth.Z);
             foreach(var p in Pushers){w.Write((sbyte)(p.Down?p.Seat+8:p.Seat));w.Write((short)MathF.Round(p.Yaw*10000));}
             w.Write((byte)Loose.Count);
@@ -330,8 +323,8 @@ namespace Minnow.Heron
         internal static HeronTrawl Read(BinaryReader r)
         {
             int flags=r.ReadByte();
-            if(flags>15)throw new InvalidDataException();
-            var t=new HeronTrawl{On=(flags&1)!=0,Landed=(flags&2)!=0,Open=(flags&4)!=0,Pace=(flags&8)!=0?0:MinPace,Bag=r.ReadByte()};
+            if(flags>31)throw new InvalidDataException();
+            var t=new HeronTrawl{On=(flags&1)!=0,Landed=(flags&2)!=0,Open=(flags&4)!=0,Blocked=(flags&16)!=0,Pace=(flags&8)!=0?0:MinPace,Bag=r.ReadByte()};
             t.Mouth=new V(r.ReadSingle(),0,r.ReadSingle());
             for(int n=0;n<2;n++)
             {

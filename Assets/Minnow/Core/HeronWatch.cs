@@ -7,7 +7,8 @@ namespace Minnow.Heron
 {
     public enum Run : byte { Fishing, Even, Port, Spill, Jam }
     public enum Job : byte { None, Helm, Net, Sort, Cut, Pack, Load, Lock, Take, Brake, Wind, Inspect, Reset, Gate, Stow, Pickup, Power, Ladder, Escape, Chart, Repair, Remove, Release, Return, Unlock,
-        Gear, Untie, Rack, Toss /* The trawl in the main game, see HeronTrawl. */ }
+        // The trawl in the main game, see HeronTrawl. Each names what it leads to, so a press that arrives too late does nothing.
+        FitTrawl, FitRing, Untie, TakePusher, HangUp, Toss }
     public sealed class Hand
     {
         public bool Active,Box,Brace,Duck;
@@ -221,7 +222,7 @@ namespace Minnow.Heron
                 case Job.Pickup:
                     int n=Nearest(h.Pos);if(n<0)return false;
                     h.Box=true;Loose[n]=default;break;
-                case Job.Gear:case Job.Untie:case Job.Rack:case Job.Toss:
+                case Job.FitTrawl:case Job.FitRing:case Job.Untie:case Job.TakePusher:case Job.HangUp:case Job.Toss:
                     if(Trawl==null||!Trawl.Use(this,i,expected))return false;
                     break;
                 default:return false;

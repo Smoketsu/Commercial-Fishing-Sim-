@@ -83,7 +83,6 @@ namespace Minnow
             bool change=shipSent!=sim.Ship.Plant.Revision;
             if(!change && tick%4!=1)return;
             byte[] data=ShipPacket.Write(sim.Ship,epoch);
-            if(data==null)return;
             // Presses, fish and crates go reliably at once. Between those a lost packet does no harm.
             if(change){shipSent=sim.Ship.Plant.Revision;local.ShipChangeRpc(data);}
             else local.ShipMotionRpc(data);

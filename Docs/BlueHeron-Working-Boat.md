@@ -113,6 +113,7 @@ The trawl, in [HeronTrawl.cs](../Assets/Minnow/Core/HeronTrawl.cs). The design h
 | `Knot`, `Rack` | 1.45, 2.8 and 2.75, 7 | Where to stand to untie the bag and to take a pusher. Starboard and forward, model metres |
 | `Arm` | .83 | From the feet to the middle of the blade, metres |
 | `On`, `Landed`, `Open`, `Bag` | | The trawl is fitted, the bag lies on deck, it is untied, and the fish in it |
+| `Blocked` | | Somebody stands where the bag comes down, so the winch waits |
 | `Mouth`, `Pace`, `Shut` | | Where the net's mouth is, its speed, and whether that is too slow to fish |
 | `Pushers` | | For both pushers: crew slot of the holder or −1, blade down, and the way it faces |
 | `Loose` | | Every fish on deck: `Slot`, `At`, `Yaw`, `Fall` (ticks since it went over the hatch) and `Kind` |
