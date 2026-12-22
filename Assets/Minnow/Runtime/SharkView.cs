@@ -14,9 +14,9 @@ namespace Minnow
         const float Near=6;             // Circle at the end of the warning, metres.
         const float Biting=5;           // Circle during the attack, metres.
         const float Pace=3.2f;          // Swimming speed, metres per second.
-        const float Shallow=.3f;        // Depth of the body with the fin showing, metres.
+        const float Shallow=.5f;        // Depth of the body with the fin showing, metres.
         const float Deep=3;             // Depth when hidden or passing under the boat, metres.
-        const float Cut=.6f;            // Depth at which the fin is well under, metres. Its tip is .9 m above the body.
+        const float Cut=.8f;            // Depth at which the fin is well under, metres. Its tip is 1.14 m above the body.
         // Rows of the white water, front to back: metres behind the fin, half width in metres, and thickness of the foam.
         static readonly float[] Back={-.9f,-.4f,.2f,1,2,3.4f,5},Half={.12f,.38f,.5f,.55f,.6f,.7f,.8f},Froth={0,1.2f,1.6f,1.3f,.9f,.45f,0};
 
@@ -42,13 +42,14 @@ namespace Minnow
             root=NetRigView.Group(hull,"Sharks",Vector3.zero);
             Shader lit=Shader.Find("HDRP/Lit");
             if(!lit)lit=ship.panel.sharedMaterial.shader;
-            var back=NetRigView.Paint(paints,lit,"Shark back",new Color(.36f,.41f,.45f),0);
+            var back=NetRigView.Paint(paints,lit,"Shark back",new Color(.15f,.18f,.2f),0);
             var belly=NetRigView.Paint(paints,lit,"Shark belly",new Color(.62f,.65f,.64f),0);
-            if(back.HasProperty("_EmissiveExposureWeight"))
+            var blade=NetRigView.Paint(paints,lit,"Shark back fin",new Color(.5f,.55f,.58f),0); // The part above water.
+            if(blade.HasProperty("_EmissiveExposureWeight"))
             {
                 // Least brightness on screen, whatever the exposure. Without it the fin is as black as a dark sea.
-                back.SetFloat("_EmissiveExposureWeight",0);
-                back.SetVector("_EmissiveColor",new Vector4(.05f,.056f,.06f,1));
+                blade.SetFloat("_EmissiveExposureWeight",0);
+                blade.SetVector("_EmissiveColor",new Vector4(.07f,.077f,.08f,1));
             }
             // Front, rear left, rear right and tip. Corners are repeated so each side is flat.
             Vector3 a=new Vector3(0,0,.5f),b=new Vector3(-.07f,0,-.5f),c=new Vector3(.07f,0,-.5f),d=new Vector3(0,1,-.62f);
@@ -59,7 +60,7 @@ namespace Minnow
                 var body=bodies[i]=NetRigView.Group(root,"Shark "+(i+1),Vector3.zero);
                 NetRigView.Part(body,PrimitiveType.Sphere,back,Vector3.zero,new Vector3(.62f,.52f,2.7f));
                 NetRigView.Part(body,PrimitiveType.Sphere,belly,Vector3.down*.05f,new Vector3(.58f,.46f,2.6f));
-                Fin(body,back,new Vector3(0,.24f,.1f),Quaternion.identity,new Vector3(1,.68f,.62f));
+                Fin(body,blade,new Vector3(0,.24f,.1f),Quaternion.identity,new Vector3(1.1f,.9f,.75f));
                 Fin(body,back,new Vector3(-.2f,-.08f,.45f),Quaternion.Euler(0,0,108),new Vector3(1,.7f,.45f));
                 Fin(body,back,new Vector3(.2f,-.08f,.45f),Quaternion.Euler(0,0,-108),new Vector3(1,.7f,.45f));
                 var tail=tails[i]=NetRigView.Group(body,"Tail",new Vector3(0,.02f,-1.2f));
@@ -82,7 +83,7 @@ namespace Minnow
         // White water of shark i, bent along its circle. angle: its place there, radians. reach: the circle, metres.
         void Wash(int i,float angle,float reach,Ocean ocean)
         {
-            float strength=Mathf.Clamp01((Deep*.3f-depth[i])/.5f); // Fades as the fin goes under.
+            float strength=Mathf.Clamp01((1-depth[i])/.5f); // Fades as the fin goes under.
             for(int row=0;row<Back.Length;row++)
             {
                 float a=angle-Back[row]/Mathf.Max(reach,2);

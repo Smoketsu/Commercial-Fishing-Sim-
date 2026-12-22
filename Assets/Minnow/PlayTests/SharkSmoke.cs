@@ -51,7 +51,7 @@ namespace Minnow
             {
                 for(int i=1;i<=3;i++)
                 {
-                    var tip=pack.Find("Shark "+i).position+Vector3.up*.9f; // Top of its fin.
+                    var tip=pack.Find("Shark "+i).position+Vector3.up*1.14f; // Top of its fin.
                     var at=trial.eyes.WorldToViewportPoint(tip);
                     bool above=tip.y>trial.ocean.DisplayHeight(tip.N())+.3f;
                     if(above && at.z>0 && at.x>.1f && at.x<.9f && at.y>.1f && at.y<.8f)return true;
@@ -80,12 +80,12 @@ namespace Minnow
             for(int i=1;i<=3;i++)
             {
                 var shark=pack.Find("Shark "+i);
-                float over=shark.position.y+.9f-trial.ocean.DisplayHeight(shark.position.N());
+                float over=shark.position.y+1.14f-trial.ocean.DisplayHeight(shark.position.N());
                 if(over>best){best=over;nearest=shark;}
             }
-            var from=nearest.position+nearest.right*3.6f-nearest.forward*1.5f+Vector3.up*2; // Outside the circle, behind it.
-            for(int i=0;i<20;i++) // Let the picture settle.
+            for(int i=0;i<20;i++) // Let the picture settle, keeping beside it.
             {
+                var from=nearest.position+nearest.right*3.6f-nearest.forward*1.5f+Vector3.up*2; // Outside the circle, behind it.
                 close.transform.SetPositionAndRotation(from,Quaternion.LookRotation(nearest.position+Vector3.up*.4f-from));
                 yield return null;
             }
