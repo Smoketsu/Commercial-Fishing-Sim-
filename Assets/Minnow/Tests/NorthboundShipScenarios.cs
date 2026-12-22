@@ -1,0 +1,391 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using Minnow.Pots;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    // The Northbound as a boat of the main game: walking, going overboard, pots, live crab, stability and the shop.
+    public static partial class Scenarios
+    {
+        // Runs a test aboard the Northbound and always puts Tin Minnow back for the tests that follow.
+        static void OnNorthbound(Action test)
+        {
+            Deck.Use(Boat.Northbound);
+            try{test();}finally{Deck.Use(Boat.TinMinnow);}
+        }
+        // A level hull. at: middle of the boat on the water. speed: metres a second ahead.
+        static Frame Ship(V at,float speed=0)
+        {
+            var origin=new V(at.X,NorthboundHull.Float,at.Z);
+            return new Frame(origin,Quaternion.Identity,new V(0,0,speed),V.Zero,origin);
+        }
+        // Every 10 cm cell and height a crew member can walk to from the spawn, using the inside ladders.
+        static List<V> NorthboundFloor()
+        {
+            const float cell=.1f; // Grid spacing in metres.
+            var seen=new HashSet<(int,int,int)>();var open=new Queue<V>();var all=new List<V>();
+            void Add(V p)
+            {
+                p=new V(MathF.Round(p.X/cell)*cell,p.Y,MathF.Round(p.Z/cell)*cell);p.Y=Deck.Floor(p);
+                if(!Deck.Supported(p) || Deck.Blocked(p,1.78f,0))return;
+                if(!seen.Add(((int)MathF.Round(p.X/cell),(int)MathF.Round(p.Y),(int)MathF.Round(p.Z/cell))))return;
+                open.Enqueue(p);all.Add(p);
+            }
+            Add(Deck.Spawn(0));
+            while(open.Count>0)
+            {
+                var p=open.Dequeue();
+                foreach(var d in new[]{V.UnitX,-V.UnitX,V.UnitZ,-V.UnitZ})Add(p+d*cell);
+                for(int i=0;i<4;i++)if(V.Distance(p,NorthboundHull.Ladders[i])<.8f)Add(NorthboundHull.Ladders[i^1]);
+            }
+            return all;
+        }
+
+        static void NorthboundWalk()=>OnNorthbound(()=>
+        {
+            var floor=NorthboundFloor();
+            Check(floor.Count*.01f>170,"room to walk, got "+floor.Count*.01f);
+            void Reach(string what,V at,float reach)=>Check(floor.Any(p=>V.Distance(p,at)<reach),"no way to "+what);
+            Reach("the winch",NorthboundHull.Brake,.3f);Reach("the rail",NorthboundHull.Guide,.4f);
+            Reach("the sorting table",NorthboundHull.Sorting,.3f);Reach("the intake hatch",NorthboundHull.Intake,.3f);
+            Reach("the receiver",NorthboundHull.Receiver,.3f);Reach("the valve",NorthboundHull.Valve,.3f);
+            for(int i=0;i<4;i++)Reach("live well "+i,NorthboundHull.Well(i),.3f);
+            Reach("the foredeck",new V(0,NorthboundHull.Fore,13),.4f);Reach("the engine room",NorthboundHull.Service,.4f);
+            foreach(var f in new[]{Fixture.Helm,Fixture.Chart,Fixture.Lamp,Fixture.Ring,Fixture.Hatch})
+                Check(floor.Any(p=>Deck.Nearby(p,Mode.Deck,0)==f),"no way to the "+f);
+            Check(floor.Any(p=>(Danger.Nearby(p)&1)!=0) && floor.Any(p=>(Danger.Nearby(p)&2)!=0),"both seams can be reached");
+            void Stands(string what,V p)=>Check(!Deck.Blocked(p,1.78f,0) && MathF.Abs(Deck.Floor(p)-p.Y)<.01f,"nobody can stand at "+what);
+            for(int i=0;i<6;i++)Stands("spawn "+i,Deck.Spawn(i));
+            Stands("the helm",Deck.Pilot);Stands("the landing",Deck.Landing);
+            for(int i=0;i<4;i++)Stands("ladder "+i,NorthboundHull.Ladders[i]);
+            // Up the bridge stair and down the engine stair on foot, without a jump of the view.
+            void Climb(V from,V to)
+            {
+                var s=new Sailor{Id=1,Mode=Mode.Deck,Pos=from};var hull=Ship(V.Zero);
+                for(int t=0;t<200;t++)
+                {
+                    float before=s.Pos.Y;
+                    Motor.Step(ref s,new Command{Z=to.Z>from.Z?1:-1},hull,hull,sea,0);
+                    Check(MathF.Abs(s.Pos.Y-before)<.13f,"smooth stair at "+s.Pos);
+                }
+                Check(s.Mode==Mode.Deck && MathF.Abs(s.Pos.Y-to.Y)<.1f,"stair ends at "+s.Pos);
+            }
+            Climb(new V(-1.66f,0,9.3f-17),new V(-1.66f,NorthboundHull.Bridge,5.8f-17));
+            Climb(new V(-1.66f,NorthboundHull.Bridge,5.8f-17),new V(-1.66f,0,9.3f-17));
+            Climb(new V(-1.68f,0,6.1f-17),new V(-1.68f,NorthboundHull.Low,9.2f-17));
+            Climb(new V(-1.6f,NorthboundHull.Low,30-17),new V(-1.6f,0,26.7f-17));
+        });
+
+        static void NorthboundOverboard()=>OnNorthbound(()=>
+        {
+            var still=Ship(V.Zero);
+            var s=new Sailor{Id=1,Mode=Mode.Deck,Pos=new V(-3.3f,0,-5)};
+            Motor.Step(ref s,new Command{X=-1,Keys=Buttons.Jump|Buttons.Sprint},still,still,sea,0);
+            for(int t=0;t<200 && s.Mode!=Mode.Swim;t++)Motor.Step(ref s,new Command{X=-1},still,still,sea,0);
+            Check(s.Mode==Mode.Swim && still.Local(s.Pos).X<-4.8f,"jumps over the rail, "+s.Mode+" "+still.Local(s.Pos));
+            s.Pos=still.World(Deck.Ladder+new V(0,-1.2f,-2));
+            for(int t=0;t<100;t++)Motor.Step(ref s,new Command{Z=1},still,still,sea,0);
+            var w=new Watch();int i=w.Join(1);w.Crew[i]=s;
+            Check(Deck.Nearby(still.Local(s.Pos),s.Mode,0)==Fixture.Ladder,"swimmer finds the ladder "+still.Local(s.Pos));
+            w.Act(i,ActionKey.Use,still);
+            for(int t=0;t<Motor.ClimbTicks+2;t++)w.Tick(new Command[6],still,still,sea);
+            Check(w.Crew[i].Mode==Mode.Deck && V.Distance(w.Crew[i].Pos,Deck.Landing)<.01f,"climbs aboard");
+            Check(V.Distance(SeaMotion.ClimbFeet(1),Deck.Landing)<.01f && MathF.Abs(SeaMotion.ClimbFeet(0).Y-(Deck.Ladder.Y-1))<.01f,
+                "drawn climb meets the rules");
+            // Throw a person from everywhere in every direction. Nobody may hang in the air or sink into the hull.
+            var dice=new Random(4);var floor=NorthboundFloor();
+            float Roll(float lo,float hi)=>lo+(hi-lo)*(float)dice.NextDouble();
+            for(int n=0;n<6000;n++)
+            {
+                var p=floor[dice.Next(floor.Count)];
+                float speed=Roll(0,7),way=Roll(0,6.28f);
+                var body=new Sailor{Id=1,Mode=Mode.Air,Thrown=1,Pos=still.World(p+V.UnitY*.48f),
+                    Velocity=new V(speed*MathF.Cos(way),Roll(-1,6.3f),speed*MathF.Sin(way))};
+                for(int t=0;t<500 && body.Mode==Mode.Air;t++)Motor.Step(ref body,default,still,still,sea,0);
+                Check(body.Mode==Mode.Down || body.Mode==Mode.Swim,"thrown from "+p+" stays "+body.Mode+" at "+still.Local(body.Pos));
+                if(body.Mode==Mode.Swim){Check(p.Y>-1 && p.Y<3,"nobody swims in the hold, from "+p);continue;}
+                Check(!Deck.Blocked(body.Pos,1.78f,0) && Deck.Supported(body.Pos) && MathF.Abs(body.Pos.Y-Deck.Floor(body.Pos))<.01f,
+                    "lands standing room "+p+" "+body.Pos);
+                Check(p.Y>=-1 || body.Pos.Y<.01f,"nobody flies up through the deck from "+p+" to "+body.Pos);
+            }
+            for(int n=0;n<2000;n++)
+            {
+                var p=floor[dice.Next(floor.Count)]+V.UnitY*1.2f;
+                if(Deck.Blocked(p-V.UnitY*Tote.HalfHeight,.37f,0))continue;
+                var tote=new Tote{Mode=ToteMode.Flight,Revision=1,Point=still.World(p),Velocity=new V(Roll(-5,5),Roll(0,4),Roll(-5,5))};
+                for(int t=0;t<1500 && tote.Mode==ToteMode.Flight;t++)tote.Step(still,still,sea,0);
+                Check(tote.Mode!=ToteMode.Flight,"tote keeps bouncing from "+p+" at "+still.Local(tote.Point));
+            }
+        });
+
+        // The Northbound with a crew. Station posts are reached by standing there, as the walk test proves is possible.
+        sealed class CrabTrip
+        {
+            public readonly Watch W=new Watch();
+            public Frame Hull=Ship(CrabGround.All[1].Point);
+            public readonly Command[] Inputs=new Command[6];
+            readonly int[] clicks=new int[7];
+            public NorthboundShip Ship=>W.Crab;
+            public CrabTrip(int crew)
+            {
+                W.StartTrip(5);
+                for(ulong id=1;id<=(ulong)crew;id++)W.Join(id);
+            }
+            public void Run(int ticks=1){while(ticks-->0){W.Tick(Inputs,Hull,Hull,sea);}}
+            public void Overheat(){W.Throttle=1;for(int n=0;n<6000 && Ship.Power;n++)Run();} // Full ahead until the breaker trips.
+            public void Cool(){W.Throttle=0;for(int n=0;n<6000 && W.Readings.Red!=0;n++)Run();}
+            public void Stand(ulong id,V at)
+            {
+                Check(!Deck.Blocked(at,1.78f,0),"stand at "+at);
+                W.Crew[W.Find(id)].Board(at);
+            }
+            public bool Do(ulong id,CrabJob job)=>W.CrabRequest(id,++clicks[id],job,Hull);
+            public void Must(ulong id,CrabJob job)
+            {
+                int i=W.Find(id);
+                Check(Do(id,job),"player "+id+" cannot "+job+", offered "+Ship.Context(i,W.Crew[i].Pos,Ship.Hooks(Hull),false,out _));
+            }
+            public int Misses; // Pots that swung past the table and were lifted again.
+            // Works the pot at the rail by its prompts until it is on the bottom or on the table.
+            // winch, guide: players at the two stations. The same number twice is one person alone.
+            // clumsy: ticks after leaving the water during which nobody touches the brake or the guide line.
+            public void Work(ulong winch,ulong guide,string what,int clumsy=0)
+            {
+                for(int t=0,near=0,left=0;t<9000 && Ship.Rail>=0;t++)
+                {
+                    var p=Ship.Pose;int since=p.Tick-p.TransferAt;bool table=p.TransferAt>0;
+                    if(left>0 && p.TransferAt>left)Misses++;
+                    left=p.TransferAt;
+                    bool lift=p.Phase<=SetPhase.Tilting || p.Phase==SetPhase.Power || p.Phase==SetPhase.Hauling || table && since>=312 && since<579;
+                    bool pull=p.Phase<=SetPhase.Tilting || p.Phase==SetPhase.Set || p.Phase==SetPhase.Casting || p.Phase==SetPhase.Recovering ||
+                        table && since>=451 && since<503;
+                    if(table && near++<clumsy)lift=pull=false;
+                    Array.Clear(Inputs,0,6);
+                    Inputs[W.Find(winch)].Keys|=lift?Buttons.Reel:0;
+                    Inputs[W.Find(guide)].Keys|=pull?Buttons.Ease:0;
+                    if(Ship.Context(W.Find(guide),W.Crew[W.Find(guide)].Pos,false,false,out _)==CrabJob.Lead)Must(guide,CrabJob.Lead);
+                    Run();
+                }
+                Array.Clear(Inputs,0,6);
+                Check(Ship.Rail<0,what+" stuck at "+Ship.Pose.Phase+" tick "+Ship.Pose.Tick);
+            }
+            public void ToWell(ulong id,int well) // From the sorting table to a latched live well.
+            {
+                Stand(id,NorthboundHull.Sorting);Must(id,CrabJob.Sort);
+                Stand(id,NorthboundHull.Intake);Must(id,CrabJob.Lower);
+                Stand(id,NorthboundHull.Receiver);Must(id,CrabJob.Take);
+                Stand(id,NorthboundHull.Well(well));Must(id,CrabJob.Seat);Must(id,CrabJob.Latch);
+            }
+        }
+
+        static void NorthboundCrab()=>OnNorthbound(()=>
+        {
+            foreach(var g in CrabGround.All)
+                Check(Soundings.Suitable(g.Point,CrabGround.Radius) && Soundings.Depth(g.Point)>18,g.Name+" has sea room and depth "+Soundings.Depth(g.Point));
+            var t=new CrabTrip(2);var ship=t.Ship;
+            Check(t.W.Ship==null && t.W.Fitted==RailKit.Drum && !t.W.Shift(1,t.Hull),"none of the other boats' gear");
+            V home=t.Hull.Origin;
+            // Two people set a pot, then one person alone sets the next one 25 m on.
+            t.Stand(1,NorthboundHull.Brake);t.Stand(2,NorthboundHull.Guide);
+            t.Must(1,CrabJob.Launch);t.Work(1,2,"set");
+            Check(ship.Pots.Count(p=>p.State==PotState.Down)==1 && ship.Pots[0].Ground==2,"a pot soaks on the ground");
+            t.Hull=Ship(home+new V(0,0,25));t.Stand(1,V.UnitZ*-6.2f);
+            t.Must(2,CrabJob.Launch);t.Work(2,2,"set alone");
+            // Leaving the ground costs most of the catch.
+            t.Hull=Ship(home+new V(0,0,-60));
+            t.Must(2,CrabJob.Launch);t.Work(2,2,"set off the ground");
+            Check(ship.Pots[2].Ground==0,"poor bottom");
+            Check(!ship.Hooks(Ship(home+new V(0,0,60))),"no buoy in reach out here");
+            t.Run(NorthboundShip.SoakTicks);
+            t.Hull=Ship(home);t.Run(20);
+            Check(ship.BuoyCrab==20 && ship.BuoyRange<2,"the full pot is offered first, "+ship.BuoyCrab+" crab at "+ship.BuoyRange);
+            int stock=ship.Stock[1];
+            t.Stand(1,NorthboundHull.Brake);t.Must(1,CrabJob.Recover);t.Work(1,2,"lift");
+            Check(ship.Table==20 && ship.Stock[1]==stock-20 && ship.Pots[0].State==PotState.Aboard,"twenty crab on the table, got "+ship.Table);
+            t.Hull=Ship(home+new V(0,0,25));
+            t.Run(20);Check(ship.Hooks(t.Hull) && !t.Do(1,CrabJob.Recover),"the table must be cleared first");
+            // Below with the crab. Only a latched basket gets water and counts.
+            t.Stand(1,NorthboundHull.Sorting);t.Must(1,CrabJob.Sort);
+            Check(t.W.Crew[0].Hands==HandPose.Crate && ship.Table==0 && !ship.Stow(null),"both arms full");
+            t.Stand(1,NorthboundHull.Intake);t.Must(1,CrabJob.Lower);
+            Check(t.W.Crew[0].Hands==HandPose.Idle,"hands free");
+            t.Stand(1,NorthboundHull.Receiver);t.Must(1,CrabJob.Take);
+            t.Stand(1,NorthboundHull.Well(2));t.Must(1,CrabJob.Seat);
+            Check(!ship.Stow(null),"an open basket is not booked");t.Must(1,CrabJob.Latch);
+            var hold=new CommercialHold(1,20);
+            bool Commit(CargoItem[] crab)=>hold.Transfer(1,hold.Revision,t.W.Fishing.Hold.Clock,0,crab);
+            Check(ship.Stow(Commit) && !ship.Stow(Commit) && hold.Aboard==20 && hold.Used==0,"booked once, without using a box place");
+            var lot=hold.Batches(t.W.Fishing.Hold.Clock).Single();
+            Check(lot.Cents==25000 && lot.Count==20 && lot.Grams==100000 && lot.Slot==22,"a full basket is worth $250");
+            // The poor pot.
+            t.Hull=Ship(home+new V(0,0,-60));t.Run(20);
+            t.Stand(1,NorthboundHull.Brake);t.Must(1,CrabJob.Recover);t.Work(1,2,"lift the poor pot after a miss",700);
+            Check(t.Misses==1,"a pot that misses the table is lifted again");
+            Check(ship.Table>=3 && ship.Table<=6,"little crab off the ground, got "+ship.Table);
+        });
+
+        static void NorthboundTrouble()=>OnNorthbound(()=>
+        {
+            var t=new CrabTrip(2);var ship=t.Ship;
+            void Catch() // One full pot on the table.
+            {
+                t.Stand(1,NorthboundHull.Brake);t.Stand(2,NorthboundHull.Guide);
+                t.Must(1,CrabJob.Launch);int pot=ship.Rail;t.Work(1,2,"set");
+                ship.Pots[pot].Since-=NorthboundShip.SoakTicks; // A day is too short to soak five pots in turn.
+                t.Must(1,CrabJob.Recover);t.Work(1,2,"lift");
+            }
+            // Too much speed or no power stops the pot, and nothing is lost.
+            t.Stand(1,NorthboundHull.Brake);t.Stand(2,NorthboundHull.Guide);t.Must(1,CrabJob.Launch);
+            t.Overheat();t.Inputs[0].Keys=Buttons.Reel;t.Inputs[1].Keys=Buttons.Ease;t.Run(50);
+            Check(!ship.Power && ship.Pose.Phase==SetPhase.Ready,"no winch without power");
+            t.Hull=Ship(CrabGround.All[1].Point,3);t.Run(50);
+            int at=ship.Pose.Tick;t.Run(50);Check(ship.TooFast && ship.Pose.Tick==at,"waits for the boat to slow down");
+            t.Hull=Ship(CrabGround.All[1].Point);
+            t.Stand(1,NorthboundHull.Service);
+            Check(!t.Do(1,CrabJob.Power),"the engine must cool first");
+            t.Cool();t.Must(1,CrabJob.Power);
+            t.Stand(1,NorthboundHull.Brake);t.Work(1,2,"set");
+            t.Run(NorthboundShip.SoakTicks);t.Must(1,CrabJob.Recover);t.Work(1,2,"lift");
+            // A basket dropped in a fall stays where it fell. A leaver's stays aboard too.
+            t.Stand(1,NorthboundHull.Sorting);t.Must(1,CrabJob.Sort);
+            t.W.Crew[0].KnockDown();t.Run(1);
+            Check(ship.Live[0].Place==BasketPlace.Deck && t.W.Crew[0].Hands==HandPose.Idle,"dropped");
+            t.Run(200);t.Must(1,CrabJob.Pickup);t.W.Leave(1);t.Run(1);
+            Check(ship.Live[0].Place==BasketPlace.Deck,"left behind");
+            t.W.Join(1);t.Stand(1,ship.Live[0].Point);t.Must(1,CrabJob.Pickup);
+            Check(ship.Held(0)==0 && !t.Do(1,CrabJob.Ladder),"no ladders with a basket");
+            t.Stand(1,NorthboundHull.Intake);t.Must(1,CrabJob.Lower);
+            t.Stand(1,NorthboundHull.Receiver);t.Must(1,CrabJob.Take);
+            t.Stand(1,NorthboundHull.Well(0));t.Must(1,CrabJob.Seat);t.Must(1,CrabJob.Latch);
+            var hold=new CommercialHold(1,20);
+            bool Commit(CargoItem[] crab)=>hold.Transfer(1,hold.Revision,t.W.Fishing.Hold.Clock,0,crab);
+            Check(ship.Stow(Commit),"booked");
+            // The return pipe blocks once. Water back in time saves the crab, water too late does not.
+            t.Run(NorthboundShip.BlockAt(5));
+            Check(ship.Blocked && !ship.Flow,"the return pipe blocks");
+            t.Run(CrabWater.Limit-200);Check(ship.Live[0].LostAt==0,"still whole");
+            t.Stand(1,NorthboundHull.Valve);t.Must(1,CrabJob.Clear);t.Run(500);
+            Check(ship.Flow && ship.Live[0].Debt<CrabWater.Limit-600 && !ship.Stow(Commit),"recovers slowly");
+            t.Overheat();t.Run(CrabWater.Limit);
+            Check(ship.Live[0].LostAt!=0 && ship.Stow(Commit) && !ship.Stow(Commit) &&
+                hold.Batches(t.W.Fishing.Hold.Clock).Single().Cents==12500,"a lost grade halves the price once");
+            t.Cool();t.Stand(1,NorthboundHull.Service);t.Must(1,CrabJob.Power);
+            // Four baskets fill her. The fifth pot can come aboard, but its crab has nowhere to go.
+            for(int n=1;n<4;n++){Catch();t.ToWell(1,n);}
+            Check(ship.Full && ship.Stow(Commit) && hold.Aboard==80 && hold.Used==0,"four baskets");
+            Catch();t.Stand(1,NorthboundHull.Sorting);
+            Check(!t.Do(1,CrabJob.Sort) && ship.Stock[1]==0,"no fifth basket, and the ground is fished out");
+            // What guests see.
+            t.Stand(1,NorthboundHull.Brake);
+            byte[] data=ship.Write(3,100);int epoch=-1,tick=0;
+            var seen=NorthboundShip.Read(data,ref epoch,ref tick);
+            Check(data.Length==NorthboundShip.Bytes && data.Length<500 && seen!=null && epoch==3 && tick==100 && seen.Table==ship.Table &&
+                seen.Pots.SequenceEqual(ship.Pots) && seen.Live.Select(b=>(b.Place,b.Where,b.Count,b.Latched,b.LostAt)).SequenceEqual(
+                    ship.Live.Select(b=>(b.Place,b.Where,b.Count,b.Latched,b.LostAt))) && seen.Pose.Phase==ship.Pose.Phase &&
+                Math.Abs(seen.Pose.Immersion-ship.Pose.Immersion)<1e-5,"crew packet "+data.Length);
+            Check(NorthboundShip.Read(data,ref epoch,ref tick)==null && NorthboundShip.Read(new byte[40],ref epoch,ref tick)==null &&
+                NorthboundShip.Read(ship.Write(2,200),ref epoch,ref tick)==null,"late, old and broken packets are ignored");
+            t.W.StartTrip(6);
+            Check(t.Ship!=ship && t.Ship.Booked==0 && t.Ship.Pots.All(p=>p.State==PotState.Aboard),"fresh trip");
+        });
+
+        // The numbers of NorthboundHull in the same forces as Vessel.Drive, without Unity. See HeronStability.
+        static void NorthboundStability()=>OnNorthbound(()=>
+        {
+            const float dt=Motor.Dt,dry=NorthboundHull.DryKg;
+            var centre=Hydro.Centre(dry,0,0);
+            // height: swell in metres, 50 m long. from: 0 is ahead, 90 is abeam. push: starting roll speed, rad/s.
+            (float roll,float pitch,float speed,float sink,float turn) Sail(int ticks,float throttle,float rudder,float height=0,float from=0,float push=0)
+            {
+                var turn=Quaternion.Identity;V at=new V(0,NorthboundHull.Float,0)+centre,velocity=V.Zero,spin=V.Zero;
+                float roll=0,pitch=0,sink=0,a=from*.017453293f,k=2*MathF.PI/50,rate=MathF.Sqrt(9.81f*k);
+                for(int t=0;t<ticks;t++)
+                {
+                    var f=new Frame(at-V.Transform(centre,turn),turn,velocity,spin,at);
+                    V force=-V.UnitY*9.81f*dry,torque=V.Zero;
+                    void Push(V p,V n){force+=n;torque+=V.Cross(p-at,n);}
+                    for(int i=0;i<Hydro.Points;i++)
+                    {
+                        V p=f.World(Hydro.Sample(i));
+                        float sea=height/2*MathF.Sin(k*(p.X*MathF.Sin(a)+p.Z*MathF.Cos(a))+rate*t*dt)*Math.Min(1,t/500f);
+                        Push(p,V.UnitY*Hydro.Lift(sea-p.Y,f.At(p).Y,dry,NorthboundHull.Draft,NorthboundHull.Damping));
+                    }
+                    V fore=V.Normalize(Fishery.Flat(f.Direction(V.UnitZ))),right=V.Cross(V.UnitY,fore);
+                    float surge=V.Dot(velocity,fore),sway=V.Dot(velocity,right);
+                    force+=fore*(throttle*NorthboundHull.Thrust+Hydro.Drag(surge)*NorthboundHull.DragScale*dry)
+                        -right*(sway*(1.3f+.4f*MathF.Abs(sway))*dry);
+                    Push(at-fore*NorthboundHull.SternArm,-right*(rudder*(surge+throttle*1.35f)*NorthboundHull.RudderForce));
+                    torque.Y-=spin.Y*dry*NorthboundHull.YawDamping;
+                    if(t==0)spin.Z=push;
+                    velocity+=force/dry*dt;
+                    var back=Quaternion.Conjugate(turn);
+                    spin+=V.Transform(V.Transform(torque,back)/(NorthboundHull.Inertia*dry),turn)*dt;spin*=1-.6f*dt;
+                    at+=velocity*dt;
+                    float w=spin.Length();
+                    if(w>1e-6f)turn=Quaternion.Normalize(Quaternion.CreateFromAxisAngle(spin/w,w*dt)*turn);
+                    if(t<ticks/3)continue;
+                    roll=Math.Max(roll,MathF.Abs(MathF.Asin(f.Direction(V.UnitX).Y))*57.3f);
+                    pitch=Math.Max(pitch,MathF.Abs(MathF.Asin(f.Direction(V.UnitZ).Y))*57.3f);
+                    sink=Math.Max(sink,MathF.Abs(f.Origin.Y-NorthboundHull.Float));
+                }
+                return (roll,pitch,Fishery.Flat(velocity).Length(),sink,spin.Y);
+            }
+            string Show((float roll,float pitch,float speed,float sink,float turn) r)=>
+                $"roll {r.roll:F1} pitch {r.pitch:F1} speed {r.speed:F2} sink {r.sink:F2} turn {r.turn:F2}";
+            var still=Sail(1500,0,0);
+            Check(still.roll<.1f && still.pitch<.1f && still.sink<.02f,"floats level "+Show(still));
+            var knock=Sail(1500,0,0,push:.4f);
+            Check(knock.roll<1,"rolls back upright "+Show(knock));
+            var cruise=Sail(4500,1,0);
+            Check(cruise.speed>4.8f && cruise.speed<6 && cruise.pitch<4,"cruises near 10 knots "+Show(cruise));
+            var hard=Sail(4500,1,1);
+            Check(hard.turn>.1f && hard.turn<.4f && hard.roll<12,"turns without falling over "+Show(hard));
+            foreach(float from in new[]{0f,45,90})
+            {
+                var storm=Sail(6000,.5f,0,2,from);
+                Check(storm.roll<20 && storm.pitch<15 && storm.sink<3,"storm from "+from+" "+Show(storm));
+            }
+        });
+
+        // The shop rule, a sale through the real books, and a reload.
+        static void NorthboundPurchase()
+        {
+            bool Allowed(int cleared,params Installation[] owned)=>Commercial.Allowed(Installation.Northbound,cleared,owned.Contains);
+            Check(!Allowed(3) && Allowed(4) && Allowed(4,Installation.Heron) && !Allowed(4,Installation.Northbound) &&
+                Commercial.Cost(Installation.Northbound)==5200,"$5,200 after the fourth contract");
+            string folder=Path.Combine(Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                string file=Path.Combine(folder,"test");Guid host=Guid.NewGuid();
+                var p=new Payday(Company.Test(),b=>PortCodec.Save(file,b),77);
+                Check(p.Join(host,"A",1)==0,"join "+p.Error);
+                void Resume(){p=new Payday(PortCodec.Load(file),b=>PortCodec.Save(file,b),77);p.Join(host,"A",1);}
+                Check(p.TestDay(2,1) && p.TestGear(Installation.Northbound,true) && p.TestGear(Installation.Net,true),"test company gets her");
+                Check(p.Book.Trade.Capacity==20 && p.Book.Trade.Fit(RailKit.Net)==RailKit.None,"twenty boxes, no rail kit");
+                Resume();
+                Check(p.Book.Trade.Owns(Installation.Northbound) &&
+                    PortCodec.ReadReport(PortCodec.Report(p.Book)).Trade.Owns(Installation.Northbound),"she survives a reload, and guests see her");
+                Check(p.Depart(1,p.Book.Revision),"first trip aboard her "+p.Error);
+                var f=default(Fishery);
+                CargoItem[] Basket(int id,int well,int lost)=>Enumerable.Range(0,20).Select(n=>new CargoItem(id,n,id,n,MarketFish.KingCrab,0,
+                    NorthboundShip.CrabGrams,Custody.Well,CommercialHold.LiveSlot+well,lost)).ToArray();
+                bool Land(CargoItem[] c)=>p.TransferCargo(p.Book.Generation,p.HoldRevision,ref f,c);
+                Check(!Land(Basket(101,4,-1)) && Land(Basket(101,3,-1)) && !Land(Basket(102,3,-1)) && Land(Basket(102,0,-1)) && Land(Basket(102,0,0)),
+                    "one basket in each of four wells, and a grade lost later");
+                Check(!Land(Basket(101,1,-1)) && Land(LoadBoxes(1,MarketFish.Herring)) && p.HoldCount==44,"a latched basket stays, and boxes still fit");
+                Check(PortCodec.ReadReport(PortCodec.Report(p.Book)).Freight.Length==3,"guests see box and baskets");
+                ReturnToBuyer(p);
+                Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),f),"sale "+p.Error);
+                Check(p.Book.Last.Gross==150+250+125,"box, whole basket and half price basket, got "+p.Book.Last.Gross);
+                Check(p.Pay(1,p.Book.Revision,new[]{0}),"pay "+p.Error);Resume();
+                Check(p.Book.Last.Gross==525 && p.Book.Last.Cargo.Length==3,"receipt reloads");
+            }
+            finally{Directory.Delete(folder,true);}
+        }
+    }
+}
