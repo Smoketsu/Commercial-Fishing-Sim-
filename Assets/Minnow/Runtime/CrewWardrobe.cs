@@ -3,56 +3,43 @@ using UnityEngine;
 
 namespace Minnow
 {
-    /// <summary>What Tools/Crew/export.py wrote to Wardrobe.json: every paint, every piece to wear and the finished looks.</summary>
+    /// <summary>What Tools/Crew/build.py wrote to Wardrobe.json: every slot, the three bodies, the tints and the six usual looks.</summary>
     [Serializable]
     public sealed class CrewWardrobe
     {
-        [Serializable] public sealed class Paint
-        {
-            public string Key,Hex;                               // Name of the surface, and its usual sRGB colour.
-            public float Rough,Metal;                            // 0 polished to 1 matt. 1 is bare metal.
-        }
         [Serializable] public sealed class Slot
         {
-            public string Key;                                   // outfit, hat, hair, eyewear, boots or extra.
-            public string[] Items;                               // Everything that fits there. "none" leaves it bare.
+            public string Key,Title;                             // body, outfit, skin, eyes, nose, mouth, beard, hair, dye or hat, and its name on screen.
+            public string[] Items;                               // Everything to choose from. "none" leaves the slot bare.
         }
-        [Serializable] public sealed class Dye {public string Key,Hex;} // A paint, and the colour that replaces it.
-        [Serializable] public sealed class Look
+        [Serializable] public sealed class Shape
         {
-            public string Name,Shape;                            // Who this is, and the name of the body's FBX.
-            public string[] Worn;                                // One item per slot, in the order of Slots.
-            public Dye[] Dyes;
+            public string Key;                                   // Name of the body's FBX.
+            public Vector3 Face,Stretch;                         // Middle of its head in metres, and how far the shared head parts are stretched to fit.
         }
-        public Paint[] Paints;                                   // Left to right on the paint strip.
+        [Serializable] public sealed class Look {public int[] Worn;} // One item index per slot.
         public Slot[] Slots;
-        public Look[] Looks;                                     // The first six are the six crew places.
+        public Shape[] Shapes;                                   // Same order as the body slot's items.
+        public string[] Skins,Dyes;                              // sRGB hex of each skin tone and hair colour, in slot order.
+        public Look[] Looks;                                     // The six crew places before anyone chooses.
 
-        /// <summary>True when look wears the piece called name, such as hat_crab.</summary>
-        public bool Wears(Look look,string name)
+        const string Saved="minnow.crewLook";                    // PlayerPrefs key. Not part of any company save.
+        /// <summary>This player's own look, or 0 before they have made one.</summary>
+        public static ulong Mine
         {
-            for(int i=0;i<Slots.Length;i++)
-            {
-                string piece=Slots[i].Key+"_"+look.Worn[i];
-                // A cap or a bare head fits under the raincoat's hood. Any other hat needs the hood down.
-                if(piece=="outfit_raincoat" && Hat(look)!="none" && Hat(look)!="cap")piece+="_down";
-                if(piece==name)return true;
-            }
-            return name.StartsWith("body_");
+            get=>ulong.TryParse(PlayerPrefs.GetString(Saved),out ulong look) ? look:0;
+            set{PlayerPrefs.SetString(Saved,value.ToString());PlayerPrefs.Save();}
         }
-        string Hat(Look look)=>look.Worn[Array.FindIndex(Slots,s=>s.Key=="hat")];
-
-        /// <summary>Fills strip with look's colours. frost: 0 for none to 1 for white.</summary>
-        public void Colour(Texture2D strip,Look look,float frost)
+        /// <summary>The items worn in look. place: crew place, 0 to 5, whose usual look fills in when nobody has chosen.</summary>
+        public int[] Worn(ulong look,int place)=>CrewLook.Unpack(look,Array.ConvertAll(Slots,s=>s.Items.Length),Looks[place%Looks.Length].Worn);
+        /// <summary>Index of the slot called key.</summary>
+        public int Find(string key)=>Array.FindIndex(Slots,s=>s.Key==key);
+        /// <summary>True when the piece called name, such as hat_duck, belongs on a crew member in worn.</summary>
+        public bool Wears(int[] worn,string name)
         {
-            for(int i=0;i<Paints.Length;i++)
-            {
-                string hex=Paints[i].Hex;
-                foreach(var dye in look.Dyes)if(dye.Key==Paints[i].Key)hex=dye.Hex;
-                ColorUtility.TryParseHtmlString("#"+hex,out var colour);
-                strip.SetPixel(i,0,Color.Lerp(colour,new Color(.86f,.93f,.96f),frost));
-            }
-            strip.Apply(false);
+            if(name.StartsWith("body_"))return true;
+            for(int i=0;i<Slots.Length;i++)if(name==Slots[i].Key+"_"+Slots[i].Items[worn[i]])return true;
+            return false;
         }
     }
 }

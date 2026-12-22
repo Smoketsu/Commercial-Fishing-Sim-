@@ -24,8 +24,24 @@ namespace Minnow.Editor
         [MenuItem("Minnow/Build all trials in one player (Windows)")]
         public static void Build()
         {
-            if(EditorApplication.isPlayingOrWillChangePlaymode)return;
-            if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
+            var menu=MakeMenu();
+            if(menu==null)return;
+            System.IO.Directory.CreateDirectory("Build/AllTrials");
+            var report=BuildPipeline.BuildPlayer(new[]{Menu}.Concat(menu.scenes).ToArray(),"Build/AllTrials/Minnow.exe",
+                BuildTarget.StandaloneWindows64,BuildOptions.Development);
+            if(report.summary.result!=UnityEditor.Build.Reporting.BuildResult.Succeeded)
+                throw new System.InvalidOperationException("All trials build failed. Inspect the Console.");
+            Debug.Log("All trials built: "+string.Join(", ",menu.titles));
+        }
+
+        [MenuItem("Minnow/Make the main menu scene")]
+        public static void MenuOnly(){MakeMenu();}
+
+        /// <summary>Saves the main menu's scene and returns its menu, or null when the editor is busy or the person cancelled.</summary>
+        public static TrialMenu MakeMenu()
+        {
+            if(EditorApplication.isPlayingOrWillChangePlaymode)return null;
+            if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return null;
             // The pot scene is staged into a folder Unity may rename, so find it by name; newest wins.
             string pots=AssetDatabase.FindAssets("Pair t:Scene").Select(AssetDatabase.GUIDToAssetPath)
                 .Where(p=>p.Contains("NorthboundPair")).OrderBy(p=>System.IO.File.GetLastWriteTimeUtc(p)).LastOrDefault();
@@ -45,13 +61,9 @@ namespace Minnow.Editor
             menu.titles=found.Select(f=>f[0]).ToArray();
             menu.notes=found.Select(f=>f[1]).ToArray();
             menu.scenes=found.Select(f=>f[2]).ToArray();
+            menu.creator=CrewArt.Studio(cam);
             if(!EditorSceneManager.SaveScene(scene,Menu))throw new System.InvalidOperationException("Cannot save the trial menu");
-            System.IO.Directory.CreateDirectory("Build/AllTrials");
-            var report=BuildPipeline.BuildPlayer(new[]{Menu}.Concat(menu.scenes).ToArray(),"Build/AllTrials/Minnow.exe",
-                BuildTarget.StandaloneWindows64,BuildOptions.Development);
-            if(report.summary.result!=UnityEditor.Build.Reporting.BuildResult.Succeeded)
-                throw new System.InvalidOperationException("All trials build failed. Inspect the Console.");
-            Debug.Log("All trials built: "+string.Join(", ",menu.titles));
+            return menu;
         }
     }
 }

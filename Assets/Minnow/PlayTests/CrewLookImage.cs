@@ -1,50 +1,42 @@
 #if UNITY_EDITOR
 using System.Collections;
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
-using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.HighDefinition;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
 namespace Minnow
 {
-    /// <summary>Stands the art-style study's three crew on Tin Minnow's deck and photographs them in the game's own light.</summary>
+    /// <summary>Tries on every piece of the crew's wardrobe, and photographs the crew on deck and the character creation screen.</summary>
     public sealed class CrewLookImage
     {
-        const string Art="Assets/Minnow/Art/Crew/Look/";         // One folder per character: a model and six textures.
-
-        // who: the character's folder. name: Head or Body, the start of the three texture names.
-        static Material Paint(string who,string name)
+        static string Folder()
         {
-            var m=new Material(Shader.Find("HDRP/Lit"));
-            Texture2D Map(string kind)=>AssetDatabase.LoadAssetAtPath<Texture2D>(Art+who+"/"+name+"-"+kind+".png");
-            m.SetTexture("_BaseColorMap",Map("Colour"));
-            m.SetTexture("_NormalMap",Map("Normal"));
-            m.SetTexture("_MaskMap",Map("Mask"));
-            m.SetFloat("_MetallicRemapMin",0);m.SetFloat("_MetallicRemapMax",1);
-            m.SetFloat("_SmoothnessRemapMin",0);m.SetFloat("_SmoothnessRemapMax",1);
-            HDMaterial.ValidateMaterial(m);
-            return m;
+            string folder=Path.Combine(Application.temporaryCachePath,"MinnowCrewLook-"+System.Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            Debug.Log("Crew look captures in "+folder);
+            return folder;
         }
 
         [UnityTest]
-        public IEnumerator FishermanOnDeck()
+        public IEnumerator CrewOnDeck()
         {
             if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)
                 Assert.Ignore("This test requires a graphics device and HDRP.");
             yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
             var trial=SeaTrial.Active;
             var cam=trial.eyes;
-            string folder=Path.Combine(Application.temporaryCachePath,"MinnowCrewLook-"+System.Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(folder);
-            Debug.Log("Crew look captures in "+folder);
+            var closet=trial.view.closet;
+            Assert.That(closet,Is.Not.Null,"Generate Sea Trial again");
+            string folder=Folder();
             const int w=1600,h=1000;                             // Picture size in pixels.
             var rt=new RenderTexture(w,h,24,RenderTextureFormat.ARGB32);
             var image=new Texture2D(w,h,TextureFormat.RGB24,false);
-            trial.inlet.scrub=true;                         // Let this test pick the time of day.
+            trial.inlet.scrub=true;                              // Let this test pick the time of day.
             // The scene is saved with every loose part showing. Put away the cargo, hull leaks, bilge water and tackle.
             trial.view.Idle();
             trial.view.fish.Hide();
@@ -52,53 +44,88 @@ namespace Minnow
             foreach(var seam in trial.view.seams)seam.gameObject.SetActive(false);
             var hull=trial.view.hull;
             for(int i=0;i<60;i++)yield return null;              // The lobby sets the sky and sea first.
-            var names=new[]{"Beanpole","Fisherman","Nugget"};    // Left to right as the camera sees them.
-            var heads=new[]{1.70f,1.36f,.98f};                   // Height of each face, metres.
-            var crew=new Transform[names.Length];
-            for(int n=0;n<names.Length;n++)
-            {
-                string file=Art+names[n]+"/"+names[n]+".fbx";
-                var model=AssetDatabase.LoadAssetAtPath<GameObject>(file);
-                Assert.That(model,Is.Not.Null,"Missing "+file);
-                crew[n]=Object.Instantiate(model,hull,false).transform;
-                foreach(var part in crew[n].GetComponentsInChildren<Renderer>())
-                {
-                    Assert.That(part.sharedMaterials.Length,Is.EqualTo(2),"head and body surfaces");
-                    part.sharedMaterials=new[]{Paint(names[n],"Head"),Paint(names[n],"Body")}; // In the order the study exports them.
-                }
-            }
+            trial.inlet.seconds=.22f*InletSun.Span;              // Mid morning.
+            for(int i=0;i<30;i++)yield return null;
+            trial.enabled=false;                                 // Now the camera stays where it is put.
             cam.targetTexture=rt;
-            // hour: share of the fishing day gone by. one: who is alone on deck, or -1 for all three. face: close up.
-            foreach(var (hour,one,face) in new[]{(.22f,-1,false),(0f,-1,false),(.22f,0,false),(.22f,0,true),(.22f,1,false),(.22f,1,true),(.22f,2,false),(.22f,2,true)})
+            var turn=Quaternion.Euler(0,165,0);                  // From the bow toward the morning sun, which is astern.
+            var middle=new Vector3(0,0,-1.45f);                  // Open deck, metres from the hull's origin.
+            var stands=Enumerable.Range(0,3).Select(n=>CrewCreator.Stand(hull)).ToArray();
+            var figures=new CrewFigure[3];
+            // name: file name. first: usual look of the first of the three. pose: 0 standing, 1 working. close: whose face fills the picture, or -1.
+            foreach(var (name,first,pose,close) in new[]{("Deck-1",0,0,-1),("Deck-2",3,0,-1),("Deck-working",0,1,-1),("Face-1",0,0,0),("Face-2",0,0,1),("Face-3",0,0,2),("Face-4",3,0,0),("Face-5",3,0,1),("Face-6",3,0,2)})
             {
-                trial.enabled=true;                              // It moves the sun, and the camera with it.
-                trial.inlet.seconds=hour*InletSun.Span;
-                for(int i=0;i<30;i++)yield return null;
-                trial.enabled=false;                             // Now the camera stays where it is put.
-                var turn=Quaternion.Euler(0,one<0 ? 165:150,0);   // From the bow toward the morning sun, which is astern.
-                var middle=new Vector3(0,0,one<0 ? -1.45f:-1.2f);// Open deck, metres from the hull's origin.
-                for(int n=0;n<crew.Length;n++)
+                for(int n=0;n<3;n++)
                 {
-                    crew[n].gameObject.SetActive(one<0 || one==n);
-                    crew[n].localPosition=middle+(one<0 ? turn*Vector3.right*new[]{1.0f,0,-1.05f}[n]:Vector3.zero);
-                    crew[n].localRotation=turn;
+                    if(figures[n])Object.Destroy(figures[n].gameObject);
+                    var stand=stands[n];
+                    stand.localPosition=middle+turn*Vector3.right*(1-n)*1.05f;stand.localRotation=turn;
+                    stand.localScale=new Vector3(1,pose==1 && n==1 ? .62f:1,1); // The game squashes the boxes to crouch.
+                    foreach(Transform box in stand)if(box.name.EndsWith("shoulder"))
+                        box.localRotation=pose==0 ? Quaternion.identity:Quaternion.Euler(n==0 ? -150:n==1 ? -80:box.name[0]=='L' ? -30:30,0,0); // Reaching up, holding out, walking.
+                    figures[n]=CrewFigure.Dress(stand,closet,closet.Clothes.Worn(0,first+n));
                 }
-                float head=one<0 ? 1.36f:heads[one];
-                var target=middle+turn*new Vector3(0,one<0 ? 1.08f:face ? head:head*.66f,0);
-                var eye=middle+turn*(one<0 ? new Vector3(0,1.5f,4.0f):face ? new Vector3(.35f,head+.09f,1.7f):new Vector3(.5f,head+.14f,1.4f+head*1.25f));
-                cam.fieldOfView=one<0 ? 38:face ? 32:44;
-                cam.transform.position=hull.TransformPoint(eye);
-                cam.transform.LookAt(hull.TransformPoint(target));
+                yield return null;
+                float face=close<0 ? 0:hull.InverseTransformPoint(figures[close].GetComponentsInChildren<Transform>().First(b=>b.name=="Face").position).y;
+                var at=close<0 ? middle:stands[close].localPosition;
+                cam.fieldOfView=close<0 ? 38:32;
+                cam.transform.position=hull.TransformPoint(at+turn*(close<0 ? new Vector3(0,1.5f,4.1f):new Vector3(.35f,face+.09f,1.6f)));
+                cam.transform.LookAt(hull.TransformPoint(at+Vector3.up*(close<0 ? 1.0f:face)));
                 for(int i=0;i<40;i++)yield return null;          // Let exposure and reflections settle.
                 var previous=RenderTexture.active;
                 RenderTexture.active=rt;
                 image.ReadPixels(new Rect(0,0,w,h),0,0);image.Apply(false);
                 RenderTexture.active=previous;
-                string shot=(one<0 ? "All":names[one])+(face ? "-Face":"-Body")+(hour>0 ? "-Morning":"-Dawn");
-                File.WriteAllBytes(Path.Combine(folder,shot+".png"),image.EncodeToPNG());
+                File.WriteAllBytes(Path.Combine(folder,name+".png"),image.EncodeToPNG());
             }
             cam.targetTexture=null;
             rt.Release();Object.Destroy(rt);Object.Destroy(image);
+        }
+
+        [UnityTest]
+        public IEnumerator CreationScreen()
+        {
+            if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)
+                Assert.Ignore("This test requires a graphics device and HDRP.");
+            const string path="Assets/MinnowGenerated/TrialMenu.unity";
+            if(!File.Exists(path))Assert.Ignore("Run Minnow/Make the main menu scene first.");
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(path,new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var creator=Object.FindFirstObjectByType<TrialMenu>().creator;
+            Assert.That(creator,Is.Not.Null,"The menu has no creation screen");
+            string folder=Folder();
+            ulong before=CrewWardrobe.Mine;                      // This computer's own choice, put back at the end.
+            creator.Show();
+            var clothes=creator.closet.Clothes;
+            // Every item of every slot goes on, and each one brings a mesh with it.
+            for(int slot=0;slot<clothes.Slots.Length;slot++)
+                for(int item=0;item<clothes.Slots[slot].Items.Length;item++)
+                {
+                    creator.Change(slot,1);
+                    string key=clothes.Slots[slot].Key,name=clothes.Slots[slot].Items[creator.Worn[slot]];
+                    var shown=creator.Figure.GetComponentsInChildren<SkinnedMeshRenderer>().Select(m=>m.name.Split('~')[0]).ToArray();
+                    foreach(string must in new[]{"body_neck","outfit_","eyes_","mouth_","nose_"})Assert.That(shown.Any(n=>n.StartsWith(must)),must+" with "+name);
+                    if(key!="body" && key!="skin" && key!="dye" && name!="none")Assert.That(shown,Does.Contain(key+"_"+name));
+                    foreach(var mesh in creator.Figure.GetComponentsInChildren<SkinnedMeshRenderer>())Assert.That(mesh.sharedMaterial,Is.Not.Null,mesh.name);
+                    if(item==0)yield return null;
+                }
+            IEnumerator Shot(string name)
+            {
+                for(int i=0;i<90;i++)yield return null;          // The camera glides into place.
+                yield return new WaitForEndOfFrame();
+                var shot=ScreenCapture.CaptureScreenshotAsTexture();
+                File.WriteAllBytes(Path.Combine(folder,name+".png"),shot.EncodeToPNG());
+                Object.Destroy(shot);
+            }
+            yield return Shot("Creator-face");
+            creator.Shuffle();
+            yield return Shot("Creator-body");
+            int[] picked=(int[])creator.Worn.Clone();
+            creator.Keep();
+            Assert.That(clothes.Worn(CrewWardrobe.Mine,3),Is.EqualTo(picked),"The saved look");
+            Assert.That(creator.Open,Is.False);
+            yield return Shot("Menu");
+            CrewWardrobe.Mine=before;
         }
     }
 }

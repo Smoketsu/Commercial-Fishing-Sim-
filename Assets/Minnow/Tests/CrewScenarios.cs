@@ -19,6 +19,17 @@ namespace Minnow
             var a=w.Crew[from];var b=w.Crew[to];
             return w.Interact(a.Id,action,b.Id,a.Revision,b.Revision,gesture,Level);
         }
+        // A chosen look survives saving and sending, and nothing another player sends can pick an item that does not exist.
+        static void CrewLooks()
+        {
+            int[] counts={3,4,6,5,5,6,6,3,7,7},usual={1,0,0,0,0,0,0,0,0,0},worn={2,3,5,4,4,5,5,2,6,6}; // Items per slot, the usual look, and the last item of each.
+            var back=CrewLook.Unpack(CrewLook.Pack(worn),counts,usual);
+            for(int i=0;i<worn.Length;i++)Check(back[i]==worn[i],"Look slot "+i);
+            Check(CrewLook.Unpack(0,counts,usual)[0]==1,"Usual look");
+            Check(CrewLook.Pack(new int[10])!=0,"First items are still a choice");
+            var wild=CrewLook.Unpack(ulong.MaxValue,counts,usual);
+            for(int i=0;i<wild.Length;i++)Check(wild[i]==0,"Unknown item "+i);
+        }
         // The crew's arms and legs keep their length wherever the hand or boot is asked to go.
         static void CrewReach()
         {

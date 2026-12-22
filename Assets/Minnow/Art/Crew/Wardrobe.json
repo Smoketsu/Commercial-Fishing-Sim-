@@ -1,551 +1,259 @@
 {
- "Paints": [
-  {
-   "Key": "coat",
-   "Hex": "7f7265",
-   "Rough": 0.62,
-   "Metal": 0
-  },
-  {
-   "Key": "lining",
-   "Hex": "3f3934",
-   "Rough": 0.8,
-   "Metal": 0
-  },
-  {
-   "Key": "bib",
-   "Hex": "f2a90c",
-   "Rough": 0.38,
-   "Metal": 0
-  },
-  {
-   "Key": "cuff",
-   "Hex": "f7b822",
-   "Rough": 0.38,
-   "Metal": 0
-  },
-  {
-   "Key": "boot",
-   "Hex": "4b433e",
-   "Rough": 0.55,
-   "Metal": 0
-  },
-  {
-   "Key": "sole",
-   "Hex": "2b2725",
-   "Rough": 0.8,
-   "Metal": 0
-  },
-  {
-   "Key": "glove",
-   "Hex": "2b57a0",
-   "Rough": 0.5,
-   "Metal": 0
-  },
-  {
-   "Key": "skin",
-   "Hex": "d6936f",
-   "Rough": 0.55,
-   "Metal": 0
-  },
-  {
-   "Key": "nose",
-   "Hex": "c96e52",
-   "Rough": 0.5,
-   "Metal": 0
-  },
-  {
-   "Key": "beard",
-   "Hex": "c4bfb8",
-   "Rough": 0.8,
-   "Metal": 0
-  },
-  {
-   "Key": "brow",
-   "Hex": "95918b",
-   "Rough": 0.8,
-   "Metal": 0
-  },
-  {
-   "Key": "crown",
-   "Hex": "e6d9c4",
-   "Rough": 0.8,
-   "Metal": 0
-  },
-  {
-   "Key": "brim",
-   "Hex": "274b8c",
-   "Rough": 0.7,
-   "Metal": 0
-  },
-  {
-   "Key": "dark",
-   "Hex": "2a1512",
-   "Rough": 0.9,
-   "Metal": 0
-  },
-  {
-   "Key": "mouth",
-   "Hex": "5b1d1b",
-   "Rough": 0.6,
-   "Metal": 0
-  },
-  {
-   "Key": "tongue",
-   "Hex": "c4544c",
-   "Rough": 0.45,
-   "Metal": 0
-  },
-  {
-   "Key": "teeth",
-   "Hex": "f3ecdc",
-   "Rough": 0.35,
-   "Metal": 0
-  },
-  {
-   "Key": "white",
-   "Hex": "f7f3ea",
-   "Rough": 0.22,
-   "Metal": 0
-  },
-  {
-   "Key": "iris",
-   "Hex": "1d1512",
-   "Rough": 0.15,
-   "Metal": 0
-  },
-  {
-   "Key": "metal",
-   "Hex": "8a8d8e",
-   "Rough": 0.35,
-   "Metal": 1
-  },
-  {
-   "Key": "ice",
-   "Hex": "cfe4ee",
-   "Rough": 0.12,
-   "Metal": 0
-  },
-  {
-   "Key": "gold",
-   "Hex": "e2a92c",
-   "Rough": 0.22,
-   "Metal": 1
-  },
-  {
-   "Key": "lens",
-   "Hex": "8fc7d6",
-   "Rough": 0.08,
-   "Metal": 0
-  },
-  {
-   "Key": "wool",
-   "Hex": "f0e6d2",
-   "Rough": 0.9,
-   "Metal": 0
-  },
-  {
-   "Key": "stripe",
-   "Hex": "2b5a8c",
-   "Rough": 0.9,
-   "Metal": 0
-  },
-  {
-   "Key": "hat",
-   "Hex": "2c4a78",
-   "Rough": 0.85,
-   "Metal": 0
-  },
-  {
-   "Key": "hat2",
-   "Hex": "f0e6d2",
-   "Rough": 0.85,
-   "Metal": 0
-  },
-  {
-   "Key": "oil",
-   "Hex": "f2b418",
-   "Rough": 0.3,
-   "Metal": 0
-  },
-  {
-   "Key": "navy",
-   "Hex": "22304c",
-   "Rough": 0.7,
-   "Metal": 0
-  },
-  {
-   "Key": "orange",
-   "Hex": "ef5a1c",
-   "Rough": 0.45,
-   "Metal": 0
-  },
-  {
-   "Key": "strap",
-   "Hex": "33363b",
-   "Rough": 0.7,
-   "Metal": 0
-  },
-  {
-   "Key": "duck",
-   "Hex": "f7cf2b",
-   "Rough": 0.3,
-   "Metal": 0
-  },
-  {
-   "Key": "scarf",
-   "Hex": "c8372d",
-   "Rough": 0.9,
-   "Metal": 0
-  },
-  {
-   "Key": "scale",
-   "Hex": "9fb9c4",
-   "Rough": 0.2,
-   "Metal": 0
-  },
-  {
-   "Key": "back",
-   "Hex": "23636b",
-   "Rough": 0.22,
-   "Metal": 0
-  },
-  {
-   "Key": "crab",
-   "Hex": "cf4a26",
-   "Rough": 0.4,
-   "Metal": 0
-  },
-  {
-   "Key": "flipper",
-   "Hex": "1f9fb0",
-   "Rough": 0.35,
-   "Metal": 0
-  },
-  {
-   "Key": "grip",
-   "Hex": "008987",
-   "Rough": 0.6,
-   "Metal": 0
-  },
-  {
-   "Key": "band",
-   "Hex": "f2b52a",
-   "Rough": 0.5,
-   "Metal": 0
-  }
- ],
  "Slots": [
   {
-   "Key": "outfit",
+   "Key": "body",
+   "Title": "Body",
    "Items": [
-    "raincoat",
-    "sweater",
-    "lifevest"
+    "Fisherman",
+    "Beanpole",
+    "Nugget"
    ]
   },
   {
-   "Key": "hat",
+   "Key": "outfit",
+   "Title": "Outfit",
+   "Items": [
+    "oilskins",
+    "lifevest",
+    "raincoat",
+    "holiday"
+   ]
+  },
+  {
+   "Key": "skin",
+   "Title": "Skin",
+   "Items": [
+    "Peach",
+    "Sunburnt",
+    "Olive",
+    "Tan",
+    "Brown",
+    "Deep brown"
+   ]
+  },
+  {
+   "Key": "eyes",
+   "Title": "Eyes",
+   "Items": [
+    "wonky",
+    "worried",
+    "wide",
+    "sleepy",
+    "fierce"
+   ]
+  },
+  {
+   "Key": "nose",
+   "Title": "Nose",
+   "Items": [
+    "bulb",
+    "droop",
+    "button",
+    "hook",
+    "spud"
+   ]
+  },
+  {
+   "Key": "mouth",
+   "Title": "Mouth",
+   "Items": [
+    "grin",
+    "beam",
+    "buck",
+    "grump",
+    "whistle",
+    "blep"
+   ]
+  },
+  {
+   "Key": "beard",
+   "Title": "Facial hair",
    "Items": [
     "none",
-    "cap",
-    "beanie",
-    "souwester",
-    "captain",
-    "bucket",
-    "mackerel",
-    "crab"
+    "beard",
+    "walrus",
+    "handlebar",
+    "goatee",
+    "chops"
    ]
   },
   {
    "Key": "hair",
+   "Title": "Hair",
    "Items": [
     "none",
-    "beard",
-    "walrus",
-    "chops",
-    "braids"
+    "fringe",
+    "shaggy"
    ]
   },
   {
-   "Key": "eyewear",
+   "Key": "dye",
+   "Title": "Hair colour",
+   "Items": [
+    "White",
+    "Grey",
+    "Blond",
+    "Ginger",
+    "Brown",
+    "Black",
+    "Seaweed"
+   ]
+  },
+  {
+   "Key": "hat",
+   "Title": "Headgear",
    "Items": [
     "none",
+    "souwester",
+    "beanie",
     "goggles",
-    "patch",
-    "glasses"
-   ]
-  },
-  {
-   "Key": "boots",
-   "Items": [
-    "boots",
-    "flippers"
-   ]
-  },
-  {
-   "Key": "extra",
-   "Items": [
-    "none",
-    "duck",
-    "scarf"
+    "captain",
+    "mackerel",
+    "duck"
    ]
   }
  ],
+ "Shapes": [
+  {
+   "Key": "Fisherman",
+   "Face": {
+    "x": 0,
+    "y": 1.385,
+    "z": 0.03
+   },
+   "Stretch": {
+    "x": 1,
+    "y": 1,
+    "z": 1
+   }
+  },
+  {
+   "Key": "Beanpole",
+   "Face": {
+    "x": 0,
+    "y": 1.78,
+    "z": 0.05
+   },
+   "Stretch": {
+    "x": 0.8,
+    "y": 1.08,
+    "z": 0.88
+   }
+  },
+  {
+   "Key": "Nugget",
+   "Face": {
+    "x": 0,
+    "y": 0.96,
+    "z": 0.035
+   },
+   "Stretch": {
+    "x": 1.17,
+    "y": 0.94,
+    "z": 1.05
+   }
+  }
+ ],
+ "Skins": [
+  "f6ab82",
+  "f08a68",
+  "d0986a",
+  "b87848",
+  "9a5e3c",
+  "6e4230"
+ ],
+ "Dyes": [
+  "f4ecdc",
+  "a8a49c",
+  "e8b85c",
+  "d86a24",
+  "7a4a2a",
+  "33261f",
+  "4f8a4a"
+ ],
  "Looks": [
   {
-   "Name": "Barrel",
-   "Shape": "Barrel",
    "Worn": [
-    "raincoat",
-    "cap",
-    "beard",
-    "none",
-    "boots",
-    "none"
-   ],
-   "Dyes": []
-  },
-  {
-   "Name": "Beanpole",
-   "Shape": "Beanpole",
-   "Worn": [
-    "sweater",
-    "beanie",
-    "walrus",
-    "none",
-    "boots",
-    "scarf"
-   ],
-   "Dyes": [
-    {
-     "Key": "bib",
-     "Hex": "e8641e"
-    },
-    {
-     "Key": "cuff",
-     "Hex": "ee7a35"
-    },
-    {
-     "Key": "wool",
-     "Hex": "f0e6d2"
-    },
-    {
-     "Key": "stripe",
-     "Hex": "2b5a8c"
-    },
-    {
-     "Key": "hat",
-     "Hex": "c8372d"
-    },
-    {
-     "Key": "hat2",
-     "Hex": "f0e6d2"
-    },
-    {
-     "Key": "beard",
-     "Hex": "b5531f"
-    },
-    {
-     "Key": "brow",
-     "Hex": "8f3f16"
-    },
-    {
-     "Key": "glove",
-     "Hex": "2f8f6b"
-    },
-    {
-     "Key": "scarf",
-     "Hex": "e3b23c"
-    }
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    0,
+    1
    ]
   },
   {
-   "Name": "Nugget",
-   "Shape": "Nugget",
    "Worn": [
-    "lifevest",
-    "mackerel",
-    "none",
-    "goggles",
-    "flippers",
-    "none"
-   ],
-   "Dyes": [
-    {
-     "Key": "bib",
-     "Hex": "2f7f86"
-    },
-    {
-     "Key": "cuff",
-     "Hex": "3a949b"
-    },
-    {
-     "Key": "wool",
-     "Hex": "e9c13b"
-    },
-    {
-     "Key": "stripe",
-     "Hex": "2d3a52"
-    },
-    {
-     "Key": "skin",
-     "Hex": "a86a48"
-    },
-    {
-     "Key": "nose",
-     "Hex": "9a5138"
-    },
-    {
-     "Key": "brow",
-     "Hex": "2a1c18"
-    },
-    {
-     "Key": "beard",
-     "Hex": "2a1c18"
-    },
-    {
-     "Key": "glove",
-     "Hex": "d9482b"
-    }
+    1,
+    0,
+    1,
+    1,
+    1,
+    2,
+    2,
+    1,
+    3,
+    2
    ]
   },
   {
-   "Name": "Skipper",
-   "Shape": "Barrel",
    "Worn": [
-    "sweater",
-    "captain",
-    "chops",
-    "none",
-    "boots",
-    "none"
-   ],
-   "Dyes": [
-    {
-     "Key": "bib",
-     "Hex": "26436b"
-    },
-    {
-     "Key": "cuff",
-     "Hex": "31548a"
-    },
-    {
-     "Key": "wool",
-     "Hex": "f0e6d2"
-    },
-    {
-     "Key": "stripe",
-     "Hex": "b3352c"
-    },
-    {
-     "Key": "beard",
-     "Hex": "6b4a32"
-    },
-    {
-     "Key": "brow",
-     "Hex": "4f3422"
-    },
-    {
-     "Key": "glove",
-     "Hex": "c98f2c"
-    }
+    2,
+    1,
+    4,
+    2,
+    2,
+    1,
+    0,
+    0,
+    5,
+    3
    ]
   },
   {
-   "Name": "Stretch",
-   "Shape": "Beanpole",
    "Worn": [
-    "raincoat",
-    "bucket",
-    "none",
-    "glasses",
-    "flippers",
-    "none"
-   ],
-   "Dyes": [
-    {
-     "Key": "coat",
-     "Hex": "4f8f4a"
-    },
-    {
-     "Key": "lining",
-     "Hex": "2c4a2c"
-    },
-    {
-     "Key": "bib",
-     "Hex": "7a4a9c"
-    },
-    {
-     "Key": "cuff",
-     "Hex": "8d5bb0"
-    },
-    {
-     "Key": "skin",
-     "Hex": "8a5638"
-    },
-    {
-     "Key": "nose",
-     "Hex": "7a4630"
-    },
-    {
-     "Key": "brow",
-     "Hex": "241a16"
-    },
-    {
-     "Key": "beard",
-     "Hex": "241a16"
-    },
-    {
-     "Key": "glove",
-     "Hex": "e8c33a"
-    },
-    {
-     "Key": "flipper",
-     "Hex": "e2572b"
-    }
+    0,
+    3,
+    2,
+    3,
+    4,
+    5,
+    5,
+    2,
+    4,
+    4
    ]
   },
   {
-   "Name": "Pebble",
-   "Shape": "Nugget",
    "Worn": [
-    "sweater",
-    "crab",
-    "braids",
-    "patch",
-    "boots",
-    "duck"
-   ],
-   "Dyes": [
-    {
-     "Key": "bib",
-     "Hex": "b8402e"
-    },
-    {
-     "Key": "cuff",
-     "Hex": "cc5341"
-    },
-    {
-     "Key": "wool",
-     "Hex": "8fc1b5"
-    },
-    {
-     "Key": "stripe",
-     "Hex": "2f5f63"
-    },
-    {
-     "Key": "beard",
-     "Hex": "d9922e"
-    },
-    {
-     "Key": "brow",
-     "Hex": "a8661a"
-    },
-    {
-     "Key": "glove",
-     "Hex": "5a3f8f"
-    }
+    1,
+    2,
+    5,
+    4,
+    3,
+    3,
+    3,
+    1,
+    5,
+    5
+   ]
+  },
+  {
+   "Worn": [
+    2,
+    3,
+    0,
+    1,
+    0,
+    4,
+    4,
+    2,
+    2,
+    6
    ]
   }
  ]

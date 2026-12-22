@@ -7,7 +7,7 @@ namespace Minnow
     {
         public static readonly Action[] All={PoweredWater,BracedRepair,BatchRelay,OverloadRace,IsolationAndStop,PowerOwnership,ParkOrWait,AgedCut,IntakeLimits,WinchAuthority,NetDeployment,NetBreakaway,NetClearance,HoldLimits,ContractQuotas,ContractOffers,ContractThreats,ContractWeather,RegionSwitch,CommercialTrip,LineKitLayout,LineKitPurchase,LineKitTestCompany,UnpaidGuestReturn,ExposureSurvivesThrow,RouteAndFix,SounderEvidence,PocketLedger,DynamicRail,CompoundClaims,ChartGeometry,Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteThrow,
             PlantedBoots,LadderSightline,ImmersionRig,SprayBudget,SwimRecovery,RailTransfer,SplashDirection,BoardingPace,EntryCrown,
-            CrewReach,GripLifetime,SafeCarry,ThrowAndRecover,ShoveAndCatch,GripCleanup,CrewPermissions,
+            CrewReach,CrewLooks,GripLifetime,SafeCarry,ThrowAndRecover,ShoveAndCatch,GripCleanup,CrewPermissions,
             SixRails,TwoCrewCircuit,AccessRules,ForepeakRecovery,
             ChestEdges,SharedGloves,GloveWindow,GripRelay,GripRecovery,GripProtection,PassSafety,ReservedThrows,HardMiss,WorkingHands,RelayFromHook,PassSettlement,
             TransferLiveFish,RecoverFishingGear,BiteAndBreak,SixRodsOneTub,IceAndStow,FirstFishCircuit,BoatPull,

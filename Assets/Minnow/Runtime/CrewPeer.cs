@@ -63,7 +63,13 @@ namespace Minnow
     public sealed class CrewPeer : NetworkBehaviour
     {
         public ulong Key=>OwnerClientId+1;
-        public override void OnNetworkSpawn() => SeaTrial.Active.Register(this);
+        // How this player looks: a CrewLook number they chose. Cosmetic, so they set it themselves and everyone reads it.
+        public readonly NetworkVariable<ulong> Look=new NetworkVariable<ulong>(0,NetworkVariableReadPermission.Everyone,NetworkVariableWritePermission.Owner);
+        public override void OnNetworkSpawn()
+        {
+            if(IsOwner)Look.Value=CrewWardrobe.Mine;
+            SeaTrial.Active.Register(this);
+        }
         public override void OnNetworkDespawn()
         {
             if (SeaTrial.Active!=null) SeaTrial.Active.Unregister(this);

@@ -11,10 +11,9 @@ namespace Minnow
         public TextAsset lettering;
         public Transform[] sailors,warps,seams,crest;
         [Header("Modelled crew")]
-        public GameObject[] crewBodies;                          // One model per body shape. Empty draws the box crew.
-        public Material crewPaint;                               // Shine of every crew paint. Each figure adds its own colours.
-        public TextAsset wardrobe;                               // Wardrobe.json from Tools/Crew.
+        public CrewCloset closet;                                // Crew models, paints and wardrobe. Empty draws the box crew.
         CrewFigure[] figures;                                    // One per sailor, made at start.
+        ulong[] looks;                                           // The look each one is wearing. 0 is that place's usual look.
         public Transform bilgeLevel;
         public Transform gear;                                   // Hidden holder of the detailed models that the net, line and catch views copy.
         [Header("Blue Heron")]
@@ -195,16 +194,21 @@ namespace Minnow
                 shoulders[2*i+1]=sailors[i].Find("Right shoulder");
                 for(int j=2*i;j<2*i+2;j++) if(shoulders[j]) gripCuffs[j]=shoulders[j].Find("Handling cuff");
             }
-            if(!wardrobe || crewBodies==null || crewBodies.Length==0) return;
-            var clothes=JsonUtility.FromJson<CrewWardrobe>(wardrobe.text);
-            figures=new CrewFigure[sailors.Length];
+            if(!closet || !closet.wardrobe) return;
+            figures=new CrewFigure[sailors.Length];looks=new ulong[sailors.Length];
             for(int i=0;i<sailors.Length;i++)
             {
                 // The boxes still take every pose. The figure follows them.
                 foreach(var box in sailors[i].GetComponentsInChildren<MeshRenderer>(true)) box.enabled=false;
-                var look=clothes.Looks[i%clothes.Looks.Length];
-                figures[i]=CrewFigure.Dress(sailors[i],System.Array.Find(crewBodies,b=>b.name==look.Shape),crewPaint,clothes,look);
+                figures[i]=CrewFigure.Dress(sailors[i],closet,closet.Clothes.Worn(0,i));
             }
+        }
+        // Dresses the crew member in slot i as look, a number from CrewLook. Does nothing when they already wear it.
+        public void Wear(int i,ulong look)
+        {
+            if(figures==null || looks[i]==look)return;
+            Destroy(figures[i].gameObject);
+            looks[i]=look;figures[i]=CrewFigure.Dress(sailors[i],closet,closet.Clothes.Worn(look,i));
         }
 
         // Rotate the visual body around its centre. These poses never drive the camera,

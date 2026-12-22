@@ -1,12 +1,14 @@
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
 
 namespace Minnow.Editor
 {
     /// <summary>
-    /// Imports the crew models made by Tools/Crew and hands them to a generated boat, which dresses its crew at start.
+    /// Imports the crew models made by Tools/Crew and gathers them in one closet, which the boat and the main menu dress crew from.
     /// Without the model files the box crew is left as it was.
     /// </summary>
     public sealed class CrewArt : AssetPostprocessor
@@ -17,8 +19,9 @@ namespace Minnow.Editor
         {
             if(!assetPath.StartsWith(Source+"/"))return;
             var importer=(TextureImporter)assetImporter;         // Settings of the map being imported.
-            bool normal=assetPath.EndsWith("-Normal.png");       // Tangent-space bumps.
+            bool normal=assetPath.EndsWith("-Normal.jpg");       // Tangent-space bumps.
             bool mask=assetPath.EndsWith("-Mask.png");           // Metal, occlusion, unused, smoothness.
+            importer.maxTextureSize=4096;
             importer.textureType=normal ? TextureImporterType.NormalMap:TextureImporterType.Default;
             importer.sRGBTexture=!normal && !mask;
             importer.alphaSource=mask ? TextureImporterAlphaSource.FromInput:TextureImporterAlphaSource.None;
@@ -35,40 +38,103 @@ namespace Minnow.Editor
             importer.preserveHierarchy=true;                     // Keep a plain root above Blender's turned armature.
         }
 
-        /// <summary>Gives v the crew bodies, their wardrobe and the paint they share.</summary>
-        public static void Dress(ShipView v)
+        /// <summary>
+        /// Makes or refreshes the closet: every model, one material per set of textures, and the wardrobe. Null without the model files.
+        /// Refreshed in place, because boats in other scenes already point at it.
+        /// </summary>
+        public static CrewCloset Closet()
         {
-            v.wardrobe=AssetDatabase.LoadAssetAtPath<TextAsset>(Source+"/Wardrobe.json");
-            if(!v.wardrobe)return;
-            var found=AssetDatabase.FindAssets("t:Model",new[]{Source}); // One FBX per body shape.
-            v.crewBodies=System.Array.ConvertAll(found,id=>AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(id)));
-
+            var wardrobe=AssetDatabase.LoadAssetAtPath<TextAsset>(Source+"/Wardrobe.json");
+            if(!wardrobe)return null;
             string folder=TrialBuilder.Dir+"/Crew";
             Directory.CreateDirectory(folder);AssetDatabase.Refresh();
-            var paints=JsonUtility.FromJson<CrewWardrobe>(v.wardrobe.text).Paints;
-            // HDRP mask strip: metal, occlusion, unused, smoothness. One pixel per paint, in linear values.
-            // Both assets are refreshed in place, because boats in other scenes already point at them.
-            var shine=AssetDatabase.LoadAssetAtPath<Texture2D>(folder+"/CrewShine.asset");
-            if(!shine)
+            var closet=AssetDatabase.LoadAssetAtPath<CrewCloset>(folder+"/Closet.asset");
+            if(!closet)
             {
-                shine=new Texture2D(paints.Length,1,TextureFormat.RGBA32,false,true){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
-                AssetDatabase.CreateAsset(shine,folder+"/CrewShine.asset");
+                closet=ScriptableObject.CreateInstance<CrewCloset>();
+                AssetDatabase.CreateAsset(closet,folder+"/Closet.asset");
             }
-            else if(shine.width!=paints.Length)shine.Reinitialize(paints.Length,1);
-            for(int i=0;i<paints.Length;i++)shine.SetPixel(i,0,new Color(paints[i].Metal,1,0,1-paints[i].Rough));
-            shine.Apply(false);EditorUtility.SetDirty(shine);
-            var paint=AssetDatabase.LoadAssetAtPath<Material>(folder+"/CrewPaint.mat");
-            if(!paint)
+            closet.wardrobe=wardrobe;
+            closet.heads=AssetDatabase.LoadAssetAtPath<GameObject>(Source+"/Heads.fbx");
+            closet.bodies=System.Array.ConvertAll(JsonUtility.FromJson<CrewWardrobe>(wardrobe.text).Shapes,
+                s=>AssetDatabase.LoadAssetAtPath<GameObject>(Source+"/"+s.Key+".fbx"));
+            var paints=new List<Material>{Flat("Ice","DFF2FA",.9f),Flat("Grips","F0641E",.55f)}; // Two plain ones, for what the game shows and hides.
+            foreach(string file in Directory.GetFiles(Source,"*-Colour.jpg"))
             {
-                paint=new Material(Shader.Find("HDRP/Lit"));
-                AssetDatabase.CreateAsset(paint,folder+"/CrewPaint.mat");
+                string set=Path.GetFileName(file).Replace("-Colour.jpg","");
+                Texture2D Map(string kind)=>AssetDatabase.LoadAssetAtPath<Texture2D>(Source+"/"+set+"-"+kind); // kind: end of the file name.
+                var paint=Paint(set);
+                paint.SetColor("_BaseColor",Color.white);
+                paint.SetTexture("_BaseColorMap",Map("Colour.jpg"));
+                paint.SetTexture("_NormalMap",Map("Normal.jpg"));
+                paint.SetTexture("_MaskMap",Map("Mask.png"));
+                paint.SetFloat("_MetallicRemapMin",0);paint.SetFloat("_MetallicRemapMax",1);
+                paint.SetFloat("_SmoothnessRemapMin",0);paint.SetFloat("_SmoothnessRemapMax",1);
+                paints.Add(Ready(paint));
             }
-            paint.SetTexture("_MaskMap",shine);
-            paint.SetFloat("_MetallicRemapMin",0);paint.SetFloat("_MetallicRemapMax",1);
-            paint.SetFloat("_SmoothnessRemapMin",0);paint.SetFloat("_SmoothnessRemapMax",1);
-            HDMaterial.ValidateMaterial(paint);
-            EditorUtility.SetDirty(paint);
-            v.crewPaint=paint;
+            closet.paints=paints.ToArray();
+            EditorUtility.SetDirty(closet);
+            return closet;
+        }
+        // The material called name in the generated folder.
+        static Material Paint(string name)
+        {
+            string path=TrialBuilder.Dir+"/Crew/"+name+".mat";
+            var paint=AssetDatabase.LoadAssetAtPath<Material>(path);
+            if(paint)return paint;
+            paint=new Material(Shader.Find("HDRP/Lit"));
+            AssetDatabase.CreateAsset(paint,path);
+            return paint;
+        }
+        static Material Ready(Material paint){HDMaterial.ValidateMaterial(paint);EditorUtility.SetDirty(paint);return paint;}
+        // hex: sRGB colour. smooth: 0 matt to 1 polished.
+        static Material Flat(string name,string hex,float smooth)
+        {
+            var paint=Paint(name);
+            ColorUtility.TryParseHtmlString("#"+hex,out var colour);
+            paint.SetColor("_BaseColor",colour);paint.SetFloat("_Smoothness",smooth);
+            return Ready(paint);
+        }
+
+        /// <summary>Sets up the character creation screen in the main menu's scene: its camera, light and the spot the crew member stands on.</summary>
+        public static CrewCreator Studio(Camera eye)
+        {
+            var closet=Closet();
+            if(!closet)return null;
+            var creator=new GameObject("Crew creator").AddComponent<CrewCreator>();
+            creator.closet=closet;creator.eye=eye;
+            eye.nearClipPlane=.05f;eye.fieldOfView=30;eye.cullingMask=~0;
+            var data=eye.GetComponent<HDAdditionalCameraData>();
+            if(!data)data=eye.gameObject.AddComponent<HDAdditionalCameraData>();
+            data.clearColorMode=HDAdditionalCameraData.ClearColorMode.Color;
+            data.backgroundColorHDR=new Color(.045f,.10f,.13f);
+            var air=new GameObject("Studio light").AddComponent<Volume>(); // Soft light from all round, and a fixed exposure.
+            string path=TrialBuilder.Dir+"/Crew/Studio.asset";
+            var profile=AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
+            if(!profile)
+            {
+                profile=ScriptableObject.CreateInstance<VolumeProfile>();
+                AssetDatabase.CreateAsset(profile,path);
+                T Part<T>() where T:VolumeComponent {var part=profile.Add<T>();AssetDatabase.AddObjectToAsset(part,profile);return part;}
+                Part<VisualEnvironment>().skyType.Override((int)SkyType.Gradient);
+                var sky=Part<GradientSky>();
+                sky.top.Override(new Color(.55f,.68f,.80f));sky.middle.Override(new Color(.75f,.78f,.80f));sky.bottom.Override(new Color(.38f,.36f,.34f));
+                sky.exposure.Override(11.6f);
+                var exposure=Part<Exposure>();
+                exposure.mode.Override(ExposureMode.Fixed);exposure.fixedExposure.Override(12.6f);
+                EditorUtility.SetDirty(profile);
+            }
+            air.isGlobal=true;air.sharedProfile=profile;
+            // Key light from the front left, and a warm rim from behind.
+            foreach(var (name,turn,power,hex) in new[]{("Key",new Vector3(32,205,0),52000f,"FFEBD2"),("Rim",new Vector3(28,40,0),30000f,"FFC48A")})
+            {
+                var lamp=new GameObject(name).AddComponent<Light>();
+                lamp.type=LightType.Directional;lamp.transform.rotation=Quaternion.Euler(turn);
+                if(!lamp.GetComponent<HDAdditionalLightData>())lamp.gameObject.AddComponent<HDAdditionalLightData>();
+                ColorUtility.TryParseHtmlString("#"+hex,out var colour);
+                lamp.color=colour;lamp.intensity=power;lamp.shadows=name=="Key" ? LightShadows.Soft:LightShadows.None;
+            }
+            return creator;
         }
     }
 }

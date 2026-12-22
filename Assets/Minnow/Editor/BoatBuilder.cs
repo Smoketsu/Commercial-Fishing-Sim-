@@ -112,7 +112,7 @@ namespace Minnow.Editor
                 Box(t,"Nose","BB7751",0,1.49f,.18f,.076f,.07f,.085f);
                 Box(t,"Watch cap",coats[j],0,1.699f,0,.34f,.165f,.35f);
             }
-            CrewArt.Dress(v);
+            v.closet=CrewArt.Closet();                         // Null keeps the box crew.
             // One hidden copy of each detailed model. The net and line views copy them when that kit is aboard.
             v.gear=Root(h,"Gear models",Vector3.zero);
             v.gear.gameObject.SetActive(false);

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using Unity.Networking.Transport.Relay;
@@ -37,15 +38,15 @@ namespace Minnow
         // Raise the matching number whenever a struct sent over the network changes layout or a new Mode is added.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=36;
+        public const ushort Protocol=38;
 #else
-        public const ushort Protocol=34;
+        public const ushort Protocol=37;
 #endif
-        public const ushort NetPracticeProtocol=21;
-        public const ushort LinePracticeProtocol=22;
-        public const ushort TestProtocol=35; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=24;
-        public const ushort HeronPracticeProtocol=26;
+        public const ushort NetPracticeProtocol=31;
+        public const ushort LinePracticeProtocol=32;
+        public const ushort TestProtocol=39; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=33;
+        public const ushort HeronPracticeProtocol=40;
 
         void Awake()
         {
@@ -165,6 +166,18 @@ namespace Minnow
             if (client==net.LocalClientId || !net.IsServer && client==NetworkManager.ServerClientId)
                 status=string.IsNullOrEmpty(net.DisconnectReason) ? "Disconnected" : net.DisconnectReason;
         }
+        readonly List<CrewPeer> crew=new List<CrewPeer>();       // Everyone aboard, on every computer.
+        // Dresses each crew place as the player in it chose. Alone, that is whoever is at this computer.
+        void DressCrew()
+        {
+            for(int i=0;i<6;i++)
+            {
+                ulong id=display.At(i).Id;                       // Who is in this place, or 0.
+                if(id==0)continue;
+                var peer=crew.Find(p=>p.Key==id);
+                view.Wear(i,peer ? peer.Look.Value:id==Me ? CrewWardrobe.Mine:0);
+            }
+        }
         public void Register(CrewPeer peer)
         {
             if (net.IsServer)
@@ -178,10 +191,12 @@ namespace Minnow
                 if (slot<0 || !BoardSeat(peer,slot)) {sim.Leave(peer.Key);net.DisconnectClient(peer.OwnerClientId);return;}
                 streams[slot]=new InputWindow();
             }
+            crew.Add(peer);
             if (peer.IsOwner) {local=peer; menu=false; Lock();status="Connected";}
         }
         public void Unregister(CrewPeer peer)
         {
+            crew.Remove(peer);
             if (net.IsServer) ExitSeat(peer.OwnerClientId);
             if (peer==local) {ClearPresence();ClearChart();ResetComms();local=null; Unlock();}
         }
@@ -460,6 +475,7 @@ namespace Minnow
             ShowTable(self);
             CameraPose(self,display.Hull);
             EyeMotion(self);
+            DressCrew();
             view.Show(display,Me,exterior,self);
             ShowPresence();
             view.Mooring(latest.DayClock<0 || board!=null && board.Tied,latest.DayClock<0);

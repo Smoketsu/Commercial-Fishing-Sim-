@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Palm=Minnow.SeaMotion.Palm;
 
@@ -14,9 +15,10 @@ namespace Minnow
     [DefaultExecutionOrder(10000)]                               // After every LateUpdate that poses the boxes.
     public sealed class CrewFigure : MonoBehaviour
     {
-        CrewWardrobe wardrobe;CrewWardrobe.Look look;
+        CrewCloset closet;int[] worn;                            // Models and paints, and the item worn in each slot.
         GameObject ice,grips;                                    // Icicles, and the cuffs that show handling gloves are on.
-        Material paint;Texture2D strip;                          // This figure's own copies, so each can be dyed and wetted.
+        readonly Dictionary<string,Material> paints=new Dictionary<string,Material>(); // This figure's own copies by texture set, so each can be tinted and wetted.
+        readonly Dictionary<string,Color> tints=new Dictionary<string,Color>();        // Colour each of those is when dry.
         readonly Transform[] boots=new Transform[2],shoulders=new Transform[2]; // Boxes to follow, left then right.
         float size;                                              // Drawn size against the model file.
 
@@ -37,7 +39,7 @@ namespace Minnow
         readonly Limb[] arms=new Limb[2],legs=new Limb[2];
         readonly Transform[,,] fingers=new Transform[2,4,3];     // Side, finger, joint.
         readonly Transform[,] thumbs=new Transform[2,3];
-        readonly Transform[] brows=new Transform[2],lips=new Transform[2],eyes=new Transform[2],upper=new Transform[2],lower=new Transform[2];
+        readonly Transform[] brows=new Transform[2],lips=new Transform[2],eyes=new Transform[2],lids=new Transform[2];
         readonly Vector3[] along=new Vector3[2],palm=new Vector3[2]; // Rest direction of each hand, and out of its palm.
         Transform[] bones;
         Vector3[] places;Quaternion[] turns;                     // Rest pose of every bone, against its parent.
@@ -51,6 +53,8 @@ namespace Minnow
         Vector3 strokeEye;Quaternion strokeBasis;                // Frame those hands are in.
         Mood mood;
         Face face=Faces[0];
+        bool frozen;                                             // Freezing spray has caked on.
+        float squat=1;                                           // Hip height against the .8 metre the crouch was made for.
 
         struct Face
         {
@@ -61,7 +65,7 @@ namespace Minnow
             public static Face Mix(Face a,Face b,float t)=>new Face(Vector2.Lerp(a.Brow,b.Brow,t),Vector2.Lerp(a.Tilt,b.Tilt,t),
                 Vector2.Lerp(a.Lid,b.Lid,t),Vector2.Lerp(a.Gaze,b.Gaze,t),Mathf.Lerp(a.Jaw,b.Jaw,t),Vector2.Lerp(a.Lip,b.Lip,t));
         }
-        // Same numbers as FACES in Tools/Crew/look.py, in the order of Mood. Lids: 0 is wide open. Tilt: + is angry.
+        // In the order of Mood. Lids: 0 is wide open. Tilt: + is angry.
         static readonly Face[] Faces=
         {
             new Face(default,default,new Vector2(14,4),default,0,default),
@@ -73,32 +77,36 @@ namespace Minnow
         };
 
         /// <summary>
-        /// Puts a figure on a box crew member. sailor: the box crew member. model: the FBX of look's body shape.
-        /// lit: material with the paint strip's shine. To change clothes, destroy the figure and dress again.
+        /// Puts a figure on a box crew member. sailor: the box crew member. closet: every model and paint.
+        /// worn: item index for each wardrobe slot. To change clothes, destroy the figure and dress again.
         /// </summary>
-        public static CrewFigure Dress(Transform sailor,GameObject model,Material lit,CrewWardrobe wardrobe,CrewWardrobe.Look look)
+        public static CrewFigure Dress(Transform sailor,CrewCloset closet,int[] worn)
         {
-            var figure=Instantiate(model,sailor,false).AddComponent<CrewFigure>();
-            figure.name=look.Name;
-            figure.wardrobe=wardrobe;figure.look=look;
-            figure.Fit(sailor,lit);
+            var body=closet.Clothes.Shapes[worn[closet.Clothes.Find("body")]]; // Which of the three bodies.
+            var figure=Instantiate(System.Array.Find(closet.bodies,m=>m.name==body.Key),sailor,false).AddComponent<CrewFigure>();
+            figure.name=body.Key;
+            figure.closet=closet;figure.worn=worn;
+            figure.Fit(sailor,body);
             return figure;
         }
-        void Fit(Transform sailor,Material lit)
+        void Fit(Transform sailor,CrewWardrobe.Shape body)
         {
+            var clothes=closet.Clothes;
             transform.localPosition=Vector3.zero;transform.localRotation=Quaternion.identity;
-            strip=new Texture2D(wardrobe.Paints.Length,1,TextureFormat.RGBA32,false){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
-            wardrobe.Colour(strip,look,0);
-            paint=new Material(lit);paint.SetTexture("_BaseColorMap",strip);
-            // shortcut: each worn piece is its own skinned mesh, about nine a figure. Merge them if six crew cost too much.
+            // The shared head parts are placed in the model's own frame first, then handed to the neck to carry.
+            var face=Instantiate(closet.heads,transform,false).transform;
+            face.name="Face";face.localPosition=body.Face;face.localRotation=Quaternion.identity;face.localScale=body.Stretch;
+            foreach(var b in GetComponentsInChildren<Transform>(true))if(b.name=="head"){face.SetParent(b,true);break;}
+            // shortcut: each worn piece is its own skinned mesh, about sixteen a figure. Merge them if six crew cost too much.
             foreach(var piece in GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
-                bool state=piece.name.StartsWith("state_");      // Shown and hidden during play.
-                if(piece.name=="state_ice")ice=piece.gameObject;
-                if(piece.name=="state_grips")grips=piece.gameObject;
-                piece.gameObject.SetActive(!state && wardrobe.Wears(look,piece.name));
+                var part=piece.name.Split('~');                  // The piece, such as hat_duck, and the texture set it is painted in.
+                bool state=part[0].StartsWith("state_");         // Shown and hidden during play.
+                if(part[0]=="state_ice")ice=piece.gameObject;
+                if(part[0]=="state_grips")grips=piece.gameObject;
+                piece.gameObject.SetActive(!state && clothes.Wears(worn,part[0]));
                 if(!state && !piece.gameObject.activeSelf){Destroy(piece.gameObject);continue;}
-                piece.sharedMaterial=paint;
+                piece.sharedMaterial=Paint(part[1]);
                 // Arms reach well past the resting shape, so keep the bounds wide enough to hold them.
                 piece.localBounds=new Bounds(piece.localBounds.center,piece.localBounds.size+Vector3.one*1.2f);
             }
@@ -119,17 +127,30 @@ namespace Minnow
                 for(int f=0;f<4;f++)for(int j=0;j<3;j++)fingers[s,f,j]=Bone(Digits[f]+(j+1)+Sides[s]);
                 for(int j=0;j<3;j++)thumbs[s,j]=Bone("thumb"+(j+1)+Sides[s]);
                 brows[s]=Bone("brow"+Sides[s]);lips[s]=Bone("lip"+Sides[s]);eyes[s]=Bone("eye"+Sides[s]);
-                upper[s]=Bone("lidU"+Sides[s]);lower[s]=Bone("lidD"+Sides[s]);
+                lids[s]=Bone("lidU"+Sides[s]);
                 // The middle finger continues the forearm. Index to pinky runs across the hand.
                 along[s]=(Local(fingers[s,1,0])-Local(arms[s].End)).normalized;
                 palm[s]=Vector3.Cross(along[s],Local(fingers[s,0,0])-Local(fingers[s,3,0])).normalized;
                 if(palm[s].x*(s==0 ? 1:-1)<0)palm[s]=-palm[s];   // Resting palms face the thighs.
             }
+            squat=Local(hips).y/.8f;
             // Halfway to the box crew's eye height: near enough to talk to, and still a short one and a tall one.
             size=Mathf.Sqrt(BoxEye/Local(eyes[0]).y);
             blinkAt=Time.time+2+sailor.GetSiblingIndex()*.7f;    // The crew do not blink together.
         }
-        void OnDestroy(){Destroy(paint);Destroy(strip);}
+        void OnDestroy(){foreach(var paint in paints.Values)Destroy(paint);}
+        // This figure's own copy of the paint called set, tinted where the player picks the colour.
+        Material Paint(string set)
+        {
+            if(paints.TryGetValue(set,out var paint))return paint;
+            var clothes=closet.Clothes;
+            paint=new Material(System.Array.Find(closet.paints,m=>m.name==set));
+            var tint=paint.GetColor("_BaseColor");
+            if(set=="Skin")ColorUtility.TryParseHtmlString("#"+clothes.Skins[worn[clothes.Find("skin")]],out tint);
+            if(set=="Hair")ColorUtility.TryParseHtmlString("#"+clothes.Dyes[worn[clothes.Find("dye")]],out tint);
+            tints[set]=tint;paint.SetColor("_BaseColor",tint);
+            return paints[set]=paint;
+        }
         Transform Bone(string name)
         {
             foreach(var b in bones)if(b.name==name)return b;
@@ -166,31 +187,30 @@ namespace Minnow
         }
         // amount: 0 dry, 1 just out of the water.
         public void Wet(float amount)=>wet=amount;
-        // White paint and icicles for freezing spray.
+        // Icicles and a cold look for freezing spray.
         public void Freeze(bool on)
         {
             if(ice.activeSelf==on)return;
-            ice.SetActive(on);
-            wardrobe.Colour(strip,look,on ? .4f:0);
+            ice.SetActive(on);frozen=on;shownWet=-1;
         }
 
         void LateUpdate()
         {
             float height=transform.parent.localScale.y;          // The boxes squash to crouch. A skeleton bends instead.
-            bool squat=height<.8f;
-            if(!squat)tall=height;
-            crouch=Mathf.MoveTowards(crouch,squat ? 1:0,Time.deltaTime*6);
+            bool low=height<.8f;
+            if(!low)tall=height;
+            crouch=Mathf.MoveTowards(crouch,low ? 1:0,Time.deltaTime*6);
             transform.localScale=new Vector3(tall,tall/height,tall)*size;
             for(int i=0;i<bones.Length;i++){bones[i].localPosition=places[i];bones[i].localRotation=turns[i];}
 
-            hips.position+=transform.TransformVector(new Vector3(0,-.40f*crouch-.012f,-.05f*crouch));
+            hips.position+=transform.TransformVector(new Vector3(0,(-.40f*crouch-.012f)*squat,-.05f*crouch));
             float breath=Mathf.Sin(Time.time*1.7f+blinkAt);
             Turn(spine,Vector3.right,24*crouch);
             Turn(chest,Vector3.right,14*crouch+.6f*breath);
             Turn(head,Vector3.right,Mathf.Clamp(pitch,-40,45)*.7f-30*crouch);
             for(int side=0;side<2;side++){Leg(side);Arm(side);}
             Expression();
-            Paint();
+            Soak();
             stroke=false;
         }
 
@@ -285,28 +305,32 @@ namespace Minnow
             Vector3 axis=turned*Vector3.right,ahead=turned*Vector3.forward;
             var up=Vector3.Cross(ahead,axis);
             var lift=transform.TransformVector(up);
-            Turn(jaw,axis,face.Jaw);
+            Turn(jaw,axis,face.Jaw*.6f);                         // These mouths are modelled open already.
             for(int side=0;side<2;side++)
             {
                 float sign=side==0 ? -1:1;
                 Turn(brows[side],ahead,sign*face.Tilt[side]);
                 brows[side].position+=lift*face.Brow[side];
-                lips[side].position+=lift*face.Lip[side];
+                lips[side].position+=lift*face.Lip[side]*.5f;
                 Turn(eyes[side],up,-face.Gaze.x);
                 Turn(eyes[side],axis,-face.Gaze.y);
-                Turn(upper[side],axis,Mathf.Lerp(face.Lid.x,52,shut)-52);
-                Turn(lower[side],axis,44-Mathf.Lerp(face.Lid.y,44,shut));
+                // A shell waits behind each upper lid and swings down over the eye. 14 is where a calm lid rests.
+                Turn(lids[side],axis,Mathf.Lerp(Mathf.Max(0,face.Lid.x-14)*1.4f,120,shut));
             }
         }
 
         // Water darkens the cloth and makes it shine.
-        void Paint()
+        void Soak()
         {
             if(Mathf.Abs(wet-shownWet)<.01f)return;
             shownWet=wet;
             float dark=Mathf.Lerp(1,.56f,wet);
-            paint.SetColor("_BaseColor",new Color(dark,dark,dark));
-            paint.SetFloat("_SmoothnessRemapMin",.62f*wet);
+            foreach(var paint in paints)
+            {
+                var tint=Color.Lerp(tints[paint.Key],new Color(.78f,.9f,1),frozen ? .35f:0)*dark;tint.a=1;
+                paint.Value.SetColor("_BaseColor",tint);
+                paint.Value.SetFloat("_SmoothnessRemapMin",Mathf.Max(.62f*wet,frozen ? .4f:0));
+            }
         }
     }
 }
