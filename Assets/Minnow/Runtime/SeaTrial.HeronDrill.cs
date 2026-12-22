@@ -17,7 +17,8 @@ namespace Minnow
     {
         HeronCrew shipDrill;     // The script. Null in normal play.
         TrawlCrew trawlDrill;    // The script until the deck is clear of loose fish. Null with the ring net and after that.
-        const int DrillBag=14;   // Fish in the trawl before the guest hauls it.
+        const int DrillBag=20;   // Fish in the trawl before the guest hauls it. More than TrawlCrew throws in by hand, so the pushers are used.
+        bool drillStare;         // Look at the loose fish instead of ahead, for a picture.
         const int DrillCatch=8;  // Fish in the ring before the guest shoots and hauls.
 
         // Starts the drill when the game was launched with its options.
@@ -36,7 +37,18 @@ namespace Minnow
             Chore job;bool alt; // The press to send now, and whether it is R.
             if(trawlDrill!=null)trawlDrill.HaulNow=Plant.Trawl.Bag>=DrillBag;
             var cmd=trawlDrill!=null?trawlDrill.Step(seq,self,shipSeen,seat,out job,out alt):shipDrill.Step(seq,self,shipSeen,seat,out job,out alt);
-            if(trawlDrill!=null){yaw=cmd.Yaw;pitch=30;if(trawlDrill.Done)trawlDrill=null;} // Down at the fish.
+            if(trawlDrill!=null)
+            {
+                yaw=cmd.Yaw;pitch=30; // Down at the fish.
+                if(drillStare && Plant.Trawl.Loose.Count>0)
+                {
+                    float x=0,z=0; // From the feet to the middle of the loose fish, metres.
+                    foreach(var f in Plant.Trawl.Loose){x+=f.At.X/Plant.Trawl.Loose.Count;z+=f.At.Y/Plant.Trawl.Loose.Count;}
+                    x-=self.Pos.X;z-=self.Pos.Z+HeronHull.Mid;
+                    yaw=Mathf.Atan2(x,z)*Mathf.Rad2Deg;pitch=Mathf.Clamp(Mathf.Atan2(1.6f,Mathf.Sqrt(x*x+z*z))*Mathf.Rad2Deg,15,70);
+                }
+                if(trawlDrill.Done)trawlDrill=null;
+            }
             else if(shipDrill.Watching){yaw=260;pitch=22;} // From the port rail down to the middle of the ring.
             else {yaw=cmd.Yaw;pitch=12;}
             if(job!=Chore.None)local.ShipOrderRpc(latest.Epoch,++shipClick,(byte)job,alt);
@@ -57,7 +69,15 @@ namespace Minnow
             foreach(var g in sim.Grounds.Groups)
                 if((g.Species==StockKind.Mackerel || g.Species==StockKind.Herring) && g.Available>best.Available)best=g;
             DrillPlace(best.Center+best.Velocity*40-Soundings.Unit(DrillCourse)*35,DrillCourse); // It swims on for about 40 seconds.
+            var hull=vessel.Pose; // The net trails at full length already. Otherwise the jump would drag it through the sea.
+            sim.Ship.Trawl.Shoot(new Frame(hull.Origin-Soundings.Unit(DrillCourse)*HeronTrawl.Warp,hull.Rotation,hull.Velocity,hull.Angular,hull.Centre));
             sim.Throttle=.5f;
+        }
+        // This player walks behind a pusher whose blade is on the deck.
+        bool Pushing(HeronTrawl t)
+        {
+            foreach(var p in t.Pushers)if(p.Seat==LineSeat()-1 && p.Down)return true;
+            return false;
         }
         IEnumerator DrillPicture(string name)
         {
@@ -114,7 +134,7 @@ namespace Minnow
                     {
                         if(Late()){EndDrill($"caught only {Plant.Trawl.Bag}");yield break;}
                         if(Time.realtimeSinceStartup>left+70){left=Time.realtimeSinceStartup;DrillTow();}
-                        if(!seen && Time.realtimeSinceStartup>left+30)
+                        if(!seen && Time.realtimeSinceStartup>left+25)
                         {seen=true;DrillNote("tow knots",Plant.Knots.ToString("F1"));yaw=180;pitch=12;yield return DrillPicture("Towing");}
                         yield return null;
                     }
@@ -164,11 +184,11 @@ namespace Minnow
                 if(drillHost && !trawling && shipSeen.InRing<DrillCatch && w.NetPhase is 0 or 2 && w.NetTime<=0 && w.Made==0 && Time.unscaledTime>placed+3)
                 {placed=Time.unscaledTime;DrillSchool();}
                 bool box=latest.Get(Me).Hands==HandPose.Crate;
-                string step=trawlDrill!=null?w.Trawl.Loose.Count>0?w.Trawl.Loose.Count>15?"Fish on deck":"Last fish":w.Trawl.Landed?"Cod end":w.NetPhase==3 && w.NetTime<2?"Coming aboard":"":
+                string step=trawlDrill!=null?w.Trawl.Loose.Count>0?w.Trawl.Loose.Count<=15?"Last fish":Pushing(w.Trawl)?"Pushing":"Fish on deck":w.Trawl.Landed?"Cod end":w.NetPhase==3 && w.NetTime<2?"Coming aboard":"":
                     drillHost?box?"Hold with crate":w.Waiting>0?"Chute":"":
                     w.NetPhase==2 && shipDrill.Watching?"Net set":w.NetPhase==3?"Net hauling":w.Raw>0?"Sorting table":box?"Crate on deck":"";
                 if(step!="" && step!=shown && !File.Exists(Path.Combine(drillDir,step+".png")))
-                {shown=step;yield return new WaitForSecondsRealtime(.7f);yield return DrillPicture(step);}
+                {shown=step;drillStare=step is "Fish on deck" or "Last fish";yield return new WaitForSecondsRealtime(.7f);yield return DrillPicture(step);drillStare=false;}
                 yield return null;
             }
             float rate=(Time.frameCount-frames)/(Time.realtimeSinceStartup-clock); // Both windows share one PC.

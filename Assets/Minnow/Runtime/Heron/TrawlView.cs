@@ -131,8 +131,8 @@ namespace Minnow.Heron
                 // Until the next packet a guest may still know a holder who has just fallen over the side.
                 if(p.Seat<0 || !w.Crew[p.Seat].Active)
                 {
-                    // Upright against the starboard bulwark, either side of the place to take them.
-                    tool.localPosition=new Vector3(2.35f,.4f,HeronTrawl.Rack.Y+(n==0?-.78f:.78f));
+                    // Upright against the starboard bulwark, one in front of the other, clear of the rope coil forward of them.
+                    tool.localPosition=new Vector3(2.35f-.12f*n,.4f,HeronTrawl.Rack.Y-.05f);
                     tool.localRotation=Quaternion.Euler(0,90,0)*Quaternion.Euler(27.6f,0,0);
                     held[n]=false;continue;
                 }
