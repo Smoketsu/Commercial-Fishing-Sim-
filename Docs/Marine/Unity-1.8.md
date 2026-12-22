@@ -38,7 +38,7 @@ The host assigns regional species to a single population in the existing compres
 | Family | Atlantic cue | Pacific cue | Typical cm, Atlantic / Pacific |
 | --- | --- | --- | --- |
 | Mackerel | Elongated school, greater side pressure | Tighter group, stronger run toward the rod | 37 / 34 |
-| Herring | Rolling bank, follows the curtain earlier | Dips farther, seeks a shallow lower edge | 26 / 22.2 |
+| Herring | Steadier depth, follows the curtain earlier | Dips farther, seeks a shallow lower edge | 26 / 22.2 |
 | Pollock | Larger first dive, smaller follow-up | Two more even dives | 61 / 51 |
 | Cod | Longer glide, slower knocks | Steady tail, quicker taps | 72 / 66 |
 | Halibut | Longer rest, lower lift and sustained load | Earlier lift and wider lateral pull | 115.5 / 107 |
@@ -119,5 +119,7 @@ These are proposed game distributions. The seed, species, group and sample deter
 ## Migration proposal for 1.9
 
 Keep the old six slots readable. Store each occupied slot as species ID, item count and integer cents with checked totals. Add ordered item receipts keyed by durable company and trip IDs, gear operation and ordinal, with the source group and sample retained. Legacy byte values decode as mackerel cents times 50. Never write the new values into old bytes. Back up, validate totals and grades, write a versioned temporary checkpoint and atomically replace only after readback. Persist applied sale IDs in the same transaction as quota and cash. Use a matching transport schema and reject old clients before load. Roll back by restoring the pre-upgrade file with the matching executable. Review account-owned journal credit separately. No migration is executed here.
+
+The herring roll and the easy rod fights reported from Unity are covered in [Fights and herring](Fights.md).
 
 See [provenance and build notes](Sources.md).
