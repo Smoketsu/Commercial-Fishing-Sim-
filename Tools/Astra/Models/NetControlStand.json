@@ -1,0 +1,14 @@
+{
+  "requests": [
+    "Picture 1 is our boat: match how its paint has faded, chipped and streaked. Picture 2 is the simple stand-in now in the game: keep its layout and proportions, not its plain surfaces. Winch control stand, 0.27 m wide, 0.32 m deep, 1.08 m high. A folded steel cabinet on a bolted foot plate, sloped drip lip round the top plate, side access cover with four screws, two hydraulic hoses with crimped fittings entering low at the back, a red mushroom stop button with a steel guard ring at the right of the top, and a slot in the centre of the top where a separate lever will fit. Do not make the lever. Part of one set of hydraulic net gear bolted to the deck of a worn aluminium inshore fishing boat. Photorealistic. Heavy welded steel with visible weld beads, bolted flanges and grease fittings. Dark green marine enamel, faded and chalky, chipped through grey primer to rust at edges, bolts and wherever net and hands rub. Moving or dangerous edges have worn safety yellow. Bare steel where rope runs is polished bright. Salt streaks run down from joints. Wet lower surfaces. No lettering, no rope, no net."
+  ],
+  "tris": 12000,
+  "stats": {
+    "triangles": 10496,
+    "width_m": 0.27,
+    "depth_m": 0.32,
+    "height_m": 1.08,
+    "base_z_m": 0.0,
+    "texture_used": 0.753
+  }
+}
