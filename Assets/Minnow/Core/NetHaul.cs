@@ -230,7 +230,7 @@ namespace Minnow
             if(prey!=null){prey.At=Berth.Lost;Sweep();}
             else if(ring.Count>0)ring.RemoveAt(ring.Count-1); // Not caught yet, so it stays in the stock.
             else return; // The rest dived away first.
-            watch.Threat.Losses++;
+            watch.Threat.Losses++;watch.Threat.Bait=Prey; // That may have been the last one.
         }
         void Lose(Berth from){foreach(var f in fish)if(f.At==from)f.At=Berth.Lost;Sweep();}
         void Sweep()=>fish.RemoveAll(f=>f.At==Berth.Lost || f.At==Berth.Boxed);

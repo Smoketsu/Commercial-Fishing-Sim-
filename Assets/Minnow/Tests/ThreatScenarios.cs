@@ -120,6 +120,15 @@ namespace Minnow
             held=b.Kit.Held(1);
             Check(held>0 && !b.Kit.Request(2,HaulAct.Feed) && b.Kit.Held(1)==held,"nothing thrown for an empty net");
             b.Step();Check(!b.W.Threat.Hungry,"and no prompt for it");
+
+            // The bite that takes the last fish also ends the prompt.
+            foreach(var f in b.Kit.All)if(f.At==Berth.Deck){f.At=Berth.Pocket;break;}
+            b.W.Threat=new Threat{Kind=ThreatKind.Sharks,Stage=ThreatStage.Attack,Left=Threat.Longest,Next=2};b.Step();Check(b.W.Threat.Hungry && b.W.Threat.Losses==0,"one fish left");
+            b.Step();Check(b.W.Threat.Losses==1 && !b.W.Threat.Bait && !b.W.Threat.Hungry,"last fish bitten");
+            // Too late for another bite, so a throw would be wasted.
+            var late=new Threat{Kind=ThreatKind.Sharks,Stage=ThreatStage.Attack,Bait=true,Next=200,Left=201};
+            Check(late.Hungry,"one more bite");late.Left=200;Check(!late.Hungry,"they leave first");
+            while(late.Stage==ThreatStage.Attack)Check(!late.Step(false,true,3,true,Threat.SharkBite),"no bite at the end");
         }
 
         // Ways out that need no fight: bring the net home, cut it, or be nowhere near ready to lose fish.

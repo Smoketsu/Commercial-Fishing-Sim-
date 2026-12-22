@@ -28,8 +28,9 @@ namespace Minnow
         public int Next;                // Time until the next strike.
         public int Interest;            // How much more lure it takes before this threat notices the boat.
         int rest;                       // Quiet time still owed after another danger.
-        // Sharks want a fish now: they are at a net that still holds some, and are not busy with the last one thrown.
-        public bool Hungry=>Stage==ThreatStage.Attack && Bait && Next<=SharkBite;
+        // Sharks want a fish now: they are at a net that still holds some, are not busy with the last one
+        // thrown, and will bite again before they leave.
+        public bool Hungry=>Stage==ThreatStage.Attack && Bait && Next<=SharkBite && Next<Left;
 
         // seed: the day's trip seed. The threat needs 90 to 149 seconds of plain lure first.
         public static Threat Start(ThreatKind kind,int seed)=>new Threat{Kind=kind,Interest=50*(90+(int)((uint)seed%60))};

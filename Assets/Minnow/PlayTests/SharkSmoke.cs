@@ -47,6 +47,7 @@ namespace Minnow
             Assert.That(watch.NetRig.Count,Is.GreaterThan(0),"net in the water");
             yield return new WaitForSecondsRealtime(.5f);
             Assert.That(Seen().Stage,Is.EqualTo(ThreatStage.Warning));
+            Assert.That(trial.SharkDrill(),Is.False,"no second pack while one is here");
             var pack=trial.view.hull.Find("Sharks");
             Assert.That(pack && pack.gameObject.activeSelf,Is.True,"fins shown");
             Assert.That(pack.GetComponentsInChildren<Collider>(true),Is.Empty);

@@ -158,7 +158,7 @@ namespace Minnow
                 if(GUILayout.Button("Two leaks"))Say(trial.Drill(true),"Both seams are leaking");
 
                 if(GUILayout.Button("Sharks"))Say(trial.SharkDrill(),"Sharks will come once the net is out, away from squalls and leaks",
-                    "Fit the net to Tin Minnow first");
+                    "Fit the net to Tin Minnow first, or wait until these sharks leave");
 
                 GUILayout.Space(8);GUILayout.Label("<b>Fish</b>");
                 // The chest and its pads are Tin Minnow's. The Heron keeps her catch in crates in the hold.

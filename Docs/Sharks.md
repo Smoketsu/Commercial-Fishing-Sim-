@@ -16,7 +16,7 @@ Sharks are the game's first threat. They follow a net that stays in the water an
 | --- | --- |
 | Bring the net home during the warning | Nothing |
 | Scoop faster. Fish in the scoop, the well or on deck are safe | A fish for every 8 seconds |
-| Stand by the well with a fish in hand and press **G** | That fish. The sharks leave the net alone for 16 seconds. The next throw counts 8 seconds after that one, and only while the net holds fish |
+| Stand by the well with a fish in hand and press **G** | That fish. The sharks leave the net alone for 16 seconds. The next throw counts 8 seconds after that one, and only while the net holds fish and another bite is still to come |
 | Stop the winch and cut the net (**X**, then **Shift + X**) | The fish still in it, and 30 seconds to rig the spare |
 | Wait | At most 7 fish of 12 |
 

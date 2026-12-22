@@ -29,10 +29,11 @@ namespace Minnow
             sharks?.Dispose();sharks=null;threatSeen=default;
         }
         // Practice and test companies only, like Drill. Sharks come as soon as a net is out and no other danger is near.
+        // Refused while sharks are already about.
         public bool SharkDrill()
         {
             if(returnClock.Active || !net.IsHost || company!=null && !company.Book.Testing || local==null ||
-                sim.NetRig?.Catching!=true)return false;
+                sim.NetRig?.Catching!=true || sim.Threat.Stage==ThreatStage.Warning || sim.Threat.Stage==ThreatStage.Attack)return false;
             sim.Threat=Threat.Start(ThreatKind.Sharks,0);sim.Threat.Interest=0;
             return true;
         }
@@ -90,7 +91,7 @@ namespace Minnow
                 return $"Sharks closing in · {seconds}s · Get the net and fish aboard";
             }
             fill=MenaceLeft/Threat.Longest;
-            return $"Sharks at the net · {seconds}s · Scoop, or throw them one"+(t.Losses>0?$" · {t.Losses} lost":"");
+            return $"Sharks at the net · {seconds}s · {(t.Hungry?"Scoop, or throw them one":"Scoop now")}"+(t.Losses>0?$" · {t.Losses} lost":"");
         }
         void ShowThreat()
         {
