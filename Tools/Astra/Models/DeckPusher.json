@@ -1,0 +1,15 @@
+{
+  "requests": [
+    "Deck pusher held in both hands: blade 1.5 m wide, 0.22 m high, 0.06 m thick with a dark rubber edge, 0.83 m in front of the origin. Handle rises 1.19 m to a 0.54 m wide grip bar, 0.30 m in front and 1.15 m high. Origin between the holder feet."
+  ],
+  "made": "by hand as a Blender script, no Astra request",
+  "tris": 7000,
+  "stats": {
+    "triangles": 5066,
+    "width_m": 1.5,
+    "depth_m": 0.593,
+    "height_m": 1.173,
+    "base_z_m": 0.0,
+    "texture_used": 0.548
+  }
+}
