@@ -40,6 +40,7 @@ namespace Minnow
         {
             if(testHost)TestWatch();
             var self=latest.Get(Me); // This player, as last received.
+            if(testCase=="harbor" && latest.DayClock<0)return TestStroll(seq);
             if(self.Id==0 || latest.DayClock<=0)return new Command{Seq=seq,Yaw=yaw,Pitch=pitch};
             var cmd=testCrew.Step(seq,self,latest.Fishing,latest.Hull,latest.Cargo,latest.Ice!=0);
             yaw=cmd.Yaw;pitch=cmd.Pitch;
@@ -142,7 +143,7 @@ namespace Minnow
             testCase=TakeOption(args,"-crewCase");
             if(seat!="Host" && seat!="Guest" || string.IsNullOrEmpty(root) || !Directory.Exists(root) ||
                !ushort.TryParse(TakeOption(args,"-crewPort"),out var udp) || udp<1024 ||
-               Array.IndexOf(new[]{"rejoin","absent","last","hold","sale"},testCase)<0)
+               Array.IndexOf(new[]{"rejoin","absent","last","hold","sale","harbor"},testCase)<0)
             {Debug.LogError("Invalid crew test options");Application.Quit(2);yield break;}
             testDir=Path.Combine(root,seat);
             if(Directory.Exists(testDir)){Debug.LogError("Use a fresh folder for each crew test");Application.Quit(2);yield break;}
@@ -156,9 +157,10 @@ namespace Minnow
 
             yield return TestConnect();
             TestNote("protocol",net.NetworkConfig.ProtocolVersion);
-            if(testHost)
+            if(testHost)File.WriteAllText(Path.Combine(testDir,"ready"),port);
+            if(testCase=="harbor")yield return TestHarbor();
+            else if(testHost)
             {
-                File.WriteAllText(Path.Combine(testDir,"ready"),port);
                 yield return Until(()=>sim.Crew[1].Id!=0,"guest never joined",150);
                 yield return new WaitForSecondsRealtime(3); // Let the second window finish loading.
                 yield return TestOrder(PortAction.Depart,()=>company.Book.Stage==TripStage.Sailing);
@@ -166,7 +168,7 @@ namespace Minnow
             yield return Until(()=>board.Stage==TripStage.Sailing && latest.DayClock>0,"never sailed");
 
             if(testCase=="hold" || testCase=="sale")yield return testHost?TestFishHost():TestFishGuest();
-            else yield return testHost?TestWipeHost():TestWipeGuest();
+            else if(testCase!="harbor")yield return testHost?TestWipeHost():TestWipeGuest();
 
             // Both windows write down what they see at the end. The launcher checks that they match.
             yield return new WaitForSecondsRealtime(2);

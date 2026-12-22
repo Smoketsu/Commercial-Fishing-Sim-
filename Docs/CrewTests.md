@@ -21,6 +21,7 @@ Reports, logs, an end picture from each window and the company save go to `Build
 | `last` | The host dies, then the guest dies. | A crew wipe in the same step as the second death. |
 | `hold` | The guest drops while holding a fish. The host ices it. The guest returns. | One fish on the deck, one iced, none in the guest's hands. |
 | `sale` | The guest ices a fish and the crew sells it, with the sale sent twice. The guest is away while wages are signed, also sent twice. | One sale of $25, wages of $10 and $15 paid once, and the same money in both windows. |
+| `harbor` | Both close the desk, walk off the boat and look at each other. The host leaves while both are on the quay. | Both windows see both players ashore, the guest's own feet are never corrected by more than 0.1 m, and both stand on deck at sea. It takes about one minute and saves pictures of each player as the other one sees them. |
 
 `rejoin` and `absent` need the 60-second wait from [pull request 3](https://github.com/Smoketsu/Commercial-Fishing-Sim-/pull/3). Without it they fail, because the day ends the moment the guest drops.
 
@@ -43,6 +44,11 @@ Reports, logs, an end picture from each window and the company save go to `Build
 | `--exe`, `--port`, `--output` | `pair.py` | The built game, the port (17893 unless changed), and the folder for all reports. |
 | `REJOIN_TICKS` = 3000 | `pair.py` | The expected wait, 60 seconds at 50 ticks a second. Keep it equal to `Watch.RejoinTicks`. |
 | `SLACK` = 10 | `pair.py` | Allowed error on that wait, a fifth of a second. |
+| `WALK_ERROR` = 0.1 | `pair.py` | Largest allowed correction while walking the quay, in metres. |
+| `testPath`, `testLeg` | `SeaTrial.TestHarbor.cs` | Points the scripted player walks to, and the next one. |
+| `walking`, `ashore`, `mate-ashore` | Reports, `harbor` | Whether this player left the desk, stands on the quay, and sees the other one there. |
+| `correction` | Reports, `harbor` | Largest difference between a guest's own steps and the host's, in metres. |
+| `stragglers`, `aboard` | Reports, `harbor` | Whether the depart button counted both on the quay, and whether this player was on deck after leaving. |
 | `Rail` = 3 | `TestCrew.cs` | The fishing rod used, starboard and nearest the cabin. |
 | `Pause` = 25 | `TestCrew.cs` | Ticks between requests, half a second. |
 | `left`, `back`, `ended` | Host report | Host tick when the guest dropped at sea, returned, and when the day ended. 0 means it did not happen. |

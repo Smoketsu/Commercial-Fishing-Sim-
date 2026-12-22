@@ -61,4 +61,5 @@ The solid sizes in `Quayside.Props` must match what `InletArt` draws. The stack 
 
 - `QuayWalk` walks all six crew places from each boat to every stop and back aboard.
 - `QuayEdge` falls in, climbs the ladder, then steps 60,000 random ticks for each boat without entering a solid.
+- `python Tools/CrewTrial/pair.py harbor` walks a scripted host and guest in two windows of a development build. [Crew tests](CrewTests.md) explains it.
 - `HarborSmoke` in Play Mode visits every stop, swims, changes boats and departs. With a screen it saves pictures to `Harbor` in the game's temporary folder.
