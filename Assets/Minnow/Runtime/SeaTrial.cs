@@ -39,7 +39,7 @@ namespace Minnow
 #if MINNOW_COMMERCIAL
         public const ushort Protocol=30;
 #else
-        public const ushort Protocol=41;
+        public const ushort Protocol=58;
 #endif
         public const ushort NetPracticeProtocol=21;
         public const ushort LinePracticeProtocol=22;
