@@ -144,6 +144,14 @@ namespace Minnow
             // Lost acknowledgement after atomic replacement. Only this pending intent may retry successfully.
             if(next.Trade!=null && prior.Trade?.Id==next.Trade.Id && prior.Generation==next.Generation &&
                 prior.Trade.CommitId==next.Trade.CommitId)return;
+            // An ordinary company's file has no CommitId, so compare the contents instead. prior is the file on
+            // disk, next is the save being retried. A guest leaving while play is frozen changes only the
+            // revision, captain and mate of next, so copy those three across before comparing.
+            if(next.Trade==null && prior.Trade==null && prior.Generation==next.Generation)
+            {
+                prior.Revision=next.Revision;prior.Captain=next.Captain;prior.Mate=next.Mate;
+                if(Encode(prior,Format.Checkpoint).SequenceEqual(Encode(next,Format.Checkpoint)))return;
+            }
             if(prior.Generation!=next.Generation-1 || (File.Exists(path) && prior.Trade?.Id!=next.Trade?.Id))
                 throw new IOException("Another session changed this company. Reopen it.");
             byte[] data=Encode(next,Format.Checkpoint);
