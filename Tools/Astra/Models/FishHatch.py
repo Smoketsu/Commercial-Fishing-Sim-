@@ -267,12 +267,21 @@ def plastic(c, seed, base, faded, stain=(.075, .062, .030), low=0.0, sun=.5, wet
     weathered(p, c, colour, p.x * 0.0, rough, height, wobble, wet)
 
 
-def rubber(c, seed, colour=(.013, .014, .015), worn=(.060, .062, .060), wet=1.0):
+def rubber(c, seed, colour=(.013, .014, .015), worn=(.060, .062, .060), wet=1.0, ribs=None):
+    """ribs: (number, height of the axle) for a wheel whose axle runs along X; they are worn away in the middle of the groove."""
     p = Paint(c.m, seed)
     broad, mid, fine = p.noise(.10, 2), p.noise(.022, 4, .62), p.noise(.006, 4, .68)
     rub = p.lines(c.edges + c.knocks, p.here) * 3.0 * mid.smooth(.38, .58)
     tone = p.mix(((mid * .5 + fine * .3 + broad * .2).smooth(.42, .64) * .6).high(rub.low(1.0)), colour, worn)
-    weathered(p, c, tone, p.x * 0.0, .66 - rub * .28 + (fine - .5) * .25, mid * .0006 + fine * .0002, p.here, wet)
+    height = mid * .0006 + fine * .0002
+    if ribs:
+        turn = (p.z - ribs[1]).op("ARCTAN2", p.y) * float(ribs[0])
+        left = (p.x * p.x).smooth(.00012, .00075) * (mid * .7 + broad * .3).smooth(.36, .52) # what wear has left of them
+        rib = turn.op("COSINE").smooth(-.45, .35)
+        tone = p.mix(left * (1.0 - rib) * .75, tone, tuple(v * .35 for v in colour))
+        tone = p.mix(left * rib * .30, tone, worn)
+        height = height + left * rib * .0024
+    weathered(p, c, tone, p.x * 0.0, .66 - rub * .28 + (fine - .5) * .25, height, p.here, wet)
 
 
 def cordage(c, seed, tan=(.23, .135, .055), tar=(.060, .034, .015), pale=(.40, .29, .155), strands=3, lay=.026):
@@ -483,7 +492,7 @@ for a, b, flip in ((X, Y, 0), (Y, X, 1), (X, Y, 2), (Y, X, 3)):
         edge.edge(turn @ Vector((u0, -b + W, .034)), turn @ Vector((u1, -b + W, .034)), rnd.uniform(.008, .020), rnd.choice((.1, .22, .3, .36)))
     for c in (-.8, -.27, .3, .82):
         q = turn @ Vector((c * a, -b + W * .5, .0325))
-        lathe([(.0135, 0), (.0135, .0025), (.0105, .0045), (0, .0048)], 10, "frame bolt", iron, Matrix.Translation(q))
+        lathe([(.0135, 0), (.0135, .0025), (.0105, .0045), (0, .0048)], 8, "frame bolt", iron, Matrix.Translation(q))
         edge.knock(q, .028, rnd.choice((.05, .15, .24)))
 
 # two gratings side by side: tall flats fore and aft, twisted cross bars let into their tops
@@ -497,14 +506,14 @@ for side in (-1, 1):
         x = cx - half + 2 * half * i / (count + 1)
         sag = -.0035 if side > 0 and i in (6, 7) else 0      # stepped on by something heavy
         pts, faces = [], []
-        for j in range(5):
-            y = -long_ + 2 * long_ * j / 4
-            z = .0325 + sag * (1 - abs(j - 2) / 2) + rnd.uniform(-.0006, .0004)
+        for j in range(3):
+            y = -long_ + 2 * long_ * j / 2
+            z = .0325 + sag * (1 - abs(j - 1)) + rnd.uniform(-.0006, .0004)
             lean = rnd.uniform(-.0012, .0012)
             pts += [(x - .003, y, .008), (x + .003, y, .008), (x + .0032 + lean, y, z), (x - .0032 + lean, y, z)]
-        for j in range(4):
+        for j in range(2):
             faces += [(j * 4 + k, j * 4 + (k + 1) % 4, j * 4 + 4 + (k + 1) % 4, j * 4 + 4 + k) for k in range(4)]
-        faces += [(0, 1, 2, 3), (16, 17, 18, 19)]
+        faces += [(0, 1, 2, 3), (8, 9, 10, 11)]
         build(pts, faces, "flat", bar, bevel=.0007, steps=1, angle=40)
     for j in range(1, 14):
         y = -long_ + 2 * long_ * j / 14
