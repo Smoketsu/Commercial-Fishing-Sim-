@@ -35,6 +35,7 @@ def main():
         for w in windows:  # only ever closes the windows opened above
             if w.poll() is None:
                 w.terminate()
+    codes = [w.wait(30) for w in windows]  # exit codes: 0 only for a window that finished and closed itself
 
     results = [p.read_text() if p.exists() else "FAIL no result" for p in (out / "P1.txt", out / "P2.txt")]
     print("\n".join(results))
@@ -43,6 +44,8 @@ def main():
     if errors:
         print("Exceptions in the logs:", *errors[:10], sep="\n  ")
     same = results[0].splitlines()[-1] == results[1].splitlines()[-1]  # both windows end with the same baskets
+    if any(codes):
+        raise SystemExit(f"FAIL a window crashed, failed or had to be closed (exit codes {codes})")
     if errors or not same or not all(r.startswith("PASS") for r in results):
         raise SystemExit("FAIL" if same else "FAIL the windows disagree about the baskets")
     print("PASS", out)

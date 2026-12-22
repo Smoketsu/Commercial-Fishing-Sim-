@@ -67,6 +67,7 @@ namespace Minnow.LiveCatch
         IEnumerator Do(Verb verb, int arg, Answer expect)
         {
             if (fault != null) yield break;
+            if (!Online) { Need(false, "not connected for " + verb); yield break; }
             Send(verb, arg);
             int asked = sequence; // Number of this request.
             yield return Until(() => Seat >= 0 && view.Crew[Seat].LastSeq >= asked, 10, "reply to " + verb);
@@ -124,7 +125,11 @@ namespace Minnow.LiveCatch
             for (int i = 0; i < 4; i++) Need(view.Lots[i].Halved, $"basket {i + 1} kept full value after 60 s");
             yield return Walk(AtTank);
             Look(Spot(TankState.Hatch), .5f); yield return Shot("half-value");
-            yield return Until(() => view.Crew[view.Find(net.ConnectedClientsIds[1] + 1)].Last == Answer.TankFull, 60, "guest is refused");
+            yield return Until(() =>
+            {
+                int guest = net.ConnectedClientsIds.Count == 2 ? view.Find(net.ConnectedClientsIds[1] + 1) : -1; // Guest's crew seat, or -1 if they left.
+                return guest >= 0 && view.Crew[guest].Last == Answer.TankFull;
+            }, 60, "guest is refused");
             yield return Do(Verb.Unlatch, 0, Answer.Done); yield return Do(Verb.Lift, 0, Answer.Done);
             yield return Walk(Inside, Outside, AtLanding);
             yield return Do(Verb.Land, 0, Answer.Done); yield return Shot("receipt");

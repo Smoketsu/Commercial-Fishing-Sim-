@@ -44,6 +44,8 @@ namespace Minnow.LiveCatch
 
         void Awake()
         {
+            if (!signShader) // A deck generated before the signs had their own shader.
+            { Debug.LogError("[Tank] Run Minnow > Live crab tank > Generate practice deck again"); enabled = false; return; }
             Active = this;
             Application.runInBackground = true;
             Time.fixedDeltaTime = 1f / TankState.Hz;
@@ -91,7 +93,7 @@ namespace Minnow.LiveCatch
             lastFrame = Time.unscaledTime;
             host = null;
             if (server) { host = new TankTrial(++generation, 6, 3, rank); view = host.State; }
-            transport.SetConnectionData(server ? "127.0.0.1" : ip, Port, server ? "0.0.0.0" : null);
+            transport.SetConnectionData(server ? "127.0.0.1" : ip, Port, server ? (outDir == null ? "0.0.0.0" : "127.0.0.1") : null); // A scripted host takes no other PC.
             if (!(server ? net.StartHost() : net.StartClient())) note = "Unable to start the practice";
         }
         public void Bind(TankPeer who)
