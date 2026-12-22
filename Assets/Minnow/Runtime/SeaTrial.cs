@@ -1,6 +1,7 @@
 using System;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
+using Unity.Networking.Transport.Relay;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using V=System.Numerics.Vector3;
@@ -103,13 +104,28 @@ namespace Minnow
         }
         // payday: play the company save. netRig, lineRig: the practice kit to fit, at most one. catching: net practice with fish.
         // boat: the bigger boat to practise with. It brings its own gear.
-        void Connect(bool host,bool payday=false,bool netRig=false,bool lineRig=false,bool catching=false,Boat boat=Boat.TinMinnow)
+        // route: the way through Unity Relay, filled in by Dial. Null at first, and always null on a direct connection.
+        void Connect(bool host,bool payday=false,bool netRig=false,bool lineRig=false,bool catching=false,Boat boat=Boat.TinMinnow,
+            RelayServerData? route=null)
         {
-            if (net.IsListening || net.ShutdownInProgress || running) return;
-            if (!ushort.TryParse(port,out var udp) || udp==0) {status="Invalid port";return;}
-            if (!host && (!System.Net.IPAddress.TryParse(address,out var ip) ||
-                    ip.AddressFamily!=System.Net.Sockets.AddressFamily.InterNetwork))
-            {status="Enter the host's IPv4 address";return;}
+            if (net.IsListening || Busy) return;
+            bool direct=host ? !online : JoinCode.IsAddress(address); // Straight to the host's IPv4 address, without Unity's servers.
+            ushort udp=0; // The typed port. Only a direct connection uses it.
+            if (direct && (!ushort.TryParse(port,out udp) || udp==0)) {status="Invalid port";return;}
+            string code=host || direct ? null : JoinCode.Read(address); // The guest's join code.
+            if (code=="") {status="That is not a join code or an IPv4 address. Check it with the host.";return;}
+            if (!direct && route==null)
+            {
+                bool test=testRequest; // The test menu clears it before the answer arrives, so put it back for the second call.
+                Dial(code,found=>
+                {
+                    testRequest=test;
+                    try{Connect(host,payday,netRig,lineRig,catching,boat,found);}
+                    finally{testRequest=false;}
+                });
+                return;
+            }
+            joinCode="";
             // Standalone profiling uses only practice. Do not rewrite player identity or saves.
             if(evidence==null){if(!PreparePort(host,payday))return;}
             else if(payday)return;
@@ -128,7 +144,9 @@ namespace Minnow
 #if DEVELOPMENT_BUILD
             if(groundsCrew!=null || lineDrill!=null || netCrew!=null || shipDrill!=null || crabDrill!=null)bind="127.0.0.1";
 #endif
-            transport.SetConnectionData(host ? "127.0.0.1" : address,udp,host ? bind : null);
+            // The last of these two calls decides whether the transport goes direct or through the relay.
+            if(route.HasValue)transport.SetRelayServerData(route.Value);
+            else transport.SetConnectionData(host ? "127.0.0.1" : address,udp,host ? bind : null);
 #if DEVELOPMENT_BUILD
             // A scripted test host accepts players from this PC only.
             if(testCrew!=null && host)transport.ConnectionData.ServerListenAddress="127.0.0.1";

@@ -253,14 +253,15 @@ namespace Minnow
                 GUILayout.Label("<b> TIN MINNOW    /    FULL LOOP    0.9 </b>");
 #endif
                 GUILayout.Space(8);
+                GUI.enabled=!Busy; // Locks the text too, so it cannot change while a join code is looked up.
                 GUILayout.Label("Callsign    /    Use the same name to rejoin");
                 skipper=GUILayout.TextField(skipper,16);
                 GUILayout.Label("Host save slot    /    New name for a new company");
                 slotName=GUILayout.TextField(slotName,16);
-                GUILayout.Label("Host IPv4 address");
+                GUILayout.Label("Host's join code    /    Or their IPv4 address");
                 address=GUILayout.TextField(address,48);
-                GUILayout.Label("UDP port");port=GUILayout.TextField(port,5);
-                GUI.enabled=!running && !net.ShutdownInProgress;
+                GUILayout.Label("UDP port    /    Not used with a join code");port=GUILayout.TextField(port,5);
+                online=GUILayout.Toggle(online,"Host online    /    Code is on the desk and in F1");
 #if MINNOW_COMMERCIAL
                 ledgerOnly=GUILayout.Toggle(ledgerOnly,"Host simulated fittings in this trial slot");
 #endif
@@ -299,7 +300,7 @@ namespace Minnow
                     GUILayout.EndHorizontal();
                 }
                 GUI.enabled=true;
-                if (running && GUILayout.Button("Cancel")) net.Shutdown();
+                if ((running || dialing) && GUILayout.Button("Cancel")) CancelStart();
                 GUILayout.Label(status);
                 GUILayout.EndArea();return;
             }
@@ -358,6 +359,7 @@ namespace Minnow
             if(!menu)return;
             GUILayout.BeginArea(new Rect(width-365,20,345,Mathf.Min(740,height-28)),GUI.skin.box);
             GUILayout.Label("<b>SEA TRIALS     /     F1 to resume</b>");
+            JoinCodeRow();
             if(GUILayout.Button(deckOptions ? "Back to trial controls":"HUD, captions and sound mix")){deckOptions=!deckOptions;voiceSettings=false;}
             if(deckOptions){DeckOptions();GUILayout.EndArea();return;}
             if(GUILayout.Button(voiceSettings ? "Back to trial controls":"Crew voice and per-player volume"))voiceSettings=!voiceSettings;
