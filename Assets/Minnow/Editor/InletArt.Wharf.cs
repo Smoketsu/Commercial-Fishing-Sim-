@@ -17,10 +17,11 @@ namespace Minnow.Editor
         void Lettering(string text,V start,float a)
         {
             // Five by seven painted stencil, reading right along +Z from offshore.
-            string chars="GUL INETFCSO-P";
+            string chars="GUL INETFCSO-PBYRA";
             string[] glyphs={"0e11101711110e","1111111111110e","1010101010101f","00000000000000",
                 "0e04040404040e","11191915131311","1f10101e10101f","1f040404040404","1f10101e101010",
-                "0f10101010100f","0f10100e01011e","0e11111111110e","0000001f000000","1e11111e101010"};
+                "0f10101010100f","0f10100e01011e","0e11111111110e","0000001f000000","1e11111e101010",
+                "1e11111e11111e","11110a04040404","1e11111e141211","0e11111f111111"};
             foreach(char ch in text)
             {
                 string mask=glyphs[chars.IndexOf(ch)];
@@ -113,13 +114,14 @@ namespace Minnow.Editor
             }
             for(int i=0;i<3;i++)
             {
-                Begin("Empty stack "+i,P(-13,.72f,-5.5f-i),InletMotion.Stack,i,dock,100);
+                Begin("Empty stack "+i,P(-13.55f,.72f,-5.5f-i),InletMotion.Stack,i,dock,100);
                 for(int j=0;j<4;j++)Tote(Y*j*.33f);
             }
             Worker(0,dock);Worker(1,dock);
             Begin("Pennant",P(-14,6.4f,8),InletMotion.Flag,parent:dock);
             Tri(red,V.Zero,-Y*.44f,P(1.22f,-.26f,0));Tri(red,-Y*.44f,V.Zero,P(1.22f,-.26f,0));
             Boat();
+            Business(dock);
         }
         void Boat()
         {

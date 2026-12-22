@@ -1,0 +1,157 @@
+using System;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    // Places on the quay where E opens part of the company desk. Desk is the whole desk.
+    public enum Stop : byte { None, Desk, Outfitter, Gear, Boats }
+
+    // Walking around Gull Inlet between trips. Nothing here runs at sea or touches the company books.
+    // The crewed boat lies alongside with her stern at the gangway, level and still, so feet are plain world metres.
+    // A person ashore, or aboard while in port, is in Mode.Ashore. Velocity.Y is zero while they stand on something.
+    public static class Quayside
+    {
+        public const float Top=.702f;                     // Quay planks above flat water, metres.
+        public const float Landing=.75f;                  // Gangway planks above flat water.
+        const float step=.45f;                            // Highest step a person walks up.
+        const float hips=.32f;                            // Feet this far under the sea start to swim, as in Motor.
+        // The gangway, measured from Harbor.Berth. Seaward end depends on the boat, see GangwayEnd.
+        public const float GangwayAft=-10.4f,GangwayFore=-7.7f,QuayEdge=-11.4f;
+        public static float GangwayEnd(bool big)=>big?-4.5f:-8.2f;
+        // Where the boat's deck origin lies while she is in port. big: Blue Heron.
+        public static V Moored(bool big)=>Harbor.Berth+(big?new V(-7.75f,0,GangwayFore+9.1f):new V(-8.85f,0,GangwayFore+5.5f));
+
+        // Steps over the Blue Heron's stern, in her deck metres: aft edge, forward edge, height.
+        public const float StileX=2.63f,StileHalf=.5f;    // Middle and half width, over her own boarding ladder.
+        public static readonly (float aft,float fore,float top)[] Stile={
+            (-11,-10.7f,-.31f),(-10.7f,-10.4f,-.07f),(-10.4f,-10.1f,.17f),(-10.1f,-9.8f,.41f),(-9.8f,-9.5f,.65f),
+            (-9.5f,-8.75f,.87f),(-8.75f,-8.5f,.58f),(-8.5f,-8.25f,.29f)};
+
+        // Rescue ladder on the quay face. A swimmer who reaches Foot climbs out at Head.
+        public static readonly V Foot=Harbor.Berth+new V(-11,0,-13.2f),Head=Harbor.Berth+new V(-12.4f,Top,-13.2f);
+
+        // Where to stand, and how near, to use each stop.
+        public static readonly (Stop kind,string name,V point)[] Stops={
+            (Stop.Desk,"Buyer and crew desk",Harbor.Berth+new V(-15,Top,-3.4f)),
+            (Stop.Outfitter,"Outfitter",Harbor.Berth+new V(-15,Top,12.6f)),
+            (Stop.Gear,"Boat gear",Harbor.Berth+new V(-13.9f,Top,14.6f)),
+            (Stop.Boats,"Boats for sale",Harbor.Berth+new V(-14.9f,Top,-13.6f))};
+        public const float Reach=1.3f;
+        public static Stop Near(V feet)
+        {
+            var found=Stop.None;float best=Reach*Reach; // Nearest stop so far and its squared distance.
+            foreach(var stop in Stops)
+            {
+                float d=V.DistanceSquared(feet,stop.point);
+                if(d<best){best=d;found=stop.kind;}
+            }
+            return found;
+        }
+
+        // Solid things on the quay, measured from Harbor.Berth. InletArt draws them.
+        public static readonly Block[] Props=Build();
+        static Block[] Build()
+        {
+            var list=new System.Collections.Generic.List<Block>{
+                new Block("Pack house",-17.45f,3,0,2,6,34),
+                new Block("Crane",-14.1f,1.45f,8,1.38f,1.5f,1.6f),
+                new Block("Scale",-13.8f,.95f,2.01f,1.75f,.6f,1),
+                new Block("Scale readout",-15,1.45f,2.7f,.3f,1.5f,.6f),
+                new Block("Ice chute",-16.2f,2.3f,3.75f,1.6f,1.8f,.63f),
+                new Block("Full totes",-14.97f,1.5f,-5.6f,1.9f,1.7f,.95f),
+                new Block("Empty totes",-13.55f,1.35f,-6.5f,.65f,1.3f,2.8f),
+                new Block("Pots",-13.62f,1.3f,-10.23f,1.25f,1.2f,2.8f),
+                new Block("Pot floats",-16.42f,1.5f,5.78f,.3f,1.6f,1.8f),
+                new Block("Sol",-13.8f,1.6f,1.3f,.5f,1.8f,.4f),
+                new Block("Mac",-13,1.6f,10.85f,.5f,1.8f,.5f),
+                new Block("Crew desk",-15.95f,1.22f,-3.4f,.7f,1.04f,1.7f),
+                new Block("Outfitter counter",-15.95f,1.22f,12.6f,.7f,1.04f,2.2f),
+                new Block("Gear stand",-13.9f,1.3f,15.95f,2.6f,1.2f,1.1f),
+                new Block("Boat board",-15.95f,1.7f,-13.6f,.3f,2,2.4f)
+            };
+            for(int i=-6;i<=6;i++)list.Add(new Block("Edge post",-11.76f,1.05f,i*2.51f,.4f,.7f,.4f));
+            return list.ToArray();
+        }
+
+        // Height of the highest thing to stand on under p that is no higher than limit, or minus infinity over water.
+        // p, limit: world metres. hull: the crewed boat.
+        static float Floor(V p,float limit,Frame hull)
+        {
+            float best=float.NegativeInfinity;
+            void Try(float y){if(y<=limit && y>best)best=y;}
+            V q=p-Harbor.Berth;                           // From the berth.
+            if(q.X>=-16.5f && q.X<=QuayEdge && MathF.Abs(q.Z)<=17)Try(Top);
+            if(q.X>=-11.55f && q.X<=GangwayEnd(Deck.Big) && q.Z>=GangwayAft && q.Z<=GangwayFore)Try(Landing);
+            V deck=hull.Local(new V(p.X,limit-step,p.Z)); // In the boat's deck metres, at the height of the feet.
+            if(Deck.Supported(deck))Try(hull.Origin.Y+Deck.Floor(deck));
+            if(Deck.Big && MathF.Abs(deck.X-StileX)<=StileHalf)
+                foreach(var tread in Stile)
+                    if(deck.Z>=tread.aft && deck.Z<=tread.fore)Try(hull.Origin.Y+tread.top);
+            return best;
+        }
+        // Way through the boat's own stern: Tin Minnow's gap in the rail, or the steps over the Heron's transom.
+        static bool Doorway(V deck)=>Deck.Big ?
+            MathF.Abs(deck.X-StileX)<=StileHalf-.1f && deck.Z>-11.2f && deck.Z<-8.2f :
+            MathF.Abs(deck.X)<.5f && deck.Z>-6.2f && deck.Z<-5;
+        // height: standing or crouched, metres. A kit on the rail is not drawn in port, so it is not solid here.
+        static bool Blocked(V p,float height,Frame hull)
+        {
+            foreach(var prop in Props)
+                if(prop.Contains(p-Harbor.Berth,Deck.Radius,height))return true;
+            V deck=hull.Local(p);
+            return !Doorway(deck) && Deck.Blocked(deck,height,0);
+        }
+
+        // Puts sailor s in port on foot. point: world metres.
+        public static void Place(ref Sailor s,V point)
+        {
+            s.Board(point);s.Mode=Mode.Ashore;
+        }
+        public static bool Ashore(V p)=>p.X<=Harbor.Berth.X+QuayEdge; // On the quay rather than the gangway or the boat.
+        // Clear place on the quay for crew slot 0-5, used when the boat under them is replaced.
+        public static V Spot(int slot)=>Harbor.Berth+new V(-12.6f-slot%2,Top,-1.6f+slot/2);
+
+        // One fixed tick on foot in port. The host and a predicting guest run the same code.
+        public static void Step(ref Sailor s,Command input,Frame hull,ISea sea)
+        {
+            if(s.Mode==Mode.Swim)
+            {
+                Motor.Step(ref s,input,hull,hull,sea,0);
+                s.Pos=InletShore.Swimmer(s.Pos,hull,true);
+                if(Fishery.Flat(s.Pos-Foot).Length()<1)Place(ref s,Head);
+                return;
+            }
+            if(s.Mode!=Mode.Ashore)return;
+            s.Yaw=input.Yaw;s.Pitch=input.Pitch;
+            s.Duck=(byte)(input.Has(Buttons.Duck) || Blocked(s.Pos,1.78f,hull)?1:0);
+            V from=s.Pos;                                 // Where this tick started.
+            V wish=Motor.Wish(input)*((s.Duck==1?1.95f:input.Has(Buttons.Sprint)?5.6f:3.35f)*Motor.Dt); // This tick's move.
+            for(int axis=0;axis<2;axis++)                 // East-west, then north-south, so people slide along walls.
+            {
+                V next=s.Pos+(axis==0?V.UnitX*wish.X:V.UnitZ*wish.Z);
+                float rise=Floor(next,s.Pos.Y+step,hull); // Climb a step only from the ground, never while falling.
+                if(s.Velocity.Y==0 && rise>next.Y)next.Y=rise;
+                if(!Blocked(next,s.Height,hull))s.Pos=next;
+            }
+            s.Velocity.X=(s.Pos.X-from.X)/Motor.Dt;s.Velocity.Z=(s.Pos.Z-from.Z)/Motor.Dt; // For the walking animation.
+            float floor=Floor(s.Pos,s.Pos.Y+.02f,hull);
+            // Walking down a step follows it. Anything deeper is a fall.
+            if(s.Velocity.Y==0 && s.Pos.Y-floor<=step)s.Pos.Y=floor;
+            if(s.Velocity.Y==0 && s.Pos.Y<=floor && input.Has(Buttons.Jump) && s.Duck==0)s.Velocity.Y=5.15f;
+            else if(s.Pos.Y<=floor && s.Velocity.Y<=0){s.Velocity.Y=0;return;}
+            s.Velocity.Y-=9.81f*Motor.Dt;
+            V fall=s.Pos+V.UnitY*(s.Velocity.Y*Motor.Dt);
+            if(s.Velocity.Y<=0 && fall.Y<=floor){fall.Y=floor;s.Velocity.Y=0;}
+            else if(Blocked(fall,s.Height,hull))
+            {
+                s.Velocity.Y=0;return; // A roof overhead, or standing on a rail or a crate.
+            }
+            s.Pos=fall;
+            if(s.Pos.Y<=sea.Height(s.Pos)-hips)
+            {
+                s.Mode=Mode.Swim;s.Duck=0;
+                s.Pos=InletShore.Swimmer(Motor.OutsideHull(s.Pos,hull),hull,true);
+            }
+        }
+    }
+}

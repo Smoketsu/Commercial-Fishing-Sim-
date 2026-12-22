@@ -23,6 +23,7 @@ namespace Minnow
         int heardFalling;                 // Fish dropping through the hatch in the last frame.
         bool heardOpen;                   // The cod end was open in the last frame.
         AudioSource netWinch;             // Winch loop at the stern drum.
+        readonly HeronWatch idlePlant=new HeronWatch{Fitted=true,Trawl=new HeronTrawl()}; // An empty working deck to draw until a trip starts.
 
         static bool OwnsHeron(Company b)=>b?.Trade!=null && b.Trade.Owns(Installation.Heron);
         // The working deck now, or null aboard Tin Minnow and before the first packet of this trial.
@@ -50,6 +51,7 @@ namespace Minnow
             if(!vessel || !view)return; // The scene is closing.
             vessel.Fit(ocean);
             var at=vessel.body.position;at.y=vessel.FloatHeight;vessel.body.position=at;
+            if(AtQuay)Remoor(); // Bought or loaded in port.
             view.Fit(ocean);
             if(service!=null)
             {
@@ -178,7 +180,7 @@ namespace Minnow
             bool below=!exterior && self.Local && Deck.InHold(self.Pos);
             var w=Plant;
             self.Yaw=yaw; // The camera turns every frame, the sailor only every tick.
-            view.ShowHeron(w,display,self,Me,below,exterior,ocean);
+            view.ShowHeron(w??idlePlant,display,self,Me,below,exterior,ocean);
             if(w==null)return;
             if(!netWinch)
             {

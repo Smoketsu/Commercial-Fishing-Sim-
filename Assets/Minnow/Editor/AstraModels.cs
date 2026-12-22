@@ -77,6 +77,21 @@ namespace Minnow.Editor
         }
 
         /// <summary>
+        /// Puts one model into the scene or prefab being built, and returns it. name: model name, e.g. NetWinchFrame.
+        /// parent: object it hangs from. at: where its base goes, in the parent's metres. yaw: turn about the vertical, degrees.
+        /// </summary>
+        public static Transform Place(string name,Transform parent,Vector3 at,float yaw=0)
+        {
+            string path=Output+"/"+name+".prefab";               // written by Build
+            if(!File.Exists(path))Build();
+            var copy=((GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(path),parent)).transform;
+            copy.name=name;                                      // later code finds it by this name
+            copy.localPosition=at;
+            copy.localRotation=Quaternion.Euler(0,yaw,0);
+            return copy;
+        }
+
+        /// <summary>
         /// Adds a simple version that Unity shows from far away. copy: model being built. stem: start of its file names.
         /// path: its material file. material: its material, which the far frame shares.
         /// </summary>

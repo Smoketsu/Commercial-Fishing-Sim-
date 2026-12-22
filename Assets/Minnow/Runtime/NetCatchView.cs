@@ -6,15 +6,16 @@ namespace Minnow
 {
     // Local presentation of the net's catch: fish alongside, the scoop, the well, fish in hands and closed boxes.
     // NetRigView draws the winch, davit, well and net. No colliders, like the rest of the presentation hull.
-    // shortcut: fish and scoop are simple shapes, until detailed models are made for them.
+    // shortcut: herring, scoop and boxes are simple shapes, until detailed models are made for them.
     sealed class NetCatchView
     {
+        readonly ShipView view;             // Holds the detailed models.
         readonly Transform hull,root;       // Drawn hull, and the parent of everything here.
         readonly Transform scoop,fall;      // Hoop with its bag, and the rope from the davit.
         readonly List<Transform> mackerel=new List<Transform>(),herring=new List<Transform>(); // Reused fish models of each kind.
         readonly Transform[] boxes=new Transform[NetHaul.MaxBoxes]; // Closed boxes on the deck pads.
         readonly List<Material> paints=new List<Material>();        // Destroyed with the view.
-        readonly Material blue,gold,green,silver,white,twine;
+        readonly Material blue,gold,silver,white,twine;
         int usedMackerel,usedHerring;       // Fish models placed this frame.
         float lift;                         // Smoothed scoop progress in ticks.
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
@@ -23,13 +24,13 @@ namespace Minnow
 
         public NetCatchView(ShipView ship)
         {
-            hull=ship.hull;
+            view=ship;hull=ship.hull;
             root=NetRigView.Group(hull,"Net catch",Vector3.zero);
             Shader lit=Shader.Find("HDRP/Lit");
             if(!lit)lit=ship.panel.sharedMaterial.shader;
             Material Paint(string name,Color tint,float metal=.1f)=>NetRigView.Paint(paints,lit,name,tint,metal);
             blue=Paint("Enamel",new Color(.045f,.26f,.33f));gold=Paint("Hoop",new Color(1,.64f,.075f));
-            green=Paint("Mackerel",new Color(.07f,.27f,.25f),.35f);silver=Paint("Herring",new Color(.55f,.64f,.72f),.55f);
+            silver=Paint("Herring",new Color(.55f,.64f,.72f),.55f);
             white=Paint("Belly",new Color(.9f,.91f,.88f),.2f);twine=Paint("Twine",new Color(.045f,.24f,.21f),0);
             scoop=NetRigView.Group(root,"Scoop",Dip);
             for(int i=0;i<8;i++)
@@ -55,12 +56,19 @@ namespace Minnow
             int n=small?usedHerring++:usedMackerel++; // Which model of this kind to use.
             if(n==pool.Count)
             {
-                float size=small?.26f:.36f;           // Length in metres.
-                var skin=small?silver:green;
                 var t=NetRigView.Group(root,kind.ToString(),Vector3.zero);
-                NetRigView.Part(t,PrimitiveType.Sphere,skin,Vector3.zero,new Vector3(size*.85f,size*.23f,size*.17f));
-                NetRigView.Part(t,PrimitiveType.Sphere,white,-Y*(size*.03f),new Vector3(size*.78f,size*.2f,size*.16f));
-                NetRigView.Part(t,PrimitiveType.Cube,skin,-X*(size*.46f),new Vector3(size*.13f,size*.13f,.01f)).localRotation=Quaternion.Euler(0,0,45);
+                if(small)
+                {
+                    const float size=.26f;            // Length in metres.
+                    NetRigView.Part(t,PrimitiveType.Sphere,silver,Vector3.zero,new Vector3(size*.85f,size*.23f,size*.17f));
+                    NetRigView.Part(t,PrimitiveType.Sphere,white,-Y*(size*.03f),new Vector3(size*.78f,size*.2f,size*.16f));
+                    NetRigView.Part(t,PrimitiveType.Cube,silver,-X*(size*.46f),new Vector3(size*.13f,size*.13f,.01f)).localRotation=Quaternion.Euler(0,0,45);
+                }
+                else
+                {
+                    var body=view.AddGear("PackingMackerel",t,-Z*.0235f); // Half the fish's thickness, so it sits on the middle.
+                    if(body)body.localRotation=Quaternion.LookRotation(X,Z); // Modelled lying down with its back toward +X: nose to +X, back up.
+                }
                 pool.Add(t);
             }
             pool[n].gameObject.SetActive(true);

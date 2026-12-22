@@ -1,0 +1,66 @@
+# Harbor on foot · 1.7
+
+Between trips the crew can close the desk and walk around Gull Inlet. They can step off the boat, look over the gear and the boats on offer, and buy at the spot. Nothing about money, prices or saves changed. The network version did, because older builds don't know the walking mode, so everyone needs the same new build.
+
+## Use it
+
+1. The desk still opens by itself after every trip. A crew in a hurry can sign, buy and depart from it without walking.
+2. Press **Esc**, or **Walk the quay** at the top of the desk. **Esc** again brings the whole desk back.
+3. Walk as at sea: **WASD**, **Shift** to run, **Ctrl** to crouch, **Space** to jump. The gangway is at the boat's stern.
+4. Walk up to a stop and press **E**.
+
+| Stop | What opens |
+| --- | --- |
+| Buyer and crew desk | The whole desk: receipts, payroll, officers, chart and departure. |
+| Outfitter | Training, boots and coat, paid from your own wallet. |
+| Boat gear | The net and the line kit, paid by the company. |
+| Boats for sale | The Blue Heron, paid by the company. |
+
+- Anyone may look. Only the captain can spend company money, with the same review and confirm steps as before. The host still decides every purchase.
+- The catch is still sold from the boat: **M** ties up, holding **H** sells.
+- There is no clock in port. Walking earns and costs nothing.
+- Anyone who falls in can swim to the yellow ladder, or press **R** to be put back on the quay.
+- When the captain departs, everyone still on the quay is brought aboard. The depart button says how many that is.
+- If a save fails, the desk comes back for everyone until the host retries.
+- Buying the Blue Heron puts her at the quay at once. Anyone who stood on Tin Minnow is moved to the quay.
+- Boats and boat gear are only sold in commercial and test companies, as before.
+
+## How it works
+
+`Core/Quayside.cs` holds all the rules and no Unity code. The host runs it for everyone, and a guest runs the same code ahead of the host for their own feet. In port the boat lies level and still, so positions are plain world metres. She lies alongside the quay in port and leaves from the middle of the berth, as before.
+
+The solid sizes in `Quayside.Props` must match what `InletArt` draws. The stack of empty totes moved 0.55 m toward the wall so two people can pass it. Changing the art needs **Minnow → 1 Generate and open Sea Trial**.
+
+## Names in the code
+
+| Name | Where | Meaning |
+| --- | --- | --- |
+| `Mode.Ashore` | `Motor.cs` | On foot in port, on the quay or on the moored boat. Added last, so older numbers keep their meaning. |
+| `Protocol`, `TestProtocol` | `SeaTrial.cs` | Network versions: 34 for ordinary builds, 30 for commercial builds, 29 for test companies. Practice modes have no port and keep theirs. |
+| `Sailor.Afoot` | `Motor.cs` | Walking, at sea or in port. Used for steps, arms and eye height. |
+| `Stop` | `Quayside.cs` | The places that open part of the desk. |
+| `Top`, `Landing` | `Quayside.cs` | Height of the quay and gangway planks above flat water, 0.702 and 0.75 m. |
+| `step` | `Quayside.cs` | Highest step a person walks up, 0.45 m. |
+| `hips` | `Quayside.cs` | Depth of the feet under water at which a person swims, 0.32 m. |
+| `GangwayAft`, `GangwayFore` | `Quayside.cs` | Edges of the gangway along the quay, metres from the berth middle. |
+| `QuayEdge`, `GangwayEnd` | `Quayside.cs` | Edge of the quay and seaward end of the gangway for each boat. |
+| `Moored` | `Quayside.cs` | Where each boat's deck origin lies in port. |
+| `Stile`, `StileX`, `StileHalf` | `Quayside.cs` | Steps over the Blue Heron's stern: each tread's edges and height, their middle and half width, in deck metres. |
+| `Foot`, `Head` | `Quayside.cs` | Water and quay ends of the rescue ladder. |
+| `Stops`, `Reach` | `Quayside.cs` | Name and standing place of each stop, and how near is near enough, 1.3 m. |
+| `Props` | `Quayside.cs` | Solid things on the quay, measured from the berth. |
+| `Spot` | `Quayside.cs` | A clear place on the quay for each crew slot. |
+| `port` in `ShipView.Mooring` | `ShipView.cs` | She lies at the quay between trips, so her stern line goes to a nearer post, clear of the gangway. |
+| `ashore` | `SeaTrial.Harbor.cs` | This player closed the desk and is walking. |
+| `section` | `SeaTrial.Harbor.cs` | Part of the desk on screen. |
+| `Walking` | `SeaTrial.Harbor.cs` | This screen shows the harbor instead of the desk. |
+| `AtQuay` | `SeaTrial.Harbor.cs` | Host only. The crew is in port and free to walk. |
+| `idlePlant` | `SeaTrial.Heron.cs` | An empty working deck, drawn aboard the Blue Heron until a trip starts. |
+| `InletMotion.Gangway` | `InletMotion.cs` | Shows the gangway of the boat in port, and hides both at sea. |
+
+## Checks
+
+- `QuayWalk` walks all six crew places from each boat to every stop and back aboard.
+- `QuayEdge` falls in, climbs the ladder, then steps 60,000 random ticks for each boat without entering a solid.
+- `python Tools/CrewTrial/pair.py harbor` walks a scripted host and guest in two windows of a development build. [Crew tests](CrewTests.md) explains it.
+- `HarborSmoke` in Play Mode visits every stop, swims, changes boats and departs. With a screen it saves pictures to `Harbor` in the game's temporary folder.
