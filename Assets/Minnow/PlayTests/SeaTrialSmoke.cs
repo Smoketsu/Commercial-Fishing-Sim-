@@ -543,13 +543,14 @@ namespace Minnow
                 trial.vessel.body.linearVelocity=trial.vessel.body.angularVelocity=Vector3.zero;
                 trial.vessel.body.position=at.U()+Vector3.up*.8f;trial.vessel.body.rotation=Quaternion.identity;
             }
-            PortOrder Order(PortAction action)=>new PortOrder{Action=action,Revision=trial.Ledger.Revision,
-                Trip=trial.Ledger.Generation,Lines=trial.Ledger.Lines};
+            Payday company=null; // The host's own books. Joining a player directly does not republish the copy in trial.Ledger.
+            PortOrder Order(PortAction action)=>new PortOrder{Action=action,Revision=company.Book.Revision,
+                Trip=company.Book.Generation,Lines=company.Book.Lines};
             try
             {
                 trial.HostCompany(slot);
                 yield return new WaitForSecondsRealtime(2);
-                var company=(Payday)typeof(SeaTrial).GetField("company",hidden).GetValue(trial);
+                company=(Payday)typeof(SeaTrial).GetField("company",hidden).GetValue(trial);
                 Assert.That(company.Join(System.Guid.NewGuid(),"Offline guest",2),Is.EqualTo(1));
                 yield return new WaitForSecondsRealtime(.3f);
                 trial.PortRequest(1,Order(PortAction.Depart));
