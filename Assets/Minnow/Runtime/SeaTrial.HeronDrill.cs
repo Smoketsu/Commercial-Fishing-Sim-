@@ -71,8 +71,16 @@ namespace Minnow
             foreach(var p in t.Pushers)if(p.Seat==LineSeat()-1 && p.Down)return true;
             return false;
         }
+        // Fish that lie loose on the deck now, without those falling down the hatch.
+        int Lying()
+        {
+            int n=0;
+            if(Plant!=null)foreach(var f in Plant.Trawl.Loose)if(f.Fall==0)n++;
+            return n;
+        }
         // from: where to take it, model metres of the Heron, or null for this player's own view. to: the place in the middle.
-        IEnumerator DrillPicture(string name,Vector3? from=null,Vector3 to=default)
+        // last: aim now, but take it as soon as 1 to 5 fish lie on deck. Nothing is saved when they are gone first.
+        IEnumerator DrillPicture(string name,Vector3? from=null,Vector3 to=default,bool last=false)
         {
             void Aim() // After the player's camera has moved and before the frame is drawn.
             {
@@ -80,11 +88,17 @@ namespace Minnow
                 eyes.transform.position=view.hull.TransformPoint(from.Value-Vector3.forward*HeronHull.Mid);
                 eyes.transform.LookAt(view.hull.TransformPoint(to-Vector3.forward*HeronHull.Mid));
             }
-            if(from!=null){Application.onBeforeRender+=Aim;yield return new WaitForSecondsRealtime(1);} // The exposure needs a moment.
-            yield return new WaitForEndOfFrame();
-            ScreenCapture.CaptureScreenshot(Path.Combine(drillDir,name+".png"));
-            yield return null;
-            Application.onBeforeRender-=Aim;
+            Application.onBeforeRender+=Aim;
+            try
+            {
+                if(last)while(running && Lying()>5)yield return null;
+                else if(from!=null)yield return new WaitForSecondsRealtime(1); // The exposure needs a moment.
+                yield return new WaitForEndOfFrame();
+                if(last && Lying()==0)yield break;
+                ScreenCapture.CaptureScreenshot(Path.Combine(drillDir,name+".png"));
+                yield return null;
+            }
+            finally{Application.onBeforeRender-=Aim;}
         }
 
         IEnumerator ShipDrill()
@@ -185,14 +199,14 @@ namespace Minnow
                 if(drillHost && !trawling && shipSeen.InRing<DrillCatch && w.NetPhase is 0 or 2 && w.NetTime<=0 && w.Made==0 && Time.unscaledTime>placed+3)
                 {placed=Time.unscaledTime;DrillSchool();}
                 bool box=latest.Get(Me).Hands==HandPose.Crate;
-                string step=trawlDrill!=null?w.Trawl.Loose.Count>0?w.Trawl.Loose.Count>15?Pushing(w.Trawl)?"Pushing":"Fish on deck":!w.Trawl.Landed && w.Trawl.Loose.Count<=5?"Last fish":"":w.Trawl.Landed?"Cod end":w.NetPhase==3 && w.NetTime<2?"Coming aboard":"":
+                string step=trawlDrill!=null?w.Trawl.Loose.Count>0?w.Trawl.Loose.Count>15?Pushing(w.Trawl)?"Pushing":"Fish on deck":!w.Trawl.Landed && w.Trawl.Loose.Count<=8?"Last fish":"":w.Trawl.Landed?"Cod end":w.NetPhase==3 && w.NetTime<2?"Coming aboard":"":
                     drillHost?box?"Hold with crate":w.Waiting>0?"Chute":"":
                     w.NetPhase==2 && shipDrill.Watching?"Net set":w.NetPhase==3?"Net hauling":w.Raw>0?"Sorting table":box?"Crate on deck":"";
                 if(step!="" && step!=shown && !File.Exists(Path.Combine(drillDir,step+".png")))
                 {
                     shown=step;
                     // Loose fish from above the stern, where nobody stands in the way.
-                    if(step is "Fish on deck" or "Last fish")yield return DrillPicture(step,new Vector3(1.5f,3.8f,.2f),new Vector3(0,0,4));
+                    if(step is "Fish on deck" or "Last fish")yield return DrillPicture(step,new Vector3(1.5f,3.8f,.2f),new Vector3(0,0,4),step=="Last fish");
                     else{yield return new WaitForSecondsRealtime(.7f);yield return DrillPicture(step);}
                 }
                 yield return null;
@@ -202,6 +216,7 @@ namespace Minnow
             yield return DrillPicture("Finished");
             DrillNote("fps",rate.ToString("F0"));
             if(busyTime>0)DrillNote("deck fps",(busy/busyTime).ToString("F0"));
+            if(trawling && !File.Exists(Path.Combine(drillDir,"Last fish.png")))DrillNote("last fish","no picture, the deck cleared first");
             DrillNote("booked",shipSeen.Booked.ToString());DrillNote("aboard",shipSeen.Aboard.ToString());
             DrillNote("rack",string.Join(" ",Plant.Count));DrillNote("power",Plant.Power.ToString());
             if(drillHost)DrillNote("captured",sim.Grounds.Captured.ToString());
