@@ -393,8 +393,8 @@ namespace Minnow.Processing
             {
                 var tool = job == Work.Ice ? scoop : knife;
                 tool.gameObject.SetActive(true);
-                tool.localRotation = job == Work.Stroke ? Quaternion.Euler(0, 180, 12 - 22 * f) : rot;
-                tool.localPosition = job == Work.Stroke ? right + tool.localRotation * Vector3.right * .076f : right;
+                tool.localRotation = job == Work.Stroke ? Quaternion.Euler(0, 180, 12 - 22 * f) : rot * Quaternion.Euler(-12, 0, 0); // blade tipped up
+                tool.localPosition = job == Work.Stroke ? right + tool.localRotation * Vector3.right * .076f : right + tool.localRotation * Vector3.forward * .075f; // held at the middle of its grip, so the blade shows past the glove
             }
             for (int k = 0; k < 2; k++)
             {
@@ -413,7 +413,7 @@ namespace Minnow.Processing
                 {
                     // Elbows out and back from the handles, so neither forearm cuts through the tote's wall.
                     float height = start.y;              // elbow height above the deck
-                    start = hand.localPosition + offset * (k == 0 ? -.7f : .7f) - rot * Vector3.forward * .63f;
+                    start = hand.localPosition + offset * (k == 0 ? -.95f : .95f) - rot * Vector3.forward * .95f; // far enough back that looking down never shows the cut end
                     start.y = height;
                 }
                 arm.localPosition = (start + hand.localPosition) * .5f;
