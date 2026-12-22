@@ -79,6 +79,8 @@ namespace Minnow
 
                 // The Blue Heron takes the berth. Someone on the old deck is put on the quay.
                 Quayside.Place(ref watch.Crew[0],Quayside.Moored(false)+V.UnitY*.8f);
+                yield return new WaitForSecondsRealtime(.2f);
+                Assert.That(Quayside.Ashore(trial.Latest.A.Pos),Is.False,"seen on Tin Minnow's deck before the change");
                 Assert.That(company.TestGear(Installation.Heron,true),Is.True);
                 // Loading her model can hold up a busy PC for a while, so give the view time to catch up.
                 float start=Time.realtimeSinceStartup;
