@@ -236,7 +236,7 @@ namespace Minnow
             else if (s.Holding) {armAngle=72;pitch=6;}
             else if (s.ShoveCooldown>19) armAngle=94;
             else if (s.Braced!=0) {pitch=9;armAngle=35;}
-            else if (world.Box.Owner==s.Id || world.Fishing.Busy(s.Id) || s.Hands==HandPose.Crate) armAngle=70;
+            else if (world.Box.Owner==s.Id || world.Fishing.Busy(s.Id) || s.Hands>=HandPose.Crate) armAngle=70;
             var upright=basis*Quaternion.Euler(0,yaw,0);
             var rotation=upright*Quaternion.Euler(pitch,0,roll);
             var middle=Vector3.up*(height*.5f);

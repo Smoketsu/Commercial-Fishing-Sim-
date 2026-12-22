@@ -93,7 +93,7 @@ namespace Minnow
                 s.Partner==0 && s.Patch==0 && s.Braced==0 && s.Thrown==0 &&
                 display.Box.Owner!=Me && display.Line.User!=Me && !display.Fishing.Busy(Me) &&
                 display.Fishing.Hold.Carrier!=Me && !view.fish.hands.gameObject.activeInHierarchy &&
-                s.Hands!=HandPose.Crate;
+                s.Hands<HandPose.Crate;
             armRenderer.enabled=clear && (s.Afoot || s.Mode==Mode.Air ||
                 s.Mode==Mode.Swim || s.Mode==Mode.Climbing);
             bool operating=armRenderer.enabled && s.Mode==Mode.Deck && AtNetControl &&

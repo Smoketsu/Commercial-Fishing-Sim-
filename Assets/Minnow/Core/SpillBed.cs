@@ -29,7 +29,8 @@ namespace Minnow.Spill
 
     // Deck metres (x,z). Two contacting lobes constrained to one length allow
     // off-centre hits to turn fish. Only the mouth of the chute leaves the plane.
-    public sealed class SpillBed
+    // This is the practice deck. HeronTrawl lays the same fish on the Blue Heron's deck.
+    public class SpillBed
     {
         public const int Capacity = 96;
         public const float Width = 3.2f, Stern = -3.6f, Bow = 3.6f;
@@ -57,6 +58,18 @@ namespace Minnow.Spill
         readonly int[] touches = new int[2];
         public const int DropTicks = 18;
         public static bool InHatch(V p) => Math.Abs(p.X) < HalfHatch && p.Y > Lip && p.Y < Back;
+        // The three things that differ between decks: where a fish may be put, where it drops, and what is solid.
+        protected virtual bool Fits(V p) => Math.Abs(p.X) <= Width - .15f && p.Y >= Stern + .15f && p.Y <= Bow - .15f;
+        protected virtual bool Over(V p) => InHatch(p);
+        protected virtual void Hold(ref V p) => Walls(ref p);
+        // Drops one loose fish straight into the hatch, as when somebody throws it in. slot: its place in the pool.
+        public bool Toss(int slot)
+        {
+            if (slot < 0 || slot >= Count || pool[slot].State != Phase.Loose) return false;
+            pool[slot].State = Phase.Falling;
+            Falling++;
+            return true;
+        }
         static bool Finite(V p) => Math.Abs(p.X) < 10000 && Math.Abs(p.Y) < 10000;
 
         // False leaves custody with the caller. One bed per live set, no recycling
@@ -64,8 +77,7 @@ namespace Minnow.Spill
         public bool TrySpill(Tag id, V center, V velocity, float yaw)
         {
             if (Count == Capacity || id.Lot <= 0 || id.Offset < 0 ||
-                !Finite(center) || !Finite(velocity) || !(Math.Abs(yaw) <= 360) ||
-                Math.Abs(center.X) > Width - .15f || center.Y < Stern + .15f || center.Y > Bow - .15f)
+                !Finite(center) || !Finite(velocity) || !(Math.Abs(yaw) <= 360) || !Fits(center))
                 return false;
             for (int i = 0; i < Count; ++i)
                 if (pool[i].Id.Lot == id.Lot && pool[i].Id.Offset == id.Offset) return false;
@@ -166,8 +178,8 @@ namespace Minnow.Spill
                         if (Push(ref f.A, port) | Push(ref f.B, port)) touches[0]++;
                         if (Push(ref f.A, starboard) | Push(ref f.B, starboard)) touches[1]++;
                         SpineConstraint(ref f);
-                        Walls(ref f.A);
-                        Walls(ref f.B);
+                        Hold(ref f.A);
+                        Hold(ref f.B);
                     }
                 }
                 for (int i = 0; i < Count; i++)
@@ -176,7 +188,7 @@ namespace Minnow.Spill
                     if (f.State != Phase.Loose) continue;
                     f.VA = Limit((f.A - f.OldA) / Dt);
                     f.VB = Limit((f.B - f.OldB) / Dt);
-                    if (!Open || !InHatch(f.Center)) continue;
+                    if (!Open || !Over(f.Center)) continue;
                     f.State = Phase.Falling;
                     Falling++;
                 }

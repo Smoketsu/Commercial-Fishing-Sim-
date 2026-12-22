@@ -20,8 +20,10 @@ namespace Minnow
         float priorLevel;                 // Own feet height last frame, deck metres. A jump means an inside ladder.
         float blinkEnd;                   // Unscaled time in seconds when the ladder blink is over.
         int heardRevision,heardLost;      // Plant revision and spilled crate count already heard.
+        int heardFalling;                 // Fish dropping through the hatch in the last frame.
+        bool heardOpen;                   // The cod end was open in the last frame.
         AudioSource netWinch;             // Winch loop at the stern drum.
-        readonly HeronWatch idlePlant=new HeronWatch{Fitted=true}; // An empty working deck to draw until a trip starts.
+        readonly HeronWatch idlePlant=new HeronWatch{Fitted=true,Trawl=new HeronTrawl()}; // An empty working deck to draw until a trip starts.
 
         static bool OwnsHeron(Company b)=>b?.Trade!=null && b.Trade.Owns(Installation.Heron);
         // The working deck now, or null aboard Tin Minnow and before the first packet of this trial.
@@ -83,7 +85,6 @@ namespace Minnow
             bool change=shipSent!=sim.Ship.Plant.Revision;
             if(!change && tick%4!=1)return;
             byte[] data=ShipPacket.Write(sim.Ship,epoch);
-            if(data==null)return;
             // Presses, fish and crates go reliably at once. Between those a lost packet does no harm.
             if(change){shipSent=sim.Ship.Plant.Revision;local.ShipChangeRpc(data);}
             else local.ShipMotionRpc(data);
@@ -95,7 +96,10 @@ namespace Minnow
         // Guest, once per tick. Runs gates, winch time and sliding crates on until the next packet replaces them.
         void PredictShip()
         {
-            if(Plant!=null && Time.unscaledTime-shipReceived<.5f)Plant.Step();
+            if(Plant==null || Time.unscaledTime-shipReceived>=.5f)return;
+            // Only the host knows that the stern is clear, so only the host ends a haul of the trawl.
+            if(Plant.Trawl.On && Plant.NetPhase==3)Plant.NetTime=Mathf.Max(Plant.NetTime,.1f);
+            Plant.Step();
         }
 
         // Crew slot of this player in the plant, or -1 while the hands are needed elsewhere.
@@ -121,7 +125,7 @@ namespace Minnow
             handwheel=false;
             int seat=ShipSeat(self);
             if(seat<0 || !Application.isFocused)return false;
-            bool crate=self.Hands==HandPose.Crate;
+            bool crate=self.Hands>=HandPose.Crate; // Or a pusher.
             if(crate && k.gKey.wasPressedThisFrame){local.UseRpc(ActionKey.Drop);return true;}
             // A person in trouble always comes before the gear.
             if(!crate && k.eKey.isPressed)
@@ -152,9 +156,11 @@ namespace Minnow
             void Row(string text,bool alarm){Tile(x,y,width,32,text,alarm?honey:seaGlass,DeckIcon.None,16);y+=37;}
             string gear=stale?"Link lost":ShipGuide.Net(shipSeen);
             Row("NET   "+gear,stale || shipSeen.Escaped || Plant.NetTime>0 && (!Plant.Power || Mathf.Abs(Plant.Knots)>=3.5f));
-            if(Plant.NetPhase!=1 && Plant.NetPhase!=3 && !shipSeen.Full)
-                Row(shipSeen.InRing>0?$"{shipSeen.InRing} fish beside the port rail":shipSeen.SchoolRange>0?
+            var trawl=Plant.Trawl;
+            if(Plant.NetPhase!=1 && Plant.NetPhase!=3 && !shipSeen.Full && !trawl.Landed)
+                Row(shipSeen.InRing>0 && !trawl.On?$"{shipSeen.InRing} fish beside the port rail":shipSeen.SchoolRange>0?
                     $"School   {shipSeen.SchoolRange} m   {shipSeen.SchoolBearing:000}°":"No school in net range",false);
+            if(trawl.Loose.Count>0)Row(trawl.Loose.Count+" fish loose on deck",false);
             if(Plant.Raw+Plant.Sorted+Plant.Cut>0)
                 Row($"Sort {Plant.Raw}    Cut {Plant.Sorted}    Iced {Plant.Cut}",false);
             Row($"Hold {shipSeen.Booked}/{HeronShip.MaxBoxes}    Chute {ShipGuide.Chute(Plant)}",Plant.Fault!=0 || Plant.Damage);
@@ -188,6 +194,11 @@ namespace Minnow
             if(w.LostToDeck>heardLost)Spot("Fish1",new V(0,HeronHull.Low,0),.8f,Bus.Gear,"Crate loose in the hold");
             else if(w.Revision>heardRevision)Spot("Latch",self.Pos+V.UnitY,.3f);
             heardLost=w.LostToDeck;heardRevision=w.Revision;
+            int falling=0; // Fish dropping through the hatch now.
+            foreach(var f in w.Trawl.Loose)if(f.Fall>0)falling++;
+            if(w.Trawl.Open && !heardOpen)Spot("Fish1",new V(HeronTrawl.Knot.X,.2f,HeronTrawl.Knot.Y-HeronHull.Mid),1,Bus.Gear,"Fish spill out on deck");
+            else if(falling>heardFalling)Spot("Fish1",new V(0,0,HeronTrawl.HatchAft-HeronHull.Mid),.35f,Bus.Gear);
+            heardOpen=w.Trawl.Open;heardFalling=falling;
         }
     }
 }

@@ -37,15 +37,15 @@ namespace Minnow
         // Raise the matching number whenever a struct sent over the network changes layout or a new Mode is added.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=42;
+        public const ushort Protocol=30;
 #else
-        public const ushort Protocol=41;
+        public const ushort Protocol=58;
 #endif
         public const ushort NetPracticeProtocol=21;
         public const ushort LinePracticeProtocol=22;
-        public const ushort TestProtocol=27; // Test companies. Raise it with either number above.
+        public const ushort TestProtocol=29; // Test companies. Raise it with either number above.
         public const ushort NetFishingProtocol=24;
-        public const ushort HeronPracticeProtocol=26;
+        public const ushort HeronPracticeProtocol=28;
 
         void Awake()
         {
