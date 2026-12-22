@@ -44,15 +44,13 @@ namespace Minnow.LiveCatch
         public bool Latched;   // Locked down onto its water port. Only a latched basket gets flow.
         public bool Accepted;  // Has been in the tank at least once, so its water clock is running.
         public V Position;     // Resting place in metres when set down on deck.
-        public int NoFlow;     // Ticks without water in the current outage. Stops when value is lost.
-        public int Total;      // Ticks without water added over every outage. Comparison only.
+        public int NoFlow;     // Water debt in ticks. Rises without water and falls as fast with it, never below 0.
+                               // Stops changing when value is lost.
         public int HalvedAt;   // Host tick when it fell to half value. 0 means full value.
         public int LandedAt;   // Host tick when it was handed ashore. Kept by the host only.
         public bool Halved => HalvedAt != 0;
         public int Grade => Halved ? 50 : 100; // Percent of base value left.
         public int Cents => Halved ? (BaseCents + 1) / 2 : BaseCents; // Value now, a half cent rounds up.
-        // What the unused rule (short outages add up) would have paid.
-        public bool HalvedIfAdded => Total >= TankState.Limit;
         public bool Aboard => Place != Place.Pot && Place != Place.Landed; // Uses one of the four places.
     }
 
@@ -60,7 +58,7 @@ namespace Minnow.LiveCatch
     public sealed class TankState
     {
         public const int Hz = 50;               // Host ticks per simulated second.
-        public const int Limit = 60 * Hz;       // Ticks without water at which value halves.
+        public const int Limit = 60 * Hz;       // Water debt in ticks at which value halves.
         public const int ReservePerRank = 15 * Hz; // Backup ticks for each Reserve Air rank.
         public const int Slots = 4;             // Basket positions in the tank.
         public const int Seats = 6;             // Largest crew.
@@ -198,8 +196,8 @@ namespace Minnow.LiveCatch
         { w.Write((short)MathF.Round(p.X * 1000)); w.Write((short)MathF.Round(p.Y * 1000)); }
         static V Get(BinaryReader r) => new V(r.ReadInt16() * .001f, r.ReadInt16() * .001f);
 
-        // 33 byte header, 19 bytes for each crew seat, 36 bytes for each lot. Six lots make 363 bytes.
-        public const int Header = 33, HandBytes = 19, LotBytes = 36;
+        // 33 byte header, 19 bytes for each crew seat, 32 bytes for each lot. Six lots make 339 bytes.
+        public const int Header = 33, HandBytes = 19, LotBytes = 32;
         public byte[] Encode()
         {
             var data = new byte[Header + HandBytes * Seats + LotBytes * Lots.Length];
@@ -218,7 +216,7 @@ namespace Minnow.LiveCatch
                 w.Write(l.Operation); w.Write(l.BaseCents); w.Write(l.Grams); w.Write(l.Count);
                 w.Write((byte)l.Place); w.Write(l.Where);
                 w.Write((byte)((l.Latched ? 1 : 0) | (l.Accepted ? 2 : 0)));
-                Put(w, l.Position); w.Write(l.NoFlow); w.Write(l.Total); w.Write(l.HalvedAt);
+                Put(w, l.Position); w.Write(l.NoFlow); w.Write(l.HalvedAt);
             }
             return data;
         }
@@ -251,7 +249,7 @@ namespace Minnow.LiveCatch
                 };
                 byte flags = r.ReadByte(); // Bit 1 is the latch, bit 2 is accepted.
                 l.Latched = (flags & 1) != 0; l.Accepted = (flags & 2) != 0;
-                l.Position = Get(r); l.NoFlow = r.ReadInt32(); l.Total = r.ReadInt32(); l.HalvedAt = r.ReadInt32();
+                l.Position = Get(r); l.NoFlow = r.ReadInt32(); l.HalvedAt = r.ReadInt32();
                 if (l.Place > Place.Landed || l.Where >= (l.Place == Place.Seated ? Slots : Seats)) return null;
                 next.Lots[i] = l;
             }

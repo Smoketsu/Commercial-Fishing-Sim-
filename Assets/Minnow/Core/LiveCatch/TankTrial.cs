@@ -225,11 +225,11 @@ namespace Minnow.LiveCatch
                 if (!l.Accepted || !l.Aboard) continue;
                 if (l.Place == Place.Seated && l.Latched && flow != FlowSource.None)
                 {
-                    // Verified flow clears a clock that has not run out. A lost grade never comes back.
-                    if (!l.Halved) l.NoFlow = 0;
+                    // Crab recovers gradually: one second of water repays one second without.
+                    // A lost grade never comes back.
+                    if (!l.Halved && l.NoFlow > 0) l.NoFlow--;
                     continue;
                 }
-                l.Total++;
                 if (!l.Halved && ++l.NoFlow >= TankState.Limit) l.HalvedAt = s.Tick;
             }
             // Backup starts whenever main power is missing. It cannot tell that a pipe is blocked.

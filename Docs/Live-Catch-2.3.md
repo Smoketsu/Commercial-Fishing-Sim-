@@ -29,22 +29,23 @@ Each computer saves a CSV of events in Unity's persistent data folder when pract
 
 - **Four places.** Taking a basket from the pot claims one of four places until it is landed. A carried basket always has somewhere to go. When all four are claimed, the next basket stays in the pot.
 - **Water, not power.** A basket is served only when it is latched and water really moves. A powered pump with a blocked return moves none.
-- **60 seconds.** A basket without water for 60 seconds drops to half value once, for good. At 59.98 seconds it is still whole. Each basket has its own clock.
+- **60 seconds.** A basket without water for 60 seconds drops to half value once, for good. At 59.98 seconds it is still whole. Each basket has its own clock, which runs back down while water flows.
 - **Backup.** Reserve Air gives 15, 30, 45 or 60 seconds in total per run, only while main power is missing. It never refills and does not clear a pipe.
 - **Power.** Ten units, all in use at the start. A new request waits until the crew switches something off. Nothing is switched off for them. This matches the icing trial.
 - **Leaving.** If a carrier disconnects, the basket is set down where they stood, with its clock still running.
 
-## The rule Nate needs to choose
+## Short outages: gradual recovery
 
-Do several short outages add up, or does the clock start fresh each time water returns? The trial uses "starts fresh". The landing receipt also shows when the other rule would have halved a basket.
+Nate chose this rule on 21 December 2026 because it is closest to real life. A basket's clock runs up while it has no water and runs back down at the same speed while water flows. A brief restart helps a little but does not wipe the slate clean.
 
-| Outages | Starts fresh | Adds up |
-| --- | ---: | ---: |
-| 35 s off, 5 s on, 25 s off | 100% | 50% |
-| 59 s off, 1 s on, 59 s off | 100% | 50% |
-| Six 10 s flickers | 100% | 50% |
-| Three 10 s flickers | 100% | 100% |
-| One 60 s outage | 50% | 50% |
+| Outages | Chosen rule | If each started fresh | If they added up |
+| --- | ---: | ---: | ---: |
+| 35 s off, 5 s on, 25 s off | 100% | 100% | 50% |
+| 59 s off, 1 s on, 59 s off | 50% | 100% | 50% |
+| Six 10 s flickers, 5 s apart | 100% | 100% | 50% |
+| One 60 s outage | 50% | 50% | 50% |
+
+The recovery speed is a game choice and can be tuned after play.
 
 ## Assumptions to review
 
@@ -84,7 +85,7 @@ Add `-- <folder>` to write the event logs again. In Unity, the same 18 checks ap
 
 | File | Job |
 | --- | --- |
-| `Core/LiveCatch/TankState.cs` | Everything the host shares, and its network packet (363 bytes with six baskets) |
+| `Core/LiveCatch/TankState.cs` | Everything the host shares, and its network packet (339 bytes with six baskets) |
 | `Core/LiveCatch/TankTrial.cs` | The rules, walking and power stand-in |
 | `Core/LiveCatch/TankTrace.cs` | The shared event log |
 | `Runtime/TankDeck.cs`, `TankDeck.View.cs`, `TankPeer.cs` | Controls and text, picture and sound, network messages |

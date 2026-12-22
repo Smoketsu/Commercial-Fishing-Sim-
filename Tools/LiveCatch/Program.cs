@@ -13,7 +13,7 @@ foreach (var (name, run) in TankChecks.All())
 
 Console.WriteLine($"\nPot to latched basket, one crew walking: {TankChecks.WalkSeconds():0.0} s");
 
-Console.WriteLine("\nOpen rule, percent of value left       starts fresh   adds up");
+Console.WriteLine("\nOutage pattern                         value left");
 foreach (var (label, pattern) in new (string, (int, int)[])[]
 {
     ("35 s off, 5 s on, 25 s off", new[] { (35, 5), (25, 1) }),
@@ -23,8 +23,7 @@ foreach (var (label, pattern) in new (string, (int, int)[])[]
     ("one 60 s outage", new[] { (60, 1) }),
 })
 {
-    var (fresh, added) = TankChecks.Compare(pattern);
-    Console.WriteLine($"{label,-38}{fresh,8}%{added,12}%");
+    Console.WriteLine($"{label,-38}{TankChecks.Pattern(pattern),8}%");
 }
 
 Console.WriteLine("\nBilge request at 10 of 10 units         tank value   cutter ticks worked in 90 s");

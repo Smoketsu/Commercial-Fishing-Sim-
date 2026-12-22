@@ -280,7 +280,8 @@ namespace Minnow.LiveCatch
             for (int i = 0; i < TankState.Slots; i++)
             {
                 int lot = view.InSlot(i);
-                text += $"\nSlot {i + 1}: " + (lot < 0 ? "empty" : view.Lots[lot].Grade + "% value" + (view.Lots[lot].Latched ? "" : ", LATCH OPEN"));
+                text += $"\nSlot {i + 1}: " + (lot < 0 ? "empty" : view.Lots[lot].Grade + "% value" + (view.Lots[lot].Latched ? "" : ", LATCH OPEN") +
+                    (!view.Lots[lot].Halved && view.Lots[lot].NoFlow > 0 && view.Wet(view.Lots[lot]) ? $", recovering {Seconds(view.Lots[lot].NoFlow)}" : ""));
             }
             GUI.Box(new Rect(12, 12, 330, 118), text);
 
@@ -291,8 +292,7 @@ namespace Minnow.LiveCatch
                 if (l.Place == Place.Pot) waiting++;
                 if (l.Place != Place.Landed) continue;
                 receipt += $"\nLot {l.Operation & 255}: ${l.BaseCents / 100f:0.00}" +
-                    (l.Halved ? $" less tank loss ${(l.BaseCents - l.Cents) / 100f:0.00}" : "") + $" = ${l.Cents / 100f:0.00}" +
-                    (l.HalvedIfAdded != l.Halved ? $"   (would be half if outages added up)" : "");
+                    (l.Halved ? $" less tank loss ${(l.BaseCents - l.Cents) / 100f:0.00}" : "") + $" = ${l.Cents / 100f:0.00}";
             }
             GUI.Box(new Rect(w - 412, 12, 400, 118), $"Baskets waiting in the pot: {waiting}\n" + receipt);
 

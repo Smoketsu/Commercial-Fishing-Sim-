@@ -42,7 +42,7 @@ namespace Minnow
             yield return ("Blocked return: pump turns, water does not", Blocked);
             yield return ("Two faults at once and an empty tank", TwoFaults);
             yield return ("Backup is finite across switching", Finite);
-            yield return ("Short outages: starts fresh against adds up", ShortOutages);
+            yield return ("Short outages: gradual recovery", ShortOutages);
             yield return ("New arrival gets its own clock", Arrival);
             yield return ("Moving a basket does not reset its clock", Moving);
             yield return ("Full tank, last place and retry", LastPlace);
@@ -105,7 +105,7 @@ namespace Minnow
                 b.S.Flow == FlowSource.None, "the breaker does not clear a pipe");
             Check(b.Do(1, ByValve, Verb.ClearReturn) == Answer.Done && b.S.Flow == FlowSource.Main, "cleared");
             b.Run(1);
-            Check(b.S.Lots.All(l => l.Grade == 100 && l.NoFlow == 0) && b.S.Remaining == -1, "saved");
+            Check(b.S.Lots.All(l => l.Grade == 100 && l.NoFlow == 59 * Hz - 1) && b.S.Remaining == -1, "saved");
         }
         static void TwoFaults()
         {
@@ -124,22 +124,29 @@ namespace Minnow
         static void Finite()
         {
             var b = new Bench(4, 4, 1);
-            for (int i = 0; i < 5; i++) { b.Trial.TripTank(5 * Hz); b.Run(10 * Hz); }
-            Check(b.S.Reserve == 0 && b.S.Lots[0].Total == 10 * Hz, "15 s backup covers three of five 5 s outages");
+            for (int i = 0; i < 3; i++) { b.Trial.TripTank(5 * Hz); b.Run(10 * Hz); }
+            Check(b.S.Reserve == 0 && b.S.Lots[0].NoFlow == 0, "15 s backup covers three 5 s outages");
+            b.Trial.TripTank(5 * Hz); b.Run(5 * Hz);
+            Check(b.S.Lots[0].NoFlow == 5 * Hz, "nothing left for the fourth");
         }
-        // Returns ticks charged under each rule for a list of { seconds off, seconds on } pairs.
-        public static (int Fresh, int Added) Compare(params (int Off, int On)[] pattern)
+        // Grade left after a list of { seconds off, seconds on } pairs.
+        public static int Pattern(params (int Off, int On)[] pattern)
         {
             var b = new Bench(4, 4);
             foreach (var p in pattern) { b.Trial.TripTank(p.Off * Hz); b.Run((p.Off + p.On) * Hz); }
-            return (b.S.Lots[0].Grade, b.S.Lots[0].HalvedIfAdded ? 50 : 100);
+            return b.S.Lots[0].Grade;
         }
         static void ShortOutages()
         {
-            Check(Compare((35, 5), (25, 1)) == (100, 50), "35 off, 5 on, 25 off");
-            Check(Compare((59, 1), (59, 1)) == (100, 50), "one second of water between long outages");
-            Check(Compare((60, 1)) == (50, 50), "one long outage is the same under both");
-            Check(Compare((10, 10), (10, 10), (10, 10)) == (100, 100), "three flickers");
+            Check(Pattern((35, 5), (25, 1)) == 100, "35 off, 5 on, 25 off peaks at 55 s");
+            Check(Pattern((35, 5), (30, 1)) == 50, "35 off, 5 on, 30 off reaches 60 s");
+            Check(Pattern((59, 1), (59, 1)) == 50, "one second of water does not save a second long outage");
+            Check(Pattern((59, 59), (59, 1)) == 100, "equal time with water recovers fully");
+            var b = new Bench(4, 4);
+            b.Trial.TripTank(10 * Hz); b.Run(14 * Hz);
+            Check(b.S.Lots[0].NoFlow == 6 * Hz, "10 s off, 4 s on leaves 6 s");
+            b.Run(20 * Hz);
+            Check(b.S.Lots[0].NoFlow == 0, "never below zero");
         }
         static void Arrival()
         {
@@ -249,11 +256,11 @@ namespace Minnow
             b.Do(1, ByPot, Verb.Take, 3); b.Trial.TripTank(); b.Trial.BlockReturn(); b.Do(2, ByPanel, Verb.HeatBrake);
             b.Run(61 * Hz);
             byte[] data = b.S.Encode();
-            Check(data.Length == 363, "packet size " + data.Length);
+            Check(data.Length == 339, "packet size " + data.Length);
             guest = guest.Read(data);
             Check(guest != null && Print(guest) == Print(b.S) && guest.Remaining == b.S.Remaining && guest.Flow == b.S.Flow, "guest matches");
             Check(guest.Read(data) == null && guest.Read(old) == null && guest.Read(null) == null && guest.Read(new byte[5]) == null, "repeat, late, short");
-            var bad = (byte[])data.Clone(); bad[bad.Length - 36 + 17] = 77; bad[4]++; // Impossible place.
+            var bad = (byte[])data.Clone(); bad[bad.Length - 32 + 17] = 77; bad[4]++; // Impossible place.
             Check(guest.Read(bad) == null, "damaged");
             Check(guest.Read(new TankTrial(2).State.Encode()).Epoch == 2, "new run replaces the old");
         }
@@ -368,7 +375,7 @@ namespace Minnow
         }
         // Decision state as text, for comparing two copies. Positions are left out because packets round them.
         static string Print(TankState s) => $"{s.Epoch} {s.Reserve} {(int)s.On} {s.Blocked} {s.HeatToBrake} {s.Cut}|" +
-            string.Join("|", s.Lots.Select(l => $"{l.Operation} {l.Place} {l.Where} {l.Latched} {l.Accepted} {l.NoFlow} {l.Total} {l.HalvedAt} {l.Cents}"));
+            string.Join("|", s.Lots.Select(l => $"{l.Operation} {l.Place} {l.Where} {l.Latched} {l.Accepted} {l.NoFlow} {l.HalvedAt} {l.Cents}"));
 
         static void Trace()
         {
