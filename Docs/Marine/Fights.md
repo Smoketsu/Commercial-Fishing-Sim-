@@ -1,6 +1,6 @@
 # Fights and herring
 
-Fixes for findings 2 and 3 in the [Unity reply for 1.8](../Integration-Reply-1.8-marine-species.md). All numbers here come from the portable checks. **Unity has not run this change yet.**
+Fixes for findings 2 and 3 in the [Unity reply for 1.8](../Integration-Reply-1.8-marine-species.md). The tables come from the portable checks. Unity played the merged fixes on 22 December 2026, see [Played in Unity](#played-in-unity). **Unity has not run the steadier prompts yet.**
 
 ## Atlantic herring rolling belly-up
 
@@ -33,14 +33,38 @@ Nothing is wrong with the model. Herring lean over now and then to flash a silve
 
 The prompt "Follow the lead" is now "Reel and lift", "Reel and lower" or "Ease off". The message format has not changed.
 
-### Same station, same fish as the Unity report
+## Prompts that flickered
+
+The Unity runs showed the pollock prompt switching between "Recover slack", "Run" and "Reel and lower" many times a second. The slack prompt had one limit, 0.06 m, for both on and off, and a tight line hovers around it. The prompt now takes its slack and ease hints from `FightGuide`, the guide the main game already uses. It has separate limits for on and off:
+
+| Hint | Comes on | Goes off |
+|---|---|---|
+| Recover slack | Slack over 0.25 m, or 1.45 m during a run | Slack at 0.06 m, or 0.35 m during a run |
+| Run / Ease off | A run starts, or load over 72% | The run is over and load is at 46% or less |
+
+Most prompt changes in any one second, on the same station:
 
 | Fish | Buttons only, before | Buttons only, after | Pump and aim, before | Pump and aim, after |
 |---|---|---|---|---|
-| Atlantic mackerel | 13.9 s | 13.9 s | 5.2 s | 5.2 s |
-| Pacific mackerel | 10.8 s | 10.8 s | 5.2 s | 5.2 s |
-| Atlantic pollock | 10.3 s | Not landed in 60 s | 4.6 s | 9.9 s |
-| Alaska pollock | 10.2 s | Not landed in 60 s | 4.9 s | 10.2 s |
+| Atlantic mackerel | 20 | 3 | 13 | 4 |
+| Pacific mackerel | 18 | 4 | 14 | 4 |
+| Atlantic pollock | 36 | 3 | 49 | 4 |
+| Alaska pollock | 44 | 3 | 20 | 4 |
+
+`Flips` in `Tools/Marine/FightReport.cs` counts these, and the checks fail above 5.
+
+The scripted players follow the prompts, so their times moved a little. The fight itself did not change. Pollock on buttons alone is still not landed in 60 s.
+
+### Same station, same fish as the Unity report
+
+"Before" is before the pollock rule. "After" includes the steadier prompts.
+
+| Fish | Buttons only, before | Buttons only, after | Pump and aim, before | Pump and aim, after |
+|---|---|---|---|---|
+| Atlantic mackerel | 13.9 s | 14.7 s | 5.2 s | 5.4 s |
+| Pacific mackerel | 10.8 s | 14.0 s | 5.2 s | 5.5 s |
+| Atlantic pollock | 10.3 s | Not landed in 60 s | 4.6 s | 10.6 s |
+| Alaska pollock | 10.2 s | Not landed in 60 s | 4.9 s | 10.7 s |
 
 ### 220 fights per row
 
@@ -75,6 +99,19 @@ Someone who never pumps can still land a fish that is hooked close or swims in. 
 | Pump and aim | 220/220, 4.9 s | 220/220, 13.5 s |
 
 These numbers are why the main game's mackerel stays as it is.
+
+## Played in Unity
+
+Unity 6000.0.58f1, main at `e8787f8`, before the steadier prompts. Solo host, scripted input. No Console errors or warnings, and all 8 marine Edit Mode tests passed.
+
+| Run | Landed | Seconds from hook-up to the rail |
+|---|---|---|
+| Atlantic mackerel, buttons only | Yes | 13.9 |
+| Atlantic mackerel, pump and aim | Yes | 5.3 |
+| Atlantic pollock, buttons only (played twice) | No, stopped at 63.7 | - |
+| Atlantic pollock, pump and aim | Yes | 10.2 |
+
+Both herring kept their backs up, with a furthest lean of 36.0°. The Pacific one climbs steeply towards the camera late in the look, which shows its shaded underside for about a second. "Ease off" never came up, because the load peaked at 68% and it needs 72%. Two connected players were not tested.
 
 ## Run it again
 

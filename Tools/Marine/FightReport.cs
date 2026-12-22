@@ -79,17 +79,23 @@ static class FightReport
 
     // Repeats the Unity report's fight through the whole practice station: reel or ease by prompt,
     // mouse never moved. skilled also pumps and turns towards the arrow. Returns the seconds to the rail, or NaN if
-    // it was not there within 60 s, and the highest load seen.
-    public static (double Seconds,float Peak) Station(Waters area,int seed,bool skilled)
+    // it was not there within 60 s, the highest load seen, and the most prompt changes in any one second.
+    public static (double Seconds,float Peak,int Flips) Station(Waters area,int seed,bool skilled)
     {
         var p=new Practice(1,5,seed,area:area,lineCamera:true);p.Join(1);
         float yaw=90,lift=10,peak=0;                     // Mouse position, then highest load.
         int strike=0;                                    // Tick when the fish was hooked.
+        string shown="";int flips=0;                     // Prompt on the last tick, then most changes in one second.
+        var changes=new Queue<int>();                    // Ticks of the prompt changes in the last second.
         for(int i=1;i<Limit+100;i++)
         {
             var phase=p.Rod.Rod.Phase;string prompt=p.View.Prompt;
-            if(phase==RodPhase.Alongside)return ((p.Trip.Tick-strike)*Motor.Dt,peak);
+            if(phase==RodPhase.Alongside)return ((p.Trip.Tick-strike)*Motor.Dt,peak,flips);
             if(phase==RodPhase.Dip)strike=p.Trip.Tick;
+            if(phase==RodPhase.Fighting&&prompt!=shown)changes.Enqueue(i);
+            shown=prompt;
+            while(changes.Count>0&&changes.Peek()<=i-50)changes.Dequeue(); // 50 ticks is one second.
+            flips=Math.Max(flips,changes.Count);
             bool ease=prompt=="Run"||prompt=="Ease off"||prompt.StartsWith("Brace")||p.View.Load>.85f;
             var keys=i==1?Keys.Use:phase==RodPhase.Dip?Keys.Click:phase!=RodPhase.Fighting?0:ease?Keys.Ease:Keys.Reel;
             if(skilled&&phase==RodPhase.Fighting)
@@ -100,7 +106,7 @@ static class FightReport
             if(!p.Input(1,1,i,keys,yaw,lift))throw new Exception("Practice refused the input");
             p.Step();peak=MathF.Max(peak,p.View.Load);
         }
-        return (double.NaN,peak);
+        return (double.NaN,peak,flips);
     }
 
     // The two rod species on both coasts, then the main game's unnamed fish.
@@ -133,19 +139,21 @@ static class FightReport
         }
         foreach(var s in stations)
         {
-            check(Station(s.Area,s.Seed,true).Seconds<30,s.Name+" station cannot be won by following its prompts");
-            double lazy=Station(s.Area,s.Seed,false).Seconds; // NaN when not landed in 60 s.
+            var skilled=Station(s.Area,s.Seed,true);var buttons=Station(s.Area,s.Seed,false);
+            check(skilled.Seconds<30,s.Name+" station cannot be won by following its prompts");
+            check(Math.Max(skilled.Flips,buttons.Flips)<=5,s.Name+" station prompt changes too fast to read");
+            double lazy=buttons.Seconds;                      // NaN when not landed in 60 s.
             check(s.Seed==0?lazy<30:double.IsNaN(lazy),s.Name+" station has the wrong difficulty for buttons alone");
         }
     }
 
     public static void Run()
     {
-        Console.WriteLine("Station,Player,SecondsToRail,PeakLoad");
+        Console.WriteLine("Station,Player,SecondsToRail,PeakLoad,MostPromptChangesInOneSecond");
         foreach(var s in stations)foreach(bool skilled in new[]{false,true})
         {
-            var (seconds,peak)=Station(s.Area,s.Seed,skilled);
-            Console.WriteLine(FormattableString.Invariant($"{s.Name},{(skilled?"Both":"Buttons")},{seconds:F1},{peak:P0}"));
+            var (seconds,peak,flips)=Station(s.Area,s.Seed,skilled);
+            Console.WriteLine(FormattableString.Invariant($"{s.Name},{(skilled?"Both":"Buttons")},{seconds:F1},{peak:P0},{flips}"));
         }
         Console.WriteLine("Demanding,Fish,Angler,Landed,Broken,Escaped,Unfinished,MedianSeconds,SlowestSeconds,MedianPeakLoad");
         foreach(bool demanding in new[]{false,true})
