@@ -2,7 +2,7 @@
 
 Contract one is always the same. From contract two, the game writes three offers for the crew to choose from. This page is for anyone adding a region, a fish or a threat.
 
-**Status:** a company that clears contract one goes on, and its captain signs one of three offers at the desk each time. Gull Inlet is the only open region so far, so offers vary in fish, days, weather and quota. Sailing to Bell Bank comes next. Freezing weather and sharks are saved with a contract but do nothing in the main game yet.
+**Status:** a company that clears contract one goes on, and its captain signs one of three offers at the desk each time. Gull Inlet and Bell Bank are open. Freezing weather and sharks are saved with a contract but do nothing in the main game yet.
 
 **Turn it off:** set `Career` to false in [Payday.cs](../Assets/Minnow/Core/Payday.cs). Ordinary companies then stop after contract one, as before. A company already past it still opens and goes on.
 
@@ -14,7 +14,7 @@ Contract one is always the same. From contract two, the game writes three offers
 2. Pick three. The first needs no purchase. The others prefer a new region, then a new fish.
 3. Give each one 2 to 4 days, weather from the region's list, and at most one threat.
 4. Set the quota from the design's curve: $1,200, $1,600, $2,300, $3,200 and $4,400 for four crew and three days, then 10% more each time. Crew size changes it as before, and so does the number of days.
-5. Lower the quota if it is above seven eighths of what the gear brings on good days. Contract one asks up to 87% of a full Tin Minnow, so no offer asks for a larger share than that. This changes no price.
+5. Lower the quota if it is above seven eighths of what the gear brings on good days in that region. Contract one asks up to 87% of a full Tin Minnow, so no offer asks for a larger share than that. This changes no price.
 
 Every sale counts toward the quota, whichever fish the buyer asked for.
 
@@ -41,6 +41,23 @@ A company keeps its gear, money, crew and training from one contract to the next
 
 `Region.Use(id)` moves the main game there. Depth, coast, swimmers, schools and the chart follow it.
 
+In the company game the contract picks the region. The host switches as the trip starts, and guests switch when they get the news. When the trip is over, everyone is back in Gull Inlet, where the crew walks the quay and shops (`SeaTrial.Waters`). Leaving the game also goes back there. A guest can see the wrong coast for a moment as a trip starts or ends, when that news arrives just before the boat's new place. It corrects itself and changes no rule.
+
+6. Give the region its scenery in [SeaTrial.Region.cs](../Assets/Minnow/Runtime/SeaTrial.Region.cs), next to Bell Bank's. Land needs collision shapes there. Reefs, buoys and the map's edge do not: the host turns the boat away before any part of the hull reaches them, as long as the water's `Bare` counts them.
+7. Set `Share` from the sailing time, so quotas fit the shorter day.
+
+## Bell Bank
+
+- Herring only, so it is offered to companies that own a net or the Blue Heron, or can buy one.
+- The nearer herring school is about 5 minutes 20 seconds from the quay at 4.6 m/s. That leaves about 9 minutes of the day for fishing, so `Share` is 50. This is worked out from the chart, not measured with players.
+- Its feeding herring stay within 23 m of their charted grounds. In the separate practice they roam further and swim too fast for Tin Minnow's net. The practice is unchanged.
+- The coast, quay, reef, bells and buoys are the practice's own. The practice's sky, fog and night return are not used.
+- Open **Minnow → 1 Generate and open Sea Trial** again to give the quay its textures. An older scene shows flat colours.
+
+## Kit for the contract
+
+Signing a contract fits the kit its fish needs, when the company owns it: the net for herring, the longline for cod and halibut. The captain can change it at the desk between days, and that pick lasts until the contract ends. A reload forgets the pick, so the desk also offers the change before a day is replayed.
+
 ## Add a catch
 
 Add a row to `CatchPlan.All` in [Contracts.cs](../Assets/Minnow/Core/Contracts.cs), and the fish to each region that holds it. `Day` must be what a normal crew can really bring home, because quotas are set from it.
@@ -57,13 +74,22 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `Region.From` | Region.cs | First contract that may go there |
 | `Region.Open` | Region.cs | False keeps the region out of the offers |
 | `Region.Fish`, `Weather`, `Threats` | Region.cs | What its contracts can ask for or meet |
+| `Region.Share` | Region.cs | Percent of a Gull Inlet day's catch left after the longer run |
+| `Region.Fend`, `Shoal` | Region.cs | Turns the boat away from shores and hazards, and when to warn on screen |
+| `Region.Bare`, `BellWater.Bare` | Region.cs, BellWater.cs | Metres to the nearest reef, buoy or map edge, which have no collision shape. The boat's middle stays 6.3 m off them in Tin Minnow and 10 m in the Blue Heron, so no part of the hull reaches them |
+| `BellPractice.Visit`, `Present` | BellPractice.Visit.cs | Builds Bell Bank's coast for the main game, and moves its buoys, bells and quay |
+| `SeaTrial.bellSurfaces` | SeaTrial.Region.cs | Textures of Bell Quay, set when the scene is generated |
+| `Commercial.KitFor` | Commercial.cs | The kit for a contract's fish, or the captain's last pick |
+| `SeaTrial.railChoice`, `NextRail` | SeaTrial.Payday.cs | The captain's pick, and the kit that will be fitted next. Host only |
+| `SeaTrial.KitPick` | SeaTrial.Desk.cs | The captain's button to change the kit |
+| `Contracts.Most` | Contracts.cs | The most a contract may ask for one gear, place and length |
 | `Region.Now` | Region.cs | Region the main game is in |
 | `Region.Coast` | Region.cs | Metres to the nearest shore. Null in Gull Inlet |
 | `Region.Water` | Region.Water.cs | The region's water. Null in Gull Inlet |
 | `ThreatRule.Kind`, `Fish`, `Ready` | Region.cs | The threat, the only contracts that meet it, and whether it is finished |
 | `CatchPlan.Fish`, `Gear` | Contracts.cs | The fish, and the gear's name |
 | `CatchPlan.Day` | Contracts.cs | Dollars from one good day at fresh prices |
-| `CatchPlan.Buy`, `Heron` | Contracts.cs | Gear to buy first, and whether it needs the Blue Heron |
+| `CatchPlan.Buy`, `Heron` | Contracts.cs | Gear or boat to buy first, and whether it needs the Blue Heron |
 | `Contract.Region`, `Fish`, `Days`, `Target`, `Weather`, `Threat` | Contracts.cs | What the crew signs |
 | `Contracts.Desk`, `PlanFor` | Contracts.cs | Offers as the crew sees them after shopping, and the gear this company would use for one |
 | `Company.Equipped(offer)` | Payday.cs | The company owns gear that can reach this offer's quota, so it can sign |
@@ -87,6 +113,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | Longline kit, cod or halibut | 640 | An estimate. The scripted crew landed 15 fish in six sets, so two boxes of cod and four of rod fish |
 | Blue Heron, mackerel | 1,200 | Twelve boxes |
 | Blue Heron, herring | 1,800 | Twelve boxes |
+| Northbound, king crab | 1,000 | Four live baskets of 20 at $12.50 |
 
 | `TripWeather` | Meaning |
 | --- | --- |

@@ -68,7 +68,7 @@ namespace Minnow
         // Boat: the boat this process is sailing. There is one crewed boat per game, so one value is enough.
         // The host and every guest set it before the first tick of a trip. Tools and tests start on Tin Minnow.
         public static Boat Boat {get;private set;}
-        public static void Use(Boat boat)=>Boat=boat;
+        public static void Use(Boat boat){Boat=boat;HeronHull.Bagged=false;}
         // Big: true aboard the Blue Heron and the Northbound, which have a hold, a raised wheelhouse and no rod sockets.
         public static bool Big=>Boat!=Boat.TinMinnow;
         // The value for the boat being sailed.

@@ -39,6 +39,10 @@ namespace Minnow
                     rich.Pay(1,rich.Book.Revision,Enumerable.Repeat(Payday.MaxWage,6).ToArray()),"most wages");
             }
             Check(refused,"start limit reached");
+            // Jumping to a day starts the books again with today's cash, which must fit the same limit.
+            var over=Tester();over.Book.Start=Payday.TestStartLimit+1;
+            Check(!over.TestDay(2,1) && over.Book.Start==Payday.TestStartLimit+1,"jump with too much cash");
+            over.Book.Start--;Check(over.TestDay(2,1),"jump at the limit");
 
             // A paid order is refunded in full, even after another day has been worked.
             Check(p.TestDay(2,2) && p.PurchaseFit(1,p.Book.Revision,p.Book.Generation,Installation.LineKit,300,x=>true) &&

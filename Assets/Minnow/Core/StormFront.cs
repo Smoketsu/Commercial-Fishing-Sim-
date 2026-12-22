@@ -58,6 +58,8 @@ namespace Minnow
             float tail=Fade((1.8f-Radius(p+V.UnitX*Speed*27))/1.6f);
             return Power*Max(lead,.52f*tail)*Exposure(p);
         }
+        // The swell to draw and float on: the squall's, or the region's steady wind where that is higher.
+        public float Sea(V p)=>Max(Swell(p),Region.Breeze?.Invoke(p)??0);
         public bool Dangerous(V p)=>Active && Radius(p)<=Core && Exposure(p)>.45f;
 
         // Intersection with the moving ellipse under constant ground velocity.

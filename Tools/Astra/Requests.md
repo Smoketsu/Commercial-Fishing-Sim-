@@ -132,3 +132,15 @@ For HaulerStand, HaulerSheave, BrailScoop and LandingWell add `--picture Tools/A
 | WorkGlove | 8000 | 1024 | One left-hand commercial fishing glove with a hand inside, 0.12 m across the knuckles and 0.25 m long. Orange PVC with a rough textured palm, creases at the joints, scuffed fingertips, slime and scales, short knitted cuff. Fingers toward -Y, slightly curled as if about to grip, palm down. The cuff is closed by a dark disc so nothing hollow shows. |
 
 Herring lie in tens in the well, so theirs is the small budget.
+
+## Blue Heron trawl deck
+
+Four pieces that the trawling work still draws with simple shapes. Forward is -Y in Blender. Use the net gear finish for the first three and the packing fish finish for the last.
+
+| Name | Budget | Request |
+| --- | --- | --- |
+| DeckPusher | 4000 | Deck pusher for sliding fish across a steel deck, held with both hands. The origin is on the ground between the holder's feet. The blade is 1.5 m wide, 0.22 m high and 0.06 m thick, 0.83 m in front of the origin, and stands on the ground on a dark rubber edge. A braced tube handle rises 1.19 m to a grip bar 0.54 m wide, 0.30 m in front of the origin and 1.15 m high, with worn rubber grips. |
+| CodEnd | 12000 | Full trawl cod end lying on deck, 1.7 m wide, 1.9 m long, 0.9 m high, base at 0. A bulging bag of knotted green netting packed with silver fish that press through the meshes, with chafed orange hide rope underneath. The forward end is tied off. The tie is one moving object named Move_Tie. |
+| FishHatch | 5000 | Flush barred fish hatch, 1.24 m wide, 1.6 m long, at most 0.04 m high. Heavy steel grating polished by boots in the middle, a chipped yellow edge frame with bolts, darkness below the bars, scales caught in the corners. |
+| LooseMackerel | 300 | Very light version of the approved PackingMackerel, 0.31 m long, for up to 48 fish on deck at once. Lying on its side, head toward -Y, origin at the middle of the body, one material. |
+| LooseHerring | 300 | The same for an Atlantic herring, 0.26 m long, silver with a blue-green back. |

@@ -19,7 +19,8 @@ namespace Minnow
                 foreach(var s in InletShore.Land)gap=Min(gap,s.Gap(p));
             if(gap<=0)return 0;
             float shelf=19+.019f*p.X+4*Sin(.019f*p.Z+.011f*p.X)+3*Cos(.025f*p.X-.013f*p.Z);
-            return Min(58,Min(3+gap*.39f,Max(10,shelf)));
+            // The gap above is measured due west. Close in, use the true distance, so headlands and coves shelve evenly too.
+            return Min(Shoals.Shelve(p,Min(gap,InletMainland.Gap(p))),Min(58,Min(3+gap*.39f,Max(10,shelf))));
         }
         // Every metre, inflate the clearance by an extra half stride to cover corners.
         public static bool Leg(V a,V b,float pad=6.3f)

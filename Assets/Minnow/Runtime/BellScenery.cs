@@ -229,16 +229,7 @@ namespace Minnow
         }
         void Scenery()
         {
-            Terrain();Quay();
-            for(int i=0;i<2;i++)
-            {
-                var t=marks[i]=Root(i==0?"01 / Low":"02 / Pair",i==0?Low:Pair);
-                Prop("Float",t,Vector3.zero,new Vector3(3,1.7f,3),Ochre,PrimitiveType.Cylinder);
-                Prop("Spar",t,Vector3.up*2,new Vector3(.33f,4+i*2,.33f),Soot);
-                if(i==0)Prop("Single drum",t,Vector3.up*3,new Vector3(1.55f,1.5f,1.55f),Ochre,PrimitiveType.Cylinder);
-                else for(int k=0;k<2;k++)Prop("Twin diamond",t,Vector3.up*(2.8f+1.9f*k),Vector3.one*1.28f,Ochre).localRotation=Quaternion.Euler(0,0,45);
-                bells[i]=Voice(t,i==0?"BellBank/Low":"BellBank/Pair",355,.82f);
-            }
+            Coast();
             for(int i=0;i<4;i++)
             {
                 var t=flock[i]=Root("Surface activity",V.Zero);
@@ -258,12 +249,25 @@ namespace Minnow
             water=Voice(transform,"DeckAudio/Water",50,0,true);
             wind.spatialBlend=water.spatialBlend=0;
         }
-        int lastBell=-1;
-        void AnimatePort(Frame f)
+        // Shore, quay, reef and bell buoys.
+        void Coast()
         {
-            float t=trip.Sea.Tick*.02f;
-            UpdateShift(f.Origin);
-            engine.pitch=.8f+Mathf.Abs(trip.Boat.Throttle)*.8f;
+            Terrain();Quay();
+            for(int i=0;i<2;i++)
+            {
+                var t=marks[i]=Root(i==0?"01 / Low":"02 / Pair",i==0?Low:Pair);
+                Prop("Float",t,Vector3.zero,new Vector3(3,1.7f,3),Ochre,PrimitiveType.Cylinder);
+                Prop("Spar",t,Vector3.up*2,new Vector3(.33f,4+i*2,.33f),Soot);
+                if(i==0)Prop("Single drum",t,Vector3.up*3,new Vector3(1.55f,1.5f,1.55f),Ochre,PrimitiveType.Cylinder);
+                else for(int k=0;k<2;k++)Prop("Twin diamond",t,Vector3.up*(2.8f+1.9f*k),Vector3.one*1.28f,Ochre).localRotation=Quaternion.Euler(0,0,45);
+                bells[i]=Voice(t,i==0?"BellBank/Low":"BellBank/Pair",355,.82f);
+            }
+        }
+        int lastBell=-1;
+        // t: seconds on the shared clock. boat: where the observer is.
+        void MoveCoast(float t,V boat)
+        {
+            UpdateShift(boat);
             for(int i=0;i<2;i++)
             {
                 var q=i==0?Low:Pair;
@@ -273,9 +277,15 @@ namespace Minnow
             if((int)(t/4)!=lastBell)
             {
                 lastBell=(int)(t/4);int i=lastBell%2;
-                if(Inlet.Range(i==0?Low:Pair,f.Origin)<355)bells[i].Play();
+                if(Inlet.Range(i==0?Low:Pair,boat)<355)bells[i].Play();
             }
-            Breakers(t,f.Origin);
+            Breakers(t,boat);
+        }
+        void AnimatePort(Frame f)
+        {
+            float t=trip.Sea.Tick*.02f;
+            engine.pitch=.8f+Mathf.Abs(trip.Boat.Throttle)*.8f;
+            MoveCoast(t,f.Origin);
             float exposure=BellPassage.Exposure(f.Origin);
             wind.volume=.025f+.10f*exposure;
             water.volume=.04f+.06f*exposure+.12f*Mathf.Clamp01(Harbor.Speed(f)/9);

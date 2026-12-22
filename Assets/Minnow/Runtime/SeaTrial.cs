@@ -35,7 +35,9 @@ namespace Minnow
         bool evidenceStarted;
         ulong Me=>net.LocalClientId+1;
 
-        // Raise the matching number whenever a struct sent over the network changes layout or a new Mode is added.
+        // Raise the matching number whenever a struct sent over the network changes layout, a new Mode is added, a rule that
+        // guests predict changes, such as where people can walk in port, or a region or offer changes, because every player
+        // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
         public const ushort Protocol=81;
@@ -47,10 +49,11 @@ namespace Minnow
         public const ushort TestProtocol=84; // Test companies. Raise it with either number above.
         public const ushort NetFishingProtocol=85;
         public const ushort HeronPracticeProtocol=86;
+        public const ushort NorthboundPracticeProtocol=87;
 
         void Awake()
         {
-            Active=this;Deck.Use(Boat.TinMinnow);
+            Active=this;Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
             Application.runInBackground=true;
             PrepareDial();PrepareGlyphs();
             Time.fixedDeltaTime=Motor.Dt;
@@ -70,7 +73,7 @@ namespace Minnow
         void OnDestroy()
         {
             evidence?.Dispose();
-            RemoveNet();RemoveLine();Deck.Use(Boat.TinMinnow);
+            RemoveNet();RemoveLine();RemoveIce();iceCoast?.Dispose();Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
             DisposeEngineering();ClearChart();if(marine) Destroy(marine);
             if (Active==this) Active=null;
 
@@ -102,9 +105,10 @@ namespace Minnow
             slotName=slot;
             Connect(true,true);
         }
-        // payday: play the company save. netRig, lineRig, heronRig: the practice kit or boat to fit, at most one. catching: net practice with fish.
+        // payday: play the company save. netRig, lineRig: the practice kit to fit, at most one. catching: net practice with fish.
+        // boat: the bigger boat to practise with. It brings its own gear.
         // route: the way through Unity Relay, filled in by Dial. Null at first, and always null on a direct connection.
-        void Connect(bool host,bool payday=false,bool netRig=false,bool lineRig=false,bool catching=false,bool heronRig=false,
+        void Connect(bool host,bool payday=false,bool netRig=false,bool lineRig=false,bool catching=false,Boat boat=Boat.TinMinnow,
             RelayServerData? route=null)
         {
             if (net.IsListening || Busy) return;
@@ -115,12 +119,12 @@ namespace Minnow
             if (code=="") {status="That is not a join code or an IPv4 address. Check it with the host.";return;}
             if (!direct && route==null)
             {
-                bool test=testRequest; // The test menu clears it before the answer arrives, so put it back for the second call.
+                bool test=testRequest,ice=iceRequest; // The start buttons clear these before the answer arrives, so put them back for the second call.
                 Dial(code,found=>
                 {
-                    testRequest=test;
-                    try{Connect(host,payday,netRig,lineRig,catching,heronRig,found);}
-                    finally{testRequest=false;}
+                    testRequest=test;iceRequest=ice;
+                    try{Connect(host,payday,netRig,lineRig,catching,boat,found);}
+                    finally{testRequest=iceRequest=false;}
                 });
                 return;
             }
@@ -128,7 +132,7 @@ namespace Minnow
             // Standalone profiling uses only practice. Do not rewrite player identity or saves.
             if(evidence==null){if(!PreparePort(host,payday))return;}
             else if(payday)return;
-            ConfigureRig(payday?RailKit.None:netRig?RailKit.Net:lineRig?RailKit.Longline:heronRig?RailKit.Drum:RailKit.None,catching);
+            ConfigureRig(payday?RailKit.None:netRig?RailKit.Net:lineRig?RailKit.Longline:boat!=Boat.TinMinnow?RailKit.Drum:RailKit.None,catching,boat);
             ClearPresence();
             if(oceanMode!=0)SetOceanMode(0);
             ocean.ReleaseClock();
@@ -137,11 +141,12 @@ namespace Minnow
             activeGesture=0;pendingPerson=0;eyeHeight=1.63f;
             sim.SetPranks(allowPranks);
             ClearChart();sim.Reset(); Array.Clear(sim.Crew,0,6); Array.Clear(history,0,128);
+            towSeen=default;towIdle=1000;keelTick=-1;
             sequence=tick=epoch=0; peak=correction=0; smoothing=V.Zero; exterior=false;
             jump=false; yaw=pitch=0; wasLocal=true;
             string bind="0.0.0.0";
 #if DEVELOPMENT_BUILD
-            if(testCrew!=null || groundsCrew!=null || lineDrill!=null || netCrew!=null || shipDrill!=null)bind="127.0.0.1";
+            if(testCrew!=null || groundsCrew!=null || lineDrill!=null || netCrew!=null || shipDrill!=null || crabDrill!=null || iceDrill)bind="127.0.0.1";
 #endif
             // The last of these two calls decides whether the transport goes direct or through the relay.
             if(route.HasValue)transport.SetRelayServerData(route.Value);
@@ -158,12 +163,13 @@ namespace Minnow
 #endif
             running=host ? net.StartHost() : net.StartClient();
             if(running)RegisterPower();
+            else RemoveIce(); // Puts Gull Inlet back behind the start menu.
             status=running ? "Connecting..." : "Start failed. Check Console.";
         }
         void Disconnected(ulong client)
         {
             if (net.IsServer) ExitSeat(client);
-            if (client==net.LocalClientId || !net.IsServer && client==NetworkManager.ServerClientId)
+            if (status!=NoNorthbound && (client==net.LocalClientId || !net.IsServer && client==NetworkManager.ServerClientId))
                 status=string.IsNullOrEmpty(net.DisconnectReason) ? "Disconnected" : net.DisconnectReason;
         }
         readonly List<CrewPeer> crew=new List<CrewPeer>();       // Everyone aboard, on every computer.
@@ -209,7 +215,7 @@ namespace Minnow
         }
         public void Use(ulong id,ActionKey action)
         {
-            if(AtQuay){if(action==ActionKey.Respawn)ClimbOut(id);return;}
+            if(AtQuay){QuayAction(id,action);return;}
             if (net.IsServer && Sailing && (company==null || (action!=ActionKey.Respawn && action!=ActionKey.Overboard))) sim.Act(sim.Find(id),action,vessel.Pose);
         }
         public void HandleTote(ulong id,ToteAction action,int revision)
@@ -268,6 +274,7 @@ namespace Minnow
                 sim.BuyerQuay=company!=null;
                 RunBoard();
                 StowLine(company!=null && company.Left<=1);StowHaul(company!=null && company.Left<=1);StowShip();
+                FreezeTrip();
                 sim.Tick(commands,previous,pose,ocean);
                 StepLine(pose);StepHaul(pose);
                 previous=pose;
@@ -289,10 +296,10 @@ namespace Minnow
                         sim.Risk.Auto=0;sim.Throttle=sim.Rudder=0;
                         vessel.HoldLines(company.TiePoint);
                     }
-                    vessel.Drive(sim,ocean);
+                    vessel.Drive(sim,ocean);KeepOffShoals(pose);
                     if(sim.NetRig!=null && sim.NetRig.Count>0)
                         vessel.body.AddForceAtPosition(sim.NetRig.Reaction.U(),pose.World(NetGear.Roller).U());
-                    LoadLine(pose);LoadHaul(pose);
+                    LoadLine(pose);LoadHaul(pose);PullTow(pose);
                 }
                 else if(company.Frozen) vessel.body.isKinematic=true;
             }
@@ -317,11 +324,13 @@ namespace Minnow
             ShareHaul();
             ShareThreat();
             ShareShip();
+            ShareIce();
+            ShareTow();
         }
 
         void Predict(Command cmd)
         {
-            if(latest.DayClock==-1){Quayside.Step(ref predicted,cmd,latest.Hull,ocean);return;}
+            if(latest.DayClock==-1){Quayside.Step(ref predicted,cmd,latest.Hull,ocean,Quayside.OnShow(board));return;}
             Frame next=predictionHull.Advance(Motor.Dt);
             Motor.Step(ref predicted,cmd,predictionHull,next,ocean,latest.Cargo,latest.Box.Owner==predicted.Id || latest.Fishing.Hold.Carrier==predicted.Id,Rigged);
             if(predicted.Mode==Mode.Swim) predicted.Pos=InletShore.Swimmer(predicted.Pos,next,latest.DayClock>0);
@@ -353,7 +362,7 @@ namespace Minnow
             {
                 var cell=snap.Risk.Plan(snap.Fishing.TripSeed);
                 var location=snap.Hull.Origin;
-                ocean.LocalSea(cell.Swell(location),cell.Rain(location)*cell.Exposure(location));
+                ocean.LocalSea(cell.Sea(location),cell.Rain(location)*cell.Exposure(location));
             }
             if(older.Tick==0 || older.Epoch!=snap.Epoch)ocean.Follow(snap.OceanTime,true);
             ObservePresence(snap);
@@ -390,7 +399,7 @@ namespace Minnow
             }
             if (running && !net.IsListening && !net.ShutdownInProgress)
             {
-                RemoveNet();RemoveLine();RemoveHeron();
+                RemoveNet();RemoveLine();RemoveHeron();RemoveIce();Region.Use(RegionId.GullInlet);
                 harbor.gameObject.SetActive(false);
                 ClearPower();ClearChart();ResetComms();local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);
                 if (status=="Connected" || status=="Connecting...") status="Disconnected";
@@ -407,10 +416,13 @@ namespace Minnow
             }
             view.LightHelm(local!=null && ScreenState==PortView.Sailing ? ocean : null);
             BuoyView();
-            if(netRigView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))netRigView.Hide();
-            if(lineKitView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))lineKitView.Hide();
+            if(netRigView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0 && PortKit!=RailKit.Net))netRigView.Hide();
+            if(lineKitView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0 && PortKit!=RailKit.Longline))lineKitView.Hide();
             if(haulView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))haulView.Hide();
             if(sharks!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))sharks.Hide();
+            if(iceView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))iceView.Hide();
+            ShowIceCoast();
+            if(launchDrawn && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))HideLaunch();
             // In port a new report may arrive just before or after its snapshot. Keep the quay up between them.
             var place=ScreenState==PortView.Waiting && latest.DayClock<0 && board!=null && board.Stage!=TripStage.Sailing?PortView.Desk:ScreenState;
             if(inlet)
@@ -420,6 +432,7 @@ namespace Minnow
                 inlet.ListenerGain=EnvironmentGain;
                 inlet.Show(latest,board,local!=null,place,ocean,eyes,Time.unscaledTime-received,Radiocall || bite);
             }
+            ShowRegion();
             if(local!=null && latest.RecoveryClock.Active)
             {
                 fightCamera=default;
@@ -488,15 +501,19 @@ namespace Minnow
             if(!stalled && display.DayClock>=0)RenderDanger(self);
             else DangerIdle();
             ShowShip(self);
-            if(self.Mode==Mode.Ghost || Deck.Big) view.fish.Hide(); // The Heron has no rods.
+            if(self.Mode==Mode.Ghost || Deck.Big) view.fish.Hide(); // Only Tin Minnow has rods.
             else view.fish.Draw(display,self,view,ocean,eyes,winding);
-            if(NetAboard)ShowNet();
+            if(PortKit==RailKit.Net)ShowPortNet();
+            else if(NetAboard)ShowNet();
             else if(netRigView!=null){netRigView.Dispose();netRigView=null;} // Puts the two aft port rods back.
             ShowHaul();
             ShowThreat();
             ShowLine();
+            ShowIce(self);
+            ShowLaunch();
             EngineeringView(stalled);
-            if(!WorkHands(self))EmptyHands(self);
+            if(HoldingIceTool && self.Mode==Mode.Deck)armRenderer.enabled=false; // The mallet carries its own gloves.
+            else if(!WorkHands(self))EmptyHands(self);
         }
     }
 }

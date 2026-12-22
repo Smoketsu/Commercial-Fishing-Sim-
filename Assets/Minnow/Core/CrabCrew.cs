@@ -1,0 +1,66 @@
+using System;
+using Minnow.Pots;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    // A scripted worker for the Northbound. It walks with ordinary movement input, holds the pot controls and
+    // presses E, so that one pot goes from the launcher to a latched live well. The portable checks and the
+    // two-window drill both use it. It is never part of normal play.
+    public sealed class CrabCrew
+    {
+        const int well=0;                 // Live well that takes the basket. Port side, aft.
+        readonly bool winch;              // True works the winch, then waits below. False works the rail, the table and the hatch.
+        readonly DeckWalk walk=new DeckWalk();
+        int wait;                         // Ticks until the next press, so that the answer can arrive first.
+        bool set;                         // A pot has gone over the side.
+        bool lifted;                      // It has been lifted again.
+        public CrabCrew(bool winch){this.winch=winch;}
+
+        // One tick of input. seq: input number. self: this player as the screen sees them. s: the working deck.
+        // seat: crew slot, 0 to 5. hooks: a buoy is in reach. red: the engine is overheated.
+        // job: the press to send now, or None.
+        public Command Step(int seq,Sailor self,NorthboundShip s,int seat,bool hooks,bool red,out CrabJob job)
+        {
+            job=CrabJob.None;
+            var still=new Command{Seq=seq,Yaw=self.Yaw};
+            if(s==null || self.Mode!=Mode.Deck)return still;
+            if(wait>0)wait--;
+            set|=Array.Exists(s.Pots,p=>p.State==CrabPotState.Down);
+            // Crab on the table or in a basket also proves it. A pot can go down and come up between two packets.
+            lifted|=set && s.Rail>=0 && s.Pose.Phase>=SetPhase.Casting || s.Table>0 || Array.Exists(s.Live,b=>b.Place!=BasketPlace.None);
+            var want=Plan(s,self,seat,out V at);
+            if(DeckWalk.Range(self.Pos,at)>.15f)return walk.Step(seq,self,at,winch?null:NorthboundHull.Brake);
+            if(want!=CrabJob.None && wait==0 && s.Context(seat,self.Pos,hooks,red,out _)==want){job=want;wait=25;}
+            if(s.Rail>=0)still.Keys|=Hold(s.Pose,winch);
+            return still;
+        }
+        // The next press and where to stand for it. at: deck metres.
+        CrabJob Plan(NorthboundShip s,Sailor self,int seat,out V at)
+        {
+            bool below=self.Pos.Y<-1,landed=lifted && s.Rail<0;
+            if(winch)
+            {
+                if(!landed){at=NorthboundHull.Brake;return s.Rail>=0?CrabJob.None:set?s.BuoyCrab>=NorthboundShip.PerBasket?CrabJob.Recover:CrabJob.None:CrabJob.Launch;}
+                if(!below){at=NorthboundHull.Ladders[1];return CrabJob.Ladder;}
+                bool seated=s.InWell(well)>=0;
+                at=seated || s.Held(seat)>=0?NorthboundHull.Well(well):NorthboundHull.Receiver;
+                return seated?s.Live[s.InWell(well)].Latched?CrabJob.None:CrabJob.Latch:s.Held(seat)>=0?CrabJob.Seat:CrabJob.Take;
+            }
+            at=NorthboundHull.Guide;
+            if(!landed)return s.Rail>=0?CrabJob.Lead:CrabJob.None;
+            if(s.Held(seat)>=0){at=NorthboundHull.Intake;return CrabJob.Lower;}
+            at=NorthboundHull.Sorting;
+            return s.Table>0?CrabJob.Sort:CrabJob.None;
+        }
+        // Buttons to hold for the pot at the rail. p: the pot as this player sees it.
+        // The ticks count from the moment it leaves the water. They are the moves of the practice replay.
+        public static Buttons Hold(in CrabHaulHost.Pose p,bool winch)
+        {
+            int since=p.TransferAt>0?p.Tick-p.TransferAt:-1;
+            bool tip=p.Phase<=SetPhase.Tilting;
+            if(winch)return tip || p.Phase==SetPhase.Power || p.Phase==SetPhase.Hauling || since>=312 && since<579?Buttons.Reel:0;
+            return tip || p.Phase==SetPhase.Set || p.Phase==SetPhase.Casting || p.Phase==SetPhase.Recovering || since>=451 && since<503?Buttons.Ease:0;
+        }
+    }
+}

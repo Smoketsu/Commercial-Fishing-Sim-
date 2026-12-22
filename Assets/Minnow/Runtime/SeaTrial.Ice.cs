@@ -1,0 +1,155 @@
+using Minnow.Icing;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    // Freezing trips in the main game. Core/IceStrait owns the ice on the host.
+    // This file starts the Ice Strait practice, carries orders and ice between players, and shows keys and prompts.
+    public sealed partial class SeaTrial
+    {
+        public const ushort IcePracticeProtocol=88;
+        bool iceRequest;              // The next connection is the Ice Strait practice. Set only while Connect runs.
+        bool icePractice;             // Hosting or joining that practice, without a company.
+        IceState iceSeen;             // What this screen knows about the ice. Null on a trip without any.
+        BoatIceView iceView;          // Ice and tools on deck. Built the first time ice is seen.
+        IceScenery iceCoast;          // Shores, bergs and pier. Built on the first visit.
+        AudioClip breakIce,ringMetal; // A mallet on ice and on bare steel.
+        float nextIceWork;            // Unscaled time in seconds when a held button may act again.
+
+        // Spray freezes to the boat on this trip. Host only.
+        // shortcut: only the practice freezes, add the signed contract's weather when contracts carry one.
+        bool Freezing=>icePractice;
+        IceState IceNow=>iceSeen!=null && iceSeen.Sea==latest.Epoch && iceSeen.Attached.Length==BoatIce.Plan.Patches.Length?iceSeen:null;
+        public IceState LatestIce=>iceSeen;
+
+        // heron: sail the Blue Heron instead of Tin Minnow.
+        public void HostIceTrial(bool heron)
+        {
+            if(!int.TryParse(testSeed,out practiceSeed)){status="Enter an integer seed";return;}
+            dynamicPractice=true;iceRequest=true;
+            Connect(true,boat:heron?Boat.BlueHeron:Boat.TinMinnow);
+            iceRequest=false;
+        }
+        // Guests learn which boat it is from the first ice they receive.
+        void JoinIceTrial(){iceRequest=true;Connect(false);iceRequest=false;}
+        // Called by ConfigureRig once the protocol for the boat is set.
+        void StartIce()
+        {
+            icePractice=iceRequest;
+            if(!icePractice)return;
+            Region.Use(RegionId.IceStrait);
+            net.NetworkConfig.ProtocolVersion=IcePracticeProtocol;
+        }
+        void RemoveIce()
+        {
+            iceView?.Dispose();iceView=null;iceSeen=null;
+            if(icePractice)Region.Use(RegionId.GullInlet);
+            icePractice=false;
+        }
+        // Host, before the crew tick. A reset takes the ice away, so a new trip gets a clean boat here.
+        void FreezeTrip()
+        {
+            if(!Freezing || sim.Ice!=null)return;
+            sim.FitIce(true);
+            if(!icePractice)return;
+            sim.Fishing.TripSeed=practiceSeed;sim.Risk=Danger.Start(practiceSeed); // The same squalls and pumps as a paid trip.
+        }
+        public void HandleIce(ulong id,int seenEpoch,IceAct act,int patch,int revision)
+        {
+            if(net.IsServer && Sailing && seenEpoch==epoch)sim.WorkIce(id,act,patch,revision);
+        }
+        void ShareIce()
+        {
+            if(sim.Ice==null){iceSeen=null;return;}
+            bool change=sim.IceChanged;sim.IceChanged=false;
+            if(change || tick%2==0)iceSeen=sim.ShowIce(tick,epoch);
+            if(net.ConnectedClientsIds.Count<2)return;
+            // Orders go reliably at once. In between, five full copies a second may be lost safely.
+            if(change)local.IceChangeRpc(iceSeen.Write());
+            else if(tick%10==4)local.IceMotionRpc(iceSeen.Write());
+        }
+        public void ReadIce(byte[] data)
+        {
+            if(net.IsServer || data==null)return;
+            if(icePractice && data.Length>IceState.BoatByte)FitBoat((data[IceState.BoatByte]&IceState.BigBit)!=0?Boat.BlueHeron:Boat.TinMinnow);
+            var next=IceState.Read(data);
+            if(next!=null && (iceSeen==null || next.Tick>iceSeen.Tick && next.Sea>=iceSeen.Sea))iceSeen=next;
+        }
+
+        // True when the ice tools used this frame's keys. Walking and the camera still work.
+        bool IceInput(Sailor self,Keyboard k,Mouse mouse)
+        {
+            var s=IceNow;int seat=LineSeat()-1;
+            if(s==null || seat<0 || mouse==null || !Application.isFocused || self.Mode!=Mode.Deck || !LineHandsFree(self))return false;
+            // A person in trouble always comes before the ice.
+            if(CrewRules.Rescue(Focus(self)))return false;
+            void Send(IceAct act,int patch=0)=>local.IceOrderRpc(latest.Epoch,act,patch,s.Revision[patch]);
+            var h=s.Hands[seat];
+            if(!h.Has)
+            {
+                bool mallet=k.eKey.wasPressedThisFrame;
+                if(!IceGuide.AtRack(self.Pos) || !mallet && !k.rKey.wasPressedThisFrame)return false;
+                Send(mallet?IceAct.TakeMallet:IceAct.TakePusher);return true;
+            }
+            if(k.gKey.wasPressedThisFrame){Send(IceAct.PutAway);return true;}
+            bool work=mouse.leftButton.isPressed,ready=Time.unscaledTime>=nextIceWork;
+            if(h.Tool==Tool.Pusher)
+            {
+                if(work!=h.Down && ready){nextIceWork=Time.unscaledTime+.25f;Send(work?IceAct.Lower:IceAct.Raise);} // Asks again if the order is lost.
+            }
+            else if(work && ready)
+            {
+                int aim=IceGuide.Aim(s,self.Pos,yaw,pitch,eyeHeight);
+                if(aim>=0){nextIceWork=Time.unscaledTime+IceTrial.Swing*Motor.Dt+.04f;iceView?.Strike(seat);Send(IceAct.Strike,aim);}
+            }
+            return work;
+        }
+        string IceHint(Sailor self,string fallback)
+        {
+            var s=IceNow;int seat=LineSeat()-1;
+            if(s==null || seat<0 || self.Mode!=Mode.Deck || !LineHandsFree(self))return fallback;
+            var h=s.Hands[seat];
+            // Whatever else E does here still shows, unless there is ice to hit. Beside Tin Minnow's rack nothing else uses E.
+            int aim=h.Has?IceGuide.Aim(s,self.Pos,yaw,pitch,eyeHeight):-1;
+            if(aim<0 && (h.Has || Deck.Big) && !string.IsNullOrWhiteSpace(fallback))return fallback;
+            return IceGuide.Hint(s,h,aim,self.Pos)??fallback;
+        }
+        void IceHud(float w)
+        {
+            var s=IceNow;
+            if(s==null || chartOpen || wheel || latest.Fishing.Busy(Me))return;
+            const float width=316; // Same column width as the voice and caption tiles.
+            string load=IceGuide.Load(s,out bool heavy),sky=IceGuide.Sky(s,out bool wet);
+            Tile(w-width-18,96,width,32,load,heavy?honey:seaGlass,DeckIcon.None,16);
+            Tile(w-width-18,133,width,32,sky,s.Wash!=0?signalRed:wet?honey:seaGlass,DeckIcon.None,16);
+        }
+        void ShowIce(Sailor self)
+        {
+            if(iceView!=null && !iceView.Fits){iceView.Dispose();iceView=null;} // The boat changed.
+            var s=IceNow;
+            if(s==null || latest.DayClock<0){iceView?.Hide();return;}
+            if(iceView==null)iceView=new BoatIceView(view,eyes.transform);
+            iceView.Show(s,display,Me,self,yaw,exterior,HearStrike);
+        }
+        void HearStrike(int slot,Reply said)
+        {
+            if(!breakIce){breakIce=FieldAudio.Load("HitIce");ringMetal=FieldAudio.Load("HitMetal");}
+            var clip=said==Reply.Broke?breakIce:said==Reply.Bare?ringMetal:null;
+            if(clip)Spot(clip,latest.At(slot).Pos+V.UnitY,.8f,Bus.Gear,null);
+        }
+        bool HoldingIceTool{get{var s=IceNow;int seat=LineSeat()-1;return s!=null && seat>=0 && s.Hands[seat].Has;}}
+        // Swaps Gull Inlet's coast for this one. Runs before Gull Inlet's scenery is drawn.
+        // shortcut: only the practice swaps, use the region switch for contracts once it is merged.
+        void ShowIceCoast()
+        {
+            if((iceCoast!=null && iceCoast.Shown)==icePractice)return;
+            if(iceCoast==null)iceCoast=new IceScenery();
+            iceCoast.Show(icePractice);
+            if(!inlet)return;
+            inlet.scenery=!icePractice;
+            foreach(var solid in inlet.GetComponentsInChildren<Collider>(true))solid.enabled=!icePractice;
+        }
+    }
+}

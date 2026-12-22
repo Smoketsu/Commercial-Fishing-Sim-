@@ -1,8 +1,20 @@
 # Northbound as a working crab boat
 
-The 34 m Northbound is getting her place in the main game: she sails, sets and lifts crab pots, keeps king crab alive in four live wells, and sells it.
+The 34 m Northbound sails in the main game. She sets and lifts crab pots, keeps king crab alive in four live wells, and sells it.
 
-**Status:** this first part is the rules only, tested without Unity. She cannot be chosen in the game yet. The second part adds her model, controls, screens and the shop button.
+**Status:** in Unity she compiles, her model and the Sea Trial scene build, and all 285 Edit Mode tests passed at commit 1768a46. Play Mode, a Windows build, two players and keyboard play have not been checked yet.
+
+## Try her
+
+1. Make her model once. Run `python Tools/Northbound/R6/FBX/Unpack.py`, then **Minnow → Northbound → Generate and open walkable ship** in Unity and choose the `Ready/Full` folder. Her model is too large for the repository. Everyone who plays needs it in their game: without it, a company that owns her cannot be opened or joined, and the start screen says why. A guest without it gets in for a moment before the game sends them back.
+2. Run **Minnow → 1  Generate and open Sea Trial**. Without step 1 it warns, and she is left out of the start screen and the shop.
+3. Press Play and choose **Practice / Host Northbound**. Others choose **Join Northbound**, at UDP port 7777.
+
+In a company she costs $5,200 after four cleared contracts. The quickest way is **Host test company**: tick **Northbound** in the [test menu](Test-Menu.md) at the pier, then depart. At sea the same menu can ripen every pot in the water, so nobody has to wait four minutes.
+
+A company that owns both the Blue Heron and the Northbound picks one for each trip at the shop desk. The pick is not saved: after a reload the Northbound sails. Tin Minnow's net and line kit fit neither.
+
+In port she lies at the quay with her stern at the gangway. The crew boards through the gap in her stern rail. [Harbor on foot](Harbor-1.7.md) explains walking there.
 
 ## One catch, start to finish
 
@@ -50,14 +62,14 @@ What can go wrong:
 | `NorthboundShip.WorkSpeed` | 1.6 m/s | Fastest speed for pot work |
 | `NorthboundShip.BlockAt` | 1 to 3 minutes | Running water before the return pipe blocks. The day's seed picks it |
 | `CrabGround.All` | 3 grounds | Name, position and crab on each. 60, 80 and 100 crab a day |
-| `CrabGround.Radius` | 45 m | Size of a ground |
+| `CrabGround.Radius` | 45 m | Size of a ground. The panel at the top right shows the way to the nearest one, and to the best buoy |
 | `NorthboundHull.DryKg` | 380 t | Her weight. The model gives no displacement, so this comes from her size and waterline |
 | `NorthboundHull.Thrust`, `DragScale` | 150 kN, 0.35 | Together about 10 knots |
 | `NorthboundHull.RudderForce`, `YawDamping`, `Inertia` | 45 kN, 45, (99, 102, 9.6) | How she turns, pitches and rolls |
 
 Not built: nothing aboard fills her 20 boxes yet, bait is free and always ready, and ice does not form on her. The live tank practice counts Reserve Air as a backup, and she does not have it yet. Two power units are kept free for heating against ice.
 
-She needs four cleared contracts, which a company can reach now that it signs its own. The second part needs a test that buys her through the normal shop, and a king crab row in `CatchPlan.All` so that contracts can ask for crab.
+She needs four cleared contracts, which a company reaches by signing [generated contracts](Contracts.md). `NorthboundCareer` plays an ordinary company from its first day to buying her and clearing a crab contract. The contract generator asks a company with her for king crab, and counts on $1,000 a day.
 
 One balance point to decide: four baskets are at most $1,000 a day, and a Blue Heron with twelve boxes of herring brings $1,800 for a boat that costs a third as much.
 
@@ -69,7 +81,25 @@ One balance point to decide: four baskets are at most $1,000 a day, and a Blue H
 | [NorthboundMap.cs](../Assets/Minnow/Core/NorthboundMap.cs) | Footing on every 5 cm of the real ship. [DeckMap.py](../Tools/Northbound/R6/DeckMap.py) writes it. Run that again when the ship changes |
 | [NorthboundShip.cs](../Assets/Minnow/Core/NorthboundShip.cs) | Pots, crab, baskets, wells, power, prompts and the packet guests read |
 | [CrabWater.cs](../Assets/Minnow/Core/CrabWater.cs) | The 60 second water clock, now shared with the live tank practice |
+| [CrabCrew.cs](../Assets/Minnow/Core/CrabCrew.cs) | A scripted worker for the tests, never part of normal play |
+| [SeaTrial.Northbound.cs](../Assets/Minnow/Runtime/SeaTrial.Northbound.cs) | Keys, prompts, readouts and her state between players. SeaTrial.Heron.cs changes boats and calls it |
+| [NorthboundView.cs](../Assets/Minnow/Runtime/Northbound/NorthboundView.cs) | Draws the ship, the pot, buoys, baskets and wells |
 | [NorthboundShipScenarios.cs](../Assets/Minnow/Tests/NorthboundShipScenarios.cs) | The tests |
+
+The names a change is most likely to need:
+
+| Name | Meaning |
+| --- | --- |
+| `practiceBoat` | The bigger boat hosted or joined for practice. Tin Minnow in every other game |
+| `BoatFor(company, choice)` | The boat that sails next. `choice` is the captain's pick at the desk |
+| `HasNorthbound` | Her model was generated with this scene |
+| `ShipView.northbound` | That model, saved by the walkable ship's generator |
+| `Crab` | Her working deck: the real one on the host, the newest packet on a guest |
+| `crabEpoch`, `crabTick` | Trial and tick of that packet. Older ones are ignored |
+| `NorthboundView.follow` | .08 s, the time over which a guest's pot moves from one packet to the next |
+| `NorthboundPracticeProtocol` = 87 | Network version of her practice |
+
+On screen the pot and the moving table are the ones from the [pot practice](Crab-Pots-2.0.md). The pot is Astra's CrabPot model, or a plain frame if the scene was generated before it. The model's own still pot, line, table and six figures are hidden. The pot passes about 30 cm through the hauler block beside the table, because the practice was measured without that block.
 
 `Deck.Boat` says which boat sails. `Deck.Pick(tin, heron, northbound)` gives the value for that boat. `Deck.Big` is true on both bigger boats.
 
@@ -78,3 +108,7 @@ In the company's books a basket is up to 20 crab in slot 20 to 23, `CommercialHo
 ## Check
 
 `dotnet run -c Release --project Tools/Checks -- only Northbound`
+
+`NorthboundCrew` there works one pot from the launcher to a live well with two scripted players, one of them seeing late packets.
+
+For Unity, build the Windows development player and run `python Tools/HeronTrip/pair.py --boat northbound --exe Build/SeaTrial/Minnow.exe`. Two windows do the same trip over the network, then the script compares them and saves pictures in `Build/HeronTrip`. It places the boat on the ground and presses no keys, so the keyboard still needs a person. In Play Mode, `TestMenuSmoke.NorthboundSailsAndSellsInTestCompany` checks the change of boat at the dock, how she floats, and the sale of a basket.

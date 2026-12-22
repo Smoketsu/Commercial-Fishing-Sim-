@@ -113,10 +113,10 @@ namespace Minnow.Editor
                 Box(t,"Watch cap",coats[j],0,1.699f,0,.34f,.165f,.35f);
             }
             v.closet=CrewArt.Closet();                         // Null keeps the box crew.
-            // One hidden copy of each detailed model. The net and line views copy them when that kit is aboard.
+            // One hidden copy of each detailed model. The net, line and Northbound views copy them when that gear is aboard.
             v.gear=Root(h,"Gear models",Vector3.zero);
             v.gear.gameObject.SetActive(false);
-            foreach(string name in new[]{"NetWinchFrame","NetDrum","NetRoller","NetControlStand","NetLever","NetBoom","PackingCod","PackingMackerel","FlagBuoy"})
+            foreach(string name in new[]{"NetWinchFrame","NetDrum","NetRoller","NetControlStand","NetLever","NetBoom","PackingCod","PackingMackerel","FlagBuoy","FlagBuoyWhite","CrabPot"})
                 AstraModels.Place(name,v.gear,Vector3.zero);
             v.Idle();
             return v;

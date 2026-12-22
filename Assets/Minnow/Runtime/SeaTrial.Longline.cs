@@ -23,7 +23,7 @@ namespace Minnow
 
         // The kit fitted to Tin Minnow's port rail, as this player knows it.
         RailKit Rigged=>Deck.Big?RailKit.Drum:netPractice?RailKit.Net:linePractice?RailKit.Longline:Fitting(board,board?.Rail??RailKit.None);
-        // choice: the captain's pick, used only when the company owns both kits. Neither kit fits the Blue Heron.
+        // choice: the captain's pick, used only when the company owns both kits. Neither kit fits a bigger boat.
         static RailKit Fitting(Company b,RailKit choice)=>b?.Trade!=null && b.Stage==TripStage.Sailing ? b.Trade.Fit(choice) : RailKit.None;
         Set Rope=>Rigged==RailKit.Longline && lineSeen.Sea==latest.Epoch ? lineSeen.Line : null;
         bool LineStale=>!net.IsServer && Time.unscaledTime-lineReceived>.45f;
@@ -43,15 +43,17 @@ namespace Minnow
             sim.FitLine(false);
         }
         // catching: a net practice with fish, rather than the plain winch practice.
-        void ConfigureRig(RailKit rig,bool catching)
+        // boat: the boat to practise with. Drum means that she is a bigger one with her own gear.
+        void ConfigureRig(RailKit rig,bool catching,Boat boat=Boat.TinMinnow)
         {
-            RemoveNet();RemoveLine();RemoveHeron();
-            heronPractice=rig==RailKit.Drum;
-            FitBoat(heronPractice || OwnsHeron(company?.Book));
+            RemoveNet();RemoveLine();RemoveHeron();RemoveIce();
+            practiceBoat=boat;
+            FitBoat(BoatFor(company?.Book,railChoice));
             sim.Reset(); // Clears a port test weight left by an earlier session, which would block the kit.
             net.NetworkConfig.ProtocolVersion=rig switch{
                 RailKit.Net=>catching?NetFishingProtocol:NetPracticeProtocol,RailKit.Longline=>LinePracticeProtocol,
-                RailKit.Drum=>HeronPracticeProtocol,_=>testRequest?TestProtocol:Protocol};
+                RailKit.Drum=>boat==Boat.Northbound?NorthboundPracticeProtocol:HeronPracticeProtocol,_=>testRequest?TestProtocol:Protocol};
+            StartIce();
             netPractice=rig==RailKit.Net;linePractice=rig==RailKit.Longline;
             sim.FitNet(netPractice,catching);sim.FitLine(linePractice);
         }
@@ -250,6 +252,7 @@ namespace Minnow
         }
         void ShowLine()
         {
+            if(PortKit==RailKit.Longline){ShowPortLine();return;}
             var s=Rope;
             if(s==null || latest.DayClock<0 || latest.RecoveryClock.Active){lineKitView?.Hide();return;}
             if(lineKitView==null)lineKitView=new LineKitView(view);

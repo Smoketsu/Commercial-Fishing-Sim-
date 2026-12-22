@@ -75,6 +75,10 @@ namespace Minnow.Editor
                 Swap("stop", "StopPost", Vector3.down, 90, 1, demo.templates);             // button toward +X, the working side
                 foreach (string key in new[] { "board", "bin", "guide" })
                     Swap(key, "SortingTable", Vector3.down * .9f, 90, 1.02f, demo.templates, key == "guide" ? "FFBB37" : null); // the two cutting marks stay. A hair taller, so the fish touch the board
+                Swap("basket", "LiftBasket", Vector3.down * .017f, 0, 1, demo.templates, "779094"); // the wire it hangs from stays
+                Swap("scoop", "IceScoop", new Vector3(0, -.042f, .031f), 0, 1, demo.templates, "B1DFEA"); // grip at the hand; the ice stays
+                Swap("tote", "FishTote", Vector3.down * .017f, 0, 1, demo.templates);      // its floor meets the fish
+                Swap("cap", "ToteLid", Vector3.up * .099f, 0, 1, demo.templates);          // rests on the tote's rim
                 Sleeve(demo.templates);
                 Fish("silver", "AtlanticMackerel", "PackingMackerel", demo.templates);
                 Fish("cod", "AtlanticCod", "PackingCod", demo.templates);
@@ -146,8 +150,8 @@ namespace Minnow.Editor
             var simple = far.AddComponent<MeshRenderer>();
             simple.sharedMaterial = mat;
             var lod = model.gameObject.AddComponent<LODGroup>();
-            // Numbers are the share of screen height a fish fills: detailed above .08, a few metres away, and never hidden.
-            lod.SetLODs(new[] { new LOD(.08f, near.GetComponentsInChildren<Renderer>(true)), new LOD(0, new Renderer[] { simple }) });
+            // Numbers are the share of screen height a fish fills: detailed above .04, about seven metres away, and never hidden.
+            lod.SetLODs(new[] { new LOD(.04f, near.GetComponentsInChildren<Renderer>(true)), new LOD(0, new Renderer[] { simple }) });
             lod.RecalculateBounds();
         }
         // Reads one fish file into a still mesh. source: file to read. path: where the finished mesh is saved.

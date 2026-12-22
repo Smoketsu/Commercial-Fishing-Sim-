@@ -18,6 +18,7 @@ namespace Minnow.Editor
         const string Dir=TrialBuilder.Dir+"/Northbound";         // everything this builder generates
         const string Kit=Dir+"/Kit";                             // copy of the FBX kit's Full folder
         const string ScenePath=Dir+"/NorthboundWalk.unity";
+        internal const string Prefab=Dir+"/Northbound ship.prefab"; // the visible ship, for the main game
         const string Model=Kit+"/Northbound-A2-R6.fbx";
         const int Swatches=256;                                  // palette width and height, one pixel per paint colour
         internal const string Exclusion="Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/Material/MaterialWaterExclusion.mat";
@@ -73,7 +74,8 @@ namespace Minnow.Editor
                 throw new InvalidOperationException("Northbound build failed. See the Console.");
         }
 
-        static void Create(string source)
+        // source: the kit's Ready/Full folder, or null to use the last copy.
+        internal static void Create(string source)
         {
             if(!(GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset current))
                 throw new InvalidOperationException("An active HDRP quality level is required.");
@@ -112,6 +114,7 @@ namespace Minnow.Editor
             sheet.localPosition=new Vector3(0,-.2f,16);
             sheet.localRotation=Quaternion.Euler(90,0,0);              // face up
             sheet.localScale=new Vector3(6.4f,29.4f,1);                // beam and length, inside the hull plating
+            if(!PrefabUtility.SaveAsPrefabAsset(walk.Ship.gameObject,Prefab))throw new InvalidOperationException("Cannot save "+Prefab);
             // Another one across the whole view, used only below deck. 6 cm is just past the camera's near limit.
             var cover=Sheet("Below deck water exclusion",walk.Eyes.transform,exclusion);
             cover.localPosition=Vector3.forward*.06f;
@@ -132,10 +135,17 @@ namespace Minnow.Editor
             return sheet.transform;
         }
 
-        static void CopyKit(string source)
+        // True once the kit was copied into the project.
+        internal static bool Imported=>File.Exists(Model)&&File.Exists(Kit+"/Materials.json");
+        // Stops when source is not the kit's Ready/Full folder.
+        internal static void CheckKit(string source)
         {
             if(!File.Exists(source+"/Materials.json")||!File.Exists(source+"/Northbound-A2-R6.fbx"))
                 throw new FileNotFoundException("Run Tools/Northbound/R6/FBX/Unpack.py and choose its Ready/Full folder",source);
+        }
+        static void CopyKit(string source)
+        {
+            CheckKit(source);
             Directory.CreateDirectory(Kit+"/Textures");
             foreach(string file in new[]{"Materials.json","Northbound-A2-R6.fbx"})File.Copy(source+"/"+file,Kit+"/"+file,true);
             foreach(string file in Directory.GetFiles(source+"/Textures"))

@@ -73,7 +73,7 @@ namespace Minnow
             TestNote("correction",peak.ToString("F3",System.Globalization.CultureInfo.InvariantCulture));
             // The host gets the Blue Heron. Both windows must show her at the berth, with nobody moved off the quay.
             if(testHost)company.TestGear(Installation.Heron,true);
-            yield return Until(()=>Deck.Big && V.Distance(Fishery.Flat(latest.Hull.Origin),Quayside.Moored(true))<.05f,"the Blue Heron never took the berth",30);
+            yield return Until(()=>Deck.Boat==Boat.BlueHeron && V.Distance(Fishery.Flat(latest.Hull.Origin),Quayside.Moored(Boat.BlueHeron))<.05f,"the Blue Heron never took the berth",30);
             yield return new WaitForSecondsRealtime(3);
             TestFace(latest.Hull.Origin-latest.Get(Me).Pos);
             yield return null;yield return new WaitForEndOfFrame();TestPicture("New boat");

@@ -53,7 +53,7 @@ Paths are under `Assets/Minnow`. Each field also has a comment in the code.
 | `Threat.Losses` | count | Fish taken so far |
 | `Threat.Bait` | yes or no | The net holds fish they can reach |
 | `Threat.Hungry` | yes or no | A thrown fish would draw them off now. Decides the **G** prompt |
-| `TestProtocol` | 27 | Network version of test companies. A new number, because guests receive a new message |
+| `TestProtocol` | 84 | Network version of test companies. A new number, because guests receive a new message |
 
 ### Adding another threat
 

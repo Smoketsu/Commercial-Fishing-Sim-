@@ -92,6 +92,7 @@ namespace Minnow
                     if(dock==null && !rescue)hint=HaulHint(self,hint);
                     if(dock==null && !rescue)hint=LineHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=ShipHint(self,hint);
+                    if(dock==null && !rescue && !sealing)hint=IceHint(self,hint);
                     bool drawn=ActionHint(hint,progress);
 #if DEVELOPMENT_BUILD
                     if(groundsCrew!=null && drawn && hint==Plotter.OpenTable)
@@ -101,7 +102,7 @@ namespace Minnow
                     {if(Powered && nearStation>=0)BoardHud(w,h);else WorkHud(self,w,h);}
                 }
                 if(NetAboard && !summary){NetHud(self,w,rescue);HaulHud(w);}
-                if(!summary){LineHud(w,h);if(Deck.Big)ShipHud(w,h);}
+                if(!summary){LineHud(w,h);if(Deck.Big)ShipHud(w,h);IceHud(w);}
                 if(showGauges)DrawGauges(w,h);
                 if(!focus && !wheel && !chartOpen)Guidance(self,w,h);
                 // Fixed readouts and the live action claim their space before projected labels.
@@ -148,6 +149,7 @@ namespace Minnow
             var accent=seconds<=30?signalRed:urgent||seconds<=180?honey:seaGlass;
             Tile(16,16,222,49,$"DAY {board.Last.Day}    {seconds/60:00}:{seconds%60:00}",accent,DeckIcon.Time,23);
             string reminder=seconds<=30?"Last call":seconds<=120?"Return now":raw>=seconds?"Little time":seconds<=180?"Plan return":null;
+            if(reminder==null && Region.Shoal(f.Origin))reminder="Shoal water · Turn away";
             if(board.Tied && seconds>30)reminder="Tied · Clock running";
             if(reminder!=null)Tile(16,71,255,34,reminder,accent,DeckIcon.Alert,18);
             if(board.Lines==0)

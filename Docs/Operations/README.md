@@ -1,6 +1,6 @@
 # Unity multiplayer trial • 1.9
 
-Start with [the commercial ledger handoff](Minnow-1.9-Commercial-Ledger.md). Use a separate checkout of `integration/1.9-commercial-operations` on both machines. The trial uses `MINNOW_COMMERCIAL` on both builds, protocol 23 (raised by the [Tin Minnow longline kit](../Longline/TinMinnow-Kit.md) and [net](../TinMinnow-Net.md)) and a separate Payday-Commercial slot. Enable `MINNOW_OPS_TRACE` to compare host and guest. The default build still uses protocol 17. Keep main and existing profiles separate.
+Start with [the commercial ledger handoff](Minnow-1.9-Commercial-Ledger.md). Use a separate checkout of `integration/1.9-commercial-operations` on both machines. The trial uses `MINNOW_COMMERCIAL` on both builds, protocol 33 (raised by new boats and gear) and a separate Payday-Commercial slot. Enable `MINNOW_OPS_TRACE` to compare host and guest. The default build still uses protocol 17. Keep main and existing profiles separate.
 
 The handoff's bundle imports apply only to the offline package. For this GitHub branch use a full clone with the feature histories available. From the repository root, run `python Tools/Operations/ledger-check.py` and `dotnet run -c Release --project Tools/Checks`. For the archived economic run use [the daily records instructions](Days/README.md). The 17 segments reconstruct the exact original archive.
 

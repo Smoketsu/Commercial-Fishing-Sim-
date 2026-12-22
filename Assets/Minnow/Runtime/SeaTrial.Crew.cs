@@ -32,8 +32,8 @@ namespace Minnow
             if (slot<0) return false;
             streams[slot]=new InputWindow();
             sim.Act(host,ActionKey.Respawn,vessel.Pose);
-            // Near the stern of either boat. The Heron's winch controls stand on the centre line.
-            float side=Deck.Big?1:0,aft=Deck.Big?-7.7f:-3.72f;
+            // Near the stern. The Heron's winch controls stand on the centre line. The Northbound's port passage is the clear run aft.
+            float side=Deck.Pick(0,1,-3.38f),aft=Deck.Pick(-3.72f,-7.7f,-9);
             sim.Crew[host].Board(new System.Numerics.Vector3(side,0,aft));
             sim.Crew[host].Yaw=yaw=180;
             pitch=10;wasLocal=true;atHelm=exterior=false;
