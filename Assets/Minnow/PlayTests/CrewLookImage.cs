@@ -78,6 +78,29 @@ namespace Minnow
                 RenderTexture.active=previous;
                 File.WriteAllBytes(Path.Combine(folder,name+".png"),image.EncodeToPNG());
             }
+            // What six crew cost: the same view without anyone, then with all six usual looks.
+            foreach(var old in figures)old.Remove();
+            cam.fieldOfView=38;
+            cam.transform.position=hull.TransformPoint(middle+turn*new Vector3(0,1.5f,4.1f));
+            cam.transform.LookAt(hull.TransformPoint(middle+Vector3.up));
+            int sync=QualitySettings.vSyncCount;                 // Put back below. Waiting for the screen would hide the cost.
+            QualitySettings.vSyncCount=0;
+            var cost=new float[2];                               // Average frame in milliseconds, without and with the crew.
+            for(int k=0;k<2;k++)
+            {
+                if(k==1)for(int n=0;n<6;n++)
+                {
+                    var stand=CrewCreator.Stand(hull);
+                    stand.localPosition=middle+turn*new Vector3((n%3-1)*.8f,0,n/3*-.8f);stand.localRotation=turn;
+                    CrewFigure.Dress(stand,closet,closet.Clothes.Worn(0,n));
+                }
+                for(int i=0;i<30;i++)yield return null;
+                float start=Time.realtimeSinceStartup;           // Seconds.
+                for(int i=0;i<200;i++)yield return null;
+                cost[k]=(Time.realtimeSinceStartup-start)*5;     // Over 200 frames, in milliseconds each.
+            }
+            QualitySettings.vSyncCount=sync;
+            Debug.Log($"Crew cost: {cost[0]:F2} ms a frame without crew, {cost[1]:F2} ms with six");
             cam.targetTexture=null;
             rt.Release();Object.Destroy(rt);Object.Destroy(image);
         }
