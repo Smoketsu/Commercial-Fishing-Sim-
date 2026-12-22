@@ -11,16 +11,16 @@ using UnityEngine.TestTools;
 
 namespace Minnow
 {
-    /// <summary>Stands the art-style study of the fisherman on Tin Minnow's deck and photographs him in the game's own light.</summary>
+    /// <summary>Stands the art-style study's three crew on Tin Minnow's deck and photographs them in the game's own light.</summary>
     public sealed class CrewLookImage
     {
-        const string Art="Assets/Minnow/Art/Crew/Look/";         // Model and textures from the style study.
+        const string Art="Assets/Minnow/Art/Crew/Look/";         // One folder per character: a model and six textures.
 
-        // name: Head or Body, the start of the three texture names.
-        static Material Paint(string name)
+        // who: the character's folder. name: Head or Body, the start of the three texture names.
+        static Material Paint(string who,string name)
         {
             var m=new Material(Shader.Find("HDRP/Lit"));
-            Texture2D Map(string kind)=>AssetDatabase.LoadAssetAtPath<Texture2D>(Art+name+"-"+kind+".png");
+            Texture2D Map(string kind)=>AssetDatabase.LoadAssetAtPath<Texture2D>(Art+who+"/"+name+"-"+kind+".png");
             m.SetTexture("_BaseColorMap",Map("Colour"));
             m.SetTexture("_NormalMap",Map("Normal"));
             m.SetTexture("_MaskMap",Map("Mask"));
@@ -35,8 +35,6 @@ namespace Minnow
         {
             if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)
                 Assert.Ignore("This test requires a graphics device and HDRP.");
-            var model=AssetDatabase.LoadAssetAtPath<GameObject>(Art+"Fisherman.fbx");
-            Assert.That(model,Is.Not.Null,"Missing "+Art+"Fisherman.fbx");
             yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
             var trial=SeaTrial.Active;
             var cam=trial.eyes;
@@ -54,33 +52,50 @@ namespace Minnow
             foreach(var seam in trial.view.seams)seam.gameObject.SetActive(false);
             var hull=trial.view.hull;
             for(int i=0;i<60;i++)yield return null;              // The lobby sets the sky and sea first.
-            var man=Object.Instantiate(model,hull,false).transform;
-            foreach(var part in man.GetComponentsInChildren<Renderer>())
+            var names=new[]{"Beanpole","Fisherman","Nugget"};    // Left to right as the camera sees them.
+            var heads=new[]{1.70f,1.36f,.98f};                   // Height of each face, metres.
+            var crew=new Transform[names.Length];
+            for(int n=0;n<names.Length;n++)
             {
-                Assert.That(part.sharedMaterials.Length,Is.EqualTo(2),"head and body surfaces");
-                part.sharedMaterials=new[]{Paint("Head"),Paint("Body")}; // In the order the study exports them.
+                string file=Art+names[n]+"/"+names[n]+".fbx";
+                var model=AssetDatabase.LoadAssetAtPath<GameObject>(file);
+                Assert.That(model,Is.Not.Null,"Missing "+file);
+                crew[n]=Object.Instantiate(model,hull,false).transform;
+                foreach(var part in crew[n].GetComponentsInChildren<Renderer>())
+                {
+                    Assert.That(part.sharedMaterials.Length,Is.EqualTo(2),"head and body surfaces");
+                    part.sharedMaterials=new[]{Paint(names[n],"Head"),Paint(names[n],"Body")}; // In the order the study exports them.
+                }
             }
             cam.targetTexture=rt;
-            // hour: share of the fishing day gone by. side: degrees he is turned from the bow, both toward the sun.
-            foreach(var (hour,side) in new[]{(.22f,150),(.22f,195),(0f,150)})
-            foreach(bool face in new[]{false,true})
+            // hour: share of the fishing day gone by. one: who is alone on deck, or -1 for all three. face: close up.
+            foreach(var (hour,one,face) in new[]{(.22f,-1,false),(0f,-1,false),(.22f,0,false),(.22f,0,true),(.22f,1,false),(.22f,1,true),(.22f,2,false),(.22f,2,true)})
             {
                 trial.enabled=true;                              // It moves the sun, and the camera with it.
                 trial.inlet.seconds=hour*InletSun.Span;
                 for(int i=0;i<30;i++)yield return null;
                 trial.enabled=false;                             // Now the camera stays where it is put.
-                man.localPosition=new Vector3(0,0,-1.2f);         // Middle of the open deck, metres from the hull's origin.
-                man.localRotation=Quaternion.Euler(0,side,0);
-                var target=man.TransformPoint(0,face ? 1.36f:.85f,0);
-                cam.fieldOfView=face ? 30:44;
-                cam.transform.position=man.TransformPoint(face ? .35f:.5f,face ? 1.45f:1.5f,face ? 1.7f:3.1f);
-                cam.transform.LookAt(target);
+                var turn=Quaternion.Euler(0,one<0 ? 165:150,0);   // From the bow toward the morning sun, which is astern.
+                var middle=new Vector3(0,0,one<0 ? -1.45f:-1.2f);// Open deck, metres from the hull's origin.
+                for(int n=0;n<crew.Length;n++)
+                {
+                    crew[n].gameObject.SetActive(one<0 || one==n);
+                    crew[n].localPosition=middle+(one<0 ? turn*Vector3.right*new[]{1.0f,0,-1.05f}[n]:Vector3.zero);
+                    crew[n].localRotation=turn;
+                }
+                float head=one<0 ? 1.36f:heads[one];
+                var target=middle+turn*new Vector3(0,one<0 ? 1.08f:face ? head:head*.66f,0);
+                var eye=middle+turn*(one<0 ? new Vector3(0,1.5f,4.0f):face ? new Vector3(.35f,head+.09f,1.7f):new Vector3(.5f,head+.14f,1.4f+head*1.25f));
+                cam.fieldOfView=one<0 ? 38:face ? 32:44;
+                cam.transform.position=hull.TransformPoint(eye);
+                cam.transform.LookAt(hull.TransformPoint(target));
                 for(int i=0;i<40;i++)yield return null;          // Let exposure and reflections settle.
                 var previous=RenderTexture.active;
                 RenderTexture.active=rt;
                 image.ReadPixels(new Rect(0,0,w,h),0,0);image.Apply(false);
                 RenderTexture.active=previous;
-                File.WriteAllBytes(Path.Combine(folder,(face ? "Face-":"Body-")+(hour>0 ? "Morning-":"Dawn-")+side+".png"),image.EncodeToPNG());
+                string shot=(one<0 ? "All":names[one])+(face ? "-Face":"-Body")+(hour>0 ? "-Morning":"-Dawn");
+                File.WriteAllBytes(Path.Combine(folder,shot+".png"),image.EncodeToPNG());
             }
             cam.targetTexture=null;
             rt.Release();Object.Destroy(rt);Object.Destroy(image);
