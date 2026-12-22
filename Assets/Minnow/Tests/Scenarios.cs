@@ -16,11 +16,11 @@ namespace Minnow
             BiteEdge,PumpBudget,PauseAndRegrip,LooseHookRecovery,GuidedSix,
             FocusAndRelease,RodInFrame,DialSweep,ScaledDial,FishRoll,
             QuietApproach,BaitPlans,FalseTap,SchoolPressure,FeedingCues,LooseCatch,PendingBatch,EscapeGate,
-            TestCompanyLedger,TestCompanyDays,TestCompanySaves,TestCompanyTrip,ReceiptMath,BellSafety,ReplayRelief,BuyerTrip,TowAndDeadline,CaptainRelief,FrozenWrite,
+            TestCompanyLedger,TestCompanyDays,TestCompanySaves,TestCompanyTrip,TestCompanyNet,ReceiptMath,BellSafety,ReplayRelief,BuyerTrip,TowAndDeadline,CaptainRelief,FrozenWrite,
             FloodRates,SquallResponse,FrontPassage,FrontForecast,FrontShelter,PatchRace,ExposureRescue,LooseLoad,LastSailorDrops,GhostWatch,SavedButReportedFailed,WreckLedger,ReturnRules,TowGeometry,JobRules,LockerTransactions,ReportOrdering,StationJobs,VoiceRoutes,ChartOrders,OperatorBonuses,
             InputAfterOutage,SharedStationTime,VacatedChart,OffManifestRelief,WalkingCredit,DeckContact,TurningLaunch,WetContacts,CameraComfort,
 
-            WinchRescue,NetHelmRelease,NetMarkerReturn,WinchFeedback,NetPairCycle,
+            WinchRescue,NetHelmRelease,NetMarkerReturn,WinchFeedback,NetPairCycle,NetCatchTrip,NetScriptedSet,NetSlowClose,NetCutAndSpare,NetHands,NetMessyDeck,NetFullBoxes,NetHerringStock,NetPurchase,
             VoiceDevices,VoiceContinuity,
             LaunchControl,PropWash,WakeContinuity,WetShoulder,
             MarineSpeed,MarineDrive,MarineAlarm,HelmRelief,BusyDeck,

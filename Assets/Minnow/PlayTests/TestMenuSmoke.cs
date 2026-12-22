@@ -1,5 +1,6 @@
 #if !MINNOW_NO_TEST_MENU
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using NUnit.Framework;
@@ -81,6 +82,61 @@ namespace Minnow
             {
                 foreach(string path in new[]{real,test})
                     foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
+            }
+        }
+        // Net fish iced in a test company must reach the books and be sold, in ordinary builds too.
+        [UnityTest]
+        public IEnumerator NetFishSellInTestCompany()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            string slot="qa"+System.Guid.NewGuid().ToString("N").Substring(0,14); // Throwaway save name.
+            string path=Path.Combine(Application.persistentDataPath,"Payday-Test","company-"+slot+".bin");
+            void Place(System.Numerics.Vector3 at) // Moves the boat to a world point, stopped and level.
+            {
+                trial.vessel.body.linearVelocity=trial.vessel.body.angularVelocity=Vector3.zero;
+                trial.vessel.body.position=at.U()+Vector3.up*.8f;trial.vessel.body.rotation=Quaternion.identity;
+            }
+            try
+            {
+                Field("slotName").SetValue(trial,slot);
+                trial.HostTestSession();
+                yield return new WaitForSecondsRealtime(2);
+                var company=(Payday)Field("company").GetValue(trial);
+                PortOrder Order(PortAction action)=>new PortOrder{Action=action,Revision=company.Book.Revision,
+                    Trip=company.Book.Generation,Lines=company.Book.Lines};
+                Assert.That(company.TestGear(Installation.Net,true),Is.True);
+                trial.PortRequest(1,Order(PortAction.Depart));
+                yield return new WaitForSecondsRealtime(1);
+                var watch=(Watch)Field("sim").GetValue(trial);
+                Assert.That(watch.Fitted,Is.EqualTo(RailKit.Net));
+                Place(Harbor.Berth+System.Numerics.Vector3.UnitX*100);
+                yield return new WaitForSecondsRealtime(.5f);
+
+                // Six iced herring, put straight on the ice because working a real set takes minutes.
+                var haul=(NetHaul)Field("haul").GetValue(trial);
+                var fish=(List<NetHaul.Fish>)haul.All;
+                int clock=watch.Fishing.Hold.Clock; // Trip tick when they were caught and iced.
+                for(int i=0;i<6;i++)
+                    fish.Add(new NetHaul.Fish{Group=1,Sample=i,Offset=i,Lot=1,Kind=MarketFish.Herring,At=Berth.Iced,Air=clock,Ice=clock});
+                yield return new WaitForSecondsRealtime(.3f);
+                Assert.That(haul.Boxes,Is.EqualTo(1),"a full box closes by itself");
+                Assert.That(company.HoldCount,Is.EqualTo(4),"and is in the company's books");
+
+                Place(Harbor.Berth);
+                yield return new WaitForSecondsRealtime(4);
+                trial.PortRequest(1,Order(PortAction.Tie));
+                yield return new WaitForSecondsRealtime(1);
+                Assert.That(company.Book.Tied,Is.True);
+                trial.PortRequest(1,Order(PortAction.Bell));
+                yield return new WaitForSecondsRealtime(.5f);
+                Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Settlement));
+                Assert.That(trial.Ledger.Last.Deposited,Is.EqualTo(6));
+                Assert.That(trial.Ledger.Last.Gross,Is.EqualTo(225)); // $150 for the full box, $75 for the half box.
+            }
+            finally
+            {
+                foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
             }
         }
         [UnityTearDown]

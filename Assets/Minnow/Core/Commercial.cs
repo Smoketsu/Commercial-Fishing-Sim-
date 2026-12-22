@@ -25,6 +25,16 @@ namespace Minnow
         public int Period=>targets.Count+1;
         public bool Owns(Installation item)=>purchases.Any(p=>p.Item==item);
         public int Capacity=>Owns(Installation.Heron)?12:6;
+        // The kit on Tin Minnow's port rail, where only one fits. choice: the captain's pick, used when the company owns both.
+        // Without a pick the newest purchase is fitted.
+        public RailKit Fit(RailKit choice)
+        {
+            bool net=Owns(Installation.Net),line=Owns(Installation.LineKit);
+            if(net && line)
+                return choice!=RailKit.None?choice:purchases.Last(p=>p.Item==Installation.Net || p.Item==Installation.LineKit).Item==
+                    Installation.Net?RailKit.Net:RailKit.Longline;
+            return net?RailKit.Net:line?RailKit.Longline:RailKit.None;
+        }
         public Commercial():this(Guid.NewGuid()){}
         internal Commercial(Guid id){Id=id;}
         public static int Cost(Installation item)=>item switch {

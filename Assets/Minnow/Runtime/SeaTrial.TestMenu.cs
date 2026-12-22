@@ -160,10 +160,10 @@ namespace Minnow
                 GUILayout.Space(8);GUILayout.Label("<b>Fish</b>");
                 if(GUILayout.Button("Fill the ice chest and all free pads"))
                 {
-                    // Iced longline fish still need a pad of their own, or the sale would be refused.
-                    bool loose=trial.kit!=null && trial.kit.Iced.Count>0;
+                    // Iced longline or net fish still need a pad of their own, or the sale would be refused.
+                    bool loose=trial.kit!=null && trial.kit.Iced.Count>0 || trial.haul!=null && trial.haul.Count(Berth.Iced)>0;
                     Say(!loose && sim.TestFill(),"Every free pad has a sealed box of mackerel",
-                        loose?"Finish the open longline box first":"Already full, or someone is holding a fish or a box");
+                        loose?"Finish the open box of iced fish first":"Already full, or someone is holding a fish or a box");
                 }
             }
             // seconds: time left in the day after the skip.
@@ -181,7 +181,7 @@ namespace Minnow
                 trial.ocean.Set(index,1,index);note=text;
             }
             // Gear that Tin Minnow really carries. Add an item here when its model and controls join the company game.
-            static bool Aboard(Installation item)=>item==Installation.LineKit;
+            static bool Aboard(Installation item)=>item==Installation.LineKit || item==Installation.Net;
         }
     }
 }

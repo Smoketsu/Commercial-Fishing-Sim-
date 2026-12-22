@@ -88,6 +88,29 @@ namespace Minnow
             }
             finally{Directory.Delete(dir,true);}
         }
+        // Free net gear, a whole set worked by the scripted deckhand, and every fish sold through a test company's books.
+        static void TestCompanyNet()
+        {
+            var p=Tester();
+            Check(p.TestGear(Installation.Net,true) && p.Book.Trade.Fit(RailKit.None)==RailKit.Net && p.Depart(1,p.Book.Revision),"net fitted for free");
+            var b=new NetBoat();b.Script=new NetCrew();
+            int landed=0,worth=0; // Fish booked so far, and their price in cents.
+            bool Commit(CargoItem[] box)
+            {
+                if(!p.TransferCargo(p.Book.Generation,p.HoldRevision,ref b.W.Fishing,box))return false;
+                landed+=box.Length;worth+=box.Sum(f=>f.Cents(b.W.Fishing.Hold.Clock));return true;
+            }
+            for(int i=0;i<12000 && !b.Script.Done;i++)
+            {
+                b.Kit.Stow(Commit,false);
+                b.Step();p.Tick(b.W.Fishing);
+            }
+            b.Kit.Stow(Commit,true);
+            Check(b.Script.Done && landed>=6 && landed==b.W.Grounds.Captured && b.Kit.All.Count==0,"every net fish booked "+landed);
+            ReturnToBuyer(p);
+            Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),b.W.Fishing) && p.Book.Last.Deposited==landed &&
+                Math.Abs(p.Book.Last.Gross*100-worth)<=50*b.Kit.Boxes,"net fish sold for "+p.Book.Last.Gross); // Each box rounds to a dollar.
+        }
         static void TestCompanyTrip()
         {
             var p=Tester();

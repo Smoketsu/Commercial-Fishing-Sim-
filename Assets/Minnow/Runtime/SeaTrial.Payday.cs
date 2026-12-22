@@ -24,6 +24,7 @@ namespace Minnow
         readonly Dictionary<int,Sailor> reserved=new Dictionary<int,Sailor>();
         bool publish;
         bool testRequest=false; // True only while the test menu is hosting or joining. Picks the test save folder and protocol.
+        RailKit railChoice; // Host only. The captain's pick when the company owns both kits. Not saved: a reload fits the newest.
         float nextReportRequest;
         public void RequestReport(ulong sender)
         {
@@ -61,7 +62,7 @@ namespace Minnow
             PlayerPrefs.SetString(Application.isEditor ? "minnow.editor":"minnow.name",skipper);
             PlayerPrefs.Save();
             net.NetworkConfig.ConnectionData=Encoding.ASCII.GetBytes(profile.ToString("N")+skipper);
-            company=null;board=null;nextReportRequest=0;inDesk=false;publish=false;boarding.Clear();reserved.Clear();ResetDesk();
+            company=null;board=null;railChoice=RailKit.None;nextReportRequest=0;inDesk=false;publish=false;boarding.Clear();reserved.Clear();ResetDesk();
             if(host && payday)
             {
                 if(string.IsNullOrWhiteSpace(slotName) || slotName.Length>16 ||
@@ -80,7 +81,7 @@ namespace Minnow
                     if(book.Trade==null)throw new InvalidDataException("Use a separate trial copy.");
 #else
                     var book=PortCodec.Load(path);
-                    if(book.Trade!=null && !testRequest)throw new InvalidDataException("Commercial trial requires protocol 20.");
+                    if(book.Trade!=null && !testRequest)throw new InvalidDataException("Commercial trial requires protocol 23.");
 #endif
                     if(testRequest && !File.Exists(path))book=Company.Test();
                     if(book.Testing!=testRequest)throw new InvalidDataException("Test and ordinary companies cannot open each other's saves.");
@@ -162,8 +163,10 @@ namespace Minnow
                 if(after==TripStage.Sailing)
                 {
                     sim.StartTrip(company.Book.Last.Seed);
-                    // Before the grounds open, because fitting the line kit also places cod and halibut.
-                    sim.FitLine(OwnsLine(company.Book));
+                    // Before the grounds open, because each kit also places its own fish. Clear the last trip's kit first.
+                    var rail=Fitting(company.Book,railChoice);
+                    sim.FitNet(false);sim.FitLine(false);
+                    if(rail==RailKit.Net)sim.FitNet(true,true);else sim.FitLine(rail==RailKit.Longline);
                     sim.EnableGrounds(company.Book.Last.Seed);
                     for(int slot=0;slot<6;slot++) sim.Duties[slot]=company.WorkFor(sim.Crew[slot].Id);
                 }
@@ -209,8 +212,9 @@ namespace Minnow
         public Func<Installation,bool> CanInstall {get;set;}
         bool ledgerOnly;
         bool Simulated=>ledgerOnly || company?.Book.Testing==true; // Gear without a model may still be bought on paper.
-        // Tin Minnow really carries the small line kit, so buying it needs no simulated fitting.
-        bool FitsTrial(Installation fit)=>fit==Installation.LineKit || (CanInstall!=null?CanInstall(fit):Simulated);
+        // Tin Minnow really carries these two kits, so buying them needs no simulated fitting.
+        static bool Carries(Installation fit)=>fit==Installation.LineKit || fit==Installation.Net;
+        bool FitsTrial(Installation fit)=>Carries(fit) || (CanInstall!=null?CanInstall(fit):Simulated);
         public void PortRequest(ulong sender,PortOrder order)
         {
             if(!net.IsServer || returnClock.Active || company==null || company.Book.Seat(sender)<0) return;
@@ -226,6 +230,10 @@ namespace Minnow
                     if(order.Seat>=0 && order.Seat<=(int)Installation.LineKit)
                         company.PurchaseFit(sender,rev,order.Trip,(Installation)order.Seat,order.A,FitsTrial);
                     break;
+                case PortAction.Rail:
+                    if(company.Book.Stage==TripStage.Sailing || company.Book.Seat(sender)!=company.Book.Captain ||
+                        order.Seat!=(int)RailKit.Net && order.Seat!=(int)RailKit.Longline)return;
+                    railChoice=(RailKit)order.Seat;break;
                 case PortAction.Depart:company.Depart(sender,rev);break;
                 case PortAction.Tie:case PortAction.CastOff:case PortAction.Bell:
                     int i=sim.Find(sender);
@@ -236,8 +244,8 @@ namespace Minnow
                             // Close part-full boxes only when the sale can go ahead, so every iced fish is in it.
                             if(!company.Book.Tied || order.Trip!=company.Book.Generation || order.Lines!=company.Book.Lines ||
                                 !Harbor.Safe(vessel.Pose,sim.DockRank))break;
-                            StowLine(true);
-                            if(kit!=null && kit.Iced.Count>0)break; // A box was refused. Selling now would lose its fish.
+                            StowLine(true);StowHaul(true);
+                            if(kit!=null && kit.Iced.Count>0 || haul!=null && haul.Count(Berth.Iced)>0)break; // A box was refused. Selling now would lose its fish.
                             company.Bell(sender,order.Trip,order.Lines,vessel.Pose,sim.Fishing,sim.DockRank);
                         }
                         else if(company.SetLines(sender,order.Trip,order.Lines,vessel.Pose,order.Action==PortAction.Tie,sim.DockRank))
@@ -285,6 +293,7 @@ namespace Minnow
             if(!publish || company==null || local==null) return;
             company.Book.CounterReady=CanInstall!=null || Simulated;
             company.Book.SimulatedFits=CanInstall==null && Simulated;
+            company.Book.Rail=railChoice;
             var data=PortCodec.Report(company.Book);
             ReadBoard(data);
             local.ReportRpc(data);
