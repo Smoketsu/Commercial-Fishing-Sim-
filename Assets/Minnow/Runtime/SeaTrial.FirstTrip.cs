@@ -15,9 +15,11 @@ namespace Minnow
         bool Guided=>guideOn && !Deck.Big && Rigged==RailKit.None && IceNow==null &&
             (board==null || board.Period==1 && board.Days.Count<2 && board.Stage!=TripStage.Paid);
         TripStep GuideStep=>FirstTrip.Step(board,latest.DayClock,latest.Fishing,latest.Hull);
+        // Fish lying on the deck, not in anyone's hands.
+        int LooseFish {get {int n=0;for(int i=0;i<6;i++)if(latest.Fishing.At(i).Phase==RodPhase.Loose)n++;return n;}}
         // What to do about a step. rod: the phase of the rod this player holds, or null.
         string GuideAdvice(TripStep step,RodPhase? rod)=>Keys.Say(FirstTrip.Advice(step,board!=null && board.Seat(Me)==board.Captain,
-            latest.Pilot!=0,rod,latest.Fishing.Hold,latest.Ice!=0,board!=null && board.Tied,board==null?"":board.Label(board.Captain)));
+            latest.Pilot!=0,rod,latest.Fishing.Hold,latest.Ice!=0,LooseFish,board!=null && board.Tied,board==null?"":board.Label(board.Captain)));
         void SetGuide(bool on)
         {
             if(on==guideOn)return;
@@ -45,7 +47,8 @@ namespace Minnow
         // The same step at the desk, above the books.
         void GuideDesk()
         {
-            if(guideOn && (board.Days.Count>1 || board.Period>1 || board.Stage==TripStage.Paid))SetGuide(false); // They know the job now.
+            // Their first payroll is signed, so they know the job. An older company only hides the guide.
+            if(guideOn && board.Period==1 && board.Days.Count<2 && board.Stage==TripStage.Paid)SetGuide(false);
             if(!Guided)return;
             var step=GuideStep;
             if(step==TripStep.Done)return;

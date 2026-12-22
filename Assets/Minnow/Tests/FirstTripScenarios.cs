@@ -28,8 +28,14 @@ namespace Minnow
             foreach(var (key,to) in new[]{("A","L"),("S","Semicolon"),("Q","Comma"),("H","Period"),("LeftShift","CapsLock")})Check(map.Set(key,to),key);
             foreach(var (text,want) in new[]{("A strong squall every day","A strong squall every day"),("W/S  Throttle     A/D  Rudder","W/Semicolon  Throttle     L/D  Rudder"),
                 ("WASD  Move","W L Semicolon D  Move"),("Hold Q+T  Seal seam","Hold Comma+T  Seal seam"),("Hold H  Sell $125 · End day     M  Cast off","Hold Period  Sell $125 · End day     M  Cast off"),
-                ("Shift + LMB  Slow","CapsLock + LMB  Slow"),("Q3 complete","Q3 complete"),("A and D steer","A and D steer")})
+                ("Shift + LMB  Slow","CapsLock + LMB  Slow"),("Q3 complete","Q3 complete"),("W and S set the engine, A and D steer.","W and Semicolon set the engine, L and D steer.")})
                 Check(map.Say(text,Plain)==want,text+" gave "+map.Say(text,Plain));
+            // A French keyboard with the standard keys: the letters are the ones printed on it.
+            string French(string key)=>key=="W"?"Z":key=="A"?"Q":key=="Q"?"A":key;
+            map.Clear();
+            foreach(var (text,want) in new[]{("WASD  Move     Q  Brace","Z Q S D  Move     A  Brace"),("Tab  Trip summary     A strong squall","Tab  Trip summary     A strong squall")})
+                Check(map.Say(text,French)==want,text+" gave "+map.Say(text,French));
+            Check(map.Say("WASD  Move",Plain)=="WASD  Move","standard walking keys");
         }
 
         // The guide through a whole first day, step by step, on the same rules the game plays by.
@@ -62,7 +68,10 @@ namespace Minnow
             // Every step has a title and advice for the captain and the crew.
             Check(FirstTrip.Titles.Length==(int)TripStep.Done,"titles");
             foreach(TripStep step in Enum.GetValues(typeof(TripStep)))
-                Check(FirstTrip.Advice(step,true,true,null,default,false,false,"Mate 1").Length>9 && FirstTrip.Advice(step,false,false,RodPhase.Dip,default,true,true,"Mate 1").Length>9,"advice for "+step);
+                Check(FirstTrip.Advice(step,true,true,null,default,false,0,false,"Mate 1").Length>9 && FirstTrip.Advice(step,false,false,RodPhase.Dip,default,true,1,true,"Mate 1").Length>9,"advice for "+step);
+            string Ice(bool open,int loose)=>FirstTrip.Advice(TripStep.Ice,true,true,null,default,open,loose,false,"Mate 1");
+            Check(Ice(false,0).StartsWith("Open the green ice chest with E") && Ice(true,0).Contains("add ice") &&
+                Ice(false,1).StartsWith("Press R by the fish") && Ice(true,1).StartsWith("Press R by the fish"),"no fish to pick up, so see to the chest");
         }
     }
 }

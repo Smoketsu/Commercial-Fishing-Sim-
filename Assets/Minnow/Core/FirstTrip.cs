@@ -44,9 +44,10 @@ namespace Minnow
 
         /// <summary>
         /// What to do about the step, in one or two sentences. captain: this player signs for the company. helmed: someone has the wheel.
-        /// rod: the phase of the rod this player holds, or null. ice: the chest is open. boxes: sealed boxes on their pads. name: the captain.
+        /// rod: the phase of the rod this player holds, or null. ice: the chest is open. loose: fish lying on the deck.
+        /// tied: the lines are on at the pier. name: the captain.
         /// </summary>
-        public static string Advice(TripStep step,bool captain,bool helmed,RodPhase? rod,CatchHold hold,bool ice,bool tied,string name)=>step switch
+        public static string Advice(TripStep step,bool captain,bool helmed,RodPhase? rod,CatchHold hold,bool ice,int loose,bool tied,string name)=>step switch
         {
             TripStep.Crew=>"A company needs two to sail. Give a friend your join code, or go back and choose Learn to fish on your own.",
             TripStep.Sign=>captain?"You are the captain. Press the button below to agree to the target and leave the pier.":name+" is the captain and signs for everyone. Pick a job in the locker while you wait.",
@@ -64,8 +65,10 @@ namespace Minnow
             TripStep.Ice=>hold.Carrier!=0?"Carry the box to the marked pad and press R to latch it.":
                 hold.Stage==Pack.Closed?"Press R at the chest to lift the sealed box.":
                 hold.Stage==Pack.Iced?"Press R at the chest to seal the box.":
-                hold.Count>0 && ice && rod!=RodPhase.Held?"Four fish fill a box. Press R at the open chest to add ice, which stops the price dropping.":
-                "Press R by the fish, before it slides off the stern. Carry it to the green ice chest, open the lid with E and put it in with R.",
+                rod==RodPhase.Held?"Carry the fish to the green ice chest, open the lid with E and put it in with R.":
+                loose>0?"Press R by the fish, before it slides off the stern. Carry it to the green ice chest, open the lid with E and put it in with R.":
+                ice?"Press R at the open chest to add ice, which stops the price dropping. Four fish fill a box.":
+                "Open the green ice chest with E, then press R there to add ice.",
             TripStep.Home=>"Steer for the buyer, using the distance and heading at the top left. Being late halves the price.",
             TripStep.Sell=>tied?"Hold H until the sale goes through. That ends the day.":"Slow down between the four lamps, then press M to tie up.",
             TripStep.Pay=>captain?"Type a wage for everyone, then review and sign. Money left over stays with the company.":name+" enters everyone's wages and signs.",

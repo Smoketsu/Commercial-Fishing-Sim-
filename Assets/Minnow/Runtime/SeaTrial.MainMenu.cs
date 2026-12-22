@@ -254,6 +254,13 @@ namespace Minnow
             if(on!=wantOnline){wantOnline=on;PlayerPrefs.SetInt(OnlinePref,on?1:0);Ding();}
             if(!wantOnline)port=Field("Port, for friends who join by IP address",port,5);
         }
+        // Who to join: a code, or an address with its port.
+        void JoinFields()
+        {
+            bool direct=JoinCode.IsAddress(address);        // Read before the box, so typing cannot add a box halfway through an event.
+            address=Field("Join code, or the host's IP address",address,48);
+            if(direct)joinPort=Field("The host's port",joinPort,5);
+        }
         void SidePanel(float width,float height)
         {
             var area=new Rect(width-470,166,440,Mathf.Max(200,height-240));
@@ -278,9 +285,7 @@ namespace Minnow
                 case Page.Join:
                     GUILayout.Label("<b>Sail with a friend.</b> Ask the host for their join code. It is on their desk and in their F1 menu.");
                     skipper=Field("Your name. Use the same one every time.",skipper,16);
-                    address=Field("Join code, or the host's IP address",address,48);
-                    if(JoinCode.IsAddress(address))port=Field("Port",port,5);
-                    break;
+                    JoinFields();break;
                 case Page.Practice:PracticePanel();break;
                 case Page.Settings:
                     if(tab==0)KeyOptions();
@@ -314,27 +319,29 @@ namespace Minnow
             if(Press("Start with friends"))Begin(host,true);
             if(lesson.name=="ICE STRAIT" && Press("Start on the Blue Heron with friends"))Begin(()=>HostIceTrial(true),true);
             GUILayout.Space(10);
-            address=Field("Join code, or the host's IP address",address,48);
+            JoinFields();
             if(Press("Join a friend's practice"))Begin(join);
             GUILayout.Space(10);
             testSeed=Field("Seed. The same number gives the same day.",testSeed,11);
         }
         void MorePanel()
         {
+            OnlineChoice("Get a join code for friends");
+            JoinFields();                                   // Both serve every button below.
+            GUILayout.Space(10);
             if(Press("Net gear only, without fish"))Begin(HostNetTrial);
+            if(Press("Net gear only with friends"))Begin(HostNetTrial,true);
             if(Press("Join a friend's net gear practice"))Begin(()=>Connect(false,false,true));
 #if !MINNOW_NO_TEST_MENU
             GUILayout.Label("<b>Test company</b>  Add money, fit any gear, pick the day, weather and time, and sail alone. Its saves are separate.");
             skipper=Field("Your name",skipper,16);slotName=Field("Company name",slotName,16);
-            OnlineChoice("Get a join code for friends");
             if(Press("Start or resume a test company"))Begin(HostTestSession,true);
-            address=Field("Join code, or the host's IP address",address,48);
             if(Press("Join a friend's test company"))Begin(JoinTestSession);
 #endif
 #if MINNOW_COMMERCIAL && (UNITY_EDITOR || DEVELOPMENT_BUILD)
             if(Press("New test company with the first contract cleared"))Begin(HostTestCompany);
 #endif
-            if(!decks)return;
+            if(!decks || Application.isEditor)return;       // A restart there would open a second editor.
             GUILayout.Label("<b>Practice decks</b>  The game restarts to open one. Left Ctrl + Left Shift + M, pressed twice, comes back here.");
             for(int i=0;i<decks.titles.Length;i++)
             {
@@ -347,6 +354,7 @@ namespace Minnow
         // Every key a player can change. Shared by the main menu and F1.
         void KeyOptions()
         {
+            Keys.Shown();
             GUILayout.Label(Keys.Waiting!=null?"<b>Press the new key.</b> Esc keeps the old one.":
                 Keys.Note!=""?Keys.Note:"Click a key to change it. If the new one is taken, the two trade places.");
             keyScroll=GUILayout.BeginScrollView(keyScroll);
