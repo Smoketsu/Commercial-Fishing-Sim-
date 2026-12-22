@@ -91,7 +91,8 @@ namespace Minnow
             if(!File.Exists(path))Assert.Ignore("Run Minnow/Make the main menu scene first.");
             yield return EditorSceneManager.LoadSceneAsyncInPlayMode(path,new LoadSceneParameters(LoadSceneMode.Single));
             yield return null;
-            var creator=Object.FindFirstObjectByType<TrialMenu>().creator;
+            var menu=Object.FindFirstObjectByType<TrialMenu>();
+            var creator=menu.creator;
             Assert.That(creator,Is.Not.Null,"The menu has no creation screen");
             string folder=Folder();
             ulong before=CrewWardrobe.Mine;                      // This computer's own choice, put back even when the test fails.
@@ -127,12 +128,25 @@ namespace Minnow
                 Assert.That(clothes.Worn(CrewWardrobe.Mine,3),Is.EqualTo(picked),"The saved look");
                 Assert.That(creator.Open,Is.False);
                 yield return Shot("Menu");
+                menu.enabled=false;                              // Its solid background would hide them.
                 creator.Greet();
                 creator.eye.transform.position=creator.transform.TransformPoint(new Vector3(0,1.3f,4.4f));
                 creator.eye.transform.LookAt(creator.transform.TransformPoint(Vector3.up));
                 yield return Shot("Greeting");
                 creator.Leave();
                 Assert.That(creator.Figure.gameObject.activeInHierarchy,Is.False,"Nobody is left behind the menu");
+                // On a boat the camera's parent moves while the screen is open.
+                var boat=new GameObject("Boat").transform;
+                var eye=creator.eye.transform;eye.SetParent(boat,false);
+                eye.SetLocalPositionAndRotation(new Vector3(1,2,3),Quaternion.Euler(10,20,0));
+                creator.Show();
+                yield return null;
+                boat.SetPositionAndRotation(new Vector3(50,1,-30),Quaternion.Euler(0,90,5));
+                yield return null;
+                Assert.That(Vector3.Distance(eye.localPosition,new Vector3(1,2,3)),Is.GreaterThan(1),"The screen moved the camera");
+                creator.Leave();
+                Assert.That(Vector3.Distance(eye.position,boat.TransformPoint(new Vector3(1,2,3))),Is.LessThan(.001f),"Camera place after the boat moved");
+                Assert.That(Quaternion.Angle(eye.rotation,boat.rotation*Quaternion.Euler(10,20,0)),Is.LessThan(.1f),"Camera turn after the boat moved");
             }
             finally{CrewWardrobe.Mine=before;}
         }

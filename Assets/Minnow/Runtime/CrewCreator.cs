@@ -24,12 +24,12 @@ namespace Minnow
         Vector3 aim;                                             // Where the camera looks.
         float back=4.4f;                                         // How far away it is, metres.
         bool greeting;                                           // The crew member stays and waves while the screen is closed.
-        Vector3 eyeAt;Quaternion eyeTurn;float eyeView;          // Where the camera was before the screen opened, and its field of view in degrees.
+        Vector3 eyeAt;Quaternion eyeTurn;float eyeView;          // Where the camera was on its parent before the screen opened, as the boat may move, and its field of view in degrees.
 
         public void Show()
         {
             if(Open)return;
-            eyeAt=eye.transform.position;eyeTurn=eye.transform.rotation;eyeView=eye.fieldOfView;
+            eyeAt=eye.transform.localPosition;eyeTurn=eye.transform.localRotation;eyeView=eye.fieldOfView;
             Open=true;near=false;turn=0;
             Arrive();
         }
@@ -49,7 +49,7 @@ namespace Minnow
         void Shut()
         {
             Open=false;
-            eye.transform.SetPositionAndRotation(eyeAt,eyeTurn);eye.fieldOfView=eyeView;
+            eye.transform.SetLocalPositionAndRotation(eyeAt,eyeTurn);eye.fieldOfView=eyeView;
             if(greeting)Arrive();else stand.gameObject.SetActive(false); // Nobody moves behind a menu that did not ask for it.
         }
         /// <summary>
