@@ -91,7 +91,8 @@ namespace Minnow
                 cue|=Contact.Board;
             }
             Pace=0;
-            if(s.Afoot && prev.Mode==s.Mode && s.Braced==0 &&
+            // In port a jump stays in Mode.Ashore, and nobody walks in the air.
+            if(s.Afoot && (s.Mode!=Mode.Ashore || s.Velocity.Y==0) && prev.Mode==s.Mode && s.Braced==0 &&
                 s.Velocity.LengthSquared()>.04f && prev.Revision==s.Revision)
             {
                 V d=s.Pos-prev.Pos;

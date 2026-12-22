@@ -265,6 +265,7 @@ namespace Minnow
             else if(AtQuay)WalkQuay(pose);
             if(company?.Book.Trade!=null && board?.Revision!=company.Book.Revision)publish=true;
             PublishBoard();
+            if(AtQuay)pose=vessel.Pose; // Buying the Blue Heron just moved the hull and the crew together.
             var c=sim.Crew;
             var snap=new Snapshot{Tick=++tick,Risk=sim.Risk,RecoveryClock=returnClock,Epoch=epoch,Hull=pose,Sea=(byte)ocean.SeaState,
                 BookRevision=company?.Book.Revision??0,Panel=sim.Readings,

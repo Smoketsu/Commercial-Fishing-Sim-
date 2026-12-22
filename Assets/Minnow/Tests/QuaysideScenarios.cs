@@ -96,6 +96,18 @@ namespace Minnow
                 }
             }
             Splash();OnHeron(Splash);
+            // A standing jump on the quay sounds one landing and no footsteps.
+            Sailor jumper=default;jumper.Id=1;Quayside.Place(ref jumper,Quayside.Spot(0));
+            Presence gait=default;int land=0;float high=0; // Landings heard, and the top of the jump in metres.
+            for(int t=1;t<100;t++)
+            {
+                Quayside.Step(ref jumper,new Command{Keys=t==5?Buttons.Jump:0},Docked(),sea);
+                var cue=gait.Observe(t,0,0,jumper,Docked());
+                Check((cue&Contact.Step)==0 && gait.Pace==0,"Walked in the air");
+                if((cue&Contact.Land)!=0)land++;
+                high=Math.Max(high,jumper.Pos.Y-Quayside.Top);
+            }
+            Check(land==1 && high>.8f,$"One landing after a jump, got {land} from {high} m");
         }
     }
 }

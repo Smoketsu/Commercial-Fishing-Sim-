@@ -63,7 +63,7 @@ namespace Minnow
             {
                 int goal=b.Target>0 ? b.Target:b.Crewed ? Harbor.Target(b.Seats):0;
                 GUILayout.Label($"<size=20><b>Company ${b.Cash}      Sold on time ${b.Banked}      Target {(goal==0 ? "—":"$"+goal)}</b></size>");
-                GUILayout.Label($"Captain    {b.Label(b.Captain)}      /      Mate    {b.Label(b.Mate)}      /      {b.Online} aboard");
+                GUILayout.Label($"Captain    {b.Label(b.Captain)}      /      Mate    {b.Label(b.Mate)}      /      {b.Online} in the crew");
                 if(b.Target>0 && !b.Finished && b.Stage!=TripStage.Sailing)
                 {
                     int left=3-b.Days.Count+(b.Stage==TripStage.Replay ? 1:0);
@@ -104,12 +104,12 @@ namespace Minnow
                     GUILayout.Label("N monitors helm, chart or open hatch. B clears intake. Q braces. Open the stern hatch for P pump and T patches. Rescue swimmers within 35 s.");
                     if(replay)
                     {
-                        GUILayout.Label($"<b>Replay day {b.Last.Day}</b> with the crew aboard now. Original target and seed. Mid-trip cargo resets.");
+                        GUILayout.Label($"<b>Replay day {b.Last.Day}</b> with everyone connected now. Original target and seed. Mid-trip cargo resets.");
                         GUILayout.Label("Replacements can join here. Prior wallets stay with their owners. Check officers before departing.");
                     }
                     if(!b.Crewed) GUILayout.Label("Waiting for a second player. Use Join crew on another client.");
                     else if(b.Seat(Me)!=b.Captain) GUILayout.Label("Waiting for the captain to depart.");
-                    else if(GUILayout.Button(Stragglers()+(replay ? $"Replay day {b.Last.Day} with {b.Online} aboard":
+                    else if(GUILayout.Button(Stragglers()+(replay ? $"Replay day {b.Last.Day} with a crew of {b.Online}":
                         b.Days.Count==0 ? $"Sign ${goal} quota and depart" : "Same loadout    /    Start day "+(b.Days.Count+1)),
                         GUILayout.Height(36))) Request(PortAction.Depart);
                 }
@@ -241,7 +241,7 @@ namespace Minnow
             {
                 int i=d.Crew[j];
                 GUILayout.BeginHorizontal();
-                GUILayout.Label(b.Label(i)+(j==mine ? "  (you)":b.Connected(i) ? "":"  (ashore)"),GUILayout.Width(220));
+                GUILayout.Label(b.Label(i)+(j==mine ? "  (you)":b.Connected(i) ? "":"  (offline)"),GUILayout.Width(220));
                 GUILayout.Label("Wallet now   $"+b.Members[i].Wallet,GUILayout.Width(170));
                 if(edit)
                 {
