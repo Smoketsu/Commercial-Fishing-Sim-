@@ -54,6 +54,10 @@ In the company game the contract picks the region. The host switches as the trip
 - The coast, quay, reef, bells and buoys are the practice's own. The practice's sky, fog and night return are not used.
 - Open **Minnow → 1 Generate and open Sea Trial** again to give the quay its textures. An older scene shows flat colours.
 
+## Kit for the contract
+
+Signing a contract fits the kit its fish needs, when the company owns it: the net for herring, the longline for cod and halibut. The captain can change it at the desk between days, and that pick lasts until the contract ends. A reload forgets the pick, so the desk also offers the change before a day is replayed.
+
 ## Add a catch
 
 Add a row to `CatchPlan.All` in [Contracts.cs](../Assets/Minnow/Core/Contracts.cs), and the fish to each region that holds it. `Day` must be what a normal crew can really bring home, because quotas are set from it.
@@ -74,6 +78,9 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `Region.Fend`, `Shoal` | Region.cs | Turns the boat away from reefs and marks, and when to warn on screen |
 | `BellPractice.Visit`, `Present` | BellPractice.Visit.cs | Builds Bell Bank's coast for the main game, and moves its buoys, bells and quay |
 | `SeaTrial.bellSurfaces` | SeaTrial.Region.cs | Textures of Bell Quay, set when the scene is generated |
+| `Commercial.KitFor` | Commercial.cs | The kit for a contract's fish, or the captain's last pick |
+| `SeaTrial.railChoice`, `NextRail` | SeaTrial.Payday.cs | The captain's pick, and the kit that will be fitted next. Host only |
+| `SeaTrial.KitPick` | SeaTrial.Desk.cs | The captain's button to change the kit |
 | `Contracts.Most` | Contracts.cs | The most a contract may ask for one gear, place and length |
 | `Region.Now` | Region.cs | Region the main game is in |
 | `Region.Coast` | Region.cs | Metres to the nearest shore. Null in Gull Inlet |
