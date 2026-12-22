@@ -1,0 +1,14 @@
+{
+  "requests": [
+    "Atlantic cod, 0.48 m from snout to tail. Heavy head, upper jaw overhanging the lower, one short thin chin barbel no longer than the eye is wide, plump belly tapering to a narrow tail stalk. Three separate rounded dorsal fins, two anal fins, tail edge almost straight. Small slender pelvic fins on the throat, just ahead of the pectoral fins. Olive to grey-brown back densely freckled with small darker brown spots that fade out down the side, creamy white belly. A pale lateral line, slightly raised, arching over the pectoral fin then running straight to the tail. Photorealistic freshly caught dead fish, seen from half a metre away in first person. Lying flat on its right side on the ground plane, head toward -Y, back (dorsal side) toward -X, belly toward +X, relaxed and very slightly curved, not swimming. One continuous sculpted body, with no parts that look stuck on. The eye is a flat disc set flush in the socket, clear and slightly domed, black pupil, thin metallic iris, no painted highlight. The gill cover is a thin overlapping plate with a soft shadowed edge, part of the head surface, not a line or a wire. The mouth is a natural closed seam with a thin upper lip and jaw bone. Fins are thin and translucent-looking with fine uneven rays, partly folded against the body, edges slightly ragged, the ones underneath pressed flat. Fine small scales in the bump detail only. Wet film of slime, sharp highlights, natural blotchy colour with soft edges, no hard drawn lines. No tray, no ice, no blood, no hook."
+  ],
+  "tris": 14000,
+  "stats": {
+    "triangles": 13068,
+    "width_m": 0.14,
+    "depth_m": 0.48,
+    "height_m": 0.075,
+    "base_z_m": 0.0,
+    "texture_used": 0.549
+  }
+}
