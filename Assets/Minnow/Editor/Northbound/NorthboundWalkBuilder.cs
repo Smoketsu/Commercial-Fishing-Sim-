@@ -17,7 +17,7 @@ namespace Minnow.Editor
     {
         const string Dir=TrialBuilder.Dir+"/Northbound";         // everything this builder generates
         const string Kit=Dir+"/Kit";                             // copy of the FBX kit's Full folder
-        const string ScenePath=Dir+"/NorthboundWalk.unity";
+        internal const string ScenePath=Dir+"/NorthboundWalk.unity";
         const string Model=Kit+"/Northbound-A2-R6.fbx";
         const int Swatches=256;                                  // palette width and height, one pixel per paint colour
         internal const string Exclusion="Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/Material/MaterialWaterExclusion.mat";
@@ -73,7 +73,8 @@ namespace Minnow.Editor
                 throw new InvalidOperationException("Northbound build failed. See the Console.");
         }
 
-        static void Create(string source)
+        // source: the kit's Ready/Full folder, or null to use the last copy.
+        internal static void Create(string source)
         {
             if(!(GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset current))
                 throw new InvalidOperationException("An active HDRP quality level is required.");

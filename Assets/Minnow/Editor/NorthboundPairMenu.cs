@@ -42,7 +42,8 @@ namespace Minnow.Pots
             Build();
         }
 
-        static void Stage(string src)
+        // src: the NB07 deck file that Tools/CrabPots/StageR6.py makes.
+        internal static void Stage(string src)
         {
             using(var file=new System.IO.BinaryReader(System.IO.File.OpenRead(src)))
                 if(file.ReadUInt32()!=0x3730424e) throw new System.IO.InvalidDataException("Regenerate NB07 with StageR6.py");
