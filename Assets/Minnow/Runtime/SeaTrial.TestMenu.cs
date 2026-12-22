@@ -157,6 +157,7 @@ namespace Minnow
                 if(GUILayout.Button("Squall"))Say(trial.Drill(false),"Squall in 25 seconds");
                 GUILayout.EndHorizontal();
                 if(GUILayout.Button("Two leaks"))Say(trial.Drill(true),"Both seams are leaking");
+                if(GUILayout.Button("Run aground ahead"))Say(trial.Strand(),"Aground on the first beach ahead","Point the bow at a natural shore first");
 
                 if(GUILayout.Button("Sharks"))Say(trial.SharkDrill(),"Sharks will come once the net is out, away from squalls and leaks",
                     "Fit the net to Tin Minnow first, or wait until these sharks leave");

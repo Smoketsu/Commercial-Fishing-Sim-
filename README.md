@@ -39,7 +39,7 @@ In the all-trials build, press Left Ctrl + Left Shift + M twice to go back to th
 5. The captain enters every wage, including $0, then reviews and signs. Training and gear are available again before the next day.
 6. When a contract is cleared, the captain signs one of three new ones. They differ in fish, days, weather and target, and get harder. The shop opens too, with a net, a longline kit and later the Blue Heron. See [how contracts are made](Docs/Contracts.md).
 
-More detail: [mate's guide to the chart](Docs/Navigator-Guide.md) · [reading a school and fighting a fish](Docs/FirstFish.md#reading-a-school) · [how payday works](Docs/Payday.md) · [sinking, towing and recovery](Docs/Recovery.md)
+More detail: [mate's guide to the chart](Docs/Navigator-Guide.md) · [reading a school and fighting a fish](Docs/FirstFish.md#reading-a-school) · [how payday works](Docs/Payday.md) · [sinking, towing and recovery](Docs/Recovery.md) · [shallow water and running aground](Docs/Shallow-Water.md)
 
 ## Test everything quickly
 
@@ -128,6 +128,7 @@ The chart needs moving schools, so it works in a company or **Moving grounds see
 | T at the open stern hatch, then hold Q + T at the leak | Take a patch, then seal the leak |
 | Hold B at the open stern hatch | Clear a blocked cooling intake |
 | F near the cargo tote | Pick it up. Left click throws it |
+| O when aground | Call the rescue launch, which [tows the boat to deep water](Docs/Shallow-Water.md) |
 | T as a ghost | Point out a nearby leak or loose tote |
 | Space during a tow or return | Skip it, host only |
 
@@ -209,13 +210,13 @@ These are the names and values you are most likely to meet:
 
 | Name | Where | Meaning |
 | --- | --- | --- |
-| `Protocol` = 58 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | Network version of the company game and ordinary practice. Host and guests must match. Raise it when the layout of network data changes. |
-| `NetPracticeProtocol` = 21 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net practice. |
-| `LinePracticeProtocol` = 22 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Tin Minnow longline practice. |
-| `NetFishingProtocol` = 24 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net fishing practice. |
+| `Protocol` = 90 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | Network version of the company game and ordinary practice. Host and guests must match. Raise it when the layout of network data changes. |
+| `NetPracticeProtocol` = 47 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net practice. |
+| `LinePracticeProtocol` = 48 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Tin Minnow longline practice. |
+| `NetFishingProtocol` = 49 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net fishing practice. |
 | `MINNOW_COMMERCIAL` | Unity scripting define, off by default | Turns on the [commercial ledger trial](Docs/Operations/README.md). It changes `Protocol` to 91 and uses separate saves. |
 | `TestProtocol` = 92 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same as `Protocol`, for test companies. |
-| `HeronPracticeProtocol` = 28 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Blue Heron practice in the main game. |
+| `HeronPracticeProtocol` = 93 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Blue Heron practice in the main game. |
 | `IcePracticeProtocol` = 37 | [SeaTrial.Ice.cs](Assets/Minnow/Runtime/SeaTrial.Ice.cs) | The same, for Ice Strait practice. |
 | `MINNOW_NO_TEST_MENU` | Unity scripting define, off by default | Leaves the [test menu](Docs/Test-Menu.md) out of a build. |
 | `-Project` | `Tools/Install.ps1` | Path of the Unity project to install into. |

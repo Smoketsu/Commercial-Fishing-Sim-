@@ -1,0 +1,73 @@
+using System.Collections;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace Minnow
+{
+    // Runs the real boat onto the beach at Kettle and backs her off again, or has the launch tow her off.
+    public sealed class ShoalSmoke
+    {
+        [UnityTest]
+        public IEnumerator GroundsAndBacksOff()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            trial.HostTrial();
+            yield return new WaitForSeconds(2);
+            var body=trial.vessel.body; // The host's hull.
+            // Off the east side of Kettle with the bow to the beach.
+            body.position=new Vector3(135,trial.vessel.FloatHeight,-16);body.rotation=Quaternion.Euler(0,270,0);
+            body.linearVelocity=body.angularVelocity=Vector3.zero;
+            yield return new WaitForSeconds(.5f);
+            Assert.That(Shoals.Touches(trial.vessel.Pose,Soundings.Depth,out _),Is.False,"Afloat 35 m off");
+            Assert.That(trial.Strand(),Is.True,"Beach ahead");
+            yield return new WaitForSeconds(3);
+            Assert.That(Shoals.Touches(trial.vessel.Pose,Soundings.Depth,out _),Is.True,"Aground");
+            Assert.That(body.linearVelocity.magnitude,Is.LessThan(.6f),"Lies still");
+            Assert.That(Vector3.Dot(body.rotation*Vector3.up,Vector3.up),Is.GreaterThan(.85f),"Upright");
+            float x=body.position.x; // Metres east while aground.
+            for(float t=0;t<25;t+=Time.fixedDeltaTime)
+            {
+                body.AddForce(Vector3.right*body.mass*.8f); // A little less than her own reverse.
+                yield return new WaitForFixedUpdate();
+            }
+            Assert.That(body.position.x,Is.GreaterThan(x+5),"Backs off");
+            trial.net.Shutdown();
+            yield return new WaitForSeconds(.5f);
+        }
+        // Drives her ashore too fast to back off, calls the launch and rides the tow to deep water.
+        [UnityTest,Timeout(240000)]
+        public IEnumerator LaunchTowsHerOff()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            trial.HostTrial();
+            yield return new WaitForSeconds(2);
+            var body=trial.vessel.body; // The host's hull.
+            Assert.That(trial.CallTow(),Is.False,"No tow while afloat");
+            body.position=new Vector3(120,trial.vessel.FloatHeight,-16);body.rotation=Quaternion.Euler(0,270,0);
+            body.linearVelocity=Vector3.left*6;body.angularVelocity=Vector3.zero;
+            for(float t=0;t<10 && !trial.HardAground;t+=Time.deltaTime)yield return null;
+            Assert.That(trial.HardAground,Is.True,"Dug in");
+            Assert.That(trial.CallTow(),Is.True,"Launch called");
+            var seen=TowStage.None;  // Furthest stage so far.
+            bool drawn=false;        // The launch and the line were both on screen during the tow.
+            for(float t=0;t<120;t+=Time.deltaTime)
+            {
+                yield return null;
+                if(trial.TowNow==TowStage.None && seen==TowStage.Leaving)break;
+                Assert.That(trial.TowNow,Is.GreaterThanOrEqualTo(seen),"Stages in order");
+                seen=trial.TowNow;
+                if(seen==TowStage.Towing)drawn|=trial.tug.gameObject.activeSelf && trial.hawser[0].gameObject.activeSelf;
+                if(seen==TowStage.Leaving)Assert.That(Shoals.Touches(trial.vessel.Pose,Soundings.Depth,out _),Is.False,"Afloat again");
+            }
+            Assert.That(seen,Is.EqualTo(TowStage.Leaving),"Tow finished");
+            Assert.That(drawn,Is.True,"Launch and line drawn");
+            Assert.That(trial.HardAground,Is.False,"Free");
+            trial.net.Shutdown();
+            yield return new WaitForSeconds(.5f);
+        }
+    }
+}

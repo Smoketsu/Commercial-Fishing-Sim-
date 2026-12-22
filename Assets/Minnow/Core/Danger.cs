@@ -4,7 +4,7 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     public enum Loss : byte { None, Flood, Wipe }
-    public enum SafetyAction : byte { PumpOn, PumpOff, TakePatch, Signal, HoldCourse, ReleaseCourse }
+    public enum SafetyAction : byte { PumpOn, PumpOff, TakePatch, Signal, HoldCourse, ReleaseCourse, CallTow }
     public enum Signal : byte { None, Port, Starboard, Tote }
 
     // One starter bilge. Integer units are 1/50 of a flood point. Keep the
@@ -110,7 +110,10 @@ namespace Minnow
         public bool Safety(ulong id,SafetyAction action,int revision,Frame hull)
         {
             int i=Find(id);
-            if(id==0 || i<0 || Risk.Enabled==0 || Risk.End!=Loss.None) return false;
+            if(id==0 || i<0) return false;
+            // Practice without danger can still run aground.
+            if(action==SafetyAction.CallTow) return Risk.End==Loss.None && Crew[i].Revision==revision && CallTow(Crew[i],hull);
+            if(Risk.Enabled==0 || Risk.End!=Loss.None) return false;
             ref var s=ref Crew[i];
             if(s.Revision!=revision) return false;
             if(s.Mode==Mode.Ghost)
