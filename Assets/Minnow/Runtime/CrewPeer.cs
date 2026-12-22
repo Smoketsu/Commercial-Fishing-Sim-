@@ -113,7 +113,7 @@ namespace Minnow
             if(IsServer && info.Receive.SenderClientId==OwnerClientId)
                 SeaTrial.Active.HandleHaul(Key,act,epoch);
         }
-        // data: a HaulState, under 400 bytes. Every packet is complete, so a lost one needs no repair.
+        // data: a HaulState, at most HaulState.MostBytes. Every packet is complete, so a lost one needs no repair.
         [Rpc(SendTo.NotServer,RequireOwnership=true)]
         public void HaulChangeRpc(byte[] data,RpcParams info=default)
         {

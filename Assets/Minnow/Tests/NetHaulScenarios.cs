@@ -165,6 +165,18 @@ namespace Minnow
             Check(b.Kit.Phase==HaulPhase.Ready && b.Order(NetOrder.Claim) && b.Order(NetOrder.Pay),"spare net");
         }
 
+        // Set after set thrown on deck: the message to guests stops growing, and no fish is lost.
+        static void NetMessyDeck()
+        {
+            var b=new NetBoat();b.Ring();b.Haul();b.Order(NetOrder.Release);b.ScoopOne(false);
+            var one=b.Kit.All.First(f=>f.At==Berth.Deck);
+            var list=(List<NetHaul.Fish>)b.Kit.All; // Add loose fish directly, as playing five sets would take minutes.
+            for(int i=0;i<HaulState.MostLoose+20;i++)list.Add(new NetHaul.Fish{Group=one.Group,Sample=100+i,Kind=one.Kind,At=Berth.Deck,Spot=one.Spot});
+            int loose=b.Kit.Count(Berth.Deck);
+            Check(HaulState.From(b.Kit,1,0).Write().Length==HaulState.MostBytes,"message stays within its limit");
+            b.Stand(1,WellFeet);Check(b.Kit.Request(2,HaulAct.Pick) && b.Kit.Count(Berth.Deck)<loose,"fish past the limit can still be picked up");
+        }
+
         // Missed tips, dropped armfuls, a guest leaving, a swimmer and lost power.
         static void NetHands()
         {
@@ -187,7 +199,11 @@ namespace Minnow
             // The words and keys a guest gets come from the packet alone.
             var seen=HaulState.Read(HaulState.From(b.Kit,9,4).Write());
             Check(seen.Tick==9 && seen.Sea==4 && seen.OnDeck.Count==spilled && seen.Pocket==b.Kit.Count(Berth.Pocket) &&
-                seen.InWell==b.Kit.Count(Berth.Well) && HaulState.From(b.Kit,9,4).Write().Length<400,"guest copy");
+                seen.InWell==b.Kit.Count(Berth.Well),"guest copy");
+            // The largest message still reaches guests whole.
+            var most=HaulState.From(b.Kit,9,4);
+            while(most.OnDeck.Count<HaulState.MostLoose)most.OnDeck.Add(new HaulState.Loose{Kind=MarketFish.Herring,Spot=WellFeet});
+            Check(most.Write().Length==HaulState.MostBytes && HaulState.Read(most.Write()).OnDeck.Count==HaulState.MostLoose,"largest guest copy");
             var look=b.W.Crew[1];look.Yaw=270;look.Pitch=40;
             string words=HaulGuide.Find(look,seen,1,0,true,out var use,out var take,out _);
             Check(words!=null && take==HaulAct.Take && use!=HaulAct.None,"prompt at the well: "+words);

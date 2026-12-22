@@ -20,7 +20,7 @@ namespace Minnow
             FloodRates,SquallResponse,FrontPassage,FrontForecast,FrontShelter,PatchRace,ExposureRescue,LooseLoad,LastSailorDrops,GhostWatch,SavedButReportedFailed,WreckLedger,ReturnRules,TowGeometry,JobRules,LockerTransactions,ReportOrdering,StationJobs,VoiceRoutes,ChartOrders,OperatorBonuses,
             InputAfterOutage,SharedStationTime,VacatedChart,OffManifestRelief,WalkingCredit,DeckContact,TurningLaunch,WetContacts,CameraComfort,
 
-            WinchRescue,NetHelmRelease,NetMarkerReturn,WinchFeedback,NetPairCycle,NetCatchTrip,NetScriptedSet,NetSlowClose,NetCutAndSpare,NetHands,NetFullBoxes,NetHerringStock,NetPurchase,
+            WinchRescue,NetHelmRelease,NetMarkerReturn,WinchFeedback,NetPairCycle,NetCatchTrip,NetScriptedSet,NetSlowClose,NetCutAndSpare,NetHands,NetMessyDeck,NetFullBoxes,NetHerringStock,NetPurchase,
             VoiceDevices,VoiceContinuity,
             LaunchControl,PropWash,WakeContinuity,WetShoulder,
             MarineSpeed,MarineDrive,MarineAlarm,HelmRelief,BusyDeck,

@@ -10,6 +10,8 @@ namespace Minnow
     public sealed class HaulState
     {
         public struct Loose{public MarketFish Kind;public V Spot;} // A fish lying on deck.
+        public const int MostLoose=60;                 // Loose fish one message can list. Later ones appear as earlier ones are picked up.
+        public const int MostBytes=43+13*MostLoose;    // Largest message: 43 bytes, and 13 for each loose fish. Fits one network packet.
         public int Tick;                    // Host tick when this was written. Zero means nothing received.
         public int Sea;                     // Trial epoch this belongs to. Older than the world means ignore it.
         public HaulPhase Phase;
@@ -41,7 +43,7 @@ namespace Minnow
                 Escaped=(byte)(phase>=HaulPhase.Gathering?Math.Min(255,h.Escaped):0),
                 Powered=h.Powered,Overboard=h.Overboard,Spare=(short)h.Spare};
             for(int i=0;i<6;i++){s.Held[i]=(byte)h.Held(i);s.HeldKind[i]=h.HeldKind(i);}
-            foreach(var f in h.All)if(f.At==Berth.Deck)s.OnDeck.Add(new Loose{Kind=f.Kind,Spot=f.Spot});
+            foreach(var f in h.All)if(f.At==Berth.Deck && s.OnDeck.Count<MostLoose)s.OnDeck.Add(new Loose{Kind=f.Kind,Spot=f.Spot});
             return s;
         }
         public byte[] Write()

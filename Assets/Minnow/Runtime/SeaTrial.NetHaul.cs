@@ -82,7 +82,7 @@ namespace Minnow
         }
         public void ReadHaul(byte[] data)
         {
-            if(net.IsServer || data==null || data.Length>400)return;
+            if(net.IsServer || data==null || data.Length>HaulState.MostBytes)return;
             var next=HaulState.Read(data);
             if(next.Tick>haulSeen.Tick && next.Sea>=haulSeen.Sea)haulSeen=next;
         }

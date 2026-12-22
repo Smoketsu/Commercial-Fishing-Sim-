@@ -59,7 +59,7 @@ Mackerel pay $25 each and herring $37.50, or $150 for a full box of four. These 
 Tested outside Unity on 22 December 2026:
 
 - `Tools/Checks`, `Tools/Longline`, `Tools/Marine` and `Tools/Operations/ledger-check.py` pass.
-- Eight new net tests cover a whole set, a slow close, a cut net, spills, a guest leaving, power loss, a swimmer, full boxes, herring stock, the purchase and the sale.
+- Nine new net tests cover a whole set, a slow close, a cut net, spills, a guest leaving, power loss, a swimmer, full boxes, herring stock, the purchase and the sale.
 - In one of them a scripted deckhand works a whole set from the prompts and the data a guest receives.
 - The game scripts and both kinds of Unity test compile without errors against the files Unity 6000.0.58f1 uses, in the normal and the commercial build. That does not cover scenes, shaders or how the game behaves.
 
@@ -91,7 +91,7 @@ Paths are under `Assets/Minnow`. Each field and value has a comment in the code.
 | --- | --- |
 | `Core/NetGear.cs` | The net and winch. New here: hooking the marker, shutting the bottom, and the last metres that stay out |
 | `Core/NetHaul.cs` | Host: which fish are caught, and each one's way to a box |
-| `Core/HaulGuide.cs` | What guests receive (`HaulState`, under 400 bytes), and the prompts made from it |
+| `Core/HaulGuide.cs` | What guests receive (`HaulState`, at most 823 bytes), and the prompts made from it |
 | `Core/Grounds.cs` | `HerringGround`: the five herring grounds |
 | `Core/NetDrill.cs` | Scripted skipper (`Return`) and deckhand (`NetCrew`) for tests |
 | `Runtime/SeaTrial.NetHaul.cs` | Keys, messages, weights, readout and sound |
@@ -106,6 +106,7 @@ Paths are under `Assets/Minnow`. Each field and value has a comment in the code.
 | `PocketLength` | 9 | Metres of net left alongside while it holds fish |
 | `LiftTicks` | 110 | Scoop's way to the well, at 50 ticks a second |
 | `SpareTicks` | 1500 | Time to rig the spare net |
+| `MostLoose` | 60 | Fish on deck that one message to guests can list |
 | `Steady` | 0.12 | Largest swing in metres that spills nothing |
 | `Mass` | 150 | Dry kit weight added to the hull, kg |
 | `PurseSeconds` | 13 | Time to shut the bottom under a light load |
