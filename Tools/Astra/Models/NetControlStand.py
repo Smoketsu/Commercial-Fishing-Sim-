@@ -6,8 +6,10 @@ from mathutils import Vector
 
 # NetControlStand
 # Blender 5.3
-# Dimensions in metres. Z up, front facing -Y.
-# Geometry is constructed directly without modifiers or UV coordinates.
+# Construction dimensions are in millimetres.
+# Mesh coordinates are converted to metres at creation.
+# Z up, front facing -Y, deck contact at Z = 0.
+# All weathering, scratches, dents and deposits are procedural materials.
 
 random.seed(17423)
 
@@ -26,21 +28,123 @@ face_smooth = []
 abrasion = []
 materials = []
 
+cab_y = -18.0
+cab_hx = 103.0
+cab_hy = 102.0
+cab_r = 9.0
+
+front_y = cab_y - cab_hy
+back_y = cab_y + cab_hy
+
+angle = math.radians(5.0)
+ca = math.cos(angle)
+sa = math.sin(angle)
+
+stop_x = 76.0
+stop_y = -62.0
+
+mushroom_profile = [
+    (15.0, 40.0, 0.10),
+    (17.5, 43.5, 0.23),
+    (26.5, 46.5, 0.45),
+    (30.6, 49.5, 0.62),
+    (32.0, 53.5, 0.78),
+    (32.0, 64.7, 0.82),
+    (31.0, 69.5, 0.75),
+    (28.8, 73.0, 0.68),
+    (24.5, 75.7, 0.42),
+    (17.0, 77.6, 0.25),
+    (8.5, 78.5, 0.15)
+]
+
+highest_stop = max(
+    z * ca + r * sa for r, z, wear in mushroom_profile
+)
+
+deck_z = 1080.0 - stop_y * sa - highest_stop
+
 
 # ---------------------------------------------------------------------------
-# Procedural material utilities
+# Procedural shader construction
 # ---------------------------------------------------------------------------
 
 def rgb(value):
     value = value.lstrip("#")
     result = []
+
     for i in (0, 2, 4):
         c = int(value[i:i + 2], 16) / 255.0
         result.append(
             c / 12.92 if c <= 0.04045
             else ((c + 0.055) / 1.055) ** 2.4
         )
+
     return tuple(result) + (1.0,)
+
+
+class Field:
+    """Scalar shader field with arithmetic expressed as Blender math nodes."""
+
+    def __init__(self, surface, socket):
+        self.s = surface
+        self.socket = socket
+
+    def __add__(self, other):
+        return self.s.math("ADD", self, other)
+
+    def __radd__(self, other):
+        return self.s.math("ADD", other, self)
+
+    def __sub__(self, other):
+        return self.s.math("SUBTRACT", self, other)
+
+    def __rsub__(self, other):
+        return self.s.math("SUBTRACT", other, self)
+
+    def __mul__(self, other):
+        return self.s.math("MULTIPLY", self, other)
+
+    def __rmul__(self, other):
+        return self.s.math("MULTIPLY", other, self)
+
+    def __truediv__(self, other):
+        if isinstance(other, (int, float)):
+            return self * (1.0 / other)
+        return self.s.math("DIVIDE", self, other)
+
+    def __neg__(self):
+        return self * -1.0
+
+    def __abs__(self):
+        return self.s.math("ABSOLUTE", self)
+
+    def maximum(self, other):
+        return self.s.math("MAXIMUM", self, other)
+
+    def minimum(self, other):
+        return self.s.math("MINIMUM", self, other)
+
+    def mad(self, scale, bias):
+        return self.s.math("MULTIPLY_ADD", self, scale, bias)
+
+    def ramp(self, low, high):
+        return self.s.math(
+            "MULTIPLY_ADD",
+            self,
+            1.0 / (high - low),
+            -low / (high - low),
+            clamp=True
+        )
+
+    def sat(self):
+        return self.s.math("MULTIPLY", self, 1.0, clamp=True)
+
+    def square(self):
+        return self * self
+
+    def smooth(self):
+        t = self.sat()
+        return t * t * (3.0 - 2.0 * t)
 
 
 class Surface:
@@ -58,378 +162,1203 @@ class Surface:
         self.nodes = self.tree.nodes
         self.links = self.tree.links
         self.nodes.clear()
-        self.rows = {}
 
-        self.out = self.node("ShaderNodeOutputMaterial", 12)
-        self.bsdf = self.node("ShaderNodeBsdfPrincipled", 11)
+        self.created = []
+        self.depths = {}
 
-        self.link(self.bsdf.outputs["BSDF"], self.out.inputs["Surface"])
+        tex = self.node("ShaderNodeTexCoord")
+        self.p = tex.outputs["Object"]
 
-        self.tex = self.node("ShaderNodeTexCoord", 0)
-        self.p = self.tex.outputs["Object"]
+        coords = self.node("ShaderNodeVectorMath")
+        coords.operation = 'MULTIPLY'
+        self.connect(self.p, coords.inputs[0])
+        coords.inputs[1].default_value = (1000.0, 1000.0, 1000.0)
+        self.mm = coords.outputs[0]
 
-        sep = self.node("ShaderNodeSeparateXYZ", 1)
-        self.link(self.p, sep.inputs[0])
+        sep = self.node("ShaderNodeSeparateXYZ")
+        self.connect(self.mm, sep.inputs[0])
 
-        self.x = sep.outputs[0]
-        self.y = sep.outputs[1]
-        self.z = sep.outputs[2]
+        self.x = Field(self, sep.outputs[0])
+        self.y = Field(self, sep.outputs[1])
+        self.z = Field(self, sep.outputs[2])
 
-        attr = self.node("ShaderNodeAttribute", 0)
+        attr = self.node("ShaderNodeAttribute")
         attr.attribute_type = 'GEOMETRY'
         attr.attribute_name = "Wear"
-        self.wear = attr.outputs["Fac"]
+        self.wear = Field(self, attr.outputs["Fac"])
 
-    def node(self, kind, column=3):
+        self._normal = None
+        self._top = None
+
+    def node(self, kind, label=""):
         n = self.nodes.new(kind)
-        row = self.rows.get(column, 0)
-        n.location = (column * 235 - 1500, 700 - row * 185)
-        self.rows[column] = row + 1
+        if label:
+            n.label = label
+        self.created.append(n)
+        self.depths[n.name] = 0
         return n
 
-    def link(self, source, socket):
-        if isinstance(source, (int, float, tuple, list)):
-            socket.default_value = source
-        else:
-            self.links.new(source, socket)
+    def connect(self, source, destination):
+        if isinstance(source, Field):
+            source = source.socket
 
-    def math(self, operation, a, b=None, c=None, column=4, clamp=False):
-        n = self.node("ShaderNodeMath", column)
+        if isinstance(source, str):
+            source = rgb(source)
+
+        if isinstance(source, (int, float, tuple, list)):
+            destination.default_value = source
+        else:
+            self.links.new(source, destination)
+            a = source.node.name
+            b = destination.node.name
+            self.depths[b] = max(
+                self.depths.get(b, 0),
+                self.depths.get(a, 0) + 1
+            )
+
+    def math(self, operation, a, b=None, c=None, clamp=False):
+        n = self.node("ShaderNodeMath")
         n.operation = operation
         n.use_clamp = clamp
-        self.link(a, n.inputs[0])
+
+        self.connect(a, n.inputs[0])
 
         if b is not None:
-            self.link(b, n.inputs[1])
+            self.connect(b, n.inputs[1])
 
         if c is not None:
-            self.link(c, n.inputs[2])
+            self.connect(c, n.inputs[2])
 
-        return n.outputs[0]
+        return Field(self, n.outputs[0])
 
-    def add(self, a, b, col=4):
-        return self.math("ADD", a, b, column=col)
-
-    def sub(self, a, b, col=4):
-        return self.math("SUBTRACT", a, b, column=col)
-
-    def mul(self, a, b, col=4):
-        return self.math("MULTIPLY", a, b, column=col)
-
-    def mad(self, a, b, c, col=4, clamp=False):
-        return self.math("MULTIPLY_ADD", a, b, c, col, clamp)
-
-    def absolute(self, value):
-        return self.math("ABSOLUTE", value, column=3)
-
-    def ramp(self, value, low, high, col=5):
-        return self.mad(
-            value,
-            1.0 / (high - low),
-            -low / (high - low),
-            col,
-            True
-        )
-
-    def mix(self, factor, a, b, column=7):
-        n = self.node("ShaderNodeMix", column)
+    def mix(self, factor, a, b, label=""):
+        n = self.node("ShaderNodeMix", label)
         n.data_type = 'RGBA'
         n.blend_type = 'MIX'
         n.clamp_factor = True
 
-        self.link(factor, n.inputs[0])
-        self.link(a, n.inputs[6])
-        self.link(b, n.inputs[7])
+        self.connect(factor, n.inputs[0])
+        self.connect(a, n.inputs[6])
+        self.connect(b, n.inputs[7])
 
         return n.outputs[2]
 
-    def scale_vector(self, scale):
-        n = self.node("ShaderNodeVectorMath", 1)
+    def multiply_color(self, factor, color, tint, label=""):
+        n = self.node("ShaderNodeMix", label)
+        n.data_type = 'RGBA'
+        n.blend_type = 'MULTIPLY'
+        n.clamp_factor = True
+
+        self.connect(factor, n.inputs[0])
+        self.connect(color, n.inputs[6])
+        self.connect(tint, n.inputs[7])
+
+        return n.outputs[2]
+
+    def scaled_vector(self, scale):
+        n = self.node("ShaderNodeVectorMath")
         n.operation = 'MULTIPLY'
-        self.link(self.p, n.inputs[0])
+        self.connect(self.p, n.inputs[0])
         n.inputs[1].default_value = scale
         return n.outputs[0]
 
     def noise(self, scale, detail=3.0, roughness=0.63,
-              distortion=0.0, vector=None):
-        n = self.node("ShaderNodeTexNoise", 2)
+              distortion=0.0, label=""):
+
+        n = self.node("ShaderNodeTexNoise", label)
         n.noise_dimensions = '3D'
 
-        self.link(
-            self.p if vector is None else vector,
-            n.inputs["Vector"]
-        )
+        if isinstance(scale, (tuple, list)):
+            self.connect(self.scaled_vector(scale), n.inputs["Vector"])
+            n.inputs["Scale"].default_value = 1.0
+        else:
+            self.connect(self.p, n.inputs["Vector"])
+            n.inputs["Scale"].default_value = scale
 
-        n.inputs["Scale"].default_value = scale
         n.inputs["Detail"].default_value = detail
         n.inputs["Roughness"].default_value = roughness
         n.inputs["Distortion"].default_value = distortion
 
-        return n.outputs["Fac"]
+        if hasattr(n, "normalize"):
+            n.normalize = True
+
+        return Field(self, n.outputs["Fac"])
+
+    def normal(self):
+        if self._normal is None:
+            geo = self.node("ShaderNodeNewGeometry")
+            sep = self.node("ShaderNodeSeparateXYZ")
+            self.connect(geo.outputs["Normal"], sep.inputs[0])
+
+            self._normal = (
+                Field(self, sep.outputs[0]),
+                Field(self, sep.outputs[1]),
+                Field(self, sep.outputs[2])
+            )
+
+        return self._normal
+
+    def top_coords(self):
+        if self._top is None:
+            v = self.y * ca + (self.z - deck_z) * sa
+            h = (self.z - deck_z) * ca - self.y * sa
+            self._top = (self.x, v, h)
+
+        return self._top
+
+    def layout(self):
+        rows = {}
+
+        for n in self.created:
+            depth = self.depths.get(n.name, 0)
+            row = rows.get(depth, 0)
+
+            n.location = (
+                depth * 205.0 - 1700.0,
+                950.0 - row * 245.0
+            )
+
+            rows[depth] = row + 1
+
+            if n.bl_idname == "ShaderNodeMath":
+                n.width = 145.0
+                n.hide = True
 
     def finish(self, color, metallic, roughness,
                height=None, strength=0.25, distance=0.00018):
 
-        self.link(color, self.bsdf.inputs["Base Color"])
-        self.link(metallic, self.bsdf.inputs["Metallic"])
-        self.link(roughness, self.bsdf.inputs["Roughness"])
+        bsdf = self.node("ShaderNodeBsdfPrincipled")
+        out = self.node("ShaderNodeOutputMaterial")
+
+        self.connect(color, bsdf.inputs["Base Color"])
+        self.connect(metallic, bsdf.inputs["Metallic"])
+        self.connect(roughness, bsdf.inputs["Roughness"])
 
         if height is not None:
-            bump = self.node("ShaderNodeBump", 10)
+            bump = self.node("ShaderNodeBump")
+
             bump.inputs["Strength"].default_value = strength
             bump.inputs["Distance"].default_value = distance
 
-            self.link(height, bump.inputs["Height"])
-            self.link(bump.outputs["Normal"], self.bsdf.inputs["Normal"])
+            self.connect(height, bump.inputs["Height"])
+            self.connect(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+        self.connect(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+        self.layout()
 
         materials.append(self.mat)
         return len(materials) - 1
 
 
-def enamel(name, dark, light, yellow=False, weld=False):
-    s = Surface(name, dark, 0.10, 0.48)
+def largest(*fields):
+    result = fields[0]
 
-    broad = s.noise(5.4, 5.0, 0.67, 0.22)
-    clouds = s.noise(26.0, 4.0, 0.68, 0.13)
-    chips = s.noise(136.0, 4.5, 0.73, 0.28)
-    grain = s.noise(710.0, 2.5, 0.67)
-    pits = s.noise(1450.0, 2.0, 0.66)
+    for value in fields[1:]:
+        result = result.maximum(value)
 
-    streak_vector = s.scale_vector((105.0, 105.0, 4.5))
-    streaks = s.noise(1.0, 4.5, 0.69, 0.32, streak_vector)
+    return result
 
-    thin_vector = s.scale_vector((335.0, 335.0, 11.0))
-    thin = s.noise(1.0, 3.0, 0.65, 0.18, thin_vector)
 
-    # Uneven fading and chalking of the marine enamel.
-    fade = s.add(s.mul(broad, 0.72), s.mul(clouds, 0.28))
-    fade = s.ramp(fade, 0.23, 0.78)
+def field_mix(factor, a, b):
+    return a + (b - a) * factor
 
-    paint = s.mix(fade, rgb(dark), rgb(light))
 
-    # Vertical runoff beneath the lid and around the lower cabinet.
-    lid_run = s.ramp(s.z, 0.68, 0.966)
-    foot_run = s.ramp(s.z, 0.24, 0.015)
-
-    # Localized deposits beneath the access cover fasteners.
-    side = s.ramp(s.x, 0.091, 0.102)
-
-    bolt_y = s.absolute(s.add(s.y, 0.018))
-    bolt_line = s.absolute(s.sub(bolt_y, 0.066))
-    bolt_line = s.ramp(bolt_line, 0.014, 0.001)
-
-    upper_tail = s.mul(
-        s.ramp(s.z, 0.55, 0.746),
-        s.ramp(s.z, 0.761, 0.744)
+def ellipse(u, v, cx, cy, rx, ry):
+    return (
+        ((u - cx) / rx).square()
+        + ((v - cy) / ry).square()
     )
 
-    lower_tail = s.mul(
-        s.ramp(s.z, 0.18, 0.35),
-        s.ramp(s.z, 0.37, 0.35)
+
+def rounded_distance(x, y, hx, hy, radius):
+    # Signed distance to a rounded rectangle in millimetres.
+    qx = abs(x) - (hx - radius)
+    qy = abs(y) - (hy - radius)
+
+    outside = (
+        qx.maximum(0.0).square()
+        + qy.maximum(0.0).square()
     )
 
-    bolt_tails = s.mul(
-        side,
-        s.mul(bolt_line, s.add(upper_tail, lower_tail))
+    outside = x.s.math("SQRT", outside)
+
+    return outside + qx.maximum(qy).minimum(0.0) - radius
+
+
+def runoff_fields(s, style, clouds, grain):
+    # Gravity-aligned deposits anchored at actual seams and fasteners.
+    x, y, z = s.x, s.y, s.z
+    nx, ny, nz = s.normal()
+
+    side = abs(nx).ramp(0.42, 0.90)
+    front = (-ny).ramp(0.45, 0.92)
+    rear = ny.ramp(0.45, 0.92)
+    vertical = abs(nz).ramp(0.72, 0.18)
+
+    u = field_mix(side, x, y - cab_y)
+
+    long_noise = s.noise(
+        (95.0, 95.0, 3.1), 3.5, 0.64, 0.19,
+        "Long salt runoff"
     )
 
-    runs = s.add(s.mul(streaks, 0.74), s.mul(thin, 0.26))
-    run_mask = s.ramp(runs, 0.528, 0.714)
-
-    run_strength = s.add(
-        0.14,
-        s.add(s.mul(lid_run, 0.28), s.mul(foot_run, 0.21))
+    thread = s.noise(
+        (340.0, 340.0, 7.0), 3.0, 0.65, 0.12,
+        "Fine mineral trails"
     )
 
-    run_strength = s.add(run_strength, s.mul(bolt_tails, 0.65))
-    grime = s.mul(run_mask, run_strength)
+    wandering = s.noise(
+        (23.0, 23.0, 10.0), 2.5, 0.61, 0.22
+    )
+
+    drift = (wandering - 0.5) * 5.2 + (grain - 0.5) * 0.70
+    broken = (clouds * 0.58 + thread * 0.42).ramp(0.27, 0.57)
+
+    salt_tracks = []
+    rust_tracks = []
+
+    def trail(dx, down, length, width, gate, strength=1.0):
+        # The broad salt deposit borders a narrower oxidized centre.
+        phase = down.ramp(0.0, length)
+        start = down.ramp(-2.4, 2.0)
+
+        reach = down.ramp(length * 1.14, length * 0.43)
+        reach = reach * start * gate * strength
+
+        shift = drift * (0.28 + phase * 0.95)
+        spread = 1.0 + phase * 0.90
+        d = abs(dx + shift) * spread
+
+        salt_outer = d.ramp(width * 1.75, width * 0.46)
+        salt_inner = d.ramp(width * 0.76, width * 0.15)
+
+        salt = (
+            salt_outer * (1.0 - salt_inner * 0.76)
+            * reach * (0.60 + broken * 0.40)
+        )
+
+        rust = (
+            d.ramp(width * 0.58, width * 0.12)
+            * reach * (0.60 + broken * 0.40)
+        )
+
+        salt_tracks.append(salt)
+        rust_tracks.append(rust)
+
+    # Runoff hanging beneath the folded drip lip.
+    lip_z = deck_z + y * math.tan(angle) - 26.0 / ca
+    down = lip_z - z
+
+    lip_reach = (
+        down.ramp(-3.0, 5.0)
+        * down.ramp(360.0, 64.0)
+        * vertical
+    )
+
+    salt_curtain = (
+        (long_noise * 0.76 + thread * 0.24).ramp(0.505, 0.667)
+        * lip_reach * (0.46 + broken * 0.54)
+    )
+
+    rust_curtain = (
+        (long_noise * 0.55 + thread * 0.45).ramp(0.588, 0.718)
+        * lip_reach
+    )
+
+    salt_tracks.append(salt_curtain * 0.83)
+    rust_tracks.append(rust_curtain * 0.82)
+
+    # Runoff from the four top fasteners and rolled corners.
+    trail(
+        abs(x) - 93.0, down, 310.0, 5.1,
+        (front + rear).sat() * vertical, 0.94
+    )
+
+    trail(
+        abs(y - cab_y) - 92.0, down, 267.0, 4.7,
+        side * vertical, 0.92
+    )
+
+    trail(u + 56.0, down, 226.0, 4.6, vertical, 0.76)
+    trail(u - 21.0, down, 184.0, 3.8, vertical, 0.68)
+    trail(u - 69.0, down, 334.0, 3.6, vertical, 0.75)
+
+    if style in ("body", "cover"):
+        # Captive access-cover fasteners.
+        right = nx.ramp(0.36, 0.88) * x.ramp(92.0, 102.0)
+
+        for dy, upper_length, lower_length in (
+            (-66.0, 265.0, 221.0),
+            (66.0, 309.0, 256.0)
+        ):
+            dx = y - (cab_y + dy)
+
+            trail(dx, 745.0 - z, upper_length, 5.0, right)
+            trail(dx, 355.0 - z, lower_length, 5.3, right)
+
+        # Deposits below the lower access-panel seam.
+        cover_line = (
+            (y - cab_y).__abs__().ramp(91.0, 79.0)
+            * right
+            * z.ramp(338.0, 330.0)
+            * z.ramp(159.0, 312.0)
+        )
+
+        salt_tracks.append(
+            cover_line * long_noise.ramp(0.49, 0.68) * 0.82
+        )
+
+        rust_tracks.append(
+            cover_line * thread.ramp(0.57, 0.73) * 0.72
+        )
+
+        # Four bolts on the rear hydraulic manifold.
+        for sx, length_a, length_b in (
+            (-66.0, 163.0, 175.0),
+            (66.0, 137.0, 193.0)
+        ):
+            trail(x - sx, 322.0 - z, length_a, 4.2, rear)
+            trail(x - sx, 230.0 - z, length_b, 4.8, rear)
+
+        # Two hydraulic unions and the manifold service nipple.
+        trail(x + 37.0, 255.0 - z, 204.0, 6.4, rear, 0.93)
+        trail(x - 37.0, 297.0 - z, 221.0, 6.1, rear, 0.93)
+        trail(x, 297.0 - z, 148.0, 3.4, rear, 0.76)
+
+        manifold_seam = (
+            rear * abs(x).ramp(86.0, 76.0)
+            * z.ramp(219.0, 211.0)
+            * z.ramp(42.0, 188.0)
+        )
+
+        salt_tracks.append(
+            manifold_seam * long_noise.ramp(0.48, 0.66) * 0.92
+        )
+
+        rust_tracks.append(
+            manifold_seam * thread.ramp(0.55, 0.69) * 0.87
+        )
+
+    if style == "body":
+        # Dark mineral trails below the four deck anchor washers.
+        foot = z.ramp(22.0, 16.0)
+
+        trail(
+            abs(x) - 109.0, 18.0 - z, 25.0, 7.5,
+            foot * (front + rear).sat(), 0.96
+        )
+
+        trail(
+            abs(y) - 134.0, 18.0 - z, 24.0, 7.4,
+            foot * side, 0.90
+        )
+
+        # Drainage on the inclined top sheet.
+        tx, tv, th = s.top_coords()
+
+        top_gate = (
+            th.ramp(-25.0, -7.0)
+            * th.ramp(8.0, 2.0)
+            * nz.ramp(0.18, 0.75)
+        )
+
+        for by in (-117.0, 117.0):
+            trail(
+                abs(tx) - 100.5, by - tv,
+                63.0 if by > 0.0 else 34.0,
+                4.4, top_gate, 0.88
+            )
+
+        trail(tx, 95.0 - tv, 58.0, 3.0, top_gate, 0.75)
+        trail(tx, -95.0 - tv, 43.0, 3.0, top_gate, 0.77)
+        trail(tx + 68.0, 83.0 - tv, 72.0, 3.4, top_gate, 0.76)
+
+    salt = largest(*salt_tracks).sat()
+    rust = largest(*rust_tracks).sat()
+
+    return salt, rust
+
+
+def panel_marks(s, clouds, grain, chips):
+    # Projected scuffs and shallow impacts on the broad sheet faces.
+    x, y, z = s.x, s.y, s.z
+    nx, ny, nz = s.normal()
+
+    front = (-ny).ramp(0.54, 0.93) * y.ramp(-93.0, -114.0)
+    back = ny.ramp(0.52, 0.92) * y.ramp(65.0, 81.0)
+    right = nx.ramp(0.50, 0.92) * x.ramp(89.0, 102.0)
+    left = (-nx).ramp(0.50, 0.92) * x.ramp(-89.0, -102.0)
+    sides = (right + left).sat()
+
+    panel_height = (
+        z.ramp(52.0, 122.0)
+        * z.ramp(971.0, 913.0)
+    )
+
+    u = field_mix(sides, x, y - cab_y)
+
+    scratch_warp = (
+        (s.noise((31.0, 31.0, 26.0), 2.0, 0.61) - 0.5) * 3.4
+        + (grain - 0.5) * 0.61
+    )
+
+    scratch_breakup = (
+        chips * 0.58 + grain * 0.27 + clouds * 0.15
+    ).ramp(0.31, 0.53)
+
+    lines = []
+
+    def scratch(cx, cz, half_length, slope, width, gate,
+                strength=1.0, bend=0.0):
+
+        du = u - cx
+        curve = (du / half_length).square() * bend
+
+        d = abs(
+            z - cz - du * slope
+            + scratch_warp + curve
+        )
+
+        taper = abs(du).ramp(half_length, half_length * 0.73)
+        cut = d.ramp(width * 1.65, width * 0.30)
+
+        mask = cut * taper * gate * strength
+        lines.append(mask * (0.45 + scratch_breakup * 0.55))
+
+    # Long dragged marks on the front.
+    scratch(-9.0, 669.0, 79.0, -0.32, 0.86, front, 1.00, 1.7)
+    scratch(-18.0, 664.9, 63.0, -0.315, 0.39, front, 0.86, 1.4)
+    scratch(14.0, 588.0, 62.0, 0.43, 0.72, front, 0.95, -2.5)
+    scratch(-23.0, 390.0, 64.0, 0.13, 1.12, front, 0.99, 2.0)
+    scratch(30.0, 782.0, 53.0, -0.67, 0.55, front, 0.90, 0.9)
+    scratch(-5.0, 276.0, 73.0, -0.22, 0.64, front, 0.85, -1.3)
+    scratch(11.0, 480.0, 66.0, 0.08, 0.46, front, 0.86, 2.6)
+
+    # Service-cover scratches and marks on the opposite side.
+    scratch(-10.0, 603.0, 63.0, -0.56, 0.88, right, 1.0, 1.5)
+    scratch(-7.0, 608.0, 58.0, -0.55, 0.46, right, 0.85, 1.7)
+    scratch(15.0, 433.0, 49.0, 0.28, 0.93, right, 0.96, -2.0)
+    scratch(-4.0, 851.0, 79.0, 0.18, 0.67, right, 0.91, 2.2)
+    scratch(-17.0, 525.0, 67.0, 0.38, 0.99, left, 1.0, -1.6)
+    scratch(13.0, 533.0, 56.0, 0.39, 0.45, left, 0.82, -1.3)
+    scratch(8.0, 301.0, 72.0, -0.44, 0.73, left, 0.94, 2.1)
+    scratch(-13.0, 744.0, 70.0, -0.17, 0.70, left, 0.87, 0.6)
+
+    # Rear handling marks.
+    scratch(-2.0, 714.0, 76.0, -0.25, 0.71, back, 0.96, 1.2)
+    scratch(12.0, 452.0, 64.0, 0.51, 0.65, back, 0.89, -1.7)
+    scratch(-16.0, 568.0, 57.0, 0.09, 0.48, back, 0.82, 2.2)
+
+    scratches = largest(*lines) * panel_height
+
+    # Dense, fine abrasion following repeated dragging across the cabinet.
+    hairline = s.noise(
+        (8.0, 8.0, 1280.0), 2.0, 0.64, 0.065,
+        "Hairline handling scratches"
+    )
+
+    hair_patch = s.noise(
+        (14.0, 14.0, 29.0), 3.7, 0.65, 0.24
+    )
+
+    hair = (
+        hairline.ramp(0.646, 0.739)
+        * hair_patch.ramp(0.492, 0.652)
+        * panel_height
+        * abs(nz).ramp(0.53, 0.12)
+    )
+
+    # Knee and hip contact on the forward face.
+    knee_a = ellipse(x, z, -15.0, 478.0, 61.0, 74.0)
+    knee_b = ellipse(x, z, 33.0, 442.0, 37.0, 49.0)
+
+    hip_a = ellipse(x, z, 11.0, 856.0, 77.0, 50.0)
+    hip_b = ellipse(x, z, -48.0, 816.0, 37.0, 52.0)
+
+    rub_shape = largest(
+        knee_a.ramp(1.24, 0.04),
+        knee_b.ramp(1.18, 0.07) * 0.87,
+        hip_a.ramp(1.25, 0.04),
+        hip_b.ramp(1.15, 0.02) * 0.84
+    )
+
+    rub_break = s.noise(
+        (32.0, 32.0, 55.0), 4.0, 0.72, 0.33,
+        "Broken contact patches"
+    )
+
+    rub = (
+        rub_shape
+        + (rub_break - 0.5) * 1.14
+        + (chips - 0.5) * 0.65
+        + (grain - 0.5) * 0.25
+    )
+
+    rub = rub.ramp(0.28, 0.86) * front * rub_shape.ramp(0.02, 0.33)
+
+    # Elongated shallow dents with a slightly raised displaced rim.
+    dent_warp = (clouds - 0.5) * 0.24 + (chips - 0.5) * 0.055
+    dents = []
+    rims = []
+
+    def dent(cx, cz, rx, rz, tilt, gate, amplitude):
+        du = u - cx
+        dv = z - cz - du * tilt
+
+        d = (du / rx).square() + (dv / rz).square() + dent_warp
+        bowl = d.ramp(1.10, 0.0).smooth()
+
+        rim = (
+            d.ramp(0.57, 0.93)
+            * d.ramp(1.42, 0.98)
+        )
+
+        dents.append(bowl * gate * amplitude)
+        rims.append(rim * gate * amplitude)
+
+    dent(-25.0, 560.0, 34.0, 19.0, -0.34, front, 1.00)
+    dent(47.0, 315.0, 24.0, 15.0, 0.31, front, 0.75)
+    dent(9.0, 702.0, 25.0, 15.0, 0.18, right, 0.83)
+    dent(-18.0, 393.0, 32.0, 18.0, -0.22, left, 0.91)
+    dent(26.0, 635.0, 24.0, 20.0, 0.16, back, 0.66)
+
+    dent_depth = largest(*dents)
+    dent_rim = largest(*rims)
+
+    return scratches, hair, rub, dent_depth, dent_rim
+
+
+def enamel(name, dark, light, style="body"):
+    yellow = style == "warning"
+    weld = style == "weld"
+    broad_panels = style in ("body", "cover")
+
+    s = Surface(name, dark, 0.08, 0.49)
+
+    x, y, z = s.x, s.y, s.z
+
+    broad = s.noise(
+        4.8, 5.0, 0.68, 0.34,
+        "Uneven weather exposure"
+    )
+
+    clouds = s.noise(
+        21.0, 4.5, 0.69, 0.25,
+        "Chalk bloom and paint islands"
+    )
+
+    chips = s.noise(
+        122.0, 3.5, 0.72, 0.31,
+        "Broken enamel"
+    )
+
+    grain = s.noise(610.0, 2.7, 0.68, 0.09)
+    pits = s.noise(1480.0, 2.0, 0.66)
+
+    blister = s.noise(
+        53.0, 4.0, 0.72, 0.36,
+        "Underfilm corrosion"
+    )
+
+    edge_patch = s.noise(
+        11.7, 3.5, 0.68, 0.41,
+        "Intermittent edge abrasion"
+    )
+
+    edge_detail = s.noise(76.0, 3.0, 0.70, 0.22)
+
+    chalk_field = (
+        broad * 0.49
+        + clouds * 0.34
+        + blister * 0.17
+    )
+
+    fading = chalk_field.ramp(0.315, 0.673)
+    paint = s.mix(fading, dark, light, "Faded marine enamel")
+
+    chalk = (
+        (broad * 0.43 + clouds * 0.40 + chips * 0.17)
+        .ramp(0.505, 0.649)
+    )
+
+    chalk = chalk * (0.61 + 0.39 * grain)
 
     paint = s.mix(
-        grime,
+        chalk * (0.38 if yellow else 0.56),
         paint,
-        rgb("61412a" if yellow else "28322a"),
-        7
+        "e9c96a" if yellow else "819687",
+        "Chalky sun-bleached patches"
     )
 
-    salt = s.mul(
-        s.ramp(thin, 0.625, 0.765),
-        s.add(0.10, s.mul(run_strength, 0.42))
+    # Patchy, dirtier islands remain between faded paint.
+    retained = (
+        (clouds * 0.46 + broad * 0.54).ramp(0.426, 0.292)
+        * 0.42
     )
 
-    salt = s.mul(salt, s.ramp(clouds, 0.31, 0.66))
-    paint = s.mix(salt, paint, rgb("b8b9a5"), 7)
-
-    # Broken topcoat, exposed grey primer and oxidized steel.
-    patch = s.add(s.mul(chips, 0.47), s.mul(grain, 0.30))
-    patch = s.add(patch, s.mul(clouds, 0.23))
-
-    edge = s.mul(s.wear, 0.304 if yellow else 0.275)
-
-    damage = s.add(patch, edge, 5)
-    damage = s.add(damage, s.mul(foot_run, 0.027), 5)
-    damage = s.add(damage, s.mul(bolt_tails, 0.059), 5)
-
-    primer_mask = s.ramp(damage, 0.687, 0.730, 6)
-    exposed = s.ramp(damage, 0.758, 0.793, 6)
-
-    primer = s.mix(clouds, rgb("525b59"), rgb("94958a"), 6)
-    paint = s.mix(primer_mask, paint, primer, 8)
-
-    corrosion = s.add(s.mul(clouds, 0.68), s.mul(chips, 0.32))
-    corrosion = s.ramp(corrosion, 0.32, 0.68, 6)
-
-    rust = s.mix(corrosion, rgb("3e2318"), rgb("a15428"), 6)
-    steel = s.mix(grain, rgb("606965"), rgb("b0b9b5"), 6)
-
-    polish = s.add(s.mul(s.wear, 0.48), s.mul(broad, 0.72))
-    polish = s.sub(polish, s.mul(foot_run, 0.21))
-    polish = s.ramp(polish, 0.565, 0.915, 6)
-
-    bare = s.mix(polish, rust, steel, 7)
-    color = s.mix(exposed, paint, bare, 8)
-
-    # Wet lower surfaces retain irregular patches of water.
-    wet = s.ramp(
-        s.add(s.z, s.mul(clouds, 0.12)),
-        0.275,
-        0.048
-    )
-    wet = s.mul(wet, s.ramp(broad, 0.16, 0.62))
-
-    color = s.mix(s.mul(wet, 0.23), color, rgb("101b17"), 9)
-
-    metal = s.add(
-        0.035,
-        s.mul(exposed, s.add(0.075, s.mul(polish, 0.85))),
-        8
+    paint = s.mix(
+        retained, paint,
+        "70501b" if yellow else "122d25"
     )
 
-    rough = s.mad(grain, 0.215, 0.356, 7)
-    rough = s.add(rough, s.mul(primer_mask, 0.085), 8)
-    rough = s.add(rough, s.mul(grime, 0.104), 8)
-    rough = s.sub(rough, s.mul(s.mul(polish, exposed), 0.235), 8)
-    rough = s.sub(rough, s.mul(wet, 0.218), 9)
-    rough = s.ramp(rough, -0.035, 1.07, 9)
+    salt, runoff_rust = runoff_fields(s, style, clouds, grain)
 
-    height = s.add(s.mul(grain, 0.24), s.mul(pits, 0.14), 7)
-    height = s.add(height, s.mul(chips, 0.13), 7)
-    height = s.sub(height, s.mul(primer_mask, 0.24), 8)
-    height = s.sub(height, s.mul(exposed, 0.24), 8)
+    base_zone = (
+        z + (clouds - 0.5) * 61.0
+        + (blister - 0.5) * 38.0
+    ).ramp(221.0, 18.0)
+
+    splash = s.noise(
+        (48.0, 48.0, 22.0), 4.0, 0.71, 0.38,
+        "Deck splash grime"
+    )
+
+    wet = (
+        base_zone
+        * (0.61 + splash.ramp(0.25, 0.67) * 0.39)
+    )
+
+    foot_rust = (
+        z.ramp(101.0, 16.0)
+        * (0.38 + blister.ramp(0.35, 0.65) * 0.62)
+    )
+
+    if broad_panels:
+        scratches, hair, rub, dents, dent_rim = panel_marks(
+            s, clouds, grain, chips
+        )
+    else:
+        scratches = s.wear * 0.0
+        hair = scratches
+        rub = scratches
+        dents = scratches
+        dent_rim = scratches
+
+    # Strength of abrasion varies over long stretches of every formed edge.
+    edge_activity = (
+        edge_patch * 0.67 + edge_detail * 0.33
+    ).ramp(0.348, 0.634)
+
+    edge_activity = edge_activity.smooth()
+
+    edge = s.wear * (
+        0.027
+        + edge_activity * (0.435 if yellow else 0.405)
+        + (edge_detail - 0.5) * 0.105
+    )
+
+    # Isolated chips and larger patches in the middle of flat panels.
+    flake = (
+        chips * 0.52
+        + grain * 0.25
+        + blister * 0.23
+    )
+
+    flake_cluster = (
+        blister * 0.59 + clouds * 0.41
+    ).ramp(0.482, 0.653)
+
+    damage = (
+        flake
+        + edge
+        + flake_cluster * 0.078
+        + foot_rust * 0.083
+        + runoff_rust * 0.050
+        + dent_rim * 0.063
+    )
+
+    if broad_panels:
+        # Long scratches reveal a thin primer boundary and a deeper core.
+        scratch_damage = (
+            0.494
+            + scratches * 0.302
+            + (chips - 0.5) * 0.105
+            + (grain - 0.5) * 0.065
+        )
+
+        rub_damage = (
+            0.500 + rub * 0.289
+            + (blister - 0.5) * 0.128
+            + (grain - 0.5) * 0.074
+        )
+
+        damage = largest(
+            damage,
+            scratch_damage,
+            rub_damage,
+            0.487 + hair * 0.237
+        )
 
     if weld:
-        run = s.add(s.add(s.x, s.y), s.mul(s.z, 0.82))
-        run = s.add(s.mul(run, 1930.0), s.mul(clouds, 4.6))
+        damage = damage + 0.058 + foot_rust * 0.085
 
-        ripple = s.math("SINE", run, column=6)
-        ripple = s.mad(ripple, 0.5, 0.5, 6)
+    primer_mask = damage.ramp(0.660, 0.685)
+    exposed = damage.ramp(0.706, 0.731)
 
-        height = s.add(height, s.mul(ripple, 0.57), 9)
+    primer = s.mix(
+        (clouds * 0.65 + grain * 0.35).ramp(0.25, 0.73),
+        "505958",
+        "a3a49a",
+        "Exposed grey primer"
+    )
+
+    paint = s.mix(primer_mask, paint, primer)
+
+    oxidation = (
+        clouds * 0.51
+        + blister * 0.30
+        + chips * 0.19
+    ).ramp(0.311, 0.670)
+
+    rust = s.mix(
+        oxidation,
+        "351f16",
+        "a45327",
+        "Pitted brown corrosion"
+    )
+
+    rust = s.mix(
+        pits.ramp(0.57, 0.76) * 0.40,
+        rust,
+        "be7140"
+    )
+
+    steel = s.mix(
+        grain.ramp(0.24, 0.76),
+        "596460",
+        "b8c0b9",
+        "Rubbed bare steel"
+    )
+
+    polish = (
+        s.wear * 0.47
+        + edge_activity * 0.26
+        + broad * 0.40
+        + rub * 0.87
+        + hair * 0.15
+        - base_zone * 0.38
+        - runoff_rust * 0.31
+        - scratches * 0.12
+    ).ramp(0.407, 0.877)
+
+    if weld:
+        polish = polish * 0.36
+
+    bare = s.mix(polish, rust, steel)
+    color = s.mix(exposed, paint, bare)
+
+    # Thin brown trails beneath fasteners, with brighter salt on the margins.
+    rust_color = s.mix(
+        blister.ramp(0.28, 0.72),
+        "4b2918",
+        "9d542e"
+    )
+
+    color = s.mix(
+        runoff_rust * (0.68 + 0.20 * chips),
+        color,
+        rust_color,
+        "Rust carried down from joints"
+    )
+
+    salt_color = s.mix(
+        grain.ramp(0.20, 0.81),
+        "a4aa99",
+        "e2e1ce"
+    )
+
+    crystalline = (
+        salt
+        * (0.78 + pits.ramp(0.34, 0.69) * 0.22)
+        * (1.0 - runoff_rust * 0.36)
+    )
+
+    color = s.mix(
+        crystalline * 0.81,
+        color,
+        salt_color,
+        "Dried Atlantic salt"
+    )
+
+    # Oxidized weld toes and the tide line above the foot plate.
+    weld_oxide = (
+        foot_rust
+        * (blister * 0.64 + chips * 0.36).ramp(0.405, 0.623)
+        * (0.91 if weld else 0.60)
+    )
+
+    color = s.mix(
+        weld_oxide,
+        color,
+        rust,
+        "Corrosion in lower welds"
+    )
+
+    deck_dirt = (
+        base_zone
+        * (splash * 0.61 + clouds * 0.39).ramp(0.33, 0.63)
+    )
+
+    color = s.multiply_color(
+        wet * 0.77, color, "536257",
+        "Water-darkened lower enamel"
+    )
+
+    color = s.mix(
+        deck_dirt * 0.48,
+        color,
+        "20251c",
+        "Wet harbour grime"
+    )
+
+    # Anchor washer staining and oil around the lever guide.
+    grease = s.wear * 0.0
+    anchor_oxide = grease
+
+    if style == "body":
+        tx, tv, th = s.top_coords()
+        nx, ny, nz = s.normal()
+
+        top_gate = (
+            th.ramp(-14.0, -3.0)
+            * th.ramp(5.0, 0.8)
+            * nz.ramp(0.30, 0.84)
+        )
+
+        slot_distance = rounded_distance(
+            tx, tv, 25.8, 103.8, 9.8
+        )
+
+        oil_cloud = s.noise(
+            (45.0, 42.0, 29.0), 4.0, 0.73, 0.41,
+            "Oil smears around open lever slot"
+        )
+
+        greasy_edge = (
+            slot_distance
+            + (oil_cloud - 0.5) * 29.0
+            + (chips - 0.5) * 7.0
+        ).ramp(23.0, 0.2)
+
+        smudge_a = ellipse(tx, tv, -31.0, -32.0, 23.0, 47.0)
+        smudge_b = ellipse(tx, tv, 30.0, 61.0, 19.0, 36.0)
+
+        smudges = largest(
+            smudge_a.ramp(1.30, 0.12),
+            smudge_b.ramp(1.22, 0.11)
+        )
+
+        grease = largest(
+            greasy_edge * 0.94,
+            smudges * oil_cloud.ramp(0.31, 0.62) * 0.83
+        ) * top_gate
+
+        oil = s.mix(oil_cloud, "0c100d", "34362a")
+        color = s.mix(grease * 0.90, color, oil, "Hydraulic grease")
+
+        # Oxide rings on the top plate below each fixing washer.
+        top_anchor = (
+            ((abs(tx) - 100.5) / 13.0).square()
+            + ((abs(tv) - 117.0) / 13.0).square()
+        )
+
+        top_ring = (
+            top_anchor.ramp(2.19, 0.52)
+            * top_gate * blister.ramp(0.25, 0.63)
+        )
+
+        lower_anchor = (
+            ((abs(x) - 109.0) / 18.2).square()
+            + ((abs(y) - 134.0) / 18.2).square()
+        )
+
+        lower_ring = (
+            lower_anchor.ramp(2.00, 0.67)
+            * z.ramp(23.0, 18.2)
+            * nz.ramp(0.36, 0.89)
+            * (0.45 + blister * 0.55)
+        )
+
+        anchor_oxide = largest(top_ring, lower_ring)
+
         color = s.mix(
-            s.mul(ripple, 0.085),
+            anchor_oxide * 0.86, color, rust,
+            "Oxide deposits below bolt washers"
+        )
+
+    if style == "cover":
+        nx, ny, nz = s.normal()
+
+        cover_fasteners = (
+            ((abs(y - cab_y) - 66.0) / 10.5).square()
+            + ((abs(z - 550.0) - 195.0) / 10.5).square()
+        )
+
+        rear_fasteners = (
+            ((abs(x) - 66.0) / 9.8).square()
+            + ((abs(z - 276.0) - 46.0) / 9.8).square()
+        )
+
+        screw_halo = largest(
+            cover_fasteners.ramp(2.22, 0.45)
+            * nx.ramp(0.39, 0.85),
+
+            rear_fasteners.ramp(2.00, 0.39)
+            * ny.ramp(0.39, 0.85)
+        )
+
+        anchor_oxide = screw_halo * (
+            0.49 + blister.ramp(0.29, 0.63) * 0.51
+        )
+
+        color = s.mix(anchor_oxide * 0.83, color, rust)
+
+    if yellow:
+        # Accumulated dirty water along the lower edge of the safety band.
+        lip_dirt = (
+            (s.noise((116.0, 116.0, 24.0), 3.0, 0.68) - 0.35)
+            .ramp(0.02, 0.32)
+        )
+
+        color = s.mix(
+            lip_dirt * 0.19, color, "523b1c"
+        )
+
+    metal = (
+        0.025
+        + exposed * (0.065 + polish * 0.875)
+    )
+
+    covering = largest(
+        crystalline * 0.89,
+        runoff_rust * 0.84,
+        deck_dirt * 0.56,
+        grease,
+        anchor_oxide,
+        weld_oxide
+    )
+
+    metal = metal * (1.0 - covering * 0.95)
+
+    rough = (
+        0.354
+        + grain * 0.196
+        + chalk * 0.133
+        + primer_mask * 0.069
+        + crystalline * 0.115
+        + runoff_rust * 0.092
+        + weld_oxide * 0.068
+        - exposed * polish * 0.267
+        - wet * 0.258
+        - grease * 0.307
+        - rub * 0.055
+    )
+
+    rough = rough.maximum(0.135).minimum(0.89)
+
+    # Bump is scaled in metres. The bowls carry most of the amplitude.
+    # Fine paint texture and chips remain shallow at one metre viewing range.
+    height = (
+        grain * 0.022
+        + pits * 0.014
+        + chips * 0.017
+        + blister * 0.014
+        - primer_mask * 0.055
+        - exposed * 0.048
+        - scratches * 0.034
+        - hair * 0.008
+        + crystalline * 0.018
+        + weld_oxide * 0.034
+        + grease * 0.016
+        - dents * 0.94
+        + dent_rim * 0.109
+    )
+
+    if weld:
+        seam = (
+            (x + y + z * 0.82) * 1.93
+            + clouds * 4.6
+        )
+
+        ripple = s.math("SINE", seam).mad(0.5, 0.5)
+
+        height = height + ripple * 0.29
+
+        color = s.mix(
+            ripple * 0.080,
             color,
-            rgb("a8a185"),
-            9
+            "a8a185",
+            "Weld bead ripple"
         )
 
     return s.finish(
-        color,
-        metal,
-        rough,
-        height,
-        0.43 if weld else 0.31,
-        0.00076 if weld else 0.00034
+        color, metal, rough, height,
+        0.75 if broad_panels else 0.63,
+        0.00245 if broad_panels else 0.00165
     )
 
 
 def metal_surface(name, dark, light, base_rough,
-                  oxidation=0.22, bright=False):
+                  oxidation=0.22, bright=False, greased=False):
 
     s = Surface(name, light, 0.90, base_rough)
 
-    broad = s.noise(22.0, 4.0, 0.68)
+    broad = s.noise(22.0, 4.0, 0.68, 0.15)
     patina = s.noise(185.0, 3.5, 0.72, 0.18)
     fine = s.noise(1250.0, 2.0, 0.62)
 
     brushing = s.noise(
-        1.0, 3.0, 0.58, 0.12,
-        s.scale_vector((95.0, 130.0, 1850.0))
+        (95.0, 130.0, 1850.0), 3.0, 0.58, 0.12,
+        "Machining and polishing grain"
     )
 
-    shade = s.add(s.mul(broad, 0.45), s.mul(patina, 0.55))
-    shade = s.ramp(shade, 0.24, 0.77)
+    shade = (broad * 0.45 + patina * 0.55).ramp(0.24, 0.77)
+    color = s.mix(shade, dark, light)
 
-    color = s.mix(shade, rgb(dark), rgb(light), 6)
+    wet = (
+        s.z + (broad - 0.5) * 53.0
+    ).ramp(214.0, 17.0)
 
-    wet = s.ramp(s.z, 0.21, 0.018)
-
-    oxide_field = s.add(s.mul(patina, 0.64), s.mul(broad, 0.36))
-    oxide_field = s.add(oxide_field, s.mul(wet, 0.044))
-    oxide_field = s.sub(oxide_field, s.mul(s.wear, 0.055))
-
-    oxide = s.mul(
-        s.ramp(oxide_field, 0.545, 0.705),
-        oxidation
+    oxide_field = (
+        patina * 0.64
+        + broad * 0.36
+        + wet * 0.083
+        - s.wear * 0.055
     )
 
-    rust = s.mix(fine, rgb("3a271c"), rgb("995630"), 6)
+    oxide = oxide_field.ramp(0.498, 0.695) * oxidation
 
+    rust = s.mix(fine, "392418", "9c552d")
     color = s.mix(oxide, color, rust)
+
     color = s.mix(
-        s.mul(s.wear, 0.22 if bright else 0.15),
+        s.wear * (0.22 if bright else 0.15),
         color,
-        rgb("d9ded8"),
-        8
+        "d9ded8"
     )
 
-    metal = s.sub(0.965, s.mul(oxide, 0.84), 8)
+    # Grease lodged in shoulder transitions and around the guide.
+    cavity = (
+        (1.0 - s.wear)
+        * (broad * 0.63 + patina * 0.37).ramp(0.38, 0.64)
+    )
 
-    rough = s.mad(brushing, 0.16, base_rough - 0.08, 7)
-    rough = s.add(rough, s.mul(oxide, 0.36), 8)
-    rough = s.sub(rough, s.mul(wet, 0.065), 8)
-    rough = s.sub(rough, s.mul(s.wear, 0.048), 9)
+    grease = cavity * (0.52 if greased else 0.22)
 
-    height = s.add(s.mul(fine, 0.50), s.mul(brushing, 0.30))
-    height = s.sub(height, s.mul(oxide, 0.28))
+    tx, tv, th = s.top_coords()
+
+    guide = (
+        abs(tx).ramp(30.0, 24.5)
+        * abs(tv).ramp(109.0, 103.0)
+        * th.ramp(-10.0, 0.0)
+        * th.ramp(10.0, 5.2)
+    )
+
+    inner_distance = rounded_distance(tx, tv, 13.4, 84.8, 5.6)
+
+    guide_oil = (
+        (inner_distance + (patina - 0.5) * 9.0).ramp(11.0, 0.4)
+        * guide * (0.37 + broad * 0.58)
+    )
+
+    grease = grease.maximum(guide_oil)
+
+    color = s.mix(
+        grease, color, "171d17",
+        "Grease held in machined recesses"
+    )
+
+    salt = (
+        (patina * 0.7 + fine * 0.3).ramp(0.626, 0.735)
+        * (1.0 - s.wear) * 0.41
+    )
+
+    color = s.mix(salt, color, "bec2b4")
+    color = s.multiply_color(wet * 0.35, color, "778578")
+
+    metal = (
+        0.965
+        - oxide * 0.86
+        - grease * 0.79
+        - salt * 0.69
+    ).sat()
+
+    rough = (
+        base_rough - 0.08
+        + brushing * 0.16
+        + oxide * 0.36
+        + salt * 0.17
+        - wet * 0.072
+        - s.wear * 0.048
+        - grease * 0.088
+    ).maximum(0.115).minimum(0.83)
+
+    height = (
+        fine * 0.50
+        + brushing * 0.30
+        - oxide * 0.33
+        + salt * 0.20
+    )
 
     return s.finish(
-        color, metal, rough, height, 0.22, 0.000115
+        color, metal, rough, height, 0.24, 0.000125
     )
 
 
 def rubber_surface(name, dark, light, roughness, hose=False):
     s = Surface(name, dark, 0.0, roughness)
 
-    grime = s.noise(38.0, 4.0, 0.7)
+    grime = s.noise(38.0, 4.0, 0.70, 0.20)
     grain = s.noise(1150.0, 3.0, 0.66)
 
-    shade = s.add(s.mul(grime, 0.67), s.mul(grain, 0.33))
+    shade = grime * 0.67 + grain * 0.33
 
     color = s.mix(
-        s.ramp(shade, 0.20, 0.80),
-        rgb(dark),
-        rgb(light)
+        shade.ramp(0.20, 0.80), dark, light
     )
 
-    wet = s.ramp(s.z, 0.31, 0.025)
+    wet = s.z.ramp(310.0, 25.0)
 
-    rough = s.mad(grain, 0.185, roughness - 0.09)
-    rough = s.sub(rough, s.mul(wet, 0.13))
+    dirt = (
+        grime.ramp(0.505, 0.68)
+        * (0.26 + wet * 0.32)
+    )
+
+    color = s.mix(dirt, color, "34362b")
+
+    rough = (
+        roughness - 0.09
+        + grain * 0.185
+        - wet * 0.17
+    ).maximum(0.16).minimum(0.86)
 
     height = grain
 
     if hose:
-        along = s.add(s.mul(s.z, 2550.0), s.mul(s.x, 820.0))
-        along = s.add(along, s.mul(grime, 1.3))
+        along = (
+            s.z * 2.55
+            + s.x * 0.82
+            + grime * 1.3
+        )
 
         cloth = s.math("SINE", along)
-        height = s.add(s.mul(grain, 0.7), s.mul(cloth, 0.085))
+
+        height = grain * 0.70 + cloth * 0.085
 
         color = s.mix(
-            s.mul(s.wear, 0.18),
-            color,
-            rgb("77796c"),
-            8
+            s.wear * 0.18, color, "77796c"
         )
+
+        salt = (
+            s.noise((280.0, 280.0, 11.0), 3.0, 0.66)
+            .ramp(0.61, 0.75)
+            * grime.ramp(0.42, 0.64)
+        )
+
+        color = s.mix(salt * 0.28, color, "92968a")
+
+    color = s.multiply_color(wet * 0.42, color, "758478")
 
     return s.finish(
         color, 0.0, rough, height, 0.27, 0.000145
@@ -438,65 +1367,144 @@ def rubber_surface(name, dark, light, roughness, hose=False):
 
 def stop_material():
     s = Surface(
-        "Stop | weathered red thermoset",
-        "ad2118", 0.0, 0.36
+        "Stop | faded red thermoset",
+        "ae3226", 0.0, 0.42
     )
 
-    broad = s.noise(42.0, 4.0, 0.66, 0.12)
-    scuff = s.noise(272.0, 4.0, 0.71)
-    fine = s.noise(1350.0, 2.0, 0.6)
-
-    shade = s.ramp(
-        s.add(s.mul(broad, 0.68), s.mul(scuff, 0.32)),
-        0.22,
-        0.76
+    broad = s.noise(
+        38.0, 4.0, 0.66, 0.22,
+        "Uneven UV bleaching"
     )
 
-    color = s.mix(shade, rgb("831610"), rgb("d43422"))
+    scuff = s.noise(272.0, 4.0, 0.71, 0.17)
+    fine = s.noise(1350.0, 2.0, 0.60)
 
-    wear = s.add(scuff, s.mul(s.wear, 0.205))
-    wear = s.ramp(wear, 0.715, 0.865)
+    tx, tv, th = s.top_coords()
+
+    dx = tx - stop_x
+    dy = tv - stop_y
+
+    radius = s.math("SQRT", dx.square() + dy.square())
+
+    shade = (
+        broad * 0.68 + scuff * 0.32
+    ).ramp(0.24, 0.74)
+
+    color = s.mix(shade, "7d211b", "c84a37")
+
+    sun = (
+        th.ramp(53.0, 75.0)
+        * (broad * 0.69 + scuff * 0.31).ramp(0.32, 0.68)
+    )
 
     color = s.mix(
-        s.mul(wear, 0.57),
-        color,
-        rgb("eb8a65"),
-        8
+        sun * 0.60, color, "de7760",
+        "Sun-faded red cap"
     )
 
-    rough = s.mad(fine, 0.18, 0.24)
-    rough = s.add(rough, s.mul(wear, 0.20))
+    wear = (
+        scuff
+        + s.wear * 0.191
+        + sun * 0.038
+    ).ramp(0.664, 0.825)
 
-    height = s.sub(s.mul(fine, 0.42), s.mul(wear, 0.22))
+    cap_grain = s.noise(
+        (95.0, 1240.0, 123.0), 2.0, 0.64, 0.12
+    )
+
+    cap_scuffs = (
+        cap_grain.ramp(0.612, 0.741)
+        * broad.ramp(0.394, 0.582)
+        * th.ramp(63.0, 74.0)
+    )
+
+    drag = (
+        abs(dy + dx * 0.41 + (scuff - 0.5) * 1.1)
+        .ramp(0.78, 0.10)
+        * abs(dx).ramp(24.0, 15.0)
+        * th.ramp(66.0, 74.0)
+    )
+
+    wear = largest(wear, cap_scuffs * 0.80, drag * 0.93)
+
+    color = s.mix(
+        wear * 0.65, color, "e69479",
+        "Handling scuffs"
+    )
+
+    # A dirty rolled rim and a darker undercut above the bellows.
+    rim = (
+        radius.ramp(25.5, 30.8)
+        * th.ramp(72.0, 63.5)
+    )
+
+    rim_line = (
+        abs(th - 53.6 + (broad - 0.5) * 2.2)
+        .ramp(4.6, 0.55)
+        * radius.ramp(24.0, 30.6)
+    )
+
+    underside = th.ramp(52.0, 43.0)
+
+    grime = largest(
+        rim * (0.27 + scuff * 0.38),
+        rim_line * 0.84,
+        underside * 0.70
+    )
+
+    grime = (
+        grime
+        * (0.68 + broad.ramp(0.28, 0.66) * 0.32)
+    ).sat()
+
+    color = s.mix(
+        grime, color, "34251e",
+        "Grime around mushroom rim"
+    )
+
+    rough = (
+        0.285
+        + fine * 0.155
+        + sun * 0.103
+        + wear * 0.135
+        + grime * 0.096
+    ).minimum(0.79)
+
+    height = (
+        fine * 0.37
+        - wear * 0.27
+        - drag * 0.22
+        + grime * 0.15
+    )
 
     return s.finish(
-        color, 0.0, rough, height, 0.23, 0.00012
+        color, 0.0, rough, height, 0.30, 0.000155
     )
 
 
 GREEN = enamel(
-    "Enamel | deep Atlantic green",
-    "18382e", "486957"
+    "Enamel | weathered Atlantic green",
+    "18382e", "486957", "body"
 )
 
 COVER = enamel(
     "Enamel | faded service panels",
-    "214438", "577361"
+    "214438", "577361", "cover"
 )
 
 YELLOW = enamel(
     "Enamel | worn safety ochre",
-    "ad6a12", "edba41", True
+    "ad6a12", "edba41", "warning"
 )
 
 WELD = enamel(
-    "Enamel | welded fillets",
-    "203d31", "536953", weld=True
+    "Enamel | corroded welded fillets",
+    "203d31", "536953", "weld"
 )
 
 STEEL = metal_surface(
     "Steel | galvanized fasteners",
-    "59615e", "aeb4ad", 0.34, 0.44
+    "59615e", "aeb4ad", 0.34, 0.50
 )
 
 BRIGHT = metal_surface(
@@ -506,12 +1514,13 @@ BRIGHT = metal_surface(
 
 DARKSTEEL = metal_surface(
     "Steel | phosphate and grease",
-    "202726", "505955", 0.43, 0.49
+    "202726", "505955", 0.43, 0.49,
+    greased=True
 )
 
 FITTING = metal_surface(
     "Steel | hydraulic zinc plating",
-    "686b5e", "b7b49b", 0.30, 0.32
+    "686b5e", "b7b49b", 0.30, 0.36
 )
 
 RUBBER = rubber_surface(
@@ -541,6 +1550,13 @@ def frame(origin=O, u=X, v=Y, w=Z):
 
 
 WORLD = frame()
+
+TOP = frame(
+    (0.0, 0.0, deck_z),
+    X,
+    (0.0, ca, sa),
+    (0.0, -sa, ca)
+)
 
 
 def point(f, x=0.0, y=0.0, z=0.0):
@@ -574,7 +1590,12 @@ def axis_frame(origin, direction):
 
 
 def vertex(p, wear=0.0):
-    verts.append(tuple(p))
+    verts.append((
+        float(p[0]) * 0.001,
+        float(p[1]) * 0.001,
+        float(p[2]) * 0.001
+    ))
+
     abrasion.append(max(0.0, min(1.0, float(wear))))
     return len(verts) - 1
 
@@ -619,6 +1640,7 @@ def close_loft(rings, material, smooth=True, cyclic=False,
             band_material(material, 0)
             if cap_material is None else cap_material
         )
+
         m1 = (
             band_material(material, count - 1)
             if cap_material is None else cap_material
@@ -638,6 +1660,7 @@ def rounded_rectangle(hx, hy, radius, segments=3):
         cx = (hx - radius) * (
             1 if quadrant in (0, 3) else -1
         )
+
         cy = (hy - radius) * (
             1 if quadrant in (0, 1) else -1
         )
@@ -672,7 +1695,7 @@ def rect_loft(f, profile, material, segments=3, cyclic=False,
         z0 = profile[i][3]
         z1 = profile[(i + 1) % len(profile)][3]
 
-        if abs(z0 - z1) < 1e-9:
+        if abs(z0 - z1) < 1e-8:
             flat.append(i)
 
     close_loft(
@@ -688,7 +1711,7 @@ def box(f, hx, hy, z0, z1, radius, bevel, material,
 
     b = min(bevel, (z1 - z0) * 0.43, radius * 0.80)
 
-    if b > 0.000001:
+    if b > 0.001:
         profile = [
             (hx - b, hy - b, radius - b, z0, 0.15),
             (hx, hy, radius, z0 + b, wear * 0.72),
@@ -732,7 +1755,7 @@ def lathe(f, profile, material, sides=16, phase=0.0,
         z0 = profile[i][1]
         z1 = profile[(i + 1) % len(profile)][1]
 
-        if abs(z0 - z1) < 1e-9:
+        if abs(z0 - z1) < 1e-8:
             flat.append(i)
 
     close_loft(
@@ -748,7 +1771,7 @@ def cylinder(f, radius, z0, z1, material, sides=12,
 
     b = min(bevel, 0.45 * (z1 - z0), radius * 0.4)
 
-    if b > 0.000001:
+    if b > 0.001:
         profile = [
             (radius - b, z0, 0.08),
             (radius, z0 + b, wear * 0.65),
@@ -845,14 +1868,13 @@ def hex_head(f, radius, z0, z1, material=STEEL, phase=None):
 
 
 def washer(f, radius, z0, z1, material=STEEL, sides=10):
-    # Thin hardware uses two rings to keep triangles on the silhouette.
     lathe(f, [
         (radius, z0, 0.22),
         (radius * 0.985, z1, 0.53)
     ], material, sides)
 
 
-def bolt(f, radius=0.009, washer_radius=None, stud=False,
+def bolt(f, radius=9.0, washer_radius=None, stud=False,
          material=STEEL, phase=None):
 
     wr = (
@@ -864,13 +1886,13 @@ def bolt(f, radius=0.009, washer_radius=None, stud=False,
     h = radius * 0.20
 
     washer(
-        f, wr, -0.00024, h,
+        f, wr, -0.24, h,
         DARKSTEEL if stud else material,
         12 if stud else 10
     )
 
     hex_head(
-        f, radius, h - 0.00012,
+        f, radius, h - 0.12,
         h + radius * 0.69,
         material, phase
     )
@@ -879,13 +1901,13 @@ def bolt(f, radius=0.009, washer_radius=None, stud=False,
         z = h + radius * 0.69
 
         lathe(f, [
-            (radius * 0.54, z - 0.0002, 0.20),
+            (radius * 0.54, z - 0.2, 0.20),
             (radius * 0.54, z + radius * 0.20, 0.59),
             (radius * 0.45, z + radius * 0.28, 0.25)
         ], STEEL, 8)
 
 
-def slotted_screw(f, radius=0.0055, with_washer=True,
+def slotted_screw(f, radius=5.5, with_washer=True,
                    half_count=6):
 
     f = spin_frame(f, random.uniform(-1.45, 1.45))
@@ -894,12 +1916,13 @@ def slotted_screw(f, radius=0.0055, with_washer=True,
     if with_washer:
         washer(
             f, radius * 1.31,
-            -0.00018, radius * 0.18,
+            -0.18, radius * 0.18,
             STEEL, 10
         )
+
         base = radius * 0.14
 
-    z0 = base - 0.00015
+    z0 = base - 0.15
     z1 = base + radius * 0.29
     z2 = base + radius * 0.50
     z3 = base + radius * 0.61
@@ -945,6 +1968,7 @@ def slotted_screw(f, radius=0.0055, with_washer=True,
 
     for side_index in range(2):
         upper = side_index == 0
+
         lo = rim[
             side_index * half_count:
             (side_index + 1) * half_count
@@ -995,19 +2019,19 @@ def torus(f, major_radius, minor_radius, z, material,
 
 def grease_nipple(f, size=1.0):
     hex_head(
-        f, 0.0061 * size,
-        -0.0003 * size, 0.0044 * size,
+        f, 6.1 * size,
+        -0.3 * size, 4.4 * size,
         FITTING
     )
 
     profile = [
-        (0.00375, 0.0040, 0.25),
-        (0.00365, 0.0060, 0.44),
-        (0.00275, 0.0076, 0.34),
-        (0.00275, 0.0090, 0.38),
-        (0.00405, 0.0103, 0.72),
-        (0.00385, 0.0120, 0.78),
-        (0.00225, 0.0138, 0.44)
+        (3.75, 4.0, 0.25),
+        (3.65, 6.0, 0.44),
+        (2.75, 7.6, 0.34),
+        (2.75, 9.0, 0.38),
+        (4.05, 10.3, 0.72),
+        (3.85, 12.0, 0.78),
+        (2.25, 13.8, 0.44)
     ]
 
     lathe(
@@ -1017,79 +2041,35 @@ def grease_nipple(f, size=1.0):
     )
 
     cylinder(
-        f, 0.0013 * size,
-        0.01365 * size, 0.01415 * size,
+        f, 1.3 * size,
+        13.65 * size, 14.15 * size,
         DARKSTEEL, 8
     )
 
 
 # ---------------------------------------------------------------------------
-# Base flange and deck anchors
+# Base flange and four deck anchors
 # ---------------------------------------------------------------------------
 
 rect_loft(WORLD, [
-    (0.1330, 0.1580, 0.0100, 0.0000, 0.40),
-    (0.1350, 0.1600, 0.0120, 0.0020, 0.95),
-    (0.1350, 0.1600, 0.0120, 0.0154, 0.86),
-    (0.1330, 0.1580, 0.0100, 0.0175, 0.96),
-    (0.1240, 0.1490, 0.0080, 0.0180, 0.12)
+    (133.0, 158.0, 10.0, 0.0, 0.40),
+    (135.0, 160.0, 12.0, 2.0, 0.95),
+    (135.0, 160.0, 12.0, 15.4, 0.86),
+    (133.0, 158.0, 10.0, 17.5, 0.96),
+    (124.0, 149.0, 8.0, 18.0, 0.12)
 ], GREEN, 3)
 
 for sx in (-1, 1):
     for sy in (-1, 1):
         bolt(
-            offset(WORLD, sx * 0.109, sy * 0.134, 0.0180),
-            0.0117, 0.0162, True, STEEL
+            offset(WORLD, sx * 109.0, sy * 134.0, 18.0),
+            11.7, 16.2, True, STEEL
         )
 
 
 # ---------------------------------------------------------------------------
-# Folded cabinet with pressed stiffening channels
+# Folded cabinet with pressed front stiffening channels
 # ---------------------------------------------------------------------------
-
-cab_y = -0.018
-cab_hx = 0.103
-cab_hy = 0.102
-cab_r = 0.009
-
-front_y = cab_y - cab_hy
-back_y = cab_y + cab_hy
-
-angle = math.radians(5.0)
-ca = math.cos(angle)
-sa = math.sin(angle)
-
-stop_x = 0.076
-stop_y = -0.062
-
-mushroom_profile = [
-    (0.0150, 0.0400, 0.10),
-    (0.0175, 0.0435, 0.23),
-    (0.0265, 0.0465, 0.45),
-    (0.0306, 0.0495, 0.62),
-    (0.0320, 0.0535, 0.78),
-    (0.0320, 0.0647, 0.82),
-    (0.0310, 0.0695, 0.75),
-    (0.0288, 0.0730, 0.68),
-    (0.0245, 0.0757, 0.42),
-    (0.0170, 0.0776, 0.25),
-    (0.0085, 0.0785, 0.15)
-]
-
-highest_stop = max(
-    z * ca + r * sa
-    for r, z, wear in mushroom_profile
-)
-
-deck_z = 1.080 - stop_y * sa - highest_stop
-
-TOP = frame(
-    (0, 0, deck_z),
-    X,
-    (0, ca, sa),
-    (0, -sa, ca)
-)
-
 
 def deck_height(y, normal_offset=0.0):
     return (
@@ -1121,28 +2101,28 @@ def cabinet_outline(depth_factor):
 
     corner(hw - r, hd - r, 0.0)
 
-    add(hw - r - 0.010, hd, 0.06)
-    add(-hw + r + 0.010, hd, 0.07)
+    add(hw - r - 10.0, hd, 0.06)
+    add(-hw + r + 10.0, hd, 0.07)
 
     corner(-hw + r, hd - r, PI * 0.5)
 
-    add(-hw, hd - r - 0.011, 0.08)
-    add(-hw, -hd + r + 0.011, 0.07)
+    add(-hw, hd - r - 11.0, 0.08)
+    add(-hw, -hd + r + 11.0, 0.07)
 
     corner(-hw + r, -hd + r, PI)
 
-    add(-hw + r + 0.010, -hd, 0.06)
+    add(-hw + r + 10.0, -hd, 0.06)
 
-    for center in (-0.052, 0.052):
+    for center in (-52.0, 52.0):
         for dx, dz, wear in [
-            (-0.0190, 0.0000, 0.03),
-            (-0.0155, 0.0003, 0.24),
-            (-0.0125, 0.0027, 0.35),
-            (-0.0090, 0.0043, 0.07),
-            ( 0.0090, 0.0043, 0.06),
-            ( 0.0125, 0.0027, 0.31),
-            ( 0.0155, 0.0003, 0.22),
-            ( 0.0190, 0.0000, 0.03)
+            (-19.0, 0.0, 0.03),
+            (-15.5, 0.3, 0.24),
+            (-12.5, 2.7, 0.35),
+            (-9.0, 4.3, 0.07),
+            (9.0, 4.3, 0.06),
+            (12.5, 2.7, 0.31),
+            (15.5, 0.3, 0.22),
+            (19.0, 0.0, 0.03)
         ]:
             add(
                 center + dx,
@@ -1150,29 +2130,29 @@ def cabinet_outline(depth_factor):
                 wear * depth_factor + 0.015
             )
 
-    add(hw - r - 0.010, -hd, 0.06)
+    add(hw - r - 10.0, -hd, 0.06)
 
     corner(hw - r, -hd + r, 1.5 * PI)
 
-    add(hw, -hd + r + 0.011, 0.09)
-    add(hw, hd - r - 0.011, 0.08)
+    add(hw, -hd + r + 11.0, 0.09)
+    add(hw, hd - r - 11.0, 0.08)
 
     return pts
 
 
 cabinet_sections = [
-    (0.0163, 0.0, 0.38),
-    (0.0260, 0.0, 0.35),
-    (0.0460, 0.0, 0.04),
-    (0.1470, 0.0, 0.00),
-    (0.1520, 0.18, 0.00),
-    (0.1580, 0.76, 0.00),
-    (0.1650, 1.0, 0.00),
-    (0.8360, 1.0, 0.00),
-    (0.8430, 0.76, 0.00),
-    (0.8490, 0.18, 0.00),
-    (0.8540, 0.0, 0.00),
-    (0.9120, 0.0, 0.03),
+    (16.3, 0.0, 0.38),
+    (26.0, 0.0, 0.35),
+    (46.0, 0.0, 0.04),
+    (147.0, 0.0, 0.00),
+    (152.0, 0.18, 0.00),
+    (158.0, 0.76, 0.00),
+    (165.0, 1.0, 0.00),
+    (836.0, 1.0, 0.00),
+    (843.0, 0.76, 0.00),
+    (849.0, 0.18, 0.00),
+    (854.0, 0.0, 0.00),
+    (912.0, 0.0, 0.03),
     (None, 0.0, 0.17)
 ]
 
@@ -1184,7 +2164,7 @@ for z, depth, extra_wear in cabinet_sections:
     for x, y, wear in cabinet_outline(depth):
         height = (
             z if z is not None
-            else deck_height(y, -0.026)
+            else deck_height(y, -26.0)
         )
 
         ring.append(vertex(
@@ -1197,16 +2177,16 @@ for z, depth, extra_wear in cabinet_sections:
 close_loft(cab_rings, GREEN, True)
 
 
-# Continuous convex weld toe around the foot of the cabinet.
+# Continuous convex weld toe around the cabinet foot.
 
 cab_base = offset(WORLD, 0, cab_y, 0)
 
 rect_loft(cab_base, [
-    (0.1098, 0.1088, 0.0145, 0.0175, 0.27),
-    (0.1094, 0.1084, 0.0140, 0.0192, 0.47),
-    (0.1070, 0.1060, 0.0120, 0.0225, 0.58),
-    (0.1039, 0.1029, 0.0098, 0.0248, 0.43),
-    (0.1024, 0.1014, 0.0080, 0.0256, 0.18)
+    (109.8, 108.8, 14.5, 17.5, 0.27),
+    (109.4, 108.4, 14.0, 19.2, 0.47),
+    (107.0, 106.0, 12.0, 22.5, 0.58),
+    (103.9, 102.9, 9.8, 24.8, 0.43),
+    (102.4, 101.4, 8.0, 25.6, 0.18)
 ], WELD, 3)
 
 
@@ -1218,55 +2198,58 @@ def gusset(x, front):
     sign = -1.0 if front else 1.0
     y0 = front_y if front else back_y
 
-    length = 0.028 if front else 0.038
-    h = 0.086 if front else 0.075
+    length = 28.0 if front else 38.0
+    h = 86.0 if front else 75.0
 
     outline = [
-        (-0.0012, 0.0174),
-        (length, 0.0174),
-        (length, 0.0242),
-        (0.0052, h),
-        (-0.0012, h)
+        (-1.2, 17.4),
+        (length, 17.4),
+        (length, 24.2),
+        (5.2, h),
+        (-1.2, h)
     ]
 
     rings = []
 
     for dx, shrink, wear in [
-        (-0.0047, 0.0008, 0.56),
-        (-0.0038, 0.0000, 0.71),
-        ( 0.0038, 0.0000, 0.74),
-        ( 0.0047, 0.0008, 0.48)
+        (-4.7, 0.8, 0.56),
+        (-3.8, 0.0, 0.71),
+        (3.8, 0.0, 0.74),
+        (4.7, 0.8, 0.48)
     ]:
         ring = []
 
         for d, z in outline:
             d2 = d + (length * 0.38 - d) * shrink / length
-            z2 = z + (0.038 - z) * shrink / h
+            z2 = z + (38.0 - z) * shrink / h
 
             ring.append(vertex(
                 (x + dx, y0 + sign * d2, z2),
                 wear
             ))
 
+        if front:
+            ring.reverse()
+
         rings.append(ring)
 
     close_loft(rings, GREEN, False)
 
-    for dx in (-0.0047, 0.0047):
+    for dx in (-4.7, 4.7):
         tube_between(
-            (x + dx, y0, 0.0200),
-            (x + dx, y0, h - 0.003),
-            0.00215, WELD, 6
+            (x + dx, y0, 20.0),
+            (x + dx, y0, h - 3.0),
+            2.15, WELD, 6
         )
 
         tube_between(
-            (x + dx, y0 + sign * 0.002, 0.0190),
-            (x + dx, y0 + sign * (length - 0.002), 0.0190),
-            0.0021, WELD, 6
+            (x + dx, y0 + sign * 2.0, 19.0),
+            (x + dx, y0 + sign * (length - 2.0), 19.0),
+            2.1, WELD, 6
         )
 
 
-for side_x in (-0.067, 0.067):
+for side_x in (-67.0, 67.0):
     gusset(side_x, True)
     gusset(side_x, False)
 
@@ -1275,30 +2258,30 @@ for side_x in (-0.067, 0.067):
 # Side access cover with four captive slotted screws
 # ---------------------------------------------------------------------------
 
-SIDE = frame((cab_hx, cab_y, 0.550), Y, Z, X)
+SIDE = frame((cab_hx, cab_y, 550.0), Y, Z, X)
 
 box(
     SIDE,
-    0.0875, 0.2180,
-    -0.00045, 0.0023,
-    0.013, 0.0,
+    87.5, 218.0,
+    -0.45, 2.3,
+    13.0, 0.0,
     RUBBER, 2, 0.15
 )
 
 rect_loft(SIDE, [
-    (0.0852, 0.2158, 0.0110, 0.0018, 0.24),
-    (0.0860, 0.2166, 0.0118, 0.0028, 0.77),
-    (0.0860, 0.2166, 0.0118, 0.0069, 0.84),
-    (0.0847, 0.2153, 0.0105, 0.0083, 0.78),
-    (0.0790, 0.2096, 0.0095, 0.0088, 0.13),
-    (0.0725, 0.2031, 0.0080, 0.0088, 0.02)
+    (85.2, 215.8, 11.0, 1.8, 0.24),
+    (86.0, 216.6, 11.8, 2.8, 0.77),
+    (86.0, 216.6, 11.8, 6.9, 0.84),
+    (84.7, 215.3, 10.5, 8.3, 0.78),
+    (79.0, 209.6, 9.5, 8.8, 0.13),
+    (72.5, 203.1, 8.0, 8.8, 0.02)
 ], COVER, 3)
 
-for dy in (-0.066, 0.066):
-    for dz in (-0.195, 0.195):
+for dy in (-66.0, 66.0):
+    for dz in (-195.0, 195.0):
         slotted_screw(
-            offset(SIDE, dy, dz, 0.00885),
-            0.00665
+            offset(SIDE, dy, dz, 8.85),
+            6.65
         )
 
 
@@ -1307,10 +2290,10 @@ for dy in (-0.066, 0.066):
 REAR = frame((0, back_y, 0), -X, Z, Y)
 
 box(
-    offset(REAR, 0.0897, 0.508, 0),
-    0.0058, 0.445,
-    -0.0005, 0.0015,
-    0.0022, 0.0,
+    offset(REAR, 89.7, 508.0, 0),
+    5.8, 445.0,
+    -0.5, 1.5,
+    2.2, 0.0,
     GREEN, 2, 0.42
 )
 
@@ -1322,47 +2305,45 @@ box(
 COLLAR = offset(TOP, 0.0, cab_y / ca, 0.0)
 
 rect_loft(COLLAR, [
-    (0.1030, 0.1027, 0.0090, -0.0610, 0.26),
-    (0.1068, 0.1065, 0.0118, -0.0580, 0.55),
-    (0.1080, 0.1077, 0.0130, -0.0550, 0.73),
-    (0.1080, 0.1077, 0.0130, -0.0230, 0.22),
-    (0.1067, 0.1064, 0.0117, -0.0215, 0.21)
+    (103.0, 102.7, 9.0, -61.0, 0.26),
+    (106.8, 106.5, 11.8, -58.0, 0.55),
+    (108.0, 107.7, 13.0, -55.0, 0.73),
+    (108.0, 107.7, 13.0, -23.0, 0.22),
+    (106.7, 106.4, 11.7, -21.5, 0.21)
 ], GREEN, 3)
 
 rect_loft(COLLAR, [
-    (0.1058, 0.1054, 0.0113, -0.0618, 0.25),
-    (0.1070, 0.1067, 0.0120, -0.0610, 0.48),
-    (0.1073, 0.1070, 0.0123, -0.0593, 0.53),
-    (0.1064, 0.1061, 0.0114, -0.0575, 0.27)
+    (105.8, 105.4, 11.3, -61.8, 0.25),
+    (107.0, 106.7, 12.0, -61.0, 0.48),
+    (107.3, 107.0, 12.3, -59.3, 0.53),
+    (106.4, 106.1, 11.4, -57.5, 0.27)
 ], WELD, 2)
 
-# A perimeter gasket leaves the control slot unobstructed.
-
 rect_loft(COLLAR, [
-    (0.1100, 0.1090, 0.0125, -0.0220, 0.08),
-    (0.1100, 0.1090, 0.0125, -0.0090, 0.14),
-    (0.0990, 0.0980, 0.0090, -0.0090, 0.05),
-    (0.0990, 0.0980, 0.0090, -0.0220, 0.05)
+    (110.0, 109.0, 12.5, -22.0, 0.08),
+    (110.0, 109.0, 12.5, -9.0, 0.14),
+    (99.0, 98.0, 9.0, -9.0, 0.05),
+    (99.0, 98.0, 9.0, -22.0, 0.05)
 ], RUBBER, 2, cyclic=True)
 
-# Solid folded top sheet with a true central opening.
+# Solid folded sheet with a continuous central opening.
 
 drip_profile = [
-    (0.1310, 0.1470, 0.0150, -0.0275, 0.64),
-    (0.1335, 0.1495, 0.0175, -0.0255, 0.97),
-    (0.1340, 0.1500, 0.0180, -0.0205, 0.84),
-    (0.1335, 0.1495, 0.0175, -0.0160, 0.78),
-    (0.1310, 0.1470, 0.0160, -0.0115, 0.69),
-    (0.1240, 0.1400, 0.0130, -0.0031, 0.82),
-    (0.1208, 0.1368, 0.0118, -0.0006, 0.84),
-    (0.1170, 0.1330, 0.0105,  0.0000, 0.41),
-    (0.1090, 0.1250, 0.0090,  0.0000, 0.06),
-    (0.0320, 0.1080, 0.0080,  0.0000, 0.10),
-    (0.0147, 0.0860, 0.0069,  0.0000, 0.64),
-    (0.0147, 0.0860, 0.0069, -0.0100, 0.43),
-    (0.1187, 0.1347, 0.0110, -0.0100, 0.09),
-    (0.1272, 0.1432, 0.0142, -0.0193, 0.32),
-    (0.1280, 0.1440, 0.0140, -0.0268, 0.58)
+    (131.0, 147.0, 15.0, -27.5, 0.64),
+    (133.5, 149.5, 17.5, -25.5, 0.97),
+    (134.0, 150.0, 18.0, -20.5, 0.84),
+    (133.5, 149.5, 17.5, -16.0, 0.78),
+    (131.0, 147.0, 16.0, -11.5, 0.69),
+    (124.0, 140.0, 13.0, -3.1, 0.82),
+    (120.8, 136.8, 11.8, -0.6, 0.84),
+    (117.0, 133.0, 10.5, 0.0, 0.41),
+    (109.0, 125.0, 9.0, 0.0, 0.06),
+    (32.0, 108.0, 8.0, 0.0, 0.10),
+    (14.7, 86.0, 6.9, 0.0, 0.64),
+    (14.7, 86.0, 6.9, -10.0, 0.43),
+    (118.7, 134.7, 11.0, -10.0, 0.09),
+    (127.2, 143.2, 14.2, -19.3, 0.32),
+    (128.0, 144.0, 14.0, -26.8, 0.58)
 ]
 
 drip_materials = [
@@ -1376,11 +2357,11 @@ rect_loft(
     drip_materials, 3, cyclic=True
 )
 
-for bx in (-0.1005, 0.1005):
-    for by in (-0.1170, 0.1170):
+for bx in (-100.5, 100.5):
+    for by in (-117.0, 117.0):
         bolt(
-            offset(TOP, bx, by, 0.0001),
-            0.0072, 0.01035, False, STEEL
+            offset(TOP, bx, by, 0.1),
+            7.2, 10.35, False, STEEL
         )
 
 
@@ -1389,57 +2370,55 @@ for bx in (-0.1005, 0.1005):
 # ---------------------------------------------------------------------------
 
 rect_loft(TOP, [
-    (0.0268, 0.1048, 0.0104, -0.0003, 0.08),
-    (0.0268, 0.1048, 0.0104,  0.0018, 0.10),
-    (0.0137, 0.0844, 0.0061,  0.0018, 0.12),
-    (0.0137, 0.0844, 0.0061, -0.0003, 0.08)
+    (26.8, 104.8, 10.4, -0.3, 0.08),
+    (26.8, 104.8, 10.4, 1.8, 0.10),
+    (13.7, 84.4, 6.1, 1.8, 0.12),
+    (13.7, 84.4, 6.1, -0.3, 0.08)
 ], RUBBER, 3, cyclic=True)
 
 rect_loft(TOP, [
-    (0.0258, 0.1038, 0.0098, 0.0014, 0.15),
-    (0.0258, 0.1038, 0.0098, 0.0041, 0.52),
-    (0.0246, 0.1026, 0.0086, 0.0053, 0.64),
-    (0.0203, 0.0950, 0.0080, 0.0053, 0.32),
-    (0.0154, 0.0868, 0.0076, 0.0053, 0.81),
-    (0.0134, 0.0848, 0.0056, 0.0034, 0.98),
-    (0.0134, 0.0848, 0.0056, 0.0014, 0.65)
+    (25.8, 103.8, 9.8, 1.4, 0.15),
+    (25.8, 103.8, 9.8, 4.1, 0.52),
+    (24.6, 102.6, 8.6, 5.3, 0.64),
+    (20.3, 95.0, 8.0, 5.3, 0.32),
+    (15.4, 86.8, 7.6, 5.3, 0.81),
+    (13.4, 84.8, 5.6, 3.4, 0.98),
+    (13.4, 84.8, 5.6, 1.4, 0.65)
 ], [
     STEEL, BRIGHT, STEEL, BRIGHT,
     BRIGHT, BRIGHT, STEEL
 ], 3, cyclic=True)
 
-# Deep, dark sleeve beneath the polished guide.
-
 rect_loft(TOP, [
-    (0.0140, 0.0853, 0.0064, -0.0205, 0.02),
-    (0.0140, 0.0853, 0.0064,  0.0019, 0.04),
-    (0.0127, 0.0840, 0.0051,  0.0019, 0.06),
-    (0.0127, 0.0840, 0.0051, -0.0205, 0.02)
+    (14.0, 85.3, 6.4, -20.5, 0.02),
+    (14.0, 85.3, 6.4, 1.9, 0.04),
+    (12.7, 84.0, 5.1, 1.9, 0.06),
+    (12.7, 84.0, 5.1, -20.5, 0.02)
 ], DARKSTEEL, 2, cyclic=True)
 
 box(
     TOP,
-    0.0142, 0.0855,
-    -0.0218, -0.0198,
-    0.0062, 0.0,
+    14.2, 85.5,
+    -21.8, -19.8,
+    6.2, 0.0,
     RECESS, 2, 0.05
 )
 
 for sign in (-1, 1):
-    seal = offset(TOP, sign * 0.0082, 0, 0)
+    seal = offset(TOP, sign * 8.2, 0, 0)
 
     box(
         seal,
-        0.0049, 0.0818,
-        -0.0080, -0.0028,
-        0.0036, 0.00085,
+        4.9, 81.8,
+        -8.0, -2.8,
+        3.6, 0.85,
         RUBBER, 2, 0.20
     )
 
 for sy in (-1, 1):
     slotted_screw(
-        offset(TOP, 0, sy * 0.095, 0.00538),
-        0.00455, False
+        offset(TOP, 0, sy * 95.0, 5.38),
+        4.55, False
     )
 
 
@@ -1449,59 +2428,49 @@ for sy in (-1, 1):
 
 STOP = offset(TOP, stop_x, stop_y, 0.0)
 
-# Sealing washer.
-
 lathe(STOP, [
-    (0.0430, -0.0003, 0.10),
-    (0.0440,  0.0012, 0.18),
-    (0.0427,  0.0033, 0.12)
+    (43.0, -0.3, 0.10),
+    (44.0, 1.2, 0.18),
+    (42.7, 3.3, 0.12)
 ], RUBBER, 16)
 
-# Safety-yellow mounting flange.
-
 lathe(STOP, [
-    (0.0430, 0.0028, 0.32),
-    (0.0447, 0.0042, 0.76),
-    (0.0447, 0.0072, 0.89),
-    (0.0432, 0.0087, 0.75),
-    (0.0370, 0.0090, 0.15),
-    (0.0230, 0.0090, 0.07)
+    (43.0, 2.8, 0.32),
+    (44.7, 4.2, 0.76),
+    (44.7, 7.2, 0.89),
+    (43.2, 8.7, 0.75),
+    (37.0, 9.0, 0.15),
+    (23.0, 9.0, 0.07)
 ], YELLOW, 20)
 
-# Dark metal retaining gland.
-
 lathe(STOP, [
-    (0.0228, 0.0086, 0.15),
-    (0.0237, 0.0101, 0.61),
-    (0.0237, 0.0148, 0.72),
-    (0.0218, 0.0166, 0.50),
-    (0.0196, 0.0168, 0.24)
+    (22.8, 8.6, 0.15),
+    (23.7, 10.1, 0.61),
+    (23.7, 14.8, 0.72),
+    (21.8, 16.6, 0.50),
+    (19.6, 16.8, 0.24)
 ], DARKSTEEL, 16)
 
-# Protective rubber bellows.
-
 lathe(STOP, [
-    (0.0175, 0.0162, 0.06),
-    (0.0191, 0.0181, 0.17),
-    (0.0191, 0.0207, 0.18),
-    (0.0161, 0.0223, 0.11),
-    (0.0175, 0.0240, 0.14),
-    (0.0175, 0.0260, 0.13),
-    (0.0136, 0.0315, 0.08)
+    (17.5, 16.2, 0.06),
+    (19.1, 18.1, 0.17),
+    (19.1, 20.7, 0.18),
+    (16.1, 22.3, 0.11),
+    (17.5, 24.0, 0.14),
+    (17.5, 26.0, 0.13),
+    (13.6, 31.5, 0.08)
 ], RUBBER, 12)
 
 cylinder(
     STOP,
-    0.0135, 0.0290, 0.0434,
+    13.5, 29.0, 43.4,
     BRIGHT, 12, 0.0, 0.57
 )
 
-# Broad domed mushroom head.
-
 lathe(STOP, mushroom_profile, RED, 32)
 
-guard_radius = 0.0412
-guard_z = 0.0493
+guard_radius = 41.2
+guard_z = 49.3
 
 for i in range(3):
     a = PI * 0.5 + i * TAU / 3.0
@@ -1511,12 +2480,11 @@ for i in range(3):
 
     post = offset(STOP, gx, gy, 0)
 
-    # Integrated widened welded foot on each guard stanchion.
     lathe(post, [
-        (0.0053, 0.0081, 0.31),
-        (0.0051, 0.0101, 0.63),
-        (0.00355, 0.0127, 0.62),
-        (0.00355, guard_z, 0.72)
+        (5.3, 8.1, 0.31),
+        (5.1, 10.1, 0.63),
+        (3.55, 12.7, 0.62),
+        (3.55, guard_z, 0.72)
     ], [STEEL, BRIGHT, BRIGHT], 8)
 
     b = a + PI / 3.0
@@ -1524,18 +2492,16 @@ for i in range(3):
     slotted_screw(
         offset(
             STOP,
-            0.0340 * math.cos(b),
-            0.0340 * math.sin(b),
-            0.00905
+            34.0 * math.cos(b),
+            34.0 * math.sin(b),
+            9.05
         ),
-        0.00355,
-        False,
-        5
+        3.55, False, 5
     )
 
 torus(
     STOP,
-    guard_radius, 0.00355,
+    guard_radius, 3.55,
     guard_z,
     BRIGHT, 32, 8
 )
@@ -1545,22 +2511,22 @@ torus(
 # Rear hydraulic manifold
 # ---------------------------------------------------------------------------
 
-MANIFOLD = offset(REAR, 0, 0.276, 0)
+MANIFOLD = offset(REAR, 0, 276.0, 0)
 
 box(
     MANIFOLD,
-    0.0830, 0.0630,
-    -0.0004, 0.0018,
-    0.0090, 0.0,
+    83.0, 63.0,
+    -0.4, 1.8,
+    9.0, 0.0,
     RUBBER, 2, 0.09
 )
 
 rect_loft(MANIFOLD, [
-    (0.0800, 0.0600, 0.0070, 0.0014, 0.18),
-    (0.0815, 0.0615, 0.0085, 0.0029, 0.62),
-    (0.0815, 0.0615, 0.0085, 0.0098, 0.79),
-    (0.0800, 0.0600, 0.0070, 0.0113, 0.65),
-    (0.0740, 0.0540, 0.0050, 0.0113, 0.10)
+    (80.0, 60.0, 7.0, 1.4, 0.18),
+    (81.5, 61.5, 8.5, 2.9, 0.62),
+    (81.5, 61.5, 8.5, 9.8, 0.79),
+    (80.0, 60.0, 7.0, 11.3, 0.65),
+    (74.0, 54.0, 5.0, 11.3, 0.10)
 ], COVER, 2)
 
 for sx in (-1, 1):
@@ -1568,32 +2534,30 @@ for sx in (-1, 1):
         hex_head(
             offset(
                 MANIFOLD,
-                sx * 0.0660,
-                sz * 0.0460,
-                0.0113
+                sx * 66.0,
+                sz * 46.0,
+                11.3
             ),
-            0.0056,
-            -0.0002, 0.0041,
+            5.6,
+            -0.2, 4.1,
             STEEL
         )
 
 grease_nipple(
-    offset(MANIFOLD, 0.0, 0.021, 0.0114),
+    offset(MANIFOLD, 0.0, 21.0, 11.4),
     0.86
 )
 
-# Additional service nipple on the upper bearing housing.
-
-TOP_NIPPLE = offset(TOP, -0.068, 0.083, 0)
+TOP_NIPPLE = offset(TOP, -68.0, 83.0, 0)
 
 washer(
     TOP_NIPPLE,
-    0.0088, -0.0002, 0.0018,
+    8.8, -0.2, 1.8,
     DARKSTEEL, 10
 )
 
 grease_nipple(
-    offset(TOP_NIPPLE, 0, 0, 0.0016),
+    offset(TOP_NIPPLE, 0, 0, 1.6),
     0.88
 )
 
@@ -1614,54 +2578,48 @@ def bezier(a, b, c, d, t):
 
 
 for sign in (-1, 1):
-    x_port = sign * 0.0370
-    z_port = 0.255 if sign < 0 else 0.297
+    x_port = sign * 37.0
+    z_port = 255.0 if sign < 0 else 297.0
 
-    x_base = sign * 0.0475
-    y_base = 0.1260
-    y_hose = 0.1370
+    x_base = sign * 47.5
+    y_base = 126.0
+    y_hose = 137.0
 
-    bend_r = 0.0220
+    bend_r = 22.0
 
     elbow_bottom = z_port - bend_r
-    crimp_top = elbow_bottom - 0.0190
-    crimp_bottom = crimp_top - 0.0460
+    crimp_top = elbow_bottom - 19.0
+    crimp_bottom = crimp_top - 46.0
 
     boot = offset(WORLD, x_base, y_base, 0)
 
-    # Deck penetration retaining collar.
-
     lathe(boot, [
-        (0.0175, 0.0177, 0.16),
-        (0.0184, 0.0215, 0.35),
-        (0.0163, 0.0252, 0.24)
+        (17.5, 17.7, 0.16),
+        (18.4, 21.5, 0.35),
+        (16.3, 25.2, 0.24)
     ], DARKSTEEL, 10)
 
-    # Tapered rubber strain relief.
-
     lathe(boot, [
-        (0.0154, 0.0242, 0.10),
-        (0.0156, 0.0270, 0.19),
-        (0.0145, 0.0310, 0.16),
-        (0.0122, 0.0360, 0.12),
-        (0.0113, 0.0415, 0.08)
+        (15.4, 24.2, 0.10),
+        (15.6, 27.0, 0.19),
+        (14.5, 31.0, 0.16),
+        (12.2, 36.0, 0.12),
+        (11.3, 41.5, 0.08)
     ], RUBBER, 10)
 
-    # Curved hose with vertical tangency at each coupling.
-
-    a = Vector((x_base, y_base, 0.0320))
-    b = Vector((x_base, y_base, 0.0840))
+    a = Vector((x_base, y_base, 32.0))
+    b = Vector((x_base, y_base, 84.0))
 
     c = Vector((
         x_port,
         y_hose,
-        crimp_bottom - 0.059
+        crimp_bottom - 59.0
     ))
 
     d = Vector((
         x_port,
         y_hose,
-        crimp_bottom + 0.0050
+        crimp_bottom + 5.0
     ))
 
     hose_path = [
@@ -1669,56 +2627,52 @@ for sign in (-1, 1):
         for i in range(9)
     ]
 
-    sweep(hose_path, 0.0107, HOSE, 12, 0.13)
-
-    # Swaged steel ferrule with circumferential crimp bands.
+    sweep(hose_path, 10.7, HOSE, 12, 0.13)
 
     ferrule = offset(
         WORLD, x_port, y_hose, crimp_bottom
     )
 
     lathe(ferrule, [
-        (0.0115, -0.0020, 0.25),
-        (0.0130,  0.0000, 0.61),
-        (0.0130,  0.0040, 0.76),
-        (0.0122,  0.0052, 0.32),
-        (0.0122,  0.0118, 0.26),
-        (0.0129,  0.0128, 0.70),
-        (0.0129,  0.0164, 0.70),
-        (0.0122,  0.0175, 0.32),
-        (0.0122,  0.0285, 0.28),
-        (0.0129,  0.0296, 0.69),
-        (0.0129,  0.0334, 0.73),
-        (0.0122,  0.0345, 0.28),
-        (0.0122,  0.0437, 0.45),
-        (0.0111,  0.0460, 0.52)
+        (11.5, -2.0, 0.25),
+        (13.0, 0.0, 0.61),
+        (13.0, 4.0, 0.76),
+        (12.2, 5.2, 0.32),
+        (12.2, 11.8, 0.26),
+        (12.9, 12.8, 0.70),
+        (12.9, 16.4, 0.70),
+        (12.2, 17.5, 0.32),
+        (12.2, 28.5, 0.28),
+        (12.9, 29.6, 0.69),
+        (12.9, 33.4, 0.73),
+        (12.2, 34.5, 0.28),
+        (12.2, 43.7, 0.45),
+        (11.1, 46.0, 0.52)
     ], FITTING, 12)
 
     cylinder(
         ferrule,
-        0.0114,
-        0.0455, 0.0482,
+        11.4,
+        45.5, 48.2,
         RUBBER, 10
     )
 
     hex_head(
         ferrule,
-        0.0143,
-        0.0478, 0.0613,
+        14.3,
+        47.8, 61.3,
         FITTING
     )
 
     cylinder(
         ferrule,
-        0.0100,
-        0.0608, 0.0660,
+        10.0,
+        60.8, 66.0,
         BRIGHT, 10, 0.0, 0.65
     )
 
-    # Ninety-degree formed steel hydraulic elbow.
-
     bend = [
-        (x_port, y_hose, elbow_bottom - 0.0040)
+        (x_port, y_hose, elbow_bottom - 4.0)
     ]
 
     for j in range(6):
@@ -1730,52 +2684,56 @@ for sign in (-1, 1):
             elbow_bottom + bend_r * math.sin(t)
         ))
 
-    bend.append((x_port, 0.1084, z_port))
+    bend.append((x_port, 108.4, z_port))
 
-    sweep(bend, 0.0082, FITTING, 10, 0.55)
-
-    # Manifold port boss, sealing washer and wrench flats.
+    sweep(bend, 8.2, FITTING, 10, 0.55)
 
     port = frame(
-        (x_port, back_y + 0.0113, z_port),
+        (x_port, back_y + 11.3, z_port),
         -X, Z, Y
     )
 
     washer(
         port,
-        0.0171, -0.00025, 0.0028,
+        17.1, -0.25, 2.8,
         DARKSTEEL, 12
     )
 
     cylinder(
         port,
-        0.0144,
-        0.0024, 0.0051,
+        14.4,
+        2.4, 5.1,
         FITTING, 10, 0.0, 0.53
     )
 
     hex_head(
         port,
-        0.0156,
-        0.0046, 0.0155,
+        15.6,
+        4.6, 15.5,
         FITTING
     )
 
     lathe(port, [
-        (0.0115, 0.0150, 0.36),
-        (0.0115, 0.0175, 0.61),
-        (0.0091, 0.0193, 0.65)
+        (11.5, 15.0, 0.36),
+        (11.5, 17.5, 0.61),
+        (9.1, 19.3, 0.65)
     ], BRIGHT, 12)
 
 
 # ---------------------------------------------------------------------------
-# Assemble and validate the single finished mesh
+# Assemble and validate the finished mesh
 # ---------------------------------------------------------------------------
 
-# Every polygon is simple and has a known triangulation cost.
-# No modifiers can increase this count after construction.
-
 planned_triangles = sum(len(poly) - 2 for poly in faces)
+
+assert planned_triangles <= 12000, (
+    "NetControlStand planned triangle count is %d"
+    % planned_triangles
+)
+
+assert len(verts) == len(abrasion)
+assert len(faces) == len(face_materials)
+assert len(faces) == len(face_smooth)
 
 mesh = bpy.data.meshes.new("NetControlStand")
 mesh.from_pydata(verts, [], faces)
@@ -1792,8 +2750,6 @@ for poly, material, smoothing in zip(
     poly.material_index = material
     poly.use_smooth = smoothing
 
-# Geometric edge-wear weights survive the single-mesh assembly.
-
 wear_attribute = mesh.attributes.new(
     name="Wear",
     type='FLOAT',
@@ -1809,7 +2765,11 @@ bm.verts.ensure_lookup_table()
 bm.edges.ensure_lookup_table()
 bm.faces.ensure_lookup_table()
 
-# All individual solids are closed. Recalculate their outward normals.
+assert all(edge.is_manifold for edge in bm.edges), (
+    "Unexpected open edge in NetControlStand"
+)
+
+# Orient each closed connected solid independently.
 
 bmesh.ops.recalc_face_normals(
     bm,
@@ -1818,7 +2778,43 @@ bmesh.ops.recalc_face_normals(
 
 bm.normal_update()
 
-# Preserve hard machined transitions and smooth curved silhouettes.
+# Verify signed volume for every connected component, including annular parts.
+
+remaining = set(bm.faces)
+
+while remaining:
+    first = remaining.pop()
+    stack = [first]
+    component = []
+
+    while stack:
+        current = stack.pop()
+        component.append(current)
+
+        for edge in current.edges:
+            for neighbor in edge.link_faces:
+                if neighbor in remaining:
+                    remaining.remove(neighbor)
+                    stack.append(neighbor)
+
+    reference = component[0].verts[0].co.copy()
+    signed_volume_six = 0.0
+
+    for poly in component:
+        coordinates = [v.co - reference for v in poly.verts]
+        root = coordinates[0]
+
+        for i in range(1, len(coordinates) - 1):
+            signed_volume_six += root.dot(
+                coordinates[i].cross(coordinates[i + 1])
+            )
+
+    if signed_volume_six < 0.0:
+        bmesh.ops.reverse_faces(bm, faces=component)
+
+bm.normal_update()
+
+# Retain crisp machined boundaries and smooth cylindrical silhouettes.
 
 crease_limit = math.cos(math.radians(47.0))
 
@@ -1835,10 +2831,6 @@ for edge in bm.edges:
         and f0.normal.dot(f1.normal) > crease_limit
     )
 
-assert all(edge.is_manifold for edge in bm.edges), (
-    "Unexpected open edge in NetControlStand"
-)
-
 bm.to_mesh(mesh)
 bm.free()
 
@@ -1851,15 +2843,18 @@ assert triangles <= 12000, (
     "NetControlStand triangle count is %d" % triangles
 )
 
-obj = bpy.data.objects.new("NetControlStand", mesh)
-bpy.context.scene.collection.objects.link(obj)
+assert triangles == planned_triangles
 
-obj.location = (0.0, 0.0, 0.0)
-obj.rotation_euler = (0.0, 0.0, 0.0)
-obj.scale = (1.0, 1.0, 1.0)
+assert "Wear" in mesh.attributes
+assert len(mesh.uv_layers) == 0
 
-obj["triangle_count"] = triangles
-obj["planned_triangle_count"] = planned_triangles
+for material in materials:
+    principled_nodes = [
+        n for n in material.node_tree.nodes
+        if n.bl_idname == "ShaderNodeBsdfPrincipled"
+    ]
+
+    assert len(principled_nodes) == 1
 
 bounds_min = [
     min(v.co[i] for v in mesh.vertices)
@@ -1874,15 +2869,22 @@ bounds_max = [
 assert abs(bounds_min[2]) < 0.00001
 assert abs(bounds_max[2] - 1.080) < 0.00001
 
-assert abs(
-    (bounds_max[0] - bounds_min[0]) - 0.270
-) < 0.00001
+assert abs(bounds_min[0] + 0.135) < 0.00001
+assert abs(bounds_max[0] - 0.135) < 0.00001
 
-assert abs(
-    (bounds_max[1] - bounds_min[1]) - 0.320
-) < 0.00001
+assert abs(bounds_min[1] + 0.160) < 0.00001
+assert abs(bounds_max[1] - 0.160) < 0.00001
 
-assert len(mesh.uv_layers) == 0
+obj = bpy.data.objects.new("NetControlStand", mesh)
+bpy.context.scene.collection.objects.link(obj)
+
+obj.location = (0.0, 0.0, 0.0)
+obj.rotation_euler = (0.0, 0.0, 0.0)
+obj.scale = (1.0, 1.0, 1.0)
+
+obj["triangle_count"] = triangles
+obj["planned_triangle_count"] = planned_triangles
+obj["weathering_seed"] = 17423
 
 obj.select_set(True)
 bpy.context.view_layer.objects.active = obj
