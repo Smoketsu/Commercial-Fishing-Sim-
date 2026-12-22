@@ -44,6 +44,8 @@ More detail: [mate's guide to the chart](Docs/Navigator-Guide.md) · [reading a 
 
 **Host test company** on the start screen makes a separate company where the host can add money, fit gear, pick the day, weather and time, and sail alone. It never touches a real save. See the [test menu guide](Docs/Test-Menu.md).
 
+Between trips, press **Esc** at the desk to [walk around the harbor](Docs/Harbor-1.7.md) and shop at the quay.
+
 ## Practice trials
 
 The first six are buttons on the Tin Minnow start screen. The others each have their own scene. The menu command creates that scene in Unity. Every trial except Bell Bank can be hosted on a local network at the UDP port shown. Guests use the join button in the same trial, which for the net rig is **Join net rig**, for net fishing is **Join net fishing**, for the longline kit is **Join longline kit** and for the Blue Heron is **Join Blue Heron**.
@@ -205,12 +207,12 @@ These are the names and values you are most likely to meet:
 
 | Name | Where | Meaning |
 | --- | --- | --- |
-| `Protocol` = 17 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | Network version of the company game and ordinary practice. Host and guests must match. Raise it when the layout of network data changes. |
+| `Protocol` = 34 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | Network version of the company game and ordinary practice. Host and guests must match. Raise it when the layout of network data changes. |
 | `NetPracticeProtocol` = 21 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net practice. |
 | `LinePracticeProtocol` = 22 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Tin Minnow longline practice. |
 | `NetFishingProtocol` = 24 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net fishing practice. |
-| `MINNOW_COMMERCIAL` | Unity scripting define, off by default | Turns on the [commercial ledger trial](Docs/Operations/README.md). It changes `Protocol` to 23 and uses separate saves. |
-| `TestProtocol` = 25 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same as `Protocol`, for test companies. |
+| `MINNOW_COMMERCIAL` | Unity scripting define, off by default | Turns on the [commercial ledger trial](Docs/Operations/README.md). It changes `Protocol` to 36 and uses separate saves. |
+| `TestProtocol` = 35 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same as `Protocol`, for test companies. |
 | `HeronPracticeProtocol` = 26 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Blue Heron practice in the main game. |
 | `MINNOW_NO_TEST_MENU` | Unity scripting define, off by default | Leaves the [test menu](Docs/Test-Menu.md) out of a build. |
 | `-Project` | `Tools/Install.ps1` | Path of the Unity project to install into. |
