@@ -1,0 +1,67 @@
+{
+  "about": "Walking layout for the Northbound R6 trial. Points are [starboard, up, forward] metres from the transom centre at main deck height, which is Unity x, y, z. Read by NorthboundWalk.cs and by Tools/Northbound/R6/WalkCheck.py. Field meanings are in Docs/Northbound/R6/Walkable.md.",
+  "spawn": [0, 0, 10.9],
+  "body": {"radius": 0.25, "height": 1.78, "eye": 1.63, "step": 0.3, "slope": 56},
+  "ignore": ["Crew - ", "Outfit - ", "Berth 0", "Mast - ", "Display - ", "Line", "Load", "Mess - supper", "Rack - lashings"],
+  "ramps": [
+    {"name": "Bridge stair", "low": [-1.66, 0, 8.83], "high": [-1.66, 3.15, 6.353], "width": 1.04},
+    {"name": "Engine stair", "low": [-1.68, -2.85, 8.885], "high": [-1.68, 0, 6.66], "width": 1.04},
+    {"name": "Bow stair", "low": [-1.595, -2.85, 29.79], "high": [-1.595, 0, 27.05], "width": 1.14}
+  ],
+  "treads": [
+    {"name": "Engine stair tread 11", "min": [-2.24, -0.515, 6.785], "max": [-1.12, -0.465, 7.015]},
+    {"name": "Engine stair tread 12", "min": [-2.24, -0.30, 6.62], "max": [-1.12, -0.25, 6.85]},
+    {"name": "Engine stair landing", "min": [-2.24, -0.08, 6.30], "max": [-1.12, 0, 6.68]}
+  ],
+  "cuts": [
+    {"name": "Deck seam line crossing the open stairwell", "mesh": "Rail", "min": [-4.51, -0.005, 8.08], "max": [4.51, 0.02, 8.12]},
+    {"name": "Rail across the foot of the bridge stair", "mesh": "House", "min": [-2.21, 0.899, 8.625], "max": [-1.09, 0.961, 8.695]},
+    {"name": "Cables across the engine stair", "mesh": "Engineering - prior refit", "min": [-1.95, -0.66, 6.45], "max": [-1.55, -0.53, 8.25]},
+    {"name": "Two lamps hung in the engine stairwell", "mesh": "Engineering - prior refit", "min": [-1.66, -0.45, 5.85], "max": [-1.20, -0.24, 9.40]}
+  ],
+  "ladders": [
+    {"name": "Hold ladder", "path": [2.82, -2.85, 10.95, 2.82, -2.85, 10.82, 2.82, 0.05, 10.82, 2.82, 0, 11.75]},
+    {"name": "Foredeck ladder", "path": [-3.0, 0, 25.6, -3.0, 0, 25.7, -3.0, 2.45, 25.7, -3.0, 2.38, 27.25]}
+  ],
+  "lamps": [
+    {"at": [0, 5.15, 7.6], "range": 4.5, "power": 45000}, {"at": [0, 5.15, 3.6], "range": 4.5, "power": 45000},
+    {"at": [0, 2.45, 2.1], "range": 4, "power": 40000}, {"at": [0, 2.45, 4.6], "range": 4, "power": 40000},
+    {"at": [0, 2.45, 7.5], "range": 4.5, "power": 45000}, {"at": [2.2, 2.4, 6.9], "range": 3.5, "power": 35000},
+    {"at": [-1.6, 1.95, 27.9], "range": 4, "power": 45000}, {"at": [1.6, 1.95, 27.9], "range": 4, "power": 45000},
+    {"at": [0, -0.65, 11.5], "range": 5, "power": 60000}, {"at": [0, -0.65, 14.2], "range": 5, "power": 60000},
+    {"at": [0, -0.65, 17], "range": 5, "power": 60000}, {"at": [0, -0.65, 19.1], "range": 5, "power": 60000},
+    {"at": [0, -0.65, 21.5], "range": 5, "power": 60000}, {"at": [0, -0.65, 24.2], "range": 5, "power": 60000},
+    {"at": [0, -0.65, 26.2], "range": 5, "power": 60000}, {"at": [0, -0.65, 29.1], "range": 5, "power": 60000},
+    {"at": [-1.7, -0.6, 9.3], "range": 5, "power": 60000}, {"at": [1.6, -0.6, 8.2], "range": 5, "power": 60000},
+    {"at": [1.8, -0.6, 3.6], "range": 5, "power": 60000}, {"at": [-1.5, -0.6, 3.6], "range": 5, "power": 60000}
+  ],
+  "posts": [
+    {"name": "Helm", "duty": "Hold the heading and watch the brake operator.", "figure": "", "floor": 3.15, "eye": [0.105, 4.65, 8.23], "yaw": 0, "pitch": 23},
+    {"name": "Haul window", "duty": "Watch the hauling rail and call the approach.", "figure": "Crew - Skipper", "floor": 3.15, "eye": [1.964, 4.775, 8.97], "yaw": 7, "pitch": 16},
+    {"name": "Chart desk", "duty": "Plot the next string of pots.", "figure": "", "floor": 3.15, "eye": [0.91, 4.73, 5.66], "yaw": 127, "pitch": 19},
+    {"name": "Hauler brake", "duty": "Control the haul speed and the brake.", "figure": "Crew - Brake", "floor": 0, "eye": [1.55, 1.68, 18.03], "yaw": 38, "pitch": 14},
+    {"name": "Hook and guide", "duty": "Guide the pot to the table and secure the latch.", "figure": "Crew - Hook", "floor": 0, "eye": [3.73, 1.63, 18.39], "yaw": -21, "pitch": 24},
+    {"name": "Rack crane", "duty": "Lift pots between the rack and the table.", "figure": "", "floor": 0, "eye": [-3.65, 1.64, 16.43], "yaw": 48, "pitch": -21},
+    {"name": "Intake runner", "duty": "Carry baskets from the table to the intake.", "figure": "Crew - Runner", "floor": 0, "eye": [2.07, 1.63, 22.94], "yaw": -6, "pitch": 29},
+    {"name": "Sorting room", "duty": "Sort crab as it comes down from the intake.", "figure": "", "floor": -2.85, "eye": [-0.082, -1.228, 25.86], "yaw": 158, "pitch": 11},
+    {"name": "Manual bypass", "duty": "Work the hand bench when the line stops.", "figure": "", "floor": -2.85, "eye": [0.173, -1.27, 21.47], "yaw": -61, "pitch": 17},
+    {"name": "Live wells", "duty": "Check water flow and move refused crab.", "figure": "Crew - Tank", "floor": -2.85, "eye": [-0.038, -1.23, 19.63], "yaw": 177, "pitch": 24},
+    {"name": "Engine room", "duty": "Watch the engine and the pump load.", "figure": "Crew - Engineer", "floor": -2.85, "eye": [1.649, -1.249, 8.485], "yaw": 199, "pitch": 11},
+    {"name": "Recovery ladder", "duty": "Stand by to recover anyone overboard.", "figure": "", "floor": 0, "eye": [-2.695, 1.54, 0.835], "yaw": 143, "pitch": 51}
+  ],
+  "tour": [
+    {"at": [0, 0, 9.35]}, {"at": [-1.66, 0, 9.35]}, {"at": [-1.66, 3.15, 5.79]}, {"at": [-0.6, 3.15, 5.79]},
+    {"at": [-0.6, 3.15, 7.31]}, {"at": [1.08, 3.15, 7.38]}, {"at": [1.16, 3.15, 8.85]}, {"at": [1.72, 3.15, 8.85]},
+    {"at": [1.16, 3.15, 8.85]}, {"at": [1.08, 3.15, 7.38]}, {"at": [-0.6, 3.15, 7.31]}, {"at": [-0.6, 3.15, 5.79]},
+    {"at": [-1.66, 3.15, 5.79]}, {"at": [-1.66, 0, 9.35]}, {"at": [0, 0, 9.35]}, {"at": [0, 0, 6.02]},
+    {"at": [-1.68, 0, 6.02]}, {"at": [-1.68, -2.85, 9.3]}, {"at": [1.65, -2.85, 9.3]}, {"at": [1.65, -2.85, 8.5]},
+    {"at": [1.65, -2.85, 9.3]}, {"at": [-1.68, -2.85, 9.3]}, {"at": [-1.68, 0, 6.02]}, {"at": [0, 0, 6.02]},
+    {"at": [0, 0, 0.675]}, {"at": [-2, 0, 0.675]}, {"at": [-3.34, 0, 0.67]}, {"at": [-3.38, 0, 1.44]},
+    {"at": [-3.38, 0, 25.0]}, {"at": [-3.0, 0, 25.6]}, {"at": [-3.0, 2.38, 27.25], "ladder": true}, {"at": [-0.25, 2.38, 27.25]},
+    {"at": [-0.25, 2.38, 30.5]}, {"at": [-0.25, 2.38, 27.25]}, {"at": [-3.0, 2.38, 27.25]}, {"at": [-3.0, 0, 25.6], "ladder": true},
+    {"at": [-3.2, 0, 25.38]}, {"at": [-1.62, 0, 25.38]}, {"at": [-1.6, 0, 26.6]}, {"at": [-1.6, -2.85, 30.1]},
+    {"at": [0, -2.85, 30.1]}, {"at": [0, -2.85, 11.0]}, {"at": [2.82, -2.85, 10.95]}, {"at": [2.82, 0, 11.75], "ladder": true},
+    {"at": [3.3, 0, 12.2]}, {"at": [3.3, 0, 16.6]}, {"at": [0.05, 0, 17.0]}, {"at": [0.4, 0, 19.5]},
+    {"at": [1.45, 0, 21.79]}, {"at": [1.21, 0, 22.24]}, {"at": [0.82, 0, 22.78]}, {"at": [0.82, 0, 23.4]}
+  ]
+}
