@@ -128,7 +128,8 @@ namespace Minnow.Heron
             for(int n=0;n<2;n++)
             {
                 var p=t.Pushers[n];var tool=tools[n];
-                if(p.Seat<0)
+                // Nothing is sent while nobody stands on deck, so a guest may still know a holder who has fallen over the side.
+                if(p.Seat<0 || !w.Crew[p.Seat].Active)
                 {
                     // Upright against the starboard bulwark, either side of the place to take them.
                     tool.localPosition=new Vector3(2.35f,.4f,HeronTrawl.Rack.Y+(n==0?-.78f:.78f));

@@ -58,14 +58,16 @@ namespace Minnow
         static int Count(uint bits){int n=0;for(;bits!=0;bits&=bits-1)n++;return n;}
         static FishLot Take(List<FishLot> from,int at=0){var lot=from[at];from.RemoveAt(at);return lot;}
 
-        // Copies the real crew into the plant, so its reach tests see where everybody stands.
-        internal void Mirror(Sailor[] crew,Command[] inputs)
+        // Copies the real crew into the plant, so its reach tests see where everybody stands. hull: places the ones who are in the air.
+        internal void Mirror(Sailor[] crew,Command[] inputs,Frame hull)
         {
             astern=false;
             for(int i=0;i<6;i++)
             {
                 var s=crew[i];
-                astern|=s.Id!=0 && s.Local && s.Mode!=Mode.Ghost && HeronHull.CodEnd.Contains(s.Pos,Deck.Radius,1.78f);
+                V feet=s.Local?s.Pos:hull.Local(s.Pos);
+                if(!s.Local && feet.Y>-.9f)feet.Y=0; // A jump ends on this spot.
+                astern|=s.Id!=0 && s.Mode!=Mode.Ghost && HeronHull.CodEnd.Contains(feet,Deck.Radius,1.78f);
                 if(seats[i]!=s.Id){Trawl.PutBack(i);Plant.Crew[i]=new Hand();seats[i]=s.Id;}
                 var h=Plant.Crew[i];
                 h.Active=s.Id!=0 && s.Mode==Mode.Deck;
@@ -303,7 +305,7 @@ namespace Minnow
                 next.Trawl=HeronTrawl.Read(new BinaryReader(trawl));
                 if(trawl.Position!=trawl.Length)return false;
             }
-            catch(IOException){return false;}
+            catch(Exception e) when(e is IOException || e is InvalidDataException){return false;} // The second is not an IOException.
             if(epoch==Epoch && next.Tick<=tick)return false;
             next.Fitted=true;Plant=next;HeronHull.Bagged=next.Trawl.Landed;Epoch=epoch;tick=next.Tick;
             InRing=data[4];Aboard=data[5];Booked=data[6];Tripped=(data[7]&1)!=0;Escaped=(data[7]&2)!=0;
@@ -345,7 +347,7 @@ namespace Minnow
         public static string Net(ShipPacket p)
         {
             var w=p.Plant;var t=w.Trawl;
-            if(t.On && w.NetPhase==3 && w.NetTime<=.1f)return "Stand clear of the stern";
+            if(t.On && w.NetPhase==3 && w.NetTime<=.1f && w.Power && Math.Abs(w.Knots)<3.5f)return "Stand clear of the stern";
             if(w.NetTime>0)
             {
                 string what=w.NetPhase==1?"Shooting":"Hauling";
@@ -353,7 +355,7 @@ namespace Minnow
                     $"{what}   {w.NetTime:F0} s";
             }
             if(t.Landed)return t.Open?"Cod end open":$"{t.Bag} fish in the cod end";
-            if(t.On)return w.NetPhase==0?"On the drum":p.Full?$"{t.Bag} fish   No room for more":
+            if(t.On)return w.NetPhase==0?"On the drum":p.Full?$"{t.Bag} fish   Enough for the hold":
                 (t.Shut?"Mouth shut   Tow faster":"Towing")+$"   {t.Bag} fish";
             if(w.NetPhase==2)return $"Set   {p.InRing} fish in the ring";
             return p.Escaped?"Too fast   Catch lost":"On the drum";
@@ -383,7 +385,7 @@ namespace Minnow
             bool crate=s.Hands>=HandPose.Crate; // Or a pusher.
             if(s.Mode!=Mode.Deck || s.Partner!=0 || s.Patch!=0 && job!=Chore.Ladder && job!=Chore.Escape && job!=Chore.Power ||
                 !crate && !CrewRules.Available(s,Box.Owner,Line.User))return false;
-            Ship.Mirror(Crew,null);
+            Ship.Mirror(Crew,null,hull);
             if(!Ship.Use(i,click,job,alt,Grounds,hull,Fishing.Hold.Clock))return false;
             var h=Ship.Plant.Crew[i];
             if(job==Chore.Ladder || job==Chore.Escape)
@@ -399,7 +401,7 @@ namespace Minnow
             if(Ship==null)return;
             for(int i=0;i<6;i++) // A crate falls when its carrier is knocked down, grabbed or washed away.
                 if((Ship.Plant.Crew[i].Box || Ship.Trawl.Holds(i)) && (Crew[i].Mode!=Mode.Deck || Crew[i].Partner!=0))DropCrate(Crew[i].Id);
-            Ship.Mirror(Crew,inputs);
+            Ship.Mirror(Crew,inputs,hull);
             Ship.Step(Grounds,hull,Throttle,Risk.Water.Pump!=0,Readings.Red!=0,Fishing.Hold.Clock);
             for(int i=0;i<6;i++)
             {

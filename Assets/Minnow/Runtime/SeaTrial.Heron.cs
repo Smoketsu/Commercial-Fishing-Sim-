@@ -95,7 +95,10 @@ namespace Minnow
         // Guest, once per tick. Runs gates, winch time and sliding crates on until the next packet replaces them.
         void PredictShip()
         {
-            if(Plant!=null && Time.unscaledTime-shipReceived<.5f)Plant.Step();
+            if(Plant==null || Time.unscaledTime-shipReceived>=.5f)return;
+            // Only the host knows that the stern is clear, so only the host ends a haul of the trawl.
+            if(Plant.Trawl.On && Plant.NetPhase==3)Plant.NetTime=Mathf.Max(Plant.NetTime,.1f);
+            Plant.Step();
         }
 
         // Crew slot of this player in the plant, or -1 while the hands are needed elsewhere.

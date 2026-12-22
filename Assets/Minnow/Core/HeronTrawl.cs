@@ -55,6 +55,9 @@ namespace Minnow.Heron
         readonly List<Catch> hopper=new List<Catch>(); // Under the hatch, waiting for a full box of one school.
         readonly List<long> claims=new List<long>();   // Population claims of the fish in the towed net.
         readonly int[] nextThrow=new int[6];           // Plant tick at which each crew slot may throw again.
+        readonly int[] nextRack=new int[6];            // Plant tick at which each crew slot may take or hang up a pusher again.
+        const int pause=50;                            // Ticks after a change of gear or pusher in which a second press does nothing.
+        int nextGear,now;                              // Plant tick at which the gear may change again, and the tick of the last Step.
         Bed bed=new Bed();
         int bags,opened;                               // Bags opened so far, and the plant tick of the last untying.
 
@@ -100,11 +103,15 @@ namespace Minnow.Heron
         {
             switch(job)
             {
-                case Job.Gear:On=!On;return true;
+                case Job.Gear: // Two people who press together must not swap it there and back.
+                    if(w.Tick<nextGear)return false;
+                    nextGear=w.Tick+pause;On=!On;return true;
                 case Job.Untie:Untie(w.Tick);return true;
                 case Job.Rack:
+                    if(w.Tick<nextRack[seat])return false;
                     if(Holds(seat)){PutBack(seat);return true;}
                     int free=Held(-1); // A pusher still on the rack.
+                    nextRack[seat]=w.Tick+pause;
                     Pushers[free]=new Pusher{Seat=seat,Yaw=w.Crew[seat].Yaw*.017453293f};
                     return true;
                 case Job.Toss:
@@ -117,7 +124,8 @@ namespace Minnow.Heron
         internal void PutBack(int seat)
         {
             int n=Held(seat);
-            if(n>=0)Pushers[n]=new Pusher{Seat=-1};
+            if(n<0)return;
+            Pushers[n]=new Pusher{Seat=-1};nextRack[seat]=now+pause;
         }
         static int Boxes(params List<Catch>[] lists)
         {
@@ -191,7 +199,7 @@ namespace Minnow.Heron
                 if(f.State==Phase.Falling)hopper.Add(kept[i]);
                 else Spill(kept[i],f.Center,F.Zero,MathF.Atan2(f.B.X-f.A.X,f.B.Y-f.A.Y));
             }
-            Open=true;opened=tick;
+            Open=true;opened=tick;List(); // The slots have changed, and a throw names one of them.
         }
         void Spill(Catch fish,F at,F speed,float yaw)
         {
@@ -201,6 +209,7 @@ namespace Minnow.Heron
         // One tick on deck. packed: called with each box that is ready for the sorting table.
         internal void Step(HeronWatch w,Action<FishLot> packed)
         {
+            now=w.Tick;
             if(Open && (w.Tick-opened)%10==1)
                 for(int lane=0;lane<7 && net.Count>0;lane++) // Side by side, spaced as in the deck practice.
                 {
@@ -236,6 +245,10 @@ namespace Minnow.Heron
                 }
             }
             Pack(packed);
+            List();
+        }
+        void List() // Fills Loose from the bed.
+        {
             Loose.Clear();
             for(int i=0;i<deck.Count;i++)
             {

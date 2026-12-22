@@ -295,6 +295,8 @@ namespace Minnow.Heron
                 trawl??=new TrawlView(deck,paint);
                 trawl.Show(w,me,yaw,SeaLevel);
             }
+            if(me<0||!w.Crew[me].Active) // Off the deck the loop below never reaches the arms.
+                for(int j=0;j<2;j++){arms[j].gameObject.SetActive(false);hands[j].gameObject.SetActive(false);}
             for(int i=0;i<6;i++){
                 var h=w.Crew[i];var p=h.Pos;
                 bool show=!fitted&&h.Active&&(i!=me||outside)&&!(outside&&h.Lower);
