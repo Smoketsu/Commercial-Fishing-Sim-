@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Minnow.Icing;
 using V=System.Numerics.Vector3;
 
@@ -85,6 +86,34 @@ namespace Minnow
             Check(IceGuide.Aim(w.ShowIce(1,1),feet,270,20,1.63f)==port && IceGuide.Hint(w.ShowIce(1,1),mallet,port,feet).Contains("under 1 kg") && w.Ice.Strike(port)==Icing.Hit.Broke,"Last 200 g");
             w.Ice.Place(port,IceField.Skin-1);
             Check(IceGuide.Aim(w.ShowIce(2,1),feet,270,20,1.63f)==-1 && w.Ice.Strike(port)==Icing.Hit.Bare,"Bare metal");
+        });
+
+        // The drawn ice grows out of the boat, hangs down, faces outward and is the same on every screen.
+        static void BoatIceShapes()=>BothBoats(()=>
+        {
+            var plan=BoatIce.Plan;
+            for(int i=0;i<plan.Patches.Length;i++)
+            {
+                var c=new IceCrust(i);var again=new IceCrust(i);string id=plan.Patches[i].Id;
+                Check(c.Base.Count<65000 && c.Base.SequenceEqual(again.Base) && c.Grow.SequenceEqual(again.Grow),id+" differs between screens");
+                Check(c.Grow.All(g=>g.Length()<.9f),id+" flies off the boat");
+                V Full(int k)=>c.Base[k]+c.Grow[k];                       // a point at fullness 1
+                int wrong=0;                                               // crust triangles whose visible side turns towards the boat
+                for(int k=0;k<c.Crust.Count;k+=3)
+                {
+                    int a=c.Crust[k],b=c.Crust[k+1],d=c.Crust[k+2];
+                    if(V.Dot(V.Cross(Full(b)-Full(a),Full(d)-Full(a)),c.Grow[a]+c.Grow[b]+c.Grow[d])<0)wrong++;
+                }
+                Check(wrong<c.Crust.Count/3*.03,id+" is inside out: "+wrong+" of "+c.Crust.Count/3);
+                float held=0;                                              // m^3 times 6 inside the icicles. Negative when they are inside out
+                for(int k=0;k<c.Icicles.Count;k+=3)
+                {
+                    V o=c.Base[c.Icicles[k]/16*16];                        // any point near them
+                    held+=V.Dot(Full(c.Icicles[k])-o,V.Cross(Full(c.Icicles[k+1])-o,Full(c.Icicles[k+2])-o));
+                }
+                Check(c.Icicles.Count>0 && held>0 && c.Icicles.Min(k=>c.Grow[k].Y)<-.05f,id+" icicles");
+            }
+            Check(IceCrust.Fullness(0,2)==0 && IceCrust.Fullness(150000,2)==1 && IceCrust.Fullness(9000000,2)<1.5f,"Fullness");
         });
 
         static void BoatIceTools()=>BothBoats(()=>
