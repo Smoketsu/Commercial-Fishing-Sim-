@@ -24,6 +24,9 @@ FACES = {
     "alarm": dict(brow=((.014, -16), (.014, -16)), lid=(0, 0), gaze=(0, 0), jaw=26, lip=(-.006, -.006)),
     "strain": dict(brow=((-.008, 24), (-.008, 24)), lid=(34, 28), gaze=(0, -5), jaw=6, lip=(-.010, -.010)),
     "suspicion": dict(brow=((-.007, 18), (.016, 2)), lid=(30, 20), gaze=(-24, 0), jaw=0, lip=(-.004, .002)),
+    "goofy": dict(brow=((.022, -14), (.004, 10)), lid=(6, 6), gaze=(0, 4), jaw=20, lip=(.024, .012), stray=13, tongue=.062, pop=(1.12, 1.0)),
+    "gleeful": dict(brow=((.024, -8), (.024, -8)), lid=(0, 14), gaze=(0, 0), jaw=27, lip=(.030, .030), stray=5, pop=(1.15, 1.15)),
+    "whoa": dict(brow=((.040, -18), (.034, -18)), lid=(0, 0), gaze=(0, 0), jaw=33, lip=(-.012, -.012), stray=-9, pop=(1.35, 1.5)),
     "sheepish": dict(brow=((.016, -20), (.016, -20)), lid=(16, 4), gaze=(20, -14), jaw=3, lip=(.012, .010)),
 }
 
@@ -114,6 +117,17 @@ def emote(rig, name):
         turn(rig, f"eye.{side}", spin(z, f["gaze"][0]) @ spin(x, -f["gaze"][1]))
         turn(rig, f"lidU.{side}", spin(x, f["lid"][0] - 52))
         turn(rig, f"lidD.{side}", spin(x, 44 - f["lid"][1]))
+        size = f.get("pop", (1, 1))[i]                       # eyes swell when startled
+        for bone in ("eye", "lidU", "lidD"):
+            b = rig.pose.bones[f"{bone}.{side}"]
+            b.scale = (size,) * 3
+        turn(rig, f"eye.{side}", spin(z, f.get("stray", 0) * s))
+    bpy.context.view_layer.update()
+    if f.get("tongue"):
+        b = rig.pose.bones["tongue"]
+        b.matrix = Matrix.Translation(-y * f["tongue"] + x * .012 + z * .012) @ b.matrix
+        bpy.context.view_layer.update()
+        turn(rig, "tongue", spin(x, 24))
     bpy.context.view_layer.update()
 
 
@@ -254,6 +268,11 @@ def fish(at, along, length=.42):
     bpy.context.collection.objects.link(o)
 
 
+def rise(rig):
+    """How much higher the shoulders are than on the base build, in metres."""
+    return rig.data.bones["arm.L"].head_local.z - 1.30
+
+
 def stand(rig, wide=.05, bend=.02, turn_out=0):
     """Plant both boots on the deck and lower the hips a little."""
     hips = rig.pose.bones["hips"]
@@ -292,25 +311,62 @@ def boast(rig, look):
     turn(rig, "chest", Quaternion((1, 0, 0), math.radians(5)))
     turn(rig, "clavicle.L", Quaternion((0, 1, 0), math.radians(-16)))
     turn(rig, "head", Quaternion((0, 0, 1), math.radians(24)) @ Quaternion((1, 0, 0), math.radians(-7)))
-    up = .80 * (look["limb"] - 1)
+    up = rise(rig)
     wrist = V((.52, -.20, 1.50 + up))
     reach(rig, "arm.L", "forearm.L", wrist, (.5, .3, -1))
     hand(rig, look, "L", (.25, -.35, 1), (-.45, -1, -.1))
     curl(rig, look, "L", 72, 50)
-    k = look["glove"]
+    k = look["grip"]
     p = rig.pose.bones["hand.L"]
     grip = p.head + (p.tail - p.head).normalized() * .115 * k + V((-.45, -1, -.1)).normalized() * .034 * k
     fish(grip + V((0, 0, -.03)), (.03, -.05, -1), .56)
-    reach(rig, "arm.R", "forearm.R", (-.275, -.06, .97 + up), (-1, .5, 0))
+    wide = -.215 - (rig.data.bones["arm.L"].head_local.x - .205) * 2.6     # outside the belly
+    reach(rig, "arm.R", "forearm.R", (wide - .10, -.05, 1.00 + up), (-1, .7, 0))
     hand(rig, look, "R", (.35, -.5, -.6), (.8, .3, -.2))
     curl(rig, look, "R", 62, 40)
+
+
+def flail(rig, look):
+    """Off balance on one leg, arms like loose rope."""
+    hips = rig.pose.bones["hips"]
+    turn(rig, "hips", Quaternion((0, 1, 0), math.radians(-7)))
+    ankle = rig.data.bones["foot.R"].head_local
+    plant(rig, "R", ankle + V((.03, 0, 0)), 14)
+    leg = rig.data.bones["thigh.L"].length + rig.data.bones["shin.L"].length
+    reach(rig, "thigh.L", "shin.L", hips.head + V((.34, -.30, -leg * .52)), (.7, -1, .3))
+    turn(rig, "foot.L", Quaternion((1, 0, 0), math.radians(-28)))
+    turn(rig, "chest", Quaternion((0, 1, 0), math.radians(16)))
+    turn(rig, "head", Quaternion((0, 1, 0), math.radians(-12)) @ Quaternion((0, 0, 1), math.radians(-10)))
+    for side, s, out, high in (("L", 1, .36, .30), ("R", -1, .43, .10)):
+        up = rig.pose.bones[f"arm.{side}"].head
+        reach(rig, f"arm.{side}", f"forearm.{side}", up + V((s * out, -.10, high)), (s, .3, -1.2))
+        hand(rig, look, side, (s * .5, -.1, 1) if s > 0 else (s, -.2, .4), (0, -1, .2))
+        curl(rig, look, side, 4, 0, spread=13)
+
+
+def tada(rig, look):
+    """Feet apart, belly out, arms flung wide."""
+    stand(rig, .085, .03)
+    for side, s in (("L", 1), ("R", -1)):
+        rest = rig.data.bones[f"foot.{side}"].head_local
+        plant(rig, side, rest + V((s * .09, 0, 0)), 24)
+    turn(rig, "spine", Quaternion((1, 0, 0), math.radians(-9)))
+    turn(rig, "head", Quaternion((0, 1, 0), math.radians(9)))
+    for side, s, high in (("L", 1, .20), ("R", -1, .12)):
+        up = rig.pose.bones[f"arm.{side}"].head
+        reach(rig, f"arm.{side}", f"forearm.{side}", up + V((s * .42, -.16, high)), (s * .3, .5, -1))
+        hand(rig, look, side, (s * .8, -.2, .7), (s * -.1, -1, .4))
+        curl(rig, look, side, 6, 0, spread=12)
+
+
+POSES = {"Barrel": ("boast", "gleeful"), "Beanpole": ("flail", "goofy"), "Nugget": ("tada", "whoa")}      # look -> pose, face
 
 
 def rail(rig, look, high=0.0):
     """Leaning back against a loaded rod. high: extra hand height in metres, for the player's own view.
     Returns how far each wrist missed its grip, in metres."""
     stand(rig, .06, .05)
-    up = .80 * (look["limb"] - 1)
+    up = rise(rig)
     turn(rig, "spine", Quaternion((1, 0, 0), math.radians(-7)))
     turn(rig, "head", Quaternion((1, 0, 0), math.radians(8)))
     butt, way = V((-.055, -.20 - high * .5, .93 + up + high)), V((.02, -.70, .66)).normalized()
@@ -343,7 +399,7 @@ def hold(rig, look, side, at, bar, back, radius, close, elbow, skew=0):
     """Close a hand round a bar. at: point on the bar. bar: its direction. back: from the bar toward the back of the hand.
     radius: of the bar. close: finger bend in degrees. elbow: where the elbow points.
     skew: degrees the hand slants up the bar, as a real grip does. Returns the wrist's miss in metres."""
-    k = look["glove"]
+    k = look["grip"]
     bar, back = V(bar).normalized(), V(back)
     back = (back - bar * back.dot(bar)).normalized()         # square to the bar
     along = bar.cross(back).normalized()                     # wrist to knuckles
@@ -381,10 +437,28 @@ def snap(scene, path, width, height, samples):
 def shoot(name, folder, size, samples):
     """Make one named picture. Names: SHOT-LOOK, such as boast-A."""
     shot, key = name.split("-")[:2]
-    look = crew.LOOKS[key]
+    if shot == "crew":                                       # the whole crew on deck together
+        scene = stage()
+        for x, who in ((-1.38, "Beanpole"), (0, "Barrel"), (1.56, "Nugget")):
+            before = set(scene.objects)
+            rig, obj = crew.build(crew.LOOKS[who], who)
+            pose, mood = POSES[who]
+            globals()[pose](rig, crew.LOOKS[who]), emote(rig, mood)
+            for o in set(scene.objects) - before:            # move the person and whatever they hold
+                if not o.parent:
+                    o.location.x += x
+        camera(scene, (-.5, -6.6, 1.25), (.07, 0, 1.08), 50)
+        snap(scene, folder / f"{name}.png", int(size), int(size * .62), samples)
+        print("saved", name, flush=True)
+        return
+    look = dict(crew.LOOKS[key])
+    for change in name.split("-")[2:]:                       # e.g. face0-Barrel-hat=crab
+        slot, item = change.split("=")
+        look[slot] = item
     wet = shot in ("storm", "ice")
     crew.WEATHER.update(wet=1.0 if wet else 0.0, ice=1.0 if shot == "ice" else 0.0)
-    head = V((0, -.02, 1.60 + .80 * (look["limb"] - 1)))
+    head = crew.joints(look)["eye.L"][0] * 1
+    head.x = 0
     if shot == "now":                                        # today's box crew, framed like the boast shot
         scene = stage()
         boxes()
@@ -398,10 +472,17 @@ def shoot(name, folder, size, samples):
         at = {"front": (0, -5.2, 1.15), "side": (5.2, 0, 1.15), "back": (0, 5.2, 1.15), "three": (-3.2, -4.1, 1.5)}[shot]
         camera(scene, at, (0, 0, .94), 85)
         snap(scene, folder / f"{name}.png", int(size * .62), size, samples)
-    elif shot == "boast":
+    elif shot == "wear":                                     # half length, to judge an outfit
+        scene = stage("studio", False)
+        rig, obj = crew.build(look)
+        tada(rig, look), emote(rig, "gleeful")
+        camera(scene, (-1.7, -4.4, head.z + .1), (0, 0, head.z * .60 + .04), 58)
+        snap(scene, folder / f"{name}.png", int(size * .9), size, samples)
+    elif shot == "pose":
         scene = stage()
         rig, obj = crew.build(look)
-        boast(rig, look), emote(rig, "grin")
+        pose, mood = POSES[look["shape"]]
+        globals()[pose](rig, look), emote(rig, mood)
         camera(scene, (1.0, -3.6, 1.45), (.12, 0, 1.0), 60)
         snap(scene, folder / f"{name}.png", int(size * .8), size, samples)
     elif shot in ("rail", "storm", "ice"):
@@ -427,8 +508,8 @@ def shoot(name, folder, size, samples):
         scene = stage("studio", False)
         rig, obj = crew.build(look)
         idle(rig, look), emote(rig, mood)
-        camera(scene, head + V((-.75, -1.75, .02)), head + V((0, 0, -.02)), 85)
-        snap(scene, folder / f"{name}.png", size, size, samples)
+        camera(scene, head + V((-.75, -1.75, .02)) * 1.25, head + V((0, 0, 0)), 85)
+        snap(scene, folder / f"{name}.png", size, int(size * 1.08), samples)
     print("saved", name, "triangles", sum(len(p.vertices) - 2 for p in obj.data.polygons), flush=True)
 
 
@@ -448,7 +529,7 @@ def hide_head(obj):
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("folder", type=Path)
-    p.add_argument("shots", nargs="*", default=["boast-A"])
+    p.add_argument("shots", nargs="*", default=["crew-all"])
     p.add_argument("--size", type=int, default=960)          # longest side in pixels
     p.add_argument("--samples", type=int, default=48)        # light samples per pixel
     o = p.parse_args()
