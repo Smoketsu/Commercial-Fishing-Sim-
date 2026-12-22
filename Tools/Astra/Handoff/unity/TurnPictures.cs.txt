@@ -1,0 +1,87 @@
+#if UNITY_EDITOR
+using System.Collections;using System.IO;using System.Linq;using System.Reflection;using NUnit.Framework;
+using UnityEngine;using UnityEngine.SceneManagement;using UnityEngine.TestTools;using UnityEditor.SceneManagement;using UnityEngine.Rendering.HighDefinition;
+using Minnow.Processing;using V=System.Numerics.Vector3;
+namespace Minnow
+{
+    // Throwaway: pictures of the new gear in the running practice scenes.
+    [DefaultExecutionOrder(-500)] public sealed class DeckPose:MonoBehaviour
+    {
+        public ProcessingDeck d;public int stage;public float yaw=90,pitch=50;const BindingFlags F=BindingFlags.Instance|BindingFlags.NonPublic;
+        void LateUpdate()
+        {
+            var p=d.Latest;if(p.Crew[0].Id==0)return;
+            typeof(ProcessingDeck).GetField("seat",F).SetValue(d,0);typeof(ProcessingDeck).GetField("yaw",F).SetValue(d,yaw);typeof(ProcessingDeck).GetField("pitch",F).SetValue(d,pitch);
+            var s=p.Crew[0];var chest=p.Point(Station.Chest);s.Board(stage==5?new V(chest.X-.78f,0,chest.Z):new V(.86f,0,-1.4f));s.Yaw=yaw;s.Pitch=pitch;p.Crew[0]=s;
+            for(int i=0;i<20;i++)for(int j=0;j<4;j++)p.Fish[i,j]=0;
+            if(d.heron)for(int j=0;j<4;j++)p.Fish[2,j]=(byte)(1+j%2);
+            for(int i=0;i<6;i++){p.Owner[i]=-1;p.Seal[i]=false;}
+            if(stage==1){for(int j=0;j<4;j++)p.Fish[10,j]=(byte)(d.heron?2:1);p.Owner[0]=0;}
+            p.Wet=stage==4?4:0;if(stage==4)p.Swing=1;
+            if(stage==3){for(int j=0;j<4;j++)p.Fish[10,j]=1;p.Parked[0]=p.Point(Station.Pad);p.Seal[0]=true;}
+            if(stage==5){p.Lid=true;p.Action[0]=Work.Ice;p.Target[0]=Station.Chest;p.ActionTick[0]=p.Tick-14;}
+            if(stage==2){p.Action[0]=Work.Sort;p.ActionTick[0]=p.Tick-12;}
+        }
+    }
+    public sealed class TurnPictures
+    {
+        const string Out="E:/MinnowAstra/out/turn9/";const BindingFlags F=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
+        static void Shoot(Camera c,string file)
+        {
+            var rt=new RenderTexture(1600,900,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);var old=c.targetTexture;c.targetTexture=rt;for(int k=0;k<14;k++)c.Render();
+            RenderTexture.active=rt;var t=new Texture2D(1600,900,TextureFormat.RGB24,false);t.ReadPixels(new Rect(0,0,1600,900),0,0);t.Apply();RenderTexture.active=null;c.targetTexture=old;File.WriteAllBytes(Out+file+".png",t.EncodeToPNG());rt.Release();Debug.Log("TRAY picture "+file);
+        }
+        // Copies the game's own camera and stands it at a point of the given deck.
+        static Camera Copy(Camera eyes)
+        {
+            var go=new GameObject("shot cam");var c=go.AddComponent<Camera>();c.CopyFrom(eyes);var hd=go.GetComponent<HDAdditionalCameraData>();if(!hd)hd=go.AddComponent<HDAdditionalCameraData>();eyes.GetComponent<HDAdditionalCameraData>().CopyTo(hd);hd.customRenderingSettings=true;hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.MotionBlur]=true;hd.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.MotionBlur,false);
+            var v=go.AddComponent<UnityEngine.Rendering.Volume>();v.isGlobal=true;v.priority=1000;var pr=ScriptableObject.CreateInstance<UnityEngine.Rendering.VolumeProfile>();v.sharedProfile=pr;pr.Add<ColorAdjustments>(true).postExposure.Override(1.3f);c.enabled=false;c.nearClipPlane=.03f;return c;
+        }
+        static void From(Camera c,Transform deck,Vector3 at,Vector3 to,string file){c.transform.position=deck.TransformPoint(at);c.transform.LookAt(deck.TransformPoint(to),deck.up);Shoot(c,file);}
+        static void Eyes(Camera c,Camera eyes,string file){float f=c.fieldOfView;c.fieldOfView=eyes.fieldOfView;c.transform.SetPositionAndRotation(eyes.transform.position,eyes.transform.rotation);Shoot(c,file);c.fieldOfView=f;}
+        [SetUp] public void Ready(){Directory.CreateDirectory(Out);LogAssert.ignoreFailingMessages=true;}
+        [UnityTest,Timeout(240000)] public IEnumerator C_PackingDeck()
+        {
+            foreach(string deck in new[]{"Heron","Minnow"})
+            {
+                yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/MinnowGenerated/Processing/"+deck+".unity",new LoadSceneParameters(LoadSceneMode.Single));
+                var d=Object.FindObjectsByType<ProcessingDeck>(FindObjectsSortMode.None)[0];d.Practice();var pose=new GameObject("pose").AddComponent<DeckPose>();pose.d=d;
+                float end=Time.realtimeSinceStartup+40;while(d.Latest.Tick<60&&Time.realtimeSinceStartup<end)yield return null;
+                var root=(Transform)typeof(ProcessingDeck).GetField("deck",F).GetValue(d);var c=Copy(d.eyes);c.fieldOfView=50;
+                Vector3 At(string n){var t=(Transform)typeof(ProcessingDeck).GetField(n,F).GetValue(d);return root.InverseTransformPoint(t.position);}
+                if(d.heron)
+                {
+                    foreach(float pitch in new[]{35f,55f,75f}){pose.stage=1;pose.pitch=pitch;yield return new WaitForSecondsRealtime(1.6f);Eyes(c,d.eyes,"a-tray-eyes-"+pitch);}
+                    var tray=((Transform[])typeof(ProcessingDeck).GetField("trays",F).GetValue(d))[0];var q=root.InverseTransformPoint(tray.position);Debug.Log($"TRAY carried at {q.ToString("F3")}");
+                    foreach(var g in (Transform[])typeof(ProcessingDeck).GetField("gloves",F).GetValue(d))Debug.Log($"TRAY glove seen from the tray {tray.InverseTransformPoint(g.position).ToString("F3")}");
+                    From(c,root,q+new Vector3(-.15f,.12f,-1.1f),q+new Vector3(-.1f,-.05f,0),"a-tray-side-left");From(c,root,q+new Vector3(-.15f,.12f,1.1f),q+new Vector3(-.1f,-.05f,0),"a-tray-side-right");From(c,root,q+new Vector3(-.25f,-.05f,-.75f),q+new Vector3(0,-.09f,0),"a-tray-low");From(c,root,q+new Vector3(-.5f,.75f,-.35f),q+new Vector3(.05f,0,0),"a-tray-floor");
+                    From(c,root,q+new Vector3(-1.6f,.75f,-1.7f),q+new Vector3(-.1f,-.25f,0),"a-tray-far");
+                    pose.stage=4;yield return new WaitForSecondsRealtime(1f);q=At("basket");Debug.Log($"TRAY basket at {q.ToString("F3")}");
+                    From(c,root,q+new Vector3(1.0f,.75f,-1.0f),q+new Vector3(0,.25f,0),"c-basket");From(c,root,q+new Vector3(.55f,.45f,-.55f),q+new Vector3(0,.38f,0),"c-basket-near");From(c,root,q+new Vector3(-.35f,.95f,.35f),q+new Vector3(0,.35f,0),"c-basket-eyes");
+                    pose.stage=5;pose.pitch=42;yield return new WaitForSecondsRealtime(1f);Eyes(c,d.eyes,"d-scoop-eyes");q=At("scoop");
+                    From(c,root,q+new Vector3(-.15f,.25f,-.5f),q,"d-scoop-side");From(c,root,q+new Vector3(.2f,.45f,.3f),q,"d-scoop-top");
+                }
+                pose.stage=3;pose.pitch=50;yield return new WaitForSecondsRealtime(1.5f);
+                var box=((Transform[])typeof(ProcessingDeck).GetField("trays",F).GetValue(d))[0];var b=root.InverseTransformPoint(box.position);Debug.Log($"TRAY lidded tote {deck} at {b.ToString("F3")}");
+                From(c,root,b+new Vector3(-.75f,.75f,-.75f),b+Vector3.up*.08f,$"b-tote-{deck}");From(c,root,b+new Vector3(-.7f,.06f,-.35f),b+Vector3.up*.08f,$"b-tote-{deck}-low");
+                d.net.Shutdown();yield return null;while(d.net&&d.net.ShutdownInProgress)yield return null;
+            }
+        }
+        [UnityTest,Timeout(240000)] public IEnumerator D_LonglineStation()
+        {
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/MinnowGeneratedLongline/NeedleSound.unity",new LoadSceneParameters(LoadSceneMode.Single));
+            var st=Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None).First(x=>x.GetType().Name=="LineStation");var t=st.GetType();
+            t.GetMethod("Connect",F).Invoke(st,new object[]{5,0});yield return new WaitForSecondsRealtime(4);
+            var root=(Transform)t.GetField("DeckRoot",F).GetValue(st);var eyes=(Camera)t.GetField("Eyes",F).GetValue(st);var c=Copy(eyes);c.fieldOfView=55;
+            Eyes(c,eyes,"e-control-rest");
+            var send=t.GetMethod("Send",F);send.Invoke(st,new object[]{System.Enum.Parse(send.GetParameters()[0].ParameterType,"Slow"),-1});t.GetField("nearRail",F).SetValue(st,true);/* the game only sets this while its window is focused */yield return new WaitForSecondsRealtime(1.2f);
+            var set=t.GetProperty("S",F).GetValue(st);var kind=set.GetType();Debug.Log($"TRAY haul stage {kind.GetField("Stage",F)?.GetValue(set)} drive {kind.GetField("Drive",F)?.GetValue(set)} driver {kind.GetField("Driver",F)?.GetValue(set)} me {t.GetProperty("Me",F).GetValue(st)} rail {t.GetField("nearRail",F).GetValue(st)}");
+            foreach(string n in new[]{"lever","indicator","needle"})Debug.Log($"TRAY {n} at {root.InverseTransformPoint(((Transform)t.GetField(n,F).GetValue(st)).position).ToString("F3")}");
+            Eyes(c,eyes,"e-control-hauling");
+            From(c,root,new Vector3(-.85f,1.5f,4.69f),new Vector3(-1.58f,1.1f,4.69f),"e-control-crew");From(c,root,new Vector3(-1.05f,1.42f,4.3f),new Vector3(-1.57f,1.12f,4.69f),"e-control-near");
+            From(c,root,new Vector3(-1.35f,1.35f,5.2f),new Vector3(-1.58f,1.15f,4.69f),"e-control-lamp");From(c,root,new Vector3(-1.2f,1.18f,4.56f),new Vector3(-1.55f,1.15f,4.56f),"e-control-dial");
+            var net=Object.FindFirstObjectByType<Unity.Netcode.NetworkManager>();if(net)net.Shutdown();yield return null;yield return null;
+        }
+    }
+}
+#endif

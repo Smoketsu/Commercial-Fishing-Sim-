@@ -1,0 +1,17 @@
+using System;using System.Diagnostics;using System.Linq;using System.Reflection;
+// Throwaway: import, model check and all four practice scenes in one editor run.
+public static class Turn
+{
+    static void Call(string type,string method)
+    {
+        var w=Stopwatch.StartNew();
+        try{var t=AppDomain.CurrentDomain.GetAssemblies().Select(a=>a.GetType(type)).First(x=>x!=null);t.GetMethod(method,BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic).Invoke(null,null);UnityEngine.Debug.Log($"POT step {type}.{method} ok {w.Elapsed.TotalSeconds:F0} s");}
+        catch(Exception e){UnityEngine.Debug.Log($"POT step {type}.{method} FAILED {w.Elapsed.TotalSeconds:F0} s: {(e.InnerException??e).ToString().Replace("\r","").Replace("\n"," | ")}");}
+    }
+    public static void Go()
+    {
+        Call("Minnow.Editor.AstraModels","Build");
+        foreach(var t in new[]{"TrialBuilder","ProcessingBuilder"})Call("Minnow.Editor."+t,"Generate");
+        Call(AppDomain.CurrentDomain.GetAssemblies().SelectMany(a=>{try{return a.GetTypes();}catch{return new Type[0];}}).First(x=>x.Name=="LonglineBuilder").FullName,"Build");
+    }
+}
