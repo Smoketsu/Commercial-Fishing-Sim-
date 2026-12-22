@@ -42,8 +42,8 @@ namespace Minnow.Pots
             Build();
         }
 
-        // src: the NB07 deck file that Tools/CrabPots/StageR6.py makes.
-        internal static void Stage(string src)
+        // src: the NB07 deck file that Tools/CrabPots/StageR6.py makes. Returns the path of the new scene.
+        internal static string Stage(string src)
         {
             using(var file=new System.IO.BinaryReader(System.IO.File.OpenRead(src)))
                 if(file.ReadUInt32()!=0x3730424e) throw new System.IO.InvalidDataException("Regenerate NB07 with StageR6.py");
@@ -64,6 +64,7 @@ namespace Minnow.Pots
                 throw new System.InvalidOperationException("Could not stage Northbound LAN scene.");
             Selection.activeGameObject=crew.gameObject;
             Debug.Log("Build only "+dir+"/Pair.unity for both peers.");
+            return dir+"/Pair.unity";
         }
     }
 }

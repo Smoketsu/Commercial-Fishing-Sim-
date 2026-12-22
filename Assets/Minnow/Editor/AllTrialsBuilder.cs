@@ -37,13 +37,28 @@ namespace Minnow.Editor
 #else
             if(EditorApplication.isPlayingOrWillChangePlaymode)throw new System.InvalidOperationException("Stop Play Mode first.");
             if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
-            string full=Option("-nbFull"),deck=Option("-nbDeck");
+            // Every input is checked before anything is deleted.
+            string full=Option("-nbFull"),deck=Option("-nbDeck"),pots=null;
+            if(full==null&&!NorthboundWalkBuilder.Imported)
+            {
+                if(Application.isBatchMode)throw new System.InvalidOperationException("The Northbound was never imported. Add -nbFull <Ready/Full folder>.");
+                full=EditorUtility.OpenFolderPanel("Choose Tools/Northbound/R6/FBX/Ready/Full","","");
+                if(string.IsNullOrEmpty(full))return;
+            }
+            if(full!=null)NorthboundWalkBuilder.CheckKit(full);
+            if(deck!=null&&!System.IO.File.Exists(deck))throw new System.IO.FileNotFoundException("No pot deck file",deck);
+            if(deck==null&&(pots=Pots())==null)throw new System.InvalidOperationException("No Northbound pot scene. Add -nbDeck <deck file>.");
             // Old copies go first, so a generator that fails cannot pass off its last scene as new.
             // It also keeps Bell Bank's name, which Unity would otherwise change to "BellBank 1".
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
-            foreach(var t in Trials)if(t[2]!=null)AssetDatabase.DeleteAsset(t[2]);
+            foreach(var t in Trials)
+            {
+                if(t[2]==null)continue;
+                AssetDatabase.DeleteAsset(t[2]);
+                if(System.IO.File.Exists(t[2]))throw new System.IO.IOException("Cannot delete the old scene "+t[2]);
+            }
             // The ship comes before Sea Trial, which is where the main game looks for her. Most others copy Sea Trial.
-            if(full!=null)NorthboundWalkBuilder.Create(full);else NorthboundWalkBuilder.Generate();
+            NorthboundWalkBuilder.Create(full);
             TrialBuilder.Generate();
             BellBuilder.Build();
             HeronBuilder.Generate();
@@ -51,32 +66,36 @@ namespace Minnow.Editor
             TankBuilder.Generate();
             SpillBuilder.Generate();
             IcingBuilder.Generate();
-            if(deck!=null)Minnow.Pots.NorthboundPairMenu.Stage(deck);
+            if(deck!=null)pots=Minnow.Pots.NorthboundPairMenu.Stage(deck);
             // These two are in assemblies this one cannot name.
             foreach(string item in new[]{"Minnow/Longline/Generate Needle Sound practice","Minnow/Marine 1.8/Generate catch practice"})
                 if(!EditorApplication.ExecuteMenuItem(item))throw new System.InvalidOperationException("Missing menu command "+item);
-            Package(true);
+            Package(true,pots);
 #endif
         }
-        // The word after a launch option, or null when the option is not there.
+        // The word after a launch option, or null when the option is not there. An option without its word is a mistake.
         static string Option(string name)
         {
             var args=System.Environment.GetCommandLineArgs();
             int at=System.Array.IndexOf(args,name);
-            return at>=0&&at+1<args.Length?args[at+1]:null;
+            if(at<0)return null;
+            if(at+1>=args.Length||args[at+1]==""||args[at+1].StartsWith("-"))throw new System.ArgumentException("Missing the path after "+name);
+            return args[at+1];
         }
+        // The pot scene is staged into a folder Unity may rename, so find it by name; newest wins. Null when there is none.
+        static string Pots()=>AssetDatabase.FindAssets("Pair t:Scene").Select(AssetDatabase.GUIDToAssetPath)
+            .Where(p=>p.Contains("/NorthboundPair")&&p.EndsWith("/Pair.unity"))
+            .OrderBy(p=>System.IO.File.GetLastWriteTimeUtc(p)).LastOrDefault();
 
         [MenuItem("Minnow/Build all trials in one player (Windows)")]
-        public static void Build()=>Package(false);
+        public static void Build()=>Package(false,Pots());
 
         // release: false makes the development build and leaves out missing trials. True needs every trial.
-        static void Package(bool release)
+        // pots: the Northbound pot scene, or null when there is none.
+        static void Package(bool release,string pots)
         {
             if(EditorApplication.isPlayingOrWillChangePlaymode)return;
             if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
-            // The pot scene is staged into a folder Unity may rename, so find it by name; newest wins.
-            string pots=AssetDatabase.FindAssets("Pair t:Scene").Select(AssetDatabase.GUIDToAssetPath)
-                .Where(p=>p.Contains("NorthboundPair")).OrderBy(p=>System.IO.File.GetLastWriteTimeUtc(p)).LastOrDefault();
             var found=new List<string[]>();
             foreach(var t in Trials)
             {

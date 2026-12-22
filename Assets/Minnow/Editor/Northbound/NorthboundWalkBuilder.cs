@@ -133,10 +133,17 @@ namespace Minnow.Editor
             return sheet.transform;
         }
 
-        static void CopyKit(string source)
+        // True once the kit was copied into the project.
+        internal static bool Imported=>File.Exists(Model)&&File.Exists(Kit+"/Materials.json");
+        // Stops when source is not the kit's Ready/Full folder.
+        internal static void CheckKit(string source)
         {
             if(!File.Exists(source+"/Materials.json")||!File.Exists(source+"/Northbound-A2-R6.fbx"))
                 throw new FileNotFoundException("Run Tools/Northbound/R6/FBX/Unpack.py and choose its Ready/Full folder",source);
+        }
+        static void CopyKit(string source)
+        {
+            CheckKit(source);
             Directory.CreateDirectory(Kit+"/Textures");
             foreach(string file in new[]{"Materials.json","Northbound-A2-R6.fbx"})File.Copy(source+"/"+file,Kit+"/"+file,true);
             foreach(string file in Directory.GetFiles(source+"/Textures"))
