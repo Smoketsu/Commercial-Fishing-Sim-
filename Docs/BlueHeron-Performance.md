@@ -10,6 +10,8 @@
 
 This is one valid Blue Heron run. The graphics card was 97 to 98% busy on both boats, so nothing was capping Blue Heron near 41 FPS. Between the merge that the slow run tested (`e3c8371`) and main at `1b95237`, no Blue Heron file changed. The ocean changes were to a height search that Blue Heron does not use. That leaves the state of the PC, or something in that older build, as the likely causes. Timing the old build again would help separate them.
 
+Nate closed the investigation on 22 December, judging that other programs were using the PC's power at the time. That is the most likely explanation, not a measured one: the old build was not timed again. GTA VI is very probably not the program, because its log shows it closed at 3:45 PM on 20 December and the slow run was after 11:05 PM. If the slowdown returns, start with the runs below.
+
 ## Settled by reading the code
 
 | Question | Answer |
