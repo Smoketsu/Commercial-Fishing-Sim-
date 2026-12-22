@@ -1,0 +1,188 @@
+// The test menu is in every build unless MINNOW_NO_TEST_MENU is added to
+// Project Settings > Player > Scripting Define Symbols. Add it for a serious playthrough.
+#if !MINNOW_NO_TEST_MENU
+using System;
+using UnityEngine;
+
+namespace Minnow
+{
+    public sealed partial class SeaTrial
+    {
+        public void HostTestSession()=>TestConnect(true);
+        public void JoinTestSession()=>TestConnect(false);
+        // host: start or resume a test company here. Otherwise join a friend's.
+        void TestConnect(bool host)
+        {
+            testRequest=true;
+            try{Connect(host,host);}
+            finally{testRequest=false;} // The ordinary buttons must never inherit it.
+        }
+
+        // Start box, tools panel and the TEST COMPANY strip. A component of its own so it draws over the desk.
+        // No button here sends anything to another player. The host changes its own game, and guests see the result
+        // through the normal updates, so a guest has no order to send or forge.
+        public sealed class TestMenu : MonoBehaviour
+        {
+            internal SeaTrial trial;     // The game this menu belongs to.
+            bool open;                   // Panel unfolded at the pier. At sea it follows the F1 menu instead.
+            string note="";              // Result of the last button, shown at the top of the panel.
+            int contract=1,day=1;        // Day picked on the panel, not yet applied.
+            Vector2 scroll;              // Panel scroll position.
+            GUIStyle strip;              // Text of the TEST COMPANY strip. Made on first use.
+            static readonly int[] Minutes={15,10,5,2}; // Choices for the time left.
+
+            // This player hosts, and the company was started as a test. Checked again inside every ledger change.
+            public bool Allowed=>trial.net.IsHost && trial.local!=null && trial.company!=null && trial.company.Book.Testing;
+            // Every player in a test company sees the strip, guests included.
+            public bool Marked=>trial.local!=null && trial.board!=null && trial.board.Testing;
+
+            void OnGUI()
+            {
+                if(!trial || trial.evidence!=null)return;
+                GUI.depth=-50; // In front of the game's own screens.
+                GUI.matrix=Matrix4x4.Scale(Vector3.one*Mathf.Min(Screen.width/1120f,Mathf.Clamp(Screen.height/850f,.65f,1.7f)));
+                float width=Screen.width/GUI.matrix.m00,height=Screen.height/GUI.matrix.m11; // Screen size in menu units.
+                if(trial.local==null){StartBox();return;}
+                if(!Marked)return;
+                Strip(width);
+                if(!Allowed || trial.latest.RecoveryClock.Active)return;
+                bool pier=trial.AtPier; // In port with the desk on screen. Otherwise at sea.
+                if(pier && !trial.reviewing && GUI.Button(new Rect(8,20,146,28),open?"Close test tools":"Open test tools"))open=!open;
+                if(pier?open && !trial.reviewing:trial.menu)
+                    Panel(new Rect(8,pier?52:20,292,Mathf.Min(660,height-(pier?64:32))),pier);
+            }
+            void StartBox()
+            {
+                GUILayout.BeginArea(new Rect(408,40,320,196),GUI.skin.box);
+                GUILayout.Label("<b> TEST COMPANY    /    Never touches real saves </b>");
+                GUILayout.Label("Add money, fit any gear, pick the day, weather and time, and sail alone. Uses the callsign, slot, address and port on the left.");
+                GUI.enabled=!trial.running && !trial.net.ShutdownInProgress;
+                if(GUILayout.Button("Host test company    /    Start or resume",GUILayout.Height(32)))trial.HostTestSession();
+                if(GUILayout.Button("Join a friend's test company",GUILayout.Height(28)))trial.JoinTestSession();
+                GUI.enabled=true;
+                GUILayout.EndArea();
+            }
+            void Strip(float width)
+            {
+                if(strip==null)strip=new GUIStyle(GUI.skin.label){fontSize=10,fontStyle=FontStyle.Bold,
+                    alignment=TextAnchor.MiddleCenter,padding=new RectOffset()};
+                strip.normal.textColor=deep;
+                var bar=new Rect(0,0,width,14); // The game's own readouts start below this.
+                GUI.color=honey;GUI.DrawTexture(bar,Texture2D.whiteTexture);GUI.color=Color.white;
+                GUI.Label(bar,"TEST COMPANY   /   NOT A REAL SAVE"+(!Allowed?"":trial.AtPier?"":"   /   F1 FOR TEST TOOLS"),strip);
+            }
+
+            // done: whether the game accepted the change. ok, refused: what to tell the host.
+            void Say(bool done,string ok,string refused="Not possible right now")=>note=done?ok:refused;
+            // Makes one change to the books and sends the new books to everyone.
+            void Book(Func<Payday,bool> change,string ok)
+            {
+                if(!Allowed || trial.returnClock.Active)return;
+                var before=trial.company.Book.Stage; // Stage before the change, for the normal transition code.
+                Say(change(trial.company),ok,trial.company.Frozen?trial.company.Error:"Not possible right now");
+                trial.PortTransition(before);
+            }
+            void Panel(Rect area,bool pier)
+            {
+                GUI.color=new Color(deep.r,deep.g,deep.b,.96f);GUI.DrawTexture(area,Texture2D.whiteTexture);GUI.color=Color.white;
+                GUILayout.BeginArea(area,GUI.skin.box);
+                GUILayout.Label("<b>TEST TOOLS    /    Host only</b>");
+                if(note!="")GUILayout.Label(note);
+                scroll=GUILayout.BeginScrollView(scroll);
+                if(pier)PortTools();else SeaTools();
+                GUILayout.EndScrollView();
+                GUILayout.EndArea();
+                // Clicks that miss a button must not reach the desk underneath.
+                var e=Event.current;
+                if((e.isMouse || e.type==EventType.ScrollWheel) && area.Contains(e.mousePosition))e.Use();
+            }
+            void PortTools()
+            {
+                var b=trial.company.Book;
+                if(trial.company.Frozen){GUILayout.Label("A save failed. Retry it on the desk first.");return;}
+                GUILayout.Label($"<b>Money</b>    Company ${b.Cash}");
+                GUILayout.BeginHorizontal();
+                if(GUILayout.Button("+ $1,000"))Book(p=>p.TestMoney(1000,0),"Added $1,000 to the company");
+                if(GUILayout.Button("+ $10,000"))Book(p=>p.TestMoney(10000,0),"Added $10,000 to the company");
+                GUILayout.EndHorizontal();
+                if(GUILayout.Button("+ $1,000 to every wallet aboard"))Book(p=>p.TestMoney(0,1000),"Added $1,000 to each wallet");
+
+                GUILayout.Space(8);GUILayout.Label("<b>Boat gear</b>    Free. Fitted when you next depart.");
+                // Straight from the game's own list, so new gear appears here by itself.
+                foreach(Installation item in Enum.GetValues(typeof(Installation)))
+                {
+                    bool has=trial.company.Book.Trade.Owns(item);
+                    if(GUILayout.Toggle(has,$" {item}{(Aboard(item)?"":"    (books only)")}")!=has)
+                        Book(p=>p.TestGear(item,!has),has?$"{item} removed":$"{item} added");
+                }
+                GUILayout.Label("Books only: the company owns it, but Tin Minnow has nothing to show or use for it yet.");
+
+                GUILayout.Space(8);GUILayout.Label("<b>Crew</b>");
+                if(GUILayout.Button("Boots, coat and full training for all"))Book(p=>p.TestCrew(),"Crew equipped and trained");
+
+                GUILayout.Space(8);GUILayout.Label("<b>Day</b>    Money, gear and crew carry over.");
+                contract=1+GUILayout.Toolbar(contract-1,new[]{"Contract 1","2","3"});
+                day=1+GUILayout.Toolbar(day-1,new[]{"Day 1","2","3"});
+                if(GUILayout.Button($"Go to contract {contract}, day {day}"))
+                    Book(p=>p.TestDay(contract,day),$"Now at contract {contract}, day {day}");
+                GUILayout.Label("Depart from the desk as usual. You can go alone. Weather, time and fish are here at sea, under F1.");
+            }
+            void SeaTools()
+            {
+                var sim=trial.sim;
+                if(!trial.Sailing){GUILayout.Label("Wait for the trip to start.");return;}
+                GUILayout.Label($"<b>Time left</b>    {trial.company.Left/3000}:{trial.company.Left/50%60:00}    Forward only");
+                GUILayout.BeginHorizontal();
+                foreach(int m in Minutes)
+                    if(GUILayout.Button(m+" min"))Skip(m*60);
+                if(GUILayout.Button("10 s"))Skip(10);
+                GUILayout.EndHorizontal();
+
+                GUILayout.Space(8);GUILayout.Label("<b>Sea</b>    Replaces today's own storm.");
+                GUILayout.BeginHorizontal();
+                if(GUILayout.Button("Calm"))Sea(0,"Calm sea");
+                if(GUILayout.Button("Swell"))Sea(1,"Swell");
+                if(GUILayout.Button("Storm"))Sea(2,"Storm");
+                GUILayout.EndHorizontal();
+                GUILayout.Label("Sky");
+                int sky=trial.ocean.Weather,pick=GUILayout.Toolbar(sky,new[]{"Clear","Overcast","Fog"}); // Current and chosen sky.
+                if(pick!=sky)
+                {
+                    Sea(trial.ocean.SeaState,""); // Ends any storm, which would set the sky back.
+                    trial.ocean.Set(trial.ocean.SeaState,trial.ocean.Gain,pick);note="Sky changed";
+                }
+                GUILayout.BeginHorizontal();
+                if(GUILayout.Button("Moving storm"))Say(trial.Drill(false,true),"A storm front is coming in");
+                if(GUILayout.Button("Squall"))Say(trial.Drill(false),"Squall in 25 seconds");
+                GUILayout.EndHorizontal();
+                if(GUILayout.Button("Two leaks"))Say(trial.Drill(true),"Both seams are leaking");
+
+                GUILayout.Space(8);GUILayout.Label("<b>Fish</b>");
+                if(GUILayout.Button("Fill the ice chest and all free pads"))
+                {
+                    // Iced longline fish still need a pad of their own, or the sale would be refused.
+                    bool loose=trial.kit!=null && trial.kit.Iced.Count>0;
+                    Say(!loose && sim.TestFill(),"Every free pad has a sealed box of mackerel",
+                        loose?"Finish the open longline box first":"Already full, or someone is holding a fish or a box");
+                }
+            }
+            // seconds: time left in the day after the skip.
+            void Skip(int seconds)
+            {
+                bool done=trial.company.TestTime(seconds*50,ref trial.sim.Fishing);
+                trial.publish|=done;
+                Say(done,"Skipped ahead","Less time than that is left already");
+            }
+            // index: 0 calm, 1 swell, 2 storm, as in practice. text: what to tell the host.
+            void Sea(int index,string text)
+            {
+                // Preset only clears a moving storm. This also ends a squall that is counting down.
+                trial.sim.Risk.Practice(false);trial.sim.Risk.Until=-3000;
+                trial.ocean.Set(index,1,index);note=text;
+            }
+            // Gear that Tin Minnow really carries. Add an item here when its model and controls join the company game.
+            static bool Aboard(Installation item)=>item==Installation.LineKit;
+        }
+    }
+}
+#endif

@@ -18,7 +18,7 @@ namespace Minnow
             using var stream=new MemoryStream();
             using var w=new BinaryWriter(stream,Encoding.UTF8,true);
             bool trade=book.Trade!=null;
-            w.Write(trade?CFY5:0x34594643);
+            w.Write(book.Testing?CFYT:trade?CFY5:0x34594643);
             w.Write((byte)format);
             w.Write((byte)book.Stage);
             w.Write(book.Generation);w.Write(book.Revision);w.Write(book.Target);
@@ -37,6 +37,7 @@ namespace Minnow
                 }
             }
             if(trade) WriteTrade(w,book,format);
+            if(book.Testing) w.Write(book.Start);
             w.Write((byte)book.Days.Count);
             void Numbers(int[] a) {w.Write((byte)a.Length);foreach(int value in a) w.Write(value);}
             foreach(var d in trade ? book.Trade.history.Concat(book.Days) : book.Days)
@@ -59,10 +60,11 @@ namespace Minnow
             using var stream=new MemoryStream(bytes);
             using var r=new BinaryReader(stream);
             int version=r.ReadInt32();
-            bool trade=version==CFY5;
+            bool test=version==CFYT;
+            bool trade=version==CFY5 || test;
             bool training=trade || version==0x34594643;
             Check((training || version==0x33594643 || version==0x32594643) && r.ReadByte()==(byte)format);
-            var b=new Company{Stage=(TripStage)r.ReadByte(),Generation=r.ReadInt32(),Revision=r.ReadInt32(),
+            var b=new Company{Testing=test,Stage=(TripStage)r.ReadByte(),Generation=r.ReadInt32(),Revision=r.ReadInt32(),
                 Target=r.ReadInt32(),Captain=r.ReadInt32(),Mate=r.ReadInt32()};
             int count=r.ReadByte();
             Check(count<=18 && b.Captain>=-1 && b.Captain<count && b.Mate>=-1 && b.Mate<count);
@@ -87,6 +89,7 @@ namespace Minnow
                 b.Members.Add(m);
             }
             if(trade) ReadTrade(r,b,format);
+            if(test) {b.Start=r.ReadInt32();Check(b.Start>=0 && b.Start<=2*Payday.TestCashLimit);}
             int days=r.ReadByte();
             Check(days<=3 && (days==0)==(b.Stage==TripStage.Pier) && (int)b.Stage<=(int)TripStage.Failed);
             int[] Numbers()
@@ -111,7 +114,7 @@ namespace Minnow
                 }
                 Check((byte)d.Disaster<=(byte)Loss.Wipe && (!d.Late || d.Disaster==Loss.None));
                 if(trade) ReadCargo(r,d,format);
-                Check(d.Day==i%3+1 && (trade || d.Opening==b.Cash) && d.Crew.Length>=2 &&
+                Check(d.Day==i%3+1 && (trade || d.Opening==b.Cash) && d.Crew.Length>=(test?1:2) &&
                     d.Crew.Distinct().Count()==d.Crew.Length && d.Crew.All(k=>k>=0 && k<count));
                 Check(d.Signer>=-1 && d.Signer<count && d.Wages.Length==(d.Signer==-1 ? 0:d.Crew.Length) &&
                     d.Wages.All(v=>v>=0 && v<=10000) && d.Boxes.All(v=>v>0 && v<=10000) &&
@@ -128,7 +131,7 @@ namespace Minnow
         {
             if(!File.Exists(path)) return new Company();
             var data=File.ReadAllBytes(path);
-            Check(data.Length>32 && data.Length<(BitConverter.ToInt32(data,0)==CFY5?262144:8192));
+            Check(data.Length>32 && data.Length<(BitConverter.ToInt32(data,0) is CFY5 or CFYT?262144:8192));
             int n=data.Length-32;
             using var hash=SHA256.Create();
             Check(hash.ComputeHash(data,0,n).SequenceEqual(data.Skip(n)));

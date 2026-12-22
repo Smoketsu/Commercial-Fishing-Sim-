@@ -78,6 +78,11 @@ namespace Minnow
         public Receipt Last=>Days.Count==0 ? null:Days[Days.Count-1];
         public Commercial Trade {get;internal set;}
         public static Company Trial()=>new Company{Trade=new Commercial()};
+        public static Company Test()=>new Company{Trade=new Commercial(),Testing=true};
+        public bool Testing {get;internal set;} // Started from the test menu. Saved, sent to guests, and never changes.
+        public int Start=200;                   // Dollars the company began with. Only a test company may differ.
+        public bool Crewed=>Online>=(Testing?1:2); // Enough players to leave the pier.
+        public int Seats=>Math.Max(2,Online);      // Crew size used for the sales target. One tester gets the two-player target.
         public int Period=>Trade?.Period??1;
         public bool Continue=>Trade!=null && Stage==TripStage.Cleared && Period<3;
         public bool AtCounter=>Continue || Trade!=null && Stage==TripStage.Paid;
@@ -184,7 +189,7 @@ namespace Minnow
             Book.Captain>=0 && Book.Seat(actor)==Book.Captain;
         public bool Depart(ulong actor,int revision)
         {
-            if(!Captain(actor,revision) || Book.Online<2 || !Book.Planning && !Book.Continue) return false;
+            if(!Captain(actor,revision) || !Book.Crewed || !Book.Planning && !Book.Continue) return false;
             var next=PortCodec.Copy(Book);
             if(next.Continue)
             {
@@ -200,7 +205,7 @@ namespace Minnow
             }
             else
             {
-                if(next.Days.Count==0) next.Target=Commercial.Target(next.Period,next.Online);
+                if(next.Days.Count==0) next.Target=Commercial.Target(next.Period,next.Seats);
                 next.Days.Add(new Receipt{Day=next.Days.Count+1,Seed=unchecked(seed+7919*((next.Period-1)*3+next.Days.Count)),Opening=next.Cash,Crew=crew});
             }
             // The previous day's mate may be offline on a restored Paid save.

@@ -57,7 +57,7 @@ namespace Minnow
         internal int Cash(Company b)
         {
             int day=history.Count+b.Days.Count;
-            return (b.Last?.Closing ?? history.LastOrDefault()?.Closing ?? 200)
+            return (b.Last?.Closing ?? history.LastOrDefault()?.Closing ?? b.Start)
                 -purchases.Where(p=>p.AfterDay==day).Sum(p=>p.Price);
         }
     }

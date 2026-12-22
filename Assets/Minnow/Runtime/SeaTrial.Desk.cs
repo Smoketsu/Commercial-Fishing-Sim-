@@ -58,7 +58,7 @@ namespace Minnow
             }
             else
             {
-                int goal=b.Target>0 ? b.Target:b.Online>=2 ? Harbor.Target(b.Online):0;
+                int goal=b.Target>0 ? b.Target:b.Crewed ? Harbor.Target(b.Seats):0;
                 GUILayout.Label($"<size=20><b>Company ${b.Cash}      Sold on time ${b.Banked}      Target {(goal==0 ? "—":"$"+goal)}</b></size>");
                 GUILayout.Label($"Captain    {b.Label(b.Captain)}      /      Mate    {b.Label(b.Mate)}      /      {b.Online} aboard");
                 if(b.Target>0 && !b.Finished && b.Stage!=TripStage.Sailing)
@@ -104,7 +104,7 @@ namespace Minnow
                         GUILayout.Label($"<b>Replay day {b.Last.Day}</b> with the crew aboard now. Original target and seed. Mid-trip cargo resets.");
                         GUILayout.Label("Replacements can join here. Prior wallets stay with their owners. Check officers before departing.");
                     }
-                    if(b.Online<2) GUILayout.Label("Waiting for a second player. Use Join crew on another client.");
+                    if(!b.Crewed) GUILayout.Label("Waiting for a second player. Use Join crew on another client.");
                     else if(b.Seat(Me)!=b.Captain) GUILayout.Label("Waiting for the captain to depart.");
                     else if(GUILayout.Button(replay ? $"Replay day {b.Last.Day} with {b.Online} aboard":
                         b.Days.Count==0 ? $"Sign ${goal} quota and depart" : "Same loadout    /    Start day "+(b.Days.Count+1),
@@ -136,9 +136,9 @@ namespace Minnow
             bool captain=b.Seat(Me)==b.Captain;
             if(b.Continue)
             {
-                if(b.Online<2)GUILayout.Label("Two crew needed to sign the next contract.");
+                if(!b.Crewed)GUILayout.Label("Two crew needed to sign the next contract.");
                 else if(!captain)GUILayout.Label("Waiting for the captain to sign.");
-                else if(GUILayout.Button($"Sign Q{b.Period+1} for ${Commercial.Target(b.Period+1,b.Online)} and depart"))
+                else if(GUILayout.Button($"Sign Q{b.Period+1} for ${Commercial.Target(b.Period+1,b.Seats)} and depart"))
                     Request(PortAction.Depart);
             }
             if(!captain)return;
