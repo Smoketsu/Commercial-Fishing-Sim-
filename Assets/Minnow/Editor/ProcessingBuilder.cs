@@ -4,6 +4,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using Minnow.Processing;
@@ -68,8 +69,10 @@ namespace Minnow.Editor
                 Object.DestroyImmediate(trial.gameObject);
                 demo.templates = new GameObject("Processing models").transform;
                 demo.templates.gameObject.SetActive(false);
-                foreach (string key in "well stop basket board bin guide sort cut chill cleats blade snag chest out tote cap frost silver cod loin glove knife scoop".Split(' '))
+                foreach (string key in "well stop basket board bin guide sort cut chill cleats blade snag chest out tote cap frost loin glove knife scoop".Split(' '))
                     Bake(key, demo.templates);
+                Fish("silver", "AtlanticMackerel", demo.templates);
+                Fish("cod", "AtlanticCod", demo.templates);
                 if (!EditorSceneManager.SaveScene(scene))
                     throw new InvalidOperationException("Practice save");
             }
@@ -85,6 +88,90 @@ namespace Minnow.Editor
                 if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
                     throw new InvalidOperationException(path);
             }
+        }
+        // Builds a catch template from the detailed fish used in species practice.
+        // key: template name ProcessingDeck looks up. species: file name in Marine/Art. parent: holder of all templates.
+        static void Fish(string key, string species, Transform parent)
+        {
+            const string art = "Assets/Minnow/Marine/Art/";
+            var model = new GameObject(key).transform;           // template root, copied for every fish on deck
+            model.SetParent(parent, false);
+            string paint = Dir + "/" + species + ".mat";         // saved material holding the painted skin
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(paint);
+            if (!mat)
+            {
+                mat = new Material(Shader.Find("HDRP/Lit"));
+                AssetDatabase.CreateAsset(mat, paint);
+            }
+            var skin = AssetDatabase.LoadAssetAtPath<Texture2D>(art + species + ".png");
+            if (!skin)
+                throw new InvalidOperationException("Missing fish skin " + species);
+            mat.SetTexture("_BaseColorMap", skin);
+            mat.SetFloat("_Smoothness", .6f);                    // wet skin
+            mat.SetFloat("_DoubleSidedEnable", 1);               // fins are single sheets seen from both sides
+            HDMaterial.ValidateMaterial(mat);
+            EditorUtility.SetDirty(mat);
+            var levels = new Renderer[2];                        // 0 = full detail, 1 = the simple schooling version
+            for (int i = 0; i < 2; i++)
+            {
+                var child = new GameObject(i == 0 ? "Near" : "Far");
+                child.transform.SetParent(model, false);
+                child.AddComponent<MeshFilter>().sharedMesh = FishMesh(art + species + (i == 0 ? "" : "Shoal") + ".bytes", Dir + "/" + key + (i == 0 ? "" : "-far") + ".asset");
+                levels[i] = child.AddComponent<MeshRenderer>();
+                levels[i].sharedMaterial = mat;
+            }
+            // Numbers are the fraction of screen height a fish fills: full detail above .12, simple below, never hidden.
+            var lod = model.gameObject.AddComponent<LODGroup>();
+            lod.SetLODs(new[] { new LOD(.12f, new[] { levels[0] }), new LOD(0, new[] { levels[1] }) });
+            lod.RecalculateBounds();
+        }
+        // Reads one fish file into a still mesh. source: file to read. path: where the finished mesh is saved.
+        static Mesh FishMesh(string source, string path)
+        {
+            const float length = .48f, nose = .22f;              // metres: fish length, and nose position ahead of the tray centre
+            var raw = AssetDatabase.LoadAssetAtPath<TextAsset>(source);
+            if (!raw)
+                throw new InvalidOperationException("Missing fish " + source);
+            using var r = new System.IO.BinaryReader(new System.IO.MemoryStream(raw.bytes));
+            Vector3 Point() => new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+            int count = r.ReadInt32(), faces = r.ReadInt32();    // number of points and triangles
+            for (int i = 0; i < 14; i++)
+                Point();                                         // skeleton joints, unused on a still fish
+            var points = new Vector3[count];
+            var normals = new Vector3[count];
+            var uv = new Vector2[count];                         // position of each point on the painted skin
+            for (int i = 0; i < count; i++)
+            {
+                // The file has the nose at x = 0 and tail at x = 1. Turn it so the nose faces +X, as the sorting table expects.
+                var p = Point();
+                points[i] = new Vector3(nose - p.x * length, p.y * length, -p.z * length);
+                var n = Point();
+                normals[i] = new Vector3(-n.x, n.y, -n.z);
+                uv[i] = new Vector2(r.ReadSingle(), r.ReadSingle());
+                r.ReadSingle();                                  // joint number, unused on a still fish
+            }
+            var triangles = new int[faces * 3];
+            for (int i = 0; i < faces; i++)
+            {
+                for (int j = 0; j < 3; j++)
+                    triangles[i * 3 + j] = r.ReadInt32();
+                r.ReadInt32();                                   // surface type, unused because one material covers the fish
+            }
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (!mesh)
+            {
+                mesh = new Mesh();
+                AssetDatabase.CreateAsset(mesh, path);
+            }
+            mesh.Clear();
+            mesh.vertices = points;
+            mesh.normals = normals;
+            mesh.uv = uv;
+            mesh.triangles = triangles;
+            mesh.RecalculateTangents();
+            mesh.RecalculateBounds();
+            EditorUtility.SetDirty(mesh);
+            return mesh;
         }
         static void Bake(string key, Transform parent)
         {
