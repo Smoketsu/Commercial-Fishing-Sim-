@@ -2,9 +2,9 @@
 
 A separate practice scene. The crew takes baskets of crab from the pot, latches them into a four-place tank and keeps water moving when power or plumbing fails. It uses test values only. Nothing is sold, and no company, save, price or main-game message changes.
 
-**Status, 22 December 2026.** In Unity at commit `65de84f`, the code compiled cleanly, all 18 rule checks and the Play Mode test passed, and the Windows player built. A scripted host and guest then played the whole job twice at 60 frames a second and ended with identical baskets. The guest dropped out while carrying a basket and rejoined in both runs. All of this ran on one PC.
+**Status, 22 December 2026.** In Unity at commit `7520fcb`, the code compiled cleanly, all 18 rule checks and the Play Mode test passed, and the Windows player built. A scripted host and guest then played the whole job at 60 frames a second and ended with identical baskets, as in two earlier runs. The guest dropped out while carrying a basket and rejoined each time. All of this ran on one PC.
 
-The pictures from that run showed backwards signs, a water gauge that was hard to see and a dark tank room. Those are changed since, and the changes have **not** been run in Unity yet. No person has played it with a keyboard and mouse.
+The pictures from that run showed signs through solid walls, a second glint on the sea from the added light, and slot numbers floating too high. Those are changed since, and the changes have **not** been run in Unity yet. No person has played it with a keyboard and mouse.
 
 ## Try it
 

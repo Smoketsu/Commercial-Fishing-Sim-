@@ -10,7 +10,9 @@ namespace Minnow.LiveCatch
         Transform deck;                 // Everything aboard. Its origin is the transom centre at deck height.
         Transform motor, vane, valve;   // Pump motor fan, flow wheel above the tank, return valve wheel.
         TextMesh waterSign, pumpSign;   // Signs whose words follow the real state.
-        readonly System.Collections.Generic.List<Transform> signs = new System.Collections.Generic.List<Transform>(); // All signs. They turn to the viewer.
+        readonly System.Collections.Generic.List<Transform> signs = new System.Collections.Generic.List<Transform>(); // Free-standing signs. They turn to the viewer.
+        Font font;                      // Unity's built-in letters, used by every sign.
+        Material ink;                   // Draws those letters with signShader.
         readonly Transform[] bubbles = new Transform[24]; // Rise in the tank only while water moves.
         readonly Transform[] baskets = new Transform[TankState.MaxLots];
         readonly Transform[] latches = new Transform[TankState.Slots]; // Bar across each slot. Raised = open.
@@ -46,6 +48,8 @@ namespace Minnow.LiveCatch
         void BuildDeck()
         {
             deck = Group(transform, "Live crab deck", Vector3.up * 1.22f);
+            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            ink = new Material(signShader) { mainTexture = font.material.mainTexture };
             Part(deck, Steel, P(0, -.15f, 18), P(9.6f, .3f, 18.6f));
             foreach (int side in new[] { -1, 1 })
                 foreach (float height in new[] { .55f, 1.05f }) Part(deck, Pale, P(side * 4.75f, height, 18), P(.06f, .06f, 18.4f));
@@ -62,7 +66,7 @@ namespace Minnow.LiveCatch
             for (int i = 0; i < TankState.Slots; i++)
             {
                 Vector3 at = P(TankState.Slot(i));
-                Label((i + 1).ToString(), at + P(0, 1.2f, 0), .02f);
+                Label((i + 1).ToString(), at + P(0, .88f, 0), .02f); // Just above the closed bar, so it reads with its own basket.
                 for (int n = 0; n <= i; n++) // One to four pale marks, so the number shows without text.
                     Part(deck, Pale, at + P(i % 2 == 0 ? -.41f : .41f, .3f, (n - i * .5f) * .12f), P(.03f, .12f, .06f));
                 latches[i] = Part(deck, Amber, at + P(0, .75f, 0), P(.7f, .05f, .08f));
@@ -70,17 +74,17 @@ namespace Minnow.LiveCatch
             for (int i = 0; i < bubbles.Length; i++) bubbles[i] = Part(deck, Pale, mid, Vector3.one * .05f, PrimitiveType.Sphere);
 
             // Flow wheel on a post in the middle of the tank, seen from every side. Only moving water turns it.
-            Part(deck, Dark, mid + P(0, .85f, 0), P(.05f, .9f, .05f));
-            vane = Group(deck, "Flow wheel", mid + P(0, 1.38f, 0));
+            Part(deck, Dark, mid + P(0, .7f, 0), P(.05f, .6f, .05f));
+            vane = Group(deck, "Flow wheel", mid + P(0, 1.08f, 0));
             Part(vane, Red, P(.13f, 0, 0), P(.24f, .16f, .03f)); Part(vane, Red, P(-.13f, 0, 0), P(.24f, .16f, .03f));
-            Part(vane, Pale, P(0, 0, .13f), P(.03f, .16f, .24f)); Part(vane, Pale, P(0, 0, -.13f), P(.03f, .16f, .24f));
-            waterSign = Label("", mid + P(0, 1.62f, 0), .016f);
+            Part(vane, Amber, P(0, 0, .13f), P(.03f, .16f, .24f)); Part(vane, Amber, P(0, 0, -.13f), P(.03f, .16f, .24f));
+            waterSign = Label("", mid + P(0, 1.26f, 0), .016f);
 
             // Pump: the motor fan shows power, which is not the same as flow.
             Part(deck, Blue, P(3.3f, .3f, 20.9f), P(.5f, .6f, .7f));
             motor = Group(deck, "Pump fan", P(3.03f, .4f, 20.9f));
             Part(motor, Amber, Vector3.zero, P(.03f, .4f, .08f));
-            pumpSign = Label("", P(3.3f, .95f, 20.9f), .02f);
+            pumpSign = Label("", P(3, 1.25f, 20.9f), .02f); // High and clear of the wall, away from slot 4's number.
             // Pipes: tank to pump, pump to valve, valve back to tank.
             Part(deck, Blue, P(2.8f, .1f, 20.4f), P(.7f, .12f, .12f));
             Part(deck, Blue, P(3.5f, .1f, 21.7f), P(.12f, .12f, 1.6f));
@@ -95,9 +99,9 @@ namespace Minnow.LiveCatch
             {
                 float f = 21.84f + i * .22f; // Place of this breaker along the panel.
                 breakers[i] = Part(deck, i == 5 ? Blue : Amber, P(-2.6f, 1.15f, f), P(.12f, .05f, .09f));
-                Label((i + 1) + " " + Circuits[i], P(-2.62f, 1.32f, f), .005f);
+                Label((i + 1) + " " + Circuits[i], P(-2.62f, 1.32f, f), .005f, true);
             }
-            Label("POWER", P(-2.62f, 1.5f, 22.5f), .012f);
+            Label("POWER", P(-2.62f, 1.5f, 22.5f), .012f, true);
             Label("POT", P(3.4f, 1.5f, 11), .025f); Label("LANDING", P(-1, 1.2f, 10.5f), .02f);
 
             for (int i = 0; i < baskets.Length; i++) baskets[i] = BuildBasket(i);
@@ -106,12 +110,13 @@ namespace Minnow.LiveCatch
             hum.clip = Hum(); hum.loop = true; hum.volume = 0; hum.Play();
             eyes.transform.SetPositionAndRotation(P(0, 7, 6), Quaternion.Euler(38, 0, 0));
         }
-        TextMesh Label(string text, Vector3 at, float size) // size = letter scale. .01 is about 6 cm tall.
+        TextMesh Label(string text, Vector3 at, float size, bool onPanel = false) // size = letter scale. .01 is about 6 cm tall. onPanel = lies flat on the power panel.
         {
             var t = Group(deck, "Label " + text, at);
-            signs.Add(t);
+            if (onPanel) t.localRotation = Quaternion.LookRotation(Vector3.left); else signs.Add(t);
             var m = t.gameObject.AddComponent<TextMesh>();
             m.text = text; m.characterSize = size; m.fontSize = 60; m.anchor = TextAnchor.MiddleCenter; m.color = Color.white;
+            m.font = font; m.GetComponent<MeshRenderer>().sharedMaterial = ink;
             return m;
         }
         Transform BuildBasket(int i)

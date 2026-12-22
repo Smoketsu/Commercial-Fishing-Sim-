@@ -59,11 +59,15 @@ namespace Minnow.Editor
             // Soft light from behind the sun, without shadows, so the shaded side of the tank room can be read.
             var fill = new GameObject("Shade fill").AddComponent<Light>();
             fill.type = LightType.Directional;
-            if (!fill.GetComponent<HDAdditionalLightData>()) fill.gameObject.AddComponent<HDAdditionalLightData>();
+            if (!fill.TryGetComponent(out HDAdditionalLightData data)) data = fill.gameObject.AddComponent<HDAdditionalLightData>(); // HDRP's own light settings.
+            // It must not look like a second sun: no glint on the sea, no glow in the sky or haze.
+            data.affectSpecular = data.interactsWithSky = data.affectsVolumetric = false;
             fill.transform.rotation = Quaternion.Euler(40, 151, 0);
             fill.shadows = LightShadows.None;
             fill.lightUnit = UnityEngine.Rendering.LightUnit.Lux;
             fill.intensity = 14000; // Lux. The sun is 72,000.
+            deck.signShader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Minnow/Runtime/TankSign.shader");
+            if (!deck.signShader) throw new InvalidOperationException("Missing TankSign.shader");
             deck.paint = Array.ConvertAll(Colors, Paint);
             EditorUtility.SetDirty(deck);
             if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Practice save");

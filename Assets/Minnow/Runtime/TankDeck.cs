@@ -16,6 +16,7 @@ namespace Minnow.LiveCatch
         public Camera eyes;             // The player's view.
         public Ocean sea;               // Water around the deck, scenery only.
         public Material[] paint;        // Colours in the order of TankBuilder.Colors.
+        public Shader signShader;       // Set by TankBuilder. Letters that solid objects hide.
         public const ushort Port = 7823;
         TankPeer self;                  // This player's own network link.
         TankTrial host;                 // The rules. Only the host has one.
