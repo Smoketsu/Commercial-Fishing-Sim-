@@ -1,0 +1,14 @@
+{
+  "requests": [
+    "Longline marker buoy with a flag, standing upright, 1.62 m high overall. A weathered, slightly bent grey pole 0.028 m across runs on the centre line right through an orange foam float to a lead weight at the bottom. Lead weight: a dull grey cast cylinder 0.07 m across from the ground to 0.10 m, dented, with a pin through it. Float: closed-cell foam, egg-shaped, 0.40 m across and 0.50 m high, from 0.12 m to 0.62 m above the ground, faded orange, crumbled, cracked and gouged at a few places so the paler foam shows, with a worn washer and lashing where the pole enters and leaves. The pole ends at 1.62 m. Near its top a sun-faded yellow (#FFA313) cloth flag, 0.28 m long to the right of the pole and 0.20 m high, from 1.37 m to 1.57 m, sewn and lashed to the pole, softly rippled as in a light wind, with real folds, a frayed torn outer edge, seams and salt stains, 0.004 m thick and finished on both sides. One strip of scuffed silver reflective tape round the pole below the flag. Uneven green growth and a few barnacles on the lower part of the float. No loose cord hanging down. Photorealistic, hard-used for years on a wet, salty commercial fishing deck; nothing looks new. Varied, uneven wear: worn areas of clearly different size and shape, gathered where hands, rope and deck really rub, never repeated and never evenly sprinkled. No lettering, no brand.\nTexture rules: every scratch, crack or line is at least two texture pixels wide and fades at its edges, otherwise it breaks into dashes. Scratches are slightly curved, never in neat parallel groups. No concentric rings or ripple patterns. Grooves are shallow."
+  ],
+  "tris": 8000,
+  "stats": {
+    "triangles": 7314,
+    "width_m": 0.489,
+    "depth_m": 0.399,
+    "height_m": 1.62,
+    "base_z_m": 0.0,
+    "texture_used": 0.58
+  }
+}
