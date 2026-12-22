@@ -24,6 +24,7 @@ namespace Minnow.Editor
             importer.sRGBTexture=!normal && !mask;
             importer.alphaSource=mask?TextureImporterAlphaSource.FromInput:TextureImporterAlphaSource.None;
             importer.alphaIsTransparency=false;
+            importer.maxTextureSize=4096;                        // Unity's own limit of 2048 would blur the largest models
         }
 
         void OnPreprocessModel()
