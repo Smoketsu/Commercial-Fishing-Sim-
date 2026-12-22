@@ -111,18 +111,21 @@ namespace Minnow.Editor
             mat.SetFloat("_DoubleSidedEnable", 1);               // fins are single sheets seen from both sides
             HDMaterial.ValidateMaterial(mat);
             EditorUtility.SetDirty(mat);
-            var levels = new Renderer[2];                        // 0 = full detail, 1 = the simple schooling version
-            for (int i = 0; i < 2; i++)
+            // Full detail for a fish in hand, a lighter copy for the trays, and the simple schooling version far away.
+            string[] names = { "Near", "Tray", "Far" };          // child object names, nearest first
+            string[] files = { "", "Tray", "Shoal" };            // ending of each version's file name in Marine/Art
+            var levels = new Renderer[names.Length];             // one drawn version per distance
+            for (int i = 0; i < levels.Length; i++)
             {
-                var child = new GameObject(i == 0 ? "Near" : "Far");
+                var child = new GameObject(names[i]);
                 child.transform.SetParent(model, false);
-                child.AddComponent<MeshFilter>().sharedMesh = FishMesh(art + species + (i == 0 ? "" : "Shoal") + ".bytes", Dir + "/" + key + (i == 0 ? "" : "-far") + ".asset");
+                child.AddComponent<MeshFilter>().sharedMesh = FishMesh(art + species + files[i] + ".bytes", Dir + "/" + key + "-" + names[i].ToLowerInvariant() + ".asset");
                 levels[i] = child.AddComponent<MeshRenderer>();
                 levels[i].sharedMaterial = mat;
             }
-            // Numbers are the fraction of screen height a fish fills: full detail above .12, simple below, never hidden.
+            // Numbers are the fraction of screen height a fish fills: full detail above .8 (about arm's length), tray version above .08, never hidden.
             var lod = model.gameObject.AddComponent<LODGroup>();
-            lod.SetLODs(new[] { new LOD(.12f, new[] { levels[0] }), new LOD(0, new[] { levels[1] }) });
+            lod.SetLODs(new[] { new LOD(.8f, new[] { levels[0] }), new LOD(.08f, new[] { levels[1] }), new LOD(0, new[] { levels[2] }) });
             lod.RecalculateBounds();
         }
         // Reads one fish file into a still mesh. source: file to read. path: where the finished mesh is saved.
