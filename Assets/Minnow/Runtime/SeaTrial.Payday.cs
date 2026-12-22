@@ -81,7 +81,7 @@ namespace Minnow
                     if(book.Trade==null)throw new InvalidDataException("Use a separate trial copy.");
 #else
                     var book=PortCodec.Load(path);
-                    if(book.Trade!=null && !testRequest)throw new InvalidDataException("Commercial trial requires protocol 23.");
+                    if(book.Trade!=null && !testRequest)throw new InvalidDataException("This company needs a commercial build.");
 #endif
                     if(testRequest && !File.Exists(path))book=Company.Test();
                     if(book.Testing!=testRequest)throw new InvalidDataException("Test and ordinary companies cannot open each other's saves.");

@@ -1,6 +1,6 @@
 # Harbor on foot · 1.7
 
-Between trips the crew can close the desk and walk around Gull Inlet. They can step off the boat, look over the gear and the boats on offer, and buy at the spot. Nothing about money, prices, saves or the network layout changed.
+Between trips the crew can close the desk and walk around Gull Inlet. They can step off the boat, look over the gear and the boats on offer, and buy at the spot. Nothing about money, prices or saves changed. The network version did, because older builds don't know the walking mode, so everyone needs the same new build.
 
 ## Use it
 
@@ -36,6 +36,7 @@ The solid sizes in `Quayside.Props` must match what `InletArt` draws. The stack 
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `Mode.Ashore` | `Motor.cs` | On foot in port, on the quay or on the moored boat. Added last, so older numbers keep their meaning. |
+| `Protocol`, `TestProtocol` | `SeaTrial.cs` | Network versions: 34 for ordinary builds, 36 for commercial builds, 35 for test companies. Practice modes have no port and keep theirs. |
 | `Sailor.Afoot` | `Motor.cs` | Walking, at sea or in port. Used for steps, arms and eye height. |
 | `Stop` | `Quayside.cs` | The places that open part of the desk. |
 | `Top`, `Landing` | `Quayside.cs` | Height of the quay and gangway planks above flat water, 0.702 and 0.75 m. |
