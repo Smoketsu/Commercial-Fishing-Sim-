@@ -114,7 +114,9 @@ namespace Minnow.Processing
                 }
             for (int i = 0; i < (heron ? 12 : 6); i++)
             {
-                pads[i] = Bar("stop/FFBB37", deck, Line.Point(heron, Pad, i).U() + Vector3.up * .008f, new Vector3(.59f, .019f, .61f)); // a thin mat, level with a parked tote's base
+                var spot = Line.Point(heron, Pad, i).U();
+                spot.y = .008f;                                   // on the deck itself; the Heron's points lie 5 cm above it
+                pads[i] = Bar("stop/FFBB37", deck, spot, new Vector3(.59f, .019f, .61f)); // a thin mat, level with a parked tote's base
             }
             for (int i = 0; i < (heron ? 24 : 12); i++)
                 for (int j = 0; j < (heron ? 3 : 1); j++)
@@ -149,7 +151,7 @@ namespace Minnow.Processing
         Vector3 Centre(int i)
         {
             if (i >= 10 && i < 16)
-                return p.Owner[i - 10] < 0 ? p.Parked[i - 10].U() + Vector3.up * .035f : Carry(p.Owner[i - 10]);
+                return p.Owner[i - 10] < 0 ? Vector3.Scale(p.Parked[i - 10].U(), new Vector3(1, 0, 1)) + Vector3.up * .035f : Carry(p.Owner[i - 10]);
             if (i == 8)
                 return p.Winner >= 0 ? Carry(p.Winner) : heron ? p.Point(Chest).U() : IceStation.Tray.U();
             return p.Point((Station)i).U();
