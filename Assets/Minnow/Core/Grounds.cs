@@ -444,7 +444,7 @@ namespace Minnow
         {
             if(Region.Water!=null)Grounds=Region.Water.Open(seed);
             else if(Fitted==RailKit.Longline)Grounds=new Population(seed,true);
-            else if(NetRig?.Catching==true)Grounds=Population.WithHerring(seed);
+            else if(NetRig?.Catching==true || Deck.Boat==Boat.BlueHeron)Grounds=Population.WithHerring(seed);
         }
     }
 }

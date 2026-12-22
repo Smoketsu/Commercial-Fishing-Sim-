@@ -43,7 +43,8 @@ namespace Minnow
             Check(!odd.Transfer(1,0,0,0,a.Move(Custody.Box,0,0),b.Move(Custody.Box,0,0)) &&
                 odd.Transfer(1,0,0,0,LoadBoxes(1,MarketFish.Cod,true)) && odd.Batches(0)[0].Cents==20000,"cod value");
         }
-        static Fishery RodLoad(int boxes)
+        // A day of rod fishing. boxes: stowed boxes of four. loose: fish left in the open tub.
+        static Fishery RodLoad(int boxes,int loose=0)
         {
             var t=new Trip();t.w.IceOpen=true;
             for(int i=0;i<boxes;i++)
@@ -53,6 +54,7 @@ namespace Minnow
                 t.w.Crew[1].Board(Deck.Pad(i));
                 Check(t.Ask(1,FishAction.Stow,-1),"rod stow");
             }
+            if(loose>0){Aim(t,1,new V(-.8f,0,-.35f),0);SeedTray(t,loose);}
             return t.w.Fishing;
         }
         static void CommercialTrip()

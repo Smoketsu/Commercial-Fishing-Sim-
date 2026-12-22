@@ -87,7 +87,7 @@ Not tested yet:
 - Sharks can take fish from a net left in the water. For now only the test menu calls them. See [Sharks](Sharks.md).
 - The net cannot foul the propeller or tear on rocks, seals do not raid it, and there is no upkeep cost.
 - Fish in the pocket are all drawn as herring until they are scooped. Fish and scoop are simple shapes.
-- Herring live only in trips with the net. Rods cannot catch them, and rod fishing is unchanged.
+- Herring live only in trips with the net, or aboard the Blue Heron. Rods cannot catch them, and rod fishing is unchanged.
 
 ## Where the code is, and what each value means
 
