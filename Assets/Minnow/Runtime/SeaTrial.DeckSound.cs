@@ -129,6 +129,7 @@ namespace Minnow
             }
             if(oldRail>=0 && DeckDisplay.OwnBite(Me,latest.Fishing.At(oldRail),n.Fishing.At(oldRail)))StartBite();
             DangerSounds(n);
+            DepthSounds(n);
             ImpactSound(n);
             var water=n.Risk.Water;
             var prev=latest.Risk.Water;

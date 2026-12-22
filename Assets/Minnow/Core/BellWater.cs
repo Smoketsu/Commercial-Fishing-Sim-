@@ -83,7 +83,7 @@ namespace Minnow
             if(g<=0)return 0;
             V a=EN(p);
             float shelf=12+.009f*a.X+2.5f*Sin(a.Z*.012f)+17/(1+Exp((1600-a.X+.38f*(a.Z-975))/54));
-            return Min(4+.32f*g,shelf);
+            return Min(Shoals.Shelve(p,g),Min(4+.32f*g,shelf));
         }
         public bool Leg(V a,V b,float pad=6.3f)
         {
@@ -102,7 +102,8 @@ namespace Minnow
         {
             if(!Leg(a,b,.55f))return false;
             // A lower bound for the whole beam from the shelf formula and signed distance.
-            float bound=Min(9.5f+.009f*Min(EN(a).X,EN(b).X),4+.32f*(Clearance(a,false)-Inlet.Range(a,b)));
+            float near=Max(0,Clearance(a,false)-Inlet.Range(a,b)); // Least distance to shore anywhere on the beam.
+            float bound=Min(9.5f+.009f*Min(EN(a).X,EN(b).X),Min(4+.32f*near,Shoals.Shelve(Harbor.Berth+V.UnitX*1000,near)));
             if(bound>depth)return true;
             int n=(int)Max(1,Ceiling(Inlet.Range(a,b)));
             for(int i=1;i<=n;i++)if(Depth(V.Lerp(a,b,(float)i/n))<=depth*i/n)return false;

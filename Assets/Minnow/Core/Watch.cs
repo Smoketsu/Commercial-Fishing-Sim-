@@ -80,7 +80,7 @@ namespace Minnow
         {
             Risk=default;away=0;
             NetRig?.Reset();
-            ResetWork();
+            ResetWork();ResetGround();
             ResetFishing();
             Box.Restore(); Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; Lamp=IceOpen=false; HatchOpen=Deck.Big; // The Heron's service point has no lid.
             ResetShip();
@@ -253,6 +253,7 @@ namespace Minnow
             StepRing(f,sea,pull);
             UpdateHands(inputs,f);
             StepFishing(inputs,old,f,sea);
+            StepGround(f);
             StepDanger(inputs,f,pull);
             StepWork(inputs,f);
             StepNet(inputs,f,sea);

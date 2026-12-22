@@ -151,6 +151,7 @@ namespace Minnow
             var native=sea as Ocean;
             // SeaEncounter is measured for Tin Minnow's length. The Heron rides the swell without its extra slams.
             bool active=!Deck.Big && native && native.EncounterEnabled && seaSettings && !StockDrive;
+            System.Func<V,float> bottom=watch.Bottom; // Depth of the water she is in.
             int misses=native?native.Misses:0,spikes=native?native.Spikes:0;
             for(int i=0;i<Hydro.Points;i++)
             {
@@ -160,6 +161,8 @@ namespace Minnow
                 float lift=Hydro.Lift(surface-p.Y,f.At(p).Y,tuning.dryKg,tuning.draft,tuning.damping);
                 body.AddForceAtPosition(Vector3.up*lift,p.U());
                 Support+=lift;
+                // In shallow water the bottom takes some of her weight and holds her.
+                body.AddForceAtPosition((Shoals.Push(p,f.At(p),bottom)*(body.mass/Hydro.Points)).U(),p.U());
             }
             var forward=Vector3.ProjectOnPlane(body.rotation*Vector3.forward,Vector3.up).normalized;
             var right=Vector3.Cross(Vector3.up,forward);

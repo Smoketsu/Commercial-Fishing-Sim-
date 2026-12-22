@@ -156,6 +156,7 @@ namespace Minnow
                 if(GUILayout.Button("Squall"))Say(trial.Drill(false),"Squall in 25 seconds");
                 GUILayout.EndHorizontal();
                 if(GUILayout.Button("Two leaks"))Say(trial.Drill(true),"Both seams are leaking");
+                if(GUILayout.Button("Run aground ahead"))Say(trial.Strand(),"Aground on the first beach ahead","Point the bow at a natural shore first");
 
                 GUILayout.Space(8);GUILayout.Label("<b>Fish</b>");
                 // The chest and its pads are Tin Minnow's. The Heron keeps her catch in crates in the hold.
