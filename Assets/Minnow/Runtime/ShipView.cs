@@ -10,6 +10,8 @@ namespace Minnow
         public MeshRenderer panel;
         public TextAsset lettering;
         public Transform[] sailors,warps,seams,crest;
+        public CrewFigure[] figures;                             // The modelled crew, one per sailor. Empty without the model.
+        public bool boxCrew;                                     // Tick to draw the old box crew instead.
         public Transform bilgeLevel;
         [Header("Blue Heron")]
         public TextAsset heronMesh;                              // The B3 model bundle.
@@ -172,6 +174,11 @@ namespace Minnow
                 shoulders[2*i+1]=sailors[i].Find("Right shoulder");
                 for(int j=2*i;j<2*i+2;j++) if(shoulders[j]) gripCuffs[j]=shoulders[j].Find("Handling cuff");
             }
+            if(figures==null) return;
+            foreach(var figure in figures) figure.gameObject.SetActive(!boxCrew);
+            if(boxCrew) {figures=null;return;}
+            foreach(var t in sailors)                            // The boxes still take every pose. The figures follow them.
+                foreach(var box in t.GetComponentsInChildren<MeshRenderer>(true)) box.enabled=false;
         }
 
         // Rotate the visual body around its centre. These poses never drive the camera,
@@ -238,7 +245,10 @@ namespace Minnow
                     shoulder.localRotation=Quaternion.Euler(-reach[i],0,0);
                 }
             }
+            Figure(i)?.Feel(s,world.Box.Owner==s.Id || world.Fishing.Busy(s.Id));
         }
+        // The modelled crew member in slot i, or null while the box crew is drawn.
+        public CrewFigure Figure(int i)=>figures!=null && i<figures.Length ? figures[i]:null;
         // The placeholder crew have single-piece sleeves. Aim each one at the actual
         // grip after its animated pose is known. PoseCrew restores ordinary reach next frame.
         public void ReachRod(int index,Vector3 left,Vector3 right)

@@ -17,6 +17,7 @@ PAINT = {
     "nose": ("c96e52", .5, .25), "beard": ("c4bfb8", .8, .5), "brow": ("95918b", .8, .4), "crown": ("e6d9c4", .8, .6),
     "brim": ("274b8c", .7, .6), "dark": ("2a1512", .9, 0), "mouth": ("5b1d1b", .6, 0), "tongue": ("c4544c", .45, 0),
     "teeth": ("f3ecdc", .35, 0), "white": ("f7f3ea", .22, 0), "iris": ("1d1512", .15, 0), "metal": ("8a8d8e", .35, .3), "ice": ("cfe4ee", .12, 0),
+    "grip": ("008987", .6, .6), "band": ("f2b52a", .5, .4),
 }
 
 # The three looks to compare. Every number is a multiplier except where noted.
@@ -186,8 +187,9 @@ def smooth(lo, hi, x):
     return t * t * (3 - 2 * t)
 
 
-def build(look, name="Deckhand"):
-    """Make the skeleton and the skinned mesh. look: one entry of LOOKS. Returns (rig, body)."""
+def build(look, name="Deckhand", extra=None):
+    """Make the skeleton and the skinned mesh. look: one entry of LOOKS.
+    extra: "ice" for icicles or "grips" for handling gloves, added after the body. Returns (rig, body)."""
     J = joints(look)
     m = Mesh()
     lift = V((0, 0, .80 * (look["limb"] - 1)))               # torso height change for this look
@@ -195,8 +197,10 @@ def build(look, name="Deckhand"):
     for s in (1, -1):
         limbs(m, look, J, s)
     head(m, look)
-    if WEATHER["ice"]:
+    if extra == "ice":
         icicles(m, look, J, lift)
+    if extra == "grips":
+        grips(m, look, J)
 
     data = bpy.data.meshes.new(name)
     data.from_pydata(m.points, [], m.faces)
@@ -489,6 +493,18 @@ def head(m, look):
              arch(.150, .160, 1.785, 1.360, -.03, .012), arch(.205, .085, 1.690, 1.400, -.06, .01)]
     inner = [arch(-.070, .164, 1.820, 1.402, .0, .016), arch(.04, .158, 1.820, 1.39, .01, .01), arch(.13, .125, 1.755, 1.40, -.03, .01)]
     m.loft(inner[::-1] + outer, lambda i, j: "lining" if i < 2 else "coat", [hood] * 8, rough=.003)
+
+
+def grips(m, look, J):
+    """Teal cuff with a yellow band over each glove: the sign that handling gloves are on."""
+    for s in (1, -1):
+        n = lambda b: f"{b}.{'L' if s > 0 else 'R'}"
+        wrist, end = J["hand.L"][0], J["hand.L"][1]
+        a, t, p = hand_frame(wrist, end)
+        k = look["glove"]
+        ring = lambda along, w, d: [V((v.x * s, v.y, v.z)) for v in oval(wrist + a * along * k, w * k, d * k, 8, .5, .7, (t, p))]
+        m.loft([ring(.004, .040, .034), ring(.004, .060, .046), ring(.034, .064, .044), ring(.034, .048, .034)], "grip", [{n("hand"): 1}] * 4)
+        m.loft([ring(.014, .056, .040), ring(.014, .0655, .0490), ring(.024, .0668, .0485), ring(.024, .056, .040)], "band", [{n("hand"): 1}] * 4)
 
 
 def icicles(m, look, J, lift):

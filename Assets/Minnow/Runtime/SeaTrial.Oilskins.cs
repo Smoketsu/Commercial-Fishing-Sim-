@@ -119,7 +119,7 @@ namespace Minnow
         void CrewSleeves(int i,bool active)
         {
             var renderer=suitRenderers[i];
-            if(!renderer || renderer.enabled==active) return;
+            if(!renderer || renderer.enabled==active || view.Figure(i)) return; // The modelled crew keep their own sleeves on.
             renderer.enabled=active;
             for(int k=i*2;k<i*2+2;k++) sleeves[k].gameObject.SetActive(!active);
         }

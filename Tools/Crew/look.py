@@ -406,7 +406,7 @@ def shoot(name, folder, size, samples):
         snap(scene, folder / f"{name}.png", int(size * .8), size, samples)
     elif shot in ("rail", "storm", "ice"):
         scene = stage("overcast" if shot == "rail" else "storm")
-        rig, obj = crew.build(look)
+        rig, obj = crew.build(look, extra={"ice": "ice", "storm": "grips"}.get(shot))
         miss = rail(rig, look)
         emote(rig, "strain")
         print("grip miss in metres", [round(m, 4) for m in miss], flush=True)
