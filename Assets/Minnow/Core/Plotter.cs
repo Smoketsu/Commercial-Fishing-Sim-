@@ -28,7 +28,7 @@ namespace Minnow
         int tail,size;
         public V Center=At(2,-25);
         public float Zoom=1.8f;
-        V saved;float scale;
+        V saved;float scale;Region drawn; // Centre, zoom and region the base map was last drawn for.
         public Plotter(byte[] coverage){font=coverage;}
         public static bool OnMap(float x,float y)=>x>=X&&x<R&&y>=Y&&y<B;
         public V World(float x,float y)=>Center+At((x-CX)/Zoom,(CY-y)/Zoom);
@@ -117,7 +117,7 @@ namespace Minnow
         }
         void Base()
         {
-            scale=Zoom;saved=Center;
+            scale=Zoom;saved=Center;drawn=Region.Now;
             var rng=new Random(901);
             Fill(0,0,W,H,0x0D191D);
             for(int y=0;y<H;y++)for(int x=0;x<W;x++)
@@ -427,13 +427,14 @@ namespace Minnow
                 bool open=r.Length(hull.Origin,out var m,true);
                 float time=m/cruise;
                 Text(open?$"{Ceiling(time+15)}-{Ceiling(time*1.24f+15)} S":"ADD A BEND",278,y,14,open?Chalk:Hot);
-                Text(b.Zone==Habitat.Offshore?"0-4 FISH":b.Zone==Habitat.Headland?"0-3 FISH":"0-2 FISH",518,y,14,Chalk);
+                bool net=Array.Exists(HerringGround.All,g=>g.Point==b.Point); // Only a net catches there.
+                Text(net?"NET ONLY":b.Zone==Habitat.Offshore?"0-4 FISH":b.Zone==Habitat.Headland?"0-3 FISH":"0-2 FISH",518,y,14,Chalk);
             }
             Text("ALLOW 15 S TO DOCK   /   CHECK SURFACE ACTIVITY BEFORE SETTING",66,428,12,Muted,608);
         }
         public void Draw(Frame f,PlotState state,int seconds,bool red,int sea,int load,string alert=null)
         {
-            if(scale!=Zoom || saved!=Center)Base();else Buffer.BlockCopy(baseMap,0,Pixels,0,Pixels.Length);
+            if(scale!=Zoom || saved!=Center || drawn!=Region.Now)Base();else Buffer.BlockCopy(baseMap,0,Pixels,0,Pixels.Length);
             Text($"HDG  {(f.Heading+360)%360:000}°",560,45,19,Chalk);
             Text($"{Harbor.Speed(f):F1} KN",746,45,19,Teal);
             Text(seconds<0?"PRACTICE":$"BUYER   {seconds/60:00}:{seconds%60:00}",974,45,21,seconds<120&&seconds>=0?Hot:Chalk);

@@ -99,6 +99,10 @@ namespace Minnow
         {
             V deep=BellWater.P(1300,1000),beach=BellWater.P(150,800); // Open water, and dry land, at Bell Bank.
             float gull=Soundings.Depth(deep);
+            // The chart follows the region, even when neither its centre nor its zoom changes.
+            var chart=new Plotter(new byte[48*60*44]);var plot=new PlotState();
+            byte[] Page(Plotter c){c.Draw(Dock(),plot,600,false,0,0);return (byte[])c.Pixels.Clone();} // One drawn screen.
+            var home=Page(chart);
             try
             {
                 Region.Use(RegionId.BellBank);
@@ -126,8 +130,18 @@ namespace Minnow
                 var herring=w.Grounds.Groups.Where(g=>g.Species==StockKind.Herring).ToArray();
                 Check(herring.Length==3 && herring.All(g=>w.Grounds.Patch(g.Center)==-1) &&
                     w.Grounds.Patch(w.Grounds.Groups[1].Center)==1,"schools");
+                // Each feeding school stays on its charted ground, so the net readout can say "On West lip".
+                for(int t=0;t<60*600;t++)
+                {
+                    w.Grounds.Advance(Harbor.Berth,0,0);
+                    Check(Inlet.Range(w.Grounds.Groups[2].Center,HerringGround.All[0].Point)<=HerringGround.Width &&
+                        Inlet.Range(w.Grounds.Groups[4].Center,HerringGround.All[1].Point)<=HerringGround.Width,"school left its ground");
+                }
+                var away=Page(chart);
+                Check(!away.SequenceEqual(home) && away.SequenceEqual(Page(new Plotter(new byte[48*60*44]))),"chart of the new region");
             }
             finally{Region.Use(RegionId.GullInlet);}
+            Check(Page(chart).SequenceEqual(home),"chart back home");
             Check(Soundings.Depth(deep)==gull && Banks.All.Length==12 && InletShore.Open(deep,true),"back in Gull Inlet");
         }
     }

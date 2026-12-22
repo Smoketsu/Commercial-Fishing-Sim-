@@ -137,6 +137,12 @@ namespace Minnow
         {
             var sea=Spawn(seed);
             foreach(var s in sea.Groups)s.netOnly=s.Species==Ribbon;
+            // The feeding schools stay over their charted grounds. The practice lets them roam further.
+            foreach(var (school,ground) in new[]{(2,0),(4,1)}) // Numbers in Groups and in Herring.
+            {
+                var s=sea.Groups[school];
+                s.den=Herring[ground].Point;s.range=HerringGround.Width*.75f;s.Center=Position(s,0);
+            }
             return sea;
         }
         internal Population Spawn(int seed)
@@ -159,6 +165,7 @@ namespace Minnow
         {
             float a=s.phase+tick*Motor.Dt*s.cruise;
             float u=Cos(a),v=Sin(a);
+            if(s.range>0)return s.den+s.range*new V(u,0,.8f*v); // Set by Open only.
             switch(s.Id)
             {
                 case 1:return P(647+48*u,800+32*v);
