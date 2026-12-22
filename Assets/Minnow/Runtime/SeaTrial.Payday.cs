@@ -264,8 +264,8 @@ namespace Minnow
             if(board!=null && board.Lines!=next.Lines) saleHeld=0;
             if(board==null || board.Last?.Day!=next.Last?.Day || board.Stage!=next.Stage) ResetDesk();
             board=next;
-            // A guest learns here which boat the company sails. The host has already changed boats for this trip.
-            if(!net.IsServer)FitBoat(heronPractice || OwnsHeron(board));
+            // Host and guests change boats on the same report, so both see her at the dock as soon as she is bought.
+            FitBoat(heronPractice || OwnsHeron(board));
 #if MINNOW_OPS_TRACE
             TracePort("report");
 #endif

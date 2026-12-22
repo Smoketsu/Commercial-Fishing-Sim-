@@ -158,6 +158,8 @@ namespace Minnow
             if(Plant.Raw+Plant.Sorted+Plant.Cut>0)
                 Row($"Sort {Plant.Raw}    Cut {Plant.Sorted}    Iced {Plant.Cut}",false);
             Row($"Hold {shipSeen.Booked}/{HeronShip.MaxBoxes}    Chute {ShipGuide.Chute(Plant)}",Plant.Fault!=0 || Plant.Damage);
+            int open=shipSeen.Aboard-shipSeen.Booked; // Crates the buyer would not count.
+            if(open>0 && board!=null && board.Tied)Row($"{open} not latched   Will not sell",true);
             if(!Plant.Power)Row(shipSeen.Tripped?"Breaker tripped   Engine room":"Deck power off   Engine room",true);
             int loose=0; // Crates sliding about on the hold floor.
             foreach(var b in Plant.Loose)if(b.On)loose++;
