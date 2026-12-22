@@ -84,6 +84,45 @@ namespace Minnow
                     foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
             }
         }
+        // Contract two is one of three offers. The one the captain picks is signed, and still there after the host reopens the company.
+        [UnityTest]
+        public IEnumerator CaptainSignsAnOffer()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            string slot="qa"+System.Guid.NewGuid().ToString("N").Substring(0,14); // Throwaway save name.
+            string path=Path.Combine(Application.persistentDataPath,"Payday-Test","company-"+slot+".bin");
+            try
+            {
+                Field("slotName").SetValue(trial,slot);
+                trial.HostTestSession();
+                yield return new WaitForSecondsRealtime(2);
+                var company=(Payday)Field("company").GetValue(trial);
+                Assert.That(company.TestDay(2,1),Is.True);
+                yield return new WaitForSecondsRealtime(.5f);
+                var offers=trial.Ledger.Offers(); // Worked out from the report, as a guest does.
+                Assert.That(offers,Is.EqualTo(company.Book.Offers()));
+                Assert.That(offers.Length,Is.EqualTo(3));
+                PortOrder Sign(int offer)=>new PortOrder{Action=PortAction.Depart,Revision=company.Book.Revision,Seat=offer};
+                trial.PortRequest(1,Sign(-1));
+                Assert.That(company.Book.Stage,Is.EqualTo(TripStage.Cleared),"nothing is signed without a pick");
+                Assert.That(company.Book.Equipped(offers[2]),Is.True,"rods are enough with so little money");
+                trial.PortRequest(1,Sign(2));
+                yield return new WaitForSecondsRealtime(1);
+                Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Sailing));
+                Assert.That(trial.Ledger.Contract,Is.EqualTo(offers[2]));
+                trial.net.Shutdown();
+                yield return new WaitForSecondsRealtime(1);
+                trial.HostTestSession();
+                yield return new WaitForSecondsRealtime(2);
+                Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Replay));
+                Assert.That(trial.Ledger.Contract,Is.EqualTo(offers[2]));
+            }
+            finally
+            {
+                foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
+            }
+        }
         // Net fish iced in a test company must reach the books and be sold, in ordinary builds too.
         [UnityTest]
         public IEnumerator NetFishSellInTestCompany()

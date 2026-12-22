@@ -10,7 +10,7 @@ namespace Minnow
         // Every mix of gear a company can own, by the shop's own rules.
         static readonly Installation[][] Fleets={new Installation[0],new[]{Installation.Net},new[]{Installation.LineKit},
             new[]{Installation.Net,Installation.LineKit},new[]{Installation.Heron},new[]{Installation.Net,Installation.LineKit,Installation.Heron},
-            new[]{Installation.Northbound},new[]{Installation.Heron,Installation.Northbound}};
+            new[]{Installation.Northbound},new[]{Installation.Net,Installation.LineKit,Installation.Northbound},new[]{Installation.Heron,Installation.Northbound}};
         // Runs a check with every region open, as if all of them were finished.
         static void AllOpen(Action check)
         {

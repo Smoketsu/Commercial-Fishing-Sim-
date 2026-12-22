@@ -69,7 +69,7 @@ What can go wrong:
 
 Not built: nothing aboard fills her 20 boxes yet, bait is free and always ready, and ice does not form on her. The live tank practice counts Reserve Air as a backup, and she does not have it yet. Two power units are kept free for heating against ice.
 
-She needs four cleared contracts, but a company can clear only three today. Contract signing raises that limit. Once it is in, add a test that buys her through the normal shop. The [contract generator](Contracts.md) already asks a company with the Northbound for king crab. It counts on $1,000 a day.
+She needs four cleared contracts, which a company reaches by signing [generated contracts](Contracts.md). `NorthboundCareer` plays an ordinary company from its first day to buying her and clearing a crab contract. The contract generator asks a company with her for king crab, and counts on $1,000 a day.
 
 One balance point to decide: four baskets are at most $1,000 a day, and a Blue Heron with twelve boxes of herring brings $1,800 for a boat that costs a third as much.
 

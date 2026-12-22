@@ -89,8 +89,7 @@ namespace Minnow
                     var plan=CatchPlan.All[k];
                     if(Array.IndexOf(place.Fish,plan.Fish)<0)continue;
                     bool ready=plan.Ready(owns);
-                    if(!ready && !(plan.Buy is Installation item && Commercial.Allowed(item,period-1,owns) && Commercial.Cost(item)<=cash &&
-                        plan.Ready(x=>x==item || owns(x))))continue;
+                    if(!ready && !InReach(plan,period,cash,owns))continue;
                     able.Add((place,plan,ready,Roll((int)place.Id,k,1)));
                 }
             }
@@ -102,7 +101,7 @@ namespace Minnow
                 // A pair that is not on the desk yet, then a new region, then a new fish, then the shuffle.
                 var next=able.Where(x=>offers.Count>0 || x.ready).OrderBy(x=>used.Count(u=>u.place==x.place && u.plan==x.plan))
                     .ThenBy(x=>used.Count(u=>u.place==x.place)).ThenBy(x=>used.Count(u=>u.plan.Fish==x.plan.Fish)).ThenBy(x=>x.order).First();
-                int again=used.Count(u=>u.place==next.place && u.plan==next.plan); // The same pair again gets a different length.
+                int again=used.Count(u=>u.place==next.place && u.plan.Fish==next.plan.Fish); // The same fish there again gets a different length.
                 int slot=offers.Count,days=Shortest+(int)((Roll((int)next.place.Id,(int)next.plan.Fish,2)%3+again)%3);
                 var threats=next.place.Threats.Where(t=>t.Ready && t.Fish==next.plan.Fish).ToArray();
                 uint threat=Roll(slot,0,3)%(uint)(threats.Length+1); // Zero is a quiet contract.
@@ -112,6 +111,47 @@ namespace Minnow
             }
             return offers.ToArray();
         }
+
+        // What the crew sees: the offers from when the last contract was cleared, less any that gear or money spent since has put out of reach.
+        // Those give way to offers made for the company as it is now. Buying the gear an offer asks for never removes that offer.
+        // cash and owns: as in Offers. bought: purchases since then, oldest first. They are replayed one at a time, so an offer that
+        // came onto the desk after one purchase also stays as it was after the next.
+        public static Contract[] Desk(Guid company,int period,int seats,int cash,Func<Installation,bool> owns,IEnumerable<Purchase> bought)
+        {
+            var desk=Offers(company,period,seats,cash,owns);
+            var added=new List<Installation>(); // Gear bought so far.
+            foreach(var p in bought)
+            {
+                added.Add(p.Item);cash-=p.Price;
+                Restock(desk,company,period,seats,cash,x=>owns(x) || added.Contains(x));
+            }
+            return desk;
+        }
+        // Replaces the offers on desk that a company with this money and gear can no longer fish.
+        static void Restock(Contract[] desk,Guid company,int period,int seats,int cashNow,Func<Installation,bool> ownsNow)
+        {
+            var now=Offers(company,period,seats,cashNow,ownsNow);
+            bool Can(Contract c,bool bought)=>PlanFor(c,period,cashNow,ownsNow) is CatchPlan p && (bought || p.Ready(ownsNow));
+            bool Same(Contract a,Contract b)=>a.Region==b.Region && a.Fish==b.Fish && a.Days==b.Days;
+            for(int i=0;i<desk.Length;i++)
+            {
+                if(Can(desk[i],i>0))continue;
+                // The first job never needs a purchase. When every new offer is taken, the company's own gear for another number of
+                // days always works: there are three lengths, and the other two jobs can only take two of them.
+                var own=PlanFor(now[0],period,cashNow,ownsNow);
+                var more=Enumerable.Range(Shortest,Longest-Shortest+1).Select(days=>
+                    new Contract(now[0].Region,now[0].Fish,days,Target(period,seats,days,own.Day),now[0].Weather,now[0].Threat));
+                desk[i]=now.Concat(more).First(n=>Can(n,i>0) && !desk.Where((d,k)=>k!=i).Any(d=>Same(d,n)));
+            }
+        }
+        // How this company would fish an offer: with gear it owns if that can reach the quota, or else one purchase away. Null when neither works.
+        // period, cash and owns: as in Offers, but as they are now.
+        public static CatchPlan PlanFor(Contract c,int period,int cash,Func<Installation,bool> owns)=>CatchPlan.All
+            .Where(p=>p.Fish==c.Fish && c.Target<=p.Day*c.Days*7/8 && (p.Ready(owns) || InReach(p,period,cash,owns)))
+            .OrderBy(p=>p.Ready(owns)?0:1).FirstOrDefault();
+        // One purchase away: the shop would sell it, the company can pay, and the plan then works.
+        static bool InReach(CatchPlan plan,int period,int cash,Func<Installation,bool> owns)=>
+            plan.Buy is Installation item && Commercial.Allowed(item,period-1,owns) && Commercial.Cost(item)<=cash && plan.Ready(x=>x==item || owns(x));
 
         // Seed for one day at sea. raw: the seed the day would have had. Moves on to the next seed whose squall suits the weather.
         public static int DaySeed(int raw,TripWeather weather)

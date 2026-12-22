@@ -2,7 +2,9 @@
 
 Contract one is always the same. From contract two, the game writes three offers for the crew to choose from. This page is for anyone adding a region, a fish or a threat.
 
-**Status:** the generator and the region switch are in the code and pass the portable checks. The company game does not use them yet, so nothing changes for players. Signing an offer, saving it and sailing to Bell Bank come next.
+**Status:** a company that clears contract one goes on, and its captain signs one of three offers at the desk each time. Gull Inlet is the only open region so far, so offers vary in fish, days, weather and quota. Sailing to Bell Bank comes next. Freezing weather and sharks are saved with a contract but do nothing in the main game yet.
+
+**Turn it off:** set `Career` to false in [Payday.cs](../Assets/Minnow/Core/Payday.cs). Ordinary companies then stop after contract one, as before. A company already past it still opens and goes on.
 
 ## How an offer is made
 
@@ -15,6 +17,19 @@ Contract one is always the same. From contract two, the game writes three offers
 5. Lower the quota if it is above seven eighths of what the gear brings on good days. Contract one asks up to 87% of a full Tin Minnow, so no offer asks for a larger share than that. This changes no price.
 
 Every sale counts toward the quota, whichever fish the buyer asked for.
+
+The desk keeps the offers made when the last contract was cleared, so buying gear does not reshuffle them. An offer the company can no longer fish, for example after spending the money it needed, gives way to a new one. The new one then stays too, with its days, weather and quota, while the crew goes on shopping.
+
+Some offers need gear the company does not own yet. The captain buys it first and signs then. The host refuses the signature until the gear is there.
+
+A company keeps its gear, money, crew and training from one contract to the next. Missing a quota still ends it.
+
+## Saves
+
+- A company that clears contract one gets commercial books: its shop, its orders and its past contracts. Until then its save is written exactly as before.
+- Older saves open, including finished companies, which can now go on. Nothing in the file changes until the crew acts.
+- An older build cannot open a company that is past contract one. Back up saves before trying an older build.
+- Every contract is saved whole, so changing the generator later never changes a signed one.
 
 ## Add a region
 
@@ -50,6 +65,17 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `CatchPlan.Day` | Contracts.cs | Dollars from one good day at fresh prices |
 | `CatchPlan.Buy`, `Heron` | Contracts.cs | Gear or boat to buy first, and whether it needs the Blue Heron |
 | `Contract.Region`, `Fish`, `Days`, `Target`, `Weather`, `Threat` | Contracts.cs | What the crew signs |
+| `Contracts.Desk`, `PlanFor` | Contracts.cs | Offers as the crew sees them after shopping, and the gear this company would use for one |
+| `Company.Equipped(offer)` | Payday.cs | The company owns gear that can reach this offer's quota, so it can sign |
+| `Payday.MaxWage` | Payday.cs | 10,000, the most dollars one person can be paid for a day |
+| `Payday.TestStartLimit` | TestCompany.cs | 2,000,000, the most dollars a test company may have begun with, counting money added later |
+| `Company.Contract`, `Offers()` | Payday.cs | The job being worked, and the ones on the desk once it is cleared |
+| `Payday.Career` | Payday.cs | The one switch. False ends ordinary companies after contract one |
+| `Payday.Depart(offer)` | Payday.cs | Which offer to sign, counted from 0. The desk sends it in `PortOrder.Seat` |
+| `Commercial.signed`, `Archived` | Commercial.cs | Contracts finished so far, and the days they took |
+| `Commercial.LastPeriod` | Commercial.cs | 255, the last contract a save has room for |
+| `PortCodec.OpenBooks`, `BooksId` | PortCodec.Commercial.cs | Gives an ordinary company its books, and works out their id so the offers stay the same |
+| `CFY6`, `CFYU` | PortCodec.Commercial.cs | File marks of saves that hold whole contracts, for ordinary and test companies |
 | `Contracts.Offered`, `Shortest`, `Longest` | Contracts.cs | Offers on the desk, and fewest and most days |
 | `Contracts.DaySeed` | Contracts.cs | Picks a day's seed so its squall suits the weather |
 | `IPracticeWater.Clearance`, `Open`, `Banks`, `Bottom`, `Herring` | BellWater.cs | Distance to shore, the day's schools, chart names, and longline and net grounds |
@@ -72,4 +98,4 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 
 ## Checks
 
-`dotnet run -c Release --project Tools/Checks -- only Contract` and `only Region`.
+`dotnet run -c Release --project Tools/Checks -- only Contract`, `only Region` and `only Career`. The last one opens four real saves from the version before this, and plays 30 contracts in a row.

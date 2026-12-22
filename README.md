@@ -7,7 +7,7 @@ A co-op commercial fishing game for one to six players on Windows, made in Unity
 ## What works today
 
 - **The company game** runs on the Tin Minnow. It has saves, crew jobs and training, rod fishing on moving schools, a chart and sonar table, squalls, leaks, rescues, towing, selling and payroll.
-- **Nets, longlining, crab pots, fish processing and Bell Bank are separate practice trials.** Nothing carries between them and the company game: no shared save, money, boat or catch. The exceptions are the [Tin Minnow longline kit](Docs/Longline/TinMinnow-Kit.md), her [net](Docs/TinMinnow-Net.md), the [Blue Heron](Docs/BlueHeron-Working-Boat.md) and the [Northbound](Docs/Northbound-Working-Boat.md). Test companies and the commercial ledger test build can buy all four and sell what they catch.
+- **Nets, longlining, crab pots, fish processing and Bell Bank are separate practice trials.** Nothing carries between them and the company game: no shared save, money, boat or catch. The exceptions are the [Tin Minnow longline kit](Docs/Longline/TinMinnow-Kit.md), her [net](Docs/TinMinnow-Net.md), the [Blue Heron](Docs/BlueHeron-Working-Boat.md) and the [Northbound](Docs/Northbound-Working-Boat.md). A company that has cleared its first contract can buy the first three and sell what it catches. The Northbound comes after its fourth.
 - **Testing so far is automated tests and scripted players on one PC.** No session between two separate PCs has a recorded result yet. See [Test status](#test-status).
 
 ## Play a ready-made build
@@ -34,9 +34,10 @@ In the all-trials build, press Left Ctrl + Left Shift + M twice to go back to th
 
 1. Enter a callsign and a save slot name. One player chooses **Host company** and the rest choose **Join crew**. Use the same slot and callsign to resume later.
 2. At the pier, choose the captain, pick a training job in the locker and turn on your microphone if you want voice. The captain signs the sales target.
-3. You have 21 minutes at sea each day, and three days to reach the target. Look for diving gulls, or hold **N** at the chart table left of the wheel to scan.
+3. You have 21 minutes at sea each day, and three days to reach the first target. Look for diving gulls, or hold **N** at the chart table left of the wheel to scan.
 4. Come back inside the four lamps below 2 knots and press **M** to tie up. Hold **H** until the sale confirms.
 5. The captain enters every wage, including $0, then reviews and signs. Training and gear are available again before the next day.
+6. When a contract is cleared, the captain signs one of three new ones. They differ in fish, days, weather and target, and get harder. The shop opens too, with a net, a longline kit and later the Blue Heron. See [how contracts are made](Docs/Contracts.md).
 
 More detail: [mate's guide to the chart](Docs/Navigator-Guide.md) · [reading a school and fighting a fish](Docs/FirstFish.md#reading-a-school) · [how payday works](Docs/Payday.md) · [sinking, towing and recovery](Docs/Recovery.md)
 
@@ -208,7 +209,7 @@ These are the names and values you are most likely to meet:
 
 | Name | Where | Meaning |
 | --- | --- | --- |
-| `Protocol` = 34 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | Network version of the company game and ordinary practice. Host and guests must match. Raise it when the layout of network data changes. |
+| `Protocol` = 41 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | Network version of the company game and ordinary practice. Host and guests must match. Raise it when the layout of network data changes. |
 | `NetPracticeProtocol` = 21 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net practice. |
 | `LinePracticeProtocol` = 22 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Tin Minnow longline practice. |
 | `NetFishingProtocol` = 24 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net fishing practice. |

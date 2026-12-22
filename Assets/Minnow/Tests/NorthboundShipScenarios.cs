@@ -458,5 +458,44 @@ namespace Minnow
             }
             finally{Directory.Delete(folder,true);}
         }
+        // An ordinary company fishes with rods until the shop sells her the Northbound, then clears a contract with crab alone.
+        static void NorthboundCareer()
+        {
+            string file=Path.Combine(Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N"));
+            try
+            {
+                var p=new Payday(new Company(),b=>PortCodec.Save(file,b),4);
+                p.Join(OldHost,"Skipper",1);p.Join(OldMate,"Mate",2);
+                int price=Commercial.Cost(Installation.Northbound);
+                bool Buy()=>p.PurchaseFit(1,p.Book.Revision,p.Book.Generation,Installation.Northbound,price,x=>true);
+                for(int day=0;p.Book.Period<4 || !p.Book.Continue || p.Book.Cash<price;day++)
+                {
+                    Check(day<40,"never earned enough");
+                    Check(p.Book.Period>4 || p.Book.Period==4 && p.Book.Continue || p.Book.Trade?.Offered(p.Book,Installation.Northbound)!=true,"not for sale before contract four is cleared");
+                    Work(p);
+                }
+                int paid=p.Book.Cash; // Just before she is bought.
+                Check(!p.Book.Testing && Buy() && p.Book.Cash==paid-price && !Buy(),"bought once in the normal shop");
+                p=Open(file); // Everything after this comes from the save.
+                Check(p.Book.Trade.Owns(Installation.Northbound) && p.Book.Trade.Capacity==20,"hers after a reload");
+                int offer=Array.FindIndex(p.Book.Offers(),c=>c.Fish==MarketFish.KingCrab && p.Book.Equipped(c));
+                Check(offer>=0,"a crab contract to sign");
+                int period=p.Book.Period+1,cash=p.Book.Cash,days=0;
+                do
+                {
+                    Check(p.Depart(1,p.Book.Revision,offer) && p.Book.Contract.Fish==MarketFish.KingCrab,"sails for crab");
+                    var hold=default(Fishery); // The live catch of this day.
+                    for(int well=0;well<4;well++)
+                        Check(p.TransferCargo(p.Book.Generation,p.HoldRevision,ref hold,Enumerable.Range(0,20).Select(n=>new CargoItem(101+well,n,101+well,n,
+                            MarketFish.KingCrab,0,NorthboundShip.CrabGrams,Custody.Well,CommercialHold.LiveSlot+well,-1)).ToArray()),"basket "+well);
+                    ReturnToBuyer(p);
+                    Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),hold) && p.Pay(1,p.Book.Revision,new[]{0,0}),"day sold and paid");
+                    days++;
+                }while(p.Book.Stage==TripStage.Paid);
+                p=Open(file);
+                Check(p.Book.Continue && p.Book.Period==period && p.Book.Cash==cash+1000*days,"cleared with crab at $1,000 a day");
+            }
+            finally{foreach(string end in new[]{"",".lock",".new"})File.Delete(file+end);}
+        }
     }
 }

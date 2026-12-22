@@ -7,9 +7,9 @@ A crew of two or three can bait, set and haul an eight-hook line from Tin Minnow
 1. Check out this branch in its own folder and open it with Unity 6000.0.58f1.
 2. Choose **Minnow → 1 Generate and open Sea Trial**.
 3. Choose **Minnow → 2 Build Windows test player**. Copy the same build to every PC.
-4. For company sales only, first add `MINNOW_COMMERCIAL` to **Project Settings → Player → Scripting Define Symbols**, then build again. Normal builds leave it out.
+4. A company can buy the kit once it has cleared its first contract. No special build is needed.
 
-Host and guests must use the same build. The kit practice uses network version 22. The commercial test build uses 23 now that it also has [the net](../TinMinnow-Net.md). It used 20 with this kit alone. Normal play stays on 17 and the net practice on 21.
+Host and guests must use the same build. The kit practice uses network version 22. Normal play uses 41 and the commercial test build 42. The net practice uses 21.
 
 ## Practice trip
 

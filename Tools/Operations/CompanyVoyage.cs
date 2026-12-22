@@ -27,7 +27,7 @@ sealed class CompanyVoyage
         Buy(Installation.Net);
         if(bottom)
         {
-            for(int i=0;i<3;i++)
+            while(book.Book.Period<2 || !book.Book.Continue) // Contract two lasts two to four days.
             {
                 Sail();
                 var f=default(Fishery);
@@ -37,9 +37,9 @@ sealed class CompanyVoyage
             }
             Buy(Installation.Heron);Buy(Installation.Rack);
         }
+        var job=book.Book.Offers()[0]; // Sail signs the first offer.
         Sail();
-        int[] quotas=bottom?new[]{1610,1955,2300,2645,2990}:new[]{1120,1360,1600,1840,2080};
-        Require(book.Book.Target==quotas[seats-2]);
+        Require(book.Book.Contract.Equals(job) && book.Book.Target==job.Target);
     }
     void Join(Payday p)
     {

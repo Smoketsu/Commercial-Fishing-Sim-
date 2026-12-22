@@ -123,7 +123,7 @@ namespace Minnow
                 if(GUILayout.Button("Boots, coat and full training for all"))Book(p=>p.TestCrew(),"Crew equipped and trained");
 
                 GUILayout.Space(8);GUILayout.Label("<b>Day</b>    Money, gear and crew carry over.");
-                contract=1+GUILayout.Toolbar(contract-1,new[]{"Contract 1","2","3"});
+                contract=1+GUILayout.Toolbar(contract-1,new[]{"Contract 1","2","3","4","5","6"}); // As many as Payday.TestContracts.
                 day=1+GUILayout.Toolbar(day-1,new[]{"Day 1","2","3"});
                 if(GUILayout.Button($"Go to contract {contract}, day {day}"))
                     Book(p=>p.TestDay(contract,day),$"Now at contract {contract}, day {day}");
