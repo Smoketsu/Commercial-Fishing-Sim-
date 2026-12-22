@@ -96,7 +96,7 @@ namespace Minnow
             for(int i=-12;i<=15;i++)
             foreach(int side in Signs)
             {
-                V v=Water(hull.World(new V(side*2.72f,local.Y,i*.5f)),quay);
+                V v=Water(hull.World(new V(side*(Deck.Big ? 3.79f:2.72f),local.Y,i*(Deck.Big ? .8f:.5f))),quay);
                 v.Y=q.Y;
                 float d=V.DistanceSquared(v,q);
                 if(d<best && V.DistanceSquared(v,Motor.OutsideHull(v,hull))<.00001f){result=v;best=d;}

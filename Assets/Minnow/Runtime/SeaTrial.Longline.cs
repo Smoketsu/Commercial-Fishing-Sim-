@@ -22,8 +22,8 @@ namespace Minnow
         float cutUntil;               // Unscaled time in seconds until which the cut keys stay armed.
 
         // The kit fitted to Tin Minnow's port rail, as this player knows it.
-        RailKit Rigged=>netPractice?RailKit.Net:linePractice || OwnsLine(board)?RailKit.Longline:RailKit.None;
-        static bool OwnsLine(Company b)=>b?.Trade!=null && b.Stage==TripStage.Sailing && b.Trade.Owns(Installation.LineKit);
+        RailKit Rigged=>Deck.Big?RailKit.Drum:netPractice?RailKit.Net:linePractice || OwnsLine(board)?RailKit.Longline:RailKit.None;
+        static bool OwnsLine(Company b)=>b?.Trade!=null && b.Stage==TripStage.Sailing && b.Trade.Owns(Installation.LineKit) && !OwnsHeron(b);
         Set Rope=>Rigged==RailKit.Longline && lineSeen.Sea==latest.Epoch ? lineSeen.Line : null;
         bool LineStale=>!net.IsServer && Time.unscaledTime-lineReceived>.45f;
         public KitPacket LatestLine=>lineSeen;
@@ -43,10 +43,13 @@ namespace Minnow
         }
         void ConfigureRig(RailKit rig)
         {
-            RemoveNet();RemoveLine();
+            RemoveNet();RemoveLine();RemoveHeron();
+            heronPractice=rig==RailKit.Drum;
+            FitBoat(heronPractice || OwnsHeron(company?.Book));
             sim.Reset(); // Clears a port test weight left by an earlier session, which would block the kit.
             net.NetworkConfig.ProtocolVersion=rig switch{
-                RailKit.Net=>NetPracticeProtocol,RailKit.Longline=>LinePracticeProtocol,_=>Protocol};
+                RailKit.Net=>NetPracticeProtocol,RailKit.Longline=>LinePracticeProtocol,
+                RailKit.Drum=>HeronPracticeProtocol,_=>Protocol};
             netPractice=rig==RailKit.Net;linePractice=rig==RailKit.Longline;
             sim.FitNet(netPractice);sim.FitLine(linePractice);
         }

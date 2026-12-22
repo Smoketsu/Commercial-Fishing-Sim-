@@ -15,7 +15,7 @@ namespace Minnow
 
         public static bool Reach(V feet,int cargo)
         {
-            if(!Deck.Supported(feet) || feet.X<X-HalfX || Deck.Blocked(feet,1.16f,cargo,.02f)) return false;
+            if(Deck.Big || !Deck.Supported(feet) || feet.X<X-HalfX || Deck.Blocked(feet,1.16f,cargo,.02f)) return false;
             V edge=new V(Math.Clamp(feet.X,X-HalfX,X+HalfX),0,Math.Clamp(feet.Z,Z-HalfZ,Z+HalfZ));
             if(V.DistanceSquared(feet,edge)>.91f*.91f) return false;
             for(int i=1;i<12;i++)
@@ -26,7 +26,7 @@ namespace Minnow
         {
             V eye=s.Pos+V.UnitY*(s.Duck==0 ? 1.57f:1.03f);
             V d=Gloves-eye;
-            if(s.Mode!=Mode.Deck || s.Pos.Z>=Gloves.Z || d.LengthSquared()>1.55f*1.55f) return false;
+            if(Deck.Big || s.Mode!=Mode.Deck || s.Pos.Z>=Gloves.Z || d.LengthSquared()>1.55f*1.55f) return false;
             float a=s.Pitch*.017453293f;
             V forward=Motor.Wish(new Command{Yaw=s.Yaw,Z=1})*MathF.Cos(a)-V.UnitY*MathF.Sin(a);
             if(V.Dot(forward,d)<.93f*d.Length()) return false;

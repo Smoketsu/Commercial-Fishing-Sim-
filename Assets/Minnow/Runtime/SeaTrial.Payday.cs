@@ -146,7 +146,7 @@ namespace Minnow
         void Moor(bool sailing)
         {
             vessel.ResetAtSea(sailing);
-            vessel.body.position=Harbor.Berth.U()+Vector3.up*.8f;
+            vessel.body.position=Harbor.Berth.U()+Vector3.up*vessel.FloatHeight;
             previous=vessel.Pose;
         }
         void PortTransition(TripStage before)
@@ -157,6 +157,7 @@ namespace Minnow
                 reserved.Clear();
                 if(after==TripStage.Sailing)
                 {
+                    FitBoat(OwnsHeron(company.Book));
                     sim.StartTrip(company.Book.Last.Seed);
                     // Before the grounds open, because fitting the line kit also places cod and halibut.
                     sim.FitLine(OwnsLine(company.Book));
@@ -203,9 +204,10 @@ namespace Minnow
         // The hull owner supplies a host-side fit check. Without a fitter, leave the counter locked.
         public Func<Installation,bool> CanInstall {get;set;}
         bool ledgerOnly;
-        // Tin Minnow really carries the small line kit, so buying it needs no simulated fitting.
-        bool FitsTrial(Installation fit)=>fit==Installation.LineKit || (CanInstall!=null?CanInstall(fit):ledgerOnly);
+        bool FitsTrial(Installation fit)=>RealFit(fit) || (CanInstall!=null?CanInstall(fit):ledgerOnly);
 #endif
+        // The small line kit and the Blue Heron are really in the game, so buying them needs no simulated fitting.
+        static bool RealFit(Installation fit)=>fit==Installation.LineKit || fit==Installation.Heron;
         public void PortRequest(ulong sender,PortOrder order)
         {
             if(!net.IsServer || returnClock.Active || company==null || company.Book.Seat(sender)<0) return;
@@ -233,7 +235,7 @@ namespace Minnow
                             // Close part-full boxes only when the sale can go ahead, so every iced fish is in it.
                             if(!company.Book.Tied || order.Trip!=company.Book.Generation || order.Lines!=company.Book.Lines ||
                                 !Harbor.Safe(vessel.Pose,sim.DockRank))break;
-                            StowLine(true);
+                            StowLine(true);StowShip();
                             if(kit!=null && kit.Iced.Count>0)break; // A box was refused. Selling now would lose its fish.
                             company.Bell(sender,order.Trip,order.Lines,vessel.Pose,sim.Fishing,sim.DockRank);
                         }
@@ -262,6 +264,8 @@ namespace Minnow
             if(board!=null && board.Lines!=next.Lines) saleHeld=0;
             if(board==null || board.Last?.Day!=next.Last?.Day || board.Stage!=next.Stage) ResetDesk();
             board=next;
+            // A guest learns here which boat the company sails. The host has already changed boats for this trip.
+            if(!net.IsServer)FitBoat(heronPractice || OwnsHeron(board));
 #if MINNOW_OPS_TRACE
             TracePort("report");
 #endif

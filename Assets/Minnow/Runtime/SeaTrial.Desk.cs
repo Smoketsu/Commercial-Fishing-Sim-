@@ -143,13 +143,14 @@ namespace Minnow
             }
             if(!captain)return;
             GUILayout.Label("LineKit is Tin Minnow's small longline kit. It is fitted before the next trip. Cod $40 and halibut $55 each, iced fresh.");
+            GUILayout.Label("Heron is the Blue Heron, a bigger boat with a stern net, a packing line and a hold for 12 boxes. She replaces Tin Minnow from the next trip. The line kit does not fit her.");
             GUILayout.Label(!b.CounterReady?"Other orders are locked. No host fitting service available.":
                 b.SimulatedFits?"Other trial orders affect the ledger only. Hull and deck models stay as they are.":
                 "Orders require host fitting approval. The current contract keeps all earned credit.");
             for(int i=0;i<=(int)Installation.LineKit;i++)
             {
                 var fit=(Installation)i;
-                if(!b.Trade.Offered(b,fit) || !b.CounterReady && fit!=Installation.LineKit)continue;
+                if(!b.Trade.Offered(b,fit) || !b.CounterReady && !RealFit(fit))continue;
                 int cost=Commercial.Cost(fit);
                 if(cost>b.Cash){GUILayout.Label($"{fit}    ${cost}    /    Short ${cost-b.Cash}");continue;}
                 if(quoteRevision==b.Revision && quoted==fit)

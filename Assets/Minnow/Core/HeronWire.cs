@@ -6,6 +6,7 @@ namespace Minnow.Heron
 {
     public static class HeronWire
     {
+        public const byte Layout=142; // Raise when the fields below change. Also the practice scene's protocol number.
         // Snapshots contain all moving cargo, including after a late join. A dropped datagram
         // never strands a crate. The host alone accepts commands and assigns crew slots.
         public static byte[] Write(HeronWatch w,int seat)
@@ -24,7 +25,7 @@ namespace Minnow.Heron
                 p.Write(h.Pos.X);p.Write(h.Pos.Y);p.Write(h.Pos.Z);p.Write(h.Yaw);p.Write(h.Pitch);
                 p.Write(h.Stun);p.Write(h.Climb);p.Write(h.Box);p.Write(h.Brace);p.Write(h.Duck);
             }
-            for(int i=0;i<12;i++){p.Write((byte)w.Count[i]);p.Write(w.Shut[i]);p.Write((byte)Math.Round(w.Gate[i]*255));}
+            for(int i=0;i<12;i++){p.Write((byte)w.Count[i]);p.Write(w.Shut[i]);p.Write((byte)Math.Round(w.Gate[i]*255));p.Write((byte)w.Strapped[i]);}
             for(int i=0;i<96;i++){
                 var b=w.Loose[i];if(!b.On)continue;
                 p.Write((byte)i);p.Write((sbyte)Math.Round(120*b.X));p.Write((ushort)Math.Round(b.Z*1000));
@@ -51,7 +52,7 @@ namespace Minnow.Heron
                 h.Pos=new V(p.ReadSingle(),p.ReadSingle(),p.ReadSingle());h.Yaw=p.ReadSingle();h.Pitch=p.ReadSingle();
                 h.Stun=p.ReadSingle();h.Climb=p.ReadSingle();h.Box=p.ReadBoolean();h.Brace=p.ReadBoolean();h.Duck=p.ReadBoolean();
             }
-            for(int i=0;i<12;i++){w.Count[i]=p.ReadByte();w.Shut[i]=p.ReadBoolean();w.Gate[i]=p.ReadByte()/255f;}
+            for(int i=0;i<12;i++){w.Count[i]=p.ReadByte();w.Shut[i]=p.ReadBoolean();w.Gate[i]=p.ReadByte()/255f;w.Strapped[i]=p.ReadByte();}
             for(int i=p.ReadByte();i!=255;i=p.ReadByte()){
                 if(i>=96||w.Loose[i].On)throw new InvalidDataException();
                 w.Loose[i]=new FreeBox{On=true,X=p.ReadSByte()/120f,Z=p.ReadUInt16()*.001f,Y=p.ReadByte()*.01f,Tilt=p.ReadByte()};
@@ -74,7 +75,7 @@ namespace Minnow.Heron
                 if(w.Shut[b])return prefix+"R  Open gate";
                 if(w.Scenario==Run.Spill&&b==2&&w.Tick<502)return prefix+"R  Secure missed latch";
                 if(w.Gate[b]<.97f)return prefix+"Opening...";
-                return prefix+(h.Box?w.Count[b]<8?"E  Stack    ":"Full    ":w.Count[b]>0?"E  Take box    ":"")+"R  Latch";
+                return prefix+(h.Box?w.Count[b]<8?"E  Stack    ":"Full    ":w.Count[b]>w.Strapped[b]?"E  Take box    ":"")+"R  Latch";
             }
             if(w.Scenario==Run.Spill&&!w.Shut[2]&&h.Lower&&job==Job.None&&!h.Box&&w.Tick<502)
                 return "P3 unlatched  /  approach port rack 3 and press R";

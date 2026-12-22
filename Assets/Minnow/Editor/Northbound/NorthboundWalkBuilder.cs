@@ -20,7 +20,7 @@ namespace Minnow.Editor
         const string ScenePath=Dir+"/NorthboundWalk.unity";
         const string Model=Kit+"/Northbound-A2-R6.fbx";
         const int Swatches=256;                                  // palette width and height, one pixel per paint colour
-        const string Exclusion="Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/Material/MaterialWaterExclusion.mat";
+        internal const string Exclusion="Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/Material/MaterialWaterExclusion.mat";
 
         // The parts of Materials.json that are used. Names must match the file.
         [Serializable] class Slots { public Slot[] items; }
@@ -122,7 +122,7 @@ namespace Minnow.Editor
             Debug.Log("Northbound walk ready. Press Play. K starts the guided tour.");
         }
 
-        static Transform Sheet(string name,Transform parent,Material exclusion)
+        internal static Transform Sheet(string name,Transform parent,Material exclusion)
         {
             var sheet=GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.DestroyImmediate(sheet.GetComponent<Collider>());

@@ -42,10 +42,11 @@ namespace Minnow
 #endif
         public const ushort NetPracticeProtocol=21;
         public const ushort LinePracticeProtocol=22;
+        public const ushort HeronPracticeProtocol=25;
 
         void Awake()
         {
-            Active=this;
+            Active=this;Deck.Use(Boat.TinMinnow);
             Application.runInBackground=true;
             PrepareDial();PrepareGlyphs();
             Time.fixedDeltaTime=Motor.Dt;
@@ -62,7 +63,7 @@ namespace Minnow
         void OnDestroy()
         {
             evidence?.Dispose();
-            RemoveNet();RemoveLine();
+            RemoveNet();RemoveLine();Deck.Use(Boat.TinMinnow);
             DisposeEngineering();ClearChart();if(marine) Destroy(marine);
             if (Active==this) Active=null;
 
@@ -94,8 +95,8 @@ namespace Minnow
             slotName=slot;
             Connect(true,true);
         }
-        // payday: play the company save. netRig, lineRig: the practice kit to fit, at most one.
-        void Connect(bool host,bool payday=false,bool netRig=false,bool lineRig=false)
+        // payday: play the company save. netRig, lineRig, heronRig: the practice kit or boat to fit, at most one.
+        void Connect(bool host,bool payday=false,bool netRig=false,bool lineRig=false,bool heronRig=false)
         {
             if (net.IsListening || net.ShutdownInProgress || running) return;
             if (!ushort.TryParse(port,out var udp) || udp==0) {status="Invalid port";return;}
@@ -105,7 +106,7 @@ namespace Minnow
             // Standalone profiling uses only practice. Do not rewrite player identity or saves.
             if(evidence==null){if(!PreparePort(host,payday))return;}
             else if(payday)return;
-            ConfigureRig(payday?RailKit.None:netRig?RailKit.Net:lineRig?RailKit.Longline:RailKit.None);
+            ConfigureRig(payday?RailKit.None:netRig?RailKit.Net:lineRig?RailKit.Longline:heronRig?RailKit.Drum:RailKit.None);
             ClearPresence();
             if(oceanMode!=0)SetOceanMode(0);
             ocean.ReleaseClock();
@@ -118,7 +119,7 @@ namespace Minnow
             jump=false; yaw=pitch=0; wasLocal=true;
             string bind="0.0.0.0";
 #if DEVELOPMENT_BUILD
-            if(groundsCrew!=null || lineDrill!=null)bind="127.0.0.1";
+            if(groundsCrew!=null || lineDrill!=null || shipDrill!=null)bind="127.0.0.1";
 #endif
             transport.SetConnectionData(host ? "127.0.0.1" : address,udp,host ? bind : null);
             if(company!=null) Moor(false);
@@ -201,6 +202,7 @@ namespace Minnow
                 }
                 local.MoveRpc(packet);
                 if (predicted.Id!=0 && latest.DayClock>=0 && !latest.RecoveryClock.Active) Predict(cmd);
+                PredictShip();
                 return;
             }
 
@@ -222,6 +224,7 @@ namespace Minnow
                 sim.BuyerQuay=company!=null;
                 RunBoard();
                 StowLine(company!=null && company.Left<=1);
+                StowShip();
                 sim.Tick(commands,previous,pose,ocean);
                 StepLine(pose);
                 previous=pose;
@@ -266,6 +269,7 @@ namespace Minnow
             SharePlot();
             ShareNet();
             ShareLine();
+            ShareShip();
         }
 
         void Predict(Command cmd)
@@ -338,7 +342,7 @@ namespace Minnow
             }
             if (running && !net.IsListening && !net.ShutdownInProgress)
             {
-                RemoveNet();RemoveLine();
+                RemoveNet();RemoveLine();RemoveHeron();
                 harbor.gameObject.SetActive(false);
                 ClearPower();ClearChart();ResetComms();local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);
                 if (status=="Connected" || status=="Connecting...") status="Disconnected";
@@ -430,7 +434,8 @@ namespace Minnow
             DeckSound(self,stalled);
             if(!stalled && display.DayClock>=0)RenderDanger(self);
             else DangerIdle();
-            if(self.Mode==Mode.Ghost) view.fish.Hide();
+            ShowShip(self);
+            if(self.Mode==Mode.Ghost || Deck.Big) view.fish.Hide(); // The Heron has no rods.
             else view.fish.Draw(display,self,view,ocean,eyes,winding);
             if(netPractice)ShowNet();
             ShowLine();

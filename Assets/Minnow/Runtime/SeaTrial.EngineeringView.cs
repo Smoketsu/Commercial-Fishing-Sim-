@@ -9,6 +9,13 @@ namespace Minnow
         readonly Transform[] plates=new Transform[2],locks=new Transform[2];
         readonly LineRenderer[] rivulets=new LineRenderer[2];
         int priorHoles,closedSeams;
+        // Where the repair plate sits on the hull wall, deck metres. side: 1 port, 2 starboard.
+        static Vector3 SeamPlate(int side)
+        {
+            float sign=side==1?-1:1;
+            if(!Deck.Big)return new Vector3(sign*2.105f,.54f,-1.67f);
+            var p=Danger.Seam(side).U();return new Vector3(side==1?-1.71f:2.18f,p.y+.62f,p.z); // Port on the tank face.
+        }
         void SeamWork(Bilge water)
         {
             closedSeams=(closedSeams|priorHoles)&~water.Holes;
@@ -16,7 +23,7 @@ namespace Minnow
             for(int i=0;i<2;i++)
             {
                 int bit=i+1;float sign=i==0?-1:1;
-                if(water.Open(bit) && !rivulets[i])
+                if(water.Open(bit) && !rivulets[i] && !Deck.Big)
                 {
                     var go=new GameObject("Bilge runnel");go.transform.SetParent(view.hull,false);
                     var line=rivulets[i]=go.AddComponent<LineRenderer>();line.useWorldSpace=false;
@@ -54,7 +61,7 @@ namespace Minnow
                 if(!plates[i])continue;
                 var plate=plates[i];plate.gameObject.SetActive(progress>0);
                 plate.localRotation=Quaternion.Euler(0,sign*90,0);
-                plate.localPosition=new Vector3(sign*2.105f,.54f-.39f*Mathf.Clamp01(1-progress*3),-1.67f);
+                plate.localPosition=SeamPlate(bit)+Vector3.down*(.39f*Mathf.Clamp01(1-progress*3));
                 locks[i].localRotation=Quaternion.Euler(0,0,90*(1-progress));
             }
         }
@@ -140,7 +147,7 @@ namespace Minnow
         bool WorkHands(Sailor s)
         {
             if(s.Mode!=Mode.Deck || !presenceActive || exterior || menu || s.Holding || s.Partner!=0 ||
-                display.Fishing.Busy(Me) || display.Line.User==Me || display.Box.Owner==Me || view.fish.hands.gameObject.activeSelf)return false;
+                display.Fishing.Busy(Me) || display.Line.User==Me || display.Box.Owner==Me || view.fish.hands.gameObject.activeInHierarchy)return false;
             var actor=display.Get(Me);var panel=display.Panel;
             bool seal=actor.Repair>0;
             bool clean=panel.Clear>0 && panel.Engineer>0 && display.At(panel.Engineer-1).Id==Me;
@@ -150,7 +157,7 @@ namespace Minnow
             if(seal)
             {
                 int side=Danger.Nearby(actor.Pos);if(side==0)return false;
-                end=view.hull.TransformPoint(new Vector3(side==1?-2.11f:2.11f,.54f,-1.67f));
+                end=view.hull.TransformPoint(SeamPlate(side));
             }
             else if(clean)end=service.Root.TransformPoint(0,.026f,-.055f);
             else end=fixtures[strokeStation].Root.TransformPoint(ButtonPoint(strokeStation,lastPress));

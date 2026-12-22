@@ -4,7 +4,7 @@ For the Unity integration agent. Follow [B3 installation](BlueHeron-1.4.md) with
 
 ## Reproduce in Unity
 
-1. Use the full branch version of Assets/Minnow. Regenerate B3 and run the seven HeronTests in Edit Mode. Rebuild **Minnow → Blue Heron → Build Windows practice**. The snapshot now includes course and drill start tick, so regenerate with protocol 141 and use the same build for all seats. Let the Windows player run multiple instances. Close any previous UDP 7784 hosts.
+1. Use the full branch version of Assets/Minnow. Regenerate B3 and run the seven HeronTests in Edit Mode. Rebuild **Minnow → Blue Heron → Build Windows practice**. The snapshot now includes course and drill start tick, so regenerate with protocol 142 and use the same build for all seats. Let the Windows player run multiple instances. Close any previous UDP 7784 hosts.
 2. Start recording before launch. Run the command below from the repository, pointing it at the Unity player. The launcher starts one host and five local clients in sequence. Each player logs readiness before the next launches. Keep all six running. It does not record the desktop or close the players.
 3. Return the six role logs from the printed directory, a video with all six windows visible and separate deck and hold captures. V toggles exterior and H toggles help. Record hardware, Unity version, quality, actual FPS and any stalls. Compare default Editor and player helm lighting from the same position. The agent running Unity should report failures even when the portable replay completes.
 

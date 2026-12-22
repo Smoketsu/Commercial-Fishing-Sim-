@@ -56,7 +56,7 @@ namespace Minnow
         void DrillPlace(System.Numerics.Vector3 at,float heading)
         {
             vessel.body.linearVelocity=vessel.body.angularVelocity=Vector3.zero;
-            vessel.body.position=at.U()+Vector3.up*.8f;
+            vessel.body.position=at.U()+Vector3.up*vessel.FloatHeight;
             vessel.body.rotation=Quaternion.Euler(0,heading,0);
             sim.Throttle=sim.Rudder=0;
             Physics.SyncTransforms();previous=vessel.Pose;
