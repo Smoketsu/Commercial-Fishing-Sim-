@@ -45,13 +45,14 @@ namespace Minnow
         // catching: a net practice with fish, rather than the plain winch practice.
         void ConfigureRig(RailKit rig,bool catching)
         {
-            RemoveNet();RemoveLine();RemoveHeron();
+            RemoveNet();RemoveLine();RemoveHeron();RemoveIce();
             heronPractice=rig==RailKit.Drum;
             FitBoat(heronPractice || OwnsHeron(company?.Book));
             sim.Reset(); // Clears a port test weight left by an earlier session, which would block the kit.
             net.NetworkConfig.ProtocolVersion=rig switch{
                 RailKit.Net=>catching?NetFishingProtocol:NetPracticeProtocol,RailKit.Longline=>LinePracticeProtocol,
                 RailKit.Drum=>HeronPracticeProtocol,_=>testRequest?TestProtocol:Protocol};
+            StartIce();
             netPractice=rig==RailKit.Net;linePractice=rig==RailKit.Longline;
             sim.FitNet(netPractice,catching);sim.FitLine(linePractice);
         }

@@ -122,7 +122,7 @@ namespace Minnow
             }
             if(saleHeld>0 && board!=null && board.Tied && !k.hKey.isPressed)cancelledUntil=Time.unscaledTime+1;
             saleHeld=0;
-            if(!NetInput(self,k,mouse) && !HaulInput(self,k) && !LineInput(self,k,mouse) && !ShipInput(self,k))
+            if(!NetInput(self,k,mouse) && !HaulInput(self,k) && !LineInput(self,k,mouse) && !ShipInput(self,k) && !IceInput(self,k,mouse))
             {
                 PassInput(self,k,mouse);
                 if(self.Mode==Mode.Ghost) EndGrip();
@@ -246,7 +246,7 @@ namespace Minnow
             float width=Screen.width/GUI.matrix.m00, height=Screen.height/GUI.matrix.m11;
             if (local==null)
             {
-                GUILayout.BeginArea(new Rect(34,40,360,714),GUI.skin.box);
+                GUILayout.BeginArea(new Rect(34,40,360,748),GUI.skin.box);
 #if MINNOW_COMMERCIAL
                 GUILayout.Label("<b> COMMERCIAL LEDGER TRIAL    /    Separate save </b>");
 #else
@@ -291,6 +291,11 @@ namespace Minnow
                 GUILayout.BeginHorizontal();
                 if(GUILayout.Button("Practice  /  Host Blue Heron",GUILayout.Height(30))) HostHeronTrial();
                 if(GUILayout.Button("Join Blue Heron",GUILayout.Height(30))) Connect(false,heronRig:true);
+                GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal();
+                if(GUILayout.Button("Practice  /  Host Ice Strait",GUILayout.Height(30))) HostIceTrial(false);
+                if(GUILayout.Button("On Blue Heron",GUILayout.Height(30))) HostIceTrial(true);
+                if(GUILayout.Button("Join",GUILayout.Height(30))) JoinIceTrial();
                 GUILayout.EndHorizontal();
                 GUI.enabled=true;
                 if ((running || dialing) && GUILayout.Button("Cancel")) CancelStart();
@@ -376,6 +381,8 @@ namespace Minnow
             if(NetFishing)
                 GUILayout.Label("Net     E at the lever  Take winch, hook marker     LMB  Pay out\nShift + LMB  Close the bottom, then haul     RMB  Brake     X  Stop\nAt the well     E  Scoop, tip     R  Take fish     G  Put down"+
                     (net.IsHost && company==null?"\nDelete  Winch power on or off":""));
+            if(IceNow!=null)
+                GUILayout.Label("Ice     At the tool rack  E  Take mallet     R  Take pusher\nHold LMB  Swing or push     G  Put away\nLand to windward stops the spray");
             compact=GUILayout.Toggle(compact,"Compact helm instruments");
             fov=Slider("Field of view",fov,55,105);
             FishingFocusOption();

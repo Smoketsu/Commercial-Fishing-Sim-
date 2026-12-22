@@ -69,7 +69,7 @@ namespace Minnow
         void OnDestroy()
         {
             evidence?.Dispose();
-            RemoveNet();RemoveLine();Deck.Use(Boat.TinMinnow);
+            RemoveNet();RemoveLine();RemoveIce();iceCoast?.Dispose();Deck.Use(Boat.TinMinnow);
             DisposeEngineering();ClearChart();if(marine) Destroy(marine);
             if (Active==this) Active=null;
 
@@ -114,12 +114,12 @@ namespace Minnow
             if (code=="") {status="That is not a join code or an IPv4 address. Check it with the host.";return;}
             if (!direct && route==null)
             {
-                bool test=testRequest; // The test menu clears it before the answer arrives, so put it back for the second call.
+                bool test=testRequest,ice=iceRequest; // The start buttons clear these before the answer arrives, so put them back for the second call.
                 Dial(code,found=>
                 {
-                    testRequest=test;
+                    testRequest=test;iceRequest=ice;
                     try{Connect(host,payday,netRig,lineRig,catching,heronRig,found);}
-                    finally{testRequest=false;}
+                    finally{testRequest=iceRequest=false;}
                 });
                 return;
             }
@@ -157,6 +157,7 @@ namespace Minnow
 #endif
             running=host ? net.StartHost() : net.StartClient();
             if(running)RegisterPower();
+            else RemoveIce(); // Puts Gull Inlet back behind the start menu.
             status=running ? "Connecting..." : "Start failed. Check Console.";
         }
         void Disconnected(ulong client)
@@ -252,6 +253,7 @@ namespace Minnow
                 sim.BuyerQuay=company!=null;
                 RunBoard();
                 StowLine(company!=null && company.Left<=1);StowHaul(company!=null && company.Left<=1);StowShip();
+                FreezeTrip();
                 sim.Tick(commands,previous,pose,ocean);
                 StepLine(pose);StepHaul(pose);
                 previous=pose;
@@ -301,6 +303,7 @@ namespace Minnow
             ShareHaul();
             ShareThreat();
             ShareShip();
+            ShareIce();
         }
 
         void Predict(Command cmd)
@@ -337,7 +340,7 @@ namespace Minnow
             {
                 var cell=snap.Risk.Plan(snap.Fishing.TripSeed);
                 var location=snap.Hull.Origin;
-                ocean.LocalSea(cell.Swell(location),cell.Rain(location)*cell.Exposure(location));
+                ocean.LocalSea(cell.Sea(location),cell.Rain(location)*cell.Exposure(location));
             }
             if(older.Tick==0 || older.Epoch!=snap.Epoch)ocean.Follow(snap.OceanTime,true);
             ObservePresence(snap);
@@ -374,7 +377,7 @@ namespace Minnow
             }
             if (running && !net.IsListening && !net.ShutdownInProgress)
             {
-                RemoveNet();RemoveLine();RemoveHeron();
+                RemoveNet();RemoveLine();RemoveHeron();RemoveIce();
                 harbor.gameObject.SetActive(false);
                 ClearPower();ClearChart();ResetComms();local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);
                 if (status=="Connected" || status=="Connecting...") status="Disconnected";
@@ -395,6 +398,8 @@ namespace Minnow
             if(lineKitView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))lineKitView.Hide();
             if(haulView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))haulView.Hide();
             if(sharks!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))sharks.Hide();
+            if(iceView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))iceView.Hide();
+            ShowIceCoast();
             // In port a new report may arrive just before or after its snapshot. Keep the quay up between them.
             var place=ScreenState==PortView.Waiting && latest.DayClock<0 && board!=null && board.Stage!=TripStage.Sailing?PortView.Desk:ScreenState;
             if(inlet)
@@ -478,8 +483,10 @@ namespace Minnow
             ShowHaul();
             ShowThreat();
             ShowLine();
+            ShowIce(self);
             EngineeringView(stalled);
-            if(!WorkHands(self))EmptyHands(self);
+            if(HoldingIceTool && self.Mode==Mode.Deck)armRenderer.enabled=false; // The mallet carries its own gloves.
+            else if(!WorkHands(self))EmptyHands(self);
         }
     }
 }

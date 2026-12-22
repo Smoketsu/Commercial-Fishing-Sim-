@@ -39,6 +39,9 @@ namespace Minnow
                 Fish=new[]{MarketFish.Herring},
                 Weather=new[]{TripWeather.Unsettled,TripWeather.Rough},
                 Threats=new[]{new ThreatRule(ThreatKind.Sharks,MarketFish.Herring,false)}},
+            new Region{Id=RegionId.IceStrait,Code="q4.ice-strait.01",Name="Ice Strait",From=4,
+                Fish=new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut},
+                Weather=new[]{TripWeather.Freezing}},
         };
         public static Region Of(RegionId id)=>Array.Find(All,r=>r.Id==id);
 
@@ -46,11 +49,13 @@ namespace Minnow
         public static Region Now {get;private set;}=All[0];
         // Metres of open water to the nearest shore, negative on land. Null in Gull Inlet, which has its own coast code.
         internal static Func<V,float> Coast;
+        // Swell from 0 to 1 that a steady wind keeps up at a point, squall or not. Null where the sea is calm between squalls.
+        internal static Func<V,float> Breeze;
         public static void Use(RegionId id)
         {
             if(Now.Id==id)return;
             Now=Of(id)??throw new ArgumentOutOfRangeException(nameof(id));
-            Coast=null;Fill();
+            Coast=Breeze=null;Fill();
         }
         // Written in Region.Water.cs. Tools/Operations builds without that file, where this call drops out.
         static partial void Fill();

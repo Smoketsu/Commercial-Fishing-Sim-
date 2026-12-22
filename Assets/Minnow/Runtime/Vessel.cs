@@ -147,6 +147,8 @@ namespace Minnow
                 }
                 if(looseGrams>0)body.AddForceAtPosition(Physics.gravity*(looseGrams*.001f),f.World(V.Zero).U());
             }
+            // Ice freezes to the boat in Ice Strait. Each lump pulls where it hangs, so ice on one side leans her.
+            watch.IceLoads((at,kg)=>body.AddForceAtPosition(Physics.gravity*kg,f.World(at).U()));
             Support=0;
             var native=sea as Ocean;
             // SeaEncounter is measured for Tin Minnow's length. The Heron rides the swell without its extra slams.

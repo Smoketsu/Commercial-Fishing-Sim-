@@ -95,7 +95,8 @@ namespace Minnow
             StormSound(risk,severity);
             bool shelter=!exterior && (s.Mode==Mode.Helm || (s.Local && Danger.InCabin(s.Pos)));
             float streaksAmount=risk.Spatial ? cell.Rain(display.Hull.Origin):shelter ? 0:severity;
-            Rain(streaksAmount,risk.FromEast==1 ? -1:1,shelter);
+            bool snow=IceNow!=null; // A light snow always falls there, and squalls thicken it.
+            Rain(snow?Mathf.Max(.35f,streaksAmount):streaksAmount,snow || risk.FromEast==1 ? -1:1,shelter,snow);
             for(int i=0;i<2;i++)
             {
                 Transform seam=view.seams[i];

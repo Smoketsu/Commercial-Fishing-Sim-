@@ -43,8 +43,13 @@ namespace Minnow
             Crew[i].Board(Deck.Spawn(i));
             return i;
         }
+        // Written in Core/IceStrait/IceWatch.cs. slot: crew slot whose ice tool goes back to the rack. f: the hull this tick.
+        partial void ResetIce();
+        partial void StowTool(int slot);
+        partial void StepIce(Frame f);
         void Release(ulong id)
         {
+            StowTool(Find(id));
             NetRig?.Leave(id);
             FreeGear(id);
             Unlink(id);
@@ -84,6 +89,7 @@ namespace Minnow
             ResetFishing();
             Box.Restore(); Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; Lamp=IceOpen=false; HatchOpen=Deck.Big; // A bigger boat's service point has no lid.
             ResetShip();
+            ResetIce();
             for (int i=0;i<6;i++) if (Crew[i].Id!=0)
             {
                 var old=Crew[i];
@@ -257,6 +263,7 @@ namespace Minnow
             StepWork(inputs,f);
             StepNet(inputs,f,sea);
             StepShip(inputs,f);
+            StepIce(f);
             StepCrab(inputs,f);
         }
         void StepRing(Frame f, ISea sea, bool pull)
