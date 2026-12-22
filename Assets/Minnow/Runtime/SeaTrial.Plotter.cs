@@ -209,8 +209,14 @@ namespace Minnow
                 string alert=reviewing?"PIER PREVIEW   /   ESC CLOSE":latest.Risk.Water.Alarm?"BILGE ALARM":
                     latest.Risk.Alert?"SQUALL   /   Q BRACE":null;
                 for(int i=0;i<6;i++)if(latest.At(i).Id!=0 && Danger.Wet(latest.At(i).Mode))alert="CREW OVERBOARD";
-                chart.Draw(pose,p,reviewing?1260:latest.DayClock<=0?-1:(latest.DayClock+49)/50,
-                    latest.Panel.Red!=0,latest.Sea,latest.Fishing.Hold.Total+(board?.LoadCount??0),alert);
+                var here=Region.Now.Id; // The boat's own region, put back after drawing.
+                try
+                {
+                    if(reviewing)Region.Use(board.Contract.Region); // At the pier, borrow the contract's water for its chart.
+                    chart.Draw(pose,p,reviewing?1260:latest.DayClock<=0?-1:(latest.DayClock+49)/50,
+                        latest.Panel.Red!=0,latest.Sea,latest.Fishing.Hold.Total+(board?.LoadCount??0),alert);
+                }
+                finally{Region.Use(here);}
                 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 if(full && inspect && !reviewing && net.IsHost && sim.Grounds!=null)
                     chart.Inspect(sim.Grounds,p,sim.Mate.MarkedId);

@@ -30,7 +30,7 @@ namespace Minnow
             if(seat<0 || b.Stage==TripStage.Settlement) return;
             var a=b.Members[seat];
             var t=a.Training;
-            bool edit=b.Stage==TripStage.Pier || b.Stage==TripStage.Paid;
+            bool edit=b.LockerOpen;
             GUILayout.Space(8);
             if(GUILayout.Button($"Training    /    {Training.Names[(int)t.Focus]}    ·    Wallet ${a.Wallet}    ·    "+
                 (outfitting ? "Close locker":"Open locker")))

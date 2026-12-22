@@ -39,7 +39,7 @@ namespace Minnow
             new Region{Id=RegionId.BellBank,Code="q2.bell-bank.01",Name="Bell Bank",From=2,Open=true,Share=50,
                 Fish=new[]{MarketFish.Herring},
                 Weather=new[]{TripWeather.Unsettled,TripWeather.Rough},
-                Threats=new[]{new ThreatRule(ThreatKind.Sharks,MarketFish.Herring,false)}},
+                Threats=new[]{new ThreatRule(ThreatKind.Sharks,MarketFish.Herring,true)}},
             new Region{Id=RegionId.IceStrait,Code="q4.ice-strait.01",Name="Ice Strait",From=4,
                 Fish=new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut},
                 Weather=new[]{TripWeather.Freezing}},

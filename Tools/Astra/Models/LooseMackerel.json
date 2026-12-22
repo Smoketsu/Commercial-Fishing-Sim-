@@ -1,0 +1,6 @@
+{
+  "requests": ["Very light version of the approved PackingMackerel, 0.31 m long, for up to 48 fish on deck at once. Lying on its side, head toward -Y, origin at the middle of the body, one material."],
+  "made": "by loose_fish.py from PackingMackerel, no Astra request",
+  "tris": 300,
+  "stats": {"triangles": 294, "width_m": 0.064, "depth_m": 0.31, "height_m": 0.041, "base_z_m": -0.02}
+}

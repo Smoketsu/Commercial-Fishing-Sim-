@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using Unity.Networking.Transport.Relay;
@@ -39,16 +40,16 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=91;
+        public const ushort Protocol=101;
 #else
-        public const ushort Protocol=90;
+        public const ushort Protocol=100;
 #endif
-        public const ushort NetPracticeProtocol=47;
-        public const ushort LinePracticeProtocol=48;
-        public const ushort TestProtocol=92; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=49;
-        public const ushort HeronPracticeProtocol=93;
-        public const ushort NorthboundPracticeProtocol=31;
+        public const ushort NetPracticeProtocol=102;
+        public const ushort LinePracticeProtocol=103;
+        public const ushort TestProtocol=104; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=105;
+        public const ushort HeronPracticeProtocol=106;
+        public const ushort NorthboundPracticeProtocol=107;
 
         void Awake()
         {
@@ -174,6 +175,19 @@ namespace Minnow
             if (status!=NoNorthbound && (client==net.LocalClientId || !net.IsServer && client==NetworkManager.ServerClientId))
                 status=string.IsNullOrEmpty(net.DisconnectReason) ? "Disconnected" : net.DisconnectReason;
         }
+        readonly List<CrewPeer> crew=new List<CrewPeer>();       // Everyone aboard, on every computer.
+        // Dresses each crew place as the player in it chose. Alone, that is whoever is at this computer.
+        void DressCrew()
+        {
+            for(int i=0;i<6;i++)
+            {
+                ulong id=display.At(i).Id;                       // Who is in this place, or 0.
+                if(id==0)continue;
+                CrewPeer found=null;                             // The connection of whoever is in this place.
+                foreach(var peer in crew)if(peer.Key==id){found=peer;break;}
+                view.Wear(i,found ? found.Look.Value:id==Me ? CrewWardrobe.Mine:0);
+            }
+        }
         public void Register(CrewPeer peer)
         {
             if (net.IsServer)
@@ -187,10 +201,12 @@ namespace Minnow
                 if (slot<0 || !BoardSeat(peer,slot)) {sim.Leave(peer.Key);net.DisconnectClient(peer.OwnerClientId);return;}
                 streams[slot]=new InputWindow();
             }
+            crew.Add(peer);
             if (peer.IsOwner) {local=peer; menu=false; Lock();status="Connected";}
         }
         public void Unregister(CrewPeer peer)
         {
+            crew.Remove(peer);
             if (net.IsServer) ExitSeat(peer.OwnerClientId);
             if (peer==local) {ClearPresence();ClearChart();ResetComms();local=null; Unlock();}
         }
@@ -405,6 +421,7 @@ namespace Minnow
             BuoyView();
             bool idle=local==null || latest.Tick==0; // Nobody aboard yet, so the main menu is up.
             if(menuScene && !idle)menuScene.Hide();
+            if(creator && creator.Open && !idle)creator.Leave(); // A trip started another way, such as by a test.
             if(netRigView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0 && PortKit!=RailKit.Net))netRigView.Hide();
             if(lineKitView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0 && PortKit!=RailKit.Longline))lineKitView.Hide();
             if(haulView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))haulView.Hide();
@@ -482,6 +499,7 @@ namespace Minnow
             ShowTable(self);
             CameraPose(self,display.Hull);
             EyeMotion(self);
+            DressCrew();
             view.Show(display,Me,exterior,self);
             ShowPresence();
             view.Mooring(latest.DayClock<0 || board!=null && board.Tied,latest.DayClock<0);

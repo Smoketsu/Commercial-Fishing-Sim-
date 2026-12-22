@@ -1,0 +1,15 @@
+{
+  "requests": [
+    "Longline end weight, 0.12 m across and 0.34 m high. A cast iron cylinder with rounded edges, rough rusty casting, chipped yellow paint, and a welded steel eye on top."
+  ],
+  "made": "by hand as a Blender script, no Astra request",
+  "tris": 3000,
+  "stats": {
+    "triangles": 1820,
+    "width_m": 0.12,
+    "depth_m": 0.12,
+    "height_m": 0.34,
+    "base_z_m": 0.0,
+    "texture_used": 0.76
+  }
+}

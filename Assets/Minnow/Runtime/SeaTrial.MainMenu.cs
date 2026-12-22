@@ -16,6 +16,8 @@ namespace Minnow
 
         const string OnlinePref="minnow.online";            // Whether to host with a join code, kept on this computer.
         public MenuScene menuScene;                         // The buoy and its view. Set by TrialBuilder, null in older scenes.
+        /// <summary>The character creation screen, on Tin Minnow's aft deck. Null when the crew models are missing.</summary>
+        public CrewCreator creator {get;private set;}
         Page menuPage;
         int tab;                                            // Board picked on the Practice and Settings pages.
         int chosen=-1;                                      // Board under the pointer or picked with the arrow keys. -1: none.
@@ -49,6 +51,13 @@ namespace Minnow
         {
             wantOnline=PlayerPrefs.GetInt(OnlinePref,1)!=0;
             decks=FindAnyObjectByType<TrialMenu>();
+            if(!view.closet || !view.closet.wardrobe)return;
+            var spot=new GameObject("Crew creator").transform;
+            spot.SetParent(view.hull,false);
+            // By the wheelhouse door, facing the stern and the morning sun, with nothing in the 4.6 m the camera needs.
+            spot.SetLocalPositionAndRotation(new Vector3(0,0,-.9f),Quaternion.Euler(0,180,0));
+            creator=spot.gameObject.AddComponent<CrewCreator>();
+            creator.closet=view.closet;creator.eye=eyes;
         }
         void DisposeMenu(){foreach(var item in dressing)Destroy(item);}
 
@@ -110,6 +119,7 @@ namespace Minnow
                     Add("JOIN A CREW",()=>Turn(Page.Join));
                     if(saves.Count>0)Learn();
                     Add("PRACTICE",()=>Turn(Page.Practice));
+                    if(creator)Add("YOUR CREW MEMBER",()=>Begin(creator.Show));
                     Add("SETTINGS",()=>Turn(Page.Settings));
                     break;
                 case Page.Company:
@@ -138,6 +148,7 @@ namespace Minnow
         {
             if(Time.frameCount-menuFrame>1 && Event.current.type==EventType.Layout){Turn(Page.Home);pending=null;} // Just back from a trip.
             menuFrame=Time.frameCount;
+            if(creator && creator.Open)return;              // It fills the screen with its own rows.
             DressMenu();
             var old=GUI.skin;GUI.skin=menuSkin;
             if(Event.current.type==EventType.Layout)Fill();

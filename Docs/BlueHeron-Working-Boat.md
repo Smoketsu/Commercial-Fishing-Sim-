@@ -1,8 +1,10 @@
 # Blue Heron as a working boat
 
-The Blue Heron now sails in the main game. She has her own sea handling, a stern net that catches the same schools as the rods, a packing line, a chute to the hold, racks to latch and a breaker that can trip. The old [Blue Heron practice scene](BlueHeron-1.4.md) is still there and works as before.
+The Blue Heron now sails in the main game. She has her own sea handling, a stern net that catches the same schools as the rods and the herring that rods cannot, a packing line, a chute to the hold, racks to latch and a breaker that can trip. The old [Blue Heron practice scene](BlueHeron-1.4.md) is still there and works as before.
 
 **Status:** the rules pass the portable checks and the code compiles the way Unity compiles it. In Unity at `70070c3`, Edit Mode passed 244 of 244, Play Mode passed 26 with 6 skipped, and one scripted two-player trip passed: both windows agreed on 3 crates, she floated at 1.28 m and reached 10.8 knots. Standing still she ran at about 202 to 212 frames per second, against 243 to 250 for Tin Minnow.
+
+The trawl went in with the combined update. At `5261db4` its scripted two-player trip passed: both windows agreed on the catch, with no exceptions. The trawl itself has not been played by keyboard. No picture yet shows the towing ropes or the last fish on deck clearly.
 
 Still untested in Unity: playing by keyboard, buying her in a company, the boat change at the dock, the unlatched crate warning, and jams, breaker trips, spills or storms with a crew.
 
@@ -146,7 +148,7 @@ Code and network:
 | `HeronWatch.Fitted` | Core/HeronWatch.cs | True when the machines run in the main game, which then owns the crew, helm and hull |
 | `HeronWatch.Haul`, `Strapped` | Core/HeronWatch.cs | Crates the next haul brings, and crates per rack already sold to the books |
 | `RailKit.Drum` | Core/LineRig.cs | The Heron's own net. It switches off every rod holder |
-| `HeronPracticeProtocol` = 93 | SeaTrial.cs | Network version of the new practice. Ordinary builds are 90, commercial builds 91 and test companies 92 |
+| `HeronPracticeProtocol` = 106 | SeaTrial.cs | Network version of the new practice. Ordinary builds are 100, commercial builds 101 and test companies 104 |
 | `HeronWire.Layout` = 142 | Core/HeronWire.cs | Version of the machinery packet, and the old practice scene's protocol. Rebuild that scene for all players |
 | `ShipPacket` | Core/HeronShip.cs | About 450 bytes of deck state, and up to 850 with a full trawl bag loose on deck. Sent reliably on every change and otherwise 12 times a second |
 | `practiceBoat`, `shipSeen` | SeaTrial.Heron.cs | The boat hosted for practice, and what this screen knows about the deck |
@@ -170,4 +172,4 @@ Add `--trawl` for a trip with the trawl. The host tows, the guest works the winc
 
 In Play Mode, `TestMenuSmoke.HeronSailsAndSellsInTestCompany` checks that she changes at the dock, floats and sells a crate in a test company.
 
-Two windows open for the script. The host drives for 45 seconds and then works the hold while the guest works the net and benches. It compares both windows, checks float height, speed and heel, and saves pictures and frame rate in `Build/HeronTrip`. `--port` is the UDP port, 17925 by default, and `--output` is the folder. The script places the boat on the school and presses no keys, so the keyboard prompts still need a person.
+Two windows open for the script. The host drives for 45 seconds and then works the hold while the guest works the net and benches. It compares both windows, checks float height, speed and heel, and saves pictures and frame rate in `Build/HeronTrip`. With the trawl, Towing, Fish on deck and Last fish are taken from above the deck, and the other pictures show what that player sees. `--port` is the UDP port, 17925 by default, and `--output` is the folder. The script places the boat on the school and presses no keys, so the keyboard prompts still need a person.

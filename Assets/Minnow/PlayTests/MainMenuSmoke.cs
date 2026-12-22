@@ -27,7 +27,7 @@ namespace Minnow
             Assert.That(scene && scene.gameObject.activeInHierarchy,Is.True,"generate Sea Trial again to get the buoy");
             for(int i=0;i<MenuScene.Boards;i++)
             {
-                bool used=i<5 || i==MenuScene.Quit;         // Five options on the first page, with or without a saved company.
+                bool used=i<(trial.creator?6:5) || i==MenuScene.Quit; // The first page, with or without a saved company.
                 bool seen=scene.Face(i,trial.eyes,out var middle,out var right,out var down);
                 if(Application.isBatchMode && SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)continue;
                 Assert.That(seen,Is.EqualTo(used),"board "+i);
@@ -54,6 +54,15 @@ namespace Minnow
                 yield return new WaitForSecondsRealtime(.3f);
                 yield return Picture(name);
             }
+            turn.Invoke(trial,new[]{System.Enum.Parse(pages,"Home")});
+            Assert.That(trial.creator,Is.Not.Null,"generate Sea Trial again to get the crew models");
+            trial.creator.Show();
+            yield return new WaitForSecondsRealtime(1.5f);
+            Assert.That(Vector3.Distance(trial.eyes.transform.position,trial.creator.transform.position),Is.LessThan(6),"the camera is at the crew member");
+            yield return Picture("Your crew member");
+            trial.creator.Leave();
+            yield return new WaitForSecondsRealtime(.3f);
+            Assert.That(Vector3.Distance(trial.eyes.transform.position,trial.creator.transform.position),Is.GreaterThan(90),"and back at the buoy");
             scene.Ring(FieldAudio.Load("Bell"),0);
             yield return new WaitForSecondsRealtime(.3f);
             yield return Picture("Rung");

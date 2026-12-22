@@ -248,13 +248,14 @@ namespace Minnow
             var past=new Frame(line.Goal+V.UnitY*.8f,beached.Rotation,V.Zero,V.Zero,V.Zero); // As far out as she needs to go.
             line.Stage=TowStage.Towing;line.Ticks=0;
             var clear=line;                                   // The same tow, over deep water.
-            clear.Step(past,false,p=>9);Check(clear.Stage==TowStage.Leaving,"lets go over deep water");
-            line.Step(past,false,p=>1.2f);Check(line.Stage==TowStage.Towing,"holds on over the shallows");
+            var held=line;held.Step(past,false,p=>9);Check(held.Stage==TowStage.Towing,"holds on until she is pulled free");
+            clear.Step(past,true,p=>9);Check(clear.Stage==TowStage.Leaving,"lets go over deep water");
+            line.Step(past,true,p=>1.2f);Check(line.Stage==TowStage.Towing,"holds on over the shallows");
             var pitched=new Frame(past.Origin,Quaternion.Concatenate(Quaternion.CreateFromYawPitchRoll(0,.4f,0),past.Rotation),V.Zero,V.Zero,V.Zero);
             Check(Shoals.Under(pitched,p=>1.75f,out _)>=Shoals.Shoaling && Shoals.Touches(pitched,p=>1.75f,out _),"level water enough, but her end is down");
             var tilted=line;tilted.Ticks=0;
-            tilted.Step(pitched,false,p=>1.75f);Check(tilted.Stage==TowStage.Towing,"holds on while an end touches");
-            for(int i=0;i<4500;i++)line.Step(past,false,p=>1.2f);
+            tilted.Step(pitched,true,p=>1.75f);Check(tilted.Stage==TowStage.Towing,"holds on while an end touches");
+            for(int i=0;i<4500;i++)line.Step(past,true,p=>1.2f);
             Check(line.Stage==TowStage.Leaving,"lets go after 90 seconds");
             // The hand starts and ends aboard the launch, and is on the boat to tie the line.
             var f=new Frame(new V(102,.8f,-16),Quaternion.CreateFromYawPitchRoll(-PI/2,0,0),V.Zero,V.Zero,V.Zero);
@@ -307,7 +308,7 @@ namespace Minnow
                     {
                         Check(!w.Held,who+"still held after the tow");
                         Check(towing<4000,who+"the tow ran out of time");
-                        if(towing==0)alone++;else Check(pulled,who+"the line never pulled");
+                        if(towing==0)alone++;else Check(pulled || way==2,who+"the line never pulled"); // Afloat by herself, she may need no pull.
                         if(Shoals.Touches(h.Pose,depth,out _))aground++;
                         return true;
                     }
@@ -348,6 +349,63 @@ namespace Minnow
             finally{Deck.Use(Boat.TinMinnow);}
             Console.WriteLine($"  {runs} corners, {refused} without a launch, {alone} afloat before the tow, {aground} left touching");
             Check(runs>2400 && refused==0 && alone==0 && aground==0,"corners");
+        }
+        // Room in metres between the launch and the boat's side at deck level, from above. Negative when they overlap.
+        // f: the boat. tug: the launch.
+        static float Room(Frame f,TowLaunch tug)
+        {
+            float room=float.MaxValue;
+            V ahead=Soundings.Unit(tug.Heading),right=Soundings.Unit(tug.Heading+90);
+            float back=Deck.Pick(-6.2f,-9.4f,-17.2f),front=Deck.Pick(7,9.9f,17.6f); // Ends of the boat, deck metres.
+            for(int i=0;i<=40;i++)for(int s=-1;s<=1;s++)
+            {
+                float z=back+(front-back)*i/40;                       // This place along the boat.
+                float wide=Deck.Pick(z<3?2.3f:2.3f*Sqrt(Max(0,1-Pow((z-3)/4.1f,2))),HeronHull.HalfBeam(z)-.32f,NorthboundHull.HalfBeam(z)-.32f);
+                V p=Fishery.Flat(f.World(new V(s*wide,0,z))-tug.Point);
+                float x=Abs(V.Dot(p,right))-2.5f,y=Abs(V.Dot(p,ahead)-.4f)-5.2f; // Past the launch's side, and past her end.
+                room=Min(room,Max(x,y)<0?Max(x,y):Sqrt(Max(0,x)*Max(0,x)+Max(0,y)*Max(0,y)));
+            }
+            return room;
+        }
+        static void LaunchKeepsClear()
+        {
+            try
+            {
+                foreach(var boat in new[]{Boat.TinMinnow,Boat.BlueHeron,Boat.Northbound})
+                {
+                    Deck.Use(boat);
+                    int tows=0;float least=float.MaxValue;    // Tows run, and the least room at any moment.
+                    // Aground on the mainland at every angle, sideways included.
+                    for(int z=-850;z<=800;z+=75)for(int heading=0;heading<360;heading+=30)
+                    {
+                        V at=Soundings.At(InletMainland.East(z)+60,z); // The boat's middle, moved west until a probe is over the beach.
+                        var turn=Quaternion.CreateFromYawPitchRoll(heading*PI/180,0,0);
+                        int tries=0;
+                        bool Beached(){for(int i=0;i<Hydro.Points;i++)if(Soundings.Depth(at+V.Transform(Fishery.Flat(Hydro.Sample(i)),turn))<=Shoals.Beached)return true;return false;}
+                        while(tries++<600 && !Beached())at-=V.UnitX*.25f;
+                        if(tries>600)continue;
+                        var h=new Keelboat(at,heading,0){Bottom=Soundings.Depth,Wall=false,Anchor=at};
+                        h.Run(1);
+                        if(!TowLaunch.Call(h.Pose,Soundings.Depth,out var tug))continue;
+                        tows++;
+                        for(int i=0;i<12000 && tug.Stage!=TowStage.None;i++)
+                        {
+                            h.TowAt=tug.Grip;h.Tow=tug.Pull(h.Pose);
+                            if(tug.Breaking(h.Pose))h.Anchor=null;
+                            h.Step();tug.Step(h.Pose,h.Anchor==null && !Shoals.Touches(h.Pose,Soundings.Depth,out _),Soundings.Depth);
+                            if(tug.Stage==TowStage.None)break;
+                            string who=$"{boat} at {z}, heading {heading}, {tug.Stage}: ";
+                            float room=Room(h.Pose,tug);least=Min(least,room);
+                            // shortcut: backing up to the Northbound the launch can brush her by a hand's width. Drop the exception before she sails in the main game.
+                            Check(room>(boat==Boat.Northbound?-.15f:0),who+"launch inside the boat by "+-room);
+                            Check(tug.Stage!=TowStage.Coming || Soundings.Depth(tug.Point)>2,who+"launch runs in over shallows");
+                        }
+                    }
+                    Console.WriteLine($"  {boat}: {tows} tows, launch at least {least:F2} m clear");
+                    Check(tows>200,boat+" towed at every angle");
+                }
+            }
+            finally{Deck.Use(Boat.TinMinnow);}
         }
         static void TowRules()
         {

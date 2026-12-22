@@ -15,6 +15,7 @@ The options hang on a bell buoy in Gull Inlet. Click a board, or use the arrow k
 | Join a crew | Type a join code or the host's IP address |
 | Learn to fish | Solo rod practice beside a school that stays put. The first board until you have a company |
 | Practice | Fishing with moving schools, nets, longline, Blue Heron, Ice Strait, Northbound, and **More** for test companies and the other practice decks |
+| Your crew member | Opens the character creation screen on Tin Minnow's deck. Shown when the crew models are in the build |
 | Settings | Keys, view, and sound with the HUD |
 | Quit | Closes the game. It says Back on other pages, and Cancel while connecting |
 

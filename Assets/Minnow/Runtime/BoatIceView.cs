@@ -9,17 +9,21 @@ namespace Minnow
     // Draws the ice, the loose heaps and the hand tools on the boat that is sailing. Looks only: IceWatch.cs owns the rules.
     sealed class BoatIceView
     {
-        const int Lumps=13;            // Lumps on each patch.
         readonly ShipView view;
         readonly bool big=Deck.Big;    // Built for the Blue Heron.
         readonly Transform root;       // Everything on deck, under the hull.
         readonly Transform ownMallet;  // The local player's mallet, under the camera.
-        readonly Transform[] crust,falling,heaps;                               // Ice on each patch, the piece dropping off it, and heaps on deck.
+        readonly IceCrust[] shapes;    // The ice on each patch, as points that move out as it thickens.
+        readonly Mesh[] crust;         // The same on the graphics card. The visible side turns with the points' order.
+        readonly float[] grown;        // Fullness each mesh was last drawn at, 0 when its patch is bare.
+        readonly List<Mesh> meshes=new List<Mesh>(); // Everything made here, to destroy again.
+        readonly Transform[] coats,falling,heaps;    // Ice on each patch, the piece dropping off it, and heaps on deck.
         readonly Transform[] mallets=new Transform[6],pushers=new Transform[6]; // By crew slot.
         readonly float[] swung=new float[6];   // Time.time of each person's last seen strike.
         readonly byte[] since=new byte[6];     // Last seen IceHand.Since, to spot a new strike.
         readonly List<Material> paints=new List<Material>();
-        readonly Material ice,broken,wood,steel,yellow,rubber;
+        readonly Material ice,icicle,broken,wood,steel,yellow,rubber;
+        const int Chips=9;             // Pieces in each heap.
         public bool Fits=>big==Deck.Big;
 
         public BoatIceView(ShipView ship,Transform camera)
@@ -33,20 +37,32 @@ namespace Minnow
                 if(m.HasProperty("_Smoothness"))m.SetFloat("_Smoothness",smooth);
                 return m;
             }
-            ice=Paint("Ice",new Color(.74f,.87f,.95f),0,.82f);
-            broken=Paint("Broken ice",new Color(.88f,.95f,.98f),0,.55f);
+            ice=Paint("Ice",new Color(.8f,.86f,.89f),0,.42f);               // Milky, with a dull shine: frozen spray, not glass.
+            icicle=Paint("Icicles",new Color(.66f,.79f,.85f),0,.8f);
+            broken=Paint("Broken ice",new Color(.76f,.85f,.9f),0,.5f);
             wood=Paint("Ash handle",new Color(.55f,.38f,.21f),0,.3f);
             steel=Paint("Blade frame",new Color(.5f,.56f,.6f),.6f,.5f);
             yellow=Paint("Blade",new Color(1,.64f,.075f),0,.4f);
             rubber=Paint("Mallet head",new Color(.05f,.055f,.06f),0,.25f);
 
             var patches=BoatIce.Plan.Patches;
-            crust=new Transform[patches.Length];falling=new Transform[patches.Length];
+            shapes=new IceCrust[patches.Length];crust=new Mesh[patches.Length];grown=new float[patches.Length];
+            coats=new Transform[patches.Length];falling=new Transform[patches.Length];
+            var shards=new Mesh[3]; // Broken pieces about 1 m across.
+            for(int k=0;k<shards.Length;k++)
+            {
+                var faces=IceCrust.Shard(k);var points=new Vector3[faces.Count];var ids=new int[points.Length];
+                for(int j=0;j<points.Length;j++){points[j]=faces[j].U();ids[j]=j;}
+                shards[k]=Keep("Ice shard");shards[k].vertices=points;shards[k].triangles=ids;shards[k].RecalculateNormals();shards[k].RecalculateBounds();
+            }
             for(int i=0;i<patches.Length;i++)
             {
-                crust[i]=NetRigView.Group(root,"Ice "+patches[i].Id,Vector3.zero);
-                Freeze(crust[i],patches[i],new System.Random(100+i)); // The same shapes on every screen.
-                falling[i]=Bit(root,PrimitiveType.Cube,broken,Vector3.zero,Vector3.one*.3f);
+                shapes[i]=new IceCrust(i); // The same shapes on every screen.
+                crust[i]=Keep("Ice "+patches[i].Id);crust[i].MarkDynamic();
+                crust[i].vertices=new Vector3[shapes[i].Base.Count];crust[i].subMeshCount=2;
+                crust[i].SetTriangles(shapes[i].Crust,0);crust[i].SetTriangles(shapes[i].Icicles,1);
+                coats[i]=Shape(root,crust[i],ice,icicle);
+                falling[i]=Shape(root,shards[i%3],broken);
             }
             heaps=new Transform[IceField.Slots];
             for(int k=0;k<heaps.Length;k++)
@@ -54,9 +70,14 @@ namespace Minnow
                 heaps[k]=NetRigView.Group(root,"Loose ice",Vector3.zero);
                 var dice=new System.Random(500+k);
                 float R()=>(float)dice.NextDouble();
-                for(int n=0;n<5;n++)
-                    Bit(heaps[k],PrimitiveType.Cube,broken,new Vector3(R()-.5f,.12f+R()*.15f,R()-.5f),new Vector3(.3f+R()*.3f,.22f,.3f+R()*.25f)).localRotation=
-                        Quaternion.Euler(dice.Next(-25,25),dice.Next(360),dice.Next(-25,25));
+                for(int n=0;n<Chips;n++)
+                {
+                    // Three big lumps, and small bits scattered round them.
+                    float size=n<3?.42f+R()*.25f:.1f+R()*.16f,away=n<3?.32f:.35f+R()*.4f,turn=n*2.4f+R(); // Metres, metres and radians, before the heap's own scale.
+                    var t=Shape(heaps[k],shards[dice.Next(3)],broken);
+                    t.localPosition=new Vector3(Mathf.Cos(turn)*away,size*.3f,Mathf.Sin(turn)*away);
+                    t.localRotation=Quaternion.Euler(dice.Next(-25,25),dice.Next(360),dice.Next(-25,25));t.localScale=Vector3.one*size;
+                }
             }
             for(int i=0;i<6;i++){mallets[i]=Mallet(root);pushers[i]=Pusher(root);}
             ownMallet=Mallet(camera);
@@ -68,20 +89,21 @@ namespace Minnow
             var t=NetRigView.Part(parent,shape,paint,at,size);
             t.GetComponent<Renderer>().shadowCastingMode=ShadowCastingMode.Off;return t;
         }
-        // Places one patch's lumps where that part of the boat really is.
-        void Freeze(Transform on,Patch p,System.Random dice)
+        Mesh Keep(string name){var m=new Mesh{name=name};meshes.Add(m);return m;}
+        static Transform Shape(Transform parent,Mesh mesh,params Material[] paint)
         {
-            float R(float from,float to)=>Mathf.Lerp(from,to,(float)dice.NextDouble());
-            float side=Mathf.Sign((float)p.S),f=(float)p.F;
-            for(int n=0;n<Lumps;n++)
-            {
-                Vector3 at;
-                if(p.Zone=="DR")at=new Vector3(R(-3.1f,-1.2f),1.92f,f+R(-.55f,.55f));                             // Along the top of the net drum.
-                else if(p.Zone=="HS")at=new Vector3(side*R(.2f,2.25f),3.64f,n<5?3.33f:R(3.4f,5.4f));             // Wheelhouse roof, thick at its aft edge.
-                else if(p.Zone=="RF")at=new Vector3(side*R(.1f,1.42f),2.59f,n<5?.8f:R(.9f,2.6f));                 // Cabin roof, the same way.
-                else at=new Vector3(side*(big?3.38f:2.25f),n%3==0?R(.35f,.7f):big?.94f:1,f+R(-1,1)*(big?2:1.5f)); // Rail cap and its inside.
-                Bit(on,PrimitiveType.Sphere,ice,at,Vector3.one).localRotation=Quaternion.Euler(dice.Next(-20,20),dice.Next(360),dice.Next(-20,20));
-            }
+            var t=NetRigView.Group(parent,mesh.name,Vector3.zero);
+            t.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
+            var r=t.gameObject.AddComponent<MeshRenderer>();r.sharedMaterials=paint;r.shadowCastingMode=ShadowCastingMode.Off;
+            return t;
+        }
+        // Thickens or thins one patch's crust. full: IceCrust.Fullness.
+        void Freeze(int i,float full)
+        {
+            if(Mathf.Abs(full-grown[i])<.01f)return; // Too little to see.
+            grown[i]=full;var points=new Vector3[shapes[i].Base.Count];
+            for(int k=0;k<points.Length;k++)points[k]=(shapes[i].Base[k]+shapes[i].Grow[k]*full).U();
+            crust[i].vertices=points;crust[i].RecalculateNormals();crust[i].RecalculateBounds();
         }
         // Origin at the bottom of the handle, which points up.
         Transform Mallet(Transform parent)
@@ -126,20 +148,16 @@ namespace Minnow
             var patches=BoatIce.Plan.Patches;
             for(int i=0;i<crust.Length;i++)
             {
-                float kg=seen.Attached[i]*.001f;bool iced=seen.Attached[i]>=IceField.Skin; // iced: a mallet can still break some off.
-                crust[i].gameObject.SetActive(iced);
-                float size=.06f+.34f*Mathf.Pow(kg/(float)patches[i].Area/75,1/3f); // Lump width, metres. Volume follows weight.
-                for(int n=0;iced && n<Lumps;n++)
-                {
-                    float own=size*(.7f+.06f*((n*37)%10)); // Each lump a little different.
-                    crust[i].GetChild(n).localScale=new Vector3(own*1.1f,own*.7f,own*1.7f);
-                }
+                bool iced=seen.Attached[i]>=IceField.Skin; // A mallet can still break some off.
+                coats[i].gameObject.SetActive(iced);
+                if(iced)Freeze(i,IceCrust.Fullness(seen.Attached[i],patches[i].Area));
                 var drop=falling[i];
                 drop.gameObject.SetActive(seen.Cracked[i]>0);
                 var from=new Vector3((float)(patches[i].S+.25*patches[i].NS),(float)patches[i].U,(float)patches[i].F);
                 if(seen.Cracked[i]==0){drop.localPosition=from;continue;}
                 drop.localPosition+=Vector3.down*(5*Time.deltaTime);
-                drop.localScale=Vector3.one*(.13f*Mathf.Pow(seen.Cracked[i]*.001f,1/3f));
+                drop.localRotation*=Quaternion.Euler(140*Time.deltaTime,0,60*Time.deltaTime); // Tumbles as it falls.
+                drop.localScale=Vector3.one*(.17f*Mathf.Pow(seen.Cracked[i]*.001f,1/3f));
             }
             for(int k=0;k<heaps.Length;k++)
             {
@@ -196,6 +214,7 @@ namespace Minnow
             if(root)Object.Destroy(root.gameObject);
             if(ownMallet)Object.Destroy(ownMallet.gameObject);
             foreach(var m in paints)Object.Destroy(m);
+            foreach(var m in meshes)Object.Destroy(m);
         }
     }
 }

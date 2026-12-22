@@ -19,6 +19,32 @@ namespace Minnow
             var a=w.Crew[from];var b=w.Crew[to];
             return w.Interact(a.Id,action,b.Id,a.Revision,b.Revision,gesture,Level);
         }
+        // A chosen look survives saving and sending, and nothing another player sends can pick an item that does not exist.
+        static void CrewLooks()
+        {
+            int[] counts={3,4,6,5,5,6,6,3,7,7},usual={1,0,0,0,0,0,0,0,0,0},worn={2,3,5,4,4,5,5,2,6,6}; // Items per slot, the usual look, and the last item of each.
+            var back=CrewLook.Unpack(CrewLook.Pack(worn),counts,usual);
+            for(int i=0;i<worn.Length;i++)Check(back[i]==worn[i],"Look slot "+i);
+            Check(CrewLook.Unpack(0,counts,usual)[0]==1,"Usual look");
+            Check(CrewLook.Pack(new int[10])!=0,"First items are still a choice");
+            var wild=CrewLook.Unpack(ulong.MaxValue,counts,usual);
+            for(int i=0;i<wild.Length;i++)Check(wild[i]==0,"Unknown item "+i);
+        }
+        // The crew's arms and legs keep their length wherever the hand or boot is asked to go.
+        static void CrewReach()
+        {
+            const float upper=.27f,lower=.24f;                  // Bone lengths, metres.
+            var root=new V(.2f,1.3f,0);
+            var bend=new V(.7f,0,-.5f);                         // The way the elbow points.
+            foreach(var way in new[]{V.UnitX,-V.UnitY,V.UnitZ,Vector3.Normalize(bend)})
+                foreach(float far in new[]{0,.05f,.3f,.51f,2})
+                {
+                    var hand=root+way*far;
+                    var joint=CrewLimb.Joint(root,ref hand,upper,lower,bend);
+                    Check(MathF.Abs(V.Distance(root,joint)-upper)<.001f && MathF.Abs(V.Distance(joint,hand)-lower)<.001f,"limb stretched");
+                    if(far==.3f)Check(V.Distance(hand,root+way*far)<.001f,"hand missed a point in reach");
+                }
+        }
         static void Run(Watch w,int ticks,bool grip=true)
         {
             var input=new Command[6];
