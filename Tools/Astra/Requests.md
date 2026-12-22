@@ -99,3 +99,11 @@ The mackerel is shorter than today's 48 cm because that is closer to a usual one
 | --- | --- |
 | Fish in packing practice | Uses the detailed cod and mackerel already in species practice |
 | Blue Heron surfaces | Worn paint and rust textures on the existing shapes, after its frame rate is measured |
+
+## Shark for Bell Bank
+
+Run with `--size 1024`. The tail is a moving part, so it needs a `build.py` that knows `Move_` names.
+
+| Name | Triangles | Request |
+| --- | --- | --- |
+| Porbeagle | 3000 | One adult porbeagle shark, 3.0 m from nose to upper tail tip, swimming pose, straight along its length, nose toward -Y, back up. True proportions: stout spindle body, pointed cone snout, five gill slits, large dark eye, mouth closed, long pectoral fins held slightly down, small second dorsal and anal fins, a flat keel each side of the tail stalk, and a crescent tail with the upper lobe a little longer. The first dorsal fin is tall and upright, starts above the pectoral fins, and has a pale patch at its lower rear edge. Players mostly see that fin and the upper tail tip above the water from 5 to 40 m away, and a dark back just below the surface, so spend triangles on those outlines and on a smooth back. Dark blue-grey back, ragged edge to a white belly, wet skin, a few old pale scratches and nicks in the fin edges. No blood, no wounds. The tail is a moving part: one object named Move_Tail with the rear 0.75 m of the body and the tail fin, its origin on the middle line of the body at its front end. Round off its front end and let it reach 5 cm inside the body, so no gap opens when it swings 25 degrees either way. |

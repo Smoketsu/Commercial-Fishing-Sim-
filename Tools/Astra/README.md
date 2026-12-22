@@ -46,7 +46,7 @@ Give real dimensions in the request. Then in Unity choose **Minnow → Import As
 
 ## Limits
 
-- A model is one mesh. Request moving parts, such as a lid, as separate models.
+- A model is one mesh, plus any moving parts the request asks for. Say which part moves and where it turns, for example "the tail is a moving part that swings at its root". It arrives as a child object named after the part, with its origin on the hinge and the same texture. Models that existed before this need a new request or `--change` to get one.
 - No transparency, animation or colliders. Only the crab pot has a far version.
 
 ## Safety
