@@ -13,6 +13,17 @@ namespace Minnow.Editor
     {
         const string Source="Assets/Minnow/Art/Crew";            // Everything export.py writes.
 
+        void OnPreprocessTexture()
+        {
+            if(!assetPath.StartsWith(Source+"/"))return;
+            var importer=(TextureImporter)assetImporter;         // Settings of the map being imported.
+            bool normal=assetPath.EndsWith("-Normal.png");       // Tangent-space bumps.
+            bool mask=assetPath.EndsWith("-Mask.png");           // Metal, occlusion, unused, smoothness.
+            importer.textureType=normal ? TextureImporterType.NormalMap:TextureImporterType.Default;
+            importer.sRGBTexture=!normal && !mask;
+            importer.alphaSource=mask ? TextureImporterAlphaSource.FromInput:TextureImporterAlphaSource.None;
+        }
+
         void OnPreprocessModel()
         {
             if(!assetPath.StartsWith(Source+"/"))return;
