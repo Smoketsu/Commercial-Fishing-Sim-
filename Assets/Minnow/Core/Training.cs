@@ -106,8 +106,7 @@ namespace Minnow
         public bool Outfit(ulong actor,int revision,PortAction action,int j,int column=0,int rank=0)
         {
             int i=Book.Seat(actor);
-            if(i<0 || Frozen || revision!=Book.Revision ||
-                (Book.Stage!=TripStage.Pier && Book.Stage!=TripStage.Paid)) return false;
+            if(i<0 || Frozen || revision!=Book.Revision || !Book.LockerOpen) return false;
             var next=PortCodec.Copy(Book);
             var member=next.Members[i];
             var t=member.Training;

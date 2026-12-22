@@ -56,6 +56,8 @@ In the company game the contract picks the region. The host switches as the trip
 
 ## Kit for the contract
 
+The herring grounds of Gull Inlet are stocked on trips with Tin Minnow's net and on every trip of the Blue Heron.
+
 Signing a contract fits the kit its fish needs, when the company owns it: the net for herring, the longline for cod and halibut. The captain can change it at the desk between days, and that pick lasts until the contract ends. A reload forgets the pick, so the desk also offers the change before a day is replayed.
 
 ## Add a catch
@@ -92,6 +94,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `CatchPlan.Buy`, `Heron` | Contracts.cs | Gear or boat to buy first, and whether it needs the Blue Heron |
 | `Contract.Region`, `Fish`, `Days`, `Target`, `Weather`, `Threat` | Contracts.cs | What the crew signs |
 | `Contracts.Desk`, `PlanFor` | Contracts.cs | Offers as the crew sees them after shopping, and the gear this company would use for one |
+| `Company.LockerOpen` | Payday.cs | Crew may train and buy their own gear: before the first trip, between days, and between contracts |
 | `Company.Equipped(offer)` | Payday.cs | The company owns gear that can reach this offer's quota, so it can sign |
 | `Payday.MaxWage` | Payday.cs | 10,000, the most dollars one person can be paid for a day |
 | `Payday.TestStartLimit` | TestCompany.cs | 2,000,000, the most dollars a test company may have begun with, counting money added later |
@@ -124,4 +127,6 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 
 ## Checks
 
-`dotnet run -c Release --project Tools/Checks -- only Contract`, `only Region` and `only Career`. The last one opens four real saves from the version before this, and plays 30 contracts in a row.
+`dotnet run -c Release --project Tools/Checks -- only Contract`, `only Region` and `only Career`. The last one opens four real saves from the version before this, plays 30 contracts in a row, and runs `CareerWhole`.
+
+`CareerWhole` plays one ordinary company with two, four and six crew from its first day until it clears a crab contract. It buys the net, the Blue Heron and the Northbound, works Gull Inlet and Bell Bank, pays everyone $25 a day, uses the lockers, and reopens the save after every step. On the first day of each job a scripted crew really catches fish of the kind the contract asks for. Tin Minnow's rods use a ready-filled chest instead. The rest of each day is topped up to seven eighths of `CatchPlan.Day`, the most any contract asks. It does not test the longline kit, sailing time, or anything drawn by Unity.

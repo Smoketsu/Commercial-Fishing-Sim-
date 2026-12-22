@@ -112,6 +112,7 @@ namespace Minnow
         public int Banked=>Days.Sum(d=>d.Credit);
         public int Owed=>Math.Max(0,Target-Banked);
         public bool Finished=>Stage==TripStage.Cleared || Stage==TripStage.Failed;
+        public bool LockerOpen=>Stage==TripStage.Pier || Stage==TripStage.Paid || Continue; // Crew may train and buy their own gear.
         public bool Planning=>Stage==TripStage.Pier || Stage==TripStage.Paid || Stage==TripStage.Replay;
         public int Online=>Members.Count(m=>m.Peer!=0);
         public int Seat(ulong peer)=>peer==0 ? -1:Members.FindIndex(m=>m.Peer==peer);
