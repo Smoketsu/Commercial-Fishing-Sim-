@@ -205,7 +205,7 @@ namespace Minnow.Longline.Tests
         [Test] public void FittingsAndRecordingsExist()
         {
             var kit=UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Minnow/Longline/Kit.csv");
-            Assert.IsNotNull(kit);StringAssert.Contains("Wheel,rod",kit.text);
+            Assert.IsNotNull(kit);StringAssert.Contains("Rack,rod",kit.text);
             foreach(string name in new[]{"Water","Winch","Block","Shift","Rigging","Latch","Spray","Exhaust","Slap1","Fish0"})
                 Assert.IsNotNull(Resources.Load<AudioClip>("DeckAudio/"+name),name);
         }
