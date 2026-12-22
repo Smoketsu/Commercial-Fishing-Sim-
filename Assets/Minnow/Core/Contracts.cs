@@ -63,9 +63,9 @@ namespace Minnow
             for(int i=quota.Length;i<period && q<1000000;i++)q=(q*11+50)/100*10;
             return q;
         }
-        // day: what one good day brings. Never asks for more than seven eighths of that, the most contract one asks of any crew.
-        static int Target(int period,int seats,int days,int day)=>
-            Math.Min(Quota(period)*(70+15*(seats-2))/100*days/3,day*days*7/8)/10*10;
+        // The most a contract may ask: seven eighths of what good days bring there, the largest share contract one asks of any crew.
+        public static int Most(Region place,CatchPlan plan,int days)=>plan.Day*place.Share/100*days*7/8;
+        static int Target(int period,int seats,int days,int most)=>Math.Min(Quota(period)*(70+15*(seats-2))/100*days/3,most)/10*10;
 
         // company: the company's own id, saved with it. period: number of the contract to be signed, 2 or more.
         // seats: crew size, 2 to 6. cash and owns: money and gear when the last contract was cleared, so shopping does not reshuffle the desk.
@@ -105,7 +105,7 @@ namespace Minnow
                 int slot=offers.Count,days=Shortest+(int)((Roll((int)next.place.Id,(int)next.plan.Fish,2)%3+again)%3);
                 var threats=next.place.Threats.Where(t=>t.Ready && t.Fish==next.plan.Fish).ToArray();
                 uint threat=Roll(slot,0,3)%(uint)(threats.Length+1); // Zero is a quiet contract.
-                offers.Add(new Contract(next.place.Id,next.plan.Fish,days,Target(period,seats,days,next.plan.Day),
+                offers.Add(new Contract(next.place.Id,next.plan.Fish,days,Target(period,seats,days,Most(next.place,next.plan,days)),
                     next.place.Weather[Roll(slot,0,4)%(uint)next.place.Weather.Length],threat==0?ThreatKind.None:threats[threat-1].Kind));
                 used.Add((next.place,next.plan));
             }
@@ -140,14 +140,14 @@ namespace Minnow
                 // days always works: there are three lengths, and the other two jobs can only take two of them.
                 var own=PlanFor(now[0],period,cashNow,ownsNow);
                 var more=Enumerable.Range(Shortest,Longest-Shortest+1).Select(days=>
-                    new Contract(now[0].Region,now[0].Fish,days,Target(period,seats,days,own.Day),now[0].Weather,now[0].Threat));
+                    new Contract(now[0].Region,now[0].Fish,days,Target(period,seats,days,Most(Region.Of(now[0].Region),own,days)),now[0].Weather,now[0].Threat));
                 desk[i]=now.Concat(more).First(n=>Can(n,i>0) && !desk.Where((d,k)=>k!=i).Any(d=>Same(d,n)));
             }
         }
         // How this company would fish an offer: with gear it owns if that can reach the quota, or else one purchase away. Null when neither works.
         // period, cash and owns: as in Offers, but as they are now.
         public static CatchPlan PlanFor(Contract c,int period,int cash,Func<Installation,bool> owns)=>CatchPlan.All
-            .Where(p=>p.Fish==c.Fish && c.Target<=p.Day*c.Days*7/8 && (p.Ready(owns) || InReach(p,period,cash,owns)))
+            .Where(p=>p.Fish==c.Fish && c.Target<=Most(Region.Of(c.Region),p,c.Days) && (p.Ready(owns) || InReach(p,period,cash,owns)))
             .OrderBy(p=>p.Ready(owns)?0:1).FirstOrDefault();
         // One purchase away: the shop would sell it, the company can pay, and the plan then works.
         static bool InReach(CatchPlan plan,int period,int cash,Func<Installation,bool> owns)=>

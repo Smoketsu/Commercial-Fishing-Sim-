@@ -24,9 +24,13 @@ namespace Minnow
         readonly Dictionary<int,Sailor> reserved=new Dictionary<int,Sailor>();
         bool publish;
         bool testRequest=false; // True only while the test menu is hosting or joining. Picks the test save folder and protocol.
-        // Host only. The captain's pick when the company owns both kits. With both bigger boats, Drum takes the Blue Heron
-        // out and None the Northbound. Not saved: a reload fits the newest kit and sails the Northbound.
+        // Host only. The captain's pick for this contract when the company owns both kits. With both bigger boats, Drum takes
+        // the Blue Heron out and None the Northbound, and that pick stays from one contract to the next.
+        // shortcut: not saved, so after a reload the captain picks again. Save it when the save format next changes.
         RailKit railChoice;
+        // Host only. The kit to fit next: the captain's pick, or else the one that catches the signed contract's fish.
+        RailKit NextRail=>railChoice!=RailKit.None || company.Book.Trade==null || company.Book.Continue?railChoice:
+            company.Book.Trade.KitFor(company.Book.Contract.Fish,RailKit.None);
         float nextReportRequest;
         public void RequestReport(ulong sender)
         {
@@ -159,15 +163,17 @@ namespace Minnow
         void PortTransition(TripStage before)
         {
             var after=company.Book.Stage;
+            if(before!=after && after==TripStage.Cleared && !TwoBoats(company.Book))railChoice=RailKit.None; // The next contract may need the other kit.
             if(before!=after && (after==TripStage.Sailing || after==TripStage.Settlement))
             {
                 reserved.Clear();
                 if(after==TripStage.Sailing)
                 {
                     FitBoat(BoatFor(company.Book,railChoice));
+                    Region.Use(Waters(company.Book)); // Before the trip, whose storm and schools depend on it.
                     sim.StartTrip(company.Book.Last.Seed);
                     // Before the grounds open, because each kit also places its own fish. Clear the last trip's kit first.
-                    var rail=Fitting(company.Book,railChoice);
+                    var rail=Fitting(company.Book,NextRail);
                     sim.FitNet(false);sim.FitLine(false);
                     if(rail==RailKit.Net)sim.FitNet(true,true);else sim.FitLine(rail==RailKit.Longline);
                     sim.EnableGrounds(company.Book.Last.Seed);
@@ -175,6 +181,7 @@ namespace Minnow
                 }
                 else
                 {
+                    Region.Use(Waters(company.Book));
                     // Settlement is durable before any shot starts, including on retry.
                     returnClock=ReturnClock.Begin(ReturnClock.Cause(company.Book.Last),sim.Risk.Water);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -237,7 +244,7 @@ namespace Minnow
                 case PortAction.Rail:
                     if(company.Book.Stage==TripStage.Sailing || company.Book.Seat(sender)!=company.Book.Captain ||
                         (TwoBoats(company.Book)?order.Seat!=(int)RailKit.None && order.Seat!=(int)RailKit.Drum:
-                            order.Seat!=(int)RailKit.Net && order.Seat!=(int)RailKit.Longline))return;
+                            company.Book.Continue || order.Seat!=(int)RailKit.Net && order.Seat!=(int)RailKit.Longline))return;
                     railChoice=(RailKit)order.Seat;break;
                 case PortAction.Depart:company.Depart(sender,rev,order.Seat);break;
                 case PortAction.Tie:case PortAction.CastOff:case PortAction.Bell:
@@ -282,6 +289,7 @@ namespace Minnow
             board=next;
             // Host and guests change boats on the same report, so both see her at the dock as soon as she is bought.
             FitBoat(BoatFor(board,board.Rail));
+            Region.Use(Waters(board));
 #if MINNOW_OPS_TRACE
             TracePort("report");
 #endif
@@ -302,7 +310,7 @@ namespace Minnow
             if(!publish || company==null || local==null) return;
             company.Book.CounterReady=CanInstall!=null || Simulated;
             company.Book.SimulatedFits=CanInstall==null && Simulated;
-            company.Book.Rail=railChoice;
+            company.Book.Rail=NextRail;
             var data=PortCodec.Report(company.Book);
             ReadBoard(data);
             local.ReportRpc(data);

@@ -123,6 +123,58 @@ namespace Minnow
                 foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
             }
         }
+        // A contract at Bell Bank takes the boat there, and leaving the game puts Gull Inlet back.
+        [UnityTest]
+        public IEnumerator SailsToBellBank()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            string slot="qa"+System.Guid.NewGuid().ToString("N").Substring(0,14); // Throwaway save name.
+            string path=Path.Combine(Application.persistentDataPath,"Payday-Test","company-"+slot+".bin");
+            void Place(System.Numerics.Vector3 at,Vector3 speed) // Moves the boat to a world point. speed: metres a second.
+            {
+                trial.vessel.body.linearVelocity=speed;trial.vessel.body.angularVelocity=Vector3.zero;
+                trial.vessel.body.position=at.U()+Vector3.up*.8f;trial.vessel.body.rotation=Quaternion.identity;
+            }
+            try
+            {
+                Field("slotName").SetValue(trial,slot);
+                trial.HostTestSession();
+                yield return new WaitForSecondsRealtime(2);
+                var company=(Payday)Field("company").GetValue(trial);
+                Assert.That(company.TestGear(Installation.Net,true) && company.TestDay(2,1),Is.True);
+                int offer=System.Array.FindIndex(company.Book.Offers(),c=>c.Region==RegionId.BellBank);
+                Assert.That(offer,Is.Not.Negative,"a company with a net is offered Bell Bank");
+                trial.PortRequest(1,new PortOrder{Action=PortAction.Depart,Revision=company.Book.Revision,Seat=offer});
+                yield return new WaitForSecondsRealtime(2);
+                Assert.That(Region.Now.Id,Is.EqualTo(RegionId.BellBank));
+                Assert.That(GameObject.Find("Bell Bank"),Is.Not.Null,"her coast is there");
+                Assert.That(trial.inlet.gameObject.activeSelf,Is.False,"Gull Inlet and its shore are gone");
+                Assert.That(Vector3.Distance(trial.vessel.body.position,Harbor.Berth.U()),Is.LessThan(8),"afloat at the quay");
+                Place(BellWater.P(1478,1020),Vector3.zero); // West lip, where Gull Inlet has nothing.
+                yield return new WaitForSecondsRealtime(3);
+                Assert.That(trial.vessel.body.position.y,Is.InRange(-1f,3f));
+                Place(BellWater.Reef+new System.Numerics.Vector3(124,0,0),new Vector3(-5,0,0));
+                yield return new WaitForSecondsRealtime(5);
+                Assert.That(BellWater.Map.Clearance(trial.vessel.Pose.Origin),Is.GreaterThan(0),"stopped short of the reef");
+                // The day runs out. Back in port the crew walks Gull Inlet's quay, although the contract is still Bell Bank's.
+                Assert.That(company.TestTime(50,ref ((Watch)Field("sim").GetValue(trial)).Fishing),Is.True);
+                yield return new WaitForSecondsRealtime(3);
+                Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Settlement));
+                Assert.That(trial.Ledger.Contract.Region,Is.EqualTo(RegionId.BellBank));
+                Assert.That(Region.Now.Id,Is.EqualTo(RegionId.GullInlet));
+                Assert.That(trial.inlet.gameObject.activeSelf,Is.True);
+                trial.net.Shutdown();
+                yield return new WaitForSecondsRealtime(1);
+                Assert.That(Region.Now.Id,Is.EqualTo(RegionId.GullInlet));
+                Assert.That(trial.inlet.gameObject.activeSelf,Is.True);
+                Assert.That(GameObject.Find("Bell Bank"),Is.Null);
+            }
+            finally
+            {
+                foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
+            }
+        }
         // Net fish iced in a test company must reach the books and be sold, in ordinary builds too.
         [UnityTest]
         public IEnumerator NetFishSellInTestCompany()

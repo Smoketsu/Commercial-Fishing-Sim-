@@ -34,8 +34,9 @@ namespace Minnow
         bool evidenceStarted;
         ulong Me=>net.LocalClientId+1;
 
-        // Raise the matching number whenever a struct sent over the network changes layout, a new Mode is added,
-        // or a rule that guests predict changes, such as where people can walk in port.
+        // Raise the matching number whenever a struct sent over the network changes layout, a new Mode is added, a rule that
+        // guests predict changes, such as where people can walk in port, or a region or offer changes, because every player
+        // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
         public const ushort Protocol=91;
@@ -51,7 +52,7 @@ namespace Minnow
 
         void Awake()
         {
-            Active=this;Deck.Use(Boat.TinMinnow);
+            Active=this;Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
             Application.runInBackground=true;
             PrepareDial();PrepareGlyphs();
             Time.fixedDeltaTime=Motor.Dt;
@@ -71,7 +72,7 @@ namespace Minnow
         void OnDestroy()
         {
             evidence?.Dispose();
-            RemoveNet();RemoveLine();RemoveIce();iceCoast?.Dispose();Deck.Use(Boat.TinMinnow);
+            RemoveNet();RemoveLine();RemoveIce();iceCoast?.Dispose();Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
             DisposeEngineering();ClearChart();if(marine) Destroy(marine);
             if (Active==this) Active=null;
 
@@ -279,7 +280,7 @@ namespace Minnow
                         sim.Risk.Auto=0;sim.Throttle=sim.Rudder=0;
                         vessel.HoldLines(company.TiePoint);
                     }
-                    vessel.Drive(sim,ocean);
+                    vessel.Drive(sim,ocean);KeepOffShoals(pose);
                     if(sim.NetRig!=null && sim.NetRig.Count>0)
                         vessel.body.AddForceAtPosition(sim.NetRig.Reaction.U(),pose.World(NetGear.Roller).U());
                     LoadLine(pose);LoadHaul(pose);PullTow(pose);
@@ -382,7 +383,7 @@ namespace Minnow
             }
             if (running && !net.IsListening && !net.ShutdownInProgress)
             {
-                RemoveNet();RemoveLine();RemoveHeron();RemoveIce();
+                RemoveNet();RemoveLine();RemoveHeron();RemoveIce();Region.Use(RegionId.GullInlet);
                 harbor.gameObject.SetActive(false);
                 ClearPower();ClearChart();ResetComms();local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);
                 if (status=="Connected" || status=="Connecting...") status="Disconnected";
@@ -415,6 +416,7 @@ namespace Minnow
                 inlet.ListenerGain=EnvironmentGain;
                 inlet.Show(latest,board,local!=null,place,ocean,eyes,Time.unscaledTime-received,Radiocall || bite);
             }
+            ShowRegion();
             if(local!=null && latest.RecoveryClock.Active)
             {
                 fightCamera=default;

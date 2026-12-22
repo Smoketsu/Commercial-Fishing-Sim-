@@ -26,7 +26,7 @@ Between trips the crew can close the desk and walk around Gull Inlet. They can s
 - If a save fails, the desk comes back for everyone until the host retries.
 - A bought or chosen boat is at the quay at once. Anyone who stood on the old one is moved to the quay.
 - The Blue Heron has steps over her stern. The Northbound is boarded through the gap in her stern rail.
-- Boats and boat gear are sold once the company has cleared its first contract. Commercial and test companies sell them from the start, as before.
+- Boats and boat gear are sold once the company has cleared its first contract. Commercial and test companies sell them after their first paid trip, as before.
 
 ## How it works
 

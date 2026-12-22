@@ -145,10 +145,20 @@ namespace Minnow
         // When a boat for sale goes out. item: her entry in the shop. boat: the same boat at sea.
         string Sails(Company b,Installation item,Boat boat)=>b.Trade.Owns(item)?BoatFor(b,b.Rail)==boat?"She sails on the next trip.":"She stays in port on the next trip.":
             item==Installation.Heron && b.Trade.Owns(Installation.Northbound)?"Once you own both, you pick one for each trip.":"Once bought, she sails from the next trip.";
+        // The captain of a company that owns both of Tin Minnow's kits picks which one goes on her rail. b: the company on screen.
+        void KitPick(Company b)
+        {
+            if(b.Seat(Me)!=b.Captain || !b.Trade.Owns(Installation.Net) || !b.Trade.Owns(Installation.LineKit) || BoatFor(b,b.Rail)!=Boat.TinMinnow)return;
+            bool ring=b.Trade.Fit(b.Rail)==RailKit.Net; // The kit that will be fitted next.
+            if(b.Continue)GUILayout.Label("The kit your contract needs is fitted when you sign. You can change it between days.");
+            else if(GUILayout.Button($"Next trip:  {(ring?"Net":"LineKit")}     /     Fit the {(ring?"LineKit":"Net")} instead"))
+                Request(PortAction.Rail,(int)(ring?RailKit.Longline:RailKit.Net));
+        }
         void CommercialDesk(Company b)
         {
             foreach(var order in b.Trade.Orders)
                 GUILayout.Label($"Order {order.Generation}    {order.Item}    −${order.Price}    /    {b.Label(order.Signer)}");
+            if(b.Stage==TripStage.Replay)KitPick(b); // The shop is shut, but a reload forgets which kit was picked.
             if(!b.AtCounter)return;
             bool captain=b.Seat(Me)==b.Captain;
             if(b.Continue && section==Stop.Desk)
@@ -159,10 +169,8 @@ namespace Minnow
                 {
                     var plan=Contracts.PlanFor(desk[i],b.Period+1,b.Cash,b.Trade.Owns); // How this company would fish it.
                     bool equipped=b.Equipped(desk[i]);
-                    // Tin Minnow's rail holds one kit, so a company that owns both may have to change it.
-                    var kit=plan?.Buy==Installation.Net?RailKit.Net:plan?.Buy==Installation.LineKit?RailKit.Longline:RailKit.None;
+                    // Tin Minnow's kit is fitted on signing, but a company with both bigger boats has to pick one.
                     string how=plan==null?"":!equipped?$"    /    {plan.Gear}, ${Commercial.Cost(plan.Buy.Value)} in the shop":
-                        kit!=RailKit.None && b.Trade.Fit(b.Rail)!=kit?$"    /    {plan.Gear}, owned but not fitted. Fit it below first":
                         TwoBoats(b) && BoatFor(b,b.Rail)!=(plan.Heron?Boat.BlueHeron:Boat.Northbound)?$"    /    {plan.Gear}. Pick that boat for the next trip below first":$"    /    {plan.Gear}, owned";
                     GUILayout.Label($"{Terms(desk[i])}{how}");
                     if(!b.Crewed || !captain)continue;
@@ -180,12 +188,7 @@ namespace Minnow
             {
                 GUILayout.Label("LineKit is Tin Minnow's small longline kit. It is fitted before the next trip. Cod $40 and halibut $55 each, iced fresh.");
                 GUILayout.Label("Net is Tin Minnow's ring net. It is fitted before the next trip. Mackerel $25 and herring $37.50 each, iced fresh.");
-                if(captain && b.Trade.Owns(Installation.Net) && b.Trade.Owns(Installation.LineKit) && BoatFor(b,b.Rail)==Boat.TinMinnow)
-                {
-                    bool ring=b.Trade.Fit(b.Rail)==RailKit.Net; // The kit that will be fitted next.
-                    if(GUILayout.Button($"Next trip:  {(ring?"Net":"LineKit")}     /     Fit the {(ring?"LineKit":"Net")} instead"))
-                        Request(PortAction.Rail,(int)(ring?RailKit.Longline:RailKit.Net));
-                }
+                KitPick(b);
             }
             if(boats)
             {

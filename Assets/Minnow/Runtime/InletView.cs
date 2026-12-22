@@ -110,8 +110,11 @@ namespace Minnow
         {
             Queries=0;
             Viewer=camera;
+            // Another region has its own coast. Only the sun and sky here still follow the time of day.
+            bool away=Region.Now.Id!=RegionId.GullInlet;
+            if(gameObject.activeSelf==away)gameObject.SetActive(!away);
             if(!scenery || !solarSky)daylight.Restore();
-            if(!scenery)
+            if(!scenery && !away)
             {
                 if(gulls)gulls.Silence();
                 if(wasOn || parts[0].pivot.gameObject.activeSelf)
@@ -123,7 +126,7 @@ namespace Minnow
             }
             float now=Time.unscaledTime;
             bool cut=!wasOn || epoch!=snap.Epoch;
-            if(!cut && now<updateAt)return;
+            if(!cut && now<updateAt && !away)return;
             wasOn=true;epoch=snap.Epoch;
             bool company=book!=null && state!=PortView.Waiting && connected;
             bool underway=connected && state==PortView.Sailing;
@@ -158,6 +161,7 @@ namespace Minnow
             // Hold the last view across recovery and unmatched report/snapshot pairs.
             if(solarSky && (reviewing || !connected || (state!=PortView.Waiting && !f.Return)))
                 daylight.Show(ocean,secondsForSky);
+            if(away){wasOn=false;return;}
             // Ocean.Front already blends light from clear to full rain. Read
             // its local influence so distant storms leave this coast alone.
             var light=ocean?ocean.sun:null;
