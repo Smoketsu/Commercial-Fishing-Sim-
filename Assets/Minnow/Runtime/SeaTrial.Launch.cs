@@ -136,7 +136,7 @@ namespace Minnow
             if(!shown){if(mate)mate.gameObject.SetActive(false);return;}
             if(!mate)
             {
-                mate=Instantiate(view.sailors[2],view.sailors[2].parent);mate.name="Launch hand";
+                mate=view.Spare(2,0);mate.name="Launch hand";
                 mateArms=new[]{mate.Find("Left shoulder"),mate.Find("Right shoulder")};
             }
             mate.gameObject.SetActive(true);

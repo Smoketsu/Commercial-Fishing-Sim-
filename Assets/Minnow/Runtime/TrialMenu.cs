@@ -8,6 +8,7 @@ namespace Minnow
     public sealed class TrialMenu : MonoBehaviour
     {
         public string[] titles, notes, scenes;
+        public CrewCreator creator;                              // The character creation screen. Null when the crew models are missing.
         bool picked;
         float leaveBy;
 
@@ -44,7 +45,7 @@ namespace Minnow
 
         void OnGUI()
         {
-            if(picked && Time.unscaledTime>leaveBy)return;
+            if(picked && Time.unscaledTime>leaveBy || !picked && creator && creator.Open)return;
             float s=Mathf.Max(1,Screen.height/720f);
             GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));
             float w=Screen.width/s,h=Screen.height/s;
@@ -73,6 +74,7 @@ namespace Minnow
                 GUI.Label(new Rect(x+266,y,400,row-12),notes[i],new GUIStyle(small){alignment=TextAnchor.MiddleLeft});
             }
             GUI.Label(new Rect(0,h-50,w,22),"Left Ctrl + Left Shift + M, pressed twice, returns here from any trial (the program restarts).",small);
+            if(creator && GUI.Button(new Rect(w-214,28,190,40),"Your crew member",button))creator.Show();
             if(GUI.Button(new Rect(w/2-60,h-28,120,24),"Quit"))Application.Quit();
         }
     }

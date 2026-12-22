@@ -1,0 +1,260 @@
+{
+ "Slots": [
+  {
+   "Key": "body",
+   "Title": "Body",
+   "Items": [
+    "Fisherman",
+    "Beanpole",
+    "Nugget"
+   ]
+  },
+  {
+   "Key": "outfit",
+   "Title": "Outfit",
+   "Items": [
+    "oilskins",
+    "lifevest",
+    "raincoat",
+    "holiday"
+   ]
+  },
+  {
+   "Key": "skin",
+   "Title": "Skin",
+   "Items": [
+    "Peach",
+    "Sunburnt",
+    "Olive",
+    "Tan",
+    "Brown",
+    "Deep brown"
+   ]
+  },
+  {
+   "Key": "eyes",
+   "Title": "Eyes",
+   "Items": [
+    "wonky",
+    "worried",
+    "wide",
+    "sleepy",
+    "fierce"
+   ]
+  },
+  {
+   "Key": "nose",
+   "Title": "Nose",
+   "Items": [
+    "bulb",
+    "droop",
+    "button",
+    "hook",
+    "spud"
+   ]
+  },
+  {
+   "Key": "mouth",
+   "Title": "Mouth",
+   "Items": [
+    "grin",
+    "beam",
+    "buck",
+    "grump",
+    "whistle",
+    "blep"
+   ]
+  },
+  {
+   "Key": "beard",
+   "Title": "Facial hair",
+   "Items": [
+    "none",
+    "beard",
+    "walrus",
+    "handlebar",
+    "goatee",
+    "chops"
+   ]
+  },
+  {
+   "Key": "hair",
+   "Title": "Hair",
+   "Items": [
+    "none",
+    "fringe",
+    "shaggy"
+   ]
+  },
+  {
+   "Key": "dye",
+   "Title": "Hair colour",
+   "Items": [
+    "White",
+    "Grey",
+    "Blond",
+    "Ginger",
+    "Brown",
+    "Black",
+    "Seaweed"
+   ]
+  },
+  {
+   "Key": "hat",
+   "Title": "Headgear",
+   "Items": [
+    "none",
+    "souwester",
+    "beanie",
+    "goggles",
+    "captain",
+    "mackerel",
+    "duck"
+   ]
+  }
+ ],
+ "Shapes": [
+  {
+   "Key": "Fisherman",
+   "Face": {
+    "x": 0,
+    "y": 1.385,
+    "z": 0.03
+   },
+   "Stretch": {
+    "x": 1,
+    "y": 1,
+    "z": 1
+   }
+  },
+  {
+   "Key": "Beanpole",
+   "Face": {
+    "x": 0,
+    "y": 1.78,
+    "z": 0.05
+   },
+   "Stretch": {
+    "x": 0.8,
+    "y": 1.08,
+    "z": 0.88
+   }
+  },
+  {
+   "Key": "Nugget",
+   "Face": {
+    "x": 0,
+    "y": 0.96,
+    "z": 0.035
+   },
+   "Stretch": {
+    "x": 1.17,
+    "y": 0.94,
+    "z": 1.05
+   }
+  }
+ ],
+ "Skins": [
+  "f6ab82",
+  "f08a68",
+  "d0986a",
+  "b87848",
+  "9a5e3c",
+  "6e4230"
+ ],
+ "Dyes": [
+  "f4ecdc",
+  "a8a49c",
+  "e8b85c",
+  "d86a24",
+  "7a4a2a",
+  "33261f",
+  "4f8a4a"
+ ],
+ "Looks": [
+  {
+   "Worn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    0,
+    1
+   ]
+  },
+  {
+   "Worn": [
+    1,
+    0,
+    1,
+    1,
+    1,
+    2,
+    2,
+    1,
+    3,
+    2
+   ]
+  },
+  {
+   "Worn": [
+    2,
+    1,
+    4,
+    2,
+    2,
+    1,
+    0,
+    0,
+    5,
+    3
+   ]
+  },
+  {
+   "Worn": [
+    0,
+    3,
+    2,
+    3,
+    4,
+    5,
+    5,
+    2,
+    4,
+    4
+   ]
+  },
+  {
+   "Worn": [
+    1,
+    2,
+    5,
+    4,
+    3,
+    3,
+    3,
+    1,
+    5,
+    5
+   ]
+  },
+  {
+   "Worn": [
+    2,
+    3,
+    0,
+    1,
+    0,
+    4,
+    4,
+    2,
+    2,
+    6
+   ]
+  }
+ ]
+}

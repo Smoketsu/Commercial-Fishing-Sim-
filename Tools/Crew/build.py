@@ -1,0 +1,199 @@
+"""Build every crew part for the game: sculpt, cut down, rig, paint into textures, export.
+
+    python build.py sculpt [name ...]      sculpt everything, or only the parts and bodies named
+    python build.py low                    game models, in WORK/game.blend
+    python build.py bake SET [SIZE]        textures of one set (python build.py sets lists them)
+    python build.py export                 skeletons, FBX files and Wardrobe.json into Assets/Minnow/Art/Crew
+
+Work files go to the folder named by SCULPT, /tmp/crew-sculpt by default. Bakes of different sets can run side by side."""
+import json, math, os, pickle, sys, time
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+import numpy as np
+import bodies, heads, sculpt
+
+WORK = Path(os.environ.get("SCULPT", "/tmp/crew-sculpt")); WORK.mkdir(parents=True, exist_ok=True)
+OUT = Path(__file__).resolve().parents[2] / "Assets/Minnow/Art/Crew"
+SKINS = {"Peach": "f6ab82", "Sunburnt": "f08a68", "Olive": "d0986a", "Tan": "b87848", "Brown": "9a5e3c", "Deep brown": "6e4230"}            # skin tones the game multiplies in
+DYES = {"White": "f4ecdc", "Grey": "a8a49c", "Blond": "e8b85c", "Ginger": "d86a24", "Brown": "7a4a2a", "Black": "33261f", "Seaweed": "4f8a4a"}         # hair colours
+# Triangles for each part of a game model. Parts not named get 500.
+BUDGET = dict(face=3200, lidU=260, eye=420, brow=360, nose=700, lips=600, mouthin=160, teeth=460, gold=140, tongue=260, beard=4600, hair=2600, hat=3400, hatband=400, beanie=1500, beaniecuff=700, pom=700, cap=700, strap=300, goggles=1300,
+              glass=300, capband=500, crown=1500, peak=500, badge=700, fish=1500, fins=500, fisheye=240, duck=1100, beak=240, duckeye=300, ice=700, neck=300, grips=300, sweater=1500, collar=600, cuff=420, glove=2100, boots=1000,
+              bootband=420, soles=560, bib=3600, hem=900, pocket=260, flap=220, patches=320, straps=700, buttons=500, vest=3000, vestband0=460, vestband1=460, buckle0=220, buckle1=220, flippers=1300, ribs=460, ankle=220,
+              sleeve=1300, coat=3600, coathem=500, placket=460, coatcollar=700, coatflaps=260, johns=1500, shorts=1500, shirt=2800, short=700)
+FLESH, HAIR = ("skin", "nose"), ("beard", "brow")
+stem = lambda part: part[:-2] if part[-2:] in (".L", ".R") else part
+
+
+def jobs():
+    """Everything to sculpt: ("head", slot, item) or ("body", body, outfit)."""
+    return [("head", s, i) for s, items in heads.SLOTS.items() for i in items] + [("head", "state", "ice")] + [("body", b, o) for b in bodies.BODIES for o in (*bodies.OUTFITS, "neck")]
+
+
+def carve(job):
+    kind, a, b = job; out, bones = {}, {}
+    if kind == "head": (heads.ice if a == "state" else heads.SLOTS[a][b])(out)
+    elif b == "neck": bodies.neck(bodies.BODIES[a], out)
+    else: bodies.OUTFITS[b](bodies.BODIES[a], out, bones)
+    sculpt.check(out); return job, (out, bones)
+
+
+def pieces(got):
+    """Every part as (file, piece, part, set, dyes, sculpt). The set is the group of textures it is painted in."""
+    for (kind, a, b), (parts, _) in got.items():
+        for part, q in parts.items():
+            if "~" in part: continue
+            if kind == "head":
+                make = "Ice" if a == "state" else "Skin" if q[2] in FLESH else "Hair" if q[2] in HAIR else "Gear"; yield "Heads", f"{a}_{b}", part, make, None, q
+            elif b == "neck": yield a, "body_neck", part, "Skin", None, q
+            elif part.startswith("grips"):
+                if b == "oilskins": yield a, "state_grips", part, "Grips", None, q
+            else: yield a, "outfit_" + b, part, f"{a}-{b}", bodies.DYES[(a, b)], q
+
+
+def load(): return pickle.load(open(WORK / "sculpt.pkl", "rb"))
+def sets(got): return list(dict.fromkeys(p[3] for p in pieces(got) if p[3] not in ("Ice", "Grips")))
+def joints(name, got): return heads.BONES if name == "Heads" else bodies.skeleton(bodies.BODIES[name], got[("body", name, "oilskins")][1])
+
+
+def do_sculpt(only):
+    got = load() if only else {}
+    with ProcessPoolExecutor(4) as pool:
+        for job, made in pool.map(carve, [j for j in jobs() if not only or set(only) & set(j)]): got[job] = made; print(*job, flush=True)
+    pickle.dump(got, open(WORK / "sculpt.pkl", "wb"))
+
+
+def mesh(name, q):
+    """Blender object from a sculpted part."""
+    import bpy
+    v, f, _, extra = q; me = bpy.data.meshes.new(name); me.from_pydata(np.asarray(v).tolist(), [], f if isinstance(f, list) else f.tolist()); me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    me.attributes.new("place", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", np.asarray(v, np.float32).ravel())
+    for k, x in extra.items(): me.attributes.new(k, "FLOAT", "POINT").data.foreach_set("value", np.asarray(x, np.float32))
+    o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o); return o
+
+
+def do_low():
+    """Cut every part down to game size and lay out its textures."""
+    import bpy
+    got = load(); bpy.ops.wm.read_factory_settings(use_empty=True)
+    for file, piece, part, make, _, q in pieces(got):
+        o = mesh(f"{file}|{piece}|{part}|{make}", q); n = len(q[1]); m = o.modifiers.new("d", "DECIMATE"); m.ratio = min(1, BUDGET.get(stem(part), 500) / n); m.use_collapse_triangulate = True
+        bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier="d"); o.data.polygons.foreach_set("use_smooth", [True] * len(o.data.polygons))
+        for a in [a.name for a in o.data.attributes if a.name in ("place", "t", "u", "cx", "cy")]: o.data.attributes.remove(o.data.attributes[a])
+    for make in sets(got):
+        bpy.ops.object.select_all(action="DESELECT"); them = [o for o in bpy.data.objects if o.name.endswith("|" + make)]
+        for o in them: o.select_set(True)
+        bpy.context.view_layer.objects.active = them[0]; bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(angle_limit=math.radians(75), island_margin=.0025 if make in ("Skin", "Gear") else .004); bpy.ops.object.mode_set(mode="OBJECT"); print(make, len(them), sum(len(o.data.polygons) for o in them), flush=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(WORK / "game.blend"))
+
+
+def do_bake(make, size):
+    """Paint the sculpt's colour and detail onto the game models of one set."""
+    import bpy
+    from PIL import Image
+    from scipy.ndimage import binary_dilation, distance_transform_edt
+    from paint import surface
+    got = load(); bpy.ops.wm.open_mainfile(filepath=str(WORK / "game.blend"))
+    for o in list(bpy.data.objects):
+        if not o.name.endswith("|" + make): bpy.data.objects.remove(o)
+    sc = bpy.context.scene; sc.render.engine = "CYCLES"; sc.cycles.samples = 4; sc.cycles.use_denoising = False
+    b = sc.render.bake; b.use_selected_to_active = True; b.cage_extrusion = .012; b.max_ray_distance = .03; b.margin = 0; b.use_clear = False       # do_bake fills the gaps itself
+    mat = bpy.data.materials.new("target"); mat.use_nodes = True; node = mat.node_tree.nodes.new("ShaderNodeTexImage"); mat.node_tree.nodes.active = node
+    highs, lows = [], []
+    for file, piece, part, m, dyes, q in pieces(got):
+        if m != make: continue
+        away = (3.0 * len(lows), 0, 0)                       # each part is painted on its own, clear of its neighbours, so one bake does them all
+        low = bpy.data.objects[f"{file}|{piece}|{part}|{make}"]; low.data.materials.clear(); low.data.materials.append(mat); parts = got[("head", *piece.split("_", 1)) if file == "Heads" else ("body", file, "neck" if part == "neck" else piece.split("_", 1)[1])][0]
+        for k in (part, part + "~thread"):
+            if k in parts: o = mesh("high " + k, parts[k]); o.data.materials.append(surface(parts[k][2], stem(k.split("~")[0]), dyes, worn_low=file != "Heads")); o.location = away; highs.append(o)
+        low.location = away; lows.append(low)
+    bpy.ops.object.select_all(action="DESELECT"); img = {}
+    for o in lows: o.select_set(True)
+    low = bpy.context.view_layer.objects.active = lows[0]; bpy.ops.object.join()
+
+    def expose(m, name):
+        """Make a material glow with one of its own inputs, so that input can be baked. None puts it back."""
+        t = m.node_tree; p = t.nodes["Principled BSDF"]; out = next(n for n in t.nodes if n.type == "OUTPUT_MATERIAL")
+        if name is None: t.links.new(p.outputs[0], out.inputs[0]); return
+        e = t.nodes.get("Expose") or t.nodes.new("ShaderNodeEmission"); e.name = "Expose"; s = p.inputs[name]
+        for l in list(e.inputs[0].links): t.links.remove(l)
+        if s.links: t.links.new(s.links[0].from_socket, e.inputs[0])
+        else: v = s.default_value; e.inputs[0].default_value = tuple(v) if hasattr(v, "__len__") else (v, v, v, 1)
+        t.links.new(e.outputs[0], out.inputs[0])
+
+    for name, socket, n in (("Colour", "Base Color", size), ("Normal", None, size), ("Rough", "Roughness", size // 2), ("Metal", "Metallic", size // 2)):
+        im = bpy.data.images.new(name, n, n, alpha=False, float_buffer=False); im.colorspace_settings.name = "sRGB" if name == "Colour" else "Non-Color"; node.image = im; img[name] = im
+        if name == "Normal": im.generated_color = (.5, .5, 1, 1)
+        for o in highs: o.select_set(True); expose(o.data.materials[0], socket)
+        bpy.ops.object.bake(type="NORMAL" if socket is None else "EMIT")
+        if name == "Colour":                                 # the shading rays are only needed for colour
+            for o in highs:
+                p = o.data.materials[0].node_tree.nodes["Principled BSDF"].inputs["Base Color"]
+                for l in list(p.links): o.data.materials[0].node_tree.links.remove(l)
+        print(make, name, flush=True)
+    px = {k: (np.array(im.pixels[:], np.float32).reshape(im.size[1], im.size[0], 4)[::-1, :, :3] * 255 + .5).astype(np.uint8) for k, im in img.items()}
+    bad = binary_dilation((px["Colour"].max(-1) < 14) | (px["Normal"][..., 2] < 128), iterations=2)      # never painted, or a bump facing inwards: use the nearest good spot
+    y, x = distance_transform_edt(bad, return_distances=False, return_indices=True); OUT.mkdir(parents=True, exist_ok=True)
+    for k in ("Colour", "Normal"): Image.fromarray(px[k][y, x]).save(OUT / f"{make}-{k}.jpg", quality=91, subsampling=0)
+    r, m = px["Rough"][..., 0], px["Metal"][..., 0]; y, x = distance_transform_edt(r < 5, return_distances=False, return_indices=True); r, m = r[y, x], m[y, x]
+    Image.fromarray(np.dstack([m, np.full_like(m, 255), np.zeros_like(m), 255 - r])).save(OUT / f"{make}-Mask.png", optimize=True)      # HDRP: metal, occlusion, unused, smoothness
+
+
+def rig_up(o, bones):
+    """Tie every vertex of game model o to its bones."""
+    file, piece, part, _ = o.name.split("|"); v = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get("co", v); v = v.reshape(-1, 3)
+    w = heads.weights(piece, part, v) if file == "Heads" else bodies.weights(bodies.BODIES[file], bones, piece, part, v)
+    total = sum(w.values()); assert np.allclose(total, 1, atol=.02), (piece, part, float(total.min()), float(total.max()))
+    order = np.sort(np.stack(list(w.values())), 0)[::-1]; least = order[3] if len(order) > 3 else np.zeros(len(v))      # the game blends four bones at most
+    kept = {k: np.where((x >= least) & (x > .01), x, 0) for k, x in w.items()}; total = sum(kept.values()); o.vertex_groups.clear()
+    for k, x in kept.items():
+        if (x > 0).any():
+            assert k in bones, k; g = o.vertex_groups.new(name=k)
+            for i in np.nonzero(x > 0)[0]: g.add([int(i)], float(x[i] / total[i]), "REPLACE")
+
+
+def do_export():
+    import bpy
+    got = load(); shapes = []; OUT.mkdir(parents=True, exist_ok=True)
+    for file in ("Heads", *bodies.BODIES):
+        bpy.ops.wm.open_mainfile(filepath=str(WORK / "game.blend"))
+        for o in list(bpy.data.objects):
+            if not o.name.startswith(file + "|"): bpy.data.objects.remove(o)
+        bones = joints(file, got); rig = bpy.data.objects.new("Rig", bpy.data.armatures.new("Rig")); bpy.context.collection.objects.link(rig); bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode="EDIT")
+        for name, q in bones.items():
+            e = rig.data.edit_bones.new(name); a = q[0]; e.head = a.tolist(); e.tail = (q[1] if len(q) == 3 else a + sculpt.A(0, 0, .05)).tolist()
+        for name, q in bones.items():
+            if q[-1]: rig.data.edit_bones[name].parent = rig.data.edit_bones[q[-1]]
+        bpy.ops.object.mode_set(mode="OBJECT"); groups = {}
+        for o in [o for o in bpy.data.objects if o.type == "MESH"]: rig_up(o, bones); _, piece, _, make = o.name.split("|"); groups.setdefault(f"{piece}~{make}", []).append(o)
+        for name, them in groups.items():                    # one mesh per piece and set of textures
+            bpy.ops.object.select_all(action="DESELECT")
+            for o in them:
+                o.select_set(True); o.data.materials.clear()
+                if not o.data.uv_layers: o.data.uv_layers.new(name="UVMap")
+            bpy.context.view_layer.objects.active = them[0]
+            if len(them) > 1: bpy.ops.object.join()
+            o = bpy.context.view_layer.objects.active; o.name = o.data.name = name; o.parent = rig; o.modifiers.new("Rig", "ARMATURE").object = rig; print(file, name, len(o.data.polygons), flush=True)
+        for o in bpy.data.objects: o.select_set(True)
+        bpy.ops.export_scene.fbx(filepath=str(OUT / f"{file}.fbx"), use_selection=True, object_types={"MESH", "ARMATURE"}, axis_forward="-Z", axis_up="Y", apply_scale_options="FBX_SCALE_ALL", add_leaf_bones=False, bake_anim=False, mesh_smooth_type="FACE", use_tspace=False)
+        if file != "Heads": (x, y, z), (sx, sy, sz) = bodies.BODIES[file].face; shapes.append(dict(Key=file, Face=dict(x=-x, y=z, z=-y), Stretch=dict(x=sx, y=sz, z=sy)))
+    slot = lambda key, title, items: dict(Key=key, Title=title, Items=items)
+    none = lambda d: ["none", *d]
+    slots = [slot("body", "Body", [s["Key"] for s in shapes]), slot("outfit", "Outfit", list(bodies.OUTFITS)), slot("skin", "Skin", list(SKINS)), slot("eyes", "Eyes", list(heads.EYESETS)), slot("nose", "Nose", list(heads.NOSES)), slot("mouth", "Mouth", list(heads.MOUTHS)),
+             slot("beard", "Facial hair", none(heads.BEARDS)), slot("hair", "Hair", none(heads.HAIRS)), slot("dye", "Hair colour", list(DYES)), slot("hat", "Headgear", none(heads.HATS))]
+    looks = ["Fisherman oilskins Peach wonky bulb grin beard fringe White souwester", "Beanpole oilskins Sunburnt worried droop buck walrus fringe Ginger beanie", "Nugget lifevest Brown wide button beam none none Black goggles",
+             "Fisherman holiday Olive sleepy spud blep chops shaggy Brown captain", "Beanpole raincoat Deep brown fierce hook grump handlebar fringe Black mackerel", "Nugget holiday Peach worried bulb whistle goatee shaggy Blond duck"]
+    worn = []                                                # the six crew places before anyone chooses: one index per slot
+    for look in looks: w = look.replace("Deep brown", "Deep_brown").split(); worn.append(dict(Worn=[s["Items"].index(k.replace("_", " ")) for s, k in zip(slots, w)]))
+    (OUT / "Wardrobe.json").write_text(json.dumps(dict(Slots=slots, Shapes=shapes, Skins=list(SKINS.values()), Dyes=list(DYES.values()), Looks=worn), indent=1) + "\n")
+
+
+if __name__ == "__main__":
+    what, *rest = sys.argv[1:]; t = time.time()
+    if what == "sculpt": do_sculpt(rest)
+    elif what == "low": do_low()
+    elif what == "sets": print(*sets(load()))
+    elif what == "bake": do_bake(rest[0], int(rest[1]) if len(rest) > 1 else 4096 if rest[0] in ("Skin", "Gear") else 2048)
+    elif what == "export": do_export()
+    print(what, round(time.time() - t), "s")

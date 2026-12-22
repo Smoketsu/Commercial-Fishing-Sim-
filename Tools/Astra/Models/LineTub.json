@@ -1,0 +1,15 @@
+{
+  "requests": [
+    "Open longline tub, 0.55 m wide, 0.55 m deep, 0.55 m high. Scuffed blue-green plastic with a thick rolled rim, two rope handles, drain holes. A loosely flaked coil of tan tarred ground line, 8 mm thick, fills it to 0.35 m. The rim is bare because hooks are added separately. No hooks."
+  ],
+  "made": "by hand as a Blender script, no Astra request",
+  "tris": 10000,
+  "stats": {
+    "triangles": 9608,
+    "width_m": 0.549,
+    "depth_m": 0.558,
+    "height_m": 0.556,
+    "base_z_m": 0.0,
+    "texture_used": 0.662
+  }
+}

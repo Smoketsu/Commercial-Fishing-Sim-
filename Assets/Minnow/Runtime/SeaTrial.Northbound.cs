@@ -74,7 +74,7 @@ namespace Minnow
             float y=96;
             if(!net.IsServer && Time.unscaledTime-shipReceived>.45f){ShipRow(ref y,"DECK   Link lost",true);return;}
             int aboard=0;foreach(var p in s.Pots)if(p.State==CrabPotState.Aboard)aboard++;
-            if(s.Rail>=0)ShipRow(ref y,"POT   "+CrabGuide.Rail(s),s.TooFast || !s.Power);
+            if(s.Rail>=0)ShipRow(ref y,"POT   "+CrabGuide.Pot(s),s.TooFast || !s.Power);
             else ShipRow(ref y,$"Pots   {aboard} aboard    {NorthboundShip.PotCount-aboard} down",false);
             var here=latest.Hull.Origin;
             var ground=CrabGround.All[CrabGround.Nearest(here)];

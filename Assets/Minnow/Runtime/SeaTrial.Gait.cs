@@ -28,6 +28,8 @@ namespace Minnow
                 (s.Mode==Mode.Air && s.Thrown==0));
             CrewSleeves(i,suit);
             if(!visible) return;
+            var figure=view.Figure(i);                          // The modelled crew member, or null.
+            if(figure) figure.Wet(s.Mode==Mode.Swim || s.Mode==Mode.Climbing ? 1:Mathf.Clamp01((b.wetUntil-Time.time)/5));
             bool walk=s.Afoot && s.Braced==0 && s.Velocity.LengthSquared()>.04f;
             bool climb=s.Mode==Mode.Climbing;
             bool swim=s.Mode==Mode.Swim;
@@ -72,7 +74,8 @@ namespace Minnow
                 suitRenderers[i].transform.SetPositionAndRotation(eye,basis);
                 SeaMotion.Pair(oilskins,s.Mode,b.phase,b.weight,b.air,0,b.swim,b.effort,
                     b.surface-eye.y,display.Hull.Local(eye.N()),phase,true);
-                UploadSleeves(suits[i],ref suitBuilt[i]);
+                if(figure) figure.Stroke(eye,basis,oilskins);    // Its own arms take the same hand places.
+                else UploadSleeves(suits[i],ref suitBuilt[i]);
             }
             for(int side=0;side<2;side++)
             {
