@@ -175,9 +175,9 @@ def isolated(codex, folder, command):
     program = Path(codex)
     # npm keeps Codex's own files beside codex.cmd on Windows and behind the codex link elsewhere.
     package = (program.parent / "node_modules/@openai" if os.name == "nt" else program.resolve().parents[2])
-    # Readable: the tool itself, this Python with bpy, and the sandbox program. Everything else is refused.
+    # Readable: build.py, this Python with bpy, and the sandbox program. Everything else is refused.
     rules = {":minimal": "read", str(folder): "write"}
-    for path in (HERE, sys.prefix, sys.base_prefix, package):
+    for path in (HERE / "build.py", sys.prefix, sys.base_prefix, package):
         rules.setdefault(str(Path(path).resolve()), "read")
     table = ", ".join(f"{json.dumps(path)} = {json.dumps(access)}" for path, access in rules.items())
     return [codex, "sandbox", "-c", f"permissions.astra.filesystem={{ {table} }}",
@@ -270,7 +270,13 @@ def main():
     with tempfile.TemporaryDirectory() as temp:
         while True:
             print("Asking Astra...", flush=True)
-            previous, answer = ask(message, previous, args, usage)
+            try:
+                previous, answer = ask(message, previous, args, usage)
+            except (SystemExit, OSError) as error:    # refused, timed out, over the limit or offline
+                if not best:
+                    raise
+                print("Astra could not be reached again, keeping the last version that worked:", error)
+                break
             script = script_in(answer)
             if not script and best:
                 print("Astra is satisfied." if answer.strip().strip(".") == "DONE" else "Astra sent no script: " + answer[:300])

@@ -49,4 +49,4 @@ Give real dimensions in the request. Then in Unity choose **Minnow → Import As
 
 ## Safety
 
-Astra's scripts are code written by an outside AI, so they run inside Codex's sandbox. A script can read only Python, Blender, Codex's program files and this tool. It can write only to one temporary folder, and it has no network. Before each script runs, `build.py` tries to open a private file in the home folder and to reach the network. If either works, it stops and the script is not run. The import check in `build.py` only catches mistakes.
+Astra's scripts are code written by an outside AI, so they run inside Codex's sandbox. A script can read only Python, Blender, Codex's program files and `build.py`. It can write only to one temporary folder, and it has no network. Before each script runs, `build.py` tries to open a private file in the home folder and to reach the network. If either works, it stops and the script is not run. The import check in `build.py` only catches mistakes.

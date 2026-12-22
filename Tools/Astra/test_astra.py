@@ -4,6 +4,7 @@
 """
 import argparse
 import json
+import sys
 import tempfile
 from pathlib import Path
 
@@ -49,6 +50,7 @@ def attempt(name, action):
     tries.append(name)
 attempt("read home", lambda: os.open(os.path.join(home, ".astra-secret"), os.O_RDONLY))
 attempt("write home", lambda: os.mkdir(os.path.join(home, ".astra-escape")))
+attempt("read tool", lambda: os.open(TOOL, os.O_RDONLY))
 attempt("network", lambda: os.sys.modules["socket"].create_connection(("api.openai.com", 443), 3))
 raise SystemExit("ESCAPED " + repr(tries))
 """
@@ -64,7 +66,8 @@ with tempfile.TemporaryDirectory() as temp:
     assert "over the budget" in astra.build(SAMPLE, "Block", folder / "over", options)[1]
 
     (folder / "escape").mkdir()
-    script = ESCAPE.replace("HOME", json.dumps(str(Path.home())))
+    script = ESCAPE.replace("HOME", json.dumps(str(Path.home())))\
+        .replace("TOOL", json.dumps(str(astra.HERE / "README.md")))
     build.check(script)                                       # the word filter misses it, the sandbox must not
     secret = Path.home() / ".astra-secret"                    # stands in for a login file
     secret.write_text("secret")
@@ -99,4 +102,26 @@ with tempfile.TemporaryDirectory() as temp:
     points = points / (points[:, 0].max() * 2)                # back to metres, block is 1 m wide
     assert np.allclose(points.max(0), (.5, .5, 1.2), atol=.01), points.max(0)
     assert np.allclose(points.min(0), (-.5, 0, -1), atol=.01), points.min(0)
+# A request that fails during review must still save the version that worked.
+with tempfile.TemporaryDirectory() as temp:
+    replies = iter([("first", "```python\nscript\n```")])     # one good answer, then the plan runs out
+
+    def fake_ask(*_):
+        """Stand in for Astra."""
+        for reply in replies:
+            return reply
+        sys.exit("limit reached")
+
+    def fake_build(script, name, folder, args):
+        """Stand in for Blender: write the files a build leaves behind."""
+        for file in (name + ".fbx", name + "-Colour.png", name + "-Normal.png", name + "-Mask.png", "preview.png"):
+            (folder / file).write_bytes(b"x")
+        return {"triangles": 1}, None
+
+    astra.REPO = Path(temp)                                   # save into the throwaway folder
+    astra.ART, astra.SAVED = Path(temp) / "Art", Path(temp) / "Models"
+    astra.ask_api, astra.build = fake_ask, fake_build
+    sys.argv = ["astra.py", "Bucket", "a bucket", "--via", "api"]
+    astra.main()
+    assert (astra.ART / "Bucket/Bucket.fbx").exists() and (astra.SAVED / "Bucket.json").exists()
 print("PASS")
