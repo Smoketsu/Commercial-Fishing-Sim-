@@ -366,9 +366,13 @@ namespace Minnow
 
     public sealed partial class Watch
     {
-        // The Blue Heron's deck machinery, null aboard Tin Minnow.
+        // The Blue Heron's deck machinery, null aboard the other boats.
         public HeronShip Ship {get;private set;}
-        void ResetShip()=>Ship=Deck.Big?new HeronShip():null;
+        void ResetShip()
+        {
+            Ship=Deck.Boat==Boat.BlueHeron?new HeronShip():null;
+            Crab=Deck.Boat==Boat.Northbound?new NorthboundShip():null;
+        }
         void DropCrate(ulong id)
         {
             int i=Find(id);

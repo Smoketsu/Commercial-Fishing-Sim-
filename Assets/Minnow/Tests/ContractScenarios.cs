@@ -1,0 +1,150 @@
+using System;
+using System.Linq;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    public static partial class Scenarios
+    {
+        static Guid Firm(int n)=>new Guid(n,7,9,1,2,3,4,5,6,7,8); // A made-up company id.
+        // Every mix of gear a company can own, by the shop's own rules.
+        static readonly Installation[][] Fleets={new Installation[0],new[]{Installation.Net},new[]{Installation.LineKit},
+            new[]{Installation.Net,Installation.LineKit},new[]{Installation.Heron},new[]{Installation.Net,Installation.LineKit,Installation.Heron}};
+        // Runs a check with every region open, as if all of them were finished.
+        static void AllOpen(Action check)
+        {
+            var before=Region.All.Select(r=>r.Open).ToArray();
+            try{foreach(var r in Region.All)r.Open=true;check();}
+            finally{for(int i=0;i<before.Length;i++)Region.All[i].Open=before[i];}
+        }
+        static void ContractQuotas()
+        {
+            for(int seats=2;seats<=6;seats++)
+                Check(Commercial.Target(1,seats)==Harbor.Target(seats) && Commercial.Target(2,seats)==1600*(70+15*(seats-2))/100 &&
+                    Commercial.Target(3,seats)==2300*(70+15*(seats-2))/100,"existing quotas");
+            Check(Contracts.Quota(4)==3200 && Contracts.Quota(5)==4400 && Contracts.Quota(6)==4840 && Contracts.Quota(7)==5320,"design curve");
+            for(int p=2;p<=255;p++)Check(Contracts.Quota(p)>=Contracts.Quota(p-1) && Contracts.Quota(p)<1200000,"curve range");
+        }
+        static void ContractOffers()
+        {
+            void Sweep()
+            {
+                for(int firm=0;firm<40;firm++)
+                foreach(int period in new[]{2,3,4,5,9,60,255})
+                foreach(var fleet in Fleets)
+                foreach(int cash in new[]{0,450,6000})
+                {
+                    Func<Installation,bool> owns=x=>Array.IndexOf(fleet,x)>=0;
+                    var small=Contracts.Offers(Firm(firm),period,2,cash,owns);
+                    for(int seats=2;seats<=6;seats++)
+                    {
+                        var offers=Contracts.Offers(Firm(firm),period,seats,cash,owns);
+                        Check(offers.Length==Contracts.Offered && offers.SequenceEqual(Contracts.Offers(Firm(firm),period,seats,cash,owns)),"same offers again");
+                        Check(offers.Select(o=>(o.Region,o.Fish,o.Days)).Distinct().Count()==offers.Length,"three different jobs");
+                        Check(CatchPlan.All.Any(p=>p.Fish==offers[0].Fish && p.Ready(owns)),"first needs nothing new");
+                        for(int i=0;i<offers.Length;i++)
+                        {
+                            var o=offers[i];var place=Region.Of(o.Region);
+                            Check(place.Open && place.From<=period && place.Fish.Contains(o.Fish) && place.Weather.Contains(o.Weather),"region rules");
+                            Check(o.Days>=2 && o.Days<=4 && o.Target>0 && o.Target%10==0,"days and quota");
+                            // Owned gear, or one purchase the shop allows and the company can pay for, must be able to fill the quota.
+                            Check(CatchPlan.All.Any(p=>p.Fish==o.Fish && o.Target<=p.Day*o.Days*7/8 && (p.Ready(owns) ||
+                                p.Buy is Installation x && Commercial.Allowed(x,period-1,owns) && Commercial.Cost(x)<=cash &&
+                                p.Ready(y=>y==x || owns(y)))),"can be finished");
+                            Check(o.Target<=Contracts.Quota(period)*13/10*o.Days/3,"never above the curve");
+                            // Crew size changes the money only, so the desk keeps its offers when somebody joins.
+                            Check(o.Region==small[i].Region && o.Fish==small[i].Fish && o.Days==small[i].Days && o.Weather==small[i].Weather &&
+                                o.Threat==small[i].Threat && o.Target>=small[i].Target,"crew size");
+                        }
+                    }
+                }
+            }
+            Sweep();AllOpen(Sweep);
+            var seen=Enumerable.Range(0,60).SelectMany(n=>Contracts.Offers(Firm(n),2,4,600,x=>false)).ToArray();
+            Check(seen.All(o=>o.Region==RegionId.GullInlet),"closed regions stay off the desk");
+            Check(seen.Select(o=>o.Fish).Distinct().Count()>=3 && seen.Select(o=>o.Days).Distinct().Count()==3 &&
+                seen.Select(o=>o.Weather).Distinct().Count()==2,"offers vary");
+            AllOpen(()=>Check(Enumerable.Range(0,60).Select(n=>Contracts.Offers(Firm(n),2,4,600,x=>false))
+                .All(d=>d.Any(o=>o.Region==RegionId.BellBank)),"a new region is on the desk when the crew can fish it"));
+        }
+        static void ContractThreats()
+        {
+            var bell=Region.Of(RegionId.BellBank);var before=bell.Threats;
+            int Sharks()=>Enumerable.Range(0,200).SelectMany(n=>Contracts.Offers(Firm(n),3,4,600,x=>x==Installation.Net))
+                .Count(o=>o.Threat!=ThreatKind.None);
+            AllOpen(()=>{
+                try
+                {
+                    bell.Threats=new[]{new ThreatRule(ThreatKind.Sharks,MarketFish.Herring,false)};
+                    Check(Sharks()==0,"an unfinished threat never appears");
+                    bell.Threats=new[]{new ThreatRule(ThreatKind.Sharks,MarketFish.Herring,true)};
+                    var all=Enumerable.Range(0,200).SelectMany(n=>Contracts.Offers(Firm(n),3,4,600,x=>x==Installation.Net)).ToArray();
+                    var herring=all.Where(o=>o.Region==RegionId.BellBank && o.Fish==MarketFish.Herring).ToArray();
+                    Check(all.All(o=>o.Threat==ThreatKind.None || o.Region==RegionId.BellBank && o.Fish==MarketFish.Herring) &&
+                        herring.Any(o=>o.Threat==ThreatKind.Sharks) && herring.Any(o=>o.Threat==ThreatKind.None),"only where allowed, and not always");
+                }
+                finally{bell.Threats=before;}
+            });
+        }
+        static void ContractWeather()
+        {
+            for(int raw=-300;raw<300;raw++)
+            {
+                float Power(TripWeather w)=>new StormFront(Contracts.DaySeed(raw,w),0).Power;
+                Check(Contracts.DaySeed(raw,TripWeather.Unsettled)==raw && Contracts.DaySeed(raw,TripWeather.Freezing)==raw &&
+                    Power(TripWeather.Fair)==0 && Power(TripWeather.Rough)>=.95f,"weather of a day");
+            }
+        }
+        static void RegionSwitch()
+        {
+            V deep=BellWater.P(1300,1000),beach=BellWater.P(150,800); // Open water, and dry land, at Bell Bank.
+            float gull=Soundings.Depth(deep);
+            // The chart follows the region, even when neither its centre nor its zoom changes.
+            var chart=new Plotter(new byte[48*60*44]);var plot=new PlotState();
+            byte[] Page(Plotter c){c.Draw(Dock(),plot,600,false,0,0);return (byte[])c.Pixels.Clone();} // One drawn screen.
+            var home=Page(chart);
+            chart.Trace(Harbor.Berth);chart.Trace(Harbor.Berth+V.UnitX*20); // A short trail, gone after the move.
+            Check(!Page(chart).SequenceEqual(home),"trail drawn");
+            try
+            {
+                Region.Use(RegionId.BellBank);
+                Check(Region.Now.Name=="Bell Bank" && Soundings.Depth(deep)==BellWater.Map.Depth(deep) && Soundings.Depth(deep)!=gull,"depth");
+                Check(InletShore.Open(deep,true) && !InletShore.Open(beach,true) && !Soundings.Leg(deep,beach) &&
+                    Soundings.Leg(BellWater.Routes[1][0],BellWater.Routes[1][1],1),"coast");
+                Check(Banks.All.All(b=>BellWater.Map.Depth(b.Point)>5) && HerringGround.All.Length==2 && BottomGround.All.Length==0,"grounds");
+                // Walk a swimmer into every stretch of the first shore. They must stay wet and never jump.
+                var land=BellWater.Land[1];
+                for(int i=0;i<land.Length;i++)
+                {
+                    V a=land[i],b=land[(i+1)%land.Length],mid=(a+b)/2;
+                    V side=V.Normalize(new V(b.Z-a.Z,0,a.X-b.X));
+                    if(BellWater.Map.Clearance(mid+side)<0)side=-side;
+                    V p=mid+side*2;
+                    for(int k=0;k<60;k++)
+                    {
+                        V next=InletShore.Water(p-side*.08f,true);
+                        Check(BellWater.Map.Clearance(next)>=.3f && V.Distance(p,next)<.3f,"swimmer at the shore "+i);
+                        p=next;
+                    }
+                }
+                // A net trip finds herring, and rods cannot reach them.
+                var w=new Watch();w.StartTrip(5);w.EnableGrounds(5);
+                var herring=w.Grounds.Groups.Where(g=>g.Species==StockKind.Herring).ToArray();
+                Check(herring.Length==3 && herring.All(g=>w.Grounds.Patch(g.Center)==-1) &&
+                    w.Grounds.Patch(w.Grounds.Groups[1].Center)==1,"schools");
+                // Each feeding school stays on its charted ground, so the net readout can say "On West lip".
+                for(int t=0;t<60*600;t++)
+                {
+                    w.Grounds.Advance(Harbor.Berth,0,0);
+                    Check(Inlet.Range(w.Grounds.Groups[2].Center,HerringGround.All[0].Point)<=HerringGround.Width &&
+                        Inlet.Range(w.Grounds.Groups[4].Center,HerringGround.All[1].Point)<=HerringGround.Width,"school left its ground");
+                }
+                var away=Page(chart);
+                Check(!away.SequenceEqual(home) && away.SequenceEqual(Page(new Plotter(new byte[48*60*44]))),"chart of the new region");
+            }
+            finally{Region.Use(RegionId.GullInlet);}
+            Check(Page(chart).SequenceEqual(home),"chart back home");
+            Check(Soundings.Depth(deep)==gull && Banks.All.Length==12 && InletShore.Open(deep,true),"back in Gull Inlet");
+        }
+    }
+}
