@@ -45,7 +45,7 @@ namespace Minnow
             if(want!=Chore.None && wait==0 && w.Context(seat,alt)==want){job=want;wait=25;if(want==Chore.Net && w.NetPhase==2)hauls++;}
             return still;
         }
-        static float Range(V a,V b)=>MathF.Sqrt((a.X-b.X)*(a.X-b.X)+(a.Z-b.Z)*(a.Z-b.Z));
+        internal static float Range(V a,V b)=>MathF.Sqrt((a.X-b.X)*(a.X-b.X)+(a.Z-b.Z)*(a.Z-b.Z));
         // The next press and where to stand for it. at: deck metres.
         Chore Plan(HeronWatch w,ShipPacket seen,Sailor self,out V at,out bool alt)
         {
@@ -81,7 +81,7 @@ namespace Minnow
             at=Spot(.4f,8.67f);
             return w.Waiting>0 && w.Drop<=0?Chore.Take:Chore.None;
         }
-        Command Walk(int seq,Sailor self,V at)
+        internal Command Walk(int seq,Sailor self,V at)
         {
             if(Range(goal,at)>.01f || route.Count==0 || Range(self.Pos,route[0])>.6f){goal=at;route=Route(self.Pos,at);}
             while(route.Count>1 && Range(self.Pos,route[0])<.16f)route.RemoveAt(0);

@@ -46,6 +46,10 @@ namespace Minnow
             new Interaction(Fixture.Hatch,Service,.88f)
         };
         public static readonly Block[] Blocks=Build();
+        // The full cod end of the trawl, lying on the stern deck until it is empty. Solid while Bagged is true.
+        public static readonly Block CodEnd=Slab("Cod end",.6f,2.3f,.5f,2.4f,0,.9f);
+        // The host sets this from its trawl and guests from each deck packet, so both walk round the same bag.
+        public static bool Bagged;
         // name, then left, right, aft and forward edges in model metres, then bottom and top.
         static Block Slab(string name,float l,float r,float a,float b,float low,float high)=>
             new Block(name,(l+r)/2,(low+high)/2,(a+b)/2-Mid,r-l,high-low,b-a);
@@ -72,7 +76,12 @@ namespace Minnow
             Slab("Consoles",-2.2f,2.2f,14.92f,16.2f,1.43f,3.3f),
             Slab("House roof",-2.35f,2.35f,12.32f,16.3f,3.3f,3.63f)
         };
-        public static V Spawn(int slot)=>HeronDeck.Spawn(slot)-V.UnitZ*Mid;
+        public static V Spawn(int slot)
+        {
+            var p=HeronDeck.Spawn(slot)-V.UnitZ*Mid;
+            if(Stops(p))p.Z=2.75f-Mid; // One of the places lies under the cod end. Stand just forward of it.
+            return p;
+        }
         public static bool Supported(V p)=>MathF.Abs(p.X)<=Width/2 && p.Z>=-8.95f && p.Z<=5.66f;
         public static bool InHold(V p)=>p.Y<-1 && MathF.Abs(p.X)<2.6f && p.Z>-6.9f && p.Z<5.66f;
         public static bool Indoors(V p)=>InHold(p) || p.Z>1.6f; // The steps to the wheelhouse start at 1.8.
@@ -82,6 +91,7 @@ namespace Minnow
         public static bool Stops(V p)
         {
             if(InHold(p))return p.Y>headroom || !HeronDeck.Clear(p.X,p.Z+Mid,true);
+            if(Bagged && CodEnd.Contains(p,Deck.Radius,1.78f))return true;
             float side=MathF.Abs(p.X)-Width/2; // Metres outside the bulwark's inner face.
             if(p.Y<Bulwark || p.Z>1.6f && p.Z<5.66f && p.Y<3.3f && MathF.Abs(p.X)<2.2f)
                 return side<.4f && p.Z>-9.33f && p.Z<Beam(9.3f,p) && !HeronDeck.Clear(p.X,p.Z+Mid,false);

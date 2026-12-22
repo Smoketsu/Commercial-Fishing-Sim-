@@ -5,7 +5,8 @@ namespace Minnow
 {
     public enum HandAction : byte { Raise, Lower, Wind, Release, Cancel, Equip, Return }
     public enum HandPose : byte { Idle, Ready, Wind, Follow, Receive, Cuff, Fumble,
-        Crate /* Both arms round an iced crate on the Blue Heron. */ }
+        Crate /* Both arms round an iced crate on the Blue Heron. */,
+        Pusher /* Deck pusher in both hands. From Crate on, the hands are too full for anything else. */ }
     public enum FishImpact : byte { None, Metal, Gloves, Lid, Ice, Sea, Deck, Rim }
 
     public partial struct Fishery

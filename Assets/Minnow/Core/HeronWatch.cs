@@ -6,7 +6,8 @@ using static System.MathF;
 namespace Minnow.Heron
 {
     public enum Run : byte { Fishing, Even, Port, Spill, Jam }
-    public enum Job : byte { None, Helm, Net, Sort, Cut, Pack, Load, Lock, Take, Brake, Wind, Inspect, Reset, Gate, Stow, Pickup, Power, Ladder, Escape, Chart, Repair, Remove, Release, Return, Unlock }
+    public enum Job : byte { None, Helm, Net, Sort, Cut, Pack, Load, Lock, Take, Brake, Wind, Inspect, Reset, Gate, Stow, Pickup, Power, Ladder, Escape, Chart, Repair, Remove, Release, Return, Unlock,
+        Gear, Untie, Rack, Toss /* The trawl in the main game, see HeronTrawl. */ }
     public sealed class Hand
     {
         public bool Active,Box,Brace,Duck;
@@ -32,6 +33,7 @@ namespace Minnow.Heron
         // True when this is the working plant of the Blue Heron in the main game (HeronShip). The crew, the helm
         // and the hull then belong to Watch, and this class only runs the net, benches, chute, racks and crates.
         public bool Fitted;
+        public HeronTrawl Trawl;                       // The trawl and the fish on deck. Null in the practice scene.
         public int Haul=4;                             // Boxes of fish the next haul brings aboard. Practice always gets 4.
         public readonly int[] Strapped=new int[12];    // Boxes per rack already in the company's books. They stay put.
         public int Mark,DrillStart;
@@ -122,6 +124,10 @@ namespace Minnow.Heron
             bool Near(float x,float z,float d)=>Range(p,x,z)<=d*d;
             if(!Fitted&&i==Pilot)return Job.Helm;
             if(!h.Lower){
+                if(Trawl!=null){
+                    var own=Trawl.Context(this,i,alternate);
+                    if(own!=Job.None||Trawl.Holds(i))return own;
+                }
                 if(h.Box)return Near(1.1f,8.67f,1.21f)?Job.Load:Near(-1.77f,8.17f,1.21f)?Job.Return:Job.None;
                 if(!Fitted&&Near(-.835f,14.81f,1.15f))return Job.Helm;
                 if(!Fitted&&Near(.931f,14.81f,1.06f))return Job.Chart;
@@ -215,6 +221,9 @@ namespace Minnow.Heron
                 case Job.Pickup:
                     int n=Nearest(h.Pos);if(n<0)return false;
                     h.Box=true;Loose[n]=default;break;
+                case Job.Gear:case Job.Untie:case Job.Rack:case Job.Toss:
+                    if(Trawl==null||!Trawl.Use(this,i,expected))return false;
+                    break;
                 default:return false;
             }
             Revision++;return true;

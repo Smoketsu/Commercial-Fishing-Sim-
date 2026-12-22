@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Assets/Minnow/Core/LooseFish/*.cs" />
+    <Compile Include="../../Assets/Minnow/Core/SpillBed.cs" />
   </ItemGroup>
 </Project>

@@ -312,6 +312,155 @@ namespace Minnow
             Check(ship.Stow(null) && ship.Booked==ship.Aboard && ship.Booked>=2 && t.W.Grounds.Captured>=8,"the whole catch is stowed, boxes "+ship.Booked);
         });
 
+        // Tows north through a school at speed, metres a second. Starts and ends well clear of it.
+        static void TowPast(HeronTrip t,int school,float speed,float metres=110,Action each=null)
+        {
+            var from=t.W.Grounds.Groups[school].Center-V.UnitZ*45;
+            for(int n=0;n*speed*Motor.Dt<metres;n++)
+            {
+                from.X=t.W.Grounds.Groups[school].Center.X; // The skipper follows the school on the sonar.
+                t.Hull=Hull(from+V.UnitZ*(n*speed*Motor.Dt),speed);t.Run(1);each?.Invoke();
+            }
+        }
+        // Everything a scripted crew does after the tow. Returns seconds from untying to the last fish. crew: 1 or 2. blades: with pushers.
+        static float ClearDeck(HeronTrip t,int crew,bool blades,out int most)
+        {
+            var hands=new TrawlCrew[crew];
+            for(int i=0;i<crew;i++)hands[i]=new TrawlCrew(i==0,blades);
+            var live=new ShipPacket();var guest=new ShipPacket(); // The host's and the guest's screens.
+            int total=t.Ship.Trawl.Bag,from=0;most=0;
+            for(int tick=1;tick<15000;tick++)
+            {
+                live.Follow(t.Ship,1);
+                byte[] data=ShipPacket.Write(t.Ship,1);
+                most=Math.Max(most,data.Length);
+                if(tick%4==1)Check(guest.Read(data),"guest reads the deck");
+                for(int i=0;i<crew;i++)
+                {
+                    t.Inputs[i]=hands[i].Step(tick,t.W.Crew[i],i==0?live:guest,i,out var job,out bool alt);
+                    if(job!=Chore.None)t.Do((ulong)i+1,job,alt);
+                }
+                t.Run(1);
+                if(from==0 && t.Ship.Trawl.Open)from=tick;
+                if(Array.TrueForAll(hands,h=>h.Done))
+                {
+                    Array.Clear(t.Inputs,0,6);
+                    return (tick-from)*Motor.Dt;
+                }
+            }
+            throw new Exception($"{t.Ship.Trawl.Loose.Count} of {total} fish still on deck, crew {t.W.Crew[0].Pos} {t.W.Crew[1].Pos}, first fish "+
+                (t.Ship.Trawl.Loose.Count>0?t.Ship.Trawl.Loose[0].At.ToString():"none"));
+        }
+        static HeronTrip Trawling(int crew=2) // Trawl fitted and in the water, nothing caught yet.
+        {
+            var t=new HeronTrip(crew);
+            t.Stand(1,.3f,1.45f);t.Must(1,Chore.Gear,true);
+            t.Must(1,Chore.Net);t.Run(420);
+            Check(t.Ship.Plant.NetPhase==2 && t.Ship.Trawl.Bag==0,"trawl is out");
+            return t;
+        }
+        static void HeronTrawling()=>OnHeron(()=>
+        {
+            // The ring net stays the gear she sails with, and works as before after a change there and back.
+            var t=new HeronTrip(2);
+            Check(!t.Ship.Trawl.On,"ring net first");
+            t.Stand(1,.3f,1.45f);t.Must(1,Chore.Gear,true);t.Must(1,Chore.Gear,true);
+            Check(!t.Ship.Trawl.On && t.Haul()==3,"ring net again");
+
+            t=Trawling();var trawl=t.Ship.Trawl;var plant=t.Ship.Plant;var grounds=t.W.Grounds;
+            Check(!t.Do(1,Chore.Gear,true),"no change of gear with the net out");
+            TowPast(t,1,.3f,20);
+            Check(trawl.Shut && trawl.Bag==0,"too slow to open the mouth");
+            int alive=grounds.Groups[1].Stock;
+            TowPast(t,1,1.5f);
+            Check(trawl.Bag>=8 && grounds.Captured==0 && grounds.Groups[1].Stock==alive,"fish in the net still belong to the sea, "+trawl.Bag);
+            for(int s=2;s<9 && !t.Ship.Full;s++)TowPast(t,s,1.5f);
+            int bag=trawl.Bag;
+            Check(bag>24 && bag<=48 && t.Ship.Aboard<=12,"a heavy bag, no more than the hold takes: "+bag+" in boxes "+t.Ship.Aboard);
+            // The winch waits for whoever stands where the cod end comes down.
+            t.Must(1,Chore.Net);t.Stand(2,1.4f,1.5f);t.Run(1000);
+            Check(plant.NetPhase==3 && !trawl.Landed && ShipGuide.Net(Seen(t)).StartsWith("Stand clear"),"waits for the stern");
+            t.Stand(2,2.6f,5);t.Run(20);
+            Check(trawl.Landed && trawl.Bag==bag && grounds.Captured==bag && plant.Raw==0,"cod end on deck");
+            Check(Deck.Blocked(new V(1.4f,0,1.5f-HeronHull.Mid),1.78f,0) && !t.Do(1,Chore.Net),"solid, and in the way of the next haul");
+            for(int i=0;i<6;i++)Check(!Deck.Blocked(Deck.Spawn(i),1.78f,0),"spawn "+i+" beside the cod end");
+            float two=ClearDeck(t,2,true,out int most);
+            Check(most<1150,"packet of "+most+" bytes");
+            Check(!trawl.Landed && !HeronHull.Bagged && trawl.BoxCount()==0 && plant.Raw==t.Ship.Aboard && plant.Raw<=12,"all on the sorting table, boxes "+plant.Raw);
+            Check(two>8 && two<150,"seconds for two with pushers: "+two);
+            Check(Raw(t.Ship)==bag,"the same fish, once each");
+            // From here it is the ordinary line and the company's own strict hold.
+            var hold=new CommercialHold(1,12);int boxes=plant.Raw;
+            for(int n=0;n<boxes;n++){t.Prepare(1);t.Lower(1);t.Shelve(2,n<8?1:3);}
+            foreach(int b in new[]{1,3})if(!plant.Shut[b]){t.Stand(2,-.6f,HeronDeck.BayZ[b],true);t.Must(2,Chore.Release,true);}
+            t.Run(60);
+            Check(t.Ship.Stow(box=>hold.Transfer(1,hold.Revision,t.W.Fishing.Hold.Clock,0,box)) && hold.Aboard==bag && hold.Used==boxes,"the whole bag is sold as usual, "+hold.Aboard);
+        });
+        static ShipPacket Seen(HeronTrip t){var p=new ShipPacket();p.Follow(t.Ship,1);return p;}
+
+        // Fish left on deck, people who let go, a storm, and how long the deck takes with fewer or no pushers.
+        static void HeronDeckFish()=>OnHeron(()=>
+        {
+            float Time(int crew,bool blades)
+            {
+                var t=Trawling();
+                for(int s=1;s<9 && !t.Ship.Full;s++)TowPast(t,s,1.5f);
+                t.Stand(1,.3f,1.45f);t.Stand(2,2.6f,5);t.Must(1,Chore.Net);t.Run(720);
+                return ClearDeck(t,crew,blades,out _);
+            }
+            float pair=Time(2,true),one=Time(1,true),bare=Time(1,false);
+            Console.WriteLine($"      full bag: two pushers {pair:F0} s, one {one:F0} s, one person throwing {bare:F0} s");
+            Check(pair<one && one<bare,"two people with pushers are quickest");
+
+            var t=Trawling();var trawl=t.Ship.Trawl;var plant=t.Ship.Plant;
+            TowPast(t,1,1.5f);TowPast(t,2,1.5f);
+            t.Stand(2,2.75f,7);t.Must(2,Chore.Rack);
+            Check(t.W.Crew[1].Hands==HandPose.Pusher && !CrewRules.Available(t.W.Crew[1],0,0) && trawl.Holds(1),"both hands on the pusher");
+            t.W.Act(1,ActionKey.Drop,t.Hull);t.Run(1);
+            Check(t.W.Crew[1].Hands==HandPose.Idle && !trawl.Holds(1),"put back");
+            t.Must(2,Chore.Rack);t.W.Crew[1].KnockDown();t.Run(1);
+            Check(t.W.Crew[1].Hands==HandPose.Idle && !trawl.Holds(1),"let go when knocked down");t.Run(300);
+            t.Stand(2,2.75f,7);t.Must(2,Chore.Rack);t.W.Leave(2);t.W.Join(3);t.Run(1);
+            Check(!trawl.Holds(1) && t.W.Crew[1].Hands==HandPose.Idle,"a newcomer does not inherit it");
+            Check(trawl.Bag>=8,"fish for the next part, "+trawl.Bag);
+            t.Stand(1,.3f,1.45f);t.W.Crew[1].Board(new V(2.6f,0,-4));
+            t.Must(1,Chore.Net);t.Run(720);
+            int bag=trawl.Bag;t.Stand(1,1.45f,2.8f);t.Must(1,Chore.Untie);
+            int Fish()=>trawl.Bag+trawl.Loose.Count+Hopper(trawl)+Raw(t.Ship);
+            // The next bag is opened on top of what is left.
+            t.Run(300);int left=trawl.Loose.Count;
+            t.Stand(1,.3f,1.45f);t.Must(1,Chore.Net);t.Run(420);
+            for(int s=3;s<6;s++)TowPast(t,s,1.5f);
+            t.Stand(1,.3f,1.45f);t.Must(1,Chore.Net);t.Run(720);
+            bag+=trawl.Bag;
+            Check(left>0 && trawl.Landed && Fish()==bag,"second bag aboard, left from the first "+left);
+            t.Stand(1,1.45f,2.8f);t.Must(1,Chore.Untie);
+            // Ten minutes of rolling with nobody at work. No fish leaves the deck except through the hatch.
+            var at=t.Hull.Origin;int most=0;double busy=0;
+            var clock=new System.Diagnostics.Stopwatch();
+            for(int n=0;n<30000;n++)
+            {
+                t.Hull=Hull(at,0,14*MathF.Sin(n*.021f));clock.Restart();t.Run(1);
+                if(trawl.Loose.Count>most){most=trawl.Loose.Count;busy=0;}
+                if(trawl.Loose.Count==most)busy=Math.Max(busy,clock.Elapsed.TotalMilliseconds);
+                Check(Fish()==bag,"a fish is lost or doubled at tick "+n);
+                foreach(var f in trawl.Loose)
+                    Check(MathF.Abs(f.At.X)<3.3f && f.At.Y>0 && f.At.Y<10.5f,"fish off the deck at "+f.At);
+            }
+            Console.WriteLine($"      {left} strays under the second bag, slowest tick with {most} loose fish {busy:F2} ms, {trawl.Loose.Count} left after ten minutes of storm");
+            Check(most>=20 && Raw(t.Ship)<=bag && t.Ship.Aboard<=12,"boxes "+t.Ship.Aboard+", loose "+most);
+            // Damaged and foreign packets.
+            var seen=new ShipPacket();byte[] data=ShipPacket.Write(t.Ship,2);
+            for(int n=0;n<data.Length;n++)Check(!seen.Read(data.Take(n).ToArray()),"cut at "+n);
+            Check(seen.Read(data) && seen.Plant.Trawl.Loose.Count==trawl.Loose.Count && seen.Plant.Trawl.On && seen.InRing==t.Ship.InRing,"whole packet");
+            t.W.StartTrip(5);t.Run(1);
+            Check(!HeronHull.Bagged && !t.Ship.Trawl.On && t.Ship.Trawl.Loose.Count==0,"a new trip starts clean");
+        });
+        static int Hopper(HeronTrawl t)=>((System.Collections.ICollection)typeof(HeronTrawl).GetField("hopper",
+            System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(t)).Count;
+        static int Raw(HeronShip s)=>((List<FishLot>)typeof(HeronShip).GetField("raw",
+            System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(s)).Sum(l=>BitOperations.PopCount(l.Fish));
+
         // The numbers of HeronHull in the same forces as Vessel.Drive, without Unity. Waves: a long regular swell.
         static void HeronStability()=>OnHeron(()=>
         {
