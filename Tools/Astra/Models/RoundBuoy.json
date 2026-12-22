@@ -1,0 +1,14 @@
+{
+  "requests": [
+    "Crab pot marker buoy, floating upright, 0.77 m high overall. An egg-shaped inflated hard plastic pot buoy 0.42 m across and 0.63 m high, from 0.07 m to 0.70 m above the ground, faded orange-red, with a worn white painted band 0.06 m high around its middle, flaked and rubbed through in places. On top a short collar with a small amber cap up to 0.77 m. At the bottom a thick moulded eye, part of the buoy, down to about 0.02 m, with a short end of old, stiff, frayed grey-green rope about 0.15 m long tied through it with a real knot and lying close against the lower side, never below the ground. Moulded seam all round, sun-bleached and chalky on the upper side, scuffs, gaff marks and shallow pressure dents, dried salt, and a thin uneven green growth at the waterline in the lower third with a few small barnacles. Photorealistic, hard-used for years on a wet, salty commercial fishing deck; nothing looks new. Varied, uneven wear: worn areas of clearly different size and shape, gathered where hands, rope and deck really rub, never repeated and never evenly sprinkled. No lettering, no brand.\nTexture rules: every scratch, crack or line is at least two texture pixels wide and fades at its edges, otherwise it breaks into dashes. Scratches are slightly curved, never in neat parallel groups. No concentric rings or ripple patterns. Grooves are shallow."
+  ],
+  "tris": 6000,
+  "stats": {
+    "triangles": 5976,
+    "width_m": 0.42,
+    "depth_m": 0.42,
+    "height_m": 0.77,
+    "base_z_m": 0.0,
+    "texture_used": 0.631
+  }
+}
