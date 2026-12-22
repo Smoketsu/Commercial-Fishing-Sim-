@@ -2,7 +2,7 @@
 
 The host gets a short code, the friends type it in, and Unity's servers (Unity Relay) pass the traffic between them. Nobody needs an IP address, a VPN or a router change. Joining by IPv4 address still works as before.
 
-**Not yet run in Unity or between two PCs.** The code compiles against stand-ins written from Unity's documentation, and the sorting of typed codes and addresses is tested. No real code has been created yet.
+**Tested on one PC on December 22, 2026.** The Unity tests passed, and a second window joined a host with a real code. Not tested yet: two PCs or internet connections, more than one guest, a long session, a lost connection, and a company or test company online.
 
 ## Play
 
