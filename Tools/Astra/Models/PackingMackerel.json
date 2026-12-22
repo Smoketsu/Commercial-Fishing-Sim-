@@ -1,0 +1,14 @@
+{
+  "requests": [
+    "Atlantic mackerel, 0.36 m from snout to tail. Firm, slim, spindle-shaped body with a pointed snout and a very narrow tail stalk. Two dorsal fins far apart, the first folded down into its groove, the second small, then five tiny finlets above and five below, and a deeply forked stiff tail. Short pectoral fin set high behind the gill cover. Steel blue-green back with about 25 to 30 irregular wavy near-black bars that stop near the middle of the side, no dark line along the body, pearly silver sides with faint pink and gold iridescence, clean white belly. Skin looks smooth and metallic, scales almost invisible. Photorealistic freshly caught dead fish, seen from half a metre away in first person. Lying flat on its right side on the ground plane, head toward -Y, back (dorsal side) toward -X, belly toward +X, relaxed and very slightly curved, not swimming. One continuous sculpted body, with no parts that look stuck on. The eye is a flat disc set flush in the socket, clear and slightly domed, black pupil, thin metallic iris, no painted highlight. The gill cover is a thin overlapping plate with a soft shadowed edge, part of the head surface, not a line or a wire. The mouth is a natural closed seam with a thin upper lip and jaw bone. Fins are thin and translucent-looking with fine uneven rays, partly folded against the body, edges slightly ragged, the ones underneath pressed flat. Fine small scales in the bump detail only. Wet film of slime, sharp highlights, natural blotchy colour with soft edges, no hard drawn lines. No tray, no ice, no blood, no hook. Avoid these faults from an earlier fish: a wide smiling mouth (it is a thin seam ending below the front of the eye), a smooth plastic head (show nostrils, a cheek plate and two overlapping gill plates), stiff paddle-shaped fins (make them thin, limp, slightly split at the edge and growing out of the body), round evenly spaced markings, and fins that stick out below the belly."
+  ],
+  "tris": 14000,
+  "stats": {
+    "triangles": 12474,
+    "width_m": 0.076,
+    "depth_m": 0.36,
+    "height_m": 0.047,
+    "base_z_m": 0.0,
+    "texture_used": 0.289
+  }
+}
