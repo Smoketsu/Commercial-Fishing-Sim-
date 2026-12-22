@@ -73,31 +73,18 @@ namespace Minnow
             green=Paint(paints,lit,"Armed",new Color(.08f,.96f,.41f));
 
             Vector3 axle=new Vector3(-1.68f,.84f,-4.96f);
-            Box(blue,NetGear.Drum.Centre.U()+Y*(-.54f),.96f,.18f,.74f);
+            view.AddGear("NetWinchFrame",root,axle-Y*axle.y);          // Its bearings sit at the axle height. Motor toward the stern.
             drum=Group(root,"Winch drum",axle);
+            view.AddGear("NetDrum",drum,-Y*.365f,90);                 // Axle .365 m above the model's base, along the boat after the turn.
             roll=Group(drum,"Stowed seine",Vector3.zero);
             for(int i=0;i<13;i++)
             {
                 float z=(i-6)*.035f;
                 Pipe(roll,i%6==0?rubber:twine,Z*(z-.018f),Z*(z+.018f),.294f-(i%2)*.006f);
             }
-            for(int s=-1;s<=1;s+=2)
-            {
-                Box(blue,axle-Y*.39f+Z*(s*.314f),.27f,.81f,.084f);
-                Pipe(drum,gold,Z*(s*.234f),Z*(s*.27f),.363f);
-                Pipe(drum,blue,Z*(s*.269f),Z*(s*.277f),.318f);
-                Pipe(drum,iron,Z*(s*.276f),Z*(s*.37f),.11f);
-                for(int i=0;i<8;i++)
-                {
-                    Vector3 n=Quaternion.AngleAxis(i*45,Z)*X;
-                    Pipe(drum,rubber,n*.14f+Z*(s*.279f),n*.293f+Z*(s*.279f),.014f);
-                    Pipe(drum,iron,n*.286f+Z*(s*.276f),n*.286f+Z*(s*.291f),.022f);
-                }
-            }
             Vector3 feed=NetGear.Roller.U();
             spindle=Group(root,"Outboard roller",feed);
-            Pipe(spindle,iron,-Z*.26f,Z*.26f,.094f);
-            Pipe(spindle,rubber,Y*.089f-Z*.23f,Y*.089f+Z*.23f,.009f);
+            view.AddGear("NetRoller",spindle,-Y*.095f,90);
             for(int s=-1;s<=1;s+=2)
             {
                 Vector3 q=feed+Z*(s*.272f);
@@ -112,17 +99,14 @@ namespace Minnow
             }
 
             Vector3 pivot=NetGear.Lever.U();
-            Box(blue,NetGear.Console.Centre.U(),.27f,1.08f,.32f);
-            Box(iron,pivot,.30f,.052f,.36f);
+            view.AddGear("NetControlStand",root,pivot-Y*pivot.y,90);  // Slot along the lever's swing, stop button toward the crew.
             handle=Group(root,"Winch lever",pivot);
-            Pipe(handle,iron,Vector3.zero,Y*.178f,.018f);
-            Pipe(handle,gold,Y*.12f,Y*.235f,.038f);
-            Pipe(handle,rubber,Y*.162f,Y*.18f,.04f);
-            Pipe(root,red,pivot+Z*.096f+X*.078f,pivot+Z*.096f+X*.078f+Y*.082f,.052f);
+            view.AddGear("NetLever",handle,Vector3.zero);
+            Pipe(handle,iron,-Y*.07f,Vector3.zero,.018f);             // Shaft down into the slot.
             Pipe(root,iron,pivot-Z*.23f-X*.12f+Y*.067f,pivot-Z*.23f+X*.12f+Y*.067f,.024f);
-            Pipe(root,iron,pivot-Z*.23f,pivot-Z*.23f+Y*.067f,.025f);
-            Box(blue,pivot-Z*.18f,.17f,.04f,.15f);
-            lamp=Box(gold,pivot-Z*.119f+Y*.045f,.19f,.04f,.046f).GetComponent<Renderer>();
+            Pipe(root,iron,pivot-Z*.23f-Y*.06f,pivot-Z*.23f+Y*.067f,.025f);
+            Box(blue,pivot-Z*.18f-Y*.06f,.17f,.04f,.15f);
+            lamp=Box(gold,pivot-Z*.112f-Y*.035f,.19f,.04f,.046f).GetComponent<Renderer>();
 
             // Load indicator on the fixed drum guard, facing inboard.
             var dial=Group(root,"Line pull",axle+Z*.37f+Y*.37f);
@@ -139,12 +123,8 @@ namespace Minnow
             Pipe(root,blue,axle+Z*.331f+Y*.16f,dial.localPosition-Z*.02f,.028f);
 
             Vector3 foot=new Vector3(-2.1f,0,-4.2f);
-            Pipe(root,blue,foot,foot+Y*2.61f,.093f);
-            for(int j=0;j<4;j++)Pipe(root,gold,foot+Y*(1.2f+j*.18f),foot+Y*(1.28f+j*.18f),.096f);
             Vector3 head=foot+Y*2.61f,tip=head+X*.32f+Z*.71f;
-            Pipe(root,blue,head,tip,.074f);
-            Pipe(root,iron,head-Y*.52f,Vector3.Lerp(head,tip,.8f),.036f);
-            Pipe(root,gold,tip-X*.048f,tip+X*.048f,.113f);
+            view.AddGear("NetBoom",root,foot,Mathf.Atan2(.32f,.71f)*Mathf.Rad2Deg); // Arm turned to reach the tip.
             Pipe(root,rubber,tip,tip-Y*.53f,.014f);
             Pipe(root,iron,tip-Y*.51f,tip-Y*.64f,.037f);
             Vector3 well=new Vector3(-1.78f,0,-3.49f);

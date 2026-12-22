@@ -34,6 +34,16 @@ Give real dimensions in the request. Then in Unity choose **Minnow → Import As
 | `Tools/Astra/Models/<Name>.py` | Astra's Blender script, reused by `--change` |
 | `Tools/Astra/Models/<Name>.json` | Every request made, triangle budget and measured size |
 
+## Where the models are used
+
+`AstraModels.Place` puts a prefab into a scene while a menu builds it. It imports the models first if that hasn't been done. Generate the scene again after pulling a new model.
+
+| Scene | Builder | Models |
+| --- | --- | --- |
+| Sea Trial, net and longline kits | `BoatBuilder` keeps one hidden copy of each in `ShipView.gear`. `NetRigView`, `NetCatchView` and `LineKitView` copy them when that kit is aboard | NetWinchFrame, NetDrum, NetRoller, NetControlStand, NetLever, NetBoom, PackingCod, PackingMackerel |
+| Fish-packing practice | `ProcessingBuilder.Swap` and `Fish` | StopPost, LiftBasket, SortingTable, OilskinSleeve, PackingCod, PackingMackerel |
+| Longline practice | `LonglineBuilder` | BaitTable, BaitTray, LineControlBox, LineHaulerWheel |
+
 ## Setup
 
 - Python 3.13 and `pip install bpy==5.3.1` (Blender as a Python package, about 1 GB). Blender itself is not needed.

@@ -24,7 +24,7 @@ namespace Minnow
         readonly Vector3[] seen=new Vector3[Hooks]; // Smoothed world position of each hook in the sea.
         Vector3 a,b,sinkA,sinkB;            // Smoothed world positions of both floats and both weights.
         readonly List<Material> paints=new List<Material>(); // Destroyed with the view.
-        readonly Material iron,blue,gold,orange,rubber,rope,meat,brown,olive,white,red,green;
+        readonly Material iron,blue,gold,orange,rubber,rope,meat,olive,white,red,green;
         readonly Renderer lamp;             // Green running, gold braked, red stopped or in trouble.
         readonly AudioSource motor,cue;     // Hauler motor loop, and single clunks and splashes.
         int used;                           // Rope lengths drawn this frame.
@@ -44,7 +44,7 @@ namespace Minnow
             iron=Paint("Steel",new Color(.49f,.58f,.61f),.65f);blue=Paint("Enamel",new Color(.045f,.26f,.33f));
             gold=Paint("Warning",new Color(1,.64f,.075f));orange=Paint("Buoy",new Color(1,.25f,.035f),0);
             rubber=Paint("Rubber",new Color(.044f,.058f,.066f),0);rope=Paint("Rope",new Color(.86f,.8f,.55f),0);
-            meat=Paint("Bait",new Color(.82f,.42f,.36f),0);brown=Paint("Cod",new Color(.43f,.36f,.2f),0);
+            meat=Paint("Bait",new Color(.82f,.42f,.36f),0);
             olive=Paint("Halibut",new Color(.2f,.21f,.14f),0);white=Paint("Belly",new Color(.9f,.89f,.82f),0);
             red=Paint("Stop",new Color(.93f,.038f,.02f));green=Paint("Running",new Color(.08f,.96f,.41f));
 
@@ -108,7 +108,7 @@ namespace Minnow
                 NetRigView.Pipe(hook,iron,Vector3.zero,X*.045f-Y*.01f,.006f);
                 NetRigView.Pipe(hook,iron,X*.045f-Y*.01f,X*.05f+Y*.035f,.006f);
                 baits[i]=NetRigView.Part(hook,PrimitiveType.Sphere,meat,X*.03f+Y*.005f,new Vector3(.075f,.05f,.05f));
-                cod[i]=Fish("Cod",brown,.72f,.17f,.13f);
+                cod[i]=Cod();
                 halibut[i]=Fish("Halibut",olive,1.1f,.48f,.09f);
             }
             for(int i=0;i<boxes.Length;i++)
@@ -126,6 +126,15 @@ namespace Minnow
             motor=Sound(true);cue=Sound(false);
             motor.clip=Resources.Load<AudioClip>("DeckAudio/Winch");if(motor.clip)motor.Play();
             Rods(false);
+        }
+        // Detailed cod lying on its side, nose along +X.
+        Transform Cod()
+        {
+            const float size=1.5f;            // The model is .48 m long. A line-caught cod is .72 m.
+            var t=NetRigView.Group(root,"Cod",Vector3.zero);
+            var body=view.AddGear("PackingCod",t,-Y*(.0375f*size),90); // Down by half its thickness, so it sits on the middle.
+            if(body)body.localScale=Vector3.one*size;
+            t.gameObject.SetActive(false);return t;
         }
         // Nose points along +X. length, wide, thick: metres.
         Transform Fish(string name,Material skin,float length,float wide,float thick)

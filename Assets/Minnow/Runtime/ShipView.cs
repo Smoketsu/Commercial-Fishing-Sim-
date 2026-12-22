@@ -11,6 +11,7 @@ namespace Minnow
         public TextAsset lettering;
         public Transform[] sailors,warps,seams,crest;
         public Transform bilgeLevel;
+        public Transform gear;                                   // Hidden holder of the detailed models that the net, line and catch views copy.
         [Header("Blue Heron")]
         public TextAsset heronMesh;                              // The B3 model bundle.
         public Material heronPaint,heronGlass,heronDials;        // Same materials as the Blue Heron practice scene.
@@ -20,6 +21,22 @@ namespace Minnow
         Light[] smallLamps;                                      // Tin Minnow's cabin light.
         Vector3 lampPlace;                                       // Where Tin Minnow's deck light hangs.
         float lampRange;                                         // And how far it reaches, metres.
+        // Copies a detailed model from the holder. name: model name. parent: what it moves with.
+        // at: where its base goes. yaw: turn about the vertical, degrees.
+        internal Transform AddGear(string name,Transform parent,Vector3 at,float yaw=0)
+        {
+            var source=gear?gear.Find(name):null;                // Missing when the scene was generated before these models.
+            if(!source)
+            {
+                Debug.LogWarning("No "+name+" in this scene. Generate Sea Trial again.");
+                return null;
+            }
+            var copy=Instantiate(source,parent,false);
+            copy.name=name;
+            copy.localPosition=at;
+            copy.localRotation=Quaternion.Euler(0,yaw,0);
+            return copy;
+        }
         // Draws the boat that Deck says is sailing. sea: the drawn water, for the net ring.
         public void Fit(Ocean sea)
         {

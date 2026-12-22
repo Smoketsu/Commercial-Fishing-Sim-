@@ -22,14 +22,16 @@ namespace Minnow
                 var test=all[0];
                 Assert.AreEqual(deck=="Heron",test.heron);
                 Assert.AreEqual(test.heron ? 1212 : 1211, (int)test.net.NetworkConfig.ProtocolVersion);
-                // Both catch templates must carry the detailed fish, its lighter tray version and its simple far version.
+                // Both catch templates must carry the detailed fish and its simple far version.
                 foreach(string fish in new[]{"silver","cod"}){
                     var levels=test.templates.Find(fish).GetComponentsInChildren<MeshFilter>(true);
-                    Assert.AreEqual(3,levels.Length,"Regenerate the processing decks");
-                    Assert.Greater(levels[0].sharedMesh.vertexCount,10000);
-                    Assert.Less(levels[1].sharedMesh.vertexCount,4000);
-                    Assert.Less(levels[2].sharedMesh.vertexCount,1000);
+                    Assert.AreEqual(2,levels.Length,"Regenerate the processing decks");
+                    Assert.Greater(levels[0].sharedMesh.vertexCount,5000);
+                    Assert.Less(levels[1].sharedMesh.vertexCount,1000);
                 }
+                // The detailed models must be in the templates they replace.
+                foreach(string piece in new[]{"stop/StopPost","basket/LiftBasket","board/SortingTable","bin/SortingTable","guide/SortingTable","sleeve/OilskinSleeve"})
+                    Assert.IsNotNull(test.templates.Find(piece),piece);
                 test.Practice();
                 float until=Time.realtimeSinceStartup+25;
                 while(test.Latest.Tick<255&&Time.realtimeSinceStartup<until)yield return null;
