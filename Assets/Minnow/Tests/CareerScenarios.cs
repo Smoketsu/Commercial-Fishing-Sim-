@@ -138,28 +138,38 @@ namespace Minnow
         }
         static void CareerDesk()
         {
-            // Whatever a company buys while it chooses, the job it bought for stays and every job can be fished.
-            for(int n=0;n<80;n++)
-            foreach(int period in new[]{2,3,6})
-            foreach(int cash in new[]{700,2500,6000})
+            // Whatever a company buys while it chooses, and in any order, the job it bought for stays and every job can be fished.
+            var items=(Installation[])Enum.GetValues(typeof(Installation));
+            var dice=new Random(12);int bought=0;
+            foreach(int seats in new[]{2,3,4,5,6})
+            foreach(int period in new[]{2,3,4,5,6,7,9,14,40})
+            foreach(int cash in new[]{0,300,700,1200,1900,2500,3600,6000,12000})
             foreach(var fleet in Fleets)
+            for(int n=0;n<8;n++)
             {
                 Func<Installation,bool> then=x=>Array.IndexOf(fleet,x)>=0;
-                var desk=Contracts.Offers(Firm(n),period,4,cash,then);
-                Check(desk.SequenceEqual(Contracts.Desk(Firm(n),period,4,cash,then,cash,then)),"nothing bought");
-                for(int item=0;item<=(int)Installation.LineKit;item++)
+                var desk=Contracts.Offers(Firm(n),period,seats,cash,then);
+                Check(desk.SequenceEqual(Contracts.Desk(Firm(n),period,seats,cash,then,cash,then)),"nothing bought");
+                var owned=fleet.ToList();int left=cash; // Gear and money after each purchase.
+                foreach(var buy in items.OrderBy(x=>dice.Next()))
                 {
-                    var buy=(Installation)item;int left=cash-Commercial.Cost(buy);
-                    if(left<0 || !Commercial.Allowed(buy,period-1,then))continue;
-                    Func<Installation,bool> now=x=>x==buy || then(x);
-                    var after=Contracts.Desk(Firm(n),period,4,cash,then,left,now);
+                    if(Commercial.Cost(buy)>left || !Commercial.Allowed(buy,period-1,owned.Contains))continue;
+                    var before=owned.ToArray();
+                    var shown=Contracts.Desk(Firm(n),period,seats,cash,then,left,x=>Array.IndexOf(before,x)>=0); // Desk before this purchase.
+                    owned.Add(buy);left-=Commercial.Cost(buy);bought++;
+                    var after=Contracts.Desk(Firm(n),period,seats,cash,then,left,owned.Contains);
                     Check(after.Length==3 && after.Select(o=>(o.Region,o.Fish,o.Days)).Distinct().Count()==3 &&
-                        CatchPlan.All.Any(p=>p.Fish==after[0].Fish && p.Ready(now)),"desk after buying "+buy);
+                        after.All(o=>o.Target>0 && Contracts.PlanFor(o,period,left,owned.Contains)!=null) &&
+                        Contracts.PlanFor(after[0],period,left,owned.Contains).Ready(owned.Contains),"desk after buying "+buy);
                     for(int i=0;i<3;i++)
-                        if(CatchPlan.All.Any(p=>p.Fish==desk[i].Fish && p.Buy==buy && !p.Ready(then) && p.Ready(now) && desk[i].Target<=p.Day*desk[i].Days*7/8))
+                        if(desk[i].Equals(shown[i]) && CatchPlan.All.Any(p=>p.Fish==desk[i].Fish && p.Buy==buy &&
+                            !p.Ready(x=>Array.IndexOf(before,x)>=0) && p.Ready(owned.Contains) && desk[i].Target<=p.Day*desk[i].Days*7/8))
                             Check(after[i].Equals(desk[i]),"bought for this job");
                 }
             }
+            Check(bought>5000,"purchases tried "+bought);
+            // The case that once left a company without a desk.
+            Check(Contracts.Desk(Firm(0),6,2,1900,x=>false,1600,x=>x==Installation.LineKit).Length==3,"one line kit");
         }
     }
 }

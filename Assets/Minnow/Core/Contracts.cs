@@ -27,7 +27,9 @@ namespace Minnow
         public int Day;               // Dollars one good day brings at fresh prices. Quotas are kept below this.
         public Installation? Buy;     // Gear to buy first. Null when the starting boat already has it.
         public bool Heron;            // Needs the Blue Heron. The other plans need Tin Minnow, because her gear does not fit the Heron.
-        public bool Ready(Func<Installation,bool> owns)=>owns(Installation.Heron)==Heron && (Buy==null || owns(Buy.Value));
+        // shortcut: a Northbound company still gets rod and Blue Heron jobs. Add her own row when she can sail and sell crab in the main game.
+        public bool Ready(Func<Installation,bool> owns)=>owns(Installation.Heron)==Heron && (Buy==null || owns(Buy.Value)) &&
+            !(owns(Installation.Northbound) && (Buy==Installation.Net || Buy==Installation.LineKit)); // Tin Minnow's kits fit neither bigger boat.
 
         public static readonly CatchPlan[] All={
             // Six boxes of four. $25 mackerel.
@@ -97,7 +99,7 @@ namespace Minnow
                 // A pair that is not on the desk yet, then a new region, then a new fish, then the shuffle.
                 var next=able.Where(x=>offers.Count>0 || x.ready).OrderBy(x=>used.Count(u=>u.place==x.place && u.plan==x.plan))
                     .ThenBy(x=>used.Count(u=>u.place==x.place)).ThenBy(x=>used.Count(u=>u.plan.Fish==x.plan.Fish)).ThenBy(x=>x.order).First();
-                int again=used.Count(u=>u.place==next.place && u.plan==next.plan); // The same pair again gets a different length.
+                int again=used.Count(u=>u.place==next.place && u.plan.Fish==next.plan.Fish); // The same fish there again gets a different length.
                 int slot=offers.Count,days=Shortest+(int)((Roll((int)next.place.Id,(int)next.plan.Fish,2)%3+again)%3);
                 var threats=next.place.Threats.Where(t=>t.Ready && t.Fish==next.plan.Fish).ToArray();
                 uint threat=Roll(slot,0,3)%(uint)(threats.Length+1); // Zero is a quiet contract.
@@ -117,7 +119,15 @@ namespace Minnow
             bool Can(Contract c,bool bought)=>PlanFor(c,period,cashNow,ownsNow) is CatchPlan p && (bought || p.Ready(ownsNow));
             bool Same(Contract a,Contract b)=>a.Region==b.Region && a.Fish==b.Fish && a.Days==b.Days;
             for(int i=0;i<desk.Length;i++)
-                if(!Can(desk[i],i>0))desk[i]=now.First(n=>!desk.Any(d=>Same(d,n)));
+            {
+                if(Can(desk[i],i>0))continue;
+                // The first job never needs a purchase. When every new offer is taken, the company's own gear for another number of
+                // days always works: there are three lengths, and the other two jobs can only take two of them.
+                var own=PlanFor(now[0],period,cashNow,ownsNow);
+                var more=Enumerable.Range(Shortest,Longest-Shortest+1).Select(days=>
+                    new Contract(now[0].Region,now[0].Fish,days,Target(period,seats,days,own.Day),now[0].Weather,now[0].Threat));
+                desk[i]=now.Concat(more).First(n=>Can(n,i>0) && !desk.Where((d,k)=>k!=i).Any(d=>Same(d,n)));
+            }
             return desk;
         }
         // How this company would fish an offer: with gear it owns if that can reach the quota, or else one purchase away. Null when neither works.

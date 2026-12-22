@@ -173,7 +173,7 @@ namespace Minnow
             GUILayout.Label("Heron is the Blue Heron, a bigger boat with a stern net, a packing line and a hold for 12 boxes. She replaces Tin Minnow from the next trip. Tin Minnow's net and line kit do not fit her.");
             if(b.CounterReady)GUILayout.Label(b.SimulatedFits?"Other trial orders affect the ledger only. Hull and deck models stay as they are.":
                 "Orders require host fitting approval. The current contract keeps all earned credit.");
-            for(int i=0;i<=(int)Installation.LineKit;i++)
+            for(int i=0;i<=(int)Installation.LineKit;i++) // The Northbound comes next, and is not for sale until she can sail here.
             {
                 var fit=(Installation)i;
                 if(!b.Trade.Offered(b,fit) || !b.CounterReady && !RealFit(fit))continue;

@@ -6,7 +6,7 @@ using System.IO;
 namespace Minnow
 {
     // Stable across gear assemblies. Translate their local enums explicitly.
-    public enum MarketFish : byte { Mackerel=1, Herring, Pollock, Cod, Halibut }
+    public enum MarketFish : byte { Mackerel=1, Herring, Pollock, Cod, Halibut, KingCrab }
     public enum Custody : byte { Wet, Well, Table, Cradle, Tub, Box, Bait, Lost }
     public readonly struct CargoItem
     {
@@ -25,19 +25,23 @@ namespace Minnow
             new CargoItem(Lot,Offset,School,Sample,Kind,Air,Grams,place,slot,ice<0?Ice:ice,Prepared||prepare,Supported||support);
         public int Fresh=>Kind switch {
             MarketFish.Mackerel=>2500, MarketFish.Herring=>3750, MarketFish.Cod=>Prepared?5000:4000,
-            MarketFish.Halibut=>5500, _=>throw new InvalidDataException("Unpriced species") };
+            MarketFish.Halibut=>5500, MarketFish.KingCrab=>1250, _=>throw new InvalidDataException("Unpriced species") };
+        // Crab is sold alive. Its Ice is the tick it went too long without water, and then it is worth half.
         public int Cents(int tick)
         {
+            if(Kind==MarketFish.KingCrab)return Ice<0?Fresh:Fresh/2;
             int age=(Ice<0?tick:Ice)-Air;
             return Fresh*(age>=24000?50:age>=12000?80:100)/100;
         }
         internal bool Valid(int tick,int slots)
         {
-            return Lot>0 && Offset>=0 && Offset<16 && School>=0 && Sample>=0 && Sample<64 &&
-                (byte)Kind>=1 && (byte)Kind<=5 && Kind!=MarketFish.Pollock && (!Prepared || Kind==MarketFish.Cod) &&
+            bool crab=Kind==MarketFish.KingCrab;
+            return Lot>0 && Offset>=0 && Offset<(crab?CommercialHold.LiveCount:16) && School>=0 && Sample>=0 && Sample<64 &&
+                (byte)Kind>=1 && (byte)Kind<=6 && Kind!=MarketFish.Pollock && (!Prepared || Kind==MarketFish.Cod) &&
                 Air>=0 && Air<=tick && (Ice==-1 || Ice>=Air && Ice<=tick) &&
                 Grams>0 && Grams<=500000 && (byte)Place<=(byte)Custody.Lost &&
-                (Place==Custody.Box ? Slot>=0 && Slot<slots && Ice>=0 : Slot==-1) &&
+                (crab ? Place==Custody.Well && Slot>=CommercialHold.LiveSlot && Slot<CommercialHold.LiveSlot+CommercialHold.LiveSlots :
+                    Place==Custody.Box ? Slot>=0 && Slot<slots && Ice>=0 : Slot==-1) &&
                 (Kind!=MarketFish.Halibut || Supported || Place==Custody.Wet || Place==Custody.Lost) &&
                 (Place!=Custody.Bait || Kind==MarketFish.Cod && Ice==-1 && !Prepared);
         }
@@ -47,6 +51,7 @@ namespace Minnow
                 p.Supported&&!Supported || p.Prepared&&!Prepared || p.Ice>=0 && (Ice!=p.Ice || Prepared!=p.Prepared) ||
                 p.Place==Custody.Box || p.Place==Custody.Bait || p.Place==Custody.Lost) return false;
             if(Place==Custody.Lost)return true;
+            if(Slot!=p.Slot && Kind==MarketFish.KingCrab)return false;
             if(Place==p.Place)return Ice!=p.Ice || Prepared!=p.Prepared || Supported!=p.Supported;
             return p.Place switch {
                 Custody.Wet=>Place==Custody.Well || Place==Custody.Table || Place==Custody.Cradle,
@@ -72,6 +77,8 @@ namespace Minnow
     // Only host landing adapters submit committed samples. No client command accepts a fish, grade or amount.
     public sealed class CommercialHold
     {
+        // Live wells of the Northbound. Their baskets come after the boxes and do not use up a box place.
+        public const int LiveSlot=20,LiveSlots=4,LiveCount=20; // Number of the first well, wells, and crab in a full one.
         readonly Dictionary<(long,int),CargoItem> items=new Dictionary<(long,int),CargoItem>();
         public int Trip {get;}
         public int Capacity {get;}
@@ -105,12 +112,18 @@ namespace Minnow
             if(next.Count>512)return false;
             var samples=new HashSet<(int,int)>();
             var bins=new Dictionary<int,(MarketFish kind,int count)>();
+            var wells=new Dictionary<int,long>(); // Basket in each live well.
             int grams=0,aboard=0,highest=-1;
             foreach(var p in next.Values)
             {
                 if(!samples.Add((p.School,p.Sample)))return false;
                 if(p.Place==Custody.Bait || p.Place==Custody.Lost || p.Place==Custody.Wet)continue;
                 grams=checked(grams+p.Grams);aboard++;
+                if(p.Kind==MarketFish.KingCrab)
+                {
+                    if(wells.TryGetValue(p.Slot,out long basket) && basket!=p.Lot)return false;
+                    wells[p.Slot]=p.Lot;continue;
+                }
                 if(p.Place!=Custody.Box && p.Place!=Custody.Tub)continue;
                 if(bins.TryGetValue(p.Slot,out var b) && (b.kind!=p.Kind || b.count>=4))return false;
                 bins[p.Slot]=(p.Kind,b.count+1);
@@ -133,7 +146,7 @@ namespace Minnow
                 int stamp=p.Air+(tick-p.Air>=12000?24000:12000);
                 if(NextDrop<0 || stamp<NextDrop)NextDrop=stamp;
             }
-            return Items.Where(p=>p.Place==Custody.Box || p.Place==Custody.Tub)
+            return Items.Where(p=>p.Place==Custody.Box || p.Place==Custody.Tub || p.Kind==MarketFish.KingCrab)
                 .GroupBy(p=>p.Slot).OrderBy(g=>g.Key).Select(g=>new CargoBatch{Slot=g.Key,Kind=g.First().Kind,
                     Count=g.Count(),Cents=g.Sum(p=>p.Cents(tick)),Fresh=g.Sum(p=>p.Fresh),Grams=g.Sum(p=>p.Grams)}).ToArray();
         }
