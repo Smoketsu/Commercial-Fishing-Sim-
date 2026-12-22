@@ -1,0 +1,132 @@
+using System.Collections;
+using System.IO;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace Minnow
+{
+    // The main menu, the changeable keys and the first-trip guide in the real scene. Also saves pictures when there is a screen.
+    public sealed class MainMenuSmoke
+    {
+        const BindingFlags Private=BindingFlags.Instance|BindingFlags.NonPublic;
+        const string Pref="minnow.keys";                    // Where the game keeps the keys.
+        static FieldInfo Field(string name)=>typeof(SeaTrial).GetField(name,Private); // Private field of the running game.
+
+        [UnityTest]
+        public IEnumerator BuoyCarriesTheMenuUntilATripStarts()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            yield return new WaitForSecondsRealtime(2);
+            var scene=trial.menuScene;
+            Assert.That(scene && scene.gameObject.activeInHierarchy,Is.True,"generate Sea Trial again to get the buoy");
+            for(int i=0;i<MenuScene.Boards;i++)
+            {
+                bool used=i<5 || i==MenuScene.Quit;         // Five options on the first page, with or without a saved company.
+                bool seen=scene.Face(i,trial.eyes,out var middle,out var right,out var down);
+                if(Application.isBatchMode && SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)continue;
+                Assert.That(seen,Is.EqualTo(used),"board "+i);
+                if(!seen)continue;
+                Assert.That(middle.x-right.magnitude>0 && middle.x+right.magnitude<Screen.width*.6f,Is.True,"board "+i+" is beside the panel");
+                Assert.That(middle.y>0 && middle.y<Screen.height,Is.True,"board "+i+" is on screen");
+                Assert.That(right.x>0 && down.y>0,Is.True,"board "+i+" faces the player, the right way up");
+                Assert.That(right.x,Is.GreaterThan(down.y*2),"board "+i+" is wide enough to read");
+            }
+            Assert.That(Vector3.Distance(trial.view.hull.position,trial.eyes.transform.position),Is.InRange(100f,160f),"Tin Minnow is far off");
+            yield return Picture("Home");
+            // The shark comes only now and then, so call it.
+            typeof(MenuScene).GetField("passAt",Private).SetValue(scene,Time.time-5);
+            yield return null;yield return null;
+            var shark=(Transform)typeof(MenuScene).GetField("shark",Private).GetValue(scene);
+            Assert.That(shark.gameObject.activeSelf,Is.True,"a shark is passing");
+            Assert.That(shark.position.y,Is.InRange(-1f,1f),"with its fin out of the water");
+            yield return Picture("Shark");
+            var turn=typeof(SeaTrial).GetMethod("Turn",Private); // Opens a page, as a board does.
+            var pages=turn.GetParameters()[0].ParameterType;
+            foreach(string name in new[]{"Company","Join","Practice","Settings"})
+            {
+                turn.Invoke(trial,new[]{System.Enum.Parse(pages,name)});
+                yield return new WaitForSecondsRealtime(.3f);
+                yield return Picture(name);
+            }
+            scene.Ring(FieldAudio.Load("Bell"),0);
+            yield return new WaitForSecondsRealtime(.3f);
+            yield return Picture("Rung");
+
+            trial.HostTrial();
+            yield return new WaitForSecondsRealtime(2);
+            Assert.That(trial.net.IsHost,Is.True);
+            Assert.That(scene.gameObject.activeSelf,Is.False,"no menu at sea");
+            Assert.That(trial.view.hull.position.magnitude,Is.LessThan(20),"Tin Minnow is back");
+            yield return Picture("First trip");
+            trial.net.Shutdown();
+            yield return new WaitForSecondsRealtime(1.5f);
+            Assert.That(scene.gameObject.activeSelf,Is.True,"back to the menu");
+        }
+
+        [UnityTest]
+        public IEnumerator ChangedKeysReachTheGame()
+        {
+            string old=PlayerPrefs.GetString(Pref,"");      // The tester's own keys, put back at the end.
+            var board=InputSystem.AddDevice<Keyboard>();
+            // Lets the pretend keyboard work while another window has the focus. Both are put back at the end.
+            var settings=InputSystem.settings;
+            var away=settings.backgroundBehavior;var editor=settings.editorInputBehaviorInPlayMode;
+            settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            try
+            {
+                PlayerPrefs.SetString(Pref,"E=F;F=E");
+                yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+                yield return null;
+                Assert.That(Keys.Changed,Is.True);
+                InputSystem.QueueStateEvent(board,new KeyboardState(Key.F));
+                InputSystem.Update();
+                Assert.That(board.eKey.isPressed,Is.True,"F now does the job of E");
+                Assert.That(board.fKey.isPressed,Is.False,"and not its own");
+                InputSystem.QueueStateEvent(board,new KeyboardState(Key.E,Key.W));
+                InputSystem.Update();
+                Assert.That(board.fKey.isPressed && board.wKey.isPressed && !board.eKey.isPressed,Is.True,"E does the job of F, and W is untouched");
+                InputSystem.QueueStateEvent(board,new KeyboardState());
+                InputSystem.Update();
+
+                // Choosing a key: the press is taken for the setting and never reaches the game.
+                Keys.Ask("R");
+                InputSystem.QueueStateEvent(board,new KeyboardState(Key.L));
+                InputSystem.Update();
+                Assert.That(Keys.Waiting,Is.Null);
+                Assert.That(board.lKey.isPressed || board.rKey.isPressed,Is.False);
+                InputSystem.QueueStateEvent(board,new KeyboardState());
+                InputSystem.Update();
+                InputSystem.QueueStateEvent(board,new KeyboardState(Key.L));
+                InputSystem.Update();
+                Assert.That(board.rKey.isPressed,Is.True,"L now does the job of R");
+                Keys.Reset();
+                Assert.That(Keys.Changed,Is.False);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(board);
+                settings.backgroundBehavior=away;settings.editorInputBehaviorInPlayMode=editor;
+                PlayerPrefs.SetString(Pref,old);PlayerPrefs.Save();
+            }
+        }
+
+        static IEnumerator Picture(string name)
+        {
+            if(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)yield break;
+            yield return new WaitForEndOfFrame();
+            string folder=Path.Combine(Application.temporaryCachePath,"MainMenu"); // Same place as the other tests' pictures.
+            Directory.CreateDirectory(folder);
+            var shot=ScreenCapture.CaptureScreenshotAsTexture();
+            File.WriteAllBytes(Path.Combine(folder,name+".png"),shot.EncodeToPNG());
+            Object.Destroy(shot);
+            Debug.Log("Picture: "+Path.Combine(folder,name+".png"));
+        }
+    }
+}

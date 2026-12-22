@@ -151,7 +151,7 @@ namespace Minnow
                 c.Kind==ReturnKind.Late ? "DEADLINE PASSED     /     Tow dispatched" :
                 "CREW RECOVERED     /     Tow dispatched";
             GUI.Box(new Rect(width/2-236,height-92,472,28),title);
-            GUI.Label(new Rect(26,height-48,530,28),net.IsHost ? "Space    Skip for crew        Esc    Menu":"Esc    Menu");
+            GUI.Label(new Rect(26,height-48,530,28),net.IsHost ? Keys.Say("Space    Skip for crew        Esc    Menu"):"Esc    Menu");
             if(menu && GUI.Button(new Rect(width/2-90,height/2-18,180,36),"Disconnect")) net.Shutdown();
         }
     }

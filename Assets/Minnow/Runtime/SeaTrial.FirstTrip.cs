@@ -1,0 +1,56 @@
+using UnityEngine;
+using Box=Minnow.DeckLayout.Box;
+
+namespace Minnow
+{
+    // Draws the first-trip guide: one card at sea and one line on the pier's desk. Core/FirstTrip.cs decides what it says.
+    // Guide: Docs/Main-Menu.md.
+    public sealed partial class SeaTrial
+    {
+        const string GuidePref="minnow.guide"; // Where the switch is kept on this computer.
+        bool guideOn=true;      // The player wants the guide. Turns itself off after the first signed payroll.
+        GUIStyle guideText;     // The advice: small, and wrapped over several lines. Made on first use.
+
+        // The first contract's first day, or rod practice on Tin Minnow. Other gear and later days have help of their own.
+        bool Guided=>guideOn && !Deck.Big && Rigged==RailKit.None && IceNow==null &&
+            (board==null || board.Period==1 && board.Days.Count<2 && board.Stage!=TripStage.Paid);
+        TripStep GuideStep=>FirstTrip.Step(board,latest.DayClock,latest.Fishing,latest.Hull);
+        // What to do about a step. rod: the phase of the rod this player holds, or null.
+        string GuideAdvice(TripStep step,RodPhase? rod)=>Keys.Say(FirstTrip.Advice(step,board!=null && board.Seat(Me)==board.Captain,
+            latest.Pilot!=0,rod,latest.Fishing.Hold,latest.Ice!=0,board!=null && board.Tied,board==null?"":board.Label(board.Captain)));
+        void SetGuide(bool on)
+        {
+            if(on==guideOn)return;
+            guideOn=on;PlayerPrefs.SetInt(GuidePref,on?1:0);PlayerPrefs.Save();
+        }
+
+        // The card at sea, on the right under the voice readouts. w: screen width in readout units.
+        void GuideCard(float w)
+        {
+            if(!Guided)return;
+            var step=GuideStep;
+            int rail=latest.Fishing.Owned(Me); // The rod this player holds, or below nought.
+            string title=step==TripStep.Done?"That is the whole job":$"{(int)step+1} of {FirstTrip.Titles.Length}   {FirstTrip.Titles[(int)step]}";
+            if(guideText==null)guideText=new GUIStyle(type){wordWrap=true,fontStyle=FontStyle.Normal,alignment=TextAnchor.UpperLeft,fontSize=16};
+            guideText.normal.textColor=paper;
+            measure.text=GuideAdvice(step,rail>=0?latest.Fishing.At(rail).Phase:(RodPhase?)null);
+            const float wide=316;              // Width of the card.
+            float high=guideText.CalcHeight(measure,wide-28)+46;
+            if(!layout.Place(w-wide-18,94,wide,high,out Box b))return;
+            var back=deep;back.a=contrast;
+            Solid(b.X,b.Y,b.W,b.H,back);Solid(b.X,b.Y,4,b.H,honey);
+            Print(new Rect(b.X+14,b.Y+6,b.W-24,28),title,18,honey);
+            GUI.Label(new Rect(b.X+14,b.Y+36,b.W-28,b.H-40),measure,guideText);
+        }
+        // The same step at the desk, above the books.
+        void GuideDesk()
+        {
+            if(guideOn && (board.Days.Count>1 || board.Period>1 || board.Stage==TripStage.Paid))SetGuide(false); // They know the job now.
+            if(!Guided)return;
+            var step=GuideStep;
+            if(step==TripStep.Done)return;
+            GUILayout.Label($"<size=16><b><color=#ffc457>FIRST TRIP     {(int)step+1} of {FirstTrip.Titles.Length}     {FirstTrip.Titles[(int)step]}</color></b></size>\n{GuideAdvice(step,null)}");
+            GUILayout.Space(6);
+        }
+    }
+}

@@ -1,4 +1,4 @@
-"""Builds the main menu's bell buoy and bakes its textures. Run: python Tools/Menu/buoy.py (needs the bpy package, 5.x).
+"""Builds the main menu's bell buoy, its seal rock and its shark, and bakes their textures. Run: python Tools/Menu/buoy.py (needs the bpy package, 5.x).
 
 Writes MenuBuoy.fbx and its three HDRP maps to Assets/Minnow/Art/Astra/MenuBuoy, in the layout AstraModels.cs imports.
 The boards carry no words. Runtime/MenuBuoy.cs finds them as "Board 0" to "Board 6" and "Board Quit", tilts and rocks
@@ -69,6 +69,8 @@ BARE = (.2, .11, .055)                      # wood under chipped paint
 GREEN, ORANGE, BLUE, PLANK, CRIMSON = (paint(name, c, .6, 0, .28, BARE, 3, .35, True) for name, c in (
     ("Green board", (.03, .16, .14)), ("Orange board", (.85, .27, .03)), ("Blue board", (.04, .14, .26)),
     ("Plank", (.7, .55, .34)), ("Red board", (.5, .05, .03))))
+STONE = paint("Stone", (.2, .17, .15), .85, 0, .3, None, 3, .5)
+SKIN = paint("Shark skin", (.085, .115, .15), .4, 0, .12, None, 4, .05)
 TRIM = paint("Trim", (.95, .87, .66), .55, 0, .12, None, 9, .05)        # painted border on dark boards
 DARK_TRIM = paint("Dark trim", (.12, .04, .015), .6, 0, .1)             # and on light ones
 
@@ -251,6 +253,44 @@ for i, (colour, trim, point, x, wide) in enumerate(SIGNS):
     board(str(i), (x, -1.17 - .02 * (i % 2), 4.05 - .485 * i), wide, .44, colour, trim, point)
 board("Quit", (-.98, -1.55, .7), 1, .34, PLANK, DARK_TRIM)
 
+# The seal rock: a ball with slices taken off, and a flat top to lie on. It stands apart so the buoy bakes no shadow on it.
+ROCK_AT = Vector((12, 0, 0))                # where it is built, moved back to nought at the end
+bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1, location=ROCK_AT)
+rock = bpy.context.object
+points = np.array([v.co for v in rock.data.vertices])
+cuts = np.random.default_rng(3)             # the same slices on every run
+for _ in range(9):
+    out = cuts.normal(size=3)               # direction a slice faces
+    out /= np.linalg.norm(out)
+    points -= np.maximum(points @ out - cuts.uniform(.6, .8), 0)[:, None] * out
+points[:, 2] = np.minimum(points[:, 2], .62)
+points *= (2.3, 1.43, 1.35)                 # half width, half depth and height, metres. The top is .84 m up.
+for v, co in zip(rock.data.vertices, points):
+    v.co = co
+keep(rock, STONE, "Rock", 0, False)
+
+# The shark swims along +x with its back .16 m under the water, so only the two fins show.
+SHARK_AT = Vector((20, 0, 0))               # where it is built, moved back to nought at the end
+
+
+def fin(at, high, root, rake, thick):
+    """An upright swept fin. at: middle of its base along the back. root: its length there. rake: how far the tip trails."""
+    edge = [(root * .55, -.35), (root * .36, high * .35), (root * .08, high * .72), (-rake * .55, high * .96), (-rake, high),
+            (-rake * .72, high * .8), (-root * .27, high * .42), (-root * .33, high * .15), (-root * .45, -.35)]
+    count = len(edge)
+    # Thick in the front third, thin at every edge.
+    corners = [(x + at, side * thick * (1 - max(z, 0) / high * .85) * (1 if i in (1, 2) else .15), z)
+               for side in (-1, 1) for i, (x, z) in enumerate(edge)]
+    piece = mesh(corners, [tuple(range(count)), tuple(range(2 * count - 1, count - 1, -1))] +
+                 [(i, i + count, (i + 1) % count + count, (i + 1) % count) for i in range(count)])
+    piece.location = SHARK_AT
+    return keep(piece, SKIN, "Shark", .02)
+
+
+fin(0, .76, .84, .5, .07)                   # back fin
+fin(-1.4, .34, .36, .27, .03)               # tip of the tail
+ball(SHARK_AT + Vector((0, 0, -.42)), (1.5, .27, .25), SKIN, "Shark", detail=24)
+
 # Join each group into one object with the modifiers applied. Boards and the bell keep their own middle to turn about.
 finished = []
 for name, pieces in groups.items():
@@ -325,14 +365,14 @@ shine = bake("EMIT")[..., 0]
 save("Mask", np.stack([shine, shade, np.zeros_like(shine), smooth], -1), "RGBA")
 
 # Zero each moving part on its own middle, as Unity turns it about that point.
-PIVOTS = {"Bell": (0, 0, 5.86), "Clapper": (0, 0, 5.4), "Gull": (0, 0, 7)}
+PIVOTS = {"Bell": (0, 0, 5.86), "Clapper": (0, 0, 5.4), "Gull": (0, 0, 7), "Rock": ROCK_AT, "Shark": SHARK_AT}
 for whole in finished:
     at = Vector(PIVOTS.get(whole.name, (0, 0, 0)))
     if whole.name.startswith("Board"):
         low, high = (Vector(f(c[k] for c in whole.bound_box) for k in range(3)) for f in (min, max))
         at = (low + high) / 2
     whole.data.transform(whole.matrix_world.Translation(-at))
-    whole.location = at
+    whole.location = (0, 0, 0) if whole.name in ("Rock", "Shark") else at
 bpy.ops.export_scene.fbx(filepath=str(FOLDER / "MenuBuoy.fbx"), use_selection=True, object_types={"MESH"}, axis_forward="-Z",
                          axis_up="Y", bake_space_transform=True, apply_scale_options="FBX_SCALE_ALL", mesh_smooth_type="FACE", use_tspace=True)
 print("Menu buoy:", sum(len(o.data.loop_triangles) or len(o.data.polygons) for o in finished), "faces,", [o.name for o in finished])

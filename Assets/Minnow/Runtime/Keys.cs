@@ -21,6 +21,9 @@ namespace Minnow
         static bool on;                                          // Listening to the keyboard.
         /// <summary>The game key that is waiting for a new key, or null.</summary>
         public static string Waiting {get;private set;}
+        /// <summary>A key is being chosen, or was a moment ago. Menus must not act on that press as well.</summary>
+        public static bool Busy=>Waiting!=null || Time.frameCount-chosenAt<3;
+        static int chosenAt=-10;                                 // Frame of the last choice.
         /// <summary>What to tell the player about the last change. Empty when there is nothing to say.</summary>
         public static string Note {get;private set;}="";
         public static bool Changed=>map.Changed;
@@ -61,7 +64,7 @@ namespace Minnow
             foreach(var key in board.allKeys)
             {
                 if(key==null || !Down(board,key.keyCode,sent))continue;
-                sent.handled=true;
+                sent.handled=true;chosenAt=Time.frameCount;
                 string game=Waiting,name=key.keyCode.ToString(); // The key being changed, and the one pressed.
                 if(key.keyCode==Key.Escape){Waiting=null;Note="";return;}
                 string other=null;                               // Whose key this was, when it was taken.
