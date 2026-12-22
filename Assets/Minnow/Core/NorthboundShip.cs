@@ -74,7 +74,7 @@ namespace Minnow
 
         public readonly CrabPot[] Pots=new CrabPot[PotCount];
         public readonly Basket[] Live=new Basket[Baskets];
-        public readonly int[] Stock=new int[CrabGround.All.Length]; // Keepers left on each ground.
+        public readonly int[] Stock=new int[CrabGround.All.Length]; // Keepers left on each ground. Host only: a guest's copy is always full.
         public int Rail {get;private set;}=-1;        // Pot on the launcher or its line, -1 when the rail is clear.
         public int Table {get;private set;}           // Crab waiting on the sorting table.
         public bool Power {get;private set;}=true;    // Winch and tank pump have electricity.
@@ -111,15 +111,17 @@ namespace Minnow
             Math.Min(PerBasket,(clock-p.Since)*PerBasket/(SoakTicks*(p.Ground==0?PoorBottom:1)));
         int Crab(in CrabPot p,int clock)=>Math.Min(Soaked(p,clock),p.Ground==0?PerBasket:Stock[p.Ground-1]);
 
-        // The pot in the water the launcher can hook now, or -1. hull: the boat now.
-        int Buoy(Frame hull)
+        // The pot in the water worth lifting next, or -1: the fullest, and the closest of equals.
+        // hull: the boat now. clock: trip clock. reach: how far from the launcher to look, metres.
+        int Buoy(Frame hull,int clock,float reach=BuoyReach)
         {
-            int best=-1;float near=BuoyReach;V rail=hull.World(NorthboundHull.Launcher);
+            int best=-1,most=0;float near=0;V rail=hull.World(NorthboundHull.Launcher); // Best pot so far, its crab and its distance.
             for(int i=0;i<PotCount;i++)
             {
                 if(Pots[i].State!=CrabPotState.Down)continue;
-                float d=Inlet.Range(Pots[i].Point,rail);
-                if(d<=near){near=d;best=i;}
+                float d=Inlet.Range(Pots[i].Point,rail);int crab=Crab(Pots[i],clock);
+                if(d>reach || best>=0 && (crab<most || crab==most && d>=near))continue;
+                best=i;most=crab;near=d;
             }
             return best;
         }
@@ -141,7 +143,7 @@ namespace Minnow
             if(guide || Near(feet,NorthboundHull.Brake,1.1f))
             {
                 if(Rail>=0)return guide && (Pose.Phase==SetPhase.Feeding || Pose.Phase==SetPhase.Landing && Pose.Seated)?CrabJob.Lead:CrabJob.None;
-                if(buoy && Table==0)return CrabJob.Recover;
+                if(buoy && Table==0)return Full?CrabJob.None:CrabJob.Recover; // A fifth catch would stay on the table for good.
                 return Stowed>=0?CrabJob.Launch:CrabJob.None;
             }
             if(Table>0 && !Full && Near(feet,NorthboundHull.Sorting,1.3f))return CrabJob.Sort;
@@ -162,7 +164,7 @@ namespace Minnow
         internal bool Use(int seat,V feet,CrabJob expected,Frame hull,bool red,int clock,out V moved)
         {
             moved=feet;
-            int buoy=Buoy(hull);
+            int buoy=Buoy(hull,clock);
             if(expected==CrabJob.None || Context(seat,feet,buoy>=0,red,out int arg)!=expected)return false;
             switch(expected)
             {
@@ -272,22 +274,19 @@ namespace Minnow
                 Pots[Rail]=default;hosts[Rail]=null;Table=landing;Rail=-1;
             }
         }
-        // Finds the pot worth lifting next: the fullest, and the closest of equals.
+        // Fills the readout: the pot that E would lift here, or the best one to steer to when none is in reach.
         void Search(Frame hull,int clock)
         {
             BuoyRange=-1;BuoyCrab=0;
-            V rail=hull.World(NorthboundHull.Launcher);
-            foreach(var p in Pots)
-            {
-                if(p.State!=CrabPotState.Down)continue;
-                int range=(int)Inlet.Range(p.Point,rail),crab=Crab(p,clock);
-                if(BuoyRange>=0 && (crab<BuoyCrab || crab==BuoyCrab && range>=BuoyRange))continue;
-                BuoyRange=range;BuoyCrab=crab;
-                V to=p.Point-rail;BuoyBearing=((int)(MathF.Atan2(to.X,to.Z)*57.29578f)+360)%360;
-            }
+            int pot=Buoy(hull,clock);
+            if(pot<0)pot=Buoy(hull,clock,float.MaxValue);
+            if(pot<0)return;
+            V to=Pots[pot].Point-hull.World(NorthboundHull.Launcher); // From the launcher to the buoy.
+            BuoyRange=(int)Inlet.Range(to,V.Zero);BuoyCrab=Crab(Pots[pot],clock);
+            BuoyBearing=((int)(MathF.Atan2(to.X,to.Z)*57.29578f)+360)%360;
         }
-        // A buoy is close enough to hook.
-        public bool Hooks(Frame hull)=>Buoy(hull)>=0;
+        // A buoy is close enough to hook. The clock only decides which one, so any clock does here.
+        public bool Hooks(Frame hull)=>Buoy(hull,0)>=0;
 
         // Books every newly latched basket, and the lost grade of a booked one. commit: changes the company's hold
         // and says whether it accepted. Null in practice, where baskets are only counted.
@@ -299,6 +298,8 @@ namespace Minnow
                 ref var b=ref Live[i];
                 if(b.Place!=BasketPlace.Well || !b.Latched || b.Booked && (b.Marked || b.LostAt==0))continue;
                 var crab=new CargoItem[b.Count];
+                // Basket numbers count from 1, so they can match the lot or school number of a fish. Nothing fills her
+                // boxes yet. Whoever adds that must keep the two kinds of number apart.
                 for(int n=0;n<b.Count;n++) // Crab has no school, so its basket number stands in for one.
                     crab[n]=new CargoItem(b.Id,n,b.Id,n,MarketFish.KingCrab,b.Air,CrabGrams,Custody.Well,
                         CommercialHold.LiveSlot+b.Where,b.LostAt==0?-1:b.LostAt);
@@ -396,8 +397,7 @@ namespace Minnow
             }
             if(s.Held(seat)>=0)return "Live crab   /   Intake hatch or a free well     G  Put down";
             bool post=V.DistanceSquared(feet,NorthboundHull.Guide)<1.21f || V.DistanceSquared(feet,NorthboundHull.Brake)<1.21f;
-            if(post)return s.Rail>=0?Rail(s):s.Table>0?"Clear the sorting table first":null;
-            if(s.Table>0 && s.Full && V.DistanceSquared(feet,NorthboundHull.Sorting)<1.7f)return "All four live wells are taken";
+            if(post)return s.Rail>=0?Rail(s):s.Table>0?"Clear the sorting table first":hooks && s.Full?"All four baskets are in use":null;
             return null;
         }
         // What the pot at the rail needs next.
@@ -415,6 +415,8 @@ namespace Minnow
                 case SetPhase.Power:case SetPhase.Hauling:return "Hold LMB  Haul";
                 default:return s.Pose.Seated?"Shut the table latch from the rail":
                     s.Pose.LowerTick>=0?"Pot coming down on the table":
+                    // The brake takes a new press. LMB still held from the haul does nothing.
+                    s.Winding && s.Pose.BrakeTick<0?"Let go of LMB, then hold it to brake":
                     "Hold LMB  Brake     RMB  Pull the pot in     Release LMB  Lower";
             }
         }

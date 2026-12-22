@@ -228,6 +228,40 @@ namespace Minnow
             Check(ship.Table>=3 && ship.Table<=6,"little crab off the ground, got "+ship.Table);
         });
 
+        // Two pots in reach at once, and a winch hand who does not let go after the haul.
+        static void NorthboundPrompts()=>OnNorthbound(()=>
+        {
+            var t=new CrabTrip(2);var ship=t.Ship;V home=t.Hull.Origin;
+            t.Stand(1,NorthboundHull.Brake);t.Stand(2,NorthboundHull.Guide);
+            t.Must(1,CrabJob.Launch);t.Work(1,2,"set the first");
+            t.Hull=Ship(home+new V(0,0,14));
+            t.Must(1,CrabJob.Launch);t.Work(1,2,"set the second");
+            t.Hull=Ship(home+new V(0,0,8));
+            int clock=t.W.Fishing.Hold.Clock; // Trip clock now.
+            ship.Pots[0].Since=clock-NorthboundShip.SoakTicks;ship.Pots[1].Since=clock-NorthboundShip.SoakTicks/2;
+            t.Run(20);Check(ship.BuoyCrab==20 && ship.BuoyRange>=7,"the fuller of two pots in reach, not the nearer");
+            t.Hull=Ship(home+new V(0,0,16));
+            t.Run(20);Check(ship.BuoyCrab==10 && ship.BuoyRange<3,"a pot in reach comes before a fuller one out of reach");
+            t.Hull=Ship(home+new V(0,0,8));
+            t.Must(1,CrabJob.Recover);Check(ship.Rail==0,"the pot on the readout comes up");
+            string Hint(NorthboundShip s)=>CrabGuide.Hint(s,0,t.W.Crew[0].Pos,false,false); // The winch hand's prompt on this copy.
+            NorthboundShip Guest(){int epoch=-1,tick=0;return NorthboundShip.Read(ship.Write(1,1),ref epoch,ref tick);}
+            for(int n=0;n<9000 && ship.Pose.Phase!=SetPhase.Landing;n++)
+            {
+                t.Inputs[0].Keys=Buttons.Reel;t.Inputs[1].Keys=ship.Pose.Phase<SetPhase.Feeding?Buttons.Ease:0;
+                if(ship.Pose.Phase==SetPhase.Feeding)t.Do(2,CrabJob.Lead);
+                t.Run();
+            }
+            t.Run(400);
+            Check(ship.Pose.BrakeTick<0 && Hint(ship).StartsWith("Let go of LMB") && Hint(Guest())==Hint(ship),"the held key does not brake, "+Hint(ship));
+            t.Inputs[0].Keys=0;t.Run();
+            Check(Hint(ship).StartsWith("Hold LMB  Brake") && Hint(Guest())==Hint(ship),"ready to brake");
+            t.Inputs[0].Keys=Buttons.Reel;t.Run();
+            Check(ship.Pose.BrakeTick>=0 && Hint(ship).StartsWith("Hold LMB  Brake"),"a new press brakes");
+            t.Inputs[0].Keys=0;t.Run();t.Work(1,2,"lift");
+            Check(ship.Table==20 && Guest().Table==20,"its crab is on the table, also for guests");
+        });
+
         static void NorthboundTrouble()=>OnNorthbound(()=>
         {
             var t=new CrabTrip(2);var ship=t.Ship;
@@ -274,11 +308,14 @@ namespace Minnow
             Check(ship.Live[0].LostAt!=0 && ship.Stow(Commit) && !ship.Stow(Commit) &&
                 hold.Batches(t.W.Fishing.Hold.Clock).Single().Cents==12500,"a lost grade halves the price once");
             t.Cool();t.Stand(1,NorthboundHull.Service);t.Must(1,CrabJob.Power);
-            // Four baskets fill her. The fifth pot can come aboard, but its crab has nowhere to go.
+            // Four baskets fill her. A fifth pot stays in the water with its crab.
             for(int n=1;n<4;n++){Catch();t.ToWell(1,n);}
             Check(ship.Full && ship.Stow(Commit) && hold.Aboard==80 && hold.Used==0,"four baskets");
-            Catch();t.Stand(1,NorthboundHull.Sorting);
-            Check(!t.Do(1,CrabJob.Sort) && ship.Stock[1]==0,"no fifth basket, and the ground is fished out");
+            Check(ship.Stock[1]==0,"the ground is fished out");
+            ship.Stock[1]=20;t.Stand(1,NorthboundHull.Brake);t.Stand(2,NorthboundHull.Guide);
+            t.Must(1,CrabJob.Launch);t.Work(1,2,"set the fifth");t.Run(NorthboundShip.SoakTicks+10);
+            Check(ship.Hooks(t.Hull) && ship.BuoyCrab==20 && !t.Do(1,CrabJob.Recover) && ship.Rail<0 && ship.Table==0 && ship.Stock[1]==20,"no fifth lift");
+            Check(CrabGuide.Hint(ship,0,t.W.Crew[0].Pos,true,false)=="All four baskets are in use","says why");
             // What guests see.
             t.Stand(1,NorthboundHull.Brake);
             byte[] data=ship.Write(3,100);int epoch=-1,tick=0;

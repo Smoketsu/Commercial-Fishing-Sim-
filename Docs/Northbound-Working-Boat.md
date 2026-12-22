@@ -25,6 +25,9 @@ The 34 m Northbound is getting her place in the main game: she sails, sets and l
 
 What can go wrong:
 
+- With all four baskets in use no more pots can be lifted.
+- When several buoys are in reach, the readout shows the fullest pot, and that one comes up.
+- Let go of LMB after the haul. The brake needs a new press.
 - Above 3 knots the pot stops until the boat slows down.
 - A pot that is not braked in time swings past the table. After 20 seconds it hangs over the water again for another try.
 - Crab that was in a well loses half its value after 60 seconds without moving water. Water gives the time back at the same rate, but a lost grade stays lost.
@@ -53,6 +56,8 @@ What can go wrong:
 | `NorthboundHull.RudderForce`, `YawDamping`, `Inertia` | 45 kN, 45, (99, 102, 9.6) | How she turns, pitches and rolls |
 
 Not built: nothing aboard fills her 20 boxes yet, bait is free and always ready, and ice does not form on her. The live tank practice counts Reserve Air as a backup, and she does not have it yet. Two power units are kept free for heating against ice.
+
+She needs four cleared contracts, but a company can clear only three today. Contract signing raises that limit. Once it is in, the second part needs a test that buys her through the normal shop.
 
 One balance point to decide: four baskets are at most $1,000 a day, and a Blue Heron with twelve boxes of herring brings $1,800 for a boat that costs a third as much.
 
