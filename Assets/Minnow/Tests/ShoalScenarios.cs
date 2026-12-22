@@ -235,11 +235,13 @@ namespace Minnow
             var sea=new Flat();var none=new Command[6];
             int runs=0,refused=0,aground=0,alone=0;           // Tows tried, launches that could not come, boats left touching, boats that floated off first.
             // Puts her on the bottom at the origin of a chart, calls the launch and runs until it leaves. False when she does not touch.
-            // hard: strikes at 5 m/s and is dug in. Otherwise she touches at 1 m/s and lies there, never held.
-            bool Tow(Boat boat,float heading,Func<V,float> depth,bool hard,string who)
+            // way: 0 strikes at 5 m/s and is dug in. 1 touches at 1 m/s and lies there, never held, until the line pulls.
+            // 2 is like 1, but she comes afloat by herself as soon as the hand starts to tie the line.
+            bool Tow(Boat boat,float heading,Func<V,float> depth,int way,string who)
             {
                 Deck.Use(boat);
-                who=(hard?"hard, ":"gentle, ")+who;
+                bool hard=way==0;
+                who=new[]{"hard, ","gentle, ","lifted, "}[way]+who;
                 var h=new Keelboat(V.Zero,heading,0){Bottom=depth,Wall=false};
                 var w=new Watch();w.Join(1);w.StartTrip(32);w.Bed=depth;
                 // The trough of a swell drops her on the bottom, and she lies there.
@@ -254,7 +256,7 @@ namespace Minnow
                 for(int i=0;i<12000;i++)
                 {
                     // After a gentle touch she lies in the trough until the line pulls. The physics takes over from there.
-                    bool lying=!hard && !pulled;
+                    bool lying=way==1?!pulled:way==2 && w.Tug.Stage<TowStage.Tying;
                     V pull=w.Tug.Pull(lying?low:h.Pose);pulled|=pull!=V.Zero;
                     h.Anchor=w.Held?w.HeldAt:lying?V.Zero:(V?)null;h.TowAt=w.Tug.Cleat;h.Tow=pull;
                     h.Step();
@@ -278,9 +280,11 @@ namespace Minnow
                 // Two shores that meet in a corner. The line is made fast to one side of the way out.
                 float Corner(V p){float gap=Min(11-p.X,7+p.Z);return gap<=0?0:Min(9,.0393f*gap*gap);}
                 float Floored(V p){float z=Corner(p);return z<=0?0:Max(1.75f,z);}
-                foreach(bool hard in new[]{true,false})
+                float Shelf(V p){float z=Corner(p);return z>0 && z<3?1.2f:z;} // Afloat on it, with too little water to be let go.
+                foreach(int way in new[]{0,1,2})
                 {
-                    Check(Tow(Boat.TinMinnow,225,Corner,hard,"corner: ") && Tow(Boat.TinMinnow,225,Floored,hard,"corner with a floor: "),"both corners put her on the bottom");
+                    Check(Tow(Boat.TinMinnow,225,Corner,way,"corner: ") && Tow(Boat.TinMinnow,225,Floored,way,"corner with a floor: "),"both corners put her on the bottom");
+                    Check(Tow(Boat.TinMinnow,225,Shelf,way,"corner with a shelf: "),"the shelf puts her on the bottom");
                     foreach(var boat in new[]{Boat.TinMinnow,Boat.BlueHeron})
                     {
                         Deck.Use(boat);
@@ -296,14 +300,14 @@ namespace Minnow
                                             float gap=open>180?Max(a,b):Min(a,b);
                                             return gap<=0?0:Max(floor,Min(9,.0393f*gap*gap));
                                         }
-                                        Tow(boat,heading,Shore,hard,$"{boat}, {open} degrees, {off} m off, heading {heading}, floor {floor}: ");
+                                        Tow(boat,heading,Shore,way,$"{boat}, {open} degrees, {off} m off, heading {heading}, floor {floor}: ");
                                     }
                     }
                 }
             }
             finally{Deck.Use(Boat.TinMinnow);}
             Console.WriteLine($"  {runs} corners, {refused} without a launch, {alone} afloat before the tow, {aground} left touching");
-            Check(runs>1600 && refused==0 && alone==0 && aground==0,"corners");
+            Check(runs>2400 && refused==0 && alone==0 && aground==0,"corners");
         }
         static void TowRules()
         {

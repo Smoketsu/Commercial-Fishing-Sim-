@@ -70,7 +70,7 @@ The launch, in `Core/TowLaunch.cs`:
 | `Stern` | 0 or 1 | 1 when the line goes to the boat's stern, 0 for the bow. The launch uses the end nearer deep water |
 | `Point`, `Velocity`, `Heading` | m, m/s, degrees | Where she is, how she moves, and where her bow points |
 | `room` | 40 m, then 28 (Tin Minnow) or 34 (Blue Heron) | Deep water the launch looks for past the edge of the shallows. With less she isn't sent |
-| `blocked` | | The boat is afloat, and the launch is past the goal with shallows close ahead. She stops there, and lets go once the boat is clear |
+| `end` | | The launch is past the goal with shallows close ahead. She then lets go as soon as the boat is clear, but shallows never stop her |
 | `aside`, `along` | m and direction | How far the launch is from the middle of the clear way out, and the direction she pulls to edge back to it |
 | `Course`, `Goal`, `Entry` | degrees, m, m | Bearing to deep water, where the boat is let go once she also has 1 m under the keel and nothing touches, and where the launch came from |
 | `Watch.Tug` | | Host only: the launch |
