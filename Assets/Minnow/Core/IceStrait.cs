@@ -78,6 +78,12 @@ namespace Minnow
         const int Mackerel=24; // Fish in each mackerel school on a new day.
 
         // Metres from p to the nearest coast, berg or chart edge. Negative inside one.
+        // Only the map's edges. The shores and bergs have collision shapes.
+        public float Bare(V p)
+        {
+            V a=EN(p);
+            return Min(Min(a.X,Width-a.X),Min(a.Z,Height-a.Z));
+        }
         public float Clearance(V p)
         {
             p=Fishery.Flat(p);

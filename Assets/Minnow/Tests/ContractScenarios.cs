@@ -152,17 +152,17 @@ namespace Minnow
                 }
                 // Sail at the reef, a buoy, an island and all four edges. The boat always stops short, and a clear course is never touched.
                 foreach(var goal in new[]{BellWater.Reef,BellWater.Low,BellWater.P(900,400),BellWater.P(2100,1000),BellWater.P(1300,1600),BellWater.P(1200,-100)})
-                foreach(float room in new[]{3f,3.5f})
+                foreach(bool big in new[]{false,true}) // Tin Minnow, then the Blue Heron.
                 {
                     V at=BellWater.P(1300,740);if(goal==BellWater.Low)at=BellWater.P(520,570);
                     for(int k=0;k<60*400;k++)
                     {
-                        at+=Region.Fend(at,V.Normalize(goal-at)*5,room)*Motor.Dt;
-                        if(BellWater.Map.Clearance(at)<room-3.2f)throw new Exception("ran aground "+BellWater.EN(at));
+                        at+=Region.Fend(at,V.Normalize(goal-at)*5,big?3.5f:3,big?10:6.3f)*Motor.Dt;
+                        if(BellWater.Map.Clearance(at)<(big?.3f:-.2f) || BellWater.Map.Bare(at)<(big?9.8f:6.1f))throw new Exception("ran aground "+BellWater.EN(at));
                     }
                 }
                 V speed=new V(5,.4f,1); // Metres a second, with some heave.
-                foreach(var route in BellWater.Routes)foreach(var stop in route.Skip(1))Check(Region.Fend(stop,speed,3.5f)==speed,"clear course");
+                foreach(var route in BellWater.Routes)foreach(var stop in route.Skip(1))Check(Region.Fend(stop,speed,3.5f,10)==speed,"clear course");
                 Check(!Region.Shoal(Harbor.Berth) && !Region.Shoal(deep) && Region.Shoal(BellWater.Reef+V.UnitX*130),"shoal warning");
                 // A net trip finds herring, and rods cannot reach them.
                 var w=new Watch();w.StartTrip(5);w.EnableGrounds(5);
@@ -181,7 +181,7 @@ namespace Minnow
             }
             finally{Region.Use(RegionId.GullInlet);}
             Check(Page(chart).SequenceEqual(home),"chart back home");
-            Check(Region.Fend(BellWater.Reef,V.UnitX,3)==V.UnitX && Soundings.Depth(deep)==gull && Banks.All.Length==12 && InletShore.Open(deep,true),"back in Gull Inlet");
+            Check(Region.Fend(BellWater.Reef,V.UnitX,3,6.3f)==V.UnitX && Soundings.Depth(deep)==gull && Banks.All.Length==12 && InletShore.Open(deep,true),"back in Gull Inlet");
         }
     }
 }

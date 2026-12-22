@@ -163,7 +163,6 @@ namespace Minnow
         void PortTransition(TripStage before)
         {
             var after=company.Book.Stage;
-            if(before!=after && after==TripStage.Cleared && !TwoBoats(company.Book))railChoice=RailKit.None; // The next contract may need the other kit.
             if(before!=after && (after==TripStage.Sailing || after==TripStage.Settlement))
             {
                 reserved.Clear();
@@ -246,7 +245,9 @@ namespace Minnow
                         (TwoBoats(company.Book)?order.Seat!=(int)RailKit.None && order.Seat!=(int)RailKit.Drum:
                             company.Book.Continue || order.Seat!=(int)RailKit.Net && order.Seat!=(int)RailKit.Longline))return;
                     railChoice=(RailKit)order.Seat;break;
-                case PortAction.Depart:company.Depart(sender,rev,order.Seat);break;
+                case PortAction.Depart:
+                    if(company.Book.Continue && !TwoBoats(company.Book))railChoice=RailKit.None; // The new contract may need the other kit.
+                    company.Depart(sender,rev,order.Seat);break;
                 case PortAction.Tie:case PortAction.CastOff:case PortAction.Bell:
                     int i=sim.Find(sender);
                     if(i>=0 && (sim.Crew[i].Mode==Mode.Helm || sim.Crew[i].Mode==Mode.Deck))

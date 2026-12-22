@@ -142,12 +142,14 @@ namespace Minnow
                 trial.HostTestSession();
                 yield return new WaitForSecondsRealtime(2);
                 var company=(Payday)Field("company").GetValue(trial);
-                Assert.That(company.TestGear(Installation.Net,true) && company.TestDay(2,1),Is.True);
+                Assert.That(company.TestGear(Installation.Net,true) && company.TestGear(Installation.LineKit,true) && company.TestDay(2,1),Is.True);
+                Field("railChoice").SetValue(trial,RailKit.Longline); // An old pick, which signing must forget.
                 int offer=System.Array.FindIndex(company.Book.Offers(),c=>c.Region==RegionId.BellBank);
                 Assert.That(offer,Is.Not.Negative,"a company with a net is offered Bell Bank");
                 trial.PortRequest(1,new PortOrder{Action=PortAction.Depart,Revision=company.Book.Revision,Seat=offer});
                 yield return new WaitForSecondsRealtime(2);
                 Assert.That(Region.Now.Id,Is.EqualTo(RegionId.BellBank));
+                Assert.That(((Watch)Field("sim").GetValue(trial)).Fitted,Is.EqualTo(RailKit.Net),"the kit for herring");
                 Assert.That(GameObject.Find("Bell Bank"),Is.Not.Null,"her coast is there");
                 Assert.That(trial.inlet.gameObject.activeSelf,Is.False,"Gull Inlet and its shore are gone");
                 Assert.That(Vector3.Distance(trial.vessel.body.position,Harbor.Berth.U()),Is.LessThan(8),"afloat at the quay");
