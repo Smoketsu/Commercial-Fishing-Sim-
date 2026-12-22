@@ -137,7 +137,8 @@ namespace Minnow.Heron
             return Landed?Boxes(net,lying):Boxes(net)+Boxes(lying);
         }
 
-        internal void Shoot(Frame hull){Mouth=Fishery.Flat(hull.World(Stern));Pace=0;}
+        // Lets the mouth go at the stern of hull. Public so that a scripted run that moves the boat can move the net with her.
+        public void Shoot(Frame hull){Mouth=Fishery.Flat(hull.World(Stern));Pace=0;}
         // One tick of towing. room: boxes free for everything here, including what is already caught.
         internal void Tow(HeronWatch w,Population grounds,Frame hull,int room)
         {

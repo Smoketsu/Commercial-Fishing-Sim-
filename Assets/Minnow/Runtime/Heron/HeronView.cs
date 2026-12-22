@@ -324,7 +324,7 @@ namespace Minnow.Heron
                     int sign=2*j-1;
                     float y=(h.Duck?.58f:1.12f)-(h.Box?0:.27f);
                     var end=feet+way*(push?new Vector3(sign*.2f,1.16f,.3f):new Vector3(sign*.33f,y,h.Box?.55f:.32f));
-                    var begin=feet+way*(push?new Vector3(sign*.3f,1.3f,0):new Vector3(sign*.39f,y+.09f,0));
+                    var begin=feet+way*(push?new Vector3(sign*.28f,1.2f,-.25f):new Vector3(sign*.39f,y+.09f,0));
                     hands[j].SetLocalPositionAndRotation(end,way);
                     arms[j].SetLocalPositionAndRotation(begin,Quaternion.FromToRotation(Vector3.up,end-begin));
                     arms[j].localScale=new Vector3(1,(end-begin).magnitude,1);

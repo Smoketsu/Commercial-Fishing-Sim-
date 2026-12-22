@@ -40,7 +40,7 @@ def compare(host, guest, boat, trawl):
         need(key in host and host[key] == guest.get(key), f"{key}: host {host.get(key)}, guest {guest.get(key)}")
     need(int(host.get(catch, 0)) >= least, f"only {host.get(catch)} caught")
     if trawl:
-        need(int(host.get(catch, 0)) >= 14, "less than a trawl bag")
+        need(int(host.get(catch, 0)) >= 20, "less than a trawl bag")
         need(1 < float(host.get("tow knots", 0)) < 3.5, f"towed at {host.get('tow knots')} knots")
         return errors
     # The portable stability checks give the freeboard, about 10 knots and a small heel in a hard turn.
