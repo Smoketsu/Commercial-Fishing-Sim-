@@ -7,7 +7,7 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     public enum TripStage : byte { Pier, Sailing, Replay, Settlement, Paid, Cleared, Failed }
-    public enum PortAction : byte { Captain, Mate, Depart, Bell, Payroll, Retry, Tie, CastOff, Train, Spec, Buy, Install }
+    public enum PortAction : byte { Captain, Mate, Depart, Bell, Payroll, Retry, Tie, CastOff, Train, Spec, Buy, Install, Rail }
 
     public static class Harbor
     {
@@ -83,6 +83,7 @@ namespace Minnow
         public bool AtCounter=>Continue || Trade!=null && Stage==TripStage.Paid;
         public int LoadGrams,LoadCount,CargoRevision;
         public bool CounterReady,SimulatedFits;
+        public RailKit Rail; // Which kit the captain chose for the next trip when the company owns both. Sent to guests, never saved.
         public CargoBatch[] Freight=Array.Empty<CargoBatch>();
         public int Cash=>Trade?.Cash(this) ?? Last?.Closing ?? 200;
         public int CargoValue(bool loose,bool late=false)

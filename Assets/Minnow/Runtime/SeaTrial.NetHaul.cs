@@ -1,0 +1,177 @@
+using System;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    // Catching fish with Tin Minnow's net. SeaTrial.Net.cs runs the winch and draws the net.
+    // This file steps NetHaul on the host, shares the catch with guests, and shows keys and prompts away from the lever.
+    public sealed partial class SeaTrial
+    {
+        NetHaul haul;                         // Host only. The live kit of the current trip, null when no fishing net is fitted.
+        HaulState haulSeen=new HaulState();   // What this screen knows about the catch.
+        NetCatchView haulView;                // Fish, scoop and boxes. Built the first time the catch is seen.
+        bool haulChanged;                     // An order was accepted since the last packet.
+        HaulPhase sentPhase,heardPhase;       // Phase in the last reliable packet, and the last one this screen made a sound for.
+        int heardScoop,heardIced;             // Fish in the scoop and iced when this screen last made a sound.
+
+        // A net that catches fish is aboard. The plain winch practice has its own network version and no fish.
+        bool NetFishing=>NetAboard && net.NetworkConfig.ProtocolVersion!=NetPracticeProtocol;
+        // The current catch state, or null when there is none for this trip.
+        HaulState HaulNow=>NetFishing && haulSeen.Tick!=0 && haulSeen.Sea==latest.Epoch?haulSeen:null;
+        int FishInHand{get{int seat=LineSeat();var s=HaulNow;return s==null || seat==0?0:s.Held[seat-1];}}
+        // The marker is alongside and the ring is still open.
+        bool CanHook=>HaulNow?.Phase==HaulPhase.Setting && netNow.InReach!=0 && netNow.Epoch==latest.Epoch;
+        public HaulState LatestHaul=>haulSeen;
+
+        public void HostNetFishing()
+        {
+            if(!int.TryParse(testSeed,out practiceSeed)){status="Enter an integer seed";return;}
+            dynamicPractice=true;
+            Connect(true,netRig:true,catching:true);
+        }
+        void RemoveHaul()
+        {
+            haulView?.Dispose();haulView=null;
+            haul=null;haulSeen=new HaulState();haulChanged=false;
+            sentPhase=heardPhase=HaulPhase.Ready;heardScoop=heardIced=0;
+        }
+
+        // Host, before the crew and stock clocks move on. Puts finished boxes in the company's books.
+        // seal: also close part-full boxes, for a sale or the end of the day.
+        void StowHaul(bool seal)
+        {
+            if(haul==null || !haul.For(sim.Grounds,sim.NetRig))return;
+            Func<CargoItem[],bool> commit=null; // Practice only counts boxes.
+#if MINNOW_COMMERCIAL
+            if(company!=null)commit=box=>CommitLanding(company.Book.Generation,LandingRevision,box);
+#endif
+            int before=haul.Boxes;
+            haul.Stow(commit,seal);
+            haulChanged|=before!=haul.Boxes;
+        }
+        // Host, straight after the crew tick on the same hull pose.
+        void StepHaul(Frame pose)
+        {
+            if(sim.Fitted!=RailKit.Net || !sim.NetRig.Catching || sim.Grounds==null){haul=null;return;}
+            if(haul==null || !haul.For(sim.Grounds,sim.NetRig))haul=new NetHaul(sim); // A new trip has new fish.
+            haul.Step(pose);
+        }
+        // Host, after the hull forces. The net's own pull is added beside the winch.
+        void LoadHaul(Frame pose)=>
+            // Vessel already weighs boxes that are in the company's books.
+            haul?.Loads((at,kg)=>vessel.body.AddForceAtPosition(Physics.gravity*kg,pose.World(at).U()),company!=null);
+        public void HandleHaul(ulong id,HaulAct act,int seenEpoch)
+        {
+            if(haul==null || !net.IsServer || !Sailing || returnClock.Active || seenEpoch!=epoch || !haul.For(sim.Grounds,sim.NetRig))return;
+            haulChanged|=haul.Request(id,act);
+        }
+        void ShareHaul()
+        {
+            if(haul==null){if(haulSeen.Tick!=0)haulSeen=new HaulState();return;}
+            haulSeen=HaulState.From(haul,tick,epoch);
+            if(net.ConnectedClientsIds.Count<2)return;
+            // Changes go reliably at once. In between, ten full copies a second may be lost safely.
+            if(haulChanged || sentPhase!=haulSeen.Phase)
+            {
+                haulChanged=false;sentPhase=haulSeen.Phase;
+                local.HaulChangeRpc(haulSeen.Write());
+            }
+            else if(tick%5==3)local.HaulMotionRpc(haulSeen.Write());
+        }
+        public void ReadHaul(byte[] data)
+        {
+            if(net.IsServer || data==null || data.Length>HaulState.MostBytes)return;
+            var next=HaulState.Read(data);
+            if(next.Tick>haulSeen.Tick && next.Sea>=haulSeen.Sea)haulSeen=next;
+        }
+
+        // True when the catch used this frame's keys. The camera and walking still work.
+        bool HaulInput(Sailor self,Keyboard k)
+        {
+            var s=HaulNow;int seat=LineSeat();
+            if(s==null || seat==0 || !Application.isFocused || self.Mode!=Mode.Deck)return false;
+            if(net.IsHost && company==null && haul!=null && k.deleteKey.wasPressedThisFrame)
+            {
+                haul.SwitchedOff=!haul.SwitchedOff;haulChanged=true;
+                status=haul.SwitchedOff?"Winch power off":"Winch power on";
+                return true;
+            }
+            if(!LineHandsFree(self))return false;
+            // A person in trouble always comes before the fish.
+            if(k.eKey.isPressed)
+            {
+                var person=Focus(self);
+                if(CrewRules.Rescue(person)){StartGrip(self,person);return true;}
+            }
+            bool Send(bool pressed,HaulAct act)
+            {
+                if(!pressed || act==HaulAct.None)return false;
+                local.HaulOrderRpc(act,latest.Epoch);return true;
+            }
+            string words=HaulGuide.Find(self,s,seat-1,latest.Cargo,latest.Ice!=0,out var use,out var take,out var drop);
+            if(words==null)return false;
+            if(k.eKey.wasPressedThisFrame && s.Held[seat-1]>0 && latest.Ice==0 && Fishery.AtIce(self.Pos,latest.Cargo))
+            {
+                local.UseRpc(ActionKey.OpenIce);return true;
+            }
+            if(Send(k.eKey.wasPressedThisFrame,use) || Send(k.rKey.wasPressedThisFrame,take) || Send(k.gKey.wasPressedThisFrame,drop))return true;
+            // While fish are being handled, E and R never reach the ballast, chest lid or rods behind the prompt.
+            return k.eKey.wasPressedThisFrame || k.rKey.wasPressedThisFrame;
+        }
+        string HaulHint(Sailor self,string fallback)
+        {
+            var s=HaulNow;int seat=LineSeat();
+            if(s==null || seat==0 || AtNetControl || !LineHandsFree(self))return fallback;
+            if(NetGear.Reach(self,true) && s.Held[seat-1]==0)return fallback; // Looking at the lever, which answers E first.
+            return HaulGuide.Find(self,s,seat-1,latest.Cargo,latest.Ice!=0,out _,out _,out _)??fallback;
+        }
+        void HaulHud(float w)
+        {
+            var s=HaulNow;
+            if(s==null || chartOpen || wheel || latest.Fishing.Busy(Me))return;
+            const float width=316; // Same column width as the voice and caption tiles.
+            float x=w-width-18,y=96;
+            void Row(string text,Color tint){Tile(x,y,width,32,text,tint,DeckIcon.None,16);y+=37;}
+            Row(HaulGuide.Status(s,netNow.InReach!=0,netNow.Slack!=0),
+                s.Overboard || !s.Powered || s.Phase==HaulPhase.Spare || s.Phase==HaulPhase.Pursing?honey:seaGlass);
+            if(s.Phase>=HaulPhase.Gathering && s.Phase!=HaulPhase.Spare && s.Escaped>0)Row($"{s.Escaped} dived out before it shut",honey);
+            if(s.IcedMackerel+s.IcedHerring>0)
+                Row($"Iced  {s.IcedMackerel} mackerel  {s.IcedHerring} herring    {s.Boxes} boxed",seaGlass);
+            if(s.Phase==HaulPhase.Ready)
+            {
+                var at=latest.Hull.Origin;var g=HerringGround.All[HerringGround.Nearest(at)]; // Closest charted herring ground.
+                float range=Inlet.Range(at,g.Point);
+                Row(range<=HerringGround.Width?$"Herring   On {g.Name}":$"Herring   {g.Name}   {range:F0} m   {Soundings.Bearing(g.Point-at):000}°",seaGlass);
+            }
+            // A floating label, so the skipper can circle back to the end of the net.
+            if(s.Phase!=HaulPhase.Setting || netNow.Count==0)return;
+            V end=netNow.At(0).Top,gap=end-latest.Hull.World(NetGear.Roller);gap.Y=0; // Marker, and its level distance from the roller.
+            PinWorld(end.U()+Vector3.up*1.6f,$"Net marker   {gap.Length():F0} m",seaGlass);
+        }
+        void ShowHaul()
+        {
+            var s=HaulNow;
+            if(s==null || latest.DayClock<0 || latest.RecoveryClock.Active){haulView?.Hide();return;}
+            if(haulView==null)haulView=new NetCatchView(view);
+            V middle=V.Zero; // Middle of the floats, where the pocket's fish circle.
+            for(int i=0;i<netNow.Count;i++)middle+=netNow.At(i).Top/netNow.Count;
+            haulView.Show(s,display,Me,eyes.transform,middle.U());
+            HaulSounds(s);
+        }
+        void HaulSounds(HaulState s)
+        {
+            int iced=s.IcedMackerel+s.IcedHerring; // Fish iced so far this trip.
+            if(s.Phase!=heardPhase)
+            {
+                if(s.Phase==HaulPhase.Pursing)Spot("Latch",NetGear.Roller,.8f,Bus.Gear,"Marker hooked");
+                else if(s.Phase==HaulPhase.Gathering && heardPhase==HaulPhase.Pursing)Spot("Block",NetGear.Roller,.8f,Bus.Gear,"Bottom shut");
+            }
+            if(s.Scoop>heardScoop)Spot("Spray",new V(-2.4f,.5f,-4.4f),.6f);
+            else if(s.Scoop<heardScoop && s.Phase!=HaulPhase.Spare)Spot("Slap1",NetHaul.Well,.8f);
+            if(iced>heardIced)Spot("Ice",IceStation.Opening,.7f);
+            heardPhase=s.Phase;heardScoop=s.Scoop;heardIced=iced;
+        }
+    }
+}

@@ -52,7 +52,7 @@ namespace Minnow
             }
             if(format==Format.Public)
             {
-                w.Write(b.CounterReady);w.Write(b.SimulatedFits);
+                w.Write(b.CounterReady);w.Write(b.SimulatedFits);w.Write((byte)b.Rail);
                 w.Write(b.LoadGrams);w.Write(b.LoadCount);w.Write(b.CargoRevision);
                 WriteBatches(w,b.Freight);
             }
@@ -68,7 +68,7 @@ namespace Minnow
                 (Installation)r.ReadByte(),r.ReadInt32()));
             if(format==Format.Public)
             {
-                b.CounterReady=r.ReadBoolean();b.SimulatedFits=r.ReadBoolean();
+                b.CounterReady=r.ReadBoolean();b.SimulatedFits=r.ReadBoolean();b.Rail=(RailKit)r.ReadByte();Check(b.Rail<=RailKit.Longline);
                 b.LoadGrams=r.ReadInt32();b.LoadCount=r.ReadInt32();b.CargoRevision=r.ReadInt32();
                 b.Freight=ReadBatches(r);
                 Check(b.LoadGrams>=0 && b.LoadGrams<=256000000 && b.LoadCount>=0 && b.LoadCount<=512 &&

@@ -106,6 +106,26 @@ namespace Minnow
             if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
                 SeaTrial.Active.ReadLine(data);
         }
+        // Net catch. epoch: trial the player sees. act: what they asked for.
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void HaulOrderRpc(HaulAct act,int epoch,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.HandleHaul(Key,act,epoch);
+        }
+        // data: a HaulState, at most HaulState.MostBytes. Every packet is complete, so a lost one needs no repair.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void HaulChangeRpc(byte[] data,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadHaul(data);
+        }
+        [Rpc(SendTo.NotServer,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
+        public void HaulMotionRpc(byte[] data,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadHaul(data);
+        }
         [Rpc(SendTo.Server,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
         public void MoveRpc(InputPacket packet,RpcParams info=default)
         {

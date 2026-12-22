@@ -1,4 +1,4 @@
-"""Run Tin Minnow's longline kit with a scripted host and guest in two game windows, then compare them.
+"""Run Tin Minnow's longline kit or net with a scripted host and guest in two game windows, then compare them.
 
 Needs a Windows development build. Add --company for a build made with MINNOW_COMMERCIAL: it also buys the
 kit and sells the catch. Leave both windows open and visible. Takes about ten minutes.
@@ -10,6 +10,8 @@ import subprocess
 import time
 
 SEATS = ("Host", "Guest")
+# Per kit: game option that names the window, the two iced catches it reports, and its price in dollars.
+KITS = {"line": ("-lineSeat", ("cod", "halibut"), "300"), "net": ("-netSeat", ("mackerel", "herring"), "600")}
 
 
 def report(folder):
@@ -19,8 +21,8 @@ def report(folder):
     return dict(line.split("=", 1) for line in lines if "=" in line)
 
 
-def compare(host, guest, company):
-    """Everything that is wrong with a finished run. An empty list is a pass."""
+def compare(host, guest, company, catch, price):
+    """catch: names of the two iced counts. price: what the kit should cost. Returns everything that is wrong with a finished run. An empty list is a pass."""
     errors = []
 
     def need(ok, words):
@@ -31,19 +33,19 @@ def compare(host, guest, company):
         need(seen.get("result") == "complete", f"{name} ended with: {seen.get('result', 'no report')}")
     need(host.get("power") == "braked", "power loss did not set the brake")
     need(host.get("guest-left") == "braked", "guest leaving did not set the brake")
-    need("claims-left" in host and host["claims-left"] == host.get("claims-back"), "hooked fish changed while the guest was away")
+    need("claims-left" in host and host["claims-left"] == host.get("claims-back"), "caught fish changed while the guest was away")
     need("rejoined" in guest, "guest did not rejoin")
-    shared = ["protocol", "cod", "halibut"] + (["sold", "gross", "cash"] if company else [])
+    shared = ["protocol", *catch] + (["sold", "gross", "cash"] if company else [])
     for key in shared:
         need(key in host and host[key] == guest.get(key), f"{key}: host {host.get(key)}, guest {guest.get(key)}")
-    if "cod" in host and "halibut" in host:
-        fish = int(host["cod"]) + int(host["halibut"])
+    if all(kind in host for kind in catch):
+        fish = sum(int(host[kind]) for kind in catch)
         need(fish > 0, "no fish were caught, so counting was not tested")
         need(host.get("captured") == str(fish), f"{host.get('captured')} fish landed but {fish} iced")
         if company:
             need(host.get("sold") == str(fish), f"{fish} fish iced but {host.get('sold')} sold")
     if company:
-        need(host.get("price") == "300", f"kit cost {host.get('price')}")
+        need(host.get("price") == price, f"kit cost {host.get('price')}")
     return errors
 
 
@@ -51,9 +53,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--exe", type=Path, default=Path("Build/SeaTrial/Minnow.exe"), help="built game")
     parser.add_argument("--port", type=int, default=17891, help="free UDP port on this PC")
+    parser.add_argument("--kit", choices=KITS, default="line", help="longline kit or net")
     parser.add_argument("--company", action="store_true", help="buy the kit and sell the catch")
     parser.add_argument("--output", type=Path, default=Path("Build/LineKit"), help="folder for reports and pictures")
     args = parser.parse_args()
+    option, catch, price = KITS[args.kit]
     exe = args.exe.resolve()
     if not exe.is_file():
         parser.error("Build the Windows development player first")
@@ -64,7 +68,7 @@ def main():
     try:
         for seat in SEATS:
             command = [str(exe), "-screen-fullscreen", "0", "-screen-width", "1280", "-screen-height", "720",
-                       "-logFile", str(root / f"{seat}.log"), "-lineSeat", seat, "-lineTake", str(root),
+                       "-logFile", str(root / f"{seat}.log"), option, seat, "-lineTake", str(root),
                        "-linePort", str(args.port)] + (["-lineCompany"] if args.company else [])
             players.append(subprocess.Popen(command, cwd=exe.parent))
             deadline = time.monotonic() + 120
@@ -86,7 +90,7 @@ def main():
         log = (root / f"{seat}.log").read_text(encoding="utf-8", errors="replace")
         if "Exception" in log:
             print(f"{seat}.log contains an exception")
-    errors = compare(host, guest, args.company)
+    errors = compare(host, guest, args.company, catch, price)
     print("\n".join("FAIL " + e for e in errors) or "PASS both windows agree")
     raise SystemExit(bool(errors))
 

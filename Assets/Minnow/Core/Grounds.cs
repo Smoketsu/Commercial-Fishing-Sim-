@@ -103,6 +103,27 @@ namespace Minnow
             return best;
         }
     }
+    // Herring that feed near the top when the net is fitted. Public habitat, like the banks above.
+    public readonly struct HerringGround
+    {
+        public readonly string Name; // Shown on the net readout.
+        public readonly V Point;     // Middle of the ground, world metres.
+        public readonly int Stock;   // Fish in the school on each new day, at most 32.
+        public HerringGround(string name,float x,float z,int stock){Name=name;Point=Soundings.At(x,z);Stock=stock;}
+        public const float Width=30; // Metres the school may wander from the middle.
+        public static readonly HerringGround[] All={
+            new HerringGround("Lamp run",40,95,24),
+            new HerringGround("Stack race",150,-20,28),
+            new HerringGround("Long ledge",20,300,30),
+            new HerringGround("South drift",110,-300,30),
+            new HerringGround("East bank",300,150,32)};
+        public static int Nearest(V p) // Index into All. p: world position.
+        {
+            int best=0;
+            for(int i=1;i<All.Length;i++)if(Inlet.Range(p,All[i].Point)<Inlet.Range(p,All[best].Point))best=i;
+            return best;
+        }
+    }
     public readonly struct FishSample
     {
         public readonly int Index,Weight;
@@ -136,6 +157,7 @@ namespace Minnow
             internal float range; // How far it may wander from den, in metres.
             // Cod and halibut lie on the bottom, below any rod, so rods and gulls ignore them.
             public bool Bottom=>Species==StockKind.Cod || Species==StockKind.Halibut;
+            internal bool netOnly; // Gulls and the chart show this school, but rods cannot catch from it.
             internal uint alive,held;
             public uint Free=>alive&~held;
             public int Available=>Count(Free);
@@ -214,6 +236,26 @@ namespace Minnow
                 s.Start(g.Stock,0);
                 s.Velocity=Soundings.Unit(s.course)*s.cruise;
             }
+        }
+        // Adds the herring grounds after the usual schools, with their own random numbers, as bottomFish does.
+        public static Population WithHerring(int seed)
+        {
+            var day=new Population(seed);
+            int first=day.Groups.Length; // Index of the first herring school.
+            var all=day.Groups;Array.Resize(ref all,first+HerringGround.All.Length);day.Groups=all;
+            var dice=new Random(seed^0x4e455421);
+            for(int k=0;k<HerringGround.All.Length;k++)
+            {
+                var g=HerringGround.All[k];
+                var habitat=new HabitatProfile(StockKind.Herring,9,58,Soundings.Depth(g.Point),7,.3f);
+                var s=all[first+k]=new School{Id=first+k,Home=0,den=g.Point,range=HerringGround.Width,habitat=habitat,netOnly=true,
+                    Center=g.Point+Soundings.Unit((float)dice.NextDouble()*360)*(HerringGround.Width*.5f*(float)dice.NextDouble()),
+                    Species=StockKind.Herring,Radius=habitat.Radius,cruise=habitat.Speed,CoreDepth=8,
+                    course=(float)dice.NextDouble()*360,phase=(float)dice.NextDouble()*6.28f};
+                s.Start(g.Stock,g.Stock);
+                s.Velocity=Soundings.Unit(s.course)*s.cruise;
+            }
+            return day;
         }
         public Population(int seed)
         {
@@ -336,7 +378,7 @@ namespace Minnow
             for(int i=1;i<Groups.Length;i++)
             {
                 var s=Groups[i];
-                if(Inlet.Range(s.Center,point)<=s.Radius && s.Feeding>0)return i;
+                if(!s.netOnly && Inlet.Range(s.Center,point)<=s.Radius && s.Feeding>0)return i;
             }
             return -1;
         }
@@ -389,11 +431,12 @@ namespace Minnow
     }
     public sealed partial class Watch
     {
-        // Adds the cod and halibut grounds when the longline kit is fitted. seed is the trip seed, so the
+        // Adds the cod and halibut grounds for the longline kit, or the herring for a net that can catch. seed is the trip seed, so the
         // mackerel stay the same as without the kit.
         partial void StockBottom(int seed)
         {
             if(Fitted==RailKit.Longline)Grounds=new Population(seed,true);
+            else if(NetRig?.Catching==true)Grounds=Population.WithHerring(seed);
         }
     }
 }

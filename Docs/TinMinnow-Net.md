@@ -1,0 +1,114 @@
+# Tin Minnow net: catching, icing and selling
+
+Tin Minnow can now fish with the net from the winch practice. A crew of two or more rings a school, shuts the bottom, scoops the fish aboard, ices them and sells them through the company. The net costs **$600** after the first cleared contract.
+
+**Nothing here has been run in Unity yet.** See [what was tested](#what-was-tested-and-what-was-not).
+
+## Set up
+
+1. Check out this branch in its own folder and open it with Unity 6000.0.58f1.
+2. Choose **Minnow → 1 Generate and open Sea Trial**, then **Minnow → 2 Build Windows test player**. Copy the same build to every PC.
+3. For company sales only, first add `MINNOW_COMMERCIAL` to **Project Settings → Player → Scripting Define Symbols**.
+
+Host and guests must use the same build.
+
+| Mode | Network version |
+| --- | --- |
+| Normal company and rod practice | 17, unchanged |
+| Net rig practice (winch only, no fish) | 21, unchanged |
+| Longline practice | 22, unchanged |
+| Commercial test build | **23**, raised from 20 |
+| Net fishing practice | **24**, new |
+
+## One set, step by step
+
+1. Host presses **Practice / Host net fishing**. Guests enter the address and press **Join net fishing**.
+2. Steer to a school. The top right names the nearest herring ground, with its distance and bearing. Mackerel can be ringed too. Schools keep swimming, about 14 m while you set the net, so put the ring ahead of them.
+3. A deckhand looks at the striped lever at the port quarter and presses **E** to take the winch. Hold **LMB** to pay out.
+4. The skipper turns to port, round the school, and comes back to the marker. A label shows how far it is.
+5. When the prompt says so, press **E** to hook the marker. The marker must be within 4.5 m and nearly still beside the boat, with at least 44 m of net out.
+6. Now be quick. Hold **Shift + LMB** to shut the bottom, about 13 seconds. Until it is shut, fish dive out under the net. A loud engine makes them dive sooner.
+7. Keep holding **Shift + LMB** to haul. The winch stops by itself with the last 9 m and the fish alongside.
+8. Go to the well beside the davit. **E** dips the scoop. When it hangs over the well, wait until it is steady and press **E** to tip it. Tip while it swings and one or two fish land on deck. **E** picks them up.
+9. **R** takes up to four fish of one kind from the well. Carry them to the ice chest and press **E**. If the chest is closed, **E** opens it first.
+10. When the pocket is empty, go back to the lever and haul in the rest.
+
+| Key | Action |
+| --- | --- |
+| E at the lever | Take the winch, hook the marker, or leave the winch |
+| LMB, Shift + LMB | Pay out, or shut the bottom and haul |
+| RMB, X | Brake, or emergency stop |
+| Shift + X after a stop | Cut the net away. A spare is ready in 30 seconds |
+| E, R, G at the well | Scoop or tip, take fish, let the last fish go when no box is left |
+| G with fish in hand | Put them down. At the chest with no box left, throw them back |
+| Delete | Practice host only: winch power off or on |
+
+The winch brakes by itself when someone is in the water, the engine is overheated or half flooded, or the operator lets go.
+
+## Company trip
+
+1. In a commercial test build, press **New test company / First contract already cleared**. The button exists only in development builds.
+2. As captain, press **Review Net $600**, then **Confirm**.
+3. If the company also owns the longline kit, the captain picks which one is fitted next, at the same counter. Only one fits on the rail. Without a pick, the newest purchase is fitted. The pick is not saved with the company.
+4. Depart, fish, tie up with **M** and hold **H** to sell.
+
+Mackerel pay $25 each and herring $37.50, or $150 for a full box of four. These are the prices the buyer already had. Old saves load as before. An older build cannot open a company that owns the net.
+
+## What was tested, and what was not
+
+Tested outside Unity on 22 December 2026:
+
+- `Tools/Checks`, `Tools/Longline`, `Tools/Marine` and `Tools/Operations/ledger-check.py` pass.
+- Nine new net tests cover a whole set, a slow close, a cut net, spills, a guest leaving, power loss, a swimmer, full boxes, herring stock, the purchase and the sale.
+- In one of them a scripted deckhand works a whole set from the prompts and the data a guest receives.
+- The game scripts and both kinds of Unity test compile without errors against the files Unity 6000.0.58f1 uses, in the normal and the commercial build. That does not cover scenes, shaders or how the game behaves.
+
+Not tested at all yet:
+
+- [ ] The project opens in Unity, and Edit Mode and Play Mode tests pass. **NetHaulSmoke** is new.
+- [ ] `python Tools/LineKit/pair.py --kit net`, then again with `--company` on a commercial test build. It runs a scripted host and guest through a set, a power cut, a guest who leaves and rejoins, and a sale.
+- [ ] Real keys and mouse, the prompts, and the shop buttons.
+- [ ] How the scoop, fish, well and boxes look from the deck and the helm.
+- [ ] Whether ringing a school by hand feels fair. The turn and marker limits were tuned with a scripted skipper.
+- [ ] The net rig practice, longline practice and an older company save still work.
+- [ ] Rods 2 and 3 are gone while the net is aboard and come back afterwards.
+
+## Limits
+
+- One player cannot steer and work the winch at the same time, so a set needs two.
+- One set holds 12 fish. The well holds 8 and the scoop 4.
+- Net boxes share the six deck pads with rod boxes. Mackerel and herring need separate boxes.
+- Fish thrown back or lost with a cut net are dead and do not return to the stock.
+- The net cannot foul the propeller or tear on rocks, seals do not raid it, and there is no upkeep cost.
+- Fish in the pocket are all drawn as herring until they are scooped. Fish and scoop are simple shapes.
+- Herring live only in trips with the net. Rods cannot catch them, and rod fishing is unchanged.
+
+## Where the code is, and what each value means
+
+Paths are under `Assets/Minnow`. Each field and value has a comment in the code.
+
+| File | Purpose |
+| --- | --- |
+| `Core/NetGear.cs` | The net and winch. New here: hooking the marker, shutting the bottom, and the last metres that stay out |
+| `Core/NetHaul.cs` | Host: which fish are caught, and each one's way to a box |
+| `Core/HaulGuide.cs` | What guests receive (`HaulState`, at most 823 bytes), and the prompts made from it |
+| `Core/Grounds.cs` | `HerringGround`: the five herring grounds |
+| `Core/NetDrill.cs` | Scripted skipper (`Return`) and deckhand (`NetCrew`) for tests |
+| `Runtime/SeaTrial.NetHaul.cs` | Keys, messages, weights, readout and sound |
+| `Runtime/NetCatchView.cs` | Fish, scoop and boxes |
+| `Runtime/SeaTrial.NetDrill.cs` | Two-window drill. Development builds only |
+| `Tests/NetHaulScenarios.cs`, `PlayTests/NetHaulSmoke.cs` | Tests outside and inside Unity |
+
+| Value | Setting | Meaning |
+| --- | --- | --- |
+| `MostFish` | 12 | Fish one set can hold |
+| `ScoopFish`, `WellFish` | 4, 8 | Fish in one scoop, armful or box, and in the well |
+| `PocketLength` | 9 | Metres of net left alongside while it holds fish |
+| `LiftTicks` | 110 | Scoop's way to the well, at 50 ticks a second |
+| `SpareTicks` | 1500 | Time to rig the spare net |
+| `MostLoose` | 60 | Fish on deck that one message to guests can list |
+| `Steady` | 0.12 | Largest swing in metres that spills nothing |
+| `Mass` | 150 | Dry kit weight added to the hull, kg |
+| `PurseSeconds` | 13 | Time to shut the bottom under a light load |
+| `Near`, `Closing`, `Shortest` | 4.5 m, 1.54 m/s, 40% | Hooking the marker: distance, speed, and share of the net that must be out. The winch practice keeps 3.5, 1.2 and 70% |
+| `HerringGround.Width` | 30 | How far a herring school wanders from its ground, m |
