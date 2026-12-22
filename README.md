@@ -7,7 +7,7 @@ A co-op commercial fishing game for one to six players on Windows, made in Unity
 ## What works today
 
 - **The company game** runs on the Tin Minnow. It has saves, crew jobs and training, rod fishing on moving schools, a chart and sonar table, squalls, leaks, rescues, towing, selling and payroll.
-- **Nets, longlining, crab pots, fish processing and Bell Bank are separate practice trials.** Nothing carries between them and the company game: no shared save, money, boat or catch. The exceptions are the [Tin Minnow longline kit](Docs/Longline/TinMinnow-Kit.md), her [net](Docs/TinMinnow-Net.md) and the [Blue Heron](Docs/BlueHeron-Working-Boat.md). Test companies and the commercial ledger test build can buy all three and sell what they catch.
+- **Nets, longlining, crab pots, fish processing and Bell Bank are separate practice trials.** Nothing carries between them and the company game: no shared save, money, boat or catch. The exceptions are the [Tin Minnow longline kit](Docs/Longline/TinMinnow-Kit.md), her [net](Docs/TinMinnow-Net.md), the [Blue Heron](Docs/BlueHeron-Working-Boat.md) and the [Northbound](Docs/Northbound-Working-Boat.md). Test companies and the commercial ledger test build can buy all four and sell what they catch.
 - **Testing so far is automated tests and scripted players on one PC.** No session between two separate PCs has a recorded result yet. See [Test status](#test-status).
 
 ## Play a ready-made build
@@ -46,7 +46,7 @@ More detail: [mate's guide to the chart](Docs/Navigator-Guide.md) · [reading a 
 
 ## Practice trials
 
-The first six are buttons on the Tin Minnow start screen. The others each have their own scene. The menu command creates that scene in Unity. Every trial except Bell Bank can be hosted on a local network at the UDP port shown. Guests use the join button in the same trial, which for the net rig is **Join net rig**, for net fishing is **Join net fishing**, for the longline kit is **Join longline kit** and for the Blue Heron is **Join Blue Heron**.
+The first seven are buttons on the Tin Minnow start screen. The others each have their own scene. The menu command creates that scene in Unity. Every trial except Bell Bank can be hosted on a local network at the UDP port shown. Guests use the join button in the same trial, which for the net rig is **Join net rig**, for net fishing is **Join net fishing**, for the longline kit is **Join longline kit** for the Blue Heron is **Join Blue Heron** and for the Northbound is **Join Northbound**.
 
 | Trial | What you practice | Players | UDP port | Unity menu command, under **Minnow** |
 | --- | --- | --- | --- | --- |
@@ -56,11 +56,12 @@ The first six are buttons on the Tin Minnow start screen. The others each have t
 | [Net fishing](Docs/TinMinnow-Net.md) | Ringing a school, scooping it aboard and icing it. Needs two. Scripted Unity tests pass. Not yet tried by hand or on two separate PCs. | 2–6 | 7777 | 1  Generate and open Sea Trial |
 | [Tin Minnow longline kit](Docs/Longline/TinMinnow-Kit.md) | Baiting, setting and hauling eight hooks, and icing cod and halibut. | 1–6 | 7777 | 1  Generate and open Sea Trial |
 | [Blue Heron at sea](Docs/BlueHeron-Working-Boat.md) | Driving the bigger boat, netting real schools, packing, stowing and keeping the power on. Scripted players only so far. | 1–6 | 7777 | 1  Generate and open Sea Trial |
+| [Northbound at sea](Docs/Northbound-Working-Boat.md) | Steering the 34 m ship, setting and lifting crab pots, and keeping crab alive in four wells. Not yet played by people. | 1–6 | 7777 | Minnow → Northbound → Generate and open walkable ship, once, then 1  Generate and open Sea Trial |
 | [Bell Bank](Docs/BellBank/Bell-Bank-Unity.md) | Night and fog passages. | 1 | none | Practice → Build Bell Bank from Sea Trial |
 | [Blue Heron](Docs/BlueHeron-1.4.md) | Working trips on an 18.5 m second boat. | 1–6 | 7784 | Blue Heron → Generate and open B3 |
 | [Processing](Docs/Processing-1.2.md) | Hand and powered fish processing, on a Minnow deck and a Heron deck. | 1–6 | 7791 Minnow, 7792 Heron | Processing 1.2 → Generate both practice decks |
 | [Needle Sound longline](Docs/Longline/Longline-1.6.md) | Baiting, setting, hauling and recovering a longline. Most drills suit two. | 1–6 | 7786 | Longline → Generate Needle Sound practice |
-| [Northbound crab pots](Docs/Crab-Pots-2.0.md) | Setting and hauling one pot. This boat has no walkable deck yet. | 2 | 7820 | Trials → Northbound 2.0 LAN pair. Needs a deck file made first, see the guide. |
+| [Northbound crab pots](Docs/Crab-Pots-2.0.md) | Setting and hauling one pot. Crab fishing with the whole ship is the trial Northbound at sea. | 2 | 7820 | Trials → Northbound 2.0 LAN pair. Needs a deck file made first, see the guide. |
 | [Live crab tank](Docs/Live-Catch-2.3.md) | Loading four crab baskets and keeping water moving through power and pipe faults. Not yet run in Unity. Not in the all-trials menu. | 1–6 | 7823 | Live crab tank → Generate practice deck |
 | [Marine species](Docs/Marine/Unity-1.8.md) | Recognizing, watching and catching each species. | 1–6 | 7788 | Marine 1.8 → Generate catch practice |
 | [Deck pushers](Docs/Deck-Spill-Unity.md) | Pushing a spilled catch into the hatch. Not in the all-trials menu. | 1–2 | 7816 | Deck spill → Generate two-player deck |
@@ -209,9 +210,10 @@ These are the names and values you are most likely to meet:
 | `NetPracticeProtocol` = 21 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net practice. |
 | `LinePracticeProtocol` = 22 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Tin Minnow longline practice. |
 | `NetFishingProtocol` = 24 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net fishing practice. |
-| `MINNOW_COMMERCIAL` | Unity scripting define, off by default | Turns on the [commercial ledger trial](Docs/Operations/README.md). It changes `Protocol` to 23 and uses separate saves. |
-| `TestProtocol` = 25 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same as `Protocol`, for test companies. |
+| `MINNOW_COMMERCIAL` | Unity scripting define, off by default | Turns on the [commercial ledger trial](Docs/Operations/README.md). It changes `Protocol` to 33 and uses separate saves. |
+| `TestProtocol` = 32 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same as `Protocol`, for test companies. |
 | `HeronPracticeProtocol` = 26 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Blue Heron practice in the main game. |
+| `NorthboundPracticeProtocol` = 31 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Northbound practice in the main game. |
 | `MINNOW_NO_TEST_MENU` | Unity scripting define, off by default | Leaves the [test menu](Docs/Test-Menu.md) out of a build. |
 | `-Project` | `Tools/Install.ps1` | Path of the Unity project to install into. |
 | `-trial` | All-trials `Minnow.exe` | Opens a trial without the menu, by number or title, such as `-trial 3`. |

@@ -25,7 +25,7 @@ namespace Minnow
             LaunchControl,PropWash,WakeContinuity,WetShoulder,
             MarineSpeed,MarineDrive,MarineAlarm,HelmRelief,BusyDeck,
             HeronWalk,HeronOverboard,HeronFishing,HeronTrouble,HeronDrill,HeronStability,HeronPurchase,
-            NorthboundWalk,NorthboundOverboard,NorthboundCrab,NorthboundTrouble,NorthboundStability,NorthboundPurchase,
+            NorthboundWalk,NorthboundOverboard,NorthboundCrab,NorthboundCrew,NorthboundTrouble,NorthboundStability,NorthboundPurchase,
             LandmarkRoute,WetBoundary,PassageClock,NoFalseMark,SceneryParity,OverBow,
             HudBounds,PanelIcons,ServicePriority,BuyerApproach,CargoForecast,SwimmerArrows,TakeAudience,VoiceEnvelope,DeckLifecycle,WiperSweep,DieselAndHull,SquallAudio,ResidentGulls};
         sealed class Sea : ISea { public float Height(V p) => 0; }

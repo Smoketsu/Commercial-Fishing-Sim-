@@ -157,16 +157,13 @@ namespace Minnow
             {
                 for(int t=0,near=0,left=0;t<9000 && Ship.Rail>=0;t++)
                 {
-                    var p=Ship.Pose;int since=p.Tick-p.TransferAt;bool table=p.TransferAt>0;
+                    var p=Ship.Pose;
                     if(left>0 && p.TransferAt>left)Misses++;
                     left=p.TransferAt;
-                    bool lift=p.Phase<=SetPhase.Tilting || p.Phase==SetPhase.Power || p.Phase==SetPhase.Hauling || table && since>=312 && since<579;
-                    bool pull=p.Phase<=SetPhase.Tilting || p.Phase==SetPhase.Set || p.Phase==SetPhase.Casting || p.Phase==SetPhase.Recovering ||
-                        table && since>=451 && since<503;
-                    if(table && near++<clumsy)lift=pull=false;
+                    bool idle=p.TransferAt>0 && near++<clumsy;
                     Array.Clear(Inputs,0,6);
-                    Inputs[W.Find(winch)].Keys|=lift?Buttons.Reel:0;
-                    Inputs[W.Find(guide)].Keys|=pull?Buttons.Ease:0;
+                    Inputs[W.Find(winch)].Keys|=idle?0:CrabCrew.Hold(p,true);
+                    Inputs[W.Find(guide)].Keys|=idle?0:CrabCrew.Hold(p,false);
                     if(Ship.Context(W.Find(guide),W.Crew[W.Find(guide)].Pos,false,false,out _)==CrabJob.Lead)Must(guide,CrabJob.Lead);
                     Run();
                 }
@@ -226,6 +223,33 @@ namespace Minnow
             t.Stand(1,NorthboundHull.Brake);t.Must(1,CrabJob.Recover);t.Work(1,2,"lift the poor pot after a miss",700);
             Check(t.Misses==1,"a pot that misses the table is lifted again");
             Check(ship.Table>=3 && ship.Table<=6,"little crab off the ground, got "+ship.Table);
+        });
+
+        // Two scripted players take one pot from the launcher to a live well with ordinary input. The one at the rail
+        // sees packets a quarter of a second old, and the buttons and presses reach the host late. Walking is predicted,
+        // so a guest does not feel the delay there.
+        static void NorthboundCrew()=>OnNorthbound(()=>
+        {
+            var t=new CrabTrip(2);var ship=t.Ship;var w=t.W;
+            Check(Deck.Supported(new V(-3.38f,0,-9)) && !Deck.Blocked(new V(-3.38f,0,-9),1.78f,0) &&
+                !Deck.Blocked(new V(-3.38f,0,-9.88f),1.78f,0),"room for the practice mate");
+            var winch=new CrabCrew(true);var guide=new CrabCrew(false);
+            var late=new Queue<byte[]>();var keys=new Queue<(Buttons held,CrabJob job)>();
+            NorthboundShip seen=null;int epoch=-1,tick=0,ticks=0;
+            for(;ship.Live[0].Place!=BasketPlace.Well || !ship.Live[0].Latched;ticks++)
+            {
+                Check(ticks<12000,$"stuck: rail {ship.Rail} phase {ship.Pose.Phase} table {ship.Table} basket {ship.Live[0].Place} at {w.Crew[0].Pos} and {w.Crew[1].Pos}");
+                if(ship.Rail<0)ship.Ripen();
+                if(ticks%4==0)late.Enqueue(ship.Write(1,ticks+1));
+                if(late.Count>3)seen=NorthboundShip.Read(late.Dequeue(),ref epoch,ref tick)??seen;
+                t.Inputs[0]=winch.Step(ticks+1,w.Crew[0],ship,0,ship.Hooks(t.Hull),false,out var job);
+                if(job!=CrabJob.None)t.Do(1,job);
+                var c=guide.Step(ticks+1,w.Crew[1],seen,1,seen!=null && seen.Hooks(t.Hull),false,out job);
+                keys.Enqueue((c.Keys,job));c.Keys=0;t.Inputs[1]=c;
+                if(keys.Count>5){var k=keys.Dequeue();t.Inputs[1].Keys=k.held;if(k.job!=CrabJob.None)t.Do(2,k.job);}
+                t.Run();
+            }
+            Check(ship.Stow(null) && ship.Booked==1 && ship.Live[0].Count==20,"a full basket, took "+ticks/50+" s");
         });
 
         static void NorthboundTrouble()=>OnNorthbound(()=>

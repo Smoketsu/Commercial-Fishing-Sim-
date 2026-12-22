@@ -1,4 +1,4 @@
-"""Work one catch aboard the Blue Heron with a scripted host and guest in two game windows, then compare them.
+"""Work one catch aboard the Blue Heron or the Northbound with a scripted host and guest in two game windows, then compare them.
 
 Needs a Windows development build of the Sea Trial scene, generated again after this change. Leave both windows
 open and visible. Takes about four minutes.
@@ -10,6 +10,12 @@ import subprocess
 import time
 
 SEATS = ("Host", "Guest")
+# For each boat: prefix of the game's options, figures both windows must agree on, the one that counts the catch and its
+# smallest good value, and the lowest and highest good freeboard in metres.
+BOATS = {
+    "heron": ("heron", ("protocol", "booked", "aboard", "rack", "power"), "captured", 8, 1.1, 1.5),
+    "northbound": ("crab", ("protocol", "booked", "crab", "pots", "power"), "crab", 20, .8, 1.3),
+}
 
 
 def report(folder):
@@ -19,8 +25,9 @@ def report(folder):
     return dict(line.split("=", 1) for line in lines if "=" in line)
 
 
-def compare(host, guest):
-    """Everything that is wrong with a finished run. An empty list is a pass."""
+def compare(host, guest, boat):
+    """Everything that is wrong with a finished run. An empty list is a pass. boat: a key of BOATS."""
+    _, shared, catch, least, low, high = BOATS[boat]
     errors = []
 
     def need(ok, words):
@@ -29,11 +36,11 @@ def compare(host, guest):
 
     for name, seen in (("Host", host), ("Guest", guest)):
         need(seen.get("result") == "complete", f"{name} ended with: {seen.get('result', 'no report')}")
-    for key in ("protocol", "booked", "aboard", "rack", "power"):
+    for key in shared:
         need(key in host and host[key] == guest.get(key), f"{key}: host {host.get(key)}, guest {guest.get(key)}")
-    need(int(host.get("captured", 0)) >= 8, f"only {host.get('captured')} fish caught")
-    # The portable stability check gives 1.3 m of freeboard, 10.5 knots and a small heel in a hard turn.
-    need(1.1 < float(host.get("float", 0)) < 1.5, f"deck floats {host.get('float')} m above the sea")
+    need(int(host.get(catch, 0)) >= least, f"only {host.get(catch)} caught")
+    # The portable stability checks give the freeboard, about 10 knots and a small heel in a hard turn.
+    need(low < float(host.get("float", 0)) < high, f"deck floats {host.get('float')} m above the sea")
     need(8 < float(host.get("knots", 0)) < 13, f"top speed {host.get('knots')} knots")
     need(float(host.get("roll", 99)) < 20, f"heeled {host.get('roll')} degrees")
     return errors
@@ -41,6 +48,7 @@ def compare(host, guest):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--boat", choices=BOATS, default="heron")
     parser.add_argument("--exe", type=Path, default=Path("Build/SeaTrial/Minnow.exe"), help="built game")
     parser.add_argument("--port", type=int, default=17925, help="free UDP port on this PC")
     parser.add_argument("--output", type=Path, default=Path("Build/HeronTrip"), help="folder for reports and pictures")
@@ -48,6 +56,7 @@ def main():
     exe = args.exe.resolve()
     if not exe.is_file():
         parser.error("Build the Windows development player first")
+    option = BOATS[args.boat][0]
     root = (args.output / datetime.now().strftime("%Y%m%d-%H%M%S")).resolve()
     root.mkdir(parents=True)
     print(root, flush=True)
@@ -56,8 +65,8 @@ def main():
         for seat in SEATS:
             players.append(subprocess.Popen(
                 [str(exe), "-screen-fullscreen", "0", "-screen-width", "1280", "-screen-height", "720",
-                 "-logFile", str(root / f"{seat}.log"), "-heronSeat", seat, "-heronTake", str(root),
-                 "-heronPort", str(args.port)], cwd=exe.parent))
+                 "-logFile", str(root / f"{seat}.log"), f"-{option}Seat", seat, f"-{option}Take", str(root),
+                 f"-{option}Port", str(args.port)], cwd=exe.parent))
             deadline = time.monotonic() + 120  # Seconds for the host to open its port.
             while seat == "Host" and not (root / "Host" / "ready").exists():
                 if players[0].poll() is not None or time.monotonic() > deadline:
@@ -73,7 +82,7 @@ def main():
     host, guest = report(root / "Host"), report(root / "Guest")
     print("Host ", host)
     print("Guest", guest)
-    errors = compare(host, guest)
+    errors = compare(host, guest, args.boat)
     for seat in SEATS:
         log = root / f"{seat}.log"
         if log.exists() and "Exception" in log.read_text(encoding="utf-8", errors="replace"):

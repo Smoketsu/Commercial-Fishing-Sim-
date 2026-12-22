@@ -24,7 +24,9 @@ namespace Minnow
         readonly Dictionary<int,Sailor> reserved=new Dictionary<int,Sailor>();
         bool publish;
         bool testRequest=false; // True only while the test menu is hosting or joining. Picks the test save folder and protocol.
-        RailKit railChoice; // Host only. The captain's pick when the company owns both kits. Not saved: a reload fits the newest.
+        // Host only. The captain's pick when the company owns both kits. With both bigger boats, Drum takes the Blue Heron
+        // out and None the Northbound. Not saved: a reload fits the newest kit and sails the Northbound.
+        RailKit railChoice;
         float nextReportRequest;
         public void RequestReport(ulong sender)
         {
@@ -162,7 +164,7 @@ namespace Minnow
                 reserved.Clear();
                 if(after==TripStage.Sailing)
                 {
-                    FitBoat(OwnsHeron(company.Book));
+                    FitBoat(BoatFor(company.Book,railChoice));
                     sim.StartTrip(company.Book.Last.Seed);
                     // Before the grounds open, because each kit also places its own fish. Clear the last trip's kit first.
                     var rail=Fitting(company.Book,railChoice);
@@ -213,8 +215,9 @@ namespace Minnow
         public Func<Installation,bool> CanInstall {get;set;}
         bool ledgerOnly;
         bool Simulated=>ledgerOnly || company?.Book.Testing==true; // Gear without a model may still be bought on paper.
-        // Both of Tin Minnow's kits and the Blue Heron are really in the game, so buying them needs no simulated fitting.
-        static bool RealFit(Installation fit)=>fit is Installation.LineKit or Installation.Net or Installation.Heron;
+        // Both of Tin Minnow's kits and the bigger boats are really in the game, so buying them needs no simulated fitting.
+        bool RealFit(Installation fit)=>fit is Installation.LineKit or Installation.Net or Installation.Heron ||
+            fit==Installation.Northbound && HasNorthbound;
         bool FitsTrial(Installation fit)=>RealFit(fit) || (CanInstall!=null?CanInstall(fit):Simulated);
         public void PortRequest(ulong sender,PortOrder order)
         {
@@ -228,12 +231,13 @@ namespace Minnow
                 case PortAction.Train:case PortAction.Spec:case PortAction.Buy:
                     company.Outfit(sender,rev,order.Action,order.Seat,order.A,order.B);break;
                 case PortAction.Install:
-                    if(order.Seat>=0 && order.Seat<=(int)Installation.LineKit)
+                    if(order.Seat>=0 && order.Seat<Enum.GetValues(typeof(Installation)).Length)
                         company.PurchaseFit(sender,rev,order.Trip,(Installation)order.Seat,order.A,FitsTrial);
                     break;
                 case PortAction.Rail:
                     if(company.Book.Stage==TripStage.Sailing || company.Book.Seat(sender)!=company.Book.Captain ||
-                        order.Seat!=(int)RailKit.Net && order.Seat!=(int)RailKit.Longline)return;
+                        (TwoBoats(company.Book)?order.Seat!=(int)RailKit.None && order.Seat!=(int)RailKit.Drum:
+                            order.Seat!=(int)RailKit.Net && order.Seat!=(int)RailKit.Longline))return;
                     railChoice=(RailKit)order.Seat;break;
                 case PortAction.Depart:company.Depart(sender,rev);break;
                 case PortAction.Tie:case PortAction.CastOff:case PortAction.Bell:
@@ -275,7 +279,7 @@ namespace Minnow
             if(board==null || board.Last?.Day!=next.Last?.Day || board.Stage!=next.Stage) ResetDesk();
             board=next;
             // Host and guests change boats on the same report, so both see her at the dock as soon as she is bought.
-            FitBoat(heronPractice || OwnsHeron(board));
+            FitBoat(BoatFor(board,board.Rail));
 #if MINNOW_OPS_TRACE
             TracePort("report");
 #endif

@@ -16,7 +16,10 @@ namespace Minnow
         public Material heronPaint,heronGlass,heronDials;        // Same materials as the Blue Heron practice scene.
         public GameObject dryHold,dryView;                       // Sheets that hide the sea: over the hold, and across the camera below deck.
         Minnow.Heron.HeronView heron;                            // Built the first time she sails. Kept until the scene ends.
-        Renderer[] small;                                        // Tin Minnow's own parts, hidden while the Heron sails.
+        [Header("Northbound")]
+        public GameObject northbound;                            // Ship prefab from NorthboundWalkBuilder. Null when her model was never generated.
+        NorthboundView crabber;                                  // Built the first time she sails. Kept until the scene ends.
+        Renderer[] small;                                        // Tin Minnow's own parts, hidden while a bigger boat sails.
         Light[] smallLamps;                                      // Tin Minnow's cabin light.
         Vector3 lampPlace;                                       // Where Tin Minnow's deck light hangs.
         float lampRange;                                         // And how far it reaches, metres.
@@ -26,17 +29,19 @@ namespace Minnow
             bool big=Deck.Big;
             if(big)
             {
-                if(heron==null)
+                if(lampRange==0){lampPlace=workLight.transform.localPosition;lampRange=workLight.range;}
+                if(Deck.Boat==Boat.Northbound)crabber??=new NorthboundView(northbound,load.GetComponentInChildren<Renderer>(true).sharedMaterial,hull);
+                else if(heron==null)
                 {
                     heron=new Minnow.Heron.HeronView(null,heronMesh,heronPaint,heronGlass,heronDials,hull);
                     heron.SeaLevel=p=>sea.DisplayHeight(p.N());
-                    lampPlace=workLight.transform.localPosition;lampRange=workLight.range;
                 }
                 bool Shared(Transform t)
                 {
-                    // Used aboard both boats, or already placed for the Heron.
+                    // Used aboard every boat, or part of another boat.
                     foreach(var seam in seams)if(t.IsChildOf(seam))return true;
-                    if(t.IsChildOf(bilgeLevel) || t.IsChildOf(ring) || t.IsChildOf(tote) || t.IsChildOf(heron.Deck.parent))return true;
+                    if(t.IsChildOf(bilgeLevel) || t.IsChildOf(ring) || t.IsChildOf(tote))return true;
+                    if(heron!=null && t.IsChildOf(heron.Deck.parent) || crabber!=null && t.IsChildOf(crabber.Root))return true;
                     for(;t && t!=hull;t=t.parent)if(t.name.StartsWith("Engineering") || t.name=="Wet treads" || dryHold && t==dryHold.transform)return true;
                     return false;
                 }
@@ -46,15 +51,16 @@ namespace Minnow
             // Some of these are switched on and off by other scripts, so hide them without touching "enabled".
             if(small!=null)foreach(var part in small)if(part)part.forceRenderingOff=big;
             if(smallLamps!=null)foreach(var lamp in smallLamps)if(lamp)lamp.enabled=!big;
-            heron?.Deck.parent.gameObject.SetActive(big);
-            if(dryHold)dryHold.SetActive(big);
+            heron?.Deck.parent.gameObject.SetActive(Deck.Boat==Boat.BlueHeron);
+            crabber?.Root.gameObject.SetActive(Deck.Boat==Boat.Northbound);
+            if(dryHold)dryHold.SetActive(Deck.Boat==Boat.BlueHeron); // The Northbound's prefab brings its own sheet.
             if(dryView && !big)dryView.SetActive(false);
             for(int i=0;i<2;i++)seams[i].localPosition=Danger.Seam(i+1).U();
-            bilgeLevel.localScale=big?new Vector3(4,.018f,12.2f):new Vector3(.99f,.018f,.94f);
-            if(heron!=null)
+            bilgeLevel.localScale=Deck.Pick(new Vector3(.99f,.018f,.94f),new Vector3(4,.018f,12.2f),new Vector3(4.4f,.018f,8.4f));
+            if(lampRange!=0)
             {
-                workLight.transform.localPosition=big?new Vector3(0,3.5f,3.1f):lampPlace;
-                workLight.range=big?17:lampRange;
+                workLight.transform.localPosition=Deck.Pick(lampPlace,new Vector3(0,3.5f,3.1f),new Vector3(.5f,6.6f,-1));
+                workLight.range=Deck.Pick(lampRange,17,22);
             }
         }
         // w: the working deck, or null before the first packet. world, self: what this screen draws now.
@@ -77,6 +83,14 @@ namespace Minnow
             w.Heading=world.Hull.Heading;
             heron.Draw(w,seat,self.Yaw,self.Pitch,outside);
         }
+        // The Northbound's version of ShowHeron. deck: her working deck, or null before the first packet.
+        // smooth: deck came in a packet, so ease the pot between two of them.
+        public void ShowNorthbound(NorthboundShip deck,bool smooth,Snapshot world,Sailor self,ulong me,bool below,Ocean sea)
+        {
+            if(crabber==null)return;
+            if(dryView && dryView.activeSelf!=below)dryView.SetActive(below);
+            crabber.Show(deck,smooth,world,self,me,sea);
+        }
         [Range(0,1.5f),Tooltip("Tin Minnow wheel and gauge lighting in low light. Set to zero to compare.")]
         public float helmDimmer=1;
         public float HelmLevel {get;private set;}
@@ -97,7 +111,7 @@ namespace Minnow
         {
             // Fade in below the overcast preset. Compensate only for existing
             // exposure lift, without changing the volume or the exterior lights.
-            float dim=Deck.Big ? 0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(30000,1650,sunLux)); // The Heron has her own bridge lights.
+            float dim=Deck.Big ? 0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(30000,1650,sunLux)); // The bigger boats have their own bridge lights.
             float level=dim*Mathf.Clamp(helmDimmer,0,1.5f)*Mathf.Pow(2,Mathf.Clamp(cameraEV-12.6f,-4,0));
             if(level==HelmLevel)return;
             HelmLevel=level;
@@ -127,7 +141,7 @@ namespace Minnow
         }
 
         void OnDisable()=>LightHelm(null);
-        void OnDestroy(){if(helmSpot)Destroy(helmSpot.gameObject);heron?.Dispose();}
+        void OnDestroy(){if(helmSpot)Destroy(helmSpot.gameObject);heron?.Dispose();crabber?.Dispose();}
 
         public void Mooring(bool tied)
         {
@@ -140,7 +154,7 @@ namespace Minnow
                 var post=Harbor.Berth.U()+new Vector3(-11.77f,1,end*14);
                 // Use the nearest corner for each post, including stern-first arrivals.
                 var local=hull.InverseTransformPoint(post);
-                var corner=Deck.Big?new Vector3(3.35f,.97f,7):new Vector3(2,.72f,4.4f); // Tops of the side rails.
+                var corner=Deck.Pick(new Vector3(2,.72f,4.4f),new Vector3(3.35f,.97f,7),new Vector3(4.55f,1.05f,8.5f)); // Tops of the side rails.
                 var cleat=hull.TransformPoint(new Vector3(Mathf.Sign(local.x)*corner.x,corner.y,Mathf.Sign(local.z)*corner.z));
                 rope.SetPositionAndRotation((cleat+post)*.5f,Quaternion.LookRotation(post-cleat));
                 rope.localScale=new Vector3(.045f,.045f,Vector3.Distance(post,cleat));
@@ -255,7 +269,8 @@ namespace Minnow
         public void Idle()
         {
             LightHelm(null);
-            hull.SetPositionAndRotation(new Vector3(0,Deck.Big?HeronHull.Float:.8f,0),Quaternion.identity);
+            crabber?.Clear();
+            hull.SetPositionAndRotation(new Vector3(0,Deck.Pick(.8f,HeronHull.Float,NorthboundHull.Float),0),Quaternion.identity);
             if(dryView)dryView.SetActive(false);
             Fittings(default,true);
             workLight.enabled=false;

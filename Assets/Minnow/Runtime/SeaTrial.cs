@@ -36,15 +36,16 @@ namespace Minnow
         // Raise the matching number whenever a struct sent over the network changes layout.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=23;
+        public const ushort Protocol=33;
 #else
         public const ushort Protocol=17;
 #endif
         public const ushort NetPracticeProtocol=21;
         public const ushort LinePracticeProtocol=22;
-        public const ushort TestProtocol=25; // Test companies. Raise it with either number above.
+        public const ushort TestProtocol=32; // Test companies. Raise it with either number above.
         public const ushort NetFishingProtocol=24;
         public const ushort HeronPracticeProtocol=26;
+        public const ushort NorthboundPracticeProtocol=31;
 
         void Awake()
         {
@@ -100,8 +101,9 @@ namespace Minnow
             slotName=slot;
             Connect(true,true);
         }
-        // payday: play the company save. netRig, lineRig, heronRig: the practice kit or boat to fit, at most one. catching: net practice with fish.
-        void Connect(bool host,bool payday=false,bool netRig=false,bool lineRig=false,bool catching=false,bool heronRig=false)
+        // payday: play the company save. netRig, lineRig: the practice kit to fit, at most one. catching: net practice with fish.
+        // boat: the bigger boat to practise with. It brings its own gear.
+        void Connect(bool host,bool payday=false,bool netRig=false,bool lineRig=false,bool catching=false,Boat boat=Boat.TinMinnow)
         {
             if (net.IsListening || net.ShutdownInProgress || running) return;
             if (!ushort.TryParse(port,out var udp) || udp==0) {status="Invalid port";return;}
@@ -111,7 +113,7 @@ namespace Minnow
             // Standalone profiling uses only practice. Do not rewrite player identity or saves.
             if(evidence==null){if(!PreparePort(host,payday))return;}
             else if(payday)return;
-            ConfigureRig(payday?RailKit.None:netRig?RailKit.Net:lineRig?RailKit.Longline:heronRig?RailKit.Drum:RailKit.None,catching);
+            ConfigureRig(payday?RailKit.None:netRig?RailKit.Net:lineRig?RailKit.Longline:boat!=Boat.TinMinnow?RailKit.Drum:RailKit.None,catching,boat);
             ClearPresence();
             if(oceanMode!=0)SetOceanMode(0);
             ocean.ReleaseClock();
@@ -124,7 +126,7 @@ namespace Minnow
             jump=false; yaw=pitch=0; wasLocal=true;
             string bind="0.0.0.0";
 #if DEVELOPMENT_BUILD
-            if(groundsCrew!=null || lineDrill!=null || netCrew!=null || shipDrill!=null)bind="127.0.0.1";
+            if(groundsCrew!=null || lineDrill!=null || netCrew!=null || shipDrill!=null || crabDrill!=null)bind="127.0.0.1";
 #endif
             transport.SetConnectionData(host ? "127.0.0.1" : address,udp,host ? bind : null);
 #if DEVELOPMENT_BUILD
@@ -445,7 +447,7 @@ namespace Minnow
             if(!stalled && display.DayClock>=0)RenderDanger(self);
             else DangerIdle();
             ShowShip(self);
-            if(self.Mode==Mode.Ghost || Deck.Big) view.fish.Hide(); // The Heron has no rods.
+            if(self.Mode==Mode.Ghost || Deck.Big) view.fish.Hide(); // Only Tin Minnow has rods.
             else view.fish.Draw(display,self,view,ocean,eyes,winding);
             if(NetAboard)ShowNet();
             else if(netRigView!=null){netRigView.Dispose();netRigView=null;} // Puts the two aft port rods back.

@@ -116,7 +116,9 @@ namespace Minnow
                 }
             }
             view.bilgeLevel.gameObject.SetActive(water.Total>0 && display.Hatch!=0);
-            view.bilgeLevel.localPosition=Deck.Big?
+            view.bilgeLevel.localPosition=Deck.Boat==Boat.Northbound?
+                // Her engine room floor. A bulkhead keeps the hold dry.
+                new Vector3(0,NorthboundHull.Low+Mathf.Lerp(.01f,.55f,water.Points/100),-11.3f):Deck.Big?
                 // The whole hold floor, from the skirting to knee height. Its middle is .65 aft of the deck centre.
                 new Vector3(0,HeronHull.Low+Mathf.Lerp(.01f,.55f,water.Points/100),-.65f):
                 Deck.Hatch.U()+Vector3.up*Mathf.Lerp(-.56f,-.055f,water.Points/100);

@@ -144,19 +144,26 @@ namespace Minnow
             if(!captain)return;
             GUILayout.Label("LineKit is Tin Minnow's small longline kit. It is fitted before the next trip. Cod $40 and halibut $55 each, iced fresh.");
             GUILayout.Label("Net is Tin Minnow's ring net. It is fitted before the next trip. Mackerel $25 and herring $37.50 each, iced fresh.");
-            if(b.Trade.Owns(Installation.Net) && b.Trade.Owns(Installation.LineKit) && !OwnsHeron(b))
+            if(b.Trade.Owns(Installation.Net) && b.Trade.Owns(Installation.LineKit) && BoatFor(b,b.Rail)==Boat.TinMinnow)
             {
                 bool ring=b.Trade.Fit(b.Rail)==RailKit.Net; // The kit that will be fitted next.
                 if(GUILayout.Button($"Next trip:  {(ring?"Net":"LineKit")}     /     Fit the {(ring?"LineKit":"Net")} instead"))
                     Request(PortAction.Rail,(int)(ring?RailKit.Longline:RailKit.Net));
             }
             GUILayout.Label("Heron is the Blue Heron, a bigger boat with a stern net, a packing line and a hold for 12 boxes. She replaces Tin Minnow from the next trip. Tin Minnow's net and line kit do not fit her.");
+            if(HasNorthbound)
+                GUILayout.Label("Northbound is a 34 m crab boat with pots and four live wells. Crab $12.50 each, 20 to a basket. Half price after a minute without water. She sails from the next trip.");
+            if(TwoBoats(b))
+            {
+                bool heron=BoatFor(b,b.Rail)==Boat.BlueHeron; // The Blue Heron goes out next.
+                if(GUILayout.Button($"Next trip:  {(heron?"Blue Heron":"Northbound")}     /     Take the {(heron?"Northbound":"Blue Heron")} instead"))
+                    Request(PortAction.Rail,(int)(heron?RailKit.None:RailKit.Drum));
+            }
             GUILayout.Label(!b.CounterReady?"Other orders are locked. No host fitting service available.":
                 b.SimulatedFits?"Other trial orders affect the ledger only. Hull and deck models stay as they are.":
                 "Orders require host fitting approval. The current contract keeps all earned credit.");
-            for(int i=0;i<=(int)Installation.LineKit;i++)
+            foreach(Installation fit in Enum.GetValues(typeof(Installation)))
             {
-                var fit=(Installation)i;
                 if(!b.Trade.Offered(b,fit) || !b.CounterReady && !RealFit(fit))continue;
                 int cost=Commercial.Cost(fit);
                 if(cost>b.Cash){GUILayout.Label($"{fit}    ${cost}    /    Short ${cost-b.Cash}");continue;}
@@ -165,7 +172,7 @@ namespace Minnow
                     if(GUILayout.Button($"Confirm {fit}    −${cost}    /    ${b.Cash-cost} remaining"))
                     {
                         local.PortRpc(new PortOrder{Action=PortAction.Install,Revision=quoteRevision,
-                            Trip=b.Generation,Seat=i,A=cost});
+                            Trip=b.Generation,Seat=(int)fit,A=cost});
                         quoteRevision=-1;
                     }
                     if(GUILayout.Button("Cancel order"))quoteRevision=-1;
@@ -206,7 +213,7 @@ namespace Minnow
             }
             foreach(var bin in d.Cargo)
             {
-                string where=bin.Loose?"Tub":$"Lot {bin.Slot+1}";
+                string where=bin.Loose?"Tub":bin.Slot>=CommercialHold.LiveSlot?$"Well {bin.Slot-CommercialHold.LiveSlot+1}":$"Lot {bin.Slot+1}";
                 int cash=wreck || bin.Loose && d.Late?0:Harbor.Price(bin.Cents,d.Late);
                 GUILayout.Label($"{where}    {bin.Kind} × {bin.Count}    /    ${bin.Cents/100f:F2} graded    /    ${cash} paid");
             }

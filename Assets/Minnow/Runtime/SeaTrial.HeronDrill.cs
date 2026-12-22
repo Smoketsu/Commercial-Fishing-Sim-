@@ -69,7 +69,7 @@ namespace Minnow
             float until=Time.realtimeSinceStartup+420; // Whole drill, in seconds.
             bool Late()=>Time.realtimeSinceStartup>until;
             if(drillHost){testSeed="83";HostHeronTrial();}
-            else Connect(false,heronRig:true);
+            else Connect(false,boat:Boat.BlueHeron);
             if(!running){EndDrill("could not start: "+status);yield break;}
             while(local==null || latest.Tick==0){if(!running || Late()){EndDrill("no connection: "+status);yield break;}yield return null;}
             DrillNote("protocol",net.NetworkConfig.ProtocolVersion.ToString());

@@ -95,14 +95,14 @@ Code and network:
 
 | Name | Where | Meaning |
 | --- | --- | --- |
-| `Deck.Boat`, `Deck.Big` | Core/Deck.cs | The boat being sailed, and true for the Blue Heron. Walking, stations and collision all read this |
+| `Deck.Boat`, `Deck.Big` | Core/Deck.cs | The boat being sailed, and true for the Blue Heron and the Northbound. Walking, stations and collision all read this |
 | `HeronWatch.Fitted` | Core/HeronWatch.cs | True when the machines run in the main game, which then owns the crew, helm and hull |
 | `HeronWatch.Haul`, `Strapped` | Core/HeronWatch.cs | Crates the next haul brings, and crates per rack already sold to the books |
 | `RailKit.Drum` | Core/LineRig.cs | The Heron's own net. It switches off every rod holder |
 | `HeronPracticeProtocol` = 26 | SeaTrial.cs | Network version of the new practice |
 | `HeronWire.Layout` = 142 | Core/HeronWire.cs | Version of the machinery packet, and the old practice scene's protocol. Rebuild that scene for all players |
 | `ShipPacket` | Core/HeronShip.cs | About 450 bytes of deck state. Sent reliably on every change and otherwise 12 times a second |
-| `heronPractice`, `shipSeen` | SeaTrial.Heron.cs | This is the practice, and what this screen knows about the deck |
+| `practiceBoat`, `shipSeen` | SeaTrial.Heron.cs | The boat hosted for practice, and what this screen knows about the deck |
 | `Permits` | Core/Commercial.cs | Which gear may sell a species. Owning the Heron now counts as a net |
 
 ## Checks

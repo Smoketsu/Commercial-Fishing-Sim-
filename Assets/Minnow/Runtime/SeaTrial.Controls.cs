@@ -26,7 +26,7 @@ namespace Minnow
         void Update()
         {
 #if DEVELOPMENT_BUILD
-            if(groundsCrew!=null || lineDrill!=null || netCrew!=null || shipDrill!=null)return;
+            if(groundsCrew!=null || lineDrill!=null || netCrew!=null || shipDrill!=null || crabDrill!=null)return;
 #endif
             #if UNITY_EDITOR
             if(stormTake)return;
@@ -148,6 +148,7 @@ namespace Minnow
             if(lineDrill!=null)return DrillInput(seq);
             if(netCrew!=null)return NetDrillInput(seq);
             if(shipDrill!=null)return ShipDrillInput(seq);
+            if(crabDrill!=null)return CrabDrillInput(seq);
 #endif
             #if UNITY_EDITOR
             if(stormTake)return StormCommand(seq);
@@ -199,7 +200,7 @@ namespace Minnow
             {
                 fightCamera=default;
                 Vector3 focus=f.Origin.U()+Vector3.up*1.95f+horizon*Vector3.forward*.7f;
-                float distance=Mathf.Max(14.8f,8.5f/Mathf.Sin(Mathf.Deg2Rad*fov*.5f))*(Deck.Big?1.7f:1); // The Heron is 1.7 times as long.
+                float distance=Mathf.Max(14.8f,8.5f/Mathf.Sin(Mathf.Deg2Rad*fov*.5f))*Deck.Pick(1,1.7f,3); // By length.
                 eyes.transform.position=focus+Quaternion.Euler(orbitHeight,f.Heading+yaw,0)*Vector3.back*distance;
                 eyes.transform.LookAt(focus);
                 return;
@@ -288,8 +289,15 @@ namespace Minnow
                 GUILayout.EndHorizontal();
                 GUILayout.BeginHorizontal();
                 if(GUILayout.Button("Practice  /  Host Blue Heron",GUILayout.Height(30))) HostHeronTrial();
-                if(GUILayout.Button("Join Blue Heron",GUILayout.Height(30))) Connect(false,heronRig:true);
+                if(GUILayout.Button("Join Blue Heron",GUILayout.Height(30))) Connect(false,boat:Boat.BlueHeron);
                 GUILayout.EndHorizontal();
+                if(HasNorthbound)
+                {
+                    GUILayout.BeginHorizontal();
+                    if(GUILayout.Button("Practice  /  Host Northbound",GUILayout.Height(30))) HostNorthboundTrial();
+                    if(GUILayout.Button("Join Northbound",GUILayout.Height(30))) Connect(false,boat:Boat.Northbound);
+                    GUILayout.EndHorizontal();
+                }
                 GUI.enabled=true;
                 if (running && GUILayout.Button("Cancel")) net.Shutdown();
                 GUILayout.Label(status);
@@ -366,7 +374,9 @@ namespace Minnow
             if(Rigged==RailKit.Longline)
                 GUILayout.Label("Longline     Hold LMB at a tub  Bait     E  Next step\nLMB  Run     Shift + LMB  Slow     RMB  Brake     R  Let out\nX  Emergency stop     Shift + X  Unlock cutting, then\nZ  Cut hook     Shift + Z  Cut line     Ctrl + Z  Abandon"+
                     (net.IsHost && company==null?"\nDelete  Hauler power on or off":""));
-            if(Deck.Big)
+            if(Deck.Boat==Boat.Northbound)
+                GUILayout.Label("Northbound     E  Use a station     G  Put a basket down\nPots  Stop under 3 kn. LMB  Winch and brake     RMB  Guide, hook and pull\nOne person can work both from either pot station\nSort at the table, lower through the intake, set in a well, latch");
+            if(Deck.Boat==Boat.BlueHeron)
                 GUILayout.Label("Blue Heron     E  Use a station     R  Open or latch a rack\nG  Put a crate down     Q + walk  Push loose crates\nNet  Stop beside a school, shoot, then haul under 3 kn\nSort, cut and pack to port, feed the chute, stow below, latch");
 
             if(NetFishing)

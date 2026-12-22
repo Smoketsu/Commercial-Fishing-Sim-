@@ -9,6 +9,7 @@ namespace Minnow.Pots
     {
         public Transform hull;
         public bool external;
+        public Material paint;   // Lit material to copy for every colour. Null keeps the unlit practice look.
         Transform deck, pot, block, flag, cameraRig, catchLoad, bait;
         LineRenderer mainLine, guideLine;
         readonly LineRenderer[] legs = new LineRenderer[4];
@@ -21,6 +22,11 @@ namespace Minnow.Pots
 
         Material Paint(Color color)
         {
+            if(paint)
+            {
+                var lit=new Material(paint);lit.SetColor("_BaseColor",color);
+                return lit;
+            }
             var mat = new Material(Shader.Find("HDRP/Unlit") ?? Shader.Find("Unlit/Color"));
             if (mat.HasProperty("_UnlitColor")) mat.SetColor("_UnlitColor", color);
             else mat.color = color;

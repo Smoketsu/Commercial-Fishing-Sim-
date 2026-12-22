@@ -159,8 +159,11 @@ namespace Minnow
 
                 GUILayout.Space(8);GUILayout.Label("<b>Fish</b>");
                 // The chest and its pads are Tin Minnow's. The Heron keeps her catch in crates in the hold.
-                if(Deck.Big)GUILayout.Label("The Blue Heron has no ice chest to fill. Catch fish with her net.");
-                else if(GUILayout.Button("Fill the ice chest and all free pads"))
+                if(Deck.Big)GUILayout.Label(Deck.Pick("","The Blue Heron has no ice chest to fill. Catch fish with her net.",
+                    "The Northbound has no ice chest to fill. Catch crab with her pots."));
+                if(sim.Crab!=null && GUILayout.Button("Pots in the water are ready to lift"))
+                    Say(sim.Crab.Ripen(),"Every pot in the water has soaked long enough","No pot is in the water");
+                if(!Deck.Big && GUILayout.Button("Fill the ice chest and all free pads"))
                 {
                     // Iced longline or net fish still need a pad of their own, or the sale would be refused.
                     bool loose=trial.kit!=null && trial.kit.Iced.Count>0 || trial.haul!=null && trial.haul.Count(Berth.Iced)>0;
@@ -183,7 +186,7 @@ namespace Minnow
                 trial.ocean.Set(index,1,index);note=text;
             }
             // Gear that is really in the game. Add an item to RealFit when its model and controls join the company game.
-            static bool Aboard(Installation item)=>RealFit(item);
+            bool Aboard(Installation item)=>trial.RealFit(item);
         }
     }
 }
