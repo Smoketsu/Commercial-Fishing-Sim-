@@ -54,11 +54,13 @@ namespace Minnow
             }
             return Commit(next);
         }
-        // Goes to the pier on the morning of a day. contract: 1 to 3. day: 1 to 3.
+        public const int TestContracts=6; // Contracts the menu can jump to.
+        // Goes to the pier on the morning of a day. contract: 1 to TestContracts. day: 1 to 3. Day 1 of a later contract opens its offers.
+        // The other days are three-day jobs in Gull Inlet, with a quota the stand-in days can meet.
         // Earlier days become stand-ins with a full, sold chest. Money, gear and crew carry over.
         public bool TestDay(int contract,int day)
         {
-            if(!TestPort || contract<1 || contract>3 || day<1 || day>3)return false;
+            if(!TestPort || contract<1 || contract>TestContracts || day<1 || day>3)return false;
             var next=PortCodec.Copy(Book);
             var t=next.Trade;
             var crew=Enumerable.Range(0,next.Members.Count).Where(next.Connected).ToArray(); // Seats aboard now.
@@ -67,18 +69,19 @@ namespace Minnow
             bool signing=day==1 && contract>1;                   // The last contract is cleared and the next one unsigned.
             int open=signing?contract-1:contract;                // Contract whose days are still on the desk.
             int past=signing?3:day-1;                            // Finished days of that contract.
-            t.history.Clear();t.targets.Clear();t.purchases.Clear();next.Days.Clear();
+            t.history.Clear();t.signed.Clear();next.signed=default;t.purchases.Clear();next.Days.Clear();
             next.Start=cash;
             foreach(var item in owned)t.purchases.Add(new Purchase(0,0,next.Generation+1,item,0));
             // The takings go out as wages on paper, so each stand-in day closes with the cash it opened with.
             Receipt StandIn(int n)=>new Receipt{Day=n%3+1,Seed=1,Ticks=1,Opening=cash,Signer=crew[0],Crew=crew,
                 Boxes=Enumerable.Repeat(10000,6).ToArray(),Packed=Enumerable.Range(0,6).Sum(k=>4<<(3*k)),
                 Wages=crew.Select((_,k)=>k==0?600:0).ToArray()};
-            for(int c=1;c<open;c++)t.targets.Add(Commercial.Target(c,2));
+            int Goal(int c,int seats)=>Math.Min(Commercial.Target(c,seats),c<open || signing?1800:int.MaxValue); // Three stand-in days sell $1,800.
+            for(int c=1;c<open;c++)t.signed.Add(Contract.Classic(Goal(c,2)));
             for(int n=0;n<(open-1)*3;n++)t.history.Add(StandIn(n));
             for(int n=0;n<past;n++)next.Days.Add(StandIn(n));
             next.Stage=signing?TripStage.Cleared:day==1?TripStage.Pier:TripStage.Paid;
-            next.Target=signing?Commercial.Target(open,2):day==1?0:Commercial.Target(open,next.Seats);
+            next.Target=signing?Goal(open,2):day==1?0:Goal(open,next.Seats);
             return Commit(next);
         }
         // Skips ahead at sea. left: ticks of the day that remain, 50 a second. fishing: the live catch, whose clock moves too.

@@ -19,10 +19,12 @@ namespace Minnow
         internal Guid CommitId=Guid.NewGuid();
         internal readonly List<Receipt> history=new List<Receipt>();
         internal readonly List<Purchase> purchases=new List<Purchase>();
-        internal readonly List<int> targets=new List<int>();
+        internal readonly List<Contract> signed=new List<Contract>(); // Finished contracts, oldest first. The current one is Company.Contract.
         public IReadOnlyList<Receipt> History=>history.AsReadOnly();
         public IReadOnlyList<Purchase> Orders=>purchases.AsReadOnly();
-        public int Period=>targets.Count+1;
+        public int Period=>signed.Count+1;
+        public int Archived=>signed.Sum(c=>c.Days); // Days in finished contracts. Guests get this without the receipts.
+        public const int LastPeriod=255;            // The save has one byte for the contract number.
         public bool Owns(Installation item)=>purchases.Any(p=>p.Item==item);
         public int Capacity=>Owns(Installation.Heron)?12:6;
         // The kit on Tin Minnow's port rail, where only one fits. choice: the captain's pick, used when the company owns both.
@@ -43,7 +45,7 @@ namespace Minnow
             Installation.LineKit=>300,_=>-1};
         public static int Target(int period,int seats)
         {
-            if(seats<2 || seats>6 || period<1 || period>3)throw new ArgumentOutOfRangeException();
+            if(seats<2 || seats>6 || period<1)throw new ArgumentOutOfRangeException();
             return Contracts.Quota(period)*(70+15*(seats-2))/100;
         }
         public static bool Allowed(Installation item,int cleared,Func<Installation,bool> owns)
@@ -68,7 +70,7 @@ namespace Minnow
                 owns(Installation.Rack) || owns(Installation.LineKit) : owns(Installation.Net) || owns(Installation.Heron);
         internal int Cash(Company b)
         {
-            int day=history.Count+b.Days.Count;
+            int day=Archived+b.Days.Count;
             return (b.Last?.Closing ?? history.LastOrDefault()?.Closing ?? b.Start)
                 -purchases.Where(p=>p.AfterDay==day).Sum(p=>p.Price);
         }
@@ -108,7 +110,7 @@ namespace Minnow
                 !t.Offered(b,item) ||
                 fits==null || !fits(item))return false;
             var next=PortCodec.Copy(b);
-            next.Trade.purchases.Add(new Purchase(t.history.Count+b.Days.Count,b.Captain,generation+1,item,quoted));
+            next.Trade.purchases.Add(new Purchase(t.Archived+b.Days.Count,b.Captain,generation+1,item,quoted));
             return Commit(next);
         }
         // For test builds: writes a new save that has just cleared its first contract, so the shop is open.

@@ -81,7 +81,6 @@ namespace Minnow
                     if(book.Trade==null)throw new InvalidDataException("Use a separate trial copy.");
 #else
                     var book=PortCodec.Load(path);
-                    if(book.Trade!=null && !testRequest)throw new InvalidDataException("Commercial trial requires protocol 23.");
 #endif
                     if(testRequest && !File.Exists(path))book=Company.Test();
                     if(book.Testing!=testRequest)throw new InvalidDataException("Test and ordinary companies cannot open each other's saves.");
@@ -199,8 +198,8 @@ namespace Minnow
             if(company.Frozen && !vessel.body.isKinematic) vessel.body.isKinematic=true;
             publish=true;
         }
-        // The rest of this block only acts on companies with commercial books: every company in a
-        // MINNOW_COMMERCIAL build, and test companies in any build.
+        // The rest of this block only acts on companies with commercial books: those past contract one, every company
+        // in a MINNOW_COMMERCIAL build, and test companies in any build.
         // Called locally after authoritative gear resolution. Never expose this as a client RPC.
         public bool CommitLanding(int generation,int revision,params CargoItem[] changed)
         {
@@ -235,7 +234,7 @@ namespace Minnow
                     if(company.Book.Stage==TripStage.Sailing || company.Book.Seat(sender)!=company.Book.Captain ||
                         order.Seat!=(int)RailKit.Net && order.Seat!=(int)RailKit.Longline)return;
                     railChoice=(RailKit)order.Seat;break;
-                case PortAction.Depart:company.Depart(sender,rev);break;
+                case PortAction.Depart:company.Depart(sender,rev,order.Seat);break;
                 case PortAction.Tie:case PortAction.CastOff:case PortAction.Bell:
                     int i=sim.Find(sender);
                     if(i>=0 && (sim.Crew[i].Mode==Mode.Helm || sim.Crew[i].Mode==Mode.Deck))
@@ -266,7 +265,8 @@ namespace Minnow
         public void ReadBoard(byte[] bytes)
         {
             var next=PortCodec.ReadReport(bytes);
-            if(board!=null && (board.Trade?.Id!=next.Trade?.Id || board.Revision>next.Revision ||
+            // An ordinary company gets its books when it clears contract one. After that they never change.
+            if(board!=null && (board.Trade!=null && board.Trade.Id!=next.Trade?.Id || board.Revision>next.Revision ||
                 board.Generation>next.Generation))return;
             if(board!=null && board.Stage==TripStage.Sailing && next.Stage==TripStage.Settlement &&
                 ReturnClock.Cause(next.Last)==ReturnKind.None) Chime();

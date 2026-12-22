@@ -12,7 +12,7 @@ Still untested in Unity: playing by keyboard, buying her in a company, the boat 
 2. Press Play and choose **Practice / Host Blue Heron**. The seed box picks the fish, as in moving grounds practice.
 3. A second player chooses **Join Blue Heron**, at UDP port 7777. A Tin Minnow player cannot join by mistake, because the protocol number differs.
 
-In a commercial test build (`MINNOW_COMMERCIAL`) a company can buy her at the shop for $1,800 after two cleared contracts. She replaces Tin Minnow from the next trip. A normal company cannot buy her.
+A company can buy her at the shop for $1,800 after two cleared contracts. She replaces Tin Minnow from the next trip.
 
 The quickest way in a company is **Host test company** on the start screen, which works in any build. Tick **Heron** in the [test menu](Test-Menu.md) at the pier, then depart. You can do this alone.
 

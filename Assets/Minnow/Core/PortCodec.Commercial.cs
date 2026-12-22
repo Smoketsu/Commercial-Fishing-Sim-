@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Collections.Generic;
 
 namespace Minnow
@@ -8,7 +9,29 @@ namespace Minnow
     public static partial class PortCodec
     {
         const int CFY5=0x35594643;
+        const int CFY6=0x36594643; // Adds the contracts themselves. CFY5 only kept each quota.
+        const int CFYU=0x55594643; // The same step for test companies.
+        const int Largest=4194304; // Most bytes in a save. A full hold every day for 255 contracts comes to about two million.
         const int CFYT=0x54594643; // A test company. Ordinary companies never carry it, so neither kind opens as the other.
+
+        // The id of the books an ordinary company opens. Worked out from what never changes after contract one, so the
+        // offers are the same however often the save is reopened before the next contract is signed.
+        static Guid BooksId(Company b)
+        {
+            using var hash=SHA256.Create();
+            var days=b.Trade?.history.Count>0?b.Trade.history:b.Days;
+            var seed=b.Members[0].Profile.ToByteArray().Concat(days.Take(3).SelectMany(d=>BitConverter.GetBytes(d.Seed))).ToArray();
+            return new Guid(hash.ComputeHash(seed).Take(16).ToArray());
+        }
+        // Gives an ordinary company that has cleared contract one the books it needs for the rest of its career.
+        // A company whose old books do not add up stays as it is, finished and readable.
+        internal static void OpenBooks(Company b)
+        {
+            if(b.Trade!=null || b.Testing || b.Stage!=TripStage.Cleared)return;
+            b.Trade=new Commercial(BooksId(b));
+            try{ValidateTrade(b,Format.Checkpoint);}
+            catch(InvalidDataException){b.Trade=null;}
+        }
 
         // Explicit dry run on a copy. Save() refuses to replace the source format or another company's UUID.
         public static Company TrialCopy(string source)
@@ -44,11 +67,12 @@ namespace Minnow
             w.Write(t.Id.ToByteArray());
             if(format!=Format.Public)w.Write(t.CommitId.ToByteArray());
             w.Write((byte)t.Period);
-            foreach(int target in t.targets)w.Write(target);
+            foreach(var c in t.signed)WriteContract(w,c);
+            if(b.Stage!=TripStage.Pier)WriteContract(w,b.Contract);
             w.Write((byte)t.purchases.Count);
             foreach(var x in t.purchases)
             {
-                w.Write((byte)x.AfterDay);w.Write((byte)x.Signer);w.Write(x.Generation);
+                w.Write((ushort)x.AfterDay);w.Write((byte)x.Signer);w.Write(x.Generation);
                 w.Write((byte)x.Item);w.Write(x.Price);
             }
             if(format==Format.Public)
@@ -58,14 +82,27 @@ namespace Minnow
                 WriteBatches(w,b.Freight);
             }
         }
-        static void ReadTrade(BinaryReader r,Company b,Format format)
+        static void WriteContract(BinaryWriter w,Contract c)
+        {
+            w.Write((byte)c.Region);w.Write((byte)c.Fish);w.Write((byte)c.Days);w.Write(c.Target);w.Write((byte)c.Weather);w.Write((byte)c.Threat);
+        }
+        static Contract ReadContract(BinaryReader r)
+        {
+            var c=new Contract((RegionId)r.ReadByte(),(MarketFish)r.ReadByte(),r.ReadByte(),r.ReadInt32(),(TripWeather)r.ReadByte(),(ThreatKind)r.ReadByte());
+            Check(Region.Of(c.Region)!=null && Enum.IsDefined(typeof(MarketFish),c.Fish) && c.Days>=Contracts.Shortest && c.Days<=Contracts.Longest &&
+                Enum.IsDefined(typeof(TripWeather),c.Weather) && Enum.IsDefined(typeof(ThreatKind),c.Threat));
+            return c;
+        }
+        // contracts: the file has them. Older files only have quotas, all for three days in Gull Inlet.
+        static void ReadTrade(BinaryReader r,Company b,Format format,bool contracts)
         {
             var t=b.Trade=new Commercial(new Guid(r.ReadBytes(16)));
             if(format!=Format.Public)t.CommitId=new Guid(r.ReadBytes(16));
-            int n=r.ReadByte();Check(n>=1 && n<=3);
-            for(int i=1;i<n;i++)t.targets.Add(r.ReadInt32());
-            n=r.ReadByte();Check(n<=5); // One order for each Installation.
-            for(int i=0;i<n;i++)t.purchases.Add(new Purchase(r.ReadByte(),r.ReadByte(),r.ReadInt32(),
+            int n=r.ReadByte();Check(n>=1);
+            for(int i=1;i<n;i++)t.signed.Add(contracts?ReadContract(r):Contract.Classic(r.ReadInt32()));
+            if(contracts && b.Stage!=TripStage.Pier){b.signed=ReadContract(r);Check(b.signed.Target==b.Target);}
+            n=r.ReadByte();Check(n<=Enum.GetValues(typeof(Installation)).Length); // One order for each.
+            for(int i=0;i<n;i++)t.purchases.Add(new Purchase(contracts?r.ReadUInt16():r.ReadByte(),r.ReadByte(),r.ReadInt32(),
                 (Installation)r.ReadByte(),r.ReadInt32()));
             if(format==Format.Public)
             {
@@ -128,7 +165,8 @@ namespace Minnow
             Check(hold.Transfer(1,0,d.Ticks,0,d.Items));
             d.Cargo=hold.Batches(d.Ticks);
         }
-        static bool ValidTarget(int period,int target)=>Enumerable.Range(2,5).Any(n=>Commercial.Target(period,n)==target);
+        // Contract one has five possible quotas. Later ones are kept as signed, because a newer generator may write others.
+        static bool ValidTarget(int period,int target)=>period>1?target>0 && target<=10000000:Enumerable.Range(2,5).Any(n=>Harbor.Target(n)==target);
         static void ValidateTrade(Company b,Format format)
         {
             var t=b.Trade;
@@ -137,10 +175,13 @@ namespace Minnow
             if(format!=Format.Public)Check(b.Members.All(m=>m.Profile!=Guid.Empty) &&
                 b.Members.Select(m=>m.Profile).Distinct().Count()==b.Members.Count);
             Check(b.Stage==TripStage.Pier ? b.Period==1 && b.Target==0 : ValidTarget(b.Period,b.Target));
-            Check(b.Finished ? b.Days.Count==3 && (b.Owed==0)==(b.Stage==TripStage.Cleared) :
-                b.Stage!=TripStage.Paid || b.Days.Count<3);
+            Check(b.Finished ? b.Days.Count==b.Contract.Days && (b.Owed==0)==(b.Stage==TripStage.Cleared) :
+                b.Stage!=TripStage.Paid || b.Days.Count<b.Contract.Days);
             var all=t.history.Concat(b.Days).ToArray();
-            int cash=b.Start,order=0,serial=0,cleared=0,credit=0;
+            // A guest's copy starts at the current contract. The host has already checked everything before it.
+            int past=format==Format.Public?t.Archived:0; // Days missing from this copy.
+            int job=past>0?t.signed.Count:0;             // Contract the day being checked belongs to, counted from 0.
+            int cash=past>0?b.Days[0].Opening:b.Start,order=0,serial=0,cleared=job,credit=0;
             var owned=new HashSet<Installation>();
             // The test menu may give or take away any gear at any time, so a test company's past days may use all of it.
             if(b.Testing)
@@ -149,6 +190,7 @@ namespace Minnow
                 foreach(Installation item in Enum.GetValues(typeof(Installation)))owned.Add(item);
                 while(order<t.purchases.Count && t.purchases[order].AfterDay==0)Check(t.purchases[order++].Price==0);
             }
+            while(past>0 && order<t.purchases.Count && t.purchases[order].AfterDay<=past){serial=t.purchases[order].Generation;owned.Add(t.purchases[order++].Item);}
             for(int i=0;i<all.Length;i++)
             {
                 var d=all[i];
@@ -165,15 +207,16 @@ namespace Minnow
                 bool Permitted(MarketFish kind)=>Commercial.Permits(kind,owned.Contains);
                 Check(d.Cargo.All(x=>Permitted(x.Kind)) && d.Items.All(x=>Permitted(x.Kind)));
                 cash=d.Closing;credit+=d.Credit;
-                if(i%3==2 && !unpaid)
+                var contract=job<t.signed.Count?t.signed[job]:b.Contract; // The one this day belongs to.
+                if(d.Day==contract.Days && !unpaid)
                 {
-                    int target=i/3<t.targets.Count?t.targets[i/3]:b.Target;
-                    Check(ValidTarget(i/3+1,target));
+                    int target=contract.Target;
+                    Check(ValidTarget(++job,target));
                     if(credit>=target)cleared++;
                     else Check(i==all.Length-1 && b.Stage==TripStage.Failed);
                     credit=0;
                 }
-                while(order<t.purchases.Count && t.purchases[order].AfterDay==i+1)
+                while(order<t.purchases.Count && t.purchases[order].AfterDay==past+i+1)
                 {
                     var x=t.purchases[order++];
                     if(b.Testing)

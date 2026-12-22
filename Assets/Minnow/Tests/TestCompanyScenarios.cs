@@ -50,18 +50,20 @@ namespace Minnow
             {
                 var p=Tester(crew);
                 Check(p.TestMoney(500,0) && p.TestGear(Installation.LineKit,true),"setup");
-                for(int contract=3;contract>=1;contract--)
+                for(int contract=Payday.TestContracts;contract>=1;contract--)
                 for(int day=3;day>=1;day--)
                 {
                     string at=$"contract {contract} day {day} crew {crew}";
                     Check(p.TestDay(contract,day) && p.Book.Cash==700 && p.Book.Trade.Owns(Installation.LineKit),at);
-                    Check(p.Depart(1,p.Book.Revision) && p.Book.Period==contract && p.Book.Last.Day==day && p.Left==Harbor.DayTicks &&
-                        p.Book.Target==Commercial.Target(contract,Math.Max(2,crew)),"depart "+at);
+                    var desk=p.Book.Offers(); // Empty unless this is the first day of a later contract.
+                    Check(desk.Length==(contract>1 && day==1?3:0),"offers "+at);
+                    Check(p.Depart(1,p.Book.Revision,desk.Length>0?1:0) && p.Book.Period==contract && p.Book.Last.Day==day && p.Left==Harbor.DayTicks &&
+                        p.Book.Target==(desk.Length>0?desk[1].Target:Commercial.Target(contract,Math.Max(2,crew))),"depart "+at);
                     Check(!p.TestDay(1,1) && !p.TestMoney(1,0) && !p.TestGear(Installation.Net,true) && !p.TestCrew(),"port only");
                     ReturnToBuyer(p);
                     Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),default) && p.Pay(1,p.Book.Revision,new int[crew]),"settle "+at);
                 }
-                Check(!p.TestDay(0,1) && !p.TestDay(4,1) && !p.TestDay(1,0) && !p.TestDay(1,4),"day range");
+                Check(!p.TestDay(0,1) && !p.TestDay(Payday.TestContracts+1,1) && !p.TestDay(1,0) && !p.TestDay(1,4),"day range");
             }
         }
         static void TestCompanySaves()

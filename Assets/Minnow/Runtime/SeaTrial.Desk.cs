@@ -37,10 +37,11 @@ namespace Minnow
 
         void Desk(float width,float height)
         {
+            string place=Region.Of(board.Contract.Region).Name; // Where the current contract is fished.
             float w=Mathf.Min(790,width-32),h=Mathf.Min(770,height-28);
             GUILayout.BeginArea(new Rect((width-w)/2,(height-h)/2,w,h),GUI.skin.box);
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"<b>GULL INLET     /     BUYER & PAYROLL     /     Q{board.Period}</b>");
+            GUILayout.Label($"<b>{place.ToUpperInvariant()}     /     BUYER & PAYROLL     /     Q{board.Period}</b>");
             if(GUILayout.Button("Disconnect",GUILayout.Width(110))) net.Shutdown();
             GUILayout.EndHorizontal();
             JoinCodeRow();
@@ -64,13 +65,14 @@ namespace Minnow
                 GUILayout.Label($"Captain    {b.Label(b.Captain)}      /      Mate    {b.Label(b.Mate)}      /      {b.Online} aboard");
                 if(b.Target>0 && !b.Finished && b.Stage!=TripStage.Sailing)
                 {
-                    int left=3-b.Days.Count+(b.Stage==TripStage.Replay ? 1:0);
+                    int left=b.Contract.Days-b.Days.Count+(b.Stage==TripStage.Replay ? 1:0);
                     int need=(b.Owed+24)/25;
-                    string outlook=b.Owed==0 ? "Target reached. Complete all three days." :
+                    string outlook=b.Owed==0 ? $"Target reached. Complete all {b.Contract.Days} days." :
                         need>left*24 ? $"Short ${b.Owed}. Even {left} full fresh loads cannot cover it." :
                         $"${b.Owed} to go    /    {need} fresh fish across {left} remaining trip(s)    /    Capacity {left*24}";
                     GUILayout.Label(b.Period==1?outlook:$"${b.Owed} outstanding    /    {left} trip(s) remaining");
                 }
+                if(b.Period>1 && !b.Finished)GUILayout.Label("Contract    /    "+Terms(b.Contract));
                 if(b.Finished)
                     GUILayout.Label(b.Stage==TripStage.Cleared ? $"<b>Quota met. Q{b.Period} complete.</b>" :
                         $"<b>Company lost. Short by ${b.Owed}. Final ledger only.</b>");
@@ -94,7 +96,7 @@ namespace Minnow
                 if(b.Planning)
                 {
                     bool replay=b.Stage==TripStage.Replay;
-                    if(GUILayout.Button("View Gull Inlet chart    /    Compare grounds")){reviewing=true;refreshChart=0;}
+                    if(GUILayout.Button($"View {place} chart    /    Compare grounds")){reviewing=true;refreshChart=0;}
                     GUILayout.Space(8);
                     GUILayout.Label("Mackerel    $25 fresh    /    $20 after 4 min    /    $12.50 after 8 min    ·    Ice locks the grade");
                     GUILayout.Label("21 min at sea. Check the chart and watch for diving gulls. Return below 2 kn. M ties the lines. Hold H to sell.");
@@ -129,6 +131,14 @@ namespace Minnow
             GUILayout.EndArea();
         }
 
+        // One line with everything the crew agrees to.
+        static string Terms(Contract c)
+        {
+            string sky=c.Weather switch{TripWeather.Fair=>"Fair weather",TripWeather.Rough=>"A strong squall every day",
+                TripWeather.Freezing=>"Freezing spray",_=>"Unsettled weather"};
+            return $"<b>{Region.Of(c.Region).Name}</b>    /    {c.Fish} wanted    /    ${c.Target} in {c.Days} days    /    {sky}"+
+                (c.Threat==ThreatKind.None?"":$"    /    {c.Threat} reported");
+        }
         void CommercialDesk(Company b)
         {
             foreach(var order in b.Trade.Orders)
@@ -137,10 +147,19 @@ namespace Minnow
             bool captain=b.Seat(Me)==b.Captain;
             if(b.Continue)
             {
+                GUILayout.Label($"<b>Contract {b.Period+1}. The captain signs one of these.</b> All fish sold on time count toward the quota.");
+                var desk=b.Offers();
+                for(int i=0;i<desk.Length;i++)
+                {
+                    var plan=Contracts.PlanFor(desk[i],b.Period+1,b.Cash,b.Trade.Owns); // How this company would fish it.
+                    string gear=plan==null?"":plan.Ready(b.Trade.Owns)?$"    /    {plan.Gear}, already aboard":
+                        $"    /    {plan.Gear}, ${Commercial.Cost(plan.Buy.Value)} in the shop";
+                    GUILayout.Label($"{Terms(desk[i])}{gear}");
+                    if(b.Crewed && captain && GUILayout.Button($"Sign for ${desk[i].Target} in {desk[i].Days} days and depart"))
+                        Request(PortAction.Depart,i);
+                }
                 if(!b.Crewed)GUILayout.Label("Two crew needed to sign the next contract.");
                 else if(!captain)GUILayout.Label("Waiting for the captain to sign.");
-                else if(GUILayout.Button($"Sign Q{b.Period+1} for ${Commercial.Target(b.Period+1,b.Seats)} and depart"))
-                    Request(PortAction.Depart);
             }
             if(!captain)return;
             GUILayout.Label("LineKit is Tin Minnow's small longline kit. It is fitted before the next trip. Cod $40 and halibut $55 each, iced fresh.");
@@ -152,8 +171,7 @@ namespace Minnow
                     Request(PortAction.Rail,(int)(ring?RailKit.Longline:RailKit.Net));
             }
             GUILayout.Label("Heron is the Blue Heron, a bigger boat with a stern net, a packing line and a hold for 12 boxes. She replaces Tin Minnow from the next trip. Tin Minnow's net and line kit do not fit her.");
-            GUILayout.Label(!b.CounterReady?"Other orders are locked. No host fitting service available.":
-                b.SimulatedFits?"Other trial orders affect the ledger only. Hull and deck models stay as they are.":
+            if(b.CounterReady)GUILayout.Label(b.SimulatedFits?"Other trial orders affect the ledger only. Hull and deck models stay as they are.":
                 "Orders require host fitting approval. The current contract keeps all earned credit.");
             for(int i=0;i<=(int)Installation.LineKit;i++)
             {

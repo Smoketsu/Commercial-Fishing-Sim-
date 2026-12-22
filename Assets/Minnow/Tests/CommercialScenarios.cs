@@ -61,7 +61,7 @@ namespace Minnow
             Directory.CreateDirectory(folder);
             try
             {
-                string legacy=Path.Combine(folder,"original"),file=Path.Combine(folder,"trial");
+                string file=Path.Combine(folder,"company");
                 bool fail=false,lostAck=false;
                 void Save(Company c)
                 {
@@ -69,14 +69,11 @@ namespace Minnow
                     PortCodec.Save(file,c);
                     if(lostAck){lostAck=false;throw new IOException("lost acknowledgement");}
                 }
-                var p=new Payday(new Company(),b=>PortCodec.Save(legacy,b),77);
-                var host=Guid.NewGuid();var skipper=Guid.NewGuid();
+                Payday p=null;Guid host=default;var skipper=Guid.NewGuid();
                 void Join()
                 {
                     Check(p.Join(host,"A",1)==0 && p.Join(skipper,"B",2)==1,"roster");
                 }
-                Join();
-                Check(p.Choose(1,p.Book.Revision,true,1),"guest skipper");
                 void Close(Fishery state)
                 {
                     ReturnToBuyer(p);
@@ -84,14 +81,26 @@ namespace Minnow
                     Check(p.Bell(1,g,l,Dock(),state) && !p.Bell(2,g,l,Dock(),state),"sale once");
                 }
                 var rods=RodLoad(6);
-                for(int i=0;i<3;i++)
+                // The script below needs a three-day job in contracts two and three. Start companies until one is offered both.
+                int job2=-1,job3=-1; // Places of those jobs on the desk.
+                bool Owns2(Installation x)=>x==Installation.Net;
+                bool Owns3(Installation x)=>x!=Installation.LineKit;
+                while(job2<0 || job3<0)
                 {
-                    Check(p.Depart(2,p.Book.Revision),"opening");Close(rods);
-                    Check(p.Pay(2,p.Book.Revision,new[]{0,0}),"pay");
+                    File.Delete(file);host=Guid.NewGuid();
+                    p=new Payday(new Company(),b=>PortCodec.Save(file,b),77);
+                    Join();
+                    Check(p.Choose(1,p.Book.Revision,true,1),"guest skipper");
+                    for(int i=0;i<3;i++)
+                    {
+                        Check(p.Depart(2,p.Book.Revision),"opening");Close(rods);
+                        Check(p.Pay(2,p.Book.Revision,new[]{0,0}),"pay");
+                    }
+                    Check(p.Book.Trade!=null && p.Book.Continue && p.Book.Cash==2000,"an ordinary company goes on");
+                    var id=p.Book.Trade.Id;
+                    job2=Array.FindIndex(Contracts.Desk(id,2,2,2000,x=>false,1400,Owns2),c=>c.Days==3 && c.Target==1120);
+                    job3=Array.FindIndex(Contracts.Desk(id,3,2,4020,Owns2,1420,Owns3),c=>c.Days==3 && c.Target==1610);
                 }
-                var original=File.ReadAllBytes(legacy);
-                Check(!p.Depart(2,p.Book.Revision),"legacy ends Q1");
-                PortCodec.CreateTrialCopy(legacy,file);
                 void Resume(){p=new Payday(PortCodec.Load(file),Save,77);Join();}
                 Resume();
                 int rev=p.Book.Revision,gen=p.Book.Generation;
@@ -105,7 +114,7 @@ namespace Minnow
                 Check(p.Retry() && !Net(2,600,true) && p.Book.Cash==1400 && p.Book.Banked==1800,"single debit");
                 Check(!rival.PurchaseFit(2,rev,gen,Installation.Net,600,x=>true) && rival.Frozen,"concurrent write");
                 Resume();
-                Check(p.Book.Trade.Orders.Count==1 && p.Depart(2,p.Book.Revision) && p.Book.Target==1120 &&
+                Check(p.Book.Trade.Orders.Count==1 && !p.Depart(2,p.Book.Revision,3) && !p.Depart(2,p.Book.Revision,-1) && p.Depart(2,p.Book.Revision,job2) && p.Book.Target==1120 &&
                     p.Book.Trade.History.Count==3 && p.Book.Last.Opening==1400 && p.Book.Banked==0,"rollover");
                 int old=p.Book.Generation;
                 var f=default(Fishery);
@@ -148,7 +157,7 @@ namespace Minnow
                     Resume();
                 }
                 Check(p.Book.Cash==before-2600 && p.Book.Banked==2650 && p.Book.Trade.Orders.Count==4,"order chain");
-                Check(p.Depart(2,p.Book.Revision) && p.Book.Target==1610,"Q3");
+                Check(p.Depart(2,p.Book.Revision,job3) && p.Book.Target==1610,"Q3");
                 f=default;
                 var mixed=LoadBoxes(11,MarketFish.Halibut).Concat(new[]{
                     new CargoItem(77,0,7,7,MarketFish.Cod,0,900,Custody.Tub)}).ToArray();
@@ -168,8 +177,8 @@ namespace Minnow
                 Check(p.Book.Last.Gross==2640 && p.Pay(2,p.Book.Revision,new[]{0,0}),"Q3 gross");
                 Resume();
                 var end=PortCodec.ReadReport(PortCodec.Report(p.Book));
-                Check(end.Stage==TripStage.Cleared && !end.Continue && end.Banked==2640 && end.Cash==5270 &&
-                    end.Trade.History.Count==6 && original.SequenceEqual(File.ReadAllBytes(legacy)),"final ledger");
+                Check(end.Stage==TripStage.Cleared && end.Continue && end.Offers().Length==3 && end.Banked==2640 && end.Cash==5270 &&
+                    end.Trade.History.Count==0 && p.Book.Trade.History.Count==6,"final ledger");
                 var broken=File.ReadAllBytes(file);broken[32]^=1;File.WriteAllBytes(file,broken);
                 try{PortCodec.Load(file);Check(false,"checksum");}catch(InvalidDataException){}
             }

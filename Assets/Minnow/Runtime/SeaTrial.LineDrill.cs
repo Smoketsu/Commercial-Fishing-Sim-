@@ -114,7 +114,8 @@ namespace Minnow
                     if(!DrillOrder(PortAction.Install,(int)Installation.LineKit,Commercial.Cost(Installation.LineKit)) ||
                         !company.Book.Trade.Owns(Installation.LineKit)){EndDrill("kit not bought: "+company.Error);yield break;}
                     DrillNote("price",(cash-company.Book.Cash).ToString());
-                    if(!DrillOrder(PortAction.Depart) || company.Book.Stage!=TripStage.Sailing){EndDrill("could not depart: "+company.Error);yield break;}
+                    int home=Array.FindIndex(company.Book.Offers(),c=>c.Region==RegionId.GullInlet); // The drill places the boat on Gull Inlet's grounds.
+                    if(!DrillOrder(PortAction.Depart,home) || company.Book.Stage!=TripStage.Sailing){EndDrill("could not depart: "+company.Error);yield break;}
 #endif
                 }
                 else ResetTrial();
