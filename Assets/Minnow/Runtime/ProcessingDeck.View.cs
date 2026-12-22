@@ -275,7 +275,7 @@ namespace Minnow.Processing
                     if (i >= 10 && i < 16 || i == 8)
                     {
                         var parent = i == 8 ? box : trays[i - 10];
-                        fish.localPosition = parent.localPosition + parent.localRotation * new Vector3(0, .066f, (j - 1.5f) * .112f);
+                        fish.localPosition = parent.localPosition + parent.localRotation * new Vector3(0, .066f, (j - 1.5f) * .104f);
                         fish.localRotation = parent.localRotation;
                     }
                     else
