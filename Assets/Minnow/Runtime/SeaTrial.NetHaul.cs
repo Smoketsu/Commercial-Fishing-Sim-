@@ -44,9 +44,7 @@ namespace Minnow
         {
             if(haul==null || !haul.For(sim.Grounds,sim.NetRig))return;
             Func<CargoItem[],bool> commit=null; // Practice only counts boxes.
-#if MINNOW_COMMERCIAL
-            if(company!=null)commit=box=>CommitLanding(company.Book.Generation,LandingRevision,box);
-#endif
+            if(company?.Book.Trade!=null)commit=box=>CommitLanding(company.Book.Generation,LandingRevision,box);
             int before=haul.Boxes;
             haul.Stow(commit,seal);
             haulChanged|=before!=haul.Boxes;

@@ -40,7 +40,7 @@ namespace Minnow
         }
         public bool StartPowerPractice()
         {
-            if(!net.IsHost || company!=null || local==null || !Sailing || returnClock.Active ||
+            if(Deck.Big || !net.IsHost || company!=null || local==null || !Sailing || returnClock.Active ||
                 trialPower!=null || sim.Risk.End!=Loss.None || sim.Risk.Water.Total!=0 || sim.Risk.Water.Holes!=0)return false;
             sim.Risk=new Danger{Enabled=1,Until=-5000};
             trialPower=new PowerTrial(epoch);

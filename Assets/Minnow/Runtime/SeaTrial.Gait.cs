@@ -92,7 +92,7 @@ namespace Minnow
                 legs[k].localPosition=(hip+knee)*.5f;
                 legs[k].localRotation=Quaternion.FromToRotation(Vector3.down,knee-hip);
                 legs[k].localScale=new Vector3(.215f,(hip-knee).magnitude,.24f);
-                if(walk && !s.Holding && s.ShoveCooldown<=19 && display.Box.Owner!=s.Id &&
+                if(walk && !s.Holding && s.ShoveCooldown<=19 && display.Box.Owner!=s.Id && s.Hands!=HandPose.Crate &&
                     display.Line.User!=s.Id && !display.Fishing.Busy(s.Id))
                     sleeves[k].localRotation=Quaternion.Euler(21*stride*b.weight,0,0);
             }

@@ -8,6 +8,12 @@ namespace Minnow
     // except for ladder contacts, which use the same deck frame as the handrails.
     public static class SeaMotion
     {
+        // The climb is drawn for Tin Minnow's ladder. Carry moves the whole pose to the ladder of this boat.
+        // p: climb progress from 0 in the water to 1 on deck. The Blue Heron starts .5 m lower and goes over a
+        // rail .95 m higher, so the lift grows with the climb and fades out on the step down.
+        public static V Carry(float p)=>Deck.Big ? new V(Deck.Ladder.X-Deck.SmallLadder.X,
+            (Deck.Ladder.Y-Deck.SmallLadder.Y+1.45f*Ease((p-.139f)/.68f))*(1-Ease((p-.835f)/.165f)),
+            Deck.Ladder.Z-Deck.SmallLadder.Z):V.Zero;
         public static float Ease(float t)
         {
             t=Math.Clamp(t,0,1);
@@ -28,7 +34,7 @@ namespace Minnow
         public static V SwimEye(Frame frame,V eye)
         {
             V p=frame.Local(eye);
-            float across=1-Ease((Abs(p.X)-.9f)/.88f);
+            float across=1-Ease((Abs(p.X-Deck.Ladder.X)-.9f)/.88f);
             float distance=p.Z-(Deck.Ladder.Z-.69f);
             if(across==0 || distance<=-.21f || distance>1.8f) return eye;
             float shift=distance<.21f ? (distance+.21f)*(distance+.21f)/.84f : distance;
@@ -67,12 +73,12 @@ namespace Minnow
             float rise=1.84f*Ease((p-.139f)/.68f);
             float x=amount*(.043f*Sin(PI*pull)-.052f*Sin(PI*lift)+.033f*Sin(PI*push));
             float z=amount*(.055f*pull+.036f*lift+.068f*Sin(PI*push));
-            var feet=new V(x,Deck.Ladder.Y-1+rise+amount*(loaded-rise),
-                Deck.Ladder.Z-.56f+z);
+            var feet=new V(x,Deck.SmallLadder.Y-1+rise+amount*(loaded-rise),
+                Deck.SmallLadder.Z-.56f+z);
             float over=Ease((p-.637f)/.363f);
-            feet.Z+=(Deck.Landing.Z-feet.Z)*over;
-            feet.Y+=(Deck.Landing.Y-feet.Y)*Ease((p-.835f)/.165f);
-            return feet;
+            feet.Z+=(Deck.SmallLanding.Z-feet.Z)*over;
+            feet.Y+=(Deck.SmallLanding.Y-feet.Y)*Ease((p-.835f)/.165f);
+            return feet+Carry(p);
         }
 
         // Boot soles plant on the 306 mm rung spacing in Loft.Shell. Pull
@@ -86,11 +92,11 @@ namespace Minnow
             float lift=Sin(PI*step)+Sin(PI*next);
             float rung=(left ? 5:4)-2*step-2*next;
             var foot=new V(side*.146f,.121f-.306f*rung+.082f*lift,
-                Deck.Ladder.Z-.027f-.124f*lift);
-            var landing=Deck.Landing+new V(side*.125f,.135f,.035f);
+                Deck.SmallLadder.Z-.027f-.124f*lift);
+            var landing=Deck.SmallLanding+new V(side*.125f,.135f,.035f);
             foot=V.Lerp(foot,landing,aboard);
             foot.Y+=Sin(PI*aboard)*(left ? .34f:.154f);
-            return foot;
+            return foot+Carry(phase);
         }
 
         public static int ContactCount(float p)
@@ -192,7 +198,7 @@ namespace Minnow
                 if(mode==Mode.Swim || mode==Mode.Towed)
                 {
                     float close=Ease((1.16f-Abs(deckEye.Z-Deck.Ladder.Z))/.48f)*
-                        (1-Ease((Abs(deckEye.X)-.9f)/.88f));
+                        (1-Ease((Abs(deckEye.X-Deck.Ladder.X)-.9f)/.88f));
                     float power=effort*(1-.82f*close);
                     var stroke=Stroke(side,swim,power,Math.Clamp(water,-.55f,-.12f));
                     hand=Palm.Blend(hand,stroke,1-air);
@@ -225,15 +231,15 @@ namespace Minnow
             float open=Sin(PI*step);
             float over=Sin(PI*turn);
             float y=side>0 ? .098f+.643f*step:-.154f+.696f*step;
-            V pole=new V(.41f*side,y,Deck.Ladder.Z+.06f);
+            V pole=new V(.41f*side,y,Deck.SmallLadder.Z+.06f);
             V f=new V(.8f*side,0,.6f),n=new V(.6f*side,0,-.8f);
             var grip=new Palm(pole-f*.101f+n*.065f+new V(-.052f*side,.022f,-.12f)*open,
                 f+V.UnitY*(.45f*open),n,.16f+.81f*catchGrip-.72f*open);
-            V bar=new V(.41f*side,.81f,Deck.Ladder.Z+(side>0 ? .31f:.23f));
+            V bar=new V(.41f*side,.81f,Deck.SmallLadder.Z+(side>0 ? .31f:.23f));
             V across=new V(.96f*side,0,.28f);
             var press=new Palm(bar-across*.101f+V.UnitY*.065f,across,V.UnitY,.89f);
             var a=Palm.Blend(grip,press,turn);
-            return new Palm(a.Wrist+new V(-side*.084f,.122f,-.077f)*over,
+            return new Palm(a.Wrist+Carry(p)+new V(-side*.084f,.122f,-.077f)*over,
                 a.Forward+V.UnitZ*(over*.49f),a.Up,a.Curl-.69f*over);
         }
     }

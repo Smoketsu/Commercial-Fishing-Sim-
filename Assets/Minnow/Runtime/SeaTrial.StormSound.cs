@@ -32,7 +32,7 @@ namespace Minnow
 
         void SweepAudio(float dt)
         {
-            if(!wiperRail || !wiperRail.gameObject.activeInHierarchy || dt>.12f)
+            if(Deck.Big || !wiperRail || !wiperRail.gameObject.activeInHierarchy || dt>.12f)
             {
                 if(blade.isPlaying)blade.Stop();
                 wiperMotion=default;

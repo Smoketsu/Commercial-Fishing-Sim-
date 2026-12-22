@@ -3,7 +3,8 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     // Removable gear fitted to Tin Minnow's port rail. Both kits need the same space, so only one fits.
-    public enum RailKit : byte { None, Net, Longline }
+    // Drum is the Blue Heron's own stern net. It replaces every rod, so all six sockets are masked.
+    public enum RailKit : byte { None, Net, Longline, Drum }
 
     // Solid parts of whichever kit is fitted. Shared by the host and by guest prediction.
     public static class Rigging
@@ -13,7 +14,7 @@ namespace Minnow
             rig==RailKit.Net ? NetGear.Blocked(p,height) : rig==RailKit.Longline && LineRig.Blocked(p,height);
         // n: rod socket 0-5. A masked socket is covered by the kit and cannot be fished.
         public static bool Masked(RailKit rig,int n)=>
-            rig==RailKit.Net ? NetGear.Masked(n) : rig==RailKit.Longline && LineRig.Masked(n);
+            rig==RailKit.Drum || (rig==RailKit.Net ? NetGear.Masked(n) : rig==RailKit.Longline && LineRig.Masked(n));
     }
 
     // Where the small longline kit sits on Tin Minnow. Deck metres from the deck centre: +X starboard, +Z forward.
@@ -44,11 +45,11 @@ namespace Minnow
     public sealed partial class Watch
     {
         bool lineFitted; // true while the small longline kit is bolted on
-        public RailKit Fitted=>NetRig!=null ? RailKit.Net : lineFitted ? RailKit.Longline : RailKit.None;
+        public RailKit Fitted=>Deck.Big ? RailKit.Drum : NetRig!=null ? RailKit.Net : lineFitted ? RailKit.Longline : RailKit.None;
         // Returns false when the port rail is already taken by the net or by the port test weight.
         public bool FitLine(bool fitted)
         {
-            if(fitted && (NetRig!=null || Cargo<0))return false;
+            if(fitted && (Deck.Big || NetRig!=null || Cargo<0))return false;
             lineFitted=fitted;return true;
         }
         // One deckhand with both hands free, on deck, and not holding rope, rod, tote, patch or crew.

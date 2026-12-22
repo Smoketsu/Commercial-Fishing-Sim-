@@ -18,11 +18,14 @@ if(args.Length==2 && args[0]=="slip-capture"){InteractionBench.SlipCapture(args[
 if(args.Length>0 && args[0]=="pass-stress"){InteractionBench.Stress();return;}
 if(args.Length==2 && args[0]=="capture"){InteractionBench.Capture(args[1]);return;}
 if(args.Length>0 && args[0]=="passes"){InteractionBench.Run();return;}
-foreach (var scenario in Scenarios.All)
+// "only Heron" runs just the scenarios whose name starts with Heron.
+string only=args.Length==2 && args[0]=="only" ? args[1] : "";
+foreach (var scenario in Array.FindAll(Scenarios.All,s=>s.Method.Name.StartsWith(only)))
 {
     scenario();
     Console.WriteLine("PASS  " + scenario.Method.Name);
 }
+if(only!="") return;
 NetworkModel.Run();
 ProbeBench.Run();
 MovementBench.Run();
