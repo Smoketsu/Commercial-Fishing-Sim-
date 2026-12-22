@@ -1,0 +1,15 @@
+{
+  "requests": [
+    "Flush barred steel grating, 1.24 x 1.6 m, at most 0.04 m high, dark below, chipped yellow edge."
+  ],
+  "made": "by hand as a Blender script, no Astra request",
+  "tris": 10000,
+  "stats": {
+    "triangles": 5820,
+    "width_m": 1.24,
+    "depth_m": 1.6,
+    "height_m": 0.04,
+    "base_z_m": 0.0,
+    "texture_used": 0.371
+  }
+}
