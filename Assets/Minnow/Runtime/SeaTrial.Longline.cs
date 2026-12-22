@@ -48,7 +48,7 @@ namespace Minnow
             RemoveNet();RemoveLine();
             sim.Reset(); // Clears a port test weight left by an earlier session, which would block the kit.
             net.NetworkConfig.ProtocolVersion=rig switch{
-                RailKit.Net=>catching?NetFishingProtocol:NetPracticeProtocol,RailKit.Longline=>LinePracticeProtocol,_=>Protocol};
+                RailKit.Net=>catching?NetFishingProtocol:NetPracticeProtocol,RailKit.Longline=>LinePracticeProtocol,_=>testRequest?TestProtocol:Protocol};
             netPractice=rig==RailKit.Net;linePractice=rig==RailKit.Longline;
             sim.FitNet(netPractice,catching);sim.FitLine(linePractice);
         }
@@ -59,9 +59,7 @@ namespace Minnow
         {
             if(kit==null || sim.Grounds==null || !kit.For(sim.Grounds))return;
             Func<CargoItem[],bool> commit=null; // Practice only counts boxes.
-#if MINNOW_COMMERCIAL
-            if(company!=null)commit=box=>CommitLanding(company.Book.Generation,LandingRevision,box);
-#endif
+            if(company?.Book.Trade!=null)commit=box=>CommitLanding(company.Book.Generation,LandingRevision,box);
             int before=kit.Boxes;
             kit.Stow(commit,seal);
             lineChanged|=before!=kit.Boxes;

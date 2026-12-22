@@ -2,11 +2,11 @@
 
 Tin Minnow can now fish with the net from the winch practice. A crew of two or more rings a school, shuts the bottom, scoops the fish aboard, ices them and sells them through the company. The net costs **$600** after the first cleared contract.
 
-**Nothing here has been run in Unity yet.** See [what was tested](#what-was-tested-and-what-was-not).
+**The scripted Unity tests pass. Nobody has tried the keys and shop buttons by hand, or played it on two separate PCs.** See [what was tested](#what-was-tested-and-what-was-not).
 
 ## Set up
 
-1. Check out this branch in its own folder and open it with Unity 6000.0.58f1.
+1. Check out the game in its own folder and open it with Unity 6000.0.58f1.
 2. Choose **Minnow → 1 Generate and open Sea Trial**, then **Minnow → 2 Build Windows test player**. Copy the same build to every PC.
 3. For company sales only, first add `MINNOW_COMMERCIAL` to **Project Settings → Player → Scripting Define Symbols**.
 
@@ -63,11 +63,16 @@ Tested outside Unity on 22 December 2026:
 - In one of them a scripted deckhand works a whole set from the prompts and the data a guest receives.
 - The game scripts and both kinds of Unity test compile without errors against the files Unity 6000.0.58f1 uses, in the normal and the commercial build. That does not cover scenes, shaders or how the game behaves.
 
-Not tested at all yet:
+Tested in Unity on one Windows PC on 22 December 2026, with scripted players:
 
-- [ ] The project opens in Unity, and Edit Mode and Play Mode tests pass. **NetHaulSmoke** is new.
-- [ ] `python Tools/LineKit/pair.py --kit net`, then again with `--company` on a commercial test build. It runs a scripted host and guest through a set, a power cut, a guest who leaves and rejoins, and a sale.
-- [ ] Real keys and mouse, the prompts, and the shop buttons.
+- The Play Mode test **NetHaulSmoke** passes.
+- `python Tools/LineKit/pair.py --kit net` passes. A scripted host and guest work a whole set in two windows, with a power cut and a guest who leaves and rejoins.
+- The same with `--company` on a commercial test build passes three times out of three. The two players also buy the net and sell the catch, and both windows show the same money.
+
+Not tested yet:
+
+- [ ] Real keys and mouse, the prompts, and the shop buttons, used by hand.
+- [ ] Two separate PCs.
 - [ ] How the scoop, fish, well and boxes look from the deck and the helm.
 - [ ] Whether ringing a school by hand feels fair. The turn and marker limits were tuned with a scripted skipper.
 - [ ] The net rig practice, longline practice and an older company save still work.

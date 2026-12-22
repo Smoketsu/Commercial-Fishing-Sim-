@@ -1,0 +1,46 @@
+# Test menu
+
+Lets a host try all of the company game quickly. It is in every build, including ones shared with friends, until it is switched off as described below.
+
+## Use it
+
+1. On the Tin Minnow start screen, fill in the callsign and save slot on the left, then choose **Host test company** in the box beside them. Friends choose **Join a friend's test company**. The ordinary **Join crew** button cannot join a test company, or the other way round.
+2. At the pier, press **Open test tools** at the top left. Depart from the desk as usual. One player is enough.
+3. At sea, press **F1**. The test tools appear on the left.
+
+| Where | What the host can do |
+| --- | --- |
+| Pier | Add company or wallet money. Own any boat gear for free, or take it away. Give everyone boots, a coat and full training. Go to any day of contracts 1 to 3. |
+| Sea | Skip ahead to 15, 10, 5 or 2 minutes, or 10 seconds left. Choose calm, swell or storm, and the sky. Start a moving storm, a squall or two leaks. Fill the ice chest and free pads with fresh mackerel. |
+
+- Gear marked **books only** belongs to the company and appears in its accounts, but Tin Minnow has nothing to show or use for it yet. Today the LineKit and the Net are really fitted. Only one fits the rail at a time. If the company owns both, the captain picks one at the desk, and otherwise the newest is fitted.
+- Time only goes forward, because fish aboard remember when they were landed. Go to the same day again for a full 21 minutes.
+- Going to a day replaces the earlier days with stand-ins that each sold a full chest. Money, gear and crew carry over.
+- A lone tester gets the sales target for two players.
+
+## What keeps real companies safe
+
+- Test saves have their own folder, `Payday-Test`, and their own file mark. Neither kind of company opens or replaces the other's file, even if one is copied into the wrong folder.
+- Only the host's own game can make these changes. No message exists that lets a guest ask for one.
+- Every player in a test company sees a yellow **TEST COMPANY** strip across the top of the screen.
+- Prices, quotas and ordinary companies are unchanged. Test companies use the commercial rules in every build. Ordinary companies in an ordinary build still do not.
+
+## Remove it for a serious playthrough
+
+In Unity, open **Project Settings → Player → Scripting Define Symbols**, add `MINNOW_NO_TEST_MENU`, and build again. Remove the word to bring the menu back.
+
+## Names in the code
+
+| Name | Where | Meaning |
+| --- | --- | --- |
+| `MINNOW_NO_TEST_MENU` | Unity scripting define, off by default | Leaves the menu out of a build. |
+| `TestProtocol` = 25 | `SeaTrial.cs` | Network version of test companies. Raise it whenever network data or the company report changes layout. |
+| `testRequest` | `SeaTrial.Payday.cs` | True only while the test buttons are connecting. Picks the test folder and protocol. |
+| `Company.Testing` | `Payday.cs` | The company is a test. Saved and sent to guests. Set only when it is created. |
+| `Company.Start` | `Payday.cs` | Dollars the company began with, 200 in ordinary play. Added test money goes here so every later day still adds up. |
+| `Company.Crewed`, `Company.Seats` | `Payday.cs` | Whether enough players are aboard to depart, and the crew size used for the target. |
+| `Payday.TestCashLimit` | `TestCompany.cs` | Most money the menu gives, 1,000,000 dollars. |
+| `CFYT` | `PortCodec.Commercial.cs` | First four bytes of a test save. |
+| `TestMenu.Aboard` | `SeaTrial.TestMenu.cs` | Gear Tin Minnow really carries. Add an item when its model and controls join the company game. |
+
+The rules are checked by the five `TestCompany` scenarios in `Tools/Checks`, and the scene by `TestMenuSmoke` in Play Mode.

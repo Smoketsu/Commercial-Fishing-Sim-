@@ -42,6 +42,7 @@ namespace Minnow
 #endif
         public const ushort NetPracticeProtocol=21;
         public const ushort LinePracticeProtocol=22;
+        public const ushort TestProtocol=25; // Test companies. Raise it with either number above.
         public const ushort NetFishingProtocol=24;
 
         void Awake()
@@ -58,6 +59,9 @@ namespace Minnow
             vessel.ResetAtSea(false);
             CacheLimbs();PrepareContacts();PrepareSpray();LoadComfort();ReadDeckOptions();PrepareDeckSound();PrepareEngineering();PrepareProfile();
             evidence=VesselEvidence.Open(this,false);
+#if !MINNOW_NO_TEST_MENU
+            gameObject.AddComponent<TestMenu>().trial=this;
+#endif
             allowPranks=PlayerPrefs.GetInt("minnow.pranks",1)!=0;
         }
         void OnDestroy()

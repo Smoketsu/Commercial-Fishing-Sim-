@@ -8,6 +8,7 @@ namespace Minnow
     public static partial class PortCodec
     {
         const int CFY5=0x35594643;
+        const int CFYT=0x54594643; // A test company. Ordinary companies never carry it, so neither kind opens as the other.
 
         // Explicit dry run on a copy. Save() refuses to replace the source format or another company's UUID.
         public static Company TrialCopy(string source)
@@ -139,8 +140,15 @@ namespace Minnow
             Check(b.Finished ? b.Days.Count==3 && (b.Owed==0)==(b.Stage==TripStage.Cleared) :
                 b.Stage!=TripStage.Paid || b.Days.Count<3);
             var all=t.history.Concat(b.Days).ToArray();
-            int cash=200,order=0,serial=0,cleared=0,credit=0;
+            int cash=b.Start,order=0,serial=0,cleared=0,credit=0;
             var owned=new HashSet<Installation>();
+            // The test menu may give or take away any gear at any time, so a test company's past days may use all of it.
+            if(b.Testing)
+            {
+                Check(t.purchases.Select(p=>p.Item).Distinct().Count()==t.purchases.Count);
+                foreach(Installation item in Enum.GetValues(typeof(Installation)))owned.Add(item);
+                while(order<t.purchases.Count && t.purchases[order].AfterDay==0)Check(t.purchases[order++].Price==0);
+            }
             for(int i=0;i<all.Length;i++)
             {
                 var d=all[i];
@@ -168,6 +176,11 @@ namespace Minnow
                 while(order<t.purchases.Count && t.purchases[order].AfterDay==i+1)
                 {
                     var x=t.purchases[order++];
+                    if(b.Testing)
+                    {
+                        Check(Enum.IsDefined(typeof(Installation),x.Item) && (x.Price==0 || x.Price==Commercial.Cost(x.Item)) && cash>=x.Price);
+                        cash-=x.Price;continue;
+                    }
                     Check(!unpaid && !(i==all.Length-1 && b.Finished && !b.Continue) &&
                         x.Generation>serial && x.Generation<=b.Generation && x.Signer>=0 && x.Signer<b.Members.Count &&
                         Commercial.Allowed(x.Item,cleared,owned.Contains) && Commercial.Cost(x.Item)==x.Price && cash>=x.Price);
