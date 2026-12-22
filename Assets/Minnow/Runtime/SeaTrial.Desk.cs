@@ -142,13 +142,14 @@ namespace Minnow
                     Request(PortAction.Depart);
             }
             if(!captain)return;
-            if(!b.CounterReady){GUILayout.Label("Orders locked. No host fitting service available.");return;}
-            GUILayout.Label(b.SimulatedFits?"Trial orders affect the ledger only. Hull and deck models stay as they are.":
+            GUILayout.Label("LineKit is Tin Minnow's small longline kit. It is fitted before the next trip. Cod $40 and halibut $55 each, iced fresh.");
+            GUILayout.Label(!b.CounterReady?"Other orders are locked. No host fitting service available.":
+                b.SimulatedFits?"Other trial orders affect the ledger only. Hull and deck models stay as they are.":
                 "Orders require host fitting approval. The current contract keeps all earned credit.");
-            for(int i=0;i<4;i++)
+            for(int i=0;i<=(int)Installation.LineKit;i++)
             {
                 var fit=(Installation)i;
-                if(!b.Trade.Offered(b,fit))continue;
+                if(!b.Trade.Offered(b,fit) || !b.CounterReady && fit!=Installation.LineKit)continue;
                 int cost=Commercial.Cost(fit);
                 if(cost>b.Cash){GUILayout.Label($"{fit}    ${cost}    /    Short ${cost-b.Cash}");continue;}
                 if(quoteRevision==b.Revision && quoted==fit)

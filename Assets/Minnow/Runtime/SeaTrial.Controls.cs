@@ -26,7 +26,7 @@ namespace Minnow
         void Update()
         {
 #if DEVELOPMENT_BUILD
-            if(groundsCrew!=null)return;
+            if(groundsCrew!=null || lineDrill!=null)return;
 #endif
             #if UNITY_EDITOR
             if(stormTake)return;
@@ -118,7 +118,7 @@ namespace Minnow
             }
             if(saleHeld>0 && board!=null && board.Tied && !k.hKey.isPressed)cancelledUntil=Time.unscaledTime+1;
             saleHeld=0;
-            if(!NetInput(self,k,mouse))
+            if(!NetInput(self,k,mouse) && !LineInput(self,k,mouse))
             {
                 PassInput(self,k,mouse);
                 if(self.Mode==Mode.Ghost) EndGrip();
@@ -142,6 +142,7 @@ namespace Minnow
         {
 #if DEVELOPMENT_BUILD
             if(groundsCrew!=null)return GroundsInput(seq);
+            if(lineDrill!=null)return DrillInput(seq);
 #endif
             #if UNITY_EDITOR
             if(stormTake)return StormCommand(seq);
@@ -236,7 +237,7 @@ namespace Minnow
             float width=Screen.width/GUI.matrix.m00, height=Screen.height/GUI.matrix.m11;
             if (local==null)
             {
-                GUILayout.BeginArea(new Rect(34,40,360,605),GUI.skin.box);
+                GUILayout.BeginArea(new Rect(34,40,360,680),GUI.skin.box);
 #if MINNOW_COMMERCIAL
                 GUILayout.Label("<b> COMMERCIAL LEDGER TRIAL    /    Separate save </b>");
 #else
@@ -256,6 +257,9 @@ namespace Minnow
 #endif
                 allowPranks=GUILayout.Toggle(allowPranks,"Allow crew pranks when hosting");
                 if (GUILayout.Button("Host company    /    Start or resume",GUILayout.Height(34))) Connect(true,true);
+#if MINNOW_COMMERCIAL && (UNITY_EDITOR || DEVELOPMENT_BUILD)
+                if (GUILayout.Button("New test company    /    First contract already cleared",GUILayout.Height(26))) HostTestCompany();
+#endif
                 if (GUILayout.Button("Join crew",GUILayout.Height(34))) Connect(false);
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button("Practice    /    Moving grounds seed",GUILayout.Height(30))) DynamicTrial();
@@ -265,6 +269,10 @@ namespace Minnow
                 GUILayout.BeginHorizontal();
                 if(GUILayout.Button("Practice  /  Host net rig",GUILayout.Height(30))) HostNetTrial();
                 if(GUILayout.Button("Join net rig",GUILayout.Height(30))) Connect(false,false,true);
+                GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal();
+                if(GUILayout.Button("Practice  /  Host longline kit",GUILayout.Height(30))) HostLineTrial();
+                if(GUILayout.Button("Join longline kit",GUILayout.Height(30))) Connect(false,lineRig:true);
                 GUILayout.EndHorizontal();
                 GUI.enabled=true;
                 if (running && GUILayout.Button("Cancel")) net.Shutdown();
@@ -339,6 +347,9 @@ namespace Minnow
             trialScroll=GUILayout.BeginScrollView(trialScroll);
             GUILayout.Label(latest.Pranks==0?"Rescues only":"Crew pranks on");
             GUILayout.Label("Tab  Trip summary     F3  Diagnostics\nWASD  Move     E  Use     Q  Brace     G  Drop\nR  Rod / fish / pack     LMB  Cast / strike / wind\nRMB  Ease     X  Cut     B  Bait / clear intake\nE  Take / leave helm     C  Camera     N  Monitor\nLMB  Toss / hold to catch     E  Gloves\nMMB  Ping / hold for orders     V  Radio\nP  Pump     T  Patch     Q + T  Seal seam\nM  Tie / cast off     Hold H  Sell and end day");
+            if(Rigged==RailKit.Longline)
+                GUILayout.Label("Longline     Hold LMB at a tub  Bait     E  Next step\nLMB  Run     Shift + LMB  Slow     RMB  Brake     R  Let out\nX  Emergency stop     Shift + X  Unlock cutting, then\nZ  Cut hook     Shift + Z  Cut line     Ctrl + Z  Abandon"+
+                    (net.IsHost && company==null?"\nDelete  Hauler power on or off":""));
 
             compact=GUILayout.Toggle(compact,"Compact helm instruments");
             fov=Slider("Field of view",fov,55,105);
