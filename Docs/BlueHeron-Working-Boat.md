@@ -119,4 +119,6 @@ For Unity, build the Windows development player and run:
 python Tools/HeronTrip/pair.py --exe Build/SeaTrial/Minnow.exe
 ```
 
-Two windows open. The host drives for 45 seconds and then works the hold while the guest works the net and benches. It compares both windows, checks float height, speed and heel, and saves pictures and frame rate in `Build/HeronTrip`. `--port` is the UDP port, 17925 by default, and `--output` is the folder. The script places the boat on the school and presses no keys, so the keyboard prompts still need a person.
+In Play Mode, `TestMenuSmoke.HeronSailsAndSellsInTestCompany` checks that she changes at the dock, floats and sells a crate in a test company.
+
+Two windows open for the script. The host drives for 45 seconds and then works the hold while the guest works the net and benches. It compares both windows, checks float height, speed and heel, and saves pictures and frame rate in `Build/HeronTrip`. `--port` is the UDP port, 17925 by default, and `--output` is the folder. The script places the boat on the school and presses no keys, so the keyboard prompts still need a person.
