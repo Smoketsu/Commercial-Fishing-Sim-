@@ -106,8 +106,11 @@ with tempfile.TemporaryDirectory() as temp:
 with tempfile.TemporaryDirectory() as temp:
     replies = iter([("first", "```python\nscript\n```")])     # one good answer, then the plan runs out
 
-    def fake_ask(*_):
+    sent = []                                                 # content of every message to Astra
+
+    def fake_ask(content, *_):
         """Stand in for Astra."""
+        sent.append(content)
         for reply in replies:
             return reply
         sys.exit("limit reached")
@@ -122,6 +125,11 @@ with tempfile.TemporaryDirectory() as temp:
     astra.ART, astra.SAVED = Path(temp) / "Art", Path(temp) / "Models"
     astra.ask_api, astra.build = fake_ask, fake_build
     sys.argv = ["astra.py", "Bucket", "a bucket", "--via", "api"]
+    for file in ("one.png", "two.JPG"):                       # two reference pictures
+        (Path(temp) / file).write_bytes(b"x")
+        sys.argv += ["--picture", str(Path(temp) / file)]
     astra.main()
     assert (astra.ART / "Bucket/Bucket.fbx").exists() and (astra.SAVED / "Bucket.json").exists()
+    kinds = [part["image_url"].split(";")[0] for part in sent[0] if part["type"] == "input_image"]
+    assert kinds == ["data:image/png", "data:image/jpeg"], kinds
 print("PASS")

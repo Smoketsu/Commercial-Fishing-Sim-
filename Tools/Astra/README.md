@@ -16,6 +16,7 @@ Give real dimensions in the request. Then in Unity choose **Minnow → Import As
 | `name` | Model name, letters and digits only | required |
 | `request` | What to make | required for a new model |
 | `--change` | What to change on an existing model | none |
+| `--picture` | Reference picture to show Astra, `.png` or `.jpg`. Repeat it for more. Pictures are sent to OpenAI and not saved with the model | none |
 | `--tris` | Triangle budget for the whole model | 8000, or the saved budget |
 | `--size` | Texture width and height in pixels | 1024 |
 | `--rounds` | How many times Astra reviews its own pictures | 2 |

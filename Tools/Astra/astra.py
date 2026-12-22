@@ -105,12 +105,13 @@ def ask_plan(content, previous, args, usage):
             "-m", args.model, "-c", f'model_reasoning_effort="{args.effort}"', "-c", 'sandbox_mode="read-only"']
         words = [] if previous else [RULES.format(tris=args.tris),
                                      "Answer in your reply only. Do not run commands or write files."]
-        for part in content:
+        for number, part in enumerate(content):   # number keeps the picture file names apart
             if part["type"] == "input_text":
                 words.append(part["text"])
             else:
-                picture = Path(desk) / "preview.png"
-                picture.write_bytes(base64.b64decode(part["image_url"].split(",", 1)[1]))
+                kind, data = part["image_url"].split(",", 1)  # "data:image/png;base64" and the picture itself
+                picture = Path(desk) / f"picture{number}.{kind[11:].split(';')[0]}"
+                picture.write_bytes(base64.b64decode(data))
                 command += ["-i", str(picture)]
         command += ["-o", str(answer), "-"]       # "-" reads the message from standard input
         try:
@@ -224,11 +225,21 @@ def text(words):
     return {"type": "input_text", "text": words}
 
 
+def image(path):
+    """Wrap a picture file as a Responses API image part. path: a .png, .jpg or .jpeg file."""
+    kind = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg"}.get(path.suffix.lower())
+    if not kind:
+        sys.exit(f"{path} is not a .png or .jpg picture.")
+    return {"type": "input_image", "image_url": f"data:image/{kind};base64," + base64.b64encode(path.read_bytes()).decode()}
+
+
 def main():
     cli = argparse.ArgumentParser(description="Ask Astra for a 3D model.")
     cli.add_argument("name", help="model name, letters and digits, e.g. LobsterTrap")
     cli.add_argument("request", nargs="?", help="what to make, with real dimensions")
     cli.add_argument("--change", help="change an existing model instead of starting again")
+    cli.add_argument("--picture", type=Path, action="append", default=[], metavar="FILE",
+                     help="reference picture to show Astra, .png or .jpg, may be repeated")
     cli.add_argument("--tris", type=int, help="triangle budget (default 8000, or the saved one)")
     cli.add_argument("--size", type=int, default=1024, help="texture width in pixels")
     cli.add_argument("--rounds", type=int, default=2, help="how many times Astra may review its pictures")
@@ -263,6 +274,10 @@ def main():
         saved_script = (SAVED / f"{args.name}.py").read_text(encoding="utf-8")
         message = [text(f"This script builds {args.name}. Requests so far: {history[:-1]}\n"
                         f"```python\n{saved_script}\n```\nChange it as follows and keep the rest: {args.change}")]
+
+    if args.picture:
+        message += [text("These pictures are references for style, materials and wear. Follow the request for what to build.")]
+        message += [image(path) for path in args.picture]
 
     previous = None                               # last Astra reply id, keeps the conversation going
     best = None                                   # (script, stats, folder) of the newest build that worked
@@ -299,9 +314,7 @@ def main():
             if reviews >= args.rounds:
                 break
             reviews += 1
-            picture = base64.b64encode((folder / "preview.png").read_bytes()).decode()
-            message = [text(REVIEW.format(stats=stats)),
-                       {"type": "input_image", "image_url": "data:image/png;base64," + picture}]
+            message = [text(REVIEW.format(stats=stats)), image(folder / "preview.png")]
 
         script, stats, folder = best
         target = ART / args.name                  # this model's folder inside the Unity project
