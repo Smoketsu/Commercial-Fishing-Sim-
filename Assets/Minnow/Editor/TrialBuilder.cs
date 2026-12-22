@@ -53,6 +53,7 @@ namespace Minnow.Editor
             glass.wetPane=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Minnow/Runtime/WetPane.shader");
             if(!glass.wetPane)throw new InvalidOperationException("Missing WetPane.shader");
             trial.ocean.contact.windshield=glass;
+            BuildHeron(trial);
             BoatBuilder.BuildRecovery(trial);
             trial.harbor=BoatBuilder.BuildHarbor();
             trial.inlet=InletBuilder.Build();
@@ -78,6 +79,25 @@ namespace Minnow.Editor
                 .Concat(EditorBuildSettings.scenes.Where(s=>s.path!=ScenePath)).ToArray();
             AssetDatabase.SaveAssets();
             Debug.Log("Sea Trial ready. Press Play and select Host company or Host practice.");
+        }
+        // The Blue Heron's model and materials, and two invisible sheets that keep the sea out of her hold.
+        static void BuildHeron(SeaTrial trial)
+        {
+            var view=trial.view;
+            view.heronMesh=HeronBuilder.Model();
+            (view.heronPaint,view.heronGlass,view.heronDials)=HeronBuilder.Materials();
+            var dry=AssetDatabase.LoadAssetAtPath<Material>(NorthboundWalkBuilder.Exclusion);
+            if(!dry)throw new InvalidOperationException("Missing HDRP water exclusion material");
+            // Just under the main deck, for looking down the open ladder hatch.
+            var sheet=NorthboundWalkBuilder.Sheet("Heron hold water exclusion",view.hull,dry);
+            sheet.localPosition=new Vector3(0,-.2f,-.6f);
+            sheet.localRotation=Quaternion.Euler(90,0,0);     // Face up.
+            sheet.localScale=new Vector3(5.6f,12.6f,1);       // Beam and length of the hold.
+            view.dryHold=sheet.gameObject;view.dryHold.SetActive(false);
+            // Across the whole picture while the player is below. 6 cm is just past the camera's near limit.
+            var cover=NorthboundWalkBuilder.Sheet("Below deck water exclusion",trial.eyes.transform,dry);
+            cover.localPosition=Vector3.forward*.06f;
+            view.dryView=cover.gameObject;view.dryView.SetActive(false);
         }
         static void BindGulls(InletView inlet)
         {
@@ -106,7 +126,8 @@ namespace Minnow.Editor
         internal static void EnableWater(HDRenderPipelineAsset hd)
         {
             var settings=hd.currentPlatformRenderPipelineSettings;
-            if (settings.supportWater && settings.supportWaterDecals) return;
+            if (settings.supportWater && settings.supportWaterDecals && settings.supportWaterExclusion) return;
+            settings.supportWaterExclusion=true; // Hides the sea inside the Heron's hold.
             settings.supportWaterDecals=true;
             settings.supportWater=true;
             hd.currentPlatformRenderPipelineSettings=settings;
@@ -129,7 +150,7 @@ namespace Minnow.Editor
             var data=go.GetComponent<HDAdditionalCameraData>() ?? go.AddComponent<HDAdditionalCameraData>();
             data.customRenderingSettings=true;
             data.clearColorMode=HDAdditionalCameraData.ClearColorMode.Sky;
-            foreach (var f in new[]{FrameSettingsField.TransparentObjects,FrameSettingsField.Refraction,FrameSettingsField.Water,FrameSettingsField.WaterDecals})
+            foreach (var f in new[]{FrameSettingsField.TransparentObjects,FrameSettingsField.Refraction,FrameSettingsField.Water,FrameSettingsField.WaterDecals,FrameSettingsField.WaterExclusion})
             {
                 data.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)f]=true;
                 data.renderingPathCustomFrameSettings.SetEnabled(f,true);

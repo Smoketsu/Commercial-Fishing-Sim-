@@ -23,13 +23,52 @@ namespace Minnow
         public Frame Pose => new Frame(body.position.N(),body.rotation.N(),body.linearVelocity.N(),
             body.angularVelocity.N(),body.worldCenterOfMass.N());
         public float Support {get;private set;}
+        HullSettings heron;            // The Blue Heron's weight, draft and engine, made from HeronHull on first use.
+        OceanSettings heronSea;        // Tin Minnow's sea settings with the Blue Heron's waterline, for the wake.
+        GameObject heronSides;         // The Blue Heron's collision boxes. Off while Tin Minnow sails.
+        HullSettings Tuning=>Deck.Big ? heron:tuning;
+        public float FloatHeight=>Deck.Big ? HeronHull.Float:.8f; // Deck above flat water at rest, metres.
+        // Swaps weight, drive, wake and collision to the boat that Deck says is sailing. sea: the scene's water.
+        public void Fit(Ocean sea)
+        {
+            if(Deck.Big && !heron)
+            {
+                heron=ScriptableObject.CreateInstance<HullSettings>();
+                heron.dryKg=HeronHull.DryKg;heron.testLoadKg=0;heron.toteKg=tuning.toteKg;
+                heron.bilgeKgPerPoint=tuning.bilgeKgPerPoint*HeronHull.DryKg/tuning.dryKg; // Same share of her weight.
+                heron.draft=HeronHull.Draft;heron.damping=HeronHull.Damping;
+                heron.thrustNewtons=HeronHull.Thrust;heron.rudderForce=HeronHull.RudderForce;
+                heronSides=new GameObject("Blue Heron collision"){layer=gameObject.layer};
+                heronSides.transform.SetParent(transform,false);
+                void Side(Vector3 centre,Vector3 size){var box=heronSides.AddComponent<BoxCollider>();box.center=centre;box.size=size;}
+                Side(new Vector3(0,-.8f,-1.5f),new Vector3(6.9f,3.4f,15));
+                Side(new Vector3(0,-.4f,7.6f),new Vector3(3.8f,3.4f,3.4f));
+            }
+            if(Deck.Big && !heronSea && seaSettings)
+            {
+                heronSea=Instantiate(seaSettings);
+                heronSea.stem=9.2f;heronSea.transom=9;heronSea.halfBeam=3.35f;heronSea.propDepth=2.2f;
+                heronSea.lipForward=9.5f;heronSea.lipHeight=1.43f;
+            }
+            foreach(var box in GetComponents<BoxCollider>())box.enabled=!Deck.Big;
+            if(heronSides)heronSides.SetActive(Deck.Big);
+            if(!sea || !seaSettings)return;
+            if(!smallSea)smallSea=seaSettings;
+            seaSettings=sea.settings=Deck.Big ? heronSea:smallSea;
+        }
+        OceanSettings smallSea;        // The settings asset the scene was built with.
+        void OnDestroy()
+        {
+            if(heron)Destroy(heron);
+            if(heronSea)Destroy(heronSea);
+        }
         public void ResetAtSea(bool host)
         {
             if (!body.isKinematic) {body.linearVelocity=Vector3.zero;body.angularVelocity=Vector3.zero;}
             Encounter.Clear();
             PropWet=1;
             body.isKinematic=!host;
-            body.position=new Vector3(0,.8f,0);body.rotation=Quaternion.identity;
+            body.position=new Vector3(0,FloatHeight,0);body.rotation=Quaternion.identity;
             body.maxAngularVelocity=1.65f;
             body.angularDamping=.6f;
             Configure(0);
@@ -38,6 +77,7 @@ namespace Minnow
         int leftWater,rightWater;
         void Configure(int cargo,Bilge water=default)
         {
+            var tuning=Tuning;
             lastSlot=cargo;
             float load=cargo==0 ? 0 : tuning.testLoadKg;
             leftWater=water.Left;rightWater=water.Right;
@@ -45,7 +85,7 @@ namespace Minnow
             var centre=Hydro.Centre(tuning.dryKg,load,cargo);
             body.centerOfMass=Hydro.LoadedCentre(centre,tuning.dryKg+load,water,tuning.bilgeKgPerPoint).U();
             body.inertiaTensorRotation=Quaternion.identity;
-            body.inertiaTensor=new Vector3(10.7f,11.9f,2.5f)*body.mass;
+            body.inertiaTensor=(Deck.Big ? HeronHull.Inertia.U():new Vector3(10.7f,11.9f,2.5f))*body.mass;
         }
 
         // Horizontal spring and damping only. Leave buoyancy, pitch and roll live.
@@ -58,6 +98,7 @@ namespace Minnow
 
         public void Drive(Watch watch,ISea sea)
         {
+            var tuning=Tuning;
             var water=watch.Risk.Water;
             if(watch.Cargo!=lastSlot || leftWater!=water.Left || rightWater!=water.Right)
                 Configure(watch.Cargo,water);
@@ -108,7 +149,8 @@ namespace Minnow
             }
             Support=0;
             var native=sea as Ocean;
-            bool active=native && native.EncounterEnabled && seaSettings && !StockDrive;
+            // SeaEncounter is measured for Tin Minnow's length. The Heron rides the swell without its extra slams.
+            bool active=!Deck.Big && native && native.EncounterEnabled && seaSettings && !StockDrive;
             int misses=native?native.Misses:0,spikes=native?native.Spikes:0;
             for(int i=0;i<Hydro.Points;i++)
             {
@@ -146,15 +188,18 @@ namespace Minnow
                     body.worldCenterOfMass-forward*4.75f);
             }
             else Encounter.Clear();
+            float dragScale=Deck.Big ? HeronHull.DragScale:1,arm=Deck.Big ? HeronHull.SternArm:4.75f;
+            if(watch.Ship!=null && watch.Ship.Plant.NetPhase!=0)
+                body.AddForce(forward*(-surge*Mathf.Abs(surge)*HeronHull.NetDrag*body.mass));
             float thrust=watch.Throttle*tuning.thrustNewtons*wet*drive*(water.Slow ? .55f:1f);
             // Twice the drag speed gives half the original equilibrium speed at redline.
-            if(watch.Readings.Red!=0) body.AddForce(forward*((Hydro.Drag(2*surge)-Hydro.Drag(surge))*body.mass));
-            body.AddForce(forward*(thrust+Hydro.Drag(surge)*body.mass)
+            if(watch.Readings.Red!=0) body.AddForce(forward*((Hydro.Drag(2*surge)-Hydro.Drag(surge))*dragScale*body.mass));
+            body.AddForce(forward*(thrust+Hydro.Drag(surge)*dragScale*body.mass)
                 -right*(sway*(1.3f+.4f*Mathf.Abs(sway))*body.mass));
             float flow=surge+watch.Throttle*1.35f;
             body.AddForceAtPosition(-right*(watch.Rudder*flow*tuning.rudderForce*wet*Encounter.Rudder),
-                body.worldCenterOfMass-forward*4.75f);
-            body.AddTorque(-Vector3.up*body.angularVelocity.y*body.mass*6);
+                body.worldCenterOfMass-forward*arm);
+            body.AddTorque(-Vector3.up*body.angularVelocity.y*body.mass*(Deck.Big ? HeronHull.YawDamping:6));
             // Bounded restoring moment for extreme crest hits.
             Vector3 up=body.rotation*Vector3.up;
             float heel=Vector3.Angle(up,Vector3.up);

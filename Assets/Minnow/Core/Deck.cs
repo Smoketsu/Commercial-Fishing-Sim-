@@ -59,30 +59,47 @@ namespace Minnow
         public bool InRange(V feet) => V.DistanceSquared(feet,Point)<=Reach*Reach;
     }
 
+    public enum Boat : byte { TinMinnow, BlueHeron }
+
+    // The deck the crew is standing on. Everything below answers for Boat, so the motor, the prompts and
+    // the host all agree on one layout. HeronHull holds the Blue Heron's numbers.
     public static class Deck
     {
-        public const float Width = 4.6f, Length = 11, Radius = .28f;
+        // Boat: the boat this process is sailing. There is one crewed boat per game, so one value is enough.
+        // The host and every guest set it before the first tick of a trip. Tools and tests start on Tin Minnow.
+        public static Boat Boat {get;private set;}
+        public static void Use(Boat boat)=>Boat=boat;
+        // Big: true aboard the Blue Heron, which has a hold, a raised wheelhouse and no rod sockets.
+        public static bool Big=>Boat==Boat.BlueHeron;
+        public const float Radius = .28f;                                // Half width of a standing person, metres.
+        public static float Width=>Big ? HeronHull.Width:4.6f;           // Rail to rail, metres.
+        public static float Length=>Big ? HeronHull.Length:11;           // Walkable length, metres.
         public const float DoorHalf=.61f, AftSide=(1.41f+DoorHalf)/2, AftPanel=1.41f-DoorHalf;
-        public static readonly V Pilot = new V(0,0,2.57f);
-        public static readonly V Ladder = new V(0,-.75f,-5.78f);
-        public static readonly V Landing = new V(0,0,-4.68f);
-        public static readonly V Rack = new V(1.64f,1.08f,-5.31f);
-        public static readonly V Hatch = new V(0,0,-3.33f);
+        public static V Pilot=>Big ? HeronHull.Pilot:new V(0,0,2.57f);   // Where the helmsman stands.
+        // The boarding animation is drawn for these two Tin Minnow points. SeaMotion shifts it to the other boat.
+        public static readonly V SmallLadder = new V(0,-.75f,-5.78f), SmallLanding = new V(0,0,-4.68f);
+        public static V Ladder=>Big ? HeronHull.Ladder:SmallLadder;      // Waterline middle of the stern ladder.
+        public static V Landing=>Big ? HeronHull.Landing:SmallLanding;   // First step inside the stern.
+        public static V Sill=>Big ? HeronHull.Sill:new V(0,.15f,-5.85f); // Highest point of the climb.
+        public static V Rack=>Big ? HeronHull.Rack:new V(1.64f,1.08f,-5.31f); // Life ring on its bracket.
+        public static V Hatch=>Big ? HeronHull.Service:new V(0,0,-3.33f); // Engine, pump and patch locker.
         // The middle socket clears the full 750 kg test load on either side.
         public static V Socket(int n) => new V(n<3 ? -2.14f : 2.14f,1,n%3==0 ? -1.5f : n%3==1 ? -3.43f : -4.54f);
         public static V Pad(int n) => new V(n<3 ? -.83f : .83f,0,-1.31f-n%3*1.11f);
         public static V Casting(int n) => new V(n<3 ? -1.65f : 1.65f,0,Socket(n).Z);
         // Visual trials only. Every preset uses the same motor and interaction envelope.
         public static float Eye(int preset) => preset==0 ? 1.47f : preset==2 ? 1.81f : 1.63f;
-        public static V Spawn(int slot) => new V(slot%2==0 ? -.7f : .7f,0,-.55f-slot/2*1.34f);
+        public static V Spawn(int slot) => Big ? HeronHull.Spawn(slot):new V(slot%2==0 ? -.7f : .7f,0,-.55f-slot/2*1.34f);
         public static V Cargo(int side) => new V(1.65f * side,.4f,-2.5f);
-        public static readonly Block[] Blocks = Build();
-        public static readonly Interaction[] Stations = {
+        static readonly Block[] smallBlocks = Build();
+        public static Block[] Blocks=>Big ? HeronHull.Blocks:smallBlocks; // Solid fittings of this boat.
+        public static Interaction[] Stations=>Big ? HeronHull.Stations:smallStations;
+        static readonly Interaction[] smallStations = {
             new Interaction(Fixture.Lamp,new V(-.83f,0,1.28f),.61f),
             new Interaction(Fixture.Chart,new V(-.91f,0,2.995f),.525f),
-            new Interaction(Fixture.Helm,Pilot,1.37f),
-            new Interaction(Fixture.Ring,new V(Rack.X,0,Rack.Z),1.52f),
-            new Interaction(Fixture.Hatch,Hatch,.88f),
+            new Interaction(Fixture.Helm,new V(0,0,2.57f),1.37f),
+            new Interaction(Fixture.Ring,new V(1.64f,0,-5.31f),1.52f),
+            new Interaction(Fixture.Hatch,new V(0,0,-3.33f),.88f),
             new Interaction(Fixture.Ice,IceStation.UsePoint,.86f)
         };
         static Block[] Build()
@@ -106,9 +123,17 @@ namespace Minnow
             result.Add(IceAccess.Body);
             return result.ToArray();
         }
-        public static bool Supported(V p) => MathF.Abs(p.X)<=Width/2 && MathF.Abs(p.Z)<=Length/2;
+        // Seen from above, is p over this boat's deck?
+        public static bool Supported(V p) => Big ? HeronHull.Supported(p) :
+            MathF.Abs(p.X)<=4.6f/2 && MathF.Abs(p.Z)<=11f/2;
+        // Height of the planking under p, metres. p.Y picks the hold or the main deck on the Blue Heron.
+        public static float Floor(V p)=>Big ? HeronHull.Floor(p):0;
+        // Indoors on the Blue Heron: the hold or the wheelhouse. Jumping there would put a head through steel.
+        public static bool Indoors(V p)=>Big && HeronHull.Indoors(p);
+        public static bool InHold(V p)=>Big && HeronHull.InHold(p);
         public static bool Blocked(V p, float height, int cargo, float radius=Radius)
         {
+            if (Big && height>=1) return HeronHull.Stops(p); // A person. Thrown things use the blocks below.
             foreach (Block box in Blocks)
                 if (box.Contains(p,radius,height)) return true;
             return cargo!=0 && new Block("Weight",Cargo(cargo).X,.4f,-2.5f,.92f,.8f,.92f).Contains(p,radius,height);
@@ -119,16 +144,16 @@ namespace Minnow
         public static Fixture Nearby(V feet, Mode mode, int cargo)
         {
             if (mode==Mode.Swim)
-                return V.Distance(feet+V.UnitY, Ladder)<2.05f && feet.Z < -5.34f
+                return V.Distance(feet+V.UnitY, Ladder)<2.05f && feet.Z < (Big ? -8.95f:-5.34f)
                     ? Fixture.Ladder : Fixture.None;
             if (mode!=Mode.Deck) return Fixture.None;
             foreach (var station in Stations)
             {
                 bool inside=station.Kind==Fixture.Helm || station.Kind==Fixture.Lamp || station.Kind==Fixture.Chart;
-                if (inside && (feet.Z<1.17f || MathF.Abs(feet.X)>1.29f)) continue;
+                if (inside && !Big && (feet.Z<1.17f || MathF.Abs(feet.X)>1.29f)) continue;
                 if (station.Kind==Fixture.Ice ? IceAccess.Reach(feet,cargo):station.InRange(feet)) return station.Kind;
             }
-            if (MathF.Abs(feet.Z+2.5f)<1.02f && MathF.Abs(feet.X-Cargo(cargo).X)<1.7f)
+            if (!Big && MathF.Abs(feet.Z+2.5f)<1.02f && MathF.Abs(feet.X-Cargo(cargo).X)<1.7f)
                 return Fixture.Ballast;
             return Fixture.None;
         }

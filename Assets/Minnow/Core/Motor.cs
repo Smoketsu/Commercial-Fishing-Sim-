@@ -72,7 +72,8 @@ namespace Minnow
             if (s.ShoveCooldown>0) s.ShoveCooldown--;
             if (s.Mode==Mode.Ghost)
             {
-                s.Pos=V.Clamp(s.Pos+Wish(input)*Dt*4,new V(-1.95f,0,-5),new V(1.95f,0,4.2f));
+                s.Pos=V.Clamp(s.Pos+Wish(input)*Dt*4,Deck.Big ? new V(-2.9f,0,-8.6f):new V(-1.95f,0,-5),
+                    Deck.Big ? new V(2.9f,0,5.4f):new V(1.95f,0,4.2f));
                 return;
             }
             if (s.Mode==Mode.Helm || s.Mode==Mode.Towed || s.Mode==Mode.Held) return;
@@ -85,6 +86,7 @@ namespace Minnow
             {
                 V before=s.Pos;
                 MoveXZ(ref s.Pos,s.Velocity*Dt,1.78f,cargo,rig);
+                if (Deck.Big) s.Pos.Y=Deck.Floor(s.Pos);
                 if (!Deck.Supported(s.Pos))
                 {
                     s.Pos=now.World(s.Pos);
@@ -107,7 +109,7 @@ namespace Minnow
                 // an idle tick at the top on either the host or a predicting guest.
                 int tick=(int)MathF.Round(s.Progress*ClimbTicks)+1;
                 s.Progress=MathF.Min(1,tick/(float)ClimbTicks);
-                V top = new V(0,.15f,-5.85f);
+                V top = Deck.Sill;
                 s.Pos = s.Progress < .65f ? V.Lerp(Deck.Ladder-V.UnitY,top,s.Progress/.65f)
                     : V.Lerp(top,Deck.Landing,(s.Progress-.65f)/.35f);
                 if (s.Progress>=1) s.Board(Deck.Landing);
@@ -120,16 +122,17 @@ namespace Minnow
                 s.Duck = (byte)(input.Has(Buttons.Duck)||Obstructed(s.Pos,1.78f,cargo,rig) ? 1 : 0);
                 float speed = s.Braced==1 ? 0 : s.Duck==1 ? 1.95f : input.Has(Buttons.Sprint) ? 5.6f : 3.35f;
                 if (s.Holding) speed=MathF.Min(speed,2.15f);
-                else if (carrying) speed*=.72f;
+                else if (carrying || s.Hands==HandPose.Crate) speed*=.72f;
                 V before = s.Pos;
                 MoveXZ(ref s.Pos,wish*speed*Dt,s.Height,cargo,rig);
+                if (Deck.Big) s.Pos.Y=Deck.Floor(s.Pos); // Steps and the hold. Tin Minnow is flat.
                 if (s.Holding)
                 {
                     if (!Deck.Supported(s.Pos)) s.Pos=before;
                     s.Velocity=(s.Pos-before)/Dt;
                     return;
                 }
-                bool jump = input.Has(Buttons.Jump) && s.Braced==0 && s.Duck==0;
+                bool jump = input.Has(Buttons.Jump) && s.Braced==0 && s.Duck==0 && !Deck.Indoors(s.Pos);
                 // Measure only the accepted deck-space displacement, even on a blocked step.
                 V relative = (s.Pos-before)/Dt;
                 if (!jump && Deck.Supported(s.Pos))
@@ -162,9 +165,11 @@ namespace Minnow
             for (int i=0;i<steps;i++)
             {
                 MoveXZ(ref p,step,s.Height,cargo,rig);
-                if (p.Y>=0 && p.Y+step.Y<=0 && Deck.Supported(p))
+                float floor=Deck.Floor(p);
+                // On the wheelhouse steps a sideways step can put the feet a little below the next tread.
+                if (Deck.Supported(p) && p.Y+step.Y<=floor && (p.Y>=floor || floor>0 && p.Y>floor-.7f))
                 {
-                    p.Y=0;
+                    p.Y=floor;
                     Land(ref s,p,now);
                     return;
                 }
@@ -174,13 +179,13 @@ namespace Minnow
                     // A falling jumper on a rail or chest must not stick forever.
                     if (step.Y<0 && !Obstructed(p,s.Height,cargo,rig))
                     {
-                        V safe = new V(p.X,0,p.Z);
+                        V safe = new V(p.X,Deck.Floor(p),p.Z);
                         if (FindFooting(ref safe,cargo,rig)) { Land(ref s,safe,now); return; }
                         // The sealed forepeak is not a walkable platform. Clear its outside edge
                         // even when a vertical throw arrives with no horizontal velocity.
-                        if(p.Z>Deck.Length/2)
+                        if(p.Z>(Deck.Big ? 5.66f:Deck.Length/2))
                         {
-                            p.Z=7.8f;
+                            p.Z=Deck.Big ? 9.9f:7.8f;
                             s.Velocity=now.At(now.World(p))+now.Direction(V.UnitZ);
                             break;
                         }
@@ -190,7 +195,7 @@ namespace Minnow
                 else p = next;
             }
             s.Pos = now.World(p);
-            if ((!Deck.Supported(p) || p.Y<-.12f) && s.Pos.Y <= sea.Height(s.Pos)-.32f)
+            if ((!Deck.Supported(p) || p.Y<-.12f) && !Deck.InHold(p) && s.Pos.Y <= sea.Height(s.Pos)-.32f)
             {
                 s.Mode=Mode.Swim; s.Duck=s.Thrown=0; s.Pos=OutsideHull(s.Pos,now);
                 s.Velocity*=.45f;
@@ -210,7 +215,8 @@ namespace Minnow
             for(int i=0;i<=12;i++)
                 for(int j=0;j<12;j++)
                 {
-                    V q = p + new V(MathF.Cos(j*.523599f),0,MathF.Sin(j*.523599f))*(i*.1f);
+                    V q = p + new V(MathF.Cos(j*.523599f),0,MathF.Sin(j*.523599f))*(i*(Deck.Big ? .35f:.1f));
+                    if (Deck.Big) q.Y=Deck.Floor(q);
                     if (Deck.Supported(q) && !Obstructed(q,1.78f,cargo,rig)) {p=q;return true;}
                 }
             return false;
@@ -233,7 +239,8 @@ namespace Minnow
             // Taper clearance toward the waterline at the stem.
             float beam=Deck.Width/2+.32f;
             if(q.Z>5.5f) beam-=MathF.Min(1.9f,(q.Z-5.5f)*1.18f);
-            float dx=beam-MathF.Abs(q.X), dz=q.Z>0 ? 7.15f-q.Z : Deck.Length/2+.32f+q.Z;
+            if(Deck.Big) beam=HeronHull.HalfBeam(q.Z);
+            float dx=beam-MathF.Abs(q.X), dz=q.Z>0 ? (Deck.Big ? 9.6f:7.15f)-q.Z : (Deck.Big ? 9.34f:Deck.Length/2+.32f)+q.Z;
             if (dx<=0 || dz<=0) return p;
             if (dx<dz) q.X+=q.X<0 ? -dx : dx;
             else q.Z+=q.Z<0 ? -dz : dz;

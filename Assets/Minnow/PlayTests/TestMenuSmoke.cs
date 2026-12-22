@@ -139,6 +139,64 @@ namespace Minnow
                 foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
             }
         }
+        // The Blue Heron in a company: she changes at the dock, sails, floats, and sells a latched crate.
+        [UnityTest]
+        public IEnumerator HeronSailsAndSellsInTestCompany()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            string slot="qa"+System.Guid.NewGuid().ToString("N").Substring(0,14); // Throwaway save name.
+            string path=Path.Combine(Application.persistentDataPath,"Payday-Test","company-"+slot+".bin");
+            void Place(System.Numerics.Vector3 at) // Moves the boat to a world point, stopped and level.
+            {
+                trial.vessel.body.linearVelocity=trial.vessel.body.angularVelocity=Vector3.zero;
+                trial.vessel.body.position=at.U()+Vector3.up*trial.vessel.FloatHeight;trial.vessel.body.rotation=Quaternion.identity;
+            }
+            try
+            {
+                Field("slotName").SetValue(trial,slot);
+                trial.HostTestSession();
+                yield return new WaitForSecondsRealtime(2);
+                var company=(Payday)Field("company").GetValue(trial);
+                PortOrder Order(PortAction action)=>new PortOrder{Action=action,Revision=company.Book.Revision,
+                    Trip=company.Book.Generation,Lines=company.Book.Lines};
+                Assert.That(Deck.Big,Is.False);
+                Assert.That(company.TestGear(Installation.Net,true) && company.TestGear(Installation.Heron,true),Is.True);
+                yield return new WaitForSecondsRealtime(.5f);
+                Assert.That(Deck.Big,Is.True,"she lies at the dock as soon as she is owned");
+                trial.PortRequest(1,Order(PortAction.Depart));
+                yield return new WaitForSecondsRealtime(1);
+                var watch=(Watch)Field("sim").GetValue(trial);
+                Assert.That(watch.Fitted,Is.EqualTo(RailKit.Drum),"Tin Minnow's net is not fitted to her");
+                Place(Harbor.Berth+System.Numerics.Vector3.UnitX*100);
+                yield return new WaitForSecondsRealtime(4);
+                Assert.That(trial.vessel.body.position.y,Is.EqualTo(HeronHull.Float).Within(.4f),"floats at her own height");
+
+                // One iced crate of four herring behind a shut gate, because working a real catch takes minutes.
+                var racks=(List<FishLot>[])typeof(HeronShip).GetField("racks",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(watch.Ship);
+                int clock=watch.Fishing.Hold.Clock; // Trip tick when they were caught and iced.
+                var plant=watch.Ship.Plant;
+                racks[1].Add(new FishLot{Id=1,School=1,Fish=15,Kind=StockKind.Herring,Air=clock,Ice=clock}); // 15 is fish 0 to 3.
+                plant.Count[1]=1;plant.Shut[1]=true;plant.Gate[1]=0;
+                yield return new WaitForSecondsRealtime(.3f);
+                Assert.That(company.HoldCount,Is.EqualTo(4),"the crate is in the company's books");
+
+                Place(Harbor.Berth);
+                yield return new WaitForSecondsRealtime(4);
+                trial.PortRequest(1,Order(PortAction.Tie));
+                yield return new WaitForSecondsRealtime(1);
+                Assert.That(company.Book.Tied,Is.True);
+                trial.PortRequest(1,Order(PortAction.Bell));
+                yield return new WaitForSecondsRealtime(.5f);
+                Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Settlement));
+                Assert.That(trial.Ledger.Last.Deposited,Is.EqualTo(4));
+                Assert.That(trial.Ledger.Last.Gross,Is.EqualTo(150)); // Four fresh herring at $37.50.
+            }
+            finally
+            {
+                foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
+            }
+        }
         [UnityTearDown]
         public IEnumerator Stop()
         {

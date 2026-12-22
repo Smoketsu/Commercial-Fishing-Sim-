@@ -11,9 +11,9 @@ Lets a host try all of the company game quickly. It is in every build, including
 | Where | What the host can do |
 | --- | --- |
 | Pier | Add company or wallet money. Own any boat gear for free, or take it away. Give everyone boots, a coat and full training. Go to any day of contracts 1 to 3. |
-| Sea | Skip ahead to 15, 10, 5 or 2 minutes, or 10 seconds left. Choose calm, swell or storm, and the sky. Start a moving storm, a squall or two leaks. Fill the ice chest and free pads with fresh mackerel. |
+| Sea | Skip ahead to 15, 10, 5 or 2 minutes, or 10 seconds left. Choose calm, swell or storm, and the sky. Start a moving storm, a squall or two leaks. Fill the ice chest and free pads with fresh mackerel, on Tin Minnow only. |
 
-- Gear marked **books only** belongs to the company and appears in its accounts, but Tin Minnow has nothing to show or use for it yet. Today the LineKit and the Net are really fitted. Only one fits the rail at a time. If the company owns both, the captain picks one at the desk, and otherwise the newest is fitted.
+- Gear marked **books only** belongs to the company and appears in its accounts, but the boat has nothing to show or use for it yet. The LineKit, the Net and the Heron are really in the game. Only one of the two kits fits Tin Minnow's rail at a time. If the company owns both, the captain picks one at the desk, and otherwise the newest is fitted. Neither fits the Heron, so owning her takes them off.
 - Time only goes forward, because fish aboard remember when they were landed. Go to the same day again for a full 21 minutes.
 - Going to a day replaces the earlier days with stand-ins that each sold a full chest. Money, gear and crew carry over.
 - A lone tester gets the sales target for two players.
@@ -41,6 +41,6 @@ In Unity, open **Project Settings → Player → Scripting Define Symbols**, add
 | `Company.Crewed`, `Company.Seats` | `Payday.cs` | Whether enough players are aboard to depart, and the crew size used for the target. |
 | `Payday.TestCashLimit` | `TestCompany.cs` | Most money the menu gives, 1,000,000 dollars. |
 | `CFYT` | `PortCodec.Commercial.cs` | First four bytes of a test save. |
-| `TestMenu.Aboard` | `SeaTrial.TestMenu.cs` | Gear Tin Minnow really carries. Add an item when its model and controls join the company game. |
+| `RealFit` | `SeaTrial.Payday.cs` | Gear that is really in the game. The menu reads it through `TestMenu.Aboard`. Add an item when its model and controls join the company game. |
 
 The rules are checked by the five `TestCompany` scenarios in `Tools/Checks`, and the scene by `TestMenuSmoke` in Play Mode.

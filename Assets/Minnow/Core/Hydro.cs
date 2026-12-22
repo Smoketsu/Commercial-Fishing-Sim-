@@ -5,7 +5,10 @@ namespace Minnow
     public static class Hydro
     {
         public const int Points=12;
-        public static V Sample(int i) => new V((i%3-1)*1.78f,-1.48f,(i/3-1.5f)*2.86f);
+        public static V Sample(int i) => Deck.Big ? new V((i%3-1)*2.2f,Keel,(i/3-1.5f)*4.6f):
+            new V((i%3-1)*1.78f,Keel,(i/3-1.5f)*2.86f);
+        public const float HeronKeel=-2.5f;
+        public static float Keel=>Deck.Big ? HeronKeel:-1.48f; // Height of the buoyancy probes, deck metres.
         // Per-probe support at rest equals one twelfth of the empty hull weight.
         public static float Lift(float depth,float verticalSpeed,float emptyMass,float draft,float damping)
         {
@@ -14,7 +17,7 @@ namespace Minnow
             return Math.Clamp(support,0,34)*emptyMass/Points;
         }
         public static V Centre(float dry,float ballast,int side) =>
-            (new V(0,-.85f,0)*dry + Deck.Cargo(side)*ballast)/(dry+ballast);
+            (new V(0,Deck.Big ? -1.1f:-.85f,0)*dry + Deck.Cargo(side)*ballast)/(dry+ballast);
         public static V LoadedCentre(V centre,float baseMass,Bilge water,float kgPerPoint)
         {
             float port=water.Left*(kgPerPoint/50),starboard=water.Right*(kgPerPoint/50);

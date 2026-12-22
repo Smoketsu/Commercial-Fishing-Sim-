@@ -1,0 +1,430 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using Minnow.Heron;
+using V=System.Numerics.Vector3;
+using Chore=Minnow.Heron.Job;
+
+namespace Minnow
+{
+    // The Blue Heron as a boat of the main game: walking, going overboard, the net, the fish and the shop.
+    public static partial class Scenarios
+    {
+        // Runs a test aboard the Blue Heron and always puts Tin Minnow back for the tests that follow.
+        static void OnHeron(Action test)
+        {
+            Deck.Use(Boat.BlueHeron);
+            try{test();}finally{Deck.Use(Boat.TinMinnow);}
+        }
+        // A level hull. at: middle of the boat on the water. speed: metres a second ahead. roll: degrees, starboard side up.
+        static Frame Hull(V at,float speed=0,float roll=0)
+        {
+            var origin=new V(at.X,HeronHull.Float,at.Z);
+            return new Frame(origin,Quaternion.CreateFromAxisAngle(V.UnitZ,roll*.017453293f),new V(0,0,speed),V.Zero,origin);
+        }
+
+        static void HeronWalk()=>OnHeron(()=>
+        {
+            const float cell=.05f; // Grid spacing in metres.
+            // Every cell a standing player can reach from start. below: walk the hold instead of the deck.
+            HashSet<(int,int)> Walk(V start,bool below)
+            {
+                (int,int) Cell(V p)=>((int)MathF.Round(p.X/cell),(int)MathF.Round(p.Z/cell));
+                var seen=new HashSet<(int,int)>{Cell(start)};var open=new Queue<(int,int)>(seen);
+                while(open.Count>0)
+                {
+                    var (x,z)=open.Dequeue();
+                    foreach(var (dx,dz) in new[]{(1,0),(-1,0),(0,1),(0,-1)})
+                    {
+                        var next=(x+dx,z+dz);var p=new V(next.Item1*cell,below?HeronHull.Low:0,next.Item2*cell);
+                        p.Y=Deck.Floor(p);
+                        if(seen.Contains(next) || !Deck.Supported(p) || Deck.Blocked(p,1.78f,0))continue;
+                        seen.Add(next);open.Enqueue(next);
+                    }
+                }
+                return seen;
+            }
+            var deck=Walk(Deck.Landing,false);
+            var hold=Walk(Deck.Hatch,true);
+            Check(deck.Count*cell*cell>20 && hold.Count*cell*cell>10,"room to work on both decks");
+            // The jobs the machines offer from every reachable cell, exactly as HeronWatch decides them.
+            var jobs=new HashSet<Chore>();var racks=new HashSet<int>();var stations=new HashSet<Fixture>();int seams=0;
+            var plant=new HeronWatch{Fitted=true};var hand=plant.Crew[0];hand.Active=true;
+            foreach(bool below in new[]{false,true})
+                foreach(var (x,z) in below?hold:deck)
+                {
+                    var p=new V(x*cell,below?HeronHull.Low:0,z*cell);p.Y=Deck.Floor(p);
+                    hand.Pos=p+V.UnitZ*HeronHull.Mid;
+                    jobs.Add(plant.Context(0));racks.Add(plant.Bay(hand.Pos));
+                    stations.Add(Deck.Nearby(p,Mode.Deck,0));seams|=Danger.Nearby(p);
+                }
+            foreach(var job in new[]{Chore.Net,Chore.Sort,Chore.Cut,Chore.Pack,Chore.Lock,Chore.Ladder,Chore.Escape,Chore.Power,Chore.Gate})
+                Check(jobs.Contains(job),"no way to "+job);
+            Check(!jobs.Contains(Chore.Helm) && !jobs.Contains(Chore.Chart),"the main game owns the helm and the chart");
+            for(int b=0;b<12;b++)Check(racks.Contains(b),"no way to rack "+HeronDeck.Name(b));
+            foreach(var station in new[]{Fixture.Helm,Fixture.Chart,Fixture.Lamp,Fixture.Ring,Fixture.Hatch})
+                Check(stations.Contains(station),"no way to the "+station);
+            Check(!stations.Contains(Fixture.Ballast) && !stations.Contains(Fixture.Ice),"Tin Minnow fittings stay on Tin Minnow");
+            Check(seams==3,"both seams can be reached");
+            for(int i=0;i<6;i++)Check(!Deck.Blocked(Deck.Spawn(i),1.78f,0) && Deck.Floor(Deck.Spawn(i))==Deck.Spawn(i).Y,"spawn "+i);
+            Check(Callouts.Point(Anchor.Chart,Hull(V.Zero),default).Z>14-HeronHull.Mid,"chart callout");
+            // Up the steps to the wheelhouse on foot, with host and guest agreeing at every tick.
+            var a=new Sailor{Id=1,Mode=Mode.Deck,Pos=new V(1.38f,0,1)};
+            for(int t=0;t<120;t++)Motor.Step(ref a,new Command{Z=1},Hull(V.Zero),Hull(V.Zero),sea,0);
+            Check(a.Mode==Mode.Deck && a.Pos.Y>1.07f && a.Pos.Z>3.5f,"walks up into the wheelhouse");
+            // The crew never reaches or grabs anyone through the deck.
+            var above=new Sailor{Id=1,Mode=Mode.Deck,Pos=new V(0,0,-1),Yaw=0};
+            var under=new Sailor{Id=2,Mode=Mode.Down,Pos=new V(0,HeronHull.Low,-.3f)};
+            Check(CrewRules.Score(above,under,Hull(V.Zero),0,true,false)==float.MaxValue,"deck between them");
+        });
+
+        static void HeronOverboard()=>OnHeron(()=>
+        {
+            var still=Hull(V.Zero);
+            // Over the starboard side with a running jump, round to the stern and up the ladder.
+            var s=new Sailor{Id=1,Mode=Mode.Deck,Pos=new V(2.8f,0,-2)};
+            Motor.Step(ref s,new Command{X=1,Keys=Buttons.Jump|Buttons.Sprint},still,still,sea,0);
+            for(int t=0;t<200 && s.Mode!=Mode.Swim;t++)Motor.Step(ref s,new Command{X=1},still,still,sea,0);
+            Check(s.Mode==Mode.Swim && still.Local(s.Pos).X>3.6f,"jumps over the bulwark");
+            s.Pos=still.World(Deck.Ladder+new V(0,-1.2f,-2));
+            for(int t=0;t<100;t++)Motor.Step(ref s,new Command{Z=1},still,still,sea,0); // Straight at the ladder.
+            var w=new Watch();int i=w.Join(1);w.Crew[i]=s;
+            Check(Deck.Nearby(still.Local(s.Pos),s.Mode,0)==Fixture.Ladder,"swimmer finds the ladder "+still.Local(s.Pos));
+            w.Act(i,ActionKey.Use,still);
+            var idle=new Command[6];
+            for(int t=0;t<Motor.ClimbTicks+2;t++)w.Tick(idle,still,still,sea);
+            Check(w.Crew[i].Mode==Mode.Deck && V.Distance(w.Crew[i].Pos,Deck.Landing)<.01f,"climbs aboard");
+            Check(V.Distance(SeaMotion.ClimbFeet(1),Deck.Landing)<.01f &&
+                MathF.Abs(SeaMotion.ClimbFeet(0).Y-(Deck.Ladder.Y-1))<.01f,"drawn climb meets the rules");
+            // Throw a person from everywhere in every direction. Nobody may hang in the air or sink into the hull.
+            var dice=new Random(4);
+            float Roll(float lo,float hi)=>lo+(hi-lo)*(float)dice.NextDouble();
+            for(int n=0;n<6000;n++)
+            {
+                bool below=n%3==0; // One in three starts in the hold.
+                var p=new V(Roll(-3,3),below?HeronHull.Low:0,Roll(-8.6f,5.6f));p.Y=Deck.Floor(p);
+                below=p.Y<-1; // Aft of the engine room there is only the main deck.
+                if(Deck.Blocked(p,1.78f,0))continue;
+                var start=p;
+                float speed=Roll(0,7),way=Roll(0,6.28f);
+                var body=new Sailor{Id=1,Mode=Mode.Air,Thrown=1,Pos=still.World(p+V.UnitY*.48f),
+                    Velocity=new V(speed*MathF.Cos(way),Roll(-1,6.3f),speed*MathF.Sin(way))};
+                for(int t=0;t<400 && body.Mode==Mode.Air;t++)Motor.Step(ref body,default,still,still,sea,0);
+                Check(body.Mode==Mode.Down || body.Mode==Mode.Swim,"thrown from "+start+" stays "+body.Mode+" at "+still.Local(body.Pos));
+                if(body.Mode==Mode.Swim){Check(!below,"nobody swims in the hold");continue;}
+                Check(!Deck.Blocked(body.Pos,1.78f,0) && Deck.Supported(body.Pos) && body.Pos.Y==Deck.Floor(body.Pos),
+                    "lands standing room "+start+" "+body.Pos);
+                Check(below==(body.Pos.Y<-1),"nobody passes through the deck");
+            }
+            // The cargo tote rests on whatever floor is under it.
+            for(int n=0;n<2000;n++)
+            {
+                var p=new V(Roll(-2.6f,2.6f),1.2f,Roll(-8,4));
+                if(Deck.Blocked(p-V.UnitY*Tote.HalfHeight,.37f,0))continue;
+                var tote=new Tote{Mode=ToteMode.Flight,Revision=1,Point=still.World(p),Velocity=new V(Roll(-5,5),Roll(0,4),Roll(-5,5))};
+                for(int t=0;t<1500 && tote.Mode==ToteMode.Flight;t++)tote.Step(still,still,sea,0);
+                Check(tote.Mode!=ToteMode.Flight,"tote keeps bouncing from "+p+" at "+still.Local(tote.Point));
+            }
+        });
+
+        // A Heron with a crew, parked so that her net ring lies over a school.
+        sealed class HeronTrip
+        {
+            public readonly Watch W=new Watch();
+            public Frame Hull;
+            public readonly Command[] Inputs=new Command[6];
+            readonly int[] clicks=new int[7];
+            public HeronShip Ship=>W.Ship;
+            public HeronTrip(int crew,int seed=83)
+            {
+                W.Reset();
+                for(ulong id=1;id<=(ulong)crew;id++)W.Join(id);
+                W.EnableGrounds(seed);
+                Park(1);
+            }
+            public void Park(int school,float speed=0,float roll=0) // Puts the ring's middle on that school.
+            {
+                var at=W.Grounds.Groups[school].Center-Fishery.Flat(HeronShip.RingCentre);
+                Hull=Scenarios.Hull(at,speed,roll);
+            }
+            public void Run(int ticks){while(ticks-->0)W.Tick(Inputs,Hull,Hull,sea);}
+            public void Stand(ulong id,float x,float z,bool below=false) // x, z: model metres, like HeronDeck.
+            {
+                var p=new V(x,below?HeronHull.Low:0,z-HeronHull.Mid);p.Y=Deck.Floor(p);
+                Check(!Deck.Blocked(p,1.78f,0),"stand at "+x+" "+z);
+                W.Crew[W.Find(id)].Board(p);
+            }
+            public bool Do(ulong id,Chore job,bool alt=false)=>W.ShipRequest(id,++clicks[id],job,alt,Hull);
+            public void Must(ulong id,Chore job,bool alt=false)=>Check(Do(id,job,alt),"player "+id+" cannot "+job+", offered "+Ship.Plant.Context(W.Find(id),alt));
+            public int Haul() // Player 1 shoots and hauls. Returns boxes of raw fish on the sorting table.
+            {
+                int before=Ship.Plant.Raw;
+                Stand(1,.3f,1.45f);Park(1);
+                Must(1,Chore.Net);Run(210);Park(1);
+                Must(1,Chore.Net);Run(310);
+                return Ship.Plant.Raw-before;
+            }
+            public void Prepare(ulong id) // One box from the sorting table into this player's arms.
+            {
+                Stand(id,-1.3f,5.17f);Must(id,Chore.Sort);
+                Stand(id,-1.3f,6.67f);Must(id,Chore.Cut);
+                Stand(id,-1.3f,8.17f);Must(id,Chore.Pack);
+            }
+            public void Lower(ulong id) // From this player's arms to the bottom of the chute.
+            {
+                Stand(id,.6f,8.67f);Must(id,Chore.Load);Run(100);
+            }
+            public void Shelve(ulong id,int bay)
+            {
+                Stand(id,.4f,8.67f,true);Must(id,Chore.Take);Run(60);
+                float x=HeronDeck.Side(bay)*.6f,z=HeronDeck.BayZ[bay];
+                Stand(id,x,z,true);
+                if(Ship.Plant.Shut[bay]){Must(id,Chore.Gate,true);Run(40);}
+                Must(id,Chore.Stow);
+            }
+        }
+
+        static void HeronFishing()=>OnHeron(()=>
+        {
+            var t=new HeronTrip(2);var ship=t.Ship;var grounds=t.W.Grounds;
+            Check(t.W.Fitted==RailKit.Drum && Enumerable.Range(0,6).All(n=>Rigging.Masked(t.W.Fitted,n)),"no rods aboard");
+            Check(!t.W.FitLine(true) && !t.W.Shift(1,t.Hull),"no Tin Minnow gear aboard");
+            int alive=grounds.Groups[1].Stock;
+            Check(t.Haul()==3,"three boxes of fish, got "+ship.Plant.Raw);
+            Check(grounds.Captured==12 && grounds.Groups[1].Stock==alive-12,"real fish leave the school");
+            // Player 1 packs and feeds the chute. Player 2 stows below.
+            for(int n=0;n<3;n++)
+            {
+                t.Prepare(1);
+                Check(t.W.Crew[0].Hands==HandPose.Crate && !CrewRules.Available(t.W.Crew[0],0,0),"both arms full");
+                t.W.Crew[0].Board(Deck.Pilot);t.W.Act(0,ActionKey.Use,t.Hull);
+                Check(t.W.Pilot==0,"no steering with a crate");
+                t.Lower(1);Check(t.W.Crew[0].Hands==HandPose.Idle,"hands free again");
+                t.Shelve(2,1);
+            }
+            Check(ship.Plant.Count[1]==3 && !ship.Stow(null),"an open rack does not count");
+            // The company's hold is the strict part: it rejects a repeated fish, a gap or a wrong ice time.
+            var hold=new CommercialHold(1,12);int boxes=0;
+            bool Commit(CargoItem[] box)
+            {
+                Check(box.Length==4 && box.All(f=>f.Grams==600 && f.Ice>=f.Air),"a real box of four");
+                Check(hold.Transfer(1,hold.Revision,t.W.Fishing.Hold.Clock,0,box),"the company takes box "+boxes);
+                boxes++;return true;
+            }
+            t.Stand(2,-.6f,HeronDeck.BayZ[1],true);t.Must(2,Chore.Release,true);
+            Check(!ship.Stow(Commit),"the gate must close first");
+            t.Run(60);
+            Check(ship.Stow(Commit) && boxes==3 && !ship.Stow(Commit) && hold.Used==3 && hold.Aboard==12,"latched boxes are booked once");
+            t.Must(2,Chore.Gate,true);t.Run(60);
+            Check(ship.Plant.Context(1)!=Chore.Remove && !t.Do(2,Chore.Remove),"booked boxes stay in the rack");
+            t.Must(2,Chore.Release,true);t.Run(60);
+            Check(hold.Batches(t.W.Fishing.Hold.Clock).Sum(b=>b.Cents)==12*2500,"fresh price");
+            // Fill the boat, then the net refuses.
+            for(int schoolTrips=0;schoolTrips<8 && !ship.Full;schoolTrips++)
+            {
+                int best=Enumerable.Range(1,grounds.Groups.Length-1).OrderByDescending(g=>grounds.Groups[g].Feeding).First();
+                t.Stand(1,.3f,1.45f);t.Park(best);t.Run(20);t.Must(1,Chore.Net);t.Run(210);t.Park(best);t.Must(1,Chore.Net);t.Run(310);
+            }
+            Check(ship.Full && ship.Aboard==12,"twelve boxes aboard, got "+ship.Aboard);
+            t.Stand(1,.3f,1.45f);Check(!t.Do(1,Chore.Net),"no room for another haul");
+        });
+
+        static void HeronTrouble()=>OnHeron(()=>
+        {
+            var t=new HeronTrip(2);var ship=t.Ship;var plant=ship.Plant;
+            Check(t.Haul()==3,"fish to work with");
+            // A box dropped on deck goes back to the ice bench. In the hold it lies on the floor until somebody lifts it.
+            t.Prepare(1);t.W.Crew[0].KnockDown();t.Run(1);
+            Check(plant.Cut==1 && t.W.Crew[0].Hands==HandPose.Idle,"back on the bench");t.Run(200);
+            t.Stand(1,-1.3f,8.17f);t.Must(1,Chore.Pack);t.Lower(1);
+            t.Stand(2,.4f,8.67f,true);t.Must(2,Chore.Take);
+            t.W.Leave(2);t.Run(100);
+            Check(plant.Loose.Count(b=>b.On)==1 && ship.Aboard==3,"a leaver's crate stays aboard");
+            t.W.Join(2);
+            var spot=plant.Loose.First(b=>b.On);
+            t.Stand(2,Math.Clamp(spot.X,-.6f,.6f),spot.Z,true);
+            Check(t.W.ShipRequest(2,1,Chore.Pickup,false,t.Hull),"picked up again");
+            // Rolling hard with an open rack throws the box out. The same fish are in it afterwards.
+            t.Stand(2,-.6f,HeronDeck.BayZ[1],true);
+            Check(t.W.ShipRequest(2,2,Chore.Gate,true,t.Hull),"gate");t.Run(60);
+            Check(t.W.ShipRequest(2,3,Chore.Stow,false,t.Hull),"stow");
+            t.Stand(2,0,13,true);t.Park(1,0,-12);t.Run(80);
+            Check(plant.Count[1]==0 && plant.Loose.Count(b=>b.On)==1,"spills at 12 degrees");
+            t.Park(1);t.Run(200);
+            spot=plant.Loose.First(b=>b.On);
+            t.Stand(2,Math.Clamp(spot.X,-.6f,.6f),spot.Z,true);
+            Check(t.W.ShipRequest(2,4,Chore.Pickup,false,t.Hull),"spilled box recovered");
+            // Power: an overheated engine trips the breaker. It cannot be reset until the engine has cooled.
+            t.W.Readings.Red=1;t.W.Throttle=1;
+            for(int n=0;n<6000 && plant.Power;n++)t.Run(1);
+            Check(!plant.Power && ship.Tripped,"redline trips the breaker");
+            t.W.Throttle=0;t.Run(2500);
+            t.Stand(1,1.3f,5.9f,true);t.Must(1,Chore.Power);t.Run(5);
+            Check(plant.Power && !ship.Tripped,"reset at the board");
+            // Net, pump and chute together overload the generator. Any two are fine.
+            t.Stand(1,.3f,1.45f);t.Must(1,Chore.Net);t.W.Risk.Water.Pump=1;t.Run(120);
+            Check(plant.Power,"net and pump");
+            plant.Drop=1;plant.Waiting=1;t.Run(60);
+            Check(!plant.Power && ship.Tripped,"all three trip it");
+            // Hauling at speed opens the ring. The fish go back to the school.
+            plant.Waiting=0;plant.Drop=0;plant.Power=true;t.W.Risk.Water.Pump=0;t.Run(300);
+            int stock=t.W.Grounds.Groups[1].Stock,free=t.W.Grounds.Groups[1].Available;
+            t.Park(1);t.Must(1,Chore.Net);
+            Check(t.W.Grounds.Groups[1].Available<free,"fish held in the ring");
+            t.Park(1,2.6f);t.Run(2);
+            Check(ship.Escaped && t.W.Grounds.Groups[1].Stock==stock && t.W.Grounds.Groups[1].Available==free,"swept open");
+            // The trip state survives the wire, and a new trip starts with an empty deck.
+            var copy=HeronWire.Read(HeronWire.Write(plant,0),out _);
+            Check(copy.NetPhase==plant.NetPhase && copy.Cut==plant.Cut && copy.Strapped.SequenceEqual(plant.Strapped),"wire copy");
+            var seen=new ShipPacket();byte[] data=ShipPacket.Write(ship,3);
+            Check(data.Length<900 && seen.Read(data) && seen.Epoch==3 && seen.Escaped && seen.Aboard==ship.Aboard &&
+                seen.Plant.Fitted && seen.SchoolRange==ship.SchoolRange,"crew packet");
+            Check(!seen.Read(data) && !seen.Read(ShipPacket.Write(ship,2)) && !seen.Read(new byte[40]) && !seen.Read(data.Take(60).ToArray()),
+                "late, old and broken packets are ignored");
+            t.W.StartTrip(5);
+            Check(t.W.Ship!=ship && t.W.Ship.Aboard==0 && t.W.HatchOpen,"fresh trip");
+        });
+
+        // The scripted crew works a whole catch with ordinary input. The second player only sees packets, as a guest does.
+        static void HeronDrill()=>OnHeron(()=>
+        {
+            var t=new HeronTrip(2);var ship=t.Ship;
+            var stower=new HeronCrew(true);var deckhand=new HeronCrew(false,8);
+            var live=new ShipPacket();var guest=new ShipPacket(); // What the host's and the guest's screens know.
+            int done=0; // Tick on which the rack was latched.
+            for(int tick=1;tick<9000 && done==0;tick++)
+            {
+                live.Follow(ship,1);
+                byte[] data=ShipPacket.Write(ship,1);
+                if(tick%4==1 && data!=null)guest.Read(data);else guest.Plant?.Step();
+                t.Inputs[0]=stower.Step(tick,t.W.Crew[0],live,0,out var a,out bool altA);
+                t.Inputs[1]=deckhand.Step(tick,t.W.Crew[1],guest,1,out var b,out bool altB);
+                if(a!=Chore.None)t.Do(1,a,altA);
+                if(b!=Chore.None)t.Do(2,b,altB);
+                if(tick%50==0 && deckhand.AtNet)t.Park(1); // The skipper keeps the ring over the school.
+                t.Run(1);
+                if(stower.Done)done=tick;
+            }
+            Check(done>0,$"stuck: net {ship.Plant.NetPhase} raw {ship.Plant.Raw} sorted {ship.Plant.Sorted} cut {ship.Plant.Cut} chute {ship.Plant.Waiting} rack {ship.Plant.Count[1]} "+
+                $"at {t.W.Crew[0].Pos} and {t.W.Crew[1].Pos}");
+            Check(ship.Stow(null) && ship.Booked==ship.Aboard && ship.Booked>=2 && t.W.Grounds.Captured>=8,"the whole catch is stowed, boxes "+ship.Booked);
+        });
+
+        // The numbers of HeronHull in the same forces as Vessel.Drive, without Unity. Waves: a long regular swell.
+        static void HeronStability()=>OnHeron(()=>
+        {
+            const float dt=Motor.Dt,dry=HeronHull.DryKg;
+            var centre=new V(0,-1.1f,0); // Same as Hydro.Centre.
+            // height, length: swell in metres. from: 0 is ahead, 90 is abeam. Returns the largest roll and pitch in degrees.
+            (float roll,float pitch,float speed,float sink,float turn) Sail(int ticks,float throttle,float rudder,
+                float height=0,float length=50,float from=0,bool net=false,float push=0)
+            {
+                var turn=Quaternion.Identity;V at=new V(0,HeronHull.Float,0)+centre,velocity=V.Zero,spin=V.Zero;
+                float roll=0,pitch=0,sink=0;
+                float a=from*.017453293f,k=2*MathF.PI/length,rate=MathF.Sqrt(9.81f*k);
+                for(int t=0;t<ticks;t++)
+                {
+                    var f=new Frame(at-V.Transform(centre,turn),turn,velocity,spin,at);
+                    V force=-V.UnitY*9.81f*dry,torque=V.Zero;
+                    void Push(V p,V n){force+=n;torque+=V.Cross(p-at,n);}
+                    for(int i=0;i<Hydro.Points;i++)
+                    {
+                        V p=f.World(Hydro.Sample(i));
+                        float sea=height/2*MathF.Sin(k*(p.X*MathF.Sin(a)+p.Z*MathF.Cos(a))+rate*t*dt)*Math.Min(1,t/500f);
+                        Push(p,V.UnitY*Hydro.Lift(sea-p.Y,f.At(p).Y,dry,HeronHull.Draft,HeronHull.Damping));
+                    }
+                    V fore=Fishery.Flat(f.Direction(V.UnitZ));fore=V.Normalize(fore);V right=V.Cross(V.UnitY,fore);
+                    float surge=V.Dot(velocity,fore),sway=V.Dot(velocity,right);
+                    force+=fore*(throttle*HeronHull.Thrust+Hydro.Drag(surge)*HeronHull.DragScale*dry
+                        -(net?surge*MathF.Abs(surge)*HeronHull.NetDrag*dry:0))-right*(sway*(1.3f+.4f*MathF.Abs(sway))*dry);
+                    Push(at-fore*HeronHull.SternArm,-right*(rudder*(surge+throttle*1.35f)*HeronHull.RudderForce));
+                    torque.Y-=spin.Y*dry*HeronHull.YawDamping;
+                    if(t==0)spin.Z=push;
+                    velocity+=force/dry*dt;
+                    var back=Quaternion.Conjugate(turn);
+                    spin+=V.Transform(V.Transform(torque,back)/(HeronHull.Inertia*dry),turn)*dt;spin*=1-.6f*dt;
+                    at+=velocity*dt;
+                    float w=spin.Length();
+                    if(w>1e-6f)turn=Quaternion.Normalize(Quaternion.CreateFromAxisAngle(spin/w,w*dt)*turn);
+                    if(t<ticks/3)continue;
+                    roll=Math.Max(roll,MathF.Abs(MathF.Asin(f.Direction(V.UnitX).Y))*57.3f);
+                    pitch=Math.Max(pitch,MathF.Abs(MathF.Asin(f.Direction(V.UnitZ).Y))*57.3f);
+                    sink=Math.Max(sink,MathF.Abs(f.Origin.Y-HeronHull.Float));
+                }
+                return (roll,pitch,Fishery.Flat(velocity).Length(),sink,spin.Y);
+            }
+            string Show((float roll,float pitch,float speed,float sink,float turn) r)=>
+                $"roll {r.roll:F1} pitch {r.pitch:F1} speed {r.speed:F2} sink {r.sink:F2} turn {r.turn:F2}";
+            var still=Sail(1500,0,0);
+            Check(still.roll<.1f && still.pitch<.1f && still.sink<.02f,"floats level "+Show(still));
+            var knock=Sail(1500,0,0,push:.5f);
+            Check(knock.roll<1,"rolls back upright "+Show(knock));
+            var cruise=Sail(3000,1,0);
+            Check(cruise.speed>4.8f && cruise.speed<6 && cruise.pitch<4,"cruises near 10 knots "+Show(cruise));
+            var nets=Sail(3000,1,0,net:true);
+            Check(nets.speed<2.1f,"the net holds her back "+Show(nets));
+            var hard=Sail(3000,1,1);
+            Check(hard.turn>.15f && hard.turn<.6f && hard.roll<15,"turns without falling over "+Show(hard));
+            // Swell of the rough preset, about 2 m high and 50 m long, from ahead and from the side.
+            foreach(float from in new[]{0f,45,90})
+            {
+                var storm=Sail(6000,.5f,0,2,50,from);
+                Check(storm.roll<30 && storm.pitch<30 && storm.sink<3,"storm from "+from+" "+Show(storm));
+                if(from==90)Check(storm.roll>5,"a beam sea still moves loose crates "+Show(storm));
+            }
+        });
+
+        // Two cleared contracts on rods, then $1,800 buys the boat, and her own catch is sold through the same books.
+        static void HeronPurchase()
+        {
+            string folder=Path.Combine(Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                string legacy=Path.Combine(folder,"original"),file=Path.Combine(folder,"trial");
+                Guid host=Guid.NewGuid(),mate=Guid.NewGuid();
+                var p=new Payday(new Company(),b=>PortCodec.Save(legacy,b),77);
+                p.Join(host,"A",1);p.Join(mate,"B",2);
+                Check(p.Choose(1,p.Book.Revision,true,0),"captain");
+                void Resume(){p=new Payday(PortCodec.Load(file),b=>PortCodec.Save(file,b),77);p.Join(host,"A",1);p.Join(mate,"B",2);}
+                void Sell(Fishery load)
+                {
+                    ReturnToBuyer(p);
+                    Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),load),"sale");
+                    Check(p.Pay(1,p.Book.Revision,new[]{0,0}),"pay");
+                }
+                bool Buy(int offer)=>p.PurchaseFit(1,p.Book.Revision,p.Book.Generation,Installation.Heron,offer,x=>x==Installation.Heron);
+                var rods=RodLoad(6);
+                for(int day=0;day<6;day++)
+                {
+                    if(day==3){PortCodec.CreateTrialCopy(legacy,file);Resume();Check(!Buy(1800),"not before the second contract is cleared");}
+                    Check(p.Depart(1,p.Book.Revision),"depart");Sell(rods);
+                }
+                int cash=p.Book.Cash;
+                Check(!Buy(1700) && Buy(1800) && !Buy(1800) && p.Book.Cash==cash-1800,"one debit at the listed price");
+                Resume();
+                Check(p.Book.Trade.Owns(Installation.Heron) && p.Book.Trade.Capacity==12 && p.Book.Cash==cash-1800 &&
+                    !p.Book.Trade.Offered(p.Book,Installation.LineKit),"the boat survives a reload");
+                Check(PortCodec.ReadReport(PortCodec.Report(p.Book)).Trade.Owns(Installation.Heron),"guests learn which boat sails");
+                Check(p.Depart(1,p.Book.Revision),"first trip aboard her");
+                OnHeron(()=>
+                {
+                    var t=new HeronTrip(2);
+                    Check(t.Haul()==3,"three boxes");
+                    for(int n=0;n<3;n++){t.Prepare(1);t.Lower(1);t.Shelve(2,1);}
+                    t.Stand(2,-.6f,HeronDeck.BayZ[1],true);t.Must(2,Chore.Release,true);t.Run(60);
+                    while(Harbor.DayTicks-p.Left<t.W.Fishing.Hold.Clock)p.Tick(t.W.Fishing); // Same clock as the boat.
+                    Check(t.Ship.Stow(box=>p.TransferCargo(p.Book.Generation,p.HoldRevision,ref t.W.Fishing,box)) &&
+                        p.HoldCount==12 && p.HoldGrams==12*600,"twelve fish in the company's hold");
+                    Sell(t.W.Fishing);
+                });
+                Check(p.Book.Last.Gross==300 && p.Book.Last.Audit.Count==12,"sold once at the net fish price, got "+p.Book.Last.Gross);
+                Resume();
+                Check(p.Book.Last.Gross==300 && p.Book.Trade.Owns(Installation.Heron),"receipt reloads");
+            }
+            finally {Directory.Delete(folder,true);}
+        }
+    }
+}

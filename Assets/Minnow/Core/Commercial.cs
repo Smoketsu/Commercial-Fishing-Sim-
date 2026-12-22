@@ -29,6 +29,7 @@ namespace Minnow
         // Without a pick the newest purchase is fitted.
         public RailKit Fit(RailKit choice)
         {
+            if(Owns(Installation.Heron))return RailKit.None; // Neither kit fits the Blue Heron.
             bool net=Owns(Installation.Net),line=Owns(Installation.LineKit);
             if(net && line)
                 return choice!=RailKit.None?choice:purchases.Last(p=>p.Item==Installation.Net || p.Item==Installation.LineKit).Item==
@@ -60,10 +61,11 @@ namespace Minnow
         }
         public bool Offered(Company b,Installation item)=>b.Trade==this && b.AtCounter &&
             Allowed(item,Period-(b.Stage==TripStage.Cleared?0:1),Owns);
-        // Gear that may land this species: longline gear of either size for cod and halibut, the net for the rest.
+        // Gear that may land this species: longline gear of either size for cod and halibut, a net for the rest.
+        // The Blue Heron comes with her own stern net.
         internal static bool Permits(MarketFish kind,Func<Installation,bool> owns)=>
             kind==MarketFish.Cod || kind==MarketFish.Halibut ?
-                owns(Installation.Rack) || owns(Installation.LineKit) : owns(Installation.Net);
+                owns(Installation.Rack) || owns(Installation.LineKit) : owns(Installation.Net) || owns(Installation.Heron);
         internal int Cash(Company b)
         {
             int day=history.Count+b.Days.Count;

@@ -29,6 +29,11 @@ namespace Minnow.Heron
         public readonly float[] Gate=new float[12];
         public readonly FreeBox[] Loose=new FreeBox[96];
         public Run Scenario;
+        // True when this is the working plant of the Blue Heron in the main game (HeronShip). The crew, the helm
+        // and the hull then belong to Watch, and this class only runs the net, benches, chute, racks and crates.
+        public bool Fitted;
+        public int Haul=4;                             // Boxes of fish the next haul brings aboard. Practice always gets 4.
+        public readonly int[] Strapped=new int[12];    // Boxes per rack already in the company's books. They stay put.
         public int Mark,DrillStart;
         public int Tick,Revision,Pilot=-1,Storm,NetPhase,Raw,Sorted,Cut,Waiting,Fault,Made,Hit,LostToDeck;
         public bool Locked,Brake,Panel,Power=true,Damage,Serviced;
@@ -73,11 +78,16 @@ namespace Minnow.Heron
         {
             var h=Crew[i];if(!h.Active)return;
             if(i==Pilot){Pilot=-1;Throttle=Rudder=0;}
-            if(h.Box){
-                if(h.Lower)ReleaseBox(h.Pos.X,h.Pos.Z,0,.4f);
-                else Cut++;
-            }
+            Spill(i);
             Crew[i]=new Hand();Revision++;
+        }
+        // Hand i lets go of a crate. In the hold it falls. On deck a mate puts it back on the ice bench.
+        public void Spill(int i)
+        {
+            var h=Crew[i];if(!h.Box)return;
+            if(h.Lower)ReleaseBox(h.Pos.X,h.Pos.Z,0,.4f);
+            else Cut++;
+            h.Box=false;Revision++;
         }
         public bool Move(int i,Command c)
         {
@@ -110,11 +120,11 @@ namespace Minnow.Heron
             var h=Crew[i];V p=h.Pos;
             if(!h.Active||h.Stun>0||h.Climb>0)return Job.None;
             bool Near(float x,float z,float d)=>Range(p,x,z)<=d*d;
-            if(i==Pilot)return Job.Helm;
+            if(!Fitted&&i==Pilot)return Job.Helm;
             if(!h.Lower){
                 if(h.Box)return Near(1.1f,8.67f,1.21f)?Job.Load:Near(-1.77f,8.17f,1.21f)?Job.Return:Job.None;
-                if(Near(-.835f,14.81f,1.15f))return Job.Helm;
-                if(Near(.931f,14.81f,1.06f))return Job.Chart;
+                if(!Fitted&&Near(-.835f,14.81f,1.15f))return Job.Helm;
+                if(!Fitted&&Near(.931f,14.81f,1.06f))return Job.Chart;
                 if(Near(-1.442f,13.37f,.77f))return Job.Escape;
                 if(Near(1.58f,3.45f,1.09f))return Job.Ladder;
                 if(Near(-.48f,1.45f,1.47f))return Job.Net;
@@ -126,7 +136,7 @@ namespace Minnow.Heron
             }
             int bay=Bay(p);
             if(!h.Box&&Nearest(p)>=0&&!alternate)return Job.Pickup;
-            if(bay>=0)return alternate?(Shut[bay]?Job.Gate:Job.Release):h.Box?Job.Stow:Shut[bay]?Job.Gate:Count[bay]>0?Job.Remove:Job.Release;
+            if(bay>=0)return alternate?(Shut[bay]?Job.Gate:Job.Release):h.Box?Job.Stow:Shut[bay]?Job.Gate:Count[bay]>Strapped[bay]?Job.Remove:Job.Release;
             if(h.Box)return Job.None;
             if(Near(1.57f,3.45f,1.18f))return Job.Ladder;
             if(Near(-1.48f,13.4f,1.05f))return Job.Escape;
@@ -200,7 +210,7 @@ namespace Minnow.Heron
                     if(Shut[b]||Gate[b]<.97f||Count[b]>=8)return false;
                     Count[b]++;h.Box=false;break;
                 case Job.Remove:
-                    if(Gate[b]<.97f||Shut[b]||Count[b]==0)return false;
+                    if(Gate[b]<.97f||Shut[b]||Count[b]<=Strapped[b])return false;
                     h.Box=true;Count[b]--;break;
                 case Job.Pickup:
                     int n=Nearest(h.Pos);if(n<0)return false;
@@ -262,7 +272,9 @@ namespace Minnow.Heron
                 h.Stun=Max(0,h.Stun-Dt);h.Climb=Max(0,h.Climb-Dt);
                 h.Brace=h.Input.Has(Buttons.Brace);h.Duck=h.Input.Has(Buttons.Duck);
                 if(h.Climb>0||h.Stun>0)continue;
-                if(Pilot==i){
+                // Aboard the sailing boat Motor has already walked this person. Q + walk still pushes crates.
+                if(Fitted)Shove(h,Motor.Wish(h.Input)*(Dt*1.28f));
+                else if(Pilot==i){
                     Throttle=Math.Clamp(Throttle+h.Input.Z*Dt*.62f,-1,1);
                     Rudder+=Math.Clamp(h.Input.X-Rudder,-Dt*1.44f,Dt*1.44f);
                 }else Walk(h);
@@ -273,21 +285,21 @@ namespace Minnow.Heron
                 NetTime=Max(0,NetTime-Dt);
                 if(NetTime==0){
                     if(NetPhase==1)NetPhase=2;
-                    else {NetPhase=0;Raw+=4;Made+=4;}
+                    else {NetPhase=0;Raw+=Haul;Made+=Haul;}
                     Revision++;
                 }
             }
             if(Power&&!Locked&&!Damage&&Fault==0&&Drop>0){
                 float next=Max(0,Drop-Dt*.55f);
-                if(Drop>.148f&&next<=.148f&&Waiting==1&&Abs(Roll)>20&&Storm==2){
+                if(Drop>.148f&&next<=.148f&&Waiting==1&&(Fitted?Abs(Roll)>10:Abs(Roll)>20&&Storm==2)){
                     Fault=1;Drop=0;Revision++;
                 }else Drop=next;
             }
-            AdvanceHull();
+            if(!Fitted)AdvanceHull();
             for(int b=0;b<12;b++){
                 bool forced=Scenario==Run.Spill&&b==2&&Tick<502;
                 Gate[b]=Math.Clamp(Gate[b]+(Shut[b]||forced?-1:1)*Dt*1.55f,0,1);
-                if(!Shut[b]&&Gate[b]>=.88f&&Count[b]>2&&Side(b)*Roll>15&&Tick%7==0){
+                if(!Shut[b]&&Gate[b]>=.88f&&Count[b]>(Fitted?Strapped[b]:2)&&Side(b)*Roll>(Fitted?9:15)&&Tick%7==0){
                     int k=--Count[b];
                     ReleaseBox(Side(b)*.92f,BayZ[b],-Side(b)*(1.6f+.4f*(k%4)),.25f+.29f*(k%4));
                     Revision++;

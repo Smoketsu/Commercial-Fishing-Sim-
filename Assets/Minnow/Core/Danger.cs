@@ -81,13 +81,13 @@ namespace Minnow
             if(cell.Dangerous(p))front|=State.Hit|State.Spent;
             else if(cell.Eta(hull)<=Warning*Motor.Dt)front|=State.Warn;
         }
-        public static V Seam(int side)=>new V(side==Bilge.Port ? -1.78f:1.78f,0,-1.67f);
+        public static V Seam(int side)=>Deck.Big ? (side==Bilge.Port ? HeronHull.PortSeam:HeronHull.StarboardSeam):new V(side==Bilge.Port ? -1.78f:1.78f,0,-1.67f);
         public static int Nearby(V p)=>V.DistanceSquared(p,Seam(Bilge.Port))<.95f ? Bilge.Port:
             V.DistanceSquared(p,Seam(Bilge.Starboard))<.95f ? Bilge.Starboard:0;
         public static bool AtLocker(V p)=>V.DistanceSquared(p,Deck.Hatch)<=.88f*.88f;
         public static float Delta(float target,float actual)=>(target-actual+540)%360-180;
         public static bool Wet(Mode mode)=>mode==Mode.Swim || mode==Mode.Towed;
-        public static bool InCabin(V p)=>p.Z>1 && MathF.Abs(p.X)<1.36f;
+        public static bool InCabin(V p)=>Deck.Big ? Deck.InHold(p) || p.Z>3.5f && MathF.Abs(p.X)<2:p.Z>1 && MathF.Abs(p.X)<1.36f;
     }
 
     public sealed partial class Watch
@@ -115,7 +115,8 @@ namespace Minnow
             if(s.Mode==Mode.Ghost)
             {
                 if(action!=SafetyAction.Signal || s.SignalTicks!=0) return false;
-                int side=Danger.Nearby(s.Pos);
+                // A ghost floats at main deck height. Let it point at a seam in the hold from above.
+                int side=Danger.Nearby(new V(s.Pos.X,Danger.Seam(Bilge.Port).Y,s.Pos.Z));
                 if(side!=0 && Risk.Water.Open(side)) s.Mark=side==Bilge.Port ? Signal.Port:Signal.Starboard;
                 else if(Box.Mode==ToteMode.Deck && V.DistanceSquared(s.Pos,Box.Point)<2.25f) s.Mark=Signal.Tote;
                 else return false;

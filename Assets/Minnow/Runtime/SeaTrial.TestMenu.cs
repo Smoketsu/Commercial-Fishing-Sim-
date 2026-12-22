@@ -115,7 +115,7 @@ namespace Minnow
                     if(GUILayout.Toggle(has,$" {item}{(Aboard(item)?"":"    (books only)")}")!=has)
                         Book(p=>p.TestGear(item,!has),has?$"{item} removed":$"{item} added");
                 }
-                GUILayout.Label("Books only: the company owns it, but Tin Minnow has nothing to show or use for it yet.");
+                GUILayout.Label("Books only: the company owns it, but the boat has nothing to show or use for it yet.");
 
                 GUILayout.Space(8);GUILayout.Label("<b>Crew</b>");
                 if(GUILayout.Button("Boots, coat and full training for all"))Book(p=>p.TestCrew(),"Crew equipped and trained");
@@ -162,7 +162,7 @@ namespace Minnow
                 {
                     // Iced longline or net fish still need a pad of their own, or the sale would be refused.
                     bool loose=trial.kit!=null && trial.kit.Iced.Count>0 || trial.haul!=null && trial.haul.Count(Berth.Iced)>0;
-                    Say(!loose && sim.TestFill(),"Every free pad has a sealed box of mackerel",
+                    Say(!loose && !Deck.Big && sim.TestFill(),"Every free pad has a sealed box of mackerel",
                         loose?"Finish the open box of iced fish first":"Already full, or someone is holding a fish or a box");
                 }
             }
@@ -180,8 +180,8 @@ namespace Minnow
                 trial.sim.Risk.Practice(false);trial.sim.Risk.Until=-3000;
                 trial.ocean.Set(index,1,index);note=text;
             }
-            // Gear that Tin Minnow really carries. Add an item here when its model and controls join the company game.
-            static bool Aboard(Installation item)=>item==Installation.LineKit || item==Installation.Net;
+            // Gear that is really in the game. Add an item to RealFit when its model and controls join the company game.
+            static bool Aboard(Installation item)=>RealFit(item);
         }
     }
 }

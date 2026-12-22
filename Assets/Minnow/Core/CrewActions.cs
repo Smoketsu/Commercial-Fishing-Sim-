@@ -10,7 +10,7 @@ namespace Minnow
         public const byte LiftTicks=20;
         public const ushort ProtectionTicks=250;
         public static bool Available(Sailor s,ulong tote,ulong ring) =>
-            s.Id!=0 && s.Mode==Mode.Deck && s.Partner==0 && s.Id!=tote && s.Id!=ring;
+            s.Id!=0 && s.Mode==Mode.Deck && s.Partner==0 && s.Id!=tote && s.Id!=ring && s.Hands!=HandPose.Crate;
 
         // A descending player beyond a rail or a stumbling deckhand can be caught.
         // A swimmer uses the life ring. Jumps over solid deck are never a rescue.
@@ -169,7 +169,7 @@ namespace Minnow
             s.Velocity=V.Zero;
             if (s.Mode==Mode.Held)
             {
-                s.Board(new V(s.Pos.X,0,s.Pos.Z));
+                s.Board(new V(s.Pos.X,Deck.Floor(s.Pos),s.Pos.Z));
                 s.Protected=CrewRules.ProtectionTicks;
             }
             else s.Revision++;

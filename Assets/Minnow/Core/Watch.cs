@@ -48,6 +48,7 @@ namespace Minnow
             NetRig?.Leave(id);
             FreeGear(id);
             Unlink(id);
+            DropCrate(id);
             if (Pilot==id)
             {
                 Pilot=0; Rudder=0;
@@ -81,7 +82,8 @@ namespace Minnow
             NetRig?.Reset();
             ResetWork();
             ResetFishing();
-            Box.Restore(); Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; Lamp=HatchOpen=IceOpen=false;
+            Box.Restore(); Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; Lamp=IceOpen=false; HatchOpen=Deck.Big; // The Heron's service point has no lid.
+            ResetShip();
             for (int i=0;i<6;i++) if (Crew[i].Id!=0)
             {
                 var old=Crew[i];
@@ -91,7 +93,7 @@ namespace Minnow
         }
         public bool Shift(int side, Frame f)
         {
-            if ((Fitted!=RailKit.None && side<0) || side < -1 || side > 1 || Box.Obstructs(side,f)) return false;
+            if (Deck.Big || (Fitted!=RailKit.None && side<0) || side < -1 || side > 1 || Box.Obstructs(side,f)) return false;
             foreach (var s in Crew)
                 if (s.Id!=0 && s.Mode!=Mode.Ghost && !Deck.CanShift(f.Local(s.World(f)),side)) return false;
             for(int n=0;n<6;n++)
@@ -117,7 +119,7 @@ namespace Minnow
                     line.State==RingMode.Held ? "Ring in use" : "Hold LMB  Haul line";
                 case Fixture.Ladder: return "E  Climb ladder";
                 case Fixture.Ice: return ice ? "E  Close ice box" : "E  Open ice box";
-                case Fixture.Hatch: return hatch ? "E  Close hatch     Engine (port)   /   Bilge pump (starboard)" : "E  Open service hatch";
+                case Fixture.Hatch: return Deck.Big ? "Engine intake   /   Bilge pump   /   Patches" : hatch ? "E  Close hatch     Engine (port)   /   Bilge pump (starboard)" : "E  Open service hatch";
                 case Fixture.Chart:
                     return "Chart   /   Hold N to scan and plot";
                 case Fixture.Lamp: return "E  Deck light";
@@ -148,7 +150,7 @@ namespace Minnow
                 s.Patch=s.Repair=0;s.Exposed=s.SignalTicks=0;s.Mark=Signal.None;
                 if (action==ActionKey.Overboard)
                 {
-                    s.Mode=Mode.Air; s.Pos=f.World(new V(0,.35f,-7.8f));
+                    s.Mode=Mode.Air; s.Pos=f.World(new V(0,.35f,Deck.Big ? -11.2f:-7.8f));
                     s.Velocity=f.At(s.Pos);
                 }
                 return;
@@ -156,7 +158,8 @@ namespace Minnow
             int rail=Fishing.Owned(s.Id);
             if ((action==ActionKey.OpenIce || action==ActionKey.CloseIce) && rail>=0 && Fishing.At(rail).Phase==RodPhase.Held &&
                 s.Mode==Mode.Deck && Fishery.AtIce(s.Pos,Cargo)) {IceOpen=action==ActionKey.OpenIce;return;}
-            if (Fishing.Busy(s.Id) || s.Partner!=0 || Box.Owner==s.Id) return;
+            if (action==ActionKey.Drop && s.Hands==HandPose.Crate) {DropCrate(s.Id);return;}
+            if (Fishing.Busy(s.Id) || s.Partner!=0 || Box.Owner==s.Id || s.Hands==HandPose.Crate) return;
             if (action==ActionKey.Drop)
             {
                 if (Line.User==s.Id)
@@ -180,7 +183,7 @@ namespace Minnow
                 if (Line.User==s.Id || s.Mode!=Mode.Deck) return;
                 Fixture station=Deck.Nearby(s.Pos,s.Mode,Cargo);
                 if (action!=UseKey(station,HatchOpen,IceOpen)) return;
-                if (station==Fixture.Hatch) HatchOpen=action==ActionKey.OpenHatch;
+                if (station==Fixture.Hatch && !Deck.Big) HatchOpen=action==ActionKey.OpenHatch;
                 if (station==Fixture.Ice) IceOpen=action==ActionKey.OpenIce;
                 return;
             }
@@ -253,6 +256,7 @@ namespace Minnow
             StepDanger(inputs,f,pull);
             StepWork(inputs,f);
             StepNet(inputs,f,sea);
+            StepShip(inputs,f);
         }
         void StepRing(Frame f, ISea sea, bool pull)
         {
@@ -294,9 +298,9 @@ namespace Minnow
                 if (delta.Length()<1.15f && pull) { BeginClimb(ref s); Line=default; return; }
                 // Route the tether around the nearest side before pulling toward the stern.
                 V local=f.Local(Line.Point);
-                if (local.Z > -5.8f && pull)
+                if (local.Z > (Deck.Big ? -9.36f:-5.8f) && pull)
                 {
-                    local.X=(local.X<0 ? -1:1)*MathF.Max(MathF.Abs(local.X),2.74f);
+                    local.X=(local.X<0 ? -1:1)*MathF.Max(MathF.Abs(local.X),Deck.Big ? 3.81f:2.74f);
                     local.Z-=.09f;
                     Line.Point=f.World(local); Line.Point.Y=sea.Height(Line.Point)+.09f;
                 }

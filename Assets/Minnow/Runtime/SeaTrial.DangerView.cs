@@ -116,7 +116,10 @@ namespace Minnow
                 }
             }
             view.bilgeLevel.gameObject.SetActive(water.Total>0 && display.Hatch!=0);
-            view.bilgeLevel.localPosition=Deck.Hatch.U()+Vector3.up*Mathf.Lerp(-.56f,-.055f,water.Points/100);
+            view.bilgeLevel.localPosition=Deck.Big?
+                // The whole hold floor, from the skirting to knee height. Its middle is .65 aft of the deck centre.
+                new Vector3(0,HeronHull.Low+Mathf.Lerp(.01f,.55f,water.Points/100),-.65f):
+                Deck.Hatch.U()+Vector3.up*Mathf.Lerp(-.56f,-.055f,water.Points/100);
             // A short moving band of white water crosses the host's hit time.
             // Only display samples are used, so graphics do not feed back into lift.
             float offset=risk.Until*.18f*(risk.FromEast==1 ? 1:-1);
