@@ -1,6 +1,6 @@
 # Commercial Fishing Simulator · Tin Minnow
 
-A co-op commercial fishing game for one to six players on Windows, made in Unity 6. You crew a small boat, the Tin Minnow, out of Gull Inlet: find the fish, land and ice them, get home through the weather, sell the catch and agree everyone's wages. Players connect directly over a local network, and one of them hosts.
+A co-op commercial fishing game for one to six players on Windows, made in Unity 6. You crew a small boat, the Tin Minnow, out of Gull Inlet: find the fish, land and ice them, get home through the weather, sell the catch and agree everyone's wages. One player hosts, and the others join with a code over the internet or directly by IP address.
 
 ![The trial menu and the opening screen of each trial](Docs/AllTrials/Sheet-AllTrials.jpg)
 
@@ -15,9 +15,9 @@ A co-op commercial fishing game for one to six players on Windows, made in Unity
 1. Download the zip from [Releases](https://github.com/Smoketsu/Commercial-Fishing-Sim-/releases). **All trials** has everything in one menu. **Tin Minnow** has only the company game and its practice modes. These builds can be older than the code here, so check the notes on each one.
 2. Back up your company saves if you have any. An older build cannot open a save written by a newer one. Saves are in the `Payday` folder of the game's data folder, under `%USERPROFILE%\AppData\LocalLow`.
 3. Extract the whole folder and run `Minnow.exe`.
-4. To play together, everyone uses the same build and picks the same trial. The host allows the game through Windows Firewall on private networks. Guests type the host's local IPv4 address and choose **Join crew**.
+4. To play together, everyone uses the same build and picks the same trial. The host allows the game through Windows Firewall on private networks. Guests type the host's local IPv4 address and choose **Join crew**. Builds linked to Unity Cloud can use a [join code](Docs/Online-Play.md) over the internet instead.
 
-There is no password or invitation check on a connection. Use a network you trust and keep the port off the public internet.
+There is no password or invitation check on a direct connection. Use a network you trust and keep the port off the public internet.
 
 In the all-trials build, press Left Ctrl + Left Shift + M twice to go back to the menu. This restarts the program, and a host doing it ends the session for everyone.
 
@@ -166,7 +166,7 @@ The install script backs up the manifest and player settings in the destination,
 
 ### Manual install if PowerShell is unavailable
 
-Use the same fresh template. Install the four package IDs and versions from [dependencies.json](Tools/dependencies.json) through Package Manager. Leave the template's HDRP and core rendering packages paired. Set **Project Settings → Player → Active Input Handling** to **Both** or **Input System Package (New)**. Restart, copy the entire `Assets/Minnow` folder and its contents into the project's Assets folder, and continue at step 4. For an update, close Unity and replace only the previously imported source directory after saving local changes. Preserve the generated folder and its metadata when the two instances need matching prefab IDs.
+Use the same fresh template. Install the five package IDs and versions from [dependencies.json](Tools/dependencies.json) through Package Manager. Leave the template's HDRP and core rendering packages paired. Set **Project Settings → Player → Active Input Handling** to **Both** or **Input System Package (New)**. Restart, copy the entire `Assets/Minnow` folder and its contents into the project's Assets folder, and continue at step 4. For an update, close Unity and replace only the previously imported source directory after saving local changes. Preserve the generated folder and its metadata when the two instances need matching prefab IDs.
 
 The trials in [Practice trials](#practice-trials) each have their own command in the **Minnow** menu. **Minnow → Build all trials in one player (Windows)** then packs every generated trial into `Build/AllTrials/Minnow.exe` with a menu. Trials you have not generated are left out with a warning.
 
@@ -219,6 +219,7 @@ These are the names and values you are most likely to meet:
 Further reading:
 
 - [Architecture and technical risks](Docs/Architecture.md)
+- [Playing online with a join code](Docs/Online-Play.md), with the Unity Cloud setup
 - [Two-PC test procedure](Docs/Testing.md)
 - [Scripted two-player company tests](Docs/CrewTests.md)
 - [Full Loop playtest guide](Docs/FullLoop.md) and [0.9.1 fixes](Docs/Stabilization.md)

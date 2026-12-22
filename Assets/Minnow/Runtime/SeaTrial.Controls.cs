@@ -256,10 +256,11 @@ namespace Minnow
                 skipper=GUILayout.TextField(skipper,16);
                 GUILayout.Label("Host save slot    /    New name for a new company");
                 slotName=GUILayout.TextField(slotName,16);
-                GUILayout.Label("Host IPv4 address");
+                GUILayout.Label("Host's join code    /    Or their IPv4 address");
                 address=GUILayout.TextField(address,48);
-                GUILayout.Label("UDP port");port=GUILayout.TextField(port,5);
-                GUI.enabled=!running && !net.ShutdownInProgress;
+                GUILayout.Label("UDP port    /    Not used with a join code");port=GUILayout.TextField(port,5);
+                GUI.enabled=!Busy;
+                online=GUILayout.Toggle(online,"Host online    /    Code is on the desk and in F1");
 #if MINNOW_COMMERCIAL
                 ledgerOnly=GUILayout.Toggle(ledgerOnly,"Host simulated fittings in this trial slot");
 #endif
@@ -291,7 +292,7 @@ namespace Minnow
                 if(GUILayout.Button("Join Blue Heron",GUILayout.Height(30))) Connect(false,heronRig:true);
                 GUILayout.EndHorizontal();
                 GUI.enabled=true;
-                if (running && GUILayout.Button("Cancel")) net.Shutdown();
+                if ((running || dialing) && GUILayout.Button("Cancel")) CancelStart();
                 GUILayout.Label(status);
                 GUILayout.EndArea();return;
             }
@@ -350,6 +351,7 @@ namespace Minnow
             if(!menu)return;
             GUILayout.BeginArea(new Rect(width-365,20,345,Mathf.Min(740,height-28)),GUI.skin.box);
             GUILayout.Label("<b>SEA TRIALS     /     F1 to resume</b>");
+            JoinCodeRow();
             if(GUILayout.Button(deckOptions ? "Back to trial controls":"HUD, captions and sound mix")){deckOptions=!deckOptions;voiceSettings=false;}
             if(deckOptions){DeckOptions();GUILayout.EndArea();return;}
             if(GUILayout.Button(voiceSettings ? "Back to trial controls":"Crew voice and per-player volume"))voiceSettings=!voiceSettings;
