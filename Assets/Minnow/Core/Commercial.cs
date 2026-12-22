@@ -38,7 +38,7 @@ namespace Minnow
             if(Owns(Installation.Heron) || Owns(Installation.Northbound))return RailKit.None; // Neither kit fits a bigger boat.
             bool net=Owns(Installation.Net),line=Owns(Installation.LineKit);
             if(net && line)
-                return choice!=RailKit.None?choice:purchases.Last(p=>p.Item==Installation.Net || p.Item==Installation.LineKit).Item==
+                return choice is RailKit.Net or RailKit.Longline?choice:purchases.Last(p=>p.Item==Installation.Net || p.Item==Installation.LineKit).Item==
                     Installation.Net?RailKit.Net:RailKit.Longline;
             return net?RailKit.Net:line?RailKit.Longline:RailKit.None;
         }

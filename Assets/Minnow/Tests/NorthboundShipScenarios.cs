@@ -445,6 +445,16 @@ namespace Minnow
                 void Resume(){p=new Payday(PortCodec.Load(file),b=>PortCodec.Save(file,b),77);p.Join(host,"A",1);}
                 Check(p.TestDay(2,1) && p.TestGear(Installation.Northbound,true) && p.TestGear(Installation.Net,true),"test company gets her");
                 Check(p.Book.Trade.Capacity==20 && p.Book.Trade.Fit(RailKit.Net)==RailKit.None,"twenty boxes, no rail kit");
+                Check(p.TestGear(Installation.Heron,true) && p.TestGear(Installation.LineKit,true),"and everything else "+p.Error);
+                foreach(RailKit pick in Enum.GetValues(typeof(RailKit))) // The desk sends Drum when the captain takes the Blue Heron.
+                {
+                    p.Book.Rail=pick;
+                    Check(PortCodec.ReadReport(PortCodec.Report(p.Book)).Rail==pick,"guests see the pick "+pick);
+                }
+                // A tester can take the big boats away again after that pick. Tin Minnow then still gets a kit of her own.
+                Check(p.TestGear(Installation.Heron,false) && p.TestGear(Installation.Northbound,false) &&
+                    p.Book.Trade.Fit(RailKit.Drum) is RailKit.Net or RailKit.Longline,"no stern drum on Tin Minnow");
+                Check(p.TestGear(Installation.LineKit,false) && p.TestGear(Installation.Northbound,true),"her again");
                 Resume();
                 Check(p.Book.Trade.Owns(Installation.Northbound) &&
                     PortCodec.ReadReport(PortCodec.Report(p.Book)).Trade.Owns(Installation.Northbound),"she survives a reload, and guests see her");

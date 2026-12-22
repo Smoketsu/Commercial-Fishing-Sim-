@@ -106,7 +106,7 @@ namespace Minnow
                 (Installation)r.ReadByte(),r.ReadInt32()));
             if(format==Format.Public)
             {
-                b.CounterReady=r.ReadBoolean();b.SimulatedFits=r.ReadBoolean();b.Rail=(RailKit)r.ReadByte();Check(b.Rail<=RailKit.Longline);
+                b.CounterReady=r.ReadBoolean();b.SimulatedFits=r.ReadBoolean();b.Rail=(RailKit)r.ReadByte();Check(b.Rail<=RailKit.Drum); // Drum: the Blue Heron, for a company with both big boats.
                 b.LoadGrams=r.ReadInt32();b.LoadCount=r.ReadInt32();b.CargoRevision=r.ReadInt32();
                 b.Freight=ReadBatches(r);
                 Check(b.LoadGrams>=0 && b.LoadGrams<=256000000 && b.LoadCount>=0 && b.LoadCount<=512 &&
