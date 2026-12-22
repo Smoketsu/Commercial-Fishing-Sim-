@@ -133,7 +133,6 @@ namespace Minnow
                 float kg=hold.Count*.6f+(hold.Stage==Pack.Filling ? 1:3);
                 body.AddForceAtPosition(Physics.gravity*kg,f.World(point).U());
             }
-#if MINNOW_COMMERCIAL
             // The Tin Minnow trial has no Heron transform. Apply commercial cargo once, using a
             // conservative centerline point for loose loads or slots outside the six physical pads.
             var ledger=SeaTrial.Active?.Ledger;
@@ -148,7 +147,6 @@ namespace Minnow
                 }
                 if(looseGrams>0)body.AddForceAtPosition(Physics.gravity*(looseGrams*.001f),f.World(V.Zero).U());
             }
-#endif
             Support=0;
             var native=sea as Ocean;
             // SeaEncounter is measured for Tin Minnow's length. The Heron rides the swell without its extra slams.

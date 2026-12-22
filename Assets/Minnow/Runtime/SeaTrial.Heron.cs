@@ -65,9 +65,7 @@ namespace Minnow
         {
             if(sim.Ship==null)return;
             Func<CargoItem[],bool> commit=null; // Practice only counts boxes.
-#if MINNOW_COMMERCIAL
             if(company!=null)commit=box=>CommitLanding(company.Book.Generation,LandingRevision,box);
-#endif
             sim.Ship.Stow(commit);
         }
         // seenEpoch: trial the player sees. click, job, alt: see Watch.ShipRequest.

@@ -26,12 +26,15 @@ namespace Minnow
         void Update()
         {
 #if DEVELOPMENT_BUILD
-            if(groundsCrew!=null || lineDrill!=null || shipDrill!=null)return;
+            if(groundsCrew!=null || lineDrill!=null || netCrew!=null || shipDrill!=null)return;
 #endif
             #if UNITY_EDITOR
             if(stormTake)return;
             #endif
             if(evidence!=null)return;
+#if DEVELOPMENT_BUILD
+            if(testCrew!=null)return; // The test script plays instead of the keyboard.
+#endif
             fps=Mathf.Lerp(fps,1/Mathf.Max(.001f,Time.unscaledDeltaTime),.075f);
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             if(UpdateNetTrial())return;
@@ -118,7 +121,7 @@ namespace Minnow
             }
             if(saleHeld>0 && board!=null && board.Tied && !k.hKey.isPressed)cancelledUntil=Time.unscaledTime+1;
             saleHeld=0;
-            if(!NetInput(self,k,mouse) && !LineInput(self,k,mouse) && !ShipInput(self,k))
+            if(!NetInput(self,k,mouse) && !HaulInput(self,k) && !LineInput(self,k,mouse) && !ShipInput(self,k))
             {
                 PassInput(self,k,mouse);
                 if(self.Mode==Mode.Ghost) EndGrip();
@@ -143,11 +146,15 @@ namespace Minnow
 #if DEVELOPMENT_BUILD
             if(groundsCrew!=null)return GroundsInput(seq);
             if(lineDrill!=null)return DrillInput(seq);
+            if(netCrew!=null)return NetDrillInput(seq);
             if(shipDrill!=null)return ShipDrillInput(seq);
 #endif
             #if UNITY_EDITOR
             if(stormTake)return StormCommand(seq);
             #endif
+#if DEVELOPMENT_BUILD
+            if(testCrew!=null)return TestInput(seq);
+#endif
             var cmd=new Command{Seq=seq,Yaw=yaw,Pitch=pitch};
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             if(netScript){DriveNetTrial(ref cmd);return cmd;}
@@ -272,6 +279,10 @@ namespace Minnow
                 if(GUILayout.Button("Join net rig",GUILayout.Height(30))) Connect(false,false,true);
                 GUILayout.EndHorizontal();
                 GUILayout.BeginHorizontal();
+                if(GUILayout.Button("Practice  /  Host net fishing",GUILayout.Height(30))) HostNetFishing();
+                if(GUILayout.Button("Join net fishing",GUILayout.Height(30))) Connect(false,netRig:true,catching:true);
+                GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal();
                 if(GUILayout.Button("Practice  /  Host longline kit",GUILayout.Height(30))) HostLineTrial();
                 if(GUILayout.Button("Join longline kit",GUILayout.Height(30))) Connect(false,lineRig:true);
                 GUILayout.EndHorizontal();
@@ -358,6 +369,9 @@ namespace Minnow
             if(Deck.Big)
                 GUILayout.Label("Blue Heron     E  Use a station     R  Open or latch a rack\nG  Put a crate down     Q + walk  Push loose crates\nNet  Stop beside a school, shoot, then haul under 3 kn\nSort, cut and pack to port, feed the chute, stow below, latch");
 
+            if(NetFishing)
+                GUILayout.Label("Net     E at the lever  Take winch, hook marker     LMB  Pay out\nShift + LMB  Close the bottom, then haul     RMB  Brake     X  Stop\nAt the well     E  Scoop, tip     R  Take fish     G  Put down"+
+                    (net.IsHost && company==null?"\nDelete  Winch power on or off":""));
             compact=GUILayout.Toggle(compact,"Compact helm instruments");
             fov=Slider("Field of view",fov,55,105);
             FishingFocusOption();

@@ -22,8 +22,9 @@ namespace Minnow
         float cutUntil;               // Unscaled time in seconds until which the cut keys stay armed.
 
         // The kit fitted to Tin Minnow's port rail, as this player knows it.
-        RailKit Rigged=>Deck.Big?RailKit.Drum:netPractice?RailKit.Net:linePractice || OwnsLine(board)?RailKit.Longline:RailKit.None;
-        static bool OwnsLine(Company b)=>b?.Trade!=null && b.Stage==TripStage.Sailing && b.Trade.Owns(Installation.LineKit) && !OwnsHeron(b);
+        RailKit Rigged=>Deck.Big?RailKit.Drum:netPractice?RailKit.Net:linePractice?RailKit.Longline:Fitting(board,board?.Rail??RailKit.None);
+        // choice: the captain's pick, used only when the company owns both kits. Neither kit fits the Blue Heron.
+        static RailKit Fitting(Company b,RailKit choice)=>b?.Trade!=null && b.Stage==TripStage.Sailing ? b.Trade.Fit(choice) : RailKit.None;
         Set Rope=>Rigged==RailKit.Longline && lineSeen.Sea==latest.Epoch ? lineSeen.Line : null;
         bool LineStale=>!net.IsServer && Time.unscaledTime-lineReceived>.45f;
         public KitPacket LatestLine=>lineSeen;
@@ -41,17 +42,18 @@ namespace Minnow
             lineEpoch=lineSequence=sentEpoch=sentRevision=0;lineChanged=false;
             sim.FitLine(false);
         }
-        void ConfigureRig(RailKit rig)
+        // catching: a net practice with fish, rather than the plain winch practice.
+        void ConfigureRig(RailKit rig,bool catching)
         {
             RemoveNet();RemoveLine();RemoveHeron();
             heronPractice=rig==RailKit.Drum;
             FitBoat(heronPractice || OwnsHeron(company?.Book));
             sim.Reset(); // Clears a port test weight left by an earlier session, which would block the kit.
             net.NetworkConfig.ProtocolVersion=rig switch{
-                RailKit.Net=>NetPracticeProtocol,RailKit.Longline=>LinePracticeProtocol,
-                RailKit.Drum=>HeronPracticeProtocol,_=>Protocol};
+                RailKit.Net=>catching?NetFishingProtocol:NetPracticeProtocol,RailKit.Longline=>LinePracticeProtocol,
+                RailKit.Drum=>HeronPracticeProtocol,_=>testRequest?TestProtocol:Protocol};
             netPractice=rig==RailKit.Net;linePractice=rig==RailKit.Longline;
-            sim.FitNet(netPractice);sim.FitLine(linePractice);
+            sim.FitNet(netPractice,catching);sim.FitLine(linePractice);
         }
 
         // Host, before the crew and stock clocks move on. Puts finished boxes in the company's books.
@@ -60,9 +62,7 @@ namespace Minnow
         {
             if(kit==null || sim.Grounds==null || !kit.For(sim.Grounds))return;
             Func<CargoItem[],bool> commit=null; // Practice only counts boxes.
-#if MINNOW_COMMERCIAL
-            if(company!=null)commit=box=>CommitLanding(company.Book.Generation,LandingRevision,box);
-#endif
+            if(company?.Book.Trade!=null)commit=box=>CommitLanding(company.Book.Generation,LandingRevision,box);
             int before=kit.Boxes;
             kit.Stow(commit,seal);
             lineChanged|=before!=kit.Boxes;

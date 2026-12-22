@@ -14,6 +14,8 @@ Still untested in Unity: playing by keyboard, buying her in a company, the boat 
 
 In a commercial test build (`MINNOW_COMMERCIAL`) a company can buy her at the shop for $1,800 after two cleared contracts. She replaces Tin Minnow from the next trip. A normal company cannot buy her.
 
+The quickest way in a company is **Host test company** on the start screen, which works in any build. Tick **Heron** in the [test menu](Test-Menu.md) at the pier, then depart. You can do this alone.
+
 ## One catch, start to finish
 
 | Step | Where | Key |
@@ -46,7 +48,7 @@ These are the easiest versions to change later. None of them is approved yet.
 | --- | --- |
 | Fishing gear | Stern net only. The six rod holders are not used on this boat |
 | Hold | 12 crates of 4 fish, the size the ledger already had for her |
-| Buying her | She becomes the only boat the company sails. Tin Minnow's longline kit does not fit her |
+| Buying her | She becomes the only boat the company sails. Tin Minnow's net and longline kit do not fit her |
 | What she may sell | Net fish, without buying the separate Net |
 | Speed | About 10 knots, and about 4 with the net out |
 | Inside ladders | They move you at once, behind a short blink. There is no climbing animation |

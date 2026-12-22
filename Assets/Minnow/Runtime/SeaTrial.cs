@@ -36,12 +36,14 @@ namespace Minnow
         // Raise the matching number whenever a struct sent over the network changes layout.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=20;
+        public const ushort Protocol=23;
 #else
         public const ushort Protocol=17;
 #endif
         public const ushort NetPracticeProtocol=21;
         public const ushort LinePracticeProtocol=22;
+        public const ushort TestProtocol=25; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=24;
         public const ushort HeronPracticeProtocol=26;
 
         void Awake()
@@ -58,6 +60,9 @@ namespace Minnow
             vessel.ResetAtSea(false);
             CacheLimbs();PrepareContacts();PrepareSpray();LoadComfort();ReadDeckOptions();PrepareDeckSound();PrepareEngineering();PrepareProfile();
             evidence=VesselEvidence.Open(this,false);
+#if !MINNOW_NO_TEST_MENU
+            gameObject.AddComponent<TestMenu>().trial=this;
+#endif
             allowPranks=PlayerPrefs.GetInt("minnow.pranks",1)!=0;
         }
         void OnDestroy()
@@ -95,8 +100,8 @@ namespace Minnow
             slotName=slot;
             Connect(true,true);
         }
-        // payday: play the company save. netRig, lineRig, heronRig: the practice kit or boat to fit, at most one.
-        void Connect(bool host,bool payday=false,bool netRig=false,bool lineRig=false,bool heronRig=false)
+        // payday: play the company save. netRig, lineRig, heronRig: the practice kit or boat to fit, at most one. catching: net practice with fish.
+        void Connect(bool host,bool payday=false,bool netRig=false,bool lineRig=false,bool catching=false,bool heronRig=false)
         {
             if (net.IsListening || net.ShutdownInProgress || running) return;
             if (!ushort.TryParse(port,out var udp) || udp==0) {status="Invalid port";return;}
@@ -106,7 +111,7 @@ namespace Minnow
             // Standalone profiling uses only practice. Do not rewrite player identity or saves.
             if(evidence==null){if(!PreparePort(host,payday))return;}
             else if(payday)return;
-            ConfigureRig(payday?RailKit.None:netRig?RailKit.Net:lineRig?RailKit.Longline:heronRig?RailKit.Drum:RailKit.None);
+            ConfigureRig(payday?RailKit.None:netRig?RailKit.Net:lineRig?RailKit.Longline:heronRig?RailKit.Drum:RailKit.None,catching);
             ClearPresence();
             if(oceanMode!=0)SetOceanMode(0);
             ocean.ReleaseClock();
@@ -119,9 +124,13 @@ namespace Minnow
             jump=false; yaw=pitch=0; wasLocal=true;
             string bind="0.0.0.0";
 #if DEVELOPMENT_BUILD
-            if(groundsCrew!=null || lineDrill!=null || shipDrill!=null)bind="127.0.0.1";
+            if(groundsCrew!=null || lineDrill!=null || netCrew!=null || shipDrill!=null)bind="127.0.0.1";
 #endif
             transport.SetConnectionData(host ? "127.0.0.1" : address,udp,host ? bind : null);
+#if DEVELOPMENT_BUILD
+            // A scripted test host accepts players from this PC only.
+            if(testCrew!=null && host)transport.ConnectionData.ServerListenAddress="127.0.0.1";
+#endif
             if(company!=null) Moor(false);
             else if(host && dynamicPractice){Moor(true);sim.EnableGrounds(practiceSeed);}
             else {vessel.ResetAtSea(host);previous=vessel.Pose;}
@@ -223,10 +232,9 @@ namespace Minnow
                 }
                 sim.BuyerQuay=company!=null;
                 RunBoard();
-                StowLine(company!=null && company.Left<=1);
-                StowShip();
+                StowLine(company!=null && company.Left<=1);StowHaul(company!=null && company.Left<=1);StowShip();
                 sim.Tick(commands,previous,pose,ocean);
-                StepLine(pose);
+                StepLine(pose);StepHaul(pose);
                 previous=pose;
                 SetFront();
                 if(company==null && sim.Risk.End!=Loss.None)
@@ -249,7 +257,7 @@ namespace Minnow
                     vessel.Drive(sim,ocean);
                     if(sim.NetRig!=null && sim.NetRig.Count>0)
                         vessel.body.AddForceAtPosition(sim.NetRig.Reaction.U(),pose.World(NetGear.Roller).U());
-                    LoadLine(pose);
+                    LoadLine(pose);LoadHaul(pose);
                 }
                 else if(company.Frozen) vessel.body.isKinematic=true;
             }
@@ -269,6 +277,7 @@ namespace Minnow
             SharePlot();
             ShareNet();
             ShareLine();
+            ShareHaul();
             ShareShip();
         }
 
@@ -361,6 +370,7 @@ namespace Minnow
             BuoyView();
             if(netRigView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))netRigView.Hide();
             if(lineKitView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))lineKitView.Hide();
+            if(haulView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))haulView.Hide();
             if(inlet)
             {
                 int held=latest.Fishing.Owned(Me);
@@ -437,7 +447,9 @@ namespace Minnow
             ShowShip(self);
             if(self.Mode==Mode.Ghost || Deck.Big) view.fish.Hide(); // The Heron has no rods.
             else view.fish.Draw(display,self,view,ocean,eyes,winding);
-            if(netPractice)ShowNet();
+            if(NetAboard)ShowNet();
+            else if(netRigView!=null){netRigView.Dispose();netRigView=null;} // Puts the two aft port rods back.
+            ShowHaul();
             ShowLine();
             EngineeringView(stalled);
             if(!WorkHands(self))EmptyHands(self);
