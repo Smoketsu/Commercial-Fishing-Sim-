@@ -105,13 +105,27 @@ namespace Minnow
                     if(V.Dot(V.Cross(Full(b)-Full(a),Full(d)-Full(a)),c.Grow[a]+c.Grow[b]+c.Grow[d])<0)wrong++;
                 }
                 Check(wrong<c.Crust.Count/3*.03,id+" is inside out: "+wrong+" of "+c.Crust.Count/3);
+                var skin=c.Crust.Distinct().ToArray();                      // the crust's points
+                Check(skin.Select(k=>c.Base[k]).Distinct().Count()==skin.Length,id+" has a seam in its lighting");
+                const int each=75;                                         // point numbers in one icicle: 25 triangles. The first is its top, 3 cm over its root
                 float held=0;                                              // m^3 times 6 inside the icicles. Negative when they are inside out
                 for(int k=0;k<c.Icicles.Count;k+=3)
                 {
-                    V o=c.Base[c.Icicles[k]/16*16];                        // any point near them
+                    V o=c.Base[c.Icicles[k/each*each]];                    // one point for each icicle
                     held+=V.Dot(Full(c.Icicles[k])-o,V.Cross(Full(c.Icicles[k+1])-o,Full(c.Icicles[k+2])-o));
                 }
                 Check(c.Icicles.Count>0 && held>0 && c.Icicles.Min(k=>c.Grow[k].Y)<-.05f,id+" icicles");
+                foreach(float full in new[]{.05f,.3f,1f})
+                    for(int k=0;k<c.Icicles.Count;k+=each)
+                    {
+                        V root=c.Base[c.Icicles[k]]+(c.Grow[c.Icicles[k]]-.03f*V.UnitY)*full;
+                        float Off(int q)                                   // m from the root to the ice standing on crust point q
+                        {
+                            V up=c.Grow[q]*full,to=root-c.Base[q];
+                            return (to-up*Math.Min(1,Math.Max(0,V.Dot(to,up)/Math.Max(1e-9f,up.LengthSquared())))).Length();
+                        }
+                        Check(skin.Min(Off)<.035f,id+" icicle hangs in the air at "+full);
+                    }
             }
             Check(IceCrust.Fullness(0,2)==0 && IceCrust.Fullness(150000,2)==1 && IceCrust.Fullness(9000000,2)<1.5f,"Fullness");
         });

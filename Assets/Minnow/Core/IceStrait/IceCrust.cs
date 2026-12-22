@@ -41,25 +41,25 @@ namespace Minnow.Icing
                         // Over the flat top of the steel bulwark and part of the way down both faces.
                         float[] s = { 3.26f, 3.26f, 3.26f, 3.26f, 3.27f, 3.38f, 3.49f, 3.5f, 3.5f, 3.5f, 3.5f }, u = { .55f, .57f, .7f, .84f, .94f, .945f, .94f, .8f, .6f, .47f, .45f };
                         Sheet(Flat(s, u, new[] { 0, .07f, .08f, .11f, .16f, .2f, .2f, .16f, .12f, .11f, 0 }, side), f - 2.1f, f + 2.1f, V.UnitZ, .3f);
-                        Drip(i => new V(side * 3.5f, .53f, i), new V(side * .06f, 0, 0), f - 1.9f, f + 1.9f, .5f, .13f);
-                        Drip(i => new V(side * 3.26f, .63f, i), new V(-side * .035f, 0, 0), f - 1.9f, f + 1.9f, .25f, .2f);
+                        Drip(9, .5f, .13f);
+                        Drip(1, .25f, .2f);
                     }
                     else
                     {
                         // A sleeve round the top rail, with icicles down to the hull's edge, and a crust over that edge.
                         Sheet(Round(side * 2.25f, .98f, .037f, .085f), f - 1.6f, f + 1.6f, V.UnitZ, .3f);
-                        Drip(i => new V(side * 2.25f, .955f, i), new V(0, -.03f, 0), f - 1.5f, f + 1.5f, .3f, .085f);
+                        Drip(3, .3f, .085f);
                         float[] s = { 2.19f, 2.19f, 2.19f, 2.2f, 2.25f, 2.31f, 2.35f, 2.35f, 2.3f, 2.3f, 2.3f }, u = { .28f, .3f, .42f, .555f, .575f, .61f, .56f, .52f, .44f, .36f, .34f };
                         Sheet(Flat(s, u, new[] { 0, .05f, .06f, .08f, .11f, .12f, .11f, .09f, .09f, .075f, 0 }, side), f - 1.6f, f + 1.6f, V.UnitZ, .3f, Sheer);
-                        Drip(i => new V(side * 2.3f, .42f + Sheer(i), i), new V(side * .04f, 0, 0), f - 1.5f, f + 1.5f, .34f, .1f);
-                        Drip(i => new V(side * 2.19f, .36f + Sheer(i), i), new V(-side * .025f, 0, 0), f - 1.5f, f + 1.5f, .2f, .15f);
+                        Drip(9, .34f, .1f);
+                        Drip(1, .2f, .15f);
                     }
                     break;
                 case "DR":
                     // Lies over the top of the wound net and hangs off both sides of the drum.
                     Sheet(Arc(f, 1.22f, .74f, .2f), -3.1f, -1.15f, V.UnitX, .3f);
-                    foreach (int end in new[] { -1, 1 })
-                        Drip(i => new V(i, 1.18f, f + end * .73f), new V(0, 0, end * .05f), -3f, -1.25f, .45f, .12f);
+                    Drip(1, .45f, .12f);
+                    Drip(11, .45f, .12f);
                     break;
                 default:
                 {
@@ -70,14 +70,14 @@ namespace Minnow.Icing
                     float[] s = { -.15f, .02f, edge * .25f, edge * .5f, edge * .75f, edge - .06f, edge, edge, edge }, u = { top, top, top, top, top, top, top - .03f, low + .03f, low + .01f }; // a little past the middle, over the other half's ice
                     float[] thick = { 0, deep * .7f, deep * .8f, deep, deep, deep, deep, deep * .7f, 0 };
                     Sheet(Flat(s, u, thick, side), aft + .02f, fore, V.UnitZ, .12f);
+                    Drip(7, big ? .5f : .3f, .12f);
                     float[] z = { aft + .9f, aft + .5f, aft + .06f, aft, aft, aft };             // the same roof cut the other way, for the aft lip
                     Sheet(Lip(z, new[] { top, top, top, top - .03f, low + .03f, low + .01f }, new[] { 0, deep * .8f, deep, deep, deep * .7f, 0 }), side > 0 ? -.12f : -edge - .04f, side > 0 ? edge + .04f : .12f, V.UnitX, .12f);
-                    Drip(i => new V(side * i, low + .04f, aft), new V(0, 0, -deep * .45f), 0, edge, big ? .6f : .36f, .09f);
-                    Drip(i => new V(side * edge, low + .04f, i), new V(side * deep * .45f, 0, 0), aft, fore - .4f, big ? .5f : .3f, .12f);
+                    Drip(4, big ? .6f : .36f, .09f);
                     if (!big)
                     {
                         Sheet(Round(side * 1.39f, 2.93f, .027f, .06f), 1.01f, 3, V.UnitZ, .3f); // the low rail round the roof
-                        Drip(i => new V(side * 1.39f, 2.91f, i), new V(0, -.02f, 0), 1.05f, 2.9f, .2f, .1f);
+                        Drip(3, .2f, .1f);
                     }
                     break;
                 }
@@ -138,19 +138,21 @@ namespace Minnow.Icing
             return rows;
         }
 
+        int first, wide, steps; // the sheet made last: its first point, points in each cross-section and cells along it
         // Stretches a cross-section from one place to another along the axis. fade: m over which it thins out towards both ends.
         // lift: extra height at each place.
         void Sheet(Row[] rows, float from, float to, V axis, float fade, Func<float, float> lift = null)
         {
-            int first = Base.Count, steps = (int)Math.Ceiling((to - from) / Cell), wide = rows.Length;
+            bool closed = V.Distance(rows[0].At, rows[rows.Length - 1].At) < .001f;              // a pipe: the last row is the first again, so it is not made twice
+            first = Base.Count; steps = (int)Math.Ceiling((to - from) / Cell); wide = closed ? rows.Length - 1 : rows.Length;
             for (int j = 0; j <= steps; j++)
             {
                 float at = from + (to - from) * j / steps;                                      // m along the axis
                 for (int i = 0; i < wide; i++)
                 {
                     var r = rows[i];
-                    // Lumps at three sizes: how much froze here, bumps, and grain. The last row of a pipe repeats the first.
-                    float x = r.Run / .16f, run = i == wide - 1 && V.Distance(rows[0].At, r.At) < .001f ? 0 : x;
+                    // Lumps at three sizes: how much froze here, bumps, and grain.
+                    float run = r.Run / .16f;                                                   // place across the lumps
                     float lump = .35f + .75f * Noise(at / .42f, run * .3f, 0) + .55f * Noise(at / .13f, run, 1) - .3f + .25f * Noise(at / .07f, run * 2.3f, 2);
                     float end = Math.Min(at - from, to - at) + .8f * fade * (Noise(at / .2f, run, 3) - .5f); // m to the nearer end, uneven so it is no clean cut
                     float share = at == from || j == steps ? 0 : Math.Min(1, Math.Max(0, end / fade)); // of the full thickness
@@ -159,27 +161,29 @@ namespace Minnow.Icing
                 }
             }
             // Which way round the triangles go depends on the cross-section, so ask one: a middle point with its own way out.
-            int m = wide / 2; V across = rows[m + 1 < wide ? m + 1 : m].At - rows[m - 1].At;
+            int m = wide / 2; V across = rows[m + 1].At - rows[m - 1].At;
             bool flip = V.Dot(V.Cross(axis, across), rows[m].Out) < 0;
             for (int j = 0; j < steps; j++)
-                for (int i = 0; i + 1 < wide; i++)
+                for (int i = 0; i + 1 < rows.Length; i++)
                 {
-                    int a = first + j * wide + i, b = a + wide, c = a + 1, d = b + 1;           // this place, the next one along, and the same two on the next row
+                    int a = first + j * wide + i, b = a + wide, c = first + j * wide + (i + 1) % wide, d = c + wide;           // this place, the next one along, and the same two on the next row
                     if (flip) { int t = b; b = c; c = t; }
                     Crust.AddRange(new[] { a, b, d, a, d, c });
                 }
         }
 
-        // Icicles along an edge. root: where one hangs at a place along the edge. swell: how far the crust carries its root out at fullness 1.
-        // most: m, the longest. gap: m between them on average.
-        void Drip(Func<float, V> root, V swell, float from, float to, float most, float gap)
+        // Icicles along one row of the sheet made last, starting just under its surface. most: m, the longest. gap: m between them on average.
+        void Drip(int row, float most, float gap)
         {
-            for (float at = from + R() * gap; at < to; at += gap * (.35f + 1.3f * R()))
+            for (float at = R() * gap; at < steps * Cell; at += gap * (.35f + 1.3f * R()))
             {
+                float part = at / Cell; int here = first + (int)part * wide + row; part -= (int)part; // the sheet's point before this place, and the way to the next
+                V hang = V.Lerp(Base[here], Base[here + wide], part), swell = V.Lerp(Grow[here], Grow[here + wide], part) * .8f; // where it hangs, and how far the ice carries it out
+                if (swell.Length() < .01f) continue;                                            // hardly any ice to hang from
                 float cold = Noise(at / .5f, 0, 4), size = R();                                 // 0..1, neighbours hang alike, with a few long ones
                 float length = most * (.15f + .85f * cold * size * size + .15f * size), fat = .009f + .05f * length; // m, and its radius at the root
                 float bend = (R() - .5f) * .12f * length;                                       // m the tip hangs off the line
-                int first = Base.Count; V hang = root(at);
+                int top = Base.Count;                                                           // its first point
                 for (int ring = 0; ring < 3; ring++)
                     for (int k = 0; k < 5; k++)
                     {
@@ -194,10 +198,10 @@ namespace Minnow.Icing
                     int n = (k + 1) % 5;
                     for (int ring = 0; ring < 2; ring++)
                     {
-                        int a = first + ring * 5 + k, b = first + ring * 5 + n, c = a + 5, d = b + 5; // two on this ring, two below
+                        int a = top + ring * 5 + k, b = top + ring * 5 + n, c = a + 5, d = b + 5; // two on this ring, two below
                         Icicles.AddRange(new[] { a, b, d, a, d, c });
                     }
-                    Icicles.AddRange(new[] { first + 10 + k, first + 10 + n, first + 15 });
+                    Icicles.AddRange(new[] { top + 10 + k, top + 10 + n, top + 15 });
                 }
             }
         }
