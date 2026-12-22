@@ -68,7 +68,8 @@ def compare(case, host, guest):
         # One fresh mackerel is $25. The company opens with $200 and pays out wages of $10 and $15.
         same("host", host, stage="Paid", loss="None", caught="1", deposited="1", gross="25",
              cash="200", wallets="10/15")
-        same("guest", guest, sold_for="25", rejoined="Settlement")
+        # The host signs as soon as the guest is gone, so the guest must come back to wages already paid.
+        same("guest", guest, sold_for="25", rejoined="Paid")
     return errors
 
 
