@@ -1,0 +1,52 @@
+# Ask Astra for a 3D model
+
+Give a sentence, get a textured model in the Unity project. OpenAI's Astra cannot output a mesh file. It writes a Blender script instead. `build.py` runs that script, bakes the textures and takes pictures. Astra looks at the pictures and corrects its work up to two times.
+
+## Make or change a model
+
+```
+python Tools/Astra/astra.py LobsterTrap "Weathered wooden lobster trap, 0.9 m long" --tris 6000
+python Tools/Astra/astra.py LobsterTrap --change "Make the netting green"
+```
+
+Give real dimensions in the request. Then in Unity choose **Minnow → Import Astra models** and drag the prefab from `Assets/MinnowGenerated/Astra` into a scene. Unity writes a `.meta` file beside each new file on first import. Commit those as Unity wrote them. A hand-made one with only an id makes Unity import the textures as cube maps.
+
+| Option | Meaning | Default |
+| --- | --- | --- |
+| `name` | Model name, letters and digits only | required |
+| `request` | What to make | required for a new model |
+| `--change` | What to change on an existing model | none |
+| `--tris` | Triangle budget for the whole model | 8000, or the saved budget |
+| `--size` | Texture width and height in pixels | 1024 |
+| `--rounds` | How many times Astra reviews its own pictures | 2 |
+| `--effort` | How hard Astra thinks: low, medium, high, xhigh, max | medium |
+| `--model` | OpenAI model name | gpt-6.3-astra |
+| `--via` | `plan` uses your ChatGPT plan through Codex. `api` uses a billed OpenAI API key | plan |
+
+## Files for each model
+
+| File | Contents |
+| --- | --- |
+| `Assets/Minnow/Art/Astra/<Name>/<Name>.fbx` | The mesh in metres, front facing Unity +Z, base at zero |
+| `<Name>-Colour.png`, `-Normal.png`, `-Mask.png` | HDRP maps. Mask is metallic, occlusion, unused, smoothness |
+| `Tools/Astra/Models/<Name>.png` | Four-view picture to review before opening Unity |
+| `Tools/Astra/Models/<Name>.py` | Astra's Blender script, reused by `--change` |
+| `Tools/Astra/Models/<Name>.json` | Every request made, triangle budget and measured size |
+
+## Setup
+
+- Python 3.13 and `pip install bpy==5.3.1` (Blender as a Python package, about 1 GB). Blender itself is not needed.
+- `npm install -g @openai/codex`. Both routes need Codex, because its sandbox isolates Astra's scripts.
+- To use your ChatGPT plan: `codex login` and sign in with ChatGPT in the browser. Usage counts toward the plan's Codex allowance. The tool stops, rather than billing, if Codex is not signed in with ChatGPT.
+- To use the API: add `--via api` and set `OPENAI_API_KEY`. The project's cloud environment already supplies the key. Requests are billed to that OpenAI account.
+- The token count is printed at the end either way.
+- `python Tools/Astra/test_astra.py` checks the build, textures, FBX direction and isolation without contacting OpenAI.
+
+## Limits
+
+- A model is one mesh. Request moving parts, such as a lid, as separate models.
+- No transparency, animation, colliders or levels of detail.
+
+## Safety
+
+Astra's scripts are code written by an outside AI, so they run inside Codex's sandbox. A script can read only Python, Blender, Codex's program files and this tool. It can write only to one temporary folder, and it has no network. Before each script runs, `build.py` tries to open a private file in the home folder and to reach the network. If either works, it stops and the script is not run. The import check in `build.py` only catches mistakes.
