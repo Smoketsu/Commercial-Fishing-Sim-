@@ -68,6 +68,6 @@ Paths are under `Assets/Minnow`. Each field also has a comment in the code.
 
 ## Limits
 
-- Tin Minnow's net only. The Blue Heron's net does not draw them yet, so her offers never name them. A crew that signs for sharks and then sails with other gear or a bigger boat meets none, although the contract still says **Sharks reported**.
+- Tin Minnow's net only. The Blue Heron's net does not draw them yet, so her offers never name them. Buying a bigger boat takes an unsigned shark job off the desk. A crew that signs for sharks and then sails with other gear or a bigger boat meets none, although the contract still says **Sharks reported**.
 - They ignore swimmers.
 - A scripted deckhand who never throws a fish lost 0 to 2 of 12 when the sharks came at their usual time. People are slower. Nobody has judged the balance by hand.

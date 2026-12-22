@@ -184,7 +184,8 @@ namespace Minnow
                         Contracts.PlanFor(after[0],period,left,owned.Contains).Ready(owned.Contains),"desk after buying "+buy);
                     for(int i=0;i<3;i++)
                         // Also for an offer that only came onto the desk after an earlier purchase.
-                        if(CatchPlan.All.Any(p=>p.Fish==shown[i].Fish && p.Buy==buy &&
+                        // A shark job is only ever for the net, so buying the Blue Heron takes it away.
+                        if((shown[i].Threat!=ThreatKind.Sharks || buy==Installation.Net) && CatchPlan.All.Any(p=>p.Fish==shown[i].Fish && p.Buy==buy &&
                             !p.Ready(x=>Array.IndexOf(before,x)>=0) && p.Ready(owned.Contains) && shown[i].Target<=Contracts.Most(Region.Of(shown[i].Region),p,shown[i].Days)))
                         {
                             Check(after[i].Equals(shown[i]),"bought for this job");

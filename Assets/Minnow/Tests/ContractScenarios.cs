@@ -99,6 +99,14 @@ namespace Minnow
                     var big=Enumerable.Range(0,200).SelectMany(n=>Contracts.Offers(Firm(n),3,4,600,x=>x==Installation.Heron))
                         .Where(o=>o.Region==RegionId.BellBank).ToArray(); // Bell Bank jobs for a company that sails the Blue Heron.
                     Check(big.Length>0 && big.All(o=>o.Threat==ThreatKind.None),"none for the Blue Heron, whose net draws no sharks");
+                    int left=0; // Shark jobs that were on a desk when the company bought the Blue Heron.
+                    for(int n=0;n<200;n++)
+                    {
+                        Contract[] Desk(params Purchase[] bought)=>Contracts.Desk(Firm(n),3,4,2400,x=>x==Installation.Net,bought);
+                        left+=Desk().Count(o=>o.Threat==ThreatKind.Sharks);
+                        Check(Desk(new Purchase(0,0,0,Installation.Heron,1800)).All(o=>o.Threat==ThreatKind.None),"buying the Blue Heron takes shark jobs off the desk");
+                    }
+                    Check(left>0,"some desks had a shark job");
                 }
                 finally{bell.Threats=before;}
             });
