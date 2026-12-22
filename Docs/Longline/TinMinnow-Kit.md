@@ -53,24 +53,32 @@ Tested on 21 December 2026 with Unity 6000.0.58f1 on Windows.
 **Automated tests**
 
 - `Tools/Checks`, `Tools/Longline`, `Tools/Marine` and the archived ledger check pass outside Unity.
-- All 233 Edit Mode tests pass, in the normal build and with `MINNOW_COMMERCIAL`. They include the purchase rule, the Tin Minnow layout and a guest who drops out mid-haul.
-- The new play test passes. The full Play Mode set ran once, before the last fixes: 24 passed, 4 were skipped, and the only failure was a mistake in the new test, since fixed.
+- All 237 Edit Mode tests pass on this branch joined with the latest `main`, which includes the net update. They include the purchase rule, the Tin Minnow layout and a guest who drops out mid-haul.
+- The full Play Mode set ran once on the same code: 25 passed, 6 were skipped and 1 failed. The failure was a mistake in the new ordinary sale test. After the correction that test was run alone and passed. The whole set was not repeated.
+- Without the kit, a full box of four mackerel sells for $100 on this branch and on `main`.
+- The 6 skipped tests are the full lighthouse sweep, three storm sailing tests, and two Northbound tests that need that ship generated first.
 
 **Scripted host and guest in two Windows game windows on one PC**
 
-- Practice trips iced cod and halibut on separate runs. A company trip bought the kit for $300 and sold two cod for $80. Fish and money matched in both windows, and every fish was counted once.
+- Practice trips iced cod and halibut on separate runs, most recently two halibut. The latest company trip bought the kit for $300 and sold three cod from one part-full box for $120. Fish and money matched in both windows, and every fish was counted once.
 - Cutting the hauler's power and the guest leaving each set the brake. Hooked fish were kept, and the guest rejoined and finished the haul.
-- Needle Sound still sets and recovers its line.
+- Needle Sound still sets and recovers its line. This was checked before the last fixes and the net update.
 
 **Not tested in the game**
 
 - Real keys and mouse, the prompts as a person meets them, and the shop buttons. The script sends the same orders without pressing keys.
+- Throwing back a fish that no box has room for, in the Unity scene. It passes in the tests outside it.
+- A sale of cod and halibut together, or of more than one longline box.
 - Steering home and tying up by hand. The script moves the boat to the berth.
 - Two separate PCs, or a crew of three or more.
 - An overboard rescue with the kit fitted, and a full box of four fish. Both pass in the tests outside the scene.
 - An older company save and the net practice, played by hand.
 
-**Known look**: the kit leaves the deck once the boat is tied up and the catch is sold.
+**Known look**
+
+- The kit leaves the deck once the boat is tied up and the catch is sold.
+- A held marker float covers much of the hauler. The prompts stay readable.
+- A halibut being steadied is out of the guest's sight until it is lifted onto the rail.
 
 ## Checks to do in Unity
 
