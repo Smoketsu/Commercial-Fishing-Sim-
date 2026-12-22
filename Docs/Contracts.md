@@ -97,6 +97,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `NeedleArt.Rim` | NeedleArt.cs | A needle's outline for its wall |
 | `SeaTrial.needleSurfaces` | SeaTrial.Region.cs | The baked materials, in the order of `NeedleArt.Surfaces` |
 | `NeedleView.Visit` | NeedleView.cs | Builds the coast in the game, with walls that stop boats and swimmers |
+| `SeaTrial.needle` | SeaTrial.Region.cs | Needle Sound's coast once it is built. Hidden between trips and shown again, so only the first trip there waits for the meshes |
 | `SeaTrial.coast`, `coastOf` | SeaTrial.Region.cs | The coast on show, and the region it was built for |
 | `Commercial.KitFor` | Commercial.cs | The kit for a contract's fish, or the captain's last pick |
 | `SeaTrial.railChoice`, `NextRail` | SeaTrial.Payday.cs | The captain's pick, and the kit that will be fitted next. Host only |

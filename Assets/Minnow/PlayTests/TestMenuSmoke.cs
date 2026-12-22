@@ -200,7 +200,8 @@ namespace Minnow
                 bell.Open=true;
                 yield return new WaitForSecondsRealtime(2);
                 Assert.That(Region.Now.Id,Is.EqualTo(RegionId.NeedleSound));
-                Assert.That(GameObject.Find("Needle Sound"),Is.Not.Null,"her coast is there");
+                var coast=GameObject.Find("Needle Sound");
+                Assert.That(coast,Is.Not.Null,"her coast is there");
                 Assert.That(((Watch)Field("sim").GetValue(trial)).Fitted,Is.EqualTo(RailKit.Longline));
                 Assert.That(Vector3.Distance(trial.vessel.body.position,Harbor.Berth.U()),Is.LessThan(8),"afloat at the quay");
                 var needle=NeedleSound.Map.Stacks[0];
@@ -212,9 +213,13 @@ namespace Minnow
                 trial.net.Shutdown();
                 yield return new WaitForSecondsRealtime(1);
                 Assert.That(GameObject.Find("Needle Sound"),Is.Null);
+                Region.Use(RegionId.NeedleSound);
+                yield return null;yield return null;
+                Assert.That(GameObject.Find("Needle Sound"),Is.SameAs(coast),"shown again, not built again");
             }
             finally
             {
+                Region.Use(RegionId.GullInlet);
                 bell.Open=true;
                 foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
             }

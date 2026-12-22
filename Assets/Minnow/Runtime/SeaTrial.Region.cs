@@ -8,6 +8,7 @@ namespace Minnow
         public Material[] bellSurfaces; // Textures of Bell Quay, set when the scene is generated. Older scenes get flat colours.
         public Material[] needleSurfaces; // The same for Needle Sound, in the order of NeedleArt.Surfaces.
         MonoBehaviour coast;            // The coast on show: a BellPractice or a NeedleView. Null in Gull Inlet.
+        NeedleView needle;             // Needle Sound's coast, once built. Hidden between trips, because building its meshes takes long enough to notice.
         RegionId coastOf;               // Region that coast was built for. Gull Inlet when there is none.
         // Where the boat is. Between trips every company lies in Gull Inlet, whose quay has the shops. b: the company.
         static RegionId Waters(Company b)=>b.Stage==TripStage.Sailing?b.Contract.Region:RegionId.GullInlet;
@@ -16,12 +17,13 @@ namespace Minnow
         {
             if(coastOf!=Region.Now.Id)
             {
-                if(coast)Destroy(coast.gameObject);
+                if(needle)needle.gameObject.SetActive(Region.Now.Id==RegionId.NeedleSound);
+                if(coast && coast!=needle)Destroy(coast.gameObject); // Bell Bank's sounds would not start again after hiding.
                 coastOf=Region.Now.Id;
                 coast=coastOf switch
                 {
                     RegionId.BellBank=>BellPractice.Visit(ocean,eyes,bellSurfaces),
-                    RegionId.NeedleSound=>NeedleView.Visit(needleSurfaces),
+                    RegionId.NeedleSound=>needle?needle:needle=NeedleView.Visit(needleSurfaces),
                     _=>null
                 };
             }
