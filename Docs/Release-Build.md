@@ -24,7 +24,7 @@ Unlike **Build all trials in one player (Windows)**, it leaves out Unity's devel
      -nbDeck <repository>\Tools\CrabPots\Northbound.deck.bytes
    ```
 
-Unity can still log "you need to link your Unity project" in a linked project. It also says that when nobody is signed in to the editor, which is usual in an unattended build. If the command did not stop, the link is in the game.
+Unity can still log "you need to link your Unity project" in a linked project. It also says that when nobody is signed in to the editor, which is usual in an unattended build. To be sure, start the build and check that **Host online** shows a join code.
 
 **Minnow → Build release with every trial (Windows)** does the same from an open project. It asks for the `Full` folder if the ship was never imported, and it uses the pot scene already in the project.
 
