@@ -34,7 +34,7 @@ namespace Minnow.Editor
                 if(part.Points.Count==0)continue;
                 var renderer=go.AddComponent<MeshRenderer>();
                 renderer.sharedMaterial=part.Glow?glow:lit;
-                if(part.Fine || part.Glow || part.Motion>=InletMotion.Back)renderer.shadowCastingMode=ShadowCastingMode.Off;
+                if(part.Fine || part.Glow || part.Motion>=InletMotion.Back && part.Motion!=InletMotion.Gangway)renderer.shadowCastingMode=ShadowCastingMode.Off;
                 item.filter=go.AddComponent<MeshFilter>();
                 item.filter.sharedMesh=item.full=Bake(part,"Detail"+i,palette);
                 if(i<distant.Parts.Count && distant.Parts[i].Points.Count<part.Points.Count)

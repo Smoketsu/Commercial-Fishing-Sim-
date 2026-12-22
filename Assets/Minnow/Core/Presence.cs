@@ -75,6 +75,11 @@ namespace Minnow
                 Impact=Math.Clamp((speed+9.81f*dt)/8,.12f,1);
                 cue|=Contact.Land;
             }
+            if(s.Mode==Mode.Ashore && prev.Mode==Mode.Ashore && prev.Velocity.Y<-2 && s.Velocity.Y==0)
+            {
+                Impact=Math.Clamp(-prev.Velocity.Y/8,.12f,1);
+                cue|=Contact.Land;
+            }
             if(s.Mode==Mode.Climbing && (wasWet || prev.Mode==Mode.Climbing))
             {
                 float from=wasWet ? 0:prev.Progress;
@@ -86,7 +91,7 @@ namespace Minnow
                 cue|=Contact.Board;
             }
             Pace=0;
-            if(s.Mode==Mode.Deck && prev.Mode==Mode.Deck && s.Braced==0 &&
+            if(s.Afoot && prev.Mode==s.Mode && s.Braced==0 &&
                 s.Velocity.LengthSquared()>.04f && prev.Revision==s.Revision)
             {
                 V d=s.Pos-prev.Pos;

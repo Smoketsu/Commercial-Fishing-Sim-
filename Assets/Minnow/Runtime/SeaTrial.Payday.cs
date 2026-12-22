@@ -151,7 +151,7 @@ namespace Minnow
         void Moor(bool sailing)
         {
             vessel.ResetAtSea(sailing);
-            vessel.body.position=Harbor.Berth.U()+Vector3.up*vessel.FloatHeight;
+            vessel.body.position=(sailing?Harbor.Berth:Quayside.Moored(Deck.Big)).U()+Vector3.up*vessel.FloatHeight;
             previous=vessel.Pose;
         }
         void PortTransition(TripStage before)

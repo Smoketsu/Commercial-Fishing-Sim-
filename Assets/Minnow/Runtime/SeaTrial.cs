@@ -175,6 +175,7 @@ namespace Minnow
         }
         public void Use(ulong id,ActionKey action)
         {
+            if(AtQuay){if(action==ActionKey.Respawn)ClimbOut(id);return;}
             if (net.IsServer && Sailing && (company==null || (action!=ActionKey.Respawn && action!=ActionKey.Overboard))) sim.Act(sim.Find(id),action,vessel.Pose);
         }
         public void HandleTote(ulong id,ToteAction action,int revision)
@@ -210,7 +211,7 @@ namespace Minnow
                     nextReportRequest=Time.unscaledTime+1;
                 }
                 local.MoveRpc(packet);
-                if (predicted.Id!=0 && latest.DayClock>=0 && !latest.RecoveryClock.Active) Predict(cmd);
+                if (predicted.Id!=0 && latest.DayClock>=-1 && !latest.RecoveryClock.Active) Predict(cmd);
                 PredictShip();
                 return;
             }
@@ -261,6 +262,7 @@ namespace Minnow
                 }
                 else if(company.Frozen) vessel.body.isKinematic=true;
             }
+            else if(AtQuay)WalkQuay(pose);
             if(company?.Book.Trade!=null && board?.Revision!=company.Book.Revision)publish=true;
             PublishBoard();
             var c=sim.Crew;
@@ -283,6 +285,7 @@ namespace Minnow
 
         void Predict(Command cmd)
         {
+            if(latest.DayClock==-1){Quayside.Step(ref predicted,cmd,latest.Hull,ocean);return;}
             Frame next=predictionHull.Advance(Motor.Dt);
             Motor.Step(ref predicted,cmd,predictionHull,next,ocean,latest.Cargo,latest.Box.Owner==predicted.Id || latest.Fishing.Hold.Carrier==predicted.Id,Rigged);
             if(predicted.Mode==Mode.Swim) predicted.Pos=InletShore.Swimmer(predicted.Pos,next,latest.DayClock>0);
@@ -320,7 +323,7 @@ namespace Minnow
             ObservePresence(snap);
             var old=predicted;
             predicted=snap.Get(Me); predictionHull=snap.Hull;
-            if (predicted.Id==0 || snap.DayClock<0 || snap.RecoveryClock.Active) {smoothing=V.Zero;return;}
+            if (predicted.Id==0 || snap.DayClock<-1 || snap.RecoveryClock.Active) {smoothing=V.Zero;return;}
             // Replay only unacknowledged inputs; never replay an interaction or a station claim.
             for(int n=Math.Max(predicted.Ack+1,sequence-24);n<=sequence;n++)
             {
@@ -371,12 +374,14 @@ namespace Minnow
             if(netRigView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))netRigView.Hide();
             if(lineKitView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))lineKitView.Hide();
             if(haulView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))haulView.Hide();
+            // In port a new report may arrive just before or after its snapshot. Keep the quay up between them.
+            var place=ScreenState==PortView.Waiting && latest.DayClock<0 && board!=null && board.Stage!=TripStage.Sailing?PortView.Desk:ScreenState;
             if(inlet)
             {
                 int held=latest.Fishing.Owned(Me);
                 bool bite=held>=0 && latest.Fishing.At(held).Phase==RodPhase.Dip;
                 inlet.ListenerGain=EnvironmentGain;
-                inlet.Show(latest,board,local!=null,ScreenState,ocean,eyes,Time.unscaledTime-received,Radiocall || bite);
+                inlet.Show(latest,board,local!=null,place,ocean,eyes,Time.unscaledTime-received,Radiocall || bite);
             }
             if(local!=null && latest.RecoveryClock.Active)
             {
@@ -386,7 +391,7 @@ namespace Minnow
                 return;
             }
             ClearReturn();
-            bool showHarbor=local!=null && board!=null && ScreenState!=PortView.Waiting;
+            bool showHarbor=local!=null && board!=null && place!=PortView.Waiting;
             if(harbor.gameObject.activeSelf!=showHarbor) harbor.gameObject.SetActive(showHarbor);
             if (local==null || latest.Tick==0)
             {
@@ -438,7 +443,7 @@ namespace Minnow
             EyeMotion(self);
             view.Show(display,Me,exterior,self);
             ShowPresence();
-            view.Mooring(board!=null && board.Tied);
+            view.Mooring(latest.DayClock<0 || board!=null && board.Tied);
             var mouse=UnityEngine.InputSystem.Mouse.current;
             bool winding=!menu && mouse!=null && mouse.leftButton.isPressed && !mouse.rightButton.isPressed;
             DeckSound(self,stalled);

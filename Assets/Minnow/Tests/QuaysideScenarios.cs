@@ -1,0 +1,101 @@
+using System;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    // Walking around the harbor between trips.
+    public static partial class Scenarios
+    {
+        // The boat that Deck says is in use, tied up at the quay.
+        static Frame Docked()=>Alongside(Quayside.Moored(Deck.Big),Deck.Big?HeronHull.Float:.8f);
+        // Level hull at p with its deck height above the sea.
+        static Frame Alongside(V p,float height)
+        {
+            var origin=new V(p.X,height,p.Z);
+            return new Frame(origin,System.Numerics.Quaternion.Identity,V.Zero,V.Zero,origin);
+        }
+        // Walks s straight at each point in turn, as a player holding W would. Points are metres from Harbor.Berth.
+        static void March(ref Sailor s,Frame hull,params (float x,float z)[] path)
+        {
+            foreach(var (x,z) in path)
+            {
+                float left=0; // Metres still to go.
+                for(int t=0;t<400;t++)
+                {
+                    V to=Harbor.Berth+new V(x,0,z)-s.Pos;to.Y=0;left=to.Length();
+                    if(left<.12f)break;
+                    Quayside.Step(ref s,new Command{Z=Math.Min(1,left*4),Yaw=MathF.Atan2(to.X,to.Z)*57.29578f},hull,sea);
+                }
+                Check(left<.12f && s.Mode==Mode.Ashore,$"Walk to {x},{z} stopped at {s.Pos-Harbor.Berth} {s.Mode}");
+            }
+        }
+        static (float x,float z) From(V world)=>(world.X-Harbor.Berth.X,world.Z-Harbor.Berth.Z);
+
+        static void QuayWalk()
+        {
+            void Tour()
+            {
+                var hull=Docked();
+                for(int slot=0;slot<6;slot++)
+                {
+                    Sailor s=default;Quayside.Place(ref s,hull.World(Deck.Spawn(slot)));
+                    var start=s.Pos;
+                    Quayside.Step(ref s,default,hull,sea);
+                    Check(V.Distance(start,s.Pos)<.01f,"Standing still on deck");
+                    if(Deck.Big)Quayside.Place(ref s,hull.World(new V(2.57f,0,-1.35f))); // Down from the wheelhouse is HeronWalk's test.
+                    var deck=Deck.Big ?
+                        new[]{From(hull.World(new V(2.57f,0,-1.35f))),From(hull.World(new V(2.63f,0,-7.8f))),From(hull.World(new V(2.63f,0,-11.2f)))} :
+                        new[]{From(hull.World(new V(0,0,-1))),From(hull.World(new V(0,0,-4.8f))),From(hull.World(new V(0,0,-6.4f)))};
+                    March(ref s,hull,deck);
+                    March(ref s,hull,(-10.6f,-8.8f),(-12.35f,-8.8f));
+                    Check(MathF.Abs(s.Pos.Y-Quayside.Top)<.001f,"On the planks");
+                    foreach(var stop in Quayside.Stops)
+                    {
+                        var (x,z)=From(stop.point);
+                        March(ref s,hull,(-12.35f,stop.kind==Stop.Boats?-12.5f:stop.kind==Stop.Desk?-3.4f:12.8f),(x,z));
+                        Check(Quayside.Near(s.Pos)==stop.kind,stop.name);
+                        March(ref s,hull,(-12.35f,stop.kind==Stop.Boats?-12.5f:stop.kind==Stop.Desk?-3.4f:12.8f));
+                    }
+                    March(ref s,hull,(-12.35f,-8.8f),(-10.6f,-8.8f));
+                    Array.Reverse(deck);March(ref s,hull,deck);
+                    Check(MathF.Abs(s.Pos.Y-hull.Origin.Y)<.02f,"Back aboard");
+                    Quayside.Place(ref s,Quayside.Spot(slot));start=s.Pos;
+                    Quayside.Step(ref s,default,hull,sea);
+                    Check(V.Distance(start,s.Pos)<.001f,"Clear landing spot");
+                }
+            }
+            Tour();OnHeron(Tour);
+        }
+
+        static void QuayEdge()
+        {
+            void Splash()
+            {
+                var hull=Docked();
+                // Run off the quay end by the rescue ladder, then swim to it.
+                Sailor s=default;Quayside.Place(ref s,Quayside.Head);
+                for(int t=0;t<150 && s.Mode==Mode.Ashore;t++)
+                    Quayside.Step(ref s,new Command{Z=1,Yaw=90,Keys=Buttons.Sprint},hull,sea);
+                Check(s.Mode==Mode.Swim && s.Pos.X>Harbor.Berth.X-11.4f,"Into the water beside the quay");
+                for(int t=0;t<900 && s.Mode==Mode.Swim;t++)
+                {
+                    V to=Quayside.Foot-s.Pos;
+                    Quayside.Step(ref s,new Command{Z=1,Yaw=MathF.Atan2(to.X,to.Z)*57.29578f},hull,sea);
+                }
+                Check(s.Mode==Mode.Ashore && s.Pos==Quayside.Head,"Out by the ladder");
+                // No input may put a person inside something solid or leave them floating. Pseudorandom walk, fixed seed.
+                var dice=new Random(7);Quayside.Place(ref s,hull.World(Deck.Spawn(0)));Command c=default;
+                for(int t=0;t<60000;t++)
+                {
+                    if(t%35==0)c=new Command{X=dice.Next(-1,2),Z=1,Yaw=dice.Next(360),Keys=(Buttons)dice.Next(8)};
+                    Quayside.Step(ref s,c,hull,sea);
+                    Check(float.IsFinite(s.Pos.LengthSquared()) && s.Pos.Y>-3 && s.Pos.Y<9,"Finite");
+                    if(t%3000==0)Quayside.Place(ref s,Quayside.Spot(t/3000%6));
+                    foreach(var prop in Quayside.Props)
+                        Check(s.Mode!=Mode.Ashore || !prop.Contains(s.Pos-Harbor.Berth,Deck.Radius,1),"Inside "+prop.Name);
+                }
+            }
+            Splash();OnHeron(Splash);
+        }
+    }
+}
