@@ -15,16 +15,22 @@ sqrt = math.sqrt
 bm = bmesh.new()
 materials = []
 
+# Geometry uses metres. Material coordinates use millimetres.
+# Narrow scratches have a minimum 2.2 mm continuous central profile
+# and a soft transition beyond that profile.
+MIN_RADIUS = 1.65
+
 
 # --------------------------------------------------------------------
-# Procedural PBR materials
+# Procedural PBR material construction
 # --------------------------------------------------------------------
 
 def rgb(value):
     h = value.lstrip("#")
     values = [int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
     return tuple(
-        v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+        v / 12.92 if v <= 0.04045
+        else ((v + 0.055) / 1.055) ** 2.4
         for v in values
     ) + (1.0,)
 
@@ -40,8 +46,8 @@ class Surface:
         self.depth = {}
         self.color = rgb(base)
 
-        coordinates = self.node("ShaderNodeTexCoord", "Metric coordinates")
-        self.p = coordinates.outputs["Object"]
+        tex = self.node("ShaderNodeTexCoord", "Object-space coordinates")
+        self.p = self.scale(tex.outputs["Object"], 1000.0)
 
     def node(self, kind, label=""):
         n = self.nodes.new(kind)
@@ -71,17 +77,18 @@ class Surface:
             self.put(n, 2, c)
         return n.outputs[0]
 
-    def add(self, a, b):
-        return self.op("ADD", a, b)
+    def add(self, a, *values):
+        for value in values:
+            a = self.op("ADD", a, value)
+        return a
 
     def sub(self, a, b):
         return self.op("SUBTRACT", a, b)
 
-    def mul(self, *values):
-        result = values[0]
-        for value in values[1:]:
-            result = self.op("MULTIPLY", result, value)
-        return result
+    def mul(self, a, *values):
+        for value in values:
+            a = self.op("MULTIPLY", a, value)
+        return a
 
     def mad(self, a, b, c):
         return self.op("MULTIPLY_ADD", a, b, c)
@@ -89,18 +96,21 @@ class Surface:
     def abs(self, a):
         return self.op("ABSOLUTE", a)
 
-    def maximum(self, *values):
+    def reduce(self, operation, values):
         level = list(values)
         while len(level) > 1:
             level = [
-                self.op("MAXIMUM", level[i], level[i + 1])
+                self.op(operation, level[i], level[i + 1])
                 if i + 1 < len(level) else level[i]
                 for i in range(0, len(level), 2)
             ]
         return level[0]
 
-    def minimum(self, a, b):
-        return self.op("MINIMUM", a, b)
+    def maximum(self, *values):
+        return self.reduce("MAXIMUM", values)
+
+    def minimum(self, *values):
+        return self.reduce("MINIMUM", values)
 
     def clamp(self, a, lo=0.0, hi=1.0):
         return self.maximum(lo, self.minimum(hi, a))
@@ -119,6 +129,12 @@ class Surface:
 
     def band(self, a, centre, core, extent):
         return self.fall(self.abs(self.sub(a, centre)), core, extent)
+
+    def interval(self, a, lo, hi, fade):
+        return self.mul(
+            self.ramp(a, lo - fade, lo),
+            self.fall(a, hi, hi + fade)
+        )
 
     def vec(self, operation, a, b=None):
         n = self.node("ShaderNodeVectorMath")
@@ -152,7 +168,14 @@ class Surface:
     def dot(self, p, axis):
         return self.vec("DOT_PRODUCT", p, axis)
 
-    def noise(self, p, scale, detail=3.0, roughness=0.57,
+    def rotate(self, p, angle):
+        n = self.node("ShaderNodeVectorRotate")
+        n.rotation_type = 'Z_AXIS'
+        self.put(n, "Vector", p)
+        self.put(n, "Angle", angle)
+        return n.outputs["Vector"]
+
+    def noise(self, p, scale, detail=2.0, roughness=0.52,
               distortion=0.0, label=""):
         n = self.node("ShaderNodeTexNoise", label)
         n.noise_dimensions = '3D'
@@ -163,14 +186,20 @@ class Surface:
         self.put(n, "Distortion", distortion)
         return n.outputs["Fac"]
 
-    def warp(self, p, scale, amplitude, detail=2.0):
-        n = self.node("ShaderNodeTexNoise", "Irregular deposit boundaries")
+    def white(self, p, label=""):
+        n = self.node("ShaderNodeTexWhiteNoise", label)
+        n.noise_dimensions = '3D'
+        self.put(n, "Vector", p)
+        return n.outputs["Color"]
+
+    def warp(self, p, scale, amplitude, detail=1.5):
+        n = self.node("ShaderNodeTexNoise", "Small profile irregularity")
         n.noise_dimensions = '3D'
         self.put(n, "Vector", p)
         self.put(n, "Scale", scale)
         self.put(n, "Detail", detail)
-        self.put(n, "Roughness", 0.55)
-        self.put(n, "Distortion", 0.20)
+        self.put(n, "Roughness", 0.52)
+        self.put(n, "Distortion", 0.12)
         delta = self.vec("SUBTRACT", n.outputs["Color"], (0.5, 0.5, 0.5))
         return self.vec("ADD", p, self.scale(delta, amplitude))
 
@@ -195,36 +224,152 @@ class Surface:
     def patches(self, p, items):
         return self.maximum(*(self.ellipse(p, *item) for item in items))
 
-    def abrasion(self, p, x0, y0, x1, y1, radius, bow, taper):
-        # Slightly curved finite wear marks with independent edge and
-        # longitudinal falloffs. The axial coordinate is in metres.
+    def rounded_box(self, x, y, cx, cy, hx, hy, radius):
+        dx = self.sub(self.abs(self.sub(x, cx)), hx - radius)
+        dy = self.sub(self.abs(self.sub(y, cy)), hy - radius)
+        px = self.maximum(dx, 0.0)
+        py = self.maximum(dy, 0.0)
+        outside = self.op("SQRT", self.mad(px, px, self.mul(py, py)))
+        inside = self.minimum(self.maximum(dx, dy), 0.0)
+        return self.sub(self.add(outside, inside), radius)
+
+    def stroke_coordinates(self, p, x0, y0, x1, y1, bow, skew=0.0):
         dx, dy = x1 - x0, y1 - y0
         length = sqrt(dx * dx + dy * dy)
         tx, ty = dx / length, dy / length
-        q = self.vec("SUBTRACT", p, (x0, y0, 0.0))
-        u = self.dot(q, (tx / length, ty / length, 0.0))
+
+        q = self.vec(
+            "SUBTRACT", p,
+            ((x0 + x1) * 0.5, (y0 + y1) * 0.5, 0.0)
+        )
+        u = self.dot(q, (2.0 * tx / length, 2.0 * ty / length, 0.0))
         v = self.dot(q, (-ty, tx, 0.0))
+        bend = self.mul(
+            self.sub(1.0, self.mul(u, u)),
+            self.mad(u, skew, bow)
+        )
+        return u, self.sub(v, bend)
 
-        bend = self.mul(u, self.sub(1.0, u), 4.0 * bow)
-        across = self.abs(self.sub(v, bend))
-        width = self.fall(across, radius * 0.41, radius)
-        start = self.ramp(u, -0.045, 0.12 + taper)
-        finish = self.fall(u, 0.77 - taper, 1.05)
-
+    def abrasion(self, p, x0, y0, x1, y1, radius, bow,
+                 taper=0.0, skew=0.0):
+        radius = max(MIN_RADIUS, radius)
+        u, v = self.stroke_coordinates(p, x0, y0, x1, y1, bow, skew)
+        width = self.fall(self.abs(v), radius * 0.67, radius)
+        start = self.ramp(u, -1.0, -0.65 + taper)
+        finish = self.fall(u, 0.57 - taper, 1.0)
         return self.mul(width, start, finish)
 
     def abrasions(self, p, items):
         return self.maximum(*(self.abrasion(p, *item) for item in items))
 
-    def finish(self, roughness, metallic, height=None, distance=0.00025,
-               strength=0.42):
-        shader = self.node("ShaderNodeBsdfPrincipled", "PBR surface")
+    def scratch_layer(self, p, length, breadth, angle, seed,
+                      extra_width, angular_range, threshold):
+        # Independently positioned marks with continuously curved
+        # profiles and separately varied length, pressure and width.
+        q = self.rotate(p, math.radians(angle))
+        q = self.vec("MULTIPLY", q, (1.0 / length, 1.0 / breadth, 0.0))
+        q = self.vec(
+            "ADD", q,
+            (seed * 0.731 + 0.271, seed * 0.417 - 0.132, seed + 0.37)
+        )
+
+        cell = self.vec("FLOOR", q)
+        local = self.vec("SUBTRACT", q, cell)
+
+        a = self.white(cell, "Individual scrape positions")
+        b = self.white(
+            self.vec("ADD", cell, (17.23, -9.52, 41.71)),
+            "Individual scrape angles and pressure"
+        )
+        c = self.white(
+            self.vec("ADD", cell, (-32.51, 23.27, 11.93)),
+            "Individual scrape profiles"
+        )
+
+        ar, ag, ab = self.xyz(a)
+        br, bg, bb = self.xyz(b)
+        cr, cg, cb = self.xyz(c)
+
+        centre = self.combine(
+            self.mad(ar, 0.218, 0.391),
+            self.mad(ag, 0.218, 0.391),
+            0.0
+        )
+        local = self.vec("SUBTRACT", local, centre)
+
+        angle_offset = self.mad(br, angular_range * 2.0, -angular_range)
+        local = self.rotate(local, angle_offset)
+        lx, ly, unused = self.xyz(local)
+
+        half_length = self.mad(ab, 0.185, 0.127)
+        u = self.op("DIVIDE", lx, half_length)
+        u2 = self.mul(u, u)
+
+        curvature = self.mad(cr, 0.104, -0.052)
+        skew = self.mad(cb, 0.062, -0.031)
+        bend = self.mul(
+            self.sub(1.0, u2),
+            self.mad(u, skew, curvature)
+        )
+        d = self.mul(self.abs(self.sub(ly, bend)), breadth)
+
+        width = self.mad(cg, extra_width, MIN_RADIUS)
+        normalized_width = self.op("DIVIDE", d, width)
+        cross_section = self.fall(normalized_width, 0.67, 1.0)
+
+        end_start = self.mad(cb, 0.30, 0.45)
+        ends = self.ramp(self.abs(u), end_start, 1.0, 1.0, 0.0)
+        pressure = s_pressure = self.ramp(bg, threshold, 0.87)
+        pressure = self.mul(s_pressure, self.mad(bb, 0.48, 0.52))
+
+        return self.mul(cross_section, ends, pressure)
+
+    def gouge(self, p, x0, y0, x1, y1, radius,
+              bow, skew, fracture, pressure):
+        u, v = self.stroke_coordinates(p, x0, y0, x1, y1, bow, skew)
+        av = self.abs(v)
+
+        ends = self.mul(
+            self.ramp(u, -1.0, -0.63),
+            self.fall(u, 0.40, 1.0)
+        )
+        uneven = self.mad(fracture, 0.80, -0.40)
+        varying_radius = self.mad(pressure, 0.72, radius - 0.36)
+        distance = self.add(av, uneven)
+        normalized = self.op("DIVIDE", distance, varying_radius)
+
+        channel = self.mul(
+            self.fall(normalized, 0.53, 1.0), ends
+        )
+        floor = self.mul(
+            self.fall(normalized, 0.41, 0.84),
+            ends,
+            self.ramp(pressure, 0.27, 0.67, 0.48, 1.0)
+        )
+
+        shoulder_distance = self.sub(distance, varying_radius)
+        shoulder = self.mul(
+            self.band(shoulder_distance, 0.83, 1.07, 2.27),
+            self.ramp(u, -0.94, -0.56),
+            self.fall(u, 0.34, 0.91)
+        )
+        torn = self.mul(
+            shoulder,
+            self.ramp(fracture, 0.32, 0.64, 0.18, 1.0),
+            self.ramp(v, -2.4, 2.4, 0.32, 1.0)
+        )
+
+        return channel, floor, torn
+
+    def finish(self, roughness, metallic, height=None,
+               distance=0.00025, strength=0.42):
+        shader = self.node("ShaderNodeBsdfPrincipled", "Baked PBR surface")
         self.put(shader, "Base Color", self.color)
         self.put(shader, "Roughness", roughness)
         self.put(shader, "Metallic", metallic)
 
         if height is not None:
-            bump = self.node("ShaderNodeBump", "Shallow polymer relief")
+            bump = self.node("ShaderNodeBump", "Shallow surface relief")
             self.put(bump, "Strength", strength)
             self.put(bump, "Distance", distance)
             self.put(bump, "Height", height)
@@ -237,464 +382,980 @@ class Surface:
         for node in self.nodes:
             d = self.depth.get(node.as_pointer(), 0)
             row = rows.get(d, 0)
-            node.location = (d * 218.0, -row * 302.0)
+            node.location = (d * 218.0, -row * 286.0)
             rows[d] = row + 1
 
         materials.append(self.material)
         return len(materials) - 1
 
 
+# --------------------------------------------------------------------
+# Warm ivory moulded polyethylene
+# --------------------------------------------------------------------
+
 def make_lid_material():
-    s = Surface("ToteLid | Weathered ivory HDPE", "#E1E6D4")
+    s = Surface("ToteLid | Working ivory HDPE", "#E1E6D4")
     p = s.p
     x, y, z = s.xyz(p)
     ax, ay = s.abs(x), s.abs(y)
+    plane = s.combine(x, y, 0.0)
 
-    age = s.noise(p, 4.7, 3.6, 0.61, 0.32, "Uneven sun exposure")
-    wash = s.noise(p, 13.5, 4.0, 0.60, 0.37, "Weathering and runoff")
-    grime = s.noise(p, 36.0, 3.2, 0.62, 0.29, "Embedded deck dirt")
-    breakup = s.noise(p, 84.0, 2.5, 0.55, 0.18, "Abraded deposits")
-    grain = s.noise(p, 235.0, 1.7, 0.53, 0.0, "Moulded HDPE grain")
-    micro = s.noise(p, 425.0, 1.0, 0.48, 0.0, "Fine surface texture")
+    top = s.ramp(z, 47.4, 49.92)
+    deck = s.mul(top, s.fall(z, 52.0, 54.0))
+    guide = s.ramp(z, 51.95, 55.5)
+    guide_top = s.ramp(z, 59.7, 61.95)
+    underside = s.fall(z, 34.1, 36.4)
+    bottom_return = s.fall(z, 22.3, 25.5)
 
-    q = s.warp(p, 8.6, 0.071, 3.0)
-    q = s.warp(q, 38.0, 0.015, 1.8)
-    contact_q = s.warp(p, 18.0, 0.022, 2.6)
-    scratch_q = s.warp(p, 12.0, 0.0055, 1.5)
-
-    top = s.ramp(z, 0.0458, 0.0498)
-    deck = s.mul(top, s.fall(z, 0.0519, 0.0550))
-    lower = s.fall(z, 0.0340, 0.0450)
-    bottom = s.fall(z, 0.0222, 0.0290)
-    guides = s.ramp(z, 0.0519, 0.0570)
-    crests = s.mul(s.ramp(z, 0.05005, 0.05122), deck)
-
-    edge_distance = s.maximum(s.sub(ax, 0.330), s.sub(ay, 0.270))
-    outer_rim = s.ramp(edge_distance, -0.024, -0.003)
-    edge = s.ramp(edge_distance, -0.0080, -0.0006)
-
-    dirt_field = s.ramp(
-        s.add(s.mul(grime, 0.68), s.mul(breakup, 0.32)),
-        0.33, 0.67
+    edge_distance = s.rounded_box(
+        x, y, 0.0, 0.0, 330.0, 270.0, 10.0
     )
-    age_field = s.ramp(age, 0.24, 0.76)
-
-    s.paint("#C8C296", age_field, 0.40, "Yellowed exposed polymer")
-    s.paint("#B7B79D", s.ramp(wash, 0.30, 0.71), 0.19,
-            "Retained grey staining")
-    s.paint("#D1CDB5", s.ramp(grime, 0.29, 0.69), 0.13,
-            "Fine surface discolouration")
-    s.paint("#F1EFD9", grain, 0.065, "Moulded material variation")
-
-    # Concentrate old grime around the four supports and orange hinges.
-    latch_x = s.abs(s.sub(ax, 0.210))
-    latch_shoulders = s.mul(
-        s.fall(latch_x, 0.013, 0.049),
-        s.ramp(ay, 0.231, 0.265)
+    edge = s.ramp(edge_distance, -9.0, -1.0)
+    skirt = s.mul(
+        s.ramp(edge_distance, -10.5, -4.5),
+        s.fall(z, 34.3, 43.0)
     )
-    latch_seat = s.mul(
-        s.fall(latch_x, 0.018, 0.030),
-        s.ramp(ay, 0.249, 0.265)
-    )
-    hinge_soil = s.mul(
-        latch_shoulders,
-        s.ramp(s.add(grime, s.mul(wash, 0.40)), 0.40, 0.86)
-    )
-    s.paint("#7E6D4B", hinge_soil, 0.68, "Dirty latch shoulders")
-    s.paint("#494739", s.mul(latch_seat, s.mad(dirt_field, 0.53, 0.47)),
-            0.67, "Grease beneath the latch shoes")
 
-    hinge_smears = s.patches(q, [
-        (-0.220, -0.246, 0.044, 0.018, -23.0),
-        ( 0.199, -0.247, 0.032, 0.015, 31.0),
-        ( 0.228,  0.253, 0.044, 0.012, 7.0),
-        (-0.201,  0.241, 0.027, 0.019, 57.0),
+    grain = s.noise(
+        p, 0.48, 1.1, 0.48, 0.0, "Fine injection-moulded grain"
+    )
+    fine = s.noise(
+        p, 0.285, 1.4, 0.51, 0.0, "Fine polyethylene surface"
+    )
+    fracture = s.noise(
+        p, 0.165, 2.0, 0.57, 0.10, "Torn polymer fibres"
+    )
+    grit = s.noise(
+        p, 0.091, 2.3, 0.56, 0.10, "Sheltered surface deposits"
+    )
+    pressure = s.noise(
+        plane, 0.015, 2.0, 0.54, 0.12, "Unequal contact pressure"
+    )
+    local_wear = s.noise(
+        plane, 0.043, 1.8, 0.56, 0.08, "Interrupted rubbing"
+    )
+
+    # Smooth pigment gradient resulting from directional sun exposure.
+    sun_axis = s.add(s.mul(x, 1.10), s.mul(y, 0.51))
+    sunlight = s.ramp(sun_axis, -415.0, 402.0)
+    exposure = s.mul(
+        sunlight, s.ramp(z, 24.0, 50.0, 0.38, 1.0)
+    )
+
+    s.paint("#E5E0CB", 0.30, 1.0, "Warm ivory resin")
+    s.paint("#DECF9E", exposure, 0.48, "Directional yellowing")
+    s.paint("#EAE6D6", grain, 0.022, "Fine resin grain")
+
+    # --------------------------------------------------------------
+    # Physical contact areas
+    # --------------------------------------------------------------
+
+    horizontal = s.rounded_box(
+        x, ay, 0.0, 220.0, 230.0, 9.35, 6.0
+    )
+    vertical = s.rounded_box(
+        ax, y, 278.0, 0.0, 8.90, 158.0, 6.0
+    )
+    strip_distance = s.minimum(horizontal, vertical)
+
+    lug_upright = s.rounded_box(
+        ax, ay, 315.0, 218.25, 7.50, 44.25, 6.4
+    )
+    lug_crossbar = s.rounded_box(
+        ax, ay, 274.75, 255.0, 47.75, 7.50, 6.4
+    )
+    lug_distance = s.minimum(lug_upright, lug_crossbar)
+
+    lx = s.abs(s.sub(ax, 210.0))
+    latch_distance = s.rounded_box(
+        lx, ay, 0.0, 270.0, 20.65, 6.55, 1.5
+    )
+
+    dx, dy = 233.0, 180.0
+    length = sqrt(dx * dx + dy * dy)
+    tx, ty = dx / length, dy / length
+
+    qx = s.sub(ax, 21.0)
+    qy = s.sub(ay, 16.0)
+    diagonal_u = s.add(s.mul(qx, tx), s.mul(qy, ty))
+    diagonal_v = s.sub(s.mul(qy, tx), s.mul(qx, ty))
+    diagonal_distance = s.rounded_box(
+        diagonal_u, diagonal_v,
+        length * 0.5, 0.0,
+        length * 0.5, 12.65, 8.0
+    )
+
+    contact_p = s.warp(plane, 0.021, 11.0, 1.9)
+    contact_p = s.warp(contact_p, 0.071, 2.2, 1.2)
+
+    bearing_patches = s.patches(contact_p, [
+        (-205, -219, 68, 17,   4, 0.22),
+        (-136, -215, 29, 10, -14, 0.11),
+        ( -32, -222, 39, 10,   3, 0.04),
+        ( 101, -218, 79, 16,  -3, 0.28),
+        ( 196, -225, 24,  9,  12, 0.08),
+        ( 277, -101, 74, 15,  86, 0.23),
+        ( 281,   11, 26,  9,  97, 0.05),
+        ( 276,  117, 49, 14,  79, 0.12),
+        ( 177,  221, 82, 17,  -3, 0.19),
+        (  47,  217, 37,  9,   9, 0.06),
+        ( -77,  220, 58, 12,  -4, 0.16),
+        (-201,  217, 40, 15, -11, 0.20),
+        (-277,   96, 88, 14,  91, 0.24),
+        (-280,  -17, 25, 10,  78, 0.08),
+        (-279, -111, 49, 17,  97, 0.18),
     ])
-    s.paint("#8C7953", s.mul(hinge_smears, dirt_field, deck), 0.49,
-            "Handling residue beyond the hinges")
 
-    # Fine shadow-coloured residue gathered at the moulded guide roots.
-    vertical_lug = s.maximum(
-        s.sub(s.abs(s.sub(ax, 0.3150)), 0.0075),
-        s.sub(s.abs(s.sub(ay, 0.2170)), 0.0430)
+    corner_patches = s.patches(contact_p, [
+        (-282, -219, 40, 23,  34, 0.23),
+        (-294, -174, 38, 13,  82, 0.12),
+        ( 270, -226, 47, 15,  -8, 0.17),
+        ( 294, -195, 30, 12,  75, 0.07),
+        ( 290,  205, 49, 19,  57, 0.26),
+        ( 241,  235, 33, 13,   3, 0.12),
+        (-282,  222, 45, 19, -31, 0.16),
+        (-298,  180, 21, 10,  78, 0.08),
+    ])
+
+    diagonal_patches = s.patches(contact_p, [
+        (-177, -133, 62, 19,  36, 0.13),
+        ( 141, -111, 39, 14, -34, 0.09),
+        ( 212,  163, 54, 17,  38, 0.10),
+        (-101,   83, 33, 12, -37, 0.07),
+    ])
+
+    strip_contact = s.fall(strip_distance, 2.0, 17.0)
+
+    inner_guide_x = s.mul(
+        s.band(ax, 295.5, 8.0, 22.0),
+        s.interval(ay, 176.0, 243.0, 18.0)
     )
-    horizontal_lug = s.maximum(
-        s.sub(s.abs(s.sub(ax, 0.2735)), 0.0465),
-        s.sub(s.abs(s.sub(ay, 0.2550)), 0.0075)
+    inner_guide_y = s.mul(
+        s.band(ay, 235.5, 7.0, 20.0),
+        s.interval(ax, 229.0, 303.0, 16.0)
     )
-    root_distance = s.minimum(vertical_lug, horizontal_lug)
-    roots = s.mul(
+    guide_contact = s.maximum(inner_guide_x, inner_guide_y)
+
+    contact_region = s.maximum(
+        s.mul(strip_contact, s.mad(bearing_patches, 0.67, 0.33)),
+        s.mul(guide_contact, s.mad(corner_patches, 0.75, 0.25)),
+        s.mul(diagonal_patches, 0.42)
+    )
+
+    concentrated_contact = s.maximum(
+        s.mul(bearing_patches, s.fall(strip_distance, 0.0, 12.0)),
+        s.mul(corner_patches, guide_contact),
+        s.mul(diagonal_patches, 0.36)
+    )
+
+    contact_pressure = s.add(
+        s.mul(pressure, 0.56), s.mul(local_wear, 0.44)
+    )
+
+    worn_land = s.mul(
+        deck, concentrated_contact,
+        s.ramp(contact_pressure, 0.32, 0.66, 0.43, 1.0)
+    )
+
+    polished_high = s.mul(
         deck,
-        s.fall(z, 0.0504, 0.0530),
-        s.fall(root_distance, 0.0003, 0.0083),
-        s.mad(dirt_field, 0.70, 0.30)
+        s.ramp(z, 50.04, 51.22),
+        s.maximum(bearing_patches, diagonal_patches),
+        s.ramp(local_wear, 0.29, 0.62)
     )
-    s.paint("#82795D", roots, 0.52, "Salt and dirt at guide feet")
 
-    # Broad rubbing strips left by the feet of other stacked totes.
-    # The contact areas have unequal lengths and missing sections.
-    contact = s.patches(contact_q, [
-        (-0.201, -0.220, 0.096, 0.021, 3.0),
-        (-0.087, -0.220, 0.035, 0.010, -8.0),
-        ( 0.097, -0.219, 0.102, 0.017, 1.0),
-        ( 0.240, -0.215, 0.048, 0.018, 11.0),
-        ( 0.279, -0.093, 0.098, 0.016, 88.0),
-        ( 0.278,  0.106, 0.060, 0.011, 94.0),
-        ( 0.158,  0.220, 0.112, 0.019, -2.0),
-        (-0.068,  0.220, 0.072, 0.012, 5.0),
-        (-0.231,  0.215, 0.055, 0.018, -14.0),
-        (-0.278,  0.095, 0.100, 0.015, 89.0),
-        (-0.278, -0.109, 0.048, 0.021, 96.0),
-    ])
-    contact = s.mul(
-        contact,
+    s.paint("#AFAFA1", worn_land, 0.44, "Ground-down contact patches")
+    s.paint("#EEE9D6", polished_high, 0.46, "Rubbed moulding crests")
+
+    # --------------------------------------------------------------
+    # Interlocking layers of irregular short drag damage
+    # --------------------------------------------------------------
+
+    scratch_p = s.warp(plane, 0.018, 2.1, 1.2)
+    scratch_p = s.warp(scratch_p, 0.063, 0.75, 1.0)
+
+    short_a = s.scratch_layer(
+        scratch_p, 24.0, 24.0, 13.0, 7.0, 0.25, PI, 0.12
+    )
+    short_b = s.scratch_layer(
+        scratch_p, 30.0, 30.0, -37.0, 13.0, 0.33, PI, 0.17
+    )
+    short_c = s.scratch_layer(
+        scratch_p, 37.0, 37.0, 64.0, 19.0, 0.47, PI, 0.19
+    )
+    short_d = s.scratch_layer(
+        scratch_p, 43.0, 43.0, -21.0, 23.0, 0.39, PI, 0.25
+    )
+
+    drag_a = s.scratch_layer(
+        scratch_p, 62.0, 20.5, 7.0, 29.0, 0.36, 0.73, 0.15
+    )
+    drag_b = s.scratch_layer(
+        scratch_p, 81.0, 22.0, 101.0, 37.0, 0.45, 0.75, 0.18
+    )
+    drag_c = s.scratch_layer(
+        scratch_p, 109.0, 25.0, -32.0, 43.0, 0.48, 0.65, 0.25
+    )
+    drag_d = s.scratch_layer(
+        scratch_p, 137.0, 28.0, 47.0, 53.0, 0.54, 0.66, 0.33
+    )
+
+    density = s.mul(
         deck,
-        s.ramp(breakup, 0.27, 0.64, 0.52, 1.0)
+        s.maximum(
+            contact_region,
+            s.mul(concentrated_contact, 1.15),
+            s.mul(edge, 0.19)
+        ),
+        s.ramp(contact_pressure, 0.27, 0.67, 0.73, 1.0)
     )
 
-    worn_ribs = s.patches(contact_q, [
-        (-0.177, -0.133, 0.069, 0.026, 36.0),
-        ( 0.141, -0.111, 0.049, 0.019, -34.0),
-        ( 0.212,  0.163, 0.066, 0.021, 37.0),
-        (-0.101,  0.083, 0.036, 0.017, -38.0),
-    ])
-    rib_wear = s.mul(
-        deck, worn_ribs,
-        s.ramp(grime, 0.23, 0.61, 0.34, 1.0)
+    pale_scratches = s.mul(
+        density,
+        s.maximum(short_a, short_c, drag_b, drag_d)
     )
-    s.paint("#F5F0D9", contact, 0.83, "Polished stacking lands")
-    s.paint("#F0ECD3", rib_wear, 0.67, "Flattened rib surfaces")
-    s.paint("#ECEBD4", s.mul(crests, s.ramp(wash, 0.38, 0.70)),
-            0.35, "Exposed rib crests")
+    dirty_scratches = s.mul(
+        density,
+        s.maximum(short_b, short_d, drag_a, drag_c)
+    )
 
-    # Accumulation beside a few sections of the shallow moulding.
-    diagonal = s.abs(s.sub(s.mul(ay, 0.791), s.mul(ax, 0.612)))
-    diagonal_roots = s.mul(
-        s.band(diagonal, 0.0125, 0.0014, 0.0054),
-        s.ramp(ax, 0.028, 0.075),
-        s.fall(ax, 0.225, 0.261)
-    )
-    horizontal_roots = s.mul(
-        s.band(s.abs(s.sub(ay, 0.220)), 0.0094, 0.0013, 0.0050),
-        s.fall(ax, 0.207, 0.236)
-    )
-    vertical_roots = s.mul(
-        s.band(s.abs(s.sub(ax, 0.278)), 0.0090, 0.0013, 0.0050),
-        s.fall(ay, 0.138, 0.165)
-    )
-    moulding_soil = s.mul(
+    pressure_scrapes = s.mul(
         deck,
-        s.maximum(diagonal_roots, horizontal_roots, vertical_roots),
-        s.ramp(wash, 0.41, 0.67),
-        s.ramp(grime, 0.35, 0.67)
+        concentrated_contact,
+        s.maximum(short_a, short_b, short_c, short_d),
+        s.ramp(fracture, 0.28, 0.68, 0.51, 1.0)
     )
-    s.paint("#938B6D", moulding_soil, 0.35,
-            "Sediment alongside raised moulding")
 
-    # Hand and rope wear is biased towards the front and the exposed
-    # corners, with a few isolated patches on the rear edge.
-    handling = s.patches(q, [
-        (-0.261, -0.254, 0.104, 0.034, 6.0),
-        ( 0.203, -0.257, 0.065, 0.034, -11.0),
-        ( 0.316,  0.144, 0.096, 0.031, 81.0),
-        (-0.319, -0.064, 0.056, 0.024, 102.0),
-        ( 0.036,  0.264, 0.104, 0.018, 3.0),
-        (-0.205,  0.254, 0.040, 0.022, 19.0),
+    s.paint("#999D92", pressure_scrapes, 0.51, "Rough scraped resin")
+    s.paint("#686E65", dirty_scratches, 0.58, "Embedded abrasion dirt")
+    s.paint("#F5F1E2", pale_scratches, 0.68, "Exposed polymer fibres")
+
+    # Broad scuff transfers occupy only portions of the bearing lands.
+    scrub_p = s.warp(plane, 0.038, 4.0, 1.5)
+    scrub = s.abrasions(scrub_p, [
+        (-242, -226, -167, -211, 4.3,  1.7, 0.10, -0.7),
+        (-288, -147, -273,  -91, 3.6, -1.7, 0.04,  0.5),
+        (  76, -215,  132, -225, 4.6, -1.5, 0.12,  0.8),
+        ( 269,  -81,  286,  -34, 3.5,  2.2, 0.07, -0.6),
+        ( 191,  216,  235,  228, 3.0, -1.3, 0.08,  0.7),
+        (-295,  202, -266,  231, 4.1,  1.9, 0.11, -0.9),
     ])
-    polished_edge = s.maximum(
-        s.mul(handling, outer_rim, s.ramp(grime, 0.24, 0.60)),
-        s.mul(guides, s.ramp(wash, 0.32, 0.66))
+    scrub = s.mul(
+        deck, scrub,
+        s.ramp(grit, 0.27, 0.65, 0.35, 1.0)
     )
-    s.paint("#F1EBD1", polished_edge, 0.77, "Rope and hand polishing")
+    s.paint("#93968B", scrub, 0.39, "Dragged rough polymer scuffs")
 
-    # Sidewall deposits are stretched along the moulded skirt.
-    side_coordinates = s.vec("MULTIPLY", p, (0.66, 0.66, 2.5))
-    side_stain = s.noise(
-        side_coordinates, 31.0, 3.0, 0.61, 0.26, "Skirt runoff"
-    )
-    side_soil = s.mul(
-        lower,
-        s.ramp(s.add(side_stain, s.mul(age, 0.28)), 0.32, 0.81)
-    )
-    s.paint("#8E896F", side_soil, 0.45, "Weathered underside and skirt")
-    s.paint("#72694F", s.mul(bottom, dirt_field), 0.52,
-            "Contaminated bottom return")
-    s.paint("#E8E5CE", s.mul(edge, handling, breakup), 0.68,
-            "Polished skirt edges")
+    # The open panel carries only a few low-contrast handling marks.
+    isolated_dark = s.abrasions(scratch_p, [
+        (-281, -190, -209, -159, 1.82,  2.4, 0.07, -1.2),
+        (-236, -222, -198, -182, 1.70, -1.5, 0.11,  0.8),
+        ( 113, -141,  165, -116, 1.74, -2.2, 0.13, -0.8),
+        ( 229,  159,  264,  110, 1.78,  1.5, 0.05,  1.1),
+        (-240,  181, -193,  184, 1.72, -1.3, 0.08, -0.5),
+        ( -62,   71,  -15,   53, 1.68,  1.6, 0.12,  0.9),
+        (  44,  -64,   69,  -83, 1.70, -1.0, 0.06, -0.4),
+    ])
+    isolated_pale = s.abrasions(scratch_p, [
+        (-267, -117, -212, -155, 1.79, -2.3, 0.08,  0.9),
+        (-158, -126, -112, -130, 1.69,  1.4, 0.12, -0.5),
+        ( 143, -163,  202, -133, 1.77,  2.0, 0.11,  0.7),
+        ( 210,  191,  259,  154, 1.82, -2.1, 0.09, -0.8),
+        (-288,   83, -265,  133, 1.77,  1.8, 0.05,  0.8),
+        ( -89,  -38,  -42,  -22, 1.69, -1.2, 0.12,  0.5),
+    ])
 
-    # A partial worn deck-boot transfer. Local coordinates follow the
-    # boot axis. The pressure pattern breaks up across the sole.
-    boot_q = s.warp(p, 26.0, 0.016, 2.1)
-    boot_q = s.vec("SUBTRACT", boot_q, (-0.070, -0.007, 0.0))
-    u = s.dot(boot_q, (0.8660254, -0.5, 0.0))
-    v = s.dot(boot_q, (0.5, 0.8660254, 0.0))
-    au = s.abs(u)
-
-    heel_envelope = s.mul(
-        s.fall(au, 0.032, 0.049),
-        s.band(v, -0.083, 0.022, 0.038)
+    isolated_dark = s.mul(
+        deck, isolated_dark,
+        s.ramp(local_wear, 0.26, 0.65, 0.63, 1.0)
     )
-    heel_angle = s.mad(au, 0.29, v)
-    heel_lands = s.maximum(
-        s.band(heel_angle, -0.103, 0.0037, 0.0090),
-        s.band(heel_angle, -0.084, 0.0046, 0.0100),
-        s.band(s.mad(u, -0.17, v), -0.062, 0.0035, 0.0095)
-    )
-    heel = s.mul(heel_envelope, heel_lands)
-
-    forefoot_envelope = s.mul(
-        s.fall(au, 0.033, 0.052),
-        s.band(v, 0.059, 0.034, 0.068)
-    )
-    forefoot_angle = s.sub(v, s.mul(au, 0.44))
-    forefoot_lands = s.maximum(
-        s.band(forefoot_angle, 0.009, 0.0033, 0.0088),
-        s.band(forefoot_angle, 0.030, 0.0041, 0.0105),
-        s.band(forefoot_angle, 0.055, 0.0039, 0.0096),
-        s.band(s.mad(u, 0.19, v), 0.093, 0.0045, 0.0120)
+    isolated_pale = s.mul(
+        deck, isolated_pale,
+        s.ramp(grit, 0.29, 0.66, 0.64, 1.0)
     )
 
-    sole_gap = s.ramp(au, 0.0020, 0.0090, 0.12, 1.0)
-    sole = s.maximum(
-        heel, s.mul(forefoot_envelope, forefoot_lands, sole_gap)
+    s.paint("#85877A", isolated_dark, 0.34, "Long shallow scrape")
+    s.paint("#F2EFDF", isolated_pale, 0.58, "Shallow whitened scar")
+
+    # --------------------------------------------------------------
+    # Unequal deep gouges with fractured shoulders
+    # --------------------------------------------------------------
+
+    gouge_p = s.warp(plane, 0.043, 2.2, 1.4)
+    gouge_p = s.warp(gouge_p, 0.109, 0.85, 1.0)
+
+    gouges = [
+        s.gouge(
+            gouge_p, -275, -215, -211, -194,
+            2.51, 2.6, -1.6, fracture, grit
+        ),
+        s.gouge(
+            gouge_p, 263, 61, 285, 119,
+            2.32, -2.5, 1.4, fracture, local_wear
+        ),
+        s.gouge(
+            gouge_p, 89, -223, 137, -214,
+            2.71, -1.5, -0.9, fracture, grit
+        ),
+        s.gouge(
+            gouge_p, -117, 213, -92, 229,
+            2.21, 1.2, 0.6, fracture, local_wear
+        ),
+    ]
+
+    channels = s.mul(deck, s.maximum(*(g[0] for g in gouges)))
+    floors = s.mul(deck, s.maximum(*(g[1] for g in gouges)))
+    raised_lips = s.mul(deck, s.maximum(*(g[2] for g in gouges)))
+
+    side_tears = s.abrasions(gouge_p, [
+        (-249, -207, -238, -197, 1.68, -0.6, 0.09,  0.4),
+        (-226, -200, -214, -199, 1.68,  0.5, 0.04, -0.3),
+        ( 274,   85,  281,   99, 1.68, -0.9, 0.11,  0.3),
+        ( 108, -222,  119, -216, 1.67,  0.6, 0.08, -0.3),
+    ])
+    side_tears = s.mul(deck, side_tears)
+
+    packed_dirt = s.mul(
+        floors, s.ramp(grit, 0.28, 0.68, 0.67, 1.0)
     )
-    rubber_transfer = s.mul(
+
+    s.paint("#909083", channels, 0.65, "Compressed polymer channels")
+    s.paint("#514D40", packed_dirt, 0.78, "Dirt retained in deep scores")
+    s.paint("#F0EBD9", raised_lips, 0.81, "Displaced polyethylene lips")
+    s.paint("#EDE9D7", side_tears, 0.69, "Torn gouge margins")
+
+    # --------------------------------------------------------------
+    # Broken, narrow accumulations of grey-brown grime
+    # --------------------------------------------------------------
+
+    variance = s.mad(grit, 1.28, -0.64)
+
+    seam_pressure = s.ramp(
+        s.add(s.mul(grit, 0.54), s.mul(local_wear, 0.46)),
+        0.36, 0.65, 0.08, 1.0
+    )
+    accumulated = s.ramp(
+        pressure, 0.35, 0.63, 0.17, 1.0
+    )
+
+    strip_seam = s.mul(
         deck,
-        sole,
-        s.ramp(s.add(grime, s.mul(breakup, 0.42)), 0.52, 0.89),
-        s.ramp(wash, 0.25, 0.66, 0.30, 1.0)
+        s.band(s.add(strip_distance, variance), 0.75, 1.10, 2.35),
+        seam_pressure,
+        accumulated
     )
-    rubber_haze = s.mul(
+
+    guide_seam = s.mul(
         deck,
-        s.maximum(heel_envelope, forefoot_envelope),
-        s.ramp(grime, 0.36, 0.65)
+        s.band(s.add(lug_distance, variance), 1.05, 1.10, 2.85),
+        s.ramp(grit, 0.27, 0.65, 0.26, 1.0),
+        s.ramp(pressure, 0.32, 0.61, 0.41, 1.0)
     )
-    s.paint("#77796A", rubber_haze, 0.17, "Dragged rubber haze")
-    s.paint("#434A42", rubber_transfer, 0.56, "Partial boot tread transfer")
 
-    # Localised, low-contrast scratches. Abrasion width stays independent
-    # of mark length. Each narrow groove has a soft, continuous core.
-    cuts = s.abrasions(scratch_q, [
-        (-0.292, -0.182, -0.164, -0.131, 0.0030,  0.0031, 0.08),
-        (-0.231, -0.208, -0.191, -0.154, 0.0028, -0.0017, 0.02),
-        (-0.199, -0.143, -0.174, -0.119, 0.0034,  0.0011, 0.04),
-        ( 0.112, -0.139,  0.174, -0.107, 0.0031, -0.0024, 0.10),
-        ( 0.267,  0.029,  0.253,  0.105, 0.0028,  0.0024, 0.05),
-        (-0.246,  0.170, -0.192,  0.182, 0.0033, -0.0017, 0.13),
-    ])
-    cuts = s.mul(
-        cuts, deck,
-        s.ramp(wash, 0.24, 0.68, 0.52, 1.0)
+    diagonal_seam = s.mul(
+        deck,
+        s.band(s.add(diagonal_distance, variance), 0.6, 1.10, 2.30),
+        s.ramp(pressure, 0.43, 0.64),
+        seam_pressure
     )
-    light_scars = s.abrasions(scratch_q, [
-        (-0.277, -0.112, -0.215, -0.166, 0.0033, -0.0025, 0.04),
-        (-0.165, -0.120, -0.117, -0.127, 0.0045,  0.0014, 0.11),
-        ( 0.141, -0.158,  0.208, -0.118, 0.0034,  0.0021, 0.07),
-        ( 0.221,  0.170,  0.259,  0.133, 0.0036, -0.0019, 0.13),
-        (-0.283,  0.077, -0.254,  0.135, 0.0031,  0.0027, 0.07),
-    ])
-    light_scars = s.mul(
-        light_scars, deck,
-        s.ramp(grime, 0.26, 0.62, 0.56, 1.0)
-    )
-    s.paint("#79735E", cuts, 0.27, "Dirt embedded in shallow cuts")
-    s.paint("#F6F0D7", light_scars, 0.56, "Stress-whitened plastic")
 
-    dragged_rubber = s.abrasions(scratch_q, [
-        (-0.162, -0.110, -0.087, -0.092, 0.0073,  0.0034, 0.08),
-        (-0.063,  0.043, -0.008,  0.079, 0.0065, -0.0030, 0.04),
-        ( 0.102, -0.166,  0.157, -0.151, 0.0056,  0.0018, 0.14),
-    ])
-    dragged_rubber = s.mul(
-        deck, dragged_rubber,
-        s.ramp(grime, 0.31, 0.67, 0.24, 1.0)
+    latch_seam = s.mul(
+        s.band(s.add(latch_distance, variance), 1.0, 1.23, 3.45),
+        s.ramp(z, 33.0, 41.0),
+        s.ramp(grit, 0.25, 0.66, 0.48, 1.0)
     )
-    s.paint("#596054", dragged_rubber, 0.28, "Smeared boot rubber")
 
-    # Thin organic films follow a dragged direction. Irregular flow
-    # boundaries and selective gloss keep these deposits shallow.
-    film_u = s.dot(q, (0.884, -0.468, 0.0))
-    film_v = s.dot(q, (0.468, 0.884, 0.0))
-    film_p = s.combine(s.mul(film_u, 0.46), s.mul(film_v, 1.88), z)
-    film_noise = s.noise(
-        film_p, 22.0, 3.3, 0.60, 0.48, "Dragged fish residue"
+    latch_sides = s.mul(
+        s.band(lx, 21.2, 1.20, 3.35),
+        s.ramp(ay, 259.5, 267.7),
+        s.interval(z, 33.0, 49.8, 4.0),
+        seam_pressure
     )
-    film_area = s.patches(q, [
-        ( 0.099,  0.070, 0.129, 0.050, -29.0),
-        ( 0.175,  0.016, 0.075, 0.022, -21.0),
-        ( 0.038,  0.116, 0.050, 0.022, -16.0),
-        (-0.230,  0.058, 0.066, 0.031, 66.0),
-        ( 0.235, -0.206, 0.046, 0.020, -14.0),
-    ])
-    film = s.mul(
-        deck, film_area,
-        s.ramp(s.add(film_noise, s.mul(grime, 0.30)), 0.46, 0.81)
-    )
-    old_film = s.mul(
-        film,
-        s.ramp(s.add(breakup, s.mul(wash, 0.50)), 0.62, 0.94)
-    )
-    s.paint("#A7A67B", film, 0.28, "Thin fish slime")
-    s.paint("#777B53", old_film, 0.32, "Dried organic material")
 
-    salt_area = s.maximum(
-        s.mul(outer_rim, s.ramp(age, 0.32, 0.68)),
-        s.patches(q, [
-            (-0.253,  0.187, 0.079, 0.033, -22.0),
-            ( 0.179, -0.207, 0.071, 0.026, 13.0),
-            ( 0.281,  0.055, 0.078, 0.023, 87.0),
-            (-0.117, -0.230, 0.086, 0.022, -5.0),
-        ])
-    )
+    s.paint("#837C69", strip_seam, 0.55, "Dirt beside bearing lands")
+    s.paint("#8C8571", diagonal_seam, 0.35, "Stiffener sediment")
+    s.paint("#736B58", guide_seam, 0.68, "Corner guide deposits")
+    s.paint("#665E4D", latch_seam, 0.78, "Latch shoe contamination")
+    s.paint("#776D58", latch_sides, 0.68, "Dirty latch margins")
+
     salt = s.mul(
-        salt_area,
-        s.ramp(s.add(breakup, s.mul(grime, 0.47)), 0.66, 0.95)
+        s.maximum(strip_seam, guide_seam, latch_seam),
+        s.ramp(fracture, 0.46, 0.67)
     )
-    s.paint("#F1EEDB", salt, 0.71, "Dried sea salt")
+    s.paint("#F1EDDC", salt, 0.50, "Salt lodged in surface seams")
 
-    wet = s.mul(
-        s.ramp(age, 0.29, 0.68),
-        s.ramp(wash, 0.25, 0.64)
+    # --------------------------------------------------------------
+    # One irregular, incomplete water tide line
+    # --------------------------------------------------------------
+
+    water_p = s.warp(plane, 0.013, 19.0, 2.0)
+    water_p = s.warp(water_p, 0.048, 3.8, 1.3)
+    wx, wy, unused = s.xyz(water_p)
+    water_u = s.sub(wx, 104.0)
+
+    water_height = s.add(
+        95.0,
+        s.mul(water_u, -0.206),
+        s.mul(water_u, water_u, -0.00173)
     )
-    rough = s.mad(grain, 0.105, 0.405)
-    rough = s.mad(wet, -0.165, rough)
-    rough = s.mad(contact, -0.115, rough)
-    rough = s.mad(rib_wear, -0.062, rough)
-    rough = s.mad(polished_edge, -0.105, rough)
-    rough = s.mad(film, -0.205, rough)
-    rough = s.mad(old_film, 0.075, rough)
-    rough = s.mad(salt, 0.175, rough)
-    rough = s.mad(rubber_transfer, 0.125, rough)
-    rough = s.mad(hinge_soil, 0.10, rough)
-    rough = s.mad(cuts, 0.085, rough)
-    rough = s.clamp(rough, 0.165, 0.85)
+    water_distance = s.sub(wy, water_height)
 
-    height = s.mad(grain, 0.27, 0.27)
-    height = s.mad(micro, 0.12, height)
-    height = s.mad(salt, 0.23, height)
-    height = s.mad(old_film, 0.085, height)
-    height = s.mad(cuts, -0.48, height)
-    height = s.mad(light_scars, -0.29, height)
-    height = s.mad(rubber_transfer, 0.055, height)
+    tide_extent = s.mul(
+        s.interval(wx, 32.0, 190.0, 25.0),
+        s.ramp(local_wear, 0.28, 0.62, 0.30, 1.0),
+        deck
+    )
+    tide = s.mul(
+        s.band(water_distance, 0.0, 1.10, 2.65),
+        tide_extent
+    )
+    dry_side = s.mul(
+        s.interval(water_distance, -6.0, -1.0, 6.0),
+        tide_extent
+    )
 
-    return s.finish(rough, 0.0, height, 0.00034, 0.43)
+    s.paint("#B6AB8D", dry_side, 0.11, "Drying residue")
+    s.paint("#95886C", tide, 0.29, "Faint irregular water edge")
 
+    # --------------------------------------------------------------
+    # Two brown drips turning over the front edge
+    # --------------------------------------------------------------
+
+    front_distance = s.add(
+        s.sub(-270.0, y),
+        s.sub(50.0, z)
+    )
+    front_only = s.mul(
+        s.fall(y, -261.0, -247.0),
+        s.ramp(z, 22.5, 26.0)
+    )
+
+    drip_p = s.combine(x, front_distance, 0.0)
+    drip_p = s.warp(drip_p, 0.043, 2.9, 1.4)
+
+    drip_a = s.abrasion(
+        drip_p, -143.5, -13.5, -137.5, 19.8,
+        2.03, -1.6, 0.045, 0.75
+    )
+    drip_b = s.abrasion(
+        drip_p, 65.4, -8.2, 61.5, 13.5,
+        1.77, 1.1, 0.025, -0.6
+    )
+
+    drop_a = s.ellipse(
+        drip_p, -137.7, 17.2, 3.2, 4.3, -10.0, 0.25
+    )
+    drop_b = s.ellipse(
+        drip_p, 61.7, 11.9, 2.55, 3.4, 14.0, 0.19
+    )
+    drips = s.mul(
+        front_only,
+        s.maximum(drip_a, drip_b, drop_a, drop_b),
+        s.ramp(grit, 0.24, 0.66, 0.63, 1.0)
+    )
+
+    s.paint("#94734D", drips, 0.56, "Two dried brown runoff trails")
+    s.paint(
+        "#775737",
+        s.mul(front_only, s.maximum(drop_a, drop_b)),
+        0.35, "Dried drip ends"
+    )
+
+    # --------------------------------------------------------------
+    # Partial rubber glove transfer
+    # --------------------------------------------------------------
+
+    glove_p = s.warp(plane, 0.022, 6.8, 1.8)
+    glove_fingers = s.abrasions(glove_p, [
+        (-185, -85, -137, -55, 5.2,  3.7, 0.10, -1.8),
+        (-174, -99, -124, -74, 6.2, -2.3, 0.05,  1.1),
+        (-155, -109, -116, -87, 5.1, 2.1, 0.12, -0.7),
+        (-137, -115, -110, -102, 4.1, -1.8, 0.06, 0.8),
+        (-188, -69, -163, -58, 4.3, -1.7, 0.07, -0.5),
+    ])
+
+    palm_drag = s.abrasions(glove_p, [
+        (-204, -116, -160, -83, 11.2,  4.5, 0.08, -2.1),
+        (-197, -130, -166, -110, 8.8, -2.3, 0.13,  1.4),
+        (-177, -136, -149, -120, 6.6,  2.0, 0.06, -0.7),
+    ])
+
+    glove_u = s.dot(glove_p, (0.850, 0.527, 0.0))
+    glove_v = s.dot(glove_p, (-0.527, 0.850, 0.0))
+    glove_coords = s.combine(
+        s.mul(glove_u, 0.48), s.mul(glove_v, 2.10), 0.0
+    )
+    streak_noise = s.noise(
+        glove_coords, 0.060, 1.8, 0.54, 0.19,
+        "Interrupted rubber streaks"
+    )
+    glove_breakup = s.mul(
+        s.ramp(streak_noise, 0.40, 0.60),
+        s.ramp(local_wear, 0.34, 0.59, 0.05, 1.0),
+        s.ramp(grit, 0.26, 0.65, 0.53, 1.0)
+    )
+    glove = s.mul(
+        deck,
+        s.maximum(glove_fingers, s.mul(palm_drag, 0.84)),
+        glove_breakup
+    )
+
+    s.paint("#64665C", glove, 0.61, "Partial rubber glove transfer")
+
+    # --------------------------------------------------------------
+    # Rim impacts, nicks and stress whitening
+    # --------------------------------------------------------------
+
+    corner_region = s.mul(
+        s.ramp(ax, 253.0, 311.0),
+        s.ramp(ay, 189.0, 250.0)
+    )
+
+    rim_region = s.maximum(
+        s.mul(edge, s.ramp(z, 34.0, 48.0)),
+        s.mul(guide, 0.86)
+    )
+    stress_region = s.mul(
+        corner_region, rim_region,
+        s.ramp(local_wear, 0.33, 0.63, 0.12, 1.0)
+    )
+    stress = s.mul(
+        stress_region,
+        s.ramp(fracture, 0.29, 0.65, 0.45, 1.0)
+    )
+    s.paint("#F6F1E0", stress, 0.81, "Cold-worked corner whitening")
+
+    rim_v = s.add(edge_distance, s.sub(50.0, z))
+    corner_u = s.add(
+        s.sub(ax, ay),
+        s.mul(s.ramp(x, -10.0, 10.0), 193.0),
+        s.mul(s.ramp(y, -10.0, 10.0), 357.0)
+    )
+    rim_p = s.combine(corner_u, rim_v, 0.0)
+
+    edge_nicks = s.scratch_layer(
+        rim_p, 21.0, 21.0, 28.0, 68.0, 0.62, PI, 0.15
+    )
+    edge_nicks = s.mul(
+        edge_nicks,
+        corner_region,
+        s.ramp(edge_distance, -12.0, -2.0),
+        s.ramp(z, 25.0, 40.0)
+    )
+
+    dent_p = s.warp(plane, 0.038, 3.5, 1.5)
+    dents = s.patches(dent_p, [
+        (-318, -258, 7.0, 3.8,  39, 0.09),
+        (-305, -261, 4.4, 3.4, -11, 0.13),
+        ( 319, -251, 5.4, 3.5,  64, 0.11),
+        ( 326, -230, 3.5, 6.6,  18, 0.10),
+        ( 311,  256, 8.1, 3.9, -18, 0.14),
+        (-316,  252, 4.2, 6.0,  48, 0.11),
+        (-325,  220, 3.5, 4.9, -13, 0.17),
+    ])
+    dents = s.mul(dents, s.ramp(z, 43.0, 50.0))
+
+    guide_damage = s.mul(
+        guide,
+        s.maximum(short_a, drag_b, short_c),
+        s.ramp(fracture, 0.24, 0.63, 0.45, 1.0)
+    )
+
+    s.paint("#ACA99B", dents, 0.56, "Small impact depressions")
+    s.paint("#F9F6E8", edge_nicks, 0.87, "Nicked exposed edge")
+    s.paint("#FAF5E3", guide_damage, 0.84, "Damaged guide edges")
+    s.paint("#F1ECD8", guide_top, 0.26, "Rubbed guide crowns")
+
+    # Localized lateral handling damage on the exposed vertical wall.
+    front_wall_p = s.combine(x, z, 0.0)
+    side_wall_p = s.combine(y, z, 0.0)
+
+    front_scuffs = s.abrasions(front_wall_p, [
+        (-309, 40, -278, 34, 1.79,  1.1, 0.09, -0.5),
+        (-243, 32, -220, 38, 1.72, -0.8, 0.07,  0.4),
+        ( -87, 43,  -54, 40, 1.74,  1.0, 0.10, -0.5),
+        ( 181, 37,  195, 33, 1.72, -0.6, 0.08,  0.3),
+        ( 267, 33,  302, 40, 1.85,  1.1, 0.05, -0.7),
+    ])
+    rear_scuffs = s.abrasions(front_wall_p, [
+        (-302, 36, -272, 41, 1.73,  1.2, 0.08, -0.5),
+        (-191, 43, -174, 38, 1.74, -0.7, 0.12,  0.4),
+        ( 207, 34,  237, 39, 1.80, -1.1, 0.07, -0.5),
+    ])
+    side_scuffs = s.abrasions(side_wall_p, [
+        (-239, 39, -191, 33, 1.86, -1.4, 0.04,  0.7),
+        (-155, 34, -134, 39, 1.70,  0.9, 0.10, -0.4),
+        (  70, 41,  108, 36, 1.76,  1.2, 0.07,  0.6),
+        ( 190, 36,  224, 41, 1.74, -0.9, 0.12, -0.5),
+    ])
+
+    wall_damage = s.mul(
+        s.maximum(
+            s.mul(front_scuffs, s.fall(y, -269.0, -265.0)),
+            s.mul(rear_scuffs, s.ramp(y, 265.0, 269.0)),
+            s.mul(side_scuffs, s.ramp(ax, 325.0, 329.0))
+        ),
+        s.interval(z, 27.0, 45.0, 3.0),
+        s.ramp(grit, 0.23, 0.65, 0.54, 1.0)
+    )
+    s.paint("#96958A", wall_damage, 0.40, "Sidewall handling scars")
+
+    # --------------------------------------------------------------
+    # Damp underside, clean central panel and skirt film
+    # --------------------------------------------------------------
+
+    side_selection = s.ramp(
+        s.sub(ax, ay), 54.0, 66.0
+    )
+    along_wall = s.add(
+        s.mul(x, s.sub(1.0, side_selection)),
+        s.mul(y, side_selection)
+    )
+    wall_offset = s.add(
+        s.mul(s.ramp(x, -10.0, 10.0), 401.0),
+        s.mul(s.ramp(y, -10.0, 10.0), 783.0)
+    )
+    along_wall = s.add(along_wall, wall_offset)
+
+    skirt_p = s.combine(
+        along_wall, s.mul(z, 0.24), 137.0
+    )
+    runoff = s.noise(
+        skirt_p, 0.077, 1.5, 0.50, 0.07,
+        "Short vertical runoff traces"
+    )
+
+    film_p = s.combine(
+        s.mul(along_wall, 0.54),
+        s.mul(z, 2.25),
+        723.0
+    )
+    film_detail = s.noise(
+        film_p, 0.042, 1.8, 0.51, 0.13,
+        "Thin residue along skirt"
+    )
+
+    inner_wall = s.mul(
+        s.band(edge_distance, -5.6, 1.3, 4.3),
+        underside
+    )
+    underside_drips = s.mul(
+        s.maximum(skirt, inner_wall),
+        s.ramp(runoff, 0.50, 0.66),
+        s.fall(z, 26.0, 37.5)
+    )
+    slime = s.mul(
+        s.maximum(inner_wall, s.mul(skirt, 0.64)),
+        s.ramp(film_detail, 0.36, 0.61, 0.12, 1.0),
+        s.fall(z, 25.0, 35.0)
+    )
+
+    s.paint("#DBDECF", underside, 0.26, "Sheltered underside resin")
+    s.paint("#999D86", underside_drips, 0.30, "Damp underside traces")
+    s.paint("#9B9F79", slime, 0.25, "Thin organic skirt film")
+    s.paint(
+        "#8B8874",
+        s.mul(bottom_return, s.ramp(grit, 0.41, 0.64)),
+        0.35, "Contaminated lower return"
+    )
+
+    # --------------------------------------------------------------
+    # Polyethylene roughness and shallow normal relief
+    # --------------------------------------------------------------
+
+    rough = s.mad(grain, 0.049, 0.485)
+    rough = s.mad(fine, 0.022, rough)
+    rough = s.mad(exposure, 0.025, rough)
+    rough = s.mad(worn_land, 0.075, rough)
+    rough = s.mad(polished_high, -0.065, rough)
+    rough = s.mad(pressure_scrapes, 0.074, rough)
+    rough = s.mad(pale_scratches, 0.090, rough)
+    rough = s.mad(dirty_scratches, 0.115, rough)
+    rough = s.mad(scrub, 0.083, rough)
+    rough = s.mad(isolated_dark, 0.084, rough)
+    rough = s.mad(isolated_pale, 0.065, rough)
+    rough = s.mad(channels, 0.124, rough)
+    rough = s.mad(raised_lips, 0.114, rough)
+    rough = s.mad(strip_seam, 0.082, rough)
+    rough = s.mad(guide_seam, 0.092, rough)
+    rough = s.mad(latch_seam, 0.061, rough)
+    rough = s.mad(salt, 0.134, rough)
+    rough = s.mad(tide, 0.072, rough)
+    rough = s.mad(drips, 0.085, rough)
+    rough = s.mad(glove, 0.102, rough)
+    rough = s.mad(stress, 0.045, rough)
+    rough = s.mad(edge_nicks, 0.103, rough)
+    rough = s.mad(guide_damage, 0.082, rough)
+    rough = s.mad(wall_damage, 0.073, rough)
+    rough = s.mad(underside, -0.139, rough)
+    rough = s.mad(underside_drips, -0.075, rough)
+    rough = s.mad(slime, -0.161, rough)
+    rough = s.clamp(rough, 0.205, 0.83)
+
+    height = s.mad(grain, 0.067, 0.49)
+    height = s.mad(fine, 0.030, height)
+    height = s.mad(pressure_scrapes, -0.045, height)
+    height = s.mad(pale_scratches, -0.124, height)
+    height = s.mad(dirty_scratches, -0.184, height)
+    height = s.mad(scrub, -0.071, height)
+    height = s.mad(isolated_dark, -0.175, height)
+    height = s.mad(isolated_pale, -0.126, height)
+    height = s.mad(channels, -0.398, height)
+    height = s.mad(floors, -0.198, height)
+    height = s.mad(raised_lips, 0.293, height)
+    height = s.mad(side_tears, 0.108, height)
+    height = s.mad(edge_nicks, -0.330, height)
+    height = s.mad(dents, -0.465, height)
+    height = s.mad(guide_damage, -0.180, height)
+    height = s.mad(wall_damage, -0.155, height)
+    height = s.mad(strip_seam, 0.030, height)
+    height = s.mad(guide_seam, 0.046, height)
+    height = s.mad(salt, 0.050, height)
+    height = s.mad(tide, 0.022, height)
+    height = s.mad(drips, 0.033, height)
+    height = s.mad(glove, 0.018, height)
+    height = s.mad(slime, 0.029, height)
+
+    return s.finish(rough, 0.0, height, 0.00061, 0.55)
+
+
+# --------------------------------------------------------------------
+# Red-orange moulded latch polymer
+# --------------------------------------------------------------------
 
 def make_latch_material():
-    s = Surface("ToteLid | Worn orange latch polymer", "#C95217")
+    s = Surface("ToteLid | Faded red-orange latch plastic", "#DA4B20")
     p = s.p
     x, y, z = s.xyz(p)
     ax, ay = s.abs(x), s.abs(y)
-    lx = s.abs(s.sub(ax, 0.210))
+    lx = s.abs(s.sub(ax, 210.0))
 
-    faded = s.noise(p, 15.0, 3.5, 0.61, 0.34, "UV pigment fading")
-    grime = s.noise(p, 48.0, 3.2, 0.61, 0.28, "Hinge contamination")
-    wear = s.noise(p, 107.0, 2.3, 0.55, 0.14, "Contact damage")
-    grain = s.noise(p, 285.0, 1.6, 0.54, 0.0, "Polymer grain")
+    grain = s.noise(
+        p, 0.465, 1.0, 0.48, 0.0, "Fine moulded polymer grain"
+    )
+    grit = s.noise(
+        p, 0.115, 1.9, 0.55, 0.08, "Dirt retained in recesses"
+    )
+    wear = s.noise(
+        p, 0.072, 1.7, 0.53, 0.08, "Unequal handling pressure"
+    )
 
-    s.paint("#E88740", s.ramp(faded, 0.26, 0.72), 0.64,
-            "Faded orange pigment")
-    s.paint("#9C3718", s.ramp(grime, 0.31, 0.72), 0.34,
-            "Stained polymer")
+    top_fade = s.ramp(z, 27.0, 52.2)
+    sun_side = s.ramp(
+        s.add(s.mul(x, 0.72), s.mul(y, 0.48)),
+        -300.0, 300.0, 0.76, 1.0
+    )
+    exposed = s.mul(top_fade, sun_side)
 
-    hinge = s.mul(
-        s.band(z, 0.0422, 0.0038, 0.0125),
-        s.fall(ay, 0.270, 0.279)
+    s.paint("#F47853", exposed, 0.75, "Sun-faded upper orange")
+    s.paint(
+        "#FA9A78", s.ramp(z, 47.0, 52.3), 0.68,
+        "Pink-orange exposed shoe"
     )
-    recess = s.mul(
-        s.fall(lx, 0.010, 0.016),
-        s.ramp(z, 0.004, 0.009),
-        s.fall(z, 0.025, 0.033),
-        s.fall(ay, 0.27745, 0.27930)
-    )
-    interior = s.fall(ay, 0.2655, 0.275)
-    soil = s.mul(
-        s.maximum(hinge, s.mul(interior, 0.83), s.mul(recess, 0.76)),
-        s.ramp(s.add(grime, s.mul(wear, 0.45)), 0.40, 0.87)
-    )
-    s.paint("#493A29", soil, 0.79, "Dark sheltered hinge grime")
-    s.paint("#79391D", recess, 0.19, "Dirty thumb field")
+    s.paint("#ED7547", grain, 0.024, "Fine plastic grain")
 
-    edges = s.maximum(
-        s.ramp(lx, 0.0158, 0.0213),
-        s.fall(z, 0.0004, 0.0082),
-        s.ramp(ay, 0.2778, 0.2796),
-        s.ramp(z, 0.0485, 0.0525)
+    recess_distance = s.rounded_box(
+        lx, z, 0.0, 17.35, 15.0, 10.9, 2.85
     )
-    polished = s.mul(
-        edges,
-        s.ramp(s.add(wear, s.mul(faded, 0.37)), 0.54, 0.88)
+    recess_edge = s.mul(
+        s.band(recess_distance, 0.1, 1.10, 2.55),
+        s.interval(ay, 277.2, 279.0, 0.65)
     )
-    s.paint("#F1A362", polished, 0.78, "Worn latch corners")
+    recess_floor = s.mul(
+        s.fall(recess_distance, -2.0, 0.3),
+        s.band(ay, 277.65, 0.28, 1.10)
+    )
 
-    impact = s.mul(
-        s.fall(z, 0.001, 0.012),
-        s.ramp(grime, 0.29, 0.66)
+    rib_a = s.rounded_box(
+        lx, z, 0.0, 13.0, 11.65, 2.12, 1.2
     )
-    s.paint("#6E391F", impact, 0.52, "Dirty catch ends")
-
-    salt = s.mul(
-        s.ramp(wear, 0.51, 0.72),
-        s.ramp(faded, 0.42, 0.69),
-        edges
+    rib_b = s.rounded_box(
+        lx, z, 0.0, 21.4, 10.85, 2.12, 1.2
     )
-    s.paint("#E9C595", salt, 0.50, "Salt on worn polymer")
+    rib_roots = s.mul(
+        s.band(s.minimum(rib_a, rib_b), 0.6, 1.05, 2.1),
+        s.band(ay, 277.65, 0.45, 1.35)
+    )
 
-    front_p = s.combine(x, z, y)
+    hinge_z = s.band(z, 42.2, 4.6, 8.2)
+    hinge_gaps = s.mul(
+        hinge_z,
+        s.band(lx, 12.46, 1.10, 2.75)
+    )
+    hinge_back = s.mul(
+        hinge_z,
+        s.fall(ay, 270.0, 274.3)
+    )
+    tongue_seat = s.mul(
+        s.band(z, 33.7, 1.2, 3.5),
+        s.fall(lx, 11.4, 14.1),
+        s.fall(ay, 277.0, 279.4)
+    )
+    interior = s.mul(
+        s.fall(ay, 265.0, 272.2),
+        s.fall(z, 40.0, 50.0)
+    )
+
+    grime = s.mul(
+        s.maximum(
+            recess_edge,
+            rib_roots,
+            hinge_gaps,
+            hinge_back,
+            tongue_seat,
+            s.mul(interior, 0.59)
+        ),
+        s.ramp(grit, 0.25, 0.67, 0.39, 1.0)
+    )
+
+    s.paint("#A94223", recess_floor, 0.29, "Sheltered thumb field")
+    s.paint("#594332", grime, 0.72, "Embedded hinge and recess dirt")
+
+    finger_edge = s.maximum(
+        s.mul(
+            s.fall(z, 1.1, 8.1),
+            s.ramp(ay, 273.0, 278.7)
+        ),
+        s.mul(
+            s.ramp(lx, 17.0, 21.1),
+            s.ramp(ay, 274.0, 279.0)
+        ),
+        s.mul(
+            s.ramp(ay, 278.8, 279.5),
+            s.fall(z, 24.0, 33.0)
+        )
+    )
+
+    finger_wear = s.mul(
+        finger_edge,
+        s.ramp(wear, 0.32, 0.66, 0.18, 1.0)
+    )
+    s.paint("#F39869", finger_wear, 0.56, "Finger-polished orange")
+
+    front_p = s.combine(x, z, 0.0)
+    back_p = s.combine(s.add(x, 132.0), z, 0.0)
+
+    small_front = s.scratch_layer(
+        front_p, 20.5, 20.5, -19.0, 83.0, 0.29, PI, 0.14
+    )
+    small_back = s.scratch_layer(
+        back_p, 24.0, 24.0, 43.0, 89.0, 0.31, PI, 0.17
+    )
+
     front = s.abrasions(front_p, [
-        (-0.226, 0.009, -0.203, 0.021, 0.0028,  0.0014, 0.03),
-        ( 0.198, 0.028,  0.223, 0.022, 0.0027, -0.0011, 0.06),
-        ( 0.211, 0.005,  0.227, 0.011, 0.0026,  0.0010, 0.05),
+        (-228,  9, -204, 19, 1.77,  1.6, 0.03, -0.6),
+        (-220,  4, -204,  7, 1.66, -1.1, 0.08,  0.3),
+        (-198, 15, -193, 26, 1.68,  0.8, 0.04, -0.3),
+        ( 195, 28,  223, 22, 1.81, -1.6, 0.06,  0.5),
+        ( 210,  4,  228, 11, 1.76,  1.2, 0.05, -0.4),
+        ( 193, 10,  205, 15, 1.65, -1.0, 0.07,  0.3),
     ])
     back = s.abrasions(front_p, [
-        (-0.218, 0.029, -0.194, 0.013, 0.0028, -0.0017, 0.06),
-        ( 0.192, 0.016,  0.214, 0.010, 0.0027,  0.0015, 0.04),
+        (-218, 29, -194, 13, 1.83, -1.7, 0.06,  0.5),
+        (-224,  6, -210, 12, 1.70,  1.1, 0.07, -0.3),
+        ( 192, 16,  214, 10, 1.75,  1.5, 0.04,  0.5),
+        ( 218,  7,  226, 21, 1.66, -0.9, 0.08, -0.4),
     ])
+
+    front_mask = s.fall(y, -276.0, -267.0)
+    back_mask = s.ramp(y, 267.0, 276.0)
+
+    random_marks = s.mul(
+        finger_edge,
+        s.maximum(
+            s.mul(small_front, front_mask),
+            s.mul(small_back, back_mask)
+        )
+    )
     marks = s.mul(
         s.maximum(
-            s.mul(front, s.fall(y, -0.276, -0.267)),
-            s.mul(back, s.ramp(y, 0.267, 0.276))
+            s.mul(front, front_mask),
+            s.mul(back, back_mask)
         ),
-        s.ramp(ay, 0.274, 0.278)
+        s.ramp(ay, 274.0, 278.0)
     )
-    s.paint("#F1B680", marks, 0.57, "Repeated release damage")
 
-    rough = s.mad(grain, 0.12, 0.326)
-    rough = s.mad(faded, -0.09, rough)
-    rough = s.mad(soil, 0.21, rough)
-    rough = s.mad(polished, 0.054, rough)
-    rough = s.mad(salt, 0.18, rough)
+    s.paint("#F8B78A", random_marks, 0.71, "Finger edge scratches")
+    s.paint("#F8BD95", marks, 0.77, "Repeated release damage")
 
-    height = s.mad(grain, 0.34, 0.25)
-    height = s.mad(wear, 0.13, height)
-    height = s.mad(polished, -0.12, height)
-    height = s.mad(marks, -0.42, height)
-    height = s.mad(salt, 0.18, height)
-    return s.finish(rough, 0.0, height, 0.00025, 0.46)
+    catch_wear = s.mul(
+        s.fall(z, 0.6, 4.5),
+        s.ramp(grit, 0.31, 0.65)
+    )
+    s.paint("#8D4229", catch_wear, 0.53, "Contaminated catch ends")
 
+    salt_trace = s.mul(
+        grime,
+        s.ramp(grit, 0.54, 0.71),
+        s.ramp(z, 20.0, 46.0)
+    )
+    s.paint("#E5C6A5", salt_trace, 0.35, "Salt at hinge margins")
+
+    rough = s.mad(grain, 0.045, 0.330)
+    rough = s.mad(exposed, 0.041, rough)
+    rough = s.mad(grime, 0.184, rough)
+    rough = s.mad(recess_floor, 0.036, rough)
+    rough = s.mad(finger_wear, -0.057, rough)
+    rough = s.mad(random_marks, 0.136, rough)
+    rough = s.mad(marks, 0.151, rough)
+    rough = s.mad(catch_wear, 0.099, rough)
+    rough = s.mad(salt_trace, 0.101, rough)
+    rough = s.clamp(rough, 0.245, 0.74)
+
+    height = s.mad(grain, 0.063, 0.48)
+    height = s.mad(grime, 0.043, height)
+    height = s.mad(random_marks, -0.24, height)
+    height = s.mad(marks, -0.34, height)
+    height = s.mad(catch_wear, -0.105, height)
+    height = s.mad(salt_trace, 0.041, height)
+
+    return s.finish(rough, 0.0, height, 0.00039, 0.52)
+
+
+# --------------------------------------------------------------------
+# Stainless hinge pins
+# --------------------------------------------------------------------
 
 def make_steel_material():
-    s = Surface("ToteLid | Marine stainless pivot pins", "#929B98")
+    s = Surface("ToteLid | Marine stainless pivot pins", "#9BA5A4")
     p = s.p
     x, y, z = s.xyz(p)
-    lx = s.abs(s.sub(s.abs(x), 0.210))
-    tarnish = s.noise(p, 69.0, 3.0, 0.57, 0.21, "Marine tarnish")
-    grain = s.noise(p, 325.0, 1.8, 0.51, 0.0, "Steel surface grain")
-    end = s.ramp(lx, 0.0193, 0.0214)
-    deposit = s.mul(
-        s.ramp(tarnish, 0.42, 0.73),
-        s.ramp(grain, 0.30, 0.65)
+    lx = s.abs(s.sub(s.abs(x), 210.0))
+
+    grain = s.noise(
+        p, 0.385, 1.2, 0.48, 0.0, "Fine steel finish"
+    )
+    corrosion = s.noise(
+        p, 0.117, 2.0, 0.55, 0.16, "Localized marine oxidation"
     )
 
-    s.paint("#485452", s.ramp(tarnish, 0.24, 0.70), 0.71,
-            "Darkened stainless steel")
-    s.paint("#C5CBC3", end, 0.48, "Exposed axle ends")
-    s.paint("#795331", deposit, 0.45, "Marine tea staining")
+    end = s.ramp(lx, 19.5, 21.35)
+    knuckle = s.band(lx, 12.45, 1.15, 3.0)
+    lower = s.fall(z, 40.6, 43.7)
 
-    rough = s.mad(grain, 0.14, 0.18)
-    rough = s.mad(deposit, 0.21, rough)
-    metallic = s.mad(deposit, -0.35, 0.96)
-    return s.finish(rough, metallic, grain, 0.00008, 0.27)
+    rust = s.mul(
+        s.maximum(
+            s.mul(end, lower),
+            s.mul(knuckle, 0.75)
+        ),
+        s.ramp(corrosion, 0.43, 0.64)
+    )
+    old_rust = s.mul(rust, s.ramp(grain, 0.39, 0.65))
+
+    s.paint("#6C7777", knuckle, 0.57, "Dark sheltered steel")
+    s.paint("#C0C8C7", end, 0.43, "Rubbed axle ends")
+    s.paint("#965632", rust, 0.76, "Small marine rust deposits")
+    s.paint("#633F29", old_rust, 0.53, "Dark corrosion pits")
+
+    rough = s.mad(grain, 0.085, 0.209)
+    rough = s.mad(knuckle, 0.094, rough)
+    rough = s.mad(rust, 0.284, rough)
+    metallic = s.mad(rust, -0.77, 0.97)
+    height = s.mad(grain, 0.11, 0.47)
+    height = s.mad(rust, 0.16, height)
+    height = s.mad(old_rust, -0.26, height)
+
+    return s.finish(rough, metallic, height, 0.00016, 0.40)
 
 
 PLASTIC = make_lid_material()
@@ -754,14 +1415,8 @@ def horizontal_ring(hx, hy, radius, z, segments=7):
 
 
 # --------------------------------------------------------------------
-# One-piece lid shell
+# Original one-piece shell
 # --------------------------------------------------------------------
-
-# The first cap is the uninterrupted underside at 34 mm.
-# The straight inner walls are at 324.5 mm and 264.5 mm.
-# Their corner radius also clears the required rectangular opening.
-# The profile descends around the 22 mm skirt return and rises to
-# the horizontal 50 mm top surface.
 
 shell_profile = (
     (0.32450, 0.26450, 0.00420, 0.03400),
@@ -784,7 +1439,7 @@ loft(
 
 
 # --------------------------------------------------------------------
-# Rounded L-shaped corner stacking guides
+# Original rounded L-shaped corner stacking guides
 # --------------------------------------------------------------------
 
 def lug_outline(inset):
@@ -831,7 +1486,7 @@ for sx in (-1, 1):
 
 
 # --------------------------------------------------------------------
-# Shallow moulded bearing strips and diagonal stiffeners
+# Original shallow bearing strips and diagonal stiffeners
 # --------------------------------------------------------------------
 
 wear_spots = (
@@ -937,7 +1592,7 @@ moulded_rib(
 
 
 # --------------------------------------------------------------------
-# External orange flip latches and stainless hinge pins
+# Original external flip latches and stainless hinge pins
 # --------------------------------------------------------------------
 
 def inset_outline(points, distance):
@@ -1024,7 +1679,6 @@ def clip_face_ring(cx, side, depth, cz, half_x, half_z, radius,
 
 
 def make_latch(cx, side):
-    # Fixed shoe over the top edge, entirely beyond the clear opening.
     shoe = [
         (0.26345, 0.04982),
         (0.26685, 0.04982),
@@ -1039,7 +1693,6 @@ def make_latch(cx, side):
     ]
     clip_profile(cx, side, 0.02065, shoe, 0.00038, ORANGE)
 
-    # Rounded 43 mm-wide paddle with a recessed thumb field.
     centre_z = 0.01735
     paddle = []
 
@@ -1077,7 +1730,6 @@ def make_latch(cx, side):
 
         loft(ribs, ORANGE)
 
-    # Return hook under the external tote flange.
     catch = [
         (0.26355, 0.00105),
         (0.26430, 0.00038),
@@ -1132,11 +1784,10 @@ bm.normal_update()
 bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
 bm.normal_update()
 
-for e in bm.edges:
-    if len(e.link_faces) != 2:
+for edge in bm.edges:
+    if len(edge.link_faces) != 2:
         raise RuntimeError("ToteLid contains an open or non-manifold edge.")
 
-# Check the signed volume of every separate closed component.
 bm.faces.ensure_lookup_table()
 visited = set()
 
@@ -1166,6 +1817,9 @@ for root in bm.faces:
         a = points[0]
         for i in range(1, len(points) - 1):
             volume6 += a.dot(points[i].cross(points[i + 1]))
+
+    if abs(volume6) < 1.0e-15:
+        raise RuntimeError("ToteLid contains a zero-volume component.")
 
     if volume6 < 0.0:
         bmesh.ops.reverse_faces(bm, faces=component)
