@@ -205,8 +205,7 @@ namespace Minnow
         static void NetFullBoxes()
         {
             var b=new NetBoat();b.W.IceOpen=true;b.Ring();b.Haul();b.Order(NetOrder.Release);
-            ref var hold=ref b.W.Fishing.Hold;
-            for(int box=0;box<5;box++){for(int i=0;i<4;i++)hold.Land();hold.FrozenCents=hold.CurrentCents;hold.Latch();}
+            b.W.Fishing.Hold.Slots=5; // Pads already used by rod boxes.
             int start=b.Kit.Count(Berth.Pocket);
             Check(b.Kit.Room(MarketFish.Herring)==4,"one pad left");
             b.ScoopOne();b.Stand(1,WellFeet);Check(b.Kit.Request(2,HaulAct.Take),"take");

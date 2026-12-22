@@ -61,11 +61,11 @@ Tested outside Unity on 22 December 2026:
 - `Tools/Checks`, `Tools/Longline`, `Tools/Marine` and `Tools/Operations/ledger-check.py` pass.
 - Eight new net tests cover a whole set, a slow close, a cut net, spills, a guest leaving, power loss, a swimmer, full boxes, herring stock, the purchase and the sale.
 - In one of them a scripted deckhand works a whole set from the prompts and the data a guest receives.
-- The Unity scripts were checked against Unity's own engine library in all three build types. That finds wrong names and types. It could not check the calls into networking, keyboard input and lighting, because those packages were not available.
+- The game scripts and both kinds of Unity test compile without errors against the files Unity 6000.0.58f1 uses, in the normal and the commercial build. That does not cover scenes, shaders or how the game behaves.
 
 Not tested at all yet:
 
-- [ ] The project compiles in Unity, and Edit Mode and Play Mode tests pass. **NetHaulSmoke** is new.
+- [ ] The project opens in Unity, and Edit Mode and Play Mode tests pass. **NetHaulSmoke** is new.
 - [ ] `python Tools/LineKit/pair.py --kit net`, then again with `--company` on a commercial test build. It runs a scripted host and guest through a set, a power cut, a guest who leaves and rejoins, and a sale.
 - [ ] Real keys and mouse, the prompts, and the shop buttons.
 - [ ] How the scoop, fish, well and boxes look from the deck and the helm.
