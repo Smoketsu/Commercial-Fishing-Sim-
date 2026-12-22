@@ -9,6 +9,8 @@ namespace Minnow.Pots
     {
         public Transform hull;
         public bool external;
+        public Material paint;   // Lit material to copy for every colour. Null keeps the unlit practice look.
+        public Transform art;    // Detailed pot to show instead of the drawn frame. Null keeps the frame.
         Transform deck, pot, block, flag, cameraRig, catchLoad, bait;
         LineRenderer mainLine, guideLine;
         readonly LineRenderer[] legs = new LineRenderer[4];
@@ -21,6 +23,11 @@ namespace Minnow.Pots
 
         Material Paint(Color color)
         {
+            if(paint)
+            {
+                var lit=new Material(paint);lit.SetColor("_BaseColor",color);
+                return lit;
+            }
             var mat = new Material(Shader.Find("HDRP/Unlit") ?? Shader.Find("Unlit/Color"));
             if (mat.HasProperty("_UnlitColor")) mat.SetColor("_UnlitColor", color);
             else mat.color = color;
@@ -67,8 +74,11 @@ namespace Minnow.Pots
                 Box(deck,At(1,.64,18.91),At(.23,1.28,.21),amber);
             }
             pot = Node(deck,"003 / 400 kg");
+            if(art)art.SetParent(pot,false);
             for (int side = 0; side < 4; side++)
             {
+                legs[side] = Rope("Bridle",amber);
+                if(art)continue;
                 var face = Node(pot,"Mesh");
                 face.localRotation = Quaternion.Euler(0,90*side,0);
                 Box(face,At(-1,0,-1),At(.08,.90,.08),amber);
@@ -90,11 +100,10 @@ namespace Minnow.Pots
                 for (int j = -3; j <= 3; j++)
                     if(!external || side%2==0 || Mathf.Abs(j)>=2)
                     Box(face,At(0,.143*j,-1),At(2.07,.04,.04),Mathf.Abs(j)==3 ? amber : steel);
-                legs[side] = Rope("Bridle",amber);
             }
             catchLoad=Box(pot,At(0,-.28,0),At(1.91,.26,1.91),red);
             bait=Box(pot,At(0,0,0),At(.24,.5,.24),amber);
-            for(int j=-6;j<=6;j++)
+            for(int j=-6;j<=6 && !art;j++)
             {
                 Box(pot,At(j/6f,.414,0),At(.019,.018,2),steel);
                 Box(pot,At(0,.414,j/6f),At(2,.018,.019),steel);

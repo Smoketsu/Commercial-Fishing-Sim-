@@ -13,6 +13,7 @@ namespace Minnow
         public int Seed;
         public float Time,Shift,Throttle,Wind;
         public bool Storm,AtSea,Buyer,Return;
+        public bool OnShow; // The Blue Heron is on display at the quay.
         public Crossing Preview;
         public V Hull,Velocity;
         public Fishery Fish;

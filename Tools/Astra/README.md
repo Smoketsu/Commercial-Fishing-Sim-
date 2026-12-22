@@ -41,10 +41,11 @@ Give real dimensions in the request. Then in Unity choose **Minnow → Import As
 | Scene | Builder | Models |
 | --- | --- | --- |
 | Sea Trial, net and longline kits | `BoatBuilder` keeps one hidden copy of each in `ShipView.gear`. `NetRigView`, `NetCatchView` and `LineKitView` copy them when that kit is aboard | NetWinchFrame, NetDrum, NetRoller, NetControlStand, NetLever, NetBoom, PackingCod, PackingMackerel, FlagBuoy, FlagBuoyWhite, LandingWell, HaulerStand, HaulerSheave, LineTub, LineWeight, FishBox |
+| Sea Trial, Northbound | The same hidden copies. `NorthboundView` copies it for the pot at the rail | CrabPot |
 | Fish-packing practice | `ProcessingBuilder.Swap` and `Fish` | LandingWell, StopPost, LiftBasket, SortingTable, FishTote, ToteLid, IceScoop, OilskinSleeve, PackingCod, PackingMackerel |
 | Longline practice | `LonglineBuilder` | BaitTable, BaitTray, LineControlBox, LineHaulerWheel, NetLever, LineWeight |
 
-CrabPot, LobsterTrap, RoundBuoy, DeckPusher, FishHatch and LooseMackerel are not placed in a scene yet. `loose_fish.py` makes a light fish, such as LooseMackerel, from a detailed one.
+LobsterTrap, RoundBuoy, DeckPusher, FishHatch and LooseMackerel are not placed in a scene yet. `loose_fish.py` makes a light fish, such as LooseMackerel, from a detailed one.
 
 ## Texture sizes
 

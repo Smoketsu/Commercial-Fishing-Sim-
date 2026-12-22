@@ -54,10 +54,14 @@ namespace Minnow.Editor
             if(!glass.wetPane)throw new InvalidOperationException("Missing WetPane.shader");
             trial.ocean.contact.windshield=glass;
             BuildHeron(trial);
+            // Her model is too large for the repository, so it is generated once from the R6 kit. The game works without it.
+            trial.view.northbound=AssetDatabase.LoadAssetAtPath<GameObject>(NorthboundWalkBuilder.Prefab);
+            if(!trial.view.northbound)Debug.LogWarning("No Northbound in this game. Run Minnow/Northbound/Generate and open walkable ship first, then generate Sea Trial again.");
             BoatBuilder.BuildRecovery(trial);
             trial.harbor=BoatBuilder.BuildHarbor();
             trial.inlet=InletBuilder.Build();
             BindGulls(trial.inlet);
+            trial.bellSurfaces=BellSurfaceBake.Build(); // Bell Quay's textures.
 
             var prefab=new GameObject("CrewPeer");
             prefab.AddComponent<NetworkObject>();

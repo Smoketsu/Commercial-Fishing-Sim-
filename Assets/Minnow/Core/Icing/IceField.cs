@@ -27,6 +27,20 @@ namespace Minnow.Icing
             Glide;                   // m still to slide clear of the structure it fell from
     }
 
+    // Where ice forms on one boat, and the deck its broken pieces slide over. Metres, as in Patch.
+    public delegate void Clearing(ref double s, ref double f); // moves a loose piece out of anything solid
+    public sealed class IcePlan
+    {
+        public Patch[] Patches;          // surfaces that collect ice
+        public int Brake = -1, Pot = -1, // the heated crane brake and the swinging pot, or -1 on a boat without them
+            Bite = IceField.Bite;        // g broken by one good strike
+        public double Stern, Bow, Sill;  // m, furthest aft and forward a piece can lie, and how far inboard the sill holds it
+        public Func<double, double> Half; // m, deck half width at a station F
+        public Clearing Eject;
+        public static readonly IcePlan WhiteShelf = new IcePlan { Patches = IceField.Patches, Brake = IceField.Brake, Pot = IceField.Pot,
+            Stern = IceDeck.Stern, Bow = IceDeck.Bow - 1, Sill = IceDeck.Sill, Half = IceDeck.Half, Eject = IceDeck.Eject };
+    }
+
     public enum Hit : byte { None, Broke, Bare, Choked }
 
     // Owns every gram of ice: attached -> cracked -> loose on deck -> over the side, or melted -> drained.
@@ -35,7 +49,7 @@ namespace Minnow.Icing
     {
         public const int
             Bite = 5000,             // g broken by one good strike
-            Skin = 200,              // g or less counts as bare metal
+            Skin = 200,              // less than this many g counts as bare metal
             Slots = 40,              // most separate heaps on deck
             FallTicks = 20;          // ticks between the crack and the ice landing
         public const double
@@ -66,12 +80,13 @@ namespace Minnow.Icing
         public static readonly string[] Zones = { "SR", "PR", "RK", "BR", "HT", "BW", "PT" };
         public static int Index(string id) => Array.FindIndex(Patches, p => p.Id == id);
 
+        public readonly IcePlan Plan;    // the boat this ice is on
         public readonly int[]
-            Attached = new int[Count],   // g frozen on
-            Cracked = new int[Count],    // g broken but still falling. Same height, same weight
-            Fall = new int[Count],       // ticks until the cracked ice lands
-            Revision = new int[Count],   // goes up on every accepted strike, so one piece cannot be broken twice
-            Removed = new int[Count];    // g gone over the side, by where it started
+            Attached,                    // g frozen on
+            Cracked,                     // g broken but still falling. Same height, same weight
+            Fall,                        // ticks until the cracked ice lands
+            Revision,                    // goes up on every accepted strike, so one piece cannot be broken twice
+            Removed;                     // g gone over the side, by where it started
         public readonly Chunk[] Loose = new Chunk[Slots];
         public int Started,              // g placed when the run began
             Deposited,                   // g frozen on since
@@ -81,28 +96,44 @@ namespace Minnow.Icing
         public double PotS = 3.4, PotF = 11, PotU = 1.3;       // m, where the pot actually is
         public double LoadS = 3.4, LoadF = 11, LoadU = 1.3;    // m, where its weight acts: the crane head while it hangs
         public bool PotGone;                                   // the crew cut it away
-        readonly double[] due = new double[Count];             // fraction of a gram waiting to freeze on
+        readonly double[] due;                                 // fraction of a gram waiting to freeze on
         double melt;                                           // fraction of a gram waiting to melt
         int tick;
+
+        public IceField(IcePlan plan = null)
+        {
+            Plan = plan ?? IcePlan.WhiteShelf;
+            int n = Plan.Patches.Length;
+            Attached = new int[n]; Cracked = new int[n]; Fall = new int[n]; Revision = new int[n]; Removed = new int[n]; due = new double[n];
+        }
 
         public void Place(int patch, int grams) { Attached[patch] += grams; Started += grams; }
 
         // Position of the ice on a patch, metres.
         public void Where(int i, out double s, out double f, out double u)
         {
-            s = Patches[i].S; f = Patches[i].F; u = Patches[i].U;
-            if (i == Pot) { s = PotS; f = PotF; u = PotU; }
+            s = Plan.Patches[i].S; f = Plan.Patches[i].F; u = Plan.Patches[i].U;
+            if (i == Plan.Pot) { s = PotS; f = PotF; u = PotU; }
         }
 
-        int FreeSlots { get { int n = 0; foreach (var c in Loose) if (c.Grams == 0) n++; return n; } }
-
-        // One mallet strike. most limits the grams, only the WS-01 table check uses a different value.
-        public Hit Strike(int i, int most = Bite)
+        // This patch's ice falls straight into the sea, so it needs no landing slot. A swinging pot may come back inboard first.
+        static bool Outboard(IcePlan plan, int i) => i != plan.Pot && Math.Abs(plan.Patches[i].S) >= plan.Half(plan.Patches[i].F);
+        // No room on deck for ice from patch i. cracked: g still falling off each patch. loose: heaps on deck.
+        public static bool Full(IcePlan plan, int i, int[] cracked, Chunk[] loose)
         {
+            if (Outboard(plan, i)) return false;
+            int free = 0;                                      // slots left once everything still falling has landed
+            foreach (var c in loose) if (c.Grams == 0) free++;
+            for (int k = 0; k < cracked.Length; k++) if (k != i && cracked[k] > 0 && !Outboard(plan, k)) free--;
+            return free <= 0;
+        }
+
+        // One mallet strike. most limits the grams, 0 for this boat's usual bite. Only the WS-01 table check uses another value.
+        public Hit Strike(int i, int most = 0)
+        {
+            if (most == 0) most = Plan.Bite;
             if (Attached[i] < Skin) return Hit.Bare;
-            int waiting = 0;                                   // patches already owed a landing slot
-            for (int k = 0; k < Count; k++) if (k != i && Cracked[k] > 0) waiting++;
-            if (FreeSlots <= waiting) return Hit.Choked;
+            if (Full(Plan, i, Cracked, Loose)) return Hit.Choked;
             int g = Math.Min(most, Attached[i]);               // g coming off
             if (Attached[i] - g < Skin) g = Attached[i];
             Attached[i] -= g;
@@ -117,23 +148,23 @@ namespace Minnow.Icing
             Where(i, out double s, out double f, out _);
             int g = Cracked[i];
             Cracked[i] = 0;
-            if (Math.Abs(s) >= IceDeck.Half(f)) { Removed[i] += g; return; }   // knocked off a pot hanging outboard
+            if (Math.Abs(s) >= Plan.Half(f)) { Removed[i] += g; return; }   // knocked off a pot hanging outboard
             for (int k = 0; k < Slots; k++)
                 if (Loose[k].Grams == 0)
                 {
-                    Loose[k] = new Chunk { Grams = g, From = (byte)i, S = s, F = f, Glide = Patches[i].Glide };
+                    Loose[k] = new Chunk { Grams = g, From = (byte)i, S = s, F = f, Glide = Plan.Patches[i].Glide };
                     return;
                 }
             throw new InvalidOperationException("no slot for falling ice");
         }
 
         // Ice growth. reduce is the fraction Heat Trace takes off powered gear, 0 unless it applies.
-        public void Grow(in IceWeather w, double heading, double speed, double reduce)
+        public void Grow(in IceWeather w, double heading, double speed, double reduce = 0)
         {
-            for (int i = 0; i < Count; i++)
+            for (int i = 0; i < Attached.Length; i++)
             {
-                if (i == Pot && PotGone) continue;
-                due[i] += w.Deposit(Patches[i], heading, speed) * Dt * (Patches[i].Powered ? 1 - reduce : 1);
+                if (i == Plan.Pot && PotGone) continue;
+                due[i] += w.Deposit(Plan.Patches[i], heading, speed) * Dt * (Plan.Patches[i].Powered ? 1 - reduce : 1);
                 int g = (int)due[i];
                 due[i] -= g; Attached[i] += g; Deposited += g;
             }
@@ -145,9 +176,9 @@ namespace Minnow.Icing
             if (on)
             {
                 melt += HeatGrams * Dt;
-                int g = Math.Min((int)melt, Attached[Brake]);
+                int g = Math.Min((int)melt, Attached[Plan.Brake]);
                 melt -= (int)melt;
-                Attached[Brake] -= g; Water += g; Melted += g;
+                Attached[Plan.Brake] -= g; Water += g; Melted += g;
             }
             int run = Math.Min(Water, Water / 250 + 1);        // g draining this tick, about five seconds to empty
             Water -= run; Drained += run;
@@ -165,7 +196,7 @@ namespace Minnow.Icing
                 if (Math.Abs(x) > .65 || y < -.35 || y > .3) continue;
                 c.S += ds * (.3 - y); c.F += df * (.3 - y);
                 c.VS = ds * speed; c.VF = df * speed;
-                if (Math.Abs(c.S) >= IceDeck.Half(c.F)) { Removed[c.From] += c.Grams; c = default; }
+                if (Math.Abs(c.S) >= Plan.Half(c.F)) { Removed[c.From] += c.Grams; c = default; }
             }
         }
 
@@ -181,7 +212,7 @@ namespace Minnow.Icing
                 if (c.Glide > 0)
                 {
                     double d = Math.Min(c.Glide, .02);         // m this tick, 1 m/s
-                    c.S += Patches[c.From].DS * d; c.F += Patches[c.From].DF * d; c.Glide -= d;
+                    c.S += Plan.Patches[c.From].DS * d; c.F += Plan.Patches[c.From].DF * d; c.Glide -= d;
                     if (c.Glide < 1e-9) c.Glide = 0;
                     continue;
                 }
@@ -195,14 +226,14 @@ namespace Minnow.Icing
                     c.VS *= keep; c.VF *= keep;
                     c.S += c.VS * Dt; c.F += c.VF * Dt;
                 }
-                IceDeck.Eject(ref c.S, ref c.F);
+                Plan.Eject(ref c.S, ref c.F);
                 // The sill holds sliding ice aboard. Only a pusher lifts it over.
-                double edge = IceDeck.Half(c.F) - IceDeck.Sill;
+                double edge = Plan.Half(c.F) - Plan.Sill;
                 if (Math.Abs(c.S) > edge) { c.S = Math.Sign(c.S) * edge; c.VS = 0; }
-                if (c.F < IceDeck.Stern || c.F > IceDeck.Bow - 1) { c.F = Math.Min(Math.Max(c.F, IceDeck.Stern), IceDeck.Bow - 1); c.VF = 0; }
+                if (c.F < Plan.Stern || c.F > Plan.Bow) { c.F = Math.Min(Math.Max(c.F, Plan.Stern), Plan.Bow); c.VF = 0; }
             }
             // Last, so ice lands exactly below where it broke and only starts to slide on the next tick.
-            for (int i = 0; i < Count; i++) if (Cracked[i] > 0 && --Fall[i] <= 0) Land(i);
+            for (int i = 0; i < Attached.Length; i++) if (Cracked[i] > 0 && --Fall[i] <= 0) Land(i);
             if (tick % 10 == 0) Merge();
         }
 
@@ -227,23 +258,23 @@ namespace Minnow.Icing
         public void Abandon()
         {
             PotGone = true;
-            Removed[Pot] += Attached[Pot] + Cracked[Pot];
-            Attached[Pot] = Cracked[Pot] = 0;
+            Removed[Plan.Pot] += Attached[Plan.Pot] + Cracked[Plan.Pot];
+            Attached[Plan.Pot] = Cracked[Plan.Pot] = 0;
         }
 
         // Hands each ice load to its reader once, with a stable name. This is what the real hull would consume.
         public void Visit(Action<string, double, double, double, double> give)
         {
-            for (int i = 0; i < Count; i++)
+            for (int i = 0; i < Attached.Length; i++)
             {
                 int g = Attached[i] + Cracked[i];
                 if (g == 0) continue;
-                if (i == Pot) give(Patches[i].Id, g * .001, LoadS, LoadF, LoadU);
-                else give(Patches[i].Id, g * .001, Patches[i].S, Patches[i].F, Patches[i].U);
+                if (i == Plan.Pot) give(Plan.Patches[i].Id, g * .001, LoadS, LoadF, LoadU);
+                else give(Plan.Patches[i].Id, g * .001, Plan.Patches[i].S, Plan.Patches[i].F, Plan.Patches[i].U);
             }
             for (int k = 0; k < Slots; k++)
                 if (Loose[k].Grams > 0) give("LOOSE" + k, Loose[k].Grams * .001, Loose[k].S, Loose[k].F, 0);
-            if (Water > 0) give("MELT", Water * .001, Patches[Brake].S, Patches[Brake].F, 0);
+            if (Water > 0) give("MELT", Water * .001, Plan.Patches[Plan.Brake].S, Plan.Patches[Plan.Brake].F, 0);
         }
         public Mass Weigh()
         {
@@ -255,16 +286,16 @@ namespace Minnow.Icing
         public int LooseGrams(string zone = null)
         {
             int g = 0;
-            foreach (var c in Loose) if (c.Grams > 0 && (zone == null || Patches[c.From].Zone == zone)) g += c.Grams;
+            foreach (var c in Loose) if (c.Grams > 0 && (zone == null || Plan.Patches[c.From].Zone == zone)) g += c.Grams;
             return g;
         }
         // Frozen on plus still falling, for one zone or the whole boat.
         public int FixedGrams(string zone = null) => Sum(Attached, zone) + Sum(Cracked, zone);
         public int RemovedGrams(string zone = null) => Sum(Removed, zone);
-        static int Sum(int[] list, string zone)
+        int Sum(int[] list, string zone)
         {
             int g = 0;
-            for (int i = 0; i < Count; i++) if (zone == null || Patches[i].Zone == zone) g += list[i];
+            for (int i = 0; i < Attached.Length; i++) if (zone == null || Plan.Patches[i].Zone == zone) g += list[i];
             return g;
         }
         public int Aboard => FixedGrams() + LooseGrams() + Water;

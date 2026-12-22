@@ -27,6 +27,10 @@ namespace Minnow
         public const int LastPeriod=255;            // The save has one byte for the contract number.
         public bool Owns(Installation item)=>purchases.Any(p=>p.Item==item);
         public int Capacity=>Owns(Installation.Northbound)?20:Owns(Installation.Heron)?12:6; // Boxes. Live wells come on top.
+        // The kit that catches a contract's fish, when the company owns it. Otherwise choice, the captain's last pick.
+        public RailKit KitFor(MarketFish fish,RailKit choice)=>
+            fish==MarketFish.Herring && Owns(Installation.Net)?RailKit.Net:
+            (fish==MarketFish.Cod || fish==MarketFish.Halibut) && Owns(Installation.LineKit)?RailKit.Longline:choice;
         // The kit on Tin Minnow's port rail, where only one fits. choice: the captain's pick, used when the company owns both.
         // Without a pick the newest purchase is fitted.
         public RailKit Fit(RailKit choice)
@@ -34,7 +38,7 @@ namespace Minnow
             if(Owns(Installation.Heron) || Owns(Installation.Northbound))return RailKit.None; // Neither kit fits a bigger boat.
             bool net=Owns(Installation.Net),line=Owns(Installation.LineKit);
             if(net && line)
-                return choice!=RailKit.None?choice:purchases.Last(p=>p.Item==Installation.Net || p.Item==Installation.LineKit).Item==
+                return choice is RailKit.Net or RailKit.Longline?choice:purchases.Last(p=>p.Item==Installation.Net || p.Item==Installation.LineKit).Item==
                     Installation.Net?RailKit.Net:RailKit.Longline;
             return net?RailKit.Net:line?RailKit.Longline:RailKit.None;
         }

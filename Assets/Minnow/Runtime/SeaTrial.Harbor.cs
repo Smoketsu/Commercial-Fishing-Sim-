@@ -1,6 +1,8 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Box=Minnow.DeckLayout.Box;
+using DeckKit=Minnow.Longline.DeckKit;
+using KitPacket=Minnow.Longline.KitPacket;
 using V=System.Numerics.Vector3;
 
 namespace Minnow
@@ -17,6 +19,43 @@ namespace Minnow
         // Host only. The crew is in port and free to walk.
         bool AtQuay=>net.IsServer && company!=null && !company.Frozen && !Sailing && !returnClock.Active;
 
+        RailKit tryKit;                   // Kit this player asked to see on Tin Minnow. Only on this screen.
+        KitPacket idleLine;               // A stowed line kit to draw in port. Built the first time one is shown.
+        // The kit drawn on Tin Minnow's rail in port: the one being looked at, or else the one for the next trip.
+        // shortcut: a kit in port is not solid, because each player may look at another one. Make it solid if both must agree.
+        RailKit PortKit=>latest.DayClock>=0 || Deck.Big || board?.Trade==null?RailKit.None:
+            tryKit!=RailKit.None?tryKit:board.Trade.Fit(board.Rail);
+        void ShowPortNet()
+        {
+            lineKitView?.Hide();          // First, because it puts back the rods that the net then hides.
+            if(netRigView==null)netRigView=new NetRigView(view);
+            NetImage stowed=default;
+            netRigView.Show(in stowed,in stowed,1);
+        }
+        void ShowPortLine()
+        {
+            if(idleLine==null)
+            {
+                var bench=new Watch();    // Never ticks. A kit needs a boat and a day to exist.
+                bench.FitLine(true);bench.EnableGrounds(1);
+                idleLine=new KitPacket();idleLine.Follow(new DeckKit(bench,1,1),0);
+            }
+            if(lineKitView==null)lineKitView=new LineKitView(view);
+            lineKitView.Show(idleLine,display,Me,eyes.transform,0);
+        }
+        // Buttons at the gear stand. Looking costs nothing and changes nothing for the others.
+        void KitPreview()
+        {
+            if(Deck.Big)return;
+            GUILayout.BeginHorizontal();
+            void Look(RailKit kit,string name)
+            {
+                if(GUILayout.Button(tryKit==kit?name+" is on the boat now":"Look at the "+name+" on the boat"))tryKit=tryKit==kit?RailKit.None:kit;
+            }
+            Look(RailKit.Net,"net");Look(RailKit.Longline,"line kit");
+            GUILayout.EndHorizontal();
+        }
+
         // Host, once per tick in port. hull: the moored boat.
         void WalkQuay(Frame hull)
         {
@@ -26,7 +65,7 @@ namespace Minnow
                 if(s.Id==0)continue;
                 // Everyone arrives standing on the deck.
                 if(s.Mode!=Mode.Ashore && s.Mode!=Mode.Swim)Quayside.Place(ref s,s.World(hull));
-                Quayside.Step(ref s,commands[i],hull,ocean);
+                Quayside.Step(ref s,commands[i],hull,ocean,Quayside.OnShow(company.Book));
                 if(commands[i].Seq>0)s.Ack=commands[i].Seq;
             }
             previous=hull;
@@ -41,11 +80,16 @@ namespace Minnow
                 if(s.Id!=0 && (s.Mode!=Mode.Ashore || !Quayside.Ashore(s.Pos)))Quayside.Place(ref s,Quayside.Spot(i));
             }
         }
-        // Host. A swimmer who cannot reach the ladder asks to be put back on the quay. id: the player's network key.
-        void ClimbOut(ulong id)
+        // Host. A swimmer asks to be put back on the quay, or someone takes a ladder inside the Blue Heron.
+        // id: the player's network key.
+        void QuayAction(ulong id,ActionKey action)
         {
             int slot=sim.Find(id);
-            if(slot>=0 && sim.Crew[slot].Mode==Mode.Swim)Quayside.Place(ref sim.Crew[slot],Quayside.Head);
+            if(slot<0)return;
+            ref var s=ref sim.Crew[slot];
+            if(action==ActionKey.Respawn && s.Mode==Mode.Swim)Quayside.Place(ref s,Quayside.Head);
+            if(action==ActionKey.Use && s.Mode==Mode.Ashore &&
+                Quayside.Ladder(s.Pos,vessel.Pose,Quayside.OnShow(company.Book),out var to))Quayside.Place(ref s,to);
         }
 
         // Opens part of the desk, or closes it to walk. place: Stop.None walks.
@@ -74,7 +118,9 @@ namespace Minnow
             if(self.Mode==Mode.Swim){if(k.rKey.wasPressedThisFrame)local.UseRpc(ActionKey.Respawn);return;}
             if(k.spaceKey.wasPressedThisFrame)jump=true;
             var near=Quayside.Near(self.Pos);
-            if(k.eKey.wasPressedThisFrame && near!=Stop.None)OpenDesk(near);
+            if(!k.eKey.wasPressedThisFrame)return;
+            if(near!=Stop.None)OpenDesk(near);
+            else if(Quayside.Ladder(self.Pos,latest.Hull,Quayside.OnShow(board),out _))local.UseRpc(ActionKey.Use);
         }
 
         // The part of the desk that belongs to the stop this player walked up to. b: the company.
@@ -82,6 +128,7 @@ namespace Minnow
         {
             int seat=b.Seat(Me);
             GUILayout.Label($"<size=20><b>Company ${b.Cash}{(seat<0?"":$"      Your wallet ${b.Members[seat].Wallet}")}</b></size>");
+            if(section==Stop.Gear && b.Trade!=null)KitPreview(); // Looking is free, so it works before the counter opens.
             if(b.Stage==TripStage.Settlement)GUILayout.Label("Payroll comes first. The captain signs it at the buyer's desk.");
             else if(section==Stop.Outfitter)OutfitDesk(b);
             else if(b.Trade==null || !b.AtCounter)GUILayout.Label(b.Trade==null?"Nothing on sale here now.":"This counter opens when the crew has been paid after a trip.");
@@ -116,11 +163,15 @@ namespace Minnow
             var near=self.Mode==Mode.Ashore?Quayside.Near(self.Pos):Stop.None;
             foreach(var stop in Quayside.Stops)
                 if(stop.kind==near)ActionHint("E  "+stop.name);
+            bool show=Quayside.OnShow(board),below=Quayside.Below(self.Pos,display.Hull,show); // Heron on display, and in a hold.
+            if(self.Mode==Mode.Ashore && Quayside.Ladder(self.Pos,display.Hull,show,out _))ActionHint(below?"E  Climb up":"E  Climb down to the hold");
             if(self.Mode==Mode.Swim)
             {
                 ActionHint("R  Return to the quay");
                 PinWorld(Quayside.Foot.U()+Vector3.up*1.3f,"Ladder",honey);
             }
+            if(below)return;              // Signs on the quay would show through her hull.
+            if(show)PinWorld(Quayside.Display.World(new V(2.63f,2.4f,-9)).U(),$"Blue Heron   ${Commercial.Cost(Installation.Heron)}   ·   Step aboard",honey,false);
             foreach(var stop in Quayside.Stops)
                 if(stop.kind!=near)PinWorld(stop.point.U()+Vector3.up*2.9f,stop.name,seaGlass,false);
             CrewNames();

@@ -95,7 +95,8 @@ namespace Minnow
             StormSound(risk,severity);
             bool shelter=!exterior && (s.Mode==Mode.Helm || (s.Local && Danger.InCabin(s.Pos)));
             float streaksAmount=risk.Spatial ? cell.Rain(display.Hull.Origin):shelter ? 0:severity;
-            Rain(streaksAmount,risk.FromEast==1 ? -1:1,shelter);
+            bool snow=IceNow!=null; // A light snow always falls there, and squalls thicken it.
+            Rain(snow?Mathf.Max(.35f,streaksAmount):streaksAmount,snow || risk.FromEast==1 ? -1:1,shelter,snow);
             for(int i=0;i<2;i++)
             {
                 Transform seam=view.seams[i];
@@ -116,7 +117,9 @@ namespace Minnow
                 }
             }
             view.bilgeLevel.gameObject.SetActive(water.Total>0 && display.Hatch!=0);
-            view.bilgeLevel.localPosition=Deck.Big?
+            view.bilgeLevel.localPosition=Deck.Boat==Boat.Northbound?
+                // Her engine room floor. A bulkhead keeps the hold dry.
+                new Vector3(0,NorthboundHull.Low+Mathf.Lerp(.01f,.55f,water.Points/100),-11.3f):Deck.Big?
                 // The whole hold floor, from the skirting to knee height. Its middle is .65 aft of the deck centre.
                 new Vector3(0,HeronHull.Low+Mathf.Lerp(.01f,.55f,water.Points/100),-.65f):
                 Deck.Hatch.U()+Vector3.up*Mathf.Lerp(-.56f,-.055f,water.Points/100);

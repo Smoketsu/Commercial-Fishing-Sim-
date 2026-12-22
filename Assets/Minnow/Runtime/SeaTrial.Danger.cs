@@ -31,19 +31,22 @@ namespace Minnow
         {
             var risk=sim.Risk;
             if(risk.Enabled==0) return;
+            // Wave height where the boat is. Guests get it as the snapshot's Gain, so every screen draws the same sea.
+            float calm=Shoals.Calm(vessel.Pose.Origin,sim.Bottom);
             if(risk.Spatial)
             {
                 var cell=risk.Plan(sim.Fishing.TripSeed);
                 var p=vessel.Pose.Origin;
-                float swell=cell.Swell(p),rain=cell.Rain(p);
-                ocean.Set(swell<.24f ? 0:swell<.72f ? 1:2,1,rain<.1f ? 0:rain<.7f ? 1:2);
+                float swell=cell.Sea(p),rain=cell.Rain(p);
+                ocean.Set(swell<.24f ? 0:swell<.72f ? 1:2,calm,rain<.1f ? 0:rain<.7f ? 1:2);
                 ocean.LocalSea(swell,rain*cell.Exposure(p));
                 return;
             }
-            if(risk.Alert) ocean.Set(1,1,1);
-            else if(risk.Storm) ocean.Set(2,1,2);
-            else if(risk.Easing) ocean.Set(1,1,1);
-            else if(risk.Until==-2750) ocean.Set(0,1,0);
+            if(risk.Alert) ocean.Set(1,calm,1);
+            else if(risk.Storm) ocean.Set(2,calm,2);
+            else if(risk.Easing) ocean.Set(1,calm,1);
+            else if(risk.Until==-2750) ocean.Set(0,calm,0);
+            else if(company!=null) ocean.Set(ocean.SeaState,calm,ocean.Weather); // Practice keeps the F1 wave slider.
         }
         void DamageInput(Keyboard k,Sailor s)
         {
@@ -57,6 +60,7 @@ namespace Minnow
                 if(k.f4Key.wasPressedThisFrame) Drill(false);
                 if(k.f5Key.wasPressedThisFrame) Drill(true);
             }
+            if(k.oKey.wasPressedThisFrame) CallTow();
             var risk=latest.Risk;
             if(risk.Enabled==0) return;
             void Send(SafetyAction action)=>local.SafetyRpc(action,s.Revision,latest.Epoch);
@@ -89,6 +93,7 @@ namespace Minnow
             }
             if(Danger.Wet(self.Mode))
                 Notice((self.Mode==Mode.Towed?"On line":"Overboard · Swim to stern ladder")+TimeLeft(self),signalRed);
+            DepthNotice(Notice);
             if(water.Critical>0)
                 Notice($"Sinking in {(Bilge.Grace-water.Critical+49)/50}s · Pump below 100"+(water.Holes==3?" and patch":""),signalRed,1-water.Critical/(float)Bilge.Grace);
             Sailor first=default;
@@ -116,6 +121,8 @@ namespace Minnow
                 Notice(r.Spatial ? $"Squall core in {seconds}s · from {r.Bearing:000}° · Alter course or brace · Q":
                     $"Squall {seconds}s · {r.Bearing:000}° · {response}",honey,eta/(Motor.Dt*Danger.Warning));
             }
+            string menace=ThreatNotice(out float remains);
+            if(menace!=null)Notice(menace,honey,remains);
             if(Powered && others==0)
             {
                 var supply=bench.Power;
@@ -143,6 +150,8 @@ namespace Minnow
         void DangerPins(Sailor self,int others)
         {
             var water=latest.Risk.Water;
+            if(ThreatNotice(out _)!=null && sharks!=null && sharks.Spot(eyes.transform,out var fin))
+                PinWorld(fin,"Sharks",honey); // fin: just above the one nearest the middle of the view.
             for(int i=0;i<6;i++)
             {
                 var s=latest.At(i);

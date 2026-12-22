@@ -12,6 +12,7 @@ namespace Minnow
         void Move(Population sea,V boat,float throttle,float speed);
         // The rest is used when the main game sails here, see Region.
         float Clearance(V p);              // Metres of open water to the nearest shore, negative on land.
+        float Bare(V p);                   // Metres to the nearest hazard the scenery has no solid shape for, such as a mark or the map's edge.
         Population Open(int seed);         // The day's schools for the main game. Rods must not reach net or bottom fish.
         Bank[] Banks {get;}                // Named habitat drawn on the chart.
         BottomGround[] Bottom {get;}       // Longline grounds. May be empty.
@@ -73,13 +74,19 @@ namespace Minnow
             }
             return inside?-g:g;
         }
-        public float Clearance(V p,bool marks=true)
+        // Metres to the map's edge, the reef or, with marks, a bell buoy. None of them can stop a boat by itself.
+        public float Bare(V p,bool marks=true)
         {
             p=Fishery.Flat(p);
             V a=EN(p);
             float g=Min(Min(a.X,Width-a.X),Min(a.Z,Height-a.Z));
             g=Min(g,V.Distance(p,Reef)-ReefRadius);
-            if(marks)g=Min(g,Min(V.Distance(p,Low),V.Distance(p,Pair))-BuoyRadius);
+            return marks?Min(g,Min(V.Distance(p,Low),V.Distance(p,Pair))-BuoyRadius):g;
+        }
+        public float Clearance(V p,bool marks=true)
+        {
+            p=Fishery.Flat(p);
+            float g=Bare(p,marks);
             foreach(var poly in Land)g=Min(g,Gap(p,poly));
             return g;
         }
@@ -89,7 +96,7 @@ namespace Minnow
             if(g<=0)return 0;
             V a=EN(p);
             float shelf=12+.009f*a.X+2.5f*Sin(a.Z*.012f)+17/(1+Exp((1600-a.X+.38f*(a.Z-975))/54));
-            return Min(4+.32f*g,shelf);
+            return Min(Shoals.Shelve(p,g),Min(4+.32f*g,shelf));
         }
         public bool Leg(V a,V b,float pad=6.3f)
         {
@@ -108,7 +115,8 @@ namespace Minnow
         {
             if(!Leg(a,b,.55f))return false;
             // A lower bound for the whole beam from the shelf formula and signed distance.
-            float bound=Min(9.5f+.009f*Min(EN(a).X,EN(b).X),4+.32f*(Clearance(a,false)-Inlet.Range(a,b)));
+            float near=Max(0,Clearance(a,false)-Inlet.Range(a,b)); // Least distance to shore anywhere on the beam.
+            float bound=Min(9.5f+.009f*Min(EN(a).X,EN(b).X),Min(4+.32f*near,Shoals.Shelve(Harbor.Berth+V.UnitX*1000,near)));
             if(bound>depth)return true;
             int n=(int)Max(1,Ceiling(Inlet.Range(a,b)));
             for(int i=1;i<=n;i++)if(Depth(V.Lerp(a,b,(float)i/n))<=depth*i/n)return false;
@@ -123,6 +131,7 @@ namespace Minnow
         // Species 2 exists only as a local tag. No mutation of the shared StockKind enum.
         public const StockKind Ribbon=(StockKind)2;
         float IPracticeWater.Clearance(V p)=>Clearance(p);
+        float IPracticeWater.Bare(V p)=>Bare(p);
         // The mackerel and the two feeding herring schools, in the order Spawn makes them.
         public Bank[] Banks {get;}={
             new Bank("Inside bells",Habitat.Cove,P(647,800).X,P(647,800).Z,48),

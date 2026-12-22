@@ -62,7 +62,7 @@ namespace Minnow
         // Earlier days become stand-ins with a full, sold chest. Money, gear and crew carry over.
         public bool TestDay(int contract,int day)
         {
-            if(!TestPort || contract<1 || contract>TestContracts || day<1 || day>3)return false;
+            if(!TestPort || Book.Cash>TestStartLimit || contract<1 || contract>TestContracts || day<1 || day>3)return false;
             var next=PortCodec.Copy(Book);
             var t=next.Trade;
             var crew=Enumerable.Range(0,next.Members.Count).Where(next.Connected).ToArray(); // Seats aboard now.

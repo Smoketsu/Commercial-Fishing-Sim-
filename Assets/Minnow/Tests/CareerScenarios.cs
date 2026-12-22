@@ -185,7 +185,7 @@ namespace Minnow
                     for(int i=0;i<3;i++)
                         // Also for an offer that only came onto the desk after an earlier purchase.
                         if(CatchPlan.All.Any(p=>p.Fish==shown[i].Fish && p.Buy==buy &&
-                            !p.Ready(x=>Array.IndexOf(before,x)>=0) && p.Ready(owned.Contains) && shown[i].Target<=p.Day*shown[i].Days*7/8))
+                            !p.Ready(x=>Array.IndexOf(before,x)>=0) && p.Ready(owned.Contains) && shown[i].Target<=Contracts.Most(Region.Of(shown[i].Region),p,shown[i].Days)))
                         {
                             Check(after[i].Equals(shown[i]),"bought for this job");
                             if(!desk[i].Equals(shown[i]))moved++;
