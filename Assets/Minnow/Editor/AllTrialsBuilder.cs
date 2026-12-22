@@ -23,7 +23,7 @@ namespace Minnow.Editor
             new[]{"Live crab tank","Keeping crab alive through power and pipe faults.",TankBuilder.Scene},
             new[]{"Deck pushers","Pushing a spilled catch into the hatch.",SpillBuilder.Scene},
             new[]{"White Shelf icing","Breaking and clearing ice before the boat leans.",IcingBuilder.Scene},
-            new[]{"Northbound walk","The whole 34 m crab boat on foot. One player.",NorthboundWalkBuilder.ScenePath},
+            new[]{"Northbound walk","The whole 34 m crab boat on foot. One player.",TrialBuilder.Dir+"/Northbound/NorthboundWalk.unity"},
         };
 
         // Generates every scene again, then builds them without Unity's development mode. Stops if any trial is missing.

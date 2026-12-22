@@ -17,7 +17,7 @@ namespace Minnow.Editor
     {
         const string Dir=TrialBuilder.Dir+"/Northbound";         // everything this builder generates
         const string Kit=Dir+"/Kit";                             // copy of the FBX kit's Full folder
-        internal const string ScenePath=Dir+"/NorthboundWalk.unity";
+        const string ScenePath=Dir+"/NorthboundWalk.unity";
         const string Model=Kit+"/Northbound-A2-R6.fbx";
         const int Swatches=256;                                  // palette width and height, one pixel per paint colour
         internal const string Exclusion="Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/Material/MaterialWaterExclusion.mat";
