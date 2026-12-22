@@ -38,7 +38,7 @@ Paths are under `Assets/Minnow`. Each field also has a comment in the code.
 | `Core/NetHaul.cs` | `StepSharks`: what draws them and what a bite takes. `HaulAct.Feed`: throwing them a fish |
 | `Core/HaulGuide.cs` | The **G** prompt while they are at the net |
 | `Runtime/SeaTrial.Threat.cs` | Sends the threat to guests. Notice, alarm, splashes and captions |
-| `Runtime/SharkView.cs` | The fins and the foam round them, and `Spot`, the place for the label. Simple shapes for now. `Glow` keeps both visible on dark water |
+| `Runtime/SharkView.cs` | The fins and the foam round them, and `Spot`, the place for the label. Simple shapes for now. The white water uses the boat's own foam, drawn by `Runtime/HullContact.cs` |
 | `Tests/ThreatScenarios.cs`, `PlayTests/SharkSmoke.cs` | Tests outside and inside Unity |
 
 | Value | Setting | Meaning |

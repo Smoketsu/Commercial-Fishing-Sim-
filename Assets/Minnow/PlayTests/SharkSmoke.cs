@@ -9,7 +9,7 @@ using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
-    // Sharks at Tin Minnow's net in the real scene, hosted alone. Also saves two pictures when there is a screen.
+    // Sharks at Tin Minnow's net in the real scene, hosted alone. Also saves three pictures when there is a screen.
     public sealed class SharkSmoke
     {
         const BindingFlags Private=BindingFlags.Instance|BindingFlags.NonPublic;
@@ -51,10 +51,10 @@ namespace Minnow
             {
                 for(int i=1;i<=3;i++)
                 {
-                    var foam=pack.Find("Foam "+i); // Lies on the water where the fin comes through.
-                    var at=trial.eyes.WorldToViewportPoint(foam.position);
-                    bool above=pack.Find("Shark "+i).position.y+.9f>foam.position.y+.3f; // .9: fin tip over the body.
-                    if(foam.gameObject.activeInHierarchy && above && at.z>0 && at.x>.1f && at.x<.9f && at.y>.1f && at.y<.8f)return true;
+                    var tip=pack.Find("Shark "+i).position+Vector3.up*.9f; // Top of its fin.
+                    var at=trial.eyes.WorldToViewportPoint(tip);
+                    bool above=tip.y>trial.ocean.DisplayHeight(tip.N())+.3f;
+                    if(above && at.z>0 && at.x>.1f && at.x<.9f && at.y>.1f && at.y<.8f)return true;
                 }
                 return false;
             }
@@ -70,6 +70,27 @@ namespace Minnow
             Assert.That(Seen().Stage,Is.EqualTo(ThreatStage.Warning),"an empty net is only followed");
             yield return Await();
             yield return Picture("Trailing");
+            // The same shark from 4 m away, because the boat's gear hides part of the player's view.
+            var close=Object.Instantiate(trial.eyes);
+            Object.Destroy(close.GetComponent<AudioListener>());
+            foreach(Transform child in close.transform)Object.Destroy(child.gameObject); // Hands and other things held in view.
+            close.depth=trial.eyes.depth+1;
+            Transform nearest=null; // Shark whose fin stands highest over the water.
+            float best=0;           // How high that is, metres.
+            for(int i=1;i<=3;i++)
+            {
+                var shark=pack.Find("Shark "+i);
+                float over=shark.position.y+.9f-trial.ocean.DisplayHeight(shark.position.N());
+                if(over>best){best=over;nearest=shark;}
+            }
+            var from=nearest.position+nearest.right*3.6f-nearest.forward*1.5f+Vector3.up*2; // Outside the circle, behind it.
+            for(int i=0;i<20;i++) // Let the picture settle.
+            {
+                close.transform.SetPositionAndRotation(from,Quaternion.LookRotation(nearest.position+Vector3.up*.4f-from));
+                yield return null;
+            }
+            yield return Picture("Close");
+            Object.Destroy(close.gameObject);
             watch.Threat.Stage=ThreatStage.Attack;watch.Threat.Left=Threat.Longest;watch.Threat.Next=Threat.SharkBite;
             yield return new WaitForSecondsRealtime(3);
             Assert.That(Seen().Stage,Is.EqualTo(ThreatStage.Attack));

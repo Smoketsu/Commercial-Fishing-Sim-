@@ -95,7 +95,7 @@ namespace Minnow
         {
             var t=Menace;
             if(t.Kind!=ThreatKind.Sharks || t.Stage==ThreatStage.Quiet && sharks==null){sharks?.Hide();return;}
-            if(sharks==null)sharks=new SharkView(view);
+            if(sharks==null)sharks=new SharkView(view,ocean);
             sharks.Show(t,MenaceLeft,NetMiddle().U(),netNow.Count>0,ocean);
         }
     }
