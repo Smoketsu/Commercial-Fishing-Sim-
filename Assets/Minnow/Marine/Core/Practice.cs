@@ -64,6 +64,7 @@ namespace Minnow.Marine
         readonly RecordBook log;
         int sent,assist,angle=90;
         float pitch=10;
+        FightGuide guide; // Remembers whether the current pump stroke is going up or down, for the prompt.
         Catch table;
         readonly bool follow;
         bool armed;
@@ -174,7 +175,7 @@ namespace Minnow.Marine
                     Show(study[f.Index],p,path.Forward,path.Bank,path.Beat);
                     continue;
                 }
-                float roll=id==2?66*Pow(Max(0,Sin(Trip.Tick*.045f+p.X*.67f)),8):7*Sin(j+Trip.Tick*.05f);
+                float roll=id==2?Regional.HerringRoll*Pow(Max(0,Sin(Trip.Tick*.045f+p.X*.67f)),8):7*Sin(j+Trip.Tick*.05f);
                 Show(Trip.Identify(group.Species,id,f.Index),p,group.Velocity+V.UnitZ*Sin(j*2.4f)*s.Alarm,roll,.64f+s.Alarm);
             }
             View.Prompt=echo.Progress==0?"Below beam or out of range":$"Echo   {echo.Layer*.1f:0.0} - {echo.Lower*.1f:0.0} m     {echo.Progress}%     {(echo.Passes>=2&&echo.Conflict==0?((StockKind)echo.Species).ToString():"unconfirmed")}";
@@ -182,12 +183,13 @@ namespace Minnow.Marine
         }
         void Fish(){
             Rod.Step(Hit(Keys.Click),Down(Keys.Reel),Down(Keys.Ease),angle,pitch);
-            var r=Rod.Rod;View.Lift=pitch;View.Load=r.Tension;View.Pull=r.Pull;View.Slack=r.Slack;
+            var r=Rod.Rod;guide.Observe(r,pitch,r.Tension);View.Lift=pitch;View.Load=r.Tension;View.Pull=r.Pull;View.Slack=r.Slack;
             V d=r.Point-Rod.Boat.World(Deck.Socket(3));
             View.Tip=new V(-d.Z,-r.Depth,d.X);
             View.Prompt=r.Phase switch {
                 RodPhase.Waiting=>"Watch the line", RodPhase.Dip=>"Bite!   Click to strike",
-                RodPhase.Alongside=>"Click to lift",RodPhase.Fighting=>r.Warning?"Brace for a run":r.Slack>.06f?"Recover slack":r.Surge?"Run":"Follow the lead",
+                RodPhase.Alongside=>"Click to lift",RodPhase.Fighting=>r.Warning?"Brace for a run":r.Slack>.06f?"Recover slack":r.Surge?"Run":
+                    guide.Hint switch {RodHint.Ease=>"Ease off",RodHint.Raise=>"Reel and lift",_=>"Reel and lower"},
                 _=>r.Phase.ToString()};
             if(follow&&(r.Phase==RodPhase.Fighting||r.Phase==RodPhase.Alongside)){
                 float yaw=r.SwimYaw*PI/128f;

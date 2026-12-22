@@ -40,6 +40,10 @@ namespace Minnow
     public static class FishFight
     {
         const float Dt=Motor.Dt;
+        // Demanding fights only. CrankShare: share of reel speed left on a tight line when the
+        // rod points straight at the fish, falling to none as the aim goes off. Pumping makes up the rest.
+        // MisaimLoad: line load added each second by reeling with the rod pointed fully the wrong way.
+        const float CrankShare=.2f,MisaimLoad=.9f;
         static V Flat(V v)=>Fishery.Flat(v);
         static V Unit(V v,V fallback)=>v.LengthSquared()>.00001f ? V.Normalize(v):fallback;
         static float Clamp(float x)=>Math.Clamp(x,0,1);
@@ -47,7 +51,9 @@ namespace Minnow
         // Pitch is positive down. The working sweep stays between level and the water.
         public static float Height(float pitch)=>Clamp(1-pitch/16);
 
-        public static void Step(ref Rod rod,ref FightState state,int rail,Frame hull,Command cmd,ISea sea,int lightTouch=0,StockKind species=0,float size=1,bool atlantic=false)
+        // demanding: the reel alone barely moves a tight line, so the player has to pump and aim.
+        // Off by default. The main game leaves it off and the species practice turns it on.
+        public static void Step(ref Rod rod,ref FightState state,int rail,Frame hull,Command cmd,ISea sea,int lightTouch=0,StockKind species=0,float size=1,bool atlantic=false,bool demanding=false)
         {
             V socket=hull.World(Deck.Socket(rail));
             V outside=Unit(Flat(hull.Direction(rail<3 ? -V.UnitX:V.UnitX)),V.UnitX);
@@ -113,6 +119,7 @@ namespace Minnow
             state.Stroke+=gain-lower;
             float rate=wind ? (rod.Slack>.08f ? -3.1f:-2.22f+.87f*opposition-.36f*state.Fatigue):
                 ease ? 1.18f:0;
+            if(demanding && wind && rod.Slack<=.08f) rate*=CrankShare*tracked;
             if(move.Running) rate+=1.05f*pace;
             rod.Payout=Math.Clamp(rod.Payout+rate*Dt-gain+Max(0,lower-(wind ? .087f:0)),.85f,32);
 
@@ -124,6 +131,7 @@ namespace Minnow
             float effort=move.Running ? (wind ? .79f*pace:ease ? -.79f:.17f*pace) :
                 wind ? -.32f:ease ? -.82f:-.36f;
             if(species==StockKind.Pollock&&move.Running&&wind)effort+=1.25f*strength;
+            if(demanding && wind) effort+=MisaimLoad*opposition;
             float stress=excess<-.02f ? -.91f:effort+force*.123f+
                 opposition*(move.Running ? .37f:.17f)*strength;
             rod.Tension=Max(.025f,rod.Tension+stress*Dt+gain*.105f);
