@@ -13,10 +13,22 @@ def loop(x,y,z,r,w,c,n=18):
   def p(a):return (x+r*cos(a*2*pi/n),y,z+r*sin(a*2*pi/n))
   rod(p(i),p(i+1),w,c)
 piece('Rack')
-# LonglineBuilder adds the bait table, bait tray, control box and hauler wheel from detailed Astra models.
+for z in (4.52,5.82):
+ for x in (-1.64,-2.39):
+  box((x,.46,z),(.067,.92,.067),steel)
+  box((x,.05,z),(.12,.1,.12),rust)
+box((-2.02,.85,5.17),(.89,.07,1.44),blue)
+box((-2.02,.89,5.17),(.86,.025,1.41),steel)
+box((-1.7,.933,5.17),(.055,.075,1.34),dark)
+for i in range(13):box((-1.7,.975,4.52+i*.1),(.06,.025,.012),brass if i%4==0 else steel)
 for z in (4.87,5.55):
  box((-2.02,.27,z),(.53,.38,.59),blue)
  for i in range(3):loop(-2.02,.48+.035*i,z,.205,.021,rope,13)
+for z in (5.09,5.39):box((-2.03,.945,z),(.38,.09,.024),grip)
+for x in (-2.22,-1.84):box((x,.945,5.24),(.024,.09,.32),grip)
+box((-2.03,.91,5.24),(.38,.024,.32),cream)
+box((-1.59,1,4.69),(.13,.22,.33),blue)
+for i,c in enumerate(['A3281D',brass,'66B89D']):rod((-1.53,1,4.59+i*.1),(-1.499,1,4.59+i*.1),.036,c)
 piece('Lead')
 for z in (5.02,5.42):
  rod((-2.45,1.01,z),(-3.56,1.23,z),.047,steel)
@@ -30,6 +42,17 @@ for z in (4.97,5.47):box((-2.69,1.17,z),(.47,.36,.038),blue)
 for j in range(2):
  rod((-2.6+j*.1,1,5.5),(-2.5,.55,5.74+j*.06),.022,dark)
  rod((-2.5,.55,5.74+j*.06),(-2.29,.42,5.6),.022,dark)
+piece('Wheel')
+rod((0,0,-.2),(0,0,.2),.192,dark)
+for z in (-.19,.19):
+ rod((0,0,z-.02),(0,0,z+.02),.228,steel)
+ rod((0,0,z-.055),(0,0,z+.055),.09,blue)
+ for i in range(6):
+  a=i*pi/3
+  rod((.13*cos(a),.13*sin(a),z-.03),(.13*cos(a),.13*sin(a),z+.03),.014,brass)
+for i in range(12):
+ a=i*pi/6
+ box((.192*cos(a),.192*sin(a),0),(.016,.016,.35),brass if i==0 else steel)
 piece('Sling')
 for z in (-.31,0,.31):
  rod((-.18,.15,z),(0,0,z),.022,brass);rod((0,0,z),(.18,.15,z),.022,brass)
