@@ -67,6 +67,12 @@ The launch, in `Core/TowLaunch.cs`:
 | `Tail`, `Gap` | 4.65, 2.4 m | From her middle to her stern, and from her stern to the cleat while tying, at least |
 | `HalfWide`, `Clear` | 2.6, 0.8 m | From her middle to her side, and between her stern and the boat's side while tying. When the boat lies at an angle she stays further out than `Gap` |
 | `Turning` | 6 m | How much further out than her tying place she stops to turn round |
+| `Berth` | 6 m | Water she keeps past the boat's ends while leaving |
+| `Patience` | 3000 ticks | After 60 seconds of coming, or of backing up, she gives up and frees the boat. Call again if needed |
+| `boat`, `toBoat`, `home` | m, degrees, degrees | While leaving: way to the boat, bearing to her, and the bearing to steer |
+| `near`, `wide` | share, degrees | How deep the launch is inside the room she keeps (1 at its edge), and the least angle between her bow and the boat |
+| `off`, `turn`, `past` | degrees | From the way home to the boat, and from her bow to the way home and to the boat. She never swings her bow across the boat |
+| `facing`, `speed` | | True when her bow is too close to the boat, so she stops and turns on the spot. `speed` is negative while she runs astern |
 | `Side(z)` | m | Half width of the boat at deck level, `z` metres along her |
 | `Close`, `Waiting` | | Places worked out from the boat: where the launch lies while tying, and where she turns round |
 | `Pull0` | 4.5 m/s² | Strongest pull on the whole boat |
@@ -96,3 +102,5 @@ Its `Depth` must end with `Min(Shoals.Shelve(p,gap), ...)`, where `gap` is the d
 - The launch passes through piers, islands and other gear if they are in her way. She picks a course over open water to avoid it, but on her way out she can still cross a small rock.
 - To reach a boat on the beach, the launch works in as little as 1.3 m of water beside Tin Minnow and 0.3 m beside the Blue Heron. She never grounds.
 - Backing up to the Northbound she can brush the hull by up to 7 cm.
+- The launch keeps clear of a boat that floats off by herself, but not always of one that backs into her at full power. That happened in 36 of 4,564 tries with Tin Minnow.
+- The full sweeps of `OddCorners` and `LaunchKeepsClear` run in `Tools/Checks`. Unity runs a sample, because it stops a test after 3 minutes (`Scenarios.Full`).

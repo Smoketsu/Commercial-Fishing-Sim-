@@ -19,7 +19,9 @@ if(args.Length>0 && args[0]=="pass-stress"){InteractionBench.Stress();return;}
 if(args.Length==2 && args[0]=="capture"){InteractionBench.Capture(args[1]);return;}
 if(args.Length>0 && args[0]=="passes"){InteractionBench.Run();return;}
 // "only Heron" runs just the scenarios whose name starts with Heron.
-string only=args.Length==2 && args[0]=="only" ? args[1] : "";
+string only=args.Length>=2 && args[0]=="only" ? args[1] : "";
+// Every case runs here. "only Launch --sample" runs the few that Unity's Edit Mode does.
+Scenarios.Full=Array.IndexOf(args,"--sample")<0;
 foreach (var scenario in Array.FindAll(Scenarios.All,s=>s.Method.Name.StartsWith(only)))
 {
     scenario();
