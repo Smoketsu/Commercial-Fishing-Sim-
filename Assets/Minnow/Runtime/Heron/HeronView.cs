@@ -237,10 +237,18 @@ namespace Minnow.Heron
             drum.localPosition=hub-drum.localRotation*hub;
             var net=parts["wing"];
             net.gameObject.SetActive(w.NetPhase!=0);
-            var ring=deck.TransformPoint(-10,0,2);
-            ring.y=SeaLevel!=null?SeaLevel(ring):.11f*Mathf.Sin(w.Time);
-            net.position=ring;
-            net.rotation=Quaternion.Euler(0,w.Heading,0);
+            if(w.NetPhase!=0){
+                // Lie on the swell. The floats stand only 11 cm proud, so a level ring would sink into every crest.
+                var ring=deck.TransformPoint(-10,0,2);
+                var turn=Quaternion.Euler(0,w.Heading,0);
+                Vector3 Rim(Vector3 way){ // The sea's surface at the edge of the ring, in this direction.
+                    var p=ring+turn*way*HeronShip.RingRadius;
+                    p.y=SeaLevel!=null?SeaLevel(p):.11f*Mathf.Sin(w.Time);return p;
+                }
+                Vector3 fore=Rim(Vector3.forward),aft=Rim(Vector3.back),right=Rim(Vector3.right),left=Rim(Vector3.left);
+                net.position=(fore+aft+right+left)/4;
+                net.rotation=Quaternion.LookRotation(fore-aft,Vector3.Cross(fore-aft,right-left));
+            }
             net.localScale=Vector3.one*(w.NetPhase==1?1-w.NetTime/4:w.NetPhase==3?w.NetTime/6:1);
             Set(parts["shoal"],w.Raw>0?-2.38f:-2.08f,1.008f,w.Raw>0?5.17f:w.Sorted>0?6.67f:8.17f);
             Visible("shoal",w.Raw+w.Sorted+w.Cut>0);

@@ -18,10 +18,12 @@ namespace Minnow
         List<V> route=new List<V>();      // Grid points still ahead, deck metres.
         V goal=new V(99);                 // Where the route leads.
         int wait;                         // Ticks until the next press, so that the answer can arrive first.
-        int set;                          // Ticks the net has lain in the water. It stays two seconds, so it can be seen.
+        int set;                          // Ticks the net has lain in the water.
         int hauls;                        // Nets hauled so far.
         // Deckhand: ready to shoot, or the net is out and ready to haul. The skipper may move the boat now.
         public bool AtNet {get;private set;}
+        // Deckhand: at the port rail, looking at the net. The net drum hides the ring from the winch controls.
+        public bool Watching {get;private set;}
         // Stower: every box is racked and the gate is shut.
         public bool Done {get;private set;}
         public HeronCrew(bool stower,int catchFish=4){this.stower=stower;this.catchFish=catchFish;}
@@ -30,7 +32,7 @@ namespace Minnow
         // job and alt: the press to send now, or Job.None. alt is true for R and false for E.
         public Command Step(int seq,Sailor self,ShipPacket seen,int seat,out Chore job,out bool alt)
         {
-            job=Chore.None;alt=false;AtNet=false;
+            job=Chore.None;alt=false;AtNet=Watching=false;
             var still=new Command{Seq=seq,Yaw=self.Yaw};
             var w=seen.Plant;
             if(w==null || self.Mode!=Mode.Deck)return still;
@@ -56,10 +58,15 @@ namespace Minnow
                 if(w.Cut>0){at=Spot(-1.3f,8.17f);return Chore.Pack;}
                 if(w.Sorted>0){at=Spot(-1.3f,6.67f);return Chore.Cut;}
                 if(w.Raw>0){at=Spot(-1.3f,5.17f);return Chore.Sort;}
+                if(w.NetPhase==1 || w.NetPhase==2 && set<150) // Three seconds at the rail with the net fully out.
+                {
+                    at=Spot(-2.9f,3.2f);Watching=Range(self.Pos,at)<=.15f;
+                    return Chore.None;
+                }
                 at=Spot(.3f,1.45f);
-                if(hauls>0 && w.NetPhase!=2 || w.NetTime>0 || w.NetPhase==1 || w.NetPhase==3)return Chore.None;
+                if(hauls>0 && w.NetPhase!=2 || w.NetPhase==3)return Chore.None;
                 AtNet=Range(self.Pos,at)<=.15f;
-                return seen.InRing>=catchFish && (w.NetPhase!=2 || set>100)?Chore.Net:Chore.None;
+                return seen.InRing>=catchFish?Chore.Net:Chore.None;
             }
             if(self.Pos.Y>-1){at=Spot(-1.2f,13.31f);return Chore.Escape;} // Down the ladder in the wheelhouse.
             bool finished=w.Count[bay]>0 && w.Raw+w.Sorted+w.Cut+w.Waiting==0 && !crate && !Array.Exists(w.Crew,h=>h.Active && h.Box);
