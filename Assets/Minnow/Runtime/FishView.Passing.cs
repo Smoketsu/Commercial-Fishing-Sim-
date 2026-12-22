@@ -113,5 +113,17 @@ namespace Minnow
             contents.localRotation=Quaternion.Euler(0,0,(1-seal)*-11);
             marker.localScale=Vector3.one*(1+.055f*Mathf.Sin(Time.time*6));
         }
+        // Both of your own hands on the longline hauler. eye: camera. hull: drawn boat. bar, lever: world grip points.
+        // Separate from HoldWinch, which net feature 1.1.1 removes.
+        public void HoldLever(Transform eye,Transform hull,Vector3 bar,Vector3 lever)
+        {
+            hands.gameObject.SetActive(true);
+            left.gameObject.SetActive(true);right.gameObject.SetActive(true);
+            openPalms[0].gameObject.SetActive(false);openPalms[1].gameObject.SetActive(false);
+            left.SetPositionAndRotation(bar,hull.rotation*Quaternion.Euler(0,-90,0));
+            right.SetPositionAndRotation(lever,hull.rotation*Quaternion.Euler(-90,-90,0));
+            Sleeve(leftSleeve,left,eye,-1);
+            Sleeve(rightSleeve,right,eye,1);
+        }
     }
 }

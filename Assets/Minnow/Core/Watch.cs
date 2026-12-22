@@ -91,7 +91,7 @@ namespace Minnow
         }
         public bool Shift(int side, Frame f)
         {
-            if ((NetRig!=null && side<0) || side < -1 || side > 1 || Box.Obstructs(side,f)) return false;
+            if ((Fitted!=RailKit.None && side<0) || side < -1 || side > 1 || Box.Obstructs(side,f)) return false;
             foreach (var s in Crew)
                 if (s.Id!=0 && s.Mode!=Mode.Ghost && !Deck.CanShift(f.Local(s.World(f)),side)) return false;
             for(int n=0;n<6;n++)
@@ -200,7 +200,7 @@ namespace Minnow
                     if (Line.State==RingMode.Rack) Line=new Ring{State=RingMode.Held,User=s.Id};
                     break;
                 case Fixture.Lamp: Lamp=!Lamp; break;
-                case Fixture.Ballast: Shift(Cargo==1 ? (NetRig!=null ? 0:-1) : Cargo+1,f); break;
+                case Fixture.Ballast: Shift(Cargo==1 ? (Fitted!=RailKit.None ? 0:-1) : Cargo+1,f); break;
                 case Fixture.Ladder: BeginClimb(ref s); break;
             }
         }
@@ -229,7 +229,7 @@ namespace Minnow
                 bool onDeck=s.Mode==Mode.Deck;
                 V before=s.Pos;
                 priorFeet[i]=before;
-                Motor.Step(ref s,input,old,f,sea,Cargo,carrying || Fishing.Hold.Carrier==s.Id,NetRig!=null);
+                Motor.Step(ref s,input,old,f,sea,Cargo,carrying || Fishing.Hold.Carrier==s.Id,Fitted);
                 deckMotion[i]=onDeck && s.Mode==Mode.Deck ? (s.Pos-before)/Motor.Dt:V.Zero;
                 if(s.Mode==Mode.Swim) s.Pos=InletShore.Swimmer(s.Pos,f,BuyerQuay);
                 if (carrying)

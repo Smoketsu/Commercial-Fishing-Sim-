@@ -15,6 +15,7 @@ namespace Minnow.Longline
         internal bool Observation,BlindPending;
         float mismatch,previous,approach;
         V lastGuide;
+        bool moved; // false until the first step, when there is no earlier roller position to compare.
         public V Flow=new V(.19f,0,.04f);
         public Func<V,float> Bottom=Depth;
         public static float Depth(V p)=>10+2.6f*Sin(p.X*.16f)+.8f*Cos(p.Z*.12f);
@@ -25,13 +26,13 @@ namespace Minnow.Longline
             if(blocked)return float.NaN;
             float cruise=4.6f/(1+.12f*weather+.014f*Count(Cargo.Iced));
             int remaining=0;foreach(var h in Hooks)if(h.Place==Place.Sea)remaining++;
-            return 1260-15-1.24f*(homeMetres+Range(Hull.World(Guide),endB?B:A))/cruise-
+            return 1260-15-1.24f*(homeMetres+Range(Hull.World(Fit.Guide),endB?B:A))/cruise-
                 remaining*(Spacing/1.35f+8)-18;
         }
         bool Pickup(bool b,Hand c)
         {
             if(Stage!=Stage.Soak||Cut&&b==FromB)return false;
-            var d=Hull.Local(b?B:A)-Guide;
+            var d=Hull.Local(b?B:A)-Fit.Guide;
             float yaw=c.Yaw*PI/180;
             var sight=new V(Sin(yaw),0,Cos(yaw));
             var target=Hull.Local(b?B:A)-c.Pos;target.Y=0;
@@ -39,7 +40,7 @@ namespace Minnow.Longline
             {Misses++;Signal(Call.Miss);return false;}
             FromB=b;Direction=b?-1:1;Next=b?Released-1:0;
             if(Current==null||Current.Place!=Place.Sea)return false;
-            Stage=Stage.Picked;Left=Max(Spacing,V.Distance(Current.P,Hull.World(Guide))+.6f);
+            Stage=Stage.Picked;Left=Max(Spacing,V.Distance(Current.P,Hull.World(Fit.Guide))+.6f);
             previous=Left;Eased=0;
             if(PhysicalDeployment)StartRecovery();
             else {Revision++;Signal(Call.Secure);}
@@ -49,7 +50,10 @@ namespace Minnow.Longline
         {
             Next+=Direction;Eased=0;
             if(Current==null||Current.Place!=Place.Sea){Stage=Stage.Tail;Brake(Call.Secure);return;}
-            Stage=Stage.Haul;Left=Spacing;previous=Left;Brake(At(Cargo.Tray)!=null?Call.TableFull:Call.Clear);
+            Stage=Stage.Haul;
+            // A hook still fast on a deep bottom has more line out than the usual gap between hooks.
+            Left=Fit.Charted?Max(Spacing,V.Distance(Current.P,Hull.World(Fit.Guide))):Spacing;
+            previous=Left;Brake(At(Cargo.Tray)!=null?Call.TableFull:Call.Clear);
         }
         void ReturnOne(){Current.Place=Place.Returned;Returned++;Advance();}
         float Chance(int hook,int t,int salt)
@@ -75,13 +79,14 @@ namespace Minnow.Longline
             }
             else
             {
-                if(h.Soak==1)h.Snag=Abs(h.P.Z-42)<2.5f&&Abs(h.P.X)<6||Chance(i,0,11)<.035f;
+                if(h.Soak==1)h.Snag=!Fit.Charted&&Abs(h.P.Z-42)<2.5f&&Abs(h.P.X)<6||Chance(i,0,11)<.035f;
                 if(h.Soak%50!=0)return;
                 int seconds=h.Soak/50;
                 if(Chance(i,seconds,101)<Min(.055f,.0012f+seconds*.000061f)){Strip(h);return;}
                 if(!Stock.Find(h.P,Tick,out var sample))return;
                 h.Eligible=true;
-                float habitat=Max(.12f,1-Abs(h.P.Y+10)*.22f);
+                // The bank slopes around 10 m in Needle Sound. Charted water already places fish by depth.
+                float habitat=Fit.Charted?1:Max(.12f,1-Abs(h.P.Y+10)*.22f);
                 if(Chance(i,seconds,712)>.023f*habitat*Max(.25f,1-seconds/220f))return;
                 h.Sample=sample;
             }
@@ -121,6 +126,21 @@ namespace Minnow.Longline
                 if(!r.Snag&&r.Soak==0)r.P-=shift;
             }
         }
+        // In deep water the hooks behind the one being worked hang from it. Without this they would sink
+        // back to the bottom during each stop and have to be raised the whole way again.
+        void Hang()
+        {
+            V end=Current.P; // The hook nearer the boat that this one hangs from.
+            for(int j=Next+Direction;j>=0&&j<Released;j+=Direction)
+            {
+                var h=Hooks[j];
+                if(h.Place!=Place.Sea||h.Snag)return;
+                var d=h.P-end;float length=d.Length();
+                if(length<=Spacing)return;
+                h.P-=d*(Min(length-Spacing,.25f)/length);
+                h.Velocity=default;end=h.P;
+            }
+        }
         void Pay(V guide,float speed)
         {
             if(Drive<Drive.Slow)return;
@@ -129,7 +149,7 @@ namespace Minnow.Longline
             float error=speed-Feed;
             Slack=Max(0,Slack-error*Dt);
             mismatch=Max(0,mismatch+(error>.45f||Slack>2.4f?Dt:-2*Dt));
-            Load=Min(6000,Max(0,error)*1950);
+            Load=Min(Fit.Hold,Max(0,error)*1950);
             if(PhysicalDeployment)
             {
                 Lead=Released>0?Hooks[Released-1].P:AnchorA;
@@ -187,7 +207,7 @@ namespace Minnow.Longline
             }
             else if(Drive>=Drive.Slow&&!Snagged)
             {
-                Feed=Min(Left/Dt,(Drive==Drive.Run?(Boost?2.21f:1.8f):.72f)/(1+Side*.85f+Load/9000));
+                Feed=Min(Left/Dt,(Drive==Drive.Run?(Boost?Fit.Boost:Fit.Run):Fit.Slow)/(1+Side*.85f+Load/9000));
                 Left=Max(0,Left-Feed*Dt);WheelTravel+=Feed*Dt;
             }
             float stretch=Max(0,delta.Length()-Left);
@@ -200,7 +220,7 @@ namespace Minnow.Longline
             float damping=Min(4,Max(0,(delta.Length()-previous)/Dt))*85;
             var flow=Flow-Hull.At(guide);
             float spring=Snagged?Min(Max(800,5200-Eased*1300),stretch*970):Min(3800,stretch*470);
-            Load=stretch<=0?0:Min(8000,spring+damping+Side*970+flow.LengthSquared()*39+pulse);
+            Load=stretch<=0?0:Min(Fit.Pull,spring+damping+Side*970+flow.LengthSquared()*39+pulse);
             previous=delta.Length();Reaction=dir*Load;Lead=h.P;
             if(!Snagged&&stretch>0)
             {
@@ -230,17 +250,17 @@ namespace Minnow.Longline
         {
             if(Stage==Stage.Closed)return;
             Tick++;Hull=hull;water=sea;
-            var g=hull.World(Guide);approach=Tick==1?0:Range(lastGuide,g)/Dt;lastGuide=g;
+            var g=hull.World(Fit.Guide);approach=moved?Range(lastGuide,g)/Dt:0;lastGuide=g;moved=true;
             if(PhysicalDeployment)AdvanceEnds(g);
             else {A=Surface(A);B=Surface(B);}
             Reaction=default;Feed=Load=0;
-            if(Driver!=0&&(!InReach(Crew[Driver].Pos,Control)||!Crew[Driver].Online||!NetIsolated||grant<2||SwitchedOff))
+            if(Driver!=0&&(!InReach(Crew[Driver].Pos,Fit.Control)||!Crew[Driver].Online||!NetIsolated||grant<2||SwitchedOff))
                 Brake(grant<2||SwitchedOff?Call.Power:Call.Brake);
             Tripped=SwitchedOff;
             if(!Requesting)HoldSeat=HoldUntil=0;
             Boost=RequiredUnits==3&&grant>=3;
             for(int i=1;i<=6;i++)if(Crew[i].Target>0&&!InReach(Crew[i].Pos,Slot(Crew[i].Target-1)))Cancel(i);
-            if(Steadier!=0&&!InReach(Crew[Steadier].Pos,Control))Steadier=0;
+            if(Steadier!=0&&!InReach(Crew[Steadier].Pos,Fit.Control))Steadier=0;
             if(Drive==Drive.Brake&&Stage>=Stage.Haul&&Stage<=Stage.Supported)Stopped++;
             Settle();
             if(Stage==Stage.Setting&&(!PhysicalDeployment||Phase==EndPhase.Paying))
@@ -251,6 +271,7 @@ namespace Minnow.Longline
             if(Recovering)RecoverEnd(g);
             if(Stage==Stage.Haul)Haul(g);
             if(Stage==Stage.Rail||Stage==Stage.Supported)Current.P=g;
+            if(Fit.Charted&&Stage>=Stage.Haul&&Stage<=Stage.Supported)Hang();
             for(int j=0;j<Released;j++)
             {
                 var h=Hooks[j];if(h.Place!=Place.Sea)continue;
@@ -267,7 +288,7 @@ namespace Minnow.Longline
                 if(!Crew[h.HeldBy].Gloves&&age>FishGrip.Safe&&(age-FishGrip.Safe)%FishGrip.Period(h.Id)==FishGrip.Peak&&
                     Chance(h.Id,Tick,51)<.15f)Drop(h.HeldBy);
             }
-            if(Tick>=63000)Finish();
+            if(Tick>=Deadline)Finish();
         }
     }
 }

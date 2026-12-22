@@ -14,8 +14,11 @@ namespace Minnow
         {
             Mate=new Navigator();
             Grounds=new Population(seed);
+            StockBottom(seed);
             Grounds.Project(ref Fishing,Harbor.Berth);
         }
+        // Written in Grounds.cs. Tools/Operations builds with an older Grounds.cs, where this call drops out.
+        partial void StockBottom(int seed);
         void ReleaseFish(int n)
         {
             if(claimsByRail[n]!=0)Grounds.Close(claimsByRail[n],false);
@@ -87,7 +90,7 @@ namespace Minnow
             if(i<0 || !CrewRules.Available(Crew[i],Box.Owner,Line.User)) return false;
             var s=Crew[i];
             if(n==-1) return PackRequest(s,action,revision);
-            if(n<0 || n>=6 || (NetRig!=null && NetGear.Masked(n)) || Fishing.Hold.Carrier==id) return false;
+            if(n<0 || n>=6 || Rigging.Masked(Fitted,n) || Fishing.Hold.Carrier==id) return false;
             ref Rod r=ref Rail(n);
             if(r.Revision!=revision) return false;
             if(r.Handling) return HandleCatch(ref r,n,s,action);

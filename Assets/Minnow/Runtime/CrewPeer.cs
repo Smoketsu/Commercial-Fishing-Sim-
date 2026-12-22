@@ -86,6 +86,26 @@ namespace Minnow
             if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
                 SeaTrial.Active.ReadNet(image);
         }
+        // Longline kit. epoch: trial the player sees. set, revision, lease, seq: what their order was based on.
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void LineOrderRpc(int epoch,int set,int revision,int lease,int seq,Longline.Act act,int slot,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.HandleLine(Key,epoch,set,revision,lease,seq,act,slot);
+        }
+        // data: a KitPacket, about 650 bytes. Every packet is complete, so a lost one needs no repair.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void LineChangeRpc(byte[] data,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadLine(data);
+        }
+        [Rpc(SendTo.NotServer,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
+        public void LineMotionRpc(byte[] data,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadLine(data);
+        }
         [Rpc(SendTo.Server,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
         public void MoveRpc(InputPacket packet,RpcParams info=default)
         {

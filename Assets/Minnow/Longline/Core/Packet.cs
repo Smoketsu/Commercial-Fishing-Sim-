@@ -7,14 +7,16 @@ namespace Minnow.Longline
     // Full, replaceable public view. Never include stock, pending decisions or submerged outcomes.
     public static class Packet
     {
-        public static byte[] Write(Trial t,int viewer)
+        public static byte[] Write(Trial t,int viewer)=>Write(t.Gear,viewer,t.Mode,t.Speed,t.Course);
+        // s: host gear. viewer: seat 1-6 that will read this copy. mode: hides more in the blind drill.
+        // speed (m/s) and course (degrees) are the practice hull's. The game sends its own hull elsewhere.
+        public static byte[] Write(Set s,int viewer,Drill mode,float speed,float course)
         {
-            var s=t.Gear;
             using var buffer=new MemoryStream(1000);
             using var w=new BinaryWriter(buffer);
             void Vec(V v){w.Write(v.X);w.Write(v.Y);w.Write(v.Z);}
             void B(int value)=>w.Write((byte)value);
-            w.Write(s.Epoch);w.Write(s.Tick);w.Write(s.Revision);B(viewer);B((int)t.Mode);
+            w.Write(s.Epoch);w.Write(s.Tick);w.Write(s.Revision);B(viewer);B((int)mode);
             B(s.Hooks.Length);B((int)s.Stage);B((int)s.Drive);B(s.Driver);B(s.Pilot);B(s.Owner);
             B(s.Released);B(s.Next+1);B(s.Crossed);B(s.Overboard);B(s.Steadier);
             w.Write(s.Event);B((int)s.Call);w.Write(s.Armed);w.Write(s.Estop);w.Write(s.Cut);
@@ -24,7 +26,7 @@ namespace Minnow.Longline
             w.Write(s.PhysicalDeployment);B((int)s.Phase);B(s.Handler);w.Write(s.PhaseTick);w.Write(s.Lifted);
             Vec(s.AnchorA);Vec(s.AnchorB);Vec(s.A);Vec(s.B);Vec(s.Hull.Origin);
             var q=s.Hull.Rotation;w.Write(q.X);w.Write(q.Y);w.Write(q.Z);w.Write(q.W);
-            w.Write(t.Speed);w.Write(t.Course);w.Write(s.Load);w.Write(s.Feed);w.Write(s.Left);w.Write(s.Material);
+            w.Write(speed);w.Write(course);w.Write(s.Load);w.Write(s.Feed);w.Write(s.Left);w.Write(s.Material);
             w.Write(s.Side);w.Write(s.Slack);w.Write(s.WheelTravel);w.Write(s.Eased);w.Write(s.Track);
             w.Write(s.Meter.LoadN);w.Write(s.Meter.Deflection);w.Write(s.Meter.Knock);
             w.Write(s.Priority);w.Write(s.Boost);B(s.HoldSeat);w.Write(s.HoldUntil);w.Write(s.NetIsolated);
@@ -37,7 +39,7 @@ namespace Minnow.Longline
             foreach(var h in s.Hooks)
             {
                 bool show=h.Place!=Place.Sea||s.Current==h&&(s.Stage==Stage.Rail||s.Stage==Stage.Supported||
-                    t.Mode!=Drill.Read&&s.Stage==Stage.Haul&&h.P.Y> -1);
+                    mode!=Drill.Read&&s.Stage==Stage.Haul&&h.P.Y> -1);
                 B((int)h.Place);B(h.Claim);B(h.Step);B(h.HeldBy);B((int)h.Cargo);B(show?(int)h.Kind:0);
                 w.Write(show&&h.Reserved);w.Write((show||s.PhysicalDeployment&&s.Stage<=Stage.Soak&&h.Soak==0)&&h.Bait);w.Write(show&&h.Stripped);
                 Vec(h.Cargo==Cargo.Dropped?h.Drop:h.P);w.Write(h.Soak);
@@ -47,6 +49,7 @@ namespace Minnow.Longline
         public sealed class View
         {
             public Set State;
+            public Fitting Fit=Fitting.Needle; // The boat this view belongs to. Both sides know it before joining.
             public Drill Mode;
             public int Me;
             public float Speed,Course;
@@ -60,7 +63,7 @@ namespace Minnow.Longline
                 int epoch=I(),tick=I(),rev=I();
                 if(State!=null&&(epoch<State.Epoch||epoch==State.Epoch&&tick<=State.Tick))return false;
                 Me=B();Mode=(Drill)B();int count=B();
-                if(State==null||State.Epoch!=epoch)State=new Set(epoch,0,count);
+                if(State==null||State.Epoch!=epoch)State=new Set(epoch,0,count,fit:Fit);
                 var s=State;s.Tick=tick;s.Revision=rev;
                 s.Stage=(Stage)B();s.Drive=(Drive)B();s.Driver=B();s.Pilot=B();s.Owner=B();
                 s.Released=B();s.Next=B()-1;s.Crossed=B();s.Overboard=B();s.Steadier=B();

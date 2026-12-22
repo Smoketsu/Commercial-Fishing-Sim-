@@ -1,0 +1,462 @@
+using System;
+using static System.MathF;
+using V=System.Numerics.Vector3;
+using Q=System.Numerics.Quaternion;
+
+namespace Minnow.Longline
+{
+    // Engine-free checks of the Tin Minnow kit. Tools/Longline and Unity Edit Mode both run them.
+    // They use the real crew, stock and line rules. Only the hull is a stand-in for the Unity Rigidbody.
+    public static class DeckKitScenarios
+    {
+        public static readonly Action[] All={ItemNumbers,WholeTrip,LeavingAndPower,GiveUpLine,Overboard,IceNeedsRoom,PartBoxes,GuestByPackets};
+        public static Action<string> Log=_=>{}; // Optional sink for measured numbers.
+        static void Check(bool ok,string what){if(!ok)throw new Exception("Deck kit: "+what);}
+
+        public sealed class FlatSea:ISea{public float Height(V p)=>0;}
+        // Same buoyancy, drag, thrust and turning terms as Vessel.Drive, in calm water.
+        // Constants are the HullSettings defaults and Vessel's inertia per kilogram.
+        public sealed class Hull
+        {
+            const float Dry=6400,Draft=.68f,Damping=4.6f,Thrust=13900,Rudder=950; // kg, m, 1/s, N, N per m/s
+            static readonly V Centre=new V(0,-.85f,0),Inertia=new V(10.7f,11.9f,2.5f)*Dry;
+            public V P,Velocity,Spin; // P is the centre of mass. Spin in world rad/s.
+            public Q Turn=Q.Identity;
+            V force,torque;           // Totals for this step, in newtons and newton metres.
+            public Frame Pose=>new Frame(P-V.Transform(Centre,Turn),Turn,Velocity,Spin,P);
+            public Hull(V origin,float heading)
+            {
+                Turn=Q.CreateFromAxisAngle(V.UnitY,heading*PI/180);
+                P=origin+V.UnitY*.8f+V.Transform(Centre,Turn);
+            }
+            public void Push(V f,V at){force+=f;torque+=V.Cross(at-P,f);}
+            // Heel to port is positive, in degrees.
+            public float Heel=>Asin(Math.Clamp(Pose.Direction(V.UnitX).Y,-1,1))*180/PI;
+            public void Step(float throttle,float rudder)
+            {
+                const float dt=Motor.Dt;var f=Pose;
+                for(int i=0;i<Hydro.Points;i++)
+                {
+                    V p=f.World(Hydro.Sample(i));
+                    Push(V.UnitY*Hydro.Lift(-p.Y,f.At(p).Y,Dry,Draft,Damping),p);
+                }
+                V fore=f.Direction(V.UnitZ);fore.Y=0;fore=V.Normalize(fore);V right=V.Cross(V.UnitY,fore);
+                float surge=V.Dot(Velocity,fore),sway=V.Dot(Velocity,right);
+                force+=fore*(throttle*Thrust+Hydro.Drag(surge)*Dry)-right*(sway*(1.3f+.4f*Abs(sway))*Dry)-V.UnitY*(9.81f*Dry);
+                Push(-right*(rudder*(surge+throttle*1.35f)*Rudder),P-fore*4.75f);
+                torque.Y-=Spin.Y*Dry*6;
+                Velocity+=force/Dry*dt;
+                var q=Q.Conjugate(Turn);
+                Spin+=V.Transform(V.Transform(torque,q)/Inertia,Turn)*dt;Spin*=1-.6f*dt;
+                P+=Velocity*dt;
+                float rate=Spin.Length();
+                if(rate>1e-6f)Turn=Q.Normalize(Q.CreateFromAxisAngle(Spin/rate,rate*dt)*Turn);
+                force=torque=default;
+            }
+        }
+
+        // One boat with a helmsman (crew 1) and a deckhand (crew 2).
+        public sealed class Boat
+        {
+            public readonly Watch W=new Watch();
+            public readonly Hull H;
+            public DeckKit Kit;
+            public readonly FlatSea Sea=new FlatSea();
+            public readonly Command[] Keys=new Command[6];
+            public float Heel,Peak; // Largest heel in degrees and line load in newtons so far.
+            Frame old;
+            public Boat(V origin,float heading,int seed=83)
+            {
+                H=new Hull(origin,heading);
+                W.Join(1);W.Join(2);
+                Check(W.FitLine(true),"kit fits");
+                W.EnableGrounds(seed);
+                Kit=new DeckKit(W,1,seed);
+                for(int i=0;i<100;i++)H.Step(0,0);
+                old=H.Pose;Step();
+            }
+            public void Step(int count=1)
+            {
+                while(count-->0)
+                {
+                    var f=H.Pose;W.Tick(Keys,old,f,Sea);old=f;
+                    Kit.Step(f,Sea);
+                    H.Push(Kit.Gear.Reaction,f.World(LineRig.Guide));
+                    Kit.Loads((p,kg)=>H.Push(-V.UnitY*(9.81f*kg),f.World(p)),false);
+                    H.Step(W.Throttle,W.Rudder);
+                    Heel=Max(Heel,Abs(H.Heel));Peak=Max(Peak,Kit.Gear.Load);
+                }
+            }
+            public bool Try(ulong id,Act a,int slot=0)
+            {
+                var s=Kit.Gear;var c=s.Crew[W.Find(id)+1];
+                return Kit.Request(id,s.Epoch,s.Revision,c.Lease,c.Seq+1,a,slot);
+            }
+            public void Do(ulong id,Act a,int slot=0)
+            {
+                var s=Kit.Gear;
+                Check(Try(id,a,slot),$"{a} by {id} in {s.Stage}/{s.Phase}/{s.Recovery}, drive {s.Drive}, call {s.Call}, load {s.Load:F0}");
+            }
+            public void Stand(ulong id,V at,float yaw=-90)
+            {
+                ref var s=ref W.Crew[W.Find(id)];int rev=s.Ack;
+                s.Board(at);s.Yaw=yaw;Keys[W.Find(id)].Yaw=yaw;s.Ack=rev;
+            }
+            public static readonly V Rail=new V(-1.2f,0,-2.5f),TubB=new V(-1.25f,0,-3.8f),Chest=new V(-.8f,0,-.35f);
+            public void Helm(ulong id)
+            {
+                Stand(id,Deck.Pilot,0);W.Act(W.Find(id),ActionKey.Use,H.Pose);Check(W.Pilot==id,"helm");
+            }
+            // Set throttle and rudder directly, as the helm would reach them.
+            public void Drive(float speed,float heading)
+            {
+                var f=H.Pose;float now=V.Dot(H.Velocity,f.Direction(V.UnitZ));
+                W.Throttle=Math.Clamp((speed-now)*.25f+speed*.05f,-.3f,.35f);
+                float off=Danger.Delta(heading,f.Heading);
+                W.Rudder=Math.Clamp(off*.04f,-1,1);
+            }
+            public void Bait(ulong id)
+            {
+                Stand(id,new V(-1.25f,0,-3.4f));Step();
+                for(int i=0;i<DeckKit.HookCount;i++)
+                {
+                    if(i==DeckKit.HookCount/2){Stand(id,TubB);Step();}
+                    foreach(var a in new[]{Act.Take,Act.Lift,Act.Pierce,Act.Seat,Act.Park}){Do(id,a,i);Step(9);}
+                }
+                Check(Kit.Gear.Baited==DeckKit.HookCount && Kit.Gear.Loose==0,"every hook baited once");
+            }
+            public void SetLine(ulong id,float heading)
+            {
+                var s=Kit.Gear;
+                Stand(id,Rail);Step();
+                Do(id,Act.ArmA);Step(40);Do(id,Act.ReleaseA);
+                for(int i=0;i<200 && s.Phase!=EndPhase.FloatA;i++)Step();
+                Do(id,Act.Weight);
+                for(int i=0;i<200 && s.Phase!=EndPhase.Paying;i++)Step();
+                Do(id,Act.Run);
+                for(int i=0;i<9000 && s.Released<DeckKit.HookCount;i++)
+                {
+                    Drive(1.5f,heading);Step();
+                    if(s.Crossed>0)
+                    {
+                        while(H.Velocity.Length()>.3f){Drive(0,heading);Step();}
+                        Do(id,Act.LiftLead);Step(20);Do(id,Act.Clear);
+                    }
+                    if(s.Driver==0 && s.Released<DeckKit.HookCount)Do(id,Act.Run);
+                }
+                Check(s.Released==DeckKit.HookCount,"line paid out");
+                for(int i=0;i<1500 && H.Velocity.Length()>.5f;i++){Drive(0,heading);Step();}
+                Do(id,Act.Weight);Step(40);
+                Do(id,Act.ArmB);Step(40);Do(id,Act.ReleaseB);
+                for(int i=0;i<200 && s.Stage!=Stage.Soak;i++)Step();
+                Check(s.Stage==Stage.Soak && s.Phase==EndPhase.Complete,"line soaking");
+                W.Throttle=W.Rudder=0;
+            }
+            // Steer the roller to a float, going round again when the first pass misses.
+            public void Reach(Func<V> target)
+            {
+                bool away=false; // Opening the range because the float is inside the turning circle.
+                for(int i=0;i<20000;i++)
+                {
+                    var f=H.Pose;var g=f.World(LineRig.Guide);
+                    V d=target()-g;d.Y=0;
+                    if(d.Length()<3.2f && H.Velocity.Length()<1.1f){W.Throttle=W.Rudder=0;return;}
+                    float off=Abs(Danger.Delta(Soundings.Bearing(d),f.Heading));
+                    if(d.Length()<14 && off>50)away=true;
+                    if(d.Length()>28)away=false;
+                    if(away){Drive(3,f.Heading);Step();continue;}
+                    Drive(d.Length()>20?3:d.Length()>8?1.4f:.6f,Soundings.Bearing(d));Step();
+                }
+                Check(false,"boat could not reach the float");
+            }
+            public int Aboard(){int n=0;foreach(var h in Kit.Gear.Hooks)if(h.Cargo!=Cargo.None && h.Cargo!=Cargo.Lost)n++;return n;}
+        }
+
+        static void ItemNumbers()
+        {
+            // Every hook is within reach of open deck beside its tub, and Needle Sound keeps its own numbers.
+            foreach(var fit in new[]{Fitting.Needle,Fitting.TinMinnow})
+                foreach(int n in fit.Counts)
+                    for(int i=1;i<n;i++)Check(V.Distance(fit.Slot(i,n),fit.Slot(i-1,n))>.05f,"hooks apart "+fit.Name);
+            for(int i=0;i<8;i++)
+            {
+                var hook=Fitting.TinMinnow.Slot(i,8);var tub=(i<4?LineRig.TubA:LineRig.TubB);
+                Check(tub.Contains(hook-V.UnitY*.1f,.01f,.1f),"hook over its tub");
+                Check(Set.InReach(i<4?new V(-1.25f,0,-3.4f):Boat.TubB,hook),"hook in reach");
+            }
+            Check(!Fitting.Needle.Charted && Fitting.TinMinnow.Pull>4400,"snag test can fail on both boats");
+            bool refused=false;
+            try{new Set(1,1,12,fit:Fitting.TinMinnow);}catch(ArgumentOutOfRangeException){refused=true;}
+            Check(refused,"more hooks than the boat carries");
+        }
+
+        // One full trip on each ground: bait, set, soak, haul, ice and box, with stock counted throughout.
+        static void WholeTrip()
+        {
+            int total=0; // Fish iced over every ground.
+            for(int g=0;g<BottomGround.All.Length;g++)
+            {
+                var ground=BottomGround.All[g];
+                var b=new Boat(ground.Point-Soundings.Unit(40)*24,40,83+g);
+                var s=b.Kit.Gear;var day=b.W.Grounds;
+                b.Helm(1);b.Bait(2);b.SetLine(2,40);
+                b.Step(3500);
+                Check(s.Settled,"line on the bottom in "+Soundings.Depth(ground.Point));
+                int start=day.Tick;
+                b.Reach(()=>s.B);
+                b.Stand(2,Boat.Rail,YawTo(b,s.B,Boat.Rail));b.Step();
+                b.Do(2,Act.PickB);b.Step(30);
+                for(int i=0;i<40 && s.Recovery==RecoveryPhase.Hooked;i++){b.Do(2,Act.Draw);b.Step(30);}
+                b.Do(2,Act.Belay);b.Do(2,Act.Thread);
+                for(int i=0;i<9000 && s.Recovery==RecoveryPhase.Threaded;i++)
+                {
+                    if(s.Driver==0 && !b.Try(2,Act.Run)){b.Step(10);continue;}
+                    b.Step();
+                }
+                b.Do(2,Act.StowWeight);
+                Bring(b);
+                Check(s.Stage==Stage.Tail && s.Returned+s.Lost==DeckKit.HookCount,"every hook back or lost");
+                b.Stand(2,Boat.Rail);b.Step();b.Do(2,Act.Stow);
+                int fish=b.Kit.Cod+b.Kit.Halibut;total+=fish;
+                Check(day.Captured==fish && s.Count(Cargo.Iced)==fish && s.Spent+s.Baited==DeckKit.HookCount,"stock, ice and bait agree");
+                int free=0,stock=0;foreach(var school in day.Groups){free+=school.Available;stock+=school.Stock;}
+                Check(free==stock,"no fish left claimed");
+                Log($"{ground.Name}: {Soundings.Depth(ground.Point):F0} m, {b.Kit.Cod} cod, {b.Kit.Halibut} halibut, "+
+                    $"haul {(day.Tick-start)*.02f:F0} s, most heel {b.Heel:F1} deg, most load {b.Peak:F0} N");
+                Check(b.Heel<12,"heel stays small");
+                b.Kit.Stow(null,true);
+                Check(b.Kit.Iced.Count==0 && b.Kit.Boxes==(b.Kit.Cod+3)/4+(b.Kit.Halibut+3)/4,"boxed");
+                b.Do(2,Act.Restow);b.Step();
+                Check(b.Kit.Gear.Stage==Stage.Rack && b.Kit.Gear.Epoch==2 && b.Kit.Cod+b.Kit.Halibut==fish,"second line keeps the count");
+                b.Do(2,Act.Take);
+            }
+            Check(total>0,"the grounds hold fish");
+        }
+        static float YawTo(Boat b,V target,V from)
+        {
+            V d=b.H.Pose.Local(target)-from;return Atan2(d.X,d.Z)*180/PI;
+        }
+        // Haul every remaining hook, clear snags, and carry each fish to the ice.
+        static void Bring(Boat b)
+        {
+            var s=b.Kit.Gear;b.W.IceOpen=true;
+            for(int guard=0;guard<40000 && s.Stage!=Stage.Tail;guard++)
+            {
+                if(s.Stage==Stage.Haul)
+                {
+                    if(s.Snagged)
+                    {
+                        if(s.Eased<1.2f){if(s.Drive!=Drive.Ease)b.Try(2,Act.Ease);}
+                        else
+                        {
+                            if(s.Drive!=Drive.Brake)b.Do(2,Act.Brake);
+                            // Turn the boat to point along the line, as the helm would.
+                            if(!b.Try(2,Act.Test)){Face(b);b.Step(5);}
+                            else {b.W.Throttle=b.W.Rudder=0;}
+                        }
+                    }
+                    else if(s.Driver==0)b.Try(2,Act.Run);
+                    b.Step();continue;
+                }
+                if(s.Current.Reserved){b.Do(2,Act.Support);if(s.Stage==Stage.Rail)b.Do(2,Act.Support);}
+                var h=s.Current;b.Do(2,Act.Unhook);
+                if(h.Cargo!=Cargo.Tray)continue;
+                b.Do(2,Act.LiftTray);b.Stand(2,Boat.Chest);b.Step(20);
+                b.Do(2,Act.Lay);b.Step(10);b.Do(2,Act.Ice);b.Kit.Stow(null,false);
+                b.Stand(2,Boat.Rail);b.Step();
+            }
+        }
+        static void Face(Boat b)
+        {
+            var s=b.Kit.Gear;int other=s.Next+s.Direction;
+            V along=other>=0 && other<s.Released?s.Hooks[other].P-s.Current.P:V.UnitZ;along.Y=0;
+            float to=Soundings.Bearing(along);
+            if(Abs(Danger.Delta(to,b.H.Pose.Heading))>90)to+=180;
+            b.Drive(.8f,to);
+        }
+
+        // Puts the kit straight into a haul with one real fish on the current hook.
+        static Boat Hauling(out Hook hook)
+        {
+            for(int seed=1;seed<40;seed++)
+            {
+                var ground=BottomGround.All[2];
+                var b=new Boat(ground.Point,0,seed);var s=b.Kit.Gear;
+                b.Bait(2);b.SetLine(2,0);b.Step(2500);
+                int i=Array.FindLastIndex(s.Hooks,h=>h.Reserved && !h.Snag);
+                if(i<0)continue;
+                b.Reach(()=>s.B);
+                b.Stand(2,Boat.Rail,YawTo(b,s.B,Boat.Rail));b.Step();
+                if(!b.Try(2,Act.PickB))continue;
+                s.Recovery=RecoveryPhase.Idle;s.Stage=Stage.Haul;s.Next=i;s.Left=30;
+                hook=s.Hooks[i];b.Step(5);return b;
+            }
+            throw new Exception("Deck kit: no fish in forty seeds");
+        }
+        static int Claimed(Watch w){int n=0;foreach(var g in w.Grounds.Groups)n+=g.Stock-g.Available;return n;}
+
+        static void LeavingAndPower()
+        {
+            var b=Hauling(out var hook);var s=b.Kit.Gear;
+            int claims=Claimed(b.W); // Fish on hooks, which must survive each fault.
+            b.Do(2,Act.Run);b.Step(20);Check(s.Driver==2 && s.Feed>0,"guest runs the hauler");
+            b.Kit.SwitchedOff=true;b.Step();
+            Check(s.Drive==Drive.Brake && s.Driver==0 && Claimed(b.W)==claims,"power loss brakes and keeps fish");
+            Check(!b.Try(2,Act.Run),"no power, no hauling");
+            b.Kit.SwitchedOff=false;b.Do(2,Act.Run);b.Step(5);
+            b.Stand(2,Boat.Chest);b.Step();
+            Check(s.Drive==Drive.Brake && Claimed(b.W)==claims,"walking away brakes");
+            b.Stand(2,Boat.Rail);b.Step();b.Do(2,Act.Run);b.Step(5);
+            b.W.Leave(2);b.Step();
+            Check(s.Drive==Drive.Brake && !s.Crew[2].Online && Claimed(b.W)==claims,"leaving brakes");
+            Check(!b.Kit.Request(2,s.Epoch,s.Revision,1,99,Act.Run),"a guest who left cannot act");
+            b.W.Join(9);b.Stand(9,Boat.Rail);b.Step();
+            Check(b.W.Find(9)==1 && s.Crew[2].Online,"rejoin takes the free seat");
+            Check(!b.Kit.Request(9,s.Epoch,s.Revision,1,99,Act.Run),"old lease refused");
+            b.Do(9,Act.Run);
+            for(int i=0;i<3000 && s.Stage==Stage.Haul;i++){b.Step();if(s.Driver==0 && s.Stage==Stage.Haul)b.Try(9,Act.Run);}
+            Check(s.Stage==Stage.Rail && s.Current==hook && hook.Reserved,"same fish reaches the rail");
+            b.Do(9,Act.Support);if(s.Stage==Stage.Rail)b.Do(9,Act.Support);
+            b.Do(9,Act.Unhook);b.Do(9,Act.LiftTray);b.Step();
+            Check(b.W.Grounds.Captured==1,"landed once");
+            b.W.Leave(9);b.Step();
+            Check(hook.Cargo==Cargo.Dropped && Deck.Supported(hook.Drop),"carried fish stays on deck");
+            b.W.Join(12);b.Stand(12,hook.Drop);b.Step();b.Do(12,Act.LiftTray);
+            Check(hook.HeldBy==2 && b.W.Grounds.Captured==1,"picked up again, still one fish");
+            b.Do(12,Act.Drop);b.Stand(12,Boat.Rail);b.Step();b.Do(12,Act.Inspect);
+            Check(!b.Try(12,Act.Abandon),"a landed fish blocks abandoning the line");
+            b.Stand(12,hook.Drop);b.Step();b.Do(12,Act.LiftTray);
+            // Taking the helm puts the fish down instead of losing it.
+            b.Helm(12);b.Step();
+            Check(hook.Cargo==Cargo.Dropped,"helm frees the hands");
+        }
+        static void GiveUpLine()
+        {
+            var b=Hauling(out var hook);var s=b.Kit.Gear;
+            b.Do(2,Act.Inspect);b.Do(2,Act.Abandon);
+            Check(s.Stage==Stage.Closed && Claimed(b.W)==0 && b.W.Grounds.Captured==0,"wet fish go free, none landed");
+            b.Do(2,Act.Restow);b.Step();
+            Check(b.Kit.Gear.Stage==Stage.Rack && b.Kit.Gear.Epoch==2,"a fresh line can be racked");
+        }
+        static void Overboard()
+        {
+            var b=Hauling(out _);var s=b.Kit.Gear;int claims=Claimed(b.W);
+            b.Do(2,Act.Run);b.Step(5);
+            b.W.Act(0,ActionKey.Overboard,b.H.Pose);
+            for(int i=0;i<200 && b.W.Crew[0].Mode!=Mode.Swim;i++)b.Step();
+            b.Step();
+            Check(b.Kit.Overboard && s.Drive==Drive.Brake && !b.Try(2,Act.Run),"rescue brakes the hauler");
+            // The swimmer uses the normal stern ladder with the kit fitted.
+            ref var swimmer=ref b.W.Crew[0];
+            swimmer.Pos=b.H.Pose.World(Deck.Ladder-V.UnitY*1.1f-V.UnitZ*.3f);
+            b.W.Act(0,ActionKey.Use,b.H.Pose);
+            Check(swimmer.Mode==Mode.Climbing,"ladder in reach");
+            b.Step(Motor.ClimbTicks+5);
+            Check(b.W.Crew[0].Mode==Mode.Deck && !b.Kit.Overboard && Claimed(b.W)==claims,"back aboard, no fish lost");
+            b.Do(2,Act.Run);
+        }
+        // Places a landed fish on the ice chest without repeating a whole haul.
+        static void Table(Boat b,Species kind,int index,int group)
+        {
+            var h=b.Kit.Gear.Hooks[0];
+            h.Sample=new Sample{Group=group,Index=index,Tick=b.W.Grounds.Tick,Kind=kind,Operation=1000+index+group*40};
+            h.Cargo=Cargo.Table;h.Air=b.W.Grounds.Tick;h.Frozen=0;
+        }
+        static void IceNeedsRoom()
+        {
+            var b=new Boat(BottomGround.All[2].Point,0);b.Stand(2,Boat.Chest);b.Step();
+            Table(b,Species.Cod,0,17);
+            Check(!b.Try(2,Act.Ice),"closed chest");
+            b.W.IceOpen=true;b.W.Fishing.Hold.Slots=6;
+            Check(!b.Try(2,Act.Ice) && b.Kit.Gear.Hooks[0].Cargo==Cargo.Table,"full deck keeps the fish on the table");
+            b.W.Fishing.Hold.Slots=5;b.Do(2,Act.Ice);
+            Check(b.W.Fishing.Hold.Full && !b.Try(2,Act.Ice),"last pad promised, fish iced once");
+            Table(b,Species.Halibut,1,20);
+            Check(!b.Try(2,Act.Ice),"second species needs its own box");
+            // The crew must be able to clear that fish, or it blocks the chest and the next line.
+            var s=b.Kit.Gear;var halibut=s.Hooks[0];var seen=new KitPacket();
+            Check(seen.Read(KitPacket.Write(b.Kit,1)) && seen.Full,"guests are told there is no room");
+            Check(KitGuide.Next(seen.Line,2,KitSpot.Chest,0,true,seen.Full)==Act.Drop &&
+                KitGuide.Hint(seen.Line,2,KitSpot.Chest,0,true,seen.Full,true,false).StartsWith("No room"),"prompt says no room");
+            Check(KitGuide.OnDeck(s) && !b.Try(2,Act.Abandon),"fish on the chest blocks giving up the line");
+            int landed=b.Kit.Cod+b.Kit.Halibut;
+            b.Do(2,Act.Drop);
+            Check(halibut.Cargo==Cargo.Lost && !KitGuide.OnDeck(s) && b.Kit.Cod+b.Kit.Halibut==landed && b.Kit.Iced.Count==1,"thrown back, never counted");
+            Table(b,Species.Cod,2,17);b.Do(2,Act.Ice);
+            Check(b.Kit.Iced.Count==2,"cod still fits its own box");
+            Table(b,Species.Cod,3,17);b.Do(2,Act.Drop);
+            Check(s.Hooks[0].Cargo==Cargo.Table,"a fish with room is never thrown back");
+            Check(!b.Try(2,Act.Pass,1),"no handing fish to the hauler driver");
+        }
+        static void PartBoxes()
+        {
+            var b=new Boat(BottomGround.All[2].Point,0);b.Stand(2,Boat.Chest);b.W.IceOpen=true;b.Step();
+            var hold=new CommercialHold(1,6);int tries=0;
+            bool Commit(CargoItem[] box)=>tries++>0 && hold.Transfer(1,hold.Revision,b.W.Grounds.Tick,0,box);
+            for(int i=0;i<5;i++){Table(b,Species.Cod,i,17);b.Do(2,Act.Ice);}
+            Table(b,Species.Halibut,2,20);b.Do(2,Act.Ice);
+            b.Kit.Stow(Commit,false);Check(b.Kit.Boxes==0 && b.Kit.Iced.Count==6,"a refused box is kept");
+            b.Kit.Stow(Commit,false);Check(b.Kit.Boxes==1 && hold.Count==4,"one full box");
+            b.Kit.Stow(Commit,true);b.Kit.Stow(Commit,true);
+            Check(b.Kit.Boxes==3 && hold.Count==6 && b.Kit.Iced.Count==0 && hold.Used==3,"part boxes close once");
+            int cents=0;foreach(var x in hold.Batches(b.W.Grounds.Tick))cents+=x.Cents;
+            Check(cents==5*4000+5500,"cod and halibut keep their own prices");
+        }
+
+        // A guest who knows only what the packets say, and acts only on the prompts the game shows.
+        sealed class Guest
+        {
+            readonly Boat b;
+            KitPacket view=new KitPacket(); // Everything this guest has been told.
+            public ulong Id;           // Network id. Changes when the guest rejoins.
+            public int Seat,Orders;    // Seat 1-6, and orders the host accepted.
+            public static int Largest; // Biggest packet seen, in bytes.
+            LineCrew hands=new LineCrew(); // Walks the deck and picks the next action.
+            public Guest(Boat boat,ulong id){b=boat;Rejoin(id);}
+            public void Rejoin(ulong id){Id=id;Seat=b.W.Find(id)+1;view=new KitPacket();hands=new LineCrew();}
+            public void Step()
+            {
+                if(b.Kit.Gear.Tick%5==0) // Ten times a second, as SeaTrial sends it.
+                {
+                    var data=KitPacket.Write(b.Kit,1);
+                    Largest=Math.Max(Largest,data.Length);Check(data.Length<=1100,"packet of "+data.Length+" bytes must fit one unreliable message");
+                    Check(view.Read(data) && !view.Read(data),"each packet read once");
+                    foreach(var h in view.Line.Hooks)Check(h.Place!=Place.Sea || h.P.Y>-1.2f || h.Kind==Species.None,"a fish below the surface was sent");
+                }
+                var s=view.Line;
+                if(s==null)return;
+                var self=b.W.Crew[Seat-1];
+                b.Keys[Seat-1]=hands.Deckhand(self.Ack+1,self,s,Seat,b.W.Cargo,b.W.IceOpen,view.Full,out var act,out int hook,out bool openIce);
+                if(openIce)b.W.Act(Seat-1,ActionKey.OpenIce,b.H.Pose);
+                if(act==Act.None)return;
+                var spot=KitGuide.Find(self,s,Seat,b.W.Cargo,out _);
+                Check(!string.IsNullOrEmpty(KitGuide.Hint(s,Seat,spot,hook,b.W.IceOpen,view.Full,true,false)),"no prompt for "+act);
+                if(b.Kit.Request(Id,s.Epoch,s.Revision,s.Crew[Seat].Lease,s.Crew[Seat].Seq+1,act,hook))Orders++;
+            }
+        }
+        static void GuestByPackets()
+        {
+            var ground=BottomGround.All[1]; // Long ledge: the longest haul of the six.
+            var b=new Boat(ground.Point-Soundings.Unit(40)*24,40,84);b.Helm(1);
+            var s=b.Kit.Gear;var guest=new Guest(b,2);var helm=new LineCrew();
+            bool left=false; // The guest has dropped out once, with the hauler running.
+            for(int i=0;i<60000 && b.Kit.Gear.Epoch==1;i++)
+            {
+                guest.Step();
+                (b.W.Throttle,b.W.Rudder)=helm.Helm(b.H.Pose,s,40);
+                b.Step();
+                if(!left && s.Stage==Stage.Haul && s.Driver==2 && s.Returned>=2)
+                {
+                    left=true;int claims=Claimed(b.W),landed=b.W.Grounds.Captured;
+                    b.W.Leave(2);b.Step(50);
+                    Check(s.Drive==Drive.Brake && Claimed(b.W)==claims && b.W.Grounds.Captured==landed,"guest loss brakes, fish kept");
+                    b.W.Join(7);guest.Rejoin(7);
+                }
+            }
+            Check(b.Kit.Gear.Epoch==2,$"guest stuck in {s.Stage}/{s.Phase}/{s.Recovery}, drive {s.Drive}, call {s.Call}, at {b.W.Crew[1].Pos}");
+            Check(left && b.Kit.Cod+b.Kit.Halibut==b.W.Grounds.Captured,"every fish counted once after the rejoin");
+            Check(b.Kit.Cod>0,"guest iced a fish");
+            Log($"Guest trip: {guest.Orders} accepted orders, one rejoin, {b.Kit.Cod} cod, largest packet {Guest.Largest} bytes");
+        }
+    }
+}

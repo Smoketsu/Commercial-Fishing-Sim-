@@ -5,7 +5,7 @@ using System.IO;
 
 namespace Minnow
 {
-    public enum Installation : byte { Net, Heron, Rack, Icer }
+    public enum Installation : byte { Net, Heron, Rack, Icer, LineKit } // Saved by number. Add new items at the end.
     public readonly struct Purchase
     {
         public readonly int AfterDay,Signer,Generation,Price;
@@ -28,18 +28,21 @@ namespace Minnow
         public Commercial():this(Guid.NewGuid()){}
         internal Commercial(Guid id){Id=id;}
         public static int Cost(Installation item)=>item switch {
-            Installation.Net=>600,Installation.Heron=>1800,Installation.Rack=>450,Installation.Icer=>350,_=>-1};
+            Installation.Net=>600,Installation.Heron=>1800,Installation.Rack=>450,Installation.Icer=>350,
+            Installation.LineKit=>300,_=>-1};
         public static int Target(int period,int seats)
         {
             if(seats<2 || seats>6 || period<1 || period>3)throw new ArgumentOutOfRangeException();
             return period==1?Harbor.Target(seats):(period==2?1600:2300)*(70+15*(seats-2))/100;
         }
-        internal static bool Allowed(Installation item,int cleared,Func<Installation,bool> owns)
+        public static bool Allowed(Installation item,int cleared,Func<Installation,bool> owns)
         {
             if(owns(item))return false;
             switch(item)
             {
                 case Installation.Net:return cleared>=1 && !owns(Installation.Heron);
+                // The small longline kit bolts to Tin Minnow's rail. Blue Heron buys her own rack below.
+                case Installation.LineKit:return cleared>=1 && !owns(Installation.Heron);
                 case Installation.Heron:return cleared>=2;
                 case Installation.Rack:case Installation.Icer:return cleared>=2 && owns(Installation.Heron);
                 default:return false;
@@ -47,6 +50,10 @@ namespace Minnow
         }
         public bool Offered(Company b,Installation item)=>b.Trade==this && b.AtCounter &&
             Allowed(item,Period-(b.Stage==TripStage.Cleared?0:1),Owns);
+        // Gear that may land this species: longline gear of either size for cod and halibut, the net for the rest.
+        internal static bool Permits(MarketFish kind,Func<Installation,bool> owns)=>
+            kind==MarketFish.Cod || kind==MarketFish.Halibut ?
+                owns(Installation.Rack) || owns(Installation.LineKit) : owns(Installation.Net);
         internal int Cash(Company b)
         {
             int day=history.Count+b.Days.Count;
@@ -70,10 +77,7 @@ namespace Minnow
             if(Frozen || b.Stage!=TripStage.Sailing || hold==null || generation!=b.Generation ||
                 changes==null || fishing.Hold.Clock!=Harbor.DayTicks-Left)return false;
             foreach(var c in changes)
-            {
-                bool bottom=c.Kind==MarketFish.Cod || c.Kind==MarketFish.Halibut;
-                if(bottom ? !b.Trade.Owns(Installation.Rack) : !b.Trade.Owns(Installation.Net))return false;
-            }
+                if(!Commercial.Permits(c.Kind,b.Trade.Owns))return false;
             int rods=fishing.Hold.Slots+(fishing.Hold.Count+fishing.Pending>0?1:0);
             if(!hold.Transfer(generation,revision,fishing.Hold.Clock,rods,changes))return false;
             fishing.Hold.ReservedSlots=(byte)Math.Max(0,6-hold.Capacity+hold.Used);
@@ -94,6 +98,32 @@ namespace Minnow
             var next=PortCodec.Copy(b);
             next.Trade.purchases.Add(new Purchase(t.history.Count+b.Days.Count,b.Captain,generation+1,item,quoted));
             return Commit(next);
+        }
+        // For test builds: writes a new save that has just cleared its first contract, so the shop is open.
+        // Every step goes through the normal ledger, so the save passes the same checks as a played one.
+        // path: save file, which must not exist yet. host, name: the player who will host it.
+        // A second, absent member signs on as the other crew.
+        public static void CreateTestCompany(string path,Guid host,string name)
+        {
+            if(File.Exists(path))throw new IOException("That save slot is already in use.");
+            var p=new Payday(Company.Trial(),b=>PortCodec.Save(path,b),1);
+            p.Join(host,name,1);p.Join(Guid.NewGuid(),"Dockhand",2);
+            var berth=new Frame(Harbor.Berth+System.Numerics.Vector3.UnitY,System.Numerics.Quaternion.Identity,default,default,default);
+            var catches=default(Fishery); // Six full boxes of fresh mackerel, sold on each of the three days.
+            for(int box=0;box<6;box++)
+            {
+                for(int i=0;i<4;i++)catches.Hold.Land();
+                catches.Hold.FrozenCents=catches.Hold.CurrentCents;catches.Hold.Latch();
+            }
+            for(int day=0;day<3;day++)
+            {
+                p.Depart(1,p.Book.Revision);p.Observe(berth);
+                p.Observe(new Frame(berth.Origin+System.Numerics.Vector3.UnitX*99,berth.Rotation,default,default,default));
+                p.SetLines(1,p.Book.Generation,p.Book.Lines,berth,true);
+                p.Bell(1,p.Book.Generation,p.Book.Lines,berth,catches);
+                p.Pay(1,p.Book.Revision,new[]{0,0});
+            }
+            if(!p.Book.Continue)throw new InvalidDataException("Test company did not clear its contract. "+p.Error);
         }
         void RecordCargo(Receipt d)
         {
