@@ -202,6 +202,72 @@ namespace Minnow
             Check(!rig.Piled && rig.ReturnTicks==0,"reset marker");
         }
 
+        static void WinchFeedback()
+        {
+            var m=new WinchMotion();
+            var arms=new Oilskins();
+            foreach(int direction in new[]{1,-1,0})
+            {
+                for(int n=0;n<60;n++)
+                {
+                    m.Step(.02f,2*direction,4100,true);
+                    arms.Begin();
+                    for(int side=-1;side<=1;side+=2)
+                    {
+                        var axis=new V(-MathF.Sin(m.Angle*.017453293f),MathF.Cos(m.Angle*.017453293f),0);
+                        var hand=WinchMotion.Grip(side,new V(-.18f,-.46f,.53f),new V(.1f,-.38f,.54f),
+                            axis,V.UnitZ,Math.Min(1,n/12f));
+                        var elbow=SeaMotion.Bend(side,hand.Wrist,0,out var shoulder);
+                        arms.Arm(side,shoulder,elbow,hand);
+                    }
+                    arms.FinishPair();
+                    for(int j=0;j<arms.Used;j++)Check(arms.Points[j].Length()<2,"finite winch glove");
+                }
+                Check(m.Strain>.75f && m.Slip>.9f && Math.Abs(m.Angle)<=27,"visible load");
+                Check(direction==0 ? Math.Abs(m.Angle)<.01f && m.Motor<.01f :
+                    m.Angle*direction< -18,"lever follows drive independently of slip");
+            }
+        }
+
+        static void NetPairCycle()
+        {
+            var w=Pair();w.FitNet(true);
+            w.Crew[0].Board(Deck.Pilot);w.Act(0,ActionKey.Use,Level);
+            w.Crew[1].Board(NetDrill.Feet);
+            var drill=new NetDrill();
+            var rig=w.NetRig;
+            var commands=new Command[6];
+            var old=Level;
+            float speed=0,heading=0;
+            var position=Level.Origin;
+            bool spread=false;
+            for(int tick=1;tick<=12000 && !drill.Recovered;tick++)
+            {
+                drill.Observe(tick,rig.Length,rig.Drive,rig.Count);
+                commands[0]=new Command{Seq=tick};
+                commands[1]=new Command{Seq=tick,Yaw=239,Pitch=41};
+                if(rig.Owner!=0)NetDrill.Steer(ref commands[0],old,w.Throttle,rig.Length,drill.Full);
+                var action=drill.Operate(ref commands[1],tick,rig.Owner==2,rig.Drive,rig.Load,rig.Relief);
+                if(action.HasValue)w.NetRequest(2,action.Value,rig.Revision);
+                // Lightweight planar fixture, not a substitute for HDRP vessel physics.
+                speed+=(w.Throttle*13900/6400+Hydro.Drag(speed))*Motor.Dt;
+                float rate=w.Rudder*speed/17;
+                heading+=rate*Motor.Dt;
+                var rotation=Quaternion.CreateFromAxisAngle(V.UnitY,heading);
+                var velocity=V.Transform(V.UnitZ*speed,rotation);
+                position+=velocity*Motor.Dt;
+                var hull=new Frame(position,rotation,velocity,V.UnitY*rate,position);
+                w.Tick(commands,old,hull,sea);
+                if(rig.Count>0 && V.Distance(rig.Top(0),hull.World(NetGear.Roller))>15)spread=true;
+                old=hull;
+            }
+            Check(w.Pilot==1 && rig.Owner==2 && spread && drill.Recovered && rig.Load==0,"duo full set and empty haul");
+            var early=new NetDrill();
+            early.Observe(1,109,NetDrive.Paying,37);
+            early.Observe(2,0,NetDrive.Brake,0);
+            Check(!early.Recovered && !early.Full,"short payout cannot pass");
+        }
+
         public static void NetClearance()
         {
             var watch=new Watch();int i=watch.Join(1);

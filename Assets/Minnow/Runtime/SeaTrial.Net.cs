@@ -77,6 +77,7 @@ namespace Minnow
         }
         void RemoveNet()
         {
+            ReleaseWinchAudio();
             netRigView?.Dispose();netRigView=null;
             netLast=netNow=default;netPractice=false;
             sim.FitNet(false);
@@ -120,8 +121,6 @@ namespace Minnow
                 if(s.Id!=netNow.Owner || s.Mode!=Mode.Deck || !NetGear.Reach(s,false))continue;
                 if(s.Id!=Me)
                     view.ReachRod(i,netRigView.RailGrip,netRigView.ThrottleGrip);
-                else if(NetGear.Reach(s,true) && !display.Fishing.Busy(Me))
-                    view.fish.HoldWinch(eyes.transform,view.hull,netRigView.RailGrip,netRigView.ThrottleGrip);
             }
         }
 
