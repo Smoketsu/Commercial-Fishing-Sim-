@@ -71,8 +71,13 @@ namespace Minnow.Editor
                 demo.templates.gameObject.SetActive(false);
                 foreach (string key in "well stop basket board bin guide sort cut chill cleats blade snag chest out tote cap frost loin glove knife scoop".Split(' '))
                     Bake(key, demo.templates);
-                Fish("silver", "AtlanticMackerel", demo.templates);
-                Fish("cod", "AtlanticCod", demo.templates);
+                // Detailed models take the place of these simple ones. A station sits at board height, so table and post hang down to the floor.
+                Swap("stop", "StopPost", Vector3.down, 90, 1, demo.templates);             // button toward +X, the working side
+                foreach (string key in new[] { "board", "bin", "guide" })
+                    Swap(key, "SortingTable", Vector3.down * .9f, 90, 1.02f, demo.templates, key == "guide" ? "FFBB37" : null); // the two cutting marks stay. A hair taller, so the fish touch the board
+                Sleeve(demo.templates);
+                Fish("silver", "AtlanticMackerel", "PackingMackerel", demo.templates);
+                Fish("cod", "AtlanticCod", "PackingCod", demo.templates);
                 if (!EditorSceneManager.SaveScene(scene))
                     throw new InvalidOperationException("Practice save");
             }
@@ -89,9 +94,31 @@ namespace Minnow.Editor
                     throw new InvalidOperationException(path);
             }
         }
-        // Builds a catch template from the detailed fish used in species practice.
-        // key: template name ProcessingDeck looks up. species: file name in Marine/Art. parent: holder of all templates.
-        static void Fish(string key, string species, Transform parent)
+        // Puts a detailed Astra model in a template and empties the simple shapes it replaces.
+        // key: template name. model: Astra model name. at: where its base goes. yaw: turn, degrees. tall: height stretch.
+        // parent: holder of all templates. keep: the colour whose simple shapes stay, or null for none.
+        static void Swap(string key, string model, Vector3 at, float yaw, float tall, Transform parent, string keep = null)
+        {
+            var template = parent.Find(key);
+            foreach (var part in template.GetComponentsInChildren<MeshFilter>(true)) // true: the templates are switched off
+                if (part.name != keep)
+                    part.sharedMesh = null;                      // the child itself stays, because the deck borrows its paint
+            AstraModels.Place(model, template, at, yaw).localScale = new Vector3(1, tall, 1);
+        }
+        // Builds the forearm template: one metre long about its middle, elbow at -Z and wrist at +Z, so the deck can stretch it.
+        // parent: holder of all templates.
+        static void Sleeve(Transform parent)
+        {
+            const float length = .42f, girth = .8f;              // the model's length in metres, and its width share that suits the gloves
+            var root = new GameObject("sleeve").transform;
+            root.SetParent(parent, false);
+            var arm = AstraModels.Place("OilskinSleeve", root, Vector3.back * .5f);
+            arm.localRotation = Quaternion.Euler(90, 0, 0);      // stands on its elbow, so tip it forward with the seam underneath
+            arm.localScale = new Vector3(girth, 1 / length, girth);
+        }
+        // Builds a catch template: the detailed fish up close, and the simple schooling version far away.
+        // key: template name ProcessingDeck looks up. species: file name in Marine/Art. detail: Astra model name. parent: holder of all templates.
+        static void Fish(string key, string species, string detail, Transform parent)
         {
             const string art = "Assets/Minnow/Marine/Art/";
             var model = new GameObject(key).transform;           // template root, copied for every fish on deck
@@ -111,21 +138,16 @@ namespace Minnow.Editor
             mat.SetFloat("_DoubleSidedEnable", 1);               // fins are single sheets seen from both sides
             HDMaterial.ValidateMaterial(mat);
             EditorUtility.SetDirty(mat);
-            // Full detail for a fish in hand, a lighter copy for the trays, and the simple schooling version far away.
-            string[] names = { "Near", "Tray", "Far" };          // child object names, nearest first
-            string[] files = { "", "Tray", "Shoal" };            // ending of each version's file name in Marine/Art
-            var levels = new Renderer[names.Length];             // one drawn version per distance
-            for (int i = 0; i < levels.Length; i++)
-            {
-                var child = new GameObject(names[i]);
-                child.transform.SetParent(model, false);
-                child.AddComponent<MeshFilter>().sharedMesh = FishMesh(art + species + files[i] + ".bytes", Dir + "/" + key + "-" + names[i].ToLowerInvariant() + ".asset");
-                levels[i] = child.AddComponent<MeshRenderer>();
-                levels[i].sharedMaterial = mat;
-            }
-            // Numbers are the fraction of screen height a fish fills: full detail above .8 (about arm's length), tray version above .08, never hidden.
+            // Lying on its side with its nose toward +X and its back toward +Z. The base is as low as the simple fish's belly.
+            var near = AstraModels.Place(detail, model, new Vector3(-.02f, -.0475f, 0), 90);
+            var far = new GameObject("Far");
+            far.transform.SetParent(model, false);
+            far.AddComponent<MeshFilter>().sharedMesh = FishMesh(art + species + "Shoal.bytes", Dir + "/" + key + "-far.asset");
+            var simple = far.AddComponent<MeshRenderer>();
+            simple.sharedMaterial = mat;
             var lod = model.gameObject.AddComponent<LODGroup>();
-            lod.SetLODs(new[] { new LOD(.8f, new[] { levels[0] }), new LOD(.08f, new[] { levels[1] }), new LOD(0, new[] { levels[2] }) });
+            // Numbers are the share of screen height a fish fills: detailed above .08, a few metres away, and never hidden.
+            lod.SetLODs(new[] { new LOD(.08f, near.GetComponentsInChildren<Renderer>(true)), new LOD(0, new Renderer[] { simple }) });
             lod.RecalculateBounds();
         }
         // Reads one fish file into a still mesh. source: file to read. path: where the finished mesh is saved.
