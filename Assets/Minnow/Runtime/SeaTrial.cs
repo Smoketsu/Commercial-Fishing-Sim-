@@ -174,9 +174,9 @@ namespace Minnow
             {
                 ulong id=display.At(i).Id;                       // Who is in this place, or 0.
                 if(id==0)continue;
-                ulong look=id==Me ? CrewWardrobe.Mine:0;         // Used when there is no connection for them.
-                foreach(var peer in crew)if(peer.Key==id){look=peer.Worn;break;}
-                view.Wear(i,look);
+                CrewPeer found=null;                             // The connection of whoever is in this place.
+                foreach(var peer in crew)if(peer.Key==id){found=peer;break;}
+                view.Wear(i,found ? found.Look.Value:id==Me ? CrewWardrobe.Mine:0);
             }
         }
         public void Register(CrewPeer peer)
