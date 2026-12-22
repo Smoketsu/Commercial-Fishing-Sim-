@@ -248,6 +248,19 @@ namespace Minnow
                 yield return new WaitForSecondsRealtime(.5f);
                 Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Settlement));
                 Assert.That(trial.Ledger.Last.Gross,Is.EqualTo(250)); // Twenty crab at $12.50.
+
+                // A game without her model refuses the company, as host and as guest.
+                byte[] report=PortCodec.Report(company.Book); // What the host would send a guest.
+                trial.net.Shutdown();
+                yield return new WaitForSecondsRealtime(1);
+                trial.view.northbound=null;
+                trial.HostTestSession();
+                Assert.That(trial.net.IsListening,Is.False,"the host cannot open it");
+                Assert.That((string)Field("status").GetValue(trial),Does.Contain("without her model"));
+                Field("status").SetValue(trial,"Connected");
+                trial.ReadBoard(report);
+                Assert.That((string)Field("status").GetValue(trial),Does.Contain("without her model"));
+                Assert.That(Deck.Boat,Is.EqualTo(Boat.TinMinnow));
             }
             finally
             {

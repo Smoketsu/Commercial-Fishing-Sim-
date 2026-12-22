@@ -111,6 +111,7 @@ namespace Minnow
                 // Straight from the game's own list, so new gear appears here by itself.
                 foreach(Installation item in Enum.GetValues(typeof(Installation)))
                 {
+                    if(item==Installation.Northbound && !trial.HasNorthbound)continue; // A company with her cannot open without her model.
                     bool has=trial.company.Book.Trade.Owns(item);
                     if(GUILayout.Toggle(has,$" {item}{(Aboard(item)?"":"    (books only)")}")!=has)
                         Book(p=>p.TestGear(item,!has),has?$"{item} removed":$"{item} added");

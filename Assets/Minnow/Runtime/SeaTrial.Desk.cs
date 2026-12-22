@@ -165,7 +165,7 @@ namespace Minnow
                 "Orders require host fitting approval. The current contract keeps all earned credit.");
             foreach(Installation fit in Enum.GetValues(typeof(Installation)))
             {
-                if(!b.Trade.Offered(b,fit) || !b.CounterReady && !RealFit(fit))continue;
+                if(!b.Trade.Offered(b,fit) || !RealFit(fit) && (!b.CounterReady || fit==Installation.Northbound))continue;
                 int cost=Commercial.Cost(fit);
                 if(cost>b.Cash){GUILayout.Label($"{fit}    ${cost}    /    Short ${cost-b.Cash}");continue;}
                 if(quoteRevision==b.Revision && quoted==fit)

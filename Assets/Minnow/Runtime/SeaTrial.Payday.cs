@@ -87,6 +87,7 @@ namespace Minnow
 #endif
                     if(testRequest && !File.Exists(path))book=Company.Test();
                     if(book.Testing!=testRequest)throw new InvalidDataException("Test and ordinary companies cannot open each other's saves.");
+                    if(Lacks(book))throw new InvalidDataException(NoNorthbound);
                     company=new Payday(book,b=>PortCodec.Save(path,b),Guid.NewGuid().GetHashCode());
                     if(!company.Admits(profile) || (book.Members.Count>0 && book.Members[0].Profile!=profile))
                     {
@@ -218,7 +219,7 @@ namespace Minnow
         // Both of Tin Minnow's kits and the bigger boats are really in the game, so buying them needs no simulated fitting.
         bool RealFit(Installation fit)=>fit is Installation.LineKit or Installation.Net or Installation.Heron ||
             fit==Installation.Northbound && HasNorthbound;
-        bool FitsTrial(Installation fit)=>RealFit(fit) || (CanInstall!=null?CanInstall(fit):Simulated);
+        bool FitsTrial(Installation fit)=>RealFit(fit) || fit!=Installation.Northbound && (CanInstall!=null?CanInstall(fit):Simulated);
         public void PortRequest(ulong sender,PortOrder order)
         {
             if(!net.IsServer || returnClock.Active || company==null || company.Book.Seat(sender)<0) return;
@@ -272,6 +273,7 @@ namespace Minnow
             var next=PortCodec.ReadReport(bytes);
             if(board!=null && (board.Trade?.Id!=next.Trade?.Id || board.Revision>next.Revision ||
                 board.Generation>next.Generation))return;
+            if(!net.IsServer && Lacks(next)){status=NoNorthbound;net.Shutdown();return;}
             if(board!=null && board.Stage==TripStage.Sailing && next.Stage==TripStage.Settlement &&
                 ReturnClock.Cause(next.Last)==ReturnKind.None) Chime();
             if(board!=null && board.Stage==TripStage.Settlement && next.Last?.Signer>=0) Chime();

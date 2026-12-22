@@ -164,7 +164,7 @@ namespace Minnow
         void Disconnected(ulong client)
         {
             if (net.IsServer) ExitSeat(client);
-            if (client==net.LocalClientId || !net.IsServer && client==NetworkManager.ServerClientId)
+            if (status!=NoNorthbound && (client==net.LocalClientId || !net.IsServer && client==NetworkManager.ServerClientId))
                 status=string.IsNullOrEmpty(net.DisconnectReason) ? "Disconnected" : net.DisconnectReason;
         }
         public void Register(CrewPeer peer)
