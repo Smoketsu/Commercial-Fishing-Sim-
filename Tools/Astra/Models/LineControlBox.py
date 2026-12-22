@@ -202,6 +202,35 @@ class Surface:
             self.add(0.70, self.mul(breakup, 0.30))
         )
 
+    def strokes(self, scale, offset, width, reach, keep=0.7):
+        # One slightly curved scratch per random cell of the x-z plane, each with its own direction, length and strength.
+        flat = self.nodes.new("ShaderNodeCombineXYZ")
+        self.put(flat.inputs[0], self.add(self.x, offset))
+        self.put(flat.inputs[1], self.add(self.z, offset * 0.37))
+        cell = self.nodes.new("ShaderNodeTexVoronoi")
+        cell.voronoi_dimensions = "2D"
+        self.links.new(flat.outputs[0], cell.inputs["Vector"])
+        cell.inputs["Scale"].default_value = scale
+        cell.inputs["Randomness"].default_value = 0.85
+        dice = self.nodes.new("ShaderNodeSeparateXYZ")
+        self.links.new(cell.outputs["Color"], dice.inputs[0])
+        r0, r1, r2 = dice.outputs[:3]
+        turn = self.nodes.new("ShaderNodeVectorRotate")
+        turn.rotation_type = "Z_AXIS"
+        self.put(turn.inputs["Vector"], self.vec("SUBTRACT", flat.outputs[0], cell.outputs["Position"]))
+        self.put(turn.inputs["Angle"], self.mul(r0, TAU))
+        local = self.nodes.new("ShaderNodeSeparateXYZ")
+        self.links.new(turn.outputs[0], local.inputs[0])
+        u, v = local.outputs[0], local.outputs[1]
+        half = self.mul(self.add(0.2, self.mul(self.mul(r1, r1), 0.8)), reach / scale)
+        v = self.add(v, self.mul(self.mul(u, u), self.centered(r2, 14.0)))
+        return self.product(
+            self.smooth(self.op("DIVIDE", self.abs(u), half), 1.0, 0.4),
+            self.smooth(self.abs(v), width, width * 0.15),
+            self.smooth(r2, 1.0 - keep, 1.02 - keep),
+            self.add(0.35, self.mul(r1, 0.65))
+        )
+
     def finish(self, color, metallic, roughness, height=None,
                bump_distance=0.0002, bump_strength=0.32):
         self.put(self.shader.inputs["Base Color"], color)
@@ -361,19 +390,24 @@ def make_enamel():
 
     corrosion_zone = s.maximum(weld_zone, port_zone)
 
-    # The coating is removed in irregular islands, preferentially at edges.
+    # Paint breaks off in ragged flakes at edges, guards, bolts and the lever, with whole stretches between.
+    ragged = s.noise(95.0, 8.0, 0.74, offset=(3.1, 0.4, 1.9))
+    lumps = s.noise(31.0, 4.0, 0.62, offset=(-1.7, 2.2, 0.8))
+    spared = s.smooth(s.noise(10.5, 2.0, 0.5, offset=(5.3, -0.9, 2.6)), 0.40, 0.60)
+    guard_d = s.length2(s.minimum(ax, s.abs(s.sub(ax, 0.100))), s.sub(s.z, CZ))
+    screw_d = s.length2(s.minimum(ax, s.abs(s.sub(ax, 0.140))), s.sub(az, 0.083))
+    guard_hit = s.product(front, s.smooth(guard_d, 0.0540, 0.0455), 0.66)
+    screw_hit = s.product(front, s.smooth(screw_d, 0.0165, 0.0085), 0.78)
+    lever_hit = s.product(roof, s.smooth(ax, 0.085, 0.045), 0.58)
+    where = s.largest(s.mul(edge, 0.92), s.mul(corner, 1.0), guard_hit, screw_hit, lever_hit,
+                      s.mul(handling, 0.60), s.mul(corrosion_zone, 0.95))
+    where = s.mul(where, s.add(0.45, s.mul(spared, 0.55)))
     attack = s.add_all(
-        0.5,
-        s.centered(broad, 0.44),
-        s.centered(broken, 0.59),
-        s.centered(grain, 0.39),
-        s.centered(fine, 0.16),
-        s.mul(edge, 0.297),
-        s.mul(handling, 0.222),
-        s.mul(corrosion_zone, 0.263)
+        s.mul(ragged, 0.62), s.mul(lumps, 0.38),
+        s.mul(where, 0.205)
     )
-    chips = s.smooth(attack, 0.789, 0.877)
-    rubbed = s.smooth(attack, 0.679, 0.845)
+    chips = s.smooth(attack, 0.655, 0.667)
+    rubbed = s.smooth(attack, 0.565, 0.655)
 
     # Isolated grazing damage grows out of worn edges.
     # Each scrape has a different bend, length, flow and surface exposure.
@@ -400,8 +434,11 @@ def make_enamel():
         s.mul(left, scrape_d)
     )
 
-    rubbed = s.maximum(rubbed, s.mul(scrapes, 0.83))
-    chips = s.maximum(chips, s.mul(scrapes, 0.54))
+    scrapes = s.mul(scrapes, 0.0)
+    fine_marks = s.largest(s.strokes(17.0, 3.3, 0.0008, 0.55, 0.6),
+                           s.strokes(38.0, 8.1, 0.0007, 0.55, 0.6),
+                           s.strokes(66.0, 5.7, 0.0006, 0.55, 0.5))
+    fine_marks = s.mul(fine_marks, s.smooth(guard_d, 0.085, 0.045))
 
     blue = s.mix(
         s.smooth(broad, 0.12, 0.87),
@@ -419,15 +456,22 @@ def make_enamel():
         (0.056, 0.149, 0.204, 1.0)
     )
 
+    # Sun-bleached toward the top, with pale scuffs where gloves search for the buttons.
+    blue = s.mix(
+        s.product(s.smooth(s.z, 0.215, 0.372), s.smooth(broad, 0.25, 0.70), 0.62),
+        blue, (0.066, 0.190, 0.262, 1.0)
+    )
+    blue = s.mix(s.mul(fine_marks, 0.55), blue, (0.150, 0.265, 0.320, 1.0))
+
     # A narrow, subdued oxidised primer transition borders exposed zinc.
     primer = s.mul(
-        s.smooth(attack, 0.748, 0.815),
+        s.smooth(attack, 0.622, 0.632),
         s.inverse(chips)
     )
     blue = s.mix(
-        s.mul(primer, 0.47),
+        s.mul(primer, 0.88),
         blue,
-        (0.102, 0.135, 0.139, 1.0)
+        (0.225, 0.240, 0.232, 1.0)
     )
 
     zinc = s.mix(
@@ -446,7 +490,7 @@ def make_enamel():
         s.mul(corrosion_zone, 0.35),
         s.mul(s.smooth(s.z, 0.197, 0.150), 0.095)
     )
-    rust = s.mul(chips, s.smooth(rust_field, 0.585, 0.796))
+    rust = s.product(chips, s.smooth(attack, 0.672, 0.715), s.smooth(rust_field, 0.42, 0.62))
     rust_color = s.mix(
         s.smooth(grain, 0.24, 0.77),
         (0.037, 0.012, 0.005, 1.0),
@@ -488,6 +532,25 @@ def make_enamel():
         (0.075, 0.045, 0.020, 1.0)
     )
 
+    # Greasy hand film around the guards, dirt along the edges, thin runs below the screws.
+    grease = s.product(front, s.smooth(guard_d, 0.082, 0.046),
+                       s.smooth(s.add(s.mul(lumps, 0.6), s.mul(ragged, 0.4)), 0.40, 0.60))
+    color = s.mix(s.mul(grease, 0.42), color, (0.022, 0.026, 0.022, 1.0))
+    hidden = s.product(s.smooth(perimeter, 0.0, 0.012), s.smooth(ragged, 0.42, 0.60), s.inverse(chips))
+    color = s.mix(s.mul(hidden, 0.45), color, (0.020, 0.030, 0.032, 1.0))
+    thread = s.noise(150.0, 3.0, 0.6, stretch=(1.0, 1.0, 0.10), offset=(0.9, 2.4, 0.3))
+    pick = s.noise(11.0, 1.0, 0.5, stretch=(1.0, 0.0, 1.0), offset=(2.9, 0.0, 7.4))
+    side_x = s.abs(s.add(s.minimum(ax, s.abs(s.sub(ax, 0.140))), s.centered(thread, 0.0035)))
+    runs = None
+    for top_z, reach in ((CZ + 0.076, 0.052), (CZ - 0.090, 0.022)):
+        fall = s.sub(top_z, s.z)
+        part = s.product(s.smooth(fall, -0.002, 0.003), s.smooth(s.mul(fall, s.add(0.55, pick)), reach, reach * 0.15))
+        runs = part if runs is None else s.maximum(runs, part)
+    runs = s.product(runs, front, s.smooth(side_x, 0.0042, 0.0008), s.smooth(thread, 0.36, 0.58))
+    color = s.mix(s.mul(runs, 0.66), color, (0.120, 0.042, 0.014, 1.0))
+    splash = s.product(s.smooth(thread, 0.555, 0.665), s.smooth(lumps, 0.47, 0.62), s.inverse(chips))
+    color = s.mix(s.mul(splash, 0.17), color, (0.330, 0.365, 0.350, 1.0))
+
     # A few long rain tracks have formed under particular fasteners.
     trail_a = s.patch(
         (-0.140, -0.065, 0.321),
@@ -506,7 +569,7 @@ def make_enamel():
         s.smooth(runoff, 0.28, 0.72)
     )
     color = s.mix(
-        s.mul(trails, 0.51),
+        s.mul(trails, 0.0),
         color,
         (0.135, 0.045, 0.014, 1.0)
     )
@@ -536,7 +599,7 @@ def make_enamel():
         s.mul(grain, 0.34),
         s.mul(joint, 0.075),
         s.mul(s.smooth(s.z, 0.194, 0.150), 0.085),
-        s.mul(salt_focus, 0.131),
+        s.mul(salt_focus, 0.0),
         s.mul(button_bottom, 0.081),
         s.mul(roof, 0.018)
     )
@@ -571,7 +634,7 @@ def make_enamel():
 
     bait = s.smooth(
         s.add_all(
-            s.mul(residue_zone, 0.48),
+            s.mul(residue_zone, 0.0),
             s.mul(broken, 0.24),
             s.mul(grain, 0.46),
             s.mul(fine, 0.12)
@@ -603,7 +666,7 @@ def make_enamel():
         (-0.052, 0.032, TOP),
         (0.0037, 0.0023, 0.0027), scale_warp, 0.41
     )
-    scales = s.largest(scale_a, scale_b, scale_c, scale_d)
+    scales = s.mul(0.0, scale_a)
 
     scale_color = s.mix(
         grain,
@@ -625,7 +688,11 @@ def make_enamel():
     metallic = s.maximum(metallic, s.mul(scales, 0.58))
 
     roughness = s.add_all(
-        0.303,
+        0.375,
+        s.mul(grease, 0.05),
+        s.mul(splash, 0.16),
+        s.mul(runs, 0.16),
+        s.mul(fine_marks, 0.10),
         s.mul(fine, 0.051),
         s.mul(broken, 0.036),
         s.mul(wet, -0.166),
@@ -719,9 +786,15 @@ def make_metal(name, low, high, salt_amount, oxide_amount,
         (0.425, 0.447, 0.415, 1.0)
     )
 
-    metallic = s.mul(0.946, s.inverse(s.maximum(oxide, deposits)))
+    grime = s.smooth(s.noise(44.0, 6.0, 0.70, offset=(seed, 3.7, 1.1)), 0.46, 0.64)
+    marks = s.maximum(s.strokes(52.0, 1.9 + seed, 0.0007, 0.55), s.strokes(95.0, 6.3 + seed, 0.0006, 0.55))
+    color = s.mix(s.mul(grime, 0.50), color, (0.060, 0.055, 0.042, 1.0))
+    color = s.mix(s.mul(marks, 0.55), color, (0.560, 0.575, 0.565, 1.0))
+    metallic = s.mul(0.946, s.inverse(s.largest(oxide, deposits, s.mul(grime, 0.45))))
     roughness = s.add_all(
-        base_roughness,
+        base_roughness + 0.13,
+        s.mul(grime, 0.16),
+        s.mul(marks, -0.08),
         s.mul(cloud, 0.066),
         s.mul(grain, 0.063),
         s.mul(s.smooth(wet, 0.34, 0.66), -0.063),
@@ -903,11 +976,11 @@ def make_rubber(name, low, high, rough, contamination, seed):
     dirt = s.mul(
         s.smooth(
             s.add(s.mul(cloud, 0.48), s.mul(grain, 0.52)),
-            0.618, 0.780
+            0.500, 0.680
         ),
-        contamination
+        min(1.0, contamination * 1.8)
     )
-    color = s.mix(dirt, color, (0.104, 0.098, 0.078, 1.0))
+    color = s.mix(dirt, color, (0.128, 0.122, 0.100, 1.0))
 
     roughness = s.add_all(
         rough,
@@ -981,6 +1054,26 @@ def make_button(name, dark, bright, aged, cx, seed,
     color = s.mix(s.mul(bloom, 0.39), color, aged)
     color = s.mix(s.mul(thumb, 0.075), color, aged)
 
+    # Years of wet gloves: uneven fading, a paler rubbed middle, fine curved scratches, nicked shoulder.
+    pale = tuple(min(0.85, c * 0.78 + 0.105) for c in aged[:3]) + (1.0,)
+    blot = s.noise(27.0, 6.0, 0.70, offset=(seed, 0.2, seed * 1.7))
+    chipped = s.noise(120.0, 7.0, 0.74, offset=(0.4, seed, 3.8))
+    color = s.mix(s.mul(s.smooth(blot, 0.40, 0.66), 0.40), color, aged)
+    middle = s.length2(s.sub(s.x, cx + thumb_x), s.sub(s.z, CZ + thumb_z))
+    middle = s.product(face, s.smooth(s.add(middle, s.centered(s.add(s.mul(blot, 0.6), s.mul(chipped, 0.4)), 0.110)), 0.030, 0.010))
+    color = s.mix(s.mul(middle, 0.30), color, pale)
+    marks = s.product(face, s.largest(s.mul(s.strokes(23.0, seed, 0.0007, 0.60, 0.65), 0.9), s.mul(s.strokes(61.0, seed + 2.1, 0.0006, 0.58, 0.35), 0.6),
+                                      s.mul(s.strokes(130.0, seed + 4.4, 0.0006, 0.58, 0.55), 0.45)))
+    color = s.mix(s.product(marks, s.smooth(blot, 0.36, 0.58), 0.55), color, pale)
+    dark_marks = s.product(face, s.strokes(34.0, seed + 7.2, 0.0006, 0.58, 0.45))
+    color = s.mix(s.mul(dark_marks, 0.45), color, (0.045, 0.036, 0.026, 1.0))
+    nick = s.product(s.smooth(radial, 0.0285, 0.0325), s.smooth(chipped, 0.590, 0.605))
+    color = s.mix(s.mul(nick, 0.80), color, (0.070, 0.055, 0.040, 1.0))
+    gap_dirt = s.product(s.smooth(s.y, -0.0935, -0.0840), s.smooth(s.add(s.mul(blot, 0.6), s.mul(chipped, 0.4)), 0.34, 0.56))
+    color = s.mix(s.mul(gap_dirt, 0.80), color, (0.040, 0.030, 0.018, 1.0))
+    film = s.product(s.smooth(radial, 0.018, 0.034), s.smooth(blot, 0.46, 0.62))
+    color = s.mix(s.mul(film, 0.38), color, (0.085, 0.060, 0.034, 1.0))
+
     # Water and grime remain in the sheltered lower parts of the cap.
     trapped = s.product(
         s.smooth(s.z, CZ + 0.003, CZ - 0.030),
@@ -1010,7 +1103,11 @@ def make_button(name, dark, bright, aged, cx, seed,
 
     # No decorative stroke is repeated across the three operating faces.
     roughness = s.add_all(
-        0.327,
+        0.400,
+        s.mul(middle, -0.06),
+        s.mul(marks, 0.10),
+        s.mul(gap_dirt, 0.18),
+        s.mul(film, 0.10),
         s.mul(cloud, 0.087),
         s.mul(fine, 0.064),
         s.mul(bloom, 0.071),
@@ -1022,11 +1119,13 @@ def make_button(name, dark, bright, aged, cx, seed,
         s.mul(fine, 0.37),
         s.mul(grain, 0.15),
         s.mul(bloom, 0.095),
+        s.mul(marks, -0.40),
+        s.mul(nick, -1.0),
         s.mul(salt, 0.15)
     )
 
     return s.finish(
-        color, 0.0, s.clamp(roughness, 0.16, 0.68),
+        color, 0.0, s.clamp(roughness, 0.16, 0.74),
         height, 0.00014, 0.31
     )
 
@@ -1087,7 +1186,7 @@ hose = make_rubber(
     "LCB | Hydraulic hose jacket",
     (0.0035, 0.0045, 0.0050, 1.0),
     (0.019, 0.024, 0.025, 1.0),
-    0.337, 0.30, 2.17
+    0.437, 0.48, 2.17
 )
 
 recess = make_rubber(
