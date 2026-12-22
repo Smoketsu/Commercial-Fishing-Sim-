@@ -35,6 +35,8 @@ Asking for "a net winch" in one go gives one solid lump that cannot turn, and As
 | NetRoller | 5000 | Outboard net roller only, lying with its axle left to right. 0.52 m long, 0.19 m across, steel core with worn black rubber sleeve and one raised rubber rib along its length, short axle stubs. |
 | NetBoom | 12000 | Small deck boom. A round post 0.19 m across and 2.61 m high on a bolted foot, with an arm 0.15 m across reaching 0.78 m forward from the top, a diagonal brace below it, a sheave block at the tip and four faded yellow warning bands on the post. No rope or hook. |
 
+**Source pictures for the net gear:** add `--picture Tools/Astra/Sources/TinMinnow.jpg --picture Tools/Astra/Sources/NetWinch.jpg`, and put this before the request: "Picture 1 is our boat: match how its paint has faded, chipped and streaked. Picture 2 is the simple stand-in now in the game: keep its layout and proportions, not its plain surfaces."
+
 The tool centres every model on its base. The later scene step has to move the drum and roller up by half their height, so they turn about their axles.
 
 ## Arms
