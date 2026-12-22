@@ -78,7 +78,7 @@ namespace Minnow
                     if(book.Trade==null)throw new InvalidDataException("Use a separate trial copy.");
 #else
                     var book=PortCodec.Load(path);
-                    if(book.Trade!=null)throw new InvalidDataException("Commercial trial requires protocol 19.");
+                    if(book.Trade!=null)throw new InvalidDataException("Commercial trial requires protocol 20.");
 #endif
                     company=new Payday(book,b=>PortCodec.Save(path,b),Guid.NewGuid().GetHashCode());
                     if(!company.Admits(profile) || (book.Members.Count>0 && book.Members[0].Profile!=profile))
@@ -119,7 +119,8 @@ namespace Minnow
             if(reserved.TryGetValue(member,out var prior))
             {
                 prior.Id=peer.Key;prior.Ack=0;prior.Revision++;
-                if(prior.Mode!=Mode.Ghost && prior.Mode!=Mode.Climbing && prior.Local && Deck.Blocked(prior.Pos,prior.Height,sim.Cargo)) prior.Board(Deck.Spawn(slot));
+                if(prior.Mode!=Mode.Ghost && prior.Mode!=Mode.Climbing && prior.Local && (Deck.Blocked(prior.Pos,prior.Height,sim.Cargo) ||
+                    Rigging.Blocked(sim.Fitted,prior.Pos,prior.Height))) prior.Board(Deck.Spawn(slot));
                 sim.Crew[slot]=prior;reserved.Remove(member);
             }
             sim.Duties[slot]=company.WorkFor(peer.Key);
@@ -157,6 +158,8 @@ namespace Minnow
                 if(after==TripStage.Sailing)
                 {
                     sim.StartTrip(company.Book.Last.Seed);
+                    // Before the grounds open, because fitting the line kit also places cod and halibut.
+                    sim.FitLine(OwnsLine(company.Book));
                     sim.EnableGrounds(company.Book.Last.Seed);
                     for(int slot=0;slot<6;slot++) sim.Duties[slot]=company.WorkFor(sim.Crew[slot].Id);
                 }
@@ -200,7 +203,8 @@ namespace Minnow
         // The hull owner supplies a host-side fit check. Without a fitter, leave the counter locked.
         public Func<Installation,bool> CanInstall {get;set;}
         bool ledgerOnly;
-        bool FitsTrial(Installation fit)=>CanInstall!=null?CanInstall(fit):ledgerOnly;
+        // Tin Minnow really carries the small line kit, so buying it needs no simulated fitting.
+        bool FitsTrial(Installation fit)=>fit==Installation.LineKit || (CanInstall!=null?CanInstall(fit):ledgerOnly);
 #endif
         public void PortRequest(ulong sender,PortOrder order)
         {
@@ -215,7 +219,7 @@ namespace Minnow
                     company.Outfit(sender,rev,order.Action,order.Seat,order.A,order.B);break;
 #if MINNOW_COMMERCIAL
                 case PortAction.Install:
-                    if(order.Seat>=0 && order.Seat<4)
+                    if(order.Seat>=0 && order.Seat<=(int)Installation.LineKit)
                         company.PurchaseFit(sender,rev,order.Trip,(Installation)order.Seat,order.A,FitsTrial);
                     break;
 #endif
@@ -225,7 +229,14 @@ namespace Minnow
                     if(i>=0 && (sim.Crew[i].Mode==Mode.Helm || sim.Crew[i].Mode==Mode.Deck))
                     {
                         if(order.Action==PortAction.Bell)
+                        {
+                            // Close part-full boxes only when the sale can go ahead, so every iced fish is in it.
+                            if(!company.Book.Tied || order.Trip!=company.Book.Generation || order.Lines!=company.Book.Lines ||
+                                !Harbor.Safe(vessel.Pose,sim.DockRank))break;
+                            StowLine(true);
+                            if(kit!=null && kit.Iced.Count>0)break; // A box was refused. Selling now would lose its fish.
                             company.Bell(sender,order.Trip,order.Lines,vessel.Pose,sim.Fishing,sim.DockRank);
+                        }
                         else if(company.SetLines(sender,order.Trip,order.Lines,vessel.Pose,order.Action==PortAction.Tie,sim.DockRank))
                             sim.Throttle=sim.Rudder=0;
                     }

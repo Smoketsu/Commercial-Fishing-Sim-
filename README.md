@@ -7,7 +7,7 @@ A co-op commercial fishing game for one to six players on Windows, made in Unity
 ## What works today
 
 - **The company game** runs on the Tin Minnow. It has saves, crew jobs and training, rod fishing on moving schools, a chart and sonar table, squalls, leaks, rescues, towing, selling and payroll.
-- **Nets, longlining, crab pots, fish processing, Bell Bank and the larger boats are separate practice trials.** Nothing carries between them and the company game: no shared save, money, boat or catch.
+- **Nets, longlining, crab pots, fish processing, Bell Bank and the larger boats are separate practice trials.** Nothing carries between them and the company game: no shared save, money, boat or catch. The one exception is the [Tin Minnow longline kit](Docs/Longline/TinMinnow-Kit.md), which the commercial ledger test build can buy and use to sell cod and halibut.
 - **Testing so far is automated tests and scripted players on one PC.** No session between two separate PCs has a recorded result yet. See [Test status](#test-status).
 
 ## Play a ready-made build
@@ -42,13 +42,14 @@ More detail: [mate's guide to the chart](Docs/Navigator-Guide.md) · [reading a 
 
 ## Practice trials
 
-The first three are buttons on the Tin Minnow start screen. The others each have their own scene. The menu command creates that scene in Unity. Every trial except Bell Bank can be hosted on a local network at the UDP port shown. Guests use the join button in the same trial, which for the net rig is **Join net rig**.
+The first four are buttons on the Tin Minnow start screen. The others each have their own scene. The menu command creates that scene in Unity. Every trial except Bell Bank can be hosted on a local network at the UDP port shown. Guests use the join button in the same trial, which for the net rig is **Join net rig** and for the longline kit is **Join longline kit**.
 
 | Trial | What you practice | Players | UDP port | Unity menu command, under **Minnow** |
 | --- | --- | --- | --- | --- |
 | Moving grounds seed | Finding moving schools. The same seed number replays the same fish. | 1–6 | 7777 | 1  Generate and open Sea Trial |
 | Original fixed schools | Fishing, driving, rescues, squalls and leaks, with reset keys. | 1–6 | 7777 | 1  Generate and open Sea Trial |
 | [Net rig](Docs/Commercial-Net-Fishing-1.1.md) | Paying out and recovering an empty net. It does not catch fish yet. | 1–6 | 7777 | 1  Generate and open Sea Trial |
+| [Tin Minnow longline kit](Docs/Longline/TinMinnow-Kit.md) | Baiting, setting and hauling eight hooks, and icing cod and halibut. | 1–6 | 7777 | 1  Generate and open Sea Trial |
 | [Bell Bank](Docs/BellBank/Bell-Bank-Unity.md) | Night and fog passages. | 1 | none | Practice → Build Bell Bank from Sea Trial |
 | [Blue Heron](Docs/BlueHeron-1.4.md) | Working trips on an 18.5 m second boat. | 1–6 | 7784 | Blue Heron → Generate and open B3 |
 | [Processing](Docs/Processing-1.2.md) | Hand and powered fish processing, on a Minnow deck and a Heron deck. | 1–6 | 7791 Minnow, 7792 Heron | Processing 1.2 → Generate both practice decks |
@@ -198,7 +199,8 @@ These are the names and values you are most likely to meet:
 | --- | --- | --- |
 | `Protocol` = 17 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | Network version of the company game and ordinary practice. Host and guests must match. Raise it when the layout of network data changes. |
 | `NetPracticeProtocol` = 21 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net practice. |
-| `MINNOW_COMMERCIAL` | Unity scripting define, off by default | Turns on the [commercial ledger trial](Docs/Operations/README.md). It changes `Protocol` to 19 and uses separate saves. |
+| `LinePracticeProtocol` = 22 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Tin Minnow longline practice. |
+| `MINNOW_COMMERCIAL` | Unity scripting define, off by default | Turns on the [commercial ledger trial](Docs/Operations/README.md). It changes `Protocol` to 20 and uses separate saves. |
 | `-Project` | `Tools/Install.ps1` | Path of the Unity project to install into. |
 | `-trial` | All-trials `Minnow.exe` | Opens a trial without the menu, by number or title, such as `-trial 3`. |
 

@@ -1,7 +1,7 @@
 {
   "name": "Minnow.Runtime",
   "references": [
-    "Minnow.Core", "Unity.Netcode.Runtime", "Unity.InputSystem",
+    "Minnow.Core", "Minnow.Longline", "Unity.Netcode.Runtime", "Unity.InputSystem",
     "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.HighDefinition.Runtime",
     "Unity.Mathematics", "Unity.Collections", "Unity.Networking.Transport"
   ]

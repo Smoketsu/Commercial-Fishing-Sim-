@@ -13,7 +13,8 @@ namespace Minnow.Longline
         None, Take, Lift, Seat, Park, Cancel, ArmA, ReleaseA, ReleaseB, PickA, PickB, Thread,
         Slow, Run, Ease, Neutral, Brake, Emergency, Reset, Clear, Test, Support, Unhook, LiftTray,
         Lay, Ice, Portion, Stow, CutLeader, CutMain, Abandon, Ping, Helm, ThrowRing, Pull, Gloves,
-        Pass, Inspect, Drop, Mark, Steady, SelectPump, Pierce, Reseat, CrossLead, Untwist, ArmB, Weight, LiftLead, Draw, Belay, StowWeight
+        Pass, Inspect, Drop, Mark, Steady, SelectPump, Pierce, Reseat, CrossLead, Untwist, ArmB, Weight, LiftLead, Draw, Belay, StowWeight,
+        Restow // Rack a fresh line after a finished set. Handled by DeckKit, never by Set.
     }
     public enum Call:byte { Ready, Brake, Slack, Cross, Fish, TableFull, Clear, Power, Rescue, Snag, Miss, Stop, Lost, Slow, Turn, Seat, Ping, Secure, Splash }
     public sealed class Hook
@@ -39,8 +40,11 @@ namespace Minnow.Longline
     public sealed partial class Set
     {
         public const float Spacing=6, Dt=.02f;
-        public static readonly V Guide=new V(-3.53f,1.32f,5.22f), Control=new V(-1.55f,1,4.69f),
-            Table=new V(1.18f,.9f,6.04f), Wheel=new V(-.825f,1.79f,15.34f), Ring=new V(1.71f,1,.16f);
+        // Needle Sound's own positions, for its practice scene and tools. The rules below use Fit.
+        public static readonly V Guide=Fitting.Needle.Guide, Control=Fitting.Needle.Control, Table=Fitting.Needle.Table,
+            Wheel=Fitting.Needle.Wheel, Ring=Fitting.Needle.Ring, Selector=Fitting.Needle.Selector, Cleat=Fitting.Needle.Cleat;
+        public readonly Fitting Fit; // This boat's positions and gear limits.
+        public int Deadline=63000;   // Tick at which wet gear is given up. The game sets its own trip clock.
         public readonly Hook[] Hooks;
         public readonly Hand[] Crew=new Hand[7];
         public readonly int Epoch, Seed;
@@ -56,7 +60,7 @@ namespace Minnow.Longline
         public V A,B,Reaction,Lead,Pin;
         public Frame Hull;
         public Hook Current=>Next>=0&&Next<Released?Hooks[Next]:null;
-        public V Slot(int i)=>new V(-1.69f,.96f,4.57f+i*1.2f/(Hooks.Length-1));
+        public V Slot(int i)=>Fit.Slot(i,Hooks.Length);
         public int RequiredUnits=>Drive<Drive.Slow?0:Priority&&Stage==Stage.Haul&&Drive==Drive.Run?3:2;
         public int Bare {get {int n=0;foreach(var h in Hooks)if(h.Place==Place.Slot&&!h.Bait)n++;return n;}}
         public int HeldBait {get{int n=0;foreach(var c in Crew)if(c!=null&&c.Portion)n++;return n;}}
@@ -65,9 +69,10 @@ namespace Minnow.Longline
         public int FreeEnd=>FromB?1:2;
         public int Reachable {get{int n=0;foreach(var h in Hooks)if(h.Place==Place.Sea&&h!=Current)n++;return n;}}
         public static int WatchSeconds(int rank)=>3*Math.Clamp(rank,0,4);
-        public Set(int epoch,int seed,int count=12,bool known=false,int portions=-1,IStock stock=null)
+        public Set(int epoch,int seed,int count=12,bool known=false,int portions=-1,IStock stock=null,Fitting fit=null)
         {
-            if(count!=8&&count!=12&&count!=16)throw new ArgumentOutOfRangeException(nameof(count));
+            Fit=fit??Fitting.Needle;
+            if(Array.IndexOf(Fit.Counts,count)<0)throw new ArgumentOutOfRangeException(nameof(count));
             if(known&&(count!=12||stock!=null))throw new ArgumentException("Known return is practice only");
             Seed=seed;Epoch=epoch;Known=known;Stock=stock??new PracticeBank();
             Hooks=new Hook[count];Loose=portions<0?count:portions;
@@ -77,7 +82,7 @@ namespace Minnow.Longline
         public void Join(int id)
         {
             var c=Crew[id];if(c.Online)return;
-            c.Online=true;c.Lease++;c.Seq=0;c.Pos=new V(-.87f,0,4.8f+.43f*(id-1));c.Yaw=-90;c.Pitch=30;
+            c.Online=true;c.Lease++;c.Seq=0;c.Pos=Fit.Join+Fit.JoinStep*(id-1);c.Yaw=-90;c.Pitch=30;
             Revision++;
         }
         void Cancel(int id)
@@ -96,6 +101,11 @@ namespace Minnow.Longline
             var c=Crew[id];if(!c.Online)return;
             Release(id);c.Online=false;c.Lease++;Revision++;
         }
+        // The boat's own rules took this hand away from the line: rod, tote, rescue, fall or helm.
+        // Their fish stays on deck, their bait goes back to the tub, and a running hauler brakes.
+        public void StandDown(int id)=>Release(id);
+        // Brake from outside the rail station. Used for a rescue anywhere on the boat.
+        public void Halt(Call call){if(Drive!=Drive.Brake)Brake(call);}
         void Release(int id)
         {
             Cancel(id);Drop(id);
@@ -131,15 +141,15 @@ namespace Minnow.Longline
             var c=Crew[id];
             if(!c.Online||c.Swim||lease!=c.Lease||seq<=c.Seq)return false;
             c.Seq=seq;
-            if(act==Act.Emergency&&InReach(c.Pos,Control)){Estop=true;Brake(Call.Stop);return true;}
+            if(act==Act.Emergency&&InReach(c.Pos,Fit.Control)){Estop=true;Brake(Call.Stop);return true;}
             if(rev!=Revision)return false;
             if(Overboard!=0)
             {
-                if(!InReach(c.Pos,Ring))return false;
+                if(!InReach(c.Pos,Fit.Ring))return false;
                 var s=Crew[Overboard];
                 if(act==Act.ThrowRing&&!s.Ring){s.Ring=true;Revision++;return true;}
                 if(act!=Act.Pull||!s.Ring)return false;
-                s.Pos=new V(2.6f,0,1);s.Ring=s.Swim=false;Overboard=0;Revision++;Signal(Call.Clear);return true;
+                s.Pos=Fit.Aboard;s.Ring=s.Swim=false;Overboard=0;Revision++;Signal(Call.Clear);return true;
             }
             if(act==Act.Ping)
             {
@@ -154,9 +164,9 @@ namespace Minnow.Longline
             if(act==Act.Drop){Drop(id);Cancel(id);return true;}
             if(Handler==id&&act!=Act.ReleaseA&&act!=Act.ReleaseB&&act!=Act.Brake&&act!=Act.Reset)return false;
             if(act==Act.Gloves){c.Gloves=!c.Gloves;return true;}
-            if(act==Act.Helm&&InReach(c.Pos,Wheel)&&Carry(id)==null&&(Pilot==0||Pilot==id))
+            if(Fit.Safety&&act==Act.Helm&&InReach(c.Pos,Fit.Wheel)&&Carry(id)==null&&(Pilot==0||Pilot==id))
             {Pilot=Pilot==id?0:id;Revision++;return true;}
-            if(act==Act.Mark&&InReach(c.Pos,new V(.91f,0,15.34f))){Track=Hull.World(Guide).X;MarkedBy=id;return true;}
+            if(Fit.Safety&&act==Act.Mark&&InReach(c.Pos,Fit.Marker)){Track=Hull.World(Fit.Guide).X;MarkedBy=id;return true;}
             if(act==Act.Pass&&i>0&&i<=6&&i!=id&&i!=Handler&&Crew[i].Online&&!Crew[i].Swim&&InReach(c.Pos,Crew[i].Pos)
                 &&Carry(i)==null&&!Crew[i].Portion&&Crew[i].Target==0)
             {
@@ -172,9 +182,9 @@ namespace Minnow.Longline
                 }
                 c.Portion=false;Crew[i].Portion=true;return true;
             }
-            if(act==Act.Lay&&InReach(c.Pos,Table)&&At(Cargo.Table)==null&&Carry(id)!=null)
+            if(act==Act.Lay&&InReach(c.Pos,Fit.Table)&&At(Cargo.Table)==null&&Carry(id)!=null)
             {var h=Carry(id);h.Cargo=Cargo.Table;h.HeldBy=0;Signal(Call.Clear);return true;}
-            if((act==Act.Ice||act==Act.Portion)&&InReach(c.Pos,Table)&&At(Cargo.Table)!=null&&Carry(id)==null)
+            if((act==Act.Ice||act==Act.Portion)&&InReach(c.Pos,Fit.Table)&&At(Cargo.Table)!=null&&Carry(id)==null)
             {
                 var h=At(Cargo.Table);
                 if(act==Act.Portion){if(h.Kind!=Species.Cod)return false;h.Cargo=Cargo.Bait;Loose++;}
@@ -185,12 +195,12 @@ namespace Minnow.Longline
             if(act==Act.LiftTray&&!c.Portion&&c.Target==0)
             {
                 var h=At(Cargo.Tray);
-                if(h==null||!InReach(c.Pos,Slot(Hooks.Length-1)))
+                if(h==null||!InReach(c.Pos,Fit.Tray))
                 {h=null;foreach(var d in Hooks)if(d.Cargo==Cargo.Dropped&&InReach(c.Pos,d.Drop)){h=d;break;}}
                 if(h==null)return false;h.HeldBy=id;h.Cargo=Cargo.Hands;h.Grip=0;return true;
             }
             if(!NetIsolated||Estop&&act!=Act.Reset)return false;
-            if(act==Act.SelectPump&&Stage==Stage.Haul&&InReach(c.Pos,Selector)&&!SwitchedOff
+            if(Fit.Priority&&act==Act.SelectPump&&Stage==Stage.Haul&&InReach(c.Pos,Fit.Selector)&&!SwitchedOff
                 &&!Snagged&&c.Target==0&&!c.Portion&&Pilot!=id)
             {
                 // A selector detent changes neither ownership nor brake state.
@@ -213,7 +223,7 @@ namespace Minnow.Longline
                 if(act==Act.Park&&h.Step==2){Cancel(id);Signal(Call.Ready);return true;}
                 return false;
             }
-            if(!InReach(c.Pos,Control)||c.Portion||c.Target!=0)return false;
+            if(!InReach(c.Pos,Fit.Control)||c.Portion||c.Target!=0)return false;
             if(act==Act.Reset&&Estop){Estop=false;Brake(Call.Clear);return true;}
             if(act==Act.Brake){Brake();return true;}
             if(Recovering&&act!=Act.Inspect&&act!=Act.Abandon)return WorkEnd(id,act);
@@ -227,9 +237,9 @@ namespace Minnow.Longline
             }
             if(act==Act.ArmA&&Stage==Stage.Rack){Armed=!Armed;Revision++;return true;}
             if(act==Act.ReleaseA&&Stage==Stage.Rack&&Armed&&!BusyBank(0))
-            {Owner=id;A=Surface(Hull.World(Guide));Stage=Stage.Setting;Brake(Call.Ready);return true;}
+            {Owner=id;A=Surface(Hull.World(Fit.Guide));Stage=Stage.Setting;Brake(Call.Ready);return true;}
             if(act==Act.ReleaseB&&Stage==Stage.Setting&&Released>0&&Drive==Drive.Brake)
-            {B=Surface(Hull.World(Guide));Stage=Stage.Soak;Crossed=0;Revision++;Signal(Call.Secure);return true;}
+            {B=Surface(Hull.World(Fit.Guide));Stage=Stage.Soak;Crossed=0;Revision++;Signal(Call.Secure);return true;}
             if(act==Act.PickA||act==Act.PickB)return Pickup(act==Act.PickB,c);
             if(act==Act.Thread&&Stage==Stage.Picked){Stage=Stage.Haul;Brake(Call.Clear);return true;}
             if(act==Act.Clear&&Crossed>0&&Drive==Drive.Brake)

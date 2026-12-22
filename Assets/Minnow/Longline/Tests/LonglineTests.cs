@@ -209,5 +209,12 @@ namespace Minnow.Longline.Tests
             foreach(string name in new[]{"Water","Winch","Block","Shift","Rigging","Latch","Spray","Exhaust","Slap1","Fish0"})
                 Assert.IsNotNull(Resources.Load<AudioClip>("DeckAudio/"+name),name);
         }
+        // The same engine-free checks that Tools/Longline runs for the Tin Minnow kit.
+        [TestCaseSource(nameof(Kit))] public void TinMinnowKit(string name)=>
+            System.Array.Find(DeckKitScenarios.All,s=>s.Method.Name==name)();
+        static System.Collections.Generic.IEnumerable<string> Kit()
+        {
+            foreach(var s in DeckKitScenarios.All)yield return s.Method.Name;
+        }
     }
 }
