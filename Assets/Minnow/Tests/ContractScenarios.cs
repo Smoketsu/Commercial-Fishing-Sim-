@@ -103,6 +103,8 @@ namespace Minnow
             var chart=new Plotter(new byte[48*60*44]);var plot=new PlotState();
             byte[] Page(Plotter c){c.Draw(Dock(),plot,600,false,0,0);return (byte[])c.Pixels.Clone();} // One drawn screen.
             var home=Page(chart);
+            chart.Trace(Harbor.Berth);chart.Trace(Harbor.Berth+V.UnitX*20); // A short trail, gone after the move.
+            Check(!Page(chart).SequenceEqual(home),"trail drawn");
             try
             {
                 Region.Use(RegionId.BellBank);
