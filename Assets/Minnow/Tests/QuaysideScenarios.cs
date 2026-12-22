@@ -49,6 +49,17 @@ namespace Minnow
                         Quayside.Place(ref s,hull.World(new V(-1.66f,0,-7.7f)));
                         March(ref s,hull,From(hull.World(new V(-1.66f,0,-11.2f))));
                         Check(MathF.Abs(s.Pos.Y-hull.Origin.Y-NorthboundHull.Bridge)<.02f,"On the bridge");
+                        // Down the engine stair, and a jump there is not a swim.
+                        Quayside.Place(ref s,hull.World(new V(-1.68f,0,-10.9f)));
+                        March(ref s,hull,From(hull.World(new V(-1.68f,0,-7.8f))));
+                        float low=hull.Origin.Y+NorthboundHull.Low; // Height of the lower deck, world metres.
+                        Check(MathF.Abs(s.Pos.Y-low)<.1f,"On the lower deck");
+                        for(int t=0;t<80;t++)
+                        {
+                            Quayside.Step(ref s,new Command{Keys=t==0?Buttons.Jump:0},hull,sea);
+                            Check(s.Mode==Mode.Ashore,"Swimming indoors");
+                        }
+                        Quayside.Place(ref s,hull.World(new V(-1.66f,NorthboundHull.Bridge,-11.2f)));
                         March(ref s,hull,From(hull.World(new V(-1.66f,0,-7.7f))));
                         Quayside.Place(ref s,start);
                     }

@@ -151,7 +151,7 @@ namespace Minnow
                 s.Velocity.Y=0;return; // A roof overhead, or standing on a rail or a crate.
             }
             s.Pos=fall;
-            if(s.Pos.Y<=sea.Height(s.Pos)-hips)
+            if(s.Pos.Y<=sea.Height(s.Pos)-hips && !Deck.InHold(hull.Local(s.Pos))) // The lower deck is under the waterline.
             {
                 s.Mode=Mode.Swim;s.Duck=0;
                 s.Pos=InletShore.Swimmer(Motor.OutsideHull(s.Pos,hull),hull,true);
