@@ -97,7 +97,7 @@ namespace Minnow.LiveCatch
         {
             self = who;
             menu = false;
-            Lock(who != null);
+            Lock(who != null && outDir == null); // A scripted window leaves the mouse free.
             if (who == null) SaveTrace();
         }
         public void Arrive(ulong id)
@@ -128,7 +128,7 @@ namespace Minnow.LiveCatch
         void SaveTrace()
         {
             if (trace.Rows.Count < 2) return;
-            string path = Path.Combine(Application.persistentDataPath,
+            string path = Path.Combine(outDir ?? Application.persistentDataPath,
                 $"LiveCatch-{(host != null ? "host" : "guest")}-{System.DateTime.UtcNow:yyyyMMdd-HHmmss}.csv");
             File.WriteAllLines(path, trace.Rows);
             Debug.Log("[Tank] trace saved to " + path);
@@ -143,7 +143,7 @@ namespace Minnow.LiveCatch
         void Update()
         {
             var k = Keyboard.current;
-            if (!Online || k == null) return;
+            if (!Online || k == null || outDir != null) return;
             if (k.escapeKey.wasPressedThisFrame) { menu = !menu; Lock(!menu); }
             if (!Application.isFocused || menu) return;
             if (k.f3Key.wasPressedThisFrame) overhead = !overhead;
@@ -178,7 +178,8 @@ namespace Minnow.LiveCatch
             if (!Online) return;
             float x = 0, z = 0; // Wanted direction: right and ahead.
             var k = Keyboard.current;
-            if (!menu && Application.isFocused && !Stale && k != null)
+            if (outDir != null) z = Stale ? 0 : goAhead;
+            else if (!menu && Application.isFocused && !Stale && k != null)
             {
                 x = (k.dKey.isPressed ? 1 : 0) - (k.aKey.isPressed ? 1 : 0);
                 z = (k.wKey.isPressed ? 1 : 0) - (k.sKey.isPressed ? 1 : 0);
