@@ -189,8 +189,14 @@ namespace Minnow.LiveCatch
             return best;
         }
         public static bool Indoors(V p) => p.X > -2.95f && p.X < 3.7f && p.Y > 19 && p.Y < 25.4f;
-        // Within arm's reach and on the same side of the tank room wall.
-        public static bool Near(V a, V b) => V.DistanceSquared(a, b) <= 1.9f * 1.9f && Indoors(a) == Indoors(b);
+        // Within arm's reach and on the same side of the tank room wall. Uses the packet's whole millimetres,
+        // so the host and a guest always agree.
+        public static bool Near(V a, V b)
+        {
+            a = Millimetres(a); b = Millimetres(b);
+            return V.DistanceSquared(a, b) <= 1.9f * 1.9f && Indoors(a) == Indoors(b);
+        }
+        static V Millimetres(V p) => new V(MathF.Round(p.X * 1000) * .001f, MathF.Round(p.Y * 1000) * .001f); // What a guest reads after Put and Get.
 
         static void Put(BinaryWriter w, V p)
         { w.Write((short)MathF.Round(p.X * 1000)); w.Write((short)MathF.Round(p.Y * 1000)); }

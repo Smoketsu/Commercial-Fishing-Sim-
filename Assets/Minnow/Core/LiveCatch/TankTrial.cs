@@ -180,7 +180,7 @@ namespace Minnow.LiveCatch
                     return Answer.Done;
                 case Verb.CallHold:
                 case Verb.CallOpen:
-                    s.Call = verb; s.CallBy = (byte)seat; s.CallAt = s.Tick;
+                    s.Call = verb; s.CallBy = (byte)seat; s.CallAt = Math.Max(1, s.Tick); // 0 means no call.
                     return Answer.Done;
                 default: return Answer.NothingThere;
             }
