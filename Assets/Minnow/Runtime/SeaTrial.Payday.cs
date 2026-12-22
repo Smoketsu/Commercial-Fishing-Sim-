@@ -168,6 +168,7 @@ namespace Minnow
                 if(after==TripStage.Sailing)
                 {
                     FitBoat(OwnsHeron(company.Book));
+                    Region.Use(Waters(company.Book)); // Before the trip, whose storm and schools depend on it.
                     sim.StartTrip(company.Book.Last.Seed);
                     // Before the grounds open, because each kit also places its own fish. Clear the last trip's kit first.
                     var rail=Fitting(company.Book,NextRail);
@@ -178,6 +179,7 @@ namespace Minnow
                 }
                 else
                 {
+                    Region.Use(Waters(company.Book));
                     // Settlement is durable before any shot starts, including on retry.
                     returnClock=ReturnClock.Begin(ReturnClock.Cause(company.Book.Last),sim.Risk.Water);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -282,6 +284,7 @@ namespace Minnow
             board=next;
             // Host and guests change boats on the same report, so both see her at the dock as soon as she is bought.
             FitBoat(heronPractice || OwnsHeron(board));
+            Region.Use(Waters(board));
 #if MINNOW_OPS_TRACE
             TracePort("report");
 #endif

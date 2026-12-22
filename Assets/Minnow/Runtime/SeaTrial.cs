@@ -49,7 +49,7 @@ namespace Minnow
 
         void Awake()
         {
-            Active=this;Deck.Use(Boat.TinMinnow);
+            Active=this;Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
             Application.runInBackground=true;
             PrepareDial();PrepareGlyphs();
             Time.fixedDeltaTime=Motor.Dt;
@@ -69,7 +69,7 @@ namespace Minnow
         void OnDestroy()
         {
             evidence?.Dispose();
-            RemoveNet();RemoveLine();Deck.Use(Boat.TinMinnow);
+            RemoveNet();RemoveLine();Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
             DisposeEngineering();ClearChart();if(marine) Destroy(marine);
             if (Active==this) Active=null;
 
@@ -273,7 +273,7 @@ namespace Minnow
                         sim.Risk.Auto=0;sim.Throttle=sim.Rudder=0;
                         vessel.HoldLines(company.TiePoint);
                     }
-                    vessel.Drive(sim,ocean);
+                    vessel.Drive(sim,ocean);KeepOffShoals(pose);
                     if(sim.NetRig!=null && sim.NetRig.Count>0)
                         vessel.body.AddForceAtPosition(sim.NetRig.Reaction.U(),pose.World(NetGear.Roller).U());
                     LoadLine(pose);LoadHaul(pose);
@@ -373,7 +373,7 @@ namespace Minnow
             }
             if (running && !net.IsListening && !net.ShutdownInProgress)
             {
-                RemoveNet();RemoveLine();RemoveHeron();
+                RemoveNet();RemoveLine();RemoveHeron();Region.Use(RegionId.GullInlet);
                 harbor.gameObject.SetActive(false);
                 ClearPower();ClearChart();ResetComms();local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);
                 if (status=="Connected" || status=="Connecting...") status="Disconnected";
@@ -402,6 +402,7 @@ namespace Minnow
                 inlet.ListenerGain=EnvironmentGain;
                 inlet.Show(latest,board,local!=null,place,ocean,eyes,Time.unscaledTime-received,Radiocall || bite);
             }
+            ShowRegion();
             if(local!=null && latest.RecoveryClock.Active)
             {
                 fightCamera=default;

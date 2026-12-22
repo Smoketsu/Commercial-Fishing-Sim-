@@ -23,7 +23,7 @@ Between trips the crew can close the desk and walk around Gull Inlet. They can s
 - When the captain departs, everyone still on the quay is brought aboard. The depart button says how many that is.
 - If a save fails, the desk comes back for everyone until the host retries.
 - Buying the Blue Heron puts her at the quay at once. Anyone who stood on Tin Minnow is moved to the quay.
-- Boats and boat gear are sold once the company has cleared its first contract. Commercial and test companies sell them from the start, as before.
+- Boats and boat gear are sold once the company has cleared its first contract. Commercial and test companies sell them after their first paid trip, as before.
 
 ## How it works
 
