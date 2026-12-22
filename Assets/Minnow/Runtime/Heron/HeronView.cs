@@ -292,7 +292,11 @@ namespace Minnow.Heron
                 var h=w.Crew[i];var p=h.Pos;
                 bool show=!fitted&&h.Active&&(i!=me||outside)&&!(outside&&h.Lower);
                 crew[i].gameObject.SetActive(show);
-                if(!h.Active)continue;
+                if(!h.Active){
+                    // j: hand index. A crate carried until the trip ended would leave these arms showing in port.
+                    if(i==me)for(int j=0;j<2;j++){arms[j].gameObject.SetActive(false);hands[j].gameObject.SetActive(false);}
+                    continue;
+                }
                 float angle=i==me?yaw:h.Yaw;
                 if(show){
                     suits[i].Draw(w,i);
