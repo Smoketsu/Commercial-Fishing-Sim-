@@ -1,0 +1,14 @@
+{
+  "requests": [
+    "One adult porbeagle shark, 3.0 m from nose to upper tail tip, swimming pose, straight along its length, nose toward -Y, back up. True proportions: stout spindle body, pointed cone snout, five gill slits, large dark eye, mouth closed, long pectoral fins held slightly down, small second dorsal and anal fins, a flat keel each side of the tail stalk, and a crescent tail with the upper lobe a little longer. The first dorsal fin is tall and upright, starts above the pectoral fins, and has a pale patch at its lower rear edge. Players mostly see that fin and the upper tail tip above the water from 5 to 40 m away, and a dark back just below the surface, so spend triangles on those outlines and on a smooth back. Dark blue-grey back, ragged edge to a white belly, wet skin, a few old pale scratches and nicks in the fin edges. No blood, no wounds. The tail is a moving part: one object named Move_Tail with the rear 0.75 m of the body and the tail fin, its origin on the middle line of the body at its front end. Round off its front end and let it reach 5 cm inside the body, so no gap opens when it swings 25 degrees either way."
+  ],
+  "tris": 3000,
+  "stats": {
+    "triangles": 2992,
+    "width_m": 1.604,
+    "depth_m": 3.0,
+    "height_m": 1.052,
+    "base_z_m": 0.0,
+    "texture_used": 0.676
+  }
+}
