@@ -68,7 +68,9 @@ namespace Minnow
                 sim.Crew[guest].Board(new V((float)rail.S-1,0,(float)rail.F));
                 while(latest.B.Id!=0){if(Late()){EndDrill("guest never left");yield break;}yield return null;}
                 DrillNote("tool-left",sim.IceHands[guest].Has.ToString()); // A tool must not stay with an empty seat.
+                DrillNote("rail-left",sim.Ice.Attached[0].ToString()); // Grams on the rail the guest cleared.
                 while(!File.Exists(back)){if(Late()){EndDrill("guest never came back");yield break;}yield return null;}
+                DrillNote("rail-back",sim.Ice.Attached[0].ToString());
             }
             else
             {
@@ -80,26 +82,28 @@ namespace Minnow
                 while(!HoldingIceTool || BoatIce.AtRack(latest.Get(Me).Pos)){if(Late()){EndDrill("no mallet in hand");yield break;}yield return null;}
                 yaw=90;
                 yield return new WaitForSecondsRealtime(.6f);
-                int strikes=0; // Swings it took to clear the rail.
+                int swings=0,first=IceNow?.Revision[0]??0; // Orders sent, and the strikes the rail had taken before them.
                 while(IceNow==null || IceNow.Attached[0]>=IceField.Skin)
                 {
-                    if(Late() || strikes>12){EndDrill("rail not cleared, said "+IceNow?.Hands[LineSeat()-1].Said);yield break;}
+                    if(Late() || swings>12){EndDrill("rail not cleared, said "+IceNow?.Hands[LineSeat()-1].Said);yield break;}
                     var s=IceNow;
                     int aim=s==null?-1:IceGuide.Aim(s,latest.Get(Me).Pos,yaw,pitch,eyeHeight); // The patch the prompt offers.
                     if(aim!=0){EndDrill("aimed at patch "+aim);yield break;}
                     iceView?.Strike(LineSeat()-1);local.IceOrderRpc(latest.Epoch,IceAct.Strike,aim,s.Revision[aim]);
-                    if(++strikes==2){yield return new WaitForSecondsRealtime(.15f);yield return DrillPicture("Striking");}
+                    if(++swings==2){yield return new WaitForSecondsRealtime(.15f);yield return DrillPicture("Striking");}
                     yield return new WaitForSecondsRealtime(.8f);
                 }
-                DrillNote("strikes",strikes.ToString());
+                DrillNote("strikes",(IceNow.Revision[0]-first).ToString()); // Only the ones that broke ice.
                 net.Shutdown();
-                while(running || net.ShutdownInProgress)yield return null;
+                float gone=Time.realtimeSinceStartup+20; // Latest time the connection may take to close.
+                while(running || net.ShutdownInProgress)
+                {if(Time.realtimeSinceStartup>gone){EndDrill("connection did not close");yield break;}yield return null;}
                 yield return new WaitForSecondsRealtime(3);
                 DrillNote("away",Region.Now.Id.ToString());
                 JoinIceTrial();
                 while(IceNow==null || latest.Get(Me).Id==0){if(Late()){EndDrill("could not rejoin: "+status);yield break;}yield return null;}
                 yield return new WaitForSecondsRealtime(2);
-                DrillNote("tool-back",HoldingIceTool.ToString());
+                DrillNote("tool-back",HoldingIceTool.ToString());DrillNote("rail-back",IceNow.Attached[0].ToString());
                 File.WriteAllText(back,"");
             }
             yield return new WaitForSecondsRealtime(2);
@@ -110,7 +114,7 @@ namespace Minnow
             // The host stays up until the guest has written its figures.
             if(!drillHost)File.WriteAllText(done,"");
             else while(!File.Exists(done) && !Late())yield return null;
-            EndDrill("complete");
+            EndDrill(File.Exists(done)?"complete":"guest did not finish");
         }
     }
 }
