@@ -80,7 +80,10 @@ namespace Minnow
                 // The Blue Heron takes the berth. Someone on the old deck is put on the quay.
                 Quayside.Place(ref watch.Crew[0],Quayside.Moored(false)+V.UnitY*.8f);
                 Assert.That(company.TestGear(Installation.Heron,true),Is.True);
+                // Loading her model can hold up a busy PC for a while, so give the view time to catch up.
+                float limit=Time.realtimeSinceStartup+15;
                 yield return new WaitForSecondsRealtime(1);
+                while(!Shown("Gangway • Blue Heron") && Time.realtimeSinceStartup<limit)yield return null;
                 Assert.That(Deck.Big,Is.True);
                 Assert.That(V.Distance(Fishery.Flat(trial.Latest.Hull.Origin),Quayside.Moored(true)),Is.LessThan(.05f));
                 Assert.That(Quayside.Ashore(trial.Latest.A.Pos),Is.True);

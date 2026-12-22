@@ -61,8 +61,10 @@ namespace Minnow
             else
             {
                 yield return TestWalk((-12.35f,-12.5f),(-14.9f,-13.6f));
+                yield return new WaitForSecondsRealtime(.5f);
+                yield return TestWalk((-12.35f,-12.5f)); // Open planks, where nothing hides the host's legs.
                 TestFace(latest.At(0).Pos-predicted.Pos);
-                yield return Until(()=>latest.At(0).Velocity.Length()>1,"host never walked over",60);
+                yield return Until(()=>latest.At(0).Pos.Z<Harbor.Berth.Z-5.5f,"host never walked over",60);
                 for(int i=0;i<4;i++){yield return new WaitForSecondsRealtime(.25f);yield return new WaitForEndOfFrame();TestPicture("Host walking "+i);}
                 yield return new WaitForSecondsRealtime(1);
             }
