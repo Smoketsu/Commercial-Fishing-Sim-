@@ -288,15 +288,13 @@ namespace Minnow.Heron
             if(!fitted)root.SetPositionAndRotation(new Vector3(w.X,w.Heave,w.Z),Quaternion.Euler(-w.Pitch,w.Heading,w.Roll));
             Power(w.Power);
             Gear(w);Cargo(w);
+            // Nobody at work here, me below 0 or not on deck. A crate carried until then would leave these arms showing. j: hand index.
+            if(me<0||!w.Crew[me].Active)for(int j=0;j<2;j++){arms[j].gameObject.SetActive(false);hands[j].gameObject.SetActive(false);}
             for(int i=0;i<6;i++){
                 var h=w.Crew[i];var p=h.Pos;
                 bool show=!fitted&&h.Active&&(i!=me||outside)&&!(outside&&h.Lower);
                 crew[i].gameObject.SetActive(show);
-                if(!h.Active){
-                    // j: hand index. A crate carried until the trip ended would leave these arms showing in port.
-                    if(i==me)for(int j=0;j<2;j++){arms[j].gameObject.SetActive(false);hands[j].gameObject.SetActive(false);}
-                    continue;
-                }
+                if(!h.Active)continue;
                 float angle=i==me?yaw:h.Yaw;
                 if(show){
                     suits[i].Draw(w,i);

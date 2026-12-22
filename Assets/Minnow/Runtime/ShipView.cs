@@ -45,6 +45,7 @@ namespace Minnow
             heron.SeaLevel=p=>sea.DisplayHeight(p.N());
             lampPlace=workLight.transform.localPosition;lampRange=workLight.range;
             if(dryHold)dryHold.transform.SetParent(heron.Deck.parent,false); // Follows her when she is on display.
+            heron.Deck.parent.gameObject.SetActive(false); // Hidden until Fit or Display puts her in place.
         }
         // Lays the Blue Heron at the quay for viewing while Tin Minnow is the crew's boat.
         // on: show her. idle: an empty working deck. below: the camera is in her hold.
