@@ -29,13 +29,18 @@ namespace Minnow
         public V Center=At(2,-25);
         public float Zoom=1.8f;
         V saved;float scale;Region drawn; // Centre, zoom and region the base map was last drawn for.
+        Region sailed;                    // Region the boat's trail was recorded in.
         public Plotter(byte[] coverage){font=coverage;}
         public static bool OnMap(float x,float y)=>x>=X&&x<R&&y>=Y&&y<B;
         public V World(float x,float y)=>Center+At((x-CX)/Zoom,(CY-y)/Zoom);
         int East(V p)=>CX+(int)Round((p.X-Center.X)*Zoom);
         int North(V p)=>CY-(int)Round((p.Z-Center.Z)*Zoom);
+        // Forgets the trail after a move to another region.
+        void Follow(){if(sailed!=Region.Now){sailed=Region.Now;size=tail=0;}}
+        // p: the boat, world metres. Adds a point to its trail every 3 m.
         public void Trace(V p)
         {
+            Follow();
             if(size>0 && Inlet.Range(p,trail[(tail+95)%96])<3)return;
             trail[tail]=p;tail=(tail+1)%96;size=Math.Min(96,size+1);
         }
@@ -56,7 +61,7 @@ namespace Minnow
             if((uint)x>=W || (uint)y>=H || (clip&&!OnMap(x,y)))return;
             int i=4*((H-1-y)*W+x);
             if(alpha<255)c=Mix((Pixels[i]<<16)|(Pixels[i+1]<<8)|Pixels[i+2],c,alpha);
-            Pixels[i]=(byte)(c>>16);Pixels[i+1]=(byte)(c>>8);Pixels[i+2]=(byte)c;Pixels[i+3]=255;
+            unchecked{Pixels[i]=(byte)(c>>16);Pixels[i+1]=(byte)(c>>8);Pixels[i+2]=(byte)c;}Pixels[i+3]=255;
         }
         void Fill(int x,int y,int w,int h,int c,int a=255)
         {for(int j=y;j<y+h;j++)for(int i=x;i<x+w;i++)Dot(i,j,c,a);}
@@ -214,6 +219,7 @@ namespace Minnow
         }
         void Route(Frame hull,PlotState state)
         {
+            Follow();
             clip=true;V boat=Fishery.Flat(hull.Origin);
             for(int i=1;i<size;i++)
             {

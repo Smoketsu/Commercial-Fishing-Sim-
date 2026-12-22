@@ -180,7 +180,7 @@ namespace Minnow.LiveCatch
                     return Answer.Done;
                 case Verb.CallHold:
                 case Verb.CallOpen:
-                    s.Call = verb; s.CallBy = (byte)seat; s.CallAt = s.Tick;
+                    s.Call = verb; s.CallBy = (byte)seat; s.CallAt = Math.Max(1, s.Tick); // 0 means no call.
                     return Answer.Done;
                 default: return Answer.NothingThere;
             }
@@ -223,14 +223,8 @@ namespace Minnow.LiveCatch
             {
                 ref Lot l = ref s.Lots[i];
                 if (!l.Accepted || !l.Aboard) continue;
-                if (l.Place == Place.Seated && l.Latched && flow != FlowSource.None)
-                {
-                    // Crab recovers gradually: one second of water repays one second without.
-                    // A lost grade never comes back.
-                    if (!l.Halved && l.NoFlow > 0) l.NoFlow--;
-                    continue;
-                }
-                if (!l.Halved && ++l.NoFlow >= TankState.Limit) l.HalvedAt = s.Tick;
+                CrabWater.Step(ref l.NoFlow, ref l.HalvedAt,
+                    l.Place == Place.Seated && l.Latched && flow != FlowSource.None, s.Tick);
             }
             // Backup starts whenever main power is missing. It cannot tell that a pipe is blocked.
             if (!s.Powered && s.Reserve > 0) s.Reserve--;

@@ -5,7 +5,7 @@ using System.IO;
 
 namespace Minnow
 {
-    public enum Installation : byte { Net, Heron, Rack, Icer, LineKit } // Saved by number. Add new items at the end.
+    public enum Installation : byte { Net, Heron, Rack, Icer, LineKit, Northbound } // Saved by number. Add new items at the end.
     public readonly struct Purchase
     {
         public readonly int AfterDay,Signer,Generation,Price;
@@ -24,12 +24,12 @@ namespace Minnow
         public IReadOnlyList<Purchase> Orders=>purchases.AsReadOnly();
         public int Period=>targets.Count+1;
         public bool Owns(Installation item)=>purchases.Any(p=>p.Item==item);
-        public int Capacity=>Owns(Installation.Heron)?12:6;
+        public int Capacity=>Owns(Installation.Northbound)?20:Owns(Installation.Heron)?12:6; // Boxes. Live wells come on top.
         // The kit on Tin Minnow's port rail, where only one fits. choice: the captain's pick, used when the company owns both.
         // Without a pick the newest purchase is fitted.
         public RailKit Fit(RailKit choice)
         {
-            if(Owns(Installation.Heron))return RailKit.None; // Neither kit fits the Blue Heron.
+            if(Owns(Installation.Heron) || Owns(Installation.Northbound))return RailKit.None; // Neither kit fits a bigger boat.
             bool net=Owns(Installation.Net),line=Owns(Installation.LineKit);
             if(net && line)
                 return choice!=RailKit.None?choice:purchases.Last(p=>p.Item==Installation.Net || p.Item==Installation.LineKit).Item==
@@ -40,7 +40,7 @@ namespace Minnow
         internal Commercial(Guid id){Id=id;}
         public static int Cost(Installation item)=>item switch {
             Installation.Net=>600,Installation.Heron=>1800,Installation.Rack=>450,Installation.Icer=>350,
-            Installation.LineKit=>300,_=>-1};
+            Installation.LineKit=>300,Installation.Northbound=>5200,_=>-1};
         public static int Target(int period,int seats)
         {
             if(seats<2 || seats>6 || period<1 || period>3)throw new ArgumentOutOfRangeException();
@@ -51,11 +51,12 @@ namespace Minnow
             if(owns(item))return false;
             switch(item)
             {
-                case Installation.Net:return cleared>=1 && !owns(Installation.Heron);
+                case Installation.Net:
                 // The small longline kit bolts to Tin Minnow's rail. Blue Heron buys her own rack below.
-                case Installation.LineKit:return cleared>=1 && !owns(Installation.Heron);
+                case Installation.LineKit:return cleared>=1 && !owns(Installation.Heron) && !owns(Installation.Northbound);
                 case Installation.Heron:return cleared>=2;
                 case Installation.Rack:case Installation.Icer:return cleared>=2 && owns(Installation.Heron);
+                case Installation.Northbound:return cleared>=4; // The third boat, from the design.
                 default:return false;
             }
         }
@@ -63,7 +64,9 @@ namespace Minnow
             Allowed(item,Period-(b.Stage==TripStage.Cleared?0:1),Owns);
         // Gear that may land this species: longline gear of either size for cod and halibut, a net for the rest.
         // The Blue Heron comes with her own stern net.
+        // Only the Northbound carries pots and live wells.
         internal static bool Permits(MarketFish kind,Func<Installation,bool> owns)=>
+            kind==MarketFish.KingCrab ? owns(Installation.Northbound) :
             kind==MarketFish.Cod || kind==MarketFish.Halibut ?
                 owns(Installation.Rack) || owns(Installation.LineKit) : owns(Installation.Net) || owns(Installation.Heron);
         internal int Cash(Company b)

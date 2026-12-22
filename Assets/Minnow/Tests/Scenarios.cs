@@ -16,7 +16,7 @@ namespace Minnow
             BiteEdge,PumpBudget,PauseAndRegrip,LooseHookRecovery,GuidedSix,
             FocusAndRelease,RodInFrame,DialSweep,ScaledDial,FishRoll,
             QuietApproach,BaitPlans,FalseTap,SchoolPressure,FeedingCues,LooseCatch,PendingBatch,EscapeGate,
-            TestCompanyLedger,TestCompanyDays,TestCompanySaves,TestCompanyTrip,TestCompanyNet,ReceiptMath,BellSafety,ReplayRelief,BuyerTrip,TowAndDeadline,CaptainRelief,FrozenWrite,
+            TestCompanyLedger,TestCompanyDays,TestCompanySaves,TestCompanyTrip,TestCompanyNet,JoinCodeText,ReceiptMath,BellSafety,ReplayRelief,BuyerTrip,TowAndDeadline,CaptainRelief,FrozenWrite,
             FloodRates,SquallResponse,FrontPassage,FrontForecast,FrontShelter,PatchRace,ExposureRescue,LooseLoad,LastSailorDrops,GhostWatch,SavedButReportedFailed,WreckLedger,ReturnRules,TowGeometry,JobRules,LockerTransactions,ReportOrdering,StationJobs,VoiceRoutes,ChartOrders,OperatorBonuses,
             InputAfterOutage,SharedStationTime,VacatedChart,OffManifestRelief,WalkingCredit,DeckContact,TurningLaunch,WetContacts,CameraComfort,
 
@@ -27,6 +27,7 @@ namespace Minnow
             HeronWalk,HeronOverboard,HeronFishing,HeronTrouble,HeronDrill,HeronStability,HeronPurchase,
             IceStraitChart,IceStraitShelter,IceStraitFish,IceStraitRegion,IceStraitShapes,
             BoatIceDeck,BoatIceTools,BoatIceGrowth,BoatIceWash,BoatIcePacket,BoatIceGuide,
+            NorthboundWalk,NorthboundOverboard,NorthboundCrab,NorthboundPrompts,NorthboundTrouble,NorthboundStability,NorthboundPurchase,
             LandmarkRoute,WetBoundary,PassageClock,NoFalseMark,SceneryParity,OverBow,
             HudBounds,PanelIcons,ServicePriority,BuyerApproach,CargoForecast,SwimmerArrows,TakeAudience,VoiceEnvelope,DeckLifecycle,WiperSweep,DieselAndHull,SquallAudio,ResidentGulls};
         sealed class Sea : ISea { public float Height(V p) => 0; }
