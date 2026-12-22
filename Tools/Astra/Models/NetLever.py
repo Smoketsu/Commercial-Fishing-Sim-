@@ -7,7 +7,7 @@ import random
 # NetLever
 # Overall dimensions: 80 x 80 x 235 mm.
 # Geometry is constructed in millimetres and stored in metres.
-# One mesh, closed component shells, 3000 triangles.
+# A still plate and one moving stick, closed component shells, 3,100 triangles at most.
 
 random.seed(71429)
 
@@ -1817,6 +1817,21 @@ lathe(
 # 716 triangles
 # ---------------------------------------------------------------------------
 
+# Everything built from here on tilts with the stick, up to 27 degrees either way.
+first_moving_vertex = len(vertices)
+
+# Hidden inside the steel seat at rest. It keeps the boot closed when the stick tilts.
+lathe(
+    [
+        (24.00, 18.00),
+        (27.40, 28.20)
+    ],
+    20,
+    MAT_BOOT,
+    phase=PI / 20.0,
+    hard=()
+)
+
 boot_profile = [
     (28.43, 26.81),
     (29.48, 27.89),
@@ -2020,7 +2035,7 @@ bm.free()
 mesh.calc_loop_triangles()
 triangle_count = len(mesh.loop_triangles)
 
-assert triangle_count <= 3000, \
+assert triangle_count <= 3100, \
     "NetLever exceeds its triangle budget"
 
 min_z = min(v.co.z for v in mesh.vertices)
@@ -2037,12 +2052,19 @@ assert abs((max_y - min_y) - 0.080) < 0.000001
 assert abs(max_x + min_x) < 0.000001
 assert abs(max_y + min_y) < 0.000001
 
-obj = bpy.data.objects.new("NetLever", mesh)
-bpy.context.scene.collection.objects.link(obj)
+# Split the checked mesh: the plate, bolts and steel seat stay, the stick turns about the origin.
+for name, moving in (("NetLever", False), ("Move_Stick", True)):
+    part = mesh.copy()
+    bm = bmesh.new()
+    bm.from_mesh(part)
+    bm.verts.ensure_lookup_table()
+    bmesh.ops.delete(
+        bm,
+        geom=[v for v in bm.verts if (v.index >= first_moving_vertex) != moving],
+        context='VERTS'
+    )
+    bm.to_mesh(part)
+    bm.free()
 
-obj.location = (0.0, 0.0, 0.0)
-obj.rotation_euler = (0.0, 0.0, 0.0)
-obj.scale = (1.0, 1.0, 1.0)
-
-bpy.context.view_layer.objects.active = obj
-obj.select_set(True)
+    obj = bpy.data.objects.new(name, part)
+    bpy.context.scene.collection.objects.link(obj)
