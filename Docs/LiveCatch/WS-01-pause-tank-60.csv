@@ -1,0 +1,14 @@
+runId,hostTick,eventId,crewCount,zoneOrLot,attachedKg,looseKg,removedKg,sumKgS,sumKgU,filteredListDeg,rollDeg,trimDeg,brakeLagSeconds,auxGranted,flowSource,noFlowTicks,lotGradePercent,result
+LC-1,0,supply,2,,,,,,,,,,,10,Main,,,on=63 want=63 blocked=0 heat=cabin
+LC-1,0,lot,2,lot 1,,,,,,,,,,10,Main,0,100,Seated 1 latched
+LC-1,0,lot,2,lot 2,,,,,,,,,,10,Main,0,100,Seated 2 latched
+LC-1,0,lot,2,lot 3,,,,,,,,,,10,Main,0,100,Seated 3 latched
+LC-1,0,lot,2,lot 4,,,,,,,,,,10,Main,0,100,Seated 4 latched
+LC-1,250,supply,2,,,,,,,,,,,10,Main,,,on=63 want=127 blocked=0 heat=cabin
+LC-1,250,reply,2,,,,,,,,,,,10,Main,,,Waiting
+LC-1,250,supply,2,,,,,,,,,,,10,None,,,on=95 want=95 blocked=0 heat=cabin
+LC-1,3250,grade,2,lot 1,,,,,,,,,,10,None,3000,50,Seated 1 latched
+LC-1,3250,grade,2,lot 2,,,,,,,,,,10,None,3000,50,Seated 2 latched
+LC-1,3250,grade,2,lot 3,,,,,,,,,,10,None,3000,50,Seated 3 latched
+LC-1,3250,grade,2,lot 4,,,,,,,,,,10,None,3000,50,Seated 4 latched
+LC-1,3250,supply,2,,,,,,,,,,,10,Main,,,on=63 want=63 blocked=0 heat=cabin

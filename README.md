@@ -54,6 +54,7 @@ The first three are buttons on the Tin Minnow start screen. The others each have
 | [Processing](Docs/Processing-1.2.md) | Hand and powered fish processing, on a Minnow deck and a Heron deck. | 1–6 | 7791 Minnow, 7792 Heron | Processing 1.2 → Generate both practice decks |
 | [Needle Sound longline](Docs/Longline/Longline-1.6.md) | Baiting, setting, hauling and recovering a longline. Most drills suit two. | 1–6 | 7786 | Longline → Generate Needle Sound practice |
 | [Northbound crab pots](Docs/Crab-Pots-2.0.md) | Setting and hauling one pot. This boat has no walkable deck yet. | 2 | 7820 | Trials → Northbound 2.0 LAN pair. Needs a deck file made first, see the guide. |
+| [Live crab tank](Docs/Live-Catch-2.3.md) | Loading four crab baskets and keeping water moving through power and pipe faults. Not yet run in Unity. Not in the all-trials menu. | 1–6 | 7823 | Live crab tank → Generate practice deck |
 | [Marine species](Docs/Marine/Unity-1.8.md) | Recognizing, watching and catching each species. | 1–6 | 7788 | Marine 1.8 → Generate catch practice |
 | [Deck pushers](Docs/Deck-Spill-Unity.md) | Pushing a spilled catch into the hatch. Not in the all-trials menu. | 1–2 | 7816 | Deck spill → Generate two-player deck |
 
