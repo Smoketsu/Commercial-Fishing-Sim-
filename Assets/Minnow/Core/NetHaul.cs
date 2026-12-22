@@ -1,0 +1,354 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    // Where one set has got to. Read from the winch and the fish, never stored.
+    public enum HaulPhase : byte { Ready, Setting, Pursing, Gathering, Pocket, Spare }
+    // What a deckhand can ask for away from the winch lever.
+    public enum HaulAct : byte { None, Scoop, Tip, Take, Pick, Ice, Drop, Open }
+    // Where one caught fish is. Every fish is in exactly one place.
+    public enum Berth : byte { Pocket, Scoop, Well, Held, Deck, Iced, Boxed, Lost }
+
+    // Host side of the net kit on Tin Minnow. NetGear moves the net and the winch. Watch holds the crew and rescue rules.
+    // This class decides which fish are caught and carries each one to a sold box.
+    public sealed class NetHaul
+    {
+        public const int MostFish=12;     // Fish the pocket can hold. The stock ledger allows no more in one claim.
+        public const int ScoopFish=4;     // Fish in one scoop, one armful or one full box.
+        public const int WellFish=8;      // Fish the receiving well holds.
+        public const int MaxBoxes=6;      // Deck pads on Tin Minnow, shared with rod boxes.
+        public const float PocketLength=9;// Metres of net left alongside while it still holds fish.
+        public const int LiftTicks=110;   // Time for the scoop to rise and swing over the well, 50 ticks a second.
+        public const int SpareTicks=1500; // Time to rig the spare net after cutting one away.
+        public const float Steady=.12f;   // Scoop within this many metres of the middle lands every fish in the well.
+        public const float Mass=150;      // Dry kit weight in kilograms: winch, davit, well and net.
+        const float Grace=2.5f;           // Seconds after the ring closes before the first fish starts to dive.
+        const float Rope=.8f;             // Length the scoop swings on, metres.
+
+        public sealed class Fish
+        {
+            public int Group,Sample,Offset;  // School, fish in that school, and place in its claim. Together its identity.
+            public long Lot;                 // Stock claim it was caught under.
+            public MarketFish Kind;
+            public Berth At;
+            public int Seat;                 // Crew slot 0-5 when Held.
+            public int Air=-1,Ice=-1;        // Trip ticks when it left the water and when it was iced.
+            public V Spot;                   // Deck position when lying on Deck.
+            public int Grams=>Weigh(Kind,Group,Sample);
+        }
+        // A fish inside the ring that has not been caught yet. It may still dive out under the net.
+        struct Swimmer
+        {
+            public int Group,Sample; public MarketFish Kind;
+            public float Depth;      // Metres below the surface.
+            public float Dive;       // Seconds after the ring closed when it starts down.
+            public float Luck;       // 0 to 1. It finds the gap while the gap is wider than this.
+        }
+
+        readonly Watch watch;               // The boat this kit is fitted to.
+        readonly Population day;            // Fish stock of the current trip.
+        readonly FishSample[] scan=new FishSample[32]; // Reused list of one school's fish.
+        readonly List<Swimmer> ring=new List<Swimmer>();
+        readonly List<Fish> fish=new List<Fish>();     // Every fish caught this trip that is not yet boxed or lost.
+        readonly V[] feet=new V[6];         // Last place each crew slot stood on deck.
+        readonly ulong[] ids=new ulong[6];  // Crew id last seen in each slot.
+        long operation;                     // Last stock claim number used this trip.
+        float closed;                       // Seconds since the ring closed.
+        float sway,swing;                   // Scoop offset from the well in metres, and its speed.
+        public NetGear Rig=>watch.NetRig;
+        public IReadOnlyList<Fish> All=>fish;
+        public int Lift {get;private set;}  // Ticks since the scoop was dipped. LiftTicks means it hangs over the well.
+        public float Sway=>sway;
+        public int Spare {get;private set;} // Ticks until the spare net is ready.
+        public int Boxes {get;private set;} // Closed net boxes on the pads.
+        public int Mackerel {get;private set;} // Mackerel iced this trip.
+        public int Herring {get;private set;}  // Herring iced this trip.
+        public int Escaped {get;private set;}  // Fish that dived out of the last ring.
+        public int InRing=>ring.Count;
+        public bool Overboard {get;private set;}
+        public bool SwitchedOff;            // Practice switch that cuts the winch's power.
+        // The winch runs off the engine: an overheated or half-flooded engine cannot drive it.
+        public bool Powered=>!SwitchedOff && watch.Readings.Red==0 && !watch.Risk.Water.Slow;
+        public bool For(Population grounds,NetGear rig)=>ReferenceEquals(day,grounds) && ReferenceEquals(gear,rig);
+        readonly NetGear gear;              // The net this kit was made for.
+        public int Count(Berth at){int n=0;foreach(var f in fish)if(f.At==at)n++;return n;}
+        public int Count(Berth at,MarketFish kind){int n=0;foreach(var f in fish)if(f.At==at && f.Kind==kind)n++;return n;}
+        public int Held(int slot){int n=0;foreach(var f in fish)if(f.At==Berth.Held && f.Seat==slot)n++;return n;}
+        public MarketFish HeldKind(int slot){foreach(var f in fish)if(f.At==Berth.Held && f.Seat==slot)return f.Kind;return 0;}
+
+        public HaulPhase Phase=>PhaseOf(gear);
+        static HaulPhase PhaseOf(NetGear g)=>g.Drive==NetDrive.Cut?HaulPhase.Spare:g.Count==0?HaulPhase.Ready:
+            !g.Pinned?HaulPhase.Setting:g.Purse<1?HaulPhase.Pursing:g.Length>PocketLength?HaulPhase.Gathering:HaulPhase.Pocket;
+
+        public NetHaul(Watch watch)
+        {
+            if(watch.NetRig?.Catching!=true)throw new InvalidOperationException("Fit the net first");
+            this.watch=watch;gear=watch.NetRig;
+            day=watch.Grounds??throw new InvalidOperationException("Start the trip first");
+        }
+        // Weight in grams. Typical fish of 600 g mackerel and 250 g herring, varied by its place in the school.
+        public static int Weigh(MarketFish kind,int group,int index)
+        {
+            uint n=unchecked((uint)(group*19349663^index*83492791)); // n: scrambled identity of this fish.
+            n^=n>>16;n*=0x7feb352d;n^=n>>15;
+            return (int)((kind==MarketFish.Herring?250:600)*(.7f+.6f*(n&65535)/65535f));
+        }
+        // Repeatable 0 to 1 value for one fish in one set, so the host never rolls dice twice.
+        float Chance(int group,int sample,int salt)
+        {
+            uint n=unchecked((uint)(day.Seed*73856093^group*19349663^sample*83492791^(day.Tick+salt)*2654435));
+            n^=n>>15;n*=0x2c1b3c6d;n^=n>>12;n*=0x297a2d39;n^=n>>15;
+            return (n&0xffffff)/16777216f;
+        }
+
+        // Call once after every Watch.Tick, on the same hull pose.
+        public void Step(Frame hull)
+        {
+            Overboard=false;
+            for(int i=0;i<6;i++)
+            {
+                var s=watch.Crew[i];
+                bool same=s.Id==ids[i];
+                if(!same || s.Id!=0 && !watch.FreeForLine(i))SetDown(i); // Anyone who leaves, falls or grabs other gear drops their fish.
+                ids[i]=s.Id;
+                if(s.Id==0)continue;
+                Overboard|=Danger.Wet(s.Mode);
+                if(s.Mode==Mode.Deck)feet[i]=s.Pos;
+            }
+            gear.Lock(Overboard || !Powered);
+            if(gear.Drive==NetDrive.Cut)
+            {
+                if(Spare==0)
+                {
+                    // A cut net takes the fish still in it. Fish already aboard are kept.
+                    Spare=SpareTicks;ring.Clear();Lift=0;
+                    Lose(Berth.Pocket);Lose(Berth.Scoop);
+                }
+                else if(--Spare==0)gear.Reset();
+                return;
+            }
+            Spare=0;
+            if(gear.Count==0 || !gear.Pinned){closed=0;ring.Clear();}
+            else if(gear.Purse<1)
+            {
+                if(closed==0)Encircle();
+                Escape();
+            }
+            else if(closed>0){Catch();closed=0;ring.Clear();}
+            gear.Keep=Count(Berth.Pocket)+Count(Berth.Scoop)>0?PocketLength:0;
+            SwingScoop(hull);
+        }
+
+        // Which fish the closed ring holds: inside the floats seen from above, and above the weights.
+        void Encircle()
+        {
+            closed=Motor.Dt;Escaped=0;ring.Clear();
+            for(int g=1;g<day.Groups.Length;g++)
+            {
+                if(day.Groups[g].Bottom)continue;
+                int n=day.Query(g,day.Tick,scan,out var school); // n: free fish in this school.
+                for(int i=0;i<n;i++)
+                {
+                    var f=scan[i];
+                    if(!Inside(f.Point) || f.Depth>=DepthNear(f.Point))continue;
+                    ring.Add(new Swimmer{Group=g,Sample=f.Index,Kind=school.Species==StockKind.Herring?MarketFish.Herring:MarketFish.Mackerel,
+                        Depth=f.Depth,Dive=Grace+26*Chance(g,f.Index,0),Luck=Chance(g,f.Index,7)});
+                }
+            }
+        }
+        bool Inside(V p)
+        {
+            bool odd=false; // Crossings of a line from p to the east.
+            for(int i=0,j=gear.Count-1;i<gear.Count;j=i++)
+            {
+                V a=gear.Top(i),b=gear.Top(j);
+                if((a.Z>p.Z)!=(b.Z>p.Z) && p.X<(b.X-a.X)*(p.Z-a.Z)/(b.Z-a.Z)+a.X)odd=!odd;
+            }
+            return odd;
+        }
+        float DepthNear(V p) // Depth of the net's bottom edge at the nearest float, metres.
+        {
+            float best=float.MaxValue,depth=0;
+            for(int i=0;i<gear.Count;i++)
+            {
+                V d=gear.Top(i)-p;d.Y=0;
+                if(d.LengthSquared()>=best)continue;
+                best=d.LengthSquared();depth=gear.Top(i).Y-gear.Lead(i).Y;
+            }
+            return depth;
+        }
+        // The longer the bottom stays open, the more fish dive out. Engine noise sends them down faster.
+        void Escape()
+        {
+            closed+=Motor.Dt;
+            float noise=Math.Clamp((MathF.Abs(watch.Throttle)-.16f)/.5f,0,1); // 0 quiet, 1 loud.
+            for(int i=ring.Count-1;i>=0;i--)
+            {
+                var f=ring[i];
+                if(closed+noise*8<f.Dive)continue;
+                f.Depth+=Motor.Dt*(.45f+.5f*noise);
+                if(f.Depth<NetGear.Drop){ring[i]=f;continue;}
+                // At the bottom edge it slips through a wide gap, or meets the closing net and turns back up.
+                if(1-gear.Purse>f.Luck){ring.RemoveAt(i);Escaped++;continue;}
+                f.Depth=1.5f;f.Dive=closed+6;ring[i]=f;
+            }
+        }
+        // The bottom is shut. Claim the fish from the shared stock once, so a rod or a second set cannot catch them again.
+        void Catch()
+        {
+            int left=MostFish-Count(Berth.Pocket);
+            foreach(var school in ring.GroupBy(f=>f.Group).OrderByDescending(g=>g.Count()))
+            {
+                if(left<=0)break;
+                uint wanted=0; // One bit for each fish of this school still in the ring.
+                foreach(var f in school)wanted|=1u<<f.Sample;
+                long lot=++operation;
+                uint got=day.Reserve(lot,school.Key,day.Tick,wanted,left);
+                day.Close(lot,true);
+                int offset=0;
+                for(int i=0;i<32;i++)
+                {
+                    if((got&(1u<<i))==0)continue;
+                    fish.Add(new Fish{Group=school.Key,Sample=i,Offset=offset++,Lot=lot,Kind=school.First().Kind,At=Berth.Pocket});
+                    left--;
+                }
+            }
+        }
+        void Lose(Berth from){foreach(var f in fish)if(f.At==from)f.At=Berth.Lost;Sweep();}
+        void Sweep()=>fish.RemoveAll(f=>f.At==Berth.Lost || f.At==Berth.Boxed);
+
+        // Middle of the receiving well, and a clear place beside it where missed fish land. Deck metres.
+        public static readonly V Well=new V(-1.78f,.85f,-3.49f),Floor=new V(-1.0f,0,-3.3f);
+        void SwingScoop(Frame hull)
+        {
+            if(Count(Berth.Scoop)==0){Lift=0;sway=swing=0;return;}
+            if(Lift<LiftTicks){if(++Lift==LiftTicks){sway=-.3f;swing=.9f;}return;}
+            float tilt=hull.Direction(V.UnitX).Y; // Rolling carries the scoop off to the low side.
+            swing+=Motor.Dt*(-9.81f/Rope*(sway+Rope*tilt)-.9f*swing);
+            sway+=Motor.Dt*swing;
+        }
+        void SetDown(int slot)
+        {
+            int n=0;
+            foreach(var f in fish)
+                if(f.At==Berth.Held && f.Seat==slot){f.At=Berth.Deck;f.Spot=feet[slot]+new V(.12f*(n%2),0,.14f*n++);}
+        }
+
+        public static bool AtWell(V feet){V d=feet-Well;d.Y=0;return d.Length()<=1.35f;}
+        public static bool AtFish(V feet,V spot){V d=feet-spot;d.Y=0;return d.Length()<=1.25f;}
+
+        // A crew order. id: sender. Returns false, and changes nothing, when it does not apply any more.
+        public bool Request(ulong id,HaulAct act)
+        {
+            int slot=watch.Find(id);
+            if(id==0 || slot<0 || gear.Owner==id || !watch.FreeForLine(slot))return false;
+            V at=watch.Crew[slot].Pos;
+            int held=Held(slot);
+            bool chest=Fishery.AtIce(at,watch.Cargo),well=AtWell(at);
+            bool still=gear.Drive==NetDrive.Brake || gear.Drive==NetDrive.Stopped;
+            int clock=watch.Fishing.Hold.Clock;
+            switch(act)
+            {
+                case HaulAct.Scoop:
+                    if(!well || held>0 || !still || Phase!=HaulPhase.Pocket || Count(Berth.Scoop)>0 || Count(Berth.Pocket)==0)return false;
+                    foreach(var f in fish.Where(f=>f.At==Berth.Pocket).Take(ScoopFish)){f.At=Berth.Scoop;f.Air=clock;}
+                    Lift=0;return true;
+                case HaulAct.Tip:
+                    if(!well || held>0 || Lift<LiftTicks || Count(Berth.Scoop)==0 || Count(Berth.Well)+Count(Berth.Scoop)>WellFish)return false;
+                    // Tipping off-centre is quick, but some fish land on deck and must be picked up.
+                    int miss=MathF.Abs(sway)<=Steady?0:MathF.Abs(sway)<=.24f?1:2,n=0;
+                    foreach(var f in fish.Where(f=>f.At==Berth.Scoop).ToArray())
+                        if(n++<miss){f.At=Berth.Deck;f.Spot=Floor+new V(.15f*n,0,.22f*n);}
+                        else f.At=Berth.Well;
+                    watch.Duties[slot]?.Credit(Contribution.Fish);
+                    return true;
+                case HaulAct.Take:
+                    if(!well || held>0)return false;
+                    return Gather(slot,fish.Where(f=>f.At==Berth.Well));
+                case HaulAct.Pick:
+                    return held<ScoopFish && Gather(slot,fish.Where(f=>f.At==Berth.Deck && AtFish(at,f.Spot)));
+                case HaulAct.Ice:
+                    if(held==0 || !chest || !watch.IceOpen)return false;
+                    int room=Math.Min(held,Room(HeldKind(slot)));
+                    if(room==0)return false;
+                    foreach(var f in fish.Where(f=>f.At==Berth.Held && f.Seat==slot).Take(room))
+                    {
+                        f.At=Berth.Iced;f.Ice=clock;
+                        if(f.Kind==MarketFish.Herring)Herring++;else Mackerel++;
+                    }
+                    watch.Duties[slot]?.Credit(Contribution.Box);
+                    Reserve();return true;
+                case HaulAct.Drop:
+                    if(held==0)return false;
+                    if(chest && watch.IceOpen && Room(HeldKind(slot))==0) // No box left for it: over the side.
+                    {
+                        foreach(var f in fish)if(f.At==Berth.Held && f.Seat==slot)f.At=Berth.Lost;
+                        Sweep();
+                    }
+                    else SetDown(slot);
+                    return true;
+                case HaulAct.Open: // Let the last fish go when no box could take them, so the net can come home.
+                    if(!well || held>0 || !Full || Count(Berth.Pocket)==0)return false;
+                    Lose(Berth.Pocket);return true;
+                default:return false;
+            }
+        }
+        // Takes up to an armful of one species, topping up what is already in hand.
+        bool Gather(int slot,IEnumerable<Fish> from)
+        {
+            var kind=HeldKind(slot);int space=ScoopFish-Held(slot);
+            var chosen=from.ToArray();
+            if(kind==0 && chosen.Length>0)kind=chosen[0].Kind;
+            chosen=chosen.Where(f=>f.Kind==kind).Take(space).ToArray();
+            foreach(var f in chosen){f.At=Berth.Held;f.Seat=slot;}
+            return chosen.Length>0;
+        }
+
+        // shortcut: DeckKit keeps its own copy of these box rules for cod and halibut. Merge the two once the longline kit is on main.
+        // Pads promised to net boxes: closed ones plus one for each species with loose iced fish.
+        int Reserved=>Boxes+(Count(Berth.Iced,MarketFish.Mackerel)>0?1:0)+(Count(Berth.Iced,MarketFish.Herring)>0?1:0);
+        // How many more fish of this kind the boxes can take.
+        public int Room(MarketFish kind)
+        {
+            var hold=watch.Fishing.Hold;
+            int rods=hold.Slots+(hold.Count+watch.Fishing.Pending>0?1:0); // Pads used or promised to rod fish.
+            int part=Count(Berth.Iced,kind)%ScoopFish;                      // Fish in this kind's open box.
+            return (part>0?ScoopFish-part:0)+ScoopFish*Math.Max(0,MaxBoxes-Reserved-rods);
+        }
+        public bool Full=>Room(MarketFish.Mackerel)==0 && Room(MarketFish.Herring)==0;
+        void Reserve()
+        {
+            ref var hold=ref watch.Fishing.Hold;
+            if(hold.ReservedSlots==Reserved)return;
+            hold.ReservedSlots=(byte)Reserved;hold.Revision++;
+        }
+        // Close every full box, and part-full ones too when sealAll is set, just before a sale or the deadline.
+        // commit records one box in the company's books and returns false to try again later.
+        // Without a company it is null and boxes are only counted.
+        public void Stow(Func<CargoItem[],bool> commit,bool sealAll)
+        {
+            foreach(var kind in new[]{MarketFish.Mackerel,MarketFish.Herring})
+                while(Count(Berth.Iced,kind)>=ScoopFish || sealAll && Count(Berth.Iced,kind)>0)
+                {
+                    var box=fish.Where(f=>f.At==Berth.Iced && f.Kind==kind).Take(ScoopFish).ToArray();
+                    if(commit!=null && !commit(box.Select(f=>new CargoItem(f.Lot,f.Offset,f.Group,f.Sample,f.Kind,
+                        f.Air,f.Grams,Custody.Box,Boxes,f.Ice)).ToArray()))return;
+                    foreach(var f in box)f.At=Berth.Boxed;
+                    Sweep();Boxes++;Reserve();
+                }
+        }
+        // Weights to hang on the hull, as deck position and kilograms. Boxes recorded in the company's books
+        // are already weighed there, so booked leaves them out. Fish in the water are carried by the water.
+        public void Loads(Action<V,float> add,bool booked)
+        {
+            add(NetGear.Drum.Centre,Mass);
+            foreach(var f in fish)
+                if(f.At!=Berth.Pocket)add(f.At switch {Berth.Scoop=>NetGear.Davit.Centre,Berth.Well=>Well,Berth.Held=>feet[f.Seat],
+                    Berth.Deck=>f.Spot,_=>IceStation.Tray},f.Grams*.001f);
+            if(!booked)for(int i=0;i<Boxes;i++)add(Deck.Pad(5-i),2);
+        }
+    }
+}

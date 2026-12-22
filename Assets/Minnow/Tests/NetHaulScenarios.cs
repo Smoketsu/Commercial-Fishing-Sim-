@@ -1,0 +1,266 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using System.Numerics;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    // Catching fish with Tin Minnow's net, from the ring to a sold box. Real crew, stock, winch and ledger rules.
+    // Only the hull is a stand-in for the Unity Rigidbody.
+    public static partial class Scenarios
+    {
+        static readonly V WellFeet=new V(-.75f,0,-3.4f),ChestFeet=new V(-.8f,0,-.35f); // Places to stand, deck metres.
+
+        // A skipper (crew 1) and a deckhand (crew 2) with the net fitted.
+        sealed class NetBoat
+        {
+            public readonly Watch W=new Watch();
+            public readonly NetHaul Kit;
+            public NetGear Rig=>W.NetRig;
+            public Frame Hull;
+            public bool Pull;               // The deckhand holds the haul control.
+            readonly Command[] keys=new Command[6];
+            float speed,heading;            // Metres per second, radians.
+            int tick;
+            public NetBoat(int seed=83)
+            {
+                W.Join(1);W.Join(2);Check(W.FitNet(true,true),"net fits");W.EnableGrounds(seed);
+                var school=W.Grounds.Groups.First(g=>g.Species==StockKind.Herring);
+                Hull=new Frame(school.Center+new V(19,.8f,0),Quaternion.Identity,V.Zero,V.Zero,school.Center);
+                Kit=new NetHaul(W);
+                W.Crew[0].Board(Deck.Pilot);W.Act(0,ActionKey.Use,Hull);Stand(1,NetDrill.Feet);
+            }
+            public void Step(int count=1)
+            {
+                while(count-->0)
+                {
+                    tick++;
+                    keys[0]=new Command{Seq=tick};
+                    keys[1]=new Command{Seq=tick,Yaw=239,Pitch=41};
+                    if(W.Pilot==1)NetDrill.Return(ref keys[0],Hull,W.Throttle,Rig.Length,Rig.Count>0?Rig.Top(0):Hull.Origin+V.UnitZ*50,Rig.Pinned || Rig.Count==0 && tick>1500);
+                    if(Pull)keys[1].Keys=Rig.Pinned?Buttons.Reel|Buttons.Sprint:Buttons.Reel;
+                    if(Pull && Rig.Owner==2 && Rig.Drive==NetDrive.Brake && tick%15==0 && Rig.Load<3200)
+                        W.NetRequest(2,Rig.Pinned?NetOrder.Recover:NetOrder.Pay,Rig.Revision);
+                    speed+=(W.Throttle*13900/6400+Hydro.Drag(speed))*Motor.Dt;
+                    float rate=W.Rudder*speed/17;heading+=rate*Motor.Dt;
+                    var turn=Quaternion.CreateFromAxisAngle(V.UnitY,heading);var v=V.Transform(V.UnitZ*speed,turn);
+                    var next=new Frame(Hull.Origin+v*Motor.Dt,turn,v,V.UnitY*rate,Hull.Origin);
+                    W.Tick(keys,Hull,next,sea);Hull=next;Kit.Step(next);
+                }
+            }
+            public bool Order(NetOrder o)=>W.NetRequest(2,o,Rig.Revision);
+            public void Until(Func<bool> done,int limit,string what)
+            {
+                for(int i=0;i<limit && !done();i++)Step();
+                Check(done(),what);
+            }
+            // Pays out, circles the school and hooks the marker.
+            public void Ring()
+            {
+                Check(Order(NetOrder.Claim),"take winch");Pull=true;
+                Until(()=>Rig.MarkerReady,5000,"back to the marker");
+                Pull=false;Check(Order(NetOrder.Hook) && Rig.Pinned && !Order(NetOrder.Hook),"hook once");
+                Check(!Order(NetOrder.Pay),"a closed ring cannot be paid out");
+            }
+            public void Haul()
+            {
+                Pull=true;Until(()=>Kit.Phase==HaulPhase.Pocket,6000,"pocket alongside");Pull=false;Step();
+            }
+            public void Stand(int slot,V at){W.Crew[slot].Board(at);W.Crew[slot].Yaw=239;W.Crew[slot].Pitch=41;}
+            // Every fish taken from the stock is in one place, or was counted as boxed or lost by the caller.
+            public void Same(int gone)
+            {
+                Check(Kit.All.Count+gone==W.Grounds.Captured,"every fish once");
+                Check(Kit.All.Select(f=>(f.Group,f.Sample)).Distinct().Count()==Kit.All.Count,"no fish twice");
+            }
+            public void ScoopOne(bool steady=true)
+            {
+                Stand(1,WellFeet);Check(Kit.Request(2,HaulAct.Scoop) && !Kit.Request(2,HaulAct.Scoop),"one scoop at a time");
+                Check(!Kit.Request(2,HaulAct.Tip),"cannot tip on the way over");
+                Until(()=>Kit.Lift==NetHaul.LiftTicks,200,"scoop arrives");
+                Until(()=>MathF.Abs(Kit.Sway)<=NetHaul.Steady==steady,600,"scoop sway");
+                Check(Kit.Request(2,HaulAct.Tip),"tip");
+            }
+        }
+
+        // One whole set: ring, purse, pocket, scoops, chest, boxes and the empty net home. Guests see the same.
+        static void NetCatchTrip()
+        {
+            var b=new NetBoat();b.W.IceOpen=true;
+            Check(HaulState.From(b.Kit,1,0).Phase==HaulPhase.Ready,"ready");
+            b.Ring();b.Step();
+            Check(b.Kit.InRing>=10 && b.W.Grounds.Captured==0,"fish in the ring are not caught yet, "+b.Kit.InRing);
+            b.Haul();
+            int caught=b.Kit.Count(Berth.Pocket);
+            Check(caught>=8 && caught<=NetHaul.MostFish && b.W.Grounds.Captured==caught,"prompt close keeps most fish "+caught);
+            b.Same(0);
+            Check(!b.Order(NetOrder.Recover),"a full pocket stays in the water");
+            Check(b.Order(NetOrder.Release),"brake holds without a deckhand");
+            var books=new CommercialHold(1,6);int boxed=0; // boxed: fish in closed boxes.
+            bool Commit(CargoItem[] box)
+            {
+                if(!books.Transfer(1,books.Revision,b.W.Fishing.Hold.Clock,0,box))return false;
+                boxed+=box.Length;return true;
+            }
+            for(int guard=0;b.Kit.All.Count>0 && guard<40;guard++)
+            {
+                if(b.Kit.Count(Berth.Pocket)>0 && b.Kit.Count(Berth.Well)<=4)b.ScoopOne();
+                b.Stand(1,WellFeet);Check(b.Kit.Request(2,HaulAct.Take) && !b.Kit.Request(2,HaulAct.Take),"one armful");
+                Check(!b.Kit.Request(2,HaulAct.Ice),"ice only at the chest");
+                b.Step();b.Same(boxed);
+                b.Stand(1,ChestFeet);Check(b.Kit.Request(2,HaulAct.Ice),"ice");
+                b.Kit.Stow(Commit,b.Kit.Count(Berth.Pocket)+b.Kit.Count(Berth.Well)+b.Kit.Count(Berth.Scoop)==0);
+                b.Same(boxed);
+            }
+            Check(b.Kit.All.Count==0 && boxed==caught && books.Aboard==caught && b.W.Fishing.Hold.ReservedSlots==b.Kit.Boxes,"every fish boxed "+boxed);
+            Check(b.Kit.Herring+b.Kit.Mackerel==caught && b.Kit.Boxes>=2,"counts");
+            b.Step();b.Stand(1,NetDrill.Feet);Check(b.Order(NetOrder.Claim),"back to the winch");
+            b.Pull=true;b.Until(()=>b.Rig.Count==0,2000,"net home");b.Pull=false;b.Step();
+            Check(b.Kit.Phase==HaulPhase.Ready && !b.Rig.Pinned && b.Rig.Purse==0 && b.Order(NetOrder.Pay),"ready for another set");
+        }
+
+        // Waiting before closing the bottom costs fish, and none of them leave the stock.
+        static void NetSlowClose()
+        {
+            int Set(int wait)
+            {
+                var b=new NetBoat();b.Ring();b.Step(wait);b.Haul();
+                b.Same(0);return b.Kit.Count(Berth.Pocket);
+            }
+            int quick=Set(0),slow=Set(1500);
+            Check(slow<=quick-4,$"quick {quick}, slow {slow}");
+        }
+
+        static void NetCutAndSpare()
+        {
+            var b=new NetBoat();b.Ring();b.Haul();
+            b.Order(NetOrder.Release);b.ScoopOne();
+            int well=b.Kit.Count(Berth.Well),gone=b.Kit.Count(Berth.Pocket);
+            b.Stand(1,NetDrill.Feet);b.Step();
+            Check(b.Order(NetOrder.Stop) && b.Order(NetOrder.Cut),"cut");b.Step();
+            Check(b.Kit.Phase==HaulPhase.Spare && b.Kit.Count(Berth.Well)==well && b.Kit.Count(Berth.Pocket)==0,"only fish in the water are lost");
+            b.Same(gone);
+            Check(!b.Order(NetOrder.Claim),"nothing to work yet");
+            b.Step(NetHaul.SpareTicks);
+            Check(b.Kit.Phase==HaulPhase.Ready && b.Order(NetOrder.Claim) && b.Order(NetOrder.Pay),"spare net");
+        }
+
+        // Missed tips, dropped armfuls, a guest leaving, a swimmer and lost power.
+        static void NetHands()
+        {
+            var b=new NetBoat();b.Ring();
+            Check(!b.Kit.Request(2,HaulAct.Scoop),"nothing to scoop yet");
+            b.Pull=true;b.Step(100);
+            Check(b.Rig.Drive==NetDrive.Recovering,"hauling");
+            b.Kit.SwitchedOff=true;b.Step(2);
+            Check(b.Rig.Drive==NetDrive.Brake && !b.Order(NetOrder.Recover),"no power, brake holds");
+            b.Kit.SwitchedOff=false;b.Step(2);
+            int swimmer=b.W.Join(3);b.W.Crew[swimmer].Mode=Mode.Swim;b.W.Crew[swimmer].Pos=b.Hull.World(new V(6,-1.3f,-6));
+            b.Step(2);
+            Check(b.Rig.Drive==NetDrive.Brake && !b.Order(NetOrder.Recover) && b.Kit.Overboard,"brake for a swimmer");
+            b.W.Leave(3);b.Step(2);b.Haul();
+            b.Order(NetOrder.Release);
+            b.ScoopOne(false);
+            int spilled=b.Kit.Count(Berth.Deck);
+            Check(spilled>0 && spilled<=2,"off-centre tip spills "+spilled);b.Same(0);
+
+            // The words and keys a guest gets come from the packet alone.
+            var seen=HaulState.Read(HaulState.From(b.Kit,9,4).Write());
+            Check(seen.Tick==9 && seen.Sea==4 && seen.OnDeck.Count==spilled && seen.Pocket==b.Kit.Count(Berth.Pocket) &&
+                seen.InWell==b.Kit.Count(Berth.Well) && HaulState.From(b.Kit,9,4).Write().Length<400,"guest copy");
+            var look=b.W.Crew[1];look.Yaw=270;look.Pitch=40;
+            string words=HaulGuide.Find(look,seen,1,0,true,out var use,out var take,out _);
+            Check(words!=null && take==HaulAct.Take && use!=HaulAct.None,"prompt at the well: "+words);
+
+            Check(b.Kit.Request(2,HaulAct.Pick),"pick up spilled fish");b.Step();
+            int held=b.Kit.Held(1);
+            Check(held>0,"in hand");
+            b.W.Leave(2);b.Step();
+            Check(b.Kit.Count(Berth.Held)==0 && b.Kit.Count(Berth.Deck)>=held,"a guest who leaves drops their fish");b.Same(0);
+            Check(!b.Kit.Request(2,HaulAct.Pick),"gone");
+            b.Kit.Loads((p,kg)=>Check(kg>0 && kg<200 && Deck.Supported(new V(p.X,0,p.Z)),"weight on deck"),false);
+        }
+
+        // Rod boxes and net boxes share six pads. With none left the crew can still empty the net and go home.
+        static void NetFullBoxes()
+        {
+            var b=new NetBoat();b.W.IceOpen=true;b.Ring();b.Haul();b.Order(NetOrder.Release);
+            ref var hold=ref b.W.Fishing.Hold;
+            for(int box=0;box<5;box++){for(int i=0;i<4;i++)hold.Land();hold.FrozenCents=hold.CurrentCents;hold.Latch();}
+            int start=b.Kit.Count(Berth.Pocket);
+            Check(b.Kit.Room(MarketFish.Herring)==4,"one pad left");
+            b.ScoopOne();b.Stand(1,WellFeet);Check(b.Kit.Request(2,HaulAct.Take),"take");
+            int first=b.Kit.Held(1);
+            b.Stand(1,ChestFeet);Check(b.Kit.Request(2,HaulAct.Ice),"ice");
+            b.Kit.Stow(null,true);
+            Check(b.Kit.Full && b.Kit.Boxes==1,"boxes full");
+            b.Stand(1,WellFeet);b.Kit.Request(2,HaulAct.Scoop); // The host allows it. The prompt offers to let the fish go instead.
+            while(b.Kit.Count(Berth.Scoop)>0)
+            {
+                b.Until(()=>b.Kit.Lift==NetHaul.LiftTicks && MathF.Abs(b.Kit.Sway)<=NetHaul.Steady,900,"steady");
+                Check(b.Kit.Request(2,HaulAct.Tip) && b.Kit.Request(2,HaulAct.Take),"tip and take");
+                b.Stand(1,ChestFeet);Check(!b.Kit.Request(2,HaulAct.Ice) && b.Kit.Request(2,HaulAct.Drop),"throw back");
+            }
+            b.Stand(1,WellFeet);
+            if(b.Kit.Count(Berth.Pocket)>0)Check(b.Kit.Request(2,HaulAct.Open),"let the rest go");
+            b.Step();
+            Check(start>=first && b.Kit.All.Count==0 && b.Rig.Keep==0,"net can come home");
+        }
+
+        // Herring come with the net only. Rods cannot catch them, and mackerel stay as they were.
+        static void NetHerringStock()
+        {
+            foreach(int seed in new[]{7,41,83})
+            {
+                var plain=new Population(seed);var net=Population.WithHerring(seed);
+                for(int i=0;i<plain.Groups.Length;i++)
+                    Check(plain.Groups[i].Stock==net.Groups[i].Stock && plain.Groups[i].Center==net.Groups[i].Center,"rod fish unchanged");
+                var herring=net.Groups.Skip(plain.Groups.Length).ToArray();
+                Check(herring.Length==HerringGround.All.Length && herring.All(g=>g.Species==StockKind.Herring),"herring placed");
+                for(int t=0;t<20000;t++)net.Advance(Harbor.Berth,0,0);
+                for(int i=0;i<herring.Length;i++)
+                {
+                    var g=herring[i];
+                    Check(Soundings.Suitable(g.Center,1) && Inlet.Range(g.Center,HerringGround.All[i].Point)<HerringGround.Width+12,"herring keep to their ground "+i);
+                    Check(net.Patch(g.Center)!=g.Id && net.Dip(g.Center,0,1,net.NextRodOperation())!=g.Id,"rods cannot take herring");
+                }
+            }
+            var w=new Watch();w.Join(1);w.FitNet(true);w.EnableGrounds(7);
+            Check(w.Grounds.Groups.All(g=>g.Species!=StockKind.Herring),"plain winch practice has no herring");
+        }
+
+        // Buying the net, choosing between it and the longline, selling herring and reloading the save.
+        static void NetPurchase()
+        {
+            string file=Path.Combine(Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N"));
+            try
+            {
+                var host=Guid.NewGuid();var mate=Guid.NewGuid();
+                Payday.CreateTestCompany(file,host,"Skipper");
+                Payday p=null;
+                void Resume(){p=new Payday(PortCodec.Load(file),b=>PortCodec.Save(file,b),1);p.Join(host,"Skipper",1);p.Join(mate,"Guest",2);p.Choose(1,p.Book.Revision,true,0);}
+                bool Buy(Installation item)=>p.PurchaseFit(1,p.Book.Revision,p.Book.Generation,item,Commercial.Cost(item),x=>true);
+                Resume();
+                int cash=p.Book.Cash;
+                Check(Commercial.Cost(Installation.Net)==600 && !Commercial.Allowed(Installation.Net,0,x=>false),"600 dollars after the first contract");
+                Check(p.Book.Trade.Fit(RailKit.Net)==RailKit.None && Buy(Installation.Net) && !Buy(Installation.Net) && p.Book.Cash==cash-600,"bought once");
+                Resume();
+                Check(p.Book.Trade.Fit(RailKit.None)==RailKit.Net && p.Book.Trade.Fit(RailKit.Longline)==RailKit.Net,"net fitted after a reload");
+                Check(Buy(Installation.LineKit) && p.Book.Trade.Fit(RailKit.None)==RailKit.Longline,"newest kit by default");
+                Check(p.Book.Trade.Fit(RailKit.Net)==RailKit.Net,"captain's choice");
+                p.Book.Rail=RailKit.Net;
+                Check(PortCodec.ReadReport(PortCodec.Report(p.Book)).Rail==RailKit.Net,"guests see the choice");
+                Check(p.Depart(1,p.Book.Revision),"second contract");
+                var f=default(Fishery);
+                Check(p.TransferCargo(p.Book.Generation,p.HoldRevision,ref f,LoadBoxes(1,MarketFish.Herring)),"land herring");
+                ReturnToBuyer(p);
+                Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),f) && p.Book.Last.Gross==150 && p.Pay(1,p.Book.Revision,new[]{0,0}),"a box of herring sells for 150 dollars");
+                Resume();
+                Check(p.Book.Last.Audit.Count==4 && p.Book.Trade.Owns(Installation.Net),"receipt reloads");
+            }
+            finally {File.Delete(file);File.Delete(file+".lock");}
+        }
+    }
+}

@@ -32,6 +32,25 @@ namespace Minnow
             c.X=full ? 0:-Math.Clamp(target/1.5f,0,1);
         }
 
+        // A skipper setting a ring to catch fish: turn to port, then bring the port quarter back beside the marker.
+        // marker: the marker's world position. length: metres of net out. pinned: the ring is closed, so stop.
+        public static void Return(ref Command c,Frame f,float throttle,float length,V marker,bool pinned)
+        {
+            float forward=V.Dot(f.Velocity,f.Direction(V.UnitZ)); // Speed through the water, metres per second.
+            float speed=2.28f,turn=-.92f;                         // Wanted speed, and wheel from -1 port to 1 starboard.
+            if(length>62 || pinned)
+            {
+                V to=f.Local(marker)-NetGear.Roller;to.Y=0;        // Marker seen from the roller, deck metres.
+                float ahead=MathF.Max(1,to.Z),side=to.X+1.8f;     // Pass with the marker 1.8 m outside the roller.
+                turn=Math.Clamp(MathF.Atan2(side,ahead)*3.2f,-1,1);
+                speed=to.Z<-1 ? -.5f : Math.Clamp(to.Z*.16f,.15f,2.28f);
+            }
+            if(pinned)speed=turn=0;
+            float desired=speed==0 ? 0 : Math.Clamp(.018f*speed*speed*MathF.Sign(speed)+.08f*speed+.35f*(speed-forward),-.35f,.62f);
+            c.Z=Math.Clamp((desired-throttle)/(.54f*Motor.Dt),-1,1);
+            c.X=turn;
+        }
+
         public NetOrder? Operate(ref Command c,int tick,bool owned,NetDrive drive,float load,bool slip)
         {
             if(Recovered)return null;
