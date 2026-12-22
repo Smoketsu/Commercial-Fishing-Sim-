@@ -41,12 +41,13 @@ Give real dimensions in the request. Then in Unity choose **Minnow → Import As
 - To use your ChatGPT plan: `codex login` and sign in with ChatGPT in the browser. Usage counts toward the plan's Codex allowance. The tool stops, rather than billing, if Codex is not signed in with ChatGPT.
 - To use the API: add `--via api` and set `OPENAI_API_KEY`. The project's cloud environment already supplies the key. Requests are billed to that OpenAI account.
 - The token count is printed at the end either way.
+- `python Tools/Astra/far_crab_pot.py` makes the crab pot's simple far version, with flat see-through netting that doesn't shimmer. **Import Astra models** uses any `<Name>-Far.fbx` and `<Name>-Net.png` it finds.
 - `python Tools/Astra/test_astra.py` checks the build, textures, FBX direction and isolation without contacting OpenAI.
 
 ## Limits
 
 - A model is one mesh. Request moving parts, such as a lid, as separate models.
-- No transparency, animation, colliders or levels of detail.
+- No transparency, animation or colliders. Only the crab pot has a far version.
 
 ## Safety
 

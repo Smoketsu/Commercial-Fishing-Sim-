@@ -22,8 +22,9 @@ namespace Minnow.Editor
             bool mask=assetPath.EndsWith("-Mask.png");           // metallic, occlusion, unused, smoothness
             importer.textureType=normal?TextureImporterType.NormalMap:TextureImporterType.Default;
             importer.sRGBTexture=!normal && !mask;
-            importer.alphaSource=mask?TextureImporterAlphaSource.FromInput:TextureImporterAlphaSource.None;
-            importer.alphaIsTransparency=false;
+            bool net=assetPath.EndsWith("-Net.png");             // see-through netting of a far version
+            importer.alphaSource=mask || net?TextureImporterAlphaSource.FromInput:TextureImporterAlphaSource.None;
+            importer.alphaIsTransparency=net;
             importer.maxTextureSize=4096;                        // Unity's own limit of 2048 would blur the largest models
         }
 
@@ -66,12 +67,46 @@ namespace Minnow.Editor
 
                 var copy=(GameObject)PrefabUtility.InstantiatePrefab(model); // temporary scene copy to save from
                 foreach(var part in copy.GetComponentsInChildren<Renderer>())part.sharedMaterial=material;
+                if(File.Exists(stem+"-Far.fbx"))AddFar(copy,stem,path,material);
                 PrefabUtility.SaveAsPrefabAsset(copy,Output+"/"+name+".prefab");
                 Object.DestroyImmediate(copy);
                 made++;
             }
             AssetDatabase.SaveAssets();
             Debug.Log("Astra models ready: "+made+" in "+Output);
+        }
+
+        /// <summary>
+        /// Adds a simple version that Unity shows from far away. copy: model being built. stem: start of its file names.
+        /// path: its material file. material: its material, which the far frame shares.
+        /// </summary>
+        static void AddFar(GameObject copy,string stem,string path,Material material)
+        {
+            string netPath=path.Replace(".mat","-Net.mat");      // material asset for the netting
+            var net=AssetDatabase.LoadAssetAtPath<Material>(netPath);
+            if(!net)
+            {
+                net=new Material(Shader.Find("HDRP/Lit"));
+                AssetDatabase.CreateAsset(net,netPath);
+            }
+            net.SetTexture("_BaseColorMap",Load<Texture2D>(stem+"-Net.png"));
+            net.SetFloat("_Smoothness",.3f);
+            net.SetFloat("_SurfaceType",1);                      // see-through
+            net.SetFloat("_BlendMode",0);                        // ordinary alpha blending, which stays calm where cut-out edges shimmer
+            net.SetFloat("_DoubleSidedEnable",1);
+            net.renderQueue=3000;
+            HDMaterial.ValidateMaterial(net);
+            EditorUtility.SetDirty(net);
+
+            var near=copy.GetComponentsInChildren<Renderer>();   // the detailed model
+            var far=(GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(stem+"-Far.fbx")); // the simple one
+            far.transform.SetParent(copy.transform,false);
+            var simple=far.GetComponentsInChildren<Renderer>();  // its bars and its netting
+            foreach(var part in simple)part.sharedMaterial=part.name=="Net"?net:material;
+            var levels=copy.AddComponent<LODGroup>();
+            // Numbers are the share of screen height the model fills. A 2 m pot changes about 8 m away, and is never hidden.
+            levels.SetLODs(new[]{new LOD(.22f,near),new LOD(0,simple)});
+            levels.RecalculateBounds();
         }
 
         /// <summary>Loads one asset or stops with the missing path.</summary>
