@@ -8,17 +8,17 @@ Tin Minnow can now fish with the net from the winch practice. A crew of two or m
 
 1. Check out the game in its own folder and open it with Unity 6000.0.58f1.
 2. Choose **Minnow → 1 Generate and open Sea Trial**, then **Minnow → 2 Build Windows test player**. Copy the same build to every PC.
-3. For company sales only, first add `MINNOW_COMMERCIAL` to **Project Settings → Player → Scripting Define Symbols**.
+3. A company can buy the net once it has cleared its first contract. No special build is needed.
 
 Host and guests must use the same build.
 
 | Mode | Network version |
 | --- | --- |
-| Normal company and rod practice | 17, unchanged |
-| Net rig practice (winch only, no fish) | 21, unchanged |
-| Longline practice | 22, unchanged |
-| Commercial test build | **23**, raised from 20 |
-| Net fishing practice | **24**, new |
+| Normal company and rod practice | 44, raised from 41 for the rescue launch |
+| Net rig practice (winch only, no fish) | 47, raised from 21 for the rescue launch |
+| Longline practice | 48, raised from 22 for the rescue launch |
+| Commercial test build | 45, raised from 42 for the rescue launch |
+| Net fishing practice | 49, raised from 24 for the rescue launch |
 
 ## One set, step by step
 

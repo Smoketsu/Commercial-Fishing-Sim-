@@ -10,7 +10,7 @@ Lets a host try all of the company game quickly. It is in every build, including
 
 | Where | What the host can do |
 | --- | --- |
-| Pier | Add company or wallet money. Own any boat gear for free, or take it away. Give everyone boots, a coat and full training. Go to any day of contracts 1 to 3. |
+| Pier | Add company or wallet money. Own any boat gear for free, or take it away. Give everyone boots, a coat and full training. Go to any day of contracts 1 to 6. Day 1 of a later contract opens its three offers. |
 | Sea | Skip ahead to 15, 10, 5 or 2 minutes, or 10 seconds left. Choose calm, swell or storm, and the sky. Start a moving storm, a squall or two leaks. Fill the ice chest and free pads with fresh mackerel, on Tin Minnow only. Run the boat aground on the first beach ahead. |
 
 - Gear marked **books only** belongs to the company and appears in its accounts, but the boat has nothing to show or use for it yet. The LineKit, the Net and the Heron are really in the game. Only one of the two kits fits Tin Minnow's rail at a time. If the company owns both, the captain picks one at the desk, and otherwise the newest is fitted. Neither fits the Heron, so owning her takes them off.
@@ -23,7 +23,7 @@ Lets a host try all of the company game quickly. It is in every build, including
 - Test saves have their own folder, `Payday-Test`, and their own file mark. Neither kind of company opens or replaces the other's file, even if one is copied into the wrong folder.
 - Only the host's own game can make these changes. No message exists that lets a guest ask for one.
 - Every player in a test company sees a yellow **TEST COMPANY** strip across the top of the screen.
-- Prices, quotas and ordinary companies are unchanged. Test companies use the commercial rules in every build. Ordinary companies in an ordinary build still do not.
+- Prices are the same in both. A test company has its shop open from the first day. An ordinary company opens it after contract one.
 
 ## Remove it for a serious playthrough
 

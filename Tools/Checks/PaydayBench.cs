@@ -184,7 +184,8 @@ static class PaydayBench
                         !p.Pay(1,p.Book.Revision,wages),"Reload after pay");
                     if(size==4 && success) Console.WriteLine($"Day {day}  sold {bank}, owed {p.Book.Owed}, cash {cash}");
                 }
-                Require(p.Book.Stage==(success ? TripStage.Cleared:TripStage.Failed) && !p.Depart(1,p.Book.Revision),"Terminal");
+                Require(p.Book.Stage==(success ? TripStage.Cleared:TripStage.Failed) && p.Book.Continue==success &&
+                    p.Book.Offers().Length==(success ? 3:0) && (success || !p.Depart(1,p.Book.Revision)),"Failure ends the company, success offers more work");
                 byte[] bad=File.ReadAllBytes(path);bad[20]^=1;File.WriteAllBytes(path,bad);
                 try {Load();throw new Exception("Corrupt save accepted");} catch(InvalidDataException) {}
                 runs++;
