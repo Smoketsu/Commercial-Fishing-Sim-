@@ -6,7 +6,7 @@ Sharks are the game's first threat. They follow a net that stays in the water an
 
 ## What the crew sees
 
-1. **Trailing.** An alarm sounds, three fins circle the net, a **Sharks** label points to them and a notice counts down 25 seconds. Nothing is lost yet. With no fish in the net, the sharks only follow it.
+1. **Trailing.** An alarm sounds, three fins circle the net in white foam, a **Sharks** label marks the one nearest the middle of the view and a notice counts down 25 seconds. Nothing is lost yet. With no fish in the net, the sharks only follow it.
 2. **At the net.** Every 8 seconds a shark takes one fish, for at most a minute. The notice counts the losses.
 3. **Gone.** They do not come back that day.
 
@@ -38,7 +38,7 @@ Paths are under `Assets/Minnow`. Each field also has a comment in the code.
 | `Core/NetHaul.cs` | `StepSharks`: what draws them and what a bite takes. `HaulAct.Feed`: throwing them a fish |
 | `Core/HaulGuide.cs` | The **G** prompt while they are at the net |
 | `Runtime/SeaTrial.Threat.cs` | Sends the threat to guests. Notice, alarm, splashes and captions |
-| `Runtime/SharkView.cs` | The fins. Simple shapes for now |
+| `Runtime/SharkView.cs` | The fins and the foam round them, and `Spot`, the place for the label. Simple shapes for now. `Glow` keeps both visible on dark water |
 | `Tests/ThreatScenarios.cs`, `PlayTests/SharkSmoke.cs` | Tests outside and inside Unity |
 
 | Value | Setting | Meaning |

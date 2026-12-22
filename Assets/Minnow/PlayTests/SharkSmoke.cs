@@ -46,14 +46,34 @@ namespace Minnow
             Assert.That(pack && pack.gameObject.activeSelf,Is.True,"fins shown");
             Assert.That(pack.GetComponentsInChildren<Collider>(true),Is.Empty);
 
+            // A fin stands out of the water in view, clear of the edges and the notice.
+            bool InView()
+            {
+                for(int i=1;i<=3;i++)
+                {
+                    var foam=pack.Find("Foam "+i); // Lies on the water where the fin comes through.
+                    var at=trial.eyes.WorldToViewportPoint(foam.position);
+                    bool above=pack.Find("Shark "+i).position.y+.9f>foam.position.y+.3f; // .9: fin tip over the body.
+                    if(foam.gameObject.activeInHierarchy && above && at.z>0 && at.x>.1f && at.x<.9f && at.y>.1f && at.y<.8f)return true;
+                }
+                return false;
+            }
+            IEnumerator Await() // One lap takes about 12 seconds.
+            {
+                for(float end=Time.realtimeSinceStartup+13;!InView() && Time.realtimeSinceStartup<end;)yield return null;
+                Assert.That(InView(),Is.True,"a fin in view");
+            }
+
             watch.Threat.Left=50; // Skip to the end of the warning.
             Look(262,8);
             yield return new WaitForSecondsRealtime(8);
             Assert.That(Seen().Stage,Is.EqualTo(ThreatStage.Warning),"an empty net is only followed");
+            yield return Await();
             yield return Picture("Trailing");
             watch.Threat.Stage=ThreatStage.Attack;watch.Threat.Left=Threat.Longest;watch.Threat.Next=Threat.SharkBite;
             yield return new WaitForSecondsRealtime(3);
             Assert.That(Seen().Stage,Is.EqualTo(ThreatStage.Attack));
+            yield return Await();
             yield return Picture("Attack");
 
             Look(239,41);
