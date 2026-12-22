@@ -236,6 +236,78 @@ namespace Minnow
                 foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
             }
         }
+        // The Northbound in a company: both big boats at the dock, her float height, and a latched basket of crab sold.
+        [UnityTest]
+        public IEnumerator NorthboundSailsAndSellsInTestCompany()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            if(!trial.view.northbound)Assert.Ignore("Generate the walkable Northbound first, then Sea Trial.");
+            string slot="qa"+System.Guid.NewGuid().ToString("N").Substring(0,14); // Throwaway save name.
+            string path=Path.Combine(Application.persistentDataPath,"Payday-Test","company-"+slot+".bin");
+            void Place(System.Numerics.Vector3 at) // Moves the boat to a world point, stopped and level.
+            {
+                trial.vessel.body.linearVelocity=trial.vessel.body.angularVelocity=Vector3.zero;
+                trial.vessel.body.position=at.U()+Vector3.up*trial.vessel.FloatHeight;trial.vessel.body.rotation=Quaternion.identity;
+            }
+            try
+            {
+                Field("slotName").SetValue(trial,slot);
+                trial.HostTestSession();
+                yield return new WaitForSecondsRealtime(2);
+                var company=(Payday)Field("company").GetValue(trial);
+                PortOrder Order(PortAction action,int seat=0)=>new PortOrder{Action=action,Revision=company.Book.Revision,
+                    Trip=company.Book.Generation,Lines=company.Book.Lines,Seat=seat};
+                Assert.That(company.TestGear(Installation.Heron,true) && company.TestGear(Installation.Northbound,true),Is.True);
+                yield return new WaitForSecondsRealtime(.5f);
+                Assert.That(Deck.Boat,Is.EqualTo(Boat.Northbound),"the newest boat lies at the dock");
+                Assert.That(System.Numerics.Vector3.Distance(Fishery.Flat(trial.Latest.Hull.Origin),Quayside.Moored(Boat.Northbound)),Is.LessThan(.05f),"in her own place at the quay");
+                Assert.That(GameObject.Find("Gangway • Northbound"),Is.Not.Null,"her gangway is out"); // Find skips hidden objects.
+                trial.PortRequest(1,Order(PortAction.Rail,(int)RailKit.Drum));
+                yield return new WaitForSecondsRealtime(.5f);
+                Assert.That(Deck.Boat,Is.EqualTo(Boat.BlueHeron),"the captain can take the Blue Heron instead");
+                trial.PortRequest(1,Order(PortAction.Rail,(int)RailKit.None));
+                yield return new WaitForSecondsRealtime(.5f);
+                trial.PortRequest(1,Order(PortAction.Depart));
+                yield return new WaitForSecondsRealtime(1);
+                var watch=(Watch)Field("sim").GetValue(trial);
+                Assert.That(watch.Crab,Is.Not.Null);Assert.That(watch.Ship,Is.Null);
+                Place(Harbor.Berth+System.Numerics.Vector3.UnitX*100);
+                yield return new WaitForSecondsRealtime(5);
+                Assert.That(trial.vessel.body.position.y,Is.EqualTo(NorthboundHull.Float).Within(.4f),"floats at her own height");
+
+                // One latched basket, because working a real pot takes minutes.
+                watch.Crab.Live[0]=new Basket{Place=BasketPlace.Well,Where=2,Count=20,Id=1,Latched=true,Clock=true,Air=watch.Fishing.Hold.Clock};
+                yield return new WaitForSecondsRealtime(.3f);
+                Assert.That(company.HoldCount,Is.EqualTo(20),"the basket is in the company's books");
+                Place(Harbor.Berth);
+                yield return new WaitForSecondsRealtime(4);
+                trial.PortRequest(1,Order(PortAction.Tie));
+                yield return new WaitForSecondsRealtime(1);
+                Assert.That(company.Book.Tied,Is.True);
+                trial.PortRequest(1,Order(PortAction.Bell));
+                yield return new WaitForSecondsRealtime(.5f);
+                Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Settlement));
+                Assert.That(trial.Ledger.Last.Gross,Is.EqualTo(250)); // Twenty crab at $12.50.
+
+                // A game without her model refuses the company, as host and as guest.
+                byte[] report=PortCodec.Report(company.Book); // What the host would send a guest.
+                trial.net.Shutdown();
+                yield return new WaitForSecondsRealtime(1);
+                trial.view.northbound=null;
+                trial.HostTestSession();
+                Assert.That(trial.net.IsListening,Is.False,"the host cannot open it");
+                Assert.That((string)Field("status").GetValue(trial),Does.Contain("without her model"));
+                Field("status").SetValue(trial,"Connected");
+                trial.ReadBoard(report);
+                Assert.That((string)Field("status").GetValue(trial),Does.Contain("without her model"));
+                Assert.That(Deck.Boat,Is.EqualTo(Boat.TinMinnow));
+            }
+            finally
+            {
+                foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
+            }
+        }
         [UnityTearDown]
         public IEnumerator Stop()
         {

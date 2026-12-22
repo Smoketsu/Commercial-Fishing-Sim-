@@ -17,9 +17,10 @@ namespace Minnow
         const float hips=.32f;                            // Feet this far under the sea start to swim, as in Motor.
         // The gangway, measured from Harbor.Berth. Seaward end depends on the boat, see GangwayEnd.
         public const float GangwayAft=-10.4f,GangwayFore=-7.7f,QuayEdge=-11.4f;
-        public static float GangwayEnd(bool big)=>big?-4.5f:-8.2f;
-        // Where the boat's deck origin lies while she is in port. big: Blue Heron.
-        public static V Moored(bool big)=>Harbor.Berth+(big?new V(-7.75f,0,GangwayFore+9.1f):new V(-8.85f,0,GangwayFore+5.5f));
+        public static float GangwayEnd(Boat boat)=>boat==Boat.Northbound?-7.4f:boat==Boat.BlueHeron?-4.5f:-8.2f;
+        // Where that boat's deck origin lies while she is in port.
+        public static V Moored(Boat boat)=>Harbor.Berth+(boat==Boat.Northbound?new V(-6.3f,0,GangwayFore+NorthboundHull.Mid):
+            boat==Boat.BlueHeron?new V(-7.75f,0,GangwayFore+9.1f):new V(-8.85f,0,GangwayFore+5.5f));
 
         // Steps over the Blue Heron's stern, in her deck metres: aft edge, forward edge, height.
         public const float StileX=2.63f,StileHalf=.5f;    // Middle and half width, over her own boarding ladder.
@@ -81,16 +82,19 @@ namespace Minnow
             void Try(float y){if(y<=limit && y>best)best=y;}
             V q=p-Harbor.Berth;                           // From the berth.
             if(q.X>=-16.5f && q.X<=QuayEdge && MathF.Abs(q.Z)<=17)Try(Top);
-            if(q.X>=-11.55f && q.X<=GangwayEnd(Deck.Big) && q.Z>=GangwayAft && q.Z<=GangwayFore)Try(Landing);
-            V deck=hull.Local(new V(p.X,limit-step,p.Z)); // In the boat's deck metres, at the height of the feet.
+            if(q.X>=-11.55f && q.X<=GangwayEnd(Deck.Boat) && q.Z>=GangwayAft && q.Z<=GangwayFore)Try(Landing);
+            V deck=hull.Local(p);                         // In the boat's deck metres. The height picks the storey.
             if(Deck.Supported(deck))Try(hull.Origin.Y+Deck.Floor(deck));
-            if(Deck.Big && MathF.Abs(deck.X-StileX)<=StileHalf)
+            if(Deck.Boat==Boat.BlueHeron && MathF.Abs(deck.X-StileX)<=StileHalf)
                 foreach(var tread in Stile)
                     if(deck.Z>=tread.aft && deck.Z<=tread.fore)Try(hull.Origin.Y+tread.top);
             return best;
         }
-        // Way through the boat's own stern: Tin Minnow's gap in the rail, or the steps over the Heron's transom.
-        static bool Doorway(V deck)=>Deck.Big ?
+        // Way through the boat's own stern: Tin Minnow's gap in the rail, the steps over the Heron's transom,
+        // or the Northbound's transom gap, which is one step up from the gangway.
+        static bool Doorway(V deck)=>Deck.Boat==Boat.Northbound ?
+            MathF.Abs(deck.X-NorthboundHull.Landing.X)<.35f && deck.Z>-17.4f && deck.Z<-16.4f :
+            Deck.Boat==Boat.BlueHeron ?
             MathF.Abs(deck.X-StileX)<=StileHalf-.1f && deck.Z>-11.2f && deck.Z<-8.2f :
             MathF.Abs(deck.X)<.5f && deck.Z>-6.2f && deck.Z<-5;
         // height: standing or crouched, metres. A kit on the rail is not drawn in port, so it is not solid here.
@@ -147,7 +151,7 @@ namespace Minnow
                 s.Velocity.Y=0;return; // A roof overhead, or standing on a rail or a crate.
             }
             s.Pos=fall;
-            if(s.Pos.Y<=sea.Height(s.Pos)-hips)
+            if(s.Pos.Y<=sea.Height(s.Pos)-hips && !Deck.InHold(hull.Local(s.Pos))) // The lower deck is under the waterline.
             {
                 s.Mode=Mode.Swim;s.Duck=0;
                 s.Pos=InletShore.Swimmer(Motor.OutsideHull(s.Pos,hull),hull,true);

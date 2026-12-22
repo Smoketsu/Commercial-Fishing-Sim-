@@ -78,12 +78,11 @@ namespace Minnow.Editor
             for(int s=-1;s<=1;s+=2)Pole(ochre,P(-11.3f,-1.1f,-13.2f+s*.24f),P(-11.3f,1.62f,-13.2f+s*.24f),.032f,6);
             for(int i=0;i<8;i++)Pole(ochre,P(-11.3f,-.95f+i*.25f,-13.44f),P(-11.3f,-.95f+i*.25f,-12.96f),.024f,6);
 
-            for(int k=0;k<2;k++)                                       // 0 serves Tin Minnow, 1 the Blue Heron.
+            foreach(Boat boat in System.Enum.GetValues(typeof(Boat)))   // One for each boat. Only the one in port shows.
             {
-                bool big=k==1;
-                float end=Quayside.GangwayEnd(big);                    // Seaward end of the planks.
+                float end=Quayside.GangwayEnd(boat);                   // Seaward end of the planks.
                 const float aft=Quayside.GangwayAft,fore=Quayside.GangwayFore,mid=(aft+fore)/2;
-                Begin(big?"Gangway • Blue Heron":"Gangway • Tin Minnow",default,InletMotion.Gangway,k,dock,200);
+                Begin("Gangway • "+(boat==Minnow.Boat.TinMinnow?"Tin Minnow":boat==Minnow.Boat.BlueHeron?"Blue Heron":"Northbound"),default,InletMotion.Gangway,(int)boat,dock,200);
                 for(float x=-11.4f;x<end-.01f;x+=.3f)
                     B(Shade(wood,.86f+.05f*((int)System.MathF.Round(x*10)&3)),x+.145f,Quayside.Landing-.03f,mid,.28f,.06f,fore-aft);
                 B(wood,-11.48f,Quayside.Landing-.03f,mid,.16f,.06f,fore-aft);      // Closes the strip to the quay.
@@ -94,8 +93,8 @@ namespace Minnow.Editor
                 }
                 B(ochre,end-.06f,Quayside.Landing+.004f,mid,.1f,.012f,fore-aft);   // Painted edge over the water.
                 B(ochre,(end-11.4f)/2,Quayside.Landing+.004f,aft+.06f,end+11.4f,.012f,.1f);
-                if(!big)continue;
-                V hull=Quayside.Moored(true)-Harbor.Berth+Y*HeronHull.Float; // Her deck origin.
+                if(boat!=Minnow.Boat.BlueHeron)continue;               // Only she needs steps over the stern.
+                V hull=Quayside.Moored(boat)-Harbor.Berth+Y*HeronHull.Float; // Her deck origin.
                 foreach(var step in Quayside.Stile)
                 {
                     float deep=step.fore-step.aft;                      // Front to back, metres.

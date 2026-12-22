@@ -11,12 +11,10 @@ namespace Minnow
     // both use it. It is never part of normal play.
     public sealed class HeronCrew
     {
-        const float cell=.1f;             // Spacing of the route grid, metres.
         const int bay=1;                  // Rack that takes every box. Port side, second from aft.
         readonly bool stower;             // True works the hold. False works the net, the benches and the chute.
         readonly int catchFish;           // Shoot and haul only with this many fish in the ring.
-        List<V> route=new List<V>();      // Grid points still ahead, deck metres.
-        V goal=new V(99);                 // Where the route leads.
+        readonly DeckWalk walk=new DeckWalk();
         int wait;                         // Ticks until the next press, so that the answer can arrive first.
         int set;                          // Ticks the net has lain in the water.
         int hauls;                        // Nets hauled so far.
@@ -41,11 +39,11 @@ namespace Minnow
             var want=Plan(w,seen,self,out V at,out alt);
             var hand=w.Crew[seat];
             hand.Pos=self.Pos+V.UnitZ*HeronHull.Mid;hand.Active=true;
-            if(Range(self.Pos,at)>.15f)return Walk(seq,self,at);
+            if(Range(self.Pos,at)>.15f)return walk.Step(seq,self,at);
             if(want!=Chore.None && wait==0 && w.Context(seat,alt)==want){job=want;wait=25;if(want==Chore.Net && w.NetPhase==2)hauls++;}
             return still;
         }
-        internal static float Range(V a,V b)=>MathF.Sqrt((a.X-b.X)*(a.X-b.X)+(a.Z-b.Z)*(a.Z-b.Z));
+        static float Range(V a,V b)=>DeckWalk.Range(a,b);
         // The next press and where to stand for it. at: deck metres.
         Chore Plan(HeronWatch w,ShipPacket seen,Sailor self,out V at,out bool alt)
         {
@@ -81,16 +79,27 @@ namespace Minnow
             at=Spot(.4f,8.67f);
             return w.Waiting>0 && w.Drop<=0?Chore.Take:Chore.None;
         }
-        internal Command Walk(int seq,Sailor self,V at)
+    }
+
+    // Walks a scripted worker round the deck of the boat being sailed, with ordinary movement input.
+    sealed class DeckWalk
+    {
+        const float cell=.1f;             // Spacing of the route grid, metres.
+        List<V> route=new List<V>();      // Grid points still ahead, deck metres.
+        V goal=new V(99);                 // Where the route leads.
+        internal static float Range(V a,V b)=>MathF.Sqrt((a.X-b.X)*(a.X-b.X)+(a.Z-b.Z)*(a.Z-b.Z));
+        // One tick of input towards at. seq: input number. self: the walker now.
+        // around: a post where a crewmate stands, to walk clear of. Null for none.
+        public Command Step(int seq,Sailor self,V at,V? around=null)
         {
-            if(Range(goal,at)>.01f || route.Count==0 || Range(self.Pos,route[0])>.6f){goal=at;route=Route(self.Pos,at);}
+            if(Range(goal,at)>.01f || route.Count==0 || Range(self.Pos,route[0])>.6f){goal=at;route=Route(self.Pos,at,around);}
             while(route.Count>1 && Range(self.Pos,route[0])<.16f)route.RemoveAt(0);
             V to=(route.Count>0?route[0]:at)-self.Pos;
             // Sprint is off, so the walk is the pace a new player would keep.
             return new Command{Seq=seq,Yaw=MathF.Atan2(to.X,to.Z)*57.29578f,Z=1};
         }
         // Shortest way over the grid of places where a person can stand. Empty when there is none.
-        static List<V> Route(V from,V to)
+        static List<V> Route(V from,V to,V? around)
         {
             (int,int) Cell(V p)=>((int)MathF.Round(p.X/cell),(int)MathF.Round(p.Z/cell));
             V Point((int x,int z) c){var p=new V(c.x*cell,from.Y,c.z*cell);p.Y=Deck.Floor(p);return p;}
@@ -103,7 +112,7 @@ namespace Minnow
                 foreach(var (dx,dz) in new[]{(1,0),(-1,0),(0,1),(0,-1)})
                 {
                     var next=(c.Item1+dx,c.Item2+dz);var p=Point(next);
-                    if(came.ContainsKey(next) || next!=start && (!Deck.Supported(p) || Deck.Blocked(p,1.78f,0)))continue;
+                    if(came.ContainsKey(next) || next!=start && (around is V post && Range(p,post)<.75f || !Deck.Supported(p) || Deck.Blocked(p,1.78f,0)))continue;
                     came[next]=c;open.Enqueue(next);
                 }
             }

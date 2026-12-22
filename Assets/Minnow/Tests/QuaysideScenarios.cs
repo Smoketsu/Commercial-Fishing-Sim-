@@ -7,7 +7,7 @@ namespace Minnow
     public static partial class Scenarios
     {
         // The boat that Deck says is in use, tied up at the quay.
-        static Frame Docked()=>Alongside(Quayside.Moored(Deck.Big),Deck.Big?HeronHull.Float:.8f);
+        static Frame Docked()=>Alongside(Quayside.Moored(Deck.Boat),Deck.Pick(.8f,HeronHull.Float,NorthboundHull.Float));
         // Level hull at p with its deck height above the sea.
         static Frame Alongside(V p,float height)
         {
@@ -42,8 +42,30 @@ namespace Minnow
                     var start=s.Pos;
                     Quayside.Step(ref s,default,hull,sea);
                     Check(V.Distance(start,s.Pos)<.01f,"Standing still on deck");
-                    if(Deck.Big)Quayside.Place(ref s,hull.World(new V(2.57f,0,-1.35f))); // Down from the wheelhouse is HeronWalk's test.
-                    var deck=Deck.Big ?
+                    if(Deck.Boat==Boat.BlueHeron)Quayside.Place(ref s,hull.World(new V(2.57f,0,-1.35f))); // Down from the wheelhouse is HeronWalk's test.
+                    if(Deck.Boat==Boat.Northbound)
+                    {
+                        // Up the bridge stair and back. A floor looked up from the wrong height would drop them through the bridge.
+                        Quayside.Place(ref s,hull.World(new V(-1.66f,0,-7.7f)));
+                        March(ref s,hull,From(hull.World(new V(-1.66f,0,-11.2f))));
+                        Check(MathF.Abs(s.Pos.Y-hull.Origin.Y-NorthboundHull.Bridge)<.02f,"On the bridge");
+                        // Down the engine stair, and a jump there is not a swim.
+                        Quayside.Place(ref s,hull.World(new V(-1.68f,0,-10.9f)));
+                        March(ref s,hull,From(hull.World(new V(-1.68f,0,-7.8f))));
+                        float low=hull.Origin.Y+NorthboundHull.Low; // Height of the lower deck, world metres.
+                        Check(MathF.Abs(s.Pos.Y-low)<.1f,"On the lower deck");
+                        for(int t=0;t<80;t++)
+                        {
+                            Quayside.Step(ref s,new Command{Keys=t==0?Buttons.Jump:0},hull,sea);
+                            Check(s.Mode==Mode.Ashore,"Swimming indoors");
+                        }
+                        Quayside.Place(ref s,hull.World(new V(-1.66f,NorthboundHull.Bridge,-11.2f)));
+                        March(ref s,hull,From(hull.World(new V(-1.66f,0,-7.7f))));
+                        Quayside.Place(ref s,start);
+                    }
+                    var deck=Deck.Boat==Boat.Northbound ?
+                        new[]{From(hull.World(new V(-3.4f,0,-6.2f))),From(hull.World(new V(-3.4f,0,-16.4f))),From(hull.World(new V(-2,0,-16.4f))),From(hull.World(new V(-2,0,-17.8f)))} :
+                        Deck.Big ?
                         new[]{From(hull.World(new V(2.57f,0,-1.35f))),From(hull.World(new V(2.63f,0,-7.8f))),From(hull.World(new V(2.63f,0,-11.2f)))} :
                         new[]{From(hull.World(new V(0,0,-1))),From(hull.World(new V(0,0,-4.8f))),From(hull.World(new V(0,0,-6.4f)))};
                     March(ref s,hull,deck);
@@ -64,7 +86,7 @@ namespace Minnow
                     Check(V.Distance(start,s.Pos)<.001f,"Clear landing spot");
                 }
             }
-            Tour();OnHeron(Tour);
+            Tour();OnHeron(Tour);OnNorthbound(Tour);
         }
 
         static void QuayEdge()
@@ -95,7 +117,7 @@ namespace Minnow
                         Check(s.Mode!=Mode.Ashore || !prop.Contains(s.Pos-Harbor.Berth,Deck.Radius,1),"Inside "+prop.Name);
                 }
             }
-            Splash();OnHeron(Splash);
+            Splash();OnHeron(Splash);OnNorthbound(Splash);
             // A standing jump on the quay sounds one landing and no footsteps.
             Sailor jumper=default;jumper.Id=1;Quayside.Place(ref jumper,Quayside.Spot(0));
             Presence gait=default;int land=0;float high=0; // Landings heard, and the top of the jump in metres.

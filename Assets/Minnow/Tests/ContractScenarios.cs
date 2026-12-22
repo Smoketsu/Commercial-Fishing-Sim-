@@ -61,6 +61,14 @@ namespace Minnow
                 }
             }
             Sweep();AllOpen(Sweep);
+            // period 5 with $6,000 in the bank: the fish each company is asked for.
+            MarketFish[] Asked(params Installation[] fleet)=>Enumerable.Range(0,60).SelectMany(n=>Contracts.Offers(Firm(n),5,4,6000,fleet.Contains))
+                .Select(o=>o.Fish).Distinct().ToArray();
+            Check(Contracts.Offers(Firm(1),5,4,0,x=>x==Installation.Northbound).All(o=>o.Fish==MarketFish.KingCrab),"only crab for a crab boat");
+            Check(Asked(Installation.Heron,Installation.Northbound) is var both && both.Contains(MarketFish.KingCrab) && both.Contains(MarketFish.Herring),
+                "work for both big boats");
+            Check(Asked().Contains(MarketFish.KingCrab) && !Enumerable.Range(0,60).SelectMany(n=>Contracts.Offers(Firm(n),4,4,6000,x=>false))
+                .Any(o=>o.Fish==MarketFish.KingCrab),"crab only once the Northbound is for sale");
             var seen=Enumerable.Range(0,60).SelectMany(n=>Contracts.Offers(Firm(n),2,4,600,x=>false)).ToArray();
             Check(seen.All(o=>o.Region==RegionId.GullInlet),"closed regions stay off the desk");
             Check(seen.Select(o=>o.Fish).Distinct().Count()>=3 && seen.Select(o=>o.Days).Distinct().Count()==3 &&

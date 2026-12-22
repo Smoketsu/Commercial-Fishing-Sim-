@@ -26,10 +26,10 @@ namespace Minnow
         public string Gear;           // Shown to players.
         public int Day;               // Dollars one good day brings at fresh prices. Quotas are kept below this.
         public Installation? Buy;     // Gear to buy first. Null when the starting boat already has it.
-        public bool Heron;            // Needs the Blue Heron. The other plans need Tin Minnow, because her gear does not fit the Heron.
-        // shortcut: a Northbound company still gets rod and Blue Heron jobs. Add her own row when she can sail and sell crab in the main game.
-        public bool Ready(Func<Installation,bool> owns)=>owns(Installation.Heron)==Heron && (Buy==null || owns(Buy.Value)) &&
-            !(owns(Installation.Northbound) && (Buy==Installation.Net || Buy==Installation.LineKit)); // Tin Minnow's kits fit neither bigger boat.
+        public bool Heron;            // Needs the Blue Heron. A plan that buys the Northbound needs her. The rest need Tin Minnow, because her gear fits neither.
+        // A company with both big boats picks one each day, so the plans of both are ready.
+        public bool Ready(Func<Installation,bool> owns)=>(Buy==null || owns(Buy.Value)) && (Heron?owns(Installation.Heron):
+            Buy==Installation.Northbound || !owns(Installation.Heron) && !owns(Installation.Northbound));
 
         public static readonly CatchPlan[] All={
             // Six boxes of four. $25 mackerel.
@@ -42,6 +42,8 @@ namespace Minnow
             // Twelve boxes from her stern net.
             new CatchPlan{Fish=MarketFish.Mackerel,Gear="Blue Heron net",Day=1200,Buy=Installation.Heron,Heron=true},
             new CatchPlan{Fish=MarketFish.Herring,Gear="Blue Heron net",Day=1800,Buy=Installation.Heron,Heron=true},
+            // Four live baskets of 20 crab at $12.50.
+            new CatchPlan{Fish=MarketFish.KingCrab,Gear="Northbound crab pots",Day=1000,Buy=Installation.Northbound},
         };
     }
 

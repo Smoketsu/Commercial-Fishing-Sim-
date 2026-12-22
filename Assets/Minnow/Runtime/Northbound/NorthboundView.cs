@@ -1,0 +1,184 @@
+using System;
+using System.Collections.Generic;
+using Minnow.Pots;
+using UnityEngine;
+using Object=UnityEngine.Object;
+
+namespace Minnow
+{
+    // Draws the Northbound in the main game: the R6 model, the pot at the rail, pots in the water, and crab baskets.
+    // The pot and the moving table are the ones from the pot practice. This class reads the state and never changes it.
+    sealed class NorthboundView
+    {
+        // Parts of the R6 model that stand still in a pose of work. The game draws moving ones instead.
+        static readonly string[] still={"Load","Line","Table"};
+        static readonly Vector3 craneTip=new Vector3(3.9f,5.45f,20.1f); // End of the crane, model metres.
+        const float follow=.08f;          // Seconds between two packets. A guest's pot moves smoothly over this time.
+
+        public readonly Transform Root;   // Everything of hers. Switched off while another boat sails.
+        readonly Transform model;         // Same axes, but measured forward from the transom like the R6 files.
+        readonly GameObject potRig;       // The pot, its lines and the hook. Off while the rail is clear.
+        readonly NorthboundPotTrial pot;
+        readonly NorthboundSetter table;
+        readonly LineRenderer fall;       // Rope from the crane to the hook.
+        readonly Transform valve;         // Handle on the return pipe. It stands across the pipe while blocked.
+        readonly Transform[] buoys=new Transform[NorthboundShip.PotCount];
+        readonly Transform[] baskets=new Transform[NorthboundShip.Baskets];
+        readonly Transform[] bars=new Transform[NorthboundShip.Baskets]; // Latch across each live well.
+        readonly Transform[] loose=new Transform[10]; // Crab on the sorting table. Each stands for two.
+        readonly List<Material> paints=new List<Material>();
+        readonly Material source;         // Plain painted metal that every colour here is copied from.
+        CrabHaulHost.Pose from,to,shown;  // Pot pose at the last packet, in the newest packet, and on screen.
+        float changed;                    // Unscaled time in seconds when "to" arrived.
+
+        Material Paint(Color colour)
+        {
+            var m=new Material(source);m.SetColor("_BaseColor",colour);
+            paints.Add(m);return m;
+        }
+        static Transform Node(Transform parent,string name,Vector3 at)
+        {
+            var t=new GameObject(name).transform;
+            t.SetParent(parent,false);t.localPosition=at;return t;
+        }
+        static Transform Part(Transform parent,Vector3 at,Vector3 size,Material paint,PrimitiveType shape=PrimitiveType.Cube)
+        {
+            var go=GameObject.CreatePrimitive(shape);
+            Object.Destroy(go.GetComponent<Collider>());
+            go.transform.SetParent(parent,false);go.transform.localPosition=at;go.transform.localScale=size;
+            go.GetComponent<Renderer>().sharedMaterial=paint;
+            return go.transform;
+        }
+        // Where a basket rests in live well i, model metres. From Stations.json.
+        static Vector3 Seat(int i)=>new Vector3(i<2?-2.14f:2.14f,-1.75f,i%2==0?16.91f:18.83f);
+
+        // prefab: the ship saved by NorthboundWalkBuilder. paint: a plain HDRP/Lit material. hull: the moving boat. gear: copies the detailed pot.
+        public NorthboundView(GameObject prefab,Material paint,Transform hull,ShipView gear)
+        {
+            source=paint;
+            Root=Node(hull,"Northbound",Vector3.zero);
+            model=Node(Root,"Model metres",new Vector3(0,0,-NorthboundHull.Mid));
+            foreach(Transform part in Object.Instantiate(prefab,model,false).transform)
+                if(part.name.StartsWith("Crew - ") || Array.IndexOf(still,part.name)>=0)part.gameObject.SetActive(false);
+
+            table=new NorthboundSetter(model,Paint,false);
+            potRig=Node(model,"Pot at the rail",Vector3.zero).gameObject;
+            potRig.SetActive(false); // Its Awake must see the fields below.
+            pot=potRig.AddComponent<NorthboundPotTrial>();
+            pot.external=true;pot.hull=potRig.transform;pot.paint=paint;
+            pot.art=gear.AddGear("CrabPot",potRig.transform,Vector3.down*.45f); // Its base is at zero, and the pot turns about its middle.
+            potRig.SetActive(true);
+
+            Material amber=Paint(new Color(1,.48f,.03f)),pale=Paint(new Color(.79f,.86f,.83f)),dark=Paint(new Color(.07f,.09f,.1f)),
+                red=Paint(new Color(.84f,.12f,.04f)),shell=Paint(new Color(.62f,.14f,.07f));
+            fall=Node(model,"Crane fall",Vector3.zero).gameObject.AddComponent<LineRenderer>();
+            fall.useWorldSpace=false;fall.positionCount=2;fall.startWidth=fall.endWidth=.035f;fall.sharedMaterial=dark;
+            valve=Node(model,"Return valve",new Vector3(-1.2f,-1.35f,19.7f)); // Beside NorthboundHull.Valve.
+            Part(valve,Vector3.zero,new Vector3(.05f,.06f,.42f),red);
+            for(int i=0;i<buoys.Length;i++)
+            {
+                var b=buoys[i]=Node(Root,"Pot buoy "+(i+1),Vector3.zero);
+                Part(b,Vector3.zero,new Vector3(.5f,.7f,.5f),red,PrimitiveType.Sphere);
+                Part(b,Vector3.up*.95f,new Vector3(.05f,1.5f,.05f),dark);
+                Part(b,new Vector3(.2f,1.5f,0),new Vector3(.4f,.28f,.02f),amber); // Flag, so it shows over a swell.
+            }
+            for(int i=0;i<baskets.Length;i++)
+            {
+                var b=baskets[i]=Node(Root,"Crab basket "+(i+1),Vector3.zero);
+                Part(b,Vector3.up*.04f,new Vector3(.62f,.06f,.62f),dark);
+                foreach(int side in new[]{-1,1})
+                    foreach(float height in new[]{.16f,.3f})
+                    {
+                        Part(b,new Vector3(side*.3f,height,0),new Vector3(.03f,.04f,.62f),pale);
+                        Part(b,new Vector3(0,height,side*.3f),new Vector3(.62f,.04f,.03f),pale);
+                    }
+                for(int n=0;n<9;n++) // Nine shells stand for the whole basket.
+                    Part(b,new Vector3((n%3-1)*.18f,.14f+n%2*.06f,(n/3-1)*.18f),new Vector3(.19f,.09f,.15f),shell,PrimitiveType.Sphere);
+                bars[i]=Part(model,Seat(i)+Vector3.up*.36f,new Vector3(.75f,.05f,.08f),amber);
+            }
+            for(int i=0;i<loose.Length;i++)
+                loose[i]=Part(model,new Vector3(2.3f+i%5*.36f,.97f,19.7f+i/5*.55f),new Vector3(.26f,.12f,.2f),shell,PrimitiveType.Sphere);
+            Clear();
+        }
+        // Nothing loose aboard: before the first packet, and in the menu.
+        public void Clear()
+        {
+            Pot(null,false);
+            foreach(var set in new[]{buoys,baskets,bars,loose})foreach(var t in set)t.gameObject.SetActive(false);
+        }
+        // s: the working deck now. smooth: s came in a packet, so ease the pot between two of them.
+        // world, self, me: the crew on this screen. sea: the drawn water.
+        public void Show(NorthboundShip s,bool smooth,Snapshot world,Sailor self,ulong me,Ocean sea)
+        {
+            if(s==null){Clear();return;}
+            Pot(s,smooth);
+            for(int i=0;i<buoys.Length;i++)
+            {
+                bool down=s.Pots[i].State==CrabPotState.Down;
+                buoys[i].gameObject.SetActive(down);
+                if(!down)continue;
+                var at=s.Pots[i].Point;
+                buoys[i].SetPositionAndRotation(new Vector3(at.X,sea.DisplayHeight(at),at.Z),
+                    Quaternion.Euler(7*Mathf.Sin(Time.time*1.3f+i),i*70,6*Mathf.Sin(Time.time*1.1f+i*2)));
+            }
+            for(int i=0;i<loose.Length;i++)loose[i].gameObject.SetActive(i*2<s.Table);
+            valve.localRotation=Quaternion.Euler(0,s.Blocked?90:0,0);
+            foreach(var bar in bars)bar.gameObject.SetActive(false);
+            for(int i=0;i<baskets.Length;i++)
+            {
+                var b=s.Live[i];var t=baskets[i];
+                t.gameObject.SetActive(b.Place!=BasketPlace.None);
+                var turn=Quaternion.identity;Vector3 at=b.Point.U();
+                var shift=Vector3.back*NorthboundHull.Mid; // Model metres to deck metres.
+                if(b.Place==BasketPlace.Well)
+                {
+                    at=Seat(b.Where)+shift;
+                    bars[b.Where].gameObject.SetActive(b.Latched);
+                }
+                else if(b.Place==BasketPlace.Receiver)at=new Vector3(1.95f,-1.79f,24.15f)+shift;
+                else if(b.Place==BasketPlace.Hands)
+                {
+                    var who=world.At(b.Where);
+                    if(who.Id==me)who=self;
+                    turn=Quaternion.Euler(0,who.Yaw,0);
+                    at=who.Pos.U()+turn*new Vector3(0,.9f,.5f);
+                }
+                t.localPosition=at;t.localRotation=turn;
+            }
+        }
+        // The pot on the rail, or only the idle table when s is null or the rail is clear.
+        void Pot(NorthboundShip s,bool smooth)
+        {
+            bool busy=s!=null && s.Rail>=0;
+            potRig.SetActive(busy);
+            if(!busy){shown=to=default;table.Show(default);fall.enabled=false;return;}
+            var p=s.Pose;
+            if(smooth)
+            {
+                if(p.Generation!=to.Generation)from=to=p;
+                else if(p.Tick!=to.Tick){from=shown;to=p;changed=Time.unscaledTime;}
+                p=Blend(from,to,Mathf.Clamp01((Time.unscaledTime-changed)/follow));
+            }
+            shown=p;
+            table.Show(p);pot.Present(p);
+            // The crane carries the pot only over the rail. Up from the bottom the hauler block does.
+            fall.enabled=p.Phase==SetPhase.Landing;
+            fall.SetPosition(0,craneTip);fall.SetPosition(1,new Vector3((float)p.HookS,(float)p.HookU,20));
+        }
+        // b with everything that moves placed between a and b. t: 0 at a, 1 at b.
+        static CrabHaulHost.Pose Blend(CrabHaulHost.Pose a,CrabHaulHost.Pose b,float t)
+        {
+            double Mix(double x,double y)=>x+(y-x)*t;
+            b.S=Mix(a.S,b.S);b.U=Mix(a.U,b.U);b.Angle=Mix(a.Angle,b.Angle);b.Tilt=Mix(a.Tilt,b.Tilt);
+            b.EyeS=Mix(a.EyeS,b.EyeS);b.EyeU=Mix(a.EyeU,b.EyeU);b.HookS=Mix(a.HookS,b.HookS);b.HookU=Mix(a.HookU,b.HookU);
+            b.BuoyS=Mix(a.BuoyS,b.BuoyS);b.BuoyU=Mix(a.BuoyU,b.BuoyU);b.BuoyF=Mix(a.BuoyF,b.BuoyF);
+            b.GaffS=Mix(a.GaffS,b.GaffS);b.GaffU=Mix(a.GaffU,b.GaffU);b.GaffF=Mix(a.GaffF,b.GaffF);
+            return b;
+        }
+        public void Dispose()
+        {
+            if(Root)Object.Destroy(Root.gameObject);
+            foreach(var m in paints)Object.Destroy(m);
+        }
+    }
+}

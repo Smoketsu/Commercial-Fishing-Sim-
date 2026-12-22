@@ -14,7 +14,7 @@ Between trips the crew can close the desk and walk around Gull Inlet. They can s
 | Buyer and crew desk | The whole desk: receipts, payroll, officers, chart and departure. |
 | Outfitter | Training, boots and coat, paid from your own wallet. |
 | Boat gear | The net and the line kit, paid by the company. |
-| Boats for sale | The Blue Heron, paid by the company. |
+| Boats for sale | The Blue Heron and the Northbound, paid by the company. A captain who owns both picks the next one here. The Northbound is on offer only in a game built with her model. |
 
 - Anyone may look. Only the captain can spend company money, with the same review and confirm steps as before. The host still decides every purchase.
 - The catch is still sold from the boat: **M** ties up, holding **H** sells.
@@ -22,7 +22,8 @@ Between trips the crew can close the desk and walk around Gull Inlet. They can s
 - Anyone who falls in can swim to the yellow ladder, or press **R** to be put back on the quay.
 - When the captain departs, everyone still on the quay is brought aboard. The depart button says how many that is.
 - If a save fails, the desk comes back for everyone until the host retries.
-- Buying the Blue Heron puts her at the quay at once. Anyone who stood on Tin Minnow is moved to the quay.
+- A bought or chosen boat is at the quay at once. Anyone who stood on the old one is moved to the quay.
+- The Blue Heron has steps over her stern. The Northbound is boarded through the gap in her stern rail.
 - Boats and boat gear are sold once the company has cleared its first contract. Commercial and test companies sell them from the start, as before.
 
 ## How it works
@@ -56,11 +57,11 @@ The solid sizes in `Quayside.Props` must match what `InletArt` draws. The stack 
 | `Walking` | `SeaTrial.Harbor.cs` | This screen shows the harbor instead of the desk. |
 | `AtQuay` | `SeaTrial.Harbor.cs` | Host only. The crew is in port and free to walk. |
 | `idlePlant` | `SeaTrial.Heron.cs` | An empty working deck, drawn aboard the Blue Heron until a trip starts. |
-| `InletMotion.Gangway` | `InletMotion.cs` | Shows the gangway of the boat in port, and hides both at sea. |
+| `InletMotion.Gangway` | `InletMotion.cs` | Shows the gangway of the boat in port, and hides all of them at sea. |
 
 ## Checks
 
-- `QuayWalk` walks all six crew places from each boat to every stop and back aboard.
+- `QuayWalk` walks all six crew places from each boat to every stop and back aboard, and the Northbound's bridge stair in port.
 - `QuayEdge` falls in, climbs the ladder, then steps 60,000 random ticks for each boat without entering a solid.
 - `python Tools/CrewTrial/pair.py harbor` walks a scripted host and guest in two windows of a development build. [Crew tests](CrewTests.md) explains it.
 - `HarborSmoke` in Play Mode visits every stop, swims, changes boats and departs. With a screen it saves pictures to `Harbor` in the game's temporary folder.

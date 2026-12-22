@@ -78,7 +78,7 @@ namespace Minnow
                 Assert.That(V.Distance(trial.Latest.A.Pos,Quayside.Head),Is.LessThan(.01f));
 
                 // The Blue Heron takes the berth. Someone on the old deck is put on the quay.
-                Quayside.Place(ref watch.Crew[0],Quayside.Moored(false)+V.UnitY*.8f);
+                Quayside.Place(ref watch.Crew[0],Quayside.Moored(Boat.TinMinnow)+V.UnitY*.8f);
                 yield return new WaitForSecondsRealtime(.2f);
                 Assert.That(Quayside.Ashore(trial.Latest.A.Pos),Is.False,"seen on Tin Minnow's deck before the change");
                 Assert.That(company.TestGear(Installation.Heron,true),Is.True);
@@ -88,11 +88,11 @@ namespace Minnow
                 {
                     // Nobody may ever see the crew already moved while the old boat is still at the quay.
                     if(Quayside.Ashore(trial.Latest.A.Pos))
-                        Assert.That(V.Distance(Fishery.Flat(trial.Latest.Hull.Origin),Quayside.Moored(true)),Is.LessThan(.05f),"boat and crew move together");
+                        Assert.That(V.Distance(Fishery.Flat(trial.Latest.Hull.Origin),Quayside.Moored(Boat.BlueHeron)),Is.LessThan(.05f),"boat and crew move together");
                     yield return null;
                 }
                 Assert.That(Deck.Big,Is.True);
-                Assert.That(V.Distance(Fishery.Flat(trial.Latest.Hull.Origin),Quayside.Moored(true)),Is.LessThan(.05f));
+                Assert.That(V.Distance(Fishery.Flat(trial.Latest.Hull.Origin),Quayside.Moored(Boat.BlueHeron)),Is.LessThan(.05f));
                 Assert.That(Quayside.Ashore(trial.Latest.A.Pos),Is.True);
                 Assert.That(Shown("Gangway • Blue Heron") && !Shown("Gangway • Tin Minnow"),Is.True);
                 Quayside.Place(ref watch.Crew[0],Harbor.Berth+new V(-12.4f,Quayside.Top,-12));

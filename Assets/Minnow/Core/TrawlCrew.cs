@@ -13,7 +13,7 @@ namespace Minnow
     {
         readonly bool lead;               // Works the winch and the cod end.
         readonly bool pushes;             // Uses a pusher. False throws every fish by hand, to compare.
-        readonly HeronCrew legs=new HeronCrew(false); // Finds the way between two places.
+        readonly DeckWalk legs=new DeckWalk(); // Finds the way between two places.
         const int few=14;                 // With no more fish than this on deck, throwing is quicker than pushing.
         V stance,aim;                     // Where to start a push, and the way to walk, deck metres.
         const float split=4,side=2;       // The lead prefers fish aft of split, model metres, and the mate those forward of it. side: worth this many metres of walking.
@@ -66,7 +66,7 @@ namespace Minnow
                 else if(!t.Holds(seat) && lying>0 && Closest(t,self,out at))want=Chore.Toss;
                 else {at=lead?Spot(-.3f,6.2f):Spot(2.6f,5);want=Chore.None;}
             }
-            if(HeronCrew.Range(self.Pos,at)>.2f && !(want==Chore.Toss && t.Nearest(hand.Pos)>=0))return legs.Walk(seq,self,at);
+            if(DeckWalk.Range(self.Pos,at)>.2f && !(want==Chore.Toss && t.Nearest(hand.Pos)>=0))return legs.Step(seq,self,at);
             if(want!=Chore.None && wait==0 && w.Context(seat,alt)==want){job=want;wait=want==Chore.Toss?76:25;}
             return still;
         }
@@ -80,7 +80,7 @@ namespace Minnow
                 for(int k=0;k<8;k++) // Eight places round the fish.
                 {
                     V spot=Spot(f.At.X+.55f*MathF.Cos(k*.785f),f.At.Y+.55f*MathF.Sin(k*.785f));
-                    float d=HeronCrew.Range(self.Pos,spot)+(lead==f.At.Y>split?side:0);
+                    float d=DeckWalk.Range(self.Pos,spot)+(lead==f.At.Y>split?side:0);
                     if(d<near && Deck.Supported(spot) && !Deck.Blocked(spot,1.78f,0)){near=d;at=spot;}
                 }
             }
@@ -99,7 +99,7 @@ namespace Minnow
                     var go=V.Transform(way,System.Numerics.Quaternion.CreateFromAxisAngle(V.UnitY,turn));
                     V start=fish-go*(HeronTrawl.Arm+.3f);
                     if(!Deck.Supported(start) || Deck.Blocked(start,1.78f,0))continue;
-                    float cost=HeronCrew.Range(self.Pos,start)+3*MathF.Abs(turn)+(lead==f.At.Y>split?side:0);
+                    float cost=DeckWalk.Range(self.Pos,start)+3*MathF.Abs(turn)+(lead==f.At.Y>split?side:0);
                     if(cost<best){best=cost;stance=start;aim=go;set=true;pushing=false;}
                     break;
                 }
@@ -111,10 +111,10 @@ namespace Minnow
             pushed++;
             if(!pushing)
             {
-                if(HeronCrew.Range(self.Pos,stance)>.15f)
+                if(DeckWalk.Range(self.Pos,stance)>.15f)
                 {
                     if(pushed>400)set=false; // Somebody stands there.
-                    return legs.Walk(seq,self,stance);
+                    return legs.Step(seq,self,stance);
                 }
                 pushing=true;pushed=0;
             }

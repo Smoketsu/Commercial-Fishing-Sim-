@@ -63,7 +63,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `ThreatRule.Kind`, `Fish`, `Ready` | Region.cs | The threat, the only contracts that meet it, and whether it is finished |
 | `CatchPlan.Fish`, `Gear` | Contracts.cs | The fish, and the gear's name |
 | `CatchPlan.Day` | Contracts.cs | Dollars from one good day at fresh prices |
-| `CatchPlan.Buy`, `Heron` | Contracts.cs | Gear to buy first, and whether it needs the Blue Heron |
+| `CatchPlan.Buy`, `Heron` | Contracts.cs | Gear or boat to buy first, and whether it needs the Blue Heron |
 | `Contract.Region`, `Fish`, `Days`, `Target`, `Weather`, `Threat` | Contracts.cs | What the crew signs |
 | `Contracts.Desk`, `PlanFor` | Contracts.cs | Offers as the crew sees them after shopping, and the gear this company would use for one |
 | `Company.Equipped(offer)` | Payday.cs | The company owns gear that can reach this offer's quota, so it can sign |
@@ -87,6 +87,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | Longline kit, cod or halibut | 640 | An estimate. The scripted crew landed 15 fish in six sets, so two boxes of cod and four of rod fish |
 | Blue Heron, mackerel | 1,200 | Twelve boxes |
 | Blue Heron, herring | 1,800 | Twelve boxes |
+| Northbound, king crab | 1,000 | Four live baskets of 20 at $12.50 |
 
 | `TripWeather` | Meaning |
 | --- | --- |

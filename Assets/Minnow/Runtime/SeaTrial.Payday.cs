@@ -24,7 +24,9 @@ namespace Minnow
         readonly Dictionary<int,Sailor> reserved=new Dictionary<int,Sailor>();
         bool publish;
         bool testRequest=false; // True only while the test menu is hosting or joining. Picks the test save folder and protocol.
-        RailKit railChoice; // Host only. The captain's pick when the company owns both kits. Not saved: a reload fits the newest.
+        // Host only. The captain's pick when the company owns both kits. With both bigger boats, Drum takes the Blue Heron
+        // out and None the Northbound. Not saved: a reload fits the newest kit and sails the Northbound.
+        RailKit railChoice;
         float nextReportRequest;
         public void RequestReport(ulong sender)
         {
@@ -84,6 +86,7 @@ namespace Minnow
 #endif
                     if(testRequest && !File.Exists(path))book=Company.Test();
                     if(book.Testing!=testRequest)throw new InvalidDataException("Test and ordinary companies cannot open each other's saves.");
+                    if(Lacks(book))throw new InvalidDataException(NoNorthbound);
                     company=new Payday(book,b=>PortCodec.Save(path,b),Guid.NewGuid().GetHashCode());
                     if(!company.Admits(profile) || (book.Members.Count>0 && book.Members[0].Profile!=profile))
                     {
@@ -150,7 +153,7 @@ namespace Minnow
         void Moor(bool sailing)
         {
             vessel.ResetAtSea(sailing);
-            vessel.body.position=(sailing?Harbor.Berth:Quayside.Moored(Deck.Big)).U()+Vector3.up*vessel.FloatHeight;
+            vessel.body.position=(sailing?Harbor.Berth:Quayside.Moored(Deck.Boat)).U()+Vector3.up*vessel.FloatHeight;
             previous=vessel.Pose;
         }
         void PortTransition(TripStage before)
@@ -161,7 +164,7 @@ namespace Minnow
                 reserved.Clear();
                 if(after==TripStage.Sailing)
                 {
-                    FitBoat(OwnsHeron(company.Book));
+                    FitBoat(BoatFor(company.Book,railChoice));
                     sim.StartTrip(company.Book.Last.Seed);
                     // Before the grounds open, because each kit also places its own fish. Clear the last trip's kit first.
                     var rail=Fitting(company.Book,railChoice);
@@ -212,9 +215,10 @@ namespace Minnow
         public Func<Installation,bool> CanInstall {get;set;}
         bool ledgerOnly;
         bool Simulated=>ledgerOnly || company?.Book.Testing==true; // Gear without a model may still be bought on paper.
-        // Both of Tin Minnow's kits and the Blue Heron are really in the game, so buying them needs no simulated fitting.
-        static bool RealFit(Installation fit)=>fit is Installation.LineKit or Installation.Net or Installation.Heron;
-        bool FitsTrial(Installation fit)=>RealFit(fit) || (CanInstall!=null?CanInstall(fit):Simulated);
+        // Both of Tin Minnow's kits and the bigger boats are really in the game, so buying them needs no simulated fitting.
+        bool RealFit(Installation fit)=>fit is Installation.LineKit or Installation.Net or Installation.Heron ||
+            fit==Installation.Northbound && HasNorthbound;
+        bool FitsTrial(Installation fit)=>RealFit(fit) || fit!=Installation.Northbound && (CanInstall!=null?CanInstall(fit):Simulated);
         public void PortRequest(ulong sender,PortOrder order)
         {
             if(!net.IsServer || returnClock.Active || company==null || company.Book.Seat(sender)<0) return;
@@ -227,12 +231,13 @@ namespace Minnow
                 case PortAction.Train:case PortAction.Spec:case PortAction.Buy:
                     company.Outfit(sender,rev,order.Action,order.Seat,order.A,order.B);break;
                 case PortAction.Install:
-                    if(order.Seat>=0 && order.Seat<=(int)Installation.LineKit)
+                    if(order.Seat>=0 && order.Seat<Enum.GetValues(typeof(Installation)).Length)
                         company.PurchaseFit(sender,rev,order.Trip,(Installation)order.Seat,order.A,FitsTrial);
                     break;
                 case PortAction.Rail:
                     if(company.Book.Stage==TripStage.Sailing || company.Book.Seat(sender)!=company.Book.Captain ||
-                        order.Seat!=(int)RailKit.Net && order.Seat!=(int)RailKit.Longline)return;
+                        (TwoBoats(company.Book)?order.Seat!=(int)RailKit.None && order.Seat!=(int)RailKit.Drum:
+                            order.Seat!=(int)RailKit.Net && order.Seat!=(int)RailKit.Longline))return;
                     railChoice=(RailKit)order.Seat;break;
                 case PortAction.Depart:company.Depart(sender,rev,order.Seat);break;
                 case PortAction.Tie:case PortAction.CastOff:case PortAction.Bell:
@@ -268,6 +273,7 @@ namespace Minnow
             // An ordinary company gets its books when it clears contract one. After that they never change.
             if(board!=null && (board.Trade!=null && board.Trade.Id!=next.Trade?.Id || board.Revision>next.Revision ||
                 board.Generation>next.Generation))return;
+            if(!net.IsServer && Lacks(next)){status=NoNorthbound;net.Shutdown();return;}
             if(board!=null && board.Stage==TripStage.Sailing && next.Stage==TripStage.Settlement &&
                 ReturnClock.Cause(next.Last)==ReturnKind.None) Chime();
             if(board!=null && board.Stage==TripStage.Settlement && next.Last?.Signer>=0) Chime();
@@ -275,7 +281,7 @@ namespace Minnow
             if(board==null || board.Last?.Day!=next.Last?.Day || board.Stage!=next.Stage) ResetDesk();
             board=next;
             // Host and guests change boats on the same report, so both see her at the dock as soon as she is bought.
-            FitBoat(heronPractice || OwnsHeron(board));
+            FitBoat(BoatFor(board,board.Rail));
 #if MINNOW_OPS_TRACE
             TracePort("report");
 #endif

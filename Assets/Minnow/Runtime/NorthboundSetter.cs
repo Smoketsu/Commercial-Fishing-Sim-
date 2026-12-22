@@ -6,6 +6,7 @@ namespace Minnow.Pots
     // Hull-local coordinates: starboard, up, forward. The same rig is used on both peers.
     internal sealed class NorthboundSetter
     {
+        readonly bool seabed; // Draw the practice ground under the boat. The main game has its own sea bed.
         readonly Transform hull, bed, buoy, table, gate, gaff, hand, release;
         readonly Transform[] rams=new Transform[2], sleeves=new Transform[2], stops=new Transform[2];
         readonly Transform[] silt=new Transform[32], foam=new Transform[48];
@@ -45,9 +46,9 @@ namespace Minnow.Pots
             return l;
         }
 
-        public NorthboundSetter(Transform ship,Func<Color,Material> make)
+        public NorthboundSetter(Transform ship,Func<Color,Material> make,bool seabed=true)
         {
-            hull=ship;
+            hull=ship;this.seabed=seabed;
             amber=make(new Color(1,.48f,.026f)); red=make(new Color(.92f,.085f,.012f));
             iron=make(new Color(.064f,.089f,.105f));green=make(new Color(.15f,.86f,.45f));
             var chrome=make(new Color(.43f,.52f,.55f));
@@ -117,7 +118,7 @@ namespace Minnow.Pots
                 stops[i].gameObject.SetActive(set && (p.Phase==SetPhase.Ready || p.Phase==SetPhase.Tilting));
             }
             lamp.sharedMaterial=p.Clear || p.Secured ? green : red;
-            bed.gameObject.SetActive(set);
+            bed.gameObject.SetActive(set && seabed);
             buoy.gameObject.SetActive(floating);
             buoy.localPosition=V(p.BuoyS,p.BuoyU,20+p.BuoyF);
             buoy.localRotation=Quaternion.Euler(0,0,(float)(16*Math.Sin(p.Tick*.08)));

@@ -29,7 +29,7 @@ namespace Minnow
         {
             if(!int.TryParse(testSeed,out practiceSeed)){status="Enter an integer seed";return;}
             dynamicPractice=true;iceRequest=true;
-            Connect(true,heronRig:heron);
+            Connect(true,boat:heron?Boat.BlueHeron:Boat.TinMinnow);
             iceRequest=false;
         }
         // Guests learn which boat it is from the first ice they receive.
@@ -73,7 +73,7 @@ namespace Minnow
         public void ReadIce(byte[] data)
         {
             if(net.IsServer || data==null)return;
-            if(icePractice && data.Length>IceState.BoatByte)FitBoat((data[IceState.BoatByte]&IceState.BigBit)!=0);
+            if(icePractice && data.Length>IceState.BoatByte)FitBoat((data[IceState.BoatByte]&IceState.BigBit)!=0?Boat.BlueHeron:Boat.TinMinnow);
             var next=IceState.Read(data);
             if(next!=null && (iceSeen==null || next.Tick>iceSeen.Tick && next.Sea>=iceSeen.Sea))iceSeen=next;
         }
