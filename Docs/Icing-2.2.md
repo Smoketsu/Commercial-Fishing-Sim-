@@ -122,4 +122,6 @@ Falling overboard and rescue, being hit by the pot, the Blue Heron lesson in Ice
 
 ### Joining the main game later
 
+The same rules now run on Tin Minnow and the Blue Heron in [Ice Strait](Ice-Strait.md). An `IcePlan` holds where ice forms on a boat and the deck its pieces slide over: `Patches`, `Brake`, `Pot`, `Bite`, `Stern`, `Bow`, `Sill`, `Half` and `Eject`. This drill uses `IcePlan.WhiteShelf`.
+
 `IceField.Visit` hands out each ice load once: a stable name, kilograms and position. The real boat should add those to its weight and balance point, and should not add any separate leaning force. The pot's ice acts at the crane head while the pot hangs and at the table once landed. `IceHauler.Need` gives the brake delay. `IceBoard` should be replaced by the real power board's grant.

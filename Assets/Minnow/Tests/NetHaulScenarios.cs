@@ -25,10 +25,10 @@ namespace Minnow
             readonly Command[] keys=new Command[6];
             float speed,heading;            // Metres per second, radians.
             int tick;
-            public NetBoat(int seed=83)
+            public NetBoat(int seed=83,int group=0) // group: school to ring, or 0 for the first herring.
             {
                 W.Join(1);W.Join(2);Check(W.FitNet(true,true),"net fits");W.EnableGrounds(seed);
-                var school=W.Grounds.Groups.First(g=>g.Species==StockKind.Herring);
+                var school=W.Grounds.Groups.First(g=>g.Species==StockKind.Herring && (group==0 || g.Id==group));
                 Hull=new Frame(school.Center+new V(19,.8f,0),Quaternion.Identity,V.Zero,V.Zero,school.Center);
                 Kit=new NetHaul(W);
                 W.Crew[0].Board(Deck.Pilot);W.Act(0,ActionKey.Use,Hull);Stand(1,NetDrill.Feet);
@@ -137,6 +137,27 @@ namespace Minnow
             b.Until(()=>b.Script.Done,12000,"whole set worked from prompts");
             Check(b.Kit.Herring+b.Kit.Mackerel>=6 && b.Kit.Herring+b.Kit.Mackerel==b.W.Grounds.Captured && b.Kit.Phase==HaulPhase.Ready,
                 "every caught fish iced "+b.W.Grounds.Captured);
+        }
+
+        // The same crew and net at Bell Bank. Both feeding schools can be ringed, and one set usually pays at least half of the day a contract counts on.
+        static void NetBellBank()
+        {
+            try
+            {
+                Region.Use(RegionId.BellBank);
+                foreach(int group in new[]{2,4}) // Outer rib and West lip.
+                {
+                    int fish=0;
+                    for(int seed=1;seed<=6;seed++)
+                    {
+                        var b=new NetBoat(seed,group){Script=new NetCrew()};
+                        b.Until(()=>b.Script.Done,12000,"set worked at Bell Bank");
+                        fish+=b.Kit.Herring;
+                    }
+                    Check(fish>=6*6,"herring at school "+group+", "+fish+" in six sets");
+                }
+            }
+            finally{Region.Use(RegionId.GullInlet);}
         }
 
         // Waiting before closing the bottom costs fish, and none of them leave the stock.

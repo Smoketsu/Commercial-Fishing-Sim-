@@ -51,6 +51,20 @@ namespace Minnow
             V a=coast[i],b=coast[i+1];
             return a.X+(b.X-a.X)*System.Math.Clamp((z-a.Z)/(b.Z-a.Z),0,1);
         }
+        // Metres from open water at p to the nearest point of the coast. Only looks 16 metres round. MaxValue when nothing is that near.
+        public static float Gap(V p)
+        {
+            const float reach=16;
+            float best=float.MaxValue;
+            if(p.X>=-46+reach || Abs(p.Z)>=Limit)return best; // The coast never comes further east than -46.
+            for(int i=Segment(Max(-Limit,p.Z-reach));i<=Segment(Min(Limit,p.Z+reach));i++)
+            {
+                V a=coast[i],d=coast[i+1]-a; // One straight run of coast.
+                V q=a+d*System.Math.Clamp(((p.X-a.X)*d.X+(p.Z-a.Z)*d.Z)/d.LengthSquared(),0,1); // Its nearest point.
+                best=Min(best,Sqrt((p.X-q.X)*(p.X-q.X)+(p.Z-q.Z)*(p.Z-q.Z)));
+            }
+            return best<reach?best:float.MaxValue;
+        }
         // Conservative horizontal offset of the two adjacent line segments at a bend.
         static float Offset(float z,float pad)
         {

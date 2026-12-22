@@ -26,7 +26,7 @@ namespace Minnow
         void Update()
         {
 #if DEVELOPMENT_BUILD
-            if(groundsCrew!=null || lineDrill!=null || netCrew!=null || shipDrill!=null)return;
+            if(groundsCrew!=null || lineDrill!=null || netCrew!=null || shipDrill!=null || crabDrill!=null || iceDrill)return;
 #endif
             #if UNITY_EDITOR
             if(stormTake)return;
@@ -122,7 +122,7 @@ namespace Minnow
             }
             if(saleHeld>0 && board!=null && board.Tied && !k.hKey.isPressed)cancelledUntil=Time.unscaledTime+1;
             saleHeld=0;
-            if(!NetInput(self,k,mouse) && !HaulInput(self,k) && !LineInput(self,k,mouse) && !ShipInput(self,k))
+            if(!NetInput(self,k,mouse) && !HaulInput(self,k) && !LineInput(self,k,mouse) && !ShipInput(self,k) && !IceInput(self,k,mouse))
             {
                 PassInput(self,k,mouse);
                 if(self.Mode==Mode.Ghost) EndGrip();
@@ -149,6 +149,8 @@ namespace Minnow
             if(lineDrill!=null)return DrillInput(seq);
             if(netCrew!=null)return NetDrillInput(seq);
             if(shipDrill!=null)return ShipDrillInput(seq);
+            if(crabDrill!=null)return CrabDrillInput(seq);
+            if(iceDrill)return new Command{Seq=seq,Yaw=yaw,Pitch=pitch};
 #endif
             #if UNITY_EDITOR
             if(stormTake)return StormCommand(seq);
@@ -200,7 +202,7 @@ namespace Minnow
             {
                 fightCamera=default;
                 Vector3 focus=f.Origin.U()+Vector3.up*1.95f+horizon*Vector3.forward*.7f;
-                float distance=Mathf.Max(14.8f,8.5f/Mathf.Sin(Mathf.Deg2Rad*fov*.5f))*(Deck.Big?1.7f:1); // The Heron is 1.7 times as long.
+                float distance=Mathf.Max(14.8f,8.5f/Mathf.Sin(Mathf.Deg2Rad*fov*.5f))*Deck.Pick(1,1.7f,3); // By length.
                 eyes.transform.position=focus+Quaternion.Euler(orbitHeight,f.Heading+yaw,0)*Vector3.back*distance;
                 eyes.transform.LookAt(focus);
                 return;
@@ -246,7 +248,7 @@ namespace Minnow
             float width=Screen.width/GUI.matrix.m00, height=Screen.height/GUI.matrix.m11;
             if (local==null)
             {
-                GUILayout.BeginArea(new Rect(34,40,360,714),GUI.skin.box);
+                GUILayout.BeginArea(new Rect(34,40,360,748),GUI.skin.box);
 #if MINNOW_COMMERCIAL
                 GUILayout.Label("<b> COMMERCIAL LEDGER TRIAL    /    Separate save </b>");
 #else
@@ -290,8 +292,20 @@ namespace Minnow
                 GUILayout.EndHorizontal();
                 GUILayout.BeginHorizontal();
                 if(GUILayout.Button("Practice  /  Host Blue Heron",GUILayout.Height(30))) HostHeronTrial();
-                if(GUILayout.Button("Join Blue Heron",GUILayout.Height(30))) Connect(false,heronRig:true);
+                if(GUILayout.Button("Join Blue Heron",GUILayout.Height(30))) Connect(false,boat:Boat.BlueHeron);
                 GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal();
+                if(GUILayout.Button("Practice  /  Host Ice Strait",GUILayout.Height(30))) HostIceTrial(false);
+                if(GUILayout.Button("On Blue Heron",GUILayout.Height(30))) HostIceTrial(true);
+                if(GUILayout.Button("Join",GUILayout.Height(30))) JoinIceTrial();
+                GUILayout.EndHorizontal();
+                if(HasNorthbound)
+                {
+                    GUILayout.BeginHorizontal();
+                    if(GUILayout.Button("Practice  /  Host Northbound",GUILayout.Height(30))) HostNorthboundTrial();
+                    if(GUILayout.Button("Join Northbound",GUILayout.Height(30))) Connect(false,boat:Boat.Northbound);
+                    GUILayout.EndHorizontal();
+                }
                 GUI.enabled=true;
                 if ((running || dialing) && GUILayout.Button("Cancel")) CancelStart();
                 GUILayout.Label(status);
@@ -370,12 +384,16 @@ namespace Minnow
             if(Rigged==RailKit.Longline)
                 GUILayout.Label("Longline     Hold LMB at a tub  Bait     E  Next step\nLMB  Run     Shift + LMB  Slow     RMB  Brake     R  Let out\nX  Emergency stop     Shift + X  Unlock cutting, then\nZ  Cut hook     Shift + Z  Cut line     Ctrl + Z  Abandon"+
                     (net.IsHost && company==null?"\nDelete  Hauler power on or off":""));
-            if(Deck.Big)
+            if(Deck.Boat==Boat.Northbound)
+                GUILayout.Label("Northbound     E  Use a station     G  Put a basket down\nPots  Stop under 3 kn. LMB  Winch and brake     RMB  Guide, hook and pull\nOne person can work both from either pot station\nSort at the table, lower through the intake, set in a well, latch");
+            if(Deck.Boat==Boat.BlueHeron)
                 GUILayout.Label("Blue Heron     E  Use a station     R  Open or latch a rack\nG  Put a crate down     Q + walk  Push loose crates\nNet  Stop beside a school, shoot, then haul under 3 kn\nSort, cut and pack to port, feed the chute, stow below, latch");
 
             if(NetFishing)
                 GUILayout.Label("Net     E at the lever  Take winch, hook marker     LMB  Pay out\nShift + LMB  Close the bottom, then haul     RMB  Brake     X  Stop\nAt the well     E  Scoop, tip     R  Take fish     G  Put down"+
                     (net.IsHost && company==null?"\nDelete  Winch power on or off":""));
+            if(IceNow!=null)
+                GUILayout.Label("Ice     At the tool rack  E  Take mallet     R  Take pusher\nHold LMB  Swing or push     G  Put away\nLand to windward stops the spray");
             compact=GUILayout.Toggle(compact,"Compact helm instruments");
             fov=Slider("Field of view",fov,55,105);
             FishingFocusOption();

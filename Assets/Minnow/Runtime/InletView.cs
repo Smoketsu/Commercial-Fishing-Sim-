@@ -110,6 +110,9 @@ namespace Minnow
         {
             Queries=0;
             Viewer=camera;
+            // Another region has its own coast. Only the sun and sky here still follow the time of day, unless its practice hides this scenery.
+            bool away=Region.Now.Id!=RegionId.GullInlet;
+            if(gameObject.activeSelf==away)gameObject.SetActive(!away);
             if(!scenery || !solarSky)daylight.Restore();
             if(!scenery)
             {
@@ -123,13 +126,13 @@ namespace Minnow
             }
             float now=Time.unscaledTime;
             bool cut=!wasOn || epoch!=snap.Epoch;
-            if(!cut && now<updateAt)return;
+            if(!cut && now<updateAt && !away)return;
             wasOn=true;epoch=snap.Epoch;
             bool company=book!=null && state!=PortView.Waiting && connected;
             bool underway=connected && state==PortView.Sailing;
             float extra=Mathf.Clamp(age,0,.04f);
             var f=new InletFrame{
-                AtSea=underway,Buyer=company && state!=PortView.Return,Return=state==PortView.Return,
+                AtSea=underway,Buyer=company && state!=PortView.Return,OnShow=company && Quayside.OnShow(book),Return=state==PortView.Return,
                 Storm=snap.Weather==2 || snap.Sea==2 || snap.Risk.Storm,
                 Seed=company?book.Last?.Seed??0:8,Shift=connected?snap.Tick*Motor.Dt+extra:now,
                 Wind=snap.Risk.FromEast==1?-1:1,Hull=snap.Hull.Origin,Velocity=snap.Hull.Velocity,Throttle=snap.Throttle,
@@ -158,6 +161,7 @@ namespace Minnow
             // Hold the last view across recovery and unmatched report/snapshot pairs.
             if(solarSky && (reviewing || !connected || (state!=PortView.Waiting && !f.Return)))
                 daylight.Show(ocean,secondsForSky);
+            if(away){wasOn=false;return;}
             // Ocean.Front already blends light from clear to full rain. Read
             // its local influence so distant storms leave this coast alone.
             var light=ocean?ocean.sun:null;

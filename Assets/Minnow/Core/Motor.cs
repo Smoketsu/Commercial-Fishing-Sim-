@@ -123,6 +123,7 @@ namespace Minnow
                 s.Duck = (byte)(input.Has(Buttons.Duck)||Obstructed(s.Pos,1.78f,cargo,rig) ? 1 : 0);
                 float speed = s.Braced==1 ? 0 : s.Duck==1 ? 1.95f : input.Has(Buttons.Sprint) ? 5.6f : 3.35f;
                 if (s.Holding) speed=MathF.Min(speed,2.15f);
+                else if (s.Hands==HandPose.Pusher) speed=MathF.Min(speed,input.Has(Buttons.Reel) ? 1.3f : 2.4f); // Blade down, blade up.
                 else if (carrying || s.Hands==HandPose.Crate) speed*=.72f;
                 V before = s.Pos;
                 MoveXZ(ref s.Pos,wish*speed*Dt,s.Height,cargo,rig);

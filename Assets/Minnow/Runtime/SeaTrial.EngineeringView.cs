@@ -14,7 +14,9 @@ namespace Minnow
         {
             float sign=side==1?-1:1;
             if(!Deck.Big)return new Vector3(sign*2.105f,.54f,-1.67f);
-            var p=Danger.Seam(side).U();return new Vector3(side==1?-1.71f:2.18f,p.y+.62f,p.z); // Port on the tank face.
+            var p=Danger.Seam(side).U();
+            if(Deck.Boat==Boat.Northbound)return new Vector3(side==1?-2.18f:2.33f,p.y+.62f,p.z); // Against the plating outboard.
+            return new Vector3(side==1?-1.71f:2.18f,p.y+.62f,p.z); // Port on the tank face.
         }
         void SeamWork(Bilge water)
         {

@@ -43,8 +43,13 @@ namespace Minnow
             Crew[i].Board(Deck.Spawn(i));
             return i;
         }
+        // Written in Core/IceStrait/IceWatch.cs. slot: crew slot whose ice tool goes back to the rack. f: the hull this tick.
+        partial void ResetIce();
+        partial void StowTool(int slot);
+        partial void StepIce(Frame f);
         void Release(ulong id)
         {
+            StowTool(Find(id));
             NetRig?.Leave(id);
             FreeGear(id);
             Unlink(id);
@@ -80,10 +85,11 @@ namespace Minnow
         {
             Risk=default;Threat=default;away=0;
             NetRig?.Reset();
-            ResetWork();
+            ResetWork();ResetGround();
             ResetFishing();
             Box.Restore(); Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; Lamp=IceOpen=false; HatchOpen=Deck.Big; // A bigger boat's service point has no lid.
             ResetShip();
+            ResetIce();
             for (int i=0;i<6;i++) if (Crew[i].Id!=0)
             {
                 var old=Crew[i];
@@ -158,8 +164,8 @@ namespace Minnow
             int rail=Fishing.Owned(s.Id);
             if ((action==ActionKey.OpenIce || action==ActionKey.CloseIce) && rail>=0 && Fishing.At(rail).Phase==RodPhase.Held &&
                 s.Mode==Mode.Deck && Fishery.AtIce(s.Pos,Cargo)) {IceOpen=action==ActionKey.OpenIce;return;}
-            if (action==ActionKey.Drop && s.Hands==HandPose.Crate) {DropCrate(s.Id);DropBasket(i);return;}
-            if (Fishing.Busy(s.Id) || s.Partner!=0 || Box.Owner==s.Id || s.Hands==HandPose.Crate) return;
+            if (action==ActionKey.Drop && s.Hands>=HandPose.Crate) {DropCrate(s.Id);DropBasket(i);return;}
+            if (Fishing.Busy(s.Id) || s.Partner!=0 || Box.Owner==s.Id || s.Hands>=HandPose.Crate) return;
             if (action==ActionKey.Drop)
             {
                 if (Line.User==s.Id)
@@ -244,7 +250,7 @@ namespace Minnow
                     }
                     else Box.Release(f,V.Zero);
                 }
-                if (!carrying && !Fishing.Busy(s.Id) && !s.Holding && s.Mode==Mode.Deck && input.Has(Buttons.Reel) &&
+                if (!carrying && !Fishing.Busy(s.Id) && !s.Holding && s.Mode==Mode.Deck && s.Hands<HandPose.Crate && input.Has(Buttons.Reel) &&
                     Deck.Nearby(s.Pos,s.Mode,Cargo)==Fixture.Ring) pull=true;
             }
             FollowGrips(inputs);
@@ -253,10 +259,12 @@ namespace Minnow
             StepRing(f,sea,pull);
             UpdateHands(inputs,f);
             StepFishing(inputs,old,f,sea);
+            StepGround(f);
             StepDanger(inputs,f,pull);
             StepWork(inputs,f);
             StepNet(inputs,f,sea);
             StepShip(inputs,f);
+            StepIce(f);
             StepCrab(inputs,f);
         }
         void StepRing(Frame f, ISea sea, bool pull)

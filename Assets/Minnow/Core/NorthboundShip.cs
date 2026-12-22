@@ -6,6 +6,7 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     // King crab grounds inside a day's run. Public habitat, like the cod and herring grounds.
+    // shortcut: all three lie in Gull Inlet, give each ground a region before crab opens anywhere else
     public readonly struct CrabGround
     {
         public readonly string Name; // Shown on the pot readout.
@@ -285,6 +286,16 @@ namespace Minnow
             BuoyRange=(int)Inlet.Range(to,V.Zero);BuoyCrab=Crab(Pots[pot],clock);
             BuoyBearing=((int)(MathF.Atan2(to.X,to.Z)*57.29578f)+360)%360;
         }
+        // The feet are at the winch controls or the rail.
+        public static bool AtPots(V feet)=>Near(feet,NorthboundHull.Guide,1.1f) || Near(feet,NorthboundHull.Brake,1.1f);
+        // Tests and the test menu: every pot in the water has soaked for long enough. False when there is none.
+        public bool Ripen()
+        {
+            bool any=false;
+            for(int i=0;i<PotCount;i++)
+                if(Pots[i].State==CrabPotState.Down){Pots[i].Since-=SoakTicks*PoorBottom;any=true;}
+            return any;
+        }
         // A buoy is close enough to hook. The clock only decides which one, so any clock does here.
         public bool Hooks(Frame hull)=>Buoy(hull,0)>=0;
 
@@ -399,8 +410,7 @@ namespace Minnow
                 case CrabJob.Ladder:return arg%2==0?"E  Climb up":"E  Climb down";
             }
             if(s.Held(seat)>=0)return "Live crab   /   Intake hatch or a free well     G  Put down";
-            bool post=V.DistanceSquared(feet,NorthboundHull.Guide)<1.21f || V.DistanceSquared(feet,NorthboundHull.Brake)<1.21f;
-            if(post)return s.Rail>=0?Rail(s):s.Table>0?"Clear the sorting table first":hooks && s.Full?"All four baskets are in use":null;
+            if(NorthboundShip.AtPots(feet))return s.Rail>=0?Rail(s):s.Table>0?"Clear the sorting table first":hooks && s.Full?"All four baskets are in use":null;
             return null;
         }
         // What the pot at the rail needs next.

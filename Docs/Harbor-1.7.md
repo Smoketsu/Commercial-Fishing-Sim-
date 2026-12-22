@@ -13,21 +13,28 @@ Between trips the crew can close the desk and walk around Gull Inlet. They can s
 | --- | --- |
 | Buyer and crew desk | The whole desk: receipts, payroll, officers, chart and departure. |
 | Outfitter | Training, boots and coat, paid from your own wallet. |
-| Boat gear | The net and the line kit, paid by the company. |
-| Boats for sale | The Blue Heron, paid by the company. |
+| Boat gear | The net and the line kit, paid by the company. **Look at the net** or **line kit** draws it on Tin Minnow's rail first. |
+| Boats for sale | The Blue Heron and the Northbound, paid by the company. A captain who owns both picks the next one here. The Northbound is on offer only in a game built with her model. |
 
+- Until the crew owns a Blue Heron, one lies at the south end of the quay in commercial and test companies. Walk past the boats board, up the platform and over her stern. **E** at a ladder goes down to the hold and back up.
+- Looking at a kit is only on your own screen. It costs nothing, and the others don't see it.
 - Anyone may look. Only the captain can spend company money, with the same review and confirm steps as before. The host still decides every purchase.
 - The catch is still sold from the boat: **M** ties up, holding **H** sells.
 - There is no clock in port. Walking earns and costs nothing.
 - Anyone who falls in can swim to the yellow ladder, or press **R** to be put back on the quay.
 - When the captain departs, everyone still on the quay is brought aboard. The depart button says how many that is.
 - If a save fails, the desk comes back for everyone until the host retries.
-- Buying the Blue Heron puts her at the quay at once. Anyone who stood on Tin Minnow is moved to the quay.
-- Boats and boat gear are sold once the company has cleared its first contract. Commercial and test companies sell them from the start, as before.
+- A bought or chosen boat is at the quay at once. Anyone who stood on the old one is moved to the quay.
+- The Blue Heron has steps over her stern. The Northbound is boarded through the gap in her stern rail.
+- Boats and boat gear are sold once the company has cleared its first contract. Commercial and test companies sell them after their first paid trip, as before.
 
 ## How it works
 
 `Core/Quayside.cs` holds all the rules and no Unity code. The host runs it for everyone, and a guest runs the same code ahead of the host for their own feet. In port the boat lies level and still, so positions are plain world metres. She lies alongside the quay in port and leaves from the middle of the berth, as before.
+
+The Blue Heron on display uses the same model and the same floor, wall and hold rules as a bought one. She is not the crew's boat: `Deck.Big` stays false, her deck is empty, and she is hidden whenever a trip is running. Buying her moves that same model to the crew's berth.
+
+A kit in port is drawn but not solid, because two players can look at different kits.
 
 The solid sizes in `Quayside.Props` must match what `InletArt` draws. The stack of empty totes moved 0.55 m toward the wall so two people can pass it. Changing the art needs **Minnow → 1 Generate and open Sea Trial**.
 
@@ -36,7 +43,7 @@ The solid sizes in `Quayside.Props` must match what `InletArt` draws. The stack 
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `Mode.Ashore` | `Motor.cs` | On foot in port, on the quay or on the moored boat. Added last, so older numbers keep their meaning. |
-| `Protocol`, `TestProtocol` | `SeaTrial.cs` | Network versions: 41 for ordinary builds, 42 for commercial builds, 27 for test companies. Practice modes have no port and keep theirs. |
+| `Protocol`, `TestProtocol` | `SeaTrial.cs` | Network versions: 90 for ordinary builds, 91 for commercial builds, 92 for test companies. Practice modes have no port and keep theirs. |
 | `Sailor.Afoot` | `Motor.cs` | Walking, at sea or in port. Used for steps, arms and eye height. |
 | `Stop` | `Quayside.cs` | The places that open part of the desk. |
 | `Top`, `Landing` | `Quayside.cs` | Height of the quay and gangway planks above flat water, 0.702 and 0.75 m. |
@@ -55,12 +62,24 @@ The solid sizes in `Quayside.Props` must match what `InletArt` draws. The stack 
 | `section` | `SeaTrial.Harbor.cs` | Part of the desk on screen. |
 | `Walking` | `SeaTrial.Harbor.cs` | This screen shows the harbor instead of the desk. |
 | `AtQuay` | `SeaTrial.Harbor.cs` | Host only. The crew is in port and free to walk. |
+| `OnShow` | `Quayside.cs`, `InletFrame` | The crew could still buy a Blue Heron, so one is on display. |
+| `show` | `Quayside.cs`, `SeaTrial.Harbor.cs` | The value of `OnShow` handed to the walking rules. |
+| `Display` | `Quayside.cs` | Where her deck origin lies and which way she points. |
+| `ShowLeft`, `ShowRight`, `ShowAft`, `ShowFore` | `Quayside.cs` | Edges of the platform to her stern, metres from the berth. |
+| `ladders` | `Quayside.cs` | Deck and hold ends of her two inside ladders, in her deck metres. |
+| `Below`, `Ladder` | `Quayside.cs` | Whether a person is in a hold, and the far end of a ladder within reach (1.1 m). |
+| `Around` | `Quayside.cs` | Keeps swimmers out of her hull. |
+| `ShipView.Display` | `ShipView.cs` | Lays her model at the quay, or gives it back to the crew's boat. |
+| `tryKit` | `SeaTrial.Harbor.cs` | Kit this player asked to see. Cleared when the crew returns to port. |
+| `PortKit` | `SeaTrial.Harbor.cs` | Kit drawn on Tin Minnow in port: `tryKit`, or else the one chosen for the next trip. |
+| `idleLine` | `SeaTrial.Harbor.cs` | Stowed line kit used only for drawing. |
 | `idlePlant` | `SeaTrial.Heron.cs` | An empty working deck, drawn aboard the Blue Heron until a trip starts. |
-| `InletMotion.Gangway` | `InletMotion.cs` | Shows the gangway of the boat in port, and hides both at sea. |
+| `InletMotion.Gangway` | `InletMotion.cs` | Shows the gangway of the boat in port, and of the one on display. Hides them all at sea. |
 
 ## Checks
 
-- `QuayWalk` walks all six crew places from each boat to every stop and back aboard.
+- `QuayWalk` walks all six crew places from each boat to every stop and back aboard, and the Northbound's bridge stair in port.
 - `QuayEdge` falls in, climbs the ladder, then steps 60,000 random ticks for each boat without entering a solid.
+- `DisplayWalk` walks all six crew places aboard the Blue Heron on display, down to her hold, back up and off again.
 - `python Tools/CrewTrial/pair.py harbor` walks a scripted host and guest in two windows of a development build. [Crew tests](CrewTests.md) explains it.
-- `HarborSmoke` in Play Mode visits every stop, swims, changes boats and departs. With a screen it saves pictures to `Harbor` in the game's temporary folder.
+- `HarborSmoke` in Play Mode visits every stop, looks at both kits, goes aboard the display boat, swims, changes boats and departs. With a screen it saves pictures to `Harbor` in the game's temporary folder.

@@ -56,7 +56,11 @@ namespace Minnow
                 var company=(Payday)Read("company");var watch=(Watch)Read("sim");
                 Assert.That(trial.Latest.A.Mode,Is.EqualTo(Mode.Ashore));
                 Assert.That(trial.Latest.A.Pos.Y,Is.EqualTo(.8f).Within(.02f),"stands on Tin Minnow's deck");
-                Assert.That(Shown("Gangway • Tin Minnow") && !Shown("Gangway • Blue Heron"),Is.True);
+                Assert.That(Shown("Gangway • Tin Minnow") && Shown("Gangway • Display") && !Shown("Gangway • Blue Heron"),Is.True);
+                Assert.That(Deck.Big,Is.False,"a Heron on display is not the crew's boat");
+                var model=GameObject.Find("Heron motion"); // Her drawn model. Find skips hidden objects.
+                Assert.That(model && Vector3.Distance(model.transform.position,Quayside.Display.Origin.U())<.01f,Is.True,"drawn where people walk, not on Tin Minnow");
+                Assert.That(Quaternion.Angle(model.transform.rotation,Quayside.Display.Rotation.U()),Is.LessThan(.1f),"points south");
                 yield return Picture("0 Desk on arrival");
                 Open(Stop.None);
                 Look(180,5);yield return Picture("1 Gangway from the deck");
@@ -68,6 +72,27 @@ namespace Minnow
                     Assert.That(V.Distance(trial.Latest.A.Pos,stop.point),Is.LessThan(.01f),"stands still at "+stop.name);
                     Open(stop.kind);yield return Picture("3 "+stop.name+" open");Open(Stop.None);
                 }
+                // Each kit on Tin Minnow's rail, only for looking.
+                foreach(var kit in new[]{RailKit.Net,RailKit.Longline,RailKit.None})
+                {
+                    typeof(SeaTrial).GetField("tryKit",Hidden).SetValue(trial,kit);
+                    Quayside.Place(ref watch.Crew[0],Harbor.Berth+new V(-9.5f,Quayside.Landing,-9.5f));
+                    Look(0,15);yield return Picture("3 Rail with "+kit);
+                    Transform net=trial.view.hull.Find("Port net station"),line=trial.view.hull.Find("Port longline kit");
+                    Assert.That(net && net.gameObject.activeSelf,Is.EqualTo(kit==RailKit.Net));
+                    Assert.That(line && line.gameObject.activeSelf,Is.EqualTo(kit==RailKit.Longline));
+                }
+                Assert.That(company.Book.Trade.Orders.Count,Is.Zero,"looking buys nothing");
+                // Aboard the Blue Heron on display, and down into her hold.
+                Quayside.Place(ref watch.Crew[0],Harbor.Berth+new V(-14,Quayside.Top,-15));
+                Look(180,0);yield return Picture("3 Blue Heron on display");
+                Quayside.Place(ref watch.Crew[0],Quayside.Display.World(new V(1.7f,0,-5.5f)));
+                Look(180,10);yield return Picture("3 Aboard her");
+                trial.Use(1,ActionKey.Use);
+                yield return Picture("3 In her hold");
+                Assert.That(Quayside.Below(trial.Latest.A.Pos,trial.Latest.Hull,true),Is.True);
+                Assert.That(trial.Latest.A.Mode,Is.EqualTo(Mode.Ashore));
+
                 // Swim, then ask to be put back.
                 Quayside.Place(ref watch.Crew[0],Harbor.Berth+new V(2,.5f,-6));
                 yield return new WaitForSecondsRealtime(1.5f);
@@ -78,7 +103,7 @@ namespace Minnow
                 Assert.That(V.Distance(trial.Latest.A.Pos,Quayside.Head),Is.LessThan(.01f));
 
                 // The Blue Heron takes the berth. Someone on the old deck is put on the quay.
-                Quayside.Place(ref watch.Crew[0],Quayside.Moored(false)+V.UnitY*.8f);
+                Quayside.Place(ref watch.Crew[0],Quayside.Moored(Boat.TinMinnow)+V.UnitY*.8f);
                 yield return new WaitForSecondsRealtime(.2f);
                 Assert.That(Quayside.Ashore(trial.Latest.A.Pos),Is.False,"seen on Tin Minnow's deck before the change");
                 Assert.That(company.TestGear(Installation.Heron,true),Is.True);
@@ -88,13 +113,13 @@ namespace Minnow
                 {
                     // Nobody may ever see the crew already moved while the old boat is still at the quay.
                     if(Quayside.Ashore(trial.Latest.A.Pos))
-                        Assert.That(V.Distance(Fishery.Flat(trial.Latest.Hull.Origin),Quayside.Moored(true)),Is.LessThan(.05f),"boat and crew move together");
+                        Assert.That(V.Distance(Fishery.Flat(trial.Latest.Hull.Origin),Quayside.Moored(Boat.BlueHeron)),Is.LessThan(.05f),"boat and crew move together");
                     yield return null;
                 }
                 Assert.That(Deck.Big,Is.True);
-                Assert.That(V.Distance(Fishery.Flat(trial.Latest.Hull.Origin),Quayside.Moored(true)),Is.LessThan(.05f));
+                Assert.That(V.Distance(Fishery.Flat(trial.Latest.Hull.Origin),Quayside.Moored(Boat.BlueHeron)),Is.LessThan(.05f));
                 Assert.That(Quayside.Ashore(trial.Latest.A.Pos),Is.True);
-                Assert.That(Shown("Gangway • Blue Heron") && !Shown("Gangway • Tin Minnow"),Is.True);
+                Assert.That(Shown("Gangway • Blue Heron") && !Shown("Gangway • Tin Minnow") && !Shown("Gangway • Display"),Is.True);
                 Quayside.Place(ref watch.Crew[0],Harbor.Berth+new V(-12.4f,Quayside.Top,-12));
                 Look(45,0);yield return Picture("5 Blue Heron at the quay");
                 Quayside.Place(ref watch.Crew[0],Harbor.Berth+new V(-5.12f,Quayside.Landing,-10.1f));

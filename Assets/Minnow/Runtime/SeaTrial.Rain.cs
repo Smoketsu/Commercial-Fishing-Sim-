@@ -12,7 +12,8 @@ namespace Minnow
 
         // One dynamic mesh. Wrap a deterministic world-space field around the eye
         // so the spray follows the incoming wind even when the player turns.
-        void Rain(float amount,int direction,bool cabin=false)
+        // amount: 0 to 1. direction: way the wind blows, -1 or 1. cabin: the camera is indoors. snow: slow flakes instead of streaks.
+        void Rain(float amount,int direction,bool cabin=false,bool snow=false)
         {
             bool active=amount>.1f;
             if(streaks.gameObject.activeSelf!=active) streaks.gameObject.SetActive(active);
@@ -34,14 +35,15 @@ namespace Minnow
             }
             var eye=eyes.transform;
             var anchor=streaks.transform.position=eye.position;
-            var travel=new Vector3(direction*.14f,-.32f,.014f);
+            var travel=snow?new Vector3(direction*.022f,-.014f,.004f):new Vector3(direction*.14f,-.32f,.014f); // One streak, metres.
+            float pace=snow?90:32;    // Streak lengths fallen each second.
             float time=Time.time;
             int count=(int)(amount*Drops);
-            var edge=Vector3.Cross(eye.forward,travel).normalized*.008f;
+            var edge=Vector3.Cross(eye.forward,travel).normalized*(snow?.012f:.008f);
             for(int i=0;i<Drops;i++)
             {
                 int j=3*i;
-                var p=seeds[i]+travel*(time*(32+i%9))-anchor;
+                var p=seeds[i]+travel*(time*(pace+i%9))-anchor;
                 p=new Vector3(Mathf.Repeat(p.x+8,16)-8,Mathf.Repeat(p.y+8,16)-8,Mathf.Repeat(p.z+8,16)-8);
                 if(i>=count || Vector3.Dot(p,eye.forward)<.8f || anchor.y+p.y<0)
                 {

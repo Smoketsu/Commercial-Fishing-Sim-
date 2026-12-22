@@ -28,7 +28,7 @@ namespace Minnow
         {
             if(AtPier!=inDesk)
             {
-                inDesk=AtPier;ashore=false;section=Stop.Desk;menu=false;EndGrip();jump=false;
+                inDesk=AtPier;ashore=false;section=Stop.Desk;tryKit=RailKit.None;menu=false;EndGrip();jump=false;
                 if(inDesk) Unlock();
                 else {Lock();yaw=pitch=0;wasLocal=true;atHelm=exterior=false;}
             }
@@ -73,7 +73,7 @@ namespace Minnow
                     string outlook=b.Owed==0 ? $"Target reached. Complete all {b.Contract.Days} days." :
                         need>left*24 ? $"Short ${b.Owed}. Even {left} full fresh loads cannot cover it." :
                         $"${b.Owed} to go    /    {need} fresh fish across {left} remaining trip(s)    /    Capacity {left*24}";
-                    GUILayout.Label(b.Period==1?outlook:$"${b.Owed} outstanding    /    {left} trip(s) remaining");
+                    GUILayout.Label(b.Period==1 && BoatFor(b,b.Rail)==Boat.TinMinnow?outlook:$"${b.Owed} outstanding    /    {left} trip(s) remaining");
                 }
                 if(b.Period>1 && !b.Finished)GUILayout.Label("Contract    /    "+Terms(b.Contract));
                 if(b.Finished)
@@ -142,10 +142,31 @@ namespace Minnow
             return $"<b>{Region.Of(c.Region).Name}</b>    /    {c.Fish} wanted    /    ${c.Target} in {c.Days} days    /    {sky}"+
                 (c.Threat==ThreatKind.None?"":$"    /    {c.Threat} reported");
         }
+        // When a boat for sale goes out. item: her entry in the shop. boat: the same boat at sea.
+        string Sails(Company b,Installation item,Boat boat)=>b.Trade.Owns(item)?BoatFor(b,b.Rail)==boat?"She sails on the next trip.":"She stays in port on the next trip.":
+            item==Installation.Heron && b.Trade.Owns(Installation.Northbound)?"Once you own both, you pick one for each trip.":"Once bought, she sails from the next trip.";
+        // The captain of a company that owns both of Tin Minnow's kits picks which one goes on her rail. b: the company on screen.
+        void KitPick(Company b)
+        {
+            if(b.Seat(Me)!=b.Captain || !b.Trade.Owns(Installation.Net) || !b.Trade.Owns(Installation.LineKit) || BoatFor(b,b.Rail)!=Boat.TinMinnow)return;
+            bool ring=b.Trade.Fit(b.Rail)==RailKit.Net; // The kit that will be fitted next.
+            if(b.Continue)GUILayout.Label("The kit your contract needs is fitted when you sign. You can change it between days.");
+            else if(GUILayout.Button($"Next trip:  {(ring?"Net":"LineKit")}     /     Fit the {(ring?"LineKit":"Net")} instead"))
+                Request(PortAction.Rail,(int)(ring?RailKit.Longline:RailKit.Net));
+        }
+        // The captain of a company with both bigger boats picks which one sails. b: the company on screen.
+        void BoatPick(Company b)
+        {
+            if(b.Seat(Me)!=b.Captain || !TwoBoats(b))return;
+            bool heron=BoatFor(b,b.Rail)==Boat.BlueHeron; // The Blue Heron goes out next.
+            if(GUILayout.Button($"Next trip:  {(heron?"Blue Heron":"Northbound")}     /     Take the {(heron?"Northbound":"Blue Heron")} instead"))
+                Request(PortAction.Rail,(int)(heron?RailKit.None:RailKit.Drum));
+        }
         void CommercialDesk(Company b)
         {
             foreach(var order in b.Trade.Orders)
                 GUILayout.Label($"Order {order.Generation}    {order.Item}    −${order.Price}    /    {b.Label(order.Signer)}");
+            if(b.Stage==TripStage.Replay){KitPick(b);BoatPick(b);} // The shop is shut, but a reload forgets the captain's pick.
             if(!b.AtCounter)return;
             bool captain=b.Seat(Me)==b.Captain;
             if(b.Continue && section==Stop.Desk)
@@ -156,13 +177,13 @@ namespace Minnow
                 {
                     var plan=Contracts.PlanFor(desk[i],b.Period+1,b.Cash,b.Trade.Owns); // How this company would fish it.
                     bool equipped=b.Equipped(desk[i]);
-                    // Tin Minnow's rail holds one kit, so a company that owns both may have to change it.
-                    var kit=plan?.Buy==Installation.Net?RailKit.Net:plan?.Buy==Installation.LineKit?RailKit.Longline:RailKit.None;
+                    // Tin Minnow's kit is fitted on signing, but a company with both bigger boats has to pick one.
                     string how=plan==null?"":!equipped?$"    /    {plan.Gear}, ${Commercial.Cost(plan.Buy.Value)} in the shop":
-                        kit!=RailKit.None && b.Trade.Fit(b.Rail)!=kit?$"    /    {plan.Gear}, owned but not fitted. Fit it below first":$"    /    {plan.Gear}, owned";
+                        TwoBoats(b) && BoatFor(b,b.Rail)!=(plan.Heron?Boat.BlueHeron:Boat.Northbound)?$"    /    {plan.Gear}. Pick that boat for the next trip below first":$"    /    {plan.Gear}, owned";
                     GUILayout.Label($"{Terms(desk[i])}{how}");
                     if(!b.Crewed || !captain)continue;
-                    if(!equipped)GUILayout.Label($"Buy the {plan?.Buy} below before you sign this one.");
+                    if(!equipped && plan?.Buy==Installation.Northbound && !HasNorthbound)GUILayout.Label("This game was built without the Northbound, so this job can't be signed here.");
+                    else if(!equipped)GUILayout.Label($"Buy the {plan?.Buy} below before you sign this one.");
                     else if(GUILayout.Button(Stragglers()+$"Sign for ${desk[i].Target} in {desk[i].Days} days and depart"))
                         Request(PortAction.Depart,i);
                 }
@@ -175,22 +196,22 @@ namespace Minnow
             {
                 GUILayout.Label("LineKit is Tin Minnow's small longline kit. It is fitted before the next trip. Cod $40 and halibut $55 each, iced fresh.");
                 GUILayout.Label("Net is Tin Minnow's ring net. It is fitted before the next trip. Mackerel $25 and herring $37.50 each, iced fresh.");
-                if(captain && b.Trade.Owns(Installation.Net) && b.Trade.Owns(Installation.LineKit) && !OwnsHeron(b))
-                {
-                    bool ring=b.Trade.Fit(b.Rail)==RailKit.Net; // The kit that will be fitted next.
-                    if(GUILayout.Button($"Next trip:  {(ring?"Net":"LineKit")}     /     Fit the {(ring?"LineKit":"Net")} instead"))
-                        Request(PortAction.Rail,(int)(ring?RailKit.Longline:RailKit.Net));
-                }
+                KitPick(b);
             }
-            if(boats)GUILayout.Label("Heron is the Blue Heron, a bigger boat with a stern net, a packing line and a hold for 12 boxes. She replaces Tin Minnow from the next trip. Tin Minnow's net and line kit do not fit her.");
+            if(boats)
+            {
+                GUILayout.Label("Heron is the Blue Heron, a bigger boat with a stern net, a packing line and a hold for 12 boxes. "+Sails(b,Installation.Heron,Boat.BlueHeron)+" Tin Minnow's net and line kit do not fit her.");
+                if(HasNorthbound)
+                    GUILayout.Label("Northbound is a 34 m crab boat with pots and four live wells. Crab $12.50 each, 20 to a basket. Half price after a minute without water. "+Sails(b,Installation.Northbound,Boat.Northbound));
+                BoatPick(b);
+            }
             if(b.CounterReady)GUILayout.Label(b.SimulatedFits?"Other trial orders affect the ledger only. Hull and deck models stay as they are.":
                 "Orders require host fitting approval. The current contract keeps all earned credit.");
             bool listed=false; // Something is on sale here.
-            for(int i=0;i<=(int)Installation.LineKit;i++) // The Northbound comes next, and is not for sale until she can sail here.
+            foreach(Installation fit in Enum.GetValues(typeof(Installation)))
             {
-                var fit=(Installation)i;
-                if(!b.Trade.Offered(b,fit) || !b.CounterReady && !RealFit(fit))continue;
-                if(!(fit==Installation.Heron?boats:gear))continue;
+                if(!b.Trade.Offered(b,fit) || !RealFit(fit) && (!b.CounterReady || fit==Installation.Northbound))continue;
+                if(!(fit is Installation.Heron or Installation.Northbound?boats:gear))continue;
                 listed=true;
                 int cost=Commercial.Cost(fit);
                 if(!captain){GUILayout.Label($"{fit}    ${cost}    /    The captain buys for the company");continue;}
@@ -200,7 +221,7 @@ namespace Minnow
                     if(GUILayout.Button($"Confirm {fit}    −${cost}    /    ${b.Cash-cost} remaining"))
                     {
                         local.PortRpc(new PortOrder{Action=PortAction.Install,Revision=quoteRevision,
-                            Trip=b.Generation,Seat=i,A=cost});
+                            Trip=b.Generation,Seat=(int)fit,A=cost});
                         quoteRevision=-1;
                     }
                     if(GUILayout.Button("Cancel order"))quoteRevision=-1;
@@ -242,7 +263,7 @@ namespace Minnow
             }
             foreach(var bin in d.Cargo)
             {
-                string where=bin.Loose?"Tub":$"Lot {bin.Slot+1}";
+                string where=bin.Loose?"Tub":bin.Slot>=CommercialHold.LiveSlot?$"Well {bin.Slot-CommercialHold.LiveSlot+1}":$"Lot {bin.Slot+1}";
                 int cash=wreck || bin.Loose && d.Late?0:Harbor.Price(bin.Cents,d.Late);
                 GUILayout.Label($"{where}    {bin.Kind} × {bin.Count}    /    ${bin.Cents/100f:F2} graded    /    ${cash} paid");
             }
