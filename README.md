@@ -58,6 +58,7 @@ The first four are buttons on the Tin Minnow start screen. The others each have 
 | [Live crab tank](Docs/Live-Catch-2.3.md) | Loading four crab baskets and keeping water moving through power and pipe faults. Not yet run in Unity. Not in the all-trials menu. | 1–6 | 7823 | Live crab tank → Generate practice deck |
 | [Marine species](Docs/Marine/Unity-1.8.md) | Recognizing, watching and catching each species. | 1–6 | 7788 | Marine 1.8 → Generate catch practice |
 | [Deck pushers](Docs/Deck-Spill-Unity.md) | Pushing a spilled catch into the hatch. Not in the all-trials menu. | 1–2 | 7816 | Deck spill → Generate two-player deck |
+| [White Shelf icing](Docs/Icing-2.2.md) | Finding, breaking and clearing ice before the boat leans too far. Not in the all-trials menu, and not yet run in Unity. | 1–6 | 7822 | Icing 2.2 → Generate White Shelf practice |
 
 ## Controls
 
