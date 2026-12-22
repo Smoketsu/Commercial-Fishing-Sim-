@@ -66,10 +66,10 @@ The first eight are buttons on the Tin Minnow start screen. The others each have
 | [Processing](Docs/Processing-1.2.md) | Hand and powered fish processing, on a Minnow deck and a Heron deck. | 1–6 | 7791 Minnow, 7792 Heron | Processing 1.2 → Generate both practice decks |
 | [Needle Sound longline](Docs/Longline/Longline-1.6.md) | Baiting, setting, hauling and recovering a longline. Most drills suit two. | 1–6 | 7786 | Longline → Generate Needle Sound practice |
 | [Northbound crab pots](Docs/Crab-Pots-2.0.md) | Setting and hauling one pot. Crab fishing with the whole ship is the trial Northbound at sea. | 2 | 7820 | Trials → Northbound 2.0 LAN pair. Needs a deck file made first, see the guide. |
-| [Live crab tank](Docs/Live-Catch-2.3.md) | Loading four crab baskets and keeping water moving through power and pipe faults. Automated tests and a scripted host and guest pass. Not yet played by people. Not in the all-trials menu. | 1–6 | 7823 | Live crab tank → Generate practice deck |
+| [Live crab tank](Docs/Live-Catch-2.3.md) | Loading four crab baskets and keeping water moving through power and pipe faults. Automated tests and a scripted host and guest pass. Not yet played by people. | 1–6 | 7823 | Live crab tank → Generate practice deck |
 | [Marine species](Docs/Marine/Unity-1.8.md) | Recognizing, watching and catching each species. | 1–6 | 7788 | Marine 1.8 → Generate catch practice |
-| [Deck pushers](Docs/Deck-Spill-Unity.md) | Pushing a spilled catch into the hatch. Not in the all-trials menu. | 1–2 | 7816 | Deck spill → Generate two-player deck |
-| [White Shelf icing](Docs/Icing-2.2.md) | Finding, breaking and clearing ice before the boat leans too far. Not in the all-trials menu, and not yet run in Unity. | 1–6 | 7822 | Icing 2.2 → Generate White Shelf practice |
+| [Deck pushers](Docs/Deck-Spill-Unity.md) | Pushing a spilled catch into the hatch. | 1–2 | 7816 | Deck spill → Generate two-player deck |
+| [White Shelf icing](Docs/Icing-2.2.md) | Finding, breaking and clearing ice before the boat leans too far. Not yet run in Unity. | 1–6 | 7822 | Icing 2.2 → Generate White Shelf practice |
 
 ## Controls
 
@@ -174,7 +174,7 @@ The install script backs up the manifest and player settings in the destination,
 
 Use the same fresh template. Install the five package IDs and versions from [dependencies.json](Tools/dependencies.json) through Package Manager. Leave the template's HDRP and core rendering packages paired. Set **Project Settings → Player → Active Input Handling** to **Both** or **Input System Package (New)**. Restart, copy the entire `Assets/Minnow` folder and its contents into the project's Assets folder, and continue at step 4. For an update, close Unity and replace only the previously imported source directory after saving local changes. Preserve the generated folder and its metadata when the two instances need matching prefab IDs.
 
-The trials in [Practice trials](#practice-trials) each have their own command in the **Minnow** menu. **Minnow → Build all trials in one player (Windows)** then packs every generated trial into `Build/AllTrials/Minnow.exe` with a menu. Trials you have not generated are left out with a warning.
+The trials in [Practice trials](#practice-trials) each have their own command in the **Minnow** menu. **Minnow → Build all trials in one player (Windows)** then packs every generated trial into `Build/AllTrials/Minnow.exe` with a menu. Trials you have not generated are left out with a warning. For a build without development mode that must contain every trial, see [Release build](Docs/Release-Build.md).
 
 ## Test status
 
