@@ -1,6 +1,6 @@
 # Fights and herring
 
-Fixes for findings 2 and 3 in the [Unity reply for 1.8](../Integration-Reply-1.8-marine-species.md). The tables come from the portable checks. Unity played the merged fixes on 22 December 2026, see [Played in Unity](#played-in-unity). **Unity has not run the steadier prompts yet.**
+Fixes for findings 2 and 3 in the [Unity reply for 1.8](../Integration-Reply-1.8-marine-species.md). The tables come from the portable checks. Unity played the merged fixes on 22 December 2026, see [Played in Unity](#played-in-unity). It played the steadier prompts the same day.
 
 ## Atlantic herring rolling belly-up
 
@@ -112,6 +112,19 @@ Unity 6000.0.58f1, main at `e8787f8`, before the steadier prompts. Solo host, sc
 | Atlantic pollock, pump and aim | Yes | 10.2 |
 
 Both herring kept their backs up, with a furthest lean of 36.0°. The Pacific one climbs steeply towards the camera late in the look, which shows its shaded underside for about a second. "Ease off" never came up, because the load peaked at 68% and it needs 72%. Two connected players were not tested.
+
+### With the steadier prompts
+
+Same setup at `43fdc2a`. No Console errors or warnings.
+
+| Run | Seconds to the rail | Most prompt changes in a second, before | After |
+|---|---|---|---|
+| Atlantic mackerel, buttons only | 14.7 | 20 | 3 |
+| Atlantic mackerel, pump and aim | 5.6 | 11 | 4 |
+| Atlantic pollock, buttons only | Not landed, stopped at 63.7 | 37 | 3 |
+| Atlantic pollock, pump and aim | 10.7 | 20 | 4 |
+
+One flash is left. When a run starts, "Recover slack" can show for as little as 0.04 s between "Brace for a run" and "Run".
 
 ## Run it again
 
