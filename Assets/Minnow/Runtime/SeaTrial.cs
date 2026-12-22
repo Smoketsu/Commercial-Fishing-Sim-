@@ -121,6 +121,10 @@ namespace Minnow
             if(groundsCrew!=null || lineDrill!=null)bind="127.0.0.1";
 #endif
             transport.SetConnectionData(host ? "127.0.0.1" : address,udp,host ? bind : null);
+#if DEVELOPMENT_BUILD
+            // A scripted test host accepts players from this PC only.
+            if(testCrew!=null && host)transport.ConnectionData.ServerListenAddress="127.0.0.1";
+#endif
             if(company!=null) Moor(false);
             else if(host && dynamicPractice){Moor(true);sim.EnableGrounds(practiceSeed);}
             else {vessel.ResetAtSea(host);previous=vessel.Pose;}
