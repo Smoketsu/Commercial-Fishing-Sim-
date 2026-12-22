@@ -33,7 +33,8 @@ namespace Minnow.Pots
         }
         readonly Seat brake = new Seat(), guide = new Seat();
         Seat Get(PotStation s) => s == PotStation.Brake ? brake : s == PotStation.Guide ? guide : null;
-        public CrabHaulHost(int generation, bool replay = false, bool fullCycle = false)
+        // limit: ticks before a full cycle gives up. Above CrabSet.Timeout the crew also gets that long at the table.
+        public CrabHaulHost(int generation, bool replay = false, bool fullCycle = false, int limit = CrabSet.Timeout)
         {
             Generation = generation;
             Replay = replay;
@@ -41,7 +42,7 @@ namespace Minnow.Pots
             {
                 if(replay) throw new ArgumentException("Cycle requires both seats");
                 cycle=new CrabSet(pickup);
-                EndTick=CrabSet.Timeout;
+                EndTick=limit;
                 return;
             }
             for (int i = 0; i < 800; i++) AdvancePickup(i);
@@ -107,7 +108,7 @@ namespace Minnow.Pots
                 {
                     transfer=Tick+1;
                     landing=new Landing(pickup,1.66,99,99,4.32);
-                    EndTick=System.Math.Min(CrabSet.Timeout,transfer+850);
+                    if(EndTick<=CrabSet.Timeout)EndTick=System.Math.Min(EndTick,transfer+850);
                 }
             }
             else if (Tick < Transition)
@@ -135,6 +136,15 @@ namespace Minnow.Pots
             guide.Latch = false;
             Tick++;
             return true;
+        }
+
+        // Hangs a pot that missed the table back at the start of the lift to it, with the brake free again.
+        // shortcut: the pot jumps back in one tick, lower it on the winch first when the solver can run backwards
+        public void Relift()
+        {
+            if(cycle==null || landing==null || landing.locked)return;
+            landing=new Landing(pickup,1.66,99,99,4.32);
+            transfer=Tick;braked=lowering=cycle.BrakeReady=false;brakeTick=lowerTick=-1;
         }
 
         // Full render state for a single test pot. All linear coordinates are metres

@@ -28,7 +28,7 @@ namespace Minnow
         {
             if(AtPier!=inDesk)
             {
-                inDesk=AtPier;menu=false;EndGrip();jump=false;
+                inDesk=AtPier;ashore=false;section=Stop.Desk;menu=false;EndGrip();jump=false;
                 if(inDesk) Unlock();
                 else {Lock();yaw=pitch=0;wasLocal=true;atHelm=exterior=false;}
             }
@@ -38,16 +38,18 @@ namespace Minnow
         void Desk(float width,float height)
         {
             float w=Mathf.Min(790,width-32),h=Mathf.Min(770,height-28);
+            Solid((width-w)/2,(height-h)/2,w,h,deep); // Signs on the quay must not show through the words.
             GUILayout.BeginArea(new Rect((width-w)/2,(height-h)/2,w,h),GUI.skin.box);
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"<b>GULL INLET     /     BUYER & PAYROLL     /     Q{board.Period}</b>");
+            GUILayout.Label($"<b>GULL INLET     /     {(section==Stop.Desk?"BUYER & PAYROLL":Array.Find(Quayside.Stops,s=>s.kind==section).name.ToUpperInvariant())}     /     Q{board.Period}</b>");
+            bool frozen=latest.DayClock==-2 || (company!=null && company.Frozen);
+            if(!frozen && GUILayout.Button("Walk the quay    Esc",GUILayout.Width(160))) OpenDesk(Stop.None);
             if(GUILayout.Button("Disconnect",GUILayout.Width(110))) net.Shutdown();
             GUILayout.EndHorizontal();
             JoinCodeRow();
             scroll=GUILayout.BeginScrollView(scroll);
             var b=board;
             GUILayout.Label(latest.Pranks==0?"Rescues only":"Crew pranks on");
-            bool frozen=latest.DayClock==-2 || (company!=null && company.Frozen);
             if(frozen)
             {
                 GUILayout.Label("Checkpoint write failed. Play is paused until the host retries.");
@@ -57,11 +59,12 @@ namespace Minnow
                     if(GUILayout.Button("Retry the same checkpoint")) Request(PortAction.Retry);
                 }
             }
+            else if(section!=Stop.Desk)StopDesk(b);
             else
             {
                 int goal=b.Target>0 ? b.Target:b.Crewed ? Harbor.Target(b.Seats):0;
                 GUILayout.Label($"<size=20><b>Company ${b.Cash}      Sold on time ${b.Banked}      Target {(goal==0 ? "—":"$"+goal)}</b></size>");
-                GUILayout.Label($"Captain    {b.Label(b.Captain)}      /      Mate    {b.Label(b.Mate)}      /      {b.Online} aboard");
+                GUILayout.Label($"Captain    {b.Label(b.Captain)}      /      Mate    {b.Label(b.Mate)}      /      {b.Online} in the crew");
                 if(b.Target>0 && !b.Finished && b.Stage!=TripStage.Sailing)
                 {
                     int left=3-b.Days.Count+(b.Stage==TripStage.Replay ? 1:0);
@@ -102,13 +105,13 @@ namespace Minnow
                     GUILayout.Label("N monitors helm, chart or open hatch. B clears intake. Q braces. Open the stern hatch for P pump and T patches. Rescue swimmers within 35 s.");
                     if(replay)
                     {
-                        GUILayout.Label($"<b>Replay day {b.Last.Day}</b> with the crew aboard now. Original target and seed. Mid-trip cargo resets.");
+                        GUILayout.Label($"<b>Replay day {b.Last.Day}</b> with everyone connected now. Original target and seed. Mid-trip cargo resets.");
                         GUILayout.Label("Replacements can join here. Prior wallets stay with their owners. Check officers before departing.");
                     }
                     if(!b.Crewed) GUILayout.Label("Waiting for a second player. Use Join crew on another client.");
                     else if(b.Seat(Me)!=b.Captain) GUILayout.Label("Waiting for the captain to depart.");
-                    else if(GUILayout.Button(replay ? $"Replay day {b.Last.Day} with {b.Online} aboard":
-                        b.Days.Count==0 ? $"Sign ${goal} quota and depart" : "Same loadout    /    Start day "+(b.Days.Count+1),
+                    else if(GUILayout.Button(Stragglers()+(replay ? $"Replay day {b.Last.Day} with a crew of {b.Online}":
+                        b.Days.Count==0 ? $"Sign ${goal} quota and depart" : "Same loadout    /    Start day "+(b.Days.Count+1)),
                         GUILayout.Height(36))) Request(PortAction.Depart);
                 }
                 OutfitDesk(b);
@@ -135,31 +138,39 @@ namespace Minnow
                 GUILayout.Label($"Order {order.Generation}    {order.Item}    −${order.Price}    /    {b.Label(order.Signer)}");
             if(!b.AtCounter)return;
             bool captain=b.Seat(Me)==b.Captain;
-            if(b.Continue)
+            if(b.Continue && section==Stop.Desk)
             {
                 if(!b.Crewed)GUILayout.Label("Two crew needed to sign the next contract.");
                 else if(!captain)GUILayout.Label("Waiting for the captain to sign.");
-                else if(GUILayout.Button($"Sign Q{b.Period+1} for ${Commercial.Target(b.Period+1,b.Seats)} and depart"))
+                else if(GUILayout.Button(Stragglers()+$"Sign Q{b.Period+1} for ${Commercial.Target(b.Period+1,b.Seats)} and depart"))
                     Request(PortAction.Depart);
             }
-            if(!captain)return;
-            GUILayout.Label("LineKit is Tin Minnow's small longline kit. It is fitted before the next trip. Cod $40 and halibut $55 each, iced fresh.");
-            GUILayout.Label("Net is Tin Minnow's ring net. It is fitted before the next trip. Mackerel $25 and herring $37.50 each, iced fresh.");
-            if(b.Trade.Owns(Installation.Net) && b.Trade.Owns(Installation.LineKit) && !OwnsHeron(b))
+            if(!captain && section==Stop.Desk)return;
+            bool boats=section!=Stop.Gear,gear=section!=Stop.Boats; // What this place sells. The desk sells both.
+            if(gear)
             {
-                bool ring=b.Trade.Fit(b.Rail)==RailKit.Net; // The kit that will be fitted next.
-                if(GUILayout.Button($"Next trip:  {(ring?"Net":"LineKit")}     /     Fit the {(ring?"LineKit":"Net")} instead"))
-                    Request(PortAction.Rail,(int)(ring?RailKit.Longline:RailKit.Net));
+                GUILayout.Label("LineKit is Tin Minnow's small longline kit. It is fitted before the next trip. Cod $40 and halibut $55 each, iced fresh.");
+                GUILayout.Label("Net is Tin Minnow's ring net. It is fitted before the next trip. Mackerel $25 and herring $37.50 each, iced fresh.");
+                if(captain && b.Trade.Owns(Installation.Net) && b.Trade.Owns(Installation.LineKit) && !OwnsHeron(b))
+                {
+                    bool ring=b.Trade.Fit(b.Rail)==RailKit.Net; // The kit that will be fitted next.
+                    if(GUILayout.Button($"Next trip:  {(ring?"Net":"LineKit")}     /     Fit the {(ring?"LineKit":"Net")} instead"))
+                        Request(PortAction.Rail,(int)(ring?RailKit.Longline:RailKit.Net));
+                }
             }
-            GUILayout.Label("Heron is the Blue Heron, a bigger boat with a stern net, a packing line and a hold for 12 boxes. She replaces Tin Minnow from the next trip. Tin Minnow's net and line kit do not fit her.");
+            if(boats)GUILayout.Label("Heron is the Blue Heron, a bigger boat with a stern net, a packing line and a hold for 12 boxes. She replaces Tin Minnow from the next trip. Tin Minnow's net and line kit do not fit her.");
             GUILayout.Label(!b.CounterReady?"Other orders are locked. No host fitting service available.":
                 b.SimulatedFits?"Other trial orders affect the ledger only. Hull and deck models stay as they are.":
                 "Orders require host fitting approval. The current contract keeps all earned credit.");
+            bool listed=false; // Something is on sale here.
             for(int i=0;i<=(int)Installation.LineKit;i++)
             {
                 var fit=(Installation)i;
                 if(!b.Trade.Offered(b,fit) || !b.CounterReady && !RealFit(fit))continue;
+                if(!(fit==Installation.Heron?boats:gear))continue;
+                listed=true;
                 int cost=Commercial.Cost(fit);
+                if(!captain){GUILayout.Label($"{fit}    ${cost}    /    The captain buys for the company");continue;}
                 if(cost>b.Cash){GUILayout.Label($"{fit}    ${cost}    /    Short ${cost-b.Cash}");continue;}
                 if(quoteRevision==b.Revision && quoted==fit)
                 {
@@ -173,6 +184,7 @@ namespace Minnow
                 }
                 else if(GUILayout.Button($"Review {fit}    ${cost}")){quoted=fit;quoteRevision=b.Revision;}
             }
+            if(!listed && section!=Stop.Desk)GUILayout.Label("Nothing on sale here now. More is offered as contracts are met.");
         }
 
         void Slip(Receipt d)
@@ -230,7 +242,7 @@ namespace Minnow
             {
                 int i=d.Crew[j];
                 GUILayout.BeginHorizontal();
-                GUILayout.Label(b.Label(i)+(j==mine ? "  (you)":b.Connected(i) ? "":"  (ashore)"),GUILayout.Width(220));
+                GUILayout.Label(b.Label(i)+(j==mine ? "  (you)":b.Connected(i) ? "":"  (offline)"),GUILayout.Width(220));
                 GUILayout.Label("Wallet now   $"+b.Members[i].Wallet,GUILayout.Width(170));
                 if(edit)
                 {

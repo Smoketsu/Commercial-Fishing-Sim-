@@ -46,6 +46,7 @@ namespace Minnow
                 if(!Marked)return;
                 Strip(width);
                 if(!Allowed || trial.latest.RecoveryClock.Active)return;
+                if(trial.Walking)return;
                 bool pier=trial.AtPier; // In port with the desk on screen. Otherwise at sea.
                 if(pier && !trial.reviewing && GUI.Button(new Rect(8,20,146,28),open?"Close test tools":"Open test tools"))open=!open;
                 if(pier?open && !trial.reviewing:trial.menu)

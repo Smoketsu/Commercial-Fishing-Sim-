@@ -58,7 +58,7 @@ namespace Minnow.LiveCatch
     public sealed class TankState
     {
         public const int Hz = 50;               // Host ticks per simulated second.
-        public const int Limit = 60 * Hz;       // Water debt in ticks at which value halves.
+        public const int Limit = CrabWater.Limit; // Water debt in ticks at which value halves.
         public const int ReservePerRank = 15 * Hz; // Backup ticks for each Reserve Air rank.
         public const int Slots = 4;             // Basket positions in the tank.
         public const int Seats = 6;             // Largest crew.
