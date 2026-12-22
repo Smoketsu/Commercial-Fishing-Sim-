@@ -288,13 +288,23 @@ namespace Minnow
         });
 
         // The scripted crew works a whole catch with ordinary input. The second player only sees packets, as a guest does.
+        // Once with the ring net, and once with a trawl bag that both first push into the hatch.
         static void HeronDrill()=>OnHeron(()=>
         {
-            var t=new HeronTrip(2);var ship=t.Ship;
+            Work(new HeronTrip(2));
+            var t=Trawling();
+            for(int s=1;s<9 && t.Ship.Trawl.Bag<14;s++)TowPast(t,s,1.5f);
+            t.Stand(1,.3f,1.45f);t.Stand(2,2.6f,5);t.Must(1,Chore.Net);t.Run(720);
+            ClearDeck(t,2,true,out _);
+            Work(t);
+        });
+        static void Work(HeronTrip t) // From the net, or a full sorting table, to a latched rack.
+        {
+            var ship=t.Ship;
             var stower=new HeronCrew(true);var deckhand=new HeronCrew(false,8);
             var live=new ShipPacket();var guest=new ShipPacket(); // What the host's and the guest's screens know.
             int done=0; // Tick on which the rack was latched.
-            for(int tick=1;tick<9000 && done==0;tick++)
+            for(int tick=1;tick<25000 && done==0;tick++)
             {
                 live.Follow(ship,1);
                 byte[] data=ShipPacket.Write(ship,1);
@@ -310,7 +320,7 @@ namespace Minnow
             Check(done>0,$"stuck: net {ship.Plant.NetPhase} raw {ship.Plant.Raw} sorted {ship.Plant.Sorted} cut {ship.Plant.Cut} chute {ship.Plant.Waiting} rack {ship.Plant.Count[1]} "+
                 $"at {t.W.Crew[0].Pos} and {t.W.Crew[1].Pos}");
             Check(ship.Stow(null) && ship.Booked==ship.Aboard && ship.Booked>=2 && t.W.Grounds.Captured>=8,"the whole catch is stowed, boxes "+ship.Booked);
-        });
+        }
 
         // Tows north through a school at speed, metres a second. Starts and ends well clear of it.
         static void TowPast(HeronTrip t,int school,float speed,float metres=110,Action each=null)
@@ -459,7 +469,7 @@ namespace Minnow
         static int Hopper(HeronTrawl t)=>((System.Collections.ICollection)typeof(HeronTrawl).GetField("hopper",
             System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(t)).Count;
         static int Raw(HeronShip s)=>((List<FishLot>)typeof(HeronShip).GetField("raw",
-            System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(s)).Sum(l=>BitOperations.PopCount(l.Fish));
+            System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(s)).Sum(l=>Enumerable.Range(0,32).Count(n=>(l.Fish&(1u<<n))!=0));
 
         // The numbers of HeronHull in the same forces as Vessel.Drive, without Unity. Waves: a long regular swell.
         static void HeronStability()=>OnHeron(()=>

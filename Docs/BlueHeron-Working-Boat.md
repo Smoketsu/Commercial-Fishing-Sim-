@@ -29,6 +29,28 @@ The quickest way in a company is **Host test company** on the start screen, whic
 | Take the crate and stack it in an open rack | Hold | E, and R opens or latches a rack |
 | Latch the rack. Only latched crates are sold | Hold | R |
 
+## Trawling
+
+She carries a second net on the same drum. It takes more fish at once and more work on deck.
+
+| Step | Where | Key |
+| --- | --- | --- |
+| Fit the trawl instead of the ring net. The net must be on the drum | Winch controls at the stern | R |
+| Shoot it | Winch controls | E |
+| Tow it through the schools. The panel shows the fish in the net and warns when you are too slow | Wheel | W and S, A and D |
+| Slow down below 3 knots and haul. Nobody may stand on the starboard side of the stern | Winch controls | E |
+| Untie the cod end. The fish spill out on deck | Forward end of the bag | E |
+| Take a pusher, one for each of two people | Starboard bulwark, across from the benches | E |
+| Lower the blade and walk the fish into the barred hatch | Middle of the deck | Hold the left mouse button and walk |
+| Throw a fish by hand that a blade cannot reach | Beside the fish | R, with free hands |
+| Put the pusher back | Anywhere, or at the bulwark | G, or E |
+
+Below the hatch the fish fill crates by school, and from the sorting table on it is the ordinary work above. The fish count as caught once the bag is on deck. The bag is solid, and the next haul waits until it is empty. Fish left on deck slide with the roll, and the next bag may be opened on top of them.
+
+In the scripted checks a full bag of 44 fish takes two people with pushers 17 seconds, one person 33 seconds, and one person throwing by hand 53 seconds. A real crew will be slower.
+
+## The rest of the work
+
 **G** puts a crate down. **Q** while walking pushes loose crates.
 
 Three jobs make a crew: one steers and works the net, one packs, one stows and looks after the power. Two people can do it all by moving around.
@@ -46,7 +68,8 @@ These are the easiest versions to change later. None of them is approved yet.
 
 | Choice | Now |
 | --- | --- |
-| Fishing gear | Stern net only. The six rod holders are not used on this boat |
+| Fishing gear | The ring net and the trawl. The six rod holders are not used on this boat |
+| Trawl | Comes with the boat at no cost, because the design has no price for one. It catches mackerel and herring only |
 | Hold | 12 crates of 4 fish, the size the ledger already had for her |
 | Buying her | She becomes the only boat the company sails. Tin Minnow's net and longline kit do not fit her |
 | What she may sell | Net fish, without buying the separate Net |
@@ -76,6 +99,29 @@ The boat, in [HeronHull.cs](../Assets/Minnow/Core/HeronHull.cs). Positions are d
 | `NetDrag` | .13 | Extra drag with the net out, per kilogram |
 | `Inertia` | 29.3, 32.5, 5.3 | Resistance to pitch, yaw and roll, per kilogram |
 
+The trawl, in [HeronTrawl.cs](../Assets/Minnow/Core/HeronTrawl.cs). The design has no numbers for it, so everything marked trial is a first guess.
+
+| Name | Value | Meaning |
+| --- | --- | --- |
+| `ShootSeconds`, `HaulSeconds` | 8, 14 | Winch time out and in. Trial |
+| `Warp` | 30 | Metres from the stern to the mouth of the net. Trial |
+| `HalfMouth` | 6 | Half the width of the mouth, metres. Trial |
+| `Reach` | 16 | Deepest fish it catches, metres. The ring net stops at 4. Trial |
+| `MinPace` | .6 | Below this speed in metres a second the mouth hangs shut. Trial |
+| `throwTicks`, `throwReach` | 75, .9 | Ticks for one hand-thrown fish, and how close it must be in metres. Trial |
+| `HatchHalf`, `HatchAft`, `HatchFore` | .62, 3.3, 4.9 | Edges of the barred hatch, model metres |
+| `Knot`, `Rack` | 1.45, 2.8 and 2.75, 7 | Where to stand to untie the bag and to take a pusher. Starboard and forward, model metres |
+| `Arm` | .83 | From the feet to the middle of the blade, metres |
+| `On`, `Landed`, `Open`, `Bag` | | The trawl is fitted, the bag lies on deck, it is untied, and the fish in it |
+| `Mouth`, `Pace`, `Shut` | | Where the net's mouth is, its speed, and whether that is too slow to fish |
+| `Pushers` | | For both pushers: crew slot of the holder or −1, blade down, and the way it faces |
+| `Loose` | | Every fish on deck: `Slot`, `At`, `Yaw`, `Fall` (ticks since it went over the hatch) and `Kind` |
+| `BoxCount` | | Crates the fish in the net, on deck and under the hatch will fill. The net takes no more than the hold has room for |
+| `HeronHull.CodEnd`, `Bagged` | | Size and place of the bag, and whether it lies there and blocks the way |
+| `HandPose.Pusher` | after `Crate` | Both hands hold a pusher. Walking is at most 1.3 m/s with the blade down and 2.4 with it up |
+
+The loose fish slide in the same [SpillBed](../Assets/Minnow/Core/SpillBed.cs) as the [deck practice](Deck-Spill-Unity.md). [TrawlView.cs](../Assets/Minnow/Runtime/Heron/TrawlView.cs) draws everything. [TrawlCrew.cs](../Assets/Minnow/Core/TrawlCrew.cs) is the scripted deckhand of the checks.
+
 The working deck, in [HeronShip.cs](../Assets/Minnow/Core/HeronShip.cs):
 
 | Name | Value | Meaning |
@@ -99,9 +145,9 @@ Code and network:
 | `HeronWatch.Fitted` | Core/HeronWatch.cs | True when the machines run in the main game, which then owns the crew, helm and hull |
 | `HeronWatch.Haul`, `Strapped` | Core/HeronWatch.cs | Crates the next haul brings, and crates per rack already sold to the books |
 | `RailKit.Drum` | Core/LineRig.cs | The Heron's own net. It switches off every rod holder |
-| `HeronPracticeProtocol` = 26 | SeaTrial.cs | Network version of the new practice |
+| `HeronPracticeProtocol` = 28 | SeaTrial.cs | Network version of the new practice. Test companies are 29 and commercial builds 30 |
 | `HeronWire.Layout` = 142 | Core/HeronWire.cs | Version of the machinery packet, and the old practice scene's protocol. Rebuild that scene for all players |
-| `ShipPacket` | Core/HeronShip.cs | About 450 bytes of deck state. Sent reliably on every change and otherwise 12 times a second |
+| `ShipPacket` | Core/HeronShip.cs | About 450 bytes of deck state, and up to 850 with a full trawl bag loose on deck. Sent reliably on every change and otherwise 12 times a second |
 | `heronPractice`, `shipSeen` | SeaTrial.Heron.cs | This is the practice, and what this screen knows about the deck |
 | `Permits` | Core/Commercial.cs | Which gear may sell a species. Owning the Heron now counts as a net |
 
@@ -111,13 +157,15 @@ Code and network:
 dotnet run -c Release --project Tools/Checks -- only Heron
 ```
 
-`only` runs the checks whose names start with that text. The seven Heron checks cover every walkway and station, going overboard and climbing back, a full hold, all the failures above, floating and turning in a storm swell, a scripted two-player catch, and buying her and selling twelve fish for $300 with a reload.
+`only` runs the checks whose names start with that text. The nine Heron checks cover every walkway and station, going overboard and climbing back, a full hold, all the failures above, floating and turning in a storm swell, a scripted two-player catch, buying her and selling twelve fish for $300 with a reload, a whole trawl catch from the tow to the company's hold, and loose fish through ten minutes of storm without losing or doubling one.
 
 For Unity, build the Windows development player and run:
 
 ```powershell
 python Tools/HeronTrip/pair.py --exe Build/SeaTrial/Minnow.exe
 ```
+
+Add `--trawl` for a trip with the trawl. The host tows, the guest works the winch and unties, and both clear the deck and then pack and stow the catch.
 
 In Play Mode, `TestMenuSmoke.HeronSailsAndSellsInTestCompany` checks that she changes at the dock, floats and sells a crate in a test company.
 

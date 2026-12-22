@@ -213,6 +213,7 @@ namespace Minnow.Heron
         public void Dispose()
         {
             foreach(var mesh in meshes)Destroy(mesh);
+            trawl?.Dispose();
             if(instruments)Destroy(instruments);
             Destroy(palette);Destroy(paint);Destroy(uniform);if(atlas)Destroy(atlas);if(glass)Destroy(glass);
             if(root)Destroy(root.gameObject);
@@ -228,16 +229,19 @@ namespace Minnow.Heron
             var obj=parts[id];var p=obj.localPosition;p.y=y;obj.localPosition=p;
         }
         public System.Func<Vector3,float> SeaLevel; // Height of the drawn sea at a world point. Null in the practice scene.
+        TrawlView trawl;                      // Built when a boat with a trawl is first drawn. The practice scene has none.
         void Gear(HeronWatch w)
         {
-            float spin=w.NetPhase==1?(4-w.NetTime)*3:w.NetPhase==3?-(6-w.NetTime)*3:0;
+            bool trawling=w.Trawl!=null&&w.Trawl.On; // The trawl is on the drum, not the ring net.
+            float shoot=trawling?HeronTrawl.ShootSeconds:4,haul=trawling?HeronTrawl.HaulSeconds:6; // Winch seconds.
+            float spin=w.NetPhase==1?(shoot-w.NetTime)*3:w.NetPhase==3?-(haul-w.NetTime)*3:0;
             var drum=parts["drum"];
             var hub=new Vector3(-2.07f,1.15f,1.07f);
             drum.localRotation=Quaternion.Euler(spin*Mathf.Rad2Deg,0,0);
             drum.localPosition=hub-drum.localRotation*hub;
             var net=parts["wing"];
-            net.gameObject.SetActive(w.NetPhase!=0);
-            if(w.NetPhase!=0){
+            net.gameObject.SetActive(w.NetPhase!=0&&!trawling);
+            if(w.NetPhase!=0&&!trawling){
                 // Lie on the swell. The floats stand only 11 cm proud, so a level ring would sink into every crest.
                 var ring=deck.TransformPoint(-10,0,2);
                 var turn=Quaternion.Euler(0,w.Heading,0);
@@ -249,7 +253,7 @@ namespace Minnow.Heron
                 net.position=(fore+aft+right+left)/4;
                 net.rotation=Quaternion.LookRotation(fore-aft,Vector3.Cross(fore-aft,right-left));
             }
-            net.localScale=Vector3.one*(w.NetPhase==1?1-w.NetTime/4:w.NetPhase==3?w.NetTime/6:1);
+            net.localScale=Vector3.one*(w.NetPhase==1?1-w.NetTime/shoot:w.NetPhase==3?w.NetTime/haul:1);
             Set(parts["shoal"],w.Raw>0?-2.38f:-2.08f,1.008f,w.Raw>0?5.17f:w.Sorted>0?6.67f:8.17f);
             Visible("shoal",w.Raw+w.Sorted+w.Cut>0);
             bool stop=w.Locked||w.Damage||w.Fault!=0||!w.Power;
@@ -287,6 +291,10 @@ namespace Minnow.Heron
             if(!fitted)root.SetPositionAndRotation(new Vector3(w.X,w.Heave,w.Z),Quaternion.Euler(-w.Pitch,w.Heading,w.Roll));
             Power(w.Power);
             Gear(w);Cargo(w);
+            if(w.Trawl!=null){
+                trawl??=new TrawlView(deck,paint);
+                trawl.Show(w,me,yaw,SeaLevel);
+            }
             for(int i=0;i<6;i++){
                 var h=w.Crew[i];var p=h.Pos;
                 bool show=!fitted&&h.Active&&(i!=me||outside)&&!(outside&&h.Lower);
@@ -305,13 +313,16 @@ namespace Minnow.Heron
                     Box(point.x,point.y,point.z,angle);
                 }
                 if(i!=me)continue;
-                bool grip=!outside&&h.Stun<=0&&(!fitted||h.Box); // The main game draws its own empty hands.
+                var way=rot; // How the arms are turned. A pusher follows the camera slowly.
+                bool push=w.Trawl!=null&&trawl.Grip(w.Trawl,i,out way);
+                if(!push)way=rot;
+                bool grip=!outside&&h.Stun<=0&&(!fitted||h.Box||push); // The main game draws its own empty hands.
                 for(int j=0;j<2;j++){
                     int sign=2*j-1;
                     float y=(h.Duck?.58f:1.12f)-(h.Box?0:.27f);
-                    var end=feet+rot*new Vector3(sign*.33f,y,h.Box?.55f:.32f);
-                    var begin=feet+rot*new Vector3(sign*.39f,y+.09f,0);
-                    hands[j].SetLocalPositionAndRotation(end,rot);
+                    var end=feet+way*(push?new Vector3(sign*.2f,1.16f,.3f):new Vector3(sign*.33f,y,h.Box?.55f:.32f));
+                    var begin=feet+way*(push?new Vector3(sign*.3f,1.3f,0):new Vector3(sign*.39f,y+.09f,0));
+                    hands[j].SetLocalPositionAndRotation(end,way);
                     arms[j].SetLocalPositionAndRotation(begin,Quaternion.FromToRotation(Vector3.up,end-begin));
                     arms[j].localScale=new Vector3(1,(end-begin).magnitude,1);
                     arms[j].gameObject.SetActive(grip);

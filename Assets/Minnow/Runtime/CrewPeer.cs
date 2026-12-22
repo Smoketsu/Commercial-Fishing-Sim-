@@ -133,7 +133,7 @@ namespace Minnow
             if(IsServer && info.Receive.SenderClientId==OwnerClientId)
                 SeaTrial.Active.HandleShip(Key,epoch,click,job,alt);
         }
-        // data: a ShipPacket, about 450 bytes. Every packet is complete, so a lost one needs no repair.
+        // data: a ShipPacket, about 450 bytes, or 850 with a full trawl bag loose on deck. Every packet is complete, so a lost one needs no repair.
         [Rpc(SendTo.NotServer,RequireOwnership=true)]
         public void ShipChangeRpc(byte[] data,RpcParams info=default)
         {
