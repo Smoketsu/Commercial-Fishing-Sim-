@@ -15,7 +15,8 @@ namespace Minnow.Longline
         public bool Lifted;
         V throwVelocity, leadVelocity, tailVelocity;
         int liftTick;
-        const float Pendant=16;
+        // Buoy line length in metres. Charted water is deeper, so the crew ties on a third more than the depth.
+        float Pendant(V anchor)=>Fit.Charted?Max(16,Bottom(anchor)*1.35f):16;
         public const float LiftLimit=1100;
         public bool TailOut=>Phase>=EndPhase.TailDown;
         public bool OnBed(V p)=>p.Y<=-Bottom(p)+.13f;
@@ -74,11 +75,11 @@ namespace Minnow.Longline
             var kick=Hull.Direction(new V(-.62f,-.6f,0));
             if(Phase==EndPhase.FloatA)
             {
-                AnchorA=Hull.World(Guide);leadVelocity=Hull.At(AnchorA)+kick;
+                AnchorA=Hull.World(Fit.Guide);leadVelocity=Hull.At(AnchorA)+kick;
                 Transition(EndPhase.LeadDown,Call.Ready);return true;
             }
             if(Phase!=EndPhase.Paying||Released==0||approach>1.65f)return false;
-            AnchorB=Hull.World(Guide);tailVelocity=Hull.At(AnchorB)+kick;
+            AnchorB=Hull.World(Fit.Guide);tailVelocity=Hull.At(AnchorB)+kick;
             Transition(EndPhase.TailDown,Call.Ready);return true;
         }
         bool FreeCross(Act a)
@@ -103,13 +104,13 @@ namespace Minnow.Longline
         {
             p=Surface(p+Flow*Dt);
             var d=p-anchor;float height=d.Y;d.Y=0;
-            float radius=Sqrt(Max(0,Pendant*Pendant-height*height));
+            float radius=Sqrt(Max(0,Pendant(anchor)*Pendant(anchor)-height*height));
             if(d.Length()>radius)p=Surface(anchor+V.Normalize(d)*radius);
             return p;
         }
         void AdvanceEnds(V guide)
         {
-            if(Handler!=0&&!InReach(Crew[Handler].Pos,Control))ReturnMarker(Handler);
+            if(Handler!=0&&!InReach(Crew[Handler].Pos,Fit.Control))ReturnMarker(Handler);
             if(Phase==EndPhase.CastA||Phase==EndPhase.CastB)
             {
                 bool first=Phase==EndPhase.CastA;
@@ -139,7 +140,7 @@ namespace Minnow.Longline
             var d=end-guide;d.Y=0;
             float reach=d.Length();
             float excess=Max(0,reach-(Material-Released*Spacing)-.8f);
-            Load=Min(6000,excess*880);
+            Load=Min(Fit.Hold,excess*880);
             Reaction=d*(Load/Max(.01f,reach));Lead=end;
         }
         // Limit movement while the next tie is sinking. Keep bottomed spans on the bed.

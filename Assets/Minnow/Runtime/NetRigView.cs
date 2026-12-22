@@ -24,21 +24,22 @@ namespace Minnow
         readonly List<int> indices=new List<int>(55000);
         readonly Vector3[] upper=new Vector3[NetGear.MaxNodes+1],lower=new Vector3[NetGear.MaxNodes+1];
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
-        Material Paint(Shader shader,string name,Color tint,float metal=.15f)
+        // Shared with LineKitView. keep: list that owns the material and later destroys it.
+        internal static Material Paint(List<Material> keep,Shader shader,string name,Color tint,float metal=.15f)
         {
-            var m=new Material(shader){name="Net • "+name,enableInstancing=true};
+            var m=new Material(shader){name="Rig • "+name,enableInstancing=true};
             if(m.HasProperty("_BaseColor"))m.SetColor("_BaseColor",tint);
             else m.color=tint;
             if(m.HasProperty("_Metallic"))m.SetFloat("_Metallic",metal);
             if(m.HasProperty("_Smoothness"))m.SetFloat("_Smoothness",.36f);
-            paints.Add(m);return m;
+            keep.Add(m);return m;
         }
-        static Transform Group(Transform parent,string name,Vector3 pos)
+        internal static Transform Group(Transform parent,string name,Vector3 pos)
         {
             Transform t=new GameObject(name).transform;
             t.SetParent(parent,false);t.localPosition=pos;return t;
         }
-        static Transform Part(Transform parent,PrimitiveType shape,Material mat,Vector3 pos,Vector3 size)
+        internal static Transform Part(Transform parent,PrimitiveType shape,Material mat,Vector3 pos,Vector3 size)
         {
             GameObject obj=GameObject.CreatePrimitive(shape);
             var col=obj.GetComponent<Collider>();
@@ -49,7 +50,7 @@ namespace Minnow
         }
         Transform Box(Material m,Vector3 p,float x,float y,float z)=>
             Part(root,PrimitiveType.Cube,m,p,new Vector3(x,y,z));
-        static Transform Pipe(Transform parent,Material m,Vector3 a,Vector3 b,float radius)
+        internal static Transform Pipe(Transform parent,Material m,Vector3 a,Vector3 b,float radius)
         {
             Vector3 d=b-a;
             var t=Part(parent,PrimitiveType.Cylinder,m,(a+b)*.5f,new Vector3(2*radius,d.magnitude*.5f,2*radius));
@@ -61,15 +62,15 @@ namespace Minnow
             root=Group(hull,"Port net station",Vector3.zero);
             Shader lit=Shader.Find("HDRP/Lit");
             if(!lit)lit=ship.panel.sharedMaterial.shader;
-            iron=Paint(lit,"Steel",new Color(.49f,.58f,.61f),.65f);
-            blue=Paint(lit,"Enamel",new Color(.045f,.26f,.33f));
-            gold=Paint(lit,"Warning",new Color(1,.64f,.075f));
-            orange=Paint(lit,"Corks",new Color(1,.25f,.035f),0);
-            rubber=Paint(lit,"Rubber",new Color(.044f,.058f,.066f),0);
-            white=Paint(lit,"Tape",new Color(.96f,.95f,.76f));
-            twine=Paint(lit,"Web",new Color(.045f,.24f,.21f),0);
-            red=Paint(lit,"Stop",new Color(.93f,.038f,.02f));
-            green=Paint(lit,"Armed",new Color(.08f,.96f,.41f));
+            iron=Paint(paints,lit,"Steel",new Color(.49f,.58f,.61f),.65f);
+            blue=Paint(paints,lit,"Enamel",new Color(.045f,.26f,.33f));
+            gold=Paint(paints,lit,"Warning",new Color(1,.64f,.075f));
+            orange=Paint(paints,lit,"Corks",new Color(1,.25f,.035f),0);
+            rubber=Paint(paints,lit,"Rubber",new Color(.044f,.058f,.066f),0);
+            white=Paint(paints,lit,"Tape",new Color(.96f,.95f,.76f));
+            twine=Paint(paints,lit,"Web",new Color(.045f,.24f,.21f),0);
+            red=Paint(paints,lit,"Stop",new Color(.93f,.038f,.02f));
+            green=Paint(paints,lit,"Armed",new Color(.08f,.96f,.41f));
 
             Vector3 axle=new Vector3(-1.68f,.84f,-4.96f);
             Box(blue,NetGear.Drum.Centre.U()+Y*(-.54f),.96f,.18f,.74f);

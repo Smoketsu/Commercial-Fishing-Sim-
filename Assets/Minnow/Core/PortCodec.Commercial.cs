@@ -63,7 +63,7 @@ namespace Minnow
             if(format!=Format.Public)t.CommitId=new Guid(r.ReadBytes(16));
             int n=r.ReadByte();Check(n>=1 && n<=3);
             for(int i=1;i<n;i++)t.targets.Add(r.ReadInt32());
-            n=r.ReadByte();Check(n<=4);
+            n=r.ReadByte();Check(n<=5); // One order for each Installation.
             for(int i=0;i<n;i++)t.purchases.Add(new Purchase(r.ReadByte(),r.ReadByte(),r.ReadInt32(),
                 (Installation)r.ReadByte(),r.ReadInt32()));
             if(format==Format.Public)
@@ -154,8 +154,7 @@ namespace Minnow
                 Check(d.Packed>=0 && d.Packed>>(3*d.Boxes.Length)==0);
                 for(int k=0;k<d.Boxes.Length;k++)Check(ValidRod(d.InBox(k),d.Boxes[k]) && d.InBox(k)>0);
                 Check(ValidRod(d.LooseCount,d.LooseCents));
-                bool Permitted(MarketFish kind)=>owned.Contains(kind==MarketFish.Cod || kind==MarketFish.Halibut?
-                    Installation.Rack:Installation.Net);
+                bool Permitted(MarketFish kind)=>Commercial.Permits(kind,owned.Contains);
                 Check(d.Cargo.All(x=>Permitted(x.Kind)) && d.Items.All(x=>Permitted(x.Kind)));
                 cash=d.Closing;credit+=d.Credit;
                 if(i%3==2 && !unpaid)

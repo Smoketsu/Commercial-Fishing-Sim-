@@ -16,6 +16,7 @@ Give real dimensions in the request. Then in Unity choose **Minnow → Import As
 | `name` | Model name, letters and digits only | required |
 | `request` | What to make | required for a new model |
 | `--change` | What to change on an existing model | none |
+| `--picture` | Reference picture to show Astra, `.png` or `.jpg`. Repeat it for more. Pictures are sent to OpenAI and not saved with the model | none |
 | `--tris` | Triangle budget for the whole model | 8000, or the saved budget |
 | `--size` | Texture width and height in pixels | 1024 |
 | `--rounds` | How many times Astra reviews its own pictures | 2 |
@@ -49,4 +50,4 @@ Give real dimensions in the request. Then in Unity choose **Minnow → Import As
 
 ## Safety
 
-Astra's scripts are code written by an outside AI, so they run inside Codex's sandbox. A script can read only Python, Blender, Codex's program files and this tool. It can write only to one temporary folder, and it has no network. Before each script runs, `build.py` tries to open a private file in the home folder and to reach the network. If either works, it stops and the script is not run. The import check in `build.py` only catches mistakes.
+Astra's scripts are code written by an outside AI, so they run inside Codex's sandbox. A script can read only Python, Blender, Codex's program files and `build.py`. It can write only to one temporary folder, and it has no network. Before each script runs, `build.py` tries to open a private file in the home folder and to reach the network. If either works, it stops and the script is not run. The import check in `build.py` only catches mistakes.

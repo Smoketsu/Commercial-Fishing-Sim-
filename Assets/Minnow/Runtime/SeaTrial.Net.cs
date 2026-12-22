@@ -82,15 +82,6 @@ namespace Minnow
             netLast=netNow=default;netPractice=false;
             sim.FitNet(false);
         }
-        void ConfigureNet(bool enabledRig)
-        {
-            RemoveNet();
-            net.NetworkConfig.ProtocolVersion=Protocol;
-            if(!enabledRig)return;
-            net.NetworkConfig.ProtocolVersion=NetPracticeProtocol;
-            netPractice=true;
-            sim.FitNet(true);
-        }
         public void HandleNet(ulong id,NetOrder order,int revision,int seenEpoch)
         {
             if(!netPractice || !net.IsServer || !Sailing || company!=null || returnClock.Active || seenEpoch!=epoch)return;
