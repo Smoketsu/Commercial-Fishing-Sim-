@@ -51,7 +51,7 @@ namespace Minnow
                 return;
             }
             if(ScreenState==PortView.Waiting) {saleHeld=0;jump=false;Unlock();waiting=true;return;}
-            if(waiting) {waiting=false;if(!AtPier && !menu) Lock();}
+            if(waiting) {waiting=false;if((!AtPier || ashore) && !menu) Lock();}
             if(DeskInput())
             {
                 if(reviewing)
@@ -59,6 +59,7 @@ namespace Minnow
                     if(k.escapeKey.wasPressedThisFrame)reviewing=false;
                     else PlotInput(k,mouse);
                 }
+                else HarborInput(k,mouse);
                 return;
             }
             if (k.escapeKey.wasPressedThisFrame || k.f1Key.wasPressedThisFrame)
@@ -166,7 +167,7 @@ namespace Minnow
                 cmd.Panel=1;if(k.qKey.isPressed)cmd.Keys|=Buttons.Brace;
                 jump=false;return cmd;
             }
-            if (k!=null && Application.isFocused && !menu && !wheel && ScreenState==PortView.Sailing)
+            if (k!=null && Application.isFocused && !menu && !wheel && (ScreenState==PortView.Sailing || Walking))
             {
                 cmd.Panel=(byte)(k.bKey.isPressed ? 2:k.nKey.isPressed ? 1:0);
                 cmd.X=(k.dKey.isPressed ? 1:0)-(k.aKey.isPressed ? 1:0);
@@ -206,7 +207,7 @@ namespace Minnow
             }
             var tilt=s.Local ? Quaternion.Slerp(horizon,f.Rotation.U(),HullTilt(s)) : Quaternion.identity;
             Vector3 up=s.Local ? f.Rotation.U()*Vector3.up : Vector3.up;
-            bool standing=(s.Mode==Mode.Helm || s.Mode==Mode.Deck) && s.Duck==0;
+            bool standing=(s.Mode==Mode.Helm || s.Afoot) && s.Duck==0;
             float target=standing ? Deck.Eye(view.heightTrial) : s.Height-.15f;
             eyeHeight=Mathf.MoveTowards(eyeHeight,target,Time.deltaTime*4.2f);
             eyes.transform.SetPositionAndRotation(s.World(f).U()+up*eyeHeight,tilt*Quaternion.Euler(pitch,yaw,0));
@@ -252,14 +253,15 @@ namespace Minnow
                 GUILayout.Label("<b> TIN MINNOW    /    FULL LOOP    0.9 </b>");
 #endif
                 GUILayout.Space(8);
+                GUI.enabled=!Busy; // Locks the text too, so it cannot change while a join code is looked up.
                 GUILayout.Label("Callsign    /    Use the same name to rejoin");
                 skipper=GUILayout.TextField(skipper,16);
                 GUILayout.Label("Host save slot    /    New name for a new company");
                 slotName=GUILayout.TextField(slotName,16);
-                GUILayout.Label("Host IPv4 address");
+                GUILayout.Label("Host's join code    /    Or their IPv4 address");
                 address=GUILayout.TextField(address,48);
-                GUILayout.Label("UDP port");port=GUILayout.TextField(port,5);
-                GUI.enabled=!running && !net.ShutdownInProgress;
+                GUILayout.Label("UDP port    /    Not used with a join code");port=GUILayout.TextField(port,5);
+                online=GUILayout.Toggle(online,"Host online    /    Code is on the desk and in F1");
 #if MINNOW_COMMERCIAL
                 ledgerOnly=GUILayout.Toggle(ledgerOnly,"Host simulated fittings in this trial slot");
 #endif
@@ -291,7 +293,7 @@ namespace Minnow
                 if(GUILayout.Button("Join Blue Heron",GUILayout.Height(30))) Connect(false,heronRig:true);
                 GUILayout.EndHorizontal();
                 GUI.enabled=true;
-                if (running && GUILayout.Button("Cancel")) net.Shutdown();
+                if ((running || dialing) && GUILayout.Button("Cancel")) CancelStart();
                 GUILayout.Label(status);
                 GUILayout.EndArea();return;
             }
@@ -309,6 +311,7 @@ namespace Minnow
                     PaintPlot();
                     if(GUI.Button(new Rect(width/2-78,height-27,156,25),"Close chart    Esc"))reviewing=false;
                 }
+                else if(Walking)QuayHud();
                 else Desk(width,height);
                 return;
             }
@@ -350,6 +353,7 @@ namespace Minnow
             if(!menu)return;
             GUILayout.BeginArea(new Rect(width-365,20,345,Mathf.Min(740,height-28)),GUI.skin.box);
             GUILayout.Label("<b>SEA TRIALS     /     F1 to resume</b>");
+            JoinCodeRow();
             if(GUILayout.Button(deckOptions ? "Back to trial controls":"HUD, captions and sound mix")){deckOptions=!deckOptions;voiceSettings=false;}
             if(deckOptions){DeckOptions();GUILayout.EndArea();return;}
             if(GUILayout.Button(voiceSettings ? "Back to trial controls":"Crew voice and per-player volume"))voiceSettings=!voiceSettings;

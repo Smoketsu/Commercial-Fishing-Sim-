@@ -1,0 +1,162 @@
+using System;
+using System.IO;
+using System.IO.Compression;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    // Where everything is aboard the Northbound when she sails in the main game.
+    // Deck metres from the middle of the boat: +X starboard, +Y up from the main deck, +Z forward.
+    // The R6 model and Walk.json measure forward from the transom instead, so model F = deck Z + Mid.
+    public static class NorthboundHull
+    {
+        public const float Mid=17;                   // Distance from the transom to the deck origin.
+        public const float Width=9;                  // Rail to rail.
+        public const float Length=34;                // Transom to stem.
+        public const float Low=-2.85f;               // Lower deck: engine room, cold hold, live wells, sorting room.
+        public const float Fore=2.38f;               // Foredeck.
+        public const float Bridge=3.15f;             // Bridge deck.
+        public const float Rail=1.1f;                // Jump higher than this above a weather deck to go over the side.
+        const float step=.35f;                       // Tallest ledge the feet follow in one tick.
+        const float headroom=.75f;                   // How far the feet can leave an indoor deck before the head hits the next.
+        // How she floats and drives. Vessel.Drive and the stability check use the same numbers.
+        public const float DryKg=380000;             // Empty weight. Trial value: hull volume at her marked waterline, less fuel and stores.
+        public const float Float=1.06f;              // Height of the main deck above flat water, from the R6 model.
+        public const float Keel=-3.3f;               // Height of the buoyancy probes. The real keel is at -3.82.
+        public const float Draft=-Keel-Float;        // Depth of those probes at rest.
+        public const float Damping=3.2f;             // How quickly heave, roll and pitch die out, 1/s.
+        public const float Thrust=150000;            // Full ahead, newtons. With DragScale this gives about 10 knots.
+        public const float DragScale=.35f;           // Water drag per kilogram against Tin Minnow's. Heavy boats coast.
+        public const float RudderForce=45000;        // Newtons at the stern for each m/s of flow past the rudder.
+        public const float SternArm=16;              // Middle of the boat to the rudder, metres.
+        public const float YawDamping=45;            // Resistance to turning per kilogram, m2/s.
+        public static readonly V Inertia=new V(99,102,9.6f); // Resistance to pitch, yaw and roll per kilogram, m2.
+
+        // Points below come from Stations.json and Walk.json. At turns [starboard, up, forward of the transom] into deck metres.
+        static V At(float s,float u,float f)=>new V(s,u,f-Mid);
+        public static readonly V Pilot=At(.95f,Bridge,8.8f);    // Beside the captain's chair, where a person can stand.
+        public static readonly V Ladder=At(-2,-1.01f,-.3f);     // Waterline middle of the recovery ladder.
+        public static readonly V Landing=At(-2,0,.8f);
+        public static readonly V Sill=At(-2,.15f,-.37f);
+        public static readonly V Ring=At(-3.3f,0,1.3f);         // Feet of someone taking the life ring.
+        public static readonly V Service=At(1.65f,Low,8.5f);    // Engine room: intake, bilge pump, patches, breaker.
+        public static readonly V PortSeam=At(-1.5f,Low,5),StarboardSeam=At(1.8f,Low,5); // Hull seams either side of the diesel.
+        public static readonly V ToteHome=At(-3.4f,Tote.HalfHeight,13);
+        public static readonly V Brake=At(1.53f,0,17.85f);      // Winch controls. The hand on them raises, hauls and lowers a pot.
+        public static readonly V Guide=At(3.65f,0,18.1f);        // At the rail beside the pot launcher, with the hook.
+        public static readonly V Launcher=At(6.8f,0,19.9f);     // Where a buoy floats while its pot is worked.
+        public static readonly V Sorting=At(1.25f,0,20.2f);     // Inboard side of the sorting table.
+        public static readonly V Intake=At(2.07f,0,22.9f);       // Hatch that lowers a basket to the hold.
+        public static readonly V Receiver=At(.9f,Low,24.15f);     // Under that hatch.
+        public static readonly V Valve=At(-.75f,Low,19.55f);    // Return pipe of the live wells.
+        public static V Well(int i)=>At(i<2?-.9f:.9f,Low,i%2==0?16.91f:18.83f); // Aisle beside live well i, 0-3.
+        // Inside ladders as pairs of standing points, bottom first.
+        public static readonly V[] Ladders={At(2.82f,Low,10.95f),At(2.82f,0,11.75f),At(-3,0,25.6f),At(-3,Fore,27.25f)};
+        public static readonly Interaction[] Stations={
+            // Index 1 must stay the chart. Callouts.Point reads it by number.
+            new Interaction(Fixture.Lamp,At(1.7f,Bridge,6.4f),.6f),
+            new Interaction(Fixture.Chart,At(.9f,Bridge,5.75f),.75f),
+            new Interaction(Fixture.Helm,Pilot,1.1f),
+            new Interaction(Fixture.Ring,Ring,1),
+            new Interaction(Fixture.Hatch,Service,.88f)
+        };
+        public static readonly Block[] Blocks=Build();
+        // name, then port, starboard, aft and forward edges in model metres, then bottom and top.
+        static Block Slab(string name,float l,float r,float a,float b,float low,float high)=>
+            new Block(name,(l+r)/2,(low+high)/2,(a+b)/2-Mid,r-l,high-low,b-a);
+        // Only thrown things and people in the air meet these. Walking uses the map.
+        static Block[] Build()=>new[]{
+            Slab("Deck plate",-4.5f,4.5f,.05f,32,-.3f,-.03f),    // Nobody reaches through the deck into the hold.
+            Slab("Port rail",-4.7f,-4.45f,0,26,0,Rail),
+            Slab("Starboard rail aft",4.45f,4.7f,0,18.6f,0,Rail),
+            Slab("Starboard rail forward",4.45f,4.7f,21.4f,26,0,Rail),
+            Slab("Pot launcher",1.92f,4.7f,18.8f,21.2f,0,.9f),
+            Slab("Transom port",-4.5f,-2.6f,-.06f,.06f,0,Rail),
+            Slab("Transom starboard",-1.4f,4.5f,-.06f,.06f,0,Rail),
+            Slab("House port",-2.75f,-2.6f,1.2f,10.3f,0,6),
+            Slab("House starboard",3.35f,3.5f,1.2f,10.3f,0,6),
+            Slab("House aft port",-2.75f,-.6f,1.2f,1.35f,0,6),
+            Slab("House aft starboard",.6f,3.5f,1.2f,1.35f,0,6),
+            Slab("House front port",-2.75f,-.5f,10.1f,10.35f,0,6),
+            Slab("House front starboard",.5f,3.5f,10.1f,10.35f,0,6),
+            Slab("House roof",-2.75f,3.5f,1.2f,10.35f,6,9),
+            Slab("Bridge deck",-1.05f,3.5f,1.2f,10.35f,2.8f,3.1f),
+            Slab("Pot rack",-2.2f,2.2f,11.6f,16,0,2.2f),
+            Slab("Crane post",-2.3f,-1.3f,17.9f,19.1f,0,5),
+            Slab("Winch controls",1.27f,1.81f,18.19f,18.43f,0,1.23f),
+            Slab("Davit",4.1f,5.1f,18.5f,19.7f,0,3.3f),
+            Slab("Intake hatch",1.75f,3.8f,22,24.8f,0,1.2f),
+            Slab("Forecastle aft",-4.4f,4.4f,26.4f,30,0,Fore),
+            Slab("Forecastle middle",-3.4f,3.4f,30,32,0,Fore),
+            Slab("Forecastle stem",-1.8f,1.8f,32,33.4f,0,Fore)
+        };
+        public static V Spawn(int slot)=>At(slot%2==0?-.7f:.7f,0,10.65f)+V.UnitX*((slot/2-1)*.62f*(slot%2==0?1:-1));
+
+        // Heights a person can stand at, for every 5 cm of the ship. See NorthboundMap.
+        static readonly byte[] map=Unpack();
+        static byte[] Unpack()
+        {
+            var data=new byte[NorthboundMap.Layers*NorthboundMap.Long*NorthboundMap.Wide];
+            using var source=new DeflateStream(new MemoryStream(Convert.FromBase64String(NorthboundMap.Data)),CompressionMode.Decompress);
+            for(int n=0;n<data.Length;)
+            {
+                int got=source.Read(data,n,data.Length-n);
+                if(got==0)throw new InvalidDataException("Northbound deck map");
+                n+=got;
+            }
+            return data;
+        }
+        // The deck at or below the feet, or NaN where nobody can stand. Someone falling past the edge of a hatch does
+        // not see the deck underneath: they must come within a step of it first.
+        static float Footing(V p)
+        {
+            int i=(int)MathF.Floor((p.Z+Mid)/NorthboundMap.Cell),j=(int)MathF.Floor((p.X-NorthboundMap.Side)/NorthboundMap.Cell);
+            if(i<0 || i>=NorthboundMap.Long || j<0 || j>=NorthboundMap.Wide)return float.NaN;
+            for(int n=0;n<NorthboundMap.Layers;n++) // Highest first.
+            {
+                int b=map[(n*NorthboundMap.Long+i)*NorthboundMap.Wide+j];
+                if(b==0)break;
+                float h=NorthboundMap.Low+b*NorthboundMap.Cell,least=MathF.Min(p.Y-step,Storey(p));
+                if(b==(int)MathF.Round((Fore-NorthboundMap.Low)/NorthboundMap.Cell))h=Fore; // 2.38 is not a whole cell.
+                if(b>=NorthboundMap.Ramp)
+                {
+                    b-=NorthboundMap.Ramp;var r=NorthboundMap.Ramps;
+                    h=r[b,1]+(r[b,3]-r[b,1])*Math.Clamp((p.Z+Mid-r[b,0])/(r[b,2]-r[b,0]),0,1);
+                    if(Storey(p)<=r[b,3])least=Low; // An open stairwell, unless it belongs to a storey below.
+                }
+                if(h<=p.Y+step)return h>=least?h:float.NaN;
+            }
+            return float.NaN;
+        }
+        static bool House(V p)=>p.X>-2.75f && p.X<3.5f && p.Z>1.2f-Mid && p.Z<10.35f-Mid;
+        static bool Bow(V p)=>p.Z>26.2f-Mid && Supported(p);
+        // Deck of the storey that holds the feet.
+        static float Storey(V p)=>p.Y<-.5f?Low:House(p) && p.Y>2.8f?Bridge:Bow(p) && p.Y>2?Fore:0;
+        public static float Floor(V p)
+        {
+            float h=Footing(p);
+            return float.IsNaN(h)?Storey(p):h;
+        }
+        public static bool Supported(V p)=>MathF.Abs(p.X)<=MathF.Min(Width/2,HalfBeam(p.Z)-.3f) && p.Z>=-Mid && p.Z<=33.4f-Mid;
+        public static bool InHold(V p)=>p.Y<-.2f && MathF.Abs(p.X)<3.6f && p.Z>1-Mid && p.Z<31-Mid;
+        public static bool Indoors(V p)=>InHold(p) || House(p) || Bow(p) && p.Y<1.9f;
+        // Can a person not stand or fly with their feet at p?
+        public static bool Stops(V p)
+        {
+            float deck=Storey(p);bool inside=Indoors(p);
+            if(inside || p.Y<deck+Rail && Supported(p))
+            {
+                float h=Footing(p);
+                return float.IsNaN(h) || p.Y<h-step || inside && p.Y>h+headroom;
+            }
+            foreach(var block in Blocks)if(block.Contains(p,.25f,1.78f))return true;
+            return false;
+        }
+        // Half width of the hull at the waterline plus room for a swimmer. z: deck metres.
+        public static float HalfBeam(float z)
+        {
+            float q=Math.Clamp((z-9.5f)/7.6f,0,1); // 0 at the shoulder, 1 at the stem.
+            return .32f+4.6f*(1-MathF.Pow(q,3.2f));
+        }
+    }
+}

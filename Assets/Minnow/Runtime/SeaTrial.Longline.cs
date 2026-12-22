@@ -236,6 +236,7 @@ namespace Minnow
                 for(int i=0;i<BottomGround.All.Length;i++)
                     if(BottomGround.All[i].Species==kind && (best<0 ||
                         Inlet.Range(at,BottomGround.All[i].Point)<Inlet.Range(at,BottomGround.All[best].Point)))best=i;
+                if(best<0)return; // None in this region.
                 var g=BottomGround.All[best];float range=Inlet.Range(at,g.Point);
                 Row(range<=BottomGround.Width?$"{kind}   On {g.Name}   {Soundings.Depth(at):F0} m deep":
                     $"{kind}   {g.Name}   {range:F0} m   {Soundings.Bearing(g.Point-at):000}°",seaGlass);

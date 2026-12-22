@@ -9,10 +9,10 @@ namespace Minnow
     public static class SeaMotion
     {
         // The climb is drawn for Tin Minnow's ladder. Carry moves the whole pose to the ladder of this boat.
-        // p: climb progress from 0 in the water to 1 on deck. The Blue Heron starts .5 m lower and goes over a
-        // rail .95 m higher, so the lift grows with the climb and fades out on the step down.
+        // p: climb progress from 0 in the water to 1 on deck. A bigger boat starts lower and may have a higher rail
+        // (the Blue Heron .5 m and .95 m), so the lift grows with the climb and fades out on the step down.
         public static V Carry(float p)=>Deck.Big ? new V(Deck.Ladder.X-Deck.SmallLadder.X,
-            (Deck.Ladder.Y-Deck.SmallLadder.Y+1.45f*Ease((p-.139f)/.68f))*(1-Ease((p-.835f)/.165f)),
+            (Deck.Ladder.Y-Deck.SmallLadder.Y+(Deck.Sill.Y-.15f+Deck.SmallLadder.Y-Deck.Ladder.Y)*Ease((p-.139f)/.68f))*(1-Ease((p-.835f)/.165f)),
             Deck.Ladder.Z-Deck.SmallLadder.Z):V.Zero;
         public static float Ease(float t)
         {

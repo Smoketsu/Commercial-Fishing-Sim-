@@ -46,6 +46,7 @@ namespace Minnow
                 if(!Marked)return;
                 Strip(width);
                 if(!Allowed || trial.latest.RecoveryClock.Active)return;
+                if(trial.Walking)return;
                 bool pier=trial.AtPier; // In port with the desk on screen. Otherwise at sea.
                 if(pier && !trial.reviewing && GUI.Button(new Rect(8,20,146,28),open?"Close test tools":"Open test tools"))open=!open;
                 if(pier?open && !trial.reviewing:trial.menu)
@@ -56,7 +57,7 @@ namespace Minnow
                 GUILayout.BeginArea(new Rect(408,40,320,196),GUI.skin.box);
                 GUILayout.Label("<b> TEST COMPANY    /    Separate saves </b>");
                 GUILayout.Label("Add money, fit any gear, pick the day, weather and time, and sail alone. Uses the callsign, slot, address and port on the left.");
-                GUI.enabled=!trial.running && !trial.net.ShutdownInProgress;
+                GUI.enabled=!trial.Busy;
                 if(GUILayout.Button("Host test company    /    Start or resume",GUILayout.Height(32)))trial.HostTestSession();
                 if(GUILayout.Button("Join a friend's test company",GUILayout.Height(28)))trial.JoinTestSession();
                 GUI.enabled=true;

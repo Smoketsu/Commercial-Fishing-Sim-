@@ -146,7 +146,8 @@ namespace Minnow
         void OnDisable()=>LightHelm(null);
         void OnDestroy(){if(helmSpot)Destroy(helmSpot.gameObject);heron?.Dispose();}
 
-        public void Mooring(bool tied)
+        // port: she lies at the quay between trips. The stern line then keeps clear of the gangway.
+        public void Mooring(bool tied,bool port=false)
         {
             for(int i=0;i<2;i++)
             {
@@ -154,7 +155,7 @@ namespace Minnow
                 rope.gameObject.SetActive(tied);
                 if(!tied) continue;
                 int end=i==0 ? -1:1;
-                var post=Harbor.Berth.U()+new Vector3(-11.77f,1,end*14);
+                var post=Harbor.Berth.U()+new Vector3(-11.77f,1,port && end<0?-5.02f:end*14);
                 // Use the nearest corner for each post, including stern-first arrivals.
                 var local=hull.InverseTransformPoint(post);
                 var corner=Deck.Big?new Vector3(3.35f,.97f,7):new Vector3(2,.72f,4.4f); // Tops of the side rails.
