@@ -69,10 +69,10 @@ The launch, in `Core/TowLaunch.cs`:
 | `Stern` | 0 or 1 | 1 when the line goes to the boat's stern, 0 for the bow. The launch uses the end nearer deep water |
 | `Point`, `Velocity`, `Heading` | m, m/s, degrees | Where she is, how she moves, and where her bow points |
 | `room` | 40 m, then 28 (Tin Minnow) or 34 (Blue Heron) | Deep water the launch looks for past the edge of the shallows. With less she isn't sent |
-| `blocked` | | Past the goal with shallows close ahead. She stops there, and lets go once the boat is clear |
+| `blocked` | | The boat is free, and the launch is past the goal with shallows close ahead. She stops there, and lets go once the boat is clear |
 | `Course`, `Goal`, `Entry` | degrees, m, m | Bearing to deep water, where the boat is let go once she also has 1 m under the keel and nothing touches, and where the launch came from |
 | `Watch.Tug` | | Host only: the launch |
-| `Watch.Held`, `HeldAt` | | Host only: the boat is dug in, and where. Freed when the line pulls hard |
+| `Watch.Held`, `HeldAt` | | Host only: the boat is dug in, and where. Freed when the line pulls hard, and whenever a tow ends, so nobody is stuck for good |
 | `TowImage.Tick`, `Epoch`, `Held`, `State` | | Message to guests: when it was sent, which trial, whether she is dug in, and the launch |
 
 ## A new region
@@ -85,4 +85,5 @@ Its `Depth` must end with `Min(Shoals.Shelve(p,gap), ...)`, where `gap` is the d
 - There are no shoals away from the shores yet.
 - If no straight way to deep water exists, no launch comes, but calling her frees the boat to go astern. None of the 105 groundings tested along the Gull Inlet mainland needed this.
 - The tow is not tuned for the Northbound, which cannot be sailed in the main game yet. In a trial run the pull heeled her too far.
+- In a very narrow corner a tow can take the full 90 seconds. That was 3 of 3,322 shore corners tried, and all of those boats floated free.
 - The launch passes through piers, islands and other gear if they are in her way. She picks a course over open water to avoid it.

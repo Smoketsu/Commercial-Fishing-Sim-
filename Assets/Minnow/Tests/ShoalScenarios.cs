@@ -162,7 +162,7 @@ namespace Minnow
                         {
                             h.TowAt=tug.Cleat;h.Tow=tug.Pull(h.Pose);
                             if(tug.Breaking(h.Pose))h.Anchor=null;
-                            h.Step();tug.Step(h.Pose,false,Soundings.Depth);
+                            h.Step();tug.Step(h.Pose,false,h.Anchor!=null,Soundings.Depth);
                             if(tug.Stage==TowStage.None)break;
                             Check(tug.Stage==seen || tug.Stage==seen+1,who+"stages in order");
                             if(tug.Stage==TowStage.Leaving && seen!=tug.Stage)
@@ -193,7 +193,7 @@ namespace Minnow
                         {
                             h.TowAt=tug.Cleat;h.Tow=tug.Pull(h.Pose);
                             if(tug.Breaking(h.Pose))h.Anchor=null;
-                            h.Step();tug.Step(h.Pose,false,Flats);seen=tug.Stage;
+                            h.Step();tug.Step(h.Pose,false,h.Anchor!=null,Flats);seen=tug.Stage;
                             if(seen==TowStage.Towing)pulled++;
                         }
                         Check(seen==TowStage.Leaving && pulled<4400,$"{boat} towed off the flat, deep to {end}: {pulled} ticks");
@@ -208,13 +208,13 @@ namespace Minnow
             var past=new Frame(line.Goal+V.UnitY*.8f,beached.Rotation,V.Zero,V.Zero,V.Zero); // As far out as she needs to go.
             line.Stage=TowStage.Towing;line.Ticks=0;
             var clear=line;                                   // The same tow, over deep water.
-            clear.Step(past,false,p=>9);Check(clear.Stage==TowStage.Leaving,"lets go over deep water");
-            line.Step(past,false,p=>1.2f);Check(line.Stage==TowStage.Towing,"holds on over the shallows");
+            clear.Step(past,false,false,p=>9);Check(clear.Stage==TowStage.Leaving,"lets go over deep water");
+            line.Step(past,false,false,p=>1.2f);Check(line.Stage==TowStage.Towing,"holds on over the shallows");
             var pitched=new Frame(past.Origin,Quaternion.Concatenate(Quaternion.CreateFromYawPitchRoll(0,.4f,0),past.Rotation),V.Zero,V.Zero,V.Zero);
             Check(Shoals.Under(pitched,p=>1.75f,out _)>=Shoals.Shoaling && Shoals.Touches(pitched,p=>1.75f,out _),"level water enough, but her end is down");
             var tilted=line;tilted.Ticks=0;
-            tilted.Step(pitched,false,p=>1.75f);Check(tilted.Stage==TowStage.Towing,"holds on while an end touches");
-            for(int i=0;i<4500;i++)line.Step(past,false,p=>1.2f);
+            tilted.Step(pitched,false,false,p=>1.75f);Check(tilted.Stage==TowStage.Towing,"holds on while an end touches");
+            for(int i=0;i<4500;i++)line.Step(past,false,false,p=>1.2f);
             Check(line.Stage==TowStage.Leaving,"lets go after 90 seconds");
             // The hand starts and ends aboard the launch, and is on the boat to tie the line.
             var f=new Frame(new V(102,.8f,-16),Quaternion.CreateFromYawPitchRoll(-PI/2,0,0),V.Zero,V.Zero,V.Zero);
@@ -229,6 +229,81 @@ namespace Minnow
                 if(busy){across++;Check(V.Distance(feet,f.World(one.Stand))<.01f && one.Carrying(i)!=one.Tied(i),"hand ties the line");}
             }
             Check(old==deck && across>100,"hand is home again");
+        }
+        // Any water, for a Watch to sail in.
+        sealed class Chart : IPracticeWater
+        {
+            readonly Func<V,float> depth;
+            public Chart(Func<V,float> depth){this.depth=depth;}
+            public float Depth(V p)=>depth(p);
+            public bool Leg(V a,V b,float pad)=>true;
+            public bool Beam(V a,V b,float d)=>true;
+            public void Move(Population sea,V boat,float throttle,float speed){}
+            public float Clearance(V p)=>100;
+            public Population Open(int seed)=>BellWater.Map.Open(seed);
+            public Bank[] Banks=>BellWater.Map.Banks;
+            public BottomGround[] Bottom=>BellWater.Map.Bottom;
+            public HerringGround[] Herring=>BellWater.Map.Herring;
+        }
+        static void OddCorners()
+        {
+            var sea=new Flat();var none=new Command[6];
+            int runs=0,refused=0,late=0,aground=0;            // Tows tried, launches that could not come, tows given up, boats left touching.
+            // Digs her in at the origin of a chart, calls the launch and runs until she has gone.
+            void Tow(Boat boat,float heading,Func<V,float> depth,string who)
+            {
+                Deck.Use(boat);
+                var h=new Keelboat(V.Zero,heading,0){Bottom=depth,Wall=false};
+                var w=new Watch();w.Join(1);w.OpenBank(1);w.Mate.Water=new Chart(depth);
+                // The trough of a swell drops her on the bottom at speed, and she lies there until she is dug in.
+                var f=h.Pose;var low=new Frame(f.Origin-V.UnitY*1.5f,f.Rotation,V.Zero,V.Zero,V.Zero);
+                if(!Shoals.Touches(low,depth,out _))return;
+                w.Tick(none,low,new Frame(low.Origin,f.Rotation,f.Direction(V.UnitZ)*5,V.Zero,V.Zero),sea);
+                for(int i=0;i<60;i++)w.Tick(none,low,low,sea);
+                Check(w.Held,who+"dug in");runs++;
+                if(!w.Safety(1,SafetyAction.CallTow,w.Crew[0].Revision,f)){refused++;Check(!w.Held,who+"no launch, so not held");return;}
+                int towing=0;                                 // Ticks under tow.
+                for(int i=0;i<12000;i++)
+                {
+                    h.Anchor=w.Held?w.HeldAt:(V?)null;h.TowAt=w.Tug.Cleat;h.Tow=w.Tug.Pull(h.Pose);
+                    h.Step();w.Tick(none,h.Pose,h.Pose,sea);
+                    if(w.Tug.Stage==TowStage.Towing)towing++;
+                    if(w.Tug.Stage==TowStage.Leaving)
+                    {
+                        Check(!w.Held,who+"still held after the tow");
+                        if(towing>4400)late++;
+                        if(Shoals.Touches(h.Pose,depth,out _))aground++;
+                        return;
+                    }
+                }
+                Check(false,who+"the tow never ended, in "+w.Tug.Stage);
+            }
+            try
+            {
+                // Two shores that meet in a corner. The line is made fast to one side of the way out.
+                float Corner(V p){float gap=Min(11-p.X,7+p.Z);return gap<=0?0:Min(9,.0393f*gap*gap);}
+                Tow(Boat.TinMinnow,225,Corner,"corner: ");
+                Tow(Boat.TinMinnow,225,p=>Max(1.75f,Corner(p)),"corner with a floor: ");
+                Check(runs==2,"both corners dig her in");
+                foreach(var boat in new[]{Boat.TinMinnow,Boat.BlueHeron})
+                    foreach(float open in new[]{60f,90,120,180,240})      // Degrees of water in the corner.
+                        foreach(float off in new[]{3f,5,7,9})             // Metres from the boat's middle to either shore.
+                            for(int heading=0;heading<360;heading+=30)
+                                foreach(float floor in new[]{0f,Shoals.Draft+.1f})
+                                {
+                                    V left=Soundings.Unit(open/2-90),right=Soundings.Unit(90-open/2); // Straight out from either shore, water to the north.
+                                    float Shore(V p)
+                                    {
+                                        float a=V.Dot(p,-left)+off,b=V.Dot(p,-right)+off+2;
+                                        float gap=open>180?Max(a,b):Min(a,b);
+                                        return gap<=0?0:Max(floor,Min(9,.0393f*gap*gap));
+                                    }
+                                    Tow(boat,heading,Shore,$"{boat}, {open} degrees, {off} m off, heading {heading}, floor {floor}: ");
+                                }
+            }
+            finally{Deck.Use(Boat.TinMinnow);}
+            Console.WriteLine($"  {runs} corners, {refused} without a launch, {late} given up, {aground} left touching");
+            Check(runs>800 && refused==0 && late*100<runs && aground==0,"corners");
         }
         static void TowRules()
         {

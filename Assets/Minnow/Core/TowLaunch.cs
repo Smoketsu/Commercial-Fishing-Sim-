@@ -97,8 +97,9 @@ namespace Minnow
             Heading=(Heading+Math.Clamp(off,-step,step)+360)%360;
             return Abs(off)<=step;
         }
-        // Host, once a tick. f: the boat. free: she has floated off by herself. depth: the bottom of this water.
-        public void Step(Frame f,bool free,Func<V,float> depth)
+        // Host, once a tick. f: the boat. free: she has floated off by herself. held: she is still dug in.
+        // depth: the bottom of this water.
+        public void Step(Frame f,bool free,bool held,Func<V,float> depth)
         {
             if(Stage==TowStage.None)return;
             Ticks++;
@@ -132,10 +133,11 @@ namespace Minnow
                     break;
                 case TowStage.Towing:
                 {
-                    // Past the goal, the launch is near the far end of the deep water. On the way there she crosses what shallows there are.
-                    bool blocked=V.Dot(Point-Goal,way)>0 && depth(Point+way*7)<2;
-                    bool held=Stretch(f)>1.6f || blocked;  // The boat is not following, or there is no room, so she gets no further ahead.
-                    Velocity=way*Ease(V.Dot(Velocity,way),held?0:Steady,held?4:.8f);
+                    // Past the goal, the launch is near the far end of the deep water. Until the boat breaks free the line comes first, so
+                    // she crosses what shallows there are.
+                    bool blocked=!held && V.Dot(Point-Goal,way)>0 && depth(Point+way*7)<2;
+                    bool wait=Stretch(f)>1.6f || blocked;  // The boat is not following, or there is no room, so she gets no further ahead.
+                    Velocity=way*Ease(V.Dot(Velocity,way),wait?0:Steady,wait?4:.8f);
                     // Let go once the boat is out as far as she can be, with real water under all of her and no part touching.
                     if((blocked || V.Dot(Fishery.Flat(f.Origin)-Goal,way)>-1) && Shoals.Under(f,depth,out _)>=Shoals.Shoaling &&
                         !Shoals.Touches(f,depth,out _) || Ticks>Longest)Next(TowStage.Leaving);
@@ -201,8 +203,10 @@ namespace Minnow
         {
             struck=(struck || hit) && Stuck>0;
             if(struck && !Held && Stuck>25 && Tug.Stage!=TowStage.Towing){Held=true;HeldAt=Fishery.Flat(f.Origin);}
-            Tug.Step(f,!Held && Stuck==0,Bottom);
-            if(Tug.Breaking(f))Held=struck=false;
+            var was=Tug.Stage;                   // Before this tick.
+            Tug.Step(f,!Held && Stuck==0,Held,Bottom);
+            // Freed by the pull, or by the end of a tow that got nowhere, so nobody is ever stuck for good.
+            if(Tug.Breaking(f) || was==TowStage.Towing && Tug.Stage!=TowStage.Towing)Held=struck=false;
             // Under tow the engine stays out of gear, and the course hold lets go of the wheel.
             if(Tug.Stage==TowStage.Tying || Tug.Stage==TowStage.Towing){Throttle=Rudder=0;Risk.Auto=0;}
         }
