@@ -71,9 +71,10 @@ namespace Minnow.Processing
                             P(y > .4f ? stripe : rubber, .22f * MathF.Cos(a), y, .22f * MathF.Sin(a), .02f, .022f, .09f, 0, -22.5f * i);
                     }
                     Tube(blue, 0, 0, 0, .45f, .033f);
-                    Tube(metal, 0, 1.18f, 0, .027f, 1.5f); // same colour as the two arms, so all three stay when the basket is swapped
-                    foreach (int a in new[] { -1, 1 })
-                        Tube(metal, .103f * a, .61f, 0, .023f, .45f, 0, a * 27);
+                    Tube(metal, 0, 1.395f, 0, .027f, 1.07f); // same colour as the three legs, so all four stay when the basket is swapped
+                    foreach (int turn in new[] { -60, 60, 180 }) // degrees about the pole: where the detailed basket has its lifting eyes
+                        P(metal, .108f * MathF.Sin(turn * MathF.PI / 180), .627f, .108f * MathF.Cos(turn * MathF.PI / 180),
+                            .015f, .52f, .015f, -24.5f, turn, 0, "tube"); // from the eye up to the pole's lower end
                     break;
                 case "board":
                 case "bin":
@@ -198,7 +199,6 @@ namespace Minnow.Processing
                     for (int j = 0; j < 4; j++)
                         Oval(stripe, (j - 1.5f) * .026f, -.02f, .069f, .027f, .054f, .09f, -8);
                     Oval(safety, -.057f, 0, .016f, .041f, .061f, .083f, 26);
-                    Tube(dark, 0, 0, -.079f, .12f, .062f, 90);
                     break;
                 case "knife":
                     P(bright, .108f, 0, 0, .25f, .048f, .009f);
@@ -207,8 +207,12 @@ namespace Minnow.Processing
                 case "scoop":
                     P(bright, 0, 0, .1f, .17f, .035f, .23f);
                     Tube(blue, 0, 0, -.063f, .048f, .18f, 90);
-                    for (int i = 0; i < 8; i++)
-                        P(ice, .036f * (i % 4 - 1.5f), .037f, .091f * (i / 4 + .5f), .051f, .051f, .086f, 10 * i, i * 30);
+                    for (int i = 0; i < 30; i++)
+                    {
+                        // Crushed ice heaped in the blade. x: across it, z: along it, both in metres from the hand.
+                        float x = .022f * (i % 5 - 2), z = .058f + .023f * (i / 5);
+                        P(ice, x, -.012f + .03f * MathF.Cos(x * 30) * MathF.Sin((z - .04f) * 21), z, .028f, .022f, .03f, 37 * i, 71 * i, 23 * i);
+                    }
                     break;
             }
             return parts;

@@ -99,15 +99,16 @@ namespace Minnow.Longline.Editor
                 Add(root.transform,row);
             }
             // Detailed Astra models. part: the piece it belongs to. name: model. at: where its base goes. yaw: turn, degrees.
-            void Detail(string part,string name,Vector3 at,float yaw)
+            Transform Detail(string part,string name,Vector3 at,float yaw)
             {
                 if(!models.TryGetValue(part,out var root))models[part]=root=new GameObject(part);
-                Minnow.Editor.AstraModels.Place(name,root.transform,at,yaw);
+                return Minnow.Editor.AstraModels.Place(name,root.transform,at,yaw);
             }
             Detail("Rack","BaitTable",new Vector3(-2.02f,0,5.17f),180);       // hook rail toward the crew
             Detail("Rack","BaitTray",new Vector3(-2.03f,.903f,5.24f),0);      // on the table top
             Detail("Rack","LineControlBox",new Vector3(-1.59f,.735f,4.69f),90); // on the table's side, buttons toward the crew
             Detail("Wheel","LineHaulerWheel",Vector3.down*.228f,90);          // the piece turns about its middle, along the boat
+            Detail("Lever","NetLever",new Vector3(-.01f,-.112f,0),90).localScale=new Vector3(1,1.1f,1); // its plate on the box's roof, its grip at the hand
             var parts=new List<GameObject>();
             foreach(var pair in models)parts.Add(Save(pair.Value));
             station.Parts=parts.ToArray();

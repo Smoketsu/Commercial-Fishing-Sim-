@@ -69,10 +69,15 @@ namespace Minnow.Longline
             if(WetVolume)fill=WetVolume.GetComponent<UnityEngine.Light>();
             speedNeedle=Instrument(-1.12f);loadNeedle=Instrument(-.85f);leadPointer=Instrument(-.58f);
             wheel=Spawn("Wheel",DeckRoot);wheel.localPosition=new U(-2.69f,1.22f,5.22f);
-            lever=Shape(DeckRoot,new U(-1.58f,1.22f,4.69f),new U(.032f,.27f,.032f),Metal);
-            Ball(lever,new U(0,.5f,0),new U(2.5f,.29f,2.5f),Orange);
-            indicator=Ball(DeckRoot,new U(-1.56f,1.16f,4.82f),U.one*.09f,Yellow);
-            needle=Shape(DeckRoot,new U(-1.51f,1.16f,4.54f),new U(.025f,.16f,.022f),Light);
+            // All of these stand on the control box, whose roof is 1.105 m above the deck.
+            lever=Spawn("Lever",DeckRoot);lever.localPosition=new U(-1.58f,1.22f,4.69f);
+            Shape(DeckRoot,new U(-1.56f,1.112f,4.82f),new U(.052f,.007f,.052f),Metal,PrimitiveType.Cylinder);
+            indicator=Ball(DeckRoot,new U(-1.56f,1.122f,4.82f),U.one*.042f,Yellow);
+            // Line load dial facing the crew: metal case, pale face, orange pointer.
+            var face=Q.Euler(0,0,90);                            // turns a flat disc upright
+            Shape(DeckRoot,new U(-1.55f,1.16f,4.56f),new U(.12f,.012f,.12f),Metal,PrimitiveType.Cylinder).localRotation=face;
+            Shape(DeckRoot,new U(-1.544f,1.16f,4.56f),new U(.104f,.01f,.104f),Light,PrimitiveType.Cylinder).localRotation=face;
+            needle=Shape(DeckRoot,new U(-1.532f,1.16f,4.56f),new U(.005f,.088f,.009f),Orange);
             ring=Ball(DeckRoot,new U(1.7f,1,.2f),new U(.52f,.07f,.52f),Orange);
             sling=Spawn("Sling",DeckRoot);
             flagA=Spawn("A");flagB=Spawn("B");weightA=Spawn("Weight");weightB=Spawn("Weight");

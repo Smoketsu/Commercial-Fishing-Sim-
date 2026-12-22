@@ -114,7 +114,7 @@ namespace Minnow.Processing
                 }
             for (int i = 0; i < (heron ? 12 : 6); i++)
             {
-                pads[i] = Bar("stop/FFBB37", deck, Line.Point(heron, Pad, i).U() + Vector3.up * .016f, new Vector3(.59f, .035f, .61f));
+                pads[i] = Bar("stop/FFBB37", deck, Line.Point(heron, Pad, i).U() + Vector3.up * .008f, new Vector3(.59f, .019f, .61f)); // a thin mat, level with a parked tote's base
             }
             for (int i = 0; i < (heron ? 24 : 12); i++)
                 for (int j = 0; j < (heron ? 3 : 1); j++)
@@ -409,6 +409,13 @@ namespace Minnow.Processing
                 hand.localRotation = rot * Quaternion.Euler(30 + reach * 22, 0, k == 0 ? 0 : 180);
                 var start = p.Crew[i].Pos.U() + Vector3.up * (holding ? 1.07f : 1.19f)
                     + offset * (k == 0 ? -1 : 1) - rot * Vector3.forward * .09f;
+                if (holding)
+                {
+                    // Elbows out and back from the handles, so neither forearm cuts through the tote's wall.
+                    float height = start.y;              // elbow height above the deck
+                    start = hand.localPosition + offset * (k == 0 ? -.7f : .7f) - rot * Vector3.forward * .63f;
+                    start.y = height;
+                }
                 arm.localPosition = (start + hand.localPosition) * .5f;
                 var d = hand.localPosition - start;
                 arm.localRotation = Quaternion.LookRotation(d);
