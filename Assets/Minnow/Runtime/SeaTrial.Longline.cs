@@ -250,6 +250,7 @@ namespace Minnow
         }
         void ShowLine()
         {
+            if(PortKit==RailKit.Longline){ShowPortLine();return;}
             var s=Rope;
             if(s==null || latest.DayClock<0 || latest.RecoveryClock.Active){lineKitView?.Hide();return;}
             if(lineKitView==null)lineKitView=new LineKitView(view);

@@ -1,3 +1,4 @@
+using static System.MathF;
 using V=System.Numerics.Vector3;
 
 namespace Minnow.Editor
@@ -85,7 +86,7 @@ namespace Minnow.Editor
                 const float aft=Quayside.GangwayAft,fore=Quayside.GangwayFore,mid=(aft+fore)/2;
                 Begin(big?"Gangway • Blue Heron":"Gangway • Tin Minnow",default,InletMotion.Gangway,k,dock,200);
                 for(float x=-11.4f;x<end-.01f;x+=.3f)
-                    B(Shade(wood,.86f+.05f*((int)System.MathF.Round(x*10)&3)),x+.145f,Quayside.Landing-.03f,mid,.28f,.06f,fore-aft);
+                    B(Shade(wood,.86f+.05f*((int)Round(x*10)&3)),x+.145f,Quayside.Landing-.03f,mid,.28f,.06f,fore-aft);
                 B(wood,-11.48f,Quayside.Landing-.03f,mid,.16f,.06f,fore-aft);      // Closes the strip to the quay.
                 for(int s=-1;s<=1;s+=2)
                 {
@@ -95,26 +96,44 @@ namespace Minnow.Editor
                 B(ochre,end-.06f,Quayside.Landing+.004f,mid,.1f,.012f,fore-aft);   // Painted edge over the water.
                 B(ochre,(end-11.4f)/2,Quayside.Landing+.004f,aft+.06f,end+11.4f,.012f,.1f);
                 if(!big)continue;
-                V hull=Quayside.Moored(true)-Harbor.Berth+Y*HeronHull.Float; // Her deck origin.
-                foreach(var step in Quayside.Stile)
-                {
-                    float deep=step.fore-step.aft;                      // Front to back, metres.
-                    float wide=step.top>.8f?.88f:1.1f;                  // The top tread fits between the rails of her own ladder.
-                    Box(wood,hull+P(Quayside.StileX,step.top-.03f,(step.aft+step.fore)/2),P(wide,.06f,deep-.02f));
-                    Box(ochre,hull+P(Quayside.StileX,step.top+.002f,step.aft+.03f),P(wide,.008f,.04f));
-                }
-                for(int s=-1;s<=1;s+=2)
-                {
-                    V side=hull+X*(Quayside.StileX+s*.58f); // One side beam and its handrail, outside her ladder.
-                    Pole(iron,side+P(0,-.5f,-10.95f),side+P(0,.8f,-9.45f),.045f,6);
-                    Pole(iron,side+P(0,.8f,-9.45f),side+P(0,.8f,-8.72f),.045f,6);
-                    Pole(iron,side+P(0,.8f,-8.72f),side+P(0,.05f,-8.2f),.045f,6);
-                    Pole(ochre,side+P(0,.55f,-10.95f),side+P(0,1.75f,-9.45f),.03f,6);
-                    Pole(ochre,side+P(0,1.75f,-9.45f),side+P(0,1.75f,-8.72f),.03f,6);
-                    Pole(ochre,side+P(0,-.5f,-10.95f),side+P(0,.55f,-10.95f),.03f,6);
-                    Pole(ochre,side+P(0,.8f,-9.45f),side+P(0,1.75f,-9.45f),.03f,6);
-                    Pole(ochre,side+P(0,.8f,-8.72f),side+P(0,1.75f,-8.72f),.03f,6);
-                }
+                Steps(Quayside.Moored(true)-Harbor.Berth+Y*HeronHull.Float);
+            }
+
+            // Platform and steps to the Blue Heron on display off the quay's south end.
+            const float left=Quayside.ShowLeft,right=Quayside.ShowRight,back=Quayside.ShowAft,front=-17,wide=right-left;
+            Begin("Gangway • Display",default,InletMotion.Gangway,2,dock,200);
+            for(int i=0;i<10;i++)
+                B(Shade(wood,.86f+.05f*(i&3)),(left+right)/2,Quayside.Landing-.03f,front-.145f-i*.29f,wide,.06f,.27f);
+            for(int s=-1;s<=1;s+=2)
+            {
+                B(0x4c3c31,(left+right)/2+s*(wide/2-.3f),Quayside.Landing-.17f,(back+front)/2,.14f,.2f,front-back);
+                Pole(wood,P((left+right)/2+s*(wide/2-.3f),-1.6f,back+.2f),P((left+right)/2+s*(wide/2-.3f),Quayside.Landing-.05f,back+.2f),.12f,8);
+                B(ochre,s<0?left+.06f:right-.06f,Quayside.Landing+.004f,(back+front)/2,.1f,.012f,front-back);
+            }
+            shift=Quayside.Display.Origin-Harbor.Berth;angle=PI;   // She points south.
+            Steps(default);
+        }
+        // Steps and handrails over the Blue Heron's stern. hull: her deck origin.
+        void Steps(V hull)
+        {
+            foreach(var step in Quayside.Stile)
+            {
+                float deep=step.fore-step.aft;                      // Front to back, metres.
+                float wide=step.top>.8f?.88f:1.1f;                  // The top tread fits between the rails of her own ladder.
+                Box(wood,hull+P(Quayside.StileX,step.top-.03f,(step.aft+step.fore)/2),P(wide,.06f,deep-.02f));
+                Box(ochre,hull+P(Quayside.StileX,step.top+.002f,step.aft+.03f),P(wide,.008f,.04f));
+            }
+            for(int s=-1;s<=1;s+=2)
+            {
+                V side=hull+X*(Quayside.StileX+s*.58f); // One side beam and its handrail, outside her ladder.
+                Pole(iron,side+P(0,-.5f,-10.95f),side+P(0,.8f,-9.45f),.045f,6);
+                Pole(iron,side+P(0,.8f,-9.45f),side+P(0,.8f,-8.72f),.045f,6);
+                Pole(iron,side+P(0,.8f,-8.72f),side+P(0,.05f,-8.2f),.045f,6);
+                Pole(ochre,side+P(0,.55f,-10.95f),side+P(0,1.75f,-9.45f),.03f,6);
+                Pole(ochre,side+P(0,1.75f,-9.45f),side+P(0,1.75f,-8.72f),.03f,6);
+                Pole(ochre,side+P(0,-.5f,-10.95f),side+P(0,.55f,-10.95f),.03f,6);
+                Pole(ochre,side+P(0,.8f,-9.45f),side+P(0,1.75f,-9.45f),.03f,6);
+                Pole(ochre,side+P(0,.8f,-8.72f),side+P(0,1.75f,-8.72f),.03f,6);
             }
         }
     }

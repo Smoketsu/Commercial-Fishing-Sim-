@@ -37,18 +37,42 @@ namespace Minnow
             copy.localRotation=Quaternion.Euler(0,yaw,0);
             return copy;
         }
+        // Builds the Blue Heron's model. sea: the drawn water, for the net ring.
+        void BuildHeron(Ocean sea)
+        {
+            if(heron!=null)return;
+            heron=new Minnow.Heron.HeronView(null,heronMesh,heronPaint,heronGlass,heronDials,hull);
+            heron.SeaLevel=p=>sea.DisplayHeight(p.N());
+            lampPlace=workLight.transform.localPosition;lampRange=workLight.range;
+            if(dryHold)dryHold.transform.SetParent(heron.Deck.parent,false); // Follows her when she is on display.
+        }
+        // Lays the Blue Heron at the quay for viewing while Tin Minnow is the crew's boat.
+        // on: show her. idle: an empty working deck. below: the camera is in her hold.
+        public void Display(bool on,Minnow.Heron.HeronWatch idle,bool below,Ocean sea)
+        {
+            if(Deck.Big || heron==null && !on)return;
+            BuildHeron(sea);
+            var root=heron.Deck.parent;
+            if(root.gameObject.activeSelf!=on)
+            {
+                root.SetParent(on?null:hull,false);
+                var at=Quayside.Display;
+                root.SetLocalPositionAndRotation(on?at.Origin.U():Vector3.zero,on?at.Rotation.U():Quaternion.identity);
+                root.gameObject.SetActive(on);
+                if(dryHold)dryHold.SetActive(on);
+            }
+            if(dryView && dryView.activeSelf!=(on && below))dryView.SetActive(on && below);
+            if(on)heron.Draw(idle,-1,0,0,false);
+        }
         // Draws the boat that Deck says is sailing. sea: the drawn water, for the net ring.
         public void Fit(Ocean sea)
         {
             bool big=Deck.Big;
             if(big)
             {
-                if(heron==null)
-                {
-                    heron=new Minnow.Heron.HeronView(null,heronMesh,heronPaint,heronGlass,heronDials,hull);
-                    heron.SeaLevel=p=>sea.DisplayHeight(p.N());
-                    lampPlace=workLight.transform.localPosition;lampRange=workLight.range;
-                }
+                BuildHeron(sea);
+                heron.Deck.parent.SetParent(hull,false); // She may have been on display.
+                heron.Deck.parent.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
                 bool Shared(Transform t)
                 {
                     // Used aboard both boats, or already placed for the Heron.
@@ -273,6 +297,7 @@ namespace Minnow
         public void Idle()
         {
             LightHelm(null);
+            Display(false,null,false,null);
             hull.SetPositionAndRotation(new Vector3(0,Deck.Big?HeronHull.Float:.8f,0),Quaternion.identity);
             if(dryView)dryView.SetActive(false);
             Fittings(default,true);
