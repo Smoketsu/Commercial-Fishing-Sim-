@@ -94,6 +94,7 @@ Estimated lean with nobody clearing, steering north in the open. Sums from the w
 | [IceCoast.cs](../Assets/Minnow/Core/IceStrait/IceCoast.cs) | Shapes of the mountains, shore ice and icebergs |
 | [SeaTrial.Ice.cs](../Assets/Minnow/Runtime/SeaTrial.Ice.cs) | Starts the practice, sends orders and ice, keys and tiles |
 | [SeaTrial.IceDrill.cs](../Assets/Minnow/Runtime/SeaTrial.IceDrill.cs) | The scripted host and guest. `iceDrill` is on in a window that plays the script |
+| [IceCrust.cs](../Assets/Minnow/Core/IceStrait/IceCrust.cs) | The shape of the ice: a crust round the rails, roof and net drum, with icicles, and the broken pieces |
 | [BoatIceView.cs](../Assets/Minnow/Runtime/BoatIceView.cs) | Draws ice, heaps, tools and the rack |
 | [IceScenery.cs](../Assets/Minnow/Runtime/IceScenery.cs) | Draws the coast, icebergs and pier, with colliders for the hull |
 
