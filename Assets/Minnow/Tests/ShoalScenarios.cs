@@ -179,6 +179,26 @@ namespace Minnow
                     }
                     Console.WriteLine($"  {boat}: {calls} groundings, {refused} out of reach, slowest {slowest:F0} s");
                     Check(calls>40 && refused==0,boat+" can always be reached");
+                    // A wide flat with half a metre of water, then deep. The launch ties on over the flat and must still pull.
+                    // end: metres from the boat to where the deep water stops again.
+                    foreach(float end in new[]{500f,24+Deck.Pick(28.5f,34.5f,0)})
+                    {
+                        V middle=new V(3000,0,3000);          // Middle of the flat, far from any chart.
+                        float Flats(V p){float r=Inlet.Range(p,middle);return r<24?.5f:r<end?9:.5f;}
+                        var h=new Keelboat(middle,0,0){Bottom=Flats,Wall=false,Anchor=middle};
+                        h.Run(1);
+                        Check(TowLaunch.Call(h.Pose,Flats,out var tug),boat+" call from the flat");
+                        var seen=TowStage.Coming;int pulled=0; // Last stage, and ticks under tow.
+                        for(int i=0;i<12000 && tug.Stage!=TowStage.Leaving && tug.Stage!=TowStage.None;i++)
+                        {
+                            h.TowAt=tug.Cleat;h.Tow=tug.Pull(h.Pose);
+                            if(tug.Breaking(h.Pose))h.Anchor=null;
+                            h.Step();tug.Step(h.Pose,false,Flats);seen=tug.Stage;
+                            if(seen==TowStage.Towing)pulled++;
+                        }
+                        Check(seen==TowStage.Leaving && pulled<4400,$"{boat} towed off the flat, deep to {end}: {pulled} ticks");
+                        Check(!Shoals.Touches(h.Pose,Flats,out _) && Shoals.Under(h.Pose,Flats,out _)>=Shoals.Shoaling,boat+" let go afloat");
+                    }
                 }
             }
             finally{Deck.Use(Boat.TinMinnow);}
@@ -190,6 +210,10 @@ namespace Minnow
             var clear=line;                                   // The same tow, over deep water.
             clear.Step(past,false,p=>9);Check(clear.Stage==TowStage.Leaving,"lets go over deep water");
             line.Step(past,false,p=>1.2f);Check(line.Stage==TowStage.Towing,"holds on over the shallows");
+            var pitched=new Frame(past.Origin,Quaternion.Concatenate(Quaternion.CreateFromYawPitchRoll(0,.4f,0),past.Rotation),V.Zero,V.Zero,V.Zero);
+            Check(Shoals.Under(pitched,p=>1.75f,out _)>=Shoals.Shoaling && Shoals.Touches(pitched,p=>1.75f,out _),"level water enough, but her end is down");
+            var tilted=line;tilted.Ticks=0;
+            tilted.Step(pitched,false,p=>1.75f);Check(tilted.Stage==TowStage.Towing,"holds on while an end touches");
             for(int i=0;i<4500;i++)line.Step(past,false,p=>1.2f);
             Check(line.Stage==TowStage.Leaving,"lets go after 90 seconds");
             // The hand starts and ends aboard the launch, and is on the boat to tie the line.

@@ -44,8 +44,8 @@ namespace Minnow
             V from=Fishery.Flat(f.Origin);
             float half=Deck.Pick(6,9.5f,17.5f);                    // Half the boat's length.
             float need=Shoals.Draft+Shoals.Shallow+1;      // Depth the boat is taken to.
-            // First try for 40 clear metres past deep water, which the boat, line and launch need. Then make do with 24.
-            foreach(float room in new[]{40f,24f})
+            // First try for 40 clear metres past deep water, which the boat, line and launch need. Then make do with what this boat needs at least.
+            foreach(float room in new[]{40f,Deck.Pick(28f,34f,40f)})
             {
                 float best=float.MaxValue;                 // Shortest way to deep water so far.
                 for(int a=0;a<360;a+=10)
@@ -132,11 +132,13 @@ namespace Minnow
                     break;
                 case TowStage.Towing:
                 {
-                    // The boat is not following, or the launch is near the end of the deep water, so she gets no further ahead.
-                    bool held=Stretch(f)>1.6f || depth(Point+way*7)<2;
+                    // Past the goal, the launch is near the far end of the deep water. On the way there she crosses what shallows there are.
+                    bool blocked=V.Dot(Point-Goal,way)>0 && depth(Point+way*7)<2;
+                    bool held=Stretch(f)>1.6f || blocked;  // The boat is not following, or there is no room, so she gets no further ahead.
                     Velocity=way*Ease(V.Dot(Velocity,way),held?0:Steady,held?4:.8f);
-                    // Let go once she is far enough out with real water under all of her, in case she swung to one side.
-                    if(V.Dot(Fishery.Flat(f.Origin)-Goal,way)>-1 && Shoals.Under(f,depth,out _)>=Shoals.Shoaling || Ticks>Longest)Next(TowStage.Leaving);
+                    // Let go once the boat is out as far as she can be, with real water under all of her and no part touching.
+                    if((blocked || V.Dot(Fishery.Flat(f.Origin)-Goal,way)>-1) && Shoals.Under(f,depth,out _)>=Shoals.Shoaling &&
+                        !Shoals.Touches(f,depth,out _) || Ticks>Longest)Next(TowStage.Leaving);
                     break;
                 }
                 case TowStage.Leaving:

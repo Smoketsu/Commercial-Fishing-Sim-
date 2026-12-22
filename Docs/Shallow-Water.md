@@ -68,7 +68,9 @@ The launch, in `Core/TowLaunch.cs`:
 | `Stage`, `Ticks` | | Coming, backing, tying, towing or leaving, and for how many ticks |
 | `Stern` | 0 or 1 | 1 when the line goes to the boat's stern, 0 for the bow. The launch uses the end nearer deep water |
 | `Point`, `Velocity`, `Heading` | m, m/s, degrees | Where she is, how she moves, and where her bow points |
-| `Course`, `Goal`, `Entry` | degrees, m, m | Bearing to deep water, where the boat is let go once she also has 1 m under the keel, and where the launch came from |
+| `room` | 40 m, then 28 (Tin Minnow) or 34 (Blue Heron) | Deep water the launch looks for past the edge of the shallows. With less she isn't sent |
+| `blocked` | | Past the goal with shallows close ahead. She stops there, and lets go once the boat is clear |
+| `Course`, `Goal`, `Entry` | degrees, m, m | Bearing to deep water, where the boat is let go once she also has 1 m under the keel and nothing touches, and where the launch came from |
 | `Watch.Tug` | | Host only: the launch |
 | `Watch.Held`, `HeldAt` | | Host only: the boat is dug in, and where. Freed when the line pulls hard |
 | `TowImage.Tick`, `Epoch`, `Held`, `State` | | Message to guests: when it was sent, which trial, whether she is dug in, and the launch |
