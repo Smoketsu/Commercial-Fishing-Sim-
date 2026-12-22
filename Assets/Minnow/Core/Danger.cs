@@ -81,13 +81,14 @@ namespace Minnow
             if(cell.Dangerous(p))front|=State.Hit|State.Spent;
             else if(cell.Eta(hull)<=Warning*Motor.Dt)front|=State.Warn;
         }
-        public static V Seam(int side)=>Deck.Big ? (side==Bilge.Port ? HeronHull.PortSeam:HeronHull.StarboardSeam):new V(side==Bilge.Port ? -1.78f:1.78f,0,-1.67f);
+        public static V Seam(int side)=>side==Bilge.Port ? Deck.Pick(new V(-1.78f,0,-1.67f),HeronHull.PortSeam,NorthboundHull.PortSeam):
+            Deck.Pick(new V(1.78f,0,-1.67f),HeronHull.StarboardSeam,NorthboundHull.StarboardSeam);
         public static int Nearby(V p)=>V.DistanceSquared(p,Seam(Bilge.Port))<.95f ? Bilge.Port:
             V.DistanceSquared(p,Seam(Bilge.Starboard))<.95f ? Bilge.Starboard:0;
         public static bool AtLocker(V p)=>V.DistanceSquared(p,Deck.Hatch)<=.88f*.88f;
         public static float Delta(float target,float actual)=>(target-actual+540)%360-180;
         public static bool Wet(Mode mode)=>mode==Mode.Swim || mode==Mode.Towed;
-        public static bool InCabin(V p)=>Deck.Big ? Deck.InHold(p) || p.Z>3.5f && MathF.Abs(p.X)<2:p.Z>1 && MathF.Abs(p.X)<1.36f;
+        public static bool InCabin(V p)=>Deck.Boat==Boat.Northbound ? Deck.Indoors(p):Deck.Big ? Deck.InHold(p) || p.Z>3.5f && MathF.Abs(p.X)<2:p.Z>1 && MathF.Abs(p.X)<1.36f;
     }
 
     public sealed partial class Watch
