@@ -5,8 +5,9 @@ import random
 from mathutils import Vector
 
 # LiftBasket
-# All construction dimensions are millimetres.
-# Mesh coordinates are converted to metres during construction.
+# Dimensions are constructed in millimetres and stored in metres.
+# The original 13,540-triangle geometry and mechanical layout are retained.
+# All weathering is evaluated in common basket-relative coordinates.
 
 random.seed(731946)
 
@@ -14,18 +15,101 @@ PI = math.pi
 TAU = math.tau
 sin = math.sin
 cos = math.cos
-sqrt = math.sqrt
 radians = math.radians
-
 UP = Vector((0.0, 0.0, 1.0))
+
 CLEARANCE = 2.0
+MIN_MARK = 2.0
 
 materials = []
+coordinate_nodes = []
 
 
 # ---------------------------------------------------------------------------
-# Procedural material utilities
+# Procedural surface utilities
 # ---------------------------------------------------------------------------
+
+class Field:
+    def __init__(self, graph, socket):
+        self.g = graph
+        self.socket = socket
+
+    def __add__(self, other):
+        return self.g.math("ADD", self, other)
+
+    def __radd__(self, other):
+        return self.g.math("ADD", other, self)
+
+    def __sub__(self, other):
+        return self.g.math("SUBTRACT", self, other)
+
+    def __rsub__(self, other):
+        return self.g.math("SUBTRACT", other, self)
+
+    def __mul__(self, other):
+        return self.g.math("MULTIPLY", self, other)
+
+    def __rmul__(self, other):
+        return self.g.math("MULTIPLY", other, self)
+
+    def __truediv__(self, other):
+        return self.g.math("DIVIDE", self, other)
+
+    def __rtruediv__(self, other):
+        return self.g.math("DIVIDE", other, self)
+
+    def __neg__(self):
+        return self.g.math("MULTIPLY", self, -1.0)
+
+    def __abs__(self):
+        return self.g.math("ABSOLUTE", self)
+
+    def maximum(self, other):
+        return self.g.math("MAXIMUM", self, other)
+
+    def minimum(self, other):
+        return self.g.math("MINIMUM", self, other)
+
+    def clamp(self):
+        return self.g.math("MULTIPLY", self, 1.0, True)
+
+    def smooth(self, a, b):
+        return self.g.smooth(self, a, b)
+
+    def sine(self):
+        return self.g.math("SINE", self)
+
+    def cosine(self):
+        return self.g.math("COSINE", self)
+
+    def power(self, value):
+        return self.g.math("POWER", self, value)
+
+    def sqrt(self):
+        return self.g.math("SQRT", self)
+
+
+def highest(*values):
+    result = values[0]
+    for value in values[1:]:
+        result = result.maximum(value)
+    return result
+
+
+def lowest(*values):
+    result = values[0]
+    for value in values[1:]:
+        result = result.minimum(value)
+    return result
+
+
+def near(value, inner, outer):
+    return 1.0 - abs(value).smooth(inner, outer)
+
+
+def lerp(factor, a, b):
+    return a + factor * (b - a)
+
 
 class Surface:
     def __init__(self, name):
@@ -37,191 +121,174 @@ class Surface:
         self.links = tree.links
         self.nodes.clear()
 
-        self.columns = {}
         self.depth = {}
+        self.rows = {}
+        self.normal = None
 
-        self.bsdf = self.node("ShaderNodeBsdfPrincipled", "Surface", 20)
-        self.output = self.node("ShaderNodeOutputMaterial", "Material", 21)
-
-        self.links.new(
-            self.bsdf.outputs["BSDF"], self.output.inputs["Surface"]
+        coord = self.node(
+            "ShaderNodeTexCoord", "Basket coordinate reference", 0
         )
+        coordinate_nodes.append(coord)
 
-        coordinates = self.node(
-            "ShaderNodeTexCoord", "Object coordinates", 0
+        scale = self.node(
+            "ShaderNodeVectorMath", "Metres to millimetres", 1
         )
-        self.p = self.vscale(coordinates.outputs["Object"], 1000.0)
+        scale.operation = 'SCALE'
+        self.put(scale.inputs[0], coord.outputs["Object"])
+        scale.inputs["Scale"].default_value = 1000.0
+
+        self.p = scale.outputs["Vector"]
         self.x, self.y, self.z = self.separate(self.p)
+        self.r = self.radius(self.x, self.y)
+        self.theta = self.math("ARCTAN2", self.y, self.x)
 
     def node(self, kind, label="", column=1):
         n = self.nodes.new(kind)
         n.label = label
-        row = self.columns.get(column, 0)
-        n.location = (column * 225, -row * 245)
-        self.columns[column] = row + 1
+
+        row = self.rows.get(column, 0)
+        n.location = (column * 220, -row * 245)
+        self.rows[column] = row + 1
         self.depth[n.name] = column
+
         return n
 
     def column(self, *values):
         depth = 0
+
         for value in values:
+            if isinstance(value, Field):
+                value = value.socket
+
             if hasattr(value, "node"):
                 depth = max(depth, self.depth.get(value.node.name, 0))
+
         return depth + 1
 
     def put(self, socket, value):
+        if isinstance(value, Field):
+            value = value.socket
+
         if hasattr(value, "node"):
             self.links.new(value, socket)
         else:
+            if isinstance(value, tuple) and len(value) == 3:
+                if socket.type == 'RGBA':
+                    value = (*value, 1.0)
+
             socket.default_value = value
 
-    def op(self, operation, a, b=None, clamp=False):
+    def math(self, operation, a, b=None, clamp=False):
         n = self.node("ShaderNodeMath", "", self.column(a, b))
         n.operation = operation
         n.use_clamp = clamp
+
         self.put(n.inputs[0], a)
         if b is not None:
             self.put(n.inputs[1], b)
-        return n.outputs[0]
 
-    def add(self, a, b):
-        return self.op("ADD", a, b)
+        return Field(self, n.outputs[0])
 
-    def sub(self, a, b):
-        return self.op("SUBTRACT", a, b)
-
-    def mul(self, a, b):
-        return self.op("MULTIPLY", a, b)
-
-    def div(self, a, b):
-        return self.op("DIVIDE", a, b)
-
-    def absolute(self, a):
-        return self.op("ABSOLUTE", a)
-
-    def minimum(self, a, b):
-        return self.op("MINIMUM", a, b)
-
-    def maximum(self, a, b):
-        return self.op("MAXIMUM", a, b)
-
-    def sine(self, a):
-        return self.op("SINE", a)
-
-    def cosine(self, a):
-        return self.op("COSINE", a)
-
-    def saturate(self, a):
-        return self.op("MULTIPLY", a, 1.0, True)
-
-    def inverse(self, a):
-        return self.sub(1.0, a)
-
-    def remap(self, a, low, high):
-        return self.saturate(
-            self.mul(self.sub(a, low), 1.0 / (high - low))
-        )
-
-    def lerp(self, factor, a, b):
-        return self.add(a, self.mul(factor, self.sub(b, a)))
-
-    def vscale(self, vector, scale):
+    def smooth(self, value, low, high):
         n = self.node(
-            "ShaderNodeVectorMath", "", self.column(vector, scale)
+            "ShaderNodeMapRange", "Feathered boundary",
+            self.column(value, low, high)
         )
-        n.operation = "SCALE"
-        self.put(n.inputs[0], vector)
-        self.put(n.inputs["Scale"], scale)
-        return n.outputs["Vector"]
+        n.data_type = 'FLOAT'
+        n.interpolation_type = 'SMOOTHSTEP'
+        n.clamp = True
 
-    def vmul(self, vector, factors):
-        n = self.node(
-            "ShaderNodeVectorMath", "", self.column(vector)
-        )
-        n.operation = "MULTIPLY"
-        self.put(n.inputs[0], vector)
-        self.put(n.inputs[1], factors)
-        return n.outputs["Vector"]
+        self.put(n.inputs[0], value)
+        self.put(n.inputs[1], low)
+        self.put(n.inputs[2], high)
+
+        n.inputs[3].default_value = 0.0
+        n.inputs[4].default_value = 1.0
+
+        return Field(self, n.outputs[0])
 
     def separate(self, vector):
         n = self.node(
             "ShaderNodeSeparateXYZ", "", self.column(vector)
         )
         self.put(n.inputs[0], vector)
-        return n.outputs[0], n.outputs[1], n.outputs[2]
 
-    def combine(self, x, y, z):
+        return tuple(Field(self, n.outputs[i]) for i in range(3))
+
+    def vector(self, x, y, z):
         n = self.node(
             "ShaderNodeCombineXYZ", "", self.column(x, y, z)
         )
+
         self.put(n.inputs[0], x)
         self.put(n.inputs[1], y)
         self.put(n.inputs[2], z)
+
         return n.outputs[0]
 
-    def radial(self, x=None, y=None):
-        x = self.x if x is None else x
-        y = self.y if y is None else y
-        return self.op(
-            "SQRT", self.add(self.mul(x, x), self.mul(y, y))
+    def radius(self, x, y):
+        return (x * x + y * y).sqrt()
+
+    def local(self, angle):
+        a = radians(angle)
+
+        along = self.x * cos(a) + self.y * sin(a)
+        outward = self.x * sin(a) - self.y * cos(a)
+
+        return along, outward
+
+    def noise(self, size, detail=3.0, roughness=0.62,
+              distortion=0.0, vector=None, label="", grain=False):
+        vector = self.p if vector is None else vector
+
+        if not grain:
+            size = max(size, MIN_MARK * 2.0)
+            detail = min(
+                detail,
+                max(0.0, math.log2(size / MIN_MARK))
+            )
+
+        n = self.node(
+            "ShaderNodeTexNoise", label, self.column(vector)
         )
-
-    def noise(self, scale, detail=3.0, roughness=0.62,
-              distortion=0.0, vector=None, label=""):
-        v = self.p if vector is None else vector
-
-        n = self.node("ShaderNodeTexNoise", label, self.column(v))
         n.noise_dimensions = '3D'
 
-        self.put(n.inputs["Vector"], v)
-        n.inputs["Scale"].default_value = scale
+        self.put(n.inputs["Vector"], vector)
+        n.inputs["Scale"].default_value = 1.0 / size
         n.inputs["Detail"].default_value = detail
         n.inputs["Roughness"].default_value = roughness
         n.inputs["Distortion"].default_value = distortion
 
-        return n.outputs["Fac"]
-
-    def voronoi(self, scale, vector=None, label=""):
-        v = self.p if vector is None else vector
-        n = self.node("ShaderNodeTexVoronoi", label, self.column(v))
-        n.voronoi_dimensions = '3D'
-        n.feature = 'F1'
-        n.distance = 'EUCLIDEAN'
-
-        self.put(n.inputs["Vector"], v)
-        n.inputs["Scale"].default_value = scale
-        n.inputs["Randomness"].default_value = 1.0
-
-        return n.outputs["Distance"], n.outputs["Color"]
+        return Field(self, n.outputs["Fac"])
 
     def ramp(self, value, stops, label=""):
         n = self.node(
             "ShaderNodeValToRGB", label, self.column(value)
         )
+
         ramp = n.color_ramp
         ramp.interpolation = 'EASE'
 
-        first = ramp.elements[0]
-        last = ramp.elements[1]
+        ramp.elements[0].position = stops[0][0]
+        ramp.elements[0].color = (*stops[0][1], 1.0)
 
-        first.position = stops[0][0]
-        first.color = (*stops[0][1], 1.0)
-
-        last.position = stops[-1][0]
-        last.color = (*stops[-1][1], 1.0)
+        ramp.elements[1].position = stops[-1][0]
+        ramp.elements[1].color = (*stops[-1][1], 1.0)
 
         for position, rgb in stops[1:-1]:
-            element = ramp.elements.new(position)
-            element.color = (*rgb, 1.0)
+            e = ramp.elements.new(position)
+            e.color = (*rgb, 1.0)
 
         self.put(n.inputs["Fac"], value)
+
         return n.outputs["Color"]
 
-    def mix(self, factor, a, b, label=""):
+    def mix(self, factor, a, b, label="", blend='MIX'):
         n = self.node(
             "ShaderNodeMix", label, self.column(factor, a, b)
         )
         n.data_type = 'RGBA'
+        n.blend_type = blend
         n.clamp_factor = True
 
         self.put(n.inputs[0], factor)
@@ -230,887 +297,1588 @@ class Surface:
 
         return n.outputs[2]
 
-    def bump(self, height, strength, distance, normal=None, label=""):
+    def multiply(self, factor, color, tint, label=""):
+        return self.mix(factor, color, tint, label, 'MULTIPLY')
+
+    def bump(self, height, strength, distance_mm, label=""):
         n = self.node(
-            "ShaderNodeBump", label, self.column(height, normal)
+            "ShaderNodeBump", label,
+            self.column(height, self.normal)
         )
+
         self.put(n.inputs["Height"], height)
         n.inputs["Strength"].default_value = strength
-        n.inputs["Distance"].default_value = distance
+        n.inputs["Distance"].default_value = distance_mm * 0.001
 
-        if normal is not None:
-            self.put(n.inputs["Normal"], normal)
+        if self.normal is not None:
+            self.put(n.inputs["Normal"], self.normal)
 
-        return n.outputs["Normal"]
+        self.normal = n.outputs["Normal"]
 
-    def finish(self, color, metallic, roughness, normal=None):
-        self.put(self.bsdf.inputs["Base Color"], color)
-        self.put(self.bsdf.inputs["Metallic"], metallic)
-        self.put(self.bsdf.inputs["Roughness"], roughness)
+    def finish(self, color, metallic, roughness):
+        if isinstance(metallic, Field):
+            metallic = metallic.clamp()
 
-        if normal is not None:
-            self.put(self.bsdf.inputs["Normal"], normal)
+        if isinstance(roughness, Field):
+            roughness = roughness.minimum(0.94).maximum(0.13)
 
-        last = max(self.depth.values()) + 1
-        self.bsdf.location = (last * 225, 0)
-        self.output.location = ((last + 1) * 225, 0)
+        column = self.column(color, metallic, roughness, self.normal)
+
+        bsdf = self.node(
+            "ShaderNodeBsdfPrincipled", "Surface for baking", column
+        )
+        output = self.node(
+            "ShaderNodeOutputMaterial", "Material", column + 1
+        )
+
+        self.put(bsdf.inputs["Base Color"], color)
+        self.put(bsdf.inputs["Metallic"], metallic)
+        self.put(bsdf.inputs["Roughness"], roughness)
+
+        if self.normal is not None:
+            self.put(bsdf.inputs["Normal"], self.normal)
+
+        self.links.new(
+            bsdf.outputs["BSDF"], output.inputs["Surface"]
+        )
 
         index = len(materials)
         materials.append(self.material)
+
         return index
 
 
-def damage_lines(s, direction=(0.13, 3.8, 1.1)):
-    vector = s.vmul(s.p, direction)
-    field = s.noise(
-        0.48, 2.5, 0.58, 0.13, vector, "Dragged abrasion"
+# ---------------------------------------------------------------------------
+# Contact masks and spatially placed surface wear
+# ---------------------------------------------------------------------------
+
+def catch_mask(s):
+    return (
+        near(s.x - 3.0, 21.0, 43.0)
+        * (-s.y).smooth(190.0, 211.0)
+        * (1.0 - s.z.smooth(64.0, 91.0))
     )
 
-    cuts = s.inverse(
-        s.remap(s.absolute(s.sub(field, 0.49)), 0.004, 0.032)
-    )
-    interrupted = s.remap(s.noise(0.072, 3.0), 0.48, 0.68)
 
-    return s.mul(cuts, interrupted)
-
-
-def water_beads(s, color, roughness, normal, amount=1.0,
-                density=0.210, height=0.00021):
-    distance, cell_color = s.voronoi(
-        density, label="Water beads"
-    )
-    variation, selection, _ = s.separate(cell_color)
-
-    radius = s.add(0.052, s.mul(variation, 0.165))
-    normalized = s.div(distance, radius)
-
-    dome = s.op(
-        "SQRT",
-        s.maximum(0.0, s.sub(1.0, s.mul(normalized, normalized)))
+def hinge_mask(s):
+    return (
+        near(s.x, 32.0, 54.0)
+        * s.y.smooth(182.0, 207.0)
+        * (1.0 - s.z.smooth(33.0, 58.0))
     )
 
-    coverage = s.remap(
-        s.noise(0.031, 3.0, 0.65), 0.36, 0.61
-    )
-    coverage = s.mul(coverage, s.remap(selection, 0.18, 0.61))
-    coverage = s.mul(coverage, amount)
 
-    mask = s.mul(
-        s.inverse(s.remap(normalized, 0.74, 1.06)), coverage
-    )
-    dome = s.mul(dome, coverage)
+def post_mask(s, inner=5.0, outer=16.0):
+    distance = abs((s.theta * 6.0).sine()) * 35.0
+    return near(distance, inner, outer)
 
-    roughness = s.mul(
-        roughness, s.sub(1.0, s.mul(mask, 0.58))
-    )
-    color = s.mix(
-        s.mul(mask, 0.095), color,
-        (0.10, 0.16, 0.17, 1.0), "Wet darkening"
+
+def served_mask(s):
+    distance = abs((s.theta * 3.0).sine()) * 70.0
+    return near(distance, 8.0, 23.0)
+
+
+def footprint(s, angle, offset, width, feather):
+    u, v = s.local(angle)
+
+    return (
+        near(u - offset, width, width + feather)
+        * v.smooth(158.0, 191.0)
     )
 
-    normal = s.bump(
-        dome, 0.45, height, normal, "Rounded water beads"
+
+def accumulation_zones(s):
+    # Independent deposits around particular upright feet.
+    # Several joints are regularly scrubbed and retain little residue.
+    deposits = []
+
+    for angle, offset, width, feather, strength in (
+        (0.0, 3.0, 7.0, 16.0, 0.93),
+        (30.0, -5.0, 13.0, 28.0, 1.00),
+        (60.0, 2.0, 5.0, 11.0, 0.44),
+        (90.0, 7.0, 10.0, 23.0, 0.83),
+        (120.0, -4.0, 7.0, 16.0, 0.59),
+        (150.0, -8.0, 15.0, 31.0, 0.98),
+        (180.0, 1.0, 6.0, 15.0, 0.72),
+        (210.0, 4.0, 8.0, 20.0, 0.66),
+        (240.0, -2.0, 3.0, 12.0, 0.29),
+        (270.0, -7.0, 11.0, 24.0, 0.91),
+        (300.0, 3.0, 5.0, 13.0, 0.58),
+        (330.0, 6.0, 14.0, 30.0, 1.00)
+    ):
+        deposits.append(
+            footprint(s, angle, offset, width, feather) * strength
+        )
+
+    return highest(*deposits)
+
+
+def dried_runoff(s):
+    wander = s.noise(
+        24.0, 2.3, 0.62, 0.28,
+        s.vector(s.x * 0.77, s.y * 0.89, s.z * 0.85),
+        "Wandering dried lashing runoff"
     )
-    return color, roughness, normal
+
+    broken = s.noise(
+        12.0, 2.0, 0.63, 0.23,
+        s.vector(s.x, s.y, s.z * 0.62),
+        "Washed-away parts of old runs"
+    )
+
+    runs = []
+
+    for angle, start, length, offset, drift, width, amount in (
+        (30.0, 97.0, 45.0, -3.4, 4.8, 4.5, 1.00),
+        (90.0, 94.0, 22.0, 4.2, -2.0, 3.0, 0.57),
+        (150.0, 96.0, 42.0, 1.7, -5.6, 5.1, 0.89),
+        (210.0, 95.0, 29.0, -4.5, 2.1, 3.4, 0.67),
+        (270.0, 97.0, 50.0, 3.2, -4.0, 4.2, 0.86),
+        (330.0, 95.0, 34.0, -1.7, 4.2, 3.7, 0.91)
+    ):
+        u, v = s.local(angle)
+
+        t = (start - s.z) / length
+
+        center = (
+            offset + t * drift
+            + (wander - 0.5) * 7.0
+            + t * t * drift * 0.29
+        )
+
+        half_width = (
+            width * (1.0 - t * 0.36)
+            + (broken - 0.5) * 2.4
+        ).maximum(1.5)
+
+        cross = 1.0 - s.smooth(
+            abs(u - center),
+            half_width * 0.24,
+            half_width + 1.8
+        )
+
+        ends = (
+            t.smooth(-0.10, 0.10)
+            * (1.0 - t.smooth(0.72, 1.08))
+        )
+
+        runs.append(
+            cross * ends * v.smooth(192.0, 209.0)
+            * (0.55 + broken * 0.45) * amount
+        )
+
+    return highest(*runs)
+
+
+def organic_stain(s, color, metallic, roughness, kind,
+                  grooves=None):
+    # Broad colour variations are deliberately separate from the much
+    # smaller metal grain and rope filament normals.
+    broad = s.noise(
+        46.0, 3.5, 0.67, 0.47,
+        s.vector(s.x * 1.13, s.y * 0.85, s.z * 0.81),
+        "Old cold-water staining"
+    )
+
+    broken = s.noise(
+        15.5, 2.4, 0.64, 0.30,
+        s.vector(
+            s.x + broad * 12.0,
+            s.y - broad * 8.0,
+            s.z * 0.81
+        ),
+        "Soft broken edges of thin deposits"
+    )
+
+    age = s.noise(
+        91.0, 3.0, 0.65, 0.35,
+        label="Long-term uneven exposure"
+    )
+
+    pattern = (
+        broad * 0.47 + broken * 0.38 + age * 0.15
+    ).smooth(0.335, 0.625)
+
+    gate = 1.0 - s.z.smooth(108.0, 139.5)
+
+    wet_line = (
+        62.0
+        + (broad - 0.5) * 84.0
+        + (age - 0.5) * 47.0
+    )
+
+    low = 1.0 - (s.z - wet_line).smooth(-18.0, 33.0)
+
+    wet = (
+        (1.0 - s.z.smooth(26.0, 108.0))
+        * (0.73 + broad * 0.27)
+    )
+
+    if kind == 'PAN':
+        # Retention along the pressed inner corner and the rolled return.
+        interior = (
+            s.z.smooth(6.5, 9.0)
+            * (1.0 - s.r.smooth(201.5, 210.0))
+        )
+
+        angular = highest(
+            footprint(s, 22.0, 0.0, 22.0, 47.0),
+            footprint(s, 84.0, 2.0, 11.0, 25.0) * 0.63,
+            footprint(s, 144.0, -4.0, 29.0, 49.0) * 0.92,
+            footprint(s, 207.0, 1.0, 12.0, 24.0) * 0.57,
+            footprint(s, 269.0, -5.0, 19.0, 36.0) * 0.83,
+            footprint(s, 326.0, 5.0, 32.0, 46.0)
+        )
+
+        seam_distance = (
+            s.r - 195.0
+            + (broken - 0.5) * 7.4
+            + (broad - 0.5) * 9.0
+        )
+
+        seam = (
+            near(seam_distance, 3.3, 15.5)
+            * interior
+        )
+
+        accumulation = (
+            s.r.smooth(162.0, 194.0)
+            * interior
+            * angular
+            * (0.36 + pattern * 0.64)
+        )
+
+        return_seam = (
+            near(s.r - 202.0, 1.8, 7.2)
+            * near(s.z - 14.3, 2.2, 7.5)
+        )
+
+        lower_fold = (
+            near(s.r - 184.0, 2.0, 9.0)
+            * (1.0 - s.z.smooth(2.0, 7.5))
+        )
+
+        coverage = highest(
+            seam * (0.30 + angular * 0.70)
+            * (0.53 + pattern * 0.47),
+            accumulation * 0.91,
+            return_seam * (0.34 + pattern * 0.63),
+            lower_fold * pattern * 0.49
+        )
+
+        rubbed_lip = (
+            s.z.smooth(15.0, 19.0)
+            * s.r.smooth(201.0, 207.0)
+        )
+
+        coverage = coverage * (1.0 - rubbed_lip * 0.95)
+
+    elif kind in ('ROPE', 'HOOP', 'LASHING', 'FRAY'):
+        served = served_mask(s)
+
+        under_ties = (
+            served
+            * near(s.z - 93.5, 5.0, 19.0)
+            * (1.0 - s.z.smooth(98.0, 111.0))
+        )
+
+        toe = (
+            served
+            * near(s.z - 50.0, 5.0, 18.5)
+        )
+
+        seam = (
+            grooves if grooves is not None
+            else 1.0 - broken
+        )
+
+        coverage = (
+            low * (0.24 + pattern * 0.64)
+            + toe * (0.19 + broad * 0.32)
+            + under_ties * (0.18 + broken * 0.35)
+        )
+
+        if kind == 'HOOP':
+            underside = 1.0 - s.z.smooth(94.0, 104.5)
+
+            coverage = (
+                coverage * 0.51
+                + underside * (0.11 + pattern * 0.52)
+                + under_ties * 0.32
+            )
+
+        elif kind == 'LASHING':
+            coverage = coverage * 0.67 + under_ties * 0.30
+
+        elif kind == 'FRAY':
+            coverage = coverage * 0.62
+
+        coverage = coverage * (0.65 + seam * 0.35)
+
+    elif kind == 'ZINC':
+        zones = accumulation_zones(s)
+        post = post_mask(s, 4.5, 17.0)
+
+        foot_height = (
+            35.0
+            + (broad - 0.5) * 14.0
+        )
+
+        foot = (
+            zones
+            * near(s.z - foot_height, 8.0, 28.0)
+            * (0.68 + pattern * 0.32)
+        )
+
+        wick = (
+            post
+            * zones
+            * (1.0 - s.z.smooth(40.0, 80.0))
+            * (0.28 + pattern * 0.69)
+        )
+
+        bottom_ring = near(s.z - 31.0, 7.0, 15.0)
+
+        protected_ring = (
+            bottom_ring
+            * (0.22 + zones * 0.78)
+            * (0.40 + pattern * 0.60)
+        )
+
+        under_tie = (
+            served_mask(s)
+            * near(s.z - 93.0, 5.0, 21.0)
+            * (1.0 - s.z.smooth(97.5, 111.0))
+        )
+
+        coverage = highest(
+            foot,
+            wick,
+            protected_ring * 0.91,
+            under_tie * (0.46 + pattern * 0.49),
+            low * pattern * 0.35
+        )
+
+        # The outermost strip is polished by sliding against other gear.
+        rub = (
+            s.r.smooth(216.0, 220.5)
+            * near(s.z - 31.0, 1.4, 6.5)
+        )
+
+        coverage = coverage * (
+            1.0 - rub * (0.92 - zones * 0.29)
+        )
+
+    else:
+        catch = catch_mask(s)
+        hinge = hinge_mask(s)
+
+        protection = highest(
+            catch * 0.77,
+            hinge * 0.82,
+            near(s.z - 23.0, 4.0, 13.0) * 0.48
+        )
+
+        coverage = (
+            protection * (0.26 + pattern * 0.63)
+            + low * pattern * 0.14
+        )
+
+        rubbed = highest(
+            (-s.y).smooth(223.0, 228.0) * catch,
+            abs(s.x).smooth(34.0, 41.0) * hinge
+        )
+
+        coverage = coverage * (1.0 - rubbed * 0.90)
+
+        if kind == 'PLASTIC':
+            coverage = coverage * 0.49
+
+    coverage = (coverage * gate).clamp()
+
+    # Absorption varies between olive-brown, dark khaki and almost black
+    # material in wet crevices. Original substrate variation remains visible.
+    tint_field = broad * 0.57 + broken * 0.43
+
+    absorption = s.ramp(
+        tint_field,
+        [
+            (0.13, (0.135, 0.161, 0.049)),
+            (0.34, (0.210, 0.265, 0.078)),
+            (0.52, (0.303, 0.362, 0.119)),
+            (0.69, (0.390, 0.395, 0.156)),
+            (0.86, (0.482, 0.407, 0.208))
+        ],
+        "Olive-brown staining of the underlying surface"
+    )
+
+    residue_color = s.ramp(
+        tint_field,
+        [
+            (0.12, (0.011, 0.016, 0.004)),
+            (0.32, (0.023, 0.034, 0.008)),
+            (0.50, (0.044, 0.059, 0.014)),
+            (0.68, (0.074, 0.081, 0.024)),
+            (0.87, (0.113, 0.099, 0.039))
+        ],
+        "Dried green-brown organic film"
+    )
+
+    if kind in ('ROPE', 'HOOP', 'LASHING', 'FRAY'):
+        color = s.multiply(
+            coverage * 0.75,
+            color,
+            absorption,
+            "Green-brown absorption in soaked rope"
+        )
+
+        color = s.mix(
+            coverage * 0.46,
+            color,
+            residue_color,
+            "Organic residue retained by fibres"
+        )
+
+        if grooves is not None:
+            color = s.multiply(
+                coverage * grooves * 0.83,
+                color,
+                (0.19, 0.25, 0.087),
+                "Dark olive dirt between strands"
+            )
+
+        target_roughness = 0.68 - wet * 0.335
+        roughness = lerp(
+            coverage * 0.76, roughness, target_roughness
+        )
+
+    else:
+        color = s.multiply(
+            coverage * 0.94,
+            color,
+            absorption,
+            "Thin biological staining over metal"
+        )
+
+        color = s.mix(
+            coverage * 0.49,
+            color,
+            residue_color,
+            "Deposits concentrated in protected seams"
+        )
+
+        metallic = metallic * (1.0 - coverage * 0.73)
+
+        target_roughness = 0.665 - wet * 0.366
+        roughness = lerp(
+            coverage * 0.86, roughness, target_roughness
+        )
+
+    if kind in ('ROPE', 'ZINC'):
+        streak = dried_runoff(s)
+
+        color = s.multiply(
+            streak * 0.74,
+            color,
+            (0.28, 0.37, 0.099),
+            "Unequal dried runs below the lashings"
+        )
+
+        color = s.mix(
+            streak * 0.20,
+            color,
+            (0.065, 0.073, 0.020),
+            "Faded green-brown runoff"
+        )
+
+        roughness = roughness + streak * 0.083
+
+    return color, metallic, roughness
 
 
 # ---------------------------------------------------------------------------
-# Galvanised cage
+# Water, salt, corrosion and localised abrasion
+# ---------------------------------------------------------------------------
+
+def wet_marks(s, color, roughness, amount):
+    broad = s.noise(
+        45.0, 3.1, 0.65, 0.37,
+        label="Uneven damp surface"
+    )
+
+    traces = s.noise(
+        9.5, 1.8, 0.61, 0.21,
+        s.vector(
+            s.x + broad * 4.2,
+            s.y - broad * 3.3,
+            s.z * 0.54
+        ),
+        "Coalesced water and broken wet traces"
+    )
+
+    wet = (
+        (traces * 0.69 + broad * 0.31).smooth(0.46, 0.673)
+        * broad.smooth(0.31, 0.59)
+        * amount
+    )
+
+    color = s.multiply(
+        wet * 0.31, color,
+        (0.66, 0.74, 0.73),
+        "Surface wetting"
+    )
+
+    roughness = roughness * (1.0 - wet * 0.39)
+
+    s.bump(wet, 0.24, 0.086, "Water menisci")
+
+    return color, roughness
+
+
+def salt_weathering(s, color, metallic, roughness, zinc=False):
+    cloud = s.noise(
+        72.0, 3.5, 0.65, 0.43,
+        label="Large areas of salt-water exposure"
+    )
+
+    boundary = s.noise(
+        19.0, 2.7, 0.64, 0.32,
+        s.vector(
+            s.x + cloud * 13.0,
+            s.y - cloud * 9.0,
+            s.z * 0.83
+        ),
+        "Irregular chalky oxidation"
+    )
+
+    dried = s.noise(
+        16.0, 2.3, 0.63, 0.23,
+        s.vector(
+            s.x * 0.91,
+            s.y * 0.94,
+            s.z * 0.32 + cloud * 7.0
+        ),
+        "Grey water drying trails"
+    )
+
+    exposure = cloud * 0.49 + boundary * 0.36 + dried * 0.15
+
+    bloom = (
+        exposure.smooth(0.455, 0.625)
+        * (0.74 + boundary * 0.26)
+    )
+
+    water_marks = (
+        dried.smooth(0.402, 0.638)
+        * (1.0 - cloud.smooth(0.54, 0.717))
+    )
+
+    drying_edge = (
+        near(exposure - 0.475, 0.009, 0.047)
+        * boundary.smooth(0.35, 0.59)
+    )
+
+    if zinc:
+        glow = 0.76
+        grey = 0.56
+
+        exposed = s.r.smooth(218.0, 224.8)
+        bloom = bloom * (1.0 - exposed * 0.25)
+
+    else:
+        glow = 0.30
+        grey = 0.26
+
+    color = s.mix(
+        water_marks * grey,
+        color,
+        (0.133, 0.158, 0.157),
+        "Grey dried water discolouration"
+    )
+
+    color = s.mix(
+        drying_edge * (0.35 if zinc else 0.16),
+        color,
+        (0.452, 0.474, 0.449),
+        "Broken edges of dried splashes"
+    )
+
+    bloom_color = s.ramp(
+        boundary,
+        [
+            (0.17, (0.370, 0.395, 0.387)),
+            (0.40, (0.485, 0.514, 0.500)),
+            (0.60, (0.626, 0.661, 0.633)),
+            (0.83, (0.726, 0.745, 0.704))
+        ],
+        "White zinc bloom" if zinc else "Pale dried salt"
+    )
+
+    color = s.mix(
+        bloom * glow,
+        color,
+        bloom_color,
+        "Patchy salt-water ageing"
+    )
+
+    metallic = metallic * (
+        1.0 - bloom * (0.65 if zinc else 0.26)
+    )
+
+    roughness = (
+        roughness
+        + bloom * (0.218 if zinc else 0.125)
+        + water_marks * 0.085
+    )
+
+    s.bump(
+        bloom, 0.17, 0.064,
+        "Thin chalky surface deposits"
+    )
+
+    return color, metallic, roughness
+
+
+def corrosion(s, color, metallic, roughness, kind):
+    post = post_mask(s, 4.5, 13.0)
+
+    levels = highest(*[
+        near(s.z - z, 3.4, 10.5)
+        for z in (31.0, 100.0, 163.0, 226.0, 289.0, 362.5)
+    ])
+
+    weld = post * levels
+
+    catch = catch_mask(s)
+    hinge = hinge_mask(s)
+
+    pivot = s.radius(s.x, s.z - 46.0)
+    stud = s.radius(s.x, s.z - 14.0)
+
+    catch_seams = catch * highest(
+        near(pivot - 7.2, 1.7, 5.3),
+        near(stud - 5.3, 1.3, 4.6),
+        near(s.z - 29.0, 2.5, 8.3) * 0.82,
+        near(s.x + 7.5, 1.4, 4.6) * 0.78
+    )
+
+    hinge_seams = hinge * highest(
+        near(abs(s.x) - 15.0, 1.8, 6.5),
+        near(abs(s.x) - 34.6, 1.8, 6.8)
+    )
+
+    if kind == 'ZINC':
+        selected = highest(
+            footprint(s, 0.0, 1.0, 5.3, 8.0),
+            footprint(s, 30.0, -2.0, 5.0, 9.0) * 0.68,
+            footprint(s, 120.0, 3.0, 6.0, 8.0) * 0.74,
+            footprint(s, 180.0, 2.0, 5.0, 8.5) * 0.65,
+            footprint(s, 240.0, -3.0, 4.0, 8.0) * 0.57,
+            footprint(s, 300.0, -2.0, 6.5, 10.0) * 0.95,
+            footprint(s, 330.0, 2.0, 4.5, 8.0) * 0.84
+        )
+
+        contact = highest(
+            weld * (0.38 + selected * 0.62),
+            selected * near(s.z - 37.0, 3.0, 13.0),
+            catch * 0.72,
+            hinge * 0.52
+        )
+
+    elif kind == 'WELD':
+        contact = 0.48 + post * 0.42
+
+    else:
+        contact = highest(
+            catch_seams,
+            catch * 0.42,
+            hinge_seams * 0.80,
+            hinge * 0.20
+        )
+
+    cloud = s.noise(
+        19.0, 2.5, 0.65, 0.39,
+        label="Localised crevice corrosion"
+    )
+
+    broken = s.noise(
+        7.2, 1.6, 0.64, 0.30,
+        s.vector(
+            s.x + cloud * 4.1,
+            s.y - cloud * 2.6,
+            s.z * 0.82
+        ),
+        "Irregular compact rust freckles"
+    )
+
+    field = cloud * 0.37 + broken * 0.63
+
+    stain = contact * field.smooth(0.338, 0.583)
+
+    rust = (
+        contact
+        * field.smooth(0.442, 0.628)
+        * (0.48 + cloud.smooth(0.29, 0.57) * 0.52)
+    )
+
+    if kind == 'STEEL':
+        rubbed = (
+            (-s.y).smooth(226.0, 228.7)
+            * catch
+        )
+
+        rust = rust * (1.0 - rubbed * 0.77)
+        stain = stain * (1.0 - rubbed * 0.66)
+
+    rust_color = s.ramp(
+        broken,
+        [
+            (0.15, (0.043, 0.020, 0.009)),
+            (0.36, (0.100, 0.036, 0.012)),
+            (0.54, (0.184, 0.061, 0.016)),
+            (0.72, (0.293, 0.108, 0.031)),
+            (0.90, (0.347, 0.160, 0.064))
+        ],
+        "Old brown and ochre iron oxide"
+    )
+
+    color = s.multiply(
+        stain * 0.73,
+        color,
+        (0.58, 0.30, 0.13),
+        "Brown oxidation bleeding from joints"
+    )
+
+    color = s.mix(
+        rust * 0.95,
+        color,
+        rust_color,
+        "Rust retained at welds and trip catch"
+    )
+
+    metallic = metallic * (1.0 - rust * 0.87)
+    roughness = roughness + rust * 0.231
+
+    s.bump(1.0 - rust, 0.25, 0.074, "Shallow corrosion pits")
+
+    return color, metallic, roughness
+
+
+def abrasion(s, angle, length, width, offset, threshold=0.50):
+    a = radians(angle)
+
+    along = s.x * cos(a) + s.y * sin(a)
+    across = s.y * cos(a) - s.x * sin(a)
+
+    vector = s.vector(
+        along * (7.5 / length),
+        across * (3.0 / max(width, MIN_MARK)),
+        s.z * 0.47 + offset
+    )
+
+    field = s.noise(
+        7.5, 1.3, 0.57, 0.10,
+        vector, "Interrupted directional scuff"
+    )
+
+    broken = s.noise(
+        34.0, 2.5, 0.62, 0.27,
+        s.vector(s.x, s.y, s.z + offset),
+        "Uneven handling wear"
+    )
+
+    return (
+        near(field - threshold, 0.015, 0.072)
+        * broken.smooth(0.43, 0.66)
+    )
+
+
+def curved_score(s, cx, cy, angle, length, bend, width, phase):
+    a = radians(angle)
+
+    x = s.x - cx
+    y = s.y - cy
+
+    along = x * cos(a) + y * sin(a)
+    across = y * cos(a) - x * sin(a)
+
+    t = along / length
+
+    wander = s.noise(
+        31.0, 2.0, 0.59, 0.15,
+        s.vector(s.x, s.y, phase),
+        "Individual curved cleaning scratch"
+    )
+
+    path = (
+        t * t * bend
+        + t * bend * 0.19
+        + (wander - 0.5) * 3.7
+    )
+
+    cross = near(
+        across - path,
+        max(0.62, width * 0.29),
+        max(1.75, width)
+    )
+
+    ends = (
+        along.smooth(-length, -length * 0.63)
+        * (1.0 - along.smooth(length * 0.66, length))
+    )
+
+    return cross * ends * (0.46 + wander * 0.54)
+
+
+# ---------------------------------------------------------------------------
+# Galvanised load-bearing cage
 # ---------------------------------------------------------------------------
 
 def galvanized_material():
-    s = Surface("Hot-dip zinc | weathered cage steel")
+    s = Surface("Hot-dip zinc | dull salt-weathered cage")
 
     cloud = s.noise(
-        0.043, 5.0, 0.67, 0.22, label="Zinc weathering"
-    )
-    small = s.noise(
-        0.81, 3.0, 0.66, label="Pitted galvanising"
-    )
-    _, crystals = s.voronoi(0.39, label="Galvanised spangle")
-    crystal, _, _ = s.separate(crystals)
-
-    variation = s.add(
-        s.mul(cloud, 0.66), s.mul(crystal, 0.34)
-    )
-    color = s.ramp(variation, [
-        (0.10, (0.142, 0.176, 0.184)),
-        (0.37, (0.256, 0.290, 0.296)),
-        (0.55, (0.365, 0.398, 0.403)),
-        (0.77, (0.482, 0.506, 0.503)),
-        (0.94, (0.570, 0.588, 0.582))
-    ], "Weathered zinc alloy")
-
-    junction_distance = s.absolute(s.sub(s.z, 31.0))
-
-    for level in (100.0, 163.0, 226.0, 289.0, 362.5):
-        junction_distance = s.minimum(
-            junction_distance, s.absolute(s.sub(s.z, level))
-        )
-
-    theta = s.op("ARCTAN2", s.y, s.x)
-    post_distance = s.mul(
-        s.absolute(s.sine(s.mul(theta, 6.0))), 35.0
+        37.0, 3.4, 0.65, 0.30,
+        label="Weathered galvanising"
     )
 
-    joint = s.mul(
-        s.inverse(s.remap(junction_distance, 5.0, 13.0)),
-        s.inverse(s.remap(post_distance, 5.0, 17.0))
+    crystal = s.noise(
+        8.2, 1.6, 0.60, 0.26,
+        s.vector(s.x * 0.77, s.y * 1.17, s.z * 0.92),
+        "Subdued irregular zinc crystals"
     )
 
-    tarnish = s.mul(joint, s.remap(cloud, 0.33, 0.68))
-    color = s.mix(
-        s.mul(tarnish, 0.61), color,
-        (0.090, 0.106, 0.101, 1.0), "Ground weld tarnish"
+    grain = s.noise(
+        2.1, 1.0, 0.56, 0.04,
+        label="Rolled steel grain", grain=True
     )
 
-    oxide = s.mul(
-        tarnish, s.remap(s.noise(0.65, 3.0), 0.65, 0.79)
-    )
-    color = s.mix(
-        s.mul(oxide, 0.52), color,
-        (0.165, 0.071, 0.027, 1.0), "Local oxidation"
+    color = s.ramp(
+        cloud * 0.66 + crystal * 0.34,
+        [
+            (0.10, (0.093, 0.111, 0.111)),
+            (0.34, (0.157, 0.179, 0.181)),
+            (0.53, (0.246, 0.273, 0.273)),
+            (0.72, (0.353, 0.377, 0.367)),
+            (0.93, (0.462, 0.482, 0.468))
+        ],
+        "Dull grey galvanised steel"
     )
 
-    salt = s.remap(
-        s.add(s.mul(cloud, 0.72), s.mul(small, 0.28)),
-        0.628, 0.752
+    weld_levels = highest(*[
+        near(s.z - z, 4.0, 13.0)
+        for z in (31.0, 100.0, 163.0, 226.0, 289.0, 362.5)
+    ])
+
+    tarnish = (
+        weld_levels
+        * post_mask(s)
+        * cloud.smooth(0.29, 0.63)
     )
 
     color = s.mix(
-        s.mul(salt, 0.53), color,
-        (0.625, 0.660, 0.625, 1.0), "Salt bloom"
+        tarnish * 0.61,
+        color,
+        (0.068, 0.079, 0.071),
+        "Ground weld heat staining"
     )
 
-    cuts = damage_lines(s, (0.77, 0.76, 0.11))
+    dragged = s.noise(
+        6.4, 1.3, 0.58, 0.12,
+        s.vector(s.x, s.y, s.z * 0.15),
+        "Vertical handling scuffs"
+    )
+
+    cuts = (
+        near(dragged - 0.48, 0.015, 0.069)
+        * cloud.smooth(0.43, 0.66)
+    )
+
     color = s.mix(
-        s.mul(cuts, 0.55), color,
-        (0.540, 0.553, 0.542, 1.0)
+        cuts * 0.39,
+        color,
+        (0.449, 0.469, 0.457),
+        "Abraded zinc"
     )
 
-    metallic = s.sub(
-        0.90, s.add(s.mul(salt, 0.39), s.mul(oxide, 0.42))
-    )
-    roughness = s.add(0.285, s.mul(cloud, 0.205))
-    roughness = s.add(roughness, s.mul(salt, 0.18))
-    roughness = s.sub(roughness, s.mul(cuts, 0.12))
+    metallic = 0.856 - tarnish * 0.12
+    roughness = 0.375 + cloud * 0.187 - cuts * 0.084
 
-    normal = s.bump(
-        cloud, 0.23, 0.00036, label="Shallow knocks"
-    )
-    normal = s.bump(
-        crystal, 0.13, 0.000031, normal, "Zinc crystals"
-    )
-    normal = s.bump(
-        small, 0.20, 0.000061, normal, "Pitting"
-    )
-    normal = s.bump(s.inverse(cuts), 0.31, 0.000066, normal)
+    s.bump(cloud, 0.21, 0.39, "Shallow knocks")
+    s.bump(crystal, 0.15, 0.052, "Zinc texture")
+    s.bump(grain, 0.11, 0.023, "Fine metal grain")
+    s.bump(1.0 - cuts, 0.23, 0.059, "Handling scratches")
 
-    color, roughness, normal = water_beads(
-        s, color, roughness, normal, 0.76
+    color, metallic, roughness = salt_weathering(
+        s, color, metallic, roughness, zinc=True
     )
-    return s.finish(color, metallic, roughness, normal)
+
+    color, metallic, roughness = organic_stain(
+        s, color, metallic, roughness, 'ZINC'
+    )
+
+    color, metallic, roughness = corrosion(
+        s, color, metallic, roughness, 'ZINC'
+    )
+
+    color, roughness = wet_marks(
+        s, color, roughness, 0.43
+    )
+
+    return s.finish(color, metallic, roughness)
 
 
 # ---------------------------------------------------------------------------
-# Stainless fittings and pressed floor
+# Food-grade stainless fittings and pressed floor
 # ---------------------------------------------------------------------------
 
 def stainless_material(pan=False):
     s = Surface(
-        "316L stainless | fouled drop floor"
-        if pan else "316L stainless | machined fittings"
+        "316L | worn pressed floor and stained return"
+        if pan else
+        "316L | weathered mechanical hardware"
     )
 
-    radial = s.radial()
     cloud = s.noise(
-        0.021, 5.0, 0.67, 0.27, label="Handling marks"
+        52.0, 3.5, 0.65, 0.30,
+        label="Handling and repeated washing"
     )
+
     fine = s.noise(
-        1.35, 2.0, 0.61, label="Fine metal grain"
+        1.9, 1.0, 0.57, 0.05,
+        label="Fine stainless surface", grain=True
     )
 
     if pan:
-        waved_radius = s.add(
-            radial, s.mul(s.noise(0.065, 3.0, 0.63), 1.35)
-        )
-        brush_vector = s.combine(
-            s.mul(waved_radius, 2.12),
-            s.mul(s.z, 1.2),
-            s.mul(s.x, 0.024)
+        brush_vector = s.vector(
+            s.x * 0.13 + s.y * 0.025,
+            s.y + (cloud - 0.5) * 4.8,
+            s.z * 0.65
         )
     else:
-        brush_vector = s.vmul(s.p, (1.85, 1.85, 0.105))
+        brush_vector = s.vector(
+            s.x * 0.86,
+            s.y * 0.83,
+            s.z * 0.14
+        )
 
     brush = s.noise(
-        0.74, 2.5, 0.57, 0.035, brush_vector,
-        "Directional grinding"
+        2.5, 1.0, 0.55, 0.06,
+        brush_vector,
+        "Directional stainless grinding",
+        grain=True
     )
 
-    tone = s.add(s.mul(cloud, 0.62), s.mul(brush, 0.38))
-    color = s.ramp(tone, [
-        (0.10, (0.245, 0.282, 0.294)),
-        (0.38, (0.390, 0.431, 0.441)),
-        (0.60, (0.495, 0.530, 0.535)),
-        (0.86, (0.625, 0.651, 0.650))
-    ], "Brushed stainless steel")
+    color = s.ramp(
+        cloud * 0.62 + brush * 0.38,
+        [
+            (0.10, (0.206, 0.236, 0.244)),
+            (0.38, (0.327, 0.359, 0.365)),
+            (0.60, (0.436, 0.463, 0.465)),
+            (0.86, (0.565, 0.588, 0.575))
+        ],
+        "Brushed stainless steel"
+    )
 
-    cuts = damage_lines(s, (0.09, 2.8, 1.7))
+    metallic = 0.953
+
+    s.bump(cloud, 0.18, 0.37, "Shallow dents")
+    s.bump(brush, 0.23, 0.032, "Brushed grain")
+    s.bump(fine, 0.10, 0.017, "Grinding grain")
 
     if pan:
-        inside = s.mul(
-            s.remap(s.z, 7.0, 8.95),
-            s.inverse(s.remap(radial, 202.0, 210.0))
+        inside = (
+            s.z.smooth(7.0, 8.95)
+            * (1.0 - s.r.smooth(202.0, 210.0))
         )
 
-        corner = s.mul(
-            inside, s.remap(radial, 161.0, 198.0)
-        )
-        corner = s.mul(
-            corner, s.remap(cloud, 0.26, 0.62)
+        corner = (
+            inside
+            * s.r.smooth(166.0, 198.0)
+            * cloud.smooth(0.23, 0.62)
         )
 
         color = s.mix(
-            s.mul(corner, 0.69), color,
-            (0.061, 0.088, 0.070, 1.0),
-            "Dark residue under the rolled return"
+            corner * 0.64,
+            color,
+            (0.058, 0.073, 0.053),
+            "Residue below the rolled edge"
         )
 
-        # Partial circular scouring marks from repeated cleaning.
-        def swirl(cx, cy, frequency, phase):
-            radius = s.radial(s.sub(s.x, cx), s.sub(s.y, cy))
-            uneven = s.mul(s.noise(0.043, 3.0), 2.4)
-            wave = s.sine(
-                s.add(
-                    s.mul(radius, frequency),
-                    s.add(uneven, phase)
-                )
-            )
-            return s.remap(wave, 0.974, 0.999)
-
-        swirls = s.maximum(
-            swirl(-37.0, 57.0, 1.49, 0.0),
-            swirl(84.0, -29.0, 1.93, 1.8)
+        score_specs = (
+            (-49.0, 27.0, 19.0, 101.0, 25.0, 2.0, 7.0),
+            (56.0, -18.0, 113.0, 76.0, -32.0, 1.9, 21.0),
+            (-66.0, -74.0, -31.0, 63.0, 13.0, 2.3, 39.0),
+            (72.0, 63.0, 56.0, 82.0, 21.0, 1.8, 53.0),
+            (-17.0, 98.0, -12.0, 104.0, -24.0, 2.1, 77.0),
+            (4.0, -94.0, 131.0, 64.0, 11.0, 1.8, 94.0),
+            (100.0, -48.0, 87.0, 61.0, 23.0, 2.2, 119.0)
         )
-        swirls = s.mul(
-            swirls, s.remap(s.noise(0.034, 3.0), 0.48, 0.68)
-        )
-        swirls = s.mul(swirls, inside)
 
-        # Long, shallow grooves in several directions.
-        def drag_marks(angle, scale, threshold, offset):
-            a = radians(angle)
+        scores = highest(*[
+            curved_score(s, *spec) for spec in score_specs
+        ])
 
-            along = s.add(
-                s.mul(s.x, cos(a)), s.mul(s.y, sin(a))
-            )
-            across = s.sub(
-                s.mul(s.y, cos(a)), s.mul(s.x, sin(a))
-            )
-
-            drag_vector = s.combine(
-                s.mul(along, 0.038),
-                s.mul(across, 1.0),
-                offset
-            )
-
-            field = s.noise(
-                scale, 2.1, 0.54, 0.04, drag_vector,
-                "Ice and fish drag scratches"
-            )
-
-            scratch = s.inverse(
-                s.remap(
-                    s.absolute(s.sub(field, threshold)),
-                    0.003, 0.029
-                )
-            )
-
-            broken = s.remap(
-                s.noise(
-                    0.024, 3.0, 0.63, 0.22,
-                    s.combine(s.x, s.y, offset)
-                ),
-                0.38, 0.64
-            )
-
-            return s.mul(scratch, broken)
-
-        scores = s.maximum(
-            drag_marks(18.0, 0.54, 0.54, 13.0),
-            drag_marks(116.0, 0.67, 0.43, 81.0)
-        )
-        scores = s.maximum(
+        cuts = highest(
             scores,
-            s.mul(drag_marks(-42.0, 0.39, 0.61, 32.0), 0.65)
-        )
-        scores = s.mul(scores, inside)
+            abrasion(s, 23.0, 94.0, 2.3, 32.0, 0.524) * 0.34,
+            abrasion(s, 124.0, 67.0, 2.1, 81.0, 0.439) * 0.30
+        ) * inside
 
-        cuts = s.maximum(
-            s.mul(cuts, 0.47), s.maximum(scores, swirls)
-        )
-
-        # Broad satin patches interrupt the reflective brushed surface.
         rubbed_field = s.noise(
-            0.012, 4.0, 0.63, 0.41,
-            s.vmul(s.p, (0.76, 1.32, 0.7)),
-            "Repeated sliding contact"
+            91.0, 3.3, 0.63, 0.42,
+            s.vector(s.x * 0.76, s.y * 1.28, s.z * 0.74),
+            "Large satin sliding-contact areas"
         )
 
-        rubbed = s.mul(
-            inside, s.remap(rubbed_field, 0.39, 0.62)
-        )
+        rubbed = inside * rubbed_field.smooth(0.35, 0.625)
 
         color = s.mix(
-            s.mul(rubbed, 0.55), color,
-            (0.268, 0.311, 0.317, 1.0), "Dull rubbed steel"
+            rubbed * 0.53,
+            color,
+            (0.231, 0.263, 0.261),
+            "Dull rubbed steel"
         )
 
-        # An irregular, off-centre stain with a broken tide line.
         stain_field = s.noise(
-            0.017, 4.5, 0.69, 0.72,
-            s.vmul(s.p, (1.28, 0.83, 0.54)),
-            "Old organic staining"
+            67.0, 3.5, 0.67, 0.56,
+            s.vector(s.x * 1.28, s.y * 0.83, s.z * 0.54),
+            "Old organic centre discolouration"
         )
 
-        stain_radius = s.radial(
-            s.mul(s.add(s.x, 16.0), 0.94),
-            s.mul(s.sub(s.y, 11.0), 1.09)
+        stain_radius = s.radius(
+            (s.x + 16.0) * 0.94,
+            (s.y - 11.0) * 1.09
         )
 
-        stain_radius = s.add(
-            stain_radius,
-            s.mul(s.sub(stain_field, 0.5), 107.0)
+        stain_radius = (
+            stain_radius + (stain_field - 0.5) * 104.0
         )
 
-        central = s.inverse(
-            s.remap(stain_radius, 29.0, 148.0)
+        central = (
+            (1.0 - stain_radius.smooth(32.0, 146.0))
+            * (0.48 + stain_field.smooth(0.29, 0.66) * 0.52)
+            * inside
         )
 
-        central = s.mul(
-            central,
-            s.add(
-                0.37,
-                s.mul(s.remap(stain_field, 0.31, 0.66), 0.63)
-            )
+        stain_color = s.ramp(
+            stain_field,
+            [
+                (0.15, (0.045, 0.050, 0.035)),
+                (0.38, (0.083, 0.082, 0.047)),
+                (0.59, (0.131, 0.115, 0.059)),
+                (0.84, (0.193, 0.165, 0.089))
+            ],
+            "Persistent brown centre stain"
         )
-        central = s.mul(central, inside)
-
-        stain_color = s.ramp(stain_field, [
-            (0.15, (0.053, 0.071, 0.059)),
-            (0.38, (0.103, 0.112, 0.077)),
-            (0.59, (0.160, 0.151, 0.094)),
-            (0.84, (0.228, 0.205, 0.138))
-        ], "Brown-green centre stain")
 
         color = s.mix(
-            s.mul(central, 0.74), color,
-            stain_color, "Stained working area"
-        )
-
-        tide_line = s.inverse(
-            s.remap(
-                s.absolute(s.sub(stain_radius, 99.0)),
-                1.0, 8.0
-            )
-        )
-
-        tide_line = s.mul(
-            tide_line, s.remap(cloud, 0.41, 0.64)
-        )
-        tide_line = s.mul(tide_line, inside)
-
-        color = s.mix(
-            s.mul(tide_line, 0.32), color,
-            (0.089, 0.102, 0.069, 1.0),
-            "Broken residue tide line"
-        )
-
-        # Thin wet fish slime with dragged pools and wiping streaks.
-        flow_vector = s.combine(
-            s.add(s.mul(s.x, 0.51), s.mul(cloud, 15.0)),
-            s.add(s.mul(s.y, 1.27), s.mul(stain_field, 8.0)),
-            s.mul(s.z, 0.42)
+            central * 0.75,
+            color,
+            stain_color,
+            "Used working area"
         )
 
         flow = s.noise(
-            0.023, 4.0, 0.64, 0.72, flow_vector,
-            "Uneven wet film"
-        )
-
-        streak_vector = s.combine(
-            s.mul(s.add(s.x, s.mul(s.y, 0.29)), 0.17),
-            s.mul(s.sub(s.y, s.mul(s.x, 0.29)), 0.92),
-            9.0
+            47.0, 3.4, 0.63, 0.57,
+            s.vector(
+                s.x * 0.51 + cloud * 15.0,
+                s.y * 1.27 + stain_field * 8.0,
+                s.z * 0.42
+            ),
+            "Thin uneven fish slime"
         )
 
         streaks = s.noise(
-            0.095, 3.0, 0.61, 0.20, streak_vector,
-            "Fish slime wiping streaks"
+            14.0, 2.0, 0.61, 0.24,
+            s.vector(
+                (s.x + s.y * 0.29) * 0.17,
+                (s.y - s.x * 0.29) * 0.92,
+                9.0
+            ),
+            "Wiped wet film"
         )
 
-        film_field = s.add(
-            s.mul(flow, 0.73), s.mul(streaks, 0.27)
+        film = (
+            flow * 0.73 + streaks * 0.27
+        ).smooth(0.36, 0.63)
+
+        film = highest(film, corner * 0.91)
+        film = inside * (0.13 + film * 0.87)
+
+        color = s.mix(
+            film * 0.29,
+            color,
+            (0.096, 0.126, 0.103),
+            "Wet organic film"
         )
 
-        film = s.remap(film_field, 0.365, 0.625)
-        film = s.maximum(film, s.mul(corner, 0.95))
-        film = s.mul(
-            inside, s.add(0.13, s.mul(film, 0.87))
+        clusters = highest(*[
+            footprint(s, angle, 0.0, 4.0, width)
+            for angle, width in (
+                (24.0, 17.0),
+                (96.0, 12.0),
+                (153.0, 21.0),
+                (207.0, 11.0),
+                (272.0, 19.0),
+                (327.0, 18.0)
+            )
+        ])
+
+        flake_field = s.noise(
+            8.4, 1.5, 0.59, 0.26,
+            s.vector(
+                s.x * 0.67 + flow * 3.0,
+                s.y * 1.13,
+                s.z * 0.5
+            ),
+            "Trapped scale fragments"
+        )
+
+        fragments = (
+            clusters
+            * near(s.r - 186.5, 4.0, 12.0)
+            * flake_field.smooth(0.46, 0.666)
+            * inside
+        )
+
+        roughness = (
+            0.307 + brush * 0.134
+            + rubbed * 0.163
+            + central * 0.097
+            - cuts * 0.067
+        )
+
+        roughness = lerp(
+            film * 0.84,
+            roughness,
+            0.197 + (1.0 - streaks) * 0.097
+        )
+
+        metallic = (
+            metallic
+            - film * 0.423
+            - central * 0.238
+        ).clamp()
+
+        s.bump(
+            1.0 - cuts, 0.36, 0.064,
+            "Ice and fish drag scores"
+        )
+        s.bump(film, 0.21, 0.102, "Uneven wet film")
+
+        color, metallic, roughness = salt_weathering(
+            s, color, metallic, roughness
+        )
+
+        color, metallic, roughness = organic_stain(
+            s, color, metallic, roughness, 'PAN'
         )
 
         color = s.mix(
-            s.mul(film, 0.32), color,
-            (0.112, 0.157, 0.131, 1.0),
-            "Green-grey wet film"
+            cuts * 0.61,
+            color,
+            (0.603, 0.632, 0.617),
+            "Polished scratch edges"
         )
-
-        # Small fragments are concentrated around the same rim as the
-        # larger, physically modelled scales.
-        scale_vector = s.combine(
-            s.mul(s.x, 0.77), s.mul(s.y, 1.18), 0.0
-        )
-
-        scale_dist, scale_cells = s.voronoi(
-            0.148, scale_vector, "Embedded scale fragments"
-        )
-        cell_red, cell_green, _ = s.separate(scale_cells)
-
-        deposits = s.mul(
-            s.remap(radial, 163.0, 191.0),
-            s.remap(s.noise(0.035, 3.0), 0.43, 0.60)
-        )
-        deposits = s.mul(deposits, inside)
-
-        scale_shape = s.inverse(
-            s.remap(scale_dist, 0.19, 0.35)
-        )
-        scale_shape = s.mul(
-            scale_shape, s.remap(cell_red, 0.39, 0.68)
-        )
-
-        fragments = s.mul(deposits, scale_shape)
-
-        fragment_color = s.ramp(cell_green, [
-            (0.12, (0.230, 0.328, 0.313)),
-            (0.50, (0.490, 0.565, 0.570)),
-            (0.82, (0.699, 0.714, 0.619))
-        ], "Silvery scale fragments")
 
         color = s.mix(
-            s.mul(fragments, 0.93), color,
-            fragment_color, "Scales trapped in the rim"
+            fragments * 0.88,
+            color,
+            (0.513, 0.588, 0.564),
+            "Silvery residue in rim clusters"
         )
+
+        roughness = lerp(fragments, roughness, 0.226)
+        metallic = lerp(fragments, metallic, 0.48)
+
+        s.bump(
+            fragments, 0.26, 0.104,
+            "Embedded scale edges"
+        )
+
+        color, roughness = wet_marks(
+            s, color, roughness, 0.47
+        )
+
+        roughness = roughness.maximum(0.165)
 
     else:
-        corner = s.mul(s.remap(cloud, 0.58, 0.76), 0.36)
+        cuts = abrasion(s, 17.0, 61.0, 2.1, 13.5, 0.493)
 
-    color = s.mix(
-        s.mul(cuts, 0.46), color,
-        (0.652, 0.672, 0.665, 1.0),
-        "Polished scratch edges"
-    )
-
-    salt = s.remap(
-        s.add(s.mul(cloud, 0.75), s.mul(fine, 0.25)),
-        0.655, 0.755
-    )
-
-    color = s.mix(
-        s.mul(salt, 0.42), color,
-        (0.680, 0.688, 0.625, 1.0), "Dried splash marks"
-    )
-
-    metallic = s.sub(0.965, s.mul(salt, 0.32))
-
-    if pan:
-        roughness = s.add(0.284, s.mul(brush, 0.135))
-        roughness = s.add(roughness, s.mul(rubbed, 0.152))
-        roughness = s.add(roughness, s.mul(central, 0.073))
-        roughness = s.add(roughness, s.mul(salt, 0.105))
-        roughness = s.sub(roughness, s.mul(cuts, 0.062))
-
-        wet_roughness = s.add(
-            0.185, s.mul(s.inverse(streaks), 0.084)
+        color = s.mix(
+            cuts * 0.43,
+            color,
+            (0.611, 0.633, 0.621),
+            "Polished scratch edges"
         )
 
-        roughness = s.lerp(
-            s.mul(film, 0.92), roughness, wet_roughness
-        )
-        roughness = s.lerp(fragments, roughness, 0.226)
-
-        metallic = s.sub(metallic, s.mul(film, 0.43))
-        metallic = s.sub(metallic, s.mul(central, 0.17))
-        metallic = s.sub(metallic, s.mul(fragments, 0.14))
-        metallic = s.saturate(metallic)
-
-        normal = s.bump(
-            cloud, 0.16, 0.00036, label="Pressed metal dents"
-        )
-        normal = s.bump(
-            brush, 0.17, 0.000021, normal, "Fine brush grain"
-        )
-        normal = s.bump(
-            s.inverse(cuts), 0.31, 0.000047, normal,
-            "Scouring and dragging"
-        )
-        normal = s.bump(
-            film, 0.24, 0.000125, normal,
-            "Thin uneven fish slime"
-        )
-        normal = s.bump(
-            fragments, 0.34, 0.000121, normal,
-            "Scale edges"
+        roughness = (
+            0.256 + brush * 0.167
+            + cloud * 0.061
+            - cuts * 0.092
         )
 
-        color, roughness, normal = water_beads(
-            s, color, roughness, normal,
-            0.65, density=0.158, height=0.00015
+        s.bump(
+            1.0 - cuts, 0.34, 0.071,
+            "Machining and handling scratches"
         )
 
-        roughness = s.maximum(0.152, roughness)
-
-    else:
-        roughness = s.add(0.226, s.mul(brush, 0.181))
-        roughness = s.add(roughness, s.mul(corner, 0.125))
-        roughness = s.add(roughness, s.mul(salt, 0.15))
-        roughness = s.sub(roughness, s.mul(cuts, 0.112))
-
-        normal = s.bump(
-            cloud, 0.23, 0.00048, label="Shallow dents"
-        )
-        normal = s.bump(
-            brush, 0.30, 0.000043, normal, "Brush grain"
-        )
-        normal = s.bump(fine, 0.12, 0.000020, normal)
-        normal = s.bump(
-            s.inverse(cuts), 0.43, 0.000077, normal
+        color, metallic, roughness = salt_weathering(
+            s, color, metallic, roughness
         )
 
-        color, roughness, normal = water_beads(
-            s, color, roughness, normal, 0.91
+        color, metallic, roughness = organic_stain(
+            s, color, metallic, roughness, 'STEEL'
         )
 
-    return s.finish(color, metallic, roughness, normal)
+        color, metallic, roughness = corrosion(
+            s, color, metallic, roughness, 'STEEL'
+        )
+
+        color, roughness = wet_marks(
+            s, color, roughness, 0.66
+        )
+
+    return s.finish(color, metallic, roughness)
 
 
 # ---------------------------------------------------------------------------
-# Chipped safety-yellow top rail
+# Chipped safety-yellow lifting rail
 # ---------------------------------------------------------------------------
 
 def yellow_material():
-    s = Surface("Safety yellow | local hook and hand abrasion")
+    s = Surface("Safety yellow | hook damage and exposed primer")
 
-    cloud = s.noise(
-        0.037, 4.2, 0.69, 0.25, label="Faded enamel"
+    fade = s.noise(
+        49.0, 3.0, 0.64, 0.27,
+        label="Weathered marine enamel"
     )
-    breakup = s.noise(
-        0.185, 4.5, 0.70, 0.53, label="Jagged paint edges"
+
+    edge = s.noise(
+        7.5, 1.6, 0.65, 0.31,
+        label="Flaked enamel margins"
     )
+
+    cluster = s.noise(
+        18.0, 2.5, 0.65, 0.35,
+        label="Different hook impact shapes"
+    )
+
     fine = s.noise(
-        1.08, 2.5, 0.65, label="Enamel surface"
+        2.1, 1.0, 0.57, 0.04,
+        label="Fine enamel texture", grain=True
     )
 
-    radial = s.radial()
-
-    # Independent wear on the crown, outer cheek and lower hook contact.
-    crown = s.remap(s.z, 365.0, 373.5)
-    outside = s.remap(radial, 219.5, 228.7)
-    underside = s.inverse(s.remap(s.z, 351.5, 360.0))
-    inner = s.inverse(s.remap(radial, 206.0, 215.5))
-
-    def rail_position(angle):
-        a = radians(angle)
-
-        along = s.add(
-            s.mul(s.x, cos(a)), s.mul(s.y, sin(a))
-        )
-        outward = s.sub(
-            s.mul(s.x, sin(a)), s.mul(s.y, cos(a))
-        )
-
-        facing = s.remap(outward, 167.0, 201.0)
-        return along, facing
-
-    hook_contact = 0.0
-    hand_contact = 0.0
-    bright_contact = 0.0
-
-    for angle, left_width, right_width, bias in (
-        (60.0, 15.5, 22.0, 0.95),
-        (180.0, 19.0, 13.5, 0.82),
-        (300.0, 22.5, 17.0, 1.00)
-    ):
-        along, facing = rail_position(angle)
-
-        left = s.absolute(s.add(along, 21.0))
-        right = s.absolute(s.sub(along, 21.0))
-
-        left_patch = s.inverse(
-            s.remap(left, 1.0, left_width)
-        )
-        right_patch = s.inverse(
-            s.remap(right, 1.5, right_width)
-        )
-
-        foot_contact = s.maximum(
-            left_patch, s.mul(right_patch, 0.92)
-        )
-
-        upper_contact = s.maximum(
-            crown, s.mul(outside, 0.61)
-        )
-
-        beside = s.mul(foot_contact, upper_contact)
-
-        under_distance = s.absolute(
-            s.add(along, 3.5 * sin(radians(angle)))
-        )
-        under_patch = s.inverse(
-            s.remap(under_distance, 3.0, 35.0)
-        )
-
-        under = s.mul(
-            under_patch,
-            s.maximum(underside, s.mul(inner, 0.51))
-        )
-
-        contact = s.maximum(beside, s.mul(under, 0.89))
-        contact = s.mul(s.mul(contact, facing), bias)
-
-        hook_contact = s.maximum(hook_contact, contact)
-
-        core = s.maximum(
-            s.mul(
-                s.inverse(s.remap(left, 0.0, 8.0)),
-                crown
-            ),
-            s.mul(
-                s.inverse(s.remap(right, 0.0, 6.5)),
-                outside
-            )
-        )
-
-        core = s.maximum(
-            core,
-            s.mul(
-                underside,
-                s.inverse(s.remap(under_distance, 1.0, 15.0))
-            )
-        )
-
-        bright_contact = s.maximum(
-            bright_contact, s.mul(core, facing)
-        )
-
-    for angle, width, strength in (
-        (351.0, 46.0, 1.00),
-        (117.0, 38.0, 0.88)
-    ):
-        along, facing = rail_position(angle)
-
-        distance = s.absolute(along)
-        palm = s.inverse(s.remap(distance, 6.0, width))
-        palm = s.mul(palm, facing)
-
-        upper_rub = s.mul(
-            crown,
-            s.inverse(
-                s.remap(s.absolute(s.add(along, 7.5)), 4.0, width)
-            )
-        )
-        cheek_rub = s.mul(
-            outside,
-            s.inverse(
-                s.remap(
-                    s.absolute(s.sub(along, 9.0)),
-                    2.0, width * 0.82
-                )
-            )
-        )
-
-        contact = s.mul(
-            palm, s.maximum(upper_rub, cheek_rub)
-        )
-
-        hand_contact = s.maximum(
-            hand_contact, s.mul(contact, strength)
-        )
-
-        bright_contact = s.maximum(
-            bright_contact,
-            s.mul(
-                s.mul(crown, facing),
-                s.inverse(
-                    s.remap(
-                        s.absolute(s.add(along, 4.0)),
-                        1.0, width * 0.39
-                    )
-                )
-            )
-        )
-
-    contact = s.maximum(hook_contact, hand_contact)
-
-    # Long uneven stretches where gloves and the rail rub, between the main contacts.
-    rubbed = s.mul(
-        s.maximum(crown, s.mul(outside, 0.85)),
-        s.remap(s.noise(0.0065, 2.0, 0.50, 0.0), 0.50, 0.63)
-    )
-    contact = s.maximum(contact, s.mul(rubbed, 0.95))
-
-    # Circumferential scratches break broad contact patches into long,
-    # irregular islands of exposed metal.
-    abrasion_vector = s.combine(
-        s.add(s.mul(radial, 1.38), s.mul(cloud, 2.1)),
-        s.mul(s.z, 1.83),
-        s.add(s.mul(s.x, 0.041), s.mul(s.y, 0.035))
-    )
+    crown = s.z.smooth(365.0, 373.5)
+    outside = s.r.smooth(219.5, 228.7)
+    underside = 1.0 - s.z.smooth(351.5, 360.0)
+    inner = 1.0 - s.r.smooth(206.0, 215.5)
 
     dragged = s.noise(
-        0.245, 3.5, 0.64, 0.20,
-        abrasion_vector, "Long hook scrapes"
+        7.0, 1.5, 0.61, 0.18,
+        s.vector(
+            s.r * 0.88 + fade * 2.1,
+            s.z * 1.15,
+            s.x * 0.052 + s.y * 0.039
+        ),
+        "Circumferential hook abrasion"
     )
 
-    irregular = s.remap(breakup, 0.33, 0.67)
-    stretched = s.remap(dragged, 0.35, 0.65)
+    chips = []
+    primers = []
+    shoulders = []
+    contacts = []
 
-    fractured = s.add(
-        s.mul(irregular, 0.44), s.mul(stretched, 0.38)
-    )
-    fractured = s.add(
-        fractured, s.mul(s.remap(cloud, 0.35, 0.65), 0.18)
-    )
+    def chip(angle, offset, height, half_length, half_height,
+             side, intensity, slope):
+        u, v = s.local(angle)
 
-    chip_field = s.add(
-        s.mul(contact, 0.45), s.mul(fractured, 0.55)
-    )
+        facing = v.smooth(165.0, 199.0)
+        u = u - offset
 
-    chips = s.remap(chip_field, 0.625, 0.704)
+        if side == 'OUTER':
+            cross = s.z - height - u * slope
+            visible = s.r.smooth(214.0, 223.5)
 
-    # The strongest contacts have exposed, polished steel, interrupted
-    # by islands of surviving yellow enamel.
-    polished = s.mul(
-        bright_contact, s.remap(fractured, 0.31, 0.67)
-    )
-    chips = s.maximum(chips, s.remap(polished, 0.29, 0.70))
+        elif side == 'TOP':
+            cross = s.r - height - u * slope
+            visible = s.z.smooth(360.5, 370.5)
 
-    edge = s.saturate(
-        s.sub(s.remap(chip_field, 0.568, 0.659), chips)
-    )
+        elif side == 'BOTTOM':
+            cross = s.r - height - u * slope
+            visible = 1.0 - s.z.smooth(354.0, 364.0)
 
-    paint = s.ramp(cloud, [
-        (0.10, (0.330, 0.161, 0.012)),
-        (0.36, (0.610, 0.328, 0.015)),
-        (0.58, (0.805, 0.475, 0.026)),
-        (0.79, (0.897, 0.600, 0.065)),
-        (0.96, (0.883, 0.660, 0.129))
-    ], "Weathered safety yellow")
+        else:
+            cross = s.z - height - u * slope
+            visible = 1.0 - s.r.smooth(210.0, 221.0)
 
-    exposed = s.ramp(
-        s.add(s.mul(fine, 0.34), s.mul(dragged, 0.66)),
+        # A flattened, sheared footprint with torn asymmetric margins.
+        # Different aspect ratios keep the impact marks individually legible.
+        longitudinal = (
+            abs(u + (cluster - 0.5) * 4.1)
+            - half_length
+        )
+
+        lateral = (
+            abs(cross + (edge - 0.5) * 2.7)
+            - half_height
+            + u * (0.055 if offset > 0.0 else -0.045)
+        )
+
+        distance = highest(
+            longitudinal,
+            lateral,
+            longitudinal * 0.60 + lateral * 0.71 + 0.8
+        )
+
+        distance = (
+            distance
+            + (edge - 0.5) * 9.5
+            + (cluster - 0.5) * 10.5
+            + (dragged - 0.5) * 4.5
+        )
+
+        core = 1.0 - distance.smooth(-0.72, 0.95)
+        primer = 1.0 - distance.smooth(0.94, 3.02)
+        shoulder = 1.0 - distance.smooth(2.7, 5.2)
+
+        mask = facing * visible * intensity
+
+        chips.append(core * mask)
+        primers.append(primer * mask)
+        shoulders.append(shoulder * mask)
+
+    # Most impacts occur at the front-left lifting eye.
+    # Surviving enamel separates the smaller adjacent chips.
+    for spec in (
+        (300.0, -24.0, 365.2, 12.7, 4.5, 'OUTER', 1.00, 0.17),
+        (300.0, -6.1, 360.8, 5.0, 2.0, 'OUTER', 1.00, -0.21),
+        (300.0, 7.8, 365.8, 3.4, 1.8, 'OUTER', 0.99, 0.23),
+        (300.0, 23.2, 368.3, 8.8, 3.1, 'OUTER', 1.00, -0.12),
+        (300.0, 38.7, 362.3, 4.2, 1.9, 'OUTER', 0.96, 0.27),
+        (300.0, -43.6, 358.7, 3.1, 1.7, 'OUTER', 0.95, -0.10),
+        (300.0, -18.5, 217.8, 10.3, 4.1, 'TOP', 1.00, 0.16),
+        (300.0, 19.0, 220.1, 7.1, 3.4, 'TOP', 1.00, -0.14),
+        (300.0, 3.0, 216.0, 12.0, 3.4, 'BOTTOM', 0.98, -0.12),
+        (300.0, -14.0, 355.5, 6.1, 2.6, 'INNER', 0.93, 0.11),
+        (60.0, -21.5, 219.0, 9.4, 3.3, 'TOP', 1.00, -0.11),
+        (60.0, 22.0, 367.7, 6.4, 2.6, 'OUTER', 0.97, 0.14),
+        (60.0, 33.5, 362.7, 3.4, 1.9, 'OUTER', 0.92, -0.17),
+        (60.0, -3.2, 214.4, 9.7, 3.1, 'BOTTOM', 0.93, 0.10),
+        (180.0, 20.4, 217.3, 8.0, 3.1, 'TOP', 0.98, 0.09),
+        (180.0, -23.6, 365.4, 6.7, 2.6, 'OUTER', 0.96, -0.13),
+        (180.0, 7.2, 216.6, 7.6, 3.0, 'BOTTOM', 0.91, -0.12),
+        (351.0, -4.3, 219.2, 12.4, 2.8, 'TOP', 0.96, 0.06),
+        (351.0, 12.0, 366.1, 8.8, 2.2, 'OUTER', 0.90, -0.13),
+        (117.0, -8.0, 217.4, 9.7, 2.6, 'TOP', 0.93, -0.11),
+        (117.0, 8.0, 367.4, 5.5, 2.1, 'OUTER', 0.86, 0.08)
+    ):
+        chip(*spec)
+
+    bare_mask = highest(*chips).clamp()
+    primer_extent = highest(*primers).clamp()
+    shoulder = highest(*shoulders).clamp()
+
+    primer = (
+        primer_extent - bare_mask * 0.92
+    ).clamp()
+
+    rust_edge = (
+        shoulder - primer_extent * 0.91
+    ).clamp()
+
+    for angle, width, strength in (
+        (60.0, 43.0, 0.74),
+        (180.0, 38.0, 0.65),
+        (300.0, 55.0, 1.00),
+        (351.0, 41.0, 0.73),
+        (117.0, 36.0, 0.61)
+    ):
+        contacts.append(
+            footprint(s, angle, 0.0, 8.0, width - 8.0)
+            * strength
+        )
+
+    contact = highest(*contacts)
+
+    hand = highest(
+        footprint(s, 351.0, 0.0, 7.0, 39.0),
+        footprint(s, 117.0, 0.0, 7.0, 31.0) * 0.88
+    ) * highest(crown, outside * 0.79)
+
+    paint = s.ramp(
+        fade,
         [
-            (0.12, (0.116, 0.137, 0.140)),
-            (0.42, (0.253, 0.287, 0.286)),
-            (0.65, (0.402, 0.430, 0.421)),
-            (0.88, (0.542, 0.554, 0.533))
+            (0.10, (0.432, 0.218, 0.009)),
+            (0.35, (0.682, 0.372, 0.014)),
+            (0.56, (0.834, 0.506, 0.022)),
+            (0.77, (0.905, 0.614, 0.051)),
+            (0.95, (0.897, 0.667, 0.108))
         ],
-        "Polished and tarnished steel"
-    )
-
-    patches = s.noise(0.017, 3.0, 0.60, 0.15)
-    paint = s.mix(
-        s.mul(crown, s.mul(s.remap(patches, 0.36, 0.60), 0.62)), paint,
-        (0.560, 0.440, 0.170, 1.0), "Sun-faded crown"
-    )
-    paint = s.mix(
-        s.mul(s.maximum(inner, underside), s.mul(s.remap(breakup, 0.34, 0.62), 0.62)), paint,
-        (0.105, 0.078, 0.034, 1.0), "Slime and dirt below"
-    )
-    paint = s.mix(
-        s.mul(s.remap(chip_field, 0.485, 0.60), s.mul(s.remap(patches, 0.38, 0.55), 0.92)), paint,
-        (0.270, 0.085, 0.018, 1.0), "Rust creep"
-    )
-
-    glove_grime = s.mul(
-        hand_contact,
-        s.remap(s.noise(0.087, 4.0, 0.69), 0.31, 0.65)
+        "Clearly identifiable safety yellow"
     )
 
     paint = s.mix(
-        s.mul(glove_grime, 0.53), paint,
-        (0.047, 0.036, 0.018, 1.0),
-        "Glove dirt embedded in paint"
+        crown * fade.smooth(0.36, 0.64) * 0.25,
+        paint,
+        (0.796, 0.586, 0.137),
+        "Sun-faded crown"
+    )
+
+    paint = s.multiply(
+        highest(inner, underside)
+        * cluster.smooth(0.33, 0.65) * 0.49,
+        paint,
+        (0.49, 0.42, 0.28),
+        "Protected underside dirt"
+    )
+
+    glove = hand * cluster.smooth(0.30, 0.65) * 0.50
+
+    paint = s.mix(
+        glove, paint,
+        (0.057, 0.041, 0.020),
+        "Glove dirt in enamel"
     )
 
     paint = s.mix(
-        s.mul(edge, 0.70), paint,
-        (0.215, 0.120, 0.026, 1.0),
-        "Exposed primer edges"
+        rust_edge * 0.63,
+        paint,
+        (0.252, 0.080, 0.017),
+        "Rust creeping under lifted enamel"
     )
 
-    color = s.mix(chips, paint, exposed, "Broken paint islands")
-
-    scratches = s.maximum(
-        s.remap(dragged, 0.61, 0.75),
-        damage_lines(s, (0.28, 0.31, 2.1))
+    primer_color = s.ramp(
+        cluster,
+        [
+            (0.16, (0.116, 0.137, 0.143)),
+            (0.43, (0.224, 0.250, 0.258)),
+            (0.68, (0.340, 0.366, 0.362)),
+            (0.90, (0.418, 0.434, 0.414))
+        ],
+        "Grey marine primer"
     )
 
-    scratches = s.mul(
-        scratches, s.add(0.26, s.mul(contact, 0.74))
+    paint = s.mix(
+        primer * 0.99,
+        paint,
+        primer_color,
+        "Exposed grey primer shoulders"
+    )
+
+    steel = s.ramp(
+        dragged * 0.64 + fine * 0.36,
+        [
+            (0.13, (0.086, 0.104, 0.106)),
+            (0.40, (0.186, 0.208, 0.209)),
+            (0.65, (0.358, 0.381, 0.374)),
+            (0.88, (0.501, 0.518, 0.496))
+        ],
+        "Polished and weathered exposed steel"
+    )
+
+    rust = (
+        (cluster * 0.59 + edge * 0.41).smooth(0.36, 0.59)
+        * (1.0 - hand * 0.79)
+    )
+
+    rust = highest(
+        rust,
+        near(bare_mask - 0.69, 0.09, 0.35)
+        * cluster.smooth(0.34, 0.62) * 0.78
+    )
+
+    rusty_steel = s.ramp(
+        edge,
+        [
+            (0.15, (0.046, 0.021, 0.008)),
+            (0.42, (0.115, 0.039, 0.011)),
+            (0.64, (0.222, 0.072, 0.018)),
+            (0.86, (0.319, 0.132, 0.042))
+        ],
+        "Brown corrosion inside hook damage"
+    )
+
+    exposed = s.mix(
+        rust * 0.92,
+        steel,
+        rusty_steel,
+        "Rusty steel with polished impact centres"
     )
 
     color = s.mix(
-        s.mul(scratches, 0.75), color,
-        exposed, "Fine exposed drag lines"
+        bare_mask,
+        paint,
+        exposed,
+        "Individual broken enamel islands"
     )
 
-    metal_mask = s.maximum(chips, s.mul(scratches, 0.83))
-
-    salt = s.remap(
-        s.add(s.mul(fine, 0.24), s.mul(cloud, 0.76)),
-        0.60, 0.77
+    scrapes = (
+        near(dragged - 0.49, 0.014, 0.072)
+        * cluster.smooth(0.39, 0.64)
+        * contact
+        * highest(crown, outside, underside * 0.72)
     )
 
     color = s.mix(
-        s.mul(salt, 0.43), color,
-        (0.710, 0.672, 0.506, 1.0)
+        scrapes * 0.39,
+        color,
+        steel,
+        "Short hook drag scuffs"
     )
 
-    roughness = s.add(0.335, s.mul(cloud, 0.17))
-    roughness = s.sub(roughness, s.mul(metal_mask, 0.111))
-    roughness = s.sub(
-        roughness, s.mul(s.mul(metal_mask, polished), 0.055)
-    )
-    roughness = s.add(roughness, s.mul(salt, 0.18))
+    salt = (
+        fade * 0.72 + cluster * 0.28
+    ).smooth(0.57, 0.735)
 
-    normal = s.bump(
-        cloud, 0.23, 0.00053, label="Rail dents"
-    )
-    normal = s.bump(fine, 0.15, 0.000043, normal)
-    normal = s.bump(
-        s.inverse(chips), 0.64, 0.000195, normal,
-        "Flaked enamel edges"
-    )
-    normal = s.bump(
-        s.inverse(scratches), 0.41, 0.000081, normal
+    color = s.mix(
+        salt * 0.21,
+        color,
+        (0.721, 0.684, 0.534),
+        "Dried salt on the rail"
     )
 
-    color, roughness, normal = water_beads(
-        s, color, roughness, normal, 0.82
+    metal_mask = highest(
+        bare_mask * (1.0 - rust * 0.86),
+        scrapes * 0.43
     )
 
-    return s.finish(
-        color, s.mul(metal_mask, 0.94), roughness, normal
+    roughness = (
+        0.345 + fade * 0.144
+        - metal_mask * 0.132
+        + salt * 0.134
+        + primer * 0.101
+        + rust * bare_mask * 0.221
+        - hand * 0.044
     )
+
+    s.bump(fade, 0.21, 0.44, "Rail dents")
+    s.bump(fine, 0.11, 0.032, "Enamel grain")
+    s.bump(
+        1.0 - primer_extent, 0.39, 0.119,
+        "Primer step at broken paint"
+    )
+    s.bump(
+        1.0 - bare_mask, 0.47, 0.115,
+        "Chipped paint edges"
+    )
+    s.bump(
+        1.0 - scrapes, 0.25, 0.055,
+        "Hook sliding marks"
+    )
+
+    color, roughness = wet_marks(
+        s, color, roughness, 0.56
+    )
+
+    return s.finish(color, metal_mask * 0.94, roughness)
 
 
 # ---------------------------------------------------------------------------
-# Individually weathered rope
+# Individually weathered rope servings
 # ---------------------------------------------------------------------------
 
-# Waterline, bleaching start, grip height, grip intensity, lay pitch,
-# overall age and a phase offset for each served upright.
 POST_WEAR = {
     1:  (151.0, 179.0, 264.0, 1.00, 5.18, 0.78, 0.13),
     3:  (109.0, 216.0, 297.0, 0.64, 4.86, 0.42, 0.68),
@@ -1123,22 +1891,23 @@ POST_WEAR = {
 
 def rope_material(horizontal=False):
     s = Surface(
-        "Old rope | soaked rubbing hoop"
-        if horizontal else "Old rope | individual upright servings"
+        "Old rope | soaked lower rubbing hoop"
+        if horizontal else
+        "Old rope | individually aged upright servings"
     )
 
-    theta = s.op("ARCTAN2", s.y, s.x)
-    radial = s.radial()
-
     if horizontal:
-        axial = s.mul(theta, 262.0 / TAU)
-        around = s.op(
-            "ARCTAN2", s.sub(s.z, 100.0), s.sub(radial, 217.0)
+        axial = s.theta * (262.0 / TAU)
+
+        around = s.math(
+            "ARCTAN2", s.z - 100.0, s.r - 217.0
         )
 
-        age = s.remap(
-            s.noise(0.008, 3.0, 0.62, 0.28), 0.30, 0.69
-        )
+        age = s.noise(
+            125.0, 3.0, 0.62, 0.28,
+            label="Uneven age around rubbing hoop"
+        ).smooth(0.30, 0.69)
+
         waterline = 144.0
         bleach_start = 210.0
         grip_height = 100.0
@@ -1146,471 +1915,530 @@ def rope_material(horizontal=False):
         phase_offset = 0.15
 
     else:
-        six_theta = s.mul(theta, 6.0)
-        local_angle = s.mul(
-            s.op(
-                "ARCTAN2",
-                s.sine(six_theta), s.cosine(six_theta)
-            ),
-            1.0 / 6.0
-        )
+        six_theta = s.theta * 6.0
 
-        local_x = s.sub(
-            s.mul(radial, s.cosine(local_angle)), 209.5
-        )
-        local_y = s.mul(radial, s.sine(local_angle))
-        around = s.op("ARCTAN2", local_y, local_x)
+        local_angle = s.math(
+            "ARCTAN2",
+            six_theta.sine(),
+            six_theta.cosine()
+        ) / 6.0
+
+        local_x = s.r * local_angle.cosine() - 209.5
+        local_y = s.r * local_angle.sine()
+
+        around = s.math("ARCTAN2", local_y, local_x)
 
         values = [0.0] * 7
 
         for k, settings in POST_WEAR.items():
             angle = radians(k * 30.0)
 
-            projection = s.sub(
-                s.mul(s.x, sin(angle)),
-                s.mul(s.y, cos(angle))
+            projection = (
+                s.x * sin(angle) - s.y * cos(angle)
             )
 
-            mask = s.remap(projection, 179.0, 193.0)
+            mask = projection.smooth(179.0, 193.0)
 
             for index, value in enumerate(settings):
-                values[index] = s.add(
-                    values[index], s.mul(mask, value)
-                )
+                values[index] = values[index] + mask * value
 
         (
             waterline, bleach_start, grip_height, grip_strength,
             pitch, age, phase_offset
         ) = values
 
-        axial = s.div(s.z, s.maximum(4.50, pitch))
+        axial = s.z / pitch.maximum(4.50)
 
-    around_turns = s.mul(around, 1.0 / TAU)
+    around_turns = around / TAU
 
     coarse = s.noise(
-        0.034, 4.5, 0.70, 0.48,
+        33.0, 3.3, 0.68, 0.48,
         label="Uneven wet cordage"
     )
 
     irregular = s.noise(
-        0.28, 3.5, 0.68, 0.19,
-        label="Uneven hand-wound rope lay"
+        6.2, 1.5, 0.63, 0.21,
+        label="Uneven hand-wound lay"
     )
 
     fiber_noise = s.noise(
-        1.68, 2.5, 0.64, label="Broken fibres"
+        1.8, 1.1, 0.61, 0.09,
+        label="Broken fibre texture", grain=True
     )
 
     stains = s.noise(
-        0.019, 4.5, 0.68, 0.69,
-        s.vmul(s.p, (1.31, 1.08, 0.68)),
-        "Irregular old water stains"
+        56.0, 3.6, 0.68, 0.61,
+        s.vector(s.x * 1.31, s.y * 1.08, s.z * 0.68),
+        "Old uneven water stains"
     )
 
-    dirt_noise = s.noise(
-        0.107, 4.2, 0.71, 0.37,
-        s.vmul(s.p, (1.16, 1.27, 0.54)),
-        "Dirt lodged among fibres"
+    dirt = s.noise(
+        13.0, 2.1, 0.67, 0.35,
+        s.vector(s.x * 1.16, s.y * 1.27, s.z * 0.54),
+        "Dirt embedded in fibres"
     )
 
-    phase = s.add(axial, around_turns)
-    phase = s.add(phase, phase_offset)
-    phase = s.add(
-        phase, s.mul(s.sub(irregular, 0.5), 0.29)
+    compression = s.noise(
+        27.0, 2.6, 0.64, 0.28,
+        label="Compressed and stretched windings"
     )
 
-    macro_lay = s.noise(
-        0.042, 3.0, 0.67, 0.27,
-        label="Compressed and stretched turns"
+    phase = (
+        axial + around_turns + phase_offset
+        + (irregular - 0.5) * 0.38
+        + (compression - 0.5) * 0.74
+        + (coarse - 0.5) * 0.26
     )
 
-    phase = s.add(
-        phase, s.mul(s.sub(macro_lay, 0.5), 0.49)
+    turn_wave = 0.5 + (phase * TAU).cosine() * 0.5
+
+    height = (
+        turn_wave.maximum(0.0).power(0.46)
+        * (0.71 + irregular * 0.29)
     )
 
-    turn_wave = s.add(
-        0.5, s.mul(0.5, s.cosine(s.mul(phase, TAU)))
+    groove = 1.0 - turn_wave.smooth(0.025, 0.27)
+
+    strand_phase = (
+        phase * 3.0
+        + around_turns * 8.0
+        + irregular * 0.41
     )
 
-    turn_height = s.op(
-        "POWER", s.maximum(0.0, turn_wave), 0.43
+    strand = 0.5 + (strand_phase * TAU).cosine() * 0.5
+
+    fiber_phase = (
+        phase * 11.0
+        - around_turns * 9.0
+        + fiber_noise * 0.76
     )
 
-    groove = s.inverse(s.remap(turn_wave, 0.0, 0.155))
+    fibers = 0.5 + (fiber_phase * TAU).sine() * 0.5
 
-    strand_phase = s.add(
-        s.mul(phase, 3.0), s.mul(around_turns, 8.0)
-    )
-    strand_phase = s.add(
-        strand_phase, s.mul(irregular, 0.35)
-    )
-
-    strand = s.add(
-        0.5, s.mul(0.5, s.cosine(s.mul(strand_phase, TAU)))
+    tone = (
+        coarse * 0.43
+        + irregular * 0.25
+        + strand * 0.15
+        + (1.0 - age) * 0.17
     )
 
-    fiber_phase = s.sub(
-        s.mul(phase, 12.0), s.mul(around_turns, 9.0)
-    )
-    fiber_phase = s.add(
-        fiber_phase, s.mul(fiber_noise, 0.73)
-    )
-
-    fibers = s.add(
-        0.5, s.mul(0.5, s.sine(s.mul(fiber_phase, TAU)))
-    )
-
-    tone = s.add(s.mul(coarse, 0.48), s.mul(irregular, 0.27))
-    tone = s.add(tone, s.mul(strand, 0.15))
-    tone = s.add(tone, s.mul(s.inverse(age), 0.10))
-
-    color = s.ramp(tone, [
-        (0.10, (0.020, 0.019, 0.013)),
-        (0.29, (0.046, 0.039, 0.026)),
-        (0.44, (0.103, 0.084, 0.056)),
-        (0.58, (0.185, 0.150, 0.104)),
-        (0.75, (0.295, 0.249, 0.183)),
-        (0.94, (0.411, 0.368, 0.293))
-    ], "Aged natural cordage")
-
-    # Dark lower fibres absorb water unevenly.
-    stain_height = s.add(
-        waterline, s.mul(s.sub(stains, 0.5), 151.0)
-    )
-    stain_height = s.add(
-        stain_height, s.mul(s.sub(dirt_noise, 0.5), 39.0)
+    color = s.ramp(
+        tone,
+        [
+            (0.10, (0.023, 0.019, 0.012)),
+            (0.29, (0.055, 0.041, 0.024)),
+            (0.44, (0.121, 0.092, 0.054)),
+            (0.58, (0.208, 0.164, 0.103)),
+            (0.75, (0.326, 0.265, 0.181)),
+            (0.94, (0.434, 0.377, 0.281))
+        ],
+        "Old natural cordage"
     )
 
-    relative_height = s.sub(s.z, stain_height)
-    wet = s.inverse(s.remap(relative_height, -37.0, 63.0))
+    stain_height = (
+        waterline
+        + (stains - 0.5) * 151.0
+        + (dirt - 0.5) * 39.0
+    )
 
-    wet = s.mul(
-        wet, s.add(
-            0.76, s.mul(s.remap(coarse, 0.30, 0.68), 0.24)
-        )
+    wet = (
+        (1.0 - (s.z - stain_height).smooth(-37.0, 63.0))
+        * (0.75 + coarse.smooth(0.30, 0.68) * 0.25)
     )
 
     if horizontal:
-        wet = s.maximum(
-            wet, s.add(0.58, s.mul(stains, 0.36))
-        )
+        wet = highest(wet, 0.58 + stains * 0.36)
 
-    embedded_dirt = s.mul(
-        s.remap(dirt_noise, 0.30, 0.64),
-        s.remap(stains, 0.25, 0.63)
+    embedded = (
+        dirt.smooth(0.30, 0.64)
+        * stains.smooth(0.25, 0.63)
     )
 
-    lower_dirt = s.mul(
-        wet, s.add(0.73, s.mul(embedded_dirt, 0.27))
-    )
+    lower_dirt = wet * (0.72 + embedded * 0.28)
 
-    soaked_color = s.ramp(dirt_noise, [
-        (0.12, (0.007, 0.009, 0.007)),
-        (0.38, (0.014, 0.018, 0.013)),
-        (0.62, (0.029, 0.032, 0.021)),
-        (0.86, (0.061, 0.057, 0.034))
-    ], "Soaked dark lower fibres")
-
-    color = s.mix(
-        s.mul(lower_dirt, 0.97), color,
-        soaked_color, "Wet deck grime"
-    )
-
-    irregular_stain = s.mul(
-        s.remap(stains, 0.48, 0.65),
-        s.remap(dirt_noise, 0.31, 0.64)
+    soaked = s.ramp(
+        dirt,
+        [
+            (0.12, (0.011, 0.011, 0.006)),
+            (0.38, (0.024, 0.023, 0.012)),
+            (0.62, (0.047, 0.041, 0.020)),
+            (0.86, (0.084, 0.066, 0.033))
+        ],
+        "Dark soaked fibres"
     )
 
     color = s.mix(
-        s.mul(irregular_stain, 0.71), color,
-        (0.029, 0.033, 0.022, 1.0),
-        "Uneven old organic staining"
+        lower_dirt * 0.96,
+        color,
+        soaked,
+        "Wet working-deck grime"
     )
 
-    # Pale, grey upper fibres exposed to sun and salt.
-    bleach_height = s.add(
-        s.z, s.mul(s.sub(coarse, 0.5), 85.0)
+    irregular_stain = (
+        stains.smooth(0.45, 0.64)
+        * dirt.smooth(0.31, 0.64)
     )
-    bleach_height = s.sub(bleach_height, bleach_start)
-
-    bleached = s.remap(bleach_height, -7.0, 112.0)
-    bleached = s.mul(
-        bleached, s.add(
-            0.69, s.mul(s.remap(stains, 0.28, 0.68), 0.31)
-        )
-    )
-
-    grey_fibres = s.ramp(tone, [
-        (0.12, (0.080, 0.081, 0.072)),
-        (0.34, (0.167, 0.170, 0.157)),
-        (0.53, (0.295, 0.298, 0.270)),
-        (0.75, (0.433, 0.424, 0.380)),
-        (0.94, (0.543, 0.523, 0.467))
-    ], "Sun-bleached grey fibres")
 
     color = s.mix(
-        s.mul(bleached, 0.96), color,
-        grey_fibres, "Bleached upper serving"
+        irregular_stain * 0.71,
+        color,
+        (0.028, 0.029, 0.018),
+        "Uneven organic staining"
+    )
+
+    bleach_height = (
+        s.z + (coarse - 0.5) * 85.0 - bleach_start
+    )
+
+    bleached = (
+        bleach_height.smooth(-7.0, 112.0)
+        * (0.66 + stains.smooth(0.28, 0.68) * 0.34)
+    )
+
+    grey = s.ramp(
+        tone,
+        [
+            (0.12, (0.075, 0.077, 0.067)),
+            (0.34, (0.153, 0.158, 0.142)),
+            (0.53, (0.279, 0.284, 0.251)),
+            (0.75, (0.422, 0.415, 0.363)),
+            (0.94, (0.529, 0.514, 0.452))
+        ],
+        "Sun-bleached grey fibres"
+    )
+
+    color = s.mix(
+        bleached * 0.96,
+        color,
+        grey,
+        "Bleached upper rope"
     )
 
     if horizontal:
-        grip = s.mul(
-            s.remap(stains, 0.47, 0.67),
-            s.remap(dirt_noise, 0.32, 0.62)
+        grip = (
+            stains.smooth(0.46, 0.66)
+            * dirt.smooth(0.32, 0.62)
         )
 
     else:
-        grip_center = s.add(
-            grip_height, s.mul(s.sub(stains, 0.5), 36.0)
-        )
-        grip_distance = s.absolute(s.sub(s.z, grip_center))
-
-        grip = s.inverse(
-            s.remap(grip_distance, 15.0, 53.0)
+        grip_center = (
+            grip_height + (stains - 0.5) * 36.0
         )
 
-        outside = s.remap(s.cosine(around), -0.65, 0.55)
-        grip = s.mul(
-            grip, s.add(0.26, s.mul(outside, 0.74))
+        grip = near(s.z - grip_center, 16.0, 55.0)
+
+        outer = around.cosine().smooth(-0.68, 0.53)
+        grip = grip * (0.29 + outer * 0.71)
+
+        grime = coarse * 0.39 + dirt * 0.61
+
+        grip = (
+            grip * grime.smooth(0.27, 0.54)
+            * grip_strength
         )
 
-        grime_field = s.add(
-            s.mul(coarse, 0.39), s.mul(dirt_noise, 0.61)
-        )
-        grip = s.mul(
-            grip, s.remap(grime_field, 0.28, 0.55)
-        )
-        grip = s.mul(grip, grip_strength)
-
-        # A second smaller area where fingers curl around the serving.
-        finger_distance = s.absolute(
-            s.sub(s.z, s.sub(grip_center, 37.0))
+        fingers = (
+            near(s.z - grip_center + 37.0, 3.0, 19.0)
+            * around.sine().smooth(-0.2, 0.81)
+            * grip_strength * 0.68
         )
 
-        fingers = s.inverse(
-            s.remap(finger_distance, 3.0, 19.0)
-        )
-        fingers = s.mul(
-            fingers, s.remap(s.sine(around), -0.2, 0.81)
-        )
-        fingers = s.mul(
-            fingers, s.mul(grip_strength, 0.68)
-        )
-
-        grip = s.maximum(grip, fingers)
+        grip = highest(grip, fingers)
 
     color = s.mix(
-        s.mul(grip, 0.95), color,
-        (0.006, 0.008, 0.006, 1.0),
+        grip * 0.96,
+        color,
+        (0.006, 0.007, 0.005),
         "Black handling grime"
     )
 
-    groove_amount = s.mul(
-        groove, s.add(0.29, s.mul(wet, 0.27))
+    color = s.mix(
+        groove * (0.23 + wet * 0.23),
+        color,
+        (0.016, 0.013, 0.008),
+        "Dirt between rope turns"
+    )
+
+    loose = (
+        fibers.smooth(0.78, 1.0)
+        * fiber_noise.smooth(0.39, 0.70)
+        * (0.21 + bleached * 0.79)
     )
 
     color = s.mix(
-        groove_amount, color,
-        (0.016, 0.014, 0.010, 1.0),
-        "Dirt between turns"
-    )
-
-    loose_fiber = s.mul(
-        s.remap(fibers, 0.78, 1.0),
-        s.remap(fiber_noise, 0.39, 0.70)
-    )
-    loose_fiber = s.mul(
-        loose_fiber, s.add(0.26, s.mul(bleached, 0.74))
-    )
-
-    color = s.mix(
-        s.mul(loose_fiber, 0.55), color,
-        (0.457, 0.423, 0.340, 1.0),
+        loose * 0.34,
+        color,
+        (0.451, 0.414, 0.326),
         "Broken pale filaments"
     )
 
-    salt = s.remap(
-        s.add(s.mul(coarse, 0.73), s.mul(fiber_noise, 0.27)),
-        0.625, 0.743
+    salt = (
+        (coarse * 0.69 + irregular * 0.31)
+        .smooth(0.55, 0.70)
+        * (1.0 - wet * 0.75)
     )
-    salt = s.mul(salt, s.sub(1.0, s.mul(wet, 0.69)))
 
     color = s.mix(
-        s.mul(salt, 0.54), color,
-        (0.483, 0.478, 0.421, 1.0),
+        salt * 0.47,
+        color,
+        (0.483, 0.478, 0.421),
         "Salt-crusted fibres"
     )
 
-    roughness = s.add(0.59, s.mul(coarse, 0.20))
-    roughness = s.add(roughness, s.mul(bleached, 0.082))
-    roughness = s.sub(roughness, s.mul(wet, 0.39))
-    roughness = s.sub(roughness, s.mul(grip, 0.11))
-    roughness = s.maximum(0.22, roughness)
+    roughness = (
+        0.59 + coarse * 0.20
+        + bleached * 0.082
+        - wet * 0.35
+        - grip * 0.10
+    ).maximum(0.24)
 
-    normal = s.bump(
-        turn_height, 0.78, 0.00124,
-        label="Hand-wound rope turns"
-    )
-    normal = s.bump(
-        strand, 0.53, 0.000285, normal,
-        "Three-strand cord"
-    )
-    normal = s.bump(
-        fibers, 0.34, 0.000092, normal,
-        "Twisted filaments"
-    )
-    normal = s.bump(fiber_noise, 0.24, 0.000060, normal)
+    seam = highest(groove, (1.0 - strand) * 0.53)
 
-    return s.finish(color, 0.0, roughness, normal)
+    color, metallic, roughness = organic_stain(
+        s, color, 0.0, roughness,
+        'HOOP' if horizontal else 'ROPE',
+        grooves=seam
+    )
+
+    s.bump(height, 0.64, 0.91, "Hand-wound rope turns")
+    s.bump(strand, 0.52, 0.285, "Three-strand cord")
+    s.bump(fibers, 0.26, 0.073, "Twisted filaments")
+    s.bump(fiber_noise, 0.24, 0.062, "Broken fibres")
+
+    return s.finish(color, 0.0, roughness)
 
 
 def lashing_material():
-    s = Surface("Tarred twine | wet tightened seizings")
+    s = Surface("Tarred twine | aged tight seizings")
 
-    cloud = s.noise(0.17, 4.0, 0.70, 0.25)
-    fiber = s.noise(2.1, 3.0, 0.67)
-    stain = s.noise(0.036, 4.0, 0.70, 0.38)
+    cloud = s.noise(
+        8.1, 1.7, 0.64, 0.27,
+        label="Weathered tarred cord"
+    )
 
-    tone = s.add(s.mul(cloud, 0.69), s.mul(fiber, 0.31))
+    fiber = s.noise(
+        1.7, 1.0, 0.59, 0.08,
+        label="Twine fibres", grain=True
+    )
 
-    color = s.ramp(tone, [
-        (0.10, (0.015, 0.014, 0.010)),
-        (0.40, (0.048, 0.038, 0.025)),
-        (0.65, (0.136, 0.104, 0.066)),
-        (0.91, (0.271, 0.220, 0.155))
-    ])
+    stain = s.noise(
+        31.0, 3.0, 0.66, 0.35,
+        label="Absorbed water"
+    )
+
+    color = s.ramp(
+        cloud * 0.69 + fiber * 0.31,
+        [
+            (0.10, (0.012, 0.011, 0.007)),
+            (0.40, (0.043, 0.033, 0.019)),
+            (0.65, (0.122, 0.090, 0.051)),
+            (0.91, (0.243, 0.193, 0.126))
+        ],
+        "Worn tarred cord"
+    )
 
     color = s.mix(
-        s.mul(s.remap(stain, 0.35, 0.70), 0.60), color,
-        (0.014, 0.021, 0.016, 1.0), "Soaked tarred cord"
+        stain.smooth(0.34, 0.68) * 0.61,
+        color,
+        (0.013, 0.019, 0.011),
+        "Soaked twine"
     )
 
-    normal = s.bump(cloud, 0.39, 0.00021)
-    normal = s.bump(fiber, 0.51, 0.00011, normal)
+    roughness = 0.37 + cloud * 0.23
 
-    return s.finish(
-        color, 0.0, s.add(0.35, s.mul(cloud, 0.25)), normal
+    color, metallic, roughness = organic_stain(
+        s, color, 0.0, roughness, 'LASHING',
+        grooves=1.0 - cloud
     )
+
+    s.bump(cloud, 0.34, 0.18, "Cord texture")
+    s.bump(fiber, 0.41, 0.092, "Twine fibres")
+
+    return s.finish(color, 0.0, roughness)
 
 
 def frayed_material():
-    s = Surface("Split rope fibres | broken ends")
+    s = Surface("Split rope fibres | dirty broken ends")
 
-    weather = s.noise(0.16, 4.0, 0.68, 0.31)
-    fine = s.noise(2.7, 2.0, 0.65)
+    weather = s.noise(
+        7.2, 1.6, 0.64, 0.30,
+        label="Weathered ends"
+    )
 
-    tone = s.add(s.mul(weather, 0.68), s.mul(fine, 0.32))
+    fine = s.noise(
+        1.7, 1.0, 0.60, 0.05,
+        label="Split filaments", grain=True
+    )
 
-    color = s.ramp(tone, [
-        (0.12, (0.058, 0.049, 0.035)),
-        (0.37, (0.140, 0.116, 0.080)),
-        (0.60, (0.278, 0.243, 0.180)),
-        (0.88, (0.478, 0.444, 0.365))
-    ])
+    color = s.ramp(
+        weather * 0.68 + fine * 0.32,
+        [
+            (0.12, (0.058, 0.049, 0.035)),
+            (0.37, (0.140, 0.116, 0.080)),
+            (0.60, (0.278, 0.243, 0.180)),
+            (0.88, (0.478, 0.444, 0.365))
+        ],
+        "Frayed natural fibre"
+    )
 
-    wet = s.inverse(s.remap(s.z, 54.0, 183.0))
+    wet = 1.0 - s.z.smooth(54.0, 183.0)
+
     color = s.mix(
-        s.mul(wet, 0.63), color,
-        (0.031, 0.034, 0.023, 1.0)
+        wet * 0.63, color, (0.034, 0.033, 0.020),
+        "Wet broken ends"
     )
 
-    upper = s.remap(s.z, 208.0, 337.0)
     color = s.mix(
-        s.mul(upper, 0.48), color,
-        (0.390, 0.378, 0.327, 1.0)
+        s.z.smooth(208.0, 337.0) * 0.48,
+        color,
+        (0.390, 0.378, 0.327),
+        "Bleached split fibres"
     )
 
-    normal = s.bump(fine, 0.44, 0.000065)
+    roughness = 0.62 + weather * 0.18 - wet * 0.23
 
-    roughness = s.sub(
-        s.add(0.62, s.mul(weather, 0.18)), s.mul(wet, 0.23)
+    color, metallic, roughness = organic_stain(
+        s, color, 0.0, roughness, 'FRAY'
     )
-    return s.finish(color, 0.0, roughness, normal)
 
+    s.bump(fine, 0.37, 0.059, "Split fibre texture")
+
+    return s.finish(color, 0.0, roughness)
+
+
+# ---------------------------------------------------------------------------
+# Release hardware, welds and fish scales
+# ---------------------------------------------------------------------------
 
 def plastic_material():
     s = Surface("Blue-green nylon | scratched release hardware")
 
-    cloud = s.noise(0.068, 4.0, 0.66, 0.26)
-    texture = s.noise(1.27, 3.0, 0.65)
-    cuts = damage_lines(s, (0.32, 1.7, 0.84))
+    cloud = s.noise(
+        16.0, 2.4, 0.65, 0.26,
+        label="Faded nylon"
+    )
 
-    color = s.ramp(cloud, [
-        (0.10, (0.006, 0.038, 0.039)),
-        (0.38, (0.009, 0.113, 0.112)),
-        (0.62, (0.014, 0.195, 0.181)),
-        (0.84, (0.048, 0.273, 0.245))
-    ], "Faded marine nylon")
+    texture = s.noise(
+        2.0, 1.0, 0.58, 0.06,
+        label="Moulded plastic grain", grain=True
+    )
+
+    cuts = abrasion(s, 38.0, 29.0, 2.0, 17.0, 0.505)
+
+    color = s.ramp(
+        cloud,
+        [
+            (0.10, (0.006, 0.038, 0.039)),
+            (0.38, (0.009, 0.113, 0.112)),
+            (0.62, (0.014, 0.195, 0.181)),
+            (0.84, (0.048, 0.273, 0.245))
+        ],
+        "Faded marine nylon"
+    )
 
     color = s.mix(
-        s.mul(cuts, 0.74), color,
-        (0.188, 0.384, 0.324, 1.0), "Stress whitening"
+        cuts * 0.72, color,
+        (0.188, 0.384, 0.324),
+        "Stress-whitened scratches"
     )
 
-    staining = s.remap(
-        s.add(s.mul(cloud, 0.69), s.mul(texture, 0.31)),
-        0.59, 0.76
-    )
+    grime = s.noise(
+        10.0, 1.9, 0.65, 0.27,
+        label="Grease and handling residue"
+    ).smooth(0.43, 0.665)
+
     color = s.mix(
-        s.mul(staining, 0.66), color,
-        (0.052, 0.066, 0.039, 1.0), "Grease and residue"
+        grime * 0.58,
+        color,
+        (0.052, 0.066, 0.039),
+        "Stained grip"
     )
 
-    roughness = s.add(0.32, s.mul(cloud, 0.19))
-    roughness = s.add(roughness, s.mul(cuts, 0.16))
+    roughness = 0.32 + cloud * 0.19 + cuts * 0.16
 
-    normal = s.bump(texture, 0.28, 0.000058)
-    normal = s.bump(s.inverse(cuts), 0.54, 0.00014, normal)
-
-    color, roughness, normal = water_beads(
-        s, color, roughness, normal, 0.74
+    color, metallic, roughness = organic_stain(
+        s, color, 0.0, roughness, 'PLASTIC'
     )
-    return s.finish(color, 0.0, roughness, normal)
+
+    s.bump(texture, 0.25, 0.053, "Moulded nylon")
+    s.bump(1.0 - cuts, 0.47, 0.124, "Plastic scratches")
+
+    color, roughness = wet_marks(
+        s, color, roughness, 0.61
+    )
+
+    return s.finish(color, 0.0, roughness)
 
 
 def weld_material():
-    s = Surface("Ground weld | stainless filler")
+    s = Surface("Ground weld | oxidised stainless filler")
 
-    coarse = s.noise(0.41, 4.0, 0.67, 0.38)
+    coarse = s.noise(
+        6.6, 1.5, 0.64, 0.32,
+        label="Ground weld irregularity"
+    )
+
     grinding = s.noise(
-        0.83, 2.0, 0.61, 0.12,
-        s.vmul(s.p, (0.35, 0.35, 3.4))
+        2.3, 1.0, 0.57, 0.07,
+        s.vector(s.x * 0.35, s.y * 0.35, s.z * 1.6),
+        "Ground filler grain", grain=True
     )
 
-    color = s.ramp(coarse, [
-        (0.12, (0.136, 0.151, 0.151)),
-        (0.41, (0.261, 0.286, 0.281)),
-        (0.70, (0.453, 0.469, 0.457)),
-        (0.90, (0.546, 0.539, 0.484))
-    ])
-
-    normal = s.bump(coarse, 0.44, 0.00023)
-    normal = s.bump(grinding, 0.38, 0.000095, normal)
-
-    return s.finish(
-        color, 0.87, s.add(0.28, s.mul(coarse, 0.21)), normal
+    color = s.ramp(
+        coarse,
+        [
+            (0.12, (0.128, 0.143, 0.141)),
+            (0.41, (0.247, 0.267, 0.258)),
+            (0.70, (0.428, 0.444, 0.427)),
+            (0.90, (0.531, 0.523, 0.465))
+        ],
+        "Ground stainless filler"
     )
+
+    roughness = 0.30 + coarse * 0.21
+
+    s.bump(coarse, 0.39, 0.207, "Ground weld profile")
+    s.bump(grinding, 0.32, 0.081, "Grinding scratches")
+
+    color, metallic, roughness = salt_weathering(
+        s, color, 0.87, roughness
+    )
+
+    color, metallic, roughness = corrosion(
+        s, color, metallic, roughness, 'WELD'
+    )
+
+    return s.finish(color, metallic, roughness)
 
 
 def scale_material():
-    s = Surface("Fish scales | silvery wet residue")
+    s = Surface("Fish scales | wet silvery residue")
 
-    cloud = s.noise(0.29, 3.0, 0.65)
-    fine = s.noise(1.7, 2.0, 0.61)
-
-    color = s.ramp(cloud, [
-        (0.10, (0.125, 0.172, 0.164)),
-        (0.34, (0.250, 0.340, 0.330)),
-        (0.49, (0.430, 0.505, 0.510)),
-        (0.63, (0.540, 0.580, 0.545)),
-        (0.89, (0.680, 0.710, 0.670))
-    ], "Silvery scale variation")
-
-    normal = s.bump(fine, 0.21, 0.000039)
-
-    return s.finish(
-        color, 0.48, s.add(0.155, s.mul(fine, 0.15)), normal
+    cloud = s.noise(
+        5.3, 1.3, 0.60, 0.18,
+        label="Silvery scale variation"
     )
+
+    fine = s.noise(
+        1.9, 1.0, 0.56, 0.04,
+        label="Scale surface grain", grain=True
+    )
+
+    color = s.ramp(
+        cloud,
+        [
+            (0.10, (0.148, 0.196, 0.185)),
+            (0.34, (0.294, 0.381, 0.368)),
+            (0.49, (0.479, 0.557, 0.560)),
+            (0.63, (0.603, 0.638, 0.594)),
+            (0.89, (0.727, 0.752, 0.706))
+        ],
+        "Wet silvery scale colour"
+    )
+
+    s.bump(fine, 0.17, 0.033, "Scale surface")
+
+    return s.finish(color, 0.47, 0.159 + fine * 0.143)
 
 
 ZINC = galvanized_material()
@@ -1627,7 +2455,7 @@ SCALE = scale_material()
 
 
 # ---------------------------------------------------------------------------
-# Independent closed geometry buffers
+# Closed geometry buffers
 # ---------------------------------------------------------------------------
 
 class Geometry:
@@ -1639,18 +2467,25 @@ class Geometry:
         self.face_smoothing = []
         self.sharp_edges = set()
 
-    def assemble(self):
+    def assemble(self, origin_mm=(0.0, 0.0, 0.0)):
+        origin = Vector(origin_mm) * 0.001
+
+        local_vertices = [
+            tuple(Vector(v) - origin)
+            for v in self.vertices
+        ]
+
         mesh = bpy.data.meshes.new(self.name)
-        mesh.from_pydata(self.vertices, [], self.faces)
+        mesh.from_pydata(local_vertices, [], self.faces)
         mesh.update(calc_edges=True)
 
         for material in materials:
             mesh.materials.append(material)
 
-        for polygon, mat_index, smooth in zip(
+        for polygon, index, smooth in zip(
                 mesh.polygons, self.face_materials,
                 self.face_smoothing):
-            polygon.material_index = mat_index
+            polygon.material_index = index
             polygon.use_smooth = smooth
 
         for edge in mesh.edges:
@@ -1663,15 +2498,15 @@ class Geometry:
         bm.from_mesh(mesh)
         bm.normal_update()
 
-        assert all(edge.is_manifold for edge in bm.edges), (
-            self.name + " contains an open or non-manifold component"
+        assert all(e.is_manifold for e in bm.edges), (
+            self.name + " contains an open component"
         )
 
-        assert all(edge.is_contiguous for edge in bm.edges), (
-            self.name + " contains inconsistent face winding"
+        assert all(e.is_contiguous for e in bm.edges), (
+            self.name + " contains inconsistent winding"
         )
 
-        assert all(face.calc_area() > 1.0e-15 for face in bm.faces), (
+        assert all(f.calc_area() > 1.0e-15 for f in bm.faces), (
             self.name + " contains a degenerate face"
         )
 
@@ -1682,7 +2517,7 @@ class Geometry:
         obj = bpy.data.objects.new(self.name, mesh)
         bpy.context.scene.collection.objects.link(obj)
 
-        obj.location = (0.0, 0.0, 0.0)
+        obj.location = origin
         obj.rotation_euler = (0.0, 0.0, 0.0)
         obj.scale = (1.0, 1.0, 1.0)
         obj["triangle_count"] = len(mesh.loop_triangles)
@@ -1691,7 +2526,7 @@ class Geometry:
 
 
 cage_geometry = Geometry("LiftBasket")
-floor_geometry = Geometry("LiftBasket_DropFloor")
+floor_geometry = Geometry("Move_DropFloor")
 active_geometry = cage_geometry
 
 
@@ -1717,6 +2552,7 @@ def sharp_loop(indices):
     for i in range(len(indices)):
         a = indices[i]
         b = indices[(i + 1) % len(indices)]
+
         active_geometry.sharp_edges.add(tuple(sorted((a, b))))
 
 
@@ -1733,6 +2569,7 @@ def orient_component(start):
         for i in range(1, len(polygon) - 1):
             b = Vector(vertices[polygon[i]]) - origin
             c = Vector(vertices[polygon[i + 1]]) - origin
+
             volume += a.dot(b.cross(c))
 
     assert abs(volume) > 1.0e-16, "Zero-volume component"
@@ -1745,13 +2582,13 @@ def orient_component(start):
 def loft(rings, material, closed=False, sharp=(),
          band_materials=None, smooth=True, cap_material=None):
     start = len(active_geometry.faces)
+
     ids = [[vertex(p) for p in ring] for ring in rings]
 
     count = len(ids[0])
     ring_count = len(ids)
 
-    for ring in ids:
-        assert len(ring) == count
+    assert all(len(ring) == count for ring in ids)
 
     steps = ring_count if closed else ring_count - 1
 
@@ -1784,6 +2621,7 @@ def loft(rings, material, closed=False, sharp=(),
         sharp_loop(ids[index])
 
     orient_component(start)
+
     return ids
 
 
@@ -1793,6 +2631,7 @@ def torus(major, minor, z, segments, sides, material,
 
     for i in range(segments):
         a = TAU * i / segments
+
         radial = Vector((cos(a), sin(a), 0.0))
         center = radial * major + UP * z
 
@@ -1835,6 +2674,7 @@ def axis_basis(axis):
 
     u = direction.cross(helper).normalized()
     v = direction.cross(u).normalized()
+
     return u, v
 
 
@@ -1842,6 +2682,7 @@ def axial_profile(origin, axis, profile, sides, material,
                   sharp=(), phase=0.0, band_materials=None):
     start = Vector(origin)
     direction = Vector(axis).normalized()
+
     u, v = axis_basis(direction)
 
     rings = []
@@ -1857,7 +2698,8 @@ def axial_profile(origin, axis, profile, sides, material,
         ])
 
     return loft(
-        rings, material, sharp=sharp, band_materials=band_materials
+        rings, material, sharp=sharp,
+        band_materials=band_materials
     )
 
 
@@ -1900,6 +2742,7 @@ def frame(angle_degrees):
 
 def tapered_strand(points, radii, material, sides=3):
     points = [Vector(p) for p in points]
+
     assert len(points) == len(radii)
 
     rings = []
@@ -1944,14 +2787,10 @@ def tapered_strand(points, radii, material, sides=3):
 
 
 # ---------------------------------------------------------------------------
-# Removable pressed stainless floor
+# Independent pressed floor with rolled return
 # ---------------------------------------------------------------------------
 
 use_geometry(floor_geometry)
-
-# The underside foot rests at z=0.
-# The rolled return ends at z=19 beneath the fixed hoop at z=21.
-# The local rear flat provides clearance for the fixed hinge barrels.
 
 floor_profile = [
     (165.0, 3.0, 32),
@@ -2132,8 +2971,6 @@ def crossed_seizing(angle, direction, outer):
     front_lift = 2.20 if outer else 0.0
     back_lift = 2.15 if outer else 0.0
 
-    # Tight contact around the combined envelopes of the upright and
-    # rubbing hoop. Only the crossing itself lifts over the other turn.
     contour = [
         (0.0, 226.25 + front_lift),
         (8.6, 224.00 + front_lift * 0.12),
@@ -2234,36 +3071,67 @@ for position in (30, 90, 150, 210, 270, 330):
 
 
 # ---------------------------------------------------------------------------
-# Cord whipping that binds the top end of each served upright
+# Upper cord whipping
 # ---------------------------------------------------------------------------
 
 for k, post in served_posts.items():
     rng = random.Random(4021 + k)
-    base, outward, tangent = post["base"], post["outward"], post["tangent"]
+
+    base = post["base"]
+    outward = post["outward"]
+    tangent = post["tangent"]
+
     top = rng.uniform(328.0, 333.0)
+
     for turn in range(3):
         tilt = rng.uniform(-0.7, 0.7)
         rings = []
+
         for i in range(8):
             a = TAU * i / 8.0 + post["twist"]
+
             radial = outward * cos(a) + tangent * sin(a)
-            center = base + radial * 12.75 + UP * (top - 2.9 * turn + tilt * cos(a))
+
+            center = (
+                base + radial * 12.75
+                + UP * (top - 2.9 * turn + tilt * cos(a))
+            )
+
             rings.append([
-                center + radial * (1.65 * cos(TAU * j / 4.0)) + UP * (1.65 * sin(TAU * j / 4.0))
+                center
+                + radial * (1.65 * cos(TAU * j / 4.0))
+                + UP * (1.65 * sin(TAU * j / 4.0))
                 for j in range(4)
             ])
+
         loft(rings, LASHING, closed=True)
+
     side = -1.0 if k in (3, 7) else 1.0
-    root = base + outward * 13.2 + tangent * (3.0 * side) + UP * (top - 4.0)
+
+    root = (
+        base + outward * 13.2
+        + tangent * (3.0 * side)
+        + UP * (top - 4.0)
+    )
+
     drop = rng.uniform(9.0, 16.0)
+
     tapered_strand(
-        [root, root + outward * 1.6 + tangent * side - UP * (drop * 0.4), root + outward * 0.9 + tangent * (rng.uniform(1.5, 4.5) * side) - UP * drop],
-        [1.15, 0.95, 0.35], LASHING
+        [
+            root,
+            root + outward * 1.6 + tangent * side
+            - UP * (drop * 0.4),
+            root + outward * 0.9
+            + tangent * (rng.uniform(1.5, 4.5) * side)
+            - UP * drop
+        ],
+        [1.15, 0.95, 0.35],
+        LASHING
     )
 
 
 # ---------------------------------------------------------------------------
-# Frayed upright ends and broken rope strands
+# Broken strands and individual frayed ends
 # ---------------------------------------------------------------------------
 
 def sleeve_surface(k, sector, z, fraction=0.5):
@@ -2285,7 +3153,6 @@ def sleeve_surface(k, sector, z, fraction=0.5):
             upper_edge = b[(sector + 1) % 8] - b[sector]
 
             edge = lower_edge.lerp(upper_edge, factor).normalized()
-
             normal = edge.cross(upper - lower).normalized()
 
             if normal.dot(point - post["base"] - UP * z) < 0.0:
@@ -2350,7 +3217,6 @@ for k, details in strand_layout.items():
             FRAY
         )
 
-        # Split ends remain embedded in the primary strand.
         if not (k in (3, 7) and strand_index == 0):
             split_side = -1.0 if rng.random() < 0.5 else 1.0
 
@@ -2442,14 +3308,11 @@ for eye_angle in (60.0, 180.0, 300.0):
 
 
 # ---------------------------------------------------------------------------
-# Split rear hinge
+# Independent rear hinge halves
 # ---------------------------------------------------------------------------
 
 hinge_y = 218.0
 hinge_z = 20.0
-
-# The fixed outer knuckles start at +/-15 mm.
-# The removable centre assembly ends at +/-13 mm.
 
 use_geometry(cage_geometry)
 
@@ -2633,14 +3496,13 @@ axial_profile(
     10, NYLON, sharp=(1, 2, 8), phase=PI / 10.0
 )
 
-# The lower tongue and its retaining head move with the floor.
-
 use_geometry(floor_geometry)
+
 headed_stud(14.0, 207.0, 6.55, removable=True)
 
 
 # ---------------------------------------------------------------------------
-# Small closed fish scales
+# Closed fish scales retained on the floor and rope
 # ---------------------------------------------------------------------------
 
 def fish_scale(center, direction, transverse, normal, length, width,
@@ -2674,6 +3536,7 @@ def fish_scale(center, direction, transverse, normal, length, width,
 
     for i in range(10):
         j = (i + 1) % 10
+
         face((perimeter[i], perimeter[j], upper), SCALE, True)
         face((perimeter[j], perimeter[i], lower), SCALE, True)
 
@@ -2683,7 +3546,6 @@ def fish_scale(center, direction, transverse, normal, length, width,
 
 use_geometry(floor_geometry)
 
-# Uneven clusters sit against the inside of the rolled return.
 scale_clusters = [
     (24.0, 6, 4.6),
     (96.0, 4, 3.4),
@@ -2715,6 +3577,7 @@ for center_angle, count, spread in scale_clusters:
         ))
 
         turn = a + scale_rng.uniform(-1.65, 1.65)
+
         direction = Vector((cos(turn), sin(turn), 0.0))
         transverse = Vector((-sin(turn), cos(turn), 0.0))
 
@@ -2725,8 +3588,6 @@ for center_angle, count, spread in scale_clusters:
             thickness=0.17
         )
 
-
-# Scales adhered directly to the faceted rope surface.
 
 use_geometry(cage_geometry)
 
@@ -2764,53 +3625,82 @@ for k, sector, z, fraction, inclination in rope_scales:
 
 
 # ---------------------------------------------------------------------------
-# Assemble and validate both independent meshes
+# Assembly and common texture coordinates
 # ---------------------------------------------------------------------------
 
 basket = cage_geometry.assemble()
-drop_floor = floor_geometry.assemble()
+
+drop_floor = floor_geometry.assemble(
+    origin_mm=(0.0, hinge_y, hinge_z)
+)
+
+drop_floor.parent = basket
+drop_floor.location = (
+    0.0, hinge_y * 0.001, hinge_z * 0.001
+)
+
+# Both assemblies reference the same closed-pose material space.
+for coordinate_node in coordinate_nodes:
+    coordinate_node.object = basket
+
+bpy.context.view_layer.update()
+
+
+# ---------------------------------------------------------------------------
+# Validation
+# ---------------------------------------------------------------------------
 
 all_vertices = [
-    Vector(v.co)
+    obj.matrix_world @ v.co
     for obj in (basket, drop_floor)
     for v in obj.data.vertices
 ]
 
-minimum = Vector((
+minimum_position = Vector((
     min(p.x for p in all_vertices),
     min(p.y for p in all_vertices),
     min(p.z for p in all_vertices)
 ))
 
-maximum = Vector((
+maximum_position = Vector((
     max(p.x for p in all_vertices),
     max(p.y for p in all_vertices),
     max(p.z for p in all_vertices)
 ))
 
-size = maximum - minimum
+size = maximum_position - minimum_position
 
 triangle_count = (
     len(basket.data.loop_triangles)
     + len(drop_floor.data.loop_triangles)
 )
 
-assert triangle_count <= 14000, (
-    "LiftBasket exceeds the 12000 triangle budget: "
+assert triangle_count == 13540, (
+    "Unexpected change to the original geometry: "
     + str(triangle_count)
 )
 
-assert abs(minimum.z) < 0.000001
+assert triangle_count <= 14000
+
+assert abs(minimum_position.z) < 0.000001
 assert abs(size.x - 0.460) < 0.00001
 assert abs(size.y - 0.460) < 0.00001
 assert abs(size.z - 0.420) < 0.00001
 
-assert abs(minimum.x + maximum.x) < 0.00001
-assert abs(minimum.y + maximum.y) < 0.00001
+assert abs(
+    minimum_position.x + maximum_position.x
+) < 0.00001
+
+assert abs(
+    minimum_position.y + maximum_position.y
+) < 0.00001
 
 assert basket.data != drop_floor.data
+assert drop_floor.parent == basket
 
-# Check separation at the load-bearing hoop, hinge and catch.
+assert len(basket.data.uv_layers) == 0
+assert len(drop_floor.data.uv_layers) == 0
+
 assert 21.0 - 19.0 >= CLEARANCE - 1.0e-6
 assert 15.0 - 13.0 >= CLEARANCE - 1.0e-6
 assert 29.5 - (hinge_z + 7.42) >= CLEARANCE - 1.0e-6
@@ -2819,32 +3709,65 @@ assert 225.5 - 223.5 >= CLEARANCE - 1.0e-6
 assert 14.0 - 4.05 - 7.95 >= CLEARANCE - 1.0e-6
 assert 20.05 - 14.0 - 4.05 >= CLEARANCE - 1.0e-6
 
-# No vertex belongs to both assemblies.
 fixed_points = {
-    tuple(round(c, 8) for c in v.co)
+    tuple(round(c, 7) for c in (basket.matrix_world @ v.co))
     for v in basket.data.vertices
 }
 
 moving_points = {
-    tuple(round(c, 8) for c in v.co)
+    tuple(round(c, 7) for c in (drop_floor.matrix_world @ v.co))
     for v in drop_floor.data.vertices
 }
 
 assert fixed_points.isdisjoint(moving_points)
 
+for obj in (basket, drop_floor):
+    assert len(obj.data.materials) == len(materials)
+
+    for polygon in obj.data.polygons:
+        assert 0 <= polygon.material_index < len(materials)
+
+for material in materials:
+    nodes = material.node_tree.nodes
+
+    shaders = [
+        n for n in nodes
+        if n.bl_idname == 'ShaderNodeBsdfPrincipled'
+    ]
+
+    outputs = [
+        n for n in nodes
+        if n.bl_idname == 'ShaderNodeOutputMaterial'
+    ]
+
+    assert len(shaders) == 1
+    assert len(outputs) == 1
+
+    assert outputs[0].inputs["Surface"].is_linked
+    assert not outputs[0].inputs["Displacement"].is_linked
+
+    for socket in shaders[0].inputs:
+        if socket.is_linked:
+            assert socket.name in {
+                "Base Color", "Metallic", "Roughness", "Normal"
+            }
+
 basket["total_triangle_count"] = triangle_count
 basket["diameter_m"] = 0.460
 basket["height_m"] = 0.420
 basket["front_axis"] = "-Y"
-basket["construction"] = (
-    "Galvanised cage, weathered rope servings, fixed trip lever"
-)
+basket["texture_set"] = "LiftBasket"
 basket["removable_floor"] = drop_floor.name
 basket["floor_clearance_m"] = 0.002
+basket["algae_height_limit_m"] = 0.140
+basket["construction"] = (
+    "Galvanised cage, served uprights, three forged lifting eyes"
+)
 
 drop_floor["assembly"] = (
-    "Pressed stainless floor, rim, centre hinge and catch tongue"
+    "Pressed stainless floor, rolled rim, centre hinge and catch tongue"
 )
+drop_floor["texture_set"] = "LiftBasket"
 drop_floor["clearance_m"] = 0.002
 drop_floor["hinge_axis"] = "X"
 drop_floor["hinge_center_m"] = (0.0, 0.218, 0.020)
