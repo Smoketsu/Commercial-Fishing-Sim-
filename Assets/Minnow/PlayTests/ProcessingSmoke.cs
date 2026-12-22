@@ -30,7 +30,7 @@ namespace Minnow
                     Assert.Less(levels[1].sharedMesh.vertexCount,1000);
                 }
                 // The detailed models must be in the templates they replace.
-                foreach(string piece in new[]{"stop/StopPost","basket/LiftBasket","board/SortingTable","bin/SortingTable","guide/SortingTable","sleeve/OilskinSleeve"})
+                foreach(string piece in new[]{"stop/StopPost","board/SortingTable","bin/SortingTable","guide/SortingTable","sleeve/OilskinSleeve"})
                     Assert.IsNotNull(test.templates.Find(piece),piece);
                 test.Practice();
                 float until=Time.realtimeSinceStartup+25;

@@ -73,7 +73,6 @@ namespace Minnow.Editor
                     Bake(key, demo.templates);
                 // Detailed models take the place of these simple ones. A station sits at board height, so table and post hang down to the floor.
                 Swap("stop", "StopPost", Vector3.down, 90, 1, demo.templates);             // button toward +X, the working side
-                Swap("basket", "LiftBasket", Vector3.down * .017f, 0, 1, demo.templates, "779094");  // the wire it hangs from stays
                 foreach (string key in new[] { "board", "bin", "guide" })
                     Swap(key, "SortingTable", Vector3.down * .9f, 90, 1.02f, demo.templates, key == "guide" ? "FFBB37" : null); // the two cutting marks stay. A hair taller, so the fish touch the board
                 Sleeve(demo.templates);

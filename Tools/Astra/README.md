@@ -40,13 +40,26 @@ Give real dimensions in the request. Then in Unity choose **Minnow → Import As
 
 | Scene | Builder | Models |
 | --- | --- | --- |
-| Sea Trial, net and longline kits | `BoatBuilder` keeps one hidden copy of each in `ShipView.gear`. `NetRigView`, `NetCatchView` and `LineKitView` copy them when that kit is aboard | NetWinchFrame, NetDrum, NetRoller, NetControlStand, NetLever, NetBoom, PackingCod, PackingMackerel, FlagBuoy, FlagBuoyWhite |
-| Fish-packing practice | `ProcessingBuilder.Swap` and `Fish` | StopPost, LiftBasket, SortingTable, OilskinSleeve, PackingCod, PackingMackerel |
-| Longline practice | `LonglineBuilder` | BaitTable, BaitTray, LineControlBox, LineHaulerWheel |
+| Sea Trial, net and longline kits | `BoatBuilder` keeps one hidden copy of each in `ShipView.gear`. `NetRigView`, `NetCatchView` and `LineKitView` copy them when that kit is aboard | NetWinchFrame, NetDrum, NetRoller, NetControlStand, NetLever, NetBoom, PackingCod, PackingMackerel, FlagBuoy |
+| Fish-packing practice | `ProcessingBuilder.Swap` and `Fish` | StopPost, SortingTable, OilskinSleeve, PackingCod, PackingMackerel |
+
+CrabPot, LobsterTrap and LineHaulerWheel are not placed in a scene yet.
+
+## Texture sizes
+
+`shrink.py` makes the textures the game uses from the full-size bakes. Git keeps only these copies.
+
+| Width of colour and normal maps | Models |
+| --- | --- |
+| 2048 | CrabPot, LobsterTrap, NetWinchFrame, NetBoom, SortingTable, OilskinSleeve |
+| 1024 | All others |
+
+The mask map is 1024 wide at most, except LobsterTrap's. The large pieces and the sleeve, which is always close to the player's eyes, looked blurred at 1024 from normal playing distance. The others did not.
 
 ## Setup
 
 - Python 3.13 and `pip install bpy==5.3.1` (Blender as a Python package, about 1 GB). Blender itself is not needed.
+- `pip install numpy pillow` for `shrink.py`.
 - `npm install -g @openai/codex`. Both routes need Codex, because its sandbox isolates Astra's scripts.
 - To use your ChatGPT plan: `codex login` and sign in with ChatGPT in the browser. Usage counts toward the plan's Codex allowance. The tool stops, rather than billing, if Codex is not signed in with ChatGPT.
 - To use the API: add `--via api` and set `OPENAI_API_KEY`. The project's cloud environment already supplies the key. Requests are billed to that OpenAI account.

@@ -85,20 +85,20 @@ namespace Minnow
                 }
                 for(int i=0;i<3;i++)NetRigView.Pipe(root,rope,mid+Y*(.06f+i*.09f),mid+Y*(.13f+i*.09f),.2f-.015f*i);
             }
-            // model: the marker with the right flag colour. Its float sits .32 m up, and its flag must point along +X.
-            Transform Buoy(string name,string model)
-            {
-                var t=NetRigView.Group(root,name,Vector3.zero);
-                view.AddGear(model,t,-Y*.32f,180);
-                return t;
-            }
+            // The model's float sits .32 m up, and its flag must point along +X.
+            floatA=NetRigView.Group(root,"First marker",Vector3.zero);
+            view.AddGear("FlagBuoy",floatA,-Y*.32f,180);
+            // The white-flagged marker keeps its simple shapes until its model is approved.
+            floatB=NetRigView.Group(root,"Second marker",Vector3.zero);
+            NetRigView.Part(floatB,PrimitiveType.Sphere,orange,Y*.05f,new Vector3(.4f,.5f,.4f));
+            NetRigView.Pipe(floatB,iron,Y*.25f,Y*1.3f,.014f);
+            NetRigView.Part(floatB,PrimitiveType.Cube,white,Y*1.15f+X*.14f,new Vector3(.28f,.2f,.02f));
             Transform Weight(string name)
             {
                 var t=NetRigView.Group(root,name,Vector3.zero);
                 NetRigView.Pipe(t,iron,-Y*.15f,Y*.15f,.06f);NetRigView.Pipe(t,gold,Y*.15f,Y*.19f,.02f);
                 return t;
             }
-            floatA=Buoy("First marker","FlagBuoy");floatB=Buoy("Second marker","FlagBuoyWhite");
             weightA=Weight("First weight");weightB=Weight("Second weight");
             for(int i=0;i<Hooks;i++)
             {

@@ -115,7 +115,7 @@ namespace Minnow.Editor
             // One hidden copy of each detailed model. The net and line views copy them when that kit is aboard.
             v.gear=Root(h,"Gear models",Vector3.zero);
             v.gear.gameObject.SetActive(false);
-            foreach(string name in new[]{"NetWinchFrame","NetDrum","NetRoller","NetControlStand","NetLever","NetBoom","PackingCod","PackingMackerel","FlagBuoy","FlagBuoyWhite"})
+            foreach(string name in new[]{"NetWinchFrame","NetDrum","NetRoller","NetControlStand","NetLever","NetBoom","PackingCod","PackingMackerel","FlagBuoy"})
                 AstraModels.Place(name,v.gear,Vector3.zero);
             v.Idle();
             return v;

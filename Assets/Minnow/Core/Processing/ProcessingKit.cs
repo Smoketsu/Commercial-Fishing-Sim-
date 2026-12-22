@@ -71,7 +71,7 @@ namespace Minnow.Processing
                             P(y > .4f ? stripe : rubber, .22f * MathF.Cos(a), y, .22f * MathF.Sin(a), .02f, .022f, .09f, 0, -22.5f * i);
                     }
                     Tube(blue, 0, 0, 0, .45f, .033f);
-                    Tube(metal, 0, 1.18f, 0, .027f, 1.5f); // same colour as the two arms, so all three stay when the basket is swapped
+                    Tube(dark, 0, 1.18f, 0, .027f, 1.5f);
                     foreach (int a in new[] { -1, 1 })
                         Tube(metal, .103f * a, .61f, 0, .023f, .45f, 0, a * 27);
                     break;
