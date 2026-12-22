@@ -85,8 +85,9 @@ namespace Minnow
     {
         public bool Aground {get;private set;}  // Part of the keel is on the bottom this tick.
         public int Stuck {get;private set;}     // Ticks she has been aground and all but stopped.
+        public Func<V,float> Bed;                // Made-up water for tests. Null in the game.
         // Bottom of the water this trip sails in, metres down at a world point.
-        public float Bottom(V p)=>Mate?.Water?.Depth(p)??Soundings.Depth(p);
+        public float Bottom(V p)=>Bed!=null?Bed(p):Mate?.Water?.Depth(p)??Soundings.Depth(p);
 
         void ResetGround(){Aground=false;Stuck=0;ResetTow();}
         // Host, once a tick. f: the hull. Hitting the bottom at speed opens the seam on the side that struck.

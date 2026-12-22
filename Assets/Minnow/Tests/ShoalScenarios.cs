@@ -230,21 +230,6 @@ namespace Minnow
             }
             Check(old==deck && across>100,"hand is home again");
         }
-        // Any water, for a Watch to sail in.
-        sealed class Chart : IPracticeWater
-        {
-            readonly Func<V,float> depth;
-            public Chart(Func<V,float> depth){this.depth=depth;}
-            public float Depth(V p)=>depth(p);
-            public bool Leg(V a,V b,float pad)=>true;
-            public bool Beam(V a,V b,float d)=>true;
-            public void Move(Population sea,V boat,float throttle,float speed){}
-            public float Clearance(V p)=>100;
-            public Population Open(int seed)=>BellWater.Map.Open(seed);
-            public Bank[] Banks=>BellWater.Map.Banks;
-            public BottomGround[] Bottom=>BellWater.Map.Bottom;
-            public HerringGround[] Herring=>BellWater.Map.Herring;
-        }
         static void OddCorners()
         {
             var sea=new Flat();var none=new Command[6];
@@ -254,7 +239,7 @@ namespace Minnow
             {
                 Deck.Use(boat);
                 var h=new Keelboat(V.Zero,heading,0){Bottom=depth,Wall=false};
-                var w=new Watch();w.Join(1);w.OpenBank(1);w.Mate.Water=new Chart(depth);
+                var w=new Watch();w.Join(1);w.StartTrip(32);w.Bed=depth;
                 // The trough of a swell drops her on the bottom at speed, and she lies there until she is dug in.
                 var f=h.Pose;var low=new Frame(f.Origin-V.UnitY*1.5f,f.Rotation,V.Zero,V.Zero,V.Zero);
                 if(!Shoals.Touches(low,depth,out _))return;

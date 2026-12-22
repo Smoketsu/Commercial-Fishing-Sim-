@@ -52,6 +52,7 @@ Paths are under `Assets/Minnow`.
 | `Sunk`, `Most` | 0.8 m, 60 m/s² | Limits that keep a single step gentle |
 | `Draft` | 0.68, 1.2, 2.24 m | Hull below flat water: Tin Minnow, Blue Heron, Northbound |
 | `Aground`, `Stuck` | | Host only: the keel is on the bottom, and for how many ticks she has lain there almost still, 250 at most. It runs down in a second once she floats, and then a new hard strike counts |
+| `Watch.Bed` | | Made-up water for the tests. Empty in the game |
 | `Advice` | | The words on the warning strip: `held`, `touch`, `end` (negative for the stern), `call` (a launch would come), `leaving` (the last one is still near) |
 | `keel`, `keelTick`, `keelEpoch` | | Each player's last lookup of the water under the boat, and the snapshot it was made for |
 
