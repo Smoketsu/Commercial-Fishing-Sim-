@@ -1,0 +1,14 @@
+{
+  "requests": [
+    "Emergency stop post, 0.18 m wide, 0.21 m deep, 1.1 m high. Yellow cast enclosure with a red mushroom button on its front face, on a square steel post with conduit and a bolted foot. Part of one fish-processing line on a working boat. Photorealistic food-grade stainless steel with brushed grain, swirling scratches, dents, ground welds and water beads. Blue-green plastic parts are scratched and stained. Fish scales in corners. No lettering, no fish, no ice."
+  ],
+  "tris": 6000,
+  "stats": {
+    "triangles": 5976,
+    "width_m": 0.18,
+    "depth_m": 0.21,
+    "height_m": 1.1,
+    "base_z_m": 0.0,
+    "texture_used": 0.791
+  }
+}
