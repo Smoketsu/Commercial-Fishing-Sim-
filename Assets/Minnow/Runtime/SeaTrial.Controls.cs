@@ -26,7 +26,7 @@ namespace Minnow
         void Update()
         {
 #if DEVELOPMENT_BUILD
-            if(groundsCrew!=null || lineDrill!=null || netCrew!=null || shipDrill!=null || crabDrill!=null)return;
+            if(groundsCrew!=null || lineDrill!=null || netCrew!=null || shipDrill!=null || crabDrill!=null || iceDrill)return;
 #endif
             #if UNITY_EDITOR
             if(stormTake)return;
@@ -150,6 +150,7 @@ namespace Minnow
             if(netCrew!=null)return NetDrillInput(seq);
             if(shipDrill!=null)return ShipDrillInput(seq);
             if(crabDrill!=null)return CrabDrillInput(seq);
+            if(iceDrill)return new Command{Seq=seq,Yaw=yaw,Pitch=pitch};
 #endif
             #if UNITY_EDITOR
             if(stormTake)return StormCommand(seq);
