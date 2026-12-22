@@ -1,6 +1,14 @@
 # Blue Heron frame rate
 
-**Status: cause not found yet.** The one recorded pair of runs on the same PC gave Tin Minnow 187 FPS and Blue Heron 40.9 FPS (24.4 ms per frame). This page lists what reading the code settles and the runs that will find the cause.
+**Status: the slowdown did not come back, and its cause is not proven.** On 20 December one run gave Blue Heron 40.9 FPS and Tin Minnow 187. On 22 December a fresh build of commit `ff0c659` on the same PC gave:
+
+| Run | FPS | p50 ms | p95 ms | p99 ms | main ms | gpu ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| Tin Minnow, base-1 | 189.7 | 5.23 | 6.09 | 6.45 | 5.10 | 4.97 |
+| Blue Heron, base-1 | 184.5 | 5.27 | 6.09 | 6.44 | 5.26 | 5.09 |
+| Tin Minnow, base-2, PC in use | 183.9 | 5.34 | 6.42 | 7.24 | 5.32 | 5.11 |
+
+This is one valid Blue Heron run. The graphics card was 97 to 98% busy on both boats, so nothing was capping Blue Heron near 41 FPS. Between the merge that the slow run tested (`e3c8371`) and main at `1b95237`, no Blue Heron file changed. The ocean changes were to a height search that Blue Heron does not use. That leaves the state of the PC, or something in that older build, as the likely causes. Timing the old build again would help separate them.
 
 ## Settled by reading the code
 
