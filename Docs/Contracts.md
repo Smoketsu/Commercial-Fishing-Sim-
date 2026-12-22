@@ -58,7 +58,7 @@ In the company game the contract picks the region. The host switches as the trip
 - Three cod grounds and two halibut grounds. The nearest cod are 190 m from the quay, and the nearest halibut 730 m, which is under three minutes at 4.6 m/s. Mackerel for the rods sit beside them. `Share` is 90, worked out from the chart, not measured with players.
 - A scripted crew sets and hauls one line on every ground in `Tools/Longline`.
 - The map is data: [NeedleSound.cs](../Assets/Minnow/Core/NeedleSound.cs) lists coasts, needles and grounds, and [ChartedWater.cs](../Assets/Minnow/Core/ChartedWater.cs) turns any such list into water. A new region can use it instead of writing its own water.
-- [NeedleArt.cs](../Assets/Minnow/Core/NeedleArt.cs) builds the cliffs, needles, lighthouse and works from the same map, so scenery and shore cannot drift apart. Dark columns fill the two harbor walls. Farther out they form a lower band under rough rock, as on Staffa, and other stretches and the island are brown and grassy, as on Heimaey. The same file paints its 28 surfaces, which are baked when the scene is generated, so **generate the scene again** or the coast stays plain grey. Astra designed the coast, working from photos of both places.
+- [NeedleArt.cs](../Assets/Minnow/Core/NeedleArt.cs) builds the cliffs, needles, lighthouse and works from the same map, so scenery and shore cannot drift apart. Dark columns that lean, curve and break off at different heights fill the two harbor walls. Farther out they form a lower band under rough rock, as on Staffa, and other stretches and the island are brown and grassy, as on Heimaey. The needles have ledges, clefts and bird stains, after Stac Lee and Súlnasker, and the birds around them are still scenery. The whole coast is 382,000 triangles; keep it under 400,000. The same file paints its 32 surfaces, which are baked when the scene is generated, so **generate the scene again** or the coast stays plain grey. Astra designed the coast, working from photos of both places.
 
 ## Kit for the contract
 
@@ -90,7 +90,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `ChartedWater.Floor` | ChartedWater.cs | Depth away from the shores, metres |
 | `ChartedWater.Clearance`, `Shore` | ChartedWater.cs | Metres to the nearest coast, rock or chart edge, and the same without the edges |
 | `NeedleArt.Pieces` | NeedleArt.cs | Scenery meshes. Each has a `Surface`, and `Points`, `Normals` and `Uv` with three entries for every triangle |
-| `NeedleArt.Surfaces`, `Maps`, `Lamp` | NeedleArt.cs | Names of the 28 textured surfaces, the maker of one surface's colour, normal and mask maps, and the colour that glows |
+| `NeedleArt.Surfaces`, `Maps`, `Lamp` | NeedleArt.cs | Names of the 32 textured surfaces, the maker of one surface's colour, normal and mask maps, and the colour that glows |
 | `NeedleArt.Rim` | NeedleArt.cs | A needle's outline for its wall |
 | `SeaTrial.needleSurfaces` | SeaTrial.Region.cs | The baked materials, in the order of `NeedleArt.Surfaces` |
 | `NeedleView.Visit` | NeedleView.cs | Builds the coast in the game, with walls that stop boats and swimmers |
