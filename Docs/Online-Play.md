@@ -1,0 +1,53 @@
+# Playing online with a join code
+
+The host gets a short code, the friends type it in, and Unity's servers (Unity Relay) pass the traffic between them. Nobody needs an IP address, a VPN or a router change. Joining by IPv4 address still works as before.
+
+**Tested on one PC on December 22, 2026.** The Unity tests passed, and a second window joined a host with a real code. Not tested yet: two PCs or internet connections, more than one guest, a long session, a lost connection, and a company or test company online.
+
+## Play
+
+**Host:** on the Tin Minnow start screen tick **Host online**, then start a company, a test company or a practice as usual. The code is at the top of the port desk and of the F1 menu, with a **Copy** button. It lasts until you stop hosting. Every new session has a new code.
+
+**Guest:** type the code in **Host's join code** and use the join button that matches what the host started. Capitals, spaces and dashes do not matter. A full IPv4 address in the same box connects directly instead.
+
+Anyone with the code can try to join, so share it only with your crew. The tick box is off after every launch, because solo play needs no internet.
+
+Join codes cover everything on the Tin Minnow start screen. The trials with their own scene, such as Processing and Needle Sound, still use an IPv4 address.
+
+## Set up Unity once
+
+1. The Unity project needs `com.unity.services.multiplayer` 2.1.2. `Tools/Install.ps1` adds it to a new project. In an existing one, close Unity and add `"com.unity.services.multiplayer": "2.1.2",` under `dependencies` in `Packages/manifest.json`. The game does not compile without it.
+2. In that same Unity project, open **Edit → Project Settings → Services** and link a Unity Cloud project. The link is stored in the Unity project's settings, not in this repository.
+3. Build again after linking. A build made earlier says that join codes need a linked build.
+
+Version 2.1.2 is the newest one that accepts the game's Unity Transport 2.5.2. From 2.1.3 it asks for Transport 2.6.0 or later.
+
+## Messages
+
+| Message | What to do |
+| --- | --- |
+| Join codes need a build linked to Unity Cloud | Do steps 2 and 3 above, or use the IPv4 address. |
+| That is not a join code or an IPv4 address | Check the typing. Codes use only 6 7 8 9 and B C D F G H J K L M N P Q R T W. |
+| No crew is using that code | Ask the host for the code shown now. |
+| Unity Relay could not set up the game | Unity answered but refused. The word in brackets is its reason, such as `RateLimited` after too many tries. Wait a minute and try again. The full error is in the player log. |
+| Could not reach Unity's servers | Check the internet connection. The full error is in the player log. |
+
+## Names in the code
+
+| Name | Where | Meaning |
+| --- | --- | --- |
+| `Guests` = 5 | `SeaTrial.Online.cs` | Players the relay lets in besides the host. |
+| `online` | `SeaTrial.Online.cs` | The host's tick box. |
+| `dialing` | `SeaTrial.Online.cs` | True while waiting for Unity's servers. |
+| `dialNumber` | `SeaTrial.Online.cs` | Number of the latest attempt. Answers to older or cancelled attempts are ignored. |
+| `signIn` | `SeaTrial.Online.cs` | The sign-in in progress or last finished. A retry waits for it instead of starting a second one. |
+| `Stale` | `SeaTrial.Online.cs` | True when this attempt was cancelled or the scene closed. It then asks Unity for nothing more. |
+| `joinCode` | `SeaTrial.Online.cs` | The host's code. Empty for guests and direct games. |
+| `Busy` | `SeaTrial.Online.cs` | True while connecting, playing or closing a session. The start buttons are off. |
+| `Dial` | `SeaTrial.Online.cs` | Signs in, creates or looks up a code, then calls `Connect` again with the route. |
+| `route` | `SeaTrial.Connect` | The way through Unity Relay. Null on a direct connection. |
+| `direct` | `SeaTrial.Connect` | True when connecting by IPv4 address. |
+| `udp` | `SeaTrial.Connect` | The typed port. Checked only on a direct connection. |
+| `code` | `SeaTrial.Connect` | The guest's code after tidying. Null when hosting or direct. |
+| `Letters` | `Core/JoinCode.cs` | The characters Unity uses in join codes. |
+| `JoinCode.Read`, `JoinCode.IsAddress` | `Core/JoinCode.cs` | Decide whether the typed text is a code or an address. |

@@ -73,8 +73,8 @@ namespace Minnow
             if (s.ShoveCooldown>0) s.ShoveCooldown--;
             if (s.Mode==Mode.Ghost)
             {
-                s.Pos=V.Clamp(s.Pos+Wish(input)*Dt*4,Deck.Big ? new V(-2.9f,0,-8.6f):new V(-1.95f,0,-5),
-                    Deck.Big ? new V(2.9f,0,5.4f):new V(1.95f,0,4.2f));
+                s.Pos=V.Clamp(s.Pos+Wish(input)*Dt*4,Deck.Pick(new V(-1.95f,0,-5),new V(-2.9f,0,-8.6f),new V(-4,0,-16.5f)),
+                    Deck.Pick(new V(1.95f,0,4.2f),new V(2.9f,0,5.4f),new V(4,0,9)));
                 return;
             }
             if (s.Mode==Mode.Helm || s.Mode==Mode.Towed || s.Mode==Mode.Held) return;
@@ -168,7 +168,7 @@ namespace Minnow
                 MoveXZ(ref p,step,s.Height,cargo,rig);
                 float floor=Deck.Floor(p);
                 // On the wheelhouse steps a sideways step can put the feet a little below the next tread.
-                if (Deck.Supported(p) && p.Y+step.Y<=floor && (p.Y>=floor || floor>0 && p.Y>floor-.7f))
+                if (Deck.Supported(p) && p.Y+step.Y<=floor && (p.Y>=floor || (floor>0 || Deck.Boat==Boat.Northbound) && p.Y>floor-.7f))
                 {
                     p.Y=floor;
                     Land(ref s,p,now);
@@ -184,9 +184,9 @@ namespace Minnow
                         if (FindFooting(ref safe,cargo,rig)) { Land(ref s,safe,now); return; }
                         // The sealed forepeak is not a walkable platform. Clear its outside edge
                         // even when a vertical throw arrives with no horizontal velocity.
-                        if(p.Z>(Deck.Big ? 5.66f:Deck.Length/2))
+                        if(p.Z>Deck.Pick(5.5f,5.66f,16))
                         {
-                            p.Z=Deck.Big ? 9.9f:7.8f;
+                            p.Z=Deck.Pick(7.8f,9.9f,18);
                             s.Velocity=now.At(now.World(p))+now.Direction(V.UnitZ);
                             break;
                         }
@@ -240,8 +240,8 @@ namespace Minnow
             // Taper clearance toward the waterline at the stem.
             float beam=Deck.Width/2+.32f;
             if(q.Z>5.5f) beam-=MathF.Min(1.9f,(q.Z-5.5f)*1.18f);
-            if(Deck.Big) beam=HeronHull.HalfBeam(q.Z);
-            float dx=beam-MathF.Abs(q.X), dz=q.Z>0 ? (Deck.Big ? 9.6f:7.15f)-q.Z : (Deck.Big ? 9.34f:Deck.Length/2+.32f)+q.Z;
+            if(Deck.Big) beam=Deck.Boat==Boat.Northbound ? NorthboundHull.HalfBeam(q.Z):HeronHull.HalfBeam(q.Z);
+            float dx=beam-MathF.Abs(q.X), dz=q.Z>0 ? Deck.Pick(7.15f,9.6f,17.4f)-q.Z : Deck.Pick(5.82f,9.34f,17.34f)+q.Z;
             if (dx<=0 || dz<=0) return p;
             if (dx<dz) q.X+=q.X<0 ? -dx : dx;
             else q.Z+=q.Z<0 ? -dz : dz;

@@ -1,6 +1,6 @@
 # Commercial Fishing Simulator · Tin Minnow
 
-A co-op commercial fishing game for one to six players on Windows, made in Unity 6. You crew a small boat, the Tin Minnow, out of Gull Inlet: find the fish, land and ice them, get home through the weather, sell the catch and agree everyone's wages. Players connect directly over a local network, and one of them hosts.
+A co-op commercial fishing game for one to six players on Windows, made in Unity 6. You crew a small boat, the Tin Minnow, out of Gull Inlet: find the fish, land and ice them, get home through the weather, sell the catch and agree everyone's wages. One player hosts, and the others join with a code over the internet or directly by IP address.
 
 ![The trial menu and the opening screen of each trial](Docs/AllTrials/Sheet-AllTrials.jpg)
 
@@ -15,9 +15,9 @@ A co-op commercial fishing game for one to six players on Windows, made in Unity
 1. Download the zip from [Releases](https://github.com/Smoketsu/Commercial-Fishing-Sim-/releases). **All trials** has everything in one menu. **Tin Minnow** has only the company game and its practice modes. These builds can be older than the code here, so check the notes on each one.
 2. Back up your company saves if you have any. An older build cannot open a save written by a newer one. Saves are in the `Payday` folder of the game's data folder, under `%USERPROFILE%\AppData\LocalLow`.
 3. Extract the whole folder and run `Minnow.exe`.
-4. To play together, everyone uses the same build and picks the same trial. The host allows the game through Windows Firewall on private networks. Guests type the host's local IPv4 address and choose **Join crew**.
+4. To play together, everyone uses the same build and picks the same trial. The host allows the game through Windows Firewall on private networks. Guests type the host's local IPv4 address and choose **Join crew**. Builds linked to Unity Cloud can use a [join code](Docs/Online-Play.md) over the internet instead.
 
-There is no password or invitation check on a connection. Use a network you trust and keep the port off the public internet.
+There is no password or invitation check on a direct connection. Use a network you trust and keep the port off the public internet.
 
 In the all-trials build, press Left Ctrl + Left Shift + M twice to go back to the menu. This restarts the program, and a host doing it ends the session for everyone.
 
@@ -63,7 +63,7 @@ The first six are buttons on the Tin Minnow start screen. The others each have t
 | [Processing](Docs/Processing-1.2.md) | Hand and powered fish processing, on a Minnow deck and a Heron deck. | 1–6 | 7791 Minnow, 7792 Heron | Processing 1.2 → Generate both practice decks |
 | [Needle Sound longline](Docs/Longline/Longline-1.6.md) | Baiting, setting, hauling and recovering a longline. Most drills suit two. | 1–6 | 7786 | Longline → Generate Needle Sound practice |
 | [Northbound crab pots](Docs/Crab-Pots-2.0.md) | Setting and hauling one pot. This boat has no walkable deck yet. | 2 | 7820 | Trials → Northbound 2.0 LAN pair. Needs a deck file made first, see the guide. |
-| [Live crab tank](Docs/Live-Catch-2.3.md) | Loading four crab baskets and keeping water moving through power and pipe faults. Not yet run in Unity. Not in the all-trials menu. | 1–6 | 7823 | Live crab tank → Generate practice deck |
+| [Live crab tank](Docs/Live-Catch-2.3.md) | Loading four crab baskets and keeping water moving through power and pipe faults. Automated tests and a scripted host and guest pass. Not yet played by people. Not in the all-trials menu. | 1–6 | 7823 | Live crab tank → Generate practice deck |
 | [Marine species](Docs/Marine/Unity-1.8.md) | Recognizing, watching and catching each species. | 1–6 | 7788 | Marine 1.8 → Generate catch practice |
 | [Deck pushers](Docs/Deck-Spill-Unity.md) | Pushing a spilled catch into the hatch. Not in the all-trials menu. | 1–2 | 7816 | Deck spill → Generate two-player deck |
 | [White Shelf icing](Docs/Icing-2.2.md) | Finding, breaking and clearing ice before the boat leans too far. Not in the all-trials menu, and not yet run in Unity. | 1–6 | 7822 | Icing 2.2 → Generate White Shelf practice |
@@ -168,7 +168,7 @@ The install script backs up the manifest and player settings in the destination,
 
 ### Manual install if PowerShell is unavailable
 
-Use the same fresh template. Install the four package IDs and versions from [dependencies.json](Tools/dependencies.json) through Package Manager. Leave the template's HDRP and core rendering packages paired. Set **Project Settings → Player → Active Input Handling** to **Both** or **Input System Package (New)**. Restart, copy the entire `Assets/Minnow` folder and its contents into the project's Assets folder, and continue at step 4. For an update, close Unity and replace only the previously imported source directory after saving local changes. Preserve the generated folder and its metadata when the two instances need matching prefab IDs.
+Use the same fresh template. Install the five package IDs and versions from [dependencies.json](Tools/dependencies.json) through Package Manager. Leave the template's HDRP and core rendering packages paired. Set **Project Settings → Player → Active Input Handling** to **Both** or **Input System Package (New)**. Restart, copy the entire `Assets/Minnow` folder and its contents into the project's Assets folder, and continue at step 4. For an update, close Unity and replace only the previously imported source directory after saving local changes. Preserve the generated folder and its metadata when the two instances need matching prefab IDs.
 
 The trials in [Practice trials](#practice-trials) each have their own command in the **Minnow** menu. **Minnow → Build all trials in one player (Windows)** then packs every generated trial into `Build/AllTrials/Minnow.exe` with a menu. Trials you have not generated are left out with a warning.
 
@@ -221,6 +221,7 @@ These are the names and values you are most likely to meet:
 Further reading:
 
 - [Architecture and technical risks](Docs/Architecture.md)
+- [Playing online with a join code](Docs/Online-Play.md), with the Unity Cloud setup
 - [Two-PC test procedure](Docs/Testing.md)
 - [Scripted two-player company tests](Docs/CrewTests.md)
 - [Full Loop playtest guide](Docs/FullLoop.md) and [0.9.1 fixes](Docs/Stabilization.md)

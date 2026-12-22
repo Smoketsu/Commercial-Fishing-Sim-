@@ -28,14 +28,19 @@ namespace Minnow
         int tail,size;
         public V Center=At(2,-25);
         public float Zoom=1.8f;
-        V saved;float scale;
+        V saved;float scale;Region drawn; // Centre, zoom and region the base map was last drawn for.
+        Region sailed;                    // Region the boat's trail was recorded in.
         public Plotter(byte[] coverage){font=coverage;}
         public static bool OnMap(float x,float y)=>x>=X&&x<R&&y>=Y&&y<B;
         public V World(float x,float y)=>Center+At((x-CX)/Zoom,(CY-y)/Zoom);
         int East(V p)=>CX+(int)Round((p.X-Center.X)*Zoom);
         int North(V p)=>CY-(int)Round((p.Z-Center.Z)*Zoom);
+        // Forgets the trail after a move to another region.
+        void Follow(){if(sailed!=Region.Now){sailed=Region.Now;size=tail=0;}}
+        // p: the boat, world metres. Adds a point to its trail every 3 m.
         public void Trace(V p)
         {
+            Follow();
             if(size>0 && Inlet.Range(p,trail[(tail+95)%96])<3)return;
             trail[tail]=p;tail=(tail+1)%96;size=Math.Min(96,size+1);
         }
@@ -56,7 +61,7 @@ namespace Minnow
             if((uint)x>=W || (uint)y>=H || (clip&&!OnMap(x,y)))return;
             int i=4*((H-1-y)*W+x);
             if(alpha<255)c=Mix((Pixels[i]<<16)|(Pixels[i+1]<<8)|Pixels[i+2],c,alpha);
-            Pixels[i]=(byte)(c>>16);Pixels[i+1]=(byte)(c>>8);Pixels[i+2]=(byte)c;Pixels[i+3]=255;
+            unchecked{Pixels[i]=(byte)(c>>16);Pixels[i+1]=(byte)(c>>8);Pixels[i+2]=(byte)c;}Pixels[i+3]=255;
         }
         void Fill(int x,int y,int w,int h,int c,int a=255)
         {for(int j=y;j<y+h;j++)for(int i=x;i<x+w;i++)Dot(i,j,c,a);}
@@ -117,7 +122,7 @@ namespace Minnow
         }
         void Base()
         {
-            scale=Zoom;saved=Center;
+            scale=Zoom;saved=Center;drawn=Region.Now;
             var rng=new Random(901);
             Fill(0,0,W,H,0x0D191D);
             for(int y=0;y<H;y++)for(int x=0;x<W;x++)
@@ -134,8 +139,8 @@ namespace Minnow
             Fill(22,560,1156,70,0x14272C);
             Fill(22,636,1156,44,0x223439);
             Fill(22,74,1156,2,Rule);
-            Text(bankMap?"BELL BANK":"GULL INLET",37,45,25,Chalk);
-            Text(bankMap?"02  /  CHART   +   SOUNDER":"01  /  CHART   +   SOUNDER",259,46,14,Muted);
+            Text(bankMap?"BELL BANK":Region.Now.Name.ToUpperInvariant(),37,45,25,Chalk);
+            Text(bankMap?"02  /  CHART   +   SOUNDER":$"{Region.Now.From:00}  /  CHART   +   SOUNDER",259,46,14,Muted);
             clip=true;
             int[] last=new int[R-X];
             for(int y=Y;y<B;y++)
@@ -189,7 +194,7 @@ namespace Minnow
                 int tag=bx>X+104?bx-64:bx+64;
                 Fill(tag-38,by-11,76,22,Ink,220);Text("BUYER",tag,by,14,Chalk,65,true);
             }
-            if(!bankMap && Zoom>1)
+            if(!bankMap && Region.Water==null && Zoom>1)
             {
                 int x=East(Inlet.Light),y=North(Inlet.Light);
                 Disk(x,y,5,Ink);Disk(x,y,3,Amber);
@@ -214,6 +219,7 @@ namespace Minnow
         }
         void Route(Frame hull,PlotState state)
         {
+            Follow();
             clip=true;V boat=Fishery.Flat(hull.Origin);
             for(int i=1;i<size;i++)
             {
@@ -417,7 +423,7 @@ namespace Minnow
             Text("HABITAT",66,196,12,Muted);
             Text("ROUND TRIP + DOCK",278,196,12,Muted);
             Text("CATCH RANGE",518,196,12,Muted);
-            for(int i=0;i<6;i++)
+            for(int i=0;i<Math.Min(6,Banks.All.Length);i++)
             {
                 var b=Banks.All[i];
                 var r=new Course{Count=1,A=b.Point};
@@ -427,13 +433,14 @@ namespace Minnow
                 bool open=r.Length(hull.Origin,out var m,true);
                 float time=m/cruise;
                 Text(open?$"{Ceiling(time+15)}-{Ceiling(time*1.24f+15)} S":"ADD A BEND",278,y,14,open?Chalk:Hot);
-                Text(b.Zone==Habitat.Offshore?"0-4 FISH":b.Zone==Habitat.Headland?"0-3 FISH":"0-2 FISH",518,y,14,Chalk);
+                bool net=Array.Exists(HerringGround.All,g=>g.Point==b.Point); // Only a net catches there.
+                Text(net?"NET ONLY":b.Zone==Habitat.Offshore?"0-4 FISH":b.Zone==Habitat.Headland?"0-3 FISH":"0-2 FISH",518,y,14,Chalk);
             }
             Text("ALLOW 15 S TO DOCK   /   CHECK SURFACE ACTIVITY BEFORE SETTING",66,428,12,Muted,608);
         }
         public void Draw(Frame f,PlotState state,int seconds,bool red,int sea,int load,string alert=null)
         {
-            if(scale!=Zoom || saved!=Center)Base();else Buffer.BlockCopy(baseMap,0,Pixels,0,Pixels.Length);
+            if(scale!=Zoom || saved!=Center || drawn!=Region.Now)Base();else Buffer.BlockCopy(baseMap,0,Pixels,0,Pixels.Length);
             Text($"HDG  {(f.Heading+360)%360:000}°",560,45,19,Chalk);
             Text($"{Harbor.Speed(f):F1} KN",746,45,19,Teal);
             Text(seconds<0?"PRACTICE":$"BUYER   {seconds/60:00}:{seconds%60:00}",974,45,21,seconds<120&&seconds>=0?Hot:Chalk);

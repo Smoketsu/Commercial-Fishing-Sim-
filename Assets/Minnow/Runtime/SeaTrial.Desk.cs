@@ -46,6 +46,7 @@ namespace Minnow
             if(!frozen && GUILayout.Button("Walk the quay    Esc",GUILayout.Width(160))) OpenDesk(Stop.None);
             if(GUILayout.Button("Disconnect",GUILayout.Width(110))) net.Shutdown();
             GUILayout.EndHorizontal();
+            JoinCodeRow();
             scroll=GUILayout.BeginScrollView(scroll);
             var b=board;
             GUILayout.Label(latest.Pranks==0?"Rescues only":"Crew pranks on");
