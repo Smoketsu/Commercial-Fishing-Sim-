@@ -9,6 +9,13 @@ namespace Minnow
     // Runs the real boat onto the beach at Kettle and backs her off again, or has the launch tow her off.
     public sealed class ShoalSmoke
     {
+        // Runs after a failure too, so an open host cannot make the next tests fail.
+        [UnityTearDown]
+        public IEnumerator CloseHost()
+        {
+            if(SeaTrial.Active)SeaTrial.Active.net.Shutdown();
+            yield return new WaitForSeconds(.5f);
+        }
         [UnityTest]
         public IEnumerator GroundsAndBacksOff()
         {
@@ -22,20 +29,33 @@ namespace Minnow
             body.linearVelocity=body.angularVelocity=Vector3.zero;
             yield return new WaitForSeconds(.5f);
             Assert.That(Shoals.Touches(trial.vessel.Pose,Soundings.Depth,out _),Is.False,"Afloat 35 m off");
-            Assert.That(trial.Strand(),Is.True,"Beach ahead");
-            yield return new WaitForSeconds(3);
-            Assert.That(Shoals.Touches(trial.vessel.Pose,Soundings.Depth,out _),Is.True,"Aground");
-            Assert.That(body.linearVelocity.magnitude,Is.LessThan(.6f),"Lies still");
-            Assert.That(Vector3.Dot(body.rotation*Vector3.up,Vector3.up),Is.GreaterThan(.85f),"Upright");
-            float x=body.position.x; // Metres east while aground.
+            // Drift onto the beach slowly.
+            body.position=new Vector3(112,trial.vessel.FloatHeight,-16);body.linearVelocity=Vector3.left*2.5f;
+            bool touched=false;
+            for(float t=0;t<12 && !touched;t+=Time.fixedDeltaTime)
+            {
+                yield return new WaitForFixedUpdate();
+                touched=Shoals.Touches(trial.vessel.Pose,Soundings.Depth,out _);
+            }
+            Assert.That(touched,Is.True,"Touches the beach");
+            Assert.That(trial.HardAground,Is.False,"A gentle touch does not hold her");
+            float x=body.position.x; // Metres east when she touched.
             for(float t=0;t<25;t+=Time.fixedDeltaTime)
             {
                 body.AddForce(Vector3.right*body.mass*.8f); // A little less than her own reverse.
                 yield return new WaitForFixedUpdate();
             }
             Assert.That(body.position.x,Is.GreaterThan(x+5),"Backs off");
-            trial.net.Shutdown();
+            Assert.That(Shoals.Touches(trial.vessel.Pose,Soundings.Depth,out _),Is.False,"Afloat again");
+            // The test menu's button digs her in, and she stays.
+            body.position=new Vector3(135,trial.vessel.FloatHeight,-16);body.rotation=Quaternion.Euler(0,270,0);
+            body.linearVelocity=body.angularVelocity=Vector3.zero;
             yield return new WaitForSeconds(.5f);
+            Assert.That(trial.Strand(),Is.True,"Beach ahead");
+            yield return new WaitForSeconds(5);
+            Assert.That(trial.HardAground && Shoals.Touches(trial.vessel.Pose,Soundings.Depth,out _),Is.True,"Hard aground");
+            Assert.That(body.linearVelocity.magnitude,Is.LessThan(.6f),"Lies still");
+            Assert.That(Vector3.Dot(body.rotation*Vector3.up,Vector3.up),Is.GreaterThan(.85f),"Upright");
         }
         // Drives her ashore too fast to back off, calls the launch and rides the tow to deep water.
         [UnityTest,Timeout(240000)]
@@ -66,8 +86,6 @@ namespace Minnow
             Assert.That(seen,Is.EqualTo(TowStage.Leaving),"Tow finished");
             Assert.That(drawn,Is.True,"Launch and line drawn");
             Assert.That(trial.HardAground,Is.False,"Free");
-            trial.net.Shutdown();
-            yield return new WaitForSeconds(.5f);
         }
     }
 }

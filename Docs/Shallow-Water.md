@@ -5,7 +5,7 @@ Natural shores now shelve. Get too close and the keel touches the bottom. Hit it
 ## In play
 
 - **Depth sounder.** It appears at the top of the screen when there is less than 3 m of water under the keel now, or within the next 10 seconds on this course. Below 1 m it turns red and an alarm sounds once. Everybody aboard sees it.
-- **Running aground.** Tin Minnow touches about 4 m from a natural shore and the Blue Heron about 5.5 m. The bottom takes part of her weight and holds her back. After a gentle touch, go astern to get off, or ahead if the stern is on the bottom.
+- **Running aground.** Tin Minnow touches about 4 m from a natural shore and the Blue Heron about 5.5 m. The bottom takes part of her weight and holds her back. After a gentle touch, go astern to get off, or ahead if the stern is on the bottom. A steep shore also lets her slide off by herself.
 - **Hard aground.** Striking at about 6 knots or more digs her in. Her own engine cannot free her. Press **O** to call the launch. This also works after a gentle touch.
 - **Damage.** The same hard strike opens the seam on the side that struck. Pump and patch it as after a squall. A slower touch does no damage. Practice without danger never does.
 - **The tow.** The launch runs in from open water with her horn and beacon going, turns, and backs up to the boat. Her deckhand leaps across, makes the line fast and leaps back. She then pulls the boat to deep water, casts off and leaves. In the tests it took about a minute at most from call to departure. The engine stays out of gear from the moment the deckhand crosses until the line is cast off.
@@ -14,7 +14,7 @@ Natural shores now shelve. Get too close and the keel touches the bottom. Hit it
 - The harbor within 60 m of the buyer's berth is dredged, so docking is unchanged. Prices, quota and saves are unchanged. So is the tow home after a late day or a lost boat, with its own scene and its half pay.
 - **Chart.** Depths on the chart follow the same shores. Fishing grounds and fish keep their places, because only the last 15 m before land changed.
 
-To try it, host a test company, point the bow at a natural shore, press **F1** and choose **Run aground ahead**. That sets her down gently. For a hard strike, drive at a beach above 6 knots.
+To try it, host a test company, point the bow at a natural shore, press **F1** and choose **Run aground ahead**. That digs her in like a hard strike, but opens no seam.
 
 ## How it stays the same on every screen
 
@@ -52,6 +52,8 @@ Paths are under `Assets/Minnow`.
 | `Sunk`, `Most` | 0.8 m, 60 m/s² | Limits that keep a single step gentle |
 | `Draft` | 0.68, 1.2, 2.24 m | Hull below flat water: Tin Minnow, Blue Heron, Northbound |
 | `Aground`, `Stuck` | | Host only: the keel is on the bottom, and for how many ticks she has lain there almost still, 250 at most. It runs down in a second once she floats, and then a new hard strike counts |
+| `Beached` | 0.7 of `Draft` | Depth under the bow where the test menu sets her aground |
+| `struck` | | Ticks since a hard strike. She digs in once she slows below 1 m/s, or after a second |
 | `Watch.Bed` | | Made-up water for the tests. Empty in the game |
 | `Advice` | | The words on the warning strip: `held`, `touch`, `end` (negative for the stern), `call` (a launch would come), `leaving` (the last one is still near) |
 | `keel`, `keelTick`, `keelEpoch` | | Each player's last lookup of the water under the boat, and the snapshot it was made for |

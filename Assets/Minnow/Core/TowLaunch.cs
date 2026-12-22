@@ -199,18 +199,21 @@ namespace Minnow
         public TowLaunch Tug;                       // The rescue launch. Host's own copy, sent to guests in TowImage.
         public bool Held {get;private set;}      // Driven hard onto the bottom. Only a tow gets her off.
         public V HeldAt {get;private set;}       // Where, on flat water.
-        bool struck;                             // She hit the bottom hard and has not floated since.
+        int struck;                              // Ticks since she hit the bottom hard. Zero once she has floated again.
 
-        void ResetTow(){Tug=default;Held=struck=false;}
+        void ResetTow(){Tug=default;Held=false;struck=0;}
+        // Digs her in at a world point.
+        public void DigIn(V at){Held=true;HeldAt=Fishery.Flat(at);}
         // hit: she struck hard this tick. f: the hull.
         void StepTow(Frame f,bool hit)
         {
-            struck=(struck || hit) && Stuck>0;
-            if(struck && !Held && Stuck>25 && Tug.Stage!=TowStage.Towing){Held=true;HeldAt=Fishery.Flat(f.Origin);}
+            struck=hit?1:struck>0 && Stuck>0?struck+1:0;
+            // She digs in once the blow is spent, or after a second. Waiting for her to lie still let the slope push her off again.
+            if(struck>0 && !Held && Aground && (struck>50 || Fishery.Flat(f.Velocity).Length()<1) && Tug.Stage!=TowStage.Towing)DigIn(f.Origin);
             var was=Tug.Stage;                   // Before this tick.
             Tug.Step(f,!Held && Stuck==0,Bottom);
             // Freed by the pull, or by the end of a tow that got nowhere, so nobody is ever stuck for good.
-            if(Tug.Breaking(f) || was==TowStage.Towing && Tug.Stage!=TowStage.Towing)Held=struck=false;
+            if(Tug.Breaking(f) || was==TowStage.Towing && Tug.Stage!=TowStage.Towing){Held=false;struck=0;}
             // Under tow the engine stays out of gear, and the course hold lets go of the wheel.
             if(Tug.Stage==TowStage.Tying || Tug.Stage==TowStage.Towing){Throttle=Rudder=0;Risk.Auto=0;}
         }
@@ -219,7 +222,7 @@ namespace Minnow
         {
             if(s.Mode!=Mode.Deck && s.Mode!=Mode.Helm || !Held && Stuck==0 || Tug.Stage!=TowStage.None)return false;
             if(TowLaunch.Call(hull,Bottom,out Tug))return true;
-            Held=struck=false; // The launch cannot reach her, so do not hold her there for good.
+            Held=false;struck=0; // The launch cannot reach her, so do not hold her there for good.
             return false;
         }
     }
