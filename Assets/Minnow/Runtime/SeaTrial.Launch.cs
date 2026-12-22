@@ -28,7 +28,7 @@ namespace Minnow
         // The launch as this player knows her.
         TowLaunch Tow=>towSeen.Epoch==latest.Epoch?towSeen.State:default;
         bool CanCallTow(Sailor s)=>(s.Mode==Mode.Deck || s.Mode==Mode.Helm) && Tow.Stage==TowStage.None &&
-            (HardAground || Shoals.Touches(latest.Hull,Soundings.Depth,out _));
+            (HardAground || Keel(latest).Touch);
 
         public TowStage TowNow=>Tow.Stage;                      // What the launch is doing, as this player sees it.
         public bool HardAground=>towSeen.Held!=0 && towSeen.Epoch==latest.Epoch; // Only a tow can free the boat.
@@ -54,15 +54,15 @@ namespace Minnow
         void ShareTow()
         {
             towIdle=sim.Tug.Stage!=TowStage.None || sim.Held?0:towIdle+1;
-            // Repeat the end for two seconds, in case messages are lost.
-            if(towIdle>100 || tick%5!=0 && sim.Tug.Stage==towSeen.State.Stage)return;
+            // Repeat the end for two seconds, then once a second for good, so no lost message leaves a guest with a launch that is gone.
+            if(towIdle>100?tick%50!=0:tick%5!=0 && sim.Tug.Stage==towSeen.State.Stage)return;
             var next=new TowImage{Tick=tick,Epoch=epoch,Held=(byte)(sim.Held?1:0),State=sim.Tug};
             ReadTow(next);
             if(net.ConnectedClientsIds.Count>1)local.TowRpc(next);
         }
         public void ReadTow(TowImage next)
         {
-            if(next.Epoch<towSeen.Epoch || next.Epoch==towSeen.Epoch && next.Tick<=towSeen.Tick)return;
+            if(next.Epoch<latest.Epoch || next.Epoch<towSeen.Epoch || next.Epoch==towSeen.Epoch && next.Tick<=towSeen.Tick)return;
             var was=next.Epoch==towSeen.Epoch?towSeen.State.Stage:TowStage.None;
             towSeen=next;towReceived=Time.unscaledTime;
             var now=next.State.Stage;

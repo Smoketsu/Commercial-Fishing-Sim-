@@ -22,7 +22,7 @@ namespace Minnow
         // Greatest depth allowed gap metres from a natural shore. p: the point, for the dredged harbor.
         public static float Shelve(V p,float gap)=>Rise*gap*gap+Max(0,.5f*(Dredged+15-Inlet.Range(p,Harbor.Berth)));
         // Metres of hull below flat water at rest. The keel is the height of the buoyancy probes.
-        public static float Draft=>Deck.Big?HeronHull.Draft:.68f;
+        public static float Draft=>Deck.Pick(.68f,HeronHull.Draft,NorthboundHull.Draft);
 
         // Water under the keel in metres on a flat sea, now and at the shallowest spot in the next Wake seconds. Never below zero.
         // depth: the bottom of the water being sailed.
@@ -39,17 +39,26 @@ namespace Minnow
             return Max(0,now-Draft);
         }
 
-        // Is any part of the keel on the bottom? side: which side, negative for port.
-        public static bool Touches(Frame f,Func<V,float> depth,out float side)
+        // Is any part of the keel on the bottom? where: sum of the deck places that touch. X is negative for port, Z for the stern.
+        public static bool Touches(Frame f,Func<V,float> depth,out V where)
         {
-            bool touch=false;side=0;
+            bool touch=false;where=V.Zero;
             for(int i=0;i<Hydro.Points;i++)
             {
                 V p=f.World(Hydro.Sample(i));
                 float water=depth(p); // Zero is dry land or a wall, not bottom.
-                if(water>0 && water<-p.Y){touch=true;side+=Hydro.Sample(i).X;}
+                if(water>0 && water<-p.Y){touch=true;where+=Hydro.Sample(i);}
             }
             return touch;
+        }
+
+        // Words for the crew of a boat on the bottom, null when she is afloat. held: only a tow frees her, even while a swell lifts her.
+        // touch: the keel is on the bottom. end: Z of where it touches, negative for the stern.
+        // call: the launch would come if called. leaving: the last launch is not gone yet.
+        public static string Advice(bool held,bool touch,float end,bool call,bool leaving)
+        {
+            if(held)return "Hard aground"+(call?" · O  Call a tow":leaving?" · Wait for the launch to clear":"");
+            return touch?"Aground · Go "+(end<0?"ahead":"astern")+(call?", or O  Call a tow":""):null;
         }
 
         // What the bottom does to one buoyancy probe, as acceleration of that probe's share of the boat (m/s2). Zero when afloat.
@@ -83,14 +92,15 @@ namespace Minnow
         // Host, once a tick. f: the hull. Hitting the bottom at speed opens the seam on the side that struck.
         void StepGround(Frame f)
         {
-            bool touch=Shoals.Touches(f,Bottom,out float side);
+            bool touch=Shoals.Touches(f,Bottom,out V where);
             float speed=Fishery.Flat(f.Velocity).Length();
             // Bouncing on a swell lifts her for a moment. She only counts as afloat again once Stuck has run down.
             bool hit=touch && !Aground && Stuck==0 && speed>Shoals.Hard;
             if(hit && Risk.Enabled!=0 && Risk.End==Loss.None)
-                Risk.Water.Holes|=(byte)(side<0?Bilge.Port:Bilge.Starboard);
+                Risk.Water.Holes|=(byte)(where.X<0?Bilge.Port:Bilge.Starboard);
             Aground=touch;
-            Stuck=touch?speed<.5f?Math.Min(Stuck+1,1000):Math.Max(Stuck,1):Math.Max(0,Stuck-5);
+            // The cap lets her count as afloat a second after she floats free, however long she lay there.
+            Stuck=touch?speed<.5f?Math.Min(Stuck+1,250):Math.Max(Stuck,1):Math.Max(0,Stuck-5);
             StepTow(f,hit);
         }
     }

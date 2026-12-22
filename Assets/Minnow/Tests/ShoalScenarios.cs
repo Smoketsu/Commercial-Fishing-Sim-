@@ -10,9 +10,8 @@ namespace Minnow
     {
         sealed class Keelboat
         {
-            static bool Big=>Deck.Big;
-            static V Centre=>new V(0,Big?-1.1f:-.85f,0);                 // Center of mass, deck metres.
-            static V Inertia=>Big?HeronHull.Inertia:new V(10.7f,11.9f,2.5f); // Per kilogram, as in Vessel.Configure.
+            static V Centre=>new V(0,Deck.Pick(-.85f,-1.1f,-1.1f),0);                 // Center of mass, deck metres.
+            static V Inertia=>Deck.Pick(new V(10.7f,11.9f,2.5f),HeronHull.Inertia,NorthboundHull.Inertia); // Per kilogram, as in Vessel.Configure.
             public bool Wall=true;                                       // False on the real coast, which does not lie along x=0.
             V centre,speed,spin;                                         // World place, velocity and turning rate of the center of mass.
             Quaternion turn;                                             // Hull's rotation.
@@ -23,7 +22,7 @@ namespace Minnow
             public Keelboat(V at,float heading,float metresPerSecond)
             {
                 turn=Quaternion.CreateFromYawPitchRoll(heading*PI/180,0,0);
-                centre=at+V.UnitY*(Big?HeronHull.Float:.8f)+V.Transform(Centre,turn);
+                centre=at+V.UnitY*Deck.Pick(.8f,HeronHull.Float,NorthboundHull.Float)+V.Transform(Centre,turn);
                 speed=V.Transform(V.UnitZ,turn)*metresPerSecond;
             }
             public Frame Pose=>new Frame(centre-V.Transform(Centre,turn),turn,speed,spin,centre);
@@ -36,20 +35,20 @@ namespace Minnow
                 for(int i=0;i<Hydro.Points;i++)
                 {
                     V p=f.World(Hydro.Sample(i));
-                    float lift=Hydro.Lift(-p.Y,f.At(p).Y,1,Big?HeronHull.Draft:.68f,Big?HeronHull.Damping:4.6f);
+                    float lift=Hydro.Lift(-p.Y,f.At(p).Y,1,Shoals.Draft,Deck.Pick(4.6f,HeronHull.Damping,NorthboundHull.Damping));
                     support+=lift;
                     At(p,V.UnitY*lift);At(p,Shoals.Push(p,f.At(p),Bottom)/Hydro.Points);
                 }
                 V forward=V.Normalize(Fishery.Flat(V.Transform(V.UnitZ,turn))),right=V.Cross(V.UnitY,forward);
                 float surge=V.Dot(speed,forward),sway=V.Dot(speed,right),wet=Math.Clamp(support/6,0,1);
-                float thrust=Big?HeronHull.Thrust/HeronHull.DryKg:13900f/7150;
-                force+=forward*(Throttle*thrust*wet+Hydro.Drag(surge)*(Big?HeronHull.DragScale:1))-right*(sway*(1.3f+.4f*Abs(sway)));
+                float thrust=Deck.Pick(13900f/7150,HeronHull.Thrust/HeronHull.DryKg,NorthboundHull.Thrust/NorthboundHull.DryKg);
+                force+=forward*(Throttle*thrust*wet+Hydro.Drag(surge)*(Deck.Pick(1,HeronHull.DragScale,NorthboundHull.DragScale)))-right*(sway*(1.3f+.4f*Abs(sway)));
                 if(Tow!=V.Zero)At(f.World(TowAt),Tow);
                 if(Anchor!=null){force+=(Anchor.Value-Fishery.Flat(f.Origin))*3-Fishery.Flat(speed)*4;torque-=V.UnitY*spin.Y*28;}
                 // The shore's collider: a wall at x=0 that the stem runs into.
                 V stem=f.World(V.UnitZ*(Hydro.Sample(9).Z+1.7f));
                 if(Wall && stem.X<0)At(stem,V.UnitX*Math.Clamp(-200*stem.X-20*f.At(stem).X,0,200));
-                torque-=V.UnitY*spin.Y*(Big?HeronHull.YawDamping:6);
+                torque-=V.UnitY*spin.Y*(Deck.Pick(6,HeronHull.YawDamping,NorthboundHull.YawDamping));
                 speed+=force*Motor.Dt;centre+=speed*Motor.Dt;
                 V local=V.Transform(torque,Quaternion.Conjugate(turn))/Inertia;
                 spin=(spin+V.Transform(local,turn)*Motor.Dt)*(1-.6f*Motor.Dt);
@@ -163,7 +162,7 @@ namespace Minnow
                         {
                             h.TowAt=tug.Cleat;h.Tow=tug.Pull(h.Pose);
                             if(tug.Breaking(h.Pose))h.Anchor=null;
-                            h.Step();tug.Step(h.Pose,false);
+                            h.Step();tug.Step(h.Pose,false,Soundings.Depth);
                             if(tug.Stage==TowStage.None)break;
                             Check(tug.Stage==seen || tug.Stage==seen+1,who+"stages in order");
                             if(tug.Stage==TowStage.Leaving && seen!=tug.Stage)
@@ -183,6 +182,16 @@ namespace Minnow
                 }
             }
             finally{Deck.Use(Boat.TinMinnow);}
+            // Swung to one side, she can be far enough along and still in the shallows. The launch holds on, but not for ever.
+            var beached=new Frame(new V(102,.8f,-16),Quaternion.CreateFromYawPitchRoll(-PI/2,0,0),V.Zero,V.Zero,V.Zero);
+            Check(TowLaunch.Call(beached,Soundings.Depth,out var line),"call for the swing");
+            var past=new Frame(line.Goal+V.UnitY*.8f,beached.Rotation,V.Zero,V.Zero,V.Zero); // As far out as she needs to go.
+            line.Stage=TowStage.Towing;line.Ticks=0;
+            var clear=line;                                   // The same tow, over deep water.
+            clear.Step(past,false,p=>9);Check(clear.Stage==TowStage.Leaving,"lets go over deep water");
+            line.Step(past,false,p=>1.2f);Check(line.Stage==TowStage.Towing,"holds on over the shallows");
+            for(int i=0;i<4500;i++)line.Step(past,false,p=>1.2f);
+            Check(line.Stage==TowStage.Leaving,"lets go after 90 seconds");
             // The hand starts and ends aboard the launch, and is on the boat to tie the line.
             var f=new Frame(new V(102,.8f,-16),Quaternion.CreateFromYawPitchRoll(-PI/2,0,0),V.Zero,V.Zero,V.Zero);
             Check(TowLaunch.Call(f,Soundings.Depth,out var one),"call");
@@ -242,6 +251,21 @@ namespace Minnow
             w=Trip();w.Tick(none,At(5),At(5),sea);
             Check(w.Aground && w.Risk.Water.Holes!=0 && w.Risk.Water.Holes!=3,"a hard strike opens one seam");
             w.Reset();Check(!w.Aground && w.Stuck==0,"reset clears it");
+            // However long she lay there, a new strike counts soon after she floats free.
+            var open=new Frame(new V(300,.8f,100),Quaternion.Identity,V.Zero,V.Zero,V.Zero);
+            w=Trip();
+            for(int i=0;i<900;i++)w.Tick(none,At(0),At(0),sea);
+            for(int i=0;i<60;i++)w.Tick(none,open,open,sea);
+            Check(w.Risk.Water.Holes==0,"no damage so far");
+            w.Tick(none,At(5),At(5),sea);Check(w.Risk.Water.Holes!=0,"a second strike opens a seam");
+            // Words for the crew. A held boat stays held while a swell lifts her.
+            Check(Shoals.Advice(true,false,0,true,false)=="Hard aground · O  Call a tow","held and lifted");
+            Check(Shoals.Advice(true,true,1,false,true)=="Hard aground · Wait for the launch to clear","last launch still near");
+            Check(Shoals.Advice(false,true,1,true,false)=="Aground · Go astern, or O  Call a tow" && Shoals.Advice(false,true,-1,false,false)=="Aground · Go ahead","away from the end that touches");
+            Check(Shoals.Advice(false,false,0,true,false)==null,"afloat");
+            Check(Shoals.Touches(At(0),Soundings.Depth,out V bow) && bow.Z>0,"bow on the beach");
+            var backed=new Frame(At(0).Origin,Quaternion.CreateFromYawPitchRoll(PI/2,0,0),V.Zero,V.Zero,V.Zero);
+            Check(Shoals.Touches(backed,Soundings.Depth,out V stern) && stern.Z<0,"stern on the beach");
             w=Trip();w.Risk=default;w.Tick(none,At(5),At(5),sea);
             Check(w.Risk.Water.Holes==0,"practice without danger does no damage");
             // The sounder sees the beach coming before the keel does.

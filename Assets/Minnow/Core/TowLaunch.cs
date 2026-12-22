@@ -16,6 +16,7 @@ namespace Minnow
         const float Swift=8,Slow=2.5f,Steady=2.4f; // Speeds in m/s: running, backing up, towing.
         const float Tail=4.65f,Gap=2.4f;           // Metres from the launch's middle to her stern, and stern to boat while tying.
         const float Pull0=4.5f;                    // Strongest pull, m/s2 on the whole boat. Her own engine manages about 2.
+        // shortcut: this pull heels the Northbound too far, tune it before she can be sailed in the main game.
         const int Leap=40,Fast=85,Back=200,Home=245,TyingTicks=260; // Ticks of Tying: he leaps, is across, leaps back, is home, and it ends.
         const int Longest=4500;                    // Ticks after which a tow that gets nowhere lets go, 90 seconds.
 
@@ -30,8 +31,8 @@ namespace Minnow
         public V Entry;          // Where the launch came from, and leaves to.
 
         // Where the line is made fast aboard, and where the hand stands to do it. Deck metres.
-        public V Cleat=>Stern!=0?(Deck.Big?new V(0,.9f,-9):new V(0,.45f,-5.7f)):Deck.Big?new V(0,1.5f,9.4f):Recovery.Bow;
-        public V Stand=>Stern!=0?(Deck.Big?new V(0,0,-8.4f):new V(0,0,-5)):Deck.Big?new V(0,1.43f,8.6f):new V(0,.82f,5.9f);
+        public V Cleat=>Stern!=0?Deck.Pick(new V(0,.45f,-5.7f),new V(0,.9f,-9),new V(0,.9f,-16.7f)):Deck.Pick(Recovery.Bow,new V(0,1.5f,9.4f),new V(0,2.9f,16.4f));
+        public V Stand=>Stern!=0?Deck.Pick(new V(0,0,-5),new V(0,0,-8.4f),new V(0,0,-16)):Deck.Pick(new V(0,.82f,5.9f),new V(0,1.43f,8.6f),new V(0,NorthboundHull.Fore,15.4f));
         // Turns a point aboard the launch into world metres, without her roll and heave.
         public V World(V p)=>Point+Soundings.Unit(Heading)*p.Z+Soundings.Unit(Heading+90)*p.X+V.UnitY*p.Y;
         public V Bitt=>World(Recovery.Bitt);     // Where the line is made fast on the launch.
@@ -41,7 +42,7 @@ namespace Minnow
         {
             launch=default;
             V from=Fishery.Flat(f.Origin);
-            float half=Deck.Big?9.5f:6;                    // Half the boat's length.
+            float half=Deck.Pick(6,9.5f,17.5f);                    // Half the boat's length.
             float need=Shoals.Draft+Shoals.Shallow+1;      // Depth the boat is taken to.
             // First try for 40 clear metres past deep water, which the boat, line and launch need. Then make do with 24.
             foreach(float room in new[]{40f,24f})
@@ -96,8 +97,8 @@ namespace Minnow
             Heading=(Heading+Math.Clamp(off,-step,step)+360)%360;
             return Abs(off)<=step;
         }
-        // Host, once a tick. f: the boat. free: she has floated off by herself.
-        public void Step(Frame f,bool free)
+        // Host, once a tick. f: the boat. free: she has floated off by herself. depth: the bottom of this water.
+        public void Step(Frame f,bool free,Func<V,float> depth)
         {
             if(Stage==TowStage.None)return;
             Ticks++;
@@ -131,9 +132,11 @@ namespace Minnow
                     break;
                 case TowStage.Towing:
                 {
-                    bool held=Stretch(f)>1.6f;             // The boat is not following, so the launch cannot get further ahead.
+                    // The boat is not following, or the launch is near the end of the deep water, so she gets no further ahead.
+                    bool held=Stretch(f)>1.6f || depth(Point+way*7)<2;
                     Velocity=way*Ease(V.Dot(Velocity,way),held?0:Steady,held?4:.8f);
-                    if(V.Dot(Fishery.Flat(f.Origin)-Goal,way)>-1 || Ticks>Longest)Next(TowStage.Leaving);
+                    // Let go once she is far enough out with real water under all of her, in case she swung to one side.
+                    if(V.Dot(Fishery.Flat(f.Origin)-Goal,way)>-1 && Shoals.Under(f,depth,out _)>=Shoals.Shoaling || Ticks>Longest)Next(TowStage.Leaving);
                     break;
                 }
                 case TowStage.Leaving:
@@ -196,7 +199,7 @@ namespace Minnow
         {
             struck=(struck || hit) && Stuck>0;
             if(struck && !Held && Stuck>25 && Tug.Stage!=TowStage.Towing){Held=true;HeldAt=Fishery.Flat(f.Origin);}
-            Tug.Step(f,!Held && Stuck==0);
+            Tug.Step(f,!Held && Stuck==0,Bottom);
             if(Tug.Breaking(f))Held=struck=false;
             // Under tow the engine stays out of gear, and the course hold lets go of the wheel.
             if(Tug.Stage==TowStage.Tying || Tug.Stage==TowStage.Towing){Throttle=Rudder=0;Risk.Auto=0;}

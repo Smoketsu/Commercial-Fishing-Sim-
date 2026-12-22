@@ -5,7 +5,7 @@ Natural shores now shelve. Get too close and the keel touches the bottom. Hit it
 ## In play
 
 - **Depth sounder.** It appears at the top of the screen when there is less than 3 m of water under the keel now, or within the next 10 seconds on this course. Below 1 m it turns red and an alarm sounds once. Everybody aboard sees it.
-- **Running aground.** Tin Minnow touches about 4 m from a natural shore and the Blue Heron about 5.5 m. The bottom takes part of her weight and holds her back. After a gentle touch, go astern to get off.
+- **Running aground.** Tin Minnow touches about 4 m from a natural shore and the Blue Heron about 5.5 m. The bottom takes part of her weight and holds her back. After a gentle touch, go astern to get off, or ahead if the stern is on the bottom.
 - **Hard aground.** Striking at about 6 knots or more digs her in. Her own engine cannot free her. Press **O** to call the launch. This also works after a gentle touch.
 - **Damage.** The same hard strike opens the seam on the side that struck. Pump and patch it as after a squall. A slower touch does no damage. Practice without danger never does.
 - **The tow.** The launch runs in from open water with her horn and beacon going, turns, and backs up to the boat. Her deckhand leaps across, makes the line fast and leaps back. She then pulls the boat to deep water, casts off and leaves. In the tests it took about a minute at most from call to departure. The engine stays out of gear from the moment the deckhand crosses until the line is cast off.
@@ -20,7 +20,7 @@ To try it, host a test company, point the bow at a natural shore, press **F1** a
 
 The depth is worked out from the chart on each computer. The host alone pushes the hull, and guests see her through the normal boat position. Wave height travels in the snapshot's existing `Gain`.
 
-The host also runs the launch, and pulls on the real hull through the line. It sends the whole launch to guests ten times a second in `TowImage`, only while she is out or the boat is dug in. Each message is complete, so a lost one repairs itself. The launch has no collision.
+The host also runs the launch, and pulls on the real hull through the line. It sends the whole launch to guests ten times a second in `TowImage`, while she is out or the boat is dug in, and once a second otherwise. Each message is complete, so a lost one repairs itself. The launch has no collision.
 
 This adds a message and a request, so the protocol numbers went up. All players need the same build: 44 ordinary, 45 commercial, 46 test company, 47 net practice, 48 longline practice, 49 net fishing, 50 Blue Heron practice.
 
@@ -50,8 +50,10 @@ Paths are under `Assets/Minnow`.
 | `Stiff`, `Damp` | 150, 12 | How firmly the bottom pushes back per metre sunk in, and how it soaks up the blow |
 | `Friction` | 0.25 | Share of the weight on the bottom that resists sliding |
 | `Sunk`, `Most` | 0.8 m, 60 m/s² | Limits that keep a single step gentle |
-| `Draft` | 0.68 m, 1.2 m | Hull below flat water: Tin Minnow, Blue Heron |
-| `Aground`, `Stuck` | | Host only: the keel is on the bottom, and for how many ticks she has lain there almost still |
+| `Draft` | 0.68, 1.2, 2.24 m | Hull below flat water: Tin Minnow, Blue Heron, Northbound |
+| `Aground`, `Stuck` | | Host only: the keel is on the bottom, and for how many ticks she has lain there almost still, 250 at most. It runs down in a second once she floats, and then a new hard strike counts |
+| `Advice` | | The words on the warning strip: `held`, `touch`, `end` (negative for the stern), `call` (a launch would come), `leaving` (the last one is still near) |
+| `keel`, `keelTick`, `keelEpoch` | | Each player's last lookup of the water under the boat, and the snapshot it was made for |
 
 The launch, in `Core/TowLaunch.cs`:
 
@@ -66,7 +68,7 @@ The launch, in `Core/TowLaunch.cs`:
 | `Stage`, `Ticks` | | Coming, backing, tying, towing or leaving, and for how many ticks |
 | `Stern` | 0 or 1 | 1 when the line goes to the boat's stern, 0 for the bow. The launch uses the end nearer deep water |
 | `Point`, `Velocity`, `Heading` | m, m/s, degrees | Where she is, how she moves, and where her bow points |
-| `Course`, `Goal`, `Entry` | degrees, m, m | Bearing to deep water, where the boat is let go, and where the launch came from |
+| `Course`, `Goal`, `Entry` | degrees, m, m | Bearing to deep water, where the boat is let go once she also has 1 m under the keel, and where the launch came from |
 | `Watch.Tug` | | Host only: the launch |
 | `Watch.Held`, `HeldAt` | | Host only: the boat is dug in, and where. Freed when the line pulls hard |
 | `TowImage.Tick`, `Epoch`, `Held`, `State` | | Message to guests: when it was sent, which trial, whether she is dug in, and the launch |
@@ -80,4 +82,5 @@ Its `Depth` must end with `Min(Shoals.Shelve(p,gap), ...)`, where `gap` is the d
 - The bottom is felt at twelve points under the hull, so a rock smaller than about 2 m could pass between them.
 - There are no shoals away from the shores yet.
 - If no straight way to deep water exists, no launch comes, but calling her frees the boat to go astern. None of the 105 groundings tested along the Gull Inlet mainland needed this.
+- The tow is not tuned for the Northbound, which cannot be sailed in the main game yet. In a trial run the pull heeled her too far.
 - The launch passes through piers, islands and other gear if they are in her way. She picks a course over open water to avoid it.
