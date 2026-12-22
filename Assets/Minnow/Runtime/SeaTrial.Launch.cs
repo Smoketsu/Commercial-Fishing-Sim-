@@ -48,7 +48,7 @@ namespace Minnow
             // Dug in: the same spring that holds her at the pier. Her engine strains but cannot move her.
             if(sim.Held)vessel.HoldLines(sim.HeldAt);
             V pull=sim.Tug.Pull(pose);
-            if(pull!=V.Zero)vessel.body.AddForceAtPosition(pull.U()*vessel.body.mass,pose.World(sim.Tug.Cleat).U());
+            if(pull!=V.Zero)vessel.body.AddForceAtPosition(pull.U()*vessel.body.mass,pose.World(sim.Tug.Grip).U());
         }
         // Host, once per tick.
         void ShareTow()

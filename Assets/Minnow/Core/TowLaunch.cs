@@ -15,8 +15,7 @@ namespace Minnow
         public const float Line=9;                 // Length of the tow line in metres before it pulls.
         const float Swift=8,Slow=2.5f,Steady=2.4f; // Speeds in m/s: running, backing up, towing.
         const float Tail=4.65f,Gap=2.4f;           // Metres from the launch's middle to her stern, and stern to boat while tying.
-        const float Pull0=4.5f;                    // Strongest pull, m/s2 on the whole boat. Her own engine manages about 2.
-        // shortcut: this pull heels the Northbound too far, tune it before she can be sailed in the main game.
+        static float Pull0=>Deck.Pick(4.5f,4.5f,2); // Strongest pull, m/s2 on the whole boat. More rolls the Northbound over on a slope.
         const int Leap=40,Fast=85,Back=200,Home=245,TyingTicks=260; // Ticks of Tying: he leaps, is across, leaps back, is home, and it ends.
         const int Longest=4500;                    // Ticks after which a tow that gets nowhere lets go, 90 seconds.
 
@@ -32,6 +31,8 @@ namespace Minnow
 
         // Where the line is made fast aboard, and where the hand stands to do it. Deck metres.
         public V Cleat=>Stern!=0?Deck.Pick(new V(0,.45f,-5.7f),new V(0,.9f,-9),new V(0,.9f,-16.7f)):Deck.Pick(Recovery.Bow,new V(0,1.5f,9.4f),new V(0,2.9f,16.4f));
+        // Where the pull acts on the hull, deck metres. Level with the Northbound's middle of mass, because at her high cleat it capsizes her.
+        public V Grip=>new V(Cleat.X,Deck.Pick(Cleat.Y,Cleat.Y,-1.1f),Cleat.Z);
         public V Stand=>Stern!=0?Deck.Pick(new V(0,0,-5),new V(0,0,-8.4f),new V(0,0,-16)):Deck.Pick(new V(0,.82f,5.9f),new V(0,1.43f,8.6f),new V(0,NorthboundHull.Fore,15.4f));
         // Turns a point aboard the launch into world metres, without her roll and heave.
         public V World(V p)=>Point+Soundings.Unit(Heading)*p.Z+Soundings.Unit(Heading+90)*p.X+V.UnitY*p.Y;
@@ -199,7 +200,7 @@ namespace Minnow
         public TowLaunch Tug;                       // The rescue launch. Host's own copy, sent to guests in TowImage.
         public bool Held {get;private set;}      // Driven hard onto the bottom. Only a tow gets her off.
         public V HeldAt {get;private set;}       // Where, on flat water.
-        int struck;                              // Ticks since she hit the bottom hard. Zero once she has floated again.
+        int struck;                              // Ticks since she hit the bottom hard, for two seconds. A swell may lift her clear in between.
 
         void ResetTow(){Tug=default;Held=false;struck=0;}
         // Digs her in at a world point.
@@ -207,7 +208,7 @@ namespace Minnow
         // hit: she struck hard this tick. f: the hull.
         void StepTow(Frame f,bool hit)
         {
-            struck=hit?1:struck>0 && Stuck>0?struck+1:0;
+            struck=hit?1:struck>0 && struck<100?struck+1:0;
             // She digs in once the blow is spent, or after a second. Waiting for her to lie still let the slope push her off again.
             if(struck>0 && !Held && Aground && (struck>50 || Fishery.Flat(f.Velocity).Length()<1) && Tug.Stage!=TowStage.Towing)DigIn(f.Origin);
             var was=Tug.Stage;                   // Before this tick.

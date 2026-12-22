@@ -59,33 +59,42 @@ namespace Minnow
         }
         // Drives her ashore too fast to back off, calls the launch and rides the tow to deep water.
         [UnityTest,Timeout(240000)]
-        public IEnumerator LaunchTowsHerOff()
+        public IEnumerator LaunchTowsHerOff()=>Rescue(Boat.TinMinnow,120);
+        // A pull at her high bow rolled the Northbound over.
+        [UnityTest,Timeout(240000)]
+        public IEnumerator LaunchTowsNorthboundUpright()=>Rescue(Boat.Northbound,142);
+        // east: metres east where she starts her run at the beach.
+        static IEnumerator Rescue(Boat boat,float east)
         {
             yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
             var trial=SeaTrial.Active;
-            trial.HostTrial();
+            if(boat==Boat.Northbound)trial.HostNorthboundTrial();else trial.HostTrial();
             yield return new WaitForSeconds(2);
+            Assert.That(Deck.Boat,Is.EqualTo(boat));
             var body=trial.vessel.body; // The host's hull.
             Assert.That(trial.CallTow(),Is.False,"No tow while afloat");
-            body.position=new Vector3(120,trial.vessel.FloatHeight,-16);body.rotation=Quaternion.Euler(0,270,0);
+            body.position=new Vector3(east,trial.vessel.FloatHeight,-16);body.rotation=Quaternion.Euler(0,270,0);
             body.linearVelocity=Vector3.left*6;body.angularVelocity=Vector3.zero;
             for(float t=0;t<10 && !trial.HardAground;t+=Time.deltaTime)yield return null;
             Assert.That(trial.HardAground,Is.True,"Dug in");
             Assert.That(trial.CallTow(),Is.True,"Launch called");
             var seen=TowStage.None;  // Furthest stage so far.
             bool drawn=false;        // The launch and the line were both on screen during the tow.
+            float upright=1;         // The least her mast pointed up, 1 when level.
             for(float t=0;t<120;t+=Time.deltaTime)
             {
                 yield return null;
                 if(trial.TowNow==TowStage.None && seen==TowStage.Leaving)break;
                 Assert.That(trial.TowNow,Is.GreaterThanOrEqualTo(seen),"Stages in order");
-                seen=trial.TowNow;
+                seen=trial.TowNow;upright=Mathf.Min(upright,(body.rotation*Vector3.up).y);
                 if(seen==TowStage.Towing)drawn|=trial.tug.gameObject.activeSelf && trial.hawser[0].gameObject.activeSelf;
                 if(seen==TowStage.Leaving)Assert.That(Shoals.Touches(trial.vessel.Pose,Soundings.Depth,out _),Is.False,"Afloat again");
             }
             Assert.That(seen,Is.EqualTo(TowStage.Leaving),"Tow finished");
             Assert.That(drawn,Is.True,"Launch and line drawn");
             Assert.That(trial.HardAground,Is.False,"Free");
+            Debug.Log($"{boat} leaned {Mathf.Acos(Mathf.Min(1,upright))*Mathf.Rad2Deg:F0} degrees at most");
+            Assert.That(upright,Is.GreaterThan(.8f),"Stays upright");
         }
     }
 }
