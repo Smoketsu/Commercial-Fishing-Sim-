@@ -55,11 +55,17 @@ attempt("network", lambda: os.sys.modules["socket"].create_connection(("api.open
 raise SystemExit("ESCAPED " + repr(tries))
 """
 
+# A thin 2 m square hoop: laid out whole it would enclose an empty square and use almost none of the texture.
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.mesh.primitive_torus_add(major_segments=4, minor_segments=8, major_radius=1.4, minor_radius=.016)
+assert build.unwrap(bpy.context.object, 1024) > .1
+
 with tempfile.TemporaryDirectory() as temp:
     folder = Path(temp).resolve()                             # throwaway output
     options = argparse.Namespace(tris=24, size=256, codex=astra.find_codex())  # two boxes of 12 triangles
     stats, error = astra.build(SAMPLE, "Block", folder, options)
     assert not error, error
+    assert stats.pop("texture_used") > .2, stats
     assert stats == {"triangles": 24, "width_m": 1, "depth_m": 2.2, "height_m": .5, "base_z_m": 0}, stats
     (folder / "over").mkdir()
     options.tris = 23                                         # one too few
