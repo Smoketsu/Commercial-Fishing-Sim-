@@ -89,7 +89,7 @@ namespace Minnow.Processing
             basket = Model("basket", deck, origin);
             for (int i = 0; i < 2; i++)
             {
-                gates[i] = Bar("stop/FFBB37", deck, At((Station)i) + new Vector3(.342f, -.29f, 0), new Vector3(.033f, .055f, .235f));
+                gates[i] = Bar("well/779094", deck, At((Station)i) + new Vector3(.342f, -.29f, 0), new Vector3(.012f, .25f, .25f)); // steel plate over the well's outlet
                 gloves[i] = Model("glove", deck, Vector3.zero);
                 sleeves[i] = Model("sleeve", deck, Vector3.zero);
                 frost[i] = Model("frost", deck, Vector3.zero);
@@ -198,7 +198,7 @@ namespace Minnow.Processing
             basket.gameObject.SetActive(p.Wet > 0);
             basket.localPosition = (p.Point(A).U() + p.Point(B).U()) * .5f + new Vector3(-1.03f * (1 - Mathf.SmoothStep(0, 1, p.Swing)), .53f + .13f * Mathf.Sin(p.Swing * 3.14f), 0);
             for (int i = 0; i < 2; i++)
-                gates[i].localPosition = p.Point((Station)i).U() + new Vector3(.342f, -.29f + (p.Count(i) == 0 ? .13f : 0), 0);
+                gates[i].localPosition = p.Point((Station)i).U() + new Vector3(.342f, -.29f + (p.Count(i) == 0 ? .19f : 0), 0);
             for (int i = 0; i < 6; i++)
             {
                 trays[i].gameObject.SetActive(p.Count(10 + i) > 0);
@@ -264,7 +264,7 @@ namespace Minnow.Processing
                     Enable(used++, kind);
                     Vector3 offset = new Vector3(0, .068f, (j - 1.5f) * .14f);
                     if (i <= 1)
-                        offset = new Vector3(0, .02f + .034f * (j / 2), (j % 2 - .5f) * .125f);
+                        offset = new Vector3(0, -.31f + .034f * (j / 2), (j % 2 - .5f) * .125f); // on the landing well's floor
                     if (i >= 5 && i <= 7)
                         offset.z += .71f * (p.Progress[i - 5] - .5f);
                     if (i == 19)
@@ -288,7 +288,7 @@ namespace Minnow.Processing
                     else
                     {
                         fish.localPosition = Centre(i) + offset;
-                        fish.localRotation = Quaternion.identity;
+                        fish.localRotation = i < 2 ? Quaternion.Euler(0, 0, -9.6f) : Quaternion.identity; // the well's floor slopes toward the crew
                     }
                     float travel = Mathf.Clamp01((p.Tick - arrival[i] - 1.25f * j) / 13f);
                     if (travel < 1)

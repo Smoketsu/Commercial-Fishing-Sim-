@@ -1,0 +1,15 @@
+{
+  "requests": [
+    "Wheel of a line hauler only, lying with its axle left to right. 0.274 m across, 0.10 m along the axle. Two pressed steel discs with five lightening holes each, and a deep V groove between them lined with black ribbed rubber worn smooth at the bottom. One yellow paint mark on a disc so turning shows."
+  ],
+  "made": "by hand as a Blender script, no Astra request",
+  "tris": 6000,
+  "stats": {
+    "triangles": 5892,
+    "width_m": 0.1,
+    "depth_m": 0.274,
+    "height_m": 0.274,
+    "base_z_m": -0.0,
+    "texture_used": 0.565
+  }
+}
