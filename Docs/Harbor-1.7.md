@@ -23,7 +23,7 @@ Between trips the crew can close the desk and walk around Gull Inlet. They can s
 - When the captain departs, everyone still on the quay is brought aboard. The depart button says how many that is.
 - If a save fails, the desk comes back for everyone until the host retries.
 - Buying the Blue Heron puts her at the quay at once. Anyone who stood on Tin Minnow is moved to the quay.
-- Boats and boat gear are only sold in commercial and test companies, as before.
+- Boats and boat gear are sold once the company has cleared its first contract. Commercial and test companies sell them from the start, as before.
 
 ## How it works
 
@@ -36,7 +36,7 @@ The solid sizes in `Quayside.Props` must match what `InletArt` draws. The stack 
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `Mode.Ashore` | `Motor.cs` | On foot in port, on the quay or on the moored boat. Added last, so older numbers keep their meaning. |
-| `Protocol`, `TestProtocol` | `SeaTrial.cs` | Network versions: 34 for ordinary builds, 36 for commercial builds, 35 for test companies. Practice modes have no port and keep theirs. |
+| `Protocol`, `TestProtocol` | `SeaTrial.cs` | Network versions: 41 for ordinary builds, 42 for commercial builds, 43 for test companies. Practice modes have no port and keep theirs. |
 | `Sailor.Afoot` | `Motor.cs` | Walking, at sea or in port. Used for steps, arms and eye height. |
 | `Stop` | `Quayside.cs` | The places that open part of the desk. |
 | `Top`, `Landing` | `Quayside.cs` | Height of the quay and gangway planks above flat water, 0.702 and 0.75 m. |
