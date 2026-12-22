@@ -38,6 +38,7 @@ namespace Minnow
         float Scale=>Plotter.Fit(Screen.width,Screen.height,1);
         void Start()
         {
+            if(visiting)return;
             oldStep=Time.fixedDeltaTime;Time.fixedDeltaTime=Motor.Dt;
             mapTexture=new Texture2D(Plotter.W,Plotter.H,TextureFormat.RGBA32,false);
             dash=new Texture2D(HelmFace.Width,HelmFace.Height,TextureFormat.RGBA32,false);

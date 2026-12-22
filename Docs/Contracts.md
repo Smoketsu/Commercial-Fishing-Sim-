@@ -2,7 +2,7 @@
 
 Contract one is always the same. From contract two, the game writes three offers for the crew to choose from. This page is for anyone adding a region, a fish or a threat.
 
-**Status:** a company that clears contract one goes on, and its captain signs one of three offers at the desk each time. Gull Inlet is the only open region so far, so offers vary in fish, days, weather and quota. Sailing to Bell Bank comes next. Freezing weather and sharks are saved with a contract but do nothing in the main game yet.
+**Status:** a company that clears contract one goes on, and its captain signs one of three offers at the desk each time. Gull Inlet and Bell Bank are open. Freezing weather and sharks are saved with a contract but do nothing in the main game yet.
 
 **Turn it off:** set `Career` to false in [Payday.cs](../Assets/Minnow/Core/Payday.cs). Ordinary companies then stop after contract one, as before. A company already past it still opens and goes on.
 
@@ -14,7 +14,7 @@ Contract one is always the same. From contract two, the game writes three offers
 2. Pick three. The first needs no purchase. The others prefer a new region, then a new fish.
 3. Give each one 2 to 4 days, weather from the region's list, and at most one threat.
 4. Set the quota from the design's curve: $1,200, $1,600, $2,300, $3,200 and $4,400 for four crew and three days, then 10% more each time. Crew size changes it as before, and so does the number of days.
-5. Lower the quota if it is above seven eighths of what the gear brings on good days. Contract one asks up to 87% of a full Tin Minnow, so no offer asks for a larger share than that. This changes no price.
+5. Lower the quota if it is above seven eighths of what the gear brings on good days in that region. Contract one asks up to 87% of a full Tin Minnow, so no offer asks for a larger share than that. This changes no price.
 
 Every sale counts toward the quota, whichever fish the buyer asked for.
 
@@ -39,6 +39,19 @@ A company keeps its gear, money, crew and training from one contract to the next
 
 `Region.Use(id)` moves the main game there. Depth, coast, swimmers, schools and the chart follow it.
 
+In the company game the contract picks the region. The host switches as the trip starts, and guests switch when they get the signed contract. Leaving the game goes back to Gull Inlet.
+
+6. Give the region its scenery in [SeaTrial.Region.cs](../Assets/Minnow/Runtime/SeaTrial.Region.cs), next to Bell Bank's. Land needs collision shapes there. Reefs, buoys and the map's edge do not: the host turns the boat away wherever `Clearance` gets small.
+7. Set `Share` from the sailing time, so quotas fit the shorter day.
+
+## Bell Bank
+
+- Herring only, so it is offered to companies that own a net or the Blue Heron, or can buy one.
+- The nearer herring school is about 5 minutes 20 seconds from the quay at 4.6 m/s. That leaves about 9 minutes of the day for fishing, so `Share` is 50. This is worked out from the chart, not measured with players.
+- Its feeding herring stay within 23 m of their charted grounds. In the separate practice they roam further and swim too fast for Tin Minnow's net. The practice is unchanged.
+- The coast, quay, reef, bells and buoys are the practice's own. The practice's sky, fog and night return are not used.
+- Open **Minnow → 1 Generate and open Sea Trial** again to give the quay its textures. An older scene shows flat colours.
+
 ## Add a catch
 
 Add a row to `CatchPlan.All` in [Contracts.cs](../Assets/Minnow/Core/Contracts.cs), and the fish to each region that holds it. `Day` must be what a normal crew can really bring home, because quotas are set from it.
@@ -55,6 +68,11 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `Region.From` | Region.cs | First contract that may go there |
 | `Region.Open` | Region.cs | False keeps the region out of the offers |
 | `Region.Fish`, `Weather`, `Threats` | Region.cs | What its contracts can ask for or meet |
+| `Region.Share` | Region.cs | Percent of a Gull Inlet day's catch left after the longer run |
+| `Region.Fend`, `Shoal` | Region.cs | Turns the boat away from reefs and marks, and when to warn on screen |
+| `BellPractice.Visit`, `Present` | BellPractice.Visit.cs | Builds Bell Bank's coast for the main game, and moves its buoys, bells and quay |
+| `SeaTrial.bellSurfaces` | SeaTrial.Region.cs | Textures of Bell Quay, set when the scene is generated |
+| `Contracts.Most` | Contracts.cs | The most a contract may ask for one gear, place and length |
 | `Region.Now` | Region.cs | Region the main game is in |
 | `Region.Coast` | Region.cs | Metres to the nearest shore. Null in Gull Inlet |
 | `Region.Water` | Region.Water.cs | The region's water. Null in Gull Inlet |

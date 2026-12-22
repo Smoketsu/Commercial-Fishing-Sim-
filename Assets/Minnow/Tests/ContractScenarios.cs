@@ -48,7 +48,7 @@ namespace Minnow
                             Check(place.Open && place.From<=period && place.Fish.Contains(o.Fish) && place.Weather.Contains(o.Weather),"region rules");
                             Check(o.Days>=2 && o.Days<=4 && o.Target>0 && o.Target%10==0,"days and quota");
                             // Owned gear, or one purchase the shop allows and the company can pay for, must be able to fill the quota.
-                            Check(CatchPlan.All.Any(p=>p.Fish==o.Fish && o.Target<=p.Day*o.Days*7/8 && (p.Ready(owns) ||
+                            Check(CatchPlan.All.Any(p=>p.Fish==o.Fish && o.Target<=Contracts.Most(place,p,o.Days) && (p.Ready(owns) ||
                                 p.Buy is Installation x && Commercial.Allowed(x,period-1,owns) && Commercial.Cost(x)<=cash &&
                                 p.Ready(y=>y==x || owns(y)))),"can be finished");
                             Check(o.Target<=Contracts.Quota(period)*13/10*o.Days/3,"never above the curve");
@@ -60,7 +60,11 @@ namespace Minnow
                 }
             }
             Sweep();AllOpen(Sweep);
+            // With only Gull Inlet open.
+            var before=Region.All.Select(r=>r.Open).ToArray();
+            foreach(var r in Region.All)r.Open=r.Id==RegionId.GullInlet;
             var seen=Enumerable.Range(0,60).SelectMany(n=>Contracts.Offers(Firm(n),2,4,600,x=>false)).ToArray();
+            for(int i=0;i<before.Length;i++)Region.All[i].Open=before[i];
             Check(seen.All(o=>o.Region==RegionId.GullInlet),"closed regions stay off the desk");
             Check(seen.Select(o=>o.Fish).Distinct().Count()>=3 && seen.Select(o=>o.Days).Distinct().Count()==3 &&
                 seen.Select(o=>o.Weather).Distinct().Count()==2,"offers vary");
@@ -127,6 +131,20 @@ namespace Minnow
                         p=next;
                     }
                 }
+                // Sail at the reef, a buoy, an island and all four edges. The boat always stops short, and a clear course is never touched.
+                foreach(var goal in new[]{BellWater.Reef,BellWater.Low,BellWater.P(900,400),BellWater.P(2100,1000),BellWater.P(1300,1600),BellWater.P(1200,-100)})
+                foreach(float room in new[]{3f,3.5f})
+                {
+                    V at=BellWater.P(1300,740);if(goal==BellWater.Low)at=BellWater.P(520,570);
+                    for(int k=0;k<60*400;k++)
+                    {
+                        at+=Region.Fend(at,V.Normalize(goal-at)*5,room)*Motor.Dt;
+                        if(BellWater.Map.Clearance(at)<room-3.2f)throw new Exception("ran aground "+BellWater.EN(at));
+                    }
+                }
+                V speed=new V(5,.4f,1); // Metres a second, with some heave.
+                foreach(var route in BellWater.Routes)foreach(var stop in route.Skip(1))Check(Region.Fend(stop,speed,3.5f)==speed,"clear course");
+                Check(!Region.Shoal(Harbor.Berth) && !Region.Shoal(deep) && Region.Shoal(BellWater.Reef+V.UnitX*130),"shoal warning");
                 // A net trip finds herring, and rods cannot reach them.
                 var w=new Watch();w.StartTrip(5);w.EnableGrounds(5);
                 var herring=w.Grounds.Groups.Where(g=>g.Species==StockKind.Herring).ToArray();
@@ -144,7 +162,7 @@ namespace Minnow
             }
             finally{Region.Use(RegionId.GullInlet);}
             Check(Page(chart).SequenceEqual(home),"chart back home");
-            Check(Soundings.Depth(deep)==gull && Banks.All.Length==12 && InletShore.Open(deep,true),"back in Gull Inlet");
+            Check(Region.Fend(BellWater.Reef,V.UnitX,3)==V.UnitX && Soundings.Depth(deep)==gull && Banks.All.Length==12 && InletShore.Open(deep,true),"back in Gull Inlet");
         }
     }
 }

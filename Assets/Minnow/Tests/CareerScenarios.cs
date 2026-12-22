@@ -156,7 +156,7 @@ namespace Minnow
                     Check(after.Length==3 && after.Select(o=>(o.Region,o.Fish,o.Days)).Distinct().Count()==3 &&
                         CatchPlan.All.Any(p=>p.Fish==after[0].Fish && p.Ready(now)),"desk after buying "+buy);
                     for(int i=0;i<3;i++)
-                        if(CatchPlan.All.Any(p=>p.Fish==desk[i].Fish && p.Buy==buy && !p.Ready(then) && p.Ready(now) && desk[i].Target<=p.Day*desk[i].Days*7/8))
+                        if(CatchPlan.All.Any(p=>p.Fish==desk[i].Fish && p.Buy==buy && !p.Ready(then) && p.Ready(now) && desk[i].Target<=Contracts.Most(Region.Of(desk[i].Region),p,desk[i].Days)))
                             Check(after[i].Equals(desk[i]),"bought for this job");
                 }
             }

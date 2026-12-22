@@ -162,6 +162,7 @@ namespace Minnow
                 if(after==TripStage.Sailing)
                 {
                     FitBoat(OwnsHeron(company.Book));
+                    Region.Use(company.Book.Contract.Region); // Before the trip, whose storm and schools depend on it.
                     sim.StartTrip(company.Book.Last.Seed);
                     // Before the grounds open, because each kit also places its own fish. Clear the last trip's kit first.
                     var rail=Fitting(company.Book,railChoice);
@@ -276,6 +277,7 @@ namespace Minnow
             board=next;
             // Host and guests change boats on the same report, so both see her at the dock as soon as she is bought.
             FitBoat(heronPractice || OwnsHeron(board));
+            Region.Use(board.Contract.Region);
 #if MINNOW_OPS_TRACE
             TracePort("report");
 #endif
