@@ -216,7 +216,8 @@ namespace Minnow
             int cash=w.Fishing.Hold.Slots;
             for(int i=0;i<6000 && w.Tug.Stage!=TowStage.Towing;i++)w.Tick(none,At(0),At(0),sea);
             Check(w.Tug.Stage==TowStage.Towing && w.Throttle==0 && w.Held,"held until the line is tight");
-            for(int i=0;i<350;i++)w.Tick(none,At(0),At(0),sea);
+            w.Risk.Auto=1;w.Risk.Course=0;                    // The course hold, 90 degrees off her heading.
+            for(int i=0;i<350;i++){w.Tick(none,At(0),At(0),sea);Check(w.Rudder==0 && w.Risk.Auto==0,"nobody steers under tow");}
             Check(!w.Held && w.Tug.Pull(At(0)).X>1,"the pull breaks her out");
             Check(w.Fishing.Hold.Slots==cash && w.Risk.End==Loss.None,"catch and day go on");
             w.Reset();Check(w.Tug.Stage==TowStage.None && !w.Held,"reset sends the launch home");

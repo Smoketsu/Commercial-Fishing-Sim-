@@ -198,8 +198,8 @@ namespace Minnow
             if(struck && !Held && Stuck>25 && Tug.Stage!=TowStage.Towing){Held=true;HeldAt=Fishery.Flat(f.Origin);}
             Tug.Step(f,!Held && Stuck==0);
             if(Tug.Breaking(f))Held=struck=false;
-            // Under tow the engine stays out of gear.
-            if(Tug.Stage==TowStage.Tying || Tug.Stage==TowStage.Towing)Throttle=Rudder=0;
+            // Under tow the engine stays out of gear, and the course hold lets go of the wheel.
+            if(Tug.Stage==TowStage.Tying || Tug.Stage==TowStage.Towing){Throttle=Rudder=0;Risk.Auto=0;}
         }
         // Anybody at work aboard may call. A boat that is afloat needs no tow.
         bool CallTow(Sailor s,Frame hull)

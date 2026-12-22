@@ -17,7 +17,14 @@ namespace Minnow
         {
             if(TowNotice(out string tow)){notice(tow,honey,-1);return;}
             float under=Shoals.Under(latest.Hull,Soundings.Depth,out float ahead); // Metres under the keel now, and on this course.
-            if(Shoals.Touches(latest.Hull,Soundings.Depth,out _)){notice(HardAground?"Hard aground · O  Call a tow":"Aground · Go astern, or O  Call a tow",signalRed,-1);return;}
+            if(Shoals.Touches(latest.Hull,Soundings.Depth,out _))
+            {
+                bool call=CanCallTow(latest.Get(Me));                 // Would the O key bring the launch now?
+                string hint=HardAground?call?" · O  Call a tow":Tow.Stage==TowStage.Leaving?" · Wait for the launch to clear":"":
+                    call?" · Go astern, or O  Call a tow":" · Go astern"; // What the crew can do about it.
+                notice((HardAground?"Hard aground":"Aground")+hint,signalRed,-1);
+                return;
+            }
             if(ahead>=Shoals.Shallow)return;
             bool red=ahead<Shoals.Shoaling;
             string course=ahead<under-.5f?red?" · Shore ahead, turn or stop":" · Shoaling ahead":"";
