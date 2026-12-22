@@ -6,6 +6,7 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     // King crab grounds inside a day's run. Public habitat, like the cod and herring grounds.
+    // shortcut: all three lie in Gull Inlet, give each ground a region before crab opens anywhere else
     public readonly struct CrabGround
     {
         public readonly string Name; // Shown on the pot readout.

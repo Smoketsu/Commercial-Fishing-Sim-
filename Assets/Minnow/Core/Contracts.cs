@@ -1,0 +1,126 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Minnow
+{
+    // One job the company can sign. Saved whole, so later changes to the generator never alter a signed contract.
+    public readonly struct Contract
+    {
+        public readonly RegionId Region;     // Where it is fished.
+        public readonly MarketFish Fish;     // What the buyer asks for. Every sale still counts toward the quota.
+        public readonly int Days;            // Days to reach the quota, 2 to 4.
+        public readonly int Target;          // Quota in dollars, for the crew that signs.
+        public readonly TripWeather Weather; // Weather on every day of it.
+        public readonly ThreatKind Threat;   // The one threat that may turn up, or None.
+        public Contract(RegionId region,MarketFish fish,int days,int target,TripWeather weather,ThreatKind threat)
+        {Region=region;Fish=fish;Days=days;Target=target;Weather=weather;Threat=threat;}
+        // Contract one, and every contract from before they were generated.
+        public static Contract Classic(int target)=>new Contract(RegionId.GullInlet,MarketFish.Mackerel,3,target,TripWeather.Unsettled,ThreatKind.None);
+    }
+
+    // A way to fill the hold. One row in All lets the generator ask for that fish.
+    public sealed class CatchPlan
+    {
+        public MarketFish Fish;       // What it catches.
+        public string Gear;           // Shown to players.
+        public int Day;               // Dollars one good day brings at fresh prices. Quotas are kept below this.
+        public Installation? Buy;     // Gear to buy first. Null when the starting boat already has it.
+        public bool Heron;            // Needs the Blue Heron. A plan that buys the Northbound needs her. The rest need Tin Minnow, because her gear fits neither.
+        // A company with both big boats picks one each day, so the plans of both are ready.
+        public bool Ready(Func<Installation,bool> owns)=>(Buy==null || owns(Buy.Value)) && (Heron?owns(Installation.Heron):
+            Buy==Installation.Northbound || !owns(Installation.Heron) && !owns(Installation.Northbound));
+
+        public static readonly CatchPlan[] All={
+            // Six boxes of four. $25 mackerel.
+            new CatchPlan{Fish=MarketFish.Mackerel,Gear="Rods",Day=600},
+            // Two full sets of 12 at $37.50.
+            new CatchPlan{Fish=MarketFish.Herring,Gear="Net",Day=900,Buy=Installation.Net},
+            // The kit lands two or three fish a set, and a set takes about eight minutes. Two boxes, and four of rod fish.
+            new CatchPlan{Fish=MarketFish.Cod,Gear="Longline kit",Day=640,Buy=Installation.LineKit},
+            new CatchPlan{Fish=MarketFish.Halibut,Gear="Longline kit",Day=640,Buy=Installation.LineKit},
+            // Twelve boxes from her stern net.
+            new CatchPlan{Fish=MarketFish.Mackerel,Gear="Blue Heron net",Day=1200,Buy=Installation.Heron,Heron=true},
+            new CatchPlan{Fish=MarketFish.Herring,Gear="Blue Heron net",Day=1800,Buy=Installation.Heron,Heron=true},
+            // Four live baskets of 20 crab at $12.50.
+            new CatchPlan{Fish=MarketFish.KingCrab,Gear="Northbound crab pots",Day=1000,Buy=Installation.Northbound},
+        };
+    }
+
+    // Writes the offers on the buyer's desk. The same inputs always give the same offers, on every computer.
+    public static class Contracts
+    {
+        public const int Offered=3;              // Offers on the desk.
+        public const int Shortest=2,Longest=4;   // Days in a generated contract.
+        static readonly int[] quota={1200,1600,2300,3200,4400}; // The design's quotas for four crew and three days.
+
+        // Quota for four crew and three days. After contract five it rises 10% each time, rounded to $10.
+        public static int Quota(int period)
+        {
+            if(period<1)throw new ArgumentOutOfRangeException(nameof(period));
+            if(period<=quota.Length)return quota[period-1];
+            int q=quota[quota.Length-1];
+            for(int i=quota.Length;i<period && q<1000000;i++)q=(q*11+50)/100*10;
+            return q;
+        }
+        // day: what one good day brings. Never asks for more than seven eighths of that, the most contract one asks of any crew.
+        static int Target(int period,int seats,int days,int day)=>
+            Math.Min(Quota(period)*(70+15*(seats-2))/100*days/3,day*days*7/8)/10*10;
+
+        // company: the company's own id, saved with it. period: number of the contract to be signed, 2 or more.
+        // seats: crew size, 2 to 6. cash and owns: money and gear when the last contract was cleared, so shopping does not reshuffle the desk.
+        // The first offer can always be fished with gear already aboard. The others may need one purchase the company can pay for.
+        public static Contract[] Offers(Guid company,int period,int seats,int cash,Func<Installation,bool> owns)
+        {
+            if(period<2 || seats<2 || seats>6)throw new ArgumentOutOfRangeException();
+            uint seed=2166136261;
+            foreach(byte b in company.ToByteArray())seed=unchecked((seed^b)*16777619);
+            uint Roll(int a,int b,int c)
+            {
+                uint n=unchecked(seed+(uint)period*2654435761u+(uint)a*2246822519u+(uint)b*3266489917u+(uint)c*668265263u);
+                n^=n>>16;n=unchecked(n*0x7feb352du);n^=n>>15;n=unchecked(n*0x846ca68bu);return n^(n>>16);
+            }
+            var able=new List<(Region place,CatchPlan plan,bool ready,uint order)>();
+            foreach(var place in Region.All)
+            {
+                if(!place.Open || place.From>period)continue;
+                for(int k=0;k<CatchPlan.All.Length;k++)
+                {
+                    var plan=CatchPlan.All[k];
+                    if(Array.IndexOf(place.Fish,plan.Fish)<0)continue;
+                    bool ready=plan.Ready(owns);
+                    if(!ready && !(plan.Buy is Installation item && Commercial.Allowed(item,period-1,owns) && Commercial.Cost(item)<=cash &&
+                        plan.Ready(x=>x==item || owns(x))))continue;
+                    able.Add((place,plan,ready,Roll((int)place.Id,k,1)));
+                }
+            }
+            if(!able.Any(x=>x.ready))throw new InvalidOperationException("No contract fits this boat.");
+            var offers=new List<Contract>();
+            var used=new List<(Region place,CatchPlan plan)>(); // Pairs already on the desk.
+            while(offers.Count<Offered)
+            {
+                // A pair that is not on the desk yet, then a new region, then a new fish, then the shuffle.
+                var next=able.Where(x=>offers.Count>0 || x.ready).OrderBy(x=>used.Count(u=>u.place==x.place && u.plan==x.plan))
+                    .ThenBy(x=>used.Count(u=>u.place==x.place)).ThenBy(x=>used.Count(u=>u.plan.Fish==x.plan.Fish)).ThenBy(x=>x.order).First();
+                int again=used.Count(u=>u.place==next.place && u.plan==next.plan); // The same pair again gets a different length.
+                int slot=offers.Count,days=Shortest+(int)((Roll((int)next.place.Id,(int)next.plan.Fish,2)%3+again)%3);
+                var threats=next.place.Threats.Where(t=>t.Ready && t.Fish==next.plan.Fish).ToArray();
+                uint threat=Roll(slot,0,3)%(uint)(threats.Length+1); // Zero is a quiet contract.
+                offers.Add(new Contract(next.place.Id,next.plan.Fish,days,Target(period,seats,days,next.plan.Day),
+                    next.place.Weather[Roll(slot,0,4)%(uint)next.place.Weather.Length],threat==0?ThreatKind.None:threats[threat-1].Kind));
+                used.Add((next.place,next.plan));
+            }
+            return offers.ToArray();
+        }
+
+        // Seed for one day at sea. raw: the seed the day would have had. Moves on to the next seed whose squall suits the weather.
+        public static int DaySeed(int raw,TripWeather weather)
+        {
+            for(;;raw=unchecked(raw+1))
+            {
+                float power=new StormFront(raw,0).Power; // 0 without a squall, otherwise 0.85 to 1.
+                if(weather==TripWeather.Fair?power==0:weather!=TripWeather.Rough || power>=.95f)return raw;
+            }
+        }
+    }
+}
