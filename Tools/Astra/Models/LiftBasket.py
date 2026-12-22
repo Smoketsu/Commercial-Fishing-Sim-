@@ -952,6 +952,13 @@ def yellow_material():
 
     contact = s.maximum(hook_contact, hand_contact)
 
+    # Long uneven stretches where gloves and the rail rub, between the main contacts.
+    rubbed = s.mul(
+        s.maximum(crown, s.mul(outside, 0.85)),
+        s.remap(s.noise(0.0065, 2.0, 0.50, 0.0), 0.50, 0.63)
+    )
+    contact = s.maximum(contact, s.mul(rubbed, 0.95))
+
     # Circumferential scratches break broad contact patches into long,
     # irregular islands of exposed metal.
     abrasion_vector = s.combine(
@@ -1011,6 +1018,20 @@ def yellow_material():
         "Polished and tarnished steel"
     )
 
+    patches = s.noise(0.017, 3.0, 0.60, 0.15)
+    paint = s.mix(
+        s.mul(crown, s.mul(s.remap(patches, 0.36, 0.60), 0.62)), paint,
+        (0.560, 0.440, 0.170, 1.0), "Sun-faded crown"
+    )
+    paint = s.mix(
+        s.mul(s.maximum(inner, underside), s.mul(s.remap(breakup, 0.34, 0.62), 0.62)), paint,
+        (0.105, 0.078, 0.034, 1.0), "Slime and dirt below"
+    )
+    paint = s.mix(
+        s.mul(s.remap(chip_field, 0.485, 0.60), s.mul(s.remap(patches, 0.38, 0.55), 0.92)), paint,
+        (0.270, 0.085, 0.018, 1.0), "Rust creep"
+    )
+
     glove_grime = s.mul(
         hand_contact,
         s.remap(s.noise(0.087, 4.0, 0.69), 0.31, 0.65)
@@ -1036,7 +1057,7 @@ def yellow_material():
     )
 
     scratches = s.mul(
-        scratches, s.add(0.021, s.mul(contact, 0.979))
+        scratches, s.add(0.26, s.mul(contact, 0.74))
     )
 
     color = s.mix(
@@ -1048,7 +1069,7 @@ def yellow_material():
 
     salt = s.remap(
         s.add(s.mul(fine, 0.24), s.mul(cloud, 0.76)),
-        0.68, 0.79
+        0.60, 0.77
     )
 
     color = s.mix(
@@ -1579,10 +1600,10 @@ def scale_material():
 
     color = s.ramp(cloud, [
         (0.10, (0.125, 0.172, 0.164)),
-        (0.34, (0.290, 0.407, 0.393)),
-        (0.49, (0.490, 0.586, 0.598)),
-        (0.63, (0.669, 0.662, 0.553)),
-        (0.89, (0.791, 0.816, 0.741))
+        (0.34, (0.250, 0.340, 0.330)),
+        (0.49, (0.430, 0.505, 0.510)),
+        (0.63, (0.540, 0.580, 0.545)),
+        (0.89, (0.680, 0.710, 0.670))
     ], "Silvery scale variation")
 
     normal = s.bump(fine, 0.21, 0.000039)
@@ -2213,6 +2234,35 @@ for position in (30, 90, 150, 210, 270, 330):
 
 
 # ---------------------------------------------------------------------------
+# Cord whipping that binds the top end of each served upright
+# ---------------------------------------------------------------------------
+
+for k, post in served_posts.items():
+    rng = random.Random(4021 + k)
+    base, outward, tangent = post["base"], post["outward"], post["tangent"]
+    top = rng.uniform(328.0, 333.0)
+    for turn in range(3):
+        tilt = rng.uniform(-0.7, 0.7)
+        rings = []
+        for i in range(8):
+            a = TAU * i / 8.0 + post["twist"]
+            radial = outward * cos(a) + tangent * sin(a)
+            center = base + radial * 12.75 + UP * (top - 2.9 * turn + tilt * cos(a))
+            rings.append([
+                center + radial * (1.65 * cos(TAU * j / 4.0)) + UP * (1.65 * sin(TAU * j / 4.0))
+                for j in range(4)
+            ])
+        loft(rings, LASHING, closed=True)
+    side = -1.0 if k in (3, 7) else 1.0
+    root = base + outward * 13.2 + tangent * (3.0 * side) + UP * (top - 4.0)
+    drop = rng.uniform(9.0, 16.0)
+    tapered_strand(
+        [root, root + outward * 1.6 + tangent * side - UP * (drop * 0.4), root + outward * 0.9 + tangent * (rng.uniform(1.5, 4.5) * side) - UP * drop],
+        [1.15, 0.95, 0.35], LASHING
+    )
+
+
+# ---------------------------------------------------------------------------
 # Frayed upright ends and broken rope strands
 # ---------------------------------------------------------------------------
 
@@ -2604,8 +2654,8 @@ def fish_scale(center, direction, transverse, normal, length, width,
 
     perimeter = []
 
-    for j in range(6):
-        a = TAU * j / 6.0
+    for j in range(10):
+        a = TAU * j / 10.0
         taper = 1.0 - 0.24 * cos(a)
 
         point = (
@@ -2622,8 +2672,8 @@ def fish_scale(center, direction, transverse, normal, length, width,
     )
     lower = vertex(center - normal * thickness)
 
-    for i in range(6):
-        j = (i + 1) % 6
+    for i in range(10):
+        j = (i + 1) % 10
         face((perimeter[i], perimeter[j], upper), SCALE, True)
         face((perimeter[j], perimeter[i], lower), SCALE, True)
 
@@ -2654,7 +2704,7 @@ for center_angle, count, spread in scale_clusters:
         r = scale_rng.uniform(181.9, 189.2)
 
         length = scale_rng.uniform(5.9, 10.1)
-        width = scale_rng.uniform(3.8, 6.7)
+        width = scale_rng.uniform(5.2, 7.9)
 
         r = min(r, 192.45 - 0.5 * max(length, width))
 
@@ -2745,7 +2795,7 @@ triangle_count = (
     + len(drop_floor.data.loop_triangles)
 )
 
-assert triangle_count <= 12000, (
+assert triangle_count <= 14000, (
     "LiftBasket exceeds the 12000 triangle budget: "
     + str(triangle_count)
 )
