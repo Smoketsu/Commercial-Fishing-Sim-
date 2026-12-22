@@ -36,15 +36,15 @@ namespace Minnow
         // Raise the matching number whenever a struct sent over the network changes layout.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=23;
+        public const ushort Protocol=45;
 #else
-        public const ushort Protocol=17;
+        public const ushort Protocol=44;
 #endif
-        public const ushort NetPracticeProtocol=21;
-        public const ushort LinePracticeProtocol=22;
-        public const ushort TestProtocol=25; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=24;
-        public const ushort HeronPracticeProtocol=26;
+        public const ushort NetPracticeProtocol=47;
+        public const ushort LinePracticeProtocol=48;
+        public const ushort TestProtocol=46; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=49;
+        public const ushort HeronPracticeProtocol=50;
 
         void Awake()
         {
@@ -120,6 +120,7 @@ namespace Minnow
             activeGesture=0;pendingPerson=0;eyeHeight=1.63f;
             sim.SetPranks(allowPranks);
             ClearChart();sim.Reset(); Array.Clear(sim.Crew,0,6); Array.Clear(history,0,128);
+            towSeen=default;towIdle=1000;
             sequence=tick=epoch=0; peak=correction=0; smoothing=V.Zero; exterior=false;
             jump=false; yaw=pitch=0; wasLocal=true;
             string bind="0.0.0.0";
@@ -257,7 +258,7 @@ namespace Minnow
                     vessel.Drive(sim,ocean);
                     if(sim.NetRig!=null && sim.NetRig.Count>0)
                         vessel.body.AddForceAtPosition(sim.NetRig.Reaction.U(),pose.World(NetGear.Roller).U());
-                    LoadLine(pose);LoadHaul(pose);
+                    LoadLine(pose);LoadHaul(pose);PullTow(pose);
                 }
                 else if(company.Frozen) vessel.body.isKinematic=true;
             }
@@ -279,6 +280,7 @@ namespace Minnow
             ShareLine();
             ShareHaul();
             ShareShip();
+            ShareTow();
         }
 
         void Predict(Command cmd)
@@ -371,6 +373,7 @@ namespace Minnow
             if(netRigView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))netRigView.Hide();
             if(lineKitView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))lineKitView.Hide();
             if(haulView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))haulView.Hide();
+            if(launchDrawn && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))HideLaunch();
             if(inlet)
             {
                 int held=latest.Fishing.Owned(Me);
@@ -451,6 +454,7 @@ namespace Minnow
             else if(netRigView!=null){netRigView.Dispose();netRigView=null;} // Puts the two aft port rods back.
             ShowHaul();
             ShowLine();
+            ShowLaunch();
             EngineeringView(stalled);
             if(!WorkHands(self))EmptyHands(self);
         }

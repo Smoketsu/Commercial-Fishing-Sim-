@@ -6,7 +6,7 @@ using UnityEngine.TestTools;
 
 namespace Minnow
 {
-    // Runs the real boat onto the beach at Kettle and backs her off again.
+    // Runs the real boat onto the beach at Kettle and backs her off again, or has the launch tow her off.
     public sealed class ShoalSmoke
     {
         [UnityTest]
@@ -34,6 +34,38 @@ namespace Minnow
                 yield return new WaitForFixedUpdate();
             }
             Assert.That(body.position.x,Is.GreaterThan(x+5),"Backs off");
+            trial.net.Shutdown();
+            yield return new WaitForSeconds(.5f);
+        }
+        // Drives her ashore too fast to back off, calls the launch and rides the tow to deep water.
+        [UnityTest,Timeout(240000)]
+        public IEnumerator LaunchTowsHerOff()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            trial.HostTrial();
+            yield return new WaitForSeconds(2);
+            var body=trial.vessel.body; // The host's hull.
+            Assert.That(trial.CallTow(),Is.False,"No tow while afloat");
+            body.position=new Vector3(120,trial.vessel.FloatHeight,-16);body.rotation=Quaternion.Euler(0,270,0);
+            body.linearVelocity=Vector3.left*6;body.angularVelocity=Vector3.zero;
+            for(float t=0;t<10 && !trial.HardAground;t+=Time.deltaTime)yield return null;
+            Assert.That(trial.HardAground,Is.True,"Dug in");
+            Assert.That(trial.CallTow(),Is.True,"Launch called");
+            var seen=TowStage.None;  // Furthest stage so far.
+            bool drawn=false;        // The launch and the line were both on screen during the tow.
+            for(float t=0;t<120;t+=Time.deltaTime)
+            {
+                yield return null;
+                if(trial.TowNow==TowStage.None && seen==TowStage.Leaving)break;
+                Assert.That(trial.TowNow,Is.GreaterThanOrEqualTo(seen),"Stages in order");
+                seen=trial.TowNow;
+                if(seen==TowStage.Towing)drawn|=trial.tug.gameObject.activeSelf && trial.hawser[0].gameObject.activeSelf;
+                if(seen==TowStage.Leaving)Assert.That(Shoals.Touches(trial.vessel.Pose,Soundings.Depth,out _),Is.False,"Afloat again");
+            }
+            Assert.That(seen,Is.EqualTo(TowStage.Leaving),"Tow finished");
+            Assert.That(drawn,Is.True,"Launch and line drawn");
+            Assert.That(trial.HardAground,Is.False,"Free");
             trial.net.Shutdown();
             yield return new WaitForSeconds(.5f);
         }

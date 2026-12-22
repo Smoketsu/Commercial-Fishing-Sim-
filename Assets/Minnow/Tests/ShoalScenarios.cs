@@ -13,10 +13,13 @@ namespace Minnow
             static bool Big=>Deck.Big;
             static V Centre=>new V(0,Big?-1.1f:-.85f,0);                 // Center of mass, deck metres.
             static V Inertia=>Big?HeronHull.Inertia:new V(10.7f,11.9f,2.5f); // Per kilogram, as in Vessel.Configure.
+            public bool Wall=true;                                       // False on the real coast, which does not lie along x=0.
             V centre,speed,spin;                                         // World place, velocity and turning rate of the center of mass.
             Quaternion turn;                                             // Hull's rotation.
             public Func<V,float> Bottom;                                 // Depth of the water, metres.
             public float Throttle;                                       // -0.55 to 1.
+            public V? Anchor;                                            // Held hard aground here, as Vessel.HoldLines does.
+            public V Tow,TowAt;                                          // Extra pull in m/s2 and the deck point it acts on.
             public Keelboat(V at,float heading,float metresPerSecond)
             {
                 turn=Quaternion.CreateFromYawPitchRoll(heading*PI/180,0,0);
@@ -41,9 +44,11 @@ namespace Minnow
                 float surge=V.Dot(speed,forward),sway=V.Dot(speed,right),wet=Math.Clamp(support/6,0,1);
                 float thrust=Big?HeronHull.Thrust/HeronHull.DryKg:13900f/7150;
                 force+=forward*(Throttle*thrust*wet+Hydro.Drag(surge)*(Big?HeronHull.DragScale:1))-right*(sway*(1.3f+.4f*Abs(sway)));
+                if(Tow!=V.Zero)At(f.World(TowAt),Tow);
+                if(Anchor!=null){force+=(Anchor.Value-Fishery.Flat(f.Origin))*3-Fishery.Flat(speed)*4;torque-=V.UnitY*spin.Y*28;}
                 // The shore's collider: a wall at x=0 that the stem runs into.
                 V stem=f.World(V.UnitZ*(Hydro.Sample(9).Z+1.7f));
-                if(stem.X<0)At(stem,V.UnitX*Math.Clamp(-200*stem.X-20*f.At(stem).X,0,200));
+                if(Wall && stem.X<0)At(stem,V.UnitX*Math.Clamp(-200*stem.X-20*f.At(stem).X,0,200));
                 torque-=V.UnitY*spin.Y*(Big?HeronHull.YawDamping:6);
                 speed+=force*Motor.Dt;centre+=speed*Motor.Dt;
                 V local=V.Transform(torque,Quaternion.Conjugate(turn))/Inertia;
@@ -130,6 +135,98 @@ namespace Minnow
                 }
             }
             finally{Deck.Use(Boat.TinMinnow);}
+        }
+        static void RescueTow()
+        {
+            try
+            {
+                foreach(var boat in new[]{Boat.TinMinnow,Boat.BlueHeron})
+                {
+                    Deck.Use(boat);
+                    int calls=0,refused=0;                    // Groundings tried, and those the launch could not reach.
+                    float slowest=0;                          // Longest rescue, seconds.
+                    // Beach her all along the coast within a day's run, bow on, at an angle and side on.
+                    for(int z=-850;z<=800;z+=75)foreach(float heading in new[]{270f,310f,200f})
+                    {
+                        V way=Soundings.Unit(heading),bow=way*Hydro.Sample(9).Z;
+                        V at=Soundings.At(InletMainland.East(z)+60,z);
+                        int tries=0;
+                        while(tries++<600 && Soundings.Depth(at+bow)>.3f)at+=way*.25f;
+                        if(tries>=600 || Soundings.Depth(at)<=0)continue;
+                        var h=new Keelboat(at,heading,0){Bottom=Soundings.Depth,Wall=false,Anchor=at};
+                        h.Run(1);calls++;
+                        if(!TowLaunch.Call(h.Pose,Soundings.Depth,out var tug)){refused++;continue;}
+                        string who=$"{boat} at {z}, heading {heading}: ";
+                        Check(tug.Stage==TowStage.Coming && Soundings.Depth(tug.Goal)>=Shoals.Draft+Shoals.Shallow,who+"deep goal");
+                        var seen=TowStage.Coming;int ticks=0;V last=tug.Point;float far=0;
+                        while(tug.Stage!=TowStage.None && ticks++<12000)
+                        {
+                            h.TowAt=tug.Cleat;h.Tow=tug.Pull(h.Pose);
+                            if(tug.Breaking(h.Pose))h.Anchor=null;
+                            h.Step();tug.Step(h.Pose,false);
+                            if(tug.Stage==TowStage.None)break;
+                            Check(tug.Stage==seen || tug.Stage==seen+1,who+"stages in order");
+                            if(tug.Stage==TowStage.Leaving && seen!=tug.Stage)
+                                Check(V.Dot(Fishery.Flat(h.Pose.Origin)-tug.Goal,Soundings.Unit(tug.Course))>-1.1f && !Shoals.Touches(h.Pose,Soundings.Depth,out _),who+"let go before deep water");
+                            seen=tug.Stage;
+                            Check(V.Distance(last,tug.Point)<.2f,who+"launch jumped");last=tug.Point;
+                            Check(Soundings.Depth(tug.Point)>.5f,who+"launch over land while "+tug.Stage);
+                            Check(h.Pose.Direction(V.UnitY).Y>.8f,who+"boat tipped over");
+                            if(tug.Stage==TowStage.Towing)far=Max(far,Inlet.Range(tug.Bitt,h.Pose.World(tug.Cleat)));
+                        }
+                        Check(tug.Stage==TowStage.None && seen==TowStage.Leaving,who+"launch never left, in "+seen);
+                        Check(far<TowLaunch.Line+2.5f,who+"line stretched to "+far);
+                        slowest=Max(slowest,ticks*Motor.Dt);
+                    }
+                    Console.WriteLine($"  {boat}: {calls} groundings, {refused} out of reach, slowest {slowest:F0} s");
+                    Check(calls>40 && refused==0,boat+" can always be reached");
+                }
+            }
+            finally{Deck.Use(Boat.TinMinnow);}
+            // The hand starts and ends aboard the launch, and is on the boat to tie the line.
+            var f=new Frame(new V(102,.8f,-16),Quaternion.CreateFromYawPitchRoll(-PI/2,0,0),V.Zero,V.Zero,V.Zero);
+            Check(TowLaunch.Call(f,Soundings.Depth,out var one),"call");
+            one.Stage=TowStage.Tying;
+            V deck=new V(120,1.6f,-16);                       // The launch's afterdeck.
+            V old=deck;int across=0;
+            for(int i=0;i<=260;i++)
+            {
+                Check(one.Hand(i,f,deck,out var feet,out _,out bool busy),"hand in sight");
+                Check(V.Distance(old,feet)<1,"hand jumped at "+i);old=feet;
+                if(busy){across++;Check(V.Distance(feet,f.World(one.Stand))<.01f && one.Carrying(i)!=one.Tied(i),"hand ties the line");}
+            }
+            Check(old==deck && across>100,"hand is home again");
+        }
+        static void TowRules()
+        {
+            var sea=new Flat();
+            var none=new Command[6];
+            Check(System.Runtime.InteropServices.Marshal.SizeOf<TowLaunch>()<=60,"launch message stays small");
+            Frame At(float metresPerSecond)=>new Frame(new V(97+3+4.29f,.8f,-16),Quaternion.CreateFromYawPitchRoll(-PI/2,0,0),-V.UnitX*metresPerSecond,V.Zero,V.Zero);
+            var open=new Frame(new V(300,.8f,100),Quaternion.Identity,V.Zero,V.Zero,V.Zero);
+            var w=new Watch();w.Join(1);w.StartTrip(32);
+            bool Ask(Frame f)=>w.Safety(1,SafetyAction.CallTow,w.Crew[0].Revision,f);
+            w.Tick(none,open,open,sea);Check(!Ask(open),"no tow for a boat afloat");
+            w.Tick(none,At(5),At(5),sea);
+            for(int i=0;i<60;i++)w.Tick(none,At(0),At(0),sea);
+            Check(w.Held && Inlet.Range(w.HeldAt,At(0).Origin)<.01f,"a hard strike holds her");
+            Check(!w.Safety(1,SafetyAction.CallTow,w.Crew[0].Revision+1,At(0)) && !w.Safety(9,SafetyAction.CallTow,0,At(0)),"stale or unknown caller");
+            Check(Ask(At(0)) && w.Tug.Stage==TowStage.Coming && !Ask(At(0)),"one launch at a time");
+            w.Throttle=1;
+            int cash=w.Fishing.Hold.Slots;
+            for(int i=0;i<6000 && w.Tug.Stage!=TowStage.Towing;i++)w.Tick(none,At(0),At(0),sea);
+            Check(w.Tug.Stage==TowStage.Towing && w.Throttle==0 && w.Held,"held until the line is tight");
+            for(int i=0;i<350;i++)w.Tick(none,At(0),At(0),sea);
+            Check(!w.Held && w.Tug.Pull(At(0)).X>1,"the pull breaks her out");
+            Check(w.Fishing.Hold.Slots==cash && w.Risk.End==Loss.None,"catch and day go on");
+            w.Reset();Check(w.Tug.Stage==TowStage.None && !w.Held,"reset sends the launch home");
+            // A gentle touch, called and then backed off: the launch stands down.
+            w.StartTrip(32);w.Tick(none,At(1),At(1),sea);
+            Check(!w.Held && Ask(At(0)),"call after a gentle touch");
+            for(int i=0;i<300;i++)w.Tick(none,open,open,sea);
+            Check(w.Tug.Stage==TowStage.Leaving || w.Tug.Stage==TowStage.None,"stands down once afloat");
+            // Practice, where nothing can sink.
+            w=new Watch();w.Join(1);w.Tick(none,At(1),At(1),sea);Check(Ask(At(0)),"practice can call");
         }
         static void GroundingRules()
         {

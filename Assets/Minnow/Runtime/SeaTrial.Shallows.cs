@@ -15,8 +15,9 @@ namespace Minnow
         // notice: draws one line of the warning strip from text, color and a bar from 0 to 1, or -1 for no bar.
         void DepthNotice(Action<string,Color,float> notice)
         {
+            if(TowNotice(out string tow)){notice(tow,honey,-1);return;}
             float under=Shoals.Under(latest.Hull,Soundings.Depth,out float ahead); // Metres under the keel now, and on this course.
-            if(Shoals.Touches(latest.Hull,Soundings.Depth,out _)){notice("Aground · Go astern",signalRed,-1);return;}
+            if(Shoals.Touches(latest.Hull,Soundings.Depth,out _)){notice(HardAground?"Hard aground · O  Call a tow":"Aground · Go astern, or O  Call a tow",signalRed,-1);return;}
             if(ahead>=Shoals.Shallow)return;
             bool red=ahead<Shoals.Shoaling;
             string course=ahead<under-.5f?red?" · Shore ahead, turn or stop":" · Shoaling ahead":"";
@@ -44,10 +45,10 @@ namespace Minnow
         }
 
         // Practice and test companies only, like Drill. Carries the boat forward to the first natural shore ahead and beaches her bow.
-        // False when no beach lies within 1500 m ahead, or a quay does.
+        // False when no beach lies within 1500 m ahead, a quay does, or she is already waiting for a tow.
         public bool Strand()
         {
-            if(returnClock.Active || !net.IsHost || !Sailing || company!=null && !company.Book.Testing || local==null)return false;
+            if(returnClock.Active || !net.IsHost || !Sailing || sim.Held || sim.Tug.Stage!=TowStage.None || company!=null && !company.Book.Testing || local==null)return false;
             var f=vessel.Pose;
             V way=Soundings.Unit(f.Heading);                     // Level direction the bow points.
             V bow=way*Hydro.Sample(9).Z;                         // From the middle of the boat to her front buoyancy probes.

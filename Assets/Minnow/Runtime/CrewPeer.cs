@@ -189,6 +189,13 @@ namespace Minnow
             if(IsServer && info.Receive.SenderClientId==OwnerClientId)
                 SeaTrial.Active.SafetyRequest(Key,action,revision,epoch);
         }
+        // The rescue launch, ten times a second while she is out. Each one is complete, so a lost one needs no repair.
+        [Rpc(SendTo.NotServer,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
+        public void TowRpc(TowImage image,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadTow(image);
+        }
         [Rpc(SendTo.Server,RequireOwnership=true)]
         public void PortRpc(PortOrder order,RpcParams info=default)
         {

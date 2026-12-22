@@ -60,6 +60,7 @@ namespace Minnow
                 if(k.f4Key.wasPressedThisFrame) Drill(false);
                 if(k.f5Key.wasPressedThisFrame) Drill(true);
             }
+            if(k.oKey.wasPressedThisFrame) CallTow();
             var risk=latest.Risk;
             if(risk.Enabled==0) return;
             void Send(SafetyAction action)=>local.SafetyRpc(action,s.Revision,latest.Epoch);
