@@ -16,10 +16,12 @@ namespace Minnow
         const float Swift=8,Slow=2.5f,Steady=2.4f; // Speeds in m/s: running, backing up, towing.
         const float Tail=4.65f,Gap=2.4f;           // Metres from the launch's middle to her stern, and stern to cleat while tying, at least.
         const float HalfWide=2.6f,Clear=.8f;       // Metres from her middle to her side, and between her stern and the boat's side while tying.
+        const float Berth=6;                       // Metres past the boat's ends that she keeps clear while leaving.
         const float Turning=6;                     // Metres further out than her tying place where she stops to turn round.
         static float Pull0=>Deck.Pick(4.5f,4.5f,2); // Strongest pull, m/s2 on the whole boat. More rolls the Northbound over on a slope.
         const int Leap=40,Fast=85,Back=200,Home=245,TyingTicks=260; // Ticks of Tying: he leaps, is across, leaps back, is home, and it ends.
         const int Longest=4500;                    // Ticks after which a tow that gets nowhere lets go, 90 seconds.
+        const int Patience=3000;                   // Ticks she spends coming, and again backing up, before she gives up, 60 seconds.
 
         public TowStage Stage;
         public byte Stern;       // 1: towed by the stern. 0: by the bow.
@@ -138,7 +140,7 @@ namespace Minnow
             if(Stage==TowStage.None)return;
             Ticks++;
             V way=Soundings.Unit(Course);
-            if(free && (Stage==TowStage.Coming || Stage==TowStage.Backing))Next(TowStage.Leaving);
+            if((free || Ticks>Patience) && (Stage==TowStage.Coming || Stage==TowStage.Backing))Next(TowStage.Leaving);
             switch(Stage)
             {
                 case TowStage.Coming:
@@ -183,10 +185,27 @@ namespace Minnow
                     break;
                 }
                 case TowStage.Leaving:
-                    Turn(Soundings.Bearing(Entry-Point),30);
-                    Velocity=Soundings.Unit(Heading)*Ease(Velocity.Length(),Swift,1.2f);
-                    if(Ticks>250 && Inlet.Range(Point,f.Origin)>110 || Ticks>1500 || Inlet.Range(Point,Entry)<8){this=default;return;}
+                {
+                    // Home by the shortest way that goes round the boat. She may have come afloat right ahead of the launch.
+                    V boat=Fishery.Flat(f.Origin)-Point;
+                    float toBoat=Soundings.Bearing(boat),home=Soundings.Bearing(Entry-Point); // Compass degrees.
+                    float near=(Deck.Pick(7.4f,9.5f,17.4f)+Berth)/Max(1,boat.Length());       // 1 or more once inside the room she keeps.
+                    float wide=near<1?Asin(near)*180/PI:Min(170,90*near);                     // Least degrees between her bow and the boat.
+                    float off=Danger.Delta(home,toBoat);
+                    if(Abs(off)<wide)home=toBoat+(off<0?-wide:wide);
+                    // Never swing her bow across the boat: when the short way round does that, take the long way.
+                    float turn=Danger.Delta(home,Heading),past=Danger.Delta(toBoat,Heading);
+                    if(turn*past>0 && Abs(past)<Abs(turn))home=Heading-90*Sign(turn);
+                    // Facing the boat she stops and turns on the spot. Otherwise she runs on, also so that a boat just let go cannot catch up.
+                    // Close by and heading off, she keeps straight on, because a turn would swing her stern into the boat.
+                    bool facing=Abs(past)<wide-5;
+                    if(facing || near<1)Turn(home,50);
+                    V bow=Soundings.Unit(Heading);
+                    float speed=V.Dot(Velocity,bow);      // Metres a second, negative while she still runs astern.
+                    Velocity=bow*Ease(speed,facing?0:Swift,facing || speed<0?4:1.2f);
+                    if(Ticks>250 && Inlet.Range(Point,f.Origin)>110 || Ticks>2000 || Inlet.Range(Point,Entry)<8){this=default;return;}
                     break;
+                }
             }
             Point+=Velocity*Motor.Dt;
         }
@@ -248,7 +267,7 @@ namespace Minnow
             var was=Tug.Stage;                   // Before this tick.
             Tug.Step(f,!Held && Stuck==0,Bottom);
             // Freed by the pull, or by the end of a tow that got nowhere, so nobody is ever stuck for good.
-            if(Tug.Breaking(f) || was==TowStage.Towing && Tug.Stage!=TowStage.Towing){Held=false;struck=0;}
+            if(Tug.Breaking(f) || was<TowStage.Leaving && Tug.Stage==TowStage.Leaving){Held=false;struck=0;}
             // Under tow the engine stays out of gear, and the course hold lets go of the wheel.
             if(Tug.Stage==TowStage.Tying || Tug.Stage==TowStage.Towing){Throttle=Rudder=0;Risk.Auto=0;}
         }

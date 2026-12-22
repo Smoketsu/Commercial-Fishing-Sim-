@@ -100,7 +100,8 @@ namespace Minnow
         // Thickens or thins one patch's crust. full: IceCrust.Fullness.
         void Freeze(int i,float full)
         {
-            if(Mathf.Abs(full-grown[i])<.01f)return; // Too little to see.
+            full=Mathf.Round(full*100)*.01f; // Steps too small to see, and the same ones on every screen.
+            if(full==grown[i])return;
             grown[i]=full;var points=new Vector3[shapes[i].Base.Count];
             for(int k=0;k<points.Length;k++)points[k]=(shapes[i].Base[k]+shapes[i].Grow[k]*full).U();
             crust[i].vertices=points;crust[i].RecalculateNormals();crust[i].RecalculateBounds();

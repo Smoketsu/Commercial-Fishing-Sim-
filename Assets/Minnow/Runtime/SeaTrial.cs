@@ -33,6 +33,7 @@ namespace Minnow
         bool running;
         VesselEvidence evidence;
         bool evidenceStarted;
+        bool outdated; // This scene lacks models the game needs, so the game never started.
         ulong Me=>net.LocalClientId+1;
 
         // Raise the matching number whenever a struct sent over the network changes layout, a new Mode is added, a rule that
@@ -53,6 +54,14 @@ namespace Minnow
 
         void Awake()
         {
+            string missing=view.MissingGear();                   // Models this scene was generated without.
+            if(missing!=null)
+            {
+                outdated=true;enabled=false;                     // Also stops this component's updates and screens.
+                gameObject.AddComponent<OldScene>();
+                Debug.LogError("Generate Sea Trial again. This scene has no "+missing+".");
+                return;
+            }
             Active=this;Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
             Application.runInBackground=true;
             PrepareDial();PrepareGlyphs();
@@ -73,8 +82,15 @@ namespace Minnow
         }
         void OnEnable()=>Keys.On();
         void OnDisable()=>Keys.Off();
+        // Shown in place of the game when the scene is too old for it.
+        sealed class OldScene : MonoBehaviour
+        {
+            void OnGUI()=>GUI.Box(new Rect(Screen.width/2f-230,Screen.height/2f-40,460,80),
+                "\nThis scene is older than the game.\nGenerate Sea Trial again.");
+        }
         void OnDestroy()
         {
+            if(outdated)return;                                  // Nothing was set up.
             evidence?.Dispose();
             RemoveNet();RemoveLine();RemoveIce();iceCoast?.Dispose();Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
             DisposeEngineering();ClearChart();if(marine) Destroy(marine);
