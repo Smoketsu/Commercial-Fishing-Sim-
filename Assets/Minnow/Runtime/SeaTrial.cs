@@ -34,7 +34,8 @@ namespace Minnow
         bool evidenceStarted;
         ulong Me=>net.LocalClientId+1;
 
-        // Raise the matching number whenever a struct sent over the network changes layout or a new Mode is added.
+        // Raise the matching number whenever a struct sent over the network changes layout, a new Mode is added,
+        // or a rule that guests predict changes, such as where people can walk in port.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
         public const ushort Protocol=91;
@@ -197,7 +198,7 @@ namespace Minnow
         }
         public void Use(ulong id,ActionKey action)
         {
-            if(AtQuay){if(action==ActionKey.Respawn)ClimbOut(id);return;}
+            if(AtQuay){QuayAction(id,action);return;}
             if (net.IsServer && Sailing && (company==null || (action!=ActionKey.Respawn && action!=ActionKey.Overboard))) sim.Act(sim.Find(id),action,vessel.Pose);
         }
         public void HandleTote(ulong id,ToteAction action,int revision)
@@ -312,7 +313,7 @@ namespace Minnow
 
         void Predict(Command cmd)
         {
-            if(latest.DayClock==-1){Quayside.Step(ref predicted,cmd,latest.Hull,ocean);return;}
+            if(latest.DayClock==-1){Quayside.Step(ref predicted,cmd,latest.Hull,ocean,Quayside.OnShow(board));return;}
             Frame next=predictionHull.Advance(Motor.Dt);
             Motor.Step(ref predicted,cmd,predictionHull,next,ocean,latest.Cargo,latest.Box.Owner==predicted.Id || latest.Fishing.Hold.Carrier==predicted.Id,Rigged);
             if(predicted.Mode==Mode.Swim) predicted.Pos=InletShore.Swimmer(predicted.Pos,next,latest.DayClock>0);
@@ -398,8 +399,8 @@ namespace Minnow
             }
             view.LightHelm(local!=null && ScreenState==PortView.Sailing ? ocean : null);
             BuoyView();
-            if(netRigView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))netRigView.Hide();
-            if(lineKitView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))lineKitView.Hide();
+            if(netRigView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0 && PortKit!=RailKit.Net))netRigView.Hide();
+            if(lineKitView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0 && PortKit!=RailKit.Longline))lineKitView.Hide();
             if(haulView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))haulView.Hide();
             if(sharks!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))sharks.Hide();
             if(iceView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))iceView.Hide();
@@ -483,7 +484,8 @@ namespace Minnow
             ShowShip(self);
             if(self.Mode==Mode.Ghost || Deck.Big) view.fish.Hide(); // Only Tin Minnow has rods.
             else view.fish.Draw(display,self,view,ocean,eyes,winding);
-            if(NetAboard)ShowNet();
+            if(PortKit==RailKit.Net)ShowPortNet();
+            else if(NetAboard)ShowNet();
             else if(netRigView!=null){netRigView.Dispose();netRigView=null;} // Puts the two aft port rods back.
             ShowHaul();
             ShowThreat();

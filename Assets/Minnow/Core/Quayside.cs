@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using V=System.Numerics.Vector3;
 
 namespace Minnow
@@ -27,6 +28,36 @@ namespace Minnow
         public static readonly (float aft,float fore,float top)[] Stile={
             (-11,-10.7f,-.31f),(-10.7f,-10.4f,-.07f),(-10.4f,-10.1f,.17f),(-10.1f,-9.8f,.41f),(-9.8f,-9.5f,.65f),
             (-9.5f,-8.75f,.87f),(-8.75f,-8.5f,.58f),(-8.5f,-8.25f,.29f)};
+
+        // The Blue Heron lies stern to the south end of the quay for any company that could still buy her. She is only
+        // there in port, where nobody drives, so she never blocks a boat. ShowGang is the platform to her stern.
+        public static bool OnShow(Company b)=>b?.Trade!=null && !b.Trade.Owns(Installation.Heron);
+        public static readonly Frame Display=Level(Harbor.Berth+new V(-11.37f,HeronHull.Float,-28.95f),Quaternion.CreateFromAxisAngle(V.UnitY,MathF.PI));
+        static Frame Level(V origin,Quaternion turn)=>new Frame(origin,turn,V.Zero,V.Zero,origin);
+        public const float ShowLeft=-15.6f,ShowRight=-12.4f,ShowAft=-19.9f,ShowFore=-16.95f; // Edges from Harbor.Berth.
+
+        // Both inside ladders of the Blue Heron, in her deck metres: landing on deck, then landing in the hold.
+        // The same places as HeronWatch, which measures from the transom.
+        static readonly (V deck,V hold)[] ladders={
+            (new V(1.57f,0,3.47f-HeronHull.Mid),new V(1.36f,HeronHull.Low,4.15f-HeronHull.Mid)),
+            (new V(-1.22f,1.08f,13.31f-HeronHull.Mid),new V(-.76f,HeronHull.Low,13.37f-HeronHull.Mid))};
+        // Is this person below deck on any boat in port? show: the Blue Heron is on display.
+        public static bool Below(V feet,Frame hull,bool show)=>
+            Deck.InHold(hull.Local(feet)) || show && HeronHull.InHold(Display.Local(feet));
+        // Other end of the inside ladder within reach. False when there is none.
+        public static bool Ladder(V feet,Frame hull,bool show,out V other)
+        {
+            other=default;
+            if(Deck.Boat!=Boat.BlueHeron && !show)return false;
+            var ship=Deck.Boat==Boat.BlueHeron?hull:Display;               // Only one Blue Heron is ever in port.
+            V p=ship.Local(feet);bool below=HeronHull.InHold(p);
+            foreach(var (deck,hold) in ladders)
+            {
+                if(V.Distance(p,below?hold:deck)>1.1f)continue;
+                other=ship.World(below?deck:hold);return true;
+            }
+            return false;
+        }
 
         // Rescue ladder on the quay face. A swimmer who reaches Foot climbs out at Head.
         public static readonly V Foot=Harbor.Berth+new V(-11,0,-13.2f),Head=Harbor.Berth+new V(-12.4f,Top,-13.2f);
@@ -75,35 +106,45 @@ namespace Minnow
         }
 
         // Height of the highest thing to stand on under p that is no higher than limit, or minus infinity over water.
-        // p, limit: world metres. hull: the crewed boat.
-        static float Floor(V p,float limit,Frame hull)
+        // p, limit: world metres. hull: the crewed boat. show: the Blue Heron is on display.
+        static float Floor(V p,float limit,Frame hull,bool show)
         {
             float best=float.NegativeInfinity;
             void Try(float y){if(y<=limit && y>best)best=y;}
             V q=p-Harbor.Berth;                           // From the berth.
             if(q.X>=-16.5f && q.X<=QuayEdge && MathF.Abs(q.Z)<=17)Try(Top);
             if(q.X>=-11.55f && q.X<=GangwayEnd(Deck.Boat) && q.Z>=GangwayAft && q.Z<=GangwayFore)Try(Landing);
-            V deck=hull.Local(p);                         // In the boat's deck metres. The height picks the storey.
-            if(Deck.Supported(deck))Try(hull.Origin.Y+Deck.Floor(deck));
-            if(Deck.Boat==Boat.BlueHeron && MathF.Abs(deck.X-StileX)<=StileHalf)
-                foreach(var tread in Stile)
-                    if(deck.Z>=tread.aft && deck.Z<=tread.fore)Try(hull.Origin.Y+tread.top);
+            if(show && q.X>=ShowLeft && q.X<=ShowRight && q.Z>=ShowAft && q.Z<=ShowFore)Try(Landing);
+            Aboard(hull,Deck.Boat);
+            if(show)Aboard(Display,Boat.BlueHeron);
             return best;
+            void Aboard(Frame ship,Boat boat)
+            {
+                V deck=ship.Local(p);                     // In her deck metres. The height picks the storey.
+                bool heron=boat==Boat.BlueHeron;          // The crew's own, or the one on display.
+                if(heron?HeronHull.Supported(deck):Deck.Supported(deck))Try(ship.Origin.Y+(heron?HeronHull.Floor(deck):Deck.Floor(deck)));
+                if(!heron || MathF.Abs(deck.X-StileX)>StileHalf)return;
+                foreach(var tread in Stile)
+                    if(deck.Z>=tread.aft && deck.Z<=tread.fore)Try(ship.Origin.Y+tread.top);
+            }
         }
         // Way through the boat's own stern: Tin Minnow's gap in the rail, the steps over the Heron's transom,
         // or the Northbound's transom gap, which is one step up from the gangway.
-        static bool Doorway(V deck)=>Deck.Boat==Boat.Northbound ?
+        static bool Doorway(V deck,Boat boat)=>boat==Boat.Northbound ?
             MathF.Abs(deck.X-NorthboundHull.Landing.X)<.35f && deck.Z>-17.4f && deck.Z<-16.4f :
-            Deck.Boat==Boat.BlueHeron ?
+            boat==Boat.BlueHeron ?
             MathF.Abs(deck.X-StileX)<=StileHalf-.1f && deck.Z>-11.2f && deck.Z<-8.2f :
             MathF.Abs(deck.X)<.5f && deck.Z>-6.2f && deck.Z<-5;
         // height: standing or crouched, metres. A kit on the rail is not drawn in port, so it is not solid here.
-        static bool Blocked(V p,float height,Frame hull)
+        static bool Blocked(V p,float height,Frame hull,bool show)
         {
             foreach(var prop in Props)
                 if(prop.Contains(p-Harbor.Berth,Deck.Radius,height))return true;
             V deck=hull.Local(p);
-            return !Doorway(deck) && Deck.Blocked(deck,height,0);
+            if(!Doorway(deck,Deck.Boat) && Deck.Blocked(deck,height,0))return true;
+            if(!show)return false;
+            deck=Display.Local(p);
+            return !Doorway(deck,Boat.BlueHeron) && HeronHull.Stops(deck);
         }
 
         // Puts sailor s in port on foot. point: world metres.
@@ -111,34 +152,35 @@ namespace Minnow
         {
             s.Board(point);s.Mode=Mode.Ashore;
         }
-        public static bool Ashore(V p)=>p.X<=Harbor.Berth.X+QuayEdge; // On the quay rather than the gangway or the boat.
+        public static bool Ashore(V p)=>p.X<=Harbor.Berth.X+QuayEdge && p.Z>=Harbor.Berth.Z-17; // On the quay rather than the gangway or the boat.
         // Clear place on the quay for crew slot 0-5, used when the boat under them is replaced.
         public static V Spot(int slot)=>Harbor.Berth+new V(-12.6f-slot%2,Top,-1.6f+slot/2);
 
         // One fixed tick on foot in port. The host and a predicting guest run the same code.
-        public static void Step(ref Sailor s,Command input,Frame hull,ISea sea)
+        public static void Step(ref Sailor s,Command input,Frame hull,ISea sea,bool show)
         {
             if(s.Mode==Mode.Swim)
             {
                 Motor.Step(ref s,input,hull,hull,sea,0);
                 s.Pos=InletShore.Swimmer(s.Pos,hull,true);
+                if(show)s.Pos=Around(s.Pos);
                 if(Fishery.Flat(s.Pos-Foot).Length()<1)Place(ref s,Head);
                 return;
             }
             if(s.Mode!=Mode.Ashore)return;
             s.Yaw=input.Yaw;s.Pitch=input.Pitch;
-            s.Duck=(byte)(input.Has(Buttons.Duck) || Blocked(s.Pos,1.78f,hull)?1:0);
+            s.Duck=(byte)(input.Has(Buttons.Duck) || Blocked(s.Pos,1.78f,hull,show)?1:0);
             V from=s.Pos;                                 // Where this tick started.
             V wish=Motor.Wish(input)*((s.Duck==1?1.95f:input.Has(Buttons.Sprint)?5.6f:3.35f)*Motor.Dt); // This tick's move.
             for(int axis=0;axis<2;axis++)                 // East-west, then north-south, so people slide along walls.
             {
                 V next=s.Pos+(axis==0?V.UnitX*wish.X:V.UnitZ*wish.Z);
-                float rise=Floor(next,s.Pos.Y+step,hull); // Climb a step only from the ground, never while falling.
+                float rise=Floor(next,s.Pos.Y+step,hull,show); // Climb a step only from the ground, never while falling.
                 if(s.Velocity.Y==0 && rise>next.Y)next.Y=rise;
-                if(!Blocked(next,s.Height,hull))s.Pos=next;
+                if(!Blocked(next,s.Height,hull,show))s.Pos=next;
             }
             s.Velocity.X=(s.Pos.X-from.X)/Motor.Dt;s.Velocity.Z=(s.Pos.Z-from.Z)/Motor.Dt; // For the walking animation.
-            float floor=Floor(s.Pos,s.Pos.Y+.02f,hull);
+            float floor=Floor(s.Pos,s.Pos.Y+.02f,hull,show);
             // Walking down a step follows it. Anything deeper is a fall.
             if(s.Velocity.Y==0 && s.Pos.Y-floor<=step)s.Pos.Y=floor;
             if(s.Velocity.Y==0 && s.Pos.Y<=floor && input.Has(Buttons.Jump) && s.Duck==0)s.Velocity.Y=5.15f;
@@ -146,16 +188,27 @@ namespace Minnow
             s.Velocity.Y-=9.81f*Motor.Dt;
             V fall=s.Pos+V.UnitY*(s.Velocity.Y*Motor.Dt);
             if(s.Velocity.Y<=0 && fall.Y<=floor){fall.Y=floor;s.Velocity.Y=0;}
-            else if(Blocked(fall,s.Height,hull))
+            else if(Blocked(fall,s.Height,hull,show))
             {
                 s.Velocity.Y=0;return; // A roof overhead, or standing on a rail or a crate.
             }
             s.Pos=fall;
-            if(s.Pos.Y<=sea.Height(s.Pos)-hips && !Deck.InHold(hull.Local(s.Pos))) // The lower deck is under the waterline.
+            if(s.Pos.Y<=sea.Height(s.Pos)-hips && !Below(s.Pos,hull,show)) // The lower decks are under the waterline.
             {
                 s.Mode=Mode.Swim;s.Duck=0;
                 s.Pos=InletShore.Swimmer(Motor.OutsideHull(s.Pos,hull),hull,true);
+                if(show)s.Pos=Around(s.Pos);
             }
+        }
+        // Keeps a swimmer out of the boat on display. p: world metres.
+        static V Around(V p)
+        {
+            V q=Display.Local(p);
+            float side=HeronHull.HalfBeam(q.Z)-MathF.Abs(q.X),end=(q.Z>0?9.6f:9.34f)-MathF.Abs(q.Z); // Metres inside her side and her end.
+            if(side<=0 || end<=0)return p;
+            // Her stern is close to the quay, so a swimmer goes round her sides or her bow, never into that gap.
+            if(side<end || q.Z<0)q.X+=q.X<0?-side:side;else q.Z+=end;
+            return InletShore.Water(Display.World(q),true);
         }
     }
 }

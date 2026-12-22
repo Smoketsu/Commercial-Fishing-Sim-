@@ -129,7 +129,7 @@ namespace Minnow
             bool underway=connected && state==PortView.Sailing;
             float extra=Mathf.Clamp(age,0,.04f);
             var f=new InletFrame{
-                AtSea=underway,Buyer=company && state!=PortView.Return,Return=state==PortView.Return,
+                AtSea=underway,Buyer=company && state!=PortView.Return,OnShow=company && Quayside.OnShow(book),Return=state==PortView.Return,
                 Storm=snap.Weather==2 || snap.Sea==2 || snap.Risk.Storm,
                 Seed=company?book.Last?.Seed??0:8,Shift=connected?snap.Tick*Motor.Dt+extra:now,
                 Wind=snap.Risk.FromEast==1?-1:1,Hull=snap.Hull.Origin,Velocity=snap.Hull.Velocity,Throttle=snap.Throttle,

@@ -204,11 +204,14 @@ namespace Minnow
         }
         void ShowShip(Sailor self)
         {
-            if(!Deck.Big)return;
-            if(self.Mode==Mode.Deck && Mathf.Abs(self.Pos.Y-priorLevel)>1 && Mathf.Abs(self.Pos.Y-priorLevel)<3)
+            bool port=latest.DayClock<0,show=port && Quayside.OnShow(board); // In port, and the Heron is on display.
+            bool below=!exterior && (port?self.Mode==Mode.Ashore && Quayside.Below(self.Pos,display.Hull,show):self.Local && Deck.InHold(self.Pos));
+            if(Deck.Boat!=Boat.BlueHeron)view.Display(show,idlePlant,below,ocean);
+            if(!Deck.Big && !show)return;
+            if(self.Afoot && Mathf.Abs(self.Pos.Y-priorLevel)>1 && Mathf.Abs(self.Pos.Y-priorLevel)<3)
                 blinkEnd=Time.unscaledTime+.45f;
             priorLevel=self.Pos.Y;
-            bool below=!exterior && self.Local && Deck.InHold(self.Pos);
+            if(!Deck.Big)return;
             self.Yaw=yaw; // The camera turns every frame, the sailor only every tick.
             if(Deck.Boat==Boat.Northbound){ShowCrab(self,below);return;}
             var w=Plant;
