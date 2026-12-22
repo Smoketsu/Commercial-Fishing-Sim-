@@ -67,7 +67,9 @@ The host saves a recording to the `Icing` folder in the game's data folder at ev
 | Nothing floats | Look at the tool rack, rails, pot stack and wheelhouse wall. Drop a mallet and a pusher | Racked tools touch the rack, dropped tools lie flat, ice sits on the rails, stack and wall or on top of them |
 | Real players | Two people, voice off | They can name the heavy side and say why breaking ice alone did not level her |
 
-Not run anywhere yet: anything in Unity, real network lag, two PCs, frame rate, memory, and the 20 stop, rescue and reboard cycles in the design.
+Run in Unity 6000.0.58f1 at commit 296afc2: it compiled, `IcingSmoke` passed, the Windows build succeeded and one still picture was taken. That picture showed floating tools and ice. The fix has not been looked at in Unity yet.
+
+Not run anywhere yet: scripted or real players in the build, controls, sound, real network lag, two PCs, frame rate, memory, and the 20 stop, rescue and reboard cycles in the design.
 
 ## How it works
 
