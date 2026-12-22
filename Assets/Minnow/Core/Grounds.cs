@@ -13,6 +13,7 @@ namespace Minnow
         public static float Bearing(V d)=>(Atan2(d.X,d.Z)*180/PI+360)%360;
         public static float Depth(V p)
         {
+            if(Region.Water!=null)return Region.Water.Depth(p);
             float gap=p.X-InletMainland.East(p.Z);
             if(Abs(p.Z)<250 && p.X<210)
                 foreach(var s in InletShore.Land)gap=Min(gap,s.Gap(p));
@@ -23,12 +24,14 @@ namespace Minnow
         // Every metre, inflate the clearance by an extra half stride to cover corners.
         public static bool Leg(V a,V b,float pad=6.3f)
         {
+            if(Region.Water!=null)return Region.Water.Leg(a,b,pad);
             int n=Math.Max(1,(int)Ceiling(Inlet.Range(a,b)));
             for(int i=0;i<=n;i++) if(!InletShore.Open(V.Lerp(a,b,(float)i/n),true,pad+.51f))return false;
             return true;
         }
         public static bool Beam(V a,V b,float depth)
         {
+            if(Region.Water!=null)return Region.Water.Beam(a,b,depth);
             int n=Math.Max(1,(int)Ceiling(Inlet.Range(a,b)));
             for(int i=1;i<=n;i++)
             {
@@ -64,8 +67,9 @@ namespace Minnow
     }
     public static class Banks
     {
+        public static Bank[] All=>Region.Water?.Banks??Gull; // In the region the game is in.
         // Public habitat, not spawn coordinates. The first bank covers the harbor approach.
-        public static readonly Bank[] All={
+        public static readonly Bank[] Gull={
             new Bank("Lamp run",Habitat.Cove,1,26,53),
             new Bank("North hook",Habitat.Headland,-55,126,52),
             new Bank("Stack race",Habitat.Channel,127,-72,55),
@@ -89,7 +93,8 @@ namespace Minnow
         public BottomGround(string name,StockKind species,float x,float z,int stock)
         {Name=name;Species=species;Point=Soundings.At(x,z);Stock=stock;}
         public const float Width=26;       // Metres the school may wander from the middle.
-        public static readonly BottomGround[] All={
+        public static BottomGround[] All=>Region.Water?.Bottom??Gull; // In the region the game is in.
+        static readonly BottomGround[] Gull={
             new BottomGround("Stack race",StockKind.Cod,155,-72,24),
             new BottomGround("Long ledge",StockKind.Cod,-23,398,28),
             new BottomGround("East bank",StockKind.Cod,244,53,26),
@@ -111,7 +116,8 @@ namespace Minnow
         public readonly int Stock;   // Fish in the school on each new day, at most 32.
         public HerringGround(string name,float x,float z,int stock){Name=name;Point=Soundings.At(x,z);Stock=stock;}
         public const float Width=30; // Metres the school may wander from the middle.
-        public static readonly HerringGround[] All={
+        public static HerringGround[] All=>Region.Water?.Herring??Gull; // In the region the game is in.
+        static readonly HerringGround[] Gull={
             new HerringGround("Lamp run",40,95,24),
             new HerringGround("Stack race",150,-20,28),
             new HerringGround("Long ledge",20,300,30),
@@ -262,13 +268,13 @@ namespace Minnow
             Seed=seed;
             uint state=unchecked((uint)seed*2654435761u+17);
             float Roll(){state=unchecked(1664525u*state+1013904223u);return (state>>8)/16777216f;}
-            Groups=new School[Banks.All.Length+5];
+            Groups=new School[Banks.Gull.Length+5];
             // Group zero is the bounded incidental catch pool. It produces no acoustic target.
             Groups[0]=new School();Groups[0].Start(6,0);
             for(int i=1;i<Groups.Length;i++)
             {
-                int home=(i-1)%Banks.All.Length;
-                Bank bank=Banks.All[home];
+                int home=(i-1)%Banks.Gull.Length;
+                Bank bank=Banks.Gull[home];
                 var habitat=HabitatProfile.Mackerel(bank.Zone);
                 V p=bank.Point;
                 for(int attempt=0;attempt<64;attempt++)
@@ -435,7 +441,8 @@ namespace Minnow
         // mackerel stay the same as without the kit.
         partial void StockBottom(int seed)
         {
-            if(Fitted==RailKit.Longline)Grounds=new Population(seed,true);
+            if(Region.Water!=null)Grounds=Region.Water.Open(seed);
+            else if(Fitted==RailKit.Longline)Grounds=new Population(seed,true);
             else if(NetRig?.Catching==true)Grounds=Population.WithHerring(seed);
         }
     }

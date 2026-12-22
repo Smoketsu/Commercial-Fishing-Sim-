@@ -3,8 +3,6 @@ using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
-    // What may trouble the boat on one day. None is the default, so a contract without threats stays quiet.
-    public enum ThreatKind : byte { None, Sharks }
     // Quiet: it may still come today. Warning: announced, and going away is still free. Attack: it does harm. Over: done for the day.
     public enum ThreatStage : byte { Quiet, Warning, Attack, Over }
 

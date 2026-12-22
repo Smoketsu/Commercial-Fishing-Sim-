@@ -5,7 +5,7 @@ namespace Minnow
 {
     public static partial class Scenarios
     {
-        public static readonly Action[] All={PoweredWater,BracedRepair,BatchRelay,OverloadRace,IsolationAndStop,PowerOwnership,ParkOrWait,AgedCut,IntakeLimits,WinchAuthority,NetDeployment,NetBreakaway,NetClearance,HoldLimits,CommercialTrip,LineKitLayout,LineKitPurchase,LineKitTestCompany,UnpaidGuestReturn,ExposureSurvivesThrow,RouteAndFix,SounderEvidence,PocketLedger,DynamicRail,CompoundClaims,ChartGeometry,Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteThrow,
+        public static readonly Action[] All={PoweredWater,BracedRepair,BatchRelay,OverloadRace,IsolationAndStop,PowerOwnership,ParkOrWait,AgedCut,IntakeLimits,WinchAuthority,NetDeployment,NetBreakaway,NetClearance,HoldLimits,ContractQuotas,ContractOffers,ContractThreats,ContractWeather,RegionSwitch,CommercialTrip,LineKitLayout,LineKitPurchase,LineKitTestCompany,UnpaidGuestReturn,ExposureSurvivesThrow,RouteAndFix,SounderEvidence,PocketLedger,DynamicRail,CompoundClaims,ChartGeometry,Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteThrow,
             PlantedBoots,LadderSightline,ImmersionRig,SprayBudget,SwimRecovery,RailTransfer,SplashDirection,BoardingPace,EntryCrown,
             GripLifetime,SafeCarry,ThrowAndRecover,ShoveAndCatch,GripCleanup,CrewPermissions,
             SixRails,TwoCrewCircuit,AccessRules,ForepeakRecovery,
@@ -16,7 +16,7 @@ namespace Minnow
             BiteEdge,PumpBudget,PauseAndRegrip,LooseHookRecovery,GuidedSix,
             FocusAndRelease,RodInFrame,DialSweep,ScaledDial,FishRoll,
             QuietApproach,BaitPlans,FalseTap,SchoolPressure,FeedingCues,LooseCatch,PendingBatch,EscapeGate,
-            TestCompanyLedger,TestCompanyDays,TestCompanySaves,TestCompanyTrip,TestCompanyNet,ReceiptMath,BellSafety,ReplayRelief,BuyerTrip,TowAndDeadline,CaptainRelief,FrozenWrite,
+            TestCompanyLedger,TestCompanyDays,TestCompanySaves,TestCompanyTrip,TestCompanyNet,JoinCodeText,ReceiptMath,BellSafety,ReplayRelief,BuyerTrip,TowAndDeadline,CaptainRelief,FrozenWrite,
             FloodRates,SquallResponse,FrontPassage,FrontForecast,FrontShelter,PatchRace,ExposureRescue,LooseLoad,LastSailorDrops,GhostWatch,SavedButReportedFailed,WreckLedger,ReturnRules,TowGeometry,JobRules,LockerTransactions,ReportOrdering,StationJobs,VoiceRoutes,ChartOrders,OperatorBonuses,
             InputAfterOutage,SharedStationTime,VacatedChart,OffManifestRelief,WalkingCredit,DeckContact,TurningLaunch,WetContacts,CameraComfort,
 

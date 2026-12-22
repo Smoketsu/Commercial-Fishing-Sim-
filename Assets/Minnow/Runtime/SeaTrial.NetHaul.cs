@@ -139,7 +139,7 @@ namespace Minnow
             if(s.Phase>=HaulPhase.Gathering && s.Phase!=HaulPhase.Spare && s.Escaped>0)Row($"{s.Escaped} dived out before it shut",honey);
             if(s.IcedMackerel+s.IcedHerring>0)
                 Row($"Iced  {s.IcedMackerel} mackerel  {s.IcedHerring} herring    {s.Boxes} boxed",seaGlass);
-            if(s.Phase==HaulPhase.Ready)
+            if(s.Phase==HaulPhase.Ready && HerringGround.All.Length>0)
             {
                 var at=latest.Hull.Origin;var g=HerringGround.All[HerringGround.Nearest(at)]; // Closest charted herring ground.
                 float range=Inlet.Range(at,g.Point);

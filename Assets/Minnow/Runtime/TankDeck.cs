@@ -16,6 +16,7 @@ namespace Minnow.LiveCatch
         public Camera eyes;             // The player's view.
         public Ocean sea;               // Water around the deck, scenery only.
         public Material[] paint;        // Colours in the order of TankBuilder.Colors.
+        public Shader signShader;       // Set by TankBuilder. Letters that solid objects hide.
         public const ushort Port = 7823;
         TankPeer self;                  // This player's own network link.
         TankTrial host;                 // The rules. Only the host has one.
@@ -31,6 +32,7 @@ namespace Minnow.LiveCatch
         int generation;                 // Run counter on the host.
         int rank;                       // Reserve Air rank used by the next reset.
         FlowSource heard = FlowSource.Main; // Last flow state announced in a caption.
+        bool turned = true;             // Whether the pump was turning at that caption.
         int answered;                   // Last request whose reply was shown.
         int lost;                       // Number of half-value baskets already announced.
         string caption = "";            // Large message line.
@@ -43,6 +45,8 @@ namespace Minnow.LiveCatch
 
         void Awake()
         {
+            if (!signShader) // A deck generated before the signs had their own shader.
+            { Debug.LogError("[Tank] Run Minnow > Live crab tank > Generate practice deck again"); enabled = false; return; }
             Active = this;
             Application.runInBackground = true;
             Time.fixedDeltaTime = 1f / TankState.Hz;
@@ -90,14 +94,14 @@ namespace Minnow.LiveCatch
             lastFrame = Time.unscaledTime;
             host = null;
             if (server) { host = new TankTrial(++generation, 6, 3, rank); view = host.State; }
-            transport.SetConnectionData(server ? "127.0.0.1" : ip, Port, server ? "0.0.0.0" : null);
+            transport.SetConnectionData(server ? "127.0.0.1" : ip, Port, server ? (outDir == null ? "0.0.0.0" : "127.0.0.1") : null); // A scripted host takes no other PC.
             if (!(server ? net.StartHost() : net.StartClient())) note = "Unable to start the practice";
         }
         public void Bind(TankPeer who)
         {
             self = who;
             menu = false;
-            Lock(who != null);
+            Lock(who != null && outDir == null); // A scripted window leaves the mouse free.
             if (who == null) SaveTrace();
         }
         public void Arrive(ulong id)
@@ -128,7 +132,7 @@ namespace Minnow.LiveCatch
         void SaveTrace()
         {
             if (trace.Rows.Count < 2) return;
-            string path = Path.Combine(Application.persistentDataPath,
+            string path = Path.Combine(outDir ?? Application.persistentDataPath,
                 $"LiveCatch-{(host != null ? "host" : "guest")}-{System.DateTime.UtcNow:yyyyMMdd-HHmmss}.csv");
             File.WriteAllLines(path, trace.Rows);
             Debug.Log("[Tank] trace saved to " + path);
@@ -143,7 +147,7 @@ namespace Minnow.LiveCatch
         void Update()
         {
             var k = Keyboard.current;
-            if (!Online || k == null) return;
+            if (!Online || k == null || outDir != null) return;
             if (k.escapeKey.wasPressedThisFrame) { menu = !menu; Lock(!menu); }
             if (!Application.isFocused || menu) return;
             if (k.f3Key.wasPressedThisFrame) overhead = !overhead;
@@ -178,7 +182,8 @@ namespace Minnow.LiveCatch
             if (!Online) return;
             float x = 0, z = 0; // Wanted direction: right and ahead.
             var k = Keyboard.current;
-            if (!menu && Application.isFocused && !Stale && k != null)
+            if (outDir != null) z = Stale ? 0 : goAhead;
+            else if (!menu && Application.isFocused && !Stale && k != null)
             {
                 x = (k.dKey.isPressed ? 1 : 0) - (k.aKey.isPressed ? 1 : 0);
                 z = (k.wKey.isPressed ? 1 : 0) - (k.sKey.isPressed ? 1 : 0);
@@ -202,10 +207,10 @@ namespace Minnow.LiveCatch
             int seat = Seat;
             if (seat < 0) return;
             var flow = view.Flow;
-            if (flow != heard)
+            if (flow != heard || view.Turning != turned) // A blocked pump can stop without the flow changing.
                 Say(flow == FlowSource.Main ? "Water is moving again" : flow == FlowSource.Reserve ? "Main power lost. Backup is moving the water" :
                     view.Turning ? "Pump is running but no water is moving. Clear the return valve" : "Pump stopped. No water is moving");
-            heard = flow;
+            heard = flow; turned = view.Turning;
             int half = 0; // Baskets at half value now.
             foreach (var l in view.Lots) if (l.Halved) half++;
             if (half > lost) Say("Crab went too long without water and dropped to half value");
@@ -243,6 +248,18 @@ namespace Minnow.LiveCatch
         };
         static string Seconds(int ticks) => Mathf.CeilToInt(ticks / (float)TankState.Hz) + " s";
 
+        GUIStyle dark; // White text on a nearly solid dark box, readable over any background.
+        void Panel(Rect at, string text)
+        {
+            if (dark == null)
+            {
+                var back = new Texture2D(1, 1); // One pixel stretched over the box.
+                back.SetPixel(0, 0, new Color(.03f, .07f, .09f, .9f)); back.Apply();
+                dark = new GUIStyle(GUI.skin.box);
+                dark.normal.background = back; dark.normal.textColor = Color.white;
+            }
+            GUI.Box(at, text, dark);
+        }
         void OnGUI()
         {
             float w = Screen.width, h = Screen.height;
@@ -269,7 +286,7 @@ namespace Minnow.LiveCatch
                 GUILayout.EndArea();
                 return;
             }
-            if (seat < 0) { GUI.Box(new Rect(12, 12, 260, 28), Stale ? "LINK LOST" : "Waiting for the host"); return; }
+            if (seat < 0) { Panel(new Rect(12, 12, 260, 28), Stale ? "LINK LOST" : "Waiting for the host"); return; }
 
             // Top left: the tank at a glance. Words carry the meaning, so no colour is needed.
             string water = view.Flow == FlowSource.Main ? "WATER MOVING" :
@@ -283,7 +300,7 @@ namespace Minnow.LiveCatch
                 text += $"\nSlot {i + 1}: " + (lot < 0 ? "empty" : view.Lots[lot].Grade + "% value" + (view.Lots[lot].Latched ? "" : ", LATCH OPEN") +
                     (!view.Lots[lot].Halved && view.Lots[lot].NoFlow > 0 && view.Wet(view.Lots[lot]) ? $", recovering {Seconds(view.Lots[lot].NoFlow)}" : ""));
             }
-            GUI.Box(new Rect(12, 12, 330, 118), text);
+            Panel(new Rect(12, 12, 330, 118), text);
 
             int waiting = 0; // Baskets still in the pot.
             string receipt = "Landed baskets (test value, not a sale)";
@@ -294,7 +311,7 @@ namespace Minnow.LiveCatch
                 receipt += $"\nLot {l.Operation & 255}: ${l.BaseCents / 100f:0.00}" +
                     (l.Halved ? $" less tank loss ${(l.BaseCents - l.Cents) / 100f:0.00}" : "") + $" = ${l.Cents / 100f:0.00}";
             }
-            GUI.Box(new Rect(w - 412, 12, 400, 118), $"Baskets waiting in the pot: {waiting}\n" + receipt);
+            Panel(new Rect(w - 412, 12, 400, 118), $"Baskets waiting in the pot: {waiting}\n" + receipt);
 
             if (TankState.Near(view.Crew[seat].Position, TankState.Panel))
             {
@@ -305,18 +322,18 @@ namespace Minnow.LiveCatch
                     board += $"\n{i + 1}  {Circuits[i]} ({TankState.Units(c)}): " +
                         ((view.On & c) != 0 ? "on" : (view.Want & c) != 0 ? "WAITING" : "off");
                 }
-                GUI.Box(new Rect(12, 140, 240, 170), board + $"\n8  Heat goes to the {(view.HeatToBrake ? "brake" : "cabin")}");
+                Panel(new Rect(12, 140, 240, 170), board + $"\n8  Heat goes to the {(view.HeatToBrake ? "brake" : "cabin")}");
             }
             var use = view.Suggest(seat, false, Ahead); // What E would do here.
             var lift = view.Suggest(seat, true, Ahead); // What F would do here.
             string keys = Prompt(view, use), other = Prompt(view, lift);
             string line = (keys == "" ? "" : "E  " + keys) + (other == "" || lift.Verb == use.Verb ? "" : "      F  " + other);
-            GUI.Box(new Rect(w * .5f - 260, h - 96, 520, 28), line);
-            if (Time.unscaledTime < captionUntil) GUI.Box(new Rect(w * .5f - 260, h * .22f, 520, 28), caption);
+            Panel(new Rect(w * .5f - 260, h - 96, 520, 28), line);
+            if (Time.unscaledTime < captionUntil) Panel(new Rect(w * .5f - 260, h * .22f, 520, 28), caption);
             if (view.CallAt > 0 && view.Tick - view.CallAt < 4 * TankState.Hz)
-                GUI.Box(new Rect(w * .5f - 260, h * .22f + 34, 520, 28),
+                Panel(new Rect(w * .5f - 260, h * .22f + 34, 520, 28),
                     $"Crew {view.CallBy + 1}: " + (view.Call == Verb.CallHold ? "HOLD the next basket" : "A slot is open, send one"));
-            GUI.Box(new Rect(12, h - 60, w - 24, 48), "WASD walk    E use    F lift or set down    Q call hold    R call open slot    F3 view    Esc menu\n" +
+            Panel(new Rect(12, h - 60, w - 24, 48), "WASD walk    E use    F lift or set down    Q call hold    R call open slot    F3 view    Esc menu\n" +
                 (net.IsHost ? $"Host: F5 power off 59 s    F6 power off 60 s    F7 block return    F8 reset    Shift+F8 reset with a full tank    F9 backup rank {rank}" : ""));
         }
     }
