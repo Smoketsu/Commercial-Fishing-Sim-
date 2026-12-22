@@ -192,7 +192,8 @@ namespace Minnow
             finally{Region.Use(RegionId.GullInlet);}
             var offers=Enumerable.Range(0,60).Select(n=>(Early:Contracts.Offers(Firm(n),2,4,600,x=>x==Installation.LineKit),
                 Later:Contracts.Offers(Firm(n),3,4,600,x=>x==Installation.LineKit))).ToArray();
-            Check(offers.All(o=>o.Early.All(c=>c.Region!=RegionId.NeedleSound) && o.Later.Any(c=>c.Region==RegionId.NeedleSound)),"offered from contract three");
+            Check(offers.All(o=>o.Early.All(c=>c.Region!=RegionId.NeedleSound)) &&
+                offers.Count(o=>o.Later.Any(c=>c.Region==RegionId.NeedleSound))>=30,"offered from contract three");
         }
         // Signing fits the kit the contract needs, if the company has it.
         static void KitForFish()

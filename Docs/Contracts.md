@@ -11,7 +11,7 @@ Contract one is always the same. From contract two, the game writes three offers
 `Contracts.Offers` uses the company's saved id and the contract number as its seed. Every computer gets the same offers, and they are the same after a reload.
 
 1. List every open region with every catch it holds, and drop those the company has no gear for and cannot buy gear for.
-2. Pick three. The first needs no purchase. The others prefer a new region, then a new fish.
+2. Pick three. The first needs no purchase. The second prefers a new region, and both prefer a new fish.
 3. Give each one 2 to 4 days, weather from the region's list, and at most one threat.
 4. Set the quota from the design's curve: $1,200, $1,600, $2,300, $3,200 and $4,400 for four crew and three days, then 10% more each time. Crew size changes it as before, and so does the number of days.
 5. Lower the quota if it is above seven eighths of what the gear brings on good days in that region. Contract one asks up to 87% of a full Tin Minnow, so no offer asks for a larger share than that. This changes no price.

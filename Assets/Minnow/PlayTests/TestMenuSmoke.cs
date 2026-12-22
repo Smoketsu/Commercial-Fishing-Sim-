@@ -185,8 +185,10 @@ namespace Minnow
             var trial=SeaTrial.Active;
             string slot="qa"+System.Guid.NewGuid().ToString("N").Substring(0,14); // Throwaway save name.
             string path=Path.Combine(Application.persistentDataPath,"Payday-Test","company-"+slot+".bin");
+            var bell=Region.Of(RegionId.BellBank); // Closed until the job is signed, so that every desk offers Needle Sound.
             try
             {
+                bell.Open=false;
                 Field("slotName").SetValue(trial,slot);
                 trial.HostTestSession();
                 yield return new WaitForSecondsRealtime(2);
@@ -195,6 +197,7 @@ namespace Minnow
                 int offer=System.Array.FindIndex(company.Book.Offers(),c=>c.Region==RegionId.NeedleSound);
                 Assert.That(offer,Is.Not.Negative,"a company with a longline is offered Needle Sound");
                 trial.PortRequest(1,new PortOrder{Action=PortAction.Depart,Revision=company.Book.Revision,Seat=offer});
+                bell.Open=true;
                 yield return new WaitForSecondsRealtime(2);
                 Assert.That(Region.Now.Id,Is.EqualTo(RegionId.NeedleSound));
                 Assert.That(GameObject.Find("Needle Sound"),Is.Not.Null,"her coast is there");
@@ -212,6 +215,7 @@ namespace Minnow
             }
             finally
             {
+                bell.Open=true;
                 foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
             }
         }
