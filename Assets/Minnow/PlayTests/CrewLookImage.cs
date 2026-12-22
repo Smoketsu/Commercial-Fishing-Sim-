@@ -46,7 +46,13 @@ namespace Minnow
             const int w=1600,h=1000;                             // Picture size in pixels.
             var rt=new RenderTexture(w,h,24,RenderTextureFormat.ARGB32);
             var image=new Texture2D(w,h,TextureFormat.RGB24,false);
-            trial.enabled=false;                                 // Keep the lobby camera from moving this one.
+            for(int i=0;i<60;i++)yield return null;              // The lobby sets the sky and sea first.
+            trial.enabled=false;                                 // Then keep it from moving this camera.
+            // The scene is saved with every loose part showing. Put away the cargo, hull leaks, bilge water and tackle.
+            trial.view.Idle();
+            trial.view.fish.Hide();
+            trial.view.bilgeLevel.gameObject.SetActive(false);
+            foreach(var seam in trial.view.seams)seam.gameObject.SetActive(false);
             var hull=trial.view.hull;
             var man=Object.Instantiate(model,hull,false).transform;
             foreach(var part in man.GetComponentsInChildren<Renderer>())
@@ -55,15 +61,15 @@ namespace Minnow
                 part.sharedMaterials=new[]{Paint("Head"),Paint("Body")}; // In the order the study exports them.
             }
             cam.targetTexture=rt;
-            // Four places to look from, in degrees round him. The best one is not known before the run.
-            foreach(int side in new[]{0,90,180,270})
+            // Degrees he is turned from the bow. The evening sun is astern, so these face it.
+            foreach(int side in new[]{150,180,210})
             foreach(bool face in new[]{false,true})
             {
-                man.localPosition=Deck.Spawn(0).U();
+                man.localPosition=new Vector3(0,0,-1.2f);         // Middle of the open deck, metres from the hull's origin.
                 man.localRotation=Quaternion.Euler(0,side,0);
-                var target=man.TransformPoint(0,face ? 1.36f:.95f,0);
+                var target=man.TransformPoint(0,face ? 1.36f:.85f,0);
                 cam.fieldOfView=face ? 30:44;
-                cam.transform.position=man.TransformPoint(face ? .35f:.5f,face ? 1.45f:1.5f,face ? 1.7f:2.7f);
+                cam.transform.position=man.TransformPoint(face ? .35f:.5f,face ? 1.45f:1.5f,face ? 1.7f:3.1f);
                 cam.transform.LookAt(target);
                 for(int i=0;i<40;i++)yield return null;          // Let exposure and reflections settle.
                 var previous=RenderTexture.active;
