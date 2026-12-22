@@ -6,6 +6,7 @@ namespace Minnow
     public sealed partial class SeaTrial
     {
         public Material[] bellSurfaces; // Textures of Bell Quay, set when the scene is generated. Older scenes get flat colours.
+        public Material[] needleSurfaces; // The same for Needle Sound, in the order of NeedleArt.Surfaces.
         MonoBehaviour coast;            // The coast on show: a BellPractice or a NeedleView. Null in Gull Inlet.
         RegionId coastOf;               // Region that coast was built for. Gull Inlet when there is none.
         // Where the boat is. Between trips every company lies in Gull Inlet, whose quay has the shops. b: the company.
@@ -20,7 +21,7 @@ namespace Minnow
                 coast=coastOf switch
                 {
                     RegionId.BellBank=>BellPractice.Visit(ocean,eyes,bellSurfaces),
-                    RegionId.NeedleSound=>NeedleView.Visit(),
+                    RegionId.NeedleSound=>NeedleView.Visit(needleSurfaces),
                     _=>null
                 };
             }
