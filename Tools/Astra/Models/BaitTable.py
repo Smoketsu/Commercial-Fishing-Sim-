@@ -24,11 +24,14 @@ RAIL_Z = 0.970
 RAIL_HALF_WIDTH = 0.0275
 RAIL_HALF_LENGTH = 0.670
 CHANNEL_X = 0.330
-CHANNEL_WIDTH = 0.014
+CHANNEL_WIDTH = 0.016
 CHANNEL_LEFT = CHANNEL_X - CHANNEL_WIDTH * 0.5
 CHANNEL_RIGHT = CHANNEL_X + CHANNEL_WIDTH * 0.5
 CHANNEL_FLOOR = 0.960
-OVERALL_Z = 0.988
+RACK_STEEL = 0.003
+BOARD = (-0.360, 0.090, 0.300, 0.650)  # left, right, front, back
+BOARD_Z = 0.9035
+OVERALL_Z = 0.978
 
 materials = []
 
@@ -273,59 +276,38 @@ class Surface:
 # Cutting surface
 # ---------------------------------------------------------------------------
 
-def scratch_family(s, cx, cy, angle, length, breadth, pitch, width, seed):
-    width = max(width * 2.0, 0.0021)  # Wider than a texture pixel (1.3 mm), or the cut breaks into dashes.
-    p = s.rotate(s.shift(s.p, (-cx, -cy, 0.0)), -angle)
-    u, v, unused = s.split(p)
-
-    row_coord = s.mul(v, 1.0 / pitch)
-    row = s.op('FLOOR', row_coord)
-    r0, r1, r2 = s.white(s.add(row, seed))
-
-    transverse = s.sub(s.op('FRACT', row_coord),
-                       s.mad(r0, 0.66, 0.17))
-    transverse = s.mul(transverse, pitch)
-
-    longitudinal = s.sub(u, s.mad(r1, length * 0.79,
-                                  -length * 0.395))
-    extent = s.mad(r2, length * 0.46, length * 0.075)
-    longitudinal = s.div(s.absolute(longitudinal), extent)
-
-    taper = s.remap(longitudinal, 1.0, 0.74)
-    patch = s.remap(s.absolute(v), breadth, breadth * 0.44)
-    selection = s.remap(r1, 0.23, 0.34)
-    mask = s.mul(taper, patch, selection)
-
-    cut_width = s.mul(width, s.mad(r2, 0.52, 0.74))
-    distance = s.div(transverse, cut_width)
-    core = s.remap(s.absolute(distance), 1.0, 0.12)
-    glint = s.remap(s.absolute(s.sub(distance, 1.12)), 0.91, 0.08)
-
-    return (s.mul(core, mask),
-            s.mul(glint, mask, s.mad(r0, 0.62, 0.38)))
+def strokes(s, scale, offset, width, reach, keep=1.0, turn=(0.0, TAU)):
+    # One slightly curved scratch per random cell, each with its own direction, length and strength.
+    p = s.shift(s.p, offset)
+    n = s.node("ShaderNodeTexVoronoi")
+    n.voronoi_dimensions = '2D'
+    n.feature = 'F1'
+    s.plug(p, n.inputs['Vector'])
+    n.inputs['Scale'].default_value = scale
+    n.inputs['Randomness'].default_value = 0.85
+    r0, r1, r2 = s.split(n.outputs['Color'])
+    flat = s.node("ShaderNodeVectorRotate")
+    flat.rotation_type = 'Z_AXIS'
+    s.plug(s.scale(s.vec('SUBTRACT', p, n.outputs['Position']), (1.0, 1.0, 0.0)), flat.inputs['Vector'])
+    s.plug(s.mad(r0, turn[1] - turn[0], turn[0]), flat.inputs['Angle'])
+    u, v, unused = s.split(flat.outputs['Vector'])
+    half = s.mul(s.mad(s.mul(r1, r1), 0.85, 0.15), reach / scale)
+    v = s.add(v, s.mul(u, u, s.mad(r2, 1.0, -0.5)))
+    ends = s.remap(s.div(s.absolute(u), half), 1.0, 0.45)
+    line = s.remap(s.absolute(v), s.mul(width, s.mad(r2, 0.6, 0.7)), 0.0)
+    pick = s.remap(s.white(s.mul(r0, 917.0))[0], keep, keep - 0.02) if keep < 1.0 else 1.0
+    return s.mul(ends, line, pick, s.mad(s.mul(r2, r2), 0.85, 0.15))
 
 
-def individual_score(s, ax, ay, bx, by, width):
-    width = max(width * 2.0, 0.0021)
-    dx = bx - ax
-    dy = by - ay
-    length = math.sqrt(dx * dx + dy * dy)
-    dx /= length
-    dy /= length
-
-    p = s.shift(s.p, (-ax, -ay, 0.0))
-    u = s.vec('DOT_PRODUCT', p, (dx, dy, 0.0))
-    v = s.vec('DOT_PRODUCT', p, (-dy, dx, 0.0))
-
-    ends = s.minimum(u, s.sub(length, u))
-    taper = s.remap(ends, 0.0, length * 0.115)
-    core = s.remap(s.absolute(v), width, width * 0.08)
-    rim = s.remap(s.absolute(s.sub(v, width * 1.10)),
-                  width * 0.85, width * 0.07)
-    return s.mul(taper, core), s.mul(taper, rim)
+def outside(s, box):
+    # Distance beyond a rectangle's edge, negative inside.
+    left, right, front, back = box
+    dx = s.sub(s.absolute(s.sub(s.x, (left + right) * 0.5)), (right - left) * 0.5)
+    dy = s.sub(s.absolute(s.sub(s.y, (front + back) * 0.5)), (back - front) * 0.5)
+    return s.maximum(dx, dy)
 
 
-s = Surface("BaitTable | scored and stained 316 working steel")
+s = Surface("BaitTable | oxidised and scored aluminium")
 x, y, z = s.x, s.y, s.z
 
 macro = s.noise(3.8, 4.5, 0.65, 0.17, offset=(2.76, 8.33, 1.4))
@@ -340,61 +322,39 @@ grain = s.add(s.mul(grain_a, 0.44), s.mul(grain_b, 0.35),
               s.mul(grain_c, 0.21))
 
 steel = s.mix(s.remap(macro, 0.22, 0.78),
-              (0.286, 0.315, 0.326),
-              (0.428, 0.452, 0.450))
-steel = s.mix(s.mul(s.remap(grain, 0.29, 0.71), 0.25),
-              steel, (0.593, 0.618, 0.604))
+              (0.300, 0.312, 0.312),
+              (0.455, 0.463, 0.455))
+steel = s.mix(s.mul(s.remap(grain, 0.29, 0.71), 0.10),
+              steel, (0.560, 0.568, 0.555))
 
 rub_a = s.ellipse(-0.112, -0.242, 0.292, 0.325, -0.35)
-rub_b = s.ellipse(0.041, 0.184, 0.194, 0.299, 0.38)
-rub_c = s.ellipse(-0.207, 0.165, 0.175, 0.105, -0.57)
+rub_b = s.ellipse(0.041, 0.104, 0.194, 0.259, 0.38)
+rub_c = s.ellipse(-0.207, 0.105, 0.175, 0.105, -0.57)
 rub_distance = s.minimum(rub_a, rub_b, rub_c)
 rub_distance = s.add(rub_distance, s.mul(s.sub(cloud, 0.5), 1.05))
 rub = s.remap(rub_distance, 1.19, 0.37)
+steel = s.mix(s.mul(rub, 0.40), steel, (0.525, 0.533, 0.522))
 
-steel = s.mix(s.mul(rub, 0.42), steel, (0.355, 0.365, 0.352))
+# Cloudy oxide: dark where wet gear sat, chalky where it dried.
+oxide = s.noise(8.3, 6.0, 0.70, 0.9, offset=(11.4, -3.2, 0.7))
+stain = s.mul(s.remap(oxide, 0.50, 0.70), s.remap(cloud, 0.25, 0.60, 0.35, 1.0))
+chalk = s.mul(s.remap(oxide, 0.45, 0.28), s.remap(cloud, 0.35, 0.65))
+steel = s.mix(s.mul(stain, 0.50), steel, (0.150, 0.160, 0.158))
+steel = s.mix(s.mul(chalk, 0.30), steel, (0.640, 0.650, 0.630))
 
-# Different cutting actions leave distinct crossed groups.
-# The larger scores retain a readable edge after texture filtering.
-dark_cuts = 0.0
-bright_cuts = 0.0
-
-for params in [
-    (-0.143, -0.284, 0.23, 0.285, 0.146, 0.0127, 0.00089, 73.3),
-    (0.011, -0.205, -0.63, 0.245, 0.114, 0.0107, 0.00074, 122.7),
-    (-0.217, 0.041, 1.12, 0.195, 0.107, 0.0105, 0.00065, 41.6),
-    (0.065, 0.263, -0.29, 0.235, 0.130, 0.0154, 0.00082, 9.4),
-    (-0.083, 0.360, 0.77, 0.182, 0.084, 0.0135, 0.00067, 184.8),
-    (0.141, -0.061, 1.48, 0.156, 0.069, 0.0098, 0.00063, 32.7),
-    (-0.269, -0.383, -0.93, 0.130, 0.066, 0.0092, 0.00076, 296.1),
-    (-0.035, -0.080, 0.07, 0.226, 0.078, 0.0127, 0.00061, 64.2),
-    (-0.194, -0.119, 0.54, 0.129, 0.055, 0.0074, 0.00047, 347.6),
-]:
-    a, b = scratch_family(s, *params)
-    dark_cuts = s.maximum(dark_cuts, a)
-    bright_cuts = s.maximum(bright_cuts, b)
-
-for params in [
-    (-0.346, -0.237, -0.017, -0.121, 0.00115),
-    (-0.278, 0.124, 0.112, -0.165, 0.00096),
-    (-0.065, -0.481, 0.161, -0.234, 0.00102),
-    (-0.122, -0.382, -0.044, -0.062, 0.00082),
-    (0.023, 0.066, 0.231, 0.209, 0.00089),
-    (-0.154, 0.285, 0.074, 0.406, 0.00108),
-    (-0.356, 0.434, -0.224, 0.332, 0.00084),
-    (0.144, -0.343, 0.236, -0.362, 0.00087),
-    (-0.236, -0.039, -0.073, 0.202, 0.00091),
-    (0.055, 0.348, 0.181, 0.297, 0.00082),
-    (-0.302, -0.308, -0.148, -0.369, 0.00087),
-    (-0.241, 0.208, -0.103, 0.126, 0.00077),
-    (-0.058, -0.171, 0.168, -0.098, 0.00103),
-]:
-    a, b = individual_score(s, *params)
-    dark_cuts = s.maximum(dark_cuts, a)
-    bright_cuts = s.maximum(bright_cuts, b)
-
-steel = s.mix(s.mul(dark_cuts, 0.26), steel, (0.043, 0.057, 0.061))
-steel = s.mix(s.mul(bright_cuts, 0.16), steel, (0.815, 0.842, 0.810))
+# Sharp corners of tubs and trays leave dark cuts, sliding steel leaves pale ones.
+dark_cuts = s.maximum(strokes(s, 5.1, (3.1, 7.7, 0.0), 0.0014, 0.52, 0.75),
+                      strokes(s, 13.0, (9.4, 2.2, 0.0), 0.0012, 0.55, 0.60),
+                      strokes(s, 26.0, (1.7, 5.9, 0.0), 0.0010, 0.55, 0.55))
+bright_cuts = s.maximum(strokes(s, 3.6, (6.3, 1.4, 0.0), 0.0014, 0.55, 0.80),
+                        strokes(s, 8.7, (2.6, 9.1, 0.0), 0.0012, 0.55, 0.70),
+                        strokes(s, 19.0, (7.2, 4.5, 0.0), 0.0011, 0.55, 0.65),
+                        strokes(s, 33.0, (4.9, 8.3, 0.0), 0.0010, 0.55, 0.55))
+crowd = s.remap(s.add(s.mul(rub, 0.55), s.mul(macro, 0.45)), 0.25, 0.62, 0.18, 1.0)  # gathered where work happens
+dark_cuts = s.mul(dark_cuts, crowd)
+bright_cuts = s.mul(bright_cuts, crowd)
+steel = s.mix(s.mul(dark_cuts, 0.55), steel, (0.120, 0.128, 0.128))
+steel = s.mix(s.mul(bright_cuts, 0.45), steel, (0.735, 0.748, 0.732))
 
 # Sparse shallow impacts with a bright compressed lip.
 dent_p = s.scale(s.rotate(s.p, 0.35), (1.0, 1.24, 1.0))
@@ -402,13 +362,12 @@ dent_dist, dent_id = s.cells(dent_p, 13.5)
 dent_random, dent_size, dent_depth = s.split(dent_id)
 dent_gate = s.remap(dent_random, 0.904, 0.947)
 dent_radius = s.mad(dent_size, 0.069, 0.038)
-dent_d = s.div(dent_dist, dent_radius)
+dent_d = s.add(s.div(dent_dist, dent_radius), s.mul(s.sub(s.noise(95.0, 3.0), 0.5), 1.4))
 dent = s.mul(dent_gate, s.remap(dent_d, 1.0, 0.07),
              s.mad(dent_depth, 0.50, 0.50))
 dent_lip = s.mul(dent_gate,
                  s.remap(s.absolute(s.sub(dent_d, 0.92)), 0.31, 0.04))
-steel = s.mix(s.mul(dent, 0.54), steel, (0.136, 0.155, 0.157))
-steel = s.mix(s.mul(dent_lip, 0.43), steel, (0.652, 0.667, 0.634))
+steel = s.mix(s.mul(dent, 0.22), steel, (0.170, 0.182, 0.182))
 
 # ---------------------------------------------------------------------------
 # Bait residue
@@ -431,7 +390,7 @@ edge_mask = s.maximum(edge_x, edge_y)
 corner = s.mul(s.remap(absx, 0.302, 0.417),
                s.remap(absy, 0.520, 0.688))
 
-rail_d = s.absolute(s.sub(x, RAIL_X))
+rail_d = s.absolute(s.sub(x, CHANNEL_X))
 rail_end = s.remap(absy, 0.698, 0.648)
 rail_bank = s.mul(s.remap(rail_d, 0.107, 0.026), rail_end)
 rail_seam = s.mul(s.remap(rail_d, 0.051, 0.027), rail_end)
@@ -562,21 +521,25 @@ wet = s.noise(7.6, 4.0, 0.65, 0.46,
               offset=(-8.0, 2.3, 11.2))
 wet = s.remap(s.add(wet, s.mul(cloud, 0.15)), 0.49, 0.69)
 
-rough = s.add(0.298, s.mul(grain, 0.128),
+gap = s.remap(s.add(outside(s, BOARD), s.mul(s.sub(bait_fleck, 0.5), 0.004)), 0.0055, 0.0012)
+steel = s.mix(s.mul(gap, 0.93), steel, (0.020, 0.014, 0.010))
+film = s.maximum(film, gap)
+
+rough = s.add(0.470, s.mul(grain, 0.090),
               s.mul(rub, 0.114), s.mul(film, 0.232),
               s.mul(salt, 0.172), s.mul(dark_cuts, 0.148),
               s.mul(dent, 0.071))
-rough = s.sub(rough, s.mul(wet, 0.119))
-rough = s.sub(rough, s.mul(bright_cuts, 0.098))
-rough = s.clamp(rough, 0.198, 0.84)
+rough = s.sub(rough, s.mul(wet, 0.105))
+rough = s.sub(rough, s.mul(bright_cuts, 0.12))
+rough = s.clamp(rough, 0.33, 0.88)
 
-metal = s.sub(0.939, s.mul(s.maximum(film, salt), 0.92))
+metal = s.mul(0.72, s.inv(s.mul(s.maximum(film, salt, s.mul(stain, 0.35)), 0.95)))
 
 normal = s.bump(grain, 0.22, 0.000066)
 normal = s.bump(fine, 0.12, 0.000029, normal)
 knife_height = s.sub(s.mul(bright_cuts, 0.29), dark_cuts)
 normal = s.bump(knife_height, 0.13, 0.000247, normal)
-dent_height = s.sub(s.mul(dent_lip, 0.17), dent)
+dent_height = s.inv(dent)
 normal = s.bump(dent_height, 0.56, 0.00083, normal)
 normal = s.bump(s.add(film, s.mul(salt, 0.71)), 0.29, 0.000124, normal)
 
@@ -832,93 +795,77 @@ M_WELD = s.finish(seam, metal, rough, normal, (0.155, 0.092, 0.050))
 
 
 # ---------------------------------------------------------------------------
-# Moulded marine rubber
+# Cutting board
 # ---------------------------------------------------------------------------
 
-s = Surface("BaitTable | aged black marine rubber")
-x, y, z = s.x, s.y, s.z
+s = Surface("BaitTable | cut and stained polyethylene board")
+broad = s.noise(5.2, 6.0, 0.72, 0.1, offset=(3.3, 7.1, 1.0))
+blotch = s.noise(19.0, 7.0, 0.76, 0.0, offset=(-2.2, 4.8, 2.0))
+fuzz = s.noise(210.0, 4.0, 0.70, 0.5)
+left, right, front, back = BOARD
+work = s.ellipse(-0.115, 0.455, 0.215, 0.150, 0.12)
+work = s.remap(s.add(work, s.mul(s.sub(broad, 0.5), 1.3)), 1.25, 0.25)
+near = s.mad(work, 0.75, 0.25)
 
-broad = s.noise(7.5, 4.0, 0.69, 0.32,
-                offset=(0.75, -2.11, 6.14))
-grain = s.noise(222.0, 3.4, 0.63, 0.12)
-pores = s.noise(680.0, 2.1, 0.61)
-streak = s.directional((240.0, 11.0, 115.0), detail=3.0, rough=0.65)
-top = s.remap(z, 0.953, 0.970)
-base = s.remap(z, 0.939, 0.911)
+cuts = s.maximum(s.mul(strokes(s, 4.4, (2.7, 1.9, 0.0), 0.0014, 0.60, 0.9, (0.2, 1.5)), 0.9),
+                 s.mul(strokes(s, 9.5, (8.8, 3.1, 0.0), 0.0012, 0.60, 0.9), near),
+                 s.mul(strokes(s, 14.0, (5.4, 6.6, 0.0), 0.0012, 0.60, 0.9, (0.0, 2.2)), near),
+                 s.mul(strokes(s, 21.0, (1.2, 9.8, 0.0), 0.0011, 0.60, 0.85), near))
+fine = s.maximum(strokes(s, 29.0, (6.1, 2.8, 0.0), 0.0010, 0.60),
+                 strokes(s, 37.0, (3.9, 4.4, 0.0), 0.0010, 0.60),
+                 strokes(s, 45.0, (9.7, 7.3, 0.0), 0.0010, 0.60))
+rough_patch = s.mul(work, s.remap(blotch, 0.42, 0.62))
 
-rubber = s.mix(s.remap(broad, 0.27, 0.75),
-               (0.005, 0.008, 0.009),
-               (0.024, 0.031, 0.032))
-rubber = s.mix(s.mul(streak, top, 0.32),
-               rubber, (0.054, 0.060, 0.057))
-
-residue = s.mul(s.remap(s.add(s.mul(grain, 0.50),
-                              s.mul(broad, 0.50)), 0.532, 0.681),
-                s.mad(base, 0.83, 0.17))
-rubber = s.mix(s.mul(residue, 0.55), rubber, (0.224, 0.201, 0.151))
-
-channel = s.mul(s.remap(s.absolute(s.sub(x, CHANNEL_X)),
-                        0.0072, 0.0068),
-                s.remap(z, 0.961, CHANNEL_FLOOR))
-rubber = s.mix(s.mul(channel, 0.72), rubber, (0.003, 0.005, 0.005))
-
-rough = s.mad(grain, 0.174, 0.439)
-rough = s.sub(rough, s.mul(s.remap(broad, 0.40, 0.67), 0.203))
-rough = s.sub(rough, s.mul(top, 0.058))
-rough = s.sub(rough, s.mul(channel, 0.052))
-normal = s.bump(grain, 0.24, 0.000073)
-normal = s.bump(pores, 0.16, 0.000028, normal)
-
-M_RUBBER = s.finish(rubber, 0.0, rough, normal, (0.018, 0.026, 0.027))
+board = s.mix(s.remap(broad, 0.25, 0.75), (0.440, 0.410, 0.330), (0.610, 0.590, 0.515))
+blood = s.mul(s.remap(s.add(s.mul(blotch, 0.6), s.mul(broad, 0.4)), 0.46, 0.64), s.mad(work, 0.7, 0.3))
+board = s.mix(s.mul(blood, 0.62), board, (0.330, 0.150, 0.095))
+board = s.mix(s.mul(rough_patch, 0.42), board, (0.330, 0.240, 0.165))
+fine = s.maximum(fine, strokes(s, 33.0, (2.2, 6.7, 0.0), 0.0010, 0.60), strokes(s, 41.0, (7.9, 1.6, 0.0), 0.0010, 0.60))
+board = s.mix(s.mul(fine, near, 0.85), board, (0.300, 0.190, 0.125))
+board = s.mix(s.mul(cuts, 0.80), board, (0.130, 0.060, 0.038))
+rim = s.remap(s.add(outside(s, BOARD), s.mul(s.sub(blotch, 0.5), 0.030)), -0.026, 0.002)
+board = s.mix(s.mul(rim, 0.72), board, (0.215, 0.150, 0.090))
+board = s.mix(s.remap(s.z, BOARD_Z - 0.0003, BOARD_Z - 0.0009), board, (0.150, 0.105, 0.065))
+rough = s.add(0.42, s.mul(rough_patch, 0.22), s.mul(cuts, 0.15), s.mul(fuzz, 0.10))
+rough = s.sub(rough, s.mul(s.remap(broad, 0.50, 0.66), 0.10))
+normal = s.bump(fuzz, s.mad(rough_patch, 0.45, 0.10), 0.00012)
+normal = s.bump(s.inv(s.maximum(cuts, s.mul(fine, near, 0.5))), 0.55, 0.00045, normal)
+normal = s.bump(s.inv(work), 0.5, 0.0035, normal)
+M_BOARD = s.finish(board, 0.0, rough, normal, (0.62, 0.59, 0.52))
 
 
 # ---------------------------------------------------------------------------
-# Brass channel liners
+# Folded stainless hook rack
 # ---------------------------------------------------------------------------
 
-s = Surface("BaitTable | scored and tarnished brass liners")
-x, y, z = s.x, s.y, s.z
+s = Surface("BaitTable | hook-worn stainless channel")
+broad = s.noise(9.0, 5.0, 0.68, 0.4, offset=(5.2, 0.4, 3.1))
+spots = s.noise(61.0, 4.5, 0.70, 0.45)
+fine = s.noise(330.0, 3.0, 0.62)
+long_grain = s.directional((620.0, 14.0, 620.0), detail=2.5, rough=0.56)
+runs = s.directional((120.0, 95.0, 9.0), detail=3.5, rough=0.66, distortion=0.3)
+rack = s.mix(s.remap(broad, 0.25, 0.75), (0.215, 0.235, 0.238), (0.360, 0.380, 0.376))
+rack = s.mix(s.mul(long_grain, 0.18), rack, (0.480, 0.498, 0.490))
 
-patina = s.noise(12.6, 5.0, 0.72, 0.55,
-                 offset=(-4.34, 1.81, 7.49))
-speck = s.noise(163.0, 4.3, 0.67, 0.28)
-grain = s.directional((940.0, 25.0, 360.0), detail=2.8, rough=0.57)
-wear = s.directional((112.0, 6.3, 112.0), detail=4.0,
-                     rough=0.66, distortion=0.32)
-score = s.directional((1040.0, 16.0, 290.0), 0.008, 2.1, 0.55)
-score = s.mul(s.remap(score, 0.568, 0.694),
-              s.remap(wear, 0.27, 0.63))
-
-channel_depth = s.remap(z, 0.969, 0.960)
-channel_edge = s.remap(s.absolute(s.sub(x, CHANNEL_X)), 0.0125, 0.007)
-
-brass = s.mix(s.remap(patina, 0.19, 0.79),
-              (0.218, 0.107, 0.029),
-              (0.610, 0.388, 0.126))
-brass = s.mix(s.mul(grain, 0.18), brass, (0.745, 0.528, 0.232))
-
-oxidation = s.add(s.mul(patina, 0.48), s.mul(speck, 0.25),
-                  s.mul(wear, 0.27), s.mul(channel_depth, 0.093))
-oxidation = s.remap(oxidation, 0.435, 0.642)
-
-tarnish = s.mix(speck, (0.041, 0.029, 0.011),
-               (0.060, 0.125, 0.097))
-brass = s.mix(oxidation, brass, tarnish)
-
-burnish = s.mul(channel_edge, s.remap(wear, 0.30, 0.66))
-brass = s.mix(s.mul(burnish, 0.52), brass, (0.651, 0.437, 0.160))
-brass = s.mix(s.mul(score, 0.72), brass, (0.132, 0.067, 0.019))
-
-metal = s.sub(0.955, s.mul(oxidation, 0.696))
-metal = s.add(metal, s.mul(oxidation, burnish, 0.34))
-rough = s.add(0.251, s.mul(grain, 0.155),
-              s.mul(oxidation, 0.254), s.mul(score, 0.10))
-rough = s.sub(rough, s.mul(burnish, 0.115))
-
-normal = s.bump(grain, 0.20, 0.000035)
-normal = s.bump(speck, 0.24, 0.000056, normal)
-normal = s.bump(s.inv(score), 0.42, 0.00012, normal)
-M_BRASS = s.finish(brass, metal, rough, normal, (0.49, 0.29, 0.09))
+lip = s.remap(s.add(s.z, s.mul(s.sub(spots, 0.5), 0.007)), 0.9715, 0.9768)
+notch = s.op('PINGPONG', s.add(s.y, 0.05), 0.05)  # 0.05 at a slot, 0 halfway between two
+notch = s.mul(s.remap(s.sub(0.05, notch), 0.0135, 0.0050), s.remap(s.z, 0.9625, 0.9665),
+              s.remap(s.absolute(s.y), 0.625, 0.612))
+bright = s.mul(s.maximum(lip, notch), s.remap(broad, 0.24, 0.52, 0.50, 1.0))
+slime = s.mul(s.remap(s.z, 0.972, 0.960),
+              s.remap(s.add(s.mul(runs, 0.55), s.mul(spots, 0.45)), 0.42, 0.62))
+inside = s.mul(s.remap(s.absolute(s.sub(s.x, CHANNEL_X)), 0.0082, 0.0076), s.remap(s.z, 0.966, 0.9602))
+grime = s.mul(inside, s.remap(broad, 0.28, 0.58, 0.45, 1.0))
+rack = s.mix(s.mul(bright, 0.75), rack, (0.660, 0.675, 0.660))
+rack = s.mix(s.mul(slime, 0.72), rack, (0.185, 0.128, 0.078))
+rack = s.mix(s.mul(grime, 0.85), rack, (0.040, 0.022, 0.014))
+rack = s.mix(s.mul(s.remap(spots, 0.60, 0.72), s.inv(bright), 0.45), rack, (0.560, 0.570, 0.520))
+rough = s.add(0.43, s.mul(long_grain, 0.10), s.mul(slime, 0.24), s.mul(grime, 0.12))
+rough = s.sub(rough, s.mul(bright, 0.17))
+metal = s.sub(0.93, s.mul(s.maximum(slime, grime), 0.85))
+normal = s.bump(long_grain, 0.22, 0.00006)
+normal = s.bump(s.mul(fine, s.maximum(bright, slime)), 0.35, 0.00012, normal)
+M_RACK = s.finish(rack, metal, rough, normal, (0.36, 0.38, 0.38))
 
 
 # ---------------------------------------------------------------------------
@@ -988,8 +935,8 @@ density_by_material = {
     M_ZINC: 0.72,
     M_BLUE: 0.95,
     M_WELD: 0.82,
-    M_RUBBER: 1.85,
-    M_BRASS: 3.2,
+    M_BOARD: 6.0,
+    M_RACK: 3.6,
     M_SCALE: 3.6,
     M_BAIT: 3.4,
 }
@@ -1421,256 +1368,83 @@ for sx in (-1, 1):
 
 
 # ---------------------------------------------------------------------------
-# Stainless rail mounting shoe
+# Cutting board let into the back end, a millimetre proud
 # ---------------------------------------------------------------------------
 
-rail_origin = (RAIL_X, 0.0, 0.0)
+def board_ring(inset, height, wear):
+    left, right, front, back = BOARD
+    a = (right - left) * 0.5
+    b = (back - front) * 0.5
+    outline = []
+    for cx, cy, start in ((a - 0.008, b - 0.008, 0), (-a + 0.008, b - 0.008, 1),
+                          (-a + 0.008, -b + 0.008, 2), (a - 0.008, -b + 0.008, 3)):
+        for j in range(4):
+            q = (start + j / 3.0) * PI * 0.5
+            outline.append((cx + 0.008 * math.cos(q), cy + 0.008 * math.sin(q)))
+        nx, ny = ((-a + 0.008, b), (-a, -b + 0.008), (a - 0.008, -b), (a, b - 0.008))[start]
+        x0, y0 = outline[-1]
+        for f in board_steps[start]:
+            outline.append((x0 + (nx - x0) * f, y0 + (ny - y0) * f))
+    pts = inset_polygon(outline, inset)
+    return [vertex(((left + right) * 0.5 + u * (1 - wear * n), (front + back) * 0.5 + v * (1 - wear * n), height))
+            for (u, v), n in zip(pts, board_nicks)]
+
+
+board_steps = [sorted(random.uniform(0.05, 0.95) for _ in range(9)) for _ in range(4)]
+board_nicks = [random.uniform(0.0, 0.0035) * (random.random() < 0.6) for _ in range(4 * 13)]
+solid_loft([board_ring(0.0, WORK_Z - 0.0010, 0.0), board_ring(0.0, BOARD_Z - 0.0006, 0.3),
+            board_ring(0.0010, BOARD_Z, 1.0)],
+           M_BOARD, bottom=M_UNDER, smooth=False, bottom_density=0.10, top_density=6.0)
+
+
+# ---------------------------------------------------------------------------
+# Folded stainless hook rack: open channel, thirteen slots in each wall
+# ---------------------------------------------------------------------------
+
 rail_geometry_start = len(verts)
-
-shoe_profile = [
-    (0.0015, WORK_Z),
-    (0.0000, 0.9038),
-    (0.0000, 0.9108),
-    (0.0014, 0.9122)
-]
-
-shoe_rings = [
-    rect_ring(rail_origin, AXIS_Z, RAIL_HALF_WIDTH - inset,
-              RAIL_HALF_LENGTH - inset, 0.0095 - inset, height, 3)
-    for inset, height in shoe_profile
-]
-
-solid_loft(shoe_rings, M_APRON, bottom=M_UNDER,
-           bottom_density=0.10, top_density=0.25)
+SLOT_Y = [-0.6 + 0.1 * i for i in range(13)]
+SLOT_HALF = 0.004
+SLOT_FLOOR = OVERALL_Z - 0.012
+RACK_BOTTOM = CHANNEL_FLOOR - RACK_STEEL
 
 
-# ---------------------------------------------------------------------------
-# Continuous 14 mm open channel
-# ---------------------------------------------------------------------------
-
-BRASS_WIDTH = 0.006
-BRASS_LEFT = CHANNEL_LEFT - BRASS_WIDTH
-BRASS_RIGHT = CHANNEL_RIGHT + BRASS_WIDTH
-
-RAIL_MIN_X = RAIL_X - RAIL_HALF_WIDTH
-RAIL_MAX_X = RAIL_X + RAIL_HALF_WIDTH
-
-rail_stations = [
-    (-0.6700, 0.00350),
-    (-0.66898, 0.00103),
-    (-0.6665, 0.00000),
-    (-0.5600, 0.00000),
-    (-0.4000, 0.00000),
-    (-0.2400, 0.00000),
-    (-0.0800, 0.00000),
-    (0.0800, 0.00000),
-    (0.2400, 0.00000),
-    (0.4000, 0.00000),
-    (0.5600, 0.00000),
-    (0.6665, 0.00000),
-    (0.66898, 0.00103),
-    (0.6700, 0.00350),
-]
-
-screw_y = [-0.615, -0.480, -0.320, -0.160, 0.0,
-           0.160, 0.320, 0.480, 0.615]
+def rack_wall(x0, x1):
+    # Outline in (y, z), counter-clockwise, then lofted through the sheet with softened edges.
+    outline = [(-RAIL_HALF_LENGTH, RACK_BOTTOM), (RAIL_HALF_LENGTH, RACK_BOTTOM),
+               (RAIL_HALF_LENGTH, OVERALL_Z - 0.004), (RAIL_HALF_LENGTH - 0.004, OVERALL_Z)]
+    for y in reversed(SLOT_Y):
+        outline += [(y + SLOT_HALF + 0.0012, OVERALL_Z), (y + SLOT_HALF, OVERALL_Z - 0.0012)]
+        outline += [(y + SLOT_HALF * math.cos(q), SLOT_FLOOR + SLOT_HALF * (1.0 - math.sin(q)))
+                    for q in (PI * k / 6.0 for k in range(7))]
+        outline += [(y - SLOT_HALF, OVERALL_Z - 0.0012), (y - SLOT_HALF - 0.0012, OVERALL_Z)]
+    outline += [(-RAIL_HALF_LENGTH + 0.004, OVERALL_Z), (-RAIL_HALF_LENGTH, OVERALL_Z - 0.004)]
+    soft = inset_polygon(outline, 0.0006)
+    rings = [[vertex((px, y, z)) for y, z in shape]
+             for px, shape in ((x0, soft), (x0 + 0.0006, outline), (x1 - 0.0006, outline), (x1, soft))]
+    solid_loft(rings, M_RACK, smooth=False)
 
 
-def rail_section(py, inset):
-    left = RAIL_MIN_X + inset
-    right = RAIL_MAX_X - inset
-    corner = min(0.0026, (right - BRASS_RIGHT) * 0.72)
-    corner = max(0.00030, corner)
-    end_scale = max(0.15, 1.0 - inset / 0.0043)
+rack_wall(CHANNEL_LEFT - RACK_STEEL, CHANNEL_LEFT)
+rack_wall(CHANNEL_RIGHT, CHANNEL_RIGHT + RACK_STEEL)
+floor_rings = [[vertex((px, y, z)) for px, z in ((CHANNEL_LEFT - 0.001, RACK_BOTTOM + 0.0002), (CHANNEL_RIGHT + 0.001, RACK_BOTTOM + 0.0002),
+                                                  (CHANNEL_RIGHT + 0.001, CHANNEL_FLOOR), (CHANNEL_LEFT - 0.001, CHANNEL_FLOOR))]
+               for y in (-RAIL_HALF_LENGTH + 0.0008, RAIL_HALF_LENGTH - 0.0008)]
+solid_loft(floor_rings, M_RACK, smooth=False)
 
-    section = [
-        (left + 0.0024 * end_scale, 0.9108, M_RUBBER, False),
-        (right - 0.0024 * end_scale, 0.9108, M_RUBBER, True),
-        (right - 0.0008 * end_scale, 0.9121, M_RUBBER, True),
-        (right, 0.9143, M_RUBBER, True),
-        (right, 0.9180, M_RUBBER, True),
-        (right - 0.0012 * end_scale, 0.9193, M_RUBBER, True),
-        (right - 0.0012 * end_scale, 0.9210, M_RUBBER, True),
-        (right, 0.9225, M_RUBBER, False),
-        (right, 0.9568, M_RUBBER, True),
-        (right - 0.0009 * end_scale, 0.9581, M_RUBBER, True),
-        (right - 0.0009 * end_scale, 0.9595, M_RUBBER, True),
-        (right, 0.9609, M_RUBBER, True),
-        (right, 0.9670, M_RUBBER, True),
-        (right - corner * 0.30, 0.9691, M_RUBBER, True),
-        (right - corner, RAIL_Z, M_RUBBER, False),
-        (BRASS_RIGHT, RAIL_Z, M_BRASS, False),
-        (CHANNEL_RIGHT, RAIL_Z, M_BRASS, False),
-        (CHANNEL_RIGHT, CHANNEL_FLOOR, M_RUBBER, False),
-        (CHANNEL_LEFT, CHANNEL_FLOOR, M_BRASS, False),
-        (CHANNEL_LEFT, RAIL_Z, M_BRASS, False),
-        (BRASS_LEFT, RAIL_Z, M_RUBBER, False),
-        (left + 0.0051 * end_scale, RAIL_Z, M_RUBBER, True),
-        (left + 0.0032 * end_scale, 0.9695, M_RUBBER, True),
-        (left + 0.0011 * end_scale, 0.9680, M_RUBBER, True),
-        (left, 0.9655, M_RUBBER, True),
-        (left, 0.9609, M_RUBBER, True),
-        (left + 0.0009 * end_scale, 0.9595, M_RUBBER, True),
-        (left + 0.0009 * end_scale, 0.9581, M_RUBBER, True),
-        (left, 0.9568, M_RUBBER, False),
-        (left, 0.9225, M_RUBBER, True),
-        (left + 0.0012 * end_scale, 0.9210, M_RUBBER, True),
-        (left + 0.0012 * end_scale, 0.9193, M_RUBBER, True),
-        (left, 0.9180, M_RUBBER, True),
-        (left, 0.9143, M_RUBBER, True),
-        (left + 0.0009 * end_scale, 0.9122, M_RUBBER, True),
-    ]
-
-    ring = [vertex((px, py, pz)) for px, pz, mat, smooth in section]
-    return ring, section
-
-
-rail_rings = []
-rail_sections = []
-
-for py, inset in rail_stations:
-    ring, section = rail_section(py, inset)
-    rail_rings.append(ring)
-    rail_sections.append(section)
-
-face(rail_rings[0], M_RUBBER, False, 1.2)
-face(reversed(rail_rings[-1]), M_RUBBER, False, 1.2)
-
-
-def flush_screw_patch(corners, cx, cy, rotation):
-    # Integral countersunk seats keep the heads flush with the liners.
-    sides = 16
-    angles = [
-        7.0, 29.0, 53.0, 77.0,
-        103.0, 127.0, 151.0, 173.0,
-        187.0, 209.0, 233.0, 257.0,
-        283.0, 307.0, 331.0, 353.0
-    ]
-    angles = [math.radians(a) + rotation for a in angles]
-
-    def screw_ring(radius, height):
-        return [vertex((cx + radius * math.cos(a),
-                        cy + radius * math.sin(a),
-                        height)) for a in angles]
-
-    rim = screw_ring(0.00223, RAIL_Z)
-    seat = screw_ring(0.00207, RAIL_Z - 0.00024)
-    head = screw_ring(0.00189, RAIL_Z)
-
-    targets = (225.0, 315.0, 405.0, 495.0)
-
-    def nearest_index(degrees):
-        target = math.radians(degrees)
-        return min(range(sides),
-                   key=lambda i: abs(math.atan2(
-                       math.sin(angles[i] - target),
-                       math.cos(angles[i] - target))))
-
-    corner_indices = [nearest_index(a) for a in targets]
-
-    for i in range(4):
-        j = (i + 1) % 4
-        start = corner_indices[i]
-        end = corner_indices[j]
-        amount = (end - start) % sides
-        assert 1 <= amount <= 7
-        arc = [rim[(start + k) % sides] for k in range(amount + 1)]
-        face([corners[i], corners[j]] + list(reversed(arc)),
-             M_BRASS, False, 3.2)
-
-    bridge(rim, seat, M_UNDER, False, 2.7)
-    bridge(seat, head, M_BRIGHT, False, 3.1)
-
-    face(head[:8], M_BRIGHT, False, 3.2)
-    face(head[8:], M_BRIGHT, False, 3.2)
-
-    c = math.cos(rotation)
-    sn = math.sin(rotation)
-
-    def slot_vertex(u, v):
-        return vertex((cx + c * u - sn * v,
-                       cy + sn * u + c * v,
-                       RAIL_Z - 0.00053))
-
-    slot_bottom = [
-        slot_vertex(0.00153, 0.000155),
-        slot_vertex(-0.00153, 0.000155),
-        slot_vertex(-0.00153, -0.000155),
-        slot_vertex(0.00153, -0.000155),
-    ]
-
-    slot_top = [head[0], head[7], head[8], head[15]]
-    bridge(slot_top, slot_bottom, M_UNDER, False, 2.3)
-    face(slot_bottom, M_UNDER, False, 2.3)
-
-
-for k in range(len(rail_rings) - 1):
-    a = rail_rings[k]
-    b = rail_rings[k + 1]
-    section = rail_sections[k]
-    n = len(a)
-    screw_interval = 2 <= k <= 10
-
-    for i in range(n):
-        j = (i + 1) % n
-        material = section[i][2]
-        shading = section[i][3]
-
-        if screw_interval and i in (15, 19):
-            corners = (a[j], a[i], b[i], b[j])
-            cx = ((CHANNEL_RIGHT + BRASS_RIGHT) * 0.5 if i == 15
-                  else (BRASS_LEFT + CHANNEL_LEFT) * 0.5)
-            cy = screw_y[k - 2]
-            flush_screw_patch(corners, cx, cy,
-                              random.uniform(-PI, PI))
-        else:
-            density = density_by_material[material]
-            if i == 0:
-                density = 0.14
-            elif i == 17:
-                density = 2.8
-            face((a[i], b[i], b[j], a[j]),
-                 material, shading, density)
+# Five bolted stand-offs keep the rack clear of the table, so it can be hosed underneath.
+for y in (-0.60, -0.30, 0.0, 0.30, 0.60):
+    solid_loft([rect_ring((CHANNEL_X, y, 0.0), AXIS_Z, 0.0140 - inset, 0.0270 - inset, 0.005, z, 2)
+                for inset, z in ((0.0, WORK_Z - 0.0005), (0.0, WORK_Z + 0.0025), (0.0006, WORK_Z + 0.0031))],
+               M_APRON, bottom=M_UNDER, smooth=False, bottom_density=0.10)
+    turned((CHANNEL_X, y, 0.0), AXIS_Z,
+           [(WORK_Z + 0.0025, 0.0095), (WORK_Z + 0.0050, 0.0078), (RACK_BOTTOM - 0.0060, 0.0078),
+            (RACK_BOTTOM - 0.0035, 0.0095), (RACK_BOTTOM + 0.0006, 0.0095)], 12, M_APRON)
+    for side in (-1, 1):
+        turned((CHANNEL_X, y + side * 0.0185, 0.0), AXIS_Z,
+               [(WORK_Z + 0.0028, 0.0046), (WORK_Z + 0.0062, 0.0046), (WORK_Z + 0.0069, 0.0038)],
+               6, M_BRIGHT, rotation=random.uniform(0, PI), smooth=False)
 
 rail_geometry_end = len(verts)
-
-
-# ---------------------------------------------------------------------------
-# Two low stainless end stops
-# ---------------------------------------------------------------------------
-
-stop_geometry_start = len(verts)
-
-STOP_CENTER_Y = 0.6560
-STOP_HALF_Y = 0.0100
-STOP_CENTER_X = 0.3200
-
-for sy in (-1, 1):
-    origin = (STOP_CENTER_X, sy * STOP_CENTER_Y, 0.0)
-    stop_profile = [
-        (0.00125, 0.96965),
-        (0.00000, 0.97110),
-        (0.00000, 0.97950),
-        (0.00065, 0.98280),
-        (0.00225, 0.98565),
-        (0.00410, 0.98730),
-        (0.00590, OVERALL_Z)
-    ]
-    rings = [
-        rect_ring(origin, AXIS_Z,
-                  0.0250 - inset, STOP_HALF_Y - inset,
-                  max(0.0015, 0.0069 - inset * 0.77),
-                  height, segments=3)
-        for inset, height in stop_profile
-    ]
-    solid_loft(rings, M_APRON,
-               side_mats=[M_UNDER, M_APRON, M_APRON,
-                          M_BRIGHT, M_BRIGHT, M_BRIGHT],
-               bottom=M_UNDER, top=M_BRIGHT,
-               smooth=[True, False, True, True, True, True],
-               bottom_density=0.18, top_density=2.4)
-
-stop_geometry_end = len(verts)
 
 
 # ---------------------------------------------------------------------------
@@ -1916,42 +1690,11 @@ assert max(verts[i][2] for ring in top_rings for i in ring) <= (
     RIM_Z + tolerance)
 
 rail_points = verts[rail_geometry_start:rail_geometry_end]
-
-assert abs(min(p[0] for p in rail_points) - RAIL_MIN_X) < tolerance
-assert abs(max(p[0] for p in rail_points) - RAIL_MAX_X) < tolerance
 assert abs(min(p[1] for p in rail_points) + RAIL_HALF_LENGTH) < tolerance
 assert abs(max(p[1] for p in rail_points) - RAIL_HALF_LENGTH) < tolerance
-assert max(p[2] for p in rail_points) <= RAIL_Z + tolerance
-
-for ring in rail_rings:
-    right_lip = verts[ring[16]]
-    right_floor = verts[ring[17]]
-    left_floor = verts[ring[18]]
-    left_lip = verts[ring[19]]
-
-    assert abs(right_lip[0] - CHANNEL_RIGHT) < tolerance
-    assert abs(left_lip[0] - CHANNEL_LEFT) < tolerance
-    assert abs(right_floor[0] - CHANNEL_RIGHT) < tolerance
-    assert abs(left_floor[0] - CHANNEL_LEFT) < tolerance
-    assert abs(right_floor[2] - CHANNEL_FLOOR) < tolerance
-    assert abs(left_floor[2] - CHANNEL_FLOOR) < tolerance
-    assert abs(right_lip[2] - RAIL_Z) < tolerance
-    assert abs(left_lip[2] - RAIL_Z) < tolerance
-    assert abs(right_lip[0] - left_lip[0] - CHANNEL_WIDTH) < tolerance
-    assert abs((right_lip[0] + left_lip[0]) * 0.5 - CHANNEL_X) < tolerance
-
 for px, py, pz in rail_points:
     if CHANNEL_LEFT + tolerance < px < CHANNEL_RIGHT - tolerance:
         assert pz <= CHANNEL_FLOOR + tolerance
-
-for px, py, pz in verts[stop_geometry_start:stop_geometry_end]:
-    assert abs(py) > 0.640
-    assert pz <= OVERALL_Z + tolerance
-
-for p in coords:
-    if p.z > RAIL_Z + tolerance:
-        assert abs(p.y) > 0.640
-        assert RAIL_MIN_X - tolerance <= p.x <= RAIL_MAX_X + tolerance
 
 for poly in mesh.polygons:
     points = [mesh.vertices[i].co for i in poly.vertices]

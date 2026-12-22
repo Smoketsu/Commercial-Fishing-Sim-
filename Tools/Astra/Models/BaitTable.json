@@ -5,11 +5,11 @@
   ],
   "tris": 15000,
   "stats": {
-    "triangles": 13570,
+    "triangles": 14094,
     "width_m": 0.89,
     "depth_m": 1.44,
-    "height_m": 0.988,
+    "height_m": 0.978,
     "base_z_m": 0.0,
-    "texture_used": 0.798
+    "texture_used": 0.79
   }
 }
