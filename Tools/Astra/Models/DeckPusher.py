@@ -267,12 +267,21 @@ def plastic(c, seed, base, faded, stain=(.075, .062, .030), low=0.0, sun=.5, wet
     weathered(p, c, colour, p.x * 0.0, rough, height, wobble, wet)
 
 
-def rubber(c, seed, colour=(.013, .014, .015), worn=(.060, .062, .060), wet=1.0):
+def rubber(c, seed, colour=(.013, .014, .015), worn=(.060, .062, .060), wet=1.0, ribs=None):
+    """ribs: (number, height of the axle) for a wheel whose axle runs along X; they are worn away in the middle of the groove."""
     p = Paint(c.m, seed)
     broad, mid, fine = p.noise(.10, 2), p.noise(.022, 4, .62), p.noise(.006, 4, .68)
     rub = p.lines(c.edges + c.knocks, p.here) * 3.0 * mid.smooth(.38, .58)
     tone = p.mix(((mid * .5 + fine * .3 + broad * .2).smooth(.42, .64) * .6).high(rub.low(1.0)), colour, worn)
-    weathered(p, c, tone, p.x * 0.0, .66 - rub * .28 + (fine - .5) * .25, mid * .0006 + fine * .0002, p.here, wet)
+    height = mid * .0006 + fine * .0002
+    if ribs:
+        turn = (p.z - ribs[1]).op("ARCTAN2", p.y) * float(ribs[0])
+        left = (p.x * p.x).smooth(.00012, .00075) * (mid * .7 + broad * .3).smooth(.36, .52) # what wear has left of them
+        rib = turn.op("COSINE").smooth(-.45, .35)
+        tone = p.mix(left * (1.0 - rib) * .75, tone, tuple(v * .35 for v in colour))
+        tone = p.mix(left * rib * .30, tone, worn)
+        height = height + left * rib * .0024
+    weathered(p, c, tone, p.x * 0.0, .66 - rub * .28 + (fine - .5) * .25, height, p.here, wet)
 
 
 def cordage(c, seed, tan=(.23, .135, .055), tar=(.060, .034, .015), pale=(.40, .29, .155), strands=3, lay=.026):
@@ -504,7 +513,7 @@ build(pts, faces, "edge", black, angle=40)
 prism([(-.735, .036), (.735, .036), (.738, .040), (.738, .055), (.735, .059), (-.735, .059), (-.738, .055), (-.738, .040)], -.8640, -.8580, "Y", "clamp bar", steel, bevel=.0012, steps=1)
 for i in range(9):
     x = -.68 + i * .17
-    bolt((x, -.8640, .0475), (0, -1, 0), .0068, iron, steel)
+    bolt((x, -.8640, .0475), (0, -1, 0), .0068, iron)
     pale.run((x + .004, -.842, .034 + .10), .05, .008, .35)
 
 # back rail, socket and braces
@@ -516,7 +525,7 @@ way = (B - A).normalized()
 lathe([(.0250, -.022), (.0265, -.020), (.0265, .130), (.0240, .133), (.0185, .133)], 18, "socket", steel, Matrix.Translation(A) @ way.to_track_quat("Z", "Y").to_matrix().to_4x4())
 bolt(A + way * .085 + Vector((.0262, 0, 0)), (1, 0, 0), .0065, iron)
 bolt(A + way * .085 - Vector((.0262, 0, 0)), (-1, 0, 0), .0065, iron)
-tube([A, A + way * .3, A + way * .6, A + way * .88, B], .0185, "handle", steel, 14)
+tube([A, A + way * .3, A + way * .6, A + way * .88, B], .0185, "handle", steel, 12)
 for s in (-1, 1):
     end = Vector((s * .44, -.812, .112))
     up = A + way * .40
@@ -527,17 +536,17 @@ lathe([(.0184, -.024), (.0225, -.024), (.0225, .024), (.0184, .024)], 16, "brace
 
 # grip bar with two rubber grips, 0.54 m across, 1.15 m up
 G = Vector((0, -.300, 1.150))
-tube([G + Vector((x, 0, 0)) for x in (-.262, 0, .262)], .0165, "grip bar", steel, 14)
+tube([G + Vector((x, 0, 0)) for x in (-.262, 0, .262)], .0165, "grip bar", steel, 12)
 ring = lambda q, axis, r: [q + (Matrix.Rotation(t, 4, axis) @ axis.orthogonal().normalized()) * r for t in (math.tau * i / 14 for i in range(14))]
 tube(ring(G - way * .016, way, .0200), .0045, "weld", seam, 6, closed=True, lump=.25)
 for s in (-1, 1):
     m = Matrix.Translation(G + Vector((s * .118, 0, 0))) @ (ACROSS if s > 0 else Matrix.Rotation(-math.pi / 2, 4, "Y"))
     rows = [(.0166, 0), (.0225, .001), (.0232, .006), (.0205, .010)]
-    for i in range(7):
-        z = .018 + i * .0165
-        rows += [(.0205, z), (.0214, z + .005), (.0205, z + .010)]
+    for i in range(6):
+        z = .018 + i * .0195
+        rows += [(.0203, z), (.0216, z + .008)]
     rows += [(.0215, .140), (.0225, .148), (.0190, .152), (0, .152)]
-    lathe(rows, 14, "grip", black, m, angle=50)
+    lathe(rows, 11, "grip", black, m, angle=50)
     for x in (.02, .06, .10):
         black.edge(G + Vector((s * (.118 + x), .004, .021)), G + Vector((s * (.150 + x), .004, .021)), .018, rnd.choice((.2, .32)))
 B0 = A + way * .72
