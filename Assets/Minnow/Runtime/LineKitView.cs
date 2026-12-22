@@ -85,12 +85,11 @@ namespace Minnow
                 }
                 for(int i=0;i<3;i++)NetRigView.Pipe(root,rope,mid+Y*(.06f+i*.09f),mid+Y*(.13f+i*.09f),.2f-.015f*i);
             }
-            Transform Buoy(string name,Material flag)
+            // model: the marker with the right flag colour. Its float sits .32 m up, and its flag must point along +X.
+            Transform Buoy(string name,string model)
             {
                 var t=NetRigView.Group(root,name,Vector3.zero);
-                NetRigView.Part(t,PrimitiveType.Sphere,orange,Y*.05f,new Vector3(.4f,.5f,.4f));
-                NetRigView.Pipe(t,iron,Y*.25f,Y*1.3f,.014f);
-                NetRigView.Part(t,PrimitiveType.Cube,flag,Y*1.15f+X*.14f,new Vector3(.28f,.2f,.02f));
+                view.AddGear(model,t,-Y*.32f,180);
                 return t;
             }
             Transform Weight(string name)
@@ -99,7 +98,7 @@ namespace Minnow
                 NetRigView.Pipe(t,iron,-Y*.15f,Y*.15f,.06f);NetRigView.Pipe(t,gold,Y*.15f,Y*.19f,.02f);
                 return t;
             }
-            floatA=Buoy("First marker",gold);floatB=Buoy("Second marker",white);
+            floatA=Buoy("First marker","FlagBuoy");floatB=Buoy("Second marker","FlagBuoyWhite");
             weightA=Weight("First weight");weightB=Weight("Second weight");
             for(int i=0;i<Hooks;i++)
             {

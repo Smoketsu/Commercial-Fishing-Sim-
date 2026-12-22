@@ -142,10 +142,7 @@ namespace Minnow
             var web=webRoot.gameObject.AddComponent<MeshRenderer>();
             web.sharedMaterial=twine;web.shadowCastingMode=ShadowCastingMode.Off;
             marker=Group(root,"Return marker",Vector3.zero);
-            Part(marker,PrimitiveType.Sphere,orange,Y*.08f,new Vector3(.52f,.66f,.52f));
-            Pipe(marker,white,Y*.035f,Y*.144f,.262f);
-            Pipe(marker,iron,Y*.37f,Y*1.41f,.018f);
-            Part(marker,PrimitiveType.Cube,gold,Y*1.23f+X*.18f,new Vector3(.36f,.23f,.035f));
+            view.AddGear("FlagBuoy",marker,-Y*.32f,180);              // Float at the net's end, flag along +X.
             for(int i=0;i<NetGear.MaxNodes;i++)
             {
                 floats[i]=Part(webRoot,PrimitiveType.Sphere,i%5==0?gold:orange,Vector3.zero,new Vector3(.18f,.18f,.235f));
