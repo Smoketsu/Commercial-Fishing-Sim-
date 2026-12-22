@@ -244,6 +244,18 @@ namespace Minnow.LiveCatch
         };
         static string Seconds(int ticks) => Mathf.CeilToInt(ticks / (float)TankState.Hz) + " s";
 
+        GUIStyle dark; // White text on a nearly solid dark box, readable over any background.
+        void Panel(Rect at, string text)
+        {
+            if (dark == null)
+            {
+                var back = new Texture2D(1, 1); // One pixel stretched over the box.
+                back.SetPixel(0, 0, new Color(.03f, .07f, .09f, .9f)); back.Apply();
+                dark = new GUIStyle(GUI.skin.box);
+                dark.normal.background = back; dark.normal.textColor = Color.white;
+            }
+            GUI.Box(at, text, dark);
+        }
         void OnGUI()
         {
             float w = Screen.width, h = Screen.height;
@@ -270,7 +282,7 @@ namespace Minnow.LiveCatch
                 GUILayout.EndArea();
                 return;
             }
-            if (seat < 0) { GUI.Box(new Rect(12, 12, 260, 28), Stale ? "LINK LOST" : "Waiting for the host"); return; }
+            if (seat < 0) { Panel(new Rect(12, 12, 260, 28), Stale ? "LINK LOST" : "Waiting for the host"); return; }
 
             // Top left: the tank at a glance. Words carry the meaning, so no colour is needed.
             string water = view.Flow == FlowSource.Main ? "WATER MOVING" :
@@ -284,7 +296,7 @@ namespace Minnow.LiveCatch
                 text += $"\nSlot {i + 1}: " + (lot < 0 ? "empty" : view.Lots[lot].Grade + "% value" + (view.Lots[lot].Latched ? "" : ", LATCH OPEN") +
                     (!view.Lots[lot].Halved && view.Lots[lot].NoFlow > 0 && view.Wet(view.Lots[lot]) ? $", recovering {Seconds(view.Lots[lot].NoFlow)}" : ""));
             }
-            GUI.Box(new Rect(12, 12, 330, 118), text);
+            Panel(new Rect(12, 12, 330, 118), text);
 
             int waiting = 0; // Baskets still in the pot.
             string receipt = "Landed baskets (test value, not a sale)";
@@ -295,7 +307,7 @@ namespace Minnow.LiveCatch
                 receipt += $"\nLot {l.Operation & 255}: ${l.BaseCents / 100f:0.00}" +
                     (l.Halved ? $" less tank loss ${(l.BaseCents - l.Cents) / 100f:0.00}" : "") + $" = ${l.Cents / 100f:0.00}";
             }
-            GUI.Box(new Rect(w - 412, 12, 400, 118), $"Baskets waiting in the pot: {waiting}\n" + receipt);
+            Panel(new Rect(w - 412, 12, 400, 118), $"Baskets waiting in the pot: {waiting}\n" + receipt);
 
             if (TankState.Near(view.Crew[seat].Position, TankState.Panel))
             {
@@ -306,18 +318,18 @@ namespace Minnow.LiveCatch
                     board += $"\n{i + 1}  {Circuits[i]} ({TankState.Units(c)}): " +
                         ((view.On & c) != 0 ? "on" : (view.Want & c) != 0 ? "WAITING" : "off");
                 }
-                GUI.Box(new Rect(12, 140, 240, 170), board + $"\n8  Heat goes to the {(view.HeatToBrake ? "brake" : "cabin")}");
+                Panel(new Rect(12, 140, 240, 170), board + $"\n8  Heat goes to the {(view.HeatToBrake ? "brake" : "cabin")}");
             }
             var use = view.Suggest(seat, false, Ahead); // What E would do here.
             var lift = view.Suggest(seat, true, Ahead); // What F would do here.
             string keys = Prompt(view, use), other = Prompt(view, lift);
             string line = (keys == "" ? "" : "E  " + keys) + (other == "" || lift.Verb == use.Verb ? "" : "      F  " + other);
-            GUI.Box(new Rect(w * .5f - 260, h - 96, 520, 28), line);
-            if (Time.unscaledTime < captionUntil) GUI.Box(new Rect(w * .5f - 260, h * .22f, 520, 28), caption);
+            Panel(new Rect(w * .5f - 260, h - 96, 520, 28), line);
+            if (Time.unscaledTime < captionUntil) Panel(new Rect(w * .5f - 260, h * .22f, 520, 28), caption);
             if (view.CallAt > 0 && view.Tick - view.CallAt < 4 * TankState.Hz)
-                GUI.Box(new Rect(w * .5f - 260, h * .22f + 34, 520, 28),
+                Panel(new Rect(w * .5f - 260, h * .22f + 34, 520, 28),
                     $"Crew {view.CallBy + 1}: " + (view.Call == Verb.CallHold ? "HOLD the next basket" : "A slot is open, send one"));
-            GUI.Box(new Rect(12, h - 60, w - 24, 48), "WASD walk    E use    F lift or set down    Q call hold    R call open slot    F3 view    Esc menu\n" +
+            Panel(new Rect(12, h - 60, w - 24, 48), "WASD walk    E use    F lift or set down    Q call hold    R call open slot    F3 view    Esc menu\n" +
                 (net.IsHost ? $"Host: F5 power off 59 s    F6 power off 60 s    F7 block return    F8 reset    Shift+F8 reset with a full tank    F9 backup rank {rank}" : ""));
         }
     }

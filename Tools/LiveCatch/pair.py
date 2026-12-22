@@ -2,7 +2,7 @@
 
   python Tools/LiveCatch/pair.py Build/LiveCatch/LiveCatch.exe C:/TankRuns/one
 
-Needs a new or empty output folder. Takes about four minutes. Saves a result, pictures and an event log for each window.
+Needs a new or empty output folder. Takes about three minutes. Saves a result, pictures and an event log for each window.
 """
 import argparse
 from pathlib import Path

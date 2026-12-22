@@ -4,6 +4,7 @@ using Unity.Netcode;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
 using Object = UnityEngine.Object;
 
 namespace Minnow.Editor
@@ -15,7 +16,7 @@ namespace Minnow.Editor
         public const string Scene = Dir + "/LiveCatch.unity";  // The practice scene.
         public const ushort Protocol = 2323;                   // Refuses a player running another trial.
         // Colours in the order TankDeck names them: Steel, Dark, Amber, Blue, Pale, Rubber, Water, Crab, Red.
-        static readonly string[] Colors = { "405863", "1A2C35", "FFAF28", "28B5E4", "CDDFDA", "223638", "1B6F86", "B5482A", "D8402F" };
+        static readonly string[] Colors = { "405863", "1A2C35", "FFAF28", "28B5E4", "CDDFDA", "223638", "2FA9C8", "B5482A", "D8402F" };
 
         [MenuItem("Minnow/Live crab tank/Generate practice deck")]
         public static void Generate()
@@ -55,6 +56,14 @@ namespace Minnow.Editor
             if (trial.inlet) trial.inlet.gameObject.SetActive(false);
             trial.vessel.gameObject.SetActive(false);
             Object.DestroyImmediate(trial.gameObject);
+            // Soft light from behind the sun, without shadows, so the shaded side of the tank room can be read.
+            var fill = new GameObject("Shade fill").AddComponent<Light>();
+            fill.type = LightType.Directional;
+            if (!fill.GetComponent<HDAdditionalLightData>()) fill.gameObject.AddComponent<HDAdditionalLightData>();
+            fill.transform.rotation = Quaternion.Euler(40, 151, 0);
+            fill.shadows = LightShadows.None;
+            fill.lightUnit = UnityEngine.Rendering.LightUnit.Lux;
+            fill.intensity = 14000; // Lux. The sun is 72,000.
             deck.paint = Array.ConvertAll(Colors, Paint);
             EditorUtility.SetDirty(deck);
             if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Practice save");

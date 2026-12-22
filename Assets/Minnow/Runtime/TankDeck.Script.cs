@@ -147,7 +147,7 @@ namespace Minnow.LiveCatch
             yield return Until(() => view.Blocked, 60, "blocked pipe");
             yield return Walk(Corner);
             Look(new Vector2(3.05f, 20.9f), .4f); yield return Shot("pump-runs-blocked");
-            Look(Spot(TankState.Hatch) + new Vector2(-.9f, .95f), .6f); yield return Shot("glass-still");
+            Look(Spot(TankState.Hatch), 1.3f); yield return Shot("wheel-still");
             yield return Walk(AtValve);
             yield return Do(Verb.ClearReturn, 0, Answer.Done);
             Need(view.Flow == FlowSource.Main, "water did not return with the valve");
