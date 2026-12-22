@@ -94,8 +94,27 @@ namespace Minnow.Editor
         // pots: the Northbound pot scene, or null when there is none.
         static void Package(bool release,string pots)
         {
-            if(EditorApplication.isPlayingOrWillChangePlaymode)return;
-            if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
+            var menu=MakeMenu(release,pots);
+            if(menu==null)return;
+            string folder=release?"Build/Release":"Build/AllTrials"; // inside the Unity project
+            System.IO.Directory.CreateDirectory(folder);
+            var report=BuildPipeline.BuildPlayer(new[]{Menu}.Concat(menu.scenes).ToArray(),folder+"/Minnow.exe",
+                BuildTarget.StandaloneWindows64,release?BuildOptions.None:BuildOptions.Development);
+            if(report.summary.result!=UnityEditor.Build.Reporting.BuildResult.Succeeded)
+                throw new System.InvalidOperationException("All trials build failed. Inspect the Console.");
+            Debug.Log((release?"Release":"All trials")+" built: "+string.Join(", ",menu.titles));
+        }
+
+        [MenuItem("Minnow/Make the main menu scene")]
+        public static void MenuOnly(){MakeMenu(false,Pots());}
+
+        /// <summary>Saves the main menu's scene and returns its menu, or null when the editor is busy or the person cancelled.</summary>
+        /// <param name="release">True stops when any trial has no scene.</param>
+        /// <param name="pots">The Northbound pot scene, or null when there is none.</param>
+        public static TrialMenu MakeMenu(bool release,string pots)
+        {
+            if(EditorApplication.isPlayingOrWillChangePlaymode)return null;
+            if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return null;
             var found=new List<string[]>();
             foreach(var t in Trials)
             {
@@ -115,14 +134,10 @@ namespace Minnow.Editor
             menu.titles=found.Select(f=>f[0]).ToArray();
             menu.notes=found.Select(f=>f[1]).ToArray();
             menu.scenes=found.Select(f=>f[2]).ToArray();
+            menu.creator=CrewArt.Studio(cam);
+            AssetDatabase.SaveAssets();                          // The crew's materials and the studio light.
             if(!EditorSceneManager.SaveScene(scene,Menu))throw new System.InvalidOperationException("Cannot save the trial menu");
-            string folder=release?"Build/Release":"Build/AllTrials"; // inside the Unity project
-            System.IO.Directory.CreateDirectory(folder);
-            var report=BuildPipeline.BuildPlayer(new[]{Menu}.Concat(menu.scenes).ToArray(),folder+"/Minnow.exe",
-                BuildTarget.StandaloneWindows64,release?BuildOptions.None:BuildOptions.Development);
-            if(report.summary.result!=UnityEditor.Build.Reporting.BuildResult.Succeeded)
-                throw new System.InvalidOperationException("All trials build failed. Inspect the Console.");
-            Debug.Log((release?"Release":"All trials")+" built: "+string.Join(", ",menu.titles));
+            return menu;
         }
     }
 }
