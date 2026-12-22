@@ -15,7 +15,7 @@ materials = []
 
 
 # ---------------------------------------------------------------------------
-# Bake-compatible procedural material utilities
+# Procedural material utilities
 # ---------------------------------------------------------------------------
 
 class Field:
@@ -48,7 +48,7 @@ class Field:
         return self.s.math("DIVIDE", other, self)
 
     def __neg__(self):
-        return self.s.math("MULTIPLY", self, -1.0)
+        return self * -1.0
 
     def __abs__(self):
         return self.s.math("ABSOLUTE", self)
@@ -64,8 +64,8 @@ class Surface:
         self.nodes.clear()
         self.columns = {}
 
-        out = self.node("ShaderNodeOutputMaterial", 25)
-        self.bsdf = self.node("ShaderNodeBsdfPrincipled", 24)
+        out = self.node("ShaderNodeOutputMaterial", 27)
+        self.bsdf = self.node("ShaderNodeBsdfPrincipled", 26)
         self.links.new(self.bsdf.outputs["BSDF"], out.inputs["Surface"])
 
         geo = self.node("ShaderNodeNewGeometry", 0)
@@ -75,7 +75,7 @@ class Surface:
     def node(self, kind, column=5):
         n = self.nodes.new(kind)
         row = self.columns.get(column, 0)
-        n.location = (column * 230, -row * 220)
+        n.location = (column * 240, -row * 215)
         self.columns[column] = row + 1
         return n
 
@@ -125,13 +125,13 @@ class Surface:
     def max_all(self, values):
         values = list(values)
         while len(values) > 1:
-            next_values = []
+            merged = []
             for i in range(0, len(values), 2):
                 if i + 1 < len(values):
-                    next_values.append(self.maximum(values[i], values[i + 1]))
+                    merged.append(self.maximum(values[i], values[i + 1]))
                 else:
-                    next_values.append(values[i])
-            values = next_values
+                    merged.append(values[i])
+            values = merged
         return values[0]
 
     def sqrt(self, a):
@@ -143,10 +143,10 @@ class Surface:
     def smooth(self, value, low, high):
         n = self.node("ShaderNodeMapRange", 10)
         n.clamp = True
-        n.interpolation_type = 'SMOOTHERSTEP'
+        n.interpolation_type = 'SMOOTHSTEP'
         self.put(n.inputs["Value"], value)
-        n.inputs["From Min"].default_value = low
-        n.inputs["From Max"].default_value = high
+        self.put(n.inputs["From Min"], low)
+        self.put(n.inputs["From Max"], high)
         n.inputs["To Min"].default_value = 0.0
         n.inputs["To Max"].default_value = 1.0
         return Field(self, n.outputs["Result"])
@@ -164,24 +164,28 @@ class Surface:
         dy = y - cy
         return self.sqrt(dx * dx + dy * dy)
 
-    def vec(self, op, a, b=None):
+    def vec(self, operation, a, b=None):
         n = self.node("ShaderNodeVectorMath", 3)
-        n.operation = op
+        n.operation = operation
         self.put(n.inputs[0], a)
         if b is not None:
             self.put(n.inputs[1], b)
-        if op in {'DOT_PRODUCT', 'DISTANCE', 'LENGTH'}:
+        if operation in {'DOT_PRODUCT', 'DISTANCE', 'LENGTH'}:
             return Field(self, n.outputs["Value"])
         return n.outputs["Vector"]
 
     def scaled(self, factors, p=None):
-        return self.vec("MULTIPLY", self.p if p is None else p, factors)
+        return self.vec(
+            "MULTIPLY", self.p if p is None else p, factors
+        )
 
     def offset(self, vector, p=None):
         return self.vec("ADD", self.p if p is None else p, vector)
 
     def dot(self, vector, p=None):
-        return self.vec("DOT_PRODUCT", self.p if p is None else p, vector)
+        return self.vec(
+            "DOT_PRODUCT", self.p if p is None else p, vector
+        )
 
     def rotate(self, angle, p=None):
         n = self.node("ShaderNodeVectorRotate", 3)
@@ -202,14 +206,16 @@ class Surface:
         n.inputs["Distortion"].default_value = distortion
         return Field(self, n.outputs["Fac"])
 
-    def cells(self, scale, p=None, dimensions='3D'):
+    def cells(self, scale, p=None):
         n = self.node("ShaderNodeTexVoronoi", 5)
-        n.voronoi_dimensions = dimensions
+        n.voronoi_dimensions = '3D'
         n.feature = 'F1'
         self.put(n.inputs["Vector"], self.p if p is None else p)
         n.inputs["Scale"].default_value = scale
         n.inputs["Randomness"].default_value = 1.0
-        return Field(self, n.outputs["Distance"]), self.split(n.outputs["Color"])
+        return Field(self, n.outputs["Distance"]), self.split(
+            n.outputs["Color"]
+        )
 
     def random_triplet(self, seed):
         n = self.node("ShaderNodeTexWhiteNoise", 6)
@@ -227,7 +233,7 @@ class Surface:
         self.put(n.inputs[7], b)
         return n.outputs[2]
 
-    def bump(self, height, distance, strength, previous=None, col=20):
+    def bump(self, height, distance, strength, previous=None, col=21):
         n = self.node("ShaderNodeBump", col)
         self.put(n.inputs["Height"], height)
         n.inputs["Distance"].default_value = distance
@@ -249,11 +255,11 @@ class Surface:
 
 
 # ---------------------------------------------------------------------------
-# Directional, weathered marine stainless steel
+# Brushed marine stainless
 # ---------------------------------------------------------------------------
 
 def stainless():
-    s = Surface("316L | Worked marine stainless steel")
+    s = Surface("316L | Worked Atlantic stainless")
     x, y, z = s.x, s.y, s.z
     ax, ay = abs(x), abs(y)
 
@@ -261,126 +267,151 @@ def stainless():
     brightness, base_rough, fabrication = s.split(
         s.attribute("SteelFinish")
     )
-    rail, trough, hardware = s.split(s.attribute("FabricationRegion"))
+    rail, trough, hardware = s.split(
+        s.attribute("FabricationRegion")
+    )
 
     turned = s.smooth(-fabrication, 0.1, 0.9)
     welded = s.smooth(fabrication, 0.1, 0.9)
 
-    broad = s.noise(4.6, 3.0, 0.55, 0.13)
-    patches = s.noise(19.5, 3.6, 0.62, 0.32)
-    fine = s.noise(510.0, 2.2, 0.56)
-    granular = s.noise(137.0, 2.7, 0.61, 0.20)
+    broad = s.noise(4.1, 2.8, 0.53, 0.13)
+    patches = s.noise(17.5, 3.4, 0.58, 0.28)
+    granular = s.noise(131.0, 2.7, 0.59, 0.14)
 
-    # Local longitudinal grain follows each tube, sheet and brace.
+    drain_distance = s.distance(x, y, 0.245, -0.336)
+    drain_fitting = (
+        (1.0 - s.smooth(drain_distance, 0.036, 0.040))
+        * s.band(z, 0.824, 0.005, 0.012)
+    )
+
+    clean_trough = s.maximum(trough, drain_fitting)
+    ordinary = 1.0 - clean_trough
+
     drawn_fine = s.noise(
-        1.0, 2.1, 0.52, 0.035,
-        s.scaled((890.0, 890.0, 15.0), mill)
+        1.0, 1.8, 0.47, 0.012,
+        s.scaled((710.0, 710.0, 12.0), mill)
     )
     drawn_medium = s.noise(
-        1.0, 2.3, 0.56, 0.065,
-        s.scaled((178.0, 178.0, 5.7), mill)
+        1.0, 2.1, 0.49, 0.023,
+        s.scaled((263.0, 263.0, 7.5), mill)
     )
     drawn_long = s.noise(
-        1.0, 2.1, 0.53, 0.035,
-        s.scaled((63.0, 63.0, 3.5), mill)
+        1.0, 2.1, 0.51, 0.022,
+        s.scaled((87.0, 87.0, 4.8), mill)
     )
 
     lathe_fine = s.noise(
-        1.0, 2.0, 0.52, 0.025,
-        s.scaled((18.0, 18.0, 930.0), mill)
+        1.0, 1.8, 0.48, 0.012,
+        s.scaled((8.0, 8.0, 730.0), mill)
     )
     lathe_medium = s.noise(
-        1.0, 2.2, 0.54, 0.025,
-        s.scaled((8.0, 8.0, 205.0), mill)
+        1.0, 2.1, 0.51, 0.017,
+        s.scaled((5.0, 5.0, 260.0), mill)
     )
 
     grain = drawn_fine * (1.0 - turned) + lathe_fine * turned
     medium = drawn_medium * (1.0 - turned) + lathe_medium * turned
 
-    grind = s.noise(235.0, 3.1, 0.64, 0.27)
+    grind = s.noise(
+        1.0, 2.7, 0.56, 0.15,
+        s.scaled((235.0, 235.0, 52.0), mill)
+    )
     grain = grain * (1.0 - welded) + grind * welded
 
-    # Broad hand-wiped arcs with overlapping fields of abrasive grain.
+    brushed = s.sat(
+        0.50 + (medium - 0.5) * 1.28
+        + (grain - 0.5) * 0.66
+        + (drawn_long - 0.5) * 0.43
+    )
+
+    brush_lines = (
+        s.smooth(medium, 0.57, 0.70)
+        * (0.37 + drawn_long * 0.63)
+    )
+
+    # Short overlapping arcs from abrasive pads and cleaning cloths.
     arc_layers = []
     wipe_layers = []
 
     for frequency, phase_scale, shift in (
-        (4.2, 171.0, (0.142, -0.201, 0.137)),
-        (6.3, 132.0, (-0.311, 0.426, -0.251)),
+        (3.7, 175.0, (0.142, -0.201, 0.137)),
+        (5.2, 137.0, (-0.311, 0.426, -0.251)),
+        (7.1, 109.0, (0.387, 0.122, -0.403)),
     ):
         wp = s.offset(shift)
-        radius, random_values = s.cells(frequency, wp)
-        r0, r1, r2 = random_values
+        radius, (r0, r1, r2) = s.cells(frequency, wp)
+        irregular = s.noise(10.5, 2.0, 0.52, 0.12, wp)
 
-        irregular = s.noise(13.5, 2.4, 0.54, 0.18, wp)
-        phase = radius * phase_scale + irregular * 5.2 + r1 * 2.4
-
+        phase = radius * phase_scale + irregular * 3.4 + r1 * 5.3
         coverage = (
-            s.smooth(s.noise(7.8, 3.2, 0.58, 0.26, wp), 0.37, 0.64)
-            * (1.0 - s.smooth(radius, 0.43, 0.76))
-            * (0.44 + r0 * 0.56)
+            s.smooth(s.noise(6.6, 2.5, 0.55, 0.21, wp), 0.38, 0.63)
+            * (1.0 - s.smooth(radius, 0.35, 0.64))
+            * (0.33 + r0 * 0.67)
         )
 
         arc_layers.append(
-            s.smooth(s.sine(phase), 0.52, 0.98) * coverage
+            s.smooth(s.sine(phase), 0.65, 0.98) * coverage
         )
         wipe_layers.append(
-            (0.5 + 0.5 * s.sine(phase * 0.139 + r2 * 3.1))
+            (0.5 + 0.5 * s.sine(phase * 0.115 + r2 * 3.1))
             * coverage
         )
 
-    arcs = s.max_all(arc_layers)
-    wipes = s.max_all(wipe_layers)
+    arcs = s.max_all(arc_layers) * ordinary
+    wipes = s.max_all(wipe_layers) * ordinary
 
     runs = s.noise(
-        1.0, 3.4, 0.59, 0.29,
-        s.scaled((83.0, 83.0, 7.2))
+        1.0, 3.1, 0.58, 0.20,
+        s.scaled((71.0, 71.0, 5.4))
     )
-    run_mask = s.smooth(runs, 0.50, 0.705) * s.smooth(broad, 0.36, 0.64)
+    run_mask = (
+        s.smooth(runs, 0.50, 0.703)
+        * s.smooth(broad, 0.35, 0.62)
+        * ordinary
+    )
 
-    # Evaporation spots with soft central deposits and irregular rims.
     spot_layers = []
     rim_layers = []
 
     for frequency, radius, shift in (
-        (31.0, 0.263, (0.101, -0.211, 0.417)),
-        (57.0, 0.215, (-0.427, 0.331, 0.519)),
+        (19.0, 0.226, (0.101, -0.211, 0.417)),
+        (36.0, 0.188, (-0.427, 0.331, 0.519)),
     ):
         sp = s.offset(shift)
         d, (r0, r1, r2) = s.cells(frequency, sp)
-        d = d / (radius * (0.71 + 0.72 * r0))
-        d = d + (granular - 0.5) * 0.24
+        d = d / (radius * (0.72 + 0.66 * r0))
+        d = d + (granular - 0.5) * 0.15
+        keep = s.smooth(r1, 0.50, 0.77) * (0.53 + r2 * 0.47)
+        spot_layers.append((1.0 - s.smooth(d, 0.65, 1.06)) * keep)
+        rim_layers.append(s.band(d, 0.945, 0.025, 0.18) * keep)
 
-        keep = s.smooth(r1, 0.40, 0.67) * (0.48 + r2 * 0.52)
-        spot_layers.append((1.0 - s.smooth(d, 0.56, 1.095)) * keep)
-        rim_layers.append(s.band(d, 0.92, 0.015, 0.24) * keep)
+    spots = s.max_all(spot_layers) * ordinary
+    spot_rims = s.max_all(rim_layers) * ordinary
 
-    spots = s.max_all(spot_layers)
-    spot_rims = s.max_all(rim_layers)
-
-    # Localised seams and contact marks.
-    # Fabrication masks prevent horizontal stains crossing unrelated parts.
-    deck = 1.0 - s.smooth(z, 0.027, 0.181)
+    deck = 1.0 - s.smooth(z, 0.045, 0.193)
     on_leg = (
-        (1.0 - s.smooth(abs(ax - 0.326), 0.026, 0.041))
-        * (1.0 - s.smooth(abs(ay - 0.250), 0.026, 0.041))
+        (1.0 - s.smooth(abs(ax - 0.326), 0.037, 0.046))
+        * (1.0 - s.smooth(abs(ay - 0.250), 0.037, 0.046))
     )
+    feet = on_leg * (1.0 - s.smooth(z, 0.107, 0.147))
 
     leg_joints = on_leg * s.max_all([
-        s.band(z, 0.750, 0.0012, 0.010),
-        s.band(z, 0.806, 0.0010, 0.009),
-        s.band(z, 0.105, 0.0007, 0.0065),
-        s.band(z, 0.080, 0.0005, 0.0050),
+        s.band(z, 0.750, 0.0012, 0.011),
+        s.band(z, 0.806, 0.0010, 0.010),
+        s.band(z, 0.105, 0.0009, 0.0085),
+        s.band(z, 0.081, 0.0008, 0.0070),
+        s.band(z, 0.065, 0.0007, 0.0050),
+        s.band(z, 0.034, 0.0007, 0.0040),
+        s.band(z, 0.011, 0.0004, 0.0040),
     ])
 
     inside_rail = rail * (1.0 - s.smooth(ax, 0.3733, 0.3750))
     outside_rail = rail * s.smooth(ax, 0.3732, 0.3750)
 
-    rail_board_seam = inside_rail * s.band(z, 0.900, 0.0008, 0.012)
+    rail_board_seam = inside_rail * s.band(z, 0.900, 0.0008, 0.013)
     rail_lower_seam = rail * s.band(z, 0.822, 0.0007, 0.006)
     rail_upper_seam = (
-        rail
-        * s.smooth(ax, 0.385, 0.392)
+        rail * s.smooth(ax, 0.385, 0.392)
         * s.band(z, 0.982, 0.0006, 0.005)
     )
 
@@ -389,108 +420,131 @@ def stainless():
         s.distance(y, z, 0.012, 0.847)
     )
     side_bolts = (
-        (1.0 - s.smooth(side_bolt_dist, 0.0074, 0.0195))
+        (1.0 - s.smooth(side_bolt_dist, 0.0074, 0.0205))
         * s.smooth(ax, 0.370, 0.375)
     )
+
     front_bolt_dist = s.distance(ax, z, 0.350, 0.849)
     front_bolts = (
         (1.0 - s.smooth(front_bolt_dist, 0.007, 0.018))
         * s.smooth(-y, 0.375, 0.383)
     )
-    bolts = s.max_all([side_bolts, front_bolts, hardware * 0.57])
 
-    # Short downward traces beneath the fasteners.
+    bolts = s.max_all([side_bolts, front_bolts, hardware * 0.62])
+
     side_trail = (
         s.maximum(
-            s.band(ay, 0.250, 0.001, 0.008),
-            s.band(y, 0.012, 0.001, 0.008)
+            s.band(ay, 0.250, 0.001, 0.007),
+            s.band(y, 0.012, 0.001, 0.007)
         )
-        * s.smooth(z, 0.820, 0.838)
+        * s.smooth(z, 0.820, 0.836)
         * (1.0 - s.smooth(z, 0.840, 0.848))
         * outside_rail
     )
 
-    # Gutter-specific masks follow the actual inclined bottom.
-    drain_distance = s.distance(x, y, 0.245, -0.336)
-
+    # Follow the actual inclined drain floor and its two internal seams.
     slope_left = s.maximum(0.19985 - x, 0.0) * (0.009 / 0.573)
     slope_right = s.maximum(x - 0.29015, 0.0) * (0.002 / 0.083)
     floor_z = 0.824 + slope_left + slope_right
+    above_floor = z - floor_z
 
     gutter_floor = (
         trough
-        * (1.0 - s.smooth(abs(z - floor_z), 0.0011, 0.006))
-        * s.smooth(y, -0.383, -0.379)
-        * (1.0 - s.smooth(y, -0.294, -0.289))
+        * (1.0 - s.smooth(abs(above_floor), 0.0010, 0.0044))
+        * s.smooth(y, -0.383, -0.3805)
+        * (1.0 - s.smooth(y, -0.292, -0.289))
+    )
+
+    wall_distance = s.minimum(abs(y + 0.381), abs(y + 0.292))
+
+    gutter_inside = (
+        trough
+        * s.smooth(y, -0.3821, -0.3807)
+        * (1.0 - s.smooth(y, -0.2916, -0.2900))
+    )
+
+    gutter_wall = (
+        gutter_inside
+        * (1.0 - s.smooth(wall_distance, 0.0014, 0.0055))
+    )
+
+    flow = s.noise(
+        1.0, 2.4, 0.49, 0.09,
+        s.scaled((4.2, 19.0, 7.0))
+    )
+    flow_long = s.noise(
+        1.0, 2.5, 0.52, 0.10,
+        s.scaled((7.5, 103.0, 12.0))
+    )
+
+    water_height = (
+        0.0092 + (flow - 0.5) * 0.0065
+        + (flow_long - 0.5) * 0.0018
+    )
+
+    waterline = (
+        gutter_wall
+        * s.band(above_floor - water_height, 0.0, 0.0006, 0.0027)
+    )
+
+    tide_stain = (
+        gutter_wall
+        * (1.0 - s.smooth(above_floor - water_height, -0.0003, 0.0042))
+        * s.smooth(above_floor, -0.002, 0.002)
     )
 
     gutter_corner = (
-        trough
-        * s.max_all([
-            s.band(y, -0.381, 0.001, 0.013),
-            s.band(y, -0.292, 0.001, 0.012),
-            s.band(ax, 0.373, 0.001, 0.014)
-        ])
-        * (1.0 - s.smooth(z - floor_z, 0.004, 0.026))
+        gutter_inside
+        * (1.0 - s.smooth(wall_distance, 0.0005, 0.013))
+        * (1.0 - s.smooth(above_floor, 0.001, 0.008))
     )
 
     drain_joint = (
-        s.band(drain_distance, 0.0367, 0.0008, 0.0075)
-        * s.band(z, 0.824, 0.0015, 0.0085)
+        s.band(drain_distance, 0.0367, 0.0008, 0.0056)
+        * s.band(z, 0.824, 0.0015, 0.0075)
     )
 
     joint = s.max_all([
         welded,
         bolts,
-        leg_joints * 0.88,
-        rail_board_seam * 0.91,
-        rail_lower_seam * 0.72,
-        rail_upper_seam * 0.55,
-        drain_joint,
-        gutter_corner * 0.81,
-        side_trail * 0.61
+        leg_joints * 0.96,
+        rail_board_seam * 0.93,
+        rail_lower_seam * 0.75,
+        rail_upper_seam * 0.57,
+        drain_joint * 0.68,
+        side_trail * 0.72
     ])
 
     accumulation = s.max_all([
-        deck * 0.83,
+        deck * 0.84,
         joint,
-        gutter_floor * 0.72,
-        inside_rail * 0.20
+        inside_rail * 0.21
     ])
 
-    # Salt haze, local crusts and tea-coloured weld discolouration.
-    salt_cloud = s.noise(11.7, 4.0, 0.65, 0.68)
-    salt_field = 0.49 * salt_cloud + 0.34 * patches + 0.17 * fine
+    salt_cloud = s.noise(9.7, 3.1, 0.60, 0.45)
+    salt_field = 0.63 * salt_cloud + 0.37 * patches
 
     haze = (
-        s.smooth(salt_field, 0.405, 0.665)
-        * (0.24 + accumulation * 0.64)
+        s.smooth(salt_field, 0.42, 0.67)
+        * (0.19 + accumulation * 0.59)
     )
     crust = (
-        s.smooth(salt_field, 0.565, 0.695)
-        * (0.17 + accumulation * 0.83)
+        s.smooth(salt_field, 0.57, 0.715)
+        * (0.15 + accumulation * 0.74)
+        * ordinary
     )
-    salt = s.sat(haze * 0.65 + crust * 0.58 + run_mask * 0.145)
+    salt = s.sat(
+        haze * 0.66 + crust * 0.35 + run_mask * 0.10
+    ) * ordinary
 
-    tea_field = s.noise(38.0, 3.7, 0.65, 0.54)
+    tea_field = s.noise(32.0, 3.1, 0.60, 0.37)
     tea = s.sat(
-        joint * (0.115 + 0.885 * s.smooth(tea_field, 0.408, 0.69))
-        + run_mask * joint * 0.27
+        joint * (0.17 + 0.83 * s.smooth(tea_field, 0.39, 0.67))
+        + run_mask * joint * 0.30
+        + feet * leg_joints * 0.25
     )
+    tea = tea * (1.0 - clean_trough * 0.76)
 
-    # Retained brown-grey debris concentrated in the trough fillets.
-    sludge = s.noise(49.0, 4.1, 0.66, 0.64)
-    sludge_fine = s.noise(261.0, 2.7, 0.63, 0.23)
-    sludge_field = 0.73 * sludge + 0.27 * sludge_fine
-
-    trapped = s.max_all([
-        gutter_floor * 0.49,
-        gutter_corner,
-        drain_joint * 0.89
-    ])
-    dirt = trapped * (0.20 + 0.80 * s.smooth(sludge_field, 0.41, 0.663))
-
-    # Irregular shallow sheet deformation without pronounced circular rims.
     dent_layers = []
 
     for side, cy, cz, ry, rz, angle, amount in (
@@ -504,11 +558,9 @@ def stainless():
         dz = z - cz
         u = (dy * cos(angle) + dz * sin(angle)) / ry
         v = (dz * cos(angle) - dy * sin(angle)) / rz
-
         u = u + (patches - 0.5) * 0.29
         v = v + (broad - 0.5) * 0.32 + u * u * 0.11
         d2 = u * u + v * v
-
         bowl = 1.0 / (1.0 + d2 * 2.65 + d2 * d2 * 1.9)
         bowl = bowl * (1.0 - s.smooth(d2, 1.4, 2.8))
         dent_layers.append(
@@ -517,98 +569,122 @@ def stainless():
 
     dents = sum(dent_layers)
 
-    tonal = (
-        medium * 0.40 + grain * 0.22
-        + broad * 0.20 + drawn_long * 0.18
+    tonal = s.sat(
+        0.49 + (brushed - 0.5) * 0.66
+        + (broad - 0.5) * 0.44 * ordinary
+        + (drawn_long - 0.5) * 0.19
     )
 
     steel_color = s.mix(
         tonal,
-        (0.285, 0.319, 0.332, 1.0),
-        (0.653, 0.674, 0.680, 1.0)
+        (0.139, 0.164, 0.176, 1.0),
+        (0.373, 0.405, 0.415, 1.0)
     )
     color = s.mix(
-        brightness, (0.025, 0.034, 0.038, 1.0), steel_color
+        brightness, (0.016, 0.023, 0.027, 1.0), steel_color
     )
     color = s.mix(
-        welded * 0.27, color, (0.335, 0.319, 0.281, 1.0)
+        brush_lines * 0.17, color, (0.099, 0.119, 0.131, 1.0)
     )
     color = s.mix(
-        arcs * 0.21, color, (0.648, 0.668, 0.673, 1.0)
+        welded * 0.25, color, (0.202, 0.190, 0.163, 1.0)
     )
     color = s.mix(
-        wipes * 0.165, color, (0.269, 0.301, 0.311, 1.0)
+        arcs * 0.36, color, (0.451, 0.479, 0.487, 1.0)
     )
     color = s.mix(
-        run_mask * 0.154, color, (0.210, 0.247, 0.254, 1.0)
+        wipes * 0.21, color, (0.110, 0.134, 0.142, 1.0)
     )
     color = s.mix(
-        spots * 0.185, color, (0.321, 0.346, 0.346, 1.0)
+        run_mask * 0.18, color, (0.104, 0.135, 0.143, 1.0)
     )
     color = s.mix(
-        spot_rims * 0.29, color, (0.619, 0.633, 0.596, 1.0)
+        spots * 0.20, color, (0.160, 0.181, 0.180, 1.0)
     )
     color = s.mix(
-        salt * 0.56, color, (0.532, 0.551, 0.533, 1.0)
+        spot_rims * 0.30, color, (0.413, 0.428, 0.393, 1.0)
     )
     color = s.mix(
-        tea * 0.66, color, (0.231, 0.119, 0.048, 1.0)
+        salt * 0.34, color, (0.344, 0.366, 0.351, 1.0)
     )
     color = s.mix(
-        dirt * 0.83, color, (0.060, 0.069, 0.046, 1.0)
-    )
-    color = s.mix(
-        dirt * sludge_fine * 0.41, color, (0.129, 0.081, 0.045, 1.0)
+        tea * 0.73, color, (0.185, 0.072, 0.024, 1.0)
     )
 
     rough = (
-        base_rough + grain * 0.079 + medium * 0.068
-        + broad * 0.043 + arcs * 0.108 + wipes * 0.097
-        + spots * 0.121 + spot_rims * 0.144
-        + salt * 0.234 + tea * 0.121 + dirt * 0.207
-        - run_mask * 0.061
+        base_rough + grain * 0.059 + medium * 0.053
+        + broad * 0.035 * ordinary
+        + brush_lines * 0.063
+        + arcs * 0.098 + wipes * 0.084
+        + spots * 0.132 + spot_rims * 0.154
+        + salt * 0.176 + tea * 0.117
+        - run_mask * 0.052
     )
 
-    metallic = 0.986 - salt * 0.39 - tea * 0.42 - dirt * 0.75
+    metallic = (
+        0.992 - salt * 0.20 - tea * 0.34
+        - spots * 0.033 - spot_rims * 0.067
+    )
 
-    normal = s.bump(1.0 - dents, 0.00115, 0.63)
-    normal = s.bump(broad, 0.00025, 0.14, normal)
-    normal = s.bump(drawn_long, 0.000081, 0.19, normal)
-    normal = s.bump(medium, 0.000065, 0.21, normal)
-    normal = s.bump(grain, 0.000029, 0.20, normal)
-    normal = s.bump(1.0 - arcs, 0.000038, 0.25, normal)
-    normal = s.bump(crust, 0.000087, 0.27, normal)
-    normal = s.bump(spot_rims, 0.000035, 0.16, normal)
-    normal = s.bump(grind * welded, 0.00027, 0.43, normal)
-    normal = s.bump(dirt * sludge_fine, 0.00018, 0.36, normal)
+    normal = s.bump(1.0 - dents, 0.00125, 0.67)
+    normal = s.bump(broad * ordinary, 0.00021, 0.13, normal)
+    normal = s.bump(drawn_long, 0.000072, 0.20, normal)
+    normal = s.bump(medium, 0.000058, 0.25, normal)
+    normal = s.bump(grain, 0.000025, 0.19, normal)
+    normal = s.bump(1.0 - arcs, 0.000041, 0.30, normal)
+    normal = s.bump(crust, 0.000074, 0.22, normal)
+    normal = s.bump(spot_rims, 0.000032, 0.17, normal)
+    normal = s.bump(
+        grind * welded * ordinary, 0.00025, 0.40, normal
+    )
 
-    # A retained wet film with an asymmetric meniscus around the outlet.
-    film_noise = s.noise(27.0, 3.2, 0.58, 0.43)
-    drainage_radius = drain_distance + (film_noise - 0.5) * 0.036
-    pool = 1.0 - s.smooth(drainage_radius, 0.041, 0.126)
+    # Continuous wet film with lengthwise flow and retained residue.
+    slime = gutter_floor * (
+        0.23 + 0.52 * flow + 0.25 * flow_long
+    )
+    trapped = s.max_all([
+        gutter_corner * (0.61 + flow * 0.39),
+        waterline * (0.72 + flow_long * 0.28),
+        tide_stain * 0.42,
+        drain_joint * (0.42 + flow * 0.30),
+    ])
 
-    wet_floor = s.maximum(gutter_floor, drain_joint)
-    film = wet_floor * pool * (0.70 + film_noise * 0.30)
+    color = s.mix(
+        slime * 0.27, color, (0.080, 0.111, 0.090, 1.0), 19
+    )
+    color = s.mix(
+        trapped * 0.69, color, (0.060, 0.063, 0.036, 1.0), 19
+    )
+    color = s.mix(
+        waterline * 0.46, color, (0.108, 0.068, 0.030, 1.0), 19
+    )
+
+    film_outline = drain_distance + (flow - 0.5) * 0.024
+    pool = 1.0 - s.smooth(film_outline, 0.038, 0.130)
+    wet_floor = s.maximum(gutter_floor, drain_fitting)
 
     wet_track = (
         gutter_floor
-        * s.band(y + (patches - 0.5) * 0.010, -0.344, 0.002, 0.022)
-        * s.smooth(x, -0.258, 0.223)
+        * s.band(y + (flow - 0.5) * 0.012, -0.344, 0.005, 0.031)
+        * s.smooth(x, -0.315, 0.228)
     )
-    film = s.maximum(film, wet_track * 0.74)
 
-    # Individually positioned beads avoid a regular droplet distribution.
+    film = s.max_all([
+        gutter_floor * (0.63 + flow * 0.24),
+        wet_floor * pool * 0.97,
+        wet_track * 0.96,
+        tide_stain * 0.73,
+        gutter_corner * 0.88
+    ])
+
     bead_layers = []
     for bx, by, radius, ratio in (
         (0.173, -0.327, 0.0022, 0.83),
-        (0.181, -0.351, 0.0015, 0.91),
         (0.194, -0.361, 0.0025, 0.81),
         (0.203, -0.331, 0.0018, 0.94),
-        (0.212, -0.369, 0.0016, 0.85),
         (0.235, -0.376, 0.0020, 0.88),
         (0.279, -0.308, 0.0018, 0.95),
         (0.291, -0.327, 0.0026, 0.86),
-        (0.302, -0.359, 0.0015, 0.78),
         (0.316, -0.340, 0.0021, 0.92),
     ):
         d2 = s.ellipse(x, y, bx, by, radius, radius * ratio)
@@ -616,72 +692,181 @@ def stainless():
         bead_layers.append(s.math("POWER", dome, 0.72))
 
     beads = s.max_all(bead_layers) * wet_floor
-    wet = s.maximum(film * 0.89, s.smooth(beads, 0.012, 0.15))
+    wet = s.maximum(film, s.smooth(beads, 0.012, 0.15))
 
-    rough = rough * (1.0 - wet) + wet * 0.072
-    color = s.mix(
-        wet * 0.27, color, (0.121, 0.166, 0.169, 1.0), 21
+    rough = (
+        rough * (1.0 - wet)
+        + wet * (0.077 + flow_long * 0.043)
+        + waterline * 0.084
     )
-    metallic = metallic - wet * 0.12
+    color = s.mix(
+        wet * 0.19, color, (0.071, 0.104, 0.108, 1.0), 20
+    )
+    metallic = metallic - trapped * 0.29 - slime * 0.048 - wet * 0.055
 
-    normal = s.bump(film, 0.000080, 0.30, normal, 21)
-    normal = s.bump(beads, 0.00072, 0.68, normal, 22)
+    normal = s.bump(flow_long * slime, 0.000047, 0.21, normal, 22)
+    normal = s.bump(waterline, 0.000092, 0.28, normal, 22)
+    normal = s.bump(film, 0.000082, 0.31, normal, 22)
+    normal = s.bump(beads, 0.00062, 0.62, normal, 22)
+
+    # Foot-specific abrasion and salt exposure.
+    foot_patches = s.noise(37.0, 3.4, 0.62, 0.38)
+    foot_rub = s.noise(
+        1.0, 2.7, 0.56, 0.17,
+        s.scaled((46.0, 46.0, 255.0))
+    )
+    scuff_fine = s.noise(
+        1.0, 2.3, 0.55, 0.10,
+        s.scaled((91.0, 91.0, 470.0))
+    )
+
+    foot_lower = feet * (1.0 - s.smooth(z, 0.019, 0.036))
+    stem = (
+        feet * s.smooth(z, 0.026, 0.036)
+        * (1.0 - s.smooth(z, 0.062, 0.069))
+    )
+    locknut = feet * s.band(z, 0.073, 0.006, 0.011)
+    sleeve = feet * s.band(z, 0.093, 0.009, 0.017)
+
+    oxidation = feet * s.sat(
+        0.25 + 0.62 * s.smooth(foot_patches, 0.37, 0.65)
+        + leg_joints * 0.40 + stem * 0.21
+        + locknut * 0.13
+    )
+
+    foot_tea = feet * s.sat(
+        (leg_joints * 0.75 + stem * 0.49 + locknut * 0.28)
+        * (0.25 + 0.75 * s.smooth(tea_field, 0.33, 0.65))
+    )
+
+    lower_scrape = (
+        foot_lower * s.band(z, 0.0135, 0.0021, 0.0066)
+        * s.smooth(foot_rub, 0.42, 0.66)
+    )
+
+    scuff = feet * s.smooth(scuff_fine, 0.55, 0.70) * (
+        0.28 + foot_lower * 0.61 + sleeve * 0.27 + locknut * 0.31
+    )
+
+    transfer = (
+        feet * s.smooth(foot_rub, 0.47, 0.64)
+        * s.smooth(foot_patches, 0.37, 0.59)
+        * (0.23 + foot_lower * 0.77 + sleeve * 0.27)
+    )
+
+    black_edge = (
+        feet * s.band(z, 0.0114, 0.0007, 0.0040)
+        * (0.39 + foot_patches * 0.61)
+    )
+
+    color = s.mix(
+        oxidation * 0.62, color, (0.100, 0.104, 0.085, 1.0), 21
+    )
+    color = s.mix(
+        foot_tea * 0.80, color, (0.176, 0.061, 0.017, 1.0), 21
+    )
+    color = s.mix(
+        foot_tea * foot_patches * 0.47,
+        color, (0.073, 0.026, 0.009, 1.0), 21
+    )
+    color = s.mix(
+        lower_scrape * 0.67,
+        color, (0.288, 0.301, 0.284, 1.0), 21
+    )
+    color = s.mix(
+        scuff * 0.57, color, (0.267, 0.288, 0.276, 1.0), 21
+    )
+    color = s.mix(
+        s.maximum(transfer, black_edge) * 0.91,
+        color, (0.007, 0.010, 0.010, 1.0), 21
+    )
+
+    rough = (
+        rough + feet * 0.184 + oxidation * 0.113
+        + transfer * 0.087 + foot_tea * 0.053
+        - lower_scrape * 0.078 - scuff * 0.051
+    )
+    metallic = (
+        metallic - oxidation * 0.148 - foot_tea * 0.22
+        - s.maximum(transfer, black_edge) * 0.78
+        + lower_scrape * 0.12
+    )
+
+    normal = s.bump(foot_rub * feet, 0.00013, 0.35, normal, 23)
+    normal = s.bump(1.0 - scuff, 0.000093, 0.40, normal, 23)
+    normal = s.bump(1.0 - lower_scrape, 0.00022, 0.51, normal, 23)
+    normal = s.bump(foot_tea * granular, 0.00014, 0.32, normal, 23)
 
     return s.finish(color, s.sat(metallic), s.sat(rough), normal)
 
 
 # ---------------------------------------------------------------------------
-# Continuous, softly filtered knife strokes
-#
-# A stroke is represented by a continuous distance field. Each stroke
-# has its own fixed endpoints, slope, curvature and pressure envelope.
-# Broad shoulders preserve the score through texture baking and mipmaps.
+# Continuous knife marks with compact, bake-filtered cross sections
 # ---------------------------------------------------------------------------
 
-def soft_line(s, distance, half_width):
-    t = distance / half_width
-    t2 = t * t
-    return 1.0 / (1.0 + t2 * 0.88 + t2 * t2 * 0.145)
+def incision_profile(s, distance, width):
+    # A narrow centre and a finite reconstruction shoulder keep the
+    # incision connected when sampled into the shared game texture.
+    inner = width * 0.44
+    outer = width + 0.00097
+    t = s.sat((outer - distance) / (outer - inner))
+    return t * t * (3.0 - 2.0 * t)
 
 
-def stroke_population(s, angle, pitch, seed, span, center_spread,
-                      half_min, half_max, width, strength, bias):
+def knife_population(s, angle, pitch, seed, half_min, half_max,
+                     width, strength, bias=0.0, edge_mode=0):
     ca, sa = cos(angle), sin(angle)
-    u = s.dot((ca, sa, 0.0))
-    v = s.dot((-sa, ca, 0.0))
+
+    u = s.dot((ca, sa, 0.0)) - 0.0405 * sa
+    v = s.dot((-sa, ca, 0.0)) - 0.0405 * ca
 
     lane_coord = (v - bias) / pitch + seed
     lane = s.math("FLOOR", lane_coord)
     within = lane_coord - lane - 0.5
 
-    r0, r1, r2 = s.random_triplet(lane + seed * 137.77)
-    r3, r4, r5 = s.random_triplet(lane + seed * 93.41 + 71.9)
+    r0, r1, r2 = s.random_triplet(lane + seed * 173.71)
+    r3, r4, r5 = s.random_triplet(lane + seed * 91.17 + 53.33)
 
-    center = (r0 - 0.5) * center_spread * 2.0
-    half_length = half_min + r1 * (half_max - half_min)
-    along = (u - center) / half_length
+    projected_extent = 0.371 * abs(ca) + 0.3385 * abs(sa)
+    center = (r0 - 0.5) * projected_extent * 2.0
 
-    offset = (r2 - 0.5) * 0.52
-    slope = (r3 - 0.5) * 0.19
-    bow = (r5 - 0.5) * 0.041 * along * along
-    centerline = offset + slope * along + bow
+    # Bias toward shorter strokes, with occasional long slicing passes.
+    half_length = half_min + r1 * r1 * (half_max - half_min)
+    t = (u - center) / half_length
+    tc = s.maximum(-1.0, s.minimum(t, 1.0))
 
-    distance = abs(within - centerline) * pitch
-    end_fade = 1.0 - s.smooth(abs(along), 0.76, 1.0)
-    local_width = width * (0.81 + r4 * 0.41)
-
-    profile = soft_line(s, distance, local_width)
-
-    pressure = (
-        (0.90 + 0.10 * s.sine(along * 3.3 + r5 * TAU))
-        * (0.64 + r3 * 0.36)
+    lateral = (
+        (r2 - 0.5) * 0.50
+        + (r3 - 0.5) * 0.165 * tc
+        + (r5 - 0.5) * 0.040 * tc * tc
     )
 
-    # Fade the population at its perimeter without interrupting strokes.
-    lane_position = (lane - seed + 0.5) * pitch
-    envelope = 1.0 - s.smooth(abs(lane_position), span * 0.56, span)
+    distance = abs((within - lateral) * pitch)
 
-    return profile * end_fade * pressure * envelope * strength
+    taper = 1.0 - s.smooth(abs(t), 0.872, 1.0)
+    pressure = (
+        0.79 + r3 * 0.19
+        + 0.044 * s.sine(tc * 4.7 + r5 * TAU)
+    )
+    local_width = width * (0.77 + r4 * 0.48)
+
+    profile = incision_profile(s, distance, local_width)
+    envelope = taper * pressure * strength
+
+    if edge_mode == 1:
+        edge_distance = s.minimum(
+            abs(s.y + 0.2980), abs(s.y - 0.3790)
+        )
+        envelope = envelope * (
+            1.0 - s.smooth(edge_distance, 0.057, 0.129)
+        )
+    elif edge_mode == 2:
+        edge_distance = 0.371 - abs(s.x)
+        envelope = envelope * (
+            1.0 - s.smooth(edge_distance, 0.033, 0.089)
+        )
+
+    return profile * envelope
 
 
 def individual_cut(s, x0, y0, x1, y1, width, bend, phase):
@@ -693,194 +878,172 @@ def individual_cut(s, x0, y0, x1, y1, width, bend, phase):
     v = s.dot((-uy, ux, 0.0)) - (-x0 * uy + y0 * ux)
     t = u / length
 
-    taper = s.smooth(t, 0.0, 0.075) * (1.0 - s.smooth(t, 0.909, 1.0))
+    taper = (
+        s.smooth(t, 0.0, 0.044)
+        * (1.0 - s.smooth(t, 0.938, 1.0))
+    )
+
     bow = s.sine(t * PI) * bend
+    pressure = (
+        0.89 + 0.074 * s.sine(t * 7.9 + phase)
+        + 0.027 * s.sine(t * 15.1 + phase * 1.73)
+    )
 
-    # Pressure varies slowly over the complete incision.
-    pressure = 0.88 + 0.12 * s.sine(t * 6.15 + phase)
-    distance = abs(v - bow)
-    local_width = width * (0.86 + 0.14 * pressure)
+    signed_distance = v - bow
+    distance = abs(signed_distance)
+    local_width = width * (0.85 + pressure * 0.15)
 
-    core = soft_line(s, distance, local_width)
-    shoulder = soft_line(s, distance, local_width * 1.93)
-    ridge = s.maximum(shoulder - core, 0.0)
+    core = incision_profile(s, distance, local_width)
+    shoulder = incision_profile(
+        s, abs(signed_distance - local_width - 0.00054), 0.00029
+    )
+    shoulder = shoulder * (1.0 - core)
 
-    return core * taper * pressure, ridge * taper
+    return core * taper * pressure, shoulder * taper
 
 
 def cutting_board():
-    s = Surface("HDPE | Heavily worked Atlantic blue-green")
+    s = Surface("HDPE | Working Atlantic teal")
     x, y, z = s.x, s.y, s.z
     ax = abs(x)
 
-    cloud = s.noise(4.8, 3.1, 0.58, 0.19)
-    work = s.noise(15.2, 3.6, 0.62, 0.31)
-    grain = s.noise(720.0, 2.4, 0.55)
-    micro = s.noise(1570.0, 2.0, 0.52)
-    mottling = s.noise(73.0, 3.0, 0.61, 0.23)
+    cloud = s.noise(4.8, 3.1, 0.56, 0.15)
+    work = s.noise(15.2, 3.3, 0.57, 0.21)
+    grain = s.noise(490.0, 2.0, 0.51)
+    mottling = s.noise(73.0, 2.7, 0.58, 0.18)
 
-    top = s.smooth(z, 0.8983, 0.89994)
+    top = s.smooth(z, 0.8984, 0.89993)
     side = 1.0 - top
 
-    tint = cloud * 0.59 + work * 0.41
+    tint = cloud * 0.54 + work * 0.46
     color = s.mix(
         tint,
-        (0.008, 0.116, 0.133, 1.0),
-        (0.024, 0.209, 0.204, 1.0)
+        (0.007, 0.107, 0.124, 1.0),
+        (0.019, 0.187, 0.184, 1.0)
     )
-
-    # Broad, slightly asymmetric dish from years of knife work.
-    wear_x = x + (cloud - 0.5) * 0.044
-    wear_y = y + (work - 0.5) * 0.034
-    bowl_d = s.ellipse(
-        wear_x, wear_y, -0.021, -0.004, 0.319, 0.264
-    )
-
-    hollow = (1.0 - s.smooth(bowl_d, 0.018, 1.39)) * top
-    main_zone = (1.0 - s.smooth(bowl_d, 0.09, 1.50)) * top
-
-    second_d = s.ellipse(x, y, 0.117, -0.098, 0.185, 0.124)
-    secondary = (1.0 - s.smooth(second_d, 0.0, 1.23)) * top
 
     scrub = s.noise(
-        1.0, 3.1, 0.57, 0.25,
-        s.scaled((8.5, 48.0, 13.0), s.rotate(-0.12))
+        1.0, 3.0, 0.55, 0.12,
+        s.scaled((5.2, 65.0, 16.0), s.rotate(-0.094))
     )
-    haze = main_zone * (0.57 + scrub * 0.43)
+    scrub_cross = s.noise(
+        1.0, 2.6, 0.54, 0.10,
+        s.scaled((7.6, 37.0, 13.0), s.rotate(0.32))
+    )
+    abrasion = top * (0.54 * scrub + 0.46 * scrub_cross)
 
     color = s.mix(
-        haze * 0.49,
-        color, (0.154, 0.365, 0.332, 1.0)
-    )
-    color = s.mix(
-        secondary * 0.14,
-        color, (0.193, 0.393, 0.356, 1.0)
+        abrasion * 0.19, color, (0.101, 0.277, 0.254, 1.0)
     )
 
-    # Signed distance to the rounded outline of the original slab.
     qx = ax - 0.3565
     qy = abs(y - 0.0405) - 0.3240
-
     ox = s.maximum(qx, 0.0)
     oy = s.maximum(qy, 0.0)
     outside = s.sqrt(ox * ox + oy * oy)
     inside = s.minimum(s.maximum(qx, qy), 0.0)
     edge_distance = 0.0145 - outside - inside
 
-    perimeter = 1.0 - s.smooth(edge_distance, 0.002, 0.055)
-    lip = 1.0 - s.smooth(edge_distance, 0.0004, 0.0080)
+    perimeter = 1.0 - s.smooth(edge_distance, 0.001, 0.029)
+    lip = 1.0 - s.smooth(edge_distance, 0.0003, 0.0062)
 
     corners = (
-        s.smooth(ax, 0.313, 0.370)
-        * s.smooth(abs(y - 0.0405), 0.278, 0.338)
+        s.smooth(ax, 0.320, 0.370)
+        * s.smooth(abs(y - 0.0405), 0.288, 0.338)
     )
 
-    # Patchy old juices and a few broad, faded pink-brown smears.
-    stain_cloud = s.noise(9.1, 4.0, 0.64, 0.72)
-    stain_detail = s.noise(32.0, 3.5, 0.64, 0.51)
-    brown_field = stain_cloud * 0.66 + stain_detail * 0.34
+    brown_field = s.noise(
+        1.0, 3.1, 0.59, 0.23,
+        s.scaled((8.0, 41.0, 16.0), s.rotate(-0.21))
+    )
+    pink_field = s.noise(
+        1.0, 3.0, 0.58, 0.22,
+        s.scaled((9.0, 55.0, 15.0), s.rotate(0.36))
+    )
+    stain_detail = s.noise(
+        1.0, 2.7, 0.58, 0.12,
+        s.scaled((23.0, 121.0, 31.0), s.rotate(0.094))
+    )
 
     brown = (
-        s.smooth(brown_field, 0.495, 0.677)
-        * top * (0.37 + main_zone * 0.63)
-    )
-
-    pink_field = s.noise(
-        1.0, 3.6, 0.62, 0.64,
-        s.scaled((7.2, 13.7, 9.0), s.rotate(0.31))
+        s.smooth(brown_field, 0.52, 0.68)
+        * top * (0.46 + stain_detail * 0.54)
     )
     pink = (
-        s.smooth(pink_field, 0.514, 0.695)
-        * top * (0.22 + main_zone * 0.78)
+        s.smooth(pink_field, 0.53, 0.70)
+        * top * (0.35 + scrub * 0.65)
     )
-
-    local_stains = []
-    for cx, cy, rx, ry, weight in (
-        (-0.137, -0.083, 0.117, 0.051, 0.72),
-        (0.096, 0.103, 0.129, 0.060, 0.53),
-        (0.182, -0.132, 0.081, 0.036, 0.69),
-        (-0.207, 0.187, 0.073, 0.042, 0.44),
-    ):
-        d = s.ellipse(
-            x + (work - 0.5) * 0.036,
-            y + (stain_detail - 0.5) * 0.027,
-            cx, cy, rx, ry
-        )
-        local_stains.append(
-            (1.0 - s.smooth(d, 0.03, 1.46))
-            * (0.51 + stain_detail * 0.49) * weight
-        )
-
-    local_stain = s.max_all(local_stains) * top
 
     residue = (
-        (perimeter * 0.70 + corners * 0.30)
-        * (0.36 + stain_detail * 0.64) * top
+        (perimeter * 0.75 + corners * 0.25)
+        * (0.31 + stain_detail * 0.69) * top
     )
 
     color = s.mix(
-        brown * 0.31, color, (0.151, 0.075, 0.039, 1.0)
+        brown * 0.19, color, (0.127, 0.063, 0.033, 1.0)
     )
     color = s.mix(
-        pink * 0.23, color, (0.267, 0.106, 0.105, 1.0)
+        pink * 0.16, color, (0.217, 0.080, 0.078, 1.0)
     )
     color = s.mix(
-        local_stain * 0.29, color, (0.239, 0.087, 0.073, 1.0)
+        residue * 0.75, color, (0.020, 0.052, 0.041, 1.0)
     )
     color = s.mix(
-        residue * 0.78, color, (0.026, 0.061, 0.047, 1.0)
-    )
-    color = s.mix(
-        residue * brown_field * 0.46,
-        color, (0.113, 0.056, 0.030, 1.0)
+        residue * brown_field * 0.45,
+        color, (0.102, 0.048, 0.026, 1.0)
     )
 
-    # Hundreds of continuous incisions. Most follow the width of the
-    # board, with varied shorter diagonal cuts and a few steep strokes.
+    # Full-slab distribution with independent lengths and directions.
     families = [
-        ( 0.018, 0.0142, 11.237, 0.276, 0.179, 0.044, 0.210, 0.00112, 0.81, -0.009),
-        (-0.049, 0.0181, 23.812, 0.292, 0.187, 0.053, 0.227, 0.00120, 0.84,  0.018),
-        ( 0.081, 0.0134, 36.479, 0.211, 0.165, 0.035, 0.176, 0.00103, 0.76, -0.024),
-        (-0.125, 0.0169, 48.349, 0.241, 0.181, 0.043, 0.205, 0.00121, 0.82,  0.007),
-        ( 0.159, 0.0206, 57.914, 0.292, 0.192, 0.050, 0.241, 0.00129, 0.88,  0.025),
-        (-0.198, 0.0142, 69.627, 0.203, 0.152, 0.032, 0.167, 0.00108, 0.79, -0.039),
-        ( 0.243, 0.0178, 77.105, 0.256, 0.158, 0.040, 0.196, 0.00118, 0.85,  0.003),
-        (-0.296, 0.0209, 85.521, 0.274, 0.185, 0.039, 0.218, 0.00126, 0.84, -0.014),
-        ( 0.351, 0.0160, 96.184, 0.192, 0.136, 0.031, 0.142, 0.00106, 0.76,  0.046),
-        (-0.413, 0.0241, 107.67, 0.268, 0.164, 0.049, 0.204, 0.00131, 0.87, -0.029),
-        ( 0.493, 0.0217, 118.25, 0.227, 0.154, 0.031, 0.169, 0.00112, 0.82,  0.012),
-        (-0.603, 0.0256, 127.49, 0.241, 0.178, 0.042, 0.175, 0.00118, 0.77, -0.008),
-        ( 0.716, 0.0281, 138.85, 0.256, 0.169, 0.035, 0.182, 0.00119, 0.78, -0.025),
-        (-0.849, 0.0315, 149.33, 0.233, 0.153, 0.041, 0.175, 0.00121, 0.79,  0.016),
-        ( 1.037, 0.0348, 161.17, 0.218, 0.142, 0.040, 0.151, 0.00111, 0.72, -0.011),
-        (-1.224, 0.0386, 176.54, 0.224, 0.158, 0.033, 0.145, 0.00115, 0.73,  0.021),
-        ( 0.061, 0.0127, 183.71, 0.174, 0.142, 0.023, 0.128, 0.00100, 0.68, -0.042),
-        (-0.097, 0.0133, 194.36, 0.183, 0.134, 0.026, 0.148, 0.00104, 0.73,  0.029),
+        ( 0.014, 0.0177, 11.237, 0.031, 0.196, 0.00039, 0.80, -0.009, 0),
+        (-0.047, 0.0213, 23.812, 0.040, 0.209, 0.00049, 0.90,  0.018, 0),
+        ( 0.079, 0.0164, 36.479, 0.021, 0.153, 0.00035, 0.72, -0.024, 0),
+        (-0.121, 0.0198, 48.349, 0.027, 0.179, 0.00043, 0.84,  0.007, 0),
+        ( 0.164, 0.0231, 57.914, 0.036, 0.221, 0.00052, 0.92,  0.025, 0),
+        (-0.205, 0.0189, 69.627, 0.018, 0.141, 0.00037, 0.73, -0.039, 0),
+        ( 0.259, 0.0205, 77.105, 0.028, 0.184, 0.00045, 0.85,  0.003, 0),
+        (-0.312, 0.0247, 85.521, 0.031, 0.199, 0.00048, 0.87, -0.014, 0),
+        ( 0.369, 0.0191, 96.184, 0.019, 0.129, 0.00036, 0.73,  0.046, 0),
+        (-0.437, 0.0272, 107.67, 0.030, 0.185, 0.00051, 0.88, -0.029, 0),
+        ( 0.518, 0.0259, 118.25, 0.023, 0.157, 0.00040, 0.77,  0.012, 0),
+        (-0.622, 0.0284, 127.49, 0.030, 0.166, 0.00045, 0.84, -0.008, 0),
+        ( 0.747, 0.0313, 138.85, 0.021, 0.152, 0.00039, 0.75, -0.025, 0),
+        (-0.876, 0.0351, 149.33, 0.024, 0.146, 0.00047, 0.85,  0.016, 0),
+        ( 1.058, 0.0381, 161.17, 0.025, 0.121, 0.00038, 0.73, -0.011, 0),
+        (-1.243, 0.0425, 176.54, 0.021, 0.143, 0.00042, 0.79,  0.021, 0),
+        ( 1.411, 0.0477, 187.39, 0.019, 0.111, 0.00036, 0.72, -0.015, 0),
+        (-0.036, 0.0159, 203.71, 0.021, 0.134, 0.00037, 0.80, -0.042, 1),
+        ( 0.112, 0.0177, 214.36, 0.024, 0.158, 0.00044, 0.85,  0.029, 1),
+        (-0.194, 0.0231, 225.14, 0.029, 0.182, 0.00047, 0.87, -0.013, 1),
+        ( 0.327, 0.0213, 237.91, 0.023, 0.131, 0.00039, 0.78,  0.011, 1),
+        ( 1.457, 0.0201, 248.53, 0.019, 0.125, 0.00042, 0.79, -0.007, 2),
+        (-1.302, 0.0254, 259.28, 0.022, 0.144, 0.00045, 0.83,  0.004, 2),
     ]
 
     fresh_layers = []
     old_layers = []
 
     for i, params in enumerate(families):
-        stroke = stroke_population(s, *params)
-        if i in (1, 4, 6, 9, 11, 14, 17):
+        stroke = knife_population(s, *params)
+        if i in (1, 4, 6, 9, 11, 13, 15, 18, 19, 22):
             old_layers.append(stroke)
         else:
             fresh_layers.append(stroke)
 
-    density = top * (0.35 + main_zone * 0.65)
-    fresh = s.max_all(fresh_layers) * density
-    old = s.max_all(old_layers) * density
-    scores = s.maximum(fresh, old)
+    fresh = s.max_all(fresh_layers) * top
+    old = s.max_all(old_layers) * top
 
     deep_strokes = [
-        (-0.306, -0.087, 0.236, -0.008, 0.00192,  0.0024, 0.3),
-        (-0.251,  0.107, 0.204, -0.077, 0.00173, -0.0021, 1.7),
-        (-0.289,  0.031, 0.171,  0.102, 0.00163,  0.0015, 2.8),
-        (-0.202, -0.162, 0.267, -0.091, 0.00196, -0.0023, 3.9),
-        (-0.167,  0.161, 0.112, -0.137, 0.00159,  0.0019, 4.7),
-        (-0.136, -0.087, 0.212,  0.141, 0.00172, -0.0014, 5.6),
-        (-0.248,  0.194, 0.274,  0.164, 0.00157,  0.0021, 2.1),
+        (-0.337, -0.227, 0.253, -0.172, 0.00077,  0.0017, 0.3),
+        (-0.269, -0.111, 0.321, -0.212, 0.00064, -0.0015, 1.7),
+        (-0.306, -0.057, 0.219,  0.024, 0.00068,  0.0014, 2.8),
+        (-0.252,  0.133, 0.287, -0.057, 0.00073, -0.0019, 3.9),
+        (-0.331,  0.241, 0.293,  0.294, 0.00063,  0.0012, 4.7),
+        (-0.201,  0.341, 0.334,  0.209, 0.00081, -0.0016, 5.6),
+        (-0.293,  0.017, 0.077,  0.202, 0.00057,  0.0011, 2.1),
+        (-0.128,  0.302, 0.188, -0.092, 0.00067,  0.0014, 3.2),
+        (-0.358, -0.163, 0.052, -0.263, 0.00070, -0.0010, 4.2),
+        ( 0.089, -0.151, 0.355,  0.122, 0.00059,  0.0008, 1.2),
     ]
 
     deep_cores = []
@@ -893,162 +1056,233 @@ def cutting_board():
 
     deep = s.max_all(deep_cores) * top
     ridge = s.max_all(shoulders) * top
-    all_cuts = s.maximum(scores, deep)
+    all_cuts = s.max_all([fresh, old, deep])
 
     color = s.mix(
-        fresh * 0.43, color, (0.224, 0.416, 0.369, 1.0)
+        fresh * 0.43, color, (0.157, 0.340, 0.303, 1.0)
     )
     color = s.mix(
-        old * 0.51, color, (0.012, 0.070, 0.060, 1.0)
+        old * 0.55, color, (0.008, 0.051, 0.046, 1.0)
     )
     color = s.mix(
-        deep * 0.62, color, (0.012, 0.058, 0.049, 1.0)
+        ridge * 0.20, color, (0.157, 0.342, 0.306, 1.0)
+    )
+    color = s.mix(
+        deep * 0.74, color, (0.005, 0.032, 0.027, 1.0)
     )
 
     absorbed = (
-        s.maximum(old, deep)
-        * (0.37 + s.maximum(brown_field, pink_field) * 0.63)
+        s.maximum(old * 0.63, deep)
+        * (0.32 + s.maximum(brown_field, pink_field) * 0.68)
     )
     color = s.mix(
-        absorbed * 0.47, color, (0.093, 0.043, 0.029, 1.0)
-    )
-    color = s.mix(
-        ridge * 0.29, color, (0.220, 0.421, 0.376, 1.0)
+        absorbed * 0.52, color, (0.070, 0.029, 0.015, 1.0)
     )
 
-    # Horizontal machining streaks on the exposed polymer edge.
     edge_grain = s.noise(
-        1.0, 2.2, 0.55, 0.055,
-        s.scaled((21.0, 21.0, 670.0))
+        1.0, 2.2, 0.54, 0.045,
+        s.scaled((21.0, 21.0, 460.0))
     )
     edge_color = s.mix(
         edge_grain,
-        (0.008, 0.098, 0.109, 1.0),
-        (0.029, 0.191, 0.186, 1.0)
+        (0.007, 0.091, 0.104, 1.0),
+        (0.024, 0.176, 0.173, 1.0)
     )
     color = s.mix(side, color, edge_color)
 
     edge_band = (
         s.maximum(lip, side)
-        * s.band(z, 0.8980, 0.0005, 0.0067)
+        * s.band(z, 0.8980, 0.0005, 0.0075)
     )
 
-    # Explicit asymmetric edge nicks. These follow the bevel and stop
-    # at the exposed side, with a lighter stress-whitened shoulder.
     nick_layers = []
     nick_ridges = []
 
-    for nx, ny, rx, ry, depth in (
-        (-0.3689, -0.216, 0.0053, 0.0031, 0.86),
-        (-0.3693, -0.083, 0.0044, 0.0025, 0.72),
-        (-0.3690,  0.046, 0.0057, 0.0036, 0.93),
-        (-0.3694,  0.173, 0.0039, 0.0024, 0.65),
-        (-0.3683,  0.292, 0.0061, 0.0043, 0.89),
-        ( 0.3692, -0.243, 0.0057, 0.0037, 0.91),
-        ( 0.3693, -0.137, 0.0040, 0.0024, 0.63),
-        ( 0.3688,  0.018, 0.0064, 0.0033, 0.92),
-        ( 0.3690,  0.104, 0.0047, 0.0029, 0.80),
-        ( 0.3694,  0.285, 0.0055, 0.0034, 0.83),
-        (-0.318, -0.2964, 0.0041, 0.0057, 0.86),
-        (-0.251, -0.2968, 0.0032, 0.0044, 0.72),
-        (-0.182, -0.2960, 0.0058, 0.0068, 0.96),
-        (-0.073, -0.2963, 0.0037, 0.0047, 0.81),
-        ( 0.056, -0.2967, 0.0028, 0.0049, 0.68),
-        ( 0.145, -0.2958, 0.0046, 0.0064, 0.91),
-        ( 0.219, -0.2966, 0.0037, 0.0046, 0.72),
-        ( 0.308, -0.2961, 0.0056, 0.0060, 0.91),
-        (-0.241,  0.3772, 0.0031, 0.0056, 0.70),
-        ( 0.165,  0.3770, 0.0048, 0.0052, 0.85),
+    def add_nick(along, inward, center, width, reach, skew, depth):
+        q = inward / reach
+        shifted = (along - center) / width - q * skew
+        asymmetric = s.maximum(shifted * 0.82, -shifted * 1.19)
+        notch = asymmetric + s.maximum(q, 0.0) * 0.86
+        notch = notch + s.maximum(-q - 0.58, 0.0) * 1.8
+
+        chip = (1.0 - s.smooth(notch, 0.49, 1.0)) * depth
+        shoulder = s.band(notch, 1.02, 0.035, 0.24) * depth
+        nick_layers.append(chip)
+        nick_ridges.append(shoulder)
+
+    for nx, width, reach, skew, depth in (
+        (-0.3491, 0.0017, 0.0028,  0.48, 0.59),
+        (-0.3255, 0.0048, 0.0067, -0.33, 0.93),
+        (-0.3178, 0.0013, 0.0024,  0.18, 0.46),
+        (-0.2732, 0.0025, 0.0037,  0.59, 0.69),
+        (-0.1966, 0.0061, 0.0084, -0.42, 0.99),
+        (-0.1850, 0.0020, 0.0033, -0.64, 0.57),
+        (-0.1796, 0.0011, 0.0022,  0.44, 0.43),
+        (-0.1073, 0.0037, 0.0051,  0.31, 0.81),
+        (-0.0219, 0.0014, 0.0026, -0.56, 0.52),
+        ( 0.0037, 0.0031, 0.0040,  0.74, 0.76),
+        ( 0.0884, 0.0055, 0.0074, -0.37, 0.97),
+        ( 0.0962, 0.0016, 0.0027,  0.52, 0.56),
+        ( 0.1149, 0.0022, 0.0038, -0.18, 0.66),
+        ( 0.2125, 0.0019, 0.0031,  0.68, 0.63),
+        ( 0.2377, 0.0045, 0.0064, -0.48, 0.90),
+        ( 0.2451, 0.0012, 0.0025,  0.23, 0.49),
+        ( 0.3238, 0.0036, 0.0048,  0.40, 0.79),
+        ( 0.3537, 0.0024, 0.0039, -0.46, 0.68),
     ):
-        d2 = s.ellipse(x, y, nx, ny, rx, ry)
-        nick_layers.append((1.0 - s.smooth(d2, 0.04, 1.0)) * depth)
-        nick_ridges.append(s.band(d2, 1.04, 0.05, 0.62) * depth)
+        add_nick(x, y + 0.2980, nx, width, reach, skew, depth)
+
+    for side_sign, ny, width, reach, skew, depth in (
+        (-1, -0.233, 0.0022, 0.0038,  0.46, 0.66),
+        (-1, -0.217, 0.0037, 0.0052, -0.28, 0.88),
+        (-1, -0.091, 0.0017, 0.0031,  0.38, 0.57),
+        (-1,  0.047, 0.0040, 0.0063, -0.45, 0.94),
+        (-1,  0.183, 0.0022, 0.0034,  0.58, 0.65),
+        (-1,  0.302, 0.0038, 0.0059, -0.39, 0.89),
+        ( 1, -0.246, 0.0038, 0.0059, -0.44, 0.91),
+        ( 1, -0.131, 0.0018, 0.0036,  0.63, 0.63),
+        ( 1,  0.024, 0.0042, 0.0064, -0.36, 0.94),
+        ( 1,  0.113, 0.0028, 0.0046,  0.40, 0.80),
+        ( 1,  0.289, 0.0030, 0.0055, -0.55, 0.83),
+    ):
+        add_nick(
+            y, 0.3710 - x * side_sign,
+            ny, width, reach, skew, depth
+        )
+
+    for nx, width, reach, skew, depth in (
+        (-0.303, 0.0018, 0.0031,  0.42, 0.58),
+        (-0.241, 0.0031, 0.0056, -0.57, 0.76),
+        (-0.197, 0.0013, 0.0029,  0.25, 0.49),
+        ( 0.165, 0.0048, 0.0052, -0.46, 0.85),
+        ( 0.181, 0.0019, 0.0036,  0.38, 0.61),
+    ):
+        add_nick(x, 0.3790 - y, nx, width, reach, skew, depth)
 
     nicks = s.max_all(nick_layers) * edge_band
     nick_lip = s.max_all(nick_ridges) * edge_band
 
     bruised = (
-        corners
-        * s.band(z, 0.895, 0.002, 0.017)
+        corners * s.band(z, 0.895, 0.002, 0.017)
         * (0.31 + mottling * 0.69)
     )
     rub = edge_band * (0.30 + work * 0.70)
 
     color = s.mix(
-        rub * 0.48, color, (0.166, 0.352, 0.302, 1.0)
+        rub * 0.41, color, (0.139, 0.317, 0.277, 1.0)
     )
     color = s.mix(
-        bruised * 0.65, color, (0.024, 0.082, 0.064, 1.0)
+        bruised * 0.68, color, (0.018, 0.066, 0.053, 1.0)
     )
     color = s.mix(
-        nicks * 0.88, color, (0.010, 0.041, 0.034, 1.0)
+        nicks * 0.91, color, (0.007, 0.033, 0.027, 1.0)
     )
     color = s.mix(
-        nick_lip * 0.58, color, (0.226, 0.423, 0.364, 1.0)
+        nick_lip * 0.53, color, (0.187, 0.372, 0.328, 1.0)
     )
 
     rough = (
-        0.334 + grain * 0.116 + haze * 0.176
-        + all_cuts * 0.137 + ridge * 0.065
-        + residue * 0.083 + nicks * 0.143
-        + bruised * 0.091 - pink * 0.038
+        0.385 + grain * 0.074 + abrasion * 0.081
+        + all_cuts * 0.094 + ridge * 0.031
+        + residue * 0.078 + nicks * 0.136
+        + bruised * 0.089 - pink * 0.021
     )
 
-    # Low-frequency dish and filtered cut profiles remain continuous
-    # after normal-map baking, including shallow viewing angles.
-    normal = s.bump(1.0 - hollow, 0.00315, 0.95)
-    normal = s.bump(1.0 - secondary, 0.00073, 0.64, normal)
-    normal = s.bump(grain, 0.000066, 0.25, normal)
-    normal = s.bump(micro, 0.000018, 0.14, normal)
-    normal = s.bump(edge_grain * side, 0.000048, 0.23, normal)
-    normal = s.bump(1.0 - scores, 0.000119, 0.43, normal)
-    normal = s.bump(1.0 - deep, 0.000295, 0.56, normal)
-    normal = s.bump(ridge, 0.000062, 0.29, normal)
-    normal = s.bump(1.0 - nicks, 0.00135, 0.81, normal, 21)
-    normal = s.bump(nick_lip, 0.00022, 0.46, normal, 21)
-    normal = s.bump(1.0 - bruised, 0.00083, 0.48, normal, 22)
+    # Shared continuous height fields avoid sub-texel alternating ridges
+    # and the broken specular highlights they can produce after baking.
+    incision_depth = s.max_all([
+        fresh * 0.27,
+        old * 0.49,
+        deep
+    ])
+    normal = s.bump(grain, 0.000034, 0.16)
+    normal = s.bump(edge_grain * side, 0.000043, 0.20, normal)
+    normal = s.bump(
+        1.0 - incision_depth, 0.000245, 0.46, normal
+    )
+    normal = s.bump(1.0 - nicks, 0.00138, 0.81, normal, 22)
+    normal = s.bump(nick_lip, 0.00019, 0.39, normal, 22)
+    normal = s.bump(1.0 - bruised, 0.00076, 0.44, normal, 22)
 
-    damp_d = s.ellipse(x, y, 0.239, -0.291, 0.105, 0.043)
     damp = (
-        (1.0 - s.smooth(damp_d, 0.04, 1.32))
-        * top * s.smooth(stain_detail, 0.31, 0.63)
+        s.band(y + (scrub - 0.5) * 0.005, -0.295, 0.001, 0.014)
+        * s.smooth(x, 0.078, 0.217)
+        * (1.0 - s.smooth(x, 0.304, 0.366))
+        * top * (0.48 + stain_detail * 0.52)
     )
 
-    rough = rough - damp * 0.217
+    rough = rough - damp * 0.185
     color = s.mix(
-        damp * 0.19, color, (0.006, 0.068, 0.073, 1.0), 22
+        damp * 0.21, color, (0.005, 0.056, 0.061, 1.0), 23
     )
 
     return s.finish(color, 0.0, s.sat(rough), normal)
 
 
+# ---------------------------------------------------------------------------
+# Scuffed rubber and fish-scale nacre
+# ---------------------------------------------------------------------------
+
 def elastomer():
-    s = Surface("EPDM | Wet graphite rubber")
-    coarse = s.noise(62.0, 4.0, 0.65)
-    fine = s.noise(1090.0, 2.6, 0.64)
+    s = Surface("EPDM | Worn deck rubber and board bedding")
+    z = s.z
+
+    coarse = s.noise(57.0, 3.7, 0.62, 0.22)
+    fine = s.noise(720.0, 2.3, 0.58)
+    deck = 1.0 - s.smooth(z, 0.016, 0.045)
+
+    abrasion = s.noise(
+        1.0, 2.7, 0.55, 0.12,
+        s.scaled((71.0, 71.0, 530.0))
+    )
+    rub = s.noise(
+        1.0, 3.1, 0.60, 0.19,
+        s.scaled((39.0, 39.0, 195.0))
+    )
+
+    edge = deck * (1.0 - s.smooth(z, 0.0026, 0.0085))
+    scrape = (
+        edge * s.smooth(abrasion, 0.46, 0.67)
+        * (0.43 + coarse * 0.57)
+    )
+    black = (
+        deck * s.smooth(rub, 0.49, 0.69)
+        * s.smooth(coarse, 0.34, 0.59)
+    )
+    salt = (
+        deck * s.smooth(coarse, 0.51, 0.70)
+        * (0.53 + rub * 0.47)
+    )
 
     color = s.mix(
         coarse,
-        (0.004, 0.007, 0.008, 1.0),
-        (0.024, 0.030, 0.029, 1.0)
+        (0.003, 0.005, 0.006, 1.0),
+        (0.021, 0.026, 0.025, 1.0)
     )
-
-    deck = 1.0 - s.smooth(s.z, 0.005, 0.030)
-    salt = deck * s.smooth(coarse, 0.53, 0.71)
     color = s.mix(
-        salt * 0.24, color, (0.153, 0.160, 0.140, 1.0)
+        salt * 0.33, color, (0.103, 0.109, 0.093, 1.0)
+    )
+    color = s.mix(
+        scrape * 0.67, color, (0.074, 0.080, 0.075, 1.0)
+    )
+    color = s.mix(
+        black * 0.79, color, (0.0015, 0.0021, 0.0023, 1.0)
     )
 
-    rough = 0.46 + fine * 0.16
-    normal = s.bump(fine, 0.000070, 0.32)
-    return s.finish(color, 0.0, rough, normal)
+    rough = (
+        0.48 + fine * 0.15 + scrape * 0.13
+        + salt * 0.084 - black * 0.076
+    )
+    normal = s.bump(fine, 0.000060, 0.26)
+    normal = s.bump(abrasion * deck, 0.000110, 0.35, normal)
+    normal = s.bump(1.0 - scrape, 0.00024, 0.46, normal)
+
+    return s.finish(color, 0.0, s.sat(rough), normal)
 
 
 def fish_scale_material():
-    s = Surface("Fish scales | Wet translucent-looking nacre")
+    s = Surface("Fish scales | Wet silver-grey nacre")
 
-    # Substrate-tinted centres and reflective crescent-shaped edges
-    # approximate thin translucent scales in the four baked channels.
     u, v, variation = s.split(s.attribute("ScaleSpace"))
     substrate = s.attribute("ScaleBed")
 
@@ -1057,43 +1291,43 @@ def fish_scale_material():
     radial = s.sqrt(focus * focus + compressed_v * compressed_v)
     outline = s.sqrt(u * u + v * v)
 
-    rings = radial * 26.0 + variation * 4.5
-    growth = s.smooth(s.sine(rings), 0.21, 0.98)
+    rings = radial * 19.0 + variation * 4.5
+    growth = s.smooth(s.sine(rings), 0.24, 0.94)
 
     angle = s.math("ARCTAN2", v, focus)
     spokes = (
-        s.smooth(s.sine(angle * 13.0 + variation * 3.1), 0.68, 0.99)
+        s.smooth(s.sine(angle * 11.0 + variation * 3.1), 0.65, 0.97)
         * s.smooth(radial, 0.34, 1.18)
     )
 
-    rim = s.smooth(outline, 0.57, 0.96)
+    rim = s.smooth(outline, 0.62, 0.97)
     leading = s.smooth(u, -0.47, 0.91)
-    crescent = rim * (0.22 + leading * 0.78)
+    crescent = rim * (0.18 + leading * 0.82)
 
     nacre = s.mix(
         variation,
-        (0.264, 0.379, 0.363, 1.0),
-        (0.548, 0.584, 0.509, 1.0)
+        (0.147, 0.237, 0.234, 1.0),
+        (0.364, 0.401, 0.347, 1.0)
     )
 
-    coverage = 0.19 + leading * 0.16 + rim * 0.25
+    coverage = 0.12 + leading * 0.14 + rim * 0.23
     color = s.mix(coverage, substrate, nacre)
     color = s.mix(
-        growth * 0.19, color, (0.538, 0.608, 0.568, 1.0)
+        growth * 0.14, color, (0.388, 0.449, 0.415, 1.0)
     )
     color = s.mix(
-        spokes * 0.17, color, (0.149, 0.235, 0.247, 1.0)
+        spokes * 0.15, color, (0.075, 0.142, 0.154, 1.0)
     )
     color = s.mix(
-        crescent * 0.53, color, (0.701, 0.730, 0.660, 1.0)
+        crescent * 0.49, color, (0.521, 0.564, 0.512, 1.0)
     )
 
-    rough = 0.112 + variation * 0.105 + growth * 0.049
-    metallic = 0.13 + crescent * 0.29
+    rough = 0.112 + variation * 0.094 + growth * 0.044
+    metallic = 0.14 + crescent * 0.34
 
-    normal = s.bump(growth, 0.000019, 0.24)
-    normal = s.bump(spokes, 0.000011, 0.20, normal)
-    normal = s.bump(crescent, 0.000043, 0.36, normal)
+    normal = s.bump(growth, 0.000016, 0.21)
+    normal = s.bump(spokes, 0.000010, 0.17, normal)
+    normal = s.bump(crescent, 0.000039, 0.32, normal)
 
     return s.finish(color, metallic, rough, normal)
 
@@ -1111,12 +1345,12 @@ WELD = 104
 DRAIN = 105
 
 steel_finishes = {
-    STEEL_X: (0.949, 0.183, 0.0),
-    STEEL_Y: (0.949, 0.183, 0.0),
-    STEEL_Z: (0.982, 0.157, 0.0),
-    TURNED:  (1.000, 0.119, -1.0),
-    WELD:    (0.776, 0.253, 1.0),
-    DRAIN:   (0.415, 0.291, 0.0),
+    STEEL_X: (0.956, 0.175, 0.0),
+    STEEL_Y: (0.956, 0.175, 0.0),
+    STEEL_Z: (0.977, 0.165, 0.0),
+    TURNED:  (0.997, 0.145, -1.0),
+    WELD:    (0.799, 0.227, 1.0),
+    DRAIN:   (0.412, 0.265, 0.0),
 }
 
 
@@ -1708,12 +1942,12 @@ def pipe_ring(y, z, angle, radius, material):
         bend_y = drain_y - bend_radius * (1.0 - cos(angle))
         bend_z = bend_start_z - bend_radius * sin(angle)
         extension = (
-            (bend_y - y) * sin(angle) +
-            (bend_z - z) * cos(angle)
+            (bend_y - y) * sin(angle)
+            + (bend_z - z) * cos(angle)
         )
         longitudinal = (
-            0.8240 - bend_start_z +
-            bend_radius * angle + extension
+            0.8240 - bend_start_z
+            + bend_radius * angle + extension
         )
 
     for i in range(pipe_segments):
@@ -2001,7 +2235,7 @@ coped_tube(
 
 
 # ---------------------------------------------------------------------------
-# Thin, cupped fish scales
+# Sparse, cupped fish scales
 # ---------------------------------------------------------------------------
 
 def scale_flake(x, y, length, width, angle, surface):
@@ -2018,16 +2252,16 @@ def scale_flake(x, y, length, width, angle, surface):
 
     if surface == 'BOARD':
         bed = (
-            random.uniform(0.017, 0.037),
-            random.uniform(0.119, 0.167),
-            random.uniform(0.115, 0.158)
+            random.uniform(0.012, 0.029),
+            random.uniform(0.098, 0.149),
+            random.uniform(0.099, 0.143)
         )
 
         def support(px):
             return 0.9000
     else:
-        grey = random.uniform(0.159, 0.272)
-        bed = (grey * 0.91, grey * 1.02, grey * 0.985)
+        grey = random.uniform(0.108, 0.180)
+        bed = (grey * 0.84, grey * 1.01, grey * 0.972)
 
         def support(px):
             return gutter_height(px)
@@ -2049,7 +2283,6 @@ def scale_flake(x, y, length, width, angle, surface):
         px = x + ca * local_x - sa * local_y
         py = y + sa * local_x + ca * local_y
 
-        # The exposed crescent lifts while the root stays seated.
         lift = curl * max(0.0, u) ** 2
         lift += 0.000010 * (v + 1.0)
         bottom = support(px) - 0.000020 + lift
@@ -2081,8 +2314,6 @@ def scale_flake(x, y, length, width, angle, surface):
         face((upper[i], upper[(i + 1) % count], center), SCALE)
 
 
-# Uneven groups beside the guides, at the gutter fillets and around
-# the drain. Dimensions and placement are specified in metres.
 scale_locations = [
     ('BOARD', -0.3600,  0.3410, 0.0072,  0.41),
     ('BOARD', -0.3558,  0.3492, 0.0051,  1.06),
@@ -2096,24 +2327,12 @@ scale_locations = [
 
     ('GUTTER', -0.3540, -0.3700, 0.0079,  0.26),
     ('GUTTER', -0.3455, -0.3667, 0.0053,  1.17),
-    ('GUTTER', -0.3380, -0.3704, 0.0069, -0.56),
-    ('GUTTER', -0.3281, -0.3635, 0.0044,  0.62),
-    ('GUTTER', -0.1820, -0.3040, 0.0061,  2.21),
-    ('GUTTER', -0.1730, -0.3075, 0.0042, -0.08),
     ('GUTTER',  0.0510, -0.3678, 0.0072,  0.45),
-    ('GUTTER',  0.0632, -0.3705, 0.0051, -1.62),
-    ('GUTTER',  0.0725, -0.3634, 0.0041,  0.15),
-    ('GUTTER',  0.1735, -0.3090, 0.0062,  2.15),
     ('GUTTER',  0.1835, -0.3131, 0.0084,  0.53),
     ('GUTTER',  0.1900, -0.3060, 0.0053, -0.11),
     ('GUTTER',  0.1930, -0.3225, 0.0075,  1.25),
-    ('GUTTER',  0.2004, -0.3129, 0.0043, -1.44),
     ('GUTTER',  0.2872, -0.3485, 0.0056,  2.71),
     ('GUTTER',  0.2955, -0.3544, 0.0082, -0.48),
-    ('GUTTER',  0.3024, -0.3486, 0.0048,  0.46),
-    ('GUTTER',  0.3070, -0.3580, 0.0065,  1.51),
-    ('GUTTER',  0.3342, -0.3062, 0.0058,  0.36),
-    ('GUTTER',  0.1324, -0.3411, 0.0047, -0.86),
 ]
 
 for surface, x, y, length, angle in scale_locations:
@@ -2180,7 +2399,6 @@ assert all(e.is_manifold for e in bm.edges), (
     "SortingTable contains an open boundary"
 )
 
-# Orient each disconnected closed solid independently.
 remaining = set(bm.faces)
 
 while remaining:
@@ -2272,6 +2490,8 @@ for material in mesh.materials:
         n.type == 'BSDF_PRINCIPLED'
         for n in material.node_tree.nodes
     ) == 1
+
+assert len(mesh.uv_layers) == 0
 
 bpy.context.view_layer.objects.active = obj
 obj.select_set(True)
