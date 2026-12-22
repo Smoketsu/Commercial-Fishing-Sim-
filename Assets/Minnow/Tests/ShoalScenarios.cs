@@ -162,7 +162,7 @@ namespace Minnow
                         {
                             h.TowAt=tug.Cleat;h.Tow=tug.Pull(h.Pose);
                             if(tug.Breaking(h.Pose))h.Anchor=null;
-                            h.Step();tug.Step(h.Pose,false,h.Anchor!=null,Soundings.Depth);
+                            h.Step();tug.Step(h.Pose,h.Anchor==null && !Shoals.Touches(h.Pose,Soundings.Depth,out _),Soundings.Depth);
                             if(tug.Stage==TowStage.None)break;
                             Check(tug.Stage==seen || tug.Stage==seen+1,who+"stages in order");
                             if(tug.Stage==TowStage.Leaving && seen!=tug.Stage)
@@ -193,7 +193,7 @@ namespace Minnow
                         {
                             h.TowAt=tug.Cleat;h.Tow=tug.Pull(h.Pose);
                             if(tug.Breaking(h.Pose))h.Anchor=null;
-                            h.Step();tug.Step(h.Pose,false,h.Anchor!=null,Flats);seen=tug.Stage;
+                            h.Step();tug.Step(h.Pose,h.Anchor==null && !Shoals.Touches(h.Pose,Flats,out _),Flats);seen=tug.Stage;
                             if(seen==TowStage.Towing)pulled++;
                         }
                         Check(seen==TowStage.Leaving && pulled<4400,$"{boat} towed off the flat, deep to {end}: {pulled} ticks");
@@ -208,13 +208,13 @@ namespace Minnow
             var past=new Frame(line.Goal+V.UnitY*.8f,beached.Rotation,V.Zero,V.Zero,V.Zero); // As far out as she needs to go.
             line.Stage=TowStage.Towing;line.Ticks=0;
             var clear=line;                                   // The same tow, over deep water.
-            clear.Step(past,false,false,p=>9);Check(clear.Stage==TowStage.Leaving,"lets go over deep water");
-            line.Step(past,false,false,p=>1.2f);Check(line.Stage==TowStage.Towing,"holds on over the shallows");
+            clear.Step(past,false,p=>9);Check(clear.Stage==TowStage.Leaving,"lets go over deep water");
+            line.Step(past,false,p=>1.2f);Check(line.Stage==TowStage.Towing,"holds on over the shallows");
             var pitched=new Frame(past.Origin,Quaternion.Concatenate(Quaternion.CreateFromYawPitchRoll(0,.4f,0),past.Rotation),V.Zero,V.Zero,V.Zero);
             Check(Shoals.Under(pitched,p=>1.75f,out _)>=Shoals.Shoaling && Shoals.Touches(pitched,p=>1.75f,out _),"level water enough, but her end is down");
             var tilted=line;tilted.Ticks=0;
-            tilted.Step(pitched,false,false,p=>1.75f);Check(tilted.Stage==TowStage.Towing,"holds on while an end touches");
-            for(int i=0;i<4500;i++)line.Step(past,false,false,p=>1.2f);
+            tilted.Step(pitched,false,p=>1.75f);Check(tilted.Stage==TowStage.Towing,"holds on while an end touches");
+            for(int i=0;i<4500;i++)line.Step(past,false,p=>1.2f);
             Check(line.Stage==TowStage.Leaving,"lets go after 90 seconds");
             // The hand starts and ends aboard the launch, and is on the boat to tie the line.
             var f=new Frame(new V(102,.8f,-16),Quaternion.CreateFromYawPitchRoll(-PI/2,0,0),V.Zero,V.Zero,V.Zero);
@@ -233,62 +233,77 @@ namespace Minnow
         static void OddCorners()
         {
             var sea=new Flat();var none=new Command[6];
-            int runs=0,refused=0,late=0,aground=0;            // Tows tried, launches that could not come, tows given up, boats left touching.
-            // Digs her in at the origin of a chart, calls the launch and runs until she has gone.
-            void Tow(Boat boat,float heading,Func<V,float> depth,string who)
+            int runs=0,refused=0,aground=0,alone=0;           // Tows tried, launches that could not come, boats left touching, boats that floated off first.
+            // Puts her on the bottom at the origin of a chart, calls the launch and runs until it leaves. False when she does not touch.
+            // hard: strikes at 5 m/s and is dug in. Otherwise she touches at 1 m/s and lies there, never held.
+            bool Tow(Boat boat,float heading,Func<V,float> depth,bool hard,string who)
             {
                 Deck.Use(boat);
+                who=(hard?"hard, ":"gentle, ")+who;
                 var h=new Keelboat(V.Zero,heading,0){Bottom=depth,Wall=false};
                 var w=new Watch();w.Join(1);w.StartTrip(32);w.Bed=depth;
-                // The trough of a swell drops her on the bottom at speed, and she lies there until she is dug in.
+                // The trough of a swell drops her on the bottom, and she lies there.
                 var f=h.Pose;var low=new Frame(f.Origin-V.UnitY*1.5f,f.Rotation,V.Zero,V.Zero,V.Zero);
-                if(!Shoals.Touches(low,depth,out _))return;
-                w.Tick(none,low,new Frame(low.Origin,f.Rotation,f.Direction(V.UnitZ)*5,V.Zero,V.Zero),sea);
+                if(!Shoals.Touches(low,depth,out _))return false;
+                w.Tick(none,low,new Frame(low.Origin,f.Rotation,f.Direction(V.UnitZ)*(hard?5:1),V.Zero,V.Zero),sea);
                 for(int i=0;i<60;i++)w.Tick(none,low,low,sea);
-                Check(w.Held,who+"dug in");runs++;
-                if(!w.Safety(1,SafetyAction.CallTow,w.Crew[0].Revision,f)){refused++;Check(!w.Held,who+"no launch, so not held");return;}
+                Check(w.Held==hard && w.Stuck>0,who+"on the bottom");runs++;
+                if(!w.Safety(1,SafetyAction.CallTow,w.Crew[0].Revision,f)){refused++;Check(!w.Held,who+"no launch, so not held");return true;}
                 int towing=0;                                 // Ticks under tow.
+                bool pulled=false;                            // The line has been tight.
                 for(int i=0;i<12000;i++)
                 {
-                    h.Anchor=w.Held?w.HeldAt:(V?)null;h.TowAt=w.Tug.Cleat;h.Tow=w.Tug.Pull(h.Pose);
-                    h.Step();w.Tick(none,h.Pose,h.Pose,sea);
+                    // After a gentle touch she lies in the trough until the line pulls. The physics takes over from there.
+                    bool lying=!hard && !pulled;
+                    V pull=w.Tug.Pull(lying?low:h.Pose);pulled|=pull!=V.Zero;
+                    h.Anchor=w.Held?w.HeldAt:lying?V.Zero:(V?)null;h.TowAt=w.Tug.Cleat;h.Tow=pull;
+                    h.Step();
+                    var now=lying?low:h.Pose;w.Tick(none,now,now,sea);
+                    Check(hard || !w.Held,who+"held after a gentle touch");
                     if(w.Tug.Stage==TowStage.Towing)towing++;
                     if(w.Tug.Stage==TowStage.Leaving)
                     {
                         Check(!w.Held,who+"still held after the tow");
-                        if(towing>4400)late++;
+                        Check(towing<4000,who+"the tow ran out of time");
+                        if(towing==0)alone++;else Check(pulled,who+"the line never pulled");
                         if(Shoals.Touches(h.Pose,depth,out _))aground++;
-                        return;
+                        return true;
                     }
                 }
                 Check(false,who+"the tow never ended, in "+w.Tug.Stage);
+                return true;
             }
             try
             {
                 // Two shores that meet in a corner. The line is made fast to one side of the way out.
                 float Corner(V p){float gap=Min(11-p.X,7+p.Z);return gap<=0?0:Min(9,.0393f*gap*gap);}
-                Tow(Boat.TinMinnow,225,Corner,"corner: ");
-                Tow(Boat.TinMinnow,225,p=>Max(1.75f,Corner(p)),"corner with a floor: ");
-                Check(runs==2,"both corners dig her in");
-                foreach(var boat in new[]{Boat.TinMinnow,Boat.BlueHeron})
-                    foreach(float open in new[]{60f,90,120,180,240})      // Degrees of water in the corner.
-                        foreach(float off in new[]{3f,5,7,9})             // Metres from the boat's middle to either shore.
-                            for(int heading=0;heading<360;heading+=30)
-                                foreach(float floor in new[]{0f,Shoals.Draft+.1f})
-                                {
-                                    V left=Soundings.Unit(open/2-90),right=Soundings.Unit(90-open/2); // Straight out from either shore, water to the north.
-                                    float Shore(V p)
+                float Floored(V p){float z=Corner(p);return z<=0?0:Max(1.75f,z);}
+                foreach(bool hard in new[]{true,false})
+                {
+                    Check(Tow(Boat.TinMinnow,225,Corner,hard,"corner: ") && Tow(Boat.TinMinnow,225,Floored,hard,"corner with a floor: "),"both corners put her on the bottom");
+                    foreach(var boat in new[]{Boat.TinMinnow,Boat.BlueHeron})
+                    {
+                        Deck.Use(boat);
+                        foreach(float open in new[]{60f,90,120,180,240})      // Degrees of water in the corner.
+                            foreach(float off in new[]{3f,5,7,9})             // Metres from the boat's middle to either shore.
+                                for(int heading=0;heading<360;heading+=30)
+                                    foreach(float floor in new[]{0f,Shoals.Draft+.1f})
                                     {
-                                        float a=V.Dot(p,-left)+off,b=V.Dot(p,-right)+off+2;
-                                        float gap=open>180?Max(a,b):Min(a,b);
-                                        return gap<=0?0:Max(floor,Min(9,.0393f*gap*gap));
+                                        V left=Soundings.Unit(open/2-90),right=Soundings.Unit(90-open/2); // From the water straight to either shore. The corner points north.
+                                        float Shore(V p)
+                                        {
+                                            float a=V.Dot(p,-left)+off,b=V.Dot(p,-right)+off+2;
+                                            float gap=open>180?Max(a,b):Min(a,b);
+                                            return gap<=0?0:Max(floor,Min(9,.0393f*gap*gap));
+                                        }
+                                        Tow(boat,heading,Shore,hard,$"{boat}, {open} degrees, {off} m off, heading {heading}, floor {floor}: ");
                                     }
-                                    Tow(boat,heading,Shore,$"{boat}, {open} degrees, {off} m off, heading {heading}, floor {floor}: ");
-                                }
+                    }
+                }
             }
             finally{Deck.Use(Boat.TinMinnow);}
-            Console.WriteLine($"  {runs} corners, {refused} without a launch, {late} given up, {aground} left touching");
-            Check(runs>800 && refused==0 && late*100<runs && aground==0,"corners");
+            Console.WriteLine($"  {runs} corners, {refused} without a launch, {alone} afloat before the tow, {aground} left touching");
+            Check(runs>1600 && refused==0 && alone==0 && aground==0,"corners");
         }
         static void TowRules()
         {
