@@ -84,7 +84,18 @@ namespace Minnow
         public bool Crewed=>Online>=(Testing?1:2); // Enough players to leave the pier.
         public int Seats=>Math.Max(2,Online);      // Crew size used for the sales target. One tester gets the two-player target.
         public int Period=>Trade?.Period??1;
-        public bool Continue=>Trade!=null && Stage==TripStage.Cleared && Period<3;
+        public bool Continue=>Trade!=null && Stage==TripStage.Cleared && Period<Commercial.LastPeriod;
+        internal Contract signed;                  // Set when signing. Companies from before contracts were generated leave it empty.
+        public Contract Contract=>signed.Days>0?signed:Contract.Classic(Target); // The job being worked, or just finished.
+        // The jobs on the buyer's desk once a contract is cleared. Everyone works out the same ones.
+        public Contract[] Offers()
+        {
+            if(!Continue)return Array.Empty<Contract>();
+            int day=Trade.Archived+Days.Count; // Purchases with this number were made since the contract was cleared.
+            return Contracts.Desk(Trade.Id,Period+1,Seats,Last.Closing,x=>Trade.Orders.Any(p=>p.Item==x && p.AfterDay<day),Trade.Orders.Where(p=>p.AfterDay>=day));
+        }
+        // The company already owns gear that can reach this offer's quota. Until then it cannot sign it.
+        public bool Equipped(Contract offer)=>Contracts.PlanFor(offer,Period+1,Cash,Trade.Owns)?.Ready(Trade.Owns)==true;
         public bool AtCounter=>Continue || Trade!=null && Stage==TripStage.Paid;
         public int LoadGrams,LoadCount,CargoRevision;
         public bool CounterReady,SimulatedFits;
@@ -117,6 +128,8 @@ namespace Minnow
         public bool Frozen=>pending!=null;
         readonly Action<Company> save;
         readonly int seed;
+        // The one switch for careers. False ends an ordinary company after contract one, as before.
+        static readonly bool Career=true;
         Company pending;
         public Payday(Company book,Action<Company> save,int seed)
         {
@@ -124,6 +137,7 @@ namespace Minnow
             this.save=save;
             this.seed=seed;
             if(Book.Stage==TripStage.Sailing) Book.Stage=TripStage.Replay;
+            if(Career)PortCodec.OpenBooks(Book);
         }
 
         public bool Admits(Guid profile)
@@ -188,15 +202,19 @@ namespace Minnow
         }
         bool Captain(ulong actor,int revision)=>!Frozen && revision==Book.Revision &&
             Book.Captain>=0 && Book.Seat(actor)==Book.Captain;
-        public bool Depart(ulong actor,int revision)
+        // offer: which of Offers to sign. Only read when the last contract is cleared.
+        public bool Depart(ulong actor,int revision,int offer=0)
         {
             if(!Captain(actor,revision) || !Book.Crewed || !Book.Planning && !Book.Continue) return false;
+            var desk=Book.Offers();
+            if(Book.Continue && (offer<0 || offer>=desk.Length || !Book.Equipped(desk[offer])))return false;
             var next=PortCodec.Copy(Book);
             if(next.Continue)
             {
                 next.Trade.history.AddRange(next.Days);
-                next.Trade.targets.Add(next.Target);
+                next.Trade.signed.Add(next.Contract);
                 next.Days.Clear();
+                next.signed=desk[offer];next.Target=next.signed.Target;
             }
             var crew=Enumerable.Range(0,next.Members.Count).Where(next.Connected).ToArray();
             if(Book.Stage==TripStage.Replay)
@@ -206,8 +224,8 @@ namespace Minnow
             }
             else
             {
-                if(next.Days.Count==0) next.Target=Commercial.Target(next.Period,next.Seats);
-                next.Days.Add(new Receipt{Day=next.Days.Count+1,Seed=unchecked(seed+7919*((next.Period-1)*3+next.Days.Count)),Opening=next.Cash,Crew=crew});
+                if(next.Stage==TripStage.Pier)next.Target=Harbor.Target(next.Seats);
+                next.Days.Add(new Receipt{Day=next.Days.Count+1,Seed=Contracts.DaySeed(unchecked(seed+7919*((next.Trade?.Archived??0)+next.Days.Count)),next.Contract.Weather),Opening=next.Cash,Crew=crew});
             }
             // The previous day's mate may be offline on a restored Paid save.
             // They must sail on this manifest to inherit the signing authority.
@@ -267,6 +285,7 @@ namespace Minnow
             next.Stage=TripStage.Settlement;
             return Commit(next);
         }
+        public const int MaxWage=10000; // Most one person can be paid for a day once a company has commercial books, in dollars.
         public bool Pay(ulong actor,int revision,int[] wages)
         {
             if(!Captain(actor,revision) || Book.Stage!=TripStage.Settlement || Array.IndexOf(Book.Last.Crew,Book.Captain)<0 ||
@@ -274,7 +293,7 @@ namespace Minnow
             int balance=Book.Cash;
             foreach(int money in wages)
             {
-                if(money<0 || money>balance || Book.Trade!=null && money>10000) return false;
+                if(money<0 || money>balance || Book.Trade!=null && money>MaxWage) return false;
                 balance-=money;
             }
             var next=PortCodec.Copy(Book);
@@ -282,9 +301,10 @@ namespace Minnow
             d.Signer=next.Captain;
             d.Wages=(int[])wages.Clone();
             for(int i=0;i<wages.Length;i++) next.Members[d.Crew[i]].Wallet+=wages[i];
-            next.Stage=d.Day<3 ? TripStage.Paid:next.Owed==0 ? TripStage.Cleared:TripStage.Failed;
+            next.Stage=d.Day<next.Contract.Days ? TripStage.Paid:next.Owed==0 ? TripStage.Cleared:TripStage.Failed;
             if(next.Stage==TripStage.Failed)
                 foreach(var member in next.Members) member.Training.ResetRun();
+            if(Career)PortCodec.OpenBooks(next);
             return Commit(next);
         }
         bool Commit(Company next)

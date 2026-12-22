@@ -12,7 +12,7 @@ Still untested in Unity: playing by keyboard, buying her in a company, the boat 
 2. Press Play and choose **Practice / Host Blue Heron**. The seed box picks the fish, as in moving grounds practice.
 3. A second player chooses **Join Blue Heron**, at UDP port 7777. A Tin Minnow player cannot join by mistake, because the protocol number differs.
 
-In a commercial test build (`MINNOW_COMMERCIAL`) a company can buy her at the shop for $1,800 after two cleared contracts. She replaces Tin Minnow from the next trip. A normal company cannot buy her.
+A company can buy her at the shop for $1,800 after two cleared contracts. She replaces Tin Minnow from the next trip.
 
 The quickest way in a company is **Host test company** on the start screen, which works in any build. Tick **Heron** in the [test menu](Test-Menu.md) at the pier, then depart. You can do this alone.
 
@@ -99,7 +99,7 @@ Code and network:
 | `HeronWatch.Fitted` | Core/HeronWatch.cs | True when the machines run in the main game, which then owns the crew, helm and hull |
 | `HeronWatch.Haul`, `Strapped` | Core/HeronWatch.cs | Crates the next haul brings, and crates per rack already sold to the books |
 | `RailKit.Drum` | Core/LineRig.cs | The Heron's own net. It switches off every rod holder |
-| `HeronPracticeProtocol` = 40 | SeaTrial.cs | Network version of the new practice |
+| `HeronPracticeProtocol` = 66 | SeaTrial.cs | Network version of the new practice |
 | `HeronWire.Layout` = 142 | Core/HeronWire.cs | Version of the machinery packet, and the old practice scene's protocol. Rebuild that scene for all players |
 | `ShipPacket` | Core/HeronShip.cs | About 450 bytes of deck state. Sent reliably on every change and otherwise 12 times a second |
 | `heronPractice`, `shipSeen` | SeaTrial.Heron.cs | This is the practice, and what this screen knows about the deck |
