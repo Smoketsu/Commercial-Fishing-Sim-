@@ -1,0 +1,14 @@
+{
+  "requests": [
+    "Lid for a fish tote, lying flat, exact sizes because it must fit over a lip that is 0.640 m by 0.520 m outside. The same thick moulded plastic as the tote, but in sun-yellowed off-white (#E1E6D4), so players can see that a tote is closed. Overall 0.660 m wide (left to right) by 0.540 m deep, plus latches. A flat panel whose underside is flat at 0.034 m above the ground and whose top is flat at 0.050 m. Around its edge a skirt hangs down to 0.022 m, its inner faces at least 0.323 m left and right and 0.263 m front and back of the middle, so the lip slides in with a little play; the space inside the skirt below the panel is completely empty. Four low L-shaped stacking lugs on the top corners, up to 0.062 m, their inner faces 0.303 m left and right and 0.243 m front and back of the middle, so another tote stands between them. Four worn orange latches, two at the front and two at the back, 0.21 m left and right of the middle, 0.043 m wide, reaching from the top down to the ground at 0.0 m, all of them further than 0.263 m from the middle and within 0.280 m. Rounded corners, a shallow raised moulded pattern on top no higher than 0.002 m, worn flat in places, scratches, boot scuffs, pale rubbed marks where totes stood, fish slime, grime around the latches. Photorealistic, hard-used for years on a wet, salty commercial fishing deck; nothing looks new. Varied, uneven wear: worn areas of clearly different size and shape, gathered where hands, rope and deck really rub, never repeated and never evenly sprinkled. No lettering, no brand.\nTexture rules: every scratch, crack or line is at least two texture pixels wide and fades at its edges, otherwise it breaks into dashes. Scratches are slightly curved, never in neat parallel groups. No concentric rings or ripple patterns. Grooves are shallow."
+  ],
+  "tris": 6000,
+  "stats": {
+    "triangles": 5956,
+    "width_m": 0.66,
+    "depth_m": 0.559,
+    "height_m": 0.062,
+    "base_z_m": 0.0,
+    "texture_used": 0.797
+  }
+}
