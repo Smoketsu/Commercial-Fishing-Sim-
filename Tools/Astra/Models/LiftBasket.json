@@ -1,0 +1,14 @@
+{
+  "requests": [
+    "Round lifting basket for wet fish, 0.46 m across and 0.42 m high. Galvanised steel rings and uprights wrapped with worn rope, yellow-painted top ring, hinged solid base with a trip catch, three lifting eyes on the top ring. No pole. Part of one fish-processing line on a working boat. Photorealistic food-grade stainless steel with brushed grain, swirling scratches, dents, ground welds and water beads. Blue-green plastic parts are scratched and stained. Fish scales in corners. No lettering, no fish, no ice."
+  ],
+  "tris": 12000,
+  "stats": {
+    "triangles": 11932,
+    "width_m": 0.46,
+    "depth_m": 0.46,
+    "height_m": 0.42,
+    "base_z_m": 0.0,
+    "texture_used": 0.524
+  }
+}
