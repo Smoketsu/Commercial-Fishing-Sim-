@@ -37,11 +37,12 @@ namespace Minnow
 
         void Desk(float width,float height)
         {
+            string place=Region.Of(board.Contract.Region).Name; // Where the current contract is fished.
             float w=Mathf.Min(790,width-32),h=Mathf.Min(770,height-28);
             Solid((width-w)/2,(height-h)/2,w,h,deep); // Signs on the quay must not show through the words.
             GUILayout.BeginArea(new Rect((width-w)/2,(height-h)/2,w,h),GUI.skin.box);
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"<b>GULL INLET     /     {(section==Stop.Desk?"BUYER & PAYROLL":Array.Find(Quayside.Stops,s=>s.kind==section).name.ToUpperInvariant())}     /     Q{board.Period}</b>");
+            GUILayout.Label($"<b>{place.ToUpperInvariant()}     /     {(section==Stop.Desk?"BUYER & PAYROLL":Array.Find(Quayside.Stops,s=>s.kind==section).name.ToUpperInvariant())}     /     Q{board.Period}</b>");
             bool frozen=latest.DayClock==-2 || (company!=null && company.Frozen);
             if(!frozen && GUILayout.Button("Walk the quay    Esc",GUILayout.Width(160))) OpenDesk(Stop.None);
             if(GUILayout.Button("Disconnect",GUILayout.Width(110))) net.Shutdown();
@@ -67,13 +68,14 @@ namespace Minnow
                 GUILayout.Label($"Captain    {b.Label(b.Captain)}      /      Mate    {b.Label(b.Mate)}      /      {b.Online} in the crew");
                 if(b.Target>0 && !b.Finished && b.Stage!=TripStage.Sailing)
                 {
-                    int left=3-b.Days.Count+(b.Stage==TripStage.Replay ? 1:0);
+                    int left=b.Contract.Days-b.Days.Count+(b.Stage==TripStage.Replay ? 1:0);
                     int need=(b.Owed+24)/25;
-                    string outlook=b.Owed==0 ? "Target reached. Complete all three days." :
+                    string outlook=b.Owed==0 ? $"Target reached. Complete all {b.Contract.Days} days." :
                         need>left*24 ? $"Short ${b.Owed}. Even {left} full fresh loads cannot cover it." :
                         $"${b.Owed} to go    /    {need} fresh fish across {left} remaining trip(s)    /    Capacity {left*24}";
                     GUILayout.Label(b.Period==1?outlook:$"${b.Owed} outstanding    /    {left} trip(s) remaining");
                 }
+                if(b.Period>1 && !b.Finished)GUILayout.Label("Contract    /    "+Terms(b.Contract));
                 if(b.Finished)
                     GUILayout.Label(b.Stage==TripStage.Cleared ? $"<b>Quota met. Q{b.Period} complete.</b>" :
                         $"<b>Company lost. Short by ${b.Owed}. Final ledger only.</b>");
@@ -97,7 +99,7 @@ namespace Minnow
                 if(b.Planning)
                 {
                     bool replay=b.Stage==TripStage.Replay;
-                    if(GUILayout.Button("View Gull Inlet chart    /    Compare grounds")){reviewing=true;refreshChart=0;}
+                    if(GUILayout.Button($"View {place} chart    /    Compare grounds")){reviewing=true;refreshChart=0;}
                     GUILayout.Space(8);
                     GUILayout.Label("Mackerel    $25 fresh    /    $20 after 4 min    /    $12.50 after 8 min    ·    Ice locks the grade");
                     GUILayout.Label("21 min at sea. Check the chart and watch for diving gulls. Return below 2 kn. M ties the lines. Hold H to sell.");
@@ -132,6 +134,14 @@ namespace Minnow
             GUILayout.EndArea();
         }
 
+        // One line with everything the crew agrees to.
+        static string Terms(Contract c)
+        {
+            string sky=c.Weather switch{TripWeather.Fair=>"Fair weather",TripWeather.Rough=>"A strong squall every day",
+                TripWeather.Freezing=>"Freezing spray",_=>"Unsettled weather"};
+            return $"<b>{Region.Of(c.Region).Name}</b>    /    {c.Fish} wanted    /    ${c.Target} in {c.Days} days    /    {sky}"+
+                (c.Threat==ThreatKind.None?"":$"    /    {c.Threat} reported");
+        }
         void CommercialDesk(Company b)
         {
             foreach(var order in b.Trade.Orders)
@@ -140,10 +150,24 @@ namespace Minnow
             bool captain=b.Seat(Me)==b.Captain;
             if(b.Continue && section==Stop.Desk)
             {
+                GUILayout.Label($"<b>Contract {b.Period+1}. The captain signs one of these.</b> All fish sold on time count toward the quota.");
+                var desk=b.Offers();
+                for(int i=0;i<desk.Length;i++)
+                {
+                    var plan=Contracts.PlanFor(desk[i],b.Period+1,b.Cash,b.Trade.Owns); // How this company would fish it.
+                    bool equipped=b.Equipped(desk[i]);
+                    // Tin Minnow's rail holds one kit, so a company that owns both may have to change it.
+                    var kit=plan?.Buy==Installation.Net?RailKit.Net:plan?.Buy==Installation.LineKit?RailKit.Longline:RailKit.None;
+                    string how=plan==null?"":!equipped?$"    /    {plan.Gear}, ${Commercial.Cost(plan.Buy.Value)} in the shop":
+                        kit!=RailKit.None && b.Trade.Fit(b.Rail)!=kit?$"    /    {plan.Gear}, owned but not fitted. Fit it below first":$"    /    {plan.Gear}, owned";
+                    GUILayout.Label($"{Terms(desk[i])}{how}");
+                    if(!b.Crewed || !captain)continue;
+                    if(!equipped)GUILayout.Label($"Buy the {plan?.Buy} below before you sign this one.");
+                    else if(GUILayout.Button(Stragglers()+$"Sign for ${desk[i].Target} in {desk[i].Days} days and depart"))
+                        Request(PortAction.Depart,i);
+                }
                 if(!b.Crewed)GUILayout.Label("Two crew needed to sign the next contract.");
                 else if(!captain)GUILayout.Label("Waiting for the captain to sign.");
-                else if(GUILayout.Button(Stragglers()+$"Sign Q{b.Period+1} for ${Commercial.Target(b.Period+1,b.Seats)} and depart"))
-                    Request(PortAction.Depart);
             }
             if(!captain && section==Stop.Desk)return;
             bool boats=section!=Stop.Gear,gear=section!=Stop.Boats; // What this place sells. The desk sells both.
@@ -159,11 +183,10 @@ namespace Minnow
                 }
             }
             if(boats)GUILayout.Label("Heron is the Blue Heron, a bigger boat with a stern net, a packing line and a hold for 12 boxes. She replaces Tin Minnow from the next trip. Tin Minnow's net and line kit do not fit her.");
-            GUILayout.Label(!b.CounterReady?"Other orders are locked. No host fitting service available.":
-                b.SimulatedFits?"Other trial orders affect the ledger only. Hull and deck models stay as they are.":
+            if(b.CounterReady)GUILayout.Label(b.SimulatedFits?"Other trial orders affect the ledger only. Hull and deck models stay as they are.":
                 "Orders require host fitting approval. The current contract keeps all earned credit.");
             bool listed=false; // Something is on sale here.
-            for(int i=0;i<=(int)Installation.LineKit;i++)
+            for(int i=0;i<=(int)Installation.LineKit;i++) // The Northbound comes next, and is not for sale until she can sail here.
             {
                 var fit=(Installation)i;
                 if(!b.Trade.Offered(b,fit) || !b.CounterReady && !RealFit(fit))continue;
@@ -236,7 +259,7 @@ namespace Minnow
                 "<b>Review every payment. Signing is final and visible to the entire crew.</b>" :
                 "Enter whole dollars for everyone, including yourself. Type 0 for no pay.");
             var amounts=new int[6];
-            bool complete=true;
+            bool complete=true,high=false; // high: a wage is over the most one person can be paid.
             int sum=0;
             for(int j=0;j<d.Crew.Length;j++)
             {
@@ -253,7 +276,7 @@ namespace Minnow
                     }
                     if(!int.TryParse(wage[j],System.Globalization.NumberStyles.None,
                         System.Globalization.CultureInfo.InvariantCulture,out amounts[j])) complete=false;
-                    sum+=amounts[j];
+                    sum+=amounts[j];high|=b.Trade!=null && amounts[j]>Payday.MaxWage;
                     if(reviewing) GUILayout.Label($"+${amounts[j]}    →    Wallet ${b.Members[i].Wallet+amounts[j]}");
                 }
                 else GUILayout.Label(paid ? "Paid   $"+d.Wages[j]:"Unsigned");
@@ -262,11 +285,11 @@ namespace Minnow
             if(paid) GUILayout.Label($"Payroll −${d.Wages.Sum()}     /     Company at close ${d.Closing}");
             if(!edit) return;
             int balance=b.Cash-sum;
-            string warning=!complete ? "Enter a number in every field." : balance<0 ? $"Over budget by ${-balance}" :
+            string warning=!complete ? "Enter a number in every field." : high ? $"The most one person can be paid for a day is ${Payday.MaxWage}." : balance<0 ? $"Over budget by ${-balance}" :
                 sum==0 ? "Everyone gets $0." : balance==0 ? "This leaves the company empty." : "";
             GUILayout.Label($"Payroll ${sum}      /      Remaining ${balance}      {warning}");
             if(reviewing && GUILayout.Button("Edit wages")) reviewRevision=-1;
-            GUI.enabled=complete && balance>=0;
+            GUI.enabled=complete && !high && balance>=0;
             if(!reviewing)
             {
                 if(GUILayout.Button("Review payroll",GUILayout.Height(34))) reviewRevision=b.Revision;
