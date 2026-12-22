@@ -5,11 +5,13 @@ namespace Minnow
     /// <summary>
     /// The character creation screen on the main menu. Every row swaps one part, and the crew member changes in front of the player.
     /// The look is kept on this computer. SeaTrial sends it to everyone else aboard.
+    /// The crew member stands at this object, facing its forward, so it also works on a moving deck in the game's own light.
     /// </summary>
+    [DefaultExecutionOrder(10001)]                               // After whatever else moves the camera, and after the figure.
     public sealed class CrewCreator : MonoBehaviour
     {
         public CrewCloset closet;
-        public Camera eye;                                       // The menu's camera.
+        public Camera eye;                                       // The menu's camera. Moved while the screen is open, then put back.
         public bool Open {get;private set;}
         public CrewFigure Figure {get;private set;}              // The crew member on show.
         public int[] Worn=>worn;
@@ -21,17 +23,35 @@ namespace Minnow
         float turn;                                              // Which way they face, degrees.
         Vector3 aim;                                             // Where the camera looks.
         float back=4.4f;                                         // How far away it is, metres.
+        bool greeting;                                           // The crew member stays and waves while the screen is closed.
+        Vector3 eyeAt;Quaternion eyeTurn;float eyeView;          // Where the camera was before the screen opened, and its field of view in degrees.
 
         public void Show()
         {
-            if(!stand)stand=Stand(transform);
-            worn=closet.Clothes.Worn(CrewWardrobe.Mine,0);
+            if(Open)return;
+            eyeAt=eye.transform.position;eyeTurn=eye.transform.rotation;eyeView=eye.fieldOfView;
             Open=true;near=false;turn=0;
+            Arrive();
+        }
+        /// <summary>Stands the saved crew member here, waving, without opening the screen. They stay after it closes too, until Leave.</summary>
+        public void Greet(){greeting=true;if(!Open)Arrive();}
+        /// <summary>Puts the crew member away, and closes the screen without saving.</summary>
+        public void Leave(){greeting=false;if(Open)Shut();else if(stand)stand.gameObject.SetActive(false);}
+        // Brings out the crew member in the saved look.
+        void Arrive()
+        {
+            if(!stand)stand=Stand(transform);
+            stand.localRotation=Quaternion.identity;
             stand.gameObject.SetActive(true);
+            worn=closet.Clothes.Worn(CrewWardrobe.Mine,0);
             Dress();
         }
-        // Leaves the screen and puts the crew member away, so that nobody moves behind the menu.
-        void Shut(){Open=false;stand.gameObject.SetActive(false);}
+        void Shut()
+        {
+            Open=false;
+            eye.transform.SetPositionAndRotation(eyeAt,eyeTurn);eye.fieldOfView=eyeView;
+            if(greeting)Arrive();else stand.gameObject.SetActive(false); // Nobody moves behind a menu that did not ask for it.
+        }
         /// <summary>
         /// A stand-in for the box crew member that a figure follows: boots and shoulders where a standing one has them.
         /// BoatBuilder sets the same places.
@@ -51,6 +71,7 @@ namespace Minnow
         {
             if(Figure)Figure.Remove();
             Figure=CrewFigure.Dress(stand,closet,(int[])worn.Clone());
+            Figure.Waving=!Open;
         }
         /// <summary>Puts on another item. slot: which row. step: how many items along, either way.</summary>
         public void Change(int slot,int step)
@@ -79,8 +100,9 @@ namespace Minnow
             float ease=1-Mathf.Exp(-Time.deltaTime*7);
             aim=Vector3.Lerp(aim,near ? new Vector3(.20f,face+.03f,0):new Vector3(.62f,.98f,0),ease); // The rows cover the left, so they stand to the right.
             back=Mathf.Lerp(back,near ? 1.75f:4.6f,ease);
-            eye.transform.position=aim+new Vector3(0,.12f*back*.3f,back);
-            eye.transform.LookAt(aim);
+            eye.fieldOfView=30;
+            eye.transform.position=transform.TransformPoint(aim+new Vector3(0,.12f*back*.3f,back));
+            eye.transform.LookAt(transform.TransformPoint(aim),transform.up);
         }
 
         static string Name(string item)=>char.ToUpper(item[0])+item.Substring(1);

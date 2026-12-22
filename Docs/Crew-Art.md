@@ -50,6 +50,16 @@ for an item that does not exist gets the first item in that slot. The network ve
 
 **Saving.** The look is kept in PlayerPrefs under `minnow.crewLook`. Company saves are not touched, and nothing costs money.
 
+**Using the screen elsewhere.** `CrewCreator` needs only `closet` (`ShipView.closet` in Sea Trial) and `eye`, the camera. The crew member stands
+at the component's own transform and faces its forward, so it can be a child of a boat. The studio light in `CrewArt.Studio` is only for the
+menu scene, which has none of its own.
+
+| Call | What it does |
+|---|---|
+| `Show()` | Opens the screen. `Open` stays true until Save or Cancel, and then the camera goes back where it was |
+| `Greet()` | Stands the saved crew member there, waving, with the screen closed. They come back after the screen closes |
+| `Leave()` | Puts them away. Call it before a trip starts |
+
 ## Wardrobe.json
 
 | Field | Meaning |

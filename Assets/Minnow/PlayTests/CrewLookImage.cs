@@ -127,6 +127,12 @@ namespace Minnow
                 Assert.That(clothes.Worn(CrewWardrobe.Mine,3),Is.EqualTo(picked),"The saved look");
                 Assert.That(creator.Open,Is.False);
                 yield return Shot("Menu");
+                creator.Greet();
+                creator.eye.transform.position=creator.transform.TransformPoint(new Vector3(0,1.3f,4.4f));
+                creator.eye.transform.LookAt(creator.transform.TransformPoint(Vector3.up));
+                yield return Shot("Greeting");
+                creator.Leave();
+                Assert.That(creator.Figure.gameObject.activeInHierarchy,Is.False,"Nobody is left behind the menu");
             }
             finally{CrewWardrobe.Mine=before;}
         }
