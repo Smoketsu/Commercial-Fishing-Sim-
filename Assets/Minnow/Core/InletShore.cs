@@ -36,6 +36,7 @@ namespace Minnow
             new Shore(new V(-13.91f,0,-96),2.59f,17)};
         public static bool Open(V p,bool quay,float pad=.3f)
         {
+            if(Region.Coast!=null)return Region.Coast(p)>=pad;
             for(int i=0;i<Land.Length-(quay?0:1);i++)if(Land[i].Gap(p)<pad)return false;
             return !InletMainland.Contains(p,pad);
         }
@@ -44,6 +45,7 @@ namespace Minnow
         public static V Water(V p,bool quay)
         {
             if(Open(p,quay))return p;
+            if(Region.Coast!=null)return Region.Wet(p);
             float best=float.MaxValue;
             V result=p;
             if(InletMainland.Contains(p,.3f))

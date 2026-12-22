@@ -134,8 +134,8 @@ namespace Minnow
             Fill(22,560,1156,70,0x14272C);
             Fill(22,636,1156,44,0x223439);
             Fill(22,74,1156,2,Rule);
-            Text(bankMap?"BELL BANK":"GULL INLET",37,45,25,Chalk);
-            Text(bankMap?"02  /  CHART   +   SOUNDER":"01  /  CHART   +   SOUNDER",259,46,14,Muted);
+            Text(bankMap?"BELL BANK":Region.Now.Name.ToUpperInvariant(),37,45,25,Chalk);
+            Text(bankMap?"02  /  CHART   +   SOUNDER":$"{Region.Now.From:00}  /  CHART   +   SOUNDER",259,46,14,Muted);
             clip=true;
             int[] last=new int[R-X];
             for(int y=Y;y<B;y++)
@@ -189,7 +189,7 @@ namespace Minnow
                 int tag=bx>X+104?bx-64:bx+64;
                 Fill(tag-38,by-11,76,22,Ink,220);Text("BUYER",tag,by,14,Chalk,65,true);
             }
-            if(!bankMap && Zoom>1)
+            if(!bankMap && Region.Water==null && Zoom>1)
             {
                 int x=East(Inlet.Light),y=North(Inlet.Light);
                 Disk(x,y,5,Ink);Disk(x,y,3,Amber);
@@ -417,7 +417,7 @@ namespace Minnow
             Text("HABITAT",66,196,12,Muted);
             Text("ROUND TRIP + DOCK",278,196,12,Muted);
             Text("CATCH RANGE",518,196,12,Muted);
-            for(int i=0;i<6;i++)
+            for(int i=0;i<Math.Min(6,Banks.All.Length);i++)
             {
                 var b=Banks.All[i];
                 var r=new Course{Count=1,A=b.Point};
