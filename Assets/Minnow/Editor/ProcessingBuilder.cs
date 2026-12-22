@@ -100,7 +100,7 @@ namespace Minnow.Editor
         static void Swap(string key, string model, Vector3 at, float yaw, float tall, Transform parent, string keep = null)
         {
             var template = parent.Find(key);
-            foreach (var part in template.GetComponentsInChildren<MeshFilter>())
+            foreach (var part in template.GetComponentsInChildren<MeshFilter>(true)) // true: the templates are switched off
                 if (part.name != keep)
                     part.sharedMesh = null;                      // the child itself stays, because the deck borrows its paint
             AstraModels.Place(model, template, at, yaw).localScale = new Vector3(1, tall, 1);
@@ -147,7 +147,7 @@ namespace Minnow.Editor
             simple.sharedMaterial = mat;
             var lod = model.gameObject.AddComponent<LODGroup>();
             // Numbers are the share of screen height a fish fills: detailed above .08, a few metres away, and never hidden.
-            lod.SetLODs(new[] { new LOD(.08f, near.GetComponentsInChildren<Renderer>()), new LOD(0, new Renderer[] { simple }) });
+            lod.SetLODs(new[] { new LOD(.08f, near.GetComponentsInChildren<Renderer>(true)), new LOD(0, new Renderer[] { simple }) });
             lod.RecalculateBounds();
         }
         // Reads one fish file into a still mesh. source: file to read. path: where the finished mesh is saved.

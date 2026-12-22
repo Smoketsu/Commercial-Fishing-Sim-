@@ -19,6 +19,8 @@ def shrink(image, size, normal=False):
     """Return image at most size pixels wide, by averaging whole blocks. normal: directions, so keep their length at one."""
     if image.width <= size:
         return image
+    if image.width % size:
+        raise ValueError(f"{image.width} pixels cannot be split evenly into {size}. Use a half or a quarter.")
     step = image.width // size                                          # source pixels per new pixel
     blocks = np.asarray(image, np.float32).reshape(size, step, size, step, -1).mean((1, 3))  # each channel on its own; Pillow would weigh them by smoothness
     if normal:

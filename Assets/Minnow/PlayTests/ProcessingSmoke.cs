@@ -28,10 +28,20 @@ namespace Minnow
                     Assert.AreEqual(2,levels.Length,"Regenerate the processing decks");
                     Assert.Greater(levels[0].sharedMesh.vertexCount,5000);
                     Assert.Less(levels[1].sharedMesh.vertexCount,1000);
+                    var lod=test.templates.Find(fish).GetComponent<LODGroup>();
+                    Assert.IsNotEmpty(lod.GetLODs()[0].renderers,fish);
+                    Assert.Greater(lod.size,.2f,fish);           // metres, or it would switch to the far version too close
+                    Assert.Less(lod.size,.8f,fish);
                 }
-                // The detailed models must be in the templates they replace.
+                // The detailed models must take the place of the simple shapes, except the guide table's yellow cutting marks.
                 foreach(string piece in new[]{"stop/StopPost","board/SortingTable","bin/SortingTable","guide/SortingTable","sleeve/OilskinSleeve"})
-                    Assert.IsNotNull(test.templates.Find(piece),piece);
+                {
+                    var model=test.templates.Find(piece);
+                    Assert.IsNotNull(model,piece);
+                    foreach(var part in model.parent.GetComponentsInChildren<MeshFilter>(true))
+                        if(!part.transform.IsChildOf(model) && !(piece=="guide/SortingTable" && part.name=="FFBB37"))
+                            Assert.IsTrue(part.sharedMesh==null,piece+" still shows "+part.name);
+                }
                 test.Practice();
                 float until=Time.realtimeSinceStartup+25;
                 while(test.Latest.Tick<255&&Time.realtimeSinceStartup<until)yield return null;
