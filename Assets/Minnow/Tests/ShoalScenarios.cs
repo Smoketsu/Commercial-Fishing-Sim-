@@ -97,6 +97,45 @@ namespace Minnow
             V bell=BellWater.P(1142,374);
             Check(BellWater.Map.Depth(bell+V.UnitX*3)<.68f && BellWater.Map.Depth(bell+V.UnitX*16)>8,"Bell Bank shelves too");
         }
+        static void StaysAground()
+        {
+            var sea=new Flat();var none=new Command[6];
+            try
+            {
+                foreach(var boat in new[]{Boat.TinMinnow,Boat.BlueHeron})foreach(float heading in new[]{270f,300,235})
+                {
+                    Deck.Use(boat);
+                    V way=Soundings.Unit(heading),bow=way*Hydro.Sample(9).Z; // Towards the beach at Kettle, and from her middle to her bow.
+                    // Runs at the beach with the engine off or full ahead. A hard strike holds her there for good, a gentle one never does.
+                    foreach(float speed in new[]{1f,2,3.2f,4,5,6,7})foreach(float gas in new[]{0f,1})
+                    {
+                        string who=$"{boat} at {speed} m/s, heading {heading}, throttle {gas}: ";
+                        var h=new Keelboat(new V(77,0,-16)-way*32-bow,heading,speed){Bottom=Soundings.Depth,Wall=false,Throttle=gas};
+                        var w=new Watch();w.Join(1);w.StartTrip(32);
+                        float blow=-1;                        // Speed when she touched, m/s.
+                        int since=0;                          // Ticks since then.
+                        for(int i=0;i<2000;i++)
+                        {
+                            h.Anchor=w.Held?w.HeldAt:(V?)null;if(w.Held)h.Throttle=0;
+                            h.Step();w.Tick(none,h.Pose,h.Pose,sea);
+                            if(blow<0 && w.Aground)blow=Fishery.Flat(h.Pose.Velocity).Length();
+                            if(blow<0)continue;
+                            since++;
+                            if(blow<=Shoals.Hard)Check(!w.Held,who+"held after a gentle touch");
+                            else if(since>60)Check(w.Held && Inlet.Range(h.Pose.Origin,w.HeldAt)<1,who+"slid off after a hard strike");
+                        }
+                        Check(blow>=0,who+"reaches the beach");
+                        if(blow>Shoals.Hard)Check(Shoals.Touches(h.Pose,Soundings.Depth,out _),who+"still on the bottom");
+                    }
+                    // Where the test menu sets her down.
+                    V at=new V(77,0,-16)-way*32-bow;
+                    while(Soundings.Depth(at+bow)>Shoals.Beached)at+=way*.25f;
+                    var set=new Keelboat(at,heading,0){Bottom=Soundings.Depth,Wall=false,Anchor=at};
+                    for(int i=0;i<10;i++){set.Run(1);Check(Shoals.Touches(set.Pose,Soundings.Depth,out _) && set.Pose.Velocity.Length()<.5f,boat+" lies where she is set down");}
+                }
+            }
+            finally{Deck.Use(Boat.TinMinnow);}
+        }
         static void RunningAground()
         {
             // A plain beach along x=0, land to the west, away from the dredged harbor.

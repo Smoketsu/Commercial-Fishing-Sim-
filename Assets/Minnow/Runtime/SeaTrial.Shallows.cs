@@ -57,7 +57,7 @@ namespace Minnow
             onBottom=down;
         }
 
-        // Practice and test companies only, like Drill. Carries the boat forward to the first natural shore ahead and beaches her bow.
+        // Practice and test companies only, like Drill. Carries the boat forward to the first natural shore ahead and digs her bow in, as a hard strike does.
         // False when no beach lies within 1500 m ahead, a quay does, or she is already waiting for a tow.
         public bool Strand()
         {
@@ -70,11 +70,11 @@ namespace Minnow
                 V at=Fishery.Flat(f.Origin)+way*d;
                 float water=sim.Bottom(at+bow);
                 if(water<=0)return false;
-                if(water>.3f)continue;
+                if(water>Shoals.Beached)continue;
                 vessel.body.linearVelocity=vessel.body.angularVelocity=Vector3.zero;
                 vessel.body.position=at.U()+Vector3.up*vessel.FloatHeight;
                 vessel.body.rotation=Quaternion.Euler(0,f.Heading,0);
-                sim.Throttle=sim.Rudder=0;
+                sim.Throttle=sim.Rudder=0;sim.DigIn(at); // Without this the slope pushes her off again.
                 Physics.SyncTransforms();previous=vessel.Pose;
                 return true;
             }

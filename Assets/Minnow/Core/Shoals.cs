@@ -24,6 +24,8 @@ namespace Minnow
         // Metres of hull below flat water at rest. The keel is the height of the buoyancy probes.
         public static float Draft=>Deck.Pick(.68f,HeronHull.Draft,NorthboundHull.Draft);
 
+        public static float Beached=>Draft*.7f; // Depth under the bow where the test menu sets her aground.
+
         // Water under the keel in metres on a flat sea, now and at the shallowest spot in the next Wake seconds. Never below zero.
         // depth: the bottom of the water being sailed.
         public static float Under(Frame f,Func<V,float> depth,out float ahead)
