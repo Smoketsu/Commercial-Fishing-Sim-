@@ -7,7 +7,8 @@ namespace Minnow
     public enum InletMotion
     {
         Fixed,Flash,Door,Lamps,Buyer,Cable,Stack,Boat,Unload,Flag,Worker,Joint,
-        Back,Fluke,Blow,Seal,Rest,Look,Contact,Bird,Wing,Fry
+        Back,Fluke,Blow,Seal,Rest,Look,Contact,Bird,Wing,Fry,
+        Gangway // In port only. id 0 serves Tin Minnow, 1 the Blue Heron.
     }
 
     public struct InletPose
@@ -52,6 +53,7 @@ namespace Minnow
                     p.Position.Y+=3.23f*(1-p.Scale.Y);break;
                 case InletMotion.Lamps:p.Visible=f.Late>.38f || f.Storm;break;
                 case InletMotion.Buyer:p.Visible=f.Buyer && !f.Return;break;
+                case InletMotion.Gangway:p.Visible=f.Buyer && !f.AtSea && !f.Return && Deck.Big==(id==1);break;
                 case InletMotion.Stack:p.Visible=f.Late<.25f+id*.31f;break;
                 case InletMotion.Cable:p.Rotation=Turn(0,(f.Storm?.109f:.054f)*Sin(1.87f*t)*(.62f+.38f*Cos(.37f*t)));break;
                 case InletMotion.Flag:p.Rotation=Turn(f.Wind<0?3.04f:-.1f,0,.13f*Sin(5*t));break;
