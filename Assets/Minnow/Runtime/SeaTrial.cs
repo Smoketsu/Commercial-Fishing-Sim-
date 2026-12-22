@@ -121,6 +121,7 @@ namespace Minnow
         }
         public void HostCompany(string slot)
         {
+            if(net.IsListening || Busy)return;                    // The start under way keeps its own save.
             slotName=slot;
             Connect(true,true);
         }
@@ -131,6 +132,7 @@ namespace Minnow
             RelayServerData? route=null)
         {
             if (net.IsListening || Busy) return;
+            pending=null;                                         // A board clicked just before must not start a second trip.
             bool direct=host ? !online : JoinCode.IsAddress(address); // Straight to the host's IPv4 address, without Unity's servers.
             ushort udp=0; // The port typed for hosting or for joining. Only a direct connection uses it.
             if (direct && (!ushort.TryParse(host?port:joinPort,out udp) || udp==0)) {status="Invalid port";return;}

@@ -66,7 +66,7 @@ namespace Minnow
                 hold.Stage==Pack.Closed?"Press R at the chest to lift the sealed box.":
                 hold.Stage==Pack.Iced?"Press R at the chest to seal the box.":
                 rod==RodPhase.Held?"Carry the fish to the green ice chest, open the lid with E and put it in with R.":
-                loose>0?"Press R by the fish, before it slides off the stern. Carry it to the green ice chest, open the lid with E and put it in with R.":
+                loose>0 && hold.Count<4?"Press R by the fish, before it slides off the stern. Carry it to the green ice chest, open the lid with E and put it in with R.":
                 ice?"Press R at the open chest to add ice, which stops the price dropping. Four fish fill a box.":
                 "Open the green ice chest with E, then press R there to add ice.",
             TripStep.Home=>"Steer for the buyer, using the distance and heading at the top left. Being late halves the price.",

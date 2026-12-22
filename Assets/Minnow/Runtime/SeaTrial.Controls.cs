@@ -95,7 +95,7 @@ namespace Minnow
                 if (menu) {chartOpen=false;movingNode=-1;wheel=false;EndGrip();CancelPass();Unlock();}
                 else
                 {
-                    keyPage=false;SaveComfort();Lock();
+                    keyPage=false;Keys.Forget();SaveComfort();Lock();
                 }
                 return;
             }
@@ -321,9 +321,9 @@ namespace Minnow
             GUILayout.BeginArea(new Rect(width-365,20,345,Mathf.Min(740,height-28)),GUI.skin.box);
             GUILayout.Label("<b>SEA TRIALS     /     F1 to resume</b>");
             JoinCodeRow();
-            if(GUILayout.Button(deckOptions ? "Back to trial controls":"HUD, captions and sound mix")){deckOptions=!deckOptions;voiceSettings=false;}
+            if(GUILayout.Button(deckOptions ? "Back to trial controls":"HUD, captions and sound mix")){deckOptions=!deckOptions;voiceSettings=false;Keys.Forget();}
             if(deckOptions){DeckOptions();GUILayout.EndArea();return;}
-            if(GUILayout.Button(voiceSettings ? "Back to trial controls":"Crew voice and per-player volume"))voiceSettings=!voiceSettings;
+            if(GUILayout.Button(voiceSettings ? "Back to trial controls":"Crew voice and per-player volume")){voiceSettings=!voiceSettings;Keys.Forget();}
             if(voiceSettings)
             {
                 VoiceControls();
