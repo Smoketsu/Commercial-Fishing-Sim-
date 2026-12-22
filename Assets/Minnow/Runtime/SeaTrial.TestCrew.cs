@@ -120,6 +120,10 @@ namespace Minnow
             // Connecting stores the callsign as the one to offer next time. Put the player's own back.
             string own=PlayerPrefs.GetString("minnow.name",""); // The callsign before the test, empty if none.
             skipper=testHost?"TestHost":"TestGuest";
+#if !MINNOW_NO_TEST_MENU
+            if(testCase=="harbor")TestConnect(testHost); // A test company, so the host can be given a boat.
+            else
+#endif
             if(testHost)HostCompany(slotName);else Connect(false);
             if(own=="")PlayerPrefs.DeleteKey("minnow.name");else PlayerPrefs.SetString("minnow.name",own);
             PlayerPrefs.Save();

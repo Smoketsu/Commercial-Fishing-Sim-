@@ -14,7 +14,7 @@ GOOD = {  # case: (changes in both, changes in the host, changes in the guest)
              {"rejoined": "Sailing", "hands-on-return": "-1"}),
     "sale": ({"stage": "Paid", "deposited": "1", "gross": "25", "wallets": "10/15"}, {"caught": "1"},
              {"rejoined": "Paid", "sold-for": "25"}),
-    "harbor": ({"stage": "Sailing", "walking": "True", "ashore": "True", "mate-ashore": "True", "aboard": "True"},
+    "harbor": ({"stage": "Sailing", "walking": "True", "ashore": "True", "mate-ashore": "True", "new-boat": "True", "aboard": "True"},
                {"stragglers": "True"}, {"correction": "0.004"}),
 }
 # case, window, name, wrong value. Each must turn a pass into a failure.

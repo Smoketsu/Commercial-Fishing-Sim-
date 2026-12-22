@@ -71,6 +71,14 @@ namespace Minnow
             TestNote("ashore",Quayside.Ashore(latest.Get(Me).Pos));
             TestNote("mate-ashore",Quayside.Ashore(latest.At(mate).Pos));
             TestNote("correction",peak.ToString("F3",System.Globalization.CultureInfo.InvariantCulture));
+            // The host gets the Blue Heron. Both windows must show her at the berth, with nobody moved off the quay.
+            if(testHost)company.TestGear(Installation.Heron,true);
+            yield return Until(()=>Deck.Big && V.Distance(Fishery.Flat(latest.Hull.Origin),Quayside.Moored(true))<.05f,"the Blue Heron never took the berth",30);
+            yield return new WaitForSecondsRealtime(3);
+            TestFace(latest.Hull.Origin-latest.Get(Me).Pos);
+            yield return null;yield return new WaitForEndOfFrame();TestPicture("New boat");
+            TestNote("new-boat",Quayside.Ashore(latest.At(0).Pos) && Quayside.Ashore(latest.At(1).Pos));
+            yield return new WaitForSecondsRealtime(2);     // Both windows look before the host leaves.
             if(testHost)
             {
                 TestNote("stragglers",Stragglers().Contains("2"));

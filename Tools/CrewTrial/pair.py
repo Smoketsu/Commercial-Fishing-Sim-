@@ -15,7 +15,7 @@ CASES = {
     "last": "host dies, then the guest dies: crew wipe at once",
     "hold": "guest drops while holding a fish: one fish, iced once",
     "sale": "fish sold, guest away on payday: paid once, both windows agree",
-    "harbor": "both walk the quay and see each other, then the host leaves: everyone is aboard",
+    "harbor": "both walk the quay and see each other, the boat changes, then the host leaves: everyone is aboard",
 }
 SEATS = ("Host", "Guest")
 REJOIN_TICKS = 3000  # How long the game waits for the last living player. Watch.RejoinTicks in the game.
@@ -75,7 +75,7 @@ def compare(case, host, guest):
     elif case == "harbor":
         same("host", host, stragglers="True", left="0")
         for who, seen in (("host", host), ("guest", guest)):
-            same(who, seen, stage="Sailing", living="2", walking="True", ashore="True", mate_ashore="True", aboard="True")
+            same(who, seen, stage="Sailing", living="2", walking="True", ashore="True", mate_ashore="True", new_boat="True", aboard="True")
         if float(guest.get("correction", "9")) > WALK_ERROR:
             errors.append(f"guest's own feet were corrected by {guest.get('correction')} m while walking")
     return errors
