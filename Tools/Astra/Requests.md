@@ -1,0 +1,101 @@
+# Astra requests waiting to be built
+
+Nate approved these on the prop review page on 21 December 2026. Each block below is the exact text to give `astra.py`. Sizes come from the shapes the models replace, in metres, so hands and moving parts still line up.
+
+Every request ends with the same **finish** paragraph, so separately built pieces look like one machine.
+
+## How to run one
+
+```
+python Tools/Astra/astra.py <Name> "<request> <finish>" --tris <budget> --size 2048 --rounds 4 --effort high
+```
+
+| Word | Meaning |
+| --- | --- |
+| `<Name>` | Model name in the tables below |
+| `<request>` | Text from the table |
+| `<finish>` | The shared paragraph for that group |
+| `--tris` | Triangle budget: how much shape detail the model may use |
+| `--size` | Texture width in pixels |
+| `--rounds` | How many times Astra checks its own pictures |
+| `--effort` | How hard Astra thinks |
+
+## Net winch, control stand and boom
+
+Asking for "a net winch" in one go gives one solid lump that cannot turn, and Astra guesses the size. So each moving part is its own request. Build **NetControlStand** first and show it to Nate. Once its paint and wear are right, build the rest with the same finish.
+
+**Finish:** "Part of one set of hydraulic net gear bolted to the deck of a worn aluminium inshore fishing boat. Photorealistic. Heavy welded steel with visible weld beads, bolted flanges and grease fittings. Dark green marine enamel, faded and chalky, chipped through grey primer to rust at edges, bolts and wherever net and hands rub. Moving or dangerous edges have worn safety yellow. Bare steel where rope runs is polished bright. Salt streaks run down from joints. Wet lower surfaces. No lettering, no rope, no net."
+
+| Name | Budget | Request |
+| --- | --- | --- |
+| NetControlStand | 12000 | Winch control stand, 0.27 m wide, 0.32 m deep, 1.08 m high. A folded steel cabinet on a bolted foot plate, sloped drip lip round the top plate, side access cover with four screws, two hydraulic hoses with crimped fittings entering low at the back, a red mushroom stop button with a steel guard ring at the right of the top, and a slot in the centre of the top where a separate lever will fit. Do not make the lever. |
+| NetLever | 3000 | Hydraulic control lever only, 0.235 m high and 0.08 m wide. A 36 mm steel shaft rising from a rubber boot at the base to a worn black grip with a yellow collar. Upright, centred on its base. |
+| NetDrum | 20000 | Net winch drum only, lying on its side with its axle left to right. 0.74 m along the axle, 0.73 m across the end plates. Two round end plates about 0.55 m apart, each with eight welded spokes and a rolled rim, on a hollow core 0.27 m across. Everything except the axle stays within 0.292 m of the middle, so it turns inside the frame. Axle stubs 0.13 m across sticking out each end. Empty, no net. |
+| NetWinchFrame | 15000 | Frame that holds a net winch drum, without the drum. Base 0.96 m wide, 0.74 m deep, 0.18 m high, with two upright side plates 0.27 m wide and 0.08 m thick, their inner faces 0.62 m apart front to back, rising to 1.0 m overall, each with an open round bearing housing 0.136 m across inside, centred 0.84 m above the ground. A hydraulic motor with hoses on the back plate. |
+| NetRoller | 5000 | Outboard net roller only, lying with its axle left to right. 0.52 m long, 0.19 m across, steel core with worn black rubber sleeve and one raised rubber rib along its length, short axle stubs. |
+| NetBoom | 12000 | Small deck boom. A round post 0.19 m across and 2.61 m high on a bolted foot, with an arm 0.15 m across reaching 0.78 m forward from the top, a diagonal brace below it, a sheave block at the tip and four faded yellow warning bands on the post. No rope or hook. |
+
+**Source pictures for the net gear:** add `--picture Tools/Astra/Sources/TinMinnow.jpg --picture Tools/Astra/Sources/NetWinch.jpg`, and put this before the request: "Picture 1 is our boat: match how its paint has faded, chipped and streaked. Picture 2 is the simple stand-in now in the game: keep its layout and proportions, not its plain surfaces."
+
+The tool centres every model on its base. The later scene step has to move the drum and roller up by half their height, so they turn about their axles.
+
+## Arms
+
+**Finish:** "Photorealistic commercial fishing oilskins, seen from half a metre away in first person. Heavy yellow PVC-coated fabric, wet and slightly glossy, with creases, fish slime, salt marks and grey scuffs on the outer edge."
+
+| Name | Budget | Request |
+| --- | --- | --- |
+| OilskinSleeve | 10000 | One empty forearm sleeve of an oilskin jacket, standing upright on its wide elbow end. 0.42 m high, 0.19 m across at the elbow, narrowing to 0.14 m at the wrist. Soft compression folds near the elbow, one welded seam along the underside, a white reflective band 25 mm wide near the wrist, and an elastic storm cuff. Open at both ends with real fabric thickness. No hand, no glove. |
+
+The main game's gloves stay. The arm is one stiff piece, as it is now.
+
+## Longline gear
+
+**Finish:** "Part of one commercial longline station on a steel fishing boat. Photorealistic. Marine blue enamel worn to bare galvanised steel on working edges, rust at welds and feet, dried bait and fish scales in corners, salt staining, wet surfaces. No lettering, no rope, no hooks."
+
+| Name | Budget | Request |
+| --- | --- | --- |
+| LineHaulerWheel | 12000 | Hydraulic line hauler wheel only, lying with its axle left to right, 0.456 m across and 0.49 m along the axle. Two pressed steel discs either side of a shallow rubber-lined drum of 0.198 m radius, with no deep groove, because the game lays the line at 0.221 m, bolted hub, polished where line runs. |
+| BaitTable | 15000 | Baiting table, 0.89 m wide, 1.44 m deep, 0.98 m high. Folded stainless top with raised edges, a dark rubber hook rail along the right side with brass slot plates every 0.1 m, four square legs with bolted feet. No lower shelf, because the line tubs stand there. |
+| BaitTray | 5000 | Open bait tray, 0.404 m wide, 0.324 m deep, 0.09 m high, with its floor 0.022 m up. Orange fish-box plastic, scratched and stained, with moulded handles and drain holes. Empty. |
+| LineControlBox | 8000 | Small hydraulic control box that bolts to the side of the bait table, 0.33 m wide, 0.13 m deep, 0.22 m high. No post. Weatherproof steel box with a sloped face carrying red, yellow and green push buttons with metal guards, with a conduit fitting underneath. A slot on top for a separate lever. No lever. |
+
+## Fish-packing gear
+
+**Finish:** "Part of one fish-processing line on a working boat. Photorealistic food-grade stainless steel with brushed grain, swirling scratches, dents, ground welds and water beads. Blue-green plastic parts are scratched and stained. Fish scales in corners. No lettering, no fish, no ice."
+
+| Name | Budget | Request |
+| --- | --- | --- |
+| SortingTable | 12000 | Fish sorting table, 0.79 m wide, 0.78 m deep, 1.0 m high to the top of its raised side rails, working surface at 0.9 m. Blue-green cutting-board top, folded stainless side rails, round legs with adjustable feet, cross braces, drain gutter and spout. |
+| LiftBasket | 12000 | Round lifting basket for wet fish, 0.46 m across and 0.42 m high. Galvanised steel rings and uprights wrapped with worn rope, yellow-painted top ring, hinged solid base with a trip catch, three lifting eyes on the top ring. No pole. |
+| StopPost | 6000 | Emergency stop post, 0.18 m wide, 0.21 m deep, 1.1 m high. Yellow cast enclosure with a red mushroom button on its front face, on a square steel post with conduit and a bolted foot. |
+
+## Lobster trap
+
+This changes the existing model, so it uses `--change` in place of a new request:
+
+```
+python Tools/Astra/astra.py LobsterTrap --size 2048 --rounds 4 --effort high --change "Make it look fished hard for years. Vary each slat in width, height and tone. Split and splinter several slat ends, and leave one cracked. Replace the clean nail heads with rusted ones that streak down the wood. Add dried weed caught in the lower gaps, a few barnacles near the base and frayed twine at the entrance. Dull the hinges to stained bronze. Keep the size, the shape and the working parts."
+```
+
+## Fish for the packing trays
+
+Nate asked for a realism check on these. Up close the species practice fish fail it: button eyes with a painted white dot, a gill cover drawn as a raised hook, a plank for a mouth, flat card fins that stick out, and coarse stripes for fin rays. They were made to be seen swimming, not held. These two replace them in the trays only.
+
+**Finish:** "Photorealistic freshly caught dead fish, seen from half a metre away in first person. Lying flat on its right side on the ground plane, head toward -Y, back (dorsal side) toward -X, belly toward +X, relaxed and very slightly curved, not swimming. One continuous sculpted body, with no parts that look stuck on. The eye is a flat disc set flush in the socket, clear and slightly domed, black pupil, thin metallic iris, no painted highlight. The gill cover is a thin overlapping plate with a soft shadowed edge, part of the head surface, not a line or a wire. The mouth is a natural closed seam with a thin upper lip and jaw bone. Fins are thin and translucent-looking with fine uneven rays, partly folded against the body, edges slightly ragged, the ones underneath pressed flat. Fine small scales in the bump detail only. Wet film of slime, sharp highlights, natural blotchy colour with soft edges, no hard drawn lines. No tray, no ice, no blood, no hook."
+
+| Name | Budget | Request |
+| --- | --- | --- |
+| PackingCod | 14000 | Atlantic cod, 0.48 m from snout to tail. Heavy head, upper jaw overhanging the lower, one short thin chin barbel no longer than the eye is wide, plump belly tapering to a narrow tail stalk. Three separate rounded dorsal fins, two anal fins, tail edge almost straight. Small slender pelvic fins on the throat, just ahead of the pectoral fins. Olive to grey-brown back densely freckled with small darker brown spots that fade out down the side, creamy white belly. A pale lateral line, slightly raised, arching over the pectoral fin then running straight to the tail. |
+| PackingMackerel | 14000 | Atlantic mackerel, 0.36 m from snout to tail. Firm, slim, spindle-shaped body with a pointed snout and a very narrow tail stalk. Two dorsal fins far apart, the first folded down into its groove, the second small, then five tiny finlets above and five below, and a deeply forked stiff tail. Short pectoral fin set high behind the gill cover. Steel blue-green back with about 25 to 30 irregular wavy near-black bars that stop near the middle of the side, no dark line along the body, pearly silver sides with faint pink and gold iridescence, clean white belly. Skin looks smooth and metallic, scales almost invisible. |
+
+These models already lie flat. When they replace the practice fish, `ProcessingBuilder` must not turn or fold them again.
+
+The mackerel is shorter than today's 48 cm because that is closer to a usual one. These sizes and markings come from general knowledge of the species. Check them against photographs when the models are reviewed.
+
+## No model needed
+
+| Item | Plan |
+| --- | --- |
+| Fish in packing practice | Uses the detailed cod and mackerel already in species practice |
+| Blue Heron surfaces | Worn paint and rust textures on the existing shapes, after its frame rate is measured |

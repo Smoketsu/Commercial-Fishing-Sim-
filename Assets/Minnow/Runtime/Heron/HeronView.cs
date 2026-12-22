@@ -9,6 +9,8 @@ using static UnityEngine.Object;
 namespace Minnow.Heron
 {
     // One geometry bundle for both players. The source meshes use a Z reflection for Unity.
+    // Without a parent this is the practice scene, which also moves the camera, crew and hull.
+    // With a parent the main game already does that, and this only draws the boat and her machinery.
     sealed class HeronView
     {
         readonly Transform root,deck;
@@ -58,6 +60,7 @@ namespace Minnow.Heron
                     uv[i]=new Vector2((index%256+.5f)/256,(index/256+.5f)/256);
                     triangles[i]=i%3==0?i:i%3==1?i+1:i-1;
                 }
+                if(fitted&&name=="02_Rescue")DropRing(vertices,offset,triangles);
                 var mesh=new Mesh{name=name,indexFormat=IndexFormat.UInt32,vertices=vertices,normals=normals,uv=uv,triangles=triangles};
                 mesh.RecalculateBounds();meshes.Add(mesh);
                 var obj=new GameObject(name);
@@ -94,6 +97,17 @@ namespace Minnow.Heron
                 Backlight("Navigation",false);
             }
             foreach(var mesh in meshes)mesh.UploadMeshData(true);
+        }
+
+        // The main game has its own life ring that the crew can throw. Leave the printed one out of the stern post.
+        static void DropRing(Vector3[] vertices,Vector3 offset,int[] triangles)
+        {
+            var ring=HeronHull.Rack.U()+Vector3.forward*HeronHull.Mid;
+            for(int i=0;i<triangles.Length;i+=3){
+                var gap=(vertices[triangles[i]]+vertices[triangles[i+1]]+vertices[triangles[i+2]])/3+offset-ring;
+                float radius=new Vector2(gap.x,gap.y).magnitude;
+                if(Mathf.Abs(gap.z)<.075f&&radius>.17f&&radius<.32f)triangles[i+1]=triangles[i+2]=triangles[i];
+            }
         }
 
         // Repartition existing triangles only. Keep the surround, needle and buttons matte.
@@ -147,19 +161,24 @@ namespace Minnow.Heron
             foreach(var fill in bridge)fill.intensity=on?8400:720;
             foreach(var lamp in work)lamp.intensity=on?14500:640;
         }
-        public HeronView(HeronStation scene)
+        readonly bool fitted;                 // Drawn on the main game's hull.
+        public Transform Deck=>deck;          // Parent of every part. Model metres, Z from the transom.
+        // camera: moved only in the practice scene. source: the mesh bundle. coat, pane, dials: materials to copy.
+        // hull: the main game's drawn hull, or null in the practice scene.
+        public HeronView(Camera camera,TextAsset source,Material coat,Material pane,Material dials,Transform hull=null)
         {
-            eyes=scene.Eyes;eyes.fieldOfView=74;
-            root=new GameObject("Heron motion").transform;
+            fitted=hull;eyes=camera;
+            if(!fitted)eyes.fieldOfView=74;
+            root=new GameObject("Heron motion").transform;if(hull)root.SetParent(hull,false);
             deck=new GameObject("B3 model").transform;deck.SetParent(root,false);deck.localPosition=Vector3.back*9;
             palette=new Texture2D(256,256,TextureFormat.RGBA32,false){filterMode=FilterMode.Point};
-            paint=new Material(scene.Paint);
-            if(scene.Instruments)instruments=new Material(scene.Instruments);
-            Import(scene.Hull);
+            paint=new Material(coat);
+            if(dials)instruments=new Material(dials);
+            Import(source);
             if(parts.TryGetValue("Wheelhouse_glazing",out var panes)){
                 // Regenerate the scene to bind the HDRP transparent material.
-                if(scene.Glazing){
-                    glass=new Material(scene.Glazing);
+                if(pane){
+                    glass=new Material(pane);
                     panes.GetComponent<MeshRenderer>().sharedMaterial=glass;
                     panes.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
                 }else panes.gameObject.SetActive(false);
@@ -208,6 +227,7 @@ namespace Minnow.Heron
         void Lift(string id,float y){
             var obj=parts[id];var p=obj.localPosition;p.y=y;obj.localPosition=p;
         }
+        public System.Func<Vector3,float> SeaLevel; // Height of the drawn sea at a world point. Null in the practice scene.
         void Gear(HeronWatch w)
         {
             float spin=w.NetPhase==1?(4-w.NetTime)*3:w.NetPhase==3?-(6-w.NetTime)*3:0;
@@ -217,8 +237,9 @@ namespace Minnow.Heron
             drum.localPosition=hub-drum.localRotation*hub;
             var net=parts["wing"];
             net.gameObject.SetActive(w.NetPhase!=0);
-            net.position=deck.TransformPoint(-10,0,2);
-            net.position=new Vector3(net.position.x,.11f*Mathf.Sin(w.Time),net.position.z);
+            var ring=deck.TransformPoint(-10,0,2);
+            ring.y=SeaLevel!=null?SeaLevel(ring):.11f*Mathf.Sin(w.Time);
+            net.position=ring;
             net.rotation=Quaternion.Euler(0,w.Heading,0);
             net.localScale=Vector3.one*(w.NetPhase==1?1-w.NetTime/4:w.NetPhase==3?w.NetTime/6:1);
             Set(parts["shoal"],w.Raw>0?-2.38f:-2.08f,1.008f,w.Raw>0?5.17f:w.Sorted>0?6.67f:8.17f);
@@ -255,12 +276,12 @@ namespace Minnow.Heron
         }
         public void Draw(HeronWatch w,int me,float yaw,float pitch,bool outside)
         {
-            root.SetPositionAndRotation(new Vector3(w.X,w.Heave,w.Z),Quaternion.Euler(-w.Pitch,w.Heading,w.Roll));
+            if(!fitted)root.SetPositionAndRotation(new Vector3(w.X,w.Heave,w.Z),Quaternion.Euler(-w.Pitch,w.Heading,w.Roll));
             Power(w.Power);
             Gear(w);Cargo(w);
             for(int i=0;i<6;i++){
                 var h=w.Crew[i];var p=h.Pos;
-                bool show=h.Active&&(i!=me||outside)&&!(outside&&h.Lower);
+                bool show=!fitted&&h.Active&&(i!=me||outside)&&!(outside&&h.Lower);
                 crew[i].gameObject.SetActive(show);
                 if(!h.Active)continue;
                 float angle=i==me?yaw:h.Yaw;
@@ -276,6 +297,7 @@ namespace Minnow.Heron
                     Box(point.x,point.y,point.z,angle);
                 }
                 if(i!=me)continue;
+                bool grip=!outside&&h.Stun<=0&&(!fitted||h.Box); // The main game draws its own empty hands.
                 for(int j=0;j<2;j++){
                     int sign=2*j-1;
                     float y=(h.Duck?.58f:1.12f)-(h.Box?0:.27f);
@@ -284,9 +306,10 @@ namespace Minnow.Heron
                     hands[j].SetLocalPositionAndRotation(end,rot);
                     arms[j].SetLocalPositionAndRotation(begin,Quaternion.FromToRotation(Vector3.up,end-begin));
                     arms[j].localScale=new Vector3(1,(end-begin).magnitude,1);
-                    arms[j].gameObject.SetActive(!outside&&h.Stun<=0);
-                    hands[j].gameObject.SetActive(!outside&&h.Stun<=0);
+                    arms[j].gameObject.SetActive(grip);
+                    hands[j].gameObject.SetActive(grip);
                 }
+                if(fitted)continue;
                 if(outside){
                     eyes.transform.position=root.position+Quaternion.Euler(0,w.Heading-yaw-45,0)*new Vector3(0,10,-20);
                     eyes.transform.LookAt(root.position);

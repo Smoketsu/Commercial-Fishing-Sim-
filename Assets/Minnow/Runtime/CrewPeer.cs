@@ -86,6 +86,66 @@ namespace Minnow
             if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
                 SeaTrial.Active.ReadNet(image);
         }
+        // Longline kit. epoch: trial the player sees. set, revision, lease, seq: what their order was based on.
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void LineOrderRpc(int epoch,int set,int revision,int lease,int seq,Longline.Act act,int slot,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.HandleLine(Key,epoch,set,revision,lease,seq,act,slot);
+        }
+        // data: a KitPacket, about 650 bytes. Every packet is complete, so a lost one needs no repair.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void LineChangeRpc(byte[] data,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadLine(data);
+        }
+        [Rpc(SendTo.NotServer,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
+        public void LineMotionRpc(byte[] data,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadLine(data);
+        }
+        // Net catch. epoch: trial the player sees. act: what they asked for.
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void HaulOrderRpc(HaulAct act,int epoch,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.HandleHaul(Key,act,epoch);
+        }
+        // data: a HaulState, at most HaulState.MostBytes. Every packet is complete, so a lost one needs no repair.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void HaulChangeRpc(byte[] data,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadHaul(data);
+        }
+        [Rpc(SendTo.NotServer,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
+        public void HaulMotionRpc(byte[] data,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadHaul(data);
+        }
+        // Blue Heron deck. epoch: trial the player sees. click: rises with every press. job, alt: what the press was for.
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void ShipOrderRpc(int epoch,int click,byte job,bool alt,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.HandleShip(Key,epoch,click,job,alt);
+        }
+        // data: a ShipPacket, about 450 bytes. Every packet is complete, so a lost one needs no repair.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void ShipChangeRpc(byte[] data,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadShip(data);
+        }
+        [Rpc(SendTo.NotServer,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
+        public void ShipMotionRpc(byte[] data,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadShip(data);
+        }
         [Rpc(SendTo.Server,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
         public void MoveRpc(InputPacket packet,RpcParams info=default)
         {

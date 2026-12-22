@@ -26,12 +26,15 @@ namespace Minnow
         void Update()
         {
 #if DEVELOPMENT_BUILD
-            if(groundsCrew!=null)return;
+            if(groundsCrew!=null || lineDrill!=null || netCrew!=null || shipDrill!=null)return;
 #endif
             #if UNITY_EDITOR
             if(stormTake)return;
             #endif
             if(evidence!=null)return;
+#if DEVELOPMENT_BUILD
+            if(testCrew!=null)return; // The test script plays instead of the keyboard.
+#endif
             fps=Mathf.Lerp(fps,1/Mathf.Max(.001f,Time.unscaledDeltaTime),.075f);
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             if(UpdateNetTrial())return;
@@ -118,7 +121,7 @@ namespace Minnow
             }
             if(saleHeld>0 && board!=null && board.Tied && !k.hKey.isPressed)cancelledUntil=Time.unscaledTime+1;
             saleHeld=0;
-            if(!NetInput(self,k,mouse))
+            if(!NetInput(self,k,mouse) && !HaulInput(self,k) && !LineInput(self,k,mouse) && !ShipInput(self,k))
             {
                 PassInput(self,k,mouse);
                 if(self.Mode==Mode.Ghost) EndGrip();
@@ -142,10 +145,16 @@ namespace Minnow
         {
 #if DEVELOPMENT_BUILD
             if(groundsCrew!=null)return GroundsInput(seq);
+            if(lineDrill!=null)return DrillInput(seq);
+            if(netCrew!=null)return NetDrillInput(seq);
+            if(shipDrill!=null)return ShipDrillInput(seq);
 #endif
             #if UNITY_EDITOR
             if(stormTake)return StormCommand(seq);
             #endif
+#if DEVELOPMENT_BUILD
+            if(testCrew!=null)return TestInput(seq);
+#endif
             var cmd=new Command{Seq=seq,Yaw=yaw,Pitch=pitch};
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             if(netScript){DriveNetTrial(ref cmd);return cmd;}
@@ -164,7 +173,7 @@ namespace Minnow
                 cmd.Z=(k.wKey.isPressed ? 1:0)-(k.sKey.isPressed ? 1:0);
                 if (k.leftShiftKey.isPressed) cmd.Keys|=Buttons.Sprint;
                 if (k.leftCtrlKey.isPressed) cmd.Keys|=Buttons.Duck;
-                if (k.tKey.isPressed) cmd.Keys|=Buttons.Work;
+                if (k.tKey.isPressed || handwheel) cmd.Keys|=Buttons.Work;
                 if (k.qKey.isPressed) cmd.Keys|=Buttons.Brace;
                 if (Mouse.current!=null && Mouse.current.rightButton.isPressed) cmd.Keys|=Buttons.Ease;
                 if (jump) cmd.Keys|=Buttons.Jump;
@@ -190,7 +199,7 @@ namespace Minnow
             {
                 fightCamera=default;
                 Vector3 focus=f.Origin.U()+Vector3.up*1.95f+horizon*Vector3.forward*.7f;
-                float distance=Mathf.Max(14.8f,8.5f/Mathf.Sin(Mathf.Deg2Rad*fov*.5f));
+                float distance=Mathf.Max(14.8f,8.5f/Mathf.Sin(Mathf.Deg2Rad*fov*.5f))*(Deck.Big?1.7f:1); // The Heron is 1.7 times as long.
                 eyes.transform.position=focus+Quaternion.Euler(orbitHeight,f.Heading+yaw,0)*Vector3.back*distance;
                 eyes.transform.LookAt(focus);
                 return;
@@ -236,7 +245,7 @@ namespace Minnow
             float width=Screen.width/GUI.matrix.m00, height=Screen.height/GUI.matrix.m11;
             if (local==null)
             {
-                GUILayout.BeginArea(new Rect(34,40,360,605),GUI.skin.box);
+                GUILayout.BeginArea(new Rect(34,40,360,714),GUI.skin.box);
 #if MINNOW_COMMERCIAL
                 GUILayout.Label("<b> COMMERCIAL LEDGER TRIAL    /    Separate save </b>");
 #else
@@ -256,6 +265,9 @@ namespace Minnow
 #endif
                 allowPranks=GUILayout.Toggle(allowPranks,"Allow crew pranks when hosting");
                 if (GUILayout.Button("Host company    /    Start or resume",GUILayout.Height(34))) Connect(true,true);
+#if MINNOW_COMMERCIAL && (UNITY_EDITOR || DEVELOPMENT_BUILD)
+                if (GUILayout.Button("New test company    /    First contract already cleared",GUILayout.Height(26))) HostTestCompany();
+#endif
                 if (GUILayout.Button("Join crew",GUILayout.Height(34))) Connect(false);
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button("Practice    /    Moving grounds seed",GUILayout.Height(30))) DynamicTrial();
@@ -265,6 +277,18 @@ namespace Minnow
                 GUILayout.BeginHorizontal();
                 if(GUILayout.Button("Practice  /  Host net rig",GUILayout.Height(30))) HostNetTrial();
                 if(GUILayout.Button("Join net rig",GUILayout.Height(30))) Connect(false,false,true);
+                GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal();
+                if(GUILayout.Button("Practice  /  Host net fishing",GUILayout.Height(30))) HostNetFishing();
+                if(GUILayout.Button("Join net fishing",GUILayout.Height(30))) Connect(false,netRig:true,catching:true);
+                GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal();
+                if(GUILayout.Button("Practice  /  Host longline kit",GUILayout.Height(30))) HostLineTrial();
+                if(GUILayout.Button("Join longline kit",GUILayout.Height(30))) Connect(false,lineRig:true);
+                GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal();
+                if(GUILayout.Button("Practice  /  Host Blue Heron",GUILayout.Height(30))) HostHeronTrial();
+                if(GUILayout.Button("Join Blue Heron",GUILayout.Height(30))) Connect(false,heronRig:true);
                 GUILayout.EndHorizontal();
                 GUI.enabled=true;
                 if (running && GUILayout.Button("Cancel")) net.Shutdown();
@@ -339,7 +363,15 @@ namespace Minnow
             trialScroll=GUILayout.BeginScrollView(trialScroll);
             GUILayout.Label(latest.Pranks==0?"Rescues only":"Crew pranks on");
             GUILayout.Label("Tab  Trip summary     F3  Diagnostics\nWASD  Move     E  Use     Q  Brace     G  Drop\nR  Rod / fish / pack     LMB  Cast / strike / wind\nRMB  Ease     X  Cut     B  Bait / clear intake\nE  Take / leave helm     C  Camera     N  Monitor\nLMB  Toss / hold to catch     E  Gloves\nMMB  Ping / hold for orders     V  Radio\nP  Pump     T  Patch     Q + T  Seal seam\nM  Tie / cast off     Hold H  Sell and end day");
+            if(Rigged==RailKit.Longline)
+                GUILayout.Label("Longline     Hold LMB at a tub  Bait     E  Next step\nLMB  Run     Shift + LMB  Slow     RMB  Brake     R  Let out\nX  Emergency stop     Shift + X  Unlock cutting, then\nZ  Cut hook     Shift + Z  Cut line     Ctrl + Z  Abandon"+
+                    (net.IsHost && company==null?"\nDelete  Hauler power on or off":""));
+            if(Deck.Big)
+                GUILayout.Label("Blue Heron     E  Use a station     R  Open or latch a rack\nG  Put a crate down     Q + walk  Push loose crates\nNet  Stop beside a school, shoot, then haul under 3 kn\nSort, cut and pack to port, feed the chute, stow below, latch");
 
+            if(NetFishing)
+                GUILayout.Label("Net     E at the lever  Take winch, hook marker     LMB  Pay out\nShift + LMB  Close the bottom, then haul     RMB  Brake     X  Stop\nAt the well     E  Scoop, tip     R  Take fish     G  Put down"+
+                    (net.IsHost && company==null?"\nDelete  Winch power on or off":""));
             compact=GUILayout.Toggle(compact,"Compact helm instruments");
             fov=Slider("Field of view",fov,55,105);
             FishingFocusOption();

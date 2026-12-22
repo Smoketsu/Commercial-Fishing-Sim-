@@ -10,6 +10,7 @@ namespace Minnow.Marine
     public enum Season:byte { Summer, Winter }
     public static class Regional
     {
+        public const float HerringRoll=36;
         public static bool Atlantic(Waters w)=>w==Waters.GullInlet||w==Waters.BellBank||w==Waters.NeedleSound;
         public static string Place(Waters w)=>w switch {
             Waters.GullInlet=>"Gull Inlet",Waters.BellBank=>"Bell Bank",Waters.NeedleSound=>"Needle Sound",
@@ -107,7 +108,8 @@ namespace Minnow.Marine
                 }
                 return new V(x,y-1.1f*scatter,z);
             }
-            float roll=h?(atl?57:36)*Pow(Max(0,Sin(wave)),5):m?(atl?9:22)*Sin(wave):6*Cos(wave);
+            // Peak lean in degrees when a herring flashes its side. Past about 40 a level camera sees the white belly.
+            float roll=h?HerringRoll*Pow(Max(0,Sin(wave)),5):m?(atl?9:22)*Sin(wave):6*Cos(wave);
             return new Pose{Kind=fish.Kind,Length=fish.Length,P=At(0),Forward=V.Normalize(At(.025f)-At(-.025f)),
                 Bank=roll,Beat=.68f+.21f*Cos(wave)+.46f*alarm};
         }

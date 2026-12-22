@@ -3,10 +3,10 @@ using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
-    public enum NetOrder : byte { Claim, Release, Pay, Recover, Brake, Stop, ResetStop, Cut }
+    public enum NetOrder : byte { Claim, Release, Pay, Recover, Brake, Stop, ResetStop, Cut, Hook }
     public enum NetDrive : byte { Brake, Paying, Recovering, Stopped, Cut }
 
-    // One per practice Watch. Positions are world metres, lengths are wet headline metres.
+    // One per Watch with a net fitted. Positions are world metres, lengths are wet headline metres.
     // The stowed tail between the roller and the water is outside the length counter.
     public sealed class NetGear
     {
@@ -48,10 +48,31 @@ namespace Minnow
         public int ReturnTicks {get;private set;}
         public bool Piled {get;private set;}
         bool departed;
+        // Set by NetHaul when this net can catch fish. Off in the plain winch practice, whose limits stay stricter.
+        public bool Catching;
+        // The marker is hooked to the boat, so the net is a closed ring. Haul then draws the bottom shut first.
+        public bool Pinned {get;private set;}
+        // How far the bottom is drawn shut: 0 fully open, 1 shut.
+        public float Purse {get;private set;}
+        // Metres of net that must stay in the water, so a pocket with fish in it cannot be wound onto the drum.
+        public float Keep;
+        // Someone is in the water or the drum has no power. Stops powered motion, never the brake.
+        public bool Locked {get;private set;}
+        const float PurseSeconds=13;  // Time to draw the bottom shut under a light load.
+        const float Gathered=.03f;    // Spacing of the weights when shut, as a share of Pitch.
+        float Near=>Catching?4.5f:3.5f;       // Marker must be this close to the roller, metres.
+        float Closing=>Catching?1.54f:1.2f;   // and this slow beside it, metres per second (1.54 is 3 knots),
+        float Shortest=>Capacity*(Catching?.4f:.7f); // with at least this much net out, metres.
+        public bool MarkerReady=>ReturnTicks==50;
+        public void Lock(bool locked)
+        {
+            Locked=locked;
+            if(locked && Moving)Set(NetDrive.Brake,Owner);
+        }
         void ClearApproach()
         {
-            ReturnTicks=0;
-            departed=Piled=false;
+            ReturnTicks=0;Purse=0;
+            departed=Piled=Pinned=false;
         }
         public float Load=>Reaction.Length();
         public V Top(int i)=>top[i];
@@ -64,7 +85,7 @@ namespace Minnow
         bool Moving=>Drive==NetDrive.Paying || Drive==NetDrive.Recovering;
         public void Reset()
         {
-            ClearApproach();Count=clock=0;Length=0;Reaction=V.Zero;Relief=false;
+            ClearApproach();Count=clock=0;Length=Keep=0;Locked=false;Reaction=V.Zero;Relief=false;
             Set(NetDrive.Brake,0);
         }
         void Set(NetDrive drive,ulong owner)
@@ -100,10 +121,16 @@ namespace Minnow
                 if(order!=NetOrder.ResetStop)return false;
                 Set(NetDrive.Brake,s.Id);return true;
             }
+            // The operator or a free deckhand beside them can hook the marker. The drum brakes as the ring closes.
+            if(order==NetOrder.Hook)
+            {
+                if(!Catching || Pinned || !MarkerReady)return false;
+                Pinned=true;ReturnTicks=0;Piled=false;Set(NetDrive.Brake,Owner);return true;
+            }
             if(order==NetOrder.Claim && Owner==0){Set(NetDrive.Brake,s.Id);return true;}
-            if(s.Id!=Owner || Moving)return false;
-            if(order==NetOrder.Pay && Length<Capacity)Set(NetDrive.Paying,Owner);
-            else if(order==NetOrder.Recover && Length>0)Set(NetDrive.Recovering,Owner);
+            if(s.Id!=Owner || Moving || Locked)return false;
+            if(order==NetOrder.Pay && Length<Capacity && !Pinned)Set(NetDrive.Paying,Owner);
+            else if(order==NetOrder.Recover && Length>Keep)Set(NetDrive.Recovering,Owner);
             else return false;
             wait=6;
             return true;
@@ -153,9 +180,16 @@ namespace Minnow
             Relief=Load>3600 && Length<Capacity && Count>0;
             if(Relief && Drive==NetDrive.Recovering)Set(NetDrive.Brake,Owner);
             float slip=Relief ? Math.Clamp((Load-3600)/900,0,1.4f):0;
-            Length=Math.Clamp(Length+dt*(Speed+slip),0,Capacity);
+            float feed=Speed; // Net leaving the drum, metres per second. Negative while hauling.
+            if(Pinned && Drive==NetDrive.Recovering)
+            {
+                // The purse line comes in before any net. After that both ends of the ring come in together.
+                if(Purse<1){Purse=MathF.Min(1,Purse-Speed/1.75f*dt/PurseSeconds);feed=0;}
+                else feed=2*Speed;
+            }
+            Length=Math.Clamp(Length+dt*(feed+slip),MathF.Min(Length,Keep),Capacity);
             if((Drive==NetDrive.Paying && Length>=Capacity) ||
-               (Drive==NetDrive.Recovering && Length<=0))Set(NetDrive.Brake,Owner);
+               (Drive==NetDrive.Recovering && Length<=Keep))Set(NetDrive.Brake,Owner);
             int n=Math.Min(MaxNodes,(int)MathF.Ceiling(Length/Pitch));
             if(n==0){ClearApproach();Count=0;Reaction=V.Zero;Relief=false;return;}
 
@@ -181,11 +215,13 @@ namespace Minnow
             V pull=top[last]-wet;
             float dist=pull.Length();
             V unit=dist>.0001f ? pull/dist : V.Zero;
-            float separating=V.Dot(velocity[last]-f.At(roller),unit)-Speed;
+            float separating=V.Dot(velocity[last]-f.At(roller),unit)-feed;
             float tension=dist<tail-.035f ? 0 : MathF.Max(0,(dist-tail)*9200+separating*460);
             // Solve from the free marker to the feed, then propagate back through the net.
+            float sole=Pitch*(1-(1-Gathered)*Purse); // Most a weight may be from the next, metres.
             for(int k=0;k<6;k++)
             {
+                if(Pinned){Anchor(ref top[0],wet,.3f);Anchor(ref lead[0],wet,.5f);}
                 Anchor(ref top[last],wet,tail+.025f);
                 Anchor(ref lead[last],wet,tail+.25f);
                 for(int j=0;j<n;j++)
@@ -194,7 +230,7 @@ namespace Minnow
                     if(i>0)
                     {
                         Span(ref top[i-1],ref top[i],Pitch);
-                        Span(ref lead[i-1],ref lead[i],Pitch);
+                        Span(ref lead[i-1],ref lead[i],sole);
                     }
                     Span(ref top[i],ref lead[i],Drop);
                     lead[i].Y=MathF.Min(lead[i].Y,top[i].Y-.06f);
@@ -223,9 +259,9 @@ namespace Minnow
             // if the operator pays out again before the last float is aboard.
             if(Length<=Pitch)departed=false;
             else if(offset.LengthSquared()>5f*5f)departed=true;
-            Piled=Length>=2*Pitch && spread<Length*.30f;
-            ReturnTicks=departed && !Piled && Length>=Capacity*.7f && offset.X<=0 &&
-                offset.LengthSquared()<=3.5f*3.5f && relative.Length()<=1.2f
+            Piled=!Pinned && Length>=2*Pitch && spread<Length*.30f;
+            ReturnTicks=departed && !Piled && !Pinned && Length>=Shortest && offset.X<=0 &&
+                offset.LengthSquared()<=Near*Near && relative.Length()<=Closing
                 ? Math.Min(50,ReturnTicks+1) : 0;
         }
     }
@@ -233,7 +269,13 @@ namespace Minnow
     public sealed partial class Watch
     {
         public NetGear NetRig {get;private set;}
-        public void FitNet(bool fitted)=>NetRig=fitted ? new NetGear():null;
+        // Returns false when the longline kit already uses the port rail.
+        // catching: a net that can land fish, rather than the plain winch practice.
+        public bool FitNet(bool fitted,bool catching=false)
+        {
+            if(fitted && lineFitted)return false;
+            NetRig=fitted ? new NetGear{Catching=catching}:null;return true;
+        }
         bool FreeForNet(Sailor s)=>CrewRules.Available(s,Box.Owner,Line.User) && !Fishing.Busy(s.Id) &&
             s.Patch==0 && s.Hands==HandPose.Idle;
         public bool NetRequest(ulong id,NetOrder order,int revision)

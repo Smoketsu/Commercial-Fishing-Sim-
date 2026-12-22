@@ -5,7 +5,7 @@ namespace Minnow
 {
     public static partial class Scenarios
     {
-        public static readonly Action[] All={PoweredWater,BracedRepair,BatchRelay,OverloadRace,IsolationAndStop,PowerOwnership,ParkOrWait,AgedCut,IntakeLimits,WinchAuthority,NetDeployment,NetBreakaway,NetClearance,HoldLimits,CommercialTrip,UnpaidGuestReturn,ExposureSurvivesThrow,RouteAndFix,SounderEvidence,PocketLedger,DynamicRail,CompoundClaims,ChartGeometry,Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteThrow,
+        public static readonly Action[] All={PoweredWater,BracedRepair,BatchRelay,OverloadRace,IsolationAndStop,PowerOwnership,ParkOrWait,AgedCut,IntakeLimits,WinchAuthority,NetDeployment,NetBreakaway,NetClearance,HoldLimits,CommercialTrip,LineKitLayout,LineKitPurchase,LineKitTestCompany,UnpaidGuestReturn,ExposureSurvivesThrow,RouteAndFix,SounderEvidence,PocketLedger,DynamicRail,CompoundClaims,ChartGeometry,Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteThrow,
             PlantedBoots,LadderSightline,ImmersionRig,SprayBudget,SwimRecovery,RailTransfer,SplashDirection,BoardingPace,EntryCrown,
             GripLifetime,SafeCarry,ThrowAndRecover,ShoveAndCatch,GripCleanup,CrewPermissions,
             SixRails,TwoCrewCircuit,AccessRules,ForepeakRecovery,
@@ -16,14 +16,15 @@ namespace Minnow
             BiteEdge,PumpBudget,PauseAndRegrip,LooseHookRecovery,GuidedSix,
             FocusAndRelease,RodInFrame,DialSweep,ScaledDial,FishRoll,
             QuietApproach,BaitPlans,FalseTap,SchoolPressure,FeedingCues,LooseCatch,PendingBatch,EscapeGate,
-            ReceiptMath,BellSafety,ReplayRelief,BuyerTrip,TowAndDeadline,CaptainRelief,FrozenWrite,
+            TestCompanyLedger,TestCompanyDays,TestCompanySaves,TestCompanyTrip,TestCompanyNet,ReceiptMath,BellSafety,ReplayRelief,BuyerTrip,TowAndDeadline,CaptainRelief,FrozenWrite,
             FloodRates,SquallResponse,FrontPassage,FrontForecast,FrontShelter,PatchRace,ExposureRescue,LooseLoad,LastSailorDrops,GhostWatch,SavedButReportedFailed,WreckLedger,ReturnRules,TowGeometry,JobRules,LockerTransactions,ReportOrdering,StationJobs,VoiceRoutes,ChartOrders,OperatorBonuses,
             InputAfterOutage,SharedStationTime,VacatedChart,OffManifestRelief,WalkingCredit,DeckContact,TurningLaunch,WetContacts,CameraComfort,
 
-            WinchRescue,NetHelmRelease,NetMarkerReturn,WinchFeedback,NetPairCycle,
+            WinchRescue,NetHelmRelease,NetMarkerReturn,WinchFeedback,NetPairCycle,NetCatchTrip,NetScriptedSet,NetSlowClose,NetCutAndSpare,NetHands,NetMessyDeck,NetFullBoxes,NetHerringStock,NetPurchase,
             VoiceDevices,VoiceContinuity,
             LaunchControl,PropWash,WakeContinuity,WetShoulder,
             MarineSpeed,MarineDrive,MarineAlarm,HelmRelief,BusyDeck,
+            HeronWalk,HeronOverboard,HeronFishing,HeronTrouble,HeronDrill,HeronStability,HeronPurchase,
             LandmarkRoute,WetBoundary,PassageClock,NoFalseMark,SceneryParity,OverBow,
             HudBounds,PanelIcons,ServicePriority,BuyerApproach,CargoForecast,SwimmerArrows,TakeAudience,VoiceEnvelope,DeckLifecycle,WiperSweep,DieselAndHull,SquallAudio,ResidentGulls};
         sealed class Sea : ISea { public float Height(V p) => 0; }

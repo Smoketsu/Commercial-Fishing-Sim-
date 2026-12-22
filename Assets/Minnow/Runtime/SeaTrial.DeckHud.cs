@@ -51,7 +51,7 @@ namespace Minnow
                 else if(latest.Box.CanTake(self,latest.Cargo,latest.Line))
                     hint=station==Fixture.None?"E  Take cargo tote":hint+"     F  Take tote";
                 if(pilot)hint="";
-                if(station==Fixture.Hatch && latest.Hatch!=0)hint="E  Close hatch";
+                if(station==Fixture.Hatch && latest.Hatch!=0 && !Deck.Big)hint="E  Close hatch";
                 if(station==Fixture.Chart && free && !rescue)hint=TableAction(self);
                 else hint=CrewPrompt(self,hint);
                 if(self.Mode!=Mode.Ghost)hint=FishingPrompt(self,w,h,hint);
@@ -71,7 +71,7 @@ namespace Minnow
                     else if(service)
                     {
                         hint=Powered?"Pump at starboard board":water.Pump==0?"P  Start pump":"P  Stop pump";
-                        hint+=self.Patch==0 && water.Holes!=0?"     T  Take patch":"     E  Close hatch";
+                        hint+=self.Patch==0 && water.Holes!=0?"     T  Take patch":Deck.Big?"":"     E  Close hatch";
                     }
                     else if(pilot && risk.Enabled!=0 && alive==1)hint=risk.Auto!=0?"P  Release course":"P  Hold heading";
                     if(dock!=null && (saleHeld>0 || !service && !sealing && !fish.Busy(Me)))
@@ -84,7 +84,10 @@ namespace Minnow
                         Solid(w/2-3,h/2-3,6,6,deep);
                         Solid(w/2-2,h/2-2,4,4,paper);
                     }
-                    if(netPractice && !rescue)hint=NetHint(self,hint);
+                    if(NetAboard && !rescue)hint=NetHint(self,hint);
+                    if(dock==null && !rescue)hint=HaulHint(self,hint);
+                    if(dock==null && !rescue)hint=LineHint(self,hint);
+                    if(dock==null && !rescue && !sealing)hint=ShipHint(self,hint);
                     bool drawn=ActionHint(hint,progress);
 #if DEVELOPMENT_BUILD
                     if(groundsCrew!=null && drawn && hint==Plotter.OpenTable)
@@ -93,7 +96,8 @@ namespace Minnow
                     if(!rescue && !sealing && free && dock==null)
                     {if(Powered && nearStation>=0)BoardHud(w,h);else WorkHud(self,w,h);}
                 }
-                if(netPractice && !summary)NetHud(self,w,rescue);
+                if(NetAboard && !summary){NetHud(self,w,rescue);HaulHud(w);}
+                if(!summary){LineHud(w,h);if(Deck.Big)ShipHud(w,h);}
                 if(showGauges)DrawGauges(w,h);
                 if(!focus && !wheel && !chartOpen)Guidance(self,w,h);
                 // Fixed readouts and the live action claim their space before projected labels.

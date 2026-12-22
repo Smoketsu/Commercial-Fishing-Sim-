@@ -58,7 +58,7 @@ namespace Minnow
             }
             else
             {
-                int goal=b.Target>0 ? b.Target:b.Online>=2 ? Harbor.Target(b.Online):0;
+                int goal=b.Target>0 ? b.Target:b.Crewed ? Harbor.Target(b.Seats):0;
                 GUILayout.Label($"<size=20><b>Company ${b.Cash}      Sold on time ${b.Banked}      Target {(goal==0 ? "—":"$"+goal)}</b></size>");
                 GUILayout.Label($"Captain    {b.Label(b.Captain)}      /      Mate    {b.Label(b.Mate)}      /      {b.Online} aboard");
                 if(b.Target>0 && !b.Finished && b.Stage!=TripStage.Sailing)
@@ -104,7 +104,7 @@ namespace Minnow
                         GUILayout.Label($"<b>Replay day {b.Last.Day}</b> with the crew aboard now. Original target and seed. Mid-trip cargo resets.");
                         GUILayout.Label("Replacements can join here. Prior wallets stay with their owners. Check officers before departing.");
                     }
-                    if(b.Online<2) GUILayout.Label("Waiting for a second player. Use Join crew on another client.");
+                    if(!b.Crewed) GUILayout.Label("Waiting for a second player. Use Join crew on another client.");
                     else if(b.Seat(Me)!=b.Captain) GUILayout.Label("Waiting for the captain to depart.");
                     else if(GUILayout.Button(replay ? $"Replay day {b.Last.Day} with {b.Online} aboard":
                         b.Days.Count==0 ? $"Sign ${goal} quota and depart" : "Same loadout    /    Start day "+(b.Days.Count+1),
@@ -136,19 +136,28 @@ namespace Minnow
             bool captain=b.Seat(Me)==b.Captain;
             if(b.Continue)
             {
-                if(b.Online<2)GUILayout.Label("Two crew needed to sign the next contract.");
+                if(!b.Crewed)GUILayout.Label("Two crew needed to sign the next contract.");
                 else if(!captain)GUILayout.Label("Waiting for the captain to sign.");
-                else if(GUILayout.Button($"Sign Q{b.Period+1} for ${Commercial.Target(b.Period+1,b.Online)} and depart"))
+                else if(GUILayout.Button($"Sign Q{b.Period+1} for ${Commercial.Target(b.Period+1,b.Seats)} and depart"))
                     Request(PortAction.Depart);
             }
             if(!captain)return;
-            if(!b.CounterReady){GUILayout.Label("Orders locked. No host fitting service available.");return;}
-            GUILayout.Label(b.SimulatedFits?"Trial orders affect the ledger only. Hull and deck models stay as they are.":
+            GUILayout.Label("LineKit is Tin Minnow's small longline kit. It is fitted before the next trip. Cod $40 and halibut $55 each, iced fresh.");
+            GUILayout.Label("Net is Tin Minnow's ring net. It is fitted before the next trip. Mackerel $25 and herring $37.50 each, iced fresh.");
+            if(b.Trade.Owns(Installation.Net) && b.Trade.Owns(Installation.LineKit) && !OwnsHeron(b))
+            {
+                bool ring=b.Trade.Fit(b.Rail)==RailKit.Net; // The kit that will be fitted next.
+                if(GUILayout.Button($"Next trip:  {(ring?"Net":"LineKit")}     /     Fit the {(ring?"LineKit":"Net")} instead"))
+                    Request(PortAction.Rail,(int)(ring?RailKit.Longline:RailKit.Net));
+            }
+            GUILayout.Label("Heron is the Blue Heron, a bigger boat with a stern net, a packing line and a hold for 12 boxes. She replaces Tin Minnow from the next trip. Tin Minnow's net and line kit do not fit her.");
+            GUILayout.Label(!b.CounterReady?"Other orders are locked. No host fitting service available.":
+                b.SimulatedFits?"Other trial orders affect the ledger only. Hull and deck models stay as they are.":
                 "Orders require host fitting approval. The current contract keeps all earned credit.");
-            for(int i=0;i<4;i++)
+            for(int i=0;i<=(int)Installation.LineKit;i++)
             {
                 var fit=(Installation)i;
-                if(!b.Trade.Offered(b,fit))continue;
+                if(!b.Trade.Offered(b,fit) || !b.CounterReady && !RealFit(fit))continue;
                 int cost=Commercial.Cost(fit);
                 if(cost>b.Cash){GUILayout.Label($"{fit}    ${cost}    /    Short ${cost-b.Cash}");continue;}
                 if(quoteRevision==b.Revision && quoted==fit)

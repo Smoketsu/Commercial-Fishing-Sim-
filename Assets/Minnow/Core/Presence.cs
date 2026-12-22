@@ -23,6 +23,7 @@ namespace Minnow
 
         public static Sole Surface(V p)
         {
+            if(Deck.Big) return Deck.Indoors(p) ? Sole.Cabin:Sole.Plate;
             if(MathF.Abs(p.X)<.52f && MathF.Abs(p.Z-Deck.Hatch.Z)<.5f) return Sole.Grate;
             return MathF.Abs(p.X)<1.30f && p.Z>.9f && p.Z<4.5f ? Sole.Cabin:Sole.Plate;
         }

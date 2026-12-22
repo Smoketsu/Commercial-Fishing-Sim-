@@ -85,7 +85,7 @@ namespace Minnow.Marine
             }
             if(Rod.Phase==RodPhase.Fighting){
                 var cmd=new Command{Yaw=yaw,Pitch=pitch,Keys=ease?Buttons.Ease:wind?Buttons.Reel:0};
-                FishFight.Step(ref Rod,ref State,3,Boat,cmd,Sea,0,Row.Fish.Kind,Row.Fish.Millimetres/(float)Specimen.Typical(Row.Fish.Kind),Row.Fish.Atlantic);
+                FishFight.Step(ref Rod,ref State,3,Boat,cmd,Sea,0,Row.Fish.Kind,Row.Fish.Millimetres/(float)Specimen.Typical(Row.Fish.Kind),Row.Fish.Atlantic,demanding:Row.Fish.Kind!=StockKind.Mackerel); // Mackerel is the beginner's fish.
                 if(Rod.Phase!=RodPhase.Fighting&&Rod.Phase!=RodPhase.Alongside)Trip.Resolve(Row.Op,false);
             }else if(Rod.Phase==RodPhase.Alongside&&click){
                 Rod.Phase=RodPhase.Held;Row.Expose(Trip.Tick);Hands=new HandOff(Trip,Row);

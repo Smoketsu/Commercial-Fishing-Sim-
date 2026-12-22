@@ -32,11 +32,13 @@ namespace Minnow
             if (slot<0) return false;
             streams[slot]=new InputWindow();
             sim.Act(host,ActionKey.Respawn,vessel.Pose);
-            sim.Crew[host].Board(new System.Numerics.Vector3(0,0,-3.72f));
+            // Near the stern of either boat. The Heron's winch controls stand on the centre line.
+            float side=Deck.Big?1:0,aft=Deck.Big?-7.7f:-3.72f;
+            sim.Crew[host].Board(new System.Numerics.Vector3(side,0,aft));
             sim.Crew[host].Yaw=yaw=180;
             pitch=10;wasLocal=true;atHelm=exterior=false;
             ref Sailor mate=ref sim.Crew[slot];
-            mate.Board(new System.Numerics.Vector3(0,0,-4.65f));
+            mate.Board(new System.Numerics.Vector3(side,0,aft-(Deck.Big?.88f:.93f)));
             if (slipping)
             {
                 mate.Mode=Mode.Stagger;

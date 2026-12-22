@@ -11,7 +11,6 @@ namespace Minnow.Longline
         public bool Recovering=>Stage==Stage.Picked&&Recovery!=RecoveryPhase.Idle;
         public V WorkingAnchor=>FromB?AnchorB:AnchorA;
         public V WorkingFloat=>FromB?B:A;
-        public static readonly V Cleat=new V(-1.78f,1.11f,4.42f);
         float strokeLength;
         const int StrokeTime=21;
         void StartRecovery()
@@ -19,7 +18,7 @@ namespace Minnow.Longline
             Brake(Call.Secure);
             Recovery=RecoveryPhase.Hooked;
             Strokes=0;StrokeTick=Tick;strokeLength=0;
-            Left=V.Distance(Hull.World(Guide),WorkingFloat);
+            Left=V.Distance(Hull.World(Fit.Guide),WorkingFloat);
         }
         public Act RecoveryAction()
         {
@@ -49,7 +48,7 @@ namespace Minnow.Longline
             {
                 if(Recovery!=RecoveryPhase.Belayed||Drive!=Drive.Brake)return false;
                 Recovery=RecoveryPhase.Threaded;
-                Left=V.Distance(Hull.World(Guide),WorkingAnchor)+.55f;
+                Left=V.Distance(Hull.World(Fit.Guide),WorkingAnchor)+.55f;
             }
             else if(a==Act.Slow||a==Act.Run)
             {
@@ -60,7 +59,7 @@ namespace Minnow.Longline
             else if(a==Act.StowWeight)
             {
                 if(Recovery!=RecoveryPhase.AtRoller||Drive!=Drive.Brake||approach>1.1f)return false;
-                Left=previous=Max(Spacing,V.Distance(Current.P,Hull.World(Guide))+.6f);
+                Left=previous=Max(Spacing,V.Distance(Current.P,Hull.World(Fit.Guide))+.6f);
                 Stage=Stage.Haul;Recovery=RecoveryPhase.Idle;Slack=Side=0;
                 Brake(Call.Clear);return true;
             }
@@ -87,7 +86,7 @@ namespace Minnow.Longline
                 if(FromB)B=floatPoint;else A=floatPoint;
                 return;
             }
-            if(FromB)B=Hull.World(Cleat);else A=Hull.World(Cleat);
+            if(FromB)B=Hull.World(Fit.Cleat);else A=Hull.World(Fit.Cleat);
             if(Recovery==RecoveryPhase.Belayed)return;
             var anchor=WorkingAnchor;
             var delta=anchor-guide;float span=delta.Length();
@@ -96,11 +95,11 @@ namespace Minnow.Longline
             if(Drive>=Drive.Slow&&approach>1.65f)Brake(Call.Slow);
             if(Drive>=Drive.Slow)
             {
-                Feed=Min(Left/Dt,(Drive==Drive.Run?1.55f:.78f)/(1+Side*.6f));
+                Feed=Min(Left/Dt,(Drive==Drive.Run?Fit.WeightRun:Fit.WeightSlow)/(1+Side*.6f));
                 Left=Max(0,Left-Feed*Dt);WheelTravel+=Feed*Dt;
             }
             Slack=Max(0,Left-span);
-            Load=Slack>.001f?0:Min(6000,680+Max(0,span-Left)*1300+Side*970+Feed*95);
+            Load=Slack>.001f?0:Min(Fit.Hold,680+Max(0,span-Left)*1300+Side*970+Feed*95);
             Reaction=Load*dir;Lead=anchor;
             if(Recovery==RecoveryPhase.AtRoller)anchor=guide;
             else

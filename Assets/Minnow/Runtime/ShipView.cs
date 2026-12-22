@@ -11,6 +11,72 @@ namespace Minnow
         public TextAsset lettering;
         public Transform[] sailors,warps,seams,crest;
         public Transform bilgeLevel;
+        [Header("Blue Heron")]
+        public TextAsset heronMesh;                              // The B3 model bundle.
+        public Material heronPaint,heronGlass,heronDials;        // Same materials as the Blue Heron practice scene.
+        public GameObject dryHold,dryView;                       // Sheets that hide the sea: over the hold, and across the camera below deck.
+        Minnow.Heron.HeronView heron;                            // Built the first time she sails. Kept until the scene ends.
+        Renderer[] small;                                        // Tin Minnow's own parts, hidden while the Heron sails.
+        Light[] smallLamps;                                      // Tin Minnow's cabin light.
+        Vector3 lampPlace;                                       // Where Tin Minnow's deck light hangs.
+        float lampRange;                                         // And how far it reaches, metres.
+        // Draws the boat that Deck says is sailing. sea: the drawn water, for the net ring.
+        public void Fit(Ocean sea)
+        {
+            bool big=Deck.Big;
+            if(big)
+            {
+                if(heron==null)
+                {
+                    heron=new Minnow.Heron.HeronView(null,heronMesh,heronPaint,heronGlass,heronDials,hull);
+                    heron.SeaLevel=p=>sea.DisplayHeight(p.N());
+                    lampPlace=workLight.transform.localPosition;lampRange=workLight.range;
+                }
+                bool Shared(Transform t)
+                {
+                    // Used aboard both boats, or already placed for the Heron.
+                    foreach(var seam in seams)if(t.IsChildOf(seam))return true;
+                    if(t.IsChildOf(bilgeLevel) || t.IsChildOf(ring) || t.IsChildOf(tote) || t.IsChildOf(heron.Deck.parent))return true;
+                    for(;t && t!=hull;t=t.parent)if(t.name.StartsWith("Engineering") || t.name=="Wet treads" || dryHold && t==dryHold.transform)return true;
+                    return false;
+                }
+                small=System.Array.FindAll(hull.GetComponentsInChildren<Renderer>(true),r=>!Shared(r.transform));
+                smallLamps=System.Array.FindAll(hull.GetComponentsInChildren<Light>(true),l=>l!=workLight && !Shared(l.transform));
+            }
+            // Some of these are switched on and off by other scripts, so hide them without touching "enabled".
+            if(small!=null)foreach(var part in small)if(part)part.forceRenderingOff=big;
+            if(smallLamps!=null)foreach(var lamp in smallLamps)if(lamp)lamp.enabled=!big;
+            heron?.Deck.parent.gameObject.SetActive(big);
+            if(dryHold)dryHold.SetActive(big);
+            if(dryView && !big)dryView.SetActive(false);
+            for(int i=0;i<2;i++)seams[i].localPosition=Danger.Seam(i+1).U();
+            bilgeLevel.localScale=big?new Vector3(4,.018f,12.2f):new Vector3(.99f,.018f,.94f);
+            if(heron!=null)
+            {
+                workLight.transform.localPosition=big?new Vector3(0,3.5f,3.1f):lampPlace;
+                workLight.range=big?17:lampRange;
+            }
+        }
+        // w: the working deck, or null before the first packet. world, self: what this screen draws now.
+        // me: this player. below: the camera is in the hold. outside: the camera is off the boat.
+        public void ShowHeron(Minnow.Heron.HeronWatch w,Snapshot world,Sailor self,ulong me,bool below,bool outside,Ocean sea)
+        {
+            if(heron==null)return;
+            if(dryView && dryView.activeSelf!=below)dryView.SetActive(below);
+            if(w==null)return;
+            int seat=-1; // This player's crew slot.
+            for(int i=0;i<6;i++)
+            {
+                var s=world.At(i);
+                if(s.Id==me && me!=0){seat=i;s=self;}
+                // Draw crates in the arms that this frame shows. The host copies the true positions back every tick.
+                var h=w.Crew[i];
+                h.Active=s.Id!=0 && s.Mode==Mode.Deck;
+                h.Pos=s.Pos+System.Numerics.Vector3.UnitZ*HeronHull.Mid;h.Yaw=s.Yaw;h.Duck=s.Duck!=0;
+            }
+            w.Heading=world.Hull.Heading;
+            heron.Draw(w,seat,self.Yaw,self.Pitch,outside);
+        }
         [Range(0,1.5f),Tooltip("Tin Minnow wheel and gauge lighting in low light. Set to zero to compare.")]
         public float helmDimmer=1;
         public float HelmLevel {get;private set;}
@@ -31,7 +97,7 @@ namespace Minnow
         {
             // Fade in below the overcast preset. Compensate only for existing
             // exposure lift, without changing the volume or the exterior lights.
-            float dim=Mathf.SmoothStep(0,1,Mathf.InverseLerp(30000,1650,sunLux));
+            float dim=Deck.Big ? 0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(30000,1650,sunLux)); // The Heron has her own bridge lights.
             float level=dim*Mathf.Clamp(helmDimmer,0,1.5f)*Mathf.Pow(2,Mathf.Clamp(cameraEV-12.6f,-4,0));
             if(level==HelmLevel)return;
             HelmLevel=level;
@@ -61,7 +127,7 @@ namespace Minnow
         }
 
         void OnDisable()=>LightHelm(null);
-        void OnDestroy(){if(helmSpot)Destroy(helmSpot.gameObject);}
+        void OnDestroy(){if(helmSpot)Destroy(helmSpot.gameObject);heron?.Dispose();}
 
         public void Mooring(bool tied)
         {
@@ -74,7 +140,8 @@ namespace Minnow
                 var post=Harbor.Berth.U()+new Vector3(-11.77f,1,end*14);
                 // Use the nearest corner for each post, including stern-first arrivals.
                 var local=hull.InverseTransformPoint(post);
-                var cleat=hull.TransformPoint(new Vector3(Mathf.Sign(local.x)*2,.72f,Mathf.Sign(local.z)*4.4f));
+                var corner=Deck.Big?new Vector3(3.35f,.97f,7):new Vector3(2,.72f,4.4f); // Tops of the side rails.
+                var cleat=hull.TransformPoint(new Vector3(Mathf.Sign(local.x)*corner.x,corner.y,Mathf.Sign(local.z)*corner.z));
                 rope.SetPositionAndRotation((cleat+post)*.5f,Quaternion.LookRotation(post-cleat));
                 rope.localScale=new Vector3(.045f,.045f,Vector3.Distance(post,cleat));
             }
@@ -151,7 +218,7 @@ namespace Minnow
             else if (s.Holding) {armAngle=72;pitch=6;}
             else if (s.ShoveCooldown>19) armAngle=94;
             else if (s.Braced!=0) {pitch=9;armAngle=35;}
-            else if (world.Box.Owner==s.Id || world.Fishing.Busy(s.Id)) armAngle=70;
+            else if (world.Box.Owner==s.Id || world.Fishing.Busy(s.Id) || s.Hands==HandPose.Crate) armAngle=70;
             var upright=basis*Quaternion.Euler(0,yaw,0);
             var rotation=upright*Quaternion.Euler(pitch,0,roll);
             var middle=Vector3.up*(height*.5f);
@@ -188,7 +255,8 @@ namespace Minnow
         public void Idle()
         {
             LightHelm(null);
-            hull.SetPositionAndRotation(new Vector3(0,.8f,0),Quaternion.identity);
+            hull.SetPositionAndRotation(new Vector3(0,Deck.Big?HeronHull.Float:.8f,0),Quaternion.identity);
+            if(dryView)dryView.SetActive(false);
             Fittings(default,true);
             workLight.enabled=false;
             if (tote) tote.SetPositionAndRotation(hull.TransformPoint(Tote.Home.U()),hull.rotation);

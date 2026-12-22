@@ -67,7 +67,7 @@ namespace Minnow
                 return true;
             }
             int n=Fishery.Nearest(s.Pos);
-            if(n<0 || (netPractice && NetGear.Masked(n))) return false;
+            if(n<0 || Rigging.Masked(Rigged,n)) return false;
             if(fish.At(n).Handling) return true;
             local.FishRpc(FishAction.Take,n,fish.At(n).Revision);
             return true;
@@ -270,6 +270,7 @@ namespace Minnow
         string FishingPrompt(Sailor self,float width,float height,string fallback)
         {
             PassCue(width,height);
+            if(Deck.Big)return fallback; // The Heron has no rods, so nobody swings a fish aboard to catch.
             var fish=latest.Fishing;
             var h=fish.Hold;
             int n=fish.Owned(Me);
@@ -314,7 +315,7 @@ namespace Minnow
                 }
                 n=Fishery.Nearest(self.Pos);
                 if(n<0) return string.IsNullOrEmpty(fallback) && CanReceive(self) ? "Hold LMB   Catch":fallback;
-                if(netPractice && NetGear.Masked(n))return fallback;
+                if(Rigging.Masked(Rigged,n))return fallback;
                 var nearby=fish.At(n);
                 if(nearby.Phase==RodPhase.Escaped && nearby.Owner==0) return "Fish escaped    R  Take rod again";
                 if(nearby.Phase==RodPhase.Held) return "Crew carrying this catch to the chest";

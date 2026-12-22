@@ -168,7 +168,7 @@ namespace Minnow
         void ShowTable(Sailor self)
         {
             bool show=latest.Fishing.Port.Moving && !latest.RecoveryClock.Active &&
-                latest.DayClock>=0 && self.Local && self.Pos.Z>-.6f && !exterior && view.panel;
+                latest.DayClock>=0 && self.Local && !Deck.Big && self.Pos.Z>-.6f && !exterior && view.panel;
             if(deskScreen)deskScreen.enabled=show;
             if(!show)return;
             InitChart();

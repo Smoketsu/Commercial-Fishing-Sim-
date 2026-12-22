@@ -10,7 +10,7 @@ namespace Minnow
     public struct Tote
     {
         public const float Radius=.28f, HalfHeight=.185f;
-        public static readonly V Home=new V(1.8f,HalfHeight,-.38f);
+        public static V Home=>Deck.Big ? HeronHull.ToteHome:new V(1.8f,HalfHeight,-.38f);
         public static Tote Initial => new Tote{Point=Home,Revision=1};
         public ToteMode Mode;
         public ulong Owner;
@@ -121,6 +121,7 @@ namespace Minnow
                 if (speed>0) Velocity*=Math.Clamp(speed-.26f*normal*Motor.Dt,0,6)/speed;
                 V next=Point+Velocity*Motor.Dt*(1-.06f*steady);
                 MoveAlongDeck(ref next,cargo);
+                if (Deck.Big) next.Y=Deck.Floor(next)+HalfHeight;
                 Point=next;
                 if (Deck.Supported(Point)) return;
                 Point=hull.World(Point);
@@ -144,9 +145,10 @@ namespace Minnow
                 V z=p+step.Z*V.UnitZ;
                 if (Solid(z,cargo)) {rel.Z*=-.28f;step.Z=0;contact=true;} else p=z;
                 V y=p+step.Y*V.UnitY;
-                if (step.Y<0 && p.Y>=HalfHeight && y.Y<=HalfHeight && Deck.Supported(p))
+                float rest=Deck.Floor(p)+HalfHeight; // Height of the tote's middle when it stands here.
+                if (step.Y<0 && y.Y<=rest && (p.Y>=rest || rest>HalfHeight && p.Y>rest-.7f) && Deck.Supported(p))
                 {
-                    Point=new V(p.X,HalfHeight,p.Z);
+                    Point=new V(p.X,rest,p.Z);
                     Velocity=new V(rel.X,0,rel.Z)*.52f;
                     Mode=ToteMode.Deck; Revision++;
                     return;

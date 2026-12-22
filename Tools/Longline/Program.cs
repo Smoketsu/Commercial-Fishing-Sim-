@@ -254,4 +254,6 @@ Coop.Checks();
     Check(s.Returned==6&&s.Spent==5&&s.Count(Cargo.Iced)==3&&((PracticeBank)s.Stock).Held==0,"full retrieval");
     WriteLine($"Seabed to deck, two modeled seats, {s.Tick*Set.Dt:F2}s, 6 returned, 3 iced");
 }
+DeckKitScenarios.Log=WriteLine;
+foreach(var test in DeckKitScenarios.All){test();WriteLine("PASS Tin Minnow kit "+test.Method.Name);}
 WriteLine($"PASS {checks} counted assertions plus comparison and cooperation checks");

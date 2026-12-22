@@ -20,22 +20,17 @@ namespace Minnow.Editor
             if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
             Create();
         }
-        static void Create()
+        // The boat's mesh bundle. Shared with the main scene.
+        internal static TextAsset Model()
         {
-            if(!(GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset hd))
-                throw new InvalidOperationException("An active HDRP quality level is required.");
             var mesh=AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Minnow/Art/BlueHeron.bytes");
             if(!mesh)throw new InvalidOperationException("Missing B3 mesh bundle");
-            if(!AssetDatabase.IsValidFolder(Dir))AssetDatabase.CreateFolder("Assets","MinnowGenerated");
-            TrialBuilder.EnableWater(hd);
-            if(GraphicsSettings.defaultRenderPipeline is HDRenderPipelineAsset pipeline)TrialBuilder.EnableWater(pipeline);
-            for(int i=0;i<QualitySettings.names.Length;i++)
-                if(QualitySettings.GetRenderPipelineAssetAt(i) is HDRenderPipelineAsset asset)TrialBuilder.EnableWater(asset);
-            var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
-            var station=new GameObject("Blue Heron B3").AddComponent<HeronStation>();
-            station.Sea=TrialBuilder.Environment("B3 ");
-            station.Eyes=TrialBuilder.CameraRig();
-            station.Hull=mesh;
+            return mesh;
+        }
+        // Creates or refreshes the three saved materials: worn paint, wheelhouse glass and lit instruments.
+        // Shared with the main scene.
+        internal static (Material paint,Material glass,Material dials) Materials()
+        {
             const string path=Dir+"/BlueHeron.mat";
             var paint=AssetDatabase.LoadAssetAtPath<Material>(path);
             if(!paint){
@@ -50,7 +45,6 @@ namespace Minnow.Editor
             paint.SetColor("_BaseColor",Color.white);
             EditorUtility.SetDirty(paint);
             HDMaterial.ValidateMaterial(paint);
-            station.Paint=paint;
             // Serialize a lit emission variant so player shader stripping sees it.
             const string dialPath=Dir+"/BlueHeronInstruments.mat";
             var dials=AssetDatabase.LoadAssetAtPath<Material>(dialPath);
@@ -63,7 +57,6 @@ namespace Minnow.Editor
             dials.SetFloat("_EmissiveExposureWeight",1f);
             HDMaterial.ValidateMaterial(dials);
             EditorUtility.SetDirty(dials);
-            station.Instruments=dials;
             const string panePath=Dir+"/BlueHeronGlass.mat";
             var glass=AssetDatabase.LoadAssetAtPath<Material>(panePath);
             if(!glass){
@@ -78,7 +71,24 @@ namespace Minnow.Editor
             glass.renderQueue=3000;
             HDMaterial.ValidateMaterial(glass);
             EditorUtility.SetDirty(glass);
-            station.Glazing=glass;
+            return (paint,glass,dials);
+        }
+        static void Create()
+        {
+            if(!(GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset hd))
+                throw new InvalidOperationException("An active HDRP quality level is required.");
+            var mesh=Model();
+            if(!AssetDatabase.IsValidFolder(Dir))AssetDatabase.CreateFolder("Assets","MinnowGenerated");
+            TrialBuilder.EnableWater(hd);
+            if(GraphicsSettings.defaultRenderPipeline is HDRenderPipelineAsset pipeline)TrialBuilder.EnableWater(pipeline);
+            for(int i=0;i<QualitySettings.names.Length;i++)
+                if(QualitySettings.GetRenderPipelineAssetAt(i) is HDRenderPipelineAsset asset)TrialBuilder.EnableWater(asset);
+            var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
+            var station=new GameObject("Blue Heron B3").AddComponent<HeronStation>();
+            station.Sea=TrialBuilder.Environment("B3 ");
+            station.Eyes=TrialBuilder.CameraRig();
+            station.Hull=mesh;
+            (station.Paint,station.Glazing,station.Instruments)=Materials();
 
             var peer=new GameObject("BlueHeronPeer");
             peer.AddComponent<NetworkObject>();
@@ -91,7 +101,7 @@ namespace Minnow.Editor
             station.Net=manager.AddComponent<NetworkManager>();
             station.Net.NetworkConfig=new NetworkConfig{
                 NetworkTransport=station.Transport,PlayerPrefab=prefab,TickRate=50,
-                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=141
+                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=HeronWire.Layout
             };
             EditorUtility.SetDirty(station.Net);
             if(!EditorSceneManager.SaveScene(scene,ScenePath))throw new InvalidOperationException("Cannot save B3");

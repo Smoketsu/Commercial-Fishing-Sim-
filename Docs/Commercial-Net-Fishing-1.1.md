@@ -1,5 +1,7 @@
 # Commercial net fishing 1.1 • Tin Minnow deployment
 
+This page covers the winch practice, which has no fish. To catch and sell fish with the net, see [Tin Minnow net](TinMinnow-Net.md).
+
 ## 1.1.1 • Unity agent priority
 
 Run the [two-player launcher and footage checklist](../Tools/NetPair/README.md) on this build. Return the continuous deckhand view from 0 to 110 m and back to 0, plus the separate winch rescue. The launcher includes an AVI writer for machines without FFmpeg. Distinguish the scripted host/guest run from a two-person test.

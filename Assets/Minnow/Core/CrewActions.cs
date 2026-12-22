@@ -10,7 +10,7 @@ namespace Minnow
         public const byte LiftTicks=20;
         public const ushort ProtectionTicks=250;
         public static bool Available(Sailor s,ulong tote,ulong ring) =>
-            s.Id!=0 && s.Mode==Mode.Deck && s.Partner==0 && s.Id!=tote && s.Id!=ring;
+            s.Id!=0 && s.Mode==Mode.Deck && s.Partner==0 && s.Id!=tote && s.Id!=ring && s.Hands!=HandPose.Crate;
 
         // A descending player beyond a rail or a stumbling deckhand can be caught.
         // A swimmer uses the life ring. Jumps over solid deck are never a rescue.
@@ -50,7 +50,7 @@ namespace Minnow
         public static bool Rescue(Sailor s) => s.Mode==Mode.Air || s.Mode==Mode.Stagger || s.Mode==Mode.Down;
 
         // Keep a standing footprint available even while carrying under a low ceiling.
-        public static V CarryPoint(Sailor carrier,int cargo,bool netFitted=false)
+        public static V CarryPoint(Sailor carrier,int cargo,RailKit rig=RailKit.None)
         {
             V aim=Motor.Wish(new Command{Yaw=carrier.Yaw,Z=1});
             V result=carrier.Pos;
@@ -58,7 +58,7 @@ namespace Minnow
             {
                 var p=carrier.Pos+aim*(n*.082f);
                 if (!Deck.Supported(p) || Deck.Blocked(p,1.78f,cargo) ||
-                    (netFitted && NetGear.Blocked(p,1.78f))) break;
+                    Rigging.Blocked(rig,p,1.78f)) break;
                 result=p;
             }
             return result;
@@ -138,7 +138,7 @@ namespace Minnow
             actor.Partner=targetId;actor.Lift=actor.MissingGrip=0;
             actor.Gesture=gesture;actor.Rescue=(byte)(rescue ? 1:0);
             actor.Velocity=V.Zero;
-            target.Board(CrewRules.CarryPoint(actor,Cargo,NetRig!=null));
+            target.Board(CrewRules.CarryPoint(actor,Cargo,Fitted));
             target.Mode=Mode.Held;target.Partner=actorId;target.Rescue=actor.Rescue;
             return true;
         }
@@ -169,7 +169,7 @@ namespace Minnow
             s.Velocity=V.Zero;
             if (s.Mode==Mode.Held)
             {
-                s.Board(new V(s.Pos.X,0,s.Pos.Z));
+                s.Board(new V(s.Pos.X,Deck.Floor(s.Pos),s.Pos.Z));
                 s.Protected=CrewRules.ProtectionTicks;
             }
             else s.Revision++;
@@ -190,7 +190,7 @@ namespace Minnow
                 ref Sailor b=ref Crew[j];
                 if (a.Lift<CrewRules.LiftTicks) a.Lift++;
                 b.Lift=a.Lift;
-                b.Pos=CrewRules.CarryPoint(a,Cargo,NetRig!=null)+V.UnitY*(a.Lift*.024f);
+                b.Pos=CrewRules.CarryPoint(a,Cargo,Fitted)+V.UnitY*(a.Lift*.024f);
             }
         }
     }
