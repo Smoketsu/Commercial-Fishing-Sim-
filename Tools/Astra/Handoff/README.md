@@ -1,4 +1,4 @@
-# Astra props: handoff, 22 December 2026, 4:55 PM Eastern
+# Astra props: handoff, 22 December 2026, updated 5:55 PM Eastern
 
 SCRATCHPAD in these scripts stands for the session's scratch folder on Nate's PC. Files marked Linux live in `/home/astra/crabpot-run` in the WSL system `Astra`.
 
@@ -6,12 +6,12 @@ SCRATCHPAD in these scripts stands for the session's scratch folder on Nate's PC
 
 | Model | State |
 | --- | --- |
-| Porbeagle | First version pushed. One correction (`requests/Porbeagle.txt`) was running at the time of this note. |
-| PackingHerring | First request was still running, on its third look at its own pictures. Not reviewed. |
-| LooseHerring | Not made. Needs the finished PackingHerring, no Astra. |
+| Porbeagle | Finished and pushed. The points to place it by are below. |
+| PackingHerring | Finished and pushed. |
+| LooseHerring | Finished and pushed, made with `loose_fish.py`. |
 | LandedHalibut, CodEnd, WorkGlove, BrailScoop, FilletKnife, CodLoin | Request texts ready in `requests/`. Start none until the coordinator says so. |
 
-A finished build lands on Linux in `~/Astra-Models/Assets/Minnow/Art/Astra/<Name>` and `~/Astra-Models/Tools/Astra/Models/<Name>.*`. Until then its rounds are only in a temporary folder. `unfinished/` holds the newest script of each from 4:55 PM, not checked.
+A finished build lands on Linux in `~/Astra-Models/Assets/Minnow/Art/Astra/<Name>` and `~/Astra-Models/Tools/Astra/Models/<Name>.*`. Until then its rounds are only in a temporary folder. 
 
 ## To continue
 
@@ -21,7 +21,7 @@ A finished build lands on Linux in `~/Astra-Models/Assets/Minnow/Art/Astra/<Name
 4. Save and push: `bash save.sh PackingHerring 1024 "message"`, `bash save.sh Porbeagle 2048 "message"`.
 5. LooseHerring: `python loose_fish.py <PackingHerring folder> <LooseHerring folder> .26`, as in `loose.sh`.
 
-Porbeagle, first version: base at 0, body middle line 0.432 m up, highest point 1.052 m, so 0.620 m above the line and 0.432 m below it. Check again after the correction.
+Porbeagle: base at 0, body middle line 0.432 m up, highest point 1.052 m, so 0.620 m above the line and 0.432 m below it.
 
 ## Next Unity turn
 

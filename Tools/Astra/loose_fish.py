@@ -42,22 +42,26 @@ def reach(centre, way):
 
 
 def middle(y):
-    """Centre of the body at y, found by looking left, right, up and down a few times."""
-    near = spots[abs(spots[:, 1] - y) < LENGTH / 40]
-    centre = Vector((np.median(near[:, 0]), y, (near[:, 2].min() + near[:, 2].max()) / 2))
-    for _ in range(4):
-        for axis in (Vector((1, 0, 0)), Vector((0, 0, 1))):
-            centre = (reach(centre, axis) + reach(centre, -axis)) / 2
+    """Centre of the body at y, followed there from the thickest part in small steps, so it cannot stray into a fin."""
+    near = spots[abs(spots[:, 1]) < LENGTH / 40]
+    centre = Vector((np.median(near[:, 0]), 0, (near[:, 2].min() + near[:, 2].max()) / 2))
+    for step in np.linspace(0, y, 2 + int(abs(y) / LENGTH * 100)):
+        centre.y = step
+        for _ in range(4):
+            for axis in (Vector((1, 0, 0)), Vector((0, 0, 1))):
+                centre = (reach(centre, axis) + reach(centre, -axis)) / 2
     return centre
 
 
-def width(y):
-    centre = middle(y)
-    return (reach(centre, Vector((1, 0, 0))) - reach(centre, Vector((-1, 0, 0)))).length
+def width(y, way=(1, 0, 0)):
+    centre, way = middle(y), Vector(way)
+    return (reach(centre, way) - reach(centre, -way)).length
 
 
 front, back = -LENGTH / 2, LENGTH / 2
-stalk = min((front + LENGTH * f / 100 for f in range(78, 89)), key=width)     # the narrowest place before the tail fin
+# The narrowest place before the tail fin. The fin itself has no thickness, so it does not count.
+stalk = min((y for y in (front + LENGTH * f / 100 for f in range(78, 89)) if width(y, (0, 0, 1)) > LENGTH * .012), key=width)
+print("Loose fish: tail starts", round((stalk - front) / LENGTH, 2), "along, width", round(width(stalk), 4))
 corners, faces, picture = [], [], []                         # points, faces, and a picture position per face corner
 nose = spots[spots[:, 1].argmin()]
 ends = [Vector(nose), middle(stalk) + Vector((0, LENGTH * .012, 0))]
@@ -152,10 +156,12 @@ for key, kind in (("Normal", "NORMAL"), ("Colour", "EMIT"), ("Mask", "EMIT"), ("
         nodes.links.new(glow.outputs[0], out.inputs[0])
     slot.image = bpy.data.images.new(key, SIZE, SIZE, alpha=True, float_buffer=True)
     slot.image.colorspace_settings.name = "Non-Color"
-    bpy.ops.object.bake(type=kind, use_selected_to_active=True, cage_extrusion=LENGTH * .012, max_ray_distance=LENGTH * .05, margin=8)
+    bpy.ops.object.bake(type=kind, use_selected_to_active=True, cage_extrusion=LENGTH * .03, max_ray_distance=LENGTH * .08, margin=8)
     pixels = np.empty(SIZE * SIZE * 4, np.float32)
     slot.image.pixels.foreach_get(pixels)
     baked[key] = pixels.reshape(SIZE, SIZE, 4)
+missed = [baked["Smooth"][int(v * SIZE), int(u * SIZE), 0] < .02 for u, v in np.array(picture).reshape(-1, 2)[:len(places) * SIDES * 4].clip(0, .999)]
+print("Loose fish: corners without a picture", sum(missed))
 colour = baked["Colour"]                                     # light values, written as the brightness curve PNGs use
 colour[..., :3] = np.where(colour[..., :3] <= .0031308, colour[..., :3] * 12.92, 1.055 * np.clip(colour[..., :3], 0, None) ** (1 / 2.4) - .055)
 for key in ("Colour", "Normal"):
