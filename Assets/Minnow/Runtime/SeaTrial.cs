@@ -157,6 +157,7 @@ namespace Minnow
 #endif
             running=host ? net.StartHost() : net.StartClient();
             if(running)RegisterPower();
+            else RemoveIce(); // Puts Gull Inlet back behind the start menu.
             status=running ? "Connecting..." : "Start failed. Check Console.";
         }
         void Disconnected(ulong client)

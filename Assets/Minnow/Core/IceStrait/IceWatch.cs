@@ -14,15 +14,17 @@ namespace Minnow
         public byte IceWash { get; private set; }      // Side the ice has put under water, as Bilge.Port or Bilge.Starboard. 0 for neither.
         public double IceSpray { get; private set; }   // 0..1 of the spray that can come aboard at the boat's place and heading.
         IceWeather iceSky;                             // Cold, wind and spray around the boat.
+        double iceThrown;                              // The same as IceSpray, but not cut to 0 at the pier. Worked out once a second.
         int iceTick;
+        readonly int[] nextSwing = new int[6];         // The iceTick each crew slot may strike again. Putting the mallet away does not shorten it.
 
         // Before a trip, after the boat is chosen. freezing: this trip's weather freezes spray to the boat.
         public void FitIce(bool freezing)
         {
             Ice = freezing ? new IceField(BoatIce.Plan) : null;
             iceSky = new IceWeather { AirC = -14, SeaC = -.5, Wind = 13, From = IceStrait.WindFrom, Rate = 18 };
-            iceTick = 0; IceWash = 0; IceSpray = 0; IceChanged = true;
-            Array.Clear(IceHands, 0, 6);
+            iceTick = 0; IceWash = 0; IceSpray = iceThrown = 0; IceChanged = true;
+            Array.Clear(IceHands, 0, 6); Array.Clear(nextSwing, 0, 6);
         }
         partial void ResetIce() => FitIce(false);
         partial void StowTool(int slot) { if (slot >= 0) { IceHands[slot] = default; IceChanged = true; } }
@@ -48,7 +50,7 @@ namespace Minnow
             {
                 case IceAct.TakeMallet:
                 case IceAct.TakePusher:
-                    if (h.Has) return Reply.Refused; // A second take would skip the wait between swings.
+                    if (h.Has) return Reply.Refused;
                     if (!BoatIce.AtRack(s.Pos)) return Reply.TooFar;
                     h = new IceHand { Has = true, Tool = act == IceAct.TakeMallet ? Tool.Mallet : Tool.Pusher, Since = 255 };
                     return Reply.Done;
@@ -65,9 +67,9 @@ namespace Minnow
                 case IceAct.Strike:
                     if (!h.Has || h.Tool != Tool.Mallet) return Reply.WrongTool;
                     if (patch < 0 || patch >= Ice.Attached.Length) return Reply.Refused;
-                    if (h.Since < IceTrial.Swing) return Reply.TooSoon;
+                    if (iceTick < nextSwing[i]) return Reply.TooSoon;
                     if (!BoatIce.InReach(s.Pos, s.Yaw, patch)) return Reply.TooFar;
-                    h.Since = 0;
+                    h.Since = 0; nextSwing[i] = iceTick + IceTrial.Swing;
                     if ((ushort)Ice.Revision[patch] != (ushort)revision) return Reply.Gone; // Someone else broke this piece first.
                     var hit = Ice.Strike(patch);
                     return hit == Icing.Hit.Broke ? Reply.Broke : hit == Icing.Hit.Bare ? Reply.Bare : Reply.Choked;
@@ -86,11 +88,12 @@ namespace Minnow
                 float storm = Risk.Spatial ? Risk.Plan(Fishing.TripSeed).Rain(f.Origin) : Risk.Storm ? 1 : 0;
                 iceSky.Spray = open * (.6 + .4 * storm);
                 iceSky.Wind = 13 + 9 * storm;
-                IceSpray = iceSky.Thrown(f.Heading, speed);
+                iceThrown = iceSky.Thrown(f.Heading, speed);
             }
             // Nothing freezes on at the pier, so a crew never leaves with a load they did not earn.
-            if (Inlet.Range(f.Origin, Harbor.Berth) <= 40) IceSpray = 0;
-            else Ice.Grow(iceSky, f.Heading, speed);
+            bool pier = Inlet.Range(f.Origin, Harbor.Berth) <= 40;
+            IceSpray = pier ? 0 : iceThrown;
+            if (!pier) Ice.Grow(iceSky, f.Heading, speed);
             for (int i = 0; i < 6; i++)
             {
                 ref IceHand h = ref IceHands[i];

@@ -76,11 +76,13 @@ namespace Minnow
                 Check(w.Ice.Strike(i)==(sea || landed++==0?Icing.Hit.Broke:Icing.Hit.Choked),"Full deck, "+plan.Patches[i].Id);
             }
             Check(landed>1,"Nothing lands on deck");
+            int inboard=Array.FindLastIndex(plan.Patches,x=>Math.Abs(x.S)<plan.Half(x.F));var mallet=new IceHand{Has=true};
+            Check(IceGuide.Hint(w.ShowIce(1,1),mallet,inboard,BoatIce.Rack).Contains("Clear the deck first"),"Offered ice with nowhere to land");
             for(int t=0;t<IceField.FallTicks;t++)w.Ice.Step(0,0);
             // The smallest piece a strike can leave can still be aimed at and broken.
             int port=Array.FindIndex(plan.Patches,x=>x.Id=="PR2");V feet=new V((float)plan.Patches[port].S+1,0,(float)plan.Patches[port].F);
             w.Ice.Place(port,IceField.Skin-w.Ice.Attached[port]);
-            Check(IceGuide.Aim(w.ShowIce(1,1),feet,270,20,1.63f)==port && w.Ice.Strike(port)==Icing.Hit.Broke,"Last 200 g");
+            Check(IceGuide.Aim(w.ShowIce(1,1),feet,270,20,1.63f)==port && IceGuide.Hint(w.ShowIce(1,1),mallet,port,feet).Contains("under 1 kg") && w.Ice.Strike(port)==Icing.Hit.Broke,"Last 200 g");
             w.Ice.Place(port,IceField.Skin-1);
             Check(IceGuide.Aim(w.ShowIce(2,1),feet,270,20,1.63f)==-1 && w.Ice.Strike(port)==Icing.Hit.Bare,"Bare metal");
         });
@@ -104,6 +106,14 @@ namespace Minnow
             Check(w.WorkIce(1,IceAct.Strike,0,1)==Reply.TooSoon,"Swung too fast");
             input[0].Yaw=w.Crew[0].Yaw;Wait(IceTrial.Swing);
             Check(w.WorkIce(1,IceAct.Strike,0,0)==Reply.Gone && w.WorkIce(1,IceAct.Strike,99,0)==Reply.Refused,"Stale or unknown ice");
+            // Putting the mallet away does not shorten the wait between swings.
+            Wait(IceTrial.Swing);int strikes=w.Ice.Revision[0];
+            for(int n=0;n<3;n++)
+            {
+                w.WorkIce(1,IceAct.Strike,0,w.Ice.Revision[0]);w.Crew[0].Pos=BoatIce.Rack;
+                w.WorkIce(1,IceAct.PutAway);Check(w.WorkIce(1,IceAct.TakeMallet)==Reply.Done,"Took the mallet back");w.Crew[0].Pos=stand;
+            }
+            Check(w.Ice.Revision[0]==strikes+1,"Skipped the wait between swings");
             // Anything else that needs the hands puts the tool away.
             w.Line=new Ring{State=RingMode.Held,User=1};Wait(1);
             Check(!w.IceHands[0].Has,"Kept the mallet with the life ring");
@@ -138,6 +148,8 @@ namespace Minnow
                 Check(Minute(Harbor.Berth,340,true,out _)==0,"Ice at the pier");
                 var tied=IcyTrip(out _);var dock=NavHull(Harbor.Berth);tied.Tick(new Command[6],dock,dock,sea);
                 Check(tied.IceSpray==0,"Spray at the pier");
+                var gone=NavHull(open);tied.Tick(new Command[6],gone,gone,sea);
+                Check(tied.IceSpray>.02,"The readout says sheltered while ice grows");
                 // One person striking has to win against the worst weather, with time over to fish.
                 double strike=BoatIce.Plan.Bite*50.0/IceTrial.Swing*60; // Grams a minute.
                 Check(storm<strike*.35 && storm>strike*.08,$"Storm {storm} against {strike} struck a minute");

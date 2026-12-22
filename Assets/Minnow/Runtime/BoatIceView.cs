@@ -126,10 +126,10 @@ namespace Minnow
             var patches=BoatIce.Plan.Patches;
             for(int i=0;i<crust.Length;i++)
             {
-                float kg=seen.Attached[i]*.001f;
-                crust[i].gameObject.SetActive(kg>.3f);
+                float kg=seen.Attached[i]*.001f;bool iced=seen.Attached[i]>=IceField.Skin; // iced: a mallet can still break some off.
+                crust[i].gameObject.SetActive(iced);
                 float size=.06f+.34f*Mathf.Pow(kg/(float)patches[i].Area/75,1/3f); // Lump width, metres. Volume follows weight.
-                for(int n=0;kg>.3f && n<Lumps;n++)
+                for(int n=0;iced && n<Lumps;n++)
                 {
                     float own=size*(.7f+.06f*((n*37)%10)); // Each lump a little different.
                     crust[i].GetChild(n).localScale=new Vector3(own*1.1f,own*.7f,own*1.7f);

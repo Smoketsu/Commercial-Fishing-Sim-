@@ -116,19 +116,24 @@ namespace Minnow.Icing
             if (i == Plan.Pot) { s = PotS; f = PotF; u = PotU; }
         }
 
-        int FreeSlots { get { int n = 0; foreach (var c in Loose) if (c.Grams == 0) n++; return n; } }
-
         // This patch's ice falls straight into the sea, so it needs no landing slot. A swinging pot may come back inboard first.
-        bool Outboard(int i) => i != Plan.Pot && Math.Abs(Plan.Patches[i].S) >= Plan.Half(Plan.Patches[i].F);
+        static bool Outboard(IcePlan plan, int i) => i != plan.Pot && Math.Abs(plan.Patches[i].S) >= plan.Half(plan.Patches[i].F);
+        // No room on deck for ice from patch i. cracked: g still falling off each patch. loose: heaps on deck.
+        public static bool Full(IcePlan plan, int i, int[] cracked, Chunk[] loose)
+        {
+            if (Outboard(plan, i)) return false;
+            int free = 0;                                      // slots left once everything still falling has landed
+            foreach (var c in loose) if (c.Grams == 0) free++;
+            for (int k = 0; k < cracked.Length; k++) if (k != i && cracked[k] > 0 && !Outboard(plan, k)) free--;
+            return free <= 0;
+        }
 
         // One mallet strike. most limits the grams, 0 for this boat's usual bite. Only the WS-01 table check uses another value.
         public Hit Strike(int i, int most = 0)
         {
             if (most == 0) most = Plan.Bite;
             if (Attached[i] < Skin) return Hit.Bare;
-            int waiting = 0;                                   // patches already owed a landing slot
-            for (int k = 0; k < Attached.Length; k++) if (k != i && Cracked[k] > 0 && !Outboard(k)) waiting++;
-            if (!Outboard(i) && FreeSlots <= waiting) return Hit.Choked;
+            if (Full(Plan, i, Cracked, Loose)) return Hit.Choked;
             int g = Math.Min(most, Attached[i]);               // g coming off
             if (Attached[i] - g < Skin) g = Attached[i];
             Attached[i] -= g;
