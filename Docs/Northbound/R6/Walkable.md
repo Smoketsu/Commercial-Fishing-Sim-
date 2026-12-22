@@ -2,7 +2,7 @@
 
 One player can walk the whole 34 m crab boat, use its stairs and ladders, and stand twelve crew posts. This is a separate practice scene. It does not touch Sea Trial, the other boats, saves or the network code.
 
-**Unity status: not yet run.** The checks outside Unity pass (see below). Unity results will be added here.
+**Unity status: first run on 2026-12-21, Unity 6000.0.58f1, Windows.** Scene generation, both Play Mode tests (`WholeShipTour`, `CrewPosts`) and all 222 Edit Mode tests pass. The Windows player builds, opens on the working deck and closes without errors in its log. See [First Unity run](#first-unity-run) for what was fixed, what still looks wrong and what was not tested.
 
 ## Try it in Unity
 
@@ -35,9 +35,11 @@ It also adds the three top steps of the engine stair, which the model does not h
 ## How it works
 
 - **Two ships.** `Ship` is what you see and it rolls with the sea. `Collision` is invisible and never moves. The player walks on the still one and the camera is placed at the same spot on the moving one, so nobody slides or falls through in a swell. The roll does not push the player yet.
-- **Stairs** are covered by hidden slopes level with the step edges.
+- **Swell.** The ship lies on the water drawn around it: six height samples give its rise, trim and roll, eased over half a second (`Ease` in `NorthboundWalk.cs`). In a test with the ship moving on its own, rough seas came through the mess floor.
+- **Collision is two-sided.** Unity only collides with the front of a triangle, and 940 closed parts of the model are inside out, including the engine room floor. The builder adds every collision triangle facing both ways.
+- **Stairs** are covered by hidden slopes level with the step edges. The player's step-up is switched off on them (`onStair`), because Unity lifts the player by the step height before moving sideways and that jammed the head under the engine stair opening.
 - **Paint.** The ship is coloured by vertex paint, which Unity's standard HDRP material ignores. The builder turns it into tinted materials and one small colour palette. On small props with shaded paint, such as the binoculars, each triangle gets one flat colour.
-- **Sea below deck.** The water surface passes through the lower deck. An invisible sheet hides it in the stairwells, and it is switched off while your eyes are below the main deck.
+- **Sea below deck.** The water surface passes through the lower deck. An invisible sheet hides it in the stairwells. While your eyes are below the main deck a second sheet in front of the camera (`Cover`) hides it everywhere. Both need **Rendering > Water > Exclusion** in the HDRP quality assets, which the builder now turns on. That is a project-wide setting.
 
 ## Files
 
@@ -76,7 +78,32 @@ The settings inside each script are explained beside them.
 
 Run `python Tools/Northbound/R6/Unpack.py full`, then `python Tools/Northbound/R6/WalkCheck.py` (Python 3.10+, NumPy, about 20 seconds). It fills a 5 cm grid with the real ship and confirms that 204 m² can be reached on foot, that all twelve posts and both ladders are in reach, and that the 151 m tour is clear on every leg.
 
-It treats the player as a simple cylinder on a level ship. Real collision, appearance, lighting and frame rate need Unity.
+It treats the player as a simple cylinder on a level ship. It cannot see inside-out surfaces or Unity's step-up, and it passed while the player was stuck on the engine stair in Unity. Real collision, appearance, lighting and frame rate need Unity.
+
+## First Unity run
+
+Pictures are in [Unity/Walk](Unity/Walk): the twelve crew posts, and the ship, stairs, hold and foredeck.
+
+Fixed in this run:
+
+- The player stuck halfway down the engine stair, head against the deck edge.
+- The player sank 12 cm into the engine room floor and could not climb out.
+- The guided tour logged an error each time it started a ladder.
+- Rough seas showed inside the mess: 96 of 383 samples had water above the house floor, by up to 1.27 m. After the fix, none of 648 did.
+- Cabins and the lower deck were too dark. Lamps are five times brighter.
+- Sunlit bridge glass turned milky. Its colour is now 40% as strong.
+
+Still wrong or worth a look:
+
+- The Hook and guide view has the hauler drum across its right third.
+- Lamps reflect as bright white spots in the bridge windows.
+- The three added engine stair steps are plain grey, without the orange edge of the others.
+- The bow stair walls are plain dark panels with a bright spot from the lamp.
+- In a calm sea the sky and water are as dark as dusk. This is the lighting shared with the other boats.
+- In rough seas a crest can briefly come about 15 cm over the open working deck.
+- The 940 inside-out parts are worth turning round in the next ship model.
+
+Not tested: walking by keyboard and mouse, the tour in the Windows build, other graphics settings or PCs, long sessions, and frame rate. A rough reading was about 100 frames per second at 1955x746 in the editor with other installs running, so do not rely on it.
 
 ## Not included
 

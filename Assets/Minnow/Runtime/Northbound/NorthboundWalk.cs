@@ -14,6 +14,7 @@ namespace Minnow.Northbound
         public Transform Ship;    // visible ship, moved by the swell
         public Camera Eyes;       // first-person camera
         public Ocean Sea;         // HDRP water and weather, as used by Blue Heron
+        public GameObject Cover;  // sheet in front of the camera that stops the sea being drawn below deck
 
         public const float Reach=1.2f;          // metres from a post at which E works; WalkCheck.py uses the same
         public const float Waterline=1.06f;     // main deck height above still water, metres
@@ -21,6 +22,7 @@ namespace Minnow.Northbound
         const float Climb=1.5f;                 // ladder speed, metres per second
         const float Gravity=9.81f;              // metres per second squared
         const float Stuck=5;                    // seconds without reaching a tour point before it is reported
+        const float Ease=.5f;                   // seconds the ship takes to follow the water, so ripples do not shake it
 
         public NorthboundLayout Layout {get;private set;}
         public NorthboundLayout.Post Post {get;private set;}   // post the player is standing, or null
@@ -36,10 +38,12 @@ namespace Minnow.Northbound
         int rung;                        // next point on the ladder path
         float fall;                      // vertical speed, metres per second, up is positive
         bool grounded;                   // standing on something last frame
+        bool onStair;                    // touching a hidden stair slope during the last move
         float yaw,pitch;                 // view, degrees
         float legTime;                   // seconds spent on the current tour leg
         float noticeUntil;               // game time at which the notice disappears
         int swell;                       // 0 calm, 1 moderate, 2 rough
+        float heave,trim,roll;           // ship's rise in metres, bow down and starboard up in degrees
         bool help=true;                  // key list on screen
         bool crewShown=true;             // static crew figures visible
         string notice="";                // short message shown instead of the prompt
@@ -159,7 +163,7 @@ namespace Minnow.Northbound
             var keys=Keyboard.current;
             if(keys!=null)Controls(keys);
             if(Climbing){StepLadder();return;}
-            if(Touring)Move(Guide(),Walk);
+            if(Touring){var way=Guide();if(!Climbing)Move(way,Walk);}   // Guide may have just started a ladder
             else if(Post==null&&keys!=null){
                 float Axis(bool plus,bool minus)=>(plus?1:0)-(minus?1:0);
                 var wish=Motor.Wish(new Command{Yaw=yaw,
@@ -198,8 +202,14 @@ namespace Minnow.Northbound
                 fall-=Gravity*Time.deltaTime;
             }
             grounded=body.isGrounded;
+            // Unity lifts a walking player by the step height before moving them sideways. Under the low
+            // engine stair opening that lift jams the head on the deck edge, and a smooth slope needs none.
+            body.stepOffset=onStair?0:Layout.body.step;
+            onStair=false;
             body.Move((wish*speed+Vector3.up*fall)*Time.deltaTime);
         }
+        // Only the hidden stair slopes are tilted; every other collider stands level.
+        void OnControllerColliderHit(ControllerColliderHit hit)=>onStair|=hit.transform.up.y<.9f;
 
         void StepLadder()
         {
@@ -214,11 +224,8 @@ namespace Minnow.Northbound
 
         void LateUpdate()
         {
-            // Swell: roll, bow pitch and heave from sine waves. Index is calm, moderate, rough.
-            float t=Time.time;
-            float roll=new[]{1f,3.2f,6.5f}[swell]*Mathf.Sin(.62f*t);              // degrees
-            float trim=new[]{.4f,1.2f,2.4f}[swell]*Mathf.Sin(.81f*t+1.1f);        // degrees
-            float heave=new[]{.08f,.3f,.7f}[swell]*Mathf.Sin(.74f*t+.4f);         // metres
+            Sea.Set(swell,1,swell);
+            Ride();
             Ship.SetPositionAndRotation(Vector3.up*(Waterline+heave),Quaternion.Euler(trim,0,roll));
             // Pivot amidships instead of at the transom.
             var middle=new Vector3(0,0,17);
@@ -226,10 +233,24 @@ namespace Minnow.Northbound
 
             var eye=Post!=null?NorthboundLayout.V(Post.eye):Feet+Vector3.up*Layout.body.eye;
             Eyes.transform.SetPositionAndRotation(Ship.TransformPoint(eye),Ship.rotation*Quaternion.Euler(pitch,yaw,0));
-            Sea.Set(swell,1,swell);
             // The sea surface passes through the lower deck, so hide it once the eyes are below the main deck.
-            bool below=eye.y<0;
-            if(Sea.water.gameObject.activeSelf==below)Sea.water.gameObject.SetActive(!below);
+            // The water itself keeps running, because the ship rides on it.
+            Cover.SetActive(eye.y<0);
+        }
+        // Lays the ship on the water around it. Otherwise it dips while a crest passes and the sea shows in the cabins.
+        void Ride()
+        {
+            float bow=0,stern=0,right=0,left=0;                  // summed water heights, metres
+            foreach(float z in new[]{6f,17f,28f})                // metres forward of the transom
+                foreach(float x in new[]{-4f,4f}){               // just inside each side
+                    float height=Sea.DisplayHeight(new System.Numerics.Vector3(x,0,z));
+                    if(z>17)bow+=height;else if(z<17)stern+=height;
+                    if(x>0)right+=height;else left+=height;
+                }
+            float follow=1-Mathf.Exp(-Time.deltaTime/Ease);      // share of the gap closed this frame
+            heave=Mathf.Lerp(heave,(right+left)/6,follow);
+            trim=Mathf.Lerp(trim,Mathf.Atan((stern-bow)/2/22)*Mathf.Rad2Deg,follow);   // 22 m between end samples
+            roll=Mathf.Lerp(roll,Mathf.Atan((right-left)/3/8)*Mathf.Rad2Deg,follow);   // 8 m between the sides
         }
 
         void OnGUI()

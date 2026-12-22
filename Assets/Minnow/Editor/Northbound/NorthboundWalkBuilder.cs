@@ -87,8 +87,11 @@ namespace Minnow.Editor
                 if(QualitySettings.GetRenderPipelineAssetAt(i) is HDRenderPipelineAsset asset)pipelines.Add(asset);
             foreach(var asset in pipelines){
                 TrialBuilder.EnableWater(asset);
-                if(!asset.currentPlatformRenderPipelineSettings.supportWaterExclusion)
-                    Debug.LogWarning("Turn on Rendering > Water > Exclusion in "+asset.name+" or the sea shows inside the stairwells.");
+                var settings=asset.currentPlatformRenderPipelineSettings;
+                if(settings.supportWaterExclusion)continue;
+                settings.supportWaterExclusion=true;                   // or the sea shows inside the stairwells
+                asset.currentPlatformRenderPipelineSettings=settings;
+                EditorUtility.SetDirty(asset);
             }
 
             var layout=NorthboundLayout.Load();
@@ -105,19 +108,28 @@ namespace Minnow.Editor
             Stairs(layout,walk.Ship,collision);
             Lamps(layout,walk.Ship);
             // An invisible sheet just under the main deck that stops the sea being drawn in the open stairwells.
-            var sheet=GameObject.CreatePrimitive(PrimitiveType.Quad);
-            Object.DestroyImmediate(sheet.GetComponent<Collider>());
-            sheet.name="Water exclusion";
-            sheet.transform.SetParent(walk.Ship,false);
-            sheet.transform.localPosition=new Vector3(0,-.2f,16);
-            sheet.transform.localRotation=Quaternion.Euler(90,0,0);   // face up
-            sheet.transform.localScale=new Vector3(6.4f,29.4f,1);     // beam and length, inside the hull plating
-            var cover=sheet.GetComponent<MeshRenderer>();
-            cover.sharedMaterial=exclusion;cover.shadowCastingMode=ShadowCastingMode.Off;
+            var sheet=Sheet("Water exclusion",walk.Ship,exclusion);
+            sheet.localPosition=new Vector3(0,-.2f,16);
+            sheet.localRotation=Quaternion.Euler(90,0,0);              // face up
+            sheet.localScale=new Vector3(6.4f,29.4f,1);                // beam and length, inside the hull plating
+            // Another one across the whole view, used only below deck. 6 cm is just past the camera's near limit.
+            var cover=Sheet("Below deck water exclusion",walk.Eyes.transform,exclusion);
+            cover.localPosition=Vector3.forward*.06f;
+            walk.Cover=cover.gameObject;
 
             if(!EditorSceneManager.SaveScene(scene,ScenePath))throw new InvalidOperationException("Cannot save "+ScenePath);
             AssetDatabase.SaveAssets();
             Debug.Log("Northbound walk ready. Press Play. K starts the guided tour.");
+        }
+
+        static Transform Sheet(string name,Transform parent,Material exclusion)
+        {
+            var sheet=GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.DestroyImmediate(sheet.GetComponent<Collider>());
+            sheet.name=name;sheet.transform.SetParent(parent,false);
+            var renderer=sheet.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial=exclusion;renderer.shadowCastingMode=ShadowCastingMode.Off;
+            return sheet.transform;
         }
 
         static void CopyKit(string source)
@@ -210,6 +222,9 @@ namespace Minnow.Editor
                 paint.SetFloat("_DoubleSidedEnable",1);
                 if(slot.alphaMode=="BLEND"){
                     paint.SetFloat("_SurfaceType",1);paint.SetFloat("_BlendMode",0);
+                    // Clear glass scatters little light. At full colour, sunlit panes turn into milky sheets.
+                    var clear=paint.GetColor("_BaseColor");
+                    paint.SetColor("_BaseColor",new Color(clear.r*.4f,clear.g*.4f,clear.b*.4f,clear.a));
                 }
                 HDMaterial.ValidateMaterial(paint);
                 made.Add(slot.fbxMaterial,Save(paint,Dir+"/Materials/"+slot.fbxMaterial+".mat"));
@@ -246,7 +261,7 @@ namespace Minnow.Editor
                     if(layout.ignore.Any(filter.name.StartsWith))continue;
                     var solid=new GameObject(filter.name);
                     solid.transform.SetParent(collision,false);
-                    solid.AddComponent<MeshCollider>().sharedMesh=mesh;
+                    solid.AddComponent<MeshCollider>().sharedMesh=Save(Solid(mesh),Dir+"/Meshes/"+filter.name+" solid.asset");
                 }
             }finally{Object.DestroyImmediate(model);}
             foreach(var cut in layout.cuts)
@@ -262,6 +277,16 @@ namespace Minnow.Editor
                     EditorUtility.SetDirty(pair.Value);
                 }
             Debug.Log($"Northbound: 67 meshes, {tints.Count} tinted materials, {swatches.Count} paint colours");
+        }
+        // Unity collides only with the front of a triangle, and some parts of the model are inside out, among them
+        // the engine room floor. Every collision triangle is therefore added facing both ways.
+        static Mesh Solid(Mesh source)
+        {
+            var front=source.triangles;                                // corners of every submesh in one list
+            var both=front.Concat(front.Reverse()).ToArray();
+            var solid=new Mesh{name=source.name+" solid",indexFormat=IndexFormat.UInt32,vertices=source.vertices};
+            solid.triangles=both;
+            return solid;
         }
         static void CheckMarker(GameObject model,string name,Vector3 expected)
         {
