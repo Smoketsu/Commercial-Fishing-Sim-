@@ -373,10 +373,10 @@ namespace Minnow.Icing
                     bool racked = Math.Abs(item.S - IceTrial.RackS(i)) < .01 && Math.Abs(item.F - IceTrial.RackF) < .01, // never moved from its place
                         push = item.Kind == Tool.Pusher;
                     // Racked: a mallet hangs by its head, a pusher stands on its blade and leans on the rack. The 10 degree turn keeps
-                    // neighbouring blades apart. Otherwise it lies flat on the deck. Each height puts the lowest part on its support.
-                    t.localRotation = racked ? (push ? Quaternion.Euler(46, 10, 0) : Quaternion.identity) : push ? Quaternion.Euler(-55.9f, 0, 0) : Quaternion.Euler(0, 0, 90);
+                    // neighbouring blades apart. Otherwise it lies on the deck, a pusher on its blade edge and handle end. Each height puts the lowest part on its support.
+                    t.localRotation = racked ? (push ? Quaternion.Euler(46, 10, 0) : Quaternion.identity) : push ? Quaternion.Euler(-59.6f, 0, 0) : Quaternion.Euler(0, 0, 90);
                     t.localPosition = racked ? (push ? P(item.S, .705, RackEdge - .03) - Quaternion.Euler(0, 10, 0) * P(0, 0, .936) : P(item.S, .165, RackEdge - .025))
-                        : P(item.S, push ? -.762 : .066, item.F);
+                        : P(item.S, push ? -.793 : .066, item.F);
                     continue;
                 }
                 Hand c = view.Crew[item.Owner];
