@@ -5,19 +5,19 @@ import random
 from mathutils import Vector
 
 # NetWinchFrame
-# Metres, Z up, front -Y. Deck mounting plane at Z = 0.
+# Blender 5.3, metres, Z up, front -Y.
+# Deck mounting plane at Z = 0.
+# Upright inner faces at +/-0.310 m.
+# Upright outer faces at +/-0.365 m.
 # Clear drum envelope between Y = -0.305 and Y = +0.305.
-# Upright inner faces at +/-0.310, outer faces at +/-0.365.
-# Continuous 136 mm clear bore centred at Z = 0.840.
-#
-# Revised bearing topology uses independently sampled concentric seats
-# and explicit planar face triangulation around the inner seal rings.
-# The lower plate faces have continuous enamel with localized abrasion.
-# Both hydraulic lines remain behind the rear upright.
-# One mesh, closed solids, no UVs or unapplied modifiers.
+# Bearing bores are 136 mm across at Z = 0.840 m.
+# The hydraulic motor has a shallow closed outboard cover.
+# One mesh containing closed fabricated components.
+# No UVs, lights, cameras, external resources or modifiers.
 
 random.seed(728431)
 rng = random.Random(728431)
+cover_rng = random.Random(930271)
 
 pi = math.pi
 sin = math.sin
@@ -38,15 +38,15 @@ BORE_RADIUS = 0.068
 ARCH_RADIUS = 0.135
 ARCH_CENTRE_Z = 0.865
 RING_SEGMENTS = 48
+MOTOR_END = 0.539
+COVER_LIMIT = MOTOR_END + 0.012
 
-# Circumscribed bore ensures the clear diameter is maintained across
-# the flats of the polygonal bore as well as at its vertices.
 BORE_MESH_RADIUS = BORE_RADIUS / cos(pi / RING_SEGMENTS)
 RING_PHASE = 0.37 * TAU / RING_SEGMENTS
 
 
 # ===========================================================================
-# Material node helpers
+# Procedural surface construction
 # ===========================================================================
 
 class Surface:
@@ -90,7 +90,7 @@ class Surface:
         n = self.nodes.new(kind)
         i = self.counter
         self.counter += 1
-        n.location = ((i % 16) * 195 - 2600, -(i // 16) * 235)
+        n.location = ((i % 24) * 185 - 3900, -(i // 24) * 230)
         return n
 
     def connect(self, value, socket):
@@ -108,10 +108,8 @@ class Surface:
         n = self.node("ShaderNodeMath")
         n.operation = operation
         self.connect(a, n.inputs[0])
-
         if b is not None:
             self.connect(b, n.inputs[1])
-
         return n.outputs[0]
 
     def add(self, a, b):
@@ -135,6 +133,15 @@ class Surface:
     def invert(self, a):
         return self.sub(1.0, a)
 
+    def square(self, a):
+        return self.mul(a, a)
+
+    def clamp(self, a):
+        return self.minimum(1.0, self.maximum(0.0, a))
+
+    def length2(self, x, y):
+        return self.op('SQRT', self.add(self.square(x), self.square(y)))
+
     def ramp(self, value, lo, hi):
         n = self.node("ShaderNodeMapRange")
         n.data_type = 'FLOAT'
@@ -146,6 +153,12 @@ class Surface:
         self.connect(0.0, n.inputs[3])
         self.connect(1.0, n.inputs[4])
         return n.outputs[0]
+
+    def band(self, value, lo, hi, feather):
+        return self.mul(
+            self.ramp(value, lo - feather, lo),
+            self.invert(self.ramp(value, hi, hi + feather))
+        )
 
     def mix(self, factor, first, second, blend='MIX'):
         n = self.node("ShaderNodeMixRGB")
@@ -160,14 +173,19 @@ class Surface:
         n = self.node("ShaderNodeVectorMath")
         n.operation = operation
         self.connect(first, n.inputs[0])
-
         if second is not None:
             self.connect(second, n.inputs[1])
-
         return n.outputs["Value"] if operation == 'LENGTH' else n.outputs[0]
 
     def vector_scale(self, p, scale):
         return self.vector_op('MULTIPLY', p, scale)
+
+    def vector(self, x, y, z):
+        n = self.node("ShaderNodeCombineXYZ")
+        self.connect(x, n.inputs[0])
+        self.connect(y, n.inputs[1])
+        self.connect(z, n.inputs[2])
+        return n.outputs[0]
 
     def noise(self, scale, detail=3.0, roughness=0.63,
               distortion=0.0, vector=None):
@@ -180,6 +198,12 @@ class Surface:
         self.connect(distortion, n.inputs["Distortion"])
         return n.outputs["Fac"]
 
+    def directional(self, scale, offset=(0.0, 0.0, 0.0),
+                    detail=3.0, distortion=0.12):
+        p = self.vector_scale(self.p, scale)
+        p = self.vector_op('ADD', p, offset)
+        return self.noise(1.0, detail, 0.63, distortion, p)
+
     def edge_distance(self):
         return self.minimum(
             self.minimum(self.a, self.b),
@@ -188,24 +212,19 @@ class Surface:
 
     def weighted(self, terms):
         result = self.mul(terms[0][0], terms[0][1])
-
         for value, weight in terms[1:]:
             result = self.add(result, self.mul(value, weight))
-
         return result
 
     def union(self, values):
         if not values:
             return 0.0
-
         result = values[0]
-
         for item in values[1:]:
             result = self.maximum(result, item)
-
         return result
 
-    def patch(self, centre, radii, strength):
+    def patch(self, centre, radii, strength=1.0):
         offset = self.vector_op('SUBTRACT', self.p, centre)
         q = self.vector_scale(
             offset, tuple(1.0 / radius for radius in radii)
@@ -227,14 +246,13 @@ class Surface:
             self.connect(strength, bump.inputs["Strength"])
             self.connect(bump.outputs["Normal"], self.bsdf.inputs["Normal"])
 
-        self.out.location = (1650, 420)
-        self.bsdf.location = (1280, 420)
-
+        self.out.location = (1500, 420)
+        self.bsdf.location = (1130, 420)
         return self.index
 
 
 # ===========================================================================
-# Deliberately placed impact scars and contact areas
+# Localized fabrication wear
 # ===========================================================================
 
 GREEN_WEAR = [
@@ -256,6 +274,9 @@ GREEN_WEAR = [
     (( 0.176, -0.344, 0.026), (0.048, 0.021, 0.026), 0.80),
     (( 0.391,  0.323, 0.131), (0.023, 0.029, 0.055), 0.92),
     ((-0.470,  0.285, 0.022), (0.039, 0.073, 0.020), 0.84),
+    (( 0.250, -0.348, 0.387), (0.029, 0.015, 0.050), 0.83),
+    ((-0.177, -0.349, 0.520), (0.021, 0.013, 0.041), 0.94),
+    (( 0.408, -0.225, 0.178), (0.027, 0.067, 0.012), 0.91),
 ]
 
 DARK_WEAR = [
@@ -271,13 +292,16 @@ DARK_WEAR = [
 ]
 
 YELLOW_WEAR = [
-    ((-0.083, -0.386, 0.928), (0.040, 0.018, 0.039), 1.12),
-    (( 0.113, -0.375, 0.866), (0.018, 0.016, 0.048), 0.96),
-    ((-0.029, -0.386, 0.722), (0.055, 0.015, 0.018), 0.88),
+    ((-0.083, -0.386, 0.928), (0.044, 0.018, 0.040), 1.18),
+    (( 0.113, -0.375, 0.866), (0.019, 0.016, 0.055), 1.06),
+    ((-0.029, -0.386, 0.722), (0.057, 0.015, 0.020), 1.04),
     (( 0.050, -0.387, 0.904), (0.025, 0.011, 0.019), 0.89),
     ((-0.111,  0.376, 0.795), (0.017, 0.016, 0.033), 0.99),
-    (( 0.018,  0.376, 0.961), (0.046, 0.021, 0.018), 0.83),
+    (( 0.018,  0.376, 0.961), (0.046, 0.021, 0.018), 0.93),
     (( 0.079,  0.535, 0.881), (0.018, 0.011, 0.029), 0.91),
+    (( 0.064, -0.387, 0.739), (0.027, 0.013, 0.017), 0.90),
+    ((-0.117, -0.381, 0.814), (0.014, 0.018, 0.030), 0.98),
+    (( 0.008, -0.380, 0.961), (0.030, 0.019, 0.012), 0.94),
 ]
 
 MOTOR_WEAR = [
@@ -286,39 +310,59 @@ MOTOR_WEAR = [
     ((-0.107, 0.471, 0.816), (0.019, 0.029, 0.031), 0.77),
 ]
 
+COVER_WEAR = [
+    ((-0.072, 0.542, 0.889), (0.024, 0.012, 0.028), 1.14),
+    (( 0.082, 0.542, 0.814), (0.016, 0.011, 0.035), 1.03),
+    ((-0.025, 0.541, 0.757), (0.037, 0.012, 0.014), 1.10),
+    (( 0.026, 0.544, 0.905), (0.027, 0.009, 0.012), 0.91),
+    (( 0.008, 0.547, 0.784), (0.018, 0.009, 0.015), 0.96),
+]
+
+
+# ===========================================================================
+# Localized gravity-driven staining
+# ===========================================================================
 
 def bolt_runoff(s, rain, fine_rain):
-    wander_coord = s.vector_scale(s.p, (19.0, 27.0, 13.0))
-    wander = s.noise(1.0, 2.2, 0.57, 0.12, wander_coord)
-    drift = s.mul(s.sub(wander, 0.5), 0.0072)
+    wander = s.directional(
+        (19.0, 27.0, 13.0), (0.31, 1.47, -0.82), 2.2
+    )
+    drift = s.mul(s.sub(wander, 0.5), 0.0092)
     flowing_x = s.add(s.x, drift)
 
     front = s.invert(s.ramp(s.y, -0.359, -0.325))
     rear = s.ramp(s.y, 0.325, 0.359)
 
-    def drip(x, z, length, width, strength):
+    def drip(x, z, length, width, strength, lean=0.0):
         fall = s.sub(z, s.z)
 
         active = s.mul(
-            s.ramp(fall, 0.001, 0.009),
-            s.invert(s.ramp(fall, length * 0.38, length))
+            s.ramp(fall, 0.001, 0.008),
+            s.invert(s.ramp(fall, length * 0.41, length))
         )
 
         taper = s.mul(
             width,
-            s.sub(1.0, s.mul(0.54, s.ramp(fall, 0.0, length)))
+            s.sub(1.0, s.mul(0.63, s.ramp(fall, 0.0, length)))
         )
 
-        dx = s.absolute(s.sub(flowing_x, x))
-        narrow = s.invert(s.ramp(dx, s.mul(taper, 0.14), taper))
+        centerline = s.add(x, s.mul(fall, lean))
+        dx = s.absolute(s.sub(flowing_x, centerline))
 
-        return s.mul(strength, s.mul(active, narrow))
+        core = s.invert(s.ramp(dx, s.mul(taper, 0.10), taper))
+        stain = s.invert(
+            s.ramp(dx, s.mul(taper, 0.71), s.mul(taper, 2.15))
+        )
+        streak = s.maximum(core, s.mul(0.27, stain))
+
+        return s.mul(strength, s.mul(active, streak))
 
     front_tracks = [
-        drip(-0.09655, 0.80001, 0.238, 0.0118, 0.94),
-        drip(-0.03999, 0.74345, 0.167, 0.0061, 0.83),
-        drip( 0.03999, 0.74345, 0.325, 0.0090, 0.98),
-        drip( 0.09655, 0.80001, 0.144, 0.0067, 0.78),
+        drip(-0.09655, 0.80001, 0.238, 0.0107, 0.91, -0.011),
+        drip(-0.03999, 0.74345, 0.139, 0.0048, 0.64, 0.008),
+        drip( 0.03999, 0.74345, 0.325, 0.0085, 1.00, 0.018),
+        drip( 0.04600, 0.72400, 0.201, 0.0033, 0.70, 0.008),
+        drip( 0.09655, 0.80001, 0.107, 0.0067, 0.63, -0.009),
         drip(-0.09655, 0.87999, 0.072, 0.0051, 0.70),
         drip( 0.03999, 0.93655, 0.054, 0.0043, 0.77),
         drip(-0.19300, 0.11800, 0.080, 0.0072, 0.86),
@@ -329,7 +373,7 @@ def bolt_runoff(s, rain, fine_rain):
 
     rear_tracks = [
         drip(-0.09959, 0.78250, 0.180, 0.0080, 0.82),
-        drip( 0.00000, 0.72500, 0.245, 0.0098, 0.93),
+        drip( 0.00000, 0.72500, 0.245, 0.0098, 0.93, -0.016),
         drip( 0.09959, 0.78250, 0.123, 0.0065, 0.72),
         drip( 0.22100, 0.13600, 0.102, 0.0068, 0.93),
         drip( 0.35900, 0.13600, 0.087, 0.0081, 0.80),
@@ -341,19 +385,607 @@ def bolt_runoff(s, rain, fine_rain):
     )
 
     variation = s.add(
-        0.32,
+        0.37,
         s.mul(
-            0.68,
-            s.ramp(s.weighted([(rain, 0.69), (fine_rain, 0.31)]),
-                   0.295, 0.657)
+            0.63,
+            s.ramp(
+                s.weighted([(rain, 0.69), (fine_rain, 0.31)]),
+                0.295, 0.657
+            )
         )
     )
-
     return s.mul(tracks, variation)
 
 
+# ===========================================================================
+# Worked deck surface
+# ===========================================================================
+
+def deck_wear(s, broad, weather, patches, flake, chips, grit):
+    top = s.band(s.z, 0.17995, 0.18005, 0.00016)
+
+    x = s.x
+    y = s.y
+    ax = s.absolute(x)
+    ay = s.absolute(y)
+
+    granular = s.weighted([
+        (patches, 0.34), (flake, 0.31),
+        (chips, 0.25), (grit, 0.10)
+    ])
+
+    coarse = s.directional(
+        (13.1, 16.4, 5.7), (3.63, -7.27, 1.41), 3.4, 0.35
+    )
+    broken = s.directional(
+        (64.0, 49.0, 11.0), (-4.32, 2.67, 0.33), 3.8, 0.29
+    )
+    debris = s.directional(
+        (193.0, 171.0, 21.0), (1.81, -2.57, 4.19), 2.7, 0.18
+    )
+
+    # Each dragging pass has its own local coordinates. The damage follows
+    # changing pressure, individual strand tracks and breaks in contact.
+    def drag(cx, cy, angle, half_length, width, curve, seed, strength):
+        dx = s.sub(x, cx)
+        dy = s.sub(y, cy)
+
+        u = s.add(
+            s.mul(dx, cos(angle)),
+            s.mul(dy, sin(angle))
+        )
+        v = s.sub(
+            s.mul(dy, cos(angle)),
+            s.mul(dx, sin(angle))
+        )
+        t = s.mul(u, 1.0 / half_length)
+
+        trajectory = s.add(
+            s.mul(s.square(t), curve),
+            s.mul(
+                s.op('SINE', s.add(s.mul(t, 2.7), seed)),
+                width * 0.125
+            )
+        )
+
+        wander = s.add(
+            s.mul(s.sub(coarse, 0.5), width * 0.36),
+            s.mul(s.sub(broken, 0.5), width * 0.095)
+        )
+
+        v = s.sub(v, s.add(trajectory, wander))
+
+        taper = s.invert(
+            s.ramp(
+                s.add(
+                    s.absolute(t),
+                    s.mul(s.sub(broken, 0.5), 0.16)
+                ),
+                0.54, 1.03
+            )
+        )
+
+        pressure_vec = s.vector(
+            s.add(s.mul(u, 11.5), seed),
+            s.mul(v, 41.0),
+            seed * 2.3
+        )
+        pressure = s.noise(1.0, 3.1, 0.61, 0.23, pressure_vec)
+
+        grain_vec = s.vector(
+            s.add(s.mul(u, 21.0), seed * 2.0),
+            s.mul(v, 432.0),
+            seed
+        )
+        strands = s.noise(1.0, 2.8, 0.62, 0.10, grain_vec)
+
+        micro_vec = s.vector(
+            s.mul(u, 42.0),
+            s.add(s.mul(v, 923.0), seed),
+            seed * 0.37
+        )
+        fines = s.noise(1.0, 2.0, 0.55, 0.05, micro_vec)
+
+        variable_width = s.mul(
+            width,
+            s.add(
+                0.38,
+                s.mul(0.87, s.ramp(pressure, 0.29, 0.68))
+            )
+        )
+
+        envelope = s.mul(
+            taper,
+            s.invert(
+                s.ramp(
+                    s.absolute(v),
+                    s.mul(variable_width, 0.15),
+                    variable_width
+                )
+            )
+        )
+
+        contact = s.ramp(
+            s.weighted([
+                (pressure, 0.48),
+                (coarse, 0.20),
+                (broken, 0.20),
+                (debris, 0.12)
+            ]),
+            0.372, 0.614
+        )
+
+        fibers = s.ramp(
+            s.weighted([
+                (strands, 0.60),
+                (fines, 0.23),
+                (debris, 0.17)
+            ]),
+            0.477, 0.633
+        )
+
+        wear = s.mul(
+            strength,
+            s.mul(
+                envelope,
+                s.mul(
+                    s.add(0.13, s.mul(contact, 0.87)),
+                    s.add(0.12, s.mul(fibers, 0.88))
+                )
+            )
+        )
+
+        # Narrow gouges sit inside the broader abraded strip. Their edges
+        # and continuity vary with the local grain and strand pressure.
+        center = s.add(
+            s.mul(s.sub(pressure, 0.5), width * 0.41),
+            s.mul(s.sub(debris, 0.5), 0.00125)
+        )
+
+        cut_distance = s.absolute(s.sub(v, center))
+
+        cut_width = s.mul(
+            width * 0.161,
+            s.add(0.36, s.mul(0.97, broken))
+        )
+
+        cut = s.mul(
+            taper,
+            s.invert(
+                s.ramp(
+                    cut_distance,
+                    s.mul(cut_width, 0.11),
+                    cut_width
+                )
+            )
+        )
+
+        cut = s.mul(
+            cut,
+            s.ramp(
+                s.weighted([
+                    (pressure, 0.37),
+                    (strands, 0.24),
+                    (broken, 0.25),
+                    (chips, 0.14)
+                ]),
+                0.401, 0.590
+            )
+        )
+
+        scuff = s.mul(
+            taper,
+            s.invert(
+                s.ramp(
+                    s.absolute(v),
+                    s.mul(variable_width, 0.24),
+                    s.mul(variable_width, 1.72)
+                )
+            )
+        )
+
+        scuff = s.mul(
+            scuff,
+            s.add(0.17, s.mul(0.83, contact))
+        )
+
+        return (
+            s.maximum(wear, s.mul(cut, strength)),
+            s.mul(scuff, strength),
+            s.mul(cut, strength)
+        )
+
+    passes = [
+        drag(-0.036, -0.077, 0.287, 0.304, 0.022, -0.043, 1.17, 1.16),
+        drag(-0.019, -0.059, 0.305, 0.229, 0.009, -0.025, 3.62, 0.91),
+        drag( 0.084, -0.162, 0.131, 0.189, 0.018,  0.017, 5.19, 1.03),
+        drag(-0.163,  0.102, 0.451, 0.158, 0.014, -0.021, 8.33, 0.82),
+        drag( 0.253,  0.038, 1.327, 0.192, 0.021,  0.025, 4.75, 0.98),
+        drag( 0.274,  0.015, 1.367, 0.125, 0.008,  0.008, 6.81, 0.77),
+    ]
+
+    scratches = s.union([p[0] for p in passes])
+    scuff = s.union([p[1] for p in passes])
+    cuts = s.union([p[2] for p in passes])
+
+    # Foot traffic creates a diffuse, uneven sheen across the accessible
+    # front and right edges. The leading lips receive the deepest abrasion.
+    front_route = s.add(
+        -0.253,
+        s.add(
+            s.mul(s.square(s.add(x, 0.070)), 0.149),
+            s.mul(s.sub(weather, 0.5), 0.044)
+        )
+    )
+
+    front_path = s.mul(
+        s.invert(
+            s.ramp(s.absolute(s.sub(y, front_route)), 0.019, 0.088)
+        ),
+        s.band(x, -0.314, 0.349, 0.064)
+    )
+
+    right_route = s.add(
+        0.339,
+        s.add(
+            s.mul(s.square(s.sub(y, 0.042)), 0.206),
+            s.mul(s.sub(coarse, 0.5), 0.041)
+        )
+    )
+
+    right_path = s.mul(
+        s.invert(
+            s.ramp(s.absolute(s.sub(x, right_route)), 0.014, 0.076)
+        ),
+        s.band(y, -0.261, 0.252, 0.064)
+    )
+
+    outer_lip = s.maximum(
+        s.mul(
+            s.ramp(x, 0.391, 0.417),
+            s.band(y, -0.312, 0.249, 0.060)
+        ),
+        s.mul(
+            s.invert(s.ramp(y, -0.368, -0.339)),
+            s.band(x, -0.352, 0.370, 0.052)
+        )
+    )
+
+    boot_pressure = s.union([
+        s.patch((-0.174, -0.194, 0.180), (0.122, 0.081, 0.008), 0.81),
+        s.patch(( 0.183, -0.158, 0.180), (0.088, 0.118, 0.008), 0.92),
+        s.patch(( 0.290,  0.099, 0.180), (0.071, 0.148, 0.009), 0.78),
+        s.patch((-0.058,  0.071, 0.180), (0.104, 0.056, 0.008), 0.54),
+    ])
+
+    rubbed = s.union([
+        front_path, right_path, outer_lip, boot_pressure, scuff
+    ])
+
+    polish = s.mul(
+        rubbed,
+        s.add(
+            0.29,
+            s.mul(
+                0.71,
+                s.ramp(
+                    s.weighted([(coarse, 0.41), (granular, 0.59)]),
+                    0.301, 0.650
+                )
+            )
+        )
+    )
+
+    abrasion = s.mul(
+        s.union([
+            s.mul(front_path, 0.84),
+            s.mul(right_path, 0.91),
+            outer_lip
+        ]),
+        s.ramp(
+            s.weighted([
+                (coarse, 0.31), (patches, 0.28),
+                (broken, 0.24), (debris, 0.17)
+            ]),
+            0.442, 0.637
+        )
+    )
+
+    # Oil-darkened grime is strongest immediately against the foot plates.
+    distance_to_foot = s.absolute(s.sub(ay, 0.3055))
+    dirty_joint = s.mul(
+        s.invert(
+            s.ramp(
+                s.add(
+                    distance_to_foot,
+                    s.mul(s.sub(coarse, 0.5), 0.031)
+                ),
+                0.003, 0.078
+            )
+        ),
+        s.invert(s.ramp(ax, 0.352, 0.407))
+    )
+
+    foot_corners = s.union([
+        s.patch((-0.324, -0.300, 0.180), (0.097, 0.086, 0.009), 1.0),
+        s.patch(( 0.317, -0.297, 0.180), (0.111, 0.069, 0.009), 0.94),
+        s.patch((-0.326,  0.300, 0.180), (0.137, 0.095, 0.009), 1.0),
+        s.patch(( 0.338,  0.299, 0.180), (0.083, 0.105, 0.009), 1.0),
+        s.patch((-0.119,  0.300, 0.180), (0.088, 0.069, 0.009), 0.79),
+    ])
+
+    dirt = s.maximum(s.mul(dirty_joint, 0.91), foot_corners)
+    dirt = s.mul(
+        dirt,
+        s.add(
+            0.43,
+            s.mul(
+                0.57,
+                s.ramp(
+                    s.weighted([
+                        (weather, 0.28), (coarse, 0.29),
+                        (patches, 0.23), (chips, 0.20)
+                    ]),
+                    0.293, 0.593
+                )
+            )
+        )
+    )
+
+    # Wind-disturbed evaporation leaves incomplete, lobed mineral tide
+    # marks with a soft interior stain and localized fine crust.
+    def salt_deposit(cx, cy, rx, ry, angle, seed, strength):
+        dx = s.sub(x, cx)
+        dy = s.sub(y, cy)
+
+        u = s.mul(
+            s.add(s.mul(dx, cos(angle)), s.mul(dy, sin(angle))),
+            1.0 / rx
+        )
+        v = s.mul(
+            s.sub(s.mul(dy, cos(angle)), s.mul(dx, sin(angle))),
+            1.0 / ry
+        )
+
+        warp_vec = s.vector(
+            s.add(s.mul(u, 1.46), seed),
+            s.mul(v, 1.63), seed * 0.81
+        )
+        warp = s.noise(1.0, 3.6, 0.65, 0.34, warp_vec)
+
+        radial = s.length2(
+            s.add(u, s.mul(s.sub(warp, 0.5), 0.35)),
+            s.add(v, s.mul(s.sub(broken, 0.5), 0.25))
+        )
+
+        radial = s.add(
+            radial,
+            s.add(
+                s.mul(s.sub(warp, 0.5), 0.51),
+                s.mul(s.sub(debris, 0.5), 0.115)
+            )
+        )
+
+        localized = s.ramp(
+            s.weighted([
+                (warp, 0.43),
+                (broken, 0.24),
+                (flake, 0.19),
+                (chips, 0.14)
+            ]),
+            0.449, 0.621
+        )
+
+        crust = s.invert(
+            s.ramp(
+                s.absolute(s.sub(radial, 0.94)),
+                0.022, 0.157
+            )
+        )
+
+        crust = s.mul(
+            crust,
+            s.mul(
+                localized,
+                s.add(0.35, s.mul(0.65, debris))
+            )
+        )
+
+        interior = s.mul(
+            0.19,
+            s.mul(
+                s.invert(s.ramp(radial, 0.58, 1.15)),
+                s.ramp(warp, 0.29, 0.65)
+            )
+        )
+
+        return s.mul(strength, s.maximum(interior, crust))
+
+    mineral = s.union([
+        salt_deposit(-0.247, 0.174, 0.038, 0.024, -0.37, 2.81, 0.91),
+        salt_deposit(-0.198, 0.191, 0.014, 0.010,  0.51, 4.31, 0.65),
+        salt_deposit( 0.098, 0.177, 0.029, 0.020,  0.26, 7.03, 0.84),
+        salt_deposit(-0.287,-0.130, 0.024, 0.015,  0.64, 8.91, 0.72),
+    ])
+
+    return {
+        "scratches": s.mul(top, scratches),
+        "cuts": s.mul(top, cuts),
+        "scuff": s.mul(top, scuff),
+        "rub": s.mul(top, polish),
+        "abrasion": s.mul(top, abrasion),
+        "dirt": s.mul(top, dirt),
+        "salt": s.mul(top, mineral),
+    }
+
+
+# ===========================================================================
+# Serviced safety-yellow bearing housings
+# ===========================================================================
+
+def bearing_weather(s, weather, patches, flake, chips, grit):
+    front = s.invert(s.ramp(s.y, -0.381, -0.366))
+    radial = s.length2(s.x, s.sub(s.z, AXIS_Z))
+
+    uneven_radius = s.add(
+        radial,
+        s.add(
+            s.mul(s.sub(flake, 0.5), 0.0049),
+            s.mul(s.sub(chips, 0.5), 0.0021)
+        )
+    )
+
+    rim = s.absolute(s.sub(uneven_radius, 0.1205))
+    rim_zone = s.invert(s.ramp(rim, 0.0016, 0.0115))
+
+    rim_contact = s.union([
+        s.patch((-0.086, -0.386, 0.925), (0.047, 0.020, 0.043), 1.17),
+        s.patch(( 0.117, -0.383, 0.865), (0.019, 0.025, 0.049), 1.05),
+        s.patch((-0.039, -0.386, 0.726), (0.058, 0.017, 0.020), 1.16),
+        s.patch(( 0.040, -0.386, 0.954), (0.021, 0.020, 0.018), 0.88),
+        s.patch((-0.119, -0.382, 0.822), (0.012, 0.017, 0.023), 0.79),
+    ])
+
+    rim_damage = s.mul(rim_zone, rim_contact)
+
+    def washer_scar(index, reach, dx, dz, intensity, bias):
+        angle = pi / 8.0 + TAU * index / 8.0
+        bx = 0.1045 * cos(angle)
+        bz = AXIS_Z + 0.1045 * sin(angle)
+
+        px = s.sub(s.x, bx)
+        pz = s.sub(s.z, bz)
+        r = s.length2(px, pz)
+
+        irregular_r = s.add(
+            r,
+            s.add(
+                s.mul(s.sub(flake, 0.5), 0.0061),
+                s.mul(s.sub(chips, 0.5), 0.0032)
+            )
+        )
+
+        proximity = s.invert(s.ramp(irregular_r, 0.0107, reach))
+
+        asymmetric = s.patch(
+            (bx + dx, -0.388, bz + dz),
+            (reach * 0.90, 0.012, reach * bias),
+            1.0
+        )
+
+        rough_edge = s.add(
+            s.mul(s.sub(flake, 0.5), 0.91),
+            s.mul(s.sub(chips, 0.5), 0.68)
+        )
+
+        influence = s.add(
+            s.add(s.mul(proximity, 0.64), s.mul(asymmetric, 0.86)),
+            rough_edge
+        )
+
+        guard = s.invert(s.ramp(r, reach * 0.91, reach * 1.30))
+
+        return s.mul(
+            intensity,
+            s.mul(guard, s.ramp(influence, 0.406, 0.902))
+        )
+
+    fasteners = s.union([
+        washer_scar(0, 0.0225, 0.006, -0.008, 1.15, 0.70),
+        washer_scar(2, 0.0265, -0.011, 0.004, 1.22, 0.79),
+        washer_scar(4, 0.0185, 0.004, -0.006, 0.90, 1.14),
+        washer_scar(6, 0.0250, 0.008, -0.010, 1.18, 0.95),
+    ])
+
+    def finger(cx, cz, rx, rz, angle, strength):
+        dx = s.sub(s.x, cx)
+        dz = s.sub(s.z, cz)
+
+        u = s.add(s.mul(dx, cos(angle)), s.mul(dz, sin(angle)))
+        v = s.sub(s.mul(dz, cos(angle)), s.mul(dx, sin(angle)))
+
+        r = s.length2(s.mul(u, 1.0 / rx), s.mul(v, 1.0 / rz))
+
+        broken = s.add(
+            r,
+            s.add(
+                s.mul(s.sub(flake, 0.5), 0.49),
+                s.mul(s.sub(chips, 0.5), 0.33)
+            )
+        )
+
+        pad = s.invert(s.ramp(broken, 0.28, 1.13))
+
+        ridge_phase = s.add(
+            s.mul(
+                s.add(v, s.mul(s.square(u), 27.0)),
+                10200.0
+            ),
+            s.mul(patches, 7.0)
+        )
+
+        ridge = s.add(0.5, s.mul(0.5, s.op('SINE', ridge_phase)))
+        transfer = s.add(
+            0.36,
+            s.add(s.mul(0.23, ridge), s.mul(0.41, grit))
+        )
+
+        return s.mul(strength, s.mul(pad, transfer))
+
+    fingerprints = s.union([
+        finger(-0.0205, 0.9465, 0.0095, 0.0170, -0.46, 1.22),
+        finger(-0.0050, 0.9493, 0.0080, 0.0148, -0.29, 1.13),
+        finger( 0.0096, 0.9478, 0.0078, 0.0133, -0.19, 0.96),
+        finger( 0.0251, 0.9384, 0.0064, 0.0105, 0.12, 0.76),
+        finger(-0.0370, 0.9280, 0.0122, 0.0080, 0.69, 0.73),
+    ])
+
+    nipple_grease = s.patch(
+        (0.0, -0.377, 0.962),
+        (0.023, 0.022, 0.013),
+        0.98
+    )
+
+    grease = s.maximum(
+        s.mul(front, fingerprints),
+        s.mul(
+            nipple_grease,
+            s.add(0.52, s.mul(0.48, s.ramp(chips, 0.306, 0.627)))
+        )
+    )
+
+    fall = s.sub(0.74345, s.z)
+    drift = s.add(
+        s.mul(s.sub(patches, 0.5), 0.0035),
+        s.mul(fall, 0.048)
+    )
+    dx = s.absolute(s.sub(s.x, s.add(0.03999, drift)))
+
+    run = s.mul(
+        s.band(fall, 0.004, 0.068, 0.007),
+        s.invert(s.ramp(dx, 0.0012, 0.0078))
+    )
+    run = s.mul(
+        front,
+        s.mul(
+            run,
+            s.add(0.44, s.mul(0.56, s.ramp(flake, 0.28, 0.63)))
+        )
+    )
+
+    return (
+        s.mul(front, s.maximum(rim_damage, fasteners)),
+        grease,
+        run
+    )
+
+
+# ===========================================================================
+# Enamel, primer, oxidation, steel and accumulated marine deposits
+# ===========================================================================
+
 def enamel(name, fresh, faded, regions, yellow=False, cast=False,
-           bolt_stains=True):
+           bolt_stains=True, deck=False, cover=False):
     s = Surface(name)
 
     broad = s.noise(3.13, 3.4, 0.59, 0.17)
@@ -364,45 +996,64 @@ def enamel(name, fresh, faded, regions, yellow=False, cast=False,
     grit = s.noise(543.0, 2.5, 0.63)
     fine = s.noise(1127.0, 2.1, 0.58)
 
-    rainvec = s.vector_scale(s.p, (115.0, 107.0, 4.1))
-    rain = s.noise(1.0, 3.8, 0.66, 0.21, rainvec)
+    rain = s.directional((115.0, 107.0, 4.1), detail=3.8, distortion=0.21)
+    fine_rain = s.directional((327.0, 291.0, 8.8), detail=2.5)
+    rain_cloud = s.directional(
+        (30.0, 24.0, 4.7), (1.931, -4.617, 2.191), 3.1, 0.36
+    )
 
-    thinvec = s.vector_scale(s.p, (327.0, 291.0, 8.8))
-    fine_rain = s.noise(1.0, 2.5, 0.64, 0.13, thinvec)
+    oxide_vec = s.vector_scale(s.p, (1.91, 1.37, 1.61))
+    oxide_vec = s.vector_op('ADD', oxide_vec, (3.431, -1.739, 6.277))
+    corrosion = s.noise(36.5, 4.1, 0.71, 0.46, oxide_vec)
+
+    rub_vec = s.vector_scale(s.p, (1.10, 2.60, 0.68))
+    rub_vec = s.vector_op('ADD', rub_vec, (-4.617, 2.091, 1.853))
+    burnish = s.noise(56.0, 3.1, 0.67, 0.21, rub_vec)
 
     d = s.edge_distance()
     xabs = s.absolute(s.x)
     yabs = s.absolute(s.y)
 
-    # Broad, restrained oxidation and uneven sun bleaching.
     fade_raw = s.ramp(
         s.weighted([(broad, 0.69), (weather, 0.25), (patches, 0.06)]),
         0.224, 0.775
     )
-
     exposure = s.ramp(s.z, 0.081, 0.986)
 
     fade = s.add(
         0.091,
-        s.add(
-            s.mul(0.706, fade_raw),
-            s.mul(0.119, exposure)
-        )
+        s.add(s.mul(0.706, fade_raw), s.mul(0.119, exposure))
     )
-
     color = s.mix(fade, fresh, faded)
 
     chalk = s.mul(
         s.ramp(weather, 0.463, 0.718),
         s.ramp(broad, 0.399, 0.714)
     )
-
     color = s.mix(
         s.mul(0.069 if not yellow else 0.056, chalk),
         color, (0.225, 0.265, 0.203)
     )
 
-    # Gravity-driven runoff beneath the housing and flush inner seals.
+    if yellow:
+        bleaching = s.add(
+            0.18,
+            s.mul(
+                0.27,
+                s.ramp(
+                    s.weighted([(broad, 0.57), (patches, 0.43)]),
+                    0.291, 0.708
+                )
+            )
+        )
+        color = s.mix(bleaching, color, (0.591, 0.439, 0.153))
+
+        old_oil = s.mul(
+            s.ramp(patches, 0.478, 0.713),
+            s.ramp(corrosion, 0.401, 0.653)
+        )
+        color = s.mix(s.mul(old_oil, 0.19), color, (0.113, 0.068, 0.016))
+
     outer_face = s.ramp(yabs, 0.325, 0.359)
     source_radius = s.add(0.093, s.mul(0.030, outer_face))
 
@@ -410,10 +1061,7 @@ def enamel(name, fresh, faded, regions, yellow=False, cast=False,
         'SQRT',
         s.maximum(
             0.0,
-            s.sub(
-                s.mul(source_radius, source_radius),
-                s.mul(xabs, xabs)
-            )
+            s.sub(s.square(source_radius), s.square(xabs))
         )
     )
 
@@ -442,66 +1090,151 @@ def enamel(name, fresh, faded, regions, yellow=False, cast=False,
         s.ramp(s.z, 0.199, 0.223),
         s.invert(s.ramp(s.z, 0.258, 0.536))
     )
-
     knee_runoff = s.mul(knee_runoff, s.ramp(xabs, 0.085, 0.138))
 
     runoff = s.union([
-        bearing_runoff,
-        lower_joint,
-        s.mul(0.57, knee_runoff)
+        bearing_runoff, lower_joint, s.mul(0.57, knee_runoff)
     ])
 
-    rain_pattern = s.weighted([(rain, 0.78), (fine_rain, 0.22)])
+    rain_pattern = s.weighted([
+        (rain, 0.58), (fine_rain, 0.19), (rain_cloud, 0.23)
+    ])
 
     salt = s.mul(
-        s.ramp(rain_pattern, 0.509, 0.679),
-        s.add(0.016, s.mul(0.984, runoff))
+        s.ramp(rain_pattern, 0.501, 0.678),
+        s.add(0.013, s.mul(0.987, runoff))
     )
 
-    salt = s.mul(salt, s.ramp(weather, 0.252, 0.599))
+    salt = s.mul(
+        salt,
+        s.ramp(
+            s.weighted([(weather, 0.46), (rain_cloud, 0.54)]),
+            0.354, 0.629
+        )
+    )
 
-    if bolt_stains:
-        tracks = bolt_runoff(s, rain, fine_rain)
-    else:
-        tracks = 0.0
-
-    salt = s.maximum(salt, s.mul(0.34, tracks))
+    tracks = bolt_runoff(s, rain, fine_rain) if bolt_stains else 0.0
+    salt = s.maximum(salt, s.mul(0.23, tracks))
 
     color = s.mix(
-        s.mul(0.31 if not yellow else 0.142, salt),
-        color, (0.365, 0.396, 0.332)
+        s.mul(0.29 if not yellow else 0.131, salt),
+        color, (0.315, 0.344, 0.291)
     )
 
     wash = s.mul(
         s.mul(runoff, s.ramp(rain, 0.588, 0.708)),
         s.ramp(weather, 0.450, 0.695)
     )
+    wash = s.maximum(s.mul(0.27, wash), s.mul(0.82, tracks))
 
-    wash = s.maximum(s.mul(0.32, wash), s.mul(0.77, tracks))
+    grease = 0.0
+    extra_loss = 0.0
+    rub = 0.0
+    scratches = 0.0
+    cuts = 0.0
+    scuff = 0.0
+    abrasion = 0.0
+    dirt = 0.0
+    mineral = 0.0
+
+    if yellow:
+        extra_loss, grease, rust_run = bearing_weather(
+            s, weather, patches, flake, chips, grit
+        )
+        wash = s.maximum(wash, s.mul(rust_run, 0.94))
+
+    if deck:
+        masks = deck_wear(s, broad, weather, patches, flake, chips, grit)
+        scratches = masks["scratches"]
+        cuts = masks["cuts"]
+        scuff = masks["scuff"]
+        rub = masks["rub"]
+        abrasion = masks["abrasion"]
+        dirt = masks["dirt"]
+        mineral = masks["salt"]
+
+        rubbed_green = s.mix(
+            s.ramp(patches, 0.304, 0.681),
+            (0.018, 0.046, 0.028),
+            (0.081, 0.129, 0.082)
+        )
+        color = s.mix(s.mul(rub, 0.37), color, rubbed_green)
+        color = s.mix(
+            s.mul(scuff, 0.17),
+            color, (0.091, 0.119, 0.090)
+        )
+
+    if cover:
+        radial = s.length2(s.x, s.sub(s.z, AXIS_Z))
+
+        rim = s.invert(
+            s.ramp(s.absolute(s.sub(radial, 0.089)), 0.0013, 0.0077)
+        )
+        shoulder = s.invert(
+            s.ramp(s.absolute(s.sub(radial, 0.070)), 0.0016, 0.0063)
+        )
+        zone = s.union([
+            s.patch(c, r, v) for c, r, v in COVER_WEAR
+        ])
+        extra_loss = s.mul(zone, s.maximum(rim, shoulder))
+
+        cover_bolts = []
+
+        for i in (0, 2, 5):
+            a = i * TAU / 6.0 + pi / 6.0
+            bx = 0.0804 * cos(a)
+            bz = AXIS_Z + 0.0804 * sin(a)
+
+            cover_bolts.append(
+                s.patch(
+                    (bx + (0.003 if i == 2 else -0.002),
+                     0.5428, bz - 0.003),
+                    (0.013 if i == 0 else 0.010,
+                     0.007,
+                     0.009 if i == 2 else 0.013),
+                    1.02 if i == 2 else 0.89
+                )
+            )
+
+        plug_zone = s.patch(
+            (0.008, 0.546, 0.783),
+            (0.015, 0.007, 0.013),
+            0.94
+        )
+
+        extra_loss = s.maximum(
+            extra_loss,
+            s.maximum(s.union(cover_bolts), plug_zone)
+        )
+
+        oil_dx = s.absolute(
+            s.sub(s.x, s.add(0.008, s.mul(s.sub(flake, 0.5), 0.003)))
+        )
+        grease = s.mul(
+            s.invert(s.ramp(oil_dx, 0.001, 0.006)),
+            s.band(s.z, 0.752, 0.785, 0.008)
+        )
+        grease = s.mul(grease, 0.77)
 
     rust_wash = s.mix(
         s.ramp(patches, 0.287, 0.708),
-        (0.048, 0.013, 0.004),
-        (0.214, 0.063, 0.012)
+        (0.038, 0.011, 0.004),
+        (0.171, 0.045, 0.010)
     )
-
     color = s.mix(wash, color, rust_wash)
 
-    # Paint loss is restricted to chosen areas and eligible edges.
     contact = s.union([
         s.patch(centre, radii, strength)
         for centre, radii, strength in regions
     ])
 
     fracture = s.weighted([
-        (patches, 0.46),
-        (flake, 0.32),
-        (chips, 0.16),
-        (grit, 0.06)
+        (patches, 0.29), (flake, 0.31),
+        (chips, 0.25), (grit, 0.15)
     ])
 
-    broken_boundary = s.mul(s.sub(fracture, 0.5), 0.75)
-    soft_boundary = s.mul(s.sub(weather, 0.5), 0.24)
+    broken_boundary = s.mul(s.sub(fracture, 0.5), 1.24)
+    soft_boundary = s.mul(s.sub(weather, 0.5), 0.29)
 
     edge_width = s.add(
         0.0055,
@@ -514,7 +1247,10 @@ def enamel(name, fresh, faded, regions, yellow=False, cast=False,
         )
     )
 
-    edge_width = s.mul(edge_width, s.add(0.66, s.mul(contact, 0.52)))
+    edge_width = s.mul(
+        edge_width,
+        s.add(0.66, s.mul(contact, 0.52))
+    )
 
     edge_region = s.invert(
         s.ramp(d, s.mul(edge_width, 0.13), edge_width)
@@ -530,53 +1266,146 @@ def enamel(name, fresh, faded, regions, yellow=False, cast=False,
         s.add(broken_boundary, soft_boundary)
     )
 
-    primer = s.mul(allowed, s.ramp(damage, 0.622, 0.683))
-    oxide = s.mul(allowed, s.ramp(damage, 0.756, 0.828))
+    loss = s.mul(allowed, s.ramp(damage, 0.643, 0.755))
 
-    age = s.ramp(
-        s.weighted([(broad, 0.51), (weather, 0.36), (flake, 0.13)]),
-        0.346, 0.644
+    if yellow or cover:
+        service_damage = s.add(
+            extra_loss,
+            s.add(
+                s.mul(s.sub(flake, 0.5), 0.91),
+                s.mul(s.sub(chips, 0.5), 0.69)
+            )
+        )
+
+        service_loss = s.mul(
+            s.ramp(extra_loss, 0.075, 0.29),
+            s.ramp(service_damage, 0.382, 0.678)
+        )
+        loss = s.maximum(loss, service_loss)
+
+    if deck:
+        scrape_loss = s.mul(
+            s.ramp(
+                s.add(
+                    scratches,
+                    s.mul(s.sub(chips, 0.5), 0.19)
+                ),
+                0.146, 0.536
+            ),
+            s.ramp(scratches, 0.037, 0.173)
+        )
+
+        path_loss = s.mul(
+            s.ramp(
+                s.add(abrasion, s.mul(s.sub(grit, 0.5), 0.21)),
+                0.259, 0.709
+            ),
+            s.ramp(abrasion, 0.054, 0.240)
+        )
+        loss = s.union([loss, scrape_loss, path_loss])
+
+    # Partition each paint fracture with independent corrosion and abrasive
+    # fields. No nested distance thresholds define the exposed materials.
+    oxide_pattern = s.weighted([
+        (corrosion, 0.46),
+        (patches, 0.17),
+        (chips, 0.22),
+        (weather, 0.15)
+    ])
+
+    oxidation = s.ramp(
+        s.add(
+            oxide_pattern,
+            s.mul(s.sub(grit, 0.5), 0.17)
+        ),
+        0.430, 0.596
     )
 
-    fresh_contact = s.mul(
-        s.ramp(damage, 0.906, 1.050),
-        s.invert(s.ramp(d, 0.0024, 0.0095))
+    cutting = s.ramp(
+        s.weighted([
+            (burnish, 0.49),
+            (flake, 0.19),
+            (grit, 0.16),
+            (broad, 0.16)
+        ]),
+        0.449, 0.617
     )
 
-    steel = s.mul(
-        allowed,
+    edge_polish = s.invert(s.ramp(d, 0.0024, 0.0120))
+    polishing = s.add(0.16, s.mul(edge_polish, 0.81))
+
+    if deck:
+        dragged = s.ramp(cuts, 0.205, 0.711)
+        polishing = s.maximum(
+            polishing,
+            s.maximum(
+                s.mul(dragged, 0.96),
+                s.mul(rub, 0.67)
+            )
+        )
+        oxidation = s.mul(
+            oxidation,
+            s.invert(
+                s.maximum(s.mul(dragged, 0.83), s.mul(rub, 0.43))
+            )
+        )
+
+    if yellow:
+        polishing = s.maximum(polishing, s.mul(extra_loss, 0.54))
+
+    if cover:
+        polishing = s.maximum(polishing, s.mul(extra_loss, 0.51))
+
+    steel_fraction = s.clamp(
         s.mul(
-            fresh_contact,
-            s.add(0.16, s.mul(0.84, age))
+            cutting,
+            s.mul(polishing, s.invert(s.mul(oxidation, 0.78)))
         )
     )
 
+    oxide_fraction = s.mul(
+        oxidation, s.invert(s.mul(steel_fraction, 0.87))
+    )
+
     primer_color = s.mix(
-        s.ramp(chips, 0.261, 0.722),
-        (0.069, 0.082, 0.079),
-        (0.251, 0.269, 0.241)
+        s.ramp(
+            s.weighted([(chips, 0.52), (corrosion, 0.48)]),
+            0.284, 0.716
+        ),
+        (0.043, 0.055, 0.052),
+        (0.155, 0.171, 0.152)
     )
 
     rust_color = s.mix(
         s.ramp(
-            s.weighted([(patches, 0.59), (flake, 0.29), (grit, 0.12)]),
-            0.303, 0.699
+            s.weighted([
+                (corrosion, 0.46), (flake, 0.27),
+                (patches, 0.15), (grit, 0.12)
+            ]),
+            0.302, 0.715
         ),
-        (0.024, 0.006, 0.002),
-        (0.236, 0.063, 0.012)
+        (0.021, 0.005, 0.002),
+        (0.183, 0.046, 0.009)
     )
 
     steel_color = s.mix(
-        s.ramp(grit, 0.302, 0.710),
-        (0.141, 0.154, 0.148),
-        (0.476, 0.497, 0.472)
+        s.ramp(
+            s.weighted([
+                (grit, 0.31), (burnish, 0.47), (chips, 0.22)
+            ]),
+            0.303, 0.713
+        ),
+        (0.107, 0.126, 0.119),
+        (0.405, 0.436, 0.411)
     )
 
-    color = s.mix(primer, color, primer_color)
-    color = s.mix(oxide, color, rust_color)
-    color = s.mix(steel, color, steel_color)
+    exposed = s.mix(oxide_fraction, primer_color, rust_color)
+    exposed = s.mix(steel_fraction, exposed, steel_color)
+    color = s.mix(loss, color, exposed)
 
-    # Broken drying boundaries and wet enamel near deck level.
+    steel = s.mul(loss, steel_fraction)
+    oxide = s.mul(loss, oxide_fraction)
+
     wet_height = s.add(s.z, s.mul(s.sub(weather, 0.5), 0.123))
 
     wet = s.mul(
@@ -585,7 +1414,8 @@ def enamel(name, fresh, faded, regions, yellow=False, cast=False,
     )
 
     color = s.mix(
-        s.mul(wet, 0.67), color, (0.515, 0.584, 0.552), 'MULTIPLY'
+        s.mul(wet, 0.67),
+        color, (0.515, 0.584, 0.552), 'MULTIPLY'
     )
 
     rough = s.add(0.347 if not cast else 0.403, s.mul(broad, 0.172))
@@ -593,7 +1423,6 @@ def enamel(name, fresh, faded, regions, yellow=False, cast=False,
     rough = s.add(rough, s.mul(oxide, 0.177))
     rough = s.sub(rough, s.mul(steel, 0.237))
     rough = s.sub(rough, s.mul(wet, 0.253))
-    rough = s.maximum(0.141, rough)
 
     metallic = s.add(0.007, s.mul(steel, 0.936))
 
@@ -603,10 +1432,61 @@ def enamel(name, fresh, faded, regions, yellow=False, cast=False,
         (chips, 0.059)
     ])
 
-    height = s.sub(height, s.mul(primer, 0.403))
-    height = s.sub(height, s.mul(oxide, 0.174))
-    height = s.add(height, s.mul(oxide, s.mul(grit, 0.259)))
+    height = s.sub(height, s.mul(loss, 0.438))
+    height = s.add(
+        height,
+        s.mul(oxide, s.mul(s.sub(grit, 0.38), 0.391))
+    )
     height = s.add(height, s.mul(salt, 0.055))
+
+    if deck:
+        dirty_color = s.mix(
+            s.ramp(
+                s.weighted([(patches, 0.64), (grit, 0.36)]),
+                0.301, 0.695
+            ),
+            (0.0032, 0.0050, 0.0030),
+            (0.0230, 0.0230, 0.0110)
+        )
+
+        color = s.mix(s.mul(dirt, 0.86), color, dirty_color)
+
+        deposit_color = s.mix(
+            s.ramp(grit, 0.302, 0.700),
+            (0.109, 0.135, 0.106),
+            (0.318, 0.348, 0.297)
+        )
+
+        color = s.mix(s.mul(mineral, 0.48), color, deposit_color)
+
+        rough = s.sub(rough, s.mul(rub, 0.090))
+        rough = s.add(rough, s.mul(scuff, 0.051))
+        rough = s.add(rough, s.mul(dirt, 0.091))
+        rough = s.add(rough, s.mul(mineral, 0.219))
+
+        metallic = s.mul(
+            metallic,
+            s.invert(s.maximum(s.mul(dirt, 0.83), mineral))
+        )
+
+        height = s.add(height, s.mul(mineral, 0.198))
+        height = s.add(height, s.mul(dirt, s.mul(grit, 0.189)))
+        height = s.sub(height, s.mul(cuts, 0.189))
+
+    if yellow or cover:
+        grease_color = s.mix(
+            s.ramp(grit, 0.276, 0.683),
+            (0.0016, 0.0021, 0.0016),
+            (0.013, 0.014, 0.007)
+        )
+
+        grease = s.clamp(grease)
+        color = s.mix(grease, color, grease_color)
+        rough = s.sub(rough, s.mul(grease, 0.267))
+        metallic = s.mul(metallic, s.invert(s.mul(grease, 0.92)))
+        height = s.add(height, s.mul(grease, 0.074))
+
+    rough = s.minimum(0.89, s.maximum(0.141, rough))
 
     return s.finish(
         color, metallic, rough, height,
@@ -618,7 +1498,7 @@ GREEN = enamel(
     "01 | Deep Atlantic green - weathered enamel",
     (0.0055, 0.0320, 0.0195),
     (0.0390, 0.1190, 0.0710),
-    GREEN_WEAR
+    GREEN_WEAR, deck=True
 )
 
 GREEN_DARK = enamel(
@@ -629,7 +1509,7 @@ GREEN_DARK = enamel(
 )
 
 YELLOW = enamel(
-    "03 | Worn safety yellow - external bearing housings",
+    "03 | Faded safety yellow - serviced bearing housings",
     (0.615, 0.312, 0.006),
     (0.890, 0.565, 0.054),
     YELLOW_WEAR, yellow=True
@@ -640,6 +1520,13 @@ MOTOR = enamel(
     (0.0060, 0.0115, 0.0100),
     (0.0360, 0.0500, 0.0420),
     MOTOR_WEAR, cast=True, bolt_stains=False
+)
+
+COVER = enamel(
+    "05 | Chipped Atlantic green - cast motor end cover",
+    (0.0055, 0.0320, 0.0195),
+    (0.0390, 0.1190, 0.0710),
+    COVER_WEAR, cast=True, bolt_stains=False, cover=True
 )
 
 
@@ -661,24 +1548,18 @@ def metal_surface(name, dark, light, rough,
     scuff = s.noise(1.0, 2.8, 0.59, 0.09, direction)
 
     if radial:
-        dz = s.sub(s.z, AXIS_Z)
-        radius = s.op(
-            'SQRT',
-            s.add(s.mul(s.x, s.x), s.mul(dz, dz))
-        )
+        radius = s.length2(s.x, s.sub(s.z, AXIS_Z))
         phase = s.add(s.mul(radius, 12600.0), s.mul(grain, 0.69))
         turning = s.add(0.5, s.mul(0.5, s.op('SINE', phase)))
         scuff = s.weighted([(turning, 0.50), (scuff, 0.50)])
 
     edge = s.invert(s.ramp(s.edge_distance(), 0.0003, 0.0062))
-
     tone = s.ramp(
         s.weighted([(old, 0.65), (pits, 0.35)]),
         0.254, 0.739
     )
 
     color = s.mix(tone, dark, light)
-
     color = s.mix(
         s.mul(0.14, s.ramp(scuff, 0.305, 0.704)),
         color, light
@@ -725,42 +1606,42 @@ def metal_surface(name, dark, light, rough,
 
 
 STEEL = metal_surface(
-    "05 | Weathered plated fasteners",
+    "06 | Weathered plated fasteners",
     (0.071, 0.081, 0.076),
     (0.315, 0.334, 0.303),
     0.271
 )
 
 BRIGHT = metal_surface(
-    "06 | Burnished net runners and entry lips",
+    "07 | Burnished net runners and entry lips",
     (0.232, 0.259, 0.247),
     (0.630, 0.661, 0.612),
     0.173, polished=True
 )
 
 DARK_STEEL = metal_surface(
-    "07 | Blackened steel and tie rods",
+    "08 | Blackened steel and tie rods",
     (0.017, 0.022, 0.021),
     (0.102, 0.116, 0.107),
     0.283
 )
 
 BRASS = metal_surface(
-    "08 | Tarnished grease nipples",
+    "09 | Tarnished grease nipples",
     (0.157, 0.074, 0.013),
     (0.485, 0.283, 0.067),
     0.248, brass=True
 )
 
 BORE = metal_surface(
-    "09 | Oil-wet machined bearing bore",
+    "10 | Oil-wet machined bearing bore",
     (0.018, 0.024, 0.023),
     (0.089, 0.106, 0.098),
     0.246, bore=True
 )
 
 MACHINED = metal_surface(
-    "10 | Flush turned steel seal faces",
+    "11 | Flush turned steel seal faces",
     (0.108, 0.127, 0.125),
     (0.404, 0.435, 0.408),
     0.221, polished=True, radial=True
@@ -782,6 +1663,7 @@ def rubber_surface(name, seal=False):
 
     rough = s.add(0.235 if seal else 0.375, s.mul(0.139, grain))
     rough = s.sub(rough, s.mul(0.055, s.invert(s.ramp(s.z, 0.0, 0.4))))
+
     relief = s.weighted([(micro, 0.72), (grain, 0.28)])
 
     return s.finish(
@@ -790,12 +1672,12 @@ def rubber_surface(name, seal=False):
     )
 
 
-RUBBER = rubber_surface("11 | Reinforced hydraulic hose")
-SEAL = rubber_surface("12 | Oil seals and compressed gaskets", True)
+RUBBER = rubber_surface("12 | Reinforced hydraulic hose")
+SEAL = rubber_surface("13 | Oil seals and compressed gaskets", True)
 
 
 def weld_surface():
-    s = Surface("13 | Irregular enamelled fillet weld")
+    s = Surface("14 | Irregular enamelled fillet weld")
     cloud = s.noise(38.0, 3.2, 0.64, 0.17)
     grain = s.noise(443.0, 2.5, 0.68)
 
@@ -831,7 +1713,6 @@ def weld_surface():
         s.add(0.425, s.mul(grain, 0.101)),
         s.mul(wet, 0.183)
     )
-
     height = s.weighted([(ripple, 0.67), (grain, 0.33)])
 
     return s.finish(color, s.mul(0.13, hot), rough, height, 0.00031, 0.27)
@@ -841,7 +1722,7 @@ WELD = weld_surface()
 
 
 # ===========================================================================
-# Geometry helpers
+# Mesh construction
 # ===========================================================================
 
 verts = []
@@ -856,15 +1737,13 @@ triangles = 0
 def field(value):
     if isinstance(value, (int, float)):
         return (float(value), FAR, FAR, FAR)
-
     if len(value) == 2:
         return (float(value[0]), float(value[1]), FAR, FAR)
-
     return tuple(float(x) for x in value)
 
 
 def vertex(p):
-    verts.append(tuple(p))
+    verts.append(tuple(float(v) for v in p))
     return len(verts) - 1
 
 
@@ -906,10 +1785,6 @@ def bridge(a, b, mat, smooth=False, da=FAR, db=FAR):
 
 
 def planar_bridge(a, b, mat, da=FAR, db=FAR):
-    # Explicitly triangulate coplanar annuli using the diagonal that
-    # preserves the greatest minimum triangle area. This avoids crossed
-    # sectors and thin interpolation wedges at the bearing seats.
-
     if len(a) != len(b):
         raise ValueError("Mismatched planar rings")
 
@@ -917,7 +1792,6 @@ def planar_bridge(a, b, mat, da=FAR, db=FAR):
         p = verts[i]
         q = verts[j]
         r = verts[k]
-
         return (
             (q[0] - p[0]) * (r[2] - p[2])
             - (q[2] - p[2]) * (r[0] - p[0])
@@ -931,7 +1805,6 @@ def planar_bridge(a, b, mat, da=FAR, db=FAR):
             cross2(v0, v1, v2),
             cross2(v0, v2, v3)
         )
-
         second = (
             cross2(v0, v1, v3),
             cross2(v1, v2, v3)
@@ -941,7 +1814,6 @@ def planar_bridge(a, b, mat, da=FAR, db=FAR):
             min(abs(first[0]), abs(first[1]))
             if first[0] * first[1] > 0.0 else -1.0
         )
-
         quality_b = (
             min(abs(second[0]), abs(second[1]))
             if second[0] * second[1] > 0.0 else -1.0
@@ -1022,10 +1894,8 @@ def safe_inset(poly, requested):
 def coordinate(p, t, axis):
     if axis == 'Z':
         return Vector((p[0], p[1], t))
-
     if axis == 'Y':
         return Vector((p[0], t, p[1]))
-
     return Vector((t, p[0], p[1]))
 
 
@@ -1089,7 +1959,6 @@ def prism(poly, lo, hi, mat, axis='Z', bevel=0.002,
 
         lc = poly_ring(cap, lo, axis)
         hc = poly_ring(cap, hi, axis)
-
         protected = max(0.022, cap_offset)
 
         bridge(l0, lc, cap_mat, False, 0.0010, protected)
@@ -1097,7 +1966,6 @@ def prism(poly, lo, hi, mat, axis='Z', bevel=0.002,
 
         face(tuple(reversed(lc)), cap_mat, False, protected)
         face(hc, cap_mat, False, protected)
-
     else:
         face(tuple(reversed(l0)), cap_mat, False, FAR)
         face(h0, cap_mat, False, FAR)
@@ -1112,7 +1980,6 @@ def basis(axis):
 
     u = w.cross(ref).normalized()
     v = w.cross(u).normalized()
-
     return u, v, w
 
 
@@ -1154,7 +2021,6 @@ def lathe(origin, axis, profile, count=24, closed=False,
             raise ValueError("Coincident lathe profile rings")
 
         sm = smooth and dz > 0.000001 and dr < dz * 2.4
-
         start = (row[3], length + nxt[3], FAR, FAR)
         end = (length + row[3], nxt[3], FAR, FAR)
 
@@ -1188,7 +2054,6 @@ def bolt(position, normal, radius=0.015, height=0.012,
     p = Vector(position)
     w = Vector(normal).normalized()
     angle = rng.uniform(0.0, pi / 3.0) if angle is None else angle
-
     offset = 0.0
 
     if washer:
@@ -1198,7 +2063,6 @@ def bolt(position, normal, radius=0.015, height=0.012,
             p - w * 0.00055, p + w * thickness,
             radius * 1.31, DARK_STEEL, 10, True, angle * 0.35
         )
-
         offset = thickness * 0.88
 
     chamfer = min(height * 0.23, radius * 0.175)
@@ -1223,7 +2087,6 @@ def weld(start, end, first, second, width=0.007):
 
 def build_weld(job, count):
     start, end, u, v, width = job
-
     along = end - start
     length = along.length
     phase = rng.uniform(0.006, 0.387)
@@ -1254,7 +2117,6 @@ def build_weld(job, count):
         ])
 
         d = phase + length * t
-
         values.append([
             (d, 0.00, 0.0, 1.0),
             (d, 0.06, 0.0, 1.0),
@@ -1280,7 +2142,6 @@ def build_weld(job, count):
         tuple(reversed(loops[0])), WELD, False,
         tuple(reversed(values[0]))
     )
-
     face(loops[-1], WELD, False, values[-1])
 
 
@@ -1394,7 +2255,6 @@ for z, vertical in ((0.024, 1.0), (0.154, -1.0)):
             (sign, 0, 0), (0, 0, vertical), 0.0072
         )
 
-# Six deck anchors with seated washers and exposed stud ends.
 for sx in (-1.0, 1.0):
     for y in (-0.294, 0.0, 0.294):
         x = sx * 0.447
@@ -1409,7 +2269,6 @@ for sx in (-1.0, 1.0):
             0.0101, DARK_STEEL, 10
         )
 
-# Front maintenance cover and drain plug.
 prism(
     rect(-0.218, 0.218, 0.041, 0.139, 0.012),
     -0.3455, -0.3412, SEAL, 'Y', 0.0008, 0.0
@@ -1437,7 +2296,6 @@ bolt(
     0.016, 0.009, False, STEEL
 )
 
-# Recessed net runners, including their fasteners, stay below Z = 0.180.
 for sx in (-1.0, 1.0):
     xc = sx * 0.3925
 
@@ -1454,7 +2312,7 @@ for sx in (-1.0, 1.0):
 
 
 # ===========================================================================
-# Rounded pierced uprights and integrated open bearing housings
+# Rounded pierced uprights and open bearing seats
 # ===========================================================================
 
 def bearing_ring(sign, axial, radius):
@@ -1479,9 +2337,6 @@ def arch_outline(inset):
 
     for i in range(RING_SEGMENTS):
         base_angle = TAU * i / RING_SEGMENTS
-
-        # The crown apex and the bottom corners are exact. Around the
-        # bearing equator the outer contour follows the phase of the seat.
         a = base_angle + RING_PHASE * cos(base_angle) ** 4
 
         dx = cos(a)
@@ -1520,16 +2375,12 @@ def arch_outline(inset):
 
 
 def bearing_profile(sign):
-    # Profile starts on the flush inboard seat. A narrow gasket separates
-    # the turned steel ring from the painted upright. All inboard face
-    # positions are exactly coplanar with the plate face.
-
     inner_profile = [
-        (0.0000, 0.0930, SEAL,       0.0005),
-        (0.0000, 0.0905, MACHINED,  0.0004),
-        (0.0000, 0.0760, SEAL,       0.0004),
-        (0.0000, 0.0735, BRIGHT,     0.0003),
-        (0.0000, 0.0705, BRIGHT,     0.0003),
+        (0.0000, 0.0930, SEAL,        0.0005),
+        (0.0000, 0.0905, MACHINED,   0.0004),
+        (0.0000, 0.0760, SEAL,        0.0004),
+        (0.0000, 0.0735, BRIGHT,      0.0003),
+        (0.0000, 0.0705, BRIGHT,      0.0003),
         (0.0025, BORE_MESH_RADIUS, BORE, 0.0008),
         (0.0090, BORE_MESH_RADIUS, BORE, 0.0050),
     ]
@@ -1548,9 +2399,7 @@ def bearing_profile(sign):
             (0.0590, 0.1230, YELLOW,     0.0000),
             (0.0550, 0.1190, GREEN,      0.0010),
         ]
-
     else:
-        # The hollow-shaft motor and rear carrier share the bore wall.
         exterior = [
             (0.2080, BORE_MESH_RADIUS, BORE,   0.0060),
             (0.2250, BORE_MESH_RADIUS, BRIGHT, 0.0004),
@@ -1646,8 +2495,6 @@ def upright(sign):
         for row in profile
     ]
 
-    # A concentric transition isolates the seal from the long radial
-    # sectors of the lower upright. All vertices share the face plane.
     transition = bearing_ring(sign, 0.0, 0.1110)
 
     planar_bridge(c0, transition, GREEN, 0.022, 0.032)
@@ -1684,7 +2531,7 @@ def upright(sign):
 
 
 # ===========================================================================
-# Foot plates and transverse welded knees
+# Foot plates and welded reinforcement knees
 # ===========================================================================
 
 for sign in (-1.0, 1.0):
@@ -1734,7 +2581,6 @@ for sign in (-1.0, 1.0):
                 (0, sy, 0), (0, 0, 1), 0.0074
             )
 
-    # The shallow inner toes are entirely outside the drum envelope.
     weld(
         (-0.129, sign * INNER, 0.201),
         (0.129, sign * INNER, 0.201),
@@ -1747,7 +2593,6 @@ for sign in (-1.0, 1.0):
         (0, sign, 0), (0, 0, 1), 0.0036
     )
 
-    # Side return fillets joining foot plates to the pedestal top.
     for side in (-1.0, 1.0):
         weld(
             (side * 0.394, sign * 0.316, 0.180),
@@ -1772,7 +2617,6 @@ for i in range(8):
         (0, -1, 0), 0.0088, 0.0074, True, STEEL
     )
 
-# Brass grease nipples threaded into the housing crowns.
 for sign in (-1.0, 1.0):
     p = Vector((0.0, sign * 0.3765, 0.9615))
 
@@ -1814,7 +2658,6 @@ for i in range(6):
         0.0088, 0.0077, True, STEEL
     )
 
-# Cast pressure and return port boss, seated into the motor barrel.
 prism(
     rect(0.420, 0.493, 0.789, 0.891, 0.008),
     0.093, 0.141, MOTOR, 'X', 0.0030, 0.008
@@ -1913,7 +2756,6 @@ def tube(points, radius, mat, sides=12,
     face(loops[-1], mat)
 
 
-# Bolted rear-wall manifold connecting to the under-deck hydraulics.
 prism(
     rect(0.198, 0.382, 0.028, 0.152, 0.011),
     0.3415, 0.3530, DARK_STEEL, 'Y', 0.0020, 0.009
@@ -2001,7 +2843,102 @@ for spec in hose_specs:
 
 
 # ===========================================================================
-# Allocate remaining silhouette geometry to the welded fillets
+# Shallow domed rear motor closure
+# ===========================================================================
+
+cover_vertex_start = len(verts)
+cover_face_start = len(faces)
+
+
+def motor_end_cover():
+    segments = 36
+    axis = Vector((0.0, 1.0, 0.0))
+    phase = pi / 36.0
+
+    profile = [
+        (0.53840, 0.07830, DARK_STEEL, 0.0060, False),
+        (0.53580, 0.08300, SEAL,       0.0004, True),
+        (0.53565, 0.08830, SEAL,       0.0003, False),
+        (0.53745, 0.08930, SEAL,       0.0004, True),
+        (0.53840, 0.09050, COVER,      0.0001, True),
+        (0.54100, 0.09050, COVER,      0.0001, True),
+        (0.54280, 0.08870, COVER,      0.0003, False),
+        (0.54280, 0.07220, COVER,      0.0004, True),
+        (0.54410, 0.06900, COVER,      0.0002, True),
+        (0.54615, 0.05800, COVER,      0.0070, True),
+        (0.54845, 0.04300, COVER,      0.0220, True),
+        (0.55005, 0.02300, COVER,      0.0380, True),
+        (0.55055, 0.00800, COVER,      0.0520, True),
+    ]
+
+    rings = [
+        circle_ring(
+            (0.0, row[0], AXIS_Z),
+            axis, row[1], segments, phase
+        )
+        for row in profile
+    ]
+
+    face(tuple(reversed(rings[0])), DARK_STEEL, False, FAR)
+
+    for k in range(len(profile) - 1):
+        a = profile[k]
+        b = profile[k + 1]
+
+        distance = math.sqrt(
+            (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2
+        )
+
+        wa = (a[3], distance + b[3], FAR, FAR)
+        wb = (distance + a[3], b[3], FAR, FAR)
+
+        bridge(rings[k], rings[k + 1], a[2], a[4], wa, wb)
+
+    crown = vertex((0.0, 0.55060, AXIS_Z))
+
+    for i in range(segments):
+        j = (i + 1) % segments
+
+        face(
+            (rings[-1][i], rings[-1][j], crown),
+            COVER, True, (0.052, 0.052, FAR)
+        )
+
+    for i in range(6):
+        a = pi / 6.0 + TAU * i / 6.0
+        x = 0.0804 * cos(a)
+        z = AXIS_Z + 0.0804 * sin(a)
+
+        bolt(
+            (x, 0.5428, z), (0, 1, 0),
+            0.00625, 0.00550, True, STEEL,
+            angle=cover_rng.uniform(0.0, pi / 3.0)
+        )
+
+    plug_x = 0.008
+    plug_z = 0.783
+
+    cylinder(
+        (plug_x, 0.54465, plug_z),
+        (plug_x, 0.54795, plug_z),
+        0.0090, DARK_STEEL, 12, True, 0.18
+    )
+
+    bolt(
+        (plug_x, 0.54785, plug_z),
+        (0, 1, 0),
+        0.00685, 0.00295, False, STEEL, angle=0.29
+    )
+
+
+motor_end_cover()
+
+cover_vertex_end = len(verts)
+cover_face_end = len(faces)
+
+
+# ===========================================================================
+# Allocate the remaining triangle budget to low irregular fillet welds
 # ===========================================================================
 
 TARGET = 14928
@@ -2050,7 +2987,7 @@ if triangles > LIMIT:
 
 epsilon = 0.000001
 
-for x, y, z in verts:
+for index, (x, y, z) in enumerate(verts):
     if z < -epsilon:
         raise RuntimeError("Geometry below the deck mounting plane")
 
@@ -2063,7 +3000,16 @@ for x, y, z in verts:
             + str((round(x, 6), round(y, 6), round(z, 6)))
         )
 
-    if z > 0.690:
+    is_cover = cover_vertex_start <= index < cover_vertex_end
+
+    if is_cover:
+        if y > COVER_LIMIT + epsilon:
+            raise RuntimeError("Motor cover exceeds 12 mm projection")
+
+        if y < 0.5355 - epsilon:
+            raise RuntimeError("Motor cover extends too far inboard")
+
+    if z > 0.690 and not is_cover:
         bore_distance = math.sqrt(x * x + (z - AXIS_Z) ** 2)
 
         if bore_distance < BORE_RADIUS - epsilon:
@@ -2082,7 +3028,6 @@ for indices in faces:
 def minimum_axis_distance(p, q):
     ax = p[0]
     az = p[2] - AXIS_Z
-
     dx = q[0] - ax
     dz = q[2] - p[2]
 
@@ -2100,8 +3045,10 @@ def minimum_axis_distance(p, q):
     return math.sqrt(x * x + z * z)
 
 
-# Check actual polygon edges against the clear cylindrical bore.
-for indices in faces:
+for face_index, indices in enumerate(faces):
+    if cover_face_start <= face_index < cover_face_end:
+        continue
+
     for i, index in enumerate(indices):
         p = verts[index]
         q = verts[indices[(i + 1) % len(indices)]]
@@ -2115,9 +3062,28 @@ for indices in faces:
         if minimum_axis_distance(p, q) < BORE_RADIUS - epsilon:
             raise RuntimeError("A mesh edge crosses the clear bearing bore")
 
+cover_projection = max(
+    verts[i][1] for i in range(cover_vertex_start, cover_vertex_end)
+) - MOTOR_END
+
+if cover_projection > 0.012 + epsilon:
+    raise RuntimeError("Excessive motor cover projection")
+
+if abs(min(p[2] for p in verts)) > epsilon:
+    raise RuntimeError("Mounting plane is not at Z = 0")
+
+if abs(max(p[2] for p in verts) - 1.0) > epsilon:
+    raise RuntimeError("Incorrect assembled height")
+
+if abs(max(p[0] for p in verts) - 0.480) > epsilon:
+    raise RuntimeError("Incorrect starboard base extent")
+
+if abs(min(p[0] for p in verts) + 0.480) > epsilon:
+    raise RuntimeError("Incorrect port base extent")
+
 
 # ===========================================================================
-# Assemble one mesh and verify every closed shell
+# Assemble one mesh and orient every closed component
 # ===========================================================================
 
 mesh = bpy.data.meshes.new("NetWinchFrame")
@@ -2202,8 +3168,6 @@ for edge in bm.edges:
     a, b = edge.link_faces
     alignment = a.normal.dot(b.normal)
 
-    # Coplanar subdivisions share shading across their diagonals.
-    # Cylinder walls remain smooth and machined shoulders stay crisp.
     if alignment > 0.999999:
         edge.smooth = True
     elif not a.smooth or not b.smooth:
@@ -2218,7 +3182,6 @@ for f in bm.faces:
         bm.free()
         raise RuntimeError("Degenerate surface in assembled mesh")
 
-    # Check the orientation of exposed, planar inner bearing surfaces.
     coordinates = [v.co for v in f.verts]
 
     if min(p.z for p in coordinates) > 0.690:
@@ -2254,6 +3217,26 @@ if any(
 ):
     raise RuntimeError("Non-finite vertex coordinate")
 
+if len(mesh.uv_layers) != 0:
+    raise RuntimeError("Unexpected UV layer")
+
+for mat in MATERIALS:
+    principled = [
+        node for node in mat.node_tree.nodes
+        if node.bl_idname == "ShaderNodeBsdfPrincipled"
+    ]
+
+    if len(principled) != 1:
+        raise RuntimeError("Material must contain one Principled BSDF")
+
+    outputs = [
+        node for node in mat.node_tree.nodes
+        if node.bl_idname == "ShaderNodeOutputMaterial"
+    ]
+
+    if len(outputs) != 1 or not outputs[0].inputs["Surface"].is_linked:
+        raise RuntimeError("Invalid material surface connection")
+
 obj = bpy.data.objects.new("NetWinchFrame", mesh)
 bpy.context.scene.collection.objects.link(obj)
 
@@ -2274,10 +3257,15 @@ obj["upright_clear_spacing_m"] = 2.0 * INNER
 obj["drum_clearance_half_width_m"] = CLEARANCE
 obj["drum_clearance_width_m"] = 2.0 * CLEARANCE
 obj["flush_inner_seal_faces"] = True
+obj["open_inboard_bearing_seats"] = True
 obj["base_width_m"] = 0.960
 obj["base_depth_m"] = 0.740
 obj["base_height_m"] = 0.180
 obj["overall_height_m"] = 1.000
+obj["motor_end_cover"] = True
+obj["motor_cover_bolt_count"] = 6
+obj["motor_cover_projection_m"] = cover_projection
+obj["motor_cover_drain_plug"] = True
 
 bpy.context.view_layer.objects.active = obj
 obj.select_set(True)
