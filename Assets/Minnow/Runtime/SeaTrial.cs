@@ -42,7 +42,7 @@ namespace Minnow
 #endif
         public const ushort NetPracticeProtocol=21;
         public const ushort LinePracticeProtocol=22;
-        public const ushort TestProtocol=25; // Test companies. Raise it with either number above.
+        public const ushort TestProtocol=27; // Test companies. Raise it with either number above.
         public const ushort NetFishingProtocol=24;
         public const ushort HeronPracticeProtocol=26;
 
@@ -278,6 +278,7 @@ namespace Minnow
             ShareNet();
             ShareLine();
             ShareHaul();
+            ShareThreat();
             ShareShip();
         }
 
@@ -371,6 +372,7 @@ namespace Minnow
             if(netRigView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))netRigView.Hide();
             if(lineKitView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))lineKitView.Hide();
             if(haulView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))haulView.Hide();
+            if(sharks!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))sharks.Hide();
             if(inlet)
             {
                 int held=latest.Fishing.Owned(Me);
@@ -450,6 +452,7 @@ namespace Minnow
             if(NetAboard)ShowNet();
             else if(netRigView!=null){netRigView.Dispose();netRigView=null;} // Puts the two aft port rods back.
             ShowHaul();
+            ShowThreat();
             ShowLine();
             EngineeringView(stalled);
             if(!WorkHands(self))EmptyHands(self);

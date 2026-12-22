@@ -1,0 +1,102 @@
+using Unity.Netcode;
+using UnityEngine;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    // The day's threat as the host sends it. Complete every time, so a lost one needs no repair.
+    public struct ThreatImage : INetworkSerializeByMemcpy
+    {
+        public int Tick,Epoch;  // Host tick when it was sent, and the trial it belongs to.
+        public Threat State;    // See Threat in Core.
+    }
+
+    // Shows the day's threat: the warning in words, its sound and, for sharks, the fins round the net.
+    // Core/Threat.cs decides when it comes. NetHaul decides what the sharks do.
+    public sealed partial class SeaTrial
+    {
+        ThreatImage threatSeen;     // Last state this screen received.
+        float threatReceived;       // Unscaled time in seconds when it arrived.
+        SharkView sharks;           // The fins. Built at the first shark warning.
+
+        // Today's threat as this player knows it.
+        Threat Menace=>threatSeen.Tick!=0 && threatSeen.Epoch==latest.Epoch?threatSeen.State:default;
+        // Ticks left of its stage now. Runs on by itself between updates.
+        float MenaceLeft=>Mathf.Max(0,Menace.Left-(Time.unscaledTime-threatReceived)/Motor.Dt);
+
+        void RemoveThreat()
+        {
+            sharks?.Dispose();sharks=null;threatSeen=default;
+        }
+        // Practice and test companies only, like Drill. Sharks come as soon as a net is out and no other danger is near.
+        public bool SharkDrill()
+        {
+            if(returnClock.Active || !net.IsHost || company!=null && !company.Book.Testing || local==null ||
+                sim.NetRig?.Catching!=true)return false;
+            sim.Threat=Threat.Start(ThreatKind.Sharks,0);sim.Threat.Interest=0;
+            return true;
+        }
+        // Host, once per tick.
+        void ShareThreat()
+        {
+            if(sim.Threat.Kind==ThreatKind.None && Menace.Kind==ThreatKind.None)return;
+            var was=Menace; // What everybody last heard.
+            bool change=was.Stage!=sim.Threat.Stage || was.Losses!=sim.Threat.Losses;
+            if(!change && tick%50!=4)return; // Once a second is enough in between.
+            var next=new ThreatImage{Tick=tick,Epoch=epoch,State=sim.Threat};
+            ReadThreat(next);
+            if(net.ConnectedClientsIds.Count>1)local.ThreatRpc(next);
+        }
+        public void ReadThreat(ThreatImage next)
+        {
+            if(next.Tick<=threatSeen.Tick || next.Epoch<latest.Epoch || next.Epoch<threatSeen.Epoch)return;
+            var was=next.Epoch==threatSeen.Epoch?threatSeen.State:default;
+            threatSeen=next;threatReceived=Time.unscaledTime;
+            var now=next.State;
+            if(now.Stage!=was.Stage)
+            {
+                if(now.Stage==ThreatStage.Over)Caption("Sharks moved off",3);
+                else if(now.Stage!=ThreatStage.Quiet)
+                {
+                    PrepareDangerAudio();
+                    warning.PlayOneShot(horn,now.Stage==ThreatStage.Warning?1:.57f);
+                    Spot("Slap1",latest.Hull.Local(NetMiddle()),.9f,Bus.Environment,null);
+                    Caption(now.Stage==ThreatStage.Warning?"Alarm · Sharks":"Splashing at the net",3);
+                }
+            }
+            if(now.Losses>was.Losses)
+                Spot("Slap2",latest.Hull.Local(NetMiddle()),1,Bus.Environment,"Shark took a fish");
+        }
+        // Middle of the floats, world metres. The roller when no net is out.
+        V NetMiddle()
+        {
+            if(netNow.Count==0)return latest.Hull.World(NetGear.Roller);
+            V middle=V.Zero;
+            for(int i=0;i<netNow.Count;i++)middle+=netNow.At(i).Top/netNow.Count;
+            return middle;
+        }
+        // Words for the warning strip, or null. fill: share of the stage still left, or -1 for no bar.
+        string ThreatNotice(out float fill)
+        {
+            fill=-1;
+            var t=Menace;
+            if(t.Kind!=ThreatKind.Sharks || t.Stage==ThreatStage.Quiet || t.Stage==ThreatStage.Over)return null;
+            int seconds=Mathf.CeilToInt(MenaceLeft*Motor.Dt);
+            if(t.Stage==ThreatStage.Warning)
+            {
+                if(seconds==0)return "Sharks trailing the net · Haul it in or cut it";
+                fill=MenaceLeft/Threat.Warning;
+                return $"Sharks closing in · {seconds}s · Get the net and fish aboard";
+            }
+            fill=MenaceLeft/Threat.Longest;
+            return $"Sharks at the net · {seconds}s · Scoop, or throw them one"+(t.Losses>0?$" · {t.Losses} lost":"");
+        }
+        void ShowThreat()
+        {
+            var t=Menace;
+            if(t.Kind!=ThreatKind.Sharks || t.Stage==ThreatStage.Quiet && sharks==null){sharks?.Hide();return;}
+            if(sharks==null)sharks=new SharkView(view);
+            sharks.Show(t,MenaceLeft,NetMiddle().U(),netNow.Count>0,ocean);
+        }
+    }
+}

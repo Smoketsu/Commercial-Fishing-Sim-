@@ -1,0 +1,83 @@
+using System;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    // What may trouble the boat on one day. None is the default, so a contract without threats stays quiet.
+    public enum ThreatKind : byte { None, Sharks }
+    // Quiet: it may still come today. Warning: announced, and going away is still free. Attack: it does harm. Over: done for the day.
+    public enum ThreatStage : byte { Quiet, Warning, Attack, Over }
+
+    // Warning and pacing shared by every threat. The gear a threat is drawn to calls Watch.StepThreat once a tick
+    // and decides what a strike does. Host only. Guests get copies. Times are ticks, 50 a second.
+    // Rules kept here: a warning always comes first, at most one attack a day, never together with a squall or a leak,
+    // and 90 quiet seconds on both sides of one.
+    public struct Threat
+    {
+        public const int Warning=1250;  // Shortest warning, 25 seconds. The same as a squall's.
+        public const int Longest=3000;  // Longest attack, 60 seconds.
+        public const int Calm=4500;     // Quiet time kept between two dangers, 90 seconds.
+        public const int SharkBite=400; // Sharks take one fish this often, every 8 seconds.
+        public const int SharkMeal=800; // One fish thrown to the sharks keeps them off the net this long, 16 seconds.
+
+        public ThreatKind Kind;
+        public ThreatStage Stage;
+        public byte Losses;             // Strikes that cost the crew something.
+        public int Left;                // Time left in this stage. A warning can stay at 0 while there is nothing to attack.
+        public int Next;                // Time until the next strike.
+        public int Interest;            // How much more lure it takes before this threat notices the boat.
+        int rest;                       // Quiet time still owed after another danger.
+
+        // seed: the day's trip seed. The threat needs 90 to 149 seconds of plain lure first.
+        public static Threat Start(ThreatKind kind,int seed)=>new Threat{Kind=kind,Interest=50*(90+(int)((uint)seed%60))};
+
+        // One tick. Returns true when a strike lands.
+        // busy: another danger is here now, so this one stays away or breaks off.
+        // clear: nothing else is due soon and nobody is swimming, so a warning may begin.
+        // lure: 0 when there is nothing to come for, otherwise how strongly it draws. bait: there is something to attack.
+        // every: time between strikes.
+        public bool Step(bool busy,bool clear,int lure,bool bait,int every)
+        {
+            if(Kind==ThreatKind.None || Stage==ThreatStage.Over)return false;
+            if(Stage==ThreatStage.Quiet)
+            {
+                rest=busy?Calm:Math.Max(0,rest-1);
+                Interest=Math.Max(0,Interest-lure);
+                if(lure==0 || Interest>0 || rest>0 || !clear)return false;
+                Stage=ThreatStage.Warning;Left=Warning;
+                return false;
+            }
+            if(busy || lure==0){Stage=ThreatStage.Over;Left=0;return false;}
+            if(Stage==ThreatStage.Warning)
+            {
+                if(Left>0)Left--;
+                else if(bait){Stage=ThreatStage.Attack;Left=Longest;Next=every;}
+                return false;
+            }
+            if(--Left<=0){Stage=ThreatStage.Over;return false;}
+            if(--Next>0)return false;
+            Next=every;return true;
+        }
+        // Something else keeps it busy for this long.
+        public void Distract(int ticks)=>Next=Math.Max(Next,ticks);
+    }
+
+    public sealed partial class Watch
+    {
+        // Today's threat. The host sets it with Threat.Start after StartTrip. Reset clears it.
+        public Threat Threat;
+        // hull: the boat now. The other values are explained at Threat.Step.
+        public bool StepThreat(Frame hull,int lure,bool bait,int every)
+        {
+            bool swimmer=false; // Someone is in the water. That is enough trouble to start with.
+            foreach(var s in Crew)swimmer|=s.Id!=0 && Danger.Wet(s.Mode);
+            bool busy=Risk.Alert || Risk.Storm || Risk.Easing || Risk.Water.Holes!=0 || Risk.Water.Alarm;
+            const int span=Threat.Warning+Threat.Longest+Threat.Calm; // The whole visit and the calm after it.
+            // As if the boat lay still, because its course swings right round while it sets a net.
+            var still=new Frame(hull.Origin,hull.Rotation,V.Zero,V.Zero,hull.Centre);
+            bool due=Risk.Enabled!=0 && (Risk.Spatial ? !Risk.Spent && Risk.Plan(Fishing.TripSeed).Eta(still)<span*Motor.Dt :
+                Risk.Until>0 && Risk.Until<span); // A squall would arrive before all that is over.
+            return Threat.Step(busy,!due && !swimmer,lure,bait,every);
+        }
+    }
+}

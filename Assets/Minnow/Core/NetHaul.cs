@@ -8,7 +8,7 @@ namespace Minnow
     // Where one set has got to. Read from the winch and the fish, never stored.
     public enum HaulPhase : byte { Ready, Setting, Pursing, Gathering, Pocket, Spare }
     // What a deckhand can ask for away from the winch lever.
-    public enum HaulAct : byte { None, Scoop, Tip, Take, Pick, Ice, Drop, Open }
+    public enum HaulAct : byte { None, Scoop, Tip, Take, Pick, Ice, Drop, Open, Feed }
     // Where one caught fish is. Every fish is in exactly one place.
     public enum Berth : byte { Pocket, Scoop, Well, Held, Deck, Iced, Boxed, Lost }
 
@@ -119,6 +119,7 @@ namespace Minnow
                 if(s.Mode==Mode.Deck)feet[i]=s.Pos;
             }
             gear.Lock(Overboard || !Powered);
+            StepSharks(hull);
             if(gear.Drive==NetDrive.Cut)
             {
                 if(Spare==0)
@@ -217,6 +218,19 @@ namespace Minnow
                 }
             }
         }
+        // Sharks follow a net that is in the water, and sooner when it holds fish. A shut net without fish bores them.
+        void StepSharks(Frame hull)
+        {
+            if(watch.Threat.Kind!=ThreatKind.Sharks)return;
+            bool food=ring.Count+Count(Berth.Pocket)>0; // Fish they can reach.
+            int lure=gear.Count==0 || gear.Drive==NetDrive.Cut?0:food?3:gear.Purse<1?1:0;
+            if(!watch.StepThreat(hull,lure,food,Threat.SharkBite))return;
+            var prey=fish.Find(f=>f.At==Berth.Pocket);
+            if(prey!=null){prey.At=Berth.Lost;Sweep();}
+            else if(ring.Count>0)ring.RemoveAt(ring.Count-1); // Not caught yet, so it stays in the stock.
+            else return; // The rest dived away first.
+            watch.Threat.Losses++;
+        }
         void Lose(Berth from){foreach(var f in fish)if(f.At==from)f.At=Berth.Lost;Sweep();}
         void Sweep()=>fish.RemoveAll(f=>f.At==Berth.Lost || f.At==Berth.Boxed);
 
@@ -293,6 +307,10 @@ namespace Minnow
                 case HaulAct.Open: // Let the last fish go when no box could take them, so the net can come home.
                     if(!well || held>0 || !Full || Count(Berth.Pocket)==0)return false;
                     Lose(Berth.Pocket);return true;
+                case HaulAct.Feed: // Over the side by the net. The sharks leave the net to eat it.
+                    if(!well || held==0 || watch.Threat.Stage!=ThreatStage.Attack)return false;
+                    fish.Find(f=>f.At==Berth.Held && f.Seat==slot).At=Berth.Lost;Sweep();
+                    watch.Threat.Distract(Threat.SharkMeal);return true;
                 default:return false;
             }
         }

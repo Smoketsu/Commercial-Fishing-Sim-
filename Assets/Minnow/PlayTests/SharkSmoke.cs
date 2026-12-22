@@ -1,0 +1,89 @@
+using System.Collections;
+using System.IO;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    // Sharks at Tin Minnow's net in the real scene, hosted alone. Also saves two pictures when there is a screen.
+    public sealed class SharkSmoke
+    {
+        const BindingFlags Private=BindingFlags.Instance|BindingFlags.NonPublic;
+        static FieldInfo Field(string name)=>typeof(SeaTrial).GetField(name,Private); // Private field of the running game.
+
+        [UnityTest]
+        public IEnumerator SharksTrailTheNetUntilItIsCut()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            Assert.That(trial.SharkDrill(),Is.False,"not before a trip");
+            trial.HostNetFishing();
+            yield return new WaitForSecondsRealtime(2);
+            var watch=(Watch)Field("sim").GetValue(trial);
+            Threat Seen()=>((ThreatImage)Field("threatSeen").GetValue(trial)).State; // What the screen was told.
+            Assert.That(watch.Threat.Kind,Is.EqualTo(ThreatKind.None),"no sharks unless asked for");
+            Assert.That(trial.SharkDrill(),Is.True);
+            yield return new WaitForSecondsRealtime(1.5f);
+            Assert.That(watch.Threat.Stage,Is.EqualTo(ThreatStage.Quiet),"no net in the water yet");
+
+            // Pay some net out from the lever, then stop and look at it.
+            void Look(float yaw,float pitch){Field("yaw").SetValue(trial,yaw);Field("pitch").SetValue(trial,pitch);}
+            var s=watch.Crew[0];s.Board(new V(-.78f,0,-4.12f));s.Yaw=239;s.Pitch=41;watch.Crew[0]=s;Look(239,41);
+            yield return new WaitForSecondsRealtime(.3f);
+            void Order(NetOrder order)=>trial.HandleNet(1,order,watch.NetRig.Revision,trial.Latest.Epoch);
+            Order(NetOrder.Claim);
+            for(int i=0;i<200 && watch.NetRig.Length<5;i++) // The lever springs back without a held button, so ask again.
+            {
+                if(watch.NetRig.Drive==NetDrive.Brake)Order(NetOrder.Pay);
+                yield return new WaitForFixedUpdate();
+            }
+            Assert.That(watch.NetRig.Count,Is.GreaterThan(0),"net in the water");
+            yield return new WaitForSecondsRealtime(.5f);
+            Assert.That(Seen().Stage,Is.EqualTo(ThreatStage.Warning));
+            var pack=trial.view.hull.Find("Sharks");
+            Assert.That(pack && pack.gameObject.activeSelf,Is.True,"fins shown");
+            Assert.That(pack.GetComponentsInChildren<Collider>(true),Is.Empty);
+
+            watch.Threat.Left=50; // Skip to the end of the warning.
+            Look(262,8);
+            yield return new WaitForSecondsRealtime(8);
+            Assert.That(Seen().Stage,Is.EqualTo(ThreatStage.Warning),"an empty net is only followed");
+            yield return Picture("Trailing");
+            watch.Threat.Stage=ThreatStage.Attack;watch.Threat.Left=Threat.Longest;watch.Threat.Next=Threat.SharkBite;
+            yield return new WaitForSecondsRealtime(3);
+            Assert.That(Seen().Stage,Is.EqualTo(ThreatStage.Attack));
+            yield return Picture("Attack");
+
+            Look(239,41);
+            yield return new WaitForSecondsRealtime(.3f);
+            Order(NetOrder.Stop);Order(NetOrder.Cut);
+            yield return new WaitForSecondsRealtime(.3f);
+            Assert.That(Seen().Stage,Is.EqualTo(ThreatStage.Over),"cutting the net ends it");
+            yield return new WaitForSecondsRealtime(9);
+            Assert.That(pack.gameObject.activeSelf,Is.False,"fins gone");
+        }
+        // Saves what the player sees. name: file name without its ending.
+        static IEnumerator Picture(string name)
+        {
+            if(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null || Application.isBatchMode)yield break;
+            string folder=Path.Combine(Application.temporaryCachePath,"Sharks");
+            Directory.CreateDirectory(folder);
+            yield return new WaitForEndOfFrame();
+            var shot=ScreenCapture.CaptureScreenshotAsTexture();
+            File.WriteAllBytes(Path.Combine(folder,name+".png"),shot.EncodeToPNG());
+            Object.Destroy(shot);
+            Debug.Log("Shark picture in "+folder);
+        }
+        [UnityTearDown]
+        public IEnumerator Stop()
+        {
+            if(SeaTrial.Active && SeaTrial.Active.net.IsListening)SeaTrial.Active.net.Shutdown();
+            yield return null;
+            yield return null;
+        }
+    }
+}

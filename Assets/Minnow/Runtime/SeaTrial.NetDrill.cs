@@ -53,6 +53,7 @@ namespace Minnow
             if(Directory.Exists(drillDir)){Debug.LogError("Use a fresh folder for each net drill");Application.Quit(2);yield break;}
             Directory.CreateDirectory(drillDir);
             drillHost=seat=="Host";drillCompany=Array.IndexOf(args,"-lineCompany")>=0;
+            bool hunted=Array.IndexOf(args,"-netSharks")>=0; // Sharks come during this set.
             netCrew=new NetCrew();
             QualitySettings.vSyncCount=0;Application.targetFrameRate=60;
             yield return null;
@@ -103,6 +104,7 @@ namespace Minnow
                 sim.Crew[0].Board(Deck.Pilot);sim.Act(0,ActionKey.Use,vessel.Pose);
                 yield return new WaitForSecondsRealtime(1);
                 if(sim.Pilot!=Me){EndDrill("host could not take the helm");yield break;}
+                if(hunted && !SharkDrill()){EndDrill("no sharks");yield break;}
             }
             while(HaulNow==null || latest.Pilot==0)
             {
@@ -124,7 +126,7 @@ namespace Minnow
                 set|=s.Phase>=HaulPhase.Pursing;
                 if(drillHost)ring=Math.Max(ring,haul.InRing);
                 if(drillHost?set && s.Phase==HaulPhase.Ready && s.InWell+s.OnDeck.Count+s.Held.Sum(n=>n)==0:netCrew.Done)break;
-                string step=$"{s.Phase}-{(s.Scoop>0?"scoop":s.InWell>0?"well":"net")}";
+                string step=$"{s.Phase}-{(s.Scoop>0?"scoop":s.InWell>0?"well":"net")}{(hunted?"-"+Menace.Stage:"")}";
                 if(step!=shown && !File.Exists(Path.Combine(drillDir,step+".png")))
                 {
                     shown=step;yield return new WaitForEndOfFrame();
@@ -159,6 +161,7 @@ namespace Minnow
             }
             yield return new WaitForSecondsRealtime(1);
             DrillNote("mackerel",haulSeen.IcedMackerel.ToString());DrillNote("herring",haulSeen.IcedHerring.ToString());
+            if(hunted){DrillNote("sharks",Menace.Stage.ToString());DrillNote("lost",Menace.Losses.ToString());}
             if(drillHost)DrillNote("ring",ring.ToString());
             if(drillHost)DrillNote("captured",sim.Grounds.Captured.ToString());
             drillWorking=false;

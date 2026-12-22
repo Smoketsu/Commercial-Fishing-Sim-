@@ -116,6 +116,8 @@ namespace Minnow
                 Notice(r.Spatial ? $"Squall core in {seconds}s · from {r.Bearing:000}° · Alter course or brace · Q":
                     $"Squall {seconds}s · {r.Bearing:000}° · {response}",honey,eta/(Motor.Dt*Danger.Warning));
             }
+            string menace=ThreatNotice(out float remains);
+            if(menace!=null)Notice(menace,honey,remains);
             if(Powered && others==0)
             {
                 var supply=bench.Power;
