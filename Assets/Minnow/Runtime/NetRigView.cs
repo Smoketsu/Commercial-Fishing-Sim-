@@ -99,10 +99,13 @@ namespace Minnow
             }
 
             Vector3 pivot=NetGear.Lever.U();
-            view.AddGear("NetControlStand",root,pivot-Y*pivot.y,90);  // Slot along the lever's swing, stop button toward the crew.
+            var stand=view.AddGear("NetControlStand",root,pivot-Y*pivot.y,90); // Slot along the lever's swing, stop button toward the crew.
+            if(stand)stand.localScale=new Vector3(1,1.059f,1);        // Its 1.02 m plate, stretched up to the lever's 1.08 m pivot.
             handle=Group(root,"Winch lever",pivot);
-            view.AddGear("NetLever",handle,Vector3.zero);
-            Pipe(handle,iron,-Y*.07f,Vector3.zero,.018f);             // Shaft down into the slot.
+            var lever=view.AddGear("NetLever",root,pivot);            // The mounting plate, which stays on the stand.
+            var stick=lever?lever.Find("Stick"):null;                 // The boot, shaft and grip, which swing. Missing in the first version of the model.
+            if(stick)stick.SetParent(handle,true);
+            else if(lever)lever.SetParent(handle,true);
             Pipe(root,iron,pivot-Z*.23f-X*.12f+Y*.067f,pivot-Z*.23f+X*.12f+Y*.067f,.024f);
             Pipe(root,iron,pivot-Z*.23f-Y*.06f,pivot-Z*.23f+Y*.067f,.025f);
             Box(blue,pivot-Z*.18f-Y*.06f,.17f,.04f,.15f);

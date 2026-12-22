@@ -66,8 +66,8 @@ namespace Minnow
                 }
                 else
                 {
-                    var body=view.AddGear("PackingMackerel",t,Z*.0235f); // Half the fish's thickness, so it sits on the middle.
-                    if(body)body.localRotation=Quaternion.Euler(-90,0,0)*Quaternion.Euler(0,90,0); // Modelled lying down: nose to +X, then back up.
+                    var body=view.AddGear("PackingMackerel",t,-Z*.0235f); // Half the fish's thickness, so it sits on the middle.
+                    if(body)body.localRotation=Quaternion.LookRotation(X,Z); // Modelled lying down with its back toward +X: nose to +X, back up.
                 }
                 pool.Add(t);
             }
