@@ -39,6 +39,9 @@ def compare(host, guest, boat):
     need(int(host.get("loose", 0)) > 0, "no broken ice on deck")
     for name, seen, key in (("Host", host, "rail-left"), ("Host", host, "rail-back"), ("Guest", guest, "rail-back")):
         need(int(seen.get(key, SKIN)) < SKIN, f"{name} {key}: {seen.get(key)} g on the cleared rail")
+    for name, seen in (("Host", host), ("Guest", guest)):
+        rail = int((seen.get("attached") or str(SKIN)).split()[0])  # The cleared rail is the first patch.
+        need(rail < SKIN, f"{name} finished with {rail} g on the cleared rail")
     need(host.get("tool-left") == "False", "the empty seat kept the mallet")
     need(guest.get("tool-back") == "False", "the guest came back holding a mallet")
     need(guest.get("away") == "GullInlet", f"after leaving, the guest saw {guest.get('away')}")
@@ -73,7 +76,12 @@ def play(exe, root, boat, port):
         for player in players:
             if player.poll() is None:
                 player.terminate()
+        for seat, player in zip(SEATS, players):
+            try:
                 player.wait(30)  # Seconds. The next boat needs the port and the logs.
+            except subprocess.TimeoutExpired:
+                player.kill()
+                errors.append(f"{seat} would not close")
     host, guest = report(root / "Host"), report(root / "Guest")
     print("Host ", host)
     print("Guest", guest)
