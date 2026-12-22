@@ -25,6 +25,7 @@ namespace Minnow
         Ocean ocean;
         Mesh mesh;
         Material foam,ridge,shelter;
+        public Material Foam=>foam;     // Lit with the sea every frame, so other white water can share it. Null before Start.
         AudioSource wash,hiss,lap,impact;
         bool showing;
         public float ListenerLevel=1,Cutoff=20000;

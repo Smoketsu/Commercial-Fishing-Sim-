@@ -84,7 +84,8 @@ namespace Minnow
         }
         // Actions for the E, R and G keys. Any of them may be None. slot: this player's crew slot.
         // use: what E does. take: what R does. drop: what G does. The returned words are null away from the net's work places.
-        public static string Find(Sailor self,HaulState s,int slot,int cargo,bool iceOpen,out HaulAct use,out HaulAct take,out HaulAct drop)
+        // sharks: Threat.Hungry, so a fish thrown from beside the well draws them off.
+        public static string Find(Sailor self,HaulState s,int slot,int cargo,bool iceOpen,out HaulAct use,out HaulAct take,out HaulAct drop,bool sharks=false)
         {
             use=take=drop=HaulAct.None;
             if(self.Id==0 || self.Mode!=Mode.Deck)return null;
@@ -102,8 +103,10 @@ namespace Minnow
                     if(s.Room(s.HeldKind[slot])==0)return $"No box left for {load}     G  Throw back";
                     use=HaulAct.Ice;return $"E  Ice {load}     G  Put down";
                 }
-                if(loose){use=HaulAct.Pick;return "E  Pick up fish     G  Put down";}
-                return $"Carry {load} to the ice chest     G  Put down";
+                string down="G  Put down"; // Words for the G key.
+                if(sharks && NetHaul.AtWell(self.Pos)){drop=HaulAct.Feed;down="G  Throw one to the sharks";}
+                if(loose){use=HaulAct.Pick;return "E  Pick up fish     "+down;}
+                return $"Carry {load} to the ice chest     {down}";
             }
             if(loose){use=HaulAct.Pick;return "E  Pick up fish";}
             if(!NetHaul.AtWell(self.Pos) || Aim(self,NetHaul.Well)<.72f)return null;

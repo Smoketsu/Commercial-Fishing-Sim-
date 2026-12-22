@@ -80,7 +80,7 @@ namespace Minnow
         void RemoveNet()
         {
             ReleaseWinchAudio();
-            RemoveHaul();
+            RemoveHaul();RemoveThreat();
             netRigView?.Dispose();netRigView=null;
             netLast=netNow=default;netPractice=false;
             sim.FitNet(false);
