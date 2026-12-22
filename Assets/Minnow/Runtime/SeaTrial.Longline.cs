@@ -249,12 +249,12 @@ namespace Minnow
             if(s==null || latest.DayClock<0 || latest.RecoveryClock.Active){lineKitView?.Hide();return;}
             if(lineKitView==null)lineKitView=new LineKitView(view);
             lineKitView.Show(lineSeen,display,Me,eyes.transform,Level(Bus.Gear));
-            if(s.Handler!=0)
+            if(s.Handler!=0 && display.At(s.Handler-1).Id!=Me)
             {
-                // Both hands on the marker's pole. grip: its world position. pole: along the pole.
+                // Crewmate's hands on the marker's pole. Your own would fill the view.
+                // grip: its world position. pole: along the pole.
                 Vector3 grip=view.hull.TransformPoint(s.GripPoint(s.Handler).U()),pole=view.hull.up*.12f;
-                if(display.At(s.Handler-1).Id!=Me)view.ReachRod(s.Handler-1,grip+pole,grip+pole*3);
-                else view.fish.HoldLever(eyes.transform,view.hull,grip+pole,grip+pole*3);
+                view.ReachRod(s.Handler-1,grip+pole,grip+pole*3);
             }
             if(s.Driver==0)return;
             var hand=display.At(s.Driver-1); // Whoever is running the hauler.
