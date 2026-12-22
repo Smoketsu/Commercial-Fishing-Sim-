@@ -383,9 +383,9 @@ namespace Minnow
             Directory.CreateDirectory(folder);
             try
             {
-                string legacy=Path.Combine(folder,"original"),file=Path.Combine(folder,"trial");
+                string file=Path.Combine(folder,"company");
                 Guid host=Guid.NewGuid(),mate=Guid.NewGuid();
-                var p=new Payday(new Company(),b=>PortCodec.Save(legacy,b),77);
+                var p=new Payday(new Company(),b=>PortCodec.Save(file,b),77);
                 p.Join(host,"A",1);p.Join(mate,"B",2);
                 Check(p.Choose(1,p.Book.Revision,true,0),"captain");
                 void Resume(){p=new Payday(PortCodec.Load(file),b=>PortCodec.Save(file,b),77);p.Join(host,"A",1);p.Join(mate,"B",2);}
@@ -397,9 +397,9 @@ namespace Minnow
                 }
                 bool Buy(int offer)=>p.PurchaseFit(1,p.Book.Revision,p.Book.Generation,Installation.Heron,offer,x=>x==Installation.Heron);
                 var rods=RodLoad(6);
-                for(int day=0;day<6;day++)
+                for(int day=0;!p.Book.Continue || p.Book.Period<2;day++) // Contract two may last two to four days.
                 {
-                    if(day==3){PortCodec.CreateTrialCopy(legacy,file);Resume();Check(!Buy(1800),"not before the second contract is cleared");}
+                    if(day==3){Resume();Check(!Buy(1800),"not before the second contract is cleared");}
                     Check(p.Depart(1,p.Book.Revision),"depart");Sell(rods);
                 }
                 int cash=p.Book.Cash;

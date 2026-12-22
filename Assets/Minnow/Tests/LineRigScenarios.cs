@@ -103,9 +103,9 @@ namespace Minnow
             Directory.CreateDirectory(folder);
             try
             {
-                string legacy=Path.Combine(folder,"original"),file=Path.Combine(folder,"trial");
+                string file=Path.Combine(folder,"company");
                 var host=Guid.NewGuid();
-                var p=new Payday(new Company(),b=>PortCodec.Save(legacy,b),77);
+                var p=new Payday(new Company(),b=>PortCodec.Save(file,b),77);
                 p.Join(host,"A",1);var mate=Guid.NewGuid();p.Join(mate,"B",2);
                 Check(p.Choose(1,p.Book.Revision,true,0),"captain");
                 void Day(Fishery load)
@@ -132,7 +132,7 @@ namespace Minnow
 
                 var rods=RodLoad(6);
                 for(int i=0;i<3;i++)Day(rods);
-                PortCodec.CreateTrialCopy(legacy,file);Resume();
+                Resume();
                 int cash=p.Book.Cash;
                 Check(!Buy(Installation.Rack) && Buy(Installation.LineKit) && !Buy(Installation.LineKit) &&
                     p.Book.Cash==cash-300,"one debit, no Blue Heron needed");

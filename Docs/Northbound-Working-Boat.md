@@ -57,7 +57,7 @@ What can go wrong:
 
 Not built: nothing aboard fills her 20 boxes yet, bait is free and always ready, and ice does not form on her. The live tank practice counts Reserve Air as a backup, and she does not have it yet. Two power units are kept free for heating against ice.
 
-She needs four cleared contracts, but a company can clear only three today. Contract signing raises that limit. Once it is in, the second part needs a test that buys her through the normal shop.
+She needs four cleared contracts, which a company can reach now that it signs its own. The second part needs a test that buys her through the normal shop, and a king crab row in `CatchPlan.All` so that contracts can ask for crab.
 
 One balance point to decide: four baskets are at most $1,000 a day, and a Blue Heron with twelve boxes of herring brings $1,800 for a boat that costs a third as much.
 
