@@ -30,11 +30,11 @@ namespace Minnow
                 Assert.IsTrue(d.net.IsHost);
                 Assert.AreEqual(0, d.Latest.Find(d.net.LocalClientId + 1));
                 int patch = IceField.Index("SR4"), before = d.Host.Ice.RemovedGrams(); // rail patch to hit, g gone so far
-                ref Hand c = ref d.Host.Crew[0];
-                c.S = 3.4; c.F = 14.6; c.Tool = 0; d.Host.Tools[0].Owner = 0;
+                var crew = d.Host.Crew; // the host's own array, so writes to crew[0] move the real player
+                crew[0].S = 3.4; crew[0].F = 14.6; crew[0].Tool = 0; d.Host.Tools[0].Owner = 0;
                 // This test's own yaw replaces the player's, so face the rail straight before the strike.
-                c.Yaw = Mathf.PI / 2;
-                Assert.AreEqual(Reply.Broke, d.Host.Do(d.net.LocalClientId + 1, d.Host.Epoch, 1000, Order.Strike, patch, d.Host.Ice.Revision[patch]));
+                crew[0].Yaw = Mathf.PI / 2;
+                Assert.AreEqual(Reply.Broke, d.Host.Do(d.net.LocalClientId + 1, d.Host.Epoch, 1000, Icing.Order.Strike, patch, d.Host.Ice.Revision[patch]));
                 int tick = d.Latest.Tick;
                 while (d.Latest.Tick < tick + 40 && Time.realtimeSinceStartup < until) yield return null;
                 Assert.Greater(d.Latest.LooseGrams, 0);
