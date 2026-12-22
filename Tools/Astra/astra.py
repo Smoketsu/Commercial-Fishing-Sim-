@@ -28,7 +28,7 @@ ART = REPO / "Assets/Minnow/Art/Astra"            # finished models that Unity i
 SAVED = HERE / "Models"                           # per model: Astra's script, a picture and the request record
 API = "https://api.openai.com/v1/responses"       # OpenAI Responses endpoint
 MODEL = "gpt-6.3-astra"                           # Astra version, override with --model
-BUILD_LIMIT = 900                                 # seconds one Blender build may take
+BUILD_LIMIT = 1800                                # seconds one Blender build may take
 REPLY_LIMIT = 1800                                # seconds to wait for one Astra reply
 
 # The rules Astra must follow so every model arrives at the right size, facing and format.
