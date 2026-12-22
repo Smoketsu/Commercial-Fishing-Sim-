@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using Unity.Networking.Transport.Relay;
 using Unity.Services.Authentication;
 using Unity.Services.Core;
@@ -17,6 +18,8 @@ namespace Minnow
         bool dialing;           // Waiting for Unity's servers. The start buttons are off meanwhile.
         int dialNumber;         // Goes up with every attempt and cancel, so a late answer to an old attempt is ignored.
         string joinCode="";     // Host only. The code to give friends. Empty on a direct connection.
+
+        static Task signIn;     // The latest sign-in. Shared by the whole program, because Unity refuses a second one while it runs.
 
         // The start buttons are off while this is true.
         bool Busy=>running || dialing || net.ShutdownInProgress;
@@ -39,7 +42,12 @@ namespace Minnow
             {
                 await UnityServices.InitializeAsync();
                 // Unity gives each PC an anonymous player ID. No account or password is involved.
-                if(!AuthenticationService.Instance.IsSignedIn) await AuthenticationService.Instance.SignInAnonymouslyAsync();
+                var player=AuthenticationService.Instance; // This PC's sign-in state.
+                if(!player.IsSignedIn || player.IsExpired)
+                {
+                    if(signIn==null || signIn.IsCompleted) signIn=player.SignInAnonymouslyAsync();
+                    await signIn;
+                }
                 if(code==null)
                 {
                     var space=await RelayService.Instance.CreateAllocationAsync(Guests); // The reserved relay session.

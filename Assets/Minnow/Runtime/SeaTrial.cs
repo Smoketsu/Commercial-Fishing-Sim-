@@ -110,7 +110,7 @@ namespace Minnow
             if (!ushort.TryParse(port,out var udp) || udp==0) {status="Invalid port";return;}
             bool direct=host ? !online : JoinCode.IsAddress(address); // Straight to the host's IPv4 address, without Unity's servers.
             string code=host || direct ? null : JoinCode.Read(address); // The guest's join code.
-            if (code=="") {status="Enter the host's join code or IPv4 address";return;}
+            if (code=="") {status="That is not a join code or an IPv4 address. Check it with the host.";return;}
             if (!direct && route==null)
             {
                 bool test=testRequest; // The test menu clears it before the answer arrives, so put it back for the second call.
