@@ -76,16 +76,27 @@ namespace Minnow
         void Turn(Page to)
         {
             if(menuPage==Page.Settings)SaveComfort();
-            menuPage=to;tab=0;chosen=-1;Keys.Forget();panelScroll=keyScroll=default;
+            menuPage=to;chosen=-1;Pick(0);
             if(to==Page.Home || to==Page.Company)FindSaves();
             if(to==Page.Join && Linked && address=="127.0.0.1")address=""; // Friends send a code, not this computer's own address.
         }
+        // Opens another part of the same page. to: which one. What the player typed is checked, as its box may be out of sight now.
+        void Pick(int to)
+        {
+            tab=to;Keys.Forget();panelScroll=keyScroll=default;
+            if(!ValidPort(port))port="7777";
+            if(!ValidPort(joinPort))joinPort="7777";
+            if(Payday.ValidName(skipper))return;
+            skipper=PlayerPrefs.GetString(Application.isEditor?"minnow.editor":"minnow.name",""); // The last name that worked.
+            if(!Payday.ValidName(skipper))skipper="Captain";
+        }
+        static bool ValidPort(string typed)=>ushort.TryParse(typed,out var number) && number!=0;
         // Every click rings the bell.
         void Ding(){if(menuScene)menuScene.Ring(bell,Level(Bus.Alerts));}
         // host: with a join code when the player wants one. Joining and solo practice never need it.
         void Begin(Action start,bool host=false)
         {
-            pending=()=>{online=host && wantOnline && Linked;start();};pendingAt=Time.unscaledTime+.45f;
+            pending=()=>{online=host && wantOnline && Linked;if(!host && !ValidPort(port))port="7777";start();};pendingAt=Time.unscaledTime+.45f;
         }
         // Runs what a board started, once the bell has been heard. Called every frame the menu is up.
         void StartPending()
@@ -118,10 +129,10 @@ namespace Minnow
                     Add("JOIN",()=>Begin(()=>Connect(false)));break;
                 case Page.Practice:
                     foreach(var row in Lessons)if(row.name!="NORTHBOUND" || HasNorthbound)
-                        {string name=row.name;Add(name,()=>tab=Array.FindIndex(Lessons,l=>l.name==name));}
+                        {string name=row.name;Add(name,()=>Pick(Array.FindIndex(Lessons,l=>l.name==name)));}
                     break;
                 case Page.Settings:
-                    Add("KEYS",()=>tab=0);Add("VIEW",()=>tab=1);Add("SOUND AND HUD",()=>tab=2);break;
+                    Add("KEYS",()=>Pick(0));Add("VIEW",()=>Pick(1));Add("SOUND AND HUD",()=>Pick(2));break;
             }
         }
         // The practice boards, and what the panel says about each.
@@ -317,6 +328,7 @@ namespace Minnow
             GUILayout.Space(10);
             OnlineChoice("Get a join code for friends");
             if(Press("Start with friends"))Begin(host,true);
+            if(lesson.name=="FISHING" && Press("Learn to fish with friends"))Begin(HostTrial,true); // The schools that stay put.
             if(lesson.name=="ICE STRAIT" && Press("Start on the Blue Heron with friends"))Begin(()=>HostIceTrial(true),true);
             GUILayout.Space(10);
             JoinFields();

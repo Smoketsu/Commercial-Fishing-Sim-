@@ -55,6 +55,10 @@ namespace Minnow
                 yield return new WaitForSecondsRealtime(.3f);
                 yield return Picture(name);
             }
+            // Boxes left empty on another page must not stop a start from the first page, which does not show them.
+            foreach(string name in new[]{"port","joinPort","skipper"})Field(name).SetValue(trial,"");
+            turn.Invoke(trial,new[]{System.Enum.Parse(pages,"Home")});
+            foreach(string name in new[]{"port","joinPort","skipper"})Assert.That(Field(name).GetValue(trial),Is.Not.EqualTo(""),name);
             scene.Ring(FieldAudio.Load("Bell"),0);
             yield return new WaitForSecondsRealtime(.3f);
             yield return Picture("Rung");

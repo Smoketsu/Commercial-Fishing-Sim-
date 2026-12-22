@@ -28,28 +28,36 @@ namespace Minnow
         static int shownAt=-10;                                  // Last frame the key page was drawn.
         /// <summary>The game key that is waiting for a new key, or null. It stops waiting when the key page is no longer shown.</summary>
         public static string Waiting=>asked!=null && Time.frameCount-shownAt<3?asked:null;
-        /// <summary>A key is being chosen, or was a moment ago. Menus must not act on that press as well.</summary>
-        public static bool Busy=>Waiting!=null || Time.frameCount-chosenAt<3;
+        /// <summary>A key is being chosen, or the last press is still held. Menus must not act on that press as well.</summary>
+        public static bool Busy=>Waiting!=null || muted.Count>0 || Time.frameCount-chosenAt<3;
         static int chosenAt=-10;                                 // Frame of the last choice.
         /// <summary>What to tell the player about the last change. Empty when there is nothing to say.</summary>
         public static string Note {get;private set;}="";
         public static bool Changed=>map.Changed;
 
         static bool Known(string name)=>Enum.TryParse<Key>(name,out var key) && key!=Key.None &&
-            Enum.IsDefined(typeof(Key),key) && key.ToString()==name; // No numbers, and no second names for a key.
+            Enum.IsDefined(typeof(Key),key) && key.ToString()==name && // No numbers, and no second names for a key.
+            key!=Key.LeftMeta && key!=Key.RightMeta;             // Windows keeps its own key, which goes by several names.
         public static void On()
         {
             if(on)return;
             on=true;asked=null;Note="";down.Clear();muted.Clear();
             map=KeyMap.Load(PlayerPrefs.GetString(Pref,""),Known);
             Apply();
-            InputSystem.onEvent+=Swap;
+            if(Keyboard.current!=null)foreach(var key in Keyboard.current.allKeys)if(key!=null && key.isPressed)down.Add(key.keyCode);
+            InputSystem.onEvent+=Swap;InputSystem.onDeviceChange+=Released;
         }
         public static void Off()
         {
             if(!on)return;
             on=false;asked=null;
-            InputSystem.onEvent-=Swap;
+            InputSystem.onEvent-=Swap;InputSystem.onDeviceChange-=Released;
+        }
+        // Unity lets go of every key without an event when the window loses focus or the keyboard is unplugged.
+        static void Released(InputDevice device,InputDeviceChange change)
+        {
+            if(device is Keyboard && change is InputDeviceChange.SoftReset or InputDeviceChange.HardReset or InputDeviceChange.Removed or InputDeviceChange.Disconnected)
+                {down.Clear();muted.Clear();}
         }
         static void Apply()
         {
@@ -81,7 +89,7 @@ namespace Minnow
             string other=null;                                   // Whose key this was, when it was taken.
             foreach(var row in KeyMap.Rows)if(row.Name!=game && map.For(row.Name)==name)other=row.Job;
             string old=For(game);                                // How the key being given up is written.
-            if(!map.Set(game,name)){Note=key.displayName+" is used by the menus. Pick another key.";return;}
+            if(!Known(name) || !map.Set(game,name)){Note=key.displayName+" is used by the menus. Pick another key.";return;}
             asked=null;Note=other==null?"":other+" is now on "+old+".";
             muted.UnionWith(now);                                // Keys held through the change would turn into other keys.
             Keep();

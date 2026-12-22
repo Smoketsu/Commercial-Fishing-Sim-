@@ -69,7 +69,9 @@ namespace Minnow
             Check(FirstTrip.Titles.Length==(int)TripStep.Done,"titles");
             foreach(TripStep step in Enum.GetValues(typeof(TripStep)))
                 Check(FirstTrip.Advice(step,true,true,null,default,false,0,false,"Mate 1").Length>9 && FirstTrip.Advice(step,false,false,RodPhase.Dip,default,true,1,true,"Mate 1").Length>9,"advice for "+step);
-            string Ice(bool open,int loose)=>FirstTrip.Advice(TripStep.Ice,true,true,null,default,open,loose,false,"Mate 1");
+            // open: the lid is up. loose: fish on the deck. count: fish in the box.
+            string Ice(bool open,int loose,byte count=0)=>FirstTrip.Advice(TripStep.Ice,true,true,null,new CatchHold{Count=count},open,loose,false,"Mate 1");
+            Check(Ice(true,1,4).Contains("add ice") && Ice(true,1,3).StartsWith("Press R by the fish"),"a full box takes no fifth fish");
             Check(Ice(false,0).StartsWith("Open the green ice chest with E") && Ice(true,0).Contains("add ice") &&
                 Ice(false,1).StartsWith("Press R by the fish") && Ice(true,1).StartsWith("Press R by the fish"),"no fish to pick up, so see to the chest");
         }
