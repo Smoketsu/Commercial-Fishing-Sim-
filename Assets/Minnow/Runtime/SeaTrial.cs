@@ -42,7 +42,7 @@ namespace Minnow
 #endif
         public const ushort NetPracticeProtocol=21;
         public const ushort LinePracticeProtocol=22;
-        public const ushort HeronPracticeProtocol=25;
+        public const ushort HeronPracticeProtocol=26;
 
         void Awake()
         {
