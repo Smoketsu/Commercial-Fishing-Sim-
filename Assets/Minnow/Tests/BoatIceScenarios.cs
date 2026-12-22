@@ -63,6 +63,28 @@ namespace Minnow
             }
         });
 
+        // A deck full of broken ice stops strikes that would land on it, not the ones that fall straight into the sea.
+        static void BoatIceFull()=>BothBoats(()=>
+        {
+            var w=IcyTrip(out _);var plan=BoatIce.Plan;
+            for(int i=0;i<plan.Patches.Length;i++)w.Ice.Place(i,2*plan.Bite);
+            for(int k=0;k<IceField.Slots-1;k++)w.Ice.Loose[k]=new Chunk{Grams=5000,S=0,F=k*.6-12,Glide=9};
+            int landed=0; // Strikes that owe a slot on deck. One slot is free.
+            for(int i=0;i<plan.Patches.Length;i++)
+            {
+                bool sea=Math.Abs(plan.Patches[i].S)>=plan.Half(plan.Patches[i].F);
+                Check(w.Ice.Strike(i)==(sea || landed++==0?Icing.Hit.Broke:Icing.Hit.Choked),"Full deck, "+plan.Patches[i].Id);
+            }
+            Check(landed>1,"Nothing lands on deck");
+            for(int t=0;t<IceField.FallTicks;t++)w.Ice.Step(0,0);
+            // The smallest piece a strike can leave can still be aimed at and broken.
+            int port=Array.FindIndex(plan.Patches,x=>x.Id=="PR2");V feet=new V((float)plan.Patches[port].S+1,0,(float)plan.Patches[port].F);
+            w.Ice.Place(port,IceField.Skin-w.Ice.Attached[port]);
+            Check(IceGuide.Aim(w.ShowIce(1,1),feet,270,20,1.63f)==port && w.Ice.Strike(port)==Icing.Hit.Broke,"Last 200 g");
+            w.Ice.Place(port,IceField.Skin-1);
+            Check(IceGuide.Aim(w.ShowIce(2,1),feet,270,20,1.63f)==-1 && w.Ice.Strike(port)==Icing.Hit.Bare,"Bare metal");
+        });
+
         static void BoatIceTools()=>BothBoats(()=>
         {
             var w=IcyTrip(out var f);var input=new Command[6];
@@ -73,7 +95,7 @@ namespace Minnow
             Check(w.WorkIce(1,IceAct.TakeMallet)==Reply.TooFar || BoatIce.AtRack(stand),"Took a tool from across the deck");
             Check(w.WorkIce(1,IceAct.Strike,0,0)==Reply.WrongTool && w.WorkIce(9,IceAct.TakeMallet)==Reply.Refused,"Bare hands or a stranger");
             w.Crew[0].Pos=BoatIce.Rack;
-            Check(w.WorkIce(1,IceAct.TakeMallet)==Reply.Done && w.WorkIce(1,IceAct.Lower)==Reply.WrongTool,"Mallet");
+            Check(w.WorkIce(1,IceAct.TakeMallet)==Reply.Done && w.WorkIce(1,IceAct.Lower)==Reply.WrongTool && w.WorkIce(1,IceAct.TakeMallet)==Reply.Refused,"Mallet");
             w.Crew[0].Pos=stand;w.Crew[0].Yaw=YawTo(stand,p.S,p.F)+180;
             Check(w.WorkIce(1,IceAct.Strike,0,0)==Reply.TooFar,"Hit ice behind the back");
             w.Crew[0].Yaw-=180;
@@ -85,6 +107,9 @@ namespace Minnow
             // Anything else that needs the hands puts the tool away.
             w.Line=new Ring{State=RingMode.Held,User=1};Wait(1);
             Check(!w.IceHands[0].Has,"Kept the mallet with the life ring");
+            // The next person in the slot starts without the last one's answer.
+            w.WorkIce(1,IceAct.Strike,0,0);w.Leave(1);w.Join(1);
+            Check(w.IceHands[0].Said==Reply.None,"Kept the last player's answer");
             w.Reset();Check(w.Ice==null && w.WorkIce(1,IceAct.TakeMallet)==Reply.Refused,"Ice after reset");
         });
 
@@ -111,6 +136,8 @@ namespace Minnow
                 Check(lean>0,"Ice belongs on the windward side, starboard here");
                 Minute(open,160,false,out lean);Check(lean<0,"Port side to the wind");
                 Check(Minute(Harbor.Berth,340,true,out _)==0,"Ice at the pier");
+                var tied=IcyTrip(out _);var dock=NavHull(Harbor.Berth);tied.Tick(new Command[6],dock,dock,sea);
+                Check(tied.IceSpray==0,"Spray at the pier");
                 // One person striking has to win against the worst weather, with time over to fish.
                 double strike=BoatIce.Plan.Bite*50.0/IceTrial.Swing*60; // Grams a minute.
                 Check(storm<strike*.35 && storm>strike*.08,$"Storm {storm} against {strike} struck a minute");

@@ -14,7 +14,7 @@ namespace Minnow.Icing
             int best = -1; float close = -2;
             for (int i = 0; i < s.Attached.Length; i++)
             {
-                if (s.Attached[i] <= IceField.Skin || !BoatIce.InReach(feet, yaw, i)) continue;
+                if (s.Attached[i] < IceField.Skin || !BoatIce.InReach(feet, yaw, i)) continue;
                 var p = BoatIce.Plan.Patches[i];
                 float dot = V.Dot(look, V.Normalize(new V((float)p.S, (float)p.U, (float)p.F) - feet - V.UnitY * eye)); // 1 straight ahead
                 if (dot > close) { close = dot; best = i; }

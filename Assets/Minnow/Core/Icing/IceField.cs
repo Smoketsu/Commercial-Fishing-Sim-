@@ -49,7 +49,7 @@ namespace Minnow.Icing
     {
         public const int
             Bite = 5000,             // g broken by one good strike
-            Skin = 200,              // g or less counts as bare metal
+            Skin = 200,              // less than this many g counts as bare metal
             Slots = 40,              // most separate heaps on deck
             FallTicks = 20;          // ticks between the crack and the ice landing
         public const double
@@ -118,14 +118,17 @@ namespace Minnow.Icing
 
         int FreeSlots { get { int n = 0; foreach (var c in Loose) if (c.Grams == 0) n++; return n; } }
 
+        // This patch's ice falls straight into the sea, so it needs no landing slot. A swinging pot may come back inboard first.
+        bool Outboard(int i) => i != Plan.Pot && Math.Abs(Plan.Patches[i].S) >= Plan.Half(Plan.Patches[i].F);
+
         // One mallet strike. most limits the grams, 0 for this boat's usual bite. Only the WS-01 table check uses another value.
         public Hit Strike(int i, int most = 0)
         {
             if (most == 0) most = Plan.Bite;
             if (Attached[i] < Skin) return Hit.Bare;
             int waiting = 0;                                   // patches already owed a landing slot
-            for (int k = 0; k < Attached.Length; k++) if (k != i && Cracked[k] > 0) waiting++;
-            if (FreeSlots <= waiting) return Hit.Choked;
+            for (int k = 0; k < Attached.Length; k++) if (k != i && Cracked[k] > 0 && !Outboard(k)) waiting++;
+            if (!Outboard(i) && FreeSlots <= waiting) return Hit.Choked;
             int g = Math.Min(most, Attached[i]);               // g coming off
             if (Attached[i] - g < Skin) g = Attached[i];
             Attached[i] -= g;

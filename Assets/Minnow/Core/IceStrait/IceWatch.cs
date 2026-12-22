@@ -25,7 +25,7 @@ namespace Minnow
             Array.Clear(IceHands, 0, 6);
         }
         partial void ResetIce() => FitIce(false);
-        partial void StowTool(int slot) { if (slot >= 0 && IceHands[slot].Has) { IceHands[slot] = default; IceChanged = true; } }
+        partial void StowTool(int slot) { if (slot >= 0) { IceHands[slot] = default; IceChanged = true; } }
 
         // A player's order. patch and revision: the ice they aimed at and the strikes it had taken on their screen.
         public Reply WorkIce(ulong id, IceAct act, int patch = 0, int revision = 0)
@@ -48,6 +48,7 @@ namespace Minnow
             {
                 case IceAct.TakeMallet:
                 case IceAct.TakePusher:
+                    if (h.Has) return Reply.Refused; // A second take would skip the wait between swings.
                     if (!BoatIce.AtRack(s.Pos)) return Reply.TooFar;
                     h = new IceHand { Has = true, Tool = act == IceAct.TakeMallet ? Tool.Mallet : Tool.Pusher, Since = 255 };
                     return Reply.Done;
@@ -88,7 +89,8 @@ namespace Minnow
                 IceSpray = iceSky.Thrown(f.Heading, speed);
             }
             // Nothing freezes on at the pier, so a crew never leaves with a load they did not earn.
-            if (Inlet.Range(f.Origin, Harbor.Berth) > 40) Ice.Grow(iceSky, f.Heading, speed);
+            if (Inlet.Range(f.Origin, Harbor.Berth) <= 40) IceSpray = 0;
+            else Ice.Grow(iceSky, f.Heading, speed);
             for (int i = 0; i < 6; i++)
             {
                 ref IceHand h = ref IceHands[i];
