@@ -10,6 +10,12 @@ namespace Minnow
         bool Leg(V a,V b,float pad);
         bool Beam(V a,V b,float depth);
         void Move(Population sea,V boat,float throttle,float speed);
+        // The rest is used when the main game sails here, see Region.
+        float Clearance(V p);              // Metres of open water to the nearest shore, negative on land.
+        Population Open(int seed);         // The day's schools for the main game. Rods must not reach net or bottom fish.
+        Bank[] Banks {get;}                // Named habitat drawn on the chart.
+        BottomGround[] Bottom {get;}       // Longline grounds. May be empty.
+        HerringGround[] Herring {get;}     // Net grounds. May be empty.
     }
     public sealed partial class Watch
     {
@@ -116,6 +122,29 @@ namespace Minnow
         }
         // Species 2 exists only as a local tag. No mutation of the shared StockKind enum.
         public const StockKind Ribbon=(StockKind)2;
+        float IPracticeWater.Clearance(V p)=>Clearance(p);
+        // The mackerel and the two feeding herring schools, in the order Spawn makes them.
+        public Bank[] Banks {get;}={
+            new Bank("Inside bells",Habitat.Cove,P(647,800).X,P(647,800).Z,48),
+            new Bank("Outer rib",Habitat.Offshore,P(1675,1000).X,P(1675,1000).Z,85),
+            new Bank("West lip",Habitat.Headland,P(1478,1020).X,P(1478,1020).Z,40)};
+        public BottomGround[] Bottom {get;}={};
+        public HerringGround[] Herring {get;}={
+            new HerringGround("Outer rib",P(1675,1000).X,P(1675,1000).Z,32),
+            new HerringGround("West lip",P(1478,1020).X,P(1478,1020).Z,32)};
+        // Rods only ever land mackerel, so the herring here are for nets.
+        public Population Open(int seed)
+        {
+            var sea=Spawn(seed);
+            foreach(var s in sea.Groups)s.netOnly=s.Species==Ribbon;
+            // The feeding schools stay over their charted grounds. The practice lets them roam further.
+            foreach(var (school,ground) in new[]{(2,0),(4,1)}) // Numbers in Groups and in Herring.
+            {
+                var s=sea.Groups[school];
+                s.den=Herring[ground].Point;s.range=HerringGround.Width*.75f;s.Center=Position(s,0);
+            }
+            return sea;
+        }
         internal Population Spawn(int seed)
         {
             uint r=unchecked((uint)seed*2654435761u);
@@ -136,6 +165,7 @@ namespace Minnow
         {
             float a=s.phase+tick*Motor.Dt*s.cruise;
             float u=Cos(a),v=Sin(a);
+            if(s.range>0)return s.den+s.range*new V(u,0,.8f*v); // Set by Open only.
             switch(s.Id)
             {
                 case 1:return P(647+48*u,800+32*v);

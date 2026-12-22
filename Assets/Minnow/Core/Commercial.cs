@@ -44,7 +44,7 @@ namespace Minnow
         public static int Target(int period,int seats)
         {
             if(seats<2 || seats>6 || period<1 || period>3)throw new ArgumentOutOfRangeException();
-            return period==1?Harbor.Target(seats):(period==2?1600:2300)*(70+15*(seats-2))/100;
+            return Contracts.Quota(period)*(70+15*(seats-2))/100;
         }
         public static bool Allowed(Installation item,int cleared,Func<Installation,bool> owns)
         {

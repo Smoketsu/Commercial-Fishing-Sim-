@@ -1,0 +1,19 @@
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    public sealed partial class Region
+    {
+        // Water of the current region. Null in Gull Inlet, whose depth, coast and schools are built into Grounds.cs.
+        internal static IPracticeWater Water {get;private set;}
+        static partial void Fill()
+        {
+            Water=Now.Id switch
+            {
+                RegionId.BellBank=>BellWater.Map,
+                _=>null
+            };
+            if(Water!=null)Coast=Water.Clearance;
+        }
+    }
+}
