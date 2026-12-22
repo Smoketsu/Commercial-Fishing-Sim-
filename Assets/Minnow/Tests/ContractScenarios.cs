@@ -143,7 +143,7 @@ namespace Minnow
                     WalkShore(map.Clearance,NeedleArt.Rim(stack));
                     SailAt(map.Clearance,stack.Point+Soundings.Unit(70)*(stack.Radius+60),stack.Point);
                 }
-                foreach(var goal in new[]{NeedleSound.Lighthouse,ChartedWater.P(700,-50),ChartedWater.P(700,1100),ChartedWater.P(2200,800)})SailAt(map.Clearance,ChartedWater.P(850,480),goal);
+                foreach(var goal in new[]{ChartedWater.P(1115,580),ChartedWater.P(700,-50),ChartedWater.P(700,1100),ChartedWater.P(2200,800)})SailAt(map.Clearance,ChartedWater.P(850,480),goal);
                 // Every ground is deep, clear of rock, and at most one turn away from the quay.
                 void Reach(V p,string name,float room)
                 {
@@ -158,8 +158,24 @@ namespace Minnow
                 foreach(var g in map.Bottom)Reach(g.Point,g.Name,80);
                 foreach(var b in map.Banks)Reach(b.Point,b.Name,40);
                 // The scenery stands on the land the rules know, and leaves the sea open.
-                foreach(var p in new NeedleArt().Faces.Values.SelectMany(f=>f))
-                    if(p.Y>.5f && map.Shore(p)>3)throw new Exception("scenery over open water "+ChartedWater.EN(p));
+                // Every part has a surface, its lists match, and every face looks the way it is lit.
+                var art=new NeedleArt();int faces=0; // faces: triangles in all.
+                foreach(var part in art.Pieces)
+                {
+                    Check(part.Surface==NeedleArt.Lamp || NeedleArt.Surfaces.Contains(part.Surface),"unknown surface "+part.Surface);
+                    Check(part.Points.Count%3==0 && part.Normals.Count==part.Points.Count && part.Uv.Count==part.Points.Count,"lists differ");
+                    for(int i=0;i<part.Points.Count;i+=3,faces++)
+                    {
+                        V a=part.Points[i],across=V.Cross(part.Points[i+1]-a,part.Points[i+2]-a); // First corner, and the way the face looks.
+                        for(int k=0;k<3;k++)
+                        {
+                            V p=part.Points[i+k];
+                            if(!(V.Dot(across,part.Normals[i+k])>0))throw new Exception("face lit from behind "+ChartedWater.EN(p));
+                            if(p.Y>.5f && map.Shore(p)>3)throw new Exception("scenery over open water "+ChartedWater.EN(p));
+                        }
+                    }
+                }
+                Check(faces>150000 && faces<300000,"scenery of "+faces+" triangles");
                 var w=new Watch();w.StartTrip(5);w.FitLine(true);w.EnableGrounds(5);
                 Check(w.Grounds.Groups.Count(g=>g.Species==StockKind.Cod)==3 && w.Grounds.Groups.Count(g=>g.Species==StockKind.Halibut)==2 &&
                     w.Grounds.Patch(w.Grounds.Groups[1].Center)==1,"schools");

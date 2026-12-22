@@ -58,7 +58,7 @@ In the company game the contract picks the region. The host switches as the trip
 - Three cod grounds and two halibut grounds. The nearest cod are 190 m from the quay, and the nearest halibut 730 m, which is under three minutes at 4.6 m/s. Mackerel for the rods sit beside them. `Share` is 90, worked out from the chart, not measured with players.
 - A scripted crew sets and hauls one line on every ground in `Tools/Longline`.
 - The map is data: [NeedleSound.cs](../Assets/Minnow/Core/NeedleSound.cs) lists coasts, needles and grounds, and [ChartedWater.cs](../Assets/Minnow/Core/ChartedWater.cs) turns any such list into water. A new region can use it instead of writing its own water.
-- [NeedleArt.cs](../Assets/Minnow/Core/NeedleArt.cs) builds the cliffs, needles, lighthouse and works from the same map, so scenery and shore cannot drift apart. It needs no imported art and no scene change.
+- [NeedleArt.cs](../Assets/Minnow/Core/NeedleArt.cs) builds the cliffs, needles, lighthouse and works from the same map, so scenery and shore cannot drift apart. Columns are thin and detailed round the harbor and broader farther out. The same file paints its 18 surfaces, which are baked when the scene is generated, so **generate the scene again** or the coast stays plain grey. Astra designed the harbor and the first needle.
 
 ## Kit for the contract
 
@@ -84,14 +84,15 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `Region.Fend`, `Shoal` | Region.cs | Turns the boat away from reefs and marks, and when to warn on screen |
 | `BellPractice.Visit`, `Present` | BellPractice.Visit.cs | Builds Bell Bank's coast for the main game, and moves its buoys, bells and quay |
 | `SeaTrial.bellSurfaces` | SeaTrial.Region.cs | Textures of Bell Quay, set when the scene is generated |
-| `NeedleSound.Map`, `Pier`, `Lighthouse` | NeedleSound.cs | The region's water, its pier outline, and where the lighthouse stands |
+| `NeedleSound.Map`, `Pier` | NeedleSound.cs | The region's water, and its pier outline |
 | `ChartedWater.Land`, `Stacks` | ChartedWater.cs | Coast outlines, and round rocks with `Radius` at the waterline and `Tall` above it, in metres |
 | `ChartedWater.Bottom`, `Herring`, `Banks` | ChartedWater.cs | Longline, net and rod grounds. The first of each list is the easiest |
 | `ChartedWater.Floor` | ChartedWater.cs | Depth away from the shores, metres |
 | `ChartedWater.Clearance`, `Shore` | ChartedWater.cs | Metres to the nearest coast, rock or chart edge, and the same without the edges |
-| `NeedleArt.Faces` | NeedleArt.cs | Scenery triangles, one list for each colour |
-| `NeedleArt.Ground`, `Rim`, `Noise` | NeedleArt.cs | Height of the land, a needle's outline for its wall, and the smooth noise that shapes both |
-| `NeedleArt.Lamp`, `Grass` | NeedleArt.cs | The colour that glows, and the only one with soft shading |
+| `NeedleArt.Pieces` | NeedleArt.cs | Scenery meshes. Each has a `Surface`, and `Points`, `Normals` and `Uv` with three entries for every triangle |
+| `NeedleArt.Surfaces`, `Maps`, `Lamp` | NeedleArt.cs | Names of the 18 textured surfaces, the maker of one surface's colour, normal and mask maps, and the colour that glows |
+| `NeedleArt.Rim` | NeedleArt.cs | A needle's outline for its wall |
+| `SeaTrial.needleSurfaces` | SeaTrial.Region.cs | The baked materials, in the order of `NeedleArt.Surfaces` |
 | `NeedleView.Visit` | NeedleView.cs | Builds the coast in the game, with walls that stop boats and swimmers |
 | `SeaTrial.coast`, `coastOf` | SeaTrial.Region.cs | The coast on show, and the region it was built for |
 | `Commercial.KitFor` | Commercial.cs | The kit for a contract's fish, or the captain's last pick |

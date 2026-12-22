@@ -8,7 +8,6 @@ namespace Minnow
     public sealed class NeedleSound : ChartedWater
     {
         public const string Id="q3.needle-sound.01";
-        public static readonly V Lighthouse=P(985,560); // On the island's western shoulder, seen through the needles.
         public static readonly V[] Pier={P(130,283),P(213.68f,283),P(213.68f,317),P(130,317)}; // Same quay face as every charted region.
         public static readonly NeedleSound Map=new NeedleSound(); // Below Pier, which it uses.
         // Coasts run past the chart on three sides, so no edge shows. The way out is east.
