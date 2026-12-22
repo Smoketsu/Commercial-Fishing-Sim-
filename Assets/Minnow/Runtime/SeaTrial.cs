@@ -300,6 +300,7 @@ namespace Minnow
             ShareNet();
             ShareLine();
             ShareHaul();
+            ShareThreat();
             ShareShip();
             ShareTow();
         }
@@ -396,6 +397,7 @@ namespace Minnow
             if(lineKitView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))lineKitView.Hide();
             if(haulView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))haulView.Hide();
             if(launchDrawn && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))HideLaunch();
+            if(sharks!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))sharks.Hide();
             // In port a new report may arrive just before or after its snapshot. Keep the quay up between them.
             var place=ScreenState==PortView.Waiting && latest.DayClock<0 && board!=null && board.Stage!=TripStage.Sailing?PortView.Desk:ScreenState;
             if(inlet)
@@ -477,6 +479,7 @@ namespace Minnow
             if(NetAboard)ShowNet();
             else if(netRigView!=null){netRigView.Dispose();netRigView=null;} // Puts the two aft port rods back.
             ShowHaul();
+            ShowThreat();
             ShowLine();
             ShowLaunch();
             EngineeringView(stalled);

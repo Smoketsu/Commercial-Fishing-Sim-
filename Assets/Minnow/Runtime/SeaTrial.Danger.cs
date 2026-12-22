@@ -121,6 +121,8 @@ namespace Minnow
                 Notice(r.Spatial ? $"Squall core in {seconds}s · from {r.Bearing:000}° · Alter course or brace · Q":
                     $"Squall {seconds}s · {r.Bearing:000}° · {response}",honey,eta/(Motor.Dt*Danger.Warning));
             }
+            string menace=ThreatNotice(out float remains);
+            if(menace!=null)Notice(menace,honey,remains);
             if(Powered && others==0)
             {
                 var supply=bench.Power;
@@ -148,6 +150,8 @@ namespace Minnow
         void DangerPins(Sailor self,int others)
         {
             var water=latest.Risk.Water;
+            if(ThreatNotice(out _)!=null && sharks!=null && sharks.Spot(eyes.transform,out var fin))
+                PinWorld(fin,"Sharks",honey); // fin: just above the one nearest the middle of the view.
             for(int i=0;i<6;i++)
             {
                 var s=latest.At(i);
