@@ -3,11 +3,12 @@ using System.Collections.Generic;
 using static System.MathF;
 using V=System.Numerics.Vector3;
 using V2=System.Numerics.Vector2;
+using V4=System.Numerics.Vector4;
 
 namespace Minnow
 {
     // One blow to a hull, from ice or anything else. The host decides it. Every player's game draws the same dent from it.
-    // Drawing only: collision shapes and leaks do not read this.
+    // Drawing only: collision shapes and leaks do not read this. HullBlows keeps the hits of a trip.
     public readonly struct HullHit
     {
         public readonly V Point;      // Where it struck, deck metres. May be off the plating: the dent goes to the nearest plate.
@@ -30,20 +31,21 @@ namespace Minnow
     {
         public readonly List<V> Points=new List<V>(),Normals=new List<V>(); // Corners and which way each one faces.
         public readonly List<V2> Uv=new List<V2>();                         // Place of each corner in the paint picture.
+        public readonly List<V4> Tangents=new List<V4>();                   // Way the paint picture runs at each corner. Empty when not needed.
         public List<int>[] Parts=Array.Empty<List<int>>();                  // Three corners a triangle, one list per material.
     }
 
-    // shortcut: every hit cuts fresh triangles, up to about 60,000, and hits on one spot add up. Cap the number and depth when damage stays between trips.
     // Bends plating around one hit, and works out where paint is scraped off.
     public sealed class HullDent
     {
         const float Crush=2.5e6f;       // Joules that bend in one cubic metre of plating and frames. Trial value for a small steel ship.
         const float Spread=2.8f;        // Half width of a dent against its depth.
-        const float Deepest=.5f;        // Metres, before the extra hollow between frames and the split. The Northbound's cabins begin 0.8 m inside her plates.
+        const float Deepest=.45f;       // Metres, before the extra hollow between frames and the split. The Northbound's rooms begin 0.7 m inside her plates.
         const float Tears=.3f;          // Depth in metres from which the plating splits.
         const float Frame=.6f;          // Metres between the frames behind the plates.
         const float Margin=1.2f;        // Area the scar picture covers, against the dent itself.
         const float Reach=1.5f;         // Area that is reshaped, against the dent itself. Holds the raised rim.
+        const int Pieces=150000;        // Most corners that one hit may add to one mesh. A real hit adds about a tenth of this.
         const float Plate=.15f;         // Narrower faces are trim. A dent is never centred on those.
 
         public readonly float Depth;    // Deepest point, metres.
@@ -52,6 +54,7 @@ namespace Minnow
         public readonly V Out,Along,Across; // Straight out of the hull, the way it slid, and across that. One metre long each.
         readonly float slide;           // 0 for a square blow, near 1 for a glancing one.
         readonly float fine;            // Longest edge left inside the dent, metres.
+        readonly bool across;           // The plating lies across the boat, as the stern does, so its frames are spaced sideways.
         readonly int seed;              // Same hit, same crumple, on every computer.
 
         // skins: all drawn meshes near the hit, not yet dented by it.
@@ -65,20 +68,22 @@ namespace Minnow
                 float area=n.Length(),edge=Sqrt(Max((b-a).LengthSquared(),Max((c-b).LengthSquared(),(a-c).LengthSquared()))); // Twice the area, and the longest side.
                 if(area<Plate*edge)continue;
                 n/=area;
-                if(V.Dot(n,s.Normals[part[i]])<0)n=-n;                       // Some faces are wound inside out.
-                if(n.X*a.X+n.Z*Max(0,a.Z)<=0 || Abs(n.Y)>.7f || V.Dot(n,hit.Push)>.1f)continue; // Inside face, deck, or facing away.
+                // Parts of the model are inside out, so out is simply away from the middle line of the boat.
+                if(V.Dot(n,a-new V(0,-1,Math.Clamp(a.Z,-10,8)))<0)n=-n;
+                if(n.Y>.7f || V.Dot(n,hit.Push)>.1f)continue; // Deck, or facing away.
                 V at=Nearest(hit.Point,a,b,c);
                 float gap=V.DistanceSquared(at,hit.Point);
                 if(gap<nearest){nearest=gap;Middle=at;Out=n;}
             }
             V skim=hit.Push-Out*V.Dot(hit.Push,Out); // Part of the motion that runs along the plating.
             slide=Min(1,skim.Length());
-            Along=slide>.05f?V.Normalize(skim):V.Normalize(V.Cross(V.UnitY,Out));
+            Along=slide>.05f?V.Normalize(skim):V.Normalize(V.Cross(Abs(Out.Y)>.9f?V.UnitX:V.UnitY,Out));
             Across=V.Cross(Out,Along);
             // A dish this shape holds about 1.4 x depth x half width squared.
             Depth=Min(Deepest,Cbrt(hit.Energy/Crush/(1.4f*Spread*Spread)));
             Wide=Depth*Spread;Long=Wide*(1+1.1f*slide);
             fine=Math.Clamp(Wide/12,.05f,.09f);
+            across=Abs(Out.Z)>.8f;
             seed=(int)Round(Middle.X*50)*73856093^(int)Round(Middle.Y*50)*19349663^(int)Round(Middle.Z*50)*83492791;
         }
 
@@ -112,8 +117,8 @@ namespace Minnow
         }
         // 0 at the middle of the dent, 1 at its uneven edge.
         float Edge(V q)=>Sqrt(q.X*q.X+q.Y*q.Y)*(1+.13f*Noise(q.X*2.2f+7,q.Y*2.2f,1));
-        // 1 on a frame, 0 halfway between two. z: deck metres.
-        static float Rib(float z)=>Pow(Abs(Cos(PI*z/Frame)),6);
+        // 1 on a frame, 0 halfway between two. p: deck metres.
+        float Rib(V p)=>Pow(Abs(Cos(PI*(across?p.X:p.Z)/Frame)),6);
         // How open the split is at a place, from 0 to 1.
         float Split(V q)
         {
@@ -138,10 +143,10 @@ namespace Minnow
             if(e<1)
             {
                 dish=Pow(1-Pow(e,1.7f),1.35f)*(1-.38f*slide*(q.X+1)/2); // Deepest where it first struck, shallower where it slid off.
-                sag=.17f*(1-Rib(p.Z))*Sqrt(1-e);
+                sag=.17f*(1-Rib(p))*Sqrt(1-e);
                 fold=.16f*(Abs(Noise(q.X*3.1f+1,q.Y*2.6f,5))-.35f)*4*dish*(1-dish);
             }
-            return reach*(Depth*(dish+sag+fold+rim)+(.13f-.09f*Rib(p.Z))*Split(q));
+            return reach*(Depth*(dish+sag+fold+rim)+(.13f-.09f*Rib(p))*Split(q));
         }
 
         // Cuts the plating into small enough pieces, then bends it.
@@ -170,13 +175,14 @@ namespace Minnow
             float length=V.Distance(a,b); // Metres.
             if(length<=fine)return false;
             V u=Local(a),v=Local(b);      // Both ends in the dent's axes.
-            if(Max(u.Z,v.Z)<-1.3f)return false;
-            u.Z=v.Z=0;
+            u.Z*=Reach/1.3f;v.Z*=Reach/1.3f; // Decks and bulkheads run far into the boat. Cut only their ends at the plating.
             V way=v-u;                    // From one end to the other.
             // How far along the edge its closest point to the middle lies, from 0 to 1.
             float t=way.LengthSquared()<1e-9f?0:Math.Clamp(-V.Dot(u,way)/way.LengthSquared(),0,1);
             float near=(u+way*t).Length(); // Closest the edge comes to the middle, 1 at the edge of the dent.
-            return near<Reach && length>fine*(1+5*Max(0,near-1.1f));
+            // The allowed length grows without end towards Reach. With a sudden limit there, a long edge just outside it is
+            // never cut, and the triangles beside it are halved for ever.
+            return near<Reach && length>fine*(1+2*Max(0,near-1.1f)/(Reach-near));
         }
         void Refine(HullSkin s)
         {
@@ -190,9 +196,11 @@ namespace Minnow
                 s.Points.Add((s.Points[a]+s.Points[b])*.5f);
                 s.Normals.Add(n.LengthSquared()<1e-8f?s.Normals[a]:V.Normalize(n));
                 s.Uv.Add((s.Uv[a]+s.Uv[b])*.5f);
+                if(s.Tangents.Count>0){V4 t=(s.Tangents[a]+s.Tangents[b])*.5f;t.W=s.Tangents[a].W;s.Tangents.Add(t);}
                 return m;
             }
             var open=new Stack<(int a,int b,int c)>(); // Triangles still to check.
+            int most=s.Points.Count+Pieces;            // Corners at which it stops cutting, whatever the model looks like.
             for(int k=0;k<s.Parts.Length;k++)
             {
                 var source=s.Parts[k];var done=new List<int>(source.Count); // Triangles before and after.
@@ -205,7 +213,7 @@ namespace Minnow
                         V p=s.Points[a],q=s.Points[b],r=s.Points[c];
                         // Squared length of each edge, 0 when it is short enough. Always cut the longest one that needs it.
                         float ab=Coarse(p,q)?V.DistanceSquared(p,q):0,bc=Coarse(q,r)?V.DistanceSquared(q,r):0,ca=Coarse(r,p)?V.DistanceSquared(r,p):0;
-                        if(ab==0 && bc==0 && ca==0){done.Add(a);done.Add(b);done.Add(c);}
+                        if(ab==0 && bc==0 && ca==0 || s.Points.Count>most){done.Add(a);done.Add(b);done.Add(c);}
                         else if(ab>=bc && ab>=ca){int m=Middle(a,b);open.Push((a,m,c));open.Push((m,b,c));}
                         else if(bc>=ca){int m=Middle(b,c);open.Push((b,m,a));open.Push((m,c,a));}
                         else{int m=Middle(c,a);open.Push((c,m,b));open.Push((m,a,b));}
@@ -230,7 +238,7 @@ namespace Minnow
                     for(int j=0;j<3 && take;j++)
                     {
                         V q=Local(s.Points[part[i+j]]);
-                        take=Abs(q.X)<Margin && Abs(q.Y)<Margin && q.Z>-Deepest-.35f && V.Dot(s.Normals[part[i+j]],Out)>.12f;
+                        take=Abs(q.X)<Margin && Abs(q.Y)<Margin && q.Z>-Deepest-.35f && Abs(V.Dot(s.Normals[part[i+j]],Out))>.12f;
                     }
                     if(!take)continue;
                     for(int j=0;j<3;j++)
@@ -240,14 +248,32 @@ namespace Minnow
                         {
                             made=scar.Points.Count;copies.Add(old,made);
                             V q=Local(s.Points[old]);
-                            scar.Points.Add(s.Points[old]+s.Normals[old]*lift);scar.Normals.Add(s.Normals[old]);
+                            V n=V.Dot(s.Normals[old],Out)<0?-s.Normals[old]:s.Normals[old]; // Outward, also where the model is inside out.
+                            scar.Points.Add(s.Points[old]+n*lift);scar.Normals.Add(n);
                             scar.Uv.Add(new V2(q.X/Margin/2+.5f,q.Y/Margin/2+.5f));
                         }
                         scar.Parts[0].Add(made);
                     }
+                    var ids=scar.Parts[0];int last=ids.Count-3; // The new triangle. Its front must look outward too.
+                    V x=scar.Points[ids[last]],face=V.Cross(scar.Points[ids[last+1]]-x,scar.Points[ids[last+2]]-x);
+                    if(V.Dot(face,Out)<0)(ids[last+1],ids[last+2])=(ids[last+2],ids[last+1]);
                 }
             }
             return scar;
+        }
+
+        // The whole scar picture, wide by high dots of red, green, blue and cover. mask: metal, 255, 0 and smoothness, as HDRP reads it.
+        public byte[] Picture(int wide,int high,out byte[] mask)
+        {
+            var colour=new byte[wide*high*4];mask=new byte[wide*high*4];
+            for(int y=0;y<high;y++)for(int x=0;x<wide;x++)
+            {
+                V c=Scrape((x+.5f)/wide,(y+.5f)/high,out float cover,out float metal,out float smooth);
+                int k=(y*wide+x)*4; // First byte of this dot.
+                colour[k]=(byte)(c.X*255);colour[k+1]=(byte)(c.Y*255);colour[k+2]=(byte)(c.Z*255);colour[k+3]=(byte)(cover*255);
+                mask[k]=(byte)(metal*255);mask[k+1]=255;mask[k+3]=(byte)(smooth*255);
+            }
+            return colour;
         }
 
         // One dot of the scar picture. u, v: from 0 to 1. cover: how much of the paint is gone. metal, smooth: for the material.
@@ -258,7 +284,7 @@ namespace Minnow
             V p=Middle+Along*(q.X*Long)+Across*(q.Y*Wide); // The same place on the plating, deck metres.
             float x=q.X*Long,y=q.Y*Wide,e=Edge(q); // Metres along and across.
             float streak=.5f*Noise(x*1.6f,y*42,6)+.3f*Noise(x*3.5f,y*95,7)+.2f*Noise(x*9,y*9,8); // Long thin scratches.
-            float worn=1.15f-1.25f*e+.55f*Rib(p.Z)*Max(0,1-e)+.75f*streak; // Over 0.5 the steel is bare. Frames hold the plate up to the ice.
+            float worn=1.15f-1.25f*e+.55f*Rib(p)*Max(0,1-e)+.75f*streak; // Over 0.5 the steel is bare. Frames hold the plate up to the ice.
             float split=Split(q); // 1 inside the split.
             float lip=Split(new V(q.X,q.Y+.022f,0))+Split(new V(q.X,q.Y-.022f,0))-2*split; // Bright torn edge.
             cover=Math.Clamp((worn-.42f)/.06f,0,1);
@@ -268,7 +294,7 @@ namespace Minnow
             V colour=V.Lerp(primer*(1+.25f*streak),steel,bare);
             metal=.75f*bare;smooth=.25f+.2f*bare;
             if(lip>.1f){colour=new V(.6f,.6f,.6f);cover=1;metal=.9f;smooth=.5f;}
-            if(split>.35f){colour=new V(.03f,.03f,.034f)+new V(.24f,.21f,.19f)*(Rib(p.Z)>.45f?1:0); // Dark inside, with a frame every so often.
+            if(split>.35f){colour=new V(.03f,.03f,.034f)+new V(.24f,.21f,.19f)*(Rib(p)>.45f?1:0); // Dark inside, with a frame every so often.
                 cover=1;metal=0;smooth=.1f;}
             return V.Clamp(colour,V.Zero,V.One);
         }

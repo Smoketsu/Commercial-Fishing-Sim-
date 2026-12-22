@@ -62,5 +62,72 @@ namespace Minnow
             Strike(6,-V.UnitX,380*tons,out var again);
             Check(square[0].Points.SequenceEqual(again[0].Points),"Two computers would draw different dents");
         }
+        // The list of hits that the host keeps and sends, and a grounding that adds to it.
+        static void HullStrikes()
+        {
+            var push=-V.UnitX;                           // Every blow here comes straight at the starboard side.
+            HullHit At(float z,float energy)=>new HullHit(new V(4.5f,-.5f,z),push,energy);
+            var blows=new HullBlows();
+            Check(!blows.Add(At(0,20000)) && blows.Hits.Count==0,"A soft bump at the pier must not dent");
+            // Her stern swings against the pier when she turns hard beside it.
+            HullHit Swing(float speed)=>HullHit.From(new V(3,-.5f,-17),V.UnitZ*speed,-V.UnitZ,NorthboundHull.DryKg);
+            Check(!blows.Add(Swing(.5f)) && blows.Add(Swing(1.2f)),"The pier must dent her stern at 1.2 m/s and not at half a metre a second");
+            blows.Clear();
+            Check(!blows.Add(new HullHit(V.Zero,push,float.NaN)) && !blows.Add(new HullHit(V.Zero,V.Zero,1e6f)),"Broken hit accepted");
+            Check(blows.Add(At(0,1e6f)) && blows.Add(At(1,5e5f)) && blows.Hits.Count==1 && blows.Hits[0].Energy==1.5e6f,"Hits on one spot must add up");
+            for(int i=0;i<40;i++)Check(blows.Add(At(-16+i*2,1e6f)),"Hit was lost");
+            Check(blows.Hits.Count==HullBlows.Most,"Too many dents");
+            byte[] data=blows.Write(7);
+            var copy=HullBlows.Read(data,out int epoch);
+            Check(epoch==7 && copy.Revision==blows.Revision && copy.Last==blows.Last && copy.Write(7).SequenceEqual(data),"Packet changed the dents");
+            Check(HullBlows.Read(data.Take(data.Length-1).ToArray(),out _)==null && HullBlows.Read(null,out _)==null,"Damaged packet accepted");
+            int before=blows.Revision;blows.Clear();
+            Check(blows.Hits.Count==0 && blows.Revision>before,"Guests must hear that the dents are gone");
+
+            // Every way a hull can be struck: box-shaped ship, blows from port, starboard, astern and below.
+            HullSkin Box()
+            {
+                var s=new HullSkin{Parts=new[]{new List<int>()}};
+                void Face(V middle,V u,V v)              // u, v: from the middle to two sides.
+                {
+                    int k=s.Points.Count;
+                    foreach(var p in new[]{middle-u-v,middle+u-v,middle-u+v,middle+u+v}){s.Points.Add(p);s.Normals.Add(V.Normalize(V.Cross(u,v)));s.Uv.Add(V2.Zero);}
+                    s.Parts[0].AddRange(new[]{k,k+1,k+2,k+1,k+3,k+2});
+                }
+                V x=V.UnitX*4.5f,y=V.UnitY*1.9f,z=V.UnitZ*17,c=-V.UnitY*1.9f; // Half sizes and the middle.
+                Face(c+x,y,z);Face(c-x,z,y);Face(c+z,x,y);Face(c-z,y,x);Face(c-y,x,z);Face(c+y,z,x);
+                Face(new V(0,-.08f,-16.35f),V.UnitZ*.65f,V.UnitX*3.9f); // A deck plate of the Northbound that once took all the memory.
+                return s;
+            }
+            foreach(var outward in new[]{V.UnitX,-V.UnitX,V.UnitZ,-V.UnitZ,-V.UnitY})
+            {
+                var ship=Box();
+                var at=new V(outward.X*5,outward.Y==0?-.5f:-5,outward.Z*17.6f);
+                var dent=new HullDent(new HullHit(at,-outward,1.5e6f),new[]{ship});
+                dent.Apply(ship);
+                Check(ship.Points.Count<60000,"Hit at "+outward+" made "+ship.Points.Count+" corners");
+                Check(V.Dot(dent.Out,outward)>.99f,"Dent went to another side than "+outward);
+                Check(ship.Points.Any(p=>V.Dot(p-dent.Middle,outward)<-.25f && V.Distance(p,dent.Middle)<1),"No dent at "+outward);
+            }
+
+            // Running aground at speed dents the bottom of the Northbound, and of no other boat yet.
+            foreach(var boat in new[]{Boat.Northbound,Boat.TinMinnow})
+            {
+                Deck.Use(boat);
+                try
+                {
+                    var w=new Watch();w.Join(1);
+                    w.Bed=p=>.5f;                        // Half a metre of water everywhere.
+                    var f=new Frame(V.UnitY*.8f,System.Numerics.Quaternion.Identity,V.UnitZ*5,V.Zero,V.Zero);
+                    w.Tick(new Command[6],f,f,sea);
+                    Check(w.Aground,"Not aground");
+                    Check(w.Blows.Hits.Count==(boat==Boat.Northbound?1:0),"Wrong dents after a grounding");
+                    if(boat==Boat.Northbound)Check(w.Blows.Hits[0].Point.Y==Hydro.Keel && w.Blows.Hits[0].Push.Z<-.99f,"Grounding struck the wrong place");
+                    w.Reset();
+                    Check(w.Blows.Hits.Count==0,"Dents outlived the trip");
+                }
+                finally{Deck.Use(Boat.TinMinnow);}
+            }
+        }
     }
 }

@@ -145,6 +145,13 @@ namespace Minnow
             if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
                 SeaTrial.Active.ReadThreat(image);
         }
+        // Dents in the hull. data: a HullBlows, at most 357 bytes and always complete. fresh: a hit just happened.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void HullRpc(byte[] data,bool fresh,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadBlows(data,fresh);
+        }
         // Blue Heron deck. epoch: trial the player sees. click: rises with every press. job, alt: what the press was for.
         [Rpc(SendTo.Server,RequireOwnership=true)]
         public void ShipOrderRpc(int epoch,int click,byte job,bool alt,RpcParams info=default)

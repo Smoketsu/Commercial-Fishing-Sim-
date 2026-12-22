@@ -148,7 +148,7 @@ Code and network:
 | `HeronWatch.Fitted` | Core/HeronWatch.cs | True when the machines run in the main game, which then owns the crew, helm and hull |
 | `HeronWatch.Haul`, `Strapped` | Core/HeronWatch.cs | Crates the next haul brings, and crates per rack already sold to the books |
 | `RailKit.Drum` | Core/LineRig.cs | The Heron's own net. It switches off every rod holder |
-| `HeronPracticeProtocol` = 106 | SeaTrial.cs | Network version of the new practice. Ordinary builds are 100, commercial builds 101 and test companies 104 |
+| `HeronPracticeProtocol` = 106 | SeaTrial.cs | Network version of the new practice. Ordinary builds are 112, commercial builds 113 and test companies 114 |
 | `HeronWire.Layout` = 142 | Core/HeronWire.cs | Version of the machinery packet, and the old practice scene's protocol. Rebuild that scene for all players |
 | `ShipPacket` | Core/HeronShip.cs | About 450 bytes of deck state, and up to 850 with a full trawl bag loose on deck. Sent reliably on every change and otherwise 12 times a second |
 | `practiceBoat`, `shipSeen` | SeaTrial.Heron.cs | The boat hosted for practice, and what this screen knows about the deck |

@@ -14,7 +14,7 @@ namespace Minnow
         // Her working deck now, or null aboard another boat and before the first packet of this trial.
         NorthboundShip Crab=>Deck.Boat!=Boat.Northbound?null:net.IsServer?sim.Crab:crabEpoch==latest.Epoch?crabSeen:null;
 
-        void ForgetCrab(){crabSeen=null;crabEpoch=crabTick=-1;}
+        void ForgetCrab(){crabSeen=null;crabEpoch=crabTick=-1;ForgetBlows();}
         void ShareCrab()
         {
             shipReceived=Time.unscaledTime;
@@ -99,6 +99,7 @@ namespace Minnow
         void ShowCrab(Sailor self,bool below)
         {
             var s=Crab;
+            view.ShowDents(Blows);
             view.ShowNorthbound(s,!net.IsServer,display,self,Me,below,ocean);
             if(s==null){if(netWinch)netWinch.Stop();return;}
             ShipWinch(s.Winding,NorthboundHull.Brake.U()+Vector3.up);

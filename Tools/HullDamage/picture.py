@@ -18,6 +18,9 @@ SOFT = ("Hull - ", "Main deck", "Rail", "Forecastle", "Deck", "Lower passage")  
 VIEWS = {
     "wide": ((13.5, 41, 2.6), (2.6, 28.5, .6), 32),
     "near": ((8.6, 35.6, .7), (3.3, 30.6, -.15), 35),
+    "stern": ((6.5, -8.5, 1.2), (1.0, .5, -.6), 32),
+    "under": ((4.5, 33, -7.5), (0, 25, -3.4), 28),
+    "side": ((10.5, 25.5, .9), (4, 19.8, -.4), 32),
     "along": ((3.0, 37, .45), (3.55, 30.9, -.2), 38),
     "low": ((5.2, 35.4, -.35), (3.4, 30.7, -.1), 32),
     "deck": ((5.7, 27.2, 1.5), (3.6, 31, -.4), 24),
@@ -70,7 +73,8 @@ def export(model, out):
         with open(out / (o.name + ".skin"), "wb") as f:
             f.write(np.int32(len(used)).tobytes() + used.tobytes() + np.int32(len(kinds)).tobytes())
             for k in range(len(kinds)):
-                ids = loops[part.reshape(-1) == k].reshape(-1).astype("<i4")
+                # Swapping two axes turns every triangle over. Reversing its corners turns it back, as Unity's importer does.
+                ids = loops[part.reshape(-1) == k][:, ::-1].reshape(-1).astype("<i4")
                 f.write(np.int32(len(ids)).tobytes() + ids.tobytes())
         np.save(out / (o.name + ".npy"), kinds)
 
@@ -91,7 +95,7 @@ def read(file):
 def mesh(name, file):
     rows, parts = read(file)
     p = rows[:, [0, 2, 1]] + [0, MID, 0]
-    ids = np.concatenate(parts)
+    ids = np.concatenate(parts)[:, ::-1]                                   # back to Blender's order, see export
     m = bpy.data.meshes.new(name)
     m.from_pydata(p.tolist(), [], ids.tolist())
     m.polygons.foreach_set("material_index", np.concatenate([np.full(len(x), k, np.int32) for k, x in enumerate(parts)]))
@@ -167,7 +171,7 @@ def damage(folder, skins):
     scar.data.materials.append(m)
 
 
-def scene():
+def scene(under):
     s = bpy.context.scene
     world = bpy.data.worlds.new("Sky")
     s.world = world
@@ -178,6 +182,8 @@ def scene():
     sun.data.energy, sun.data.angle, sun.data.color = 4.5, .03, (1, .93, .84)
     sun.rotation_euler = mathutils.Vector((-.6, .35, -.72)).to_track_quat("-Z", "Y").to_euler()
     s.collection.objects.link(sun)
+    if under:                                                              # below the water, without the surface in the way
+        return
     # Sea
     bpy.ops.mesh.primitive_plane_add(size=600, location=(0, MID, SEA))
     m, nodes, links, b = surface("Sea", (.012, .035, .045), .08)
@@ -201,7 +207,7 @@ def draw(model, skins, dents, view, out, wide=1280, samples=40):
     load(model)
     if dents != "none":
         damage(pathlib.Path(dents), pathlib.Path(skins))
-    scene()
+    scene(view == "under")
     s = bpy.context.scene
     s.render.engine = "CYCLES"
     s.cycles.samples, s.cycles.use_denoising = int(samples), True

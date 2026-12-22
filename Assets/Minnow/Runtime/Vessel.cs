@@ -86,6 +86,25 @@ namespace Minnow
             body.angularDamping=.6f;
             Configure(0);
         }
+        public System.Func<HullHit,bool> Struck; // Told about every contact with something solid. True when it left a dent. Set by SeaTrial.
+        Frame before;                         // Pose and speed at the start of this physics step, before a contact changes them.
+        float struckAt=-10;                   // Game time of the last contact that left a dent, in seconds.
+        void OnCollisionEnter(Collision c)
+        {
+            // One contact reaches both collision boxes, and a bounce soon follows. Count that as one hit.
+            if(Struck==null || body.isKinematic || Time.fixedTime-struckAt<1)return;
+            var touch=c.GetContact(0);
+            var other=c.rigidbody;            // Null for the shore, the pier and icebergs.
+            var turn=Q.Conjugate(before.Rotation);
+            V motion=(other?other.GetPointVelocity(touch.point).N():V.Zero)-before.At(touch.point.N()); // How it came at the hull, world axes.
+            V outward=touch.normal.N();
+            if(V.Dot(outward,motion)>0)outward=-outward;
+            V at=before.Local(touch.point.N());
+            at.Y=Mathf.Clamp(at.Y,-FloatHeight,.2f); // The boxes are taller than the contact. Ice and piers strike near the water.
+            // Trial rule: the whole boat's weight counts, wherever she is struck.
+            float mass=other && !other.isKinematic?Mathf.Min(other.mass,body.mass):body.mass;
+            if(Struck(HullHit.From(at,V.Transform(motion,turn),V.Transform(outward,turn),mass)))struckAt=Time.fixedTime;
+        }
         int lastSlot;
         int leftWater,rightWater;
         void Configure(int cargo,Bilge water=default)
@@ -120,7 +139,7 @@ namespace Minnow
                 var push=watch.Risk.FromEast==1 ? Vector3.left:Vector3.right;
                 body.AddForceAtPosition(push*body.mass*.8f,body.worldCenterOfMass+Vector3.up*1.15f,ForceMode.Impulse);
             }
-            var f=Pose;
+            var f=before=Pose;
             // A supported tote transmits its weight at the contact point or carrier's feet.
             // It is independent of the heavy ballast and stops loading the vessel in flight.
             if (watch.Box.OnHull && tuning.toteKg>0)
