@@ -79,8 +79,9 @@ namespace Minnow
             return n;
         }
         // from: where to take it, model metres of the Heron, or null for this player's own view. to: the place in the middle.
-        // last: aim now, but take it as soon as 1 to 5 fish lie on deck. Nothing is saved when they are gone first.
-        IEnumerator DrillPicture(string name,Vector3? from=null,Vector3 to=default,bool last=false)
+        // late: for the last fish. Aim now, but take it as soon as 1 to 5 fish lie on deck. It says when the drill is out of time.
+        // Nothing is saved when the fish are gone first, the time is up or the connection is lost.
+        IEnumerator DrillPicture(string name,Vector3? from=null,Vector3 to=default,Func<bool> late=null)
         {
             void Aim() // After the player's camera has moved and before the frame is drawn.
             {
@@ -91,10 +92,10 @@ namespace Minnow
             Application.onBeforeRender+=Aim;
             try
             {
-                if(last)while(running && Lying()>5)yield return null;
+                if(late!=null)while(running && !late() && Lying()>5)yield return null;
                 else if(from!=null)yield return new WaitForSecondsRealtime(1); // The exposure needs a moment.
                 yield return new WaitForEndOfFrame();
-                if(last && Lying()==0)yield break;
+                if(late!=null && (!running || Lying() is 0 or >5))yield break;
                 ScreenCapture.CaptureScreenshot(Path.Combine(drillDir,name+".png"));
                 yield return null;
             }
@@ -206,7 +207,7 @@ namespace Minnow
                 {
                     shown=step;
                     // Loose fish from above the stern, where nobody stands in the way.
-                    if(step is "Fish on deck" or "Last fish")yield return DrillPicture(step,new Vector3(1.5f,3.8f,.2f),new Vector3(0,0,4),step=="Last fish");
+                    if(step is "Fish on deck" or "Last fish")yield return DrillPicture(step,new Vector3(1.5f,3.8f,.2f),new Vector3(0,0,4),step=="Last fish"?Late:null);
                     else{yield return new WaitForSecondsRealtime(.7f);yield return DrillPicture(step);}
                 }
                 yield return null;
@@ -216,7 +217,7 @@ namespace Minnow
             yield return DrillPicture("Finished");
             DrillNote("fps",rate.ToString("F0"));
             if(busyTime>0)DrillNote("deck fps",(busy/busyTime).ToString("F0"));
-            if(trawling && !File.Exists(Path.Combine(drillDir,"Last fish.png")))DrillNote("last fish","no picture, the deck cleared first");
+            if(trawling && !File.Exists(Path.Combine(drillDir,"Last fish.png")))DrillNote("last fish","no picture");
             DrillNote("booked",shipSeen.Booked.ToString());DrillNote("aboard",shipSeen.Aboard.ToString());
             DrillNote("rack",string.Join(" ",Plant.Count));DrillNote("power",Plant.Power.ToString());
             if(drillHost)DrillNote("captured",sim.Grounds.Captured.ToString());
