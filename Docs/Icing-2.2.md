@@ -27,7 +27,7 @@ Same storm, starting ice and waves, two scripted people, four minutes:
 "Average lean" covers the last 86 seconds, which is ten waves. "Level" means the ice's side moment first dropped below 900 kg·m. The third row leans more than doing nothing because ice knocked off the stack slides toward the low side.
 
 - **Shared drill:** all six WS-01 weight checks match exactly, and the recording uses the shared column names in order.
-- **Boat:** the WS-01 starting ice leans her 3.9°. Mirrored ice leans her the same amount the other way. With 2,600 kg of ice the roll takes 10.1 s with it on deck and 11.4 s with it on the stack, against 9.7 s clean. Halving the physics step changes roll by at most 0.10° over a minute of storm.
+- **Boat:** the WS-01 starting ice leans her 3.9°. Mirrored ice leans her the same amount the other way. With 2,600 kg of ice the roll takes 10.1 s with it on deck and 11.4 s with it on the stack, against 9.7 s clean. Halving the physics step changes roll by at most 0.08° over a minute of storm.
 - **Crane brake:** 0.30 s to hold when clean, 1.30 s with 100 kg of ice, never more than 1.80 s. The emergency stop takes 0.12 s with any amount.
 - **Whole drill:** crews of 2, 3, 4, 5 and 6 each landed the hanging pot, cleared ice and levelled the boat.
 - **Bookkeeping:** every gram balanced on every tick of a 20-minute random stress run. The largest picture sent to a guest was 980 bytes.
@@ -86,7 +86,7 @@ Every variable has its meaning and unit beside it in the code. These are the one
 | Variable | Now | Meaning |
 | --- | ---: | --- |
 | `IceWeather.Rate` | 6 | How many times faster than the base formula ice grows |
-| `IceWeather.Growth` | 0.04 | cm of ice per hour for each unit of the wind and cold formula |
+| `IceWeather.Growth` | 0.04 | cm of ice per hour for each unit of the wind and cold formula, which is Overland (1990) as [NOAA](https://ocean.weather.gov/freezingSpray/) publishes it |
 | `IceWeather.Flux` | 0.02 | Most spray water reaching a fully exposed surface, kg per m² per second |
 | `IceField.Bite` | 5,000 | Grams broken by one good strike |
 | `IceField.HeatGrams` | 600 | Grams the heater melts each second |

@@ -30,10 +30,11 @@ namespace Minnow.Icing
             return w;
         }
 
-        // Shape of the published Overland predictor: wind times cold, eased by warm water.
-        // The game keeps the shape and tunes the result. It is not a forecast.
+        // The Overland (1990) predictor NOAA uses: wind times cold, eased by warm water.
+        // Source: ocean.weather.gov/freezingSpray, 2024 workshop slides, page 19.
+        // NOAA then fits a curve to icing rates. The game uses the plain Growth multiplier instead, so it is not a forecast.
         public double Predictor => AirC >= FreezeC ? 0 :
-            Math.Max(0, Wind * (FreezeC - AirC) / (1 + .3 * (SeaC - FreezeC)));
+            Math.Max(0, Wind * (FreezeC - AirC) / (1 + .4 * (SeaC - FreezeC)));
 
         // kg/m^2/s that can freeze before compression.
         public double Freeze => Predictor * Growth * .01 * Density / 3600;
