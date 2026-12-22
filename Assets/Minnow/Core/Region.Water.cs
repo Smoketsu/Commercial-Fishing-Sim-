@@ -15,6 +15,7 @@ namespace Minnow
                 _=>null
             };
             if(Water!=null)Coast=Water.Clearance;
+            if(Water is IceStrait strait)Breeze=p=>IceStrait.Chop*strait.Exposure(p);
         }
     }
 }

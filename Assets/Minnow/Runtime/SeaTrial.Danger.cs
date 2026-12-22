@@ -35,7 +35,7 @@ namespace Minnow
             {
                 var cell=risk.Plan(sim.Fishing.TripSeed);
                 var p=vessel.Pose.Origin;
-                float swell=cell.Swell(p),rain=cell.Rain(p);
+                float swell=cell.Sea(p),rain=cell.Rain(p);
                 ocean.Set(swell<.24f ? 0:swell<.72f ? 1:2,1,rain<.1f ? 0:rain<.7f ? 1:2);
                 ocean.LocalSea(swell,rain*cell.Exposure(p));
                 return;

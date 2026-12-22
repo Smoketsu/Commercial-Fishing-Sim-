@@ -1,0 +1,201 @@
+using System.Collections.Generic;
+using Minnow.Icing;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Object=UnityEngine.Object;
+
+namespace Minnow
+{
+    // Draws the ice, the loose heaps and the hand tools on the boat that is sailing. Looks only: IceWatch.cs owns the rules.
+    sealed class BoatIceView
+    {
+        const int Lumps=13;            // Lumps on each patch.
+        readonly ShipView view;
+        readonly bool big=Deck.Big;    // Built for the Blue Heron.
+        readonly Transform root;       // Everything on deck, under the hull.
+        readonly Transform ownMallet;  // The local player's mallet, under the camera.
+        readonly Transform[] crust,falling,heaps;                               // Ice on each patch, the piece dropping off it, and heaps on deck.
+        readonly Transform[] mallets=new Transform[6],pushers=new Transform[6]; // By crew slot.
+        readonly float[] swung=new float[6];   // Time.time of each person's last seen strike.
+        readonly byte[] since=new byte[6];     // Last seen IceHand.Since, to spot a new strike.
+        readonly List<Material> paints=new List<Material>();
+        readonly Material ice,broken,wood,steel,yellow,rubber;
+        public bool Fits=>big==Deck.Big;
+
+        public BoatIceView(ShipView ship,Transform camera)
+        {
+            view=ship;root=NetRigView.Group(ship.hull,"Boat ice",Vector3.zero);
+            Shader lit=Shader.Find("HDRP/Lit");
+            if(!lit)lit=ship.panel.sharedMaterial.shader;
+            Material Paint(string name,Color tint,float metal,float smooth)
+            {
+                var m=NetRigView.Paint(paints,lit,name,tint,metal);
+                if(m.HasProperty("_Smoothness"))m.SetFloat("_Smoothness",smooth);
+                return m;
+            }
+            ice=Paint("Ice",new Color(.74f,.87f,.95f),0,.82f);
+            broken=Paint("Broken ice",new Color(.88f,.95f,.98f),0,.55f);
+            wood=Paint("Ash handle",new Color(.55f,.38f,.21f),0,.3f);
+            steel=Paint("Blade frame",new Color(.5f,.56f,.6f),.6f,.5f);
+            yellow=Paint("Blade",new Color(1,.64f,.075f),0,.4f);
+            rubber=Paint("Mallet head",new Color(.05f,.055f,.06f),0,.25f);
+
+            var patches=BoatIce.Plan.Patches;
+            crust=new Transform[patches.Length];falling=new Transform[patches.Length];
+            for(int i=0;i<patches.Length;i++)
+            {
+                crust[i]=NetRigView.Group(root,"Ice "+patches[i].Id,Vector3.zero);
+                Freeze(crust[i],patches[i],new System.Random(100+i)); // The same shapes on every screen.
+                falling[i]=Bit(root,PrimitiveType.Cube,broken,Vector3.zero,Vector3.one*.3f);
+            }
+            heaps=new Transform[IceField.Slots];
+            for(int k=0;k<heaps.Length;k++)
+            {
+                heaps[k]=NetRigView.Group(root,"Loose ice",Vector3.zero);
+                var dice=new System.Random(500+k);
+                float R()=>(float)dice.NextDouble();
+                for(int n=0;n<5;n++)
+                    Bit(heaps[k],PrimitiveType.Cube,broken,new Vector3(R()-.5f,.12f+R()*.15f,R()-.5f),new Vector3(.3f+R()*.3f,.22f,.3f+R()*.25f)).localRotation=
+                        Quaternion.Euler(dice.Next(-25,25),dice.Next(360),dice.Next(-25,25));
+            }
+            for(int i=0;i<6;i++){mallets[i]=Mallet(root);pushers[i]=Pusher(root);}
+            ownMallet=Mallet(camera);
+            foreach(float y in new[]{.06f,.27f})Bit(ownMallet,PrimitiveType.Sphere,rubber,new Vector3(0,y,0),new Vector3(.11f,.1f,.13f)); // Gloves.
+            Stand();
+        }
+        static Transform Bit(Transform parent,PrimitiveType shape,Material paint,Vector3 at,Vector3 size)
+        {
+            var t=NetRigView.Part(parent,shape,paint,at,size);
+            t.GetComponent<Renderer>().shadowCastingMode=ShadowCastingMode.Off;return t;
+        }
+        // Places one patch's lumps where that part of the boat really is.
+        void Freeze(Transform on,Patch p,System.Random dice)
+        {
+            float R(float from,float to)=>Mathf.Lerp(from,to,(float)dice.NextDouble());
+            float side=Mathf.Sign((float)p.S),f=(float)p.F;
+            for(int n=0;n<Lumps;n++)
+            {
+                Vector3 at;
+                if(p.Zone=="DR")at=new Vector3(R(-3.1f,-1.2f),1.92f,f+R(-.55f,.55f));                             // Along the top of the net drum.
+                else if(p.Zone=="HS")at=new Vector3(side*R(.2f,2.25f),3.64f,n<5?3.33f:R(3.4f,5.4f));             // Wheelhouse roof, thick at its aft edge.
+                else if(p.Zone=="RF")at=new Vector3(side*R(.1f,1.42f),2.59f,n<5?.8f:R(.9f,2.6f));                 // Cabin roof, the same way.
+                else at=new Vector3(side*(big?3.38f:2.25f),n%3==0?R(.35f,.7f):big?.94f:1,f+R(-1,1)*(big?2:1.5f)); // Rail cap and its inside.
+                Bit(on,PrimitiveType.Sphere,ice,at,Vector3.one).localRotation=Quaternion.Euler(dice.Next(-20,20),dice.Next(360),dice.Next(-20,20));
+            }
+        }
+        // Origin at the bottom of the handle, which points up.
+        Transform Mallet(Transform parent)
+        {
+            var t=NetRigView.Group(parent,"Ice mallet",Vector3.zero);
+            NetRigView.Pipe(t,wood,Vector3.zero,new Vector3(0,.8f,0),.021f);
+            Bit(t,PrimitiveType.Cube,rubber,new Vector3(0,.83f,0),new Vector3(.13f,.13f,.29f));
+            return t;
+        }
+        // Origin at the feet of the person pushing, blade ahead.
+        Transform Pusher(Transform parent)
+        {
+            var t=NetRigView.Group(parent,"Ice pusher",Vector3.zero);
+            NetRigView.Pipe(t,steel,new Vector3(0,1.1f,.3f),new Vector3(0,.14f,.95f),.021f);
+            Bit(t,PrimitiveType.Cube,yellow,new Vector3(0,.11f,.95f),new Vector3(.95f,.22f,.05f));
+            return t;
+        }
+        // The rack crews take tools from: two of each against the wall beside BoatIce.Rack.
+        // shortcut: the rack always looks full, change it if tools ever run out.
+        void Stand()
+        {
+            var rack=NetRigView.Group(root,"Ice tools",big?new Vector3(2.03f,0,-.55f):new Vector3(1.04f,0,.8f)); // On the wall.
+            rack.localRotation=Quaternion.Euler(0,big?90:180,0);                                               // Forward points away from the wall.
+            Bit(rack,PrimitiveType.Cube,steel,new Vector3(0,1.12f,.03f),new Vector3(.72f,.07f,.05f));
+            for(int i=0;i<2;i++)
+            {
+                var m=Mallet(rack);m.localPosition=new Vector3(-.27f+.2f*i,.34f,.07f);
+                var p=NetRigView.Group(rack,"Stowed pusher",new Vector3(.14f+.17f*i,0,.09f+.03f*i));
+                NetRigView.Pipe(p,steel,new Vector3(0,.2f,0),new Vector3(0,1.4f,0),.021f);
+                Bit(p,PrimitiveType.Cube,yellow,new Vector3(0,.47f,0),new Vector3(.2f,.93f,.03f)); // Blade on edge.
+            }
+        }
+
+        public void Hide(){if(root)root.gameObject.SetActive(false);if(ownMallet)ownMallet.gameObject.SetActive(false);}
+        public void Strike(int slot)=>swung[slot]=Time.time; // The local player's swing starts at the click.
+        // seen: the newest ice. world: the frame on screen. self: the local player, moved ahead of the host. yaw: their view, degrees.
+        // outside: the camera is off the boat. heard: called with a crew slot and the answer when a strike lands.
+        public void Show(IceState seen,in Snapshot world,ulong me,Sailor self,float yaw,bool outside,System.Action<int,Reply> heard)
+        {
+            root.gameObject.SetActive(true);
+            float ease=1-Mathf.Exp(-14*Time.deltaTime); // Share of the way to the newest picture.
+            var patches=BoatIce.Plan.Patches;
+            for(int i=0;i<crust.Length;i++)
+            {
+                float kg=seen.Attached[i]*.001f;
+                crust[i].gameObject.SetActive(kg>.3f);
+                float size=.06f+.34f*Mathf.Pow(kg/(float)patches[i].Area/75,1/3f); // Lump width, metres. Volume follows weight.
+                for(int n=0;kg>.3f && n<Lumps;n++)
+                {
+                    float own=size*(.7f+.06f*((n*37)%10)); // Each lump a little different.
+                    crust[i].GetChild(n).localScale=new Vector3(own*1.1f,own*.7f,own*1.7f);
+                }
+                var drop=falling[i];
+                drop.gameObject.SetActive(seen.Cracked[i]>0);
+                var from=new Vector3((float)(patches[i].S+.25*patches[i].NS),(float)patches[i].U,(float)patches[i].F);
+                if(seen.Cracked[i]==0){drop.localPosition=from;continue;}
+                drop.localPosition+=Vector3.down*(5*Time.deltaTime);
+                drop.localScale=Vector3.one*(.13f*Mathf.Pow(seen.Cracked[i]*.001f,1/3f));
+            }
+            for(int k=0;k<heaps.Length;k++)
+            {
+                var h=seen.Loose[k];
+                bool fresh=!heaps[k].gameObject.activeSelf; // Just landed, so do not slide in from the old spot.
+                heaps[k].gameObject.SetActive(h.Grams>0);
+                if(h.Grams==0)continue;
+                heaps[k].localPosition=Vector3.Lerp(heaps[k].localPosition,new Vector3((float)h.S,0,(float)h.F),fresh?1:ease);
+                heaps[k].localScale=Vector3.one*(.28f*Mathf.Pow(h.Grams*.001f,1/3f));
+            }
+            bool ownStrike=false;
+            for(int i=0;i<6;i++)
+            {
+                var h=seen.Hands[i];var s=world.At(i);
+                bool mine=s.Id==me,held=h.Has && s.Id!=0 && s.Mode==Mode.Deck;
+                if(held && h.Tool==Tool.Mallet && h.Since<since[i])
+                {
+                    if(!mine)swung[i]=Time.time;
+                    heard(i,h.Said);
+                }
+                since[i]=h.Since;
+                bool mallet=held && h.Tool==Tool.Mallet;
+                mallets[i].gameObject.SetActive(mallet && (!mine || outside));
+                pushers[i].gameObject.SetActive(held && h.Tool==Tool.Pusher);
+                if(!held)continue;
+                var feet=mine?self.Pos.U():s.Pos.U();
+                var turn=Quaternion.Euler(0,mine?yaw:s.Yaw,0);
+                float t=(Time.time-swung[i])/.5f;               // 0 at the click, 1 once recovered.
+                float tilt=t>1?18:t<.3f?Mathf.Lerp(18,92,t/.3f):Mathf.Lerp(92,18,(t-.3f)/.7f); // Degrees the mallet leans forward.
+                if(mallet)
+                {
+                    mallets[i].localPosition=feet+turn*new Vector3(.24f,1.05f,.32f);
+                    mallets[i].localRotation=turn*Quaternion.Euler(tilt,0,0);
+                    if(!mine)Grip(i,mallets[i].TransformPoint(0,.27f,0),mallets[i].TransformPoint(0,.06f,0));
+                    else if(!outside)
+                    {
+                        ownStrike=true;
+                        ownMallet.localPosition=new Vector3(.27f,-.46f,.42f);
+                        ownMallet.localRotation=Quaternion.Euler(tilt,-6,-8);
+                    }
+                }
+                else
+                {
+                    var target=feet+Vector3.up*(h.Down?0:.22f);
+                    pushers[i].localPosition=target;pushers[i].localRotation=turn;
+                    if(!mine)Grip(i,pushers[i].TransformPoint(0,.85f,.47f),pushers[i].TransformPoint(0,1.08f,.32f));
+                }
+            }
+            ownMallet.gameObject.SetActive(ownStrike);
+        }
+        void Grip(int slot,Vector3 left,Vector3 right)=>view.ReachRod(slot,left,right);
+        public void Dispose()
+        {
+            if(root)Object.Destroy(root.gameObject);
+            if(ownMallet)Object.Destroy(ownMallet.gameObject);
+            foreach(var m in paints)Object.Destroy(m);
+        }
+    }
+}

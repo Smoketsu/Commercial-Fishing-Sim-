@@ -146,6 +146,26 @@ namespace Minnow
             if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
                 SeaTrial.Active.ReadShip(data);
         }
+        // Ice tools. epoch: trial the player sees. act: what they asked for. patch, revision: the ice they aimed at and its strikes so far.
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void IceOrderRpc(int epoch,Icing.IceAct act,int patch,int revision,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.HandleIce(Key,epoch,act,patch,revision);
+        }
+        // data: an IceState, at most IceState.MostBytes. Every packet is complete, so a lost one needs no repair.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void IceChangeRpc(byte[] data,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadIce(data);
+        }
+        [Rpc(SendTo.NotServer,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
+        public void IceMotionRpc(byte[] data,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadIce(data);
+        }
         [Rpc(SendTo.Server,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
         public void MoveRpc(InputPacket packet,RpcParams info=default)
         {

@@ -1,8 +1,10 @@
 # Ice Strait
 
-A cold sound between two coasts, split by Anvil Island. The wind blows in from the open east at 070°. The region is contract-ready water: coast, depth, shelter, icebergs and fish. It stays off the contract desk (`Open` is false) until its scenery and ice buildup are in the game.
+A cold sound between two coasts, split by Anvil Island. The wind blows in from the open east at 070°. Spray freezes to the boat here, and the crew knocks it off. For now it is a practice trip of its own. It stays off the contract desk (`Open` is false) until contracts can send a crew here.
 
-**Status:** passes the portable checks. Not run in Unity yet, and nothing in the game sails here.
+**Status:** passes the portable checks and compiles without Unity. Not run in Unity yet.
+
+**To play:** on the Tin Minnow start screen choose **Practice / Host Ice Strait**, or **On Blue Heron** beside it. Guests choose **Join** in the same row. The seed box above sets the day's fish and squall. Nothing is saved.
 
 ![Chart of Ice Strait. Pink water takes the full wind and blue water is sheltered.](IceStrait/Chart.png)
 
@@ -37,6 +39,7 @@ All in [IceStrait.cs](../Assets/Minnow/Core/IceStrait.cs). Distances are metres.
 | `Width`, `Height` | Chart size, 2000 by 1500. Its edges are closed |
 | `WindFrom` | Compass degrees the wind and swell come from, 70 |
 | `Fetch` | Open water upwind that gives the full sea, 800 |
+| `Chop` | Steady swell in the open, 0.45 of the worst squall's. It fades to nothing in shelter, through `Region.Breeze` |
 | `P(e,n)`, `EN(p)` | Chart metres east and north of the south-west corner to a world point, and back |
 | `Land` | Outlines of the south shore, north shore, Anvil Island, pier and shed |
 | `Bergs` | Icebergs: `Point`, `Radius` at the water and `Tall`, the height above it |
@@ -53,8 +56,82 @@ All in [IceStrait.cs](../Assets/Minnow/Core/IceStrait.cs). Distances are metres.
 | `Open(seed)` | The day's schools for a trip seed |
 | `Move(sea,boat,throttle,speed)` | Moves the schools one tick. A loud or fast boat scares those within 32 |
 
+## Ice on the boat
+
+White Shelf's weather, ice and strike rules ([Icing 2.2](Icing-2.2.md)), placed on Tin Minnow and the Blue Heron.
+
+1. Spray freezes to the windward rail, the roof and, on the Blue Heron, the net drum. More comes aboard with speed, a head wind and a squall. None forms behind land or within 40 m of the pier.
+2. The ice has real weight where it sits, so the boat leans to windward and rides lower.
+3. Enough ice on one side puts that rail under. Water comes aboard more slowly than one pump clears it.
+4. Take a rubber mallet to break it. Ice struck off a rail falls outside. Ice off a roof or the drum lands on deck.
+5. Take a pusher to shove the deck ice under the rail. Loose ice slides to the low side by itself when she leans.
+
+| Key | What it does |
+| --- | --- |
+| E at the tool rack | Take a mallet |
+| R at the tool rack | Take a pusher |
+| Hold LMB | Swing at the ice in view, or lower the pusher and walk |
+| G | Put the tool away |
+
+The rack is on Tin Minnow's cabin wall, and beside the chute on the Blue Heron. A tool goes back by itself when hands are needed for anything else, such as a rescue.
+
+Estimated lean with nobody clearing, steering north in the open. Sums from the weights, not measured in Unity.
+
+| Boat | Time | Ice | Lean | In a squall |
+| --- | ---: | ---: | ---: | --- |
+| Tin Minnow | 5 min | 226 kg | 1.6° | 376 kg, 2.7° |
+| Tin Minnow | 10 min | 451 kg | 3.3° | 752 kg, 5.9° |
+| Tin Minnow | 20 min | 902 kg | 7.4° | |
+| Blue Heron | 10 min | 2,300 kg | 2.2° | 3,900 kg, 3.8° |
+
+### Where the code is
+
+| File | Job |
+| --- | --- |
+| [BoatIce.cs](../Assets/Minnow/Core/IceStrait/BoatIce.cs) | Where ice forms on each boat, the rack, reach, and the network packet |
+| [IceWatch.cs](../Assets/Minnow/Core/IceStrait/IceWatch.cs) | Host rules: weather, growth, orders, loads and flooding |
+| [IceGuide.cs](../Assets/Minnow/Core/IceStrait/IceGuide.cs) | Aim and words on screen |
+| [IceCoast.cs](../Assets/Minnow/Core/IceStrait/IceCoast.cs) | Shapes of the mountains, shore ice and icebergs |
+| [SeaTrial.Ice.cs](../Assets/Minnow/Runtime/SeaTrial.Ice.cs) | Starts the practice, sends orders and ice, keys and tiles |
+| [BoatIceView.cs](../Assets/Minnow/Runtime/BoatIceView.cs) | Draws ice, heaps, tools and the rack |
+| [IceScenery.cs](../Assets/Minnow/Runtime/IceScenery.cs) | Draws the coast, icebergs and pier, with colliders for the hull |
+
+### Ice values
+
+| Name | Now | Meaning |
+| --- | ---: | --- |
+| `iceSky.AirC`, `SeaC` | −14, −0.5 | Air and sea temperature, °C |
+| `iceSky.Wind` | 13, up to 22 in a squall | Wind, m/s |
+| `iceSky.Rate` | 18 | How many times faster than the base formula ice grows. White Shelf uses 6 |
+| `iceSky.Spray` | 0–1 | Shelter times weather: 0.6 in clear air, 1 in a squall |
+| `IcePlan.Patches` | 8 and 9 | Surfaces that collect ice: `SR`, `PR` rails, `RF`, `HS` roofs, `DR` net drum |
+| `IcePlan.Bite` | 4,000 and 20,000 | Grams one good strike breaks on Tin Minnow and the Blue Heron |
+| `IcePlan.Stern`, `Bow`, `Sill`, `Half`, `Eject` | per boat | Deck edges loose ice stops at, the sill's reach inboard, half width, and what keeps ice out of fittings |
+| `BoatIce.Awash` | 900 and 11,000 | Sideways pull that puts a rail under, kg times metres off the middle |
+| `BoatIce.Rack`, `Grab` | per boat, 1.1 | Where to stand for a tool, and how close, metres |
+| `IceHand.Has`, `Tool`, `Down`, `Since`, `Said` | | A person's tool, whether the blade is down, ticks since their last strike, and the answer to their last order |
+| `IceState.Tick`, `Sea` | | Host clock and trip number the picture belongs to |
+| `IceState.Freezing`, `Wash`, `Spray` | | Ice forming now, the side under water, and percent of full spray |
+| `IceState.Attached`, `Cracked`, `Revision` | | Grams frozen and falling on each patch, and the strikes it has taken |
+| `IceState.Loose`, `Hands` | | Heaps on deck and tools by crew slot |
+| `IceState.Grams`, `Pull` | | All ice aboard, and its sideways pull in kg·m |
+| `IceState.MostBytes`, `BoatByte`, `BigBit` | 530, 8, 8 | Largest packet, and the byte and bit that name the boat |
+| `Watch.Ice`, `IceHands`, `IceChanged`, `IceWash`, `IceSpray` | | The host's live copies of the same things |
+| `IcePracticeProtocol` | 37 | Network version of this practice |
+| `iceRequest`, `icePractice` | | The next connection is this practice, and the current one is |
+| `iceSeen`, `iceView`, `iceCoast` | | Newest ice this screen has, and the two things that draw it |
+| `nextIceWork` | | When a held button may act again, seconds |
+| `IceCoast.Shelf`, `Cell` | 2.6, 11 | Height of the shore ice and size of the mountain grid, metres |
+
 ## Checks
 
-`dotnet run -c Release --project Tools/Checks -- only IceStrait`
+`dotnet run -c Release --project Tools/Checks -- only IceStrait`, and the same with `BoatIce`
 
-They cover both channels and the cove being wide enough, depth matching the coast, the north channel being shorter and windier, the cove being calm, every school staying afloat and off land for a minute, rods ignoring net and bottom fish, and the region switch.
+They cover both channels and the cove being wide enough, depth matching the coast, the north channel being shorter and windier, the cove being calm, every school staying afloat and off land for a minute, rods ignoring net and bottom fish, and the region switch. They also cover the drawn coast staying on the charted one.
+
+`BoatIce` checks run on both boats: every patch can be reached and cleared from the deck, tools, growth and shelter, flooding against one pump, the network packet, and prompts that match what the host allows. `IceStraitSmoke` is the Play Mode test. It hosts each boat, breaks ice and checks that Gull Inlet comes back afterwards.
+
+## Not built
+
+- The tsunami, sea ice and seals.
+- The rack never runs out of tools, and tools do not lie on deck.

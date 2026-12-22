@@ -88,6 +88,7 @@ namespace Minnow
                     if(dock==null && !rescue)hint=HaulHint(self,hint);
                     if(dock==null && !rescue)hint=LineHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=ShipHint(self,hint);
+                    if(dock==null && !rescue && !sealing)hint=IceHint(self,hint);
                     bool drawn=ActionHint(hint,progress);
 #if DEVELOPMENT_BUILD
                     if(groundsCrew!=null && drawn && hint==Plotter.OpenTable)
@@ -97,7 +98,7 @@ namespace Minnow
                     {if(Powered && nearStation>=0)BoardHud(w,h);else WorkHud(self,w,h);}
                 }
                 if(NetAboard && !summary){NetHud(self,w,rescue);HaulHud(w);}
-                if(!summary){LineHud(w,h);if(Deck.Big)ShipHud(w,h);}
+                if(!summary){LineHud(w,h);if(Deck.Big)ShipHud(w,h);IceHud(w);}
                 if(showGauges)DrawGauges(w,h);
                 if(!focus && !wheel && !chartOpen)Guidance(self,w,h);
                 // Fixed readouts and the live action claim their space before projected labels.

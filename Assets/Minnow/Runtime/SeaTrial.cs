@@ -68,7 +68,7 @@ namespace Minnow
         void OnDestroy()
         {
             evidence?.Dispose();
-            RemoveNet();RemoveLine();Deck.Use(Boat.TinMinnow);
+            RemoveNet();RemoveLine();RemoveIce();iceCoast?.Dispose();Deck.Use(Boat.TinMinnow);
             DisposeEngineering();ClearChart();if(marine) Destroy(marine);
             if (Active==this) Active=null;
 
@@ -233,6 +233,7 @@ namespace Minnow
                 sim.BuyerQuay=company!=null;
                 RunBoard();
                 StowLine(company!=null && company.Left<=1);StowHaul(company!=null && company.Left<=1);StowShip();
+                FreezeTrip();
                 sim.Tick(commands,previous,pose,ocean);
                 StepLine(pose);StepHaul(pose);
                 previous=pose;
@@ -279,6 +280,7 @@ namespace Minnow
             ShareLine();
             ShareHaul();
             ShareShip();
+            ShareIce();
         }
 
         void Predict(Command cmd)
@@ -314,7 +316,7 @@ namespace Minnow
             {
                 var cell=snap.Risk.Plan(snap.Fishing.TripSeed);
                 var location=snap.Hull.Origin;
-                ocean.LocalSea(cell.Swell(location),cell.Rain(location)*cell.Exposure(location));
+                ocean.LocalSea(cell.Sea(location),cell.Rain(location)*cell.Exposure(location));
             }
             if(older.Tick==0 || older.Epoch!=snap.Epoch)ocean.Follow(snap.OceanTime,true);
             ObservePresence(snap);
@@ -351,7 +353,7 @@ namespace Minnow
             }
             if (running && !net.IsListening && !net.ShutdownInProgress)
             {
-                RemoveNet();RemoveLine();RemoveHeron();
+                RemoveNet();RemoveLine();RemoveHeron();RemoveIce();
                 harbor.gameObject.SetActive(false);
                 ClearPower();ClearChart();ResetComms();local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);
                 if (status=="Connected" || status=="Connecting...") status="Disconnected";
@@ -371,6 +373,8 @@ namespace Minnow
             if(netRigView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))netRigView.Hide();
             if(lineKitView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))lineKitView.Hide();
             if(haulView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))haulView.Hide();
+            if(iceView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))iceView.Hide();
+            ShowIceCoast();
             if(inlet)
             {
                 int held=latest.Fishing.Owned(Me);
@@ -451,8 +455,10 @@ namespace Minnow
             else if(netRigView!=null){netRigView.Dispose();netRigView=null;} // Puts the two aft port rods back.
             ShowHaul();
             ShowLine();
+            ShowIce(self);
             EngineeringView(stalled);
-            if(!WorkHands(self))EmptyHands(self);
+            if(HoldingIceTool && self.Mode==Mode.Deck)armRenderer.enabled=false; // The mallet carries its own gloves.
+            else if(!WorkHands(self))EmptyHands(self);
         }
     }
 }

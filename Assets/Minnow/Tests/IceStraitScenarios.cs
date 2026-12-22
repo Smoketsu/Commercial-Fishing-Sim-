@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using V=System.Numerics.Vector3;
 
 namespace Minnow
@@ -79,8 +81,55 @@ namespace Minnow
                 var watch=new Watch();watch.EnableGrounds(83);
                 Check(watch.Grounds.Groups.Length==1+IceStrait.Map.Banks.Length+IceStrait.Map.Herring.Length+IceStrait.Map.Bottom.Length,"Schools");
                 Check(BottomGround.All==IceStrait.Map.Bottom && HerringGround.All==IceStrait.Map.Herring && Minnow.Banks.All==IceStrait.Map.Banks,"Grounds");
+                // Seed 0 has no squall, so this is the steady wind alone.
+                var clear=new StormFront(0,0);V open=IceStrait.P(1900,800);
+                Check(!clear.Active && clear.Swell(open)==0 && clear.Sea(open)>.4f && clear.Sea(IceStrait.Cove)<.1f && clear.Rain(open)==0,$"Swell follows the shelter: {clear.Sea(open)} open, {clear.Sea(IceStrait.Cove)} in the cove");
             }
             finally{Region.Use(RegionId.GullInlet);}
+            Check(new StormFront(0,0).Sea(V.Zero)==0,"Gull Inlet keeps its calm");
+        }
+        // The drawn shore stays on the charted one, so nobody hits ice they cannot see or sails through a hill.
+        static void IceStraitShapes()
+        {
+            var map=IceStrait.Map;
+            var snow=new List<V>();var rock=new List<V>();
+            IceCoast.Mountains(snow,rock);
+            Check(snow.Count>9000 && rock.Count>3000 && snow.Count+rock.Count<120000,$"Mountain points {snow.Count} {rock.Count}");
+            float worst=-99,high=0;V where=V.Zero; // Farthest any hill reaches over open water, and the highest one.
+            foreach(var list in new[]{snow,rock})
+                for(int i=0;i<list.Count;i+=3)
+                    for(int k=0;k<3;k++)for(int j=0;j<=8;j++)
+                    {
+                        V p=V.Lerp(list[i+k],list[i+(k+1)%3],j/8f);
+                        high=MathF.Max(high,p.Y);
+                        V c=IceStrait.EN(p);
+                        if(p.Y<.3f || c.X<0 || c.Z<0 || c.X>IceStrait.Width || c.Z>IceStrait.Height)continue;
+                        float gap=float.MaxValue;
+                        foreach(var poly in IceStrait.Land)gap=MathF.Min(gap,BellWater.Gap(Fishery.Flat(p),poly));
+                        if(gap>worst){worst=gap;where=c;}
+                    }
+            Check(worst<1,$"A hill hangs {worst:F1} m over the water at {where}");
+            Check(high>60 && high<200,"Highest point "+high);
+            for(int n=0;n<IceStrait.Land.Length;n++)
+            {
+                var wall=new List<V>();var top=new List<V>();
+                IceCoast.Foot(n,wall,top);
+                Check(wall.Count==6*IceStrait.Land[n].Length && top.Count==3*(IceStrait.Land[n].Length-2),"Foot "+n);
+                for(int i=0;i<wall.Count;i+=3)
+                {
+                    // Unity draws and collides with the side a clockwise triangle faces.
+                    V mid=(wall[i]+wall[i+1]+wall[i+2])/3,face=V.Normalize(V.Cross(wall[i+1]-wall[i],wall[i+2]-wall[i]));
+                    Check(BellWater.Gap(Fishery.Flat(mid+face*.5f),IceStrait.Land[n])>0,"Wall faces inland "+n);
+                }
+                for(int i=0;i<top.Count;i+=3)Check(V.Cross(top[i+1]-top[i],top[i+2]-top[i]).Y>0,"Top faces down "+n);
+            }
+            for(int i=0;i<IceStrait.Bergs.Length;i++)
+            {
+                var b=IceStrait.Bergs[i];float wide=0,tall=0; // Reach at the waterline and height.
+                var faces=IceCoast.Berg(i);
+                foreach(var p in faces){tall=MathF.Max(tall,p.Y);if(p.Y<1)wide=MathF.Max(wide,Fishery.Flat(p).Length());}
+                Check(wide<=b.Radius && wide>b.Radius*.8f && tall>b.Tall*.8f && tall<b.Tall*1.4f,$"Berg {i} is {wide:F1} by {tall:F1}");
+            }
         }
     }
 }

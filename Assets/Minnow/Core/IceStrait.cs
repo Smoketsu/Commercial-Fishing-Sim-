@@ -12,7 +12,8 @@ namespace Minnow
         public const string Id="q4.ice-strait.01";
         public const float Width=2000,Height=1500, // Size of the chart, metres. Its edges are closed.
             WindFrom=70,                           // Compass degrees the wind and swell come from.
-            Fetch=800;                             // Metres of open water upwind that give the full sea.
+            Fetch=800,                             // Metres of open water upwind that give the full sea.
+            Chop=.45f;                             // Swell where the wind has that much water, against 1 in the worst squall.
         public static readonly IceStrait Map=new IceStrait();
         // e,n: chart metres. The boat starts at P(225,300), the same place on the chart as at Bell Bank.
         public static V P(float e,float n)=>BellWater.P(e,n);
