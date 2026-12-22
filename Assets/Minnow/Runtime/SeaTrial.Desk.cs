@@ -154,11 +154,19 @@ namespace Minnow
             else if(GUILayout.Button($"Next trip:  {(ring?"Net":"LineKit")}     /     Fit the {(ring?"LineKit":"Net")} instead"))
                 Request(PortAction.Rail,(int)(ring?RailKit.Longline:RailKit.Net));
         }
+        // The captain of a company with both bigger boats picks which one sails. b: the company on screen.
+        void BoatPick(Company b)
+        {
+            if(b.Seat(Me)!=b.Captain || !TwoBoats(b))return;
+            bool heron=BoatFor(b,b.Rail)==Boat.BlueHeron; // The Blue Heron goes out next.
+            if(GUILayout.Button($"Next trip:  {(heron?"Blue Heron":"Northbound")}     /     Take the {(heron?"Northbound":"Blue Heron")} instead"))
+                Request(PortAction.Rail,(int)(heron?RailKit.None:RailKit.Drum));
+        }
         void CommercialDesk(Company b)
         {
             foreach(var order in b.Trade.Orders)
                 GUILayout.Label($"Order {order.Generation}    {order.Item}    −${order.Price}    /    {b.Label(order.Signer)}");
-            if(b.Stage==TripStage.Replay)KitPick(b); // The shop is shut, but a reload forgets which kit was picked.
+            if(b.Stage==TripStage.Replay){KitPick(b);BoatPick(b);} // The shop is shut, but a reload forgets the captain's pick.
             if(!b.AtCounter)return;
             bool captain=b.Seat(Me)==b.Captain;
             if(b.Continue && section==Stop.Desk)
@@ -195,12 +203,7 @@ namespace Minnow
                 GUILayout.Label("Heron is the Blue Heron, a bigger boat with a stern net, a packing line and a hold for 12 boxes. "+Sails(b,Installation.Heron,Boat.BlueHeron)+" Tin Minnow's net and line kit do not fit her.");
                 if(HasNorthbound)
                     GUILayout.Label("Northbound is a 34 m crab boat with pots and four live wells. Crab $12.50 each, 20 to a basket. Half price after a minute without water. "+Sails(b,Installation.Northbound,Boat.Northbound));
-                if(captain && TwoBoats(b))
-                {
-                    bool heron=BoatFor(b,b.Rail)==Boat.BlueHeron; // The Blue Heron goes out next.
-                    if(GUILayout.Button($"Next trip:  {(heron?"Blue Heron":"Northbound")}     /     Take the {(heron?"Northbound":"Blue Heron")} instead"))
-                        Request(PortAction.Rail,(int)(heron?RailKit.None:RailKit.Drum));
-                }
+                BoatPick(b);
             }
             if(b.CounterReady)GUILayout.Label(b.SimulatedFits?"Other trial orders affect the ledger only. Hull and deck models stay as they are.":
                 "Orders require host fitting approval. The current contract keeps all earned credit.");

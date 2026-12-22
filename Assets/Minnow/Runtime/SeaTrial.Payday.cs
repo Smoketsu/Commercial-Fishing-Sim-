@@ -29,7 +29,8 @@ namespace Minnow
         // shortcut: not saved, so after a reload the captain picks again. Save it when the save format next changes.
         RailKit railChoice;
         // Host only. The kit to fit next: the captain's pick, or else the one that catches the signed contract's fish.
-        RailKit NextRail=>railChoice!=RailKit.None || company.Book.Trade==null || company.Book.Continue?railChoice:
+        // With both bigger boats it is the pick of boat, unchanged.
+        RailKit NextRail=>railChoice!=RailKit.None || TwoBoats(company.Book) || company.Book.Trade==null || company.Book.Continue?railChoice:
             company.Book.Trade.KitFor(company.Book.Contract.Fish,RailKit.None);
         float nextReportRequest;
         public void RequestReport(ulong sender)

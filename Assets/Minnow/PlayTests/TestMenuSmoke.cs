@@ -320,8 +320,26 @@ namespace Minnow
                 trial.PortRequest(1,Order(PortAction.Rail,(int)RailKit.Drum));
                 yield return new WaitForSecondsRealtime(.5f);
                 Assert.That(Deck.Boat,Is.EqualTo(Boat.BlueHeron),"the captain can take the Blue Heron instead");
-                trial.PortRequest(1,Order(PortAction.Rail,(int)RailKit.None));
+                // Closing the game in the middle of a trip forgets that pick, so the captain can make it again before the replay.
+                IEnumerator Reopen()
+                {
+                    trial.PortRequest(1,Order(PortAction.Depart));
+                    yield return new WaitForSecondsRealtime(1);
+                    Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Sailing));
+                    Assert.That(Deck.Boat,Is.EqualTo(Boat.BlueHeron),"the picked boat sails");
+                    trial.net.Shutdown();
+                    yield return new WaitForSecondsRealtime(1);
+                    trial.HostTestSession();
+                    yield return new WaitForSecondsRealtime(2);
+                    company=(Payday)Field("company").GetValue(trial);
+                    Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Replay));
+                    Assert.That(Deck.Boat,Is.EqualTo(Boat.Northbound),"the pick is forgotten");
+                }
+                yield return Reopen();
+                trial.PortRequest(1,Order(PortAction.Rail,(int)RailKit.Drum));
                 yield return new WaitForSecondsRealtime(.5f);
+                Assert.That(Deck.Boat,Is.EqualTo(Boat.BlueHeron),"picked again before the replay");
+                yield return Reopen();
                 trial.PortRequest(1,Order(PortAction.Depart));
                 yield return new WaitForSecondsRealtime(1);
                 var watch=(Watch)Field("sim").GetValue(trial);
