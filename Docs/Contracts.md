@@ -2,7 +2,7 @@
 
 Contract one is always the same. From contract two, the game writes three offers for the crew to choose from. This page is for anyone adding a region, a fish or a threat.
 
-**Status:** a company that clears contract one goes on, and its captain signs one of three offers at the desk each time. Gull Inlet and Bell Bank are open. Freezing weather and sharks are saved with a contract but do nothing in the main game yet.
+**Status:** a company that clears contract one goes on, and its captain signs one of three offers at the desk each time. Gull Inlet and Bell Bank are open. Bell Bank herring jobs for Tin Minnow's net can have [sharks](Sharks.md). Freezing weather is saved with a contract but does nothing in the main game yet.
 
 **Turn it off:** set `Career` to false in [Payday.cs](../Assets/Minnow/Core/Payday.cs). Ordinary companies then stop after contract one, as before. A company already past it still opens and goes on.
 
@@ -64,7 +64,7 @@ Add a row to `CatchPlan.All` in [Contracts.cs](../Assets/Minnow/Core/Contracts.c
 
 ## Add a threat
 
-Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the design gives it. Leave `Ready` false until it works in the main game.
+Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the design gives it. Leave `Ready` false until it works in the main game. If only some gear can meet it, say so where `Contracts.Offers` picks the threat, as it does for sharks. `PortTransition` in SeaTrial.Payday.cs starts it at departure.
 
 ## Names and values
 

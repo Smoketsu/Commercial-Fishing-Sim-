@@ -84,7 +84,7 @@ Not tested yet:
 - One set holds 12 fish. The well holds 8 and the scoop 4.
 - Net boxes share the six deck pads with rod boxes. Mackerel and herring need separate boxes.
 - Fish thrown back or lost with a cut net are dead and do not return to the stock.
-- Sharks can take fish from a net left in the water. For now only the test menu calls them. See [Sharks](Sharks.md).
+- Sharks can take fish from a net left in the water. They come on Bell Bank contracts that report them. See [Sharks](Sharks.md).
 - The net cannot foul the propeller or tear on rocks, seals do not raid it, and there is no upkeep cost.
 - Fish in the pocket are all drawn as herring until they are scooped. Fish and scoop are simple shapes.
 - Herring live only in trips with the net. Rods cannot catch them, and rod fishing is unchanged.
