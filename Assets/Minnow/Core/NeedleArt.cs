@@ -3059,7 +3059,8 @@ namespace Minnow
                 float w=.62f+.81f*H(seed,i+910); // Tangential half-width, m.
                 float d=.51f+.76f*H(seed,i+1010); // Radial half-width, m.
                 float h=1.03f+1.63f*H(seed,i+1110)+.39f*group; // Rock height, m.
-                float range=s.Radius-.45f+.72f*H(seed,i+1210); // Anchor radius, m.
+                // Anchor radius, m. The outermost corner stays 0.02 m inside the wall that stops boats.
+                float range=Min(s.Radius-.45f+.72f*H(seed,i+1210),Sqrt(s.Radius*s.Radius-w*w)-d-.02f);
                 V p=s.Point+f*range-Y*.21f; // Buried rock centre, m.
                 Boulder(p,t,f,w,d,h,seed*3+i,H(seed,i+1310)>.74f?Rock:Tide);
             }
