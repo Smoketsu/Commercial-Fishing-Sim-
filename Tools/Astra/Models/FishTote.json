@@ -1,0 +1,14 @@
+{
+  "requests": [
+    "Open fish tote, with exact sizes because a separate lid, a second tote and four cod must fit it. Thick ribbed moulded plastic, faded blue-green (#117A79). Outside at the ground 0.600 m wide (left to right) by 0.480 m deep, tapering outward to a thick rolled plastic lip 0.640 m by 0.520 m on the outside, lip top flat at exactly 0.150 m. Inside, the floor's top is flat at 0.034 m, and an open space of at least 0.575 m by 0.465 m must stay completely free all the way from floor to lip. Nothing outside may stick out past the lip at front and back. On the left and right ends a sturdy dark hand hold on two worn yellow brackets, reaching 0.724 m overall width, everything of the hand holds below 0.125 m, with room for gloved fingers. Moulded ribs outside, small drain holes low in the walls, rounded corners. Inside: knife scratches of different length and direction, fish slime, real scales gathered in the corners. Outside: salt line, pale drag scuffs under the corners and along the bottom edge. Empty, no lid. Photorealistic, hard-used for years on a wet, salty commercial fishing deck; nothing looks new. Varied, uneven wear: worn areas of clearly different size and shape, gathered where hands, rope and deck really rub, never repeated and never evenly sprinkled. No lettering, no brand.\nTexture rules: every scratch, crack or line is at least two texture pixels wide and fades at its edges, otherwise it breaks into dashes. Scratches are slightly curved, never in neat parallel groups. No concentric rings or ripple patterns. Grooves are shallow."
+  ],
+  "tris": 10000,
+  "stats": {
+    "triangles": 9762,
+    "width_m": 0.724,
+    "depth_m": 0.52,
+    "height_m": 0.15,
+    "base_z_m": 0.0,
+    "texture_used": 0.792
+  }
+}
