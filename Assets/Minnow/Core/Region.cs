@@ -39,6 +39,9 @@ namespace Minnow
                 Fish=new[]{MarketFish.Herring},
                 Weather=new[]{TripWeather.Unsettled,TripWeather.Rough},
                 Threats=new[]{new ThreatRule(ThreatKind.Sharks,MarketFish.Herring,false)}},
+            new Region{Id=RegionId.IceStrait,Code="q4.ice-strait.01",Name="Ice Strait",From=4,
+                Fish=new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut},
+                Weather=new[]{TripWeather.Freezing}},
         };
         public static Region Of(RegionId id)=>Array.Find(All,r=>r.Id==id);
 
