@@ -237,17 +237,6 @@ namespace Minnow
             rig.fork.localRotation=pose.Fin.U();
         }
 
-        public void HoldWinch(Transform eye,Transform hull,Vector3 bar,Vector3 lever)
-        {
-            hands.gameObject.SetActive(true);
-            left.gameObject.SetActive(true);right.gameObject.SetActive(true);
-            openPalms[0].gameObject.SetActive(false);openPalms[1].gameObject.SetActive(false);
-            left.SetPositionAndRotation(bar,hull.rotation*Quaternion.Euler(0,-90,0));
-            right.SetPositionAndRotation(lever,hull.rotation*Quaternion.Euler(-90,-90,0));
-            Sleeve(leftSleeve,left,eye,-1);
-            Sleeve(rightSleeve,right,eye,1);
-        }
-
         static void Sleeve(Transform sleeve,Transform hand,Transform eye,int side)
         {
             Vector3 wrist=hand.TransformPoint(side>0 ? new Vector3(.047f,-.017f,-.043f):

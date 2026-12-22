@@ -98,6 +98,7 @@ namespace Minnow
         void StopDeckSound()
         {
             underway=false;mix=default;
+            StopWinchAudio();
             engine.Stop();exhaust.Stop();dieselRunning=false;
             sideWater.Stop();lastSideClip=-1;
             pump.Stop();breeze.Stop();quay.Stop();
@@ -216,6 +217,7 @@ namespace Minnow
             var f=display.Hull;
             float room=exterior || !s.Local ? 0:Mathf.Clamp01((s.Pos.Z-.73f)*1.65f)*Mathf.Clamp01((1.55f-Mathf.Abs(s.Pos.X))*3);
             mix.Step(dt,display.Throttle,display.Panel.Red!=0,room,muffled,Radiocall);
+            if(netPractice)WinchSound();
             float speed=Mathf.Clamp01(Harbor.Speed(f)/15);
             float weather=Mathf.Clamp01(ocean.Severity*.5f);
             for(int i=0;i<contactSources.Length;i++)

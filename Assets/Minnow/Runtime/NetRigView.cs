@@ -16,6 +16,9 @@ namespace Minnow
         readonly Material iron,blue,gold,orange,white,rubber,twine,red,green;
         readonly List<Material> paints=new List<Material>();
         readonly Renderer lamp;
+        readonly Transform needle;
+        public WinchMotion Motion {get;private set;}
+        public Vector3 LeverAxis=>handle.up;
         readonly Mesh cloth;
         readonly List<Vector3> vertices=new List<Vector3>(19000);
         readonly List<int> indices=new List<int>(55000);
@@ -121,6 +124,20 @@ namespace Minnow
             Box(blue,pivot-Z*.18f,.17f,.04f,.15f);
             lamp=Box(gold,pivot-Z*.119f+Y*.045f,.19f,.04f,.046f).GetComponent<Renderer>();
 
+            // Load indicator on the fixed drum guard, facing inboard.
+            var dial=Group(root,"Line pull",axle+Z*.37f+Y*.37f);
+            dial.localRotation=Quaternion.Euler(0,58,0);
+            Pipe(dial,iron,-Z*.035f,Vector3.zero,.135f);
+            Pipe(dial,rubber,Vector3.zero,Z*.006f,.122f);
+            for(int j=0;j<=10;j++)
+            {
+                Vector3 radial=Quaternion.AngleAxis(110-j*22,Z)*Y;
+                Pipe(dial,j>=7?red:j>=5?gold:white,radial*.086f+Z*.01f,radial*.11f+Z*.01f,.007f);
+            }
+            needle=Group(dial,"Load needle",Z*.021f);
+            Pipe(needle,orange,-Y*.021f,Y*.093f,.008f);
+            Pipe(root,blue,axle+Z*.331f+Y*.16f,dial.localPosition-Z*.02f,.028f);
+
             Vector3 foot=new Vector3(-2.1f,0,-4.2f);
             Pipe(root,blue,foot,foot+Y*2.61f,.093f);
             for(int j=0;j<4;j++)Pipe(root,gold,foot+Y*(1.2f+j*.18f),foot+Y*(1.28f+j*.18f),.096f);
@@ -161,8 +178,8 @@ namespace Minnow
             if(!view || !view.fish)return;
             for(int n=1;n<=2;n++)view.fish.rods[n].grip.gameObject.SetActive(visible);
         }
-        public Vector3 ThrottleGrip=>handle.TransformPoint(Y*.176f);
-        public Vector3 RailGrip=>hull.TransformPoint(NetGear.Lever.U()-Z*.23f+Y*.067f);
+        public Vector3 ThrottleGrip=>handle.TransformPoint(Y*.157f);
+        public Vector3 RailGrip=>hull.TransformPoint(NetGear.Lever.U()-Z*.23f+Y*.067f+X*.057f);
         public void Hide(){if(root)root.gameObject.SetActive(false);}
         public void Dispose()
         {
@@ -212,10 +229,17 @@ namespace Minnow
             root.gameObject.SetActive(true);
             float paid=Mathf.Lerp(old.Length,now.Length,t);
             float fill=now.Drive==NetDrive.Cut ? 0:1-paid/NetGear.Capacity;
-            drum.localRotation=Quaternion.AngleAxis(paid*205,Z);
+            // Integrate turn angle over the shrinking spool radius. The web
+            // crosses the top of both cylinders in the same direction.
+            float turns=-Mathf.Log(1-.54f*paid/NetGear.Capacity)*NetGear.Capacity/(.294f*.54f);
+            drum.localRotation=Quaternion.AngleAxis(turns*Mathf.Rad2Deg,Z);
             roll.localScale=new Vector3(.46f+.54f*fill,.46f+.54f*fill,1);
-            spindle.localRotation=Quaternion.AngleAxis(-paid*590,Z);
-            handle.localRotation=Quaternion.AngleAxis(-now.Speed*13,Z);
+            spindle.localRotation=Quaternion.AngleAxis(paid*Mathf.Rad2Deg/.094f,Z);
+            var motion=old.Epoch==now.Epoch ? Motion:default;
+            motion.Step(Time.deltaTime,Mathf.Lerp(old.Speed,now.Speed,t),Mathf.Lerp(old.Load,now.Load,t),now.Relief!=0);
+            Motion=motion;
+            handle.localRotation=Quaternion.AngleAxis(motion.Angle,Z);
+            needle.localRotation=Quaternion.AngleAxis(110-220*motion.Strain,Z);
             lamp.sharedMaterial=now.Drive==NetDrive.Cut || now.Drive==NetDrive.Stopped || now.Relief!=0 ?
                 red:now.Owner==0 ? gold:green;
             Vector3 drumExit=drum.localPosition+Y*(.294f*roll.localScale.y);

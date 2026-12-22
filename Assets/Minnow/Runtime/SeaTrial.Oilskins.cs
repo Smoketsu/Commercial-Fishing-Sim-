@@ -62,6 +62,31 @@ namespace Minnow
             if(armPaint!=null) foreach(var paint in armPaint) if(paint) Destroy(paint);
         }
 
+        float winchReach;
+        void WinchHands(Vector3 eye)
+        {
+            // Face the station with the torso. A head turn must not drag the gloves.
+            Vector3 centre=(netRigView.RailGrip+netRigView.ThrottleGrip)*.5f;
+            Vector3 forward=Vector3.ProjectOnPlane(centre-eye,view.hull.up);
+            if(forward.sqrMagnitude<.001f)forward=-view.hull.right;
+            Quaternion body=Quaternion.LookRotation(forward,view.hull.up);
+            armRenderer.transform.SetPositionAndRotation(eye,body);
+            var inv=Quaternion.Inverse(body);
+            var bar=(inv*(netRigView.RailGrip-eye)).N();
+            var knob=(inv*(netRigView.ThrottleGrip-eye)).N();
+            var axis=(inv*netRigView.LeverAxis).N();
+            var bow=(inv*view.hull.forward).N();
+            oilskins.Begin();
+            for(int side=-1;side<=1;side+=2)
+            {
+                var hand=WinchMotion.Grip(side,bar,knob,axis,bow,winchReach);
+                var elbow=SeaMotion.Bend(side,hand.Wrist,0,out var shoulder);
+                oilskins.Arm(side,shoulder,elbow,hand);
+            }
+            oilskins.FinishPair();
+            UploadSleeves(localArms,ref rigBuilt);
+        }
+
         void EmptyHands(Sailor s)
         {
             bool clear=presenceActive && ownSlot>=0 && !exterior && !s.Holding &&
@@ -70,7 +95,11 @@ namespace Minnow
                 display.Fishing.Hold.Carrier!=Me && !view.fish.hands.gameObject.activeSelf;
             armRenderer.enabled=clear && (s.Mode==Mode.Deck || s.Mode==Mode.Air ||
                 s.Mode==Mode.Swim || s.Mode==Mode.Climbing);
+            bool operating=armRenderer.enabled && s.Mode==Mode.Deck && AtNetControl &&
+                netRigView!=null && NetGear.Reach(s,false);
+            winchReach=operating ? Mathf.MoveTowards(winchReach,1,Time.deltaTime*4.5f):0;
             if(!armRenderer.enabled) return;
+            if(operating){WinchHands(eyes.transform.position);return;}
 
             var b=bodies[ownSlot];
             var eye=eyes.transform.position;
