@@ -32,6 +32,9 @@ namespace Minnow
             if(stormTake)return;
             #endif
             if(evidence!=null)return;
+#if DEVELOPMENT_BUILD
+            if(testCrew!=null)return; // The test script plays instead of the keyboard.
+#endif
             fps=Mathf.Lerp(fps,1/Mathf.Max(.001f,Time.unscaledDeltaTime),.075f);
             var k=Keyboard.current;var mouse=Mouse.current;
             if (k==null || local==null || !local.IsSpawned) return;
@@ -143,6 +146,9 @@ namespace Minnow
             #if UNITY_EDITOR
             if(stormTake)return StormCommand(seq);
             #endif
+#if DEVELOPMENT_BUILD
+            if(testCrew!=null)return TestInput(seq);
+#endif
             var cmd=new Command{Seq=seq,Yaw=yaw,Pitch=pitch};
             var k=Keyboard.current;
             if(releaseButtons && !chartOpen)return cmd;

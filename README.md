@@ -206,6 +206,7 @@ Further reading:
 
 - [Architecture and technical risks](Docs/Architecture.md)
 - [Two-PC test procedure](Docs/Testing.md)
+- [Scripted two-player company tests](Docs/CrewTests.md)
 - [Full Loop playtest guide](Docs/FullLoop.md) and [0.9.1 fixes](Docs/Stabilization.md)
 - [Danger mechanics](Docs/Danger.md)
 - [Quota results for two to six players](Docs/Payday-Economy.md)
