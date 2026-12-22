@@ -6,9 +6,12 @@ from mathutils import Vector
 
 # RoundBuoy
 # Construction coordinates are millimetres. Mesh coordinates are metres.
+# All markings, deposits and surface damage are procedural material detail.
 
 random.seed(731946)
 rng = random.Random(731946)
+crust_rng = random.Random(912673)
+fuzz_rng = random.Random(462831)
 
 PI = math.pi
 TAU = 2.0 * PI
@@ -17,6 +20,9 @@ cos = math.cos
 sqrt = math.sqrt
 exp = math.exp
 V = Vector
+
+TEXEL_MM = 0.70
+MIN_LINE = 2.0 * TEXEL_MM
 
 verts = []
 faces = []
@@ -69,10 +75,10 @@ class Surface:
         self.mat = bpy.data.materials.new(name)
         self.mat.use_nodes = True
         self.mat.diffuse_color = (*preview, 1.0)
-
         self.nodes = self.mat.node_tree.nodes
         self.links = self.mat.node_tree.links
         self.nodes.clear()
+        self.created = []
 
         self.out = self.node("ShaderNodeOutputMaterial")
         self.bsdf = self.node("ShaderNodeBsdfPrincipled")
@@ -88,6 +94,7 @@ class Surface:
 
     def node(self, kind, label=""):
         n = self.nodes.new(kind)
+        self.created.append(n)
         if label:
             n.label = label
         return n
@@ -95,12 +102,15 @@ class Surface:
     def put(self, socket, value):
         if isinstance(value, Field):
             self.links.new(value.socket, socket)
-        elif isinstance(value, (float, int)):
+        elif isinstance(value, (int, float)):
             socket.default_value = float(value)
         elif isinstance(value, (tuple, list, Vector)):
             if socket.type == 'RGBA':
                 socket.default_value = (
-                    float(value[0]), float(value[1]), float(value[2]), 1.0
+                    float(value[0]),
+                    float(value[1]),
+                    float(value[2]),
+                    1.0
                 )
             else:
                 socket.default_value = tuple(value)
@@ -121,17 +131,29 @@ class Surface:
     def minimum(self, a, b):
         return self.math('MINIMUM', a, b)
 
-    def maximum_all(self, *args):
-        value = args[0]
-        for other in args[1:]:
-            value = self.maximum(value, other)
-        return value
+    def reduce(self, values, operation):
+        values = list(values)
 
-    def minimum_all(self, *args):
-        value = args[0]
-        for other in args[1:]:
-            value = self.minimum(value, other)
-        return value
+        while len(values) > 1:
+            result = []
+
+            for i in range(0, len(values), 2):
+                if i + 1 < len(values):
+                    result.append(
+                        self.math(operation, values[i], values[i + 1])
+                    )
+                else:
+                    result.append(values[i])
+
+            values = result
+
+        return values[0]
+
+    def maximum_all(self, *values):
+        return self.reduce(values, 'MAXIMUM')
+
+    def minimum_all(self, *values):
+        return self.reduce(values, 'MINIMUM')
 
     def clamp(self, value, low=0.0, high=1.0):
         return self.minimum(high, self.maximum(low, value))
@@ -152,7 +174,7 @@ class Surface:
         self.put(n.inputs["From Max"], high)
         self.put(n.inputs["To Min"], 0.0)
         self.put(n.inputs["To Max"], 1.0)
-        return Field(self, n.outputs[0])
+        return Field(self, n.outputs["Result"])
 
     def mix(self, a, b, factor):
         n = self.node("ShaderNodeMix")
@@ -168,10 +190,13 @@ class Surface:
         n = self.node("ShaderNodeVectorMath")
         n.operation = operation
         self.put(n.inputs[0], a)
+
         if b is not None:
             self.put(n.inputs[1], b)
+
         if operation in {'DOT_PRODUCT', 'DISTANCE', 'LENGTH'}:
             return Field(self, n.outputs["Value"])
+
         return n.outputs["Vector"]
 
     def vscale(self, vector, amount):
@@ -216,6 +241,7 @@ class Surface:
     def noise(self, size, detail=2.0, roughness=0.56,
               distortion=0.0, coord=None, offset=None, label=""):
         p = self.p if coord is None else coord
+
         if offset is not None:
             p = self.vadd(p, offset)
 
@@ -226,11 +252,26 @@ class Surface:
         self.put(n.inputs["Detail"], detail)
         self.put(n.inputs["Roughness"], roughness)
         self.put(n.inputs["Distortion"], distortion)
+
         return Field(self, n.outputs["Fac"])
 
-    def spot(self, center, inner, outer, coord=None):
+    def cellular_distance(self, size, coord=None, label=""):
         p = self.p if coord is None else coord
-        return 1.0 - self.smooth(self.distance(p, center), inner, outer)
+
+        n = self.node("ShaderNodeTexVoronoi", label)
+        n.voronoi_dimensions = '3D'
+        n.feature = 'F1'
+        n.distance = 'EUCLIDEAN'
+        self.put(n.inputs["Vector"], p)
+        self.put(n.inputs["Scale"], 1.0 / size)
+        self.put(n.inputs["Randomness"], 1.0)
+
+        return Field(self, n.outputs["Distance"]) * size
+
+    def spot(self, center, inner, outer):
+        return 1.0 - self.smooth(
+            self.distance(self.p, center), inner, outer
+        )
 
     def finish(self, color, roughness, height=None,
                strength=0.25, distance=0.001):
@@ -238,37 +279,47 @@ class Surface:
         self.put(self.bsdf.inputs["Roughness"], roughness)
 
         if height is not None:
-            bump = self.node("ShaderNodeBump", "Shallow physical relief")
+            bump = self.node("ShaderNodeBump", "Shallow surface relief")
             self.put(bump.inputs["Strength"], strength)
             self.put(bump.inputs["Distance"], distance)
             self.put(bump.inputs["Height"], height)
             self.put(self.bsdf.inputs["Normal"], bump.outputs["Normal"])
 
-        depths = {self.out: 0}
-        queue = [self.out]
+        parents = {}
 
-        while queue:
-            node = queue.pop()
-            depth = depths[node] + 1
-            for inp in node.inputs:
-                for link in inp.links:
-                    parent = link.from_node
-                    if depths.get(parent, -1) < depth:
-                        depths[parent] = depth
-                        queue.append(parent)
+        for link in self.links:
+            parents.setdefault(link.to_node, []).append(link.from_node)
+
+        depths = {self.out: 0, self.bsdf: 1}
+
+        for node in [self.out, self.bsdf] + list(reversed(self.created[2:])):
+            if node not in depths:
+                continue
+
+            for parent in parents.get(node, []):
+                depths[parent] = max(
+                    depths.get(parent, 0), depths[node] + 1
+                )
 
         columns = {}
-        for node in self.nodes:
+
+        for node in self.created:
             depth = depths.get(node, 1)
             y = columns.get(depth, 0)
-            node.location = (-245 * depth, -y)
 
-            if node.bl_idname == "ShaderNodeTexNoise":
-                step = 350
+            node.location = (-230 * depth, -y)
+
+            if node.bl_idname in {
+                "ShaderNodeTexNoise",
+                "ShaderNodeTexVoronoi"
+            }:
+                step = 360
             elif node.bl_idname == "ShaderNodeBsdfPrincipled":
                 step = 650
             elif node.bl_idname == "ShaderNodeMapRange":
-                step = 260
+                step = 265
+            elif node.bl_idname == "ShaderNodeMix":
+                step = 245
             else:
                 step = 185
 
@@ -278,8 +329,10 @@ class Surface:
 
 
 # ---------------------------------------------------------------------------
-# Moulded shell profile
+# Moulded shell profile and pressure dents
 # ---------------------------------------------------------------------------
+
+BODY_SIDES = 48
 
 profile = [
     (32.0, 70.0),
@@ -312,8 +365,6 @@ profile = [
     (25.0, 700.0),
 ]
 
-# Broad, shallow pressure dents from repeated deck handling.
-# Angle, height, horizontal radius, vertical radius, depth and shear.
 dents = [
     (-0.66, 263.0, 48.0, 45.0, 9.0, -0.32),
     (0.43, 473.0, 43.0, 65.0, 8.2, 0.25),
@@ -337,6 +388,7 @@ def profile_radius(z):
     for i in range(1, len(profile)):
         r0, z0 = profile[i - 1]
         r1, z1 = profile[i]
+
         if z <= z1:
             return r0 + (r1 - r0) * (z - z0) / (z1 - z0)
 
@@ -346,8 +398,10 @@ def profile_radius(z):
 def shell_radius(a, z, radius=None):
     r = profile_radius(z) if radius is None else radius
 
-    fade = max(0.0, min(1.0, (z - 70.0) / 40.0,
-                        (700.0 - z) / 42.0))
+    fade = max(
+        0.0,
+        min(1.0, (z - 70.0) / 40.0, (700.0 - z) / 42.0)
+    )
 
     irregular = (
         0.39 * sin(3.0 * a + 0.013 * z)
@@ -378,10 +432,52 @@ def shell_point(a, z):
 
 def shell_frame(a, z):
     tangent = V((cos(a), sin(a), 0.0))
-    slope = (shell_radius(a, z + 2.0) - shell_radius(a, z - 2.0)) / 4.0
-    upward = V((slope * sin(a), -slope * cos(a), 1.0)).normalized()
+
+    slope = (
+        shell_radius(a, z + 2.0) - shell_radius(a, z - 2.0)
+    ) / 4.0
+
+    upward = V((
+        slope * sin(a), -slope * cos(a), 1.0
+    )).normalized()
+
     normal = tangent.cross(upward).normalized()
+
     return tangent, upward, normal
+
+
+def faceted_shell_point(a, z):
+    angle_step = TAU / BODY_SIDES
+    sector = (a % TAU) / angle_step
+    i = int(math.floor(sector))
+    f = sector - i
+
+    a0 = i * angle_step
+    a1 = (i + 1) * angle_step
+
+    for j in range(1, len(profile)):
+        r0, z0 = profile[j - 1]
+        r1, z1 = profile[j]
+
+        if z <= z1:
+            t = max(0.0, min(1.0, (z - z0) / (z1 - z0)))
+
+            def corner(angle, radius, height):
+                r = shell_radius(angle, height, radius)
+                return V((
+                    r * sin(angle), -r * cos(angle), height
+                ))
+
+            p00 = corner(a0, r0, z0)
+            p10 = corner(a1, r0, z0)
+            p01 = corner(a0, r1, z1)
+            p11 = corner(a1, r1, z1)
+
+            return p00.lerp(p10, f).lerp(
+                p01.lerp(p11, f), t
+            )
+
+    return shell_point(a, z)
 
 
 def water_height(x, y):
@@ -392,8 +488,6 @@ def water_height(x, y):
     )
 
 
-# Spatially correlated contact histories. These fields are sampled at the
-# shell vertices and shape the finer procedural wear in the material.
 rub_zones = [
     (-0.66, 268.0, 77.0, 64.0, 1.00, -0.50),
     (-0.91, 520.0, 69.0, 82.0, 0.91, 0.34),
@@ -455,10 +549,13 @@ def shell_wear(a, z, r):
 
 
 # ---------------------------------------------------------------------------
-# Weathered orange-red polyethylene and flaking white paint
+# Weathered polyethylene
 # ---------------------------------------------------------------------------
 
-g = Surface("RoundBuoy | Aged orange polyethylene", (0.64, 0.082, 0.023))
+g = Surface(
+    "RoundBuoy | Weathered orange polyethylene",
+    (0.64, 0.082, 0.023)
+)
 
 rub_field, paint_field, dry_field = g.attribute("WearHistory")
 
@@ -490,6 +587,18 @@ fine = g.noise(
     label="Worn surface texture"
 )
 
+micro = g.noise(
+    2.85, 0.30, 0.50, 0.08,
+    offset=(63.0, -35.0, 117.0),
+    label="Fine chalky plastic grain"
+)
+
+chalk_grain = g.noise(
+    3.9, 0.65, 0.52, 0.15,
+    offset=(12.0, 72.0, 138.0),
+    label="Oxidised polymer texture"
+)
+
 chips = g.noise(
     14.0, 1.2, 0.57, 0.32,
     offset=(109.0, -57.0, 33.0),
@@ -517,6 +626,7 @@ drag = g.noise(
 
 neck_zone = g.smooth(g.z, 643.0, 701.0)
 under_zone = 1.0 - g.smooth(g.z, 64.0, 155.0)
+eye_zone = 1.0 - g.smooth(g.z, 69.0, 111.0)
 
 contact = g.maximum_all(
     rub_field,
@@ -529,84 +639,126 @@ rub = g.smooth(
     0.47, 0.98
 )
 
-# Finite tangent-plane gouges and scrape marks.
-# Each stroke has independent sweep, asymmetry, width and end falloff.
-# Widths and feather distances are expressed in physical millimetres.
+
+# ---------------------------------------------------------------------------
+# Shallow scratches and crushed nicks
+# ---------------------------------------------------------------------------
+
+# Angle, height, direction, half-length, width, bend, asymmetry, type.
+
 score_specs = [
-    (-0.67, 274.0, 0.38, 39.0, 3.55, 6.2, -0.26, 0),
-    (-0.79, 252.0, -0.91, 17.0, 3.20, -3.7, 0.34, 0),
-    (-0.59, 284.0, 1.10, 12.0, 3.00, 2.4, -0.18, 1),
-    (-0.89, 510.0, -0.68, 33.0, 3.35, -6.6, 0.27, 1),
-    (-0.77, 532.0, 0.27, 16.0, 3.55, 2.8, -0.31, 0),
-    (-1.02, 497.0, 0.14, 24.0, 4.55, 4.7, 0.16, 1),
-    (0.46, 461.0, 1.03, 44.0, 3.30, -7.7, 0.34, 0),
-    (0.55, 493.0, -0.27, 14.0, 3.70, 3.3, -0.27, 1),
-    (0.63, 378.0, -0.48, 29.0, 4.25, 5.6, -0.32, 0),
-    (-1.38, 404.0, 0.17, 47.0, 3.65, -5.4, 0.24, 1),
-    (-1.65, 370.0, 1.18, 22.0, 3.80, 4.5, -0.20, 0),
-    (1.84, 312.0, -0.68, 36.0, 3.70, 7.6, 0.38, 0),
-    (1.96, 292.0, 0.20, 19.0, 4.05, -3.7, -0.30, 1),
-    (2.55, 187.0, 0.83, 23.0, 3.70, -5.0, 0.18, 0),
-    (-2.64, 416.0, 0.34, 36.0, 3.35, 6.5, 0.26, 0),
-    (2.13, 525.0, -0.53, 26.0, 3.45, -4.8, -0.25, 1),
-    (-0.92, 157.0, 0.59, 27.0, 4.0, -3.7, 0.31, 0),
-    (0.12, 632.0, -0.79, 20.0, 3.1, 4.2, -0.27, 0),
+    (-0.670, 274.0, 0.38, 34.0, 1.85, 1.38, -0.21, 0),
+    (-0.790, 252.0, -0.91, 13.0, 1.70, -0.55, 0.18, 0),
+    (-0.590, 284.0, 1.10, 5.5, 2.45, 0.28, -0.10, 2),
+    (-0.890, 510.0, -0.68, 21.0, 1.80, -0.96, 0.17, 1),
+    (-0.753, 536.0, 0.27, 6.0, 2.25, 0.35, -0.22, 2),
+    (-1.078, 489.0, 0.34, 13.0, 1.80, 0.65, 0.15, 1),
+    (0.460, 461.0, 1.03, 37.0, 1.85, -1.63, 0.24, 0),
+    (0.550, 493.0, -0.27, 8.0, 2.20, 0.32, -0.13, 2),
+    (0.630, 378.0, -0.48, 28.0, 1.95, 1.11, -0.23, 0),
+    (-1.380, 404.0, 0.17, 39.0, 1.80, -1.46, 0.18, 1),
+    (-1.650, 370.0, 1.18, 17.0, 1.75, 0.58, -0.17, 0),
+    (1.840, 312.0, -0.68, 30.0, 1.85, 1.15, 0.23, 0),
+    (1.960, 292.0, 0.20, 6.5, 2.65, -0.33, -0.18, 2),
+    (2.550, 187.0, 0.83, 21.0, 1.90, -0.94, 0.12, 0),
+    (-2.640, 416.0, 0.34, 35.0, 1.85, 1.26, 0.17, 0),
+    (2.130, 525.0, -0.53, 19.0, 1.80, -0.88, -0.17, 1),
+    (-0.920, 157.0, 0.59, 24.0, 2.10, -1.06, 0.21, 0),
+    (0.120, 632.0, -0.79, 15.0, 1.75, 0.64, -0.19, 0),
+    (-0.318, 354.0, -0.13, 30.0, 1.75, -1.02, 0.16, 1),
+    (-0.207, 361.0, 0.61, 8.5, 2.05, 0.37, -0.14, 2),
+    (0.870, 340.0, 0.24, 17.0, 1.70, 0.62, 0.14, 1),
+    (0.044, 182.0, -0.35, 15.0, 1.90, -0.54, 0.13, 0),
+    (1.173, 209.0, 0.79, 9.0, 2.15, 0.34, -0.18, 2),
+    (-2.051, 350.0, -0.29, 26.0, 1.75, 0.92, 0.16, 1),
 ]
 
 dark_fields = []
 pale_fields = []
+nick_fields = []
 
-wobble = (grain - 0.5) * 2.7 + (chips - 0.5) * 1.8
+scratch_wobble = (
+    (grain - 0.5) * 0.48
+    + (flake - 0.5) * 0.64
+)
 
-for a, z, inclination, length, width, bend, asymmetry, kind in score_specs:
-    center = shell_point(a, z)
+for a, z, direction, length, width, bend, asymmetry, kind in score_specs:
+    center = faceted_shell_point(a, z)
     tangent, upward, normal = shell_frame(a, z)
 
-    along = tangent * cos(inclination) + upward * sin(inclination)
-    across = -tangent * sin(inclination) + upward * cos(inclination)
+    along = tangent * cos(direction) + upward * sin(direction)
+    across = -tangent * sin(direction) + upward * cos(direction)
 
     delta = g.vsub(g.p, tuple(center))
-    u = g.dot(delta, tuple(along)) / length
+    longitudinal = g.dot(delta, tuple(along))
+    u = longitudinal / length
     u2 = u * u
 
     transverse = (
         g.dot(delta, tuple(across))
         - bend * u2 * (1.0 + asymmetry * u)
-        + wobble
+        + scratch_wobble
     )
 
-    taper = width * (
-        0.89 * u2 * u2 + asymmetry * u
+    half_width = max(MIN_LINE * 0.5, width * 0.5)
+
+    edge_distance = (
+        abs(transverse)
+        - half_width
+        + (half_width + 0.5) * u2                # run out to a point at both ends
     )
 
-    depth_limit = g.maximum(
-        0.0, abs(g.dot(delta, tuple(normal))) - 13.0
-    ) * 0.68
+    end_distance = abs(longitudinal) - length
+    depth_distance = abs(g.dot(delta, tuple(normal))) - 14.0
 
-    field = abs(transverse) + taper + depth_limit - width
+    field = g.maximum_all(
+        edge_distance,
+        end_distance,
+        depth_distance
+    )
 
     if kind == 0:
         dark_fields.append(field)
-    else:
+    elif kind == 1:
         pale_fields.append(field)
+    else:
+        nick_fields.append(field)
 
 dark_distance = g.minimum_all(*dark_fields)
 pale_distance = g.minimum_all(*pale_fields)
+nick_distance = g.minimum_all(*nick_fields)
 
-score = 1.0 - g.smooth(dark_distance, -1.7, 1.95)
-scrape = 1.0 - g.smooth(pale_distance, -2.0, 2.3)
+broken = 0.30 + 0.70 * g.smooth(chips, 0.30, 0.62)   # scratches skip where the skin dips
+score = (1.0 - g.smooth(dark_distance, -0.57, 0.64)) * broken
+scrape = 1.0 - g.smooth(pale_distance, -0.61, 0.70)
+nick = (1.0 - g.smooth(nick_distance, -0.62, 0.73)) * broken
+
+cut_distance = g.minimum(dark_distance, nick_distance)
 
 score_lip = (
-    (1.0 - g.smooth(dark_distance, -0.2, 4.7))
-    * (1.0 - score * 0.89)
+    g.smooth(cut_distance, -0.62, 0.39)
+    * (1.0 - g.smooth(cut_distance, 0.74, 2.23))
+    * (0.62 + 0.38 * grain)
+    * 0.12                                   # hardly raised, so no scratch looks outlined
 )
 
-scrape_breakup = g.smooth(
-    0.54 * drag + 0.46 * chips, 0.24, 0.69
+scrape_lip = (
+    g.smooth(pale_distance, -0.53, 0.48)
+    * (1.0 - g.smooth(pale_distance, 0.86, 2.16))
+    * 0.12
 )
-scrape = scrape * (0.50 + 0.50 * scrape_breakup)
 
-# Sun-bleached upper shoulder and rubbed, lower-saturation patches.
+scrape = scrape * (
+    0.77 + 0.23 * g.smooth(chips, 0.22, 0.76)
+)
+
+all_damage = g.maximum_all(score, scrape, nick)
+
+
+# ---------------------------------------------------------------------------
+# Sun damage, chalking, pits and rail abrasion
+# ---------------------------------------------------------------------------
+
 sun = g.smooth(
     g.z + (broad - 0.5) * 102.0 + (mottle - 0.5) * 42.0,
     249.0, 664.0
@@ -622,24 +774,120 @@ chalk = g.smooth(
     0.585, 0.842
 )
 
+chalk_dust = (
+    g.smooth(
+        micro * 0.43
+        + chalk_grain * 0.37
+        + fine * 0.20,
+        0.39, 0.71
+    )
+    * (0.24 + 0.43 * sun + 0.33 * chalk)
+)
+
+pit_distance = g.cellular_distance(
+    7.7,
+    coord=g.vadd(g.p, (29.7, -61.2, 75.4)),
+    label="Small weathering pits"
+)
+
+pit_density = g.smooth(
+    0.44 * mottle
+    + 0.31 * flake
+    + 0.25 * grain
+    + 0.11 * chalk
+    + 0.085 * rub,
+    0.46, 0.71
+)
+
+pits = (
+    (1.0 - g.smooth(pit_distance, 0.35, 1.35))
+    * pit_density
+)
+
+rail_centers = [
+    (-0.31, 356.0, 25.0, 96.0),
+    (0.78, 372.0, 18.0, 86.0),
+    (-1.49, 391.0, 27.0, 117.0),
+    (1.88, 347.0, 16.0, 74.0),
+    (-2.64, 389.0, 26.0, 95.0),
+]
+
+rail_patches = []
+
+for angle, height_mm, inner, outer in rail_centers:
+    rail_patches.append(
+        g.spot(tuple(shell_point(angle, height_mm)), inner, outer)
+    )
+
+rail_contact = g.maximum_all(*rail_patches)
+
+rail_height = (
+    g.z
+    + (mottle - 0.5) * 22.0
+    + (large_chips - 0.5) * 11.0
+)
+
+rail_zone = 1.0 - g.smooth(
+    abs(rail_height - 370.0), 17.0, 69.0
+)
+
+rail_coord = g.combine(
+    g.x * 0.30 + g.z * 0.055,
+    g.y * 0.35 - g.z * 0.049,
+    g.z + (flake - 0.5) * 4.7 + (mottle - 0.5) * 9.5
+)
+
+rail_grain = g.noise(
+    6.1, 0.9, 0.52, 0.19,
+    coord=rail_coord,
+    offset=(7.0, 141.0, -38.0),
+    label="Dragged and polished rail contact"
+)
+
+rail_rub = (
+    rail_zone
+    * rail_contact
+    * g.smooth(
+        rail_grain * 0.50
+        + drag * 0.23
+        + chips * 0.15
+        + large_chips * 0.12,
+        0.34, 0.65
+    )
+)
+
+rail_scuff = (
+    rail_contact
+    * rail_zone
+    * g.smooth(
+        rail_grain * 0.51
+        + flake * 0.31
+        + chalk_grain * 0.18,
+        0.49, 0.70
+    )
+)
+
 orange = g.mix(
-    (0.475, 0.040, 0.010),
-    (0.734, 0.083, 0.019),
+    (0.453, 0.036, 0.009),
+    (0.706, 0.078, 0.017),
     g.smooth(broad, 0.14, 0.85)
 )
 
 orange = g.mix(
-    orange, (0.805, 0.149, 0.046),
-    sun * 0.62
+    orange, (0.788, 0.138, 0.042),
+    sun * 0.59
 )
 
 orange = g.mix(
-    orange, (0.811, 0.249, 0.112),
-    chalk * 0.61
+    orange, (0.797, 0.228, 0.098),
+    chalk * 0.52
 )
 
-# Pressure-polished plastic and rough patches where the oxidised skin
-# has been rubbed off by the deck or another pot.
+orange = g.mix(
+    orange, (0.815, 0.296, 0.144),
+    chalk_dust * 0.20
+)
+
 polished = rub * g.smooth(
     drag * 0.50 + flake * 0.31 + mottle * 0.19,
     0.34, 0.67
@@ -660,10 +908,24 @@ orange = g.mix(
 
 orange = g.mix(
     orange, (0.810, 0.293, 0.124),
-    abrasion * 0.70
+    abrasion * 0.64
 )
 
-# White paint spans 355 to 415 mm before erosion.
+orange = g.mix(
+    orange, (0.398, 0.043, 0.014),
+    rail_rub * 0.44
+)
+
+orange = g.mix(
+    orange, (0.825, 0.287, 0.119),
+    rail_scuff * 0.57
+)
+
+
+# ---------------------------------------------------------------------------
+# Worn 60 mm white painted band
+# ---------------------------------------------------------------------------
+
 stripe_edge = abs(
     g.z - 385.0
     + (large_chips - 0.5) * 3.3
@@ -681,16 +943,17 @@ erosion = (
     + paint_field * 0.307
     + edge_weather * 0.240
     + rub * 0.086
+    + rail_scuff * 0.164
 )
 
 paint_loss = g.smooth(erosion, 0.256, 0.405)
 
-# Irregular exposed areas interrupt the stripe in the main rub zones.
 through_patch = g.smooth(
     paint_field * 0.67
     + large_chips * 0.35
     + flake * 0.24
-    + drag * 0.14,
+    + drag * 0.14
+    + rail_rub * 0.095,
     0.843, 1.017
 )
 
@@ -698,6 +961,7 @@ paint_loss = g.maximum_all(
     paint_loss,
     through_patch,
     score,
+    nick,
     scrape * 0.91
 )
 
@@ -724,10 +988,13 @@ white = g.mix(
     paint_margin * 0.71
 )
 
+white = g.mix(
+    white, (0.390, 0.348, 0.269),
+    rail_rub * 0.35
+)
+
 color = g.mix(orange, white, paint)
 
-# Ground-in transfer from a dirty deck preferentially catches the rough
-# portions of the paint and the high-contact sections of the shell.
 transfer = g.smooth(
     0.43 * drag
     + 0.31 * large_chips
@@ -744,7 +1011,16 @@ color = g.mix(
     transfer * 0.56
 )
 
-# Moulded parting flash and dirt along the lower root of the seam.
+color = g.mix(
+    color, (0.155, 0.073, 0.034),
+    pits * 0.30
+)
+
+
+# ---------------------------------------------------------------------------
+# Parting seam and mechanical damage
+# ---------------------------------------------------------------------------
+
 seam_z = g.z + (mottle - 0.5) * 1.15
 seam = 1.0 - g.smooth(abs(seam_z - 322.2), 0.8, 3.4)
 seam_dirt = 1.0 - g.smooth(abs(seam_z - 319.0), 0.55, 2.9)
@@ -759,29 +1035,67 @@ color = g.mix(
     seam * (0.14 + drag * 0.32 + abrasion * 0.24)
 )
 
-# Soft stress whitening and embedded grime in gaff marks.
 color = g.mix(
-    color, (0.808, 0.264, 0.106),
-    score_lip * 0.42
+    color, (0.848, 0.340, 0.164),
+    score_lip * 0.48
+)
+
+color = g.mix(
+    color, (0.846, 0.364, 0.198),
+    scrape_lip * 0.21
 )
 
 score_color = g.mix(
-    (0.136, 0.030, 0.010),
-    (0.468, 0.079, 0.024),
+    (0.165, 0.036, 0.012),
+    (0.404, 0.062, 0.017),
     g.smooth(flake, 0.19, 0.81)
 )
 
 color = g.mix(
     color, score_color,
-    score * (0.65 + grain * 0.27)
+    score * (0.65 + grain * 0.19)
+)
+
+color = g.mix(
+    color, (0.241, 0.049, 0.016),
+    nick * 0.81
 )
 
 color = g.mix(
     color, (0.817, 0.339, 0.162),
-    scrape * 0.66
+    scrape * 0.59
 )
 
-# The splash zone follows a slightly irregular waterline in the lower third.
+collar_dirt = 1.0 - g.smooth(abs(g.z - 731.5), 0.9, 4.8)
+
+color = g.mix(
+    color, (0.101, 0.043, 0.012),
+    collar_dirt * (0.39 + mottle * 0.53)
+)
+
+
+# ---------------------------------------------------------------------------
+# Marine exposure and uneven brown-green film
+# ---------------------------------------------------------------------------
+
+marine_cloud = g.noise(
+    82.0, 2.2, 0.57, 0.29,
+    offset=(-32.0, 103.0, 88.0),
+    label="Long submerged exposure"
+)
+
+marine_patch = g.noise(
+    29.0, 1.7, 0.55, 0.32,
+    offset=(133.0, -21.0, 47.0),
+    label="Uneven biofilm coverage"
+)
+
+marine_grit = g.noise(
+    6.3, 0.8, 0.50, 0.12,
+    offset=(-68.0, -31.0, 153.0),
+    label="Fine organic deposits"
+)
+
 water = (
     235.0
     + 7.0 * g.sine(g.x * 0.019 + g.y * 0.008 + 0.35)
@@ -797,62 +1111,260 @@ wet = 1.0 - g.smooth(
     -18.0, 79.0
 )
 
-weed_width = g.maximum(
-    3.8,
-    8.8 + (mottle - 0.5) * 28.0 + (chips - 0.5) * 11.0
+film_limit = (
+    water_delta
+    + (marine_patch - 0.5) * 40.0
+    + (marine_cloud - 0.5) * 63.0
+    + (chips - 0.5) * 16.0
 )
 
-weed_band = 1.0 - g.smooth(
-    abs(water_delta) - weed_width,
-    -3.7, 4.5
+submerged = 1.0 - g.smooth(film_limit, -30.0, 30.0)
+
+film_fringe = 1.0 - g.smooth(
+    film_limit + (marine_grit - 0.5) * 8.0,
+    -12.0, 51.0
 )
 
-weed_patch = g.smooth(
-    mottle * 0.33
-    + flake * 0.27
-    + chips * 0.22
-    + grain * 0.18,
-    0.313, 0.666
-)
-
-weed = weed_band * (0.16 + weed_patch * 0.84)
-
-weed_skirt = (
-    (1.0 - g.smooth(abs(water_delta + 12.0), 8.0, 31.0))
+water_deposit = (
+    (1.0 - g.smooth(film_limit, -14.0, 23.0))
     * g.smooth(
-        0.47 * large_chips + 0.31 * drag + 0.22 * grain,
-        0.52, 0.73
+        water_delta
+        + (marine_cloud - 0.5) * 48.0
+        + (marine_patch - 0.5) * 31.0,
+        -108.0, -25.0
     )
 )
 
-lower_slime = (
-    (1.0 - g.smooth(water_delta, -63.0, -8.0))
+# Project the horizontal direction onto a cylinder so stains follow
+# the taper of the buoy down the lower shoulder.
+
+horizontal = g.combine(g.x, g.y, 0.0)
+
+radial_direction = g.vector('NORMALIZE', horizontal)
+radial_x, radial_y, radial_z = g.separate(radial_direction)
+
+weed_coord = g.combine(
+    radial_x * 177.0
+    + (marine_cloud - 0.5) * 8.5
+    + (flake - 0.5) * 3.1
+    + g.z * 0.036,
+    radial_y * 177.0
+    + (mottle - 0.5) * 9.0
+    - (marine_patch - 0.5) * 3.0
+    - g.z * 0.021,
+    g.z * 0.225
+)
+
+weed_tracks = g.noise(
+    9.5, 1.15, 0.54, 0.20,
+    coord=weed_coord,
+    offset=(34.0, 19.0, -22.0),
+    label="Short soft trailing weed stains"
+)
+
+weed_breakup = g.noise(
+    17.0, 1.35, 0.55, 0.21,
+    coord=weed_coord,
+    offset=(-39.0, 76.0, 55.0),
+    label="Unequal weed stain lengths"
+)
+
+weed_length = (
+    19.0 + 61.0 * weed_breakup
+    + (marine_patch - 0.5) * 25.0
+)
+
+weed_stains = (
+    g.smooth(
+        weed_tracks * 0.58
+        + weed_breakup * 0.25
+        + marine_patch * 0.17,
+        0.43, 0.64
+    )
+    * (1.0 - g.smooth(film_limit, -9.0, 15.0))
+    * g.smooth(water_delta + weed_length, -14.0, 13.0)
+)
+
+# Directional wiped areas have independently warped ends and edges.
+# Each contact follows a local direction across the curved surface.
+
+wipe_specs = [
+    (-0.93, 151.0, 0.71, 63.0, 15.0, 4.5, 0.94),
+    (-0.61, 202.0, -0.32, 43.0, 8.5, -3.0, 0.75),
+    (0.09, 175.0, 0.24, 44.0, 12.0, 3.4, 0.84),
+    (0.91, 207.0, -0.62, 32.0, 7.0, 2.7, 0.72),
+    (1.76, 152.0, 0.91, 51.0, 11.0, -4.1, 0.86),
+    (2.48, 187.0, -0.37, 67.0, 17.0, 5.2, 0.95),
+    (-2.36, 129.0, 0.57, 32.0, 9.0, -2.8, 0.75),
+]
+
+wipe_fields = []
+
+for a, z, inclination, length, width, bend, strength in wipe_specs:
+    center = faceted_shell_point(a, z)
+    tangent, upward, normal = shell_frame(a, z)
+
+    along = tangent * cos(inclination) + upward * sin(inclination)
+    across = -tangent * sin(inclination) + upward * cos(inclination)
+
+    delta = g.vsub(g.p, tuple(center))
+
+    u = g.dot(delta, tuple(along))
+    v = g.dot(delta, tuple(across))
+    depth = abs(g.dot(delta, tuple(normal)))
+
+    local_coord = g.combine(
+        u * 0.29,
+        v * 1.03,
+        depth * 0.43
+    )
+
+    streak = g.noise(
+        7.4, 1.0, 0.53, 0.20,
+        coord=local_coord,
+        offset=(a * 41.0, z * 0.37, 28.0),
+        label="Directional film removal"
+    )
+
+    normalized_u = u / length
+
+    transverse = (
+        v
+        - bend * normalized_u * normalized_u
+        + (marine_patch - 0.5) * 8.0
+        + (chips - 0.5) * 4.2
+    )
+
+    edge = (
+        abs(transverse)
+        - width * (0.87 + 0.25 * normalized_u)
+        + (streak - 0.5) * width * 1.55
+        + (marine_grit - 0.5) * 2.9
+    )
+
+    ends = (
+        abs(u)
+        - length
+        + (flake - 0.5) * 19.0
+        + (streak - 0.5) * 15.0
+    )
+
+    wipe_shape = (
+        (1.0 - g.smooth(edge, -3.4, 5.1))
+        * (1.0 - g.smooth(ends, -11.0, 8.5))
+        * (1.0 - g.smooth(depth, 17.0, 29.0))
+    )
+
+    wipe_fields.append(
+        wipe_shape
+        * strength
+        * (0.41 + 0.59 * g.smooth(streak, 0.25, 0.67))
+    )
+
+wipe = g.maximum_all(*wipe_fields)
+
+eye_wear = (
+    eye_zone
     * g.smooth(
-        mottle * 0.58 + broad * 0.42, 0.43, 0.74
+        drag * 0.43
+        + marine_patch * 0.32
+        + grain * 0.25,
+        0.53, 0.75
+    )
+)
+
+wipe = g.maximum_all(
+    wipe,
+    eye_wear * 0.66,
+    all_damage * 0.91,
+    score_lip * 0.70
+)
+
+film_variation = g.smooth(
+    marine_cloud * 0.32
+    + marine_patch * 0.34
+    + flake * 0.19
+    + marine_grit * 0.15,
+    0.30, 0.71
+)
+
+film_amount = g.clamp(
+    submerged * (0.36 + 0.37 * film_variation)
+    + film_fringe * 0.065
+    + water_deposit * 0.15
+    + weed_stains * 0.12
+    + eye_zone * 0.18,
+    0.0, 0.94
+)
+
+film_amount = film_amount * (1.0 - wipe * 0.91)
+
+film_color = g.mix(
+    (0.100, 0.073, 0.025),
+    (0.173, 0.149, 0.051),
+    g.smooth(
+        marine_patch * 0.56
+        + marine_grit * 0.44,
+        0.20, 0.81
+    )
+)
+
+film_color = g.mix(
+    film_color, (0.055, 0.076, 0.020),
+    g.smooth(
+        marine_cloud * 0.57
+        + flake * 0.43,
+        0.38, 0.70
+    ) * 0.77
+)
+
+film_color = g.mix(
+    film_color, (0.032, 0.044, 0.013),
+    g.clamp(
+        0.57 * water_deposit
+        + 0.77 * eye_zone
+        + 0.19 * weed_stains
+    )
+)
+
+color = g.mix(color, film_color, film_amount)
+
+weed_color = g.mix(
+    (0.025, 0.050, 0.014),
+    (0.122, 0.142, 0.038),
+    marine_grit
+)
+
+color = g.mix(
+    color, weed_color,
+    weed_stains * (1.0 - wipe) * 0.66
+)
+
+under_dirt = (
+    under_zone
+    * g.smooth(
+        broad * 0.27
+        + flake * 0.43
+        + drag * 0.30,
+        0.23, 0.695
     )
 )
 
 color = g.mix(
-    color, (0.115, 0.103, 0.032),
-    lower_slime * 0.29
+    color, (0.079, 0.061, 0.020),
+    under_dirt * (1.0 - 0.79 * wipe) * 0.48
 )
 
-color = g.mix(
-    color, (0.060, 0.078, 0.022),
-    weed_skirt * 0.62
+
+# ---------------------------------------------------------------------------
+# Dried salt, drainage and localized mineral residue
+# ---------------------------------------------------------------------------
+
+salt_coord = g.combine(
+    g.x + (mottle - 0.5) * 4.5,
+    g.y + (large_chips - 0.5) * 5.5,
+    g.z * 0.34
 )
-
-algae_color = g.mix(
-    (0.014, 0.033, 0.009),
-    (0.134, 0.163, 0.036),
-    g.smooth(flake, 0.21, 0.78)
-)
-
-color = g.mix(color, algae_color, weed * 0.94)
-
-# Mineral deposits and downward drainage tracks gather above the waterline,
-# on the upper shoulder, and around the neck.
-salt_coord = g.vmul(g.p, (1.0, 1.0, 0.34))
 
 salt_drain = g.noise(
     16.5, 1.45, 0.56, 0.32,
@@ -861,23 +1373,28 @@ salt_drain = g.noise(
     label="Dried salt run-off"
 )
 
-splash = 1.0 - g.smooth(abs(water_delta - 25.0), 9.0, 52.0)
+splash = (
+    1.0 - g.smooth(
+        abs(water_delta - 31.0 + (mottle - 0.5) * 30.0),
+        7.0, 57.0
+    )
+)
 
 salt_field = (
     salt_drain * 0.36
     + flake * 0.24
     + fine * 0.16
     + large_chips * 0.24
-    + splash * 0.138
-    + neck_zone * 0.085
-    + dry_field * 0.109
-    + rub * 0.045
+    + splash * 0.087
+    + neck_zone * 0.077
+    + dry_field * 0.102
+    + rub * 0.037
 )
 
 salt = (
-    g.smooth(salt_field, 0.663, 0.797)
-    * (1.0 - wet * 0.55)
-    * (1.0 - weed * 0.86)
+    g.smooth(salt_field, 0.677, 0.816)
+    * (1.0 - wet * 0.53)
+    * (1.0 - film_amount * 0.94)
 )
 
 salt_bloom = (
@@ -886,7 +1403,7 @@ salt_bloom = (
         + 0.29 * mottle
         + 0.22 * flake
         + 0.16 * dry_field,
-        0.532, 0.791
+        0.550, 0.798
     )
     * (0.10 + 0.90 * dry_field)
     * (1.0 - wet * 0.64)
@@ -894,77 +1411,230 @@ salt_bloom = (
 
 color = g.mix(
     color, (0.697, 0.527, 0.359),
-    salt_bloom * 0.30
+    salt_bloom * 0.25
 )
 
 color = g.mix(
-    color, (0.764, 0.747, 0.636),
-    salt * 0.76
+    color, (0.751, 0.727, 0.602),
+    salt * 0.65
 )
 
-under_dirt = under_zone * g.smooth(
-    broad * 0.27 + flake * 0.43 + drag * 0.30,
-    0.23, 0.695
+
+# ---------------------------------------------------------------------------
+# Two irregular colonies of low, broken barnacle bases
+# Texture and shallow bump only. Maximum outer diameter is 5.9 mm.
+# ---------------------------------------------------------------------------
+
+def crust_centers(angle, water_offset, count, extent, rotation):
+    z = 235.0
+
+    for _ in range(4):
+        p = faceted_shell_point(angle, z)
+        z = water_height(p.x, p.y) + water_offset
+
+    _, upward, _ = shell_frame(angle, z)
+    radius = shell_radius(angle, z)
+
+    points = [(0.0, 0.0)]
+
+    for _ in range(count - 1):
+        accepted = False
+
+        for _attempt in range(260):
+            parent = crust_rng.choice(points)
+            a = crust_rng.uniform(0.0, TAU)
+            spacing = crust_rng.uniform(3.68, 4.42)
+
+            x = parent[0] + cos(a) * spacing
+            y = parent[1] + sin(a) * spacing
+
+            if abs(y) > 9.8:
+                continue
+
+            if abs(x) > extent:
+                continue
+
+            if min(
+                (x - px) ** 2 + (y - py) ** 2
+                for px, py in points
+            ) < 3.35 ** 2:
+                continue
+
+            points.append((x, y))
+            accepted = True
+            break
+
+        if not accepted:
+            break
+
+    result = []
+
+    for x, y in points:
+        horizontal = x * cos(rotation) - y * sin(rotation)
+        vertical = x * sin(rotation) + y * cos(rotation)
+
+        a = angle + horizontal / radius
+        h = z + vertical * upward.z
+
+        center = faceted_shell_point(a, h)
+        ring_radius = crust_rng.uniform(1.58, 1.78)
+
+        result.append((tuple(center), ring_radius))
+
+    return result
+
+
+crust_specs = (
+    crust_centers(0.555, -4.2, 31, 22.0, 0.28)
+    + crust_centers(-1.172, -8.4, 18, 15.0, -0.49)
+)
+
+crust_fields = []
+crust_footprints = []
+
+for center, radius in crust_specs:
+    d = g.distance(g.p, center)
+    crust_fields.append(abs(d - radius))
+    crust_footprints.append(d - radius)
+
+ring_distance = g.minimum_all(*crust_fields)
+crust_footprint = g.minimum_all(*crust_footprints)
+
+crust_grain = g.noise(
+    3.25, 0.35, 0.50, 0.12,
+    offset=(85.0, 99.0, -38.0),
+    label="Crumbled calcareous edges"
+)
+
+crust_breakup = g.noise(
+    4.8, 0.65, 0.53, 0.17,
+    offset=(-54.0, 47.0, 175.0),
+    label="Missing barnacle shell fragments"
+)
+
+crust_stain = g.noise(
+    11.0, 1.05, 0.54, 0.15,
+    offset=(31.0, -62.0, 44.0),
+    label="Weathered shell staining"
+)
+
+ring_ridge = 1.0 - g.smooth(
+    ring_distance, 0.34, 1.17
+)
+
+ring_breaks = g.smooth(
+    crust_breakup * 0.68
+    + crust_grain * 0.32,
+    0.335, 0.501
+)
+
+crust = 0.0 * (                              # only the pale stain stays: the shell rings looked drawn
+    ring_ridge
+    * ring_breaks
+    * (0.78 + 0.22 * crust_stain)
+)
+
+crust_residue = (
+    (1.0 - g.smooth(crust_footprint, 0.1, 1.16))
+    * g.smooth(
+        crust_stain * 0.61 + crust_grain * 0.39,
+        0.28, 0.64
+    )
 )
 
 color = g.mix(
-    color, (0.116, 0.057, 0.020),
-    under_dirt * 0.63
+    color, (0.317, 0.307, 0.230),
+    crust_residue * 0.34
 )
 
-collar_dirt = 1.0 - g.smooth(abs(g.z - 731.5), 0.9, 4.8)
-
-color = g.mix(
-    color, (0.101, 0.043, 0.012),
-    collar_dirt * (0.39 + mottle * 0.53)
+crust_color = g.mix(
+    (0.332, 0.325, 0.263),
+    (0.647, 0.626, 0.523),
+    g.smooth(
+        crust_stain * 0.48
+        + crust_grain * 0.52,
+        0.20, 0.78
+    )
 )
+
+color = g.mix(color, crust_color, crust * 0.96)
+
+
+# ---------------------------------------------------------------------------
+# Plastic roughness and shallow normal relief
+# ---------------------------------------------------------------------------
 
 roughness = g.clamp(
-    0.372
-    + sun * 0.115
+    0.365
+    + sun * 0.105
     + chalk * 0.119
+    + chalk_dust * 0.071
     + (grain - 0.5) * 0.125
+    + (micro - 0.5) * 0.092
     + paint * 0.074
     - polished * 0.105
+    - rail_rub * 0.079
+    + rail_scuff * 0.063
     + abrasion * 0.084
-    - wet * 0.136
+    - wet * 0.112
+    + film_amount * 0.235
+    + weed_stains * 0.047
     + salt * 0.181
-    + weed * 0.039
-    + transfer * 0.050,
-    0.185, 0.825
+    + transfer * 0.050
+    + pits * 0.062
+    + crust * 0.176,
+    0.195, 0.845
 )
 
 height = (
     0.48
-    + (grain - 0.5) * 0.130
-    + (fine - 0.5) * 0.051
-    + (flake - 0.5) * 0.060
-    + paint * 0.188
-    - paint_margin * 0.047
-    - score * 0.45
-    + score_lip * 0.080
-    - scrape * 0.152
-    - abrasion * 0.088
-    + salt * 0.192
-    + weed * 0.183
-    + weed_skirt * 0.092
+    + (grain - 0.5) * 0.092
+    + (fine - 0.5) * 0.073
+    + (micro - 0.5) * 0.128
+    + (chalk_grain - 0.5) * (0.047 + chalk * 0.064)
+    + (flake - 0.5) * 0.050
+    + paint * 0.156
+    - paint_margin * 0.040
+    - score * 0.205
+    - nick * 0.252
+    + score_lip * 0.066
+    + scrape_lip * 0.037
+    - scrape * 0.107
+    - abrasion * 0.073
+    - rail_rub * 0.056
+    - rail_scuff * 0.062
+    - pits * 0.187
+    + salt * 0.158
+    + film_amount * (0.060 + marine_grit * 0.068)
+    + weed_stains * 0.064
+    + crust * (0.265 + crust_grain * 0.087)
+    + crust_residue * 0.025
     - seam_dirt * 0.060
 )
 
-BODY = g.finish(color, roughness, height, 0.34, 0.00165)
+BODY = g.finish(color, roughness, height, 0.40, 0.00135)
 
 
 # ---------------------------------------------------------------------------
-# Worn amber closure
+# Aged amber closure
 # ---------------------------------------------------------------------------
 
-g = Surface("RoundBuoy | Aged amber closure", (0.59, 0.224, 0.023))
+g = Surface(
+    "RoundBuoy | Aged amber closure",
+    (0.59, 0.224, 0.023)
+)
 
 cap_cloud = g.noise(37.0, 2.0, 0.56, 0.24)
 cap_grain = g.noise(8.5, 1.25, 0.54, 0.14)
+
 cap_salt = g.noise(
     14.0, 1.65, 0.58, 0.17,
     offset=(13.0, 28.0, -42.0)
+)
+
+cap_micro = g.noise(
+    3.2, 0.40, 0.50, 0.08,
+    offset=(62.0, -24.0, 73.0)
 )
 
 cap_top = g.smooth(g.z, 743.0, 770.0)
@@ -1012,6 +1682,7 @@ cap_color = g.mix(
 cap_rough = (
     0.327
     + (cap_grain - 0.5) * 0.17
+    + (cap_micro - 0.5) * 0.08
     + cap_wear * 0.193
     + cap_top * 0.053
 )
@@ -1019,6 +1690,7 @@ cap_rough = (
 cap_height = (
     0.50
     + (cap_grain - 0.5) * 0.17
+    + (cap_micro - 0.5) * 0.083
     + cap_wear * 0.091
     - cap_transfer * 0.068
 )
@@ -1027,127 +1699,262 @@ AMBER = g.finish(cap_color, cap_rough, cap_height, 0.27, 0.00085)
 
 
 # ---------------------------------------------------------------------------
-# Tar-stained, bleached grey-green laid rope
+# Old, stained grey-green laid rope
 # ---------------------------------------------------------------------------
 
-g = Surface("RoundBuoy | Old grey-green rope", (0.146, 0.172, 0.124))
+g = Surface(
+    "RoundBuoy | Salt worn grey-green rope",
+    (0.146, 0.172, 0.124)
+)
 
 rx, ry, arc = g.attribute("RopeFrame")
-
 theta = g.math('ARCTAN2', ry, rx)
-phase = theta * 3.0 - arc * (TAU * 3.0 / 73.0)
+
+rope_age = g.noise(
+    43.0, 2.1, 0.58, 0.26,
+    label="Age variation along the rope"
+)
+
+rope_stain = g.noise(
+    16.0, 1.7, 0.55, 0.18,
+    offset=(11.0, 73.0, -44.0),
+    label="Ground-in dirt"
+)
+
+rope_grit = g.noise(
+    5.2, 0.85, 0.51, 0.11,
+    offset=(33.0, -56.0, 22.0),
+    label="Salt and individual fibres"
+)
+
+rope_green = g.noise(
+    28.0, 1.8, 0.58, 0.32,
+    offset=(-71.0, -23.0, 137.0),
+    label="Algae and organic staining"
+)
+
+lay_angle = theta - arc * (TAU / 73.0)
+
+phase = (
+    lay_angle * 3.0
+    + (rope_age - 0.5) * 0.31
+    + (rope_stain - 0.5) * 0.16
+)
+
 strand = g.cosine(phase)
 
-valley = 1.0 - g.smooth(strand, -0.96, -0.19)
+valley = 1.0 - g.smooth(strand, -0.96, -0.26)
 crown = g.smooth(strand, -0.23, 0.91)
 
-lay_coord = g.combine(
-    g.cosine(phase) * 6.4,
-    g.sine(phase) * 6.4,
-    arc * 0.27
+yarn_angle = (
+    theta
+    - arc * 0.025
+    - g.sine(phase) * 0.115
+    + (rope_stain - 0.5) * 0.19
+)
+
+yarn_coord = g.combine(
+    g.cosine(yarn_angle) * 9.5,
+    g.sine(yarn_angle) * 9.5,
+    arc * 0.135
 )
 
 yarn = g.noise(
-    6.8, 1.15, 0.55, 0.13,
-    coord=lay_coord,
-    label="Interwoven rope fibres"
+    3.7, 0.65, 0.51, 0.12,
+    coord=yarn_coord,
+    label="Individual twisted yarn bundles"
 )
 
-rope_age = g.noise(43.0, 2.1, 0.58, 0.26)
-rope_stain = g.noise(
-    16.0, 1.7, 0.55, 0.18,
-    offset=(11.0, 73.0, -44.0)
+yarn_fine_coord = g.combine(
+    g.cosine(yarn_angle + 0.13) * 9.5,
+    g.sine(yarn_angle + 0.13) * 9.5,
+    arc * 0.205
+)
+
+yarn_detail = g.noise(
+    2.9, 0.35, 0.50, 0.08,
+    coord=yarn_fine_coord,
+    offset=(7.0, 19.0, 22.0),
+    label="Fine exposed yarns"
+)
+
+yarn_ridge = g.smooth(
+    yarn * 0.72 + yarn_detail * 0.28,
+    0.37, 0.66
+)
+
+fiber_shadow = 1.0 - g.smooth(
+    yarn * 0.63 + yarn_detail * 0.37,
+    0.29, 0.48
+)
+
+fuzzy_surface = (
+    g.smooth(
+        yarn_detail * 0.44
+        + rope_grit * 0.35
+        + yarn * 0.21,
+        0.45, 0.70
+    )
+    * (0.28 + 0.72 * crown)
 )
 
 rope_wet = 1.0 - g.smooth(g.z, 8.0, 126.0)
+rope_eye = 1.0 - g.smooth(g.z, 53.0, 103.0)
+
+rope_dirt = g.smooth(
+    rope_stain * 0.41
+    + rope_age * 0.24
+    + rope_grit * 0.20
+    + valley * 0.15
+    + rope_eye * 0.13,
+    0.43, 0.74
+)
+
+green_stain = g.smooth(
+    rope_green * 0.44
+    + rope_age * 0.23
+    + rope_stain * 0.19
+    + rope_grit * 0.14
+    + rope_eye * 0.12,
+    0.38, 0.71
+)
 
 rope_color = g.mix(
-    (0.052, 0.071, 0.053),
-    (0.261, 0.291, 0.219),
+    (0.058, 0.077, 0.057),
+    (0.268, 0.296, 0.226),
     g.smooth(rope_age, 0.17, 0.82)
 )
 
 rope_color = g.mix(
-    rope_color, (0.315, 0.334, 0.256),
-    crown * yarn * 0.58
+    rope_color, (0.337, 0.355, 0.278),
+    crown * yarn_ridge * 0.65
+)
+
+rope_color = g.mix(
+    rope_color, (0.045, 0.057, 0.040),
+    fiber_shadow * 0.48
 )
 
 rope_color = g.mix(
     rope_color, (0.026, 0.037, 0.026),
-    valley * 0.76
+    valley * 0.73
 )
 
 rope_color = g.mix(
-    rope_color, (0.064, 0.071, 0.041),
-    rope_wet * rope_stain * 0.50
+    rope_color, (0.058, 0.086, 0.032),
+    green_stain * 0.69
+)
+
+rope_color = g.mix(
+    rope_color, (0.049, 0.043, 0.023),
+    rope_dirt * 0.67
+)
+
+rope_color = g.mix(
+    rope_color, (0.063, 0.071, 0.041),
+    rope_wet * rope_stain * 0.44
 )
 
 rope_color = g.mix(
     rope_color, (0.389, 0.382, 0.310),
-    g.smooth(rope_stain, 0.60, 0.80) * crown * 0.57
+    g.smooth(rope_stain, 0.60, 0.80) * crown * 0.43
 )
 
-rope_rough = (
-    0.67
-    + (yarn - 0.5) * 0.14
-    - rope_wet * 0.148
-    + valley * 0.042
+rope_color = g.mix(
+    rope_color, (0.398, 0.400, 0.318),
+    fuzzy_surface * (1.0 - rope_dirt * 0.63) * 0.39
+)
+
+rope_rough = g.clamp(
+    0.665
+    + (yarn - 0.5) * 0.11
+    + (yarn_detail - 0.5) * 0.13
+    - rope_wet * 0.127
+    + valley * 0.038
+    + rope_dirt * 0.041
+    + fuzzy_surface * 0.104,
+    0.39, 0.86
 )
 
 rope_height = (
     0.46
-    - valley * 0.39
-    + crown * 0.15
-    + (yarn - 0.5) * 0.21
-    + (rope_stain - 0.5) * 0.073
+    - valley * 0.37
+    + crown * 0.13
+    + (yarn - 0.5) * 0.22
+    + (yarn_detail - 0.5) * 0.135
+    + yarn_ridge * 0.107
+    - fiber_shadow * 0.076
+    + fuzzy_surface * 0.067
+    + (rope_grit - 0.5) * 0.059
 )
 
-ROPE = g.finish(rope_color, rope_rough, rope_height, 0.49, 0.0021)
+ROPE = g.finish(rope_color, rope_rough, rope_height, 0.51, 0.00195)
 
 
-g = Surface("RoundBuoy | Broken rope fibres", (0.251, 0.266, 0.202))
+# ---------------------------------------------------------------------------
+# Unravelled fibres and loose fuzz
+# ---------------------------------------------------------------------------
 
-fiber_noise = g.noise(7.4, 1.4, 0.56, 0.1)
+g = Surface(
+    "RoundBuoy | Dirty unravelled yarns",
+    (0.251, 0.266, 0.202)
+)
+
+fiber_noise = g.noise(7.4, 1.4, 0.56, 0.10)
 fiber_age = g.noise(24.0, 1.8, 0.54, 0.15)
+
+fiber_grain = g.noise(
+    3.0, 0.35, 0.50, 0.09,
+    offset=(23.0, -64.0, 17.0)
+)
+
+fiber_green = g.noise(
+    28.0, 1.8, 0.58, 0.32,
+    offset=(-71.0, -23.0, 137.0)
+)
+
+fiber_dirt = g.noise(
+    12.0, 1.1, 0.55, 0.19,
+    offset=(33.0, 27.0, -58.0)
+)
+
+fiber_low = 1.0 - g.smooth(g.z, 38.0, 126.0)
 
 fiber_color = g.mix(
     (0.101, 0.123, 0.087),
     (0.389, 0.393, 0.301),
-    fiber_noise * 0.53 + fiber_age * 0.47
+    fiber_noise * 0.43 + fiber_age * 0.37 + fiber_grain * 0.20
 )
 
-FRAY = g.finish(fiber_color, 0.715, fiber_noise, 0.23, 0.00065)
-
-
-# ---------------------------------------------------------------------------
-# Calcareous marine growth
-# ---------------------------------------------------------------------------
-
-g = Surface("RoundBuoy | Barnacle shells", (0.487, 0.453, 0.331))
-
-shell_noise = g.noise(6.8, 1.25, 0.54, 0.12)
-shell_age = g.noise(22.0, 1.6, 0.61, 0.20)
-
-shell_color = g.mix(
-    (0.165, 0.159, 0.086),
-    (0.694, 0.650, 0.491),
-    shell_noise * 0.61 + shell_age * 0.39
+fiber_color = g.mix(
+    fiber_color, (0.072, 0.103, 0.043),
+    g.smooth(
+        fiber_green + fiber_low * 0.15,
+        0.39, 0.78
+    ) * 0.60
 )
 
-BARNACLE = g.finish(shell_color, 0.58, shell_noise, 0.33, 0.0011)
-
-
-g = Surface("RoundBuoy | Barnacle cavities", (0.060, 0.055, 0.032))
-
-cavity_noise = g.noise(5.8, 1.0, 0.54)
-
-cavity_color = g.mix(
-    (0.017, 0.021, 0.011),
-    (0.132, 0.110, 0.054),
-    cavity_noise
+fiber_color = g.mix(
+    fiber_color, (0.053, 0.048, 0.026),
+    g.smooth(
+        fiber_dirt + fiber_low * 0.13,
+        0.49, 0.82
+    ) * 0.54
 )
 
-APERTURE = g.finish(cavity_color, 0.46, cavity_noise, 0.19, 0.0005)
+fiber_height = (
+    0.5
+    + (fiber_noise - 0.5) * 0.24
+    + (fiber_grain - 0.5) * 0.26
+)
+
+FRAY = g.finish(
+    fiber_color,
+    0.715 + (fiber_grain - 0.5) * 0.12 - fiber_low * 0.057,
+    fiber_height,
+    0.31,
+    0.00072
+)
 
 
 # ---------------------------------------------------------------------------
@@ -1199,6 +2006,7 @@ def lathe(rows, sides, material, phase=0.0):
 
         for i in range(sides):
             a = TAU * i / sides + phase
+
             ring.append(
                 vertex(
                     (radius * sin(a), -radius * cos(a), z),
@@ -1216,7 +2024,6 @@ def lathe(rows, sides, material, phase=0.0):
 # ---------------------------------------------------------------------------
 
 body_rings = []
-BODY_SIDES = 48
 
 for radius, z in profile:
     ring = []
@@ -1250,7 +2057,10 @@ for radius, z in profile:
 closed_stack(body_rings, BODY)
 
 
-# Short neck blended into the top of the plastic body.
+# ---------------------------------------------------------------------------
+# Short collar and domed amber cap
+# ---------------------------------------------------------------------------
+
 lathe([
     (37.0, 693.0),
     (38.0, 699.0),
@@ -1261,7 +2071,6 @@ lathe([
     (27.0, 735.0),
 ], 16, BODY, PI / 16.0)
 
-# Low domed amber cap.
 lathe([
     (27.6, 732.0),
     (30.8, 734.0),
@@ -1276,7 +2085,7 @@ lathe([
 
 
 # ---------------------------------------------------------------------------
-# Reinforced pierced eye
+# Reinforced moulded eye
 # ---------------------------------------------------------------------------
 
 eye_rotation = -0.385
@@ -1292,7 +2101,6 @@ def local_point(x, forward, z):
     ))
 
 
-# Closed annular section with radiused outer edge and bore.
 eye_sections = [
     (0.00, 13.7),
     (0.00, -13.7),
@@ -1344,11 +2152,9 @@ for i, ring in enumerate(eye_rings):
 
 
 # ---------------------------------------------------------------------------
-# Continuous rope threaded through the eye with a working half hitch
+# Continuous rope threaded through the eye and tied in a working half hitch
 # ---------------------------------------------------------------------------
 
-# The long end lies close to the lower shoulder. The returning end passes
-# underneath the bridge, over the standing part and through its own turn.
 rope_controls = [
     (-94.0, 128.0, 151.0),
     (-75.0, 132.0, 137.0),
@@ -1437,7 +2243,10 @@ def sampled_rope(controls, segment_count):
         current = (p2 - p1).normalized()
         after = (p3 - p2).normalized()
 
-        curvature = (before - current).length + (current - after).length
+        curvature = (
+            (before - current).length
+            + (current - after).length
+        )
 
         weights.append(
             (p2 - p1).length * (1.0 + 0.23 * curvature)
@@ -1461,7 +2270,9 @@ def sampled_rope(controls, segment_count):
         p3 = controls[i + 2] if i + 2 < n else p2 * 2.0 - p1
 
         for j in range(count):
-            points.append(hermite(p0, p1, p2, p3, j / count))
+            points.append(
+                hermite(p0, p1, p2, p3, j / count)
+            )
 
     points.append(controls[-1].copy())
     return points
@@ -1541,21 +2352,27 @@ for k, (p, frame, length) in enumerate(
         if co.z < 2.2:
             co.z = max(0.0, co.z * 0.84)
 
-        ring.append(vertex(co, (cos(a), sin(a), length)))
+        ring.append(
+            vertex(co, (cos(a), sin(a), length))
+        )
 
     rope_rings.append(ring)
 
 closed_stack(rope_rings, ROPE, True, FRAY)
 
-# Locally compress the lowest portion against the deck.
 lowest_rope_z = min(v[2] for v in verts[rope_start_vertex:])
 
 for i in range(rope_start_vertex, len(verts)):
     x, y, z = verts[i]
 
     if z < 0.016:
-        weight = 1.0 - min(1.0, max(0.0, (z - 0.002) / 0.014))
-        verts[i] = (x, y, max(0.0, z - lowest_rope_z * weight))
+        weight = 1.0 - min(
+            1.0, max(0.0, (z - 0.002) / 0.014)
+        )
+
+        verts[i] = (
+            x, y, max(0.0, z - lowest_rope_z * weight)
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -1574,6 +2391,7 @@ def tapered_tube(points, radii, sides, material):
             radial = u * cos(a) + v * sin(a)
             co = p + radial * radius
             co.z = max(0.2, co.z)
+
             ring.append(vertex(co))
 
         rings.append(ring)
@@ -1589,7 +2407,12 @@ for end_index in (0, -1):
     phase_offset = arc_lengths[end_index] * TAU / 73.0
 
     for j in range(3):
-        a = phase_offset + TAU * j / 3.0 + rng.uniform(-0.15, 0.15)
+        a = (
+            phase_offset
+            + TAU * j / 3.0
+            + rng.uniform(-0.15, 0.15)
+        )
+
         radial = u * cos(a) + v * sin(a)
         side = outward.cross(radial).normalized()
 
@@ -1644,7 +2467,10 @@ for end_index in (0, -1):
             + radial * rng.uniform(4.3, 6.7)
         )
 
-        q1 = p + outward * (length * 0.52) + radial * (spread * 0.68)
+        q1 = (
+            p + outward * (length * 0.52)
+            + radial * (spread * 0.68)
+        )
 
         q2 = (
             p + outward * length
@@ -1662,107 +2488,103 @@ for end_index in (0, -1):
 
 
 # ---------------------------------------------------------------------------
-# Small anchored colonies of barnacles
+# Loose yarns lifted from the worked rope surface
 # ---------------------------------------------------------------------------
 
-def barnacle(a, water_offset, radius, height, skew):
-    z = 235.0
+def loose_yarn(index, angle, length, lift, curl, direction):
+    p = rope_points[index]
+    u, v, tangent = rope_frames[index]
 
-    for _ in range(3):
-        p = shell_point(a, z)
-        z = water_height(p.x, p.y) + water_offset
+    radial = u * cos(angle) + v * sin(angle)
+    side = tangent.cross(radial).normalized()
 
-    center = shell_point(a, z)
-    axis_u, axis_v, normal = shell_frame(a, z)
+    along = tangent * direction
 
-    rotation = rng.uniform(0.0, TAU)
+    q0 = p + radial * 7.5
 
-    u = axis_u * cos(rotation) + axis_v * sin(rotation)
-    v = -axis_u * sin(rotation) + axis_v * cos(rotation)
-
-    sides = 7
-
-    irregularity = [
-        rng.uniform(0.88, 1.10) for _ in range(sides)
-    ]
-
-    lip_heights = [
-        rng.uniform(-0.10, 0.09) for _ in range(sides)
-    ]
-
-    leaning = (
-        u * (radius * skew)
-        + v * (radius * rng.uniform(-0.13, 0.13))
+    q1 = (
+        p + radial * (9.6 + lift * 0.66)
+        + along * (length * 0.48)
+        + side * (curl * 0.25)
     )
 
-    rings = []
+    q2 = (
+        p + radial * (9.5 + lift)
+        + along * length
+        + side * curl
+    )
 
-    for level in range(4):
-        ring = []
+    q2.z -= fuzz_rng.uniform(0.15, 1.35)
 
-        for i in range(sides):
-            t = TAU * i / sides
-            irregular = irregularity[i]
+    if min(q0.z, q1.z, q2.z) < 2.0:
+        return False
 
-            if level == 0:
-                r = radius * irregular
-                h = -2.7
-                shift = V((0.0, 0.0, 0.0))
-                ellipse = 0.89
+    tapered_tube(
+        [q0, q1, q2],
+        [
+            fuzz_rng.uniform(0.82, 1.08),
+            fuzz_rng.uniform(0.66, 0.88),
+            fuzz_rng.uniform(0.36, 0.59)
+        ],
+        3, FRAY
+    )
 
-            elif level == 1:
-                r = radius * irregular * (0.89 if i % 2 else 0.94)
-                h = height * (0.36 + lip_heights[i] * 0.35)
-                shift = leaning * 0.28
-                ellipse = 0.88
-
-            elif level == 2:
-                r = radius * (0.44 + 0.035 * (i % 2)) * irregular
-                h = height * (1.0 + lip_heights[i])
-                shift = leaning
-                ellipse = 0.72
-
-            else:
-                r = radius * 0.29 * irregular
-                h = height * 0.56
-                shift = leaning * 0.93
-                ellipse = 0.54
-
-            co = (
-                center + shift
-                + u * (r * cos(t))
-                + v * (r * sin(t) * ellipse)
-                + normal * h
-            )
-
-            ring.append(vertex(co))
-
-        rings.append(ring)
-
-    bridge(rings[0], rings[1], BARNACLE, False)
-    bridge(rings[1], rings[2], BARNACLE, False)
-    bridge(rings[2], rings[3], APERTURE, False)
-
-    face(tuple(reversed(rings[0])), BARNACLE, False)
-    face(rings[3], APERTURE, False)
+    return True
 
 
-barnacle_specs = [
-    (0.536, -2.5, 10.9, 8.7, 0.13),
-    (0.650, -7.2, 8.3, 6.8, -0.12),
-    (0.603, 10.5, 6.7, 5.2, 0.18),
-    (0.451, -13.0, 5.9, 4.6, -0.09),
-    (-1.186, 1.0, 9.2, 7.0, 0.15),
-    (-1.103, -9.0, 5.5, 4.1, -0.20),
-    (2.429, -3.5, 7.3, 5.8, 0.08),
+fuzz_ranges = [
+    (1, 8, 8),
+    (9, 15, 4),
+    (45, 57, 5),
+    (60, 71, 7),
 ]
 
-for spec in barnacle_specs:
-    barnacle(*spec)
+for lo, hi, count in fuzz_ranges:
+    made = 0
+
+    for _attempt in range(120):
+        if made >= count:
+            break
+
+        index = fuzz_rng.randint(lo, hi)
+        p = rope_points[index]
+
+        if p.z < 19.0:
+            continue
+
+        u, v, tangent = rope_frames[index]
+
+        angle = (
+            arc_lengths[index] * TAU / 73.0
+            + TAU * fuzz_rng.randrange(3) / 3.0
+            + fuzz_rng.uniform(-0.56, 0.56)
+        )
+
+        radial = u * cos(angle) + v * sin(angle)
+
+        if radial.y > 0.52 and fuzz_rng.random() < 0.77:
+            continue
+
+        if p.z > 90.0:
+            horizontal = V((p.x, p.y, 0.0))
+
+            if horizontal.length > 0.001:
+                horizontal.normalize()
+
+                if radial.dot(horizontal) < -0.25:
+                    continue
+
+        length = fuzz_rng.uniform(4.3, 11.7)
+        lift = fuzz_rng.uniform(1.9, 5.4)
+        curl = fuzz_rng.uniform(-3.2, 3.2)
+        direction = -1.0 if fuzz_rng.random() < 0.47 else 1.0
+
+        if loose_yarn(index, angle, length, lift, curl, direction):
+            made += 1
 
 
 # ---------------------------------------------------------------------------
-# Assemble a single mesh and verify closed components and outward normals
+# Assemble the single static prop and verify topology and dimensions
 # ---------------------------------------------------------------------------
 
 triangle_count = sum(len(f) - 2 for f in faces)
@@ -1848,14 +2670,28 @@ assert all(edge.is_manifold for edge in bm.edges), (
     "RoundBuoy contains an open or non-manifold edge"
 )
 
+assert all(edge.is_contiguous for edge in bm.edges), (
+    "RoundBuoy contains inconsistent face winding"
+)
+
 bm.to_mesh(mesh)
 bm.free()
-mesh.update()
 
+mesh.update()
 mesh.calc_loop_triangles()
 
 assert len(mesh.loop_triangles) <= 6000
 assert len(mesh.uv_layers) == 0
+assert mesh.attributes.get("RopeFrame") is not None
+assert mesh.attributes.get("WearHistory") is not None
+
+for mat in materials:
+    principled_nodes = [
+        node for node in mat.node_tree.nodes
+        if node.bl_idname == "ShaderNodeBsdfPrincipled"
+    ]
+
+    assert len(principled_nodes) == 1
 
 obj = bpy.data.objects.new("RoundBuoy", mesh)
 bpy.context.scene.collection.objects.link(obj)
