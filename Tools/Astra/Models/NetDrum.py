@@ -3,8 +3,16 @@ import math
 import random
 
 # NetDrum
-# Dimensions in millimetres throughout the construction functions.
-# Mesh coordinates and procedural texture coordinates are stored in metres.
+# Construction dimensions are millimetres. Mesh coordinates are metres.
+# Axle along X, front towards -Y, base at Z = 0.
+#
+# Overall axle length                 740 mm
+# Maximum cheek diameter              730 mm
+# Barrel outside diameter             270 mm
+# Hollow journal outside diameter     130 mm
+# Hollow journal inside diameter       90 mm
+# Clear distance between cheeks       515 mm
+# Maximum non-journal half-width       292 mm
 
 random.seed(813704)
 rng = random.Random(813704)
@@ -14,9 +22,16 @@ TAU = 2.0 * PI
 SIN = math.sin
 COS = math.cos
 MM = 0.001
+
 CENTRE_Z = 365.0
-RADIAL_SEGMENTS = 84
+RADIAL_SEGMENTS = 80
 SPOKE_OFFSET = math.radians(8.5)
+
+INNER_FACE = 257.5
+OUTER_FACE = 268.5
+FLANGE_FACE = 278.5
+CLEARANCE_LIMIT = 292.0
+JOURNAL_RADIUS = 65.0
 
 vertices = []
 faces = []
@@ -27,25 +42,38 @@ wear_data = []
 finish_data = []
 position_data = []
 
-# Wear data components
-#   Edge exposure, polishing/contact, accumulated joint dirt
-#
-# Finish data components
-#   Safety enamel, weld metal, hardware
+# Wear attributes contain edge exposure, polishing and joint dirt.
+# Finish attributes contain safety enamel, weld and hardware masks.
+
 
 def vertex(x, y, z, wear, finish):
+    radius = math.sqrt(y * y + z * z)
+
+    if abs(x) > CLEARANCE_LIMIT + 0.00001:
+        assert radius <= JOURNAL_RADIUS + 0.00001
+        assert abs(x) <= 370.00001
+
     index = len(vertices)
-    vertices.append((x * MM, y * MM, (z + CENTRE_Z) * MM))
+
+    vertices.append((
+        x * MM,
+        y * MM,
+        (z + CENTRE_Z) * MM
+    ))
+
     position_data.append((x * MM, y * MM, z * MM))
     wear_data.append(wear)
     finish_data.append(finish)
+
     return index
 
 
 def face(indices, smooth=False, reverse=False):
     indices = tuple(indices)
+
     if reverse:
         indices = indices[::-1]
+
     faces.append(indices)
     smooth_faces.append(smooth)
 
@@ -65,10 +93,12 @@ def section(x, radius, exposure=0.0, polish=0.0, dirt=0.0,
             yellow=0.0, weld=0.0, hardware=0.0,
             hard=False, jitter=0.0):
     return (
-        x, radius,
+        x,
+        radius,
         (exposure, polish, dirt),
         (yellow, weld, hardware),
-        hard, jitter
+        hard,
+        jitter
     )
 
 
@@ -81,6 +111,7 @@ def lathe(profile, segments, side=1, cy=0.0, cz=0.0,
 
         if radius == 0.0:
             ring.append(vertex(side * x, cy, cz, wear, finish))
+
         else:
             phase_a = rng.uniform(0.0, TAU)
             phase_b = rng.uniform(0.0, TAU)
@@ -94,8 +125,10 @@ def lathe(profile, segments, side=1, cy=0.0, cz=0.0,
                         + 0.24 * SIN(19.0 * angle + phase_b)
                         + rng.uniform(-0.52, 0.52)
                     )
+
                     dr = jitter * irregularity
                     dx = jitter * rng.uniform(-0.65, 0.65)
+
                 else:
                     dr = 0.0
                     dx = 0.0
@@ -104,7 +137,8 @@ def lathe(profile, segments, side=1, cy=0.0, cz=0.0,
                     side * (x + dx),
                     cy + (radius + dr) * COS(angle),
                     cz + (radius + dr) * SIN(angle),
-                    wear, finish
+                    wear,
+                    finish
                 ))
 
         rings.append(ring)
@@ -126,8 +160,10 @@ def lathe(profile, segments, side=1, cy=0.0, cz=0.0,
 
             if len(a) == 1:
                 polygon = (a[0], b[j], b[jn])
+
             elif len(b) == 1:
                 polygon = (a[j], b[0], a[jn])
+
             else:
                 polygon = (a[j], b[j], b[jn], a[jn])
 
@@ -137,90 +173,107 @@ def lathe(profile, segments, side=1, cy=0.0, cz=0.0,
 
 
 # -------------------------------------------------------------------------
-# Continuous hollow pressure shell, cheek plates, rolled edges, mounting
-# flanges and bored axle journals.
+# Continuous hollow shell.
 #
-# The meridian runs from the inner cavity to the journal, across the outer
-# cheek, around the rolled lip and back to the net-bearing barrel.
+# The meridian starts inside the barrel, passes through the hollow journal,
+# follows its machined exterior and stepped collar, crosses the low flange
+# and cheek, rounds the slim rolled rim, then returns to the barrel.
+#
 # Mirroring the meridian closes the shell through the hollow centre.
-#
-# Clear winding width 550 mm
-# Barrel OD 270 mm
-# Axle journal OD 220 mm
-# Maximum OD 730 mm
-# Overall width 740 mm
 # -------------------------------------------------------------------------
 
 S = section
 
 right_profile = [
-    # Inner barrel wall and the shoulder behind the bored journal.
-    S(279.0, 120.0, 0.12, 0.02, 0.72, hard=True),
-    S(279.0,  80.0, 0.90, 0.18, 0.88, hard=True),
-    S(366.0,  80.0, 1.15, 0.46, 0.66, hard=True),
+    # Inner barrel wall and the back of the journal boss.
 
-    # Chamfered mouth and turned end face.
-    S(370.0,  84.0, 1.24, 0.91, 0.18, hard=True),
-    S(370.0, 107.0, 1.19, 0.82, 0.13, hard=True),
-    S(367.0, 110.0, 1.26, 0.98, 0.07, hard=True),
+    S(260.0, 120.0, 0.10, 0.02, 0.76, hard=True),
+    S(260.0, 45.0, 0.86, 0.13, 0.86, hard=True),
 
-    # Bearing journal, circumferential relief and root shoulder.
-    S(327.0, 110.0, 1.23, 0.97, 0.09, hard=True),
-    S(325.0, 108.5, 1.10, 0.47, 0.67, hard=True),
-    S(321.0, 108.5, 1.04, 0.35, 0.79, hard=True),
-    S(319.0, 110.0, 1.17, 0.85, 0.25, hard=True),
-    S(316.0, 110.0, 1.06, 0.69, 0.38),
-    S(314.0, 113.0, 0.75, 0.49, 0.45),
-    S(314.0, 118.0, 0.53, 0.31, 0.36, hard=True),
-    S(311.0, 121.0, 0.28, 0.09, 0.58, hard=True),
+    # Continuous 90 mm bore and dressed journal mouth.
 
-    # Flange face and bevelled outside edge.
-    S(311.0, 165.0, 0.22, 0.15, 0.12, hard=True),
-    S(308.0, 168.0, 0.67, 0.30, 0.18, hard=True),
-    S(293.0, 168.0, 0.23, 0.09, 0.42, hard=True),
+    S(367.0, 45.0, 1.08, 0.42, 0.57, hard=True),
+    S(370.0, 48.0, 1.25, 0.87, 0.15, hard=True),
+    S(370.0, 62.0, 1.22, 0.84, 0.12, hard=True),
+    S(367.0, 65.0, 1.29, 0.99, 0.05, hard=True),
 
-    # Low deposited fillet at the flange foot.
-    S(289.9, 171.5, 0.43, 0.13, 0.51,
-      weld=1.0, jitter=0.53),
-    S(287.0, 175.0, 0.04, 0.02, 0.15, hard=True),
+    # Polished 130 mm journal with a shallow grease relief.
 
-    # Outer cheek plate.
-    S(287.0, 328.0, 0.05, 0.04, 0.15, hard=True),
+    S(308.0, 65.0, 1.25, 0.98, 0.08, hard=True),
+    S(306.0, 64.0, 1.12, 0.42, 0.68, hard=True),
+    S(302.0, 64.0, 1.08, 0.34, 0.81, hard=True),
+    S(300.0, 65.0, 1.19, 0.84, 0.29, hard=True),
+    S(291.5, 65.0, 1.20, 0.91, 0.19, hard=True),
 
-    # Seam beneath the rolled rim.
-    S(289.6, 331.7, 0.42, 0.18, 0.46,
-      weld=1.0, jitter=0.62),
-    S(292.0, 334.0, 0.53, 0.25, 0.27,
+    # Short stepped collar entirely inside the frame clearance.
+
+    S(290.0, 66.5, 1.13, 0.76, 0.23, hard=True),
+    S(290.0, 70.0, 1.08, 0.63, 0.29, hard=True),
+    S(288.5, 71.5, 1.16, 0.72, 0.21, hard=True),
+    S(284.0, 71.5, 0.93, 0.48, 0.39, hard=True),
+    S(284.0, 77.0, 0.65, 0.32, 0.43, hard=True),
+    S(282.0, 79.0, 0.78, 0.40, 0.32, hard=True),
+    S(FLANGE_FACE, 79.0, 0.21, 0.08, 0.58, hard=True),
+
+    # Shallow bolted hub flange.
+
+    S(FLANGE_FACE, 165.0, 0.18, 0.12, 0.12, hard=True),
+    S(276.0, 168.0, 0.67, 0.30, 0.18, hard=True),
+    S(274.0, 168.0, 0.24, 0.09, 0.43, hard=True),
+
+    # Low deposited flange fillet.
+
+    S(271.2, 171.4, 0.43, 0.13, 0.51,
+      weld=1.0, jitter=0.49),
+
+    S(OUTER_FACE, 175.0, 0.04, 0.02, 0.15, hard=True),
+
+    # Outer surface of the 11 mm cheek plate.
+
+    S(OUTER_FACE, 330.0, 0.05, 0.04, 0.15, hard=True),
+
+    # Outer rim weld.
+
+    S(270.7, 333.0, 0.42, 0.18, 0.46,
+      weld=1.0, jitter=0.54),
+
+    S(273.0, 336.0, 0.53, 0.25, 0.27,
       yellow=1.0, weld=0.25),
 
-    # Substantial rolled steel rim with a rounded working edge.
-    S(296.0, 339.0, 0.40, 0.31, 0.14, yellow=1.0),
-    S(297.5, 346.0, 0.48, 0.43, 0.08, yellow=1.0),
-    S(296.0, 353.0, 0.45, 0.48, 0.08, yellow=1.0),
-    S(292.0, 360.0, 0.56, 0.58, 0.06, yellow=1.0),
-    S(287.0, 364.0, 0.66, 0.73, 0.05, yellow=1.0),
-    S(281.0, 365.0, 0.73, 0.85, 0.04, yellow=1.0),
-    S(275.0, 364.0, 0.70, 0.86, 0.05, yellow=1.0),
-    S(270.0, 360.0, 0.64, 0.79, 0.07, yellow=1.0),
-    S(266.0, 354.0, 0.56, 0.70, 0.08, yellow=1.0),
-    S(264.5, 347.0, 0.61, 0.76, 0.10, yellow=1.0),
-    S(266.0, 340.0, 0.67, 0.81, 0.13, yellow=1.0),
-    S(270.0, 335.0, 0.49, 0.58, 0.22, yellow=1.0),
+    # Slim rolled steel rim with a rounded safety-yellow working edge.
 
-    # Inside rim fillet and net-facing cheek.
-    S(272.9, 332.0, 0.49, 0.48, 0.39,
-      weld=1.0, jitter=0.48),
-    S(275.0, 328.0, 0.23, 0.40, 0.11, hard=True),
-    S(275.0, 144.0, 0.19, 0.33, 0.18, hard=True),
+    S(277.0, 340.0, 0.40, 0.31, 0.14, yellow=1.0),
+    S(279.4, 345.0, 0.48, 0.43, 0.08, yellow=1.0),
+    S(280.0, 351.0, 0.45, 0.48, 0.08, yellow=1.0),
+    S(278.0, 358.0, 0.56, 0.58, 0.06, yellow=1.0),
+    S(273.0, 363.0, 0.66, 0.73, 0.05, yellow=1.0),
+    S(266.0, 365.0, 0.73, 0.85, 0.04, yellow=1.0),
+    S(260.0, 364.0, 0.70, 0.86, 0.05, yellow=1.0),
+    S(255.0, 360.0, 0.64, 0.79, 0.07, yellow=1.0),
+    S(252.5, 354.0, 0.56, 0.70, 0.08, yellow=1.0),
+    S(252.0, 347.0, 0.61, 0.76, 0.10, yellow=1.0),
+    S(254.0, 340.0, 0.67, 0.81, 0.13, yellow=1.0),
+    S(255.0, 336.0, 0.49, 0.58, 0.22, yellow=1.0),
 
-    # Barrel-to-cheek weld with a gently irregular convex section.
-    S(271.0, 141.0, 0.42, 0.31, 0.43,
-      weld=0.90, jitter=0.42),
-    S(268.0, 138.0, 0.54, 0.48, 0.30,
-      weld=1.0, jitter=0.55),
+    # Inner rim fillet and net-facing cheek.
 
-    # Net bearing surface.
-    S(266.0, 135.0, 0.13, 0.72, 0.09, hard=True),
+    S(255.6, 333.0, 0.49, 0.48, 0.39,
+      weld=1.0, jitter=0.42),
+
+    S(INNER_FACE, 330.0, 0.23, 0.40, 0.11, hard=True),
+    S(INNER_FACE, 144.0, 0.19, 0.33, 0.18, hard=True),
+
+    # Barrel-to-cheek weld.
+
+    S(253.7, 141.0, 0.42, 0.31, 0.43,
+      weld=0.90, jitter=0.38),
+
+    S(251.0, 138.0, 0.54, 0.48, 0.30,
+      weld=1.0, jitter=0.46),
+
+    # 270 mm net-bearing barrel.
+
+    S(248.5, 135.0, 0.13, 0.72, 0.09, hard=True),
 ]
 
 left_profile = [
@@ -238,14 +291,16 @@ lathe(
 
 
 # -------------------------------------------------------------------------
-# Eight substantial tapered reinforcing webs on each outer cheek.
-# Their cross-sections have dressed corners and slightly crowned edges.
-# The webs penetrate the plate by a small welding allowance.
+# Eight low-profile tapered reinforcing webs per cheek.
+#
+# The webs retain their dressed corners, changing section and welded feet.
+# Their highest crowns remain below 289 mm from the drum centre.
 # -------------------------------------------------------------------------
 
 def radial_vertex(side, angle, radius, axial, transverse, wear, finish):
     y = radius * COS(angle) - transverse * SIN(angle)
     z = radius * SIN(angle) + transverse * COS(angle)
+
     return vertex(side * axial, y, z, wear, finish)
 
 
@@ -258,6 +313,7 @@ def swept_closed_sections(rings, side, smooth=False):
 
         for j in range(count):
             jn = (j + 1) % count
+
             face(
                 (a[j], b[j], b[jn], a[jn]),
                 smooth,
@@ -270,30 +326,44 @@ def swept_closed_sections(rings, side, smooth=False):
 
 def make_spoke(side, angle):
     width_variation = rng.uniform(-0.16, 0.16)
-    rise_variation = rng.uniform(-0.38, 0.38)
+    rise_variation = rng.uniform(-0.34, 0.34)
 
     stations = [
-        (167.5, 305.0, 9.1),
-        (181.0, 316.0 + rise_variation, 9.1),
-        (310.0, 304.5 + rise_variation * 0.5, 8.0),
-        (333.0, 294.0, 7.5),
+        (167.5, 275.0, 9.1),
+        (181.0, 287.5 + rise_variation, 9.1),
+        (310.0, 280.5 + rise_variation * 0.5, 8.0),
+        (339.0, 274.5, 7.5),
     ]
 
     rings = []
 
     for k, (radius, top, width) in enumerate(stations):
         width += width_variation
+
         end_wear = 0.13 if k in (0, 3) else 0.0
         edge_wear = rng.uniform(0.43, 0.56) + end_wear
 
         cross_section = [
-            (285.8, -width,       (0.05, 0.03, 0.59)),
-            (top - 1.8, -width,   (edge_wear, 0.28, 0.13)),
-            (top, -width + 1.8,   (edge_wear + 0.08, 0.39, 0.08)),
-            (top + 0.16, 0.0,     (0.04 + end_wear, 0.15, 0.05)),
-            (top, width - 1.8,    (edge_wear + 0.05, 0.35, 0.08)),
-            (top - 1.8, width,    (edge_wear, 0.26, 0.14)),
-            (285.8, width,        (0.05, 0.03, 0.62)),
+            (267.4, -width,
+             (0.05, 0.03, 0.59)),
+
+            (top - 1.6, -width,
+             (edge_wear, 0.28, 0.13)),
+
+            (top, -width + 1.6,
+             (edge_wear + 0.08, 0.39, 0.08)),
+
+            (top + 0.14, 0.0,
+             (0.04 + end_wear, 0.15, 0.05)),
+
+            (top, width - 1.6,
+             (edge_wear + 0.05, 0.35, 0.08)),
+
+            (top - 1.6, width,
+             (edge_wear, 0.26, 0.14)),
+
+            (267.4, width,
+             (0.05, 0.03, 0.62)),
         ]
 
         ring = [
@@ -303,19 +373,21 @@ def make_spoke(side, angle):
             )
             for axial, transverse, wear in cross_section
         ]
+
         rings.append(ring)
 
     swept_closed_sections(rings, side, smooth=False)
 
 
 def make_spoke_weld(side, angle, flank):
-    # Low fillet beads with variations in width, crown and deposition.
-    # Their long edges follow the web without a helical ripple pattern.
+    # Shallow irregular fillet welds along both sides of each web.
 
     rings = []
-    count = 12
+    count = 10
+
     start = rng.uniform(172.0, 175.0)
-    finish = rng.uniform(328.5, 331.5)
+    finish = rng.uniform(332.0, 335.0)
+
     width_bias = rng.uniform(-0.65, 0.55)
     phase = rng.uniform(0.0, TAU)
 
@@ -328,14 +400,15 @@ def make_spoke_weld(side, angle, flank):
 
         web_half_width = 9.15 - 1.45 * u
         inner = web_half_width - 1.25
+
         outer = (
-            web_half_width + 5.6 + width_bias
+            web_half_width + 5.4 + width_bias
             + 0.48 * SIN(4.8 * u + phase)
             + rng.uniform(-0.75, 0.75)
         )
 
-        crown = rng.uniform(2.35, 3.65)
-        height = rng.uniform(4.9, 6.6)
+        crown = rng.uniform(2.10, 3.15)
+        height = rng.uniform(4.4, 5.7)
 
         if j in (0, count):
             outer -= 1.6
@@ -343,11 +416,18 @@ def make_spoke_weld(side, angle, flank):
             height *= 0.78
 
         profile = [
-            (285.95, inner, (0.07, 0.03, 0.76)),
-            (287.0 + height, inner, (0.28, 0.10, 0.47)),
-            (287.0 + crown, inner + (outer - inner) * 0.61,
+            (267.55, inner,
+             (0.07, 0.03, 0.76)),
+
+            (OUTER_FACE + height, inner,
+             (0.28, 0.10, 0.47)),
+
+            (OUTER_FACE + crown,
+             inner + (outer - inner) * 0.61,
              (rng.uniform(0.32, 0.51), 0.15, 0.32)),
-            (285.95, outer, (0.14, 0.06, 0.64)),
+
+            (267.55, outer,
+             (0.14, 0.06, 0.64)),
         ]
 
         if flank < 0:
@@ -355,7 +435,8 @@ def make_spoke_weld(side, angle, flank):
 
         ring = [
             radial_vertex(
-                side, angle, radius, axial, flank * transverse,
+                side, angle, radius, axial,
+                flank * transverse,
                 wear, (0.0, 1.0, 0.0)
             )
             for axial, transverse, wear in profile
@@ -374,11 +455,13 @@ def make_spoke_weld(side, angle, flank):
 
 
 # -------------------------------------------------------------------------
-# Flange fasteners, thick washers and grease nipples.
+# Low-profile flange fasteners, washers and lubrication fittings.
+# All hardware is contained within the 292 mm half-width allowance.
 # -------------------------------------------------------------------------
 
 def make_bolt(side, angle):
     bolt_circle = 143.0
+
     cy = bolt_circle * COS(angle)
     cz = bolt_circle * SIN(angle)
 
@@ -386,14 +469,18 @@ def make_bolt(side, angle):
     oxidation = rng.uniform(0.12, 0.38)
 
     washer = [
-        S(314.8, 0.0, 0.74, 0.29, 0.54, hardware=1.0),
-        S(314.8, 17.6, 0.82, 0.44, 0.27,
+        S(281.3, 0.0, 0.74, 0.29, 0.54, hardware=1.0),
+
+        S(281.3, 17.6, 0.82, 0.44, 0.27,
           hardware=1.0, hard=True),
-        S(313.7, 19.0, 1.06, 0.48, 0.26,
+
+        S(280.4, 19.0, 1.06, 0.48, 0.26,
           hardware=1.0, hard=True),
-        S(310.4, 19.0, 0.52, 0.18, 0.65,
+
+        S(278.0, 19.0, 0.52, 0.18, 0.65,
           hardware=1.0, hard=True),
-        S(310.4, 0.0, 0.34, 0.04, 0.79, hardware=1.0),
+
+        S(278.0, 0.0, 0.34, 0.04, 0.79, hardware=1.0),
     ]
 
     lathe(
@@ -403,14 +490,18 @@ def make_bolt(side, angle):
     )
 
     head = [
-        S(326.1, 0.0, 0.46, 0.24, oxidation, hardware=1.0),
-        S(326.1, 13.25, wrench_wear, 0.53, oxidation,
+        S(290.7, 0.0, 0.46, 0.24, oxidation, hardware=1.0),
+
+        S(290.7, 13.25, wrench_wear, 0.53, oxidation,
           hardware=1.0),
-        S(324.1, 15.55, 1.13, 0.69, 0.13,
+
+        S(288.9, 15.55, 1.13, 0.69, 0.13,
           hardware=1.0),
-        S(314.3, 15.55, 0.63, 0.32, 0.47,
+
+        S(280.9, 15.55, 0.63, 0.32, 0.47,
           hardware=1.0),
-        S(314.3, 0.0, 0.30, 0.05, 0.70, hardware=1.0),
+
+        S(280.9, 0.0, 0.30, 0.05, 0.70, hardware=1.0),
     ]
 
     lathe(
@@ -428,15 +519,17 @@ def make_grease_fitting(side, angle):
     cz = 141.0 * SIN(angle)
 
     grease_locations.append(
-        (side * 0.311, cy * MM, cz * MM)
+        (side * FLANGE_FACE * MM, cy * MM, cz * MM)
     )
 
+    # Compact hexagonal base for a low-height grease nipple.
+
     base = [
-        S(318.7, 0.0, 1.15, 0.45, 0.41, hardware=1.0),
-        S(318.7, 8.25, 1.16, 0.60, 0.26, hardware=1.0),
-        S(317.5, 9.4, 1.24, 0.70, 0.18, hardware=1.0),
-        S(310.4, 9.4, 0.92, 0.25, 0.78, hardware=1.0),
-        S(310.4, 0.0, 0.52, 0.08, 0.87, hardware=1.0),
+        S(283.4, 0.0, 1.15, 0.45, 0.41, hardware=1.0),
+        S(283.4, 8.25, 1.16, 0.60, 0.26, hardware=1.0),
+        S(282.3, 9.4, 1.24, 0.70, 0.18, hardware=1.0),
+        S(278.0, 9.4, 0.92, 0.25, 0.78, hardware=1.0),
+        S(278.0, 0.0, 0.52, 0.08, 0.87, hardware=1.0),
     ]
 
     lathe(
@@ -445,21 +538,28 @@ def make_grease_fitting(side, angle):
         smooth=False
     )
 
+    # Rounded button head, narrow neck and visible central check ball.
+
     nipple = [
-        S(333.0, 0.0, 1.31, 0.95, 0.08, hardware=1.0),
-        S(332.6, 1.7, 1.26, 0.87, 0.12,
+        S(291.4, 0.0, 1.31, 0.95, 0.08, hardware=1.0),
+
+        S(291.1, 1.35, 1.26, 0.87, 0.12,
           hardware=1.0, hard=True),
-        S(331.8, 2.3, 1.10, 0.52, 0.64,
+
+        S(290.6, 1.95, 1.10, 0.52, 0.64,
           hardware=1.0, hard=True),
-        S(331.8, 3.9, 1.23, 0.79, 0.14, hardware=1.0),
-        S(330.5, 5.3, 1.26, 0.90, 0.11, hardware=1.0),
-        S(328.0, 5.9, 1.28, 0.92, 0.10, hardware=1.0),
-        S(326.4, 5.7, 1.25, 0.87, 0.13, hardware=1.0),
-        S(324.0, 3.9, 1.13, 0.61, 0.39, hardware=1.0),
-        S(321.0, 3.9, 1.02, 0.45, 0.58, hardware=1.0),
-        S(318.2, 6.1, 1.08, 0.53, 0.53,
+
+        S(290.6, 3.8, 1.23, 0.79, 0.14, hardware=1.0),
+        S(289.7, 5.2, 1.26, 0.90, 0.11, hardware=1.0),
+        S(288.2, 5.7, 1.28, 0.92, 0.10, hardware=1.0),
+        S(287.1, 5.4, 1.25, 0.87, 0.13, hardware=1.0),
+        S(286.0, 3.65, 1.13, 0.61, 0.39, hardware=1.0),
+        S(284.6, 3.65, 1.02, 0.45, 0.58, hardware=1.0),
+
+        S(283.0, 5.6, 1.08, 0.53, 0.53,
           hardware=1.0, hard=True),
-        S(318.2, 0.0, 0.71, 0.16, 0.70, hardware=1.0),
+
+        S(283.0, 0.0, 0.71, 0.16, 0.70, hardware=1.0),
     ]
 
     lathe(nipple, 10, side, cy, cz, smooth=True)
@@ -468,23 +568,58 @@ def make_grease_fitting(side, angle):
 for side in (-1, 1):
     for i in range(8):
         angle = SPOKE_OFFSET + i * TAU / 8.0
+
         make_spoke(side, angle)
         make_spoke_weld(side, angle, -1)
         make_spoke_weld(side, angle, 1)
         make_bolt(side, angle + PI / 8.0)
 
     fitting_index = 3 if side == 1 else 2
+
     make_grease_fitting(
-        side, SPOKE_OFFSET + fitting_index * TAU / 8.0
+        side,
+        SPOKE_OFFSET + fitting_index * TAU / 8.0
     )
 
 
 # -------------------------------------------------------------------------
-# Build a single mesh with closed, consistently wound component shells.
+# Build the single mesh and verify dimensions, triangle budget and winding.
 # -------------------------------------------------------------------------
 
 triangle_count = sum(len(polygon) - 2 for polygon in faces)
+
 assert triangle_count <= 20000, "NetDrum exceeds its triangle budget"
+assert INNER_FACE >= 250.0
+assert abs(min(v[2] for v in vertices)) < 0.000001
+assert abs(max(v[2] for v in vertices) - 0.730) < 0.000001
+assert abs(max(v[0] for v in vertices) - 0.370) < 0.000001
+assert abs(min(v[0] for v in vertices) + 0.370) < 0.000001
+
+for px, py, pz in position_data:
+    radial_distance = math.sqrt(py * py + pz * pz)
+
+    if radial_distance > 0.065001:
+        assert abs(px) <= 0.292001
+
+    if radial_distance >= 0.144:
+        assert abs(px) >= 0.250 - 0.000001
+
+edge_balance = {}
+edge_usage = {}
+
+for polygon in faces:
+    for j, a in enumerate(polygon):
+        b = polygon[(j + 1) % len(polygon)]
+        edge_key = (min(a, b), max(a, b))
+
+        edge_usage[edge_key] = edge_usage.get(edge_key, 0) + 1
+        edge_balance[edge_key] = (
+            edge_balance.get(edge_key, 0)
+            + (1 if a < b else -1)
+        )
+
+assert all(count == 2 for count in edge_usage.values())
+assert all(balance == 0 for balance in edge_balance.values())
 
 mesh = bpy.data.meshes.new("NetDrum")
 mesh.from_pydata(vertices, [], faces)
@@ -495,18 +630,23 @@ for polygon, smooth in zip(mesh.polygons, smooth_faces):
 
 for edge in mesh.edges:
     a, b = edge.vertices
+
     if (min(a, b), max(a, b)) in sharp_edges:
         edge.use_edge_sharp = True
 
 
 def vector_attribute(name, values):
     attribute = mesh.attributes.new(
-        name=name, type='FLOAT_VECTOR', domain='POINT'
+        name=name,
+        type='FLOAT_VECTOR',
+        domain='POINT'
     )
+
     attribute.data.foreach_set(
         "vector",
         [component for value in values for component in value]
     )
+
     return attribute
 
 
@@ -526,8 +666,8 @@ bpy.context.scene.collection.objects.link(drum)
 # -------------------------------------------------------------------------
 # Single bakeable marine steel material.
 #
-# All texture coordinates are metric and attached to the mesh. Geometry
-# attributes constrain coating loss to physical edges and working surfaces.
+# Metric texture coordinates remain attached to the mesh.
+# Geometry attributes constrain coating damage to physical working areas.
 # -------------------------------------------------------------------------
 
 material = bpy.data.materials.new("NetDrum | Aged marine enamel")
@@ -537,6 +677,7 @@ material.diffuse_color = (0.032, 0.106, 0.067, 1.0)
 tree = material.node_tree
 nodes = tree.nodes
 links = tree.links
+
 nodes.clear()
 
 node_depth = {}
@@ -545,23 +686,30 @@ depth_rows = {}
 
 def node(kind, label=""):
     n = nodes.new(kind)
+
     if label:
         n.label = label
+
     node_depth[n.name] = 0
+
     return n
 
 
 def connect(value, socket):
     if isinstance(value, (float, int)):
         socket.default_value = value
+
     elif isinstance(value, (tuple, list)):
         if socket.type == 'RGBA' and len(value) == 3:
             socket.default_value = (*value, 1.0)
         else:
             socket.default_value = value
+
     else:
         links.new(value, socket)
+
         target = socket.node
+
         node_depth[target.name] = max(
             node_depth.get(target.name, 0),
             node_depth.get(value.node.name, 0) + 1
@@ -572,29 +720,36 @@ def attribute(name):
     n = node("ShaderNodeAttribute", name)
     n.attribute_type = 'GEOMETRY'
     n.attribute_name = name
+
     return n.outputs["Vector"]
 
 
 def separate(vector):
     n = node("ShaderNodeSeparateXYZ")
     connect(vector, n.inputs[0])
+
     return tuple(n.outputs[i] for i in range(3))
 
 
 def combine(x, y, z):
     n = node("ShaderNodeCombineXYZ")
+
     connect(x, n.inputs[0])
     connect(y, n.inputs[1])
     connect(z, n.inputs[2])
+
     return n.outputs[0]
 
 
 def math_node(operation, a, b=None, label=""):
     n = node("ShaderNodeMath", label)
     n.operation = operation
+
     connect(a, n.inputs[0])
+
     if b is not None:
         connect(b, n.inputs[1])
+
     return n.outputs[0]
 
 
@@ -628,43 +783,56 @@ def inverse(a):
 
 def clamp(a):
     n = node("ShaderNodeClamp")
+
     connect(a, n.inputs[0])
+
     n.inputs[1].default_value = 0.0
     n.inputs[2].default_value = 1.0
+
     return n.outputs[0]
 
 
 def total(*values):
     result = values[0]
+
     for value in values[1:]:
         result = add(result, value)
+
     return result
 
 
 def product(*values):
     result = values[0]
+
     for value in values[1:]:
         result = mul(result, value)
+
     return result
 
 
 def largest(*values):
     result = values[0]
+
     for value in values[1:]:
         result = maximum(result, value)
+
     return result
 
 
 def smoothstep(value, low, high, label=""):
     n = node("ShaderNodeMapRange", label)
+
     n.data_type = 'FLOAT'
     n.interpolation_type = 'SMOOTHSTEP'
     n.clamp = True
+
     connect(value, n.inputs[0])
     connect(low, n.inputs[1])
     connect(high, n.inputs[2])
+
     n.inputs[3].default_value = 0.0
     n.inputs[4].default_value = 1.0
+
     return n.outputs[0]
 
 
@@ -687,23 +855,30 @@ def lerp(a, b, factor):
 
 def color_mix(a, b, factor, label=""):
     n = node("ShaderNodeMix", label)
+
     n.data_type = 'RGBA'
     n.blend_type = 'MIX'
     n.clamp_factor = True
+
     connect(factor, n.inputs[0])
     connect(a, n.inputs[6])
     connect(b, n.inputs[7])
+
     return n.outputs[2]
 
 
 def vector_math(operation, a, b=None):
     n = node("ShaderNodeVectorMath")
     n.operation = operation
+
     connect(a, n.inputs[0])
+
     if b is not None:
         connect(b, n.inputs[1])
+
     if operation in ('LENGTH', 'DISTANCE', 'DOT_PRODUCT'):
         return n.outputs[1]
+
     return n.outputs[0]
 
 
@@ -720,6 +895,7 @@ def noise(vector, scale, detail=3.0, roughness=0.58,
         n.normalize = True
 
     connect(vector, n.inputs["Vector"])
+
     n.inputs["Scale"].default_value = scale
     n.inputs["Detail"].default_value = detail
     n.inputs["Roughness"].default_value = roughness
@@ -733,16 +909,28 @@ def centred(value):
 
 
 position = attribute("ND_position")
+
 x, y, z = separate(position)
 
-edge_exposure, contact, joint_dirt = separate(attribute("ND_wear"))
-yellow_field, weld_field, hardware = separate(attribute("ND_finish"))
+edge_exposure, contact, joint_dirt = separate(
+    attribute("ND_wear")
+)
+
+yellow_field, weld_field, hardware = separate(
+    attribute("ND_finish")
+)
 
 axial = absolute(x)
-radius = vector_math('LENGTH', combine(0.0, y, z))
 
-# Independent physical scales keep old damage, recent abrasion and fine
-# corrosion distinct across the two cheeks and the length of the barrel.
+radius = vector_math(
+    'LENGTH',
+    combine(0.0, y, z)
+)
+
+
+# -------------------------------------------------------------------------
+# Independent scales for historic wear, oxidation and recent abrasion.
+# -------------------------------------------------------------------------
 
 weather = noise(
     position, 5.8, 4.1, 0.64, 0.32,
@@ -774,11 +962,12 @@ pitting = noise(
     "Pitted oxide"
 )
 
+
 # Gravity-oriented salt, corrosion runoff and narrow rain tracks.
 
-runoff_coord = stretch(position, (128.0, 155.0, 8.0))
 runoff = noise(
-    runoff_coord, 1.0, 3.3, 0.60, 0.28,
+    stretch(position, (128.0, 155.0, 8.0)),
+    1.0, 3.3, 0.60, 0.28,
     "Vertical weather streaks"
 )
 
@@ -793,6 +982,7 @@ long_streaks = noise(
     1.0, 3.4, 0.59, 0.42,
     "Rain-washed enamel"
 )
+
 
 # Circumferential scoring on journals and net-bearing surfaces.
 
@@ -820,53 +1010,86 @@ fine_rope_tracks = noise(
 )
 
 rim_scoring = noise(
-    combine(mul(radius, 365.0), mul(x, 122.0),
-            mul(add(y, z), 3.7)),
+    combine(
+        mul(radius, 365.0),
+        mul(x, 122.0),
+        mul(add(y, z), 3.7)
+    ),
     1.0, 2.8, 0.62, 0.15,
     "Worn circumference"
 )
 
 
 # -------------------------------------------------------------------------
-# Analytic contact and joint masks.
+# Analytic contact and joint masks fitted to the revised axial dimensions.
 # -------------------------------------------------------------------------
 
-outside = smoothstep(axial, 0.282, 0.2865)
-inside = inverse(smoothstep(axial, 0.277, 0.283))
+outside = smoothstep(axial, 0.2630, 0.2680)
+inside = inverse(smoothstep(axial, 0.2580, 0.2640))
 
 barrel = product(
-    inverse(smoothstep(axial, 0.264, 0.269)),
+    inverse(smoothstep(axial, 0.247, 0.251)),
     band(radius, 0.1340, 0.1357, 0.0010)
 )
 
 inside_cheek = product(
     inside,
-    smoothstep(axial, 0.269, 0.274),
-    band(radius, 0.143, 0.330, 0.003)
+    smoothstep(axial, 0.252, 0.257),
+    band(radius, 0.143, 0.332, 0.003)
 )
 
 outside_cheek = product(
     outside,
-    band(radius, 0.169, 0.333, 0.004)
+    band(radius, 0.169, 0.335, 0.004)
 )
 
-rim_region = smoothstep(radius, 0.330, 0.337)
-
-journal = product(
-    smoothstep(axial, 0.315, 0.320),
-    band(radius, 0.079, 0.111, 0.0018)
-)
+rim_region = smoothstep(radius, 0.333, 0.339)
 
 flange_face = product(
-    smoothstep(axial, 0.306, 0.310),
-    inverse(smoothstep(axial, 0.313, 0.317)),
-    band(radius, 0.119, 0.168, 0.003)
+    smoothstep(axial, 0.2750, 0.2780),
+    inverse(smoothstep(axial, 0.2790, 0.2820)),
+    band(radius, 0.078, 0.168, 0.003)
+)
+
+journal = product(
+    smoothstep(axial, 0.2900, 0.2915),
+    band(radius, 0.0440, 0.0652, 0.0008)
+)
+
+journal_surface = product(
+    smoothstep(axial, 0.2900, 0.2915),
+    smoothstep(radius, 0.0610, 0.0635),
+    inverse(smoothstep(radius, 0.0653, 0.0665))
+)
+
+journal_end = product(
+    smoothstep(axial, 0.3660, 0.3698),
+    band(radius, 0.0450, 0.0650, 0.0010)
+)
+
+journal_bore = product(
+    smoothstep(axial, 0.2595, 0.2610),
+    inverse(smoothstep(radius, 0.0452, 0.0470))
+)
+
+collar = product(
+    smoothstep(axial, 0.2785, 0.2820),
+    inverse(smoothstep(axial, 0.2915, 0.2930)),
+    band(radius, 0.0640, 0.0790, 0.0015)
+)
+
+machined_steel = largest(
+    journal_surface,
+    journal_end,
+    journal_bore,
+    mul(collar, 0.87)
 )
 
 
 def joint_geometry(y_value, z_value):
     local_radius = vector_math(
-        'LENGTH', combine(0.0, y_value, z_value)
+        'LENGTH',
+        combine(0.0, y_value, z_value)
     )
 
     angle = math_node('ARCTAN2', z_value, y_value)
@@ -874,43 +1097,77 @@ def joint_geometry(y_value, z_value):
 
     distance_spoke = product(
         absolute(math_node('SINE', folded)),
-        local_radius, 0.25
+        local_radius,
+        0.25
     )
 
     distance_bolt_axis = product(
         absolute(math_node('COSINE', folded)),
-        local_radius, 0.25
+        local_radius,
+        0.25
     )
 
     bolt_distance = vector_math(
         'LENGTH',
-        combine(sub(local_radius, 0.143), distance_bolt_axis, 0.0)
+        combine(
+            sub(local_radius, 0.143),
+            distance_bolt_axis,
+            0.0
+        )
     )
 
     spoke_joint = product(
-        band(local_radius, 0.172, 0.331, 0.005),
+        band(local_radius, 0.172, 0.335, 0.005),
         proximity(distance_spoke, 0.0115, 0.0028, 0.0100)
     )
 
-    bolt_joint = proximity(bolt_distance, 0.0186, 0.0020, 0.0095)
+    bolt_joint = proximity(
+        bolt_distance, 0.0186, 0.0020, 0.0095
+    )
 
-    flange_joint = proximity(local_radius, 0.1715, 0.0030, 0.013)
-    rim_joint = proximity(local_radius, 0.3310, 0.0025, 0.012)
-    root_joint = proximity(local_radius, 0.1410, 0.0030, 0.014)
+    flange_joint = proximity(
+        local_radius, 0.1715, 0.0030, 0.013
+    )
+
+    rim_joint = proximity(
+        local_radius, 0.3330, 0.0025, 0.012
+    )
+
+    root_joint = proximity(
+        local_radius, 0.1410, 0.0030, 0.014
+    )
+
+    collar_joint = proximity(
+        local_radius, 0.0790, 0.0015, 0.0080
+    )
 
     return (
-        spoke_joint, bolt_joint, flange_joint,
-        rim_joint, root_joint, bolt_distance
+        spoke_joint,
+        bolt_joint,
+        flange_joint,
+        rim_joint,
+        root_joint,
+        collar_joint
     )
 
 
-spoke_joint, bolt_joint, flange_joint, rim_joint, root_joint, bolt_distance = (
-    joint_geometry(y, z)
+(
+    spoke_joint,
+    bolt_joint,
+    flange_joint,
+    rim_joint,
+    root_joint,
+    collar_joint
+) = joint_geometry(y, z)
+
+plate_height_mask = inverse(
+    smoothstep(axial, 0.2710, 0.2760)
 )
 
-plate_height_mask = inverse(smoothstep(axial, 0.290, 0.297))
+spoke_seat = product(
+    outside, plate_height_mask, spoke_joint
+)
 
-spoke_seat = product(outside, plate_height_mask, spoke_joint)
 bolt_seat = mul(flange_face, bolt_joint)
 
 seam_dirt = largest(
@@ -919,11 +1176,12 @@ seam_dirt = largest(
     bolt_seat,
     mul(rim_joint, 0.83),
     product(inside, root_joint, 0.80),
+    product(flange_face, collar_joint, 0.86),
     mul(weld_field, 0.74)
 )
 
-# Source points above the shaded surface make deposits descend from real
-# joints. Their projected lengths change with the local paint condition.
+
+# Project deposits downwards from actual joints and flange seats.
 
 drip_length = total(
     0.019,
@@ -933,16 +1191,22 @@ drip_length = total(
 
 above_z = add(z, drip_length)
 
-above_spoke, above_bolt, above_flange, above_rim, above_root, above_distance = (
-    joint_geometry(y, above_z)
-)
+(
+    above_spoke,
+    above_bolt,
+    above_flange,
+    above_rim,
+    above_root,
+    above_collar
+) = joint_geometry(y, above_z)
 
 downstream = largest(
     product(outside_cheek, above_spoke, 0.65),
     product(outside, above_bolt, 0.97),
     product(outside, above_flange, 0.85),
     mul(above_rim, 0.92),
-    product(inside, above_root, 0.72)
+    product(inside, above_root, 0.72),
+    product(flange_face, above_collar, 0.74)
 )
 
 drip_pattern = clamp(total(
@@ -951,40 +1215,166 @@ drip_pattern = clamp(total(
 ))
 
 drips = product(
-    downstream, drip_pattern,
-    inverse(mul(hardware, 0.80))
+    downstream,
+    drip_pattern,
+    inverse(mul(hardware, 0.80)),
+    inverse(mul(machined_steel, 0.90))
 )
 
-# Local grease around the two real lubrication fittings.
+
+# -------------------------------------------------------------------------
+# Polished journals, turning marks and grease accumulation.
+# -------------------------------------------------------------------------
 
 grease_fields = []
 
 for location in grease_locations:
     distance = vector_math('DISTANCE', position, location)
+
     grease_fields.append(
         inverse(smoothstep(distance, 0.009, 0.032))
     )
 
 grease_socket = maximum(grease_fields[0], grease_fields[1])
 
-journal_grease = product(
-    journal,
-    proximity(axial, 0.322, 0.003, 0.017),
-    add(0.62, mul(paint_cloud, 0.38))
+journal_axial_grain = noise(
+    stretch(position, (1750.0, 4.0, 4.0)),
+    1.0, 2.1, 0.55, 0.025,
+    "Lathe feed marks on bearing surfaces"
+)
+
+journal_fine_grain = noise(
+    stretch(position, (3250.0, 7.0, 7.0)),
+    1.0, 1.5, 0.53, 0.0,
+    "Fine circumferential machining"
+)
+
+journal_face_grain = noise(
+    combine(
+        mul(radius, 1800.0),
+        mul(x, 2.7),
+        mul(add(y, z), 4.0)
+    ),
+    1.0, 2.1, 0.56, 0.04,
+    "Concentric end-face turning marks"
+)
+
+journal_scoring = lerp(
+    journal_axial_grain,
+    journal_face_grain,
+    journal_end
+)
+
+bearing_tracks = noise(
+    stretch(position, (155.0, 5.0, 5.0)),
+    1.0, 3.0, 0.61, 0.07,
+    "Uneven bearing polish"
+)
+
+grease_edge_noise = noise(
+    stretch(position, (93.0, 22.0, 22.0)),
+    1.0, 3.0, 0.64, 0.19,
+    "Grease squeezed from the journal"
+)
+
+grease_axial = total(
+    axial,
+    mul(centred(grease_edge_noise), 0.0028),
+    mul(centred(granules), 0.0006)
+)
+
+grease_relief = product(
+    journal_surface,
+    proximity(grease_axial, 0.3040, 0.0022, 0.0050)
+)
+
+grease_film = product(
+    journal_surface,
+    proximity(grease_axial, 0.3030, 0.0040, 0.0135),
+    add(0.34, mul(grease_edge_noise, 0.57))
+)
+
+journal_grease = maximum(
+    grease_relief,
+    grease_film
+)
+
+collar_grease = product(
+    collar,
+    largest(
+        proximity(axial, 0.2840, 0.0007, 0.0037),
+        proximity(axial, 0.2900, 0.0005, 0.0024)
+    ),
+    add(0.30, mul(breakup, 0.53))
 )
 
 grease = clamp(largest(
     mul(grease_socket, add(0.56, mul(breakup, 0.65))),
     journal_grease,
+    collar_grease,
     product(joint_dirt, hardware, 0.48)
 ))
+
+
+# Restrict light oxidation to exposed journal ends, bore lips,
+# grease-band shoulders and the stepped collar.
+
+journal_rust_sites = largest(
+    product(
+        journal_surface,
+        proximity(axial, 0.3668, 0.0006, 0.0075)
+    ),
+    product(
+        journal_surface,
+        proximity(axial, 0.3100, 0.0005, 0.0040),
+        0.65
+    ),
+    product(
+        journal_surface,
+        proximity(axial, 0.2970, 0.0005, 0.0040),
+        0.55
+    ),
+    product(
+        journal_end,
+        proximity(radius, 0.0480, 0.0010, 0.0055),
+        0.90
+    ),
+    product(
+        journal_end,
+        proximity(radius, 0.0620, 0.0010, 0.0045),
+        0.80
+    ),
+    mul(collar, 0.73),
+    product(
+        journal_bore,
+        inverse(smoothstep(axial, 0.350, 0.367)),
+        0.66
+    )
+)
+
+journal_oxide_pattern = smoothstep(
+    total(
+        mul(centred(paint_cloud), 0.70),
+        mul(centred(breakup), 0.95),
+        mul(centred(granules), 0.72),
+        mul(centred(pitting), 0.44),
+        mul(centred(bearing_tracks), 0.30)
+    ),
+    0.045, 0.255,
+    "Small irregular journal oxidation"
+)
+
+journal_oxide = product(
+    journal_rust_sites,
+    journal_oxide_pattern,
+    inverse(mul(grease, 0.92)),
+    0.80
+)
 
 
 # -------------------------------------------------------------------------
 # Spatially constrained coating loss.
 # -------------------------------------------------------------------------
-
-# The empty barrel retains coating between bands of repeated net contact.
 
 winding_band = clamp(total(
     0.30,
@@ -1000,7 +1390,7 @@ barrel_abrasion = mul(barrel, winding_band)
 
 inside_rim_rub = product(
     inside_cheek,
-    smoothstep(radius, 0.290, 0.328),
+    smoothstep(radius, 0.290, 0.330),
     add(0.20, mul(rim_scoring, 0.39))
 )
 
@@ -1030,6 +1420,13 @@ seam_edge_rub = product(
     0.28
 )
 
+collar_edge_rub = product(
+    flange_face,
+    collar_joint,
+    smoothstep(breakup, 0.32, 0.68),
+    0.34
+)
+
 exposure = maximum(
     0.0,
     total(
@@ -1039,7 +1436,8 @@ exposure = maximum(
         inside_root_rub,
         rim_rub,
         bolt_edge_rub,
-        seam_edge_rub
+        seam_edge_rub,
+        collar_edge_rub
     )
 )
 
@@ -1051,7 +1449,7 @@ damage_variation = total(
     mul(centred(micro), 0.25)
 )
 
-# No independent chip noise is allowed to expose metal on clean plate faces.
+# Coating loss requires physical edge or working-surface exposure.
 
 damage_permission = product(
     smoothstep(exposure, 0.115, 0.37),
@@ -1073,6 +1471,9 @@ metal_mask = smoothstep(
     "Primer worn through to steel"
 )
 
+metal_mask = maximum(metal_mask, machined_steel)
+primer_mask = maximum(primer_mask, metal_mask)
+
 primer_only = mul(primer_mask, inverse(metal_mask))
 
 working_contact = clamp(total(
@@ -1080,7 +1481,7 @@ working_contact = clamp(total(
     mul(barrel_abrasion, 0.65),
     mul(inside_rim_rub, 0.56),
     mul(inside_root_rub, 0.43),
-    mul(journal, 0.16)
+    mul(journal_surface, 0.16)
 ))
 
 age = clamp(total(
@@ -1101,20 +1502,24 @@ rust_tendency = total(
     mul(grease, -0.25)
 )
 
-rust = product(
+ordinary_rust = product(
     metal_mask,
     smoothstep(rust_tendency, 0.16, 0.61)
 )
 
-bright_steel = mul(metal_mask, inverse(rust))
+rust = maximum(
+    mul(ordinary_rust, inverse(machined_steel)),
+    journal_oxide
+)
 
-# Underfilm corrosion and restrained rust bleed along damaged boundaries.
+bright_steel = mul(metal_mask, inverse(rust))
 
 rust_margin = product(
     smoothstep(damage, 0.32, 0.53),
     inverse(smoothstep(damage, 0.57, 0.76)),
     smoothstep(age, 0.30, 0.73),
-    inverse(mul(working_contact, 0.80))
+    inverse(mul(working_contact, 0.80)),
+    inverse(machined_steel)
 )
 
 rust_run = product(
@@ -1125,7 +1530,7 @@ rust_run = product(
 
 
 # -------------------------------------------------------------------------
-# Paint pigments and metal colours, specified in linear RGB.
+# Paint pigments and metal colours in linear RGB.
 # -------------------------------------------------------------------------
 
 fade = clamp(total(
@@ -1226,6 +1631,57 @@ steel = color_mix(
     )
 )
 
+
+# Polished bearing steel retains individual circumferential machining
+# tracks, old contact bands and a slightly darker machined end face.
+
+journal_tone = clamp(total(
+    0.71,
+    mul(centred(journal_scoring), 0.52),
+    mul(centred(journal_fine_grain), 0.19),
+    mul(centred(bearing_tracks), 0.47),
+    mul(centred(weather), 0.20),
+    mul(journal_end, -0.12),
+    mul(collar, -0.19),
+    mul(journal_bore, -0.46)
+))
+
+journal_colour = color_mix(
+    (0.184, 0.198, 0.196),
+    (0.626, 0.651, 0.638),
+    journal_tone,
+    "Polished machined bearing steel"
+)
+
+journal_colour = color_mix(
+    journal_colour,
+    (0.696, 0.713, 0.688),
+    product(
+        journal_surface,
+        smoothstep(journal_scoring, 0.57, 0.74),
+        smoothstep(bearing_tracks, 0.36, 0.65),
+        0.36
+    ),
+    "Bright circumferential polishing"
+)
+
+journal_colour = color_mix(
+    journal_colour,
+    (0.056, 0.063, 0.060),
+    product(
+        journal_bore,
+        inverse(smoothstep(axial, 0.321, 0.367)),
+        0.84
+    ),
+    "Dark interior of hollow journals"
+)
+
+steel = color_mix(
+    steel,
+    journal_colour,
+    machined_steel
+)
+
 oxide_colour = color_mix(
     (0.038, 0.010, 0.0035),
     (0.216, 0.054, 0.010),
@@ -1248,6 +1704,23 @@ oxide_colour = color_mix(
     "Fresh ochre corrosion"
 )
 
+journal_oxide_colour = color_mix(
+    (0.091, 0.035, 0.012),
+    (0.287, 0.107, 0.031),
+    clamp(total(
+        0.46,
+        mul(centred(granules), 1.15),
+        mul(centred(pitting), 0.77)
+    )),
+    "Light rust on journal shoulders"
+)
+
+oxide_colour = color_mix(
+    oxide_colour,
+    journal_oxide_colour,
+    machined_steel
+)
+
 base_colour = color_mix(coating, steel, metal_mask)
 base_colour = color_mix(base_colour, oxide_colour, rust)
 
@@ -1260,7 +1733,7 @@ base_colour = color_mix(
 
 
 # -------------------------------------------------------------------------
-# Joint grime, salt deposits and the wet lower circumference.
+# Joint grime, grease, salt deposits and wet lower surfaces.
 # -------------------------------------------------------------------------
 
 cavity = clamp(total(
@@ -1282,11 +1755,30 @@ base_colour = color_mix(
     "Grime at weld toes and flange seats"
 )
 
+grease_colour = color_mix(
+    (0.006, 0.007, 0.005),
+    (0.036, 0.025, 0.012),
+    clamp(total(
+        0.39,
+        mul(centred(grease_edge_noise), 0.82),
+        mul(centred(granules), 0.44),
+        mul(centred(journal_scoring), 0.31)
+    )),
+    "Dark used bearing grease"
+)
+
 base_colour = color_mix(
     base_colour,
-    (0.014, 0.011, 0.006),
-    mul(grease, 0.79),
-    "Old bearing grease"
+    grease_colour,
+    mul(grease, 0.86),
+    "Grease around fittings and bearing shoulders"
+)
+
+base_colour = color_mix(
+    base_colour,
+    (0.006, 0.005, 0.003),
+    mul(grease_relief, 0.64),
+    "Grease packed into circumferential relief"
 )
 
 wet_height = total(
@@ -1323,7 +1815,8 @@ salt = clamp(total(
     ),
     product(
         proximity(wet_height, -0.204, 0.004, 0.042),
-        salt_grain, 0.17
+        salt_grain,
+        0.17
     )
 ))
 
@@ -1331,7 +1824,8 @@ salt = product(
     salt,
     inverse(mul(wet, 0.73)),
     inverse(mul(grease, 0.91)),
-    inverse(mul(bright_steel, 0.62))
+    inverse(mul(bright_steel, 0.62)),
+    inverse(mul(journal_surface, 0.88))
 )
 
 base_colour = color_mix(
@@ -1366,7 +1860,7 @@ base_colour = color_mix(
 metallic = clamp(product(
     bright_steel,
     inverse(mul(salt, 0.82)),
-    inverse(mul(grease, 0.75)),
+    inverse(mul(grease, 0.88)),
     inverse(mul(cavity, 0.19))
 ))
 
@@ -1386,6 +1880,22 @@ steel_roughness = clamp(total(
     mul(joint_dirt, 0.10)
 ))
 
+journal_roughness = clamp(total(
+    0.193,
+    mul(centred(journal_scoring), 0.19),
+    mul(centred(journal_fine_grain), 0.065),
+    mul(centred(bearing_tracks), 0.16),
+    mul(journal_end, 0.072),
+    mul(journal_bore, 0.197),
+    mul(collar, 0.079)
+))
+
+steel_roughness = lerp(
+    steel_roughness,
+    journal_roughness,
+    machined_steel
+)
+
 roughness = lerp(paint_roughness, 0.684, primer_only)
 roughness = lerp(roughness, steel_roughness, metal_mask)
 
@@ -1395,8 +1905,17 @@ roughness = lerp(
     rust
 )
 
-roughness = lerp(roughness, 0.776, mul(salt, 0.81))
-roughness = lerp(roughness, 0.235, mul(grease, 0.86))
+roughness = lerp(
+    roughness,
+    0.776,
+    mul(salt, 0.81)
+)
+
+roughness = lerp(
+    roughness,
+    add(0.222, mul(centred(granules), 0.098)),
+    mul(grease, 0.91)
+)
 
 roughness = lerp(
     roughness,
@@ -1408,9 +1927,10 @@ roughness = clamp(roughness)
 
 
 # -------------------------------------------------------------------------
-# Normal detail.
-# The large weld shape is real geometry. Short irregular surface ripples,
-# paint steps and corrosion pits are represented in the bakeable normal.
+# Bakeable normal detail.
+#
+# Weld relief is carried by the mesh. Procedural normal detail supplies
+# deposited grain, paint edges, corrosion pits and fine machining marks.
 # -------------------------------------------------------------------------
 
 weld_grain = noise(
@@ -1451,49 +1971,105 @@ surface_height = total(
     coating_height,
     oxide_height,
     weld_height,
-    mul(centred(granules), 0.075)
+    product(
+        centred(granules),
+        inverse(mul(machined_steel, 0.87)),
+        0.075
+    ),
+    mul(grease_relief, 0.065)
 )
 
-bump_coarse = node("ShaderNodeBump", "Paint edges and oxide relief")
+bump_coarse = node(
+    "ShaderNodeBump",
+    "Paint edges and oxide relief"
+)
+
 bump_coarse.inputs["Strength"].default_value = 0.68
 bump_coarse.inputs["Distance"].default_value = 0.00032
+
 connect(surface_height, bump_coarse.inputs["Height"])
 
 fine_height = total(
-    mul(centred(micro), 0.43),
-    product(centred(turning), bright_steel, 0.53),
+    product(
+        centred(micro),
+        inverse(mul(machined_steel, 0.77)),
+        0.43
+    ),
+    product(
+        centred(turning),
+        bright_steel,
+        inverse(machined_steel),
+        0.53
+    ),
     product(centred(fine_rope_tracks), barrel, 0.36),
     product(centred(rim_scoring), rim_region, 0.28),
     product(centred(pitting), rust, 0.38),
     product(centred(fine_runoff), salt, 0.28)
 )
 
-bump_fine = node("ShaderNodeBump", "Surface grain and polished scoring")
+bump_fine = node(
+    "ShaderNodeBump",
+    "Surface grain and polished scoring"
+)
+
 bump_fine.inputs["Strength"].default_value = 0.47
 bump_fine.inputs["Distance"].default_value = 0.000086
+
 connect(fine_height, bump_fine.inputs["Height"])
 connect(bump_coarse.outputs["Normal"], bump_fine.inputs["Normal"])
 
+journal_height = product(
+    machined_steel,
+    inverse(mul(grease, 0.78)),
+    total(
+        mul(centred(journal_scoring), 0.78),
+        mul(centred(journal_fine_grain), 0.22),
+        mul(centred(bearing_tracks), 0.19)
+    )
+)
+
+bump_journal = node(
+    "ShaderNodeBump",
+    "Fine circumferential lathe marks"
+)
+
+bump_journal.inputs["Strength"].default_value = 0.42
+bump_journal.inputs["Distance"].default_value = 0.000032
+
+connect(journal_height, bump_journal.inputs["Height"])
+connect(bump_fine.outputs["Normal"], bump_journal.inputs["Normal"])
+
 
 # -------------------------------------------------------------------------
-# One Principled BSDF and the four retained material channels.
+# Single Principled BSDF using the four retained material channels.
 # -------------------------------------------------------------------------
 
-principled = node("ShaderNodeBsdfPrincipled", "NetDrum marine steel")
+principled = node(
+    "ShaderNodeBsdfPrincipled",
+    "NetDrum marine steel"
+)
+
 connect(base_colour, principled.inputs["Base Color"])
 connect(metallic, principled.inputs["Metallic"])
 connect(roughness, principled.inputs["Roughness"])
-connect(bump_fine.outputs["Normal"], principled.inputs["Normal"])
+connect(bump_journal.outputs["Normal"], principled.inputs["Normal"])
 
-output = node("ShaderNodeOutputMaterial", "Surface")
+output = node(
+    "ShaderNodeOutputMaterial",
+    "Surface"
+)
+
 connect(principled.outputs["BSDF"], output.inputs["Surface"])
+
 output.is_active_output = True
 
-# Arrange the procedural graph in dependency order for inspection.
+
+# Arrange the graph in dependency order.
 
 for n in nodes:
     depth = node_depth.get(n.name, 0)
     row = depth_rows.get(depth, 0)
+
     depth_rows[depth] = row + 1
 
     n.location = (depth * 245.0, -row * 325.0)
@@ -1501,6 +2077,7 @@ for n in nodes:
 
 principled.width = 265.0
 output.width = 190.0
+
 principled.location.y = 0.0
 output.location.y = 0.0
 
