@@ -1,0 +1,14 @@
+{
+  "requests": [
+    "Picture 1 is our boat: match how its paint has faded, chipped and streaked. Picture 2 is the simple stand-in now in the game: keep its layout and proportions, not its plain surfaces. Frame that holds a net winch drum, without the drum. Base 0.96 m wide, 0.74 m deep, 0.18 m high, with two upright side plates 0.27 m wide and 0.08 m thick, 0.63 m apart front to back, rising to 1.0 m overall, each with an open round bearing housing centred 0.84 m above the ground. A hydraulic motor with hoses on the back plate. Part of one set of hydraulic net gear bolted to the deck of a worn aluminium inshore fishing boat. Photorealistic. Heavy welded steel with visible weld beads, bolted flanges and grease fittings. Dark green marine enamel, faded and chalky, chipped through grey primer to rust at edges, bolts and wherever net and hands rub. Moving or dangerous edges have worn safety yellow. Bare steel where rope runs is polished bright. Salt streaks run down from joints. Wet lower surfaces. No lettering, no rope, no net. Bare metal shows only at edges, corners, bolts and where rope, net or hands really rub, never as isolated round patches in the middle of a flat panel. Weld beads are low and irregular, not like twisted rope. Give it varied, uneven wear: worn patches of clearly different size, shape and age, placed where hands, rope and net really rub, never two alike and never repeated."
+  ],
+  "tris": 15000,
+  "stats": {
+    "triangles": 14924,
+    "width_m": 0.96,
+    "depth_m": 0.919,
+    "height_m": 1.0,
+    "base_z_m": 0.0,
+    "texture_used": 0.729
+  }
+}
