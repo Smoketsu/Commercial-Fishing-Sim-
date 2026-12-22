@@ -95,7 +95,7 @@ namespace Minnow
                 if(late!=null)while(running && !late() && Lying()>5)yield return null;
                 else if(from!=null)yield return new WaitForSecondsRealtime(1); // The exposure needs a moment.
                 yield return new WaitForEndOfFrame();
-                if(late!=null && (!running || Lying() is 0 or >5))yield break;
+                if(late!=null && (!running || late() || Lying() is 0 or >5))yield break;
                 ScreenCapture.CaptureScreenshot(Path.Combine(drillDir,name+".png"));
                 yield return null;
             }
