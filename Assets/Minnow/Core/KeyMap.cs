@@ -28,8 +28,9 @@ namespace Minnow
         static readonly Dictionary<string,string> spelled=new Dictionary<string,string>
             {{"Shift","LeftShift"},{"SHIFT","LeftShift"},{"Ctrl","LeftCtrl"},{"TAB","Tab"}};
         // Finds keys in a text: a lone capital, or a key's word. A is also an English word, so it counts only in "A/D" and
-        // "A D", or in front of the two spaces that follow a key. The same two spaces are needed for I.
-        static readonly Regex keys=new Regex(@"\b(WASD|Shift|SHIFT|Ctrl|Space|Tab|TAB|A(?=/D| D |  )|I(?=  )|[B-HJ-Z])\b");
+        // "A D" and
+        // "A and D", or in front of the two spaces that follow a key. The same two spaces are needed for I.
+        static readonly Regex keys=new Regex(@"\b(WASD|Shift|SHIFT|Ctrl|Space|Tab|TAB|A(?=/D| D | and D|  )|I(?=  )|[B-HJ-Z])\b");
 
         readonly Dictionary<string,string> pressed=new Dictionary<string,string>(); // Game key to the player's key. Only the ones that moved.
         public bool Changed=>pressed.Count>0;
@@ -69,17 +70,24 @@ namespace Minnow
             return new HashSet<string>(map.pressed.Values).SetEquals(map.pressed.Keys)?map:new KeyMap();
         }
 
-        /// <summary>Rewrites the keys in a prompt to the player's own. label: how to write a key, such as "Ö" on a German keyboard.</summary>
+        /// <summary>
+        /// Rewrites the keys in a prompt to the player's own. label: how to write a key, such as "Ö" on a German keyboard.
+        /// Letters are written as on the player's keyboard even when nothing moved: the key called W says Z on a French one.
+        /// </summary>
         public string Say(string text,Func<string,string> label)
         {
-            if(!Changed || string.IsNullOrEmpty(text))return text;
+            if(string.IsNullOrEmpty(text))return text;
             string One(string token)
             {
                 string game=spelled.TryGetValue(token,out var name)?name:token; // The key's own name.
-                return pressed.TryGetValue(game,out var key)?label(key):token;
+                return pressed.ContainsKey(game) || token.Length==1?label(For(game)):token;
             }
-            return keys.Replace(text,m=>m.Value!="WASD"?One(m.Value):
-                "WASD".Any(c=>pressed.ContainsKey(c.ToString()))?string.Join(" ","WASD".Select(c=>One(c.ToString()))):m.Value);
+            return keys.Replace(text,m=>
+            {
+                if(m.Value!="WASD")return One(m.Value);
+                var four=m.Value.Select(c=>One(c.ToString())).ToArray(); // The walking keys, written one by one.
+                return string.Concat(four)==m.Value?m.Value:string.Join(" ",four);
+            });
         }
     }
 }

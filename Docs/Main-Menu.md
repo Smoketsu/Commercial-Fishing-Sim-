@@ -21,11 +21,15 @@ The options hang on a bell buoy in Gull Inlet. Click a board, or use the arrow k
 
 Only companies you run yourself are listed. A damaged save is left out and left alone on disk. Typing its name still shows what is wrong with it.
 
-A build with every trial opens straight into this menu. The other decks each restart the program, so nothing leaks between them. Left Ctrl + Left Shift + M, pressed twice, comes back.
+A build with every trial opens straight into this menu. The other decks each restart the program, so nothing leaks between them. Left Ctrl + Left Shift + M, pressed twice, comes back. In the Unity Editor those buttons are hidden, because a restart would open a second editor.
+
+The port you host on and the port of a friend you join are kept apart (`port` and `joinPort` in `SeaTrial.Controls.cs`). The friend's port is asked for only when you type an IP address.
 
 ## Changing keys
 
-Open **Settings → Keys**, or **Change keys** in the F1 menu during a trip. Click a key, then press the new one. If that key already had a job, the two trade places, so no job is ever without a key. On-screen prompts show your own keys.
+Open **Settings → Keys**, or **Change keys** in the F1 menu during a trip. Click a key, then press the new one. If that key already had a job, the two trade places, so no job is ever without a key. On-screen prompts show your own keys, with the letters printed on your keyboard.
+
+A key you are already holding is never taken as the new one. Any key held while the keys change must be let go and pressed again. Leaving the page stops the choice.
 
 The mouse, Esc, F1 to F11 and 1 to 3 cannot be changed. Trials with their own scene print fixed keys, so they always use the standard ones.
 

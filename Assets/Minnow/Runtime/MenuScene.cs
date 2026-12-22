@@ -267,6 +267,7 @@ namespace Minnow
         /// <summary>A click: the buoy lurches and the bell rings. volume: 0 to 1.</summary>
         public void Ring(AudioClip clip,float volume)
         {
+            if(!ding)return;                                    // Never shown, such as while an editor tool has the camera.
             push+=new Vector2(-16,Random.Range(-9f,9f));swingPush+=190;
             ding.pitch=Random.Range(.97f,1.04f);ding.PlayOneShot(clip,volume);
         }

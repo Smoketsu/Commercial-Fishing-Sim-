@@ -5,7 +5,7 @@ namespace Minnow
 {
     public sealed partial class SeaTrial
     {
-        string address="127.0.0.1",port="7777";
+        string address="127.0.0.1",port="7777",joinPort="7777"; // Host to join, the port this player hosts on, and that host's port.
         float orbitHeight=24;
         bool waiting,voiceSettings,menu,stats=false,jump,exterior,wasLocal=true,atHelm;
         float pitch,yaw,fov,sensitivity,roll,fps,eyeHeight=1.63f;

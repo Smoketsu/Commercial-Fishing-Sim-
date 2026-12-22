@@ -25,9 +25,11 @@ namespace Minnow
             yield return new WaitForSecondsRealtime(2);
             var scene=trial.menuScene;
             Assert.That(scene && scene.gameObject.activeInHierarchy,Is.True,"generate Sea Trial again to get the buoy");
+            int first=((ICollection)Field("saves").GetValue(trial)).Count>0?7:6; // Boards on the first page, with the crew member. Continue comes with a saved company.
+            Assert.That(trial.creator,Is.Not.Null,"generate Sea Trial again to get the crew models");
             for(int i=0;i<MenuScene.Boards;i++)
             {
-                bool used=i<(trial.creator?6:5) || i==MenuScene.Quit; // The first page, with or without a saved company.
+                bool used=i<first || i==MenuScene.Quit;
                 bool seen=scene.Face(i,trial.eyes,out var middle,out var right,out var down);
                 if(Application.isBatchMode && SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)continue;
                 Assert.That(seen,Is.EqualTo(used),"board "+i);
@@ -55,7 +57,6 @@ namespace Minnow
                 yield return Picture(name);
             }
             turn.Invoke(trial,new[]{System.Enum.Parse(pages,"Home")});
-            Assert.That(trial.creator,Is.Not.Null,"generate Sea Trial again to get the crew models");
             trial.creator.Show();
             yield return new WaitForSecondsRealtime(1.5f);
             Assert.That(Vector3.Distance(trial.eyes.transform.position,trial.creator.transform.position),Is.LessThan(6),"the camera is at the crew member");
@@ -104,10 +105,18 @@ namespace Minnow
                 InputSystem.QueueStateEvent(board,new KeyboardState());
                 InputSystem.Update();
 
-                // Choosing a key: the press is taken for the setting and never reaches the game.
-                Keys.Ask("R");
-                InputSystem.QueueStateEvent(board,new KeyboardState(Key.L));
+                // Choosing a key: a key held since before is not the choice, and its release still reaches the game.
+                InputSystem.QueueStateEvent(board,new KeyboardState(Key.W,Key.Q));
                 InputSystem.Update();
+                Keys.Ask("R");
+                InputSystem.QueueStateEvent(board,new KeyboardState(Key.W));
+                InputSystem.Update();
+                Assert.That(Keys.Waiting,Is.EqualTo("R"),"a held key is not a choice");
+                Assert.That(board.qKey.isPressed,Is.False,"Q was released");
+                // The new press is taken for the setting and never reaches the game. W, held through the change, must be pressed again.
+                InputSystem.QueueStateEvent(board,new KeyboardState(Key.W,Key.L));
+                InputSystem.Update();
+                Assert.That(board.wKey.isPressed,Is.False,"held through the change");
                 Assert.That(Keys.Waiting,Is.Null);
                 Assert.That(board.lKey.isPressed || board.rKey.isPressed,Is.False);
                 InputSystem.QueueStateEvent(board,new KeyboardState());
@@ -115,6 +124,9 @@ namespace Minnow
                 InputSystem.QueueStateEvent(board,new KeyboardState(Key.L));
                 InputSystem.Update();
                 Assert.That(board.rKey.isPressed,Is.True,"L now does the job of R");
+                Keys.Ask("T");
+                for(int i=0;i<4;i++)yield return null;      // The key page is not on screen, so nothing may be chosen.
+                Assert.That(Keys.Waiting,Is.Null,"forgotten without the key page");
                 Keys.Reset();
                 Assert.That(Keys.Changed,Is.False);
             }
