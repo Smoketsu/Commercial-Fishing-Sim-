@@ -17,6 +17,7 @@ RAD = PI / 180.0
 AXIS_Z = 0.432
 ORIGIN = V((0.0, 0.0, 0.0))
 HINGE = V((0.0, 0.750, AXIS_Z))
+JOINT_S = 2.250
 
 
 # --------------------------------------------------------------------
@@ -118,11 +119,17 @@ body_profile = [
 tail_profile = [
     (2.211, 0.050, 0.473, 0.391),
     (2.235, 0.077, 0.495, 0.369),
-    (2.253, 0.080, 0.499, 0.365),
+    (2.250, 0.080, 0.499, 0.365),
     (2.306, 0.073, 0.492, 0.372),
     (2.355, 0.071, 0.505, 0.359),
     (2.384, 0.068, 0.519, 0.345),
 ]
+
+# One uninterrupted exterior profile supplies the joint geometry
+# and its differential normals. The two rounded internal ends retain
+# their independent profiles.
+
+exterior_profile = body_profile[:27] + tail_profile[3:]
 
 BODY_ANGLES = [
     0.0, 11.0, 24.0, 39.0, 55.0, 71.0, 86.0,
@@ -162,23 +169,44 @@ def skin_values(s, t, h):
     return t, distance
 
 
-def keel_amplitude(s, moving=False):
+def exterior_keel(s):
+    return (
+        (0.0200 + 0.0005 * ease(2.250, 2.306, s))
+        * ease(1.988, 2.236, s)
+        * (1.0 - ease(2.320, 2.461, s))
+    )
+
+
+def keel_amplitude(s, moving=False, exterior=False):
+    if exterior:
+        return exterior_keel(s)
+
     if moving:
-        return (
-            0.0205
-            * ease(2.200, 2.257, s)
-            * (1.0 - ease(2.320, 2.461, s))
-        )
+        if s >= JOINT_S:
+            return exterior_keel(s)
+
+        return 0.0200 * ease(2.200, JOINT_S, s)
+
+    if s <= JOINT_S:
+        return exterior_keel(s)
 
     return (
         0.0200
-        * ease(1.988, 2.236, s)
         * (1.0 - ease(2.252, 2.326, s))
     )
 
 
-def section_point(s, angle, moving=False):
-    profile = tail_profile if moving else body_profile
+def section_point(s, angle, moving=False, exterior=False):
+    if exterior or (
+        2.162 <= s <= 2.355
+        and (
+            (moving and s >= JOINT_S)
+            or (not moving and s <= JOINT_S)
+        )
+    ):
+        profile = exterior_profile
+    else:
+        profile = tail_profile if moving else body_profile
 
     w, top, bottom = interpolate_profile(profile, s)
     mid = (top + bottom) * 0.5
@@ -197,8 +225,7 @@ def section_point(s, angle, moving=False):
     x = w * lateral * fullness
     z = mid + h * t
 
-    # Broad, low caudal keels are continuous with the stalk.
-    amplitude = keel_amplitude(s, moving)
+    amplitude = keel_amplitude(s, moving, exterior)
     angle_from_side = abs(
         math.degrees(math.asin(clamp(t, -1.0, 1.0)))
     )
@@ -208,7 +235,7 @@ def section_point(s, angle, moving=False):
     if abs(lateral) > 0.000001:
         x += math.copysign(amplitude * ridge_shape, lateral)
 
-    if moving:
+    if moving or exterior:
         secondary = (
             0.0038
             * ease(2.327, 2.384, s)
@@ -251,6 +278,20 @@ def surface_normal(s, a):
     return normal.normalized()
 
 
+def exterior_normal(s, a):
+    # Both objects sample exactly the same geometric derivative.
+    # No internal cap faces contribute to the exterior shading.
+    ds = 0.00050
+    da = 0.100
+
+    p0 = section_point(s - ds, a, exterior=True)[0]
+    p1 = section_point(s + ds, a, exterior=True)[0]
+    q0 = section_point(s, a - da, exterior=True)[0]
+    q1 = section_point(s, a + da, exterior=True)[0]
+
+    return (q1 - q0).cross(p1 - p0).normalized()
+
+
 def angle_for_height(s, z, side):
     w, top, bottom = interpolate_profile(body_profile, s)
 
@@ -287,6 +328,8 @@ class MeshBuilder:
         self.faces = []
         self.sharp = set()
         self.normal_overrides = {}
+        self.cornea_normals = {}
+        self.cornea_faces = set()
 
     def add(self, item, normal=None):
         index = len(self.positions)
@@ -341,6 +384,46 @@ class MeshBuilder:
                 row_b[sharp_column]
             )
 
+    def bridge_reduced(self, fine, coarse):
+        # Regular concentric loops with coincident angular samples.
+        # Used for the concealed body end and the inner corneal dome.
+        n = len(fine)
+        m = len(coarse)
+
+        assert n % m == 0
+
+        ratio = n // m
+
+        if ratio == 2:
+            for j in range(m):
+                a = coarse[j]
+                b = coarse[(j + 1) % m]
+
+                p = fine[(2 * j) % n]
+                q = fine[(2 * j + 1) % n]
+                r = fine[(2 * j + 2) % n]
+
+                self.triangle(p, q, a)
+                self.triangle(q, b, a)
+                self.triangle(q, r, b)
+
+        elif ratio == 3:
+            for j in range(m):
+                a = coarse[j]
+                b = coarse[(j + 1) % m]
+
+                p = fine[(3 * j) % n]
+                q = fine[(3 * j + 1) % n]
+                r = fine[(3 * j + 2) % n]
+                t = fine[(3 * j + 3) % n]
+
+                self.triangle(p, q, a)
+                self.quad(q, r, b, a)
+                self.triangle(r, t, b)
+
+        else:
+            raise ValueError("Unsupported ring reduction")
+
     def cap(self, row, end, sharp_column=None):
         count = len(row)
 
@@ -355,9 +438,6 @@ class MeshBuilder:
             self.sharp_edge(row[sharp_column], end)
 
     def annulus(self, outer, inner):
-        # Triangulate the anatomical surface between a body opening
-        # and the matching fin root or orbital socket.
-
         n = len(outer)
         m = len(inner)
 
@@ -429,8 +509,6 @@ class MeshBuilder:
             i, j = i0, j0
 
     def orient(self):
-        # Establish consistent winding and verify watertight topology.
-
         edge_faces = {}
 
         for fi, face in enumerate(self.faces):
@@ -605,11 +683,35 @@ class MeshBuilder:
             if i in remap
         }
 
-        if custom:
+        corneal = {
+            remap[i]: tuple(n)
+            for i, n in self.cornea_normals.items()
+            if i in remap
+        }
+
+        corneal_faces = {
+            tuple(sorted(remap[i] for i in self.faces[fi]))
+            for fi in self.cornea_faces
+        }
+
+        if custom or corneal:
             loop_normals = [
-                custom.get(loop.vertex_index, (0.0, 0.0, 0.0))
+                (0.0, 0.0, 0.0)
                 for loop in mesh.loops
             ]
+
+            for polygon in mesh.polygons:
+                on_cornea = (
+                    tuple(sorted(polygon.vertices)) in corneal_faces
+                )
+
+                for li in polygon.loop_indices:
+                    vi = mesh.loops[li].vertex_index
+
+                    if on_cornea and vi in corneal:
+                        loop_normals[li] = corneal[vi]
+                    elif vi in custom:
+                        loop_normals[li] = custom[vi]
 
             mesh.normals_split_custom_set(loop_normals)
 
@@ -624,6 +726,7 @@ class MeshBuilder:
 
 body = MeshBuilder()
 tail = MeshBuilder()
+
 
 # --------------------------------------------------------------------
 # Main body surface and welded openings
@@ -643,21 +746,43 @@ openings = {
 
 body_grid = []
 
+# Identical samples are reused on both sides of the articulated seam.
+joint_samples = []
+
+for j in range(24):
+    a = angular_position(JOINT_S, j)
+
+    joint_samples.append((
+        section_point(JOINT_S, a, exterior=True),
+        exterior_normal(JOINT_S, a)
+    ))
+
 for i, profile in enumerate(body_profile):
     s = profile[0]
     ring = []
 
-    for j in range(24):
+    # Only the concealed final stationary cap is simplified.
+    # Its saved triangles supply the additional curved eye surfaces.
+    columns = range(0, 24, 3) if i == 28 else range(24)
+
+    for j in columns:
         a = angular_position(s, j)
 
         normal = None
 
-        if 2 <= i <= 24:
-            normal = surface_normal(s, a)
+        if i == 26:
+            item, normal = joint_samples[j]
+        else:
+            item = section_point(s, a)
 
-        ring.append(
-            body.add(section_point(s, a), normal)
-        )
+            if 2 <= i <= 23:
+                normal = surface_normal(s, a)
+            elif 24 <= i <= 25:
+                normal = exterior_normal(s, a)
+            elif i == 27:
+                normal = surface_normal(s, a)
+
+        ring.append(body.add(item, normal))
 
     body_grid.append(ring)
 
@@ -673,6 +798,10 @@ def body_cell_removed(i, j):
 
 
 for i in range(len(body_grid) - 1):
+    if i == 27:
+        body.bridge_reduced(body_grid[i], body_grid[i + 1])
+        continue
+
     for j in range(24):
         if body_cell_removed(i, j):
             continue
@@ -859,10 +988,6 @@ def curved_root_row(foil, lead, trail, center_angle,
 
 # --------------------------------------------------------------------
 # First dorsal
-#
-# The rear root follows the descending back continuously. Successive
-# sections retreat toward the apex without folding under the fin.
-# The pale posterior patch is carried by the fin surface itself.
 # --------------------------------------------------------------------
 
 def dorsal_patch(s, z):
@@ -887,7 +1012,6 @@ dorsal_rows.append(welded_root(
     0.824, 1.386, 0.0, 21.0, 1.0, 0.246
 ))
 
-# A broad root fillet relaxes the surface normal into the upright foil.
 row = []
 
 for f, q in FOIL_10:
@@ -919,7 +1043,6 @@ for f, q in FOIL_10:
 
 dorsal_rows.append(row)
 
-# This second fillet follows the actual local height of the back.
 row = []
 
 for f, q in FOIL_10:
@@ -943,7 +1066,6 @@ for f, q in FOIL_10:
 dorsal_rows.append(row)
 
 dorsal_profile = [
-    # Height, leading station, trailing station, thickness, rear fall.
     (0.750, 0.946, 1.321, 0.0550, 0.0320),
     (0.765, 0.985, 1.281, 0.0510, 0.0170),
     (0.792, 1.004, 1.255, 0.0470, 0.0050),
@@ -1080,7 +1202,7 @@ for side in (-1.0, 1.0):
 
 
 # --------------------------------------------------------------------
-# Pelvic fins with swept leading edges and pointed posterior tips
+# Pelvic fins
 # --------------------------------------------------------------------
 
 pelvic_profile = [
@@ -1168,7 +1290,6 @@ for side in (-1.0, 1.0):
 
 # --------------------------------------------------------------------
 # Small second dorsal and anal fins
-# Each rear edge converges smoothly into the adjacent body surface.
 # --------------------------------------------------------------------
 
 def small_median_fin(ventral):
@@ -1269,11 +1390,67 @@ small_median_fin(True)
 
 
 # --------------------------------------------------------------------
-# Recessed orbital sockets and nearly flush corneas
+# Shallow orbital sockets and wet, curved corneas
+#
+# The visible eye radii are 85 percent of the previous radii.
+# A continuous skin rim surrounds a gently convex corneal surface.
+# The cornea has its own analytic shading normals at the common edge.
 # --------------------------------------------------------------------
 
 EYE_S = 0.284
 EYE_Z = 0.472
+
+EYE_RS = 0.0283 * 0.85
+EYE_RZ = 0.0266 * 0.85
+
+CORNEA_APEX = 0.00290
+CORNEA_RECESS = 0.00075
+CORNEA_DEPTH = CORNEA_APEX + CORNEA_RECESS
+
+
+def head_at_height(s, z, side):
+    theta = angle_for_height(s, z, side)
+    p, values = section_point(s, theta)
+    n = surface_normal(s, theta)
+
+    return p, n, values, theta
+
+
+def corneal_position(s, z, side, axis):
+    p, n, values, theta = head_at_height(s, z, side)
+
+    u = (s - EYE_S) / EYE_RS
+    v = (z - EYE_Z) / EYE_RZ
+
+    radial_squared = u * u + v * v
+    lift = CORNEA_APEX - CORNEA_DEPTH * radial_squared
+
+    # A shallow convex cap follows the local curvature of the head.
+    return p + axis * lift
+
+
+def corneal_normal(s, z, side, axis):
+    # Derivatives of the continuous cap give smooth reflection normals
+    # independently of the triangulation of its central surface.
+    delta = 0.00020
+
+    ds = (
+        corneal_position(s + delta, z, side, axis)
+        - corneal_position(s - delta, z, side, axis)
+    )
+
+    dz = (
+        corneal_position(s, z + delta, side, axis)
+        - corneal_position(s, z - delta, side, axis)
+    )
+
+    n = ds.cross(dz).normalized()
+
+    if n.dot(axis) < 0.0:
+        n.negate()
+
+    return n
+
 
 for side in (-1.0, 1.0):
     name = "EyeR" if side > 0.0 else "EyeL"
@@ -1282,6 +1459,8 @@ for side in (-1.0, 1.0):
     direction = -side
     scale = 0.126
 
+    eye_axis = surface_normal(EYE_S, center_angle)
+
     outer = opening_boundary(
         name, center_angle, direction, scale
     )
@@ -1289,9 +1468,9 @@ for side in (-1.0, 1.0):
     rows = []
 
     orbital_sections = [
-        (0.0380, 0.0358,  0.00000, 0.000),
-        (0.0315, 0.0296,  0.00095, 0.015),
-        (0.0283, 0.0266, -0.00075, 0.270),
+        (0.0330, 0.0310, 0.00000, 0.000),
+        (0.0269, 0.0253, 0.00080, 0.000),
+        (EYE_RS, EYE_RZ, -CORNEA_RECESS, 0.300),
     ]
 
     for ri, (rs, rz, rise, eye_value) in enumerate(orbital_sections):
@@ -1304,24 +1483,26 @@ for side in (-1.0, 1.0):
             s = EYE_S - rs * math.cos(a)
             z = EYE_Z + rz * math.sin(a)
 
-            theta = angle_for_height(s, z, side)
+            p, normal, values, theta = head_at_height(s, z, side)
 
-            p, values = section_point(s, theta)
-            normal = surface_normal(s, theta)
-
-            p += normal * rise
+            radial = V((0.0, -math.cos(a), math.sin(a)))
+            radial -= normal * radial.dot(normal)
+            radial.normalize()
 
             if ri == 0:
                 override = normal
-            elif ri == 2:
-                tangent = V((
-                    0.0,
-                    -math.cos(a) * 0.062,
-                    math.sin(a) * 0.062
-                ))
-                override = (normal + tangent).normalized()
+                p += normal * rise
+
+            elif ri == 1:
+                # Rounded skin crest with a gentle inward turn.
+                p += normal * rise
+                override = (normal - radial * 0.055).normalized()
+
             else:
-                override = None
+                p = corneal_position(s, z, side, eye_axis)
+
+                # The skin curves into the shallow socket at its edge.
+                override = (normal - radial * 0.32).normalized()
 
             idx = body.add((
                 p,
@@ -1330,6 +1511,11 @@ for side in (-1.0, 1.0):
                     0.0, 0.0, 0.0
                 )
             ), override)
+
+            if ri == 2:
+                body.cornea_normals[idx] = corneal_normal(
+                    s, z, side, eye_axis
+                )
 
             row.append(idx)
 
@@ -1349,28 +1535,73 @@ for side in (-1.0, 1.0):
     body.bridge(rows[0], rows[1])
     body.bridge(rows[1], rows[2])
 
-    p, values = section_point(EYE_S, center_angle)
-    normal = surface_normal(EYE_S, center_angle)
+    # Separate the smooth corneal normal field from the skin fold
+    # while retaining a completely welded, closed surface.
+    for j in range(16):
+        body.sharp_edge(rows[2][j], rows[2][(j + 1) % 16])
 
-    p += normal * 0.00080
+    inner_cornea = []
+
+    for j in range(8):
+        a = 2.0 * PI * j / 8.0
+
+        s = EYE_S - EYE_RS * 0.53 * math.cos(a)
+        z = EYE_Z + EYE_RZ * 0.53 * math.sin(a)
+
+        _, _, values, _ = head_at_height(s, z, side)
+
+        p = corneal_position(s, z, side, eye_axis)
+        n = corneal_normal(s, z, side, eye_axis)
+
+        idx = body.add((
+            p,
+            (
+                values[0], values[1], 0.720,
+                0.0, 0.0, 0.0
+            )
+        ), n)
+
+        body.cornea_normals[idx] = n
+        inner_cornea.append(idx)
+
+    _, _, values, _ = head_at_height(EYE_S, EYE_Z, side)
+
+    apex_position = corneal_position(
+        EYE_S, EYE_Z, side, eye_axis
+    )
+
+    apex_normal = corneal_normal(
+        EYE_S, EYE_Z, side, eye_axis
+    )
 
     center_idx = body.add((
-        p,
+        apex_position,
         (values[0], values[1], 1.0, 0.0, 0.0, 0.0)
-    ), normal)
+    ), apex_normal)
 
-    body.cap(rows[-1], center_idx)
+    body.cornea_normals[center_idx] = apex_normal
+
+    first_cornea_face = len(body.faces)
+
+    body.bridge_reduced(rows[2], inner_cornea)
+    body.cap(inner_cornea, center_idx)
+
+    body.cornea_faces.update(
+        range(first_cornea_face, len(body.faces))
+    )
 
 
 # --------------------------------------------------------------------
 # Articulated peduncle
-# Rounded front cap extends 50 mm inside the stationary body.
-# The rear is welded directly into the crescent fin.
+#
+# The rounded front cap extends 50 mm inside the stationary body.
+# The coincident exterior rings share position, section parameters,
+# anatomical texture coordinates and smooth surface normals.
 # --------------------------------------------------------------------
 
 tail_grid = []
 
-for profile in tail_profile:
+for i, profile in enumerate(tail_profile):
     s = profile[0]
     row = []
 
@@ -1378,7 +1609,16 @@ for profile in tail_profile:
         k = j if j <= 12 else 24 - j
         a = STALK_ANGLES[k] * (1.0 if j <= 12 else -1.0)
 
-        row.append(tail.add(section_point(s, a, True)))
+        if i == 2:
+            item, normal = joint_samples[j]
+        else:
+            item = section_point(s, a, True)
+            normal = None
+
+            if i in (3, 4):
+                normal = exterior_normal(s, a)
+
+        row.append(tail.add(item, normal))
 
     tail_grid.append(row)
 
@@ -1391,10 +1631,22 @@ tail_front = tail.add(point(
 
 tail.cap(tail_grid[0], tail_front)
 
+for j in range(24):
+    bi = body_grid[26][j]
+    ti = tail_grid[2][j]
+
+    assert (body.positions[bi] - tail.positions[ti]).length < 1.0e-8
+
+    assert body.values[bi] == tail.values[ti]
+
+    assert (
+        body.normal_overrides[bi]
+        - tail.normal_overrides[ti]
+    ).length < 1.0e-7
+
 
 # --------------------------------------------------------------------
 # Crescent caudal fin
-# The upper lobe has one shallow healed nick.
 # --------------------------------------------------------------------
 
 caudal_profile = [
@@ -1439,7 +1691,6 @@ for z, lead, trail, thickness in caudal_profile:
             + 0.09 * (1.0 - f)
         )
 
-        # The pale underside fades gradually into the lower lobe.
         pale = (
             -0.063
             + 0.054 * gaussian(z, 0.326, 0.078)
@@ -1469,9 +1720,6 @@ for z, lead, trail, thickness in caudal_profile:
 
     caudal_rows.append(row)
 
-# Leave a continuous opening through the central leading edge.
-# The stalk and both caudal lobes form one watertight surface.
-
 for i in range(len(caudal_rows) - 1):
     a = caudal_rows[i]
     b = caudal_rows[i + 1]
@@ -1497,9 +1745,6 @@ upper_tip = tail.add(point(
 
 tail.cap(caudal_rows[0], lower_tip, 4)
 tail.cap(caudal_rows[-1], upper_tip, 4)
-
-# Match the 24-vertex peduncle section to the 16-vertex fin opening.
-# Extra stalk vertices preserve the low rounded keel profile.
 
 caudal_opening = [
     caudal_rows[10][0],
@@ -1777,6 +2022,57 @@ Z = separate.outputs["Z"]
 
 AX = absolute(X)
 
+# The matched joint also uses a common rest-space material field.
+# This keeps the skin channels continuous through the articulation.
+
+joint_distance = absolute(sub(S, JOINT_S))
+
+joint_blend = falloff(
+    joint_distance, 0.012, 0.052,
+    "Shared peduncle surface"
+)
+
+joint_vertical = div(sub(Z, AXIS_Z), 0.067)
+
+joint_ridge = mul(
+    smooth(AX, 0.055, 0.082),
+    bell(joint_vertical, 0.365)
+)
+
+joint_base_tone = clamp01(
+    mapping(joint_vertical, -1.0, 1.0)
+)
+
+joint_base_tone = sub(mul(joint_base_tone, 2.0), 1.0)
+
+joint_tone = blend_float(
+    joint_ridge,
+    joint_base_tone,
+    add(0.52, mul(joint_base_tone, 0.23))
+)
+
+joint_boundary = sub(
+    -0.245,
+    mul(
+        0.090,
+        bell(sub(S, 2.18), 0.33)
+    )
+)
+
+joint_pale = blend_float(
+    joint_ridge,
+    mul(sub(joint_boundary, joint_vertical), 0.067),
+    -0.100
+)
+
+tone = blend_float(joint_blend, tone, joint_tone)
+
+white_distance = blend_float(
+    joint_blend, white_distance, joint_pale
+)
+
+keel = blend_float(joint_blend, keel, joint_ridge)
+
 
 # --------------------------------------------------------------------
 # Uneven dark blue-grey pigmentation
@@ -1905,8 +2201,6 @@ ragged = add(
     add(mul(medium_c, 0.048), mul(fine_c, 0.009))
 )
 
-# Preserve the broken flank boundary while keeping the narrow fins
-# and caudal ridges free of isolated white speckles.
 ragged = mul(
     ragged,
     mul(
@@ -1948,7 +2242,6 @@ skin = scale_color(
     "Natural skin variation"
 )
 
-# The ivory rear patch of the first dorsal remains visible in profile.
 dorsal_region = mul(
     mul(
         smooth(S, 1.195, 1.225),
@@ -2025,7 +2318,6 @@ skin = mix_color(
 # --------------------------------------------------------------------
 
 gill_specs = [
-    # Station, centre, half length, bow, lean, asymmetry, fold width.
     (0.4600, 0.440, 0.108, 0.0260, 0.0140, -0.0050, 0.0066),
     (0.5045, 0.445, 0.116, 0.0290, 0.0110, -0.0035, 0.0069),
     (0.5530, 0.446, 0.113, 0.0260, 0.0070, -0.0010, 0.0067),
@@ -2393,31 +2685,27 @@ skin = mix_color(
 
 
 # --------------------------------------------------------------------
-# Almost black corneas with subdued brown peripheral pigmentation
+# Wet black cornea
+#
+# Uniform black pigmentation and a narrow soft skin transition.
+# Reflection comes entirely from the curved normals and low roughness.
 # --------------------------------------------------------------------
 
 eye_mask = smooth(
-    eye_radius, 0.030, 0.235,
-    "Soft orbital transition"
+    eye_radius, 0.150, 0.285,
+    "Soft corneal boundary"
 )
 
-brown_edge = falloff(
-    eye_radius, 0.14, 0.48,
-    "Faint brown corneal perimeter"
-)
-
-eye_color = mix_color(
-    brown_edge,
-    rgba(0.0013, 0.0016, 0.0018),
-    rgba(0.0057, 0.0039, 0.0027),
-    "Black porbeagle eye"
+eye_smooth_mask = smooth(
+    eye_radius, 0.105, 0.265,
+    "Smooth wet corneal surface"
 )
 
 skin = mix_color(
     eye_mask,
     skin,
-    eye_color,
-    "Recessed corneal surface"
+    rgba(0.0013, 0.0016, 0.0018),
+    "Uniform black porbeagle eye"
 )
 
 
@@ -2453,10 +2741,36 @@ rough_skin = blend_float(
     0.265
 )
 
-roughness = blend_float(
-    eye_mask,
+# A continuous rest-space roughness field spans the shared section.
+# The same procedural samples feed both objects at the join.
+
+joint_roughness = add(
+    0.278,
+    add(
+        mul(broad_c, 0.085),
+        add(
+            mul(fine_c, 0.062),
+            mul(belly_mask, 0.031)
+        )
+    )
+)
+
+joint_roughness = blend_float(
+    keel_mask,
+    joint_roughness,
+    0.265
+)
+
+rough_skin = blend_float(
+    joint_blend,
     rough_skin,
-    0.088
+    joint_roughness
+)
+
+roughness = blend_float(
+    eye_smooth_mask,
+    rough_skin,
+    0.045
 )
 
 micro_height = add(
@@ -2467,9 +2781,23 @@ micro_height = add(
 texture_strength = mul(
     0.175,
     mul(
-        sub(1.0, eye_mask),
+        sub(1.0, eye_smooth_mask),
         sub(1.0, keel_mask)
     )
+)
+
+# Fade the very fine derivative-based relief across the narrow joint.
+# At the matching rings only the shared analytic normals remain.
+# The gradual falloff avoids an abrupt change in reflected light.
+
+joint_normal_fade = smooth(
+    joint_distance, 0.006, 0.040,
+    "Continuous articulated skin normals"
+)
+
+texture_strength = mul(
+    texture_strength,
+    joint_normal_fade
 )
 
 micro_bump = new_node(
@@ -2527,8 +2855,20 @@ detail_bump = new_node(
     "Overlapping gill folds and closed lips"
 )
 
-detail_bump.inputs["Strength"].default_value = 0.81
 detail_bump.inputs["Distance"].default_value = 0.0045
+
+detail_strength = mul(
+    0.81,
+    mul(
+        sub(1.0, eye_smooth_mask),
+        joint_normal_fade
+    )
+)
+
+connect(
+    detail_strength,
+    detail_bump.inputs["Strength"]
+)
 
 connect(
     facial_relief,
@@ -2569,7 +2909,10 @@ connect(
     output.inputs["Surface"]
 )
 
-# Arrange the procedural graph by dependency depth.
+
+# --------------------------------------------------------------------
+# Arrange procedural graph by dependency depth
+# --------------------------------------------------------------------
 
 depth_cache = {}
 columns = {}
@@ -2679,3 +3022,12 @@ assert abs(maximum_y - minimum_y - 3.000) < 0.00001
 assert abs(maximum_x - minimum_x - 1.604) < 0.00001
 assert abs(maximum_x + minimum_x) < 0.00001
 assert abs(maximum_y + minimum_y) < 0.00001
+
+assert (moving_tail.matrix_world.translation - HINGE).length < 0.00001
+
+assert abs(
+    min(
+        (moving_tail.matrix_world @ vertex.co).y
+        for vertex in moving_tail.data.vertices
+    ) - 0.700
+) < 0.00001
