@@ -2,7 +2,7 @@
 
 A separate practice scene. The crew takes baskets of crab from the pot, latches them into a four-place tank and keeps water moving when power or plumbing fails. It uses test values only. Nothing is sold, and no company, save, price or main-game message changes.
 
-**Status, 22 December 2026.** The rules pass 18 checks outside Unity. The scene, controls, picture, sound and network play have **not** been run in Unity.
+**Status, 22 December 2026.** The rules pass 18 checks outside Unity. In Unity, the Play Mode test `LiveCatchSmoke` passed, the Windows player built and the scene loaded in a preview game. That round used commit `2a0d9f6` joined with other open updates, and all 268 Edit Mode tests passed. Play with a guest, and how the scene looks, sounds and handles, are **not** tested yet.
 
 ## Try it
 
@@ -77,9 +77,9 @@ dotnet run -c Release --project Tools/LiveCatch
 
 Add `-- <folder>` to write the event logs again. In Unity, the same 18 checks appear in Edit Mode as `TankTests`, and `LiveCatchSmoke` is the Play Mode test.
 
-**Checked outside Unity:** every time limit at ranks 0 to 4, one tick either side; blocked pipe, double fault and empty tank; the contested last place, lost replies and refusals; disconnecting and rejoining at 59.98 seconds; weight, power budget and walking routes; damaged and late network packets; and 40 random six-player runs of three simulated minutes. The Unity code was compiled only against stand-in libraries, and the editor and Play Mode test files were not compiled.
+**Checked outside Unity:** every time limit at ranks 0 to 4, one tick either side; blocked pipe, double fault and empty tank; the contested last place, lost replies and refusals; disconnecting and rejoining at 59.98 seconds; weight, power budget and walking routes; damaged and late network packets; and 40 random six-player runs of three simulated minutes.
 
-**Not done:** anything in Unity; real players at 2, 4 and 6, with or without delay and packet loss; frame time; whether players can tell a running pump from moving water; crew-size comparisons; overboard rescue during a load; the 20 repeat cycles; a rolling deck; joining with real pots, icing, power, sale and saves. The pump sound is a generated placeholder.
+**Not done:** a host and guest together in Unity; a person's opinion of the controls, picture and sound; real players at 2, 4 and 6, with or without delay and packet loss; frame time; whether players can tell a running pump from moving water; crew-size comparisons; overboard rescue during a load; the 20 repeat cycles; a rolling deck; joining with real pots, icing, power, sale and saves. The pump sound is a generated placeholder.
 
 ## Code
 
