@@ -9,8 +9,8 @@ random.seed(731946)
 PI = math.pi
 TAU = 2.0 * PI
 
-# Construction coordinates are millimetres.
-# The final mesh is stored in metres.
+# Construction and material coordinates are in millimetres.
+# Finished vertex coordinates are in metres.
 vertices = []
 faces = []
 face_materials = []
@@ -19,11 +19,48 @@ materials = []
 
 
 # ---------------------------------------------------------------------------
-# Procedural materials
+# Procedural material construction
 # ---------------------------------------------------------------------------
 
 def rgb(r, g, b):
     return (r, g, b, 1.0)
+
+
+class Field:
+    def __init__(self, surface, socket, depth=0):
+        self.s = surface
+        self.socket = socket
+        self.depth = depth
+
+    def __add__(self, other):
+        return self.s.math("ADD", self, other)
+
+    def __radd__(self, other):
+        return self.s.math("ADD", other, self)
+
+    def __sub__(self, other):
+        return self.s.math("SUBTRACT", self, other)
+
+    def __rsub__(self, other):
+        return self.s.math("SUBTRACT", other, self)
+
+    def __mul__(self, other):
+        return self.s.math("MULTIPLY", self, other)
+
+    def __rmul__(self, other):
+        return self.s.math("MULTIPLY", other, self)
+
+    def __truediv__(self, other):
+        return self.s.math("DIVIDE", self, other)
+
+    def __rtruediv__(self, other):
+        return self.s.math("DIVIDE", other, self)
+
+    def __neg__(self):
+        return self.s.math("MULTIPLY", self, -1.0)
+
+    def __abs__(self):
+        return self.s.math("ABSOLUTE", self)
 
 
 class Surface:
@@ -35,780 +72,1514 @@ class Surface:
         self.nodes.clear()
         self.rows = {}
 
-        self.output = self.node("ShaderNodeOutputMaterial", 26)
-        self.bsdf = self.node("ShaderNodeBsdfPrincipled", 24)
-        self.links.new(
-            self.bsdf.outputs["BSDF"],
-            self.output.inputs["Surface"]
+        coordinate, depth = self.node("ShaderNodeTexCoord")
+        self.p = self.scale(
+            Field(self, coordinate.outputs["Object"], depth), 1000.0
         )
 
-        coord = self.node("ShaderNodeTexCoord", 0)
-        self.p = self.scale(coord.outputs["Object"], 1000.0, 1)
+        self.x, self.y, self.z = self.separate(self.p)
 
-        separate = self.node("ShaderNodeSeparateXYZ", 2)
-        self.link(self.p, separate.inputs[0])
-        self.x = separate.outputs[0]
-        self.y = separate.outputs[1]
-        self.z = separate.outputs[2]
+        geometry, depth = self.node("ShaderNodeNewGeometry")
+        normal = Field(self, geometry.outputs["True Normal"], depth)
+        self.nx, self.ny, self.nz = self.separate(normal)
 
-    def node(self, kind, column=5):
+    def node(self, kind, *parents):
+        depth = 1 + max(
+            (p.depth for p in parents if isinstance(p, Field)),
+            default=-1
+        )
         n = self.nodes.new(kind)
-        row = self.rows.get(column, 0)
-        n.location = (-4500 + 255 * column, 1100 - 255 * row)
-        self.rows[column] = row + 1
-        return n
+        row = self.rows.get(depth, 0)
+        n.location = (-15000 + 215 * depth, 1800 - 260 * row)
+        self.rows[depth] = row + 1
+        return n, depth
 
-    def link(self, source, socket):
-        if isinstance(source, (float, int, tuple, list)):
-            socket.default_value = source
+    def link(self, value, socket):
+        if isinstance(value, Field):
+            self.links.new(value.socket, socket)
         else:
-            self.links.new(source, socket)
+            socket.default_value = value
 
-    def op(self, operation, a, b=None, c=7):
-        n = self.node("ShaderNodeMath", c)
+    def math(self, operation, a, b=None):
+        n, d = self.node("ShaderNodeMath", a, b)
         n.operation = operation
         self.link(a, n.inputs[0])
         if b is not None:
             self.link(b, n.inputs[1])
-        return n.outputs[0]
+        return Field(self, n.outputs[0], d)
 
-    def add(self, a, b, c=7):
-        return self.op("ADD", a, b, c)
+    def maximum(self, *values):
+        result = values[0]
+        for value in values[1:]:
+            result = self.math("MAXIMUM", result, value)
+        return result
 
-    def sub(self, a, b, c=7):
-        return self.op("SUBTRACT", a, b, c)
+    def minimum(self, *values):
+        result = values[0]
+        for value in values[1:]:
+            result = self.math("MINIMUM", result, value)
+        return result
 
-    def mul(self, a, b, c=7):
-        return self.op("MULTIPLY", a, b, c)
+    def sat(self, value):
+        return self.minimum(self.maximum(value, 0.0), 1.0)
 
-    def div(self, a, b, c=7):
-        return self.op("DIVIDE", a, b, c)
+    def sqrt(self, value):
+        return self.math("SQRT", value)
 
-    def maximum(self, a, b, c=7):
-        return self.op("MAXIMUM", a, b, c)
+    def hypot(self, x, y):
+        return self.sqrt(x * x + y * y)
 
-    def minimum(self, a, b, c=7):
-        return self.op("MINIMUM", a, b, c)
-
-    def absolute(self, a, c=5):
-        return self.op("ABSOLUTE", a, None, c)
-
-    def inverse(self, a, c=7):
-        return self.sub(1.0, a, c)
-
-    def hypot(self, x, y, c=7):
-        return self.op(
-            "SQRT",
-            self.add(self.mul(x, x, c), self.mul(y, y, c), c),
-            None, c + 1
-        )
-
-    def ramp(self, source, low, high, c=8):
-        n = self.node("ShaderNodeMapRange", c)
+    def smooth(self, value, low, high):
+        n, d = self.node("ShaderNodeMapRange", value)
         n.clamp = True
         n.interpolation_type = "SMOOTHSTEP"
-        self.link(source, n.inputs["Value"])
+        self.link(value, n.inputs["Value"])
         n.inputs["From Min"].default_value = low
         n.inputs["From Max"].default_value = high
         n.inputs["To Min"].default_value = 0.0
         n.inputs["To Max"].default_value = 1.0
-        return n.outputs[0]
+        return Field(self, n.outputs[0], d)
 
-    def near(self, source, center, inner, outer, c=7):
-        d = self.absolute(self.sub(source, center, c), c + 1)
-        return self.inverse(self.ramp(d, inner, outer, c + 2), c + 3)
+    def near(self, value, center, inner, outer):
+        return 1.0 - self.smooth(abs(value - center), inner, outer)
 
-    def scale(self, vector, factor, c=3):
-        n = self.node("ShaderNodeVectorMath", c)
+    def window(self, value, start, end, feather):
+        return (
+            self.smooth(value, start - feather, start)
+            * (1.0 - self.smooth(value, end, end + feather))
+        )
+
+    def ellipse(self, x, y, rx, ry, inner=0.0):
+        return 1.0 - self.smooth(
+            self.hypot(x / rx, y / ry), inner, 1.0
+        )
+
+    def scale(self, vector, amount):
+        n, d = self.node("ShaderNodeVectorMath", vector, amount)
         n.operation = "SCALE"
         self.link(vector, n.inputs[0])
-        self.link(factor, n.inputs["Scale"])
-        return n.outputs[0]
+        self.link(amount, n.inputs["Scale"])
+        return Field(self, n.outputs[0], d)
 
-    def stretch(self, vector, factors, c=3):
-        n = self.node("ShaderNodeVectorMath", c)
+    def stretch(self, vector, amounts):
+        n, d = self.node("ShaderNodeVectorMath", vector)
         n.operation = "MULTIPLY"
         self.link(vector, n.inputs[0])
-        self.link(factors, n.inputs[1])
-        return n.outputs[0]
+        self.link(amounts, n.inputs[1])
+        return Field(self, n.outputs[0], d)
 
-    def offset(self, vector, amount, c=3):
-        n = self.node("ShaderNodeVectorMath", c)
+    def offset(self, vector, amount):
+        n, d = self.node("ShaderNodeVectorMath", vector)
         n.operation = "ADD"
         self.link(vector, n.inputs[0])
         self.link(amount, n.inputs[1])
-        return n.outputs[0]
+        return Field(self, n.outputs[0], d)
 
-    def combine(self, x, y, z, c=5):
-        n = self.node("ShaderNodeCombineXYZ", c)
+    def combine(self, x, y, z):
+        n, d = self.node("ShaderNodeCombineXYZ", x, y, z)
         self.link(x, n.inputs[0])
         self.link(y, n.inputs[1])
         self.link(z, n.inputs[2])
-        return n.outputs[0]
+        return Field(self, n.outputs[0], d)
+
+    def separate(self, vector):
+        n, d = self.node("ShaderNodeSeparateXYZ", vector)
+        self.link(vector, n.inputs[0])
+        return tuple(Field(self, n.outputs[i], d) for i in range(3))
 
     def noise(self, vector, scale=1.0, detail=3.0,
-              rough=0.55, distortion=0.0, c=4):
-        n = self.node("ShaderNodeTexNoise", c)
+              rough=0.55, distortion=0.0):
+        n, d = self.node("ShaderNodeTexNoise", vector)
         n.noise_dimensions = "3D"
         self.link(vector, n.inputs["Vector"])
         n.inputs["Scale"].default_value = scale
         n.inputs["Detail"].default_value = detail
         n.inputs["Roughness"].default_value = rough
         n.inputs["Distortion"].default_value = distortion
-        return n.outputs["Fac"]
+        return Field(self, n.outputs["Fac"], d)
 
-    def cells(self, vector, scale, c=5, dimensions="3D"):
-        n = self.node("ShaderNodeTexVoronoi", c)
+    def voronoi(self, vector, scale, dimensions="3D"):
+        n, d = self.node("ShaderNodeTexVoronoi", vector)
         n.voronoi_dimensions = dimensions
         n.feature = "F1"
         n.distance = "EUCLIDEAN"
         self.link(vector, n.inputs["Vector"])
         n.inputs["Scale"].default_value = scale
         n.inputs["Randomness"].default_value = 1.0
-        return n
 
-    def channels(self, color, c=6):
-        n = self.node("ShaderNodeSeparateColor", c)
-        n.mode = "RGB"
-        self.link(color, n.inputs[0])
-        return n.outputs[0], n.outputs[1], n.outputs[2]
+        distance = Field(self, n.outputs["Distance"], d)
+        color = Field(self, n.outputs["Color"], d)
 
-    def mix(self, factor, a, b, c=12):
-        n = self.node("ShaderNodeMix", c)
+        separate, sd = self.node("ShaderNodeSeparateColor", color)
+        separate.mode = "RGB"
+        self.link(color, separate.inputs[0])
+
+        return (
+            distance,
+            Field(self, separate.outputs[0], sd),
+            Field(self, separate.outputs[1], sd),
+            Field(self, separate.outputs[2], sd)
+        )
+
+    def mix(self, factor, a, b):
+        n, d = self.node("ShaderNodeMix", factor, a, b)
         n.data_type = "RGBA"
         n.clamp_factor = True
         self.link(factor, n.inputs[0])
         self.link(a, n.inputs[6])
         self.link(b, n.inputs[7])
-        return n.outputs[2]
+        return Field(self, n.outputs[2], d)
 
-    def lerp(self, factor, a, b, c=13):
-        return self.add(
-            a,
-            self.mul(factor, self.sub(b, a, c), c),
-            c
-        )
+    def lerp(self, factor, a, b):
+        return a + factor * (b - a)
 
-    def finish(self, color, metallic, roughness, height, strength):
-        bump = self.node("ShaderNodeBump", 23)
+    def layer(self, mask, color=None, metal=None,
+              rough=None, relief=0.0):
+        if color is not None:
+            self.color = self.mix(mask, self.color, color)
+        if metal is not None:
+            self.metal = self.lerp(mask, self.metal, metal)
+        if rough is not None:
+            self.rough = self.lerp(mask, self.rough, rough)
+        if relief != 0.0:
+            self.height = self.height + mask * relief
+
+    def finish(self, strength):
+        rough = self.minimum(self.maximum(self.rough, 0.115), 0.88)
+        metallic = self.sat(self.metal)
+
+        bump, bd = self.node("ShaderNodeBump", self.height)
         bump.inputs["Strength"].default_value = strength
         bump.inputs["Distance"].default_value = 0.001
-        self.link(height, bump.inputs["Height"])
+        self.link(self.height, bump.inputs["Height"])
+        normal = Field(self, bump.outputs["Normal"], bd)
 
-        self.link(color, self.bsdf.inputs["Base Color"])
-        self.link(metallic, self.bsdf.inputs["Metallic"])
-        self.link(roughness, self.bsdf.inputs["Roughness"])
-        self.links.new(
-            bump.outputs["Normal"],
-            self.bsdf.inputs["Normal"]
+        bsdf, sd = self.node(
+            "ShaderNodeBsdfPrincipled",
+            self.color, metallic, rough, normal
         )
+        self.link(self.color, bsdf.inputs["Base Color"])
+        self.link(metallic, bsdf.inputs["Metallic"])
+        self.link(rough, bsdf.inputs["Roughness"])
+        self.link(normal, bsdf.inputs["Normal"])
+
+        output, od = self.node(
+            "ShaderNodeOutputMaterial",
+            Field(self, bsdf.outputs["BSDF"], sd)
+        )
+        self.links.new(bsdf.outputs["BSDF"], output.inputs["Surface"])
 
         materials.append(self.material)
         return len(materials) - 1
+
+
+# ---------------------------------------------------------------------------
+# Shared weathering fields
+# ---------------------------------------------------------------------------
+
+def add_water_beads(s, q, kind):
+    # Small, sparsely distributed convex droplets and residual wet margins.
+    vector = s.stretch(q, (1.0, 1.0, 0.79))
+    distance, red, green, blue = s.voronoi(vector, 0.113)
+
+    threshold = 0.67 if kind in {"deck", "yellow", "red"} else 0.73
+    selected = s.smooth(red, threshold, threshold + 0.08)
+
+    radius = 0.058 + green * 0.119
+    u = distance / radius
+
+    footprint = selected * (1.0 - s.smooth(u, 0.72, 1.05))
+    meniscus = selected * s.near(u, 0.91, 0.035, 0.19)
+    dome = s.maximum(1.0 - u * u, 0.0)
+    dome = dome * dome * selected
+
+    s.height = (
+        s.height
+        + dome * (0.085 + blue * 0.123)
+        + meniscus * 0.011
+    )
+    s.rough = s.lerp(footprint, s.rough, 0.128)
+    s.metal = s.lerp(footprint * 0.57, s.metal, 0.015)
+    s.color = s.mix(
+        footprint * 0.115, s.color, rgb(0.036, 0.063, 0.064)
+    )
+
+
+def add_tea_stain(s, mask, medium, fine, strength=1.0):
+    # Surface contamination and iron-rich runoff on stainless steel.
+    mask = s.sat(mask * strength)
+    stain = s.mix(
+        medium,
+        rgb(0.115, 0.047, 0.014),
+        rgb(0.345, 0.188, 0.071)
+    )
+
+    s.layer(mask * 0.69, stain, 0.36, 0.515, 0.004)
+
+    residue = mask * s.smooth(medium * 0.73 + fine * 0.27, 0.57, 0.72)
+    s.layer(
+        residue * 0.76,
+        rgb(0.142, 0.051, 0.012),
+        0.085, 0.66, 0.018
+    )
+
+
+def add_corrosion(s, mask, medium, fine, coarse, strength=1.0):
+    # Broken oxide crust with a surrounding diffuse brown stain.
+    broken = medium * 0.49 + coarse * 0.32 + fine * 0.19
+    outer = s.sat(mask * strength * (0.50 + coarse * 0.76))
+    inner = outer * s.smooth(broken, 0.408, 0.625)
+    crust = inner * s.smooth(broken, 0.55, 0.69)
+
+    stain_color = s.mix(
+        coarse,
+        rgb(0.089, 0.032, 0.009),
+        rgb(0.310, 0.134, 0.036)
+    )
+    oxide_color = s.mix(
+        fine,
+        rgb(0.060, 0.016, 0.004),
+        rgb(0.295, 0.077, 0.012)
+    )
+
+    s.layer(outer * 0.57, stain_color, 0.27, 0.565, 0.007)
+    s.layer(inner * 0.92, oxide_color, 0.035, 0.736, 0.038)
+    s.layer(
+        crust * 0.68,
+        rgb(0.358, 0.123, 0.026),
+        0.012, 0.79, 0.039
+    )
+
+
+def add_salt(s, q, accumulation, intensity, medium, fine):
+    # Chalky mineral haze with irregular crystalline edges.
+    cloud = s.noise(q, 0.057, 3.4, 0.59, 0.29)
+    crystal = s.noise(q, 1.02, 2.5, 0.63, 0.16)
+
+    haze = s.smooth(cloud * 0.72 + medium * 0.28, 0.47, 0.692)
+    haze = s.sat(haze * accumulation * intensity)
+    crystals = s.smooth(
+        crystal * 0.44 + medium * 0.34 + fine * 0.22,
+        0.583, 0.704
+    )
+    crystals = s.sat(crystals * accumulation * intensity)
+
+    s.layer(
+        haze * 0.37,
+        rgb(0.548, 0.568, 0.532),
+        0.07, 0.625, 0.006
+    )
+    s.layer(
+        crystals * 0.72,
+        rgb(0.725, 0.721, 0.641),
+        0.015, 0.755, 0.031
+    )
 
 
 def make_material(name, kind, dark, light, metallic,
                   roughness, grain_direction, seed):
     s = Surface(name)
 
+    x, y, z = s.x, s.y, s.z
+    ax, ay = abs(x), abs(y)
+
     q = s.offset(
-        s.p,
-        (seed * 17.317, seed * 11.741, seed * 29.873),
-        2
+        s.p, (seed * 17.317, seed * 11.741, seed * 29.873)
     )
 
     steel = kind in {
-        "post", "deck", "fabrication", "machined",
-        "weld", "conduit"
+        "post", "deck", "fabrication",
+        "machined", "weld", "conduit"
     }
     polymer = kind in {"red", "teal"}
     rubber = kind in {"rubber", "socket"}
 
-    broad = s.noise(q, 0.016, 2.5, 0.51, 0.12, 3)
-    medium = s.noise(q, 0.135, 3.0, 0.57, 0.10, 4)
-    fine = s.noise(q, 1.65, 2.0, 0.52, 0.0, 4)
+    broad = s.noise(q, 0.014, 2.8, 0.54, 0.19)
+    coarse = s.noise(q, 0.052, 3.1, 0.59, 0.22)
+    medium = s.noise(q, 0.158, 3.1, 0.58, 0.18)
+    fine = s.noise(q, 1.68, 2.2, 0.54, 0.045)
 
-    grain_vector = s.stretch(q, grain_direction, 3)
-    grain = s.noise(grain_vector, 1.0, 2.3, 0.54, 0.045, 4)
+    grain = s.noise(
+        s.stretch(q, grain_direction), 1.0, 2.4, 0.55, 0.06
+    )
 
     if steel:
-        # Long, coherent sanding bands carry most of the steel variation.
         if kind in {"post", "conduit"}:
-            band_vector = s.stretch(q, (0.29, 0.29, 0.0035), 3)
+            band_vector = s.stretch(q, (0.32, 0.32, 0.0045))
         else:
-            band_vector = s.stretch(q, (0.006, 0.31, 0.29), 3)
+            band_vector = s.stretch(q, (0.007, 0.34, 0.31))
 
-        bands = s.noise(band_vector, 1.0, 2.1, 0.51, 0.03, 4)
-        tone = s.add(
-            s.mul(bands, 0.59, 5),
-            s.add(
-                s.mul(grain, 0.27, 5),
-                s.mul(broad, 0.14, 5),
-                6
-            ),
-            7
+        bands = s.noise(band_vector, 1.0, 2.4, 0.53, 0.065)
+        tone = s.smooth(
+            bands * 0.43 + grain * 0.29
+            + broad * 0.17 + coarse * 0.11,
+            0.245, 0.755
         )
-        tone = s.ramp(tone, 0.24, 0.76, 8)
-        color = s.mix(tone, dark, light, 9)
+        s.color = s.mix(tone, dark, light)
+        s.rough = (
+            roughness + (grain - 0.5) * 0.155
+            + (bands - 0.5) * 0.132
+            + (coarse - 0.5) * 0.102
+        )
+        s.height = grain * 0.013 + fine * 0.004 + bands * 0.005
 
-        rough = s.add(
-            roughness,
-            s.add(
-                s.mul(s.sub(grain, 0.5, 5), 0.115, 6),
-                s.mul(s.sub(bands, 0.5, 5), 0.105, 6),
-                7
-            ),
-            8
-        )
-
-        height = s.add(
-            s.mul(grain, 0.008, 6),
-            s.mul(fine, 0.0025, 6),
-            7
-        )
     else:
-        tone = s.add(
-            s.mul(broad, 0.68, 5),
-            s.mul(medium, 0.32, 5),
-            6
-        )
-        color = s.mix(tone, dark, light, 8)
-        rough = s.add(
-            roughness,
-            s.mul(s.sub(medium, 0.5, 5), 0.092, 6),
-            7
-        )
+        tone = broad * 0.52 + medium * 0.28 + coarse * 0.20
+        s.color = s.mix(tone, dark, light)
+        s.rough = roughness + (medium - 0.5) * 0.12
+        amplitude = 0.018 if kind == "yellow" else 0.008
+        s.height = fine * amplitude + grain * 0.004
 
-        amplitude = 0.012 if kind == "yellow" else 0.005
-        height = s.add(
-            s.mul(fine, amplitude, 6),
-            s.mul(grain, 0.003, 6),
-            7
-        )
+    s.metal = metallic
 
-    metal = metallic
-
-    # Subtle broad dents and shallow pressed-in damage.
+    # Scattered shallow indentations beneath the surface finish.
     if kind in {"post", "deck", "fabrication", "yellow", "teal"}:
-        dent_vector = s.stretch(q, (0.061, 0.061, 0.042), 3)
-        dent_noise = s.noise(
-            dent_vector, 1.0, 1.4, 0.42, 0.08, 4
-        )
-        dents = s.ramp(dent_noise, 0.723, 0.864, 6)
-        depth = 0.33 if steel else 0.085
+        dent_vector = s.stretch(q, (0.059, 0.059, 0.043))
+        dent_noise = s.noise(dent_vector, 1.0, 1.5, 0.44, 0.10)
+        dents = s.smooth(dent_noise, 0.706, 0.847)
+        depth = 0.37 if steel else 0.095
+        s.height = s.height - dents * depth
+        s.rough = s.rough + dents * 0.052
 
-        height = s.sub(
-            height, s.mul(dents, depth, 7), 8
-        )
-        rough = s.add(
-            rough, s.mul(dents, 0.037, 8), 9
-        )
-
-    # Occasional elongated handling scratches.
+    # Fine scratches follow the manufacturing grain.
     if not rubber:
         if kind in {"post", "conduit"}:
-            scratch_vector = s.stretch(q, (2.15, 2.15, 0.022), 3)
+            scratch_vector = s.stretch(q, (2.25, 2.25, 0.024))
         else:
-            scratch_vector = s.stretch(q, (0.025, 2.05, 2.2), 3)
+            scratch_vector = s.stretch(q, (0.028, 2.04, 2.22))
 
-        scratch_noise = s.noise(
-            scratch_vector, 1.0, 1.9, 0.47, 0.065, 4
+        scratch_noise = s.noise(scratch_vector, 1.0, 1.8, 0.46, 0.09)
+        scratches = (
+            s.smooth(scratch_noise, 0.691, 0.769)
+            * s.smooth(medium, 0.39, 0.615)
         )
-        scratches = s.ramp(scratch_noise, 0.734, 0.789, 6)
-        scratch_gate = s.ramp(medium, 0.475, 0.635, 6)
-        scratches = s.mul(scratches, scratch_gate, 7)
 
         if steel:
-            scratch_color = rgb(0.64, 0.675, 0.682)
-            scratch_amount = 0.25
+            scratch_color = rgb(0.644, 0.669, 0.679)
+            amount = 0.37
         elif kind == "red":
-            scratch_color = rgb(0.735, 0.115, 0.068)
-            scratch_amount = 0.48
+            scratch_color = rgb(0.772, 0.175, 0.118)
+            amount = 0.55
         elif kind == "teal":
-            scratch_color = rgb(0.135, 0.355, 0.315)
-            scratch_amount = 0.59
+            scratch_color = rgb(0.181, 0.388, 0.343)
+            amount = 0.73
         else:
-            scratch_color = rgb(0.96, 0.653, 0.139)
-            scratch_amount = 0.37
+            scratch_color = rgb(0.945, 0.662, 0.175)
+            amount = 0.49
 
-        color = s.mix(
-            s.mul(scratches, scratch_amount, 8),
-            color, scratch_color, 10
-        )
-        rough = s.add(
-            rough, s.mul(scratches, 0.086, 9), 10
-        )
-        height = s.sub(
-            height, s.mul(scratches, 0.018, 8), 9
-        )
+        s.layer(scratches * amount, scratch_color, rough=0.56)
+        s.height = s.height - scratches * 0.026
 
-    # Abrasive-pad arcs with discontinuous polishing tracks.
+    # Interrupted circular tracks from abrasive pads and grinding.
     if steel:
-        radial = s.cells(q, 0.023, 5).outputs["Distance"]
-        radial_coordinate = s.mul(radial, 108.0, 6)
-        swirl_noise = s.noise(
-            radial_coordinate, 1.0, 1.45, 0.45, 0.0, 7
+        radial, cell_r, cell_g, cell_b = s.voronoi(q, 0.021)
+        phase = radial * 425.0 + medium * 1.85 + cell_r * 11.0
+        arcs = s.math("SINE", phase)
+        swirl = (
+            s.smooth(arcs, 0.81, 0.985)
+            * s.smooth(coarse, 0.425, 0.665)
+            * s.smooth(cell_g, 0.22, 0.67)
         )
-        swirl = s.ramp(swirl_noise, 0.689, 0.765, 8)
-        swirl_gate = s.ramp(
-            s.noise(q, 0.078, 2.0, 0.58, 0.08, 5),
-            0.51, 0.675, 7
-        )
-        swirl = s.mul(swirl, swirl_gate, 9)
+        amount = 0.34 if kind == "weld" else 0.18
 
-        amount = 0.32 if kind == "weld" else 0.13
-        color = s.mix(
-            s.mul(swirl, amount, 10),
-            color, rgb(0.63, 0.653, 0.66), 11
+        s.layer(
+            swirl * amount,
+            rgb(0.645, 0.663, 0.663),
+            rough=0.515
         )
-        height = s.sub(
-            height, s.mul(swirl, 0.011, 10), 11
+        s.height = s.height - swirl * 0.014
+
+        # Overlapping wet and drying patches.
+        wash = s.noise(
+            s.stretch(q, (0.049, 0.049, 0.021)),
+            1.0, 3.5, 0.58, 0.33
         )
-        rough = s.add(
-            rough, s.mul(swirl, 0.075, 10), 11
+        wet = s.smooth(wash, 0.48, 0.72)
+        tide = s.near(wash, 0.475, 0.006, 0.044)
+        tide = tide * s.smooth(medium, 0.365, 0.61)
+
+        s.layer(
+            wet * 0.32,
+            rgb(0.209, 0.258, 0.265),
+            rough=0.205
+        )
+        s.layer(
+            tide * 0.35,
+            rgb(0.558, 0.571, 0.526),
+            0.49, 0.545, 0.006
         )
 
-    # Ground welds with restrained heat tint.
-    if kind == "weld":
-        tint = s.ramp(broad, 0.48, 0.72, 8)
-        color = s.mix(
-            s.mul(tint, 0.27, 9),
-            color, rgb(0.354, 0.298, 0.224), 12
-        )
-        height = s.add(
-            height, s.mul(medium, 0.055, 10), 12
-        )
+    # -----------------------------------------------------------------------
+    # Upright and conduit
+    # -----------------------------------------------------------------------
 
-    # Vertical washdown marks on stainless tubing.
     if kind in {"post", "conduit"}:
-        streak_vector = s.stretch(q, (0.195, 0.195, 0.009), 3)
-        streaks = s.noise(
-            streak_vector, 1.0, 2.5, 0.58, 0.14, 4
-        )
-        streaks = s.ramp(streaks, 0.62, 0.775, 6)
+        streak_vector = s.stretch(q, (0.154, 0.154, 0.0067))
+        streak_noise = s.noise(streak_vector, 1.0, 3.0, 0.59, 0.23)
 
-        bottom_zone = s.inverse(s.ramp(s.z, 22.0, 250.0, 5), 6)
-        top_zone = s.ramp(s.z, 745.0, 918.0, 5)
-        end_zone = s.maximum(bottom_zone, top_zone, 7)
-        streaks = s.mul(
-            streaks,
-            s.add(0.26, s.mul(end_zone, 0.74, 8), 9),
-            10
-        )
+        runoff = s.smooth(streak_noise, 0.505, 0.752)
+        runoff = runoff * (0.39 + broad * 0.61)
 
-        color = s.mix(
-            s.mul(streaks, 0.22, 11),
-            color, rgb(0.23, 0.265, 0.26), 12
-        )
-        rough = s.add(
-            rough, s.mul(streaks, 0.077, 11), 12
+        lower = 1.0 - s.smooth(z, 28.0, 258.0)
+        upper = s.smooth(z, 750.0, 920.0)
+        ends = s.maximum(lower, upper)
+
+        s.layer(
+            runoff * 0.47,
+            rgb(0.164, 0.210, 0.209),
+            0.69, 0.475, 0.003
         )
 
-    # Localized contact wear on the yellow casting.
+        dried = (
+            s.near(streak_noise, 0.623, 0.005, 0.033)
+            * s.smooth(coarse, 0.34, 0.62)
+        )
+        s.layer(
+            dried * 0.46,
+            rgb(0.551, 0.568, 0.535),
+            0.29, 0.59, 0.011
+        )
+
+        # Long irregular runoff below both conduit clamps.
+        clamp_tea = 0.0
+        for elevation, length, drift in (
+            (294.0, 115.0, 1.0),
+            (686.0, 154.0, -1.0)
+        ):
+            down = elevation - 12.0 - z
+            falloff = (
+                s.smooth(down, -5.0, 3.0)
+                * (1.0 - s.smooth(down, 21.0, length))
+            )
+
+            if kind == "post":
+                track = (
+                    y + 10.5
+                    + (coarse - 0.5) * 4.2
+                    + down * (0.021 * drift)
+                )
+                width = s.near(track, 0.0, 1.4, 11.8)
+                side = s.smooth(x, 23.5, 28.8)
+                mask = width * side
+            else:
+                track = x - 49.8 + (coarse - 0.5) * 3.1
+                mask = 0.38 + s.near(track, 0.0, 1.5, 8.1) * 0.62
+
+            mask = mask * falloff * (0.39 + runoff * 0.61)
+            clamp_tea = s.maximum(clamp_tea, mask)
+
+        weld_tea = s.maximum(
+            1.0 - s.smooth(z, 19.0, 56.0),
+            s.smooth(z, 883.0, 915.0)
+        )
+        weld_tea = weld_tea * (0.41 + medium * 0.59)
+
+        add_tea_stain(
+            s, s.maximum(clamp_tea, weld_tea * 0.87),
+            medium, fine, 1.12
+        )
+
+        # Repeated impacts and transverse rubbing at knee height.
+        if kind == "post":
+            front_face = s.smooth(-y, 15.5, 20.7)
+            right_face = s.smooth(x, 24.0, 28.8)
+            left_face = s.smooth(-x, 24.0, 28.8)
+
+            damage = (
+                (x + 11.8, z - 427.0, 14.8, 10.9, 0.21, 0.91, front_face),
+                (x - 7.2, z - 472.0, 17.0, 8.1, -0.14, 0.74, front_face),
+                (x + 3.1, z - 487.5, 6.9, 5.4, 0.19, 0.40, front_face),
+                (x - 17.4, z - 553.0, 9.3, 12.1, -0.12, 0.58, front_face),
+                (y - 8.0, z - 510.5, 15.8, 9.7, 0.24, 0.77, right_face),
+                (y - 1.5, z - 396.0, 12.7, 6.4, -0.17, 0.49, left_face)
+            )
+        else:
+            front_face = s.smooth(-y, 10.2, 17.3)
+            damage = (
+                (x - 49.8, z - 462.0, 7.8, 9.8, -0.19, 0.46, front_face),
+                (x - 47.1, z - 539.0, 5.4, 6.8, 0.19, 0.31, front_face)
+            )
+
+        dent_sum = 0.0
+        lip_sum = 0.0
+
+        for u, v, rx, ry, tilt, depth, side in damage:
+            dist = s.hypot(
+                u / rx,
+                (v + u * tilt + (medium - 0.5) * 1.1) / ry
+            )
+            depression = (1.0 - s.smooth(dist, 0.09, 1.0)) * side
+            lip = s.near(dist, 0.88, 0.018, 0.23) * side
+
+            dent_sum = s.maximum(dent_sum, depression * depth)
+            lip_sum = s.maximum(lip_sum, lip * depth)
+
+        s.height = s.height - dent_sum + lip_sum * 0.092
+
+        s.layer(
+            dent_sum * 0.38,
+            rgb(0.196, 0.235, 0.236),
+            rough=0.48
+        )
+        s.layer(
+            lip_sum * 0.48,
+            rgb(0.616, 0.643, 0.643),
+            rough=0.245
+        )
+
+        knee = s.maximum(
+            s.near(z, 430.0, 10.0, 65.0),
+            s.near(z, 516.0, 15.0, 77.0)
+        )
+
+        rubbed_vector = s.combine(
+            x * 0.034, y * 0.047,
+            z * 1.18 + x * 0.106 + y * 0.053
+        )
+        rub_noise = s.noise(rubbed_vector, 1.0, 2.3, 0.51, 0.13)
+
+        rub = (
+            knee * s.smooth(coarse, 0.425, 0.642)
+            * s.smooth(rub_noise, 0.475, 0.713)
+        )
+
+        s.layer(
+            rub * 0.72,
+            rgb(0.573, 0.596, 0.589),
+            0.91, 0.245, -0.017
+        )
+
+        dark_transfer = (
+            knee * s.smooth(medium, 0.571, 0.723)
+            * (1.0 - s.smooth(rub_noise, 0.26, 0.54))
+        )
+        s.layer(
+            dark_transfer * 0.61,
+            rgb(0.069, 0.083, 0.077),
+            0.21, 0.57, 0.008
+        )
+
+        salt_zone = (
+            0.32 + ends * 0.48
+            + runoff * 0.29 + clamp_tea * 0.25
+        )
+        add_salt(s, q, salt_zone, 0.85, medium, fine)
+
+    # -----------------------------------------------------------------------
+    # Yellow cast enclosure
+    # -----------------------------------------------------------------------
+
     if kind == "yellow":
-        ax = s.absolute(s.x, 3)
-        z_local = s.sub(s.z, 1014.5, 3)
-        az = s.absolute(z_local, 4)
-        depth = s.mul(s.y, -1.0, 4)
+        local_z = z - 1014.5
+        az = abs(local_z)
+        depth = -y
+        radius = s.hypot(x, local_z)
 
-        edge_x = s.ramp(ax, 64.5, 68.8, 5)
-        edge_z = s.ramp(az, 80.6, 85.2, 5)
-        edge_y = s.maximum(
-            s.ramp(depth, 38.0, 42.9, 5),
-            s.ramp(s.y, 48.5, 54.6, 5),
-            6
+        # Ageing is strongest on upward-facing surfaces and the upper lid.
+        upward = s.smooth(s.nz, 0.13, 0.94)
+        upper = s.smooth(z, 1011.0, 1099.0)
+
+        chalk_noise = s.noise(q, 0.079, 3.6, 0.62, 0.34)
+        chalk = s.sat(
+            (0.055 + upper * 0.25 + upward * 0.53)
+            * (0.61 + chalk_noise * 0.71)
+        )
+        chalk_color = s.mix(
+            broad,
+            rgb(0.799, 0.493, 0.079),
+            rgb(0.934, 0.681, 0.214)
+        )
+        s.layer(chalk, chalk_color, 0.006, 0.575, 0.007)
+
+        chalk_speckle = (
+            chalk * s.smooth(fine * 0.52 + medium * 0.48, 0.538, 0.705)
+        )
+        s.layer(
+            chalk_speckle * 0.47,
+            rgb(0.938, 0.754, 0.352),
+            0.0, 0.672, 0.012
+        )
+
+        # Rounded-rectangle distance follows the casting's actual corners.
+        corner_x = s.maximum(ax - 54.0, 0.0)
+        corner_z = s.maximum(az - 70.5, 0.0)
+        perimeter = 15.0 - s.hypot(corner_x, corner_z)
+
+        long_corner = (
+            s.smooth(ax, 53.0, 64.0)
+            * s.smooth(az, 69.7, 81.8)
+        )
+        cover_edge = (
+            s.smooth(depth, 37.1, 42.7)
+            * (1.0 - s.smooth(perimeter, 3.0, 8.7))
+        )
+        back_edge = (
+            s.smooth(y, 46.7, 54.6)
+            * (1.0 - s.smooth(perimeter, 5.0, 11.6))
+        )
+        seam = s.near(depth, 28.5, 1.6, 5.5)
+        seam_edge = (
+            seam * (1.0 - s.smooth(perimeter, 1.9, 5.8))
+        )
+        boss_edge = (
+            s.near(radius, 52.8, 0.55, 3.9)
+            * s.smooth(depth, 42.7, 45.6)
+        )
+
+        screw_distance = s.hypot(ax - 53.0, az - 69.5)
+        screw_zone = (
+            s.near(screw_distance, 6.35, 0.85, 5.3)
+            * s.smooth(depth, 41.0, 42.95)
         )
 
         edge = s.maximum(
-            s.minimum(s.maximum(edge_x, edge_z, 6), edge_y, 7),
-            s.minimum(edge_x, edge_z, 7),
-            8
+            long_corner, cover_edge, back_edge,
+            seam_edge * 0.82, boss_edge * 0.82,
+            screw_zone * 0.98
         )
 
-        seam = s.near(depth, 28.5, 1.25, 4.25, 5)
-        edge = s.maximum(edge, s.mul(seam, 0.77, 8), 9)
+        # Large isolated impact sites break up the smaller edge chips.
+        impact_a = (
+            s.ellipse(x + 60.0, local_z - 77.8, 12.5, 9.8, 0.24)
+            * s.smooth(depth, 33.0, 42.0)
+        )
+        impact_b = (
+            s.ellipse(x - 63.9, local_z + 73.3, 9.3, 13.8, 0.18)
+            * s.smooth(depth, 28.0, 42.0)
+        )
+        impact_c = (
+            s.ellipse(y - 13.0, local_z - 81.0, 15.0, 8.2, 0.14)
+            * s.smooth(-x, 53.0, 65.0)
+        )
+        impact_d = (
+            s.ellipse(x + 29.0, local_z + 82.0, 13.6, 4.3, 0.19)
+            * s.smooth(depth, 39.0, 42.8)
+        )
+        impact = s.maximum(impact_a, impact_b, impact_c, impact_d)
 
-        radius = s.hypot(s.x, z_local, 5)
-        boss_edge = s.mul(
-            s.near(radius, 52.5, 0.45, 2.3, 7),
-            s.ramp(depth, 42.8, 44.8, 8),
-            10
-        )
-        edge = s.maximum(edge, boss_edge, 11)
+        chipped_coarse = s.noise(q, 0.119, 3.4, 0.62, 0.35)
+        chipped_mid = s.noise(q, 0.46, 3.6, 0.65, 0.22)
+        chipped_fine = s.noise(q, 1.55, 2.8, 0.61, 0.16)
 
-        screw_distance = s.hypot(
-            s.sub(ax, 53.0, 5),
-            s.sub(az, 69.5, 5),
-            6
+        clusters = s.smooth(
+            coarse * 0.68 + chipped_coarse * 0.32,
+            0.355, 0.625
         )
-        screw_wear = s.mul(
-            s.near(screw_distance, 6.3, 0.6, 3.8, 8),
-            s.ramp(depth, 41.0, 42.9, 8),
-            11
-        )
-
-        chipped_noise = s.noise(q, 0.63, 3.3, 0.62, 0.18, 5)
-        chip_pattern = s.add(
-            s.mul(chipped_noise, 0.77, 7),
-            s.mul(medium, 0.23, 7),
-            8
-        )
-        wear_mask = s.maximum(
-            edge, s.mul(screw_wear, 0.79, 11), 12
-        )
-        chipped = s.mul(
-            wear_mask,
-            s.ramp(chip_pattern, 0.596, 0.709, 10),
-            13
+        chip_field = (
+            chipped_coarse * 0.36 + chipped_mid * 0.39
+            + chipped_fine * 0.25
         )
 
-        primer = s.ramp(chipped, 0.16, 0.40, 14)
-        exposed = s.ramp(chipped, 0.38, 0.69, 14)
-
-        color = s.mix(
-            s.mul(primer, 0.75, 14),
-            color, rgb(0.245, 0.165, 0.054), 15
+        large_chips = (
+            edge * clusters
+            * s.smooth(chip_field, 0.472, 0.589)
         )
-        color = s.mix(
-            exposed, color, rgb(0.345, 0.375, 0.373), 16
+        small_chips = (
+            edge * s.smooth(chipped_mid, 0.625, 0.749)
+            * (0.35 + clusters * 0.65)
         )
-        metal = s.lerp(exposed, metal, 0.78, 16)
-        height = s.sub(
-            height, s.mul(primer, 0.052, 14), 15
+        impact_chips = (
+            impact * s.smooth(chip_field, 0.325, 0.518)
         )
-        rough = s.add(
-            rough, s.mul(primer, 0.10, 14), 15
+        screw_chips = (
+            screw_zone
+            * s.smooth(chipped_mid * 0.62 + coarse * 0.38, 0.445, 0.61)
         )
 
-        # Grime retained along the joint and underneath the actuator.
-        pivot_stain = s.mul(
-            s.near(radius, 30.8, 0.4, 6.0, 8),
-            s.ramp(depth, 43.5, 45.8, 8),
-            11
-        )
-        crevice = s.maximum(
-            s.maximum(seam, pivot_stain, 12),
-            screw_wear, 13
-        )
-        grime = s.mul(
-            crevice,
-            s.add(0.25, s.mul(medium, 0.65, 10), 11),
-            14
-        )
-        color = s.mix(
-            s.mul(grime, 0.33, 15),
-            color, rgb(0.145, 0.088, 0.017), 17
-        )
-        rough = s.add(
-            rough, s.mul(grime, 0.096, 15), 16
+        chips = s.maximum(
+            large_chips, small_chips, impact_chips, screw_chips
         )
 
-    # Handling polish and fine bleached abrasions on moulded plastics.
-    if polymer:
-        worn = s.ramp(
-            s.noise(q, 0.082, 2.6, 0.59, 0.15, 5),
-            0.58, 0.75, 7
-        )
+        # Three long tool scrapes on the right-hand side of the enclosure.
+        # Their paths share an impact direction but vary in depth and length.
+        side = s.smooth(x, 64.6, 68.1)
+        scrape = 0.0
+        scrape_shoulder = 0.0
 
-        if kind == "red":
-            front = s.ramp(s.mul(s.y, -1.0, 4), 94.0, 104.0, 6)
-            polished = s.mul(
-                front, s.add(0.48, s.mul(broad, 0.48, 7), 8), 9
+        for start, end, elevation, slope, width, offset in (
+            (-38.0, 29.0, 1012.6, 0.242, 1.42, 0.0),
+            (-30.0, 23.5, 1007.8, 0.226, 0.67, 1.5),
+            (-16.0, 38.0, 1021.7, 0.198, 0.43, 3.1)
+        ):
+            path = (
+                elevation + slope * y
+                + (medium - 0.5) * 1.35
+                + (coarse - 0.5) * 2.6
+                + offset
             )
-            rough = s.sub(
-                rough, s.mul(polished, 0.058, 10), 11
-            )
-            color = s.mix(
-                s.mul(polished, 0.085, 10),
-                color, rgb(0.82, 0.04, 0.015), 12
-            )
-            stain_color = rgb(0.19, 0.009, 0.004)
-            stain_amount = 0.21
-        else:
-            stain_color = rgb(0.009, 0.045, 0.041)
-            stain_amount = 0.41
+            distance = abs(z - path)
+            length = s.window(y, start, end, 5.2)
+            breakup = 0.37 + s.smooth(
+                chipped_mid, 0.335, 0.585
+            ) * 0.63
 
-        color = s.mix(
-            s.mul(worn, stain_amount, 10),
-            color, stain_color, 13
-        )
-        rough = s.add(
-            rough, s.mul(worn, 0.092, 10), 13
+            cut = (
+                (1.0 - s.smooth(distance, width * 0.31, width))
+                * length * side * breakup
+            )
+            scraped = (
+                (1.0 - s.smooth(distance, width, width + 1.12))
+                * length * side
+            )
+            scrape = s.maximum(scrape, cut)
+            scrape_shoulder = s.maximum(scrape_shoulder, scraped)
+
+        s.layer(
+            scrape_shoulder * 0.63,
+            rgb(0.922, 0.652, 0.175),
+            0.008, 0.544, -0.021
         )
 
-    # Deck contact grime and trapped fish-scale fragments.
+        chips = s.maximum(chips, scrape)
+        primer = s.smooth(chips, 0.075, 0.325)
+        exposed = s.smooth(chips, 0.285, 0.655)
+
+        s.layer(
+            primer * 0.91,
+            rgb(0.237, 0.142, 0.038),
+            0.055, 0.638, -0.044
+        )
+
+        bare_metal = s.mix(
+            chipped_mid,
+            rgb(0.174, 0.194, 0.193),
+            rgb(0.438, 0.458, 0.446)
+        )
+        s.layer(exposed, bare_metal, 0.785, 0.472, -0.075)
+
+        old_oxide = (
+            exposed * s.smooth(chipped_coarse, 0.562, 0.713)
+        )
+        s.layer(
+            old_oxide * 0.57,
+            rgb(0.197, 0.112, 0.040),
+            0.215, 0.655, 0.014
+        )
+
+        # Embedded grime at the lid joint, screw washers and actuator boss.
+        retained = s.maximum(
+            seam * 0.96,
+            screw_zone * 0.74,
+            s.near(radius, 30.7, 0.9, 5.1)
+            * s.smooth(depth, 43.2, 45.8),
+            s.near(radius, 53.8, 0.12, 2.15)
+            * s.smooth(depth, 42.7, 43.9) * 0.58
+        )
+        grime = retained * (0.47 + medium * 0.51)
+        s.layer(
+            grime * 0.77,
+            rgb(0.073, 0.040, 0.010),
+            0.023, 0.659, 0.012
+        )
+
+        # Two distinct rust trails beginning underneath the upper washers.
+        face = s.smooth(depth, 42.0, 42.95)
+        for screw_x, length, drift, width, amount in (
+            (-53.0, 57.5, -0.049, 2.65, 0.92),
+            (53.0, 36.0, 0.068, 1.83, 0.79)
+        ):
+            down = 1084.0 - z
+            travel = (
+                s.smooth(down, 3.1, 6.2)
+                * (1.0 - s.smooth(down, length * 0.43, length))
+            )
+            wander = (
+                (coarse - 0.5) * 3.3
+                + (medium - 0.5) * 0.92
+                + down * drift
+            )
+            distance = abs(x - screw_x - wander)
+            normalized = distance / (
+                width * (0.53 + 0.65 * (1.0 - s.smooth(down, 6.0, length)))
+            )
+            bloom = (
+                (1.0 - s.smooth(normalized, 0.32, 2.22))
+                * travel * face
+            )
+            core = (
+                (1.0 - s.smooth(normalized, 0.035, 0.64))
+                * travel * face
+            )
+            washer = (
+                s.near(s.hypot(x - screw_x, z - 1084.0), 6.0, 0.8, 3.7)
+                * face
+            )
+
+            broken = 0.46 + medium * 0.54
+            bloom = s.maximum(bloom, washer * 0.81)
+
+            s.layer(
+                bloom * amount * 0.73,
+                rgb(0.369, 0.139, 0.022),
+                0.022, 0.558, 0.003
+            )
+            s.layer(
+                s.maximum(core, washer * 0.75) * broken * amount,
+                rgb(0.124, 0.034, 0.006),
+                0.014, 0.643, 0.011
+            )
+
+        salt_zone = (
+            0.065 + seam * 0.76 + screw_zone * 0.42
+            + upward * 0.32 + s.smooth(-local_z, 65.0, 85.0) * 0.42
+        )
+        add_salt(s, q, salt_zone, 0.67, medium, fine)
+
+    # -----------------------------------------------------------------------
+    # Red mushroom actuator
+    # -----------------------------------------------------------------------
+
+    if kind == "red":
+        local_z = z - 1014.5
+        radius = s.hypot(x, local_z)
+        depth = -y
+
+        front = s.smooth(depth, 96.0, 103.2)
+        hand_distance = s.hypot(
+            (x + 1.9) / 26.0, (local_z - 1.4) / 23.8
+        )
+        palm = (
+            (1.0 - s.smooth(hand_distance + (coarse - 0.5) * 0.23,
+                            0.18, 1.16))
+            * front
+        )
+        palm = palm * (0.71 + broad * 0.29)
+
+        # Repeated contact has abraded the glossy moulded surface.
+        worn_red = s.mix(
+            medium,
+            rgb(0.565, 0.038, 0.021),
+            rgb(0.755, 0.096, 0.054)
+        )
+        s.layer(palm * 0.92, worn_red, 0.0, 0.492, -0.009)
+
+        rim = (
+            s.smooth(radius, 29.0, 35.9)
+            * s.smooth(depth, 77.5, 83.5)
+        )
+        rim_broken = rim * (
+            0.38 + s.smooth(medium * 0.66 + coarse * 0.34,
+                            0.38, 0.655) * 0.62
+        )
+        s.layer(
+            rim_broken * 0.72,
+            rgb(0.704, 0.071, 0.039),
+            0.0, 0.465, -0.018
+        )
+
+        # Multiple directions of shallow friction scratches.
+        scratches = 0.0
+        for angle, offset in (
+            (0.34, 11.0),
+            (-0.69, 39.0),
+            (1.17, 68.0)
+        ):
+            u = x * math.cos(angle) + local_z * math.sin(angle)
+            v = -x * math.sin(angle) + local_z * math.cos(angle)
+            scratch_coord = s.combine(
+                u * 0.078 + offset, v * 2.18, depth * 0.53
+            )
+            field = s.noise(scratch_coord, 1.0, 1.7, 0.48, 0.08)
+            scratches = s.maximum(
+                scratches, s.smooth(field, 0.699, 0.773)
+            )
+
+        scratches = (
+            scratches * s.smooth(coarse, 0.375, 0.635)
+            * s.maximum(front, rim)
+        )
+        s.layer(
+            scratches * 0.57,
+            rgb(0.788, 0.181, 0.113),
+            0.0, 0.586, -0.024
+        )
+
+        # Small individual abrasions across the striking surface.
+        cuts = 0.0
+        for u, v, slope, length, width in (
+            (-5.0, 9.5, 0.36, 13.4, 0.19),
+            (10.4, -4.8, -0.74, 7.9, 0.21),
+            (-11.7, -13.1, 0.14, 8.8, 0.15),
+            (4.6, 7.1, 0.39, 8.5, 0.12)
+        ):
+            path = (
+                local_z - v - (x - u) * slope
+                + (fine - 0.5) * 0.13
+            )
+            cut = (
+                s.near(path, 0.0, width * 0.19, width)
+                * s.near(x, u, length * 0.58, length)
+                * front
+            )
+            cuts = s.maximum(cuts, cut)
+
+        s.layer(
+            cuts * 0.72,
+            rgb(0.798, 0.162, 0.101),
+            0.0, 0.565, -0.026
+        )
+
+        groove = 1.0 - s.smooth(depth, 75.1, 82.1)
+        skirt_grime = (
+            groove * (0.36 + medium * 0.64)
+            * (0.58 + s.smooth(-local_z, -8.0, 25.0) * 0.42)
+        )
+        s.layer(
+            skirt_grime * 0.82,
+            rgb(0.070, 0.009, 0.004),
+            0.0, 0.62, 0.008
+        )
+
+        add_salt(s, q, groove * 0.37 + 0.025, 0.5, medium, fine)
+
+    # -----------------------------------------------------------------------
+    # Blue-green compression fittings and split clamps
+    # -----------------------------------------------------------------------
+
+    if kind == "teal":
+        aged = s.smooth(
+            coarse * 0.61 + broad * 0.39, 0.39, 0.665
+        )
+        s.layer(
+            aged * 0.58,
+            rgb(0.069, 0.226, 0.193),
+            0.0, 0.492, 0.004
+        )
+
+        clamp1 = s.near(z, 294.0, 11.8, 16.4)
+        clamp2 = s.near(z, 686.0, 11.8, 16.4)
+        clamp = s.maximum(clamp1, clamp2)
+
+        local_clamp_z = s.minimum(abs(z - 294.0), abs(z - 686.0))
+        side_edge = s.smooth(abs(x - 45.45), 10.7, 14.8)
+        top_edge = s.smooth(local_clamp_z, 8.9, 11.8)
+        front_edge = s.smooth(abs(y + 10.5), 11.2, 14.7)
+
+        clamp_edge = clamp * s.maximum(
+            side_edge * front_edge,
+            top_edge * front_edge,
+            side_edge * top_edge
+        )
+
+        gland_z = s.minimum(abs(z - 15.0), abs(z - 918.0))
+        gland_edge = s.maximum(
+            s.near(gland_z, 13.2, 0.44, 2.2),
+            s.near(gland_z, 21.0, 0.41, 2.3),
+            s.near(gland_z, 24.2, 0.36, 1.7)
+        ) * (1.0 - clamp)
+
+        abrasion = s.maximum(clamp_edge, gland_edge)
+        abrasion = abrasion * (
+            0.24 + s.smooth(medium, 0.408, 0.66) * 0.76
+        )
+        s.layer(
+            abrasion * 0.83,
+            rgb(0.151, 0.334, 0.293),
+            0.0, 0.575, -0.035
+        )
+
+        scratch_coord = s.combine(
+            x * 0.104,
+            y * 0.146,
+            z * 1.69 + x * 0.56 - y * 0.27
+        )
+        gouges = s.smooth(
+            s.noise(scratch_coord, 1.0, 1.9, 0.51, 0.12),
+            0.647, 0.756
+        )
+        gouges = gouges * s.smooth(coarse, 0.37, 0.61)
+
+        s.layer(
+            gouges * 0.81,
+            rgb(0.231, 0.425, 0.361),
+            0.0, 0.612, -0.047
+        )
+
+        split = s.near(y, -10.5, 0.34, 3.3) * clamp
+        bolt = s.near(
+            s.hypot(x - 36.45, local_clamp_z), 4.6, 0.7, 3.5
+        ) * front_edge * clamp
+
+        dirt = s.maximum(
+            split, bolt, gland_edge * 0.73,
+            s.smooth(coarse, 0.579, 0.728) * 0.67
+        )
+        dirt = dirt * (0.48 + medium * 0.52)
+
+        s.layer(
+            dirt * 0.91,
+            rgb(0.014, 0.039, 0.027),
+            0.0, 0.638, 0.013
+        )
+
+        brown = (
+            s.smooth(medium, 0.553, 0.706)
+            * s.maximum(split, gland_edge, top_edge * clamp * 0.63)
+        )
+        s.layer(
+            brown * 0.58,
+            rgb(0.116, 0.067, 0.019),
+            0.0, 0.655, 0.009
+        )
+
+        add_salt(
+            s, q, 0.23 + dirt * 0.76 + abrasion * 0.26,
+            0.78, medium, fine
+        )
+
+    # -----------------------------------------------------------------------
+    # Stainless foot plate and trapped deck debris
+    # -----------------------------------------------------------------------
+
     if kind == "deck":
-        ax = s.absolute(s.x, 3)
-        ay = s.absolute(s.y, 3)
-        post_y = s.absolute(s.sub(s.y, 8.0, 4), 5)
+        post_y = abs(y - 8.0)
 
-        post_distance = s.maximum(
-            s.sub(ax, 34.5, 5),
-            s.sub(post_y, 34.5, 5),
-            6
+        post_cx = s.maximum(ax - 24.8, 0.0)
+        post_cy = s.maximum(post_y - 24.8, 0.0)
+        post_distance = s.hypot(post_cx, post_cy) - 10.2
+        post_zone = s.near(post_distance, 0.0, 1.4, 12.6)
+
+        bolt_distance = s.hypot(ax - 67.0, ay - 79.0)
+        bolt_zone = s.near(bolt_distance, 14.1, 1.7, 11.8)
+
+        web_zone = (
+            s.near(ax, 6.8, 1.3, 7.7)
+            * s.window(post_y, 26.8, 84.5, 5.1)
         )
-        post_zone = s.near(post_distance, 0.0, 1.5, 13.0, 6)
+        web_tip = s.ellipse(ax, post_y - 84.2, 12.8, 9.4, 0.23)
+        weld_zone = s.maximum(post_zone, web_zone, web_tip)
 
-        bolt_distance = s.hypot(
-            s.sub(ax, 67.0, 4),
-            s.sub(ay, 79.0, 4),
-            5
-        )
-        bolt_zone = s.near(bolt_distance, 14.0, 1.0, 8.5, 7)
+        top = s.near(z, 15.0, 0.18, 0.83)
 
-        gusset_zone = s.mul(
-            s.near(ax, 5.0, 1.4, 8.0, 5),
-            s.inverse(s.ramp(post_y, 82.0, 98.0, 6), 7),
-            8
+        outside_corner = (
+            s.smooth(ax, 48.0, 88.0)
+            * s.smooth(ay, 59.0, 102.0)
         )
         corner_zone = s.maximum(
-            s.maximum(post_zone, bolt_zone, 10),
-            gusset_zone, 11
-        )
-        top = s.near(s.z, 15.0, 0.15, 0.75, 5)
-        corner_zone = s.mul(corner_zone, top, 12)
+            weld_zone,
+            bolt_zone,
+            outside_corner * 0.83
+        ) * top
 
-        contact = s.mul(
-            corner_zone,
-            s.add(0.28, s.mul(medium, 0.68, 8), 9),
-            13
+        # Dark deposits collect around the feet of the gussets and washers.
+        trapped = (
+            corner_zone * (0.38 + medium * 0.52 + coarse * 0.10)
         )
-        color = s.mix(
-            s.mul(contact, 0.43, 13),
-            color, rgb(0.115, 0.139, 0.128), 14
-        )
-        rough = s.add(
-            rough, s.mul(contact, 0.105, 13), 14
+        s.layer(
+            trapped * 0.86,
+            rgb(0.066, 0.079, 0.064),
+            0.24, 0.645, 0.012
         )
 
-        # Thin oval fragments with individually varied nacre and rims.
-        flake_xy = s.combine(
-            s.add(s.x, s.mul(s.y, 0.31, 4), 5),
-            s.mul(s.y, 1.46, 5),
-            0.0, 6
+        specks = (
+            s.smooth(fine * 0.47 + medium * 0.53, 0.582, 0.713)
+            * corner_zone
         )
-        flakes = s.cells(flake_xy, 0.123, 7, "2D")
-        d = flakes.outputs["Distance"]
-        red, green, blue = s.channels(flakes.outputs["Color"], 8)
-
-        chosen = s.ramp(red, 0.585, 0.615, 9)
-        flake_size = s.add(0.165, s.mul(blue, 0.13, 9), 10)
-        normalized = s.div(d, flake_size, 11)
-
-        flake = s.inverse(s.ramp(normalized, 0.80, 1.0, 12), 13)
-        flake = s.mul(s.mul(flake, chosen, 13), corner_zone, 14)
-        rim = s.mul(
-            flake, s.ramp(normalized, 0.62, 0.91, 12), 14
+        s.layer(
+            specks * 0.89,
+            rgb(0.031, 0.035, 0.022),
+            0.04, 0.712, 0.039
         )
+
+        # Irregular corrosion rings extend beyond the hardware.
+        broken_distance = (
+            bolt_distance + (medium - 0.5) * 3.7
+            + (coarse - 0.5) * 5.5
+        )
+        rusty_bolts = (
+            s.near(broken_distance, 14.4, 1.5, 8.6)
+            * top * (0.56 + coarse * 0.44)
+        )
+        rusty_welds = (
+            s.maximum(
+                s.near(post_distance + (medium - 0.5) * 2.6, 0.4, 1.1, 6.6),
+                web_zone * 0.88,
+                web_tip * 0.76
+            ) * top
+        )
+
+        add_corrosion(
+            s, s.maximum(rusty_bolts, rusty_welds * 0.92),
+            medium, fine, coarse, 1.19
+        )
+
+        # Runoff displaced by deck wash and small pools at the anchors.
+        runoff = 0.0
+        for bx, by, dx, dy, rx, ry in (
+            (-67.0, -79.0, 6.0, 13.0, 8.1, 18.6),
+            (67.0, -79.0, -10.0, -5.0, 15.3, 7.8),
+            (-67.0, 79.0, -5.0, -12.0, 8.7, 16.1),
+            (67.0, 79.0, -7.0, -11.0, 10.1, 17.8)
+        ):
+            pool = s.ellipse(
+                x - bx - dx + (coarse - 0.5) * 3.2,
+                y - by - dy + (medium - 0.5) * 2.1,
+                rx, ry, 0.05
+            )
+            runoff = s.maximum(runoff, pool)
+
+        add_tea_stain(
+            s, runoff * top * (0.28 + medium * 0.72),
+            medium, fine, 0.83
+        )
+
+        add_salt(
+            s, q, 0.19 + corner_zone * 0.91,
+            0.92, medium, fine
+        )
+
+        # A handful of dry, flattened nacreous scales trapped in corners.
+        # All scale outlines, concentric ridges and chips are material detail.
+        flake = 0.0
+        rim = 0.0
+        ridges = 0.0
+        flake_tint = 0.0
+
+        scale_sites = (
+            (-50.8, -87.5, 2.55, 3.65, 0.63, 0.21),
+            (-47.9, -83.1, 1.69, 2.61, -0.48, 0.76),
+            (78.7, -64.4, 2.24, 3.36, 1.12, 0.49),
+            (47.7, 87.4, 2.17, 3.08, -0.75, 0.85),
+            (50.1, 91.0, 1.57, 2.23, 0.19, 0.33),
+            (-12.3, 48.6, 2.05, 3.19, -0.32, 0.61)
+        )
+
+        for cx, cy, rx, ry, angle, tint in scale_sites:
+            dx = x - cx
+            dy = y - cy
+            u = (dx * math.cos(angle) + dy * math.sin(angle)) / rx
+            v = (-dx * math.sin(angle) + dy * math.cos(angle)) / ry
+
+            dist = s.hypot(u * (1.0 + v * 0.13), v)
+            dist = dist + (fine - 0.5) * 0.083
+            body = (
+                (1.0 - s.smooth(dist, 0.86, 1.03))
+                * s.smooth(v + (medium - 0.5) * 0.21, -0.94, -0.68)
+                * top
+            )
+            shell = s.near(dist, 0.85, 0.022, 0.133) * body
+            arc_distance = s.hypot(u, v + 0.39)
+            arcs = s.smooth(
+                s.math("SINE", arc_distance * 34.0),
+                0.42, 0.94
+            ) * body
+
+            flake = s.maximum(flake, body)
+            rim = s.maximum(rim, shell)
+            ridges = s.maximum(ridges, arcs)
+            flake_tint = s.maximum(flake_tint, body * tint)
 
         pearl = s.mix(
-            green,
-            rgb(0.365, 0.505, 0.487),
-            rgb(0.665, 0.609, 0.515), 13
+            flake_tint,
+            rgb(0.326, 0.442, 0.421),
+            rgb(0.626, 0.556, 0.414)
         )
-        color = s.mix(flake, color, pearl, 15)
-        color = s.mix(
-            s.mul(rim, 0.51, 15),
-            color, rgb(0.75, 0.76, 0.68), 16
+        s.layer(flake * 0.94, pearl, 0.17, 0.414, 0.061)
+        s.layer(
+            ridges * 0.34,
+            rgb(0.699, 0.684, 0.549),
+            0.19, 0.375, 0.013
         )
-        metal = s.lerp(flake, metal, 0.31, 16)
-        rough = s.lerp(flake, rough, 0.285, 16)
-        height = s.add(
-            height,
-            s.add(
-                s.mul(flake, 0.052, 15),
-                s.mul(rim, 0.023, 15), 16
-            ), 17
+        s.layer(
+            rim * 0.72,
+            rgb(0.751, 0.739, 0.641),
+            0.12, 0.46, 0.019
         )
 
-    # Salt deposits form preferentially at joints and low points.
-    if kind != "socket":
-        lower = s.inverse(s.ramp(s.z, 16.0, 102.0, 5), 6)
-        upper = s.near(s.z, 923.0, 2.5, 18.0, 5)
-        accumulation = s.maximum(lower, upper, 9)
+    # -----------------------------------------------------------------------
+    # Welds, anchor hardware, seals and mounting brackets
+    # -----------------------------------------------------------------------
 
-        if kind == "yellow":
-            joint = s.near(s.y, -28.5, 0.9, 6.8, 5)
-            accumulation = s.maximum(accumulation, joint, 10)
-        elif kind == "deck":
-            accumulation = s.add(
-                0.08, s.mul(corner_zone, 0.92, 12), 13
+    if kind == "weld":
+        heat = s.smooth(broad * 0.6 + medium * 0.4, 0.39, 0.68)
+        s.layer(
+            heat * 0.51,
+            rgb(0.304, 0.218, 0.123),
+            0.68, 0.487, 0.013
+        )
+
+        grind = s.noise(
+            s.stretch(q, (0.62, 0.78, 1.91)),
+            1.0, 2.3, 0.58, 0.15
+        )
+        s.height = s.height + medium * 0.079 + grind * 0.028
+
+        bottom = 1.0 - s.smooth(z, 17.0, 45.0)
+        foot = 1.0 - s.smooth(z, 80.0, 105.0)
+
+        broken = s.smooth(
+            coarse * 0.62 + medium * 0.38, 0.385, 0.65
+        )
+        oxide = foot * (
+            bottom * 0.53 + broken * 0.66
+        )
+        add_corrosion(s, oxide, medium, fine, coarse, 1.06)
+
+        upper = s.smooth(z, 906.0, 917.0)
+        add_tea_stain(
+            s, upper * (0.37 + coarse * 0.63),
+            medium, fine, 0.92
+        )
+        add_salt(
+            s, q, 0.31 + bottom * 0.65 + upper * 0.41,
+            0.83, medium, fine
+        )
+
+    if kind in {"fabrication", "machined"}:
+        bolt_distance = s.hypot(ax - 67.0, ay - 79.0)
+        anchor = (
+            (1.0 - s.smooth(bolt_distance, 13.9, 16.1))
+            * (1.0 - s.smooth(z, 31.6, 34.2))
+        )
+        base_contact = s.near(z, 15.3, 0.65, 3.25)
+        nut_contact = s.near(z, 17.7, 0.39, 2.25)
+        stud_contact = s.near(z, 27.8, 0.33, 1.65)
+        anchor_zone = anchor * s.maximum(
+            base_contact, nut_contact * 0.94, stud_contact * 0.68
+        )
+
+        add_corrosion(
+            s, anchor_zone * (0.54 + medium * 0.46),
+            medium, fine, coarse, 1.14
+        )
+
+        fabrication_contact = (
+            (1.0 - s.smooth(z, 16.0, 31.0))
+            * (1.0 - anchor)
+        )
+
+        add_tea_stain(
+            s, fabrication_contact * (0.49 + coarse * 0.51),
+            medium, fine, 0.73
+        )
+
+        if kind == "machined":
+            local_z = z - 1014.5
+            radius = s.hypot(x, local_z)
+
+            upper_screws = (
+                (1.0 - s.smooth(
+                    s.hypot(ax - 53.0, z - 1084.0), 5.35, 6.2
+                ))
+                * s.smooth(-y, 42.5, 43.7)
             )
-        elif kind == "red":
-            accumulation = s.mul(accumulation, 0.15, 10)
 
-        crystal_field = s.add(
-            s.mul(medium, 0.63, 7),
-            s.mul(fine, 0.37, 7),
-            8
-        )
-        crystals = s.ramp(crystal_field, 0.628, 0.738, 10)
-        deposit = s.mul(
-            crystals,
-            s.add(0.055, s.mul(accumulation, 0.945, 13), 14),
-            15
+            screw_rim = s.smooth(
+                s.hypot(ax - 53.0, z - 1084.0), 3.6, 5.1
+            )
+
+            add_corrosion(
+                s,
+                upper_screws * screw_rim
+                * (0.34 + medium * 0.66),
+                medium, fine, coarse, 0.84
+            )
+
+            collar = (
+                s.window(-y, 48.7, 56.7, 0.45)
+                * s.near(radius, 26.6, 2.8, 5.5)
+            )
+            collar_dirt = collar * s.maximum(
+                s.near(-y, 49.0, 0.5, 2.1),
+                s.near(-y, 56.3, 0.42, 1.9)
+            )
+            s.layer(
+                collar_dirt * (0.41 + medium * 0.48),
+                rgb(0.048, 0.048, 0.033),
+                0.26, 0.591, 0.007
+            )
+
+            clamp_level = s.maximum(
+                s.near(z, 294.0, 4.3, 8.5),
+                s.near(z, 686.0, 4.3, 8.5)
+            )
+            add_tea_stain(
+                s, clamp_level * s.smooth(medium, 0.405, 0.675),
+                medium, fine, 0.63
+            )
+
+        add_salt(
+            s, q, 0.18 + anchor_zone * 0.76
+            + fabrication_contact * 0.48
+            + s.near(z, 923.0, 2.6, 15.0) * 0.56,
+            0.77, medium, fine
         )
 
-        color = s.mix(
-            s.mul(deposit, 0.42, 16),
-            color, rgb(0.68, 0.679, 0.592), 18
-        )
-        metal = s.lerp(
-            s.mul(deposit, 0.64, 16), metal, 0.035, 18
-        )
-        rough = s.lerp(deposit, rough, 0.63, 18)
-        height = s.add(
-            height, s.mul(deposit, 0.026, 16), 18
+    if kind == "rubber":
+        depth = -y
+        local_z = z - 1014.5
+        radius = s.hypot(x, local_z)
+
+        seal = s.near(depth, 28.5, 1.8, 3.5)
+        bellows = (
+            s.window(depth, 55.5, 76.6, 0.4)
+            * (1.0 - s.smooth(radius, 22.6, 24.2))
         )
 
-    # Sparse convex water beads with softened menisci.
+        fold = s.maximum(
+            s.near(depth, 60.5, 0.39, 1.9),
+            s.near(depth, 67.1, 0.46, 1.85),
+            s.near(depth, 73.1, 0.34, 2.35)
+        )
+
+        collar = (
+            s.near(radius, 30.2, 1.0, 3.2)
+            * s.window(depth, 45.5, 49.5, 0.32)
+        )
+
+        grime = s.maximum(
+            seal * 0.91,
+            bellows * (0.36 + fold * 0.64),
+            collar * 0.97
+        )
+        grime = grime * (0.42 + medium * 0.58)
+
+        s.layer(
+            grime * 0.88,
+            rgb(0.040, 0.033, 0.018),
+            0.0, 0.689, 0.012
+        )
+
+        dried_rubber = s.smooth(coarse, 0.515, 0.705)
+        s.layer(
+            dried_rubber * 0.31,
+            rgb(0.078, 0.087, 0.079),
+            0.0, 0.655, 0.004
+        )
+
+        add_salt(
+            s, q, 0.08 + seal * 0.56 + fold * bellows * 0.46
+            + (1.0 - s.smooth(z, 4.0, 29.0)) * 0.71,
+            0.65, medium, fine
+        )
+
+    if kind == "socket":
+        residue = s.smooth(
+            medium * 0.57 + fine * 0.43, 0.445, 0.67
+        )
+        s.layer(
+            residue * 0.61,
+            rgb(0.043, 0.031, 0.017),
+            0.19, 0.678, 0.015
+        )
+
     if kind not in {"socket", "rubber"}:
-        drop_vector = s.stretch(q, (1.0, 1.0, 0.84), 3)
-        drops = s.cells(drop_vector, 0.171, 5)
-        distance = drops.outputs["Distance"]
-        red, green, blue = s.channels(drops.outputs["Color"], 6)
+        add_water_beads(s, q, kind)
 
-        gate_threshold = 0.76 if kind == "deck" else 0.69
-        selected = s.ramp(
-            red, gate_threshold, gate_threshold + 0.062, 7
-        )
-        radius = s.add(0.052, s.mul(green, 0.126, 7), 8)
-        normalized = s.div(distance, radius, 9)
+    if kind in {"post", "conduit"}:
+        strength = 0.76
+    elif kind == "yellow":
+        strength = 0.72
+    elif kind == "deck":
+        strength = 0.73
+    elif steel:
+        strength = 0.68
+    else:
+        strength = 0.63
 
-        footprint = s.inverse(
-            s.ramp(normalized, 0.76, 1.03, 10), 11
-        )
-        footprint = s.mul(footprint, selected, 12)
+    return s.finish(strength)
 
-        profile = s.maximum(
-            0.0,
-            s.sub(1.0, s.mul(normalized, normalized, 10), 11),
-            12
-        )
-        profile = s.mul(profile, profile, 13)
-        profile = s.mul(profile, selected, 14)
 
-        bead_height = s.mul(
-            profile, s.add(0.043, s.mul(blue, 0.064, 13), 14), 15
-        )
-        height = s.add(height, bead_height, 20)
-
-        wet_roughness = 0.205 if kind == "deck" else 0.145
-        rough = s.lerp(footprint, rough, wet_roughness, 20)
-        metal = s.lerp(
-            s.mul(footprint, 0.58, 16),
-            metal, 0.02, 20
-        )
-        color = s.mix(
-            s.mul(footprint, 0.075, 16),
-            color, rgb(0.052, 0.079, 0.074), 20
-        )
-
-    rough = s.maximum(rough, 0.125, 21)
-    rough = s.minimum(rough, 0.84, 22)
-
-    return s.finish(
-        color, metal, rough, height,
-        0.60 if steel else 0.56
-    )
-
+# ---------------------------------------------------------------------------
+# Material assignments
+# ---------------------------------------------------------------------------
 
 POST = make_material(
-    "StopPost | Brushed 316L upright",
+    "StopPost | Aged brushed 316L upright",
     "post",
-    rgb(0.385, 0.423, 0.435),
-    rgb(0.535, 0.576, 0.588),
-    0.955, 0.335,
+    rgb(0.302, 0.343, 0.354),
+    rgb(0.516, 0.557, 0.565),
+    0.947, 0.369,
     (1.85, 1.85, 0.018), 1
 )
 
 DECK = make_material(
-    "StopPost | Abraded stainless foot",
+    "StopPost | Salt-stained stainless foot",
     "deck",
-    rgb(0.305, 0.339, 0.345),
-    rgb(0.443, 0.477, 0.482),
-    0.895, 0.465,
+    rgb(0.245, 0.276, 0.284),
+    rgb(0.412, 0.448, 0.448),
+    0.885, 0.485,
     (0.024, 1.85, 1.95), 2
 )
 
 STEEL = make_material(
-    "StopPost | Satin stainless fabrication",
+    "StopPost | Weathered stainless fabrication",
     "fabrication",
-    rgb(0.36, 0.395, 0.407),
-    rgb(0.515, 0.55, 0.558),
-    0.945, 0.355,
+    rgb(0.298, 0.333, 0.344),
+    rgb(0.487, 0.523, 0.529),
+    0.938, 0.393,
     (0.035, 1.75, 1.9), 3
 )
 
 TURNED = make_material(
-    "StopPost | Machined stainless hardware",
+    "StopPost | Used machined stainless hardware",
     "machined",
-    rgb(0.415, 0.453, 0.462),
-    rgb(0.595, 0.624, 0.63),
-    0.965, 0.285,
+    rgb(0.345, 0.381, 0.391),
+    rgb(0.571, 0.604, 0.608),
+    0.957, 0.331,
     (1.35, 1.35, 0.185), 4
 )
 
 WELD = make_material(
-    "StopPost | Ground stainless fillets",
+    "StopPost | Aged ground stainless fillets",
     "weld",
-    rgb(0.295, 0.322, 0.328),
-    rgb(0.455, 0.479, 0.481),
-    0.925, 0.415,
+    rgb(0.237, 0.261, 0.264),
+    rgb(0.426, 0.449, 0.449),
+    0.913, 0.455,
     (0.38, 1.4, 1.65), 5
 )
 
 CONDUIT = make_material(
-    "StopPost | Drawn stainless conduit",
+    "StopPost | Stained drawn stainless conduit",
     "conduit",
-    rgb(0.355, 0.402, 0.415),
-    rgb(0.535, 0.579, 0.588),
-    0.955, 0.305,
+    rgb(0.292, 0.339, 0.351),
+    rgb(0.514, 0.555, 0.563),
+    0.945, 0.348,
     (2.15, 2.15, 0.024), 6
 )
 
 YELLOW = make_material(
-    "StopPost | Safety yellow powder coat",
+    "StopPost | Sun-faded chipped safety yellow",
     "yellow",
-    rgb(0.825, 0.404, 0.008),
-    rgb(0.985, 0.569, 0.019),
-    0.012, 0.325,
+    rgb(0.716, 0.344, 0.009),
+    rgb(0.923, 0.517, 0.027),
+    0.012, 0.401,
     (1.42, 1.42, 1.42), 7
 )
 
 RED = make_material(
-    "StopPost | Red moulded actuator",
+    "StopPost | Hand-worn red actuator",
     "red",
-    rgb(0.495, 0.0065, 0.0035),
-    rgb(0.756, 0.022, 0.009),
-    0.0, 0.295,
+    rgb(0.410, 0.0065, 0.0035),
+    rgb(0.666, 0.023, 0.010),
+    0.0, 0.354,
     (1.4, 1.4, 1.4), 8
 )
 
 TEAL = make_material(
-    "StopPost | Blue-green washdown polyamide",
+    "StopPost | Scuffed blue-green polyamide",
     "teal",
-    rgb(0.0075, 0.091, 0.092),
-    rgb(0.026, 0.215, 0.196),
-    0.0, 0.38,
+    rgb(0.007, 0.072, 0.073),
+    rgb(0.026, 0.178, 0.159),
+    0.0, 0.432,
     (1.4, 1.4, 1.4), 9
 )
 
 RUBBER = make_material(
-    "StopPost | Graphite EPDM seals",
+    "StopPost | Weathered graphite EPDM seals",
     "rubber",
-    rgb(0.007, 0.009, 0.010),
-    rgb(0.025, 0.032, 0.033),
-    0.0, 0.555,
+    rgb(0.006, 0.008, 0.009),
+    rgb(0.027, 0.032, 0.031),
+    0.0, 0.576,
     (1.8, 1.8, 1.8), 10
 )
 
 SOCKET = make_material(
-    "StopPost | Recessed hardware",
+    "StopPost | Dirty recessed hardware",
     "socket",
-    rgb(0.015, 0.019, 0.020),
-    rgb(0.061, 0.073, 0.076),
-    0.71, 0.485,
+    rgb(0.010, 0.013, 0.014),
+    rgb(0.044, 0.052, 0.053),
+    0.67, 0.535,
     (1.55, 1.55, 1.55), 11
 )
 
@@ -1183,7 +1954,6 @@ rounded_box(
     2, RUBBER
 )
 
-# The conduit runs forward of the upright centreline.
 conduit_x = 49.8
 conduit_y = -10.5
 
@@ -1239,7 +2009,6 @@ for fitting in (
 
 # Two mechanically supported split conduit saddles.
 for elevation in (294.0, 686.0):
-    # Stainless mounting lug buried into the side of the post.
     rounded_box(
         right(0.0, -8.5, elevation),
         [
@@ -1249,7 +2018,6 @@ for elevation in (294.0, 686.0):
         1, STEEL
     )
 
-    # Front and rear mouldings close around the conduit.
     rounded_box(
         front(45.45, conduit_y, elevation),
         [
@@ -1270,7 +2038,6 @@ for elevation in (294.0, 686.0):
         1, TEAL
     )
 
-    # Stainless through-fastener and retained rear end.
     socket_head(
         front(36.45, conduit_y, elevation),
         14.62, 4.55, 4.45,
@@ -1352,7 +2119,6 @@ for x in (-53.0, 53.0):
 # Mushroom actuator
 # ---------------------------------------------------------------------------
 
-# Raised mounting boss with rounded shoulder.
 turned(
     head,
     [
@@ -1444,7 +2210,7 @@ bm = bmesh.new()
 bm.from_mesh(mesh)
 bm.normal_update()
 
-# Process each assembled solid independently.
+# Orient each closed component independently.
 remaining = set(bm.faces)
 
 while remaining:
@@ -1484,7 +2250,7 @@ while remaining:
 
 bm.normal_update()
 
-# Sharp machining transitions and smooth rolled silhouettes.
+# Maintain sharp machining transitions and smooth rolled silhouettes.
 for edge in bm.edges:
     if not edge.is_manifold:
         raise RuntimeError("Open or non-manifold edge detected")
@@ -1509,7 +2275,7 @@ for edge in bm.edges:
     threshold = math.radians(49.0 if aligned else 38.0)
     edge.smooth = angle < threshold
 
-# Apply true-world metric dimensions directly to vertex positions.
+# Convert construction coordinates to true-world metric dimensions.
 for v in bm.verts:
     v.co *= 0.001
 
