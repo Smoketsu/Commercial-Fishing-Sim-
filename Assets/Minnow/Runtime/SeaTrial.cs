@@ -107,8 +107,9 @@ namespace Minnow
             RelayServerData? route=null)
         {
             if (net.IsListening || Busy) return;
-            if (!ushort.TryParse(port,out var udp) || udp==0) {status="Invalid port";return;}
             bool direct=host ? !online : JoinCode.IsAddress(address); // Straight to the host's IPv4 address, without Unity's servers.
+            ushort udp=0; // The typed port. Only a direct connection uses it.
+            if (direct && (!ushort.TryParse(port,out udp) || udp==0)) {status="Invalid port";return;}
             string code=host || direct ? null : JoinCode.Read(address); // The guest's join code.
             if (code=="") {status="That is not a join code or an IPv4 address. Check it with the host.";return;}
             if (!direct && route==null)

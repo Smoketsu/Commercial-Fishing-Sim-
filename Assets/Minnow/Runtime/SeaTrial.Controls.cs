@@ -252,6 +252,7 @@ namespace Minnow
                 GUILayout.Label("<b> TIN MINNOW    /    FULL LOOP    0.9 </b>");
 #endif
                 GUILayout.Space(8);
+                GUI.enabled=!Busy; // Locks the text too, so it cannot change while a join code is looked up.
                 GUILayout.Label("Callsign    /    Use the same name to rejoin");
                 skipper=GUILayout.TextField(skipper,16);
                 GUILayout.Label("Host save slot    /    New name for a new company");
@@ -259,7 +260,6 @@ namespace Minnow
                 GUILayout.Label("Host's join code    /    Or their IPv4 address");
                 address=GUILayout.TextField(address,48);
                 GUILayout.Label("UDP port    /    Not used with a join code");port=GUILayout.TextField(port,5);
-                GUI.enabled=!Busy;
                 online=GUILayout.Toggle(online,"Host online    /    Code is on the desk and in F1");
 #if MINNOW_COMMERCIAL
                 ledgerOnly=GUILayout.Toggle(ledgerOnly,"Host simulated fittings in this trial slot");

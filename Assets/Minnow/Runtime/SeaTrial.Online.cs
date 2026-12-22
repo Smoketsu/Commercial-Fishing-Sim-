@@ -35,6 +35,7 @@ namespace Minnow
             }
             int number=++dialNumber; // This attempt.
             dialing=true;status=code==null ? "Getting a join code..." : "Looking up the join code...";
+            bool Stale()=>!this || number!=dialNumber; // Cancelled, or the scene has closed.
             string fault=null;       // What to tell the player if this attempt fails.
             RelayServerData route=default;
             string ticket="";        // The new code when hosting.
@@ -48,9 +49,11 @@ namespace Minnow
                     if(signIn==null || signIn.IsCompleted) signIn=player.SignInAnonymouslyAsync();
                     await signIn;
                 }
+                if(Stale()) return;
                 if(code==null)
                 {
-                    var space=await RelayService.Instance.CreateAllocationAsync(Guests); // The reserved relay session.
+                    var space=await RelayService.Instance.CreateAllocationAsync(Guests); // The reserved relay session. Unity drops it if nobody uses it.
+                    if(Stale()) return;
                     ticket=await RelayService.Instance.GetJoinCodeAsync(space.AllocationId);
                     route=space.ToRelayServerData("dtls"); // dtls: encrypted UDP.
                 }
@@ -61,12 +64,17 @@ namespace Minnow
             {
                 fault="No crew is using that code. Ask the host for the current one.";
             }
+            catch(RelayServiceException e) when(e.Reason!=RelayExceptionReason.NetworkError)
+            {
+                Debug.LogException(e); // Unity answered, so the internet connection is not the problem.
+                fault="Unity Relay could not set up the game ("+e.Reason+"). Wait a minute and try again, or play by IPv4 address.";
+            }
             catch(Exception e)
             {
                 Debug.LogException(e);
                 fault="Could not reach Unity's servers. Check the internet connection, or play by IPv4 address.";
             }
-            if(!this || number!=dialNumber) return; // Cancelled, or the scene has closed.
+            if(Stale()) return;
             dialing=false;
             if(fault!=null) {status=fault;return;}
             connect(route);

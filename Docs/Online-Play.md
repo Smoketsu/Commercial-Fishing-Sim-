@@ -29,7 +29,8 @@ Version 2.1.2 is the newest one that accepts the game's Unity Transport 2.5.2. F
 | Join codes need a build linked to Unity Cloud | Do steps 2 and 3 above, or use the IPv4 address. |
 | That is not a join code or an IPv4 address | Check the typing. Codes use only 6 7 8 9 and B C D F G H J K L M N P Q R T W. |
 | No crew is using that code | Ask the host for the code shown now. |
-| Could not reach Unity's servers | Check the internet connection and that Relay is on for the Unity Cloud project. The full error is in the player log. |
+| Unity Relay could not set up the game | Unity answered but refused. The word in brackets is its reason, such as `RateLimited` after too many tries. Wait a minute and try again. The full error is in the player log. |
+| Could not reach Unity's servers | Check the internet connection. The full error is in the player log. |
 
 ## Names in the code
 
@@ -40,11 +41,13 @@ Version 2.1.2 is the newest one that accepts the game's Unity Transport 2.5.2. F
 | `dialing` | `SeaTrial.Online.cs` | True while waiting for Unity's servers. |
 | `dialNumber` | `SeaTrial.Online.cs` | Number of the latest attempt. Answers to older or cancelled attempts are ignored. |
 | `signIn` | `SeaTrial.Online.cs` | The sign-in in progress or last finished. A retry waits for it instead of starting a second one. |
+| `Stale` | `SeaTrial.Online.cs` | True when this attempt was cancelled or the scene closed. It then asks Unity for nothing more. |
 | `joinCode` | `SeaTrial.Online.cs` | The host's code. Empty for guests and direct games. |
 | `Busy` | `SeaTrial.Online.cs` | True while connecting, playing or closing a session. The start buttons are off. |
 | `Dial` | `SeaTrial.Online.cs` | Signs in, creates or looks up a code, then calls `Connect` again with the route. |
 | `route` | `SeaTrial.Connect` | The way through Unity Relay. Null on a direct connection. |
 | `direct` | `SeaTrial.Connect` | True when connecting by IPv4 address. |
+| `udp` | `SeaTrial.Connect` | The typed port. Checked only on a direct connection. |
 | `code` | `SeaTrial.Connect` | The guest's code after tidying. Null when hosting or direct. |
 | `Letters` | `Core/JoinCode.cs` | The characters Unity uses in join codes. |
 | `JoinCode.Read`, `JoinCode.IsAddress` | `Core/JoinCode.cs` | Decide whether the typed text is a code or an address. |
