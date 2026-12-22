@@ -83,6 +83,8 @@ namespace Minnow
                 var rods=RodLoad(6);
                 // The script below needs a three-day job in contracts two and three. Start companies until one is offered both.
                 int job2=-1,job3=-1; // Places of those jobs on the desk.
+                bool Owns2(Installation x)=>x==Installation.Net;
+                bool Owns3(Installation x)=>x!=Installation.LineKit && x!=Installation.Northbound;
                 Purchase Buy(Installation x)=>new Purchase(0,0,0,x,Commercial.Cost(x));
                 while(job2<0 || job3<0)
                 {
@@ -97,8 +99,8 @@ namespace Minnow
                     }
                     Check(p.Book.Trade!=null && p.Book.Continue && p.Book.Cash==2000,"an ordinary company goes on");
                     var id=p.Book.Trade.Id;
-                    job2=Array.FindIndex(Contracts.Desk(id,2,2,2000,x=>false,new[]{Buy(Installation.Net)}),c=>c.Days==3 && c.Target==1120);
-                    job3=Array.FindIndex(Contracts.Desk(id,3,2,4020,x=>x==Installation.Net,new[]{Buy(Installation.Heron),Buy(Installation.Rack),Buy(Installation.Icer)}),c=>c.Days==3 && c.Target==1610);
+                    job2=Array.FindIndex(Contracts.Desk(id,2,2,2000,x=>false,new[]{Buy(Installation.Net)}),c=>c.Days==3 && c.Target==1120 && Contracts.PlanFor(c,2,1400,Owns2).Ready(Owns2));
+                    job3=Array.FindIndex(Contracts.Desk(id,3,2,4020,Owns2,new[]{Buy(Installation.Heron),Buy(Installation.Rack),Buy(Installation.Icer)}),c=>c.Days==3 && c.Target==1610 && Contracts.PlanFor(c,3,1420,Owns3).Ready(Owns3));
                 }
                 void Resume(){p=new Payday(PortCodec.Load(file),Save,77);Join();}
                 Resume();
