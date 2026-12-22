@@ -9,7 +9,7 @@ A crew of two or three can bait, set and haul an eight-hook line from Tin Minnow
 3. Choose **Minnow → 2 Build Windows test player**. Copy the same build to every PC.
 4. For company sales only, first add `MINNOW_COMMERCIAL` to **Project Settings → Player → Scripting Define Symbols**, then build again. Normal builds leave it out.
 
-Host and guests must use the same build. The kit practice uses network version 22. The commercial test build uses 20, raised from 19. Normal play stays on 17 and the net practice on 21.
+Host and guests must use the same build. The kit practice uses network version 22. The commercial test build uses 23 now that it also has [the net](../TinMinnow-Net.md). It used 20 with this kit alone. Normal play stays on 17 and the net practice on 21.
 
 ## Practice trip
 

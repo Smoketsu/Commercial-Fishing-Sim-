@@ -21,6 +21,7 @@ namespace Minnow
             public NetGear Rig=>W.NetRig;
             public Frame Hull;
             public bool Pull;               // The deckhand holds the haul control.
+            public NetCrew Script;          // Works the deck instead of the test when set.
             readonly Command[] keys=new Command[6];
             float speed,heading;            // Metres per second, radians.
             int tick;
@@ -43,6 +44,14 @@ namespace Minnow
                     if(Pull)keys[1].Keys=Rig.Pinned?Buttons.Reel|Buttons.Sprint:Buttons.Reel;
                     if(Pull && Rig.Owner==2 && Rig.Drive==NetDrive.Brake && tick%15==0 && Rig.Load<3200)
                         W.NetRequest(2,Rig.Pinned?NetOrder.Recover:NetOrder.Pay,Rig.Revision);
+                    if(Script!=null)
+                    {
+                        keys[1]=Script.Deckhand(tick,W.Crew[1],1,Rig.Drive,Rig.Load,Rig.Owner==2,Rig.MarkerReady,
+                            HaulState.Read(HaulState.From(Kit,tick,0).Write()),W.Cargo,W.IceOpen,out var order,out var act,out bool openIce);
+                        if(order!=null)Order(order.Value);
+                        if(act!=HaulAct.None)Kit.Request(2,act);
+                        if(openIce)W.Act(1,ActionKey.OpenIce,Hull);
+                    }
                     speed+=(W.Throttle*13900/6400+Hydro.Drag(speed))*Motor.Dt;
                     float rate=W.Rudder*speed/17;heading+=rate*Motor.Dt;
                     var turn=Quaternion.CreateFromAxisAngle(V.UnitY,heading);var v=V.Transform(V.UnitZ*speed,turn);
@@ -119,6 +128,15 @@ namespace Minnow
             b.Step();b.Stand(1,NetDrill.Feet);Check(b.Order(NetOrder.Claim),"back to the winch");
             b.Pull=true;b.Until(()=>b.Rig.Count==0,2000,"net home");b.Pull=false;b.Step();
             Check(b.Kit.Phase==HaulPhase.Ready && !b.Rig.Pinned && b.Rig.Purse==0 && b.Order(NetOrder.Pay),"ready for another set");
+        }
+
+        // A scripted deckhand works a whole set from prompts and guest packets alone, walking the real deck.
+        static void NetScriptedSet()
+        {
+            var b=new NetBoat();b.Script=new NetCrew();
+            b.Until(()=>b.Script.Done,12000,"whole set worked from prompts");
+            Check(b.Kit.Herring+b.Kit.Mackerel>=6 && b.Kit.Herring+b.Kit.Mackerel==b.W.Grounds.Captured && b.Kit.Phase==HaulPhase.Ready,
+                "every caught fish iced "+b.W.Grounds.Captured);
         }
 
         // Waiting before closing the bottom costs fish, and none of them leave the stock.

@@ -58,7 +58,7 @@ namespace Minnow
         long operation;                     // Last stock claim number used this trip.
         float closed;                       // Seconds since the ring closed.
         float sway,swing;                   // Scoop offset from the well in metres, and its speed.
-        public NetGear Rig=>watch.NetRig;
+        public NetGear Rig=>gear;
         public IReadOnlyList<Fish> All=>fish;
         public int Lift {get;private set;}  // Ticks since the scoop was dipped. LiftTicks means it hangs over the well.
         public float Sway=>sway;
@@ -148,7 +148,7 @@ namespace Minnow
             closed=Motor.Dt;Escaped=0;ring.Clear();
             for(int g=1;g<day.Groups.Length;g++)
             {
-                if(day.Groups[g].Bottom)continue;
+                if(day.Groups[g].Species!=StockKind.Mackerel && day.Groups[g].Species!=StockKind.Herring)continue; // Other kinds stay on the bottom.
                 int n=day.Query(g,day.Tick,scan,out var school); // n: free fish in this school.
                 for(int i=0;i<n;i++)
                 {

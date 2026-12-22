@@ -68,7 +68,9 @@ namespace Minnow
         NetRigView netRigView;
         NetImage netLast,netNow;
         float netReceived;
-        bool AtNetControl=>netPractice && netNow.Owner==Me && netNow.Epoch==latest.Epoch;
+        // The net is on the port rail, in practice or because the company fitted it.
+        bool NetAboard=>Rigged==RailKit.Net;
+        bool AtNetControl=>NetAboard && netNow.Owner==Me && netNow.Epoch==latest.Epoch;
         public NetImage LatestNet=>netNow;
         public void HostNetTrial()
         {
@@ -78,18 +80,19 @@ namespace Minnow
         void RemoveNet()
         {
             ReleaseWinchAudio();
+            RemoveHaul();
             netRigView?.Dispose();netRigView=null;
             netLast=netNow=default;netPractice=false;
             sim.FitNet(false);
         }
         public void HandleNet(ulong id,NetOrder order,int revision,int seenEpoch)
         {
-            if(!netPractice || !net.IsServer || !Sailing || company!=null || returnClock.Active || seenEpoch!=epoch)return;
+            if(!NetAboard || !net.IsServer || !Sailing || returnClock.Active || seenEpoch!=epoch)return;
             sim.NetRequest(id,order,revision);
         }
         void ShareNet()
         {
-            if(!netPractice || sim.NetRig==null)return;
+            if(!NetAboard || sim.NetRig==null)return;
             bool change=netNow.Tick==0 || netNow.Epoch!=epoch || netNow.Revision!=sim.NetRig.Revision;
             var image=NetImage.Capture(sim.NetRig,tick,epoch);
             ReadNet(image);
@@ -99,7 +102,7 @@ namespace Minnow
         }
         public void ReadNet(NetImage image)
         {
-            if(!netPractice || image.Tick<=netNow.Tick || image.Epoch<latest.Epoch ||
+            if(!NetAboard || image.Tick<=netNow.Tick || image.Epoch<latest.Epoch ||
                image.Epoch<netNow.Epoch || image.Count<0 || image.Count>NetGear.MaxNodes)return;
             netLast=netNow;
             netNow=image;
@@ -126,7 +129,7 @@ namespace Minnow
 
         bool NetInput(Sailor self,Keyboard k,Mouse mouse)
         {
-            if(!netPractice || netNow.Tick==0 || netNow.Epoch!=latest.Epoch || !Application.isFocused)return false;
+            if(!NetAboard || netNow.Tick==0 || netNow.Epoch!=latest.Epoch || !Application.isFocused)return false;
             void Send(NetOrder order)=>local.NetOrderRpc(order,netNow.Revision,latest.Epoch);
             bool near=NetGear.Reach(self,false);
             bool aimed=near && NetGear.Reach(self,true);
@@ -153,7 +156,7 @@ namespace Minnow
                         StartGrip(self,target);
                         return true;
                     }
-                    if(k.eKey.wasPressedThisFrame){Send(NetOrder.Release);return true;}
+                    if(k.eKey.wasPressedThisFrame){Send(CanHook?NetOrder.Hook:NetOrder.Release);return true;}
                 }
                 if(mouse!=null)
                 {
@@ -165,10 +168,11 @@ namespace Minnow
                 return true;
             }
             if(aimed && k.eKey.wasPressedThisFrame && netNow.Drive!=NetDrive.Cut &&
-               !CrewRules.Rescue(Focus(self)) && NetHandsFree(self))
+               !CrewRules.Rescue(Focus(self)) && NetHandsFree(self) && FishInHand==0)
             {
                 EndGrip();CancelPass();
-                if(netNow.Owner==0)Send(netNow.Drive==NetDrive.Stopped ? NetOrder.ResetStop : NetOrder.Claim);
+                if(CanHook)Send(NetOrder.Hook);
+                else if(netNow.Owner==0)Send(netNow.Drive==NetDrive.Stopped ? NetOrder.ResetStop : NetOrder.Claim);
                 return true;
             }
             return false;
@@ -179,10 +183,12 @@ namespace Minnow
         {
             if(netNow.Epoch!=latest.Epoch || netNow.Tick==0 || self.Holding)return fallback;
             if(AtNetControl)
-                return "RMB  Brake    X  Stop    E  Leave";
+                return CanHook ? "E  Hook marker    RMB  Brake    X  Stop" : "RMB  Brake    X  Stop    E  Leave";
             if(!NetGear.Reach(self,false))return fallback;
-            if(netNow.Drive==NetDrive.Cut)return "Net cut   /   Host F8 to reset";
+            if(netNow.Drive==NetDrive.Cut)return NetFishing ? "Net cut   /   Rigging the spare":"Net cut   /   Host F8 to reset";
             if(!NetGear.Reach(self,true))return string.IsNullOrEmpty(fallback) ? "Face the striped winch lever" : fallback;
+            if(FishInHand>0)return fallback;
+            if(CanHook && NetHandsFree(self))return "E  Hook marker";
             if(netNow.Owner!=0)return NameOf(netNow.Owner)+" at winch";
             if(!NetHandsFree(self))return fallback;
             if(netNow.Drive==NetDrive.Stopped)return netNow.Count>0 ?
@@ -203,7 +209,7 @@ namespace Minnow
             string cue=stale ? null : netNow.Slack!=0 ? "Slack piling up" : netNow.InReach!=0 ? "Marker alongside" : null;
             if(cue!=null)Tile(16,96,width,32,cue,netNow.Slack!=0?honey:seaGlass,DeckIcon.None,16);
             if(!stale && !rescue && AtNetControl && activeGesture==0 && !self.Holding)
-                Tile(16,cue==null?96:134,width,32,"LMB  Pay out    Shift + LMB  Recover",seaGlass,DeckIcon.None,16);
+                Tile(16,cue==null?96:134,width,32,HaulNow?.Phase>=HaulPhase.Pursing ? "Shift + LMB  Haul" : "LMB  Pay out    Shift + LMB  Recover",seaGlass,DeckIcon.None,16);
             else if(NetGear.Reach(self,false) && netNow.Drive!=NetDrive.Stopped && netNow.Drive!=NetDrive.Cut)
                 Tile(16,cue==null?96:134,width,32,"X  Emergency stop",honey,DeckIcon.None,16);
             else if(!stale && cue==null && netNow.Owner==0 && netNow.Count==0 && netNow.Drive==NetDrive.Brake)

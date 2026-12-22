@@ -70,4 +70,62 @@ namespace Minnow
             return Full ? NetOrder.Recover:NetOrder.Pay;
         }
     }
+
+    // Scripted deckhand for a whole net set: works the winch, hooks the marker, scoops, carries and ices.
+    // Used by the net tests and the two-window drill in development builds. Never used in normal play.
+    // It sees only what a player's screen shows, so a stuck script means a missing prompt or lost state.
+    public sealed class NetCrew
+    {
+        public static readonly V Well=new V(-.75f,0,-3.4f),Chest=new V(-.8f,0,-.35f); // Places to stand, deck metres.
+        public bool Done {get;private set;} // The set is over: net home and every fish iced.
+        bool set;   // The ring has been closed in this set.
+        int wait;   // Ticks before the next action, about the pace of a careful player.
+
+        // Next movement and winch keys for the deckhand, and at most one order.
+        // self: the deckhand. slot: their crew slot, 0-5. drive, load, mine: winch state, pull in newtons, and whether they hold it.
+        // ready: marker close enough to hook. s: last received catch. cargo: totes on deck. ice: chest open.
+        // order: winch order to send, if any. act: catch order, or None. openIce: press E on the closed chest instead.
+        public Command Deckhand(int seq,Sailor self,int slot,NetDrive drive,float load,bool mine,bool ready,HaulState s,int cargo,bool ice,
+            out NetOrder? order,out HaulAct act,out bool openIce)
+        {
+            order=null;act=HaulAct.None;openIce=false;
+            var cmd=new Command{Seq=seq,Yaw=self.Yaw,Pitch=self.Pitch};
+            if(wait>0)wait--;
+            if(self.Mode!=Mode.Deck || s==null || Done)return cmd;
+            set|=s.Phase>=HaulPhase.Pursing;
+            bool carry=s.Held[slot]>0,winch=false; // carry: fish in hand. winch: the next job is at the lever.
+            V stand,look;
+            if(carry){stand=Chest;look=IceStation.Opening;}
+            else if(s.OnDeck.Count>0){look=s.OnDeck[0].Spot;stand=look+V.UnitX*.5f;}
+            else if(s.InWell>0 || s.Scoop>0 || s.Phase==HaulPhase.Pocket && s.Pocket>0){stand=Well;look=NetHaul.Well;}
+            else {winch=true;stand=NetDrill.Feet;look=NetGear.Lever;Done=set && s.Phase==HaulPhase.Ready;}
+            V step=stand-self.Pos;step.Y=0; // Way still to walk.
+            if(step.Length()>.12f)
+            {
+                cmd.Yaw=Soundings.Bearing(step);cmd.Z=MathF.Min(1,step.Length()*2);cmd.Pitch=0;return cmd;
+            }
+            V d=look-self.Pos-V.UnitY*(self.Height-.15f); // From the eyes to the thing being worked on.
+            cmd.Yaw=Soundings.Bearing(d);
+            cmd.Pitch=Math.Clamp(-MathF.Atan2(d.Y,MathF.Sqrt(d.X*d.X+d.Z*d.Z))*180/MathF.PI,-83,83);
+            // Holding the lever over. Shift hauls once the ring is closed.
+            if(winch && mine && !ready)cmd.Keys=s.Phase>=HaulPhase.Pursing?Buttons.Reel|Buttons.Sprint:Buttons.Reel;
+            // Act on the view already sent, as the host checks the same direction.
+            if(Done || wait>0 || MathF.Abs(Danger.Delta(cmd.Yaw,self.Yaw))>3 || MathF.Abs(cmd.Pitch-self.Pitch)>3)return cmd;
+            if(winch)
+            {
+                if(!mine)order=drive==NetDrive.Stopped?NetOrder.ResetStop:NetOrder.Claim;
+                else if(ready && s.Phase==HaulPhase.Setting)order=NetOrder.Hook;
+                else if(drive==NetDrive.Brake && load<3200 && s.Powered && !s.Overboard)order=s.Phase>=HaulPhase.Pursing?NetOrder.Recover:NetOrder.Pay;
+                if(order!=null)wait=25;
+                return cmd;
+            }
+            HaulGuide.Find(self,s,slot,cargo,ice,out act,out var take,out _);
+            openIce=carry && !ice;
+            // At the well: tip only a steady scoop, and carry fish away while waiting for it.
+            if(act==HaulAct.Tip && MathF.Abs(s.Sway)>NetHaul.Steady || act==HaulAct.Scoop && s.InWell>NetHaul.WellFish-NetHaul.ScoopFish)act=HaulAct.None;
+            if(act==HaulAct.None && !carry && s.Scoop==0)act=take;
+            if(openIce || act!=HaulAct.None)wait=25;
+            return cmd;
+        }
+    }
 }

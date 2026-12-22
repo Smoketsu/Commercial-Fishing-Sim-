@@ -84,7 +84,8 @@ namespace Minnow
                         Solid(w/2-3,h/2-3,6,6,deep);
                         Solid(w/2-2,h/2-2,4,4,paper);
                     }
-                    if(netPractice && !rescue)hint=NetHint(self,hint);
+                    if(NetAboard && !rescue)hint=NetHint(self,hint);
+                    if(dock==null && !rescue)hint=HaulHint(self,hint);
                     if(dock==null && !rescue)hint=LineHint(self,hint);
                     bool drawn=ActionHint(hint,progress);
 #if DEVELOPMENT_BUILD
@@ -94,7 +95,7 @@ namespace Minnow
                     if(!rescue && !sealing && free && dock==null)
                     {if(Powered && nearStation>=0)BoardHud(w,h);else WorkHud(self,w,h);}
                 }
-                if(netPractice && !summary)NetHud(self,w,rescue);
+                if(NetAboard && !summary){NetHud(self,w,rescue);HaulHud(w);}
                 if(!summary)LineHud(w,h);
                 if(showGauges)DrawGauges(w,h);
                 if(!focus && !wheel && !chartOpen)Guidance(self,w,h);

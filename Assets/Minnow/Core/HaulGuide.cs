@@ -15,6 +15,7 @@ namespace Minnow
         public HaulPhase Phase;
         public byte Purse;                  // Percent of the bottom drawn shut.
         public byte Pocket,Scoop,Mackerel,Herring; // Fish in the pocket, in the scoop, and of each kind in the well.
+        public byte ScoopHerring;           // How many fish in the scoop are herring. The rest are mackerel.
         public byte Lift;                   // Scoop's progress to the well. NetHaul.LiftTicks means it hangs there.
         public float Sway;                  // Scoop's distance from the middle of the well, metres.
         public byte Boxes,IcedMackerel,IcedHerring;
@@ -35,7 +36,7 @@ namespace Minnow
             var s=new HaulState{Tick=tick,Sea=sea,Phase=phase,Purse=(byte)(h.Rig.Purse*100),
                 Pocket=(byte)(seen?h.Count(Berth.Pocket):0),Scoop=(byte)h.Count(Berth.Scoop),
                 Mackerel=(byte)h.Count(Berth.Well,MarketFish.Mackerel),Herring=(byte)h.Count(Berth.Well,MarketFish.Herring),
-                Lift=(byte)h.Lift,Sway=h.Sway,Boxes=(byte)h.Boxes,IcedMackerel=(byte)h.Mackerel,IcedHerring=(byte)h.Herring,
+                ScoopHerring=(byte)h.Count(Berth.Scoop,MarketFish.Herring),Lift=(byte)h.Lift,Sway=h.Sway,Boxes=(byte)h.Boxes,IcedMackerel=(byte)h.Mackerel,IcedHerring=(byte)h.Herring,
                 RoomMackerel=(byte)h.Room(MarketFish.Mackerel),RoomHerring=(byte)h.Room(MarketFish.Herring),
                 Escaped=(byte)(phase>=HaulPhase.Gathering?Math.Min(255,h.Escaped):0),
                 Powered=h.Powered,Overboard=h.Overboard,Spare=(short)h.Spare};
@@ -47,7 +48,7 @@ namespace Minnow
         {
             using var buffer=new MemoryStream(256);using var w=new BinaryWriter(buffer);
             w.Write(Tick);w.Write(Sea);w.Write((byte)Phase);w.Write(Purse);w.Write(Pocket);w.Write(Scoop);w.Write(Mackerel);w.Write(Herring);
-            w.Write(Lift);w.Write(Sway);w.Write(Boxes);w.Write(IcedMackerel);w.Write(IcedHerring);w.Write(RoomMackerel);w.Write(RoomHerring);
+            w.Write(ScoopHerring);w.Write(Lift);w.Write(Sway);w.Write(Boxes);w.Write(IcedMackerel);w.Write(IcedHerring);w.Write(RoomMackerel);w.Write(RoomHerring);
             w.Write(Escaped);w.Write(Powered);w.Write(Overboard);w.Write(Spare);
             for(int i=0;i<6;i++){w.Write(Held[i]);w.Write((byte)HeldKind[i]);}
             w.Write((byte)OnDeck.Count);
@@ -58,7 +59,7 @@ namespace Minnow
         {
             using var r=new BinaryReader(new MemoryStream(data));
             var s=new HaulState{Tick=r.ReadInt32(),Sea=r.ReadInt32(),Phase=(HaulPhase)r.ReadByte(),Purse=r.ReadByte(),Pocket=r.ReadByte(),
-                Scoop=r.ReadByte(),Mackerel=r.ReadByte(),Herring=r.ReadByte(),Lift=r.ReadByte(),Sway=r.ReadSingle(),Boxes=r.ReadByte(),
+                Scoop=r.ReadByte(),Mackerel=r.ReadByte(),Herring=r.ReadByte(),ScoopHerring=r.ReadByte(),Lift=r.ReadByte(),Sway=r.ReadSingle(),Boxes=r.ReadByte(),
                 IcedMackerel=r.ReadByte(),IcedHerring=r.ReadByte(),RoomMackerel=r.ReadByte(),RoomHerring=r.ReadByte(),
                 Escaped=r.ReadByte(),Powered=r.ReadBoolean(),Overboard=r.ReadBoolean(),Spare=r.ReadInt16()};
             for(int i=0;i<6;i++){s.Held[i]=r.ReadByte();s.HeldKind[i]=(MarketFish)r.ReadByte();}
