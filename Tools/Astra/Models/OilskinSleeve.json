@@ -1,0 +1,13 @@
+{
+  "requests": [
+    "One empty forearm sleeve of an oilskin jacket, standing upright on its wide elbow end. 0.42 m high, 0.19 m across at the elbow, narrowing to 0.14 m at the wrist. Soft compression folds near the elbow, one welded seam along the underside, a white reflective band 25 mm wide near the wrist, and an elastic storm cuff. Open at both ends with real fabric thickness. No hand, no glove. Photorealistic commercial fishing oilskins, seen from half a metre away in first person. Heavy yellow PVC-coated fabric, wet and slightly glossy, with creases, fish slime, salt marks and grey scuffs on the outer edge."
+  ],
+  "tris": 10000,
+  "stats": {
+    "triangles": 9972,
+    "width_m": 0.19,
+    "depth_m": 0.184,
+    "height_m": 0.42,
+    "base_z_m": 0.0
+  }
+}
