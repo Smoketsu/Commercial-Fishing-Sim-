@@ -415,7 +415,10 @@ namespace Minnow
                 for(int i=0;i<12;i++)Bar("191E22",Rim(i),Rim(i+1),.27f,.24f);
                 Bar(Metal,centre+Y*.46f,centre+Y*.75f+Z*.19f,.075f);
             }
-            // Small insulated site office, covered fuel rack and two breakwater storehouses.
+        }
+        // Site office and two storehouses.
+        void Stores()
+        {
             Shed(121,232,2.6f,19,12,5.2f,3.3f,"547267","374044");
             Shed(151,223,2.6f,22,11,4.5f,2.2f,"607E8C","374044");
             Shed(128,366,2.6f,10,8,4,2.2f,Red,"374044");
@@ -474,6 +477,10 @@ namespace Minnow
                 Box(i%3==0?"87462D":"C3AC8D",190.066f,h,z,.022f,.03f+.132f*(float)rng.NextDouble(),.025f+.09f*(float)rng.NextDouble());
             }
         }
-        public BellPort(){Works();Apron();Slip();Town();Frontage();Strand();Wall();Details();Yard();}
+        public BellPort(){Works();Apron();Slip();Town();Frontage();Strand();Wall();Details();Stores();Yard();}
+        // The working gear on the apron and slip without buildings, town or land, which BellArt draws instead.
+        // gear: only there to tell this constructor from the others.
+        BellPort(string gear){Apron();Slip();Details();Yard();}
+        public static BellPort Gear()=>new BellPort("gear");
     }
 }
