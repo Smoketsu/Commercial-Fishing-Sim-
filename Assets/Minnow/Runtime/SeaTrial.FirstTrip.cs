@@ -29,7 +29,7 @@ namespace Minnow
         {
             if(!Guided)return null;
             var step=GuideStep;
-            if(lessons.See(step,latest.Epoch,board,latest.Fishing.Hold.Slots))PlayerPrefs.SetInt(TipPref,lessons.Marks);
+            if(lessons.See(step,latest.Epoch,board,latest.Fishing.Hold))PlayerPrefs.SetInt(TipPref,lessons.Marks);
             return lessons.Known(step)?(TripStep?)null:step;
         }
         // The next step at sea, one line at the top right. w: screen width in readout units.
