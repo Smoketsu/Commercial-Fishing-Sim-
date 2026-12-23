@@ -66,7 +66,7 @@ namespace Minnow
                 GUI.enabled=enabled;
             }
             Buy(Gear.Boots,50,"Grip boots    /    20% less shove from a severe squall");
-            Buy(Gear.Coat,75,"Insulated coat    /    5 extra seconds overboard");
+            Buy(Gear.Coat,75,"Insulated coat    /    Back on deck 5 seconds sooner");
         }
 
         void BuoyView()

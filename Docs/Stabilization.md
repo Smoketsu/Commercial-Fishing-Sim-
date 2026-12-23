@@ -11,7 +11,7 @@
 
 | Day | Exercise | Expected |
 | --- | --- | --- |
-| 1 | Select jobs, sail out, work a school, return, tie up, hold H, review and sign. Pay one player at least $75. Buy the coat. | First sales count once, the wallet pays, and the wearer has 40 seconds of exposure on day two. |
+| 1 | Select jobs, sail out, work a school, return, tie up, hold H, review and sign. Pay one player at least $75. Buy the coat. | First sales count once, the wallet pays, and the wearer is back on deck after 30 seconds in the water on day two. |
 | 2 | Let an unpumped leak sink the boat. Disconnect the guest captain during the tug shot. Rejoin with the same guest profile during the tow. | Returning guests see the current shot or the settled desk. One loss, no sale, earlier credit retained. An eligible mate or the host can sign. Confirm the returning captain needs reappointment. |
 | 3 | Reappoint the guest, depart, catch and sell. Compare all receipts and wallets before and after relaunch. | Exactly three days. Cleared or failed matches eligible sales. A failed company resets run training and gear while retaining best levels. |
 

@@ -30,7 +30,8 @@ namespace Minnow
         int Rank(int i,Talent skill)=>i<0 ? 0:Duties[i]?.Skills.Bonus(skill)??0;
         bool Equipped(int i,Gear item)=>i>=0 && Duties[i]?.Skills.Has(item)==true;
         public int DockRank=>Pilot==0 ? 0:Rank(Find(Pilot),Talent.SoftDock);
-        public int ExposureLimit(int i)=>Danger.Exposure+(Equipped(i,Gear.Coat) ? 250:0);
+        // Ticks in the water before crew slot i is put back on deck. The coat makes that 5 seconds sooner.
+        public int ExposureLimit(int i)=>Danger.Exposure-(Equipped(i,Gear.Coat) ? 250:0);
         void ResetWork()
         {
             Array.Clear(Duties,0,6);

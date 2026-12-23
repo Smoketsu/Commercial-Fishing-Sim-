@@ -54,7 +54,7 @@ namespace Minnow
             {
                 if(k.f2Key.wasPressedThisFrame)
                 {
-                    ReturnDrill(k.leftShiftKey.isPressed ? ReturnKind.Wipe:k.leftCtrlKey.isPressed ? ReturnKind.Late:ReturnKind.Sinking);
+                    ReturnDrill(k.leftCtrlKey.isPressed ? ReturnKind.Late:ReturnKind.Sinking);
                     return;
                 }
                 if(k.f4Key.wasPressedThisFrame) Drill(false);
@@ -77,7 +77,8 @@ namespace Minnow
             }
         }
 
-        string TimeLeft(Sailor s)=>latest.Risk.Enabled==0?"":$" · {Mathf.Max(0,ExposureFor(s.Id)-s.Exposed+49)/50}s"+
+        // Seconds until the game puts swimmer s back on deck. lead: the words in front of the number.
+        string TimeLeft(Sailor s,string lead=" · ")=>$"{lead}{Mathf.Max(0,ExposureFor(s.Id)-s.Exposed+49)/50}s"+
             (s.Mode==Mode.Towed && latest.Risk.Hauling!=0?" paused":"");
 
         int DangerHud(Sailor self,float width,float height,out int others)
@@ -92,7 +93,7 @@ namespace Minnow
                 y+=45;
             }
             if(Danger.Wet(self.Mode))
-                Notice((self.Mode==Mode.Towed?"On line":"Overboard · Swim to stern ladder")+TimeLeft(self),signalRed);
+                Notice((self.Mode==Mode.Towed?"On line":"Overboard · Swim to stern ladder")+TimeLeft(self," · Back on deck in "),signalRed);
             DepthNotice(Notice);
             if(water.Critical>0)
                 Notice($"Sinking in {(Bilge.Grace-water.Critical+49)/50}s · Pump below 100"+(water.Holes==3?" and patch":""),signalRed,1-water.Critical/(float)Bilge.Grace);

@@ -130,7 +130,6 @@ The chart needs moving schools, so it works in a company or **Moving grounds see
 | Hold B at the open stern hatch | Clear a blocked cooling intake |
 | F near the cargo tote | Pick it up. Left click throws it |
 | O when aground | Call the rescue launch, which [tows the boat to deep water](Docs/Shallow-Water.md) |
-| T as a ghost | Point out a nearby leak or loose tote |
 | Space during a tow or return | Skip it, host only |
 
 **Try a rescue.** With the boat stopped, walk aft through the gap between the orange ladder handles, swim back to the ladder and press E. For a team rescue, take the orange ring at the starboard stern and throw it toward the swimmer, who presses E to grab it. A deckhand then holds left mouse at the rack until the swimmer climbs aboard.

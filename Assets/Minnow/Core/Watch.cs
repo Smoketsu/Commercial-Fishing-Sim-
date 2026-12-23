@@ -69,7 +69,6 @@ namespace Minnow
             if(i<0 || id==0) return default;
             Release(id);
             var s=Crew[i];
-            if(s.Mode!=Mode.Ghost) away=RejoinTicks;
             s.Patch=s.Repair=0;
             s.Hands=default;
             if(s.Mode==Mode.Helm) s.Board(Deck.Pilot);
@@ -83,7 +82,7 @@ namespace Minnow
         public void Leave(ulong id)=>ReleaseSeat(id);
         public void Reset()
         {
-            Risk=default;Threat=default;away=0;
+            Risk=default;Threat=default;
             NetRig?.Reset();
             ResetWork();ResetGround();
             ResetFishing();

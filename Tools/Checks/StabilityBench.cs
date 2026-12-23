@@ -50,7 +50,7 @@ static class StabilityBench
             Need(p.Depart(captain,p.Book.Revision),"Guest departure");
             w.StartTrip(p.Book.Last.Seed);
             for(int i=0;i<size;i++) w.Duties[i]=p.WorkFor(w.Crew[i].Id);
-            if(day>1) Need(w.ExposureLimit(1)==Danger.Exposure+250,"Lost coat");
+            if(day>1) Need(w.ExposureLimit(1)==Danger.Exposure-250,"Lost coat");
             w.Crew[1].Board(Deck.Pilot);w.Act(1,ActionKey.Use,f);
             Need(w.Pilot==captain,"Helm");
             w.Crew[0].Board(Deck.Hatch);w.Act(0,ActionKey.OpenHatch,f);

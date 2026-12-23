@@ -103,8 +103,8 @@ namespace Minnow
                     GUILayout.Space(8);
                     GUILayout.Label("Mackerel    $25 fresh    /    $20 after 4 min    /    $12.50 after 8 min    ·    Ice locks the grade");
                     GUILayout.Label("21 min at sea. Check the chart and watch for diving gulls. Return below 2 kn. M ties the lines. Hold H to sell.");
-                    GUILayout.Label("Late return pays half for latched boxes. A sinking or wipe loses all catch. Neither earns credit.");
-                    GUILayout.Label("N monitors helm, chart or open hatch. B clears intake. Q braces. Open the stern hatch for P pump and T patches. Rescue swimmers within 35 s.");
+                    GUILayout.Label("Late return pays half for latched boxes. A sinking loses all catch. Neither earns credit.");
+                    GUILayout.Label("N monitors helm, chart or open hatch. B clears intake. Q braces. Open the stern hatch for P pump and T patches. Swimmers are back on deck after 35 s.");
                     if(replay)
                     {
                         GUILayout.Label($"<b>Replay day {b.Last.Day}</b> with everyone connected now. Original target and seed. Mid-trip cargo resets.");
@@ -243,7 +243,7 @@ namespace Minnow
             GUILayout.Label($"<b>DAY {d.Day}     {result}     /     {d.Ticks/50/60:00}:{d.Ticks/50%60:00} at sea</b>");
             for(int i=0;i<d.Awards.Length;i++)
                 GUILayout.Label($"{b.Label(d.Crew[i])}    +{d.Awards[i]%1000} XP    {Training.Names[d.Awards[i]/1000]}");
-            if(wreck) GUILayout.Label("Tug returned the boat. All catch lost. Everyone revived. Previous quota credit stands.");
+            if(wreck) GUILayout.Label("Tug returned the boat. All catch lost. Previous quota credit stands.");
             GUILayout.Label($"Opening ${d.Opening}     Sale +${d.Gross}     Quota +${d.Credit}     Before wages ${d.Opening+d.Gross}");
             GUILayout.Label($"<b>{d.Deposited} deposited</b>    /    Fresh value ${d.FreshCents/100f:F2}    /    Grade loss ${d.GradeLossCents/100f:F2}    /    Trip loss ${d.OnTimeValue-d.Gross}");
             for(int k=0;k<=d.Boxes.Length;k++)

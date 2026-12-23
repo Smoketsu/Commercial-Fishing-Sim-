@@ -48,7 +48,7 @@ namespace Minnow
             return null;
         }
         int DockSkill=>SkillsOf(latest.Pilot)?.Bonus(Talent.SoftDock)??0;
-        int ExposureFor(ulong id)=>Danger.Exposure+(SkillsOf(id)?.Has(Gear.Coat)==true ? 250:0);
+        int ExposureFor(ulong id)=>Danger.Exposure-(SkillsOf(id)?.Has(Gear.Coat)==true ? 250:0);
         public Company Ledger=>board;
 
         void PrepareProfile()

@@ -297,7 +297,7 @@ namespace Minnow
                 SetFront();
                 if(company==null && sim.Risk.End!=Loss.None)
                 {
-                    ReturnDrill(sim.Risk.End==Loss.Flood ? ReturnKind.Sinking:ReturnKind.Wipe);
+                    ReturnDrill(ReturnKind.Sinking);
                     pose=vessel.Pose;
                 }
                 else if(company!=null && company.Tick(sim.Fishing,sim.Risk.End))

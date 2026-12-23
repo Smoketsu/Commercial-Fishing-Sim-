@@ -23,7 +23,7 @@ Use `feature/0.9-full-loop` based on [the 0.8.1 merge](https://github.com/Smoket
 | N held | Moving helm or open engine hatch | Monitor a working station. The first eligible operator retains the station while holding the control. |
 | E then hold B | Stern service hatch | Clear a fouled intake. E opens the hatch. Throttling back also cools the engine. Watch for a half-speed redline. |
 | B | At either rail | Hook the orange test buoy near the inlet at world X 6, Z −12. Its baseline reach is 2.5 m. This empty buoy exercises hook reach once per trip without generating a catch. |
-| V held | With mic enabled | Crew radio replaces proximity audio. Ghosts use radio and the existing T warning. |
+| V held | With mic enabled | Crew radio replaces proximity audio. |
 | F1 | At sea | Enable or disable capture, mute individual speakers or set playback volume. F3 toggles diagnostics. |
 | F2, F4, F5 | Host practice | [Preview recovery or exercise the storm](Recovery.md#run-the-sequence). Practice cannot award company XP or spend cash. |
 
@@ -40,9 +40,9 @@ Training follows the selected job across every station. A different crew member 
 
 One choice per job, up to four ranks. Total cost by rank is 1, 2, 4 and 6 ordinary points. Rank selection replaces the previous pick. Refunds are free. Level 2 unlocks at 60 XP. Further rows remain out of scope. Two or three trips will generally expose only the lower ranks. The level-20 signature point stays reserved.
 
-Each active minute earns 4 XP. Add 8 for each of two distinct contributions, then apply the lower of 100 and five times active minutes, rounded down. Activities include steering, movement on deck, reeling, monitoring, repairs and ghost warnings. The prototype bridges three seconds between work inputs. It excludes time inside the berth. Contribution types include lifting a catch, stowing a box, a repair, clearing an intake, an acted-on ghost warning, or marking a school from which a fish is deposited within 30 seconds. Host activity belongs to the manifest seat through reconnects. The receipt saves XP and job together, including after a tow. A lost contract resets learned jobs and kit while retaining best levels in that company's final record.
+Each active minute earns 4 XP. Add 8 for each of two distinct contributions, then apply the lower of 100 and five times active minutes, rounded down. Activities include steering, movement on deck, reeling, monitoring and repairs. The prototype bridges three seconds between work inputs. It excludes time inside the berth. Contribution types include lifting a catch, stowing a box, a repair, clearing an intake, an acted-on ghost warning, or marking a school from which a fish is deposited within 30 seconds. Host activity belongs to the manifest seat through reconnects. The receipt saves XP and job together, including after a tow. A lost contract resets learned jobs and kit while retaining best levels in that company's final record.
 
-The GDD's $50 boots and $75 coat spend personal wages. The prototype gives boots 20% less severe-wave shove and the coat five extra seconds of exposure. The service intake fouls at 70% heat. Above 90% throttle, heat builds faster when fouled. Redline doubles the speed used in the drag calculation to halve steady top speed until heat drops below 75%. These effect sizes, sonar depths, order timing and activity thresholds need playtesting.
+The GDD's $50 boots and $75 coat spend personal wages. The prototype gives boots 20% less severe-wave shove and the coat puts its wearer back on deck five seconds sooner. The service intake fouls at 70% heat. Above 90% throttle, heat builds faster when fouled. Redline doubles the speed used in the drag calculation to halve steady top speed until heat drops below 75%. These effect sizes, sonar depths, order timing and activity thresholds need playtesting.
 
 ## Network and save checks
 
