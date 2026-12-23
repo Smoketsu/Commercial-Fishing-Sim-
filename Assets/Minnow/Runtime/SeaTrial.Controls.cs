@@ -7,7 +7,7 @@ namespace Minnow
     {
         string address="127.0.0.1",port="7777",joinPort="7777"; // Host to join, the port this player hosts on, and that host's port.
         float orbitHeight=24;
-        bool waiting,voiceSettings,menu,stats=false,jump,exterior,wasLocal=true,atHelm; // wasLocal: yaw was measured from the bow in the last frame.
+        bool waiting,voiceSettings,menu,stats=false,jump,exterior,wasLocal=true,atHelm,riding; // wasLocal: yaw was measured from the bow in the last frame. riding: they were water skiing in it.
         float pitch,yaw,fov,sensitivity,roll,fps,eyeHeight=1.63f;
         static void Lock() {Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}
         static void Unlock() {Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
@@ -237,8 +237,9 @@ namespace Minnow
                 wasLocal=s.FromBow;
             }
             if (s.Mode==Mode.Helm && !atHelm) yaw=pitch=0;
-            atHelm=s.Mode==Mode.Helm;
-            if (!atHelm && s.Mode!=Mode.Ski) exterior=false;
+            if (s.Mode==Mode.Ski && !riding) yaw=pitch=0; // Towards the boat, so A and D are the right way round.
+            atHelm=s.Mode==Mode.Helm;riding=s.Mode==Mode.Ski;
+            if (!atHelm && !riding) exterior=false;
             eyes.fieldOfView=fov;
             if (exterior)
             {

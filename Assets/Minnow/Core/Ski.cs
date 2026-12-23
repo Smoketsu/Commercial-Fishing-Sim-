@@ -20,7 +20,7 @@ namespace Minnow
     //   MissingGrip  the last fish grabbed, its number plus 1, so that one is gone.
     public static class Ski
     {
-        const float Rope=12,Longer=2.5f;  // Metres of rope, and how much more the second and third rider get.
+        const float Rope=17,Longer=2.5f;  // Metres of rope, and what two steps of the six lengths add.
         const float Out=.5f,In=4;         // Rope paid out as a share of the boat's speed, so it stays tight, and reeled in, m/s.
         const float Aboard=1.6f;          // Metres of rope left at which the rider climbs the ladder.
         public const float Least=3;       // Boat speed needed to start or stand up, m/s. About 6 knots.
@@ -42,11 +42,11 @@ namespace Minnow
         const float Lane=6;               // Fish leap at most this far to either side of the middle, metres.
         public const float Reach=2.4f; // Metres at which a fish can be grabbed.
 
-        public static float Length(ulong id)=>Rope+id%3*Longer; // Different ropes keep two riders apart.
+        public static float Length(ulong id)=>Rope+id%6*Longer*.5f; // Different ropes keep riders apart.
         // Where the rope is made fast, deck metres: over the stern ladder.
         public static V Cleat=>new V(Deck.Ladder.X,1.15f,Deck.Ladder.Z);
         public static bool Down(Sailor s)=>s.Recovery>0;
-        public static bool Ready(Frame f)=>Fishery.Flat(f.Velocity).Length()>=Least;
+        public static bool Ready(Frame f)=>V.Dot(f.Velocity,f.Direction(V.UnitZ))>=Least; // Going ahead, never astern.
         public static bool Paid(Sailor s)=>s.Rescue==0 && s.Progress>Length(s.Id)-.5f; // The whole rope is out.
 
         static V Turn(V p,float degrees)
@@ -60,7 +60,7 @@ namespace Minnow
 
         public static string Prompt(Sailor s,Frame f)=>
             s.Rescue!=0 ? "E  Let the rope out" :
-            Down(s) ? (Ready(f) ? "Space  Stand up":"The boat is too slow")+"     E  Reel in" :
+            Down(s) ? (!Ready(f) ? "The boat is too slow     ":s.Recovery>Dunk ? "Space  Stand up     ":"")+"E  Reel in" :
             s.SignalTicks<500 ? "A/D  Carve     Space  Jump" : s.SignalTicks<900 ? "C  Camera     E  Reel in" : "E  Reel in";
 
         public static void Start(ref Sailor s,Frame f)

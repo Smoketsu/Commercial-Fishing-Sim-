@@ -50,7 +50,7 @@ namespace Minnow
         string SkiHint(Sailor self,float w)
         {
             if(self.Lift>0)Tile(w/2-60,71,120,40,self.Lift.ToString(),honey,DeckIcon.Fish,23);
-            return !Ski.Down(self) && Ski.Fish(self,latest.Hull,out var at,out _) && V.Distance(at,self.Pos+V.UnitY)<Ski.Reach+1 ? "LMB  Grab the fish":Ski.Prompt(self,latest.Hull);
+            return !Ski.Down(self) && Ski.Fish(self,latest.Hull,out var at,out _) && V.Distance(at,self.Pos+V.UnitY)<Ski.Reach ? "LMB  Grab the fish":Ski.Prompt(self,latest.Hull);
         }
 
         // Skiers are kept level with the water. Before drawing, this puts them on the waves of this screen. self: this player as drawn.
