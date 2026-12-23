@@ -249,6 +249,7 @@ namespace Minnow
             ClearPower();sim.Leave(PracticeId); sim.Reset();
             if(dynamicPractice){Moor(true);sim.EnableGrounds(practiceSeed);}
             else {vessel.ResetAtSea(true);previous=vessel.Pose;}
+            ocean.Settle();
             epoch++;
         }
         void FixedUpdate()
@@ -382,6 +383,7 @@ namespace Minnow
                 ocean.LocalSea(cell.Sea(location),cell.Rain(location)*cell.Exposure(location));
             }
             if(older.Tick==0 || older.Epoch!=snap.Epoch)ocean.Follow(snap.OceanTime,true);
+            if(older.Epoch!=snap.Epoch || older.RecoveryClock.Active && !snap.RecoveryClock.Active)ocean.Settle();
             ObservePresence(snap);
             var old=predicted;
             predicted=snap.Get(Me); predictionHull=snap.Hull;
@@ -482,7 +484,7 @@ namespace Minnow
             if(stalled){ocean.ReleaseClock();if(ocean.contact)ocean.contact.Clear();}
             else if(!net.IsServer)ocean.Follow(Mathf.Lerp(older.OceanTime,latest.OceanTime,alpha),false);
             Sailor self=net.IsServer || predicted.Mode==Mode.Held ? display.Get(Me) : predicted;
-            if (self.Id==0) {if(ocean.contact)ocean.contact.Clear();return;}
+            if (self.Id==0) {if(ocean.contact)ocean.contact.Clear();strikeWave?.Hide();return;}
             if(ocean.contact && display.DayClock>=0 && !stalled)
             {
                 float clock=(older.Tick+(latest.Tick-older.Tick)*alpha)*Motor.Dt;

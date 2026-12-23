@@ -18,6 +18,8 @@ namespace Minnow
         bool interacts,overridden;
         int skyType;
         float previousExposure;
+        float seenEV,seenAt;    // Sky EV at the last call, and the game time it last changed.
+        float drawnEV,nextDraw; // Sky EV the reflections were last asked to match, and the earliest game time to ask again.
         bool exposureOverride;
 
         public void Show(Ocean ocean,float seconds)
@@ -40,18 +42,26 @@ namespace Minnow
                 {
                     sky=profile.Add<PhysicallyBasedSky>();
                     sky.updateMode.Override(EnvironmentUpdateMode.Realtime);
-                    sky.updatePeriod.Override(8f);
                 }
                 previousExposure=sky.exposure.value;
                 exposureOverride=sky.exposure.overrideState;
                 data.interactsWithSky=true;
             }
             sun.transform.rotation=Quaternion.LookRotation(-InletSun.Direction(seconds).U(),Vector3.up);
-            // Reuse the ocean's gradient in dense fog and squalls. Keep the solar
-            // direction advancing behind cloud cover so clearings stay in phase.
+            // One sky from clear to full rain. Swapping to the gradient sky part way made the whole
+            // sky, the reflections and the shadows' color jump in a single frame.
             float ev=gradient.exposure.value;
-            environment.skyType.Override(ev<9.55f?skyType:(int)SkyType.PhysicallyBased);
-            sky.exposure.Override(ev-10);
+            environment.skyType.Override((int)SkyType.PhysicallyBased);
+            sky.exposure.Override(StormLight.SkyLift(ev,-sun.transform.forward.y));
+            sky.colorSaturation.Override(1-.75f*StormLight.Cover(ev)); // Gray under cloud.
+            // Reflections and ambient light follow every 8 s, which shows as steps while a storm comes or goes.
+            // So refresh once for every visible step in the sky, and once more when it has settled.
+            if(ev!=seenEV){seenEV=ev;seenAt=Time.time;}
+            float moved=Mathf.Abs(ev-drawnEV); // EV the reflections are behind.
+            bool draw=Time.time>=nextDraw && (moved>.02f || moved>0 && Time.time-seenAt>.5f);
+            if(draw){drawnEV=ev;nextDraw=Time.time+.1f;}
+            sky.updatePeriod.Override(8f);
+            if(draw && RenderPipelineManager.currentPipeline is HDRenderPipeline pipeline)pipeline.RequestSkyEnvironmentUpdate();
         }
 
         public void Restore()
@@ -63,6 +73,7 @@ namespace Minnow
             {
                 sky.exposure.value=previousExposure;
                 sky.exposure.overrideState=exposureOverride;
+                sky.colorSaturation.Override(1);
             }
             if(environment)
             {

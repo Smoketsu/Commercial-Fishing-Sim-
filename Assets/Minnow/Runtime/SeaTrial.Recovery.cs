@@ -22,6 +22,7 @@ namespace Minnow
             vessel.ResetAtSea(false);
             previous=vessel.Pose;
             ReturnWeather();
+            ocean.Settle();
             epoch++;
             return true;
         }
@@ -45,6 +46,7 @@ namespace Minnow
             skipReturn=false;
             returnClock=default;
             ReturnWeather();
+            ocean.Settle();
             if(company==null) ResetTrial();
         }
 

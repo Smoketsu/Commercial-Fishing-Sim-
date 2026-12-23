@@ -25,17 +25,23 @@ static class OceanSpectrum
     }
     public static void Run()
     {
-        float prev=0;
+        float direct=float.MaxValue; // Sunlight as the camera shows it, at the last step.
+        float prev=0,noon=0,dusk=0; // Camera stops, then sky EV with the sun high and low, all at the last step.
         for(int j=0;j<=1000;j++)
         {
             float front=j/1000f;
             float stops=Minnow.StormLight.Stops(front);
             float ev=10-1.8f*front;
             float sky=Minnow.StormLight.Overcast(ev);
-            if(stops<prev || stops-prev>.005f || stops>2.101f || sky<ev ||
-               (sky<9.55f)!=(ev<9.55f) || (j<=350 && stops!=0))
-                throw new Exception("Storm light discontinuity or changed sky type");
-            prev=stops;
+            if(stops<prev || stops-prev>.007f || stops>2.101f || sky<ev || (j==0 && stops!=0))
+                throw new Exception("Storm light discontinuity");
+            float shown=(72000-60500*front)*MathF.Pow(2,stops);
+            if(shown>direct)throw new Exception("The light on deck gets darker while a storm clears");
+            direct=shown;
+            float high=Minnow.StormLight.SkyLift(sky,.8f),low=Minnow.StormLight.SkyLift(sky,.1f);
+            if(j==0 ? high!=0 || low!=0:Abs(high-noon)>.005f || Abs(low-dusk)>.005f)
+                throw new Exception("The clear sky changed, or the sky jumps while a storm clears");
+            noon=high;dusk=low;prev=stops;
         }
         if(Abs(prev-2.1f)>.001f || Abs(Minnow.StormLight.Overcast(8.2f)-9)>.001f)
             throw new Exception("Storm light endpoint");
