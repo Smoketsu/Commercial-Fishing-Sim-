@@ -125,6 +125,7 @@ namespace Minnow
     public sealed class Navigator
     {
         public const float Near=20; // Metres from a marker that count as reaching it.
+        const float AtMarker=7;      // Metres that count even when land lies between the boat and the marker after it.
         public PlotState Display;
         internal IPracticeWater Water;
         bool Leg(V a,V b,float pad=6.3f)=>Water?.Leg(a,b,pad)??Soundings.Leg(a,b,pad);
@@ -163,7 +164,9 @@ namespace Minnow
         {
             int tick=Display.Tick=sea.Tick;
             V boat=Fishery.Flat(f.Origin);
-            if(Display.Route.Count>0 && Inlet.Range(boat,Display.Route.A)<Near && Leg(boat,Display.Route.A))
+            float gap=Display.Route.Count>0?Inlet.Range(boat,Display.Route.A):Near; // Metres to the next marker.
+            // Early only when the way on is clear, so a marker that leads around land stays until the boat is round it.
+            if(gap<Near && Leg(boat,Display.Route.A) && (gap<AtMarker || Display.Route.Count==1 || Leg(boat,Display.Route.B)))
             {Display.Route.Remove(0);Display.Route.Arrived=tick;Display.Revision++;}
             if(id!=owner){Release();owner=id;}
             if(id==0)return;

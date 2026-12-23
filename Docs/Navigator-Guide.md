@@ -23,7 +23,7 @@ At the pier, open the chart from the company desk to look around and compare fis
 | My boat (C) | Goes back to the boat and follows it. |
 | Grounds (G) | Lists the fishing grounds with the round trip and the likely catch. |
 
-**The whole crew sees the markers in the world**, with their number and distance. The next marker also shows an arrow when it is out of view, and a line near the bottom of the screen says how far to turn. A marker goes away when the boat comes within 20 m of it, and the next one becomes marker 1.
+**The whole crew sees the markers in the world**, with their number and distance. The next marker also shows an arrow when it is out of view, and a line near the bottom of the screen says how far to turn. A marker goes away when the boat comes within 20 m of it, and the next one becomes marker 1. A marker that leads around land stays until the way to the next one is clear, or the boat is within 7 m.
 
 A red line crosses land. Drag it around. The chart also says how much time is left after the route, the way home and docking. Fishing time comes out of that.
 

@@ -120,6 +120,18 @@ namespace Minnow
             f=NavHull(At(350,400-Navigator.Near-2));w.Tick(keys,f,f,sea);Check(w.Mate.Display.Route.Count==2,"not there yet");
             f=NavHull(At(350,400-Navigator.Near+2));w.Tick(keys,f,f,sea);Check(w.Mate.Display.Route.Count==1,"reached");
 
+            // A marker that leads around land stays until the boat is round it.
+            V bend=At(78,34),past=At(120,-16),shy=default; // shy: near the bend, with land still in the way.
+            for(int i=0;i<360;i+=5)
+            {
+                V p=bend+Unit(i)*15;
+                if(Leg(p,bend) && !Leg(p,past)){shy=p;break;}
+            }
+            Check(shy!=default,"blocked spot");
+            var pop=Pool();var mate=new Navigator();mate.Display.Route=new Course{A=bend,B=past,Count=2};
+            mate.Scan(pop,NavHull(shy),0,0,0,0);Check(mate.Display.Route.Count==2,"bend kept");
+            mate.Scan(pop,NavHull(bend),0,0,0,0);Check(mate.Display.Route.Count==1,"bend reached");
+
             var s=new PlotState{Tick=100};
             Check(Plotter.Why(Plot.Add,s,f)==null && Plotter.Why(Plot.Remove,s,f)!=null && Plotter.Why(Plot.Clear,s,f)!=null &&
                 Plotter.Why(Plot.Mark,s,f)!=null && Plotter.Why(Plot.Lead,s,f)!=null && Plotter.Why(Plot.Home,s,f)==null,"empty chart");

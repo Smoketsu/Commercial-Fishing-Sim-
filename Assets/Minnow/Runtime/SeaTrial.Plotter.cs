@@ -25,6 +25,7 @@ namespace Minnow
         bool chartWanted;      // The player has opened the chart and not closed it yet.
         bool dragged;          // The mouse moved since it was pressed on the chart, so it isn't a click.
         int insertAt;          // Leg being bent, while movingNode is -3. -2: pressed on open water. 0 and up: a marker.
+        int dragCount,dragArrived; // Number of markers, and when one was last reached, as the drag began.
         V grabbed;             // World point under the mouse when it was pressed.
         Vector2 chartPressedAt;// Screen pixel it was pressed at.
         float noticeUntil;     // Time the answer on the chart goes away.
@@ -162,8 +163,10 @@ namespace Minnow
                 else if(marker>=0)movingNode=marker;
                 else if(leg>=0 && Plotter.Why(Plot.Insert,plot,latest.Hull)==null){movingNode=-3;insertAt=leg;}
                 else {movingNode=-2;dragged=right;grabbed=chart.World(x,y);chartPressedAt=mouse;}
-                dragPoint=chart.World(x,y);
+                dragPoint=chart.World(x,y);dragCount=plot.Route.Count;dragArrived=plot.Route.Arrived;
             }
+            // Reaching or removing a marker renumbers the rest. Drop the drag, so it can't change the wrong one.
+            if(movingNode!=-2 && (plot.Route.Count!=dragCount || plot.Route.Arrived!=dragArrived))movingNode=-1;
             if(movingNode==-1)return;
             if(movingNode==-2)
             {
