@@ -19,10 +19,7 @@ namespace Minnow
                 catch(Exception e){throw new Exception($"crew of {seats}, contract {c.P.Book.Period} day {c.P.Book.Days.Count}, ${c.P.Book.Cash}: {e.Message}",e);}
                 finally{c.Dispose();}
             }
-            foreach(var job in new[]{(Boat.TinMinnow,RegionId.GullInlet,MarketFish.Mackerel),(Boat.TinMinnow,RegionId.BellBank,MarketFish.Herring),
-                (Boat.BlueHeron,RegionId.GullInlet,MarketFish.Herring),(Boat.BlueHeron,RegionId.BellBank,MarketFish.Herring),
-                (Boat.BlueHeron,RegionId.IceStrait,MarketFish.Herring),(Boat.Northbound,RegionId.GullInlet,MarketFish.KingCrab)})
-                Check(worked.Contains(job),"never worked "+job+", only "+string.Join(" ",worked));
+            Check(worked.Contains((Boat.BlueHeron,RegionId.IceStrait,MarketFish.Herring)),"never worked in Ice Strait, only "+string.Join(" ",worked));
         }
         sealed class CareerRun : IDisposable
         {
@@ -39,8 +36,8 @@ namespace Minnow
             {
                 this.worked=worked;
                 Directory.CreateDirectory(folder);
-                // Fixed profiles, because the first one decides which offers the company gets.
-                crew=Enumerable.Range(1,seats).Select(i=>new Guid(i,(short)seats,7,new byte[8])).ToArray();
+                // Fixed profiles, because the first one decides which offers the company gets. With 10, every crew size is offered all the jobs Play checks.
+                crew=Enumerable.Range(1,seats).Select(i=>new Guid(i,(short)seats,10,new byte[8])).ToArray();
                 Open();
             }
             public void Dispose(){Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);Directory.Delete(folder,true);}
@@ -87,6 +84,10 @@ namespace Minnow
                     crab=P.Book.Continue && P.Book.Contract.Fish==MarketFish.KingCrab;
                     Check(P.Book.Stage!=TripStage.Failed,"company lost");
                 }
+                foreach(var job in new[]{(Boat.TinMinnow,RegionId.GullInlet,MarketFish.Mackerel),(Boat.TinMinnow,RegionId.BellBank,MarketFish.Herring),
+                    (Boat.BlueHeron,RegionId.GullInlet,MarketFish.Herring),(Boat.BlueHeron,RegionId.BellBank,MarketFish.Herring),
+                    (Boat.Northbound,RegionId.GullInlet,MarketFish.KingCrab)})
+                    Check(fished.Contains(job),"never worked "+job);
                 worked.UnionWith(fished);
                 Check(P.Book.Members.All(m=>m.Training.Has(Gear.Boots) && m.Training.Has(Gear.Coat) && m.Training.Rank.Any(r=>r>0)),"nobody was left without gear or a skill");
             }

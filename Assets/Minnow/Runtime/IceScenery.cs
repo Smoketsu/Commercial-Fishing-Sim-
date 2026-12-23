@@ -47,6 +47,8 @@ namespace Minnow
         // surfaces: one material for each of IceArt.Surfaces, in that order. Null in scenes generated before there were any.
         public IceScenery(Material[] surfaces)
         {
+            // Waits here if nobody asked early enough. After an error the failed task stays, so the next frame does not spend seconds on it again.
+            Prepare();var parts=drawing.Result;drawing=null;
             root=new GameObject("Ice Strait • world").transform;
             var lit=Shader.Find("HDRP/Lit");
             Material Paint(string name,Color tint,float smooth)
@@ -59,7 +61,6 @@ namespace Minnow
             var bare=Paint("Untextured shore",new Color(.6f,.64f,.68f),.2f);
             ColorUtility.TryParseHtmlString("#"+IceArt.Lamp,out Color warm);
             var glow=Paint("Lit window",warm,.4f);glow.SetColor("_EmissiveColor",new Color(2900,1310,410)); // Linear, nits, the same as Bell Quay's.
-            Prepare();var parts=drawing.Result;drawing=null; // Waits here if nobody asked early enough.
             foreach(var part in parts)
             {
                 int at=System.Array.IndexOf(IceArt.Surfaces,part.Surface); // Place in surfaces. -1 for the lamps.
