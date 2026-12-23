@@ -77,6 +77,7 @@ namespace Minnow
             trial.SkipRecovery();
             yield return new WaitForSeconds(.4f);
             Assert.That(trial.Latest.RecoveryClock.Active,Is.False);
+            Assert.That(o.Severity,Is.LessThan(.01f),"The storm's swell was left over after the reset");
             Assert.That(fx.Stations,Is.Zero);
         }
 

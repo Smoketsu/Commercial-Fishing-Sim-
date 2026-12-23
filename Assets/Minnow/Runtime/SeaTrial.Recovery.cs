@@ -22,6 +22,7 @@ namespace Minnow
             vessel.ResetAtSea(false);
             previous=vessel.Pose;
             ReturnWeather();
+            ocean.Settle();
             epoch++;
             return true;
         }

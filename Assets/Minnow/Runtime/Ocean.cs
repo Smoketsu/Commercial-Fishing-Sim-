@@ -81,6 +81,15 @@ namespace Minnow
             Bands();
         }
 
+        // Show the sea that is asked for now, with no swell left over. Host and guests both call it when
+        // the trial restarts (a new epoch), so every boat rides the same water.
+        public void Settle()
+        {
+            if(!settings || Stock || !configured)return;
+            Severity=TargetSea;shortSea=TargetChop;smoothGain=Gain;
+            Bands();
+        }
+
         Vector3 Profile(float strength)=>strength<1 ? Vector3.Lerp(settings.calm,settings.moderate,strength)
             : Vector3.Lerp(settings.moderate,settings.rough+settings.stormLift,strength-1);
 
@@ -117,7 +126,7 @@ namespace Minnow
             {
                 Revision++;
                 water.simulationTime=target;
-                if(settings && !Stock && Mathf.Abs(delta)>1){Severity=TargetSea;shortSea=TargetChop;smoothGain=Gain;Bands();}
+                if(Mathf.Abs(delta)>1)Settle();
                 if(contact)contact.Clear();
                 delta=0;
             }
