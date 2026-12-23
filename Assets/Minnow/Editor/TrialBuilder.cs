@@ -187,13 +187,14 @@ namespace Minnow.Editor
             volume.transform.SetParent(menu.transform,false);
             volume.isGlobal=true;volume.priority=200;                   // Above the sea's own volume.
             var profile=volume.sharedProfile=Asset<VolumeProfile>("Menu sky");
-            // The sea mirrors this sky, so its colours follow the picture: gold at the water, blue above. Linear colours.
+            // The sea mirrors this sky, so its colours follow the picture: gold at the water, blue above.
+            // The sky shader takes them as linear. The first Unity pictures showed a grey sea, as they were turned into sRGB here.
             Component<VisualEnvironment>(profile).skyType.Override((int)SkyType.Gradient);
             var sky=Component<GradientSky>(profile);
-            sky.top.Override(new Color(.1f,.3f,.52f).gamma);
-            sky.middle.Override(new Color(.95f,.5f,.28f).gamma);
-            sky.bottom.Override(new Color(.05f,.16f,.2f).gamma);
-            sky.gradientDiffusion.Override(2);
+            sky.top.Override(new Color(.1f,.3f,.52f));
+            sky.middle.Override(new Color(.95f,.5f,.28f));
+            sky.bottom.Override(new Color(.05f,.16f,.2f));
+            sky.gradientDiffusion.Override(1.2f);                       // How soon gold turns to blue. Lower keeps the sea warmer.
             sky.exposure.Override(13.126f);                             // Shows those colours as they are at the exposure below.
             var exposure=Component<Exposure>(profile);
             exposure.mode.Override(ExposureMode.Fixed);exposure.fixedExposure.Override(12.6f);
