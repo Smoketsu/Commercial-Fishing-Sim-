@@ -208,17 +208,17 @@ namespace Minnow
             }
             NextBoat(b);
             var pick=desk[offer];var plan=plans[offer];
-            if(next!=offer){offer=next;return;} // The button below was still for the job before.
+            if(next!=offer){if(Apart(true))offer=next;return;} // The button below was still for the job before, and a double click picks one card only.
             if(!b.Equipped(pick))
             {
-                if(plan?.Buy==Installation.Northbound && !HasNorthbound)MainButton("NOT IN THIS VERSION",false,"This game was built without the Northbound.");
+                if(plan?.Buy==Installation.Northbound && !HasNorthbound)MainButton("NOT IN THIS VERSION",false,"This game was built without the Northbound.",true);
                 else if(MainButton((captain?"BUY ":"SEE ")+Loud(plan==null?"GEAR":MenuWords.One(plan.Buy.Value)),plan!=null)){deskTab=Tab.Shop;quoted=plan.Buy.Value;}
             }
-            else if(SailButton(b,"SET SAIL"))Request(PortAction.Depart,offer);
+            else if(SailButton(b,"SET SAIL",true))Request(PortAction.Depart,offer);
         }
-        // The button that starts a day. It says who or what it is waiting for.
-        bool SailButton(Company b,string text)=>!b.Crewed?MainButton("NEEDS 1 MORE PLAYER",false):
-            b.Seat(Me)!=b.Captain?MainButton($"{Loud(b.Members[b.Captain].Name)} DECIDES",false):MainButton(text,true,Stragglers());
+        // The button that starts a day. It says who or what it is waiting for. beside: as in MainButton.
+        bool SailButton(Company b,string text,bool beside=false)=>!b.Crewed?MainButton("NEEDS 1 MORE PLAYER",false):
+            b.Seat(Me)!=b.Captain?MainButton($"{Loud(b.Members[b.Captain].Name)} DECIDES",false):MainButton(text,true,Stragglers(),beside);
         // The contract being worked, before a day at sea.
         // tip: the next step for a new player, or null.
         void Planning(Company b,string tip)

@@ -104,7 +104,7 @@ namespace Minnow.Heron
             {
                 var s=t.Strays[k];var one=s.Crab?crabs[k]:fish[k];
                 crabs[k].gameObject.SetActive(s.On && s.Crab);fish[k].gameObject.SetActive(s.On && !s.Crab);
-                if(!s.On){seen[k]=false;continue;}
+                if(!s.On){seen[k]=false;alarm[k]=0;continue;}
                 var spot=s.At;
                 if(s.Seat==me && me>=0 && Hand(me) is System.Numerics.Vector2 mine)spot=mine;
                 float up=s.Seat>=0?.12f:s.Air>0?.25f:bed+2*layer-ShrimpTable.Top; // Above the table: in a hand, in flight, or on the shrimp.
@@ -114,10 +114,10 @@ namespace Minnow.Heron
                 one.localPosition=jump?at:Vector3.Lerp(one.localPosition,at,near);
                 one.localRotation=jump?way:Quaternion.Slerp(one.localRotation,way,near);
                 seen[k]=true;
-                if(!s.Crab)continue;
+                if(!s.Crab){alarm[k]=0;continue;}
                 bool threat=s.Seat>=0; // Held, or a hand is as close as makes it turn its claws.
                 for(int i=0;i<6 && !threat;i++)threat=Hand(i) is System.Numerics.Vector2 other && (other-s.At).Length()<.45f;
-                alarm[k]=Mathf.Lerp(alarm[k],threat?1:0,near);
+                alarm[k]=Mathf.Lerp(alarm[k],threat?1:0,jump?1:near); // A new crab does not start with the claws of the last one.
                 for(int side=0;side<2;side++)
                 {
                     if(claws[2*k+side])claws[2*k+side].localRotation=Quaternion.Euler(-28*alarm[k],0,0);

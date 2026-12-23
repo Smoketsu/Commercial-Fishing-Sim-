@@ -63,7 +63,8 @@ The host also sees the join code at the bottom left. Closing the menu saves the 
 | `top` in `PauseMenu` | Top of the page in the menu during a trip. Lower while there are warnings, so they stay readable above it | 40 |
 | `Bar`, `bar` in `SeaTrial.TestMenu.cs` | Height of the yellow strip that opens the test tools, and where it is. At the desk it is at the bottom, so it never covers the tabs | 14 |
 | `desk`, `ready` in `SeaTrial.TestMenu.cs` | Whether the desk is on screen, and whether a click on the strip opens the tools now | |
-| `ClickGap` in `SeaTrial.Desk.cs` | After a press on the big button, **Buy** or a leave button, how long the next press on one of them is ignored. A double click must never sign, buy or leave | 0.5 s |
+| `ClickGap` in `SeaTrial.Desk.cs` | After a press on the big button, a small postcard, **Buy** or a leave button, how long the next press on one of them is ignored. A double click must never sign, buy, leave or pick two jobs | 0.5 s |
+| `beside` in `MainButton` | The note of the big button lies at its left instead of above it, so it never covers a postcard that can be pressed | on while picking a job |
 | `finalAt` in `SeaTrial.Desk.cs` | When one of those buttons last took a press | |
 | `leaveAsked` in `SeaTrial.Desk.cs` | When a leave button was pressed once. A second press within 4 s leaves | |
 | `CardWide`, `CardHigh`, `SmallCard` in `SeaTrial.Jobs.cs` | Size of a postcard in page units, and how much smaller the ones that are not picked are | 1020 by 728, 0.46 |

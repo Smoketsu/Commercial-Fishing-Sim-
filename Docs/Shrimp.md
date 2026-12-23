@@ -98,7 +98,7 @@ What the screen shows, in [ShrimpView.cs](../Assets/Minnow/Runtime/Heron/ShrimpV
 | `table`, `heaps`, `crabs`, `fish`, `rings`, `ringLook` | Everything on the table: two layers of heaps, of which a small box shows only the first, a crab and a small fish for each stray, and a ring for each crew slot |
 | `bench` | The box of shrimp on the gutting or icing bench |
 | `step`, `bed`, `layer` | Metres between two heaps, height of the table's plate, and height of one layer of shrimp |
-| `claws`, `pincers`, `hinge`, `alarm` | The crab's moving parts, the axes its pincers open about, and how far it holds them up and open, 0 to 1. A hand close enough to turn its claws raises them too |
+| `claws`, `pincers`, `hinge`, `alarm` | The crab's moving parts, the axes its pincers open about, and how far it holds them up and open, 0 to 1. A hand close enough to turn its claws raises them too. A new crab starts with its own claws, not those of the last one |
 | `seen` | The stray was drawn in the last frame. Otherwise it appears in place instead of sliding there |
 | `Heap(parent, at)`, `Scoop(parent)` | Add a heap of shrimp, on the table or a bench and loose on deck |
 | `Show(w, me, near)` | One frame: the machines, your crew slot, and how far to move toward a new place |

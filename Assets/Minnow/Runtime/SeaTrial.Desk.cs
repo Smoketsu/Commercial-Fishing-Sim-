@@ -140,13 +140,15 @@ namespace Minnow
             PaperLook.Say(new Rect(x,0,right-92-x,TopBar),"CODE "+joinCode,30,PaperLook.Sand,PaperLook.Type.Plain,TextAnchor.MiddleRight);
         }
         // The one crimson button, at the bottom right. note: why it cannot be pressed, or something to know first.
-        bool MainButton(string text,bool on=true,string note="")
+        // beside: the note lies at the left of the button instead of above it, where a small postcard can be pressed.
+        bool MainButton(string text,bool on=true,string note="",bool beside=false)
         {
             var at=new Rect(left+1180,pageHigh-106,388,80);
             if(note!="")
             {
-                float high=PaperLook.High(note,at.width-28,24)+14; // Of the slip with the note.
-                var slip=new Rect(at.x,at.y-high-8,at.width,high);
+                float wide=beside?Mathf.Min(PaperLook.Width(note,24)+32,250):at.width; // Width of the slip with the note.
+                float high=PaperLook.High(note,wide-28,24)+14; // Height of it.
+                var slip=beside?new Rect(at.x-8-wide,at.y+2,wide,high):new Rect(at.x,at.y-high-8,wide,high);
                 PaperLook.Sheet(slip,PaperLook.Note);
                 PaperLook.Lines(new Rect(slip.x+14,slip.y,slip.width-28,high),note,24,PaperLook.Ink,TextAnchor.MiddleLeft);
             }
