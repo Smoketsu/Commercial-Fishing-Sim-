@@ -368,6 +368,8 @@ for u, xmin, xmax, height, depression, salt in grip_stations:
         contact = clamp(
             (0.19 + 0.79 * palm + 0.36 * finger) * bearing
             + 0.11 * max(0.0, px)
+            # Guard lip and hook tip rub on tables and sheaths.
+            + 0.55 * smoothstep(17.0, 24.0, x)
         )
         contact *= 1.0 - salt * 0.85
 
@@ -884,7 +886,7 @@ rub_noise = noise(
 )
 
 grain_vector = vector_transform(
-    rest, (1.28, 1.10, 1.36), (7.31, 18.73, 3.84)
+    rest, (1.85, 1.70, 1.95), (7.31, 18.73, 3.84)
 )
 grain = noise(
     grain_vector, 1.0, 2.4, 0.58, 0.27,
@@ -900,29 +902,24 @@ grain_secondary = noise(
 grain_shape = smooth_range(grain, 0.265, 0.725, 3)
 grain_variation = smooth_range(grain_secondary, 0.22, 0.77, 3)
 
-wear_signal = add(
-    mul(contact, 0.63, 3),
-    mul(wear_cloud, 0.64, 3),
-    4,
-)
-wear_signal = add(wear_signal, mul(rub_noise, 0.29, 4), 5)
-wear = smooth_range(wear_signal, 0.545, 1.125, 6, "Polished hand contact")
+# Wear follows the hand only; noise here reads as stone.
+wear = smooth_range(contact, 0.42, 1.10, 6, "Polished hand contact")
 
 groove_mask = smooth_range(groove, 0.025, 0.91, 3, "Recessed grip channels")
 wear = mul(wear, invert(mul(groove_mask, 0.94, 5), 6), 7)
 
 polymer_base = color_mix(
     smooth_range(grain_secondary, 0.20, 0.81, 4),
-    rgb(0.0080, 0.0095, 0.0105),
-    rgb(0.0195, 0.0220, 0.0235),
+    rgb(0.0095, 0.0102, 0.0108),
+    rgb(0.0118, 0.0126, 0.0132),
     5,
     "Aged black polymer"
 )
 
 rubbed_color = color_mix(
     smooth_range(rub_noise, 0.25, 0.75, 5),
-    rgb(0.033, 0.036, 0.037),
-    rgb(0.071, 0.075, 0.076),
+    rgb(0.0215, 0.0228, 0.0235),
+    rgb(0.0240, 0.0254, 0.0260),
     6,
     "Grey exposed high points"
 )
@@ -940,24 +937,24 @@ grip_color = color_mix(
     "Protected channel surfaces"
 )
 
-grain_amplitude = madd(grain_variation, 0.61, 0.39, 4)
+grain_amplitude = madd(grain_variation, 0.16, 0.62, 4)
 grain_amplitude = mul(
-    grain_amplitude, madd(wear, -0.89, 1.0, 8), 9
+    grain_amplitude, madd(wear, -0.45, 1.0, 8), 9
 )
 
 grip_height = mul(grain_shape, grain_amplitude, 10)
 grip_height = add(
-    grip_height, mul(grain_secondary, 0.155, 9), 11,
+    grip_height, mul(grain_secondary, 0.040, 9), 11,
     "Worn mould grain"
 )
 
 grip_roughness = add(
-    madd(grain_secondary, 0.113, 0.525, 5),
+    madd(grain_secondary, 0.025, 0.555, 5),
     mul(grain_shape, 0.058, 5),
     6,
 )
 grip_roughness = add(
-    grip_roughness, mul(wear, -0.292, 8), 9,
+    grip_roughness, mul(wear, -0.125, 8), 9,
     "Smoothed contact surfaces"
 )
 grip_roughness = add(
@@ -1009,7 +1006,7 @@ salt_field = add(
     mul(salt_detail, 0.24, 4),
     5,
 )
-salt_field = smooth_range(salt_field, 0.46, 0.80, 6)
+salt_field = smooth_range(salt_field, 0.34, 0.74, 6)
 
 salt_retention = mul(
     groove_mask,
@@ -1020,14 +1017,14 @@ salt_mask = mul(salt_retention, salt_field, 8)
 
 salt_color = color_mix(
     smooth_range(salt_detail, 0.20, 0.81, 6),
-    rgb(0.240, 0.254, 0.249),
-    rgb(0.580, 0.599, 0.578),
+    rgb(0.120, 0.108, 0.078),
+    rgb(0.190, 0.172, 0.128),
     8,
-    "Weathered salt"
+    "Dried fish slime"
 )
 
 grip_color = color_mix(
-    mul(salt_mask, 0.27, 10),
+    mul(salt_mask, 0.42, 10),
     grip_color,
     salt_color,
     12,
@@ -1035,7 +1032,7 @@ grip_color = color_mix(
 )
 
 grip_roughness = float_mix(
-    salt_mask, grip_roughness, 0.835, 12
+    salt_mask, grip_roughness, 0.47, 12
 )
 
 grip_height = add(
