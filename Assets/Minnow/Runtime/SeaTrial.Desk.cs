@@ -205,10 +205,13 @@ namespace Minnow
         {
             var who=b.Members[seat];
             var photo=new Rect(card.x+18,card.y+18,314,290);
-            PaperLook.Fill(photo,PaperLook.Hex(0xCFD8DA));
-            for(int i=0;i<6;i++)PaperLook.Fill(new Rect(photo.x,photo.y+20+i*46,photo.width,2),PaperLook.Hex(0x8A97A0));
             var shot=Mugshot(who.Peer,seat);
-            if(shot)GUI.DrawTexture(photo,shot,ScaleMode.ScaleAndCrop);
+            if(shot)PaperLook.Print(photo,shot,PaperLook.Card,ScaleMode.ScaleAndCrop);
+            else // An empty wall with height lines until the picture is taken. Under it, the wall would show as a thin line around it.
+            {
+                PaperLook.Fill(photo,PaperLook.Hex(0xCFD8DA));
+                for(int i=0;i<6;i++)PaperLook.Fill(new Rect(photo.x,photo.y+20+i*46,photo.width,2),PaperLook.Hex(0x8A97A0));
+            }
             float money=PaperLook.Width(Money(who.Wallet),38);
             PaperLook.Say(new Rect(card.x+22,card.y+316,296-money,60),Loud(CrewName(b,seat)),46,PaperLook.Ink,PaperLook.Type.Slab);
             PaperLook.Say(new Rect(card.x+328-money,card.y+316,money+2,60),Money(who.Wallet),38,PaperLook.Green,PaperLook.Type.Plain,TextAnchor.MiddleRight);

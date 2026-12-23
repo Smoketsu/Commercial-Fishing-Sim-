@@ -2,7 +2,7 @@
 
 How the menus look and work, and what each value in their code means. The first screen of the game has its own page, [Main menu](Main-Menu.md).
 
-**Status:** every page has been opened and photographed in the Unity Editor at 1920 by 1080. The postcards of the trip tab are newer and have not been seen in Unity, and no page has been seen in a release build.
+**Status:** every page has been opened and photographed in the Unity Editor at 1920 by 1080. The smooth edges of the tilted cards are newer and have not been seen in Unity, and no page has been seen in a release build.
 
 ## The rule for words
 
@@ -60,6 +60,7 @@ The host also sees the join code at the bottom left. Closing the menu saves the 
 | `Lettering` in `MenuLook.cs` | The color to give words. A built game shows them darker than the Unity Editor does, and this evens it out. Use it for every new style with its own color | |
 | `Snap` in `MenuLook.cs` | Moves an edge to a whole screen pixel, so no line shows where two pictures meet | |
 | `Whole` in `PaperLook.cs` | Puts all four edges of a box on whole pixels, for every plain box and frame at the desk. Turned boxes stay as they are | |
+| `Dot`, `Fade` in `PaperLook.cs` | The size of one screen pixel in page units, and the four strips that wide that hide the steps along the edges of turned boxes and pictures | 1 pixel |
 | `top` in `PauseMenu` | Top of the page in the menu during a trip. Lower while there are warnings, so they stay readable above it | 40 |
 | `Bar`, `bar` in `SeaTrial.TestMenu.cs` | Height of the yellow strip that opens the test tools, and where it is. At the desk it is at the bottom, so it never covers the tabs | 14 |
 | `desk`, `ready` in `SeaTrial.TestMenu.cs` | Whether the desk is on screen, and whether a click on the strip opens the tools now | |

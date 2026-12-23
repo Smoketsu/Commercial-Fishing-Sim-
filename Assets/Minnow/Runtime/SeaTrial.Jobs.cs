@@ -87,10 +87,11 @@ namespace Minnow
                 bool hot=!picked && card.Contains(Event.current.mousePosition); // Under the pointer.
                 bool pressed=!picked && GUI.Button(card,GUIContent.none,GUIStyle.none);
                 if(Event.current.type!=EventType.Repaint)return pressed;
-                PaperLook.Sheet(card,hot?PaperLook.Note:PaperLook.Card);
+                var paper=hot?PaperLook.Note:PaperLook.Card; // The card's own colour.
+                PaperLook.Sheet(card,paper);
                 var view=new Rect(card.x+22,card.y+22,976,610); // The picture on the card.
                 var place=MenuPicture("MenuCard-"+job.Region);
-                if(place)GUI.DrawTexture(view,place);
+                if(place)PaperLook.Print(view,place,paper);
                 else
                 {
                     PaperLook.Fill(view,PaperLook.Kraft);
