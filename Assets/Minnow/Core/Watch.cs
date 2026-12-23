@@ -4,7 +4,7 @@ using V = System.Numerics.Vector3;
 namespace Minnow
 {
     public enum RingMode : byte { Rack, Held, Flying, Floating, Attached, Returning }
-    public enum ActionKey : byte { Use, Throw, Drop, Overboard, Respawn, OpenIce, CloseIce, OpenHatch, CloseHatch, DropAnchor, RaiseAnchor }
+    public enum ActionKey : byte { Use, Throw, Drop, Overboard, Respawn, OpenIce, CloseIce, OpenHatch, CloseHatch, DropAnchor, RaiseAnchor, Trail }
     public struct Ring
     {
         public RingMode State;
@@ -74,6 +74,7 @@ namespace Minnow
             s.Hands=default;
             if(s.Mode==Mode.Helm) s.Board(Deck.Pilot);
             if(s.Mode==Mode.Lookout) s.Board(Lookout.Foot);
+            if(s.Mode==Mode.Trail) s.Board(s.Pos);
             if(s.Mode==Mode.Towed) s.Mode=Mode.Swim;
             if(s.Mode==Mode.Ski){Ski.Off(ref s);s.Board(Deck.Landing);} // They rejoin aboard.
             Duties[i]?.BreakObservation();
@@ -119,6 +120,7 @@ namespace Minnow
             if (s.Mode==Mode.Towed) return "G  Let go of the line";
             if (s.Mode==Mode.Climbing) return "Boarding";
             if (s.Mode==Mode.Ski) return Ski.Prompt(s,f);
+            if (s.Mode==Mode.Trail) return Trail.Prompt(s,f);
             if (line.State==RingMode.Held && line.User==s.Id) return "LMB  Throw ring     G  Put down";
             if (s.Mode==Mode.Swim && line.State==RingMode.Floating && Reach(s,line))
                 return "E  Catch ring";
@@ -134,7 +136,7 @@ namespace Minnow
                     return "N  Open the chart";
                 case Fixture.Lamp: return "E  Deck light";
                 case Fixture.Ballast: return "E  Move ballast";
-                case Fixture.Board: return Ski.Ready(f) ? "E  Water ski" : "";
+                case Fixture.Board: return Ski.Ready(f) ? "E  Water ski     B  Trail a lure" : "";
                 case Fixture.Roof: return Lookout.Prompt;
             }
             return s.Mode==Mode.Swim ? "Swim to the orange stern ladder" :
@@ -196,6 +198,12 @@ namespace Minnow
                 Line.State=RingMode.Flying; Line.User=0; thrower=s.Id;
                 return;
             }
+            if (action==ActionKey.Trail)
+            {
+                if (Line.User!=s.Id && Deck.Nearby(s.Pos,s.Mode,Cargo)==Fixture.Board && s.Mode==Mode.Deck && Ski.Ready(f) && FreeLane() is var lane && lane>=0)
+                    {Release(s.Id);Trail.Begin(ref s,lane,f);}
+                return;
+            }
             if (action!=ActionKey.Use)
             {
                 if (Line.User==s.Id || s.Mode!=Mode.Deck) return;
@@ -207,6 +215,7 @@ namespace Minnow
             }
             if (s.Mode==Mode.Helm) {Release(s.Id); s.Board(Deck.Pilot);return;}
             if (s.Mode==Mode.Lookout) {if (s.Progress>.4f) s.Board(Lookout.Foot);return;} // Not on a second press of the E that sent them up.
+            if (s.Mode==Mode.Trail) {s.Board(s.Pos);return;}
             if (s.Mode==Mode.Ski) {if (s.SignalTicks>=25) s.Rescue^=1;return;} // Reel in, or let the rope out again. A second press of the E that began the ride does neither.
             if (Line.State==RingMode.Held && Line.User==s.Id) return;
             if (s.Mode==Mode.Swim && Line.State==RingMode.Floating && Reach(s,Line))

@@ -3,7 +3,7 @@ using V = System.Numerics.Vector3;
 
 namespace Minnow
 {
-    public enum Mode : byte { Deck, Air, Swim, Climbing, Helm, Towed, Stagger, Down, Held, Ghost, Ashore, Ski, Lookout }
+    public enum Mode : byte { Deck, Air, Swim, Climbing, Helm, Towed, Stagger, Down, Held, Ghost, Ashore, Ski, Lookout, Trail }
     [Flags] public enum Buttons : byte { Sprint=1, Duck=2, Jump=4, Brace=8, Reel=16, Grip=32, Ease=64, Work=128 }
     public struct Command
     {
@@ -43,19 +43,21 @@ namespace Minnow
         public Signal Mark;
         public ushort Exposed,SignalTicks;
         public bool Holding => Partner!=0 && Mode!=Mode.Held;
-        public bool Local => Mode==Mode.Ghost || Mode==Mode.Deck || Mode==Mode.Helm || Mode==Mode.Climbing || Mode==Mode.Down || Mode==Mode.Held || Mode==Mode.Stagger || Mode==Mode.Lookout;
+        public bool Local => Mode==Mode.Ghost || Mode==Mode.Deck || Mode==Mode.Helm || Mode==Mode.Climbing || Mode==Mode.Down || Mode==Mode.Held || Mode==Mode.Stagger || Mode==Mode.Lookout || Mode==Mode.Trail;
         public bool Afoot => Mode==Mode.Deck || Mode==Mode.Ashore; // Walking, at sea or in port.
         public bool FromBow => Local || Mode==Mode.Ski; // Yaw is measured from the bow, not from north.
         public V World(Frame frame) => Local ? frame.World(Pos) : Mode==Mode.Ski ? Ski.World(frame,Pos) : Pos;
         public float Height => Mode==Mode.Down ? .68f : Mode==Mode.Held ? 1.22f : Duck==1 ? 1.16f : 1.78f;
         public void KnockDown()
         {
+            if(Mode==Mode.Trail)Trail.Off(ref this);
             Mode=Mode.Down; Recovery=150; Protected=250; Revision++;
             Velocity=V.Zero; Braced=Duck=Thrown=0;
         }
         public void Board(V point)
         {
             if(Mode==Mode.Ski)Ski.Off(ref this);         // Moved in the middle of a ride, such as to the quay after a tow.
+            if(Mode==Mode.Trail)Trail.Off(ref this);
             if(Mode==Mode.Lookout)Rescue=0;              // It held their seat.
             Revision++; Recovery=0; Thrown=0;
             Pos = point; Mode = Mode.Deck; Velocity = V.Zero; Braced = Duck = 0; Progress = 0;
@@ -78,6 +80,7 @@ namespace Minnow
 
         public static void Step(ref Sailor s, Command input, Frame previous, Frame now, ISea sea, int cargo, bool carrying=false,RailKit rig=RailKit.None)
         {
+            float up=s.Pitch-input.Pitch;                    // Degrees their view went up in this tick.
             s.Yaw = input.Yaw; s.Pitch = input.Pitch;
             if (s.Protected>0) s.Protected--;
             if (s.ShoveCooldown>0) s.ShoveCooldown--;
@@ -89,6 +92,7 @@ namespace Minnow
             }
             if (s.Mode==Mode.Helm || s.Mode==Mode.Towed || s.Mode==Mode.Held) return;
             if (s.Mode==Mode.Lookout) {Lookout.Step(ref s);return;}
+            if (s.Mode==Mode.Trail) {Trail.Step(ref s,up,now);return;}
             if (s.Mode==Mode.Ski) {Ski.Step(ref s,input,previous,now);return;}
             if (s.Mode==Mode.Down)
             {
