@@ -200,8 +200,9 @@ namespace Minnow
                     V to=pen-Fishery.Flat(hull.Origin);
                     w.Lead(pen+(to.Length()>1?V.Normalize(to):Soundings.Unit(course))*Past,hull,Pace);
                 }
-                if(w.Path!=null)w.Path.Still=!tow;    // Stops for the haul.
-                if(w.Path!=null && P().NetPhase==0)w.DropPath(PathEnd.Arrived);
+                if(!w.Led)return;                 // No path, or one the player drew.
+                w.Path.Still=!tow;                // Stops for the haul.
+                if(P().NetPhase==0)w.DropPath(PathEnd.Arrived);
             }
             var steps=new[]{
                 new TutorialStep(shrimp?"Fit the shrimp net":"Fit the trawl",Fitted,drum),
@@ -246,7 +247,9 @@ namespace Minnow
                 new TutorialStep("Lower the basket",()=>Placed(BasketPlace.Receiver,BasketPlace.Well),Spot(NorthboundHull.Intake)),
                 new TutorialStep("Climb down to it",()=>Below() || Placed(BasketPlace.Well),Spot(NorthboundHull.Ladders[1])),
                 new TutorialStep("Carry it to a well",()=>Placed(BasketPlace.Well),()=>Placed(BasketPlace.Receiver)?NorthboundHull.Receiver+V.UnitY*Hand:NorthboundHull.Well(0)+V.UnitY*Hand),
-                new TutorialStep("Latch it",()=>S().Booked>0,Spot(NorthboundHull.Well(0)),"A minute without water halves the price")},
+                new TutorialStep("Latch it",()=>S().Booked>0,
+                    ()=>NorthboundHull.Well(Enumerable.Range(0,4).FirstOrDefault(i=>S().InWell(i)>=0 && !S().Live[S().InWell(i)].Latched))+V.UnitY*Hand, // The well that holds the loose basket.
+                    "A minute without water halves the price")},
                 hull=>{if(!Up())w.Park(hull);if(S().Rail<0 && Wet() && !Up() && S().BuoyCrab<NorthboundShip.PerBasket)S().Ripen();},
                 at=>at==6 && !Up() && S().Rail>=0 && S().Pose.Phase<SetPhase.Landing?5:at, // It missed the table and is lifted again.
                 CrabGround.All[0].Point);
@@ -259,6 +262,9 @@ namespace Minnow
         public void Park(Frame f){if(Pilot==0)DropAnchor(f);}
         /// <summary>Host. Land or being stuck stopped Lead, or land is in its way. She waits until the player has taken the wheel and left it again.</summary>
         public bool Blocked {get;private set;}
+        bool led;                                     // Lead made the newest path. False once the player draws one.
+        /// <summary>Host. She is on a path that Lead made, so a tutorial may change or end it. Never true for one the player drew.</summary>
+        public bool Led=>led && Path!=null;
         /// <summary>
         /// Host. The boat steers herself straight to a place, for a tutorial. Unlike TakePath nobody has to stand at the chart.
         /// Call it every tick she should be under way. She keeps the path she has, and somebody at the wheel steers her instead.
@@ -269,7 +275,7 @@ namespace Minnow
             if(Path!=null || Pilot!=0)return;
             Blocked|=PathOver is PathEnd.Land or PathEnd.Stuck || !Autopilot.Clear(Fishery.Flat(f.Origin),Fishery.Flat(to),Bottom);
             if(Blocked){Throttle=Rudder=0;Risk.Auto=0;return;}
-            Path=new Autopilot(f.Origin,new[]{to}){Pace=pace};PathOver=PathEnd.None;Risk.Auto=0;
+            Path=new Autopilot(f.Origin,new[]{to}){Pace=pace};led=true;PathOver=PathEnd.None;Risk.Auto=0;
         }
     }
 }

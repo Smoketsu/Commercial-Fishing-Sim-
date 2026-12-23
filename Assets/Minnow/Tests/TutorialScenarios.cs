@@ -164,6 +164,16 @@ namespace Minnow
             }
         });
         static void TutorialTrawl()=>Towed(false);
+        // A path the player draws is theirs: the trawl tutorial neither ends it before the net is out nor holds her still on it.
+        static void TutorialDrawnPath()=>OnHeron(()=>
+        {
+            var start=Tutorial.Tow(new HeronTrip(1).W,false);
+            var b=new PathBoat(start.Start.Value,start.Heading);_=new HeronTrip(b);b.Table();b.Step();var lesson=Tutorial.Tow(b.W,false); // The trip fits her deck and gear.
+            string no=b.Draw(false,start.Start.Value+Soundings.Unit(start.Heading)*60);Check(no==null,"the chart takes the path: "+no);
+            var drawn=b.W.Path;                       // The player's own path.
+            for(int i=0;i<200;i++){b.Step();lesson.Step(b.Hull);}
+            Check(b.W.Path==drawn && !drawn.Still && !b.W.Led && drawn.Done>1,"the drawn path goes on");
+        });
         static void TutorialShrimp()=>Towed(true);
         // The run through the school is blocked by land from here. She waits for the player to steer clear, and the tutorial still ends.
         static void TutorialTowByLand()
@@ -196,8 +206,9 @@ namespace Minnow
             l.On("Pack the crab");t.Must(1,CrabJob.Sort);t.Run();
             l.On("Lower the basket");t.Stand(1,NorthboundHull.Intake);t.Must(1,CrabJob.Lower);t.Run(60);
             l.On("Climb down to it");t.Stand(1,NorthboundHull.Receiver);t.Run();
-            l.On("Carry it to a well");t.Must(1,CrabJob.Take);t.Stand(1,NorthboundHull.Well(0));t.Must(1,CrabJob.Seat);t.Run();
-            l.On("Latch it");t.Must(1,CrabJob.Latch);ship.Stow(null);t.Run();l.Done();
+            l.On("Carry it to a well");t.Must(1,CrabJob.Take);t.Stand(1,NorthboundHull.Well(2));t.Must(1,CrabJob.Seat);t.Run();
+            l.On("Latch it");V pin=lesson.Now.Pin().Value;Check(pin.X==NorthboundHull.Well(2).X && pin.Z==NorthboundHull.Well(2).Z,"the marker is at the basket's well, "+pin);
+            t.Must(1,CrabJob.Latch);ship.Stow(null);t.Run();l.Done();
         });
     }
 }
