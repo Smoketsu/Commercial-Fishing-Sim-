@@ -32,6 +32,7 @@ All in [SoundingWater.cs](../Assets/Minnow/Core/SoundingWater.cs), which [chart.
 | `Land` | Shore and rock breakwaters. Boats stop at these lines |
 | `Docks` | Fish docks, ship dock and coal loader |
 | `Floats` | Floats, with room for the boats tied to them. That room is a guess |
+| `Others` | Bridges down to the floats, buildings that reach over the water, and the fishing boats along the fish dock |
 | `Mark.Point`, `Radius` | Middle and reach of a cluster of piles |
 | `Piles` | All pile clusters that stand alone |
 | `Routes`, `Names` | Clear ways out from the berth, and what they are called |
@@ -59,5 +60,7 @@ The land around the water is [SoundingLand.cs](../Assets/Minnow/Core/SoundingLan
 | `NearE`, `NearN`, `NearSize`, `FarE`, `FarN`, `FarSize` | Edges and size of those two squares, chart metres |
 | `NearKind`, `FarKind` | Packed kind of ground: forest, brush, rust, rock, snow, grass, yard, road, mud, lake |
 | `Shore`, `Homes`, `Trees` | Packed shore line, homes and spruces |
+
+The harbor itself is [SoundingArt.cs](../Assets/Minnow/Core/SoundingArt.cs), modeled by Astra from photos of Seward: 229,984 triangles and 20 surfaces. Each variable is explained in the file. `Pieces` in the group `Floating` rise and fall with the tide, `Fixed` ones do not.
 
 Check: `dotnet run -c Release --project Tools/Checks -- only Sounding`.

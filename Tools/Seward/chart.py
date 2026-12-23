@@ -37,7 +37,13 @@ land=[p for p in parts(union_all([chart.difference(ocean)]+walls).buffer(.5).buf
 land=[p.exterior for p in land]                                          # ponds inside the land do not matter to a boat
 dock=[p.exterior for p in parts(union_all(docks).simplify(1).intersection(chart)) if p.area>30]
 flo=[p.exterior for p in parts(union_all(floats).simplify(1).intersection(chart)) if p.area>10]
-solid=union_all([shape({'type':'Polygon','coordinates':[list(r.coords)]}) for r in land+dock+flo]+[Point(m[0],m[1]).buffer(m[2]) for m in marks])
+# Other things a boat would hit: the bridges down to the floats, the buildings that reach over the water, and the fishing boats that lie along both sides of the fish dock.
+ways=[g for o,g in infra if o['cls']=='bridge' and g.geom_type=='LineString' and g.intersects(box(60,30,560,420)) and o['n']!='Z Float']
+ashore=union_all([shape({'type':'Polygon','coordinates':[list(r.coords)]}) for r in land+dock])
+over=[g.minimum_rotated_rectangle for o,g in load('building') if g.geom_type=='Polygon' and chart.contains(g.centroid)]
+over=[g for g in over if g.difference(ashore.buffer(1)).area>1]          # with a metre for the inexact shoreline
+rest=[p.exterior for p in parts(union_all([g.buffer(1.2,cap_style='flat') for g in ways]+[g.buffer(.8,join_style='mitre') for g in over]+[box(138,276,201,283),box(138,317,201,324)]).intersection(chart).difference(ashore.buffer(-1))) if p.area>2]
+solid=union_all([shape({'type':'Polygon','coordinates':[list(r.coords)]}) for r in land+dock+flo+rest]+[Point(m[0],m[1]).buffer(m[2]) for m in marks])
 S=4;gx=np.arange(S/2,W,S);gy=np.arange(S/2,H,S);XX,YY=np.meshgrid(gx,gy)  # search grid for the routes
 gap=np.minimum(distance_transform_edt(~contains_xy(solid,XX,YY))*S,np.minimum(np.minimum(XX,W-XX),np.minimum(YY,H-YY)))
 clear=lambda x,y:min(solid.distance(Point(x,y)),x,W-x,y,H-y)
@@ -69,15 +75,15 @@ def rows(rings):
         o.append('            new[]{'+(',\n                '.join(','.join(c[i:i+9]) for i in range(0,len(c),9)))+'}')
     return ',\n'.join(o)
 body=open(__file__.replace('chart.py','SoundingWater.template')).read()
-for k,v in dict(LAND=rows(land),DOCKS=rows(dock),FLOATS=rows(flo),MARKS=',\n            '.join(','.join(f'new Mark({f(a)},{f(b)},{f(c)})' for a,b,c in marks[i:i+5]) for i in range(0,len(marks),5)),
+for k,v in dict(LAND=rows(land),DOCKS=rows(dock),FLOATS=rows(flo),OTHERS=rows(rest),MARKS=',\n            '.join(','.join(f'new Mark({f(a)},{f(b)},{f(c)})' for a,b,c in marks[i:i+5]) for i in range(0,len(marks),5)),
     NAMES=','.join(f'"{n}"' for n in routes),ROUTES=',\n'.join('            new[]{Harbor.Berth,'+','.join(pt(q) for q in r[1:])+'}' for r in routes.values()),
     FLOOR=',\n            '.join(','.join(map(str,r)) for r in z),STEP=str(D),COLS=str(z.shape[1])).items():body=body.replace('@'+k+'@',v)
 open(out,'w').write(body)
-print('shore pieces',len(land),'points',sum(len(r.coords) for r in land),'docks',len(dock),'floats',len(flo),'marks',len(marks),'berth gap',round(clear(225,300),1))
+print('shore pieces',len(land),'points',sum(len(r.coords) for r in land),'docks',len(dock),'floats',len(flo),'others',len(rest),'marks',len(marks),'berth gap',round(clear(225,300),1))
 for n,r in routes.items():print(n,len(r),'turns, tightest',round(min(solid.distance(LineString(r[i:i+2])) for i in range(len(r)-1)),1),'depth',[int(z[round(q[1]/D),round(q[0]/D)]) for q in r])
 # SoundingPlan.cs: where the scenery stands, for SoundingArt. Boats do not need it.
 walks=[(o['n'] or '',g) for o,g in near if g.geom_type=='LineString' and o['n']!='Seward Coal Terminal Dock']
-ramps=[g for o,g in infra if o['cls']=='bridge' and g.geom_type=='LineString' and g.intersects(box(60,30,560,420)) and o['n']!='Z Float']
+ramps=ways
 houses=[(o['n'] or '',np.array(g.minimum_rotated_rectangle.exterior.coords)[:4],o['h'] or (9 if g.area>1500 else 7 if g.area>500 else 5)) for o,g in load('building') if g.geom_type=='Polygon' and box(-250,-420,W,900).contains(g.centroid)]
 runs=lambda n,g:[(n,a,b) for a,b in zip(list(g.coords),list(g.coords)[1:]) if math.dist(a,b)>1]
 plan=open(__file__.replace('chart.py','SoundingPlan.template')).read()

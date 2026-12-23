@@ -69,6 +69,27 @@ namespace Minnow
             new[]{P(660.8f,310.3f),P(642.4f,320.2f),P(642.3f,246.7f),P(622.3f,246.7f),P(622.4f,331.1f),P(602.7f,341.7f),P(603,268.2f),P(583,268.1f),P(582.7f,352.6f),
                 P(567.7f,360.7f),P(564.5f,360.7f),P(564.5f,288.5f),P(544.5f,288.5f),P(544.5f,360.4f),P(541.8f,360.4f),P(541.6f,376.4f),P(572.7f,376.1f),P(674.6f,321),
                 P(670.8f,314),P(680.8f,313.9f),P(680.1f,225),P(660.1f,225.2f)}};
+        // Other things in a boat's way: bridges down to the floats, buildings over the water and the fishing boats along the fish dock.
+        public static readonly V[][] Others={
+            new[]{P(212.4f,66.5f),P(212.6f,66.5f),P(212.7f,66.4f),P(212.8f,66.4f),P(212.9f,66.3f),P(213,66.2f),P(213.1f,66.1f),P(213.1f,66.1f),P(213.2f,66),
+                P(213.3f,65.9f),P(213.3f,65.8f),P(213.3f,65.6f),P(213.4f,65.5f),P(213.4f,65.4f),P(213.4f,65.3f),P(213.3f,61.4f),P(210.9f,61.5f),P(210.9f,64.2f),
+                P(188.9f,64.8f),P(189,67.2f),P(212.2f,66.5f),P(212.3f,66.5f)},
+            new[]{P(226.9f,63.8f),P(227,76),P(240.6f,75.9f),P(240.5f,63.7f)},
+            new[]{P(130.4f,86.4f),P(130.5f,86.5f),P(130.6f,86.5f),P(130.7f,86.5f),P(130.9f,86.5f),P(131,86.5f),P(131.1f,86.5f),P(131.2f,86.5f),P(131.3f,86.5f),
+                P(131.4f,86.4f),P(131.5f,86.4f),P(137.9f,82.4f),P(137.9f,82.4f),P(156.1f,71.1f),P(154.8f,69),P(136.6f,80.4f),P(131.3f,83.7f),P(129.9f,81.2f),
+                P(127.9f,82.5f),P(129.9f,85.9f),P(129.9f,86),P(130,86.1f),P(130.1f,86.2f),P(130.2f,86.3f),P(130.3f,86.4f)},
+            new[]{P(138,283),P(201,283),P(201,276),P(138,276)},
+            new[]{P(138,324),P(201,324),P(201,317),P(138,317)},
+            new[]{P(150.7f,400.4f),P(153.1f,400.5f),P(154,357.3f),P(153.7f,357.3f),P(153.7f,359.6f),P(151.5f,359.6f)},
+            new[]{P(194,364.4f),P(191.6f,364.4f),P(191.3f,384.6f),P(193.7f,384.7f)},
+            new[]{P(237.3f,398.2f),P(236.9f,400.6f),P(257.4f,402),P(257.6f,399.6f)},
+            new[]{P(410.6f,60.1f),P(410.5f,53.1f),P(381.7f,53.5f),P(381.8f,60.5f)},
+            new[]{P(313,57.8f),P(290.3f,59.3f),P(290.3f,62.5f),P(313,62)},
+            new[]{P(511.8f,54.6f),P(509.4f,54.2f),P(510,87.3f),P(512.4f,87.3f)},
+            new[]{P(371.7f,88.7f),P(374.1f,88.6f),P(373.8f,53.8f),P(371.4f,53.9f)},
+            new[]{P(456,87.8f),P(458.4f,87.8f),P(458.3f,52.5f),P(455.9f,52.5f)},
+            new[]{P(266,89.7f),P(268.4f,89.7f),P(267.9f,60.5f),P(265.5f,60.5f)},
+            new[]{P(278.2f,349.6f),P(261.8f,348.5f),P(261.3f,355),P(277.7f,356.1f)}};
         // A cluster of piles that stands alone in the water.
         public readonly struct Mark
         {
@@ -160,13 +181,13 @@ namespace Minnow
             float At(int c,int r)=>Floor[r*Columns+c];
             return (At(i,j)*(1-u)+At(i+1,j)*u)*(1-v)+(At(i,j+1)*(1-u)+At(i+1,j+1)*u)*v;
         }
-        // Metres from p to the nearest shore, dock, float, pile or chart edge. Negative inside one.
+        // Metres from p to the nearest shore, dock, float, other thing, pile or chart edge. Negative inside one.
         public static float Clearance(V p)
         {
             p=Fishery.Flat(p);
             V a=EN(p); // The same point in chart metres.
             float g=Min(Min(a.X,Width-a.X),Min(a.Z,Height-a.Z)); // Smallest distance so far.
-            foreach(var group in new[]{Land,Docks,Floats})foreach(var poly in group)g=Min(g,BellWater.Gap(p,poly));
+            foreach(var group in new[]{Land,Docks,Floats,Others})foreach(var poly in group)g=Min(g,BellWater.Gap(p,poly));
             foreach(var m in Piles)g=Min(g,V.Distance(p,m.Point)-m.Radius);
             return g;
         }
