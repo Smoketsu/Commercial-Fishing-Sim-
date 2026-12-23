@@ -6,11 +6,30 @@ from mathutils import Vector
 
 random.seed(731942)
 
+JOINTS = {
+    "Wrist": [(0, 0, 0)],
+    "Index": [(-0.039, -0.083, 0), (-0.0436, -0.1214, 0), (-0.0465, -0.1451, 0), (-0.0496, -0.1707, 0)],
+    "Middle": [(-0.013, -0.087, 0), (-0.0147, -0.129, 0), (-0.0157, -0.1549, 0), (-0.0168, -0.1829, 0)],
+    "Ring": [(0.013, -0.087, 0), (0.0145, -0.1256, 0), (0.0155, -0.1495, 0), (0.0165, -0.1752, 0)],
+    "Little": [(0.039, -0.083, 0), (0.043, -0.1159, 0), (0.0454, -0.1363, 0), (0.0481, -0.1583, 0)],
+    "Thumb": [(-0.036, -0.032, -0.01), (-0.0723, -0.0567, -0.0198), (-0.0622, -0.1026, -0.0294)],
+}
+
 PI = math.pi
 TAU = math.tau
 sin = math.sin
 cos = math.cos
 sqrt = math.sqrt
+exp = math.exp
+
+# All construction coordinates and shader reference coordinates are
+# millimetres. The finished mesh is converted to metres once.
+# The wrist remains at the object origin throughout construction.
+
+J = {
+    name: [Vector(p) * 1000.0 for p in points]
+    for name, points in JOINTS.items()
+}
 
 
 def clamp(x, a=0.0, b=1.0):
@@ -23,61 +42,107 @@ def smooth(a, b, x):
 
 
 def gauss(x, center, width):
-    return math.exp(-((x - center) / width) ** 2)
-
-
-def spow(x, power):
-    return math.copysign(abs(x) ** power, x)
+    return exp(-((x - center) / width) ** 2)
 
 
 def lerp(a, b, t):
     return a + (b - a) * t
 
 
+def spow(x, p):
+    return math.copysign(abs(x) ** p, x)
+
+
 def point(x, s, z):
     return Vector((x, -s, z))
 
 
-# Construction dimensions are in millimetres.
-# All branches share vertices with the palm.
+def periodic_curve(controls, t):
+    n = len(controls)
+    i = math.floor(t)
+    u = t - i
+    a = controls[(i - 1) % n]
+    b = controls[i % n]
+    c = controls[(i + 1) % n]
+    d = controls[(i + 2) % n]
+
+    return 0.5 * (
+        2.0 * b
+        + (c - a) * u
+        + (2.0 * a - 5.0 * b + 4.0 * c - d) * u * u
+        + (-a + 3.0 * b - 3.0 * c + d) * u * u * u
+    )
+
+
+# ------------------------------------------------------------------------
+# Mesh storage and continuous surface construction.
+# ------------------------------------------------------------------------
 
 verts = []
 faces = []
-materials = []
-handling = []
-loom = []
-exposure = []
-fold_fields = [[] for _ in range(5)]
-fold_regions = []
-relax = {}
+face_materials = []
 
-EMPTY_FOLDS = tuple((8.0, 2.0, 0.0) for _ in range(5))
+handling = []
+exposure = []
+coating = []
+fold_fields = [[] for _ in range(4)]
+fold_regions = []
+relax_weights = {}
+
+EMPTY_FOLDS = tuple((12.0, 3.0, 0.0) for _ in range(4))
 
 
 def vertex(
-    p, grip=0.0, wear=0.0, dirt=0.0,
-    yarn=(1.0, 0.0, 0.0),
+    p,
+    grip=0.0,
+    wear=0.0,
+    soil=0.0,
+    side=0.0,
+    tip=0.0,
+    web=0.0,
+    dip=1.0,
+    sleeve=0.0,
+    lip=0.0,
     folds=EMPTY_FOLDS,
-    surface=(0.0, 0.0, 0.0),
     region=0
 ):
-    i = len(verts)
+    index = len(verts)
 
     verts.append(Vector(p))
-    handling.append(Vector((clamp(grip), clamp(wear), clamp(dirt))))
-    loom.append(Vector(yarn))
-    exposure.append(Vector(surface))
+
+    handling.append(Vector((
+        clamp(grip),
+        clamp(wear),
+        clamp(soil)
+    )))
+
+    exposure.append(Vector((
+        clamp(side),
+        clamp(tip),
+        clamp(web)
+    )))
+
+    coating.append(Vector((
+        clamp(dip),
+        clamp(sleeve),
+        clamp(lip)
+    )))
+
     fold_regions.append(region)
 
-    for k in range(5):
+    for k in range(4):
         fold_fields[k].append(Vector(folds[k]))
 
-    return i
+    return index
 
 
 def face(indices, material=0):
-    faces.append(tuple(indices))
-    materials.append(material)
+    indices = tuple(indices)
+    assert len(set(indices)) == len(indices)
+    assert None not in indices
+
+    faces.append(indices)
+    face_materials.append(material)
 
 
 def bridge(a, b, material=0, omit=None):
@@ -88,998 +153,1009 @@ def bridge(a, b, material=0, omit=None):
             continue
 
         k = (j + 1) % len(a)
-        indices = (a[j], b[j], b[k], a[k])
-
-        assert None not in indices
-        face(indices, material)
+        face((a[j], b[j], b[k], a[k]), material)
 
 
 def fan(ring, center, material=0):
     for j in range(len(ring)):
-        face(
-            (ring[j], center, ring[(j + 1) % len(ring)]),
-            material
-        )
+        face((ring[j], center, ring[(j + 1) % len(ring)]), material)
 
 
-def soften(i, weight):
-    relax[i] = max(relax.get(i, 0.0), weight)
-
-
-def periodic_curve(points, t):
-    n = len(points)
-    i = math.floor(t)
-    u = t - i
-
-    a = points[(i - 1) % n]
-    b = points[i % n]
-    c = points[(i + 1) % n]
-    d = points[(i + 2) % n]
-
-    return 0.5 * (
-        2.0 * b
-        + (c - a) * u
-        + (2.0 * a - 5.0 * b + 4.0 * c - d) * u * u
-        + (-a + 3.0 * b - 3.0 * c + d) * u * u * u
+def soften(index, amount):
+    relax_weights[index] = max(
+        relax_weights.get(index, 0.0),
+        amount
     )
 
 
-# -------------------------------------------------------------------------
-# Individual compression folds.
-# Local coordinates are kept separate at the boundaries of each anatomical
-# region to avoid unintended interpolated lines across the glove.
-# -------------------------------------------------------------------------
+# ------------------------------------------------------------------------
+# Broad compression folds.
+#
+# Each fold has its own local coordinates. The mesh receives a small,
+# rounded displacement. The remaining relief is supplied by the material.
+# ------------------------------------------------------------------------
 
-def make_fold_cluster(seed, radius, interior=False, scale=1.0):
+def fold_pattern(seed, radius, inside=False, scale=1.0):
     rng = random.Random(seed)
 
-    count = (
-        rng.choice((2, 3))
-        if interior else rng.choice((3, 4, 4, 5))
-    )
+    count = rng.choice((2, 3)) if inside else rng.choice((3, 3, 4))
 
-    if interior:
-        positions = (
-            [-2.9, 2.0]
-            if count == 2 else [-4.1, -0.35, 3.6]
-        )
+    if count == 2:
+        offsets = (-3.8, 3.1)
     elif count == 3:
-        positions = [-4.5, -0.2, 4.0]
-    elif count == 4:
-        positions = [-5.9, -2.1, 1.7, 5.1]
+        offsets = (-6.0, -0.3, 5.6)
     else:
-        positions = [-6.8, -3.4, -0.1, 3.1, 6.0]
+        offsets = (-7.9, -2.7, 2.2, 7.2)
 
-    inclination = rng.uniform(-0.18, 0.18)
-    result = []
+    pattern = []
+    inclination = rng.uniform(-0.15, 0.15)
 
-    for k, offset in enumerate(positions):
-        if interior:
-            cx = rng.uniform(-0.22, 0.22) * radius
-            half_span = rng.uniform(0.55, 0.86) * radius
-            slope = inclination + rng.uniform(-0.20, 0.20)
-            bow = rng.uniform(-1.15, 1.15)
-            width = rng.uniform(0.89, 1.22)
-            strength = rng.uniform(0.87, 1.14)
-        else:
-            cx = rng.uniform(-0.39, 0.39) * radius
-            half_span = rng.uniform(0.33, 0.75) * radius
-            slope = inclination + rng.uniform(-0.33, 0.33)
-            bow = rng.uniform(-1.33, 1.33)
-            width = rng.uniform(0.79, 1.17)
-            strength = rng.uniform(0.44, 0.83)
+    for i, offset in enumerate(offsets):
+        center = rng.uniform(-0.30, 0.30) * radius
+        extent = rng.uniform(0.45, 0.88) * radius
 
-        if k == 0 or k == count - 1:
-            half_span *= rng.uniform(0.76, 0.98)
+        if i == 0 or i == count - 1:
+            extent *= rng.uniform(0.78, 0.98)
 
-        result.append((
-            cx,
-            (offset + rng.uniform(-0.61, 0.61)) * scale,
-            half_span,
+        if inside:
+            extent *= 1.10
+
+        slope = inclination + rng.uniform(-0.28, 0.28)
+        curve = rng.uniform(-1.55, 1.55)
+
+        width = rng.uniform(1.30, 1.92) * scale
+        strength = (
+            rng.uniform(0.80, 1.05)
+            if inside else rng.uniform(0.48, 0.83)
+        )
+
+        pattern.append((
+            center,
+            (offset + rng.uniform(-0.75, 0.75)) * scale,
+            extent,
             slope,
-            bow,
+            curve,
             width,
             strength
         ))
 
-    return result
+    return pattern
 
 
-def evaluate_folds(
-    pattern, x, along,
-    mask=1.0, orientation=1.0, geometry_gain=1.0
-):
+def evaluate_folds(pattern, x, along, mask, orientation=1.0):
     fields = []
-    displacement = 0.0
+    relief = 0.0
 
-    for k in range(5):
-        if k >= len(pattern):
-            fields.append((8.0, 2.0, 0.0))
+    for i in range(4):
+        if i >= len(pattern):
+            fields.append((12.0, 3.0, 0.0))
             continue
 
-        cx, cy, half_span, slope, bow, width, strength = pattern[k]
+        cx, cy, extent, slope, curve, width, strength = pattern[i]
 
         dx = x - cx
-        span = dx / half_span
+        span = dx / extent
 
-        curve = cy + slope * dx + bow * min(1.8, span * span)
+        centerline = (
+            cy
+            + slope * dx
+            + curve * min(1.7, span * span)
+        )
 
-        d = (along - curve) / width
+        d = (along - centerline) / width
         amplitude = strength * mask
 
-        taper = 1.0 - smooth(0.33, 1.13, abs(span))
+        taper = 1.0 - smooth(0.25, 1.13, abs(span))
 
         fields.append((
-            clamp(d * orientation, -11.0, 11.0),
+            clamp(d * orientation, -12.0, 12.0),
             clamp(span, -3.0, 3.0),
             amplitude
         ))
 
-        valley = -0.41 * gauss(d, 0.0, 1.48)
+        valley = -0.31 * gauss(d, 0.0, 1.30)
         shoulder = (
-            0.245 * gauss(d, 2.0, 1.86)
-            + 0.115 * gauss(d, -2.35, 2.11)
+            0.24 * gauss(d, 1.85, 1.43)
+            + 0.11 * gauss(d, -2.0, 1.65)
         )
 
-        displacement += (valley + shoulder) * taper * amplitude
+        relief += (valley + shoulder) * taper * amplitude
 
-    return fields, displacement * geometry_gain
+    return fields, relief
 
 
-finger_patterns = {}
+finger_names = ("Index", "Middle", "Ring", "Little")
+
+radii = (12.25, 12.65, 12.15, 10.95)
+depths = (12.65, 13.05, 12.35, 11.05)
+
+patterns = {}
 
 for fi in range(4):
     for joint in range(3):
-        radius = [14.75, 15.28, 14.23, 12.56][fi]
-        radius *= [1.0, 0.95, 0.86][joint]
-
-        finger_patterns[(fi, joint, False)] = make_fold_cluster(
-            10877 + fi * 127 + joint * 41,
-            radius, False,
-            0.87 if joint == 2 else 1.0
-        )
-
-        finger_patterns[(fi, joint, True)] = make_fold_cluster(
-            22751 + fi * 111 + joint * 73,
-            radius, True,
-            0.86 if joint == 2 else 1.0
-        )
+        for inside in (False, True):
+            patterns[(fi, joint, inside)] = fold_pattern(
+                13201 + fi * 317 + joint * 73 + int(inside) * 971,
+                radii[fi] * (1.17 if joint == 0 else 1.0),
+                inside,
+                1.10 if joint == 0 else 0.92
+            )
 
 
-thumb_patterns = {}
+thumb_patterns = {
+    inside: fold_pattern(
+        22763 + int(inside) * 709,
+        14.4,
+        inside,
+        1.05
+    )
+    for inside in (False, True)
+}
 
-for joint in range(2):
-    for inside in (False, True):
-        thumb_patterns[(joint, inside)] = make_fold_cluster(
-            37019 + joint * 107 + int(inside) * 413,
-            16.0 if joint == 0 else 14.8,
-            inside,
-            1.03 if joint == 0 else 0.95
-        )
 
+wrist_patterns = {
+    False: [
+        (-21.5, -10.0, 14.7, 0.36, -1.4, 2.05, 0.78),
+        (-7.7, -3.5, 17.2, -0.22, 1.7, 2.15, 0.68),
+        (17.1, -6.3, 12.7, -0.46, -1.3, 1.95, 0.79),
+        (8.4, 6.2, 17.3, 0.27, 1.8, 2.23, 0.57),
+    ],
+    True: [
+        (-19.0, -5.5, 15.4, -0.31, 1.2, 2.11, 0.83),
+        (1.7, -10.8, 18.7, 0.24, -1.7, 2.16, 0.82),
+        (18.8, 1.2, 15.5, -0.42, 1.4, 2.27, 0.90),
+        (-4.2, 7.3, 14.9, 0.32, -0.7, 1.92, 0.67),
+    ],
+}
 
-wrist_back = [
-    (-23.0, 47.4, 13.7, 0.32, -1.6, 1.43, 0.71),
-    (-9.0, 51.9, 17.3, -0.17, 1.4, 1.25, 0.60),
-    (15.0, 47.0, 13.1, -0.36, -1.1, 1.57, 0.77),
-    (25.0, 55.3, 10.6, 0.43, 0.7, 1.31, 0.51),
-    (1.0, 59.4, 12.2, 0.27, 1.4, 1.20, 0.43),
-]
-
-wrist_inside = [
-    (-21.0, 49.7, 14.0, -0.38, 1.2, 1.56, 0.77),
-    (4.5, 46.5, 16.1, 0.20, -1.1, 1.42, 0.78),
-    (17.0, 55.2, 17.7, -0.33, 1.8, 1.68, 0.85),
-    (-6.5, 58.8, 11.0, 0.38, -0.8, 1.36, 0.61),
-]
-
-thumb_web_pattern = [
-    (-13.0, -9.6, 11.3, 0.65, 1.9, 1.46, 0.83),
-    (-2.4, -5.2, 15.7, -0.46, -1.6, 1.58, 0.94),
-    (6.0, 1.0, 12.6, -0.71, 1.3, 1.44, 0.74),
-    (14.0, 6.1, 10.2, 0.32, -1.7, 1.29, 0.62),
-    (-4.1, 8.5, 8.6, -0.15, 0.8, 1.23, 0.47),
+thumb_base_pattern = [
+    (-12.0, -10.4, 15.1, 0.57, 1.3, 2.17, 0.81),
+    (1.5, -4.2, 17.8, -0.44, -1.8, 2.06, 0.92),
+    (9.0, 3.5, 12.6, -0.61, 1.7, 1.96, 0.84),
+    (-7.2, 9.1, 12.0, 0.25, -1.3, 2.11, 0.66),
 ]
 
 
-# -------------------------------------------------------------------------
-# Rolled knit cuff and opaque recessed closure.
-# -------------------------------------------------------------------------
+# ------------------------------------------------------------------------
+# Flared gauntlet.
+#
+# The first ring is the recessed closure, followed by 30 mm of real
+# interior lining, the rolled rim, the outside and the wrist.
+# ------------------------------------------------------------------------
 
-N = 54
+N = 52
 
 
 def wrist_angle(j):
-    return PI - TAU * (j + 1.5) / N
+    return PI - TAU * (j + 1.0) / N
 
 
-cuff = [
-    (2.55, 34.0, 21.9, 51.2, 2.6, 2),
-    (0.75, 36.2, 24.0, 51.2, 2.6, 1),
-    (0.00, 38.5, 25.8, 51.2, 2.6, 1),
-    (1.45, 40.1, 26.8, 51.2, 2.6, 1),
-    (4.00, 40.3, 26.9, 51.3, 2.6, 1),
-    (8.80, 39.4, 26.2, 51.6, 2.5, 1),
-    (16.0, 38.6, 25.6, 52.0, 2.4, 1),
-    (23.8, 38.1, 25.1, 52.4, 2.3, 1),
-    (29.3, 38.8, 25.7, 52.6, 2.1, 1),
-    (31.0, 39.0, 25.9, 52.7, 2.0, 1),
-    (31.9, 40.8, 27.4, 52.8, 2.0, 0),
-    (34.2, 42.0, 28.0, 53.0, 1.9, 0),
-    (36.8, 41.8, 27.9, 53.1, 1.8, 0),
-    (40.0, 40.8, 26.8, 53.3, 1.7, 0),
+def dip_height(a):
+    return (
+        45.0
+        + 1.31 * sin(3.0 * a + 0.61)
+        + 0.72 * sin(6.0 * a - 0.84)
+        + 0.33 * sin(11.0 * a + 0.31)
+    )
+
+
+def sleeve_shape(y, a):
+    ca, sa = cos(a), sin(a)
+
+    flare = smooth(0.0, 120.0, y)
+
+    rx = (
+        37.5
+        + 11.4 * flare
+        + 0.81 * gauss(y, 82.0, 30.0)
+    )
+
+    rz = (
+        27.5
+        + 8.4 * flare
+        + 0.57 * gauss(y, 74.0, 32.0)
+    )
+
+    envelope = smooth(0.0, 32.0, y)
+
+    longitudinal = (
+        1.34 * sin(5.0 * a + 0.009 * y + 0.38)
+        + 0.81 * sin(7.0 * a - 0.012 * y - 0.41)
+        + 0.51 * sin(3.0 * a + 0.014 * y + 0.87)
+        + 0.28 * sin(10.0 * a + 0.006 * y - 0.29)
+    )
+
+    slack = (
+        1.14 * gauss(y, 16.0 + 5.0 * ca, 8.3)
+        - 0.84 * gauss(y, 28.0 - 4.0 * sa, 7.1)
+    ) * (
+        0.66 + 0.34 * sin(3.0 * a + 0.80)
+    )
+
+    radial = longitudinal * envelope + slack * smooth(0.0, 8.0, y)
+
+    return rx, rz, radial
+
+
+# y, radial offset, surface material, follows dip edge, second dip,
+# rolled edge exposure.
+#
+# The inside closes at y = 90 mm, precisely 30 mm behind the lip.
+
+sleeve_sections = [
+    (90.0, -2.65, 2, False, 0.0, 0.0),
+    (101.5, -2.62, 1, False, 0.0, 0.0),
+    (112.0, -2.61, 1, False, 0.0, 0.0),
+    (116.1, -2.59, 1, False, 0.0, 0.0),
+    (118.0, -2.43, 1, False, 0.0, 0.1),
+    (119.25, -1.83, 0, False, 0.0, 0.7),
+    (120.0, -0.58, 0, False, 0.0, 1.0),
+    (119.77, 0.69, 0, False, 0.0, 1.0),
+    (118.64, 1.40, 0, False, 0.0, 1.0),
+    (117.02, 1.35, 0, False, 0.0, 0.9),
+    (115.34, 0.52, 0, False, 0.0, 0.4),
+    (112.8, 0.00, 0, False, 0.0, 0.0),
+    (104.0, 0.00, 0, False, 0.0, 0.0),
+    (92.0, 0.00, 0, False, 0.0, 0.0),
+    (80.0, 0.00, 0, False, 0.0, 0.0),
+    (68.0, 0.00, 0, False, 0.0, 0.0),
+    (57.0, 0.00, 0, False, 0.0, 0.0),
+    (50.0, 0.00, 0, True, 0.0, 0.0),
+    (47.4, 0.06, 0, True, 0.03, 0.0),
+    (46.2, 0.43, 0, True, 0.19, 0.0),
+    (45.1, 0.96, 0, True, 0.52, 0.0),
+    (43.9, 1.03, 0, True, 0.89, 0.0),
+    (42.5, 0.69, 0, True, 1.00, 0.0),
+    (39.7, 0.40, 0, True, 1.00, 0.0),
+    (34.0, 0.30, 0, False, 1.00, 0.0),
+    (27.0, 0.22, 0, False, 1.00, 0.0),
+    (21.0, 0.12, 0, False, 1.00, 0.0),
+    (14.0, 0.07, 0, False, 1.00, 0.0),
+    (7.0, 0.03, 0, False, 1.00, 0.0),
+    (0.0, 0.00, 0, False, 1.00, 0.0),
 ]
 
-rings = []
+sleeve_rings = []
 
-for ri, (s, rx, rz, zc, xc, material) in enumerate(cuff):
+for ri, section in enumerate(sleeve_sections):
+    y0, offset, material, follow, dip, lip = section
+
     ring = []
 
     for j in range(N):
         a = wrist_angle(j)
         ca, sa = cos(a), sin(a)
 
-        wave = (
-            0.74 * sin(3.0 * a + 0.13 * s)
-            + 0.39 * sin(6.0 * a - 0.12 * s)
-            + 0.19 * sin(11.0 * a + 0.07 * s)
+        y = y0 + (dip_height(a) - 45.0 if follow else 0.0)
+
+        rx, rz, radial = sleeve_shape(y, a)
+
+        if ri <= 4:
+            radial *= 0.94
+
+        x = (rx + radial + offset) * ca
+        z = (rz + radial * 0.82 + offset) * sa
+
+        inside = sa < 0.0
+
+        mask = (
+            smooth(0.13, 0.73, abs(sa))
+            * (1.0 - smooth(12.0, 27.0, y))
         )
 
-        edge = (
-            0.91 * sin(3.0 * a + 0.42)
-            + 0.47 * sin(5.0 * a - 0.71)
-            + 0.29 * sin(9.0 * a + 1.12)
+        folds, bunch = evaluate_folds(
+            wrist_patterns[inside],
+            x,
+            -y,
+            mask
         )
 
-        if ri == 0:
-            wave *= 0.27
-            edge = 0.0
-        elif ri < 5:
-            edge *= 0.64
-        elif ri < 8:
-            edge *= 0.42
+        if y < 27.0:
+            x += ca * bunch * 0.79
+            z += sa * bunch * 0.79
 
-        if 3 <= ri <= 9:
-            wave += (
-                0.74 * gauss(s, 9.0 + 3.5 * ca, 4.8)
-                - 0.54 * gauss(s, 18.0 - 4.0 * sa, 4.1)
-            ) * (0.5 + 0.5 * sin(3.0 * a + 0.4))
-
-        x = xc + (rx + wave) * ca
-        z = zc + (rz + 0.77 * wave) * sa
-
-        z += 0.82 * ca + 0.40 * sin(2.0 * a)
-        ss = s + edge
-
-        yarn_angle = (
-            a
-            + 0.016 * sin(0.137 * s + 2.0 * a)
-            + 0.006 * sin(5.0 * a - s * 0.17)
+        grime = (
+            0.025
+            + 0.048 * (1.0 - smooth(5.0, 75.0, y))
+            + 0.10 * lip
         )
 
-        yarn = (cos(yarn_angle), sin(yarn_angle), ss)
-
-        dirt = 0.12
-
-        if ri in (0, 1, 8, 9, 10):
-            dirt = 0.59
-
-        if ri == 13:
-            dirt = 0.26
-
-        fold_values = EMPTY_FOLDS
-        region = 0
-
-        if ri >= 10:
-            wrist_pattern = wrist_back if sa >= 0.0 else wrist_inside
-
-            fold_values, unused_displacement = evaluate_folds(
-                wrist_pattern,
-                x, ss,
-                smooth(0.15, 0.75, abs(sa))
-                * smooth(35.0, 44.0, ss)
+        if material == 1:
+            grime += (
+                0.15
+                + 0.22 * smooth(99.0, 119.0, y)
+                + 0.08 * (0.5 + 0.5 * sin(3.0 * a))
             )
 
-            region = 1 if sa >= 0.0 else 2
-
         ring.append(vertex(
-            point(x, ss, z),
-            smooth(-0.08, 0.81, -sa),
-            0.0,
-            dirt,
-            yarn,
-            fold_values,
-            (abs(ca) * 0.35, 1.0 if ri >= 10 else 0.0, 0.0),
-            region
+            Vector((x, y, z)),
+            grip=smooth(-0.38, 0.76, -sa) * 0.27,
+            wear=0.025 * lip,
+            soil=grime,
+            side=abs(ca) * 0.14,
+            dip=dip,
+            sleeve=smooth(-3.0, 45.0, y),
+            lip=lip,
+            folds=folds,
+            region=(1 + int(inside)) if y < 27.0 else 0
         ))
 
-    if rings:
-        bridge(rings[-1], ring, material)
+    if sleeve_rings:
+        bridge(sleeve_rings[-1], ring, material)
 
-    rings.append(ring)
+    sleeve_rings.append(ring)
 
-disc_center = vertex(point(2.6, 2.55, 51.2))
-fan(rings[0], disc_center, 2)
+disc_center = vertex(Vector((0.0, 90.0, 0.0)), dip=0.0, sleeve=1.0)
+fan(sleeve_rings[0], disc_center, 2)
 
-
-# -------------------------------------------------------------------------
-# Anatomical palm, metacarpal arch and interdigital webbing.
-# -------------------------------------------------------------------------
-
-edges_x = [-60.0, -29.2, 2.9, 33.1, 60.0]
-edges_s = [145.0, 153.0, 152.0, 145.0, 135.5]
-
-finger_z = [58.8, 61.5, 58.0, 51.8]
-finger_width = [14.75, 15.28, 14.23, 12.56]
-finger_depth = [15.42, 15.83, 14.92, 13.20]
-
-finger_x = [
-    0.5 * (edges_x[i] + edges_x[i + 1]) for i in range(4)
-]
-
-finger_s = [
-    0.5 * (edges_s[i] + edges_s[i + 1]) for i in range(4)
-]
+wrist_ring = sleeve_rings[-1]
 
 
-def finger_angle(k):
-    return PI - (k + 1.5) * TAU / 18.0
-
+# ------------------------------------------------------------------------
+# Palm and thumb opening.
+#
+# A single outer boundary changes from a wrist ellipse to four adjoining
+# knuckle arches. Its radial side contains the thumb's shared opening.
+# ------------------------------------------------------------------------
 
 def cross_coordinate(j):
     if 0 <= j <= 24:
         return float(j), 1.0
 
-    if 27 <= j <= 51:
-        return float(51 - j), -1.0
+    if 26 <= j <= 50:
+        return float(50 - j), -1.0
 
-    if j in (25, 26):
-        return 24.0, (1.0 if j == 25 else -1.0) / 3.0
+    if j == 25:
+        return 24.0, 0.0
 
-    return 0.0, (-1.0 if j == 52 else 1.0) / 3.0
-
-
-def root_sample(j):
-    q, side = cross_coordinate(j)
-    f = min(3, int(q // 6))
-    k = q - 6.0 * f
-
-    a = finger_angle(k)
-    t = 0.5 * (cos(a) / cos(PI / 6.0) + 1.0)
-
-    x = lerp(edges_x[f], edges_x[f + 1], t)
-    ss = lerp(edges_s[f], edges_s[f + 1], t)
-
-    height = finger_z[f]
-
-    if k < 1.5 and f > 0:
-        height = lerp(
-            0.5 * (finger_z[f - 1] + finger_z[f]),
-            height,
-            smooth(0.0, 1.5, k)
-        )
-
-    if k > 4.5 and f < 3:
-        height = lerp(
-            height,
-            0.5 * (finger_z[f] + finger_z[f + 1]),
-            smooth(4.5, 6.0, k)
-        )
-
-    depth = finger_depth[f]
-    arc = abs(sin(a)) ** 0.89
-
-    if k == 0.0 or k == 6.0:
-        boundary = f if k == 0.0 else f + 1
-
-        if 0 < boundary < 4:
-            depth = 0.5 * (
-                finger_depth[boundary - 1]
-                + finger_depth[boundary]
-            )
-            arc = 0.45
-        else:
-            x += 1.7 if boundary == 0 else -1.7
-
-    if abs(side) < 0.9:
-        x = -60.0 if q == 0.0 else 60.0
-        arc = 0.53
-
-    z = height + depth * arc * side
-
-    ss -= 3.35 * side * arc
-    ss += 0.49 * sin(q * 0.69 + 0.2)
-
-    return point(x, ss, z)
-
-
-root_positions = [root_sample(j) for j in range(N)]
+    return 0.0, 0.0
 
 
 def palm_form(j, s):
     a = wrist_angle(j)
     ca, sa = cos(a), sin(a)
 
-    q, side = cross_coordinate(j)
+    q, hemisphere = cross_coordinate(j)
+
     t = q / 24.0
+    linear = 2.0 * t - 1.0
 
-    curve = 0.52 * (-cos(PI * t)) + 0.48 * (2.0 * t - 1.0)
-    curve *= 0.952
+    target_x = (
+        0.84 * linear
+        + 0.16 * (-cos(PI * t))
+    ) * 0.958
 
-    if abs(side) < 0.9:
-        curve = -1.0 if q == 0.0 else 1.0
+    if hemisphere == 0.0:
+        target_x = -1.0 if j == 51 else 1.0
 
-    blend = smooth(43.0, 109.0, s)
-
-    xn = lerp(ca, curve, blend)
-    zn = max(0.0, 1.0 - curve * curve) ** 0.431
-
-    if abs(side) < 0.9:
-        zn = 0.117
-
-    zn *= 1.0 if side > 0.0 else -1.0
-    zn = lerp(sa, zn, blend)
-
-    rx = 40.4 + 19.6 * smooth(43.0, 115.0, s)
-    xc = 1.65 * (1.0 - smooth(43.0, 110.0, s))
-    zc = 53.5 + 3.8 * smooth(48.0, 110.0, s)
-    depth = 26.1 - 1.65 * smooth(44.0, 110.0, s)
-
-    x = xc + rx * xn
-    z = zc + depth * zn
-
-    z += (-2.7 * xn - 2.15 * xn * xn) * blend
-
-    anatomy = smooth(46.0, 100.0, s)
-
-    if side > 0.0:
-        tendons = 0.0
-
-        for i in range(4):
-            path = finger_x[i] * (
-                0.49 + 0.51 * smooth(43.0, 115.0, s)
-            )
-            path += 1.6 * sin(0.032 * s + i)
-            tendons += gauss(x, path, 6.7 + i * 0.37)
-
-        z += anatomy * abs(zn) * (
-            2.25 * tendons
-            - 0.90
-            + 0.47 * sin(0.070 * s + 0.068 * x)
-        )
-
-        z += 0.61 * gauss(x, -24.0, 13.0) * gauss(s, 76.0, 24.0)
-
-        z += (
-            0.35 * sin(0.082 * s + 0.116 * x + 0.8)
-            + 0.21 * cos(0.153 * s - 0.053 * x)
-        ) * abs(zn) * anatomy
-
-    else:
-        thenar = gauss(x, -27.0, 19.7) * gauss(s, 88.0, 34.0)
-        hypothenar = gauss(x, 34.0, 17.7) * gauss(s, 93.0, 36.0)
-        hollow = gauss(x, 3.0, 22.0) * gauss(s, 102.0, 34.0)
-
-        z += (
-            -6.7 * thenar
-            - 5.1 * hypothenar
-            + 4.6 * hollow
-        ) * abs(zn)
-
-        z += 1.15 * gauss(s, 80.0 - 0.39 * x, 5.8) * abs(zn)
-
-    slack = (
-        0.31 * sin(3.0 * a + 0.056 * s)
-        + 0.18 * sin(5.0 * a - 0.117 * s)
+    target_z = (
+        max(0.0, 1.0 - target_x * target_x) ** 0.355
+        * hemisphere
     )
 
-    x += slack * ca
-    z += slack * sa
+    blend = smooth(0.0, 66.0, s)
 
-    ss = s + 0.52 * sin(3.0 * a + 0.042 * s)
+    xn = lerp(ca, target_x, blend)
+    zn = lerp(sa, target_z, blend)
 
-    return point(x, ss, z)
+    rx = (
+        37.5
+        + 12.6 * smooth(0.0, 66.0, s)
+        + 0.40 * gauss(s, 39.0, 17.0)
+    )
+
+    depth = (
+        27.5
+        - 7.55 * smooth(0.0, 69.0, s)
+    )
+
+    x = xn * rx
+    z = zn * depth
+
+    anatomy = smooth(0.0, 38.0, s)
+
+    if zn > 0.0:
+        broad_arch = (
+            0.71 * gauss(x, -11.0, 31.0)
+            + 0.34 * gauss(x, 27.0, 19.0)
+        )
+
+        z += broad_arch * anatomy * abs(zn)
+
+        z += anatomy * abs(zn) * (
+            0.33 * sin(0.077 * s + 0.069 * x)
+            + 0.21 * cos(0.043 * s - 0.121 * x)
+        )
+
+    else:
+        thenar = gauss(x, -24.0, 17.4) * gauss(s, 39.0, 25.0)
+        hypothenar = gauss(x, 29.0, 16.2) * gauss(s, 45.0, 28.0)
+        hollow = gauss(x, 5.0, 20.0) * gauss(s, 49.0, 29.0)
+
+        z += (
+            -3.35 * thenar
+            - 2.26 * hypothenar
+            + 2.42 * hollow
+        ) * abs(zn) * anatomy
+
+    slack = (
+        0.48 * sin(3.0 * a + 0.064 * s)
+        + 0.27 * sin(5.0 * a - 0.125 * s)
+    ) * smooth(0.0, 10.0, s) * (
+        1.0 - smooth(25.0, 62.0, s)
+    )
+
+    x += ca * slack
+    z += sa * slack
+
+    return point(x, s, z)
 
 
-opening_columns = [48, 49, 50, 51, 52, 53, 0, 1]
+opening_columns = [45, 46, 47, 48, 49, 50, 51, 0, 1]
 opening_edges = set(opening_columns[:-1])
 
+palm_stations = (6.0, 14.0, 22.0, 32.0, 42.0, 52.0, 62.0)
 palm_rows = {}
+previous = wrist_ring
 
-for s in (44.0, 48.0, 52.0, 56.0, 67.0, 79.0, 91.0, 103.0, 115.0):
+for s in palm_stations:
     ring = []
 
     for j in range(N):
-        a = wrist_angle(j)
-        ca, sa = cos(a), sin(a)
+        if (
+            6.0 < s < 62.0
+            and j in opening_columns[1:-1]
+        ):
+            ring.append(None)
+            continue
 
         p = palm_form(j, s)
 
+        a = wrist_angle(j)
+        ca, sa = cos(a), sin(a)
+
+        inside = sa < 0.0
+
         grip = smooth(
-            -0.39, 0.72,
-            -sa + 0.075 * sin(0.097 * s + 3.0 * a)
-        )
-
-        cuff_zone = 1.0 - smooth(38.0, 78.0, s)
-
-        dirt = (
-            0.035
-            + cuff_zone * (
-                0.17 + 0.071 * sin(2.0 * a + 0.08 * s)
-            )
-            + 0.114 * gauss(s, 80.0 - 0.36 * p.x, 7.7) * grip
+            -0.34,
+            0.70,
+            -sa + 0.07 * sin(0.13 * s + 3.0 * a)
         )
 
         wrist_mask = (
-            smooth(0.13, 0.68, abs(sa))
-            * (1.0 - smooth(57.0, 77.0, s))
+            smooth(0.14, 0.72, abs(sa))
+            * (1.0 - smooth(9.0, 27.0, s))
         )
 
-        wrist_pattern = wrist_back if sa >= 0.0 else wrist_inside
-
-        fold_values, amount = evaluate_folds(
-            wrist_pattern,
-            p.x, -p.y,
-            wrist_mask,
-            geometry_gain=1.17
+        fold_values, bunch = evaluate_folds(
+            wrist_patterns[inside],
+            p.x,
+            s,
+            wrist_mask
         )
 
-        p.x += ca * amount
-        p.z += sa * amount
+        p.x += ca * bunch * 0.92
+        p.z += sa * bunch * 0.92
 
-        region = 1 if sa >= 0.0 else 2
+        pressure = (
+            0.48 * gauss(p.x, -25.0, 17.0) * gauss(s, 43.0, 23.0)
+            + 0.32 * gauss(p.x, 26.0, 22.0) * gauss(s, 51.0, 21.0)
+            + 0.16 * gauss(p.x, 2.0, 42.0) * gauss(s, 60.0, 23.0)
+        ) * grip
 
-        if s >= 79.0:
-            fold_values = EMPTY_FOLDS
-            region = 0
-
-        if 56.0 < s < 115.0 and j in opening_columns[1:-1]:
-            ring.append(None)
-        else:
-            ring.append(vertex(
-                p,
-                grip,
-                0.014,
-                dirt,
-                folds=fold_values,
-                surface=(
-                    0.39 * abs(ca) ** 2,
-                    cuff_zone,
-                    0.0
-                ),
-                region=region
-            ))
-
-    bridge(
-        rings[-1], ring, 0,
-        opening_edges if s > 56.0 else None
-    )
-
-    rings.append(ring)
-    palm_rows[s] = ring
-
-
-knuckle_rows = []
-
-
-def knuckle_fold_sample(j, t, force_finger=None):
-    q, side = cross_coordinate(j)
-
-    f = (
-        min(3, int(q // 6))
-        if force_finger is None else force_finger
-    )
-
-    local = q - 6.0 * f
-    lobe = sin(PI * local / 6.0) ** 2
-
-    base = palm_form(j, 115.0)
-    target = root_positions[j]
-
-    span = max(16.0, -target.y + base.y)
-
-    local_x = (
-        cos(finger_angle(local))
-        * finger_width[f] / cos(PI / 6.0)
-    )
-
-    center_t = [0.46, 0.42, 0.48, 0.44][f]
-    along = (t - center_t) * span
-
-    inside = side < 0.0
-
-    mask = (
-        smooth(0.02, 0.55, lobe)
-        * smooth(0.0, 0.27, t)
-        * (1.0 - smooth(0.73, 1.0, t))
-        * smooth(0.34, 0.92, abs(side))
-    )
-
-    fields, amount = evaluate_folds(
-        finger_patterns[(f, 0, inside)],
-        local_x,
-        along,
-        mask,
-        1.0,
-        0.74 if not inside else 0.91
-    )
-
-    return fields, amount, 10 + 2 * f + int(inside)
-
-
-# Continue the correct local coordinates into the inactive row behind
-# the knuckles, eliminating the previous narrow transverse artifacts.
-
-for j, index in enumerate(palm_rows[115.0]):
-    fields, unused_amount, region = knuckle_fold_sample(j, 0.0)
-
-    for k in range(5):
-        fold_fields[k][index] = Vector(fields[k])
-
-    fold_regions[index] = region
-
-
-for t in (0.285, 0.455, 0.595, 0.775, 1.0):
-    ring = []
-
-    for j in range(N):
-        q, side = cross_coordinate(j)
-        f = min(3, int(q // 6))
-        local = q - 6.0 * f
-
-        base = palm_form(j, 115.0)
-        target = root_positions[j]
-
-        p = base.lerp(target, t)
-
-        lobe = sin(PI * local / 6.0) ** 2
-        dorsal = max(0.0, side)
-        palmar = max(0.0, -side)
-
-        crest = gauss(t, 0.36 + 0.026 * sin(f * 2.1), 0.285)
-        attenuation = 1.0 - smooth(0.77, 1.0, t)
-
-        p.z += (
-            (1.15 + 2.71 * lobe) * dorsal
-            - (1.37 + 1.36 * lobe) * palmar
-        ) * crest * attenuation
-
-        p.x += 0.61 * sin(0.72 * q + 0.30) * sin(PI * t) * abs(side)
-        p.y += 0.77 * sin(0.57 * q + 0.38) * sin(PI * t)
-
-        fold_values, bunch, region = knuckle_fold_sample(j, t)
-
-        p.z += side * bunch
-
-        grip = smooth(-0.36, 0.73, -side)
-
-        dirt = (
-            0.038
-            + 0.21 * (1.0 - lobe) * t
-            + 0.025 * sin(local + f * 1.7)
+        soil = (
+            0.04
+            + 0.11 * grip * smooth(0.0, 40.0, s)
+            + 0.035 * abs(ca)
         )
 
         ring.append(vertex(
             p,
-            grip,
-            0.055 * lobe,
-            dirt,
-            folds=fold_values,
-            surface=(
-                0.46 * (1.0 - lobe) * t,
-                0.0,
-                0.0
-            ),
-            region=region
+            grip=grip,
+            wear=pressure,
+            soil=soil,
+            side=0.28 * abs(ca) ** 2,
+            dip=1.0,
+            folds=fold_values if s < 27.0 else EMPTY_FOLDS,
+            region=(1 + int(inside)) if s < 27.0 else 0
         ))
 
-    bridge(rings[-1], ring)
-    rings.append(ring)
+    bridge(
+        previous,
+        ring,
+        omit=opening_edges if s > 6.0 else None
+    )
+
+    palm_rows[s] = ring
+    previous = ring
+
+
+# ------------------------------------------------------------------------
+# Finger centrelines and deformation frames.
+#
+# Each supplied joint is interpolated exactly. Finger cross sections are
+# normal to the local longitudinal direction, with no imposed curl.
+# ------------------------------------------------------------------------
+
+finger_data = []
+
+for fi, name in enumerate(finger_names):
+    points = J[name]
+
+    lengths = [
+        (points[i + 1] - points[i]).length
+        for i in range(3)
+    ]
+
+    directions = [
+        (points[i + 1] - points[i]).normalized()
+        for i in range(3)
+    ]
+
+    cumulative = [
+        0.0,
+        lengths[0],
+        lengths[0] + lengths[1],
+        sum(lengths)
+    ]
+
+    finger_data.append((
+        points,
+        lengths,
+        directions,
+        cumulative
+    ))
+
+
+def finger_frame(fi, u):
+    points, lengths, directions, stations = finger_data[fi]
+
+    if u <= stations[1]:
+        c = points[0] + directions[0] * u
+    elif u <= stations[2]:
+        c = points[1] + directions[1] * (u - stations[1])
+    else:
+        c = points[2] + directions[2] * (u - stations[2])
+
+    tangent = directions[0].lerp(
+        directions[1],
+        smooth(stations[1] - 8.0, stations[1] + 8.0, u)
+    ).normalized()
+
+    tangent = tangent.lerp(
+        directions[2],
+        smooth(stations[2] - 8.0, stations[2] + 8.0, u)
+    ).normalized()
+
+    horizontal = Vector((-tangent.y, tangent.x, 0.0)).normalized()
+    vertical = tangent.cross(horizontal).normalized()
+
+    return c, horizontal, vertical, tangent
+
+
+def finger_angle(k):
+    return PI - (k + 1.0) * TAU / 16.0
+
+
+# Shared metacarpal boundaries are averaged between adjacent finger
+# frames. The crown of each arch follows its finger's knuckle centre.
+
+def boundary_point(boundary, u):
+    if boundary == 0:
+        c, h, unused_z, unused_t = finger_frame(0, u)
+        return c - h * 14.15
+
+    if boundary == 4:
+        c, h, unused_z, unused_t = finger_frame(3, u)
+        return c + h * 13.65
+
+    ca, ha, unused_z, unused_t = finger_frame(boundary - 1, u)
+    cb, hb, unused_z, unused_t = finger_frame(boundary, u)
+
+    return 0.5 * (
+        ca + ha * radii[boundary - 1]
+        + cb - hb * radii[boundary]
+    )
+
+
+def knuckle_coordinates(j, u, force_finger=None):
+    q, side = cross_coordinate(j)
+
+    fi = (
+        min(3, int(q // 6))
+        if force_finger is None else force_finger
+    )
+
+    local = q - 6.0 * fi
+    a = finger_angle(local)
+
+    arch = sin(PI * local / 6.0) ** 2
+
+    planar = local / 6.0
+    rounded = 0.5 * (cos(a) / cos(PI / 8.0) + 1.0)
+
+    t = lerp(planar, rounded, smooth(-15.0, 6.0, u) * 0.76)
+
+    left = boundary_point(fi, u)
+    right = boundary_point(fi + 1, u)
+
+    c, h, vertical, tangent = finger_frame(fi, u)
+
+    xy = left.lerp(right, t)
+
+    # Preserve the local joint axis at the top of each arch.
+    mid = left.lerp(right, 0.5)
+    xy += (c - mid) * arch
+
+    if q == 0.0 or q == 24.0:
+        if side == 0.0:
+            xy += h * (-0.52 if q == 0.0 else 0.52)
+
+    end_factor = smooth(-14.0, 5.5, u)
+
+    dorsal_depth = (
+        16.7
+        + 0.92 * gauss(u, -1.5, 8.6)
+        - 1.55 * smooth(-1.0, 5.5, u)
+    )
+
+    palmar_depth = (
+        17.0
+        + 0.54 * gauss(u, -2.8, 10.6)
+        - 1.44 * smooth(-1.0, 5.5, u)
+    )
+
+    thickness = dorsal_depth if side > 0.0 else palmar_depth
+
+    groove = (
+        0.76
+        + 0.24 * arch
+        - 0.30 * end_factor * (1.0 - arch)
+    )
+
+    if q == 0.0 or q == 24.0:
+        groove = 0.455
+
+    height = thickness * groove * side
+
+    if side == 0.0:
+        height = 0.0
+
+    p = xy + vertical * height
+
+    return p, fi, local, side, arch
+
+
+def knuckle_folds(j, u, force_finger=None):
+    p, fi, local, side, arch = knuckle_coordinates(
+        j, u, force_finger
+    )
+
+    inside = side < 0.0
+
+    transverse = (
+        cos(finger_angle(local))
+        / cos(PI / 8.0)
+        * radii[fi]
+    )
+
+    mask = (
+        smooth(0.02, 0.62, arch)
+        * smooth(-19.0, -10.5, u)
+        * abs(side)
+    )
+
+    fields, amount = evaluate_folds(
+        patterns[(fi, 0, inside)],
+        transverse,
+        u,
+        mask
+    )
+
+    return fields, amount, 10 + fi * 2 + int(inside)
+
+
+knuckle_stations = (
+    -17.0, -12.6, -8.4, -4.2, 0.0, 5.5
+)
+
+knuckle_rows = []
+knuckle_lookup = {}
+
+for u in knuckle_stations:
+    ring = []
+
+    for j in range(N):
+        p, fi, local, side, arch = knuckle_coordinates(j, u)
+
+        if u < -8.0:
+            base = palm_form(j, 62.0)
+
+            # Blend the cross section without disturbing ring spacing.
+            blend = smooth(-21.0, -7.5, u)
+
+            p.x = lerp(base.x, p.x, blend)
+            p.z = lerp(base.z, p.z, blend)
+
+        fields, bunch, region = knuckle_folds(j, u)
+
+        p.z += side * bunch * 0.85
+
+        grip = smooth(-0.38, 0.73, -side)
+
+        wear = (
+            0.12
+            + 0.28 * arch
+            + 0.055 * sin(1.73 * fi + 0.62 * local)
+        ) * grip
+
+        dirt = (
+            0.06
+            + 0.14 * grip
+            + 0.17 * (1.0 - arch) * smooth(-10.0, 5.5, u)
+        )
+
+        index = vertex(
+            p,
+            grip=grip,
+            wear=wear,
+            soil=dirt,
+            side=0.43 * (1.0 - arch),
+            web=(1.0 - arch) * smooth(-5.0, 5.5, u),
+            folds=fields,
+            region=region
+        )
+
+        ring.append(index)
+        knuckle_lookup[index] = (j, u)
+
+    bridge(previous, ring)
+
+    previous = ring
     knuckle_rows.append(ring)
 
 
-palm_root = rings[-1]
+# The three interdigital webs share vertices with both neighbouring
+# fingers. Their central edges are part of the closed surface.
+
+palm_root = knuckle_rows[-1]
 webs = {}
 
-for i in range(1, 4):
-    upper = palm_root[6 * i]
-    lower = palm_root[51 - 6 * i]
+for boundary in range(1, 4):
+    top = palm_root[boundary * 6]
+    bottom = palm_root[50 - boundary * 6]
 
-    web = []
+    p = verts[top].lerp(verts[bottom], 0.5)
 
-    for k in (1, 2):
-        t = k / 3.0
+    p.y -= 1.55
+    p.x += 0.16 * sin(boundary * 1.71)
 
-        p = verts[upper].lerp(verts[lower], t)
-        p.y -= 2.27 * sin(PI * t)
-        p.x += 0.27 * sin(2.0 * i + t)
+    web = vertex(
+        p,
+        grip=0.54,
+        wear=0.04,
+        soil=0.36,
+        side=0.92,
+        web=1.0
+    )
 
-        index = vertex(
-            p, t, 0.0, 0.38,
-            surface=(0.86, 0.0, 0.0)
-        )
+    webs[boundary] = web
 
-        web.append(index)
-        soften(index, 0.27)
-
-    webs[i] = web
-    soften(upper, 0.22)
-    soften(lower, 0.22)
+    soften(top, 0.10)
+    soften(bottom, 0.10)
+    soften(web, 0.13)
 
 
-# -------------------------------------------------------------------------
-# Independently articulated fingers and asymmetric contact pads.
-# -------------------------------------------------------------------------
-
-finger_specs = [
-    (100.4, 0.415, 0.708, 4.2, 23.0, 41.5, -6.3, 1.6, -0.130, 0.50),
-    (109.4, 0.423, 0.715, 6.5, 29.0, 47.5, -1.2, 0.3, -0.042, 2.10),
-    (103.2, 0.411, 0.703, 9.0, 34.0, 52.0, 3.2, -3.0, 0.095, 4.35),
-    (83.5, 0.404, 0.693, 11.0, 38.0, 56.0, 6.3, -4.3, 0.190, 5.70),
-]
+# ------------------------------------------------------------------------
+# Four full, blunt PVC fingers.
+#
+# The regular transverse loops pass through the supplied PIP and DIP
+# centres. The free loops continue the metacarpal deformation zone.
+# ------------------------------------------------------------------------
 
 pad_specs = [
-    (-0.31, 0.881, 0.58, 0.125, 0.98, 0.24, 0.961, 0.62),
-    (0.19, 0.846, 0.74, 0.146, 0.86, -0.50, 0.927, 0.79),
-    (0.37, 0.919, 0.54, 0.108, 0.91, -0.14, 0.805, 0.57),
-    (-0.24, 0.823, 0.66, 0.135, 0.71, 0.32, 0.949, 0.46),
+    (-0.31, 0.855, 0.60, 0.165, 0.99, 0.36, 0.943, 0.54),
+    (0.23, 0.813, 0.73, 0.179, 0.91, -0.41, 0.923, 0.72),
+    (0.36, 0.883, 0.58, 0.155, 0.84, -0.21, 0.775, 0.56),
+    (-0.20, 0.792, 0.69, 0.164, 0.77, 0.39, 0.921, 0.43),
 ]
 
-
-def finger_frame_function(fi):
-    length, pf, df, a0, a1, a2, spread, hook, roll, phase = finger_specs[fi]
-
-    pip = pf * length
-    dip = df * length
-
-    def angle(u):
-        return math.radians(
-            a0
-            + (a1 - a0) * smooth(pip - 10.4, pip + 10.4, u)
-            + (a2 - a1) * smooth(dip - 8.0, dip + 8.0, u)
-        )
-
-    def center(u):
-        du = u / 48.0
-        ds = 0.0
-        dz = 0.0
-
-        for i in range(48):
-            a = angle((i + 0.5) * du)
-            ds += cos(a) * du
-            dz -= sin(a) * du
-
-        v = u / length
-
-        dx = spread * (
-            0.25 * v + 0.75 * smooth(0.0, 1.0, v)
-        )
-
-        dx += hook * smooth(0.48, 1.0, v)
-        dx += 0.42 * sin(phase) * sin(PI * v)
-
-        return point(
-            finger_x[fi] + dx,
-            finger_s[fi] + ds,
-            finger_z[fi] + dz
-        )
-
-    def frame(u):
-        c = center(u)
-        tangent = (center(u + 0.10) - center(u - 0.10)).normalized()
-
-        horizontal = Vector((1.0, 0.0, 0.0))
-
-        horizontal = (
-            horizontal - tangent * horizontal.dot(tangent)
-        ).normalized()
-
-        vertical = tangent.cross(horizontal).normalized()
-
-        twist = roll * (0.32 + 0.68 * smooth(0.0, length, u))
-
-        h = horizontal * cos(twist) + vertical * sin(twist)
-        z = vertical * cos(twist) - horizontal * sin(twist)
-
-        return c, h, z, tangent
-
-    return frame
-
-
 finger_loops = []
+finger_joint_loops = {}
 
-for fi, spec in enumerate(finger_specs):
-    length, pf, df, a0, a1, a2, spread, hook, roll, phase = spec
+for fi, name in enumerate(finger_names):
+    points, lengths, directions, stations = finger_data[fi]
 
-    pip = pf * length
-    dip = df * length
+    pip = stations[1]
+    dip = stations[2]
+    total = stations[3]
 
-    radius = finger_width[fi]
-    depth = finger_depth[fi]
+    radius = radii[fi]
+    depth = depths[fi]
 
-    cap_length = radius * 1.10
-    cap_start = length - cap_length
+    extension = 1.65
 
-    root = [palm_root[6 * fi + k] for k in range(7)]
+    if name == "Middle":
+        extension = (
+            (-185.0 - points[-1].y)
+            / directions[-1].y
+        )
+
+    end_u = total + extension
+    cap_length = (11.25, 11.66, 11.05, 9.75)[fi]
+    cap_start = end_u - cap_length
+
+    root = [palm_root[fi * 6 + k] for k in range(7)]
 
     if fi == 3:
-        root.extend((palm_root[25], palm_root[26]))
+        root.append(palm_root[25])
     else:
-        root.extend(webs[fi + 1])
+        root.append(webs[fi + 1])
 
     root.extend(
-        palm_root[51 - 6 * (fi + 1) + k]
+        palm_root[50 - 6 * (fi + 1) + k]
         for k in range(7)
     )
 
     if fi == 0:
-        root.extend((palm_root[52], palm_root[53]))
+        root.append(palm_root[51])
     else:
-        root.extend(reversed(webs[fi]))
+        root.append(webs[fi])
 
-    assert len(root) == 18
+    assert len(root) == 16
 
-    sections = sorted([
-        4.7,
-        length * 0.125,
-        length * 0.223,
-        pip - 10.0,
-        pip - 7.1,
-        pip - 4.3,
-        pip - 1.7,
-        pip + 1.1,
-        pip + 4.2,
-        pip + 7.5,
-        pip + 10.7,
-        (pip + dip) * 0.50,
-        dip - 8.3,
-        dip - 5.3,
-        dip - 2.4,
-        dip + 0.6,
-        dip + 3.7,
-        dip + 6.4,
-        (dip + 6.4 + cap_start) * 0.5,
-        cap_start,
-        length - cap_length * 0.722,
-        length - cap_length * 0.472,
-        length - cap_length * 0.261,
-        length - cap_length * 0.110,
-        length - cap_length * 0.026,
-    ])
+    # Seven proximal loops, six middle-phalanx intervals and four
+    # distal intervals are followed by the rounded tip support loops.
+    proximal = [
+        lerp(11.8 if fi != 3 else 11.3, pip, i / 7.0)
+        for i in range(8)
+    ]
 
-    frame = finger_frame_function(fi)
-    c0, h0, z0, t0 = frame(0.0)
+    middle = [
+        lerp(pip, dip, i / 6.0)
+        for i in range(1, 7)
+    ]
 
-    previous = root
-    loops = [root]
+    distal_sections = [
+        lerp(dip, cap_start, i / 4.0)
+        for i in range(1, 5)
+    ]
+
+    cap_sections = [
+        cap_start + cap_length * t
+        for t in (0.30, 0.55, 0.76, 0.91, 0.980)
+    ]
+
+    sections = proximal + middle + distal_sections + cap_sections
+
+    phase = (0.71, 2.17, 4.31, 5.63)[fi]
 
     px, pv, pw, pl, pa, sx, sv, secondary = pad_specs[fi]
 
-    for section_index, u in enumerate(sections):
-        c, horizontal, vertical, tangent = frame(u)
+    loops = [root]
+    previous = root
 
-        v = u / length
+    for section_index, u in enumerate(sections):
+        c, horizontal, vertical, tangent = finger_frame(fi, u)
+
+        v = u / end_u
         ring = []
 
         cap_t = clamp((u - cap_start) / cap_length)
-        cap_power = [2.24, 2.15, 2.31, 2.17][fi]
+        cap_power = (2.39, 2.33, 2.42, 2.28)[fi]
 
         cap = max(
-            0.0, 1.0 - cap_t ** cap_power
+            0.0,
+            1.0 - cap_t ** cap_power
         ) ** (1.0 / cap_power)
 
         width_profile = (
-            0.985
-            - 0.083 * smooth(0.04, 0.34, v)
-            + 0.066 * gauss(u, pip, 11.6)
-            - 0.041 * smooth(pip + 2.0, dip - 6.0, u)
-            + 0.041 * gauss(u, dip, 8.9)
-            - 0.032 * smooth(dip + 4.0, cap_start + 2.0, u)
+            0.991
+            - 0.028 * smooth(11.0, pip - 7.0, u)
+            + 0.036 * gauss(u, pip, 9.5)
+            - 0.025 * smooth(pip + 4.0, dip - 5.0, u)
+            + 0.027 * gauss(u, dip, 7.6)
+            + 0.018 * smooth(dip, cap_start, u)
         )
 
         depth_profile = (
-            0.993
-            - 0.120 * smooth(0.05, 0.34, v)
-            + 0.080 * gauss(u, pip, 11.1)
-            - 0.055 * smooth(pip + 3.0, dip - 7.0, u)
-            + 0.046 * gauss(u, dip, 8.5)
-            + 0.013 * smooth(dip, cap_start, u)
+            1.008
+            - 0.043 * smooth(11.0, pip - 7.0, u)
+            + 0.041 * gauss(u, pip, 9.1)
+            - 0.031 * smooth(pip + 3.0, dip - 5.0, u)
+            + 0.032 * gauss(u, dip, 7.2)
+            + 0.022 * smooth(dip, cap_start, u)
         )
 
-        for k in range(18):
+        for k in range(16):
             a = finger_angle(k)
             ca, sa = cos(a), sin(a)
 
             dorsal = max(0.0, sa)
             pad = max(0.0, -sa)
-            side = abs(ca)
+            lateral = abs(ca)
 
-            distal = smooth(dip + 1.0, cap_start + 3.0, u)
+            distal = smooth(dip - 3.0, cap_start + 2.0, u)
 
-            xx = spow(ca, 0.845 - 0.055 * distal)
-            zz = spow(sa, 0.845 - 0.105 * distal)
+            xx = spow(ca, 0.819 - 0.036 * distal)
+            zz = spow(sa, 0.865 - 0.101 * distal)
 
-            joint = 1 if u <= (pip + dip) * 0.5 else 2
-            joint_center = pip if joint == 1 else dip
+            if u < 0.5 * pip:
+                joint = 0
+                center = 0.0
+            elif u < 0.5 * (pip + dip):
+                joint = 1
+                center = pip
+            else:
+                joint = 2
+                center = dip
 
             inside = sa < 0.0
-
-            transverse = ca * radius * (
-                0.95 if joint == 1 else 0.86
-            )
-
-            along = u - joint_center
+            along = u - center
 
             fold_mask = (
-                smooth(0.20, 0.71, abs(sa))
-                * smooth(5.0, 16.0, u)
-                * (1.0 - smooth(9.0, 14.8, abs(along)))
+                smooth(0.19, 0.69, abs(sa))
+                * (1.0 - smooth(9.0, 15.8, abs(along)))
             )
 
-            fold_mask *= 1.04 if inside else 0.93
-
-            fold_values, bunch = evaluate_folds(
-                finger_patterns[(fi, joint, inside)],
-                transverse,
+            fields, bunch = evaluate_folds(
+                patterns[(fi, joint, inside)],
+                ca * radius,
                 along,
                 fold_mask,
-                -1.0 if joint == 1 else 1.0,
-                1.26 if inside else 0.94
+                -1.0 if joint == 1 else 1.0
             )
 
-            loose_fabric = (
-                0.26 * sin(3.0 * a + 0.115 * u + phase)
-                + 0.15 * cos(5.0 * a - 0.087 * u)
-                + 0.10 * sin(2.0 * a - 0.164 * u + phase)
-            ) * (1.0 - smooth(0.76, 1.0, v))
+            loose = (
+                0.145 * sin(3.0 * a + 0.095 * u + phase)
+                + 0.098 * cos(5.0 * a - 0.073 * u)
+                + 0.078 * sin(2.0 * a - 0.147 * u + phase)
+            ) * (1.0 - smooth(0.72, 1.0, v))
 
-            hw = radius * width_profile + 0.55 * bunch + loose_fabric
-            hd = depth * depth_profile + bunch + loose_fabric
-
-            hd += 1.02 * dorsal ** 2 * gauss(u, pip, 8.0)
-            hd += 0.63 * dorsal ** 2 * gauss(u, dip, 6.5)
-
-            hd += pad ** 2 * (
-                1.15 * gauss(u, pip * 0.57, 13.5)
-                + 1.05 * gauss(u, (pip + dip) * 0.51, 10.0)
-                + 1.57 * gauss(u, cap_start + 1.8, 10.0)
+            # Opposing radial samples retain the supplied centreline.
+            joint_lock = (
+                1.0
+                - 0.86 * max(
+                    gauss(u, pip, 2.4),
+                    gauss(u, dip, 2.4)
+                )
             )
+
+            hw = (
+                radius * width_profile
+                + (0.54 * bunch + loose) * joint_lock
+            )
+
+            hd = (
+                depth * depth_profile
+                + (0.82 * bunch + loose) * joint_lock
+            )
+
+            hd += (
+                0.35 * pad ** 2 * gauss(u, cap_start, 10.0)
+                + 0.28 * dorsal ** 2 * gauss(u, pip, 9.0)
+            ) * joint_lock
 
             hd -= (
-                1.12 * dorsal ** 3
-                * smooth(dip + 1.0, cap_start + 1.0, u)
-            )
-
-            flatten = [1.32, 1.09, 1.24, 0.91][fi]
-
-            hd -= (
-                flatten
-                * pad ** 3.2
-                * distal
-                * (0.93 + 0.12 * sin(phase + 3.0 * a))
-            )
-
-            hw += (
-                0.40 * pad * distal
-                + 0.29 * distal * sin(a + phase)
-            )
+                0.57 * pad ** 3.2
+                + 0.27 * dorsal ** 3.0
+            ) * distal * joint_lock
 
             local_x = xx * hw * cap
             local_z = zz * hd * cap
 
-            local_z -= 0.95 * smooth(0.72, 1.0, v)
-            local_x += 0.54 * sin(phase + 1.2) * smooth(0.56, 1.0, v)
-
+            # Slightly asymmetric dipped tips, with the terminal point
+            # remaining on the specified finger axis.
             local_x += (
-                0.37 * sin(phase + 0.91)
-                * cap * distal * pad
+                0.21 * sin(phase + 0.51)
+                * distal * pad * cap
             )
 
             tip_bias = (
-                0.62 * ca * sin(phase + 0.31)
-                - 0.41 * sa
-                + 0.18 * sin(2.0 * a + phase)
-            ) * cap * smooth(0.77, 0.99, v)
+                0.29 * ca * sin(phase + 0.4)
+                - 0.18 * sa
+                + 0.09 * sin(2.0 * a + phase)
+            ) * cap * smooth(0.79, 0.97, v)
 
             p = (
                 c
@@ -1088,192 +1164,190 @@ for fi, spec in enumerate(finger_specs):
                 + tangent * tip_bias
             )
 
-            if u < 19.0:
-                ideal_root = (
-                    c0
-                    + h0 * (spow(ca, 0.845) * radius)
-                    + z0 * (spow(sa, 0.845) * depth)
-                )
-
-                p += (
-                    verts[root[k]] - ideal_root
-                ) * (1.0 - smooth(0.0, 18.5, u))
-
-            side_grime = (
-                side ** 2.3
-                * (0.65 + 0.20 * sin(phase + 0.072 * u + 2.0 * a))
-                * (1.0 - 0.56 * smooth(0.72, 1.0, v))
-            )
-
-            dirt = (
-                0.029
-                + 0.17 * side_grime
-                + 0.19 * gauss(u, 0.0, 9.3) * side
-            )
+            # Keep the entire middle fingertip behind its terminal plane.
+            if fi == 1 and cap_t > 0.0:
+                p.y = max(p.y, -184.985)
 
             grip = smooth(
                 -0.39, 0.75,
-                -sa + 0.087 * sin(0.103 * u + phase + 2.0 * a)
+                -sa + 0.069 * sin(0.091 * u + phase + 2.0 * a)
             )
 
-            main_contact = (
+            side_grime = (
+                lateral ** 2.15
+                * (0.67 + 0.19 * sin(phase + 0.065 * u + 2.0 * a))
+            )
+
+            primary = (
                 pa
-                * gauss(ca, px + 0.09 * sin(phase + v * 9.0), pw)
-                * gauss(v, pv + 0.038 * ca, pl)
+                * gauss(ca, px + 0.09 * sin(phase + v * 8.0), pw)
+                * gauss(v, pv + 0.032 * ca, pl)
             )
 
-            second_contact = (
+            secondary_contact = (
                 secondary
-                * gauss(ca, sx, 0.39)
-                * gauss(v, sv - 0.033 * ca, 0.079)
+                * gauss(ca, sx, 0.41)
+                * gauss(v, sv - 0.030 * ca, 0.102)
             )
 
-            edge_rub = (
-                [0.37, 0.26, 0.33, 0.22][fi]
-                * gauss(v, [0.925, 0.872, 0.955, 0.893][fi], 0.084)
-                * gauss(ca, [-0.77, 0.74, 0.82, -0.66][fi], 0.36)
-                * smooth(-0.64, 0.49, -sa + 0.19)
-            )
+            shaft_contact = (
+                0.29 * gauss(u, pip * 0.67, 14.0)
+                + 0.35 * gauss(u, 0.47 * (pip + dip), 11.0)
+            ) * pad
 
             wear = (
-                max(main_contact, second_contact)
-                * smooth(-0.25, 0.72, -sa)
-                + 0.15 * gauss(v, 0.959, 0.066)
-                * smooth(-0.3, 0.76, -sa + 0.42 * ca)
-                + edge_rub
-                + 0.071 * gauss(u, pip, 8.6) * dorsal
-                + 0.048 * gauss(u, dip, 6.7) * dorsal
-                + 0.052 * side_grime
+                max(primary, secondary_contact)
+                * smooth(-0.27, 0.68, -sa)
+                + shaft_contact
+                + 0.16 * side_grime * smooth(0.68, 0.97, v)
+                + 0.055 * gauss(u, pip, 10.0) * dorsal
             )
 
-            region = 30 + fi * 4 + (joint - 1) * 2 + int(inside)
+            tip_soil = smooth(
+                0.59 + 0.046 * sin(phase + 2.0 * a),
+                0.97,
+                v
+            )
+
+            dirt = (
+                0.071
+                + 0.11 * grip
+                + 0.15 * side_grime
+                + tip_soil * (
+                    0.19 + 0.14 * grip
+                    + 0.043 * sin(phase + a)
+                )
+                + 0.11 * gauss(u, 7.0, 8.0) * lateral
+            )
+
+            if joint == 0:
+                region = 10 + fi * 2 + int(inside)
+            else:
+                region = 30 + fi * 4 + 2 * (joint - 1) + int(inside)
 
             index = vertex(
                 p,
-                grip,
-                wear,
-                dirt,
-                folds=fold_values,
-                surface=(side_grime, 0.0, distal),
+                grip=grip,
+                wear=wear,
+                soil=dirt,
+                side=side_grime,
+                tip=tip_soil,
+                web=gauss(u, 6.0, 7.0) * lateral,
+                folds=fields,
                 region=region
             )
 
             ring.append(index)
 
-            if section_index == 0:
-                soften(index, 0.095)
-
         bridge(previous, ring)
+
         previous = ring
         loops.append(ring)
 
-    c, horizontal, vertical, tangent = frame(length)
+        if abs(u - pip) < 0.0001:
+            finger_joint_loops[(fi, 1)] = ring
 
-    end = (
-        c
-        - vertical * 0.95
-        + horizontal * (0.54 * sin(phase + 1.2))
-    )
+        if abs(u - dip) < 0.0001:
+            finger_joint_loops[(fi, 2)] = ring
+
+    c, horizontal, vertical, tangent = finger_frame(fi, end_u)
+
+    if fi == 1:
+        c.y = -185.0
 
     tip = vertex(
-        end,
-        [0.68, 0.56, 0.71, 0.61][fi],
-        [0.43, 0.32, 0.51, 0.24][fi],
-        0.031,
-        surface=(0.11, 0.0, 1.0)
+        c,
+        grip=(0.68, 0.60, 0.71, 0.60)[fi],
+        wear=(0.53, 0.43, 0.57, 0.37)[fi],
+        soil=(0.42, 0.46, 0.39, 0.37)[fi],
+        side=0.19,
+        tip=1.0
     )
 
     fan(previous, tip)
+
     finger_loops.append(loops)
 
 
-# -------------------------------------------------------------------------
-# Opposed thumb, continuous with the radial palm opening.
-# -------------------------------------------------------------------------
+# ------------------------------------------------------------------------
+# Opposed thumb.
+#
+# The rectangular palm opening is converted into a rounded 28-edge
+# deformation cage. Every subsequent loop belongs to this same skin.
+# ------------------------------------------------------------------------
 
 thumb_boundary = []
-thumb_s = [56.0, 67.0, 79.0, 91.0, 103.0, 115.0]
 
-for s in thumb_s:
+for s in palm_stations:
     thumb_boundary.append(palm_rows[s][1])
 
 for j in reversed(opening_columns[:-1]):
-    thumb_boundary.append(palm_rows[115.0][j])
+    thumb_boundary.append(palm_rows[62.0][j])
 
-for s in reversed(thumb_s[:-1]):
-    thumb_boundary.append(palm_rows[s][48])
+for s in reversed(palm_stations[:-1]):
+    thumb_boundary.append(palm_rows[s][45])
 
 for j in opening_columns[1:-1]:
-    thumb_boundary.append(palm_rows[56.0][j])
+    thumb_boundary.append(palm_rows[6.0][j])
 
-assert len(thumb_boundary) == 24
-assert len(set(thumb_boundary)) == 24
+assert len(thumb_boundary) == 28
+assert len(set(thumb_boundary)) == 28
+
+# Rotate the indexing so sample zero lies along the dorsal thumb axis.
+thumb_boundary = thumb_boundary[3:] + thumb_boundary[:3]
 
 for index in thumb_boundary:
-    soften(index, 0.38)
+    soften(index, 0.105)
 
-    for lane in range(5):
-        fold_fields[lane][index].z *= 0.20
-
-
-thumb_a = [
-    point(-59.5, 88.0, 67.1),
-    point(-60.5, 106.0, 61.9),
-    point(-61.8, 116.7, 47.7),
-    point(-55.3, 108.0, 32.6),
-    point(-50.1, 86.8, 24.7),
-    point(-51.2, 68.5, 28.9),
-    point(-59.9, 65.3, 44.7),
-    point(-61.6, 73.8, 59.7),
-]
-
-thumb_b = [
-    point(-72.8, 104.5, 63.5),
-    point(-66.7, 114.9, 58.6),
-    point(-64.7, 120.0, 44.8),
-    point(-61.8, 111.9, 29.0),
-    point(-64.8, 95.9, 22.4),
-    point(-75.9, 83.5, 27.6),
-    point(-83.3, 84.5, 43.7),
-    point(-81.4, 92.6, 58.4),
-]
-
-thumb_length = 70.0
-thumb_ip = 35.8
-thumb_origin = point(-81.0, 115.5, 40.8)
+    for lane in range(4):
+        fold_fields[lane][index].z *= 0.34
 
 
-def thumb_direction(u):
-    az = math.radians(
-        59.0
-        + 20.8 * smooth(0.0, 34.0, u)
-        + 25.5 * smooth(27.0, 50.0, u)
-    )
+thumb_points = J["Thumb"]
 
-    depression = math.radians(
-        18.5
-        + 8.4 * smooth(3.0, 33.0, u)
-        - 4.5 * smooth(35.0, 56.0, u)
-    )
+thumb_d0 = (thumb_points[1] - thumb_points[0]).normalized()
+thumb_d1 = (thumb_points[2] - thumb_points[1]).normalized()
 
-    return Vector((
-        -cos(az) * cos(depression),
-        -sin(az) * cos(depression),
-        -sin(depression)
-    ))
+thumb_proximal_length = (thumb_points[1] - thumb_points[0]).length
+thumb_distal_length = (thumb_points[2] - thumb_points[1]).length
+
+THUMB_N = 28
+
+
+def thumb_angle(k):
+    return PI * 0.5 - TAU * k / THUMB_N
 
 
 def thumb_frame(u):
-    c = thumb_origin.copy()
-    du = u / 48.0
+    # u is measured from the supplied interphalangeal joint.
+    # The centreline passes through the prescribed point at u = 0.
+    straight_center = (
+        thumb_points[1]
+        + (thumb_d0 if u < 0.0 else thumb_d1) * u
+    )
 
-    for i in range(48):
-        c += thumb_direction((i + 0.5) * du) * du
+    blend = smooth(-12.0, 12.0, u)
 
-    tangent = thumb_direction(u).normalized()
+    curved_center = (
+        thumb_points[1]
+        + thumb_d0.lerp(thumb_d1, blend) * u
+    )
+
+    c = straight_center.lerp(curved_center, 0.74)
+
+    # Spread the large directional change across the joint zone so
+    # the inner support rings retain positive longitudinal spacing.
+    angular_blend = clamp((u + 20.0) / 40.0)
+
+    tangent = thumb_d0.slerp(
+        thumb_d1,
+        angular_blend
+    ).normalized()
 
     horizontal = Vector((
-        -tangent.y, tangent.x, 0.0
+        -tangent.y,
+        tangent.x,
+        0.0
     )).normalized()
 
     vertical = tangent.cross(horizontal).normalized()
@@ -1281,344 +1355,383 @@ def thumb_frame(u):
     return c, horizontal, vertical, tangent
 
 
-def thumb_theta(j):
-    return PI * 0.5 - (j - 2.5) * TAU / 24.0
-
-
-def thumb_grip(j, u):
-    a = thumb_theta(j)
-    roll = 0.55 + 0.57 * smooth(0.0, 52.0, u)
+def thumb_grip(k, u):
+    a = thumb_angle(k)
+    roll = 0.64 + 0.43 * smooth(-17.0, 34.0, u)
 
     return smooth(
-        -0.37, 0.77,
-        -sin(a) * cos(roll)
-        + cos(a) * sin(roll)
-        + 0.064 * sin(3.0 * a + 0.107 * u)
+        -0.38, 0.75,
+        -sin(a - roll)
+        + 0.055 * sin(3.0 * a + 0.083 * u)
     )
 
+
+def thumb_surface(k, u):
+    c, horizontal, vertical, tangent = thumb_frame(u)
+
+    a = thumb_angle(k)
+    ca, sa = cos(a), sin(a)
+
+    roll = 0.64 + 0.43 * smooth(-17.0, 34.0, u)
+
+    pad_direction = -sin(a - roll)
+    transverse = cos(a - roll)
+
+    inside = pad_direction > 0.0
+    grip = thumb_grip(k, u)
+
+    mask = (
+        smooth(0.19, 0.72, abs(pad_direction))
+        * (1.0 - smooth(10.0, 17.0, abs(u)))
+    )
+
+    fields, bunch = evaluate_folds(
+        thumb_patterns[inside],
+        transverse * 14.0,
+        u,
+        mask
+    )
+
+    distal = smooth(10.0, 32.0, u)
+
+    end_u = thumb_distal_length + 1.72
+    cap_length = 12.5
+    cap_start = end_u - cap_length
+    cap_t = clamp((u - cap_start) / cap_length)
+
+    cap = max(
+        0.0,
+        1.0 - cap_t ** 2.32
+    ) ** (1.0 / 2.32)
+
+    joint_lock = 1.0 - 0.87 * gauss(u, 0.0, 2.4)
+
+    width = (
+        14.0
+        + 1.33 * (1.0 - smooth(-17.0, -3.0, u))
+        + 0.45 * gauss(u, 0.0, 8.2)
+        - 0.43 * smooth(7.0, 26.0, u)
+        + 0.43 * bunch * joint_lock
+    )
+
+    depth = (
+        14.1
+        + 1.37 * (1.0 - smooth(-17.0, -3.0, u))
+        + 0.41 * gauss(u, 0.0, 9.3)
+        - 0.47 * smooth(6.0, 28.0, u)
+        + 0.69 * bunch * joint_lock
+    )
+
+    exponent = 0.885 - 0.064 * distal
+
+    x = spow(ca, exponent) * width
+    z = spow(sa, exponent) * depth
+
+    flatten = (
+        0.74
+        * max(0.0, pad_direction) ** 3.1
+        * distal
+    )
+
+    x -= sin(roll) * flatten
+    z += cos(roll) * flatten
+
+    detail = (
+        0.14 * sin(3.0 * a + u * 0.105)
+        + 0.08 * cos(5.0 * a - u * 0.082)
+    ) * joint_lock
+
+    x += detail * ca
+    z += detail * sa
+
+    p = (
+        c
+        + horizontal * (x * cap)
+        + vertical * (z * cap)
+        + tangent * (
+            (0.23 * sa - 0.13 * ca + 0.07 * sin(2.0 * a))
+            * distal * cap
+        )
+    )
+
+    wear = (
+        0.035
+        + 0.89 * gauss(transverse, -0.25, 0.65)
+        * gauss(u, 33.0 + 2.6 * transverse, 13.5)
+        * grip
+        + 0.52 * gauss(transverse, 0.49, 0.40)
+        * gauss(u, 40.5, 8.1)
+        * grip
+        + 0.20 * gauss(u, 9.5, 13.0) * grip
+        + 0.063 * gauss(u, 0.0, 8.3) * (1.0 - grip)
+    )
+
+    side = abs(transverse) ** 2.1 * (
+        0.63 + 0.17 * sin(a + u * 0.081)
+    )
+
+    tip = smooth(17.0, 43.0, u)
+
+    soil = (
+        0.064
+        + 0.16 * grip
+        + 0.13 * side
+        + 0.23 * tip
+        + 0.078 * gauss(u, -15.0, 8.0)
+    )
+
+    return (
+        p, grip, wear, soil, side,
+        tip, fields, 70 + int(inside)
+    )
+
+
+# The transition guides give the thumb a broad thenar heel, with a
+# substantial saddle of fabric leading into the interdigital web.
+
+thumb_guide_samples = {
+    0: point(-49.0, 39.5, 8.4),
+    2: point(-48.9, 51.8, 6.7),
+    3: point(-49.4, 56.1, 4.0),
+    4: point(-50.7, 58.2, -0.7),
+    5: point(-51.0, 59.1, -5.3),
+    6: point(-49.4, 58.7, -10.7),
+    7: point(-46.2, 57.9, -15.7),
+    8: point(-43.0, 57.1, -19.1),
+    9: point(-39.9, 55.7, -21.8),
+    11: point(-35.1, 51.1, -25.0),
+    14: point(-36.7, 34.3, -29.1),
+    17: point(-35.1, 16.8, -23.5),
+    19: point(-40.4, 13.2, -17.5),
+    21: point(-46.3, 15.1, -10.6),
+    23: point(-47.0, 17.8, -2.2),
+    25: point(-45.5, 21.4, 5.4),
+    27: point(-47.6, 32.6, 8.3),
+}
+
+
+def thumb_guide(k):
+    if k in thumb_guide_samples:
+        return thumb_guide_samples[k].copy()
+
+    keys = sorted(thumb_guide_samples)
+
+    left = max(i for i in keys if i < k)
+    right = min(i for i in keys if i > k)
+
+    t = (k - left) / (right - left)
+
+    return thumb_guide_samples[left].lerp(
+        thumb_guide_samples[right], t
+    )
+
+
+thumb_first_u = -16.8
+
+thumb_target = [
+    thumb_surface(k, thumb_first_u)[0]
+    for k in range(THUMB_N)
+]
 
 thumb_previous = thumb_boundary
 thumb_loops = []
 
-for stage in range(3):
+# Five shared support rings distribute the thumb-base deformation.
+for stage, t in enumerate((0.15, 0.31, 0.49, 0.67, 0.84)):
     ring = []
 
-    for j in range(24):
-        t = (j - 2.5) / 3.0
+    for k in range(THUMB_N):
+        start = verts[thumb_boundary[k]]
+        target = thumb_target[k]
+        guide = thumb_guide(k)
 
-        pa = periodic_curve(thumb_a, t)
-        pb = periodic_curve(thumb_b, t)
+        control = 2.0 * guide - 0.5 * (start + target)
 
-        if stage == 0:
-            p = verts[thumb_boundary[j]].lerp(pa, 0.57)
-            p.x -= 0.51
-        elif stage == 1:
-            p = pa
-        else:
-            p = pb
-
-        a = thumb_theta(j)
-
-        web = gauss(cos(a), 1.0, 0.31)
-        grip = thumb_grip(j, 0.0)
-
-        web_x = (j - 8.5) * 5.0
-        web_along = [-9.5, -1.2, 7.3][stage]
-
-        web_mask = (
-            (1.0 - smooth(14.0, 28.0, abs(web_x)))
-            * [0.71, 1.0, 0.84][stage]
+        # Blend toward the direct interpolation near the small web.
+        web_factor = gauss(k, 6.2, 2.0)
+        control = control.lerp(
+            start.lerp(target, 0.5),
+            0.25 * web_factor
         )
 
-        fold_values, bunch = evaluate_folds(
-            thumb_web_pattern,
+        p = (
+            start * ((1.0 - t) ** 2)
+            + control * (2.0 * (1.0 - t) * t)
+            + target * (t * t)
+        )
+
+        a = thumb_angle(k)
+        ca, sa = cos(a), sin(a)
+
+        web_x = (k - 6.7) * 4.1
+        along = lerp(-17.0, 16.0, t)
+
+        mask = (
+            (1.0 - smooth(13.0, 27.0, abs(web_x)))
+            * smooth(0.0, 0.28, t)
+            * (1.0 - smooth(0.67, 1.0, t))
+        )
+
+        fields, bunch = evaluate_folds(
+            thumb_base_pattern,
             web_x,
-            web_along,
-            web_mask,
-            1.0,
-            1.20
+            along,
+            mask
         )
 
-        p.x += cos(a) * bunch * 0.65
-        p.z += sin(a) * bunch
-        p.y -= cos(a) * bunch * 0.51
+        p.x += ca * bunch * 0.63
+        p.z += sa * bunch * 0.74
+        p.y -= ca * bunch * 0.47
+
+        grip = lerp(
+            handling[thumb_boundary[k]].x,
+            thumb_grip(k, thumb_first_u),
+            t
+        )
 
         dirt = (
-            0.068
-            + 0.19 * web
-            + 0.048 * sin(2.0 * a + 0.71 * stage)
+            0.069
+            + 0.11 * grip
+            + 0.19 * gauss(k, 6.5, 3.2)
         )
 
         index = vertex(
             p,
-            grip,
-            0.018,
-            dirt,
-            folds=fold_values,
-            surface=(
-                0.28 + 0.37 * web,
-                0.19 if stage == 0 else 0.0,
-                0.0
-            ),
+            grip=grip,
+            wear=0.075 + 0.21 * grip * gauss(k, 12.0, 4.8),
+            soil=dirt,
+            side=0.27 + 0.29 * abs(ca),
+            web=gauss(k, 6.5, 3.3),
+            folds=fields,
             region=60
         )
 
-        soften(index, 0.33 if stage < 2 else 0.19)
+        soften(index, 0.105 if stage in (0, 4) else 0.125)
+
         ring.append(index)
 
     bridge(thumb_previous, ring)
+
     thumb_previous = ring
     thumb_loops.append(ring)
 
+
+thumb_end_u = thumb_distal_length + 1.72
+thumb_cap_start = thumb_end_u - 12.5
 
 thumb_sections = [
-    0.0, 3.0, 6.1, 9.4, 13.8, 19.0, 24.0, 27.4,
-    30.8, 33.1, 35.4, 37.8, 40.5, 43.8, 48.0, 51.8,
-    54.0, 57.0, 60.0, 62.5, 65.3, 67.4, 68.9, 69.7,
+    -16.8, -12.6, -8.4, -4.2,
+    0.0,
+    4.2, 8.4, 12.6, 16.8, 21.0,
+    26.0, 31.0, thumb_cap_start,
 ]
 
-for u in thumb_sections:
-    c, horizontal, vertical, tangent = thumb_frame(u)
+thumb_sections.extend(
+    thumb_cap_start + 12.5 * t
+    for t in (0.27, 0.51, 0.73, 0.89, 0.979)
+)
 
+for u in thumb_sections:
     ring = []
 
-    cap_t = clamp((u - 54.0) / 16.0)
-    cap = max(0.0, 1.0 - cap_t ** 2.23) ** (1.0 / 2.23)
-
-    distal = smooth(39.0, 55.0, u)
-
-    for j in range(24):
-        a = thumb_theta(j)
-        ca, sa = cos(a), sin(a)
-
-        grip = thumb_grip(j, u)
-
-        roll = 0.55 + 0.57 * smooth(0.0, 52.0, u)
-
-        pad_direction = -sin(a - roll)
-        transverse_direction = cos(a - roll)
-
-        inside = pad_direction > 0.0
-        joint = 0 if u < 20.0 else 1
-
-        joint_center = 6.4 if joint == 0 else thumb_ip
-        along = u - joint_center
-
-        transverse = transverse_direction * (
-            16.0 if joint == 0 else 14.8
+    for k in range(THUMB_N):
+        p, grip, wear, soil, side, tip, fields, region = thumb_surface(
+            k, u
         )
 
-        mask = (
-            smooth(0.22, 0.72, abs(pad_direction))
-            * (1.0 - smooth(9.0, 14.0, abs(along)))
-            * smooth(-1.5, 4.0, u)
-        )
-
-        fold_values, bunch = evaluate_folds(
-            thumb_patterns[(joint, inside)],
-            transverse,
-            along,
-            mask,
-            -1.0 if joint == 0 else 1.0,
-            1.21 if inside else 0.94
-        )
-
-        width = (
-            18.5
-            - 3.2 * smooth(0.0, 26.0, u)
-            + 0.85 * gauss(u, thumb_ip, 9.2)
-            - 0.97 * smooth(39.0, 56.0, u)
-            + bunch * 0.72
-        )
-
-        depth = (
-            18.1
-            - 3.0 * smooth(0.0, 26.0, u)
-            + 0.98 * gauss(u, thumb_ip, 8.8)
-            - 0.88 * smooth(39.0, 56.0, u)
-            + bunch
-        )
-
-        exponent = 0.875 - 0.078 * distal
-
-        local_x = spow(ca, exponent) * width
-        local_z = spow(sa, exponent) * depth
-
-        pad = grip * gauss(u, 51.0, 12.0)
-
-        local_x += 1.30 * pad
-        local_z -= 0.88 * pad
-
-        local_x -= 0.80 * (1.0 - grip) * gauss(u, 52.0, 10.0)
-
-        flatten = (
-            1.33
-            * max(0.0, pad_direction) ** 3.1
-            * distal
-        )
-
-        local_x -= sin(roll) * flatten
-        local_z += cos(roll) * flatten
-
-        detail = (
-            0.28 * sin(3.0 * a + u * 0.118)
-            + 0.14 * cos(5.0 * a - u * 0.085)
-        )
-
-        local_x += detail * ca
-        local_z += detail * sa
-
-        p = (
-            c
-            + horizontal * (local_x * cap)
-            + vertical * (local_z * cap)
-        )
-
-        p += horizontal * (0.68 * smooth(45.0, 70.0, u))
-        p -= vertical * (0.55 * smooth(45.0, 70.0, u))
-
-        p += tangent * (
-            (0.56 * sa - 0.29 * ca + 0.19 * sin(2.0 * a))
-            * distal * cap
-        )
-
-        wear = (
-            0.031
-            + 0.92 * gauss(transverse_direction, -0.24, 0.61)
-            * gauss(u, 57.0 + 3.0 * transverse_direction, 10.4)
-            * grip
-            + 0.54 * gauss(transverse_direction, 0.47, 0.35)
-            * gauss(u, 63.4, 6.7)
-            * grip
-            + 0.095 * gauss(u, thumb_ip, 8.4)
-            * (1.0 - grip)
-            + 0.25 * gauss(u, 61.0, 7.3)
-            * gauss(transverse_direction, -0.70, 0.36)
-        )
-
-        side_grime = (
-            abs(transverse_direction) ** 2.1
-            * (0.66 + 0.19 * sin(a + u * 0.083))
-            * (1.0 - 0.54 * distal)
-        )
-
-        dirt = (
-            0.044
-            + 0.17 * side_grime
-            + 0.096 * gauss(u, 0.0, 6.8)
-        )
-
-        ring.append(vertex(
+        index = vertex(
             p,
-            grip,
-            wear,
-            dirt,
-            folds=fold_values,
-            surface=(side_grime, 0.0, distal),
-            region=70 + joint * 2 + int(inside)
-        ))
+            grip=grip,
+            wear=wear,
+            soil=soil,
+            side=side,
+            tip=tip,
+            web=gauss(k, 6.0, 3.0) * gauss(u, -17.0, 8.0),
+            folds=fields,
+            region=region
+        )
+
+        ring.append(index)
 
     bridge(thumb_previous, ring)
+
     thumb_previous = ring
     thumb_loops.append(ring)
 
+    if abs(u) < 0.0001:
+        thumb_joint_loop = ring
 
-c, horizontal, vertical, tangent = thumb_frame(thumb_length)
+thumb_tip_point = (
+    thumb_points[2] + thumb_d1 * 1.72
+)
 
 thumb_tip = vertex(
-    c + horizontal * 0.68 - vertical * 0.55,
-    0.69,
-    0.38,
-    0.03,
-    surface=(0.12, 0.0, 1.0)
+    thumb_tip_point,
+    grip=0.74,
+    wear=0.52,
+    soil=0.43,
+    side=0.17,
+    tip=1.0
 )
 
 fan(thumb_previous, thumb_tip)
 
 
-# -------------------------------------------------------------------------
-# Seven irregular material-only flakes.
-# -------------------------------------------------------------------------
-
-scale_sites = [
-    (palm_rows[91.0][13], 2.76, 0.63, 0.36, 1, 0.37),
-    (knuckle_rows[1][16], 2.30, 0.55, -0.54, 2, 0.48),
-    (palm_rows[103.0][38], 2.93, 0.71, 1.25, 0, 0.48),
-    (finger_loops[0][15][12], 2.39, 0.62, -0.32, 0, 0.49),
-    (finger_loops[1][10][11], 2.74, 0.71, 0.82, 1, 0.39),
-    (finger_loops[2][18][4], 1.97, 0.56, 1.73, 2, 0.43),
-    (thumb_loops[12][8], 2.51, 0.65, 0.52, 0, 0.46),
-]
-
-
-# -------------------------------------------------------------------------
-# Local relaxation of branch transitions.
-# -------------------------------------------------------------------------
+# ------------------------------------------------------------------------
+# Restricted relaxation at branching transitions.
+# No joint-centred finger or wrist ring is relaxed.
+# ------------------------------------------------------------------------
 
 neighbors = [set() for _ in verts]
 
 for polygon in faces:
     for k, index in enumerate(polygon):
         other = polygon[(k + 1) % len(polygon)]
+
         neighbors[index].add(other)
         neighbors[other].add(index)
 
 for iteration in range(3):
-    revised = {}
+    changes = {}
 
-    for index, weight in relax.items():
+    for index, weight in relax_weights.items():
         adjacent = neighbors[index]
-
-        if not adjacent:
-            continue
 
         average = sum(
             (verts[i] for i in adjacent),
             Vector((0.0, 0.0, 0.0))
         ) / len(adjacent)
 
-        revised[index] = verts[index].lerp(
+        changes[index] = verts[index].lerp(
             average,
-            weight * (0.93 if iteration == 0 else 0.62)
+            weight * (1.0 if iteration == 0 else 0.67)
         )
 
-    for index, p in revised.items():
+    for index, p in changes.items():
         verts[index] = p
 
 
-reference = [
-    palm_rows[115.0][25],
-    palm_rows[115.0][26],
-    palm_rows[115.0][52],
-    palm_rows[115.0][53],
+# ------------------------------------------------------------------------
+# Material-only surface details.
+# The positions are attached to the original surface, so they follow
+# deformation after the procedural channels are baked.
+# ------------------------------------------------------------------------
+
+flake_sites = [
+    (palm_rows[42.0][12], 2.54, 0.66, 0.43, 1, 0.47),
+    (knuckle_rows[3][16], 2.27, 0.59, -0.63, 2, 0.51),
+    (palm_rows[52.0][37], 2.88, 0.70, 1.14, 0, 0.49),
+    (finger_loops[0][14][11], 2.33, 0.61, -0.32, 0, 0.45),
+    (finger_loops[1][10][10], 2.71, 0.68, 0.84, 1, 0.43),
+    (thumb_loops[13][8], 2.25, 0.66, 0.49, 2, 0.48),
 ]
 
-for row in knuckle_rows:
-    reference.extend((row[25], row[26], row[52], row[53]))
+nick_site = finger_loops[0][9][1]
 
-kn_min = min(verts[i].x for i in reference)
-kn_max = max(verts[i].x for i in reference)
 
-x_factor = 120.0 / (kn_max - kn_min)
-
-for p in verts:
-    p.x *= x_factor
-
-xmin = min(p.x for p in verts)
-xmax = max(p.x for p in verts)
-ymin = min(p.y for p in verts)
-ymax = max(p.y for p in verts)
-zmin = min(p.z for p in verts)
-
-cx = 0.5 * (xmin + xmax)
-cy = 0.5 * (ymin + ymax)
-y_factor = 250.0 / (ymax - ymin)
-
-for p in verts:
-    p.x -= cx
-    p.y = (p.y - cy) * y_factor
-    p.z -= zmin
-
+# ------------------------------------------------------------------------
+# Mesh creation and normal verification.
+# ------------------------------------------------------------------------
 
 mesh = bpy.data.meshes.new("WorkGlove")
 
@@ -1633,10 +1746,14 @@ mesh.update()
 obj = bpy.data.objects.new("WorkGlove", mesh)
 bpy.context.scene.collection.objects.link(obj)
 
+obj.location = (0.0, 0.0, 0.0)
+obj.rotation_euler = (0.0, 0.0, 0.0)
+obj.scale = (1.0, 1.0, 1.0)
 
-# -------------------------------------------------------------------------
-# Procedural material graph helpers.
-# -------------------------------------------------------------------------
+
+# ------------------------------------------------------------------------
+# Principled material graph helpers.
+# ------------------------------------------------------------------------
 
 class Graph:
     def __init__(self, name, preview):
@@ -1666,7 +1783,7 @@ class Graph:
         return n
 
     def feed(self, socket, value):
-        if isinstance(value, (float, int)):
+        if isinstance(value, (int, float)):
             socket.default_value = float(value)
 
         elif isinstance(value, (tuple, list, Vector)):
@@ -1685,15 +1802,15 @@ class Graph:
         n.attribute_name = name
         return n.outputs["Vector"]
 
-    def separate(self, vector):
+    def separate(self, value):
         n = self.node("ShaderNodeSeparateXYZ")
-        self.feed(n.inputs[0], vector)
+        self.feed(n.inputs[0], value)
         return n.outputs[0], n.outputs[1], n.outputs[2]
 
-    def math(self, operation, a, b=None, clamp_result=False):
+    def math(self, operation, a, b=None, clamped=False):
         n = self.node("ShaderNodeMath")
         n.operation = operation
-        n.use_clamp = clamp_result
+        n.use_clamp = clamped
 
         self.feed(n.inputs[0], a)
 
@@ -1720,11 +1837,11 @@ class Graph:
     def absolute(self, a):
         return self.math('ABSOLUTE', a)
 
-    def saturate(self, a):
-        return self.math('MULTIPLY', a, 1.0, True)
-
     def inverse(self, a):
         return self.sub(1.0, a)
+
+    def saturate(self, a):
+        return self.math('MULTIPLY', a, 1.0, True)
 
     def vector(self, operation, a, b=None):
         n = self.node("ShaderNodeVectorMath")
@@ -1738,19 +1855,20 @@ class Graph:
             else:
                 self.feed(n.inputs[1], b)
 
-        if operation in ('DOT_PRODUCT', 'LENGTH', 'DISTANCE'):
+        if operation in ('DOT_PRODUCT', 'DISTANCE', 'LENGTH'):
             return n.outputs["Value"]
 
         return n.outputs["Vector"]
 
     def noise(
-        self, v, frequency, detail=3.0,
-        roughness=0.62, distortion=0.0, label=""
+        self, position, frequency,
+        detail=3.0, roughness=0.60,
+        distortion=0.0, label=""
     ):
         n = self.node("ShaderNodeTexNoise", label)
         n.noise_dimensions = '3D'
 
-        self.feed(n.inputs["Vector"], v)
+        self.feed(n.inputs["Vector"], position)
 
         n.inputs["Scale"].default_value = frequency
         n.inputs["Detail"].default_value = detail
@@ -1759,9 +1877,25 @@ class Graph:
 
         return n.outputs["Fac"], n.outputs["Color"]
 
+    def voronoi(self, position, frequency, smoothness, label=""):
+        n = self.node("ShaderNodeTexVoronoi", label)
+
+        n.voronoi_dimensions = '3D'
+        n.feature = 'SMOOTH_F1'
+        n.distance = 'EUCLIDEAN'
+
+        self.feed(n.inputs["Vector"], position)
+
+        n.inputs["Scale"].default_value = frequency
+        n.inputs["Smoothness"].default_value = smoothness
+        n.inputs["Randomness"].default_value = 1.0
+
+        return n.outputs["Distance"]
+
     def ramp(
         self, value, low, high,
-        out_low=0.0, out_high=1.0, label=""
+        out_low=0.0, out_high=1.0,
+        label=""
     ):
         n = self.node("ShaderNodeMapRange", label)
 
@@ -1780,6 +1914,7 @@ class Graph:
 
     def mix(self, factor, a, b, label=""):
         n = self.node("ShaderNodeMix", label)
+
         n.data_type = 'RGBA'
         n.blend_type = 'MIX'
         n.clamp_factor = True
@@ -1829,42 +1964,43 @@ class Graph:
 
         offsets = {}
 
-        for n, level in sorted(levels.items(), key=lambda x: x[1]):
+        for n, level in sorted(levels.items(), key=lambda item: item[1]):
             row = offsets.get(level, 0)
-            n.location = (1800 - 235 * level, 260 - 260 * row)
+
+            n.location = (
+                1850 - 245 * level,
+                260 - 270 * row
+            )
+
             offsets[level] = row + 1
 
-        self.bsdf.location = (1450, 260)
-        self.out.location = (1800, 260)
+        self.bsdf.location = (1490, 260)
+        self.out.location = (1850, 260)
 
 
 pvc = Graph(
-    "WorkGlove | Weathered orange dipped PVC",
-    (0.649, 0.102, 0.009)
+    "WorkGlove | Double-dipped burnt orange PVC",
+    (0.565, 0.081, 0.006)
 )
 
-knit = Graph(
-    "WorkGlove | Stained pale yellow knit",
-    (0.61, 0.48, 0.19)
+liner = Graph(
+    "WorkGlove | Stained seamless cotton",
+    (0.646, 0.538, 0.350)
 )
 
 closure = Graph(
-    "WorkGlove | Dark cuff closure",
-    (0.017, 0.013, 0.009)
+    "WorkGlove | Recessed dark closure",
+    (0.010, 0.008, 0.006)
 )
 
 mesh.materials.append(pvc.mat)
-mesh.materials.append(knit.mat)
+mesh.materials.append(liner.mat)
 mesh.materials.append(closure.mat)
 
-for polygon, mat in zip(mesh.polygons, materials):
-    polygon.material_index = mat
+for polygon, material in zip(mesh.polygons, face_materials):
+    polygon.material_index = material
     polygon.use_smooth = True
 
-
-# -------------------------------------------------------------------------
-# Outward normals, manifold verification and flake tangent frames.
-# -------------------------------------------------------------------------
 
 bm = bmesh.new()
 bm.from_mesh(mesh)
@@ -1882,6 +2018,7 @@ if bm.calc_volume(signed=True) < 0.0:
 assert all(e.is_manifold for e in bm.edges)
 assert all(e.is_contiguous for e in bm.edges)
 assert all(len(v.link_faces) > 0 for v in bm.verts)
+assert all(f.calc_area() > 1.0e-13 for f in bm.faces)
 assert bm.calc_volume(signed=True) > 0.0
 
 visited = set()
@@ -1903,9 +2040,8 @@ while pending:
 
 assert len(visited) == len(bm.verts)
 
-scale_frames = []
 
-for index, radius, aspect, rotation, torn, opacity in scale_sites:
+def surface_frame(index, rotation):
     v = bm.verts[index]
     normal = v.normal.normalized()
 
@@ -1920,16 +2056,20 @@ for index, radius, aspect, rotation, torn, opacity in scale_sites:
     axis = tangent * cos(rotation) + bitangent * sin(rotation)
     cross_axis = normal.cross(axis).normalized()
 
-    scale_frames.append((
-        verts[index].copy(),
-        axis,
-        cross_axis,
-        normal,
-        radius,
-        aspect,
-        torn,
-        opacity
+    return verts[index].copy(), axis, cross_axis, normal
+
+
+flake_frames = []
+
+for index, radius, aspect, rotation, torn, opacity in flake_sites:
+    frame = surface_frame(index, rotation)
+
+    flake_frames.append((
+        *frame,
+        radius, aspect, torn, opacity
     ))
+
+nick_frame = surface_frame(nick_site, -0.48)
 
 bm.to_mesh(mesh)
 bm.free()
@@ -1937,41 +2077,34 @@ bm.free()
 mesh.update()
 
 
-def vector_attribute(name, data):
-    assert len(data) == len(mesh.vertices)
+# ------------------------------------------------------------------------
+# Reference-space mesh attributes.
+#
+# No UV layer is created. All visible detail is evaluated across the
+# complete surface in millimetres for subsequent texture baking.
+# ------------------------------------------------------------------------
 
-    attribute = mesh.attributes.new(
+def vector_attribute(name, values):
+    assert len(values) == len(mesh.vertices)
+
+    attr = mesh.attributes.new(
         name=name,
         type='FLOAT_VECTOR',
         domain='POINT'
     )
 
-    for element, value in zip(attribute.data, data):
+    for element, value in zip(attr.data, values):
         element.vector = value
 
 
 vector_attribute("Glove_RestMM", verts)
 vector_attribute("Glove_Handling", handling)
-vector_attribute("Glove_Loom", loom)
 vector_attribute("Glove_Exposure", exposure)
-
-
-# Fold coordinates are stored per face corner. Inactive corners bordering
-# a different anatomical region inherit nearby local coordinates with
-# zero strength. This keeps interpolation from creating false creases.
-
-knuckle_lookup = {}
-
-for j, index in enumerate(palm_rows[115.0]):
-    knuckle_lookup[index] = (j, 0.0)
-
-for row, t in zip(knuckle_rows, (0.285, 0.455, 0.595, 0.775, 1.0)):
-    for j, index in enumerate(row):
-        knuckle_lookup[index] = (j, t)
+vector_attribute("Glove_Coating", coating)
 
 
 def fold_corner_attribute(lane):
-    attribute = mesh.attributes.new(
+    attr = mesh.attributes.new(
         name="Glove_Fold_%d" % lane,
         type='FLOAT_VECTOR',
         domain='CORNER'
@@ -1985,11 +2118,9 @@ def fold_corner_attribute(lane):
 
         if poly.material_index != 0:
             for li in poly.loop_indices:
-                attribute.data[li].vector = (8.0, 2.0, 0.0)
+                attr.data[li].vector = (12.0, 3.0, 0.0)
             continue
 
-        # The shared borders between adjacent knuckle lobes receive
-        # the local coordinates of the lobe occupying this face.
         if all(i in knuckle_lookup for i in indices):
             q_values = [
                 cross_coordinate(knuckle_lookup[i][0])[0]
@@ -1997,22 +2128,23 @@ def fold_corner_attribute(lane):
             ]
 
             mean_q = sum(q_values) / len(q_values)
-            f = min(3, max(0, int(mean_q // 6)))
+            fi = min(3, max(0, int(mean_q // 6)))
 
-            for n, i in enumerate(indices):
-                j, t = knuckle_lookup[i]
+            for n, index in enumerate(indices):
+                j, u = knuckle_lookup[index]
                 q, side = cross_coordinate(j)
 
-                if 6.0 * f <= q <= 6.0 * (f + 1):
-                    fields, unused, unused_region = knuckle_fold_sample(
-                        j, t, f
+                if 6.0 * fi <= q <= 6.0 * (fi + 1):
+                    fields, unused, unused_region = knuckle_folds(
+                        j, u, fi
                     )
+
                     values[n] = Vector(fields[lane])
 
         else:
             active = [
                 n for n, value in enumerate(values)
-                if value.z > 0.025
+                if value.z > 0.016
             ]
 
             if active:
@@ -2045,213 +2177,205 @@ def fold_corner_attribute(lane):
 
             else:
                 values = [
-                    Vector((8.0, 2.0, 0.0))
+                    Vector((12.0, 3.0, 0.0))
                     for _ in indices
                 ]
 
         for li, value in zip(poly.loop_indices, values):
-            attribute.data[li].vector = value
+            attr.data[li].vector = value
 
 
-for lane in range(5):
+for lane in range(4):
     fold_corner_attribute(lane)
 
 
-# -------------------------------------------------------------------------
-# Dipped PVC film, textile grain and irregular grip coverage.
-# -------------------------------------------------------------------------
+# ------------------------------------------------------------------------
+# Weathered, double-dipped PVC.
+# ------------------------------------------------------------------------
 
 g = pvc
 
 position = g.attr("Glove_RestMM")
 
-grip, abrasion, trapped_dirt = g.separate(
+grip, abrasion, trapped_soil = g.separate(
     g.attr("Glove_Handling")
 )
 
-side_exposure, cuff_exposure, distal = g.separate(
+side, tip, web = g.separate(
     g.attr("Glove_Exposure")
 )
 
+dip, sleeve, lip = g.separate(
+    g.attr("Glove_Coating")
+)
+
+hand = g.inverse(sleeve)
+single_dip = g.inverse(dip)
+
 macro, macro_color = g.noise(
-    position, 0.019, 3.4, 0.60, 0.27,
-    "PVC compound variation"
+    position, 0.018, 3.4, 0.60, 0.24,
+    "Compound colour variation"
 )
 
 weather, weather_color = g.noise(
-    position, 0.060, 3.5, 0.64, 0.42,
+    position, 0.055, 3.7, 0.65, 0.37,
     "Uneven working exposure"
 )
 
 film, film_color = g.noise(
-    position, 0.173, 3.2, 0.62, 0.23,
-    "Dipped fabric irregularities"
-)
-
-grain, grain_color = g.noise(
-    position, 0.465, 2.7, 0.60, 0.16,
-    "Fine coating grain"
+    position, 0.151, 3.2, 0.62, 0.25,
+    "Uneven dipping thickness"
 )
 
 warp = g.vector(
     'SUBTRACT', weather_color, (0.5, 0.5, 0.5)
 )
 
-warp = g.vector('SCALE', warp, 4.1)
-warped = g.vector('ADD', position, warp)
+warped = g.vector(
+    'ADD', position,
+    g.vector('SCALE', warp, 4.25)
+)
 
 fine_warp = g.vector(
     'SUBTRACT', film_color, (0.5, 0.5, 0.5)
 )
 
-fine_warp = g.vector('SCALE', fine_warp, 0.79)
-coating_coords = g.vector('ADD', warped, fine_warp)
-
-micro, unused = g.noise(
-    coating_coords, 1.86, 2.0, 0.54, 0.11,
-    "Embedded textile grain"
+coating_coords = g.vector(
+    'ADD', warped,
+    g.vector('SCALE', fine_warp, 0.72)
 )
 
-lumps, unused = g.noise(
-    coating_coords, 0.245, 3.15, 0.62, 0.29,
-    "Soft dipped coating lumps"
+grain, grain_color = g.noise(
+    coating_coords, 0.62, 2.8, 0.60, 0.18,
+    "Fine irregular PVC grain"
 )
 
-fabric_coords = g.vector(
-    'MULTIPLY',
-    coating_coords,
-    (1.19, 0.67, 1.04)
+grain_warp = g.vector(
+    'SUBTRACT', grain_color, (0.5, 0.5, 0.5)
 )
 
-fabric, unused = g.noise(
-    fabric_coords, 0.79, 2.6, 0.58, 0.17,
-    "Fabric beneath the PVC film"
+pebble_coords = g.vector(
+    'ADD', position,
+    g.vector('SCALE', grain_warp, 0.47)
 )
 
-grip_boundary = g.add(
-    grip,
+pebble = g.voronoi(
+    pebble_coords, 0.79, 0.39,
+    "Rounded fused orange-peel grain"
+)
+
+pebble_secondary = g.voronoi(
+    coating_coords, 1.27, 0.47,
+    "Smaller coating granules"
+)
+
+pebble = g.ramp(
+    pebble, 0.055, 0.81, 1.0, 0.0
+)
+
+pebble_secondary = g.ramp(
+    pebble_secondary, 0.035, 0.83, 1.0, 0.0
+)
+
+pebble_height = g.add(
+    g.mul(pebble, 0.59),
     g.add(
-        g.mul(g.sub(weather, 0.5), 0.48),
-        g.mul(g.sub(film, 0.5), 0.21)
+        g.mul(pebble_secondary, 0.17),
+        g.mul(grain, 0.24)
     )
 )
 
-grip_region = g.ramp(
-    grip_boundary, 0.025, 0.87,
-    label="Irregular dipped grip boundary"
+micro, unused = g.noise(
+    coating_coords, 2.17, 2.2, 0.55, 0.11,
+    "Fine matt coating tooth"
 )
 
-crinkle_field, unused = g.noise(
-    coating_coords, 0.50, 3.3, 0.65, 0.49,
-    "Compressed PVC crinkle"
-)
-
-crinkle_secondary, unused = g.noise(
-    warped, 0.32, 2.6, 0.61, 0.24,
-    "Uneven crinkle spacing"
-)
-
-crinkle_center = g.add(
-    0.495,
-    g.mul(g.sub(crinkle_secondary, 0.5), 0.19)
-)
-
-crinkle = g.absolute(g.sub(crinkle_field, crinkle_center))
-crinkle = g.ramp(crinkle, 0.009, 0.178)
-
-crinkle = g.mul(
-    crinkle,
-    g.add(0.64, g.mul(lumps, 0.67))
+lumps, unused = g.noise(
+    coating_coords, 0.247, 3.1, 0.61, 0.29,
+    "Soft double-dip surface"
 )
 
 
-# -------------------------------------------------------------------------
-# Short broken folds. The valleys are expressed primarily through normals.
-# -------------------------------------------------------------------------
+# ------------------------------------------------------------------------
+# Broken, broad rubber compression folds.
+# ------------------------------------------------------------------------
+
+fold_noise, unused = g.noise(
+    warped, 0.132, 2.7, 0.61, 0.20,
+    "Broad compression breakup"
+)
 
 fold_warp = g.add(
-    g.mul(g.sub(film, 0.5), 0.83),
-    g.mul(g.sub(grain, 0.5), 0.25)
+    g.mul(g.sub(film, 0.5), 0.65),
+    g.mul(g.sub(grain, 0.5), 0.12)
 )
 
-fold_break_field, unused = g.noise(
-    warped, 0.194, 2.5, 0.61, 0.21,
-    "Interrupted fabric compression"
-)
-
-fold_breakup = g.ramp(
+fold_break = g.ramp(
     g.add(
-        g.mul(fold_break_field, 0.65),
-        g.mul(weather, 0.35)
+        g.mul(fold_noise, 0.63),
+        g.mul(weather, 0.37)
     ),
-    0.30, 0.65, 0.31, 1.0
+    0.30, 0.64, 0.33, 1.0
 )
 
 fold_relief = 0.0
 fold_valleys = 0.0
 
-for k in range(5):
+for lane in range(4):
     distance, across, strength = g.separate(
-        g.attr("Glove_Fold_%d" % k)
+        g.attr("Glove_Fold_%d" % lane)
     )
 
     active = g.mul(
         strength,
-        g.ramp(strength, 0.065, 0.31)
+        g.ramp(strength, 0.045, 0.27)
     )
 
     taper = g.ramp(
         g.absolute(across),
-        0.25, 1.075,
-        1.0, 0.0
+        0.19, 1.095, 1.0, 0.0
     )
-
-    variation = [0.76, -0.92, 0.61, -0.73, 0.87][k]
 
     distance = g.add(
         distance,
-        g.mul(fold_warp, variation)
+        g.mul(fold_warp, (0.76, -0.84, 0.63, -0.71)[lane])
     )
 
     distance = g.add(
         distance,
         g.mul(
-            g.sub(fold_break_field, 0.5),
-            [0.40, 0.61, -0.49, 0.36, -0.58][k]
+            g.sub(fold_noise, 0.5),
+            (0.39, 0.51, -0.42, 0.33)[lane]
         )
     )
 
     valley = g.ramp(
         g.absolute(distance),
-        0.045, 1.46,
-        1.0, 0.0
+        0.035, 1.41, 1.0, 0.0
     )
 
     shoulder = g.ramp(
         g.absolute(
-            g.sub(
-                distance,
-                [1.58, -1.72, 1.40, -1.63, 1.76][k]
-            )
+            g.sub(distance, (1.52, -1.61, 1.43, -1.55)[lane])
         ),
-        0.065, 1.98,
-        1.0, 0.0
+        0.042, 1.79, 1.0, 0.0
     )
 
     compression = g.mul(
         g.mul(active, taper),
-        fold_breakup
+        fold_break
     )
 
-    relief = g.mul(
-        compression,
-        g.sub(
-            g.mul(shoulder, 0.39),
-            g.mul(valley, 0.88)
+    fold_relief = g.add(
+        fold_relief,
+        g.mul(
+            compression,
+            g.sub(
+                g.mul(shoulder, 0.51),
+                g.mul(valley, 0.77)
+            )
         )
     )
-
-    fold_relief = g.add(fold_relief, relief)
 
     fold_valleys = g.maximum(
         fold_valleys,
@@ -2259,374 +2383,421 @@ for k in range(5):
     )
 
 
-# -------------------------------------------------------------------------
-# Off-centre pad wear and softened abrasion.
-# -------------------------------------------------------------------------
+# ------------------------------------------------------------------------
+# Pressure wear and irregular smooth contact patches.
+# ------------------------------------------------------------------------
 
 rub_coords = g.vector(
-    'MULTIPLY', warped, (0.81, 0.39, 0.68)
+    'MULTIPLY', warped, (0.83, 0.46, 0.73)
 )
 
 rub_field, unused = g.noise(
-    rub_coords, 0.208, 3.1, 0.63, 0.52,
-    "Broad softened rubbing marks"
+    rub_coords, 0.152, 3.2, 0.63, 0.48,
+    "Broad pad abrasion"
 )
 
 rub_detail, unused = g.noise(
-    coating_coords, 0.285, 2.8, 0.61, 0.31,
-    "Broken abrasion boundaries"
+    coating_coords, 0.264, 2.8, 0.61, 0.33,
+    "Irregular polished patch boundaries"
 )
 
-wear_field = g.add(
+contact_field = g.add(
     abrasion,
     g.add(
-        g.mul(g.sub(rub_field, 0.5), 0.88),
+        g.mul(g.sub(rub_field, 0.5), 0.83),
         g.add(
-            g.mul(g.sub(weather, 0.5), 0.42),
-            g.mul(g.sub(rub_detail, 0.5), 0.45)
+            g.mul(g.sub(weather, 0.5), 0.48),
+            g.mul(g.sub(rub_detail, 0.5), 0.36)
         )
     )
 )
 
-wear = g.mul(
-    g.ramp(wear_field, 0.117, 0.76),
-    g.ramp(abrasion, 0.035, 0.29)
-)
-
 polished = g.mul(
-    g.ramp(
-        g.add(
-            g.mul(abrasion, 0.85),
-            g.mul(rub_field, 0.48)
-        ),
-        0.29, 0.82
-    ),
-    g.ramp(abrasion, 0.025, 0.29)
+    g.ramp(contact_field, 0.116, 0.71),
+    g.ramp(abrasion, 0.038, 0.25)
 )
 
 scuff = g.mul(
-    g.ramp(rub_detail, 0.46, 0.70),
+    g.ramp(rub_detail, 0.43, 0.69),
     g.mul(
-        g.ramp(rub_field, 0.36, 0.66),
-        g.ramp(abrasion, 0.08, 0.57)
+        g.ramp(rub_field, 0.36, 0.67),
+        g.ramp(abrasion, 0.06, 0.54)
     )
 )
 
-grip_mask = g.mul(
-    grip_region,
-    g.inverse(g.mul(polished, 0.94))
+grain_retention = g.inverse(
+    g.mul(polished, 0.92)
+)
+
+grain_strength = g.mul(
+    grain_retention,
+    g.add(0.21, g.mul(dip, 0.79))
 )
 
 
-# -------------------------------------------------------------------------
-# Grey-brown working grime concentrated along sides, webs and cuff.
-# -------------------------------------------------------------------------
+# ------------------------------------------------------------------------
+# Dirt embedded in the grain, along the sides and in the soft folds.
+# ------------------------------------------------------------------------
 
 soil_coords = g.vector(
-    'MULTIPLY', warped, (0.83, 0.54, 0.88)
+    'MULTIPLY', warped, (0.79, 0.52, 0.89)
 )
 
 soil_noise, unused = g.noise(
-    soil_coords, 0.112, 3.5, 0.66, 0.53,
-    "Grey-brown deck grime"
+    soil_coords, 0.103, 3.6, 0.66, 0.49,
+    "Black-brown deck grime"
 )
 
 soil_field = g.add(
-    g.mul(soil_noise, 0.56),
+    g.mul(soil_noise, 0.57),
     g.add(
-        g.mul(weather, 0.27),
+        g.mul(weather, 0.26),
         g.mul(macro, 0.17)
     )
 )
 
-soil_patches = g.ramp(soil_field, 0.397, 0.666)
+soil_patches = g.ramp(soil_field, 0.38, 0.66)
 
-side_deposit = g.mul(
-    side_exposure,
-    g.add(
-        0.19,
-        g.mul(soil_patches, 0.78)
-    )
-)
-
-cuff_deposit = g.mul(
-    cuff_exposure,
-    g.add(
-        0.13,
-        g.mul(soil_patches, 0.62)
-    )
-)
-
-soil = g.add(
-    g.mul(
-        trapped_dirt,
-        g.add(0.37, g.mul(weather, 0.55))
+embedded_grain = g.mul(
+    g.ramp(
+        pebble_height, 0.23, 0.55, 1.0, 0.0
     ),
+    grain_retention
+)
+
+contact_soil = g.add(
+    g.mul(trapped_soil, 0.86),
     g.add(
-        g.mul(side_deposit, 0.82),
-        g.mul(cuff_deposit, 0.68)
+        g.mul(side, 0.18),
+        g.add(
+            g.mul(grip, 0.15),
+            g.mul(web, 0.13)
+        )
     )
 )
 
-soil = g.add(
-    soil,
+soil = g.mul(
+    contact_soil,
+    g.add(0.39, g.mul(soil_patches, 0.96))
+)
+
+grain_soil = g.mul(
+    embedded_grain,
     g.mul(
-        g.ramp(soil_field, 0.56, 0.703),
-        g.add(0.078, g.mul(grip_region, 0.23))
+        g.add(0.23, g.mul(soil_patches, 0.61)),
+        g.add(0.16, g.mul(contact_soil, 0.74))
     )
 )
+
+soil = g.add(soil, g.mul(grain_soil, 0.48))
 
 fold_soil = g.mul(
     fold_valleys,
     g.mul(
-        g.ramp(soil_noise, 0.53, 0.72),
-        g.ramp(weather, 0.39, 0.66)
+        g.ramp(soil_noise, 0.42, 0.68),
+        g.ramp(weather, 0.34, 0.65)
     )
 )
 
-soil = g.add(soil, g.mul(fold_soil, 0.125))
+soil = g.add(soil, g.mul(fold_soil, 0.34))
+
+soil = g.add(
+    soil,
+    g.mul(
+        g.mul(tip, 0.18),
+        g.ramp(soil_noise, 0.33, 0.67)
+    )
+)
 
 soil = g.mul(
     g.saturate(soil),
-    g.inverse(g.mul(wear, 0.49))
+    g.add(0.36, g.mul(hand, 0.64))
 )
 
 
-# -------------------------------------------------------------------------
-# Wet and drying compound, thin dragged deposits and localized salt.
-# -------------------------------------------------------------------------
+# ------------------------------------------------------------------------
+# Patchy dampness, drying fish slime, grey bait and light brine residue.
+# ------------------------------------------------------------------------
 
 wet_coords = g.vector(
-    'MULTIPLY', warped, (0.73, 0.55, 0.92)
+    'MULTIPLY', warped, (0.73, 0.51, 0.91)
 )
 
 wet_field, unused = g.noise(
-    wet_coords, 0.049, 3.35, 0.61, 0.43,
-    "Uneven wet patches"
+    wet_coords, 0.047, 3.35, 0.61, 0.41,
+    "Localized wet PVC"
 )
 
 wetness = g.ramp(
     g.add(
-        g.mul(wet_field, 0.73),
+        g.mul(wet_field, 0.74),
         g.add(
             g.mul(weather, 0.19),
-            g.mul(grip_region, 0.08)
+            g.mul(grip, 0.07)
         )
     ),
-    0.365, 0.635,
-    label="Damp and drying PVC"
+    0.496, 0.661
+)
+
+wetness = g.mul(
+    wetness,
+    g.add(0.56, g.mul(hand, 0.44))
 )
 
 slime_coords = g.vector(
-    'MULTIPLY', warped, (0.91, 0.268, 0.76)
+    'MULTIPLY', warped, (0.92, 0.284, 0.74)
 )
 
 slime_field, unused = g.noise(
-    slime_coords, 0.124, 3.0, 0.61, 0.48,
-    "Thin smeared fish residue"
+    slime_coords, 0.119, 3.1, 0.61, 0.45,
+    "Dragged fish slime"
 )
 
-slime_continuity, unused = g.noise(
-    warped, 0.036, 2.7, 0.57, 0.29,
-    "Irregular residue distribution"
+slime_distribution, unused = g.noise(
+    warped, 0.034, 2.8, 0.58, 0.27,
+    "Residue accumulation"
 )
 
 slime = g.mul(
     g.ramp(
-        g.add(slime_field, g.mul(grip_region, 0.063)),
-        0.514, 0.697
+        g.add(slime_field, g.mul(grip, 0.064)),
+        0.514, 0.694
     ),
-    g.ramp(slime_continuity, 0.408, 0.662)
+    g.ramp(slime_distribution, 0.414, 0.662)
+)
+
+slime = g.mul(
+    slime,
+    g.add(0.25, g.mul(hand, 0.75))
 )
 
 wet_slime = g.mul(
     slime,
-    g.ramp(wet_field, 0.395, 0.643)
+    g.ramp(wet_field, 0.436, 0.651)
 )
 
 dry_slime = g.mul(
     slime,
-    g.inverse(g.mul(wetness, 0.87))
+    g.inverse(g.mul(wetness, 0.95))
 )
 
 salt_coords = g.vector(
-    'MULTIPLY',
-    coating_coords,
-    (0.87, 0.345, 0.68)
+    'MULTIPLY', coating_coords, (0.86, 0.37, 0.66)
 )
 
 salt_field, unused = g.noise(
-    salt_coords, 0.144, 3.0, 0.63, 0.29,
-    "Dragged salt deposits"
+    salt_coords, 0.131, 3.0, 0.63, 0.30,
+    "Soft dried brine smears"
 )
 
 salt_bloom, unused = g.noise(
-    warped, 0.041, 2.7, 0.59, 0.25,
-    "Drying brine"
+    warped, 0.039, 2.7, 0.58, 0.23,
+    "Irregular salt distribution"
 )
 
 salt = g.mul(
-    g.ramp(salt_field, 0.552, 0.732),
-    g.ramp(salt_bloom, 0.475, 0.671)
-)
-
-salt = g.mul(
-    salt,
-    g.inverse(g.mul(wetness, 0.85))
+    g.ramp(salt_field, 0.558, 0.735),
+    g.ramp(salt_bloom, 0.49, 0.68)
 )
 
 salt = g.mul(
     salt,
+    g.inverse(g.mul(wetness, 0.87))
+)
+
+bait_local = g.vector(
+    'SUBTRACT', warped, (17.5, -50.0, -21.0)
+)
+
+bait_local = g.vector(
+    'MULTIPLY', bait_local, (0.047, 0.071, 0.086)
+)
+
+bait_distance = g.vector('LENGTH', bait_local)
+
+bait_distance = g.add(
+    bait_distance,
     g.add(
-        0.55,
-        g.mul(
-            g.maximum(side_exposure, cuff_exposure),
-            0.62
-        )
+        g.mul(g.sub(weather, 0.5), 1.41),
+        g.mul(g.sub(film, 0.5), 0.54)
     )
 )
 
+bait_stain = g.mul(
+    g.ramp(bait_distance, 0.28, 1.33, 1.0, 0.0),
+    g.ramp(soil_noise, 0.29, 0.66, 0.36, 1.0)
+)
 
-# -------------------------------------------------------------------------
-# Orange PVC base colour.
-# -------------------------------------------------------------------------
+bait_stain = g.mul(bait_stain, grip)
+
+
+# ------------------------------------------------------------------------
+# Burnt orange compound and the deeper single-dipped gauntlet.
+# ------------------------------------------------------------------------
 
 pigment = g.ramp(
     g.add(
-        g.mul(macro, 0.57),
+        g.mul(macro, 0.58),
         g.add(
             g.mul(weather, 0.27),
-            g.mul(film, 0.16)
+            g.mul(film, 0.15)
         )
     ),
-    0.25, 0.75
+    0.27, 0.73
 )
 
-base = g.mix(
+double_color = g.mix(
     pigment,
-    (0.502, 0.060, 0.0048),
-    (0.834, 0.148, 0.0105),
-    "Orange PVC compound"
+    (0.455, 0.052, 0.0038),
+    (0.742, 0.123, 0.0093),
+    "Heavy burnt orange double dip"
+)
+
+single_color = g.mix(
+    pigment,
+    (0.335, 0.027, 0.0029),
+    (0.604, 0.069, 0.0058),
+    "Deeper red-orange single dip"
 )
 
 base = g.mix(
-    g.mul(grip_region, 0.24),
-    base,
-    (0.476, 0.062, 0.0066),
-    "Thicker palm compound"
+    dip,
+    single_color,
+    double_color,
+    "Soft raised second-dip transition"
 )
 
 base = g.mix(
-    g.mul(g.ramp(lumps, 0.26, 0.73), 0.076),
+    g.mul(grip, 0.27),
     base,
-    (0.808, 0.173, 0.022),
-    "Irregular film thickness"
+    (0.330, 0.039, 0.0042),
+    "Worked palm compound"
 )
 
-wet_colour = g.mix(
+base = g.mix(
+    g.mul(
+        g.ramp(lumps, 0.28, 0.72),
+        0.047
+    ),
+    base,
+    (0.745, 0.148, 0.013),
+    "Uneven dipping thickness"
+)
+
+base = g.mix(
+    g.mul(polished, 0.31),
+    base,
+    (0.310, 0.045, 0.0067),
+    "Dark compressed rubber"
+)
+
+base = g.mix(
+    g.mul(scuff, 0.20),
+    base,
+    (0.527, 0.105, 0.016),
+    "Broad rubbed scuffs"
+)
+
+wet_color = g.mix(
     macro,
-    (0.291, 0.030, 0.0029),
-    (0.562, 0.078, 0.0059)
+    (0.218, 0.020, 0.0023),
+    (0.456, 0.054, 0.0047)
 )
 
 base = g.mix(
     g.mul(wetness, 0.53),
     base,
-    wet_colour,
-    "Darker wetted orange"
-)
-
-worn_color = g.mix(
-    rub_detail,
-    (0.671, 0.185, 0.036),
-    (0.920, 0.345, 0.102),
-    "Pale worn compound"
-)
-
-base = g.mix(
-    g.mul(wear, 0.78),
-    base,
-    worn_color,
-    "Uneven fingertip abrasion"
-)
-
-base = g.mix(
-    g.mul(scuff, 0.39),
-    base,
-    (0.933, 0.361, 0.105),
-    "Soft-edged pad scuffing"
+    wet_color,
+    "Darker wet patches"
 )
 
 soil_color = g.mix(
     soil_noise,
-    (0.055, 0.043, 0.029),
-    (0.196, 0.157, 0.112),
-    "Grey-brown marine soil"
+    (0.025, 0.019, 0.012),
+    (0.126, 0.096, 0.061),
+    "Black-brown accumulated dirt"
 )
 
 base = g.mix(
-    g.mul(soil, 0.77),
+    g.mul(soil, 0.80),
     base,
     soil_color,
-    "Embedded side and wrist grime"
+    "Working grime in grain and creases"
+)
+
+bait_color = g.mix(
+    weather,
+    (0.129, 0.119, 0.097),
+    (0.361, 0.347, 0.292)
+)
+
+base = g.mix(
+    g.mul(bait_stain, 0.67),
+    base,
+    bait_color,
+    "Grey bait stain"
 )
 
 slime_color = g.mix(
-    weather,
-    (0.105, 0.090, 0.046),
-    (0.372, 0.327, 0.184)
+    film,
+    (0.085, 0.078, 0.038),
+    (0.331, 0.305, 0.158)
 )
 
 base = g.mix(
-    g.mul(wet_slime, 0.29),
+    g.mul(wet_slime, 0.32),
     base,
     slime_color,
-    "Clear damp residue"
+    "Damp fish residue"
 )
 
 base = g.mix(
-    g.mul(dry_slime, 0.31),
+    g.mul(dry_slime, 0.33),
     base,
-    (0.450, 0.386, 0.221),
+    (0.404, 0.356, 0.218),
     "Thin dried slime"
 )
 
 base = g.mix(
-    g.mul(salt, 0.37),
+    g.mul(salt, 0.25),
     base,
-    (0.748, 0.648, 0.470),
-    "Soft salt smears"
+    (0.698, 0.603, 0.448),
+    "Dried salt smears"
 )
 
 
-# -------------------------------------------------------------------------
-# Thin irregular flakes with chipped edges and directional colour variation.
-# Their translucency is approximated by retaining substrate colour.
-# -------------------------------------------------------------------------
+# ------------------------------------------------------------------------
+# Flat, irregular fish scales.
+#
+# The substrate remains visible through restrained colour blending.
+# There is no separate scale geometry, transparency or dark outline.
+# ------------------------------------------------------------------------
 
 flake_mask = 0.0
 flake_coverage = 0.0
 flake_tint = 0.0
 
 flake_noise, unused = g.noise(
-    position, 0.69, 2.4, 0.58, 0.21,
-    "Natural flake edges"
+    position, 0.67, 2.4, 0.58, 0.20,
+    "Irregular flake edges"
 )
 
-flake_jitter = g.mul(g.sub(flake_noise, 0.5), 0.33)
+flake_jitter = g.mul(g.sub(flake_noise, 0.5), 0.35)
 
-for si, frame in enumerate(scale_frames):
+for si, frame in enumerate(flake_frames):
     center, axis, cross_axis, normal, radius, aspect, torn, opacity = frame
 
     local = g.vector('SUBTRACT', position, center)
 
     x = g.vector(
-        'DOT_PRODUCT', local,
+        'DOT_PRODUCT',
+        local,
         axis * (1.0 / radius)
     )
 
     y = g.vector(
-        'DOT_PRODUCT', local,
+        'DOT_PRODUCT',
+        local,
         cross_axis * (1.0 / (radius * aspect))
     )
 
@@ -2634,33 +2805,18 @@ for si, frame in enumerate(scale_frames):
         g.vector('DOT_PRODUCT', local, normal)
     )
 
-    skew = [0.16, -0.23, 0.27, -0.13, 0.19, -0.21, 0.11][si]
+    skew = (0.16, -0.23, 0.27, -0.13, 0.19, -0.21)[si]
 
     x1 = g.add(x, g.mul(y, skew))
-    y1 = g.add(y, g.mul(x, -skew * 0.57))
+    y1 = g.add(y, g.mul(x, -skew * 0.55))
 
     ax = g.absolute(x1)
     ay = g.absolute(y1)
 
-    edge_a = g.add(
-        g.mul(ax, 0.94),
-        g.mul(ay, 0.28)
-    )
-
-    edge_b = g.add(
-        g.mul(ay, 0.92),
-        g.mul(ax, 0.37)
-    )
-
-    edge_c = g.add(
-        g.mul(x1, 0.67),
-        g.mul(y1, 0.74)
-    )
-
-    edge_d = g.add(
-        g.mul(x1, -0.77),
-        g.mul(y1, 0.61)
-    )
+    edge_a = g.add(g.mul(ax, 0.94), g.mul(ay, 0.28))
+    edge_b = g.add(g.mul(ay, 0.92), g.mul(ax, 0.37))
+    edge_c = g.add(g.mul(x1, 0.67), g.mul(y1, 0.74))
+    edge_d = g.add(g.mul(x1, -0.77), g.mul(y1, 0.61))
 
     boundary = g.maximum(
         g.maximum(edge_a, edge_b),
@@ -2669,42 +2825,41 @@ for si, frame in enumerate(scale_frames):
 
     boundary = g.add(
         boundary,
-        g.mul(flake_jitter, 1.0 + 0.08 * si)
+        g.mul(flake_jitter, 1.0 + 0.07 * si)
     )
 
     coverage = g.ramp(
-        boundary, 0.795, 1.065,
-        1.0, 0.0
+        boundary, 0.78, 1.075, 1.0, 0.0
     )
 
     if torn == 1:
         tear = g.add(
             g.sub(y1, g.mul(x1, 0.34)),
-            g.mul(flake_jitter, 2.35)
+            g.mul(flake_jitter, 2.23)
         )
 
         coverage = g.mul(
             coverage,
-            g.ramp(tear, -0.32, -0.012)
+            g.ramp(tear, -0.34, -0.015)
         )
 
     elif torn == 2:
         tear = g.add(
             g.add(x1, g.mul(y1, 0.53)),
-            g.mul(flake_jitter, 2.91)
+            g.mul(flake_jitter, 2.73)
         )
 
         coverage = g.mul(
             coverage,
-            g.ramp(tear, -0.46, -0.10)
+            g.ramp(tear, -0.47, -0.10)
         )
 
     coverage = g.mul(
         coverage,
-        g.ramp(z, 0.46, 1.18, 1.0, 0.0)
+        g.ramp(z, 0.44, 1.22, 1.0, 0.0)
     )
 
-    directional_tint = g.ramp(
+    tint = g.ramp(
         g.add(
             g.mul(x1, 0.25),
             g.add(
@@ -2712,7 +2867,7 @@ for si, frame in enumerate(scale_frames):
                 g.mul(flake_noise, 0.58)
             )
         ),
-        -0.28, 0.85, 0.19, 0.91
+        -0.27, 0.84, 0.19, 0.91
     )
 
     flake_mask = g.maximum(
@@ -2727,390 +2882,517 @@ for si, frame in enumerate(scale_frames):
 
     flake_tint = g.maximum(
         flake_tint,
-        g.mul(coverage, directional_tint)
+        g.mul(coverage, tint)
     )
 
-flake_colour = g.mix(
+flake_color = g.mix(
     flake_tint,
-    (0.452, 0.520, 0.478),
-    (0.786, 0.812, 0.741),
-    "Thin silvery organic flakes"
+    (0.405, 0.477, 0.435),
+    (0.767, 0.793, 0.726),
+    "Thin silvery fish scales"
 )
 
 base = g.mix(
     flake_mask,
     base,
-    flake_colour,
-    "Partly translucent-looking flakes"
+    flake_color,
+    "Flat partly transparent-looking flakes"
 )
 
 
-# -------------------------------------------------------------------------
-# Dull, uneven wet sheen and layered coating relief.
-# -------------------------------------------------------------------------
+# ------------------------------------------------------------------------
+# One small torn nick exposing the cotton liner.
+# ------------------------------------------------------------------------
+
+nick_center, nick_axis, nick_cross, nick_normal = nick_frame
+
+nick_local = g.vector('SUBTRACT', position, nick_center)
+
+nick_x = g.vector(
+    'DOT_PRODUCT', nick_local,
+    nick_axis * (1.0 / 2.67)
+)
+
+nick_y = g.vector(
+    'DOT_PRODUCT', nick_local,
+    nick_cross * (1.0 / 1.13)
+)
+
+nick_z = g.absolute(
+    g.vector('DOT_PRODUCT', nick_local, nick_normal)
+)
+
+nick_y = g.add(
+    nick_y,
+    g.add(
+        g.mul(g.sub(grain, 0.5), 0.48),
+        g.mul(nick_x, 0.17)
+    )
+)
+
+nick_shape = g.add(
+    g.mul(nick_x, nick_x),
+    g.mul(nick_y, nick_y)
+)
+
+nick_shape = g.add(
+    nick_shape,
+    g.mul(g.sub(flake_noise, 0.5), 0.51)
+)
+
+nick = g.mul(
+    g.ramp(nick_shape, 0.42, 1.15, 1.0, 0.0),
+    g.ramp(nick_z, 0.35, 1.13, 1.0, 0.0)
+)
+
+nick_fibres, unused = g.noise(
+    position, 1.64, 2.5, 0.59, 0.10,
+    "Exposed cotton fibres"
+)
+
+nick_color = g.mix(
+    nick_fibres,
+    (0.458, 0.377, 0.242),
+    (0.814, 0.718, 0.509)
+)
+
+base = g.mix(
+    nick,
+    base,
+    nick_color,
+    "Small worn-through nick"
+)
+
+
+# ------------------------------------------------------------------------
+# Matt roughness, polished contact areas and localized wet sheen.
+# ------------------------------------------------------------------------
 
 roughness = g.add(
-    0.464,
+    0.654,
     g.add(
-        g.mul(g.sub(weather, 0.5), 0.214),
-        g.mul(g.sub(film, 0.5), 0.131)
+        g.mul(g.sub(weather, 0.5), 0.135),
+        g.mul(g.sub(film, 0.5), 0.088)
     )
 )
 
 roughness = g.add(
     roughness,
-    g.mul(g.sub(fabric, 0.5), 0.082)
+    g.mul(g.sub(grain, 0.5), 0.063)
 )
-
-roughness = g.add(roughness, g.mul(grip_mask, 0.091))
-roughness = g.add(roughness, g.mul(soil, 0.106))
-roughness = g.add(roughness, g.mul(salt, 0.132))
-roughness = g.add(roughness, g.mul(dry_slime, 0.068))
 
 roughness = g.sub(
     roughness,
-    g.mul(polished, 0.081)
+    g.mul(single_dip, 0.104)
+)
+
+roughness = g.sub(
+    roughness,
+    g.mul(polished, 0.131)
+)
+
+roughness = g.add(
+    roughness,
+    g.mul(soil, 0.061)
+)
+
+roughness = g.add(
+    roughness,
+    g.mul(salt, 0.083)
+)
+
+roughness = g.add(
+    roughness,
+    g.mul(dry_slime, 0.072)
 )
 
 roughness = g.blend(
-    g.mul(wetness, 0.81),
+    g.mul(wetness, 0.95),
     roughness,
-    g.add(0.245, g.mul(film, 0.117))
+    g.add(0.235, g.mul(film, 0.104))
 )
 
 roughness = g.blend(
     wet_slime,
     roughness,
-    0.196
+    0.214
 )
 
 roughness = g.blend(
-    g.mul(flake_coverage, 0.78),
+    g.mul(flake_coverage, 0.84),
     roughness,
-    g.add(0.224, g.mul(flake_tint, 0.073))
+    g.add(0.237, g.mul(flake_tint, 0.063))
+)
+
+roughness = g.blend(
+    nick,
+    roughness,
+    0.814
 )
 
 roughness = g.maximum(
-    0.185,
-    g.minimum(0.73, roughness)
+    0.19,
+    g.minimum(0.85, roughness)
+)
+
+
+# ------------------------------------------------------------------------
+# Layered normal relief.
+# ------------------------------------------------------------------------
+
+surface_mask = g.inverse(
+    g.maximum(
+        g.mul(flake_coverage, 0.85),
+        nick
+    )
 )
 
 fine_strength = g.mul(
-    g.add(
-        0.155,
-        g.mul(g.ramp(film, 0.29, 0.70), 0.105)
+    g.mul(
+        g.add(0.12, g.mul(dip, 0.12)),
+        g.inverse(g.mul(polished, 0.73))
     ),
-    g.inverse(g.mul(polished, 0.68))
+    surface_mask
 )
 
 normal = g.bump(
     micro,
     fine_strength,
-    0.000084,
-    label="Fine PVC tooth"
-)
-
-normal = g.bump(
-    fabric,
-    g.mul(
-        0.29,
-        g.inverse(g.mul(polished, 0.79))
-    ),
-    0.000173,
-    normal,
-    "Dipped fabric texture"
+    0.000071,
+    label="Fine matt PVC tooth"
 )
 
 normal = g.bump(
     grain,
     g.mul(
-        0.24,
-        g.inverse(g.mul(polished, 0.68))
+        g.mul(grain_strength, 0.29),
+        surface_mask
     ),
-    0.000213,
+    0.000148,
     normal,
-    "Fine uneven film"
+    "Fine dipped grain"
+)
+
+normal = g.bump(
+    pebble_height,
+    g.mul(
+        g.mul(grain_strength, 0.67),
+        surface_mask
+    ),
+    0.000317,
+    normal,
+    "Fused coarse orange-peel grip"
 )
 
 normal = g.bump(
     lumps,
     g.mul(
-        0.36,
-        g.inverse(g.mul(polished, 0.54))
+        g.add(0.16, g.mul(dip, 0.18)),
+        g.inverse(g.mul(polished, 0.53))
     ),
-    0.000357,
+    0.000308,
     normal,
-    "Soft coating lumps"
-)
-
-normal = g.bump(
-    crinkle,
-    g.mul(grip_mask, 0.64),
-    0.000437,
-    normal,
-    "Crinkled palm and pads"
+    "Soft coating irregularities"
 )
 
 normal = g.bump(
     fold_relief,
-    0.68,
-    0.00062,
+    0.71,
+    0.000735,
     normal,
-    "Short individual compression folds"
+    "Broad broken compression folds"
 )
 
 normal = g.bump(
     g.add(
-        g.mul(dry_slime, 0.53),
+        g.mul(dry_slime, 0.57),
         g.add(
-            g.mul(salt, 0.30),
-            g.mul(wet_slime, 0.24)
+            g.mul(salt, 0.31),
+            g.mul(wet_slime, 0.25)
         )
     ),
-    0.23,
-    0.000102,
+    0.21,
+    0.000095,
     normal,
-    "Thin surface deposits"
+    "Thin drying deposits"
 )
 
 normal = g.bump(
     flake_coverage,
     0.15,
-    0.000025,
+    0.000028,
     normal,
-    "Almost flush fish flakes"
+    "Almost flush organic scales"
+)
+
+normal = g.bump(
+    g.sub(
+        g.mul(nick_fibres, g.mul(nick, 0.28)),
+        nick
+    ),
+    0.62,
+    0.00043,
+    normal,
+    "Shallow nick exposing cotton"
 )
 
 g.finish(base, roughness, normal)
 
 
-# -------------------------------------------------------------------------
-# Stretched pale yellow knit.
-# -------------------------------------------------------------------------
+# ------------------------------------------------------------------------
+# Seamless cotton interior.
+# ------------------------------------------------------------------------
 
-g = knit
+g = liner
 
 position = g.attr("Glove_RestMM")
 
-lx, ly, axial = g.separate(
-    g.attr("Glove_Loom")
-)
-
-unused_grip, unused_wear, cuff_dirt = g.separate(
+unused_grip, unused_wear, liner_soil = g.separate(
     g.attr("Glove_Handling")
 )
 
-knit_macro, unused = g.noise(
-    position, 0.043, 3.5, 0.65, 0.32,
-    "Absorbed deck grime"
+x, y, z = g.separate(position)
+
+liner_macro, liner_macro_color = g.noise(
+    position, 0.037, 3.5, 0.65, 0.31,
+    "Absorbed moisture"
 )
 
-knit_spots, unused = g.noise(
-    position, 0.155, 3.4, 0.67, 0.24,
-    "Uneven yarn staining"
+liner_spots, unused = g.noise(
+    position, 0.142, 3.4, 0.66, 0.26,
+    "Uneven cotton staining"
+)
+
+liner_warp = g.vector(
+    'SUBTRACT',
+    liner_macro_color,
+    (0.5, 0.5, 0.5)
+)
+
+liner_coords = g.vector(
+    'ADD',
+    position,
+    g.vector('SCALE', liner_warp, 1.67)
+)
+
+fibre_coords = g.vector(
+    'MULTIPLY', liner_coords, (1.27, 0.56, 1.19)
 )
 
 fibres, unused = g.noise(
-    position, 3.5, 2.1, 0.58, 0.0,
-    "Knitted fibre texture"
+    fibre_coords, 2.84, 2.5, 0.59, 0.12,
+    "Fine cotton fibres"
 )
 
-angle = g.math('ARCTAN2', ly, lx)
-phase = g.mul(angle, 78.0)
-
-phase = g.add(
-    phase,
-    g.mul(g.sub(knit_spots, 0.5), 0.79)
+thread, unused = g.noise(
+    liner_coords, 1.18, 2.9, 0.61, 0.17,
+    "Seamless liner texture"
 )
 
-rib_cos = g.math('COSINE', phase)
-rib = g.ramp(rib_cos, -0.94, 0.83)
-
-direction = g.math('SINE', phase)
-
-loop_phase = g.add(
-    g.mul(axial, TAU / 1.76),
-    g.mul(g.absolute(direction), 2.65)
+cotton = g.mix(
+    liner_spots,
+    (0.465, 0.389, 0.253),
+    (0.815, 0.733, 0.531),
+    "Unbleached off-white cotton"
 )
 
-loop_shape = g.add(
-    0.5,
-    g.mul(g.math('COSINE', loop_phase), 0.5)
+cotton = g.mix(
+    g.mul(g.ramp(thread, 0.28, 0.71), 0.13),
+    cotton,
+    (0.872, 0.783, 0.589)
 )
 
-thread = g.mul(
-    loop_shape,
-    g.add(0.20, g.mul(rib, 0.80))
-)
-
-knit_color = g.mix(
-    knit_spots,
-    (0.415, 0.316, 0.102),
-    (0.846, 0.726, 0.353),
-    "Pale yellow yarn"
-)
-
-knit_color = g.mix(
-    g.mul(g.inverse(rib), 0.34),
-    knit_color,
-    (0.238, 0.180, 0.060)
-)
-
-knit_color = g.mix(
-    g.mul(thread, 0.23),
-    knit_color,
-    (0.834, 0.717, 0.390)
-)
-
-stain_field = g.add(
-    g.mul(knit_macro, 0.68),
-    g.mul(knit_spots, 0.32)
-)
-
-cuff_stain = g.ramp(stain_field, 0.38, 0.684)
-
-end_dirt = g.maximum(
-    g.ramp(axial, 1.0, 10.0, 0.89, 0.0),
-    g.ramp(axial, 18.0, 32.0, 0.0, 0.97)
-)
-
-cuff_stain = g.saturate(
+liner_stain = g.ramp(
     g.add(
-        g.mul(cuff_stain, 0.63),
+        g.mul(liner_macro, 0.66),
+        g.mul(liner_spots, 0.34)
+    ),
+    0.39, 0.69
+)
+
+rim_dirt = g.ramp(
+    y, 104.0, 119.0, 0.0, 0.86
+)
+
+liner_stain = g.saturate(
+    g.add(
+        g.mul(liner_stain, 0.56),
         g.add(
-            g.mul(end_dirt, 0.31),
-            g.mul(cuff_dirt, 0.18)
+            g.mul(rim_dirt, 0.23),
+            g.mul(liner_soil, 0.26)
         )
     )
 )
 
-knit_color = g.mix(
-    cuff_stain,
-    knit_color,
-    (0.109, 0.076, 0.025),
-    "Absorbed marine dirt"
+cotton = g.mix(
+    liner_stain,
+    cotton,
+    (0.156, 0.112, 0.061),
+    "Stained cuff lining"
 )
 
-damp_patch = g.ramp(knit_macro, 0.56, 0.73)
-
-knit_color = g.mix(
-    g.mul(damp_patch, 0.36),
-    knit_color,
-    (0.102, 0.095, 0.032)
+recess = g.ramp(
+    y, 90.0, 117.0, 0.68, 0.0
 )
 
-knit_roughness = g.add(
-    0.713,
-    g.mul(g.sub(fibres, 0.5), 0.17)
+cotton = g.mix(
+    recess,
+    cotton,
+    (0.070, 0.055, 0.034),
+    "Depth inside the cuff"
 )
 
-knit_roughness = g.sub(
-    knit_roughness,
-    g.mul(cuff_stain, 0.104)
+liner_roughness = g.add(
+    0.795,
+    g.mul(g.sub(fibres, 0.5), 0.12)
 )
 
-knit_roughness = g.sub(
-    knit_roughness,
-    g.mul(damp_patch, 0.084)
+liner_roughness = g.sub(
+    liner_roughness,
+    g.mul(liner_stain, 0.081)
 )
 
-knit_normal = g.bump(
-    fibres, 0.24, 0.000105,
-    label="Fine yarn fibres"
+liner_normal = g.bump(
+    fibres,
+    0.27,
+    0.000103,
+    label="Cotton fibre tooth"
 )
 
-knit_normal = g.bump(
-    thread, 0.43, 0.000275,
-    knit_normal,
-    "Interlocking knit loops"
+liner_normal = g.bump(
+    thread,
+    0.38,
+    0.000186,
+    liner_normal,
+    "Soft seamless textile"
 )
 
-knit_normal = g.bump(
-    rib, 0.59, 0.000665,
-    knit_normal,
-    "Elastic cuff ribbing"
-)
-
-g.finish(knit_color, knit_roughness, knit_normal)
+g.finish(cotton, liner_roughness, liner_normal)
 
 
-# -------------------------------------------------------------------------
-# Opaque recessed black fabric closure.
-# -------------------------------------------------------------------------
+# ------------------------------------------------------------------------
+# Dark, opaque recessed closure.
+# ------------------------------------------------------------------------
 
 g = closure
 
 position = g.attr("Glove_RestMM")
 
 disc_noise, unused = g.noise(
-    position, 0.35, 2.8, 0.59, 0.11,
-    "Dark fabric lining"
+    position, 0.37, 2.8, 0.58, 0.11,
+    "Dark recessed fabric"
 )
 
 disc_color = g.mix(
     disc_noise,
-    (0.0050, 0.0040, 0.0030),
-    (0.0270, 0.0210, 0.0140)
+    (0.0030, 0.0025, 0.0020),
+    (0.0160, 0.0130, 0.0090)
 )
 
 disc_normal = g.bump(
-    disc_noise, 0.16, 0.000105
+    disc_noise,
+    0.16,
+    0.000102
 )
 
-g.finish(disc_color, 0.795, disc_normal)
+g.finish(disc_color, 0.835, disc_normal)
 
 
-# -------------------------------------------------------------------------
+# ------------------------------------------------------------------------
 # Final validation.
-# -------------------------------------------------------------------------
+#
+# The asset remains a single closed mesh. No armature, separate moving
+# parts, UV layers, texture images or unapplied modifiers are created.
+# ------------------------------------------------------------------------
 
 mesh.update()
 mesh.calc_loop_triangles()
 
-assert len(mesh.loop_triangles) <= 8000
+assert len(mesh.loop_triangles) <= 9000
+assert len(mesh.vertices) == len(verts)
 assert len(mesh.uv_layers) == 0
 assert len(obj.modifiers) == 0
 
 assert len(mesh.materials) == 3
-assert all(p.material_index < 3 for p in mesh.polygons)
+assert all(poly.material_index < 3 for poly in mesh.polygons)
 
 assert all(
     len([
-        node for node in mat.node_tree.nodes
+        node for node in material.node_tree.nodes
         if node.type == 'BSDF_PRINCIPLED'
     ]) == 1
-    for mat in mesh.materials
+    for material in mesh.materials
 )
 
-actual_length = (
-    max(v.co.y for v in mesh.vertices)
-    - min(v.co.y for v in mesh.vertices)
+assert all(
+    material.node_tree.nodes.get("Principled BSDF") is not None
+    or any(
+        node.type == 'BSDF_PRINCIPLED'
+        for node in material.node_tree.nodes
+    )
+    for material in mesh.materials
 )
 
-actual_knuckles = (
-    max(mesh.vertices[i].co.x for i in reference)
-    - min(mesh.vertices[i].co.x for i in reference)
+ymin = min(v.co.y for v in mesh.vertices)
+ymax = max(v.co.y for v in mesh.vertices)
+zmin = min(v.co.z for v in mesh.vertices)
+zmax = max(v.co.z for v in mesh.vertices)
+
+assert abs(ymin + 0.185) < 0.000002
+assert abs(ymax - 0.120) < 0.000002
+assert abs((ymax - ymin) - 0.305) < 0.000003
+assert zmin < 0.0 < zmax
+
+knuckle_ring = knuckle_rows[4]
+
+knuckle_width = (
+    max(mesh.vertices[i].co.x for i in knuckle_ring)
+    - min(mesh.vertices[i].co.x for i in knuckle_ring)
 )
 
-center_x = 0.5 * (
-    max(v.co.x for v in mesh.vertices)
-    + min(v.co.x for v in mesh.vertices)
+knuckle_depth = (
+    max(mesh.vertices[i].co.z for i in knuckle_ring)
+    - min(mesh.vertices[i].co.z for i in knuckle_ring)
 )
 
-center_y = 0.5 * (
-    max(v.co.y for v in mesh.vertices)
-    + min(v.co.y for v in mesh.vertices)
+assert 0.105 <= knuckle_width <= 0.115
+assert 0.032 <= knuckle_depth <= 0.038
+
+wrist_width = (
+    max(mesh.vertices[i].co.x for i in wrist_ring)
+    - min(mesh.vertices[i].co.x for i in wrist_ring)
 )
 
-assert abs(actual_length - 0.250) < 0.00001
-assert abs(actual_knuckles - 0.120) < 0.00001
+wrist_depth = (
+    max(mesh.vertices[i].co.z for i in wrist_ring)
+    - min(mesh.vertices[i].co.z for i in wrist_ring)
+)
 
-assert abs(center_x) < 0.000001
-assert abs(center_y) < 0.000001
-assert abs(min(v.co.z for v in mesh.vertices)) < 0.000001
+assert 0.073 <= wrist_width <= 0.077
+assert 0.053 <= wrist_depth <= 0.057
 
-assert len(scale_frames) == 7
-assert len(mesh.vertices) == len(verts)
+for fi, name in enumerate(finger_names):
+    for joint in (1, 2):
+        ring = finger_joint_loops[(fi, joint)]
+
+        center = sum(
+            (verts[i] for i in ring),
+            Vector((0.0, 0.0, 0.0))
+        ) / len(ring)
+
+        assert len(ring) == 16
+        assert (center - J[name][joint]).length < 0.55
+
+thumb_center = sum(
+    (verts[i] for i in thumb_joint_loop),
+    Vector((0.0, 0.0, 0.0))
+) / len(thumb_joint_loop)
+
+assert len(thumb_joint_loop) == 28
+assert (thumb_center - J["Thumb"][1]).length < 0.60
+
+assert len(flake_frames) == 6
+assert len(finger_loops) == 4
 
 obj.name = "WorkGlove"
 mesh.name = "WorkGlove"
