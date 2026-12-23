@@ -135,7 +135,7 @@ namespace Minnow
             if(GUI.Button(new Rect(226,h-88,186,38),"Save",button))Keep();
             if(GUI.Button(new Rect(28,h-44,186,28),near ? "Show all of them":"Show the face"))near=!near;
             if(GUI.Button(new Rect(226,h-44,186,28),"Cancel"))Shut();
-            GUI.Label(new Rect(460,h-40,w-480,24),"Drag to turn them round.",new GUIStyle(label){alignment=TextAnchor.MiddleCenter,fontSize=13});
+            if(!near)GUI.Label(new Rect(460,h-40,w-480,24),"Drag to turn them round.",new GUIStyle(label){alignment=TextAnchor.MiddleCenter,fontSize=13}); // Close up it would cover the chin.
         }
     }
 }
