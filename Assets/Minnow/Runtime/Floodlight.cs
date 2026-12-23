@@ -31,12 +31,13 @@ namespace Minnow
         }
         // A lantern on the harbor quay of a charted region. lamp: its underside, world metres. floor: height of the planks.
         // On the open yard at the water it also shines up to 3 m out from the wall behind it, or most of its light would fall on that wall.
-        // yard: 0 for a yard with many lanterns. One with few gets this light, lux, as far as 14 m out, in a wide cone, so that no dark is left between them.
+        // yard: 0 for a yard with many lanterns. One with few gets this light, lux, up to 14 m out, in a wide cone, so that no dark is left between them.
+        // A low lantern reaches only 2.5 times its height, or the planks close to it would be brighter than at noon.
         public static void Quay(Transform parent,Vector3 lamp,float floor,float yard=0)
         {
             var way=ChartedWater.P(200,300).U()-lamp;way.y=0;   // Toward the middle of the yard, which every region has in the same place.
             bool open=ChartedWater.EN(lamp.N()).X>186;          // Farther west the lanterns hang in lanes, so straight down.
-            var at=lamp+(open?Vector3.ClampMagnitude(way,yard>0?14:3):Vector3.zero);
+            var at=lamp+(open?Vector3.ClampMagnitude(way,yard>0?Mathf.Min(14,2.5f*(lamp.y-floor)):3):Vector3.zero);
             at.y=floor;
             if(open && yard>0)Hang(parent,lamp,at,yard,120,30);
             else Hang(parent,lamp,at,DockLux);
