@@ -183,6 +183,7 @@ namespace Minnow
                 // The scenery stands on the land the rules know, and leaves the sea open.
                 // Every part has a surface, its lists match, and every face looks the way it is lit.
                 var art=new NeedleArt();int faces=0; // faces: triangles in all.
+                var heights=new[]{.05f,1,1.5f,1.8f}; // Where rock is measured against the walls, metres above the water.
                 foreach(var part in art.Pieces)
                 {
                     Check(part.Surface==NeedleArt.Lamp || NeedleArt.Surfaces.Contains(part.Surface),"unknown surface "+part.Surface);
@@ -193,6 +194,14 @@ namespace Minnow
                         for(int k=0;k<3;k++)
                         {
                             V p=part.Points[i+k];
+                            // From the water to a swimmer's head, no rock stands outside the walls. Cut every edge, because slanted ones pass between corners.
+                            V q=part.Points[i+(k+1)%3]; // The next corner.
+                            foreach(float y in heights)
+                            {
+                                if((p.Y<y)==(q.Y<y))continue;
+                                V cut=V.Lerp(p,q,(y-p.Y)/(q.Y-p.Y));float past=map.Shore(cut); // Where the edge passes that height, and metres outside the wall there.
+                                if(past>.01f)throw new Exception($"rock {past:0.000} m outside a wall {ChartedWater.EN(cut)} height {y}");
+                            }
                             if(!(V.Dot(across,part.Normals[i+k])>0))throw new Exception("face lit from behind "+ChartedWater.EN(p));
                             foreach(var stack in map.Stacks) // No rock stands outside a needle's wall. Ledges may overhang it a little, above everyone's head.
                             {
