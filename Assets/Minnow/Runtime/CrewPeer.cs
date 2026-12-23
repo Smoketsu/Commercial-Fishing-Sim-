@@ -139,6 +139,20 @@ namespace Minnow
             if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
                 SeaTrial.Active.ReadHaul(data);
         }
+        // Rock paper scissors. target: the crewmate asked or answered, or 0 when sign is this player's pick.
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void SlapRpc(ulong target,HandSign sign,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.HandleSlap(Key,target,sign);
+        }
+        // The round at each change. The picks are only in it once both hands are out.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void SlapChangeRpc(SlapImage image,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadSlap(image);
+        }
         // The day's threat, at each change and once a second while it matters.
         [Rpc(SendTo.NotServer,RequireOwnership=true)]
         public void ThreatRpc(ThreatImage image,RpcParams info=default)

@@ -282,6 +282,7 @@ namespace Minnow
 
             for(int i=0;i<6;i++) commands[i]=sim.Crew[i].Id!=0 ? streams[i].Take() : default;
             Frame pose=vessel.Pose;
+            StepSlap(previous); // The crew still stand where the hull was last tick.
             if(returnClock.Active)
             {
                 AdvanceReturn();
@@ -530,6 +531,7 @@ namespace Minnow
             Tipsy(self);
             DressCrew();
             view.Show(display,Me,exterior,self);
+            ShowSlap();
             ShowPresence();
             view.Mooring(latest.DayClock<0 || board!=null && board.Tied,latest.DayClock<0);
             var mouse=UnityEngine.InputSystem.Mouse.current;
@@ -551,7 +553,7 @@ namespace Minnow
             EngineeringView(stalled);
             ShowVices(self);
             if(HoldingIceTool && self.Mode==Mode.Deck)armRenderer.enabled=false; // The mallet carries its own gloves.
-            else if(!WorkHands(self))EmptyHands(self);
+            else if(!SlapHands(self) && !WorkHands(self))EmptyHands(self);
         }
     }
 }

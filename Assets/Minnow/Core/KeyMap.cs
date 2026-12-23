@@ -19,7 +19,7 @@ namespace Minnow
             ("E","Use, take, climb, grab"),("R","Rod, fish and ice boxes"),("G","Put down, rack the rod"),("F","Take the cargo tote"),
             ("X","Cut the line, emergency stop"),("Z","Longline: cut a hook"),("B","Change bait, clear the intake"),("T","Take a patch, seal a leak"),
             ("P","Bilge pump, hold the course"),("O","Call a tow"),("N","Chart table and gauges"),("I","Break menu, chart: meet the fish"),
-            ("M","Tie up, cast off"),("H","Sell the catch"),("V","Crew radio"),("C","Outside camera"),("Tab","Trip summary"),
+            ("M","Tie up, cast off"),("H","Sell the catch"),("V","Crew radio"),("L","Rock paper scissors"),("C","Outside camera"),("Tab","Trip summary"),
             ("U","Power board: use"),("Y","Power board: select"),("J","Power board: release"),("K","Power board: stop"),
         };
         // Keys that open menus or work only in practice. Nothing may trade places with them.

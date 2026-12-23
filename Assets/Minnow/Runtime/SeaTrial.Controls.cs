@@ -122,6 +122,7 @@ namespace Minnow
                 if (exterior) orbitHeight=Mathf.Clamp(orbitHeight-delta.y,10,69);
                 else pitch=Mathf.Clamp(pitch-delta.y,-83,83);
             }
+            if(SlapInput(k))return;
             PowerInput(k,self);
             DamageInput(k,self);
             if(returnClock.Active) return;
@@ -216,6 +217,7 @@ namespace Minnow
             }
             jump=false;
             Stumble(ref cmd);
+            if(SlapPlanted){cmd.X=cmd.Z=0;cmd.Keys=0;} // As the host does, so a guest does not predict a step.
             return cmd;
         }
         void CameraPose(Sailor s,Frame f)
@@ -350,7 +352,7 @@ namespace Minnow
             if(keyPage){KeyOptions();GUILayout.EndArea();return;}
             trialScroll=GUILayout.BeginScrollView(trialScroll);
             GUILayout.Label(latest.Pranks==0?"Rescues only":"Crew pranks on");
-            GUILayout.Label(Keys.Say("Tab  Trip summary     F3  Diagnostics\nWASD  Move     E  Use     Q  Brace     G  Put down\nR  Rod / fish / pack     LMB  Cast / strike / wind\nRMB  Ease     X  Cut     B  Bait / clear intake\nE  Take / leave helm     C  Camera     N  Monitor\nAt the wheel     Hold Space  Hard stop     X  Anchor\nLMB  Toss / hold to catch     E  Gloves\nMMB  Ping / hold for orders     V  Radio\nP  Pump     T  Patch     Q + T  Seal seam\nI  Take a break: beer, cigarette, dice\nM  Tie / cast off     Hold H  Sell and end day"));
+            GUILayout.Label(Keys.Say("Tab  Trip summary     F3  Diagnostics\nWASD  Move     E  Use     Q  Brace     G  Put down\nR  Rod / fish / pack     LMB  Cast / strike / wind\nRMB  Ease     X  Cut     B  Bait / clear intake\nE  Take / leave helm     C  Camera     N  Monitor\nAt the wheel     Hold Space  Hard stop     X  Anchor\nLMB  Toss / hold to catch     E  Gloves\nMMB  Ping / hold for orders     V  Radio\nP  Pump     T  Patch     Q + T  Seal seam\nI  Take a break: beer, cigarette, dice     L  Rock paper scissors\nM  Tie / cast off     Hold H  Sell and end day"));
             if(Rigged==RailKit.Longline)
                 GUILayout.Label(Keys.Say("Longline     Hold LMB at a tub  Bait     E  Next step\nLMB  Run     Shift + LMB  Slow     RMB  Brake     R  Let out\nX  Emergency stop     Shift + X  Unlock cutting, then\nZ  Cut hook     Shift + Z  Cut line     Ctrl + Z  Abandon"+
                     (net.IsHost && company==null?"\nDelete  Hauler power on or off":"")));

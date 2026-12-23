@@ -135,6 +135,7 @@ The chart needs moving schools, so it works in a company or **Moving grounds see
 | P at the open stern hatch | Start or stop the bilge pump |
 | T at the open stern hatch, then hold Q + T at the leak | Take a patch, then seal the leak |
 | Hold B at the open stern hatch | Clear a blocked cooling intake |
+| L beside a crewmate | [Rock paper scissors](Docs/Rock-Paper-Scissors.md). They press L to accept, then both press 1, 2 or 3. The winner slaps the loser off their feet. Also on the quay |
 | F near the cargo tote | Pick it up. Left click throws it |
 | O when aground | Call the rescue launch, which [tows the boat to deep water](Docs/Shallow-Water.md) |
 | Space during a tow or return | Skip it, host only |

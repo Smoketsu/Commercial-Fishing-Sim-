@@ -88,7 +88,7 @@ namespace Minnow
             if(slot<0)return;
             ref var s=ref sim.Crew[slot];
             if(action==ActionKey.Respawn && s.Mode==Mode.Swim)Quayside.Place(ref s,Quayside.Head);
-            if(action==ActionKey.Use && s.Mode==Mode.Ashore &&
+            if(action==ActionKey.Use && s.Mode==Mode.Ashore && s.Thrown==0 && // Not while flying from a slap.
                 Quayside.Ladder(s.Pos,vessel.Pose,Quayside.OnShow(company.Book),out var to))Quayside.Place(ref s,to);
         }
 
@@ -116,6 +116,7 @@ namespace Minnow
             }
             var self=net.IsServer?latest.Get(Me):predicted;
             if(self.Mode==Mode.Swim){if(k.rKey.wasPressedThisFrame)local.UseRpc(ActionKey.Respawn);return;}
+            if(SlapInput(k))return;
             if(k.spaceKey.wasPressedThisFrame)jump=true;
             if(ViceInput(self,k))return;
             var near=Quayside.Near(self.Pos);
@@ -162,12 +163,13 @@ namespace Minnow
             var self=net.IsServer?latest.Get(Me):predicted;
             Tile(16,16,300,38,$"Company ${board.Cash}   ·   Esc  Full desk",honey,DeckIcon.None,17);
             Tile(16,59,300,34,"I  Take a break",seaGlass,DeckIcon.None,17);
+            SlapHud(w,h);
             ViceHud(self,w,h);
             var near=self.Mode==Mode.Ashore?Quayside.Near(self.Pos):Stop.None;
             foreach(var stop in Quayside.Stops)
                 if(stop.kind==near)ActionHint("E  "+stop.name);
             bool show=Quayside.OnShow(board),below=Quayside.Below(self.Pos,display.Hull,show); // Heron on display, and in a hold.
-            if(self.Mode==Mode.Ashore && Quayside.Ladder(self.Pos,display.Hull,show,out var end)) // end: where the ladder leads, world metres.
+            if(self.Mode==Mode.Ashore && self.Thrown==0 && Quayside.Ladder(self.Pos,display.Hull,show,out var end)) // end: where the ladder leads, world metres.
                 ActionHint(end.Y>self.Pos.Y?"E  Climb up":"E  Climb down");
             if(self.Mode==Mode.Swim)
             {
