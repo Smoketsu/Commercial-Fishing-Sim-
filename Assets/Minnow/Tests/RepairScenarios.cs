@@ -41,11 +41,11 @@ namespace Minnow
             Check(Array.FindAll(seen,x=>x).Length>=40,"Strands give at many different angles");
             var r=new Rig();var w=r.W;
             w.PracticeIntake();w.Throttle=1;r.Step(500);w.Throttle=0;
-            int foul=w.Readings.Blocked; // This clog's number.
-            Check(foul!=0,"Foul");
-            Check(Weed.Number(0,0)==foul && Weed.Number(810,0)!=Weed.Number(811,0) && Weed.Number(int.MinValue,300)!=0,"Every trip clogs its own way");
+            int clog=w.Readings.Blocked; // This clog's number.
+            Check(clog!=0,"Foul");
+            Check(Weed.Number(0,0)==clog && Weed.Number(810,0)!=Weed.Number(811,0) && Weed.Number(int.MinValue,300)!=0,"Every trip clogs its own way");
             w.HatchOpen=true;w.Crew[0].Board(Deck.Hatch);
-            int first=Weed.Give(foul,0),wrong=first>30?first-20:first+20;
+            int first=Weed.Give(clog,0),wrong=first>30?first-20:first+20;
             Check(new Command{Seq=1,Panel=Weed.Hook+Weed.Steps}.Valid && !new Command{Seq=1,Panel=Weed.Hook+Weed.Steps+1}.Valid &&
                 new Command{Seq=1,Panel=Plate.First+3}.Valid && !new Command{Seq=1,Panel=Plate.First+4}.Valid,"Only real angles and bolts are accepted");
             // The wrong angle shows how far off it is, then the hook slips and only this strand starts again.
@@ -57,7 +57,7 @@ namespace Minnow
             Check(Weed.Strand(w.Readings.Clear)==1,"First strand");
             // Leaving keeps the strands that are out, and another player can finish.
             r.Keys[0]=default;r.Step(200);w.Leave(1);r.Step();
-            Check(w.Readings.Clear==Weed.Full && w.Readings.Blocked==foul,"Loose strands stay out");
+            Check(w.Readings.Clear==Weed.Full && w.Readings.Blocked==clog,"Loose strands stay out");
             w.Crew[1].Board(Deck.Hatch);
             int ticks=0; // How long a perfect player takes for the last two.
             while(w.Readings.Blocked!=0 && ++ticks<300){RepairHand.Clear(ref r.Keys[1],w);r.Step();}
