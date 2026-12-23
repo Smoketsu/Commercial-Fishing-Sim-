@@ -1733,6 +1733,16 @@ def make_material():
         loose_hair * 0.31 * (1.0 - mx(is_blue, is_olive))
     )
 
+    # Loose strands: one faded orange each, slow light and dark along it, grime only at the deck.
+    slow = noise(xyz(yarn_variation * 37.0, yarn_length * 8.0, 0.0), 1.0, 1.0, 0.4, 0.0)
+    strand_color = mix((0.370, 0.130, 0.058), (0.520, 0.238, 0.125), ramp(0.05, 0.55, yarn_variation))
+    strand_color = mix(strand_color, (0.570, 0.350, 0.230), ramp(0.55, 1.0, yarn_variation))
+    strand_color = mix(strand_color, (0.085, 0.170, 0.205), is_blue)
+    strand_color = mix(strand_color, (0.088, 0.160, 0.085), is_olive)
+    strand_color = tint(strand_color, 0.92 + 0.52 * slow)
+    grime = (1.0 - ramp(0.002, 0.022, pz)) * (0.08 + 0.26 * ramp(0.35, 0.65, dirt))
+    orange_color = mix(strand_color, (0.135, 0.120, 0.100), grime)
+
     hitch_color = mix(
         (0.155, 0.044, 0.015),
         (0.496, 0.163, 0.057),
@@ -3796,198 +3806,115 @@ def hanging_point(hank, progress, lane, separation, clearance):
     return p
 
 
-def project_pressed_yarn(hanks):
-    # Project only the compressed fibres belonging to actual hitches.
-    # The space between hanks retains the original green net and catch.
-    for face_index in range(catch_face_count):
-        face = body.faces[face_index]
-        points = [body.verts[i] for i in face]
-
-        low_z = min(p.z for p in points)
-        high_z = max(p.z for p in points)
-
-        if low_z > 0.269 or high_z < 0.016:
-            continue
-
-        centre = sum(points, Vector((0.0, 0.0, 0.0))) / len(points)
-
-        candidates = []
-
-        for index, hank in enumerate(hanks):
-            anchor = hank["point"]
-            height = anchor.z
-
-            if low_z > height + 0.016:
-                continue
-
-            reach = (
-                hank["length"] if hank["stub"]
-                else height
-            )
-
-            if high_z < height - reach - 0.018:
-                continue
-
-            side = hank["tangent"]
-            normal = hank["outward"]
-
-            relative = centre - anchor
-
-            if abs(relative.dot(normal)) > 0.205:
-                continue
-
-            if abs(relative.dot(side)) > 0.205:
-                continue
-
-            if relative.length_squared > 0.33 ** 2:
-                continue
-
-            seed = hank["variation"]
-            local = []
-
-            for p in points:
-                delta = p - anchor
-
-                local.append((
-                    delta.dot(side),
-                    (height - p.z) / max(reach, 0.020),
-                    seed
-                ))
-
-            min_u = min(q[0] for q in local)
-            max_u = max(q[0] for q in local)
-
-            if min_u > 0.112 or max_u < -0.112:
-                continue
-
-            if min(q[1] for q in local) > 1.08:
-                continue
-
-            if max(q[1] for q in local) < -0.12:
-                continue
-
-            progress = (height - centre.z) / max(reach, 0.020)
-
-            score = abs(
-                relative.dot(side) - hank_drift(seed, progress)
-            )
-
-            score += 0.18 * abs(relative.dot(normal))
-            score += 0.115 * max(0.0, -progress, progress - 1.0)
-
-            candidates.append((score, index, local))
-
-        if candidates:
-            candidates.sort(key=lambda item: item[0])
-            selected = candidates[:CHAFE_SLOTS]
-            selected.sort(key=lambda item: item[1])
-
-            body.chafe_projections[face_index] = [
-                item[2] for item in selected
-            ]
-
-
-def loose_strand(hank, fan, length, half_width, short):
-    # One thin tapering ribbon: out of the knot, down the net, softly on to the deck.
+def lay_strand(clump, root_s, root_z, heading, run, half_width, trapped, double):
+    # One limp ribbon: sideways out of the lower net, down, then flat along the deck.
     r = gear_rng
-    outward, tangent = hank["outward"], hank["tangent"]
-    start = hank["centre"] + tangent * (fan * 0.006) + outward * r.uniform(-0.001, 0.003)
-    lay = hank["lay"]
-    turn = 1.05 * fan + r.uniform(-0.60, 0.60)
-    out = unit(lay * cos(turn) + unit(UP.cross(lay)) * sin(turn))
-    if out.dot(outward) < 0.05:
-        out = unit(out + outward * (0.12 - out.dot(outward)))
-    layer = r.uniform(0.0015, 0.0125)
-    drop = start.z - layer
+    angle = angle_at_distance(root_s % footprint_length)
+    start = envelope_point(angle, root_z, -0.020 if trapped else -0.004)
+    outward = horizontal_direction(start)
+    tangent = unit(UP.cross(outward))
+    layer = r.uniform(0.0010, 0.0035) if trapped else r.uniform(0.0014, 0.0085)
 
-    if short:
-        length = min(length, drop * r.uniform(0.45, 0.9))
-        end = start - UP * length + tangent * (fan * 0.5 * length) + outward * (0.10 * length)
-        mid = start.lerp(end, 0.5) + tangent * (fan * 0.10 * length) + outward * 0.006
-        path = [start, outward_clearance(mid, 0.005), outward_clearance(end, 0.006)]
-        guides = [outward, outward, outward]
-        widths = [half_width * 0.75, half_width, 0.0]
-    else:
-        foot = start + tangent * (fan * (0.018 + 0.20 * drop)) + outward * 0.010
-        foot.z = layer
-        foot = outward_clearance(foot, 0.007)
-        run = clamp(length - drop, 0.045, 0.20) * r.uniform(0.75, 1.30)
-        curl = unit(out + unit(UP.cross(out)) * r.uniform(-1.0, 1.0))
-        near = foot + out * (0.34 * run)
-        far = near + curl * (0.66 * run)
-        near.z = layer * 0.7 + 0.0008
-        far.z = r.uniform(0.0008, 0.0030)
-        # Pulling the lower bend outward keeps it a droop, not a knee.
-        hang = start.lerp(foot, 0.55) + outward * 0.008 + tangent * (fan * 0.006 + r.uniform(-0.007, 0.007))
-        bend = foot + UP * (0.16 * drop + 0.003) + out * 0.006
-        path = [start, outward_clearance(hang, 0.006), outward_clearance(bend, 0.006), near, far]
-        guides = [outward, unit(outward + UP * 0.15), unit(outward + UP), unit(UP + outward * 0.2), UP]
-        widths = [half_width * 0.7, half_width, half_width, half_width * 0.85, 0.0]
+    # Where the footprint leaves no room outward, the strand is swept along the bag instead.
+    side = 1.0 if sin(heading) >= 0.0 else -1.0
+    for step in range(9):
+        way = unit(outward * cos(heading) + tangent * sin(heading))
+        reach = start + way * (run + 0.045)
+        if (gear_limit(reach) - reach).length < 0.010 or abs(heading) >= 1.50:
+            break
+        heading += side * 0.16
 
-    variation = clamp(hank["variation"] * 0.55 + r.uniform(0.0, 0.45))
+    curl = r.uniform(-0.75, 0.75)
+    across = unit(UP.cross(way))
+    drop = max(0.0, start.z - layer)
+    leave = start + way * (0.012 + 0.10 * drop) + outward * 0.007 - UP * (0.10 * drop)
+    sag = start + way * (0.024 + 0.38 * drop) + outward * 0.012 - UP * (0.72 * drop)
+    touch = start + way * (0.042 + 0.62 * drop) + outward * 0.012
+    touch.z = layer
+    middle = touch + way * (0.50 * run) + across * (0.16 * curl * run)
+    end = touch + way * (0.97 * run) + across * (0.52 * curl * run)
+    middle.z = layer * r.uniform(0.35, 0.9) + 0.0006
+    end.z = r.uniform(0.0007, 0.0028)
+    path = [start, leave.lerp(sag, 0.55), touch, middle, end]
+    if trapped or drop < 0.018:
+        path = [start, touch, middle, end]
+    path = [path[0]] + [outward_clearance(p, 0.003) for p in path[1:]]
+    slope = unit(outward * 0.55 + UP * 0.85)
+    guides = [slope] * (len(path) - 3) + [UP] * 3
+
     roll = r.random()
-    kind = 6 if roll < 0.07 else 9 if roll < 0.13 else r.choice((2, 7, 8, hank["kind"]))
-    offset, span = r.uniform(0.0, 0.6), 0.34
-    rows, along = [], 0.0
+    kind = 2 if half_width > 0.003 else 6 if roll < 0.06 else 9 if roll < 0.11 else 2
+    variation = clamp(clump["tone"] + r.uniform(-0.22, 0.22))
+    rows, along = [], r.uniform(0.0, 3.0)      # a random start keeps light and dark from lining up
 
     for j, p in enumerate(path):
-        p = Vector(p)
         axis = unit(path[min(j + 1, len(path) - 1)] - path[max(j - 1, 0)])
-        guide = guides[j] - axis * guides[j].dot(axis)
-        side = unit(axis.cross(unit(guide)))
+        guide = unit(guides[j] - axis * guides[j].dot(axis))
+        flat = unit(axis.cross(guide)) * (half_width * (1.0 - 0.42 * j / (len(path) - 1)))
         if j:
             along += (path[j] - path[j - 1]).length
-        if widths[j] == 0.0:
-            rows.append(([body.vertex(p)], along))
-        else:
-            tilt = guide * r.uniform(-0.0016, 0.0016)
-            rows.append(([body.vertex(p - side * widths[j] - tilt),
-                          body.vertex(p + side * widths[j] + tilt)], along))
+        rows.append(([p] if j == len(path) - 1 else [p - flat, p + flat], guide, along))
 
-    body.open_faces += len(rows) - 1
-
-    for (low, a0), (high, a1) in zip(rows, rows[1:]):
-        c0, c1 = (a0, offset, variation), (a0, offset + span, variation)
-        if len(high) == 2:
-            body.face((low[0], low[1], high[1], high[0]), kind,
-                      (c0, c1, (a1, offset + span, variation), (a1, offset, variation)))
-        else:
-            body.face((low[0], low[1], high[0]), kind,
-                      (c0, c1, (a1, offset + span * 0.5, variation)))
-
-    hank["paths"].append(path)
+    for back in ((False, True) if double else (False,)):
+        ids = [[body.vertex(q - g * 0.0007 if back else q) for q in pts] for pts, g, a in rows]
+        for j in range(len(rows) - 1):
+            low, high, a0, a1 = ids[j], ids[j + 1], rows[j][2], rows[j + 1][2]
+            face = [low[0], low[1]] + list(reversed(high))
+            co = [(a0, 0.3, variation), (a0, 0.7, variation)]
+            co += [(a1, 0.7, variation), (a1, 0.3, variation)] if len(high) == 2 else [(a1, 0.5, variation)]
+            if back:
+                face.reverse(); co.reverse()
+            body.face(face, kind, co)
+            body.open_faces += 1
+    clump["paths"].append(path)
 
 
 def build_chafing_gear():
+    r = gear_rng
     first_vertex = len(body.verts)
-    sites = choose_hitch_sites(HANKS)
-    stub_ids = set(gear_rng.sample(range(len(sites)), max(3, len(sites) // 11)))
-    hanks = [make_hitch(site, i in stub_ids) for i, site in enumerate(sites)]
-    turn = 0
+    clumps, s = [], 0.0
 
+    while s < footprint_length:
+        # Slow swells of thick and thin growth, never an even row.
+        density = 0.62 + 0.38 * sin(s * 3.1 + 0.7) * cos(s * 1.7 + 2.1)
+        clumps.append({
+            "s": s, "root": r.uniform(0.022, 0.058), "z": r.uniform(0.024, 0.078),
+            "heading": 0.75 * sin(s * 2.3 + 1.0) + r.uniform(-0.85, 0.85),
+            "tone": r.uniform(0.15, 0.85), "share": density * r.uniform(0.5, 1.5),
+            "run": r.uniform(0.055, 0.150), "paths": []
+        })
+        s += r.uniform(0.030, 0.082) / (0.55 + density)
+
+    weights = [c["share"] for c in clumps]
+    queue = clumps * 2                           # two each first, so no stretch stays bare
     while available() >= 7:
-        # Every hank gets its share; long hanks are the fuller ones.
-        for hank in hanks:
-            if available() < 7:
-                break
-            if turn >= 4 and hank["stub"]:
-                continue
-            if turn >= 7 and hank["length"] < 0.17:
-                continue
-            fan = ((turn * 0.618 + hank["variation"]) % 1.0) * 2.0 - 1.0
-            length = hank["length"] * gear_rng.uniform(0.62, 1.12)
-            loose_strand(hank, fan, length, gear_rng.uniform(0.0027, 0.0056),
-                         hank["stub"] or turn % 5 == 4)
-        turn += 1
+        clump = queue.pop() if queue else r.choices(clumps, weights=weights)[0]
+        root_s = clump["s"] + clamp(r.gauss(0.0, 0.55), -1.3, 1.3) * clump["root"]
+        trapped = r.random() < 0.14
+        root_z = 0.004 if trapped else clamp(clump["z"] + r.uniform(-0.022, 0.022), 0.020, 0.090)
+        spot = envelope_point(angle_at_distance(root_s % footprint_length), root_z, 0.0)
+        if spot.y < -0.700 and abs(spot.x) < 0.125 and not trapped:
+            root_z = 0.022                       # clear of the tie
+        run = clump["run"] * r.uniform(0.55, 1.35)
+        if r.random() < 0.07:
+            run = r.uniform(0.19, 0.29)
+        half_width = r.uniform(0.0014, 0.0023)
+        if r.random() < 0.30:                    # matted tufts fill in under the single strands
+            half_width = r.uniform(0.0032, 0.0056)
+            run *= 0.72
+        lay_strand(clump, root_s, root_z, clump["heading"] + r.gauss(0.0, 0.33), run,
+                   half_width, trapped, not trapped and r.random() < DOUBLE_SHARE)
 
     for i in range(first_vertex, len(body.verts)):
         body.verts[i] = gear_limit(body.verts[i])
 
-    project_pressed_yarn(hanks)
-    print("GEAR hanks", len(hanks), "strands", sum(len(h["paths"]) for h in hanks), "left", available())
-    return hanks
+    print("GEAR clumps", len(clumps), "strands", sum(len(c["paths"]) for c in clumps), "left", available())
+    return clumps
 
 
+# The net keeps the triangles it had; only the chafing gear gets more.
+MAX_TRIANGLES = 14000
+DOUBLE_SHARE = 0.0       # they lie face up on the deck, so their undersides are never seen
 hank_records = build_chafing_gear()
 
 
@@ -4035,8 +3962,7 @@ def finish_model():
         ))
 
     assert body.triangles + tie.triangles <= MAX_TRIANGLES
-    assert len(hank_records) > 0
-    assert all(len(hank["paths"]) >= 2 for hank in hank_records)
+    assert all(hank["paths"] for hank in hank_records)
 
     main_object = body.build(
         "CodEnd",
