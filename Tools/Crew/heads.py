@@ -35,11 +35,11 @@ def flush(v):
 
 
 # ---------------------------------------------------------------- mouths
-def mouth(out, x0, w, h, z, top, arch, teeth, gold=(), tongue=(.056, .040, .022, -.160), lip=.0135, fold=1.0, chin=None, smile=6.6, under=False, out_lip=0.0, upper=.0115):
+def mouth(out, x0, w, h, z, top, arch, teeth, gold=(), tongue=(.056, .040, .022, -.160, -.119), lip=.0135, fold=1.0, chin=None, smile=6.6, under=False, out_lip=0.0, upper=.0115, back=.017):
     """A lower face. x0: how far the mouth sits off centre. w, h, z: half width, half height and middle of the opening.
     top, arch: height of the upper edge in the middle and how fast it climbs at the sides. teeth: (x, half width, half height, z, lean).
-    gold: indexes of gold teeth. tongue: three radii and height, or None. lip: lower lip thickness. fold: depth of the smile lines.
-    chin: (y, z, radii) of an added chin. smile: how fast the lower lip climbs at the sides. under: every tooth stands in the lower jaw. out_lip: lower lip further forward. upper: upper lip thickness.
+    gold: indexes of gold teeth. tongue: three radii, height and depth, or None. lip: lower lip thickness. fold: depth of the smile lines.
+    chin: (y, z, radii) of an added chin. smile: how fast the lower lip climbs at the sides. under: every tooth stands in the lower jaw. out_lip: lower lip further forward. upper: upper lip thickness in its middle. back: how far the front of a tooth stands behind its lip.
     Every tooth stands behind the lip it grows from, never in front of it. fit.py measures that."""
     L = skull()
     if chin: L.add(ball(p(0, chin[0], chin[1]), chin[2]), .05)
@@ -51,31 +51,31 @@ def mouth(out, x0, w, h, z, top, arch, teeth, gold=(), tongue=(.056, .040, .022,
     line = [p(x0 + x, -.164 - out_lip + 2.0 * x * x, z - h + smile * x * x) for x in np.linspace(-.75 * w, .75 * w, 11)]
     for a, b in zip(line, line[1:]): L.add(cone(a, b, lip), .010)
     edge = lambda x: top + arch * x * x                      # height of the upper lip, x metres from the middle of the mouth
-    rim = [front(L, x0 + x, edge(x) + .012) + A(0, .002, -.012 + upper * .7) for x in np.linspace(-.8 * w, .8 * w, 11)] if upper else []
-    for a, b in zip(rim, rim[1:]): L.add(cone(a, b, upper), .010)
+    rim = [(front(L, x0 + u * w, edge(u * w) + .012) + A(0, .002 + .005 * u * u, -.012 + upper * .7), upper * (1 - .45 * u * u)) for u in np.linspace(-.9, .9, 13)] if upper else []          # thinner and further back towards the corners
+    for (a, ra), (b, rb) in zip(rim, rim[1:]): L.add(cone(a, b, ra, rb), .013)
     solid(out, "face", L, "skin", 1.0, lambda x, y, z: .004 - seam(x, y, z), t=lambda v: np.minimum(flush(v), np.min([np.linalg.norm(v - q, axis=1) for q in line], axis=0) / (lip * 1.5) + .25))
     I = Lump(p(-.17, -.20, -.24), p(.17, 0, -.02), .003); I.add(ball(p(x0, -.118, z - .004), (w + .012, .034, h + .004)), .001); solid(out, "mouthin", I, "mouth")
     T, Q = (Lump(p(-.15, -.28, -.25), p(.15, -.06, -.02), .0020) for _ in range(2))
     for i, (x, tw, hh, tz, lean) in enumerate(teeth):
-        y = (-.164 - out_lip + 2 * x * x - lip if under or tz < z - .03 else front(L, x0 + x, edge(x) + .010)[1]) + .010 + .017          # the front of its lip, half a tooth, and a gap
+        y = (-.164 - out_lip + 2 * x * x - lip if under or tz < z - .03 else front(L, x0 + x, edge(x) + .010)[1]) + .010 + back          # the front of its lip, half a tooth, and a gap
         (Q if i in gold else T).add(box(p(x0 + x, y, tz + .8 * x * x), (tw, .010, hh), .0062, frame((lean, .12, 1), (x * -2.4, -1, 0))[[0, 2, 1]]), .001)
     if len(teeth) > len(gold): solid(out, "teeth", T, "teeth")
     if gold: solid(out, "gold", Q, "gold")
     if tongue:
-        G = Lump(p(-.1, -.26, -.24), p(.1, -.04, -.08), .0026); G.add(ball(p(x0 + .008, -.130, tongue[3]), tongue[:3]), .01).cut(cone(p(x0 + .006, -.22, tongue[3] + .025), p(x0 + .006, -.10, tongue[3] + .027), .004), .010)
+        G = Lump(p(-.1, -.26, -.24), p(.1, -.04, -.08), .0026); G.add(ball(p(x0 + .008, tongue[4], tongue[3]), tongue[:3]), .01).cut(cone(p(x0 + .006, -.22, tongue[3] + .025), p(x0 + .006, -.10, tongue[3] + .027), .004), .010)
         solid(out, "tongue", G, "tongue")
 
 
-def grin(out): mouth(out, .004, .104, .078, -.108, -.088, 3.2, ((-.056, .015, .018, -.088, .10), (-.0215, .018, .027, -.094, -.05), (.0215, .019, .029, -.096, .05), (.060, .015, .018, -.086, -.12), (-.034, .012, .016, -.158, .10)), (3,))
-def beam(out): mouth(out, 0, .116, .082, -.102, -.076, 1.5, ((-.080, .016, .017, -.080, .08), (-.052, .015, .021, -.086, .05), (-.020, .016, .030, -.092, -.04), (.020, .018, .032, -.094, .05), (.080, .015, .017, -.080, -.10), (.030, .013, .015, -.152, -.08)), (1,), (.066, .042, .022, -.156), smile=5.0)
-def buck(out): mouth(out, .004, .066, .052, -.130, -.112, 3.0, ((-.019, .0175, .034, -.124, .05), (.019, .0185, .031, -.121, -.04)), (), (.036, .034, .017, -.166), .0125, .7, (-.085, -.215, (.066, .056, .046)), 8.0)
-def grump(out): mouth(out, 0, .078, .024, -.138, -.120, -7.0, ((-.030, .012, .015, -.143, .06), (.026, .013, .018, -.140, -.05)), (), None, .0175, .8, (-.110, -.205, (.096, .062, .048)), -7.0, True, .016)
+def grin(out): mouth(out, .004, .104, .078, -.108, -.088, 3.2, ((-.056, .015, .018, -.088, .10), (-.0215, .018, .027, -.094, -.05), (.0215, .019, .029, -.096, .05), (.060, .015, .018, -.086, -.12), (-.034, .012, .018, -.155, .10)), (3,))
+def beam(out): mouth(out, 0, .116, .082, -.102, -.076, 1.5, ((-.080, .016, .017, -.080, .08), (-.052, .015, .021, -.086, .05), (-.020, .016, .030, -.092, -.04), (.020, .018, .032, -.094, .05), (.080, .015, .017, -.080, -.10), (.030, .013, .018, -.152, -.08)), (1,), (.066, .042, .022, -.157, -.114), smile=5.0)
+def buck(out): mouth(out, .004, .066, .052, -.130, -.112, 3.0, ((-.019, .0175, .034, -.124, .05), (.019, .0185, .031, -.121, -.04)), (), (.036, .034, .017, -.166, -.130), .0125, .7, (-.085, -.215, (.066, .056, .046)), 8.0)
+def grump(out): mouth(out, 0, .078, .024, -.138, -.120, -7.0, ((-.030, .0125, .017, -.139, .06), (.026, .0135, .020, -.136, -.05)), (), None, .0175, .8, (-.110, -.205, (.096, .062, .048)), -7.0, True, .016, back=.012)
 def whistle(out):
-    mouth(out, .012, .032, .034, -.128, -.080, 0, ((.000, .012, .012, -.108, .06),), (0,), None, .001, .6, (-.10, -.205, (.070, .050, .040)), 0, upper=0)
+    mouth(out, .012, .032, .034, -.128, -.080, 0, ((.000, .012, .014, -.112, .06),), (0,), None, .001, .6, (-.10, -.205, (.070, .050, .040)), 0, upper=0, back=.004)
     L = Lump(p(-.08, -.26, -.20), p(.10, -.10, -.06), .0024); L.add(ring(p(.012, -.178, -.128), (.06, -1, .12), .036, .0165, 1.35), .01); solid(out, "lips", L, "skin", 1.0, t=.35)      # puckered up
 def blep(out):
     mouth(out, 0, .096, .056, -.112, -.096, 3.4, ((-.054, .014, .015, -.096, .06), (-.018, .017, .022, -.100, -.03), (.019, .017, .020, -.099, .05), (.055, .014, .015, -.094, -.06)), (), None, smile=6.0)
-    G = Lump(p(-.08, -.30, -.27), p(.10, -.06, -.09), .0026); c = curve([p(.022, -.110, -.140), p(.022, -.225, -.110), p(.026, -.250, -.182), p(.028, -.262, -.226)], 10)          # tongue hanging out
+    G = Lump(p(-.08, -.30, -.27), p(.10, -.06, -.09), .0026); c = curve([p(.022, -.110, -.140), p(.022, -.232, -.110), p(.026, -.268, -.165), p(.028, -.285, -.200)], 10)          # tongue hanging out
     for a, b in zip(c, c[1:]): G.add(ball((a + b) / 2, (.036, .018, .015), frame(b - a, (0, -1, .4))[[0, 1, 2]]), .012)
     for a, b in zip(c[2:], c[3:]): G.cut(cone(a + unit(np.cross(b - a, (1, 0, 0))) * -.016, b + unit(np.cross(b - a, (1, 0, 0))) * -.016, .0035), .008)
     solid(out, "tongue", G, "tongue", .8)
@@ -101,14 +101,16 @@ def eyes(out, left, right, brow):
     hl, hr, tilt, long, thick = brow
     for s, tag, zz in ((1, ".L", hl), (-1, ".R", hr)):
         W = Lump(p(min(0, s * .2), -.31, .04), p(max(0, s * .2), -.06, .26), .0024)
-        for u in np.linspace(0, 1, 6):
-            root = p(s * (.018 + long * u), -.214 + .036 * u, zz + .012 * math.sin(math.pi * u) + tilt * (u - .5)); w = thick * (1 - .25 * u)
-            lock(W, (root, root + A(s * .020, -.012, .013), root + A(s * .044, .004 + .006 * u, .010 - .016 * u + tilt * .3)), (w * .8, w, w * .3), .006, 6)
+        roots = [front(L, s * (.018 + long * u), zz + .012 * math.sin(math.pi * u) + tilt * (u - .5)) + A(0, -.015, 0) for u in np.linspace(0, 1, 6)]          # rests on the forehead
+        for a, c in (*zip(roots, roots[1:]), *zip(roots[::-1], roots[-2::-1])): c[1] = min(c[1], a[1] + .012)          # spans the dip behind an eyelid in one piece
+        for u, root in zip(np.linspace(0, 1, 6), roots):
+            w = thick * (1 - .25 * u)
+            lock(W, (root, root + A(s * .020, -.010, .013), root + A(s * .044, .010 + .008 * u, .010 - .016 * u + tilt * .3)), (w * .8, w, w * .3), .006, 6)
         solid(out, "brow" + tag, W, "brow", .9)
 
 
 def wonky(out): eyes(out, (.060, .74, -.70, -.20, (-.12, -1, .08)), (.055, .50, -.66, .16, (.24, -1, .00)), (.140, .120, 0, .080, .0160))
-def worried(out): eyes(out, (.060, .84, -.74, -.20, (-.18, -1, -.06)), (.054, .76, -.70, .20, (.14, -1, .05)), (.144, .138, -.036, .066, .0125))
+def worried(out): eyes(out, (.060, .84, -.74, -.20, (-.18, -1, -.06)), (.054, .76, -.70, .20, (.14, -1, .05)), (.143, .137, -.028, .066, .0135))
 def wide(out): eyes(out, (.066, .88, -.82, -.10, (-.08, -1, .10)), (.060, .86, -.80, .10, (.18, -1, .06)), (.142, .136, 0, .074, .0145))
 def sleepy(out): eyes(out, (.060, .16, -.62, -.12, (-.10, -1, -.10)), (.058, .06, -.60, .12, (.06, -1, -.12)), (.126, .132, -.012, .080, .0170))
 def fierce(out): eyes(out, (.056, .50, -.62, .42, (-.10, -1, .0)), (.060, .54, -.64, -.42, (.10, -1, .0)), (.122, .124, .046, .084, .0190))
@@ -134,11 +136,12 @@ def spud(out): nose(out, [ball(p(0, -.200, .004), (.078, .044, .044)), ball(p(.0
 def tache(B, wide=1.0, drop=1.0, size=1.0, curl=0.0):
     """Moustache sweeping out from under the nose. drop: how far the ends hang. curl: metres the ends turn up instead."""
     for s in (1, -1):
+        if not curl: B.add(ball(p(s * .112 * wide, -.150, -.092), (.030, .034, .036)), .012)          # fills the hollow of the cheek behind it
         for dy, dz, th, end in ((0, 0, .0270, 1.0), (-.004, .015, .0215, 1.05), (.002, -.017, .0215, .86), (-.012, -.002, .0185, .70)):
-            th *= size; tail = (p(s * .160 * wide * end, -.160 + dy, -.135 * drop + dz * .6), p(s * .150 * wide * end, -.156 + dy, -.205 * drop + dz))
+            th *= size; tail = (p(s * .142 * wide * end, -.138 + dy, -.135 * drop + dz * .6), p(s * .132 * wide * end, -.134 + dy, -.205 * drop + dz))
             if curl and end < 1: tail = (p(s * .150 * end, -.200 + dy, -.082 + dz), p(s * .160 * end, -.186 + dy, -.080 + dz))
             elif curl: tail = (p(s * .185 * wide * end, -.190 + dy, -.075 + dz * .5), p(s * .175 * wide * end, -.186 + dy, -.066 + curl + dz * .5))
-            lock(B, (p(s * .008, -.212 + dy, -.052 + dz), p(s * .070 * wide, -.226 + dy, -.066 + dz), p(s * .138 * wide * end, -.186 + dy, -.078 + dz), *tail), (th * .75, th, th * .95, th * .75, th * .30), .009, 13)
+            lock(B, (p(s * .008, -.200 + dy, -.052 + dz), p(s * .070 * wide, -.210 + dy, -.066 + dz), p(s * (.138 if curl else .130) * wide * end, (-.186 if curl else -.164) + dy, -.078 + dz), *tail), (th * .75, th, th * .95, th * .75, th * .30), .009, 13)
 
 
 around = lambda a, w: A(math.sin(a) * w, -math.cos(a) * w * .93, 0)                       # point on a ring round the chin; a = 0 is straight ahead
@@ -171,7 +174,7 @@ def walrus(out):                                             # a broom: three ro
             B.add(cone(p(s * .010, -.212, -.056), p(s * .105, -.182, -.082), .028, .022), .02)      # solid middle so no gaps show
             for row, (n, dy, dz, ln, th) in enumerate(((8, .004, -.014, 1.00, .0215), (7, -.014, -.002, .84, .0205), (6, -.024, .012, .62, .0190))):      # locks, forward, up, length, thickness
                 for u in np.linspace(.02, 1, n):
-                    x = .010 + .118 * u; root = p(s * x, -.224 + .050 * u ** 1.6 + dy, -.054 - .030 * u ** 1.5 + dz); l = (.074 + .062 * u ** 1.5) * ln * rng.uniform(.90, 1.10); o = .004 + .050 * u      # l: how far it hangs. o: how far it leans out
+                    x = .010 + .118 * u; root = p(s * x, -.224 + .050 * u ** 1.6 + dy, -.054 - .030 * u ** 1.5 + dz); l = (.074 + .062 * u ** 1.5) * ln * rng.uniform(.90, 1.10); mid = 1 - min(1, max(0, (x - .035) / .055)); l -= .030 * mid * ln; o = .004 + .050 * u + .010 * mid      # l: how far it hangs. o: how far it leans out. mid: 1 over the front teeth, where they stay short and part
                     lock(B, (root, root + A(s * o * .5, -.022, -.10 * l), root + A(s * o, -.020, -.62 * l), root + A(s * o * .92, -.002, -l)), (th * .8, th, th * .85, th * .20), .006, 9)
     whiskers(out, make, -.38)
 def handlebar(out): whiskers(out, lambda B: tache(B, 1.12, 1.0, .86, .085), -.20)
@@ -232,8 +235,8 @@ def shaggy(out):                                             # parted in the mid
 def souwester(out):
     hz, dome, rim, mid = .149, (.212, .224, .200), (.300, .352, .017), .030          # mid: how far back the dome sits, to leave room for hair
     def move(x, y, z):                                       # brim turns up in front, droops behind and at the sides
-        Z = z - hz; fr, back = np.clip(-y - .10, 0, 1), np.clip(y, 0, 1)
-        return x, y, Z - .06 * x - 1.9 * fr ** 1.5 + .62 * back + .5 * np.maximum(np.abs(x) - .12, 0) ** 1.4
+        Z = z - hz; fr, back = np.clip(-y - .075, 0, 1), np.clip(y, 0, 1)
+        return x, y, Z - .06 * x - 2.2 * fr ** 1.5 + .62 * back + .5 * np.maximum(np.abs(x) - .12, 0) ** 1.4
     at0 = A(0, 0, hz); lo, hi = A(-.36, -.40, -.32), A(.36, .46, .40)
     L = Lump(lo, hi, .0040)
     L.add(warp(ball((0, mid, 0), dome), move, .16, at0), .01); L.keep(lambda x, y, z: -move(x, y, z)[2] - .012, .012)
@@ -257,7 +260,7 @@ def souwester(out):
 def beanie(out):
     at0 = p(0, .012, .118); dome = (.192, .200, .225)
     def move(x, y, z):                                       # leans back and to one side as it rises
-        X, Y, Z = x - at0[0], y - at0[1], z - at0[2]; k = np.clip(Z, 0, 1); return X - .9 * k ** 2, Y - 1.1 * k ** 2, Z + .16 * Y + .20 * np.minimum(Y, 0) - .01       # higher in front, clear of raised eyebrows
+        X, Y, Z = x - at0[0], y - at0[1], z - at0[2]; k = np.clip(Z, 0, 1); return X - .9 * k ** 2, Y - 1.1 * k ** 2, Z + .16 * Y + .26 * np.minimum(Y, 0) - .012       # higher in front, clear of raised eyebrows
     L = Lump(p(-.28, -.32, .00), p(.36, .38, .46), .0038); L.add(warp(ball((0, 0, 0), dome), move, .16, at0), .01); L.keep(lambda x, y, z: -move(x, y, z)[2] - .004, .01); L.dent(.0045, .10, 9)
     turn = lambda v: np.arctan2(*move(*v.T)[:2]); wool(out, "beanie", L, turn, lambda v: move(*v.T)[2] + .02, 1.0)
     M = Lump(p(-.28, -.32, .02), p(.28, .34, .30), .0036); M.add(warp(ring((0, 0, .018), (0, 0, 1), .189, .022, 1.9), lambda x, y, z: (lambda a, b, c: (a, b * .96, c))(*move(x, y, z)), .16, at0), .01); wool(out, "beaniecuff", M, turn, PLAIN, 1.0)
@@ -267,9 +270,9 @@ def beanie(out):
 
 
 def goggles(out):                                            # bathing cap, with flying goggles pushed up on the forehead
-    K = skull(.0036); P = K.copy(.030); P.keep(lambda x, y, z: .104 - .12 * y + .30 * np.maximum(-y, 0) - z + 0 * x, .008); solid(out, "cap", P, "cap", .8)
-    n = lambda s: unit((s * .30, -1, 1.05)); c = {s: front(K.copy(.033), s * .066, .200) for s in (1, -1)}          # way each glass faces, and its middle
-    S = K.copy(.037); line = lambda y: .196 - .34 * (y + .07); S.keep(lambda x, y, z: np.maximum(np.abs(z - line(y)) - .017, -.045 - y) + 0 * x, .004); solid(out, "strap", S, "strapband")
+    K = skull(.0036); P = K.copy(.030); P.keep(lambda x, y, z: .122 - .12 * y + .30 * np.maximum(-y, 0) - z + 0 * x, .008); solid(out, "cap", P, "cap", .8)
+    n = lambda s: unit((s * .30, -1, 1.05)); c = {s: front(K.copy(.033), s * .066, .216) for s in (1, -1)}          # way each glass faces, and its middle
+    S = K.copy(.037); line = lambda y: .210 - .34 * (y + .07); S.keep(lambda x, y, z: np.maximum(np.abs(z - line(y)) - .017, -.045 - y) + 0 * x, .004); solid(out, "strap", S, "strapband")
     F, G = Lump(p(-.20, -.26, .06), p(.20, .06, .34), .0028), Lump(p(-.20, -.26, .06), p(.20, .06, .34), .0026)
     for s in (1, -1):
         F.add(cone(c[s] - n(s) * .012, c[s] + n(s) * .010, .056), .010).cut(cone(c[s] + n(s) * .040, c[s] + n(s) * .075, .046), .003)          # cup, hollowed for the glass
@@ -370,8 +373,8 @@ def weights(piece, part, v):
         return {"mane": loose, "skull": 1 - loose}
     if piece.startswith(("nose", "hat", "eyes", "state")): return {"skull": one}
     jaw = ease((-.118 - z) / .055) * ease((.060 - y) / .09)
-    if part in ("teeth", "gold"): jaw = dict(mouth_grump=.8, mouth_buck=0).get(piece, z < -.135) * one          # lower teeth go with the jaw. The grump's all do, the big front ones never
-    corner = {s: .8 * np.exp(-(((x - BONES["lip" + s][0][0]) / .042) ** 2 + ((z + .092) / .040) ** 2)) * (y < -.05) * (part != "teeth") for s in (".L", ".R")}
-    loose = ease((-.170 - z) / (.10 if piece.startswith("beard") else .07)) * jaw if piece.startswith("beard") or (piece, part) == ("mouth_blep", "tongue") else 0 * one; jaw = jaw - loose          # loose: the part of a beard that hangs below the chin, and a tongue that lies on it
+    if part in ("teeth", "gold"): jaw = dict(mouth_grump=1, mouth_buck=0, mouth_whistle=0).get(piece, z < -.132) * one          # each tooth moves in one piece: lower ones with the jaw, upper ones not at all
+    corner = {s: .8 * np.exp(-(((x - BONES["lip" + s][0][0]) / .042) ** 2 + ((z + .092) / .040) ** 2)) * (y < -.05) * (part not in ("teeth", "gold")) for s in (".L", ".R")}
+    loose = ease((-.170 - z) / (.10 if piece.startswith("beard") else .13)) * jaw if piece.startswith("beard") or (piece, part) == ("mouth_blep", "tongue") else 0 * one; jaw = jaw - loose          # loose: the part of a beard that hangs below the chin, and a tongue that lies on it
     left = 1 - jaw - loose; out = {"whiskers": loose, "jaw": jaw, "lip.L": corner[".L"] * left, "lip.R": corner[".R"] * left}; out["skull"] = one - sum(out.values())
     return out

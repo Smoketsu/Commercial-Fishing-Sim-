@@ -15,7 +15,7 @@ FACES = dict(calm=(0, (0, 0), (0, 0)), grin=(19, (.012, .003), (6, 14)), glance=
              strain=(6, (-.008, -.008), (24, 24)), sheepish=(3, (.016, .016), (-20, -20)))          # CrewFigure: jaw in degrees, then rise in metres and tilt in degrees of the left brow and the right one
 POSES = dict(stand=(0, 0), up=(0, -40), down=(0, 45), crouch=(1, 0), crouch_up=(1, -40), crouch_down=(1, 45))        # crouching, and pitch of the look in degrees
 CLOTH = ("sweater", "shirt", "vest", "coat", "bib", "collar", "coatcollar", "yoke")          # layers that beards, hair and mouths come to rest on
-LIMITS = dict(brow=3, tongue=10, thatch=20, hair=10, beard=12, mouth=12, layer=15, teeth=-3)          # brow, tongue, hair: millimetres inside a hat, a beard, the clothes. layer: millimetres an under layer comes through the one over it. teeth: millimetres a tooth stands in front of its lips, so below 0 is behind them. thatch: millimetres of hair outside a hat that should cover it, which locks curling over its rim do a little. beard, mouth: percent hidden behind clothes, from the side where it is worst
+LIMITS = dict(brow=45, tongue=10, thatch=20, hair=10, beard=12, mouth=12, layer=15, teeth=-3)          # brow: percent tucked behind a hat, seen from the front. tongue, hair: millimetres inside a beard, the clothes. layer: millimetres an under layer comes through the one over it. teeth: millimetres a tooth stands in front of its lips, so below 0 is behind them. thatch: millimetres of hair outside a hat that should cover it, which locks curling over its rim do a little. beard, mouth: percent hidden behind clothes, from the side where it is worst
 VIEWS = [Vector(q).normalized() for q in ((0, -1, .15), (.7, -.7, .15), (-.7, -.7, .15), (0, -.8, .6))]          # towards somebody in front, on either side, and taller
 UP, DOWN = Vector((0, 1, 0)), Vector((0, -1, 0))             # out of the back, out of the chest
 
@@ -49,7 +49,7 @@ def head_pose(face, nod=0, swing=None, brim=False, lift=0):
     r.move("jaw", spin("x", jaw * .6))
     if lift: r.move("whiskers", spin("x", -lift))
     if swing: r.move("whiskers", spin("x", -max(0, swing[0] + 1.1 * nod + jaw * .6))); r.move("mane", spin("x", min(40, max(0, swing[1] - nod))))       # CrewFigure
-    for i, (t, m) in enumerate(((".L", -1), (".R", 1))): r.move("brow" + t, spin("y", m * tilt[i]), (0, 0, rise[i]))          # + drops the inner end
+    for i, (t, m) in enumerate(((".L", -1), (".R", 1))): r.move("brow" + t, spin("y", m * tilt[i]), (0, .7 * max(0, rise[i]), rise[i]))          # + drops the inner end
     return r
 
 
@@ -73,11 +73,11 @@ def inside(v, tree, way=DOWN):
     return deep
 
 
-def hidden(v, t, cloth):
-    """Percent of the shape v, t that clothes hide from somebody looking at it. A beard may sink into a collar where its own locks cover that."""
+def hidden(v, t, cloth, ways=VIEWS, face=None):
+    """Percent of the shape v, t that clothes hide from somebody looking at it. A beard may sink into a collar where its own locks cover that. face: what else hides it anyway, as lips hide a tongue."""
     own, most = BVHTree.FromPolygons(v.tolist(), t), 0
-    for way in VIEWS:
-        seen = [p for p in map(Vector, v[::3].tolist()) if own.ray_cast(p + way * .002, way)[0] is None]
+    for way in ways:
+        seen = [p for p in map(Vector, v[::3].tolist()) if own.ray_cast(p + way * .002, way)[0] is None and not (face and face.ray_cast(p, way)[0])]
         most = max(most, 100 * sum(any(c.ray_cast(p, way)[0] is not None for c in cloth) for p in seen) / max(1, len(seen)))
     return most
 
@@ -142,13 +142,15 @@ def main():
         for pose, face in ((p, f) for p in POSES for f in FACES):
             r, nod = body_pose(b, bones[name], pose, face); loose = {}; h = head_pose(face, nod, b.swing); lifts[face].add(round(max(0, b.swing[0] + 1.1 * nod + FACES[face][0] * .6)))
             for (piece, part), (v, t, w) in tops.items():
-                kind = "beard" if piece.startswith("beard_") else "hair" if piece.startswith("hair") or piece == "hat_souwester" else "mouth" if part in ("tongue", "teeth", "lips") else None
+                kind = "beard" if piece.startswith("beard_") else "hair" if piece.startswith("hair") or piece == "hat_souwester" else "mouth" if part in ("tongue", "teeth", "lips") else "face" if piece.startswith("mouth_") and part == "face" else None
                 if kind: loose[piece, part] = kind, (np.c_[h.skin(v, w) * wide + mid, np.ones(len(v))] @ r.M["head"].T)[:, :3], t
+            faces = {k[0]: tree(x, t) for k, (kind, x, t) in loose.items() if kind == "face"}
             for outfit in bodies.OUTFITS:
                 cloth = [tree(r.skin(v, w), t) for (f, piece, part), (v, t, w) in parts.items() if f == name and piece == "outfit_" + outfit and part in CLOTH]
                 for (piece, _), (kind, x, t) in loose.items():
+                    if kind == "face": continue
                     if kind == "hair": x = x[np.abs(x[:, 0]) < .10]          # the middle, which the shoulders never touch
-                    note(kind, max(inside(x, c, UP) for c in cloth) * 1000 if kind == "hair" else hidden(x, t, cloth), piece, "in", outfit, name, pose, face)
+                    note(kind, max(inside(x, c, UP) for c in cloth) * 1000 if kind == "hair" else hidden(x, t, cloth, face=faces.get(piece)), piece, "in", outfit, name, pose, face)
         r = body_pose(b, bones[name], "crouch", "calm")[0]
         for outfit, over, unders in (("holiday", "shirt", ("sweater", "shorts", "johns")), ("lifevest", "vest", ("sweater", "bib")), ("oilskins", "bib", ("sweater",))):          # a coat's skirt depends on the legs, which this does not pose
             get = lambda k: parts[name, "outfit_" + outfit, k]; v, t, w = get(over); was, cloth = tree(v, t), tree(r.skin(v, w), t)
@@ -156,8 +158,8 @@ def main():
     show = lambda r, k: tree(r.skin(tops[k][0], tops[k][2]), tops[k][1])
     for face in FACES:                                       # brows against hats, tongues against beards
         for hat in [k for k in tops if k[0].startswith("hat_") and k[1] != "hatband"]:
-            r = head_pose(face, brim=hat[0] in ("hat_souwester", "hat_captain")); it = show(r, hat)
-            for k in [k for k in tops if k[1].startswith("brow")]: note("brow", inside(r.skin(tops[k][0], tops[k][2]), it) * 1000, k[0], "in", hat[0], face)
+            r = head_pose(face, brim=hat[0] in ("hat_souwester", "hat_captain", "hat_goggles")); it = show(r, hat)
+            for k in [k for k in tops if k[1].startswith("brow")]: note("brow", hidden(r.skin(tops[k][0], tops[k][2]), tops[k][1], [it], [DOWN]), k[0], "in", hat[0], face)
         for lift in lifts[face]:
             r = head_pose(face, lift=lift)
             for beard in [k for k in tops if k[0].startswith("beard_")]:
