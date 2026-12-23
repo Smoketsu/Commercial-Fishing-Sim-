@@ -1,0 +1,14 @@
+{
+  "requests": [],
+  "what": "Old wooden fish-hold hatch cover to stand on, 0.75 x 1.25 m, top of the boards at z=0, boards end at -0.06, battens below. One mesh, one material.",
+  "tris": 4000,
+  "stats": {
+    "triangles": 3376,
+    "width_m": 0.75,
+    "depth_m": 1.25,
+    "height_m": 0.099,
+    "base_z_m": -0.091,
+    "texture_used": 0.742
+  },
+  "by_hand": "Made by script from photos looked at, no Astra request."
+}
