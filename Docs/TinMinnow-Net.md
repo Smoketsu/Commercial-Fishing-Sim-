@@ -49,13 +49,16 @@ The winch brakes by itself when someone is in the water, the engine is overheate
 
 The top line on the right is the next step for you, in a few words. The skipper, the player at the winch and everyone else each see their own line. It starts with a key only when that key works at once. Beside the marker it shows a number only for the rule that still fails, such as "Slow down: 4.1 of 3 kn". A player alone is told that a set needs two. The shop and the practice menu say so too.
 
-`HaulGuide.Step` picks the line from the catch and `NetSight`, which holds what else the screen knows. Nothing extra is sent over the network.
+`HaulGuide.Step` picks the line from the catch and `NetSight`, which holds what else the screen knows. Nothing extra is sent over the network. Ghosts, players whose hands are busy with other work and guests who have lost the link get no tip.
 
 | Value | Now | Meaning |
 | --- | --- | --- |
 | `Job` | | Skipper, Winch or Deck: what this player is doing |
-| `Held` | | Fish in this player's arms |
+| `Held`, `HeldKind` | | Fish in this player's arms, and their kind |
 | `Crew` | | Players still in the game, you included |
+| `Steered` | | Someone has the wheel |
+| `Stuck` | | The winch button has been down for half a second. The winch starts only on a fresh press, so holding it does nothing while the winch brakes |
+| `winchPress` | | When this player last pressed the winch button, seconds |
 | `Manned`, `Drive`, `Load` | | Whether someone holds the winch, what it is doing, and its pull in newtons |
 | `Metres`, `Range` | | Net out, and distance from the roller to the marker, metres |
 | `Inside` | | The marker is on the boat's side of the roller, where it cannot be hooked |
