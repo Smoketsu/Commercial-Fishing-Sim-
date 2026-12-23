@@ -44,7 +44,7 @@ namespace Minnow
             if(down && !onBottom && Time.unscaledTime>=bottomQuiet)
             {
                 PrepareDangerAudio();
-                warning.PlayOneShot(crash,.8f);Caption("Keel strikes bottom",2);
+                warning.PlayOneShot(library["Scrape"],.8f);Caption("Keel strikes bottom",2);
                 bottomQuiet=Time.unscaledTime+3;
             }
             else if(!down && ahead<Shoals.Shoaling && !shoalWarned)

@@ -133,6 +133,35 @@
       "samples": 44160,
       "sha256": "ab42f5faf410d097685a618fa1aa74b2b50d2a0cc58d96f4fb2b5c9217a4087a"
     },
+    "Cast": {
+      "inputs": [
+        [
+          464697,
+          0.13,
+          1.02
+        ]
+      ],
+      "loop": false,
+      "samples": 24480,
+      "sha256": "b3918f21a31ea1f3d8c25d1c8a2a50e27f3c5f081f1987ca3d7c68815ff252ba"
+    },
+    "Clunk": {
+      "inputs": [
+        [
+          170633,
+          0.03,
+          0.9
+        ],
+        [
+          96137,
+          0,
+          0.55
+        ]
+      ],
+      "loop": false,
+      "samples": 21600,
+      "sha256": "be29213d9ac1e626fc083a9668c6e1c98480a3844ae7b69cad6813ac0ab85633"
+    },
     "Exhaust": {
       "inputs": [
         [
@@ -431,6 +460,18 @@
       "samples": 243360,
       "sha256": "588047cd827315e2c5c9e300b33fd802ec24cc1ac07ff7a94e2f4268f6fb8925"
     },
+    "Groan": {
+      "inputs": [
+        [
+          496836,
+          3.7,
+          4.3
+        ]
+      ],
+      "loop": false,
+      "samples": 103200,
+      "sha256": "d826a6f3010fe881dfdcaae4a8e434ea24ffbd12a8b27761aa556980c09e9507"
+    },
     "HitGloves": {
       "inputs": [
         [
@@ -686,6 +727,18 @@
       "samples": 204240,
       "sha256": "467182514312547c621955225d6749acbb8e40f429341cf29b9ad218ddb22f81"
     },
+    "Scrape": {
+      "inputs": [
+        [
+          166118,
+          1.5,
+          3.1
+        ]
+      ],
+      "loop": false,
+      "samples": 74400,
+      "sha256": "fb48d8ca1c1a066d3bd049d67635d8568583f4da318283ed50cece344b6ee7a4"
+    },
     "Shift": {
       "inputs": [
         [
@@ -697,6 +750,30 @@
       "loop": false,
       "samples": 11520,
       "sha256": "9e8646f0618910f0251f04b5359479f6fd4ad03165df99c314cff5d7b0a0dca4"
+    },
+    "Shove0": {
+      "inputs": [
+        [
+          344402,
+          0.23,
+          0.55
+        ]
+      ],
+      "loop": false,
+      "samples": 13200,
+      "sha256": "19f9a5b9007a2a94eac43137f416e482b5012993244bc5131be0c9a555b645c0"
+    },
+    "Shove1": {
+      "inputs": [
+        [
+          276600,
+          0.19,
+          0.45
+        ]
+      ],
+      "loop": false,
+      "samples": 10800,
+      "sha256": "04658c8793de18b161027b8e3dc382b5a2031265a01ea439d5ac4a1f377eb1a0"
     },
     "Slap0": {
       "inputs": [
@@ -734,6 +811,35 @@
       "samples": 27840,
       "sha256": "4dfac15a235e893d60150ffd388715144d069eaeed8a11a9505e3fa4de6f15bc"
     },
+    "Snap": {
+      "inputs": [
+        [
+          164472,
+          0.12,
+          0.45
+        ],
+        [
+          72191,
+          0,
+          0.36
+        ]
+      ],
+      "loop": false,
+      "samples": 10800,
+      "sha256": "638254e262c69bb0ceebd434df3b9a2d36635bf7d834b7ff8d906f481bdd89cf"
+    },
+    "Splash": {
+      "inputs": [
+        [
+          442773,
+          0,
+          2.15
+        ]
+      ],
+      "loop": false,
+      "samples": 51600,
+      "sha256": "4e497f6f8705d053e281d7e55acdaf03cd3ab6631c7d7f4032df837d24e7412e"
+    },
     "Spray": {
       "inputs": [
         [
@@ -757,6 +863,42 @@
       "loop": true,
       "samples": 130080,
       "sha256": "ce391a07f3621b21f7649956d0e5590449735cabb29311b5c7167e60d68ea813"
+    },
+    "Thud": {
+      "inputs": [
+        [
+          346694,
+          0.44,
+          0.55
+        ]
+      ],
+      "loop": false,
+      "samples": 13200,
+      "sha256": "d745b81e2325fc50fc920965e9002c5880da70bffac5b3b67c0e86061ad98b50"
+    },
+    "Thunder0": {
+      "inputs": [
+        [
+          399656,
+          0.15,
+          11.2
+        ]
+      ],
+      "loop": false,
+      "samples": 268800,
+      "sha256": "39c406cad90e21bb77255f5e4826093a8679da4843dd6ec023e9743f0aa3dbb9"
+    },
+    "Thunder1": {
+      "inputs": [
+        [
+          244053,
+          5.9,
+          9.6
+        ]
+      ],
+      "loop": false,
+      "samples": 230400,
+      "sha256": "d06ce5a6e4dc0c8c289e27103f14daf96d8e281c81056c8cd04bbafec036ed00"
     },
     "TowDiesel": {
       "inputs": [
@@ -806,6 +948,18 @@
       "samples": 45360,
       "sha256": "bbacf69bcc69ace1b347c886c1eb60ed1187d74492a05bd6873b5943259dc739"
     },
+    "Whoosh": {
+      "inputs": [
+        [
+          60013,
+          0,
+          0.42
+        ]
+      ],
+      "loop": false,
+      "samples": 10080,
+      "sha256": "10f2ba66b2da7b531cf936d93dca7687a7a1129439b4f02ab3c7b233e3d64f7d"
+    },
     "Winch": {
       "inputs": [
         [
@@ -822,6 +976,18 @@
       "loop": false,
       "samples": 46560,
       "sha256": "db53c2e5b94259f34840448ae469c1ec07ec61d47e5f79d57daaed65b5b377f0"
+    },
+    "WinchRun": {
+      "inputs": [
+        [
+          683806,
+          3,
+          6.47
+        ]
+      ],
+      "loop": true,
+      "samples": 144000,
+      "sha256": "36a2303abfe52fd06d0802deddfb7feb65c0b856892c9c8bcedbfdd716bd4e60"
     }
   },
   "sources": {
@@ -833,6 +999,33 @@
       "license": "https://creativecommons.org/publicdomain/zero/1.0/",
       "title": "Heavy Breathing by Under7dude",
       "url": "https://freesound.org/people/Under7dude/sounds/163383/"
+    },
+    "164472": {
+      "by": "deleted_user_2104797",
+      "file": "https://cdn.freesound.org/previews/164/164472_2104797-hq.mp3",
+      "hash": "93c73cfa10b262ff385516ffe7fe03861ebe875ad35eb8a168d5d55c5a2b7c65",
+      "id": "164472",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Crack of branch 3.wav",
+      "url": "https://freesound.org/people/deleted_user_2104797/sounds/164472/"
+    },
+    "166118": {
+      "by": "deleted_user_2104797",
+      "file": "https://cdn.freesound.org/previews/166/166118_2104797-hq.mp3",
+      "hash": "9f2a93aa18df6488be35a36a96ea0cf66fbf8ab211cb8f4df9118de960f533fe",
+      "id": "166118",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Metal & concrete.wav",
+      "url": "https://freesound.org/people/deleted_user_2104797/sounds/166118/"
+    },
+    "170633": {
+      "by": "Swedger",
+      "file": "https://cdn.freesound.org/previews/170/170633_1352880-hq.mp3",
+      "hash": "2bbfdc685d9f7173a147067972ce857d60cee6bb9c0caedb1caa3b7de5cd3dd8",
+      "id": "170633",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Clunky Metal Noise",
+      "url": "https://freesound.org/people/Swedger/sounds/170633/"
     },
     "181935": {
       "by": "LanDub",
@@ -861,6 +1054,15 @@
       "title": "Scoop in Ice Bucket FF286.aif by martinimeniscus",
       "url": "https://freesound.org/people/martinimeniscus/sounds/199432/"
     },
+    "244053": {
+      "by": "lennyboy",
+      "file": "https://cdn.freesound.org/previews/244/244053_2971247-hq.mp3",
+      "hash": "ef85d4998e24854f96824968dce6e437b91ab4d7ce8a4a98aab15489a298f373",
+      "id": "244053",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Thunder.ogg",
+      "url": "https://freesound.org/people/lennyboy/sounds/244053/"
+    },
     "252866": {
       "by": "skitchscharff",
       "file": "https://cdn.freesound.org/previews/252/252866_3825705-hq.mp3",
@@ -869,6 +1071,15 @@
       "license": "https://creativecommons.org/publicdomain/zero/1.0/",
       "title": "queen-mary-2_NY-3.wav by skitchscharff",
       "url": "https://freesound.org/people/skitchscharff/sounds/252866/"
+    },
+    "276600": {
+      "by": "insanity54",
+      "file": "https://cdn.freesound.org/previews/276/276600_464940-hq.mp3",
+      "hash": "81f5997c3dc672d5a5dd259044ba16f8012da0fc402b6903ef42dc27bcaa36fb",
+      "id": "276600",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "body_hit.wav",
+      "url": "https://freesound.org/people/insanity54/sounds/276600/"
     },
     "280219": {
       "by": "yurkobb",
@@ -915,6 +1126,15 @@
       "title": "Diesel engine 1.WAV by Sandermotions",
       "url": "https://freesound.org/people/Sandermotions/sounds/328615/"
     },
+    "344402": {
+      "by": "jawbutch",
+      "file": "https://cdn.freesound.org/previews/344/344402_4986214-hq.mp3",
+      "hash": "78e6d6039b0b64a506eba74097b6c9821f0502f8ef30379a501ee84133d49138",
+      "id": "344402",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Body Wall Impact.wav",
+      "url": "https://freesound.org/people/jawbutch/sounds/344402/"
+    },
     "344463": {
       "by": "eRobb4",
       "file": "https://cdn.freesound.org/previews/344/344463_2435274-hq.mp3",
@@ -923,6 +1143,15 @@
       "license": "https://creativecommons.org/publicdomain/zero/1.0/",
       "title": "Soft Rain on Car Windshield.wav by eRobb4",
       "url": "https://freesound.org/people/eRobb4/sounds/344463/"
+    },
+    "346694": {
+      "by": "deleted_user_2104797",
+      "file": "https://cdn.freesound.org/previews/346/346694_2104797-hq.mp3",
+      "hash": "75dd60c8d33277a69107b5fa4b6d84b16b6a62ee1fe0d480f72a89fa5c51428a",
+      "id": "346694",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Body fall_02.wav",
+      "url": "https://freesound.org/people/deleted_user_2104797/sounds/346694/"
     },
     "353233": {
       "by": "Sojan",
@@ -977,6 +1206,15 @@
       "license": "https://creativecommons.org/publicdomain/zero/1.0/",
       "title": "Latch Clicks 2 by Nightflame",
       "url": "https://freesound.org/people/Nightflame/sounds/397595/"
+    },
+    "399656": {
+      "by": "bajko",
+      "file": "https://cdn.freesound.org/previews/399/399656_2341984-hq.mp3",
+      "hash": "ab9d2f992ee25d6b3d0082b820ea9be73e255dbc8d848d4db304a338791ec54f",
+      "id": "399656",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "sfx_thunder blast.wav",
+      "url": "https://freesound.org/people/bajko/sounds/399656/"
     },
     "406073": {
       "by": "Anthousai",
@@ -1050,6 +1288,24 @@
       "title": "G20-35-Steady Buzzer.wav by craigsmith",
       "url": "https://freesound.org/people/craigsmith/sounds/438250/"
     },
+    "442773": {
+      "by": "qubodup",
+      "file": "https://cdn.freesound.org/previews/442/442773_71257-hq.mp3",
+      "hash": "b8227adae409996ceee3481c7057ceda717575fa7569cec5d9d0ee1b94a8fe33",
+      "id": "442773",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Big Water Splash",
+      "url": "https://freesound.org/people/qubodup/sounds/442773/"
+    },
+    "464697": {
+      "by": "BranndyBottle",
+      "file": "https://cdn.freesound.org/previews/464/464697_7358035-hq.mp3",
+      "hash": "3e01e9d88a25f133b451393aaae10ad3e495f1040683fa6b80d5d787d0d7b47f",
+      "id": "464697",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "fishingreel_throw.wav",
+      "url": "https://freesound.org/people/BranndyBottle/sounds/464697/"
+    },
     "479417": {
       "by": "Janosch-JR",
       "file": "https://cdn.freesound.org/previews/479/479417_7367578-hq.mp3",
@@ -1076,6 +1332,15 @@
       "license": "https://creativecommons.org/publicdomain/zero/1.0/",
       "title": "Footsteps on wood floor by IENBA",
       "url": "https://freesound.org/people/IENBA/sounds/485421/"
+    },
+    "496836": {
+      "by": "hinchinbrook",
+      "file": "https://cdn.freesound.org/previews/496/496836_9847211-hq.mp3",
+      "hash": "6338c39f45ae7407ae4a388822a011e8849816549df4d74dbcd77662816a4f8c",
+      "id": "496836",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Metallic Groan",
+      "url": "https://freesound.org/people/hinchinbrook/sounds/496836/"
     },
     "507089": {
       "by": "paulprit",
@@ -1149,6 +1414,15 @@
       "title": "water drops in sink drain.wav by MarleneAyni",
       "url": "https://freesound.org/people/MarleneAyni/sounds/569390/"
     },
+    "60013": {
+      "by": "qubodup",
+      "file": "https://cdn.freesound.org/previews/60/60013_71257-hq.mp3",
+      "hash": "ebdb219e7f36f7e1aecdb045d6d8bdad059119af319863777c7302a69fa41a92",
+      "id": "60013",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Whoosh",
+      "url": "https://freesound.org/people/qubodup/sounds/60013/"
+    },
     "659004": {
       "by": "Tom_Kaszuba",
       "file": "https://cdn.freesound.org/previews/659/659004_11673893-hq.mp3",
@@ -1167,6 +1441,15 @@
       "title": "winch and metallic chain.wav by vestibule-door",
       "url": "https://freesound.org/people/vestibule-door/sounds/669695/"
     },
+    "683806": {
+      "by": "mpuffenbarger",
+      "file": "https://cdn.freesound.org/previews/683/683806_4257513-hq.mp3",
+      "hash": "c1e5e51e1ad99600772b642fcc1196a085c09dc80b67f02fd8c586cbc436224b",
+      "id": "683806",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "SFX Electric ACtuator Under Load 1.mp3",
+      "url": "https://freesound.org/people/mpuffenbarger/sounds/683806/"
+    },
     "714286": {
       "by": "Potapooo",
       "file": "https://cdn.freesound.org/previews/714/714286_14973167-hq.mp3",
@@ -1175,6 +1458,15 @@
       "license": "https://creativecommons.org/publicdomain/zero/1.0/",
       "title": "Sea. Wind by Potapooo",
       "url": "https://freesound.org/people/Potapooo/sounds/714286/"
+    },
+    "72191": {
+      "by": "snowflakes",
+      "file": "https://cdn.freesound.org/previews/72/72191_1070711-hq.mp3",
+      "hash": "6a7022b6839b13c01f379fac8021b00b6d815dccfc25ae85f7033e41b08927c0",
+      "id": "72191",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "whip03.wav",
+      "url": "https://freesound.org/people/snowflakes/sounds/72191/"
     },
     "724416": {
       "by": "paulprit",
@@ -1220,6 +1512,15 @@
       "license": "https://creativecommons.org/publicdomain/zero/1.0/",
       "title": "Wet Cloth Hits Slapping Fish Flopping Erratic 2 by ChristopherJngs",
       "url": "https://freesound.org/people/ChristopherJngs/sounds/846428/"
+    },
+    "96137": {
+      "by": "BMacZero",
+      "file": "https://cdn.freesound.org/previews/96/96137_1554918-hq.mp3",
+      "hash": "155bc4f77a3ee78fdf10b7b83683044fec6c100d29eaac7be3ddb98c8c3b1d42",
+      "id": "96137",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Thud2.wav",
+      "url": "https://freesound.org/people/BMacZero/sounds/96137/"
     }
   }
 }

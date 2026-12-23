@@ -236,7 +236,7 @@ namespace Minnow
             if(!netWinch)
             {
                 netWinch=Emitter("Deck winch",view.hull,V.Zero,30);
-                netWinch.clip=library["Winch"];netWinch.loop=true;
+                netWinch.clip=library["WinchRun"];netWinch.loop=true;
             }
             netWinch.transform.localPosition=at;
             if(run!=netWinch.isPlaying){if(run)netWinch.Play();else netWinch.Stop();}
