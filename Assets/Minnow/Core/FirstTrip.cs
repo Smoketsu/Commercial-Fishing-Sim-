@@ -61,15 +61,17 @@ namespace Minnow
                 null=>loose>0?"Pick up the fish before it slides off":"Take a rod on the gulls' side",
                 _=>"Face the gulls and cast"
             },
-            TripStep.Ice=>pilot?"Hold still while they ice the fish":
-                hold.Carrier!=0?mine?$"Latch the box on pad {hold.Slots+1}":"The box is on its way to a pad":
+            TripStep.Ice=>!pilot && rod is (RodPhase.Waiting or RodPhase.Dip or RodPhase.Fighting or RodPhase.Alongside)?
+                Tip(TripStep.Catch,pilot,helmed,rod,hold,ice,loose,tied,mine): // A crewmate landed a fish, this player still has one on the line.
+                pilot?"Hold still while they ice the fish":
+                hold.Carrier!=0?mine?$"Latch the box on pad {hold.Slots+1}":"A crewmate is carrying the box":
                 hold.Stage==Pack.Closed?"Carry the sealed box to a pad":
                 hold.Stage==Pack.Iced?"Seal the box at the ice chest":
                 rod==RodPhase.Held?"Put the fish in the ice chest":
                 loose>0 && hold.Count<4?"Pick up the fish before it slides off":
                 ice?"Add ice to keep the price up":"Open the ice chest and add ice",
             TripStep.Home=>pilot?"Steer home, the way is top left":helmed?null:"Take the wheel and head home",
-            TripStep.Sell=>tied?null:"Stop between the four lamps, then tie up",
+            TripStep.Sell=>tied || helmed && !pilot?null:"Stop between the four lamps, then tie up",
             TripStep.Done=>"You know the job. Sail with friends next",
             _=>null
         };
@@ -108,9 +110,9 @@ namespace Minnow
         }
         /// <summary>
         /// Looks at the crew's step now. trial: goes up when a trip starts or ends, and at a restart or rescue. book: the company, or null in
-        /// practice. latched: boxes on the pads. Returns whether Marks changed.
+        /// practice. hold: the fish aboard and the boxes on the pads. Returns whether Marks changed.
         /// </summary>
-        public bool See(TripStep step,int trial,Company book,int latched)
+        public bool See(TripStep step,int trial,Company book,CatchHold hold)
         {
             int before=Marks;
             var id=book?.Trade?.Id??Guid.Empty;
@@ -118,10 +120,11 @@ namespace Minnow
             bool same=last!=null && id==company,moved=trial!=epoch;
             // Leaving the pier and selling each start a new trial with the next checkpoint. Nothing else carries on across one.
             bool on=same && (!moved || commit==generation+1 && (last==TripStep.Sign && AtSea(step) || last==TripStep.Sell && step==TripStep.Pay));
-            if(on && step>last && last!=TripStep.Ice && (step!=TripStep.Pay || last==TripStep.Sell))Count(last.Value); // A sinking also leads to Pay.
-            if(on && !moved && latched>boxes)Count(TripStep.Ice);
+            bool empty=step==TripStep.Sell && hold.Total==0 && last<=TripStep.Catch; // Back at the pier without a fish.
+            if(on && !empty && step>last && last!=TripStep.Ice && (step!=TripStep.Pay || last==TripStep.Sell))Count(last.Value); // A sinking also leads to Pay.
+            if(on && !moved && hold.Slots>boxes)Count(TripStep.Ice);
             if(!on || AtSea(step) && !AtSea(last))done=0; // A new trip.
-            last=step;epoch=trial;company=id;generation=commit;boxes=latched;
+            last=step;epoch=trial;company=id;generation=commit;boxes=hold.Slots;
             return Marks!=before;
         }
     }
