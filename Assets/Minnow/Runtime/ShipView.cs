@@ -172,11 +172,11 @@ namespace Minnow
         }
         // The Northbound's version of ShowHeron. deck: her working deck, or null before the first packet.
         // smooth: deck came in a packet, so ease the pot between two of them.
-        public void ShowNorthbound(NorthboundShip deck,bool smooth,Snapshot world,Sailor self,ulong me,bool below,Ocean sea)
+        public void ShowNorthbound(NorthboundShip deck,bool smooth,Snapshot world,Sailor self,ulong me,bool below,Ocean sea,int seat,System.Numerics.Vector2? hand)
         {
             if(crabber==null)return;
             if(dryView && dryView.activeSelf!=below)dryView.SetActive(below);
-            crabber.Show(deck,smooth,world,self,me,sea);
+            crabber.Show(deck,smooth,world,self,me,sea,seat,hand);
         }
         // blows: every mark on the Northbound's hull, or null.
         public void ShowDents(HullBlows blows)=>crabber?.Dents.Show(blows);

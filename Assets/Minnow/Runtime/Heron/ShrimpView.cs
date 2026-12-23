@@ -30,9 +30,7 @@ namespace Minnow.Heron
         {
             this.add=add;
             free=paint("Hand",new Color(1,.8f,.2f),0);hurt=paint("Hand pinched",new Color(.9f,.1f,.05f),0);
-            var loop=new Shape();var way=new Vector3[25];
-            for(int i=0;i<way.Length;i++)way[i]=new Vector3(.075f*Mathf.Cos(i*Mathf.PI/12),0,.075f*Mathf.Sin(i*Mathf.PI/12));
-            loop.Tube(way,_=>.006f,5);circle=loop.Finish("Hand ring");
+            circle=Shape.Ring();
 
             table=NetRigView.Group(root,"Shrimp table",Vector3.zero);
             for(int row=0;row<11;row++) // Six rows of four on the plate, and five of three on top of the gaps between them.
@@ -128,13 +126,20 @@ namespace Minnow.Heron
             }
         }
 
-        // Builds a mesh out of round tubes, for the hand's ring. Every size is in metres.
-        sealed class Shape
+        // Builds a mesh out of round tubes: the hand's ring, and the king crab on the Northbound's table. Every size is in metres.
+        internal sealed class Shape
         {
+            // The ring that shows where a hand is.
+            public static Mesh Ring()
+            {
+                var loop=new Shape();var way=new Vector3[25];
+                for(int i=0;i<way.Length;i++)way[i]=new Vector3(.075f*Mathf.Cos(i*Mathf.PI/12),0,.075f*Mathf.Sin(i*Mathf.PI/12));
+                loop.Tube(way,_=>.006f,5);return loop.Finish("Hand ring");
+            }
             readonly List<Vector3> points=new List<Vector3>();
             readonly List<int> corners=new List<int>();
-            // way: middle line, at least two points. radius: thickness at a share of the way, 0 to 1. sides: corners of a ring.
-            public void Tube(Vector3[] way,System.Func<float,float> radius,int sides)
+            // way: middle line, at least two points. radius: thickness at a share of the way, 0 to 1. sides: corners of a ring. flat: height against width.
+            public void Tube(Vector3[] way,System.Func<float,float> radius,int sides,float flat=1)
             {
                 int first=points.Count;
                 for(int i=0;i<way.Length;i++)
@@ -146,7 +151,7 @@ namespace Minnow.Heron
                     for(int j=0;j<sides;j++)
                     {
                         float a=j*2*Mathf.PI/sides;
-                        points.Add(way[i]+side*(r*Mathf.Cos(a))+up*(r*Mathf.Sin(a)));
+                        points.Add(way[i]+side*(r*Mathf.Cos(a))+up*(r*flat*Mathf.Sin(a)));
                     }
                 }
                 for(int i=0;i<way.Length-1;i++)
@@ -155,6 +160,27 @@ namespace Minnow.Heron
                         int a=first+i*sides+j,b=first+i*sides+(j+1)%sides,c=a+sides,d=b+sides;
                         corners.AddRange(new[]{a,b,c,b,d,c});
                     }
+            }
+            static Vector3[] Line(Vector3 a,Vector3 b)=>new[]{a,b};
+            // One crab with its claws toward +Z. legs: pairs of walking legs, 4, or 3 on a king crab.
+            public void Crab(int legs=4)
+            {
+                var back=new Vector3[9];
+                for(int i=0;i<back.Length;i++)back[i]=new Vector3((i-4)*.021f,.03f,-.012f*Mathf.Abs(i-4)*.5f);
+                Tube(back,u=>.012f+.05f*Mathf.Sqrt(Mathf.Max(0,1-(2*u-1)*(2*u-1))),10,.42f); // Shell, wider than long.
+                for(int s=-1;s<=1;s+=2)
+                {
+                    var elbow=new Vector3(.125f*s,.04f,.05f);var wrist=new Vector3(.075f*s,.045f,.105f);
+                    Tube(new[]{new Vector3(.06f*s,.03f,.025f),elbow,wrist},_=>.012f,6);
+                    Tube(new[]{wrist,new Vector3(.062f*s,.045f,.135f),new Vector3(.05f*s,.045f,.175f)},u=>.008f+.018f*Mathf.Sin(Mathf.PI*Mathf.Min(1,u*.8f+.15f)),7,.7f); // Fixed half of the claw.
+                    Tube(new[]{new Vector3(.055f*s,.047f,.13f),new Vector3(.03f*s,.047f,.15f),new Vector3(.036f*s,.047f,.178f)},u=>.008f*(1-.7f*u),5);                   // Moving half.
+                    for(int i=0;i<legs;i++)
+                    {
+                        float z=.015f-.028f*i;
+                        Tube(new[]{new Vector3(.06f*s,.028f,z),new Vector3((.13f+.008f*(i%2))*s,.055f,z-.015f*i),new Vector3(.175f*s,.002f,z-.03f*i)},u=>.0075f*(1-.75f*u),5);
+                    }
+                    Tube(Line(new Vector3(.018f*s,.045f,.04f),new Vector3(.02f*s,.062f,.052f)),_=>.004f,5); // Eyes.
+                }
             }
             public Mesh Finish(string name)
             {

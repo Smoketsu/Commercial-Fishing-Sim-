@@ -189,7 +189,7 @@ namespace Minnow
 #if DEVELOPMENT_BUILD
             if(testCrew!=null)return TestInput(seq);
 #endif
-            var aim=TableAim(); // Correction for their hand on the shrimp table, degrees.
+            var aim=TableAim(); // Correction for their hand on a sorting table, degrees.
             var cmd=new Command{Seq=seq,Yaw=yaw,Pitch=pitch,HandYaw=aim.Yaw,HandPitch=aim.Pitch};
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             if(netScript){DriveNetTrial(ref cmd);return cmd;}

@@ -174,9 +174,21 @@ namespace Minnow
                 Array.Clear(Inputs,0,6);
                 Check(Ship.Rail<0,what+" stuck at "+Ship.Pose.Phase+" tick "+Ship.Pose.Tick);
             }
+            public int Clean(ulong id) // Stands at the sorting table and throws back what may not be kept. Returns the ticks it took.
+            {
+                Stand(id,NorthboundHull.Sorting);
+                int i=W.Find(id),ticks=0;var hand=new CrabCrew(false);
+                for(;Ship.Back.Count>0;ticks++)
+                {
+                    Check(ticks<6000,"the table is never clean");
+                    Inputs[i]=hand.Step(ticks+1,W.Crew[i],Ship,i,false,false,out _);Run();
+                }
+                Inputs[i]=default;Run();
+                return ticks;
+            }
             public void ToWell(ulong id,int well) // From the sorting table to a latched live well.
             {
-                Stand(id,NorthboundHull.Sorting);Must(id,CrabJob.Sort);
+                Clean(id);Must(id,CrabJob.Sort);
                 Stand(id,NorthboundHull.Intake);Must(id,CrabJob.Lower);
                 Stand(id,NorthboundHull.Receiver);Must(id,CrabJob.Take);
                 Stand(id,NorthboundHull.Well(well));Must(id,CrabJob.Seat);Must(id,CrabJob.Latch);
@@ -210,7 +222,11 @@ namespace Minnow
             t.Hull=Ship(home+new V(0,0,25));
             t.Run(20);Check(ship.Hooks(t.Hull) && !t.Do(1,CrabJob.Recover),"the table must be cleared first");
             // Below with the crab. Only a latched basket gets water and counts.
-            t.Stand(1,NorthboundHull.Sorting);t.Must(1,CrabJob.Sort);
+            t.Stand(1,NorthboundHull.Sorting);
+            Check(ship.Back.Count==CrabTable.Most && !t.Do(1,CrabJob.Sort) && CrabGuide.Hint(ship,0,NorthboundHull.Sorting,false,false).Contains("overboard"),"the throwbacks go first");
+            int picked=t.Clean(1);
+            Console.WriteLine($"      {CrabTable.Most} crab thrown back in {picked/50} s by a script that never misses");
+            Check(ship.Table==20,"every keeper is still there");t.Must(1,CrabJob.Sort);
             Check(t.W.Crew[0].Hands==HandPose.Crate && ship.Table==0 && !ship.Stow(null),"both arms full");
             t.Stand(1,NorthboundHull.Intake);t.Must(1,CrabJob.Lower);
             Check(t.W.Crew[0].Hands==HandPose.Idle,"hands free");
@@ -249,7 +265,7 @@ namespace Minnow
                     // Someone who never saw the pot in the water still sorts what is on the table.
                     var newcomer=w.Crew[1];newcomer.Pos=NorthboundHull.Sorting;
                     new CrabCrew(false).Step(1,newcomer,ship,1,false,false,out var first);
-                    Check(first==CrabJob.Sort,"a missed packet leaves the rail worker waiting");
+                    Check(first==CrabJob.Sort || ship.Back.Count>0 && CrabTable.At(newcomer.Pos),"a missed packet leaves the rail worker waiting");
                 }
                 Check(ticks<12000,$"stuck: rail {ship.Rail} phase {ship.Pose.Phase} table {ship.Table} basket {ship.Live[0].Place} at {w.Crew[0].Pos} and {w.Crew[1].Pos}");
                 if(ship.Rail<0)ship.Ripen();
@@ -305,6 +321,63 @@ namespace Minnow
             Check(ship.Table==20 && Guest().Table==20,"its crab is on the table, also for guests");
         });
 
+        // The hand on the pot table: what it takes, what pinches, and which way things fly.
+        static void NorthboundSorting()=>OnNorthbound(()=>
+        {
+            var t=new CrabTrip(2);var ship=t.Ship;var back=ship.Back;int seq=0;
+            foreach(var (keepers,want) in new[]{(0,0),(1,1),(5,2),(10,3),(20,6)}){back.Load(keepers,3);Check(back.Count==want,keepers+" keepers bring "+back.Count);}
+            t.Stand(1,NorthboundHull.Sorting);var feet=NorthboundHull.Sorting;
+            void One(){back.Load(1,0);back.Strays[0].At=new System.Numerics.Vector2(2.6f,20.2f);back.Strays[0].Yaw=0;} // Its claws point forward.
+            void Look(float x,float f,bool down,int ticks=1) // Model metres on the table.
+            {
+                float s=x-feet.X,z=f-feet.Z-NorthboundHull.Mid;
+                while(ticks-->0)
+                {
+                    t.Inputs[0]=new Command{Seq=++seq,Yaw=MathF.Atan2(s,z)*57.29578f,Keys=down?Buttons.Reel:0,
+                        Pitch=MathF.Atan2(SortTable.Eye-CrabTable.Top-SortTable.Over,MathF.Sqrt(s*s+z*z))*57.29578f};
+                    t.Run();
+                }
+            }
+            NorthboundShip Guest(){int epoch=-1,tick=0;return NorthboundShip.Read(ship.Write(1,1),ref epoch,ref tick);}
+            One();Look(2.6f,20.28f,false);Look(2.6f,20.28f,true);
+            Check(back.Hurt(0) && Guest().Back.Hurt(0) && CrabGuide.Hint(ship,0,feet,false,false).StartsWith("Pinched"),"the claws pinch");
+            Look(3.2f,19.5f,false,80);
+            // From behind. A gentle hand puts it down, a quick one to starboard throws it, and one carried past the rim goes over.
+            One();Look(2.6f,20.12f,false);Look(2.6f,20.12f,true,8);
+            Check(back.Strays[0].Seat==0 && Guest().Back.Strays[0].Seat==0,"held, on every screen");
+            Look(2.6f,20.12f,false,40);Check(back.Count==1,"put down again");
+            One();Look(2.6f,20.12f,false);Look(2.6f,20.12f,true,3);
+            for(int n=1;n<9;n++)Look(2.6f+.05f*n,20.12f,true);
+            Look(3,20.12f,false,90);Check(back.Count==0 && Guest().Back.Count==0,"flicked over the starboard side");
+            One();Look(2.6f,20.12f,false);Look(2.6f,20.12f,true,3);
+            for(int n=1;n<90 && back.Strays[0].At.X<=CrabTable.Right;n++)Look(2.6f+.01f*n,20.12f,true);
+            Look(3.4f,20.12f,false,90);Check(back.Count==0,"carried over the side slowly");
+            // Somebody with their hands full, or who leaves, holds nothing.
+            One();Look(2.6f,20.12f,false);t.W.Crew[0].Patch=1;Look(2.6f,20.12f,true,2);Check(back.Strays[0].Seat<0,"busy with a patch");t.W.Crew[0].Patch=0;
+            Look(2.6f,20.12f,false);Look(2.6f,20.12f,true,2);Check(back.Strays[0].Seat==0,"held");
+            t.Inputs[0]=default;t.W.Leave(1);t.Run();Check(back.Strays[0].Seat<0 && back.Count==1,"a leaver lets go");
+            // One put down against the far rim crawls back, so that a hand fits behind it.
+            One();back.Strays[0].At=new System.Numerics.Vector2(CrabTable.Right-.1f,CrabTable.Aft+.1f);t.Run(50);
+            Check(back.Strays[0].At.X<CrabTable.Right-.29f && back.Strays[0].At.Y>CrabTable.Aft+.29f,"room behind a crab, at "+back.Strays[0].At);
+            // Heavy rolling slides them but never off the table.
+            t.W.Crew[1].Board(NorthboundHull.Brake);back.Load(20,5);var at=back.Strays[0].At;float moved=0;var place=t.Hull.Origin;
+            for(int n=0;n<6000;n++)
+            {
+                t.Hull=new Frame(place,System.Numerics.Quaternion.CreateFromAxisAngle(V.UnitZ,.24f*MathF.Sin(n*.021f)),V.Zero,V.Zero,place);t.Run();
+                Check(back.Count==6 && back.Strays.All(s=>s.At.X>CrabTable.Left && s.At.X<CrabTable.Right && s.At.Y>CrabTable.Aft && s.At.Y<CrabTable.Fore),"off the table at tick "+n);
+                moved=Math.Max(moved,(back.Strays[0].At-at).Length());
+            }
+            Check(moved>.3f,"the roll slides them");
+            // Damaged packets are refused and never throw.
+            byte[] data=ship.Write(1,1);Check(data.Length==NorthboundShip.Bytes+36 && data.Length<500 && Guest()!=null,"full packet "+data.Length);
+            for(int n=0;n<data.Length;n++){int epoch=-1,tick=0;Check(NorthboundShip.Read(data.Take(n).ToArray(),ref epoch,ref tick)==null,"cut at "+n);}
+            foreach(int n in new[]{NorthboundShip.Bytes-2,NorthboundShip.Bytes-1,NorthboundShip.Bytes})
+            {
+                var bad=(byte[])data.Clone();bad[n]=255;int epoch=-1,tick=0;
+                Check(NorthboundShip.Read(bad,ref epoch,ref tick)==null,"broken at "+n);
+            }
+        });
+
         static void NorthboundTrouble()=>OnNorthbound(()=>
         {
             var t=new CrabTrip(2);var ship=t.Ship;
@@ -328,7 +401,7 @@ namespace Minnow
             t.Stand(1,NorthboundHull.Brake);t.Work(1,2,"set");
             t.Run(NorthboundShip.SoakTicks);t.Must(1,CrabJob.Recover);t.Work(1,2,"lift");
             // A basket dropped in a fall stays where it fell. A leaver's stays aboard too.
-            t.Stand(1,NorthboundHull.Sorting);t.Must(1,CrabJob.Sort);
+            t.Clean(1);t.Must(1,CrabJob.Sort);
             t.W.Crew[0].KnockDown();t.Run(1);
             Check(ship.Live[0].Place==BasketPlace.Deck && t.W.Crew[0].Hands==HandPose.Idle,"dropped");
             t.Run(200);t.Must(1,CrabJob.Pickup);t.W.Leave(1);t.Run(1);
