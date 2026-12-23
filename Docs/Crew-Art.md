@@ -143,11 +143,26 @@ checking them pair by pair covers every mix.
 | Bone `mane` | `heads.py` | Carries long hair and the souwester's back brim. The game lifts it, up to 40 degrees, as the head tips up |
 | `nod`, `asked`, `down` | `CrewFigure.cs` | `nod`: how far the head tips down against the chest, degrees. `asked`: the same with room to spare. `down`: how far the eyes roll down to make up for it. Bodies whose `Beard` is above 0 have little neck. They keep the head level when they look down, tip it back to open the mouth, and stop at 46 degrees back so that long hair stays out of the clothes |
 | `rest.y` in `Arm` | `CrewFigure.cs` | Lowest a hanging wrist goes, .29 metre, so gloves stay above the deck in a crouch |
+| `squat` | `CrewFigure.cs` | How deep a body crouches: hip height against .8 metre, times .7 for bodies whose hips are lower than that. Short legs that go deeper fold their knees above the hips and turn shorts and hems inside out. The back then leans 26 degrees in all; further, and vests and bibs fold into themselves |
+| `pit` in `weights` | `bodies.py` | Way from an arm to the ribs. Cloth on that side of the armpit stays with the chest, so a raised arm doesn't push it out through a life vest |
+| `k` for `shorts`, `johns` | `bodies.py` | On the two short bodies these follow the shin, which the boot is on too, so a boot never comes up through them |
+| `playReach`, `Waving` in `Arm` | `CrewFigure.cs` | Where the hand goes. A wave is .60 of the arm's length out and .62 up, clear of long hair on the widest head |
+| `left`, `d` in `blep` | `heads.py` | Metres from each piece of the tongue to its tip. The last 85 mm narrow to a round end, which has to look round when it points at you |
+| `.15 * np.maximum(y, 0)` in `goggles` | `heads.py` | How much lower the bathing cap reaches behind, so it meets the short hair |
 | `brim` | `CrewFigure.cs` | True under the souwester and the captain's cap, which sit low in front. Eyebrows never rise or tilt there |
 | `leg`, `k`, `left` in `weights` | `bodies.py` | Share of a thigh, of a shin, and of the left leg in cloth below the waist. A coat has its own, so its tail neither splits on a step nor goes through the deck |
 
 The numbers marked CrewFigure in `fit.py` are copies of the ones in the game. Change them in both.
-Boots, coat tails and arms are not in `fit.py`. The `CrewLookImage` test photographs them.
+Legs bend in `fit.py` as they do in the game. Boots, hems and arms are not measured, so after changing them look at pictures of a crouch and a wave from all sides. The `CrewFit` play test takes
+them in the game itself, in an editor with a graphics device. Run `Minnow.Editor.CrewFitScene.Make` first, then each of:
+
+| Test | What it photographs |
+|---|---|
+| `Minnow.CrewFit.EveryPair` | 90 looks in which every item meets every other, 30 shouting, 60 looking down shouting and 12 crouching |
+| `Minnow.CrewFit.Closer` | Crouched legs from four sides, looking down with the mouth closed, and arms waving or held out, for every body and outfit |
+
+Each writes sheets of pictures and `fit.txt` to the folder it logs as "Crew fit captures in". `fit.txt` says who is on each sheet and
+counts where two pieces cut through each other. It can't see an outfit that cuts itself, so look at the pictures too.
 
 ## Known limits
 

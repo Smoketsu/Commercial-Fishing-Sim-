@@ -272,7 +272,8 @@ def weights(b, bones, piece, part, v):
         w = np.maximum(np.array(d), .004) ** -5.0; w /= w.sum(0); w[w < .04] = 0; w /= w.sum(0); W = bones["hand" + side][0]; f = ease(.5 - ((v - W) @ unit(bones["hand" + side][1] - W)) / .05)
         return {**{k: q * (1 - f) for k, q in zip(keys, w)}, "forearm" + side: f}
     if side and name in ("sweater", "sleeve", "short"):
-        S, E, W = (bones[k + side][0] for k in ("arm", "forearm", "hand")); d1, d2 = unit(E - S), unit(W - E); a = ease(((v - S) @ d1 + .10) / .13); f = ease(((v - E) @ unit(d1 + d2) + .05) / .10); return {"chest": 1 - a, "arm" + side: a * (1 - f), "forearm" + side: a * f}
+        S, E, W = (bones[k + side][0] for k in ("arm", "forearm", "hand")); d1, d2 = unit(E - S), unit(W - E); pit = unit(A(-np.sign(S[0]), 0, 0) - d1 * (d1 @ A(-np.sign(S[0]), 0, 0)))          # pit: out of the arm's underside, towards the ribs
+        a = ease(((v - S) @ d1 + .10 - .9 * np.maximum((v - S) @ pit, 0)) / .13); f = ease(((v - E) @ unit(d1 + d2) + .05) / .10); return {"chest": 1 - a, "arm" + side: a * (1 - f), "forearm" + side: a * f}
     if side:                                                 # boots and flippers; the toe follows the foot however high it stands, the shaft above it stays with the shin
         a = bones["foot" + side][0]; d = (bones["foot" + side][1] - a) * A(1, 1, 0); f = np.maximum(ease((a[2] + .035 - z) / .07), ease(((v - a) @ unit(d) - .055 - .080 * np.clip((z - .13) / .07, 0, 1)) / .06)); return {"shin" + side: 1 - f, "foot" + side: f}
     zc, zs = bones["chest"][0][2], bones["spine"][0][2]; tall = (b.z(1.1) - b.z(.5)) / .6
@@ -285,6 +286,7 @@ def weights(b, bones, piece, part, v):
     if name == "johns": leg = ease((hz + .06 - z) / .05)
     if coat: leg = ease((hz + .02 - z) / (long * .8) + .35) * .92 * (1 - .65 * ease(y / .22))     # its seat hangs from the hips, or the thighs would push it through the deck
     k = .60 * ease((kz - z) / (long * .9) + .8) * ease(y / .16 + .5) if coat else ease((kz - z) / (long * .7) + .5)          # a coat's back hem follows the shins a little, or it goes through the deck when they crouch
+    if name in ("shorts", "johns") and b.wide > .8: k = ease((hz + .02 - z) / (long * .8))          # stubby thighs fold right up in a crouch, so shorts gather down on the boots they hang over
     out = {"chest": c, "spine": s * (1 - c), "hips": (1 - s) * (1 - leg)}
     for t, q in ((".L", left), (".R", 1 - left)): out["thigh" + t] = (1 - s) * leg * q * (1 - k); out["shin" + t] = (1 - s) * leg * q * k
     return out

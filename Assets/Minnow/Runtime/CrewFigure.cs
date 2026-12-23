@@ -62,7 +62,7 @@ namespace Minnow
         HandSign playSign;                                       // Shape of the right hand in rock paper scissors, for one frame. None otherwise.
         Vector3 playReach,playWay,playPalm;                      // Where that hand is from the shoulder in arm lengths, along its fingers, and out of its palm.
         bool frozen;                                             // Freezing spray has caked on.
-        float squat=1;                                           // Hip height against the .8 metre the crouch was made for.
+        float squat=1;                                           // How deep this body crouches: its hip height against .8 metre, and less for short legs, which would fold their knees above the hips.
 
         struct Face
         {
@@ -142,7 +142,7 @@ namespace Minnow
                 palm[s]=Vector3.Cross(along[s],Local(fingers[s,0,0])-Local(fingers[s,3,0])).normalized;
                 if(palm[s].x*(s==0 ? 1:-1)<0)palm[s]=-palm[s];   // Resting palms face the thighs.
             }
-            squat=Local(hips).y/.8f;
+            squat=Local(hips).y/.8f*(Local(hips).y<.8f ? .7f:1);
             // Halfway to the box crew's eye height: near enough to talk to, and still a short one and a tall one.
             size=Mathf.Sqrt(BoxEye/Local(eyes[0]).y);
             blinkAt=Time.time+2+sailor.GetSiblingIndex()*.7f;    // The crew do not blink together.
@@ -233,12 +233,12 @@ namespace Minnow
 
             hips.position+=transform.TransformVector(new Vector3(0,(-.40f*crouch-.012f)*squat,-.05f*crouch));
             float breath=Mathf.Sin(Time.time*1.7f+blinkAt);
-            Turn(spine,Vector3.right,24*crouch);
-            Turn(chest,Vector3.right,14*crouch+.6f*breath);
+            Turn(spine,Vector3.right,16*crouch);             // Any further and the clothes fold into themselves.
+            Turn(chest,Vector3.right,10*crouch+.6f*breath);
             // Less down than up, and a little forward with it, or the chin goes into the collar. A body with little neck keeps its
             // head level, and throws it back to open its mouth, but not so far that long hair goes into the back. The eyes do the rest.
             face=Face.Mix(face,Faces[(int)mood],1-Mathf.Exp(-Time.deltaTime*11));
-            float asked=Mathf.Clamp(pitch,-40,45)*(pitch>0 ? .5f:.7f)-30*crouch; // Tip of the head with room to spare, degrees.
+            float asked=Mathf.Clamp(pitch,-40,45)*(pitch>0 ? .5f:.7f)-22*crouch; // Tip of the head with room to spare, degrees.
             nod=shape.Beard>0 ? Mathf.Clamp(asked,-46,-.9f*face.Jaw-8*crouch):asked;
             down=Mathf.Clamp(Mathf.Clamp(pitch,0,45)*.35f+(asked-nod)*.6f,0,28);
             Turn(head,Vector3.right,nod);
@@ -309,7 +309,7 @@ namespace Minnow
                 float swing=Mathf.Sin(Time.time*7)*.12f;         // Metres the hand travels either way.
                 var shoulder=Local(limb.Upper);
                 float length=limb.UpperLength+limb.LowerLength;  // Of the whole arm, metres.
-                Reach(limb,shoulder+new Vector3(.42f*length+swing,.72f*length,.18f*length),new Vector3(1,-.6f,0));
+                Reach(limb,shoulder+new Vector3(.60f*length+swing,.62f*length,.18f*length),new Vector3(1,-.6f,0)); // Wide of the head, clear of long hair.
                 way=new Vector3(swing*2,1,0).normalized;face=Vector3.forward;
                 curl=grip[side]=0;                               // Open hand, palm to whoever is watching.
             }

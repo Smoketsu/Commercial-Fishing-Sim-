@@ -18,7 +18,7 @@ OUT = Path(__file__).resolve().parents[2] / "Assets/Minnow/Art/Crew"
 SKINS = {"Peach": "f6ab82", "Sunburnt": "f08a68", "Olive": "d0986a", "Tan": "b87848", "Brown": "9a5e3c", "Deep brown": "6e4230"}            # skin tones the game multiplies in
 DYES = {"White": "f4ecdc", "Grey": "a8a49c", "Blond": "e8b85c", "Ginger": "d86a24", "Brown": "7a4a2a", "Black": "33261f", "Seaweed": "4f8a4a"}         # hair colours
 # Triangles for each part of a game model. Parts not named get 500.
-BUDGET = dict(face=3200, lidU=260, eye=420, brow=360, nose=700, lips=600, mouthin=160, teeth=460, gold=140, tongue=260, beard=4600, hair=4600, hat=3400, hatband=400, beanie=1500, beaniecuff=700, pom=700, cap=700, strap=300, goggles=1300,
+BUDGET = dict(face=3200, lidU=260, eye=420, brow=360, nose=700, lips=600, mouthin=160, teeth=460, gold=140, tongue=420, beard=4600, hair=4600, hat=3400, hatband=400, beanie=1500, beaniecuff=700, pom=700, cap=700, strap=300, goggles=1300,
               glass=300, capband=500, crown=1500, peak=500, badge=700, fish=1500, fins=500, fisheye=240, duck=1100, beak=240, duckeye=300, ice=700, neck=300, grips=300, sweater=1500, collar=600, cuff=420, glove=2100, boots=1300,
               bootband=700, soles=560, bib=3600, hem=900, pocket=260, flap=220, patches=320, straps=700, buttons=500, vest=3000, vestband0=460, vestband1=460, buckle0=220, buckle1=220, flippers=2000, ribs=800, ankle=220,
               sleeve=1300, coat=3600, coathem=500, placket=460, coatcollar=700, coatflaps=260, yoke=600, rearpockets=260, johns=1500, shorts=1500, shirt=2800, short=700)
