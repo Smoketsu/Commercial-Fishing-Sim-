@@ -458,7 +458,7 @@ namespace Minnow
             if(launchDrawn && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))HideLaunch();
             bool buoyed=idle && menuScene && evidence==null && !Scouting; // The buoy and its own view are on screen.
             // In port a new report may arrive just before or after its snapshot. Keep the quay up between them.
-            var place=ScreenState==PortView.Waiting && latest.DayClock<0 && board!=null && board.Stage!=TripStage.Sailing?PortView.Desk:ScreenState;
+            var place=ShownScreen;
             if(inlet)inlet.enabled=!buoyed;                             // Off, it gives the sun back. Its coast is far out of sight.
             if(inlet && !buoyed)
             {

@@ -28,7 +28,7 @@ namespace Minnow
         {
             if(AtPier!=inDesk)
             {
-                inDesk=AtPier;ashore=false;section=Stop.Desk;tryKit=RailKit.None;menu=false;EndGrip();jump=false;
+                inDesk=AtPier;ashore=false;section=Stop.Desk;tryKit=RailKit.None;menu=voiceSettings=false;EndGrip();jump=false;
                 if(inDesk) Unlock();
                 else {Lock();yaw=pitch=0;wasLocal=true;atHelm=exterior=false;}
             }
@@ -48,6 +48,7 @@ namespace Minnow
             if(GUILayout.Button("Disconnect",GUILayout.Width(110))) net.Shutdown();
             GUILayout.EndHorizontal();
             JoinCodeRow();
+            if(!frozen)VoiceLine();
             scroll=GUILayout.BeginScrollView(scroll);
             var b=board;
             GUILayout.Label(latest.Pranks==0?"Rescues only":"Crew pranks on");
@@ -119,7 +120,7 @@ namespace Minnow
                 }
                 OutfitDesk(b);
                 if(GUILayout.Button(voiceSettings ? "Hide voice settings":"Crew voice    /    Enable microphone and set volume")) voiceSettings=!voiceSettings;
-                if(voiceSettings) {GUILayout.Label("Voice transmits only at sea. Hold V for radio.");VoiceControls();}
+                if(voiceSettings) {GUILayout.Label(Keys.Say("Works here and at sea. Voices fade with distance, up to 18 m. Hold V for crew radio."));VoiceControls();}
                 int settled=b.Days.Count-(b.Stage==TripStage.Replay || b.Stage==TripStage.Sailing ? 1:0);
                 if(settled>0)
                 {
