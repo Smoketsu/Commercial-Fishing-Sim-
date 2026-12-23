@@ -5440,7 +5440,7 @@ namespace Minnow
                     if((index==1 || index==3) && belowY<1.8f)
                     {
                         // Up to a swimmer's head, 1.8 m, no rock stands outside the wall that stops boats.
-                        float edge=radius-.08f; // Outermost corner at 1.8 m, m. The slanted edges between corners reach a little farther.
+                        float edge=radius-.10f; // Outermost corner at 1.8 m, m. The slanted edges between corners reach a little farther.
                         nose=Min(nose,outerY<=1.8f?edge:previous+(edge-previous)*(outerY-belowY)/(1.8f-belowY));
                         back=Min(back,nose-.055f);
                     }
