@@ -214,7 +214,7 @@ namespace Minnow
             if(loose>0)Row(loose+(loose==1?" loose crate below":" loose crates below"),true);
         }
         const float ShipWidth=316; // Same column as the line kit and voice tiles.
-        float ColumnTop=>IceNow!=null?170:96; // Top of the first readout of the deck, net or longline. The two ice tiles come before it.
+        float ColumnTop=>(IceNow!=null?170:96)+TutorialRoom; // Top of the first readout of the deck, net or longline. The two ice tiles and a tutorial's step come before it.
         float shipColumn;          // Left edge of that column on this screen.
         // One readout of the working deck. y: its top, moved on for the next one.
         void ShipRow(ref float y,string text,bool alarm)

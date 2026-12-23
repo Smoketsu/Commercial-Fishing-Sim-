@@ -140,7 +140,7 @@ namespace Minnow
             float x=w-width-18,y=ColumnTop;
             void Row(string text,Color tint,DeckIcon icon){Tile(x,y,width,32,text,tint,icon,16);y+=37;}
             var self=latest.Get(Me);var at=latest.Hull.Origin;
-            if(self.Mode==Mode.Helm || self.Mode==Mode.Deck)
+            if((self.Mode==Mode.Helm || self.Mode==Mode.Deck) && (!TipHidden || s.Scared || !s.Powered))
                 Row(SquidGuide.Step(s,seat-1,latest.Pilot==Me,Harbor.Speed(latest.Hull),latest.Anchored==AnchorState.Holding),
                     s.Scared || !s.Powered?honey:seaGlass,DeckIcon.Fish);
             if(summary){Row($"Iced  {s.Iced*SquidRig.Ten} squid    {s.Boxes} boxed",seaGlass,DeckIcon.Ice);return;}

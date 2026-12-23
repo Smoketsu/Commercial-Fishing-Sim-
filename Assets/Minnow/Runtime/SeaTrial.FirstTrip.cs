@@ -12,7 +12,7 @@ namespace Minnow
         TripLessons lessons=new TripLessons(); // How often this player finished each step.
 
         // Rods on Tin Minnow. Other gear has tips of its own.
-        bool Guided=>guideOn && !Deck.Big && Rigged==RailKit.None && IceNow==null;
+        bool Guided=>(guideOn || Teaching) && !Deck.Big && Rigged==RailKit.None && IceNow==null;
         TripStep GuideStep=>FirstTrip.Step(board,latest.DayClock,latest.Fishing,latest.Hull);
         // Fish lying on the deck, not in anyone's hands.
         int LooseFish {get {int n=0;for(int i=0;i<6;i++)if(latest.Fishing.At(i).Phase==RodPhase.Loose)n++;return n;}}
@@ -33,15 +33,15 @@ namespace Minnow
             var step=GuideStep;
             if(lessons.See(step,latest.Epoch,board,latest.Fishing.Hold))PlayerPrefs.SetInt(TipPref,lessons.Marks);
             if(step==TripStep.Ice)step=FirstTrip.Own(step,latest.Pilot==Me,MyRod); // The crew's step is counted, this player's own is shown.
-            return lessons.Known(step)?(TripStep?)null:step;
+            return lessons.Known(step) && !Teaching?(TripStep?)null:step;
         }
         // The next step at sea, one line at the top right. w: screen width in readout units.
         void GuideCard(float w)
         {
-            if(!(NextTip() is TripStep step))return;
+            if(!(NextTip() is TripStep step) || TipHidden)return;
             string tip=FirstTrip.Tip(step,latest.Pilot==Me,latest.Pilot!=0,MyRod,
                 latest.Fishing.Hold,latest.Ice!=0,LooseFish,board!=null && board.Tied,latest.Fishing.Hold.Carrier==Me);
-            if(tip!=null)Tile(w-334,96,316,32,tip,seaGlass,step==TripStep.Ice?DeckIcon.Ice:step==TripStep.Home || step==TripStep.Sell?DeckIcon.Home:DeckIcon.Fish,16);
+            if(tip!=null)Tile(w-334,ColumnTop,316,32,tip,seaGlass,step==TripStep.Ice?DeckIcon.Ice:step==TripStep.Home || step==TripStep.Sell?DeckIcon.Home:DeckIcon.Fish,16);
         }
         // The same step at the desk, or null when there is nothing to say. Call it while the desk is up: NextTip counts the steps.
         string DeskTip()=>NextTip() is TripStep step?FirstTrip.Advice(step,board.Seat(Me)==board.Captain,board.Label(board.Captain)):null;

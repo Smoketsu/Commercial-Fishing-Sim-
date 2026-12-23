@@ -26,6 +26,10 @@ namespace Minnow
         int still;                       // Ticks with power on and the boat not moving.
         int braking;                     // Ticks spent stopping at the end of the path.
         bool netted;                     // The net has been in the water since the path began.
+        public float Pace=Slow;          // Speed when not Fast, metres per second. A tutorial tows and pays out line slower.
+        public bool Still;               // Keep still here until told otherwise. Set by a tutorial.
+        public V? Beside;                // A buoy to bring alongside the longline's roller, world metres. Null for none. Set by a tutorial.
+        bool away;                       // Sailing on to make room, because the buoy is inside her turning circle.
         public bool Fast;                // Travel at Quick. Bends, the net and land ahead still slow her down.
         public float Done {get;private set;}     // How far along the path the boat has come, metres.
         public bool Returning {get;private set;} // Going back to the net's marker instead of along the path.
@@ -111,12 +115,12 @@ namespace Minnow
             bool wide=!wet && braking==0 && Left<3 && last.Length()>Deck.Pick(3,4.5f,7) && V.Dot(last,fore)>0;
             float rest=wide?last.Length():Left;  // Way still to go, metres.
             bool over=rest<3;                    // At the end of the path.
-            float want=Fast && !wet?Quick:Slow;  // Speed wanted, metres per second.
+            float want=Fast && !wet?Quick:Pace;  // Speed wanted, metres per second.
             float turn;                          // Wheel wanted, -1 port to 1 starboard.
             Returning=wet && !net.Pinned && net.Length>(over?net.Shortest:MathF.Max(ComeBack,net.Shortest));
             Holding=wet && (net.Pinned || net.MarkerReady || net.Drive==NetDrive.Recovering);
             Waiting=wet && over && !Holding && !Returning && net.Drive!=NetDrive.Paying;
-            if(Holding || Waiting){want=0;turn=0;}
+            if(Holding || Waiting || Still){want=0;turn=0;}
             else if(Returning)
             {
                 V to=f.Local(net.Top(0))-NetGear.Roller;to.Y=0; // Marker seen from the net roller, deck metres.
@@ -128,6 +132,14 @@ namespace Minnow
                     want=to.Z<-1?-.5f:Math.Clamp(to.Z*.16f,.15f,Slow);
                 }
             }
+            else if(Beside!=null)
+            {
+                V to=f.Local(Beside.Value)-LineRig.Guide;to.Y=0; // Buoy seen from the line roller, deck metres.
+                float range=to.Length(),off=MathF.Atan2(to.X+1.8f,to.Z); // Metres to it, and radians to turn to pass 1.8 m outside it.
+                if(range<14 && MathF.Abs(off)>.9f)away=true;else if(range>28)away=false;
+                turn=away?0:Math.Clamp(off*3.2f,-1,1);
+                want=away || range>20?Slow:range>8?1.4f:.6f;
+            }
             else if(over && wet)turn=Circle(speed,f); // The path is done and the net is going out. Ring to port.
             else
             {
@@ -137,7 +149,7 @@ namespace Minnow
                 V after=Point(Done+2*look)-Point(Done+look); // The path beyond that place.
                 float bend=after.LengthSquared()<1?0:Danger.Delta(Soundings.Bearing(after),f.Heading);
                 float sharp=Math.Clamp((MathF.Max(MathF.Abs(off),MathF.Abs(bend))-20)/40,0,1); // 0 straight on, 1 a hard turn.
-                want=MathF.Min(want+(Slow-want)*sharp,MathF.Max(.5f,MathF.Sqrt(2*Deck.Pick(.3f,.15f,.1f)*rest)));
+                want=MathF.Min(want+(Pace-want)*sharp,MathF.Max(.5f,MathF.Sqrt(2*Deck.Pick(.3f,.15f,.1f)*rest)));
                 if(over)
                 {
                     want=turn=0;braking++;
@@ -171,7 +183,8 @@ namespace Minnow
 
         // What the crew reads while she steers herself.
         public string Status(NetGear net)=>Holding?(net!=null && net.MarkerReady?"Autopilot · Marker alongside, hook it":"Autopilot · Holding still for the net"):
-            Returning?"Autopilot · Going back to the net marker":
+            Still?"Autopilot · Holding still":
+            Returning || Beside!=null?"Autopilot · Going back to the marker":
             Waiting?"Autopilot · Holding still, pay out more net":
             Left<3 && netted?"Autopilot · Circling the fish":$"Autopilot · {Left:F0} m to go";
         // Words for the end of a path, or null when there is nothing to tell.

@@ -179,16 +179,10 @@ namespace Minnow
             // A scripted test host accepts players from this PC only.
             if(testCrew!=null && host)transport.ConnectionData.ServerListenAddress="127.0.0.1";
 #endif
+            tutorial=null;
             if(company!=null) Moor(false);
-            else if(host && dynamicPractice)
-            {
-                Moor(true);sim.EnableGrounds(practiceSeed);
-                if(squidPractice) // Starts on a ground, so the lesson is the lamps and lines and not the way there.
-                {
-                    vessel.body.position=SquidGround.All[0].Point.U()+Vector3.up*vessel.FloatHeight;previous=vessel.Pose;
-                }
-            }
-            else {vessel.ResetAtSea(host);previous=vessel.Pose;}
+            else if(host)StartPractice(asked);
+            else {vessel.ResetAtSea(false);previous=vessel.Pose;}
 #if DEVELOPMENT_BUILD
             if(host && netScript)transport.SetConnectionData("127.0.0.1",udp,"127.0.0.1");
 #endif
@@ -265,8 +259,7 @@ namespace Minnow
             if (!net.IsHost || company!=null || returnClock.Active) return;
             if(sim.Risk.Enabled!=0) ocean.Set(0,1,0);
             ClearPower();sim.Leave(PracticeId); sim.Reset();
-            if(dynamicPractice){Moor(true);sim.EnableGrounds(practiceSeed);}
-            else {vessel.ResetAtSea(true);previous=vessel.Pose;}
+            StartPractice(tutorial?.Kind); // A tutorial starts over.
             ocean.Settle();
             epoch++;
         }
@@ -312,7 +305,7 @@ namespace Minnow
                 StowLine(company!=null && company.Left<=1);StowHaul(company!=null && company.Left<=1);StowSquid(company!=null && company.Left<=1);StowShip();
                 FreezeTrip();
                 sim.Tick(commands,previous,pose,ocean);
-                StepLine(pose);StepHaul(pose);StepSquid(pose);
+                StepLine(pose);StepHaul(pose);StepSquid(pose);StepTutorial(pose);
                 previous=pose;
                 SetFront();
                 if(company==null && sim.Risk.End!=Loss.None)

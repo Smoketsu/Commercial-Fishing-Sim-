@@ -53,11 +53,11 @@ namespace Minnow
                 yield return new WaitForSecondsRealtime(3); // Shader warm-up in the second window.
                 ResetTrial();
                 yield return new WaitForSecondsRealtime(1);
-                DrillPlace(IceStrait.P(1560,780),340); // Open water, wind on the starboard bow.
+                PutBoat(IceStrait.P(1560,780),340); // Open water, wind on the starboard bow.
                 yield return new WaitForSecondsRealtime(12);
                 DrillNote("grown",sim.Ice.Deposited.ToString());
                 yield return DrillPicture("Open water");
-                DrillPlace(Harbor.Berth,0); // Nothing freezes on here, so both windows can settle on the same figures.
+                PutBoat(Harbor.Berth,0); // Nothing freezes on here, so both windows can settle on the same figures.
                 int guest=sim.Find(latest.B.Id); // Crew slot of the guest.
                 int roof=Array.FindIndex(BoatIce.Plan.Patches,p=>Math.Abs(p.S)<BoatIce.Plan.Half(p.F)); // Its ice lands on deck.
                 sim.Ice.Place(roof,2*BoatIce.Plan.Bite);sim.Ice.Strike(roof);

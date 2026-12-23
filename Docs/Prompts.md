@@ -26,7 +26,7 @@ How every prompt and readout looks at sea and on the quay, and how to write a ne
 | Middle | What your keys do now |
 | Top middle | Danger: two lines at most, the worst first |
 | Top left | The clock, the way home when it is time to go, and the net |
-| Top right | The next step of your job |
+| Top right | The next step of your job. In a [tutorial](Tutorials.md), its step |
 | While Tab is held | Money, weights and counts |
 
 ## Danger lines
