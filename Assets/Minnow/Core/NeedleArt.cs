@@ -477,6 +477,8 @@ namespace Minnow
             return Mix(exposed,.35f,dry);
         }
 
+        public int FoldedStrips {get;private set;} // Wet strips drawn although they fold over or step too far. Tests want none.
+
         // a,b are island beach profiles. wet is the incoming mineral key.
         // length is the chart interval length, m.
         void TuffWet(Station a,Station b,string wet,float length)
@@ -484,16 +486,17 @@ namespace Minnow
             wet=Tide;
             TuffBeachGrade(a);
             TuffBeachGrade(b);
-            int n=MaxI(1,(int)Ceiling(length/1.43f)); // Short wash interval count.
+            float left=TuffWetHeight(a.Edge,a.Along,a.Loop); // First wet elevation, m.
+            float right=TuffWetHeight(b.Edge,b.Along,b.Loop); // Last wet elevation, m.
+            left=Min(left,Max(.1f,a.Toe.Y-.085f));
+            right=Min(right,Max(.1f,b.Toe.Y-.085f));
+            const float step=.795f; // Largest height difference across one interval, m.
+            int n=MaxI((int)Ceiling(length/1.43f),(int)(Abs(right-left)/step)+1); // Short wash interval count.
             var lower=new V[n+1]; // Intermediate wet boundary, m.
             var upper=new V[n+1]; // Upper stain boundary, m.
             var baseline=new V[n+1]; // Straight upper row reference, m.
             var lowerLine=new V[n+1]; // Straight lower row reference, m.
             var lift=new float[n+1]; // Requested stain edge disturbance, m.
-            float left=TuffWetHeight(a.Edge,a.Along,a.Loop); // First wet elevation, m.
-            float right=TuffWetHeight(b.Edge,b.Along,b.Loop); // Last wet elevation, m.
-            left=Min(left,Max(.1f,a.Toe.Y-.085f));
-            right=Min(right,Max(.1f,b.Toe.Y-.085f));
 
             // s is an ordered shoreline profile. h is a wash elevation, m.
             V Contact(Station s,float h)
@@ -522,6 +525,7 @@ namespace Minnow
 
             int middle=n/2; // Central contact fan division.
             float amount=1; // Retained small-scale stain relief.
+            bool good=false; // Whether every face of the strip looks out to sea.
             for(int pass=0;pass<10;pass++) // pass is an orientation validation sweep.
             {
                 if(pass==9)amount=0;
@@ -530,7 +534,7 @@ namespace Minnow
                     upper[i]=baseline[i]+Y*(amount*lift[i]);
                     lower[i]=lowerLine[i]+Y*(amount*.5f*lift[i]);
                 }
-                bool good=TuffShoreFacing(a.Wet,b.Wet,lower[middle]) &&
+                good=TuffShoreFacing(a.Wet,b.Wet,lower[middle]) &&
                           TuffShoreFacing(upper[middle],b.Toe,a.Toe); // Central fan validity.
                 for(int i=0;i<n && good;i++) // i is a candidate wash interval.
                 {
@@ -544,11 +548,12 @@ namespace Minnow
                         good=good && TuffShoreFacing(p,q,r) && TuffShoreFacing(p,r,s);
                     else
                         good=good && TuffShoreFacing(p,q,s) && TuffShoreFacing(q,r,s);
-                    if(Abs(s.Y-r.Y)>.795f)good=false;
+                    if(Abs(s.Y-r.Y)>step)good=false;
                 }
                 if(good)break;
                 amount*=.5f;
             }
+            if(!good)FoldedStrips++;
 
             // mat is a shoreline key. p,q,r are ordered visible corners, m.
             void ShoreFace(string mat,V p,V q,V r)
@@ -1129,6 +1134,9 @@ namespace Minnow
                 head[i]=-1;
             }
 
+            // f is a wall triangle. True while one of its corners is displaced.
+            bool Moved(TuffFacet f)=>scale[f.A]+scale[f.B]+scale[f.C]>0;
+
             // i is an incident triangle index.
             void Bounds(int i)
             {
@@ -1205,7 +1213,7 @@ namespace Minnow
                     }
                     bucket.Add(i);
                 }
-                if(scale[f.A]+scale[f.B]+scale[f.C]>0)Schedule(i);
+                if(Moved(f))Schedule(i);
             }
 
             while(work.Count>0)
@@ -1213,13 +1221,13 @@ namespace Minnow
                 int i=work.Dequeue(); // Face awaiting final validation.
                 pending[i]=false;
                 TuffFacet f=mesh.Faces[i]; // Current face.
-                if(scale[f.A]+scale[f.B]+scale[f.C]<=0)continue;
+                bool moved=Moved(f); // A face back at its original place can still cross one that is not.
                 V a=mesh.Vertices[f.A].Point,b=mesh.Vertices[f.B].Point,
                   c=mesh.Vertices[f.C].Point; // Proposed corners, m.
                 V after=V.Cross(b-a,c-a); // Proposed double area, square m.
                 float area=original[i].LengthSquared(); // Original squared double area, m4.
-                if(V.Dot(original[i],after)<.095f*area ||
-                   after.LengthSquared()<.012f*area)
+                if(moved && (V.Dot(original[i],after)<.095f*area ||
+                   after.LengthSquared()<.012f*area))
                 {
                     Retreat(f,.47f);
                     continue;
@@ -1246,6 +1254,7 @@ namespace Minnow
                            low[i].Y>high[j].Y || high[i].Y<low[j].Y ||
                            low[i].Z>high[j].Z || high[i].Z<low[j].Z)continue;
                         TuffFacet g=mesh.Faces[j]; // Potential opposing rock face.
+                        if(!moved && !Moved(g))continue; // The original wall stands as it was.
                         if(!TuffCrosses(mesh,f,g))continue;
                         Retreat(f,.4f);
                         Retreat(g,.4f);
