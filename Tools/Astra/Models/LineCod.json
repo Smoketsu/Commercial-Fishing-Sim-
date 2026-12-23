@@ -1,0 +1,15 @@
+{
+  "requests": [
+    "No request of its own: made by hand from PackingCod.py."
+  ],
+  "tris": 14000,
+  "stats": {
+    "triangles": 13872,
+    "width_m": 0.207,
+    "depth_m": 0.72,
+    "height_m": 0.136,
+    "base_z_m": 0.0,
+    "texture_used": 0.487
+  },
+  "by_hand": "Made by hand from PackingCod: finished side mirrored, 0.72 m, own proportions, smaller eye and barbel, relaxed fins, finer markings."
+}
