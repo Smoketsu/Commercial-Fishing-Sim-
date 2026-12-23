@@ -115,18 +115,18 @@ static class EngineeringBench
             if((t==410 || t==810) && emergency)
             {
                 w.Crew[engineer].Pos=Danger.Seam(t==410?1:2);
-                keys[engineer].Keys=Buttons.Work|Buttons.Brace;
             }
-            if((t==560 || t==960) && emergency)
+            if((t>=410 && t<710 || t>=810 && t<1110) && emergency)RepairHand.Seal(ref keys[engineer],w,engineer);
+            if((t==710 || t==1110) && emergency)
             {
-                Assert(w.Crew[engineer].Patch==0,"Repair");actions++;keys[engineer].Keys=0;
+                Assert(!w.Risk.Water.Open(t==710?1:2),"Repair");actions++;keys[engineer]=default;
             }
             if(t==1100)Do(drum,1,Switch.Brake);
             if(t==1150 && emergency && !prepare)Do(engineer,0,Switch.TripReset);
             if(t==1300 && emergency)Do(runner,2,Switch.Inspect);
             if(t==1310 && emergency)Do(runner,2,Switch.Resume);
             if(t==1400)w.Crew[engineer].Board(Deck.Hatch);
-            if(t>960 && emergency && drained<0 && w.Risk.Water.Total==0)
+            if(t>1110 && emergency && drained<0 && w.Risk.Water.Total==0)
             {drained=t;Do(engineer,0,Switch.PumpOff);}
             if(t==2200)w.Crew[engineer].Board(Deck.Hatch);
             // Scripted distance transitions, not player movement observations.

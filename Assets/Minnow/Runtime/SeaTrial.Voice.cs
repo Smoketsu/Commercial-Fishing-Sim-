@@ -27,6 +27,38 @@ namespace Minnow
         float lastMotion,radioUntil,transmitUntil,meterDb=-80;
         bool wasLive,previousRadio,voicePanelOpen;
         Vector2 micScroll;
+        const float SoundDb=-70;    // dB. Louder than this proves the mic delivers sound. Silence measures -80.
+        bool micTried;              // This connection already turned the mic on, or left it off, as last time.
+        bool micHeard;              // The open mic has delivered sound at least once.
+        float micSilent;            // Seconds measured from the open mic without any sound yet.
+        float micNotice;            // Unscaled time until which a crew member is told that their mic is off.
+        int voiceShown=-9;          // Frame that last drew the voice settings. The mic is only tested while they show.
+        // Saved choice: the player turned the mic on and has not turned it off since.
+        bool MicWanted
+        {
+            get=>PlayerPrefs.GetInt(Pref+"mic",0)!=0;
+            set=>PlayerPrefs.SetInt(Pref+"mic",value?1:0);
+        }
+        // Speech is carried at sea and in port, but not while syncing, recovering or stopped by a failed save.
+        bool CanTalk=>ScreenState==PortView.Sailing || ShownScreen==PortView.Desk && latest.DayClock==-1;
+        bool MicSilent=>!micHeard && micSilent>4;
+        // Test runs must never open a real microphone.
+        bool Scripted
+        {
+            get
+            {
+#if DEVELOPMENT_BUILD
+                if(testCrew!=null || groundsCrew!=null || lineDrill!=null || netCrew!=null || shipDrill!=null || crabDrill!=null || iceDrill)return true;
+#endif
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                if(netScript)return true;
+#endif
+#if UNITY_EDITOR
+                if(stormTake)return true;
+#endif
+                return Application.isBatchMode || evidence!=null;
+            }
+        }
         bool Radiocall=>Time.unscaledTime<radioUntil;
         bool RadioKey=>Keyboard.current!=null && Keyboard.current.vKey.isPressed;
 
@@ -38,11 +70,11 @@ namespace Minnow
                 threshold=Mathf.Clamp(PlayerPrefs.GetInt(Pref+"threshold",VoiceInput.DefaultThreshold),-65,-30);
             }
             inputs=Microphone.devices ?? Array.Empty<string>();
-            if(device!=null && Array.IndexOf(inputs,device)<0)StopMic("Input disconnected. Select a microphone.");
+            if(!string.IsNullOrEmpty(device) && Array.IndexOf(inputs,device)<0)StopMic("Input disconnected. Select a microphone.");
         }
         void SelectInput(string name)
         {
-            bool resume=capture;
+            bool resume=capture || MicWanted; // Also when the last mic failed.
             StopMic();
             preferredMic=name;
             PlayerPrefs.SetString(Pref+"input",name);
@@ -50,6 +82,7 @@ namespace Minnow
         }
         void StartMic()
         {
+            if(Scripted)return;
             RefreshInputs();
             device=VoiceInput.Resolve(inputs,preferredMic);
             if(device==null){voiceHint="Select an available microphone.";return;}
@@ -63,9 +96,7 @@ namespace Minnow
                 if(!capture || capture.frequency<8000 || capture.frequency%50!=0 || capture.channels<1)
                 {StopMic("Could not open this input. Check microphone access or select another.");return;}
                 microphoneFrame=new float[capture.frequency/50*capture.channels];
-                preferredMic=device;
-                PlayerPrefs.SetString(Pref+"input",device);
-                readHead=lastPosition=0;lastMotion=Time.unscaledTime;voiceHint="";
+                readHead=lastPosition=0;lastMotion=Time.unscaledTime;voiceHint="";micHeard=false;micSilent=0;
             }
             catch(Exception e){StopMic(e.Message);}
         }
@@ -82,9 +113,14 @@ namespace Minnow
         }
         void CaptureVoice()
         {
-            bool panel=menu && voiceSettings;
+            bool panel=Time.frameCount-voiceShown<=1; // The voice settings are on screen. OnGUI runs after this.
             if(panel && !voicePanelOpen)RefreshInputs();
             voicePanelOpen=panel;
+            if(!micTried)
+            {
+                micTried=true;
+                if(MicWanted)StartMic();
+            }
             if(!capture)
             {
                 if(device!=null)StopMic("Input disconnected. Check crew voice settings.");
@@ -97,9 +133,9 @@ namespace Minnow
             if(end>=0 && end!=lastPosition){lastPosition=end;lastMotion=now;}
             if(now-lastMotion>2){StopMic("No input data. Check the device and enable it again.");return;}
             bool radio=RadioKey;
-            bool live=Application.isFocused && !menu && !wheel && ScreenState==PortView.Sailing &&
+            bool live=Application.isFocused && !panel && !menu && !wheel && CanTalk &&
                 !latest.RecoveryClock.Active && (latest.Get(Me).Mode!=Mode.Ghost || radio);
-            // A menu meter is local only. Never send a partial frame or onset
+            // The settings meter is local only. Never send a partial frame or onset
             // recorded before a focus, privacy, route or trip boundary.
             if(end<0 || !live || !wasLive || radio!=previousRadio || voiceEpoch!=latest.Epoch)
             {
@@ -117,6 +153,8 @@ namespace Minnow
                 ready-=frame;
                 inputVoice.Measure(microphoneFrame,capture.channels);
                 meterDb=Mathf.Max(inputVoice.LevelDb,meterDb-1.2f);
+                if(inputVoice.LevelDb>SoundDb)micHeard=true;
+                else if(!micHeard)micSilent+=.02f; // One frame is 20 ms.
                 if(!live)continue;
                 var data=inputVoice.Packet(radio,threshold,out var onset);
                 if(data==null)continue;
@@ -127,7 +165,7 @@ namespace Minnow
         }
         public void RouteSpeech(ulong sender,int seen,int sequence,bool radio,byte[] data)
         {
-            if(!net.IsServer || !Sailing || local==null || epoch!=seen || data==null ||
+            if(!net.IsServer || !(Sailing || AtQuay) || local==null || epoch!=seen || data==null ||
                 data.Length!=Speech.Samples || sender==0) return;
             int slot=sim.Find(sender);
             if(slot<0 || (sim.Crew[slot].Mode==Mode.Ghost && !radio)) return;
@@ -151,7 +189,7 @@ namespace Minnow
         }
         public void Listen(ulong sender,int seen,int sequence,bool radio,byte[] data)
         {
-            if(local==null || sender==Me || seen!=latest.Epoch || ScreenState!=PortView.Sailing ||
+            if(local==null || sender==Me || seen!=latest.Epoch || !CanTalk ||
                 latest.Get(sender).Id==0 || data==null || data.Length!=Speech.Samples) return;
             var l=Speaker(sender);
             if(l.Muted) return;
@@ -182,14 +220,14 @@ namespace Minnow
         }
         void ResetComms()
         {
-            StopMic();voicePanelOpen=false;
+            StopMic();voicePanelOpen=micTried=voiceSettings=false;micNotice=0;
             foreach(var l in speakers.Values) StopSpeaker(l);
             speakers.Clear();traffic.Clear();lastCall.Clear();marks.Clear();wheel=false;
             voiceSequence=0;radioUntil=transmitUntil=0;
         }
         void VoiceFrame()
         {
-            bool active=ScreenState==PortView.Sailing;
+            bool active=CanTalk;
             retired.Clear();radioUntil=0;
             foreach(var item in speakers)
             {
@@ -211,10 +249,48 @@ namespace Minnow
             }
             foreach(ulong key in retired) speakers.Remove(key);
             CaptureVoice();
+            if(micNotice==0 || voiceEpoch!=latest.Epoch)micNotice=Time.unscaledTime+20; // On joining and on each departure.
             voiceEpoch=latest.Epoch;
+        }
+        // Counts the crew who would hear this player now. radio: over the radio, else by distance.
+        // others: everyone else connected.
+        int Hearers(bool radio,out int others)
+        {
+            var self=latest.Get(Me);
+            int near=0;others=0;
+            for(int i=0;i<6;i++)
+            {
+                var peer=latest.At(i);
+                if(peer.Id==0 || peer.Id==Me || peer.Id==PracticeId)continue;
+                others++;
+                if(Speech.CanHear(self,peer,latest.Hull,radio))near++;
+            }
+            return near;
+        }
+        // Whether this player's mic works and who is in reach. tint: honey needs attention, green is being sent.
+        string MicStatus(out Color tint)
+        {
+            tint=honey;
+            if(!capture)return "Mic off";
+            if(Time.frameCount-voiceShown<=1)return "Mic on · Muted while settings are open";
+            if(MicSilent)return "Mic on · No sound from it";
+            bool sending=wasLive && !wheel && Application.isFocused && Time.unscaledTime<transmitUntil;
+            tint=sending?seaGlass:paper;
+            if(!sending)return latest.Get(Me).Mode==Mode.Ghost?"Mic on · Hold V to talk":"Mic on";
+            int near=Hearers(previousRadio,out _);
+            return (previousRadio?"Radio · ":"Speaking · ")+(near==0?"Nobody in reach":near+" in reach");
+        }
+        // Mic state and current talkers in one line, for the desk, where the readouts are hidden.
+        void VoiceLine()
+        {
+            string line=MicStatus(out _);
+            foreach(var pair in speakers)
+                if(!pair.Value.Muted && pair.Value.Source && Time.unscaledTime<pair.Value.Heard)line+="    /    "+NameOf(pair.Key)+" talking";
+            GUILayout.Label(line);
         }
         void VoiceControls()
         {
+            voiceShown=Time.frameCount;
             if(preferredMic==null)RefreshInputs();
             micScroll=GUILayout.BeginScrollView(micScroll);
             GUILayout.BeginHorizontal();
@@ -225,26 +301,36 @@ namespace Minnow
             if(inputs.Length==0)GUILayout.Label("No inputs found. Connect a mic and refresh.");
             if(selected==null && !string.IsNullOrEmpty(preferredMic))
                 GUILayout.Label("Unavailable · "+preferredMic);
+            if(inputs.Length>0 && GUILayout.Toggle(selected=="","System default") && selected!="")
+                SelectInput("");
             foreach(string name in inputs)
             {
                 if(GUILayout.Toggle(name==selected,name) && name!=selected)
                     SelectInput(name);
             }
-            if(capture || selected!=null)
+            // Both choices are remembered for the next game. Off works even when the mic failed or is gone.
+            bool wanted=MicWanted;
+            if(!capture && selected!=null && GUILayout.Button(wanted ? "Try the microphone again":"Enable microphone"))
             {
-                if(GUILayout.Button(capture ? "Turn microphone off":"Enable microphone"))
-                {
-                    if(capture)StopMic();else StartMic();
-                }
+                MicWanted=true;
+                StartMic();
+            }
+            if((capture || wanted) && GUILayout.Button("Turn microphone off"))
+            {
+                MicWanted=false;
+                StopMic();
             }
             if(voiceHint.Length>0)GUILayout.Label(voiceHint);
             if(capture)
             {
-                GUILayout.Label("Local test · muted while this menu is open");
+                GUILayout.Label("Mic test · nobody hears you while these settings are open");
                 var bar=GUILayoutUtility.GetRect(1,12,GUILayout.ExpandWidth(true));
                 Solid(bar.x,bar.y,bar.width,bar.height,deep);
                 Solid(bar.x,bar.y,bar.width*Mathf.InverseLerp(-80,0,meterDb),bar.height,meterDb>=threshold?seaGlass:paper);
                 Solid(bar.x+bar.width*Mathf.InverseLerp(-80,0,threshold),bar.y,2,bar.height,honey);
+                GUILayout.Label(MicSilent ? "No sound from this mic. Check its mute switch, pick another, or allow desktop apps to use it in Windows microphone privacy settings.":
+                    !micHeard ? "Say something.":
+                    meterDb>=threshold ? "Loud enough to be sent.":"Talk normally. The bar must pass the yellow line to be sent.");
             }
             GUILayout.Label($"Nearby voice threshold   {threshold} dB");
             int db=Mathf.RoundToInt(GUILayout.HorizontalSlider(threshold,-65,-30));
@@ -266,16 +352,16 @@ namespace Minnow
         void VoiceHud(float width)
         {
             int line=0;
-            if(!capture && voiceHint.Length>0 && !menu)
+            Hearers(false,out int others);
+            if(!capture && !menu && (voiceHint.Length>0 || others>0 && Time.unscaledTime<micNotice))
             {
-                Tile(width-314,16,298,34,"Mic off · F1 crew voice",honey,DeckIcon.Alert,17);
+                Tile(width-314,16,298,34,AtPier?"Mic off · Esc  Crew voice":"Mic off · F1  Crew voice",honey,DeckIcon.Alert,17);
                 line++;
             }
             if(capture)
             {
-                bool tx=wasLive && !wheel && Application.isFocused && Time.unscaledTime<transmitUntil;
-                Tile(width-314,16,298,34,tx?(previousRadio?"Sending · Radio":"Speaking · Nearby"):"Mic on",tx?seaGlass:paper,
-                    tx && previousRadio?DeckIcon.Radio:DeckIcon.Speaker,17);
+                string state=MicStatus(out var tint);
+                Tile(width-314,16,298,34,state,tint,previousRadio?DeckIcon.Radio:DeckIcon.Speaker,17,Mathf.InverseLerp(-80,0,meterDb));
                 line++;
             }
             foreach(var pair in speakers)

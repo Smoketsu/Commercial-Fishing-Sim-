@@ -6,7 +6,7 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     // What a scripted player is trying to do right now.
-    internal enum TestJob { Wait, Drown, Catch, Stow }
+    internal enum TestJob { Wait, Swim, Catch, Stow }
 
     // One scripted player for the company game. It sees only what a real player's game receives, and answers
     // with the same movement keys and fish requests. It has no way to change the rules or another player.
@@ -34,7 +34,7 @@ namespace Minnow
             Act=null;OpenIce=false;
             var cmd=new Command{Seq=seq};
             if(self.Mode!=Mode.Deck || Job==TestJob.Wait)return cmd; // In the water it just floats.
-            if(Job==TestJob.Drown)
+            if(Job==TestJob.Swim)
             {
                 // The gap in the stern rail is narrow, so line up with it first.
                 Walk(ref cmd,self,new V(0,0,Abs(self.Pos.X)<.05f?-7:-4.4f));

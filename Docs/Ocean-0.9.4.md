@@ -2,6 +2,61 @@
 
 Branch `feature/0.9.4-ocean` starts at integrated main `7ad96af66b6cd133ce7b7f4d87fa047f600df93b`. Target Unity 6000.0 LTS HDRP 17.0.x on Windows. Use matching builds on all PCs. The standalone ocean branch uses protocol 15. Preserve the current integrated protocol for net testing. CFY4 and packet sizes are unchanged. This is an isolated integration candidate.
 
+## Water color and storm clearing
+
+Wave heights are unchanged, so boats float and handle as before in steady weather. In presets and drills the swell now takes longer to drop after a storm.
+
+**Water.** HDRP's default scattering returned about 1% of the light and no red, so the sea was close to black anywhere it did not mirror the sky. `Sailing.asset` gets these fields at their defaults without regenerating the scene:
+
+| Field in `OceanSettings` | Default | What it does |
+| --- | --- | --- |
+| `waterColor` | .045, .16, .175 | Color of light coming back out of the water. |
+| `waterGlow` | .30, .75, .80 | How much of it shows everywhere (x), on high water (y) and on steep crests (z). |
+| `foamShare` | .65 | Share of whitecaps drawn in a full storm. Calm and middle seas keep all of theirs. |
+| `glassCut` | .018 | Roughness added to the surface so it mirrors less like glass. |
+| `settleSeconds` | 12 | Seconds for the swell to fall one sea state after the wind drops. Shelter from land still uses `blendSeconds`. |
+| `lightSeconds` | 6 | Seconds for sun, sky, fog and exposure to reach a new weather. |
+
+**Clearing.** Three things jumped. The sky changed type in one frame when a squall was about a quarter over the boat. Reflections and ambient light refreshed every 8 seconds. Weather picked in the F1 tools, or a drill that ended, set the light at once.
+
+- `Ocean.Front(amount, cut)`: `amount` is storm strength 0 to 1, or below 0 for the plain weather. `cut` true shows it at once, for tests and captures. Play passes false, which eases.
+- `Ocean.light`, `gap`, `tint`, `tintGap`, `fade`: the light the weather asks for, how far the screen was from it at the last jump, the same pair for the sun's color, and the share of the gap still showing.
+- `Ocean.Settle()`: shows the sea that is asked for at once. The host calls it when a practice reset, a recovery scene or a trip starts and when a recovery scene ends. Guests call it on the matching new epoch or end, so no storm swell is left over and all boats ride the same water.
+- `StormLight.Cover(sky)`: how much cloud hides the open sky. `StormLight.SkyLift(sky, sunY)`: EV added to the daylight sky.
+- `StormLight.Middle`: the middle weather's sun as a storm strength (.69). The camera now opens up about one stop for it. Before, it got none, so the middle weather looked darker than the storm.
+- `InletView.skySeconds`: the time of day the sun, sky and air show. A recovery scene holds it, and the sky and reflections keep following the weather. Before, they stood still in those scenes until the 8 second refresh, so the water changed color in one frame.
+- `Low` in `InletAir.shader` and `BellAir.shader`: the lowest clouds, as the sine of the angle above the horizon (.04, or 2.3 degrees). The band under it repeated one row of clouds, which drew thin vertical streaks.
+- `InletDaylight.seenLight`, `seenAt`, `drawnLight`, `nextDraw`: the sky's brightness in stops (sky EV plus log2 of the sun's lux) at the last call, when it last changed, the brightness the reflections were last asked to match, and the earliest time to ask again. Reflections refresh after each .07 stops, at most ten times a second, and once more when the sky settles.
+
+**The storm wave.** The big wave that rolls at the boat was a row of 26 stretched white spheres. It is now one crooked breaking crest. `StrikeWave` works out its shape and `StrikeWaveView` draws it with the boat's own foam and water decals. It is only drawn: buoyancy, the hit and its timing are unchanged. [Now and new](Ocean/WaterColor/Storm-wave.jpg), drawn outside Unity.
+
+| In `StrikeWave` | Value | What it does |
+| --- | --- | --- |
+| `Reach` | 24 m | Distance from the boat where the wave first shows and where it is gone. |
+| `Peak` | 1.15 m | Height it lifts the drawn water at full strength. |
+| `Swells`, `Deep` | 9, 9 m | Lifted patches along the crest, and their size across it. |
+| `Rows`, `Foams`, `Lips` | 61, 21, 9 | Foam rows along the crest, points across the white water and points across the falling lip. |
+| `Readings` | 21 | Rows that read the sea's height, in `behind` and `before` the crest. Straight lines join them. |
+| `Above` | .1 m | Height of the foam over the water, so the curved wave does not poke through the flat pieces. |
+| `Water`, `White`, `Lip`, `Valid` | | The lifted patches, the two foam sheets, and which rows have a known sea height. |
+
+- `Step(hull, beam, stem, stern, offset, way, size, clock, sea)`: the boat and its size, metres from the boat to the crest, the direction it rolls (1 is +X), its strength, the time and the drawn sea.
+- Inside `Step`, `strength` fades the ends, `torn` makes parts of the crest break harder, and `Clear` is the distance from the hull, so the wave gives way around the boat and stays off the deck.
+- `StrikeWaveView.shown` eases the wave in and out over a second when it starts or stops close to the boat. `Offset` and `Way` hold where it was while it fades. A moving storm sends one wave: after the hit it rolls on by itself at 9 m/s until it is gone. `HullContact.Lifts` is how many decals the boat's own waves may use.
+
+**Rescue scenes.** Sinking, the tow home and the late return used the same white spheres as foam. `ReturnFoam` now lays strips of the boat's own foam on the water, and `ReturnFoamView` draws them.
+
+- `Strips`, `Rows`, `Across` (6, 12, 5): two arms and one strip astern for the boat and again for the tug, rows along a strip, and points in a row. `Points` are the foam's corners and `Valid` says which rows are drawn.
+- `Step(shot, beam, stem, stern, sea)`: the scene now, the boat's real size at the waterline, and the drawn sea. Sinking draws both sides, and `under` closes the foam over her as she goes down. `Side` is the hull's real half width, from `TowLaunch.Side`, and `Ahead` turns the strips with each hull. A late return draws no wake for the tug, which is hidden.
+- `HullContact.LightFoam()` is public, because these scenes do not run the boat's own wake, which used to be the only thing matching the foam to the light.
+- `ShipView.crest` is down to one hidden sphere. Its paint is still used for swimmers' spray.
+
+**Check the rescue scenes in Unity** with F2, Shift+F2 and Ctrl+F2 on all three boats: foam touches the hull and does not show inside it, and its brightness fits the light.
+
+**Check the storm wave in Unity** with F4 (Drill), from the deck and from outside, on all three boats: no spheres, no foam on the deck, no gap between foam and water, and the wake still draws while it passes.
+
+**Check in Unity.** Compare calm, swell and storm at midday and near sunset. Switch Storm to Calm in F1, and sail out of a moving storm: nothing may jump. Start a sinking (F2) while a storm clears, and watch the late return for 10 seconds: the water may only ease. Calm must look brightest, then swell, then storm, and the horizon must show no upright streaks. Look at a storm near sunset, because `SkyLift` was worked out from typical daylight figures and not measured. Compare frame time during a clearing, because the reflections refresh more often then.
+
 ## Current Unity request | Braking wash, close views and six players
 
 Apply the change following `879ca97` to the integrated project with commercial net practice and the latest SeaTrial controls. Keep the integrated protocol, audio, HUD and ship changes. Use the [ninth reply](Integration-Reply-0.9.4-ocean.md) and original GearWake as the baseline. Keep all earlier recordings intact. Return evidence under `Docs/Ocean/Storm-Integration/Unity/GearWake-Braking/` and append the tested revisions, hardware, Unity/HDRP versions, results and any missing runs to the integration reply.

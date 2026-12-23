@@ -1,5 +1,7 @@
 # 0.9.8 · Tin Minnow HUD and audio
 
+**The readouts have a new look since then. See [on-screen prompts](Prompts.md).** The notes below on panels and icon sizes are history.
+
 **For Unity integration and the 0.9.9 playtest.** Work lives on `feature/0.9.8-hud-audio`. Started at integrated main `f8ca8387e9fc96c48a69c72942ae21a18d7eb756`. During development main incorporated the refit, interactions and inlet. The feature branch was updated against `ed8e6b99c7568ef15e924b836192da9271cd6ad5`. The final comparison base is integrated main `fa268a9e3839e625eb3ad276d7cee54b1ce1d677`, including the revised five-dial helm and breaking crests. Preserve the OverBow regression and keep overwash on the existing filtered spray source. No writes to main or any other feature branch. Keep protocol **16** on all machines even where older README instructions still say 15. No new packets, simulation rules, damage, save schema, deadlines, talent effects or economy changes from this pass.
 
 ## Playtest fix · Microphone choice and voice cutouts

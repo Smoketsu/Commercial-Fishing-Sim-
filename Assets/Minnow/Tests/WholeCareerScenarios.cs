@@ -104,8 +104,8 @@ namespace Minnow
                     ulong peer=(ulong)i+1;
                     bool Do(PortAction action,int a,int b=0,int c=0)=>P.Outfit(peer,P.Book.Revision,action,a,b,c);
                     Training t()=>P.Book.Members[i].Training; // Read again after each order, which replaces the book.
-                    Check(Do(PortAction.Train,((int)t().Focus+1)%4),"locker shut at "+P.Book.Stage);
-                    for(int job=0;job<4;job++)if(t().Rank[job]==0 && t().Points(job)>0)Check(Do(PortAction.Spec,job,i%3,1),"skill");
+                    Check(Do(PortAction.Train,(int)Training.Jobs[(Array.IndexOf(Training.Jobs,t().Focus)+1)%Training.Jobs.Length]),"locker shut at "+P.Book.Stage);
+                    for(int row=0;row<4;row++)if(t().Rank[row]==0 && t().Free(Training.JobOf(row))>0)Check(Do(PortAction.Spec,row,i%3,1),"skill");
                     if(!t().Has(Gear.Boots) && P.Book.Members[i].Wallet>=50)Check(Do(PortAction.Buy,(int)Gear.Boots),"boots");
                     if(!t().Has(Gear.Coat) && P.Book.Members[i].Wallet>=75)Check(Do(PortAction.Buy,(int)Gear.Coat),"coat");
                 }

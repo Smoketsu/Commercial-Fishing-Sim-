@@ -25,7 +25,7 @@ namespace Minnow
             foreach(Installation item in Enum.GetValues(typeof(Installation)))
                 Check(p.TestGear(item,false) && !p.Book.Trade.Owns(item),"remove "+item);
             Check(p.TestCrew() && p.Book.Members.All(m=>m.Training.Has(Gear.Boots) && m.Training.Has(Gear.Coat) &&
-                Enumerable.Range(0,4).All(j=>m.Training.Level(j)==20)),"crew");
+                Training.Jobs.All(j=>m.Training.Level((int)j)==20)),"crew");
 
             // Topping up a company that pays out every day must stop before the save would be refused.
             var rich=Tester(6);bool refused=false;

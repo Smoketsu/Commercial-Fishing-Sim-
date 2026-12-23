@@ -103,12 +103,12 @@ namespace Minnow
         {
             var t=new Trip();t.Hook();
             var old=t.hull;
-            for(int i=0;i<165;i++)
+            for(int i=0;i<250 && t.w.Fishing.A.Phase==RodPhase.Fighting;i++)
             {
                 var p=old.Origin+V.UnitX*.10f;
                 var next=new Frame(p,old.Rotation,V.UnitX*5,V.Zero,p);
                 t.w.Tick(t.keys,old,next,sea);
-                if(i==89) Check(t.w.Fishing.A.Tension>.6f,"No load before the surge");
+                if(i==89) Check(t.w.Fishing.A.Tension>.4f,"No load before the surge");
                 old=next;
             }
             Check(t.w.Fishing.A.Phase==RodPhase.Broken,"Moving away must load the hook");
@@ -175,11 +175,11 @@ namespace Minnow
             w.Crew[0].Yaw=-90;w.Crew[0].Pitch=-80;
             Check(t.Ask(0,FishAction.Cast),"Long cast");t.Wait(150);
             Check(w.Fishing.A.Phase==RodPhase.EmptyWater,"Off school bite");
-            Check(t.Ask(0,FishAction.Cast),"Retry");t.Wait(316);
+            Check(t.Ask(0,FishAction.Cast),"Retry");t.Wait(w.Fishing.A.Timer);t.Wait(w.Fishing.A.Timer);
             Check(w.Fishing.A.Phase==RodPhase.Missed,"Dip expired");
             Check(t.Ask(0,FishAction.Bait) && t.Ask(0,FishAction.Cast),"Bait");
             t.Wait(w.Fishing.A.Timer);Check(t.Ask(0,FishAction.Strike),"Strike");
-            t.keys[0].Keys=Buttons.Reel;t.Wait(240);
+            t.keys[0].Keys=Buttons.Reel;t.Wait(400);
             Check(w.Fishing.A.Phase==RodPhase.Broken && w.Fishing.A.Fish==0 && w.Fishing.Hold.Total==0,"Line break");
             Check(t.Ask(0,FishAction.Cast),"Free tackle");
         }

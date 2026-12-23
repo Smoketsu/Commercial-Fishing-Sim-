@@ -62,6 +62,16 @@ namespace Minnow
                         }
                         Quayside.Place(ref s,hull.World(new V(-1.66f,NorthboundHull.Bridge,-11.2f)));
                         March(ref s,hull,show,From(hull.World(new V(-1.66f,0,-7.7f))));
+                        // Every inside ladder, both ways. A person must be able to stand and jump where it leads.
+                        for(int i=0;i<NorthboundHull.Ladders.Length;i++)
+                        {
+                            V end=NorthboundHull.Ladders[i^1]; // Where it leads, her deck metres.
+                            Quayside.Place(ref s,hull.World(NorthboundHull.Ladders[i]));
+                            Check(Quayside.Ladder(s.Pos,hull,show,out var to),"Northbound ladder in reach");
+                            Quayside.Place(ref s,to);
+                            for(int t=0;t<80;t++)Quayside.Step(ref s,new Command{Keys=t==5?Buttons.Jump:0},hull,sea,show);
+                            Check(s.Mode==Mode.Ashore && V.Distance(hull.Local(s.Pos),end)<.1f,"Northbound ladder "+i);
+                        }
                         Quayside.Place(ref s,start);
                     }
                     var deck=Deck.Boat==Boat.Northbound ?

@@ -328,9 +328,9 @@ namespace Minnow
             var other=w.Context(seat,true);   // What R would do here.
             var t=w.Trawl;
             if(job==Chore.Untie)return $"E  Untie cod end   /   {t.Bag} fish";
-            if(t.Holds(seat))return job==Chore.HangUp?"E  Hang up pusher":"Hold LMB + walk  Push fish     G  Put pusher back";
+            if(t.Holds(seat))return job==Chore.HangUp?"E  Hang up pusher":"Hold LMB  Walk to push fish     G  Put down";
             if(job==Chore.TakePusher)return "E  Take deck pusher";
-            if(job==Chore.None && other==Chore.None && !h.Box)return w.Fault==1 && h.Lower?"Chute jam   /   Lock feed on deck first":null;
+            if(job==Chore.None && other==Chore.None && !h.Box)return w.Fault==1 && h.Lower?"Chute jammed. Lock the feed on deck":null;
             if(job==Chore.Net && w.NetTime<=0 && w.Power && Math.Abs(w.Knots)<=3)
             {
                 string gear=t.On?"trawl":"net",swap=other==Chore.FitRing?"     R  Fit ring net":other==Chore.FitTrawl?"     R  Fit trawl":"";

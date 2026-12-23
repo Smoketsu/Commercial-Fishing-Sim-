@@ -12,6 +12,7 @@ static class EngineeringCapture
         var sea=new Flat();var hull=new Frame(V.UnitY,Quaternion.Identity,V.Zero,V.Zero,V.Zero);
         var w=new Watch();var p=new PowerTrial(1);int seq=0;
         var keys=new Command[6];
+        bool sealing=false; // Crew slot 3 works at a plate.
         void Reset()
         {
             w=new Watch();w.Reset();w.Risk=new Danger{Enabled=1,Until=-5000};w.HatchOpen=true;
@@ -23,12 +24,12 @@ static class EngineeringCapture
             if(!p.Submit(w,(ulong)slot+1,new SwitchRequest{Actor=w.Crew[slot].Revision,Epoch=1,Station=slot,Lease=p.View.Lease(slot),Sequence=++seq,Key=key}))
                 throw new Exception("Cue "+key);
         }
-        void Advance(){p.Step(w);w.Tick(keys,hull,hull,sea);}
+        void Advance(){if(sealing)RepairHand.Seal(ref keys[3],w,3);if(keys[0].Panel>=Weed.Hook && w.Readings.Blocked!=0)RepairHand.Clear(ref keys[0],w);p.Step(w);w.Tick(keys,hull,hull,sea);}
         void Patch(int side)
         {
             w.Crew[3].Board(Deck.Hatch);
             if(!w.Safety(4,SafetyAction.TakePatch,w.Crew[3].Revision,hull))throw new Exception("Locker");
-            w.Crew[3].Pos=Danger.Seam(side);keys[3].Keys=Buttons.Work|Buttons.Brace;
+            w.Crew[3].Pos=Danger.Seam(side);sealing=true;
         }
         var rig=new Oilskins();
         using var file=new BinaryWriter(File.Create(path));
@@ -42,14 +43,15 @@ static class EngineeringCapture
                 case 160:Do(1,Switch.Haul);break;
                 case 249:Do(0,Switch.PumpOn);w.Risk.Water=new Bilge{Left=1500,Right=1500,Holes=3};break;
                 case 375:Reset();w.PracticeIntake();w.Crew[0].Board(Deck.Hatch);w.Throttle=1;break;
-                case 480:keys[0].Panel=2;w.Throttle=0;break;
+                case 480:keys[0].Panel=Weed.Hook;w.Throttle=0;break;
                 case 750:Reset();Do(1,Switch.Haul);for(int n=0;n<125;n++)Advance();break;
                 case 825:w.Risk.Water=new Bilge{Left=1500,Right=1500,Holes=3};Do(0,Switch.PumpOn);break;
                 case 1085:Do(2,Switch.Divert);break;
                 case 1150:Patch(1);break;
-                case 1310:Patch(2);break;
+                case 1310:while(w.Risk.Water.Open(1))Advance();Patch(2);break; // The film skips ahead to the sealed plate.
                 case 1490:
-                    keys[3]=default;while(w.Risk.Water.Total>0)Advance();break;
+                    while(w.Risk.Water.Open(2))Advance();
+                    sealing=false;keys[3]=default;while(w.Risk.Water.Total>0)Advance();break;
                 case 1540:Do(0,Switch.PumpOff);break;
                 case 1600:Do(0,Switch.TripReset);break;
                 case 1685:Do(2,Switch.Inspect);break;
@@ -71,8 +73,8 @@ static class EngineeringCapture
             }
             if(station==1)Press(160,-.33f,-.248f);
             if(station==2){Press(1085,-.5f,-.272f);Press(1685,.1f,-.272f);Press(1740,.3f,-.272f);}
-            if(station==3 && panel.Clear>0){target=new V(0,.02f,.054f);u=panel.Clear*.01f;}
-            if(station>=4 && w.Crew[3].Repair!=0){target=new V(0,.015f,.1f);u=w.Crew[3].Repair/150f;}
+            if(station==3 && panel.Clear>0){target=new V(0,.02f,.054f);u=1;}
+            if(station>=4 && w.Crew[3].Repair!=0){target=new V(0,.015f,.1f);u=1;}
             float[] row={station,eye.X,eye.Y,eye.Z,s.Power.Requested,s.Power.Used,(int)s.Power.Granted,(int)s.Power.Trips,s.Power.Warning,s.Cut,s.Turns,b.Points,b.Holes,b.Pump,panel.Heat,panel.Blocked,panel.Clear,s.Ready?1:0,s.Priority?1:0,s.Pump?1:0,s.Bypass,s.Held?1:0,w.Crew[3].Repair,s.CutBoxes};
             foreach(float val in row)file.Write(val);
             if(u<=1)

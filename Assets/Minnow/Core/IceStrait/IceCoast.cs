@@ -5,57 +5,13 @@ using V = System.Numerics.Vector3;
 
 namespace Minnow
 {
-    // Shapes of the Ice Strait shores and icebergs, in triangles. World metres, Y up. Drawing only: IceStrait.Clearance decides where a boat can go.
+    // Shapes of Ice Strait's unseen shore walls and its icebergs, in triangles. IceArt draws the coast. World metres, Y up. IceStrait.Clearance decides where a boat can go.
     public static class IceCoast
     {
-        public const float Shelf = 2.6f, // Height of the flat ice foot along the water, metres.
-            Cell = 11;                   // Grid spacing of the mountains, metres.
+        public const float Shelf = 2.6f; // Height of the flat ice foot along the water, metres.
         const int Shores = 3;            // The first outlines in IceStrait.Land are coasts. The rest are the pier.
 
-        // Metres inland from the nearest coast. Negative on the water. Bergs, pier and chart edges do not count.
-        static float Inland(V p)
-        {
-            float gap = float.MaxValue;
-            for (int i = 0; i < Shores; i++) gap = Min(gap, BellWater.Gap(p, IceStrait.Land[i]));
-            return -gap;
-        }
-        // Rough ground from -1 to 1, about scale metres between hills.
-        static float Rough(V p, float scale) =>
-            (Sin(p.X / scale + 1.7f * Sin(p.Z / scale * .8f)) + Sin(p.Z / scale * 1.3f + 1.3f * Sin(p.X / scale * .6f + 2)) + .6f * Sin((p.X + p.Z) / scale * 2.1f)) / 2.6f;
-        // Top of the land at p, metres. Below water off the coast.
-        public static float Height(V p)
-        {
-            float d = Inland(p) - 12; // Metres past the ice foot.
-            if (d <= 0) return Inland(p) > 0 ? Shelf - .4f : -9; // Low enough offshore that no slope shows over the water.
-            float ridge = 1 - Abs(Rough(p, 38)), crag = 1 - Abs(Rough(p, 13)); // 1 along sharp crests, less in the gullies.
-            float peak = 105 + 60 * Rough(p, 110);                            // Height the slope levels off at.
-            float rise = 1.75f * d * (.35f + .65f * ridge * ridge);
-            return Shelf + peak * (1 - Exp(-rise / peak)) + 15 * (crag - .6f) * Math.Clamp(d / 40, 0, 1);
-        }
-        // Mountains, three points a triangle. Steep faces go to rock and the rest to snow.
-        public static void Mountains(List<V> snow, List<V> rock)
-        {
-            int w = (int)(IceStrait.Width / Cell) + 1, l = (int)(IceStrait.Height / Cell) + 1; // Grid points east and north.
-            var at = new V[w, l];
-            for (int x = 0; x < w; x++) for (int z = 0; z < l; z++)
-            {
-                // Uneven spacing hides the grid.
-                V p = IceStrait.P(x * Cell + 4 * Sin(x * 12.9f + z * 78.2f), z * Cell + 4 * Sin(x * 39.3f + z * 11.1f));
-                p.Y = Height(p); at[x, z] = p;
-            }
-            for (int x = 1; x < w; x++) for (int z = 1; z < l; z++)
-            {
-                Add(at[x - 1, z - 1], at[x - 1, z], at[x, z]); Add(at[x - 1, z - 1], at[x, z], at[x, z - 1]);
-            }
-            void Add(V a, V b, V c)
-            {
-                if (Max(a.Y, Max(b.Y, c.Y)) <= Shelf) return;
-                float up = V.Normalize(V.Cross(b - a, c - a)).Y; // 1 for level ground.
-                var to = up < .6f ? rock : snow;
-                to.Add(a); to.Add(b); to.Add(c);
-            }
-        }
-        // Cliffs of the ice foot, from under water to its top, and its flat top. Every outline, the pier's included.
+        // Walls along an outline, from under water to the top of the ice foot or pier, and a flat top. They stop hulls and are not drawn.
         public static void Foot(int outline, List<V> wall, List<V> top)
         {
             var poly = IceStrait.Land[outline];
