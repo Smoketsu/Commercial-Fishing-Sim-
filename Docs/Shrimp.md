@@ -54,6 +54,7 @@ The grounds and the table, in [Shrimp.cs](../Assets/Minnow/Core/Shrimp.cs). Posi
 | `Scoops`, `Busy`, `Count`, `Clean` | | Scoops on the table, whether there are any, strays left, and ready to move on |
 | `Hurt(seat)`, `At(hand)`, `Aim(…)` | | This crew slot was pinched, somebody stands at the table with free hands, and the spot they look at |
 | `Turn(yaw, pitch, lean)`, `TableAim` | | Turns the way the camera looks into deck directions, because by default the camera takes only 12% of the boat's lean and the table takes all of it. `TableAim` in SeaTrial.Heron.cs uses it, then `Level`, at a busy table only |
+| `ShrimpNext` | | The box on the gutting or icing bench holds shrimp, so both screens draw shrimp there instead of fish. One bit of the ship packet, layout 146 |
 | `HandYaw`, `HandPitch`, `Hand(hand)` | 0 | `Command` in Motor.cs carries what `TableAim` works out as degrees to add to the yaw and pitch. `Hand` adds them, so only the hand on the table moves. Walking and the body use the plain yaw and pitch. Only turning the look counts as a flick, so a rolling boat or a step can't throw a fish |
 | `Level(pitch, eye)` | | Corrects the camera's pitch for the SHORT and TALL eye heights of the pause menu, because the host aims every hand from `Eye`. `TableAim` uses it with the player's standing eye height, so crouching doesn't move the hand |
 | `Load`, `Clear`, `Leave`, `Step`, `Write`, `Read` | | Put a box on the table, empty it, let go for a crew slot that changes hands, run one tick, and the packet |
@@ -81,7 +82,7 @@ The rest:
 | `Job.FitShrimp` | HeronWatch.cs | Fits the shrimp net. At the end of the list, because the number goes over the network |
 | `FishLot.Crabs`, `Strays` | HeronShip.cs | Crabs and small fish still in a box |
 | `shrimpRange` = 5000 | HeronShip.cs | The nearest ground is always shown, metres. Other schools show at 150 |
-| `layout` = 145 | HeronShip.cs | Version of the deck packet |
+| `layout` = 146 | HeronShip.cs | Version of the deck packet |
 | `Population.WithShrimp` | Grounds.cs | Stocks the grounds, on trips of the Blue Heron only |
 | `Hand.Engaged` | HeronWatch.cs | The player is busy with a crewmate, a patch, the tote or the life ring, so their hand stays off the table |
 | `CatchPlan` row | Contracts.cs | Shrimp contracts, in Gull Inlet and for the Blue Heron only. $1,200 a day is an estimate |
