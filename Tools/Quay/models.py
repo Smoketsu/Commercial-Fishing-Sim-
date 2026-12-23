@@ -1357,7 +1357,7 @@ BUDGET = {                                                   # texture width in 
     "QuayRoof": (1024, 5000), "QuaySide": (1024, 9000), "QuayNameBoard": (2048, 12000),
     "QuaySignBuyer": (1024, 4000), "QuaySignOutfit": (1024, 4000), "QuaySignGear": (1024, 4000), "QuaySignBoats": (1024, 4000),
     "QuayLamp": (512, 5000), "QuayCrane": (2048, 12000), "QuayScale": (1024, 9000), "QuayIceChute": (1024, 5000),
-    "QuayApron": (1024, 3000), "QuayCrates": (1024, 6000), "QuayCratesFull": (2048, 14000), "QuayTrap": (1024, 2500), "QuayHook": (512, 2000),
+    "QuayApron": (1024, 3000), "QuayCrates": (1024, 6000), "QuayCratesFull": (1024, 14000), "QuayTrap": (1024, 2500), "QuayHook": (512, 2000),
     "QuayWallRope": (1024, 9000), "QuayBuoyRow": (1024, 9000), "QuayRopeCoil": (1024, 9000),
     "QuayHose": (512, 9000), "QuayBuyerCounter": (1024, 7000), "QuayOutfitCounter": (1024, 9000), "QuayCoats": (1024, 9000),
     "QuayGearStand": (1024, 9000), "QuayBoatBoard": (1024, 6000), "QuayLadder": (512, 5000), "QuayGangway": (1024, 3000),

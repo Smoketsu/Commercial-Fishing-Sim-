@@ -56,7 +56,7 @@ LobsterTrap and RoundBuoy are not placed in a scene yet. `loose_fish.py` makes a
 
 | Width of colour and normal maps | Models |
 | --- | --- |
-| 2048 | CrabPot, LobsterTrap, NetWinchFrame, NetBoom, SortingTable, BaitTable, LineControlBox, OilskinSleeve, LandingWell, HaulerStand, LineTub, DeckPusher, FishHatch, Porbeagle, LandedHalibut, CodEnd |
+| 2048 | CrabPot, LobsterTrap, NetWinchFrame, NetBoom, SortingTable, BaitTable, LineControlBox, OilskinSleeve, LandingWell, HaulerStand, LineTub, DeckPusher, FishHatch, CodEnd |
 | 512 | LooseMackerel, LooseHerring |
 | 1024 | All others |
 

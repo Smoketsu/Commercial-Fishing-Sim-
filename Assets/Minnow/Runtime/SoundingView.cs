@@ -22,8 +22,11 @@ namespace Minnow
         }
         const float Slice=.004f;         // Longest to work on a coast ahead of time in one frame, seconds. One big piece can take longer.
         static SoundingView ready;       // The coast from the moment somebody asked for it. Hidden until the first visit.
-        Task<List<Shard>> drawing;       // The shapes being worked out on another thread.
+        static Task<List<Shard>> drawing; // The shapes being worked out on another thread. Null until asked for, and again once a coast has them.
+        Task<List<Shard>> shapes;        // The same, once this coast has taken them. Null again when they are all built.
         IEnumerator<bool> steps;         // Builds one mesh or wall for each step.
+        // Starts working the shapes out, which needs no textures. Safe to call again.
+        public static void Prepare(){if(!ready)drawing??=Task.Run(Draw);}
         // Starts building the coast out of sight, a little each frame, so a crew likely to come here does not wait for it. Safe to call again.
         // surfaces: as in Visit.
         public static void Prepare(Material[] surfaces)
@@ -42,12 +45,12 @@ namespace Minnow
         {
             under=new GameObject("Scenery").transform;under.SetParent(transform,false);under.gameObject.SetActive(false);
             Paint(SoundingArt.Lamp);
-            drawing=Task.Run(Draw);steps=Build(surfaces);
+            Prepare();shapes=drawing;drawing=null;steps=Build(surfaces);
             StartCoroutine(Ahead());
         }
         IEnumerator Ahead()
         {
-            while(!drawing.IsCompleted)yield return null;
+            do yield return null;while(shapes!=null && !shapes.IsCompleted); // A crew that sails before the shapes are done has the coast finished by Visit.
             while(true)
             {
                 float stop=Time.realtimeSinceStartup+Slice; // When this frame's share is used up, seconds.
@@ -102,12 +105,12 @@ namespace Minnow
         IEnumerator<bool> Build(Material[] surfaces)
         {
             var names=new List<string>(SoundingArt.Surfaces);names.AddRange(SoundingLand.Surfaces); // In the order of surfaces.
-            foreach(var part in drawing.Result)
+            foreach(var part in shapes.Result)
             {
                 Part(part.Surface,names.IndexOf(part.Surface),surfaces,part.Points,part.Normals,part.Uv,part.Along).UploadMeshData(true); // -1 for a lamp. True frees the copy in main memory.
                 yield return true;
             }
-            drawing=null;
+            shapes=null;
             foreach(var shore in SoundingWater.Land){Wall(shore,2.6f);yield return true;}
             foreach(var dock in SoundingWater.Docks){Wall(dock,.55f);yield return true;} // Just under the planks.
             foreach(var row in SoundingWater.Floats){Wall(row,.55f);yield return true;}

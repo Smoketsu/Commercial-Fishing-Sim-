@@ -121,7 +121,11 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `WhiteShelfArt.StackWall`, `StackFace` | WhiteShelfArt.cs | Shape of a sea stack: the wall's distance from its axis by bearing and height, and one triangle of it with its rock and snow |
 | `WhiteShelfArt.LampPoints` | WhiteShelfArt.cs | Middles of the floodlights' glass, four for each mast in turn |
 | `new WhiteShelfArt(scans)` | WhiteShelfArt.cs | `scans` is Scans.bytes as numbers, or null for plain rock |
-| `SeaTrial.shelfSurfaces`, `shelfScans` | SeaTrial.Region.cs | The baked materials, in the order of `WhiteShelfArt.Surfaces` with the scanned rock's last, and the scans' shapes |
+| `CoastSurfaces.materials`, `scans` | CoastSurfaces.cs | The White Shelf's baked materials, in the order of `WhiteShelfArt.Surfaces` with the scanned rock's last, and the scans' shapes. The Sounding has a kit like it, without scans |
+| `CoastSurfaces.Folder` | CoastSurfaces.cs | Where the kits lie inside a Resources folder, each named after its `RegionId`. They are not part of the scene, because a scene loads all its textures at the main menu |
+| `SeaTrial.Kit`, `Ask`, `kits` | SeaTrial.Region.cs | A region's kit, which waits until it is loaded, the start of loading it in the background, and the kits asked for so far |
+| `TrialBuilder.CoastKit`, `KitPath` | TrialBuilder.cs | Saves a kit when Sea Trial is generated, and where it lies |
+| `SceneAgeCheck.Painted` | SceneAgeCheck.cs | Whether a region's kit is complete. A build stops when it isn't |
 | `ShelfView.Visit` | ShelfView.cs | Builds the coast in the game, with walls and four floodlights |
 | `ShelfView.Grain` | ShelfView.cs | Width of one repeat of the fine rock grain, metres |
 | `WhiteShelfArt.Maps.Ripple` | WhiteShelfArt.cs | Height of the wind ripples in every snow surface, as a part of the full field |
