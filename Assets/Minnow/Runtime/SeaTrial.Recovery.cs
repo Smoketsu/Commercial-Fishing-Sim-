@@ -135,9 +135,10 @@ namespace Minnow
             GUI.color=new Color(0,0,0,shot.Fade);
             GUI.DrawTexture(new Rect(0,0,width,height),Texture2D.whiteTexture);
             GUI.color=old;
-            string title=shot.Sinking ? "FLOODING     /     Tin Minnow sinking" :
+            string boat=Deck.Pick("Tin Minnow","Blue Heron","Northbound"); // The boat in the picture.
+            string title=shot.Sinking ? $"FLOODING     /     {boat} sinking" :
                 shot.Home ? shot.TowTime<Recovery.Cut ? "DAY OVER     /     Heading home" : "BUYER CLOSED     /     Half price, no credit" :
-                shot.TowTime>=3.6f ? "PIER 07     /     Towing Tin Minnow home" :
+                shot.TowTime>=3.6f ? $"PIER 07     /     Towing {boat} home" :
                 c.Kind==ReturnKind.Sinking ? "LATER     /     Refloated and under tow" :
                 "CREW RECOVERED     /     Tow dispatched";
             GUI.Box(new Rect(width/2-236,height-92,472,28),title);
