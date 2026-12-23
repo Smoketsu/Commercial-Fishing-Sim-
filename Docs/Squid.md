@@ -134,7 +134,7 @@ Night:
 - The lamps cast no shadow, so the shadow squid gather in is shown in words and by where they swim.
 - The squid a player holds or hauls in are the detailed model `Squid`. All others are the light `SquidFar`, so a full basket stays cheap to draw.
 - A scene generated before the squid models were added must be generated again.
-- On a squid night the deck light is only the small glow at the cabin. Its floods stay off (`ShipView.DimDeck`), so the squid lamps are what lights the deck.
+- On a squid night the deck floods burn low (`ShipView.DimDeck`): enough to walk by, and the squid lamps still make the difference.
 - The fish that rods catch are not drawn on a squid trip. `SeaTrial` hides them after `FishView` draws them.
 - The gear is not shown on the boat in port.
 - A crew that buys a bigger boat in the middle of a squid contract finishes it by day with her own gear. A contract counts dollars, so other fish still fill it.
