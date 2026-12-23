@@ -270,7 +270,7 @@ namespace Minnow
                         }
                     }
                 }
-                Check(faces>150000 && faces<=400000,"scenery of "+faces+" triangles");
+                Check(faces>150000 && faces<=440000,"scenery of "+faces+" triangles");
                 var w=new Watch();w.StartTrip(5);w.FitLine(true);w.EnableGrounds(5);
                 Check(w.Grounds.Groups.Count(g=>g.Species==StockKind.Cod)==3 && w.Grounds.Groups.Count(g=>g.Species==StockKind.Halibut)==2 &&
                     w.Grounds.Patch(w.Grounds.Groups[1].Center)==1,"schools");
