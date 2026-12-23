@@ -32,6 +32,7 @@ namespace Minnow
         IEnumerator Shoot((ulong look,int place) key,CrewCloset closet)
         {
             shooting=true;
+            mugshots[key]=null;                 // Tried once. If it fails, the card stays without a picture instead of trying every frame.
             var root=new GameObject("Mugshot");root.transform.position=Studio;
             RenderTexture shot=null;
             try

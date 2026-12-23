@@ -32,7 +32,7 @@ namespace Minnow
         {
             saleHeld=0;reviewRevision=-1;quoteRevision=-1;page=-1;offer=0;everyBox=false;scroll=Vector2.zero;
             deskStage=default;deskTab=Tab.Trip;
-            for(int i=0;i<6;i++) wage[i]="0";
+            for(int i=0;i<6;i++) wage[i]=""; // Empty, so nobody signs a wage that was never written.
         }
         void Request(PortAction action,int target=-1)
         {
