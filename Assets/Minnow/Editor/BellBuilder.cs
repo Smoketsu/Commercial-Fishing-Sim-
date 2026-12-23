@@ -40,7 +40,7 @@ namespace Minnow.Editor
             var levels=root.gameObject.AddComponent<LODGroup>();
             levels.SetLODs(new[]{new LOD(.12f,root.GetComponentsInChildren<Renderer>())}); // Hidden below 12% of the screen's height, some 250 m away.
             levels.RecalculateBounds();
-            Decals(root); // After the LODGroup, so the sign and lighthouse marks stay when the front is hidden.
+            Decals(root);AssetDatabase.SaveAssets(); // After the LODGroup, so the sign and lighthouse marks stay when the front is hidden.
             var saved=PrefabUtility.SaveAsPrefabAsset(root.gameObject,TrialBuilder.Dir+"/BellPier.prefab");
             Object.DestroyImmediate(root.gameObject);
             if(!saved)throw new InvalidOperationException("Bell Bank pier save failed");
@@ -66,7 +66,8 @@ namespace Minnow.Editor
                 m.SetFloat("_Smoothness",shine);
                 m.SetFloat("_SurfaceType",1);m.SetFloat("_BlendMode",0);   // See-through, with ordinary blending.
                 m.SetFloat("_EnableBlendModePreserveSpecularLighting",0);  // Otherwise the clear parts shine too.
-                m.SetFloat("_TransparentSortPriority",name=="Slab"?-1:0);   // The slab's wear goes under the other marks.
+                // Drawn before mist and rain (-40 and -20), which then cover the marks too. Slab wear lies lowest, then yellow paint, then the rest.
+                m.SetFloat("_TransparentSortPriority",name=="Slab"?-50:name=="Line"||name=="KeepClear"?-49:-48);
                 UnityEngine.Rendering.HighDefinition.HDMaterial.ValidateMaterial(m);EditorUtility.SetDirty(m);
                 var card=GameObject.CreatePrimitive(PrimitiveType.Quad);   // One flat rectangle, seen from the front only.
                 card.name="Mark "+name;
@@ -80,9 +81,9 @@ namespace Minnow.Editor
             // Marks the ground. x, z: middle. yaw: turn of the picture, degrees. y: height of the card. The yard's top is at .65.
             void Ground(string name,float x,float z,float yaw,float w,float h,float shine=.25f,float across=1,float down=1,float y=.658f)=>
                 Mark(name,new Vector3(x,y,z),Vector3.down,Quaternion.Euler(0,yaw,0)*Vector3.forward,w,h,shine,across,down);
-            // The shed's boards reach x -34.98, and its sign's board ends at x -34.595.
+            // The shed's boards stand at x -35 and only their joints reach -34.98, and its sign's board ends at x -34.595.
             Mark("Sign",new Vector3(-34.588f,4.97f,-9),Vector3.left,Vector3.up,4.3f,1.31f,.35f);
-            Mark("Peel",new Vector3(-34.973f,1.66f,-9.06f),Vector3.left,Vector3.up,12.8f,2);
+            Mark("Peel",new Vector3(-34.993f,1.66f,-9.06f),Vector3.left,Vector3.up,12.8f,2);
             Ground("Slab",-26.75f,0,0,20.4f,34,across:4,down:6,y:.654f);
             foreach(float z in new[]{4.55f,7.45f})Ground("Line",-23.1f,z,0,13,.1f);           // Edges of the cart's lane.
             Ground("KeepClear",-20.2f,6,-90,2.3f,.58f);
