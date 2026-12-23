@@ -61,7 +61,9 @@ namespace Minnow
         {
             var roof=Array.Find(Deck.Blocks,b=>b.Name=="Roof" || b.Name=="House roof");
             float x=(i-(Keepers-1)*.5f)*MathF.Min(1,(roof.Size.X-.6f)/Keepers); // Across her, metres from the roof's middle.
-            return roof.Centre+new V(x,roof.Size.Y/2,.4f-roof.Size.Z/2);
+            var at=roof.Centre+new V(x,roof.Size.Y/2,.4f-roof.Size.Z/2);
+            if(Deck.Boat==Boat.Northbound)at.Y=5.93f;    // Her solid block also covers the masts. This is the roof as drawn.
+            return at;
         }
         // Where someone looks, world axes. Yaw is from the bow, and Pitch is down.
         public static V Look(Sailor s,Frame hull)
@@ -218,7 +220,7 @@ namespace Minnow
                 if(sees)
                 {
                     V to=Junk.Point+V.UnitY-now.World(s.Pos+V.UnitY*1.6f);float d=to.Length();
-                    sees=d<SeaJunk.Sight && V.Dot(to/d,SeaJunk.Look(s,now))>.996f; // Within 5 degrees.
+                    sees=d>.001f && d<SeaJunk.Sight && V.Dot(to/d,SeaJunk.Look(s,now))>.996f; // Within 5 degrees.
                 }
                 gazed[i]=sees?gazed[i]+1:0;
                 if(gazed[i]<25)continue;

@@ -39,22 +39,29 @@ namespace Minnow
         // Host. id: who asks. number: the piece they mean. seen: the trial on their screen.
         public void HandleJunk(ulong id,JunkAct act,int number,int seen)
         {
-            if(net.IsServer && seen==epoch && Sailing)sim.ActJunk(id,act,number,vessel.Pose);
+            if(!net.IsServer || seen!=epoch || !Sailing)return;
+            sim.ActJunk(id,act,number,vessel.Pose);
+            SaveRoof(); // At once, or a sale in the same tick would lose the find.
+        }
+        bool JunkSaves=>company!=null && !company.Book.Testing; // This company keeps its finds from day to day.
+        // Host. Writes the roof down when a find has been added.
+        void SaveRoof()
+        {
+            if(junkEpoch!=epoch || junkSaved==sim.Junk.Kept)return;
+            junkSaved=sim.Junk.Kept;
+            if(JunkSaves){PlayerPrefs.SetInt(JunkPref+slotName,junkSaved);PlayerPrefs.Save();}
         }
         // Host, once per tick at sea after the crew have moved. was, now: the hull before and after this tick.
         void StepJunk(Frame was,Frame now)
         {
             if(tutorial!=null)return;                    // A lesson has enough going on.
-            bool saves=company!=null && !company.Book.Testing; // This company keeps its finds from day to day.
             if(junkEpoch!=epoch)
             {
-                byte kept=saves?(byte)PlayerPrefs.GetInt(JunkPref+slotName,0):junkEpoch<0?(byte)0:sim.Junk.Kept;
+                byte kept=JunkSaves?(byte)PlayerPrefs.GetInt(JunkPref+slotName,0):junkEpoch<0?(byte)0:sim.Junk.Kept;
                 junkEpoch=epoch;junkSaved=kept;sim.StartJunk(kept,luck.Next());
             }
             sim.StepJunk(was,now,ocean);
-            if(junkSaved==sim.Junk.Kept)return;
-            junkSaved=sim.Junk.Kept;
-            if(saves){PlayerPrefs.SetInt(JunkPref+slotName,junkSaved);PlayerPrefs.Save();}
+            SaveRoof();
         }
         // Host, once per tick.
         void ShareJunk()
@@ -110,12 +117,11 @@ namespace Minnow
             if(junkAct!=JunkAct.Throw)junkPull=Time.unscaledTime;
             return true;
         }
-        // hint: the prompt so far. A throw never takes the place of another job.
+        // hint: the prompt so far. Junk never takes the place of another job.
         string JunkHint(Sailor self,string hint)
         {
             var j=JunkNow;
-            if(!SeaJunk.Offer(j,self,latest.Hull,DeckDisplay.Free(self,latest.Fishing,latest.Box.Owner,latest.Line.User),out var act) ||
-                act==JunkAct.Throw && !string.IsNullOrEmpty(hint))return hint;
+            if(AtNetControl || !string.IsNullOrEmpty(hint) || !SeaJunk.Offer(j,self,latest.Hull,DeckDisplay.Free(self,latest.Fishing,latest.Box.Owner,latest.Line.User),out var act))return hint;
             junkOffer=true;junkAct=act;
             return SeaJunk.Prompt(j,act,latest.Hull);
         }
