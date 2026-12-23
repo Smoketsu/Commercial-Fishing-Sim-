@@ -25,10 +25,16 @@ namespace Minnow.Editor
             for(int i=0;i<art.Parts.Count;i++)
             {
                 var part=art.Parts[i];
-                var go=new GameObject(part.Name);
-                var t=go.transform;
-                t.SetParent(part.Parent<0?root.transform:root.parts[part.Parent].pivot,false);
-                t.localPosition=part.Origin.U();
+                var parent=part.Parent<0?root.transform:root.parts[part.Parent].pivot; // What this part hangs from.
+                Transform t;                                           // This part's pivot.
+                if(part.Bone!=null)t=parent.Find("Near").GetChild(0).Find(part.Bone); // The model has it, in its place and without a turn.
+                else
+                {
+                    t=new GameObject(part.Name).transform;
+                    t.SetParent(parent,false);
+                    t.localPosition=part.Origin.U();
+                }
+                var go=t.gameObject;
                 var item=root.parts[i]=new InletView.Piece{pivot=t,origin=t.localPosition,kind=part.Motion,
                     id=part.Id,parent=part.Parent,range=part.Range,fine=part.Fine};
                 if(part.Models.Count>0)
