@@ -1,0 +1,15 @@
+{
+  "requests": [
+    "Fish filleting knife lying flat, 0.39 m long, point toward -Y. Slim flexible stainless blade 0.25 m long with sharpening marks, worn black textured plastic handle. Clean, no blood.\nPhotorealistic working tool, seen from half a metre away in first person. The blade narrows evenly to a fine upswept point and is only 1.5 mm thick at the back, with a real bevel to the edge, faint uneven polishing along its length, a few dull stains near the handle and fine scratches from a steel. The handle is moulded in one piece round the blade, with a finger guard, a swell for the palm and a hooked end, its texture worn smooth and grey where the hand sits, dried salt in the grooves. No paint, no rust streaks.\nTexture rules: scratches at least two texture pixels wide with soft ends, never dashes, neat parallel groups, ripple rings or even speckle. Wear is uneven and different on every side; nothing looks new. No lettering. Use at least half of the texture."
+  ],
+  "tris": 3000,
+  "stats": {
+    "triangles": 2996,
+    "width_m": 0.043,
+    "depth_m": 0.39,
+    "height_m": 0.034,
+    "base_z_m": 0.0,
+    "texture_used": 0.692
+  },
+  "by_hand": "Salt in the two handle grooves made fainter and patchier by hand."
+}
