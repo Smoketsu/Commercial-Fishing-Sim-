@@ -5268,8 +5268,8 @@ namespace Minnow
             {
                 float t = Turn*i/sides; // Rad.
                 float c = Cos(t), d = Sin(t); // Circular coordinate.
-                float x = MathF.CopySign(Pow(Abs(c),.69f),c); // Rounded coordinate.
-                float z = MathF.CopySign(Pow(Abs(d),.69f),d); // Rounded coordinate.
+                float x = Sign(c)*Pow(Abs(c),.69f); // Rounded coordinate.
+                float z = Sign(d)*Pow(Abs(d),.69f); // Rounded coordinate.
                 float swell = .969f+.031f*R(seed,i+31); // Radius multiplier.
                 V arm = (u*(a*x)+v*(b*z))*swell; // Radius vector, m.
                 V radial = Unit(u*(c/a)+v*(d/b),u); // Ellipse normal.
