@@ -43,6 +43,7 @@ namespace Minnow
             bool summary=!menu && Keyboard.current!=null && Keyboard.current.tabKey.isPressed;
             int alive=DangerHud(self,w,h,out int swimmers);
             string dock=TripHud(self,summary);
+            if(!menu)SlapHud(w,h);
             if(!menu)VoiceHud(w);
             if(!menu)
             {
@@ -121,11 +122,12 @@ namespace Minnow
         }
         void CrewNames()
         {
+            ulong target=SlapTarget();          // Crewmate who could be asked for rock paper scissors.
             for(int i=0;i<6;i++)
             {
                 var s=display.At(i);
                 if(s.Id==0 || s.Id==Me || s.Mode==Mode.Ghost || Danger.Wet(s.Mode))continue;
-                PinWorld(s.World(display.Hull).U()+Vector3.up*(s.Height+.14f),NameOf(s.Id)+(s.Protected>0?" · Safe":""),seaGlass,false);
+                PinWorld(s.World(display.Hull).U()+Vector3.up*(s.Height+.14f),NameOf(s.Id)+(s.Protected>0?" · Safe":"")+SlapTag(s.Id,target),seaGlass,false);
             }
         }
         static bool LegToBuyer(Frame hull)=>Soundings.Leg(hull.Origin,Harbor.Berth);

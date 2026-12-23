@@ -128,6 +128,7 @@ The chart needs moving schools, so it works in a company or **Moving grounds see
 | P at the open stern hatch | Start or stop the bilge pump |
 | T at the open stern hatch, then hold Q + T at the leak | Take a patch, then seal the leak |
 | Hold B at the open stern hatch | Clear a blocked cooling intake |
+| L beside a crewmate | [Rock paper scissors](Docs/Rock-Paper-Scissors.md). They press L to accept, then both press 1, 2 or 3. The winner slaps the loser off their feet. Also on the quay |
 | F near the cargo tote | Pick it up. Left click throws it |
 | O when aground | Call the rescue launch, which [tows the boat to deep water](Docs/Shallow-Water.md) |
 | T as a ghost | Point out a nearby leak or loose tote |
@@ -211,12 +212,12 @@ These are the names and values you are most likely to meet:
 
 | Name | Where | Meaning |
 | --- | --- | --- |
-| `Protocol` = 100 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | Network version of the company game and ordinary practice. Host and guests must match. Raise it when the layout of network data changes. |
+| `Protocol` = 131 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | Network version of the company game and ordinary practice. Host and guests must match. Raise it when the layout of network data changes. |
 | `NetPracticeProtocol` = 102 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net practice. |
 | `LinePracticeProtocol` = 103 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Tin Minnow longline practice. |
 | `NetFishingProtocol` = 105 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net fishing practice. |
-| `MINNOW_COMMERCIAL` | Unity scripting define, off by default | Turns on the [commercial ledger trial](Docs/Operations/README.md). It changes `Protocol` to 101 and uses separate saves. |
-| `TestProtocol` = 104 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same as `Protocol`, for test companies. |
+| `MINNOW_COMMERCIAL` | Unity scripting define, off by default | Turns on the [commercial ledger trial](Docs/Operations/README.md). It changes `Protocol` to 132 and uses separate saves. |
+| `TestProtocol` = 133 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same as `Protocol`, for test companies. |
 | `HeronPracticeProtocol` = 106 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Blue Heron practice in the main game. |
 | `IcePracticeProtocol` = 108 | [SeaTrial.Ice.cs](Assets/Minnow/Runtime/SeaTrial.Ice.cs) | The same, for Ice Strait practice. |
 | `NorthboundPracticeProtocol` = 107 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Northbound practice in the main game. |

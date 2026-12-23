@@ -95,6 +95,7 @@ namespace Minnow
                 if (exterior) orbitHeight=Mathf.Clamp(orbitHeight-delta.y,10,69);
                 else pitch=Mathf.Clamp(pitch-delta.y,-83,83);
             }
+            if(SlapInput(k))return;
             PowerInput(k,self);
             DamageInput(k,self);
             if(returnClock.Active) return;
@@ -184,6 +185,7 @@ namespace Minnow
                 if (!raised && windRail<0 && activeGesture==0 && latest.Box.Owner!=Me && Mouse.current!=null && Mouse.current.leftButton.isPressed) cmd.Keys|=Buttons.Reel;
             }
             jump=false;
+            if(SlapPlanted){cmd.X=cmd.Z=0;cmd.Keys=0;} // As the host does, so a guest does not predict a step.
             return cmd;
         }
         void CameraPose(Sailor s,Frame f)

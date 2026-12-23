@@ -41,13 +41,13 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=101;
+        public const ushort Protocol=132;
 #else
-        public const ushort Protocol=100;
+        public const ushort Protocol=131;
 #endif
         public const ushort NetPracticeProtocol=102;
         public const ushort LinePracticeProtocol=103;
-        public const ushort TestProtocol=104; // Test companies. Raise it with either number above.
+        public const ushort TestProtocol=133; // Test companies. Raise it with either number above.
         public const ushort NetFishingProtocol=105;
         public const ushort HeronPracticeProtocol=106;
         public const ushort NorthboundPracticeProtocol=107;
@@ -274,6 +274,7 @@ namespace Minnow
 
             for(int i=0;i<6;i++) commands[i]=sim.Crew[i].Id!=0 ? streams[i].Take() : default;
             Frame pose=vessel.Pose;
+            StepSlap(pose);
             if(returnClock.Active)
             {
                 AdvanceReturn();
@@ -509,6 +510,7 @@ namespace Minnow
             EyeMotion(self);
             DressCrew();
             view.Show(display,Me,exterior,self);
+            ShowSlap();
             ShowPresence();
             view.Mooring(latest.DayClock<0 || board!=null && board.Tied,latest.DayClock<0);
             var mouse=UnityEngine.InputSystem.Mouse.current;
@@ -529,7 +531,7 @@ namespace Minnow
             ShowLaunch();
             EngineeringView(stalled);
             if(HoldingIceTool && self.Mode==Mode.Deck)armRenderer.enabled=false; // The mallet carries its own gloves.
-            else if(!WorkHands(self))EmptyHands(self);
+            else if(!SlapHands(self) && !WorkHands(self))EmptyHands(self);
         }
     }
 }

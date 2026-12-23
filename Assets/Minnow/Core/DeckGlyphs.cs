@@ -2,7 +2,7 @@ using System;
 
 namespace Minnow
 {
-    public enum DeckIcon { None,Time,Alert,Speaker,Radio,Check,Box,Arrow }
+    public enum DeckIcon { None,Time,Alert,Speaker,Radio,Check,Box,Rock,Paper,Scissors,Arrow }
 
     // Panel coordinates use positive Y down. Texture rows start at the bottom.
     public static class DeckGlyphs
@@ -42,16 +42,19 @@ namespace Minnow
                     }
                 }
             }
+            void Ring(float a,float b,float radius)
+            {
+                for(int j=0;j<Pixels;j++)
+                for(int i=0;i<Pixels;i++)
+                {
+                    float x=(i+.5f)/scale-Size/2-a,y=(j+.5f)/scale-Size/2-b;
+                    Ink(i,j,MathF.Abs(MathF.Sqrt(x*x+y*y)-radius));
+                }
+            }
             switch((DeckIcon)slot)
             {
                 case DeckIcon.Time:
-                    for(int j=0;j<Pixels;j++)
-                    for(int i=0;i<Pixels;i++)
-                    {
-                        float x=(i+.5f)/scale-Size/2,y=(j+.5f)/scale-Size/2;
-                        Ink(i,j,MathF.Abs(MathF.Sqrt(x*x+y*y)-10));
-                    }
-                    Line(0,-6,0,0);Line(0,0,4,3);break;
+                    Ring(0,0,10);Line(0,-6,0,0);Line(0,0,4,3);break;
                 case DeckIcon.Alert:
                     Line(-11,9,0,-11);Line(0,-11,11,9);Line(-11,9,11,9);
                     Line(0,-3,0,1);Line(0,5,0,5.4f);break;
@@ -66,6 +69,14 @@ namespace Minnow
                 case DeckIcon.Box:
                     Line(-10,-7,10,-7);Line(-10,8,10,8);Line(-10,-7,-10,8);Line(10,-7,10,8);
                     Line(-9,-2,9,-2);Line(0,-6,0,6);break;
+                case DeckIcon.Rock:
+                    Line(-12,6,-8,-5);Line(-8,-5,1,-9);Line(1,-9,10,-4);Line(10,-4,12,6);Line(12,6,7,9);
+                    Line(7,9,-8,9);Line(-8,9,-12,6);Line(1,-9,-1,-2);Line(-1,-2,4,2);break;
+                case DeckIcon.Paper:
+                    Line(-8,-11,8,-11);Line(8,-11,8,11);Line(8,11,-8,11);Line(-8,11,-8,-11);
+                    Line(-4,-5,4,-5);Line(-4,0,4,0);Line(-4,5,2,5);break;
+                case DeckIcon.Scissors:
+                    Line(-6,-11,4,5);Line(6,-11,-4,5);Ring(-6,8,3.2f);Ring(6,8,3.2f);break;
                 default:
                     float angle=(slot-(int)DeckIcon.Arrow)*MathF.PI/4;
                     float xTip=MathF.Sin(angle),yTip=-MathF.Cos(angle);

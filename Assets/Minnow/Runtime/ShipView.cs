@@ -320,7 +320,7 @@ namespace Minnow
                 pos+=hull.up*(.46f*lift);
                 armAngle=26;
             }
-            else if (s.Mode==Mode.Air && s.Thrown!=0)
+            else if ((s.Mode==Mode.Air || s.Mode==Mode.Ashore) && s.Thrown!=0) // Ashore: slapped in port.
             {
                 pitch=Mathf.Clamp(-s.Velocity.Y*8,-52,55);
                 roll=32;armAngle=122;
