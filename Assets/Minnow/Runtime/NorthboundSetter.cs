@@ -11,6 +11,7 @@ namespace Minnow.Pots
         readonly Transform[] rams=new Transform[2], sleeves=new Transform[2], stops=new Transform[2];
         readonly Transform[] silt=new Transform[32], foam=new Transform[48];
         readonly LineRenderer leader, trace;
+        readonly bool barrels; // The rams' sleeves are detailed models, which keep their length.
         readonly Material amber, iron, red;
         readonly Renderer lamp;
         readonly Material green;
@@ -31,11 +32,12 @@ namespace Minnow.Pots
         }
         static Transform Box(Transform t,Vector3 p,Vector3 size,Material mat) => Part(t,PrimitiveType.Cube,p,size,mat);
         static Transform Ball(Transform t,Vector3 p,Vector3 size,Material mat) => Part(t,PrimitiveType.Sphere,p,size,mat);
-        static void Span(Transform t,Vector3 start,Vector3 end,float radius)
+        // Stretches a cylinder from start to end. width: its diameter, metres.
+        static void Span(Transform t,Vector3 start,Vector3 end,float width)
         {
             Vector3 d=end-start;
             t.localPosition=(start+end)*.5f;
-            t.localScale=new Vector3(radius,d.magnitude,radius);
+            t.localScale=new Vector3(width,d.magnitude*.5f,width);
             if (d.sqrMagnitude>.000001f) t.localRotation=Quaternion.FromToRotation(Vector3.up,d);
         }
         LineRenderer Line(string name,int count,Material mat,float width)
@@ -46,7 +48,8 @@ namespace Minnow.Pots
             return l;
         }
 
-        public NorthboundSetter(Transform ship,Func<Color,Material> make,bool seabed=true)
+        // add: copies a detailed model by name, see ShipView.AddGear. Null, or a model the scene lacks, gives plain shapes.
+        public NorthboundSetter(Transform ship,Func<Color,Material> make,bool seabed=true,Func<string,Transform,Vector3,float,Transform> add=null)
         {
             hull=ship;this.seabed=seabed;
             amber=make(new Color(1,.48f,.026f)); red=make(new Color(.92f,.085f,.012f));
@@ -54,7 +57,8 @@ namespace Minnow.Pots
             var chrome=make(new Color(.43f,.52f,.55f));
             var white=make(new Color(.79f,.88f,.85f));
             table=Node(ship,"Hydraulic roller table",V(CrabSet.Hinge,.85));
-            for(int i=0;i<14;i++)
+            bool plainTable=add?.Invoke("PotTable",table,Vector3.zero,0)==null, plainBed=add?.Invoke("PotTableBed",ship,V(0,0),0)==null;
+            for(int i=0;i<14 && plainTable;i++)
             {
                 var roller=Part(table,PrimitiveType.Cylinder,V(-.08-.208*i,-.078,0),V(.156,1.08,.156),i%2==0?chrome:iron);
                 roller.localRotation=Quaternion.Euler(90,0,0);
@@ -63,27 +67,36 @@ namespace Minnow.Pots
             {
                 int side=i==0?-1:1;
                 double z=1.13*side;
-                Box(table,V(-1.445,-.13,z),V(2.93,.235,.129),amber);
-                for(int j=0;j<12;j++)
+                if(plainTable)Box(table,V(-1.445,-.13,z),V(2.93,.235,.129),amber);
+                for(int j=0;j<12 && plainTable;j++)
                     Box(table,V(-.18-.23*j,-.13,z+side*.068),V(.093,.2,.012),iron).localRotation=Quaternion.Euler(0,0,22);
-                Box(ship,V(3.14,.14,20+z),V(2.75,.28,.175),iron);
-                Box(ship,V(4.49,.46,20+z),V(.17,.92,.19),red);
-                sleeves[i]=Box(ship,Vector3.zero,Vector3.one,red);
-                rams[i]=Box(ship,Vector3.zero,Vector3.one,chrome);
-                stops[i]=Box(table,V(-.327,.08,.89*side),V(.092,.23,.148),amber);
+                if(plainBed)
+                {
+                    Box(ship,V(3.14,.14,20+z),V(2.75,.28,.175),iron);
+                    Box(ship,V(4.49,.46,20+z),V(.17,.92,.19),red);
+                }
+                sleeves[i]=add?.Invoke("PotRam",ship,Vector3.zero,0);
+                barrels=sleeves[i];
+                if(!barrels)sleeves[i]=Part(ship,PrimitiveType.Cylinder,Vector3.zero,Vector3.one,red);
+                rams[i]=Part(ship,PrimitiveType.Cylinder,Vector3.zero,Vector3.one,chrome);
+                stops[i]=add?.Invoke("PotStop",table,V(-.327,.08,.89*side),0) ?? Box(table,V(-.327,.08,.89*side),V(.092,.23,.148),amber);
             }
-            Box(table,V(-2.71,.062,0),V(.09,.31,2.25),red);
-            lamp=Box(ship,V(1.55,1.28,18.36),V(.19,.107,.074),green).GetComponent<Renderer>();
+            if(plainTable)Box(table,V(-2.71,.062,0),V(.09,.31,2.25),red);
+            add?.Invoke("SignalLamp",ship,V(1.55,1.28,18.36),0); // Its foot is inside the brake stand.
+            lamp=Part(ship,PrimitiveType.Cylinder,V(1.55,1.28,18.36),V(.084,.046,.084),green).GetComponent<Renderer>();
             buoy=Node(ship,"003 / marker",V(4.56,1.32,21.55));
-            Ball(buoy,Vector3.zero,V(.42,.63,.42),red);
-            Part(buoy,PrimitiveType.Cylinder,Vector3.zero,V(.437,.059,.437),white);
-            Box(buoy,Vector3.zero,V(.069,.77,.069),iron);
-            Ball(buoy,V(0,.37,0),V(.117,.12,.117),amber);
-            Box(ship,V(4.47,.496,21.55),V(.17,1,.24),iron);
+            if(add?.Invoke("PotMarker",buoy,Vector3.zero,0)==null)
+            {
+                Ball(buoy,Vector3.zero,V(.42,.63,.42),red);
+                Part(buoy,PrimitiveType.Cylinder,Vector3.zero,V(.437,.059,.437),white);
+                Box(buoy,Vector3.zero,V(.069,.77,.069),iron);
+                Ball(buoy,V(0,.37,0),V(.117,.12,.117),amber);
+            }
+            if(plainBed)Box(ship,V(4.47,.496,21.55),V(.17,1,.24),iron);
             gate=Box(ship,Vector3.zero,V(.051,.37,.082),red);
-            gaff=Box(ship,Vector3.zero,Vector3.one,chrome);
+            gaff=Part(ship,PrimitiveType.Cylinder,Vector3.zero,Vector3.one,chrome);
             hand=Ball(ship,Vector3.zero,V(.127,.122,.143),iron);
-            release=Box(ship,Vector3.zero,Vector3.one,red);
+            release=Part(ship,PrimitiveType.Cylinder,Vector3.zero,Vector3.one,red);
             leader=Line("Marker to bridle",21,amber,.041f);
             trace=Line("Pickup tail",12,white,.033f);
             bed=Node(ship,"21 m / practice ground",V(10,-CrabSet.Bed));
@@ -114,7 +127,13 @@ namespace Minnow.Pots
                 double z=i==0?-1.13:1.13;
                 var start=V(2.95,.22,20+z);
                 var end=table.localPosition+table.localRotation*V(-2.36,-.14,z);
-                Span(rams[i],start,end,.115f);Span(sleeves[i],start,Vector3.Lerp(start,end,.57f),.183f);
+                Span(rams[i],start,end,.092f);
+                if(barrels)
+                {
+                    sleeves[i].localPosition=start;
+                    sleeves[i].localRotation=Quaternion.FromToRotation(Vector3.up,end-start);
+                }
+                else Span(sleeves[i],start,Vector3.Lerp(start,end,.57f),.183f);
                 stops[i].gameObject.SetActive(set && (p.Phase==SetPhase.Ready || p.Phase==SetPhase.Tilting));
             }
             lamp.sharedMaterial=p.Clear || p.Secured ? green : red;
