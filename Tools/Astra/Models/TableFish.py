@@ -339,8 +339,8 @@ def make_eye(side):
 
             u = radius * math.cos(a) * irregular
             v = radius * math.sin(a) * irregular
-            x = cx + 4.73 * u
-            s = cs + 4.91 * v
+            x = cx + 4.02 * u    # by hand: eye 15% smaller
+            s = cs + 4.17 * v
             z = side_surface(x, s, side)
             z += side * (lift + 0.047 * math.sin(a + 0.44))
 
@@ -394,13 +394,13 @@ for ri in range(6):
             es = gill_edge[j] - (0.27 * f if side < 0 else 0.0)
 
             if ri == 0:
-                s, lift, pink = lerp(27.7, es, 0.35), 0.09 * f, 0.0
+                s, lift, pink = lerp(27.7, es, 0.35), 0.05 * f, 0.0
             elif ri == 1:
-                s, lift, pink = es - 2.15, 0.34 * f, 0.0
+                s, lift, pink = es - 2.15, 0.20 * f, 0.0
             elif ri == 2:
-                s, lift, pink = es - 0.37, 0.48 * f, 0.055 * t
+                s, lift, pink = es - 0.37, 0.26 * f, 0.055 * t
             elif ri == 3:
-                s, lift, pink = es + 0.16, -0.28 * f, 0.88 * t
+                s, lift, pink = es + 0.16, -0.12 * f, 0.88 * t
             elif ri == 4:
                 s, lift, pink = es + 1.04, -0.095 * f, 0.095 * t
             else:
@@ -601,6 +601,29 @@ def split_outer_face(a, b, c, d, middle, shared_a=False, shared_b=False):
         face((middle, d, a))
 
 
+def edge_points(tips, i, ray_step, direction, axis):
+    """By hand: three points between fin tips i and i + 1, on a smooth curve, ragged."""
+    p = [Vector(V[tips[max(0, min(len(tips) - 1, i + k))]]) for k in (-1, 0, 1, 2)]
+    out = []
+    for n, t in enumerate((0.25, 0.5, 0.75)):
+        q = 0.5 * (2 * p[1] + (p[2] - p[0]) * t + (2 * p[0] - 5 * p[1] + 4 * p[2] - p[3]) * t * t
+                   + (3 * p[1] - p[0] - 3 * p[2] + p[3]) * t ** 3)
+        q[axis] += direction * (random.uniform(-0.42, -0.10) if n != 1 else random.uniform(-0.05, 0.22))
+        q.z = max(0.035, q.z)
+        if axis == 1:
+            q.y = min(199.99, q.y)
+        a, b = tips[i], tips[i + 1]
+        out.append(fin_vertex(q.x, q.y, q.z, lerp(B[a][0], B[b][0], t), random.uniform(0.94, 1.0), B[a][2]))
+    return out
+
+
+def fan_outer(a, b, c, d, mids):
+    chain = [c] + mids[::-1] + [d]
+    face((a, b, c))
+    for p, q in zip(chain, chain[1:]):
+        face((a, p, q))
+
+
 def build_median(spec):
     direction = spec["side"]
     index = 0 if direction < 0 else 10
@@ -652,26 +675,20 @@ def build_median(spec):
         grid[side].append([end, end, end])
 
     extra = {}
-    for i in spec["round"]:
-        a = grid[1][i + 1][2]
-        b = grid[1][i + 2][2]
-        p = Vector(V[a]).lerp(Vector(V[b]), 0.48)
-        p.x += direction * (0.19 + 0.09 * math.sin(i + phase))
-        p.z = max(0.035, p.z + 0.067 * math.cos(phase + i))
-        ray = lerp(B[a][0], B[b][0], 0.48)
-        extra[i + 1] = fin_vertex(p.x, p.y, p.z, ray, 1.0, tone)
+    tips = [row[2] for row in grid[1]]
+    for i in range(1, len(tips) - 2):
+        extra[i] = edge_points(tips, i, 0, direction, 0)
 
     for side in (1, -1):
         for i, (r0, r1) in enumerate(zip(grid[side], grid[side][1:])):
             face((r0[0], r1[0], r1[1], r0[1]))
 
             if i in extra:
-                m = extra[i]
-                split_outer_face(r0[1], r1[1], r1[2], r0[2], m)
-                seam(r0[2], m)
-                seam(m, r1[2])
-                crease(r0[2], m)
-                crease(m, r1[2])
+                fan_outer(r0[1], r1[1], r1[2], r0[2], extra[i])
+                chain = [r0[2]] + extra[i] + [r1[2]]
+                for p, q in zip(chain, chain[1:]):
+                    seam(p, q)
+                    crease(p, q)
             else:
                 face((r0[1], r1[1], r1[2], r0[2]))
                 seam(r0[2], r1[2])
@@ -767,10 +784,16 @@ for j, dx, ds in [
         p.x, p.y, p.z, lerp(B[a][0], B[b][0], 0.5), 1.0, 0.25
     )
 
+tail_mids = {j: edge_points([tail_rows[-1][1][k] for k in range(11)], j, 0, 1, 1) for j in range(1, 9)}
+for j in tail_mids:
+    tail_extra.pop(j, None)
+
 for ri, (a, b) in enumerate(zip(tail_rows, tail_rows[1:])):
     for side in (1, -1):
         for j in range(10):
-            if ri == 3 and j in tail_extra:
+            if ri == 3 and j in tail_mids:
+                fan_outer(a[side][j], a[side][j + 1], b[side][j + 1], b[side][j], tail_mids[j])
+            elif ri == 3 and j in tail_extra:
                 shared_a = a[1][j] == a[-1][j]
                 shared_b = a[1][j + 1] == a[-1][j + 1]
 
@@ -793,7 +816,12 @@ for ri, (a, b) in enumerate(zip(tail_rows, tail_rows[1:])):
 for j in range(10):
     a = tail_rows[-1][1][j]
     b = tail_rows[-1][1][j + 1]
-    if j in tail_extra:
+    if j in tail_mids:
+        chain = [a] + tail_mids[j] + [b]
+        for p, q in zip(chain, chain[1:]):
+            seam(p, q)
+            crease(p, q)
+    elif j in tail_extra:
         m = tail_extra[j]
         seam(a, m)
         seam(m, b)
@@ -1034,7 +1062,7 @@ def orient_shells():
 orient_shells()
 
 triangle_count = sum(len(poly) - 2 for poly in F)
-if triangle_count > 3000:
+if triangle_count > 4000:
     raise RuntimeError("Triangle budget exceeded: " + str(triangle_count))
 
 lowest = min(p[2] for p in V)
@@ -1077,7 +1105,7 @@ for name, values in (
 mesh.update()
 mesh.calc_loop_triangles()
 
-if len(mesh.loop_triangles) > 3000:
+if len(mesh.loop_triangles) > 4000:
     raise RuntimeError("Final triangle budget exceeded")
 
 fish = bpy.data.objects.new("TableFish", mesh)
@@ -1298,18 +1326,18 @@ micro, micro_rgb = noise(
 # Natural countershading.
 pigment_depth = add(
     depth,
-    add(mul(sub(broad, 0.5), 0.083), mul(sub(medium, 0.5), 0.019))
+    add(mul(sub(broad, 0.5), 0.17), mul(sub(medium, 0.5), 0.13))
 )
 
 skin = ramp(pigment_depth, [
-    (0.000, rgb(0.017, 0.024, 0.010)),
-    (0.115, rgb(0.030, 0.041, 0.017)),
-    (0.215, rgb(0.055, 0.072, 0.029)),
-    (0.315, rgb(0.101, 0.115, 0.047)),
-    (0.398, rgb(0.168, 0.167, 0.071)),
-    (0.480, rgb(0.270, 0.234, 0.113)),
-    (0.545, rgb(0.352, 0.322, 0.189)),
-    (0.627, rgb(0.439, 0.457, 0.354)),
+    (0.000, rgb(0.026, 0.024, 0.016)),
+    (0.115, rgb(0.045, 0.041, 0.026)),
+    (0.215, rgb(0.077, 0.069, 0.043)),
+    (0.315, rgb(0.124, 0.110, 0.070)),
+    (0.398, rgb(0.186, 0.165, 0.110)),
+    (0.480, rgb(0.268, 0.240, 0.174)),
+    (0.545, rgb(0.348, 0.326, 0.262)),
+    (0.627, rgb(0.446, 0.440, 0.396)),
     (0.740, rgb(0.570, 0.605, 0.549)),
     (0.865, rgb(0.691, 0.718, 0.665)),
     (1.000, rgb(0.781, 0.789, 0.731)),
@@ -1319,6 +1347,12 @@ skin = multiply_color(
     skin, gray(add(0.806, mul(broad, 0.380))),
     1.0, "Uneven pigment density"
 )
+
+# By hand: brown-olive mottling that breaks up into the flank.
+mottle, mottle_rgb = noise(vm('MULTIPLY', mm, (1.0, 0.62, 1.0)), 0.235, 3.4, 0.62, 0.55, "Back mottling")
+mottle_area = sub(1.0, smooth(add(depth, mul(sub(broad, 0.5), 0.30)), 0.30, 0.60))
+skin = mix(skin, rgb(0.036, 0.030, 0.018), mul(mul(smooth(mottle, 0.52, 0.64), mottle_area), 0.62), "Dark mottles")
+skin = mix(skin, rgb(0.235, 0.205, 0.135), mul(mul(sub(1.0, smooth(mottle, 0.36, 0.47)), mottle_area), 0.42), "Pale mottles")
 
 flank = mul(
     smooth(depth, 0.17, 0.39),
@@ -1347,18 +1381,18 @@ cheek_crease = mul(
     sub(1.0, smooth(crease_dist, 0.095, 0.55)),
     mul(smooth(px, -10.64, -6.95), sub(1.0, smooth(px, 8.05, 11.7)))
 )
-skin = mix(skin, rgb(0.095, 0.105, 0.059), mul(cheek_crease, 0.22))
+skin = mix(skin, rgb(0.095, 0.105, 0.059), mul(cheek_crease, 0.09))
 
 gill_mask = mul(sat(gill), add(0.73, mul(medium, 0.27)))
 gill_shadow = smooth(gill_mask, 0.40, 0.85)
 
 skin = mix(
     skin, rgb(0.348, 0.153, 0.129),
-    mul(gill_mask, 0.84), "Soft pink opercular tissue"
+    mul(gill_mask, 0.40), "Soft pink opercular tissue"
 )
 skin = mix(
     skin, rgb(0.121, 0.055, 0.043),
-    mul(gill_shadow, 0.33), "Local gill recess"
+    mul(gill_shadow, 0.10), "Local gill recess"
 )
 
 # Fine scales with irregular reflective margins and rubbed patches.
@@ -1369,17 +1403,19 @@ scale_warp = vm('SUBTRACT', medium_rgb, (0.5, 0.5, 0.5))
 scale_warp = vm('SCALE', scale_warp, scale=0.36)
 scale_vector = vm('ADD', scale_vector, scale_warp)
 
-voro = node("ShaderNodeTexVoronoi", "Minute irregular scale margins")
-voro.voronoi_dimensions = '3D'
-voro.feature = 'DISTANCE_TO_EDGE'
-put(voro.inputs["Vector"], scale_vector)
-put(voro.inputs["Scale"], 1.02)
-put(voro.inputs["Randomness"], 0.79)
-
-edge = sub(1.0, smooth(voro.outputs["Distance"], 0.019, 0.121))
+# By hand: overlapping scales in staggered rows, free edges toward the tail, about 1.3 mm.
+warp_x, warp_y, warp_z = xyz(scale_warp)
+row_v = add(mul(mathop('ARCCOSINE', sub(1.0, mul(sat(depth), 2.0))), 12.7), mul(warp_x, 0.55))
+row_id = mathop('FLOOR', row_v)
+across = sub(mul(mathop('FRACT', row_v), 2.0), 1.0)
+along = add(mul(axial, 0.77), mul(warp_y, 0.75))
+along = add(along, mul(mathop('MODULO', row_id, 2.0), 0.5))
+scale_step = mathop('FRACT', sub(along, mul(sub(1.0, sqr(across)), 0.46)))
+edge = mul(smooth(scale_step, 0.62, 0.90), sub(1.0, smooth(scale_step, 0.95, 1.0)))
+scale_gap = sub(1.0, smooth(scale_step, 0.0, 0.26))
 scale_area = mul(
     smooth(axial, 36.0, 47.0),
-    sub(1.0, smooth(axial, 162.0, 178.0))
+    sub(1.0, smooth(axial, 128.0, 172.0))
 )
 scale_area = mul(
     scale_area,
@@ -1393,7 +1429,7 @@ rub_noise, rub_rgb = noise(
 )
 rubbed = mul(
     scale_area,
-    mul(smooth(rub_noise, 0.635, 0.758), smooth(broad, 0.445, 0.630))
+    mul(smooth(rub_noise, 0.575, 0.690), smooth(broad, 0.445, 0.630))
 )
 
 facet_gate = smooth(medium, 0.355, 0.691)
@@ -1404,11 +1440,14 @@ scale_margin = mul(
 
 skin = mix(
     skin, rgb(0.625, 0.659, 0.552),
-    mul(scale_margin, 0.135), "Broken silver scale edges"
+    mul(scale_margin, 0.26), "Broken silver scale edges"
+)
+skin = multiply_color(
+    skin, gray(sub(1.0, mul(mul(scale_gap, scale_area), mul(sub(1.0, rubbed), 0.24)))), 1.0, "Shade under each scale"
 )
 skin = mix(
     skin, rgb(0.410, 0.414, 0.316),
-    mul(rubbed, 0.35), "A few dislodged scales"
+    mul(rubbed, 0.42), "A few dislodged scales"
 )
 
 # Pale lateral line.
@@ -1417,18 +1456,18 @@ line_waver = add(
     mul(sub(medium, 0.5), 0.115)
 )
 line_distance = absolute(add(lateral, line_waver))
-line_width = add(0.235, mul(medium, 0.190))
+line_width = add(0.16, mul(medium, 0.15))
 line_center = sub(1.0, smooth(
     line_distance, mul(line_width, 0.47), line_width
 ))
-line_soft = sub(1.0, smooth(line_distance, 0.26, 0.68))
+line_soft = sub(1.0, smooth(line_distance, 0.18, 0.50))
 line_ends = mul(
     smooth(axial, 40.1, 46.8),
     sub(1.0, smooth(axial, 168.0, 177.2))
 )
 line_mask = mul(
     line_ends,
-    add(mul(line_center, 0.59), mul(line_soft, 0.20))
+    mul(add(mul(line_center, 0.46), mul(line_soft, 0.12)), add(0.18, mul(smooth(micro, 0.40, 0.56), 0.82)))
 )
 line_mask = mul(line_mask, add(0.84, mul(medium, 0.22)))
 
@@ -1502,8 +1541,8 @@ ray_strength = add(
 )
 
 fin_base = mix(
-    rgb(0.043, 0.053, 0.030),
-    rgb(0.205, 0.224, 0.158),
+    rgb(0.060, 0.056, 0.038),
+    rgb(0.215, 0.205, 0.160),
     tone, "Dusky olive membranes"
 )
 fin_base = mix(
@@ -1515,20 +1554,20 @@ fin_base = multiply_color(
 )
 fin_base = mix(
     fin_base, rgb(0.082, 0.092, 0.050),
-    mul(sub(1.0, smooth(span, 0.03, 0.28)), 0.26)
+    mul(sub(1.0, smooth(span, 0.03, 0.28)), 0.06)
 )
 
 ray_color = mix(
-    rgb(0.177, 0.192, 0.119),
+    rgb(0.255, 0.238, 0.170),
     rgb(0.410, 0.432, 0.306), tone
 )
 fin_color = mix(
-    fin_base, ray_color, mul(ray_strength, 0.30), "Subtle soft rays"
+    fin_base, ray_color, sat(mul(ray_strength, 1.25)), "Subtle soft rays"
 )
-fin_edge = smooth(span, 0.87, 1.0)
+fin_edge = smooth(add(span, mul(sub(fin_variation, 0.5), 0.35)), 0.38, 1.0)
 fin_color = mix(
-    fin_color, rgb(0.207, 0.222, 0.157),
-    mul(fin_edge, 0.085)
+    fin_color, rgb(0.330, 0.320, 0.262),
+    mul(fin_edge, 0.55)
 )
 
 # Clear cornea, dark pupil and uneven silver iris.
@@ -1553,12 +1592,12 @@ iris = ramp(iris_radius, [
     (0.00, rgb(0.005, 0.007, 0.004)),
     (0.54, rgb(0.009, 0.012, 0.008)),
     (0.61, rgb(0.026, 0.034, 0.019)),
-    (0.67, rgb(0.082, 0.096, 0.062)),
-    (0.715,rgb(0.319, 0.341, 0.241)),
-    (0.753,rgb(0.624, 0.651, 0.523)),
-    (0.798,rgb(0.356, 0.375, 0.249)),
-    (0.840,rgb(0.085, 0.099, 0.047)),
-    (0.888,rgb(0.015, 0.019, 0.010)),
+    (0.695, rgb(0.070, 0.062, 0.036)),
+    (0.735, rgb(0.270, 0.232, 0.135)),
+    (0.770, rgb(0.430, 0.392, 0.270)),
+    (0.805, rgb(0.200, 0.172, 0.100)),
+    (0.850, rgb(0.050, 0.046, 0.026)),
+    (0.900, rgb(0.018, 0.018, 0.011)),
     (0.948,rgb(0.041, 0.051, 0.024)),
     (1.000,rgb(0.132, 0.144, 0.076)),
 ], "Uneven silver iris and dark limbus")
@@ -1573,14 +1612,14 @@ iris_value = add(
     1.0,
     mul(iris_ring, add(
         mul(iris_fibre, 0.093),
-        mul(sub(iris_noise, 0.5), 0.48)
+        mul(sub(iris_noise, 0.5), 2.6)
     ))
 )
 iris = multiply_color(iris, gray(iris_value))
 
-pupil = sub(1.0, smooth(pupil_radius, 0.538, 0.590))
+pupil = sub(1.0, smooth(pupil_radius, 0.625, 0.690))
 eye_color = mix(
-    iris, rgb(0.0018, 0.0026, 0.0020),
+    iris, mix(rgb(0.010, 0.013, 0.013), rgb(0.030, 0.036, 0.037), smooth(eye_v, -0.5, 0.5)),
     pupil, "Deep clear pupil"
 )
 rim = smooth(eye_radius, 0.919, 1.046)
@@ -1615,7 +1654,7 @@ silver = mul(
 )
 skin_metal = add(
     0.027,
-    add(mul(silver, 0.225), mul(line_mask, 0.063))
+    add(mul(silver, 0.42), mul(line_mask, 0.063))
 )
 skin_metal = add(skin_metal, mul(scale_margin, 0.047))
 skin_metal = mul(skin_metal, sub(1.0, mul(rubbed, 0.67)))
@@ -1644,8 +1683,9 @@ metallic = blend(metallic, eye_metal, eye_mask)
 
 skin_height = add(
     mul(sub(micro, 0.5), 0.183),
-    add(mul(sub(slime, 0.5), 0.360), mul(scale_margin, 0.285))
+    add(mul(sub(slime, 0.5), 0.360), mul(scale_margin, 0.10))
 )
+skin_height = add(skin_height, mul(mul(scale_step, scale_area), mul(sub(1.0, mul(rubbed, 0.7)), 0.95)))
 skin_height = add(skin_height, mul(line_mask, 0.082))
 skin_height = sub(skin_height, mul(cheek_crease, 0.17))
 skin_height = sub(skin_height, mul(nostril, 0.52))
@@ -1653,7 +1693,7 @@ skin_height = sub(skin_height, mul(rubbed, 0.088))
 skin_height = sub(skin_height, mul(gill_mask, 0.12))
 
 fin_height = add(
-    mul(ray_strength, 0.49),
+    mul(ray_strength, 1.15),
     add(
         mul(sub(micro, 0.5), 0.095),
         mul(sub(fin_variation, 0.5), 0.131)
@@ -1665,7 +1705,7 @@ surface_height = blend(
 )
 
 bump = node("ShaderNodeBump", "Microscopic scales and wet surface relief")
-put(bump.inputs["Strength"], 0.45)
+put(bump.inputs["Strength"], 0.75)
 put(bump.inputs["Distance"], 0.000048)
 put(bump.inputs["Height"], surface_height)
 
