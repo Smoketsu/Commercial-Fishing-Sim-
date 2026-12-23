@@ -82,6 +82,10 @@ namespace Minnow
 
         static void SkiFish()
         {
+            // Put on the deck or the quay in the middle of a ride, a rider hands back every borrowed field.
+            var moved=new Sailor{Id=1,Mode=Mode.Ski,Progress=9,Recovery=4,SignalTicks=300,Rescue=1,Lift=2,MissingGrip=3};
+            moved.Board(V.Zero);
+            Check(moved.Mode==Mode.Deck && moved.Progress==0 && moved.Recovery==0 && moved.SignalTicks==0 && moved.Rescue==0 && moved.Lift==0 && moved.MissingGrip==0,"moved while riding");
             var f=OpenSea;var s=new Sailor{Id=2};
             Ski.Start(ref s,f);
             int leaps=0,caught=0;bool was=false;

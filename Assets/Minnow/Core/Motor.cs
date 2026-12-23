@@ -55,6 +55,7 @@ namespace Minnow
         }
         public void Board(V point)
         {
+            if(Mode==Mode.Ski)Ski.Off(ref this);         // Moved in the middle of a ride, such as to the quay after a tow.
             Revision++; Recovery=0; Thrown=0;
             Pos = point; Mode = Mode.Deck; Velocity = V.Zero; Braced = Duck = 0; Progress = 0;
         }
