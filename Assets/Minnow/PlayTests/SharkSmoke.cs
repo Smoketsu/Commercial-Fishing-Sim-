@@ -50,6 +50,7 @@ namespace Minnow
             Assert.That(trial.SharkDrill(),Is.False,"no second pack while one is here");
             var pack=trial.view.hull.Find("Sharks");
             Assert.That(pack && pack.gameObject.activeSelf,Is.True,"fins shown");
+            for(int i=1;i<=3;i++)Assert.That(pack.Find("Shark "+i+"/Porbeagle/Tail"),Is.Not.Null,"the detailed model and its tail");
             Assert.That(pack.GetComponentsInChildren<Collider>(true),Is.Empty);
             var view=Field("sharks").GetValue(trial);
             var middle=(Vector3)view.GetType().GetField("centre",Private).GetValue(view); // Middle of their circle.
@@ -62,9 +63,9 @@ namespace Minnow
             {
                 for(int i=1;i<=3;i++)
                 {
-                    var tip=pack.Find("Shark "+i).position+Vector3.up*1.14f; // Top of its fin.
+                    var tip=pack.Find("Shark "+i).position+Vector3.up*.62f; // Top of its fin.
                     var at=trial.eyes.WorldToViewportPoint(tip);
-                    bool above=tip.y>trial.ocean.DisplayHeight(tip.N())+.3f;
+                    bool above=tip.y>trial.ocean.DisplayHeight(tip.N())+.1f;
                     if(above && at.z>0 && at.x>.1f && at.x<.9f && at.y>.1f && at.y<.8f)return true;
                 }
                 return false;
@@ -91,7 +92,7 @@ namespace Minnow
             for(int i=1;i<=3;i++)
             {
                 var shark=pack.Find("Shark "+i);
-                float over=shark.position.y+1.14f-trial.ocean.DisplayHeight(shark.position.N());
+                float over=shark.position.y+.62f-trial.ocean.DisplayHeight(shark.position.N());
                 if(over>best){best=over;nearest=shark;}
             }
             for(int i=0;i<20;i++) // Let the picture settle, keeping beside it.
