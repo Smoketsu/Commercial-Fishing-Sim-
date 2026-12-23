@@ -13,7 +13,8 @@ namespace Minnow
         public float HandYaw, HandPitch;
         public Buttons Keys;
         public byte Panel;
-        // Milliseconds the player's screen took to draw what Yaw and Pitch turned since the last command. Only SortTable uses it.
+        // Running total of the time the player's screen took to draw the turns of Yaw and Pitch, milliseconds. Starts over at 65,536.
+        // A total, so a command that is lost or skipped loses no time. Only SortTable uses it.
         // Fills the two spare bytes at the end, so a command stays 32 bytes.
         public ushort Drawn;
         public bool Has(Buttons key) => (Keys & key)!=0;

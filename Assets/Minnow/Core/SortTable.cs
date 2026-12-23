@@ -48,6 +48,7 @@ namespace Minnow
         // Seconds each player's screen took to draw the turn in trail, by the same clock. A frame longer than the span brings all of its turn
         // at once, so the speed is measured over the longer of the two.
         readonly float[,] drawn=new float[6,span];
+        readonly ushort[] told=new ushort[6];          // Running total each player last sent, milliseconds.
         readonly F[] speed=new F[6];                   // Speed of each hand over those ticks, metres a second.
         readonly bool[] pressed=new bool[6];           // The button was down in the last tick, so holding it does not grab again.
         int clock;                                     // Ticks since the trip began.
@@ -107,7 +108,7 @@ namespace Minnow
             ref var old=ref trail[i,clock%span];           // The way they looked span ticks ago.
             // Where that look would put the hand now, from the same feet and with the same correction.
             F? from=old!=null?Aim(feet,old.Value.X+input.HandYaw,old.Value.Y+input.HandPitch,Height):null;
-            drawn[i,clock%span]=input.Drawn*.001f;
+            drawn[i,clock%span]=(ushort)(input.Drawn-told[i])*.001f;told[i]=input.Drawn; // Right across the start-over too.
             float took=0;for(int n=0;n<span;n++)took+=drawn[i,n]; // Seconds the turn since then really took.
             speed[i]=now!=null && from!=null?(now.Value-from.Value)/MathF.Max(span*dt,took):F.Zero;
             old=here?look:null;
@@ -117,7 +118,7 @@ namespace Minnow
             else if(down && !pressed[i])
             {
                 Grab(i,now.Value);
-                if(Array.Exists(Strays,s=>s.On && s.Seat==i))for(int n=0;n<span;n++)trail[i,n]=look; // Reaching for it is no part of a flick.
+                if(Array.Exists(Strays,s=>s.On && s.Seat==i))for(int n=0;n<span;n++){trail[i,n]=look;drawn[i,n]=0;} // Reaching for it is no part of a flick.
             }
             pressed[i]=input.Has(Buttons.Reel);
         }
