@@ -100,7 +100,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `Region.Fend`, `Shoal` | Region.cs | Turns the boat away from shores and hazards, and when to warn on screen |
 | `Region.Bare`, `BellWater.Bare` | Region.cs, BellWater.cs | Metres to the nearest reef, buoy or map edge, which have no collision shape. The boat's middle stays 6.3 m off them in Tin Minnow and 10 m in the Blue Heron, so no part of the hull reaches them |
 | `BellPractice.Visit`, `Present` | BellPractice.Visit.cs | Builds Bell Bank's coast for the main game, and moves its buoys, bells and quay |
-| `SeaTrial.bellSurfaces` | SeaTrial.Region.cs | Textures of Bell Bank, set when the scene is generated: `BellFinish.Kinds` first, then `BellArt.Surfaces` |
+| `BellPractice.Prepare`, `drawing`, `Forget` | BellPractice.Visit.cs | Works `BellArt` out on another thread when a job there is on the desk, the work under way, and dropping it unused |
 | `BellSurfaceBake.FadeShine` | BellSurfaceBake.cs | Turns on HDRP's Specular Fade for the whole project when the scene is generated, so grass with a black `_SpecularColor` has no shine |
 | `BellArt.Surfaces`, `Lamp` | BellArt.cs | Names of the coast's textures, and the one that glows |
 | `BellArt.Pieces`, `Lighthouse`, `Buoys` | BellArt.cs | Triangles of the coast, the tower and the two buoys, one piece for each surface. Points in metres, three for each triangle |
@@ -127,7 +127,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `WhiteShelfArt.StackWall`, `StackFace` | WhiteShelfArt.cs | Shape of a sea stack: the wall's distance from its axis by bearing and height, and one triangle of it with its rock and snow |
 | `WhiteShelfArt.LampPoints` | WhiteShelfArt.cs | Middles of the floodlights' glass, four for each mast in turn |
 | `new WhiteShelfArt(scans)` | WhiteShelfArt.cs | `scans` is Scans.bytes as numbers, or null for plain rock |
-| `CoastSurfaces.materials`, `scans` | CoastSurfaces.cs | The White Shelf's baked materials, in the order of `WhiteShelfArt.Surfaces` with the scanned rock's last, and the scans' shapes. The Sounding has a kit like it, without scans |
+| `CoastSurfaces.materials`, `scans` | CoastSurfaces.cs | The White Shelf's baked materials, in the order of `WhiteShelfArt.Surfaces` with the scanned rock's last, and the scans' shapes. The Sounding and Bell Bank have kits like it, without scans. Bell Bank's holds `BellFinish.Kinds` first, then `BellArt.Surfaces` |
 | `CoastSurfaces.Folder` | CoastSurfaces.cs | Where the kits lie inside a Resources folder, each named after its `RegionId`. They are not part of the scene, because a scene loads all its textures at the main menu |
 | `SeaTrial.Kit`, `Ask`, `kits` | SeaTrial.Region.cs | A region's kit, which waits until it is loaded, the start of loading it in the background, and the kits asked for so far |
 | `TrialBuilder.CoastKit`, `KitPath` | TrialBuilder.cs | Saves a kit when Sea Trial is generated, and where it lies |

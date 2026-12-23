@@ -26,7 +26,7 @@ namespace Minnow.Editor
                 // Off in a project last generated before the graphics levels. Low would then draw at full size without a word.
                 if(!(GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset hd) || !hd.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.enabled)
                     throw new BuildFailedException("Generate Sea Trial again. The project can't draw a smaller picture for Low and Medium graphics.");
-                foreach(var region in new[]{RegionId.WhiteShelf,RegionId.TheSounding})
+                foreach(var region in new[]{RegionId.BellBank,RegionId.WhiteShelf,RegionId.TheSounding})
                     if(!Painted(region))
                         throw new BuildFailedException("Generate Sea Trial again. The textures of "+region+" are missing or incomplete.");
             }

@@ -6,9 +6,8 @@ namespace Minnow
     // The coast of the region the company sails in. The host and every guest take the region from the same signed contract.
     public sealed partial class SeaTrial
     {
-        public Material[] bellSurfaces; // Textures of Bell Bank's gear and coast, set when the scene is generated. Older scenes get flat colours.
-        public Material[] needleSurfaces; // The same for Needle Sound, in the order of NeedleArt.Surfaces.
-        // The White Shelf's and The Sounding's textures are not here, because the scene would load them at the main menu. See Kit.
+        public Material[] needleSurfaces; // Textures of Needle Sound, in the order of NeedleArt.Surfaces, set when the scene is generated. Older scenes get flat colours.
+        // The textures of Bell Bank, the White Shelf and The Sounding are not here, because the scene would load them at the main menu. See Kit.
         readonly Dictionary<RegionId,ResourceRequest> kits=new Dictionary<RegionId,ResourceRequest>(); // Those asked for so far, loading or loaded.
         MonoBehaviour coast;            // The coast on show: a BellPractice, a NeedleView, a ShelfView or a SoundingView. Null in Gull Inlet.
         NeedleView needle;             // Needle Sound's coast, once built. Hidden between trips, because building its meshes takes long enough to notice.
@@ -24,6 +23,10 @@ namespace Minnow
         {
             if(region==RegionId.IceStrait)ExpectIceCoast();
             else if(region==RegionId.NeedleSound && !needle)NeedleView.Prepare();
+            else if(region==RegionId.BellBank && coastOf!=region)
+            {
+                Ask(region);BellPractice.Prepare(); // The shapes don't need the textures.
+            }
             else if(region==RegionId.WhiteShelf && !shelf)
             {
                 if(Ask(region).isDone)ShelfView.Prepare(Kit(region)?.scans);
@@ -59,7 +62,7 @@ namespace Minnow
                 if(coast && coast!=needle && coast!=shelf && coast!=sounding)Destroy(coast.gameObject); // Bell Bank's sounds would not start again after hiding.
                 coast=Region.Now.Id switch
                 {
-                    RegionId.BellBank=>BellPractice.Visit(ocean,eyes,bellSurfaces),
+                    RegionId.BellBank=>BellPractice.Visit(ocean,eyes,Kit(RegionId.BellBank)?.materials),
                     RegionId.NeedleSound=>needle?needle:needle=NeedleView.Visit(needleSurfaces),
                     RegionId.WhiteShelf=>shelf?shelf:shelf=ShelfView.Visit(Kit(RegionId.WhiteShelf)?.materials,Kit(RegionId.WhiteShelf)?.scans),
                     RegionId.TheSounding=>sounding?sounding:sounding=SoundingView.Visit(Kit(RegionId.TheSounding)?.materials),
