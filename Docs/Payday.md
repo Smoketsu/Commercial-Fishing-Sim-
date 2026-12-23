@@ -79,4 +79,4 @@ In a practice session, **Left Ctrl + F2** plays it on the host. The host can pre
 | `Wake` | 0.85 | Strength of the foam along her sides, 0 to 1 |
 | `Eye`, `Focus`, `Fade` | m, m, 0 to 1 | Where the camera is, what it looks at, and how black the picture is |
 | `tow` | true or false | In `SeaTrial.Recovery.cs`: whether the tug and line are drawn |
-| `ShowSkipper(frame)` | | In `ShipView.cs`: draws somebody at the wheel. `frame` is the boat as drawn |
+| `ShowSkipper(frame)` | | In `ShipView.cs`: draws somebody at the wheel and returns that helmsman (`skipper`), so `PoseLimbs` can set the legs. `frame` is the boat as drawn |

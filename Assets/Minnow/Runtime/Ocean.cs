@@ -73,9 +73,20 @@ namespace Minnow
         {
             if(!settings || Stock || !configured)return;
             float delta=Time.fixedDeltaTime/settings.blendSeconds;
-            Severity=Mathf.MoveTowards(Severity,TargetSea,delta);
+            // A sea stays up after the wind drops. Shelter (localSea) is a place, not weather, so it still calms at once.
+            float settle=localSea<0 && TargetSea<Severity ? Time.fixedDeltaTime/settings.settleSeconds:delta; // Largest swell change this step.
+            Severity=Mathf.MoveTowards(Severity,TargetSea,settle);
             shortSea=Mathf.MoveTowards(shortSea,TargetChop,delta);
             smoothGain=Mathf.MoveTowards(smoothGain,Gain,delta);
+            Bands();
+        }
+
+        // Show the sea that is asked for now, with no swell left over. Host and guests both call it when
+        // the trial restarts (a new epoch), so every boat rides the same water.
+        public void Settle()
+        {
+            if(!settings || Stock || !configured)return;
+            Severity=TargetSea;shortSea=TargetChop;smoothGain=Gain;
             Bands();
         }
 
@@ -94,8 +105,9 @@ namespace Minnow
                 SeaEncounter.Groups(t,Severity,out float swell,out float chop);
                 water.largeBand0Multiplier=Mathf.Clamp01(a.x*smoothGain*swell);
                 water.largeBand1Multiplier=Mathf.Clamp01(wind.y*smoothGain*chop);
-                water.simulationFoamAmount=Mathf.Clamp(wind.z*chop,.001f,1);
-                water.startSmoothness=.966f-.025f*shortSea-.02f*(chop-1);
+                float share=Mathf.Lerp(1,settings.foamShare,shortSea-1); // Only a sea above the middle state loses foam.
+                water.simulationFoamAmount=Mathf.Clamp(wind.z*share*chop,.001f,1);
+                water.startSmoothness=.966f-settings.glassCut-.025f*shortSea-.02f*(chop-1);
                 return;
             }
             float group=Mathf.Sin(.43f*t)*Mathf.Sin(.19f*t+1.7f);
@@ -114,7 +126,7 @@ namespace Minnow
             {
                 Revision++;
                 water.simulationTime=target;
-                if(settings && !Stock && Mathf.Abs(delta)>1){Severity=TargetSea;shortSea=TargetChop;smoothGain=Gain;Bands();}
+                if(Mathf.Abs(delta)>1)Settle();
                 if(contact)contact.Clear();
                 delta=0;
             }
@@ -150,6 +162,10 @@ namespace Minnow
                     water.ripplesChaos=tuned?.64f:.8f;
                     water.absorptionDistance=tuned?7.4f:5;
                     water.startSmoothness=.95f;
+                    // Stock shows HDRP's own water color and glow.
+                    water.scatteringColor=tuned?settings.waterColor:new Color(0,.27f,.23f);
+                    var glow=tuned?settings.waterGlow:new Vector3(.1f,.1f,.3f); // Everywhere, high water, steep crests.
+                    water.ambientScattering=glow.x;water.heightScattering=glow.y;water.displacementScattering=glow.z;
                     water.endSmoothness=tuned?.81f:.85f;
                     if(tuned)
                     {
@@ -170,8 +186,9 @@ namespace Minnow
                 }
             }
             if (weather==Weather) return;
+            bool first=Weather<0; // Nothing on screen yet to ease from.
             Weather=weather;front=-1;
-            SetLighting(weather);
+            SetLighting(weather,first);
         }
         float front=-1;
         Exposure lens;
@@ -184,11 +201,11 @@ namespace Minnow
             LegacyStormPresentation=legacy;
             float amount=front;
             front=-1;
-            if(amount<0)SetLighting(Weather);
+            if(amount<0)SetLighting(Weather,true);
             else Front(amount);
         }
         #endif
-        void Illuminate(float skyEV,float intensity)
+        void Illuminate(float skyEV,float stops)
         {
             var profile=sky.profile;
             if(profile.TryGet<GradientSky>(out var gradient))
@@ -197,27 +214,63 @@ namespace Minnow
             // Always derive the target from the local volume's original setting.
             // Repeated front updates must never accumulate stops.
             if(lens!=current){lens=current;clearEV=lens.fixedExposure.value;}
-            lens.fixedExposure.Override(clearEV-(LegacyStormPresentation ? 0:StormLight.Stops(intensity)));
+            lens.fixedExposure.Override(clearEV-(LegacyStormPresentation ? 0:stops));
         }
         public void Front(float amount)
         {
-            if(front==amount) return;
-            front=amount;
-            if(amount<0) {SetLighting(Weather);return;}
-            sun.intensity=Mathf.Lerp(72000,11500,amount);
-            sun.color=Color.Lerp(new Color(1,.92f,.78f),new Color(.73f,.82f,1),amount);
-            Illuminate(Mathf.Lerp(10,8.2f,amount),amount);
-            if(sky.profile.TryGet<Fog>(out var fog))
-                fog.meanFreePath.Override(1/Mathf.Lerp(1f/2100,1f/85,amount*amount));
+            Front(amount,true);
         }
-        void SetLighting(int weather)
+        // amount: storm strength 0 to 1, or below 0 for the plain weather light.
+        // cut: false during play, so that starting, ending or skipping a storm eases instead of snapping.
+        public void Front(float amount,bool cut)
         {
-            Illuminate(weather==2 ? 8.2f:weather==1 ? 9.4f:10,weather==2?1:0);
-            sun.intensity=weather==0 ? 72000 : weather==1 ? 30000 : 11500;
-            sun.color=weather==0 ? new Color(1,.92f,.78f) : new Color(.73f,.82f,1);
-            if (sky.profile.TryGet<Fog>(out var fog))
-                fog.meanFreePath.Override(weather==0 ? 2100 : weather==1 ? 370 : 85);
+            if(front==amount)
+            {
+                if(cut && fade>0){fade=0;ShowLight();}
+                return;
+            }
+            bool jump=front<0 || amount<0 || Mathf.Abs(amount-front)>.06f;
+            front=amount;
+            if(amount<0) {SetLighting(Weather,cut);return;}
+            Light(Mathf.Lerp(72000,11500,amount),Color.Lerp(new Color(1,.92f,.78f),new Color(.73f,.82f,1),amount),
+                Mathf.Lerp(10,8.2f,amount),amount,Mathf.Lerp(1f/2100,1f/85,amount*amount),cut,jump);
         }
+        // The weather's light. x: ln of the sun's lux. y: sky EV before StormLight.Overcast.
+        // z: stops the camera opens up for the storm. Faded as stops, in step with the sun's ln, so a clearing
+        // storm only ever gets brighter. w: ln of the fog's density per metre.
+        Vector4 light,gap;     // light: what the weather asks for now. gap: how far the screen was from it at the last jump.
+        Color tint,tintGap;    // The same two for the sun's color.
+        float fade;            // Share of the gap still showing, 1 at a jump and 0 once settled.
+        Vector4 Shown=>light+gap*Mathf.SmoothStep(0,1,fade);
+        Color ShownTint=>tint+tintGap*Mathf.SmoothStep(0,1,fade);
+
+        // cut: show it at once. Otherwise jump: ease from what is on screen. Neither: a small step of a change under way.
+        void Light(float lux,Color color,float skyEV,float storm,float density,bool cut,bool jump)
+        {
+            var next=new Vector4(Mathf.Log(lux),skyEV,StormLight.Stops(storm),Mathf.Log(density));
+            if(cut)fade=0;
+            else if(jump){gap=Shown-next;tintGap=ShownTint-color;fade=1;}
+            light=next;tint=color;
+            ShowLight();
+        }
+        void ShowLight()
+        {
+            var now=Shown;
+            sun.intensity=Mathf.Exp(now.x);
+            sun.color=ShownTint;
+            Illuminate(now.y,now.z);
+            if(sky.profile.TryGet<Fog>(out var fog))fog.meanFreePath.Override(Mathf.Exp(-now.w));
+        }
+        // Writes nothing once settled. Bell Bank's practice sets its own light every frame.
+        void Update()
+        {
+            if(fade<=0)return;
+            fade=Mathf.MoveTowards(fade,0,Time.deltaTime/(settings ? settings.lightSeconds:6));
+            ShowLight();
+        }
+        void SetLighting(int weather,bool cut)=>
+            Light(weather==0 ? 72000:weather==1 ? 30000:11500,weather==0 ? new Color(1,.92f,.78f):new Color(.73f,.82f,1),
+                weather==2 ? 8.2f:weather==1 ? 9.4f:10,weather==2 ? 1:0,1f/(weather==0 ? 2100:weather==1 ? 370:85),cut,true);
         public float Height(V world)=>Project(world,true);
         // Visual markers must not inflate the host simulation query counters.
         public float DisplayHeight(V world)=>Project(world,false);

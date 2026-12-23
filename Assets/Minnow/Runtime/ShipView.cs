@@ -355,13 +355,15 @@ namespace Minnow
             Figure(i)?.Feel(s,world.Box.Owner==s.Id || world.Fishing.Busy(s.Id));
         }
         // Somebody at the wheel for the late return, whoever is aboard. Slot 0 in its usual clothes, so every screen shows the same.
-        // frame: the boat as drawn. Show and DressCrew give the slot back to its player on the next trip.
-        public void ShowSkipper(Frame frame)
+        // Returns that helmsman, for the legs. frame: the boat as drawn. Show and DressCrew give the slot back to its player on the next trip.
+        public Sailor ShowSkipper(Frame frame)
         {
             Wear(0,0);
             sailors[0].gameObject.SetActive(true);
             // The id is nobody's, because 0 would count as the owner of the empty tote and raise the arms.
-            PoseCrew(0,new Sailor{Id=ulong.MaxValue,Mode=Mode.Helm,Pos=Deck.Pilot},new Snapshot{Hull=frame},default);
+            var skipper=new Sailor{Id=ulong.MaxValue,Mode=Mode.Helm,Pos=Deck.Pilot};
+            PoseCrew(0,skipper,new Snapshot{Hull=frame},default);
+            return skipper;
         }
         // The modelled crew member in slot i, or null while the box crew is drawn.
         public CrewFigure Figure(int i)=>figures!=null && i<figures.Length ? figures[i]:null;

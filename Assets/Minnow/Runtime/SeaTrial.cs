@@ -249,6 +249,7 @@ namespace Minnow
             ClearPower();sim.Leave(PracticeId); sim.Reset();
             if(dynamicPractice){Moor(true);sim.EnableGrounds(practiceSeed);}
             else {vessel.ResetAtSea(true);previous=vessel.Pose;}
+            ocean.Settle();
             epoch++;
         }
         void FixedUpdate()
@@ -381,6 +382,7 @@ namespace Minnow
                 ocean.LocalSea(cell.Sea(location),cell.Rain(location)*cell.Exposure(location));
             }
             if(older.Tick==0 || older.Epoch!=snap.Epoch)ocean.Follow(snap.OceanTime,true);
+            if(older.Epoch!=snap.Epoch || older.RecoveryClock.Active && !snap.RecoveryClock.Active)ocean.Settle();
             ObservePresence(snap);
             var old=predicted;
             predicted=snap.Get(Me); predictionHull=snap.Hull;

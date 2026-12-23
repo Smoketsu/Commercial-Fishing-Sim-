@@ -204,6 +204,7 @@ namespace Minnow
                     sim.Reset();
                 }
                 ReturnWeather();
+                ocean.Settle();
                 Moor(after==TripStage.Sailing);
                 epoch++;
             }

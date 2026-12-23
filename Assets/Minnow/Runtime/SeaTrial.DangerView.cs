@@ -60,17 +60,18 @@ namespace Minnow
             ghostGrade.saturation.Override(active ? -88:0);
         }
         bool showingDanger;
+        StrikeWaveView strikeWave; // The big wave that rolls at the boat. Built the first time a storm shows.
         void DangerIdle()
         {
             if(!showingDanger) return;
             showingDanger=false;
             StopWeather();
             if(ocean.bank)ocean.bank.Hide();
-            ocean.Front(-1);
+            ocean.Front(-1,false);
             Rain(0,0);
             SetGhostVision(false);
             foreach(var seam in view.seams) if(seam.gameObject.activeSelf) seam.gameObject.SetActive(false);
-            foreach(var foam in view.crest) if(foam.gameObject.activeSelf) foam.gameObject.SetActive(false);
+            strikeWave?.Hide();
             view.bilgeLevel.gameObject.SetActive(false);
         }
         void RenderDanger(Sailor s)
@@ -89,9 +90,9 @@ namespace Minnow
             {
                 float rain=cell.Rain(display.Hull.Origin);
                 severity=.28f*cell.Swell(display.Hull.Origin)+.72f*rain;
-                ocean.Front(severity);
+                ocean.Front(severity,false);
             }
-            else ocean.Front(risk.Alert || risk.Storm || risk.Easing ? severity:-1);
+            else ocean.Front(risk.Alert || risk.Storm || risk.Easing ? severity:-1,false);
             StormSound(risk,severity);
             bool shelter=!exterior && (s.Mode==Mode.Helm || (s.Local && Danger.InCabin(s.Pos)));
             float streaksAmount=risk.Spatial ? cell.Rain(display.Hull.Origin):shelter ? 0:severity;
@@ -123,13 +124,14 @@ namespace Minnow
                 // The whole hold floor, from the skirting to knee height. Its middle is .65 aft of the deck centre.
                 new Vector3(0,HeronHull.Low+Mathf.Lerp(.01f,.55f,water.Points/100),-.65f):
                 Deck.Hatch.U()+Vector3.up*Mathf.Lerp(-.56f,-.055f,water.Points/100);
-            // A short moving band of white water crosses the host's hit time.
+            // A breaking wave crosses the boat at the host's hit time.
             // Only display samples are used, so graphics do not feed back into lift.
+            float way=risk.FromEast==1 ? -1:1; // Which way it rolls along world X.
             float offset=risk.Until*.18f*(risk.FromEast==1 ? 1:-1);
             if(risk.Spatial)
             {
                 var p=display.Hull.Origin;
-                offset=1000;
+                offset=1000;way=Mathf.Sign(cell.Speed);
                 if(cell.Active && cell.Exposure(p)>.45f)
                 {
                     float z=(p.Z-cell.Center.Z)/cell.Z;
@@ -137,18 +139,10 @@ namespace Minnow
                     if(span>0)offset=cell.Center.X-p.X+Mathf.Sign(cell.Speed)*cell.X*Mathf.Sqrt(span);
                 }
             }
-            for(int j=0;j<view.crest.Length;j++)
-            {
-                var foam=view.crest[j];
-                bool active=Mathf.Abs(offset)<24;
-                foam.gameObject.SetActive(active);
-                if(!active) continue;
-                Vector3 p=view.hull.position+new Vector3(offset+Mathf.Sin(j*15+clock*4)*.6f,0,(j-12.5f)*.82f);
-                p.y=ocean.DisplayHeight(p.N())+.06f;
-                foam.position=p;
-                foam.localScale=new Vector3(.85f,.26f+.15f*Mathf.Sin(j+clock*8),1.22f)*
-                    Mathf.Clamp01((24-Mathf.Abs(offset))*.24f);
-            }
+            var fx=ocean.contact;
+            if(strikeWave==null && fx && fx.Foam)strikeWave=new StrikeWaveView(fx);
+            if(ocean.Stock || !ocean.settings)strikeWave?.Hide();
+            else strikeWave?.Show(display.Hull,ocean.settings,offset,way,clock);
         }
     }
 }
