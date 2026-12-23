@@ -1,14 +1,14 @@
 {
   "requests": [],
   "what": "Wooden water-ski handle, bar along X with its middle at the origin, rope bridle to a thimble eye in front. One mesh, one material.",
-  "tris": 5000,
+  "tris": 5600,
   "stats": {
-    "triangles": 4918,
+    "triangles": 5404,
     "width_m": 0.4,
-    "depth_m": 0.391,
-    "height_m": 0.043,
+    "depth_m": 0.399,
+    "height_m": 0.047,
     "base_z_m": -0.021,
-    "texture_used": 0.554
+    "texture_used": 0.562
   },
   "by_hand": "Made by script from photos looked at, no Astra request."
 }

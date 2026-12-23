@@ -469,7 +469,7 @@ for s, (a, b) in enumerate(((-.137, -.029), (.027, .134))):    # cord wound wher
 # one rope: stopper knot behind the bar, through the hole, forward, round the thimble and back the same way
 EYE, IN = Vector((0, -.283, 0)), .0125
 R = IN + ROPE * .96
-wide = ROPE * 1.02                                              # half the distance between the legs in the throat
+wide = ROPE * 1.05                                              # half the distance between the legs in the throat
 reach = (R * R - wide * wide) ** .5
 
 
@@ -482,17 +482,16 @@ def smooth(path, times=2):
     return path
 
 
+# An overhand knot pulled tight, from the loose end to the bar, in rope radii. Worked out so that no two strands touch.
+KNOT = [[0.27, 9.18, 0.75], [0.18, 8.39, 0.76], [0.1, 7.59, 0.81], [-0.02, 6.82, 1.0], [-0.22, 6.08, 1.2], [-0.49, 5.34, 1.36], [-0.83, 4.62, 1.43], [-1.21, 3.92, 1.4], [-1.59, 3.23, 1.24], [-1.92, 2.56, 0.94], [-2.14, 1.93, 0.51], [-2.2, 1.34, -0.03], [-2.09, 0.8, -0.61], [-1.76, 0.37, -1.2], [-1.19, 0.08, -1.68], [-0.45, 0.0, -1.98], [0.34, 0.11, -1.98], [1.03, 0.44, -1.74], [1.48, 0.95, -1.32], [1.73, 1.57, -0.88], [1.92, 2.24, -0.49], [2.06, 2.95, -0.15], [2.15, 3.68, 0.17], [2.17, 4.42, 0.48], [2.14, 5.15, 0.8], [2.05, 5.87, 1.14], [1.92, 6.55, 1.54], [1.72, 7.18, 1.99], [1.32, 7.71, 2.44], [0.66, 8.07, 2.71], [-0.13, 8.22, 2.76], [-0.88, 8.18, 2.49], [-1.49, 7.92, 2.04], [-1.87, 7.5, 1.47], [-2.04, 6.97, 0.9], [-2.04, 6.38, 0.36], [-1.87, 5.74, -0.08], [-1.59, 5.06, -0.4], [-1.25, 4.35, -0.58], [-0.91, 3.63, -0.63], [-0.61, 2.89, -0.57], [-0.36, 2.15, -0.43], [-0.18, 1.39, -0.24], [-0.09, 0.62, -0.06], [-0.05, -0.18, -0.01], [0.0, -0.98, 0.0]]
+SQUEEZE = ROPE * .93                                            # rope is squeezed thinner in a tight knot
+
+
 def leg(s):
     """From the loose end behind the bar to the throat of the eye. s: side."""
-    twist, core = [], .0148
-    for i in range(23):                                         # two turns round the rope itself, then out past the end
-        t = math.tau * 2.15 * i / 22
-        twist.append(Vector((s * HOLE + s * core * math.cos(t), .0545 - .0265 * i / 22, core * math.sin(t))))
-    tail = [Vector((s * (HOLE + .020), .0775, .006)), Vector((s * (HOLE + .017), .066, -.003))]
-    over = [Vector((s * (HOLE + .006), .0240, core * math.sin(math.tau * 2.15) * .55))]
-    start = Vector((s * HOLE, .015, 0))
+    knot = [Vector((s * (HOLE + x * SQUEEZE), .0170 + SQUEEZE + y * SQUEEZE, z * SQUEEZE)) for x, y, z in KNOT]
     nose = Vector((s * (HOLE - .002), -.006, 0))
-    return tail + twist + over + smooth([start, nose, Vector((s * .150, -.040, 0)), Vector((s * .030, -.205, 0)), Vector((s * (wide + .003), -.232, 0)), Vector((s * wide, -.248, 0))])
+    return knot + smooth([Vector((s * HOLE, .012, 0)), nose, Vector((s * .150, -.040, 0)), Vector((s * .031, -.192, 0)), Vector((s * (wide + .0004), -.2085, 0)), Vector((s * wide, -.232, 0)), Vector((s * wide, -.256, 0))])
 
 
 loop = []
@@ -500,14 +499,14 @@ for i in range(25):                                             # round the thim
     t = math.radians(38 - (180 + 76) * i / 24)
     loop.append(EYE + Vector((R * math.cos(t), R * math.sin(t), 0)))
 raw = leg(1) + loop + leg(-1)[::-1]
-path, spare = [raw[0]], 0.0                                     # even steps along it
-STEP, gone = .0067, [0.0]
+path, left = [raw[0]], 0.0                                      # short steps round the knots, longer ones elsewhere
 for a, b in zip(raw, raw[1:]):
-    size, at = (b - a).length, STEP - spare
-    while at < size:
+    size, at = (b - a).length, 0.0
+    while size - at > left:
+        at += left
         path.append(a.lerp(b, at / size))
-        at += STEP
-    spare = size - (at - STEP)
+        left = .0052 if path[-1].y > .018 else .0078 if path[-1].y > -.255 else .0060
+    left -= size - at
 rope = Coat("Rope")
 rows, across, far = [], Vector((0, 0, 1)), 0.0
 LAY = .046
@@ -517,36 +516,46 @@ for i, q in enumerate(path):
     other = way.cross(across)
     far += (q - path[i - 1]).length if i else 0
     r, y = ROPE * rnd.uniform(.975, 1.025), q.y
-    if -.232 < y < -.150 and abs(q.x) < .11:                    # strands tucked back into the rope behind the eye
-        r *= 1.0 + .24 * ((-.150 - y) / .082) ** .7 + .05 * math.sin(far * math.tau / .0155)
+    if y > .018:
+        r = SQUEEZE
+    if y < -.212:                                               # even under the whipping
+        r = ROPE
+    if -.212 < y < -.150 and abs(q.x) < .11:                    # strands tucked back into the rope behind the eye
+        r *= 1.0 + (.20 * ((-.150 - y) / .062) ** .7 + .04 * math.sin(far * math.tau / .0155)) * min(1, (-y - .150) / .02, (y + .212) / .012 + .1)
     if i in (0, len(path) - 1):
         r *= .86
     ring = [(r * (1.0 if k % 3 == 0 else .90), math.tau * k / 9 - math.tau * far / LAY, math.tau * k / 9) for k in range(9)]
     rows.append((q, across, other, ring, far))
 sweep(rows, "Rope", rope)
+skin = [q + a * math.cos(t) * r + b * math.sin(t) * r for q, a, b, ring, _ in rows for r, t, _ in ring]
 for s in (1, -1):
     rope.scale((s * .155, -.02, 0), .03)
     rope.scale((s * .176, .045, 0), .03)
-    rope.knock((s * .174, .072, 0), .012, 1.0)
+    rope.knock(raw[0] if s > 0 else raw[-1], .012, 1.0)
     rope.knock((s * .035, -.195, 0), .02, .7)
 rope.scale((.01, -.30, 0), .025)
 line_rope(rope, 31.0)
 
 seize = Coat("Seizing")                                         # tarred twine binds the throat
 rows = []
-for i, (y, k) in enumerate(((-.2575, .80), (-.2560, 1.0), (-.246, 1.03), (-.236, 1.04), (-.2275, 1.0), (-.2260, .80))):
+for y, k in ((-.2540, .72), (-.2540, .93), (-.2530, 1.0), (-.246, 1.02), (-.238, 1.03), (-.229, 1.02), (-.2210, 1.0), (-.2200, .93), (-.2200, .72)):
+    near = [q for q in skin if abs(q.y - y) < .0060]             # wound tight round both legs, wherever they are here
+    high = max(abs(q.z) for q in near) + .0011
+    out = max(abs(q.x) for q in near if -.256 < q.y < -.2165) + .0011 - high
     ring = []
-    for m in range(14):
-        t = math.tau * m / 14
-        ring.append((k / math.sqrt((math.cos(t) / .0172) ** 2 + (math.sin(t) / .0092) ** 2), t, t))
+    for m in range(18):
+        t = math.tau * m / 18
+        flat = high / max(abs(math.sin(t)), 1e-6)
+        end = out * abs(math.cos(t)) + math.sqrt(max(high * high - (out * math.sin(t)) ** 2, 0))
+        ring.append((k * (flat if flat * abs(math.cos(t)) <= out else end), t, t))
     rows.append((Vector((0, y, 0)), Vector((1, 0, 0)), Vector((0, 0, 1)), ring, y))
-sweep(rows, "Seizing", seize, caps=False, angle=70)
-seize.knock((0, -.240, .009), .012, .8)
+sweep(rows, "Seizing", seize, angle=60)
+seize.knock((0, -.236, .009), .012, .8)
 lashing(seize, 52, .0027, (.115, .070, .036), (.042, .025, .014))
 
 steel = Coat("Thimble")                                         # pear-shaped channel, lips either side of the rope
 line = [EYE + Vector((IN * math.cos(t), IN * math.sin(t), 0)) for t in (math.radians(40 - 260 * i / 16) for i in range(17))]
-line = [EYE + Vector((.0022, .0262, 0))] + line + [EYE + Vector((-.0022, .0262, 0))]
+line = [EYE + Vector((.0030, .0172, 0))] + line + [EYE + Vector((-.0030, .0172, 0))]
 pts, faces = [], []
 shape = ((0, -.0040), (.0058, -.0086), (.0068, -.0076), (.0012, -.0030), (.0012, .0030), (.0068, .0076), (.0058, .0086), (0, .0040))
 shape = ((-.0014, -.0046),) + shape[1:7] + ((-.0014, .0046),)
@@ -554,8 +563,9 @@ for i, q in enumerate(line):
     way = (line[min(i + 1, len(line) - 1)] - line[max(i - 1, 0)]).normalized()
     out = Vector((-way.y, way.x, 0))
     out = out if out.dot(q - EYE) > 0 else -out
-    slim = .55 if i in (0, len(line) - 1) else 1.0
-    pts += [q + out * o * slim + Vector((0, 0, z * slim)) for o, z in shape]
+    end = min(i, len(line) - 1 - i)                            # lips run out where the two ropes come together
+    slim, low = ((.25, .80), (.50, .95), (.80, 1.0))[end] if end < 3 else (1.0, 1.0)
+    pts += [q + out * o * slim + Vector((0, 0, z * low)) for o, z in shape]
 for i in range(len(line) - 1):
     faces += [(i * 8 + k, i * 8 + (k + 1) % 8, i * 8 + 8 + (k + 1) % 8, i * 8 + 8 + k) for k in range(8)]
 faces += [tuple(range(8))[::-1], tuple(range(len(pts) - 8, len(pts)))]
