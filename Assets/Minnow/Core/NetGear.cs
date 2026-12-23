@@ -69,7 +69,8 @@ namespace Minnow
         float Near=>Catching?HookNear:3.5f;       // Marker must be this close to the roller, metres.
         float Closing=>Catching?HookPace:1.2f;   // and this slow beside it, metres per second,
         float Shortest=>Catching?HookNet:Capacity*.7f; // with at least this much net out, metres.
-        float gap; // Metres the hooked marker still has to be drawn in, so it does not jump to the boat.
+        float gap; // Metres the hooked marker still has to be drawn in, so it does not jump to the boat. Below 0 until the next step measures it.
+        float under; // The same for the bottom line below the marker. It hangs deep, so it starts farther away.
         public bool MarkerReady=>ReturnTicks==50;
         public void Lock(bool locked)
         {
@@ -132,9 +133,7 @@ namespace Minnow
             if(order==NetOrder.Hook)
             {
                 if(!Catching || Pinned || !MarkerReady)return false;
-                V apart=top[0]-top[Count-1];apart.Y=0; // From the boat's end of the net to the marker.
-                gap=apart.Length()+Pitch;
-                Pinned=true;ReturnTicks=0;Piled=false;Set(NetDrive.Brake,Owner);return true;
+                gap=-1;Pinned=true;ReturnTicks=0;Piled=false;Set(NetDrive.Brake,Owner);return true;
             }
             if(order==NetOrder.Claim && Owner==0){Set(NetDrive.Brake,s.Id);return true;}
             if(s.Id!=Owner || Moving || Locked)return false;
@@ -228,10 +227,20 @@ namespace Minnow
             float tension=dist<tail-.035f ? 0 : MathF.Max(0,(dist-tail)*9200+separating*460);
             // Solve from the free marker to the feed, then propagate back through the net.
             float sole=Pitch*(1-(1-Gathered)*Purse); // Most a weight may be from the next, metres.
-            if(Pinned)gap=MathF.Max(0,gap-HookReel*dt);
+            if(Pinned && gap<0)
+            {
+                // Less the slack that Anchor leaves each of them below.
+                gap=MathF.Max(0,(top[0]-wet).Length()-.3f);
+                under=MathF.Max(0,(lead[0]-wet).Length()-.5f);
+            }
+            // The emergency stop, or someone in the water, also stops the marker coming in. It goes on from there.
+            if(Pinned && !Locked && Drive!=NetDrive.Stopped)
+            {
+                gap=MathF.Max(0,gap-HookReel*dt);under=MathF.Max(0,under-HookReel*dt);
+            }
             for(int k=0;k<6;k++)
             {
-                if(Pinned){Anchor(ref top[0],wet,.3f+gap);Anchor(ref lead[0],wet,.5f+gap);}
+                if(Pinned){Anchor(ref top[0],wet,.3f+gap);Anchor(ref lead[0],wet,.5f+under);}
                 Anchor(ref top[last],wet,tail+.025f);
                 Anchor(ref lead[last],wet,tail+.25f);
                 for(int j=0;j<n;j++)

@@ -120,6 +120,6 @@ Paths are under `Assets/Minnow`. Each field and value has a comment in the code.
 | `HookNear`, `HookPace`, `HookNet` | 9 m, 3.09 m/s, 33 m | Hooking the marker: distance, speed (6 knots), and net that must be out. The winch practice keeps 3.5, 1.2 and 77 m |
 | `HookSide` | 2.4 | How far to starboard of the roller the marker may be, metres. The winch practice allows none |
 | `HookReel` | 2 | Speed at which a hooked marker is drawn in, metres per second |
-| `gap` | | Metres a hooked marker still has to come in |
+| `gap`, `under` | | Metres the hooked marker, and the bottom line below it, still have to come in. The emergency stop holds both |
 | `Fishery.Quiet` | 0.36 | Engine order fish do not hear, 0 to 1. The same for rods and nets |
 | `HerringGround.Width` | 30 | How far a herring school wanders from its ground, m |

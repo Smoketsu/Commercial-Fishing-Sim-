@@ -189,7 +189,7 @@ namespace Minnow
             for(int i=ring.Count-1;i>=0;i--)
             {
                 var f=ring[i];
-                if(closed+noise*4<f.Dive)continue;
+                if(closed<Grace || closed+noise*4<f.Dive)continue;
                 f.Depth+=Motor.Dt*(.45f+.5f*noise);
                 if(f.Depth<NetGear.Drop){ring[i]=f;continue;}
                 // At the bottom edge it slips through a wide gap, or meets the closing net and turns back up.

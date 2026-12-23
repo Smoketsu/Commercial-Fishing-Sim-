@@ -174,8 +174,26 @@ namespace Minnow
             V gap=b.Hull.Local(b.Rig.Top(0))-NetGear.Roller;gap.Y=0; // Marker from the roller at the moment it was hooked.
             float pace=Harbor.Speed(b.Hull),jump=0;                  // pace: knots. jump: farthest the marker moves in one tick, metres.
             Check(gap.Length()>4.5f || pace>3,$"the old limits would have refused {gap.Length():F1} m at {pace:F1} kn");
-            for(int i=0;i<500;i++){V was=b.Rig.Top(0);b.Step();jump=MathF.Max(jump,V.Distance(was,b.Rig.Top(0)));}
+            float low=0; // Farthest the bottom line under the marker moves in one tick, metres.
+            float Away(){V d=b.Hull.Local(b.Rig.Top(0))-NetGear.Roller;d.Y=0;return d.Length();} // Marker from the roller, metres.
+            void Run(int ticks)
+            {
+                while(ticks-->0)
+                {
+                    V was=b.Rig.Top(0),under=b.Rig.Lead(0);b.Step();
+                    jump=MathF.Max(jump,V.Distance(was,b.Rig.Top(0)));low=MathF.Max(low,V.Distance(under,b.Rig.Lead(0)));
+                }
+            }
+            float start=Away(),far=0; // Distance when hooked, and the farthest it gets in the next half second.
+            for(int i=0;i<25;i++){Run(1);far=MathF.Max(far,Away());}
+            float held=Away(); // Distance when the emergency stop is pressed.
+            Check(b.Order(NetOrder.Stop),"stop");Run(100);
+            float still=Away(); // Distance after two seconds stopped.
+            Check(b.Order(NetOrder.ResetStop),"reset stop");Run(400);
+            Check(far<=start,$"the marker never drifts away, {start:F1} to {far:F1}");
+            Check(still>held-2,$"the stop holds the marker, which only coasts, {held:F1} to {still:F1}"); // Drawn in, it would come 4 m.
             Check(jump<.25f,"the marker comes in smoothly, "+jump);
+            Check(low<.25f,"so does the bottom line, "+low);
             b.Haul();b.Same(0);
             Check(b.Kit.Count(Berth.Pocket)>=8,"a rough set still pays, "+b.Kit.Count(Berth.Pocket));
         }
