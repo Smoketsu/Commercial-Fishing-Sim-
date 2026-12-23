@@ -67,8 +67,9 @@ namespace Minnow
                 float size=Deck.Pick(1,1.35f,2.2f);          // Bigger boats are filmed from further off.
                 float travel=speed*t;                        // Metres run since the start.
                 s.Wake=.85f;                                 // Strength of the foam along her sides, 0 to 1.
-                s.Boat=new V(.2f*Sin(t*.6f),Deck.Pick(.8f,HeronHull.Float,NorthboundHull.Float)+.1f*Sin(2*t),travel);
-                s.BoatRotation=Tilt(2+1.2f*Sin(1.7f*t),2*Sin(2.2f*t),1.2f*Sin(t*.7f));
+                // As on flat water. ShowReturn adds the real waves, because the low camera shows any gap under her.
+                s.Boat=new V(.2f*Sin(t*.6f),Deck.Pick(.8f,HeronHull.Float,NorthboundHull.Float),travel);
+                s.BoatRotation=Tilt(1,0,1.2f*Sin(t*.7f));
                 // First she passes a low camera off her starboard bow, with the evening sun behind her. Then she draws away from one astern.
                 s.Eye=t<Cut?new V(12*size,2.8f,speed*Cut+3*size):new V(-11*size,5+.5f*(t-Cut),speed*Cut-14*size+2.5f*(t-Cut));
                 s.Focus=new V(0,1.8f,travel+(t<Cut?1:3));
