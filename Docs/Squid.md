@@ -34,11 +34,11 @@ In practice: **Practice → SQUID**. It starts on a ground. **Delete** switches 
 
 | What the game does | Source |
 | --- | --- |
-| Squid gather in the shadow under a lit boat and at its edge | [Fisheries Science, Japan](https://www.jstage.jst.go.jp/article/suisan/77/1/77_1_53), and trials off Nantucket and Washington in NOAA's Marine Fisheries Review |
+| Squid gather in the shadow under a lit boat and at its edge | [Fisheries Science, Japan](https://www.jstage.jst.go.jp/article/suisan/77/1/77_1_53/_article), and trials off [Nantucket](https://fisherybulletin.nmfs.noaa.gov/sites/default/files/pdf-content/MFR/mfr427-8/mfr427-87.pdf) and [Washington](https://spo.nmfs.noaa.gov/sites/default/files/pdf-content/MFR/mfr457-9/mfr457-98.pdf) |
 | All lamps to gather, then fewer without losing the catch | [Matsushita and Yamashita 2012](https://link.springer.com/article/10.1007/s12562-012-0535-z) |
 | Lamps turned inboard, or put out, bring them closer | The same NOAA trials |
 | Blue sharks tangled the jig lines, and dogfish circled the light | The same NOAA trials |
-| An anchor holds the boat while jigging | [FAO](https://www.fao.org/3/t0511e/T0511E02.htm) |
+| An anchor holds the boat while jigging | [FAO](https://www.fao.org/4/t0511e/T0511E02.htm) |
 | Barbless jigs, no slack, and a grab on the slow fall after a snap | Angling guides for squid |
 | Small boats land 500 to 1,000 kg in two or three hours | [Fisheries and Oceans Canada](https://waves-vagues.dfo-mpo.gc.ca/Library/273342.pdf) |
 
@@ -110,6 +110,7 @@ Screen and network:
 | `SquidPracticeProtocol` = 286 | SeaTrial.cs | Network version of the practice. Provisional |
 | `SquidOrderRpc`, `SquidChangeRpc`, `SquidMotionRpc` | CrewPeer.cs | An order to the host, a state that must arrive, and one that may be lost |
 | `AtLamps` | SeaTrial.Squid.cs | This player has the lamps, so W, S, A and D do not walk |
+| `SquidSmoke` | PlayTests | Hosts the practice in the real scene: night, lamps, a line, and the rods and daylight back afterwards. Not run yet |
 | `sentJig`, `caughtHeard`, `lostHeard`, `heardLit`, `heardSquidIced`, `heardTangles`, `heardSquid` | SeaTrial.Squid.cs | What was last sent or last made a sound, and the trip it belongs to |
 | `InkOverlay`, `JigMiddle` | SeaTrial.Squid.cs | Draws ink on the screen, and the place sharks circle |
 | `JigNext` | SeaTrial.Payday.cs | The signed contract goes out with the jigging gear, so there is no kit to pick |

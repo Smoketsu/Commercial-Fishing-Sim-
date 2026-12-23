@@ -38,8 +38,8 @@ namespace Minnow
             {
                 this.worked=worked;
                 Directory.CreateDirectory(folder);
-                // Fixed profiles, because the first one decides which offers the company gets. With 108, every crew size is offered all the jobs Play checks.
-                crew=Enumerable.Range(1,seats).Select(i=>new Guid(i,(short)seats,108,new byte[8])).ToArray();
+                // Fixed profiles, because the first one decides which offers the company gets. With 135, every crew size is offered all the jobs Play checks.
+                crew=Enumerable.Range(1,seats).Select(i=>new Guid(i,(short)seats,135,new byte[8])).ToArray();
                 Open();
             }
             public void Dispose(){Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);Directory.Delete(folder,true);}
@@ -97,6 +97,7 @@ namespace Minnow
             {
                 foreach(var item in new[]{Installation.Net,Installation.Heron,Installation.Northbound})
                 {
+                    if(item==Installation.Heron && !P.Book.Continue && P.Book.Contract.Fish==MarketFish.Squid)continue; // The jigging gear only fits Tin Minnow, so finish the job first.
                     int price=Commercial.Cost(item);
                     if(P.Book.Trade?.Offered(P.Book,item)!=true || P.Book.Cash<price)continue;
                     Check(P.PurchaseFit(1,P.Book.Revision,P.Book.Generation,item,price,x=>true),"cannot buy "+item);
@@ -118,14 +119,14 @@ namespace Minnow
                 }
                 Reload("after the lockers");
             }
-            // The offer to sign: crab first, then a job nobody has worked yet. Zero when no contract is due.
+            // The offer to sign: crab first, then a job nobody has worked yet, and squid after the others, because only one crew has to jig. Zero when no contract is due.
             int Pick()
             {
                 var desk=P.Book.Offers();
                 if(desk.Length==0)return 0;
                 Check(desk.Length==3 && desk.Any(P.Book.Equipped),"nothing to sign");
                 return Enumerable.Range(0,3).Where(i=>P.Book.Equipped(desk[i])).OrderByDescending(i=>desk[i].Fish==MarketFish.KingCrab)
-                    .ThenBy(i=>fished.Contains((BoatFor(desk[i].Fish),desk[i].Region,desk[i].Fish))).First();
+                    .ThenBy(i=>fished.Contains((BoatFor(desk[i].Fish),desk[i].Region,desk[i].Fish))).ThenBy(i=>desk[i].Fish==MarketFish.Squid).First();
             }
             // One day at sea, sold and paid. sink: lose the boat and the catch instead.
             void Day(bool sink)
