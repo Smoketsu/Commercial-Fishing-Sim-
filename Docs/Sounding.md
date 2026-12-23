@@ -8,7 +8,7 @@ It is **Seward, Alaska**, at true size: one real commercial fishing port, with n
 
 | Part | Source |
 | --- | --- |
-| Shoreline, breakwaters, docks, floats | [Overture Maps](https://overturemaps.org), © OpenStreetMap contributors, ODbL. Needs a line in the game's credits |
+| Shoreline, breakwaters, docks, floats | [Overture Maps](https://overturemaps.org), © OpenStreetMap contributors, ODbL. Credited in Settings |
 | Sea floor | [USGS Data Series 374](https://pubs.usgs.gov/ds/374/), heights from mean high water. Public domain |
 
 The survey uses the old 1927 map datum. Its points were moved 116 m west and 60 m south, which is where its waterline matches the mapped shore best.
@@ -49,13 +49,14 @@ Where the scenery stands is in [SoundingPlan.cs](../Assets/Minnow/Core/SoundingP
 | `House.Name`, `Tall`, `A` to `D` | A building: real name, height to the eaves (mostly a guess) and its four corners |
 | `Houses` | The mapped buildings around the harbor |
 
-The land around the water is [SoundingLand.cs](../Assets/Minnow/Core/SoundingLand.cs): 131,585 triangles and 7 surfaces. [land.py](../Tools/Seward/land.py) writes its tables, `SoundingLand.Data.cs`, from the USGS survey and open elevation tiles. The tiles hold false towers on the bay and in the valley, which the script removes. The home places are mapped where the map has them and guessed along the real streets elsewhere. Home colors, home heights and single trees are guesses. The kind of ground follows height and steepness.
+The land around the water is [SoundingLand.cs](../Assets/Minnow/Core/SoundingLand.cs): 188,448 triangles and 7 surfaces. `Canopy` covers the forested slopes with about one spruce to every 200 m² (`room`). About half the walls of the homes have one lit window (`lit`), and so do about a third of the windows in the harbor buildings. [land.py](../Tools/Seward/land.py) writes its tables, `SoundingLand.Data.cs`, from the USGS survey and open elevation tiles. The tiles hold false towers on the bay and in the valley, which the script removes. The home places are mapped where the map has them and guessed along the real streets elsewhere. Home colors, home heights and single trees are guesses. The kind of ground follows height and steepness.
 
 | Name | Meaning |
 | --- | --- |
 | `Surfaces` | `LandNear`, `LandFar`, `ShoreRock`, `ShoreStone`, `Spruce`, `HomeWall`, `HomeRoof` |
 | `Pieces` | The finished shapes. Each `Piece` has `Surface`, `Group` (always `Fixed`), `Points`, `Normals` and `Uv` |
 | `Maps.Colour`, `Normal`, `Mask`, `Size` | The three pictures of a surface, and their width in pixels |
+| `Maps.Grain` | Fine unevenness that repeats 60 times over the mountains, as HDRP's detail map |
 | `NearPoint`, `NearFace`, `FarPoint`, `FarFace` | Packed corners and triangles of the harbor land and of the mountains |
 | `NearE`, `NearN`, `NearSize`, `FarE`, `FarN`, `FarSize` | Edges and size of those two squares, chart metres |
 | `NearKind`, `FarKind` | Packed kind of ground: forest, brush, rust, rock, snow, grass, yard, road, mud, lake |
@@ -76,10 +77,10 @@ The harbor itself is [SoundingArt.cs](../Assets/Minnow/Core/SoundingArt.cs), mod
 | `Bottom`, `Herring`, `Banks` | Longline, net and rod grounds, with the fish in each |
 | `Floor`, `Depth` | Measured depth, and the depth the hull meets, which rises to a beach at the real shore and is never 0 in open water |
 
-[SoundingView.cs](../Assets/Minnow/Runtime/SoundingView.cs) shows it: `Sight` is how far the camera sees there (16,000 m), `Shard` is one mesh to be, `Prepare` works the coast out in the background, and `block` (400 m) is the square whose pieces are joined. `SeaTrial.soundingSurfaces` holds its 27 materials, `sight` the camera's usual distance, and `Ocean.Clear` thins the haze in good weather, four times here. Generate the Sea Trial scene again to get the textures.
+[SoundingView.cs](../Assets/Minnow/Runtime/SoundingView.cs) shows it: `Sight` is how far the camera sees there (16,000 m), `Shard` is one mesh to be, `Along` its tangents, and `block` (400 m) the square whose pieces are joined. `Prepare` works the shapes out on another thread (`drawing`) and then builds the coast out of sight, one of its `steps` after another for up to `Slice` (4 ms) in a frame. `ready` is that coast, hidden under `under` until `Visit` shows it. `SeaTrial.soundingSurfaces` holds its 27 materials, `sight` the camera's usual distance, and `Ocean.Clear` thins the haze in good weather, four times here. Generate the Sea Trial scene again to get the textures.
 
 Not in yet: the tide (3 m in Seward), and Gull Inlet's quay stalls at the dock.
 
-Credits the game must show before the region opens: © OpenStreetMap contributors and Overture Maps Foundation (map, ODbL). Sea floor: U.S. Geological Survey Data Series 374.
+Credits, shown in the menu under Settings, last tab: © OpenStreetMap contributors and Overture Maps Foundation (map, ODbL). Sea floor: U.S. Geological Survey Data Series 374.
 
 Check: `dotnet run -c Release --project Tools/Checks -- only Sounding`.

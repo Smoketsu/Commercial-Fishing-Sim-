@@ -17,7 +17,7 @@ namespace Minnow
         public static readonly string[] Surfaces={Near,Far,Rock,Stone,Tree,Wall,Roof};
         public sealed class Piece
         {
-            public string Surface;                             // One of Surfaces.
+            public string Surface;                             // One of Surfaces, or SoundingArt.Lamp for a lit window.
             public string Group="Fixed";                       // Stands on the seabed, like SoundingArt's Fixed.
             public readonly List<V> Points=new List<V>();      // Three for each triangle, world metres.
             public readonly List<V> Normals=new List<V>();     // Shading directions, one for each point.
@@ -64,7 +64,7 @@ namespace Minnow
             Tri(p,a,b,c,n,n,n,ua,ub,uc);Tri(p,a,c,d,n,n,n,ua,uc,ud);
         }
 
-        public SoundingLand(){Ground(Near,NearPoint,NearFace,NearE,NearN,NearSize,.1f);Ground(Far,FarPoint,FarFace,FarE,FarN,FarSize,.5f);Shores();Town();Forest();}
+        public SoundingLand(){Ground(Near,NearPoint,NearFace,NearE,NearN,NearSize,.1f);Ground(Far,FarPoint,FarFace,FarE,FarN,FarSize,.5f);Shores();Town();Forest();Canopy();}
 
         // One height map. step: metres in one stored position step. Split in squares, so the game can skip what is out of sight.
         void Ground(string surface,string points,string faces,float e,float n,float size,float step)
@@ -135,7 +135,7 @@ namespace Minnow
         void Town()
         {
             int[] q=Shorts(Homes);const int fields=7; // Numbers for each home.
-            Piece walls=null,roofs=null;
+            Piece walls=null,roofs=null,lit=Add(SoundingArt.Lamp); // lit: windows with a light on, so the town shows in the dark.
             for(int h=0;h<q.Length/fields;h++)
             {
                 if(h%200==0){walls=Add(Wall);roofs=Add(Roof);}
@@ -153,6 +153,15 @@ namespace Minnow
                     for(int s=0;s<floors;s++)
                         Quad(walls,p+y*s*high,p+y*(s+1)*high,r+y*(s+1)*high,r+y*s*high,new UV(u,v0),new UV(u,v1),new UV(u+wide,v1),new UV(u+wide,v0));
                 }
+                for(int k=0;k<4;k++)
+                {
+                    if(Dice(h,k+20)>.45f)continue;                                      // About half the walls have a light on.
+                    V p=c[k],r=c[(k+1)%4],d=V.Normalize(r-p),face=V.Normalize(V.Cross(y,r-p)); // Wall ends, way along the wall, and way out of it.
+                    float panes=Max(1,Round(V.Distance(p,r)/4)),wide=V.Distance(p,r)/panes;    // Windows in a row, and metres from one to the next.
+                    V glass=p+d*(wide*(Floor(Dice(h,k+30)*panes*.999f)+.5f))+y*(high*((floors>1&&Dice(h,k+40)>.5f?1:0)+.52f))+face*.04f; // Middle of the lit one.
+                    V side=d*(wide*.14f),half=y*(high*.19f);                                  // Half its glass, sideways and up.
+                    Quad(lit,glass-side-half,glass-side+half,glass+side+half,glass+side-half,UV.Zero,UV.UnitY,UV.One,UV.UnitX);
+                }
                 float rise=Min(3.4f,w*(.55f+.35f*Dice(h,6))),over=.45f;V top=m+y*(tall+rise); // Ridge height and eaves, metres.
                 foreach(int e in new[]{-1,1})
                 {
@@ -167,7 +176,7 @@ namespace Minnow
             }
         }
 
-        // Spruces of two stacked cones. Forests farther off are only the rough top of the ground.
+        // Spruces of two stacked cones. Forests farther up are in Canopy.
         void Forest()
         {
             int[] q=Shorts(Trees);const int sides=5;Piece piece=null;
@@ -193,6 +202,36 @@ namespace Minnow
             }
         }
 
+        // The forest higher up, one plain three-sided cone for each tree. Every tree stands on a triangle of the near ground.
+        void Canopy()
+        {
+            const float room=200;                       // Ground for each tree, square metres.
+            int[] q=Shorts(NearPoint),f=Corners(NearFace);byte[] kind=Bytes(NearKind);Piece piece=null;int count=0; // count: trees so far.
+            V Spot(int i)=>At(NearE+q[3*i]*.1f,NearN+q[3*i+1]*.1f,Up(q[3*i+2]));
+            for(int t=0;t<f.Length;t+=3)
+            {
+                V a=Spot(f[t]),b=Spot(f[t+1])-a,c=Spot(f[t+2])-a; // A corner, and the ways to the other two.
+                int trees=(int)(Abs(b.X*c.Z-b.Z*c.X)*.5f/room+Dice(t,50));
+                for(int k=0;k<trees;k++)
+                {
+                    float u=Dice(t+k*7919,51),v=Dice(t+k*7919,52);if(u+v>1){u=1-u;v=1-v;} // Place in the triangle.
+                    V m=a+b*u+c*v;var (e,n)=((m-At(0,0,0)).X-NearE,(m-At(0,0,0)).Z-NearN);  // The tree's foot, and metres from the map's south-west corner.
+                    int i=Math.Clamp((int)(e/NearSize*NearCells),0,NearCells-1),j=Math.Clamp((int)(n/NearSize*NearCells),0,NearCells-1);
+                    if(kind[j*NearCells+i]!=0||m.Y<3)continue;                              // 0 is forest.
+                    if(count%400==0)piece=Add(Tree);
+                    float tall=13+11*Dice(count,53),wide=tall*(.16f+.07f*Dice(count,54)),turn=Dice(count,55)*6.28f; // Metres, and radians.
+                    V tip=m+V.UnitY*tall;count++;
+                    for(int s=0;s<3;s++)
+                    {
+                        float from=turn+s*(2*PI)/3,to=from+(2*PI)/3;                          // This side's edges, radians.
+                        V da=new V(Cos(from),0,Sin(from)),db=new V(Cos(to),0,Sin(to)),up=V.UnitY*.45f;
+                        // The foot is a little under the ground, because the slope drops across it.
+                        Tri(piece,m+da*wide-V.UnitY*2,tip,m+db*wide-V.UnitY*2,V.Normalize(da+up),V.Normalize(da+db+up*3),V.Normalize(db+up),new UV(s/2f,0),new UV(s/2f+.25f,tall/8),new UV(s/2f+.5f,0));
+                    }
+                }
+            }
+        }
+
         // One texture: color, bumps, and a mask of metal, shade, detail and smoothness, as in the other regions.
         public sealed class Maps
         {
@@ -201,7 +240,7 @@ namespace Minnow
             public readonly byte[] Normal=new byte[Size*Size*4];      // Bump direction.
             public readonly byte[] Mask=new byte[Size*Size*4];        // Metal, shade, detail, smoothness.
             // Colors of the kinds of ground in SoundingLand.Data.cs, in tools' order: forest, green brush, rusty brush, rock, snow, grass, yard, road, mud, lake.
-            static readonly V[] Tint={C(37,49,42),C(62,74,47),C(84,74,57),C(84,84,88),C(206,214,222),C(92,98,66),C(112,110,104),C(78,78,79),C(94,90,82),C(52,72,74)};
+            static readonly V[] Tint={C(25,35,28),C(62,74,47),C(84,74,57),C(84,84,88),C(206,214,222),C(92,98,66),C(112,110,104),C(78,78,79),C(94,90,82),C(52,72,74)};
             static readonly V[] Paint={C(196,190,176),C(168,156,132),C(108,92,76),C(92,116,120),C(150,155,156),C(128,66,54),C(98,112,96),C(186,178,150)}; // Home walls.
             static readonly V[] Metal={C(84,86,88),C(82,74,68),C(66,84,98),C(72,90,80)};                                                                // Home roofs.
             static V C(float r,float g,float b)=>new V(r,g,b)/255;
@@ -253,7 +292,7 @@ namespace Minnow
                             color=(Look(a,b)*(1-u)+Look(a+1,b)*u)*(1-v)+(Look(a,b+1)*(1-u)+Look(a+1,b+1)*u)*v;
                             int own=kind[(int)(b+v+.5f)*cells+(int)(a+u+.5f)];
                             float mottled=own==0?1.1f:own==4?.12f:own>5?.25f:.6f; // How uneven each kind of ground is.
-                            color*=1+(fine-.5f)*mottled+(wide-.5f)*mottled*.7f;bump=(fine-.5f)*(own==0?5:own==4||own>5?.6f:2.2f);smooth=own==4?.35f:own==9?.7f:.14f;
+                            color*=1+(fine-.5f)*mottled+(wide-.5f)*mottled*.7f;bump=(fine-.5f)*(own==0?3:own==4||own>5?.6f:2.2f);smooth=own==4?.35f:own==9?.7f:.14f;
                         }
                         else if(surface==Rock||surface==Stone)
                         {
@@ -297,6 +336,23 @@ namespace Minnow
                     V n=V.Normalize(new V((H(i-1,j)-H(i+1,j))*.25f,(H(i,j-1)-H(i,j+1))*.25f,1));
                     int k=4*(j*Size+i);Normal[k]=B(n.X*.5f+.5f);Normal[k+1]=B(n.Y*.5f+.5f);Normal[k+2]=B(n.Z*.5f+.5f);Normal[k+3]=255;
                 }
+            }
+            // Fine unevenness laid over the mountains, which are too wide for one texture. As HDRP reads it: brightness, bump up, smoothness, bump right.
+            // 128 changes nothing.
+            public static byte[] Grain()
+            {
+                var made=new byte[Size*Size*4];
+                System.Threading.Tasks.Parallel.For(0,Size,j=>
+                {
+                    float At(int i,int k)=>Rough((i+.5f)/Size,(k+.5f)/Size,9,23,6); // Height, 0 to 1. It repeats without a seam.
+                    for(int i=0;i<Size;i++)
+                    {
+                        int k=4*(j*Size+i);float h=At(i,j);
+                        V n=V.Normalize(new V((At(i-1,j)-At(i+1,j))*28,(At(i,j-1)-At(i,j+1))*28,1));
+                        made[k]=B(.5f+(h-.5f)*1.5f);made[k+1]=B(n.Y*.5f+.5f);made[k+2]=128;made[k+3]=B(n.X*.5f+.5f);
+                    }
+                });
+                return made;
             }
             static byte B(float x)=>(byte)(Math.Clamp(x,0,1)*255+.5f);
         }

@@ -25,7 +25,7 @@ namespace Minnow
             if(region==RegionId.IceStrait)ExpectIceCoast();
             else if(region==RegionId.NeedleSound && !needle)NeedleView.Prepare();
             else if(region==RegionId.WhiteShelf && !shelf)ShelfView.Prepare(shelfScans);
-            else if(region==RegionId.TheSounding && !sounding)SoundingView.Prepare();
+            else if(region==RegionId.TheSounding && !sounding)SoundingView.Prepare(soundingSurfaces);
         }
         // Called every frame. Gull Inlet is part of the scene and hides itself in InletView.
         void ShowRegion()
