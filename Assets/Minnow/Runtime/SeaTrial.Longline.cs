@@ -27,6 +27,9 @@ namespace Minnow
         static RailKit Fitting(Company b,RailKit choice)=>b?.Trade!=null && b.Stage==TripStage.Sailing ? b.Trade.Fit(choice) : RailKit.None;
         Set Rope=>Rigged==RailKit.Longline && lineSeen.Sea==latest.Epoch ? lineSeen.Line : null;
         bool LineStale=>!net.IsServer && Time.unscaledTime-lineReceived>.45f;
+        const string LinePref="minnow.linesets"; // How many sets this player has seen through, kept on their computer. After three the lessons stay away.
+        Stage lineStage=Stage.Closed; // Stage of the line when it was last drawn.
+        int lineCounted=-1;           // The last set that was counted.
         public KitPacket LatestLine=>lineSeen;
 
         public void HostLineTrial()
@@ -40,6 +43,7 @@ namespace Minnow
             lineKitView?.Dispose();lineKitView=null;
             linePractice=false;kit=null;lineSeen=new KitPacket();
             lineEpoch=lineSequence=sentEpoch=sentRevision=0;lineChanged=false;
+            lineStage=Stage.Closed;lineCounted=-1; // Set numbers start again with the next game.
             sim.FitLine(false);
         }
         // catching: a net practice with fish, rather than the plain winch practice.
@@ -212,21 +216,30 @@ namespace Minnow
             string hint=KitGuide.Hint(s,seat,spot,slot,latest.Ice!=0,lineSeen.Full,lineSeen.Powered,lineSeen.Overboard);
             return string.IsNullOrEmpty(hint)?fallback:hint;
         }
-        void LineHud(float w,float h)
+        // The next step with the line, and the way to the nearest grounds before it is set. summary: Tab is held, which shows the counts instead.
+        void LineHud(float w,bool summary)
         {
             var s=Rope;
             if(s==null || chartOpen || wheel || latest.Fishing.Busy(Me))return;
             bool stale=LineStale;
-            bool alarm=stale || !lineSeen.Powered || lineSeen.Overboard || s.Snagged || s.Crossed!=0 || s.Estop;
             const float width=316; // Same column width as the voice and caption tiles.
             float x=w-width-18,y=ColumnTop;
-            void Row(string text,Color tint){Tile(x,y,width,32,text,tint,DeckIcon.None,16);y+=37;}
-            Row("LINE   "+(stale?"Link lost":lineSeen.Overboard?"Braked for rescue":KitGuide.Status(s,lineSeen.Powered)),alarm?honey:seaGlass);
-            if(s.Stage==Stage.Rack)Row($"{s.Baited}/{s.Hooks.Length} hooks baited",seaGlass);
-            else if(s.Stage>=Stage.Picked && s.Stage<Stage.Done)
-                Row($"{s.Load*.001f:F1} kN    {s.Returned}/{s.Hooks.Length} hooks back",s.Load>3500?honey:seaGlass);
-            if(lineSeen.Cod+lineSeen.Halibut>0)
-                Row($"Iced  {lineSeen.Cod} cod  {lineSeen.Halibut} halibut    {lineSeen.Boxes} boxed",seaGlass);
+            void Row(string text,Color tint,DeckIcon icon=DeckIcon.None){Tile(x,y,width,32,text,tint,icon,16);y+=37;}
+            if(KitGuide.Finished(lineStage,s.Stage) && lineCounted!=s.Epoch) // A set finished while this player was aboard.
+            {
+                lineCounted=s.Epoch;PlayerPrefs.SetInt(LinePref,PlayerPrefs.GetInt(LinePref,0)+1);
+            }
+            lineStage=s.Stage;
+            if(summary)
+            {
+                Row($"{s.Returned}/{s.Hooks.Length} hooks back    {s.Load*.001f:F1} kN",s.Load>KitGuide.Heavy?honey:seaGlass);
+                if(lineSeen.Cod+lineSeen.Halibut>0)Row($"Iced  {lineSeen.Cod} cod  {lineSeen.Halibut} halibut    {lineSeen.Boxes} boxed",seaGlass,DeckIcon.Ice);
+                return;
+            }
+            bool alarm=stale; // Something is wrong.
+            string step=stale?"No signal from the hauler":lineSeen.Overboard?null: // The danger line already names the swimmer.
+                KitGuide.Step(s,latest.Pilot==Me,lineSeen.Powered,lineSeen.Full,!guideOn || PlayerPrefs.GetInt(LinePref,0)>=TripLessons.Enough,out alarm);
+            if(step!=null)Row(step,alarm?honey:seaGlass,alarm?DeckIcon.Alert:DeckIcon.Fish);
             if(s.Stage==Stage.Rack || s.Stage==Stage.Setting && s.Released==0)
             {
                 // Cod and halibut lie deeper than the boat's sounder reads, so the kit names the charted grounds.
@@ -240,7 +253,7 @@ namespace Minnow
                         Inlet.Range(at,BottomGround.All[i].Point)<Inlet.Range(at,BottomGround.All[best].Point)))best=i;
                 if(best<0)return; // None in this region.
                 var g=BottomGround.All[best];float range=Inlet.Range(at,g.Point);
-                Row(range<=BottomGround.Width?$"{kind}   On {g.Name}   {Soundings.Depth(at):F0} m deep":
+                Row(range<=BottomGround.Width?$"{kind}   You are on {g.Name}":
                     $"{kind}   {g.Name}   {range:F0} m   {Soundings.Bearing(g.Point-at):000}°",seaGlass);
             }
             // Floating markers, so the helm can find the line again.

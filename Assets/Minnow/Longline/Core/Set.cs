@@ -288,6 +288,8 @@ namespace Minnow.Longline
         }
         int guard,expires,guardRev;
         public bool Guarded(int id)=>guard==id&&Tick<expires&&guardRev==Revision;
+        // Someone still has a hook of the next tub in hand, so the line can't run out.
+        public bool TubBusy=>Released<Hooks.Length&&BusyBank(Released);
         bool BusyBank(int i){for(int k=i;k<Hooks.Length&&k/4==i/4;k++)if(Hooks[k].Claim!=0||Hooks[k].Step==Wrapped)return true;return false;}
         void Lose(Hook h)
         {
@@ -301,7 +303,7 @@ namespace Minnow.Longline
             if(Stage==Stage.Closed)return;
             for(int id=1;id<=6;id++)Release(id);
             foreach(var h in Hooks)if(h.Place==Place.Sea)Lose(h);
-            Stage=Stage.Closed;Snagged=false;Brake(Lost>0?Call.Lost:Call.Secure);
+            Stage=Stage.Closed;Snagged=Lifted=false;Crossed=0;Brake(Lost>0?Call.Lost:Call.Secure);
         }
     }
 }

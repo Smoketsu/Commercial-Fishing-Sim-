@@ -32,7 +32,9 @@ namespace Minnow
         // Every detailed model the holder must have. BoatBuilder fills it from this list.
         public static readonly string[] GearNames={"NetWinchFrame","NetDrum","NetRoller","NetControlStand","NetLever","NetBoom",
             "PackingCod","PackingMackerel","PackingHerring","FlagBuoy","FlagBuoyWhite","CrabPot",
-            "LandingWell","HaulerStand","HaulerSheave","LineTub","LineWeight","FishBox","DeckPusher","FishHatch","LooseMackerel","LooseHerring"};
+            "LandingWell","HaulerStand","HaulerSheave","LineTub","LineWeight","FishBox","DeckPusher","FishHatch","LooseMackerel","LooseHerring",
+            "LandedHalibut","Porbeagle","CodEnd",
+            "HeronLine","HeronCanopy","HeronControls","HeronPackTable","HeronLiftCase","HeronMark","HeronFenderOrange","HeronFenderYellow","QuayRopeCoil"};
         // Names of the models this scene lacks, or null when it has them all. A scene generated before a model was added lacks it.
         public string MissingGear()
         {
@@ -64,8 +66,10 @@ namespace Minnow
         void BuildHeron(Ocean sea)
         {
             if(heron!=null)return;
-            heron=new Minnow.Heron.HeronView(null,heronMesh,heronPaint,heronGlass,heronDials,hull);
+            bool detailed=MissingGear()==null;                   // An older scene lacks some models, so her plain fittings stay.
+            heron=new Minnow.Heron.HeronView(null,heronMesh,heronPaint,heronGlass,heronDials,hull,detailed);
             heron.SeaLevel=p=>sea.DisplayHeight(p.N());heron.AddGear=AddGear;
+            if(detailed)Minnow.Heron.HeronFit.Place(AddGear,heron.Deck);
             heron.Deck.parent.gameObject.SetActive(false);       // Fit or Display places her first, then shows her.
             KeepLamp();
             if(dryHold)dryHold.transform.SetParent(heron.Deck.parent,false); // Follows her when she is on display.
@@ -109,7 +113,9 @@ namespace Minnow
                 {
                     // Used aboard every boat, or part of another boat.
                     foreach(var seam in seams)if(t.IsChildOf(seam))return true;
+                    if(floods && t.IsChildOf(floods.transform))return true; // Belong to whichever boat sails.
                     if(t.IsChildOf(bilgeLevel) || t.IsChildOf(ring) || t.IsChildOf(tote))return true;
+                    if(gear && t.IsChildOf(gear))return true;    // The hidden originals. A copy made while they are hidden here could stay invisible.
                     if(heron!=null && t.IsChildOf(heron.Deck.parent) || crabber!=null && t.IsChildOf(crabber.Root))return true;
                     for(;t && t!=hull;t=t.parent)if(t.name.StartsWith("Engineering") || t.name=="Wet treads" || dryHold && t==dryHold.transform)return true;
                     return false;
@@ -220,6 +226,7 @@ namespace Minnow
         void OnDestroy()
         {
             if(helmSpot)Destroy(helmSpot.gameObject);
+            ClearFloods();
             heron?.Dispose();
             crabber?.Dispose();
             if(figures!=null)foreach(var figure in figures)if(figure)figure.Release(); // Places nobody took were never shown.
@@ -270,7 +277,25 @@ namespace Minnow
             lever.localRotation=Quaternion.Euler(42*state.Throttle,0,0);
             wheel.localRotation=Quaternion.Euler(0,0,-state.Rudder*125);
         }
-        public Light workLight;
+        public Light workLight;                                  // The small glow at the deck light. DeckLight switches it and the floods.
+        public bool NoFloods;                                    // Set by a scene with its own deck lights, such as Bell Bank's practice.
+        GameObject floods;                                       // Deck lamps of the boat in floodsOf. Null until first lit.
+        Boat floodsOf;                                           // Boat they were built for.
+        readonly System.Collections.Generic.List<Object> floodPaint=new System.Collections.Generic.List<Object>(); // Their materials.
+        // Switches the deck light of the boat that sails.
+        public void DeckLight(bool on)
+        {
+            workLight.enabled=on;
+            if(floods && floodsOf!=Deck.Boat){ClearFloods();floods=null;}
+            if(on && !floods && !NoFloods){floods=Floodlight.Boat(hull,floodPaint);floodsOf=Deck.Boat;}
+            if(floods && floods.activeSelf!=on)floods.SetActive(on);
+        }
+        void ClearFloods()
+        {
+            if(floods)Destroy(floods);
+            foreach(var paint in floodPaint)Destroy(paint);
+            floodPaint.Clear();
+        }
         readonly Transform[] shoulders=new Transform[12];
         readonly Transform[] gripCuffs=new Transform[12];
         readonly float[] reach=new float[6];
@@ -414,7 +439,7 @@ namespace Minnow
             hull.SetPositionAndRotation(at,turn);
             if(dryView)dryView.SetActive(false);
             Fittings(default,true);
-            workLight.enabled=false;
+            DeckLight(false);
             if (tote) tote.SetPositionAndRotation(hull.TransformPoint(Tote.Home.U()),hull.rotation);
             foreach (var t in sailors) t.gameObject.SetActive(false);
             load.gameObject.SetActive(false);
@@ -429,7 +454,7 @@ namespace Minnow
             load.gameObject.SetActive(world.Cargo!=0);
             load.localPosition=Deck.Cargo(world.Cargo).U();
             Fittings(world,false);Cable(world.Anchored);
-            workLight.enabled=world.Lamp!=0;
+            DeckLight(world.Lamp!=0);
             for(int i=0;i<sailors.Length;i++)
             {
                 var s=world.At(i); var model=sailors[i];

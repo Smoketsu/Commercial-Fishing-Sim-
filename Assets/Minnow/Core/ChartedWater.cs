@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using static System.MathF;
 using V=System.Numerics.Vector3;
 
@@ -25,8 +26,13 @@ namespace Minnow
         public abstract BottomGround[] Bottom {get;}
         public abstract HerringGround[] Herring {get;}
         protected abstract float Floor(V chart);   // Depth away from the shores, metres. chart: chart metres.
+        readonly (V Low,V High)[] boxes;           // The corners of the box round each polygon of Land.
         internal const int Mackerel=24;                     // Fish in each mackerel school on a new day.
 
+        protected ChartedWater()
+        {
+            boxes=Land.Select(land=>(land.Aggregate(V.Min),land.Aggregate(V.Max))).ToArray();
+        }
         // Metres from p to the nearest coast, rock or chart edge. Negative inside one.
         public float Clearance(V p)
         {
@@ -44,10 +50,14 @@ namespace Minnow
             p=Fishery.Flat(p);
             float g=float.MaxValue;
             foreach(var s in Stacks)g=Min(g,V.Distance(p,s.Point)-s.Radius);
-            foreach(var poly in Land)g=Min(g,BellWater.Gap(p,poly));
+            for(int i=0;i<boxes.Length;i++)
+            {
+                float far=V.Distance(p,V.Clamp(p,boxes[i].Low,boxes[i].High)); // Metres to the box, 0 inside. No coast in it is nearer.
+                if(far==0 || far<g)g=Min(g,BellWater.Gap(p,Land[i]));
+            }
             return g;
         }
-        public float Depth(V p)
+        public virtual float Depth(V p)
         {
             float g=Clearance(p);
             return g<=0?0:Min(Shoals.Shelve(p,g),Min(4+.32f*g,Floor(EN(p))));

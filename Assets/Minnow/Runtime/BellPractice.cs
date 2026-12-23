@@ -40,6 +40,7 @@ namespace Minnow
         {
             if(visiting)return;
             oldStep=Time.fixedDeltaTime;Time.fixedDeltaTime=Motor.Dt;
+            view.NoFloods=true; // Its night opens the camera and has a mast light of its own.
             mapTexture=new Texture2D(Plotter.W,Plotter.H,TextureFormat.RGBA32,false);
             dash=new Texture2D(HelmFace.Width,HelmFace.Height,TextureFormat.RGBA32,false);
             gauges=new HelmFace(view.lettering.bytes);
