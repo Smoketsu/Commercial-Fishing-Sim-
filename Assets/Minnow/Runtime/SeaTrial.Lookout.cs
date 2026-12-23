@@ -37,10 +37,10 @@ namespace Minnow
             if(glassMask)Destroy(glassMask);
         }
 
-        // Host. id: who clicked. seen: the trial on their screen.
-        public void HandleSpot(ulong id,int seen)
+        // Host. id: who clicked. school: the flock on their screen. seen: the trial on their screen.
+        public void HandleSpot(ulong id,int school,int seen)
         {
-            if(net.IsServer && seen==epoch && Sailing && Rigged!=RailKit.Squid)sim.SpotBirds(id,vessel.Pose,tick); // No gulls feed by night.
+            if(net.IsServer && seen==epoch && Sailing)sim.SpotBirds(id,school,vessel.Pose,tick);
         }
         // Host, once per tick.
         void ShareLookout()
@@ -80,21 +80,22 @@ namespace Minnow
             if(mouse.rightButton.wasPressedThisFrame)glass=!glass;
             if(glass && mouse.leftButton.wasPressedThisFrame)
             {
-                if(BirdsAhead())local.SpotRpc(latest.Epoch);
+                if(BirdsAhead() is var flock && flock>=0)local.SpotRpc((byte)flock,latest.Epoch);
                 else Caption("No diving birds there",1.2f);
             }
             return true;
         }
-        // Is a flock close to the middle of the binoculars?
-        bool BirdsAhead()
+        // The flock nearest to the middle of the binoculars, or -1 when none is close to it.
+        int BirdsAhead()
         {
-            if(Rigged==RailKit.Squid)return false; // Night.
+            int best=-1;float off=360;  // That flock, and degrees from the middle.
             for(int i=0;i<latest.Fishing.SchoolCount;i++)
             {
                 var to=latest.Fishing.Centre(i).U()+Vector3.up*Flight-eyes.transform.position; // From the eyes to the middle of the flock.
-                if(Vector3.Angle(eyes.transform.forward,to)<Mathf.Max(Lookout.Aim,Mathf.Atan2(4,to.magnitude)*Mathf.Rad2Deg))return true; // Gulls circle up to 4 m out.
+                float turn=Vector3.Angle(eyes.transform.forward,to); // Degrees between it and where they look.
+                if(turn<off && turn<Mathf.Max(Lookout.Aim,Mathf.Atan2(4,to.magnitude)*Mathf.Rad2Deg)){best=i;off=turn;} // Gulls circle up to 4 m out.
             }
-            return false;
+            return best;
         }
         // The camera, after it has been placed. s: this player as drawn.
         void GlassView(Sailor s)
@@ -107,6 +108,7 @@ namespace Minnow
         {
             if(self.Mode==Mode.Lookout)return !Lookout.Up(self)?"":glass?"LMB  Mark diving birds     RMB  Lower":"RMB  Binoculars     E  Climb down";
             if(hint!=Lookout.Prompt)return hint;
+            if(Rigged==RailKit.Squid)return ""; // By night there is nothing to see.
             int up=0;                   // Seats taken.
             for(int i=0;i<6;i++)if(latest.At(i).Id!=0 && latest.At(i).Mode==Mode.Lookout)up++;
             return up<2?hint:"";

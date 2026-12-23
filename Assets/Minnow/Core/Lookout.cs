@@ -28,6 +28,7 @@ namespace Minnow
         public const int Life=4500;         // Ticks that a flock stays on the chart, 90 s. The fish have moved on by then.
         public const float Climb=1.1f;      // Seconds to get up.
         public const float Ladder=.7f;      // Share of Climb spent on the ladder. The rest is the walk to the seat.
+        public const int Rest=25;           // Ticks after climbing down before they can climb again, so a second press of E does nothing.
         public const float Aim=1.8f;        // Degrees from the middle of the binoculars that count as looking at a flock.
         public const float Slack=8;         // The same as the host allows, because their view leans and the click arrives late.
         public const string Prompt="E  Climb on the roof";
@@ -64,6 +65,7 @@ namespace Minnow
         public int BirdChange{get;private set;}  // Goes up when Birds changes, so the host knows when to send it.
         readonly int[] flocks=new int[3];        // School under each place of Birds, so one flock never counts twice.
         readonly byte[] flocksFound=new byte[6]; // Flocks each crew place has found this trip.
+        readonly int[] cameDown={-99,-99,-99,-99,-99,-99}; // Fishing.Hold.Clock when each crew place last climbed down.
 
         public void ResetLookout()
         {
@@ -77,15 +79,12 @@ namespace Minnow
                 if(!Array.Exists(Crew,c=>c.Id!=0 && c.Mode==Mode.Lookout && c.Rescue==seat))return seat;
             return -1;
         }
-        // The lookout clicked. id: who. now: host tick. True when there are birds where they look.
-        public bool SpotBirds(ulong id,Frame hull,int now)
+        // The lookout clicked. id: who. best: the flock on their screen, a place in Fishing. now: host tick. True when they do look that way.
+        public bool SpotBirds(ulong id,int best,Frame hull,int now)
         {
             int i=Find(id);
-            if(id==0 || i<0 || !Lookout.Up(Crew[i]))return false;
-            int best=-1;float off=Lookout.Slack; // The flock nearest to the middle of their view, and degrees from it.
-            for(int k=0;k<Fishing.SchoolCount;k++)
-                if(Lookout.Off(Crew[i],hull,Fishing.Centre(k)) is var d && d<off){best=k;off=d;}
-            if(best<0)return false;
+            if(id==0 || i<0 || !Lookout.Up(Crew[i]) || Fitted==RailKit.Squid || best<0 || best>=Fishing.SchoolCount || // No gulls feed by night.
+                Lookout.Off(Crew[i],hull,Fishing.Centre(best))>Lookout.Slack)return false;
             int school=Grounds!=null?Grounds.Visible[best]:best+1; // Its lasting number.
             var at=Fishing.Centre(best);
             int place=0;       // Of Birds: the same flock's, or else the oldest.
