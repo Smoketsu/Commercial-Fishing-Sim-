@@ -66,7 +66,7 @@ namespace Minnow.Editor
                 v.lids[i]=kit.Copy("Hold "+(i+1),t);
                 v.lids[i].name="Latched box "+(i+1);
             }
-            v.hands=Root(t,"Local fishing hands",Vector3.zero);
+            v.hands=Root(root,"Local fishing hands",Vector3.zero);
             v.right=Root(v.hands,"Right grip",Vector3.zero);
             v.left=Root(v.hands,"Left grip",Vector3.zero);
             for(int i=0;i<2;i++)v.gloves[i]=AstraModels.Place("WorkGlove",v.hands,Vector3.zero);

@@ -544,7 +544,11 @@ namespace Minnow
             if(!stalled && display.DayClock>=0)RenderDanger(self);
             else DangerIdle();
             ShowShip(self);
-            if(self.Mode==Mode.Ghost || Deck.Big) view.fish.Hide(); // Only Tin Minnow has rods.
+            if(self.Mode==Mode.Ghost || Deck.Big) // Only Tin Minnow has rods.
+            {
+                view.fish.Hide();
+                if(self.Mode==Mode.Deck)view.HoldLoad(eyes.transform);
+            }
             else view.fish.Draw(display,self,view,ocean,eyes,winding);
             if(PortKit==RailKit.Net)ShowPortNet();
             else if(NetAboard)ShowNet();
