@@ -187,7 +187,7 @@ namespace Minnow
                 V aim=Motor.Wish(new Command{Yaw=s.Yaw,Z=1});
                 Line.Point=f.World(s.Pos+V.UnitY*1.48f);
                 Line.Speed=f.At(Line.Point)+f.Direction(aim*12*MathF.Cos(pitch)+V.UnitY*(3+12*MathF.Sin(pitch)));
-                Line.State=RingMode.Flying; Line.User=0;
+                Line.State=RingMode.Flying; Line.User=0; thrower=s.Id;
                 return;
             }
             if (action!=ActionKey.Use)
@@ -220,6 +220,10 @@ namespace Minnow
             }
         }
 
+        // Who threw the ring and hasn't let go of the button since it came down, or 0. The same button throws and hauls,
+        // so their click would haul the ring straight back. Kept while the ring flies, because a guest's throw can
+        // arrive before the button that made it.
+        ulong thrower;
         static void BeginClimb(ref Sailor s)
         {
             s.Mode=Mode.Climbing; s.Progress=0; s.Velocity=V.Zero; s.Pos=Deck.Ladder-V.UnitY;
@@ -257,7 +261,8 @@ namespace Minnow
                     }
                     else Box.Release(f,V.Zero);
                 }
-                if (!carrying && !Fishing.Busy(s.Id) && !s.Holding && s.Mode==Mode.Deck && s.Hands<HandPose.Crate && input.Has(Buttons.Reel) &&
+                if (s.Id==thrower && Line.State!=RingMode.Flying && !input.Has(Buttons.Reel)) thrower=0;
+                if (s.Id!=thrower && !carrying && !Fishing.Busy(s.Id) && !s.Holding && s.Mode==Mode.Deck && s.Hands<HandPose.Crate && input.Has(Buttons.Reel) &&
                     Deck.Nearby(s.Pos,s.Mode,Cargo)==Fixture.Ring) pull=true;
             }
             StepAnchor(inputs,f);

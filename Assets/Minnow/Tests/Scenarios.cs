@@ -5,7 +5,7 @@ namespace Minnow
 {
     public static partial class Scenarios
     {
-        public static readonly Action[] All={PoweredWater,BracedRepair,WeedGives,PlateBolts,BatchRelay,OverloadRace,IsolationAndStop,PowerOwnership,ParkOrWait,AgedCut,IntakeLimits,WinchAuthority,NetDeployment,NetBreakaway,NetClearance,HoldLimits,ContractQuotas,ContractOffers,ContractThreats,ContractWeather,KitForFish,RegionSwitch,NeedleWater,CareerOldSaves,CareerEndless,CareerDesk,CareerWhole,CommercialTrip,LineKitLayout,LineKitPurchase,LineKitTestCompany,UnpaidGuestReturn,ExposureSurvivesThrow,RouteAndFix,ChartMarkers,ChartQueue,HelmSonar,SounderEvidence,PocketLedger,DynamicRail,CompoundClaims,ChartGeometry,Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteThrow,
+        public static readonly Action[] All={PoweredWater,BracedRepair,WeedGives,PlateBolts,BatchRelay,OverloadRace,IsolationAndStop,PowerOwnership,ParkOrWait,AgedCut,IntakeLimits,WinchAuthority,NetDeployment,NetBreakaway,NetClearance,HoldLimits,ContractQuotas,ContractOffers,ContractThreats,ContractWeather,KitForFish,RegionSwitch,NeedleWater,CareerOldSaves,CareerEndless,CareerDesk,CareerWhole,CommercialTrip,LineKitLayout,LineKitPurchase,LineKitTestCompany,UnpaidGuestReturn,ExposureSurvivesThrow,RouteAndFix,ChartMarkers,ChartQueue,HelmSonar,SounderEvidence,PocketLedger,DynamicRail,CompoundClaims,ChartGeometry,Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,ThrownRing,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteThrow,
             PlantedBoots,LadderSightline,ImmersionRig,SprayBudget,SwimRecovery,RailTransfer,SplashDirection,BoardingPace,EntryCrown,
             CrewReach,CrewLooks,GripLifetime,SafeCarry,ThrowAndRecover,ShoveAndCatch,GripCleanup,CrewPermissions,SlapRules,SlapInPort,SlapUnderRoof,
             SixRails,TwoCrewCircuit,AccessRules,ForepeakRecovery,
@@ -149,6 +149,34 @@ namespace Minnow
                 commands[0].Keys=0;
                 Check(w.Line.State==RingMode.Rack && s.Mode==Mode.Deck,"Ring recovery");
             }
+        }
+        // Standing at the ring's rack, one click throws the ring and it stays out. Only a new press hauls it in.
+        static void ThrownRing()
+        {
+            void Throws()
+            {
+                var f=Alongside(V.Zero,Deck.Pick(.8f,HeronHull.Float,NorthboundHull.Float)); // Afloat in open water.
+                foreach(int slot in new[]{0,1})           // The host throws, then a guest.
+                foreach(int late in new[]{-1,0,3})        // Ticks from the throw to the button. A guest's throw can come first.
+                foreach(int held in new[]{1,6,250})       // Ticks the button is down.
+                {
+                    var w=new Watch();w.Join(1);w.Join(2);var keys=new Command[6];
+                    w.Crew[slot].Board(Deck.Rack-V.UnitY*1.08f);w.Crew[slot].Yaw=keys[slot].Yaw=180;
+                    w.Act(slot,ActionKey.Use,f);
+                    for(int t=-1;t<300;t++)               // Ticks since the throw.
+                    {
+                        if(t==0)w.Act(slot,ActionKey.Throw,f);
+                        keys[slot].Keys=t>=late && t<late+held?Buttons.Reel:0;
+                        w.Tick(keys,f,f,sea);
+                        var want=t<0?RingMode.Held:t<120?w.Line.State:RingMode.Floating; // It lands within 120 ticks.
+                        Check(w.Line.State==want && w.Line.State!=RingMode.Returning && w.Line.State!=RingMode.Rack,
+                            $"{Deck.Boat} slot {slot}, button {late} ticks after the throw for {held}: ring {w.Line.State} at {t}");
+                    }
+                    keys[slot].Keys=Buttons.Reel;w.Tick(keys,f,f,sea);
+                    Check(w.Line.State==RingMode.Returning,$"{Deck.Boat} slot {slot}: a new press doesn't haul");
+                }
+            }
+            Throws();OnHeron(Throws);OnNorthbound(Throws);
         }
         static void MovingRescue()
         {
