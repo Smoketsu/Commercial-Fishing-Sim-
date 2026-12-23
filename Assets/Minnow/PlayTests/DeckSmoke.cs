@@ -14,7 +14,7 @@ namespace Minnow
             yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
             var trial=SeaTrial.Active;
             var clips=Resources.LoadAll<AudioClip>("DeckAudio");
-            Assert.That(clips.Length,Is.EqualTo(25));
+            Assert.That(clips.Length,Is.EqualTo(38));
             foreach(var c in clips)
             {
                 Assert.That(c.channels,Is.EqualTo(1),c.name);

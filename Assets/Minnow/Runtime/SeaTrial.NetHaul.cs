@@ -164,9 +164,9 @@ namespace Minnow
             if(s.Phase!=heardPhase)
             {
                 if(s.Phase==HaulPhase.Pursing)Spot("Latch",NetGear.Roller,.8f,Bus.Gear,"Marker hooked");
-                else if(s.Phase==HaulPhase.Gathering && heardPhase==HaulPhase.Pursing)Spot("Block",NetGear.Roller,.8f,Bus.Gear,"Bottom shut");
+                else if(s.Phase==HaulPhase.Gathering && heardPhase==HaulPhase.Pursing)Spot("Clunk",NetGear.Roller,.8f,Bus.Gear,"Bottom shut");
             }
-            if(s.Scoop>heardScoop)Spot("Spray",new V(-2.4f,.5f,-4.4f),.6f);
+            if(s.Scoop>heardScoop)Spot("Splash",new V(-2.4f,.5f,-4.4f),.35f);
             else if(s.Scoop<heardScoop && s.Phase!=HaulPhase.Spare)Spot("Slap1",NetHaul.Well,.8f);
             if(iced>heardIced)Spot("Ice",IceStation.Opening,.7f);
             heardPhase=s.Phase;heardScoop=s.Scoop;heardIced=iced;

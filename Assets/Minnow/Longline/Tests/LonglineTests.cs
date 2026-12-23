@@ -206,7 +206,7 @@ namespace Minnow.Longline.Tests
         {
             var kit=UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Minnow/Longline/Kit.csv");
             Assert.IsNotNull(kit);StringAssert.Contains("Rack,rod",kit.text);
-            foreach(string name in new[]{"Water","Winch","Block","Shift","Rigging","Latch","Spray","Exhaust","Slap1","Fish0"})
+            foreach(string name in new[]{"Water","WinchRun","Groan","Clunk","Shift","Latch","Splash","Exhaust","Slap1","Fish0"})
                 Assert.IsNotNull(Resources.Load<AudioClip>("DeckAudio/"+name),name);
         }
         // The same engine-free checks that Tools/Longline runs for the Tin Minnow kit.

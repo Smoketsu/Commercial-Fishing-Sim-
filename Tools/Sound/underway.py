@@ -19,7 +19,7 @@ for path in sorted(root.glob('*.wav')):
         seam = abs(x[0]-x[-1])
         print(f'{path.stem:10} boundary {seam:.4f}   p99.99 step {np.quantile(np.abs(np.diff(x)),.9999):.4f}')
         assert seam < .14
-assert len(bank) == 25 and all(k in bank for k in ('Bow0','Bow1','BladeOut','BladeBack','Rigging','RoofRain','PaneRain'))
+assert len(bank) == 38 and all(k in bank for k in ('Bow0','Bow1','BladeOut','BladeBack','Rigging','RoofRain','PaneRain'))
 assert len(bank['Block'])==len(bank['Exhaust'])==6*rate
 rng = np.random.default_rng(908)
 length = rate*180

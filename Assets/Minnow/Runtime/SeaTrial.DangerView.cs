@@ -19,6 +19,8 @@ namespace Minnow
             gale=Loop("Gale");
             motor=Loop("TowDiesel");
             strain=Loop("Strain");
+            thunder=eyes.gameObject.AddComponent<AudioSource>();
+            thunder.playOnAwake=false;thunder.priority=100;
             tugHorn=FieldAudio.Load("TugHorn");
             hiss=FieldAudio.Load("Leak");knock=FieldAudio.Load("Knock");
             horn=FieldAudio.Load("Alarm");crash=FieldAudio.Load("WaveStrike");
