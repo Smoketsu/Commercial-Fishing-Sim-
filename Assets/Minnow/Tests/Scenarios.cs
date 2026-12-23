@@ -178,6 +178,21 @@ namespace Minnow
                 }
             }
             Throws();OnHeron(Throws);OnNorthbound(Throws);
+            // Thrown over Ice Strait's pier, the ring comes to rest in open water beside it, not underneath.
+            Region.Use(RegionId.IceStrait);
+            try
+            {
+                var f=Alongside(IceStrait.P(222,300),.8f);
+                foreach(float north in new[]{290f,300,310})
+                foreach(float inside in new[]{1f,5,12})   // Metres in from the pier's end where the ring comes down.
+                {
+                    var w=new Watch();w.Join(1);
+                    w.Line=new Ring{State=RingMode.Flying,Point=IceStrait.P(213.68f-inside,north)+V.UnitY*2};
+                    for(int t=0;t<100;t++)w.Tick(new Command[6],f,f,sea);
+                    Check(w.Line.State==RingMode.Floating && InletShore.Open(w.Line.Point,false),$"Ring {inside} m in, at {north} north, under the pier at {w.Line.Point}");
+                }
+            }
+            finally{Region.Use(RegionId.GullInlet);}
         }
         static void MovingRescue()
         {

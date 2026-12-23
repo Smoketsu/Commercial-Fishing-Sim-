@@ -299,6 +299,9 @@ namespace Minnow
                 {
                     if (Deck.Supported(f.Local(Line.Point))) {Line=default;return;}
                     Line.State=RingMode.Floating;
+                    // Come down far in over a pier or a shore, it would float under it, out of reach. Draw it back toward the ladder to open water.
+                    V fell=Line.Point;
+                    for(int i=1;i<=20 && !InletShore.Open(InletShore.Water(Line.Point,BuyerQuay),BuyerQuay);i++)Line.Point=V.Lerp(fell,end,i/20f);
                 }
             }
             bool attached=Line.State==RingMode.Attached;
