@@ -24,6 +24,9 @@ namespace Minnow
             mix^=mix>>15;mix*=3266489917u;mix^=mix>>16;
             return 6+(int)(mix%(Steps-11));
         }
+        // seed: the trip's seed, 0 in practice. foul: clogs before this one on the trip. The clog's number, 1 to 255.
+        // The seed gives every trip other angles. 4 more keeps the first ones in practice away from where the hook starts.
+        public static byte Number(int seed,int foul)=>(byte)(1+((seed&0x7fffffff)%255+4+foul)%255);
         public static int Strand(int clear)=>clear/Full; // Strands already out.
         public static int Pull(int clear)=>clear%Full;   // How far the current one has come.
 

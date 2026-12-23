@@ -81,7 +81,7 @@ The host decides everything in [Core/Repairs.cs](../Assets/Minnow/Core/Repairs.c
 
 | Name | Meaning |
 | --- | --- |
-| `Blocked` | 0 when the intake is clear, otherwise the number of this clog. It decides the angles, so they need no message |
+| `Blocked` | 0 when the intake is clear, otherwise the number of this clog, from the trip's seed and the clogs before it (`Weed.Number`). It decides the angles, so they need no message |
 | `Clear` | Strands out times 80, plus the pull on the current one |
 | `PortPlate`, `StarPlate` | 0 without a plate, otherwise 1 plus each bolt's tightness as a base 3 digit |
 | `Warming`, `Choking` | 0.35 and 0.75. Heat gained a second above 90% throttle, clear and fouled |

@@ -10,7 +10,6 @@ namespace Minnow
     {
         bool clearing;          // This player has the hook on the intake.
         float hook;             // Where the hook points, 0 to Weed.Steps. Kept here so it follows the mouse without delay.
-        float facing;           // Which way the player faced when they took the hook. The hook's middle points that way.
         int seenClear;          // Instruments.Clear in the last frame, to notice a strand coming out or the hook slipping.
         float movedAt;          // When the strand last moved, to tell a stuck one.
         int nudge;              // After a slip: the way to turn, -1 left or 1 right. 0 before the first slip on a strand.
@@ -54,7 +53,7 @@ namespace Minnow
             if(!clearing)
             {
                 if(mouse==null || !k.bKey.wasPressedThisFrame || !CanClear(self))return false;
-                clearing=true;hook=Weed.Steps/2;facing=yaw;nudge=0;letGo=null;seenClear=latest.Panel.Clear;movedAt=Time.unscaledTime;
+                clearing=true;hook=Weed.Steps/2;nudge=0;letGo=null;seenClear=latest.Panel.Clear;movedAt=Time.unscaledTime;
                 return true;
             }
             bool leave=k.bKey.wasPressedThisFrame || k.eKey.wasPressedThisFrame || k.gKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame ||
@@ -90,7 +89,7 @@ namespace Minnow
             int best=-1;float score=.9f; // score: cosine of the angle off the middle of the view.
             for(int b=0;b<Plate.Bolts;b++)
             {
-                var to=plates[side-1].TransformPoint(BoltSpot(b))-eyes.transform.position;
+                var to=BoltHead(side,b)-eyes.transform.position;
                 float value=Vector3.Dot(eyes.transform.forward,to.normalized)+(b==aimedBolt?.002f:0); // The current one wins a close call.
                 if(value>score){score=value;best=b;}
             }
@@ -115,6 +114,8 @@ namespace Minnow
 
         // Where bolt b sits on the plate model, metres from the plate's middle. Matches Tools/Engineering/models.py.
         static Vector3 BoltSpot(int b)=>new Vector3(b%2==0?-.165f:.165f,b<2?.1f:-.1f,-.036f);
+        // side: 1 port, 2 starboard. Where the head of bolt b is now, in the world. It moves in as the bolt tightens.
+        Vector3 BoltHead(int side,int b)=>plates[side-1].Find(boltNames[b]).TransformPoint(0,0,-.03f);
         // side: 1 port, 2 starboard. plate: its byte. done: sealed for good.
         void PlateView(int side,int plate,bool done)
         {
@@ -159,10 +160,11 @@ namespace Minnow
             }
             service.Show("hook",clearing);
             if(!clearing)return;
-            // Up on the screen is the way the player faced when they took the hook.
+            // The hook's middle points up on the screen. The Tin Minnow's strainer lies flat, so there that is where the player faces.
+            float up=Deck.Big?0:yaw;
             float lift=Weed.Pull(p.Clear)/(float)Weed.Full;
             service["hook"].localPosition=new Vector3(0,.026f,-.05f-.08f*lift);
-            service["hook"].localRotation=Quaternion.Euler(0,0,-facing-(hook-Weed.Steps/2)*3);
+            service["hook"].localRotation=Quaternion.Euler(0,0,-up-(hook-Weed.Steps/2)*3);
         }
         static readonly string[] strandNames={"weed0","weed1","weed2"};
 
@@ -226,7 +228,7 @@ namespace Minnow
             int plate=latest.Panel.Plate(side);
             for(int b=0;b<Plate.Bolts;b++)
             {
-                var at=eyes.WorldToScreenPoint(plates[side-1].Find(boltNames[b]).TransformPoint(0,0,-.03f)); // The bolt's head.
+                var at=eyes.WorldToScreenPoint(BoltHead(side,b));
                 if(at.z<=.05f)continue;
                 float size=RepairDial.Ring*(b==aimedBolt?1.35f:1);
                 float x=at.x/GUI.matrix.m00,y=layout.Height-at.y/GUI.matrix.m11;

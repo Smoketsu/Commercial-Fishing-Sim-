@@ -78,7 +78,7 @@ namespace Minnow
                 var c=input[i];
                 bool free=CrewRules.Available(s,Box.Owner,Line.User) && !Fishing.Busy(s.Id);
                 bool chart=free && c.Panel==1 && Deck.Nearby(s.Pos,s.Mode,Cargo)==Fixture.Chart;
-                bool panel=free && (c.Panel==1 || c.Panel==2 || c.Panel>=Weed.Hook) && HatchOpen && Danger.AtLocker(s.Pos);
+                bool panel=free && (c.Panel==1 || c.Panel>=Weed.Hook) && HatchOpen && Danger.AtLocker(s.Pos);
                 if(chart && (nav<0 || sounder==s.Id)) nav=i;
                 if(panel && (eng<0 || cleaner==s.Id)) eng=i;
                 if(free && c.Panel==2 && Readings.Buoy==0 && MathF.Abs(s.Pos.X)>1.3f &&
@@ -150,7 +150,7 @@ namespace Minnow
             float rate=Throttle>.9f ? (Readings.Blocked!=0 ? Instruments.Choking:Instruments.Warming):
                 MathF.Abs(Throttle)<.1f ? -3*(1+.08f*Rank(i,Talent.ColdStart)):-.8f;
             heat=Math.Clamp(heat+rate*Motor.Dt,0,100);
-            if(heat>=70 && Readings.Blocked==0) Readings.Blocked=(byte)(1+fouls++%255);
+            if(heat>=70 && Readings.Blocked==0) Readings.Blocked=Weed.Number(Fishing.TripSeed,fouls++);
             if(heat>=100) Readings.Red=1;
             if(heat<75) Readings.Red=0;
             Readings.Heat=(byte)heat;
