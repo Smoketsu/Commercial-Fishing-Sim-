@@ -185,7 +185,7 @@ namespace Minnow
                 if(summary || inside || h.Count>0 || latest.Fishing.Pending>0)
                 {
                     Tile(16,y+=40,294,35,$"Loose ${Harbor.Price(h.CurrentCents,false)+board.CargoValue(true)} at risk · {latest.Fishing.Pending} pending",honey,DeckIcon.None,17);
-                    Tile(16,y+=40,294,35,$"Late tow ${Harbor.Secured(h,true)+board.CargoValue(false,true)} cash · No credit",paper,DeckIcon.None,17);
+                    Tile(16,y+=40,294,35,$"If late ${Harbor.Secured(h,true)+board.CargoValue(false,true)} cash · No credit",paper,DeckIcon.None,17);
                 }
                 if(summary)
                 {
