@@ -29,7 +29,8 @@ In port she lies at the quay with her stern at the gangway. The crew boards thro
 | Lead the line into the hauler | Rail | E |
 | Haul. Then brake, pull the pot over the table, and let go to lower it | Winch, with RMB at the rail | LMB |
 | Shut the table latch | Rail | E |
-| Sort the crab into a basket | Sorting table | E |
+| Throw back small crab, and females, which carry pink eggs | Sorting table | Look at one from behind, hold LMB, swing to starboard and let go |
+| Pack the big males into a basket | Sorting table | E |
 | Lower it through the intake hatch, and take it below | Hatch forward of the table, then the sorting room | E |
 | Set the basket in a live well and latch it. Only latched baskets are sold | Live wells | E, then E |
 
@@ -37,6 +38,7 @@ In port she lies at the quay with her stern at the gangway. The crew boards thro
 
 What can go wrong:
 
+- A crab turns its claws toward a hand. Taken from the front, or held for 2.5 seconds, it pinches, and that hand can grab nothing for just over a second.
 - With all four baskets in use no more pots can be lifted.
 - When several buoys are in reach, the readout shows the fullest pot, and that one comes up.
 - Let go of LMB after the haul. The brake needs a new press.
@@ -45,6 +47,29 @@ What can go wrong:
 - Crab that was in a well loses half its value after 60 seconds without moving water. Water gives the time back at the same rate, but a lost grade stays lost. While a basket is dry the readout says "Crab needs water: half price in 40 s" (`CrabGuide.Dry`; `left` is the seconds until then).
 - The return pipe of the wells blocks once a trip. Clear it at the valve beside them.
 - An overheated engine trips the breaker. The winch and the wells stop until someone resets it in the engine room.
+
+## Throwing crab back
+
+Real crews may keep only big males. In an [Alaskan pot study](https://www.adfg.alaska.gov/static/home/library/PDFs/afrb/pengv5n2.pdf) most crab in the pots were too small or female. So every pot brings some that go over the side before E packs the rest. The keepers, and what a pot pays, did not change. The hand can't take a keeper, so nobody throws money away by mistake.
+
+The rules are `CrabTable` in [SortTable.cs](../Assets/Minnow/Core/SortTable.cs). The hand itself is the one of the [shrimp table](Shrimp.md#names-and-values).
+
+| Name | Value | Meaning |
+| --- | --- | --- |
+| `CrabTable.Most` | 6 | Throwbacks from a full pot. Trial. A real pot has more of them than keepers, and that many would be a chore |
+| `Load(keepers, mix)` | 3 for every 10, rounded up | Puts them on the table. `mix` spreads them differently for each pot |
+| `Female(k)` | every second one | Which throwbacks are females. The others are small males |
+| `Top` | 0.96 m | Height of the layer of keepers they lie on. The table is at 0.9 |
+| `Left`, `Right`, `Aft`, `Fore` | 2, 3.35, 19.3, 20.95 | Part of the table a hand can reach, model metres. What crosses `Right` goes over the starboard side |
+| `sea` | 5.6 | Outside the starboard rail, where a thrown one is gone |
+| `At(feet)`, `Aim(feet, yaw, pitch)` | 1.3 m | Someone stands at the table and away from the pot controls, and the spot they look at |
+| `ids` | | Who had each crew slot in the last tick, so that a newcomer's hand starts empty |
+| `NorthboundShip.Back`, `Table` | | The throwbacks, and the keepers waiting on the table |
+| `NorthboundShip.Bytes` | 6 more for each throwback | Length of the deck packet, at most 357 bytes |
+| `CrabCrew.beat`, `holding`, `Clean` | | The scripted worker's ticks on one crab, whether that crab is in its hand, and its way of clearing the table |
+| `NorthboundView.back`, `seen`, `ring`, `ringLook`, `free`, `hurt` | | The drawn throwbacks, which of them were drawn last frame, and the ring at your hand with its two colours |
+| `NorthboundView.loose`, `crab`, `circle` | 1.3, 0.9 and 0.75 in scale | The drawn keepers, and the shapes they share. Sizes of a keeper, a female and a small male |
+| `heardBack`, `heardPinch` | | Throwbacks and pinch of the last frame, for the splash and the slap |
 
 ## Values
 

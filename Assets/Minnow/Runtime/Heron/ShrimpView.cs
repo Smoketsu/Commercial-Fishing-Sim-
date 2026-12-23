@@ -34,9 +34,7 @@ namespace Minnow.Heron
             }
             scoop=heap.Finish("Scoop of shrimp");
             var body=new Shape();body.Crab();crab=body.Finish("Crab");
-            var loop=new Shape();var way=new Vector3[25];
-            for(int i=0;i<way.Length;i++)way[i]=new Vector3(.075f*Mathf.Cos(i*Mathf.PI/12),0,.075f*Mathf.Sin(i*Mathf.PI/12));
-            loop.Tube(way,_=>.006f,5);circle=loop.Finish("Hand ring");
+            circle=Shape.Ring();
 
             table=NetRigView.Group(root,"Shrimp table",Vector3.zero);
             for(int i=0;i<heaps.Length;i++)
@@ -108,8 +106,15 @@ namespace Minnow.Heron
         }
 
         // Builds one mesh out of round tubes. Every size is in metres.
-        sealed class Shape
+        internal sealed class Shape
         {
+            // The ring that shows where a hand is.
+            public static Mesh Ring()
+            {
+                var loop=new Shape();var way=new Vector3[25];
+                for(int i=0;i<way.Length;i++)way[i]=new Vector3(.075f*Mathf.Cos(i*Mathf.PI/12),0,.075f*Mathf.Sin(i*Mathf.PI/12));
+                loop.Tube(way,_=>.006f,5);return loop.Finish("Hand ring");
+            }
             readonly List<Vector3> points=new List<Vector3>();
             readonly List<int> corners=new List<int>();
             // way: middle line, at least two points. radius: thickness at a share of the way, 0 to 1. sides: corners of a ring. flat: height against width.
@@ -148,8 +153,8 @@ namespace Minnow.Heron
                 for(int s=-1;s<=1;s+=2)Tube(Line(back[0],Bend(-1.1f,.05f+.012f*s)),u=>.0012f*(1-.8f*u),3); // Feelers.
                 for(int i=1;i<5;i++)Tube(Line(back[i],Bend(i*.5f,.012f)),u=>.0018f*(1-.6f*u),3);          // Legs.
             }
-            // One crab with its claws toward +Z.
-            public void Crab()
+            // One crab with its claws toward +Z. legs: pairs of walking legs, 4, or 3 on a king crab.
+            public void Crab(int legs=4)
             {
                 var back=new Vector3[9];
                 for(int i=0;i<back.Length;i++)back[i]=new Vector3((i-4)*.021f,.03f,-.012f*Mathf.Abs(i-4)*.5f);
@@ -160,7 +165,7 @@ namespace Minnow.Heron
                     Tube(new[]{new Vector3(.06f*s,.03f,.025f),elbow,wrist},_=>.012f,6);
                     Tube(new[]{wrist,new Vector3(.062f*s,.045f,.135f),new Vector3(.05f*s,.045f,.175f)},u=>.008f+.018f*Mathf.Sin(Mathf.PI*Mathf.Min(1,u*.8f+.15f)),7,.7f); // Fixed half of the claw.
                     Tube(new[]{new Vector3(.055f*s,.047f,.13f),new Vector3(.03f*s,.047f,.15f),new Vector3(.036f*s,.047f,.178f)},u=>.008f*(1-.7f*u),5);                   // Moving half.
-                    for(int i=0;i<4;i++)
+                    for(int i=0;i<legs;i++)
                     {
                         float z=.015f-.028f*i;
                         Tube(new[]{new Vector3(.06f*s,.028f,z),new Vector3((.13f+.008f*(i%2))*s,.055f,z-.015f*i),new Vector3(.175f*s,.002f,z-.03f*i)},u=>.0075f*(1-.75f*u),5);
