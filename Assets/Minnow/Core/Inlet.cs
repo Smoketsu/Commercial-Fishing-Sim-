@@ -50,6 +50,8 @@ namespace Minnow
     {
         public V Point;
         public Q Rotation;
+        // Contact: how near the surface, 0 to 1; only the checks read it. Breath: size of the spout, 0 to 1.
+        // Roll: clock of the tail's beat, radians. Look: turn of the head, radians.
         public float Contact,Breath,Roll,Look;
         public bool Active;
     }

@@ -7,7 +7,7 @@ namespace Minnow
     public enum InletMotion
     {
         Fixed,Flash,Door,Lamps,Buyer,Cable,Stack,Boat,Unload,Flag,Worker,Joint,
-        Back,Fluke,Blow,Seal,Rest,Look,Contact,Bird,Wing,Fry,
+        Back,Fluke,Blow,Seal,Rest,Look,Bird,Wing,Fry,
         Gangway // In port only. id is the Boat it serves, or 3 for the Blue Heron on display.
     }
 
@@ -65,20 +65,11 @@ namespace Minnow
                 case InletMotion.Joint:return joints[id];
                 case InletMotion.Back:
                 case InletMotion.Seal:
-                case InletMotion.Contact:
                 case InletMotion.Blow:
                     int k=kind==InletMotion.Seal?id+3:id;
                     var a=Surface[k];p.Visible=a.Active;p.Position=a.Point;
                     p.Water=k;
-                    if(kind==InletMotion.Contact)
-                    {
-                        p.Visible&=a.Contact>.022f;
-                        p.Position.Y=.024f;
-                        float r=(k==2?3.4f:1)*(.84f+.42f*(1-a.Contact));
-                        p.Scale=new V(r,a.Contact,r);
-                        p.Rotation=Turn(k<3?PI*.5f:0);
-                    }
-                    else if(kind==InletMotion.Blow)
+                    if(kind==InletMotion.Blow)
                     {
                         p.Visible&=a.Breath>.025f;p.Position+=V.Transform(new V(0,.55f,2.6f),a.Rotation); // The blowhole.
                         p.Scale=new V(a.Breath);

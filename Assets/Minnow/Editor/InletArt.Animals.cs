@@ -42,11 +42,6 @@ namespace Minnow.Editor
                 Begin("Head",default,InletMotion.Look,i,seal);
                 mesh.Bone="Head";
             }
-            for(int i=0;i<5;i++)
-            {
-                Begin("Surface rings",default,InletMotion.Contact,i,range:220);
-                Loop(0x90b4b2,V.Zero,X*.37f,Z*.67f,.013f,19);
-            }
             for(int i=0;i<8;i++)
             {
                 bool dark=i==7;

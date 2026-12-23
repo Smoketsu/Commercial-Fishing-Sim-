@@ -72,7 +72,7 @@ namespace Minnow
             {
                 if(!part.gameObject.activeSelf || part.position.sqrMagnitude>.0001f)continue;
                 string id=part.name;
-                if(id!="Minke" && id!="Downwind spout" && id!="Surface rings" && id!="Cormorant" &&
+                if(id!="Minke" && id!="Downwind spout" && id!="Cormorant" &&
                     !id.StartsWith("Harbour porpoise ") && !id.StartsWith("Harbour seal ") &&
                     !id.StartsWith("Herring gull "))continue;
                 hidden.Add(part.gameObject);
