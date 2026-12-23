@@ -200,6 +200,7 @@ namespace Minnow
         void Coast(BellArt art)
         {
             Terrain();Quay();
+            if(pier)Instantiate(pier,Harbor.Berth.U(),Quaternion.identity,transform);
             var land=Root("Bell Bank coast",P(0,0));
             Draw(art.Pieces,land,"Coast");Draw(art.Lighthouse,land,"Lighthouse");
             for(int i=0;i<2;i++)

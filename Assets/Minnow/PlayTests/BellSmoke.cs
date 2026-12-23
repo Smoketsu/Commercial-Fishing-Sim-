@@ -51,6 +51,7 @@ namespace Minnow
             Assert.IsNotNull(Resources.Load<AudioClip>("BellBank/Pair"));
             Assert.AreEqual(Harbor.DayTicks,b.Session.Left);
             Assert.IsNotNull(b.portSurfaces);
+            Assert.IsTrue(b.pier && System.Array.Exists(b.GetComponentsInChildren<Transform>(true),t=>t.name=="QuayDeckA"),"the pier's detailed front");
             Assert.AreEqual(BellFinish.Kinds.Length+BellArt.Surfaces.Length,b.portSurfaces.Length);
             foreach(var surface in b.portSurfaces)
             {
