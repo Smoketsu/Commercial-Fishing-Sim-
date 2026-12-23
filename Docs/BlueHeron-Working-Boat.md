@@ -76,7 +76,7 @@ These are the easiest versions to change later. None of them is approved yet.
 | Buying her | She becomes the only boat the company sails. Tin Minnow's net and longline kit do not fit her |
 | What she may sell | Net fish, without buying the separate Net |
 | Speed | About 10 knots, and about 4 with the net out |
-| Inside ladders | They move you at once, behind a short blink. There is no climbing animation |
+| Inside ladders | They move you at once, behind a short blink. Landing from a jump does not blink. There is no climbing animation |
 | Being towed home | The rescue scene is still framed for Tin Minnow |
 
 Prices, quotas, unlock order and the save format are unchanged.
