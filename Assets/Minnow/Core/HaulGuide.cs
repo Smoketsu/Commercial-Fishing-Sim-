@@ -135,50 +135,57 @@ namespace Minnow
             bool steers=n.Job==NetJob.Skipper,winch=n.Job==NetJob.Winch; // Which of the two jobs this player has now.
             if(s.Overboard)return "Get the swimmer aboard first";
             if(!s.Powered)return "No power to the winch";
-            if(n.Held>0)return "Take the fish to the ice chest";
+            if(n.Held>0)return s.Room(n.HeldKind)>0?"Take the fish to the ice chest":"No box for these. Throw them back";
             if(n.Crew<2 && s.Phase<=HaulPhase.Setting)return "Needs two: one steers, one hauls";
             if(s.Phase>=HaulPhase.Pursing && s.Phase<=HaulPhase.Gathering && steers)
                 return n.Throttle>.05f?"Put the engine in neutral":"Stay still while the net comes in";
-            string take="Take the winch, left rear corner";
+            string take=n.Drive==NetDrive.Stopped?"Reset the winch, left rear corner":"Take the winch, left rear corner";
+            bool fits=s.Mackerel>0 && s.RoomMackerel>0 || s.Herring>0 && s.RoomHerring>0; // Some fish in the well still have a box to go in.
+            const string wheel="Someone must take the wheel";
             switch(s.Phase)
             {
                 case HaulPhase.Spare:return $"Spare net ready in {(s.Spare+49)/50} s";
                 case HaulPhase.Ready:
                     if(steers)return "Pass the school on your left, 4 to 5 kn";
-                    if(winch)return "LMB  Pay out beside the school";
-                    return s.InWell>0?"Ice the fish left in the well":n.Manned?"Wait for the skipper to line up":take;
+                    if(winch)return n.Steered?Pay("Pay out beside the school"):wheel;
+                    return fits?"Ice the fish left in the well":!n.Steered?"Take the wheel":n.Manned?"Wait for the skipper to line up":take;
                 case HaulPhase.Setting:
                     if(n.Ready)return steers?"Stay still for the hook":winch?"E  Hook the net marker now":"Hook the marker at the winch";
+                    if(!n.Steered)return winch?wheel:"Take the wheel";
+                    if(winch && n.Drive==NetDrive.Recovering)return "Keep holding, net coming in";
                     if(n.Piled)return steers?"Net is piling up. Speed up":winch?"Let go until the boat pulls away":"Wait for the boat to pull away";
                     if(steers)return n.Metres<TurnBack?"Turn left round the school":n.Range>Approach?"Steer back to the net marker":Failing(n);
-                    if(winch)return n.Metres>=NetGear.Capacity?"Wait for the net marker":n.Drive==NetDrive.Paying?"Keep holding while the boat circles":"LMB  Pay out the net";
+                    if(winch)return n.Metres>=NetGear.Capacity?"Wait for the net marker":n.Drive==NetDrive.Paying?"Keep holding while the boat circles":Pay("Pay out the net");
                     return n.Manned?"Wait for the skipper to circle":take;
                 case HaulPhase.Pursing:
-                    if(!winch)return n.Manned?$"Net closing, {s.Purse}% shut":take+". Hurry";
-                    return n.Drive==NetDrive.Recovering?$"Keep holding, {s.Purse}% shut":Wind("Shut the net now");
+                    if(!winch)return !n.Manned?take:n.Drive==NetDrive.Recovering?$"Net closing, {s.Purse}% shut":"Wait for the winch to shut the net";
+                    return Wind("Shut the net now",$"{s.Purse}% shut");
                 case HaulPhase.Gathering:
                     if(!winch)return n.Manned?"Wait at the well for the fish":take;
-                    return n.Drive==NetDrive.Recovering?"Keep holding, net coming in":Wind("Haul the net in");
+                    return Wind("Haul the net in");
                 default:
-                    if(s.Pocket+s.Scoop+s.InWell==0)return winch?Wind("Haul the last net in"):steers?"Stay still for the last net":n.Manned?"Wait for the last net":take;
+                    // Fish in the well are safe, so the last net can come in before they are iced.
+                    if(s.Pocket+s.Scoop==0)return winch?Wind("Haul the last net in"):steers?"Stay still for the last net":
+                        fits?"Take fish from the well to the ice":n.Manned?"Wait for the last net":take;
                     if(steers)return "Stay still while they scoop";
                     if(winch)return "E  Leave the winch to scoop fish";
-                    if(s.Pocket>0 && s.RoomMackerel+s.RoomHerring==0)return "No boxes left. Let the last fish go";
                     if(s.Scoop>0 && s.InWell+s.Scoop<=NetHaul.WellFish)return "Tip the scoop when it is steady";
-                    if(s.Pocket>0 && s.InWell+NetHaul.ScoopFish<=NetHaul.WellFish)return $"Scoop fish at the well, {s.Pocket} left";
-                    return "Take fish from the well to the ice";
+                    if(s.Scoop==0 && s.RoomMackerel+s.RoomHerring==0)return "No boxes left. Let the last fish go";
+                    if(s.Scoop==0 && s.InWell+NetHaul.ScoopFish<=NetHaul.WellFish)return $"Scoop fish at the well, {s.Pocket} left";
+                    return fits?"Take fish from the well to the ice":"No box for these. Throw them back";
             }
-            // Hauling needs a fresh press, and the clutch slips while the pull is too high.
-            string Wind(string job)=>n.Load>Strain?"Let go until the load drops":"Shift + LMB  "+job;
+            // The winch starts only on a fresh press, and its clutch slips while the pull is too high.
+            string Pay(string job)=>n.Stuck?"Let go, then hold LMB":"LMB  "+job;
+            string Wind(string job,string going="net coming in")=>n.Drive==NetDrive.Recovering?"Keep holding, "+going:
+                n.Load>Strain?"Let go until the load drops":n.Stuck?"Let go, then Shift + LMB":"Shift + LMB  "+job;
         }
         const float TurnBack=60;           // Metres of net out when the skipper leaves the circle for the marker.
         const float Approach=15;           // Metres from the marker where the hook's limits start to matter.
         const float Strain=3500;           // Newtons. The clutch slips just above this.
-        // The first limit that keeps the marker from being hooked. Shows a number only for that one.
+        // The first limit that keeps the marker from being hooked. Shows a number only for that one. Enough net is always out by TurnBack.
         static string Failing(NetSight n)
         {
             const float knots=1.9438f; // Knots in one metre per second.
-            if(n.Metres<NetGear.HookNet)return $"More net first: {n.Metres:F0} of {NetGear.HookNet:F0} m";
             if(n.Pace>NetGear.HookPace)return $"Slow down: {n.Pace*knots:F1} of {NetGear.HookPace*knots:F0} kn";
             if(n.Inside)return "Keep the marker on your left";
             return n.Range>NetGear.HookNear?$"Closer to the marker: {n.Range:F0} of {NetGear.HookNear:F1} m":"Hold still beside the marker";
@@ -190,9 +197,12 @@ namespace Minnow
     public struct NetSight
     {
         public NetJob Job;       // This player's job at the moment.
-        public int Held;         // Fish in this player's arms.
+        public int Held;         // Fish in this player's arms,
+        public MarketFish HeldKind; // and their kind.
         public int Crew;         // Players still in the game, this one included.
+        public bool Steered;     // Someone has the wheel.
         public bool Manned;      // Someone holds the winch.
+        public bool Stuck;       // The winch button is still down from an earlier press, so holding it does nothing.
         public NetDrive Drive;   // What the winch is doing.
         public float Load;       // Pull on the winch, newtons.
         public float Metres;     // Net out, metres.
