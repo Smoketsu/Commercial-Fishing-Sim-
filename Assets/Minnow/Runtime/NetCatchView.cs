@@ -6,18 +6,18 @@ namespace Minnow
 {
     // Local presentation of the net's catch: fish alongside, the scoop, the well, fish in hands and closed boxes.
     // NetRigView draws the winch, davit, well and net. No colliders, like the rest of the presentation hull.
-    // shortcut: the scoop is a simple shape, until a detailed model is made for it.
     sealed class NetCatchView
     {
         readonly ShipView view;             // Holds the detailed models.
         readonly Transform hull,root;       // Drawn hull, and the parent of everything here.
-        readonly Transform scoop,fall;      // Hoop with its bag, and the rope from the davit.
+        readonly Transform scoop,fall;      // Middle of the hoop with its bag, and the rope from the davit.
         readonly List<Transform> mackerel=new List<Transform>(),herring=new List<Transform>(); // Reused fish models of each kind.
         readonly Transform[] boxes=new Transform[NetHaul.MaxBoxes]; // Closed boxes on the deck pads.
         readonly List<Material> paints=new List<Material>();        // Destroyed with the view.
-        readonly Material gold,twine;
+        readonly Material twine;
         int usedMackerel,usedHerring;       // Fish models placed this frame.
         float lift;                         // Smoothed scoop progress in ticks.
+        const float Ring=.35f;               // Top of the scoop's lifting ring above its hoop, metres.
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
         static readonly Vector3 Tip=new Vector3(-1.78f,2.05f,-3.49f);    // Bottom of the davit's hook, deck metres.
         static readonly Vector3 Dip=new Vector3(-2.95f,.1f,-4.5f);       // Where the scoop leaves the water.
@@ -29,16 +29,9 @@ namespace Minnow
             Shader lit=Shader.Find("HDRP/Lit");
             if(!lit)lit=ship.panel.sharedMaterial.shader;
             Material Paint(string name,Color tint,float metal=.1f)=>NetRigView.Paint(paints,lit,name,tint,metal);
-            gold=Paint("Hoop",new Color(1,.64f,.075f));
             twine=Paint("Twine",new Color(.045f,.24f,.21f),0);
             scoop=NetRigView.Group(root,"Scoop",Dip);
-            for(int i=0;i<8;i++)
-            {
-                Vector3 a=Quaternion.AngleAxis(i*45,Y)*X*.3f,b=Quaternion.AngleAxis(i*45+45,Y)*X*.3f; // Two points on the hoop.
-                NetRigView.Pipe(scoop,gold,a,b,.018f);
-                NetRigView.Pipe(scoop,twine,a,a*.35f-Y*.42f,.008f);
-                NetRigView.Pipe(scoop,twine,a*.72f-Y*.2f,b*.72f-Y*.2f,.008f);
-            }
+            view.AddGear("BrailScoop",scoop,-Y*.42f);          // Its hoop is this far above the bottom of the bag.
             fall=NetRigView.Part(root,PrimitiveType.Cylinder,twine,Tip,Vector3.one);
             for(int i=0;i<boxes.Length;i++)
             {
@@ -94,12 +87,12 @@ namespace Minnow
                 float u=lift/NetHaul.LiftTicks,up=Mathf.SmoothStep(0,1,u*1.6f),over=Mathf.SmoothStep(0,1,u*1.8f-.8f); // Shares of the climb and the swing.
                 var hang=new Vector3(NetHaul.Well.X+(s.Lift>=NetHaul.LiftTicks?s.Sway:0),1.45f,NetHaul.Well.Z);        // Place over the well.
                 scoop.localPosition=new Vector3(Mathf.Lerp(Dip.x,hang.x,over),Mathf.Lerp(Dip.y,hang.y,up),Mathf.Lerp(Dip.z,hang.z,over));
-                Vector3 line=Tip-scoop.localPosition;
+                Vector3 line=Tip-scoop.localPosition-Y*Ring; // From the scoop's ring to the davit's hook.
                 fall.localPosition=Tip-line*.5f;fall.localRotation=Quaternion.FromToRotation(Y,line);
                 fall.localScale=new Vector3(.02f,line.magnitude*.5f,.02f);
                 for(int i=0;i<s.Scoop;i++)
                     Next(i<s.ScoopHerring?MarketFish.Herring:MarketFish.Mackerel).SetPositionAndRotation(
-                        scoop.TransformPoint(new Vector3(.05f*(i%2)-.02f,-.3f+.07f*i,.06f*(i%3)-.05f)),scoop.rotation*Quaternion.Euler(20*i,75*i,40));
+                        scoop.TransformPoint(new Vector3(.05f*(i%2)-.02f,-.33f+.055f*i,.06f*(i%3)-.05f)),scoop.rotation*Quaternion.Euler(20*i,75*i,40));
             }
             // Fish in the well lie on its floor, which drops 17 cm per metre toward the crew.
             for(int i=0;i<s.InWell;i++)
