@@ -24,7 +24,6 @@ namespace Minnow
     {
         public const int MaxBoxes=12;                 // Same as Commercial.Capacity with a Blue Heron.
         public const int PerBox=4;                    // Fish in one box, as on Tin Minnow.
-        public const int FishGrams=600;               // Weight of one fish, as on Tin Minnow.
         public const float RingRadius=6;              // Radius of the floating net ring, metres. Matches the model.
         public const float RingDepth=4;               // Depth the netting reaches, metres.
         public static readonly V RingCentre=new V(-10,0,2-HeronHull.Mid); // Middle of the ring beside the boat, deck metres.
@@ -255,7 +254,7 @@ namespace Minnow
                     for(int n=0;n<32;n++)
                         if((lot.Fish&(1u<<n))!=0)
                             box[offset]=new CargoItem(lot.Id,offset++,lot.School,n,(MarketFish)(byte)lot.Kind,lot.Air,
-                                FishGrams,Custody.Box,booked,lot.Ice);
+                                NetHaul.Weigh((MarketFish)(byte)lot.Kind,lot.School,n),Custody.Box,booked,lot.Ice);
                     if(commit!=null && !commit(box))return changed;
                     booked++;Plant.Strapped[b]++;Plant.Revision++;changed=true;
                 }

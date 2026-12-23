@@ -89,12 +89,14 @@ namespace Minnow
             this.watch=watch;gear=watch.NetRig;
             day=watch.Grounds??throw new InvalidOperationException("Start the trip first");
         }
-        // Weight in grams. Typical fish of 600 g mackerel and 250 g herring, varied by its place in the school.
+        // Typical weights in grams, from FishBase's length-weight curves: 36 cm mackerel and 26 cm herring, as long as the models.
+        public const int MackerelGrams=380,HerringGrams=135;
+        // Weight in grams, varied by the fish's place in the school. kind: its species. group: its school. index: its place there.
         public static int Weigh(MarketFish kind,int group,int index)
         {
             uint n=unchecked((uint)(group*19349663^index*83492791)); // n: scrambled identity of this fish.
             n^=n>>16;n*=0x7feb352d;n^=n>>15;
-            return (int)((kind==MarketFish.Herring?250:600)*(.7f+.6f*(n&65535)/65535f));
+            return (int)((kind==MarketFish.Herring?HerringGrams:MackerelGrams)*(.7f+.6f*(n&65535)/65535f));
         }
         // Repeatable 0 to 1 value for one fish in one set, so the host never rolls dice twice.
         float Chance(int group,int sample,int salt)
