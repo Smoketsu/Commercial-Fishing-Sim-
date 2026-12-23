@@ -410,13 +410,12 @@ def QuaySide():
 def QuayNameBoard():
     """GULL INLET CO-OP, 12.6 m long."""
     back = wood("z", paint=0x23615f, worn=.3)
-    for i in range(6):
-        box(back, .05, -.72 + i * .288, 0, .045, .282, 12.6, .006)
+    planks_ = [box(back, .05, -.72 + i * .288, 0, .045, .282, 12.6, .006) for i in range(6)]
     edge = wood("z", paint=WHITE, worn=.35)
     for s in (-1, 1):
         box(edge, .075, s * .885, 0, .1, .075, 12.74)
         box(wood("y", paint=WHITE, worn=.35), .075, 0, s * 6.33, .1, 1.72, .08)
-    words("GULL INLET CO-OP", wood("y", paint=0xf1e8cf, worn=.16), .085, .0, 0, .84, .03, 1.12, .012)
+    words("GULL INLET CO-OP", 0xf1e8cf, planks_, 0, 0, .84, 1.12)
     lamp = steel(0x26393a, .4, .8, name="lamp")
     for z in (-5.2, -1.8, 1.8, 5.2):
         tube(lamp, [(.05, .93, z), (.2, 1.06, z), (.42, 1.1, z), (.56, 1.02, z), (.6, .95, z)], .017, 6)
@@ -427,8 +426,7 @@ def board(text, posts=False):
     """Small hanging sign. The width follows the letters, as in InletArt.Sign."""
     wide = len(text) * 6 * .062 + .24
     back, edge = wood("z", paint=DARK, worn=.3), wood("z", paint=OCHRE, worn=.4)
-    for i in range(3):
-        box(back, .03, -.215 + i * .215, 0, .04, .211, wide, .006)
+    planks_ = [box(back, .03, -.215 + i * .215, 0, .04, .211, wide, .006) for i in range(3)]
     for s in (-1, 1):
         box(edge, .045, s * .33, 0, .06, .04, wide + .05, .005)
         box(wood("y", paint=OCHRE, worn=.4), .045, 0, s * (wide / 2 + .005), .06, .64, .035, .005)
@@ -438,7 +436,7 @@ def board(text, posts=False):
         else:                                                # arm back to the wall
             rod(steel(None, .8, .9), (-1.02, .62, s * wide * .36), (.03, .5, s * wide * .36), .013, n=6)
             rod(steel(None, .8, .9), (-1.02, .3, s * wide * .36), (-.4, .55, s * wide * .36), .009, n=6)
-    words(text, wood("y", paint=0xf1e8cf, worn=.18), .056, .0, 0, .36, .014, 1.0, .006)
+    words(text, 0xf1e8cf, planks_, 0, 0, .36)
 
 
 def QuaySignBuyer():
@@ -480,7 +478,7 @@ def QuayCrane():
     coat, dark = steel(0xd98f2b, .45, .75, name="crane"), steel(0x2c3436, .5, .7)
     iron, chrome, hose = steel(None, .75, .9), steel(None, .2, .3, True, name="ram"), plain(0x1d2022, .5, 30, .0004)
     box(steel(0x4c5557, .6, .9), -.1, .03, 0, 1.38, .06, 1.6, .01)
-    box(coat, -.1, .74, 0, 1.18, 1.36, 1.36, .03)            # winch house
+    house = box(coat, -.1, .74, 0, 1.18, 1.36, 1.36, .03)    # winch house
     for s in (-1, 1):
         box(coat, -.1, .73, s * .69, .9, 1.05, .02, .008)    # doors
         for i in range(5):
@@ -541,7 +539,7 @@ def QuayCrane():
     for i in range(3):                                       # levers beside the base
         rod(iron, (.5, 1.47, .3 + i * .12), (.56, 1.76, .3 + i * .12), .011, n=6)
         turned(plain(0xb23a2a if i == 1 else 0x1d2022, .4, 5), (.565, 1.76, .3 + i * .12), [(.012, 0), (.03, .02), (.03, .045), (0, .062)], 10)
-    words("SWL 1.0 t", plain(0x20282a, .6, 20, .0002, .2, "decal"), .492, 1.12, 0, .17, .004)
+    words("SWL 1.0 t", 0x20282a, [house], 1.12, 0, .17)
 
 
 def QuayScale():
@@ -566,7 +564,7 @@ def QuayScale():
     turned(frame, (post[0], 0, post[1]), [(.12, 0), (.12, .02), (.042, .03), (.042, 1.12), (0, 1.13)], 14)
     box(white, -.765, 1.32, .69, .2, .42, .58, .03)
     turned(white, (-.665, 1.32, .69), [(.2, 0), (.2, .022), (.182, .024)], 28, "x")
-    turned(plain(0xf0ead7, .3, 8, .0002, .15), (-.655, 1.32, .69), [(.18, 0), (0, .003)], 28, "x")
+    dial = turned(plain(0xf0ead7, .3, 8, .0002, .15), (-.655, 1.32, .69), [(.18, 0), (0, .003)], 28, "x")
     ink = plain(0x1c2224, .5, 20, .0002, .1, "ink")
     for i in range(24):
         t = i * math.tau / 24
@@ -574,7 +572,7 @@ def QuayScale():
         box(ink, -.6495, 1.32 + r * math.cos(t), .69 + r * math.sin(t), .002, .012 if i % 6 else .032, .005, 0, (math.degrees(t), "x"))
     box(plain(0xb23a2a, .5, 10), -.647, 1.375, .725, .003, .15, .008, 0, (33, "x"))
     turned(ink, (-.65, 1.32, .69), [(.014, 0), (.014, .007), (0, .008)], 10, "x")
-    words("KG", ink, -.649, 1.265, .69, .03, .002)
+    words("KG", 0x1c2224, [dial], 1.265, .69, .03, worn=0)
     tube(plain(0x1d2022, .5, 30, .0004), [(-.72, .25, .69), (-.6, .06, .6), (-.45, .1, .5)], .012, 6)
 
 
@@ -826,8 +824,7 @@ def QuayBoatBoard():
     """Painted board with both boats for sale, drawn to one scale. Origin: deck under its middle, reading from +x."""
     face = wood("z", light=0xd8cfb9, paint=0xe9e2cf, worn=.28)
     post, frame = wood("y", light=0x9b856a, dark=0x4b3b2e), wood("z", paint=0x23615f, worn=.4)
-    for i in range(8):
-        box(face, .015, .25 + i * .2145, 0, .03, .211, 2.36, .004)
+    planks_ = [box(face, .015, .25 + i * .2145, 0, .03, .211, 2.36, .004) for i in range(8)]
     for s in (-1, 1):
         box(post, -.03, 1.01, s * 1.1, .09, 2.02, .1)
         box(wood("y", paint=0x23615f, worn=.4), .03, 1.0, s * 1.2, .06, 1.69, .06)
@@ -853,7 +850,7 @@ def QuayBoatBoard():
             box(wood("z", paint=0x2f6fa0, worn=.2), .034, low - .035 + .008 * (k % 2), -.96 + k * .24, .012, .022, .23, .003)
         for q in (-.7, .75):
             turned(zinc, (.045, low + .09, q * size), [(.007, 0), (0, .003)], 6, "x")
-        words("BLUE HERON" if heron else "TIN MINNOW", dark, .032, low - .115, 0, .075, .004)
+        words("BLUE HERON" if heron else "TIN MINNOW", 0x20282a, planks_, low - .115, 0, .075, worn=.1)
     drawing(0xb23a2a, 1.38, .5, False)
     drawing(0x2b7a9a, .52, .86, True)
 
@@ -1058,9 +1055,9 @@ def MossBoat():
         far = max(q for q in [-4.9 + k * .1 for k in range(100)] if rib(q, .9)[0] - .06 > abs(x) + w / 2) if abs(x) < 1.75 else 1
         box(deck, x, .9, (-4.93 + far) / 2, w, .04, far + 4.93, 0)
     house, trim = wood("y", paint=0xece5d3, worn=.22), wood("z", paint=0x2b7a76, worn=.3)
+    sides = []                                               # boards that carry the name
     for s in (-1, 1):                                        # wheelhouse, z -.55 to 2.67
-        for i in range(17):
-            box(house, s * 1.6, 1.45, -.44 + i * .19, .04, 1.1, .186, .005)
+        sides += [box(house, s * 1.6, 1.45, -.44 + i * .19, .04, 1.1, .186, .005) for i in range(17)]
         for i in range(16):
             box(house, -1.5 + i * .2, 1.45, 1.06 + s * 1.6, .196, 1.1, .04, .005)
         for i in range(4):
@@ -1119,12 +1116,8 @@ def MossBoat():
         t = i * .5
         turned(plain(0xd97b2f, .7, 40, .001), (.95 * math.cos(t), 1.12 + .1 * math.sin(i * 2), -3.95 + .5 * math.sin(t)),
                [(.016, -.05), (.05, -.03), (.055, 0), (.05, .03), (.016, .05)], 9, "x")
-    letters = plain(0x20282a, .6, 20, .0002, .2, "decal")
-    for turn in (0, 180):                                    # name on both sides of the house, and under it her port
-        for text, y, z, h in (("MOSS", 1.76, 1.06, .27), ("GULL INLET", 1.5, 1.06, .12)):
-            thing = words(text, letters, 1.632, y, z, h, .008)
-            if turn:
-                thing.matrix_world = Matrix.Rotation(math.pi, 4, "Z") @ Matrix.Translation((0, 2 * z, 0)) @ thing.matrix_world
+    for text, y, h in (("MOSS", 1.76, .27), ("GULL INLET", 1.5, .12)):          # name on both sides, and under it her port
+        words(text, 0x20282a, sides, y, 1.06, h, worn=.1, both=True)
 
 
 def MossSling():

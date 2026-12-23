@@ -7,15 +7,6 @@ namespace Minnow.Editor
     // Quayside.Props and Quayside.Stile hold the solid sizes. Everything is measured from Harbor.Berth.
     public sealed partial class InletArt
     {
-        // Painted name on the pack house wall. z: middle of the board. y: height of the board.
-        void Sign(string text,float y,float z)
-        {
-            const float dot=.062f;                        // Size of one stencil square, metres.
-            float wide=text.Length*6*dot;                 // Width of the letters with their gaps.
-            B(0x173c43,-16.38f,y,z,.08f,.66f,wide+.24f);
-            B(ochre,-16.35f,y-.3f,z,.05f,.05f,wide+.2f);
-            Lettering(text,P(-16.32f,y+3*dot,z-wide/2+dot),dot);
-        }
         // Counter with a plank top. z: middle. wide: length along the wall.
         void Counter(int paint,float z,float wide)
         {
@@ -27,13 +18,11 @@ namespace Minnow.Editor
         void Business(int dock)
         {
             Begin("Quay stops",default,parent:dock,range:125);
-            Sign("BUYER",2.72f,-3.4f);
             Counter(teal,-3.4f,1.7f);
             B(white,-15.86f,1.735f,-3.65f,.34f,.02f,.46f);            // Open ledger.
             B(iron,-15.86f,1.747f,-3.65f,.34f,.006f,.015f);
             B(iron,-16.05f,1.85f,-2.9f,.3f,.26f,.34f);                // Cash box.
 
-            Sign("OUTFIT",2.72f,12.6f);
             Counter(0x6d4c39,12.6f,2.2f);
             for(int i=0;i<3;i++)                                      // Coats on the wall behind.
             {
@@ -48,8 +37,6 @@ namespace Minnow.Editor
                 Box(iron,foot+P(.02f,.035f,0),P(.27f,.07f,.125f));
             }
 
-            Sign("GEAR",2.72f,15.55f);
-            for(int s=-1;s<=1;s+=2)Pole(wood,P(-16.44f,.65f,15.55f+s*.7f),P(-16.44f,3.05f,15.55f+s*.7f),.06f,6); // Past the end of the wall.
             B(wood,-13.9f,1.02f,15.95f,2.6f,.08f,1.1f);               // Trestle.
             for(int s=-1;s<=1;s+=2)for(int k=-1;k<=1;k+=2)
                 Pole(wood,P(-13.9f+s*1.1f,.7f,15.95f+k*.4f),P(-13.9f+s*1.1f,1,15.95f+k*.4f),.06f,6);
@@ -61,7 +48,6 @@ namespace Minnow.Editor
             for(int i=0;i<3;i++)Loop(salt,P(-13.15f,1.5f+i*.035f,15.95f),X*(.34f-i*.05f),Z*(.34f-i*.05f),.022f);
             for(int i=0;i<6;i++)B(iron,-13.15f+.4f,1.55f,15.7f+i*.1f,.05f,.09f,.012f);
 
-            Sign("BOATS",3.05f,-13.6f);
             B(white,-15.95f,1.75f,-13.6f,.08f,1.7f,2.4f);
             for(int s=-1;s<=1;s+=2)Pole(wood,P(-15.98f,.7f,-13.6f+s*1.1f),P(-15.98f,2.7f,-13.6f+s*1.1f),.075f,6);
             // Two boats drawn to one scale. low: waterline height. size: half length in metres on the board.

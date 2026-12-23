@@ -66,7 +66,11 @@ namespace Minnow.Editor
             Put(house,"QuayWallNorth",Wall,Floor,9.5f);Put(house,"QuayGableNorth",Wall,Floor,9.5f);
             Put(house,"QuayDoor",Wall,Floor,0);
             Put(door,"QuayShutter",-.3f,0,0);
-            Put(house,"QuayNameBoard",-17.12f,5.36f,0);
+            // The signs have no simple shapes, so these models show at every distance and with low detail too.
+            Put(Begin("Co-op • name board",Harbor.Berth),"QuayNameBoard",-17.12f,5.36f,0);
+            int signs=Begin("Quay signs",default,parent:dock,range:125);
+            Put(signs,"QuaySignBuyer",-16.42f,2.72f,-3.4f);Put(signs,"QuaySignOutfit",-16.42f,2.72f,12.6f);
+            Put(signs,"QuaySignGear",-16.42f,2.72f,15.55f);Put(signs,"QuaySignBoats",-16.42f,3.05f,-13.6f);
             foreach(var lamp in YardLamps)Put(house,"QuayLamp",lamp.X,lamp.Y,lamp.Z);
             foreach(float z in new[]{-12,-7.6f,7.1f})Put(house,"QuayWallRope",-17.09f,3.28f,z);
             Put(house,"QuayHose",-17.13f,2,-3.1f);
@@ -82,12 +86,12 @@ namespace Minnow.Editor
             D("QuayBuoyRow",-16.42f,Plank+1.2f,5.78f);
             D("QuayRopeCoil",-12.6f,Plank,10);
 
-            D("QuaySignBuyer",-16.42f,2.72f,-3.4f);D("QuayBuyerCounter",-15.95f,Plank,-3.4f);
-            D("QuaySignOutfit",-16.42f,2.72f,12.6f);D("QuayOutfitCounter",-15.95f,Plank,12.6f);
+            D("QuayBuyerCounter",-15.95f,Plank,-3.4f);
+            D("QuayOutfitCounter",-15.95f,Plank,12.6f);
             D("QuayCoats",-17.4f,2.35f,12.6f);
-            D("QuaySignGear",-16.42f,2.72f,15.55f);D("QuayGearStand",-13.9f,Plank,15.95f);
+            D("QuayGearStand",-13.9f,Plank,15.95f);
             D("LineTub",-13.15f,Plank+.373f,15.95f,40);
-            D("QuaySignBoats",-16.42f,3.05f,-13.6f);D("QuayBoatBoard",-15.95f,Plank,-13.6f);
+            D("QuayBoatBoard",-15.95f,Plank,-13.6f);
             D("QuayLadder",-11.3f,0,-13.2f);
 
             for(int part=0;part<Parts.Count;part++)       // The way aboard each boat, and to the Blue Heron on display.

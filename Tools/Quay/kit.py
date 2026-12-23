@@ -56,19 +56,20 @@ def put(tree, slot, item):
 
 
 class Paint:
-    """A material being written. name: its name. rough: base roughness. metal: metalness."""
+    """A material being written. name: its name. base: finished material to copy and add to, or None."""
 
     made = {}                                                # finished materials by name
 
-    def __init__(self, name):
-        self.m = bpy.data.materials.new(name)
+    def __init__(self, name, base=None):
+        self.m = base.copy() if base else bpy.data.materials.new(name)
+        self.m.name = name
         self.m.use_nodes = True
         self.t = self.m.node_tree
         self.shader = next(n for n in self.t.nodes if n.type == "BSDF_PRINCIPLED")
         where = self.t.nodes.new("ShaderNodeTexCoord").outputs["Object"]        # metres, in Blender's axes
         geometry = self.t.nodes.new("ShaderNodeNewGeometry")
         self.piece = Value(self.t, geometry.outputs["Random Per Island"])      # 0 to 1, one number for each plank or bolt
-        self.up = self.split(Value(self.t, geometry.outputs["Normal"]))[2]      # 1 on top faces, -1 below
+        self.facing, _, self.up = self.split(Value(self.t, geometry.outputs["Normal"]))      # facing: -1 east, 1 west. up: 1 on top faces, -1 below
         self.x, self.y, self.z = self.split(Value(self.t, where))
         self.where = Value(self.t, where)
 
@@ -404,15 +405,52 @@ def bolt(material, x, y, z, r=.022, axis="x", out=.018):
     turned(material, (x, y, z), [(r * 1.5, 0), (r * 1.5, .005), (r, .005), (r, out), (r * .75, out + .003)], 6, axis, False)
 
 
-def words(text, material, x, y, z, high, deep=.012, wide=1.0, bold=.0):
-    """Raised letters facing +x (out over the water). x, y, z: middle of the line. high: capital height."""
+def words(text, code, things, y, z, high, wide=1.0, worn=.3, both=False):
+    """Paint lettering flat into the texture of things that are already made. It adds no geometry.
+
+    code: paint colour. things: the objects under the letters. y, z: middle of the line. high: capital height.
+    wide: stretch along z. worn: how much paint is gone, 0 to 1. It reads from +x, and with both also from -x.
+    """
     data = bpy.data.curves.new(text, "FONT")
     data.body, data.align_x, data.align_y = text, "CENTER", "CENTER"
-    data.size, data.extrude, data.offset, data.resolution_u = high / .7, deep / 2, bold, 4
-    data.space_character = 1.06
-    data.materials.append(material)
-    thing = bpy.data.objects.new(text, data)
-    bpy.context.scene.collection.objects.link(thing)
-    # Letters lie in Blender's x-y plane facing +z. Stand them up facing Unity +x, reading along Unity +z.
-    thing.matrix_world = Matrix.Translation(at(x, y, z)) @ Matrix(((0, 0, -1, 0), (-wide, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
-    return thing
+    data.size, data.space_character, data.resolution_u, data.offset = high / .7, 1.06, 12, high * .014
+    curve = bpy.data.objects.new(text, data)
+    bpy.context.scene.collection.objects.link(curve)
+    flat = curve.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    flat.calc_loop_triangles()
+    spots = [(v.co.x * wide, v.co.y) for v in flat.vertices]
+    half = [max(abs(p[i]) for p in spots) + high * .1 for i in (0, 1)]       # half the picture's width and height, metres
+    fine = 160 / high                                        # pixels per metre
+    size = [math.ceil(2 * h * fine) for h in half]
+    ink = [0.0] * (size[0] * size[1])                        # 1 inside a letter, bottom row first
+    for t in flat.loop_triangles:
+        c = [((spots[v][0] + half[0]) * fine, (spots[v][1] + half[1]) * fine) for v in t.vertices]      # corners in pixels
+        for row in range(math.floor(min(q[1] for q in c)), math.ceil(max(q[1] for q in c))):
+            line = row + .5                                  # fill between the two edges this row's middle crosses
+            hits = [p[0] + (q[0] - p[0]) * (line - p[1]) / (q[1] - p[1]) for p, q in zip(c, c[1:] + c[:1]) if (p[1] > line) != (q[1] > line)]
+            if hits:
+                low, top = round(min(hits)), round(max(hits))
+                ink[row * size[0] + low:row * size[0] + top] = [1.0] * (top - low)
+    bpy.data.objects.remove(curve)
+    image = bpy.data.images.new(text, *size)
+    image.colorspace_settings.name = "Non-Color"
+    image.pixels.foreach_set([i for i in ink for _ in range(4)])
+    copies = {}                                              # material without the letters -> the same with them
+    for thing in things:
+        base = thing.data.materials[0]
+        if base not in copies:
+            p = Paint(base.name + " " + text, base)
+            slot = p.shader.inputs["Base Color"]
+            along = p.y * -1 - z                             # metres north of the middle
+            out = p.facing * -1                              # 1 on faces that look toward the reader
+            if both:
+                along, out = along * p.x.op("SIGN") * -1, p.facing * p.x.op("SIGN")
+            node = p.t.nodes.new("ShaderNodeTexImage")
+            node.image, node.extension = image, "CLIP"
+            put(p.t, node.inputs[0], p.point(along * (.5 / half[0]) + .5, (p.z - y) * (.5 / half[1]) + .5, 0.0))
+            left = p.noise(3, 3, 40, own=False, detail=6) * .6 + p.noise(5, own=False, detail=6) * .4       # low where paint has gone
+            mask = Value(p.t, node.outputs[0]) * out.ramp(.4, .6) * left.ramp(.2 + worn * .4, .25 + worn * .4)
+            under = Value(p.t, slot.links[0].from_socket)
+            put(p.t, slot, p.mix(under, p.gain(hue(code), .8 + p.noise(2, own=False) * .4), mask))
+            copies[base] = p.m
+        thing.data.materials[0] = copies[base]

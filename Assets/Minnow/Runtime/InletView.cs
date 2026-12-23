@@ -221,7 +221,7 @@ namespace Minnow
                 }
                 if(part.near || part.plain)
                 {
-                    bool close=!lowDetail && d<Near;
+                    bool close=!part.plain || !lowDetail && d<Near; // Models without simple shapes always show.
                     if(part.near && part.near.activeSelf!=close)part.near.SetActive(close);
                     if(part.plain)part.plain.enabled=!close;
                 }

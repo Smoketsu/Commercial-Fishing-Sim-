@@ -14,26 +14,6 @@ namespace Minnow.Editor
             Box(white,p+Y*.2f+X*.285f,P(.02f,.085f,.22f));
             for(int s=-1;s<=1;s+=2)Box(iron,p+P(.285f,.26f,s*.22f),P(.02f,.046f,.126f));
         }
-        void Lettering(string text,V start,float a)
-        {
-            // Five by seven painted stencil, reading right along +Z from offshore.
-            string chars="GUL INETFCSO-PBYRA";
-            string[] glyphs={"0e11101711110e","1111111111110e","1010101010101f","00000000000000",
-                "0e04040404040e","11191915131311","1f10101e10101f","1f040404040404","1f10101e101010",
-                "0f10101010100f","0f10100e01011e","0e11111111110e","0000001f000000","1e11111e101010",
-                "1e11111e11111e","11110a04040404","1e11111e141211","0e11111f111111"};
-            foreach(char ch in text)
-            {
-                string mask=glyphs[chars.IndexOf(ch)];
-                for(int j=0;j<7;j++)
-                {
-                    int bits=System.Convert.ToInt32(mask.Substring(j*2,2),16);
-                    for(int i=0;i<5;i++)if((bits&(16>>i))!=0)
-                        Box(white,start+P(0,-j*a,i*a),P(.037f,a*1.015f,a*1.015f));
-                }
-                start+=Z*6*a;
-            }
-        }
         void Wharf()
         {
             Begin("Pack house foundation",Harbor.Berth); // Its own part, so it stays under the detailed models too.
@@ -42,9 +22,6 @@ namespace Minnow.Editor
             for(int i=0;i<3;i++) Shed(P(-23.2f,.64f,(i-1)*9.5f),9.3f,11.5f,5.5f,
                 i==0?0x796b5d:i==1?0x917e64:0x8d8f80,teal,true);
             B(0x183335,-17.1f,2.47f,0,.46f,3.75f,5.1f);
-            B(teal,-16.84f,5.21f,0,.24f,1.72f,13.1f);
-            B(white,-16.71f,6,0,.05f,.064f,13);
-            Lettering("GULL INLET CO-OP",P(-16.69f,5.6f,-5.86f),.124f);
             B(iron,-16.81f,3.9f,0,.22f,.17f,5.65f);
             for(int i=0;i<8;i++)B(0x605a50,-16.56f,-.16f,i*4.4f-15.4f,.3f,2.7f,.4f);
             int door=Begin("Cold store • shutter",P(-16.76f,.67f,-96),InletMotion.Door);
