@@ -10,6 +10,10 @@ namespace Minnow
         public MeshRenderer panel;
         public TextAsset lettering;
         public Transform[] sailors,warps,seams,crest;
+        [Header("Modelled crew")]
+        public CrewCloset closet;                                // Crew models, paints and wardrobe. Empty draws the box crew.
+        CrewFigure[] figures;                                    // One per sailor, made at start.
+        ulong[] looks;                                           // The look each one is wearing. 0 is that place's usual look.
         public Transform bilgeLevel;
         public Transform gear;                                   // Hidden holder of the detailed models that the net, line and catch views copy.
         [Header("Blue Heron")]
@@ -24,6 +28,16 @@ namespace Minnow
         Light[] smallLamps;                                      // Tin Minnow's cabin light.
         Vector3 lampPlace;                                       // Where Tin Minnow's deck light hangs.
         float lampRange;                                         // And how far it reaches, metres.
+        // Every detailed model the holder must have. BoatBuilder fills it from this list.
+        public static readonly string[] GearNames={"NetWinchFrame","NetDrum","NetRoller","NetControlStand","NetLever","NetBoom",
+            "PackingCod","PackingMackerel","FlagBuoy","FlagBuoyWhite","CrabPot",
+            "LandingWell","HaulerStand","HaulerSheave","LineTub","LineWeight","FishBox"};
+        // Names of the models this scene lacks, or null when it has them all. A scene generated before a model was added lacks it.
+        public string MissingGear()
+        {
+            var missing=System.Array.FindAll(GearNames,name=>!gear || !gear.Find(name));
+            return missing.Length==0?null:string.Join(", ",missing);
+        }
         // Copies a detailed model from the holder. name: model name. parent: what it moves with.
         // at: where its base goes. yaw: turn about the vertical, degrees.
         internal Transform AddGear(string name,Transform parent,Vector3 at,float yaw=0)
@@ -195,7 +209,13 @@ namespace Minnow
         }
 
         void OnDisable()=>LightHelm(null);
-        void OnDestroy(){if(helmSpot)Destroy(helmSpot.gameObject);heron?.Dispose();crabber?.Dispose();}
+        void OnDestroy()
+        {
+            if(helmSpot)Destroy(helmSpot.gameObject);
+            heron?.Dispose();
+            crabber?.Dispose();
+            if(figures!=null)foreach(var figure in figures)if(figure)figure.Release(); // Places nobody took were never shown.
+        }
 
         // port: she lies at the quay between trips. The stern line then keeps clear of the gangway.
         public void Mooring(bool tied,bool port=false)
@@ -241,6 +261,31 @@ namespace Minnow
                 shoulders[2*i+1]=sailors[i].Find("Right shoulder");
                 for(int j=2*i;j<2*i+2;j++) if(shoulders[j]) gripCuffs[j]=shoulders[j].Find("Handling cuff");
             }
+            if(!closet || !closet.wardrobe) return;
+            figures=new CrewFigure[sailors.Length];looks=new ulong[sailors.Length];
+            for(int i=0;i<sailors.Length;i++)
+            {
+                // The boxes still take every pose. The figure follows them.
+                foreach(var box in sailors[i].GetComponentsInChildren<MeshRenderer>(true)) box.enabled=false;
+                figures[i]=CrewFigure.Dress(sailors[i],closet,closet.Clothes.Worn(0,i));
+            }
+        }
+        // Dresses the crew member in slot i as look, a number from CrewLook. Does nothing when they already wear it.
+        public void Wear(int i,ulong look)
+        {
+            if(figures==null || looks[i]==look)return;
+            figures[i].Remove();
+            looks[i]=look;figures[i]=CrewFigure.Dress(sailors[i],closet,closet.Clothes.Worn(look,i));
+        }
+
+        // A copy of the box crew member in slot i, for someone who is not aboard. look: a number from CrewLook, 0 for that slot's usual look.
+        public Transform Spare(int i,ulong look)
+        {
+            var copy=Instantiate(sailors[i],sailors[i].parent);
+            // The copied figure has none of its joints or paints, so it is replaced before it can draw.
+            foreach(var old in copy.GetComponentsInChildren<CrewFigure>(true))DestroyImmediate(old.gameObject);
+            if(figures!=null)CrewFigure.Dress(copy,closet,closet.Clothes.Worn(look,i));
+            return copy;
         }
 
         // Rotate the visual body around its centre. These poses never drive the camera,
@@ -307,7 +352,10 @@ namespace Minnow
                     shoulder.localRotation=Quaternion.Euler(-reach[i],0,0);
                 }
             }
+            Figure(i)?.Feel(s,world.Box.Owner==s.Id || world.Fishing.Busy(s.Id));
         }
+        // The modelled crew member in slot i, or null while the box crew is drawn.
+        public CrewFigure Figure(int i)=>figures!=null && i<figures.Length ? figures[i]:null;
         // The placeholder crew have single-piece sleeves. Aim each one at the actual
         // grip after its animated pose is known. PoseCrew restores ordinary reach next frame.
         public void ReachRod(int index,Vector3 left,Vector3 right)

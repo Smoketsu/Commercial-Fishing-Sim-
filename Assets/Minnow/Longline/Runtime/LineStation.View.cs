@@ -75,9 +75,9 @@ namespace Minnow.Longline
             indicator=Ball(DeckRoot,new U(-1.56f,1.122f,4.82f),U.one*.042f,Yellow);
             // Line load dial facing the crew: metal case, pale face, orange pointer.
             var face=Q.Euler(0,0,90);                            // turns a flat disc upright
-            Shape(DeckRoot,new U(-1.55f,1.16f,4.56f),new U(.12f,.012f,.12f),Metal,PrimitiveType.Cylinder).localRotation=face;
-            Shape(DeckRoot,new U(-1.544f,1.16f,4.56f),new U(.104f,.01f,.104f),Light,PrimitiveType.Cylinder).localRotation=face;
-            needle=Shape(DeckRoot,new U(-1.532f,1.16f,4.56f),new U(.005f,.088f,.009f),Orange);
+            Shape(DeckRoot,new U(-1.55f,1.154f,4.58f),new U(.1f,.012f,.1f),Metal,PrimitiveType.Cylinder).localRotation=face;
+            Shape(DeckRoot,new U(-1.544f,1.154f,4.58f),new U(.086f,.01f,.086f),Light,PrimitiveType.Cylinder).localRotation=face;
+            needle=Shape(DeckRoot,new U(-1.532f,1.154f,4.58f),new U(.005f,.072f,.008f),Orange);
             ring=Ball(DeckRoot,new U(1.7f,1,.2f),new U(.52f,.07f,.52f),Orange);
             sling=Spawn("Sling",DeckRoot);
             flagA=Spawn("A");flagB=Spawn("B");weightA=Spawn("Weight");weightB=Spawn("Weight");

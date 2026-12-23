@@ -1,0 +1,15 @@
+{
+  "requests": [
+    "Closed insulated fish box, 0.64 m wide, 0.42 m deep, 0.33 m high. Scuffed blue-green moulded body with ribs and a recessed hand grip at each end, thick off-white lid 0.04 m high overhanging by 0.01 m, two black rubber latches on the front, a drain plug low at one end."
+  ],
+  "made": "by hand as a Blender script, no Astra request",
+  "tris": 8000,
+  "stats": {
+    "triangles": 5082,
+    "width_m": 0.64,
+    "depth_m": 0.42,
+    "height_m": 0.33,
+    "base_z_m": 0.0,
+    "texture_used": 0.687
+  }
+}

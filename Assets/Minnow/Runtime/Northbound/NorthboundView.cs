@@ -49,8 +49,9 @@ namespace Minnow
             go.GetComponent<Renderer>().sharedMaterial=paint;
             return go.transform;
         }
-        // Where a basket rests in live well i, model metres. From Stations.json.
-        static Vector3 Seat(int i)=>new Vector3(i<2?-2.14f:2.14f,-1.75f,i%2==0?16.91f:18.83f);
+        // Bottom of a basket in live well i, model metres. The well comes from Stations.json. The model's water is at -1.73,
+        // so the crab are under it and the basket's rim shows.
+        static Vector3 Seat(int i)=>new Vector3(i<2?-2.14f:2.14f,-2,i%2==0?16.91f:18.83f);
 
         // prefab: the ship saved by NorthboundWalkBuilder. paint: a plain HDRP/Lit material. hull: the moving boat. gear: copies the detailed pot.
         public NorthboundView(GameObject prefab,Material paint,Transform hull,ShipView gear)
@@ -87,11 +88,14 @@ namespace Minnow
                 var b=baskets[i]=Node(Root,"Crab basket "+(i+1),Vector3.zero);
                 Part(b,Vector3.up*.04f,new Vector3(.62f,.06f,.62f),dark);
                 foreach(int side in new[]{-1,1})
+                {
+                    foreach(int end in new[]{-1,1})Part(b,new Vector3(side*.3f,.17f,end*.3f),new Vector3(.035f,.3f,.035f),pale); // Corner posts.
                     foreach(float height in new[]{.16f,.3f})
                     {
                         Part(b,new Vector3(side*.3f,height,0),new Vector3(.03f,.04f,.62f),pale);
                         Part(b,new Vector3(0,height,side*.3f),new Vector3(.62f,.04f,.03f),pale);
                     }
+                }
                 for(int n=0;n<9;n++) // Nine shells stand for the whole basket.
                     Part(b,new Vector3((n%3-1)*.18f,.14f+n%2*.06f,(n/3-1)*.18f),new Vector3(.19f,.09f,.15f),shell,PrimitiveType.Sphere);
                 bars[i]=Part(model,Seat(i)+Vector3.up*.36f,new Vector3(.75f,.05f,.08f),amber);

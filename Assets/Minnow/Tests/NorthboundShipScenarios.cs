@@ -158,6 +158,10 @@ namespace Minnow
                 for(int t=0,near=0,left=0;t<9000 && Ship.Rail>=0;t++)
                 {
                     var p=Ship.Pose;
+                    Check(CrabGuide.Pot(Ship).Length<=26,"too long for the readout: "+CrabGuide.Pot(Ship));
+                    if(!Ship.TooFast && Ship.Power)
+                        Check((CrabGuide.Pot(Ship)=="Buoy ready to hook")==(p.Phase==SetPhase.Set) &&
+                            (CrabGuide.Pot(Ship)=="Coming down on the table")==(p.Phase>=SetPhase.Landing && p.LowerTick>=0 && !p.Seated),"readout at "+p.Phase);
                     if(left>0 && p.TransferAt>left)Misses++;
                     left=p.TransferAt;
                     bool idle=p.TransferAt>0 && near++<clumsy;
