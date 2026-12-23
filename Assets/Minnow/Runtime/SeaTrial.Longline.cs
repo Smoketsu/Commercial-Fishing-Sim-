@@ -29,6 +29,7 @@ namespace Minnow
         bool LineStale=>!net.IsServer && Time.unscaledTime-lineReceived>.45f;
         const string LinePref="minnow.linesets"; // How many sets this player has seen through, kept on their computer. After three the lessons stay away.
         Stage lineStage=Stage.Closed; // Stage of the line when it was last drawn.
+        PullWarning linePull;         // Keeps the warning of a heavy pull steady.
         int lineCounted=-1;           // The last set that was counted.
         public KitPacket LatestLine=>lineSeen;
 
@@ -230,15 +231,16 @@ namespace Minnow
                 lineCounted=s.Epoch;PlayerPrefs.SetInt(LinePref,PlayerPrefs.GetInt(LinePref,0)+1);
             }
             lineStage=s.Stage;
+            bool heavy=linePull.See(s); // The line pulls too hard.
             if(summary)
             {
-                Row($"{s.Returned}/{s.Hooks.Length} hooks back    {s.Load*.001f:F1} kN",s.Load>KitGuide.Heavy?honey:seaGlass);
+                Row($"{s.Returned}/{s.Hooks.Length} hooks back    {s.Load*.001f:F1} kN",heavy?honey:seaGlass);
                 if(lineSeen.Cod+lineSeen.Halibut>0)Row($"Iced  {lineSeen.Cod} cod  {lineSeen.Halibut} halibut    {lineSeen.Boxes} boxed",seaGlass,DeckIcon.Ice);
                 return;
             }
             bool alarm=stale; // Something is wrong.
             string step=stale?"No signal from the hauler":lineSeen.Overboard?null: // The danger line already names the swimmer.
-                KitGuide.Step(s,latest.Pilot==Me,lineSeen.Powered,lineSeen.Full,!guideOn || PlayerPrefs.GetInt(LinePref,0)>=TripLessons.Enough,out alarm);
+                KitGuide.Step(s,latest.Pilot==Me,lineSeen.Powered,lineSeen.Full,heavy,!guideOn || PlayerPrefs.GetInt(LinePref,0)>=TripLessons.Enough,out alarm);
             if(step!=null)Row(step,alarm?honey:seaGlass,alarm?DeckIcon.Alert:DeckIcon.Fish);
             if(s.Stage==Stage.Rack || s.Stage==Stage.Setting && s.Released==0)
             {

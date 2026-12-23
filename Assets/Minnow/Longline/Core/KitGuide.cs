@@ -7,6 +7,23 @@ namespace Minnow.Longline
     // Where a deckhand is working on Tin Minnow's kit.
     public enum KitSpot : byte { None, Hauler, Tub, Chest, Deck }
 
+    // Whether to warn of a heavy pull. The boat's roll swings the load across the limit within a second, so the warning
+    // goes only when the pull has stayed low for a while. Each screen keeps its own.
+    public struct PullWarning
+    {
+        public const float Heavy=3500,Eased=3300; // Line pull in newtons that starts the warning, and below which it can go.
+        public const int Hold=100;                // Ticks the pull must stay below Eased first, two seconds.
+        public bool On {get;private set;}
+        int until;                                // Tick at which the warning may go.
+        // Call at every look at the line. A snag has a warning of its own.
+        public bool See(Set s)
+        {
+            if(s.Load>Eased)until=s.Tick+Hold;
+            On=!s.Snagged && s.Stage>=Stage.Picked && s.Stage<Stage.Done && (s.Load>Heavy || On && s.Tick<until);
+            return On;
+        }
+    }
+
     // Turns the state a player last received into the one next useful action and its on-screen words.
     // It reads only the public copy of the line, so the host and guests get the same answers.
     public static class KitGuide
@@ -150,16 +167,15 @@ namespace Minnow.Longline
             if(s.Stage==Stage.Soak)return s.Settled?"Line soaking     Bring a marker to the left rail":"Line sinking";
             return s.Phase==EndPhase.LeadDown?"Weight sinking":s.Stage==Stage.Setting?"Marker going out":"Wait for the line";
         }
-        public const float Heavy=3500;    // Line pull in newtons that needs a warning.
         const float Enough=60;            // Seconds of soaking after which the tip says to go and fetch the line.
         // A set was finished between two looks at the line. before, now: its stage then and now. A line given up ends in Closed and doesn't count.
         public static bool Finished(Stage before,Stage now)=>before<Stage.Done && now==Stage.Done;
         /// <summary>
         /// What this player should do next with the line, in 8 words at most, or null when there is nothing they need to know. The prompt in the
-        /// middle names the keys. steers: this player has the wheel. full: no room for the fish on the chest.
+        /// middle names the keys. steers: this player has the wheel. full: no room for the fish on the chest. heavy: see PullWarning.
         /// known: they have finished enough sets to need no lesson, so only trouble and the soaking time are left. alarm: something is wrong.
         /// </summary>
-        public static string Step(Set s,bool steers,bool powered,bool full,bool known,out bool alarm)
+        public static string Step(Set s,bool steers,bool powered,bool full,bool heavy,bool known,out bool alarm)
         {
             alarm=true;
             if(s.Estop)return "Reset the stop at the hauler";
@@ -170,7 +186,7 @@ namespace Minnow.Longline
                 return steers?"Line crossed: stop the boat":"Line crossed: lift and clear it";
             }
             if(!powered && s.Stage>Stage.Rack && s.Stage<Stage.Done)return "No power to the hauler";
-            if(s.Load>Heavy && s.Stage>=Stage.Picked && s.Stage<Stage.Done)return steers?"Heavy pull: steer along the rope":"Heavy pull: brake and let it ease";
+            if(heavy)return steers?"Heavy pull: steer along the rope":"Heavy pull: brake and let it ease";
             alarm=false;
             int all=s.Hooks.Length;
             if(s.Stage==Stage.Soak && !s.Cut && s.Settled && s.SoakTime<Enough)return $"Let it soak  {s.SoakTime:F0} of {Enough:F0} s";
