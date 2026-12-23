@@ -63,8 +63,8 @@ namespace Minnow
         Strip wash;                             // The one behind the shark's fin.
         Material foam;                          // The wake's material in the light of this scene.
         Mesh pane;                              // The picture's sheet, one metre ahead of the camera.
-        Light sun;                              // The game's own sun while this scene has it, and how it was before.
-        float sunPower,sunWide;Color sunColor;Quaternion sunTurn;
+        Ocean sea;                              // Whose sun this scene holds now, or null.
+        bool sunKnown;Quaternion sunTurn;float sunWide; // The sun's own direction and width in degrees, once they are known.
         float passAt;                           // When the next shark comes, seconds of Time.time.
         AudioSource ding;
 
@@ -139,22 +139,23 @@ namespace Minnow
                 draw.sharedMaterial=paint;draw.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;draw.receiveShadows=false;
             }
         }
-        // Lends the game's own sun to this scene, low and gold. OnDisable gives it back.
+        // Holds the game's own sun low and gold. Every frame, because the weather may write its own light meanwhile.
         void Sunrise(Ocean ocean)
         {
-            if(sun || !ocean.sun)return;
-            sun=ocean.sun;
-            var data=sun.GetComponent<HDAdditionalLightData>();
-            sunPower=sun.intensity;sunColor=sun.color;sunTurn=sun.transform.rotation;sunWide=data.angularDiameter;
+            if(!ocean.sun)return;
+            sea=ocean;var sun=ocean.sun;var data=sun.GetComponent<HDAdditionalLightData>();
+            if(!sunKnown){sunKnown=true;sunTurn=sun.transform.rotation;sunWide=data.angularDiameter;} // Once, before any trip has turned it.
             sun.intensity=22000;sun.color=new Color(1,.62f,.32f).gamma; // Lux, and a linear colour.
             sun.transform.rotation=Quaternion.Euler(SunHigh,180+SunSide,0);
             data.angularDiameter=2.7f;                          // As wide as the painted disc, for a soft path on the water.
         }
+        // Gives the sun back. The sea writes its strength and colour itself, as the weather may have changed behind the menu.
         void OnDisable()
         {
-            if(!sun)return;
-            sun.intensity=sunPower;sun.color=sunColor;sun.transform.rotation=sunTurn;
-            sun.GetComponent<HDAdditionalLightData>().angularDiameter=sunWide;sun=null;
+            if(!sea || !sea.sun)return;
+            sea.sun.transform.rotation=sunTurn;
+            sea.sun.GetComponent<HDAdditionalLightData>().angularDiameter=sunWide;
+            sea.Relight();sea=null;
         }
         void OnDestroy()
         {
