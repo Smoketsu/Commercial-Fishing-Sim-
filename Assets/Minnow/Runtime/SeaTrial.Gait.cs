@@ -72,10 +72,10 @@ namespace Minnow
                     model.position+=shoulder-model.TransformPoint(Vector3.up*1.28f);
                 }
                 suitRenderers[i].transform.SetPositionAndRotation(eye,basis);
-                SeaMotion.Pair(oilskins,s.Mode,b.phase,b.weight,b.air,0,b.swim,b.effort,
+                SeaMotion.Pair(suitRig,s.Mode,b.phase,b.weight,b.air,0,b.swim,b.effort,
                     b.surface-eye.y,display.Hull.Local(eye.N()),phase,true);
-                if(figure) figure.Stroke(eye,basis,oilskins);    // Its own arms take the same hand places.
-                else UploadSleeves(suits[i],ref suitBuilt[i]);
+                if(figure) figure.Stroke(eye,basis,suitRig);    // Its own arms take the same hand places.
+                else UploadSleeves(suitRig,suits[i],ref suitBuilt[i]);
             }
             for(int side=0;side<2;side++)
             {

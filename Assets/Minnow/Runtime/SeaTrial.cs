@@ -558,6 +558,7 @@ namespace Minnow
             ShowVices(self);
             if(HoldingIceTool && self.Mode==Mode.Deck)armRenderer.enabled=false; // The mallet carries its own gloves.
             else if(!SlapHands(self) && !WorkHands(self))EmptyHands(self);
+            ShowOwnGloves();
         }
     }
 }

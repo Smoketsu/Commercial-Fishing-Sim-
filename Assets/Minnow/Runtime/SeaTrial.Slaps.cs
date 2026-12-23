@@ -128,7 +128,7 @@ namespace Minnow
             armRenderer.enabled=true;
             armRenderer.transform.SetPositionAndRotation(eyes.transform.position,stand*Quaternion.Euler(0,yaw,0));
             SlapMotion.Sleeves(oilskins,sign,reach,way,palm);
-            UploadSleeves(localArms,ref rigBuilt);
+            ShowOwnArms();
             return true;
         }
 

@@ -107,6 +107,10 @@ namespace Minnow
                 for(int j=0;j<size;j++)
                     Check(mesh.Points[j].LengthSquared()<3.4f,"Invalid movement vertex");
             }
+            var gloved=new Oilskins{Gloved=true};
+            SeaMotion.Pair(gloved,Mode.Swim,0,1,0,0,1,1,-.39f,V.UnitY,0);
+            Check(gloved.Used<size && gloved.Count[(int)Oilskins.Finish.Rubber]==0 && gloved.Count[(int)Oilskins.Finish.Grip]==0,
+                "Hands drawn inside the detailed gloves");
             for(int j=0;j<mesh.Count.Length;j++)
             {
                 Check(mesh.Count[j]>0 && mesh.Count[j]%3==0,"Invalid suit material group");
