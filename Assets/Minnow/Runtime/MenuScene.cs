@@ -39,6 +39,7 @@ namespace Minnow
             public Transform About;                         // What it follows, or null when it stays at At.
             public Vector3 At;
             public float Wide,Deep;                         // Half its size across the view and along it, metres.
+            public float Rise;                              // How high the foam climbs up it, metres.
         }
 
         public Transform buoy;                  // The model, set by TrialBuilder. Front along +Z.
@@ -63,6 +64,7 @@ namespace Minnow
         Strip wash;                             // The one behind the shark's fin.
         Material foam;                          // The wake's material in the light of this scene.
         Mesh pane;                              // The picture's sheet, one metre ahead of the camera.
+        ShipView painted;                       // The boat while she wears her menu colours, or null.
         Ocean sea;                              // Whose sun this scene holds now, or null.
         bool sunKnown;Quaternion sunTurn;float sunWide; // The sun's own direction and width in degrees, once they are known.
         float passAt;                           // When the next shark comes, seconds of Time.time.
@@ -149,9 +151,26 @@ namespace Minnow
             sun.transform.rotation=Quaternion.Euler(SunHigh,180+SunSide,0);
             data.angularDiameter=2.7f;                          // As wide as the painted disc, for a soft path on the water.
         }
-        // Gives the sun back. The sea writes its strength and colour itself, as the weather may have changed behind the menu.
+        // Stronger blue and cream on Tin Minnow, because her own steel greys fade to nothing in the haze. on: false gives them back.
+        void Paint(bool on)
+        {
+            foreach(var part in painted.hull.GetComponentsInChildren<Renderer>(true))
+            {
+                var finishes=part.sharedMaterials;          // HullBake names each after its finish.
+                for(int i=0;i<finishes.Length;i++)
+                {
+                    string name=finishes[i]?finishes[i].name:"";
+                    if(name!="Hull-Skin" && name!="Hull-House")continue;
+                    // Linear colours, multiplied with the plating's texture.
+                    tint.SetColor("_BaseColor",(name=="Hull-Skin"?new Color(.2f,.65f,.95f):new Color(1,.93f,.78f)).gamma);
+                    part.SetPropertyBlock(on?tint:null,i);
+                }
+            }
+        }
+        // Gives the sun and the boat's own paint back. The sea writes its strength and colour itself, as the weather may have changed behind the menu.
         void OnDisable()
         {
+            if(painted && painted.hull){Paint(false);painted=null;}
             if(!sea || !sea.sun)return;
             sea.sun.transform.rotation=sunTurn;
             sea.sun.GetComponent<HDAdditionalLightData>().angularDiameter=sunWide;
@@ -180,13 +199,14 @@ namespace Minnow
                 Rope(rod,.1f,new Vector3(side*2.1f,1.9f,z),new Vector3(side*(2.1f+reach*.55f),3.35f,z-.6f),tip);
                 var end=new Vector3(tip.x+side*2.2f,-.75f,tip.z-5); // On the water, .8 m under the hull's middle.
                 var mid=Vector3.Lerp(tip,end,.5f);mid.y-=.5f;
-                Rope(cord,.05f,tip,mid,end);
+                Rope(cord,.09f,tip,mid,end);
                 NetRigView.Part(gear,PrimitiveType.Sphere,cork,end,Vector3.one*.4f);
             }
             wash=Lay("Shark wash",Back.Length);
-            void Round(Transform about,float x,float z,float wide,float deep)=>
-                collars.Add(new Collar{Strip=Lay("Foam ring",33),About=about,At=At(16.5f,.6f)+new Vector3(x,0,z),Wide=wide,Deep=deep});
-            Round(buoy,0,0,1.9f,1.9f);Round(tail,0,0,.6f,.7f);
+            void Round(Transform about,float x,float z,float wide,float deep,float rise=0)=>
+                collars.Add(new Collar{Strip=Lay("Foam ring",33),About=about,At=At(16.5f,.6f)+new Vector3(x,0,z),Wide=wide,Deep=deep,Rise=rise});
+            Round(buoy,0,0,1.9f,1.9f);Round(tail,0,0,.6f,.7f,.8f); // Flat foam cannot be seen that far off, so it climbs the tail and hides where the water cuts it.
+            
             Round(null,0,0,1.95f,1.2f);Round(null,1.75f,.5f,1.05f,.85f);Round(null,-1.9f,-.3f,.5f,.45f); // The rock and its two small ones.
         }
         // A new strip of white water. rows: how many times it is three points across.
@@ -253,6 +273,7 @@ namespace Minnow
             var berth=At(150,.435f);berth.y=.8f+.12f*Mathf.Sin(t*.8f);
             var turn=Quaternion.Euler(1.2f*Mathf.Sin(t*.6f),-68,2*Mathf.Sin(t*.75f));
             ship.Idle(berth,turn);
+            if(!painted){painted=ship;Paint(true);}
             gear.SetPositionAndRotation(berth,turn);
             Animals(t,ocean);
             Shark(t,ocean);
@@ -298,11 +319,11 @@ namespace Minnow
                 float a=row*2*Mathf.PI/(rows-1),lap=.09f*Mathf.Sin(3*a+t*.9f)+.07f*Mathf.Sin(5*a-t*.6f); // lap: how far it reaches out here, metres.
                 for(int k=-1;k<=1;k++)
                 {
-                    float far=.08f+.2f*k+(k+1)*lap;                // Metres outside the edge.
+                    float far=.08f+(.2f+.5f*collar.Rise)*k+(k+1)*lap;                // Metres outside the edge.
                     var d=new Vector3((collar.Wide+far)*Mathf.Cos(a),0,(collar.Deep+far)*Mathf.Sin(a));
-                    d.y=-Vector3.Dot(plane,d)/plane.y;              // Lies on the wave.
+                    d.y=-Vector3.Dot(plane,d)/plane.y+collar.Rise*(1-k)/2*(.8f+.2f*Mathf.Sin(4*a+t*1.7f)); // Lies on the wave, or climbs.
                     strip.Points[row*3+k+1]=middle+d;
-                    strip.Looks[row*3+k+1]=new Vector4(k,.8f,.8f+.35f*Mathf.Sin(2*a+t*.3f),1);
+                    strip.Looks[row*3+k+1]=new Vector4(k,.8f,.8f+collar.Rise+.35f*Mathf.Sin(2*a+t*.3f),1);
                 }
             }
             Pour(strip);

@@ -195,8 +195,9 @@ namespace Minnow
                 var all=Line(i);
                 for(int b=0;b<Bands;b++)
                 {
-                    float from=b==0?0:.25f+.5f*b/Bands,to=b==Bands-1?1:.25f+.5f*(b+1)/Bands; // This step's part of the line's height.
-                    GUI.BeginClip(new Rect(all.x,all.y+all.height*from,all.width,all.height*(to-from)));
+                    float from=b==0?0:.25f+.5f*b/Bands; // Where this step starts, as a share of the line's height.
+                    // It runs on to the foot and the next step covers the rest, so no gap can show the dark rim between two steps.
+                    GUI.BeginClip(new Rect(all.x,all.y+all.height*from,all.width,all.height*(1-from)));
                     Lettering(new Rect(0,-all.height*from,all.width,all.height),GameName.Lines[i],size,
                         Color.Lerp(new Color(1,.97f,.87f),new Color(1,.8f,.52f),(b+.5f)/Bands));
                     GUI.EndClip();
@@ -242,7 +243,8 @@ namespace Minnow
         // Words in the menu's own letters.
         void Lettering(Rect at,string text,int size,Color color)
         {
-            paint.alignment=TextAnchor.MiddleCenter;paint.fontSize=size;paint.normal.textColor=color;GUI.Label(at,text,paint);
+            // The release build shows text darker than its colour, as if it were a linear one. gamma undoes that.
+            paint.alignment=TextAnchor.MiddleCenter;paint.fontSize=size;paint.normal.textColor=color.gamma;GUI.Label(at,text,paint);
         }
 
         // stop: the bottom board cancels the connection, and the others wait.
