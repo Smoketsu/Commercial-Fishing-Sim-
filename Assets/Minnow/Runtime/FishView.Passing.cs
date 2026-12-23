@@ -119,6 +119,7 @@ namespace Minnow
             {
                 int sign=2*side-1;
                 openPalms[side].gameObject.SetActive(false);
+                cuffs[side].gameObject.SetActive(false); // Grip gloves belong to the Tin Minnow.
                 if(bar)Hold(side,hand(side),new Vector3(0,-.3f,1),Vector3.left*sign,.03f,.95f,eye,elbow(side).position);
                 else Hold(side,hand(side),new Vector3(0,-.3f,1),new Vector3(-.35f*sign,1,.3f),.045f,.1f,eye,elbow(side).position);
             }
