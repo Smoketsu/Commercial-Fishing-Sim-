@@ -13,12 +13,12 @@ namespace Minnow
         public static void Prepare()=>drawing??=Task.Run(()=>new BellArt());
         // Drops scenery that was worked out but never built, so that the next game starts afresh.
         public static void Forget()=>drawing=null;
-        // ocean and eyes: the scene's sea and camera. surfaces: textured materials, or null for flat colours.
-        public static BellPractice Visit(Ocean ocean,Camera eyes,Material[] surfaces)
+        // ocean and eyes: the scene's sea and camera. surfaces: textured materials, or null for flat colours. pier: see the field.
+        public static BellPractice Visit(Ocean ocean,Camera eyes,Material[] surfaces,GameObject pier)
         {
             Prepare();var task=drawing;drawing=null;var art=task.Result; // Waits here if nobody asked early enough. After an error the next visit tries again.
             var b=new GameObject("Bell Bank").AddComponent<BellPractice>();
-            b.visiting=true;b.ocean=ocean;b.eyes=eyes;b.portSurfaces=surfaces;
+            b.visiting=true;b.ocean=ocean;b.eyes=eyes;b.portSurfaces=surfaces;b.pier=pier;
             try
             {
                 b.Coast(art);

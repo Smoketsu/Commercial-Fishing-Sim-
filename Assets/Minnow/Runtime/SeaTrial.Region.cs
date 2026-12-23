@@ -63,7 +63,7 @@ namespace Minnow
                 if(coast && coast!=needle && coast!=shelf && coast!=sounding)Destroy(coast.gameObject); // Bell Bank's sounds would not start again after hiding.
                 coast=Region.Now.Id switch
                 {
-                    RegionId.BellBank=>BellPractice.Visit(ocean,eyes,Kit(RegionId.BellBank)?.materials),
+                    RegionId.BellBank=>BellPractice.Visit(ocean,eyes,Kit(RegionId.BellBank)?.materials,Kit(RegionId.BellBank)?.pier),
                     RegionId.NeedleSound=>needle?needle:needle=NeedleView.Visit(needleSurfaces),
                     RegionId.WhiteShelf=>shelf?shelf:shelf=ShelfView.Visit(Kit(RegionId.WhiteShelf)?.materials,Kit(RegionId.WhiteShelf)?.scans),
                     RegionId.TheSounding=>sounding?sounding:sounding=SoundingView.Visit(Kit(RegionId.TheSounding)?.materials),

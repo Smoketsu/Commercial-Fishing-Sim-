@@ -3074,6 +3074,11 @@ namespace Minnow
             {
                 Box(Stone,A(x1-.48f,.5925f,(z0+z1)*.5f),.72f,.115f,span);
                 QuayFront(x1,z0,z1);
+                for(int i=0;i<5;i++) // i is a slab joint row index.
+                {
+                    Box(Tar,A(188.2f+i*5,.65f,(z0+z1)*.5f),.045f,.02f,span); // Joints across the yard.
+                    Box(Tar,A(198.2f,.65f,z0+(i+1)*span/6),20,.02f,.045f); // Joints along it.
+                }
             }
             int bays=(int)Ceiling(length/3.85f); // Side pile bay count.
             for(int s=-1;s<=1;s+=2) // s is a quay side sign.
@@ -3320,7 +3325,7 @@ namespace Minnow
             Coast(2);
             Mountains();
             Teeth();
-            Quay(130,213.5f,283,317,true); // Out to the solid pier edge that boats touch.
+            Quay(130,213.05f,283,317,true); // Fits inside the detailed front, which shows up close and reaches the solid edge at E213.5.
             Quay(128,187,326,350,false);
             Stubs();
             Works();

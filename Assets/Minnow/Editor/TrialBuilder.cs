@@ -68,7 +68,7 @@ namespace Minnow.Editor
             menu.buoy=AstraModels.Place("MenuBuoy",menu.transform,Vector3.zero);
             MenuAir(menu);
             menu.gameObject.SetActive(false);trial.menuScene=menu;
-            CoastKit(RegionId.BellBank,BellSurfaceBake.Build(),null); // Textures of Bell Bank's gear and coast.
+            CoastKit(RegionId.BellBank,BellSurfaceBake.Build(),null,BellBuilder.Pier()); // Textures of Bell Bank's gear and coast, and the front of her pier.
             trial.needleSurfaces=BellSurfaceBake.Needle(); // Needle Sound's textures.
             CoastKit(RegionId.WhiteShelf,ShelfSurfaceBake.Build(),ShelfSurfaceBake.Scans()); // The White Shelf's textures, and the shapes of its scanned rock.
             CoastKit(RegionId.TheSounding,BellSurfaceBake.Sounding(),null); // The Sounding's textures.
@@ -158,15 +158,15 @@ namespace Minnow.Editor
         // Where a region's CoastSurfaces asset lies.
         internal static string KitPath(RegionId region)=>Dir+"/Resources/"+CoastSurfaces.Folder+region+".asset";
         // Saves what a region's coast needs beside the scene, for SeaTrial.Kit to load only when the crew may sail there.
-        // materials, scans: see CoastSurfaces.
-        static void CoastKit(RegionId region,Material[] materials,TextAsset scans)
+        // materials, scans, pier: see CoastSurfaces.
+        static void CoastKit(RegionId region,Material[] materials,TextAsset scans,GameObject pier=null)
         {
             string path=KitPath(region);
             System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));AssetDatabase.Refresh();
             var kit=AssetDatabase.LoadAssetAtPath<CoastSurfaces>(path);
             bool fresh=!kit;
             if(fresh)kit=ScriptableObject.CreateInstance<CoastSurfaces>();
-            kit.materials=materials;kit.scans=scans;
+            kit.materials=materials;kit.scans=scans;kit.pier=pier;
             if(fresh)AssetDatabase.CreateAsset(kit,path);
             else EditorUtility.SetDirty(kit);
         }
