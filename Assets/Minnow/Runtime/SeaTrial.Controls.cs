@@ -62,12 +62,19 @@ namespace Minnow
                 else HarborInput(k,mouse);
                 return;
             }
-            if (k.escapeKey.wasPressedThisFrame || k.f1Key.wasPressedThisFrame)
+            if(ChartKeys(k,latest.Get(Me)))return;
+            bool ask=k.escapeKey.wasPressedThisFrame || k.f1Key.wasPressedThisFrame || menuNext && !chartOpen; // Open or close the menu now.
+            if(ask && chartOpen && orders.Waiting)
             {
-                saleHeld=0;
+                // The host has not answered every chart change yet. Close the chart first, so none is lost.
+                chartWanted=ask=false;menuNext=true;
+            }
+            if (ask)
+            {
+                menuNext=false;saleHeld=0;
                 menu=!menu;
                 captionEnd=0;
-                if (menu) {chartOpen=false;movingNode=-1;wheel=false;EndGrip();CancelPass();Unlock();}
+                if (menu) {chartOpen=chartWanted=false;movingNode=-1;wheel=false;EndGrip();CancelPass();Unlock();}
                 else
                 {
                     PlayerPrefs.SetFloat("minnow.look",sensitivity);
@@ -164,14 +171,15 @@ namespace Minnow
 #endif
             var k=Keyboard.current;
             if(releaseButtons && !chartOpen)return cmd;
-            if(k!=null && Application.isFocused && !menu && ScreenState==PortView.Sailing && k.nKey.isPressed && HasChart(latest.Get(Me)))
+            if(k!=null && Application.isFocused && !menu && ScreenState==PortView.Sailing && KeepChart && HasChart(latest.Get(Me)))
             {
                 cmd.Panel=1;if(k.qKey.isPressed)cmd.Keys|=Buttons.Brace;
                 jump=false;return cmd;
             }
+            if(chartOpen)return cmd; // Closing. The click that closed it must not reach the deck.
             if (k!=null && Application.isFocused && !menu && !wheel && (ScreenState==PortView.Sailing || Walking))
             {
-                cmd.Panel=(byte)(k.bKey.isPressed ? 2:k.nKey.isPressed ? 1:0);
+                cmd.Panel=(byte)(k.bKey.isPressed ? 2:k.nKey.isPressed && !HasChart(latest.Get(Me)) ? 1:0);
                 cmd.X=(k.dKey.isPressed ? 1:0)-(k.aKey.isPressed ? 1:0);
                 cmd.Z=(k.wKey.isPressed ? 1:0)-(k.sKey.isPressed ? 1:0);
                 if (k.leftShiftKey.isPressed) cmd.Keys|=Buttons.Sprint;

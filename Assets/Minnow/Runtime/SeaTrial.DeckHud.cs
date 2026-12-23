@@ -104,7 +104,7 @@ namespace Minnow
                 if(NetAboard && !summary){NetHud(self,w,rescue);HaulHud(w);}
                 if(!summary){LineHud(w,h);if(Deck.Big)ShipHud(w,h);IceHud(w);}
                 if(showGauges)DrawGauges(w,h);
-                if(!focus && !wheel && !chartOpen)Guidance(self,w,h);
+                if(!focus && !wheel && !chartOpen)Guidance(w,h);
                 // Fixed readouts and the live action claim their space before projected labels.
                 DangerPins(self,swimmers);
                 if(showBuyer)PinWorld(Harbor.Berth.U()+Vector3.up*5,$"Below {Harbor.DockLimit(DockSkill):F1} kn",honey);
@@ -154,7 +154,7 @@ namespace Minnow
             if(reminder!=null)Tile(16,71,255,34,reminder,accent,DeckIcon.Alert,18);
             if(board.Lines==0)
             {
-                Tile(16,112,306,36,"Look for diving gulls · N at chart",seaGlass,DeckIcon.Arrow,17);
+                Tile(16,112,306,36,"Look for diving gulls or use the chart",seaGlass,DeckIcon.Arrow,17);
                 if(!summary)return null;
             }
             if(returning || summary || seconds<=180 || urgent)

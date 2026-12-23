@@ -26,7 +26,7 @@ namespace Minnow
                 && (water?.Leg(from,point,6.3f)??Soundings.Leg(from,point));
         }
     }
-    public enum Plot : byte { Select,Mark,Add,Revise,Clear,Home,Lead,Insert,Remove }
+    public enum Plot : byte { Select,Mark,Add,Revise,Clear,Home,Lead,Insert,Remove,Drop }
     public struct Course
     {
         public V A,B,C,D,E;
@@ -45,6 +45,21 @@ namespace Minnow
             if(index<0||index>=Count)return;
             for(int i=index;i+1<Count;i++)Put(i,At(i+1));
             Count--;
+        }
+        // Makes a change to the markers. False when it can't be made, and for a change that isn't about markers.
+        // index: marker to insert before, move or drop. p: the new place, world metres.
+        public bool Change(Plot action,int index,V p)
+        {
+            switch(action)
+            {
+                case Plot.Home:return Insert(Count,Harbor.Berth);
+                case Plot.Add:return Insert(Count,p);
+                case Plot.Insert:return Insert(index,p);
+                case Plot.Revise:if(index<0||index>=Count)return false;Put(index,p);return true;
+                case Plot.Drop:if(index<0||index>=Count)return false;Remove(index);return true;
+                case Plot.Remove:if(Count==0)return false;Remove(Count-1);return true;
+                default:return false;
+            }
         }
         public bool Length(V from,out float metres,bool home)
         {
@@ -89,6 +104,11 @@ namespace Minnow
         public byte Cone,Reach;
         public Echo At(int i)=>i==0?A:i==1?B:i==2?C:D;
         public Echo Focus=>At(Selected);
+        public int NextFish() // Index of the next fish on the sonar after the picked one, or -1 without another.
+        {
+            for(int i=1;i<4;i++)if(At((Selected+i)%4).Number>0)return (Selected+i)%4;
+            return -1;
+        }
         public bool NewerThan(PlotState prior,int epoch)=>epoch==Epoch && Tick>0 &&
             (prior.Epoch!=Epoch || Tick>prior.Tick && Revision>=prior.Revision);
         public int Bin(int i,ulong lo,ulong hi)=>(int)(((i<16?lo:hi)>>(4*(i%16)))&15);
@@ -104,6 +124,8 @@ namespace Minnow
 
     public sealed class Navigator
     {
+        public const float Near=20; // Metres from a marker that count as reaching it.
+        const float AtMarker=7;      // Metres that count even when land lies between the boat and the marker after it.
         public PlotState Display;
         internal IPracticeWater Water;
         bool Leg(V a,V b,float pad=6.3f)=>Water?.Leg(a,b,pad)??Soundings.Leg(a,b,pad);
@@ -142,7 +164,9 @@ namespace Minnow
         {
             int tick=Display.Tick=sea.Tick;
             V boat=Fishery.Flat(f.Origin);
-            if(Display.Route.Count>0 && Inlet.Range(boat,Display.Route.A)<7 && Leg(boat,Display.Route.A))
+            float gap=Display.Route.Count>0?Inlet.Range(boat,Display.Route.A):Near; // Metres to the next marker.
+            // Early only when the way on is clear, so a marker that leads around land stays until the boat is round it.
+            if(gap<Near && Leg(boat,Display.Route.A) && (gap<AtMarker || Display.Route.Count==1 || Leg(boat,Display.Route.B)))
             {Display.Route.Remove(0);Display.Route.Arrived=tick;Display.Revision++;}
             if(id!=owner){Release();owner=id;}
             if(id==0)return;
@@ -255,13 +279,8 @@ namespace Minnow
                 case Plot.Lead:
                     if(number!=e.Number || !e.PredictOn(Water,Display.Tick,hull.Origin,Fishery.Flat(hull.Velocity).Length(),out var lead,out _))return false;
                     r=new Course{A=lead,Count=1};break;
-                case Plot.Home: if(!r.Insert(r.Count,Harbor.Berth))return false;break;
-                case Plot.Add: if(!r.Insert(r.Count,p))return false;break;
-                case Plot.Insert:if(!r.Insert(index,p))return false;break;
-                case Plot.Revise:if(index<0||index>=r.Count)return false;r.Put(index,p);break;
-                case Plot.Remove: if(r.Count==0)return false;r.Remove(r.Count-1);break;
                 case Plot.Clear:r=default;Display.MarkNumber=0;break;
-                default:return false;
+                default:if(!r.Change(action,index,p))return false;break;
             }
             Display.Revision++;
             return true;

@@ -53,9 +53,7 @@ namespace Minnow
             if(!mouse.middleButton.isPressed)
             {
                 if(chartOpen && choice==Order.Look)
-                {
-                    if(plot.Focus.Progress==100)Submit(Plot.Mark);
-                }
+                    UseTool(ChartTool.Mark);
                 else local.CallRpc(choice==Order.Return ? Anchor.Buyer:aim,choice,latest.Epoch);
                 wheel=false;
             }
@@ -94,7 +92,7 @@ namespace Minnow
                 {
                     GUI.color=order==choice ? new Color(1,.8f,.32f):old;
                     GUI.Box(new Rect(w*.5f+x-70,h*.5f+y-16,140,32),
-                        order==Order.Look ? (chartOpen?"Share fix":PowerName(aim)):order.ToString());
+                        order==Order.Look ? (chartOpen?"Mark fish":PowerName(aim)):order.ToString());
                 }
                 Option(Order.Help,0,-70);Option(Order.Repair,151,0);
                 Option(Order.Brace,0,70);Option(Order.Return,-151,0);Option(Order.Look,0,0);
