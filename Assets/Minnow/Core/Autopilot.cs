@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using V=System.Numerics.Vector3;
 
 namespace Minnow
@@ -47,6 +48,23 @@ namespace Minnow
                 line[i]=Fishery.Flat(drawn[i-1]);
                 along[i]=along[i-1]+V.Distance(line[i-1],line[i]);
             }
+        }
+        // How many drawn points to leave out because the boat has already gone past them while they were being drawn.
+        // boat: where she is. fore: where the bow points. drawn: the points the player drew.
+        public static int Passed(V boat,V fore,IReadOnlyList<V> drawn)
+        {
+            bool Behind(int i)=>V.Dot(drawn[i]-boat,fore)<0;
+            if(drawn.Count==0 || !Behind(0))return 0;
+            // near: the nearest point of the first stretch, up to where the path clearly leads away. A ring that
+            // comes back past the boat later stays whole, and so does a path drawn to go back.
+            int near=0;float best=V.Distance(drawn[0],boat); // best: metres from the boat to that point.
+            for(int i=1;i<drawn.Count;i++)
+            {
+                float gap=V.Distance(drawn[i],boat);
+                if(gap<best){best=gap;near=i;}
+                else if(gap>best+2*Gap)break;
+            }
+            return near<drawn.Count-1 && near>0 && Behind(near)?near+1:near;
         }
         // Can the boat go straight from a to b? Looks for land, and for water too shallow for her keel.
         // pad: clear water wanted on each side, metres. deep: the bottom at a point, metres down.
@@ -213,7 +231,8 @@ namespace Minnow
             if(!Solo)return "THE BOAT STEERS ITSELF ONLY WHEN YOU SAIL ALONE";
             if(Risk.End!=Loss.None || Aground || Held || Tug.Stage==TowStage.Tying || Tug.Stage==TowStage.Towing)return "NOT WHILE AGROUND OR UNDER TOW";
             if(drawn.Count==0)return "HOLD THE LEFT BUTTON AND DRAW THE WAY";
-            var path=new Autopilot(f.Origin,drawn){Fast=fast};
+            V bow=Fishery.Flat(f.Direction(V.UnitZ)); // Where the boat points.
+            var path=new Autopilot(f.Origin,drawn.Skip(Autopilot.Passed(Fishery.Flat(f.Origin),bow,drawn)).ToList()){Fast=fast};
             if(path.Length<Autopilot.Shortest)return "TOO SHORT. DRAW A LONGER PATH";
             for(int n=1;n<path.Count;n++)if(!Autopilot.Clear(path.At(n-1),path.At(n),Bottom))return "THE PATH IS TOO CLOSE TO LAND. DRAW IT AGAIN";
             Path=path;PathOver=PathEnd.None;Risk.Auto=0;
