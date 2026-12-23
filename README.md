@@ -7,7 +7,7 @@ A co-op commercial fishing game for one to six players on Windows, made in Unity
 ## What works today
 
 - **The company game** runs on the Tin Minnow. It has saves, crew jobs and training, rod fishing on moving schools, a chart and sonar table, squalls, leaks, rescues, towing, selling and payroll.
-- **Nets, longlining, crab pots, fish processing and Bell Bank are separate practice trials.** Nothing carries between them and the company game: no shared save, money, boat or catch. Contracts can also send a company to Bell Bank in the main game. The exceptions are the [Tin Minnow longline kit](Docs/Longline/TinMinnow-Kit.md), her [net](Docs/TinMinnow-Net.md), the [Blue Heron](Docs/BlueHeron-Working-Boat.md) and the [Northbound](Docs/Northbound-Working-Boat.md). A company that has cleared its first contract can buy the first three and sell what it catches. The Northbound comes after its fourth.
+- **Nets, longlining, crab pots, fish processing and Bell Bank are separate practice trials.** Nothing carries between them and the company game: no shared save, money, boat or catch. Contracts can also send a company to Bell Bank or Needle Sound in the main game, see [Contracts](Docs/Contracts.md). The exceptions are the [Tin Minnow longline kit](Docs/Longline/TinMinnow-Kit.md), her [net](Docs/TinMinnow-Net.md) and the [Blue Heron](Docs/BlueHeron-Working-Boat.md). A company that has cleared its first contract can buy all three and sell what it catches.
 - **Testing so far is automated tests and scripted players on one PC.** No session between two separate PCs has a recorded result yet. See [Test status](#test-status).
 
 ## Play a ready-made build
@@ -211,12 +211,12 @@ These are the names and values you are most likely to meet:
 
 | Name | Where | Meaning |
 | --- | --- | --- |
-| `Protocol` = 90 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | Network version of the company game and ordinary practice. Host and guests must match. Raise it when the layout of network data changes. |
+| `Protocol` = 94 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | Network version of the company game and ordinary practice. Host and guests must match. Raise it when the layout of network data changes. |
 | `NetPracticeProtocol` = 47 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net practice. |
 | `LinePracticeProtocol` = 48 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Tin Minnow longline practice. |
 | `NetFishingProtocol` = 49 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net fishing practice. |
-| `MINNOW_COMMERCIAL` | Unity scripting define, off by default | Turns on the [commercial ledger trial](Docs/Operations/README.md). It changes `Protocol` to 91 and uses separate saves. |
-| `TestProtocol` = 92 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same as `Protocol`, for test companies. |
+| `MINNOW_COMMERCIAL` | Unity scripting define, off by default | Turns on the [commercial ledger trial](Docs/Operations/README.md). It changes `Protocol` to 95 and uses separate saves. |
+| `TestProtocol` = 96 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same as `Protocol`, for test companies. |
 | `HeronPracticeProtocol` = 93 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Blue Heron practice in the main game. |
 | `IcePracticeProtocol` = 37 | [SeaTrial.Ice.cs](Assets/Minnow/Runtime/SeaTrial.Ice.cs) | The same, for Ice Strait practice. |
 | `NorthboundPracticeProtocol` = 31 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Northbound practice in the main game. |

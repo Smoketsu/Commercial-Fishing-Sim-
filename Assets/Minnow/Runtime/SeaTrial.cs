@@ -39,13 +39,13 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=91;
+        public const ushort Protocol=95;
 #else
-        public const ushort Protocol=90;
+        public const ushort Protocol=94;
 #endif
         public const ushort NetPracticeProtocol=47;
         public const ushort LinePracticeProtocol=48;
-        public const ushort TestProtocol=92; // Test companies. Raise it with either number above.
+        public const ushort TestProtocol=96; // Test companies. Raise it with either number above.
         public const ushort NetFishingProtocol=49;
         public const ushort HeronPracticeProtocol=93;
         public const ushort NorthboundPracticeProtocol=31;
