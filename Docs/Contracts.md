@@ -140,6 +140,9 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `WhiteShelfArt.Maps.Ripple` | WhiteShelfArt.cs | Height of the wind ripples in every snow surface, as a part of the full field |
 | `ShelfSurfaceBake.Shade` | ShelfSurfaceBake.cs | Tint of all snow, set for the game's midday sun |
 | `ShelfSurfaceBake.SnowWidth` | ShelfSurfaceBake.cs | Width of one repeat of the snow on scanned rock, metres |
+| `CoastView.Shard` | CoastView.cs | One mesh to be, made on another thread: `Surface`, `Points`, `Normals`, `Uv` and the tangents `Along`. Unity took seconds of the arrival frame to work the tangents out at Needle Sound and Ice Strait |
+| `[NEEDLE]`, `[ICE]` log lines | NeedleView.cs, IceScenery.cs | In development builds and the Editor: seconds that the first arrival waited for the shapes, and then took to build the coast |
+| `NeedleArt.Washed`, `wash`, `washSplits` | NeedleArt.cs | Draws a face with its part below the wet band's top (`wash`, metres at a point) in wet rock. `washSplits` counts the triangles this adds, which the fallen rocks' allowances leave out |
 | `CoastView.Raise` | CoastView.cs | Makes a coast (`title`: its name, `build`: fills it in), and removes it again if that fails |
 | `NeedleView.Forget`, `ShelfView.Forget`, `SoundingView.Forget` | NeedleView.cs, ShelfView.cs, SoundingView.cs | Drops scenery that was worked out but never built, when the game scene closes |
 | `NeedleView.Prepare`, `ShelfView.Prepare`, `drawing` | NeedleView.cs, ShelfView.cs | Starts working the scenery out on another thread, and that work until the coast is built |
