@@ -225,20 +225,20 @@ namespace Minnow
             const float width=316; // Same column width as the voice and caption tiles.
             float x=w-width-18,y=ColumnTop;
             void Row(string text,Color tint,DeckIcon icon=DeckIcon.None){Tile(x,y,width,32,text,tint,icon,16);y+=37;}
-            if(lineStage<Stage.Done && s.Stage>=Stage.Done && lineCounted!=s.Epoch) // A set finished while this player was aboard.
+            if(KitGuide.Finished(lineStage,s.Stage) && lineCounted!=s.Epoch) // A set finished while this player was aboard.
             {
                 lineCounted=s.Epoch;PlayerPrefs.SetInt(LinePref,PlayerPrefs.GetInt(LinePref,0)+1);
             }
             lineStage=s.Stage;
             if(summary)
             {
-                Row($"{s.Returned}/{s.Hooks.Length} hooks back    {s.Load*.001f:F1} kN",seaGlass);
+                Row($"{s.Returned}/{s.Hooks.Length} hooks back    {s.Load*.001f:F1} kN",s.Load>KitGuide.Heavy?honey:seaGlass);
                 if(lineSeen.Cod+lineSeen.Halibut>0)Row($"Iced  {lineSeen.Cod} cod  {lineSeen.Halibut} halibut    {lineSeen.Boxes} boxed",seaGlass,DeckIcon.Ice);
                 return;
             }
             bool alarm=stale; // Something is wrong.
             string step=stale?"No signal from the hauler":lineSeen.Overboard?null: // The danger line already names the swimmer.
-                KitGuide.Step(s,latest.Pilot==Me,lineSeen.Powered,!guideOn || PlayerPrefs.GetInt(LinePref,0)>=TripLessons.Enough,out alarm);
+                KitGuide.Step(s,latest.Pilot==Me,lineSeen.Powered,lineSeen.Full,!guideOn || PlayerPrefs.GetInt(LinePref,0)>=TripLessons.Enough,out alarm);
             if(step!=null)Row(step,alarm?honey:seaGlass,alarm?DeckIcon.Alert:DeckIcon.Fish);
             if(s.Stage==Stage.Rack || s.Stage==Stage.Setting && s.Released==0)
             {
