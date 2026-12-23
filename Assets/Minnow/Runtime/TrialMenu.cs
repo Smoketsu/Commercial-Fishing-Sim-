@@ -72,24 +72,20 @@ namespace Minnow
                 GUI.Box(new Rect(w/2-230,h/2-32,460,64),"\nPress Left Ctrl + Left Shift + M again to leave this trial.\nA host ends the session for everyone.");
                 return;
             }
-            GUI.color=new Color(.04f,.09f,.12f);
-            GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture);
-            GUI.color=Color.white;
-            var head=new GUIStyle(GUI.skin.label){fontSize=30,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter};
-            var small=new GUIStyle(GUI.skin.label){fontSize=13,alignment=TextAnchor.MiddleCenter,wordWrap=true};
-            var button=new GUIStyle(GUI.skin.button){fontSize=17};
-            GUI.Label(new Rect(0,26,w,44),GameName.Full+"  /  TEST BUILD",head);
-            GUI.Label(new Rect(0,70,w,22),"Choose what to play. Everyone in a crew picks the same one.",small);
-            float row=Mathf.Min(62,(h-170)/Mathf.Max(1,scenes.Length)),x=w/2-330,y=110;
+            GUI.skin=MenuLook.Skin;
+            MenuLook.Fill(new Rect(0,0,w,h),MenuLook.Panel);
+            MenuLook.Head(new Rect(0,22,w,44),GameName.Full+"  /  TEST BUILD",30,MenuLook.Cream,TextAnchor.MiddleCenter);
+            MenuLook.Say(new Rect(0,68,w,26),"Everyone in a crew picks the same one.",MenuLook.Soft,17,TextAnchor.MiddleCenter);
+            float row=Mathf.Min(62,(h-170)/Mathf.Max(1,scenes.Length)),x=w/2-330,y=110; // Height of a row, left edge, and top of the next row.
             for(int i=0;i<scenes.Length;i++,y+=row)
             {
-                if(GUI.Button(new Rect(x,y,250,row-12),titles[i],button))
+                if(MenuLook.Board(new Rect(x,y,250,row-12),titles[i],MenuLook.Teal,19))
                     Open(i);
-                GUI.Label(new Rect(x+266,y,400,row-12),notes[i],new GUIStyle(small){alignment=TextAnchor.MiddleLeft});
+                MenuLook.Say(new Rect(x+266,y,400,row-12),notes[i],MenuLook.Cream,15,TextAnchor.MiddleLeft);
             }
-            GUI.Label(new Rect(0,h-50,w,22),"Left Ctrl + Left Shift + M, pressed twice, returns to the main menu from any trial (the program restarts).",small);
-            if(creator && GUI.Button(new Rect(w-214,28,190,40),"Your crew member",button))creator.Show();
-            if(GUI.Button(new Rect(w/2-60,h-28,120,24),"Quit"))Application.Quit();
+            MenuLook.Say(new Rect(0,h-62,w,22),"Left Ctrl + Left Shift + M, pressed twice, returns to the main menu from any trial.",MenuLook.Soft,15,TextAnchor.MiddleCenter);
+            if(creator && MenuLook.Board(new Rect(w-214,24,190,40),"YOUR CREW MEMBER",MenuLook.Teal,17))creator.Show();
+            if(MenuLook.Board(new Rect(w/2-60,h-38,120,32),"QUIT",MenuLook.Red,16))Application.Quit();
         }
     }
 }

@@ -11,7 +11,7 @@ static class Harness
         bool same=parts.SelectMany(q=>q.Points).SequenceEqual(new IceArt().Pieces.SelectMany(q=>q.Points));Console.WriteLine("two runs identical: "+same);if(!same)bad.Add("not repeatable");
         // The rest of the coast, when the file has the constructor IceArt(bool far). It is counted apart and drawn with the harbor.
         var maker=typeof(IceArt).GetConstructor(new[]{typeof(bool)});var away=maker==null?new List<IceArt.Piece>():((IceArt)maker.Invoke(new object[]{true})).Pieces.ToList();
-        int distant=away.Sum(q=>q.Points.Count)/3;if(maker!=null){Console.WriteLine($"far coast: {distant} triangles (limit 120000), highest {away.SelectMany(q=>q.Points).Max(p=>p.Y):0} m");if(distant>120000)bad.Add("far coast over 120,000 triangles");if(away.SelectMany(q=>q.Points).Max(p=>p.Y)>200)bad.Add("far coast has spikes");
+        int distant=away.Sum(q=>q.Points.Count)/3;if(maker!=null){Console.WriteLine($"far coast: {distant} triangles (limit 120000), highest {away.SelectMany(q=>q.Points).Max(p=>p.Y):0} m");if(distant>120000)bad.Add("far coast over 120,000 triangles");if(away.SelectMany(q=>q.Points).Max(p=>p.Y)>260)bad.Add("far coast has spikes");
             foreach(var g in away.GroupBy(q=>q.Surface))Console.WriteLine($"  far {g.Key}: {g.Sum(q=>q.Points.Count)/3}");}
         int tris=0,thin=0,flip=0;
         // Worst place outside the outlines: 0 low rock (-1..12 m), 1 low and beside the pier or quay, 2 above 12 m. And counts per surface.

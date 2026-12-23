@@ -26,6 +26,9 @@ namespace Minnow.Heron
     // The Blue Heron's trawl. The crew tows it through the schools, winches it in, unties the heavy bag on the stern
     // deck and pushes the loose fish into the hatch. From there they are ordinary raw boxes on the sorting table.
     // HeronWatch owns the winch and its phases, which the ring net shares. HeronShip owns the boxes.
+    // The shrimp net is the same trawl with small meshes, towed along the bottom. The boat's pace sets its depth: slow sinks
+    // it into the mud, fast lifts it over the shrimp. One "fish" of it is a scoop of shrimp, often with a crab or a small
+    // fish in it, which ShrimpTable has the crew pick out.
     // Every number marked "trial" is an assumption. The design has no figures for the trawl.
     public sealed class HeronTrawl
     {
@@ -35,6 +38,11 @@ namespace Minnow.Heron
         public const float Reach=16;            // Catches fish down to this depth, metres. The ring net stops at 4. Trial.
         public const float MinPace=.6f;         // Slower than this, in metres a second, the mouth hangs shut. Trial.
         public const float HatchHalf=.62f,HatchAft=3.3f,HatchFore=4.9f; // The barred fish hatch, on the model's own deck plate.
+        public const float Band=6;              // The shrimp net catches this close above the bottom, metres. Trial.
+        const float deepest=44,lift=16;         // It hangs at deepest-lift*Pace metres. 20 m of water needs 2.9 knots, 30 m 1.7. Trial.
+        const float sink=3;                     // Seconds it takes to follow a new pace. Trial.
+        const float drag=4;                     // It may hang this much too deep and slide over the mud before it digs in, metres. Trial.
+        const int stuckTicks=150;               // Ticks digging into the bottom before it snags. Trial.
         public static readonly F Knot=new F(1.45f,2.8f);     // Where to stand to untie the cod end.
         public static readonly F Rack=new F(2.75f,7);       // Where to stand to take a pusher.
         public static readonly V Stern=new V(0,0,-.3f-HeronHull.Mid); // Where the warps leave the boat, deck metres.
@@ -49,6 +57,7 @@ namespace Minnow.Heron
             public int School,Index,Air;        // School in Population.Groups, bit in that school, trip tick it left the water.
             public StockKind Kind;
             public bool Gone;                   // Only in deck: it has reached the hopper.
+            public byte Stray;                  // In a scoop of shrimp: 0 clean, 1 a crab, 2 a small fish.
         }
         readonly List<Catch> net=new List<Catch>();    // In the towed net or the tied cod end.
         readonly List<Catch> deck=new List<Catch>();   // One for each slot of the bed, also after that fish has gone down.
@@ -59,6 +68,13 @@ namespace Minnow.Heron
         int bags,opened;                               // Bags opened so far, and the plant tick of the last untying.
 
         public bool On;                                // The trawl is on the drum. Otherwise the ring net is.
+        public bool Shrimping;                         // It is the shrimp net. Only with On.
+        public float Deep {get;private set;}           // Depth of the shrimp net, metres.
+        public bool Snagged {get;private set;}         // It is stuck in the mud and catches nothing until it lifts off.
+        bool taut;                                     // The boat has pulled the whole warp tight since the net was shot. Until then it hangs near the surface.
+        int mud;                                       // Ticks digging into the bottom without a break.
+        public float Above=>MathF.Max(0,Soundings.Depth(Mouth)-Deep); // Metres from the shrimp net to the bottom.
+        public readonly ShrimpTable Table=new ShrimpTable();
         public bool Landed {get;private set;}          // The cod end lies on the stern deck with fish in it.
         public bool Open {get;private set;}            // It is untied and running out.
         public bool Blocked {get;internal set;}        // Somebody stands where the cod end comes down, so the winch waits.
@@ -66,6 +82,7 @@ namespace Minnow.Heron
         public V Mouth {get;private set;}              // Mouth of the towed net in the world, at sea level.
         public float Pace {get;private set;}           // Smoothed speed of the mouth, metres a second. Host only.
         public bool Shut=>Pace<MinPace;
+        public bool Slack=>!taut;                      // The rope is still running out behind the boat.
         public readonly Pusher[] Pushers={new Pusher{Seat=-1},new Pusher{Seat=-1}};
         public readonly List<DeckFish> Loose=new List<DeckFish>(); // Fish on deck or falling. The same on every screen.
 
@@ -81,7 +98,7 @@ namespace Minnow.Heron
             if(Landed && !Open && Near(h.Pos,Knot,.6f))return Job.Untie;
             if(Near(h.Pos,Rack,.8f) && (Holds(seat) || Held(-1)>=0))return Holds(seat)?Job.HangUp:Job.TakePusher;
             if(!alternate || Holds(seat))return Job.None;
-            if(w.NetPhase==0 && !Landed && Near(h.Pos,new F(-.48f,1.45f),1.21f))return On?Job.FitRing:Job.FitTrawl;
+            if(w.NetPhase==0 && !Landed && Near(h.Pos,new F(-.48f,1.45f),1.21f))return !On?Job.FitTrawl:!Shrimping && ShrimpGround.Here?Job.FitShrimp:Job.FitRing;
             return Job.None;
         }
         // Slot of the loose fish nearest to p, or -1. p: feet in model metres.
@@ -101,8 +118,9 @@ namespace Minnow.Heron
         {
             switch(job)
             {
-                case Job.FitTrawl:On=true;return true;
-                case Job.FitRing:On=false;return true;
+                case Job.FitTrawl:On=true;Shrimping=false;return true;
+                case Job.FitShrimp:Shrimping=true;return true;
+                case Job.FitRing:On=Shrimping=false;return true;
                 case Job.Untie:Untie(w.Tick);return true;
                 case Job.HangUp:PutBack(seat);return true;
                 case Job.TakePusher:
@@ -138,7 +156,7 @@ namespace Minnow.Heron
         }
 
         // Lets the mouth go at the stern of hull. Public so that a scripted run that moves the boat can move the net with her.
-        public void Shoot(Frame hull){Mouth=Fishery.Flat(hull.World(Stern));Pace=0;}
+        public void Shoot(Frame hull){Mouth=Fishery.Flat(hull.World(Stern));Pace=Deep=0;mud=0;Snagged=taut=false;}
         // One tick of towing. room: boxes free for everything here, including what is already caught.
         internal void Tow(HeronWatch w,Population grounds,Frame hull,int room)
         {
@@ -146,20 +164,22 @@ namespace Minnow.Heron
             float outside=w.NetPhase==1?1-w.NetTime/ShootSeconds:w.NetPhase==3?w.NetTime/HaulSeconds:1; // Share of the warp in the water.
             V before=Mouth,pull=Fishery.Flat(hull.World(Stern))-Mouth;
             float length=pull.Length(),warp=Warp*outside;
-            if(length>warp)Mouth+=pull*(1-warp/length); // A slack warp leaves the net where it is.
+            if(length>warp){Mouth+=pull*(1-warp/length);taut|=w.NetPhase==2;} // A slack warp leaves the net where it is.
             Pace+=((Mouth-before).Length()/HeronWatch.Dt-Pace)*.04f;
-            if(w.NetPhase!=2 || Shut || grounds==null || grounds.Tick%10!=0)return;
+            if(Shrimping)Sink(taut && w.NetPhase==2);
+            if(w.NetPhase!=2 || Shut || Shrimping && (!taut || Snagged || Above>Band) || grounds==null || grounds.Tick%10!=0)return;
             for(int i=1;i<grounds.Groups.Length;i++)
             {
                 var school=grounds.Groups[i];
-                if(school.Species!=StockKind.Mackerel && school.Species!=StockKind.Herring ||
+                if((Shrimping?school.Species!=ShrimpGround.Kind:
+                    school.Species!=StockKind.Mackerel && school.Species!=StockKind.Herring) ||
                     Inlet.Range(school.Center,Mouth)>HalfMouth+school.Spread)continue;
                 uint inside=0; // Fish in the mouth now, one bit each.
                 for(int n=0;n<school.Capacity;n++)
                 {
                     if((school.Free&(1u<<n))==0)continue;
                     var fish=school.Sample(n,grounds.Tick);
-                    if(fish.Depth<=Reach && Inlet.Range(fish.Point,Mouth)<=HalfMouth)inside|=1u<<n;
+                    if((Shrimping || fish.Depth<=Reach) && Inlet.Range(fish.Point,Mouth)<=HalfMouth)inside|=1u<<n;
                 }
                 if(inside==0)continue;
                 int mine=net.FindAll(f=>f.School==i).Count; // They may top up a box this school has started.
@@ -170,9 +190,30 @@ namespace Minnow.Heron
                 if(inside==0)continue;
                 claims.Add(op);
                 for(int n=0;n<school.Capacity;n++)
-                    if((inside&(1u<<n))!=0)net.Add(new Catch{School=i,Index=n,Kind=school.Species});
+                    if((inside&(1u<<n))!=0)net.Add(new Catch{School=i,Index=n,Kind=school.Species,Stray=Mixed(op*32+n)});
             }
             Bag=net.Count;
+        }
+        // What came up with a scoop of shrimp. Nearly a third have a crab and half a small fish. key: any number. Trial.
+        byte Mixed(long key)
+        {
+            if(!Shrimping)return 0;
+            uint dice=unchecked((uint)key*2654435761u)>>28; // 0 to 15.
+            return (byte)(dice<5?1:dice<13?2:0);
+        }
+        // Depth of the shrimp net for one tick. towing: it is all the way out and the warp has been tight.
+        void Sink(bool towing)
+        {
+            float floor=Soundings.Depth(Mouth),want=towing?MathF.Max(0,deepest-lift*Pace):0; // Where this pace would hang it.
+            Deep=MathF.Min(floor,Deep+(want-Deep)*HeronWatch.Dt/sink);
+            mud=towing && want>floor+drag && floor-Deep<.05f?mud+1:0;
+            if(mud==stuckTicks && !Snagged)
+            {
+                Snagged=true;
+                for(int i=0,more=3;i<net.Count && more>0;i++) // It digs crabs out of the mud.
+                    if(net[i].Stray==0){var f=net[i];f.Stray=1;net[i]=f;more--;}
+            }
+            if(!towing || floor-Deep>1)Snagged=false;
         }
         // The winch has the cod end aboard. clock: trip tick, from which the fish begin to age.
         internal void Land(Population grounds,int clock)
@@ -239,6 +280,7 @@ namespace Minnow.Heron
                 }
             }
             Pack(packed);
+            Table.Step(w,new F(-9.81f*MathF.Sin(w.Roll*.017453293f),9.81f*MathF.Sin(w.Pitch*.017453293f)));
             List();
         }
         void List() // Fills Loose from the bed.
@@ -264,6 +306,7 @@ namespace Minnow.Heron
                 for(int n=0;n<box.Count && n<HeronShip.PerBox;n++)
                 {
                     lot.Fish|=1u<<box[n].Index;lot.Air=Math.Min(lot.Air,box[n].Air); // The oldest fish sets the age.
+                    if(box[n].Stray==1)lot.Crabs++;else if(box[n].Stray==2)lot.Strays++;
                     hopper.Remove(box[n]);
                 }
                 packed(lot);i=0;
@@ -307,25 +350,27 @@ namespace Minnow.Heron
             }
         }
 
-        // ---- Packet: 17 bytes, and 8 for each loose fish. ----
+        // ---- Packet: 18 bytes, 8 for each loose fish, and the sorting table. ----
         internal void Write(BinaryWriter w)
         {
-            w.Write((byte)((On?1:0)|(Landed?2:0)|(Open?4:0)|(Shut?8:0)|(Blocked?16:0)));w.Write((byte)Bag);
+            w.Write((byte)((On?1:0)|(Landed?2:0)|(Open?4:0)|(Shut?8:0)|(Blocked?16:0)|(Shrimping?32:0)|(Snagged?64:0)|(taut?128:0)));w.Write((byte)Bag);
+            w.Write((byte)MathF.Round(Math.Clamp(Deep*4,0,255)));
             w.Write(Mouth.X);w.Write(Mouth.Z);
             foreach(var p in Pushers){w.Write((sbyte)(p.Down?p.Seat+8:p.Seat));w.Write((short)MathF.Round(p.Yaw*10000));}
             w.Write((byte)Loose.Count);
             foreach(var f in Loose)
             {
                 w.Write((byte)f.Slot);w.Write((short)MathF.Round(f.At.X*1000));w.Write((short)MathF.Round(f.At.Y*1000));
-                w.Write((short)MathF.Round(f.Yaw*10000));w.Write((byte)(f.Fall|(f.Kind==StockKind.Herring?128:0)));
+                w.Write((short)MathF.Round(f.Yaw*10000));w.Write((byte)(f.Fall|(f.Kind==StockKind.Herring?32:f.Kind==ShrimpGround.Kind?64:0))); // A fall ends after 18 ticks.
             }
+            Table.Write(w);
         }
         // Throws InvalidDataException or EndOfStreamException when the packet is damaged.
         internal static HeronTrawl Read(BinaryReader r)
         {
             int flags=r.ReadByte();
-            if(flags>31)throw new InvalidDataException();
-            var t=new HeronTrawl{On=(flags&1)!=0,Landed=(flags&2)!=0,Open=(flags&4)!=0,Blocked=(flags&16)!=0,Pace=(flags&8)!=0?0:MinPace,Bag=r.ReadByte()};
+            var t=new HeronTrawl{On=(flags&1)!=0,Landed=(flags&2)!=0,Open=(flags&4)!=0,Blocked=(flags&16)!=0,Shrimping=(flags&32)!=0,Snagged=(flags&64)!=0,taut=(flags&128)!=0,
+                Pace=(flags&8)!=0?0:MinPace,Bag=r.ReadByte(),Deep=r.ReadByte()*.25f};
             t.Mouth=new V(r.ReadSingle(),0,r.ReadSingle());
             for(int n=0;n<2;n++)
             {
@@ -338,10 +383,12 @@ namespace Minnow.Heron
             {
                 var f=new DeckFish{Slot=r.ReadByte(),At=new F(r.ReadInt16()*.001f,r.ReadInt16()*.001f),Yaw=r.ReadInt16()*.0001f};
                 int tail=r.ReadByte();
-                f.Fall=tail&127;f.Kind=tail>127?StockKind.Herring:StockKind.Mackerel;
+                f.Fall=tail&31;f.Kind=tail>>5==0?StockKind.Mackerel:tail>>5==1?StockKind.Herring:ShrimpGround.Kind;
+                if(tail>95)throw new InvalidDataException();
                 if(f.Slot>=SpillBed.Capacity || f.Fall>SpillBed.DropTicks)throw new InvalidDataException();
                 t.Loose.Add(f);
             }
+            t.Table.Read(r);
             return t;
         }
     }

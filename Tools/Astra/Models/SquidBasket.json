@@ -1,0 +1,14 @@
+{
+  "requests": [],
+  "what": "Round orange plastic fish basket for squid, 0.38 m across the top and 0.30 m high, base at 0, open at the top. One mesh, one material.",
+  "tris": 5000,
+  "stats": {
+    "triangles": 4944,
+    "width_m": 0.383,
+    "depth_m": 0.377,
+    "height_m": 0.299,
+    "base_z_m": 0.0,
+    "texture_used": 0.541
+  },
+  "by_hand": "Made by script from photos looked at, no Astra request."
+}

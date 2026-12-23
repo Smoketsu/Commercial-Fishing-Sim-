@@ -85,14 +85,5 @@ namespace Minnow
             if(dialing) {dialing=false;dialNumber++;status="Cancelled";}
             else net.Shutdown();
         }
-        // The host's code with a copy button, on the port desk and the F1 menu. Draws nothing for guests and direct games.
-        void JoinCodeRow()
-        {
-            if(joinCode=="" || !net.IsHost) return;
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("<b>JOIN CODE     "+joinCode+"</b>");
-            if(GUILayout.Button("Copy",GUILayout.Width(80))) GUIUtility.systemCopyBuffer=joinCode;
-            GUILayout.EndHorizontal();
-        }
     }
 }

@@ -10,6 +10,7 @@ namespace Minnow
     public abstract class CoastView : MonoBehaviour
     {
         readonly List<Object> made=new List<Object>(); // Meshes and materials made here, freed with the coast.
+        protected Transform under;                     // Parent of the scenery and walls. Null for the coast itself.
         Material lamp,bare;                            // For lamps, and for a surface whose texture is missing.
         // Makes a coast. After an error nothing stays behind, because half a coast would have walls missing.
         // title: the object's name. build: fills in the new coast.
@@ -36,20 +37,33 @@ namespace Minnow
         // One piece of scenery. at: place of its surface in surfaces, or -1 for a lamp. The three lists have an entry for each corner.
         protected Mesh Part(string surface,int at,Material[] surfaces,List<V> points,List<V> normals,List<UV> uv)
         {
+            var map=new Vector2[uv.Count]; // Texture repeats.
+            for(int i=0;i<map.Length;i++)map[i]=new Vector2(uv[i].X,uv[i].Y);
+            return Part(surface,at,surfaces,World(points),World(normals),map,null);
+        }
+        // The same from Unity's own lists. along: each corner's tangent, or null to have Unity work them out, which is slow.
+        protected Mesh Part(string surface,int at,Material[] surfaces,Vector3[] points,Vector3[] normals,Vector2[] uv,Vector4[] along)
+        {
             var mesh=Shape(points);
-            var up=new Vector3[points.Count];var map=new Vector2[up.Length]; // Unit normals, and texture repeats.
-            for(int i=0;i<up.Length;i++){up[i]=normals[i].U();map[i]=new Vector2(uv[i].X,uv[i].Y);}
-            mesh.normals=up;mesh.uv=map;mesh.RecalculateTangents();
-            var go=new GameObject("Coast "+surface);go.transform.SetParent(transform,false);
+            mesh.normals=normals;mesh.uv=uv;
+            if(along!=null)mesh.tangents=along;else mesh.RecalculateTangents();
+            var go=new GameObject("Coast "+surface);go.transform.SetParent(under?under:transform,false);
             go.AddComponent<MeshFilter>().sharedMesh=mesh;
             go.AddComponent<MeshRenderer>().sharedMaterial=at<0?lamp:surfaces!=null && at<surfaces.Length && surfaces[at]?surfaces[at]:bare;
             return mesh;
         }
-        // points: three for each triangle, world metres.
-        protected Mesh Shape(List<V> points)
+        // The same numbers as Unity's own vectors.
+        protected static Vector3[] World(List<V> from)
         {
-            var vertices=new Vector3[points.Count];var ids=new int[points.Count];
-            for(int i=0;i<ids.Length;i++){vertices[i]=points[i].U();ids[i]=i;}
+            var to=new Vector3[from.Count];
+            for(int i=0;i<to.Length;i++)to[i]=from[i].U();
+            return to;
+        }
+        // vertices: three for each triangle, world metres.
+        protected Mesh Shape(Vector3[] vertices)
+        {
+            var ids=new int[vertices.Length];
+            for(int i=0;i<ids.Length;i++)ids[i]=i;
             var mesh=new Mesh{name=name,indexFormat=IndexFormat.UInt32,vertices=vertices,triangles=ids};
             made.Add(mesh);
             return mesh;
@@ -69,8 +83,10 @@ namespace Minnow
                 }
                 a=b;
             }
-            var go=new GameObject("Shore wall");go.transform.SetParent(transform,false);
-            go.AddComponent<MeshCollider>().sharedMesh=Shape(faces);
+            var go=new GameObject("Shore wall");go.transform.SetParent(under?under:transform,false);
+            var mesh=Shape(World(faces));
+            if(under && !under.gameObject.activeInHierarchy)Physics.BakeMesh(mesh.GetInstanceID(),false); // Unity would leave this work until the coast is shown.
+            go.AddComponent<MeshCollider>().sharedMesh=mesh;
         }
         void OnDestroy(){foreach(var o in made)Destroy(o);}
     }

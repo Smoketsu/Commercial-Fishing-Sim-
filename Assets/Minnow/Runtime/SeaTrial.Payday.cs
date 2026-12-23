@@ -72,7 +72,7 @@ namespace Minnow
             PlayerPrefs.SetString(Application.isEditor ? "minnow.editor":"minnow.name",skipper);
             PlayerPrefs.Save();
             net.NetworkConfig.ConnectionData=Encoding.ASCII.GetBytes(profile.ToString("N")+skipper);
-            company=null;board=null;railChoice=RailKit.None;nextReportRequest=0;inDesk=false;publish=false;boarding.Clear();reserved.Clear();ResetDesk();
+            company=null;board=null;railChoice=RailKit.None;nextReportRequest=0;inDesk=false;PutAwayDesk();publish=false;boarding.Clear();reserved.Clear();ResetDesk();
             if(host && payday)
             {
                 if(string.IsNullOrWhiteSpace(slotName) || slotName.Length>16 ||

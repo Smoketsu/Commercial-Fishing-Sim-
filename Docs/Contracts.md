@@ -84,6 +84,8 @@ Signing a contract fits the kit its fish needs, when the company owns it: the ne
 
 Add a row to `CatchPlan.All` in [Contracts.cs](../Assets/Minnow/Core/Contracts.cs), and the fish to each region that holds it. `Day` must be what a normal crew can really bring home, because quotas are set from it.
 
+[Shrimp](Shrimp.md) came in this way. A new row changes which three offers a company finds on its desk, because offers are drawn from the whole list. A contract already signed does not change. A build from before shrimp cannot open a save with a shrimp contract or shrimp in the hold.
+
 ## Add a threat
 
 Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the design gives it. Leave `Ready` false until it works in the main game. If only some gear can meet it, say so where `Contracts.Offers` picks the threat, as it does for sharks. `PortTransition` in SeaTrial.Payday.cs starts it at departure.
@@ -174,6 +176,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | Blue Heron, mackerel | 1,200 | Twelve boxes |
 | Blue Heron, herring | 1,800 | Twelve boxes |
 | Northbound, king crab | 1,000 | Four live baskets of 20 at $12.50 |
+| Blue Heron, shrimp | 1,200 | An estimate: eight boxes at $150. Sorting takes time, so not the full twelve |
 
 | `TripWeather` | Meaning |
 | --- | --- |

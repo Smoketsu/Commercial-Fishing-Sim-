@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using static System.MathF;
 using V=System.Numerics.Vector3;
 using Q=System.Numerics.Quaternion;
@@ -9,7 +10,7 @@ namespace Minnow.Longline
     // They use the real crew, stock and line rules. Only the hull is a stand-in for the Unity Rigidbody.
     public static class DeckKitScenarios
     {
-        public static readonly Action[] All={ItemNumbers,WholeTrip,NeedleTrip,SoundingTrip,LeavingAndPower,GiveUpLine,Overboard,IceNeedsRoom,PartBoxes,GuestByPackets};
+        public static readonly Action[] All={ItemNumbers,WholeTrip,NeedleTrip,SoundingTrip,NoGround,Trouble,LeavingAndPower,GiveUpLine,Overboard,IceNeedsRoom,PartBoxes,GuestByPackets};
         public static Action<string> Log=_=>{}; // Optional sink for measured numbers.
         static void Check(bool ok,string what){if(!ok)throw new Exception("Deck kit: "+what);}
 
@@ -217,6 +218,7 @@ namespace Minnow.Longline
                 Bring(b);
                 Check(s.Stage==Stage.Tail && s.Returned+s.Lost==DeckKit.HookCount,"every hook back or lost");
                 b.Stand(2,Boat.Rail);b.Step();b.Do(2,Act.Stow);
+                Check(KitGuide.Finished(Stage.Tail,s.Stage),"a coiled line counts as a set");
                 int fish=b.Kit.Cod+b.Kit.Halibut;total+=fish;
                 Check(day.Captured==fish && s.Count(Cargo.Iced)==fish && s.Spent+s.Baited==DeckKit.HookCount,"stock, ice and bait agree");
                 int free=0,stock=0;foreach(var school in day.Groups){free+=school.Available;stock+=school.Stock;}
@@ -242,6 +244,18 @@ namespace Minnow.Longline
         static void SoundingTrip()
         {
             try{Region.Use(RegionId.TheSounding);WholeTrip();}
+            finally{Region.Use(RegionId.GullInlet);}
+        }
+        // Bell Bank has no cod or halibut, so nobody is told to look for them or to bait the hooks.
+        static void NoGround()
+        {
+            var s=new Boat(BottomGround.All[0].Point,0).Kit.Gear; // A line still on its rack.
+            Check(KitGuide.Step(s,true,true,false,false,out _)!=null && KitGuide.Step(s,false,true,false,false,out _)!=null,"a lesson where there is a ground");
+            try
+            {
+                Region.Use(RegionId.BellBank);
+                Check(KitGuide.Step(s,true,true,false,false,out _)==null && KitGuide.Step(s,false,true,false,false,out _)==null,"no lesson without a ground");
+            }
             finally{Region.Use(RegionId.GullInlet);}
         }
         static float YawTo(Boat b,V target,V from)
@@ -345,10 +359,32 @@ namespace Minnow.Longline
         static void GiveUpLine()
         {
             var b=Hauling(out var hook);var s=b.Kit.Gear;
+            s.Crossed=1;s.Lifted=true;
             b.Do(2,Act.Inspect);b.Do(2,Act.Abandon);
+            Check(!KitGuide.Finished(Stage.Haul,s.Stage) && s.Crossed==0 && !s.Lifted,"a line given up is no finished set, and no longer crossed");
             Check(s.Stage==Stage.Closed && Claimed(b.W)==0 && b.W.Grounds.Captured==0,"wet fish go free, none landed");
             b.Do(2,Act.Restow);b.Step();
             Check(b.Kit.Gear.Stage==Stage.Rack && b.Kit.Gear.Epoch==2,"a fresh line can be racked");
+            // Cutting the main line leaves the marker at the other end, and the soaking time no longer matters.
+            b=Hauling(out _);s=b.Kit.Gear;s.Snagged=true;
+            b.Do(2,Act.Inspect);b.Do(2,Act.CutMain);
+            Check(s.Stage==Stage.Soak && s.FromB,"line left on the first marker");
+            Check(Tip(s,false)=="Hook the first marker at the left rail" && Tip(s,true).StartsWith("First marker"),"the marker that is left is named");
+        }
+        // The lesson for a deckhand, or for the helm when steers is set.
+        static string Tip(Set s,bool steers,bool full=false,bool known=false)=>KitGuide.Step(s,steers,true,full,known,out _);
+        // Things that go wrong, set by hand on a line that never leaves the boat.
+        static void Trouble()
+        {
+            var s=new Boat(BottomGround.All[2].Point,0).Kit.Gear;
+            s.Stage=Stage.Setting;s.Phase=EndPhase.Paying;
+            Check(Tip(s,true)=="Hold 3 kn","speed for a fast line");
+            s.Drive=Drive.Slow;Check(Tip(s,true)=="Hold 1.8 kn","speed for a slow line");
+            s.Hooks[1].Claim=1;Check(Tip(s,true)=="Stop the boat" && Tip(s,false)=="Finish the hook being baited","a hook still in hand stops the line");
+            s.Crossed=1;Check(Tip(s,false,known:true)=="Line crossed: lift and clear it","crossed line");
+            s.Load=Set.LiftLimit+1;Check(Tip(s,true,known:true)=="Line crossed: back up for slack","a tight line can't be lifted");
+            s.Crossed=0;s.Load=KitGuide.Heavy+1;Check(!Tip(s,false).StartsWith("Heavy"),"no pull warning while setting");
+            s.Stage=Stage.Haul;Check(Tip(s,false,known:true).StartsWith("Heavy") && Tip(s,true,known:true).StartsWith("Heavy"),"a heavy pull warns a skilled crew too");
         }
         static void Overboard()
         {
@@ -390,6 +426,7 @@ namespace Minnow.Longline
             Check(seen.Read(KitPacket.Write(b.Kit,1)) && seen.Full,"guests are told there is no room");
             Check(KitGuide.Next(seen.Line,2,KitSpot.Chest,0,true,seen.Full)==Act.Drop &&
                 KitGuide.Hint(seen.Line,2,KitSpot.Chest,0,true,seen.Full,true,false).StartsWith("No room"),"prompt says no room");
+            seen.Line.Stage=Stage.Done;Check(Tip(seen.Line,false,seen.Full)=="Clear the fish on the chest","tip says to clear the chest");
             Check(KitGuide.OnDeck(s) && !b.Try(2,Act.Abandon),"fish on the chest blocks giving up the line");
             int landed=b.Kit.Cod+b.Kit.Halibut;
             b.Do(2,Act.Drop);
@@ -422,6 +459,7 @@ namespace Minnow.Longline
             KitPacket view=new KitPacket(); // Everything this guest has been told.
             public ulong Id;           // Network id. Changes when the guest rejoins.
             public int Seat,Orders;    // Seat 1-6, and orders the host accepted.
+            public readonly HashSet<string> Tips=new HashSet<string>(); // Every tip this guest was shown, without its numbers.
             public static int Largest; // Biggest packet seen, in bytes.
             LineCrew hands=new LineCrew(); // Walks the deck and picks the next action.
             public Guest(Boat boat,ulong id){b=boat;Rejoin(id);}
@@ -439,6 +477,14 @@ namespace Minnow.Longline
                 if(s==null)return;
                 var self=b.W.Crew[Seat-1];
                 b.Keys[Seat-1]=hands.Deckhand(self.Ack+1,self,s,Seat,b.W.Cargo,b.W.IceOpen,view.Full,out var act,out int hook,out bool openIce);
+                foreach(bool steers in new[]{true,false})foreach(bool known in new[]{true,false})
+                {
+                    string step=KitGuide.Step(s,steers,true,view.Full,known,out bool alarm); // The tip beside the prompt.
+                    Check(step==null || step.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries).Length<=8 && !PromptLine.HasKeys(PromptLine.Read(step)),"tip too long or with a key: "+step);
+                    Check(!known || alarm || step==null || step.StartsWith("Let it soak"),"lesson after it was learned: "+step);
+                    Check(!steers || s.Phase!=EndPhase.HeldA || step==null,"the helm is told about a marker in hand: "+step);
+                    if(step!=null && !steers)Tips.Add(step.Split(new[]{"  "},StringSplitOptions.None)[0]);
+                }
                 if(openIce)b.W.Act(Seat-1,ActionKey.OpenIce,b.H.Pose);
                 if(act==Act.None)return;
                 var spot=KitGuide.Find(self,s,Seat,b.W.Cargo,out _);
@@ -468,6 +514,10 @@ namespace Minnow.Longline
             Check(b.Kit.Gear.Epoch==2,$"guest stuck in {s.Stage}/{s.Phase}/{s.Recovery}, drive {s.Drive}, call {s.Call}, at {b.W.Crew[1].Pos}");
             Check(left && b.Kit.Cod+b.Kit.Halibut==b.W.Grounds.Captured,"every fish counted once after the rejoin");
             Check(b.Kit.Cod>0,"guest iced a fish");
+            foreach(string tip in new[]{"Bait the hooks","Pick up the first marker","Throw the first marker","Pay out the hooks","Drop the end weight",
+                "Pick up the second marker","Throw the second marker","Let it soak","Hook the marker at the left rail","Pull the marker in","Tie the line to the cleat","Thread the hauler",
+                "Haul up the weight","Stow the weight","Haul the line","Lift the fish aboard","Unhook the fish","Pick up the fish","Coil the line"})
+                Check(guest.Tips.Contains(tip),"never shown: "+tip);
             Log($"Guest trip: {guest.Orders} accepted orders, one rejoin, {b.Kit.Cod} cod, largest packet {Guest.Largest} bytes");
         }
     }
