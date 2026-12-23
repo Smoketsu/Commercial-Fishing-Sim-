@@ -106,7 +106,7 @@ namespace Minnow
                 (Installation)r.ReadByte(),r.ReadInt32()));
             if(format==Format.Public)
             {
-                b.CounterReady=r.ReadBoolean();b.SimulatedFits=r.ReadBoolean();b.Rail=(RailKit)r.ReadByte();Check(b.Rail<=RailKit.Drum); // Drum: the Blue Heron, for a company with both big boats.
+                b.CounterReady=r.ReadBoolean();b.SimulatedFits=r.ReadBoolean();b.Rail=(RailKit)r.ReadByte();Check(b.Rail<=RailKit.Squid); // Drum: the Blue Heron, for a company with both big boats.
                 b.LoadGrams=r.ReadInt32();b.LoadCount=r.ReadInt32();b.CargoRevision=r.ReadInt32();
                 b.Freight=ReadBatches(r);
                 Check(b.LoadGrams>=0 && b.LoadGrams<=256000000 && b.LoadCount>=0 && b.LoadCount<=512 &&
@@ -138,7 +138,7 @@ namespace Minnow
                 if(crab)well=x.Slot+1;
                 Check(x.Count>=1 && x.Count<=(crab?CommercialHold.LiveCount:4) && x.Grams>0 && x.Grams<=500000*x.Count);
                 int unit=x.Kind switch {MarketFish.Mackerel=>2500,MarketFish.Herring=>3750,MarketFish.Cod=>4000,
-                    MarketFish.Halibut=>5500,MarketFish.KingCrab=>1250,MarketFish.Shrimp=>3750,_=>0};
+                    MarketFish.Halibut=>5500,MarketFish.KingCrab=>1250,MarketFish.Shrimp=>3750,MarketFish.Squid=>3750,_=>0};
                 int extra=x.Fresh-unit*x.Count;
                 Check(unit>0 && extra>=0 && extra<=(x.Kind==MarketFish.Cod?1000*x.Count:0) && extra%1000==0 &&
                     x.Cents>=x.Fresh/2 && x.Cents<=x.Fresh);

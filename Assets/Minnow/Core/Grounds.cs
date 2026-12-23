@@ -271,18 +271,23 @@ namespace Minnow
             return day;
         }
         // Adds the shrimp grounds after the schools already there, with their own random numbers, as WithHerring does.
-        public Population WithShrimp()
+        public Population WithShrimp()=>Patches(ShrimpGround.Kind,Array.ConvertAll(ShrimpGround.All,g=>(g.Point,g.Stock)),0x5348524d,ShrimpGround.Width,ShrimpGround.Radius,100);
+        // The same for the squid grounds. By day and without a light they keep to 15 m.
+        public Population WithSquid()=>Patches(SquidGround.Kind,Array.ConvertAll(SquidGround.All,g=>(g.Point,g.Stock)),0x53515549,SquidGround.Width,SquidGround.Radius,15);
+        // species: what lives there. places: middle and stock of each ground. salt: keeps its random numbers apart. width, radius: how far a school
+        // may wander and its size, metres. core: its depth, metres, never below the bottom.
+        Population Patches(StockKind species,(V Point,int Stock)[] places,int salt,float width,float radius,float core)
         {
-            int first=Groups.Length; // Index of the first patch of shrimp.
-            var all=Groups;Array.Resize(ref all,first+ShrimpGround.All.Length);Groups=all;
-            var dice=new Random(Seed^0x5348524d);
-            for(int k=0;k<ShrimpGround.All.Length;k++)
+            int first=Groups.Length; // Index of the first patch.
+            var all=Groups;Array.Resize(ref all,first+places.Length);Groups=all;
+            var dice=new Random(Seed^salt);
+            for(int k=0;k<places.Length;k++)
             {
-                var g=ShrimpGround.All[k];
-                var habitat=new HabitatProfile(ShrimpGround.Kind,12,58,Soundings.Depth(g.Point),ShrimpGround.Radius,.05f);
-                var s=all[first+k]=new School{Id=first+k,Home=0,den=g.Point,range=ShrimpGround.Width,habitat=habitat,netOnly=true,
-                    Center=g.Point+Soundings.Unit((float)dice.NextDouble()*360)*(ShrimpGround.Width*.7f*(float)dice.NextDouble()),
-                    Species=ShrimpGround.Kind,Radius=habitat.Radius,cruise=habitat.Speed,CoreDepth=100,
+                var g=places[k];
+                var habitat=new HabitatProfile(species,12,58,Soundings.Depth(g.Point),radius,.05f);
+                var s=all[first+k]=new School{Id=first+k,Home=0,den=g.Point,range=width,habitat=habitat,netOnly=true,
+                    Center=g.Point+Soundings.Unit((float)dice.NextDouble()*360)*(width*.7f*(float)dice.NextDouble()),
+                    Species=species,Radius=habitat.Radius,cruise=habitat.Speed,CoreDepth=core,
                     course=(float)dice.NextDouble()*360,phase=(float)dice.NextDouble()*6.28f};
                 s.Start(g.Stock,0);
                 s.Velocity=Soundings.Unit(s.course)*s.cruise;
@@ -464,12 +469,13 @@ namespace Minnow
     }
     public sealed partial class Watch
     {
-        // Adds the cod and halibut grounds for the longline kit, or the herring for a net that can catch. seed is the trip seed, so the
+        // Adds the cod and halibut grounds for the longline kit, the squid for the jigging gear, or the herring for a net that can catch. seed is the trip seed, so the
         // mackerel stay the same as without the kit.
         partial void StockBottom(int seed)
         {
             if(Region.Water!=null)Grounds=Region.Water.Open(seed);
             else if(Fitted==RailKit.Longline)Grounds=new Population(seed,true);
+            else if(Fitted==RailKit.Squid)Grounds=new Population(seed).WithSquid();
             else if(Deck.Boat==Boat.BlueHeron)Grounds=Population.WithHerring(seed).WithShrimp();
             else if(NetRig?.Catching==true)Grounds=Population.WithHerring(seed);
         }

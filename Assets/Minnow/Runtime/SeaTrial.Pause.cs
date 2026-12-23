@@ -129,6 +129,7 @@ namespace Minnow
                 if(alone)GUILayout.Label("F10  Practice mate\nF11  Catch drill");
                 if(NetFishing)GUILayout.Label("Delete  Winch power");
                 else if(Rigged==RailKit.Longline)GUILayout.Label("Delete  Hauler power");
+                else if(Rigged==RailKit.Squid)GUILayout.Label("Delete  Lamp power");
                 GUILayout.Label("Insert  Power trial\nHome  Warm intake\nEnd  Jam cutter");
                 MenuLook.Title("Sea");
                 int sea=MenuLook.Row(-1,"CALM  (1)","SWELL  (2)","STORM  (3)");

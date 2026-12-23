@@ -25,6 +25,7 @@ namespace Minnow
         public bool solarSky=true;
         public bool atmosphere=true;
         public InletAir Air {get;private set;}
+        public bool Night {get;private set;}    // The sea is lit by the moon.
         public Vector3 SunDirection {get;private set;}
         public Camera Viewer {get;private set;}
         readonly InletDaylight daylight=new InletDaylight();
@@ -171,8 +172,9 @@ namespace Minnow
             var light=ocean?ocean.sun:null;
             SunDirection=light?-light.transform.forward:Vector3.up;
             float front=light && snap.Risk.Enabled!=0?
-                Mathf.InverseLerp(72000,11500,light.intensity):0;
-            Air=new InletAir(f.Shift,skySeconds,f.Wind,snap.Sea,snap.Weather,front);
+                Mathf.InverseLerp(72000,11500,ocean.DayLux):0;
+            Night=ocean && ocean.Night;
+            Air=new InletAir(f.Shift,Night?InletSun.Span/2:skySeconds,f.Wind,snap.Sea,snap.Weather,front);
             var eye=camera.transform.position;
             bool remote=Vector3.Distance(eye,Harbor.Berth.U())>175;
             updateAt=now+(lowDetail?.05f:remote?.033f:0);
@@ -231,7 +233,7 @@ namespace Minnow
                 t.localScale=p.Scale.U();
             }
             bool quiet=cut || reviewing || !connected || f.Return || radio || snap.Risk.Alert || snap.Risk.Water.Alarm || f.Storm;
-            if(gulls)gulls.Present(now,eye,ListenerGain,quiet || !underway || age>.32f || snap.RecoveryClock.Active);
+            if(gulls)gulls.Present(now,eye,ListenerGain,quiet || Night || !underway || age>.32f || snap.RecoveryClock.Active);
             var a=motion.Surface;
             Sound(0,f.Buyer && Mathf.Cos(f.Shift*.108f)<-.85f,new V(-16.7f,2,-96),quiet);
             Sound(1,a[0].Breath>.55f || a[1].Breath>.55f,a[0].Breath>a[1].Breath?a[0].Point:a[1].Point,quiet);

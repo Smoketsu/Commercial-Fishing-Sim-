@@ -183,6 +183,7 @@ namespace Minnow
         {
             var notes=new List<string>();
             string sky=job.Weather==TripWeather.Rough?"Squalls":job.Weather==TripWeather.Freezing?"Freezing spray":""; // Weather worth a warning.
+            if(job.Night)notes.Add("At night");
             string threat=job.Threat==ThreatKind.None?"":job.Threat.ToString();
             if(sky!="" || threat!="")notes.Add(sky==""?threat:threat==""?sky:$"{sky}, {threat.ToLowerInvariant()}");
             return notes;
@@ -247,7 +248,7 @@ namespace Minnow
         void NextBoat(Company b)
         {
             if(b.Trade==null || b.Seat(Me)!=b.Captain)return;
-            bool boats=TwoBoats(b),kits=!b.Continue && b.Trade.Owns(Installation.Net) && b.Trade.Owns(Installation.LineKit) && BoatFor(b,b.Rail)==Boat.TinMinnow;
+            bool boats=TwoBoats(b),kits=!b.Continue && !JigNext(b) && b.Trade.Owns(Installation.Net) && b.Trade.Owns(Installation.LineKit) && BoatFor(b,b.Rail)==Boat.TinMinnow;
             if(!boats && !kits)return;
             int now=boats?BoatFor(b,b.Rail)==Boat.BlueHeron?0:1:b.Trade.Fit(b.Rail)==RailKit.Net?0:1; // What goes out as things stand.
             for(int i=0;i<2;i++)
