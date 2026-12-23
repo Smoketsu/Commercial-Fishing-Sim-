@@ -35,7 +35,7 @@ The mouse, Esc, F1 to F11 and 1 to 6 cannot be changed. Trials with their own sc
 
 ## The first-trip guide
 
-A card on the right at sea, and a line at the top of the desk, say what to do next: find a second player, sign the target, find fish, catch, ice, head home, tie up and sell, and pay the crew. It shows in Learn to fish and on the first day of a new company. It turns itself off after the first signed payroll. **Settings → View → First-trip guide** turns it on or off.
+A card on the right at sea, and a line at the top of the desk, say what to do next: find a second player, sign the target, find fish, catch, ice, head home, tie up and sell, and pay the crew. It shows in Learn to fish and on the first day of a new company. During "Head home", the distance and heading to the buyer stay on at the top left however far out the boat is. It turns itself off after the first signed payroll. **Settings → View → First-trip guide** turns it on or off.
 
 ## What each part of the code does
 

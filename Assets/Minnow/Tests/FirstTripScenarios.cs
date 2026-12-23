@@ -60,6 +60,9 @@ namespace Minnow
             Check(t.Ask(0,FishAction.Stow,-1) && Now(t.hull)==TripStep.Catch,"box latched");
             Check(FirstTrip.Step(null,0,t.w.Fishing,t.hull)==TripStep.Done,"practice ends with a stowed box");
             Check(Now(away,FirstTrip.HomeSeconds*50-1)==TripStep.Home,"time to go home");
+            // A boat against the quay is home, although it is too near land for a leg to be called clear.
+            var quay=Harbor.Berth-System.Numerics.Vector3.UnitX*7;                    // In the berth, 7 m to its quay side.
+            Check(!Soundings.Leg(quay,Harbor.Berth) && default(Course).Length(quay,out _,true),"no land on the way home from the berth");
             p.Observe(Dock(9));
             Check(Now(Dock())==TripStep.Sell,"between the lamps");
             Check(p.SetLines(1,p.Book.Generation,p.Book.Lines,Dock(),true) && Now(Dock())==TripStep.Sell,"tied up");
