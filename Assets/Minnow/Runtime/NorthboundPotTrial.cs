@@ -57,7 +57,7 @@ namespace Minnow.Pots
             var line = Node(deck,label).gameObject.AddComponent<LineRenderer>();
             line.useWorldSpace = false;
             line.positionCount = 2;
-            line.startWidth = line.endWidth = .035f;
+            line.startWidth = line.endWidth = .022f;
             line.sharedMaterial = mat;
             return line;
         }
@@ -104,7 +104,9 @@ namespace Minnow.Pots
                     if(!external || side%2==0 || Mathf.Abs(j)>=2)
                     Box(face,At(0,.143*j,-1),At(2.07,.04,.04),Mathf.Abs(j)==3 ? amber : steel);
             }
-            catchLoad=Box(pot,At(0,-.28,0),At(1.91,.26,1.91),red);
+            catchLoad=add==null ? Box(pot,At(0,-.28,0),At(1.91,.26,1.91),red) : Node(pot,"Catch");
+            for(int j=0;j<14 && add!=null;j++) // Crab on the bottom of a hauled pot, spread evenly from the middle.
+                add("KingCrabFar",catchLoad,At(.24*System.Math.Sqrt(j)*System.Math.Cos(j*2.4),j%3==0 ? -.33:-.41,.24*System.Math.Sqrt(j)*System.Math.Sin(j*2.4)),j*83);
             bait=Box(pot,At(0,0,0),At(.24,.5,.24),amber);
             for(int j=-6;j<=6 && !art;j++)
             {
