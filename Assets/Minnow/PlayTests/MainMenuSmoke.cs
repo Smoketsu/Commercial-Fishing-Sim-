@@ -4,6 +4,7 @@ using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering.HighDefinition;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -95,6 +96,7 @@ namespace Minnow
             Assert.That(trial.net.IsHost,Is.True);
             Assert.That(scene.gameObject.activeSelf,Is.False,"no menu at sea");
             Assert.That(trial.inlet.enabled,Is.True,"the inlet is back");
+            Assert.That(trial.eyes.GetComponent<HDAdditionalCameraData>().antialiasing,Is.EqualTo(HDAdditionalCameraData.AntialiasingMode.None),"the camera has its own setting back");
             Assert.That(Painted(),Is.False,"and so is her own paint");
             Assert.That(sun.intensity,Is.GreaterThan(50000),"and so is the light of day");
             Assert.That(trial.view.hull.position.magnitude,Is.LessThan(20),"Tin Minnow is back");

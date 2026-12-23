@@ -75,6 +75,7 @@ All are in `Runtime/MenuScene.cs` unless another file is named.
 | Colors in `Paint` | Tint of Tin Minnow's hull and wheelhouse in the menu only, multiplied with her own paint. At sea she looks as before | blue (0.2, 0.65, 0.95), cream (1, 0.93, 0.78) |
 | `sun.intensity` in `Sunrise` | Strength of the low sun, lux. It makes the bright path on the water | 22,000 |
 | `fill.intensity` in `MenuAir`, `TrialBuilder.cs` | Strength of the soft light on the boards, lux | 23,000 |
+| `gradientDiffusion` in `MenuAir`, `TrialBuilder.cs` | How soon the mirrored sky turns from gold to blue. Lower keeps the sea warmer | 1.2 |
 | `meanFreePath` in `MenuAir`, `TrialBuilder.cs` | Haze: metres until two thirds is lost. `_FoamLight` in `MenuScene.cs` uses the same number | 1,800 |
 | `Room`, `Gap`, `Flag` in `Title`, `SeaTrial.MainMenu.cs` | Widest line of the name, distance between lines, height of the ribbon | 470, 0.9, 0.54 |
 | Delay in `Begin`, `SeaTrial.MainMenu.cs` | How long the bell is heard before a trip starts | 0.45 s |

@@ -65,6 +65,8 @@ namespace Minnow
         Material foam;                          // The wake's material in the light of this scene.
         Mesh pane;                              // The picture's sheet, one metre ahead of the camera.
         ShipView painted;                       // The boat while she wears her menu colours, or null.
+        HDAdditionalCameraData view;            // The camera while its edges are smoothed for the menu, or null.
+        HDAdditionalCameraData.AntialiasingMode edges; // Its own setting.
         Ocean sea;                              // Whose sun this scene holds now, or null.
         bool sunKnown;Quaternion sunTurn;float sunWide; // The sun's own direction and width in degrees, once they are known.
         float passAt;                           // When the next shark comes, seconds of Time.time.
@@ -162,14 +164,16 @@ namespace Minnow
                     string name=finishes[i]?finishes[i].name:"";
                     if(name!="Hull-Skin" && name!="Hull-House")continue;
                     // Linear colours, multiplied with the plating's texture.
-                    tint.SetColor("_BaseColor",(name=="Hull-Skin"?new Color(.2f,.65f,.95f):new Color(1,.93f,.78f)).gamma);
+                    tint.SetVector("_BaseColor",name=="Hull-Skin"?new Vector4(.2f,.65f,.95f,1):new Vector4(1,.93f,.78f,1));
                     part.SetPropertyBlock(on?tint:null,i);
                 }
             }
         }
-        // Gives the sun and the boat's own paint back. The sea writes its strength and colour itself, as the weather may have changed behind the menu.
+        // Gives the sun, the boat's own paint and the camera's setting back. The sea writes its strength and colour itself, as the weather may have changed behind the menu.
         void OnDisable()
         {
+            if(view)view.antialiasing=edges;
+            view=null;
             if(painted && painted.hull){Paint(false);painted=null;}
             if(!sea || !sea.sun)return;
             sea.sun.transform.rotation=sunTurn;
@@ -196,10 +200,10 @@ namespace Minnow
             {
                 float side=i%2==0?-1:1,z=i<2?-1.2f:-4.6f,reach=i<2?4.2f:3.4f; // Which rail, place along it, and how far the rod leans out.
                 var tip=new Vector3(side*(2.1f+reach),4.3f,z-1.2f);
-                Rope(rod,.1f,new Vector3(side*2.1f,1.9f,z),new Vector3(side*(2.1f+reach*.55f),3.35f,z-.6f),tip);
+                Rope(rod,.14f,new Vector3(side*2.1f,1.9f,z),new Vector3(side*(2.1f+reach*.55f),3.35f,z-.6f),tip);
                 var end=new Vector3(tip.x+side*2.2f,-.75f,tip.z-5); // On the water, .8 m under the hull's middle.
                 var mid=Vector3.Lerp(tip,end,.5f);mid.y-=.5f;
-                Rope(cord,.09f,tip,mid,end);
+                Rope(cord,.11f,tip,mid,end);
                 NetRigView.Part(gear,PrimitiveType.Sphere,cork,end,Vector3.one*.4f);
             }
             wash=Lay("Shark wash",Back.Length);
@@ -274,6 +278,10 @@ namespace Minnow
             var turn=Quaternion.Euler(1.2f*Mathf.Sin(t*.6f),-68,2*Mathf.Sin(t*.75f));
             ship.Idle(berth,turn);
             if(!painted){painted=ship;Paint(true);}
+            if(!view && eye.TryGetComponent(out view))
+            {
+                edges=view.antialiasing;view.antialiasing=HDAdditionalCameraData.AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            }
             gear.SetPositionAndRotation(berth,turn);
             Animals(t,ocean);
             Shark(t,ocean);
