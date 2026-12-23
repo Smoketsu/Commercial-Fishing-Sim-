@@ -30,7 +30,14 @@ namespace Minnow
         public Camera Viewer {get;private set;}
         readonly InletDaylight daylight=new InletDaylight();
         float skySeconds; // Time of day the sun and air show. Held during a recovery scene, which has no clock of its own.
-        void OnDisable()=>daylight.Restore();
+        void OnDisable()
+        {
+            daylight.Restore();
+            if(!gameObject.activeInHierarchy)return;             // The workers go away with it.
+            Hand(0,0,false);Hand(1,0,false);                     // Update brings them back.
+        }
+        /// <summary>True for a scene generated before the workers' boots were a part of their own. Its parts are numbered differently.</summary>
+        public bool Outdated=>!System.Array.Exists(parts,p=>p.kind==InletMotion.Joint && p.id==InletMotionSet.Slot(1,InletMotionSet.Joint.Boots));
         public bool scenery=true,lowDetail;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         [Header("Local review only • no simulation input")]
@@ -70,7 +77,7 @@ namespace Minnow
         // Draws worker id as a crew model when the camera is d metres away and they are visible.
         void Hand(int id,float d,bool visible)
         {
-            bool near=modelled[id]=closet && visible && DockHand.Close(d,lowDetail);
+            bool near=modelled[id]=closet && visible && DockHand.Close(d,lowDetail,modelled[id]);
             if(near)hands[id]??=DockHand.Hire(transform,closet,id==0?DockHand.Sol:DockHand.Mac);
             if(hands[id]==null){modelled[id]=false;return;}
             hands[id].Show(near);

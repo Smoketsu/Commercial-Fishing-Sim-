@@ -55,7 +55,7 @@ namespace Minnow
 
         void Awake()
         {
-            string missing=view.MissingGear();                   // Models this scene was generated without.
+            string missing=view.MissingGear() ?? (inlet && inlet.Outdated?"separate boots for the quay workers":null); // What this scene was generated without.
             if(missing!=null)
             {
                 outdated=true;enabled=false;                     // Also stops this component's updates and screens.

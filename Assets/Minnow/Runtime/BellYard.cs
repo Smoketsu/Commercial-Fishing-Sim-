@@ -107,6 +107,7 @@ namespace Minnow
             bool close=Inlet.Range(observer,Harbor.Berth)<285;
             if(shiftView.enabled!=close)shiftView.enabled=close;
             if(close)PoseShift(Time.time-shiftStart);
+            else foreach(var hand in hands)hand?.Show(false);
         }
         void PoseShift(float elapsed)
         {
@@ -132,7 +133,7 @@ namespace Minnow
             {
                 if(hands[i]==null)continue;
                 var b=bodies[i];
-                bool near=modelled[i]=DockHand.Close(Vector3.Distance(eyes.transform.position,P(b.Waist.X,b.Waist.Z).U()),lowDetail);
+                bool near=modelled[i]=DockHand.Close(Vector3.Distance(eyes.transform.position,P(b.Waist.X,b.Waist.Z).U()),lowDetail,modelled[i]);
                 hands[i].Show(near);
                 if(!near)continue;
                 Vector3 At(V chart)=>P(chart.X,chart.Z).U()+Vector3.up*chart.Y; // Chart point in the world.

@@ -52,7 +52,7 @@ namespace Minnow
             Assert.AreEqual(Harbor.DayTicks,b.Session.Left);
             Assert.IsNotNull(b.portSurfaces);
             Assert.IsTrue(b.pier && System.Array.Exists(b.GetComponentsInChildren<Transform>(true),t=>t.name=="QuayDeckA"),"the pier's detailed front");
-            Assert.AreEqual(b.view.closet?BellShift.Workers:0,b.GetComponentsInChildren<CrewFigure>(true).Length,"workers drawn as crew models");
+            Assert.AreEqual(b.view.closet && b.view.closet.wardrobe?BellShift.Workers:0,b.GetComponentsInChildren<CrewFigure>(true).Length,"workers drawn as crew models");
             Assert.AreEqual(BellFinish.Kinds.Length+BellArt.Surfaces.Length,b.portSurfaces.Length);
             foreach(var surface in b.portSurfaces)
             {

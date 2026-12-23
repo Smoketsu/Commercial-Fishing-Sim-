@@ -54,8 +54,9 @@ namespace Minnow
         /// <summary>One new worker, or null when this build has no crew models. parent: goes away with it. look: see the lists above.</summary>
         public static DockHand Hire(Transform parent,CrewCloset closet,string[] look)=>
             closet && closet.wardrobe ? new DockHand(parent,closet,look):null;
-        /// <summary>True when a figure at distance metres from the camera should be drawn. low: Low graphics.</summary>
-        public static bool Close(float distance,bool low)=>distance<(low?NearLow:Near);
+        /// <summary>True when a figure at distance metres from the camera should be drawn. low: Low graphics.
+        /// shown: it is drawn now, and stays for 2 m more so that it does not flicker at the edge.</summary>
+        public static bool Close(float distance,bool low,bool shown)=>distance<(low?NearLow:Near)+(shown?2:0);
         public void Show(bool on){if(stand.gameObject.activeSelf!=on)stand.gameObject.SetActive(on);}
         public void Take(in Pose p)
         {
