@@ -80,7 +80,7 @@ namespace Minnow
             if(latest.BookRevision!=0 && board==null) shot.Fade=1;
             ReturnSound(before);
             view.hull.SetPositionAndRotation(shot.Boat.U(),shot.BoatRotation.U());
-            view.workLight.enabled=shot.Home || shot.Sinking && shotTime<3.85f;
+            view.DeckLight(shot.Home || shot.Sinking && shotTime<3.85f);
             bool tow=!shot.Sinking && !shot.Home; // The tug and her line are in the picture.
             // PoseLimbs puts the legs, boots and sleeves back, in case that player was walking, climbing or swimming.
             if(shot.Home) PoseLimbs(0,view.ShowSkipper(new Frame(shot.Boat,shot.BoatRotation,V.Zero,V.Zero,V.Zero)),default);

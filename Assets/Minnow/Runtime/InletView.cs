@@ -16,9 +16,12 @@ namespace Minnow
             public int parent,id;
             public float range;
             public bool fine;
+            public GameObject near;          // Detailed models that stand here, or null.
+            public MeshRenderer plain;       // Simple shapes that show only from farther than Near, or null when they always show.
             [System.NonSerialized] public bool shown;
         }
         public Piece[] parts;
+        public const float Near=70;          // Within this many metres of the quay its detailed models are drawn.
         public bool solarSky=true;
         public bool atmosphere=true;
         public InletAir Air {get;private set;}
@@ -216,6 +219,12 @@ namespace Minnow
                 {
                     Mesh mesh=lowDetail || d>165?part.far:part.full;
                     if(part.filter.sharedMesh!=mesh)part.filter.sharedMesh=mesh;
+                }
+                if(part.near || part.plain)
+                {
+                    bool close=!part.plain || !lowDetail && d<Near; // Models without simple shapes always show.
+                    if(part.near && part.near.activeSelf!=close)part.near.SetActive(close);
+                    if(part.plain)part.plain.enabled=!close;
                 }
                 if(part.kind==InletMotion.Fixed)continue;
                 t.SetLocalPositionAndRotation(position,p.Rotation.U());
