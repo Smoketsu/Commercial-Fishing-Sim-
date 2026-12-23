@@ -10,14 +10,15 @@ namespace Minnow
     {
         const float Dunked=1.05f;       // Metres a fallen rider lies lower than a standing one.
         const float Deck0=.1f;          // Height of the board's top above the water, metres.
-        const float Wash=.28f;          // Seconds between two puffs of spray at a board.
+        const int SkiDrops=44;          // Drops in the air at once behind one board.
         const float Trophy=1.5f;        // Seconds a grabbed fish is held up.
         bool grab;                      // This player clicked to grab a fish. Goes out with the next command.
         V skiFrom;                      // Guest only. Where the own rider was one tick before predicted.Pos.
         readonly float[] sunk=new float[7];    // How far each crew place has sunk, metres, eased. 6 is this player's own eyes.
         readonly bool[] skiing=new bool[6],skiDown=new bool[6],skiAir=new bool[6]; // What each place was doing in the last frame.
         readonly byte[] skiCaught=new byte[6]; // Fish each place had grabbed in the last frame.
-        readonly float[] skiSpray=new float[6],skiTrophy=new float[6]; // Time.time of the next spray, and until when a fish is held up.
+        readonly float[] skiTrophy=new float[6]; // Time.time until which each place holds a fish up.
+        Sailor skiSelf;                 // This player as drawn, already on the waves.
         SkiView skiers;                 // Boards, ropes and fish. Built at the first ride.
         float skiTilt;                  // Lean of the own view in a carve, degrees. The movement slider in the F1 menu turns it down.
         AudioSource skiWash;            // Rush of water under this player's own board.
@@ -58,7 +59,7 @@ namespace Minnow
         {
             Float(ref display.A,0);Float(ref display.B,1);Float(ref display.C,2);
             Float(ref display.D,3);Float(ref display.E,4);Float(ref display.F,5);
-            Float(ref self,6);
+            Float(ref self,6);skiSelf=self;
             float lean=self.Mode==Mode.Ski && !Ski.Down(self)?SkiView.Lean(self,display.Hull)*.22f*motion:0;
             skiTilt=Mathf.Lerp(skiTilt,lean,1-Mathf.Exp(-Time.deltaTime*8));
         }
@@ -117,12 +118,53 @@ namespace Minnow
                     Caption("Splash · "+NameOf(s.Id));
                 }
                 if(skiAir[i] && !air && !down){Burst(i,p,.45f,true,s);Sound(i,FootCue.Splash,p,.3f,1.2f);}
-                if(!air && Time.time>=skiSpray[i]){skiSpray[i]=Time.time+Wash;Burst(i,p,down?.5f:.35f,false,s);}
                 if(s.Lift>skiCaught[i]){skiTrophy[i]=Time.time+Trophy;Spot("Fish0",display.Hull.Local(feet),.7f);}
             }
             if(rides && !skiing[i])skiTrophy[i]=0;
             skiing[i]=rides;skiDown[i]=down;skiAir[i]=air;skiCaught[i]=rides?s.Lift:(byte)0;
         }
+
+        // Fine drops thrown up and out by both edges of every board, most of them on the outside of a carve. Runs while the spray mesh is filled.
+        void SkiSpray()
+        {
+            for(int i=0;i<6;i++)
+            {
+                var s=display.At(i);
+                if(s.Id==Me && s.Id!=0)s=skiSelf;
+                var v=Fishery.Flat(s.Velocity).U();         // Over the ground, m/s.
+                float pace=Mathf.Clamp01(v.magnitude/8);    // 1 at about 16 knots.
+                bool down=s.Mode==Mode.Ski && Ski.Down(s);
+                if(s.Id==0 || s.Mode!=Mode.Ski || pace<.15f || !down && s.Velocity.Y!=0)continue;
+                var turn=SkiView.Facing(s,display.Hull);
+                var board=s.World(display.Hull).U();
+                float carve=down?0:SkiView.Lean(s,display.Hull)/32; // -1 to 1. Above 0 they lean to port.
+                for(int j=0;j<SkiDrops;j++)
+                {
+                    float beat=Time.time*(2.1f+Chance(j,0))+Chance(j,1),t=beat-Mathf.Floor(beat); // t: share of this drop's flight, 0 to 1.
+                    int n=j+SkiDrops*((int)beat%997);       // A new drop on every flight.
+                    int side=j%2==0?-1:1;
+                    float edge=Mathf.Clamp(1+side*carve,.25f,1.8f)*(down?1.4f:1); // How hard this edge digs in.
+                    float age=t*.5f;                        // Seconds since it left the board.
+                    float up=(1+1.9f*Chance(n,2))*(.4f+.6f*pace)*edge,high=age*(up-4.905f*age);
+                    if(high<0)continue;
+                    var speed=turn*new Vector3(side*(.5f+1.5f*Chance(n,3))*edge,0,0)-v*(.25f+.4f*Chance(n,4)); // Seen from the board, which leaves it behind.
+                    var p=board+turn*new Vector3(side*(down?.25f:.37f),0,-.5f+.8f*Chance(n,5))+speed*age+Vector3.up*(high-(down?0:.06f));
+                    FlyingDrop(p,speed+Vector3.up*(up-9.81f*age),(.005f+.012f*Chance(n,6))*(1-t)*Mathf.Clamp01(t*12));
+                }
+            }
+        }
+        // One drop at p, world metres, drawn out along its speed v. r: its radius in metres.
+        void FlyingDrop(Vector3 p,Vector3 v,float r)
+        {
+            float far=(p-eyes.transform.position).magnitude;
+            r=Mathf.Min(far*.006f,r)*Mathf.Clamp01((far-.3f)*3); // Never a big blot near the eyes.
+            if(r<.0004f)return;
+            var along=v.normalized;
+            var across=Vector3.Cross(along,Mathf.Abs(along.y)>.9f?Vector3.right:Vector3.up).normalized;
+            spray.Drop(p,across*r,Vector3.Cross(along,across)*r,along*(r*2.6f));
+        }
+        // The same number from 0 to 1 every time for drop n and use k.
+        static float Chance(int n,int k)=>Mathf.Repeat(Mathf.Sin(n*12.9898f+k*78.233f)*43758.547f,1);
 
         // This player's own gloves on the handle. False when they are not skiing.
         bool SkiHands(Sailor s)

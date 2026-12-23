@@ -70,6 +70,19 @@ namespace Minnow
             }
             Check(w.Junk.Phase==JunkPhase.Aboard && w.Junk.Slips==0,"aboard "+w.Junk.Phase);
             Check(Deck.Supported(w.Junk.Point) && !Deck.Blocked(w.Junk.Point,.9f,0,.2f),"stands on open deck");
+            foreach(var s in w.Crew)Check(s.Id==0 || V.Distance(s.Pos,w.Junk.Point)>SeaJunk.Room-.01f,"on somebody's feet "+w.Junk.Point);
+            // The same all along both rails, with the thrower right at the rail or in the middle.
+            foreach(int side in new[]{-1,1})for(float z=-Deck.Length/2+1;z<Deck.Length*.4f;z+=.5f)for(float x=.4f;x<Deck.Width/2;x+=.4f)
+            {
+                V q=new V(side*(Deck.Width/2-x),0,z);if(!Deck.Supported(q))continue;q.Y=Deck.Floor(q);
+                if(Deck.Blocked(q,1.6f,0) || Deck.Indoors(q) || MathF.Abs(q.Y)>.5f)continue;
+                w.Crew[1].Board(q);
+                w.Junk=new Junk{Phase=JunkPhase.Hooked,Number=w.Junk.Number,Rail=new V(side*(Deck.Width/2-.1f),q.Y,z),Point=new V(side*(Deck.Width/2+1),-1,z),Rope=1,Left=50};
+                w.StepJunk(f,f,sea);
+                float room=V.Distance(q,w.Junk.Point);V b=w.Junk.Point;
+                Check(w.Junk.Phase==JunkPhase.Aboard && room>SeaJunk.Room-.01f,"lands clear of "+q+" at "+b);
+                Check(V.Distance(b,w.Junk.Rail)<4.5f && Deck.Supported(b) && !Deck.Blocked(b,1.6f,0) && !Deck.Indoors(b),$"lands on open deck {b} from {q}, rail {w.Junk.Rail}, {Deck.Supported(b)} {!Deck.Blocked(b,1.6f,0)} {!Deck.Indoors(b)}");
+            }
             Check(w.Junk.Prize==default,"nobody knows what is in it");
             w.Crew[1].Board(w.Junk.Point);
             for(int t=0;t<400 && w.Junk.Phase==JunkPhase.Aboard;t++){w.ActJunk(2,JunkAct.Pry,w.Junk.Number,f);Drift(w,ref f,3);}
@@ -79,6 +92,10 @@ namespace Minnow
         });
         static void JunkPulls()
         {
+            // Beside a rod both keys show. A job that uses E, or two jobs at once, keep their own words.
+            Check(SeaJunk.Join("E  Pull","R  Take rod 4")=="E  Pull     R  Take rod 4" && SeaJunk.Join("E  Pull","")=="E  Pull" && SeaJunk.Join("E  Pull",null)=="E  Pull","joined prompt");
+            Check(SeaJunk.Join("E  Pull","Hold is full. Return to port")=="E  Pull" && SeaJunk.Join("Wait, it is diving","R  Take rod 4")=="Wait, it is diving","plain words");
+            Check(SeaJunk.Join("E  Pull","E  Open ice chest")==null && SeaJunk.Join("E  Pull","P  Start pump     T  Take patch")==null,"another job first");
             var w=new Watch();w.Join(1);
             var f=OpenSea;
             void Hook() // On the rope beside the boat, with player 1 at the rail.
