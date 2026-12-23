@@ -275,8 +275,9 @@ def glass():
 
 # ---------------------------------------------------------------- shapes
 
-def mesh(name, points, faces, material, smooth=False):
-    """Add one object. points: Blender positions. faces: vertex numbers."""
+def mesh(name, points, faces, material, smooth=False, out=None):
+    """Add one object. points: Blender positions. faces: vertex numbers.
+    out: Unity direction an open sheet is seen from. Blender can't tell its front from its back, and the game draws only the front."""
     data = bpy.data.meshes.new(name)
     data.from_pydata([tuple(p) for p in points], [], faces)
     data.materials.append(material)
@@ -285,6 +286,8 @@ def mesh(name, points, faces, material, smooth=False):
     work = bmesh.new()
     work.from_mesh(data)
     bmesh.ops.recalc_face_normals(work, faces=work.faces)
+    if out and sum(f.normal.dot(at(*out)) for f in work.faces) < 0:
+        bmesh.ops.reverse_faces(work, faces=work.faces)
     work.to_mesh(data)
     work.free()
     if smooth:

@@ -325,7 +325,7 @@ def shedhigh(style, tint, seed):
     back = [at(-.02, LOW, -WIDE / 2), at(-.02, LOW, WIDE / 2), at(-.02, EAVE, WIDE / 2), at(-.02, EAVE + RISE, 0), at(-.02, EAVE, -WIDE / 2)]
     if style != "shingle":                                   # leave the door opening
         back[1:1] = [at(-.02, *q) for q in ((LOW, -2.5), (3.4, -2.5), (3.4, 2.5), (LOW, 2.5))]
-    mesh("back", back, [tuple(range(len(back)))], plain(0x2a241f, .9))
+    mesh("back", back, [tuple(range(len(back)))], plain(0x2a241f, .9), out=(1, 0, 0))
     for q in wins if style == "shingle" else ():             # the cold store has its loading door there instead
         window(3.52, (q[0] + q[1]) / 2)
     corner = wood("y", paint=WHITE, worn=.5)
@@ -396,7 +396,7 @@ def QuaySide():
             if any(a < q[1] and b > q[0] and y < q[3] and y + .2 > q[2] for q in wins):
                 continue
             c = [(.022, y, a + .003), (.022, y, b - .003), (.004, min(y + .23, EAVE), b - .003), (.004, min(y + .23, EAVE), a + .003)]
-            mesh("shingle", [at(*q) for q in c], [(0, 1, 2, 3)], skin)
+            mesh("shingle", [at(*q) for q in c], [(0, 1, 2, 3)], skin, out=(1, 0, 0))
     box(plain(0x2a241f, .9), -.04, EAVE / 2, 0, .06, EAVE, 11.5, 0)
     for q in wins:
         window(3.52, (q[0] + q[1]) / 2)
@@ -563,7 +563,7 @@ def QuayScale():
     post = (-.765, .69)
     turned(frame, (post[0], 0, post[1]), [(.12, 0), (.12, .02), (.042, .03), (.042, 1.12), (0, 1.13)], 14)
     box(white, -.765, 1.32, .69, .2, .42, .58, .03)
-    turned(white, (-.665, 1.32, .69), [(.2, 0), (.2, .022), (.182, .024)], 28, "x")
+    turned(white, (-.68, 1.32, .69), [(.2, 0), (.2, .022), (.182, .024)], 28, "x")
     dial = turned(plain(0xf0ead7, .3, 8, .0002, .15), (-.655, 1.32, .69), [(.18, 0), (0, .003)], 28, "x")
     ink = plain(0x1c2224, .5, 20, .0002, .1, "ink")
     for i in range(24):
