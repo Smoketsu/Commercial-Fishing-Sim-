@@ -265,8 +265,8 @@ namespace Minnow
                 V q=Junk.Rail+new V(inward*x,0,z);
                 if(!Deck.Supported(q) || Deck.Indoors(q))continue;
                 q.Y=Deck.Floor(q);
-                if(MathF.Abs(q.Y-Junk.Rail.Y)>.5f || Deck.Blocked(q,.9f,Cargo,.45f) || Deck.Blocked(q,1.6f,Cargo) || Rigging.Blocked(Fitted,q,1.6f))continue;
-                float bad=V.Distance(q,Junk.Rail)+(Deck.Nearby(q,Mode.Deck,Cargo)==Fixture.None?0:3); // Other jobs use E as well.
+                if(MathF.Abs(q.Y-Junk.Rail.Y)>.5f || Deck.Blocked(q,.9f,Cargo,.25f) || Deck.Blocked(q,1.6f,Cargo) || Rigging.Blocked(Fitted,q,1.6f))continue;
+                float bad=V.Distance(q,Junk.Rail)+(Deck.Nearby(q,Mode.Deck,Cargo)==Fixture.None?0:1)+(Deck.Blocked(q,.9f,Cargo,.45f)?1:0); // Other jobs use E as well, and it is wide.
                 foreach(var s in Crew)if(s.Id!=0)bad+=MathF.Max(0,SeaJunk.Room-V.Distance(s.Pos,q))*100;
                 if(bad<least){least=bad;best=q;}
             }
