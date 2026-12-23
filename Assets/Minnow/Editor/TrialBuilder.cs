@@ -72,7 +72,7 @@ namespace Minnow.Editor
             trial.needleSurfaces=BellSurfaceBake.Needle(); // Needle Sound's textures.
             CoastKit(RegionId.WhiteShelf,ShelfSurfaceBake.Build(),ShelfSurfaceBake.Scans()); // The White Shelf's textures, and the shapes of its scanned rock.
             CoastKit(RegionId.TheSounding,BellSurfaceBake.Sounding(),null); // The Sounding's textures.
-            trial.iceSurfaces=BellSurfaceBake.Ice(); // Ice Strait's textures.
+            trial.iceSurfaces=BellSurfaceBake.Ice();trial.icePier=IceBuilder.Pier(); // Ice Strait's textures, and the gear on her pier.
 
             var prefab=new GameObject("CrewPeer");
             prefab.AddComponent<NetworkObject>();
