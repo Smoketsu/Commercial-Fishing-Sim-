@@ -5,11 +5,11 @@
   "tris": 4000,
   "stats": {
     "triangles": 3994,
-    "width_m": 0.609,
+    "width_m": 0.61,
     "depth_m": 1.7,
-    "height_m": 0.517,
-    "base_z_m": -0.209,
-    "texture_used": 0.584
+    "height_m": 0.518,
+    "base_z_m": -0.21,
+    "texture_used": 0.583
   },
-  "by_hand": "The wet shine broken up by hand."
+  "by_hand": "Colours, wet gloss, eye and flipper tips reworked by hand."
 }

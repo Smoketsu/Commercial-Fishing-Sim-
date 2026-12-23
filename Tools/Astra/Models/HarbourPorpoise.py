@@ -321,7 +321,7 @@ def make_skin():
 
     pigment_variation = add(
         add(mul(cloud_delta, 0.225), mul(mottle_delta, 0.115)),
-        mul(streak_delta, 0.105)
+        mul(streak_delta, 0.30)
     )
 
     # The dark mantle descends behind the shoulder and breaks softly
@@ -336,16 +336,16 @@ def make_skin():
         sub(add(latitude, shoulder), rear_cape),
         pigment_variation
     )
-    mantle = ramp(mantle_level, -0.09, 0.54, "Dark dorsal mantle")
+    mantle = ramp(mantle_level, -0.10, 0.27, "Dark dorsal mantle")
 
     belly_level = add(
         latitude,
         add(mul(cloud_delta, 0.19), mul(streak_delta, 0.085))
     )
-    belly = inside(belly_level, -0.8, -0.245)
+    belly = inside(belly_level, -0.60, -0.23)
 
-    brown_back = (0.033, 0.030, 0.028, 1.0)
-    slate_back = (0.047, 0.058, 0.065, 1.0)
+    brown_back = (0.0125, 0.0135, 0.0145, 1.0)
+    slate_back = (0.021, 0.026, 0.030, 1.0)
     back_color = mix(
         ramp(clouds, 0.26, 0.74),
         brown_back, slate_back,
@@ -354,14 +354,14 @@ def make_skin():
 
     flank_color = mix(
         ramp(add(streaks, mul(mottle_delta, 0.37)), 0.24, 0.79),
-        (0.108, 0.126, 0.135, 1.0),
-        (0.219, 0.236, 0.236, 1.0),
+        (0.185, 0.205, 0.215, 1.0),
+        (0.350, 0.372, 0.375, 1.0),
         "Broken silver-grey lateral field"
     )
     underside_color = mix(
         ramp(clouds, 0.24, 0.77),
-        (0.443, 0.461, 0.448, 1.0),
-        (0.641, 0.655, 0.616, 1.0),
+        (0.610, 0.625, 0.610, 1.0),
+        (0.760, 0.770, 0.745, 1.0),
         "Warm pale ventral field"
     )
 
@@ -372,7 +372,7 @@ def make_skin():
     head = inside(y, -0.694, -0.475)
     head_upper = ramp(z, -0.065, 0.037)
     color = mix(
-        mul(mul(head, head_upper), 0.69),
+        mul(mul(head, head_upper), 0.88),
         color, back_color,
         "Dark head"
     )
@@ -409,7 +409,7 @@ def make_skin():
         )
     )
     bridle_z = add(bridle_z, mul(streak_delta, 0.0045))
-    bridle_width = add(0.0052, mul(bridle_t, 0.0074))
+    bridle_width = add(0.0034, mul(bridle_t, 0.0034))
 
     bridle = mul(
         interval(y, -0.683, -0.464, 0.034),
@@ -417,9 +417,9 @@ def make_skin():
     )
     bridle = mul(bridle, ramp(ax, 0.060, 0.100))
     color = mix(
-        mul(bridle, 0.79),
+        mul(bridle, 0.95),
         color,
-        (0.041, 0.047, 0.049, 1.0),
+        (0.020, 0.024, 0.027, 1.0),
         "Mouth-to-flipper stripe"
     )
 
@@ -427,18 +427,18 @@ def make_skin():
     tail_mask = ramp(y, 0.33, 0.578)
     tail_shade = mix(
         ramp(z, -0.106, -0.009),
-        (0.088, 0.102, 0.105, 1.0),
-        (0.037, 0.045, 0.049, 1.0)
+        (0.030, 0.036, 0.039, 1.0),
+        (0.015, 0.018, 0.021, 1.0)
     )
     color = mix(tail_mask, color, tail_shade, "Peduncle and flukes")
 
     fin_color = mix(
         ramp(add(clouds, mul(mottle_delta, 0.35)), 0.25, 0.74),
-        (0.027, 0.032, 0.035, 1.0),
-        (0.061, 0.071, 0.075, 1.0)
+        (0.0115, 0.0135, 0.0150, 1.0),
+        (0.024, 0.029, 0.032, 1.0)
     )
     color = mix(
-        mul(fin_weight, 0.93),
+        mul(fin_weight, 0.98),
         color, fin_color,
         "Dorsal and pectoral pigmentation"
     )
@@ -535,15 +535,15 @@ def make_skin():
     mouth_extent = inside(y, -0.686, -0.669)
     lip_shadow = mul(
         mouth_extent,
-        inside(absolute(mouth_distance), 0.0013, 0.0052)
+        inside(absolute(mouth_distance), 0.0040, 0.0095)
     )
     mouth = mul(
         mouth_extent,
         inside(absolute(mouth_distance), 0.00045, 0.00215)
     )
     color = mix(
-        mul(lip_shadow, 0.48), color,
-        (0.043, 0.047, 0.046, 1.0)
+        mul(lip_shadow, 0.92), color,
+        (0.020, 0.024, 0.026, 1.0)
     )
     color = mix(
         mul(mouth, 0.97), color,
@@ -579,10 +579,9 @@ def make_skin():
         )
     )
 
-    color = mix(
-        mul(socket, 0.54), color,
-        (0.032, 0.038, 0.040, 1.0)
-    )
+    # By hand: a faint paler ring, so that the eye reads from the side.
+    pale_ring = mul(eye_gate, mul(ramp(eye_shape, 1.5, 2.6), inside(eye_shape, 3.6, 7.5)))
+    color = mix(mul(pale_ring, 0.55), color, (0.165, 0.182, 0.185, 1.0))
     color = mix(
         mul(eyelid, 0.88), color,
         (0.013, 0.016, 0.016, 1.0),
@@ -640,26 +639,29 @@ def make_skin():
     )
 
     # Broad, irregular wet-skin sheen.
-    roughness = add(
-        0.281,
-        add(
-            mul(cloud_delta, 0.50),
-            add(
-                mul(mottle_delta, 0.38),
-                mul(sub(fine, 0.5), 0.22)  # by hand: a broken wet film, not one even polish
-            )
-        )
-    )
+    # By hand: an even gloss, with small scattered water beads.
+    bead_cells = node("ShaderNodeTexVoronoi", "Water beads")
+    bead_cells.voronoi_dimensions = '3D'
+    connect(bead_cells.inputs['Vector'], rest)
+    bead_cells.inputs['Scale'].default_value = 78.0
+    bead_split = node("ShaderNodeSeparateXYZ", "Bead variety")
+    connect(bead_split.inputs[0], bead_cells.outputs['Color'])
+    bead_size = add(0.10, mul(bead_split.outputs[1], 0.20))
+    beads = inside(div(bead_cells.outputs['Distance'], bead_size), 0.35, 1.0)
+    beads = mul(beads, ramp(add(bead_split.outputs[0], mul(cloud_delta, 0.9)), 0.60, 0.70))
+    roughness = add(0.205, add(mul(cloud_delta, 0.07), mul(sub(fine, 0.5), 0.03)))
+    roughness = sub(roughness, mul(beads, 0.09))
     roughness = add(roughness, mul(belly, 0.024))
     roughness = add(roughness, mul(scar, 0.115))
     roughness = sub(roughness, mul(eye, 0.155))
     roughness = add(roughness, mul(blowhole, 0.079))
-    roughness = minimum(0.55, maximum(0.095, roughness))
+    roughness = minimum(0.43, maximum(0.095, roughness))
 
     # Small changes in height produce the baked skin normal.
-    height = mul(sub(grain, 0.5), 0.00010)
-    height = add(height, mul(sub(fine, 0.5), 0.00030))
-    height = add(height, mul(mottle_delta, 0.00055))
+    height = mul(sub(grain, 0.5), 0.000043)
+    height = add(height, mul(sub(fine, 0.5), 0.000060))
+    height = add(height, mul(mottle_delta, 0.000050))
+    height = add(height, mul(beads, 0.00065))
     height = sub(height, mul(scar, 0.00029))
     height = sub(height, mul(lip_shadow, 0.00032))
     height = sub(height, mul(mouth, 0.00081))
@@ -987,9 +989,9 @@ pectoral_profiles = [
     (0.026, -0.475, -0.364, 0.0178),
     (0.061, -0.447, -0.334, 0.0144),
     (0.107, -0.405, -0.295, 0.0117),
-    (0.151, -0.355, -0.261, 0.0087),
-    (0.184, -0.308, -0.239, 0.0061),
-    (0.201, -0.268, -0.230, 0.0037)
+    (0.156, -0.350, -0.258, 0.0084),
+    (0.1865, -0.312, -0.2465, 0.0060),
+    (0.2035, -0.288, -0.2575, 0.0038)
 ]
 
 def build_pectoral(sign):
@@ -1066,8 +1068,8 @@ def build_pectoral(sign):
         body.bridge(previous, ring)
         previous = ring
 
-    tip_y = -0.230
-    tx, tz = centerline(tip_y, 0.208)
+    tip_y = -0.272
+    tx, tz = centerline(tip_y, 0.2085)
     tip = body.vertex(
         (sign * (tx - 0.002), tip_y, tz + 0.0008),
         -0.4, 1.0
