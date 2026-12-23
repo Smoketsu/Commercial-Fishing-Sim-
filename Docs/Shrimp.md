@@ -94,14 +94,14 @@ What the screen shows, in [ShrimpView.cs](../Assets/Minnow/Runtime/Heron/ShrimpV
 | Name | Meaning |
 | --- | --- |
 | `scoopShrimp` = 9 | Shrimp drawn in one scoop |
-| `scoop`, `crab`, `circle` | Shapes of a scoop, a crab and a hand's ring. About 1,200, 480 and 240 triangles |
-| `pink`, `shell`, `free`, `hurt` | Colours of the shrimp, the crab, a hand, and a pinched hand |
+| `circle` | Shape of a hand's ring, about 240 triangles |
+| `add`, `free`, `hurt` | Copies a detailed model into the scene, and the colours of a hand and a pinched hand |
 | `table`, `heaps`, `crabs`, `fish`, `rings`, `ringLook` | Everything on the table: two layers of heaps, of which a small box shows only the first, a crab and a small fish for each stray, and a ring for each crew slot |
 | `bench` | The box of shrimp on the gutting or icing bench |
 | `step`, `bed`, `layer` | Metres between two heaps, height of the table's plate, and height of one layer of shrimp |
 | `claws`, `pincers`, `hinge`, `alarm` | The crab's moving parts, the axes its pincers open about, and how far it holds them up and open, 0 to 1. A hand close enough to turn its claws raises them too |
 | `seen` | The stray was drawn in the last frame. Otherwise it appears in place instead of sliding there |
-| `Scoop(parent)` | Adds a loose scoop for the deck |
+| `Heap(parent, at)`, `Scoop(parent)` | Add a heap of shrimp, on the table or a bench and loose on deck |
 | `Show(w, me, yaw, pitch, near)` | One frame: the machines, your crew slot, your camera, and how far to move toward a new place |
 | `heardStrays`, `heardNip` | In SeaTrial.Heron.cs. Strays and pinch of the last frame, so the splash and the slap play once |
 
