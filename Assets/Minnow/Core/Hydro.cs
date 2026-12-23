@@ -41,7 +41,7 @@ namespace Minnow
             const float jet=21.3f;    // Full ahead's jet squared, m2/s2. 4.6 m/s at rest, 1.35 extra at Tin Minnow's top speed.
             if(throttle<=0)return surge+throttle*astern;
             float square=surge*MathF.Abs(surge)+jet*throttle; // Signed, so ahead power first cancels sternway.
-            return MathF.CopySign(MathF.Sqrt(MathF.Abs(square)),square);
+            return MathF.Sign(square)*MathF.Sqrt(MathF.Abs(square));
         }
         public static float Drag(float speed) => -speed*(.085f+.026f*MathF.Abs(speed));
     }
