@@ -42,6 +42,9 @@ namespace Minnow
             }
             mesh.uv=uv;mesh.RecalculateNormals();mesh.RecalculateTangents();
         }
+        CrewCloset closet; // Crew models for the workers, or null for the simple ones.
+        readonly DockHand[] hands=new DockHand[BellShift.Workers];
+        readonly BellShift.Body[] bodies=new BellShift.Body[BellShift.Workers];
         readonly BellShift.Piece[] rig=new BellShift.Piece[BellShift.Limit];
         Vector3[] corners;
         Vector3[] posed;
@@ -95,6 +98,8 @@ namespace Minnow
             shiftView=go.AddComponent<MeshRenderer>();shiftView.sharedMaterials=materials.ToArray();
             cart=Root("Ice trolley audio",P(198,306));
             ice=Voice(cart,"DeckAudio/Ice",92,.28f);
+            var looks=new[]{DockHand.Pusher,DockHand.Signaller,DockHand.Sorter}; // In the order of BellShift's roles.
+            for(int i=0;i<hands.Length;i++)hands[i]=DockHand.Hire(pier,closet,looks[i]);
             PoseShift(0);
         }
         void UpdateShift(V observer)
@@ -109,13 +114,35 @@ namespace Minnow
             cart.position=P(BellShift.Cart(t),306).U()+Vector3.up*1.3f;
             int cycle=(int)(elapsed/BellShift.Period);
             if(cycle!=soundCycle){soundCycle=cycle;if(t<.35f&&ice.clip)ice.Play();}
-            BellShift.Sample(t,rig);
+            BellShift.Sample(t,rig,bodies);
+            PoseHands();
             for(int i=0;i<corners.Length;i++)
             {
                 var b=rig[owners[i]];var u=corners[i];
+                if(b.Who>0&&modelled[b.Who-1])u=Vector3.zero; // Shrunk to a point, so only the crew model shows.
                 posed[i]=(b.Center+b.Right*u.x+b.Up*u.y+b.Forward*u.z).U();
             }
             shiftMesh.vertices=posed;shiftMesh.RecalculateNormals();shiftMesh.RecalculateBounds();
+        }
+        readonly bool[] modelled=new bool[BellShift.Workers]; // Whose crew model is on show.
+        bool lowDetail;                                       // Low graphics.
+        void PoseHands()
+        {
+            for(int i=0;i<hands.Length;i++)
+            {
+                if(hands[i]==null)continue;
+                var b=bodies[i];
+                bool near=modelled[i]=DockHand.Close(Vector3.Distance(eyes.transform.position,P(b.Waist.X,b.Waist.Z).U()),lowDetail);
+                hands[i].Show(near);
+                if(!near)continue;
+                Vector3 At(V chart)=>P(chart.X,chart.Z).U()+Vector3.up*chart.Y; // Chart point in the world.
+                var face=Quaternion.LookRotation(b.Facing.U());
+                var back=At(b.Chest)-At(b.Waist);                                // Waist to chest.
+                float lean=Vector3.Angle(Vector3.up,back);
+                hands[i].Take(new DockHand.Pose{Hip=At(b.Waist),Body=face*Quaternion.Euler(lean,0,0),StandingHip=BellShift.Hip,Feet=face,
+                    LeftFoot=At(b.LeftFoot),RightFoot=At(b.RightFoot),LeftHand=At(b.LeftHand),RightHand=At(b.RightHand),
+                    LeftHolds=b.LeftHolds,RightHolds=b.RightHolds,Look=i==2?24:-lean*.5f}); // The sorter looks at the boxes.
+            }
         }
     }
 }
