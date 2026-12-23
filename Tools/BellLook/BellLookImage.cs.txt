@@ -1,0 +1,88 @@
+#if UNITY_EDITOR
+using System.Collections;
+using System.IO;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using static Minnow.BellWater;
+
+namespace Minnow
+{
+    /// <summary>Photographs Bell Bank's coast by day and the night return. Local only, never committed. Set MINNOW_BELL_OUT to the picture folder.</summary>
+    public sealed class BellLookImage
+    {
+        const int W=1920,H=1080;                                        // Picture size in pixels.
+        static readonly BindingFlags Any=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
+        static void Set(BellPractice b,string field,object value)=>typeof(BellPractice).GetField(field,Any).SetValue(b,value); // Sets a private field.
+
+        [UnityTest,Timeout(600000)]
+        public IEnumerator CoastAndNight()
+        {
+            string folder=System.Environment.GetEnvironmentVariable("MINNOW_BELL_OUT");
+            if(string.IsNullOrEmpty(folder))Assert.Ignore("Set MINNOW_BELL_OUT.");
+            Directory.CreateDirectory(folder);
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/MinnowGenerated/BellBank.unity",new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var b=Object.FindFirstObjectByType<BellPractice>();
+            var cam=b.eyes;
+            var rt=new RenderTexture(W,H,24,RenderTextureFormat.ARGB32);
+            var image=new Texture2D(W,H,TextureFormat.RGB24,false);
+            cam.targetTexture=rt;
+            void Save(string name)
+            {
+                var old=RenderTexture.active;RenderTexture.active=rt;
+                image.ReadPixels(new Rect(0,0,W,H),0,0);image.Apply(false);RenderTexture.active=old;
+                File.WriteAllBytes(Path.Combine(folder,name+".png"),image.EncodeToPNG());
+            }
+            for(int i=0;i<120;i++)yield return null;                    // Let the sky, sea and exposure settle.
+            // By day. Name, eye east, north and height, target east, north and height in metres, half the horizontal view in radians. The same as Tools/BellLook.
+            var shots=new (string,float,float,float,float,float,float,float)[]{
+                ("1-arrival",345,300,3,180,308,20,.56f),("2-quay-close",238,297,3.2f,185,303,6,.62f),("3-fjord",470,520,3,60,360,85,.62f),
+                ("4-teeth-far",560,585,3,870,830,14,.33f),("5-teeth-near",752,762,3,872,832,17,.52f),("6-island",600,560,3,850,420,8,.55f),
+                ("7-east-head",1260,470,3,1500,150,10,.55f),("8-home-from-sea",1100,700,3,60,330,90,.42f)};
+            float fov=cam.fieldOfView;                                  // Put back before the night.
+            b.enabled=false;                                            // The camera stays where it is put.
+            foreach(var s in shots)
+            {
+                cam.transform.position=P(s.Item2,s.Item3).U()+Vector3.up*s.Item4;
+                cam.transform.LookAt(P(s.Item5,s.Item6).U()+Vector3.up*s.Item7);
+                cam.fieldOfView=2*Mathf.Rad2Deg*Mathf.Atan(Mathf.Tan(s.Item8)*H/W);
+                for(int i=0;i<45;i++){b.SendMessage("Weather");yield return null;} // Clouds are drawn for one frame at a time.
+                Save("coast-"+s.Item1);
+            }
+            cam.fieldOfView=fov;b.enabled=true;
+            // By night. Name, boat east and north, heading, outside camera, full fog.
+            var nights=new (string,float,float,float,bool,bool)[]{
+                ("1-start-outside",0,0,0,true,false),("2-start-helm",0,0,0,false,false),("3-start-outside-fog",0,0,0,true,true),("4-start-helm-fog",0,0,0,false,true),
+                ("5-buoy",1040,672,240,true,false),("6-buoy-fog",1040,672,240,true,true),("7-quay-helm",303.32f,321.45f,220.5f,false,false),("8-quay-outside",303.32f,321.45f,240,true,false)};
+            foreach(var n in nights)
+            {
+                b.StartNightReturn();
+                if(n.Item2!=0)
+                {
+                    var at=P(n.Item2,n.Item3);                          // Moves only this throwaway trip's boat.
+                    Set(b,"safe",at);
+                    b.ship.body.position=at.U()+Vector3.up*.8f;b.ship.body.rotation=Quaternion.Euler(0,n.Item4,0);
+                }
+                Set(b,"external",n.Item5);Set(b,"fog",n.Item6);Set(b,"mist",n.Item6?1f:0f);
+                for(int i=0;i<150;i++)yield return null;
+                Save("night-"+n.Item1);
+                b.SendMessage("ResetPier");
+                yield return null;
+            }
+            // Straight back from a foggy night, the pier must be clear.
+            for(int i=0;i<5;i++)yield return null;
+            b.StartNightReturn();Set(b,"fog",true);Set(b,"mist",1f);
+            for(int i=0;i<30;i++)yield return null;
+            b.SendMessage("ResetPier");
+            for(int i=0;i<5;i++)yield return null;
+            Save("night-9-back-at-the-pier");
+            cam.targetTexture=null;
+            Object.Destroy(rt);Object.Destroy(image);
+        }
+    }
+}
+#endif

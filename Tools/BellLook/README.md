@@ -22,3 +22,7 @@ Copy this folder to your own disk, then:
 | `sun`, `Fog` | Direction to the sun, and haze length in metres |
 | `z`, `id` | Distance and triangle of each pixel |
 | `dep`, `S`, `R` | Shadow picture, its width in pixels, and half the width it covers in metres |
+
+## The same views in Unity
+
+`BellLookImage.cs.txt` photographs the eight views by day and the night return in the generated Bell Bank scene. Copy it to `Assets/Minnow/PlayTests/BellLookImage.cs` in a throwaway checkout, set `MINNOW_BELL_OUT` to a picture folder, and run the play test `Minnow.BellLookImage` with a visible Game view.
