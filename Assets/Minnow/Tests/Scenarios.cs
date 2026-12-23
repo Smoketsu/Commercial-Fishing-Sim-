@@ -202,12 +202,18 @@ namespace Minnow
                 foreach(float past in new[]{-island.X-2,-2,0,.5f,3}) // Metres past the island's middle. The first is in open water.
                     Falls(f,island.Center+new V(side,0,-past),p=>p.Z>island.Center.Z);
                 // Past 32 m it comes back by itself, also when it reaches that on the tick it comes down on land.
-                var at=island.Center-V.UnitZ*2;               // Where it falls, 2 m past the middle.
-                f=Alongside(at+V.UnitZ*(32.1f-Deck.Ladder.Z)-V.UnitX*Deck.Ladder.X,.8f);
-                var w=new Watch();w.Join(1);
-                w.Line=new Ring{State=RingMode.Flying,Point=at};
-                for(int t=0;t<500;t++)w.Tick(new Command[6],f,f,sea);
-                Check(w.Line.State==RingMode.Rack,$"Ring that fell on land 32.1 m off stays out at {w.Line.Point}");
+                foreach(float past in new[]{2,island.X-.1f})  // Metres past the island's middle. The last is .1 m inside its far shore.
+                {
+                    var at=island.Center-V.UnitZ*past;        // Where it falls.
+                    f=Alongside(at+V.UnitZ*(32.1f-Deck.Ladder.Z)-V.UnitX*Deck.Ladder.X,.8f);
+                    var w=new Watch();w.Join(1);
+                    w.Line=new Ring{State=RingMode.Flying,Point=at};
+                    w.Tick(new Command[6],f,f,sea);
+                    // Rounding can work a ring round from the far shore in time, so look at the splash too.
+                    Check(w.Line.Point.Z>island.Center.Z,$"Ring that fell {past} m past the middle comes out on the far side at {w.Line.Point}");
+                    for(int t=0;t<500;t++)w.Tick(new Command[6],f,f,sea);
+                    Check(w.Line.State==RingMode.Rack,$"Ring that fell on land 32.1 m off, {past} m past the middle, stays out at {w.Line.Point}");
+                }
             }
             // Just in over the long side of a quay, 10 m along it from the ladder, it slips into the water beside it.
             var quay=InletShore.Land[5];
