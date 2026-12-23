@@ -333,6 +333,7 @@ namespace Minnow
                 string alert=reviewing?"PIER PREVIEW   /   ESC CLOSE":latest.Risk.Water.Alarm?"BILGE ALARM":
                     latest.Risk.Alert?"SQUALL. HOLD Q TO BRACE":null;
                 for(int i=0;i<6;i++)if(latest.At(i).Id!=0 && Danger.Wet(latest.At(i).Mode))alert="CREW OVERBOARD";
+                chart.Birds=reviewing?default:BirdsNow;chart.BirdTick=latest.Tick;
                 chart.Solo=!reviewing && CanDraw;chart.Track=chart.Solo?sim.Path:null;
                 var here=Region.Now.Id; // The boat's own region, put back after drawing.
                 try

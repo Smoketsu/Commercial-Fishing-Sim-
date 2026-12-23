@@ -60,8 +60,12 @@ namespace Minnow
         public static V Shelf(int i)
         {
             var roof=Array.Find(Deck.Blocks,b=>b.Name=="Roof" || b.Name=="House roof");
-            float x=(i-(Keepers-1)*.5f)*MathF.Min(1,(roof.Size.X-.6f)/Keepers); // Across her, metres from the roof's middle.
-            var at=roof.Centre+new V(x,roof.Size.Y/2,.4f-roof.Size.Z/2);
+            float half=(Keepers-1)*.5f*MathF.Min(1,(roof.Size.X-.6f)/Keepers),port=roof.Centre.X-half,starboard=roof.Centre.X+half; // The row's middle to its ends, and those ends.
+            V at=roof.Centre+new V(0,roof.Size.Y/2,.4f-roof.Size.Z/2),climb=Lookout.Edge; // climb: where the lookout steps onto the roof.
+            if(climb.Z<at.Z)                         // They walk forward past the row, so it leaves them 0.9 m.
+                if(climb.X<at.X)port=MathF.Max(port,climb.X+.9f);
+                else starboard=MathF.Min(starboard,climb.X-.9f);
+            at.X=port+(starboard-port)*i/(Keepers-1);
             if(Deck.Boat==Boat.Northbound)at.Y=5.93f;    // Her solid block also covers the masts. This is the roof as drawn.
             return at;
         }

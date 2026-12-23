@@ -84,7 +84,7 @@ The host decides everything and sends the piece at each change, once a second, a
 | `Pieces`, `Swing`, `Dip` | Straight pieces in the rope (8), seconds from the water to the deck (0.7), and metres a dive takes it under (0.7) |
 | `near`, `from`, `under` | Where the piece is drawn, where its swing aboard began, and how far it is pulled under |
 | `flight`, `speed` | The hook as each screen flies it, and its speed |
-| `Protocol` | 316, commercial 317, test company 320, practices 318 to 325. Everybody needs the same build |
+| `Protocol` | 326, commercial 327, test company 330, practices 328 to 335. Everybody needs the same build |
 
 ## Tests
 

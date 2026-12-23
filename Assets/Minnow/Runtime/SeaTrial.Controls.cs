@@ -117,7 +117,7 @@ namespace Minnow
             if(OrderInput(mouse,self)) {CancelPass();saleHeld=0;return;}
             if(!ClearInput(self,k,mouse) && mouse!=null)
             {
-                Vector2 delta=mouse.delta.ReadValue()*sensitivity;
+                Vector2 delta=mouse.delta.ReadValue()*sensitivity*GlassSpeed;
                 yaw=Mathf.Repeat(yaw+delta.x,360);turned+=Time.unscaledDeltaTime;
                 if (exterior) orbitHeight=Mathf.Clamp(orbitHeight-delta.y,10,69);
                 else pitch=Mathf.Clamp(pitch-delta.y,-83,83);
@@ -127,6 +127,7 @@ namespace Minnow
             DamageInput(k,self);
             if(returnClock.Active) return;
             if(SkiInput(self,k,mouse))return;
+            if(LookoutInput(self,k,mouse))return;
             if(JunkInput(k))return;
             if(ViceInput(self,k)) return;
             if(board!=null && board.Lines!=0 && (self.Mode==Mode.Deck || self.Mode==Mode.Helm))
@@ -259,6 +260,7 @@ namespace Minnow
             eyeHeight=Mathf.MoveTowards(eyeHeight,target,Time.deltaTime*4.2f);
             eyes.transform.SetPositionAndRotation(s.World(f).U()+up*eyeHeight,tilt*Quaternion.Euler(pitch,yaw,0));
             FrameFishing(s);
+            GlassView(s);
         }
         int oceanMode;
         static readonly string[] oceanNames={"Tuned","Stock","Water only","Wake only","No displacement"};
