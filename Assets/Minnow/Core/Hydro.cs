@@ -30,6 +30,19 @@ namespace Minnow
             float fade=Math.Clamp((6.5f-surge)/3f,0,1);
             return 1+boost*power*fade*fade*(3-2*fade);
         }
+        // Water speed past the rudder, m/s. RudderForce times this is the push that turns the boat.
+        // surge: the boat's own speed ahead, m/s. Negative when she moves astern.
+        // throttle: the lever, -1 to 1. Ahead, the propeller throws water straight at the rudder, so a burst swings
+        // a slow boat. A propeller's jet and the boat's speed add as squares, so the jet matters less as she speeds up.
+        // Astern the jet goes the other way and the rudder stays weak.
+        public static float RudderFlow(float surge,float throttle)
+        {
+            const float astern=1.35f; // Flow taken away by full astern, m/s.
+            const float jet=21.3f;    // Full ahead's jet squared, m2/s2. 4.6 m/s at rest, 1.35 extra at Tin Minnow's top speed.
+            if(throttle<=0)return surge+throttle*astern;
+            float square=surge*MathF.Abs(surge)+jet*throttle; // Signed, so ahead power first cancels sternway.
+            return MathF.Sign(square)*MathF.Sqrt(MathF.Abs(square));
+        }
         public static float Drag(float speed) => -speed*(.085f+.026f*MathF.Abs(speed));
     }
 }

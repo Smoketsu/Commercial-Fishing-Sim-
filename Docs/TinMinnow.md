@@ -14,7 +14,7 @@ Branch `feature/0.5-tin-minnow` starts at published 0.4 crew commit `c290986`. I
 | Place | Check |
 | --- | --- |
 | Wheelhouse | Enter the central doorway. The port switch operates the deck flood. Approach the paper chart on the left to read the distance and bearing back to the trial origin. This is a passive readout. |
-| Helm | Take the wheel with **E**. Use **W/S** and **A/D**. The three needles indicate absolute surge speed up to 20 knots, rudder and absolute throttle. The lever distinguishes ahead from astern. **C** toggles the exterior camera. Move the mouse to orbit and change elevation. |
+| Helm | Take the wheel with **E**. Use **W/S** and **A/D**. The three needles indicate absolute surge speed up to 20 knots, rudder and absolute throttle. The lever distinguishes ahead from astern. Coasting slowly she barely answers the wheel, so turn it and give a short burst ahead to swing her. **C** toggles the exterior camera. Move the mouse to orbit and change elevation. |
 | Ice chest | Stand beside the teal chest just aft of the wheelhouse on the port side. **E** operates the lid. The hinge opens outboard to keep the aisle clear. |
 | Rails | Three numbered sockets per side. The six matching floor outlines mark box footprints. Walk between them with the existing loose tote. Use **F** when another prompt takes precedence. |
 | Service access | Stand at the yellow square in the aft center aisle and press **E**. The plate slides forward under the deck. Inspect the port engine and orange starboard bilge pump through the fixed grate. Cross it while open. Any free crew member can close it. |

@@ -23,7 +23,7 @@ namespace Minnow
             WinchRescue,NetHelmRelease,NetMarkerReturn,WinchFeedback,NetPairCycle,NetCatchTrip,NetScriptedSet,NetBellBank,NetSlowClose,NetCutAndSpare,NetHands,NetMessyDeck,NetFullBoxes,NetHerringStock,NetPurchase,
             ThreatPacing,ThreatWaitsForSquall,ThreatAndSquall,SharksAtTheNet,SharksEvaded,SharksScriptedSet,
             VoiceDevices,VoiceContinuity,
-            LaunchControl,PropWash,WakeContinuity,WetShoulder,
+            LaunchControl,RudderBurst,PropWash,WakeContinuity,WetShoulder,
             MarineSpeed,MarineDrive,MarineAlarm,HelmRelief,BusyDeck,
             HeronWalk,HeronOverboard,HeronFishing,HeronTrouble,HeronDrill,HeronTrawling,HeronDeckFish,HeronStability,HeronPurchase,QuayWalk,QuayEdge,DisplayWalk,
             IceStraitChart,IceStraitShelter,IceStraitFish,IceStraitRegion,IceStraitShapes,

@@ -530,7 +530,7 @@ namespace Minnow
                     float surge=V.Dot(velocity,fore),sway=V.Dot(velocity,right);
                     force+=fore*(throttle*HeronHull.Thrust+Hydro.Drag(surge)*HeronHull.DragScale*dry
                         -(net?surge*MathF.Abs(surge)*HeronHull.NetDrag*dry:0))-right*(sway*(1.3f+.4f*MathF.Abs(sway))*dry);
-                    Push(at-fore*HeronHull.SternArm,-right*(rudder*(surge+throttle*1.35f)*HeronHull.RudderForce));
+                    Push(at-fore*HeronHull.SternArm,-right*(rudder*Hydro.RudderFlow(surge,throttle)*HeronHull.RudderForce));
                     torque.Y-=spin.Y*dry*HeronHull.YawDamping;
                     if(t==0)spin.Z=push;
                     velocity+=force/dry*dt;

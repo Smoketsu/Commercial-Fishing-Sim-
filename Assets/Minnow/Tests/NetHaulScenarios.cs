@@ -53,7 +53,7 @@ namespace Minnow
                         if(openIce)W.Act(1,ActionKey.OpenIce,Hull);
                     }
                     speed+=(W.Throttle*13900/6400+Hydro.Drag(speed))*Motor.Dt;
-                    float rate=W.Rudder*speed/17;heading+=rate*Motor.Dt;
+                    float rate=W.Rudder*speed/14.3f;heading+=rate*Motor.Dt;
                     var turn=Quaternion.CreateFromAxisAngle(V.UnitY,heading);var v=V.Transform(V.UnitZ*speed,turn);
                     var next=new Frame(Hull.Origin+v*Motor.Dt,turn,v,V.UnitY*rate,Hull.Origin);
                     W.Tick(keys,Hull,next,sea);Hull=next;Kit.Step(next);
