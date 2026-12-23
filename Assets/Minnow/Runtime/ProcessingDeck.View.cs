@@ -74,7 +74,7 @@ namespace Minnow.Processing
                     cleats[i] = Model("cleats", machine, Vector3.zero);
                     lamp[i] = Bar("stop/FFBB37", machine, new Vector3(.42f, .45f, -.32f), new Vector3(.1f, .1f, .1f));
                     var audio = motors[i] = machine.gameObject.AddComponent<AudioSource>();
-                    audio.clip = Resources.Load<AudioClip>("DeckAudio/Winch");
+                    audio.clip = Resources.Load<AudioClip>("DeckAudio/WinchRun");
                     audio.loop = true;
                     audio.spatialBlend = .85f;
                     audio.volume = 0;
@@ -434,7 +434,7 @@ namespace Minnow.Processing
                 }
                 var wrist = deck.InverseTransformPoint(grasp[k].Grasp(deck.TransformPoint(held), deck.TransformDirection(ahead),
                     deck.TransformDirection(thumb), .034f, holding || grip ? .85f : .35f, deck.TransformPoint(start)));
-                var cuff = Vector3.MoveTowards(wrist, start, .1f); // the sleeve begins over the glove's cuff
+                var cuff = Vector3.MoveTowards(wrist, start, Mathf.Min(.1f, Vector3.Distance(wrist, start) * .5f)); // the sleeve begins over the glove's cuff, and keeps at least half the forearm
                 arm.localPosition = (start + cuff) * .5f;
                 var d = cuff - start;
                 arm.localRotation = Quaternion.LookRotation(d);
