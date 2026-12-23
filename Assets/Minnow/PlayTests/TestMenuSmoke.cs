@@ -212,6 +212,10 @@ namespace Minnow
                 Assert.That(Region.Now.Id,Is.EqualTo(RegionId.NeedleSound));
                 var coast=GameObject.Find("Needle Sound");
                 Assert.That(coast,Is.Not.Null,"her coast is there");
+                Assert.That(coast.GetComponentsInChildren<Light>().Length,Is.GreaterThan(5),"her quay is lit");
+                var floods=GameObject.Find("Deck floods"); // Both deck lamps of the boat.
+                Assert.That(floods,Is.Not.Null,"deck lights are on from the start");
+                Assert.That(floods.GetComponentsInChildren<Light>(true),Has.Length.EqualTo(2).And.All.Matches<Light>(l=>l.isActiveAndEnabled),"and both lamps shine");
                 Assert.That(((Watch)Field("sim").GetValue(trial)).Fitted,Is.EqualTo(RailKit.Longline));
                 Assert.That(Vector3.Distance(trial.vessel.body.position,Harbor.Berth.U()),Is.LessThan(8),"afloat at the quay");
                 var needle=NeedleSound.Map.Stacks[0];
