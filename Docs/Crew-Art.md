@@ -89,27 +89,6 @@ A mesh is named `slot_item~Set`. `Set` is the group of textures and the material
 
 A new head part shares textures with the others in its set, so bake that whole set again.
 
-## Keeping every choice to one standard
-
-| Setting | Where | What it does |
-|---|---|---|
-| `scalp(a, up, off)` | `heads.py` | Point on the head to root hair at. `a` degrees round from the front, `up` degrees above the middle, `off` metres off the skin |
-| `hang(B, rng, a, up, l, flick, th)` | `heads.py` | One hanging lock: `B` the hair being built, `rng` its random numbers, `l` length, `flick` how far the end kicks out, `th` thickness |
-| `mid` in `souwester`, `.030` in `goggles` | `heads.py` | Room left under those hats for the fullest hair. Hair that stands further off the head than `shaggy` will poke through |
-| `base(x, y)` in `captain` | `heads.py` | Lower edge of the cap. Raise it if new eyebrows disappear under the peak |
-| `scatter(v, f, gap, seed)`, `print_on(v, flowers, size)` | `sculpt.py` | Shirt flowers, laid flat on the cloth. `v`, `f` the mesh, `gap` least distance apart, `seed` which layout, `size` half a flower in metres |
-| `rear(b, out, L, up)` | `bodies.py` | Back pockets and seam. `b` the body, `out` its parts, `L` the trousers, `up` top of the seam |
-| `mend(bad, ids)` | `build.py` | Fills pixels the bake missed. `bad` those pixels, `ids` which part owns each one, so colours never leak between parts. `python build.py check` tests it |
-| `SEAT` | `bodies.py` | Folds on the back of trousers and shorts, as `LEGS` is for the front |
-| `cuff` in `boots` | `sculpt.py` | How far the pale band sits below the boot's top, in metres |
-| `worn_low` in `surface` | `paint.py` | False on headgear, which stays clean. Clothes get dirtier towards the deck |
-
-After changing hair, eyes or a hat, look at the pairs together, from the front and the back:
-
-       python sheet.py parts.pkl pairs.png eyes=fierce,nose=bulb,mouth=grin,hair=shaggy,hat=goggles --turn 150
-
-`parts.pkl` holds a dictionary from (slot, item) to that function's `out`.
-
 ## Known limits
 
 - First-person hands are still the old gloves and sleeves.

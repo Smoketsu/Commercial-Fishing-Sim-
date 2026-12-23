@@ -86,9 +86,9 @@ def drape(L, xz, n=24, back=False):
     return [q for q in (front(L, a[0], a[2], back) for a in c) if q is not None]
 
 
-def crease(L, xz, r, k, ridge=False, back=False):
-    """Fold line on the cloth. r: thickness in the middle. ridge: raise instead of press in. back: on the back instead of the front."""
-    q = drape(L, xz, 12, back); w = np.sin(np.linspace(.12, math.pi - .12, len(q))) * r * .55
+def crease(L, xz, r, k, ridge=False):
+    """Fold line on the cloth. r: thickness in the middle. ridge: raise instead of press in."""
+    q = drape(L, xz, 12); w = np.sin(np.linspace(.12, math.pi - .12, len(q))) * r * .55
     for a, b, u, v in zip(q, q[1:], w, w[1:]): (L.add if ridge else L.cut)(cone(a, b, max(u, .001), max(v, .001)), k)
 
 
@@ -178,37 +178,19 @@ def glove(out, tag, w, way, palm, fat, S, r, bones):
     R = Lump(w - .16, w + .16, .0034); R.add(ring(w + way * .012, way, .066 * g, .012, 1.8), .004); solid(out, "grips" + tag, R, "grip", .5)     # handling gloves are on
 
 
-def scatter(v, f, gap, seed):
-    """Spread flowers evenly over a mesh. gap: least distance between two. Returns the middle of each, its two directions on the cloth and its turn."""
-    rng = np.random.default_rng(seed); n = np.zeros_like(v); w = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
-    for i in range(3): np.add.at(n, f[:, i], w)              # n: which way the cloth faces at each point
-    free, got = rng.permutation(len(v)), []
-    while len(free): i = free[0]; got.append(i); free = free[np.linalg.norm(v[free] - v[i], axis=1) > gap]
-    ax = [frame(np.cross(n[i], (.3, 1, .2)), n[i])[:2] for i in got]; return v[got], np.array(ax), rng.uniform(0, 6.28, len(got))
-
-
-def print_on(v, flowers, size):
-    """Aloha print at points v: how far inside a petal (t), a leaf (u) and the flower's middle (cx) each one is, below 0 outside. size: metres across half a flower."""
-    c, ax, spin = flowers; best = dict(t=np.full(len(v), -9.0), u=np.full(len(v), -9.0), cx=np.full(len(v), -9.0))
-    for c_, a_, s_ in zip(c, ax, spin):
-        near = np.nonzero(np.abs(v - c_).max(1) < size * 2)[0]; d = v[near] - c_; r = np.linalg.norm(d, axis=1) / size; a = np.arctan2(d @ a_[1], d @ a_[0]) + s_
-        for k, q in dict(t=.78 + .22 * np.cos(5 * a) - r, u=.78 + .60 * np.cos(2 * a + 1.2) - r, cx=.27 - r).items(): best[k][near] = np.maximum(best[k][near], q)
-    return best
-
-
-def boots(out, x0, top, size=1.0, slim=1.0, turn=24, cuff=.055):
-    """Rubber boots. x0: half the distance between the feet. top: height of the shaft. size: foot. slim: shaft thickness. turn: toes out, degrees. cuff: how far the pale band sits below the top."""
+def boots(out, x0, top, size=1.0, slim=1.0, turn=24):
+    """Rubber boots. x0: half the distance between the feet. top: height of the shaft. size: foot. slim: shaft thickness. turn: toes out, degrees."""
     for s, tag in ((1, ".L"), (-1, ".R")):
         T, U, C = (Lump((min(0, s * .42), -.42, -.03), (max(0, s * .42), .2, hi), .0042) for hi in (top + .08, .14, top + .08)); g = size
         a = math.radians(turn) * s; fx, fy = math.sin(a), -math.cos(a); d = A(fx, fy, 0); ank = min(.14, top * .55)
         at = lambda u, z: (s * x0 + fx * u * g, .01 + fy * u * g, z)
         T.add(cone(at(0, top), at(0, ank), .104 * slim, .088 * slim), .03).add(cone(at(0, .10), at(.150, .090), .090 * g, .096 * g), .06).add(ball(at(.175, .090), (.108 * g, .108 * g, .084)), .035)
         for z, tw in ((ank + .030, .25), (ank + .065, -.18)): T.add(ring(at(0, z), (tw * fx, tw * fy + .1, 1), .086 * slim, .013), .024)     # ankle folds
-        C.add(ring(at(0, top - cuff), (0, 0, 1), .101 * slim, .018, 1.6), .004)                       # turned-down top
-        C.add(ring(at(.172, .062), (0, 0, 1), .103 * g, .015, 1.8), .004)                    # rubber bumper round the toe
+        C.add(ring(at(0, top - .055), (0, 0, 1), .101 * slim, .013, 1.9), .004)                       # turned-down top
+        C.add(ring(at(.172, .062), (0, 0, 1), .103 * g, .010, 2.4), .004)                    # rubber bumper round the toe
         U.add(cone(at(-.030, .018), at(.175, .018), .108 * g, .121 * g), .02); U.cut(box(at(.055, -.004), (.20, .020, .020), .004, frame(d, (0, 0, 1))), .004)
         for u in np.arange(.10, .27, .034): U.cut(box(at(u, -.006), (.20, .0065, .016), .003, frame(d, (0, 0, 1))), .003)
-        T.keep(lambda x, y, z: np.maximum(.02 - z, z - top) + 0 * x + 0 * y, .008); T.cut(ball(at(0, top + .01), (.092 * slim, .092 * slim, .045)), .006); C.keep(lambda x, y, z: .035 - z + 0 * x + 0 * y, .004)          # open at the top
+        T.keep(lambda x, y, z: .02 - z + 0 * x + 0 * y, .01); C.keep(lambda x, y, z: .035 - z + 0 * x + 0 * y, .004)
         U.keep(lambda x, y, z: np.maximum(.001 - z, z - .046) + 0 * x + 0 * y, .008)
         solid(out, "boots" + tag, T, "boot", .8); solid(out, "bootband" + tag, C, "bootband", .4); solid(out, "soles" + tag, U, "sole", .4)
 
