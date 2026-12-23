@@ -324,6 +324,7 @@ def main(script, folder, name, budget, size):
     graph = bpy.context.evaluated_depsgraph_get()            # scene with modifiers applied
     parts = []                                               # plain mesh copies in world space
     pivots = {}                                              # moving part's name -> its origin in metres
+    places = {}                                              # parts baked standing apart -> where they belong
     for item in list(scene.objects):
         if item.type not in {"MESH", "CURVE", "SURFACE", "FONT"} or item.hide_render:
             continue
@@ -338,6 +339,8 @@ def main(script, folder, name, budget, size):
         parts.append(bpy.data.objects.new(item.name, mesh))
         if item.name.startswith(MOVING):
             pivots[item.name[len(MOVING):]] = item.matrix_world.translation.copy()
+            if "place" in item:                              # e.g. a second pose that shares the origin
+                places[item.name[len(MOVING):]] = Vector(item["place"])
             mark = mesh.attributes.new(item.name, "BOOLEAN", "FACE")     # survives joining, for detach()
             mark.data.foreach_set("value", [True] * len(mesh.polygons))
     if len(parts) == len(pivots):
@@ -378,10 +381,15 @@ def main(script, folder, name, budget, size):
         detach(body, pivots)
         for part in body.children:
             part.select_set(True)
+            if part.name in places:
+                part.location = places[part.name]
     # These axes bring Blender's front (-Y) into Unity as forward (+Z), at scale 1 with no rotation.
     bpy.ops.export_scene.fbx(filepath=str(folder / f"{name}.fbx"), use_selection=True, object_types={"MESH"},
                              axis_forward="-Z", axis_up="Y", bake_space_transform=True,
                              apply_scale_options="FBX_SCALE_ALL", mesh_smooth_type="FACE", use_tspace=True)
+    for part in body.children:                               # photographed apart, as it was baked
+        if part.name in places:
+            part.location = pivots[part.name]
     photograph(low, high, folder)
     size_m = high - low                                      # width, depth and height in metres
     (folder / "stats.json").write_text(json.dumps({
