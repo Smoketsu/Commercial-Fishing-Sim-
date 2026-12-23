@@ -2,12 +2,14 @@ using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 using UnityEngine.SceneManagement;
 
 namespace Minnow.Editor
 {
     /// <summary>
-    /// Stops every player build that would pack a Sea Trial scene generated before a model or a coast's textures were added.
+    /// Stops every player build that would pack a Sea Trial or packing practice scene generated before a model or a coast's textures were added.
     /// </summary>
     sealed class SceneAgeCheck : IProcessSceneWithReport
     {
@@ -15,12 +17,18 @@ namespace Minnow.Editor
         // Unity calls this for each scene it packs. scene: that scene. report: the build, or null when only entering Play mode.
         public void OnProcessScene(Scene scene,BuildReport report)
         {
-            if(report==null)return;                              // SeaTrial.Awake refuses in Play mode.
+            if(report==null)return;                              // SeaTrial.Awake and ProcessingDeck.Awake refuse in Play mode.
+            foreach(var practice in scene.GetRootGameObjects().SelectMany(root=>root.GetComponentsInChildren<Processing.ProcessingDeck>(true)))
+                if(!practice.HasGlove)
+                    throw new BuildFailedException("Generate the packing practice again. "+scene.path+" has no WorkGlove.");
             foreach(var trial in scene.GetRootGameObjects().SelectMany(root=>root.GetComponentsInChildren<SeaTrial>(true)))
             {
                 string missing=trial.view.MissingGear();         // Models this scene was generated without.
                 if(missing!=null)
                     throw new BuildFailedException("Generate Sea Trial again. "+scene.path+" has no "+missing+".");
+                // Off in a project last generated before the graphics levels. Low would then draw at full size without a word.
+                if(!(GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset hd) || !hd.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.enabled)
+                    throw new BuildFailedException("Generate Sea Trial again. The project can't draw a smaller picture for Low and Medium graphics.");
                 foreach(var region in new[]{RegionId.WhiteShelf,RegionId.TheSounding})
                     if(!Painted(region))
                         throw new BuildFailedException("Generate Sea Trial again. The textures of "+region+" are missing or incomplete.");

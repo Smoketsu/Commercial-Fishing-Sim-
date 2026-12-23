@@ -128,7 +128,7 @@ namespace Minnow.Editor
             }
             foreach(var part in Parts)
                 part.Replaced=part.Models.Count>0 || part.Name=="Scale and ice" || part.Name=="Hose • ropes • fasteners" ||
-                    part.Name=="Quay stops" || part.Name=="Rescue ladder";
+                    part.Name=="Quay stops" || part.Name=="Rescue ladder" || part.Name=="Village rooms • plain";
         }
     }
 }

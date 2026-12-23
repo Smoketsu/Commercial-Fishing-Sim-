@@ -42,7 +42,7 @@ namespace Minnow
 
         const string Fixed = "Fixed";           // Shore and seabed mesh group.
         const string Floating = "Floating";     // Water-following mesh group.
-        const float Deck = .65f;                 // Fixed deck elevation, m.
+        public const float Deck = .65f;                 // Fixed deck elevation, m.
         const float FloatDeck = .5f;             // Floating deck elevation, m.
         const float Bed = -9f;                   // Pier pile termination, m.
         const float Turn = 2f * PI;              // Full rotation, radians.
@@ -2124,7 +2124,9 @@ namespace Minnow
         {
             V p = o + f * .037f; // Frame plane, m.
             Panel(White, p, u * (w * .5f), Y * (h * .5f), f);
-            Panel(Glass, p + f * .013f, u * (w * .5f - .063f),
+            // About a third of the windows have a light on, so the town shows in the dark.
+            bool lit = ((int)Floor(o.X * 1.7f) * 31 + (int)Floor(o.Y * 1.3f) * 7 + (int)Floor(o.Z * 1.7f) * 17 & 1023) % 3 == 0;
+            Panel(lit ? Lamp : Glass, p + f * .013f, u * (w * .5f - .063f),
                   Y * (h * .5f - .069f), f);
 
             if (rich)

@@ -40,7 +40,8 @@ def sample(t=46,pos=(-76,1.68,50),direction=(-1.,0.,-.44),sky=0,stop=500,simple=
 mist=sample()
 assert .12<mist.max()<=.611 and np.mean(abs(mist-sample(52)))>.005
 assert np.array_equal(mist,sample())
-for params in [dict(stop=3),dict(simple=1),dict(storm=1),dict(pos=(0,2,-96),direction=(0,0,1))]:
+assert np.array_equal(mist,sample(simple=1)) # Low graphics must hide as much as High.
+for params in [dict(stop=3),dict(storm=1),dict(pos=(0,2,-96),direction=(0,0,1))]:
     assert not sample(**params).any(),params
 for simple in [0,1]:
     args=dict(pos=(0,30,0),direction=(-1,.4,0),simple=simple)

@@ -367,7 +367,7 @@ namespace Minnow
                 case Page.Settings:
                     if(tab==0)KeyOptions();
                     else if(tab==1){panelScroll=GUILayout.BeginScrollView(panelScroll);ComfortOptions();GUILayout.EndScrollView();}
-                    else DeckOptions();
+                    else {DeckOptions();GUILayout.Label("The Sounding's map: © OpenStreetMap contributors and Overture Maps Foundation (openstreetmap.org/copyright). Heights: U.S. Geological Survey, and Terrain Tiles.");}
                     break;
             }
             if(menuPage!=Page.Settings)GUILayout.EndScrollView();

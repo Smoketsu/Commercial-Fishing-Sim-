@@ -1,0 +1,75 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+namespace Minnow
+{
+    // Graphics level and motion blur. Every value is this player's own, and nothing here changes the waves or the rules.
+    public sealed partial class SeaTrial
+    {
+        const string GraphicsPref="minnow.graphics",BlurPref="minnow.blur"; // Where the choices are kept. Written only when the player picks.
+        static readonly string[] levelNames={"Low","Medium","High"};        // In the order of GraphicsLevel.
+        // Parts of the picture that Low and Medium leave out.
+        static readonly FrameSettingsField[] extras={FrameSettingsField.SSAO,FrameSettingsField.ContactShadows,
+            FrameSettingsField.Volumetrics,FrameSettingsField.SSR,FrameSettingsField.TransparentSSR};
+        static float pictureScale=100;   // Percent of the screen's size the 3D picture is drawn at. HDRP asks for it every frame.
+        GraphicsLevel graphics;          // The level in use.
+        bool blur;                       // Smears the picture while it moves. Off unless the player turns it on.
+        Volume shadowRules;              // Shorter sun shadows for Low and Medium.
+
+        void PrepareGraphics()
+        {
+            int kept=PlayerPrefs.GetInt(GraphicsPref,-1);                   // -1: never picked on this computer.
+            var level=kept>=0 && kept<levelNames.Length ? (GraphicsLevel)kept:
+                GraphicsChoice.Suggest(SystemInfo.graphicsDeviceName,SystemInfo.graphicsMemorySize);
+            Debug.Log($"Graphics {level} on {SystemInfo.graphicsDeviceName}, {SystemInfo.graphicsMemorySize} MB");
+            QualitySettings.maxQueuedFrames=1;                              // Finished frames that may wait for the card. Each one shows the mouse later.
+            DynamicResolutionHandler.SetDynamicResScaler(()=>pictureScale,DynamicResScalePolicyType.ReturnsPercentage);
+            UseGraphics(level,PlayerPrefs.GetInt(BlurPref,0)!=0);
+        }
+        /// <summary>Draws at this level from the next frame on. Does not save it.</summary>
+        public void UseGraphics(GraphicsLevel level,bool smear)
+        {
+            graphics=level;blur=smear;
+            var choice=GraphicsChoice.Of(level);
+            pictureScale=choice.Scale;
+            if(eyes.TryGetComponent(out HDAdditionalCameraData view))
+            {
+                view.customRenderingSettings=true;
+                view.allowDynamicResolution=choice.Scale<100;               // At full size the upscaler would only cost time.
+                view.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.MotionBlur]=true;
+                view.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.MotionBlur,smear);
+                foreach(var field in extras)
+                {
+                    view.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field]=!choice.Extras; // Without a mark the project decides, as before.
+                    view.renderingPathCustomFrameSettings.SetEnabled(field,choice.Extras);
+                }
+            }
+            if(ocean.sun && ocean.sun.TryGetComponent(out HDAdditionalLightData sun))sun.SetShadowResolution(choice.ShadowPixels);
+            ocean.water.tessellation=choice.FineWater;
+            if(inlet)inlet.lowDetail=!choice.FineShore;
+            if(!shadowRules)
+            {
+                shadowRules=new GameObject("Graphics level").AddComponent<Volume>();
+                shadowRules.transform.SetParent(transform,false);
+                shadowRules.isGlobal=true;shadowRules.priority=300;         // Above the sea's and the menu's own.
+                shadowRules.profile.Add<HDShadowSettings>();                // A copy of its own, gone with the scene.
+            }
+            shadowRules.enabled=choice.ShadowLayers>0;
+            if(shadowRules.enabled && shadowRules.profile.TryGet(out HDShadowSettings shadows))
+            {
+                shadows.cascadeShadowSplitCount.Override(choice.ShadowLayers);
+                shadows.maxShadowDistance.Override(choice.ShadowReach);
+            }
+        }
+        // Part of the settings, in the main menu and in the F1 menu.
+        void GraphicsOptions()
+        {
+            GUILayout.Label("Graphics");
+            int level=MenuLook.Row((int)graphics,levelNames);              // The one clicked, or the one in use.
+            bool smear=MenuLook.Switch(blur,"Motion blur");
+            if(level==(int)graphics && smear==blur)return;
+            UseGraphics((GraphicsLevel)level,smear);
+            PlayerPrefs.SetInt(GraphicsPref,level);PlayerPrefs.SetInt(BlurPref,smear ? 1:0);
+        }
+    }
+}

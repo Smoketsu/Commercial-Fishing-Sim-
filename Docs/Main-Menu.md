@@ -62,6 +62,8 @@ Once you have done a step on three trips, its tip stays away. Icing counts when 
 | `minnow.keys` | Changed keys, such as `E=F;F=E`: the game's key, then yours. A damaged line gives the standard keys | empty |
 | `minnow.guide` | 1 shows the tips | 1 |
 | `minnow.tips` | How often each step was done, two bits for each, in the order of `TripStep` | 0 |
+| `minnow.graphics` | Graphics level: 0 Low, 1 Medium, 2 High. See [Graphics](Graphics.md) | picked from the graphics card |
+| `minnow.blur` | 1 smears the picture while it moves | 0 |
 | `minnow.online` | 1 hosts a company with a join code, when the build has an online service | 1 |
 
 ### Values you may want to change
