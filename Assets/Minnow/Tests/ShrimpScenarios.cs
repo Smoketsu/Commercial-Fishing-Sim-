@@ -246,6 +246,14 @@ namespace Minnow
             // Holding the button down does not collect what the hand passes over.
             Put(false);Look(new F(-2.9f,5.6f),true,5);Look(new F(-2.4f,5.1f),true,3);
             Check(table.Strays[0].Seat<0,"each grab is a new press");
+            // A crab let go in a corner crawls out by itself, so there is room behind it. A fish stays.
+            t.Inputs[0]=default;
+            foreach(float x in new[]{ShrimpTable.Left+.1f,ShrimpTable.Right-.1f})
+                foreach(float z in new[]{ShrimpTable.Aft+.1f,ShrimpTable.Fore-.1f})
+                {
+                    Put(true);table.Strays[0].At=new F(x,z);t.Run(50);var spot=table.Strays[0].At;
+                    Check(spot.X>ShrimpTable.Left+.29f && spot.Y>ShrimpTable.Aft+.29f && spot.Y<ShrimpTable.Fore-.29f,"room behind a crab from "+x+" "+z);
+                }
             // Ten minutes of heavy rolling with nobody there: they slide about but stay on the table, and the box is never clean.
             t.Inputs[0]=default;t.W.Crew[0].Board(new V(2.6f,0,-4));table.Load(4,2,2,3);
             var at=t.Hull.Origin;float moved=0;var start=table.Strays[0].At;
@@ -275,6 +283,7 @@ namespace Minnow
             float seconds=PickClean(t,out int thrown);
             Console.WriteLine($"      {bag} scoops in {boxes} boxes, {thrown} crabs and fish thrown out in {seconds:F0} s by a script that never misses, packet up to {most} bytes");
             Check(plant.Sorted==boxes && thrown>=boxes,"every box is picked clean");
+            Check(trawl.ShrimpNext && Seen(t).Plant.Trawl.ShrimpNext,"every screen shows shrimp on the bench");
             for(int n=0;n<boxes;n++)
             {
                 t.Stand(1,-1.3f,6.67f);t.Must(1,Chore.Cut);t.Stand(1,-1.3f,8.17f);t.Must(1,Chore.Pack);
@@ -282,6 +291,7 @@ namespace Minnow
             }
             foreach(int b in new[]{1,3})if(!plant.Shut[b]){t.Stand(2,-.6f,HeronDeck.BayZ[b],true);t.Must(2,Chore.Release,true);}
             t.Run(60);
+            Check(!trawl.ShrimpNext,"the benches are empty");
             Check(t.Ship.Stow(commit) && t.Ship.Booked==boxes,"every box is booked");
             return bag;
         }

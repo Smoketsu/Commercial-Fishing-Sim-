@@ -27,6 +27,7 @@ namespace Minnow
         const float reach=2.3f;                        // Farthest the hand goes from the feet, metres.
         const float grab=.17f;                         // A stray this close to the hand can be taken, metres. Trial.
         const float flick=1.1f;                        // Slowest hand that throws, metres a second. Trial.
+        const float room=.3f,crawl=.5f;                // A loose crab keeps this far from the rim on every side but the players', so a hand fits behind it. Metres, and metres a second. Trial.
         const int nipTicks=60,patience=125;            // How long a pinched hand hurts, and how long a crab stays quiet in it. Trial.
         const int flight=22;                           // Ticks a flicked stray flies.
         const float dt=.02f;                           // One tick, seconds.
@@ -167,6 +168,11 @@ namespace Minnow
             {
                 float turn=MathF.IEEERemainder(MathF.Atan2(touch.X,touch.Y)-s.Yaw,2*MathF.PI);
                 s.Yaw=MathF.IEEERemainder(s.Yaw+Math.Clamp(turn,-1.1f*dt,1.1f*dt),2*MathF.PI);
+            }
+            if(s.Crab)
+            {
+                var way=new F(Math.Clamp(s.At.X,side<0?left+room:left,side<0?right:right-room),Math.Clamp(s.At.Y,aft+room,fore-room))-s.At; // Away from the rim.
+                if(way.Length()>0)s.At+=way*MathF.Min(1,crawl*dt/way.Length());
             }
             if(!s.Crab && (clock+k*37)%90==0) // A fish flops.
             {
