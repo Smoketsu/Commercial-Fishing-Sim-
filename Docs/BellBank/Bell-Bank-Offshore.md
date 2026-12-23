@@ -21,7 +21,7 @@ The one-minute film cuts between eight real-time excerpts of one 433.82-second o
 
 In a clean worktree based on 05fe55d, fetch the bundle with `git fetch /path/to/Bell-Bank-Offshore.bundle refs/heads/design/1.5-bell-bank`. Inspect `git diff HEAD FETCH_HEAD` and use `git switch --detach FETCH_HEAD` for testing. Alternatively, Overlay holds the changed files only. Use one method. Keep integration separate from main.
 
-1. Generate Sea Trial, then choose **Minnow → Practice → Build Bell Bank from Sea Trial**. Start with an empty generated BellBank scene path because the builder chooses a unique filename and BellSmoke expects the original path.
+1. Generate Sea Trial, then choose **Minnow → Practice → Build Bell Bank from Sea Trial**. The builder replaces the last BellBank scene, which is the one BellSmoke and the trial menu open.
 2. Run BellTests and BellSmoke.SeparateBank. Check the materials, a single active HDRP WaterSurface, three rock meshes, four feeding groups, launch, and return to Sea Trial.
 3. Open BellBank. Choose 2 with seed 83, then Enter. Use WASD, Space for neutral and N for the chart. Hold a left or right arrow for 70°. Add left Ctrl to lean and look 36° off the bow or left Shift to look aft at 115°. Release to recenter. Try F for fog, U for audio and F8 for reset. Check head clearance, instrument readability and comfort on a rolling deck.
 4. Confirm breakers originate at the moving waterline. Check the engine, air, water and impact levels against both bells. Check activity appears only on feeding groups within view and vanishes in fog or behind land. Compare the exposed leg against the harbor. The scene requests a gradual rise in tuned Ocean.LocalSea, up to 0.34. Stock water does not apply that blend. No extra water sheet is created.

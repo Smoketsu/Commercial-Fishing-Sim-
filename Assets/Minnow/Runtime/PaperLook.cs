@@ -80,10 +80,15 @@ namespace Minnow
             types[1].fontSize=size;types[1].wordWrap=true;measure.text=text;return types[1].CalcHeight(measure,width);
         }
 
-        public static void Fill(Rect at,Color c)=>MenuLook.Fill(at,c);
+        /// <summary>A plain box of one color. Its edges sit on whole pixels, so boxes that touch leave no line between them.</summary>
+        public static void Fill(Rect at,Color c)=>MenuLook.Fill(Whole(at),c);
+        // The box on whole pixels. A turned one stays as it is, because its edges do not follow the pixels.
+        static Rect Whole(Rect r)=>GUI.matrix.m01!=0?r:Rect.MinMaxRect(MenuLook.Snap(r.x),MenuLook.Snap(r.y),MenuLook.Snap(r.xMax),MenuLook.Snap(r.yMax));
         /// <summary>Four lines around a box. thick: their width, inside the box.</summary>
         public static void Frame(Rect at,Color c,float thick=2)
         {
+            at=Whole(at);
+            if(GUI.matrix.m01==0)thick=Mathf.Max(1/GUI.matrix.m00,MenuLook.Snap(thick)); // The same on all four sides, and never thinner than a pixel.
             Fill(new Rect(at.x,at.y,at.width,thick),c);Fill(new Rect(at.x,at.yMax-thick,at.width,thick),c);
             Fill(new Rect(at.x,at.y+thick,thick,at.height-2*thick),c);Fill(new Rect(at.xMax-thick,at.y+thick,thick,at.height-2*thick),c);
         }

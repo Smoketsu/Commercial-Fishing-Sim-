@@ -8,6 +8,7 @@ namespace Minnow
     public sealed partial class BellPractice
     {
         public Material[] portSurfaces;
+        public GameObject pier; // Prefab with the detailed front of the pier, or null in older scenes. See BellBuilder.Pier.
         Material Finish(string paint)
         {
             string key="Bell/"+paint;
@@ -47,7 +48,6 @@ namespace Minnow
         int[] owners;
         Mesh shiftMesh;
         MeshRenderer shiftView;
-        Mesh coastSkin,coastCollision;
         float shiftStart;
         int soundCycle=-1;
         void StartShift(Transform pier)

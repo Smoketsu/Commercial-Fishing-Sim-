@@ -29,7 +29,9 @@ namespace Minnow.Editor
                 // Off in a project last generated before the graphics levels. Low would then draw at full size without a word.
                 if(!(GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset hd) || !hd.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.enabled)
                     throw new BuildFailedException("Generate Sea Trial again. The project can't draw a smaller picture for Low and Medium graphics.");
-                foreach(var region in new[]{RegionId.WhiteShelf,RegionId.TheSounding})
+                if(!trial.icePier || trial.iceSurfaces==null || trial.iceSurfaces.Length!=IceArt.Surfaces.Length || trial.iceSurfaces.Any(m=>!m))
+                    throw new BuildFailedException("Generate Sea Trial again. Ice Strait's textures or pier gear are missing or incomplete.");
+                foreach(var region in new[]{RegionId.BellBank,RegionId.WhiteShelf,RegionId.TheSounding})
                     if(!Painted(region))
                         throw new BuildFailedException("Generate Sea Trial again. The textures of "+region+" are missing or incomplete.");
             }
@@ -38,7 +40,7 @@ namespace Minnow.Editor
         static bool Painted(RegionId region)
         {
             var kit=AssetDatabase.LoadAssetAtPath<CoastSurfaces>(TrialBuilder.KitPath(region));
-            return kit && kit.materials!=null && kit.materials.Length>0 && kit.materials.All(m=>m) && (region!=RegionId.WhiteShelf || kit.scans);
+            return kit && kit.materials!=null && kit.materials.Length>0 && kit.materials.All(m=>m) && (region!=RegionId.WhiteShelf || kit.scans) && (region!=RegionId.BellBank || kit.pier && kit.pier.transform.Find("Mark Sign") && kit.materials.Length==BellFinish.Kinds.Length+BellArt.Surfaces.Length);
         }
     }
 }

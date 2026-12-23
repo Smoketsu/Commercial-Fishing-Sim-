@@ -110,6 +110,20 @@ namespace Minnow
             contents.localRotation=Quaternion.Euler(0,0,(1-seal)*-11);
             marker.localScale=Vector3.one*(1+.055f*Mathf.Sin(Time.time*6));
         }
+        // Both of your own hands on something carried. eye: camera. hand, elbow: for side 0 left and 1 right, see HeronView.
+        // bar: they close over a crossbar. Otherwise they press on the sides of a crate.
+        public void HoldLoad(Transform eye,System.Func<int,Transform> hand,System.Func<int,Transform> elbow,bool bar)
+        {
+            hands.gameObject.SetActive(true);
+            for(int side=0;side<2;side++)
+            {
+                int sign=2*side-1;
+                openPalms[side].gameObject.SetActive(false);
+                cuffs[side].gameObject.SetActive(false); // Grip gloves belong to the Tin Minnow.
+                if(bar)Hold(side,hand(side),new Vector3(0,-.3f,1),Vector3.left*sign,.03f,.95f,eye,elbow(side).position);
+                else Hold(side,hand(side),new Vector3(0,-.3f,1),new Vector3(-.35f*sign,1,.3f),.045f,.1f,eye,elbow(side).position);
+            }
+        }
         // Both of your own hands on the longline hauler. eye: camera. hull: drawn boat. bar, lever: world grip points.
         // Separate from HoldWinch, which net feature 1.1.1 removes.
         public void HoldLever(Transform eye,Transform hull,Vector3 bar,Vector3 lever)

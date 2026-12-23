@@ -27,6 +27,7 @@ Players choose their own on the main menu under **Your crew member**. Everyone a
 | `Tools/Crew/paint.py` | Painted surfaces |
 | `Tools/Crew/build.py` | Sculpts, makes game models, bakes textures, exports |
 | `Tools/Crew/sheet.py` | Quick contact sheet of head parts |
+| `Tools/Crew/fit.py` | Measures where any choice runs into another, in the game's own poses |
 | `Editor/CrewArt.cs` | Import settings, materials, the closet asset and the creation screen's camera and light |
 | `Runtime/CrewCloset.cs` | One asset holding every model and material. The boat and the menu use the same one |
 | `Runtime/CrewWardrobe.cs` | Reads `Wardrobe.json` and keeps this player's own look |
@@ -52,7 +53,8 @@ for an item that does not exist gets the first item in that slot. The network ve
 
 **Using the screen elsewhere.** `CrewCreator` needs only `closet` (`ShipView.closet` in Sea Trial) and `eye`, the camera. The crew member stands
 at the component's own transform and faces its forward, so it can be a child of a boat. The studio light in `CrewArt.Studio` is only for the
-menu scene, which has none of its own.
+menu scene, which has none of its own. Its shadows reach only 6 m (`maxShadowDistance`), with a map of their own for the first 2.4 m (`cascadeShadowSplit0`), so faces get
+no specks. In Unity, `Minnow/Make the main menu scene` puts that in.
 
 | Call | What it does |
 |---|---|
@@ -65,7 +67,7 @@ menu scene, which has none of its own.
 | Field | Meaning |
 |---|---|
 | `Slots` | `Key` name in code, `Title` name on screen, `Items` the choices. `none` leaves the slot bare |
-| `Shapes` | `Key` the body's FBX, `Face` middle of its head in metres, `Stretch` how the shared head is stretched to fit |
+| `Shapes` | `Key` the body's FBX, `Face` middle of its head in metres, `Stretch` how the shared head is stretched to fit. `Beard` and `Mane` degrees a beard is lifted off the chest, and long hair off the shoulders, with the head level. Below 0 there is room to spare |
 | `Skins`, `Dyes` | Hex colours the skin and hair textures are multiplied by |
 | `Looks` | `Worn`: one item index per slot. These six are used until a player chooses |
 
@@ -88,6 +90,61 @@ A mesh is named `slot_item~Set`. `Set` is the group of textures and the material
    skipping this leaves the old box crew aboard.
 
 A new head part shares textures with the others in its set, so bake that whole set again.
+
+## Keeping every choice to one standard
+
+| Setting | Where | What it does |
+|---|---|---|
+| `eye_uv` | `build.py` | Lays each eyeball out as two discs so no seam crosses the pupil. `grow`: how much sharper the seen disc is painted than other parts, 2.4 times |
+| `tache` | `heads.py` | Moustache of the beard, goatee and handlebar. Its second number in each point is how far in front of the head it lies, close to the upper lip |
+| `scalp(a, up, off)` | `heads.py` | Point on the head to root hair at. `a` degrees round from the front, `up` degrees above the middle, `off` metres off the skin |
+| `hang(B, rng, a, up, l, flick, th)` | `heads.py` | One hanging lock: `B` the hair being built, `rng` its random numbers, `l` length, `flick` how far the end kicks out, `th` thickness |
+| `mid` in `souwester`, `.030` in `goggles` | `heads.py` | Room left under those hats for the fullest hair. Hair that stands further off the head than `shaggy` will poke through |
+| `base(x, y)` in `captain` | `heads.py` | Lower edge of the cap. Raise it if new eyebrows disappear under the peak |
+| `scatter(v, f, gap, seed)`, `print_on(v, flowers, size)` | `sculpt.py` | Shirt flowers, laid flat on the cloth. `v`, `f` the mesh, `gap` least distance apart, `seed` which layout, `size` half a flower in metres |
+| `rear(b, out, L, up)` | `bodies.py` | Back pockets and seam. `b` the body, `out` its parts, `L` the trousers, `up` top of the seam |
+| `mend(bad, ids)` | `build.py` | Fills pixels the bake missed. `bad` those pixels, `ids` which part owns each one, so colours never leak between parts. `python build.py check` tests it |
+| `SEAT` | `bodies.py` | Folds on the back of trousers and shorts, as `LEGS` is for the front |
+| `cuff` in `boots` | `sculpt.py` | How far the pale band sits below the boot's top, in metres |
+| `worn_low` in `surface` | `paint.py` | False on headgear, which stays clean. Clothes get dirtier towards the deck |
+
+After changing hair, eyes or a hat, look at the pairs together, from the front and the back:
+
+       python sheet.py parts.pkl pairs.png eyes=fierce,nose=bulb,mouth=grin,hair=shaggy,hat=goggles --turn 150
+
+`parts.pkl` holds a dictionary from (slot, item) to that function's `out`.
+
+## Keeping every choice from clipping
+
+Run this after `low`. It prints the worst case of each kind and fails past the numbers in `LIMITS`, or if it had nothing to measure:
+
+       python fit.py
+
+It poses all three bodies in all four outfits like the game: six postures, each with the six faces. Head parts share one head, so
+checking them pair by pair covers every mix.
+
+| Kind | What is measured |
+|---|---|
+| `brow` | Millimetres an eyebrow is inside a hat |
+| `tongue` | Millimetres a tongue is inside a beard, at every angle the beard is held |
+| `thatch` | Millimetres of hair outside a hat that should cover it. Locks that curl over the bathing cap's rim make up all of it |
+| `hair` | Millimetres long hair or the souwester's back brim is inside any layer of the clothes |
+| `layer` | Millimetres a sweater, shorts or bib comes through the shirt, vest or bib over it in a crouch. `s` in `weights`, `bodies.py`, makes the belly of both fold together |
+| `teeth` | Millimetres a tooth stands in front of its lips, so below 0 is behind them. `mouth` in `heads.py` places each tooth 17 mm behind the front of the lip it grows from; `upper` is the upper lip's thickness, and `under` puts every tooth in the lower jaw |
+| `beard`, `mouth` | Percent hidden behind the clothes, from in front, either side or above, whichever is worst. The root of a full beard does sink up to 72 mm into a collar, under its own locks |
+
+| Setting | Where | What it does |
+|---|---|---|
+| `swing` | `bodies.py`, exported as `Beard` and `Mane` | How much room a body leaves under the chin and behind the neck |
+| Bone `whiskers` | `heads.py` | Carries the part of a beard below the chin, and the tongue that hangs over it. The game lifts it as the head tips down or the jaw opens, so the beard rests on the chest |
+| Bone `mane` | `heads.py` | Carries long hair and the souwester's back brim. The game lifts it, up to 40 degrees, as the head tips up |
+| `nod`, `asked`, `down` | `CrewFigure.cs` | `nod`: how far the head tips down against the chest, degrees. `asked`: the same with room to spare. `down`: how far the eyes roll down to make up for it. Bodies whose `Beard` is above 0 have little neck. They keep the head level when they look down, tip it back to open the mouth, and stop at 46 degrees back so that long hair stays out of the clothes |
+| `rest.y` in `Arm` | `CrewFigure.cs` | Lowest a hanging wrist goes, .29 metre, so gloves stay above the deck in a crouch |
+| `brim` | `CrewFigure.cs` | True under the souwester and the captain's cap, which sit low in front. Eyebrows never rise or tilt there |
+| `leg`, `k`, `left` in `weights` | `bodies.py` | Share of a thigh, of a shin, and of the left leg in cloth below the waist. A coat has its own, so its tail neither splits on a step nor goes through the deck |
+
+The numbers marked CrewFigure in `fit.py` are copies of the ones in the game. Change them in both.
+Boots, coat tails and arms are not in `fit.py`. The `CrewLookImage` test photographs them.
 
 ## Known limits
 

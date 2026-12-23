@@ -130,13 +130,18 @@ namespace Minnow.Editor
                 exposure.mode.Override(ExposureMode.Fixed);exposure.fixedExposure.Override(12.6f);
                 EditorUtility.SetDirty(profile);
             }
+            if(!profile.TryGet(out HDShadowSettings shade)){shade=profile.Add<HDShadowSettings>();AssetDatabase.AddObjectToAsset(shade,profile);} // Older copies of the asset lack it.
+            shade.maxShadowDistance.Override(6);                 // Metres. Nothing stands further from this camera, and the 150 m the game uses leaves coarse specks on a face.
+            shade.cascadeShadowSplitCount.Override(2);shade.cascadeShadowSplit0.Override(.4f); // The face view, up to 2.4 m away, has a shadow map to itself.
+            EditorUtility.SetDirty(profile);
             air.isGlobal=true;air.sharedProfile=profile;
             // Key light from the front left, and a warm rim from behind.
             foreach(var (name,turn,power,hex) in new[]{("Key",new Vector3(32,205,0),52000f,"FFEBD2"),("Rim",new Vector3(28,40,0),30000f,"FFC48A")})
             {
                 var lamp=new GameObject(name).AddComponent<Light>();
                 lamp.type=LightType.Directional;lamp.transform.rotation=Quaternion.Euler(turn);
-                if(!lamp.GetComponent<HDAdditionalLightData>())lamp.gameObject.AddComponent<HDAdditionalLightData>();
+                if(!lamp.TryGetComponent(out HDAdditionalLightData extra))extra=lamp.gameObject.AddComponent<HDAdditionalLightData>();
+                extra.SetShadowResolution(2048); // Pixels across each shadow map.
                 ColorUtility.TryParseHtmlString("#"+hex,out var colour);
                 lamp.color=colour;lamp.intensity=power;lamp.shadows=name=="Key" ? LightShadows.Soft:LightShadows.None;
             }

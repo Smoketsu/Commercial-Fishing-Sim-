@@ -75,18 +75,7 @@ namespace Minnow
         void BuildStation()
         {
             station=Root("Bell Point light",P(0,0));
-            foreach(var batch in BellPort.Lighthouse().Faces)
-            {
-                var obj=new GameObject("Light station "+batch.Key);
-                obj.transform.SetParent(station,false);
-                int n=batch.Value.Count;
-                var vertices=new Vector3[n];var order=new int[n];
-                for(int i=0;i<n;i++){vertices[i]=batch.Value[i].U();order[i]=i;}
-                var mesh=new Mesh{name="Bell waterfront",vertices=vertices,triangles=order};
-                MapSurface(mesh,vertices,batch.Key,false);
-                obj.AddComponent<MeshFilter>().sharedMesh=mesh;
-                obj.AddComponent<MeshRenderer>().sharedMaterial=Finish(batch.Key);
-            }
+            // BellArt draws the tower, by day too. Only its lights are added here.
             var lens=new GameObject("Rotating optic");
             lens.transform.SetParent(station,false);
             lens.transform.position=BellNight.Lens.U();
@@ -99,6 +88,7 @@ namespace Minnow
             {
                 beamDepth=new Texture2D(BellNight.Columns,BellNight.Rows,TextureFormat.RFloat,false,true);
                 beamDepth.name="Bell Point static range";
+                // shortcut: the beam stops at BellPort's older hills, not BellArt's. Change when the light is used in the main game.
                 var ranges=BellNight.BeamDepth(new BellPort());
                 beamDepth.SetPixelData(ranges,0);
                 beamDepth.Apply(false,true);
@@ -123,7 +113,7 @@ namespace Minnow
             Finish(lit);               // Makes it glow.
             for(int i=0;i<2;i++)
             {
-                var bulb=Prop("Night lantern",marks[i],Vector3.up*(i==0?4.4f:6.1f),Vector3.one*.7f,lit,PrimitiveType.Sphere); // On top of the spar.
+                var bulb=Prop("Night lantern",marks[i],Vector3.up*(i==0?4.3f:5.4f),Vector3.one*.7f,lit,PrimitiveType.Sphere); // On top of the spar.
                 var glow=bulb.gameObject.AddComponent<Light>();glow.type=LightType.Point; // Lights the buoy itself.
                 if(!bulb.GetComponent<HDAdditionalLightData>())bulb.gameObject.AddComponent<HDAdditionalLightData>();
                 glow.lightUnit=UnityEngine.Rendering.LightUnit.Candela;

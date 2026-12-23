@@ -80,6 +80,16 @@ def layout():
         assert hit.any(), box['name'] + ' removes nothing'
         cut |= hit
     keep &= ~cut
+    for mark in WALK['paint']:                                                 # raised markings the builder lays flat
+        low, high, at = np.array(mark['min']), np.array(mark['max']), mark['at']
+        across = 0 if high[0] - low[0] < high[1] - low[1] else 1               # layout axis through the slab: S or U
+        axis = across + 1                                                      # the same axis in F, S, U order
+        hit = inside(tri, low, high) & (name == mark['mesh'])                  # every triangle of these slabs
+        side = tri[:, :, axis]                                                 # each corner's place through the slab
+        outer = hit & (np.ptp(side, 1) <= .001) & (abs(side.min(1) - at) >= abs((low[across] + high[across]) / 2 - at))
+        assert outer.any(), mark['name'] + ' finds nothing'
+        keep &= ~hit | outer                                                   # sides and backs go
+        tri[outer, :, axis] = at
     floors = []                                                                # ramps and added treads
     for ramp in WALK['ramps']:
         a, b = fsu(ramp['low']), fsu(ramp['high']); w = np.array([0, ramp['width'] / 2, 0])

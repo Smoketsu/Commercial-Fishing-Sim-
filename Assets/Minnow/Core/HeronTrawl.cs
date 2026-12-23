@@ -68,6 +68,7 @@ namespace Minnow.Heron
         int bags,opened;                               // Bags opened so far, and the plant tick of the last untying.
 
         public bool On;                                // The trawl is on the drum. Otherwise the ring net is.
+        public bool ShrimpNext;                        // The next box to gut, or to ice when none is left to gut, holds shrimp. For drawing the benches.
         public bool Shrimping;                         // It is the shrimp net. Only with On.
         public float Deep {get;private set;}           // Depth of the shrimp net, metres.
         public bool Snagged {get;private set;}         // It is stuck in the mud and catches nothing until it lifts off.

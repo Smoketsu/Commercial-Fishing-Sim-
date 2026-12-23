@@ -65,6 +65,7 @@ Points are `[starboard, up, forward]` in metres from the centre of the transom a
 | `ramps`: `low`, `high`, `width` | Foot, head and width of each hidden stair slope |
 | `treads`: `min`, `max` | Corners of each added step |
 | `cuts`: `mesh`, `min`, `max` | Ship mesh and box. Triangles wholly inside the box are left out |
+| `paint`: `mesh`, `min`, `max`, `at` | A marking the model raises as a thin slab: ship mesh, box, and where the flat paint lies on the box's thinnest axis. Only the slab's outer face stays, moved to `at` |
 | `ladders`: `path` | x, y, z triples from the bottom standing point to the top one |
 | `lamps`: `at`, `range`, `power` | Position, reach in metres, brightness in candela |
 | `posts`: `name`, `duty` | Text shown to the player |

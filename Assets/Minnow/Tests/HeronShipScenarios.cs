@@ -209,7 +209,7 @@ namespace Minnow
             var hold=new CommercialHold(1,12);int boxes=0;
             bool Commit(CargoItem[] box)
             {
-                Check(box.Length==4 && box.All(f=>f.Grams==600 && f.Ice>=f.Air),"a real box of four");
+                Check(box.Length==4 && box.All(f=>f.Grams==NetHaul.Weigh(f.Kind,f.School,f.Sample) && f.Ice>=f.Air),"a real box of four");
                 Check(hold.Transfer(1,hold.Revision,t.W.Fishing.Hold.Clock,0,box),"the company takes box "+boxes);
                 boxes++;return true;
             }
@@ -608,7 +608,7 @@ namespace Minnow
                     t.Stand(2,-.6f,HeronDeck.BayZ[1],true);t.Must(2,Chore.Release,true);t.Run(60);
                     while(Harbor.DayTicks-p.Left<t.W.Fishing.Hold.Clock)p.Tick(t.W.Fishing); // Same clock as the boat.
                     Check(t.Ship.Stow(box=>p.TransferCargo(p.Book.Generation,p.HoldRevision,ref t.W.Fishing,box)) &&
-                        p.HoldCount==12 && p.HoldGrams==12*600,"twelve fish in the company's hold");
+                        p.HoldCount==12 && p.HoldGrams>12*NetHaul.HerringGrams*.7f-12 && p.HoldGrams<=12*NetHaul.MackerelGrams*1.3f,"twelve fish in the company's hold");
                     Sell(t.W.Fishing);
                 });
                 Check(p.Book.Last.Gross==300 && p.Book.Last.Audit.Count==12,"sold once at the net fish price, got "+p.Book.Last.Gross);

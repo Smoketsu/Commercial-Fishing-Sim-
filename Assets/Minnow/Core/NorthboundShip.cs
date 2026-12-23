@@ -79,7 +79,8 @@ namespace Minnow
         public readonly Basket[] Live=new Basket[Baskets];
         public readonly int[] Stock=new int[CrabGround.All.Length]; // Keepers left on each ground. Host only: a guest's copy is always full.
         public int Rail {get;private set;}=-1;        // Pot on the launcher or its line, -1 when the rail is clear.
-        public int Table {get;private set;}           // Crab waiting on the sorting table.
+        public int Table {get;private set;}           // Keepers waiting on the sorting table.
+        public readonly CrabTable Back=new CrabTable(); // Small crab and females among them. They go over the side before the keepers can be packed.
         public bool Power {get;private set;}=true;    // Winch and tank pump have electricity.
         public bool Blocked {get;private set;}        // The return pipe of the live wells is blocked.
         public bool Winding {get;private set;}        // The winch pulled during the last tick.
@@ -149,7 +150,7 @@ namespace Minnow
                 if(buoy && Table==0)return Full?CrabJob.None:CrabJob.Recover; // A fifth catch would stay on the table for good.
                 return Stowed>=0?CrabJob.Launch:CrabJob.None;
             }
-            if(Table>0 && !Full && Near(feet,NorthboundHull.Sorting,1.3f))return CrabJob.Sort;
+            if(Table>0 && Back.Count==0 && !Full && Near(feet,NorthboundHull.Sorting,1.3f))return CrabJob.Sort;
             for(int i=0;i<Baskets;i++)
                 if(Live[i].Place==BasketPlace.Deck && Near(feet,Live[i].Point,1.2f)){arg=i;return CrabJob.Pickup;}
             if(At(BasketPlace.Receiver,0)>=0 && Near(feet,NorthboundHull.Receiver,1.2f))return CrabJob.Take;
@@ -214,10 +215,11 @@ namespace Minnow
         }
 
         // One 50 Hz tick after the crew has moved. crew, inputs: by slot. pumping: the bilge pump runs.
-        // red: the engine is overheated. clock: trip clock. seed: of this trip.
-        internal void Step(Sailor[] crew,Command[] inputs,Frame hull,bool pumping,bool red,int clock,int seed)
+        // red: the engine is overheated. clock: trip clock. seed: of this trip. tote, ring: ids of whoever has the tote and the life ring.
+        internal void Step(Sailor[] crew,Command[] inputs,Frame hull,bool pumping,bool red,int clock,int seed,ulong tote=0,ulong ring=0)
         {
             if(red && Power){Power=false;Revision++;}
+            Back.Step(crew,inputs,tote,ring,hull);
             StepRail(crew,inputs,hull,clock);
             Units=(Power?TankUnits+(Winding?WinchUnits:0):0)+(pumping?PumpUnits:0);
             bool any=false;
@@ -274,7 +276,7 @@ namespace Minnow
             }
             else if(Pose.Phase==SetPhase.Secured)
             {
-                Pots[Rail]=default;hosts[Rail]=null;Table=landing;Rail=-1;
+                Pots[Rail]=default;hosts[Rail]=null;Table=landing;Rail=-1;Back.Load(landing,cycles);
             }
         }
         // Fills the readout: the pot that E would lift here, or the best one to steer to when none is in reach.
@@ -345,14 +347,15 @@ namespace Minnow
             w.Write((byte)((a.Clear?1:0)|(a.Power?2:0)|(a.Pulling?4:0)|(a.Braking?8:0)|(a.Seated?16:0)|(a.Secured?32:0)|(a.Paused?64:0)));
             foreach(double x in new[]{a.WaveTime,a.Tilt,a.BuoyS,a.BuoyU,a.BuoyF,a.GaffS,a.GaffU,a.GaffF,a.Feed,a.Gate,a.S,a.U,a.Angle,
                 a.EyeS,a.EyeU,a.HookS,a.HookU,a.Paid,a.Tension,a.GuideLoad,a.Roll,a.Heave,a.Immersion})w.Write((float)x);
+            Back.Write(w);
             return data.ToArray();
         }
-        public const int Bytes=21+PotCount*18+Baskets*22+46+23*4; // Length of every packet.
+        public const int Bytes=21+PotCount*18+Baskets*22+46+23*4+2; // Length of a packet with nothing to throw back. Each crab that is adds six.
         // Guest copy of the host's deck. seenEpoch, seenTick: the newest packet already shown. Null when this one is
         // damaged, late or from an earlier trial.
         public static NorthboundShip Read(byte[] data,ref int seenEpoch,ref int seenTick)
         {
-            if(data==null || data.Length!=Bytes)return null;
+            if(data==null || data.Length<Bytes || data.Length>Bytes+6*CrabTable.Most)return null;
             using var r=new BinaryReader(new MemoryStream(data));
             V Point()=>new V(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
             int epoch=r.ReadInt32(),tick=r.ReadInt32();
@@ -384,6 +387,9 @@ namespace Minnow
             a.HookS=r.ReadSingle();a.HookU=r.ReadSingle();a.Paid=r.ReadSingle();a.Tension=r.ReadSingle();a.GuideLoad=r.ReadSingle();
             a.Roll=r.ReadSingle();a.Heave=r.ReadSingle();a.Immersion=r.ReadSingle();
             s.Pose=a;
+            try{s.Back.Read(r);}
+            catch(Exception e) when(e is InvalidDataException || e is EndOfStreamException){return null;}
+            if(r.BaseStream.Position!=data.Length)return null;
             if(s.Rail<-1 || s.Rail>=PotCount || a.Phase>SetPhase.Secured)return null;
             seenEpoch=epoch;seenTick=tick;
             return s;
@@ -401,7 +407,7 @@ namespace Minnow
                 case CrabJob.Launch:return "E  Put pot on launcher";
                 case CrabJob.Recover:return "E  Lift this pot";
                 case CrabJob.Lead:return s.Pose.Phase==SetPhase.Feeding?"E  Lead line into hauler":"E  Shut the table latch";
-                case CrabJob.Sort:return $"E  Sort {s.Table} crab";
+                case CrabJob.Sort:return $"E  Pack {s.Table} crab";
                 case CrabJob.Lower:return "E  Lower the basket     G  Put down";
                 case CrabJob.Take:return "E  Take the basket";
                 case CrabJob.Seat:return $"E  Set in well {arg+1}     G  Put down";
@@ -417,6 +423,8 @@ namespace Minnow
                 bool below=Math.Abs(feet.Y-NorthboundHull.Well(0).Y)<Math.Abs(feet.Y-NorthboundHull.Intake.Y);
                 return (below?"Carry to a free well":"Carry to the intake hatch")+"     G  Put down";
             }
+            if(s.Back.Count>0 && CrabTable.At(feet))
+                return s.Back.Hurt(seat)?"Pinched   Grab crabs from behind":"Hold LMB  Flick small crab and females overboard";
             if(NorthboundShip.AtPots(feet))return s.Rail>=0?Rail(s):s.Table>0?"Clear the sorting table first":hooks && s.Full?"All four baskets are in use":null;
             return null;
         }
@@ -498,7 +506,7 @@ namespace Minnow
             if(Crab==null)return;
             for(int i=0;i<6;i++) // A basket falls when its carrier is knocked down, grabbed or washed away.
                 if(Crab.Held(i)>=0 && (Crew[i].Mode!=Mode.Deck || Crew[i].Partner!=0))DropBasket(i);
-            Crab.Step(Crew,inputs,hull,Risk.Water.Pump!=0,Readings.Red!=0,Fishing.Hold.Clock,Fishing.TripSeed);
+            Crab.Step(Crew,inputs,hull,Risk.Water.Pump!=0,Readings.Red!=0,Fishing.Hold.Clock,Fishing.TripSeed,Box.Owner,Line.User);
             for(int i=0;i<6;i++)
                 if(Crab.Held(i)>=0)Crew[i].Hands=HandPose.Crate;
                 else if(Crew[i].Hands==HandPose.Crate)Crew[i].Hands=HandPose.Idle;

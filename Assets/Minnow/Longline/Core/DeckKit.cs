@@ -55,12 +55,12 @@ namespace Minnow.Longline
         static MarketFish Market(Species kind)=>kind switch {
             Species.Cod=>MarketFish.Cod,Species.Halibut=>MarketFish.Halibut,
             _=>throw new ArgumentOutOfRangeException(nameof(kind))};
-        // Weight in grams. Typical fish of 3.05 kg cod and 13.3 kg halibut, varied by its place in the school.
+        // Weight in grams. Typical 72 cm cod of 3.55 kg and 110 cm halibut of 16.3 kg, from FishBase's length-weight curves and as long as the models. Varied by its place in the school.
         public static int Grams(Species kind,int group,int index)
         {
             uint n=unchecked((uint)(group*19349663^index*83492791)); // n: scrambled identity of this fish.
             n^=n>>16;n*=0x7feb352d;n^=n>>15;
-            return (int)((kind==Species.Halibut?13300:3050)*(.7f+.6f*(n&65535)/65535f));
+            return (int)((kind==Species.Halibut?16300:3550)*(.7f+.6f*(n&65535)/65535f));
         }
 
         void Sync()

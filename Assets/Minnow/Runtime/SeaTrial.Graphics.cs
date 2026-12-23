@@ -64,7 +64,7 @@ namespace Minnow
         // Part of the settings, in the main menu and in the F1 menu.
         void GraphicsOptions()
         {
-            GUILayout.Label("Graphics");
+            MenuLook.Title("Graphics");
             int level=MenuLook.Row((int)graphics,levelNames);              // The one clicked, or the one in use.
             bool smear=MenuLook.Switch(blur,"Motion blur");
             if(level==(int)graphics && smear==blur)return;

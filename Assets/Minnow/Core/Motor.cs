@@ -9,12 +9,14 @@ namespace Minnow
     {
         public int Seq;
         public float X, Z, Yaw, Pitch;
+        // Degrees to add to Yaw and Pitch for the hand on a sorting table only, see SortTable. Walking and the body never use them.
+        public float HandYaw, HandPitch;
         public Buttons Keys;
         public byte Panel;
         public bool Has(Buttons key) => (Keys & key)!=0;
         // Panel: 0 nothing, 1 monitor, 2 pot hook, Plate.First on a bolt, Weed.Hook on the intake hook's angle.
         public bool Valid => (Panel<Plate.First+Plate.Bolts || Panel>=Weed.Hook && Panel<=Weed.Hook+Weed.Steps) && Seq>0 && MathF.Abs(X)<=1 && MathF.Abs(Z)<=1
-            && MathF.Abs(Yaw)<=360 && MathF.Abs(Pitch)<=90;
+            && MathF.Abs(Yaw)<=360 && MathF.Abs(Pitch)<=90 && MathF.Abs(HandYaw)<=360 && MathF.Abs(Pitch+HandPitch)<=90;
     }
 
     public struct Sailor

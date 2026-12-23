@@ -12,6 +12,8 @@ namespace Minnow
         const int well=0;                 // Live well that takes the basket. Port side, aft.
         readonly bool winch;              // True works the winch, then waits below. False works the rail, the table and the hatch.
         readonly DeckWalk walk=new DeckWalk();
+        int beat;                         // Ticks spent on the crab it now reaches for, or holds.
+        bool holding;                     // That crab was in its hand in the last tick.
         int wait;                         // Ticks until the next press, so that the answer can arrive first.
         bool set;                         // A pot has gone over the side.
         bool lifted;                      // It has been lifted again.
@@ -31,8 +33,25 @@ namespace Minnow
             lifted|=set && s.Rail>=0 && s.Pose.Phase>=SetPhase.Casting || s.Table>0 || Array.Exists(s.Live,b=>b.Place!=BasketPlace.None);
             var want=Plan(s,self,seat,out V at);
             if(DeckWalk.Range(self.Pos,at)>.15f)return walk.Step(seq,self,at,winch?null:NorthboundHull.Brake);
+            if(at==NorthboundHull.Sorting && s.Back.Count>0)return Clean(still,self,s.Back,seat);
             if(want!=CrabJob.None && wait==0 && s.Context(seat,self.Pos,hooks,red,out _)==want){job=want;wait=25;}
             if(s.Rail>=0)still.Keys|=Hold(s.Pose,winch);
+            return still;
+        }
+        // Takes one throwback after the other from behind and carries it past the rim. still: input that does nothing. table: as this player sees it.
+        Command Clean(Command still,Sailor self,CrabTable table,int seat)
+        {
+            int k=Array.FindIndex(table.Strays,c=>c.On && c.Seat==seat);
+            if(k>=0!=holding){holding=!holding;beat=0;}
+            beat++;
+            if(k<0)k=Array.FindIndex(table.Strays,c=>c.On && c.Seat<0 && c.Air==0);
+            if(k<0)return still;
+            var crab=table.Strays[k];
+            var to=holding?new System.Numerics.Vector2(CrabTable.Right+.15f,crab.At.Y):crab.At-SortTable.Way(crab.Yaw)*.08f; // Where the hand goes.
+            to-=new System.Numerics.Vector2(self.Pos.X,self.Pos.Z+NorthboundHull.Mid);
+            still.Yaw=MathF.Atan2(to.X,to.Y)*57.29578f;
+            still.Pitch=MathF.Atan2(SortTable.Eye-CrabTable.Top-SortTable.Over,to.Length())*57.29578f;
+            if(holding?beat<15:beat%40>=20)still.Keys|=Buttons.Reel; // Every grab is a new press.
             return still;
         }
         // The next press and where to stand for it. at: deck metres.

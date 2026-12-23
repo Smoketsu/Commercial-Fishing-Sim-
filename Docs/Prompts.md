@@ -69,7 +69,8 @@ The longline's line is in [KitGuide.cs](../Assets/Minnow/Longline/Core/KitGuide.
 | `steers`, `known` in `KitGuide.Step` | You have the wheel. You need no more lessons |
 | `full` | No box has room for the fish on the ice chest |
 | `alarm` | Something is wrong, so the line is orange |
-| `KitGuide.Heavy` | 3,500 N of pull on the line, above which the line warns and the number under Tab turns orange |
+| `PullWarning.Heavy`, `Eased`, `Hold` | Above 3,500 N of pull the line warns and the number under Tab turns orange. It stops after 100 ticks (two seconds) below 3,300 N, so it does not flicker as the boat rolls |
+| `heavy` in `KitGuide.Step`, `linePull` | That warning is on. Each screen keeps its own and updates it with every new state of the line, also while the chart or the wheel hides it |
 | `Set.TubBusy` | Someone has a hook of the next tub in hand, so the line can't run out |
 | `KitGuide.Finished` | True when a set was coiled since the last look |
 | `KitGuide.Enough` | 60 s of soaking before the tip says to fetch the line |

@@ -22,12 +22,17 @@ namespace Minnow.Northbound
             public float[] high;  // centre of the head of the stair
             public float width;   // metres, across the stair
         }
-        [Serializable] public sealed class Box
+        [Serializable] public class Box
         {
             public string name;
-            public string mesh;   // cuts only: the ship mesh the box applies to
+            public string mesh;   // cuts and paint only: the ship mesh the box applies to
             public float[] min;   // lowest corner
             public float[] max;   // highest corner
+        }
+        // A painted marking that the model raises off the plating as a thin slab. The box is thinnest across the slab.
+        [Serializable] public sealed class Paint:Box
+        {
+            public float at;      // where the flat paint lies on the box's thinnest axis, metres
         }
         [Serializable] public sealed class Lamp
         {
@@ -65,6 +70,7 @@ namespace Minnow.Northbound
         public Ramp[] ramps;      // hidden slopes over the three stairs
         public Box[] treads;      // steps the model leaves out
         public Box[] cuts;        // parts of the model that block a stair and are removed
+        public Paint[] paint;     // raised markings laid flat on the plating
         public Ladder[] ladders;
         public Lamp[] lamps;
         public Post[] posts;
