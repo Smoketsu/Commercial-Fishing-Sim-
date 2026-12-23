@@ -122,7 +122,7 @@ namespace Minnow
         string JunkHint(Sailor self,string hint)
         {
             var j=JunkNow;
-            if(AtNetControl || !SeaJunk.Offer(j,self,latest.Hull,DeckDisplay.Free(self,latest.Fishing,latest.Box.Owner,latest.Line.User),out var act))return hint;
+            if(AtNetControl || tuning || !SeaJunk.Offer(j,self,latest.Hull,DeckDisplay.Free(self,latest.Fishing,latest.Box.Owner,latest.Line.User),out var act))return hint;
             string both=SeaJunk.Join(SeaJunk.Prompt(j,act,latest.Hull),hint);
             if(both==null)return hint;
             junkOffer=true;junkAct=act;
