@@ -40,7 +40,7 @@ The host also sees the join code at the bottom left. Closing the menu saves the 
 | File | Job |
 | --- | --- |
 | `Core/MenuWords.cs` | Words that depend on the boat, gear or job, and what each item catches. Rules only, so they are tested without Unity |
-| `Core/JobChart.cs` | Paints the chart of a job and picks its ground from the real schools |
+| `Core/JobChart.cs` | Paints the chart of a job, depth numbers included, and picks its ground from the real schools. `digits`: the strokes of 0 to 9. `Write` draws one number, so the menu has only one picture to show each frame |
 | `Runtime/PaperLook.cs` | The paper look of the desk: colors, letters, sheets, stamps, buttons |
 | `Runtime/MenuLook.cs` | The navy look of the menu at sea, the settings and the small windows: panels, boards, switches, sliders |
 | `Runtime/SeaTrial.Desk.cs` | The bar, the crew tab, and what the tabs share |

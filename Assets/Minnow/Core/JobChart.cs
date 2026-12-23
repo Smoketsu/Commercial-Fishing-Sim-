@@ -71,7 +71,7 @@ namespace Minnow
         public readonly float Wide,High;     // Size of the page the chart fills, page units.
         public readonly int W,H;             // Size of the picture, pixels.
         public readonly byte[] Pixels;       // RGBA, bottom row first, as Unity wants it.
-        public readonly List<Sounding> Depths=new List<Sounding>();
+        public readonly List<Sounding> Depths=new List<Sounding>(); // The numbers, already drawn into Pixels.
         public readonly float Zoom;          // Page units to a metre.
         readonly V middle;                   // World position in the middle of the page.
         readonly Func<V,float> depth;        // Depth of the region at a world position.
@@ -112,7 +112,52 @@ namespace Minnow
             for(float y=34;y<high;y+=78)for(float x=34;x<wide;x+=92)
             {
                 float u=x+dice.Next(-18,19),v=y+dice.Next(-16,17),d=depth(World(u,v));
-                if(d>2)Depths.Add(new Sounding(u,v,(int)Math.Round(d)));
+                if(d<=2)continue;
+                var spot=new Sounding(u,v,(int)Math.Round(d));
+                Depths.Add(spot);Write(spot,fine);
+            }
+        }
+        // Lines of each digit on a grid 4 wide and 8 high, from the top left: x, y, x, y and so on along one stroke.
+        // Drawn into the picture, because some 170 labels in the menu cost time every frame.
+        static readonly float[][] digits=
+        {
+            new[]{1,0,3,0,4,1.5f,4,6.5f,3,8,1,8,0,6.5f,0,1.5f,1,0},
+            new[]{.6f,1.6f,2.2f,0,2.2f,8},
+            new[]{0,1.6f,1,0,3,0,4,1.4f,4,2.8f,0,8,4,8},
+            new[]{0,1,1,0,3,0,4,1.2f,4,2.7f,3,3.8f,1.6f,3.8f,3,3.8f,4,5,4,6.7f,3,8,1,8,0,7},
+            new[]{3,8,3,0,0,5.6f,4.2f,5.6f},
+            new[]{3.8f,0,.5f,0,.3f,3.6f,1.2f,3,3,3,4,4.2f,4,6.6f,3,8,1,8,0,7},
+            new[]{3.8f,1,3,0,1,0,0,1.5f,0,6.5f,1,8,3,8,4,6.5f,4,4.7f,3,3.5f,1,3.5f,0,4.7f},
+            new[]{0,0,4,0,1.4f,8},
+            new[]{1,3.8f,0,2.7f,0,1.2f,1,0,3,0,4,1.2f,4,2.7f,3,3.8f,1,3.8f,0,5,0,6.7f,1,8,3,8,4,6.7f,4,5,3,3.8f},
+            new[]{.2f,7,1,8,3,8,4,6.5f,4,1.5f,3,0,1,0,0,1.5f,0,3.3f,1,4.5f,3,4.5f,4,3.3f}
+        };
+        // Draws one depth into the picture. fine: pixels to a page unit.
+        void Write(Sounding spot,float fine)
+        {
+            const int ink=0x4C5F66;                                  // Colour of the numbers.
+            float unit=1.45f*fine,step=5.7f*unit,half=.95f*fine;     // One square of the digits' grid, from one digit to the next, and half a stroke's width. Pixels.
+            string text=spot.Metres.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            float left=spot.X*fine-((text.Length-1)*step+4*unit)/2,up=spot.Y*fine-4*unit; // Top left of the first digit, pixels.
+            for(int k=0;k<text.Length;k++,left+=step)
+            {
+                var way=digits[text[k]-'0'];
+                for(int y=Math.Max(0,(int)(up-half-1));y<Math.Min(H,up+8*unit+half+2);y++)
+                for(int x=Math.Max(0,(int)(left-half-1));x<Math.Min(W,left+4.2f*unit+half+2);x++)
+                {
+                    float near=float.MaxValue;                       // Square of the distance to the nearest stroke, pixels.
+                    for(int i=0;i+3<way.Length;i+=2)
+                    {
+                        float ax=left+way[i]*unit,ay=up+way[i+1]*unit,bx=left+way[i+2]*unit-ax,by=up+way[i+3]*unit-ay; // One line: its start, and the way to its end.
+                        float along=Math.Clamp(((x-ax)*bx+(y-ay)*by)/(bx*bx+by*by),0,1),dx=x-ax-along*bx,dy=y-ay-along*by;
+                        near=Math.Min(near,dx*dx+dy*dy);
+                    }
+                    float share=Math.Min(1,half+.5f-(float)Math.Sqrt(near)); // How much ink this pixel gets.
+                    if(share<=0)continue;
+                    int to=4*((H-1-y)*W+x);
+                    int mixed=Mix(Pixels[to]<<16|Pixels[to+1]<<8|Pixels[to+2],ink,share);
+                    Pixels[to]=(byte)(mixed>>16);Pixels[to+1]=(byte)(mixed>>8);Pixels[to+2]=(byte)mixed;
+                }
             }
         }
         const int Paper=0xF7F4E8,Mid=0xD6E8E8,Near=0xB2D5DC,Shoal=0x92C3D0,Ground=0xE8CD8F,Contour=0x749EAC,Shore=0x3A342C; // Colours of the picture.
