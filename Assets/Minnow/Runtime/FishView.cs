@@ -51,9 +51,8 @@ namespace Minnow
         public void Shoals(Snapshot world,Ocean ocean,Camera eyes)
         {
             gameObject.SetActive(true);if(hands)hands.gameObject.SetActive(false);
-            if(stowed.Count==0)
-                foreach(Transform part in transform)
-                    if(part.gameObject.activeSelf && System.Array.IndexOf(schools,part)<0){part.gameObject.SetActive(false);stowed.Add(part.gameObject);}
+            foreach(Transform part in transform) // Every frame, because a net that is put away switches rods on again.
+                if(part.gameObject.activeSelf && System.Array.IndexOf(schools,part)<0){part.gameObject.SetActive(false);stowed.Add(part.gameObject);}
             DrawSchools(world.Fishing,ocean,eyes.transform.position);
         }
         public void Hide(){gameObject.SetActive(false);if(hands)hands.gameObject.SetActive(false);}

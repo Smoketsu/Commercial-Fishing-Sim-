@@ -41,6 +41,9 @@ namespace Minnow
             Check(w.Valves.Bangs>bangs && w.Valves.Share<.5f,"backfires "+w.Valves.Bangs);
             // The weed comes first, and a choked engine is no faster.
             w.Readings.Blocked=3;Run(1,0);Check(w.Valves.First==0,"fouled");
+            w.Readings.Blocked=0;Run(1,0);Check(w.Valves.First==1,"clear again");
+            w.Risk.Water.Holes=1;Run(1,0);Check(w.Valves.First==0,"a leak comes first");w.Risk.Water=default;
+            Run(1,0);w.Leave(1);Check(w.Valves.First==0,"gone with the player");
             w.Readings.Red=1;Check(w.Boost==1,"choked");
             w.Reset();Check(w.Valves.Tune==0,"a new day");
         });
