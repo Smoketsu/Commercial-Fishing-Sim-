@@ -26,5 +26,9 @@ namespace Minnow
         // weaker sun, so give a covered sky some of that back. sunY: sine of the sun's height.
         // shortcut: the lift is worked out from typical daylight figures, tune it if a dusk storm looks wrong in Unity.
         public static float SkyLift(float sky,float sunY)=>sky-10+1.6f*Cover(sky)*Math.Clamp((.6f-sunY)/.5f,0,1);
+
+        // The nearest of steps too small to see, for a sky setting that would otherwise change every frame as the sun moves.
+        // Frames at the quay took 25 ms instead of 17 while the sky's brightness crept like that. value: EV, or color saturation from 0 to 1.
+        public static float Steady(float value)=>MathF.Round(value*50)/50;
     }
 }
