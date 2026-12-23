@@ -107,7 +107,7 @@ namespace Minnow
             lost.keys[0].Keys=Buttons.Reel|Buttons.Ease;lost.Wait(100);
             Check(lost.w.Fishing.A.Winding==0 && lost.w.Fishing.A.Fish>0,"Ease priority or recovery window");
             Check(lost.Ask(1,FishAction.Take) && lost.Ask(0,FishAction.Accept),"Loose hook pass");
-            lost.keys[1].Keys=Buttons.Ease;lost.Wait(85);
+            lost.keys[1].Keys=Buttons.Ease;lost.Wait(210);
             Check(lost.w.Fishing.A.Phase==RodPhase.Escaped && lost.w.Fishing.A.Fish==0 &&
                 lost.w.Fishing.Hold.Total==0 && lost.w.Fishing.Pending==0 && !lost.Ask(1,FishAction.Lift),
                 "Loose timer reset or phantom catch");

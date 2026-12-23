@@ -23,9 +23,9 @@ namespace Minnow
         public const float PocketLength=9;// Metres of net left alongside while it still holds fish.
         public const int LiftTicks=110;   // Time for the scoop to rise and swing over the well, 50 ticks a second.
         public const int SpareTicks=1500; // Time to rig the spare net after cutting one away.
-        public const float Steady=.12f;   // Scoop within this many metres of the middle lands every fish in the well.
+        public const float Steady=.2f;    // Scoop within this many metres of the middle lands every fish in the well.
         public const float Mass=150;      // Dry kit weight in kilograms: winch, davit, well and net.
-        const float Grace=2.5f;           // Seconds after the ring closes before the first fish starts to dive.
+        const float Grace=10;             // Seconds after the ring closes before the first fish starts to dive.
         const float Rope=.8f;             // Length the scoop swings on, metres.
 
         public sealed class Fish
@@ -156,7 +156,7 @@ namespace Minnow
                     var f=scan[i];
                     if(!Inside(f.Point) || f.Depth>=DepthNear(f.Point))continue;
                     ring.Add(new Swimmer{Group=g,Sample=f.Index,Kind=school.Species==StockKind.Herring?MarketFish.Herring:MarketFish.Mackerel,
-                        Depth=f.Depth,Dive=Grace+26*Chance(g,f.Index,0),Luck=Chance(g,f.Index,7)});
+                        Depth=f.Depth,Dive=Grace+30*Chance(g,f.Index,0),Luck=Chance(g,f.Index,7)});
                 }
             }
         }
@@ -185,11 +185,11 @@ namespace Minnow
         void Escape()
         {
             closed+=Motor.Dt;
-            float noise=Math.Clamp((MathF.Abs(watch.Throttle)-.16f)/.5f,0,1); // 0 quiet, 1 loud.
+            float noise=Math.Clamp((MathF.Abs(watch.Throttle)-Fishery.Quiet)/(1-Fishery.Quiet),0,1); // 0 quiet, 1 loud.
             for(int i=ring.Count-1;i>=0;i--)
             {
                 var f=ring[i];
-                if(closed+noise*8<f.Dive)continue;
+                if(closed+noise*4<f.Dive)continue;
                 f.Depth+=Motor.Dt*(.45f+.5f*noise);
                 if(f.Depth<NetGear.Drop){ring[i]=f;continue;}
                 // At the bottom edge it slips through a wide gap, or meets the closing net and turns back up.
@@ -274,7 +274,7 @@ namespace Minnow
                 case HaulAct.Tip:
                     if(!well || held>0 || Lift<LiftTicks || Count(Berth.Scoop)==0 || Count(Berth.Well)+Count(Berth.Scoop)>WellFish)return false;
                     // Tipping off-centre is quick, but some fish land on deck and must be picked up.
-                    int miss=MathF.Abs(sway)<=Steady?0:MathF.Abs(sway)<=.24f?1:2,n=0;
+                    int miss=MathF.Abs(sway)<=Steady?0:MathF.Abs(sway)<=.3f?1:2,n=0;
                     foreach(var f in fish.Where(f=>f.At==Berth.Scoop).ToArray())
                         if(n++<miss){f.At=Berth.Deck;f.Spot=Floor+new V(.15f*n,0,.22f*n);}
                         else f.At=Berth.Well;

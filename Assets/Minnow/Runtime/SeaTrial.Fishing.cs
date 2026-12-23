@@ -357,7 +357,7 @@ namespace Minnow
             if(h.Full) return "Hold full     G  Rack rod";
             string note=r.Phase==RodPhase.Escaped ? "Fish slipped the slack line" : r.Phase==RodPhase.Missed ? "Missed!" : r.Phase==RodPhase.Broken ? "Line broke!" :
                 r.Phase==RodPhase.EmptyWater ? "No bites" : "Rod "+(n+1);
-            if(Mathf.Abs(latest.Throttle)>.36f && Fishery.Outward(self,n) &&
+            if(Mathf.Abs(latest.Throttle)>Fishery.Quiet && Fishery.Outward(self,n) &&
                 fish.FeedingAt(Fishery.CastPoint(self,n,latest.Hull))>=0)
                 return "Engine noise scatters the school    LMB  Cast";
             if(!Fishery.Outward(self,n)) return note+"    Face outboard toward the birds     G  Rack";
