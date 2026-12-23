@@ -125,6 +125,7 @@ namespace Minnow
             PowerInput(k,self);
             DamageInput(k,self);
             if(returnClock.Active) return;
+            if(ViceInput(self,k)) return;
             if(board!=null && board.Lines!=0 && (self.Mode==Mode.Deck || self.Mode==Mode.Helm))
             {
                 if(k.mKey.wasPressedThisFrame && (board.Tied || Harbor.Safe(latest.Hull,DockSkill)))
@@ -215,6 +216,7 @@ namespace Minnow
                 RepairCommand(latest.Get(Me),ref cmd);
             }
             jump=false;
+            Stumble(ref cmd);
             return cmd;
         }
         void CameraPose(Sailor s,Frame f)
@@ -341,7 +343,7 @@ namespace Minnow
             if(voiceSettings)
             {
                 VoiceControls();
-                GUILayout.Label(Keys.Say("At sea only. Nearby by default. Hold V for crew radio. Ghosts use radio only. Close this menu to speak."));
+                GUILayout.Label(Keys.Say("At sea only. Nearby by default. Hold V for crew radio. Close this menu to speak."));
                 if(GUILayout.Button("Disconnect")) net.Shutdown();
                 GUILayout.EndArea();return;
             }
@@ -349,7 +351,7 @@ namespace Minnow
             if(keyPage){KeyOptions();GUILayout.EndArea();return;}
             trialScroll=GUILayout.BeginScrollView(trialScroll);
             GUILayout.Label(latest.Pranks==0?"Rescues only":"Crew pranks on");
-            GUILayout.Label(Keys.Say("Tab  Trip summary     F3  Diagnostics\nWASD  Move     E  Use     Q  Brace     G  Put down\nR  Rod / fish / pack     LMB  Cast / strike / wind\nRMB  Ease     X  Cut     B  Bait / clear intake\nE  Take / leave helm     C  Camera     N  Monitor\nAt the wheel     Hold Space  Hard stop     X  Anchor\nLMB  Toss / hold to catch     E  Gloves\nMMB  Ping / hold for orders     V  Radio\nP  Pump     T  Patch     Leak  LMB  Tighten bolts, Q  Lean\nM  Tie / cast off     Hold H  Sell and end day"));
+            GUILayout.Label(Keys.Say("Tab  Trip summary     F3  Diagnostics\nWASD  Move     E  Use     Q  Brace     G  Put down\nR  Rod / fish / pack     LMB  Cast / strike / wind\nRMB  Ease     X  Cut     B  Bait / clear intake\nE  Take / leave helm     C  Camera     N  Monitor\nAt the wheel     Hold Space  Hard stop     X  Anchor\nLMB  Toss / hold to catch     E  Gloves\nMMB  Ping / hold for orders     V  Radio\nP  Pump     T  Patch     Leak  LMB  Tighten bolts, Q  Lean\nI  Take a break: beer, cigarette, dice\nM  Tie / cast off     Hold H  Sell and end day"));
             if(Rigged==RailKit.Longline)
                 GUILayout.Label(Keys.Say("Longline     Hold LMB at a tub  Bait     E  Next step\nLMB  Run     Shift + LMB  Slow     RMB  Brake     R  Let out\nX  Emergency stop     Shift + X  Unlock cutting, then\nZ  Cut hook     Shift + Z  Cut line     Ctrl + Z  Abandon"+
                     (net.IsHost && company==null?"\nDelete  Hauler power on or off":"")));

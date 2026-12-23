@@ -18,12 +18,12 @@ namespace Minnow
             ("LeftShift","Run"),("LeftCtrl","Crouch"),("Space","Jump, break free"),("Q","Brace, hold on"),
             ("E","Use, take, climb, grab"),("R","Rod, fish and ice boxes"),("G","Put down, rack the rod"),("F","Take the cargo tote"),
             ("X","Cut the line, emergency stop"),("Z","Longline: cut a hook"),("B","Change bait, clear the intake"),("T","Take a patch, seal a leak"),
-            ("P","Bilge pump, hold the course"),("O","Call a tow"),("N","Chart table and gauges"),("I","Chart: lead the target"),
+            ("P","Bilge pump, hold the course"),("O","Call a tow"),("N","Chart table and gauges"),("I","Break menu, chart: meet the fish"),
             ("M","Tie up, cast off"),("H","Sell the catch"),("V","Crew radio"),("C","Outside camera"),("Tab","Trip summary"),
             ("U","Power board: use"),("Y","Power board: select"),("J","Power board: release"),("K","Power board: stop"),
         };
         // Keys that open menus or work only in practice. Nothing may trade places with them.
-        static readonly Regex locked=new Regex("^(None|Escape|F\\d+|Digit[123]|Insert|Delete|Home|End|Backspace|LeftMeta|RightMeta|ContextMenu|OEM\\d|IMESelected)$");
+        static readonly Regex locked=new Regex("^(None|Escape|F\\d+|Digit[1-6]|Insert|Delete|Home|End|Backspace|LeftMeta|RightMeta|ContextMenu|OEM\\d|IMESelected)$");
         // How the game's texts write a key, when that is not its name.
         static readonly Dictionary<string,string> spelled=new Dictionary<string,string>
             {{"Shift","LeftShift"},{"SHIFT","LeftShift"},{"Ctrl","LeftCtrl"},{"TAB","Tab"}};

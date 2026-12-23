@@ -23,7 +23,7 @@ Use `feature/0.9-full-loop` based on [the 0.8.1 merge](https://github.com/Smoket
 | N held | Moving helm or open engine hatch | Monitor a working station. The first eligible operator retains the station while holding the control. |
 | E then B | Stern service hatch | [Pull the weed off a fouled intake](Repairs.md). E opens the hatch. Throttling back also cools the engine. Watch for a half-speed redline. |
 | B | At either rail | Hook the orange test buoy near the inlet at world X 6, Z −12. Its baseline reach is 2.5 m. This empty buoy exercises hook reach once per trip without generating a catch. |
-| V held | With mic enabled | Crew radio replaces proximity audio. Ghosts use radio and the existing T warning. |
+| V held | With mic enabled | Crew radio replaces proximity audio. |
 | F1 | At sea | Enable or disable capture, mute individual speakers or set playback volume. F3 toggles diagnostics. |
 | F2, F4, F5 | Host practice | [Preview recovery or exercise the storm](Recovery.md#run-the-sequence). Practice cannot award company XP or spend cash. |
 
@@ -33,16 +33,18 @@ Training follows the selected job across every station. A different crew member 
 
 | Job | First row choices per rank |
 | --- | --- |
-| Captain | Soft Dock adds 5% to safe speed. Steady Turn reduces loose tote travel 6% on a slow turn. Fine Throttle cuts forward-to-neutral delay 8% when reversing. |
-| First mate | Fish Sign reduces contact time 10%. Wide Sweep adds 5° at low speed. Deep Scan adds 5% to the 12 m depth limit. |
+| Captain, steering | Soft Dock adds 5% to safe speed. Steady Turn reduces loose tote travel 6% on a slow turn. Fine Throttle cuts forward-to-neutral delay 8% when reversing. |
+| Captain, sonar | Fish Sign reduces contact time 10%. Wide Sweep adds 5° at low speed. Deep Scan adds 5% to the 12 m depth limit. |
 | Chief engineer | Cold Start increases idle cooling 8%. Clear Intake lets the hook be 3 degrees further off per rank. Early Warning gives five seconds of forecast. |
 | Deckhand | Light Touch widens the tension limit 5%. Quick Strike adds 0.2 seconds when a bite starts. Buoy Hook adds 0.5 m of reach. |
 
-One choice per job, up to four ranks. Total cost by rank is 1, 2, 4 and 6 ordinary points. Rank selection replaces the previous pick. Refunds are free. Level 2 unlocks at 60 XP. Further rows remain out of scope. Two or three trips will generally expose only the lower ranks. The level-20 signature point stays reserved.
+One choice per row, up to four ranks. The captain has two rows, steering and sonar, and pays for both from the same points. Total cost by rank is 1, 2, 4 and 6 ordinary points. Rank selection replaces the previous pick. Refunds are free. Level 2 unlocks at 60 XP. Further rows remain out of scope. Two or three trips will generally expose only the lower ranks. The level-20 signature point stays reserved.
 
-Each active minute earns 4 XP. Add 8 for each of two distinct contributions, then apply the lower of 100 and five times active minutes, rounded down. Activities include steering, movement on deck, reeling, monitoring, repairs and ghost warnings. The prototype bridges three seconds between work inputs. It excludes time inside the berth. Contribution types include lifting a catch, stowing a box, a repair, clearing an intake, an acted-on ghost warning, or marking a school from which a fish is deposited within 30 seconds. Host activity belongs to the manifest seat through reconnects. The receipt saves XP and job together, including after a tow. A lost contract resets learned jobs and kit while retaining best levels in that company's final record.
+The First mate was a job of its own until the sonar moved to the wheel. A save from then is converted when it is opened: First mate experience is added to the captain's, up to the usual cap of 2,400, and the skills stay. If the captain's points can't pay for both rows, the sonar skill drops to the rank they can pay for. The chart table is still open to everyone, whatever they train. The first time a converted company is saved, the file from before is kept next to it, named like `company-1.bin.first-mate-12`. An older version of the game may refuse a converted save, and leaves the file alone. To go back to that version, rename the kept file to `company-1.bin`. What happened since is not in it.
 
-The GDD's $50 boots and $75 coat spend personal wages. The prototype gives boots 20% less severe-wave shove and the coat five extra seconds of exposure. The service intake fouls at 70% heat. Above 90% throttle, heat builds 0.35 a second, or 0.75 when fouled. Redline doubles the speed used in the drag calculation to halve steady top speed until heat drops below 75%. These effect sizes, sonar depths, order timing and activity thresholds need playtesting.
+Each active minute earns 4 XP. Add 8 for each of two distinct contributions, then apply the lower of 100 and five times active minutes, rounded down. Activities include steering, movement on deck, reeling, monitoring and repairs. The prototype bridges three seconds between work inputs. It excludes time inside the berth. Contribution types include lifting a catch, stowing a box, a repair, clearing an intake, an acted-on ghost warning, or marking a school from which a fish is deposited within 30 seconds. Host activity belongs to the manifest seat through reconnects. The receipt saves XP and job together, including after a tow. A lost contract resets learned jobs and kit while retaining best levels in that company's final record.
+
+The GDD's $50 boots and $75 coat spend personal wages. The prototype gives boots 20% less severe-wave shove and the coat puts its wearer back on deck five seconds sooner. The service intake fouls at 70% heat. Above 90% throttle, heat builds 0.35 a second, or 0.75 when fouled. Redline doubles the speed used in the drag calculation to halve steady top speed until heat drops below 75%. These effect sizes, sonar depths, order timing and activity thresholds need playtesting.
 
 ## Network and save checks
 

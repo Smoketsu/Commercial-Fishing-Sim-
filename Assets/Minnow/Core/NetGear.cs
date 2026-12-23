@@ -12,9 +12,11 @@ namespace Minnow
     {
         public const float Capacity=110, Pitch=3, Drop=5;
         // What it takes to hook the marker of a net that catches fish. The tips on screen name the same numbers.
-        public const float HookNear=4.5f;         // Farthest the marker may be from the roller, metres.
-        public const float HookPace=1.54f;        // Fastest the boat may pass it, metres per second. This is 3 knots.
-        public const float HookNet=Capacity*.4f;  // Least net that must be out, metres.
+        public const float HookNear=9;            // Farthest the marker may be from the roller, metres.
+        public const float HookPace=3.09f;        // Fastest the boat may pass it, metres per second. This is 6 knots.
+        public const float HookNet=Capacity*.3f;  // Least net that must be out, metres.
+        public const float HookSide=2.4f;         // Farthest the marker may be to starboard of the roller, metres. This is the middle of the stern.
+        const float HookReel=2;                   // Speed at which a hooked marker is drawn in to the roller, metres per second.
         public const int MaxNodes=37; // ceil(110 / 3)
         public static readonly V Roller=new V(-2.38f,1.24f,-5.12f);
         public static readonly V Lever=new V(-1.28f,1.08f,-4.42f);
@@ -62,11 +64,13 @@ namespace Minnow
         public float Keep;
         // Someone is in the water or the drum has no power. Stops powered motion, never the brake.
         public bool Locked {get;private set;}
-        const float PurseSeconds=13;  // Time to draw the bottom shut under a light load.
+        const float PurseSeconds=8;   // Time to draw the bottom shut under a light load.
         const float Gathered=.03f;    // Spacing of the weights when shut, as a share of Pitch.
         float Near=>Catching?HookNear:3.5f;       // Marker must be this close to the roller, metres.
         float Closing=>Catching?HookPace:1.2f;   // and this slow beside it, metres per second,
         public float Shortest=>Catching?HookNet:Capacity*.7f; // with at least this much net out, metres.
+        float gap; // Metres the hooked marker still has to be drawn in, so it does not jump to the boat. Below 0 until the next step measures it.
+        float under; // The same for the bottom line below the marker. It hangs deep, so it starts farther away.
         public bool MarkerReady=>ReturnTicks==50;
         public void Lock(bool locked)
         {
@@ -129,7 +133,7 @@ namespace Minnow
             if(order==NetOrder.Hook)
             {
                 if(!Catching || Pinned || !MarkerReady)return false;
-                Pinned=true;ReturnTicks=0;Piled=false;Set(NetDrive.Brake,Owner);return true;
+                gap=-1;Pinned=true;ReturnTicks=0;Piled=false;Set(NetDrive.Brake,Owner);return true;
             }
             if(order==NetOrder.Claim && Owner==0){Set(NetDrive.Brake,s.Id);return true;}
             if(s.Id!=Owner || Moving || Locked)return false;
@@ -223,9 +227,20 @@ namespace Minnow
             float tension=dist<tail-.035f ? 0 : MathF.Max(0,(dist-tail)*9200+separating*460);
             // Solve from the free marker to the feed, then propagate back through the net.
             float sole=Pitch*(1-(1-Gathered)*Purse); // Most a weight may be from the next, metres.
+            if(Pinned && gap<0)
+            {
+                // Less the slack that Anchor leaves each of them below.
+                gap=MathF.Max(0,(top[0]-wet).Length()-.3f);
+                under=MathF.Max(0,(lead[0]-wet).Length()-.5f);
+            }
+            // The emergency stop, or someone in the water, also stops the marker coming in. It goes on from there.
+            if(Pinned && !Locked && Drive!=NetDrive.Stopped)
+            {
+                gap=MathF.Max(0,gap-HookReel*dt);under=MathF.Max(0,under-HookReel*dt);
+            }
             for(int k=0;k<6;k++)
             {
-                if(Pinned){Anchor(ref top[0],wet,.3f);Anchor(ref lead[0],wet,.5f);}
+                if(Pinned){Anchor(ref top[0],wet,.3f+gap);Anchor(ref lead[0],wet,.5f+under);}
                 Anchor(ref top[last],wet,tail+.025f);
                 Anchor(ref lead[last],wet,tail+.25f);
                 for(int j=0;j<n;j++)
@@ -264,9 +279,9 @@ namespace Minnow
             if(Length<=Pitch)departed=false;
             else if(offset.LengthSquared()>5f*5f)departed=true;
             Piled=!Pinned && Length>=2*Pitch && spread<Length*.30f;
-            ReturnTicks=departed && !Piled && !Pinned && Length>=Shortest && offset.X<=0 &&
+            ReturnTicks=departed && !Piled && !Pinned && Length>=Shortest && offset.X<=(Catching?HookSide:0) &&
                 offset.LengthSquared()<=Near*Near && relative.Length()<=Closing
-                ? Math.Min(50,ReturnTicks+1) : 0;
+                ? Math.Min(50,ReturnTicks+(Catching?2:1)) : 0; // Half a second beside the marker, or a second in the winch practice.
         }
     }
 

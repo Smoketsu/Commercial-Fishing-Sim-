@@ -22,7 +22,7 @@ namespace Minnow
 
     public static class FeedingMotion
     {
-        public const int Members=16,Leaders=3;
+        public const int Members=24,Leaders=3; // Fish drawn in a full school, and how many of them feed at the top.
         const float Cycle=4.8f;
         static float Beat(float time,int index,int member)
         {
@@ -33,7 +33,7 @@ namespace Minnow
         {
             float scale=index==2 ? 1.48f:1;
             float a=.72f*t+index*1.71f-j*.37f+.19f*Sin(1.73f*t+j);
-            float radius=(1.42f+.45f*Cos(j*4.1f)+.22f*Cos(1.7f*t+j))*scale;
+            float radius=(1.42f+.45f*Cos(j*4.1f)+.22f*Cos(1.7f*t+j))*scale*(1+.35f*(j/8)); // Every eight fish make a wider ring.
             float h=-.81f-.24f*Sin(a*3+j*1.2f)-.085f*(j%5);
             if(j<Leaders)
             {

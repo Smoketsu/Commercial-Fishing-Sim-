@@ -98,7 +98,7 @@ namespace Minnow
             var t=new BellTrip(83);
             Assert.AreEqual(StockKind.Mackerel,watch.Grounds.Groups[2].Species);
             Assert.AreEqual(BellWater.Ribbon,t.Sea.Groups[2].Species);
-            Assert.AreEqual(17,watch.Grounds.Groups.Length);
+            Assert.AreEqual(33,watch.Grounds.Groups.Length);
             Assert.AreEqual(0,watch.Grounds.Tick);
             Assert.IsFalse(BellWater.Map.Leg(BellWater.P(650,800),BellWater.P(1675,1000)));
         }

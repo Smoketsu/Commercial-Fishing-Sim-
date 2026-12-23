@@ -346,7 +346,7 @@ namespace Minnow
             if(h.Full) return "Hold is full     G  Put down rod";
             string note=r.Phase==RodPhase.Escaped ? "Fish slipped the slack line" : r.Phase==RodPhase.Missed ? "Missed!" : r.Phase==RodPhase.Broken ? "Line broke!" :
                 r.Phase==RodPhase.EmptyWater ? "No bites" : "Rod "+(n+1);
-            if(Mathf.Abs(latest.Throttle)>.36f && Fishery.Outward(self,n) &&
+            if(Mathf.Abs(latest.Throttle)>Fishery.Quiet && Fishery.Outward(self,n) &&
                 fish.FeedingAt(Fishery.CastPoint(self,n,latest.Hull))>=0)
                 return "Engine scares the fish    LMB  Cast";
             if(!Fishery.Outward(self,n)) return "Face out over the rail     G  Put down rod";

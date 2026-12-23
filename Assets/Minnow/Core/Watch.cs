@@ -70,7 +70,6 @@ namespace Minnow
             if(i<0 || id==0) return default;
             Release(id);
             var s=Crew[i];
-            if(s.Mode!=Mode.Ghost) away=RejoinTicks;
             s.Patch=s.Repair=0;
             s.Hands=default;
             if(s.Mode==Mode.Helm) s.Board(Deck.Pilot);
@@ -84,13 +83,13 @@ namespace Minnow
         public void Leave(ulong id)=>ReleaseSeat(id);
         public void Reset()
         {
-            Risk=default;Threat=default;away=0;RaiseAnchor();Path=null;PathOver=PathEnd.None;
+            Risk=default;Threat=default;RaiseAnchor();Path=null;PathOver=PathEnd.None;
             NetRig?.Reset();
             ResetWork();ResetGround();
             ResetFishing();
             Box.Restore(); Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; Lamp=IceOpen=false; HatchOpen=Deck.Big; // A bigger boat's service point has no lid.
             ResetShip();
-            ResetIce();
+            ResetIce();ResetVices();
             for (int i=0;i<6;i++) if (Crew[i].Id!=0)
             {
                 var old=Crew[i];

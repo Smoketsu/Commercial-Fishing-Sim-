@@ -20,7 +20,7 @@ namespace Minnow
             Check(KeyMap.Load(map.Save(),any).Save()==map.Save(),"saved and read");
             Check(!KeyMap.Load("E=F;R=F",any).Changed && !KeyMap.Load("E=F",any).Changed && !KeyMap.Load("junk;=",any).Changed &&
                 !KeyMap.Load("E=F;F=E",k=>k!="F").Changed && !KeyMap.Load(null,any).Changed,"damaged settings give the standard keys");
-            Check(!map.Set("E","Escape") && !map.Set("E","F1") && !map.Set("E","Digit1") && !map.Set("E","None"),"menu keys stay put");
+            Check(!map.Set("E","Escape") && !map.Set("E","F1") && !map.Set("E","Digit1") && !map.Set("E","Digit6") && !map.Set("E","None"),"menu keys stay put");
             Check(map.Set("E","E") && map.Set("F","F") && !map.Changed,"back to standard");
             map.Set("E","F");map.Set("E","G");map.Set("R","E");map.Clear();
             Check(!map.Changed && map.Save()=="","cleared");
