@@ -163,6 +163,10 @@ namespace Minnow
             bool heron=BoatFor(b,b.Rail)==Boat.BlueHeron; // The Blue Heron goes out next.
             if(GUILayout.Button($"Next trip:  {(heron?"Blue Heron":"Northbound")}     /     Take the {(heron?"Northbound":"Blue Heron")} instead"))
                 Request(PortAction.Rail,(int)(heron?RailKit.None:RailKit.Drum));
+            // Places the next trip can go that hold no crab: every contract on offer, or the one already signed.
+            var bare=(b.Continue?b.Offers():new[]{b.Contract}).Select(c=>Region.Of(c.Region))
+                .Where(r=>Array.IndexOf(r.Fish,MarketFish.KingCrab)<0).Select(r=>r.Name).Distinct().ToArray();
+            if(bare.Length>0)GUILayout.Label($"No crab grounds in {string.Join(" or ",bare)}.");
         }
         void CommercialDesk(Company b)
         {
