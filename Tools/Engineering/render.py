@@ -89,33 +89,34 @@ def draw(num,info,arm):
  project=np.array([[f*h/w,0,0,0],[0,f,0,0],[0,0,-1.01,-.06],[0,0,-1,0]])@look(eye,aim,.012*sin(t*1.4))
  prog['vp'].write(mat(project));prog['eye']=tuple(eye)
  items=[]
- show=dict(ready=ready,priority=priority,request=ask,buzz=warn,braked=not(on&1),primed=ready,cutlive=on&4,stopped=held,bypass=bypass,jam=0,weed=blocked,flow=not blocked,hot=blocked,port=int(holes)&1,star=int(holes)&2,pump=pump)
+ show=dict(ready=ready,priority=priority,request=ask,buzz=warn,braked=not(on&1),primed=ready,cutlive=on&4,stopped=held,bypass=bypass,jam=0,hook=blocked and clear,wrench=patch,jet=1,**{f"weed{n}":blocked and n>=clear//80 for n in range(3)},flow=not blocked,hot=blocked,port=int(holes)&1,star=int(holes)&2,pump=pump)
  dials={'DEMAND':req/8,'BUS LOAD':used/6,'BILGE':water/100,'HEAT':heat/100,'WATER':water/100}
  for group in ([5,i] if i<3 else [6,3] if i==3 else [4,7]):
   for key,(pos,mesh,tex) in sets[group].items():
    pos=pos.copy();rz=rx=0;s=1;glow=0
    if key in show and not show[key]:continue
-   if key in show and key not in ('weed','flow','bypass'):glow=.53
+   if key in show and key not in ('weed0','weed1','weed2','hook','wrench','jet','flow','bypass'):glow=.53
    if key in dials:rz=120-240*min(1,dials[key])
    if key.startswith('lever'):pos[1]=-.186 if trip&(1<<int(key[-1])) else -.154 if on&(1<<int(key[-1])) else -.218
    if key.startswith('run'):
     if not on&(1<<int(key[-1])):continue
     glow=.55
    if key.startswith('flag') and not trip&(1<<int(key[-1])):continue
-   if key=='weed':rz=clear*3;s=1-.0075*clear
+   if key.startswith('weed') and int(key[-1])==clear//80:pos[2]+=.0014*(clear%80)
    if key=='flow':rz=t*303
    if key=='tray':pos[0]+=.74*cut/400
    if key=='knife':pos[1]+=.058*sin(cut*.125664)
    if key=='spool':rx=turns*3
-   if key.startswith('jet'):
+   if key.startswith('jet') and group==4:
     if not int(holes)&(1<<(i-4)):continue
-    s=(1+.18*sin(t*26+int(key[-1])))*(1-patch/178)
+    s=1+.18*sin(t*26+int(key[-1]))
     rz=4*sin(t*22+int(key[-1]))
    if group==7:
-    v=1 if not int(holes)&(1<<(i-4)) else patch/150
-    if not v:continue
-    pos[1]-=.46*max(0,1-v*3);pos[2]+=.035+.1*max(0,1-v*2)
-    if key=='clamp':rz=90*(1-v)
+    # shortcut: the capture holds no bolt levels, so the plate shows once a bolt turns. Add PortPlate and StarPlate to show each one.
+    fixed=not int(holes)&(1<<(i-4)) # This side is sealed.
+    if not fixed and not patch or fixed and key in ('jet','wrench'):continue
+    pos[2]+=.035
+    if key=='wrench':pos[0]-=.165;pos[1]+=.1;rz=60-1.2*patch
    items.append((mesh,mat(xform(pos,rz,rx,s)),tex,(-1.,0.,0.),glow,-1))
  for k,a in enumerate(arm):
   if not len(a):continue

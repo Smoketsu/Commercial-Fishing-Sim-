@@ -136,7 +136,7 @@ namespace Minnow
             {
                 float beat=r.Fish*1.73f+r.Timer*.217f;
                 V kick=new V(.54f*Sin(beat),0,.42f*Cos(beat));
-                if(r.Timer>125)
+                if(r.Timer>300) // Six seconds on deck.
                 {
                     float aim=Abs(p.X)>.22f ? -Math.Sign(p.X):0;
                     kick=new V(aim*Min(1.19f,Abs(p.X)*2.8f),0,Abs(p.X)>.68f ? -.31f:-1.43f);

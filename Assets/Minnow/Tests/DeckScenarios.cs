@@ -37,6 +37,9 @@ namespace Minnow
                 int row=(int)((DeckGlyphs.Size/2+y)*n/DeckGlyphs.Size);
                 return mask[(n-1-row)*n+col];
             }
+            Check(DeckGlyphs.EndsInClock("DAY 3    04:30") && DeckGlyphs.EndsInClock("04:30"),"A day clock was not seen as one");
+            foreach(var words in new[]{"Waiting for Nate to roll for $20  ·  12s","","4:30","-1:-5"})
+                Check(!DeckGlyphs.EndsInClock(words),"Words were taken for a clock: "+words);
             for(int slot=1;slot<DeckGlyphs.Count;slot++)
             {
                 var mask=DeckGlyphs.Raster(slot);
@@ -67,6 +70,31 @@ namespace Minnow
                     Check(Sample(clock,(px-cx)/s,(py-cy)/s)>80,"Broken clock ring");
                 }
             }
+        }
+        // Prompts split into keys and words, and the pictures of the keys.
+        static void PromptPictures()
+        {
+            // A prompt written back as [key] and words, one bar between two actions.
+            string Show(System.Collections.Generic.List<PromptPart> parts)=>string.Join("|",parts.ConvertAll(p=>
+                (p.Before+" "+string.Concat(Array.ConvertAll(p.Keys,k=>"["+k+"]"))+" "+p.Words).Trim()));
+            foreach(var (text,want) in new[]{("E  Take wheel","[E] Take wheel"),("LMB   Strike now","[LMB] Strike now"),("Hold LMB + RMB  Tip the pot","Hold [LMB][RMB] Tip the pot"),
+                ("Hold Q+T  Seal seam","Hold [Q][T] Seal seam"),(Watch.Steering,"[W][A][S][D] Engine and steering|[E] Leave"),("Carry to pad 3     G  Put down","Carry to pad 3|[G] Put down"),
+                ("Fish escaped    R  Take rod again","Fish escaped|[R] Take rod again"),("Rescues only   ·   F1  Controls","Rescues only|[F1] Controls"),("     F  Take tote","[F] Take tote"),
+                ("Hands up    /    Grip gloves","Hands up|Grip gloves"),("A strong squall","A strong squall"),("LINE   Link lost","LINE   Link lost"),("",""),(null,"")})
+                Check(Show(PromptLine.Read(text))==want,text+" gave "+Show(PromptLine.Read(text)));
+            Check(Show(PromptLine.Middle("Full    E  Take wheel     Hold E  Grab Mate 1    RMB  Shove"))=="Full|[E] Take wheel|Hold [E] Grab Mate 1","two actions at most");
+            Check(PromptLine.HasKeys(PromptLine.Read("Wait    G  Put down")) && !PromptLine.HasKeys(PromptLine.Read("Heat 40% / Normal")),"which lines have keys");
+            // How orange a spot is, from the middle of a picture in readout units, y down. It is the red byte less the blue one.
+            int Orange(KeyShape shape,float x,float y)
+            {
+                int w=KeyArt.Wide(shape)*KeyArt.Scale,col=(int)((KeyArt.Wide(shape)*.5f+x)*KeyArt.Scale),row=(int)((KeyArt.High*.5f-y)*KeyArt.Scale);
+                var image=KeyArt.Raster(shape);int at=(row*w+col)*4; // First byte of the pixel.
+                return image[at+3]<250?-1:image[at]-image[at+2];
+            }
+            Check(Orange(KeyShape.Left,-5,-9)>150 && Orange(KeyShape.Left,5,-9)<60,"left button");
+            Check(Orange(KeyShape.Right,5,-9)>150 && Orange(KeyShape.Right,-5,-9)<60,"right button");
+            Check(Orange(KeyShape.Middle,0,-9)>150 && Orange(KeyShape.Middle,-7,-9)<60 && Orange(KeyShape.Middle,7,-9)<60,"wheel button");
+            Check(Orange(KeyShape.Cap,0,-3)<60 && Orange(KeyShape.Cap,0,-19.9f)<0 && KeyArt.Raster(KeyShape.Cap)[3]==0,"key");
         }
         static void ServicePriority()
         {

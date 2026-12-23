@@ -15,7 +15,7 @@ namespace Minnow
         CrewFigure[] figures;                                    // One per sailor, made at start.
         ulong[] looks;                                           // The look each one is wearing. 0 is that place's usual look.
         public Transform bilgeLevel;
-        public Transform gear;                                   // Hidden holder of the detailed models that the net, line and catch views copy.
+        public Transform gear;                                   // Hidden holder of the detailed models that the net, line, catch and trawl views copy.
         [Header("Blue Heron")]
         public TextAsset heronMesh;                              // The B3 model bundle.
         public Material heronPaint,heronGlass,heronDials;        // Same materials as the Blue Heron practice scene.
@@ -30,8 +30,8 @@ namespace Minnow
         float lampRange;                                         // And how far it reaches, metres.
         // Every detailed model the holder must have. BoatBuilder fills it from this list.
         public static readonly string[] GearNames={"NetWinchFrame","NetDrum","NetRoller","NetControlStand","NetLever","NetBoom",
-            "PackingCod","PackingMackerel","FlagBuoy","FlagBuoyWhite","CrabPot",
-            "LandingWell","HaulerStand","HaulerSheave","LineTub","LineWeight","FishBox"};
+            "PackingCod","PackingMackerel","PackingHerring","FlagBuoy","FlagBuoyWhite","CrabPot",
+            "LandingWell","HaulerStand","HaulerSheave","LineTub","LineWeight","FishBox","DeckPusher","FishHatch","LooseMackerel","LooseHerring"};
         // Names of the models this scene lacks, or null when it has them all. A scene generated before a model was added lacks it.
         public string MissingGear()
         {
@@ -64,7 +64,7 @@ namespace Minnow
         {
             if(heron!=null)return;
             heron=new Minnow.Heron.HeronView(null,heronMesh,heronPaint,heronGlass,heronDials,hull);
-            heron.SeaLevel=p=>sea.DisplayHeight(p.N());
+            heron.SeaLevel=p=>sea.DisplayHeight(p.N());heron.AddGear=AddGear;
             heron.Deck.parent.gameObject.SetActive(false);       // Fit or Display places her first, then shows her.
             KeepLamp();
             if(dryHold)dryHold.transform.SetParent(heron.Deck.parent,false); // Follows her when she is on display.
@@ -235,6 +235,20 @@ namespace Minnow
                 rope.localScale=new Vector3(.045f,.045f,Vector3.Distance(post,cleat));
             }
         }
+        Transform cable;               // Anchor rope, a copy of a mooring line made on first use.
+        float paid;                    // Share of it that is out, 0 to 1.
+        void Cable(AnchorState anchor)
+        {
+            paid=anchor==AnchorState.Up?0:Mathf.MoveTowards(paid,1,Time.deltaTime);
+            if(paid>0 && !cable)cable=Instantiate(warps[0],warps[0].parent);
+            if(!cable)return;
+            cable.gameObject.SetActive(paid>0);
+            if(paid==0)return;
+            var bow=hull.TransformPoint(Deck.Pick(new Vector3(0,.95f,7.2f),new Vector3(0,1.43f,9.3f),new Vector3(0,NorthboundHull.Fore,16.6f)));
+            var end=bow+(Vector3.ProjectOnPlane(hull.forward,Vector3.up).normalized*5+Vector3.down*8)*paid; // Well under water.
+            cable.SetPositionAndRotation((bow+end)*.5f,Quaternion.LookRotation(end-bow));
+            cable.localScale=new Vector3(.045f,.045f,Vector3.Distance(bow,end));
+        }
         [System.NonSerialized] public int heightTrial=1;
         float opening,lid;
         void Fittings(Snapshot state,bool reset)
@@ -320,7 +334,7 @@ namespace Minnow
                 pos+=hull.up*(.46f*lift);
                 armAngle=26;
             }
-            else if (s.Mode==Mode.Air && s.Thrown!=0)
+            else if ((s.Mode==Mode.Air || s.Mode==Mode.Ashore) && s.Thrown!=0) // Ashore: slapped in port.
             {
                 pitch=Mathf.Clamp(-s.Velocity.Y*8,-52,55);
                 roll=32;armAngle=122;
@@ -354,34 +368,49 @@ namespace Minnow
             }
             Figure(i)?.Feel(s,world.Box.Owner==s.Id || world.Fishing.Busy(s.Id));
         }
+        // Somebody at the wheel for the late return, whoever is aboard. Slot 0 in its usual clothes, so every screen shows the same.
+        // Returns that helmsman, for the legs. frame: the boat as drawn. Show and DressCrew give the slot back to its player on the next trip.
+        public Sailor ShowSkipper(Frame frame)
+        {
+            Wear(0,0);
+            sailors[0].gameObject.SetActive(true);
+            // The id is nobody's, because 0 would count as the owner of the empty tote and raise the arms.
+            var skipper=new Sailor{Id=ulong.MaxValue,Mode=Mode.Helm,Pos=Deck.Pilot};
+            PoseCrew(0,skipper,new Snapshot{Hull=frame},default);
+            return skipper;
+        }
         // The modelled crew member in slot i, or null while the box crew is drawn.
         public CrewFigure Figure(int i)=>figures!=null && i<figures.Length ? figures[i]:null;
         // The placeholder crew have single-piece sleeves. Aim each one at the actual
         // grip after its animated pose is known. PoseCrew restores ordinary reach next frame.
         public void ReachRod(int index,Vector3 left,Vector3 right)
         {
-            for(int side=0;side<2;side++)
-            {
-                var arm=shoulders[2*index+side];
-                if(!arm) continue;
-                Vector3 target=arm.parent.InverseTransformPoint(side==0 ? left:right)-arm.localPosition;
-                arm.localRotation=Quaternion.FromToRotation(Vector3.down,target);
-                arm.localScale=new Vector3(1,Mathf.Clamp(target.magnitude/.56f,.55f,1.4f),1);
-            }
+            Reach(index,0,left);Reach(index,1,right);
         }
-        public void Idle()
+        // One arm. side: 0 left, 1 right. point: what the glove holds, world metres.
+        public void Reach(int index,int side,Vector3 point)
+        {
+            var arm=shoulders[2*index+side];
+            if(!arm) return;
+            Vector3 target=arm.parent.InverseTransformPoint(point)-arm.localPosition;
+            arm.localRotation=Quaternion.FromToRotation(Vector3.down,target);
+            arm.localScale=new Vector3(1,Mathf.Clamp(target.magnitude/.56f,.55f,1.4f),1);
+        }
+        public void Idle()=>Idle(new Vector3(0,Deck.Pick(.8f,HeronHull.Float,NorthboundHull.Float),0),Quaternion.identity);
+        // An empty boat with nobody aboard. at, turn: where her hull lies.
+        public void Idle(Vector3 at,Quaternion turn)
         {
             LightHelm(null);
             crabber?.Clear();
             Display(false,null,false,null);
-            hull.SetPositionAndRotation(new Vector3(0,Deck.Pick(.8f,HeronHull.Float,NorthboundHull.Float),0),Quaternion.identity);
+            hull.SetPositionAndRotation(at,turn);
             if(dryView)dryView.SetActive(false);
             Fittings(default,true);
             workLight.enabled=false;
             if (tote) tote.SetPositionAndRotation(hull.TransformPoint(Tote.Home.U()),hull.rotation);
             foreach (var t in sailors) t.gameObject.SetActive(false);
             load.gameObject.SetActive(false);
-            Mooring(false);
+            Mooring(false);Cable(AnchorState.Up);
             line.gameObject.SetActive(false);
             ring.SetPositionAndRotation(hull.TransformPoint(Deck.Rack.U()),Quaternion.identity);
         }
@@ -391,7 +420,7 @@ namespace Minnow
             hull.SetPositionAndRotation(frame.Origin.U(),frame.Rotation.U());
             load.gameObject.SetActive(world.Cargo!=0);
             load.localPosition=Deck.Cargo(world.Cargo).U();
-            Fittings(world,false);
+            Fittings(world,false);Cable(world.Anchored);
             workLight.enabled=world.Lamp!=0;
             for(int i=0;i<sailors.Length;i++)
             {

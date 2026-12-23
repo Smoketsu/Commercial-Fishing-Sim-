@@ -132,24 +132,40 @@ namespace Minnow
         public const StockKind Ribbon=(StockKind)2;
         float IPracticeWater.Clearance(V p)=>Clearance(p);
         float IPracticeWater.Bare(V p)=>Bare(p);
-        // The mackerel and the two feeding herring schools, in the order Spawn makes them.
+        // The mackerel and the herring grounds, in the order of Herring below.
         public Bank[] Banks {get;}={
             new Bank("Inside bells",Habitat.Cove,P(647,800).X,P(647,800).Z,48),
             new Bank("Outer rib",Habitat.Offshore,P(1675,1000).X,P(1675,1000).Z,85),
-            new Bank("West lip",Habitat.Headland,P(1478,1020).X,P(1478,1020).Z,40)};
+            new Bank("West lip",Habitat.Headland,P(1478,1020).X,P(1478,1020).Z,40),
+            new Bank("Quay reach",Habitat.Cove,P(290,500).X,P(290,500).Z,30),
+            new Bank("Middle sound",Habitat.Channel,P(460,650).X,P(460,650).Z,30),
+            new Bank("Pair approach",Habitat.Channel,P(650,640).X,P(650,640).Z,30)};
         public BottomGround[] Bottom {get;}={};
         public HerringGround[] Herring {get;}={
             new HerringGround("Outer rib",P(1675,1000).X,P(1675,1000).Z,32),
-            new HerringGround("West lip",P(1478,1020).X,P(1478,1020).Z,32)};
+            new HerringGround("West lip",P(1478,1020).X,P(1478,1020).Z,32),
+            // Closer to the quay, so a short day still has fish. Not in the practice.
+            new HerringGround("Quay reach",P(290,500).X,P(290,500).Z,32),
+            new HerringGround("Middle sound",P(460,650).X,P(460,650).Z,32),
+            new HerringGround("Pair approach",P(650,640).X,P(650,640).Z,32)};
         // Rods only ever land mackerel, so the herring here are for nets.
         public Population Open(int seed)
         {
-            var sea=Spawn(seed);
+            var schools=Spawn(seed).Groups;
+            int first=schools.Length;               // Number of the first school near the quay.
+            const int Far=2;                        // Herring grounds the practice's own schools use.
+            Array.Resize(ref schools,first+Herring.Length-Far);
+            for(int i=first;i<schools.Length;i++)
+            {
+                var s=schools[i]=new Population.School{Id=i,Home=1,Radius=10,Species=Ribbon,phase=seed%628*.01f+i*2.1f,cruise=.01f,CoreDepth=8.2f};
+                s.Start(Herring[Far+i-first].Stock,Herring[Far+i-first].Stock);
+            }
+            var sea=new Population(seed,this,schools);
             foreach(var s in sea.Groups)s.netOnly=s.Species==Ribbon;
             // The feeding schools stay over their charted grounds. The practice lets them roam further.
-            foreach(var (school,ground) in new[]{(2,0),(4,1)}) // Numbers in Groups and in Herring.
+            for(int ground=0;ground<Herring.Length;ground++)
             {
-                var s=sea.Groups[school];
+                var s=sea.Groups[ground==0?2:ground==1?4:first+ground-Far]; // The practice's feeding schools are 2 and 4.
                 s.den=Herring[ground].Point;s.range=HerringGround.Width*.75f;s.Center=Position(s,0);
             }
             return sea;

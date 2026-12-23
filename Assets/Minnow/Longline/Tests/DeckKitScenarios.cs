@@ -43,7 +43,7 @@ namespace Minnow.Longline
                 V fore=f.Direction(V.UnitZ);fore.Y=0;fore=V.Normalize(fore);V right=V.Cross(V.UnitY,fore);
                 float surge=V.Dot(Velocity,fore),sway=V.Dot(Velocity,right);
                 force+=fore*(throttle*Thrust+Hydro.Drag(surge)*Dry)-right*(sway*(1.3f+.4f*Abs(sway))*Dry)-V.UnitY*(9.81f*Dry);
-                Push(-right*(rudder*(surge+throttle*1.35f)*Rudder),P-fore*4.75f);
+                Push(-right*(rudder*Hydro.RudderFlow(surge,throttle)*Rudder),P-fore*4.75f);
                 torque.Y-=Spin.Y*Dry*6;
                 Velocity+=force/Dry*dt;
                 var q=Q.Conjugate(Turn);

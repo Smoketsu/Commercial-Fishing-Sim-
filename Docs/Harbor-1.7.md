@@ -43,7 +43,7 @@ The solid sizes in `Quayside.Props` must match what `InletArt` draws. The stack 
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `Mode.Ashore` | `Motor.cs` | On foot in port, on the quay or on the moored boat. Added last, so older numbers keep their meaning. |
-| `Protocol`, `TestProtocol` | `SeaTrial.cs` | Network versions: 109 for ordinary builds, 110 for commercial builds, 111 for test companies. Practice modes have no port and their own numbers. |
+| `Protocol`, `TestProtocol` | `SeaTrial.cs` | Network versions: 227 for ordinary builds, 228 for commercial builds, 231 for test companies. Practice modes have no port and their own numbers. |
 | `Sailor.Afoot` | `Motor.cs` | Walking, at sea or in port. Used for steps, arms and eye height. |
 | `Stop` | `Quayside.cs` | The places that open part of the desk. |
 | `Top`, `Landing` | `Quayside.cs` | Height of the quay and gangway planks above flat water, 0.702 and 0.75 m. |
@@ -67,7 +67,8 @@ The solid sizes in `Quayside.Props` must match what `InletArt` draws. The stack 
 | `Display` | `Quayside.cs` | Where her deck origin lies and which way she points. |
 | `ShowLeft`, `ShowRight`, `ShowAft`, `ShowFore` | `Quayside.cs` | Edges of the platform to her stern, metres from the berth. |
 | `ladders` | `Quayside.cs` | Deck and hold ends of her two inside ladders, in her deck metres. |
-| `Below`, `Ladder` | `Quayside.cs` | Whether a person is in a hold, and the far end of a ladder within reach (1.1 m). |
+| `Below`, `Ladder` | `Quayside.cs` | Whether a person is in a hold, and the far end of a ladder within reach (1.1 m on the Blue Heron). |
+| `reach` | `Quayside.cs` | How close to an end of a Northbound ladder the feet must be, .8 m as at sea. Her ladder ends are `NorthboundHull.Ladders`. |
 | `Around` | `Quayside.cs` | Keeps swimmers out of her hull. |
 | `ShipView.Display` | `ShipView.cs` | Lays her model at the quay, or gives it back to the crew's boat. |
 | `tryKit` | `SeaTrial.Harbor.cs` | Kit this player asked to see. Cleared when the crew returns to port. |

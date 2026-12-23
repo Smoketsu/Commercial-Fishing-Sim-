@@ -6,7 +6,7 @@ using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
-    // The danger crest and tow own a separate pool. This view has no colliders,
+    // The storm wave and the rescue scenes draw their own white water. This view has no colliders,
     // RPCs or references to Watch, Vessel or their authoritative sample stream.
     public sealed class HullContact : MonoBehaviour,ISea
     {
@@ -18,7 +18,8 @@ namespace Minnow
         public float Overwash=>field.Overwash;
         public int ActiveDecals {get;private set;}
         readonly SailingWater field=new SailingWater();
-        readonly WaterDecal[] crests=new WaterDecal[15];
+        public const int Lifts=15;      // Most water decals the boat's own waves use at once.
+        readonly WaterDecal[] crests=new WaterDecal[Lifts];
         readonly List<Vector3> points=new List<Vector3>(6000);
         readonly List<Vector4> uv=new List<Vector4>(6000);
         readonly List<int> indices=new List<int>(18000);
@@ -26,6 +27,7 @@ namespace Minnow
         Mesh mesh;
         Material foam,ridge,shelter;
         public Material Foam=>foam;     // Lit with the sea every frame, so other white water can share it. Null before Start.
+        public Material Ridge=>ridge;   // Lifts the drawn water. Null before Start, or when the PC cannot do it.
         AudioSource wash,hiss,lap,impact;
         bool showing;
         public float ListenerLevel=1,Cutoff=20000;
@@ -106,7 +108,8 @@ namespace Minnow
             ActiveDecals=used;
         }
         static readonly int foamLight=Shader.PropertyToID("_FoamLight");
-        void LightFoam()
+        // Match the foam to the sun, sky and fog now. Show does it at sea. Anything drawing Foam without Show must call it.
+        public void LightFoam()
         {
             var sun=ocean.sun;
             bool lit=sun && sun.isActiveAndEnabled;

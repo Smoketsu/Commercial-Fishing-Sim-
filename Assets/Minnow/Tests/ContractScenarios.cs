@@ -297,7 +297,7 @@ namespace Minnow
                 Check(Region.Now.Name=="Bell Bank" && Soundings.Depth(deep)==BellWater.Map.Depth(deep) && Soundings.Depth(deep)!=gull,"depth");
                 Check(InletShore.Open(deep,true) && !InletShore.Open(beach,true) && !Soundings.Leg(deep,beach) &&
                     Soundings.Leg(BellWater.Routes[1][0],BellWater.Routes[1][1],1),"coast");
-                Check(Banks.All.All(b=>BellWater.Map.Depth(b.Point)>5) && HerringGround.All.Length==2 && BottomGround.All.Length==0,"grounds");
+                Check(Banks.All.All(b=>BellWater.Map.Depth(b.Point)>5) && HerringGround.All.Length==5 && BottomGround.All.Length==0,"grounds");
                 WalkShore(p=>BellWater.Map.Clearance(p),BellWater.Land[1]);
                 // Sail at the reef, a buoy, an island and all four edges. The boat always stops short, and a clear course is never touched.
                 foreach(var goal in new[]{BellWater.Reef,BellWater.Low,BellWater.P(900,400),BellWater.P(2100,1000),BellWater.P(1300,1600),BellWater.P(1200,-100)})
@@ -308,14 +308,14 @@ namespace Minnow
                 // A net trip finds herring, and rods cannot reach them.
                 var w=new Watch();w.StartTrip(5);w.EnableGrounds(5);
                 var herring=w.Grounds.Groups.Where(g=>g.Species==StockKind.Herring).ToArray();
-                Check(herring.Length==3 && herring.All(g=>w.Grounds.Patch(g.Center)==-1) &&
+                Check(herring.Length==6 && herring.Count(g=>g.Feeding>0 && Inlet.Range(g.Center,Harbor.Berth)<600)==3 && herring.All(g=>w.Grounds.Patch(g.Center)==-1) &&
                     w.Grounds.Patch(w.Grounds.Groups[1].Center)==1,"schools");
                 // Each feeding school stays on its charted ground, so the net readout can say "On West lip".
                 for(int t=0;t<60*600;t++)
                 {
                     w.Grounds.Advance(Harbor.Berth,0,0);
-                    Check(Inlet.Range(w.Grounds.Groups[2].Center,HerringGround.All[0].Point)<=HerringGround.Width &&
-                        Inlet.Range(w.Grounds.Groups[4].Center,HerringGround.All[1].Point)<=HerringGround.Width,"school left its ground");
+                    foreach(var (school,ground) in new[]{(2,0),(4,1),(5,2),(6,3),(7,4)}) // Numbers in Groups and in Herring.
+                        Check(Inlet.Range(w.Grounds.Groups[school].Center,HerringGround.All[ground].Point)<=HerringGround.Width,"school left its ground");
                 }
                 var away=Page(chart);
                 Check(!away.SequenceEqual(home) && away.SequenceEqual(Page(new Plotter(new byte[48*60*44]))),"chart of the new region");
