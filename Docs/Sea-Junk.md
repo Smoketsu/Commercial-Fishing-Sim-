@@ -4,12 +4,14 @@ On the way out, old crates, barrels, suitcases and bathtubs float by. The crew h
 
 ## How to play
 
-1. Once the boat has sailed for about 30 seconds, something drifts ahead with a red flag on it. **Look straight at it** and the whole crew gets a marker.
+1. Once the boat has sailed for about 30 seconds, something drifts ahead with a big red flag on it. **Look straight at it** and the whole crew gets a marker.
 2. The captain swings past, within about 12 m.
 3. Look a little above it and press **E** to throw the hook. A miss costs nothing: throw again.
-4. At the rail, press **E** to pull. When it dives the rope goes tight: **wait**. The third pull during a dive lets it off the hook. More hands pull faster.
+4. At the rail, press **E** to pull. When it dives, only the flag stays above boiling white water and the rope goes tight: **wait**. The third pull during a dive lets it off the hook. More hands pull faster.
 5. Above 8 knots the rope runs out, and at 30 m the piece is lost.
-6. On deck, press **E** a few times to pry it open.
+6. It lands on open deck, clear of everybody's feet. Press **E** a few times to pry it open.
+
+Beside a rod, both keys show: **E** for the junk and **R** for the rod.
 
 What may be inside: a giant rubber duck, a garden gnome, a disco ball, a plastic flamingo or a trophy. Those stay on the wheelhouse roof, every day, for this company. Or a seal, a boxing glove on a spring, or a smaller box.
 
@@ -38,6 +40,7 @@ The host decides everything and sends the piece at each change, once a second, a
 | `Throw`, `Catch` | 20, 1.7 | Metres at which the hook is offered, and from the junk that still hook it |
 | `Gone` | 60 | Metres behind the boat at which it is left behind |
 | `Reach`, `Beside` | 3.2, 1.8 | Metres from the rope at the rail to pull, and from the piece to pry |
+| `Room`, `Dip` | 1.1, 1.4 | Metres it keeps from everybody's feet when it lands, and that a dive takes it under |
 | `Pull`, `Slip` | 0.9, 2.2 | Metres won by a pull, and lost by one during a dive |
 | `Fast`, `Longest` | 4, 30 | Boat speed above which the rope runs out, m/s, and metres of rope |
 | `Breath`, `Grace` | 9, 20 | Ticks between two pulls of one person, and of a dive that still forgive a pull |
@@ -68,7 +71,7 @@ The host decides everything and sends the piece at each change, once a second, a
 | --- | --- |
 | `JunkChange` | Rises when guests must hear something at once |
 | `junkWait`, `junkTick` | Ticks under way until the next piece, and ticks counted |
-| `inside`, `landing` | The contents, and where the piece will stand on deck |
+| `inside` | The contents |
 | `lastPull`, `gazed` | Tick of each crew place's last pull, and ticks they have looked at the junk |
 | `junkLuck` | Where junk drifts and what is in it |
 
@@ -81,7 +84,8 @@ The host decides everything and sends the piece at each change, once a second, a
 | `junkSeen`, `junkSince` | The last state received, and when its phase changed |
 | `junkShared`, `junkEpoch`, `junkSaved` | Host: the last change sent, the trip it started for, and the roof as last saved |
 | `junkOffer`, `junkAct`, `junkPull` | E belongs to the junk now, what it would do, and when this player last pulled |
-| `Pieces`, `Swing`, `Dip` | Straight pieces in the rope (8), seconds from the water to the deck (0.7), and metres a dive takes it under (0.7) |
+| `Pieces`, `Swing`, `Grown` | Straight pieces in the rope (8), seconds from the water to the deck (0.7), and times its size that the flag is drawn from 70 m away (1.6) |
+| `Boil` | Drops in the air over a diving piece (40) |
 | `near`, `from`, `under` | Where the piece is drawn, where its swing aboard began, and how far it is pulled under |
 | `flight`, `speed` | The hook as each screen flies it, and its speed |
 | `Protocol` | 326, commercial 327, test company 330, practices 328 to 335. Everybody needs the same build |
