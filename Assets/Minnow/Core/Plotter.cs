@@ -263,7 +263,8 @@ namespace Minnow
             }
             Disk(bx,by,4,Teal);clip=false;
         }
-        void Sector(Frame f,PlotState state)
+        // history: also draw what passed under the boat, below the fish's name.
+        void Sector(Frame f,PlotState state,bool history=true)
         {
             const int ox=960,oy=347;
             float half=state.Cone*.5f;
@@ -326,6 +327,7 @@ namespace Minnow
                     $"{(angle<0?"PORT":"STBD")} {Abs(angle):F0}°   /   {Inlet.Range(at,f.Origin):F0} M    /   {t.Layer*.1f:F1}-{t.Lower*.1f:F1} M   /   "+(t.Layer<=25?(t.Lower>50?"MIXED":"SHALLOW"):"DEEP"),760,405,15,Chalk,398);
             }
             else Text(bankMap?"CHECK RANGE / DEPTH / SHORE":"STEER TOWARD DIVING BIRDS",760,405,13,Muted);
+            if(!history)return;
             Fill(752,425,416,1,Rule);
             Text(bankMap?"ECHO HISTORY    /    16 S":"UNDER THE BOAT   LAST 16 S",760,442,12,Muted);
             Text(bankMap?"BOTTOM":"SEA FLOOR",1032,442,12,0xC99B6E);

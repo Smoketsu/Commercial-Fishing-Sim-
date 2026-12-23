@@ -93,7 +93,7 @@ namespace Minnow
             if(outdated)return;                                  // Nothing was set up.
             evidence?.Dispose();
             RemoveNet();RemoveLine();RemoveIce();iceCoast?.Dispose();Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
-            DisposeEngineering();ClearChart();if(marine) Destroy(marine);
+            DisposeEngineering();ClearChart();if(marine) Destroy(marine);if(sonarScreen)Destroy(sonarScreen);
             if (Active==this) Active=null;
 
             ResetComms();

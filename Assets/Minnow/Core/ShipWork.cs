@@ -102,6 +102,9 @@ namespace Minnow
             Readings.Navigator=(byte)(i+1);
             if(Mate!=null)
             {
+                // With nobody at the chart table, the sonar runs for whoever drives, with their own training.
+                // The table stays free: Readings.Navigator is still 0.
+                if(i<0 && Pilot!=0)i=Find(Pilot);
                 sounder=i<0?0:Crew[i].Id;
                 Mate.Scan(Grounds,f,sounder,Rank(i,Talent.WideSweep),Rank(i,Talent.DeepScan),Rank(i,Talent.FishSign));
                 Readings.Contact=0; // Dynamic contacts use versioned plot commands only.

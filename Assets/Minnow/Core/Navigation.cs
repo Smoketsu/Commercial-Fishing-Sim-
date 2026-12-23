@@ -168,7 +168,9 @@ namespace Minnow
             // Early only when the way on is clear, so a marker that leads around land stays until the boat is round it.
             if(gap<Near && Leg(boat,Display.Route.A) && (gap<AtMarker || Display.Route.Count==1 || Leg(boat,Display.Route.B)))
             {Display.Route.Remove(0);Display.Route.Arrived=tick;Display.Revision++;}
-            if(id!=owner){Release();owner=id;}
+            // Someone else at the sonar: orders meant for the last one no longer count, but what it has found stays.
+            // It starts over only after nobody used it.
+            if(id!=owner){if(id!=0 && owner!=0)Display.Lease++;else Release();owner=id;}
             if(id==0)return;
             int cone=Display.Cone=(byte)(Harbor.Speed(f)<=5?64+5*wide:38);
             float reach=12*(1+.05f*deep);
@@ -212,7 +214,7 @@ namespace Minnow
                 int need=150-sign*15;
                 ref Echo e=ref tr.Echo;
                 e.Return=fix;
-                e.Progress=(byte)Math.Min(100,++tr.Duration*100/need);
+                e.Progress=(byte)Math.Min(100,Math.Max((int)e.Progress,++tr.Duration*100/need)); // Never back, as the next one may need longer.
                 e.Layer=(byte)Max(1,Round(top*10));e.Lower=(byte)Min(Display.Reach,Round(low*10));
                 if(e.Passes>0 && e.Progress<100)
                 {

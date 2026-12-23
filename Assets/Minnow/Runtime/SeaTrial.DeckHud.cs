@@ -49,6 +49,8 @@ namespace Minnow
 
             if(stats && !menu)layout.Reserve(new Box(16,250,430,312));
             bool summary=!menu && Keyboard.current!=null && Keyboard.current.tabKey.isPressed;
+            bool sonar=SonarAtHelm(pilot,summary);
+            if(sonar){var s=SonarBox(w,h);layout.Reserve(new Box(s.x,s.y,s.width,s.height));}
             int alive=DangerHud(self,w,h,out int swimmers);
             string dock=TripHud(self,summary);
             if(!menu)VoiceHud(w);
@@ -120,6 +122,7 @@ namespace Minnow
                 if(NetAboard && !summary){NetHud(self,w,rescue);HaulHud(w);}
                 if(!summary){LineHud(w,h);if(Deck.Big)ShipHud(w,h);IceHud(w);}
                 if(showGauges)DrawGauges(w,h);
+                if(sonar)DrawSonar(w,h);
                 if(!focus && !wheel && !chartOpen)Guidance(w,h);
                 if(!wheel && !chartOpen && !summary)GuideCard(w);
                 // Fixed readouts and the live action claim their space before projected labels.
