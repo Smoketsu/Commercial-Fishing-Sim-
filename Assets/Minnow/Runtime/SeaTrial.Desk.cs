@@ -243,7 +243,7 @@ namespace Minnow
                 d.Late ? "BACK LATE    /    Half price, cash only":"ON TIME";
             GUILayout.Label($"<b>DAY {d.Day}     {result}     /     {d.Ticks/50/60:00}:{d.Ticks/50%60:00} at sea</b>");
             for(int i=0;i<d.Awards.Length;i++)
-                GUILayout.Label($"{b.Label(d.Crew[i])}    +{d.Awards[i]%1000} XP    {Training.Names[d.Awards[i]/1000]}");
+                GUILayout.Label($"{b.Label(d.Crew[i])}    +{d.Awards[i]%1000} XP    {Training.Name(d.Awards[i]/1000)}");
             if(wreck) GUILayout.Label("Tug returned the boat. All catch lost. Everyone revived. Previous quota credit stands.");
             GUILayout.Label($"Opening ${d.Opening}     Sale +${d.Gross}     Quota +${d.Credit}     Before wages ${d.Opening+d.Gross}");
             GUILayout.Label($"<b>{d.Deposited} deposited</b>    /    Fresh value ${d.FreshCents/100f:F2}    /    Grade loss ${d.GradeLossCents/100f:F2}    /    Trip loss ${d.OnTimeValue-d.Gross}");

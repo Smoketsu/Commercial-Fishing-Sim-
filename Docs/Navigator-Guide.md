@@ -42,7 +42,7 @@ The boat stops her engine by herself when you fall overboard, when land is too c
 
 ## Find fish
 
-**The person at the wheel sees the sonar too**, at the bottom right. It works without anybody at the chart table, with the driver's own First mate training. When someone sits down at the table, the sonar uses theirs, keeps what it has found, and both see the same picture. Marking and meeting fish is still done at the table. F1 has a switch to hide it.
+**The person at the wheel sees the sonar too**, at the bottom right. It works without anybody at the chart table, with the driver's own sonar skills, which the Captain job trains. When someone sits down at the table, the sonar uses theirs, keeps what it has found, and both see the same picture. Marking and meeting fish is still done at the table. F1 has a switch to hide it.
 
 1. Steer toward diving birds at 5 knots or less. The sonar looks forward from the bow and sees wider when you are slow.
 2. Keep the fish in the sonar for three seconds, until the chart names them. **Next fish** (Tab) picks another school.
