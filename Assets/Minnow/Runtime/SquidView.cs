@@ -83,7 +83,7 @@ namespace Minnow
                 view.AddGear(close?"Squid":"SquidFar",t,Vector3.zero);
                 pool.Add(t);
             }
-            pool[n].gameObject.SetActive(true);
+            pool[n].gameObject.SetActive(true);pool[n].localScale=Vector3.one; // It may have lain smaller in a basket.
             return pool[n];
         }
         // Hides the models of a list that this frame did not use.
@@ -141,7 +141,11 @@ namespace Minnow
                 }
                 // Every squid in it, three to a layer, so the basket fills to the brim.
                 for(int i=0;i<l.Basket;i++)
-                    Next(false).SetPositionAndRotation(baskets[n].TransformPoint(new Vector3(.05f*(i%3)-.05f,.04f+.028f*(i/3),.03f*(i%2)-.015f)),hull.rotation*Quaternion.Euler(0,67*i,0));
+                {
+                    var t=Next(false);
+                    t.SetPositionAndRotation(baskets[n].TransformPoint(new Vector3(.025f*(i%3)-.025f,.04f+.028f*(i/3),.015f*(i%2)-.0075f)),hull.rotation*Quaternion.Euler(0,67*i,0));
+                    t.localScale=Vector3.one*.6f; // Stiff 36 cm squid would stick out through the sides.
+                }
             }
             for(int seat=0;seat<6;seat++)
             {
