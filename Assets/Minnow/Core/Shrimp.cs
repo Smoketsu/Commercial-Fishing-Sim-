@@ -69,7 +69,8 @@ namespace Minnow.Heron
         // Ticks over which a hand's speed is measured. A slow computer sends the same place for a few ticks and then a jump, and that jump alone
         // must not look like a flick. Six ticks hold a whole number of frames at 50, 25 and 17 a second.
         const int span=6;
-        readonly F?[,] trail=new F?[6,span];           // Where each hand was in the last span ticks, by the clock.
+        // Where each hand was in the last span ticks, by the clock, without the correction. The boat's roll moves the corrected hand, and that is no flick.
+        readonly F?[,] trail=new F?[6,span];
         readonly F[] speed=new F[6];                   // Speed of each hand over those ticks, metres a second.
         readonly bool[] pressed=new bool[6];           // The button was down in the last tick, so holding it does not grab again.
         int wait,clock;                                // Ticks before a clean box moves on, and ticks since the trip began.
@@ -92,14 +93,8 @@ namespace Minnow.Heron
             var d=V.Transform(new V(MathF.Cos(down)*MathF.Sin(way),-MathF.Sin(down),MathF.Cos(down)*MathF.Cos(way)),lean);
             return (MathF.Atan2(d.X,d.Z)*57.29578f,-MathF.Asin(Math.Clamp(d.Y,-1,1))*57.29578f);
         }
-        // The steps that walk the same way when a command's yaw changes. c: the command, already with its new yaw. yaw: the old one, degrees.
-        public static Command Walk(Command c,float yaw)
-        {
-            float turn=(c.Yaw-yaw)*.017453293f,sin=MathF.Sin(turn),cos=MathF.Cos(turn); // How far the yaw moved.
-            float fit=MathF.Max(1,MathF.Sqrt(c.X*c.X+c.Z*c.Z));                         // Two keys at once are no faster than one.
-            (c.X,c.Z)=(Math.Clamp((c.X*cos-c.Z*sin)/fit,-1,1),Math.Clamp((c.Z*cos+c.X*sin)/fit,-1,1));
-            return c;
-        }
+        // Where h's hand is: under their crosshair, with the correction that came with their input. Null when they look past the table.
+        public static F? Hand(Hand h)=>Aim(h.Pos,h.Yaw+h.Input.HandYaw,h.Pitch+h.Input.HandPitch);
         // The spot on the table that somebody looks at, or null when they look past it. feet: model metres. yaw, pitch: degrees, pitch down.
         public static F? Aim(V feet,float yaw,float pitch)
         {
@@ -137,16 +132,21 @@ namespace Minnow.Heron
             {
                 var h=w.Crew[i];
                 if(nip[i]>0)nip[i]--;
-                F? now=Busy && At(h) && !w.Trawl.Holds(i)?Aim(h.Pos,h.Yaw,h.Pitch):null;
+                bool here=Busy && At(h) && !w.Trawl.Holds(i);
+                F? now=here?Hand(h):null,plain=here?Aim(h.Pos,h.Yaw,h.Pitch):null; // The hand with the correction, and without it.
                 bool down=now!=null && nip[i]==0 && h.Input.Has(Buttons.Reel);
-                if(now==null)for(int n=0;n<span;n++)trail[i,n]=null; // A hand that comes back starts afresh.
+                if(plain==null)for(int n=0;n<span;n++)trail[i,n]=null; // A hand that comes back starts afresh.
                 ref var old=ref trail[i,clock%span];           // Where it was span ticks ago.
-                speed[i]=now!=null && old!=null?(now.Value-old.Value)/(span*dt):F.Zero;
-                old=now;
+                speed[i]=plain!=null && old!=null?(plain.Value-old.Value)/(span*dt):F.Zero;
+                old=plain;
                 hand[i]=now;
                 int mine=Array.FindIndex(Strays,s=>s.On && s.Seat==i);
                 if(mine>=0)Carry(ref Strays[mine],i,down);
-                else if(down && !pressed[i])Grab(i,now.Value);
+                else if(down && !pressed[i])
+                {
+                    Grab(i,now.Value);
+                    if(Array.Exists(Strays,s=>s.On && s.Seat==i))for(int n=0;n<span;n++)trail[i,n]=plain; // Reaching for it is no part of a flick.
+                }
                 pressed[i]=h.Input.Has(Buttons.Reel);
             }
             if(!Busy)return;

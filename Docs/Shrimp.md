@@ -54,7 +54,7 @@ The grounds and the table, in [Shrimp.cs](../Assets/Minnow/Core/Shrimp.cs). Posi
 | `Scoops`, `Busy`, `Count`, `Clean` | | Scoops on the table, whether there are any, strays left, and ready to move on |
 | `Hurt(seat)`, `At(hand)`, `Aim(…)` | | This crew slot was pinched, somebody stands at the table with free hands, and the spot they look at |
 | `Turn(yaw, pitch, lean)`, `TableAim` | | Turns the way the camera looks into deck directions, because by default the camera takes only 12% of the boat's lean and the table takes all of it. `TableAim` in SeaTrial.Heron.cs uses it, then `Level`, at a busy table only |
-| `Walk(command, yaw)` | | Keeps the steps going the way the camera looks when `TableAim` changes a command's yaw |
+| `HandYaw`, `HandPitch`, `Hand(hand)` | 0 | `Command` in Motor.cs carries what `TableAim` works out as degrees to add to the yaw and pitch. `Hand` adds them, so only the hand on the table moves. Walking, the body and the speed of a flick use the plain yaw and pitch, and a rolling boat can't throw a fish |
 | `Level(pitch, eye)` | | Corrects the camera's pitch for the SHORT and TALL eye heights of the pause menu, because the host aims every hand from `Eye`. `TableAim` uses it with the player's standing eye height, so crouching doesn't move the hand |
 | `Load`, `Clear`, `Leave`, `Step`, `Write`, `Read` | | Put a box on the table, empty it, let go for a crew slot that changes hands, run one tick, and the packet |
 | `nip`, `hand`, `speed`, `pressed` | one for each crew slot | Ticks the hand still hurts, where it was, how fast it moves, and whether the button was already down |

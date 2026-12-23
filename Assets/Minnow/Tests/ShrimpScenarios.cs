@@ -164,12 +164,6 @@ namespace Minnow
                     var to=hull.Direction(new V(spot.Value.X,ShrimpTable.Top+ShrimpTable.Over-ShrimpTable.Eye,spot.Value.Y)); // From the eye to the hand.
                     float off=MathF.Abs(MathF.IEEERemainder(MathF.Atan2(to.X,to.Z)*57.29578f-ray.Yaw,360))+MathF.Abs(-MathF.Asin(to.Y/to.Length())*57.29578f-ray.Pitch);
                     Check(off<.05f,$"roll {roll}, yaw {way}: the hand is {off} degrees off the crosshair");
-                    // And they walk the same way as before.
-                    foreach(var keys in new[]{new F(0,1),new F(1,1),new F(-1,0)}) // Side and forward.
-                    {
-                        var plain=new Command{Seq=1,X=keys.X,Z=keys.Y,Yaw=way};var turned=plain;turned.Yaw=aim.Yaw;turned=ShrimpTable.Walk(turned,way);
-                        Check(turned.Valid && V.Distance(Motor.Wish(plain),Motor.Wish(turned))<.001f,"walks the way they look");
-                    }
                 }
             // Letting go gently leaves it on the table. A quick swing sends it over the side, from well inside the rim.
             Put(true);Look(new F(-2.4f,5.02f),false);Look(new F(-2.4f,5.02f),true,3);
@@ -187,6 +181,34 @@ namespace Minnow
                     for(int n=0;n<11;n++)Look(new F(-2.1f-pace*Motor.Dt*(n/every*every),5.1f),n<10);
                     Check(table.Strays[0].Seat<0 && table.Strays[0].Air>0==pace>1,$"{pace} m/s at {50/every} frames a second");
                 }
+            // The boat rolls 8 degrees each way in 5 seconds and the mouse is still. The hand follows the crosshair, but letting go at any moment throws nothing.
+            // Nor does the correction starting while they hold it. wait: ticks from the grab to letting go. late: the correction starts just before that.
+            t.Stand(1,-.85f,4.9f);var stand=t.W.Crew[0].Pos+V.UnitZ*HeronHull.Mid;float swing=0; // Where they stand now, and how far the hand moved.
+            foreach(bool late in new[]{false,true})
+                for(int wait=8;wait<270;wait+=9)
+                {
+                    var spot=new F(-2.2f,5.55f);Put(false);t.Inputs[0]=LookAt(stand,spot,++seq,false);t.Run(1); // About 1.5 m from the feet.
+                    for(int n=0;n<=wait+30 && (n<=wait || table.Strays[0].Air==0);n++)
+                    {
+                        var hull=Hull(V.Zero,0,8*MathF.Sin(n*Motor.Dt*2*MathF.PI/5));var cmd=LookAt(stand,spot,++seq,n<wait); // The boat, and the camera's own angles.
+                        var cam=System.Numerics.Quaternion.Slerp(System.Numerics.Quaternion.Identity,hull.Rotation,.12f);
+                        var aim=ShrimpTable.Turn(cmd.Yaw,cmd.Pitch,System.Numerics.Quaternion.Inverse(hull.Rotation)*cam);
+                        if(!late || n>=wait-1){cmd.HandYaw=MathF.IEEERemainder(aim.Yaw-cmd.Yaw,360);cmd.HandPitch=aim.Pitch-cmd.Pitch;}
+                        Check(cmd.Valid,"a command the host accepts");
+                        if(n==0)table.Strays[0].At=spot;
+                        t.Inputs[0]=cmd;t.Run(1);
+                        if(n==0)Check(table.Strays[0].Seat==0,"held on a rolling deck");
+                        if(n<wait)swing=Math.Max(swing,(table.Strays[0].At-spot).Length());
+                    }
+                    Check(table.Strays[0].Seat<0 && table.Strays[0].Air==0 && table.Count==1,$"the roll throws it, let go after {wait} ticks, late {late}");
+                }
+            Check(swing>.15f,"the hand moves with the crosshair, "+swing);
+            t.Stand(1,-1.4f,5.17f);
+            Check(!new Command{Seq=1,Pitch=80,HandPitch=11}.Valid && !new Command{Seq=1,HandYaw=float.NaN}.Valid,"a wild correction is refused");
+            // A click while the hand sweeps past only picks it up and puts it down.
+            Put(false);for(int n=0;n<8;n++)Look(new F(-2.05f-.05f*n,5.1f),n==7);
+            Check(table.Strays[0].Seat==0,"grabbed in passing");Look(new F(-2.42f,5.1f),false);
+            Check(table.Strays[0].Air==0 && table.Count==1,"and not thrown");
             // Holding the button down does not collect what the hand passes over.
             Put(false);Look(new F(-2.9f,5.6f),true,5);Look(new F(-2.4f,5.1f),true,3);
             Check(table.Strays[0].Seat<0,"each grab is a new press");

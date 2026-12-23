@@ -189,8 +189,8 @@ namespace Minnow
 #if DEVELOPMENT_BUILD
             if(testCrew!=null)return TestInput(seq);
 #endif
-            var aim=TableAim(); // The way they look, corrected at the shrimp table.
-            var cmd=new Command{Seq=seq,Yaw=aim.Yaw,Pitch=aim.Pitch};
+            var aim=TableAim(); // Correction for their hand on the shrimp table, degrees.
+            var cmd=new Command{Seq=seq,Yaw=yaw,Pitch=pitch,HandYaw=aim.Yaw,HandPitch=aim.Pitch};
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             if(netScript){DriveNetTrial(ref cmd);return cmd;}
 #endif
@@ -207,7 +207,6 @@ namespace Minnow
                 cmd.Panel=(byte)(k.bKey.isPressed ? 2:k.nKey.isPressed && !HasChart(latest.Get(Me)) ? 1:0);
                 cmd.X=(k.dKey.isPressed ? 1:0)-(k.aKey.isPressed ? 1:0);
                 cmd.Z=(k.wKey.isPressed ? 1:0)-(k.sKey.isPressed ? 1:0);
-                if(cmd.Yaw!=yaw)cmd=Minnow.Heron.ShrimpTable.Walk(cmd,yaw); // They still walk the way the camera looks.
                 if (latest.Pilot==Me ? k.spaceKey.isPressed:k.leftShiftKey.isPressed) cmd.Keys|=Buttons.Sprint; // At the wheel: the hard stop.
                 if (k.leftCtrlKey.isPressed) cmd.Keys|=Buttons.Duck;
                 if (k.tKey.isPressed || handwheel) cmd.Keys|=Buttons.Work;

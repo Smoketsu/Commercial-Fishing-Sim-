@@ -45,17 +45,18 @@ namespace Minnow
         // The working deck now, or null aboard another boat and before the first packet of this trial.
         HeronWatch Plant=>Deck.Boat==Boat.BlueHeron && shipSeen.Epoch==latest.Epoch ? shipSeen.Plant:null;
 
-        // The host works out a hand on the shrimp table from an average eye height and in deck directions. This is the camera's yaw and
-        // pitch in degrees, corrected there for a short or tall player and for a boat that leans more than the camera, so the hand is where the crosshair is.
+        // The host works out a hand on the shrimp table from an average eye height and in deck directions. These are the degrees
+        // to add to the camera's yaw and pitch for a short or tall player and for a boat that leans more than the camera, so the hand is where the crosshair is.
+        // Zero away from a busy table.
         // Deck.Eye(view.heightTrial): the player's standing eye height, metres. Not the moving camera's, so crouching doesn't move the hand.
         // seat: their crew slot. w: the deck as last received. hull: the boat as shown. aim: the camera's way in deck directions.
         (float Yaw,float Pitch) TableAim()
         {
             int seat=LineSeat()-1;var w=Plant;
-            if(seat<0 || w?.Trawl==null || !w.Trawl.Table.Busy || !ShrimpTable.At(w.Crew[seat]))return (yaw,pitch);
+            if(seat<0 || w?.Trawl==null || !w.Trawl.Table.Busy || !ShrimpTable.At(w.Crew[seat]))return default;
             var hull=display.Hull;
             var aim=ShrimpTable.Turn(yaw,pitch,(Quaternion.Inverse(hull.Rotation.U())*Tilt(latest.Get(Me),hull)).N());
-            return (aim.Yaw,ShrimpTable.Level(aim.Pitch,Deck.Eye(view.heightTrial)));
+            return (Mathf.DeltaAngle(yaw,aim.Yaw),ShrimpTable.Level(aim.Pitch,Deck.Eye(view.heightTrial))-pitch);
         }
         public void HostHeronTrial()
         {
@@ -233,9 +234,14 @@ namespace Minnow
                 blinkEnd=Time.unscaledTime+.45f;
             priorLevel=self.Pos.Y;priorMode=self.Mode;
             if(!Deck.Big)return;
-            (self.Yaw,self.Pitch)=TableAim(); // The camera turns every frame, the sailor only every tick.
+            self.Yaw=yaw;self.Pitch=pitch; // The camera turns every frame, the sailor only every tick.
             if(Deck.Boat==Boat.Northbound){ShowCrab(self,below);return;}
             var w=Plant;
+            if(w!=null && LineSeat()>0)
+            {
+                ref var mine=ref w.Crew[LineSeat()-1].Input; // Their own ring on the shrimp table follows the camera at once.
+                (mine.HandYaw,mine.HandPitch)=TableAim();
+            }
             view.ShowHeron(w??idlePlant,display,self,Me,below,exterior,ocean);
             if(w==null){heardRevision=-1;return;}
             bool first=heardRevision<0; // Just came aboard, so what lies on deck is not news.
