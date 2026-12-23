@@ -3,7 +3,7 @@
 Shade in the game is nearly black at dusk and in storms. These lamps light the places where the crew works. [Floodlight.cs](../Assets/Minnow/Runtime/Floodlight.cs) makes them all. They are only drawn: no rule and no network packet knows them.
 
 - **Boats.** Two deck floods on each of the three boats, with a housing and a glowing glass. The deck light switch works them, and they are on when a trip starts.
-- **Docks.** One light under each lantern on the quays of Needle Sound and Bell Bank, and under the three yard lamps in Ice Strait. They are always on. Gull Inlet's quay lamps are not made here.
+- **Docks.** One light under each lantern on the quays of Needle Sound and Bell Bank, and under the three yard lamps in Ice Strait. They are always on. `InletBuilder.Lamps` hangs one in each of Gull Inlet's five quay lamps, which shine in the evening and in storms.
 - **Bell Bank's practice** keeps its own night light, so it has none of these.
 
 | Name | Where | What it holds |
