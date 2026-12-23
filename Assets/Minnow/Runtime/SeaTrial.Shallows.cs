@@ -10,7 +10,7 @@ namespace Minnow
     {
         bool shoalWarned;      // The alarm has sounded for this shoal. Clears in deep water.
         bool onBottom;         // The boat was on the bottom when the last snapshot was checked.
-        float bottomQuiet;     // Unscaled time before which another strike makes no sound.
+        float bottomQuiet;     // Unscaled time before which another strike makes no sound, on the bottom or on the hull.
 
         int keelTick=-1,keelEpoch; // Snapshot that keel was worked out for.
         (float Under,float Ahead,bool Touch,float End) keel;

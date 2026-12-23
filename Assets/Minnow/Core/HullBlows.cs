@@ -16,7 +16,7 @@ namespace Minnow
         readonly List<HullHit> hits=new List<HullHit>();
         public IReadOnlyList<HullHit> Hits=>hits;
         public int Revision {get;private set;} // Rises with every change.
-        public V Last {get;private set;}       // Where the newest hit struck, deck metres. For its sound.
+        public V Last {get;private set;}       // Where the newest hit struck, deck metres. Nothing reads it yet: the sound is heard all over the ship.
 
         // True when the hit leaves a mark.
         public bool Add(HullHit hit)
