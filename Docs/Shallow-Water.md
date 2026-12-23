@@ -11,7 +11,7 @@ Natural shores now shelve. Get too close and the keel touches the bottom. Hit it
 - **The tow.** The launch runs in from open water with her horn and beacon going, turns, and backs up to the boat. Her deckhand leaps across, makes the line fast and leaps back. She then pulls the boat to deep water, casts off and leaves. In the tests it took about a minute at most from call to departure. The engine stays out of gear from the moment the deckhand crosses until the line is cast off.
 - **Cost.** A tow costs only time. The day's clock keeps running, and the crew can fish, pump and patch meanwhile. If the boat floats free before the line is across, the launch turns back.
 - **Calmer sea.** Waves shrink to half height close to a beach and inside the harbor, and return to full height in open water.
-- The harbor within 60 m of the buyer's berth is dredged, so docking is unchanged. Prices, quota and saves are unchanged. So is the tow home after a late day or a lost boat, with its own scene and its half pay.
+- The harbor within 60 m of the buyer's berth is dredged, so docking is unchanged. Prices, quota and saves are unchanged. So is the tow home after a lost boat, with its own scene. A late day has [its own ending](Payday.md#out-of-time).
 - **Chart.** Depths on the chart follow the same shores. Fishing grounds and fish keep their places, because only the last 15 m before land changed.
 
 To try it, host a test company, point the bow at a natural shore, press **F1** and choose **Run aground ahead**. That digs her in like a hard strike, but opens no seam.
@@ -64,7 +64,17 @@ The launch, in `Core/TowLaunch.cs`:
 | --- | --- | --- |
 | `Line` | 9 m | Length of the tow line before it pulls |
 | `Swift`, `Slow`, `Steady` | 8, 2.5, 2.4 m/s | Her speed running, backing up and towing |
-| `Tail`, `Gap` | 4.65, 2.4 m | From her middle to her stern, and from her stern to the boat while tying |
+| `Tail`, `Gap` | 4.65, 2.4 m | From her middle to her stern, and from her stern to the cleat while tying, at least |
+| `HalfWide`, `Clear` | 2.6, 0.8 m | From her middle to her side, and between her stern and the boat's side while tying. When the boat lies at an angle she stays further out than `Gap` |
+| `Turning` | 6 m | How much further out than her tying place she stops to turn round |
+| `Berth` | 6 m | Water she keeps past the boat's ends while leaving |
+| `Patience` | 3000 ticks | After 60 seconds of coming, or of backing up, she gives up and frees the boat. Call again if needed |
+| `boat`, `toBoat`, `home` | m, degrees, degrees | While leaving: way to the boat, bearing to her, and the bearing to steer |
+| `near`, `wide` | share, degrees | How deep the launch is inside the room she keeps (1 at its edge), and the least angle between her bow and the boat |
+| `off`, `turn`, `past` | degrees | From the way home to the boat, and from her bow to the way home and to the boat. She never swings her bow across the boat |
+| `facing`, `speed` | | True when her bow is too close to the boat, so she stops and turns on the spot. `speed` is negative while she runs astern |
+| `Side(z)` | m | Half width of the boat at deck level, `z` metres along her |
+| `Close`, `Waiting` | | Places worked out from the boat: where the launch lies while tying, and where she turns round |
 | `Pull0` | 4.5 m/s² | Strongest pull on the whole boat |
 | `Leap`, `Fast`, `Back`, `Home`, `TyingTicks` | 40, 85, 200, 245, 260 | Ticks of 1/50 second in the tying stage: he leaps, is across, leaps back, is home, and it ends |
 | `Longest` | 4500 ticks | A tow that gets nowhere lets go after 90 seconds |
@@ -89,4 +99,8 @@ Its `Depth` must end with `Min(Shoals.Shelve(p,gap), ...)`, where `gap` is the d
 - There are no shoals away from the shores yet.
 - If no straight way to deep water exists, no launch comes, but calling her frees the boat to go astern. None of the 105 groundings tested along the Gull Inlet mainland needed this.
 - The tow is not tuned for the Northbound, which cannot be sailed in the main game yet. In a trial run the pull heeled her too far.
-- The launch passes through piers, islands and other gear if they are in her way. She picks a course over open water to avoid it.
+- The launch passes through piers, islands and other gear if they are in her way. She picks a course over open water to avoid it, but on her way out she can still cross a small rock.
+- To reach a boat on the beach, the launch works in as little as 1.3 m of water beside Tin Minnow and 0.3 m beside the Blue Heron. She never grounds.
+- Backing up to the Northbound she can brush the hull by up to 7 cm.
+- The launch keeps clear of a boat that floats off by herself, but not always of one that backs into her at full power. That happened in 39 of 4,564 tries with Tin Minnow.
+- The full sweeps of `OddCorners` and `LaunchKeepsClear` run in `Tools/Checks`. Unity runs a sample, because it stops a test after 3 minutes (`Scenarios.Full`).

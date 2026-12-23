@@ -1,0 +1,378 @@
+using System.Collections.Generic;
+using UnityEngine;
+using Palm=Minnow.SeaMotion.Palm;
+
+namespace Minnow
+{
+    // What a face shows. Cosmetic only.
+    public enum Mood : byte { Calm, Grin, Glance, Alarm, Strain, Sheepish }
+
+    /// <summary>
+    /// A modelled crew member, dressed from the wardrobe. The box crew member stays underneath, unseen, and keeps taking every pose the game
+    /// gives it. After each frame's posing this reads the boxes and bends real joints to match, so nothing that
+    /// moves the crew has to know about the skeleton. Tools/Crew makes the model.
+    /// </summary>
+    [DefaultExecutionOrder(10000)]                               // After every LateUpdate that poses the boxes.
+    public sealed class CrewFigure : MonoBehaviour
+    {
+        CrewCloset closet;int[] worn;                            // Models and paints, and the item worn in each slot.
+        GameObject ice,grips;                                    // Icicles, and the cuffs that show handling gloves are on.
+        readonly Dictionary<string,Material> paints=new Dictionary<string,Material>(); // This figure's own copies by texture set, so each can be tinted and wetted.
+        readonly Dictionary<string,Color> tints=new Dictionary<string,Color>();        // Colour each of those is when dry.
+        readonly Transform[] boots=new Transform[2],shoulders=new Transform[2]; // Boxes to follow, left then right.
+        float size;                                              // Drawn size against the model file.
+
+        const float BoxEye=1.536f;                               // Eye height of the box crew, metres.
+        const float Sleeve=.56f;                                 // Length of a box sleeve, shoulder to glove, metres.
+        const float Stretch=1.4f;                                // Longest an arm is drawn to reach a grip, as the box sleeves do.
+        static readonly string[] Sides={".L",".R"};
+        static readonly string[] Digits={"index","middle","ring","pinky"};
+        static readonly Vector3 BootRest=new Vector3(.125f,.135f,.035f); // Where a standing box boot is, right side.
+
+        sealed class Limb
+        {
+            public Transform Upper,Lower,End;                    // Arm, forearm, hand or thigh, shin, foot.
+            public float UpperLength,LowerLength;                // Metres in the model's own size.
+            public Vector3 Rest;                                 // Where End is in the rest pose.
+            public Quaternion Turn;                              // End's rotation in the rest pose, in the model's own frame.
+        }
+        readonly Limb[] arms=new Limb[2],legs=new Limb[2];
+        readonly Transform[,,] fingers=new Transform[2,4,3];     // Side, finger, joint.
+        readonly Transform[,] thumbs=new Transform[2,3];
+        readonly Transform[] brows=new Transform[2],lips=new Transform[2],eyes=new Transform[2],lids=new Transform[2];
+        readonly Vector3[] along=new Vector3[2],palm=new Vector3[2]; // Rest direction of each hand, and out of its palm.
+        Transform[] bones;
+        Vector3[] places;Quaternion[] turns;                     // Rest pose of every bone, against its parent.
+        Transform hips,spine,chest,head,jaw;
+        Quaternion headTurn;                                     // The head's rotation in the rest pose.
+
+        float tall=1,crouch,pitch,wet,shownWet=-1,blinkAt;       // Size, 0 to 1 squat, look down in degrees, 0 to 1 soaked.
+        float[] grip=new float[2];                               // 0 is a resting hand, 1 a closed one.
+        bool stroke;                                             // Hands are given by the swim or ladder motion this frame.
+        readonly Palm[] strokes=new Palm[2];
+        Vector3 strokeEye;Quaternion strokeBasis;                // Frame those hands are in.
+        Mood mood;
+        Face face=Faces[0];
+        public bool Waving;                                      // The right arm waves hello instead of following its box.
+        HandSign playSign;                                       // Shape of the right hand in rock paper scissors, for one frame. None otherwise.
+        Vector3 playReach,playWay,playPalm;                      // Where that hand is from the shoulder in arm lengths, along its fingers, and out of its palm.
+        bool frozen;                                             // Freezing spray has caked on.
+        float squat=1;                                           // Hip height against the .8 metre the crouch was made for.
+
+        struct Face
+        {
+            public Vector2 Brow,Tilt,Lid,Gaze,Lip;               // Brow rise and lip rise in metres, left then right. Rest in degrees.
+            public float Jaw;                                    // How far the mouth opens, degrees.
+            public Face(Vector2 brow,Vector2 tilt,Vector2 lid,Vector2 gaze,float jaw,Vector2 lip)
+            {Brow=brow;Tilt=tilt;Lid=lid;Gaze=gaze;Jaw=jaw;Lip=lip;}
+            public static Face Mix(Face a,Face b,float t)=>new Face(Vector2.Lerp(a.Brow,b.Brow,t),Vector2.Lerp(a.Tilt,b.Tilt,t),
+                Vector2.Lerp(a.Lid,b.Lid,t),Vector2.Lerp(a.Gaze,b.Gaze,t),Mathf.Lerp(a.Jaw,b.Jaw,t),Vector2.Lerp(a.Lip,b.Lip,t));
+        }
+        // In the order of Mood. Lids: 0 is wide open. Tilt: + is angry.
+        static readonly Face[] Faces=
+        {
+            new Face(default,default,new Vector2(14,4),default,0,default),
+            new Face(new Vector2(.012f,.003f),new Vector2(6,14),new Vector2(14,12),default,19,new Vector2(.026f,.024f)),
+            new Face(new Vector2(.016f,-.004f),new Vector2(-4,16),new Vector2(24,12),new Vector2(32,0),9,new Vector2(.026f,.002f)),
+            new Face(new Vector2(.014f,.014f),new Vector2(-16,-16),default,default,26,new Vector2(-.006f,-.006f)),
+            new Face(new Vector2(-.008f,-.008f),new Vector2(24,24),new Vector2(34,28),new Vector2(0,-5),6,new Vector2(-.01f,-.01f)),
+            new Face(new Vector2(.016f,.016f),new Vector2(-20,-20),new Vector2(16,4),new Vector2(20,-14),3,new Vector2(.012f,.01f)),
+        };
+
+        /// <summary>
+        /// Puts a figure on a box crew member. sailor: the box crew member. closet: every model and paint.
+        /// worn: item index for each wardrobe slot. To change clothes, Remove the figure and dress again.
+        /// </summary>
+        public static CrewFigure Dress(Transform sailor,CrewCloset closet,int[] worn)
+        {
+            var body=closet.Clothes.Shapes[worn[closet.Clothes.Find("body")]]; // Which of the three bodies.
+            var figure=Instantiate(System.Array.Find(closet.bodies,m=>m.name==body.Key),sailor,false).AddComponent<CrewFigure>();
+            figure.name=body.Key;
+            figure.closet=closet;figure.worn=worn;
+            figure.Fit(sailor,body);
+            return figure;
+        }
+        void Fit(Transform sailor,CrewWardrobe.Shape body)
+        {
+            var clothes=closet.Clothes;
+            transform.localPosition=Vector3.zero;transform.localRotation=Quaternion.identity;
+            // The shared head parts are placed in the model's own frame first, then handed to the neck to carry.
+            var face=Instantiate(closet.heads,transform,false).transform;
+            face.name="Face";face.localPosition=body.Face;face.localRotation=Quaternion.identity;face.localScale=body.Stretch;
+            foreach(var b in GetComponentsInChildren<Transform>(true))if(b.name=="head"){face.SetParent(b,true);break;}
+            // shortcut: each worn piece is its own skinned mesh, about sixteen a figure. Merge them if six crew cost too much.
+            foreach(var piece in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                var part=piece.name.Split('~');                  // The piece, such as hat_duck, and the texture set it is painted in.
+                bool state=part[0].StartsWith("state_");         // Shown and hidden during play.
+                if(part[0]=="state_ice")ice=piece.gameObject;
+                if(part[0]=="state_grips")grips=piece.gameObject;
+                piece.gameObject.SetActive(!state && clothes.Wears(worn,part[0]));
+                if(!state && !piece.gameObject.activeSelf){Destroy(piece.gameObject);continue;}
+                piece.sharedMaterial=Paint(part[1]);
+                // Arms reach well past the resting shape, so keep the bounds wide enough to hold them.
+                piece.localBounds=new Bounds(piece.localBounds.center,piece.localBounds.size+Vector3.one*1.2f);
+            }
+            foreach(Transform child in sailor)
+            {
+                int side=child.localPosition.x>0 ? 1:0;
+                if(child.name=="Boot")boots[side]=child;
+                if(child.name.EndsWith(" shoulder"))shoulders[side]=child;
+            }
+            bones=System.Array.FindAll(GetComponentsInChildren<Transform>(true),b=>b!=transform && !b.GetComponent<Renderer>());
+            places=new Vector3[bones.Length];turns=new Quaternion[bones.Length];
+            for(int i=0;i<bones.Length;i++){places[i]=bones[i].localPosition;turns[i]=bones[i].localRotation;}
+            hips=Bone("hips");spine=Bone("spine");chest=Bone("chest");head=Bone("head");jaw=Bone("jaw");
+            headTurn=Quaternion.Inverse(transform.rotation)*head.rotation;
+            for(int s=0;s<2;s++)
+            {
+                arms[s]=Make("arm","forearm","hand",s);legs[s]=Make("thigh","shin","foot",s);
+                for(int f=0;f<4;f++)for(int j=0;j<3;j++)fingers[s,f,j]=Bone(Digits[f]+(j+1)+Sides[s]);
+                for(int j=0;j<3;j++)thumbs[s,j]=Bone("thumb"+(j+1)+Sides[s]);
+                brows[s]=Bone("brow"+Sides[s]);lips[s]=Bone("lip"+Sides[s]);eyes[s]=Bone("eye"+Sides[s]);
+                lids[s]=Bone("lidU"+Sides[s]);
+                // The middle finger continues the forearm. Index to pinky runs across the hand.
+                along[s]=(Local(fingers[s,1,0])-Local(arms[s].End)).normalized;
+                palm[s]=Vector3.Cross(along[s],Local(fingers[s,0,0])-Local(fingers[s,3,0])).normalized;
+                if(palm[s].x*(s==0 ? 1:-1)<0)palm[s]=-palm[s];   // Resting palms face the thighs.
+            }
+            squat=Local(hips).y/.8f;
+            // Halfway to the box crew's eye height: near enough to talk to, and still a short one and a tall one.
+            size=Mathf.Sqrt(BoxEye/Local(eyes[0]).y);
+            blinkAt=Time.time+2+sailor.GetSiblingIndex()*.7f;    // The crew do not blink together.
+        }
+        /// <summary>Takes the figure away. Destroying it is not enough: Unity never calls OnDestroy on one that was never shown.</summary>
+        public void Remove(){Release();Destroy(gameObject);}
+        /// <summary>Frees this figure's own paints. Safe to call twice.</summary>
+        public void Release(){foreach(var paint in paints.Values)Destroy(paint);paints.Clear();}
+        void OnDestroy()=>Release();
+        // This figure's own copy of the paint called set, tinted where the player picks the colour.
+        Material Paint(string set)
+        {
+            if(paints.TryGetValue(set,out var paint))return paint;
+            var clothes=closet.Clothes;
+            paint=new Material(System.Array.Find(closet.paints,m=>m.name==set));
+            var tint=paint.GetColor("_BaseColor");
+            if(set=="Skin")ColorUtility.TryParseHtmlString("#"+clothes.Skins[worn[clothes.Find("skin")]],out tint);
+            if(set=="Hair")ColorUtility.TryParseHtmlString("#"+clothes.Dyes[worn[clothes.Find("dye")]],out tint);
+            tints[set]=tint;paint.SetColor("_BaseColor",tint);
+            return paints[set]=paint;
+        }
+        Transform Bone(string name)
+        {
+            foreach(var b in bones)if(b.name==name)return b;
+            throw new MissingReferenceException("Crew model has no bone "+name);
+        }
+        Vector3 Local(Transform b)=>transform.InverseTransformPoint(b.position);
+        Limb Make(string a,string b,string c,int side)
+        {
+            var l=new Limb{Upper=Bone(a+Sides[side]),Lower=Bone(b+Sides[side]),End=Bone(c+Sides[side])};
+            l.Rest=Local(l.End);l.Turn=Quaternion.Inverse(transform.rotation)*l.End.rotation;
+            l.UpperLength=Vector3.Distance(Local(l.Upper),Local(l.Lower));
+            l.LowerLength=Vector3.Distance(Local(l.Lower),l.Rest);
+            return l;
+        }
+
+        // s: this crew member as displayed. busy: hands are on a rod, a fish or the tote.
+        public void Feel(Sailor s,bool busy)
+        {
+            pitch=s.Pitch;
+            if(grips.activeSelf!=(s.Gloves!=0))grips.SetActive(s.Gloves!=0);
+            bool falling=s.Mode==Mode.Down || s.Mode==Mode.Stagger || s.Mode==Mode.Held || ((s.Mode==Mode.Air || s.Mode==Mode.Ashore) && s.Thrown!=0);
+            if(falling)mood=Mood.Alarm;
+            else if(s.ShoveCooldown>19)mood=Mood.Grin;
+            else if(s.Holding || s.Braced!=0 || s.Mode==Mode.Swim || s.Mode==Mode.Climbing)mood=Mood.Strain;
+            else if(mood==Mood.Alarm || mood==Mood.Sheepish && face.Jaw>3.5f)mood=Mood.Sheepish; // Back on their feet.
+            else if(busy)mood=Mood.Strain;
+            // Now and then a look to the side, at a different moment for each of them.
+            else mood=Mathf.Repeat(Time.time+blinkAt*5,17)<1.4f ? Mood.Glance:Mood.Calm;
+        }
+        // eye, basis: frame of the palms. hands: the pair the swim or ladder motion just worked out. Lasts one frame.
+        public void Stroke(Vector3 eye,Quaternion basis,Oilskins hands)
+        {
+            stroke=true;strokeEye=eye;strokeBasis=basis;strokes[0]=hands.Left;strokes[1]=hands.Right;
+        }
+        // Puts prop, such as a cigarette, in the right corner of the mouth, pointing ahead. From then on it follows the head.
+        public void Bite(Transform prop)
+        {
+            if(prop.parent==lips[1])return;
+            prop.SetParent(lips[1],false);
+            var size=lips[1].lossyScale;                         // The model's own scale, taken out so the prop keeps its size.
+            prop.localScale=new Vector3(1/size.x,1/size.y,1/size.z);
+            prop.SetPositionAndRotation(lips[1].position,head.rotation*Quaternion.Inverse(headTurn));
+        }
+        // The right arm plays rock paper scissors, or slaps. The arguments are those of SlapMotion.Arm. Lasts one frame.
+        public void Play(HandSign shape,Vector3 reach,Vector3 way,Vector3 palm,bool grin)
+        {
+            playSign=shape;playReach=reach;playWay=way;playPalm=palm;
+            if(grin)mood=Mood.Grin;
+        }
+        // amount: 0 dry, 1 just out of the water.
+        public void Wet(float amount)=>wet=amount;
+        // Icicles and a cold look for freezing spray.
+        public void Freeze(bool on)
+        {
+            if(ice.activeSelf==on)return;
+            ice.SetActive(on);frozen=on;shownWet=-1;
+        }
+
+        void LateUpdate()
+        {
+            float height=transform.parent.localScale.y;          // The boxes squash to crouch. A skeleton bends instead.
+            bool low=height<.8f;
+            if(!low)tall=height;
+            crouch=Mathf.MoveTowards(crouch,low ? 1:0,Time.deltaTime*6);
+            transform.localScale=new Vector3(tall,tall/height,tall)*size;
+            for(int i=0;i<bones.Length;i++){bones[i].localPosition=places[i];bones[i].localRotation=turns[i];}
+
+            hips.position+=transform.TransformVector(new Vector3(0,(-.40f*crouch-.012f)*squat,-.05f*crouch));
+            float breath=Mathf.Sin(Time.time*1.7f+blinkAt);
+            Turn(spine,Vector3.right,24*crouch);
+            Turn(chest,Vector3.right,14*crouch+.6f*breath);
+            Turn(head,Vector3.right,Mathf.Clamp(pitch,-40,45)*.7f-30*crouch);
+            for(int side=0;side<2;side++){Leg(side);Arm(side);}
+            Expression();
+            Soak();
+            stroke=false;playSign=HandSign.None;
+        }
+
+        // axis: in the model's own frame, x right and z forward. angle: degrees.
+        void Turn(Transform bone,Vector3 axis,float angle)
+            =>bone.rotation=Quaternion.AngleAxis(angle,transform.TransformDirection(axis))*bone.rotation;
+        // Points bone so that its child tip lands on the line to target. Both in the model's own frame.
+        void Aim(Transform bone,Transform tip,Vector3 target)
+        {
+            var now=tip.position-bone.position;
+            var want=transform.TransformPoint(target)-bone.position;
+            bone.rotation=Quaternion.FromToRotation(now,want)*bone.rotation;
+        }
+        // Returns where the limb ended, which is nearer than target when that is out of reach.
+        // extra: how far past End the target is held, metres. give: how many times its length the limb may stretch.
+        Vector3 Reach(Limb l,Vector3 target,Vector3 bend,float extra=0,float give=1)
+        {
+            float need=Mathf.Clamp(Vector3.Distance(Local(l.Upper),target)/(l.UpperLength+l.LowerLength+extra),1,give);
+            l.Lower.localPosition*=need;l.End.localPosition*=need;
+            var end=target.N();
+            var joint=CrewLimb.Joint(Local(l.Upper).N(),ref end,l.UpperLength*need,l.LowerLength*need+extra,bend.N());
+            Aim(l.Upper,l.Lower,joint.U());
+            Aim(l.Lower,l.End,end.U());
+            return end.U();
+        }
+
+        void Leg(int side)
+        {
+            float sign=side==0 ? -1:1;
+            var boot=boots[side];                                // Its walk, swim and ladder steps are in its place and tilt.
+            var rest=new Vector3(BootRest.x*sign,BootRest.y,BootRest.z);
+            Reach(legs[side],legs[side].Rest+(boot.localPosition-rest)/(tall*size),new Vector3(sign*.25f,0,1));
+            var foot=legs[side].End;
+            // The shin tilted the foot. Put it back to the deck's angle, then add the boot's own.
+            foot.rotation=transform.rotation*boot.localRotation*legs[side].Turn;
+        }
+        void Arm(int side)
+        {
+            float sign=side==0 ? -1:1;
+            var limb=arms[side];
+            var box=shoulders[side];
+            Vector3 way,face;                                    // Along the fingers and out of the palm, in the model's own frame.
+            float curl;
+            if(stroke)
+            {
+                var hand=strokes[side];
+                var wrist=transform.InverseTransformPoint(strokeEye+strokeBasis*hand.Wrist.U());
+                Reach(limb,wrist,new Vector3(sign*.7f,-.3f,-.5f),0,Stretch);
+                way=transform.InverseTransformDirection(strokeBasis*hand.Forward.U());
+                face=-transform.InverseTransformDirection(strokeBasis*hand.Up.U());
+                curl=hand.Curl;grip[side]=curl;
+            }
+            else if(playSign!=HandSign.None && side==1)
+            {
+                Reach(limb,Local(limb.Upper)+playReach*(limb.UpperLength+limb.LowerLength),new Vector3(.8f,-.5f,-.3f));
+                way=playWay;face=playPalm;
+                curl=grip[side]=playSign==HandSign.Paper ? 0:1;
+            }
+            else if(Waving && side==1)
+            {
+                float swing=Mathf.Sin(Time.time*7)*.12f;         // Metres the hand travels either way.
+                var shoulder=Local(limb.Upper);
+                float length=limb.UpperLength+limb.LowerLength;  // Of the whole arm, metres.
+                Reach(limb,shoulder+new Vector3(.42f*length+swing,.72f*length,.18f*length),new Vector3(1,-.6f,0));
+                way=new Vector3(swing*2,1,0).normalized;face=Vector3.forward;
+                curl=grip[side]=0;                               // Open hand, palm to whoever is watching.
+            }
+            else
+            {
+                // The box sleeve ends in its glove. Raised past a walking swing, it is holding something.
+                // Only a sleeve aimed at a grip is ever resized, so that counts as holding at any angle.
+                float raised=box.localScale.y!=1 ? 1:Mathf.InverseLerp(26,52,Quaternion.Angle(box.localRotation,Quaternion.identity));
+                grip[side]=Mathf.MoveTowards(grip[side],raised,Time.deltaTime*7);
+                curl=grip[side];
+                var glove=transform.InverseTransformPoint(box.TransformPoint(0,-Sleeve,0));
+                // A resting arm hangs where this body's own shoulder and belly put it, and only takes the box's swing.
+                var shoulder=Local(limb.Upper);
+                var hang=Vector3.Lerp(limb.Rest,shoulder+Vector3.down*(limb.UpperLength+limb.LowerLength),.4f);
+                var still=transform.InverseTransformPoint(box.parent.TransformPoint(box.localPosition+Vector3.down*Sleeve));
+                glove=Vector3.Lerp(hang+glove-still,glove,raised);
+                const float Middle=.09f;                         // Wrist to the middle of the palm.
+                Reach(limb,glove,new Vector3(sign*.75f,-.45f*raised,-.6f),Middle*raised,Stretch);
+                way=(Local(limb.End)-Local(limb.Lower)).normalized;
+                face=Vector3.Slerp(new Vector3(-sign,0,.1f),new Vector3(-sign*.45f,-.9f,0),raised);
+            }
+            face=Vector3.ProjectOnPlane(face,way).normalized;
+            limb.End.rotation=transform.rotation*Quaternion.LookRotation(way,face)*
+                Quaternion.Inverse(Quaternion.LookRotation(along[side],palm[side]))*limb.Turn;
+
+            var hinge=Vector3.Cross(way,face);
+            for(int f=0;f<4;f++)
+            {
+                bool blade=side==1 && playSign==HandSign.Scissors && f<2; // Index and middle finger stay out for scissors.
+                for(int j=0;j<3;j++)
+                    Turn(fingers[side,f,j],hinge,blade ? 2:Mathf.Lerp(14+3*f,66,curl)*(j==2 ? .7f:1));
+                if(blade)Turn(fingers[side,f,0],face,f==0 ? 12:-12); // Spread them.
+            }
+            var thumb=Vector3.Cross(Local(thumbs[side,1])-Local(thumbs[side,0]),face).normalized;
+            Turn(thumbs[side,0],thumb,Mathf.Lerp(8,50,curl));
+        }
+
+        void Expression()
+        {
+            face=Face.Mix(face,Faces[(int)mood],1-Mathf.Exp(-Time.deltaTime*11));
+            float shut=0;                                        // 1 with the eyes closed.
+            if(Time.time>blinkAt)
+            {
+                shut=1-Mathf.Abs(Time.time-blinkAt-.08f)/.08f;
+                if(shut<0){shut=0;blinkAt=Time.time+2.3f+Mathf.Repeat(blinkAt*7.31f,3.4f);}
+            }
+            var turned=Quaternion.Inverse(transform.rotation)*head.rotation*Quaternion.Inverse(headTurn); // How far the head has turned from rest.
+            Vector3 axis=turned*Vector3.right,ahead=turned*Vector3.forward;
+            var up=Vector3.Cross(ahead,axis);
+            var lift=transform.TransformVector(up);
+            Turn(jaw,axis,face.Jaw*.6f);                         // These mouths are modelled open already.
+            for(int side=0;side<2;side++)
+            {
+                float sign=side==0 ? -1:1;
+                Turn(brows[side],ahead,sign*face.Tilt[side]);
+                brows[side].position+=lift*face.Brow[side];
+                lips[side].position+=lift*face.Lip[side]*.5f;
+                Turn(eyes[side],up,-face.Gaze.x);
+                Turn(eyes[side],axis,-face.Gaze.y);
+                // A shell waits behind each upper lid and swings down over the eye. 14 is where a calm lid rests.
+                Turn(lids[side],axis,Mathf.Lerp(Mathf.Max(0,face.Lid[side]-14)*1.4f,120,shut));
+            }
+        }
+
+        // Water darkens the cloth and makes it shine.
+        void Soak()
+        {
+            if(Mathf.Abs(wet-shownWet)<.01f)return;
+            shownWet=wet;
+            float dark=Mathf.Lerp(1,.56f,wet);
+            foreach(var paint in paints)
+            {
+                var tint=Color.Lerp(tints[paint.Key],new Color(.78f,.9f,1),frozen ? .35f:0)*dark;tint.a=1;
+                paint.Value.SetColor("_BaseColor",tint);
+                paint.Value.SetFloat("_SmoothnessRemapMin",Mathf.Max(.62f*wet,frozen ? .4f:0));
+            }
+        }
+    }
+}

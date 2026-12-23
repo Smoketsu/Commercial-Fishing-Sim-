@@ -101,7 +101,7 @@ static partial class OceanBench
             float sway=V.Dot(velocity,right);
             float thrust=13900*scale*throttle*wet*(slow?.55f:1)*Hydro.DriveFactor(throttle,surge,boost)
                 *(boost>0?.35f+.65f*wetProp:1);
-            float steer=950*rudder*(surge+throttle*1.35f)*wet;
+            float steer=950*rudder*Hydro.RudderFlow(surge,throttle)*wet;
             if(Encounter!=null)steer=steer*Encounter.Rudder-mass*Encounter.Stern;
             dy=(dy+dt*(4.75f*steer/mass-(tied?34:6)*dy)/11.9f)*.988f;
             yaw+=dy*dt;

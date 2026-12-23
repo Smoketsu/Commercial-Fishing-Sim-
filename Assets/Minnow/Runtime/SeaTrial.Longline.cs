@@ -208,7 +208,7 @@ namespace Minnow
             if(spot==KitSpot.None)return s.Carry(seat)!=null?"Carry fish to the ice chest     G  Put down":fallback;
             if(spot==KitSpot.Hauler && Time.unscaledTime<cutUntil)
                 return s.Snagged?"Z  Cut hook free     Shift + Z  Cut whole line":
-                    KitGuide.OnDeck(s)?"Ice the fish on deck before abandoning the line":"Ctrl + Z  Abandon the whole line";
+                    KitGuide.OnDeck(s)?"Ice the fish on deck first":"Ctrl + Z  Abandon the whole line";
             string hint=KitGuide.Hint(s,seat,spot,slot,latest.Ice!=0,lineSeen.Full,lineSeen.Powered,lineSeen.Overboard);
             return string.IsNullOrEmpty(hint)?fallback:hint;
         }

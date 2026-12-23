@@ -2,7 +2,7 @@
 
 Sharks are the game's first threat. They follow a net that stays in the water and take fish out of it, one at a time. They never touch the boat, the crew or fish already aboard, and nobody is paid for dealing with them.
 
-**Where they appear now:** only when the host of a test company presses **Sharks** in the [test menu](Test-Menu.md) at sea, with the net fitted to Tin Minnow. No ordinary company or practice meets them yet. Bell Bank contracts will switch them on.
+**Where they appear:** on every day of a Bell Bank herring contract whose offer says **Sharks reported**, when Tin Minnow sails with the net. About half of the Bell Bank offers for her net say so. Contract one never has them. The host of a test company can also call them with **Sharks** in the [test menu](Test-Menu.md) at sea.
 
 ## What the crew sees
 
@@ -22,7 +22,7 @@ Sharks are the game's first threat. They follow a net that stays in the water an
 
 ## When they come
 
-- The day's threat is chosen at departure. A day with no threat stays quiet.
+- The contract names the threat, and each of its days starts with it. A contract without one stays quiet.
 - Sharks notice a net after 90 to 149 seconds in the water, three times sooner while it holds fish.
 - At most one visit a day.
 - They do not start while someone is in the water, during a squall or leak, or for 90 seconds after one. They also stay away when a squall is due within about three minutes, so that 90 quiet seconds follow them. If they have trailed an empty net until too little time is left, they keep trailing and do not attack.
@@ -53,7 +53,8 @@ Paths are under `Assets/Minnow`. Each field also has a comment in the code.
 | `Threat.Losses` | count | Fish taken so far |
 | `Threat.Bait` | yes or no | The net holds fish they can reach |
 | `Threat.Hungry` | yes or no | A thrown fish would draw them off now. Decides the **G** prompt |
-| `TestProtocol` | 92 | Network version of test companies. A new number, because guests receive a new message |
+| `Contract.Threat` | none or sharks | What the crew signed for. Set by `Contracts.Offers`, and read at each departure in `Runtime/SeaTrial.Payday.cs` |
+| `Protocol`, `TestProtocol` | 227, 228 with `MINNOW_COMMERCIAL`, 231 for test companies | Network versions. New numbers, because host and guest each work out the offers, and these now name sharks |
 
 ### Adding another threat
 
@@ -67,6 +68,6 @@ Paths are under `Assets/Minnow`. Each field also has a comment in the code.
 
 ## Limits
 
-- Tin Minnow's net only. The Blue Heron's net does not draw them yet.
+- Tin Minnow's net only. The Blue Heron's net does not draw them yet, so her offers never name them. Buying a bigger boat takes an unsigned shark job off the desk. A crew that signs for sharks and then sails with other gear or a bigger boat meets none, although the contract still says **Sharks reported**.
 - They ignore swimmers.
 - A scripted deckhand who never throws a fish lost 0 to 2 of 12 when the sharks came at their usual time. People are slower. Nobody has judged the balance by hand.

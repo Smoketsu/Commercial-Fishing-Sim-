@@ -22,6 +22,9 @@ namespace Minnow
         Light helmLamp;
         MaterialPropertyBlock dayDash,nightDash;
         float appliedDimmer=-1;
+        readonly GameObject[] lanterns=new GameObject[2]; // Lamps on the two bell buoys, lit only at night.
+        // Dims the wheel's lamp and the gauges by as much as the open lens brightens them.
+        float HelmLevel=>helmDimmer*Mathf.Pow(2,-BellNight.Stops(mist));
 
         void SetHelmLight(float level)
         {
@@ -67,7 +70,7 @@ namespace Minnow
         }
 
         void OnDisable()=>SetHelmLight(0);
-        void OnEnable(){if(NightReturn)SetHelmLight(helmDimmer);}
+        void OnEnable(){if(NightReturn)SetHelmLight(HelmLevel);}
 
         void BuildStation()
         {
@@ -106,6 +109,15 @@ namespace Minnow
             light.color=new Color(.87f,.88f,1);light.intensity=1800;light.range=24;
             light.shadows=LightShadows.None;
             station.gameObject.SetActive(false);
+            const string lit="FFD588"; // BellPort's lamp paint.
+            Finish(lit);               // Makes it glow.
+            for(int i=0;i<2;i++)
+            {
+                var bulb=Prop("Night lantern",marks[i],Vector3.up*(i==0?4.3f:5.4f),Vector3.one*.7f,lit,PrimitiveType.Sphere); // On top of the spar.
+                var glow=bulb.gameObject.AddComponent<Light>();glow.type=LightType.Point; // Lights the buoy itself.
+                glow.color=new Color(1,.74f,.39f);glow.intensity=900;glow.range=8;glow.shadows=LightShadows.None;
+                lanterns[i]=bulb.gameObject;
+            }
         }
 
         public void StartNightReturn()
@@ -117,7 +129,8 @@ namespace Minnow
             dayAngle=ocean.sun.transform.rotation;dayColor=ocean.sun.color;
             fogRun=fog=false;mist=0;route=1;report=default;
             NightReturn=true;station.gameObject.SetActive(true);
-            SetHelmLight(helmDimmer);
+            foreach(var lantern in lanterns)lantern.SetActive(true);
+            SetHelmLight(HelmLevel);
             trip=loaded;safe=BellNight.Home[0];localClock=0;
             chart=Plotter.Bank(view.lettering.bytes);
             var yaw=Soundings.Bearing(BellNight.Home[1]-safe);
@@ -133,8 +146,10 @@ namespace Minnow
         {
             if(!NightReturn)return;
             NightReturn=false;station.gameObject.SetActive(false);
+            foreach(var lantern in lanterns)lantern.SetActive(false);
             SetHelmLight(0);
             route=previousRoute;fog=previousFog;fogRun=previousRun;
+            mist=fog?1:0; // The night's fog must not drift over the pier.
             ocean.sun.transform.rotation=dayAngle;ocean.sun.color=dayColor;
             if(skyLayer)skyLayer.SetVector("_LightStation",Vector4.zero);
         }
@@ -208,7 +223,7 @@ namespace Minnow
 
         void LightStation()
         {
-            SetHelmLight(helmDimmer);
+            SetHelmLight(HelmLevel);
             var lens=BellNight.Lens.U();
             float angle=BellNight.Bearing(localClock);
 #if UNITY_EDITOR

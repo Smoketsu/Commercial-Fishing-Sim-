@@ -6,7 +6,7 @@ namespace Minnow
 {
     // Local presentation of the net's catch: fish alongside, the scoop, the well, fish in hands and closed boxes.
     // NetRigView draws the winch, davit, well and net. No colliders, like the rest of the presentation hull.
-    // shortcut: herring, scoop and boxes are simple shapes, until detailed models are made for them.
+    // shortcut: the scoop is a simple shape, until a detailed model is made for it.
     sealed class NetCatchView
     {
         readonly ShipView view;             // Holds the detailed models.
@@ -15,7 +15,7 @@ namespace Minnow
         readonly List<Transform> mackerel=new List<Transform>(),herring=new List<Transform>(); // Reused fish models of each kind.
         readonly Transform[] boxes=new Transform[NetHaul.MaxBoxes]; // Closed boxes on the deck pads.
         readonly List<Material> paints=new List<Material>();        // Destroyed with the view.
-        readonly Material blue,gold,silver,white,twine;
+        readonly Material gold,twine;
         int usedMackerel,usedHerring;       // Fish models placed this frame.
         float lift;                         // Smoothed scoop progress in ticks.
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
@@ -29,9 +29,8 @@ namespace Minnow
             Shader lit=Shader.Find("HDRP/Lit");
             if(!lit)lit=ship.panel.sharedMaterial.shader;
             Material Paint(string name,Color tint,float metal=.1f)=>NetRigView.Paint(paints,lit,name,tint,metal);
-            blue=Paint("Enamel",new Color(.045f,.26f,.33f));gold=Paint("Hoop",new Color(1,.64f,.075f));
-            silver=Paint("Herring",new Color(.55f,.64f,.72f),.55f);
-            white=Paint("Belly",new Color(.9f,.91f,.88f),.2f);twine=Paint("Twine",new Color(.045f,.24f,.21f),0);
+            gold=Paint("Hoop",new Color(1,.64f,.075f));
+            twine=Paint("Twine",new Color(.045f,.24f,.21f),0);
             scoop=NetRigView.Group(root,"Scoop",Dip);
             for(int i=0;i<8;i++)
             {
@@ -44,8 +43,7 @@ namespace Minnow
             for(int i=0;i<boxes.Length;i++)
             {
                 boxes[i]=NetRigView.Group(root,"Net box "+(i+1),Deck.Pad(5-i).U());
-                NetRigView.Part(boxes[i],PrimitiveType.Cube,blue,Y*.15f,new Vector3(.62f,.3f,.4f));
-                NetRigView.Part(boxes[i],PrimitiveType.Cube,white,Y*.315f,new Vector3(.64f,.03f,.42f));
+                view.AddGear("FishBox",boxes[i],Vector3.zero);
             }
         }
         // Nose points along +X. Mackerel are longer than herring.
@@ -57,18 +55,9 @@ namespace Minnow
             if(n==pool.Count)
             {
                 var t=NetRigView.Group(root,kind.ToString(),Vector3.zero);
-                if(small)
-                {
-                    const float size=.26f;            // Length in metres.
-                    NetRigView.Part(t,PrimitiveType.Sphere,silver,Vector3.zero,new Vector3(size*.85f,size*.23f,size*.17f));
-                    NetRigView.Part(t,PrimitiveType.Sphere,white,-Y*(size*.03f),new Vector3(size*.78f,size*.2f,size*.16f));
-                    NetRigView.Part(t,PrimitiveType.Cube,silver,-X*(size*.46f),new Vector3(size*.13f,size*.13f,.01f)).localRotation=Quaternion.Euler(0,0,45);
-                }
-                else
-                {
-                    var body=view.AddGear("PackingMackerel",t,-Z*.0235f); // Half the fish's thickness, so it sits on the middle.
-                    if(body)body.localRotation=Quaternion.LookRotation(X,Z); // Modelled lying down with its back toward +X: nose to +X, back up.
-                }
+                // Moved down by half the fish's thickness, so it sits on the middle.
+                var body=view.AddGear(small?"PackingHerring":"PackingMackerel",t,-Z*(small?.013f:.0235f));
+                if(body)body.localRotation=Quaternion.LookRotation(X,Z); // Modelled lying down with its back toward +X: nose to +X, back up.
                 pool.Add(t);
             }
             pool[n].gameObject.SetActive(true);
@@ -112,9 +101,10 @@ namespace Minnow
                     Next(i<s.ScoopHerring?MarketFish.Herring:MarketFish.Mackerel).SetPositionAndRotation(
                         scoop.TransformPoint(new Vector3(.05f*(i%2)-.02f,-.3f+.07f*i,.06f*(i%3)-.05f)),scoop.rotation*Quaternion.Euler(20*i,75*i,40));
             }
+            // Fish in the well lie on its floor, which drops 17 cm per metre toward the crew.
             for(int i=0;i<s.InWell;i++)
                 Next(i<s.Herring?MarketFish.Herring:MarketFish.Mackerel).SetPositionAndRotation(
-                    hull.TransformPoint(NetHaul.Well.U()+new Vector3(.13f*(i%3)-.13f,-.3f+.06f*(i/3),.18f*(i%2)-.09f)),flat*Quaternion.Euler(0,0,53*i));
+                    hull.TransformPoint(NetHaul.Well.U()+new Vector3(.13f*(i%3)-.13f,-.34f-.17f*(.13f*(i%3)-.13f)+.06f*(i/3),.18f*(i%2)-.09f)),hull.rotation*Quaternion.Euler(0,0,-9.6f)*Quaternion.Euler(90,0,0)*Quaternion.Euler(0,0,53*i));
             for(int i=0;i<s.OnDeck.Count;i++)
                 Next(s.OnDeck[i].Kind).SetPositionAndRotation(hull.TransformPoint(s.OnDeck[i].Spot.U()+Y*.04f),flat*Quaternion.Euler(0,0,71*i));
             for(int seat=0;seat<6;seat++)

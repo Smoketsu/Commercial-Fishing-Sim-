@@ -4,7 +4,7 @@ namespace Minnow
 {
     public sealed partial class SeaTrial
     {
-        int inspectJob,previewRank=1;
+        int inspectJob,previewRank=1; // The Job number shown in the locker, and the rank its buttons offer.
         bool outfitting;
         public Transform practiceBuoy;
 
@@ -30,9 +30,9 @@ namespace Minnow
             if(seat<0 || b.Stage==TripStage.Settlement) return;
             var a=b.Members[seat];
             var t=a.Training;
-            bool edit=b.Stage==TripStage.Pier || b.Stage==TripStage.Paid;
+            bool edit=b.LockerOpen;
             GUILayout.Space(8);
-            if(GUILayout.Button($"Training    /    {Training.Names[(int)t.Focus]}    ·    Wallet ${a.Wallet}    ·    "+
+            if(GUILayout.Button($"Training    /    {Training.Name((int)t.Focus)}    ·    Wallet ${a.Wallet}    ·    "+
                 (outfitting ? "Close locker":"Open locker")))
             {
                 outfitting=!outfitting;
@@ -40,24 +40,31 @@ namespace Minnow
                 previewRank=1;
             }
             if(!outfitting) return;
-            int j=inspectJob=GUILayout.Toolbar(inspectJob,Training.Names);
+            int j=inspectJob=(int)Training.Jobs[GUILayout.Toolbar(System.Array.IndexOf(Training.Jobs,(Job)inspectJob),Training.Names)];
+            // The skill rows this job trains: the captain has steering and sonar, everyone else has one.
+            int[] rows=j==(int)Job.Captain ? new[]{j,Training.Sonar}:new[]{j};
             void Send(PortAction op,int value,int pick=0,int rank=0)=>
                 local.PortRpc(new PortOrder{Action=op,Revision=b.Revision,Seat=value,A=pick,B=rank});
-            string selected=t.Rank[j]==0 ? "No pick":Training.Skills[j*3+t.Pick[j]]+" "+t.Rank[j];
-            GUILayout.Label($"Lv {t.Level(j)}    {t.XP[j]} XP    Best {t.Best[j]}    ·    {selected}    ·    {t.Points(j)-Training.Cost(t.Rank[j])} free points");
+            string Chosen(int row)=>t.Rank[row]==0 ? "No pick":Training.Skills[row*3+t.Pick[row]]+" "+t.Rank[row];
+            string selected=Chosen(j)+(rows.Length>1 ? " + "+Chosen(Training.Sonar):"");
+            GUILayout.Label($"Lv {t.Level(j)}    {t.XP[j]} XP    Best {t.Best[j]}    ·    {selected}    ·    {t.Free(j)} free points");
             if(!edit) {GUILayout.Label("Loadout locked. Review your job records above.");return;}
-            if((int)t.Focus!=j && GUILayout.Button("Train "+Training.Names[j]+" next trip")) Send(PortAction.Train,j);
+            if((int)t.Focus!=j && GUILayout.Button("Train "+Training.Name(j)+" next trip")) Send(PortAction.Train,j);
             GUILayout.Label("All trained jobs apply when you operate their equipment. First rank unlocks at 60 XP.");
             previewRank=1+GUILayout.Toolbar(previewRank-1,new[]{"Rank 1 · 1 pt","Rank 2 · 2 pts","Rank 3 · 4 pts","Rank 4 · 6 pts"});
             bool enabled=GUI.enabled;
-            for(int col=0;col<3;col++)
+            foreach(int row in rows)
             {
-                int id=3*j+col;
-                GUI.enabled=enabled && t.CanSet(j,col,previewRank) && (t.Rank[j]!=previewRank || t.Pick[j]!=col);
-                if(GUILayout.Button(Training.Skills[id]+"    /    "+Effect(id,previewRank))) Send(PortAction.Spec,j,col,previewRank);
+                if(rows.Length>1) GUILayout.Label(row==Training.Sonar ? "Sonar    /    One skill, from the same points":"Steering    /    One skill");
+                for(int col=0;col<3;col++)
+                {
+                    int id=3*row+col;
+                    GUI.enabled=enabled && t.CanSet(row,col,previewRank) && (t.Rank[row]!=previewRank || t.Pick[row]!=col);
+                    if(GUILayout.Button(Training.Skills[id]+"    /    "+Effect(id,previewRank))) Send(PortAction.Spec,row,col,previewRank);
+                }
+                GUI.enabled=enabled;
+                if(t.Rank[row]>0 && GUILayout.Button("Refund this row for free")) Send(PortAction.Spec,row);
             }
-            GUI.enabled=enabled;
-            if(t.Rank[j]>0 && GUILayout.Button("Refund this row for free")) Send(PortAction.Spec,j);
             GUILayout.Label("Personal gear    /    Paid from your wallet and equipped for this run");
             void Buy(Gear item,int price,string label)
             {
@@ -66,7 +73,7 @@ namespace Minnow
                 GUI.enabled=enabled;
             }
             Buy(Gear.Boots,50,"Grip boots    /    20% less shove from a severe squall");
-            Buy(Gear.Coat,75,"Insulated coat    /    5 extra seconds overboard");
+            Buy(Gear.Coat,75,"Insulated coat    /    Back on deck 5 seconds sooner");
         }
 
         void BuoyView()
@@ -86,7 +93,7 @@ namespace Minnow
             {
                 string status=p.Red!=0 ? "REDLINE · Half speed":p.Blocked!=0 ? "Intake fouled":"Normal";
                 string action=s.Mode==Mode.Helm ? "N  Monitor helm":
-                    p.Blocked!=0 ? $"Hold B  Clear intake  {p.Clear}%":"Hold N  Monitor";
+                    p.Blocked!=0 ? $"B  Clear intake  {Weed.Strand(p.Clear)}/{Weed.Strands} out":"Hold N  Monitor";
                 if(s.Mode==Mode.Deck && p.Engineer>0 && latest.At(p.Engineer-1).Id!=s.Id)
                     action="In use by "+NameOf(latest.At(p.Engineer-1).Id);
                 line=$"Heat {p.Heat}% {(latest.Throttle>.9f && p.Heat<100?"rising":latest.Throttle<=.9f && p.Heat>0?"falling":"steady")} · {status} / {action}";

@@ -119,11 +119,15 @@ namespace Minnow
         public const float Width=30; // Metres the school may wander from the middle.
         public static HerringGround[] All=>Region.Water?.Herring??Gull; // In the region the game is in.
         static readonly HerringGround[] Gull={
-            new HerringGround("Lamp run",40,95,24),
-            new HerringGround("Stack race",150,-20,28),
-            new HerringGround("Long ledge",20,300,30),
-            new HerringGround("South drift",110,-300,30),
-            new HerringGround("East bank",300,150,32)};
+            new HerringGround("Lamp run",40,95,32),
+            new HerringGround("Stack race",150,-20,32),
+            new HerringGround("Long ledge",20,300,32),
+            new HerringGround("South drift",110,-300,32),
+            new HerringGround("East bank",300,150,32),
+            new HerringGround("Harbor run",120,-180,32),
+            new HerringGround("Hook water",-20,190,32),
+            new HerringGround("Middle ground",170,130,32),
+            new HerringGround("Drift edge",230,-260,32)};
         public static int Nearest(V p) // Index into All. p: world position.
         {
             int best=0;
@@ -149,6 +153,7 @@ namespace Minnow
     public sealed class Population
     {
         public const int MaxFish=32;
+        const int PerDay=32;           // Mackerel schools in Gull Inlet each day.
         public sealed class School
         {
             public int Id,Capacity,Home,Feeders;
@@ -269,7 +274,7 @@ namespace Minnow
             Seed=seed;
             uint state=unchecked((uint)seed*2654435761u+17);
             float Roll(){state=unchecked(1664525u*state+1013904223u);return (state>>8)/16777216f;}
-            Groups=new School[Banks.Gull.Length+5];
+            Groups=new School[PerDay+1];
             // Group zero is the bounded incidental catch pool. It produces no acoustic target.
             Groups[0]=new School();Groups[0].Start(6,0);
             for(int i=1;i<Groups.Length;i++)
@@ -292,8 +297,8 @@ namespace Minnow
                 var s=Groups[i]=new School{Id=i,Home=home,den=bank.Point,range=bank.Width,Center=p,habitat=habitat,Species=habitat.Species,Radius=habitat.Radius,
                     course=Roll()*360,phase=Roll()*6.28f,cruise=habitat.Speed+Roll()*.36f,
                     CoreDepth=i%4==0?14:8+Roll()*3};
-                int size=far?26+(int)(Roll()*7):14+(int)(Roll()*9);
-                s.Start(size,i==1?size:i%4==0?0:i%3==0?4:size/2);
+                int size=Math.Min(MaxFish,(far?30:26)+(int)(Roll()*7));
+                s.Start(size,i==1?size:i%4==0?0:i%3==0?12:size*3/4);
                 s.Velocity=Soundings.Unit(s.course)*s.cruise;
             }
         }
@@ -312,7 +317,7 @@ namespace Minnow
         {
             Tick++;
             if(practice!=null){practice.Move(this,boat,throttle,speed);return;}
-            float noise=Math.Clamp(Max((Abs(throttle)-.16f)/.84f,(speed-5)/9),0,1);
+            float noise=Math.Clamp(Max((Abs(throttle)-Fishery.Quiet)/(1-Fishery.Quiet),(speed-8)/6),0,1); // speed: knots.
             for(int i=1;i<Groups.Length;i++)
             {
                 var s=Groups[i];s.clock=Tick;
@@ -341,6 +346,7 @@ namespace Minnow
                     }
                     if(home.Length()>s.range*.78f)desired+=V.Normalize(home)*.93f;
                     if(d>.01f)desired+=away/d*(threat*1.7f);
+                    if(s.netOnly)desired*=.4f; // Slow enough to put a net round.
                     s.Velocity=V.Lerp(s.Velocity,desired,.14f);
                     if(!Soundings.Suitable(s.Center+s.Velocity*5,s.Radius*1.5f+1))
                     {s.course+=131;s.Velocity*=-.45f;}
@@ -413,7 +419,7 @@ namespace Minnow
             s.held&=~c.Bits;
             int n=Count(c.Bits);
             if(capture){s.alive&=~c.Bits;Captured+=n;}
-            else {Releases+=n;s.Alarm=Max(s.Alarm,.58f);}
+            else {Releases+=n;s.Alarm=Max(s.Alarm,.2f);}
             return n;
         }
         public int Dip(V point,int rail,int revision,long op)
@@ -444,7 +450,7 @@ namespace Minnow
         {
             if(Region.Water!=null)Grounds=Region.Water.Open(seed);
             else if(Fitted==RailKit.Longline)Grounds=new Population(seed,true);
-            else if(NetRig?.Catching==true)Grounds=Population.WithHerring(seed);
+            else if(NetRig?.Catching==true || Deck.Boat==Boat.BlueHeron)Grounds=Population.WithHerring(seed);
         }
     }
 }

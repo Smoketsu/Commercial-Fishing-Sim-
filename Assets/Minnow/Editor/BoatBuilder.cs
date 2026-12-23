@@ -65,7 +65,7 @@ namespace Minnow.Editor
             v.bilgeLevel.gameObject.SetActive(false);
             Box(h,"Patch locker",Safety,.385f,-.126f,Deck.Hatch.Z+.29f,.2f,.13f,.27f);
             Box(h,"Locker latch",Black,.385f,-.058f,Deck.Hatch.Z+.25f,.072f,.014f,.055f);
-            v.crest=new Transform[26];
+            v.crest=new Transform[1]; // Never shown. SeaTrial.Spray.cs borrows its paint.
             for(int i=0;i<v.crest.Length;i++)
             {
                 v.crest[i]=Part(root,"Breaking foam","D5E9E6",Vector3.zero,Vector3.one,PrimitiveType.Sphere);
@@ -112,10 +112,11 @@ namespace Minnow.Editor
                 Box(t,"Nose","BB7751",0,1.49f,.18f,.076f,.07f,.085f);
                 Box(t,"Watch cap",coats[j],0,1.699f,0,.34f,.165f,.35f);
             }
+            v.closet=CrewArt.Closet();                         // Null keeps the box crew.
             // One hidden copy of each detailed model. The net, line and Northbound views copy them when that gear is aboard.
             v.gear=Root(h,"Gear models",Vector3.zero);
             v.gear.gameObject.SetActive(false);
-            foreach(string name in new[]{"NetWinchFrame","NetDrum","NetRoller","NetControlStand","NetLever","NetBoom","PackingCod","PackingMackerel","FlagBuoy","FlagBuoyWhite","CrabPot"})
+            foreach(string name in ShipView.GearNames)
                 AstraModels.Place(name,v.gear,Vector3.zero);
             v.Idle();
             return v;

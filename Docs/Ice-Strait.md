@@ -4,7 +4,7 @@ A cold sound between two coasts, split by Anvil Island. The wind blows in from t
 
 **Status:** passes the portable checks and compiles without Unity. Not run in Unity yet.
 
-**To play:** on the Tin Minnow start screen choose **Practice / Host Ice Strait**, or **On Blue Heron** beside it. Guests type the host's join code or IPv4 address, then choose **Join** in the same row. The seed box above sets the day's fish and squall. Nothing is saved.
+**To play:** in the main menu choose **Practice → Ice Strait**, then **Start**, or **Start on the Blue Heron**. Guests type the host's join code or IPv4 address on the same page, then choose **Join a friend's practice**. The seed box sets the day's fish and squall. Nothing is saved.
 
 ![Chart of Ice Strait. Pink water takes the full wind and blue water is sheltered.](IceStrait/Chart.png)
 
@@ -91,9 +91,11 @@ Estimated lean with nobody clearing, steering north in the open. Sums from the w
 | [BoatIce.cs](../Assets/Minnow/Core/IceStrait/BoatIce.cs) | Where ice forms on each boat, the rack, reach, and the network packet |
 | [IceWatch.cs](../Assets/Minnow/Core/IceStrait/IceWatch.cs) | Host rules: weather, growth, orders, loads and flooding |
 | [IceGuide.cs](../Assets/Minnow/Core/IceStrait/IceGuide.cs) | Aim and words on screen |
-| [IceCoast.cs](../Assets/Minnow/Core/IceStrait/IceCoast.cs) | Shapes of the mountains, shore ice and icebergs |
+| [IceArt.cs](../Assets/Minnow/Core/IceStrait/IceArt.cs) | Astra's coast: cliffs, snow, shore ice, pier and harbor, with their textures. [Tools/IceCoast](../Tools/IceCoast/README.md) checks and draws it |
+| [IceCoast.cs](../Assets/Minnow/Core/IceStrait/IceCoast.cs) | Unseen shore walls that stop hulls, and the icebergs |
 | [SeaTrial.Ice.cs](../Assets/Minnow/Runtime/SeaTrial.Ice.cs) | Starts the practice, sends orders and ice, keys and tiles |
 | [SeaTrial.IceDrill.cs](../Assets/Minnow/Runtime/SeaTrial.IceDrill.cs) | The scripted host and guest. `iceDrill` is on in a window that plays the script |
+| [IceCrust.cs](../Assets/Minnow/Core/IceStrait/IceCrust.cs) | The shape of the ice: a crust round the rails, roof and net drum, with icicles, and the broken pieces |
 | [BoatIceView.cs](../Assets/Minnow/Runtime/BoatIceView.cs) | Draws ice, heaps, tools and the rack |
 | [IceScenery.cs](../Assets/Minnow/Runtime/IceScenery.cs) | Draws the coast, icebergs and pier, with colliders for the hull |
 
@@ -118,11 +120,12 @@ Estimated lean with nobody clearing, steering north in the open. Sums from the w
 | `IceState.Grams`, `Pull` | | All ice aboard, and its sideways pull in kg·m |
 | `IceState.MostBytes`, `BoatByte`, `BigBit` | 530, 8, 8 | Largest packet, and the byte and bit that name the boat |
 | `Watch.Ice`, `IceHands`, `IceChanged`, `IceWash`, `IceSpray` | | The host's live copies of the same things |
-| `IcePracticeProtocol` | 37 | Network version of this practice |
+| `IcePracticeProtocol` | 235 | Network version of this practice |
 | `iceRequest`, `icePractice` | | The next connection is this practice, and the current one is |
 | `iceSeen`, `iceView`, `iceCoast` | | Newest ice this screen has, and the two things that draw it |
 | `nextIceWork` | | When a held button may act again, seconds |
-| `IceCoast.Shelf`, `Cell` | 2.6, 11 | Height of the shore ice and size of the mountain grid, metres |
+| `IceCoast.Shelf` | 2.6 | Height of the shore ice, metres |
+| `SeaTrial.iceSurfaces` | | The coast's materials, in the order of `IceArt.Surfaces`. Generate the scene again to make them |
 
 ## Checks
 

@@ -10,6 +10,10 @@ namespace Minnow
         public const int Seconds=410;
         public static readonly V Lens=P(154,365)+28*V.UnitY;
         public static readonly V[] Home={Routes[1][3],Routes[1][2],Routes[1][1],P(285,300),Harbor.Berth};
+        // The night's light. mist: 0 in clear air to 1 in full fog. The lens opens as the fog dims the moon, so fog never hides the boat.
+        public static float SkyEV(float mist)=>6.7f-.65f*mist; // Brightness of the sky and of the fog, in stops.
+        public static float Moon(float mist)=>1650-680*mist;   // Moonlight in lux.
+        public static float Stops(float mist)=>3.3f+.65f*mist; // How far the camera opens past its daylight setting.
         public static float Bearing(float seconds)=>(seconds*30+50)%360;
         // Static, cylindrical light-space depth. Rows span slopes -0.112 to +0.080.
         // Forward is chart north. The centre row follows the optic's 0.92 degree dip.

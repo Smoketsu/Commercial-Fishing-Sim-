@@ -41,6 +41,8 @@ namespace Minnow.Editor
             var all=new Material[gear.Length+coast.Length];gear.CopyTo(all,0);coast.CopyTo(all,gear.Length);
             return all;
         }
+        // Ice Strait's materials, in the order of IceArt.Surfaces.
+        internal static Material[] Ice()=>Paint("Ice-",IceArt.Surfaces,key=>{var m=new IceArt.Maps(key);return (m.Colour,m.Normal,m.Mask);});
         // prefix: start of the file names. keys: the surfaces. draw: makes one surface's three maps, as RGBA bytes.
         static Material[] Paint(string prefix,string[] keys,Func<string,(byte[] Colour,byte[] Normal,byte[] Mask)> draw)
         {

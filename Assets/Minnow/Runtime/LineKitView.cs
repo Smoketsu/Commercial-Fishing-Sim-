@@ -24,7 +24,7 @@ namespace Minnow
         readonly Vector3[] seen=new Vector3[Hooks]; // Smoothed world position of each hook in the sea.
         Vector3 a,b,sinkA,sinkB;            // Smoothed world positions of both floats and both weights.
         readonly List<Material> paints=new List<Material>(); // Destroyed with the view.
-        readonly Material iron,blue,gold,orange,rubber,rope,meat,olive,white,red,green;
+        readonly Material iron,gold,rope,meat,olive,white,red,green;
         readonly Renderer lamp;             // Green running, gold braked, red stopped or in trouble.
         readonly AudioSource motor,cue;     // Hauler motor loop, and single clunks and splashes.
         int used;                           // Rope lengths drawn this frame.
@@ -32,8 +32,6 @@ namespace Minnow
         float turn;                         // Smoothed wheel travel in metres.
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
 
-        Transform Box(Material m,Vector3 p,float x,float y,float z)=>
-            NetRigView.Part(root,PrimitiveType.Cube,m,p,new Vector3(x,y,z));
         public LineKitView(ShipView ship)
         {
             view=ship;hull=ship.hull;
@@ -41,49 +39,28 @@ namespace Minnow
             Shader lit=Shader.Find("HDRP/Lit");
             if(!lit)lit=ship.panel.sharedMaterial.shader;
             Material Paint(string name,Color tint,float metal=.1f)=>NetRigView.Paint(paints,lit,name,tint,metal);
-            iron=Paint("Steel",new Color(.49f,.58f,.61f),.65f);blue=Paint("Enamel",new Color(.045f,.26f,.33f));
-            gold=Paint("Warning",new Color(1,.64f,.075f));orange=Paint("Buoy",new Color(1,.25f,.035f),0);
-            rubber=Paint("Rubber",new Color(.044f,.058f,.066f),0);rope=Paint("Rope",new Color(.86f,.8f,.55f),0);
+            iron=Paint("Steel",new Color(.49f,.58f,.61f),.65f);
+            gold=Paint("Warning",new Color(1,.64f,.075f));rope=Paint("Rope",new Color(.86f,.8f,.55f),0);
             meat=Paint("Bait",new Color(.82f,.42f,.36f),0);
             olive=Paint("Halibut",new Color(.2f,.21f,.14f),0);white=Paint("Belly",new Color(.9f,.89f,.82f),0);
             red=Paint("Stop",new Color(.93f,.038f,.02f));green=Paint("Running",new Color(.08f,.96f,.41f));
 
-            // Pedestal, clamp, sheave and lever of the removable hauler.
-            var block=LineRig.Hauler;Vector3 foot=block.Centre.U();foot.y=0;
-            Box(iron,foot+Y*.03f,block.Size.X,.06f,block.Size.Z);
-            NetRigView.Pipe(root,blue,foot+Y*.06f,foot+Y*.86f,.075f);
-            Box(blue,foot+Y*.9f,.34f,.2f,.36f);
-            Box(gold,new Vector3(-2.25f,1.01f,foot.z),.16f,.05f,.3f); // Clamp over the side rail.
-            Vector3 roller=LineRig.Guide.U();
-            NetRigView.Pipe(root,blue,foot+Y*.98f,roller-Y*.1f,.035f);
-            wheel=NetRigView.Group(root,"Sheave",roller-Y*.02f);
-            NetRigView.Pipe(wheel,iron,-Z*.05f,Z*.05f,.13f);
-            NetRigView.Pipe(wheel,rubber,-Z*.018f,Z*.018f,.137f);
-            for(int i=0;i<5;i++)
-            {
-                Vector3 n=Quaternion.AngleAxis(i*72,Z)*X; // Direction of this spoke.
-                NetRigView.Pipe(wheel,gold,n*.03f+Z*.053f,n*.11f+Z*.053f,.012f);
-            }
+            // Stand, sheave and lever of the removable hauler.
+            Vector3 foot=LineRig.Hauler.Centre.U();foot.y=0;
+            view.AddGear("HaulerStand",root,foot,90);                 // Crew side inboard. Has the rail clamp, stop button and cleat.
+            wheel=NetRigView.Group(root,"Sheave",LineRig.Guide.U()-Y*.02f); // On the stand's axle.
+            view.AddGear("HaulerSheave",wheel,-Y*.137f,90);           // Its axle runs along the boat, .137 m above its base.
             Vector3 pivot=LineRig.Control.U();
             lever=NetRigView.Group(root,"Hauler lever",pivot);
-            NetRigView.Pipe(lever,iron,Vector3.zero,Y*.2f,.014f);
-            NetRigView.Pipe(lever,orange,Y*.16f,Y*.24f,.03f);
-            NetRigView.Pipe(root,red,pivot+Z*.13f,pivot+Z*.13f+Y*.05f,.045f); // Emergency stop.
-            lamp=Box(gold,pivot-Z*.12f+Y*.02f,.08f,.04f,.06f).GetComponent<Renderer>();
-            Vector3 horn=LineRig.Cleat.U();
-            NetRigView.Pipe(root,iron,horn-Y*.12f,horn,.022f);
-            NetRigView.Pipe(root,iron,horn-Z*.11f,horn+Z*.11f,.018f);
+            var stick=view.AddGear("NetLever",root,pivot-Y*.012f);    // Its mounting plate stays on the stand's slot.
+            if(stick)stick.Find("Stick").SetParent(lever,true);       // The boot, shaft and grip, which swing.
+            // Status lamp, half sunk into the stand's top 1 m above the deck.
+            lamp=NetRigView.Part(root,PrimitiveType.Sphere,gold,pivot-Z*.12f-Y*.015f,Vector3.one*.05f).GetComponent<Renderer>();
             // Two open tubs with a coil of line in each.
             foreach(var tub in new[]{LineRig.TubA,LineRig.TubB})
             {
-                Vector3 mid=tub.Centre.U();mid.y=0;float size=tub.Size.X,high=tub.Size.Y;
-                Box(rubber,mid+Y*.02f,size,.04f,size);
-                for(int s=-1;s<=1;s+=2)
-                {
-                    Box(blue,mid+Y*(high/2)+X*(s*(size/2-.02f)),.04f,high,size);
-                    Box(blue,mid+Y*(high/2)+Z*(s*(size/2-.02f)),size-.08f,high,.04f);
-                }
-                for(int i=0;i<3;i++)NetRigView.Pipe(root,rope,mid+Y*(.06f+i*.09f),mid+Y*(.13f+i*.09f),.2f-.015f*i);
+                Vector3 mid=tub.Centre.U();mid.y=0;
+                view.AddGear("LineTub",root,mid,tub.Centre.Z==LineRig.TubA.Centre.Z?90:-90); // Turned apart, so the two don't look alike.
             }
             // Each model's float sits .32 m up, and its flag must point along +X.
             floatA=NetRigView.Group(root,"First marker",Vector3.zero);
@@ -93,7 +70,7 @@ namespace Minnow
             Transform Weight(string name)
             {
                 var t=NetRigView.Group(root,name,Vector3.zero);
-                NetRigView.Pipe(t,iron,-Y*.15f,Y*.15f,.06f);NetRigView.Pipe(t,gold,Y*.15f,Y*.19f,.02f);
+                view.AddGear("LineWeight",t,-Y*.15f);                 // The rope meets it just under the steel eye.
                 return t;
             }
             weightA=Weight("First weight");weightB=Weight("Second weight");
@@ -110,8 +87,7 @@ namespace Minnow
             for(int i=0;i<boxes.Length;i++)
             {
                 boxes[i]=NetRigView.Group(root,"Longline box "+(i+1),Deck.Pad(5-i).U());
-                NetRigView.Part(boxes[i],PrimitiveType.Cube,blue,Y*.15f,new Vector3(.62f,.3f,.4f));
-                NetRigView.Part(boxes[i],PrimitiveType.Cube,white,Y*.315f,new Vector3(.64f,.03f,.42f));
+                view.AddGear("FishBox",boxes[i],Vector3.zero);
             }
             for(int i=0;i<ropes.Length;i++)
             {

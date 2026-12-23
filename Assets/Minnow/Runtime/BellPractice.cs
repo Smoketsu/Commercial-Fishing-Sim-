@@ -217,7 +217,7 @@ namespace Minnow
         {
             if(trip==null)return;
             Frame f=ship.Pose;var w=trip.Boat;
-            view.Show(new Snapshot{Hull=f,Box=w.Box,Throttle=w.Throttle,Rudder=w.Rudder},1,false,default);
+            view.Show(new Snapshot{Hull=f,Box=w.Box,Throttle=w.Throttle,Rudder=w.Rudder,Lamp=(byte)(NightReturn?1:0)},1,false,default);
             view.Mooring(trip.Tied);
             var cam=eyes.transform;
             Vector3 bow=Quaternion.Euler(0,f.Heading,0)*Vector3.forward;

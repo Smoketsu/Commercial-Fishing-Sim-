@@ -71,6 +71,8 @@ Run the [standalone bench](../../Tools/NetTrial/Bench.csproj) from the repositor
 dotnet run -c Release --project Tools/NetTrial/Bench.csproj
 ```
 
+The route part (`returns.csv`) no longer matches the recorded run. The rudder now feels the propeller's jet (`Hydro.RudderFlow`), so the same rings need less wheel: 0.846 tight and 0.744 wide, instead of 1 and 0.88. Both calm runs still pass.
+
 The first console line gives the temporary results folder. Compare its six CSV files with [the recorded run](../../Tools/NetTrial/Results/). The baseline miss is intentional. The two confirmed-aim series must complete 20/20 at each crew size. This version reproduced the original six CSV files byte for byte on integrated main at 5d258d74d5c6d2f0b117f95258aae890132dd6c3. The original study used the earlier grounds branch listed above.
 
 The fixture in Trial.cs prescribes convex edge shapes and uses a conservative depth gate. Moving.cs measures overlap with moving samples. The tests do not simulate a full dynamic curtain. See the [Unity handoff](../Commercial-Net-Fishing-1.1.md) for the remaining implementation and validation work.

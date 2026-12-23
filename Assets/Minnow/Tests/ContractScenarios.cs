@@ -85,6 +85,7 @@ namespace Minnow
             var bell=Region.Of(RegionId.BellBank);var before=bell.Threats;
             int Sharks()=>Enumerable.Range(0,200).SelectMany(n=>Contracts.Offers(Firm(n),3,4,600,x=>x==Installation.Net))
                 .Count(o=>o.Threat!=ThreatKind.None);
+            Check(before.Single().Ready,"Bell Bank's sharks are switched on");
             AllOpen(()=>{
                 try
                 {
@@ -95,6 +96,17 @@ namespace Minnow
                     var herring=all.Where(o=>o.Region==RegionId.BellBank && o.Fish==MarketFish.Herring).ToArray();
                     Check(all.All(o=>o.Threat==ThreatKind.None || o.Region==RegionId.BellBank && o.Fish==MarketFish.Herring) &&
                         herring.Any(o=>o.Threat==ThreatKind.Sharks) && herring.Any(o=>o.Threat==ThreatKind.None),"only where allowed, and not always");
+                    var big=Enumerable.Range(0,200).SelectMany(n=>Contracts.Offers(Firm(n),3,4,600,x=>x==Installation.Heron))
+                        .Where(o=>o.Region==RegionId.BellBank).ToArray(); // Bell Bank jobs for a company that sails the Blue Heron.
+                    Check(big.Length>0 && big.All(o=>o.Threat==ThreatKind.None),"none for the Blue Heron, whose net draws no sharks");
+                    int left=0; // Shark jobs that were on a desk when the company bought the Blue Heron.
+                    for(int n=0;n<200;n++)
+                    {
+                        Contract[] Desk(params Purchase[] bought)=>Contracts.Desk(Firm(n),3,4,2400,x=>x==Installation.Net,bought);
+                        left+=Desk().Count(o=>o.Threat==ThreatKind.Sharks);
+                        Check(Desk(new Purchase(0,0,0,Installation.Heron,1800)).All(o=>o.Threat==ThreatKind.None),"buying the Blue Heron takes shark jobs off the desk");
+                    }
+                    Check(left>0,"some desks had a shark job");
                 }
                 finally{bell.Threats=before;}
             });
@@ -134,7 +146,7 @@ namespace Minnow
                 Check(Region.Now.Name=="Bell Bank" && Soundings.Depth(deep)==BellWater.Map.Depth(deep) && Soundings.Depth(deep)!=gull,"depth");
                 Check(InletShore.Open(deep,true) && !InletShore.Open(beach,true) && !Soundings.Leg(deep,beach) &&
                     Soundings.Leg(BellWater.Routes[1][0],BellWater.Routes[1][1],1),"coast");
-                Check(Banks.All.All(b=>BellWater.Map.Depth(b.Point)>5) && HerringGround.All.Length==2 && BottomGround.All.Length==0,"grounds");
+                Check(Banks.All.All(b=>BellWater.Map.Depth(b.Point)>5) && HerringGround.All.Length==5 && BottomGround.All.Length==0,"grounds");
                 // Walk a swimmer into every stretch of the first shore. They must stay wet and never jump.
                 var land=BellWater.Land[1];
                 for(int i=0;i<land.Length;i++)
@@ -167,14 +179,14 @@ namespace Minnow
                 // A net trip finds herring, and rods cannot reach them.
                 var w=new Watch();w.StartTrip(5);w.EnableGrounds(5);
                 var herring=w.Grounds.Groups.Where(g=>g.Species==StockKind.Herring).ToArray();
-                Check(herring.Length==3 && herring.All(g=>w.Grounds.Patch(g.Center)==-1) &&
+                Check(herring.Length==6 && herring.Count(g=>g.Feeding>0 && Inlet.Range(g.Center,Harbor.Berth)<600)==3 && herring.All(g=>w.Grounds.Patch(g.Center)==-1) &&
                     w.Grounds.Patch(w.Grounds.Groups[1].Center)==1,"schools");
                 // Each feeding school stays on its charted ground, so the net readout can say "On West lip".
                 for(int t=0;t<60*600;t++)
                 {
                     w.Grounds.Advance(Harbor.Berth,0,0);
-                    Check(Inlet.Range(w.Grounds.Groups[2].Center,HerringGround.All[0].Point)<=HerringGround.Width &&
-                        Inlet.Range(w.Grounds.Groups[4].Center,HerringGround.All[1].Point)<=HerringGround.Width,"school left its ground");
+                    foreach(var (school,ground) in new[]{(2,0),(4,1),(5,2),(6,3),(7,4)}) // Numbers in Groups and in Herring.
+                        Check(Inlet.Range(w.Grounds.Groups[school].Center,HerringGround.All[ground].Point)<=HerringGround.Width,"school left its ground");
                 }
                 var away=Page(chart);
                 Check(!away.SequenceEqual(home) && away.SequenceEqual(Page(new Plotter(new byte[48*60*44]))),"chart of the new region");

@@ -9,11 +9,12 @@ namespace Minnow
     // This file starts the Ice Strait practice, carries orders and ice between players, and shows keys and prompts.
     public sealed partial class SeaTrial
     {
-        public const ushort IcePracticeProtocol=37;
+        public const ushort IcePracticeProtocol=235;
         bool iceRequest;              // The next connection is the Ice Strait practice. Set only while Connect runs.
         bool icePractice;             // Hosting or joining that practice, without a company.
         IceState iceSeen;             // What this screen knows about the ice. Null on a trip without any.
         BoatIceView iceView;          // Ice and tools on deck. Built the first time ice is seen.
+        public Material[] iceSurfaces; // Textures of Ice Strait, in the order of IceArt.Surfaces, set when the scene is generated. Older scenes get flat colours.
         IceScenery iceCoast;          // Shores, bergs and pier. Built on the first visit.
         AudioClip breakIce,ringMetal; // A mallet on ice and on bare steel.
         float nextIceWork;            // Unscaled time in seconds when a held button may act again.
@@ -122,8 +123,8 @@ namespace Minnow
             if(s==null || chartOpen || wheel || latest.Fishing.Busy(Me))return;
             const float width=316; // Same column width as the voice and caption tiles.
             string load=IceGuide.Load(s,out bool heavy),sky=IceGuide.Sky(s,out bool wet);
-            Tile(w-width-18,96,width,32,load,heavy?honey:seaGlass,DeckIcon.None,16);
-            Tile(w-width-18,133,width,32,sky,s.Wash!=0?signalRed:wet?honey:seaGlass,DeckIcon.None,16);
+            Tile(w-width-18,96,width,32,load,heavy?honey:seaGlass,DeckIcon.Ice,16);
+            Tile(w-width-18,133,width,32,sky,s.Wash!=0?signalRed:wet?honey:seaGlass,DeckIcon.Ice,16);
         }
         void ShowIce(Sailor self)
         {
@@ -145,7 +146,7 @@ namespace Minnow
         void ShowIceCoast()
         {
             if((iceCoast!=null && iceCoast.Shown)==icePractice)return;
-            if(iceCoast==null)iceCoast=new IceScenery();
+            if(iceCoast==null)iceCoast=new IceScenery(iceSurfaces);
             iceCoast.Show(icePractice);
             if(!inlet)return;
             inlet.scenery=!icePractice;

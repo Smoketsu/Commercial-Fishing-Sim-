@@ -24,13 +24,13 @@ static class LoopBench
                     for(int i=0;i<size;i++) Need(p.Join(ids[i],"Crew"+i,(ulong)i+1)==i,"Reload profile");
                     for(int i=0;i<size;i++)
                     {
-                        ulong id=(ulong)i+1;
-                        if(day==1 && i%4!=0) Need(p.Outfit(id,p.Book.Revision,PortAction.Train,i%4),"Focus");
+                        ulong id=(ulong)i+1;int job=(int)Training.Jobs[i%3]; // Each sailor trains one job all quarter.
+                        if(day==1 && job!=0) Need(p.Outfit(id,p.Book.Revision,PortAction.Train,job),"Focus");
                         if(day>1)
                         {
                             int item=day-1;
                             Need(p.Outfit(id,p.Book.Revision,PortAction.Buy,item),"Gear");
-                            Need(p.Outfit(id,p.Book.Revision,PortAction.Spec,i%4,i%3,day-1),"Talent");
+                            Need(p.Outfit(id,p.Book.Revision,PortAction.Spec,job,i%3,day-1),"Talent");
                         }
                     }
                     Need(p.Depart(1,p.Book.Revision),"Depart");
@@ -59,8 +59,8 @@ static class LoopBench
                     saved.Cash==2000-size*125 && saved.Target==Harbor.Target(size),"Accounts");
                 for(int i=0;i<size;i++)
                 {
-                    var a=saved.Members[i];
-                    Need(a.Wallet==0 && a.Training.XP[i%4]==288 && a.Training.Rank[i%4]==2 &&
+                    var a=saved.Members[i];int job=(int)Training.Jobs[i%3];
+                    Need(a.Wallet==0 && a.Training.XP[job]==288 && a.Training.Rank[job]==2 &&
                         a.Training.Kit==(Gear.Boots|Gear.Coat),"Locker lost");
                 }
                 Console.WriteLine($"PASS  Q1 {size} crew, target {saved.Target}, sold {saved.Banked}, treasury {saved.Cash}, 288 XP each");

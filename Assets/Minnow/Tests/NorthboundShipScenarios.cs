@@ -136,7 +136,7 @@ namespace Minnow
                 for(ulong id=1;id<=(ulong)crew;id++)W.Join(id);
             }
             public void Run(int ticks=1){while(ticks-->0){W.Tick(Inputs,Hull,Hull,sea);}}
-            public void Overheat(){W.Throttle=1;for(int n=0;n<6000 && Ship.Power;n++)Run();} // Full ahead until the breaker trips.
+            public void Overheat(){W.Throttle=1;for(int n=0;n<13000 && Ship.Power;n++)Run();} // Full ahead until the breaker trips.
             public void Cool(){W.Throttle=0;for(int n=0;n<6000 && W.Readings.Red!=0;n++)Run();}
             public void Stand(ulong id,V at)
             {
@@ -158,6 +158,10 @@ namespace Minnow
                 for(int t=0,near=0,left=0;t<9000 && Ship.Rail>=0;t++)
                 {
                     var p=Ship.Pose;
+                    Check(CrabGuide.Pot(Ship).Length<=26,"too long for the readout: "+CrabGuide.Pot(Ship));
+                    if(!Ship.TooFast && Ship.Power)
+                        Check((CrabGuide.Pot(Ship)=="Buoy ready to hook")==(p.Phase==SetPhase.Set) &&
+                            (CrabGuide.Pot(Ship)=="Coming down on the table")==(p.Phase>=SetPhase.Landing && p.LowerTick>=0 && !p.Seated),"readout at "+p.Phase);
                     if(left>0 && p.TransferAt>left)Misses++;
                     left=p.TransferAt;
                     bool idle=p.TransferAt>0 && near++<clumsy;
@@ -211,6 +215,8 @@ namespace Minnow
             t.Stand(1,NorthboundHull.Intake);t.Must(1,CrabJob.Lower);
             Check(t.W.Crew[0].Hands==HandPose.Idle,"hands free");
             t.Stand(1,NorthboundHull.Receiver);t.Must(1,CrabJob.Take);
+            Check(CrabGuide.Hint(t.Ship,0,NorthboundHull.Receiver,false,false).StartsWith("Carry to a free well") &&
+                CrabGuide.Hint(t.Ship,0,NorthboundHull.Intake+new V(0,0,-3),false,false).StartsWith("Carry to the intake hatch"),"the place on this level");
             t.Stand(1,NorthboundHull.Well(2));t.Must(1,CrabJob.Seat);
             Check(!ship.Stow(null),"an open basket is not booked");t.Must(1,CrabJob.Latch);
             var hold=new CommercialHold(1,20);
@@ -284,7 +290,7 @@ namespace Minnow
                 if(ship.Pose.Phase==SetPhase.Feeding)t.Do(2,CrabJob.Lead);
                 t.Run();
             }
-            void Held(string when)=>Check(ship.Pose.BrakeTick<0 && Hint(ship).StartsWith("Let go of LMB") && Hint(Guest())==Hint(ship),
+            void Held(string when)=>Check(ship.Pose.BrakeTick<0 && Hint(ship).StartsWith("Let go first") && Hint(Guest())==Hint(ship),
                 "the held key does not brake "+when+", "+Hint(ship));
             t.Run(400);Held("after the haul");
             int first=ship.Pose.TransferAt; // When it left the water. A new lift changes it.
@@ -294,7 +300,7 @@ namespace Minnow
             t.Inputs[0].Keys=0;t.Run();
             Check(Hint(ship).StartsWith("Hold LMB  Brake") && Hint(Guest())==Hint(ship),"ready to brake");
             t.Inputs[0].Keys=Buttons.Reel;t.Run();
-            Check(ship.Pose.BrakeTick>=0 && Hint(ship).StartsWith("Hold LMB  Brake"),"a new press brakes");
+            Check(ship.Pose.BrakeTick>=0 && Hint(ship)=="Release LMB  Lower     RMB  Pull in","a new press brakes");
             t.Inputs[0].Keys=0;t.Run();t.Work(1,2,"lift");
             Check(ship.Table==20 && Guest().Table==20,"its crab is on the table, also for guests");
         });
@@ -394,7 +400,7 @@ namespace Minnow
                     float surge=V.Dot(velocity,fore),sway=V.Dot(velocity,right);
                     force+=fore*(throttle*NorthboundHull.Thrust+Hydro.Drag(surge)*NorthboundHull.DragScale*dry)
                         -right*(sway*(1.3f+.4f*MathF.Abs(sway))*dry);
-                    Push(at-fore*NorthboundHull.SternArm,-right*(rudder*(surge+throttle*1.35f)*NorthboundHull.RudderForce));
+                    Push(at-fore*NorthboundHull.SternArm,-right*(rudder*Hydro.RudderFlow(surge,throttle)*NorthboundHull.RudderForce));
                     torque.Y-=spin.Y*dry*NorthboundHull.YawDamping;
                     if(t==0)spin.Z=push;
                     velocity+=force/dry*dt;

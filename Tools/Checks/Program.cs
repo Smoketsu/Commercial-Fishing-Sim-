@@ -14,12 +14,17 @@ if(Array.IndexOf(args,"--link")>=0)
 if(Array.IndexOf(args,"--voice")>=0) {VoiceBench.Run();return;}
 if(Array.IndexOf(args,"--pulse")>=0) {PulseBench.Run();return;}
 if(args.Length>0 && args[0]=="grip"){InteractionBench.GripBench();return;}
+if(args.Length==1 && args[0]=="storm-wave"){OceanSpectrum.Run();StrikeWaveBench.Run();StrikeWaveBench.Return();return;}
+if(args.Length==4 && args[0]=="rescue-foam"){StrikeWaveBench.ExportReturn(args[1],Enum.Parse<ReturnKind>(args[2]),float.Parse(args[3]));return;}
+if(args.Length==3 && args[0]=="storm-wave"){StrikeWaveBench.Export(args[1],float.Parse(args[2]));return;}
 if(args.Length==2 && args[0]=="slip-capture"){InteractionBench.SlipCapture(args[1]);return;}
 if(args.Length>0 && args[0]=="pass-stress"){InteractionBench.Stress();return;}
 if(args.Length==2 && args[0]=="capture"){InteractionBench.Capture(args[1]);return;}
 if(args.Length>0 && args[0]=="passes"){InteractionBench.Run();return;}
 // "only Heron" runs just the scenarios whose name starts with Heron.
-string only=args.Length==2 && args[0]=="only" ? args[1] : "";
+string only=args.Length>=2 && args[0]=="only" ? args[1] : "";
+// Every case runs here. "only Launch --sample" runs the few that Unity's Edit Mode does.
+Scenarios.Full=Array.IndexOf(args,"--sample")<0;
 foreach (var scenario in Array.FindAll(Scenarios.All,s=>s.Method.Name.StartsWith(only)))
 {
     scenario();
@@ -60,5 +65,7 @@ foreach(int size in new[]{2,4,6})
     LadderLinkBench.Run(size);
 }
 OceanSpectrum.Run();
+StrikeWaveBench.Run();
+StrikeWaveBench.Return();
 DeckBench.Run();
 PresentationBench.Run();

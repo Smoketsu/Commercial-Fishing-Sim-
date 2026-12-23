@@ -1,0 +1,15 @@
+{
+  "requests": [
+    "Stand of a small rail-mounted line hauler, without its wheel or lever. The crew stands at the front and the sea is at the back. A bolted foot plate 0.45 m wide and 0.50 m deep, a round post 0.15 m across, and on top a hydraulic motor box 0.36 m wide, 0.2 m high, its top 1.0 m up, reaching from 0.17 m behind the centre to 0.27 m in front of it. On the box top: a slot 0.2 m in front of the centre where a separate lever will fit, and a red stop button in line with it, 0.13 m to the right. A horn cleat on a bracket, 0.26 m to the right of the centre, 1.02 m up, horns pointing left and right. A clamp reaching 0.35 m behind the centre at 1.01 m up, to grip a rail. A braced arm rising from the box to a two-sided fork 0.59 m behind the centre, whose axle hole is 1.23 m up. The fork has a clear gap 0.12 m wide and 0.30 m across for a separate wheel. Two hydraulic hoses."
+  ],
+  "made": "by hand as a Blender script, no Astra request",
+  "tris": 14000,
+  "stats": {
+    "triangles": 9700,
+    "width_m": 0.612,
+    "depth_m": 0.901,
+    "height_m": 1.266,
+    "base_z_m": 0.0,
+    "texture_used": 0.741
+  }
+}

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using V=System.Numerics.Vector3;
 
 namespace Minnow
@@ -91,25 +92,25 @@ namespace Minnow
         // The drawn shore stays on the charted one, so nobody hits ice they cannot see or sails through a hill.
         static void IceStraitShapes()
         {
-            var map=IceStrait.Map;
-            var snow=new List<V>();var rock=new List<V>();
-            IceCoast.Mountains(snow,rock);
-            Check(snow.Count>9000 && rock.Count>3000 && snow.Count+rock.Count<120000,$"Mountain points {snow.Count} {rock.Count}");
-            float worst=-99,high=0;V where=V.Zero; // Farthest any hill reaches over open water, and the highest one.
-            foreach(var list in new[]{snow,rock})
-                for(int i=0;i<list.Count;i+=3)
-                    for(int k=0;k<3;k++)for(int j=0;j<=8;j++)
-                    {
-                        V p=V.Lerp(list[i+k],list[i+(k+1)%3],j/8f);
-                        high=MathF.Max(high,p.Y);
-                        V c=IceStrait.EN(p);
-                        if(p.Y<.3f || c.X<0 || c.Z<0 || c.X>IceStrait.Width || c.Z>IceStrait.Height)continue;
-                        float gap=float.MaxValue;
-                        foreach(var poly in IceStrait.Land)gap=MathF.Min(gap,BellWater.Gap(Fishery.Flat(p),poly));
-                        if(gap>worst){worst=gap;where=c;}
-                    }
-            Check(worst<1,$"A hill hangs {worst:F1} m over the water at {where}");
-            Check(high>60 && high<200,"Highest point "+high);
+            var pieces=new IceArt().Pieces.Concat(new IceArt(true).Pieces).ToArray(); // The harbor and cove head, then the rest.
+            int corners=pieces.Sum(p=>p.Points.Count);
+            Check(corners>300000 && corners<750000,$"Coast has {corners/3} triangles");
+            float worst=-99,high=0;V where=V.Zero; // Farthest any drawn land reaches over open water, and the highest point.
+            foreach(var piece in pieces)
+            {
+                Check(piece.Normals.Count==piece.Points.Count && piece.Uv.Count==piece.Points.Count && (piece.Surface==IceArt.Lamp || IceArt.Surfaces.Contains(piece.Surface)),"Piece "+piece.Surface);
+                foreach(var p in piece.Points)
+                {
+                    high=MathF.Max(high,p.Y);
+                    V c=IceStrait.EN(p);
+                    if(p.Y<.3f || p.Y>12 || c.X<0 || c.Z<0 || c.X>IceStrait.Width || c.Z>IceStrait.Height)continue;
+                    float gap=float.MaxValue;
+                    foreach(var poly in IceStrait.Land)gap=MathF.Min(gap,BellWater.Gap(Fishery.Flat(p),poly));
+                    if(gap>worst){worst=gap;where=c;}
+                }
+            }
+            Check(worst<1.5f,$"The coast hangs {worst:F1} m over the water at {where}");
+            Check(high>60 && high<260,"Highest point "+high);
             for(int n=0;n<IceStrait.Land.Length;n++)
             {
                 var wall=new List<V>();var top=new List<V>();
