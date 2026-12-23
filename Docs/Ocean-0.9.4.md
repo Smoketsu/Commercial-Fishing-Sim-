@@ -21,9 +21,9 @@ Wave heights are unchanged, so boats float and handle as before in steady weathe
 
 - `Ocean.Front(amount, cut)`: `amount` is storm strength 0 to 1, or below 0 for the plain weather. `cut` true shows it at once, for tests and captures. Play passes false, which eases.
 - `Ocean.light`, `gap`, `tint`, `tintGap`, `fade`: the light the weather asks for, how far the screen was from it at the last jump, the same pair for the sun's color, and the share of the gap still showing.
-- `Ocean.Settle()`: shows the sea that is asked for at once. The host calls it when a practice reset, a recovery scene or a trip starts, and guests call it on the matching new epoch, so no storm swell is left over and all boats ride the same water.
+- `Ocean.Settle()`: shows the sea that is asked for at once. The host calls it when a practice reset, a recovery scene or a trip starts and when a recovery scene ends. Guests call it on the matching new epoch or end, so no storm swell is left over and all boats ride the same water.
 - `StormLight.Cover(sky)`: how much cloud hides the open sky. `StormLight.SkyLift(sky, sunY)`: EV added to the daylight sky.
-- `InletDaylight.changing`: game time until which reflections refresh ten times a second.
+- `InletDaylight.seenEV`, `seenAt`, `drawnEV`, `nextDraw`: the sky EV at the last call, when it last changed, the EV the reflections were last asked to match, and the earliest time to ask again. Reflections refresh after each .02 EV, at most ten times a second, and once more when the sky settles.
 
 **Check in Unity.** Compare calm, swell and storm at midday and near sunset. Switch Storm to Calm in F1, and sail out of a moving storm: nothing may jump. Look at a storm near sunset, because `SkyLift` was worked out from typical daylight figures and not measured. Compare frame time during a clearing, because the reflections refresh more often then.
 

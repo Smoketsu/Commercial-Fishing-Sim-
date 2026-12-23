@@ -381,7 +381,8 @@ namespace Minnow
                 var location=snap.Hull.Origin;
                 ocean.LocalSea(cell.Sea(location),cell.Rain(location)*cell.Exposure(location));
             }
-            if(older.Tick==0 || older.Epoch!=snap.Epoch){ocean.Follow(snap.OceanTime,true);ocean.Settle();}
+            if(older.Tick==0 || older.Epoch!=snap.Epoch)ocean.Follow(snap.OceanTime,true);
+            if(older.Epoch!=snap.Epoch || older.RecoveryClock.Active && !snap.RecoveryClock.Active)ocean.Settle();
             ObservePresence(snap);
             var old=predicted;
             predicted=snap.Get(Me); predictionHull=snap.Hull;

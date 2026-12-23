@@ -162,16 +162,16 @@ namespace Minnow
                     water.ripplesChaos=tuned?.64f:.8f;
                     water.absorptionDistance=tuned?7.4f:5;
                     water.startSmoothness=.95f;
+                    // Stock shows HDRP's own water color and glow.
+                    water.scatteringColor=tuned?settings.waterColor:new Color(0,.27f,.23f);
+                    var glow=tuned?settings.waterGlow:new Vector3(.1f,.1f,.3f); // Everywhere, high water, steep crests.
+                    water.ambientScattering=glow.x;water.heightScattering=glow.y;water.displacementScattering=glow.z;
                     water.endSmoothness=tuned?.81f:.85f;
                     if(tuned)
                     {
                         water.largeWindSpeed=settings.swellWind;
                         water.foamPersistenceMultiplier=.56f;
                         water.foamTextureTiling=.19f;
-                        water.scatteringColor=settings.waterColor;
-                        water.ambientScattering=settings.waterGlow.x;
-                        water.heightScattering=settings.waterGlow.y;
-                        water.displacementScattering=settings.waterGlow.z;
                         // Default HDRP foam curve suppresses winds under 50 km/h.
                         water.simulationFoamWindCurve=AnimationCurve.Linear(0,0,.22f,1);
                         Bands();
@@ -205,7 +205,7 @@ namespace Minnow
             else Front(amount);
         }
         #endif
-        void Illuminate(float skyEV,float intensity)
+        void Illuminate(float skyEV,float stops)
         {
             var profile=sky.profile;
             if(profile.TryGet<GradientSky>(out var gradient))
@@ -214,7 +214,7 @@ namespace Minnow
             // Always derive the target from the local volume's original setting.
             // Repeated front updates must never accumulate stops.
             if(lens!=current){lens=current;clearEV=lens.fixedExposure.value;}
-            lens.fixedExposure.Override(clearEV-(LegacyStormPresentation ? 0:StormLight.Stops(intensity)));
+            lens.fixedExposure.Override(clearEV-(LegacyStormPresentation ? 0:stops));
         }
         public void Front(float amount)
         {
@@ -224,7 +224,11 @@ namespace Minnow
         // cut: false during play, so that starting, ending or skipping a storm eases instead of snapping.
         public void Front(float amount,bool cut)
         {
-            if(front==amount) return;
+            if(front==amount)
+            {
+                if(cut && fade>0){fade=0;ShowLight();}
+                return;
+            }
             bool jump=front<0 || amount<0 || Mathf.Abs(amount-front)>.06f;
             front=amount;
             if(amount<0) {SetLighting(Weather,cut);return;}
@@ -232,7 +236,8 @@ namespace Minnow
                 Mathf.Lerp(10,8.2f,amount),amount,Mathf.Lerp(1f/2100,1f/85,amount*amount),cut,jump);
         }
         // The weather's light. x: ln of the sun's lux. y: sky EV before StormLight.Overcast.
-        // z: storm strength 0 to 1 for the camera's exposure. w: ln of the fog's density per metre.
+        // z: stops the camera opens up for the storm. Faded as stops, in step with the sun's ln, so a clearing
+        // storm only ever gets brighter. w: ln of the fog's density per metre.
         Vector4 light,gap;     // light: what the weather asks for now. gap: how far the screen was from it at the last jump.
         Color tint,tintGap;    // The same two for the sun's color.
         float fade;            // Share of the gap still showing, 1 at a jump and 0 once settled.
@@ -242,7 +247,7 @@ namespace Minnow
         // cut: show it at once. Otherwise jump: ease from what is on screen. Neither: a small step of a change under way.
         void Light(float lux,Color color,float skyEV,float storm,float density,bool cut,bool jump)
         {
-            var next=new Vector4(Mathf.Log(lux),skyEV,storm,Mathf.Log(density));
+            var next=new Vector4(Mathf.Log(lux),skyEV,StormLight.Stops(storm),Mathf.Log(density));
             if(cut)fade=0;
             else if(jump){gap=Shown-next;tintGap=ShownTint-color;fade=1;}
             light=next;tint=color;

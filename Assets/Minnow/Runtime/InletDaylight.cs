@@ -18,7 +18,8 @@ namespace Minnow
         bool interacts,overridden;
         int skyType;
         float previousExposure;
-        float lastEV,changing;  // Sky EV at the last call, and the game time until which reflections refresh often.
+        float seenEV,seenAt;    // Sky EV at the last call, and the game time it last changed.
+        float drawnEV,nextDraw; // Sky EV the reflections were last asked to match, and the earliest game time to ask again.
         bool exposureOverride;
 
         public void Show(Ocean ocean,float seconds)
@@ -54,8 +55,12 @@ namespace Minnow
             sky.exposure.Override(StormLight.SkyLift(ev,-sun.transform.forward.y));
             sky.colorSaturation.Override(1-.75f*StormLight.Cover(ev)); // Gray under cloud.
             // Reflections and ambient light follow every 8 s, which shows as steps while a storm comes or goes.
-            if(ev!=lastEV){lastEV=ev;changing=Time.time+1;}
-            sky.updatePeriod.Override(Time.time<changing?.1f:8f);
+            // So refresh once for every visible step in the sky, and once more when it has settled.
+            if(ev!=seenEV){seenEV=ev;seenAt=Time.time;}
+            float moved=Mathf.Abs(ev-drawnEV); // EV the reflections are behind.
+            bool draw=Time.time>=nextDraw && (moved>.02f || moved>0 && Time.time-seenAt>.5f);
+            if(draw){drawnEV=ev;nextDraw=Time.time+.1f;}
+            sky.updatePeriod.Override(draw?0:8f);
         }
 
         public void Restore()

@@ -46,6 +46,7 @@ namespace Minnow
             skipReturn=false;
             returnClock=default;
             ReturnWeather();
+            ocean.Settle();
             if(company==null) ResetTrial();
         }
 
