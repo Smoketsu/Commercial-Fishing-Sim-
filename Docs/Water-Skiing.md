@@ -67,12 +67,12 @@ Anyone who is not steering can ride a hatch cover on a rope behind the boat. Sta
 | Variable | Meaning |
 | --- | --- |
 | `Dunked`, `Deck0` | Metres a fallen rider lies lower (1.05), and the board's top above the water (0.1) |
-| `Wash`, `Trophy` | Seconds between two puffs of spray (0.28), and that a fish is held up (1.5) |
+| `SkiDrops`, `Trophy` | Drops in the air behind one board (44), and seconds that a fish is held up (1.5) |
 | `grab` | The player clicked. Goes out with the next command |
 | `skiFrom` | Guest only: where the own rider was one tick ago, to draw between ticks |
 | `sunk` | How far each crew place has sunk, metres. The seventh is this player's own eyes |
 | `skiing`, `skiDown`, `skiAir`, `skiCaught` | What each place was doing in the last frame, to hear and see changes |
-| `skiSpray`, `skiTrophy` | When each place next sprays, and until when it holds a fish up |
+| `skiTrophy`, `skiSelf` | Until when each place holds a fish up, and this player as drawn |
 | `skiTilt` | Lean of the own view, degrees. The movement slider in the F1 menu turns it down |
 | `skiers`, `skiWash` | The drawn boards and ropes, and the rush of water |
 | `Pieces`, `Bubbles` | Straight pieces in a rope (8), and bubbles over a fish (5) |

@@ -49,6 +49,8 @@ namespace Minnow
         public const int Grace=20;                   // Ticks of a dive that still forgive a pull, so a slow connection is fair.
         public const int Lid=6;                      // Blows that open it.
         public const float Beside=1.8f;              // Metres to pry it open.
+        public const float Room=1.1f;                // Metres it keeps from everybody's feet when it lands on deck.
+        public const float Dip=1.4f;                 // Metres a dive takes it under. Only the flag stays above the water.
         public const ushort Show=1500,Dry=6000;      // Ticks the contents stay out, and that a shut one waits on deck.
         public const int Keepers=5;                  // Prizes that stay.
 
@@ -86,6 +88,14 @@ namespace Minnow
             act=JunkAct.Pry;
             return j.Phase==JunkPhase.Aboard && V.Distance(s.Pos,j.Point)<Beside;
         }
+        // junk: the words of Prompt. other: the prompt already there, such as a rod's. Both in one line, or null when E or both places are taken.
+        public static string Join(string junk,string other)
+        {
+            var parts=PromptLine.Read(other);
+            int keys=0;                              // Actions with a key in the other prompt.
+            foreach(var p in parts){if(Array.IndexOf(p.Keys,"E")>=0)return null;if(p.Keys.Length>0)keys++;}
+            return keys>1?null:keys==0 || !PromptLine.HasKeys(PromptLine.Read(junk))?junk:junk+"     "+other;
+        }
         public static string Prompt(Junk j,JunkAct act,Frame hull)=>act==JunkAct.Throw ? "E  Throw the hook" : act==JunkAct.Pry ? "E  Pry it open" :
             j.Diving!=0 ? "Wait, it is diving" : Fishery.Flat(hull.Velocity).Length()>Fast ? "E  Pull     Slow down" : "E  Pull";
     }
@@ -97,7 +107,6 @@ namespace Minnow
         public int JunkChange {get;private set;}     // Rises when guests must hear something at once.
         int junkWait=SeaJunk.First;                  // Ticks under way until the next piece.
         JunkPrize inside;                            // What the piece holds. Guests learn it when it opens.
-        V landing;                                   // Where it will stand on deck, deck metres.
         readonly int[] lastPull=new int[6],gazed=new int[6]; // Tick of each crew place's last pull, and ticks they have looked at the junk.
         int junkTick=100;                            // Counts StepJunk. Starts late enough that nobody pulled just now.
         Random junkLuck=new Random(1);               // Where junk drifts and what is in it.
@@ -245,16 +254,27 @@ namespace Minnow
             int i=Find(Junk.User);
             V at=now.Local(Junk.Point),feet=i>=0 && Crew[i].Mode==Mode.Deck?Crew[i].Pos:Deck.Landing; // The junk, and the thrower.
             Junk.Rail=new V((at.X<0?-1:1)*(Deck.Width/2-.1f),feet.Y,feet.Z);
-            landing=feet;                            // Beside the rail when there is room, else where the thrower stands.
-            for(int k=2;k<8;k++)
-            {
-                V q=V.Lerp(new V(Junk.Rail.X,feet.Y,feet.Z),feet,k/8f);
-                if(Deck.Supported(q) && !Deck.Blocked(q,.9f,Cargo,.45f)){landing=q;break;}
-            }
             Junk.Phase=JunkPhase.Hooked;Junk.Point=at;Junk.Slips=Junk.Diving=0;
             Junk.Rope=MathF.Max(3,Fishery.Flat(at-Junk.Rail).Length());
             if(Junk.Spotter==0)Junk.Spotter=Junk.User;
             Junk.Left=75;JunkChange++;
+        }
+        // Open deck near the rail for it to stand on, clear of everybody's feet. Deck metres.
+        V Berth()
+        {
+            V best=Junk.Rail;float least=float.MaxValue; // The best place so far, and how bad it is: metres from the rail, and more for a bad spot.
+            float inward=Junk.Rail.X<0?1:-1;         // Towards the middle of the boat.
+            for(float x=.6f;x<Deck.Width;x+=.2f)for(float z=-4;z<4.1f;z+=.25f)
+            {
+                V q=Junk.Rail+new V(inward*x,0,z);
+                if(!Deck.Supported(q) || Deck.Indoors(q))continue;
+                q.Y=Deck.Floor(q);
+                if(MathF.Abs(q.Y-Junk.Rail.Y)>.5f || Deck.Blocked(q,.9f,Cargo,.25f) || Deck.Blocked(q,1.6f,Cargo) || Rigging.Blocked(Fitted,q,1.6f))continue;
+                float bad=V.Distance(q,Junk.Rail)+(Deck.Nearby(q,Mode.Deck,Cargo)==Fixture.None?0:1)+(Deck.Blocked(q,.9f,Cargo,.45f)?1:0); // Other jobs use E as well, and it is wide.
+                foreach(var s in Crew)if(s.Id!=0)bad+=MathF.Max(0,SeaJunk.Room-V.Distance(s.Pos,q))*100;
+                if(bad<least){least=bad;best=q;}
+            }
+            return best;
         }
         void Tow(Frame was,Frame now,ISea sea,float speed)
         {
@@ -268,7 +288,7 @@ namespace Minnow
             }
             if(Junk.Rope<1.6f)
             {
-                Junk.Phase=JunkPhase.Aboard;Junk.Point=landing;Junk.Diving=Junk.Pullers=0;Junk.User=0;Junk.Left=SeaJunk.Dry;JunkChange++;
+                Junk.Phase=JunkPhase.Aboard;Junk.Point=Berth();Junk.Diving=Junk.Pullers=0;Junk.User=0;Junk.Left=SeaJunk.Dry;JunkChange++;
                 return;
             }
             // It trails behind the rail on a tight rope, and stays clear of her side and the land.
@@ -276,7 +296,7 @@ namespace Minnow
             float far=off.Length();
             if(far>Junk.Rope)p=rail+off*(Junk.Rope/far);
             p=InletShore.Swimmer(p,now,BuyerQuay);
-            p.Y=sea.Height(p)-(Junk.Diving!=0?.7f:0);
+            p.Y=sea.Height(p)-(Junk.Diving!=0?SeaJunk.Dip:0);
             Junk.Point=now.Local(p);
         }
     }
