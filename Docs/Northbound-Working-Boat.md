@@ -29,7 +29,7 @@ In port she lies at the quay with her stern at the gangway. The crew boards thro
 | Lead the line into the hauler | Rail | E |
 | Haul. Then brake, pull the pot over the table, and let go to lower it | Winch, with RMB at the rail | LMB |
 | Shut the table latch | Rail | E |
-| Throw back small crab, and females, which carry pink eggs | Sorting table | Look at one from behind, hold LMB, swing to starboard and let go |
+| Throw back small crab, and females, which carry dark eggs under the tail. In your hand a crab shows its belly | Sorting table | Look at one from behind, hold LMB, swing to starboard and let go |
 | Pack the big males into a basket | Sorting table | E |
 | Lower it through the intake hatch, and take it below | Hatch forward of the table, then the sorting room | E |
 | Set the basket in a live well and latch it. Only latched baskets are sold | Live wells | E, then E |
@@ -68,7 +68,10 @@ The rules are `CrabTable` in [SortTable.cs](../Assets/Minnow/Core/SortTable.cs).
 | `NorthboundShip.Bytes` | 6 more for each throwback | Length of the deck packet, at most 357 bytes |
 | `CrabCrew.beat`, `holding`, `Clean` | | The scripted worker's ticks on one crab, whether that crab is in its hand, and its way of clearing the table |
 | `NorthboundView.back`, `seen`, `ring`, `ringLook`, `free`, `hurt` | | The drawn throwbacks, which of them were drawn last frame, and the ring at your hand with its two colours |
-| `NorthboundView.loose`, `crab`, `circle` | 1.3, 0.9 and 0.75 in scale | The drawn keepers, and the shapes they share. Sizes of a keeper, a female and a small male |
+| `NorthboundView.loose`, `circle` | 1, 0.7 and 0.58 in scale | The drawn keepers, and the shape of the ring. Sizes of a keeper, a female and a small male, all from the `KingCrab` model. The nine crab in a basket are at 0.6 |
+| `KingCrab`, `KingCrabFar`, `KingCrabEggs` | | The detailed crab, the simple one for keepers over about 1.5 m away and for baskets, and a female's broad flap with her eggs. A scene generated before they were added shows none on the table: generate Sea Trial again |
+| `levels`, `near`, `far` | 0.2 | Switches a keeper between the two. The number is the share of the screen's height it fills |
+| `who`, `away`, `way` | | Whoever holds a crab, the level direction from them to it, and how it is turned: nose up with the belly toward their eyes |
 | `heardBack`, `heardPinch` | | Throwbacks and pinch of the last frame, for the splash and the slap |
 
 ## Values
