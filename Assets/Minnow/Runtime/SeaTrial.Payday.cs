@@ -39,6 +39,8 @@ namespace Minnow
         }
         bool Sailing=>!returnClock.Active && (company==null || (!company.Frozen && company.Book.Stage==TripStage.Sailing));
         PortView ScreenState=>PortSync.Resolve(latest.Tick>0,latest.DayClock,latest.BookRevision,latest.RecoveryClock.Active,board);
+        // The same, but still the desk while a report and its snapshot arrive apart in port.
+        PortView ShownScreen=>ScreenState==PortView.Waiting && latest.DayClock<0 && board!=null && board.Stage!=TripStage.Sailing?PortView.Desk:ScreenState;
         bool AtPier=>ScreenState==PortView.Desk;
         Training SkillsOf(ulong id)
         {

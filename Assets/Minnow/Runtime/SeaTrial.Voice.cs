@@ -40,7 +40,7 @@ namespace Minnow
             set=>PlayerPrefs.SetInt(Pref+"mic",value?1:0);
         }
         // Speech is carried at sea and in port, but not while syncing, recovering or stopped by a failed save.
-        bool CanTalk=>ScreenState==PortView.Sailing || AtPier && latest.DayClock==-1;
+        bool CanTalk=>ScreenState==PortView.Sailing || ShownScreen==PortView.Desk && latest.DayClock==-1;
         bool MicSilent=>!micHeard && micSilent>4;
         // Test runs must never open a real microphone.
         bool Scripted
@@ -49,6 +49,12 @@ namespace Minnow
             {
 #if DEVELOPMENT_BUILD
                 if(testCrew!=null || groundsCrew!=null || lineDrill!=null || netCrew!=null || shipDrill!=null || crabDrill!=null || iceDrill)return true;
+#endif
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                if(netScript)return true;
+#endif
+#if UNITY_EDITOR
+                if(stormTake)return true;
 #endif
                 return Application.isBatchMode || evidence!=null;
             }
@@ -76,6 +82,7 @@ namespace Minnow
         }
         void StartMic()
         {
+            if(Scripted)return;
             RefreshInputs();
             device=VoiceInput.Resolve(inputs,preferredMic);
             if(device==null){voiceHint="Select an available microphone.";return;}
@@ -112,7 +119,7 @@ namespace Minnow
             if(!micTried)
             {
                 micTried=true;
-                if(MicWanted && !Scripted)StartMic();
+                if(MicWanted)StartMic();
             }
             if(!capture)
             {
@@ -213,7 +220,7 @@ namespace Minnow
         }
         void ResetComms()
         {
-            StopMic();voicePanelOpen=micTried=false;micNotice=0;
+            StopMic();voicePanelOpen=micTried=voiceSettings=false;micNotice=0;
             foreach(var l in speakers.Values) StopSpeaker(l);
             speakers.Clear();traffic.Clear();lastCall.Clear();marks.Clear();wheel=false;
             voiceSequence=0;radioUntil=transmitUntil=0;
@@ -265,6 +272,7 @@ namespace Minnow
         {
             tint=honey;
             if(!capture)return "Mic off";
+            if(Time.frameCount-voiceShown<=1)return "Mic on · Muted while settings are open";
             if(MicSilent)return "Mic on · No sound from it";
             bool sending=wasLive && !wheel && Application.isFocused && Time.unscaledTime<transmitUntil;
             tint=sending?seaGlass:paper;
@@ -300,13 +308,17 @@ namespace Minnow
                 if(GUILayout.Toggle(name==selected,name) && name!=selected)
                     SelectInput(name);
             }
-            if(capture || selected!=null)
+            // Both choices are remembered for the next game. Off works even when the mic failed or is gone.
+            bool wanted=MicWanted;
+            if(!capture && selected!=null && GUILayout.Button(wanted ? "Try the microphone again":"Enable microphone"))
             {
-                if(GUILayout.Button(capture ? "Turn microphone off":"Enable microphone"))
-                {
-                    MicWanted=!capture; // Remembered for the next game.
-                    if(capture)StopMic();else StartMic();
-                }
+                MicWanted=true;
+                StartMic();
+            }
+            if((capture || wanted) && GUILayout.Button("Turn microphone off"))
+            {
+                MicWanted=false;
+                StopMic();
             }
             if(voiceHint.Length>0)GUILayout.Label(voiceHint);
             if(capture)

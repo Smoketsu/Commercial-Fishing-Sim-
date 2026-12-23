@@ -28,7 +28,7 @@ namespace Minnow
         {
             if(AtPier!=inDesk)
             {
-                inDesk=AtPier;ashore=false;section=Stop.Desk;tryKit=RailKit.None;menu=false;EndGrip();jump=false;
+                inDesk=AtPier;ashore=false;section=Stop.Desk;tryKit=RailKit.None;menu=voiceSettings=false;EndGrip();jump=false;
                 if(inDesk) Unlock();
                 else {Lock();yaw=pitch=0;wasLocal=true;atHelm=exterior=false;}
             }

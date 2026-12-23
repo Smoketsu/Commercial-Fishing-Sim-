@@ -11,7 +11,7 @@ Voice travels through the game's own connection between the host and guests. The
 
 ## Turning it on
 
-At the pier, choose **Crew voice** on the desk. At sea, press F1 and choose **Crew voice and per-player volume**. Pick a microphone or leave it on **System default**, then choose **Enable microphone**. The game turns it on again next time, until you turn it off.
+At the pier, choose **Crew voice** on the desk. At sea, press F1 and choose **Crew voice and per-player volume**. Pick a microphone or leave it on **System default**, then choose **Enable microphone**. The game turns it on again next time, until you turn it off. The choice is saved for the Windows account, so anyone else who plays on it starts with the mic on too. If a mic fails, choose **Try the microphone again** or **Turn microphone off**.
 
 Talk while the settings are open. The bar shows what the mic hears, and only sound that passes the yellow line is sent. Move the threshold left if normal talking does not reach it.
 
@@ -22,6 +22,7 @@ Talk while the settings are open. The bar shows what the mic hears, and only sou
 | Mic off | The mic was never turned on, or it failed. It shows for 20 seconds after joining and after each departure if you have company, and stays if the mic failed. |
 | Mic on · No sound from it | The mic is open but has been completely silent for 4 seconds. Check its mute switch, the chosen device, and Windows microphone privacy. |
 | Mic on | Listening. The line under the words moves with your voice. If it moves but never says Speaking, lower the threshold. |
+| Mic on · Muted while settings are open | Close the voice settings to be heard. |
 | Mic on · Hold V to talk | You are a ghost, so only the radio works. |
 | Speaking · 2 in reach | Your voice is being sent, and two crewmates are close enough. |
 | Speaking · Nobody in reach | Your voice is being sent, but everyone is more than 18 m away. Hold V. |
@@ -31,7 +32,7 @@ Talk while the settings are open. The bar shows what the mic hears, and only sou
 
 ## Settings and variables
 
-Saved on each computer under `minnow.deck.`:
+Saved for each Windows account under `minnow.deck.`:
 
 | Key | Meaning |
 | --- | --- |
@@ -57,7 +58,9 @@ In [SeaTrial.Voice.cs](../Assets/Minnow/Runtime/SeaTrial.Voice.cs):
 | `micHeard`, `micSilent` | Whether the open mic has delivered any sound, and the seconds without it so far. |
 | `micTried` | This connection has already restored the player's saved choice. |
 | `micNotice` | Time until which the "Mic off" reminder may show. |
+| `ShownScreen` | The screen on show, in [SeaTrial.Payday.cs](../Assets/Minnow/Runtime/SeaTrial.Payday.cs). It stays on the desk while a purchase reaches guests, so voices do not skip. |
+| `Scripted` | A test script or recording is playing, so no mic may open. |
 | `voiceShown` | Last frame that drew the voice settings. The mic is muted and tested while they show. |
 | `transmitUntil`, `previousRadio` | Time until which the readout says you are being sent, and whether by radio. |
 
-Scripted test runs never open a microphone.
+Scripted test runs and storm recordings never use a microphone.

@@ -440,7 +440,7 @@ namespace Minnow
             ShowIceCoast();
             if(launchDrawn && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))HideLaunch();
             // In port a new report may arrive just before or after its snapshot. Keep the quay up between them.
-            var place=ScreenState==PortView.Waiting && latest.DayClock<0 && board!=null && board.Stage!=TripStage.Sailing?PortView.Desk:ScreenState;
+            var place=ShownScreen;
             if(inlet)
             {
                 int held=latest.Fishing.Owned(Me);
