@@ -60,13 +60,13 @@ static class DangerBench
                 {
                     cmd[guest]=stream.Take();
                     w.Tick(cmd,hull,hull,sea);
-                    Require(swimmer.Mode!=Mode.Ghost && w.Risk.End==Loss.None,"Lost swimmer");
+                    Require(swimmer.Mode!=Mode.Swim && w.Risk.End==Loss.None,"Lost swimmer");
                     // Return snapshot takes the other 50 ms.
                     if(ms%40==0 && !Drop() && swimmer.Mode==Mode.Deck)
                     {worst=Math.Max(worst,ms+50);break;}
                 }
             }
-            Require(swimmer.Mode==Mode.Deck && swimmer.Exposed==0 && w.Line.State==RingMode.Rack &&
+            Require(swimmer.Mode==Mode.Deck && swimmer.Pos==Deck.Landing && swimmer.Exposed==0 && w.Line.State==RingMode.Rack &&
                 w.Risk.Water.Total>0 && !w.Risk.Water.Sunk,"Bad rescue state");
         }
         Console.WriteLine($"PASS  {size} crew, 20 active-flood hauls, {lost}/{total} synthetic losses, last recovery visible by {worst} ms");

@@ -57,13 +57,18 @@ namespace Minnow
             bool Patch()=>w.Safety(3,SafetyAction.TakePatch,w.Crew[2].Revision,r.Hull);
             Check(Patch()&&!Patch(),"Patch single");
             w.Crew[2].Pos=Danger.Seam(1);
-            r.Keys[2].Keys=Buttons.Work|Buttons.Brace;r.Step(85);
-            Check(w.Crew[2].Repair==85,"Partial");
-            r.Keys[2].Keys=Buttons.Work;r.Step();Check(w.Crew[2].Repair==0,"Brace interruption");
-            r.Keys[2].Keys=Buttons.Work|Buttons.Brace;r.Step(149);
-            Check(w.Risk.Water.Holes==3,"Early seal");r.Step();
-            Check(w.Risk.Water.Total==3234 && w.Risk.Water.Holes==2 && w.Crew[2].Patch==0,"Seal before inflow");
-            r.Step(500);Check(w.Risk.Water.Total==2734,"Residual water");
+            r.Keys[2]=new Command{Panel=Plate.First,Keys=Buttons.Work};r.Step(20);
+            Check(w.Crew[2].Repair==57 && w.Crew[2].Patch==0,"Partial");
+            r.Keys[2].Keys|=Buttons.Brace;r.Step();Check(w.Crew[2].Repair==0,"Leaning stops the wrench");
+            int ticks=0; // Until the port seam is dry.
+            while(w.Risk.Water.Open(1) && ++ticks<600)
+            {
+                int before=w.Risk.Water.Total;RepairHand.Seal(ref r.Keys[2],w,2);r.Step();
+                Check(w.Risk.Water.Total==before+(w.Risk.Water.Open(1)?1:-1),"Seal before inflow");
+            }
+            Check(w.Risk.Water.Holes==2,"Port sealed");
+            int left=w.Risk.Water.Total;r.Keys[2]=default;
+            r.Step(500);Check(w.Risk.Water.Total==left-500,"Residual water");
         }
         static void BatchRelay()
         {
@@ -153,13 +158,14 @@ namespace Minnow
         static void IntakeLimits()
         {
             var r=new Rig();var w=r.W;w.Throttle=.9f;r.Step(100);Check(w.Readings.Heat==0,"Throttle limit");
-            w.Throttle=1;r.Step(3499);Check(w.Readings.Blocked==0,"Early fouling");
-            r.Step(2);Check(w.Readings.Blocked==1,"Foul");r.Step(950);Check(w.Readings.Red==1,"Redline");
+            w.Throttle=1;r.Step(9990);Check(w.Readings.Blocked==0,"Early fouling");
+            r.Step(20);Check(w.Readings.Blocked!=0,"Foul");r.Step(2010);Check(w.Readings.Red==1,"Redline");
             w.Throttle=0;r.Step(416);Check(w.Readings.Red==1,"Latch");r.Step(1);
-            Check(w.Readings.Red==0 && w.Readings.Blocked==1,"Cool but blocked");
-            w.HatchOpen=true;w.Crew[0].Board(Deck.Hatch);r.Keys[0].Panel=2;r.Step(249);
-            Check(w.Readings.Clear>0 && w.Readings.Blocked==1,"Hold");
-            r.Step();Check(w.Readings.Blocked==0 && w.Readings.Heat<=15,"Clear");
+            Check(w.Readings.Red==0 && w.Readings.Blocked!=0,"Cool but blocked");
+            w.HatchOpen=true;w.Crew[0].Board(Deck.Hatch);r.Keys[0].Panel=2;r.Step(250);
+            Check(w.Readings.Clear==0 && w.Readings.Blocked!=0,"Waiting there clears nothing");
+            for(int t=0;t<70;t++){RepairHand.Clear(ref r.Keys[0],w);r.Step();}
+            Check(w.Readings.Blocked==0 && w.Readings.Heat==0,"Clear");
         }
     }
 }

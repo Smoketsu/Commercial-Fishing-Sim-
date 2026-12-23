@@ -258,7 +258,7 @@ namespace Minnow
             Check(t.W.ShipRequest(2,4,Chore.Pickup,false,t.Hull),"spilled box recovered");
             // Power: an overheated engine trips the breaker. It cannot be reset until the engine has cooled.
             t.W.Readings.Red=1;t.W.Throttle=1;
-            for(int n=0;n<6000 && plant.Power;n++)t.Run(1);
+            for(int n=0;n<13000 && plant.Power;n++)t.Run(1);
             Check(!plant.Power && ship.Tripped,"redline trips the breaker");
             t.W.Throttle=0;t.Run(2500);
             t.Stand(1,1.3f,5.9f,true);t.Must(1,Chore.Power);t.Run(5);
@@ -530,7 +530,7 @@ namespace Minnow
                     float surge=V.Dot(velocity,fore),sway=V.Dot(velocity,right);
                     force+=fore*(throttle*HeronHull.Thrust+Hydro.Drag(surge)*HeronHull.DragScale*dry
                         -(net?surge*MathF.Abs(surge)*HeronHull.NetDrag*dry:0))-right*(sway*(1.3f+.4f*MathF.Abs(sway))*dry);
-                    Push(at-fore*HeronHull.SternArm,-right*(rudder*(surge+throttle*1.35f)*HeronHull.RudderForce));
+                    Push(at-fore*HeronHull.SternArm,-right*(rudder*Hydro.RudderFlow(surge,throttle)*HeronHull.RudderForce));
                     torque.Y-=spin.Y*dry*HeronHull.YawDamping;
                     if(t==0)spin.Z=push;
                     velocity+=force/dry*dt;

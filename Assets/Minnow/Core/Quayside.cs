@@ -44,10 +44,17 @@ namespace Minnow
         // Is this person below deck on any boat in port? show: the Blue Heron is on display.
         public static bool Below(V feet,Frame hull,bool show)=>
             Deck.InHold(hull.Local(feet)) || show && HeronHull.InHold(Display.Local(feet));
-        // Other end of the inside ladder within reach. False when there is none.
+        const float reach=.8f; // Metres from the feet to an end of a Northbound ladder, as at sea.
+        // Other end of the inside ladder within reach, world metres. False when there is none.
         public static bool Ladder(V feet,Frame hull,bool show,out V other)
         {
             other=default;
+            if(Deck.Boat==Boat.Northbound)
+            {
+                var ends=NorthboundHull.Ladders;V own=hull.Local(feet); // Pairs of ends, bottom first, and the feet, in her deck metres.
+                for(int i=0;i<ends.Length;i++)
+                    if(V.Distance(own,ends[i])<=reach){other=hull.World(ends[i^1]);return true;}
+            }
             if(Deck.Boat!=Boat.BlueHeron && !show)return false;
             var ship=Deck.Boat==Boat.BlueHeron?hull:Display;               // Only one Blue Heron is ever in port.
             V p=ship.Local(feet);bool below=HeronHull.InHold(p);
@@ -171,7 +178,9 @@ namespace Minnow
             s.Yaw=input.Yaw;s.Pitch=input.Pitch;
             s.Duck=(byte)(input.Has(Buttons.Duck) || Blocked(s.Pos,1.78f,hull,show)?1:0);
             V from=s.Pos;                                 // Where this tick started.
-            V wish=Motor.Wish(input)*((s.Duck==1?1.95f:input.Has(Buttons.Sprint)?5.6f:3.35f)*Motor.Dt); // This tick's move.
+            // This tick's move. Slapped into the air, a person flies on and cannot steer until they come down.
+            V wish=s.Thrown!=0?Fishery.Flat(s.Velocity)*Motor.Dt:
+                Motor.Wish(input)*((s.Duck==1?1.95f:input.Has(Buttons.Sprint)?5.6f:3.35f)*Motor.Dt);
             for(int axis=0;axis<2;axis++)                 // East-west, then north-south, so people slide along walls.
             {
                 V next=s.Pos+(axis==0?V.UnitX*wish.X:V.UnitZ*wish.Z);
@@ -184,18 +193,19 @@ namespace Minnow
             // Walking down a step follows it. Anything deeper is a fall.
             if(s.Velocity.Y==0 && s.Pos.Y-floor<=step)s.Pos.Y=floor;
             if(s.Velocity.Y==0 && s.Pos.Y<=floor && input.Has(Buttons.Jump) && s.Duck==0)s.Velocity.Y=5.15f;
-            else if(s.Pos.Y<=floor && s.Velocity.Y<=0){s.Velocity.Y=0;return;}
+            else if(s.Pos.Y<=floor && s.Velocity.Y<=0){s.Velocity.Y=0;s.Thrown=0;return;} // Down again, even straight off a low ceiling.
             s.Velocity.Y-=9.81f*Motor.Dt;
             V fall=s.Pos+V.UnitY*(s.Velocity.Y*Motor.Dt);
-            if(s.Velocity.Y<=0 && fall.Y<=floor){fall.Y=floor;s.Velocity.Y=0;}
+            if(s.Velocity.Y<=0 && fall.Y<=floor){fall.Y=floor;s.Velocity.Y=0;s.Thrown=0;}
             else if(Blocked(fall,s.Height,hull,show))
             {
+                if(s.Velocity.Y<=0)s.Thrown=0;
                 s.Velocity.Y=0;return; // A roof overhead, or standing on a rail or a crate.
             }
             s.Pos=fall;
             if(s.Pos.Y<=sea.Height(s.Pos)-hips && !Below(s.Pos,hull,show)) // The lower decks are under the waterline.
             {
-                s.Mode=Mode.Swim;s.Duck=0;
+                s.Mode=Mode.Swim;s.Duck=s.Thrown=0;
                 s.Pos=InletShore.Swimmer(Motor.OutsideHull(s.Pos,hull),hull,true);
                 if(show)s.Pos=Around(s.Pos);
             }

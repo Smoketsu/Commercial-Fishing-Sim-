@@ -49,10 +49,12 @@ namespace Minnow.Editor
                 // Parallel angled mullions and a forward leaning windshield.
                 for(int i=0;i<3;i++)
                     Window(P(1.42f*s,1.645f,1.596667f+1.173333f*i),Z*.586667f,Y*.575f+Z*.16f,s*X);
-                Box(Finishes.House,1.36f*s,1.65f,.929f,.119f,1.19f,.155f);
+                // This corner post stays 3 mm inside the 1.42 m skin, clear of the window seal in front of it.
+                Box(Finishes.House,1.36f*s,1.65f,.929f,.114f,1.19f,.155f);
                 Panel(Finishes.House,s*X,P(s*1.42f,1.07f,.86f),P(s*1.42f,2.22f,1.19f),
                     P(s*1.42f,2.22f,.84f),P(s*1.42f,1.07f,.84f));
-                Box(Dark,(Deck.DoorHalf+.0325f)*s,1.19f,.9f,.065f,2.38f,.18f);
+                // The door frame stands 2 mm proud of the wall end at DoorHalf, so the two do not flicker.
+                Box(Dark,(Deck.DoorHalf+.0315f)*s,1.19f,.9f,.067f,2.38f,.18f);
                 Pipe(Light,P((Deck.DoorHalf+.082f)*s,.64f,.74f),P((Deck.DoorHalf+.082f)*s,1.42f,.74f),.026f);
                 foreach(float y in new[]{.64f,1.42f})
                     Pipe(Plate,P((Deck.DoorHalf+.082f)*s,y,.74f),P((Deck.DoorHalf+.082f)*s,y,.88f),.026f);

@@ -29,7 +29,7 @@ namespace Minnow
             float target=full ? 0:2.28f*Math.Clamp((108-length)/13,0,1);
             float desired=target==0 ? 0:Math.Clamp(.15f+.35f*(target-forward),0,.62f);
             c.Z=Math.Clamp((desired-throttle)/(.54f*Motor.Dt),-1,1);
-            c.X=full ? 0:-Math.Clamp(target/1.5f,0,1);
+            c.X=full ? 0:-.85f*Math.Clamp(target/1.5f,0,1); // Full wheel makes a ring too small for the whole net.
         }
 
         // A skipper setting a ring to catch fish: turn to port, then bring the port quarter back beside the marker.
@@ -37,7 +37,7 @@ namespace Minnow
         public static void Return(ref Command c,Frame f,float throttle,float length,V marker,bool pinned)
         {
             float forward=V.Dot(f.Velocity,f.Direction(V.UnitZ)); // Speed through the water, metres per second.
-            float speed=2.28f,turn=-.92f;                         // Wanted speed, and wheel from -1 port to 1 starboard.
+            float speed=2.28f,turn=-.78f;                         // Wanted speed, and wheel from -1 port to 1 starboard.
             if(length>62 || pinned)
             {
                 V to=f.Local(marker)-NetGear.Roller;to.Y=0;        // Marker seen from the roller, deck metres.

@@ -39,6 +39,8 @@ namespace Minnow
         }
         bool Sailing=>!returnClock.Active && (company==null || (!company.Frozen && company.Book.Stage==TripStage.Sailing));
         PortView ScreenState=>PortSync.Resolve(latest.Tick>0,latest.DayClock,latest.BookRevision,latest.RecoveryClock.Active,board);
+        // The same, but still the desk while a report and its snapshot arrive apart in port.
+        PortView ShownScreen=>ScreenState==PortView.Waiting && latest.DayClock<0 && board!=null && board.Stage!=TripStage.Sailing?PortView.Desk:ScreenState;
         bool AtPier=>ScreenState==PortView.Desk;
         Training SkillsOf(ulong id)
         {
@@ -48,7 +50,7 @@ namespace Minnow
             return null;
         }
         int DockSkill=>SkillsOf(latest.Pilot)?.Bonus(Talent.SoftDock)??0;
-        int ExposureFor(ulong id)=>Danger.Exposure+(SkillsOf(id)?.Has(Gear.Coat)==true ? 250:0);
+        int ExposureFor(ulong id)=>Danger.Exposure-(SkillsOf(id)?.Has(Gear.Coat)==true ? 250:0);
         public Company Ledger=>board;
 
         void PrepareProfile()
@@ -204,6 +206,7 @@ namespace Minnow
                     sim.Reset();
                 }
                 ReturnWeather();
+                ocean.Settle();
                 Moor(after==TripStage.Sailing);
                 epoch++;
             }

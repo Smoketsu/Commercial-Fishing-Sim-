@@ -18,6 +18,7 @@ namespace Minnow
             public Func<V,float> Bottom;                                 // Depth of the water, metres.
             public float Throttle;                                       // -0.55 to 1.
             public V? Anchor;                                            // Held hard aground here, as Vessel.HoldLines does.
+            public bool Brake;                                           // The captain's hard stop, as Vessel.Drive applies it.
             public V Tow,TowAt;                                          // Extra pull in m/s2 and the deck point it acts on.
             public Keelboat(V at,float heading,float metresPerSecond)
             {
@@ -45,6 +46,7 @@ namespace Minnow
                 force+=forward*(Throttle*thrust*wet+Hydro.Drag(surge)*(Deck.Pick(1,HeronHull.DragScale,NorthboundHull.DragScale)))-right*(sway*(1.3f+.4f*Abs(sway)));
                 if(Tow!=V.Zero)At(f.World(TowAt),Tow);
                 if(Anchor!=null){force+=(Anchor.Value-Fishery.Flat(f.Origin))*3-Fishery.Flat(speed)*4;torque-=V.UnitY*spin.Y*28;}
+                if(Brake)force+=Hydro.Brake(speed)*wet;
                 // The shore's collider: a wall at x=0 that the stem runs into.
                 V stem=f.World(V.UnitZ*(Hydro.Sample(9).Z+1.7f));
                 if(Wall && stem.X<0)At(stem,V.UnitX*Math.Clamp(-200*stem.X-20*f.At(stem).X,0,200));

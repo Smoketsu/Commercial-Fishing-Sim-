@@ -25,6 +25,14 @@ namespace Minnow
             Assert.That(o.CameraEV,Is.EqualTo(day-2.1f).Within(.01f));
             o.Front(-1);
             Assert.That(o.CameraEV,Is.EqualTo(day).Within(.01f));
+            // In play a storm that ends, or is skipped, must clear over seconds and never in one frame.
+            o.Front(1);
+            float dark=o.sun.intensity;
+            o.Front(-1,false);
+            Assert.That(o.CameraEV,Is.EqualTo(day-2.1f).Within(.05f),"The storm's light snapped off");
+            Assert.That(o.sun.intensity,Is.EqualTo(dark).Within(dark*.02f));
+            yield return new WaitForSeconds(o.settings.lightSeconds+.3f);
+            Assert.That(o.CameraEV,Is.EqualTo(day).Within(.01f),"The storm's light never cleared");
             var fx=o.contact;
             Assert.That(fx && o.settings && trial.vessel.seaSettings==o.settings,Is.True,"Regenerate Sea Trial");
             Assert.That(fx.overlay && fx.overlay.isSupported && fx.deformer && fx.deformer.isSupported,Is.True);
@@ -69,6 +77,7 @@ namespace Minnow
             trial.SkipRecovery();
             yield return new WaitForSeconds(.4f);
             Assert.That(trial.Latest.RecoveryClock.Active,Is.False);
+            Assert.That(o.Severity,Is.LessThan(.01f),"The storm's swell was left over after the reset");
             Assert.That(fx.Stations,Is.Zero);
         }
 

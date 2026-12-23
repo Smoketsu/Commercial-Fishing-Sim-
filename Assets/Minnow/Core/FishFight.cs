@@ -44,6 +44,9 @@ namespace Minnow
         // rod points straight at the fish, falling to none as the aim goes off. Pumping makes up the rest.
         // MisaimLoad: line load added each second by reeling with the rod pointed fully the wrong way.
         const float CrankShare=.2f,MisaimLoad=.9f;
+        // Company: share of a load that reaches the line in the company game, where species is 0. Below 1 leaves a beginner time to ease.
+        // LooseLimit: ticks on a loose line before the fish slips the hook, in the company game.
+        const float Company=.6f;const int LooseLimit=250;
         static V Flat(V v)=>Fishery.Flat(v);
         static V Unit(V v,V fallback)=>v.LengthSquared()>.00001f ? V.Normalize(v):fallback;
         static float Clamp(float x)=>Math.Clamp(x,0,1);
@@ -134,6 +137,7 @@ namespace Minnow
             if(demanding && wind) effort+=MisaimLoad*opposition;
             float stress=excess<-.02f ? -.91f:effort+force*.123f+
                 opposition*(move.Running ? .37f:.17f)*strength;
+            if(species==0 && stress>0) stress*=Company;
             rod.Tension=Max(.025f,rod.Tension+stress*Dt+gain*.105f);
             if(rod.Tension>=1+.05f*lightTouch) {rod.Clear(RodPhase.Broken);return;}
             float work=excess<-.02f ? -.035f:move.Running ? .16f:wind ? .055f*tracked:0;
@@ -163,7 +167,7 @@ namespace Minnow
             rod.SlackMm=(ushort)Round(Max(0,rod.Payout-V.Distance(socket,next))*1000);
             if(rod.Slack>.55f) state.LooseTicks++;
             else if(rod.Slack<.22f) state.LooseTicks=0;
-            if(state.LooseTicks>=125) {rod.Clear(RodPhase.Escaped);return;}
+            if(state.LooseTicks>=(species==0?LooseLimit:125)) {rod.Clear(RodPhase.Escaped);return;}
             float pull=rod.Owner==0 ? 0:error*1.45f;
             rod.CrossPull=(sbyte)Round(127*Math.Clamp(pull,-1,1));
             rod.Point=next;

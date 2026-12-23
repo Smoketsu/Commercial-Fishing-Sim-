@@ -10,17 +10,15 @@ import subprocess
 import time
 
 CASES = {
-    "rejoin": "host dies, guest drops and is back in 20 seconds: the day goes on",
-    "absent": "host dies, guest drops and stays away too long: crew wipe after 60 seconds",
-    "last": "host dies, then the guest dies: crew wipe at once",
+    "overboard": "guest falls in and is left there: back on deck after 35 seconds, the day goes on",
     "hold": "guest drops while holding a fish: one fish, iced once",
     "sale": "fish sold, guest away on payday: paid once, both windows agree",
     "harbor": "both walk the quay and see each other, the boat changes, then the host leaves: everyone is aboard",
 }
 SEATS = ("Host", "Guest")
-REJOIN_TICKS = 3000  # How long the game waits for the last living player. Watch.RejoinTicks in the game.
+SWIM = 35  # Seconds in the water before the game puts a player back on deck. Danger.Exposure in the game.
 WALK_ERROR = .1  # Metres a guest may be put right by while walking the quay.
-SLACK = 10  # Ticks of tolerance on that wait, a fifth of a second.
+SLACK = 2  # Seconds of tolerance on that wait.
 
 
 def report(folder):
@@ -48,20 +46,12 @@ def compare(case, host, guest):
         if name not in host or host[name] != guest.get(name):
             errors.append(f"{name} differs: host {host.get(name)}, guest {guest.get(name)}")
 
-    left, back, ended = (int(host[name]) for name in ("left", "back", "ended"))
-    if case == "rejoin":
-        same("host", host, stage="Sailing", loss="None", living="1", ended="0")
-        same("guest", guest, living="1", rejoined="Sailing")
-        if not left < back < left + REJOIN_TICKS:
-            errors.append(f"guest left at tick {left} and was back at {back}, not within the minute")
-    elif case == "absent":
-        same("host", host, stage="Settlement", loss="Wipe", back="0")
-        if abs(ended - left - REJOIN_TICKS) > SLACK:
-            errors.append(f"day ended {(ended - left) / 50:.1f} s after the guest left, expected 60.0")
-    elif case == "last":
-        same("host", host, stage="Settlement", loss="Wipe", left="0", all_dead="0")
-        if int(host["exposed"]) < 1740:
-            errors.append(f"day ended with the guest only {int(host['exposed']) / 50:.1f} s in the water")
+    if case == "overboard":
+        for who, seen in (("host", host), ("guest", guest)):
+            same(who, seen, stage="Sailing", loss="None", living="2")
+            if abs(int(seen.get("swam", "0")) - SWIM) > SLACK:
+                errors.append(f"{who} saw the guest in the water for {seen.get('swam')} s, expected {SWIM}")
+        same("host", host, left="0", ended="0")
     elif case == "hold":
         same("host", host, stage="Sailing", held_when_lost="True", fish_aboard="1",
              caught="1", fish_aboard_after="0", iced="1", living="2")

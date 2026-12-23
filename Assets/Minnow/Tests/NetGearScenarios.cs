@@ -251,7 +251,7 @@ namespace Minnow
                 if(action.HasValue)w.NetRequest(2,action.Value,rig.Revision);
                 // Lightweight planar fixture, not a substitute for HDRP vessel physics.
                 speed+=(w.Throttle*13900/6400+Hydro.Drag(speed))*Motor.Dt;
-                float rate=w.Rudder*speed/17;
+                float rate=w.Rudder*speed/14.3f;
                 heading+=rate*Motor.Dt;
                 var rotation=Quaternion.CreateFromAxisAngle(V.UnitY,heading);
                 var velocity=V.Transform(V.UnitZ*speed,rotation);

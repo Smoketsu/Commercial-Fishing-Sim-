@@ -32,6 +32,23 @@ namespace Minnow
                 prior=f;
             }
         }
+        static void RudderBurst()
+        {
+            Check(MathF.Abs(Hydro.RudderFlow(7.2f,1)-(7.2f+1.35f))<.05f,"Top speed turning changed");
+            Check(Hydro.RudderFlow(0,1)>.5f*Hydro.RudderFlow(7.2f,1),"A burst at rest does not swing her");
+            Check(Hydro.RudderFlow(2,-.55f)<2 && Hydro.RudderFlow(-1,-.55f)<-1,"Astern power");
+            foreach(float speed in new[]{-4f,-1,0,1,2,5,7}) // Boat speed ahead, m/s.
+            {
+                Check(Hydro.RudderFlow(speed,0)==speed,"Coasting steers by speed alone");
+                float prior=speed; // Flow at the lever setting before this one.
+                for(float gas=.05f;gas<=1;gas+=.05f)
+                {
+                    float flow=Hydro.RudderFlow(speed,gas);
+                    Check(flow>prior,"More throttle, less rudder");
+                    prior=flow;
+                }
+            }
+        }
         static void BrakeWash()
         {
             // Exercise the braking interval around 22.4 s of the GearWake capture.
