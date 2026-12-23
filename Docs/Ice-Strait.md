@@ -31,7 +31,7 @@ Stillwater Cove, off the south channel, is nearly calm. A crew can clear ice the
 
 She fits both channels and the cove. In the portable check she steers every course out and home with her own rudder and keeps at least 17 m of water beside her hull, except at the pier. **Leave the pier straight ahead.** Turning beside it swings her stern to within 2 m.
 
-Her pots, winch and live wells work as in her own practice. The strait has no crab ground, so a pot fills at the slow rate of poor bottom. The desk says so beside the choice of boat (`BoatPick`), for every region whose `Fish` leaves out king crab, and still lets the crew take her.
+Her pots, winch and live wells work as in her own practice. The strait has no crab ground, so a pot fills at the slow rate of poor bottom. The desk says so (`NoCrab`) beside the choice of boat and beside the Northbound while she is for sale, for every region whose `Fish` leaves out king crab, and still lets the crew buy or take her.
 
 ## Fish
 
