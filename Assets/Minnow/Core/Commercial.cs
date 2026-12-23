@@ -52,17 +52,19 @@ namespace Minnow
             if(seats<2 || seats>6 || period<1)throw new ArgumentOutOfRangeException();
             return Contracts.Quota(period)*(70+15*(seats-2))/100;
         }
+        // How many contracts must be cleared before the shop sells an item. The Northbound is the third boat, from the design.
+        public static int Opens(Installation item)=>item switch {Installation.Net=>1,Installation.LineKit=>1,Installation.Northbound=>4,_=>2};
+        // cleared: contracts finished so far. owns: what the company already has.
         public static bool Allowed(Installation item,int cleared,Func<Installation,bool> owns)
         {
-            if(owns(item))return false;
+            if(owns(item) || cleared<Opens(item))return false;
             switch(item)
             {
                 case Installation.Net:
                 // The small longline kit bolts to Tin Minnow's rail. Blue Heron buys her own rack below.
-                case Installation.LineKit:return cleared>=1 && !owns(Installation.Heron) && !owns(Installation.Northbound);
-                case Installation.Heron:return cleared>=2;
-                case Installation.Rack:case Installation.Icer:return cleared>=2 && owns(Installation.Heron);
-                case Installation.Northbound:return cleared>=4; // The third boat, from the design.
+                case Installation.LineKit:return !owns(Installation.Heron) && !owns(Installation.Northbound);
+                case Installation.Heron:case Installation.Northbound:return true;
+                case Installation.Rack:case Installation.Icer:return owns(Installation.Heron);
                 default:return false;
             }
         }
@@ -72,7 +74,7 @@ namespace Minnow
         // The Blue Heron comes with her own stern net.
         // Only the Blue Heron tows a net along the bottom for shrimp.
         // Only the Northbound carries pots and live wells.
-        internal static bool Permits(MarketFish kind,Func<Installation,bool> owns)=>
+        public static bool Permits(MarketFish kind,Func<Installation,bool> owns)=>
             kind==MarketFish.KingCrab ? owns(Installation.Northbound) :
             kind==MarketFish.Shrimp ? owns(Installation.Heron) :
             kind==MarketFish.Cod || kind==MarketFish.Halibut ?

@@ -11,17 +11,18 @@ namespace Minnow
     {
         // Same number as MarketFish.Shrimp. Not in the StockKind list, because Tools/Operations builds with an older Grounds.cs.
         public const StockKind Kind=(StockKind)7;
+        public readonly string Name; // Shown on the job chart.
         public readonly V Point;     // Middle of the ground, world metres.
         public readonly int Stock;   // Scoops of shrimp on it each new day, at most 32. Trial value.
-        ShrimpGround(float x,float z,int stock){Point=new V(x,0,z);Stock=stock;}
+        ShrimpGround(string name,float x,float z,int stock){Name=name;Point=new V(x,0,z);Stock=stock;}
         public const float Width=14;  // Metres the shrimp may wander from the middle.
         public const float Radius=16; // Size of the patch, metres.
         public static readonly ShrimpGround[] All={ // Open water with 18 to 30 m of even bottom.
-            new ShrimpGround(110,110,28),
-            new ShrimpGround(180,-160,28),
-            new ShrimpGround(260,-30,32),
-            new ShrimpGround(80,-330,32),
-            new ShrimpGround(200,260,32)};
+            new ShrimpGround("Near mud",110,110,28),
+            new ShrimpGround("South mud",180,-160,28),
+            new ShrimpGround("East mud",260,-30,32),
+            new ShrimpGround("Far south mud",80,-330,32),
+            new ShrimpGround("North mud",200,260,32)};
         public static bool Here=>Region.Now.Id==RegionId.GullInlet; // The grounds are in the water the boat sails.
     }
 }

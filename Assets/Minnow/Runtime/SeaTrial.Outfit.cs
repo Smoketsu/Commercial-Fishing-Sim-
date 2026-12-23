@@ -4,8 +4,6 @@ namespace Minnow
 {
     public sealed partial class SeaTrial
     {
-        int inspectJob,previewRank=1; // The Job number shown in the locker, and the rank its buttons offer.
-        bool outfitting;
         public Transform practiceBuoy;
 
         static string Effect(int skill,int n)=>skill switch
@@ -24,56 +22,78 @@ namespace Minnow
             _=>$"+{.5f*n:F1} m pot hook reach"
         };
 
-        void OutfitDesk(Company b)
+        // Training: a sheet for each job with its skills, and the gear a player buys for themselves. All of it is this player's own.
+        void TrainingPage(Company b)
         {
             int seat=b.Seat(Me);
-            if(seat<0 || b.Stage==TripStage.Settlement) return;
-            var a=b.Members[seat];
-            var t=a.Training;
-            bool edit=b.LockerOpen;
-            GUILayout.Space(8);
-            if(GUILayout.Button($"Training    /    {Training.Name((int)t.Focus)}    ·    Wallet ${a.Wallet}    ·    "+
-                (outfitting ? "Close locker":"Open locker")))
+            if(seat<0)return;
+            var me=b.Members[seat];var t=me.Training;
+            bool open=b.LockerOpen;             // Skills and gear can be changed.
+            void Send(PortAction act,int value,int pick=0,int rank=0)=>
+                local.PortRpc(new PortOrder{Action=act,Revision=b.Revision,Seat=value,A=pick,B=rank});
+            float x=left+40;                    // Left edge of the next sheet.
+            foreach(var job in Training.Jobs)
             {
-                outfitting=!outfitting;
-                inspectJob=(int)t.Focus;
-                previewRank=1;
+                int j=(int)job;
+                int[] rows=job==Job.Captain?new[]{j,Training.Sonar}:new[]{j}; // The captain has a skill at the wheel and one at the sonar.
+                var sheet=new Rect(x,TopBar+30,rows.Length*330+30,560);x=sheet.xMax+35;
+                PaperLook.Sheet(sheet,PaperLook.Card);
+                PaperLook.Say(new Rect(sheet.x+20,sheet.y+14,sheet.width-40,52),job==Job.Engineer?"Engineer":Training.Name(j),42,PaperLook.Ink,PaperLook.Type.Slab);
+                PaperLook.Say(new Rect(sheet.x+20,sheet.y+66,sheet.width-40,34),$"Level {t.Level(j)}, {t.XP[j]} XP",28,PaperLook.Ink);
+                int free=t.Free(j);             // Points not spent yet.
+                PaperLook.Say(new Rect(sheet.x+20,sheet.y+66,sheet.width-40,34),free==1?"1 point":free+" points",28,free>0?PaperLook.Green:PaperLook.Ink,PaperLook.Type.Plain,TextAnchor.MiddleRight);
+                for(int r=0;r<rows.Length;r++)for(int col=0;col<3;col++)
+                    SkillCard(t,rows[r],col,new Rect(sheet.x+20+r*330,sheet.y+112+col*122,310,112),open,(rank,pick)=>Send(PortAction.Spec,rows[r],pick,rank));
+                var foot=new Rect(sheet.x+20,sheet.yMax-72,sheet.width-40,54);
+                if(t.Focus==job)PaperLook.Stamp(foot.center,"LEARNING",32,PaperLook.Crimson,-3);
+                else if(PaperLook.Button(foot,"TRAIN NEXT TRIP",28,null,open))Send(PortAction.Train,j);
             }
-            if(!outfitting) return;
-            int j=inspectJob=(int)Training.Jobs[GUILayout.Toolbar(System.Array.IndexOf(Training.Jobs,(Job)inspectJob),Training.Names)];
-            // The skill rows this job trains: the captain has steering and sonar, everyone else has one.
-            int[] rows=j==(int)Job.Captain ? new[]{j,Training.Sonar}:new[]{j};
-            void Send(PortAction op,int value,int pick=0,int rank=0)=>
-                local.PortRpc(new PortOrder{Action=op,Revision=b.Revision,Seat=value,A=pick,B=rank});
-            string Chosen(int row)=>t.Rank[row]==0 ? "No pick":Training.Skills[row*3+t.Pick[row]]+" "+t.Rank[row];
-            string selected=Chosen(j)+(rows.Length>1 ? " + "+Chosen(Training.Sonar):"");
-            GUILayout.Label($"Lv {t.Level(j)}    {t.XP[j]} XP    Best {t.Best[j]}    ·    {selected}    ·    {t.Free(j)} free points");
-            if(!edit) {GUILayout.Label("Loadout locked. Review your job records above.");return;}
-            if((int)t.Focus!=j && GUILayout.Button("Train "+Training.Name(j)+" next trip")) Send(PortAction.Train,j);
-            GUILayout.Label("All trained jobs apply when you operate their equipment. First rank unlocks at 60 XP.");
-            previewRank=1+GUILayout.Toolbar(previewRank-1,new[]{"Rank 1 · 1 pt","Rank 2 · 2 pts","Rank 3 · 4 pts","Rank 4 · 6 pts"});
-            bool enabled=GUI.enabled;
-            foreach(int row in rows)
+            // Gear from the player's own wallet.
+            float y=TopBar+616;
+            var strip=new Rect(left+40,y,1520,96);
+            PaperLook.Sheet(strip,PaperLook.White);
+            PaperLook.Say(new Rect(strip.x+20,y,250,96),"Wallet "+Money(me.Wallet),36,PaperLook.Green);
+            void Buy(float at,Gear item,int price,string name,string effect)
             {
-                if(rows.Length>1) GUILayout.Label(row==Training.Sonar ? "Sonar    /    One skill, from the same points":"Steering    /    One skill");
-                for(int col=0;col<3;col++)
-                {
-                    int id=3*row+col;
-                    GUI.enabled=enabled && t.CanSet(row,col,previewRank) && (t.Rank[row]!=previewRank || t.Pick[row]!=col);
-                    if(GUILayout.Button(Training.Skills[id]+"    /    "+Effect(id,previewRank))) Send(PortAction.Spec,row,col,previewRank);
-                }
-                GUI.enabled=enabled;
-                if(t.Rank[row]>0 && GUILayout.Button("Refund this row for free")) Send(PortAction.Spec,row);
+                PaperLook.Say(new Rect(at,y+10,370,42),name,34,PaperLook.Ink);
+                PaperLook.Say(new Rect(at,y+50,370,32),effect,25,PaperLook.Ink);
+                var spot=new Rect(at+390,y+20,150,56);
+                if(t.Has(item))PaperLook.Stamp(spot.center,"YOURS",30,PaperLook.Crimson,-4);
+                else if(PaperLook.Button(spot,Money(price),34,PaperLook.Crimson,open && me.Wallet>=price))Send(PortAction.Buy,(int)item);
             }
-            GUILayout.Label("Personal gear    /    Paid from your wallet and equipped for this run");
-            void Buy(Gear item,int price,string label)
+            Buy(strip.x+310,Gear.Boots,50,"Grip boots","20% less shove in a severe squall");
+            Buy(strip.x+930,Gear.Coat,75,"Insulated coat","Back on deck 5 seconds sooner");
+            if(open)return;
+            PaperLook.Fill(new Rect(left+40,y+108,520,44),PaperLook.Note);
+            PaperLook.Say(new Rect(left+56,y+108,490,44),"Locked until the captain signs the wages",28,PaperLook.Ink);
+        }
+        // One skill. Pressing it learns it or adds a rank. Another skill of the same row takes its place at the same rank, for free.
+        // row, col: which skill. set: sends a new rank and column for the row.
+        void SkillCard(Training t,int row,int col,Rect at,bool open,System.Action<int,int> set)
+        {
+            bool mine=t.Rank[row]>0 && t.Pick[row]==col; // It is the learned skill of its row.
+            int rank=mine?t.Rank[row]:0,next=mine?rank+1:Mathf.Max(1,t.Rank[row]); // Its rank, and the rank a press gives it.
+            bool can=open && next<=4 && t.CanSet(row,col,next);
+            var back=new Rect(at.xMax-96,at.yMax-40,86,30); // The button that gives the points back.
+            if(mine && open && PaperLook.Button(back,"UNDO",20)){set(0,0);return;}
+            bool hot=can && at.Contains(Event.current.mousePosition);
+            bool pressed=GUI.Button(at,GUIContent.none,GUIStyle.none);
+            PaperLook.Fill(at,mine?PaperLook.Note:hot?PaperLook.Sand:PaperLook.White);
+            PaperLook.Frame(at,PaperLook.Ink,mine?4:2);
+            int id=3*row+col;
+            PaperLook.Say(new Rect(at.x+12,at.y+6,190,36),Training.Skills[id],30,PaperLook.Ink);
+            for(int i=0;i<4;i++)                // Four boxes, one for each rank.
             {
-                GUI.enabled=enabled && !t.Has(item) && a.Wallet>=price;
-                if(GUILayout.Button((t.Has(item) ? "Equipped":("$"+price))+"    "+label)) Send(PortAction.Buy,(int)item);
-                GUI.enabled=enabled;
+                var box=new Rect(at.xMax-104+i*24,at.y+14,18,18);
+                if(i<rank)PaperLook.Fill(box,PaperLook.Crimson);
+                PaperLook.Frame(box,PaperLook.Ink);
             }
-            Buy(Gear.Boots,50,"Grip boots    /    20% less shove from a severe squall");
-            Buy(Gear.Coat,75,"Insulated coat    /    Back on deck 5 seconds sooner");
+            PaperLook.Say(new Rect(at.x+12,at.y+42,at.width-24,30),Effect(id,Mathf.Max(1,mine?rank:next)),23,PaperLook.Ink);
+            int cost=next<=4?Training.Cost(next)-Training.Cost(t.Rank[row]):0; // Points a press takes.
+            string ask=next>4?"Highest rank":!mine && t.Rank[row]>0?"Switch for free":$"Rank {next} for {(cost==1?"1 point":cost+" points")}";
+            PaperLook.Say(new Rect(at.x+12,at.y+74,at.width-120,30),ask,23,can?PaperLook.Crimson:PaperLook.Faint);
+            if(mine && open)PaperLook.Button(back,"UNDO",20); // Again, over the card. The press was taken above.
+            if(pressed && can)set(next,col);
         }
 
         void BuoyView()

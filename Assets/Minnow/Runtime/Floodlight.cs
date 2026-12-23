@@ -8,7 +8,7 @@ namespace Minnow
     // Lamps strong enough to show under the sea's fixed exposure, for boats and docks. Presentation only.
     public static class Floodlight
     {
-        public const float DeckLux=6000,DockLux=4000; // Light where a lamp points, lux. The clear noon sun gives 72,000.
+        public const float DeckLux=9000,DockLux=20000; // Light where a lamp points, lux. The clear noon sun gives 72,000.
         static readonly Color Warm=new Color(1,.86f,.67f);
         // parent: what the lamp hangs on. from: the lamp. at: the middle of what it lights. Both in the parent's metres. lux: light there.
         // shortcut: no shadows, so light also reaches under decks and roofs. Add them if that shows, at a cost in frame time.
@@ -22,42 +22,46 @@ namespace Minnow
             if(!lamp.TryGetComponent(out HDAdditionalLightData data))data=lamp.gameObject.AddComponent<HDAdditionalLightData>(); // HDRP's own light settings.
             lamp.type=LightType.Spot;lamp.spotAngle=110;lamp.innerSpotAngle=40; // Degrees across, at the edge and where it starts to fade.
             lamp.lightUnit=LightUnit.Candela;lamp.intensity=lux*way.sqrMagnitude; // Light falls with the square of the distance.
-            lamp.range=way.magnitude*2.2f;                      // Fades to nothing here, metres.
+            lamp.range=way.magnitude*3;                         // Fades to nothing here, metres.
             lamp.color=Warm;lamp.shadows=LightShadows.None;
             data.fadeDistance=250;                              // Costs nothing for a camera farther away, metres.
             data.volumetricDimmer=0;                            // No glowing cones in haze.
         }
-        // The aft or work deck lamps of the boat that sails: a housing, a glowing glass and the light of each. hull: her drawn hull.
-        // made: gets the materials, for the caller to destroy.
+        // A lantern on the harbor quay of a charted region. lamp: its underside, world metres. floor: height of the planks.
+        // On the open yard at the water it also shines up to 3 m out from the wall behind it, or most of its light would fall on that wall.
+        public static void Quay(Transform parent,Vector3 lamp,float floor)
+        {
+            var way=ChartedWater.P(200,300).U()-lamp;way.y=0; // Toward the middle of the yard, which every region has in the same place.
+            var at=lamp+(ChartedWater.EN(lamp.N()).X>186?Vector3.ClampMagnitude(way,3):Vector3.zero); // Farther west the lanterns hang in lanes, so straight down.
+            at.y=floor;
+            Hang(parent,lamp,at,DockLux);
+        }
+        // The aft or work deck lamps of the boat that sails, hung in the lamps of her model. hull: her drawn hull.
+        // made: gets the material, for the caller to destroy.
         public static GameObject Boat(Transform hull,List<Object> made)
         {
             var root=NetRigView.Group(hull,"Deck floods",Vector3.zero);
-            Material Paint(Color color,float glow)              // glow: light it gives off, nits.
+            Material glass=null;                                // Glowing glass of Tin Minnow's lamps. The other models have bright lenses.
+            if(!Deck.Big)
             {
-                var paint=new Material(Shader.Find("HDRP/Lit"));made.Add(paint);
-                paint.SetColor("_BaseColor",color);
-                if(glow>0)paint.SetColor("_EmissiveColor",color*glow);
-                return paint;
+                glass=new Material(Shader.Find("HDRP/Lit"));made.Add(glass);
+                glass.SetColor("_BaseColor",Warm);glass.SetColor("_EmissiveColor",Warm*20000); // Nits.
             }
-            Material dark=Paint(new Color(.03f,.035f,.04f),0),glass=Paint(Warm,20000);
             foreach(int side in new[]{-1,1})
             {
-                // Tin Minnow's hang in her modelled mast lamps, the Heron's on the aft edge of her roof, the Northbound's over her bridge windows.
-                var from=Deck.Pick(new Vector3(1.03f*side,4.55f,.76f),new Vector3(1.8f*side,3.78f,3.12f),new Vector3(2.4f*side+.4f,6.4f,-6.3f));
+                // Tin Minnow's hang on her mast, the Heron's under the aft edge of her roof, the Northbound's at the front corners of her
+                // bridge roof. The pairs of the two big boats are not in the middle.
+                var from=Deck.Pick(new Vector3(1.03f*side,4.55f,.76f),new Vector3(1.085f*side+.635f,3.08f,3.25f),new Vector3(2.75f*side+.36f,5.78f,-6.55f));
                 var at=Deck.Pick(new Vector3(.4f*side,0,-3),new Vector3(.8f*side,0,-3),new Vector3(1.2f*side,0,2.5f));
-                var turn=Quaternion.LookRotation(at-from);
-                void Box(string name,float back,Vector3 size,Material paint) // back: metres behind the light.
-                {
-                    var box=GameObject.CreatePrimitive(PrimitiveType.Cube);box.name=name;
-                    Object.Destroy(box.GetComponent<Collider>());
-                    box.transform.SetParent(root,false);
-                    box.transform.SetLocalPositionAndRotation(from+turn*(Vector3.back*back),turn);
-                    box.transform.localScale=size;
-                    var skin=box.GetComponent<Renderer>();skin.sharedMaterial=paint;skin.shadowCastingMode=ShadowCastingMode.Off;
-                }
-                if(Deck.Big)Box("Lamp housing",.13f,new Vector3(.4f,.28f,.16f),dark);
-                Box("Lamp glass",.04f,new Vector3(.32f,.2f,.02f),glass);
                 Hang(root,from,at,DeckLux);
+                if(!glass)continue;
+                var pane=GameObject.CreatePrimitive(PrimitiveType.Cube);pane.name="Lamp glass";
+                Object.Destroy(pane.GetComponent<Collider>());
+                pane.transform.SetParent(root,false);
+                var turn=Quaternion.LookRotation(at-from);
+                pane.transform.SetLocalPositionAndRotation(from+turn*(Vector3.back*.04f),turn); // Just behind the light, metres.
+                pane.transform.localScale=new Vector3(.32f,.2f,.02f);
+                var skin=pane.GetComponent<Renderer>();skin.sharedMaterial=glass;skin.shadowCastingMode=ShadowCastingMode.Off;
             }
             return root.gameObject;
         }
