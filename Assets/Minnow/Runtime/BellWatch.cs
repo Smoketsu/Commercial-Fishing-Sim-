@@ -159,6 +159,7 @@ namespace Minnow
             foreach(var lantern in lanterns)lantern.SetActive(false);
             SetHelmLight(0);
             route=previousRoute;fog=previousFog;fogRun=previousRun;
+            mist=fog?1:0; // The night's fog must not drift over the pier.
             ocean.sun.transform.rotation=dayAngle;ocean.sun.color=dayColor;
             if(skyLayer)skyLayer.SetVector("_LightStation",Vector4.zero);
         }
