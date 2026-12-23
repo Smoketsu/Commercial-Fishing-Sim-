@@ -41,16 +41,16 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=210;
+        public const ushort Protocol=237;
 #else
-        public const ushort Protocol=209;
+        public const ushort Protocol=236;
 #endif
-        public const ushort NetPracticeProtocol=211;
-        public const ushort LinePracticeProtocol=212;
-        public const ushort TestProtocol=213; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=214;
-        public const ushort HeronPracticeProtocol=215;
-        public const ushort NorthboundPracticeProtocol=216;
+        public const ushort NetPracticeProtocol=238;
+        public const ushort LinePracticeProtocol=239;
+        public const ushort TestProtocol=240; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=241;
+        public const ushort HeronPracticeProtocol=242;
+        public const ushort NorthboundPracticeProtocol=243;
 
         void Awake()
         {
@@ -70,6 +70,7 @@ namespace Minnow
             net.NetworkConfig.ConnectionApproval=true;
             net.ConnectionApprovalCallback=Approve;
             net.OnClientDisconnectCallback+=Disconnected;
+            vessel.Struck=HullStruck;
             ocean.Set(0,1,0);
             vessel.ResetAtSea(false);
             CacheLimbs();PrepareContacts();PrepareSpray();LoadComfort();ReadDeckOptions();PrepareDeckSound();PrepareEngineering();PrepareProfile();
@@ -191,7 +192,7 @@ namespace Minnow
         void Disconnected(ulong client)
         {
             if (net.IsServer) ExitSeat(client);
-            if (status!=NoNorthbound && (client==net.LocalClientId || !net.IsServer && client==NetworkManager.ServerClientId))
+            if (status!=NoNorthbound && status!=HostNorthbound && (client==net.LocalClientId || !net.IsServer && client==NetworkManager.ServerClientId))
                 status=string.IsNullOrEmpty(net.DisconnectReason) ? "Disconnected" : net.DisconnectReason;
         }
         readonly List<CrewPeer> crew=new List<CrewPeer>();       // Everyone aboard, on every computer.
@@ -350,6 +351,7 @@ namespace Minnow
             ShareHaul();
             ShareThreat();
             ShareShip();
+            ShareBlows();
             ShareIce();
             ShareTow();
             ShareVices(pose);
@@ -458,7 +460,8 @@ namespace Minnow
             if(launchDrawn && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))HideLaunch();
             bool buoyed=idle && menuScene && evidence==null && !Scouting; // The buoy and its own view are on screen.
             // In port a new report may arrive just before or after its snapshot. Keep the quay up between them.
-            var place=ScreenState==PortView.Waiting && latest.DayClock<0 && board!=null && board.Stage!=TripStage.Sailing?PortView.Desk:ScreenState;
+            var place=ShownScreen;
+            if(inlet)inlet.gameObject.SetActive(Region.Now.Id==RegionId.GullInlet); // Also behind the menu, so leaving another region brings it back.
             if(inlet)inlet.enabled=!buoyed;                             // Off, it gives the sun back. Its coast is far out of sight.
             if(inlet && !buoyed)
             {
@@ -476,7 +479,8 @@ namespace Minnow
                 return;
             }
             ClearReturn();
-            bool showHarbor=local!=null && board!=null && place!=PortView.Waiting;
+            // Ice Strait's pier fills the same place, two centimetres lower, so Gull Inlet's quay would show through it.
+            bool showHarbor=local!=null && board!=null && place!=PortView.Waiting && Region.Now.Id!=RegionId.IceStrait;
             if(harbor.gameObject.activeSelf!=showHarbor) harbor.gameObject.SetActive(showHarbor);
             if(idle)
             {

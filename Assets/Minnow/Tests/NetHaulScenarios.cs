@@ -159,7 +159,7 @@ namespace Minnow
                 if(b.Rig.Count>0)n.Aim(b.Hull,b.Rig.Top(0));
                 return HaulGuide.Step(HaulState.From(b.Kit,1,0),n);
             }
-            Check(Tip(0,1).StartsWith("Needs two") && Tip(1,1).StartsWith("Needs two"),"one player is told at once");
+            Check(Tip(0,1).StartsWith("Alone?"),"one player is sent to the chart at once");
             b.Until(()=>
             {
                 for(int i=0;i<2;i++)
@@ -184,10 +184,10 @@ namespace Minnow
             Order(said[0],"Pass the school","Turn left","Steer back","Stay still for the hook","Stay still while the net","Stay still while they scoop");
             Order(said[1],"Take the winch","LMB  Pay out","Keep holding","E  Hook","Shift + LMB  Shut","Keep holding, ","E  Leave","Scoop fish","Tip the scoop","Take the fish","Take the winch","Shift + LMB  Haul the last");
             // Moments off the normal path, one tip each.
-            void Says(string tip,HaulPhase phase,NetSight n,Action<HaulState> set=null)
+            void Says(string tip,HaulPhase phase,NetSight n,Action<HaulState> set=null,int crew=2)
             {
                 var s=new HaulState{Phase=phase,Powered=true,RoomMackerel=4,RoomHerring=4};set?.Invoke(s);
-                n.Crew=2;string got=HaulGuide.Step(s,n);
+                n.Crew=crew;string got=HaulGuide.Step(s,n);
                 Check(got==tip && got.Length<=39,$"wanted '{tip}', got '{got}'");
             }
             var hand=new NetSight{Job=NetJob.Winch,Manned=true,Steered=true,Metres=70}; // At the winch, with the skipper steering.
@@ -215,6 +215,22 @@ namespace Minnow
             Says("Take the winch, left rear corner",HaulPhase.Pocket,free,s=>{s.RoomHerring=0;s.Herring=3;}); // They stay in the well.
             Says("Take fish from the well to the ice",HaulPhase.Pocket,free,s=>s.Herring=3);
             Says("Shift + LMB  Haul the last net in",HaulPhase.Pocket,hand,s=>s.Herring=3);
+            // Alone. Steered without the wheel in hand means the autopilot steers.
+            const string draw="Alone? Draw a path at the chart table";
+            foreach(var phase in new[]{HaulPhase.Ready,HaulPhase.Setting})
+                foreach(var n in new[]{steer,With(hand,steered:false),With(free,steered:false)})Says(draw,phase,n,null,1);
+            Says("LMB  Pay out beside the school",HaulPhase.Ready,hand,null,1);
+            Says("Take the winch, left rear corner",HaulPhase.Ready,free,null,1);
+            Says("Ice the fish left in the well",HaulPhase.Ready,With(free,steered:false),s=>s.Herring=3,1);
+            Says("Ice the fish left in the well",HaulPhase.Ready,With(hand,steered:false),s=>s.Herring=3,1); // Still at the winch after the last haul.
+            var ahead=steer;ahead.Throttle=.5f;Says("Put the engine in neutral",HaulPhase.Pursing,ahead,null,1); // Took the wheel back.
+            var widow=With(hand,steered:false);widow.Living=1; // One player left and a ghost: no autopilot and nobody to steer.
+            Says("Needs two: one steers, one hauls",HaulPhase.Ready,widow);Says("Needs two: one steers, one hauls",HaulPhase.Setting,widow);
+            Says("Ice the fish left in the well",HaulPhase.Ready,widow,s=>s.Herring=3);
+            Says("Keep holding while the boat circles",HaulPhase.Setting,With(hand,NetDrive.Paying),null,1);
+            var hook=steer;hook.Manned=false;hook.Ready=true;Says("Hook the marker at the winch",HaulPhase.Setting,hook,null,1); // Still at the wheel.
+            Says("Take the winch, left rear corner",HaulPhase.Pursing,hook,null,1);
+            Says("Scoop fish at the well, 4 left",HaulPhase.Pocket,hook,s=>s.Pocket=4,1);
             Check(waiting<150,"holding still beside the marker leads to the hook, "+waiting);
             if(Environment.GetEnvironmentVariable("NET_TIPS")!=null)foreach(var t in said)Console.WriteLine("  "+string.Join("\n  ",t.Distinct())+"\n");
         }
@@ -232,6 +248,28 @@ namespace Minnow
                     {
                         var b=new NetBoat(seed,group){Script=new NetCrew()};
                         b.Until(()=>b.Script.Done,12000,"set worked at Bell Bank");
+                        fish+=b.Kit.Herring;
+                    }
+                    Check(fish>=6*6,"herring at school "+group+", "+fish+" in six sets");
+                }
+            }
+            finally{Region.Use(RegionId.GullInlet);}
+        }
+
+        // The same crew and net at Ice Strait's first two herring grounds.
+        static void NetIceStrait()
+        {
+            try
+            {
+                Region.Use(RegionId.IceStrait);
+                int first=1+IceStrait.Map.Banks.Length; // Number of the first herring school. The rod schools come before it.
+                foreach(int group in new[]{first,first+1}) // West water and Berg alley.
+                {
+                    int fish=0;
+                    for(int seed=1;seed<=6;seed++)
+                    {
+                        var b=new NetBoat(seed,group){Script=new NetCrew()};
+                        b.Until(()=>b.Script.Done,12000,"set worked at Ice Strait");
                         fish+=b.Kit.Herring;
                     }
                     Check(fish>=6*6,"herring at school "+group+", "+fish+" in six sets");

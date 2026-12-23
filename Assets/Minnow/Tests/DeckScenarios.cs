@@ -37,6 +37,9 @@ namespace Minnow
                 int row=(int)((DeckGlyphs.Size/2+y)*n/DeckGlyphs.Size);
                 return mask[(n-1-row)*n+col];
             }
+            Check(DeckGlyphs.EndsInClock("DAY 3    04:30") && DeckGlyphs.EndsInClock("04:30"),"A day clock was not seen as one");
+            foreach(var words in new[]{"Waiting for Nate to roll for $20  ·  12s","","4:30","-1:-5"})
+                Check(!DeckGlyphs.EndsInClock(words),"Words were taken for a clock: "+words);
             for(int slot=1;slot<DeckGlyphs.Count;slot++)
             {
                 var mask=DeckGlyphs.Raster(slot);
@@ -93,6 +96,39 @@ namespace Minnow
             Check(Orange(KeyShape.Middle,0,-9)>150 && Orange(KeyShape.Middle,-7,-9)<60 && Orange(KeyShape.Middle,7,-9)<60,"wheel button");
             Check(Orange(KeyShape.Cap,0,-3)<60 && Orange(KeyShape.Cap,0,-19.9f)<0 && KeyArt.Raster(KeyShape.Cap)[3]==0,"key");
         }
+        static void DangerWords()
+        {
+            var lines=new DangerLines();
+            // The lines on screen, worst first, one bar between them.
+            string Show(){string s="";for(int i=0;i<lines.Count;i++)s+=(i>0?"|":"")+lines.At(i).Text;return s;}
+            lines.Add(DangerKind.Status,Urgency.Calm,"calm");lines.Add(DangerKind.Sharks,Urgency.Soon,"sharks");
+            Check(Show()=="sharks|calm","urgent first");
+            lines.Add(DangerKind.Ground,Urgency.Now,"ground");lines.Add(DangerKind.Overboard,Urgency.Now,"crew");lines.Add(DangerKind.Squall,Urgency.Soon,"squall");lines.Add(DangerKind.Swim,Urgency.Now,null);
+            Check(Show()=="crew|ground","the worst two "+Show());
+            // The one line for a hull with these holes, water in points out of 100, pump and seconds under.
+            string Flood(int holes,int points,int pump,bool waiting=false,int under=0)
+            {
+                lines.Clear();lines.Flood(new Bilge{Holes=(byte)holes,Left=points*50,Pump=(byte)pump,Critical=(ushort)(under*50)},waiting);
+                return Show();
+            }
+            foreach(var (got,want) in new[]{(Flood(0,0,0),""),(Flood(0,0,1),""),(Flood(3,20,0),"Flooding: start the pump, patch both sides"),(Flood(3,20,0,true),"Flooding: power the pump, patch both sides"),(Flood(1,20,0),"Flooding: start the pump"),(Flood(3,20,1),"Flooding: patch both sides"),(Flood(1,20,1),"Flooding: patch the left side"),
+                (Flood(2,20,1),"Flooding: patch the right side"),(Flood(2,20,0,true),"Flooding: free power for the pump"),(Flood(0,20,0),"Water aboard: start the pump"),(Flood(0,20,1),"Pumping out the last water"),
+                (Flood(3,100,0,false,2),"Sinking in 8s: start the pump, patch both sides"),(Flood(0,100,1,false,1),"Sinking in 9s: keep pumping")})Check(got==want,got+" instead of "+want);
+            lines.Clear();lines.Add(DangerKind.Overboard,Urgency.Now,"crew");lines.Add(DangerKind.Ground,Urgency.Now,"ground");
+            lines.Flood(new Bilge{Holes=1,Left=4000,Pump=1},false);
+            Check(Show()=="Flooding: patch the left side|crew","a red leak is never hidden");
+            string Squall(bool helm,bool safe,float knots,float turn,float seconds=20){lines.Clear();lines.Squall(seconds,helm,safe,knots,turn,1);return Show();}
+            Check(Squall(true,false,9,-90)=="Squall in 20s: turn left or slow down" && Squall(true,false,9,90)=="Squall in 20s: turn right or slow down","which way to turn");
+            Check(Squall(true,false,9,30)=="Squall in 20s: hold this course" && Squall(true,false,4,90)=="Squall in 20s: stay slow","helm is ready");
+            Check(Squall(false,true,9,90)=="Squall in 20s: hold on" && PromptLine.HasKeys(PromptLine.Read(Squall(false,false,9,90))),"crew on deck");
+            Check(Squall(false,false,9,90,8)!="" && lines.At(0).Level==Urgency.Now && Squall(false,true,9,90,8)!="" && lines.At(0).Level==Urgency.Soon,"red only while there is something to do");
+            string Depth(float under,float ahead){lines.Clear();lines.Depth(under,ahead);return Show();}
+            Check(Depth(9,5)=="" && Depth(5,2)=="Shallow ahead: slow down" && Depth(5,.5f)=="Shore ahead: turn or stop" && Depth(2,2)=="Shallow: 2.0 m under the keel" && Depth(.5f,.5f)=="Very shallow: turn to deep water","depth");
+            string Home(bool inside,float knots,int? spare,bool clear,bool hurry)=>DangerLines.WayHome(inside,knots,3,640,40,spare,clear,hurry);
+            Check(Home(true,2.9f,9,true,true)==null && Home(true,4.12f,9,true,false)=="Slow down: 4.2 of 3 kn" && Home(true,3,9,true,false)=="Slow down: 3.1 of 3 kn","in the berth");
+            Check(Home(false,8,39,true,true)=="Head home: 640 m   040°   39 s spare" && Home(false,8,-5,true,false)=="640 m   040°   5 s late" && Home(false,8,null,true,false)=="640 m   040°" &&
+                Home(false,8,39,false,false)=="640 m   040°   land between","the way home");
+        }
         static void ServicePriority()
         {
             var s=new Sailor{Mode=Mode.Deck,Id=1,Pos=Deck.Hatch};
@@ -144,7 +180,7 @@ namespace Minnow
             foreach(int i in new[]{-1,1})
             {
                 var person=f.World(new Vector3(12*i,0,-3));
-                Check(DeckDisplay.Side(f,person)==(i<0?"Port":"Starboard"),"Hull side");
+                Check(DeckDisplay.Side(f,person)==(i<0?"left":"right"),"Hull side");
                 Check(DeckDisplay.Arrow(i,0)!=DeckDisplay.Arrow(-i,0),"Viewer reversal");
             }
             Check(DeckDisplay.Arrow(0,-1)==4,"Behind camera");

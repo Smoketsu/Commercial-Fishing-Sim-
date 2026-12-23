@@ -9,13 +9,13 @@ namespace Minnow
     sealed class ViceView
     {
         const float Die=.09f;                               // Edge of one die, metres. Large, so everyone round the deck can read it.
-        const int Puffs=3;                                  // Smoke puffs above each cigarette.
+        static readonly int Daylight=Shader.PropertyToID("_FoamLight"),Place=Shader.PropertyToID("_Place"); // Inputs of the smoke shader: daylight, and whose smoke it is.
         readonly ShipView ship;
         readonly Transform root;                            // Parent of everything that is not in somebody's hand or mouth.
         readonly List<Material> paints=new List<Material>();// Destroyed with the view.
         readonly Material can,band,lid,paper,ember,smoke,bone,red,pip;
         readonly Transform[] cans=new Transform[6],cigs=new Transform[6]; // One for each crew place.
-        readonly Transform[] puffs=new Transform[6*Puffs];
+        readonly Transform[] plumes=new Transform[6];      // The smoke above each crew place's cigarette.
         readonly Transform[] dice=new Transform[4];         // The first two belong to the player who offered.
         // Outward direction of the face with 1, 2, 3, 4, 5 and 6 spots. Opposite faces add up to 7.
         static readonly Vector3[] Faces={Vector3.up,Vector3.forward,Vector3.right,Vector3.left,Vector3.back,Vector3.down};
@@ -32,14 +32,21 @@ namespace Minnow
             can=Paint("Can",new Color(.05f,.36f,.42f),.3f);band=Paint("Can label",new Color(.93f,.86f,.66f));
             lid=Paint("Can lid",new Color(.72f,.74f,.75f),.8f);
             paper=Paint("Cigarette",new Color(.92f,.9f,.84f));ember=Paint("Ember",new Color(1,.3f,.06f));
-            smoke=Paint("Cigarette smoke",new Color(.7f,.72f,.74f));
+            smoke=new Material(Resources.Load<Shader>("Vices/CigaretteSmoke")){name="Cigarette smoke"};paints.Add(smoke);
             bone=Paint("Pale die",new Color(.93f,.9f,.8f));red=Paint("Red die",new Color(.72f,.09f,.07f));pip=Paint("Die spots",new Color(.05f,.05f,.05f));
             if(ember.HasProperty("_EmissiveExposureWeight"))
             {
                 ember.SetFloat("_EmissiveExposureWeight",0);// Glows the same at noon and at night.
                 ember.SetVector("_EmissiveColor",new Vector4(1.4f,.35f,.05f,1));
             }
-            for(int i=0;i<puffs.Length;i++)puffs[i]=NetRigView.Part(root,PrimitiveType.Sphere,smoke,Vector3.zero,Vector3.zero);
+            var mark=new MaterialPropertyBlock();           // Carries the crew place to the shader.
+            for(int i=0;i<6;i++)
+            {
+                plumes[i]=NetRigView.Part(root,PrimitiveType.Quad,smoke,Vector3.zero,Vector3.one);
+                var draw=plumes[i].GetComponent<Renderer>();
+                mark.SetFloat(Place,i);draw.SetPropertyBlock(mark);
+                draw.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;draw.receiveShadows=false;
+            }
             for(int i=0;i<4;i++)dice[i]=BuildDie(i<2?bone:red);
         }
         Transform BuildCan()
@@ -96,8 +103,10 @@ namespace Minnow
 
         // now: what the host sent. age: seconds since it arrived. thrown: seconds since the dice were thrown.
         // world, self: what this screen draws. outside: this player sees their own figure. eye: the camera.
-        public void Show(ViceImage now,float age,float thrown,Snapshot world,Sailor self,bool outside,Transform eye)
+        // foam: the boat's white water, which already has the daylight worked out. May be null.
+        public void Show(ViceImage now,float age,float thrown,Snapshot world,Sailor self,bool outside,Transform eye,Material foam)
         {
+            if(foam)smoke.SetVector(Daylight,foam.GetVector(Daylight));
             root.gameObject.SetActive(true);
             for(int i=0;i<6;i++)
             {
@@ -125,7 +134,7 @@ namespace Minnow
         {
             var figure=ship.Figure(i);
             if(!firstPerson && !figure)lit=false;           // Only the modelled crew have a mouth.
-            for(int k=0;k<Puffs;k++)puffs[i*Puffs+k].gameObject.SetActive(lit);
+            plumes[i].gameObject.SetActive(lit);
             if(!lit){HideMouths(i);return;}
             if(!cigs[i])cigs[i]=BuildCigarette();           // Also after a change of clothes, which takes the old one with it.
             var c=cigs[i];
@@ -138,14 +147,10 @@ namespace Minnow
             }
             else figure.Bite(c);
             var tip=c.TransformPoint(0,0,.095f);
-            float size=firstPerson ? .3f:1;                 // Puffs this close to the eye would block the view.
-            for(int k=0;k<Puffs;k++)
-            {
-                float u=Mathf.Repeat(Time.time*.45f+k/(float)Puffs+i*.17f,1); // 0 at the tip, 1 gone.
-                var p=puffs[i*Puffs+k];
-                p.position=tip+new Vector3(.05f*Mathf.Sin(u*7+k),.42f*u,.04f*u)*size;
-                p.localScale=Vector3.one*(.05f*Mathf.Sin(Mathf.PI*u)*size);
-            }
+            float size=firstPerson ? .3f:1;                 // Full size this close to the eye would block the view.
+            var plume=plumes[i];                            // An upright quad with its lower edge at the lit end, turned about that upright to the camera.
+            plume.SetPositionAndRotation(tip+Vector3.up*(.225f*size),Quaternion.LookRotation(Vector3.Cross(eye.right,Vector3.up),Vector3.up));
+            plume.localScale=new Vector3(.18f,.45f,1)*size;
         }
         void Throw(Dice d,float thrown,Snapshot world,Sailor self)
         {

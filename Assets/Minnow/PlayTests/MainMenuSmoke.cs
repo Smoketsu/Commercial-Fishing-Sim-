@@ -4,6 +4,7 @@ using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering.HighDefinition;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -51,6 +52,22 @@ namespace Minnow
             Assert.That(sun.intensity,Is.EqualTo(30000).Within(1),"the light of a cloudy day");
             trial.ocean.Set(0,1,0);
             yield return null;yield return null;
+            foreach(var part in scene.GetComponentsInChildren<MeshRenderer>(true))
+                Assert.That(part.sharedMaterials.Length,Is.EqualTo(1),part.name+" has parts without the menu's textures");
+            // Whether the boat's hull wears its stronger menu colours.
+            bool Painted()
+            {
+                var block=new MaterialPropertyBlock();
+                foreach(var part in trial.view.hull.GetComponentsInChildren<Renderer>(true))
+                    for(int i=0;i<part.sharedMaterials.Length;i++)
+                    {
+                        if(!part.sharedMaterials[i] || part.sharedMaterials[i].name!="Hull-Skin")continue;
+                        part.GetPropertyBlock(block,i);
+                        if(!block.isEmpty)return true;
+                    }
+                return false;
+            }
+            Assert.That(Painted(),Is.True,"the boat is painted for the menu");
             yield return Picture("Home");
             // The shark comes only now and then, so call it.
             typeof(MenuScene).GetField("passAt",Private).SetValue(scene,Time.time-5);
@@ -88,6 +105,8 @@ namespace Minnow
             Assert.That(trial.net.IsHost,Is.True);
             Assert.That(scene.gameObject.activeSelf,Is.False,"no menu at sea");
             Assert.That(trial.inlet.enabled,Is.True,"the inlet is back");
+            Assert.That(trial.eyes.GetComponent<HDAdditionalCameraData>().antialiasing,Is.EqualTo(HDAdditionalCameraData.AntialiasingMode.None),"the camera has its own setting back");
+            Assert.That(Painted(),Is.False,"and so is her own paint");
             Assert.That(sun.intensity,Is.GreaterThan(50000),"and so is the light of day");
             Assert.That(trial.view.hull.position.magnitude,Is.LessThan(20),"Tin Minnow is back");
             yield return Picture("First trip");

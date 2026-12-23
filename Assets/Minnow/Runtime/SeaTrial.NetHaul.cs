@@ -130,21 +130,22 @@ namespace Minnow
         // What this screen knows besides the catch, for the tip.
         NetSight Sight(HaulState s)
         {
-            int seat=LineSeat(),crew=0; // seat: this player's crew slot from 1, or 0. crew: players still in the game.
-            for(int i=0;i<6;i++){var c=latest.At(i);if(c.Id!=0 && c.Mode!=Mode.Ghost)crew++;}
-            var n=new NetSight{Job=latest.Pilot==Me?NetJob.Skipper:AtNetControl?NetJob.Winch:NetJob.Deck,Held=seat==0?0:s.Held[seat-1],
-                HeldKind=seat==0?default:s.HeldKind[seat-1],Crew=crew,Steered=latest.Pilot!=0,Stuck=WinchHeld,Manned=netNow.Owner!=0,Drive=netNow.Drive,Load=netNow.Load,Metres=netNow.Length,Throttle=Mathf.Abs(latest.Throttle),
+            int seat=LineSeat(),crew=0,living=0; // seat: this player's crew slot from 1, or 0. crew: players aboard, counted as Watch.Solo does. living: those who are not ghosts.
+            for(int i=0;i<6;i++){var c=latest.At(i);if(c.Id==0)continue;crew++;if(c.Mode!=Mode.Ghost)living++;}
+            bool auto=net.IsServer && sim.Path!=null; // The autopilot steers. Only a lone host has one.
+            var n=new NetSight{Job=latest.Pilot==Me && !auto?NetJob.Skipper:AtNetControl?NetJob.Winch:NetJob.Deck,Held=seat==0?0:s.Held[seat-1],
+                HeldKind=seat==0?default:s.HeldKind[seat-1],Crew=crew,Living=living,Steered=latest.Pilot!=0 || auto,Stuck=WinchHeld,Manned=netNow.Owner!=0,Drive=netNow.Drive,Load=netNow.Load,Metres=netNow.Length,Throttle=Mathf.Abs(latest.Throttle),
                 Ready=CanHook,Piled=netNow.Slack!=0};
             if(netNow.Count>0)n.Aim(latest.Hull,netNow.At(0).Top);
             return n;
         }
-        // The next step on top, then what is worth knowing at this point of the set.
-        void HaulHud(float w)
+        // summary: Tab is held. The next step on top, then what is worth knowing at this point of the set.
+        void HaulHud(float w,bool summary)
         {
             var s=HaulNow;
             if(s==null || chartOpen || wheel || latest.Fishing.Busy(Me))return;
             const float width=316; // Same column width as the voice and caption tiles.
-            float x=w-width-18,y=96;
+            float x=w-width-18,y=ColumnTop;
             void Row(string text,Color tint,DeckIcon icon){Tile(x,y,width,32,text,tint,icon,16);y+=37;}
             // No tip for a ghost or hands busy with other work, or while the net's last state is missing, old or from another trip.
             var self=latest.Get(Me);
@@ -152,7 +153,7 @@ namespace Minnow
             if(known && (self.Mode==Mode.Helm || self.Mode==Mode.Deck && (AtNetControl || LineHandsFree(self))))Row(HaulGuide.Step(s,Sight(s)),
                 s.Overboard || !s.Powered || s.Phase==HaulPhase.Spare || s.Phase==HaulPhase.Pursing?honey:seaGlass,DeckIcon.Net);
             if(s.Phase>=HaulPhase.Gathering && s.Phase!=HaulPhase.Spare && s.Escaped>0)Row($"{s.Escaped} dived out before it shut",honey,DeckIcon.Fish);
-            if(s.IcedMackerel+s.IcedHerring>0)
+            if(summary && s.IcedMackerel+s.IcedHerring>0) // A count, only while Tab is held.
                 Row($"Iced  {s.IcedMackerel} mackerel  {s.IcedHerring} herring    {s.Boxes} boxed",seaGlass,DeckIcon.Ice);
             if(s.Phase==HaulPhase.Ready && HerringGround.All.Length>0)
             {

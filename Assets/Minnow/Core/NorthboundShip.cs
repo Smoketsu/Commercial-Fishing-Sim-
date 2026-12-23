@@ -6,7 +6,7 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     // King crab grounds inside a day's run. Public habitat, like the cod and herring grounds.
-    // shortcut: all three lie in Gull Inlet, give each ground a region before crab opens anywhere else
+    // shortcut: all three lie in Gull Inlet and other regions are poor bottom, give each ground a region before crab opens anywhere else
     public readonly struct CrabGround
     {
         public readonly string Name; // Shown on the pot readout.
@@ -18,6 +18,7 @@ namespace Minnow
             new CrabGround("South shelf",160,-300,60),
             new CrabGround("East hole",390,60,80),
             new CrabGround("Blue reach",560,250,100)};
+        public static bool Here=>Region.Now.Id==RegionId.GullInlet; // The grounds are in the water she sails.
         public static int Nearest(V p) // Index into All. p: world position.
         {
             int best=0;
@@ -267,7 +268,7 @@ namespace Minnow
                 V at=Fishery.Flat(hull.World(NorthboundHull.Launcher));
                 int ground=CrabGround.Nearest(at);
                 Pots[Rail]=new CrabPot{State=CrabPotState.Down,Point=at,Since=clock,
-                    Ground=(byte)(Inlet.Range(at,CrabGround.All[ground].Point)<=CrabGround.Radius?ground+1:0)};
+                    Ground=(byte)(CrabGround.Here && Inlet.Range(at,CrabGround.All[ground].Point)<=CrabGround.Radius?ground+1:0)};
                 Rail=-1;Search(hull,clock);
             }
             else if(Pose.Phase==SetPhase.Secured)

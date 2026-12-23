@@ -189,7 +189,7 @@ namespace Minnow
             for(int i=0;i<6;i++)any|=now.At(i).Can || now.At(i).Smoke>0;
             if(!any){vices?.Hide();return;}
             vices??=new ViceView(view);
-            vices.Show(now,ViceAge,DiceAge,display,self,exterior,eyes.transform);
+            vices.Show(now,ViceAge,DiceAge,display,self,exterior,eyes.transform,ocean.contact?ocean.contact.Foam:null);
         }
         // This player's own hand round a can. eye, rotation: the frame that the empty hands use. False when they hold none.
         bool CanHand(Sailor s,Vector3 eye,Quaternion rotation)

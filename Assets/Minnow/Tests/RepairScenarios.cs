@@ -66,6 +66,12 @@ namespace Minnow
 
         static void PlateBolts()
         {
+            // Against the rail the view is nearly straight down, so the lower two bolts, already snug, are nearer its middle.
+            int half=Plate.Tighten(Plate.Tighten(1,2),3);var near=new[]{.8f,.78f,.97f,.96f}; // half: that plate. near: see Plate.Aim.
+            Check(Plate.Aim(half,-1,false,near)==0,"A bolt that needs turning comes first");
+            Check(Plate.Aim(half,1,true,near)==1,"The bolt being turned stays");
+            Check(Plate.Aim(Plate.Tighten(half,0),0,true,near)==2,"Holding on does not move to the next loose bolt");
+            Check(Plate.Aim(half,-1,false,new[]{.6f,.6f,.8f,.8f})==-1,"Nothing in view");
             var r=new Rig();var w=r.W;
             w.Risk.Water.Holes=3;w.HatchOpen=true;
             int side=Bilge.Port;

@@ -2,7 +2,7 @@
 
 ![The approved look of the menu, painted in Blender](MainMenu/Scene.jpg)
 
-This is the approved picture, made in Blender. It is not a screenshot. Nothing of the sunrise menu has been seen in Unity yet, so its light and colours may need a small adjustment there.
+This is the approved picture, made in Blender. It is not a screenshot. The menu has been seen in Unity once, in a release build. The fixes after that look have not.
 
 ## The menu
 
@@ -35,7 +35,7 @@ The mouse, Esc, F1 to F11 and 1 to 6 cannot be changed. Trials with their own sc
 
 ## The first-trip guide
 
-A card on the right at sea, and a line at the top of the desk, say what to do next: find a second player, sign the target, find fish, catch, ice, head home, tie up and sell, and pay the crew. It shows in Learn to fish and on the first day of a new company. It turns itself off after the first signed payroll. **Settings → View → First-trip guide** turns it on or off.
+A card on the right at sea, and a line at the top of the desk, say what to do next: find a second player, sign the target, find fish, catch, ice, head home, tie up and sell, and pay the crew. It shows in Learn to fish and on the first day of a new company. During "Head home", the distance and heading to the buyer stay on at the top left however far out the boat is. It turns itself off after the first signed payroll. **Settings → View → First-trip guide** turns it on or off.
 
 ## What each part of the code does
 
@@ -73,8 +73,10 @@ All are in `Runtime/MenuScene.cs` unless another file is named.
 | Range in `Shark` | Seconds between passes | 27 to 57 |
 | `turn`, `up` in `Animals` | When the whale's tail rises and sinks | up from 2 to 16 s, every 34 s |
 | `SunSide`, `SunHigh`, `Span`, `Foot` | Place of the sun, and size of the far view. The same values stand in `backdrop.py`, so change both | 13.85°, 6.2°, 1.05, -0.03 |
+| Colors in `Paint` | Tint of Tin Minnow's hull and wheelhouse in the menu only, multiplied with her own paint. At sea she looks as before | blue (0.2, 0.65, 0.95), cream (1, 0.93, 0.78) |
 | `sun.intensity` in `Sunrise` | Strength of the low sun, lux. It makes the bright path on the water | 22,000 |
 | `fill.intensity` in `MenuAir`, `TrialBuilder.cs` | Strength of the soft light on the boards, lux | 23,000 |
+| `gradientDiffusion` in `MenuAir`, `TrialBuilder.cs` | How soon the mirrored sky turns from gold to blue. Lower keeps the sea warmer | 1.2 |
 | `meanFreePath` in `MenuAir`, `TrialBuilder.cs` | Haze: metres until two thirds is lost. `_FoamLight` in `MenuScene.cs` uses the same number | 1,800 |
 | `Room`, `Gap`, `Flag` in `Title`, `SeaTrial.MainMenu.cs` | Widest line of the name, distance between lines, height of the ribbon | 470, 0.9, 0.54 |
 | Delay in `Begin`, `SeaTrial.MainMenu.cs` | How long the bell is heard before a trip starts | 0.45 s |

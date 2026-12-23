@@ -149,7 +149,7 @@ namespace Minnow
         // The practice boards, and what the panel says about each.
         static readonly (string name,string about)[] Lessons={
             ("FISHING","Rods and mackerel on Tin Minnow, with schools that move with the seed. Learn to fish on the first page keeps them still."),
-            ("NETS","Set the ring net round a school, close it and haul. Needs two: one steers, one works the winch."),
+            ("NETS","Set the ring net round a school, close it and haul. One steers, one works the winch. Alone, the autopilot steers."),
             ("LONGLINE","Bait a tub, run the line out, then haul it and land the fish."),
             ("BLUE HERON","The second boat: her trawl, the sorting deck and the hold."),
             ("ICE STRAIT","Freezing spray. Knock the ice off before she leans."),
@@ -195,8 +195,9 @@ namespace Minnow
                 var all=Line(i);
                 for(int b=0;b<Bands;b++)
                 {
-                    float from=b==0?0:.25f+.5f*b/Bands,to=b==Bands-1?1:.25f+.5f*(b+1)/Bands; // This step's part of the line's height.
-                    GUI.BeginClip(new Rect(all.x,all.y+all.height*from,all.width,all.height*(to-from)));
+                    float from=b==0?0:.25f+.5f*b/Bands; // Where this step starts, as a share of the line's height.
+                    // It runs on to the foot and the next step covers the rest, so no gap can show the dark rim between two steps.
+                    GUI.BeginClip(new Rect(all.x,all.y+all.height*from,all.width,all.height*(1-from)));
                     Lettering(new Rect(0,-all.height*from,all.width,all.height),GameName.Lines[i],size,
                         Color.Lerp(new Color(1,.97f,.87f),new Color(1,.8f,.52f),(b+.5f)/Bands));
                     GUI.EndClip();
@@ -242,7 +243,8 @@ namespace Minnow
         // Words in the menu's own letters.
         void Lettering(Rect at,string text,int size,Color color)
         {
-            paint.alignment=TextAnchor.MiddleCenter;paint.fontSize=size;paint.normal.textColor=color;GUI.Label(at,text,paint);
+            // The release build shows text darker than its colour, as if it were a linear one. gamma undoes that.
+            paint.alignment=TextAnchor.MiddleCenter;paint.fontSize=size;paint.normal.textColor=color.gamma;GUI.Label(at,text,paint);
         }
 
         // stop: the bottom board cancels the connection, and the others wait.
@@ -382,16 +384,24 @@ namespace Minnow
                 case "NETS":host=HostNetFishing;join=()=>Connect(false,netRig:true,catching:true);break;
                 case "LONGLINE":host=HostLineTrial;join=()=>Connect(false,lineRig:true);break;
                 case "BLUE HERON":host=HostHeronTrial;join=()=>Connect(false,boat:Boat.BlueHeron);break;
-                case "ICE STRAIT":host=()=>HostIceTrial(false);join=JoinIceTrial;break;
+                case "ICE STRAIT":ExpectIceCoast();host=()=>HostIceTrial(Boat.TinMinnow);join=JoinIceTrial;break;
                 case "NORTHBOUND":host=HostNorthboundTrial;join=()=>Connect(false,boat:Boat.Northbound);break;
             }
             if(Press("Start"))Begin(host);
-            if(lesson.name=="ICE STRAIT" && Press("Start on the Blue Heron"))Begin(()=>HostIceTrial(true));
+            if(lesson.name=="ICE STRAIT")
+            {
+                if(Press("Start on the Blue Heron"))Begin(()=>HostIceTrial(Boat.BlueHeron));
+                if(HasNorthbound && Press("Start on the Northbound"))Begin(()=>HostIceTrial(Boat.Northbound));
+            }
             GUILayout.Space(10);
             OnlineChoice("Get a join code for friends");
             if(Press("Start with friends"))Begin(host,true);
             if(lesson.name=="FISHING" && Press("Learn to fish with friends"))Begin(HostTrial,true); // The schools that stay put.
-            if(lesson.name=="ICE STRAIT" && Press("Start on the Blue Heron with friends"))Begin(()=>HostIceTrial(true),true);
+            if(lesson.name=="ICE STRAIT")
+            {
+                if(Press("Start on the Blue Heron with friends"))Begin(()=>HostIceTrial(Boat.BlueHeron),true);
+                if(HasNorthbound && Press("Start on the Northbound with friends"))Begin(()=>HostIceTrial(Boat.Northbound),true);
+            }
             GUILayout.Space(10);
             JoinFields();
             if(Press("Join a friend's practice"))Begin(join);

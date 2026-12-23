@@ -13,6 +13,12 @@ namespace Minnow
             Check(!Speech.CanHear(a,a,Dock(),true) && Speech.CanHear(a,b,Dock(),false),"Echo or deck frame");
             b.Pos+=V.UnitX*3;
             Check(!Speech.CanHear(a,b,Dock(),false) && Speech.CanHear(a,b,Dock(),true),"Radio range");
+            // In port the crew stands ashore, in world positions, and distance works the same.
+            var c=new Sailor{Id=3,Mode=Mode.Ashore,Pos=Harbor.Berth};
+            var d=new Sailor{Id=4,Mode=Mode.Ashore,Pos=Harbor.Berth+V.UnitZ*17};
+            Check(Speech.CanHear(c,d,Dock(),false),"Quay voice");
+            d.Pos+=V.UnitZ*3;
+            Check(!Speech.CanHear(c,d,Dock(),false),"Quay voice range");
             a.Mode=Mode.Ghost;b.Pos=Harbor.Berth;
             Check(!Speech.CanHear(a,b,Dock(),false) && Speech.CanHear(a,b,Dock(),true),"Ghost voice");
             var frame=new byte[Speech.Samples];
@@ -43,6 +49,7 @@ namespace Minnow
             var inputs=new[]{"Headset","Webcam"};
             Check(VoiceInput.Resolve(inputs,"Webcam")=="Webcam","Ignored preferred mic");
             Check(VoiceInput.Resolve(new[]{"Webcam","Headset"},"Headset")=="Headset","Reordered inputs");
+            Check(VoiceInput.Resolve(inputs,"")=="" && VoiceInput.Resolve(inputs,null)=="","System default input");
             Check(VoiceInput.Resolve(inputs,"USB")==null && VoiceInput.Resolve(Array.Empty<string>(),"")==null,
                 "Unrequested microphone fallback");
             var input=new VoiceInput();

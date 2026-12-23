@@ -162,6 +162,7 @@ namespace Minnow
             Solid(w/2-2,h/2-2,4,4,paper);
             var self=net.IsServer?latest.Get(Me):predicted;
             Tile(16,16,300,38,$"Company ${board.Cash}   ·   Esc  Full desk",honey,DeckIcon.None,17);
+            VoiceHud(w);
             Tile(16,59,300,34,"I  Take a break",seaGlass,DeckIcon.None,17);
             SlapHud(w,h);
             ViceHud(self,w,h);

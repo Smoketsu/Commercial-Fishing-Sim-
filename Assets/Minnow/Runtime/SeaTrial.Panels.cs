@@ -99,6 +99,12 @@ namespace Minnow
             type.fontSize=size;measure.text=line;
             return type.CalcSize(measure).x;
         }
+        // Width of a readout's line as Line draws it, with the pictures of its keys.
+        float LineWidth(string text,int size)
+        {
+            var parts=PromptLine.Read(text);
+            return PromptLine.HasKeys(parts)?Actions(parts,0,0,size,default,false):TextWidth(text,size);
+        }
         // Preserve the station or exposure deadline when an unusually wide callsign would clip it.
         string Tagged(ulong id,string suffix,float room)
         {
@@ -211,10 +217,10 @@ namespace Minnow
                 Symbol(icon,b.X+round/2,b.Y+b.H*.5f,round,badge,bearing);
                 x=b.X+round+8;
             }
-            if(icon==DeckIcon.Time)PrintTime(b,x,label,size,words);
+            if(icon==DeckIcon.Time && DeckGlyphs.EndsInClock(label))PrintTime(b,x,label,size,words);
             else Line(new Rect(x,b.Y,b.X+b.W-x-4,b.H),label,size,words);
             if(fill<0)return;
-            float left=x,room=Mathf.Min(b.X+b.W-x-4,TextWidth(label,size)); // The bar's place, as wide as the words.
+            float left=x,room=Mathf.Min(b.X+b.W-x-4,LineWidth(label,size)); // The bar's place, as wide as the words.
             Solid(left-2,b.Y+b.H-6,room+4,8,deep);Solid(left,b.Y+b.H-4,room*Mathf.Clamp01(fill),4,badge);
         }
         void Tile(float x,float y,float w,float h,string label,Color accent,DeckIcon icon=DeckIcon.None,int size=19,float fill=-1)

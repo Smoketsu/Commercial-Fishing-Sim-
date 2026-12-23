@@ -274,6 +274,7 @@ namespace Minnow
         // baked HDRP display material, with an independent property block and UVs.
         void ShowTable(Sailor self)
         {
+            if(Deck.Boat==Boat.Northbound)ShowBridgeChart(self);
             bool show=latest.Fishing.Port.Moving && !latest.RecoveryClock.Active &&
                 latest.DayClock>=0 && self.Local && !Deck.Big && self.Pos.Z>-.6f && !exterior && view.panel;
             if(deskScreen)deskScreen.enabled=show;
@@ -297,6 +298,21 @@ namespace Minnow
                 deskScreen.SetPropertyBlock(block);
             }
             if(!chartOpen)RefreshPlot(false);
+        }
+        MaterialPropertyBlock bridgePicture; // Puts the live chart on the Northbound's bridge screen.
+        // The live chart on the Northbound's bridge, for whoever stands there at sea. A dark screen for everybody else.
+        void ShowBridgeChart(Sailor self)
+        {
+            var glass=view.BridgeChart;
+            if(!glass)return;
+            bool show=latest.Fishing.Port.Moving && !latest.RecoveryClock.Active && latest.DayClock>=0 &&
+                self.Local && self.Pos.Y>NorthboundHull.Bridge-.5f && !exterior;
+            if(show)InitChart();
+            Texture picture=show?screen:Texture2D.blackTexture; // Set every frame, because every trip makes a new screen.
+            bridgePicture??=new MaterialPropertyBlock();
+            bridgePicture.SetTexture("_BaseColorMap",picture);bridgePicture.SetTexture("_EmissiveColorMap",picture);
+            glass.SetPropertyBlock(bridgePicture);
+            if(show && !chartOpen)RefreshPlot(false);
         }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         bool inspect;
@@ -352,7 +368,7 @@ namespace Minnow
             var f=latest.Hull;var r=plot.Route;
             courseLine=null;courseWarns=false;
             markShown=plot.MarkNumber>0 && plot.Tick-plot.MarkTick<=6000 && Leg(f.Origin,plot.Mark);
-            bool ahead=r.Count==0 || Leg(f.Origin,r.A); // No land before the next marker.
+            bool ahead=r.Count==0 || Leg(Harbor.Start(f.Origin),r.A); // No land before the next marker.
             if(r.Arrived!=0 && plot.Tick-r.Arrived<120)courseLine="Marker reached";
             else if(r.Count>0)
             {
@@ -363,7 +379,7 @@ namespace Minnow
             }
             if(!ahead){courseLine+="    Land in the way";courseWarns=true;return;}
             if(!r.Length(f.Origin,out _,false)){courseLine+="    Land after a later marker";courseWarns=true;return;}
-            if(latest.DayClock<=0)return;
+            if(latest.DayClock<=0 || r.Count==0 && Harbor.Inside(f))return; // Practice, or already home.
             if(!r.Length(f.Origin,out float distance,true))
             {courseLine=(courseLine==null?"":courseLine+"    ")+"Land on the way home";courseWarns=true;return;}
             float speed=Course.Cruise(f,latest.Panel.Red!=0,latest.Sea,latest.Fishing.Hold.Total+(board?.LoadCount??0));
@@ -378,8 +394,9 @@ namespace Minnow
             if(Time.unscaledTime>=courseAt){courseAt=Time.unscaledTime+.2f;PlanGuide();}
             if(courseLine!=null)
             {
-                float span=Mathf.Min(540,width*.51f);
-                Tile((width-span)*.5f,height-115,span,34,courseLine,courseWarns?honey:seaGlass,DeckIcon.None,16);
+                // At the top, under any notices. Lower down it hid the bilge gauge on the wheelhouse panel.
+                float span=Mathf.Min(Mathf.Min(540,width*.51f),TextWidth(courseLine,16)+56); // The words, their icon and the space around them.
+                Tile((width-span)*.5f,16,span,34,courseLine,courseWarns?honey:seaGlass,DeckIcon.None,16);
             }
             ChartPins();
         }
