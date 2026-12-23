@@ -58,7 +58,8 @@ namespace Minnow
             new Interaction(Fixture.Chart,At(.9f,Bridge,5.75f),.75f),
             new Interaction(Fixture.Helm,Pilot,1.1f),
             new Interaction(Fixture.Ring,Ring,1),
-            new Interaction(Fixture.Hatch,Service,.88f)
+            new Interaction(Fixture.Hatch,Service,.88f),
+            new Interaction(Fixture.Board,At(.6f,0,.65f),1)
         };
         public static readonly Block[] Blocks=Build();
         // name, then port, starboard, aft and forward edges in model metres, then bottom and top.

@@ -111,6 +111,7 @@ namespace Minnow
                     if(dock==null && !rescue && !sealing)hint=LineHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=ShipHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=IceHint(self,hint);
+                    if(self.Mode==Mode.Ski)hint=SkiHint(self,w);
                     if(sealing && !rescue)DrawRepairs(self,w,h);
                     bool drawn=ActionHint(hint,progress);
                     if(drawn && pilot && wheelSince<0 && hint==Watch.Steering) // Only a lesson that was really shown counts.

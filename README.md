@@ -90,6 +90,7 @@ These are the standard keys for the Tin Minnow. Change them under **Settings →
 | Hold Space at the wheel | [Hard stop](Docs/Anchor.md). The boat stops within a few seconds and the engine goes to neutral |
 | X at the wheel | Drop the [anchor](Docs/Anchor.md), or raise it. It stops the boat and holds her in place, also with nobody at the wheel |
 | C at the wheel | Toggle the outside view. The mouse orbits |
+| E at the stern above 6 knots | [Water ski](Docs/Water-Skiing.md) behind the boat. A/D carve, Space jumps, left click grabs a leaping fish, C looks from outside, E reels you in |
 | P at the wheel as last survivor | Hold or release the heading |
 
 E also works the light switch just inside the port side of the cabin, and in practice it changes the test load near the center of the aft deck.

@@ -44,7 +44,7 @@ The solid sizes in `Quayside.Props` must match what `InletArt` draws. The stack 
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `Mode.Ashore` | `Motor.cs` | On foot in port, on the quay or on the moored boat. Added last, so older numbers keep their meaning. |
-| `Protocol`, `TestProtocol` | `SeaTrial.cs` | Network versions: 296 for ordinary builds, 297 for commercial builds, 300 for test companies. Practice modes have no port and their own numbers. |
+| `Protocol`, `TestProtocol` | `SeaTrial.cs` | Network versions: 306 for ordinary builds, 307 for commercial builds, 310 for test companies. Practice modes have no port and their own numbers. |
 | `Sailor.Afoot` | `Motor.cs` | Walking, at sea or in port. Used for steps, arms and eye height. |
 | `Stop` | `Quayside.cs` | The places that open part of the desk. |
 | `Top`, `Landing` | `Quayside.cs` | Height of the quay and gangway planks above flat water, 0.702 and 0.75 m. |

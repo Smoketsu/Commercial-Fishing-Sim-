@@ -1,0 +1,148 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    // Water skiing on this screen: keys, words, sounds and the rider's own hands. Core/Ski.cs holds the rules, SkiView draws.
+    // Everything here is worked out from the riders in the snapshot, or from the guest's own prediction for themselves.
+    public sealed partial class SeaTrial
+    {
+        const float Dunked=1.05f;       // Metres a fallen rider lies lower than a standing one.
+        const float Deck0=.1f;          // Height of the board's top above the water, metres.
+        const float Wash=.28f;          // Seconds between two puffs of spray at a board.
+        const float Trophy=1.5f;        // Seconds a grabbed fish is held up.
+        bool grab;                      // This player clicked to grab a fish. Goes out with the next command.
+        V skiFrom;                      // Guest only. Where the own rider was one tick before predicted.Pos.
+        readonly float[] sunk=new float[7];    // How far each crew place has sunk, metres, eased. 6 is this player's own eyes.
+        readonly bool[] skiing=new bool[6],skiDown=new bool[6],skiAir=new bool[6]; // What each place was doing in the last frame.
+        readonly byte[] skiCaught=new byte[6]; // Fish each place had grabbed in the last frame.
+        readonly float[] skiSpray=new float[6],skiTrophy=new float[6]; // Time.time of the next spray, and until when a fish is held up.
+        SkiView skiers;                 // Boards, ropes and fish. Built at the first ride.
+        float skiTilt;                  // Lean of the own view in a carve, degrees. The movement slider in the F1 menu turns it down.
+        AudioSource skiWash;            // Rush of water under this player's own board.
+
+        void RemoveSki()
+        {
+            skiers?.Dispose();skiers=null;grab=false;
+            if(skiWash)Destroy(skiWash.gameObject);
+            for(int i=0;i<6;i++)skiing[i]=false;
+            System.Array.Clear(sunk,0,7);
+        }
+        // The view from outside, behind the rider. The mouse turns it round them.
+        void ChaseSkier(Sailor s,Frame hull)
+        {
+            var focus=s.World(hull).U()+Vector3.up*(Ski.Down(s)?1.7f:1.2f); // Their chest, also while they are dragged.
+            eyes.transform.position=focus+Quaternion.Euler(orbitHeight,hull.Heading+yaw,0)*Vector3.back*5;
+            eyes.transform.LookAt(focus);
+        }
+
+        // Every frame at sea. True while this player skis, so no other key does anything.
+        bool SkiInput(Sailor self,Keyboard k,Mouse mouse)
+        {
+            if(self.Mode!=Mode.Ski)return false;
+            if(k.spaceKey.wasPressedThisFrame)jump=true;
+            if(k.cKey.wasPressedThisFrame)exterior=!exterior;
+            if(k.eKey.wasPressedThisFrame)local.UseRpc(ActionKey.Use);
+            if(mouse!=null && mouse.leftButton.wasPressedThisFrame)grab=true;
+            return true;
+        }
+        string SkiHint(Sailor self,float w)
+        {
+            if(self.Lift>0)Tile(w/2-60,71,120,40,self.Lift.ToString(),honey,DeckIcon.Fish,23);
+            return !Ski.Down(self) && Ski.Fish(self,latest.Hull,out var at,out _) && V.Distance(at,self.Pos+V.UnitY)<Ski.Reach ? "LMB  Grab the fish":Ski.Prompt(self,latest.Hull);
+        }
+
+        // Skiers are kept level with the water. Before drawing, this puts them on the waves of this screen. self: this player as drawn.
+        void FloatSkiers(ref Sailor self)
+        {
+            Float(ref display.A,0);Float(ref display.B,1);Float(ref display.C,2);
+            Float(ref display.D,3);Float(ref display.E,4);Float(ref display.F,5);
+            Float(ref self,6);
+            float lean=self.Mode==Mode.Ski && !Ski.Down(self)?SkiView.Lean(self,display.Hull)*.22f*motion:0;
+            skiTilt=Mathf.Lerp(skiTilt,lean,1-Mathf.Exp(-Time.deltaTime*8));
+        }
+        void Float(ref Sailor s,int place)
+        {
+            if(s.Mode!=Mode.Ski){sunk[place]=0;return;}
+            sunk[place]=Mathf.MoveTowards(sunk[place],Ski.Down(s)?Dunked:0,Time.deltaTime*4);
+            s.Pos.Y+=ocean.DisplayHeight(s.World(display.Hull))+Deck0-sunk[place];
+        }
+
+        // Every frame while the crew is drawn, after their poses.
+        void ShowSki(Sailor self)
+        {
+            bool any=false;
+            for(int i=0;i<6;i++)
+            {
+                var s=display.At(i);
+                if(s.Id==Me)s=self;                     // Their own ride is ahead of the host's word.
+                any|=s.Id!=0 && s.Mode==Mode.Ski;
+                SkiEvents(i,s);
+            }
+            bool own=self.Mode==Mode.Ski;
+            if(own && !skiWash){skiWash=Emitter("Board wash",transform,V.Zero);skiWash.clip=library["Water"];skiWash.loop=true;skiWash.spatialBlend=0;}
+            if(skiWash)
+            {
+                bool wet=own && !skiAir[Mathf.Max(0,ownSlot)]; // The sound stops in the air.
+                float pace=Mathf.Clamp01(Fishery.Flat(self.Velocity).Length()/9);
+                Mix(skiWash,wet?Level(Bus.Gear)*(.15f+.5f*pace):0,.8f+.5f*pace);
+            }
+            if(!any){skiers?.Hide();return;}
+            skiers??=new SkiView(view);
+            for(int i=0;i<6;i++)
+            {
+                var s=display.At(i);bool me=s.Id==Me && s.Id!=0;
+                if(me)s=self;
+                bool rides=s.Id!=0 && s.Mode==Mode.Ski;
+                skiers.Rider(i,rides,s,display.Hull,me && !exterior?eyes.transform:null,Time.time<skiTrophy[i]);
+                if(!rides)continue;
+                bool leaping=Ski.Fish(s,display.Hull,out var at,out float hint);
+                var spot=Ski.World(display.Hull,at);    // On the water under the fish.
+                skiers.Fish(i,leaping,hint,new Vector3(spot.X,ocean.DisplayHeight(spot),spot.Z),at.Y,s,display.Hull);
+            }
+        }
+        // Splashes and sounds of the rider in place i, from what changed since the last frame.
+        void SkiEvents(int i,Sailor s)
+        {
+            bool rides=s.Id!=0 && s.Mode==Mode.Ski,down=rides && Ski.Down(s);
+            bool air=rides && !down && s.Velocity.Y!=0;
+            if(rides && skiing[i] && presenceActive)
+            {
+                var feet=s.World(display.Hull);
+                var p=feet.U();p.y=ocean.DisplayHeight(feet);
+                if(down && !skiDown[i])
+                {
+                    Burst(i,p,1,true,s);Sound(i,FootCue.Splash,p,.65f,.85f);
+                    Caption("Splash · "+NameOf(s.Id));
+                }
+                if(skiAir[i] && !air && !down){Burst(i,p,.45f,true,s);Sound(i,FootCue.Splash,p,.3f,1.2f);}
+                if(!air && Time.time>=skiSpray[i]){skiSpray[i]=Time.time+Wash;Burst(i,p,down?.5f:.35f,false,s);}
+                if(s.Lift>skiCaught[i]){skiTrophy[i]=Time.time+Trophy;Spot("Fish0",display.Hull.Local(feet),.7f);}
+            }
+            if(rides && !skiing[i])skiTrophy[i]=0;
+            skiing[i]=rides;skiDown[i]=down;skiAir[i]=air;skiCaught[i]=rides?s.Lift:(byte)0;
+        }
+
+        // This player's own gloves on the handle. False when they are not skiing.
+        bool SkiHands(Sailor s)
+        {
+            if(s.Mode!=Mode.Ski || skiers==null || !presenceActive || exterior || Ski.Down(s))return false;
+            var eye=eyes.transform.position;
+            var toBoat=SkiView.Facing(s,display.Hull);
+            armRenderer.enabled=true;armRenderer.transform.SetPositionAndRotation(eye,toBoat);
+            oilskins.Begin();
+            for(int side=-1;side<=1;side+=2)
+            {
+                bool up=side>0 && Time.time<skiTrophy[Mathf.Max(0,ownSlot)]; // The right hand holds the fish up.
+                var hand=new SeaMotion.Palm(up?new V(.3f,-.02f,.42f):new V(side*.13f,-.36f,.4f),up?new V(-.1f,1,.25f):new V(0,-.05f,1),
+                    up?new V(1,0,0):V.UnitY,1);
+                oilskins.Arm(side,SkiShoulder(side,hand.Wrist,out var elbow),elbow,hand);
+            }
+            oilskins.FinishPair();
+            ShowOwnArms();
+            return true;
+        }
+        static V SkiShoulder(int side,V wrist,out V elbow){elbow=SeaMotion.Bend(side,wrist,0,out var shoulder);return shoulder;}
+    }
+}

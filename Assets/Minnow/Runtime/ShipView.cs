@@ -357,7 +357,7 @@ namespace Minnow
         {
             var model=sailors[i];
             var frame=world.Hull;
-            var basis=s.Local ? hull.rotation : Quaternion.identity;
+            var basis=s.Local ? hull.rotation : s.FromBow ? Quaternion.Euler(0,frame.Heading,0) : Quaternion.identity;
             Vector3 pos=s.World(frame).U();
             float yaw=s.Yaw, pitch=0, roll=0;
             float height=s.Duck==1 ? 1.16f : Deck.Eye(heightTrial)+.15f;
@@ -392,6 +392,7 @@ namespace Minnow
             {
                 pitch=-17;armAngle=88;
             }
+            else if (s.Mode==Mode.Ski) SkiView.Pose(s,frame,out yaw,out pitch,out roll,out armAngle);
             else if (s.Holding) {armAngle=72;pitch=6;}
             else if (s.ShoveCooldown>19) armAngle=94;
             else if (s.Braced!=0) {pitch=9;armAngle=35;}
@@ -400,6 +401,7 @@ namespace Minnow
             var rotation=upright*Quaternion.Euler(pitch,0,roll);
             var middle=Vector3.up*(height*.5f);
             var offset=(upright*middle-rotation*middle);
+            if (s.Mode==Mode.Ski && !Ski.Down(s)) offset=Vector3.zero; // Turns about the feet, which stay on the board.
             if (s.Mode==Mode.Down || s.Mode==Mode.Held)
                 offset=Vector3.ProjectOnPlane(offset,basis*Vector3.up);
             model.localScale=new Vector3(1,height/1.78f,1);
