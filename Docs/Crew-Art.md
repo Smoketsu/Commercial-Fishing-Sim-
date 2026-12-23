@@ -126,6 +126,7 @@ checking them pair by pair covers every mix.
 | `tongue` | Millimetres a tongue is inside a beard, at every angle the beard is held |
 | `thatch` | Millimetres of hair outside a hat that should cover it. Locks that curl over the bathing cap's rim make up all of it |
 | `hair` | Millimetres long hair or the souwester's back brim is inside any layer of the clothes |
+| `layer` | Millimetres a sweater, shorts or bib comes through the shirt, vest or bib over it in a crouch. `s` in `weights`, `bodies.py`, makes the belly of both fold together |
 | `beard`, `mouth` | Percent hidden behind the clothes, from in front, either side or above, whichever is worst. The root of a full beard does sink up to 72 mm into a collar, under its own locks |
 
 | Setting | Where | What it does |
