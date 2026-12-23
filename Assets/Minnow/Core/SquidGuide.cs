@@ -110,7 +110,7 @@ namespace Minnow
             if(mine>=0)
             {
                 place=mine;use=SquidAct.Line;var l=s.Lines[mine];
-                bool wet=(l.Phase==JigPhase.Down || l.Phase==JigPhase.Haul) && l.Depth>.5f; // The line is out.
+                bool wet=(l.Phase==JigPhase.Down || l.Phase==JigPhase.Haul) && (l.Depth>.5f || l.Squid>0); // The line is out, or has squid to haul in.
                 if(!wet && l.Squid==0 && l.Tens>0)take=SquidAct.Take;
                 switch(l.Phase)
                 {
