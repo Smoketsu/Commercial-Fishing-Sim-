@@ -19,7 +19,7 @@ namespace Minnow
         {
             if (highest==used)
             {
-                if (++silent>5) return new Command{Yaw=last.Yaw,Pitch=last.Pitch};
+                if (++silent>5) return new Command{Yaw=last.Yaw,Pitch=last.Pitch,HandYaw=last.HandYaw,HandPitch=last.HandPitch};
                 var repeated=last; repeated.Keys &= ~Buttons.Jump; return repeated;
             }
             silent=0;

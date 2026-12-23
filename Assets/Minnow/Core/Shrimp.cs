@@ -29,65 +29,30 @@ namespace Minnow
 
 namespace Minnow.Heron
 {
-    // A crab or small fish among the shrimp on the sorting table.
-    public struct Stray
-    {
-        public bool On;          // Still aboard.
-        public bool Crab;        // Otherwise a small fish.
-        public F At,Speed;       // Its middle, and metres a second. Guests do not know the speed.
-        public float Yaw;        // Way its claws or nose point, radians from forward.
-        public int Seat;         // Crew slot of whoever holds it, -1 when nobody does.
-        public int Air;          // Ticks it still flies after a flick. Only then does it clear the rim.
-        public int Held;         // Ticks in somebody's hand. Host only.
-    }
-
     // The sorting table when shrimp lies on it. One box at a time: the crew grabs every crab and small fish with the mouse
-    // and flicks it over the port side. What is left is clean shrimp. HeronShip brings the next box.
-    // The hand is where the player looks, so this needs no messages of its own. Only the host runs Step.
-    // Every number marked "trial" is an assumption.
-    public sealed class ShrimpTable
+    // and flicks it over the port side. What is left is clean shrimp. HeronShip brings the next box. SortTable has the hands.
+    public sealed class ShrimpTable : SortTable
     {
         public const int Most=4;                       // Strays in one box, one for each scoop.
         public const float Top=.99f;                   // Height of the table above the deck, metres. Measured on the boat's model, like its rim.
         public const float Left=-2.86f,Right=-1.84f,Aft=4.48f,Fore=5.66f; // Its rim. What crosses Left goes over the bulwark.
         const float sea=-3.6f;                         // Outside the port bulwark.
-        public const float Eye=1.63f;                  // Eyes above the feet, metres.
-        public const float Over=.06f;                  // Height of the hand and the strays above the table, metres. What the crosshair is on is what you grab.
-        const float reach=2.3f;                        // Farthest the hand goes from the feet, metres.
-        const float grab=.17f;                         // A stray this close to the hand can be taken, metres. Trial.
-        const float flick=1.1f;                        // Slowest hand that throws, metres a second. Trial.
-        const int nipTicks=60,patience=125;            // How long a pinched hand hurts, and how long a crab stays quiet in it. Trial.
-        const int flight=22,rest=25;                   // Ticks a flicked stray flies, and ticks before a clean box moves on.
+        const int rest=25;                             // Ticks before a clean box moves on.
 
-        public readonly Stray[] Strays=new Stray[Most];
         public int Scoops {get;private set;}           // Scoops of shrimp in this box, 0 when the table is free.
         public bool Busy=>Scoops>0;
-        public int Count{get{int n=0;foreach(var s in Strays)if(s.On)n++;return n;}}
         public bool Clean=>Busy && wait<=0;            // Ready to move on.
-        readonly int[] nip=new int[6];                 // Ticks each crew slot's hand still hurts.
-        readonly F?[] hand=new F?[6];                  // Where each hand was in the last tick.
-        readonly F[] speed=new F[6];                   // Smoothed speed of each hand, metres a second.
-        readonly bool[] pressed=new bool[6];           // The button was down in the last tick, so holding it does not grab again.
-        int wait,clock;                                // Ticks before a clean box moves on, and ticks since the trip began.
+        int wait;                                      // Ticks before a clean box moves on.
 
-        public bool Hurt(int seat)=>nip[seat]>0;
+        public ShrimpTable():base(Most,Left,Right,Aft,Fore,sea){}
+        protected override float Height=>Top;
         // Whether h stands at the table with free hands.
         public static bool At(Hand h)=>h.Active && !h.Lower && !h.Box && !h.Engaged && h.Stun<=0 && h.Climb<=0 && HeronDeck.Range(h.Pos,-1.77f,5.17f)<=1.15f*1.15f;
-        // The pitch that aims from Eye at what a camera at another height has in its crosshair. pitch: of the camera, degrees down.
-        // eye: height of the camera above the feet, metres. Squatting eyes too close to the table keep their own pitch.
-        public static float Level(float pitch,float eye)
-        {
-            float above=eye-Top-Over; // Camera above the hand, metres.
-            return pitch<=0 || pitch>=89 || above<.2f?pitch:MathF.Atan(MathF.Tan(pitch*.017453293f)*(Eye-Top-Over)/above)*57.29578f;
-        }
-        // The spot on the table that somebody looks at, or null when they look past it. feet: model metres. yaw, pitch: degrees, pitch down.
-        public static F? Aim(V feet,float yaw,float pitch)
-        {
-            float down=pitch*.017453293f,way=yaw*.017453293f;
-            if(down<.12f)return null;
-            float far=MathF.Min((feet.Y+Eye-Top-Over)/MathF.Tan(down),reach);
-            return new F(feet.X+far*MathF.Sin(way),feet.Z+far*MathF.Cos(way));
-        }
+        // SortTable's rules for a table of this height.
+        public static float Level(float pitch,float eye)=>Level(pitch,eye,Top);
+        public static F? Aim(V feet,float yaw,float pitch)=>Aim(feet,yaw,pitch,Top);
+        // Where h's hand is: under their crosshair, with the correction that came with their input. Null when they look past the table.
+        public static F? Hand(Hand h)=>Aim(h.Pos,h.Yaw+h.Input.HandYaw,h.Pitch+h.Input.HandPitch);
         // Puts a new box on the table. scoops: 1 to 4. crabs, fish: strays in it. mix: any number, spreads them differently.
         public void Load(int scoops,int crabs,int fish,int mix)
         {
@@ -100,125 +65,29 @@ namespace Minnow.Heron
                     At=new F(-2.35f+(i%2*2-1)*.25f+.1f*MathF.Cos(turn),4.82f+i/2*.5f+.1f*MathF.Sin(turn))};
             }
         }
-        // Somebody else takes this crew slot, so its hand starts afresh and lets go.
-        public void Leave(int seat)
-        {
-            nip[seat]=0;hand[seat]=null;speed[seat]=F.Zero;pressed[seat]=false;
-            for(int k=0;k<Most;k++)if(Strays[k].On && Strays[k].Seat==seat){Strays[k].Seat=-1;Strays[k].At=Inside(Strays[k].At);}
-        }
         internal void Clear(){Scoops=0;Array.Clear(Strays,0,Most);}
         // One tick of 1/50 s. slope: pull of the roll and pitch along the table, metres a second squared.
         internal void Step(HeronWatch w,F slope)
         {
-            const float dt=HeronWatch.Dt;
-            clock++;
+            Begin();
             for(int i=0;i<6;i++)
             {
                 var h=w.Crew[i];
-                if(nip[i]>0)nip[i]--;
-                F? now=Busy && At(h) && !w.Trawl.Holds(i)?Aim(h.Pos,h.Yaw,h.Pitch):null;
-                bool down=now!=null && nip[i]==0 && h.Input.Has(Buttons.Reel);
-                speed[i]=now!=null && hand[i]!=null?F.Lerp(speed[i],(now.Value-hand[i].Value)/dt,.4f):F.Zero;
-                hand[i]=now;
-                int mine=Array.FindIndex(Strays,s=>s.On && s.Seat==i);
-                if(mine>=0)Carry(ref Strays[mine],i,down);
-                else if(down && !pressed[i])Grab(i,now.Value);
-                pressed[i]=h.Input.Has(Buttons.Reel);
+                Work(i,Busy && At(h) && !w.Trawl.Holds(i),h.Pos,h.Yaw,h.Pitch,h.Input);
             }
             if(!Busy)return;
-            for(int k=0;k<Most;k++)if(Strays[k].On && Strays[k].Seat<0)Slide(ref Strays[k],k,slope,dt);
+            Settle(slope);
             wait=Count>0?rest:wait-1;
         }
-        void Grab(int seat,F at)
-        {
-            int best=-1;float near=grab;
-            for(int k=0;k<Most;k++)
-            {
-                float d=(Strays[k].At-at).Length();
-                if(Strays[k].On && Strays[k].Seat<0 && Strays[k].Air==0 && d<near){best=k;near=d;}
-            }
-            if(best<0)return;
-            ref var s=ref Strays[best];
-            // The claws reach everything in front of a crab. Behind them it is harmless.
-            if(s.Crab && F.Dot(at-s.At,Way(s.Yaw))>.015f){Pinch(ref s,seat);return;}
-            s.Seat=seat;s.Held=0;s.Speed=F.Zero;
-        }
-        void Pinch(ref Stray s,int seat)
-        {
-            nip[seat]=nipTicks;s.Seat=-1;
-            s.At=Inside(s.At);s.Speed=-Way(s.Yaw)*.8f; // It backs away.
-        }
-        void Carry(ref Stray s,int seat,bool down)
-        {
-            if(down)
-            {
-                s.At=hand[seat].Value;
-                if(++s.Held>patience && s.Crab)Pinch(ref s,seat);
-                return;
-            }
-            // Let go. A quick hand throws it. Past the rim it goes over in any case.
-            s.Seat=-1;
-            s.Speed=speed[seat].Length()>4?F.Normalize(speed[seat])*4:speed[seat];
-            if(s.At.X<Left || s.Speed.Length()>=flick)s.Air=flight;
-            else {s.At=Inside(s.At);s.Speed=F.Zero;}
-        }
-        void Slide(ref Stray s,int k,F slope,float dt)
-        {
-            if(s.Air>0)
-            {
-                if(s.At.X<Left)s.Speed.X=MathF.Min(s.Speed.X,-1.5f); // Clears the gap to the bulwark.
-                else s.Air--;
-                s.At+=s.Speed*dt;
-                if(s.At.X<sea)s.On=false;
-                else if(s.Air==0){s.At=Inside(s.At);s.Speed*=.3f;}
-                return;
-            }
-            F touch=default;float near=.45f; // The closest hand on the table, and how far a crab notices it.
-            foreach(var h in hand)if(h!=null && (h.Value-s.At).Length()<near){touch=h.Value-s.At;near=touch.Length();}
-            if(s.Crab && near<.45f) // A crab turns its claws toward a hand, so be quick or come from behind.
-            {
-                float turn=MathF.IEEERemainder(MathF.Atan2(touch.X,touch.Y)-s.Yaw,2*MathF.PI);
-                s.Yaw=MathF.IEEERemainder(s.Yaw+Math.Clamp(turn,-1.1f*dt,1.1f*dt),2*MathF.PI);
-            }
-            if(!s.Crab && (clock+k*37)%90==0) // A fish flops.
-            {
-                s.Yaw=MathF.IEEERemainder(s.Yaw+1.9f,2*MathF.PI);s.Speed+=Way(s.Yaw)*.7f;
-            }
-            if(slope.Length()>1.2f)s.Speed+=slope*dt; // Holds on up to about seven degrees.
-            float v=s.Speed.Length(),slow=1.2f*dt;    // Friction.
-            s.Speed=v<=slow?F.Zero:s.Speed*(1-slow/v);
-            s.At=Inside(s.At+s.Speed*dt);
-        }
-        static F Way(float yaw)=>new F(MathF.Sin(yaw),MathF.Cos(yaw));
-        static F Inside(F p)=>new F(Math.Clamp(p.X,Left+.1f,Right-.1f),Math.Clamp(p.Y,Aft+.1f,Fore-.1f));
 
-        // ---- Packet: 3 bytes, and 6 for each stray still aboard. ----
-        internal void Write(BinaryWriter w)
-        {
-            int hurt=0; // One bit for each pinched crew slot.
-            for(int i=0;i<6;i++)if(nip[i]>0)hurt|=1<<i;
-            w.Write((byte)Scoops);w.Write((byte)hurt);w.Write((byte)Count);
-            for(int k=0;k<Most;k++)
-            {
-                var s=Strays[k];
-                if(!s.On)continue;
-                w.Write((byte)(k|(s.Crab?4:0)|(s.Air>0?8:0)|(s.Seat+1)<<4));
-                w.Write((short)MathF.Round(s.At.X*1000));w.Write((short)MathF.Round(s.At.Y*1000));w.Write((sbyte)MathF.Round(s.Yaw*40));
-            }
-        }
+        // ---- Packet: a byte for the scoops, then SortTable's. ----
+        internal void Write(BinaryWriter w){w.Write((byte)Scoops);Put(w);}
         // Throws InvalidDataException or EndOfStreamException when the packet is damaged.
         internal void Read(BinaryReader r)
         {
-            Scoops=r.ReadByte();int hurt=r.ReadByte(),left=r.ReadByte();
-            if(Scoops>HeronShip.PerBox || hurt>63 || left>Most)throw new InvalidDataException();
-            for(int i=0;i<6;i++)nip[i]=hurt>>i&1;
-            for(int n=0;n<left;n++)
-            {
-                int head=r.ReadByte(),k=head&3,seat=(head>>4)-1;
-                if(seat>5 || Strays[k].On)throw new InvalidDataException();
-                Strays[k]=new Stray{On=true,Crab=(head&4)!=0,Air=(head&8)>>3,Seat=seat,
-                    At=new F(r.ReadInt16()*.001f,r.ReadInt16()*.001f),Yaw=r.ReadSByte()/40f};
-            }
+            Scoops=r.ReadByte();
+            if(Scoops>HeronShip.PerBox)throw new InvalidDataException();
+            Take(r);
         }
     }
 }

@@ -107,7 +107,7 @@ Screen and network:
 | `SquidGuide.Find`, `Step` | SquidGuide.cs | The words in the middle of the screen with what E, R, G and X do, and the tip at the top right |
 | `squid`, `squidSeen`, `SquidNow` | SeaTrial.Squid.cs | The host's gear, the last state received, and that state when it belongs to this trip |
 | `squidPractice`, `HostSquidTrial` | SeaTrial.Squid.cs | The practice without a company, and starting it |
-| `SquidPracticeProtocol` = 286 | SeaTrial.cs | Network version of the practice. Provisional |
+| `SquidPracticeProtocol` = 295 | SeaTrial.cs | Network version of the practice. Provisional |
 | `SquidOrderRpc`, `SquidChangeRpc`, `SquidMotionRpc` | CrewPeer.cs | An order to the host, a state that must arrive, and one that may be lost |
 | `AtLamps` | SeaTrial.Squid.cs | This player has the lamps, so W, S, A and D do not walk |
 | `SquidSmoke` | PlayTests | Hosts the practice in the real scene: night, lamps, a line, and the rods and daylight back afterwards. Not run yet |

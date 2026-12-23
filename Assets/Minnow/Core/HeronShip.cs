@@ -207,6 +207,7 @@ namespace Minnow
             {
                 table.Load(Count(raw[0].Fish),raw[0].Crabs,raw[0].Strays,raw[0].Id);Plant.Revision++;
             }
+            Trawl.ShrimpNext=(sorted.Count>0?sorted[0].Kind:iced.Count>0?iced[0].Kind:default)==ShrimpGround.Kind;
             HeronHull.Bagged=Trawl.Landed;
             int next=0; // Crates falling from racks this tick took free places in the same order as the racks.
             for(int b=0;b<12;b++)
@@ -267,7 +268,7 @@ namespace Minnow
     // of about 450 bytes, up to 900 with a full bag of fish on deck. Every packet is complete, so a lost one needs no repair.
     public sealed class ShipPacket
     {
-        const byte layout=145;                        // Raise when the fields below or in HeronTrawl.Write change.
+        const byte layout=147;                        // Raise when the fields below or in HeronTrawl.Write change.
         public HeronWatch Plant {get;private set;}    // Null until the first packet.
         public int Epoch {get;private set;}=-1;       // Trial the packet belongs to, the same number as Snapshot.Epoch.
         public int InRing,Aboard,Booked,SchoolRange,SchoolBearing; // Same meaning as in HeronShip.
@@ -289,7 +290,7 @@ namespace Minnow
             byte[] plant=HeronWire.Write(s.Plant,0),data=new byte[header+trawl.Length+plant.Length];
             BitConverter.GetBytes(epoch).CopyTo(data,0);
             data[4]=(byte)s.InRing;data[5]=(byte)s.Aboard;data[6]=(byte)s.Booked;
-            data[7]=(byte)((s.Tripped?1:0)|(s.Escaped?2:0));
+            data[7]=(byte)((s.Tripped?1:0)|(s.Escaped?2:0)|(s.Trawl.ShrimpNext?4:0));
             BitConverter.GetBytes((ushort)s.SchoolRange).CopyTo(data,8);
             BitConverter.GetBytes((ushort)s.SchoolBearing).CopyTo(data,10);
             data[12]=layout;
@@ -310,7 +311,7 @@ namespace Minnow
             {
                 next=HeronWire.Read(data.AsSpan(split).ToArray(),out _,true);
                 var trawl=new MemoryStream(data,header,split-header);
-                next.Trawl=HeronTrawl.Read(new BinaryReader(trawl));
+                next.Trawl=HeronTrawl.Read(new BinaryReader(trawl));next.Trawl.ShrimpNext=(data[7]&4)!=0;
                 if(trawl.Position!=trawl.Length)return false;
             }
             catch(Exception e) when(e is IOException || e is InvalidDataException){return false;} // The second is not an IOException.
