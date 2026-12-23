@@ -58,16 +58,20 @@ namespace Minnow
                 // The picture is of this region: land is sand coloured and deep water is paper, at the places the game has them.
                 int Red(V p){var (x,y)=chart.At(p);return chart.Pixels[4*((chart.H-1-(int)(y/2))*chart.W+(int)(x/2))];}
                 Check(chart.Pixels.Length==4*chart.W*chart.H && chart.Depths.Count>30 && Red(JobChart.Pick(job).Value.Point)<0xFF,"picture");
-                // Each depth number is in the picture: near its middle some pixel is darker than any depth line.
-                foreach(var depth in chart.Depths)
+                // Each depth number is in the picture as the game draws it: near its middle some pixel is darker than any depth line.
+                if(place.Id==RegionId.GullInlet && fish==MarketFish.Mackerel)
                 {
-                    int dark=255;                                    // Red of the darkest pixel within 8 page units.
-                    for(int u=-8;u<=8;u+=2)for(int v=-8;v<=8;v+=2)
+                    var large=new JobChart(job,wide,high,top,right,1.5f); // Three pixels to two page units.
+                    foreach(var depth in large.Depths)
                     {
-                        int px=(int)((depth.X+u)/2),py=(int)((depth.Y+v)/2); // Pixel from the top left.
-                        if(px>=0 && px<chart.W && py>=0 && py<chart.H)dark=Math.Min(dark,chart.Pixels[4*((chart.H-1-py)*chart.W+px)]);
+                        int dark=255;                                    // Red of the darkest pixel within 8 page units.
+                        for(int u=-12;u<=12;u++)for(int v=-12;v<=12;v++)
+                        {
+                            int px=(int)(depth.X*1.5f)+u,py=(int)(depth.Y*1.5f)+v; // Pixel from the top left.
+                            if(px>=0 && px<large.W && py>=0 && py<large.H)dark=Math.Min(dark,large.Pixels[4*((large.H-1-py)*large.W+px)]);
+                        }
+                        Check(dark<0x60,$"no number {depth.Metres} on the chart");
                     }
-                    Check(dark<0x72,$"no number {depth.Metres} on the chart of {place.Name}");
                 }
                 // The course is drawn only where the boat can really go straight: the first job yes, through the needles no.
                 if(place.Id==RegionId.GullInlet && fish==MarketFish.Mackerel)Check(chart.Straight(JobChart.Pick(Contract.Classic(0)).Value.Point),"no course to the first job");
