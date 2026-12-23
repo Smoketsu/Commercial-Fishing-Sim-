@@ -62,7 +62,7 @@ namespace Minnow
                 if(place.Id==RegionId.GullInlet && fish==MarketFish.Mackerel)
                 {
                     var large=new JobChart(job,wide,high,top,right,1.5f); // Three pixels to two page units.
-                    foreach(var depth in large.Depths)
+                    foreach(var depth in large.Depths.Where(d=>d.X<wide-10 && d.Y<high-10)) // The last row and column can be off the page.
                     {
                         int dark=255;                                    // Red of the darkest pixel within 8 page units.
                         for(int u=-12;u<=12;u++)for(int v=-12;v<=12;v++)
