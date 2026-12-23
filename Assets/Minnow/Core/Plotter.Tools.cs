@@ -106,8 +106,8 @@ namespace Minnow
             bool urgent=alert!=null && !pier;
             Text(urgent?alert:Notice??advice,38,581,16,urgent||Notice==null&&!clear?Hot:Notice!=null?Amber:Teal,680);
             int spare=seconds-(int)Ceiling(all/cruise)-15; // Seconds left after the route, the run home and docking.
-            string trip=r.Count==0?"NO MARKERS":$"{r.Count} MARKER{(r.Count==1?"":"S")}   {length:F0} M";
-            string home=pier||seconds<0?"":!back?"   /   LAND BETWEEN THE LAST MARKER AND HOME":
+            string trip=r.Count==0?"NO MARKERS":$"{r.Count} MARKER{(r.Count==1?"":"S")}{(clear?$"   {length:F0} M":"")}"; // A blocked route has no true length.
+            string home=pier||!clear||seconds<0&&back?"":!back?(r.Count==0?"   /   LAND ON THE WAY HOME":"   /   LAND BETWEEN THE LAST MARKER AND HOME"):
                 spare<0?$"   /   HOME {-spare} S TOO LATE":$"   /   HOME WITH {spare} S TO SPARE";
             Text(trip+home,38,609,15,home!=""&&(!back||spare<120)?Hot:Chalk,680);
             foreach(var b in buttons)

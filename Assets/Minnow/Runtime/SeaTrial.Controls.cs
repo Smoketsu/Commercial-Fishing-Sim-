@@ -170,6 +170,7 @@ namespace Minnow
                 cmd.Panel=1;if(k.qKey.isPressed)cmd.Keys|=Buttons.Brace;
                 jump=false;return cmd;
             }
+            if(chartOpen)return cmd; // Closing. The click that closed it must not reach the deck.
             if (k!=null && Application.isFocused && !menu && !wheel && (ScreenState==PortView.Sailing || Walking))
             {
                 cmd.Panel=(byte)(k.bKey.isPressed ? 2:k.nKey.isPressed && !HasChart(latest.Get(Me)) ? 1:0);

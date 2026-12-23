@@ -31,7 +31,7 @@ A red line crosses land. Drag it around. The chart also says how much time is le
 
 1. Steer toward diving birds at 5 knots or less. The sonar looks forward from the bow and sees wider when you are slow.
 2. Keep the fish in the sonar for three seconds, until the chart names them. **Next fish** (Tab) picks another school.
-3. **Mark fish** (F, or tap the middle mouse button) puts a flag on the chart and in the world for everyone. It stays where the fish were and shows how long ago that was.
+3. **Mark fish** (F, or tap the middle mouse button) puts a flag on the chart and in the world for everyone. It stays where the fish were and shows how long ago that was. In the world it goes away after two minutes, or when land hides it.
 4. To meet a moving school, travel at least 12 m and look at the same fish again, nine seconds or more after the first time. **Meet fish** (I) then replaces the route with one marker where they should be when you get there. The boat has to be moving.
 
 If two schools cross, look from another side.

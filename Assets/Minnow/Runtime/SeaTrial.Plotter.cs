@@ -29,17 +29,17 @@ namespace Minnow
         V grabbed;             // World point under the mouse when it was pressed.
         Vector2 chartPressedAt;// Screen pixel it was pressed at.
         float noticeUntil;     // Time the answer on the chart goes away.
-        int plannedRevision;   // Chart revision once every change sent so far has arrived.
-        float plannedUntil;    // Time to stop waiting for them and show the host's chart as it is.
+        readonly PlotQueue orders=new PlotQueue(); // This player's changes the host has not answered yet.
+        PlotState Seen=>orders.Show(plot); // The chart with those changes on it.
+        V grabOffset;          // From the mouse to the middle of the marker it took hold of.
+        bool markShown;        // The shared fish is fresh and no land hides it.
         int sentPlot,sentPlotLease; // Last chart the host sent out.
         bool following=true;
         public void ReceivePlot(PlotPacket packet)
         {
             if(latest.DayClock<0 || latest.RecoveryClock.Active ||
                 !packet.State.NewerThan(plot,latest.Epoch))return;
-            var route=plot.Route;plot=packet.State;
-            // Keep showing the player's own markers until the host has answered.
-            if(Time.unscaledTime<plannedUntil && plot.Revision<plannedRevision)plot.Route=route;
+            plot=packet.State;
         }
         public void ChangePlot(ulong who,PlotChange change)
         {
@@ -60,20 +60,21 @@ namespace Minnow
         void Submit(Plot action,int index=0,V point=default)
         {
             if(!chartOpen||plot.Epoch!=latest.Epoch||plot.Lease==0)return;
-            // Count changes still on their way, so quick clicks are not turned down. The wait isn't renewed by more
-            // clicks: if the host turned one down, the count would stay wrong for as long as the player kept clicking.
-            bool waiting=Time.unscaledTime<plannedUntil && plot.Revision<plannedRevision;
-            int revision=waiting?plannedRevision:plot.Revision;
-            plannedRevision=revision+1;
-            if(!waiting)plannedUntil=Time.unscaledTime+.6f;
-            local.PlotChangeRpc(new PlotChange{Action=action,Epoch=plot.Epoch,Revision=revision,
-                Index=index,Lease=plot.Lease,Point=point,Number=action==Plot.Select?plot.At(index).Number:plot.Focus.Number});
-            plot.Route.Change(action,index,point);
+            orders.Add(new ChartOrder{Action=action,Index=index,Point=point,
+                Number=action==Plot.Select?plot.At(index).Number:Seen.Focus.Number},plot);
+            SendOrders();
             refreshChart=0;
+        }
+        // Sends the next change once the host has answered the last one.
+        void SendOrders()
+        {
+            if(orders.Next(plot,Time.unscaledTime,out var o))
+                local.PlotChangeRpc(new PlotChange{Action=o.Action,Epoch=plot.Epoch,Revision=plot.Revision,
+                    Index=o.Index,Lease=plot.Lease,Point=o.Point,Number=o.Number});
         }
         void ClearChart()
         {
-            chart=null;plot=default;releaseButtons=chartOpen=chartWanted=reviewing=false;plannedUntil=0;movingNode=-1;chartEpoch=-1;
+            chart=null;plot=default;releaseButtons=chartOpen=chartWanted=reviewing=false;orders.Clear();movingNode=-1;chartEpoch=-1;
             if(deskScreen)Destroy(deskScreen.gameObject);
             if(chartGlass)Destroy(chartGlass);
             if(screen)Destroy(screen);
@@ -100,7 +101,7 @@ namespace Minnow
         // action, index, point: as in Course.Change.
         void Ask(Plot action,int index=0,V point=default)
         {
-            chart.Notice=Plotter.Why(action,plot,latest.Hull);
+            chart.Notice=Plotter.Why(action,Seen,latest.Hull);
             noticeUntil=Time.unscaledTime+3;refreshChart=0;
             if(chart.Notice==null)Submit(action,index,point);
         }
@@ -121,7 +122,7 @@ namespace Minnow
                 case ChartTool.Clear when !look:Ask(Plot.Clear);break;
                 case ChartTool.Mark when !look:Ask(Plot.Mark);break;
                 case ChartTool.Meet when !look:Ask(Plot.Lead);break;
-                case ChartTool.Next when !look && plot.NextFish()>=0:Submit(Plot.Select,plot.NextFish());break;
+                case ChartTool.Next when !look && Seen.NextFish()>=0:Submit(Plot.Select,Seen.NextFish());break;
             }
         }
         // times: how much closer, below 1 for wider. x, y: chart pixel that stays where it is.
@@ -129,7 +130,12 @@ namespace Minnow
         {
             V before=chart.World(x,y);
             chart.Zoom=Mathf.Clamp(chart.Zoom*times,.18f,9);
-            chart.Center+=before-chart.World(x,y);following=false;refreshChart=0;
+            chart.Center+=before-chart.World(x,y);following=false;refreshChart=0;ClampChart();
+        }
+        void ClampChart() // Keeps the middle of the chart near the water.
+        {
+            chart.Center.X=Mathf.Clamp(chart.Center.X,-1600,1900);
+            chart.Center.Z=Mathf.Clamp(chart.Center.Z,-1800,1800);
         }
         void PlotInput(Keyboard k,Mouse m)
         {
@@ -154,35 +160,36 @@ namespace Minnow
             if(tool!=chart.Hover){chart.Hover=tool;refreshChart=0;}
             if(over && m.scroll.ReadValue().y!=0)ZoomChart(m.scroll.ReadValue().y>0?1.28f:.78125f,x,y);
             bool left=m.leftButton.wasPressedThisFrame,right=m.rightButton.wasPressedThisFrame;
+            var route=Seen.Route; // Markers as the player sees them.
             if(left && tool!=ChartTool.None)UseTool(tool);
             else if(over && (left || right) && movingNode==-1)
             {
-                int marker=fixedPlan?-1:chart.Pick(plot.Route,x,y); // Marker under the mouse.
-                int leg=fixedPlan || marker>=0 || right?-1:chart.PickLeg(plot.Route,latest.Hull.Origin,x,y); // Leg under it.
+                int marker=fixedPlan?-1:chart.Pick(route,x,y); // Marker under the mouse.
+                int leg=fixedPlan || marker>=0 || right?-1:chart.PickLeg(route,latest.Hull.Origin,x,y); // Leg under it.
                 if(right && marker>=0)Ask(Plot.Drop,marker);
-                else if(marker>=0)movingNode=marker;
-                else if(leg>=0 && Plotter.Why(Plot.Insert,plot,latest.Hull)==null){movingNode=-3;insertAt=leg;}
-                else {movingNode=-2;dragged=right;grabbed=chart.World(x,y);chartPressedAt=mouse;}
-                dragPoint=chart.World(x,y);dragCount=plot.Route.Count;dragArrived=plot.Route.Arrived;
+                else if(marker>=0){movingNode=marker;dragged=false;}
+                else if(leg>=0 && route.Count>=5)Ask(Plot.Insert,leg); // Full. This only shows why.
+                else if(leg>=0){movingNode=-3;insertAt=leg;dragged=false;}
+                else {movingNode=-2;dragged=right;}
+                grabbed=chart.World(x,y);chartPressedAt=mouse;grabOffset=marker>=0?route.At(marker)-grabbed:V.Zero;
+                dragCount=route.Count;dragArrived=route.Arrived;
             }
             // Reaching or removing a marker renumbers the rest. Drop the drag, so it can't change the wrong one.
-            if(movingNode!=-2 && (plot.Route.Count!=dragCount || plot.Route.Arrived!=dragArrived))movingNode=-1;
+            if(movingNode!=-2 && (route.Count!=dragCount || route.Arrived!=dragArrived))movingNode=-1;
             if(movingNode==-1)return;
+            dragged|=(mouse-chartPressedAt).sqrMagnitude>36; // More than 6 pixels. Less is a click.
             if(movingNode==-2)
             {
                 // Press and move drags the chart. Press and let go sets a marker.
-                dragged|=(mouse-chartPressedAt).sqrMagnitude>36;
                 if(dragged && m.delta.ReadValue()!=Vector2.zero)
                 {
-                    chart.Center+=grabbed-chart.World(x,y);following=false;refreshChart=0;
-                    chart.Center.X=Mathf.Clamp(chart.Center.X,-1600,1900);
-                    chart.Center.Z=Mathf.Clamp(chart.Center.Z,-1800,1800);
+                    chart.Center+=grabbed-chart.World(x,y);following=false;refreshChart=0;ClampChart();
                 }
             }
-            else dragPoint=chart.World(x,y);
+            else dragPoint=chart.World(x,y)+grabOffset;
             if(m.leftButton.isPressed || m.rightButton.isPressed)return;
             if(movingNode==-2){if(!dragged && !fixedPlan)Ask(Plot.Add,0,grabbed);}
-            else if(over && !fixedPlan)Ask(movingNode==-3?Plot.Insert:Plot.Revise,movingNode==-3?insertAt:movingNode,dragPoint);
+            else if(over && dragged && !fixedPlan)Ask(movingNode==-3?Plot.Insert:Plot.Revise,movingNode==-3?insertAt:movingNode,dragPoint);
             movingNode=-1;refreshChart=0;
         }
         // N opens and closes the chart at the table. Esc and the button on the chart close it too.
@@ -202,7 +209,7 @@ namespace Minnow
                 latest.Panel.Navigator>0 && latest.At(latest.Panel.Navigator-1).Id==Me;
             if(active!=chartOpen)
             {
-                chartOpen=active;movingNode=-1;wheel=false;CancelPass();EndGrip();jump=false;saleHeld=0;
+                chartOpen=active;orders.Clear();movingNode=-1;wheel=false;CancelPass();EndGrip();jump=false;saleHeld=0;
                 refreshChart=0;
                 if(active){releaseButtons=false;Unlock();}
                 else {Lock();releaseButtons=true;}
@@ -217,6 +224,7 @@ namespace Minnow
                 releaseButtons=false;
                 return false;
             }
+            SendOrders();
             if(!OrderInput(m,self))PlotInput(k,m);
             return true;
         }
@@ -260,10 +268,10 @@ namespace Minnow
             {
                 if(following && Inlet.Range(chart.Center,pose.Origin)*chart.Zoom>185)
                     chart.Center=Fishery.Flat(pose.Origin);
-                var p=plot.Epoch==latest.Epoch&&!reviewing?plot:default;
+                var p=plot.Epoch==latest.Epoch&&!reviewing?Seen:default;
                 if(p.Cone==0){p.Cone=64;p.Reach=120;}
-                if(movingNode>=0 && movingNode<p.Route.Count)p.Route.Put(movingNode,dragPoint);
-                if(movingNode==-3)p.Route.Insert(insertAt,dragPoint);
+                if(dragged && movingNode>=0 && movingNode<p.Route.Count)p.Route.Put(movingNode,dragPoint);
+                if(dragged && movingNode==-3)p.Route.Insert(insertAt,dragPoint);
                 if(Time.unscaledTime>noticeUntil)chart.Notice=null;
                 string alert=reviewing?"PIER PREVIEW   /   ESC CLOSE":latest.Risk.Water.Alarm?"BILGE ALARM":
                     latest.Risk.Alert?"SQUALL. HOLD Q TO BRACE":null;
@@ -302,6 +310,7 @@ namespace Minnow
         {
             var f=latest.Hull;var r=plot.Route;
             courseLine=null;courseWarns=false;
+            markShown=plot.MarkNumber>0 && plot.Tick-plot.MarkTick<=6000 && Leg(f.Origin,plot.Mark);
             if(r.Arrived!=0 && plot.Tick-r.Arrived<120)courseLine="Marker reached";
             else if(r.Count>0)
             {
@@ -309,9 +318,12 @@ namespace Minnow
                 float turn=Danger.Delta(Bearing(offset),f.Heading); // Degrees to turn. Below 0 is left.
                 courseLine=$"Marker 1    {Fishery.Flat(offset).Length():F0} m    "+
                     (Mathf.Abs(turn)<4?"Straight ahead":$"{(turn<0?"Left":"Right")} {Mathf.Abs(turn):F0}°");
-                if(!Leg(f.Origin,r.A)){courseLine+="    Land in the way";courseWarns=true;}
+                if(!Leg(f.Origin,r.A)){courseLine+="    Land in the way";courseWarns=true;return;}
+                if(!r.Length(f.Origin,out _,false)){courseLine+="    Land after a later marker";courseWarns=true;return;}
             }
-            if(latest.DayClock<=0 || !r.Length(f.Origin,out float distance,true))return;
+            if(latest.DayClock<=0)return;
+            if(!r.Length(f.Origin,out float distance,true))
+            {courseLine=(courseLine==null?"":courseLine+"    ")+"Land on the way home";courseWarns=true;return;}
             float speed=Course.Cruise(f,latest.Panel.Red!=0,latest.Sea,latest.Fishing.Hold.Total+(board?.LoadCount??0));
             int spare=latest.DayClock/50-Mathf.CeilToInt(distance/speed)-15; // Seconds left after the route, the run home and docking.
             if(spare>120)return;
@@ -340,7 +352,7 @@ namespace Minnow
                 if(i>0 && (seen.z<=0 || seen.x<0 || seen.x>1 || seen.y<0 || seen.y>1))continue;
                 PinWorld(at,$"Marker {i+1} · {Inlet.Range(boat,r.At(i)):F0} m",seaGlass);
             }
-            if(plot.MarkNumber>0)
+            if(markShown && plot.MarkNumber>0)
                 PinWorld(plot.Mark.U()+Vector3.up*1.4f,$"Fish {plot.MarkNumber} · {(plot.Tick-plot.MarkTick)/50}s ago",honey);
         }
     }

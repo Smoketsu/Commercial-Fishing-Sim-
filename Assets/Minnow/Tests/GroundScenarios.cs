@@ -153,6 +153,39 @@ namespace Minnow
             var fresh=new Plotter(new byte[48*60*44]){Center=At(300,300),Zoom=1};fresh.Draw(f,plan,600,false,0,0);
             Check(((ReadOnlySpan<byte>)chart.Pixels).SequenceEqual(fresh.Pixels),"dragged chart");
         }
+        // A guest's quick changes, with an answer from the host only every few steps.
+        static void ChartQueue()
+        {
+            var host=new Navigator();var f=NavHull(At(300,263));var pop=Pool();
+            void Scan(Frame at,ulong who){pop.Advance(V.Zero,0,0);host.Scan(pop,at,who,0,0,0);}
+            Scan(f,1);
+            var queue=new PlotQueue();var view=host.Display; // view: the host's chart as the guest last got it.
+            float now=0;bool under=false;ChartOrder next=default; // under: next is on its way to the host.
+            void Ask(Plot a,int i=0,V p=default)=>queue.Add(new ChartOrder{Action=a,Index=i,Point=p},view);
+            void Send(){if(queue.Next(view,now,out var o)){next=o;under=true;}}
+            bool Land(){under=false;return host.Edit(next.Action,next.Index,next.Point,view.Revision,view.Lease,next.Number,f);}
+            void Settle(){for(int i=0;i<12;i++){Send();if(under)Land();view=host.Display;now+=.1f;}}
+            V a=At(300,330),b=At(400,330),c=At(350,400);
+            Ask(Plot.Add,0,a);Ask(Plot.Add,0,b);Ask(Plot.Insert,1,c);
+            Check(queue.Show(view).Route.Count==3 && view.Route.Count==0,"shown at once");
+            Settle();
+            Check(view.Route.Count==3 && view.Route.B==c && queue.Show(view).Route.Equals(view.Route),"quick changes in order");
+            // Marker 1 is reached while a change that names a marker is under way. It must not hit another one.
+            Ask(Plot.Drop,1);Ask(Plot.Drop,0);Ask(Plot.Add,0,a);Send();
+            Scan(NavHull(a),1);Check(host.Display.Route.Count==2 && !Land(),"reached first");
+            view=host.Display;Settle();
+            Check(view.Route.Count==3 && view.Route.A==c && view.Route.B==b && view.Route.C==a,"later marker kept, new one sent");
+            // The same for a change that doesn't name one. It is sent again.
+            Ask(Plot.Add,0,b);Send();Scan(NavHull(c),1);Check(!Land(),"turned down");
+            view=host.Display;Settle();Check(view.Route.Count==3 && view.Route.C==b,"sent again");
+            Ask(Plot.Clear);Check(queue.Show(view).Route.Count==0,"clear shown at once");
+            Ask(Plot.Add,0,a);Settle();Check(view.Route.Count==1 && view.Route.A==a,"clear, then a marker");
+            // No answer, and someone else at the chart.
+            Ask(Plot.Add,0,b);Send();under=false;now+=PlotQueue.Patience;Send();
+            Check(!under && queue.Show(view).Route.Count==1,"gave up");
+            Ask(Plot.Add,0,b);Scan(f,2);view=host.Display;Send();
+            Check(!under && queue.Show(view).Route.Count==1,"lost the chart");
+        }
         static void DynamicRail()
         {
             var w=new Watch();w.Join(1);w.Join(2);w.EnableGrounds(83);
