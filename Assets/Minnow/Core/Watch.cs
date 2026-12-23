@@ -298,11 +298,12 @@ namespace Minnow
                 if (Line.Point.Y<=sea.Height(Line.Point))
                 {
                     if (Deck.Supported(f.Local(Line.Point))) {Line=default;return;}
-                    Line.State=RingMode.Floating;
+                    // fell: where it came down. wet: the open water the shore code finds for it. Past 32 m it comes back by itself.
+                    V fell=Line.Point,wet=InletShore.Water(fell,BuyerQuay);
+                    Line.State=V.Distance(fell,end)>32?RingMode.Returning:RingMode.Floating;
                     // Come down on a pier, shore or island, it would float underneath or come out on the far side, out of the swimmer's reach.
-                    // Draw it toward the ladder to the first open water. In water close to a shore, Water below moves it enough.
-                    V fell=Line.Point;
-                    if(!InletShore.Open(fell,BuyerQuay,0))
+                    // Draw it toward the ladder to the first open water. With open water within half a metre, Water below moves it enough.
+                    if(!InletShore.Open(fell,BuyerQuay,0) && !(InletShore.Open(wet,BuyerQuay) && V.Distance(fell,wet)<.5f))
                         for(int i=1;i<=100 && !InletShore.Open(Line.Point,BuyerQuay);i++)Line.Point=V.Lerp(fell,end,i/100f); // At most .32 m a step.
                 }
             }
