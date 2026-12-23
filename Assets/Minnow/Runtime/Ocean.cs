@@ -277,7 +277,7 @@ namespace Minnow
         }
         void SetLighting(int weather,bool cut)=>
             Light(weather==0 ? 72000:weather==1 ? 30000:11500,weather==0 ? new Color(1,.92f,.78f):new Color(.73f,.82f,1),
-                weather==2 ? 8.2f:weather==1 ? 9.4f:10,weather==2 ? 1:0,1f/(weather==0 ? 2100:weather==1 ? 370:85),cut,true);
+                weather==2 ? 8.2f:weather==1 ? 9.4f:10,weather==2 ? 1:weather==1 ? StormLight.Middle:0,1f/(weather==0 ? 2100:weather==1 ? 370:85),cut,true);
         public float Height(V world)=>Project(world,true);
         // Visual markers must not inflate the host simulation query counters.
         public float DisplayHeight(V world)=>Project(world,false);

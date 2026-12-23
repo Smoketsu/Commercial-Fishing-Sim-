@@ -18,8 +18,8 @@ namespace Minnow
         bool interacts,overridden;
         int skyType;
         float previousExposure;
-        float seenEV,seenAt;    // Sky EV at the last call, and the game time it last changed.
-        float drawnEV,nextDraw; // Sky EV the reflections were last asked to match, and the earliest game time to ask again.
+        float seenLight,seenAt;    // Sky brightness in stops at the last call, and the game time it last changed.
+        float drawnLight,nextDraw; // Brightness the reflections were last asked to match, and the earliest game time to ask again.
         bool exposureOverride;
 
         public void Show(Ocean ocean,float seconds)
@@ -56,10 +56,12 @@ namespace Minnow
             sky.colorSaturation.Override(1-.75f*StormLight.Cover(ev)); // Gray under cloud.
             // Reflections and ambient light follow every 8 s, which shows as steps while a storm comes or goes.
             // So refresh once for every visible step in the sky, and once more when it has settled.
-            if(ev!=seenEV){seenEV=ev;seenAt=Time.time;}
-            float moved=Mathf.Abs(ev-drawnEV); // EV the reflections are behind.
-            bool draw=Time.time>=nextDraw && (moved>.02f || moved>0 && Time.time-seenAt>.5f);
-            if(draw){drawnEV=ev;nextDraw=Time.time+.1f;}
+            // The sun lights this sky, so count its stops too: two kinds of weather can share a sky EV.
+            float light=ev+Mathf.Log(Mathf.Max(1,sun.intensity),2); // Sky brightness in stops.
+            if(light!=seenLight){seenLight=light;seenAt=Time.time;}
+            float moved=Mathf.Abs(light-drawnLight); // Stops the reflections are behind.
+            bool draw=Time.time>=nextDraw && (moved>.07f || moved>0 && Time.time-seenAt>.5f);
+            if(draw){drawnLight=light;nextDraw=Time.time+.1f;}
             sky.updatePeriod.Override(8f);
             if(draw && RenderPipelineManager.currentPipeline is HDRenderPipeline pipeline)pipeline.RequestSkyEnvironmentUpdate();
         }

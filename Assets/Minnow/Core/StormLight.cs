@@ -13,6 +13,9 @@ namespace Minnow
             return 2.1f*MathF.Log(72000f/lux)/MathF.Log(72000f/11500f);
         }
 
+        // The middle weather's sun, 30,000 lux, as a storm strength, so the camera opens up for it as well.
+        public const float Middle=(72000f-30000f)/60500f;
+
         // Lift only deep cloud. The stock gradient is 8.2 EV at full rain.
         public static float Overcast(float sky)=>sky+.64f*MathF.Max(0,9.45f-sky);
 
