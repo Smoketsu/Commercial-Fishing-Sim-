@@ -542,6 +542,20 @@ def QuayCrane():
     words("SWL 1.0 t", 0x20282a, [house], 1.12, 0, .17)
 
 
+def dialface(base, y, z):
+    """A copy of a surface with 24 tick marks painted flat round a dial that faces +x. base: the surface. y, z: middle of the dial."""
+    p = Paint("dial ticks", base)
+    slot = p.shader.inputs["Base Color"]
+    up, side = p.z - y, p.y * -1.0 - z                       # metres from the middle
+    r = (up * up + side * side).op("SQRT")
+    turn = side.op("ARCTAN2", up) * (24 / math.tau) + 24.5   # one unit per mark, whole halfway between two
+    off = (turn.op("FRACT") - .5).op("ABSOLUTE") * r * (math.tau / 24)                   # metres from the nearest mark's line
+    long_ = ((turn.op("FLOOR") * (1 / 6)).op("FRACT")).op("LESS_THAN", .08)              # 1 at every sixth mark
+    ink = off.op("LESS_THAN", .0026) * r.op("LESS_THAN", .156) * r.op("GREATER_THAN", .144 - long_ * .02)
+    put(p.t, slot, p.mix(Value(p.t, slot.links[0].from_socket), hue(0x1c2224), ink))
+    return p.m
+
+
 def QuayScale():
     """Platform scale with a roller table and a dial post. Origin: deck under the platform's middle."""
     frame, zinc = steel(0x3f5558, .5, .8), steel(None, .35, .5, True)
@@ -564,12 +578,8 @@ def QuayScale():
     turned(frame, (post[0], 0, post[1]), [(.12, 0), (.12, .02), (.042, .03), (.042, 1.12), (0, 1.13)], 14)
     box(white, -.765, 1.32, .69, .2, .42, .58, .03)
     turned(white, (-.68, 1.32, .69), [(.2, 0), (.2, .022), (.182, .024)], 28, "x")
-    dial = turned(plain(0xf0ead7, .3, 8, .0002, .15), (-.655, 1.32, .69), [(.18, 0), (0, .003)], 28, "x")
+    dial = turned(dialface(plain(0xf0ead7, .3, 8, .0002, .15), 1.32, .69), (-.655, 1.32, .69), [(.18, 0), (0, .003)], 28, "x")
     ink = plain(0x1c2224, .5, 20, .0002, .1, "ink")
-    for i in range(24):
-        t = i * math.tau / 24
-        r = .15 if i % 6 else .14
-        box(ink, -.6495, 1.32 + r * math.cos(t), .69 + r * math.sin(t), .002, .012 if i % 6 else .032, .005, 0, (math.degrees(t), "x"))
     box(plain(0xb23a2a, .5, 10), -.647, 1.375, .725, .003, .15, .008, 0, (33, "x"))
     turned(ink, (-.65, 1.32, .69), [(.014, 0), (.014, .007), (0, .008)], 10, "x")
     words("KG", 0x1c2224, [dial], 1.265, .69, .03, worn=0)
@@ -986,11 +996,32 @@ def QuayHook():
 
 # ---------------------------------------------------------------- around the quay
 
+def striped(base, code, bands):
+    """A copy of a finished surface with level bands painted flat into its colour. It adds no geometry.
+
+    base: the surface. code: paint colour. bands: (low, high) heights in metres above the origin of the whole model, for a box() too.
+    """
+    name = f"{base.name} striped {code:x} {bands}"[:60]
+    if name in Paint.made:
+        return Paint.made[name]
+    p = Paint(name, base)
+    slot = p.shader.inputs["Base Color"]
+    under = Value(p.t, slot.links[0].from_socket)
+    colour = p.gain(hue(code), .8 + p.noise(5, own=False, detail=6) * .34)
+    height = p.z + (p.noise(30, own=False) - .5) * .004      # brushed edge
+    worn = p.noise(9, own=False, detail=9).ramp(.70, .64)    # 1 where the paint still holds
+    on = under
+    for low, high in bands:
+        on = p.mix(on, colour, height.op("GREATER_THAN", low) * height.op("LESS_THAN", high) * worn)
+    put(p.t, slot, on)
+    Paint.made[name] = p.m
+    return p.m
+
+
 def marker(coat, band):
     """Moored can buoy at a corner of the berth. Origin: the water. Lamp at 1.65."""
-    skin, stripe, iron = steel(coat, .32, .8, rough=.5, name="marker"), steel(band, .3, .7, name="band"), steel(None, .75, .9)
-    turned(skin, (0, -.72, 0), [(.3, 0), (.37, .05), (.385, .12), (.385, 1.0), (.37, 1.02), (.37, 1.05), (.385, 1.07), (.385, 1.52)], 28)
-    turned(stripe, (0, .8, 0), [(.385, 0), (.388, .005), (.388, .235), (.385, .24)], 28)
+    skin, iron = steel(coat, .32, .8, rough=.5, name="marker"), steel(None, .75, .9)
+    turned(striped(skin, band, ((.8, 1.04),)), (0, -.72, 0), [(.3, 0), (.37, .05), (.385, .12), (.385, 1.0), (.37, 1.02), (.37, 1.05), (.385, 1.07), (.385, 1.76)], 28)
     turned(skin, (0, 1.04, 0), [(.385, 0), (.385, .3), (.36, .35), (.2, .38), (0, .385)], 28)
     turned(plain(0x3c4425, .9, 50, .004), (0, -.03, 0), [(.386, 0), (.394, .03), (.392, .1), (.386, .14)], 28)     # weed at the water line
     for i in range(3):                                       # cage round the lamp
@@ -1041,7 +1072,7 @@ def MossBoat():
             mesh("end", [at(-x0, y0, z), at(x0, y0, z), at(x1, y1, z), at(-x1, y1, z)], [(0, 1, 2, 3)], material, out=(0, 0, end * way))
     band(wood("z", paint=0x4a2620, worn=.35), -1, .02, 3)
     band(wood("z", paint=0x20584d, worn=.22), .02, .84, 5)
-    band(wood("z", paint=WHITE, worn=.3), .84, .94, 1, .004)
+    band(wood("z", paint=WHITE, worn=.3), .84, .94, 1)
     band(wood("z", paint=0x2a6a5c, worn=.3), .94, 1.225, 2)
     band(wood("z", paint=WHITE, worn=.35), .5, 1.225, 3, -.05, -1)               # inside of the bulwark
     cap, deck = wood("z", light=0xb58f62, dark=0x5f452e, rough=.6), wood("z", **DECK)
@@ -1616,8 +1647,7 @@ def HeronLiftCase():
 def HeronMark():
     """Striped marker for the top of a deck post, .22 high. Origin: its underside, on the post's centre."""
     turned(steel(None, .4, .6, True), (0, -.05, 0), [(.036, 0), (.036, .05), (.05, .055)], 14)
-    for i in range(3):
-        turned(plain((0xdf5a24, 0xe9e5d6, 0xdf5a24)[i], .4, 16, .0004, .3, f"band {i}"), (0, i * .07, 0), [(.055, 0), (.058, .004), (.058, .066), (.055, .07)], 22)
+    turned(striped(plain(0xdf5a24, .4, 16, .0004, .3), 0xe9e5d6, ((.07, .14),)), (0, 0, 0), [(.055, 0), (.058, .004), (.058, .206), (.055, .21)], 22)
     turned(steel(None, .4, .6, True), (0, .21, 0), [(.06, 0), (.06, .008), (.03, .02), (0, .022)], 22)
 
 
@@ -1638,6 +1668,249 @@ def HeronFenderYellow():
     fender(0xe2a63c)
 
 
+# ---------------------------------------------------------------- the net's floats, and the Northbound's working deck
+
+def netfloat(code):
+    """Moulded foam float threaded on the net's top rope, .24 long. Origin: its middle. The rope runs north. code: foam colour."""
+    turned(plain(code, .7, 60, .0012, .5, f"foam {code:x}"), (0, 0, -.12),
+           [(.03, 0), (.052, .002), (.07, .014), (.083, .045), (.089, .09), (.089, .15), (.083, .195), (.07, .226), (.052, .238), (.03, .24)], 10, "z")
+
+
+def NetFloat():
+    netfloat(0xd9561f)
+
+
+def NetFloatYellow():
+    netfloat(0xe0a52e)
+
+
+HAUL, STOP = 0xd98a2a, 0xb0301f                              # the pot gear's amber, and the red of parts that stop or move
+
+
+def hazard():
+    """Amber enamel with slanting dark warning stripes, .23 m apart, along east."""
+    if "hazard" in Paint.made:
+        return Paint.made["hazard"]
+    p = Paint("hazard", steel(HAUL, .42, .8, name="haul"))
+    coat = p.shader.inputs["Base Color"]
+    under = Value(p.t, coat.links[0].from_socket)            # worn amber
+    stripe = ((p.x - p.z * .4) * (1 / .23)).op("FRACT").op("GREATER_THAN", .6) * p.noise(7, own=False, detail=8).ramp(.68, .6)
+    put(p.t, coat, p.mix(under, hue(0x1c2225), stripe))
+    Paint.made["hazard"] = p.m
+    return p.m
+
+
+def PotTable():
+    """Tilting roller table for crab pots. Origin: its hinge at the rail, which is also the rollers' top. It reaches 2.9 m to -x."""
+    amber, coat, red = steel(HAUL, .42, .8, name="haul"), hazard(), steel(STOP, .4, .8, name="stop red")
+    iron, zinc, dark = steel(None, .6, .8), steel(None, .4, .7, True), steel(0x26343b, .5, .8, name="slate")
+    for s in (-1, 1):
+        z = s * 1.13
+        box(coat, -1.445, -.13, z + s * .045, 2.93, .235, .02, .004)                       # web of the side channel, stripes outboard
+        for y in (-.02, -.24):
+            box(amber, -1.445, y, z - s * .005, 2.93, .016, .12, .004)                     # its flanges
+        for i in range(14):                                  # bearing of each roller
+            x = -.08 - .208 * i
+            box(dark, x, -.078, z + s * .003, .11, .09, .03, .006)
+            bolt(iron, x, -.078, z + s * .055, .014, "z", s * .012)
+        box(red, -2.71, .06, s * .97, .012, .24, .012, .003)
+        turned(iron, (0, -.13, z - .07), [(.05, 0), (.062, .004), (.062, .136), (.05, .14)], 14, "z")                # hinge boss
+        box(dark, -2.36, -.2, z - s * .02, .2, .14, .09, .008)                             # lug for the ram
+        turned(iron, (-2.36, -.14, z - .075), [(.03, 0), (.03, .15)], 12, "z")
+    for i in range(14):
+        x = -.08 - .208 * i
+        roll = zinc if i % 2 else steel(None, .55, .8, True, name="roller")
+        turned(roll, (x, -.078, -1.08), [(.022, 0), (.022, .02), (.07, .02), (.078, .03), (.078, 2.13), (.07, 2.14), (.022, 2.14), (.022, 2.16)], 14, "z")
+    for x in (-.5, -1.5, -2.5):                              # ties under the rollers
+        box(dark, x, -.215, 0, .08, .05, 2.2, .005)
+    box(red, -2.69, .06, 0, .02, .3, 2.25, .004)             # end plate that the pot rests against
+    box(red, -2.715, .205, 0, .07, .018, 2.25, .005)
+    box(red, -2.715, -.085, 0, .07, .018, 2.25, .005)
+    for z in (-1.05, -.7, -.35, 0, .35, .7, 1.05):
+        box(red, -2.72, .06, z, .05, .28, .014, .003)
+    for z in (-.85, 0, .85):                                 # rubber pads on its face
+        box(plain(0x1b2022, .85, 40, .001), -2.672, .06, z, .018, .2, .3, .006)
+
+
+def PotTableBed():
+    """What the pot table stands on: rails, end posts and the marker buoy's cradle. Origin: deck, middle of the table, on the hull's centre line."""
+    slate, red, iron = steel(0x26343b, .5, .9, name="slate"), steel(STOP, .4, .8, name="stop red"), steel(None, .6, .8)
+    for s in (-1, 1):
+        z = s * 1.13
+        for y in (.02, .27):
+            box(slate, 3.14, y, z, 2.75, .02, .175, .004)    # I-beam along the deck
+        box(slate, 3.14, .145, z, 2.75, .24, .024, .003)
+        for i in range(6):
+            x = 1.9 + i * .5
+            box(slate, x, .145, z, .014, .23, .16, .002)
+            for k in (-.062, .062):
+                bolt(iron, x + .08, .03, z + k, .014, "y", .014)
+        for k in (-.055, .055):                              # ears that hold the foot of the ram
+            box(slate, 2.95, .33, z + k, .2, .16, .018, .006)
+        turned(iron, (2.95, .3, z - .075), [(.028, 0), (.028, .15)], 12, "z")
+        box(striped(red, 0xe6dfc9, ((.215, .285), (.565, .635))), 4.49, .46, z, .15, .92, .17, .012)          # end post
+        box(red, 4.49, .925, z, .19, .02, .21, .006)
+        box(iron, 4.49, .01, z, .3, .02, .32, .004)
+        for i in (-.115, .115):
+            for k in (-.125, .125):
+                bolt(iron, 4.49 + i, .02, z + k, .015, "y", .014)
+        for k in (-.09, .09):                                # guide in which the table's hinge rides up 21 cm as it tilts
+            box(red, 4.61, .83, z + k, .05, .5, .024, .004)
+            for y in (.64, .84):
+                bolt(iron, 4.635, y, z + k, .009, "x", .01)
+        box(iron, 4.572, .8, z, .012, .4, .15, .002)         # wear plate behind it
+        for y in (.59, 1.07):
+            box(red, 4.61, y, z, .05, .024, .204, .004)
+    for x in (2.0, 3.9):
+        box(slate, x, .1, 0, .12, .12, 2.1, .006)
+    z = 1.55                                                 # cradle for the marker buoy
+    rod(slate, (4.47, 0, z), (4.47, .9, z), .055, n=16)
+    turned(iron, (4.47, 0, z), [(.13, 0), (.13, .016), (.06, .02), (.06, .05)], 16)
+    for i in range(4):
+        t = i * math.tau / 4 + .4
+        bolt(iron, 4.47 + .1 * math.cos(t), .016, z + .1 * math.sin(t), .012, "y", .012)
+    turned(slate, (4.5, .88, z), [(.03, 0), (.13, .02), (.17, .07), (.175, .1), (.16, .1), (.12, .05), (0, .04)], 20)
+
+
+def PotStop():
+    """Pawl that keeps the pot on the table until it is tipped. Origin: its middle, .23 high. The pot is to -x."""
+    amber, iron = steel(HAUL, .42, .8, name="haul"), steel(None, .6, .8)
+    for k in (-.055, .055):
+        box(amber, .01, -.04, k, .085, .15, .014, .004)
+    box(amber, -.018, .02, 0, .03, .19, .09, .006, (8, "z"))
+    box(plain(0x1b2022, .85, 40, .001), -.04, .055, 0, .014, .1, .085, .004, (8, "z"))
+    turned(iron, (.018, -.05, -.074), [(.017, 0), (.017, .148)], 10, "z")
+    turned(iron, (.018, .02, -.06), [(.01, 0), (.01, .12)], 8, "z")
+
+
+def PotRam():
+    """Barrel of the table's hydraulic ram, .51 long. Origin: its lower pin. The rod leaves at the top, and the game draws it."""
+    red, iron, hose = steel(STOP, .4, .8, name="stop red"), steel(None, .6, .8), plain(0x1d2022, .5, 30, .0004)
+    turned(iron, (0, 0, -.045), [(.05, 0), (.055, .004), (.055, .086), (.05, .09)], 16, "z")
+    turned(red, (0, .04, 0), [(.05, 0), (.075, .02), (.082, .03), (.082, .06), (.072, .065), (.072, .39), (.086, .395), (.086, .455), (.07, .465), (.05, .47)], 20)
+    for y in (.15, .38):
+        turned(iron, (.06, y, 0), [(.018, 0), (.018, .03), (.024, .032), (.024, .055), (0, .056)], 10, "x")
+    tube(hose, [(.105, .38, 0), (.13, .34, .01), (.135, .26, .015), (.13, .19, .01), (.105, .15, 0)], .013, 7)
+
+
+def buoyant(r, half):
+    """Inflated red pot float with a white band and a rope eye at each end. r: radius. half: half its height. Returns the float."""
+    skin = striped(plain(0xc6321d, .4, 8, .0012, .45, "vinyl red"), 0xe9e5d6, ((-half * .17, half * .17),))
+    shape = [(math.sin(t) ** .85, -math.cos(t)) for t in (i * math.pi / 16 for i in range(17))]
+    body = turned(skin, (0, 0, 0), [(max(.0, r * a), half * .88 * b) for a, b in shape], 28)
+    for s in (-1, 1):
+        cap = plain(0x1b3f5c, .5, 20, .0004, .4)
+        turned(cap, (0, s * half * .84, 0), [(r * .28, 0), (r * .3, s * .02), (r * .2, s * half * .12), (.02, s * half * .16)], 16)
+        ring(cap, (0, s * half * 1.0, 0), .03, .013, "x", 14, 6)
+    return body
+
+
+def PotMarker():
+    """Marker float of one pot, .42 wide and .72 high, with its rope tail. Origin: its middle."""
+    buoyant(.21, .33)
+    tube(cord(0xc9a24a, .04), [(0, -.36, 0), (.015, -.4, .02), (0, -.44, .0), (-.015, -.4, -.02), (0, -.34, -.01)], .011, 6)
+
+
+def PotBuoy():
+    """Buoy over a pot on the sea bed: float, staff and flag. Origin: the float's middle, a little under the water line. The flag is at 1.36 to 1.64."""
+    buoyant(.25, .36)
+    staff = plain(0xd8d2bd, .5, 30, .0004, .4)
+    rod(staff, (.0, -.95, 0), (0, 1.68, 0), .017, .012, 10)  # bamboo-like pole right through the float
+    for y in (-.4, .4):
+        ring(cord(0x23292a, .02), (0, y, 0), .024, .008, n=12, m=5, rise=.012, turns=4)
+    turned(steel(None, .8, .9), (0, -1.0, 0), [(.03, 0), (.045, .01), (.045, .2), (.03, .21)], 14)      # weight that keeps it upright
+    rows, cols = 5, 9                                        # the flag, with a slack wave
+    cloth = plain(0xe0711f, .85, 90, .0008, .3, "flag")
+    grid = [at(.012 + .42 * i / (cols - 1), 1.36 + .28 * j / (rows - 1) - .03 * (i / (cols - 1)) ** 2, .03 * math.sin(i * .95 + j * .25) * i / (cols - 1))
+            for j in range(rows) for i in range(cols)]
+    faces = [(j * cols + i, j * cols + i + 1, (j + 1) * cols + i + 1, (j + 1) * cols + i) for j in range(rows - 1) for i in range(cols - 1)]
+    for side in (-1, 1):
+        mesh("flag", [q + Vector((0, side * .0015, 0)) for q in grid], faces, cloth, True, (0, 0, -side))
+    turned(plain(0xe9e5d6, .3, 5, .0002, .2), (0, 1.67, 0), [(.012, 0), (.022, .008), (.022, .05), (0, .06)], 12)
+
+
+def HookBlock():
+    """Hauling block that carries the pot's bridle. Origin: its middle. .3 wide, .4 high without its hook."""
+    amber, iron = steel(HAUL, .42, .8, name="haul"), steel(None, .6, .8)
+    for s in (-1, 1):                                        # cheek plates
+        turned(amber, (0, .02, s * .075), [(.15, 0), (.156, s * .004), (.156, s * .018), (.15, s * .022), (.05, s * .022)], 24, "z")
+        box(amber, 0, .15, s * .086, .1, .16, .02, .005)
+        turned(iron, (0, .02, s * .097), [(.05, 0), (.05, s * .014), (.028, s * .018), (0, s * .02)], 14, "z")
+        for t in (.8, 2.34, 3.93, 5.5):
+            turned(iron, (.12 * math.cos(t), .02 + .12 * math.sin(t), s * .097), [(.013, 0), (.013, s * .01), (0, s * .011)], 6, "z", False)
+    turned(steel(None, .35, .5, True), (0, .02, -.06), [(.14, 0), (.14, .012), (.1, .045), (.1, .075), (.14, .108), (.14, .12)], 28, "z")   # sheave
+    box(iron, 0, .22, 0, .07, .05, .2, .008)
+    ring(iron, (0, .27, 0), .042, .016, "x", 16, 7)
+    turned(iron, (0, -.2, 0), [(.02, 0), (.045, .012), (.045, .05), (.03, .06)], 14)
+    tube(iron, [(0, -.2, 0), (0, -.25, .015), (0, -.3, .05), (0, -.36, .055), (0, -.41, .015), (0, -.405, -.045), (0, -.35, -.07)], .019, 9)
+
+
+def SignalLamp():
+    """Post for a signal lamp. Origin: the middle of its lens, 1.02 above the post's foot. The game adds the coloured lens, .1 high."""
+    slate, iron = steel(0x26343b, .5, .9, name="slate"), steel(None, .6, .8)
+    turned(iron, (0, -1.02, 0), [(.075, 0), (.075, .012), (.03, .016), (.03, .04)], 14)
+    rod(slate, (0, -1.0, 0), (0, -.09, 0), .022, n=12)
+    turned(slate, (0, -.1, 0), [(.024, 0), (.05, .012), (.058, .02), (.058, .046), (.04, .05)], 18)
+    turned(plain(0x14191b, .15, 5, .0001, .1), (0, -.056, 0), [(.036, 0), (.036, .108)], 14)                     # unlit lens
+    turned(slate, (0, .05, 0), [(.04, 0), (.06, .004), (.056, .016), (.02, .03), (0, .032)], 18)
+    for i in range(4):
+        t = i * math.tau / 4 + .4
+        c, s = .055 * math.cos(t), .055 * math.sin(t)
+        rod(iron, (c, -.058, s), (c, .056, s), .004, n=6)
+    for y in (-.02, .02):
+        ring(iron, (0, y, 0), .055, .003, n=18, m=5)
+
+
+def CrabBasket():
+    """Welded basket for live crab, .62 square and .33 high. Origin: its underside, in the middle."""
+    zinc, rim = steel(None, .5, .8, True), steel(HAUL, .42, .8, name="haul")
+    for y, r in ((.02, .011), (.17, .008), (.31, .012)):
+        m = rim if y > .3 else zinc
+        for s in (-1, 1):
+            rod(m, (-.3, y, s * .3), (.3, y, s * .3), r, n=8)
+            rod(m, (s * .3, y, -.3), (s * .3, y, .3), r, n=8)
+    for i in range(9):
+        q = -.3 + i * .075
+        for s in (-1, 1):
+            rod(zinc, (q, .02, s * .3), (q, .31, s * .3), .004, n=5, caps=False)
+            rod(zinc, (s * .3, .02, q), (s * .3, .31, q), .004, n=5, caps=False)
+        rod(zinc, (q, .02, -.3), (q, .02, .3), .005, n=5, caps=False)
+        rod(zinc, (-.3, .03, q), (.3, .03, q), .005, n=5, caps=False)
+    for y in (.095, .24):
+        for s in (-1, 1):
+            rod(zinc, (-.3, y, s * .3), (.3, y, s * .3), .004, n=5, caps=False)
+            rod(zinc, (s * .3, y, -.3), (s * .3, y, .3), .004, n=5, caps=False)
+    for x in (-.3, .3):
+        for z in (-.3, .3):
+            rod(zinc, (x, 0, z), (x, .325, z), .013, n=8)
+    line = cord(0x2f6f8a, .03)
+    for s in (-1, 1):                                        # rope handles, fallen outward
+        tube(line, [(s * .3, .3, -.11), (s * .335, .32, -.105), (s * .36, .29, -.07), (s * .368, .27, 0), (s * .36, .29, .07), (s * .335, .32, .105), (s * .3, .3, .11)], .011, 6)
+        for k in (-.11, .11):
+            ring(line, (s * .3, .31, k), .018, .008, "z", 10, 5)
+
+
+def WellLatch():
+    """Bar across a live well that holds the basket down, .75 long. Origin: its middle."""
+    amber, iron = steel(HAUL, .42, .8, name="haul"), steel(None, .6, .8)
+    box(amber, 0, 0, 0, .75, .014, .08, .004)
+    for s in (-1, 1):
+        box(amber, 0, -.014, s * .036, .75, .034, .008, .002)
+        box(iron, s * .345, .012, 0, .05, .012, .1, .003)
+        bolt(iron, s * .345, .016, 0, .012, "y", .012)
+    turned(iron, (0, .006, 0), [(.026, 0), (.026, .008), (.016, .01), (.016, .02)], 14)
+    tube(iron, [(-.045, .012, 0), (-.045, .035, 0), (-.03, .048, 0), (.03, .048, 0), (.045, .035, 0), (.045, .012, 0)], .007, 7)
+
+
+def ReturnHandle():
+    """Lever on the return pipe's valve, .42 long, along north while the valve is open. Origin: its spindle."""
+    red, iron = steel(STOP, .4, .8, name="stop red"), steel(None, .6, .8)
+    turned(iron, (0, -.045, 0), [(.022, 0), (.022, .03), (.034, .032), (.034, .06), (.02, .062), (.02, .078), (0, .08)], 14)
+    for s in (-1, 1):
+        box(red, 0, 0, s * .1, .034, .012, .17, .004)
+        turned(plain(0x9c2a1c, .55, 60, .0006, .4), (0, .0, s * .115), [(.017, 0), (.021, s * .006), (.021, s * .086), (.017, s * .094), (0, s * .096)], 12, "z")
+
+
 BUDGET = {                                                   # texture width in the game, triangles allowed
     "QuayDeckA": (2048, 9000), "QuayDeckB": (2048, 9000), "QuayFace": (1024, 3000), "QuayPost": (1024, 3000),
     "QuayTyre": (1024, 9000), "QuayFender": (512, 2000), "QuayBollard": (1024, 5000),
@@ -1654,5 +1927,9 @@ BUDGET = {                                                   # texture width in 
     "BerthMarkerRed": (1024, 4000), "BerthMarkerGreen": (1024, 4000), "MossBoat": (2048, 16000), "MossSling": (1024, 9000),
     "HeronLine": (2048, 30000), "HeronCanopy": (2048, 6000), "HeronControls": (1024, 7000), "HeronPackTable": (2048, 14000), "HeronLiftCase": (1024, 4000),
     "HeronMark": (256, 1000), "HeronFenderOrange": (512, 2500), "HeronFenderYellow": (512, 2500),
+    "NetFloat": (256, 400), "NetFloatYellow": (256, 400),
+    "PotTable": (2048, 12000), "PotTableBed": (2048, 7000), "PotStop": (256, 700), "PotRam": (512, 1600),
+    "PotMarker": (512, 3000), "PotBuoy": (512, 3500), "HookBlock": (512, 4000), "SignalLamp": (256, 1500),
+    "CrabBasket": (512, 5000), "WellLatch": (256, 1000), "ReturnHandle": (256, 1000),
     "Lighthouse": (2048, 16000), "LightStore": (1024, 3000),
     **{f"House{size}{coat}": (1024, 6000) for size in ("Low", "Tall") for coat in ("Red", "Cedar", "Slate", "Pale")}}
