@@ -1026,8 +1026,8 @@ def MossBoat():
         fill = .68 + .33 * min(1, max(0, (y + 1) / 1.9)) ** .6
         return beam * fill, y + max(0, y) * lift
 
-    def band(material, low, high, rows, out=0.0):
-        """Skin both sides between two heights with overlapping strakes. out: metres proud of the hull."""
+    def band(material, low, high, rows, out=0.0, way=1):
+        """Skin both sides between two heights with overlapping strakes. out: metres proud of the hull. way: 1 seen from outside, -1 from the deck."""
         for r in range(rows):
             a, b = low + (high - low) * r / rows, low + (high - low) * (r + 1) / rows
             for side in (-1, 1):
@@ -1037,16 +1037,16 @@ def MossBoat():
                     for y, o in ((a, .014 + out), (b, .002 + out)):
                         x, h = rib(z, y)
                         pts.append(at(side * (x + o), h, z))
-                thing = mesh("strake", pts, [(2 * j, 2 * j + 2, 2 * j + 3, 2 * j + 1) for j in range(n - 1)], material, True)
-                if side < 0:
-                    thing.data.flip_normals()
-        for z, bow in ((-4.98, False),):                     # transom
+                mesh("strake", pts, [(2 * j, 2 * j + 2, 2 * j + 3, 2 * j + 1) for j in range(n - 1)], material, True, (side * way, 0, 0))
+        for z, end in ((-4.98, -1), (5.02, 1)):              # close the stern and the narrow bow. end: way it faces
             (x0, y0), (x1, y1) = rib(z, low), rib(z, high)
-            mesh("transom", [at(-x0, y0, z - out), at(x0, y0, z - out), at(x1, y1, z - out), at(-x1, y1, z - out)], [(0, 1, 2, 3)], material)
+            x0, x1, z = x0 + out, x1 + out, z + end * out
+            mesh("end", [at(-x0, y0, z), at(x0, y0, z), at(x1, y1, z), at(-x1, y1, z)], [(0, 1, 2, 3)], material, out=(0, 0, end * way))
     band(wood("z", paint=0x4a2620, worn=.35), -1, .02, 3)
     band(wood("z", paint=0x20584d, worn=.22), .02, .84, 5)
     band(wood("z", paint=WHITE, worn=.3), .84, .94, 1, .004)
     band(wood("z", paint=0x2a6a5c, worn=.3), .94, 1.225, 2)
+    band(wood("z", paint=WHITE, worn=.35), .5, 1.225, 3, -.05, -1)               # inside of the bulwark
     cap, deck = wood("z", light=0xb58f62, dark=0x5f452e, rough=.6), wood("z", **DECK)
     guard = wood("z", **PILE)
     for side in (-1, 1):
