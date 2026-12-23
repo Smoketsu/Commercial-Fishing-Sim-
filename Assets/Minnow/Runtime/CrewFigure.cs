@@ -16,7 +16,7 @@ namespace Minnow
     public sealed class CrewFigure : MonoBehaviour
     {
         CrewCloset closet;int[] worn;                            // Models and paints, and the item worn in each slot.
-        bool brim;                                               // Wearing a hat that sits low in front. Raised eyebrows would come through it.
+        bool brim;                                               // Wearing a hat that sits low in front. Eyebrows that rise or tilt would come through it.
         GameObject ice,grips;                                    // Icicles, and the cuffs that show handling gloves are on.
         readonly Dictionary<string,Material> paints=new Dictionary<string,Material>(); // This figure's own copies by texture set, so each can be tinted and wetted.
         readonly Dictionary<string,Color> tints=new Dictionary<string,Color>();        // Colour each of those is when dry.
@@ -235,10 +235,11 @@ namespace Minnow
             float breath=Mathf.Sin(Time.time*1.7f+blinkAt);
             Turn(spine,Vector3.right,24*crouch);
             Turn(chest,Vector3.right,14*crouch+.6f*breath);
-            // Less down than up, and a little forward with it, or the chin goes into the collar. A body with little neck stops at 7 degrees
-            // and throws its head back to open its mouth. The eyes do the rest.
+            // Less down than up, and a little forward with it, or the chin goes into the collar. A body with little neck keeps its
+            // head level, and throws it back to open its mouth, but not so far that long hair goes into the back. The eyes do the rest.
+            face=Face.Mix(face,Faces[(int)mood],1-Mathf.Exp(-Time.deltaTime*11));
             float asked=Mathf.Clamp(pitch,-40,45)*(pitch>0 ? .5f:.7f)-30*crouch; // Tip of the head with room to spare, degrees.
-            nod=shape.Beard>0 ? Mathf.Min(asked,7-.9f*face.Jaw):asked;
+            nod=shape.Beard>0 ? Mathf.Clamp(asked,-46,-.9f*face.Jaw-8*crouch):asked;
             down=Mathf.Clamp(Mathf.Clamp(pitch,0,45)*.35f+(asked-nod)*.6f,0,28);
             Turn(head,Vector3.right,nod);
             head.position+=transform.TransformVector(Vector3.forward*(.001f*Mathf.Max(0,nod)));
@@ -350,7 +351,6 @@ namespace Minnow
 
         void Expression()
         {
-            face=Face.Mix(face,Faces[(int)mood],1-Mathf.Exp(-Time.deltaTime*11));
             float shut=0;                                        // 1 with the eyes closed.
             if(Time.time>blinkAt)
             {
@@ -368,7 +368,7 @@ namespace Minnow
             for(int side=0;side<2;side++)
             {
                 float sign=side==0 ? -1:1;
-                Turn(brows[side],ahead,sign*(brim ? Mathf.Max(0,face.Tilt[side]):face.Tilt[side]));
+                Turn(brows[side],ahead,brim ? 0:sign*face.Tilt[side]);
                 brows[side].position+=lift*(brim ? Mathf.Min(0,face.Brow[side]):face.Brow[side]);
                 lips[side].position+=lift*face.Lip[side]*.5f;
                 Turn(eyes[side],up,-face.Gaze.x);

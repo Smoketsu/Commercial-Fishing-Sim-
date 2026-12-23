@@ -113,21 +113,29 @@ After changing hair, eyes or a hat, look at the pairs together, from the front a
 
 ## Keeping every choice from clipping
 
-Run this after `low`. It lists the deepest overlap of each kind and fails past the limits in `LIMITS`:
+Run this after `low`. It prints the worst case of each kind and fails past the numbers in `LIMITS`, or if it had nothing to measure:
 
        python fit.py
 
-Head parts share one head, so it checks them pair by pair, which covers every mix, and then on each body in each outfit: standing,
-crouched, looking up and looking down.
+It poses all three bodies in all four outfits like the game: six postures, each with the six faces. Head parts share one head, so
+checking them pair by pair covers every mix.
+
+| Kind | What is measured |
+|---|---|
+| `brow` | Millimetres an eyebrow is inside a hat |
+| `tongue` | Millimetres a tongue is inside a beard, at every angle the beard is held |
+| `thatch` | Millimetres of hair outside a hat that should cover it. Locks that curl over the bathing cap's rim make up all of it |
+| `hair` | Millimetres long hair or the souwester's back brim is inside any layer of the clothes |
+| `beard`, `mouth` | Percent hidden behind the clothes, from in front, either side or above, whichever is worst. The root of a full beard does sink up to 72 mm into a collar, under its own locks |
 
 | Setting | Where | What it does |
 |---|---|---|
 | `swing` | `bodies.py`, exported as `Beard` and `Mane` | How much room a body leaves under the chin and behind the neck |
-| Bone `whiskers` | `heads.py` | Carries the part of a beard below the chin. The game lifts it as the head tips down or the jaw opens, so the beard rests on the chest |
+| Bone `whiskers` | `heads.py` | Carries the part of a beard below the chin, and the tongue that hangs over it. The game lifts it as the head tips down or the jaw opens, so the beard rests on the chest |
 | Bone `mane` | `heads.py` | Carries long hair and the souwester's back brim. The game lifts it, up to 40 degrees, as the head tips up |
-| `nod`, `asked`, `down` | `CrewFigure.cs` | `nod`: how far the head tips down against the chest, degrees. `asked`: the same with room to spare. `down`: how far the eyes roll down to make up for it. Bodies whose `Beard` is above 0 have little neck. They stop at 7 degrees and tip the head back to open the mouth, or the mouth goes into the collar |
+| `nod`, `asked`, `down` | `CrewFigure.cs` | `nod`: how far the head tips down against the chest, degrees. `asked`: the same with room to spare. `down`: how far the eyes roll down to make up for it. Bodies whose `Beard` is above 0 have little neck. They keep the head level when they look down, tip it back to open the mouth, and stop at 46 degrees back so that long hair stays out of the clothes |
 | `rest.y` in `Arm` | `CrewFigure.cs` | Lowest a hanging wrist goes, .29 metre, so gloves stay above the deck in a crouch |
-| `brim` | `CrewFigure.cs` | True under the souwester and the captain's cap, which sit low in front. Eyebrows never rise there |
+| `brim` | `CrewFigure.cs` | True under the souwester and the captain's cap, which sit low in front. Eyebrows never rise or tilt there |
 | `leg`, `k`, `left` in `weights` | `bodies.py` | Share of a thigh, of a shin, and of the left leg in cloth below the waist. A coat has its own, so its tail neither splits on a step nor goes through the deck |
 
 The numbers marked CrewFigure in `fit.py` are copies of the ones in the game. Change them in both.

@@ -368,6 +368,6 @@ def weights(piece, part, v):
     jaw = ease((-.118 - z) / .055) * ease((.060 - y) / .09)
     if part in ("teeth", "gold"): jaw = dict(mouth_grump=.8, mouth_buck=0).get(piece, z < -.135) * one          # lower teeth go with the jaw. The grump's all do, the big front ones never
     corner = {s: .8 * np.exp(-(((x - BONES["lip" + s][0][0]) / .042) ** 2 + ((z + .092) / .040) ** 2)) * (y < -.05) * (part != "teeth") for s in (".L", ".R")}
-    loose = ease((-.170 - z) / .10) * jaw if piece.startswith("beard") else 0 * one; jaw = jaw - loose          # loose: the part of a beard that hangs below the chin
+    loose = ease((-.170 - z) / (.10 if piece.startswith("beard") else .07)) * jaw if piece.startswith("beard") or (piece, part) == ("mouth_blep", "tongue") else 0 * one; jaw = jaw - loose          # loose: the part of a beard that hangs below the chin, and a tongue that lies on it
     left = 1 - jaw - loose; out = {"whiskers": loose, "jaw": jaw, "lip.L": corner[".L"] * left, "lip.R": corner[".R"] * left}; out["skull"] = one - sum(out.values())
     return out
