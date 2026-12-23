@@ -56,9 +56,10 @@ namespace Minnow
             DropCrate(id);DropBasket(id);
             if (Pilot==id)
             {
-                Pilot=0; Rudder=0;
+                Pilot=0;
+                if(Path==null)Rudder=0; // A boat on a drawn path steers herself on.
                 // Net practice has no unattended drive. Let the hull coast.
-                if(NetRig!=null){Throttle=0;Risk.Auto=0;}
+                if(NetRig!=null && Path==null){Throttle=0;Risk.Auto=0;}
             }
             if (Line.User==id) Line=default;
             if (Box.Owner==id) Box.Release(lastHull,V.Zero);
@@ -153,7 +154,7 @@ namespace Minnow
             ref Sailor s=ref Crew[i];
             if (action==ActionKey.Respawn || action==ActionKey.Overboard)
             {
-                Release(s.Id); s.Board(Deck.Spawn(i));
+                DropPath(PathEnd.Overboard);Release(s.Id); s.Board(Deck.Spawn(i));
                 s.Patch=s.Repair=0;s.Exposed=s.SignalTicks=0;s.Mark=Signal.None;
                 if (action==ActionKey.Overboard)
                 {

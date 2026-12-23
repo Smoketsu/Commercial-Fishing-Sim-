@@ -66,7 +66,7 @@ namespace Minnow
         const float Gathered=.03f;    // Spacing of the weights when shut, as a share of Pitch.
         float Near=>Catching?HookNear:3.5f;       // Marker must be this close to the roller, metres.
         float Closing=>Catching?HookPace:1.2f;   // and this slow beside it, metres per second,
-        float Shortest=>Catching?HookNet:Capacity*.7f; // with at least this much net out, metres.
+        public float Shortest=>Catching?HookNet:Capacity*.7f; // with at least this much net out, metres.
         public bool MarkerReady=>ReturnTicks==50;
         public void Lock(bool locked)
         {

@@ -18,8 +18,7 @@ namespace Minnow
         public const float Slow=2.3f;    // Speed for setting the net and for bends, metres per second.
         public const float Quick=5.5f;   // Speed for travelling, metres per second.
         const float Ring=18;             // Radius of the turn round a school, metres. The whole net just fits round it.
-        const float ComeBack=62;         // Metres of net out when the boat turns for the marker.
-        const float Hookable=44;         // Least net out that can be hooked into a ring, metres. NetGear.Shortest.
+        const float ComeBack=62;         // Metres of net out when the boat turns for the marker, if that much can be hooked.
         readonly V[] line;               // Points of the path on flat water. The first is where the boat was.
         readonly float[] along;          // Distance from the start to each point, metres.
         float trim;                      // Throttle that holds the present speed, learned on the way.
@@ -30,6 +29,7 @@ namespace Minnow
         public float Done {get;private set;}     // How far along the path the boat has come, metres.
         public bool Returning {get;private set;} // Going back to the net's marker instead of along the path.
         public bool Holding {get;private set;}   // Keeping still beside the net.
+        public bool Waiting {get;private set;}   // Keeping still at the end of the path, with too little net out to close a ring.
         public float Length=>along[along.Length-1];
         public float Left=>MathF.Max(0,Length-Done);
         public int Count=>line.Length;
@@ -87,13 +87,18 @@ namespace Minnow
             if(netted && !wet && (Holding || Returning))return net!=null && net.Drive==NetDrive.Cut?PathEnd.Stopped:PathEnd.NetHome;
             Follow(boat);
             float look=Math.Clamp(4*MathF.Abs(speed),11,20)*Deck.Pick(1,1.5f,2.5f); // How far ahead to aim, metres.
-            float rest=Left;                     // Path still to go, metres.
+            V last=line[line.Length-1]-boat;     // From the boat to the last point.
+            // The path is used up but she is well beside its end. She steers for the last point until she is close or has it
+            // abeam. A turn brings any point abeam within half a circle, so she can't go round it.
+            bool wide=!wet && braking==0 && Left<3 && last.Length()>Deck.Pick(3,4.5f,7) && V.Dot(last,fore)>0;
+            float rest=wide?last.Length():Left;  // Way still to go, metres.
             bool over=rest<3;                    // At the end of the path.
             float want=Fast && !wet?Quick:Slow;  // Speed wanted, metres per second.
             float turn;                          // Wheel wanted, -1 port to 1 starboard.
-            Returning=wet && !net.Pinned && (net.Length>ComeBack || over && net.Length>Hookable);
+            Returning=wet && !net.Pinned && net.Length>(over?net.Shortest:MathF.Max(ComeBack,net.Shortest));
             Holding=wet && (net.Pinned || net.MarkerReady || net.Drive==NetDrive.Recovering);
-            if(Holding){want=0;turn=0;}
+            Waiting=wet && over && !Holding && !Returning && net.Drive!=NetDrive.Paying;
+            if(Holding || Waiting){want=0;turn=0;}
             else if(Returning)
             {
                 V to=f.Local(net.Top(0))-NetGear.Roller;to.Y=0; // Marker seen from the net roller, deck metres.
@@ -149,6 +154,7 @@ namespace Minnow
         // What the crew reads while she steers herself.
         public string Status(NetGear net)=>Holding?(net!=null && net.MarkerReady?"Autopilot · Marker alongside, hook it":"Autopilot · Holding still for the net"):
             Returning?"Autopilot · Going back to the net marker":
+            Waiting?"Autopilot · Holding still, pay out more net":
             Left<3 && netted?"Autopilot · Circling the fish":$"Autopilot · {Left:F0} m to go";
         // Words for the end of a path, or null when there is nothing to tell.
         public static string Words(PathEnd end)=>end switch
@@ -191,12 +197,12 @@ namespace Minnow
         {
             get{int n=0;foreach(var s in Crew)if(s.Id!=0)n++;return n==1;}
         }
-        // Ends the path. The throttle goes to zero unless the player took the helm.
+        // Ends the path. The throttle and the wheel go to zero unless the player took the helm.
         public void DropPath(PathEnd why)
         {
             if(Path==null)return;
-            Path=null;PathOver=why;PathOverFor=0;Rudder=0;
-            if(why!=PathEnd.Helm)Throttle=0;
+            Path=null;PathOver=why;PathOverFor=0;
+            if(why!=PathEnd.Helm)Throttle=Rudder=0;
         }
         // Starts along a path drawn at the chart table. Returns why it can't, in words for the chart, or null when she is under way.
         // id: who drew it. drawn: points in world metres. fast: travel speed rather than net speed.
