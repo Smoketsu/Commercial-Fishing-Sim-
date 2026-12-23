@@ -122,8 +122,9 @@ namespace Minnow
         {
             at=Whole(at);
             if(GUI.matrix.m01==0)thick=Mathf.Max(1/GUI.matrix.m00,MenuLook.Snap(thick)); // The same on all four sides, and never thinner than a pixel.
+            float lap=GUI.matrix.m01==0?0:Dot; // How far the sides of a turned frame reach under its top and foot, so their soft ends leave no faint line.
             Fill(new Rect(at.x,at.y,at.width,thick),c);Fill(new Rect(at.x,at.yMax-thick,at.width,thick),c);
-            Fill(new Rect(at.x,at.y+thick,thick,at.height-2*thick),c);Fill(new Rect(at.xMax-thick,at.y+thick,thick,at.height-2*thick),c);
+            Fill(new Rect(at.x,at.y+thick-lap,thick,at.height-2*thick+2*lap),c);Fill(new Rect(at.xMax-thick,at.y+thick-lap,thick,at.height-2*thick+2*lap),c);
         }
         /// <summary>A sheet of paper with a soft shadow.</summary>
         public static void Sheet(Rect at,Color c)
