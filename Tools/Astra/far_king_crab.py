@@ -1,9 +1,10 @@
-"""Make the light king crab for full baskets from the finished detailed one. Free: Astra is not asked.
+"""Make the light king crab or squid for full baskets from the finished detailed one. Free: Astra is not asked.
 
     python Tools/Astra/far_king_crab.py KingCrab-folder KingCrabFar-folder      (needs `pip install bpy`)
+    python Tools/Astra/far_king_crab.py Squid-folder SquidFar-folder
 
 Every piece (shell, leg, claw ...) is simplified by itself, the biggest thorns come back as three-sided points,
-tiny pieces are left out, and the detailed crab's look is baked onto one 1024 texture.
+tiny pieces are left out, and the detailed animal's look is baked onto one small texture.
 """
 import sys
 from pathlib import Path
@@ -17,10 +18,14 @@ sys.path.insert(0, str(Path(__file__).parent))
 from build import finish, photograph, save, unwrap
 
 SOURCE, OUT = (Path(a).resolve() for a in sys.argv[1:3])
-NAME, SIZE, BUDGET = OUT.name, 1024, 1500
+NAME = OUT.name
+SQUID = NAME == "SquidFar"
+SIZE, BUDGET = (512, 400) if SQUID else (1024, 1500)
 # Triangles a piece may keep, by its triangles in the detailed crab: (at least this many, keep). Smaller pieces go,
 SHARE = ((2000, 300), (600, 112), (500, 92), (90, 20), (84, 14), (70, 12), (50, 10), (40, 0), (31, 8))
-LOW, WIDE = .047, .050        # and so do the belly plates: pieces lower and wider than this, in metres
+if SQUID:
+    SHARE = ((600, 204), (210, 16), (150, 16), (110, 22))
+LOW, WIDE = (-1, 0) if SQUID else (.047, .050)        # and so do the belly plates: pieces lower and wider than this, in metres
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.fbx(filepath=str(SOURCE / f"{SOURCE.name}.fbx"))
@@ -47,6 +52,7 @@ for v in work.verts:
                 seen.add(y)
                 todo.append(y)
     pieces.append(piece)
+print("Far: pieces", sorted((len({f for v in p for f in v.link_faces}) for p in pieces), reverse=True)[:24])
 
 scene, parts, thorns = bpy.context.scene, [], []
 for piece in pieces:
@@ -56,7 +62,7 @@ for piece in pieces:
     if not keep or (p[:, 2].max() < LOW and np.ptp(p[:, 0]) > WIDE):
         continue
     place = {v: v.co.copy() for v in piece}
-    if len(faces) > 500:                                     # shell, legs and arms: note each thorn, then press it flat
+    if len(faces) > 500 and not SQUID:                                     # shell, legs and arms: note each thorn, then press it flat
         for v in piece:
             near = {e.other_vert(v) for e in v.link_edges}
             foot = {e.other_vert(n) for n in near for e in n.link_edges} - near - {v}
@@ -100,10 +106,15 @@ for size, tip, out, _ in thorns[:fit]:
     top = low.verts.new(tip)
     for a, b in ((0, 1), (1, 2), (2, 0)):
         low.faces.new((foot[a], foot[b], top))
-for v in low.verts:
-    v.co.z = max(v.co.z, 0)
+if not SQUID:
+    for v in low.verts:
+        v.co.z = max(v.co.z, 0)
 for f in low.faces:
     f.smooth = True
+if SQUID:                                                  # thin fins and the free collar: no shading across their folds
+    low.normal_update()
+    for e in low.edges:
+        e.smooth = len(e.link_faces) == 2 and e.calc_face_angle(0) < 1.0
 mesh = bpy.data.meshes.new(NAME)
 low.to_mesh(mesh)
 crab = bpy.data.objects.new(NAME, mesh)
@@ -153,7 +164,7 @@ for name, source, alpha in (("Colour", "Colour", False), ("Mask", "Mask", False)
     baked.colorspace_settings.name = "sRGB" if name == "Colour" else "Non-Color"
     target.image = baked
     bpy.ops.object.bake(type="NORMAL" if name == "Normal" else "EMIT", use_selected_to_active=True,
-                        cage_extrusion=.005, max_ray_distance=.014, margin=8)
+                        cage_extrusion=.0025 if SQUID else .005, max_ray_distance=.007 if SQUID else .014, margin=8)
     pixels = np.empty(SIZE * SIZE * 4, np.float32)
     baked.pixels.foreach_get(pixels)
     maps[name] = pixels.reshape(SIZE, SIZE, 4)
