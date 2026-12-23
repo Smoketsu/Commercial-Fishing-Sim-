@@ -211,6 +211,7 @@ namespace Minnow
             for(int t=0;t<f.Length;t+=3)
             {
                 V a=Spot(f[t]),b=Spot(f[t+1])-a,c=Spot(f[t+2])-a; // A corner, and the ways to the other two.
+                V slope=V.Cross(b,c);if(slope.Y<.4f*slope.Length())continue; // The ground's upward direction. No trees on cliffs.
                 int trees=(int)(Abs(b.X*c.Z-b.Z*c.X)*.5f/room+Dice(t,50));
                 for(int k=0;k<trees;k++)
                 {
@@ -221,12 +222,12 @@ namespace Minnow
                     if(count%400==0)piece=Add(Tree);
                     float tall=13+11*Dice(count,53),wide=tall*(.16f+.07f*Dice(count,54)),turn=Dice(count,55)*6.28f; // Metres, and radians.
                     V tip=m+V.UnitY*tall;count++;
+                    V Foot(V d)=>m+d*wide-V.UnitY*(2+(slope.X*d.X+slope.Z*d.Z)/slope.Y*wide); // A corner of the foot, 2 m under the sloping ground. d: way out from the trunk.
                     for(int s=0;s<3;s++)
                     {
                         float from=turn+s*(2*PI)/3,to=from+(2*PI)/3;                          // This side's edges, radians.
                         V da=new V(Cos(from),0,Sin(from)),db=new V(Cos(to),0,Sin(to)),up=V.UnitY*.45f;
-                        // The foot is a little under the ground, because the slope drops across it.
-                        Tri(piece,m+da*wide-V.UnitY*2,tip,m+db*wide-V.UnitY*2,V.Normalize(da+up),V.Normalize(da+db+up*3),V.Normalize(db+up),new UV(s/2f,0),new UV(s/2f+.25f,tall/8),new UV(s/2f+.5f,0));
+                        Tri(piece,Foot(da),tip,Foot(db),V.Normalize(da+up),V.Normalize(da+db+up*3),V.Normalize(db+up),new UV(s/2f,0),new UV(s/2f+.25f,tall/8),new UV(s/2f+.5f,0));
                     }
                 }
             }

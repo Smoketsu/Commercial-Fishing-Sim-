@@ -27,6 +27,12 @@ namespace Minnow
         IEnumerator<bool> steps;         // Builds one mesh or wall for each step.
         // Starts working the shapes out, which needs no textures. Safe to call again.
         public static void Prepare(){if(!ready)drawing??=Task.Run(Draw);}
+        // Drops whatever was made ready or shown, so that the next game starts afresh.
+        public static void Forget()
+        {
+            drawing=null;var coast=ready;ready=null;
+            if(coast){coast.gameObject.SetActive(false);Destroy(coast.gameObject);}
+        }
         // Starts building the coast out of sight, a little each frame, so a crew likely to come here does not wait for it. Safe to call again.
         // surfaces: as in Visit.
         public static void Prepare(Material[] surfaces)
@@ -62,7 +68,7 @@ namespace Minnow
         bool Next()
         {
             try{return steps.MoveNext();}
-            catch{ready=null;gameObject.SetActive(false);Destroy(gameObject);throw;}
+            catch{Forget();throw;}
         }
         // Runs on another thread, so it touches no Unity objects.
         static List<Shard> Draw()
