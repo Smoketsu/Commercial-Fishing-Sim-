@@ -498,15 +498,15 @@ namespace Minnow
             float beach=Ease(.2f,3.9f,s.Inset); // Beach coverage.
             float front=.53f+.64f*H(s.Seed,2344); // Exposed beach edge elevation, m.
             float toe=Mix(stain,front,beach); // Wet termination elevation, m.
-            float nose=.08f+.39f*H(s.Seed,2345); // Shoreline projection, m.
+            float nose=.08f+.39f*H(s.Seed,2345); // Setback of the wet edge from the wall that stops boats, m.
             float root=s.Set*Max(.01f,s.In.Length()); // Wall setback, m.
             float lift=2.18f+1.07f*H(s.Seed,2346)+
                        .41f*CoastField(s,4.7f,2347); // Ordinary beach head elevation, m.
             float baseY=Mix(toe+.13f+.56f*H(s.Seed,2348),
                             Max(2.05f,lift),beach); // Unbroken foot elevation, m.
             baseY=Max(toe+.08f,baseY+s.Fan);
-            s.Wet=s.RockPoint(-nose);
-            s.Toe=s.RockPoint(-nose*.43f)+Y*toe;
+            s.Wet=s.RockPoint(0);
+            s.Toe=s.RockPoint(Min(nose,root*.5f))+Y*toe;
             s.Foot=s.RockPoint(root)+Y*baseY;
             float width=Flat(s.Foot-s.Toe).Length(); // Dry ground run, m.
             float spacing=s.FanWeight>.08f?3.55f:6.35f; // Cross-shore sampling pitch, m.
@@ -530,7 +530,7 @@ namespace Minnow
             s.Apron=count>1?row[count/2]:s.Toe;
         }
 
-        // s is a non-contact warm station. Rebuilds its actual exposed rock surface.
+        // s is a warm station. Rebuilds its actual exposed rock surface.
         static void BreakWarmRock(Station s)
         {
             BrokenBeach(s);
@@ -1132,13 +1132,13 @@ namespace Minnow
                     float radius=.14f+.19f*H(id,2973); // Pebble radius, m.
                     V p=basePoint+t*(.57f*R(id,2974))+f*(.41f*R(id,2975)); // Pebble centre, m.
                     p.Y-=.18f*radius;
-                    if(Outside(p)+1.25f*radius<1.95f)
+                    if(Outside(p)+1.25f*radius<=.03f)
                         FallenStone(p,t,f,radius,id,k==0?Ash:Breccia);
                 }
             }
 
             if(fan<.13f)return;
-            int blocks=1+(int)(3.4f*fan); // Guaranteed exposed scree block count.
+            int blocks=1+(int)(3.4f*fan); // Most scree blocks tried.
             for(int k=0;k<blocks;k++) // k is a scree block.
             {
                 int id=unchecked(2200000+a.Seed*19+k); // Fan block identifier.
@@ -1883,7 +1883,7 @@ namespace Minnow
             internal float Fall; // Local rockfall coverage, fraction.
             internal int RimRow; // Last deferred upright wall sample index.
             internal int Slab; // Persistent fracture block identifier.
-            internal int Hollow; // Shared pair of slabs carrying a spall.
+            internal int Hollow; // Slab index of a fallen flake's hollow.
             internal int JointId; // Shared fracture identifier.
             internal float JointQ; // Undeformed fracture chainage, m.
             internal float Relief; // Broad buttress setback, m.
@@ -4301,7 +4301,7 @@ namespace Minnow
                 float front=.31f+.79f*Field(x*length/3.3f,seed+31)+
                             .31f*R(seed+i,32); // Broken front setback, m.
                 float irregular=front*(1-z)/Max(1,width); // Front displacement fraction.
-                z+=irregular;
+                z=Max(0,z+irregular); // Never past the shore, where a wall stops boats.
                 V a=V.Lerp(bench.A,bench.B,x),b=V.Lerp(bench.D,bench.C,x); // Guide ends, m.
                 points[k]=Confine(a+(b-a)*z,a);
                 lift[k]=.041f*R(seed+k,33)+.025f*Field(x*length/3.8f,seed+34);
@@ -5437,10 +5437,10 @@ namespace Minnow
                     innerY=Min(ceiling+.05f,Max(outerY-.38f,innerY));
                     // This ledge sagged so far that the rock above cut through its lip.
                     if(index==6 && outerY>23.9f && outerY<25.4f)innerY=Max(innerY,outerY+.02f);
-                    if(index==3 && belowY<1.8f)
+                    if((index==1 || index==3) && belowY<1.8f)
                     {
                         // Up to a swimmer's head, 1.8 m, no rock stands outside the wall that stops boats.
-                        float edge=radius+.03f; // Outermost radius at 1.8 m, m.
+                        float edge=radius-.08f; // Outermost corner at 1.8 m, m. The slanted edges between corners reach a little farther.
                         nose=Min(nose,outerY<=1.8f?edge:previous+(edge-previous)*(outerY-belowY)/(1.8f-belowY));
                         back=Min(back,nose-.055f);
                     }

@@ -193,6 +193,14 @@ namespace Minnow
                         for(int k=0;k<3;k++)
                         {
                             V p=part.Points[i+k];
+                            // From the water to a swimmer's head, no rock stands outside the walls. Cut every edge, because slanted ones pass between corners.
+                            V q=part.Points[i+(k+1)%3]; // The next corner.
+                            foreach(float y in new[]{.05f,1,1.5f,1.8f})
+                            {
+                                if((p.Y<y)==(q.Y<y))continue;
+                                V cut=V.Lerp(p,q,(y-p.Y)/(q.Y-p.Y));float past=map.Shore(cut); // Where the edge passes that height, and metres outside the wall there.
+                                if(past>.05f)throw new Exception($"rock {past:0.00} m outside a wall {ChartedWater.EN(cut)} height {y}");
+                            }
                             if(!(V.Dot(across,part.Normals[i+k])>0))throw new Exception("face lit from behind "+ChartedWater.EN(p));
                             foreach(var stack in map.Stacks) // No rock stands outside a needle's wall. Ledges may overhang it a little, above everyone's head.
                             {
