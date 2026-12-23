@@ -3,6 +3,7 @@ using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
+    // Wipe, a crew with nobody left alive, no longer happens. It stays because older saves can hold a receipt with it.
     public enum Loss : byte { None, Flood, Wipe }
     public enum SafetyAction : byte { PumpOn, PumpOff, TakePatch, Signal, HoldCourse, ReleaseCourse, CallTow }
     public enum Signal : byte { None, Port, Starboard, Tote }
@@ -41,7 +42,8 @@ namespace Minnow
     // decide damage. The stationary F4 drill keeps its exact countdown.
     public struct Danger
     {
-        public const int Warning=1250, Exposure=1750, Seal=150, Cooldown=400, Visible=200;
+        // Exposure: ticks in the water before the game puts a player back on deck, 35 seconds. Nobody dies.
+        public const int Warning=1250, Exposure=1750, Cooldown=400, Visible=200;
         public Bilge Water;
         public int Until;
         public short Course;
@@ -94,10 +96,7 @@ namespace Minnow
     public sealed partial class Watch
     {
         public Danger Risk;
-        // RejoinTicks: how long the last living sailor has to reconnect, 60 seconds at 50 ticks a second.
-        public const int RejoinTicks=3000;
-        // away: ticks left of that wait, 0 when nobody is awaited. Host only, so it is not in Danger or Snapshot.
-        int away;
+        // Everyone aboard or in the water. Nothing sets Mode.Ghost any more, so the checks for it never apply.
         public int Living
         {
             get
@@ -141,7 +140,7 @@ namespace Minnow
                 case SafetyAction.PumpOn:Risk.Water.Pump=1;return true;
                 case SafetyAction.PumpOff:Risk.Water.Pump=0;return true;
                 case SafetyAction.TakePatch:
-                    if(s.Patch!=0 || Risk.Water.Holes==0) return false;
+                    if(s.Patch!=0 || !Readings.Bare(Risk.Water)) return false;
                     s.Patch=1;return true;
                 default:return false;
             }
@@ -151,8 +150,8 @@ namespace Minnow
         {
             float angle=Danger.Delta(Risk.Bearing,f.Heading);
             bool severe=MathF.Abs(angle)>45 && Harbor.Speed(f)>5;
-            int first=angle<0 ? Bilge.Port:Bilge.Starboard;
-            Risk.Water.Holes|=(byte)(severe ? 3:first);
+            // A crew that turned into it or slowed down keeps a dry hull.
+            if(severe) Risk.Water.Holes=3;
             var impulse=new V(-MathF.Sin(angle*.017453293f),0,-MathF.Cos(angle*.017453293f));
             if(Box.Mode==ToteMode.Deck) Box.Velocity+=impulse*(severe ? 6:3);
             for(int i=0;i<Crew.Length;i++)
@@ -166,19 +165,6 @@ namespace Minnow
                 }
                 else s.KnockDown();
             }
-        }
-
-        void Work(ref Sailor s,Command cmd)
-        {
-            int side=Danger.Nearby(s.Pos);
-            if(s.Patch==0 || side==0 || !Risk.Water.Open(side) || !cmd.Has(Buttons.Work) ||
-                s.Braced==0 || !CrewRules.Available(s,Box.Owner,Line.User) || Fishing.Busy(s.Id))
-            {s.Repair=0;return;}
-            if(++s.Repair<Danger.Seal) return;
-            Duties[Find(s.Id)]?.Credit(Contribution.Repair);
-            Assist(side==Bilge.Port ? Signal.Port:Signal.Starboard);
-            Risk.Water.Holes&=(byte)~side;
-            s.Repair=s.Patch=0;
         }
 
         // Only a fast, approaching deck load can clip ankles. A held item
@@ -199,41 +185,48 @@ namespace Minnow
             }
         }
 
-        void StepDanger(Command[] inputs,Frame frame,bool pull)
+        // Puts anyone who has been in the water too long back on deck, also when alone or left behind by the boat.
+        // Runs on every trip, with or without danger. pull: someone at the ring rack is hauling the line in.
+        void StepOverboard(bool pull)
         {
-            if(Risk.Enabled==0 || Risk.End!=Loss.None) return;
-            CheckLoad();
-            Risk.Advance(Fishing.TripSeed,frame);
-            if(Risk.HitNow) Impact(frame);
             Risk.Hauling=(byte)(pull && Line.State==RingMode.Attached ? 1:0);
-            bool occupied=false;
             for(int i=0;i<Crew.Length;i++)
             {
                 ref var s=ref Crew[i];
                 if(s.Id==0) continue;
-                occupied=true;
+                if(!Danger.Wet(s.Mode)) {s.Exposed=0;continue;}
+                if(s.Mode==Mode.Towed && Risk.Hauling!=0 && Line.User==s.Id) continue; // A crewmate is pulling them in.
+                if(++s.Exposed<ExposureLimit(i)) continue;
+                Release(s.Id);
+                s.Board(Deck.Spawn(i));s.Patch=s.Repair=0;s.Exposed=0;
+            }
+        }
+
+        void StepDanger(Command[] inputs,Frame frame,bool pull)
+        {
+            StepOverboard(pull);
+            if(Risk.Enabled==0 || Risk.End!=Loss.None) return;
+            CheckLoad();
+            Risk.Advance(Fishing.TripSeed,frame);
+            if(Risk.HitNow) Impact(frame);
+            for(int i=0;i<Crew.Length;i++)
+            {
+                ref var s=ref Crew[i];
+                if(s.Id==0) continue;
                 if(s.Mode==Mode.Ghost)
                 {
                     if(s.SignalTicks>0 && --s.SignalTicks<=Danger.Cooldown-Danger.Visible) s.Mark=Signal.None;
                     continue;
                 }
-                Work(ref s,inputs[i]);
-                if(!Danger.Wet(s.Mode)) {s.Exposed=0;continue;}
-                if(s.Mode==Mode.Towed && Risk.Hauling!=0 && Line.User==s.Id) continue;
-                if(++s.Exposed<ExposureLimit(i)) continue;
-                Release(s.Id);
-                s.Board(Deck.Spawn(i));s.Mode=Mode.Ghost;s.Patch=s.Repair=0;
+                Work(i,inputs[i]);
             }
-            int live=Living;
+            StepPlates();
             int helm=Pilot==0 ? -1:Find(Pilot);
-            if(live!=1 || (helm>=0 && MathF.Abs(inputs[helm].X)>.05f)) Risk.Auto=0;
+            if(Living!=1 || (helm>=0 && MathF.Abs(inputs[helm].X)>.05f)) Risk.Auto=0;
             if(Risk.Auto!=0)
                 Rudder=Math.Clamp(Danger.Delta(Risk.Course,frame.Heading)*.045f-frame.Angular.Y*1.6f,-1,1);
             Risk.Water.Step();
             if(Risk.Water.Sunk) Risk.End=Loss.Flood;
-            // Losing the connection is not dying. Wait for the last living sailor before calling a wipe.
-            else if(live>0) away=0;
-            else if(occupied && (away==0 || --away==0)) Risk.End=Loss.Wipe;
         }
     }
 }

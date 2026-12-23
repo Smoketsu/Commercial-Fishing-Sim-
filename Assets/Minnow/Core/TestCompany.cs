@@ -43,7 +43,7 @@ namespace Minnow
             }
             return Commit(next);
         }
-        // Boots, coat and full training in all four jobs for everyone connected.
+        // Boots, coat and full training in every job for everyone connected.
         public bool TestCrew()
         {
             if(!TestPort)return false;
@@ -52,7 +52,7 @@ namespace Minnow
             {
                 if(m.Peer==0)continue;
                 foreach(Gear g in Enum.GetValues(typeof(Gear)))m.Training.Kit|=g;
-                for(int j=0;j<4;j++){m.Training.XP[j]=2400;m.Training.Best[j]=20;} // 2400 XP is level 20, the top.
+                foreach(int j in Training.Jobs){m.Training.XP[j]=2400;m.Training.Best[j]=20;} // 2400 XP is level 20, the top.
             }
             return Commit(next);
         }

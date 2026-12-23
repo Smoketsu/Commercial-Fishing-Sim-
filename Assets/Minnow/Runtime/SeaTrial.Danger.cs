@@ -54,7 +54,7 @@ namespace Minnow
             {
                 if(k.f2Key.wasPressedThisFrame)
                 {
-                    ReturnDrill(k.leftShiftKey.isPressed ? ReturnKind.Wipe:k.leftCtrlKey.isPressed ? ReturnKind.Late:ReturnKind.Sinking);
+                    ReturnDrill(k.leftCtrlKey.isPressed ? ReturnKind.Late:ReturnKind.Sinking);
                     return;
                 }
                 if(k.f4Key.wasPressedThisFrame) Drill(false);
@@ -62,6 +62,10 @@ namespace Minnow
             }
             if(k.oKey.wasPressedThisFrame) CallTow();
             var risk=latest.Risk;
+            if(net.IsServer && sim.Path!=null && s.Mode==Mode.Helm && k.pKey.wasPressedThisFrame)
+            {
+                sim.DropPath(PathEnd.Helm);return; // Takes over the wheel. The throttle stays where it is.
+            }
             if(risk.Enabled==0) return;
             void Send(SafetyAction action)=>local.SafetyRpc(action,s.Revision,latest.Epoch);
             if(s.Mode==Mode.Ghost)
@@ -77,7 +81,8 @@ namespace Minnow
             }
         }
 
-        string TimeLeft(Sailor s)=>latest.Risk.Enabled==0?"":$" · {Mathf.Max(0,ExposureFor(s.Id)-s.Exposed+49)/50}s"+
+        // Seconds until the game puts swimmer s back on deck. lead: the words in front of the number.
+        string TimeLeft(Sailor s,string lead=" · ")=>$"{lead}{Mathf.Max(0,ExposureFor(s.Id)-s.Exposed+49)/50}s"+
             (s.Mode==Mode.Towed && latest.Risk.Hauling!=0?" paused":"");
 
         int DangerHud(Sailor self,float width,float height,out int others)
@@ -88,11 +93,12 @@ namespace Minnow
             float span=Mathf.Min(548,width-(menu?690:650)),left=menu?312:(width-span)*.5f,y=16;
             void Notice(string text,Color tint,float fill=-1)
             {
-                Tile(left,y,span,40,text,tint,DeckIcon.Alert,19,fill);
+                float wide=Mathf.Min(span,TextWidth(text,19)+56); // The words, their icon and the space around them, in the middle.
+                Tile(left+(span-wide)/2,y,wide,40,text,tint,DeckIcon.Alert,19,fill);
                 y+=45;
             }
             if(Danger.Wet(self.Mode))
-                Notice((self.Mode==Mode.Towed?"On line":"Overboard · Swim to stern ladder")+TimeLeft(self),signalRed);
+                Notice((self.Mode==Mode.Towed?"On line":"Overboard · Swim to stern ladder")+TimeLeft(self," · Back on deck in "),signalRed);
             DepthNotice(Notice);
             if(water.Critical>0)
                 Notice($"Sinking in {(Bilge.Grace-water.Critical+49)/50}s · Pump below 100"+(water.Holes==3?" and patch":""),signalRed,1-water.Critical/(float)Bilge.Grace);
@@ -139,7 +145,10 @@ namespace Minnow
             if(latest.Panel.Red!=0 || latest.Panel.Blocked!=0 || latest.Panel.Forecast>0)
                 Notice(latest.Panel.Red!=0?"Redline · Half speed":latest.Panel.Forecast>0?$"Redline in {latest.Panel.Forecast}s":"Intake fouled · Service hatch",honey);
             if(r.End!=Loss.None)Notice("Drill ended · "+r.End+(net.IsHost?" · F8 to reset":""),honey);
+            if(net.IsServer && sim.Path!=null)Notice(sim.Path.Status(sim.NetRig),seaGlass);
+            else if(net.IsServer && sim.PathOver!=PathEnd.None && sim.PathOverFor<300)Notice(Autopilot.Words(sim.PathOver),honey); // For six seconds.
             if(r.Auto!=0)Notice($"Course held · {r.Course:000}°",seaGlass);
+            if(latest.Anchored!=AnchorState.Up)Notice(latest.Anchored==AnchorState.Holding?"Anchor holding":"Anchor going down",seaGlass);
             if(menu)return living;
             if(stats)GUI.Box(new Rect(16,430,425,44),
                 $"Port {water.Left/50f:F1}    Starboard {water.Right/50f:F1}    Valve {(water.Pump==0?"off":"bilge")}\n"+
@@ -171,7 +180,7 @@ namespace Minnow
                 PinWorld(display.Hull.World(Deck.Rack).U(),"Life ring",signalRed);
             if(water.Holes!=0 && (free || self.Mode==Mode.Ghost))
             {
-                if(self.Patch==0 && self.Mode!=Mode.Ghost)PinWorld(display.Hull.World(Deck.Hatch).U(),"Pump and patches",honey);
+                if(self.Patch==0 && self.Mode!=Mode.Ghost && latest.Panel.Bare(water))PinWorld(display.Hull.World(Deck.Hatch).U(),"Pump and patches",honey);
                 else for(int side=1;side<=2;side++)
                     if(water.Open(side))PinWorld(display.Hull.World(Danger.Seam(side)).U(),side==1?"Port seam":"Starboard seam",honey);
             }

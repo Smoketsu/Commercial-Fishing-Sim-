@@ -11,7 +11,7 @@ Natural shores now shelve. Get too close and the keel touches the bottom. Hit it
 - **The tow.** The launch runs in from open water with her horn and beacon going, turns, and backs up to the boat. Her deckhand leaps across, makes the line fast and leaps back. She then pulls the boat to deep water, casts off and leaves. In the tests it took about a minute at most from call to departure. The engine stays out of gear from the moment the deckhand crosses until the line is cast off.
 - **Cost.** A tow costs only time. The day's clock keeps running, and the crew can fish, pump and patch meanwhile. If the boat floats free before the line is across, the launch turns back.
 - **Calmer sea.** Waves shrink to half height close to a beach and inside the harbor, and return to full height in open water.
-- The harbor within 60 m of the buyer's berth is dredged, so docking is unchanged. Prices, quota and saves are unchanged. So is the tow home after a late day or a lost boat, with its own scene and its half pay.
+- The harbor within 60 m of the buyer's berth is dredged, so docking is unchanged. Prices, quota and saves are unchanged. So is the tow home after a lost boat, with its own scene. A late day has [its own ending](Payday.md#out-of-time).
 - **Chart.** Depths on the chart follow the same shores. Fishing grounds and fish keep their places, because only the last 15 m before land changed.
 
 To try it, host a test company, point the bow at a natural shore, press **F1** and choose **Run aground ahead**. That digs her in like a hard strike, but opens no seam.

@@ -4,7 +4,7 @@ Lets a host try all of the company game quickly. It is in every build, including
 
 ## Use it
 
-1. On the Tin Minnow start screen, fill in the callsign and save slot on the left, then choose **Host test company** in the box beside them. Friends choose **Join a friend's test company**. The ordinary **Join crew** button cannot join a test company, or the other way round.
+1. In the main menu choose **Practice → More**, fill in your name and a company name, then choose **Start or resume a test company**. Friends choose **Join a friend's test company** there. The ordinary **Join a crew** page cannot join a test company, or the other way round.
 2. At the pier, press **Open test tools** at the top left. Depart from the desk as usual. One player is enough.
 3. At sea, press **F1**. The test tools appear on the left.
 
@@ -34,7 +34,7 @@ In Unity, open **Project Settings → Player → Scripting Define Symbols**, add
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `MINNOW_NO_TEST_MENU` | Unity scripting define, off by default | Leaves the menu out of a build. |
-| `TestProtocol` = 111 | `SeaTrial.cs` | Network version of test companies. Raise it whenever network data or the company report changes layout. |
+| `TestProtocol` = 249 | `SeaTrial.cs` | Network version of test companies. Raise it whenever network data or the company report changes layout. |
 | `testRequest` | `SeaTrial.Payday.cs` | True only while the test buttons are connecting. Picks the test folder and protocol. |
 | `Company.Testing` | `Payday.cs` | The company is a test. Saved and sent to guests. Set only when it is created. |
 | `Company.Start` | `Payday.cs` | Dollars the company began with, 200 in ordinary play. Added test money goes here so every later day still adds up. |

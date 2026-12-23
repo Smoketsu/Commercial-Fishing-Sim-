@@ -38,11 +38,13 @@ namespace Minnow.Editor
                             Panel(k>=2 && k!=6 ? Finishes.Shell : finish[k],n,prev[k],prev[k+1],rib[k+1],rib[k]);
                         }
                         Pipe(Light,prev[6],rib[6],.054f);
-                        Pipe(Plate,prev[2],rib[2],.037f,8);
+                        // aft: 1 cm overhang, in metres, so the end caps stand clear of the transom instead of flickering in it.
+                        V aft=j==1 ? -.01f*Z : V.Zero;
+                        Pipe(Plate,prev[2]+aft,rib[2],.037f,8);
                         if(j<8)
                         {
-                            Pipe(Plate,prev[5]+Y*.103f,rib[5]+Y*.103f,.045f,12);
-                            Pipe(Light,prev[3]+Y*.13f,rib[3]+Y*.13f,.033f,10);
+                            Pipe(Plate,prev[5]+Y*.103f+aft,rib[5]+Y*.103f,.045f,12);
+                            Pipe(Light,prev[3]+Y*.13f+aft,rib[3]+Y*.13f,.033f,10);
                             if(j>Ports.Length) Pipe(Light,prev[8]+Y*.08f,rib[8]+Y*.08f,.028f,8);
                         }
                         // Raised, sealed forepeak beyond the working deck.
@@ -61,23 +63,25 @@ namespace Minnow.Editor
                     }
                     if(j==0)
                     {
-                        V mid=P(0,-.65f,z);
+                        // mid: centre of the dark lower transom, level with rib[3] where the painted sill plate begins.
+                        V mid=P(0,-.68f,z);
                         for(int k=0;k<3;k++) Tri(Dark,-Z,mid,rib[k],rib[k+1]);
-                        Tri(Plate,-Z,mid,rib[3],P(0,-.68f,z));
                     }
                     prev=rib;
                 }
 
                 // Reinforced rail with a gap for the swimmer and three sockets per side.
-                Box(Finishes.Shell,1.45f*s,.28f,-5.45f,1.7f,.56f,.105f);
+                // Tops step down so none flicker through each other: rail cap .56 m, this plate .555 m, the posts below .55 m.
+                Box(Finishes.Shell,1.45f*s,.2775f,-5.45f,1.7f,.555f,.105f);
                 Pipe(Light,P(.61f*s,.56f,-5.5f),P(2.3f*s,.56f,-5.5f),.054f);
                 Pipe(Alloy,P(.61f*s,.98f,-5.45f),P(2.25f*s,.98f,-5.45f),.036f);
-                foreach(float x in new[]{.61f,1.26f,2.25f})
+                // x: stern rail posts, metres from the centreline. The corner post comes from the side rail loop below.
+                foreach(float x in new[]{.61f,1.26f})
                     Pipe(Alloy,P(x*s,.48f,-5.45f),P(x*s,.98f,-5.45f),.031f);
                 for(int i=0;i<=12;i++)
                 {
                     float z=-5.45f+10.9f*i/12;
-                    Box(Alloy,s*2.2f,.28f,z,.073f,.56f,.07f);
+                    Box(Alloy,s*2.2f,.275f,z,.073f,.55f,.07f);
                     Pipe(Light,P(s*2.25f,.54f,z),P(s*2.25f,.98f,z),.029f,8);
                     if(i>0 && i<12)
                     {
@@ -131,7 +135,8 @@ namespace Minnow.Editor
                     Box(Rubber,0,-.012f-i*.306f,-5.72f+j*.037f,.679f,.006f,.017f);
             }
             // Gap is flush. The ladder has no hidden wall above deck level.
-            Box(Finishes.Shell,0,-.36f,-5.46f,4.6f,.72f,.08f);
+            // The sill fills z -5.5 to Sill and y -.68 to 0. The deck and the lower transom meet it edge to edge.
+            Box(Finishes.Shell,0,-.34f,(-5.5f+Sill)/2,4.6f,.68f,Sill+5.5f);
 
             // Bow roller, chain guide and windlass.
             Box(Steel,0,1.01f,6.76f,.34f,.135f,1.54f);
@@ -144,6 +149,8 @@ namespace Minnow.Editor
             }
             Windlass();
         }
+        // Forward face of the stern sill plate and aft end of the deck, in metres along the boat.
+        const float Sill=-5.42f;
         static float Clamp01(float x)=>Max(0,Min(1,x));
     }
 }

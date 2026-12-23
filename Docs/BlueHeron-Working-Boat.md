@@ -16,7 +16,7 @@ Still untested in Unity: playing by keyboard, buying her in a company, the boat 
 
 A company can buy her at the shop for $1,800 after two cleared contracts. She replaces Tin Minnow from the next trip.
 
-The quickest way in a company is **Host test company** on the start screen, which works in any build. Tick **Heron** in the [test menu](Test-Menu.md) at the pier, then depart. You can do this alone.
+The quickest way in a company is **Practice → More → Start or resume a test company** in the main menu, which works in any build. Tick **Heron** in the [test menu](Test-Menu.md) at the pier, then depart. You can do this alone.
 
 ## One catch, start to finish
 
@@ -76,7 +76,7 @@ These are the easiest versions to change later. None of them is approved yet.
 | Buying her | She becomes the only boat the company sails. Tin Minnow's net and longline kit do not fit her |
 | What she may sell | Net fish, without buying the separate Net |
 | Speed | About 10 knots, and about 4 with the net out |
-| Inside ladders | They move you at once, behind a short blink. There is no climbing animation |
+| Inside ladders | They move you at once, behind a short blink. Landing from a jump does not blink. There is no climbing animation |
 | Being towed home | The rescue scene is still framed for Tin Minnow |
 
 Prices, quotas, unlock order and the save format are unchanged.
@@ -123,7 +123,7 @@ The trawl, in [HeronTrawl.cs](../Assets/Minnow/Core/HeronTrawl.cs). The design h
 | `HeronHull.CodEnd`, `Bagged` | | Size and place of the bag, and whether it lies there and blocks the way |
 | `HandPose.Pusher` | after `Crate` | Both hands hold a pusher. Walking is at most 1.3 m/s with the blade down and 2.4 with it up |
 
-The loose fish slide in the same [SpillBed](../Assets/Minnow/Core/SpillBed.cs) as the [deck practice](Deck-Spill-Unity.md). [TrawlView.cs](../Assets/Minnow/Runtime/Heron/TrawlView.cs) draws everything. [TrawlCrew.cs](../Assets/Minnow/Core/TrawlCrew.cs) is the scripted deckhand of the checks.
+The loose fish slide in the same [SpillBed](../Assets/Minnow/Core/SpillBed.cs) as the [deck practice](Deck-Spill-Unity.md). [TrawlView.cs](../Assets/Minnow/Runtime/Heron/TrawlView.cs) draws everything. The hatch, pushers and loose fish are copies of the detailed models in [Tools/Astra](../Tools/Astra/README.md), so generate Sea Trial again after pulling them. A coloured band on the blade tells the two pushers apart. The nets are still simple shapes. [TrawlCrew.cs](../Assets/Minnow/Core/TrawlCrew.cs) is the scripted deckhand of the checks.
 
 The working deck, in [HeronShip.cs](../Assets/Minnow/Core/HeronShip.cs):
 
@@ -148,7 +148,7 @@ Code and network:
 | `HeronWatch.Fitted` | Core/HeronWatch.cs | True when the machines run in the main game, which then owns the crew, helm and hull |
 | `HeronWatch.Haul`, `Strapped` | Core/HeronWatch.cs | Crates the next haul brings, and crates per rack already sold to the books |
 | `RailKit.Drum` | Core/LineRig.cs | The Heron's own net. It switches off every rod holder |
-| `HeronPracticeProtocol` = 106 | SeaTrial.cs | Network version of the new practice. Ordinary builds are 100, commercial builds 101 and test companies 104 |
+| `HeronPracticeProtocol` = 233 | SeaTrial.cs | Network version of the new practice. Ordinary builds are 245, commercial builds 246 and test companies 249 |
 | `HeronWire.Layout` = 142 | Core/HeronWire.cs | Version of the machinery packet, and the old practice scene's protocol. Rebuild that scene for all players |
 | `ShipPacket` | Core/HeronShip.cs | About 450 bytes of deck state, and up to 850 with a full trawl bag loose on deck. Sent reliably on every change and otherwise 12 times a second |
 | `practiceBoat`, `shipSeen` | SeaTrial.Heron.cs | The boat hosted for practice, and what this screen knows about the deck |

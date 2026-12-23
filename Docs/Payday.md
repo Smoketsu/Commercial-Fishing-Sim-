@@ -11,15 +11,15 @@ Use `feature/0.7.1-payday-refinement` in a separate project copy, based on [0.7 
 3. Enter a short callsign. **Host company** opens the named slot or starts a fresh company. Use a new slot for every destructive test. A fresh slot is first written on departure. A second player chooses **Join crew**. Use different callsigns on the same PC. **Host practice** runs the unsaved fishing scene at the original spawn and keeps the old solo tools.
 4. At the untimed pier the host records the crew's captain and mate choices. The captain signs the first target or chooses the same loadout on later days. Two connected players are required to depart. A crew reduced to one at sea can finish. Leave the wheel with **E** before walking back to fish.
 5. The boat starts between four lamps, facing north. Steer about 96 m toward the gulls, slow down and use the [first fishing trip](FirstFish.md#first-trip). Return to the buyer using the heading and distance readout. The arrival estimate uses current closing speed plus 15 seconds for docking and shows the projected margin. It disappears when moving away. The tub indicates the next grade drop and calls for ice when full. F1 does not pause the clock.
-6. Get the vessel centre inside the markers at **less than 2 knots** horizontal speed. You must first have left the rectangle. A crew member on deck or at the helm presses **M** to tie up. Check the live sale, tow proceeds and any fish still outside the tub. Press **M** again to cast off, or hold **H** for 0.85 s to end the day. Release early to cancel. Zero-dollar sales are explicitly labeled. The host checks the trip, line state, sender, actual pose and time at receipt. Allow time for the hold and latency.
+6. Get the vessel centre inside the markers at **less than 2 knots** horizontal speed. You must first have left the rectangle. A crew member on deck or at the helm presses **M** to tie up. Check the live sale, late proceeds and any fish still outside the tub. Press **M** again to cast off, or hold **H** for 0.85 s to end the day. Release early to cancel. Zero-dollar sales are explicitly labeled. The host checks the trip, line state, sender, actual pose and time at receipt. Allow time for the hold and latency.
 7. Every player sees the same daily receipt. The captain enters a whole-dollar amount for every departure seat, including their own and any offline members. Blank fields block signing. Enter **0** explicitly for no pay. Choose **Review payroll** and inspect each projected wallet, the company balance and any warning. Edit or sign. A roster change requires another review. Signing is final. The signed ledger highlights your wage and names the signer. Read earlier receipts with the day buttons. The wallet column shows the current wallet and the paid column shows that day's signed amount.
 8. Disconnect from the pier to stop. Resume with the same host profile, machine and slot. The day-three result is a final ledger. Start a separate slot for another run.
 
 ## Rules and implementation choices
 
 - Start with $200 cash. Sign for $840, $1,020, $1,200, $1,380 or $1,560 at two through six players, using the proposed GDD scale. Crew changes never rescale the signed target. Quota credit accumulates through day three even if payroll empties the company account.
-- One sea day lasts 63,000 simulation ticks at 50 Hz. A planning reminder appears at three minutes. Text and bell warnings fire at 120 and 30 seconds remaining. A confirmed bell during the last live tick counts. Expiry immediately settles a tow, including when the boat is already inside the berth.
-- Mackerel sell at $25, $20 or $12.50 each according to the 0.6 grade clock. On-time sales include latched boxes and the deposited whole fish in the current tub, including a carried tray. Fish outside the tub are excluded. For a tow, lose the tub and sell only latched boxes at 50% for cash. Apply the discount before rounding each batch to the nearest dollar, half up. The HUD estimates both immediate sale proceeds and cash for a tow. The receipt separates graded value, losses and rounded proceeds. Tow loss compares the same batches at their rounded on-time prices. Only confirmed on-time sales change banked credit.
+- One sea day lasts 63,000 simulation ticks at 50 Hz. A planning reminder appears at three minutes. Text and bell warnings fire at 120 and 30 seconds remaining. A confirmed bell during the last live tick counts. Expiry immediately settles the late return, including when the boat is already inside the berth.
+- Mackerel sell at $25, $20 or $12.50 each according to the 0.6 grade clock. On-time sales include latched boxes and the deposited whole fish in the current tub, including a carried tray. Fish outside the tub are excluded. For a late return, lose the tub and sell only latched boxes at 50% for cash. Apply the discount before rounding each batch to the nearest dollar, half up. The HUD estimates both immediate sale proceeds and cash for a late return. The receipt separates graded value, losses and rounded proceeds. The loss compares the same batches at their rounded on-time prices. Only confirmed on-time sales change banked credit.
 - The GDD leaves the speed and prototype harbor geometry open. The four lamps mark a 16 × 24 m rectangle. The host hull collides with one continuous static quay face. The mooring uses a horizontal spring anchored at the position where M was accepted, yaw damping and neutral controls. Heave and roll remain active. Leaving the safe area or exceeding the limit releases the lines. The ropes to the bollards are visual. The quay has no walking surface, and the crew motor does not collide with it. Check for rope and player clipping. Selling or towing immediately resets the vessel to its pier pose.
 - The first contract uses the standard boat, rods and ice chest every day. The automatic checkpoint therefore starts each day with an empty hold and a fixed loadout. The seed varies bite plans. Purchases, expenses, XP, advanced gear, subsequent quotas and disaster rules have no invented stand-ins. The GDD's $300 costs and $600 purchase are illustrative and excluded here. Failure locks the company and leaves its last balances visible for audit only.
 
@@ -62,3 +62,29 @@ Run `dotnet run --project Tools/Checks -c Release`. This exercises the actual ho
 | Six peers | Profile the reliable ledger and unreliable snapshot separately. Check packet size, clock warnings, join after a guest dropout, screen layout and readout visibility in the helm camera. |
 
 Use the [paired route procedure](Payday-Economy.md#next-evidence) for pacing. Record Unity version, branch commit, each PC's role, day, timing, cash, wallets, signed amounts, screenshots and both logs. Prioritize any duplicate or missing credit before beginning 0.8 Danger.
+
+## Out of time
+
+When the day runs out, the boat runs home on her own engine in the evening light. No tug comes. She passes the camera first, then draws away. The pay is as before: half price for latched boxes, nothing for the tub, no quota credit. The tug's tow home is only for a boat that sank or lost her whole crew.
+
+In a practice session, **Left Ctrl + F2** plays it on the host. The host can press **Space** to skip it. It lasts 10 seconds.
+
+| Value | Setting | Meaning |
+| --- | --- | --- |
+| `Recovery.Home` | true or false | The day ran out, so the shot has no tug and no line |
+| `speed` | 5 m/s | The boat's speed |
+| `Recovery.Cut` | 4.6 s | When the second shot starts. The lens and the words under the picture change then too |
+| `size` | 1, 1.35 or 2.2 | How much further off the camera is for Tin Minnow, the Blue Heron and the Northbound, also in the sinking and the tug's tow. A bigger boat sinks deeper by the same share |
+| `afloat` | 0.8, 1.3 or 1.06 m | Height of each boat's deck above flat water. The sinking and the tug's tow use it too |
+| `laden` | 0.25, 0 or 0 m | How much deeper Tin Minnow sits in the late return and the tug's tow. Empty, the bottom edge of her side is only 11 cm under water and showed in every trough |
+| `Recovery.Bow` | m | Where the tow line is fast on this boat's bow. The rescue launch uses the same place |
+| `ahead` | 0, 2.26 or 9.26 m | How much further forward that is than on Tin Minnow, so the tug keeps the same distance |
+| `travel` | m | How far the boat has run |
+| `Wake` | 0.85 | Strength of the foam along her sides, 0 to 1 |
+| `Eye`, `Focus`, `Fade` | m, m, 0 to 1 | Where the camera is, what it looks at, and how black the picture is |
+| `at`, `turn` | m, rotation | In `RideSea`: a boat's place and tilt as on flat water, which it changes. It runs for the crew's boat in every scene, and for the tug |
+| `half`, `side` | m | In `RideSea`: how far from her `middle` the sea is measured, towards bow and stern and to each side. 4 and 1.6 for the tug |
+| `bow`, `stern`, `port`, `starboard`, `tilt` | m, rotation | The water heights there, and how far they tilt a boat. It also rises by their average |
+| `boat` | name | In `SeaTrial.Recovery.cs`: the boat the words name when she sinks or is towed home |
+| `tow` | true or false | In `SeaTrial.Recovery.cs`: whether the tug and line are drawn |
+| `ShowSkipper(frame)` | | In `ShipView.cs`: draws somebody at the wheel and returns that helmsman (`skipper`), so `PoseLimbs` can set the legs. `frame` is the boat as drawn |

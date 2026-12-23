@@ -203,7 +203,7 @@ static class GroundBench
                 }
             }
         });
-        Console.WriteLine("PASS 100 complete days, 16 schools each, 1 s sweeps and 10 s depth checks");
+        Console.WriteLine("PASS 100 complete days, 32 schools each, 1 s sweeps and 10 s depth checks");
     }
     public static void Sweep(string path)
     {

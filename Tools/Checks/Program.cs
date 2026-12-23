@@ -14,6 +14,9 @@ if(Array.IndexOf(args,"--link")>=0)
 if(Array.IndexOf(args,"--voice")>=0) {VoiceBench.Run();return;}
 if(Array.IndexOf(args,"--pulse")>=0) {PulseBench.Run();return;}
 if(args.Length>0 && args[0]=="grip"){InteractionBench.GripBench();return;}
+if(args.Length==1 && args[0]=="storm-wave"){OceanSpectrum.Run();StrikeWaveBench.Run();StrikeWaveBench.Return();return;}
+if(args.Length==4 && args[0]=="rescue-foam"){StrikeWaveBench.ExportReturn(args[1],Enum.Parse<ReturnKind>(args[2]),float.Parse(args[3]));return;}
+if(args.Length==3 && args[0]=="storm-wave"){StrikeWaveBench.Export(args[1],float.Parse(args[2]));return;}
 if(args.Length==2 && args[0]=="slip-capture"){InteractionBench.SlipCapture(args[1]);return;}
 if(args.Length>0 && args[0]=="pass-stress"){InteractionBench.Stress();return;}
 if(args.Length==2 && args[0]=="capture"){InteractionBench.Capture(args[1]);return;}
@@ -62,5 +65,7 @@ foreach(int size in new[]{2,4,6})
     LadderLinkBench.Run(size);
 }
 OceanSpectrum.Run();
+StrikeWaveBench.Run();
+StrikeWaveBench.Return();
 DeckBench.Run();
 PresentationBench.Run();
