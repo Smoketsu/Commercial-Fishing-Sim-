@@ -44,14 +44,7 @@ namespace Minnow
             if(tip!=null)Tile(w-334,96,316,32,tip,seaGlass,step==TripStep.Ice?DeckIcon.Ice:step==TripStep.Done?DeckIcon.Check:
                 step==TripStep.Home || step==TripStep.Sell?DeckIcon.Home:DeckIcon.Fish,16);
         }
-        // The same step at the desk, above the books.
-        void GuideDesk()
-        {
-            if(!(NextTip() is TripStep step))return;
-            string advice=FirstTrip.Advice(step,board.Seat(Me)==board.Captain,board.Label(board.Captain));
-            if(advice==null)return;
-            GUILayout.Label($"<size=16><b><color=#ffc457>NEXT     {FirstTrip.Titles[(int)step]}</color></b></size>\n{advice}");
-            GUILayout.Space(6);
-        }
+        // The same step at the desk, or null when there is nothing to say. Call it while the desk is up: NextTip counts the steps.
+        string DeskTip()=>NextTip() is TripStep step?FirstTrip.Advice(step,board.Seat(Me)==board.Captain,board.Label(board.Captain)):null;
     }
 }

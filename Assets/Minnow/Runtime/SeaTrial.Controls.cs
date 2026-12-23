@@ -297,7 +297,7 @@ namespace Minnow
                     if(GUI.Button(new Rect(width/2-78,height-27,156,25),"Close chart    Esc"))reviewing=false;
                 }
                 else if(Walking)QuayHud();
-                else Desk(width,height);
+                else Desk();
                 return;
             }
             Sailor self=latest.Get(Me);

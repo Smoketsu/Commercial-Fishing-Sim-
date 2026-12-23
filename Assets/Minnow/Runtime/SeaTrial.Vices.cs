@@ -130,7 +130,7 @@ namespace Minnow
             breakOpen=false;
             return true;
         }
-        static string Money(int stake)=>stake==0?"for fun":"for $"+stake;
+        static string Stake(int stake)=>stake==0?"for fun":"for $"+stake;
         // The menu, an offer or a result. w, h: screen size in readout units.
         void ViceHud(Sailor self,float w,float h)
         {
@@ -139,8 +139,8 @@ namespace Minnow
             {
                 int left=Mathf.Max(0,Mathf.CeilToInt(game.Left*Motor.Dt-ViceAge)); // Seconds left to answer.
                 if(game.To==Me && offerShown!=game.Number){offerShown=game.Number;offerSince=Time.unscaledTime;}
-                if(game.To==Me)Tile(w/2-230,h*.2f,460,44,$"I  Roll dice with {NameOf(game.From)} {Money(game.Stake)}  ·  {left}s",honey,DeckIcon.Alert);
-                else if(game.From==Me)Tile(w/2-230,h*.2f,460,44,$"Waiting for {NameOf(game.To)} to roll {Money(game.Stake)}  ·  {left}s",seaGlass,DeckIcon.Time);
+                if(game.To==Me)Tile(w/2-230,h*.2f,460,44,$"I  Roll dice with {NameOf(game.From)} {Stake(game.Stake)}  ·  {left}s",honey,DeckIcon.Alert);
+                else if(game.From==Me)Tile(w/2-230,h*.2f,460,44,$"Waiting for {NameOf(game.To)} to roll {Stake(game.Stake)}  ·  {left}s",seaGlass,DeckIcon.Time);
             }
             else if(game.Rolled && DiceAge>Tumble)
             {
@@ -164,7 +164,7 @@ namespace Minnow
             if(game.Left>0){Line("Dice   ·   A game is on",paper);return;}
             menuMate=mate.Id;
             for(int i=0;i<Vices.Stakes.Length;i++)
-                if(Affordable(Vices.Stakes[i],mate.Id))Line($"{i+3}  Dice with {NameOf(mate.Id)} {Money(Vices.Stakes[i])}",seaGlass);
+                if(Affordable(Vices.Stakes[i],mate.Id))Line($"{i+3}  Dice with {NameOf(mate.Id)} {Stake(Vices.Stakes[i])}",seaGlass);
         }
 
         // Beer makes this player's own steps wander. Only while they walk, so nobody drifts while standing still.

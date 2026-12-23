@@ -12,29 +12,17 @@ namespace Minnow
         /// <summary>What the shop calls an item.</summary>
         public static string Name(Installation item)=>item switch
         {
-            Installation.Net=>"Ring net",Installation.LineKit=>"Longline kit",Installation.Heron=>"Blue Heron",
+            Installation.Net=>"Ring net",Installation.LineKit=>"Longline",Installation.Heron=>"Blue Heron",
             Installation.Northbound=>"Northbound",Installation.Rack=>"Longline rack",Installation.Icer=>"Ice machine",_=>item.ToString()
         };
-        /// <summary>One line under the name: what it catches or is.</summary>
-        public static string Short(Installation item)=>item switch
+        /// <summary>The same in a sentence, such as "a ring net".</summary>
+        public static string One(Installation item)=>item is Installation.Heron or Installation.Northbound?"the "+Name(item):
+            (item==Installation.Icer?"an ":"a ")+Name(item).ToLowerInvariant();
+        /// <summary>What it catches. The ad shows each one with its price.</summary>
+        public static MarketFish[] Catches(Installation item)=>item switch
         {
-            Installation.Net=>"Mackerel and herring",Installation.LineKit=>"Cod and halibut",Installation.Heron=>"A bigger boat with a stern net",
-            Installation.Northbound=>"The crab boat",Installation.Rack=>"For the Blue Heron",Installation.Icer=>"For the Blue Heron",_=>""
-        };
-        /// <summary>What it does, in one or two short sentences.</summary>
-        public static string About(Installation item)=>item switch
-        {
-            Installation.Net=>"Circle a school, close the net and haul it in. One steers, one works the winch. Alone, the autopilot steers a path you draw on the chart.",
-            Installation.LineKit=>"Bait the hooks, run the line out, then haul it and land the fish.",
-            Installation.Heron=>"She has a stern net, a packing line and room for 12 boxes.",
-            Installation.Northbound=>"A 34 m boat with crab pots and four live wells. Crab lose half their price after a minute without water.",
-            _=>"On paper only. The boat does not change."
-        };
-        /// <summary>What the catch is worth, iced and fresh.</summary>
-        public static string Prices(Installation item)=>item switch
-        {
-            Installation.Net=>"Mackerel $25, herring $37.50",Installation.LineKit=>"Cod $40, halibut $55",
-            Installation.Heron=>"Mackerel $25, herring $37.50",Installation.Northbound=>"Crab $12.50, 20 to a basket",_=>""
+            Installation.Net=>new[]{MarketFish.Mackerel,MarketFish.Herring},Installation.LineKit=>new[]{MarketFish.Cod,MarketFish.Halibut},
+            Installation.Heron=>new[]{MarketFish.Mackerel,MarketFish.Herring},Installation.Northbound=>new[]{MarketFish.KingCrab},_=>Array.Empty<MarketFish>()
         };
         /// <summary>Why the shop does not sell an item now, or null when it does. b: the company.</summary>
         public static string Closed(Company b,Installation item)

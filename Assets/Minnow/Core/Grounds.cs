@@ -11,9 +11,10 @@ namespace Minnow
         public static V At(float x,float z)=>new V(x,0,z);
         public static V Unit(float deg)=>At(Sin(deg*PI/180),Cos(deg*PI/180));
         public static float Bearing(V d)=>(Atan2(d.X,d.Z)*180/PI+360)%360;
-        public static float Depth(V p)
+        public static float Depth(V p)=>Region.Water!=null?Region.Water.Depth(p):GullDepth(p);
+        // Depth in Gull Inlet, whichever region the game is in. p: world position.
+        internal static float GullDepth(V p)
         {
-            if(Region.Water!=null)return Region.Water.Depth(p);
             float gap=p.X-InletMainland.East(p.Z);
             if(Abs(p.Z)<250 && p.X<210)
                 foreach(var s in InletShore.Land)gap=Min(gap,s.Gap(p));
@@ -95,7 +96,7 @@ namespace Minnow
         {Name=name;Species=species;Point=Soundings.At(x,z);Stock=stock;}
         public const float Width=26;       // Metres the school may wander from the middle.
         public static BottomGround[] All=>Region.Water?.Bottom??Gull; // In the region the game is in.
-        static readonly BottomGround[] Gull={
+        internal static readonly BottomGround[] Gull={
             new BottomGround("Stack race",StockKind.Cod,155,-72,24),
             new BottomGround("Long ledge",StockKind.Cod,-23,398,28),
             new BottomGround("East bank",StockKind.Cod,244,53,26),
@@ -118,7 +119,7 @@ namespace Minnow
         public HerringGround(string name,float x,float z,int stock){Name=name;Point=Soundings.At(x,z);Stock=stock;}
         public const float Width=30; // Metres the school may wander from the middle.
         public static HerringGround[] All=>Region.Water?.Herring??Gull; // In the region the game is in.
-        static readonly HerringGround[] Gull={
+        internal static readonly HerringGround[] Gull={
             new HerringGround("Lamp run",40,95,32),
             new HerringGround("Stack race",150,-20,32),
             new HerringGround("Long ledge",20,300,32),
@@ -153,7 +154,7 @@ namespace Minnow
     public sealed class Population
     {
         public const int MaxFish=32;
-        const int PerDay=32;           // Mackerel schools in Gull Inlet each day.
+        internal const int PerDay=32;           // Mackerel schools in Gull Inlet each day.
         public sealed class School
         {
             public int Id,Capacity,Home,Feeders;

@@ -25,7 +25,7 @@ namespace Minnow
         public abstract BottomGround[] Bottom {get;}
         public abstract HerringGround[] Herring {get;}
         protected abstract float Floor(V chart);   // Depth away from the shores, metres. chart: chart metres.
-        const int Mackerel=24;                     // Fish in each mackerel school on a new day.
+        internal const int Mackerel=24;                     // Fish in each mackerel school on a new day.
 
         // Metres from p to the nearest coast, rock or chart edge. Negative inside one.
         public float Clearance(V p)

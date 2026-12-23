@@ -281,12 +281,12 @@ namespace Minnow
             return (previousRadio?"Radio · ":"Speaking · ")+(near==0?"Nobody in reach":near+" in reach");
         }
         // Mic state and current talkers in one line, for the desk, where the readouts are hidden.
-        void VoiceLine()
+        string VoiceLine()
         {
             string line=MicStatus(out _);
             foreach(var pair in speakers)
                 if(!pair.Value.Muted && pair.Value.Source && Time.unscaledTime<pair.Value.Heard)line+="    /    "+NameOf(pair.Key)+" talking";
-            GUILayout.Label(line);
+            return line;
         }
         void VoiceControls()
         {
