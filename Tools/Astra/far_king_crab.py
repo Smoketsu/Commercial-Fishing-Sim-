@@ -1,7 +1,8 @@
-"""Make the light king crab or squid for full baskets from the finished detailed one. Free: Astra is not asked.
+"""Make the light king crab, squid or live mackerel for full baskets from the finished detailed one. Free: Astra is not asked.
 
     python Tools/Astra/far_king_crab.py KingCrab-folder KingCrabFar-folder      (needs `pip install bpy`)
     python Tools/Astra/far_king_crab.py Squid-folder SquidFar-folder
+    python Tools/Astra/far_king_crab.py LiveMackerel-folder LiveMackerelFar-folder
 
 Every piece (shell, leg, claw ...) is simplified by itself, the biggest thorns come back as three-sided points,
 tiny pieces are left out, and the detailed animal's look is baked onto one small texture.
@@ -15,12 +16,13 @@ import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).parent))
-from build import finish, photograph, save, unwrap
+from build import MOVING, detach, finish, photograph, save, unwrap
 
 SOURCE, OUT = (Path(a).resolve() for a in sys.argv[1:3])
 NAME = OUT.name
 SQUID = NAME == "SquidFar"
-SIZE, BUDGET = (512, 400) if SQUID else (1024, 1500)
+MACKEREL = NAME == "LiveMackerelFar"                  # built from a few rings instead, because its tail must bend
+SIZE, BUDGET = (512, 400) if SQUID or MACKEREL else (1024, 1500)
 # Triangles a piece may keep, by its triangles in the detailed crab: (at least this many, keep). Smaller pieces go,
 SHARE = ((2000, 300), (600, 112), (500, 92), (90, 20), (84, 14), (70, 12), (50, 10), (40, 0), (31, 8))
 if SQUID:
@@ -29,7 +31,16 @@ LOW, WIDE = (-1, 0) if SQUID else (.047, .050)        # and so do the belly plat
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.fbx(filepath=str(SOURCE / f"{SOURCE.name}.fbx"))
-high = next(o for o in bpy.data.objects if o.type == "MESH")
+meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+high = next(o for o in meshes if o.parent not in meshes)
+if MACKEREL:                                               # read the picture from all three parts at once
+    for o in meshes:
+        place = o.matrix_world.copy()
+        o.parent = None
+        o.matrix_world = place
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = high
+    bpy.ops.object.join()
 high.data.transform(high.matrix_world)
 high.matrix_world.identity()
 work = bmesh.new()
@@ -37,8 +48,90 @@ work.from_mesh(high.data)
 bmesh.ops.remove_doubles(work, verts=work.verts, dist=1e-6)
 bmesh.ops.triangulate(work, faces=work.faces)
 
+
+
+def light_mackerel(mesh, sides=10):
+    """Fill mesh with the light mackerel: rings of `sides` corners, round ends inside the joints, flat two-sided fins.
+
+    Returns each moving part's name and its turning point.
+    """
+    girth = [(9, 8.6, 8.0), (40, 17.0, 20.3), (88, 29.0, 35.4), (140, 33.0, 41.6), (195, 28.9, 36.9), (239, 23.3, 30.7),
+             (282, 16.8, 21.6), (312, 9.4, 12.2), (340, 4.6, 7.3)]           # distance from the nose, half width, half height, mm
+    points, faces, owner = [], [], []
+
+    def point(x, y, z):
+        points.append((x / 1000, y / 1000, z / 1000))
+        return len(points) - 1
+
+    def face(part, *corners):
+        ring = [c for i, c in enumerate(corners) if c != corners[i - 1]]
+        if len(ring) > 2:
+            faces.append(ring)
+            owner.append(part)
+
+    def ring(y, w, h):
+        return [point(w * np.sin(2 * np.pi * i / sides), y, h * np.cos(2 * np.pi * i / sides)) for i in range(sides)]
+
+    def tube(part, rings):
+        for a, b in zip(rings, rings[1:]):
+            for i in range(sides):
+                j = (i + 1) % sides
+                face(part, a[i], a[j], b[j], b[i])
+
+    def dome(part, first, y, w, h):                           # round about the upright axis, so it stays flush as it turns
+        rows = []
+        for k in range(sides // 2 + 1):
+            a = 2 * np.pi * k / sides
+            left, right = first[k], first[-k % sides]
+            rows.append([left] + [left if left == right else point(w * np.sin(a) * np.cos(b), y - w * np.sin(a) * np.sin(b), h * np.cos(a))
+                                  for b in (np.pi / 3, 2 * np.pi / 3)] + [right])
+        for a, b in zip(rows, rows[1:]):
+            for i in range(3):
+                face(part, a[i], a[i + 1], b[i + 1], b[i])
+
+    def fin(part, *corners):                                  # both sides, a hair apart, for a one-sided material
+        flat = np.array(corners, float)
+        out = np.cross(flat[1] - flat[0], flat[-1] - flat[0])
+        out /= np.linalg.norm(out)
+        for sign in (1, -1):
+            side = [point(*(c + out * sign * .12)) for c in flat]
+            face(part, *(side if sign > 0 else side[::-1]))
+
+    rings = [ring(*g) for g in girth[:6]]
+    nose = point(0, 0, 0)
+    for i in range(sides):
+        face("", nose, rings[0][(i + 1) % sides], rings[0][i])
+    tube("", rings)
+    face("", *rings[-1])
+    tail = [ring(*g) for g in girth[5:]]
+    tube("Peduncle", tail)
+    face("Peduncle", *tail[-1])
+    dome("Peduncle", tail[0], *girth[5])
+    root = ring(*girth[-1])
+    dome("Fork", root, *girth[-1])
+    end = point(0, 361, 0)
+    for i in range(sides):
+        face("Fork", root[i], root[(i + 1) % sides], end)
+
+    fin("", (0, 100, 37), (0, 110, 62), (0, 126, 57), (0, 171, 38))
+    fin("", (0, 205, 33), (0, 217, 45.5), (0, 236, 30))
+    fin("", (0, 208, -33), (0, 219, -43), (0, 236, -30))
+    for x in (1, -1):
+        fin("", (x * 25, 86, 10), (x * 34, 115, 6), (x * 36, 142, -7), (x * 26, 90, -4))
+        fin("", (x * 8, 126, -39), (x * 16, 157, -46), (x * 14, 138, -37))
+    for y, length, h, tall in ((245.3, 9.6, 28.5, 5.6), (260, 9.3, 25.6, 5), (274.5, 8.9, 21.8, 4.6), (288.8, 8.4, 17.6, 4.2), (302.4, 7.8, 13.4, 3.8)):
+        for z in (1, -1):
+            fin("Peduncle", (0, y, z * h), (0, y + length * .8, z * (h + tall - 2.4)), (0, y + length * 1.2, z * (h - 3.4)))
+    for z in (1, -1):
+        fin("Fork", (0, 340, z * 2), (0, 341, z * 8), (0, 365, z * 27), (0, 410, z * 46), (0, 382, z * 22), (0, 363, z * 2))
+    mesh.from_pydata(points, [], faces)
+    for name in ("Peduncle", "Fork"):
+        mesh.attributes.new(MOVING + name, "BOOLEAN", "FACE").data.foreach_set("value", [o == name for o in owner])
+    return {"Peduncle": Vector((0, .239, 0)), "Fork": Vector((0, .340, 0))}
+
+
 pieces, seen = [], set()
-for v in work.verts:
+for v in () if MACKEREL else work.verts:
     if v in seen:
         continue
     todo, piece = [v], []
@@ -91,6 +184,11 @@ for piece in pieces:
 
 graph = bpy.context.evaluated_depsgraph_get()
 low = bmesh.new()
+pivots = {}
+if MACKEREL:
+    whole = bpy.data.meshes.new("Part")
+    pivots = light_mackerel(whole)
+    low.from_mesh(whole)
 for part in parts:
     low.from_mesh(part.evaluated_get(graph).to_mesh())
 bmesh.ops.triangulate(low, faces=low.faces)
@@ -106,12 +204,12 @@ for size, tip, out, _ in thorns[:fit]:
     top = low.verts.new(tip)
     for a, b in ((0, 1), (1, 2), (2, 0)):
         low.faces.new((foot[a], foot[b], top))
-if not SQUID:
+if not SQUID and not MACKEREL:
     for v in low.verts:
         v.co.z = max(v.co.z, 0)
 for f in low.faces:
     f.smooth = True
-if SQUID:                                                  # thin fins and the free collar: no shading across their folds
+if SQUID or MACKEREL:                                      # thin fins and the free collar: no shading across their folds
     low.normal_update()
     for e in low.edges:
         e.smooth = len(e.link_faces) == 2 and e.calc_face_angle(0) < 1.0
@@ -164,11 +262,15 @@ for name, source, alpha in (("Colour", "Colour", False), ("Mask", "Mask", False)
     baked.colorspace_settings.name = "sRGB" if name == "Colour" else "Non-Color"
     target.image = baked
     bpy.ops.object.bake(type="NORMAL" if name == "Normal" else "EMIT", use_selected_to_active=True,
-                        cage_extrusion=.0035 if SQUID else .005, max_ray_distance=.009 if SQUID else .014, margin=8)
+                        cage_extrusion=.0035 if SQUID or MACKEREL else .005, max_ray_distance=.009 if SQUID or MACKEREL else .014, margin=8)
     pixels = np.empty(SIZE * SIZE * 4, np.float32)
     baked.pixels.foreach_get(pixels)
     maps[name] = pixels.reshape(SIZE, SIZE, 4)
 hit = (maps["Smooth"][..., 0] > .23) & ((not SQUID) | (maps["Colour"][..., :3].sum(2) > .06))                            # where pieces meet, some rays find nothing: fill from beside
+if MACKEREL:                                               # its eye is truly black, so go by gloss and shade, and drop half-missed edges too
+    hit = (maps["Smooth"][..., 0] > .36) & (maps["Mask"][..., 1] > .12)
+    for _ in range(2):
+        hit = hit & np.roll(hit, 1, 0) & np.roll(hit, -1, 0) & np.roll(hit, 1, 1) & np.roll(hit, -1, 1)
 for _ in range(80):
     count = sum(np.roll(hit, st, ax) for st, ax in ((1, 0), (-1, 0), (1, 1), (-1, 1)))
     fill = ~hit & (count > 0)
@@ -180,9 +282,12 @@ bpy.data.objects.remove(high)
 OUT.mkdir(parents=True, exist_ok=True)
 finish(crab, save(maps["Colour"], OUT / f"{NAME}-Colour.png", False), save(maps["Normal"], OUT / f"{NAME}-Normal.png", True),
        save(mask, OUT / f"{NAME}-Mask.png", True))
+p = np.array([v.co for v in mesh.vertices])                  # before the moving parts are cut out
+if pivots:
+    detach(crab, pivots)
+    bpy.ops.object.select_all(action="SELECT")
 bpy.ops.export_scene.fbx(filepath=str(OUT / f"{NAME}.fbx"), use_selection=True, object_types={"MESH"},
                          axis_forward="-Z", axis_up="Y", bake_space_transform=True,
                          apply_scale_options="FBX_SCALE_ALL", mesh_smooth_type="FACE", use_tspace=True)
-p = np.array([v.co for v in mesh.vertices])
 print("Far:", tris, "triangles, size", np.ptp(p, 0).round(3), "base", p[:, 2].min().round(4), "texture", round(used, 2))
 photograph(Vector(p.min(0)), Vector(p.max(0)), OUT)

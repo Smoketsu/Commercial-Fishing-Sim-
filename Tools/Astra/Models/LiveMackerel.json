@@ -4,12 +4,12 @@
   ],
   "tris": 14000,
   "stats": {
-    "triangles": 13444,
+    "triangles": 12924,
     "width_m": 0.079,
     "depth_m": 0.41,
     "height_m": 0.112,
     "base_z_m": -0.047,
-    "texture_used": 0.741
+    "texture_used": 0.743
   },
-  "by_hand": "Colours, bars, scales, wetness, eye, snout and body depth tuned by hand."
+  "by_hand": "Colours, bars, scales, polished silver, eye, cheek, snout and body depth tuned by hand. The hidden round joint ends had their shading map lifted to 0.86 afterwards."
 }

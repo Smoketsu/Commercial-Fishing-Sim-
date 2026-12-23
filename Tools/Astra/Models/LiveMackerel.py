@@ -465,18 +465,26 @@ silver = mixc(
 )
 
 back_base = mixc(
-    (0.010, 0.082, 0.118),
-    (0.040, 0.205, 0.130),
+    (0.008, 0.064, 0.104),
+    (0.026, 0.150, 0.112),
     ramp(broad, 0.28, 0.70),
     "Atlantic blue green"
 )
 back_base = mixc(
-    back_base, (0.0025, 0.032, 0.059),
-    mul(0.82, ramp(lat, 0.56, 1.01)),
+    back_base, (0.0060, 0.036, 0.074),
+    mul(0.88, ramp(lat, 0.44, 0.94)),
     "Deep blue spine"
 )
-back_base = mixc(back_base, (0.150, 0.215, 0.070), mul(0.42, ramp(sheen_field, 0.50, 0.70)), "Olive and bronze gleam")
+back_base = mixc(back_base, (0.110, 0.170, 0.062), mul(0.34, ramp(sheen_field, 0.50, 0.70)), "Olive and bronze gleam")
 back_base = mixc(back_base, (0.020, 0.150, 0.240), mul(0.50, inv(ramp(sheen_field, 0.30, 0.46))), "Blue gleam")
+streak = noise(vadd(vmul(rest, (0.30, 0.016, 0.42)), (2.0, 7.0, 4.0)), 1.0, 3.5, 0.60, 0.25, "Streaks along the body")
+streak2 = noise(vadd(vmul(rest, (0.36, 0.020, 0.50)), (9.0, 1.0, 6.0)), 1.0, 3.5, 0.60, 0.25, "Second streaks")
+polished = mixc((0.500, 0.540, 0.560), (0.830, 0.850, 0.845), ramp(streak, 0.30, 0.62), "Polished silver")
+polished = mixc(polished, (0.640, 0.400, 0.440), mul(0.46, ramp(streak2, 0.57, 0.66)), "Pink streaks")
+polished = mixc(polished, (0.600, 0.520, 0.300), mul(0.44, inv(ramp(streak2, 0.35, 0.43))), "Gold streaks")
+polished = mixc(polished, (0.260, 0.500, 0.420), mul(0.44, product(ramp(streak, 0.54, 0.62), inv(ramp(streak2, 0.45, 0.55)))), "Green streaks")
+low_belly = inv(ramp(add(lat, mul(sub(medium, 0.5), 0.10)), -0.97, -0.70))
+silver = mixc(polished, (0.700, 0.735, 0.730), low_belly, "White lowest belly")
 back_height = sum_values(
     lat, mul(sub(medium, 0.5), 0.105),
     mul(sub(broad, 0.5), 0.16)
@@ -491,7 +499,7 @@ scale_tone.inputs['Scale'].default_value = 1.0
 scale_value, scale_value2, _ = separate(scale_tone.outputs['Color'])
 on_scales = product(ramp(Y, 74.0, 98.0), inv(ramp(Y, 322.0, 345.0)))
 flank_cloud = noise(vadd(vmul(rest, (0.055, 0.050, 0.120)), (3.3, 8.8, 1.9)), 1.0, 4.2, 0.62, 0.45, "Uneven silver")
-silver_shade = mixf(0.93, 1.14, ramp(flank_cloud, 0.30, 0.66))
+silver_shade = mixf(0.94, 1.04, ramp(flank_cloud, 0.30, 0.66))
 skin_color = color_scale(skin_color, mixf(silver_shade, 1.0, back_blend))
 myomere = sine(sum_values(mul(Y, 0.92), mul(ab(add(lat, 0.05)), -9.0), mul(medium, 3.0)))
 skin_color = color_scale(skin_color, add(1.0, product(myomere, 0.045, on_scales)))
@@ -719,8 +727,8 @@ head_top = mixc(
     mul(0.48, ramp(lat, 0.55, 1.0))
 )
 head_bottom = mixc(
-    (0.493, 0.612, 0.619),
-    (0.825, 0.842, 0.777),
+    (0.500, 0.580, 0.560),
+    (0.780, 0.820, 0.780),
     ramp(sheen_field, 0.30, 0.72)
 )
 head_color = mixc(
@@ -736,17 +744,23 @@ head_low = inv(ramp(lat, 0.02, 0.42))
 head_grain = noise(vmul(rest, (0.95, 0.80, 1.00)), 1.0, 3.0, 0.62, 0.3, "Head grain")
 head_color = mixc(head_color, (0.120, 0.150, 0.050), product(0.50, ramp(cheek_cloud, 0.50, 0.68), inv(head_low)), "Olive on the head")
 head_color = color_scale(head_color, mixf(mixf(0.78, 0.95, head_low), mixf(1.20, 1.05, head_low), ramp(head_grain, 0.32, 0.68)))
-head_color = color_scale(head_color, mixf(1.0, mixf(0.84, 1.08, ramp(cheek_cloud, 0.32, 0.66)), head_low))
-head_color = mixc(head_color, (0.560, 0.470, 0.250), product(0.36, ramp(cheek_cloud, 0.48, 0.66), inv(ramp(ab(sub(lat, 0.02)), 0.10, 0.42))), "Brass on the cheeks")
+head_color = color_scale(head_color, mixf(1.0, mixf(0.92, 1.05, ramp(cheek_cloud, 0.32, 0.66)), head_low))
+head_color = mixc(head_color, (0.560, 0.470, 0.250), product(0.20, ramp(cheek_cloud, 0.48, 0.66), inv(ramp(ab(sub(lat, 0.02)), 0.10, 0.42))), "Brass on the cheeks")
 head_color = mixc(head_color, (0.300, 0.470, 0.520), product(0.20, inv(ramp(cheek_cloud, 0.34, 0.48)), head_low), "Blue on the cheeks")
 pores = node("ShaderNodeTexVoronoi", "Pores", 6)
 pores.feature = 'F1'
 wire(vmul(rest, (0.42, 0.36, 0.46)), pores.inputs['Vector'])
 pores.inputs['Scale'].default_value = 1.0
 pore_mask = product(inv(ramp(pores.outputs['Distance'], 0.10, 0.30)), ramp(marble, 0.46, 0.62))
-head_color = mixc(head_color, (0.050, 0.085, 0.085), mul(pore_mask, 0.38), "Fine head specks")
+head_color = mixc(head_color, (0.050, 0.085, 0.085), mul(pore_mask, 0.16), "Fine head specks")
 gill_ray = sine(add(mul(mathnode('ARCTAN2', add(Z, 2.0), sub(Y, 50.0)), 34.0), mul(cheek_cloud, 5.0)))
 head_color = color_scale(head_color, add(1.0, product(gill_ray, 0.055, ramp(Y, 56.0, 66.0))))
+cheek_q = div(add(Z, 7.0), 12.5)
+cheek_line = sub(Y, sum_values(61.5, mul(mul(cheek_q, cheek_q), -7.0), mul(cheek_q, 1.4)))
+cheek_reach = product(inv(ramp(ab(cheek_q), 0.72, 1.15)), mathnode('GREATER_THAN', Y, 48.0))
+cheek_groove = product(inv(ramp(ab(sub(cheek_line, 0.45)), 0.0, 0.75)), cheek_reach)
+cheek_step = product(inv(ramp(cheek_line, -0.4, 0.5)), ramp(cheek_line, -9.0, -0.6), cheek_reach)
+head_color = mixc(head_color, (0.090, 0.135, 0.130), mul(cheek_groove, 0.42), "Cheek edge")
 skin_color = mixc(skin_color, head_color, head_region, "Clean head pigment")
 
 line_height = sum_values(
@@ -828,28 +842,32 @@ iris_grain = noise(
     iris_vector, 1.0, 2.7, 0.59, 0.22, "Radial iris fibres"
 )
 iris_col = mixc(
-    (0.060, 0.048, 0.020),
-    (0.430, 0.360, 0.165),
-    ramp(iris_grain, 0.255, 0.735)
+    (0.230, 0.235, 0.200),
+    (0.470, 0.465, 0.380),
+    ramp(iris_grain, 0.20, 0.80)
 )
 iris_col = mixc(
-    iris_col, (0.400, 0.430, 0.370),
+    iris_col, (0.440, 0.480, 0.480),
     mul(0.55, ramp(eye_r, 4.95, 6.60))
 )
 iris_col = mixc(
-    iris_col, (0.022, 0.044, 0.042),
-    ramp(eye_r, 6.10, 7.10)
+    iris_col, (0.120, 0.160, 0.155),
+    mul(0.75, ramp(eye_r, 5.60, 7.40))
 )
-iris_col = color_scale(iris_col, mixf(1.0, 0.26, ramp(add(ez, mul(sub(medium, 0.5), 3.0)), 0.5, 5.6)))
+iris_col = color_scale(iris_col, mixf(1.0, 0.14, ramp(add(ez, mul(sub(medium, 0.5), 3.0)), 0.5, 5.6)))
+iris_col = mixc(iris_col, (0.016, 0.026, 0.028), mul(0.92, ramp(add(ez, mul(sub(medium, 0.5), 2.0)), -1.2, 4.2)), "Smoky upper iris")
 iris_blot = noise(vadd(vmul(rest, (0.30, 0.27, 0.27)), (1.0, 2.0, 3.0)), 1.0, 3.0, 0.6, 0.5, "Iris clouds")
-iris_col = color_scale(iris_col, mixf(0.45, 1.12, ramp(iris_blot, 0.36, 0.62)))
-pupil_r = radial_distance(add(mul(ey, 0.95), 0.22), sub(ez, 0.10))
+iris_col = color_scale(iris_col, mixf(0.70, 1.08, ramp(iris_blot, 0.34, 0.66)))
+pupil_front = ramp(mul(ey, -1.0), 0.0, 6.0)
+pupil_r = radial_distance(mul(add(ey, 0.10), mixf(1.0, 0.86, pupil_front)), mul(sub(ez, 0.05), mixf(1.0, 1.12, pupil_front)))
 iris_col = mixc(
     (0.00025, 0.00048, 0.00078),
-    iris_col, ramp(add(pupil_r, mul(sub(iris_grain, 0.5), 0.5)), 4.72, 5.12),
+    iris_col, ramp(add(pupil_r, mul(sub(iris_blot, 0.5), 0.35)), 4.25, 4.75),
     "Deep black pupil"
 )
-eye_visible = mul(eye_mask, inv(ramp(eye_r, 7.13, 7.78)))
+eye_visible = mul(eye_mask, inv(ramp(add(eye_r, mul(sub(medium, 0.5), 0.8)), 6.20, 8.00)))
+lid_haze = mul(ramp(add(ab(ey), mul(sub(medium, 0.5), 1.4)), 5.4, 7.6), 0.50)
+iris_col = mixc(iris_col, (0.170, 0.215, 0.220), lid_haze, "Glassy eyelid over the front and rear edge")
 skin_color = mixc(skin_color, iris_col, eye_visible, "Silvery gold iris")
 lid_mask = product(
     eye_mask, ramp(eye_r, 6.85, 8.18), inv(ramp(A, 0.82, 1.0))
@@ -926,24 +944,27 @@ beads = product(
     ramp(wet_field, 0.515, 0.69),
     inv(eye_visible), inv(mouth_mask), inv(fin_mask)
 )
+silver_zone = product(
+    inv(ramp(back_blend, 0.10, 0.80)), inv(mul(bars, 0.9)),
+    mixf(1.0, 0.12, low_belly),
+    inv(mouth_mask), inv(eye_visible), inv(fin_mask),
+    inv(tongue_mask), inv(naris_mask)
+)
 wet_gloss = mixf(0.150, 0.430, ramp(wet_field, 0.34, 0.64))
+scale_rows = sine(add(mul(Z, 2.1), mul(sine(mul(Y, 1.35)), 0.9)))
+wet_gloss = mixf(wet_gloss, sum_values(mixf(0.110, 0.200, ramp(wet_field, 0.36, 0.62)), mul(scale_rows, 0.040)), silver_zone)
 wet_gloss = add(wet_gloss, product(sub(scale_value2, 0.5), 0.16, on_scales))
-wet_gloss = add(wet_gloss, mul(sub(fine, 0.5), 0.16))
+wet_gloss = add(wet_gloss, mul(sub(fine, 0.5), mixf(0.16, 0.05, silver_zone)))
 wet_gloss = add(wet_gloss, product(head_region, 0.10, ramp(head_grain, 0.35, 0.60)))
 roughness = mixf(wet_gloss, 0.055, beads)
 roughness = mixf(roughness, mixf(0.20, 0.40, ramp(wet_field, 0.35, 0.62)), fin_blend)
 roughness = mixf(roughness, 0.147, mouth_mask)
 roughness = mixf(roughness, 0.106, tongue_mask)
-roughness = mixf(roughness, 0.038, eye_visible)
+roughness = mixf(roughness, 0.110, product(eye_mask, inv(ramp(eye_r, 7.6, 9.4))))
+roughness = mixf(roughness, 0.045, eye_visible)
 roughness = mixf(roughness, 0.185, naris_mask)
 
-silver_zone = product(
-    inv(ramp(lat, 0.14, 0.71)),
-    ramp(lat, -0.81, -0.31),
-    inv(mouth_mask), inv(eye_visible), inv(fin_mask),
-    inv(tongue_mask), inv(naris_mask)
-)
-metallic = mul(silver_zone, 0.16)
+metallic = mul(silver_zone, mixf(0.70, 0.82, ramp(streak, 0.35, 0.62)))
 
 scale_vector = vadd(
     vmul(rest, (1.02, 0.80, 1.18)),
@@ -966,14 +987,14 @@ scale_mask = product(
 micro_height = sum_values(
     product(scale_field, scale_mask, 0.13),
     product(myomere, on_scales, 0.10, inv(fin_mask)),
-    product(cheek_cloud, head_region, 0.9, inv(eye_mask)),
+    product(cheek_step, head_region, 1.6, inv(eye_mask)),
     product(head_grain, head_region, 0.55, inv(eye_visible)),
     product(fine, 0.30, inv(eye_visible)),
     product(ray_mask, fin_blend, 0.25),
     mul(beads, 1.55)
 )
 bump = node("ShaderNodeBump", "Wet skin microrelief", 13)
-bump.inputs['Strength'].default_value = 0.55
+wire(mixf(0.55, 0.24, silver_zone), bump.inputs['Strength'])
 bump.inputs['Distance'].default_value = 0.00016
 wire(micro_height, bump.inputs['Height'])
 
@@ -1000,6 +1021,7 @@ class FishMesh:
         self.faces = []
         self.flat = set()
         self.normal_override = {}
+        self.rest_override = {}
 
     def vertex(self, p, tissue=SKIN, a=0.0, b=0.0,
                latitude_override=None):
@@ -1126,7 +1148,7 @@ class FishMesh:
 
         rest_attr = mesh.attributes.new("FishRest", 'FLOAT_VECTOR', 'POINT')
         rest_attr.data.foreach_set(
-            "vector", [c for p in self.points for c in p]
+            "vector", [c for i, p in enumerate(self.points) for c in self.rest_override.get(i, p)]
         )
         anatomy_attr = mesh.attributes.new("Anatomy", 'FLOAT_VECTOR', 'POINT')
         anatomy_attr.data.foreach_set(
@@ -1248,6 +1270,7 @@ def joint_dome(m, ring, joint):
             m.normal_override[vi] = (
                 dx / (w * w), dy / (w * w), z / (h * h)
             )
+            m.rest_override[vi] = (radius * clamp(cos(phi) / 0.35, -1.0, 1.0), joint + 0.35 * dy, z)
             row.append(vi)
         row.append(ring[(N - k) % N])
         rows.append(row)
@@ -1439,27 +1462,35 @@ ellipsoid(
 # Domed eyes, fleshy eyelid rises and nostrils.
 # ---------------------------------------------------------------------------
 
+def skin_normal(p):
+    """Direction the plain body surface faces at p: eyelid and gill cover borrow it, so no crease shows where they start."""
+    x, y, z = p
+    w, h = W(y), H(y)
+    dw, dh = (W(y + 0.5) - W(y - 0.5)), (H(y + 0.5) - H(y - 0.5))
+    return (x / w ** 2, -(x * x * dw / w ** 3 + z * z * dh / h ** 3), z / h ** 2)
+
+
 def make_eye(side):
     centre_y = 42.0
     centre_z = 6.45
     segments = 36
     front = body.vertex(
-        (side * (side_x(centre_y, centre_z) + 2.12),
+        (side * (side_x(centre_y, centre_z) + 1.03),
          centre_y, centre_z),
         EYE, 0.0, 0.0
     )
 
     profiles = [
-        (2.72, 2.72, 2.02),
-        (4.47, 4.47, 1.80),
-        (5.68, 5.68, 1.46),
-        (6.72, 6.72, 1.02),
-        (7.28, 7.28, 0.62),
-        (7.99, 7.69, 0.50),
-        (9.58, 8.45, 0.24),
-        (11.60, 9.60, 0.04),
-        (13.20, 10.60, -0.16),
-        (12.80, 10.20, -1.10)
+        (2.72, 2.72, 0.98),
+        (4.47, 4.47, 0.88),
+        (5.68, 5.68, 0.74),
+        (6.72, 6.72, 0.54),
+        (7.28, 7.28, 0.40),
+        (7.99, 7.69, 0.30),
+        (9.10, 8.30, 0.20),
+        (9.90, 8.90, 0.08),
+        (10.40, 9.30, -0.30),
+        (10.30, 9.20, -1.20)
     ]
 
     rows = []
@@ -1476,6 +1507,8 @@ def make_eye(side):
             row.append(body.vertex(
                 (x, y, z), EYE, (k + 1) / len(profiles), 0.0
             ))
+            if k >= 4:
+                body.normal_override[row[-1]] = skin_normal((x, y, z))
         rows.append(row)
 
     body.fan(front, rows[0])
@@ -1592,40 +1625,18 @@ def make_operculum(side):
         )
         return (x, y, z), PLATE, shadow, u
 
-    sheet(
+    front, back = sheet(
         body,
         [0.0, 0.12, 0.30, 0.51, 0.70, 0.86, 0.955, 1.0],
         uniform(14), point, True
     )
-
-
-def make_cheek(side):
-    def point(u, v, layer):
-        q = 2.0 * v - 1.0
-        z = -8.15 + 8.45 * q
-        front = 34.10 + 8.20 * q * q
-        rear = 60.8 - 5.1 * q * q + 1.1 * q
-        y = lerp(front, rear, u)
-        z += 1.28 * sin(pi * u)
-        relief = (
-            -0.49
-            + 1.19 * sin(pi * u) ** 0.65
-            * max(0.0, 1.0 - q * q) ** 0.56
-            + 0.32 * u
-        )
-        if layer < 0.0:
-            relief -= 0.55
-        return (
-            (side * (side_x(y, z) + relief), y, z),
-            PLATE, 0.25 if layer < 0.0 else 0.0, u
-        )
-
-    sheet(body, uniform(5), uniform(10), point, True)
+    for row in front:
+        for vi in row[:6]:
+            body.normal_override[vi] = skin_normal(body.points[vi])
 
 
 for side in (-1.0, 1.0):
     make_operculum(side)
-    make_cheek(side)
 
 
 # ---------------------------------------------------------------------------
