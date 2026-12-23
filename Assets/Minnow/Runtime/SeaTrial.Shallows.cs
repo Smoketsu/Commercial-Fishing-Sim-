@@ -10,6 +10,7 @@ namespace Minnow
     {
         bool shoalWarned;      // The alarm has sounded for this shoal. Clears in deep water.
         bool onBottom;         // The boat was on the bottom when the last snapshot was checked.
+        bool bottomKnown;      // onBottom is from this trip, this boat and the right waters. Until then nothing is news.
         float bottomQuiet;     // Unscaled time before which another dent in the hull makes no sound.
         float scrapeQuiet;     // Unscaled time in seconds before which the keel does not scrape again. A dent sounds on top of it.
 
@@ -39,6 +40,9 @@ namespace Minnow
         void DepthSounds(Snapshot next)
         {
             var (_,ahead,down,_)=Keel(next);
+            bool first=!bottomKnown; // Just joined, perhaps a boat already aground.
+            bottomKnown=next.BookRevision==0 || board!=null; // A guest learns the company's boat and waters from its first report.
+            if(first){onBottom=down;return;}
             if(down && !onBottom)
             {
                 if(Time.unscaledTime>=scrapeQuiet)

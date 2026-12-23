@@ -98,7 +98,8 @@ namespace Minnow
         void Thunder(float severity)
         {
             float now=Time.unscaledTime;
-            thunder.volume=thunderGain*Level(Bus.Sea)*mix.HullGain*mix.RadioGain;
+            void Loudness()=>thunder.volume=thunderGain*Level(Bus.Sea)*mix.HullGain*mix.RadioGain;
+            Loudness();
             if(severity<ThunderFrom || IceNow!=null){nextThunder=0;return;} // A clap already sounding rolls on.
             if(nextThunder==0)nextThunder=now+detailRandom.Next(4,12);
             if(now<nextThunder)return;
@@ -107,7 +108,7 @@ namespace Minnow
             thunder.clip=library[detailRandom.Next(2)==0?"Thunder0":"Thunder1"];
             thunder.pitch=.88f+.2f*(float)detailRandom.NextDouble();
             thunder.panStereo=-.5f+(float)detailRandom.NextDouble();
-            thunder.Play();
+            Loudness();thunder.Play(); // Set again, or the clap starts as loud as the last one.
         }
         void ReturnSound(float before)
         {

@@ -119,6 +119,7 @@ namespace Minnow
             {
                 if(underway)StopDeckSound();
                 if(active)rulesUntil=Time.unscaledTime+4;
+                bottomKnown=false;
                 return;
             }
             if(n.Pranks!=latest.Pranks)rulesUntil=Time.unscaledTime+4;

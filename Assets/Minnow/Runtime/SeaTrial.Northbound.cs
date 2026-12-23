@@ -10,13 +10,13 @@ namespace Minnow
     {
         NorthboundShip crabSeen;             // Guest: the working deck in the newest packet, null before the first.
         int crabEpoch=-1,crabTick=-1;        // Guest: trial and tick of that packet. Older ones are ignored.
-        int heardRail=-1,heardTable;         // Pot at the rail and crab on the table in the last frame.
+        int heardRail=-1;                    // Pot at the rail in the last frame, -1 when it was clear.
         int heardDown;                       // Pots on the bottom in the last frame.
 
         // Her working deck now, or null aboard another boat and before the first packet of this trial.
         NorthboundShip Crab=>Deck.Boat!=Boat.Northbound?null:net.IsServer?sim.Crab:crabEpoch==latest.Epoch?crabSeen:null;
 
-        void ForgetCrab(){crabSeen=null;crabEpoch=crabTick=-1;ForgetBlows();}
+        void ForgetCrab(){crabSeen=null;crabEpoch=crabTick=heardRevision=-1;ForgetBlows();}
         void ShareCrab()
         {
             shipReceived=Time.unscaledTime;
@@ -102,20 +102,18 @@ namespace Minnow
         {
             var s=Crab;
             view.ShowNorthbound(s,!net.IsServer,display,self,Me,below,ocean);
-            if(s==null){if(netWinch)netWinch.Stop();return;}
+            if(s==null){heardRevision=-1;if(netWinch)netWinch.Stop();return;}
             ShipWinch(s.Winding,NorthboundHull.Brake.U()+Vector3.up);
             int down=0;foreach(var p in s.Pots)if(p.State==CrabPotState.Down)down++; // Pots on the bottom now.
             var rail=NorthboundHull.Guide+V.UnitY; // Where pots go over the side and come back.
-            bool joined=heardRevision==0; // Just came aboard, so pots already down are not news.
-            if(s.Revision>heardRevision)
+            if(heardRevision>=0 && s.Revision>heardRevision) // On the first frame aboard nothing is news.
             {
-                if(joined)Spot("Latch",self.Pos+V.UnitY,.3f);
-                else if(down>heardDown)Spot("Splash",rail,.8f,Bus.Gear,"Pot over the side");
-                else if(s.Table>heardTable)Spot("Clunk",rail,.7f,Bus.Gear,"Pot landed");
+                if(down>heardDown)Spot("Splash",rail,.8f,Bus.Gear,"Pot over the side");
+                else if(s.Rail<0 && heardRail>=0)Spot("Clunk",rail,.7f,Bus.Gear,"Pot landed"); // Empty or full.
                 else if(s.Rail>=0 && heardRail<0)Spot("Clunk",rail,.35f);
                 else Spot("Latch",self.Pos+V.UnitY,.3f);
             }
-            heardRevision=s.Revision;heardRail=s.Rail;heardTable=s.Table;heardDown=down;
+            heardRevision=s.Revision;heardRail=s.Rail;heardDown=down;
         }
     }
 }
