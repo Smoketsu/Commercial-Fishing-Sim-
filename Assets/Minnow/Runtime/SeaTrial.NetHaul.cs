@@ -139,13 +139,13 @@ namespace Minnow
             if(netNow.Count>0)n.Aim(latest.Hull,netNow.At(0).Top);
             return n;
         }
-        // The next step on top, then what is worth knowing at this point of the set.
-        void HaulHud(float w)
+        // summary: Tab is held. The next step on top, then what is worth knowing at this point of the set.
+        void HaulHud(float w,bool summary)
         {
             var s=HaulNow;
             if(s==null || chartOpen || wheel || latest.Fishing.Busy(Me))return;
             const float width=316; // Same column width as the voice and caption tiles.
-            float x=w-width-18,y=96;
+            float x=w-width-18,y=ColumnTop;
             void Row(string text,Color tint,DeckIcon icon){Tile(x,y,width,32,text,tint,icon,16);y+=37;}
             // No tip for a ghost or hands busy with other work, or while the net's last state is missing, old or from another trip.
             var self=latest.Get(Me);
@@ -153,7 +153,7 @@ namespace Minnow
             if(known && (self.Mode==Mode.Helm || self.Mode==Mode.Deck && (AtNetControl || LineHandsFree(self))))Row(HaulGuide.Step(s,Sight(s)),
                 s.Overboard || !s.Powered || s.Phase==HaulPhase.Spare || s.Phase==HaulPhase.Pursing?honey:seaGlass,DeckIcon.Net);
             if(s.Phase>=HaulPhase.Gathering && s.Phase!=HaulPhase.Spare && s.Escaped>0)Row($"{s.Escaped} dived out before it shut",honey,DeckIcon.Fish);
-            if(s.IcedMackerel+s.IcedHerring>0)
+            if(summary && s.IcedMackerel+s.IcedHerring>0) // A count, only while Tab is held.
                 Row($"Iced  {s.IcedMackerel} mackerel  {s.IcedHerring} herring    {s.Boxes} boxed",seaGlass,DeckIcon.Ice);
             if(s.Phase==HaulPhase.Ready && HerringGround.All.Length>0)
             {

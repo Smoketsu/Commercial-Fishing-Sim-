@@ -67,7 +67,7 @@ namespace Minnow
                 WalkTo(1,V.Zero);WalkTo(1,new V(0,0,1.55f));
                 WalkTo(1,new V(-.81f,0,1.55f));Use(1,Fixture.Lamp);
                 WalkTo(1,new V(-.81f,0,2.84f));Use(1,Fixture.Chart);
-                Check(w.Pilot==1 && w.Lamp,"Mate displaced pilot");
+                Check(w.Pilot==1 && !w.Lamp,"Mate displaced pilot");
                 WalkTo(1,new V(-.81f,0,1.55f));WalkTo(1,new V(0,0,1.55f));
                 WalkTo(1,V.Zero);
                 WalkTo(1,new V(-.81f,0,-.35f));Use(1,Fixture.Ice);

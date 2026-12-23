@@ -10,7 +10,7 @@ import subprocess
 import time
 
 SEATS = ("Host", "Guest")
-BOATS = ("TinMinnow", "BlueHeron")
+BOATS = ("TinMinnow", "BlueHeron", "Northbound")  # Names in the game's Boat list.
 SKIN = 200  # Grams. Less than this on a patch counts as bare metal. IceField.Skin in the game.
 
 
@@ -59,7 +59,7 @@ def play(exe, root, boat, port):
             players.append(subprocess.Popen(
                 [str(exe), "-screen-fullscreen", "0", "-screen-width", "1280", "-screen-height", "720",
                  "-logFile", str(root / f"{seat}.log"), "-iceSeat", seat, "-iceTake", str(root),
-                 "-icePort", str(port)] + ["-iceHeron"] * (boat == "BlueHeron"), cwd=exe.parent))
+                 "-icePort", str(port), "-iceBoat", boat], cwd=exe.parent))
             deadline = time.monotonic() + 120  # Seconds for the host to open its port.
             while seat == "Host" and not (root / "Host" / "ready").exists():
                 if players[0].poll() is not None or time.monotonic() > deadline:
@@ -98,6 +98,7 @@ def main():
     parser.add_argument("--exe", type=Path, default=Path("Build/SeaTrial/Minnow.exe"), help="built game")
     parser.add_argument("--port", type=int, default=17927, help="free UDP port on this PC")
     parser.add_argument("--output", type=Path, default=Path("Build/IceTrip"), help="folder for reports and pictures")
+    parser.add_argument("--boat", choices=BOATS, help="run only this boat")
     args = parser.parse_args()
     exe = args.exe.resolve()
     if not exe.is_file():
@@ -105,7 +106,7 @@ def main():
     root = (args.output / datetime.now().strftime("%Y%m%d-%H%M%S")).resolve()
     print(root, flush=True)
     failed = 0
-    for boat in BOATS:
+    for boat in [args.boat] if args.boat else BOATS:
         errors = play(exe, root / boat, boat, args.port)
         failed += bool(errors)
         print("\n".join(f"FAIL {boat}: {e}" for e in errors) or f"PASS {boat}: both windows agree", flush=True)

@@ -31,7 +31,7 @@ namespace Minnow
         public ulong Pilot;
         public int Cargo;
         public bool BuyerQuay;
-        public bool Lamp, HatchOpen, IceOpen;
+        public bool Lamp=true, HatchOpen, IceOpen; // Lamp: the deck light. On from the start, because decks are nearly black at dusk without it.
         public float Throttle, Rudder;
         public int Find(ulong id) => Array.FindIndex(Crew,c=>c.Id==id);
         public int Join(ulong id)
@@ -87,7 +87,7 @@ namespace Minnow
             NetRig?.Reset();
             ResetWork();ResetGround();
             ResetFishing();
-            Box.Restore(); Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; Lamp=IceOpen=false; HatchOpen=Deck.Big; // A bigger boat's service point has no lid.
+            Box.Restore(); Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; IceOpen=false; Lamp=true; HatchOpen=Deck.Big; // A bigger boat's service point has no lid.
             ResetShip();
             ResetIce();ResetVices();
             for (int i=0;i<6;i++) if (Crew[i].Id!=0)
@@ -187,7 +187,7 @@ namespace Minnow
                 V aim=Motor.Wish(new Command{Yaw=s.Yaw,Z=1});
                 Line.Point=f.World(s.Pos+V.UnitY*1.48f);
                 Line.Speed=f.At(Line.Point)+f.Direction(aim*12*MathF.Cos(pitch)+V.UnitY*(3+12*MathF.Sin(pitch)));
-                Line.State=RingMode.Flying; Line.User=0;
+                Line.State=RingMode.Flying; Line.User=0; thrower=s.Id;
                 return;
             }
             if (action!=ActionKey.Use)
@@ -220,6 +220,10 @@ namespace Minnow
             }
         }
 
+        // Who threw the ring and hasn't let go of the button since it came down, or 0. The same button throws and hauls,
+        // so their click would haul the ring straight back. Kept while the ring flies, because a guest's throw can
+        // arrive before the button that made it.
+        ulong thrower;
         static void BeginClimb(ref Sailor s)
         {
             s.Mode=Mode.Climbing; s.Progress=0; s.Velocity=V.Zero; s.Pos=Deck.Ladder-V.UnitY;
@@ -257,7 +261,8 @@ namespace Minnow
                     }
                     else Box.Release(f,V.Zero);
                 }
-                if (!carrying && !Fishing.Busy(s.Id) && !s.Holding && s.Mode==Mode.Deck && s.Hands<HandPose.Crate && input.Has(Buttons.Reel) &&
+                if (s.Id==thrower && Line.State!=RingMode.Flying && input.Seq>0 && !input.Has(Buttons.Reel)) thrower=0; // Seq 0: no packet came, which isn't letting go.
+                if (s.Id!=thrower && !carrying && !Fishing.Busy(s.Id) && !s.Holding && s.Mode==Mode.Deck && s.Hands<HandPose.Crate && input.Has(Buttons.Reel) &&
                     Deck.Nearby(s.Pos,s.Mode,Cargo)==Fixture.Ring) pull=true;
             }
             StepAnchor(inputs,f);
@@ -297,6 +302,10 @@ namespace Minnow
                 }
             }
             bool attached=Line.State==RingMode.Attached;
+            float side=Deck.Pick(2.74f,3.81f,5.05f);      // Metres from her middle at which the ring clears her side.
+            // Hauled along her side, the ring passes between her and the quay, or it would hang on the corner of the quay.
+            // Further ahead than half a metre past her bow it keeps clear of the land.
+            bool Beside(){V q=f.Local(Line.Point);return attached && q.Z>Deck.Ladder.Z && q.Z<Deck.Pick(7.65f,10.1f,17.9f) && MathF.Abs(q.X)<side+.5f;}
             float d=V.Distance(Line.Point,end);
             if (!attached && (d>32 || pull)) Line.State=RingMode.Returning;
             if (Line.State==RingMode.Flying) return;
@@ -305,7 +314,7 @@ namespace Minnow
                 float distance=MathF.Max(5.6f*Motor.Dt,d-30);
                 Line.Point=V.Lerp(Line.Point,end,MathF.Min(1,distance/MathF.Max(.01f,d)));
             }
-            Line.Point=InletShore.Water(Line.Point,BuyerQuay);
+            if (!Beside()) Line.Point=InletShore.Water(Line.Point,BuyerQuay);
             Line.Point.Y=sea.Height(Line.Point)+.09f;
             V delta=Line.Point-end; delta.Y=0;
             if (attached)
@@ -314,15 +323,21 @@ namespace Minnow
                 if (i<0) {Line=default;return;}
                 ref Sailor s=ref Crew[i];
                 if (delta.Length()<1.15f && pull) { BeginClimb(ref s); Line=default; return; }
-                // Route the tether around the nearest side before pulling toward the stern.
+                // Route the tether around the nearest side until it is level with the stern ladder, then pull it in. The limit
+                // must stay ahead of the ladder, or the ring is thrown back out to the side on its way there.
                 V local=f.Local(Line.Point);
-                if (local.Z > Deck.Pick(-5.8f,-9.36f,-17.36f) && pull)
+                if (local.Z > Deck.Ladder.Z+.1f && pull)
                 {
-                    local.X=(local.X<0 ? -1:1)*MathF.Max(MathF.Abs(local.X),Deck.Pick(2.74f,3.81f,5.05f));
-                    local.Z-=.09f;
+                    // On its way across behind her stern. She pushes it along when she goes astern, so it isn't sent out to the side again.
+                    if (local.Z<Deck.Ladder.Z+1 && MathF.Abs(local.X)<side-.12f) local.Z=Deck.Ladder.Z; // .12: one tick's pull is .112 m.
+                    else
+                    {
+                        local.X=(local.X<0 ? -1:1)*MathF.Max(MathF.Abs(local.X),side);
+                        local.Z-=.09f;
+                    }
                     Line.Point=f.World(local); Line.Point.Y=sea.Height(Line.Point)+.09f;
                 }
-                Line.Point=InletShore.Water(Line.Point,BuyerQuay);
+                if (!Beside()) Line.Point=InletShore.Water(Line.Point,BuyerQuay);
                 s.Pos=InletShore.Swimmer(Motor.OutsideHull(Line.Point-V.UnitY*1.3f,f),f,BuyerQuay);
             }
             else if (Line.State==RingMode.Returning && delta.Length()<1.1f) Line=default;

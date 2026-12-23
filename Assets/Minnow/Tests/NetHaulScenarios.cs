@@ -216,7 +216,7 @@ namespace Minnow
             Says("Take fish from the well to the ice",HaulPhase.Pocket,free,s=>s.Herring=3);
             Says("Shift + LMB  Haul the last net in",HaulPhase.Pocket,hand,s=>s.Herring=3);
             // Alone. Steered without the wheel in hand means the autopilot steers.
-            const string draw="Alone? Draw a path on the chart (P)";
+            const string draw="Alone? Draw a path at the chart table";
             foreach(var phase in new[]{HaulPhase.Ready,HaulPhase.Setting})
                 foreach(var n in new[]{steer,With(hand,steered:false),With(free,steered:false)})Says(draw,phase,n,null,1);
             Says("LMB  Pay out beside the school",HaulPhase.Ready,hand,null,1);
@@ -248,6 +248,28 @@ namespace Minnow
                     {
                         var b=new NetBoat(seed,group){Script=new NetCrew()};
                         b.Until(()=>b.Script.Done,12000,"set worked at Bell Bank");
+                        fish+=b.Kit.Herring;
+                    }
+                    Check(fish>=6*6,"herring at school "+group+", "+fish+" in six sets");
+                }
+            }
+            finally{Region.Use(RegionId.GullInlet);}
+        }
+
+        // The same crew and net at Ice Strait's first two herring grounds.
+        static void NetIceStrait()
+        {
+            try
+            {
+                Region.Use(RegionId.IceStrait);
+                int first=1+IceStrait.Map.Banks.Length; // Number of the first herring school. The rod schools come before it.
+                foreach(int group in new[]{first,first+1}) // West water and Berg alley.
+                {
+                    int fish=0;
+                    for(int seed=1;seed<=6;seed++)
+                    {
+                        var b=new NetBoat(seed,group){Script=new NetCrew()};
+                        b.Until(()=>b.Script.Done,12000,"set worked at Ice Strait");
                         fish+=b.Kit.Herring;
                     }
                     Check(fish>=6*6,"herring at school "+group+", "+fish+" in six sets");
