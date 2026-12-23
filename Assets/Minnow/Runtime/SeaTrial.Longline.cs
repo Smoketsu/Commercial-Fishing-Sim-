@@ -219,7 +219,7 @@ namespace Minnow
             bool stale=LineStale;
             bool alarm=stale || !lineSeen.Powered || lineSeen.Overboard || s.Snagged || s.Crossed!=0 || s.Estop;
             const float width=316; // Same column width as the voice and caption tiles.
-            float x=w-width-18,y=96;
+            float x=w-width-18,y=ColumnTop;
             void Row(string text,Color tint){Tile(x,y,width,32,text,tint,DeckIcon.None,16);y+=37;}
             Row("LINE   "+(stale?"Link lost":lineSeen.Overboard?"Braked for rescue":KitGuide.Status(s,lineSeen.Powered)),alarm?honey:seaGlass);
             if(s.Stage==Stage.Rack)Row($"{s.Baited}/{s.Hooks.Length} hooks baited",seaGlass);

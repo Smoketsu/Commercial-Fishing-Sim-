@@ -72,7 +72,7 @@ static class RescueLinkBench
                 }
             }
             w.Crew[0].Board(new V(1.45f,0,-4.85f));
-            keys[0]=new Command{Yaw=190,Pitch=12};
+            keys[0]=new Command{Seq=1,Yaw=190,Pitch=12};
             w.Box.Restore();
             int setupRevision=w.Box.Revision;
             w.Crew[slot].Board(new V(Tote.Home.X,0,Tote.Home.Z+.9f));

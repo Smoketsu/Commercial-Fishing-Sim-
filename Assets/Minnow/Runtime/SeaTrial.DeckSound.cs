@@ -16,6 +16,7 @@ namespace Minnow
         float sideIntensity;
         int lastSideClip=-1;
         bool dieselRunning;
+        const float BigEngine=.72f;     // Engine speed and pitch aboard the Blue Heron and the Northbound, as a share of Tin Minnow's.
         readonly AudioSource[] details=new AudioSource[6];
         readonly Bus[] routes=new Bus[6];
         readonly float[] intensity=new float[6];
@@ -118,6 +119,7 @@ namespace Minnow
             {
                 if(underway)StopDeckSound();
                 if(active)rulesUntil=Time.unscaledTime+4;
+                bottomKnown=false;
                 return;
             }
             if(n.Pranks!=latest.Pranks)rulesUntil=Time.unscaledTime+4;
@@ -130,6 +132,10 @@ namespace Minnow
             if(oldRail>=0 && DeckDisplay.OwnBite(Me,latest.Fishing.At(oldRail),n.Fishing.At(oldRail)))StartBite();
             DangerSounds(n);
             DepthSounds(n);
+            CrewSounds(n);
+            // The chain shakes the whole hull, so everybody aboard hears it just ahead of them.
+            if(n.Anchored!=latest.Anchored && n.Anchored!=AnchorState.Holding)
+                Spot("AnchorChain",Chest(n.Get(Me),n.Hull)+V.UnitZ*4,.6f,Bus.Gear,n.Anchored==AnchorState.Up?"Anchor up":"Anchor chain running");
             ImpactSound(n);
             var water=n.Risk.Water;
             var prev=latest.Risk.Water;
@@ -159,6 +165,12 @@ namespace Minnow
             for(int i=0;i<6;i++)
             {
                 var a=latest.Fishing.At(i);var b=n.Fishing.At(i);
+                // The line and the rod are heard from whoever holds them.
+                if(b.Owner!=0 && a.Phase!=b.Phase && (b.Phase==RodPhase.Waiting || b.Phase==RodPhase.Broken))
+                {
+                    bool cast=b.Phase==RodPhase.Waiting; // Otherwise the line has just parted.
+                    Spot(cast?"Cast":"Snap",Chest(n.Get(b.Owner),n.Hull),cast ? .35f:.7f,Bus.Gear,b.Owner==Me && !cast?"Line parted":null);
+                }
                 if(a.Owner==Me && b.Owner==Me && a.Fish==b.Fish && n.Get(Me).Gloves==0 &&
                     FishGrip.Beat(b)>0 && FishGrip.Beat(b)<FishGrip.Peak && FishGrip.Beat(a)<=0)
                     Spot(fishHit[variant++%3],n.Get(Me).Pos+V.UnitY,.28f,Bus.Gear,"Fish thrashing");
@@ -181,11 +193,30 @@ namespace Minnow
             }
         }
 
+        // Chest height of a sailor in deck metres, on deck, ashore or in the air.
+        static V Chest(Sailor s,Frame hull)=>hull.Local(s.World(hull))+V.UnitY;
+        // Shoves, grabs, throws and falls. n: the new snapshot. latest is still the one before it.
+        void CrewSounds(Snapshot n)
+        {
+            for(int i=0;i<6;i++)
+            {
+                var s=n.At(i);
+                var past=latest.Get(s.Id); // The same person a moment ago.
+                if(s.Id==0 || past.Id==0 || s.Mode==past.Mode)continue;
+                var at=Chest(s,n.Hull);
+                if(s.Mode==Mode.Stagger)Spot(variant++%2==0?"Shove0":"Shove1",at,.7f);
+                else if(s.Mode==Mode.Held)Spot(hits[(int)FishImpact.Gloves],at,.4f,Bus.Gear,null);
+                else if(s.Mode==Mode.Air && past.Mode==Mode.Held)Spot("Whoosh",at,.55f);
+                else if(s.Mode==Mode.Down)Spot("Thud",at-V.UnitY,.75f);
+            }
+        }
+
         void Diesel(float power,float load)
         {
             // Start both recorded six-second stems together. Keep their
             // sample clocks together across throttle changes and radio fades.
-            engine.pitch=exhaust.pitch=mix.Pitch;
+            // The two big boats have a slower, deeper engine than Tin Minnow.
+            engine.pitch=exhaust.pitch=mix.Pitch*(Deck.Big?BigEngine:1);
             engine.volume=power*mix.BlockGain;
             exhaust.volume=power*mix.ExhaustGain(load);
             if(power<=.001f)

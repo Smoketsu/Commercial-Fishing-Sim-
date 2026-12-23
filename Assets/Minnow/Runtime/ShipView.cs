@@ -24,6 +24,7 @@ namespace Minnow
         [Header("Northbound")]
         public GameObject northbound;                            // Ship prefab from NorthboundWalkBuilder. Null when her model was never generated.
         NorthboundView crabber;                                  // Built the first time she sails. Kept until the scene ends.
+        public Renderer BridgeChart=>crabber?.Chart;             // Chart screen on the Northbound's bridge. Null before she is built.
         Renderer[] small;                                        // Tin Minnow's own parts, hidden while a bigger boat sails.
         Light[] smallLamps;                                      // Tin Minnow's cabin light.
         Vector3 lampPlace;                                       // Where Tin Minnow's deck light hangs.
@@ -150,6 +151,11 @@ namespace Minnow
             }
             w.Heading=world.Hull.Heading;
             heron.Draw(w,seat,self.Yaw,self.Pitch,outside);
+            for(int i=0;i<6;i++) // Everybody's gloves on the grip bar of the pusher they hold. Whoever turns faster than it has a shoulder close to the bar, so that arm may be short.
+            {
+                var tool=heron.Pusher(w,i);
+                if(tool)ReachRod(i,tool.TransformPoint(Minnow.Heron.TrawlView.Grip(-1)),tool.TransformPoint(Minnow.Heron.TrawlView.Grip(1)),.1f);
+            }
         }
         // The Northbound's version of ShowHeron. deck: her working deck, or null before the first packet.
         // smooth: deck came in a packet, so ease the pot between two of them.
@@ -159,6 +165,8 @@ namespace Minnow
             if(dryView && dryView.activeSelf!=below)dryView.SetActive(below);
             crabber.Show(deck,smooth,world,self,me,sea);
         }
+        // blows: every mark on the Northbound's hull, or null.
+        public void ShowDents(HullBlows blows)=>crabber?.Dents.Show(blows);
         [Range(0,1.5f),Tooltip("Tin Minnow wheel and gauge lighting in low light. Set to zero to compare.")]
         public float helmDimmer=1;
         public float HelmLevel {get;private set;}
@@ -383,18 +391,18 @@ namespace Minnow
         public CrewFigure Figure(int i)=>figures!=null && i<figures.Length ? figures[i]:null;
         // The placeholder crew have single-piece sleeves. Aim each one at the actual
         // grip after its animated pose is known. PoseCrew restores ordinary reach next frame.
-        public void ReachRod(int index,Vector3 left,Vector3 right)
+        public void ReachRod(int index,Vector3 left,Vector3 right,float least=.55f)
         {
-            Reach(index,0,left);Reach(index,1,right);
+            Reach(index,0,left,least);Reach(index,1,right,least);
         }
-        // One arm. side: 0 left, 1 right. point: what the glove holds, world metres.
-        public void Reach(int index,int side,Vector3 point)
+        // One arm. side: 0 left, 1 right. point: what the glove holds, world metres. least: shortest the arm is drawn, as a share of its .56 m.
+        public void Reach(int index,int side,Vector3 point,float least=.55f)
         {
             var arm=shoulders[2*index+side];
             if(!arm) return;
             Vector3 target=arm.parent.InverseTransformPoint(point)-arm.localPosition;
             arm.localRotation=Quaternion.FromToRotation(Vector3.down,target);
-            arm.localScale=new Vector3(1,Mathf.Clamp(target.magnitude/.56f,.55f,1.4f),1);
+            arm.localScale=new Vector3(1,Mathf.Clamp(target.magnitude/.56f,least,1.4f),1);
         }
         public void Idle()=>Idle(new Vector3(0,Deck.Pick(.8f,HeronHull.Float,NorthboundHull.Float),0),Quaternion.identity);
         // An empty boat with nobody aboard. at, turn: where her hull lies.

@@ -68,15 +68,83 @@ namespace Minnow
             Check(p.SetLines(1,p.Book.Generation,p.Book.Lines,Dock(),true) && Now(Dock())==TripStep.Sell,"tied up");
             Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),t.w.Fishing) && Now(Dock())==TripStep.Pay,"sold");
             Check(p.Pay(1,p.Book.Revision,new[]{0,0}) && Now(Dock())==TripStep.Done,"paid");
-            // Every step has a title and advice for the captain and the crew.
+            // Every tip is short and names no key, whoever reads it and whatever their rod does.
             Check(FirstTrip.Titles.Length==(int)TripStep.Done,"titles");
-            foreach(TripStep step in Enum.GetValues(typeof(TripStep)))
-                Check(FirstTrip.Advice(step,true,true,null,default,false,0,false,"Mate 1").Length>9 && FirstTrip.Advice(step,false,false,RodPhase.Dip,default,true,1,true,"Mate 1").Length>9,"advice for "+step);
+            foreach(TripStep step in Enum.GetValues(typeof(TripStep)))foreach(bool pilot in new[]{true,false})
+                for(int rod=-1;rod<=(int)RodPhase.Thrown;rod++)foreach(int loose in new[]{0,1})
+                foreach(var hold in new[]{default,new CatchHold{Carrier=1},new CatchHold{Stage=Pack.Iced},new CatchHold{Stage=Pack.Closed}})foreach(bool mine in new[]{true,false})
+                {
+                    string tip=FirstTrip.Tip(step,pilot,pilot,rod<0?null:(RodPhase)rod,hold,loose>0,loose,false,mine);
+                    Check(tip==null || tip.Split(' ').Length<=8 && !PromptLine.HasKeys(PromptLine.Read(tip)),"tip for "+step+": "+tip);
+                }
+            // step: the crew's. pilot: this player steers. rod: what theirs does. Someone always has the wheel.
+            string Say(TripStep step,bool pilot,RodPhase? rod)=>FirstTrip.Tip(step,pilot,true,rod,default,false,0,false,false);
+            foreach(var rod in new[]{RodPhase.Waiting,RodPhase.Dip,RodPhase.Fighting,RodPhase.Alongside})
+                Check(FirstTrip.Own(TripStep.Ice,false,rod)==TripStep.Catch && FirstTrip.Own(TripStep.Ice,true,rod)==TripStep.Ice &&
+                    FirstTrip.Own(TripStep.Home,false,rod)==TripStep.Home,"still fishing while a crewmate ices: "+rod);
+            Check(FirstTrip.Own(TripStep.Ice,false,null)==TripStep.Ice && FirstTrip.Own(TripStep.Ice,false,RodPhase.Held)==TripStep.Ice,"hands free to ice");
+            // learned: a step done on three trips. The tip for a player with a line out follows Catch, whatever they know about ice.
+            bool Shown(TripStep learned)=>!new TripLessons{Marks=3<<2*(int)learned}.Known(FirstTrip.Own(TripStep.Ice,false,RodPhase.Waiting));
+            Check(!Shown(TripStep.Catch) && Shown(TripStep.Ice),"a learned tip stays away, the other still shows");
+            Check(Say(TripStep.Ice,false,RodPhase.Held).StartsWith("Put the fish") && Say(TripStep.Sell,true,null)!=null && Say(TripStep.Sell,false,null)==null,"only the skipper stops the boat");
+            foreach(var step in new[]{TripStep.Crew,TripStep.Sign,TripStep.Pay})Check(FirstTrip.Advice(step,true,"Mate 1").Length>9 && FirstTrip.Advice(step,false,"Mate 1").Length>9,"advice for "+step);
             // open: the lid is up. loose: fish on the deck. count: fish in the box.
-            string Ice(bool open,int loose,byte count=0)=>FirstTrip.Advice(TripStep.Ice,true,true,null,new CatchHold{Count=count},open,loose,false,"Mate 1");
-            Check(Ice(true,1,4).Contains("add ice") && Ice(true,1,3).StartsWith("Press R by the fish"),"a full box takes no fifth fish");
-            Check(Ice(false,0).StartsWith("Open the green ice chest with E") && Ice(true,0).Contains("add ice") &&
-                Ice(false,1).StartsWith("Press R by the fish") && Ice(true,1).StartsWith("Press R by the fish"),"no fish to pick up, so see to the chest");
+            string Ice(bool open,int loose,byte count=0)=>FirstTrip.Tip(TripStep.Ice,false,true,null,new CatchHold{Count=count},open,loose,false,false);
+            Check(Ice(true,1,4).StartsWith("Add ice") && Ice(true,1,3).StartsWith("Pick up"),"a full box takes no fifth fish");
+            Check(Ice(false,0).StartsWith("Open the ice chest") && Ice(true,0).StartsWith("Add ice") && Ice(false,1).StartsWith("Pick up"),"no fish to pick up, so see to the chest");
+        }
+        // A new company's first day with one box of four fish, looked at after every action, counts each step once.
+        static void TipsRetire()
+        {
+            var t=new Trip();
+            var p=new Payday(new Company(),_=>{},123);
+            var away=Dock(200);                                  // Far from the buyer and from any fish.
+            var l=new TripLessons();
+            int trial=1;                                         // Goes up as in the game, when the company departs and when it sells.
+            void See(Frame hull,int left=Harbor.DayTicks)=>l.See(FirstTrip.Step(p.Book,left,t.w.Fishing,hull),trial,p.Book,t.w.Fishing.Hold);
+            p.Join(Guid.NewGuid(),"Mate 1",1);See(Dock());
+            p.Join(Guid.NewGuid(),"Mate 2",2);See(Dock());
+            Check(p.Depart(1,p.Book.Revision),"depart");trial++;See(away);
+            for(int i=0;i<4;i++)
+            {
+                See(t.hull);t.Hook();See(t.hull);t.Reel(0);
+                Check(t.Ask(0,FishAction.Lift),"lift");See(t.hull);
+                t.Secure(0);See(t.hull);
+                Check(l.Times(TripStep.Catch)==1 && l.Times(TripStep.Ice)==0,"fish "+(i+1));
+            }
+            t.PackBox(0);See(t.hull);Check(l.Times(TripStep.Ice)==0,"box not latched yet");
+            t.w.Crew[0].Board(Deck.Pad(0));Check(t.Ask(0,FishAction.Stow,-1),"latch");See(t.hull);
+            Check(l.Times(TripStep.Ice)==1,"box latched");
+            int before=l.Marks;
+            for(int i=0;i<5;i++){See(away);See(t.hull);}
+            Check(l.Marks==before,"drifting along the edge of a school");
+            See(away,FirstTrip.HomeSeconds*50-1);
+            p.Observe(Dock(9));See(Dock());
+            Check(p.SetLines(1,p.Book.Generation,p.Book.Lines,Dock(),true),"tie up");See(Dock());
+            Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),t.w.Fishing),"sell");trial++;See(Dock());
+            Check(p.Pay(1,p.Book.Revision,new[]{0,0}),"pay");See(Dock());
+            for(var step=TripStep.Crew;step<TripStep.Done;step++)Check(l.Times(step)==1 && !l.Known(step),step+" counted "+l.Times(step));
+
+            // Practice: each new trial is a new trip, and the third box is enough.
+            l=new TripLessons();
+            for(trial=1;trial<=5;trial++)
+            {
+                l.See(TripStep.Find,trial,null,default);l.See(TripStep.Catch,trial,null,default);l.See(TripStep.Ice,trial,null,default);l.See(TripStep.Done,trial,null,new CatchHold{Slots=1});
+                Check(l.Times(TripStep.Find)==Math.Min(trial,3) && l.Known(TripStep.Ice)==trial>=3 && l.Known(TripStep.Done)==trial>=3 && l.Times(TripStep.Home)==0,"practice "+trial);
+            }
+            // A restart, a sinking or another company finishes nothing.
+            var a=Company.Trial();var b=Company.Trial();
+            int Marks(TripStep from,TripStep to,Company next,int trials,int commits)
+            {
+                l=new TripLessons();a.Generation=b.Generation=5;
+                l.See(from,1,a,default);next.Generation+=commits;l.See(to,1+trials,next,default);
+                return l.Marks;
+            }
+            Check(Marks(TripStep.Sell,TripStep.Pay,a,1,1)!=0 && Marks(TripStep.Sign,TripStep.Catch,a,1,1)!=0,"the two that carry on");
+            Check(Marks(TripStep.Sign,TripStep.Catch,a,1,1)!=0 && l.Times(TripStep.Sign)==1 && l.Times(TripStep.Find)==1 && l.Times(TripStep.Catch)==0,"a trip that starts beside a school");
+            Check(Marks(TripStep.Find,TripStep.Catch,a,1,1)==0 && Marks(TripStep.Sell,TripStep.Pay,a,1,0)==0 && Marks(TripStep.Catch,TripStep.Pay,a,1,1)==0 && Marks(TripStep.Catch,TripStep.Pay,a,0,0)==0,"restart and sinking");
+            Check(Marks(TripStep.Find,TripStep.Sell,a,0,0)==0 && Marks(TripStep.Catch,TripStep.Sell,a,0,0)==0 && Marks(TripStep.Home,TripStep.Sell,a,0,0)!=0,"home without a fish");
+            Check(Marks(TripStep.Sell,TripStep.Pay,b,1,1)==0 && Marks(TripStep.Sign,TripStep.Find,b,0,0)==0,"another company");
         }
     }
 }

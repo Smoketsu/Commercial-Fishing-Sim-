@@ -36,13 +36,23 @@ namespace Minnow.Icing
             switch (p.Zone)
             {
                 case "SR": case "PR":
-                    if (Deck.Big)
+                    if (Deck.Boat == Boat.BlueHeron)
                     {
                         // Over the flat top of the steel bulwark and part of the way down both faces.
                         float[] s = { 3.26f, 3.26f, 3.26f, 3.26f, 3.27f, 3.38f, 3.49f, 3.5f, 3.5f, 3.5f, 3.5f }, u = { .55f, .57f, .7f, .84f, .94f, .945f, .94f, .8f, .6f, .47f, .45f };
                         Sheet(Flat(s, u, new[] { 0, .07f, .08f, .11f, .16f, .2f, .2f, .16f, .12f, .11f, 0 }, side), f - 2.1f, f + 2.1f, V.UnitZ, .3f);
                         Drip(9, .5f, .13f);
                         Drip(1, .25f, .2f);
+                    }
+                    else if (Deck.Boat == Boat.Northbound)
+                    {
+                        // A sleeve round the top rail, and a crust over the solid bulwark below it.
+                        Sheet(Round(side * 4.5f, 1, .05f, .14f), f - 1.7f, f + 1.7f, V.UnitZ, .3f);
+                        Drip(3, .3f, .1f);
+                        float[] s = { 4.43f, 4.43f, 4.43f, 4.43f, 4.45f, 4.5f, 4.55f, 4.57f, 4.57f, 4.57f, 4.57f }, u = { .22f, .24f, .4f, .56f, .68f, .7f, .68f, .55f, .35f, .17f, .15f };
+                        Sheet(Flat(s, u, new[] { 0, .06f, .07f, .1f, .13f, .14f, .16f, .16f, .14f, .12f, 0 }, side), f - 1.7f, f + 1.7f, V.UnitZ, .3f);
+                        Drip(9, .5f, .13f);
+                        Drip(1, .2f, .2f);
                     }
                     else
                     {
@@ -63,10 +73,11 @@ namespace Minnow.Icing
                     break;
                 default:
                 {
-                    // A roof: a sheet with a lip over its side and another over its aft edge.
-                    bool big = p.Zone == "HS";                                                  // the Blue Heron's wheelhouse
-                    float top = big ? 3.63f : 2.61f, low = big ? 3.36f : 2.51f,                 // m, the roof's top and the underside of its edge
-                        edge = big ? 2.35f : 1.6f, aft = big ? 3.35f : .6f, fore = big ? 5.6f : 2.9f, deep = big ? .24f : .13f; // m, half width, aft edge, forward end, ice at fullness 1
+                    // A roof, or the Northbound's pot stack: a sheet with a lip over its side and another over its aft edge.
+                    bool big = p.Zone != "RF", pots = p.Zone == "RK";                           // not Tin Minnow's roof, and the pot stack
+                    float top = pots ? 1.95f : big ? 3.63f : 2.61f, low = pots ? 1.55f : big ? 3.36f : 2.51f, // m, the top and the underside of its edge
+                        edge = pots ? 2.16f : big ? 2.35f : 1.6f, deep = big ? .24f : .13f,     // m, half width, ice at fullness 1
+                        aft = pots ? -5.37f : big ? 3.35f : .6f, fore = pots ? -1.05f : big ? 5.6f : 2.9f; // m, aft edge and forward end
                     float[] s = { -.15f, .02f, edge * .25f, edge * .5f, edge * .75f, edge - .06f, edge, edge, edge }, u = { top, top, top, top, top, top, top - .03f, low + .03f, low + .01f }; // a little past the middle, over the other half's ice
                     float[] thick = { 0, deep * .7f, deep * .8f, deep, deep, deep, deep, deep * .7f, 0 };
                     Sheet(Flat(s, u, thick, side), aft + .02f, fore, V.UnitZ, .12f);

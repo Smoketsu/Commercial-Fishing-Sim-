@@ -20,7 +20,8 @@ namespace Minnow
         float priorLevel;                 // Own feet height last frame, metres: above the deck in Mode.Deck, above the sea in the air or in port.
         Mode priorMode;                   // Own mode last frame. priorLevel only compares with the height now while the mode is the same.
         float blinkEnd;                   // Unscaled time in seconds when the ladder blink is over.
-        int heardRevision,heardLost;      // Plant revision and spilled crate count already heard.
+        int heardRevision=-1;             // Working deck revision already heard, on either big boat. -1: nothing yet, so the first frame is silent.
+        int heardLost;                    // Spilled crate count already heard.
         int heardFalling;                 // Fish dropping through the hatch in the last frame.
         bool heardOpen;                   // The cod end was open in the last frame.
         AudioSource netWinch;             // Winch loop of the big boats.
@@ -30,6 +31,8 @@ namespace Minnow
         bool HasNorthbound=>view && view.northbound;
         // Shown when a company owns her and this game has no model of her. Without it the host and a guest would walk on different decks.
         const string NoNorthbound="This company owns the Northbound, and this game was built without her model. See Docs/Northbound-Working-Boat.md.";
+        // Shown to a guest in Ice Strait whose game has no model of her.
+        const string HostNorthbound="The host sails the Northbound, and this game was built without her model.";
         bool Lacks(Company b)=>!HasNorthbound && b?.Trade!=null && b.Trade.Owns(Installation.Northbound);
         // The company can choose between the two bigger boats.
         bool TwoBoats(Company b)=>HasNorthbound && b?.Trade!=null && b.Trade.Owns(Installation.Heron) && b.Trade.Owns(Installation.Northbound);
@@ -64,7 +67,7 @@ namespace Minnow
         {
             if(Deck.Boat==boat)return;
             Deck.Use(boat);
-            shipSeen=new ShipPacket();ForgetCrab();smoothing=V.Zero;
+            shipSeen=new ShipPacket();ForgetCrab();smoothing=V.Zero;bottomKnown=false;
             if(!vessel || !view)return; // The scene is closing.
             vessel.Fit(ocean);
             var at=vessel.body.position;at.y=vessel.FloatHeight;vessel.body.position=at;
@@ -177,7 +180,7 @@ namespace Minnow
             if(Plant==null)return;
             bool stale=!net.IsServer && Time.unscaledTime-shipReceived>.45f;
             shipColumn=w-ShipWidth-18;
-            float y=96;
+            float y=ColumnTop;
             void Row(string text,bool alarm)=>ShipRow(ref y,text,alarm);
             string gear=stale?"Link lost":ShipGuide.Net(shipSeen);
             Row("NET   "+gear,stale || shipSeen.Escaped || Plant.NetTime>0 && (!Plant.Power || Mathf.Abs(Plant.Knots)>=3.5f));
@@ -197,6 +200,7 @@ namespace Minnow
             if(loose>0)Row(loose+(loose==1?" loose crate below":" loose crates below"),true);
         }
         const float ShipWidth=316; // Same column as the line kit and voice tiles.
+        float ColumnTop=>IceNow!=null?170:96; // Top of the first readout of the deck, net or longline. The two ice tiles come before it.
         float shipColumn;          // Left edge of that column on this screen.
         // One readout of the working deck. y: its top, moved on for the next one.
         void ShipRow(ref float y,string text,bool alarm)
@@ -205,6 +209,7 @@ namespace Minnow
         }
         void ShowShip(Sailor self)
         {
+            view.ShowDents(Deck.Boat==Boat.Northbound?Blows:null); // Another boat lets go of them.
             bool port=latest.DayClock<0,show=port && Quayside.OnShow(board); // In port, and the Heron is on display.
             bool below=!exterior && (port?self.Mode==Mode.Ashore && Quayside.Below(self.Pos,display.Hull,show):self.Local && Deck.InHold(self.Pos));
             if(Deck.Boat!=Boat.BlueHeron)view.Display(show,idlePlant,below,ocean);
@@ -218,15 +223,18 @@ namespace Minnow
             if(Deck.Boat==Boat.Northbound){ShowCrab(self,below);return;}
             var w=Plant;
             view.ShowHeron(w??idlePlant,display,self,Me,below,exterior,ocean);
-            if(w==null)return;
+            if(w==null){heardRevision=-1;return;}
+            bool first=heardRevision<0; // Just came aboard, so what lies on deck is not news.
             ShipWinch(w.NetTime>0 && w.Power && Mathf.Abs(w.Knots)<3.5f,new Vector3(-2,1.2f,-7.9f));
             // A guest's plant runs ahead between packets and is then replaced, so only react to a rise.
-            if(w.LostToDeck>heardLost)Spot("Fish1",new V(0,HeronHull.Low,0),.8f,Bus.Gear,"Crate loose in the hold");
+            if(first){}
+            else if(w.LostToDeck>heardLost)Spot("Fish1",new V(0,HeronHull.Low,0),.8f,Bus.Gear,"Crate loose in the hold");
             else if(w.Revision>heardRevision)Spot("Latch",self.Pos+V.UnitY,.3f);
             heardLost=w.LostToDeck;heardRevision=w.Revision;
             int falling=0; // Fish dropping through the hatch now.
             foreach(var f in w.Trawl.Loose)if(f.Fall>0)falling++;
-            if(w.Trawl.Open && !heardOpen)Spot("Fish1",new V(HeronTrawl.Knot.X,.2f,HeronTrawl.Knot.Y-HeronHull.Mid),1,Bus.Gear,"Fish spill out on deck");
+            if(first){}
+            else if(w.Trawl.Open && !heardOpen)Spot("Fish1",new V(HeronTrawl.Knot.X,.2f,HeronTrawl.Knot.Y-HeronHull.Mid),1,Bus.Gear,"Fish spill out on deck");
             else if(falling>heardFalling)Spot("Fish1",new V(0,0,HeronTrawl.HatchAft-HeronHull.Mid),.35f,Bus.Gear);
             heardOpen=w.Trawl.Open;heardFalling=falling;
         }
@@ -236,7 +244,7 @@ namespace Minnow
             if(!netWinch)
             {
                 netWinch=Emitter("Deck winch",view.hull,V.Zero,30);
-                netWinch.clip=library["Winch"];netWinch.loop=true;
+                netWinch.clip=library["WinchRun"];netWinch.loop=true;
             }
             netWinch.transform.localPosition=at;
             if(run!=netWinch.isPlaying){if(run)netWinch.Play();else netWinch.Stop();}

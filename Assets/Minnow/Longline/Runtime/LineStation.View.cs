@@ -59,8 +59,8 @@ namespace Minnow.Longline
         }
         void Cue(Call call)
         {
-            string name=call switch{Call.Snag=>"Block",Call.Cross=>"Rigging",Call.Fish=>"Fish0",Call.Seat=>"Latch",
-                Call.Secure=>"Slap1",Call.Power=>"Shift",Call.Rescue=>"Spray",Call.Splash=>"Spray",Call.Stop=>"Block",_=>"Latch"};
+            string name=call switch{Call.Snag=>"Groan",Call.Cross=>"Groan",Call.Fish=>"Fish0",Call.Seat=>"Latch",
+                Call.Secure=>"Slap1",Call.Power=>"Shift",Call.Rescue=>"Splash",Call.Splash=>"Splash",Call.Stop=>"Clunk",_=>"Latch"};
             var clip=Resources.Load<AudioClip>("DeckAudio/"+name);if(clip)click.PlayOneShot(clip);
         }
         void Assemble()
@@ -114,7 +114,7 @@ namespace Minnow.Longline
                 var l=cables[i]=Group(null,"Working span").gameObject.AddComponent<LineRenderer>();
                 l.generateLightingData=true;l.useWorldSpace=true;l.positionCount=9;l.sharedMaterial=Yellow;l.numCapVertices=2;
             }
-            motor=Audio("Winch",true,0,wheel);water=Audio("Water",true,.21f,DeckRoot);
+            motor=Audio("WinchRun",true,0,wheel);water=Audio("Water",true,.21f,DeckRoot);
             engine=Audio("Exhaust",true,.18f,DeckRoot);click=Audio("Latch",false,.9f,wheel);
             MountHauler();
             BuildRackHands();

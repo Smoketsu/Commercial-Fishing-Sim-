@@ -5,7 +5,7 @@ namespace Minnow
 {
     public static partial class Scenarios
     {
-        public static readonly Action[] All={PoweredWater,BracedRepair,WeedGives,PlateBolts,BatchRelay,OverloadRace,IsolationAndStop,PowerOwnership,ParkOrWait,AgedCut,IntakeLimits,WinchAuthority,NetDeployment,NetBreakaway,NetClearance,HoldLimits,ContractQuotas,ContractOffers,ContractThreats,ContractWeather,KitForFish,RegionSwitch,CareerOldSaves,CareerEndless,CareerDesk,CareerWhole,CommercialTrip,LineKitLayout,LineKitPurchase,LineKitTestCompany,UnpaidGuestReturn,ExposureSurvivesThrow,RouteAndFix,ChartMarkers,ChartQueue,HelmSonar,SounderEvidence,PocketLedger,DynamicRail,CompoundClaims,ChartGeometry,Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteThrow,
+        public static readonly Action[] All={PoweredWater,BracedRepair,WeedGives,PlateBolts,BatchRelay,OverloadRace,IsolationAndStop,PowerOwnership,ParkOrWait,AgedCut,IntakeLimits,WinchAuthority,NetDeployment,NetBreakaway,NetClearance,HoldLimits,ContractQuotas,ContractOffers,ContractThreats,ContractWeather,KitForFish,RegionSwitch,NeedleWater,CareerOldSaves,CareerEndless,CareerDesk,CareerWhole,CommercialTrip,LineKitLayout,LineKitPurchase,LineKitTestCompany,UnpaidGuestReturn,ExposureSurvivesThrow,RouteAndFix,ChartMarkers,ChartQueue,HelmSonar,SounderEvidence,PocketLedger,DynamicRail,CompoundClaims,ChartGeometry,Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,ThrownRing,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteThrow,
             PlantedBoots,LadderSightline,ImmersionRig,SprayBudget,SwimRecovery,RailTransfer,SplashDirection,BoardingPace,EntryCrown,
             CrewReach,CrewLooks,GripLifetime,SafeCarry,ThrowAndRecover,ShoveAndCatch,GripCleanup,CrewPermissions,SlapRules,SlapInPort,SlapUnderRoof,
             SixRails,TwoCrewCircuit,AccessRules,ForepeakRecovery,
@@ -20,17 +20,17 @@ namespace Minnow
             FloodRates,SquallResponse,FrontPassage,FrontForecast,FrontShelter,HardStopAndAnchor,AnchorRules,ShoreDepths,RunningAground,StaysAground,GroundingRules,RescueTow,OddCorners,TowRules,LaunchKeepsClear,PatchRace,ExposureRescue,LooseLoad,SwimmerReturns,SwimmerRejoins,SoloCourse,SavedButReportedFailed,WreckLedger,ReturnRules,TowGeometry,JobRules,MateIntoCaptain,LockerTransactions,ReportOrdering,StationJobs,VoiceRoutes,ChartOrders,OperatorBonuses,
             InputAfterOutage,SharedStationTime,VacatedChart,OffManifestRelief,WalkingCredit,DeckContact,TurningLaunch,WetContacts,CameraComfort,
 
-            WinchRescue,NetHelmRelease,NetMarkerReturn,WinchFeedback,NetPairCycle,NetCatchTrip,NetScriptedSet,NetTips,NetBellBank,NetSlowClose,NetCutAndSpare,NetHands,NetMessyDeck,NetFullBoxes,NetHerringStock,NetPurchase,
+            WinchRescue,NetHelmRelease,NetMarkerReturn,WinchFeedback,NetPairCycle,NetCatchTrip,NetScriptedSet,NetTips,NetBellBank,NetIceStrait,NetSlowClose,NetCutAndSpare,NetHands,NetMessyDeck,NetFullBoxes,NetHerringStock,NetPurchase,
             ThreatPacing,ThreatWaitsForSquall,ThreatAndSquall,SharksAtTheNet,SharksEvaded,SharksScriptedSet,
             PathFollow,PathToTheSide,PathStartsBehind,PathShortNet,PathRules,PathNearLand,PathNetAlone,
             VoiceDevices,VoiceContinuity,
             LaunchControl,RudderBurst,PropWash,WakeContinuity,WetShoulder,
             MarineSpeed,MarineDrive,MarineAlarm,HelmRelief,BusyDeck,
             HeronWalk,HeronOverboard,HeronFishing,HeronTrouble,HeronDrill,HeronTrawling,HeronDeckFish,HeronStability,HeronPurchase,QuayWalk,QuayEdge,DisplayWalk,
-            IceStraitChart,IceStraitShelter,IceStraitFish,IceStraitRegion,IceStraitShapes,
-            BoatIceDeck,BoatIceFull,BoatIceShapes,BoatIceTools,BoatIceGrowth,BoatIceWash,BoatIcePacket,BoatIceGuide,
-            KeysTradePlaces,PromptPictures,FirstTripSteps,
-            NorthboundWalk,NorthboundOverboard,NorthboundCrab,NorthboundPrompts,NorthboundCrew,NorthboundTrouble,NorthboundStability,NorthboundPurchase,NorthboundCareer,
+            IceStraitChart,IceStraitNorthbound,IceStraitShelter,IceStraitFish,IceStraitRegion,IceStraitShapes,
+            BoatIceDeck,BoatIceDavit,BoatIceFull,BoatIceShapes,BoatIceTools,BoatIceGrowth,BoatIceWash,BoatIcePacket,BoatIceGuide,
+            KeysTradePlaces,PromptPictures,DangerWords,FirstTripSteps,TipsRetire,
+            NorthboundWalk,NorthboundOverboard,NorthboundCrab,NorthboundPrompts,NorthboundCrew,NorthboundTrouble,NorthboundStability,NorthboundPurchase,NorthboundCareer,HullDents,HullStrikes,
             LandmarkRoute,WetBoundary,PassageClock,NoFalseMark,SceneryParity,OverBow,
             HudBounds,PanelIcons,ServicePriority,BuyerApproach,CargoForecast,SwimmerArrows,TakeAudience,VoiceEnvelope,DeckLifecycle,WiperSweep,DieselAndHull,SquallAudio,ResidentGulls};
         sealed class Sea : ISea { public float Height(V p) => 0; }
@@ -126,7 +126,7 @@ namespace Minnow
         static void LineRescue()
         {
             Watch w=new Watch();w.Join(1);w.Join(2);
-            var commands=new Command[6]; Frame f=Pose(0);
+            var commands=new Command[6];commands[0].Seq=1; Frame f=Pose(0);
             void Step()=>w.Tick(commands,f,f,sea);
             for(int cycle=0;cycle<20;cycle++)
             {
@@ -150,6 +150,87 @@ namespace Minnow
                 Check(w.Line.State==RingMode.Rack && s.Mode==Mode.Deck,"Ring recovery");
             }
         }
+        // Standing at the ring's rack, one click throws the ring and it stays out. Only a new press hauls it in.
+        static void ThrownRing()
+        {
+            void Throws()
+            {
+                var f=Alongside(V.Zero,Deck.Pick(.8f,HeronHull.Float,NorthboundHull.Float)); // Afloat in open water.
+                foreach(int slot in new[]{0,1})           // The host throws, then a guest.
+                foreach(int late in new[]{-1,0,3})        // Ticks from the throw to the button. A guest's throw can come first.
+                foreach(int held in new[]{1,6,250})       // Ticks the button is down.
+                {
+                    var w=new Watch();w.Join(1);w.Join(2);var keys=new Command[6];
+                    w.Crew[slot].Board(Deck.Rack-V.UnitY*1.08f);w.Crew[slot].Yaw=180;
+                    w.Act(slot,ActionKey.Use,f);
+                    for(int t=-1;t<300;t++)               // Ticks since the throw.
+                    {
+                        if(t==0)w.Act(slot,ActionKey.Throw,f);
+                        // Five lost packets in a row after the landing, which the host sees as an empty command.
+                        keys[slot]=t>=150 && t<155?default:new Command{Seq=t+2,Yaw=180,Keys=t>=late && t<late+held?Buttons.Reel:0};
+                        w.Tick(keys,f,f,sea);
+                        var want=t<0?RingMode.Held:t<120?w.Line.State:RingMode.Floating; // It lands within 120 ticks.
+                        Check(w.Line.State==want && w.Line.State!=RingMode.Returning && w.Line.State!=RingMode.Rack,
+                            $"{Deck.Boat} slot {slot}, button {late} ticks after the throw for {held}: ring {w.Line.State} at {t}");
+                    }
+                    keys[slot]=new Command{Seq=302,Yaw=180,Keys=Buttons.Reel};w.Tick(keys,f,f,sea);
+                    Check(w.Line.State==RingMode.Returning,$"{Deck.Boat} slot {slot}: a new press doesn't haul");
+                }
+            }
+            Throws();OnHeron(Throws);OnNorthbound(Throws);
+            // Let a ring fall at a point, see where it floats, then haul it in. f: the boat. at: where it falls, world metres.
+            // near: whether a point is on the boat's side of the land.
+            void Falls(Frame f,V at,Func<V,bool> near)
+            {
+                var w=new Watch();w.Join(1);
+                w.Crew[0].Board(Deck.Rack-V.UnitY*1.08f);w.Crew[0].Yaw=180;
+                w.Line=new Ring{State=RingMode.Flying,Point=at+V.UnitY*2};
+                var keys=new Command[6];int seq=0;    // The host's commands and the last one's number.
+                for(int t=0;t<100;t++){keys[0]=new Command{Seq=++seq,Yaw=180};w.Tick(keys,f,f,sea);}
+                V p=w.Line.Point;
+                Check(w.Line.State==RingMode.Floating && InletShore.Open(p,false) && near(p),$"Ring that fell at {at} floats at {p}");
+                if(InletShore.Open(at,false))Check(V.Distance(new V(p.X,0,p.Z),new V(at.X,0,at.Z))<.01f,$"Ring in open water moved from {at} to {p}");
+                for(int t=0;t<500 && w.Line.State!=RingMode.Rack;t++){keys[0]=new Command{Seq=++seq,Yaw=180,Keys=Buttons.Reel};w.Tick(keys,f,f,sea);}
+                Check(w.Line.State==RingMode.Rack,$"Ring that fell at {at} hauled only to {w.Line.Point}");
+            }
+            // On a round island in Gull Inlet, short of its middle or past it, in line with the ladder or to the side.
+            foreach(var island in new[]{InletShore.Land[1],InletShore.Land[2]})
+            {
+                // The boat lies with her stern toward the island and the ladder 5 m off it.
+                var f=Alongside(island.Center+V.UnitZ*(island.X+5-Deck.Ladder.Z)-V.UnitX*Deck.Ladder.X,.8f);
+                foreach(float side in new[]{0,.4f,-1.5f,3})   // Metres to the side of the ladder's line.
+                foreach(float past in new[]{-island.X-2,-2,0,.5f,3}) // Metres past the island's middle. The first is in open water.
+                    Falls(f,island.Center+new V(side,0,-past),p=>p.Z>island.Center.Z);
+                // Past 32 m it comes back by itself, also when it reaches that on the tick it comes down on land.
+                foreach(float past in new[]{2,island.X-.1f})  // Metres past the island's middle. The last is .1 m inside its far shore.
+                {
+                    var at=island.Center-V.UnitZ*past;        // Where it falls.
+                    f=Alongside(at+V.UnitZ*(32.1f-Deck.Ladder.Z)-V.UnitX*Deck.Ladder.X,.8f);
+                    var w=new Watch();w.Join(1);
+                    w.Line=new Ring{State=RingMode.Flying,Point=at};
+                    w.Tick(new Command[6],f,f,sea);
+                    // Rounding can work a ring round from the far shore in time, so look at the splash too.
+                    Check(w.Line.Point.Z>island.Center.Z,$"Ring that fell {past} m past the middle comes out on the far side at {w.Line.Point}");
+                    for(int t=0;t<500;t++)w.Tick(new Command[6],f,f,sea);
+                    Check(w.Line.State==RingMode.Rack,$"Ring that fell on land 32.1 m off, {past} m past the middle, stays out at {w.Line.Point}");
+                }
+            }
+            // Just in over the long side of a quay, 10 m along it from the ladder, it slips into the water beside it.
+            var quay=InletShore.Land[5];
+            var edge=quay.Center+new V(quay.X-.1f,0,-5);      // Where it falls, .1 m in.
+            Falls(Alongside(edge+new V(3,0,10-Deck.Ladder.Z),.8f),edge,p=>V.Distance(new V(p.X,0,p.Z),edge)<.5f);
+            // On Ice Strait's pier, or in the water off its end.
+            Region.Use(RegionId.IceStrait);
+            try
+            {
+                var f=Alongside(IceStrait.P(222,300),.8f);
+                float end=IceStrait.P(213.68f,300).X;         // The pier's end, world X.
+                foreach(float north in new[]{290f,300,310})
+                foreach(float inside in new[]{-1f,1,5,12})    // Metres in from the end. The first is in open water.
+                    Falls(f,IceStrait.P(213.68f-inside,north),p=>p.X>end);
+            }
+            finally{Region.Use(RegionId.GullInlet);}
+        }
         static void MovingRescue()
         {
             foreach(int count in new[]{2,6})
@@ -164,7 +245,7 @@ namespace Minnow
                     int i=1+n%(count-1);
                     ref Sailor swimmer=ref w.Crew[i];
                     w.Crew[0].Board(new V(1.45f,0,-4.85f));
-                    inputs[0]=new Command{Yaw=190,Pitch=12};
+                    inputs[0]=new Command{Seq=1,Yaw=190,Pitch=12};
                     Step();
                     w.Act(0,ActionKey.Use,Pose(tick));
                     Check(w.Line.User==1,"Pickup");

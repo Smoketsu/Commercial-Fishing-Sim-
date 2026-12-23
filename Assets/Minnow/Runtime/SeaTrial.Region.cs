@@ -6,18 +6,30 @@ namespace Minnow
     public sealed partial class SeaTrial
     {
         public Material[] bellSurfaces; // Textures of Bell Bank's gear and coast, set when the scene is generated. Older scenes get flat colours.
-        BellPractice bellCoast;              // Bell Bank's coast while the company is there, otherwise null.
+        public Material[] needleSurfaces; // The same for Needle Sound, in the order of NeedleArt.Surfaces.
+        MonoBehaviour coast;            // The coast on show: a BellPractice or a NeedleView. Null in Gull Inlet.
+        NeedleView needle;             // Needle Sound's coast, once built. Hidden between trips, because building its meshes takes long enough to notice.
+        RegionId coastOf;               // Region that coast was built for. Gull Inlet when there is none.
         // Where the boat is. Between trips every company lies in Gull Inlet, whose quay has the shops. b: the company.
         static RegionId Waters(Company b)=>b.Stage==TripStage.Sailing?b.Contract.Region:RegionId.GullInlet;
         // Called every frame. Gull Inlet is part of the scene and hides itself in InletView.
         void ShowRegion()
         {
-            bool there=Region.Now.Id==RegionId.BellBank;
-            if(there && !bellCoast)bellCoast=BellPractice.Visit(ocean,eyes,bellSurfaces);
-            else if(!there && bellCoast){Destroy(bellCoast.gameObject);bellCoast=null;}
-            if(there)bellCoast.Present(latest.Tick*Motor.Dt,latest.Hull.Origin,EnvironmentGain);
+            if(coastOf!=Region.Now.Id)
+            {
+                if(needle)needle.gameObject.SetActive(Region.Now.Id==RegionId.NeedleSound);
+                if(coast && coast!=needle)Destroy(coast.gameObject); // Bell Bank's sounds would not start again after hiding.
+                coastOf=Region.Now.Id;
+                coast=coastOf switch
+                {
+                    RegionId.BellBank=>BellPractice.Visit(ocean,eyes,bellSurfaces),
+                    RegionId.NeedleSound=>needle?needle:needle=NeedleView.Visit(needleSurfaces),
+                    _=>null
+                };
+            }
+            if(coast is BellPractice bell && bell)bell.Present(latest.Tick*Motor.Dt,latest.Hull.Origin,EnvironmentGain);
         }
-        // Host only. Stops the boat at reefs and marks. The shore itself has collision shapes.
+        // Host only. Stops the boat at reefs, needles and marks. The shore itself has collision shapes.
         void KeepOffShoals(Frame pose)
         {
             if(Region.Now.Id==RegionId.GullInlet)return;

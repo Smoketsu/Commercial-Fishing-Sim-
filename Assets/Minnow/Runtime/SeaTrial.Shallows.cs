@@ -10,7 +10,9 @@ namespace Minnow
     {
         bool shoalWarned;      // The alarm has sounded for this shoal. Clears in deep water.
         bool onBottom;         // The boat was on the bottom when the last snapshot was checked.
-        float bottomQuiet;     // Unscaled time before which another strike makes no sound.
+        bool bottomKnown;      // onBottom is from this trip, this boat and the right waters. Until then nothing is news.
+        float bottomQuiet;     // Unscaled time before which another dent in the hull makes no sound.
+        float scrapeQuiet;     // Unscaled time in seconds before which the keel does not scrape again. A dent sounds on top of it.
 
         int keelTick=-1,keelEpoch; // Snapshot that keel was worked out for.
         (float Under,float Ahead,bool Touch,float End) keel;
@@ -25,27 +27,31 @@ namespace Minnow
             bool touch=Shoals.Touches(n.Hull,Soundings.Depth,out V where);
             return keel=(under,ahead,touch,where.Z);
         }
-        // notice: draws one line of the warning strip from text, color and a bar from 0 to 1, or -1 for no bar.
-        void DepthNotice(Action<string,Color,float> notice)
+        // Adds the line about the launch, the bottom or the depth to dangers.
+        void DepthNotice()
         {
-            if(TowNotice(out string tow)){notice(tow,honey,-1);return;}
+            if(TowNotice(out string tow)){dangers.Add(DangerKind.Launch,Urgency.Soon,tow);return;}
             var (under,ahead,touch,end)=Keel(latest);
             string advice=Shoals.Advice(HardAground,touch,end,CanCallTow(latest.Get(Me)),Tow.Stage==TowStage.Leaving);
-            if(advice!=null){notice(advice,signalRed,-1);return;}
-            if(ahead>=Shoals.Shallow)return;
-            bool red=ahead<Shoals.Shoaling;
-            string course=ahead<under-.5f?red?" · Shore ahead, turn or stop":" · Shoaling ahead":"";
-            notice($"Depth · {under:F1} m under keel{course}",red?signalRed:honey,Mathf.Clamp01(under/Shoals.Shallow));
+            if(advice!=null){dangers.Add(DangerKind.Ground,Urgency.Now,advice);return;}
+            dangers.Depth(under,ahead);
         }
         // Once for every new snapshot at sea.
         void DepthSounds(Snapshot next)
         {
             var (_,ahead,down,_)=Keel(next);
-            if(down && !onBottom && Time.unscaledTime>=bottomQuiet)
+            bool first=!bottomKnown; // Just joined, perhaps a boat already aground.
+            bottomKnown=next.BookRevision==0 || board!=null; // A guest learns the company's boat and waters from its first report.
+            if(first){onBottom=down;return;}
+            if(down && !onBottom)
             {
-                PrepareDangerAudio();
-                warning.PlayOneShot(crash,.8f);Caption("Keel strikes bottom",2);
-                bottomQuiet=Time.unscaledTime+3;
+                if(Time.unscaledTime>=scrapeQuiet)
+                {
+                    PrepareDangerAudio();
+                    warning.PlayOneShot(library["Scrape"],.8f);
+                    scrapeQuiet=Time.unscaledTime+3;
+                }
+                Caption("Keel strikes bottom",2); // Also when the dent it made was heard first.
             }
             else if(!down && ahead<Shoals.Shoaling && !shoalWarned)
             {

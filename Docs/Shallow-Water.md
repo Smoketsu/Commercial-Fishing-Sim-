@@ -31,7 +31,7 @@ Paths are under `Assets/Minnow`.
 | File | Purpose |
 | --- | --- |
 | `Core/Shoals.cs` | The shore slope, the push of the bottom, the sounder's numbers and the shelter from waves. Also `Watch.Aground`, `Watch.Stuck` and the damage rule |
-| `Core/Grounds.cs`, `Core/BellWater.cs` | `Depth` applies the slope at Gull Inlet and Bell Bank |
+| `Core/Grounds.cs`, `Core/BellWater.cs`, `Core/ChartedWater.cs` | `Depth` applies the slope at Gull Inlet, Bell Bank and every charted region, such as Needle Sound |
 | `Core/InletMainland.cs` | `Gap`: true distance to the mainland coast |
 | `Core/TowLaunch.cs` | Where the launch goes, the line's pull, the deckhand's leap, and `Watch.Held` |
 | `Runtime/SeaTrial.Launch.cs` | Sends and draws the launch, deckhand and line. It reuses the tug, line and beacon of the tow home |

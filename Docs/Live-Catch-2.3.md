@@ -87,7 +87,7 @@ For the first command, add `-- <folder>` to write the event logs again. In Unity
 
 **Checked outside Unity:** every time limit at ranks 0 to 4, one tick either side; blocked pipe, double fault and empty tank; the contested last place, lost replies and refusals; disconnecting and rejoining at 59.98 seconds; weight, power budget and walking routes; damaged and late network packets; and 40 random six-player runs of three simulated minutes.
 
-**Not done:** two separate PCs; a person's opinion of the controls, picture and sound; real players at 2, 4 and 6, with or without delay and packet loss; frame time; whether players can tell a running pump from moving water; crew-size comparisons; overboard rescue during a load; the 20 repeat cycles; a rolling deck; joining with real pots, icing, power, sale and saves. The pump sound is a generated placeholder.
+**Not done:** two separate PCs; a person's opinion of the controls, picture and sound; real players at 2, 4 and 6, with or without delay and packet loss; frame time; whether players can tell a running pump from moving water; crew-size comparisons; overboard rescue during a load; the 20 repeat cycles; a rolling deck; joining with real pots, icing, power, sale and saves. The pump sound is the recorded bilge pump, `DeckAudio/Bilge`.
 
 ## Code
 

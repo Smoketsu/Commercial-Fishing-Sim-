@@ -10,11 +10,13 @@ namespace Minnow
     {
         NorthboundShip crabSeen;             // Guest: the working deck in the newest packet, null before the first.
         int crabEpoch=-1,crabTick=-1;        // Guest: trial and tick of that packet. Older ones are ignored.
+        int heardRail=-1;                    // Pot at the rail in the last frame, -1 when it was clear.
+        int heardDown;                       // Pots on the bottom in the last frame.
 
         // Her working deck now, or null aboard another boat and before the first packet of this trial.
         NorthboundShip Crab=>Deck.Boat!=Boat.Northbound?null:net.IsServer?sim.Crab:crabEpoch==latest.Epoch?crabSeen:null;
 
-        void ForgetCrab(){crabSeen=null;crabEpoch=crabTick=-1;}
+        void ForgetCrab(){crabSeen=null;crabEpoch=crabTick=heardRevision=-1;ForgetBlows();}
         void ShareCrab()
         {
             shipReceived=Time.unscaledTime;
@@ -71,7 +73,7 @@ namespace Minnow
             var s=Crab;
             if(s==null)return;
             shipColumn=w-ShipWidth-18;
-            float y=96;
+            float y=ColumnTop;
             if(!net.IsServer && Time.unscaledTime-shipReceived>.45f){ShipRow(ref y,"DECK   Link lost",true);return;}
             int aboard=0;foreach(var p in s.Pots)if(p.State==CrabPotState.Aboard)aboard++;
             if(s.Rail>=0)ShipRow(ref y,"POT   "+CrabGuide.Pot(s),s.TooFast || !s.Power);
@@ -80,7 +82,7 @@ namespace Minnow
             var ground=CrabGround.All[CrabGround.Nearest(here)];
             float range=Inlet.Range(here,ground.Point);
             int bearing=(Mathf.RoundToInt(Mathf.Atan2(ground.Point.X-here.X,ground.Point.Z-here.Z)*Mathf.Rad2Deg)+360)%360;
-            if(aboard>0)ShipRow(ref y,range<=CrabGround.Radius?"On "+ground.Name:$"{ground.Name}   {range:0} m   {bearing:000}°",false);
+            if(aboard>0 && CrabGround.Here)ShipRow(ref y,range<=CrabGround.Radius?"On "+ground.Name:$"{ground.Name}   {range:0} m   {bearing:000}°",false);
             if(s.Rail<0 && s.BuoyRange>=0)ShipRow(ref y,$"Buoy   {s.BuoyCrab} crab   {s.BuoyRange} m   {s.BuoyBearing:000}°",false);
             if(s.Table>0)ShipRow(ref y,$"{s.Table} crab on the table",false);
             int open=0,left=CrabWater.Limit; // Baskets the buyer would not count, and the shortest time left without water, in ticks.
@@ -100,10 +102,18 @@ namespace Minnow
         {
             var s=Crab;
             view.ShowNorthbound(s,!net.IsServer,display,self,Me,below,ocean);
-            if(s==null){if(netWinch)netWinch.Stop();return;}
+            if(s==null){heardRevision=-1;if(netWinch)netWinch.Stop();return;}
             ShipWinch(s.Winding,NorthboundHull.Brake.U()+Vector3.up);
-            if(s.Revision>heardRevision)Spot("Latch",self.Pos+V.UnitY,.3f);
-            heardRevision=s.Revision;
+            int down=0;foreach(var p in s.Pots)if(p.State==CrabPotState.Down)down++; // Pots on the bottom now.
+            var rail=NorthboundHull.Guide+V.UnitY; // Where pots go over the side and come back.
+            if(heardRevision>=0 && s.Revision>heardRevision) // On the first frame aboard nothing is news.
+            {
+                if(down>heardDown)Spot("Splash",rail,.8f,Bus.Gear,"Pot over the side");
+                else if(s.Rail<0 && heardRail>=0)Spot("Clunk",rail,.7f,Bus.Gear,"Pot landed"); // Empty or full.
+                else if(s.Rail>=0 && heardRail<0)Spot("Clunk",rail,.35f);
+                else Spot("Latch",self.Pos+V.UnitY,.3f);
+            }
+            heardRevision=s.Revision;heardRail=s.Rail;heardDown=down;
         }
     }
 }

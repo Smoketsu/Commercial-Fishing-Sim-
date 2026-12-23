@@ -381,7 +381,8 @@ namespace Minnow
             const float dt=Motor.Dt,dry=NorthboundHull.DryKg;
             var centre=Hydro.Centre(dry,0,0);
             // height: swell in metres, 50 m long. from: 0 is ahead, 90 is abeam. push: starting roll speed, rad/s.
-            (float roll,float pitch,float speed,float sink,float turn) Sail(int ticks,float throttle,float rudder,float height=0,float from=0,float push=0)
+            // ice: kilograms frozen to the starboard rail.
+            (float roll,float pitch,float speed,float sink,float turn) Sail(int ticks,float throttle,float rudder,float height=0,float from=0,float push=0,float ice=0)
             {
                 var turn=Quaternion.Identity;V at=new V(0,NorthboundHull.Float,0)+centre,velocity=V.Zero,spin=V.Zero;
                 float roll=0,pitch=0,sink=0,a=from*.017453293f,k=2*MathF.PI/50,rate=MathF.Sqrt(9.81f*k);
@@ -396,6 +397,7 @@ namespace Minnow
                         float sea=height/2*MathF.Sin(k*(p.X*MathF.Sin(a)+p.Z*MathF.Cos(a))+rate*t*dt)*Math.Min(1,t/500f);
                         Push(p,V.UnitY*Hydro.Lift(sea-p.Y,f.At(p).Y,dry,NorthboundHull.Draft,NorthboundHull.Damping));
                     }
+                    Push(f.World(new V(4.5f,1,-1)),-V.UnitY*9.81f*ice);
                     V fore=V.Normalize(Fishery.Flat(f.Direction(V.UnitZ))),right=V.Cross(V.UnitY,fore);
                     float surge=V.Dot(velocity,fore),sway=V.Dot(velocity,right);
                     force+=fore*(throttle*NorthboundHull.Thrust+Hydro.Drag(surge)*NorthboundHull.DragScale*dry)
@@ -426,6 +428,12 @@ namespace Minnow
             Check(cruise.speed>4.8f && cruise.speed<6 && cruise.pitch<4,"cruises near 10 knots "+Show(cruise));
             var hard=Sail(4500,1,1);
             Check(hard.turn>.1f && hard.turn<.4f && hard.roll<12,"turns without falling over "+Show(hard));
+            // Ice that just puts her rail under leans her, and twice as much in a storm does not lay her over.
+            float awash=(float)Minnow.Icing.BoatIce.Awash/4.5f;
+            var iced=Sail(3000,0,0,ice:awash);
+            Check(iced.roll>2 && iced.roll<5,"leans under ice "+Show(iced));
+            var worst=Sail(6000,.5f,0,2,90,ice:2*awash);
+            Check(worst.roll<23,"twice the ice in a storm "+Show(worst));
             foreach(float from in new[]{0f,45,90})
             {
                 var storm=Sail(6000,.5f,0,2,from);

@@ -113,7 +113,7 @@ namespace Minnow.Longline.Editor
             cam.transform.position=new U(1,-4,3);cam.transform.LookAt(new U(.42f,-5,0));
             PracticeLighting.Install(cam,Out+"/Light.asset",true);
             bench.Water=Sound("Water",.28f);bench.Water.pitch=.68f;
-            bench.Motor=Sound("Winch",0);bench.Splash=Sound("Strikes",.6f);
+            bench.Motor=Sound("WinchRun",0);bench.Splash=Sound("Strikes",.6f);
             bench.Bite=Clip("Fish0");bench.Kick=Clip("Slap0");
             EditorUtility.SetDirty(bench);AssetDatabase.SaveAssets();
             if(!EditorSceneManager.SaveScene(scene,Out+"/Underwater.unity"))throw new IOException("Save failed");
