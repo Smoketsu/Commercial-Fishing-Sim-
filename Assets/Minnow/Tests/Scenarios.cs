@@ -126,7 +126,7 @@ namespace Minnow
         static void LineRescue()
         {
             Watch w=new Watch();w.Join(1);w.Join(2);
-            var commands=new Command[6]; Frame f=Pose(0);
+            var commands=new Command[6];commands[0].Seq=1; Frame f=Pose(0);
             void Step()=>w.Tick(commands,f,f,sea);
             for(int cycle=0;cycle<20;cycle++)
             {
@@ -161,18 +161,19 @@ namespace Minnow
                 foreach(int held in new[]{1,6,250})       // Ticks the button is down.
                 {
                     var w=new Watch();w.Join(1);w.Join(2);var keys=new Command[6];
-                    w.Crew[slot].Board(Deck.Rack-V.UnitY*1.08f);w.Crew[slot].Yaw=keys[slot].Yaw=180;
+                    w.Crew[slot].Board(Deck.Rack-V.UnitY*1.08f);w.Crew[slot].Yaw=180;
                     w.Act(slot,ActionKey.Use,f);
                     for(int t=-1;t<300;t++)               // Ticks since the throw.
                     {
                         if(t==0)w.Act(slot,ActionKey.Throw,f);
-                        keys[slot].Keys=t>=late && t<late+held?Buttons.Reel:0;
+                        // Five lost packets in a row after the landing, which the host sees as an empty command.
+                        keys[slot]=t>=150 && t<155?default:new Command{Seq=t+2,Yaw=180,Keys=t>=late && t<late+held?Buttons.Reel:0};
                         w.Tick(keys,f,f,sea);
                         var want=t<0?RingMode.Held:t<120?w.Line.State:RingMode.Floating; // It lands within 120 ticks.
                         Check(w.Line.State==want && w.Line.State!=RingMode.Returning && w.Line.State!=RingMode.Rack,
                             $"{Deck.Boat} slot {slot}, button {late} ticks after the throw for {held}: ring {w.Line.State} at {t}");
                     }
-                    keys[slot].Keys=Buttons.Reel;w.Tick(keys,f,f,sea);
+                    keys[slot]=new Command{Seq=302,Yaw=180,Keys=Buttons.Reel};w.Tick(keys,f,f,sea);
                     Check(w.Line.State==RingMode.Returning,$"{Deck.Boat} slot {slot}: a new press doesn't haul");
                 }
             }
@@ -192,7 +193,7 @@ namespace Minnow
                     int i=1+n%(count-1);
                     ref Sailor swimmer=ref w.Crew[i];
                     w.Crew[0].Board(new V(1.45f,0,-4.85f));
-                    inputs[0]=new Command{Yaw=190,Pitch=12};
+                    inputs[0]=new Command{Seq=1,Yaw=190,Pitch=12};
                     Step();
                     w.Act(0,ActionKey.Use,Pose(tick));
                     Check(w.Line.User==1,"Pickup");
