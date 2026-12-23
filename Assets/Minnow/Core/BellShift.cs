@@ -119,7 +119,7 @@ namespace Minnow
             Rod(Rubber,grip-Z*.37f,grip+Z*.37f,.08f);
             Worker(cart-X*1.82f,X,Sin(sweep)*Min(1,Min(x-198,208-x)*3),.105f,0);
             Worker(new V(207.3f,.65f,312.6f),V.Normalize(-X-Z),0,.025f,1);
-            Worker(new V(199.98f,.65f,290),-X,0,.17f+.066f*Sin(t*2),2);
+            Worker(new V(200.3f,.65f,290),-X,0,.17f+.066f*Sin(t*2),2); // Far enough back that the leaning face and the gloves stay out of the bins, which end at 199.6.
             V load=new V(206,1.26f+Lift(t),310);
             Box(BeamColour,new V(206,.72f,310),1.68f,.14f,1.48f);
             Box(Glove,load,1.49f,.92f,1.28f);
