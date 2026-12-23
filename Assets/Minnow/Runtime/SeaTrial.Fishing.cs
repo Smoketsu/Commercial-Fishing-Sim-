@@ -115,7 +115,7 @@ namespace Minnow
         int focusEpoch;
         void FishingFocusOption()
         {
-            bool enabled=GUILayout.Toggle(focusFish,"Fishing focus and gentle zoom");
+            bool enabled=MenuLook.Switch(focusFish,"Zoom in while fishing");
             if(enabled==focusFish) return;
             focusFish=enabled;
             PlayerPrefs.SetInt("minnow.fishFocus",enabled ? 1:0);

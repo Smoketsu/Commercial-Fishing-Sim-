@@ -160,7 +160,7 @@ namespace Minnow
             var rotation=display.Hull.Rotation.U()*Quaternion.Euler(0,yaw,0);
             armRenderer.enabled=true;armRenderer.transform.SetPositionAndRotation(eye,rotation);
             EngineeringMotion.Reach(oilskins,(Quaternion.Inverse(rotation)*(end-eye)).N(),u,seal,clean,lean,(hook/Weed.Steps-.5f)*2);
-            UploadSleeves(localArms,ref rigBuilt);return true;
+            ShowOwnArms();return true;
         }
     }
 }

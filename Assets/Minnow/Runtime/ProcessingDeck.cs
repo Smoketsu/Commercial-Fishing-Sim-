@@ -57,8 +57,16 @@ namespace Minnow.Processing
             (age < 240 ? 240 - age : 480 - age) + "s to drop";
         Station target;
         int other;
+        // Whether this scene was generated with the bending glove. An older one has only the simple hand shapes.
+        public bool HasGlove => templates && templates.Find("glove/WorkGlove");
         void Awake()
         {
+            if (!HasGlove)
+            {
+                Debug.LogError("Generate the packing practice again. This scene has no WorkGlove.");
+                enabled = false; // also stops this component's updates and screens
+                return;
+            }
             Active = this;
             Application.runInBackground = true;
             Time.fixedDeltaTime = .02f;

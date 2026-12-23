@@ -6,7 +6,7 @@ The host gets a short code, the friends type it in, and Unity's servers (Unity R
 
 ## Play
 
-**Host:** in the main menu leave **Get a join code for friends** ticked when you start a company or a test company. In practice, choose **Start with friends**. The code is at the top of the port desk and of the F1 menu, with a **Copy** button. It lasts until you stop hosting. Every new session has a new code.
+**Host:** in the main menu leave **Get a join code for friends** ticked when you start a company or a test company. In practice, choose **Start with friends**. The code is at the top of the port desk and at the bottom left of the F1 menu, with a **Copy** button. It lasts until you stop hosting. Every new session has a new code.
 
 **Guest:** choose **Join a crew** and type the code. For a practice or a test company, join from the same page the host started it on. Capitals, spaces and dashes do not matter. A full IPv4 address in the same box connects directly instead.
 

@@ -67,8 +67,13 @@ namespace Minnow.Editor
                 v.lids[i].name="Latched box "+(i+1);
             }
             v.hands=Root(t,"Local fishing hands",Vector3.zero);
-            v.right=kit.Copy("Right",v.hands);
-            v.left=kit.Copy("Left",v.hands);
+            v.right=Root(v.hands,"Right grip",Vector3.zero);
+            v.left=Root(v.hands,"Left grip",Vector3.zero);
+            for(int i=0;i<2;i++)
+            {
+                v.gloves[i]=AstraModels.Place("WorkGlove",v.hands,Vector3.zero);
+                foreach(var part in v.gloves[i].GetComponentsInChildren<Renderer>())part.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
             v.rightSleeve=kit.Copy("Sleeve",v.hands);
             v.leftSleeve=kit.Copy("Sleeve",v.hands);
             PassingKit(v,t);

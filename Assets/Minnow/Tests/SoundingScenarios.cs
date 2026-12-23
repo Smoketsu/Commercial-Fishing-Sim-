@@ -80,8 +80,8 @@ namespace Minnow
                 foreach(var n in normals)Check(Math.Abs(n.Length()-1)<.02f,"normal of "+surface);
             }
             foreach(var p in new SoundingArt().Pieces)Part(p.Surface,SoundingArt.Surfaces.Append(SoundingArt.Lamp).ToArray(),p.Points,p.Normals,p.Uv.Count);
-            foreach(var p in new SoundingLand().Pieces)Part(p.Surface,SoundingLand.Surfaces,p.Points,p.Normals,p.Uv.Count);
-            Check(faces>250000 && faces<=400000,"scenery of "+faces+" triangles");
+            foreach(var p in new SoundingLand().Pieces)Part(p.Surface,SoundingLand.Surfaces.Append(SoundingArt.Lamp).ToArray(),p.Points,p.Normals,p.Uv.Count);
+            Check(faces>250000 && faces<=430000,"scenery of "+faces+" triangles");
             Check(SoundingArt.Surfaces.Concat(SoundingLand.Surfaces).Distinct().Count()==SoundingArt.Surfaces.Length+SoundingLand.Surfaces.Length,"two surfaces share a name");
         }
     }

@@ -258,12 +258,13 @@ namespace Minnow
             {
                 case Cargo.None:
                     // The host knows every bite, but a fish shows only once it nears the surface.
-                    if(h.Reserved && line.y>-1f)Lay(body,line-Y*(.45f+half),hang);
+                    if(h.Reserved && line.y>-1f)Lay(body,line-Y*.45f-hull.up*half,hang); // The nose stays at the hook when the boat tilts.
                     break;
-                // Lifted fish lies on the side rail just aft of the hauler, where the deckhand can see it.
-                case Cargo.Cradle when s.Stage==Stage.Supported:Lay(body,hull.TransformPoint(new Vector3(-2.25f,h.Kind==Species.Cod?1.065f:1.045f,-2.75f-half)),hull.rotation*Quaternion.Euler(0,90,0));break;
+                // A lifted fish lies along the side rail just aft of the hauler, on top of the rod holder there (1.044 m up),
+                // and stays there until someone picks it up. Over the controls, the hauler's lever stuck up through it.
+                case Cargo.Tray:
+                case Cargo.Cradle when s.Stage==Stage.Supported:Lay(body,hull.TransformPoint(new Vector3(-2.25f,h.Kind==Species.Cod?1.11f:1.09f,-2.82f-half)),hull.rotation*Quaternion.Euler(0,90,0));break;
                 case Cargo.Cradle:Lay(body,line-hull.up*(.2f+half),hang);break;
-                case Cargo.Tray:Lay(body,hull.TransformPoint(LineRig.Control.U()+Y*.1f),hull.rotation*Quaternion.Euler(0,90,0));break;
                 case Cargo.Table:Lay(body,hull.TransformPoint(IceStation.Opening.U()+Y*.1f),hull.rotation*Quaternion.Euler(0,90,0));break;
                 case Cargo.Dropped:Lay(body,hull.TransformPoint(h.Drop.U()+Y*.07f),hull.rotation*Quaternion.Euler(0,37*i,0));break;
                 case Cargo.Hands:

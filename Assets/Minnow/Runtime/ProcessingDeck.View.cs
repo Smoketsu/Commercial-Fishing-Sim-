@@ -7,6 +7,7 @@ namespace Minnow.Processing
         Transform deck, flag, basket, knife, scoop, blade, snag, box, hinge;
         readonly Transform[] trays = new Transform[6], covers = new Transform[6], pads = new Transform[12], cleats = new Transform[3],
             gloves = new Transform[2], sleeves = new Transform[2], frost = new Transform[2], caps = new Transform[2], gates = new Transform[2];
+        readonly GloveHand[] grasp = new GloveHand[2]; // bends the left and the right glove
         readonly Transform[,] models = new Transform[48, 3];
         readonly Transform[] lamp = new Transform[3];
         readonly AudioSource[] motors = new AudioSource[3];
@@ -91,6 +92,7 @@ namespace Minnow.Processing
             {
                 gates[i] = Bar("well/779094", deck, At((Station)i) + new Vector3(.342f, -.29f, 0), new Vector3(.012f, .25f, .25f)); // steel plate over the well's outlet
                 gloves[i] = Model("glove", deck, Vector3.zero);
+                grasp[i] = new GloveHand(gloves[i].Find("WorkGlove"), i == 1);
                 sleeves[i] = Model("sleeve", deck, Vector3.zero);
                 frost[i] = Model("frost", deck, Vector3.zero);
                 caps[i] = Model("cap", deck, Vector3.zero);
@@ -407,19 +409,34 @@ namespace Minnow.Processing
                 arm.gameObject.SetActive(show);
                 if (!show)
                     continue;
-                hand.localPosition = k == 0 ? left : right;
-                hand.localRotation = rot * Quaternion.Euler(30 + reach * 22, 0, k == 0 ? 0 : 180);
+                bool grip = k == 1 && reach > 0 && !holding && (job == Work.Stroke || job == Work.Ice); // the right hand is on a tool
+                var handle = job == Work.Ice ? scoop : knife;    // the tool, if it holds one
+                var held = grip ? handle.localPosition : k == 0 ? left : right; // middle of what the hand holds
+                var side = Vector3.right * (k == 0 ? 1 : -1);    // from this hand toward the other
+                // Which way the knuckles and the thumb point, see GloveHand.Grasp.
+                Vector3 ahead, thumb;
+                if (holding)
+                    (ahead, thumb) = (rot * new Vector3(0, -.8f, .5f), rot * Vector3.forward);     // over the tote's end handles
+                else if (grip && job == Work.Ice)
+                    (ahead, thumb) = (handle.localRotation * new Vector3(-.35f, -.85f, .35f), handle.localRotation * Vector3.forward);
+                else if (grip)
+                    (ahead, thumb) = (rot * new Vector3(0, -.35f, 1), handle.localRotation * Vector3.right); // thumb toward the blade
+                else
+                    (ahead, thumb) = (rot * Quaternion.Euler(30 + reach * 22, 0, 0) * Vector3.forward, rot * side);
                 var start = p.Crew[i].Pos.U() + Vector3.up * (holding ? 1.07f : 1.19f)
                     + offset * (k == 0 ? -1 : 1) - rot * Vector3.forward * .09f;
                 if (holding)
                 {
                     // Elbows out and back from the handles, so neither forearm cuts through the tote's wall.
                     float height = start.y;              // elbow height above the deck
-                    start = hand.localPosition + offset * (k == 0 ? -.95f : .95f) - rot * Vector3.forward * .95f; // far enough back that looking down never shows the cut end
+                    start = held + offset * (k == 0 ? -.95f : .95f) - rot * Vector3.forward * .95f; // far enough back that looking down never shows the cut end
                     start.y = height;
                 }
-                arm.localPosition = (start + hand.localPosition) * .5f;
-                var d = hand.localPosition - start;
+                var wrist = deck.InverseTransformPoint(grasp[k].Grasp(deck.TransformPoint(held), deck.TransformDirection(ahead),
+                    deck.TransformDirection(thumb), .034f, holding || grip ? .85f : .35f, deck.TransformPoint(start)));
+                var cuff = Vector3.MoveTowards(wrist, start, Mathf.Min(.1f, Vector3.Distance(wrist, start) * .5f)); // the sleeve begins over the glove's cuff, and keeps at least half the forearm
+                arm.localPosition = (start + cuff) * .5f;
+                var d = cuff - start;
                 arm.localRotation = Quaternion.LookRotation(d);
                 arm.localScale = new Vector3(1, 1, d.magnitude); // the model is one metre long
             }

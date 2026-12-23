@@ -4,7 +4,7 @@ using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
-    internal interface IPracticeWater
+    public interface IPracticeWater
     {
         float Depth(V p);
         bool Leg(V a,V b,float pad);
