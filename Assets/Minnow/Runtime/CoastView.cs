@@ -11,6 +11,14 @@ namespace Minnow
     {
         readonly List<Object> made=new List<Object>(); // Meshes and materials made here, freed with the coast.
         Material lamp,bare;                            // For lamps, and for a surface whose texture is missing.
+        // Makes a coast. After an error nothing stays behind, because half a coast would have walls missing.
+        // title: the object's name. build: fills in the new coast.
+        protected static T Raise<T>(string title,System.Action<T> build) where T:CoastView
+        {
+            var view=new GameObject(title).AddComponent<T>();
+            try{build(view);return view;}
+            catch{view.gameObject.SetActive(false);Destroy(view.gameObject);throw;} // Unity destroys it only at the end of the frame, so hide it first.
+        }
         // glow: the lamps' color, as RRGGBB. Call it before Part.
         protected void Paint(string glow)
         {

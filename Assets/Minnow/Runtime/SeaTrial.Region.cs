@@ -16,6 +16,7 @@ namespace Minnow
         SoundingView sounding;          // The Sounding's coast, kept the same way.
         float sight;                    // How far the camera sees in every other region, metres. 0 until The Sounding is first shown.
         RegionId coastOf;               // Region that coast was built for. Gull Inlet when there is none.
+        float coastRetry;               // Unscaled game time before which the next coast is not tried again, seconds. 0 unless building one failed.
         // Where the boat is. Between trips every company lies in Gull Inlet, whose quay has the shops. b: the company.
         static RegionId Waters(Company b)=>b.Stage==TripStage.Sailing?b.Contract.Region:RegionId.GullInlet;
         // The crew may be on its way to this region, so have its coast ready. Does nothing for a coast that is quick to build or already there.
@@ -29,14 +30,14 @@ namespace Minnow
         // Called every frame. Gull Inlet is part of the scene and hides itself in InletView.
         void ShowRegion()
         {
-            if(coastOf!=Region.Now.Id)
+            if(coastOf!=Region.Now.Id && Time.unscaledTime>=coastRetry)
             {
+                coastRetry=Time.unscaledTime+5; // Stands only if something below fails.
                 if(needle)needle.gameObject.SetActive(Region.Now.Id==RegionId.NeedleSound);
                 if(shelf)shelf.gameObject.SetActive(Region.Now.Id==RegionId.WhiteShelf);
                 if(sounding)sounding.gameObject.SetActive(Region.Now.Id==RegionId.TheSounding);
                 if(coast && coast!=needle && coast!=shelf && coast!=sounding)Destroy(coast.gameObject); // Bell Bank's sounds would not start again after hiding.
-                coastOf=Region.Now.Id;
-                coast=coastOf switch
+                coast=Region.Now.Id switch
                 {
                     RegionId.BellBank=>BellPractice.Visit(ocean,eyes,bellSurfaces),
                     RegionId.NeedleSound=>needle?needle:needle=NeedleView.Visit(needleSurfaces),
@@ -45,10 +46,11 @@ namespace Minnow
                     _=>null
                 };
                 // Seward's mountains stand up to 15 km off, so the camera sees farther there and the air is clearer in good weather.
-                bool far=coastOf==RegionId.TheSounding;
+                bool far=Region.Now.Id==RegionId.TheSounding;
                 if(far && sight==0)sight=eyes.farClipPlane;
                 if(sight>0)eyes.farClipPlane=far?SoundingView.Sight:sight;
                 ocean.Clear(far?4:1);
+                coastOf=Region.Now.Id;coastRetry=0;
             }
             if(coast is BellPractice bell && bell)bell.Present(latest.Tick*Motor.Dt,latest.Hull.Origin,EnvironmentGain);
         }
