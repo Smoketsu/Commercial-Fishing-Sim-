@@ -13,6 +13,9 @@ namespace Minnow.Editor
     {
         const string Art="Assets/Minnow/Art/WhiteShelf/"; // The scans, see scans.txt there.
         const float SnowWidth=14.4f;                      // Width of one repeat of the snow on the rock, metres.
+        // Dims every snowy surface. Under the game's midday sun and fixed exposure bare snow washed out and looked cream.
+        // A little more blue than red balances the warm sunlight.
+        static readonly Color Shade=new Color(.74f,.755f,.775f);
         internal static TextAsset Scans()=>Load<TextAsset>("Scans.bytes");
         static T Load<T>(string file) where T:Object
         {
@@ -24,6 +27,11 @@ namespace Minnow.Editor
         internal static Material[] Build()
         {
             var all=BellSurfaceBake.Paint("Shelf-",WhiteShelfArt.Surfaces,key=>{var m=new WhiteShelfArt.Maps(key);return (m.Colour,m.Normal,m.Mask);});
+            for(int i=0;i<all.Length;i++)
+            {
+                string key=WhiteShelfArt.Surfaces[i]; // Name of this surface.
+                if(key.Contains("Snow") || key=="WindCrust" || key=="Ploughed"){all[i].SetColor("_BaseColor",Shade);EditorUtility.SetDirty(all[i]);} // Saved with the rock below.
+            }
             Array.Resize(ref all,all.Length+1);all[all.Length-1]=Rock(all[Array.IndexOf(WhiteShelfArt.Surfaces,WhiteShelfArt.Snow)]);
             return all;
         }
@@ -49,6 +57,7 @@ namespace Minnow.Editor
             m.SetTexture("_NormalMap1",snow.GetTexture("_NormalMap"));
             m.SetTexture("_MaskMap1",snow.GetTexture("_MaskMap"));
             m.SetFloat("_UVBase1",4);m.SetFloat("_TexWorldScale1",1/SnowWidth); // 4 is HDRP's planar mapping.
+            m.SetColor("_BaseColor1",Shade);
             // Where it lies: the blend map plus twice the corner's snow less one, cut to a crisp edge by the snow map's alpha.
             m.SetTexture("_LayerMaskMap",BellSurfaceBake.Write("Shelf-ScanBlend","Grain",blend));
             m.SetFloat("_VertexColorMode",2);m.SetFloat("_OpacityAsDensity1",1); // 2 is add and subtract.

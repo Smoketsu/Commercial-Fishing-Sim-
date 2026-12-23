@@ -63,11 +63,13 @@ namespace Minnow
             V ahead=V.Normalize(V.Cross(right-left,V.UnitY)); // Level direction that the lamps look in.
             var go=new GameObject("Floodlight");go.transform.SetParent(transform,false);
             go.transform.position=((left+right)/2+ahead*.4f).U(); // Just in front of the glass.
-            go.transform.rotation=Quaternion.LookRotation((ahead-V.UnitY*.6f).U()); // Lower than the lamps, so that the light falls on the yard.
+            go.transform.rotation=Quaternion.LookRotation((ahead-V.UnitY*1.2f).U()); // Far lower than the lamps, so that the light falls on the yard and not the sea.
             var beam=go.AddComponent<Light>();
             beam.type=LightType.Spot;
-            if(!go.GetComponent<HDAdditionalLightData>())go.AddComponent<HDAdditionalLightData>();
-            beam.lightUnit=LightUnit.Candela;beam.intensity=60000; // About 100 lux on the ground 25 m away. A first value, not yet judged in the game.
+            var more=go.GetComponent<HDAdditionalLightData>(); // HDRP's part of the light.
+            if(!more)more=go.AddComponent<HDAdditionalLightData>();
+            more.innerSpotPercent=50; // Full strength over the middle half of the cone. HDRP starts at 0, which leaves most of the yard dim.
+            beam.lightUnit=LightUnit.Candela;beam.intensity=6000000; // About 6,000 lux on the yard. Far over a real lamp. The game never gets darker than a storm's daylight, where real floodlights would not show.
             beam.spotAngle=115;beam.range=80;
             ColorUtility.TryParseHtmlString("#"+WhiteShelfArt.Lamp,out Color warm);beam.color=warm;
             beam.shadows=LightShadows.None;
