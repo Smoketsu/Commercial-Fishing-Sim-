@@ -203,6 +203,40 @@ namespace Minnow
                     Check(table.Strays[0].Seat<0 && table.Strays[0].Air==0 && table.Count==1,$"the roll throws it, let go after {wait} ticks, late {late}");
                 }
             Check(swing>.15f,"the hand moves with the crosshair, "+swing);
+            // A step back from the table, for a short player on a level boat and an average one on a boat that leans 8 degrees. The camera's own angles
+            // point past the reach there, but a real flick still throws and a gentle move still puts it down. eye: metres. lean: degrees.
+            t.Stand(1,-.8f,5.17f);stand=t.W.Crew[0].Pos+V.UnitZ*HeronHull.Mid;
+            foreach(var (eye,lean) in new[]{(1.47f,0f),(1.63f,8f),(1.63f,-8f)})
+                foreach(float pace in new[]{.7f,2.5f}) // Metres a second to port.
+                {
+                    var tilted=Hull(V.Zero,0,lean).Rotation; // The deck.
+                    var back=System.Numerics.Quaternion.Inverse(tilted)*System.Numerics.Quaternion.Slerp(System.Numerics.Quaternion.Identity,tilted,.12f); // Camera to deck.
+                    void Sweep(F at,bool down) // One tick with the hand on at, whatever that takes of the camera.
+                    {
+                        var want=LookAt(stand,at,++seq,down);var d=at-new F(stand.X,stand.Z);
+                        float dip=MathF.Atan2(eye-ShrimpTable.Top-ShrimpTable.Over,d.Length())*57.29578f; // Pitch from their own eyes, in deck directions.
+                        var cam=ShrimpTable.Turn(want.Yaw,dip,System.Numerics.Quaternion.Inverse(back));
+                        t.Inputs[0]=new Command{Seq=seq,Yaw=cam.Yaw,Pitch=cam.Pitch,HandYaw=MathF.IEEERemainder(want.Yaw-cam.Yaw,360),HandPitch=ShrimpTable.Level(dip,eye)-cam.Pitch,Keys=want.Keys};
+                        t.Run(1);
+                    }
+                    Put(false);Sweep(new F(-2.3f,5.1f),false);table.Strays[0].At=new F(-2.3f,5.1f);
+                    for(int n=0;n<8;n++)Sweep(new F(-2.3f,5.1f),true);
+                    Check(table.Strays[0].Seat==0,"held from a step back");
+                    for(int n=1;n<=10;n++)Sweep(new F(-2.3f-pace*Motor.Dt*n,5.1f),n<10);
+                    Check(table.Strays[0].Seat<0 && table.Strays[0].Air>0==pace>1,$"eyes {eye}, lean {lean}: {pace} m/s");
+                }
+            // Two steps while letting go move the hand, but throw nothing. side, on: keys held.
+            foreach(var (side,on) in new[]{(1f,0f),(0f,1f),(0f,-1f)})
+            {
+                t.Stand(1,-1.1f,5.17f);stand=t.W.Crew[0].Pos+V.UnitZ*HeronHull.Mid;Put(false);table.Strays[0].At=new F(-2.3f,5.1f);
+                for(int n=0;n<13;n++)
+                {
+                    var cmd=LookAt(stand,new F(-2.3f,5.1f),++seq,n>0 && n<12);
+                    if(n>10){cmd.X=side;cmd.Z=on;}
+                    t.Inputs[0]=cmd;t.Run(1);if(n==10)Check(table.Strays[0].Seat==0,"held before the step");
+                }
+                Check(table.Strays[0].Seat<0 && table.Strays[0].Air==0 && table.Count==1,$"a step throws it, keys {side} {on}");
+            }
             t.Stand(1,-1.4f,5.17f);
             Check(!new Command{Seq=1,Pitch=80,HandPitch=11}.Valid && !new Command{Seq=1,HandYaw=float.NaN}.Valid,"a wild correction is refused");
             // A click while the hand sweeps past only picks it up and puts it down.

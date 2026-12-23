@@ -47,16 +47,15 @@ namespace Minnow
 
         // The host works out a hand on the shrimp table from an average eye height and in deck directions. These are the degrees
         // to add to the camera's yaw and pitch for a short or tall player and for a boat that leans more than the camera, so the hand is where the crosshair is.
-        // Zero away from a busy table.
+        // Worked out everywhere aboard, so it is right in the very tick they step up to the table. The host only uses it there.
         // Deck.Eye(view.heightTrial): the player's standing eye height, metres. Not the moving camera's, so crouching doesn't move the hand.
-        // seat: their crew slot. w: the deck as last received. hull: the boat as shown. aim: the camera's way in deck directions.
+        // hull: the boat as shown. aim: the camera's way in deck directions.
         (float Yaw,float Pitch) TableAim()
         {
-            int seat=LineSeat()-1;var w=Plant;
-            if(seat<0 || w?.Trawl==null || !w.Trawl.Table.Busy || !ShrimpTable.At(w.Crew[seat]))return default;
+            if(Plant==null || display.Tick==0)return default; // No Blue Heron, or nothing shown yet.
             var hull=display.Hull;
             var aim=ShrimpTable.Turn(yaw,pitch,(Quaternion.Inverse(hull.Rotation.U())*Tilt(latest.Get(Me),hull)).N());
-            return (Mathf.DeltaAngle(yaw,aim.Yaw),ShrimpTable.Level(aim.Pitch,Deck.Eye(view.heightTrial))-pitch);
+            return (Mathf.DeltaAngle(yaw,aim.Yaw),Mathf.Clamp(ShrimpTable.Level(aim.Pitch,Deck.Eye(view.heightTrial)),-89.9f,89.9f)-pitch); // The host refuses more than 90.
         }
         public void HostHeronTrial()
         {

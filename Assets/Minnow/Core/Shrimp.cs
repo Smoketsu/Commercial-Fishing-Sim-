@@ -69,7 +69,8 @@ namespace Minnow.Heron
         // Ticks over which a hand's speed is measured. A slow computer sends the same place for a few ticks and then a jump, and that jump alone
         // must not look like a flick. Six ticks hold a whole number of frames at 50, 25 and 17 a second.
         const int span=6;
-        // Where each hand was in the last span ticks, by the clock, without the correction. The boat's roll moves the corrected hand, and that is no flick.
+        // Yaw (X) and pitch (Y) each player looked at in the last span ticks, by the clock, degrees without the correction. Only turning the look
+        // is a flick: a rolling boat or a step moves the hand as well, but throws nothing.
         readonly F?[,] trail=new F?[6,span];
         readonly F[] speed=new F[6];                   // Speed of each hand over those ticks, metres a second.
         readonly bool[] pressed=new bool[6];           // The button was down in the last tick, so holding it does not grab again.
@@ -133,19 +134,22 @@ namespace Minnow.Heron
                 var h=w.Crew[i];
                 if(nip[i]>0)nip[i]--;
                 bool here=Busy && At(h) && !w.Trawl.Holds(i);
-                F? now=here?Hand(h):null,plain=here?Aim(h.Pos,h.Yaw,h.Pitch):null; // The hand with the correction, and without it.
+                F? now=here?Hand(h):null;                      // Where the hand is.
+                var look=new F(h.Yaw,h.Pitch);                 // The way they look now, as in trail.
                 bool down=now!=null && nip[i]==0 && h.Input.Has(Buttons.Reel);
-                if(plain==null)for(int n=0;n<span;n++)trail[i,n]=null; // A hand that comes back starts afresh.
-                ref var old=ref trail[i,clock%span];           // Where it was span ticks ago.
-                speed[i]=plain!=null && old!=null?(plain.Value-old.Value)/(span*dt):F.Zero;
-                old=plain;
+                if(!here)for(int n=0;n<span;n++)trail[i,n]=null; // A hand that comes back starts afresh.
+                ref var old=ref trail[i,clock%span];           // The way they looked span ticks ago.
+                // Where that look would put the hand now, from the same feet and with the same correction.
+                F? from=old!=null?Aim(h.Pos,old.Value.X+h.Input.HandYaw,old.Value.Y+h.Input.HandPitch):null;
+                speed[i]=now!=null && from!=null?(now.Value-from.Value)/(span*dt):F.Zero;
+                old=here?look:null;
                 hand[i]=now;
                 int mine=Array.FindIndex(Strays,s=>s.On && s.Seat==i);
                 if(mine>=0)Carry(ref Strays[mine],i,down);
                 else if(down && !pressed[i])
                 {
                     Grab(i,now.Value);
-                    if(Array.Exists(Strays,s=>s.On && s.Seat==i))for(int n=0;n<span;n++)trail[i,n]=plain; // Reaching for it is no part of a flick.
+                    if(Array.Exists(Strays,s=>s.On && s.Seat==i))for(int n=0;n<span;n++)trail[i,n]=look; // Reaching for it is no part of a flick.
                 }
                 pressed[i]=h.Input.Has(Buttons.Reel);
             }
