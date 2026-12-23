@@ -63,4 +63,23 @@ The land around the water is [SoundingLand.cs](../Assets/Minnow/Core/SoundingLan
 
 The harbor itself is [SoundingArt.cs](../Assets/Minnow/Core/SoundingArt.cs), modeled by Astra from photos of Seward: 229,984 triangles and 20 surfaces. Each variable is explained in the file. `Pieces` in the group `Floating` rise and fall with the tide, `Fixed` ones do not.
 
+## In the game
+
+`RegionId.TheSounding` is 5 (4 is kept for the White Shelf). It is closed: set `Open=true` on its row in [Region.cs](../Assets/Minnow/Core/Region.cs) to offer it from contract six. Its fish are herring, cod and halibut. `Share` is 85, a guess until crews have sailed it.
+
+[SoundingMap.cs](../Assets/Minnow/Core/SoundingMap.cs) turns the chart into water a boat sails in:
+
+| Name | Meaning |
+| --- | --- |
+| `Id`, `Map` | The region's name in the code, and the one copy of its water |
+| `Land`, `Stacks` | Everything solid: shore, docks, floats and other things, then pile clusters |
+| `Bottom`, `Herring`, `Banks` | Longline, net and rod grounds, with the fish in each |
+| `Floor`, `Depth` | Measured depth, and the depth the hull meets, which rises to a beach at the real shore |
+
+[SoundingView.cs](../Assets/Minnow/Runtime/SoundingView.cs) shows it: `Sight` is how far the camera sees there (16,000 m), `Shard` is one mesh to be, `Prepare` works the coast out in the background, and `block` (400 m) is the square whose pieces are joined. `SeaTrial.soundingSurfaces` holds its 27 materials, `sight` the camera's usual distance, and `Ocean.Clear` thins the haze in good weather, four times here. Generate the Sea Trial scene again to get the textures.
+
+Not in yet: the tide (3 m in Seward), and Gull Inlet's quay stalls at the dock.
+
+Credits the game must show before the region opens: © OpenStreetMap contributors and Overture Maps Foundation (map, ODbL). Sea floor: U.S. Geological Survey Data Series 374.
+
 Check: `dotnet run -c Release --project Tools/Checks -- only Sounding`.

@@ -296,6 +296,7 @@ namespace Minnow
             if(board==null || board.Last?.Day!=next.Last?.Day || board.Stage!=next.Stage) ResetDesk();
             board=next;
             if(board.Contract.Region==RegionId.IceStrait || board.Offers().Any(o=>o.Region==RegionId.IceStrait))ExpectIceCoast();
+            if(!sounding && (board.Contract.Region==RegionId.TheSounding || board.Offers().Any(o=>o.Region==RegionId.TheSounding)))SoundingView.Prepare();
             // Host and guests change boats on the same report, so both see her at the dock as soon as she is bought.
             FitBoat(BoatFor(board,board.Rail));
             Region.Use(Waters(board));

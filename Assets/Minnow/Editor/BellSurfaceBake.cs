@@ -37,6 +37,14 @@ namespace Minnow.Editor
         internal static Material[] Build()=>Paint("Bell-",BellFinish.Kinds,key=>{var m=new BellFinish.Maps(key);return (m.Colour,m.Normal,m.Mask);});
         // Needle Sound's materials, in the order of NeedleArt.Surfaces.
         internal static Material[] Needle()=>Paint("Needle-",NeedleArt.Surfaces,key=>{var m=new NeedleArt.Maps(key);return (m.Colour,m.Normal,m.Mask);});
+        // The Sounding's materials, in the order of SoundingArt.Surfaces and then SoundingLand.Surfaces.
+        internal static Material[] Sounding()
+        {
+            var harbor=Paint("Sounding-",SoundingArt.Surfaces,key=>{var m=new SoundingArt.Maps(key);return (m.Colour,m.Normal,m.Mask);});
+            var land=Paint("Sounding-",SoundingLand.Surfaces,key=>{var m=new SoundingLand.Maps(key);return (m.Colour,m.Normal,m.Mask);});
+            ArrayUtility.AddRange(ref harbor,land);
+            return harbor;
+        }
         // Ice Strait's materials, in the order of IceArt.Surfaces.
         internal static Material[] Ice()=>Paint("Ice-",IceArt.Surfaces,key=>{var m=new IceArt.Maps(key);return (m.Colour,m.Normal,m.Mask);});
         // prefix: start of the file names. keys: the surfaces. draw: makes one surface's three maps, as RGBA bytes.

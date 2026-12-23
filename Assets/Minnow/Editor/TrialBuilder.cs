@@ -68,6 +68,7 @@ namespace Minnow.Editor
             menu.gameObject.SetActive(false);trial.menuScene=menu;
             trial.bellSurfaces=BellSurfaceBake.Build(); // Bell Quay's textures.
             trial.needleSurfaces=BellSurfaceBake.Needle(); // Needle Sound's textures.
+            trial.soundingSurfaces=BellSurfaceBake.Sounding(); // The Sounding's textures.
             trial.iceSurfaces=BellSurfaceBake.Ice(); // Ice Strait's textures.
 
             var prefab=new GameObject("CrewPeer");

@@ -9,7 +9,7 @@ namespace Minnow
     // World points are hull world metres. Chart points are metres east and north of the chart's south-west corner.
     // The chart is turned: its east is Seward's south, and its north is Seward's east.
     // Shoreline, docks and floats: Overture Maps, OpenStreetMap contributors. Sea floor: USGS Data Series 374.
-    // Only the map for now. It becomes an IPracticeWater, and a row in Region.All, once the look is approved.
+    // SoundingMap.cs makes it a region.
     public static class SoundingWater
     {
         public const string Id="q6.the-sounding.02";
@@ -71,13 +71,13 @@ namespace Minnow
                 P(670.8f,314),P(680.8f,313.9f),P(680.1f,225),P(660.1f,225.2f)}};
         // Other things in a boat's way: bridges down to the floats, buildings over the water and the fishing boats along the fish dock.
         public static readonly V[][] Others={
-            new[]{P(212.4f,66.5f),P(212.6f,66.5f),P(212.7f,66.4f),P(212.8f,66.4f),P(212.9f,66.3f),P(213,66.2f),P(213.1f,66.1f),P(213.1f,66.1f),P(213.2f,66),
-                P(213.3f,65.9f),P(213.3f,65.8f),P(213.3f,65.6f),P(213.4f,65.5f),P(213.4f,65.4f),P(213.4f,65.3f),P(213.3f,61.4f),P(210.9f,61.5f),P(210.9f,64.2f),
-                P(188.9f,64.8f),P(189,67.2f),P(212.2f,66.5f),P(212.3f,66.5f)},
+            new[]{P(212.4f,66.5f),P(212.6f,66.5f),P(212.7f,66.4f),P(212.8f,66.4f),P(212.9f,66.3f),P(213,66.2f),P(213.1f,66.1f),P(213.2f,66),P(213.3f,65.9f),
+                P(213.3f,65.8f),P(213.3f,65.6f),P(213.4f,65.5f),P(213.4f,65.4f),P(213.4f,65.3f),P(213.3f,61.4f),P(210.9f,61.5f),P(210.9f,64.2f),P(188.9f,64.8f),
+                P(189,67.2f),P(212.2f,66.5f),P(212.3f,66.5f)},
             new[]{P(226.9f,63.8f),P(227,76),P(240.6f,75.9f),P(240.5f,63.7f)},
             new[]{P(130.4f,86.4f),P(130.5f,86.5f),P(130.6f,86.5f),P(130.7f,86.5f),P(130.9f,86.5f),P(131,86.5f),P(131.1f,86.5f),P(131.2f,86.5f),P(131.3f,86.5f),
-                P(131.4f,86.4f),P(131.5f,86.4f),P(137.9f,82.4f),P(137.9f,82.4f),P(156.1f,71.1f),P(154.8f,69),P(136.6f,80.4f),P(131.3f,83.7f),P(129.9f,81.2f),
-                P(127.9f,82.5f),P(129.9f,85.9f),P(129.9f,86),P(130,86.1f),P(130.1f,86.2f),P(130.2f,86.3f),P(130.3f,86.4f)},
+                P(131.4f,86.4f),P(131.5f,86.4f),P(137.9f,82.4f),P(156.1f,71.1f),P(154.8f,69),P(136.6f,80.4f),P(131.3f,83.7f),P(129.9f,81.2f),P(127.9f,82.5f),
+                P(129.9f,85.9f),P(129.9f,86),P(130,86.1f),P(130.1f,86.2f),P(130.2f,86.3f),P(130.3f,86.4f)},
             new[]{P(138,283),P(201,283),P(201,276),P(138,276)},
             new[]{P(138,324),P(201,324),P(201,317),P(138,317)},
             new[]{P(150.7f,400.4f),P(153.1f,400.5f),P(154,357.3f),P(153.7f,357.3f),P(153.7f,359.6f),P(151.5f,359.6f)},

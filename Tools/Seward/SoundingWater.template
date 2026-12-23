@@ -9,7 +9,7 @@ namespace Minnow
     // World points are hull world metres. Chart points are metres east and north of the chart's south-west corner.
     // The chart is turned: its east is Seward's south, and its north is Seward's east.
     // Shoreline, docks and floats: Overture Maps, OpenStreetMap contributors. Sea floor: USGS Data Series 374.
-    // Only the map for now. It becomes an IPracticeWater, and a row in Region.All, once the look is approved.
+    // SoundingMap.cs makes it a region.
     public static class SoundingWater
     {
         public const string Id="q6.the-sounding.02";

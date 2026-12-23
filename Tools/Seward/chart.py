@@ -71,7 +71,7 @@ pt=lambda q:f'P({f(q[0])},{f(q[1])})'
 def rows(rings):
     o=[]
     for r in rings:
-        c=[pt(q) for q in list(r.coords)[:-1]]
+        c=[pt(q) for q in list(r.coords)[:-1]];c=[a for a,b in zip(c,c[1:]+c[:1]) if a!=b] # rounding can make two corners one
         o.append('            new[]{'+(',\n                '.join(','.join(c[i:i+9]) for i in range(0,len(c),9)))+'}')
     return ',\n'.join(o)
 body=open(__file__.replace('chart.py','SoundingWater.template')).read()
