@@ -153,14 +153,20 @@ namespace Minnow.Editor
                     B(0xffba67,-5.6f-i*10.2f+s*.98f,3.79f+i%3*.16f,z,.14f,.28f,.35f);
                 }
             }
-            // More lit rooms, on the fronts of the houses that are not on the pier. Each pane stands just clear of the model's glass and behind its glazing bars.
-            for(int home=0;home<rooms.Count;home++)
+            // More lit rooms, on the fronts of the houses that are not on the pier.
+            for(int plain=0;plain<2;plain++)          // 0: for the detailed models. 1: for the simple shapes, whose glass stands farther out.
             {
-                var (p,yaw,w,d,h,tall)=rooms[home];
-                shift=p;angle=yaw;
-                for(int k=0;k<4;k++)                  // The four front windows, low to high.
-                    if((home*3+k*2)%5<2)
-                        B(0xffb76b,d*.5f+.0147f*d+.006f,h*(k<2?.24f:.64f),(k%2*2-1)*w*.26f,.008f,1.24f*h/(tall?7.2f:5.5f),1.02f*w/8);
+                if(plain==1)Begin("Village rooms • plain",Bank,InletMotion.Lamps,glow:true);
+                for(int home=0;home<rooms.Count;home++)
+                {
+                    var (p,yaw,w,d,h,tall)=rooms[home];
+                    shift=p;angle=yaw;
+                    // outward: distance from the wall. Just clear of the glass, and behind the detailed model's glazing bars.
+                    float outward=plain==1?.2f:.0147f*d+.006f;
+                    for(int k=0;k<4;k++)              // The four front windows, low to high.
+                        if((home*3+k*2)%5<2)
+                            B(0xffb76b,d*.5f+outward,h*(k<2?.24f:.64f),(k%2*2-1)*w*.26f,.008f,1.24f*h/(tall?7.2f:5.5f),1.02f*w/8);
+                }
             }
             shift=default;angle=0;
             Begin("Gull Hill • chapel",Bank);
