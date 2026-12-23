@@ -84,7 +84,7 @@ namespace Minnow
                     V shoulder=chest+side*(s*.218f);
                     V hand=shoulder+facing*(.11f-.27f*swing)-Y*.535f;
                     if(role==0)hand=ground+facing*.53f+side*(s*.235f)+Y*1.04f;
-                    if(role==1&&s>0)hand=shoulder+facing*.35f+Y*(.13f+.24f*Sin(t*2.3f));
+                    if(role==1&&s>0)hand=shoulder+side*.24f+facing*.35f+Y*(.13f+.24f*Sin(t*2.3f)); // Out to the side, so the glove passes clear of the face.
                     if(role==2)hand=shoulder+facing*.32f-Y*(.25f+.095f*Cos(2*t+s));
                     if(s>0){body.LeftFoot=foot;body.LeftHand=hand;}else{body.RightFoot=foot;body.RightHand=hand;} // side points left.
                     V elbow=V.Lerp(shoulder,hand,.5f)-Y*.123f-facing*.105f;
