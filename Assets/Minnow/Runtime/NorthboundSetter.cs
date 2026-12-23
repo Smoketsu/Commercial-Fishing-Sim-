@@ -125,7 +125,7 @@ namespace Minnow.Pots
             for(int i=0;i<2;i++)
             {
                 double z=i==0?-1.13:1.13;
-                var start=V(2.95,.22,20+z);
+                var start=V(2.95,barrels?.3:.22,20+z); // The detailed bed's pins stand at .3.
                 var end=table.localPosition+table.localRotation*V(-2.36,-.14,z);
                 Span(rams[i],start,end,.092f);
                 if(barrels)
