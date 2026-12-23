@@ -25,6 +25,9 @@ namespace Minnow
         CrewPeer local;
         Frame previous,predictionHull;
         Snapshot latest,older,display;
+        Snapshot shownFrom;       // The update that display started from. The host's is always older.
+        float shownShare;         // How far display is from it to the next one, 0 to 1, or a little more on a guest whose next one is late.
+        Playback<Snapshot> playback=new Playback<Snapshot>(); // Guest: the host's updates, shown at an even pace.
         Sailor predicted;
         int tick,epoch,sequence;
         float received,correction,peak;
@@ -160,7 +163,7 @@ namespace Minnow
             if(oceanMode!=0)SetOceanMode(0);
             ocean.ReleaseClock();
             returnClock=default;skipReturn=false;
-            ClearPower();local=null; CancelPass(); latest=older=display=default; predicted=default;
+            ClearPower();local=null; CancelPass(); latest=older=display=default; predicted=default;playback=new Playback<Snapshot>();
             activeGesture=0;pendingPerson=0;eyeHeight=1.63f;
             sim.SetPranks(allowPranks);
             ClearChart();sim.Reset(); Array.Clear(sim.Crew,0,6); Array.Clear(history,0,128);
@@ -397,6 +400,10 @@ namespace Minnow
                 TracePort("world");
 #endif
             if (net.IsServer) {ObservePresence(snap);return;}
+            // Start afresh after a new trip, a rescue scene, or a boat put down elsewhere: farther than she could sail since the last update.
+            float reach=3+15*(snap.Tick-older.Tick)*Motor.Dt; // Metres.
+            playback.Arrive(snap.Tick,snap,Time.unscaledTimeAsDouble,older.Tick==0 || older.Epoch!=snap.Epoch ||
+                older.RecoveryClock.Active!=snap.RecoveryClock.Active || V.Distance(older.Hull.Origin,snap.Hull.Origin)>reach);
             ocean.Set(snap.Sea,snap.Gain,snap.Weather);
             if(snap.Risk.Spatial && !snap.RecoveryClock.Active && snap.DayClock>=0)
             {
@@ -512,21 +519,28 @@ namespace Minnow
 #endif
                 return;
             }
-            float interval=Mathf.Max(1,latest.Tick-older.Tick)*Motor.Dt;
-            float alpha=older.Tick==0 || older.Epoch!=latest.Epoch ? 1:Mathf.Clamp01((Time.unscaledTime-received)/interval);
-            display=Snapshot.Blend(older,latest,alpha);
+            Snapshot to; // The update that display leads to.
+            if(net.IsServer || playback.Empty)
+            {
+                shownFrom=older;to=latest;
+                float interval=Mathf.Max(1,to.Tick-shownFrom.Tick)*Motor.Dt;
+                shownShare=shownFrom.Tick==0 || shownFrom.Epoch!=to.Epoch ? 1:Mathf.Clamp01((Time.unscaledTime-received)/interval);
+            }
+            else (shownFrom,to,shownShare)=playback.Show(Time.unscaledTimeAsDouble);
+            float alpha=shownShare;
+            display=Snapshot.Blend(shownFrom,to,alpha);
             bool stalled=!net.IsServer && Time.unscaledTime-received>.32f;
             if(stalled){ocean.ReleaseClock();if(ocean.contact)ocean.contact.Clear();}
-            else if(!net.IsServer)ocean.Follow(Mathf.Lerp(older.OceanTime,latest.OceanTime,alpha),false);
+            else if(!net.IsServer)ocean.Follow(Mathf.LerpUnclamped(shownFrom.OceanTime,to.OceanTime,alpha),false);
             Sailor self=net.IsServer || predicted.Mode==Mode.Held ? display.Get(Me) : predicted;
             if (self.Id==0) {if(ocean.contact)ocean.contact.Clear();strikeWave?.Hide();return;}
             if(ocean.contact && display.DayClock>=0 && !stalled)
             {
-                float clock=(older.Tick+(latest.Tick-older.Tick)*alpha)*Motor.Dt;
-                float gas=Mathf.Lerp(older.Throttle,latest.Throttle,alpha);
+                float clock=(shownFrom.Tick+(to.Tick-shownFrom.Tick)*alpha)*Motor.Dt;
+                float gas=Mathf.Lerp(shownFrom.Throttle,to.Throttle,alpha);
                 // Snapshot.Blend only interpolates position and rotation. Keep point
                 // velocities on this same clock without altering crew prediction.
-                var a=older.Hull;var b=latest.Hull;
+                var a=shownFrom.Hull;var b=to.Hull;
                 var contactFrame=new Frame(display.Hull.Origin,display.Hull.Rotation,
                     V.Lerp(a.Velocity,b.Velocity,alpha),V.Lerp(a.Angular,b.Angular,alpha),
                     V.Lerp(a.Centre,b.Centre,alpha));
