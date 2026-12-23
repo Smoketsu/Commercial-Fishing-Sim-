@@ -50,7 +50,7 @@ namespace Minnow
         public float Depth(V p)
         {
             float g=Clearance(p);
-            return g<=0?0:Min(4+.32f*g,Floor(EN(p)));
+            return g<=0?0:Min(Shoals.Shelve(p,g),Min(4+.32f*g,Floor(EN(p))));
         }
         // True when a hull pad metres wide each side can go straight from a to b.
         public bool Leg(V a,V b,float pad=6.3f)
