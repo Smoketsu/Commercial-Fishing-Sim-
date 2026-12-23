@@ -129,7 +129,8 @@ The working deck, in [HeronShip.cs](../Assets/Minnow/Core/HeronShip.cs):
 
 | Name | Value | Meaning |
 | --- | --- | --- |
-| `MaxBoxes`, `PerBox`, `FishGrams` | 12, 4, 600 | Crates aboard, fish per crate, grams per fish |
+| `MaxBoxes`, `PerBox` | 12, 4 | Crates aboard, fish per crate |
+| `NetHaul.MackerelGrams`, `HerringGrams` | 380, 135 | Typical weight of one fish in grams, on both boats. `NetHaul.Weigh` varies it by up to 30 percent |
 | `RingRadius`, `RingDepth` | 6, 4 | Size of the net ring, metres |
 | `RingCentre` | 10 m to port, 7 m aft | Middle of the ring beside the boat |
 | `SounderRange` | 150 | How far away a school is shown, metres |
