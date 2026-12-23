@@ -28,7 +28,6 @@ namespace Minnow.Editor
         // Simple fenders and bollards for a quay without the detailed ones. t: the harbor.
         public static void PlainFenders(Transform t)
         {
-            Box(t,"Quay face","48585E",-14,.19f,0,5,.96f,34);
             for(int i=-4;i<=4;i++)
                 Box(t,"Quay fender",Black,-11.46f,.28f,i*3.65f,.28f,1.28f,.45f);
             foreach(int end in new[]{-1,1})

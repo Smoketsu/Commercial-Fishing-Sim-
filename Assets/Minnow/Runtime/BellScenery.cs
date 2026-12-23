@@ -48,107 +48,53 @@ namespace Minnow
             a.spatialBlend=1;a.rolloffMode=AudioRolloffMode.Linear;a.minDistance=5;a.maxDistance=range;
             a.volume=level;a.dopplerLevel=0;a.loop=loop;a.playOnAwake=false;if(loop)a.Play();return a;
         }
+        // Unseen two-sided walls round every charted shore stop boats and swimmers. BellArt draws the land.
         void Terrain()
         {
-            // A double-sided wall around each polygon plus low irregular overlapping stone ledges.
-            int id=0;
-            foreach(var poly in Land)
+            for(int id=0;id<Land.Length;id++) // id: outline in BellWater.Land. The pier and the slip come after the three shores.
             {
-                var t=Root("Shore "+id,V.Zero);
                 var vertices=new List<Vector3>();var triangles=new List<int>();
-                V a=poly[poly.Length-1];
-                float height=id>=3?.65f:2.6f;
-                foreach(V b in poly)
+                V a=Land[id][Land[id].Length-1]; // Corner before b.
+                Vector3 low=Vector3.down*6,high=Vector3.up*(id>=3?.65f:2.6f); // Bottom and top of the wall.
+                foreach(V b in Land[id])
                 {
-                    int j=vertices.Count;
-                    vertices.Add(a.U()-Vector3.up*6);vertices.Add(b.U()-Vector3.up*6);
-                    vertices.Add(b.U()+Vector3.up*height);vertices.Add(a.U()+Vector3.up*height);
+                    int j=vertices.Count; // First corner of this stretch.
+                    vertices.Add(a.U()+low);vertices.Add(b.U()+low);vertices.Add(b.U()+high);vertices.Add(a.U()+high);
                     triangles.AddRange(new[]{j,j+1,j+2,j,j+2,j+3,j+2,j+1,j,j+3,j+2,j});
                     a=b;
                 }
                 var mesh=new Mesh{name="Bell shore wall"};
-                mesh.SetVertices(vertices);mesh.SetTriangles(triangles,0);mesh.RecalculateNormals();
-                Mesh skin=mesh;
-                if(id==0)
-                {
-                    // Remove the four visible vertical faces behind the sloping strand.
-                    // Keep the original collision shell in place.
-                    coastCollision=mesh;coastSkin=skin=Instantiate(mesh);skin.name="Bell cliff skin";
-                    var front=new List<int>(triangles);
-                    front.RemoveRange(10*12,4*12);
-                    skin.SetTriangles(front,0);
-                }
-                t.gameObject.AddComponent<MeshFilter>().sharedMesh=skin;
-                t.gameObject.AddComponent<MeshRenderer>().sharedMaterial=Paint(id>=3?Steel:"464A44");
-                t.gameObject.AddComponent<MeshCollider>().sharedMesh=mesh;
-                // Fill above the waterline using ear clipping, including the concave inlet.
-                var ring=new List<V>(id==0?BellPort.DryCap():poly);float area=0;
-                foreach(var b in poly){area+=a.X*b.Z-b.X*a.Z;a=b;}
-                if(area<0)ring.Reverse();
-                float Cross(V u,V v,V w)=>(v.X-u.X)*(w.Z-u.Z)-(v.Z-u.Z)*(w.X-u.X);
-                vertices.Clear();triangles.Clear();
-                while(ring.Count>2)
-                {
-                    bool ear=false;
-                    for(int i=0;i<ring.Count;i++)
-                    {
-                        var u=ring[(i+ring.Count-1)%ring.Count];var v=ring[i];var w=ring[(i+1)%ring.Count];
-                        if(Cross(u,v,w)<=0)continue;
-                        if(ring.Exists(p=>p!=u&&p!=v&&p!=w&&Cross(u,v,p)>=0&&Cross(v,w,p)>=0&&Cross(w,u,p)>=0))continue;
-                        int j=vertices.Count;
-                        foreach(var p in new[]{u,w,v})vertices.Add(p.U()+Vector3.up*height);
-                        triangles.AddRange(new[]{j,j+1,j+2});ring.RemoveAt(i);ear=true;break;
-                    }
-                    if(!ear)throw new System.InvalidOperationException("Invalid coastline");
-                }
-                if(id==0)
-                {
-                    // Close the two thin wedges where the inset cap meets the untouched banks.
-                    var inset=BellPort.DryCap();
-                    foreach(var p in new[]{poly[8],poly[9],inset[9],poly[13],poly[14],inset[13]})
-                    {
-                        triangles.Add(vertices.Count);
-                        vertices.Add(p.U()+Vector3.up*height);
-                    }
-                }
-                var top=new Mesh{name="Quay or ledge"};top.SetVertices(vertices);top.SetTriangles(triangles,0);top.RecalculateNormals();
-                MapSurface(top,vertices.ToArray(),id>=3?"777872":"666B51",true);
-                var lid=Root("Shore top",V.Zero);
-                lid.gameObject.AddComponent<MeshFilter>().sharedMesh=top;
-                lid.gameObject.AddComponent<MeshRenderer>().sharedMaterial=Finish(id>=3?"777872":"666B51");
-                id++;
-            }
-            var rng=new System.Random(83);
-            for(int j=0;j<3600;j++)
-            {
-                var p=P(rng.Next(2000),rng.Next(1500));
-                var en=EN(p);
-                if(V.Distance(p,Harbor.Berth)<100||(en.X<223&&en.Z>105&&en.Z<500))continue;
-                for(int k=0;k<3;k++)
-                {
-                    float r=Mathf.Min(83,-Gap(p,Land[k]))*.83f;
-                    if(r<12)continue;
-                    Prop("Basalt ledge",transform,p.U(),new Vector3(2*r,r*(.7f+(float)rng.NextDouble()),2*r),
-                        j%3==0?"515953":"475048",PrimitiveType.Sphere);
-                }
+                mesh.SetVertices(vertices);mesh.SetTriangles(triangles,0);
+                Root("Shore "+id,V.Zero).gameObject.AddComponent<MeshCollider>().sharedMesh=mesh;
+                walls.Add(mesh);
             }
             var reef=Root("Split Teeth / chart exclusion",Reef);
-            for(int j=0;j<3;j++)
-            {
-                var go=new GameObject(j==0?"High tooth":j==1?"Low tooth":"Outer skerries");
-                go.transform.SetParent(reef,false);
-                var facets=j==2?BellPassage.Columns():BellRocks.Faces(j);
-                var vertices=new Vector3[facets.Length];var ids=new int[facets.Length];
-                for(int k=0;k<facets.Length;k++){vertices[k]=facets[k].U();ids[k]=k;}
-                var rock=new Mesh{name="Basalt facets",vertices=vertices,triangles=ids};
-                string paint=j==0?"343B3E":"454A49";
-                MapSurface(rock,vertices,paint,false);
-                go.AddComponent<MeshFilter>().sharedMesh=rock;
-                go.AddComponent<MeshRenderer>().sharedMaterial=Finish(paint);
-            }
             breakMesh=MovingMesh("Windward spray",foamPoints);
             breakers=MovingView(reef,breakMesh);
             surf=Voice(reef,"FieldAudio/WaveStrike",410,.52f);
+        }
+        readonly List<Mesh> walls=new List<Mesh>(); // The unseen shore walls, freed with the coast.
+        // Draws pieces of BellArt under parent. label: name of the objects in the scene.
+        void Draw(List<BellArt.Piece> pieces,Transform parent,string label)
+        {
+            foreach(var piece in pieces)
+            {
+                int n=piece.Points.Count;if(n==0)continue; // Corners, three for each triangle.
+                var vertices=new Vector3[n];var normals=new Vector3[n];var uv=new Vector2[n];var ids=new int[n]; // uv in texture repeats.
+                for(int i=0;i<n;i++)
+                {
+                    vertices[i]=piece.Points[i].U();normals[i]=piece.Normals[i].U();
+                    uv[i]=new Vector2(piece.Uv[i].X,piece.Uv[i].Y);ids[i]=i;
+                }
+                var mesh=new Mesh{name="Bell coast",indexFormat=UnityEngine.Rendering.IndexFormat.UInt32,vertices=vertices,normals=normals,uv=uv,triangles=ids};
+                mesh.RecalculateTangents();mesh.UploadMeshData(true);
+                var go=new GameObject(label+" "+piece.Surface);go.transform.SetParent(parent,false);
+                go.AddComponent<MeshFilter>().sharedMesh=mesh;
+                int at=System.Array.IndexOf(BellArt.Surfaces,piece.Surface)+BellFinish.Kinds.Length; // Place in portSurfaces.
+                bool lamp=piece.Surface==BellArt.Lamp;
+                go.AddComponent<MeshRenderer>().sharedMaterial=lamp?Finish(BellArt.Lamp):
+                    portSurfaces!=null&&at<portSurfaces.Length&&portSurfaces[at]?portSurfaces[at]:Paint("454A49"); // Older scenes get plain rock.
+            }
         }
         static Mesh MovingMesh(string label,Vector3[] points)
         {
@@ -201,7 +147,7 @@ namespace Minnow
         void Quay()
         {
             var pier=Root("Bell Quay / herring works",P(0,0));
-            foreach(var batch in new BellPort().Faces)
+            foreach(var batch in BellPort.Gear().Faces)
             {
                 var go=new GameObject("Waterfront "+batch.Key);
                 go.transform.SetParent(pier,false);
@@ -252,14 +198,14 @@ namespace Minnow
         // Shore, quay, reef and bell buoys.
         void Coast()
         {
+            var art=new BellArt(); // Land, buildings, stacks, lighthouse and buoys.
             Terrain();Quay();
+            var land=Root("Bell Bank coast",P(0,0));
+            Draw(art.Pieces,land,"Coast");Draw(art.Lighthouse,land,"Lighthouse");
             for(int i=0;i<2;i++)
             {
                 var t=marks[i]=Root(i==0?"01 / Low":"02 / Pair",i==0?Low:Pair);
-                Prop("Float",t,Vector3.zero,new Vector3(3,1.7f,3),Ochre,PrimitiveType.Cylinder);
-                Prop("Spar",t,Vector3.up*2,new Vector3(.33f,4+i*2,.33f),Soot);
-                if(i==0)Prop("Single drum",t,Vector3.up*3,new Vector3(1.55f,1.5f,1.55f),Ochre,PrimitiveType.Cylinder);
-                else for(int k=0;k<2;k++)Prop("Twin diamond",t,Vector3.up*(2.8f+1.9f*k),Vector3.one*1.28f,Ochre).localRotation=Quaternion.Euler(0,0,45);
+                Draw(art.Buoys[i],t,"Buoy");
                 bells[i]=Voice(t,i==0?"BellBank/Low":"BellBank/Pair",355,.82f);
             }
         }

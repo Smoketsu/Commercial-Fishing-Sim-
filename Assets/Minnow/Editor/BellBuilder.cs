@@ -17,9 +17,9 @@ namespace Minnow.Editor
             const string src=TrialBuilder.Dir+"/SeaTrial.unity";
             if(!AssetDatabase.LoadAssetAtPath<SceneAsset>(src))throw new InvalidOperationException("Generate Sea Trial first.");
             if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
-            string file=AssetDatabase.GenerateUniqueAssetPath(TrialBuilder.Dir+"/BellBank.unity");
-            if(!AssetDatabase.CopyAsset(src,file))throw new InvalidOperationException("Cannot copy Sea Trial");
-            var scene=EditorSceneManager.OpenScene(file);
+            const string file=TrialBuilder.Dir+"/BellBank.unity"; // Replaces the last build, so tests and the menu open the new one.
+            var scene=EditorSceneManager.OpenScene(src);
+            if(!EditorSceneManager.SaveScene(scene,file))throw new InvalidOperationException("Cannot copy Sea Trial"); // From here on the open scene is the copy.
             SeaTrial srcTrial=null;
             foreach(var go in scene.GetRootGameObjects())if(go.TryGetComponent<SeaTrial>(out var t))srcTrial=t;
             if(!srcTrial)throw new InvalidOperationException("Missing generated trial");
@@ -36,6 +36,8 @@ namespace Minnow.Editor
             b.ship=srcTrial.vessel;b.view=srcTrial.view;b.ocean=srcTrial.ocean;b.eyes=srcTrial.eyes;
             var h=srcTrial.harbor;h.gameObject.SetActive(true);h.name="Bell Quay / buyer";
             BoatBuilder.PlainFenders(h);                 // Gull Inlet's detailed quay is not in this scene.
+            // BellArt draws timber and concrete here. The filling goes, and the pier's separate collision stays.
+            h.Find("Quay").GetComponent<Renderer>().enabled=false;
             // White-list only the existing weather, presentation and vessel roots in the copy.
             foreach(var go in scene.GetRootGameObjects())
             {

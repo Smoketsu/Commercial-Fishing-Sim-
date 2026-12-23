@@ -52,8 +52,8 @@ In the company game the contract picks the region. The host switches as the trip
 - Three herring schools of 32 lie on the way out: Quay reach, Middle sound and Pair approach, about 50 seconds, 1 minute 40 and 2 minutes from the quay at 4.6 m/s. The two big grounds, West lip and Outer rib, are 5 minutes 40 and 6 minutes 20 out. This is worked out from the chart, not measured with players. `Share` is still 50, from when only the far grounds held feeding herring.
 - In `BellWater.Open`, `Far` is the number of herring grounds the practice already had, and `first` is the number of the first school near the quay. The practice does not get the near schools.
 - Its feeding herring stay within 23 m of their charted grounds. In the separate practice they roam further and swim too fast for Tin Minnow's net. The practice is unchanged.
-- The coast, quay, reef, bells and buoys are the practice's own. The practice's sky, fog and night return are not used.
-- Open **Minnow → 1 Generate and open Sea Trial** again to give the quay its textures. An older scene shows flat colours.
+- `BellArt` draws the land, town, sea stacks, lighthouse and buoys, here and in the practice. `BellPort.Gear` keeps the quay's working surface, crane and yard. Shores and depths still come from `BellWater`, so routes and fishing grounds are unchanged. The lighthouse beam in the night practice still stops at the older hills. The practice's sky, fog and night return are not used.
+- Open **Minnow → 1 Generate and open Sea Trial** again to give the coast and quay their textures. An older scene shows flat colours.
 
 ## Needle Sound
 
@@ -102,7 +102,13 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `Region.Fend`, `Shoal` | Region.cs | Turns the boat away from shores and hazards, and when to warn on screen |
 | `Region.Bare`, `BellWater.Bare` | Region.cs, BellWater.cs | Metres to the nearest reef, buoy or map edge, which have no collision shape. The boat's middle stays 6.3 m off them in Tin Minnow and 10 m in the Blue Heron, so no part of the hull reaches them |
 | `BellPractice.Visit`, `Present` | BellPractice.Visit.cs | Builds Bell Bank's coast for the main game, and moves its buoys, bells and quay |
-| `SeaTrial.bellSurfaces` | SeaTrial.Region.cs | Textures of Bell Quay, set when the scene is generated |
+| `SeaTrial.bellSurfaces` | SeaTrial.Region.cs | Textures of Bell Bank, set when the scene is generated: `BellFinish.Kinds` first, then `BellArt.Surfaces` |
+| `BellSurfaceBake.FadeShine` | BellSurfaceBake.cs | Turns on HDRP's Specular Fade for the whole project when the scene is generated, so grass with a black `_SpecularColor` has no shine |
+| `BellArt.Surfaces`, `Lamp` | BellArt.cs | Names of the coast's textures, and the one that glows |
+| `BellArt.Pieces`, `Lighthouse`, `Buoys` | BellArt.cs | Triangles of the coast, the tower and the two buoys, one piece for each surface. Points in metres, three for each triangle |
+| `BellArt.Maps` | BellArt.cs | Draws one surface's colour, normal and mask pictures, `Size` pixels wide |
+| `BellPort.Gear` | BellPort.cs | The quay's working surface, slip, crane and yard, without the hills and buildings |
+| `BellPractice.Draw`, `walls` | BellScenery.cs | Turns `BellArt` pieces into meshes, and the unseen walls that stop boats at the shores |
 | `NeedleSound.Map`, `Pier` | NeedleSound.cs | The region's water, and its pier outline |
 | `WhiteShelf.Map`, `Crab` | WhiteShelf.cs | The region's water, and its three crab grounds |
 | `WhiteShelf.Lantern`, `LanternRoom` | WhiteShelf.cs | Middle and radius, in metres, of the water kept free for a light that comes later |

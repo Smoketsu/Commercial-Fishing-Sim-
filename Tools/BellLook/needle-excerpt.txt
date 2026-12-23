@@ -1,0 +1,586 @@
+using System;
+using System.Collections.Generic;
+using static System.MathF;
+using V=System.Numerics.Vector3;
+using UV=System.Numerics.Vector2;
+
+namespace Minnow
+{
+    // Needle Sound. World dimensions are metres, with Y pointing up.
+    public sealed class NeedleArt
+    {
+        public const string Lamp="FFD588"; // Emissive colour, hexadecimal sRGB.
+
+        const string Rock="Basalt";        // Fresh basalt material key.
+        const string Ash="Dolerite";       // Weathered basalt material key.
+        const string Tide="Brine";         // Wet rock material key.
+        const string Birds="Rookery";      // Stained nesting rock material key.
+        const string Grass="Turf";         // Maritime grass material key.
+        const string Lip="Heather";        // Dry turf material key.
+        const string Chalk="Chalk";        // Bird deposit material key.
+        const string Red="Oxide";          // Red siding material key.
+        const string Roof="Zinc";          // Roofing material key.
+        const string Wood="Oak";           // Timber material key.
+        const string Pile="Creosote";      // Treated timber material key.
+        const string White="Limewash";     // Painted masonry material key.
+        const string Steel="Iron";         // Weathered metal material key.
+        const string Pane="Glass";         // Unlit glass material key.
+        const string Rubber="Rubber";      // Fender material key.
+        const string Gear="Marine";        // Fishing equipment material key.
+        const string Orange="Buoy";        // Float material key.
+        const string Rope="Hemp";          // Rope material key.
+        const string Brown="Tuff";         // Olive brown volcanic rock material key.
+        const string Rust="Scoria";        // Iron-bearing tuff material key.
+        const string Salt="Shell";         // Encrusted rock material key.
+        const string Green="GreenRoof";    // Green roofing material key.
+        const string Tile="RedRoof";       // Red roofing material key.
+        const string Joint="Joint";        // Recessed fracture material key.
+        const string Old="OldOxide";       // Faded siding material key.
+        const string Breccia="Breccia";    // Mixed volcanic rock material key.
+        const string Ochre="Ochre";        // Transitional rock material key.
+        const string Moss="LedgeMoss";     // Damp moss material key.
+        const string Ravine="Ravine";      // Shaded tuff material key.
+        const string Fern="WetTurf";       // Damp grass material key.
+        const string Feather="Gannet";     // Pale plumage material key.
+        const string Wing="FlightFeather"; // Dark primary feather material key.
+
+        public static readonly string[] Surfaces={
+            Rock,Ash,Tide,Birds,Grass,Lip,Red,Roof,Wood,Pile,White,Steel,
+            Pane,Rubber,Gear,Orange,Rope,Chalk,Brown,Rust,Salt,Green,Tile,
+            Joint,Old,Breccia,Ochre,Moss,Ravine,Fern,Feather,Wing
+        }; // Non-emissive material keys in texture generation order.
+
+        static readonly V X=V.UnitX; // East unit vector.
+        static readonly V Y=V.UnitY; // Up unit vector.
+        static readonly V Z=V.UnitZ; // North unit vector.
+
+        const float Turn=2*PI;     // Full revolution, radians.
+        const float Deck=.6f;      // Pier deck elevation, m.
+        const float LightE=99;     // Lighthouse easting, chart m.
+        const float LightN=299;    // Lighthouse northing, chart m.
+        const float Plinth=11.35f; // Lighthouse footing elevation, m.
+        const float Cell=136;      // Horizontal mesh bucket width, m.
+        const float Bed=-6.2f;     // Submerged termination, m.
+        const float Shoulder=38;   // Near-shore profile length, m.
+        const float Reach=308;     // Mainland profile coordinate limit, m.
+        const int FaceRows=15;     // Number of cliff profile intervals.
+        const int Target=382000;   // Planned complete triangle count.
+        const int Limit=399600;    // Maximum allocated triangle count.
+        const int BirdLimit=400;   // Maximum individual birds.
+        const int StackLimit=6990; // Triangle allowance per needle.
+
+        static readonly V Summit=P(1115,580); // Island interior reference, m.
+
+        public sealed class Piece
+        {
+            public string Surface;                 // Material key.
+            public List<V> Points=new List<V>();   // Triangle positions, world m.
+            public List<V> Normals=new List<V>();  // Unit shading normals.
+            public List<UV> Uv=new List<UV>();     // Texture coordinates, repeats.
+            internal V Low,High;                   // World bounds, m.
+        }
+
+        public readonly List<Piece> Pieces=new List<Piece>(); // Spatial mesh streams.
+
+        readonly Dictionary<(string,int,int),Piece> open=
+            new Dictionary<(string,int,int),Piece>(); // Active material and cell buckets.
+
+        readonly List<Front> fronts=new List<Front>(); // Column backing intervals.
+        readonly List<Foot> feet=new List<Foot>(); // Heap placement sites.
+
+        int triangles; // Completed triangle count.
+        int birdCount; // Completed individual bird count.
+        int chips; // Subdivided ordinary rock triangle count.
+        int fractures; // Subdivided exposed cliff triangle count.
+        bool dome; // Island upland texture flag.
+
+        // e,n are chart coordinates, m.
+        static V P(float e,float n)=>ChartedWater.P(e,n);
+
+        // x is a scalar, returned as a bounded fraction.
+        static float Sat(float x)=>Max(0,Min(1,x));
+
+        // a,b share units. t is an interpolation fraction.
+        static float Mix(float a,float b,float t)=>a+(b-a)*t;
+
+        // a,b,x share units. Result is a smooth fraction.
+        static float Ease(float a,float b,float x)
+        {
+            float t=Sat((x-a)/(b-a)); // Interval fraction.
+            return t*t*(3-2*t);
+        }
+
+        // x is a phase, cycles.
+        static float Frac(float x)=>x-Floor(x);
+
+        // a,b are integer sample indices.
+        static float H(int a,int b)
+        {
+            unchecked
+            {
+                uint value=(uint)a*0x9e3779b1u+(uint)b*0x85ebca77u+
+                           0x68bc21ebu; // Deterministic seed bits.
+                value^=value>>16;
+                value*=0x7feb352du;
+                value^=value>>15;
+// ... scenery left out ...
+        public NeedleArt()
+        {
+            Build();
+            fronts.Clear();
+            feet.Clear();
+            open.Clear();
+        }
+
+        // Colour is sRGB. Normal and Mask contain linear channels.
+        public sealed class Maps
+        {
+            public const int Size=1024; // Texture side length, pixels.
+            public readonly byte[] Colour=new byte[Size*Size*4]; // Albedo RGBA, bytes.
+            public readonly byte[] Normal=new byte[Size*Size*4]; // Tangent normal RGBA, bytes.
+            public readonly byte[] Mask=new byte[Size*Size*4]; // Metal, AO, unused, smoothness, bytes.
+
+            // x is a normalised channel.
+            static byte Byte(float x)=>(byte)(Sat(x)*255+.5f);
+
+            // u,v are texture repeats. nx,ny are lattice periods per tile.
+            static float Noise(float u,float v,int nx,int ny)
+            {
+                float x=Frac(u)*nx,y=Frac(v)*ny; // Lattice coordinates, cells.
+                int i=(int)x,j=(int)y; // Lower lattice indices.
+                int k=(i+1)%nx,l=(j+1)%ny; // Wrapped neighbour indices.
+                i%=nx;j%=ny;
+                x=Frac(x);y=Frac(y);
+                x=x*x*x*(x*(x*6-15)+10);
+                y=y*y*y*(y*(y*6-15)+10);
+                return Mix(Mix(H(i,j),H(k,j),x),Mix(H(i,l),H(k,l),x),y);
+            }
+
+            // x is a periodic phase, cycles.
+            static float Seam(float x)=>Abs(Frac(x+.5f)-.5f);
+
+            // r,g,b are sRGB byte values.
+            static V RGB(float r,float g,float b)=>new V(r,g,b)/255;
+
+            // Shared periodic microstructure for the material set.
+            static class Fields
+            {
+                internal static readonly float[] Fine=new float[Size*Size]; // Fine chips, fraction.
+                internal static readonly float[] Grit=new float[Size*Size]; // Grain, fraction.
+                internal static readonly float[] Rain=new float[Size*Size]; // Runoff, fraction.
+                internal static readonly float[] Bed=new float[Size*Size]; // Bedding detail, fraction.
+                internal static readonly float[] Blade=new float[Size*Size]; // Grass fibres, fraction.
+                internal static readonly float[] Wear=new float[Size*Size]; // Weathering, fraction.
+                internal static readonly float[] Patch=new float[Size*Size]; // Equipment patches, fraction.
+                internal static readonly float[] Run=new float[Size*Size]; // Guano trails, fraction.
+                internal static readonly float[] Fleck=new float[Size*Size]; // Fine inclusions, fraction.
+                internal static readonly float[] Stone=new float[Size*Size]; // Metre-scale stone, fraction.
+                internal static readonly float[] Chip=new float[Size*Size]; // Broken chips, fraction.
+                internal static readonly float[] Crack=new float[Size*Size]; // Transverse cracks, fraction.
+                internal static readonly float[] Split=new float[Size*Size]; // Oblique seams, fraction.
+                internal static readonly float[] Lichen=new float[Size*Size]; // Lichen patches, fraction.
+                internal static readonly float[] Tufts=new float[Size*Size]; // Turf cushions, fraction.
+                internal static readonly float[] Oxide=new float[Size*Size]; // Mineral stains, fraction.
+
+                static Fields()
+                {
+                    for(int j=0;j<Size;j++) // j is a texture row, pixels.
+                    for(int i=0;i<Size;i++) // i is a texture column, pixels.
+                    {
+                        int q=j*Size+i; // Pixel index.
+                        float u=(i+.5f)/Size,v=(j+.5f)/Size; // Texel centre, repeats.
+                        float w=Noise(u+.19f,v+.37f,11,13); // Local warp, fraction.
+                        float z=Noise(u+.37f,v+.18f,27,23); // Independent warp, fraction.
+                        float a=u+.029f*(w-.5f)+.009f*(z-.5f); // Warped U, repeats.
+                        float b=v+.027f*(z-.5f)+.013f*(w-.5f); // Warped V, repeats.
+                        float fine=Noise(a,b,127,119); // Fine stone structure.
+                        float grit=H(i+910,j+477); // Independent grain.
+                        float wear=Noise(a+.03f,b+.12f,23,31); // Medium weathering.
+                        float body=Noise(a+.27f,b+.11f,9,11); // Largest stone feature.
+                        float flake=Noise(a+.009f*z,b+.013f*w,53,67); // Decimetre chips.
+                        float bed=Noise(u+.006f*z,b,31,137); // Narrow bedding.
+                        float rain=Noise(u+.004f*w+.002f*fine,v,139,17); // Mineral runs.
+                        float fleck=Noise(a,b,231,197); // Small inclusions.
+                        float band=Seam(13*v+.41f*w+.19f*z+.047f*fine+
+                                         .026f*flake); // Joint distance, cycles.
+                        float oblique=Seam(9*u+3*v+.51f*z+.31f*wear+
+                                           .055f*fine); // Split distance, cycles.
+                        float broken=Ease(.29f,.65f,.57f*wear+.43f*flake); // Joint persistence.
+                        float seam=(1-Ease(.008f,.045f,band))*broken; // Open joint coverage.
+                        float fracture=(1-Ease(.004f,.033f,oblique))*
+                                       Ease(.38f,.68f,.61f*body+.39f*wear); // Mineral split.
+                        float cushion=Noise(a+.014f*wear,b+.021f*body,17,21); // Turf cushions.
+                        float colony=Noise(a+.015f*flake,b+.014f*wear,37,39); // Lichen centres.
+                        float lichen=Ease(.594f,.765f,.48f*colony+.24f*cushion+
+                                          .17f*fine+.11f*grit); // Lichen coverage.
+                        float oxide=Ease(.57f,.76f,.43f*rain+.31f*wear+
+                                         .26f*flake); // Mineral stain coverage.
+
+                        Fine[q]=fine;
+                        Grit[q]=grit;
+                        Rain[q]=rain;
+                        Bed[q]=bed;
+                        Blade[q]=Noise(a+.003f*z,b,337,109);
+                        Wear[q]=wear;
+                        Patch[q]=Noise(u+.03f*z,v+.03f*w,7,9);
+                        Run[q]=.58f*Noise(u+.0028f*w,v,157,5)
+                              +.42f*Noise(u+.007f*z,v,51,9);
+                        Fleck[q]=fleck;
+                        Stone[q]=body;
+                        Chip[q]=flake;
+                        Crack[q]=seam;
+                        Split[q]=fracture;
+                        Lichen[q]=lichen;
+                        Tufts[q]=cushion;
+                        Oxide[q]=oxide;
+                    }
+                }
+            }
+
+            // surface is a registered non-emissive material key.
+            public Maps(string surface)
+            {
+                bool known=false; // Registered material flag.
+                foreach(string name in Surfaces) // name is a registered material key.
+                    if(name==surface)known=true;
+                if(!known)throw new ArgumentException("Unknown Needle Sound material.",nameof(surface));
+
+                const int n=Size; // Texture resolution, pixels.
+                float[] relief=new float[n*n]; // Surface displacement, m.
+                float scale=Scale(surface); // Physical repeat width, m.
+                V baseColour=RGB(49,53,57); // Default basalt albedo.
+                int kind=0; // Surface family index.
+                float roughness=1; // Relative displacement strength.
+                float baseAO=1; // Undisturbed ambient occlusion fraction.
+                bool warm=surface==Brown || surface==Rust ||
+                          surface==Ochre || surface==Ravine; // Warm mineral flag.
+                bool shaft=surface==Rock || surface==Joint ||
+                           surface==Birds; // Basalt flag.
+
+                switch(surface)
+                {
+                    case Rock:baseColour=RGB(49,53,57);break;
+                    case Joint:baseColour=RGB(35,39,43);baseAO=.79f;break;
+                    case Ash:baseColour=RGB(66,66,61);roughness=1.34f;break;
+                    case Brown:baseColour=RGB(94,82,61);roughness=1.49f;break;
+                    case Rust:baseColour=RGB(93,72,51);roughness=1.47f;break;
+                    case Breccia:baseColour=RGB(61,61,55);roughness=1.38f;break;
+                    case Ochre:baseColour=RGB(103,91,68);roughness=1.42f;break;
+                    case Ravine:baseColour=RGB(58,56,44);roughness=1.52f;baseAO=.81f;break;
+                    case Tide:baseColour=RGB(29,35,35);kind=1;break;
+                    case Salt:baseColour=RGB(102,102,84);kind=2;break;
+                    case Moss:baseColour=RGB(61,73,39);kind=3;break;
+                    case Grass:baseColour=RGB(60,83,34);kind=4;break;
+                    case Lip:baseColour=RGB(87,93,46);kind=4;break;
+                    case Fern:baseColour=RGB(44,69,31);kind=4;break;
+                    case Birds:baseColour=RGB(49,53,57);kind=5;break;
+                    case Chalk:kind=6;break;
+                    case Red:case Old:case Roof:case Green:case Tile:kind=7;break;
+                    case Wood:case Pile:kind=8;break;
+                    case White:kind=9;break;
+                    case Steel:kind=10;break;
+                    case Pane:kind=11;break;
+                    case Rubber:kind=12;break;
+                    case Gear:case Orange:kind=13;break;
+                    case Rope:kind=14;break;
+                    case Feather:baseColour=RGB(224,223,210);kind=15;break;
+                    case Wing:baseColour=RGB(31,35,39);kind=15;break;
+                }
+
+                for(int j=0;j<n;j++) // j is a texture row, pixels.
+                for(int i=0;i<n;i++) // i is a texture column, pixels.
+                {
+                    int q=j*n+i,k=q*4; // Pixel and byte indices.
+                    float u=(i+.5f)/n,v=(j+.5f)/n; // Texel centre, repeats.
+                    float fine=Fields.Fine[q],grit=Fields.Grit[q]; // Fine chips and grain.
+                    float rain=Fields.Rain[q],bed=Fields.Bed[q]; // Runoff and bedding.
+                    float blade=Fields.Blade[q],fleck=Fields.Fleck[q]; // Fibres and inclusions.
+                    float wear=Fields.Wear[q],patch=Fields.Patch[q]; // Weathering fields.
+                    float stone=Fields.Stone[q],chip=Fields.Chip[q]; // Rock detail.
+                    float crack=Fields.Crack[q],split=Fields.Split[q]; // Fracture coverage.
+                    float lichen=Fields.Lichen[q],tuft=Fields.Tufts[q]; // Organic cover.
+                    float grain=.34f*fine+.26f*fleck+.24f*grit+.16f*bed; // Composite grain.
+                    float metallic=0,ao=baseAO,smooth=.24f; // Physical mask fractions.
+                    float height=0; // Surface displacement, m.
+                    V colour=baseColour; // Albedo, normalised sRGB.
+
+                    switch(kind)
+                    {
+                        case 0:
+                        case 5:
+                        {
+                            float pits=Ease(.64f,.86f,.43f*chip+.32f*fine+.25f*fleck); // Vesicles.
+                            float fissure=shaft?crack:Max(.64f*crack,split); // Principal fracture.
+                            float fracture=shaft?split*.69f:split; // Secondary fracture.
+                            float oxide=Fields.Oxide[q]; // Mineral runoff coverage.
+                            float wash=Ease(.52f,.78f,.64f*rain+.36f*wear); // Wet stains.
+                            float quartz=Ease(.76f,.93f,.47f*fleck+.32f*chip+.21f*grit); // Light grains.
+                            float value=1.04f+.28f*(stone-.5f)+.31f*(wear-.5f)
+                                       +.34f*(chip-.5f)+.22f*(fine-.5f)
+                                       +.21f*(bed-.5f)+.17f*(grit-.5f)
+                                       -.19f*pits-.41f*fissure-.32f*fracture
+                                       -.17f*wash; // Brightness multiplier.
+                            colour=baseColour*value+RGB(29,27,23)*quartz;
+                            colour=V.Lerp(colour,warm?RGB(113,81,51):RGB(91,75,52),
+                                          oxide*(warm?.39f:.24f));
+                            colour=V.Lerp(colour,RGB(119,117,57)*(.75f+.46f*grain),
+                                          lichen*(warm?.54f:shaft?.34f:.59f));
+                            height=roughness*(.023f*(stone-.5f)+.023f*(wear-.5f)
+                                  +.022f*(chip-.5f)+.012f*(fine-.5f)
+                                  +.008f*(fleck-.5f)+.015f*(bed-.5f)
+                                  +.007f*(rain-.5f)+.003f*(grit-.5f)
+                                  -.016f*pits-.025f*fissure-.019f*fracture
+                                  +.005f*lichen);
+                            ao*=1-.31f*pits-.51f*fissure-.38f*fracture
+                                 -.12f*(1-chip);
+                            smooth=.115f+.108f*rain+.064f*bed+.13f*wash;
+                            if(kind==5)
+                            {
+                                float flow=Fields.Run[q]; // Longitudinal runoff field.
+                                float source=Ease(.63f,.94f,v); // Nesting edge proximity.
+                                float length=.11f+.79f*Ease(.27f,.78f,flow); // Trail length fraction.
+                                float reach=Ease(.91f-length,.975f-length,v); // Trail reach.
+                                float streak=Ease(.47f,.69f,flow+.17f*(rain-.5f)); // Trail coverage.
+                                float spatter=Ease(.61f,.8f,.54f*fleck+.28f*chip+
+                                                    .18f*grit); // Deposit speckle.
+                                float deposit=Ease(.39f,.71f,.47f*wear+.29f*flow+
+                                                    .24f*fleck); // Irregular ledge deposits.
+                                float stain=Sat(reach*(.79f*streak+.19f*spatter)
+                                           +source*(.91f*deposit+.21f*spatter)); // Total cover.
+                                colour=V.Lerp(colour,RGB(212,210,195)*(.82f+.31f*grain),stain);
+                                height+=.0047f*stain;
+                                smooth=Mix(smooth,.16f,stain);
+                                ao=Mix(ao,.91f,stain*.54f);
+                            }
+                            break;
+                        }
+                        case 1:
+                        case 2:
+                        {
+                            float kelp=Ease(.45f,.72f,.43f*wear+.32f*rain+
+                                            .25f*chip); // Algal film.
+                            float shell=Ease(.36f,.71f,.36f*fleck+.29f*chip+
+                                             .21f*fine+.14f*grit); // Shell cover.
+                            colour=V.Lerp(baseColour*(.62f+.36f*chip+.29f*grain+
+                                          .21f*wear-.34f*crack),RGB(43,49,29),kelp*.64f);
+                            height=.013f*(chip-.5f)+.011f*(fine-.5f)+
+                                   .003f*(grit-.5f)-.018f*crack-.013f*split;
+                            smooth=.51f+.25f*rain-.09f*chip;
+                            ao=.91f-.37f*crack-.28f*split+.08f*chip;
+                            if(kind==2)
+                            {
+                                colour=V.Lerp(colour,RGB(165,156,129)*(.82f+.34f*grain),shell*.79f);
+                                height+=.009f*shell;
+                                smooth=Mix(smooth,.22f,shell);
+                            }
+                            break;
+                        }
+                        case 3:
+                        {
+                            float cushion=.39f*tuft+.28f*wear+.21f*blade+.12f*grit; // Moss density.
+                            float bare=Ease(.54f,.79f,.44f*stone+.34f*chip+.22f*bed); // Exposed stone.
+                            colour=V.Lerp(baseColour*(.52f+.89f*cushion+.12f*grain),
+                                          RGB(51,54,46)*(.75f+.46f*chip),bare);
+                            colour=V.Lerp(colour,RGB(113,113,54),lichen*.58f);
+                            height=.027f*(tuft-.5f)+.015f*(cushion-.5f)
+                                  +.008f*(fine-.5f)+.004f*(grit-.5f)-.009f*bare;
+                            ao=.67f+.31f*cushion-.18f*crack;
+                            smooth=.15f+.12f*rain;
+                            break;
+                        }
+                        case 4:
+                        {
+                            float straw=Ease(.52f,.77f,.35f*tuft+.28f*blade+
+                                             .23f*chip+.14f*grit); // Dry stems.
+                            float peat=Ease(.61f,.82f,.43f*wear+.31f*fleck+
+                                            .26f*grit); // Exposed soil.
+                            float cushion=Ease(.22f,.78f,.56f*tuft+.26f*chip+
+                                               .18f*fine); // Tuft density.
+                            colour=baseColour*(.98f+.43f*(cushion-.5f)
+                                   +.34f*(blade-.5f)+.25f*(fine-.5f)
+                                   +.22f*(grit-.5f)+.19f*(stone-.5f));
+                            colour=V.Lerp(colour,RGB(131,119,59)*(.82f+.31f*grain),straw*.68f);
+                            colour=V.Lerp(colour,RGB(62,52,35),peat*.79f);
+                            colour=V.Lerp(colour,RGB(83,94,40),lichen*.34f);
+                            height=.031f*(tuft-.5f)+.019f*(cushion-.5f)
+                                  +.012f*(blade-.5f)+.008f*(fine-.5f)
+                                  +.0047f*(grit-.5f)-.012f*peat;
+                            ao=.66f+.22f*cushion+.12f*blade-.17f*peat;
+                            smooth=.10f+.078f*rain+.04f*cushion;
+                            break;
+                        }
+                        case 6:
+                        {
+                            float cover=Ease(.16f,.69f,.44f*wear+.26f*fleck+.3f*grit); // Deposits.
+                            colour=V.Lerp(RGB(65,68,63),RGB(209,206,190),cover);
+                            colour*=.83f+.32f*grain-.17f*crack;
+                            height=.006f*(fine-.5f)+.002f*(grit-.5f)+.005f*cover-.009f*crack;
+                            ao=.84f+.15f*cover-.21f*crack;
+                            smooth=.14f+.066f*rain;
+                            break;
+                        }
+                        case 7:
+                        {
+                            bool shed=surface==Red || surface==Old; // Siding flag.
+                            bool fadedSheet=surface==Old; // Advanced paint wear flag.
+                            bool residential=surface==Green || surface==Tile; // House roof flag.
+                            float wave=.5f+.5f*Cos(Turn*32*u); // Corrugation.
+                            float lap=1-Ease(.006f,.03f,Seam(3*u)); // Sheet overlap.
+                            float joint=1-Ease(.003f,.016f,Seam(v)); // End joint.
+                            float dx=Seam(6*u),dy=Seam(4*v); // Fastener distances, cycles.
+                            float bolt=1-Ease(.00042f,.0023f,dx*dx+dy*dy); // Fastener coverage.
+                            float edge=Max(lap,joint); // Edge exposure.
+                            float corrosion=.26f*rain+.22f*wear+.18f*patch+.12f*grit+
+                                            .14f*Fields.Run[q]+.18f*edge+.09f*(1-wave); // Rust field.
+                            float rust=Ease(fadedSheet?.39f:.49f,
+                                            fadedSheet?.68f:.77f,corrosion); // Rust coverage.
+                            if(residential)rust*=.32f;
+                            float faded=Ease(.26f,.76f,.35f*patch+.38f*rain+
+                                              .27f*Fields.Run[q]); // Paint fading.
+                            float peel=Ease(.59f,.8f,.42f*wear+.36f*fine+.22f*grit); // Paint loss.
+                            V paint=shed?V.Lerp(RGB(91,35,29),RGB(149,76,60),faded):
+                                         V.Lerp(RGB(69,76,79),RGB(137,133,119),faded); // Sheet colour.
+                            if(fadedSheet)paint=V.Lerp(paint,RGB(116,86,72),.39f+.27f*rain);
+                            if(surface==Green)paint=V.Lerp(RGB(39,82,59),RGB(74,125,81),faded);
+                            if(surface==Tile)paint=V.Lerp(RGB(131,43,30),RGB(183,72,47),faded);
+                            colour=paint*(.79f+.13f*wave+.07f*wear+.06f*grit-.14f*joint);
+                            colour=V.Lerp(colour,RGB(116,62,37)*(.68f+.57f*grain),rust*.89f);
+                            colour=V.Lerp(colour,RGB(105,105,93)*(.68f+.5f*rain),
+                                          peel*(residential?.15f:fadedSheet?.83f:.52f));
+                            colour=V.Lerp(colour,RGB(79,74,64),bolt);
+                            height=.018f*wave+.003f*lap+.0017f*joint+.0028f*bolt
+                                  +.00085f*(grit-.5f)+.0014f*rust-.0011f*peel;
+                            metallic=(surface==Roof?.53f:.047f)*(1-rust);
+                            metallic=Mix(metallic,.73f,bolt);
+                            ao=1-.15f*edge-.083f*(1-wave);
+                            smooth=.27f+.15f*wave+.08f*rain-.21f*rust-.05f*peel;
+                            break;
+                        }
+                        case 8:
+                        {
+                            int boards=surface==Wood?16:7; // Boards per tile.
+                            float plank=u*boards; // Board coordinate, cycles.
+                            int id=(int)Floor(plank); // Board index.
+                            float seam=1-Ease(.008f,.041f,Seam(plank)); // Board gap.
+                            float dx=Seam(plank-.18f),dy=Seam(3*v); // Nail offsets, cycles.
+                            float nail=1-Ease(.0009f,.005f,dx*dx+dy*dy); // Nail coverage.
+                            float fibre=Fields.Run[q]; // Wood fibres.
+                            float line=.5f+.5f*Sin(Turn*(119*u+.43f*patch+.14f*wear)); // Growth rings.
+                            float board=H(id,817); // Individual board tint.
+                            float bleach=Ease(.43f,.78f,.5f*rain+.26f*wear+.24f*fibre); // Bleaching.
+                            float check=(1-Ease(.011f,.049f,Seam(37*u+.29f*wear)))
+                                         *Ease(.55f,.8f,rain); // Timber checks.
+                            V timber=surface==Wood?V.Lerp(RGB(88,71,54),RGB(145,134,113),bleach):
+                                                   V.Lerp(RGB(41,36,31),RGB(77,68,56),bleach); // Albedo.
+                            colour=timber*(.68f+.21f*board+.18f*fibre+.11f*line+.09f*grit-
+                                           .42f*seam-.27f*check);
+                            colour=V.Lerp(colour,RGB(56,53,47),nail);
+                            height=.0028f*(fibre-.5f)+.0017f*(line-.5f)+.001f*(grit-.5f)
+                                  -.007f*seam-.0039f*check+.0016f*nail;
+                            ao=1-.46f*seam-.23f*check;
+                            metallic=.53f*nail;
+                            smooth=(surface==Pile?.41f:.24f)+.14f*rain-.09f*seam;
+                            break;
+                        }
+                        case 9:
+                        {
+                            float leak=Ease(.53f,.79f,.56f*rain+.22f*wear+.22f*patch); // Rain streaks.
+                            float spall=Ease(.7f,.89f,.46f*wear+.32f*fine+.22f*grit); // Spalling.
+                            float course=1-Ease(.006f,.026f,Seam(10*v+.028f*wear)); // Mortar.
+                            colour=RGB(220,217,204)*(.88f+.10f*patch+.05f*grit-.17f*leak-.04f*course);
+                            colour=V.Lerp(colour,RGB(133,126,109),spall);
+                            height=.004f*(wear-.5f)+.002f*(fine-.5f)+.0015f*(grit-.5f)
+                                  -.003f*spall-.001f*course;
+                            ao=1-.14f*spall;
+                            smooth=.19f+.12f*rain;
+                            break;
+                        }
+                        case 10:
+                        {
+                            float rust=Ease(.51f,.77f,.37f*rain+.29f*patch+
+                                            .22f*wear+.12f*grit); // Rust coverage.
+                            colour=V.Lerp(RGB(48,54,57)*(.69f+.62f*grain),RGB(112,63,35),rust);
+                            height=.0013f*(fine-.5f)+.0008f*(grit-.5f)+.0019f*rust;
+                            metallic=.79f*(1-rust);
+                            smooth=.41f+.21f*rain-.33f*rust;
+                            break;
+                        }
+                        case 11:
+                        {
+                            float film=Ease(.45f,.8f,.61f*rain+.39f*wear); // Salt film.
+                            colour=V.Lerp(RGB(25,40,48),RGB(64,81,85),film*.65f);
+                            height=.00016f*(fine-.5f);
+                            smooth=.9f-.29f*film;
+                            break;
+                        }
+                        case 12:
+                        {
+                            float groove=1-Ease(.009f,.09f,
+                                         Seam(9*u+.18f*Sin(Turn*7*v))); // Tread coverage.
+                            colour=RGB(31,33,34)*(.76f+.37f*grain-.23f*groove);
+                            height=.0007f*(grit-.5f)-.0034f*groove;
+                            ao=1-.21f*groove;
+                            smooth=.24f+.22f*rain;
+                            break;
+                        }
+                        case 13:
+                        {
+                            float scuff=Ease(.61f,.84f,.46f*wear+.26f*fine+.28f*grit); // Paint wear.
+                            V paint=surface==Gear?RGB(48,104,105):RGB(206,78,32); // Equipment albedo.
+                            colour=V.Lerp(paint*(.74f+.48f*grain),RGB(131,136,120),scuff);
+                            height=.0012f*(fine-.5f)+.0009f*scuff;
+                            smooth=.38f+.17f*rain-.14f*scuff;
+                            metallic=.04f;
+                            break;
+                        }
+                        case 14:
+                        {
+                            float twist=.5f+.5f*Cos(Turn*(11*u+4*v)); // Strand profile.
+                            float fibre=.5f+.5f*Cos(Turn*(43*u+16*v+.1f*wear)); // Yarn profile.
+                            colour=RGB(145,125,90)*(.57f+.24f*twist+.15f*fibre+.22f*grain);
+                            height=.0027f*twist+.0006f*fibre+.00035f*grit;
+                            ao=.79f+.21f*twist;
+                            smooth=.2f+.14f*rain;
+                            break;
+                        }
+                        case 15:
+                        {
+                            float fibre=.61f*blade+.39f*fine; // Feather detail.
+                            colour=baseColour*(.95f+.1f*fibre);
+                            height=.00036f*(fibre-.5f);
+                            smooth=.13f+.08f*grain;
+                            break;
+                        }
+                    }
+
+                    relief[q]=height;
+                    Colour[k]=Byte(colour.X);
+                    Colour[k+1]=Byte(colour.Y);
+                    Colour[k+2]=Byte(colour.Z);
+                    Colour[k+3]=255;
+                    Mask[k]=Byte(metallic);
+                    Mask[k+1]=Byte(ao);
+                    Mask[k+2]=255;
+                    Mask[k+3]=Byte(smooth);
+                }
+
+                float dz=2*scale/n; // Physical derivative separation, m.
+                for(int j=0;j<n;j++) // j is a texture row, pixels.
+                {
+                    int up=((j+1)%n)*n,down=((j+n-1)%n)*n; // Wrapped row offsets.
+                    for(int i=0;i<n;i++) // i is a texture column, pixels.
+                    {
+                        int q=j*n+i,k=4*q; // Pixel and channel indices.
+                        float dx=relief[j*n+(i+n-1)%n]-relief[j*n+(i+1)%n]; // U difference, m.
+                        float dy=relief[down+i]-relief[up+i]; // V difference, m.
+                        V normal=Unit(new V(dx,dy,dz),Z); // Tangent-space unit normal.
+                        Normal[k]=Byte(.5f+.5f*normal.X);
+                        Normal[k+1]=Byte(.5f+.5f*normal.Y);
+                        Normal[k+2]=Byte(.5f+.5f*normal.Z);
+                        Normal[k+3]=255;
+                    }
+                }
+            }
+        }
+    }
+}

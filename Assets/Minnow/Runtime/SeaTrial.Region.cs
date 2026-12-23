@@ -6,7 +6,7 @@ namespace Minnow
     // The coast of the region the company sails in. The host and every guest take the region from the same signed contract.
     public sealed partial class SeaTrial
     {
-        public Material[] bellSurfaces; // Textures of Bell Quay, set when the scene is generated. Older scenes get flat colours.
+        public Material[] bellSurfaces; // Textures of Bell Bank's gear and coast, set when the scene is generated. Older scenes get flat colours.
         public Material[] needleSurfaces; // The same for Needle Sound, in the order of NeedleArt.Surfaces.
         // The White Shelf's and The Sounding's textures are not here, because the scene would load them at the main menu. See Kit.
         readonly Dictionary<RegionId,ResourceRequest> kits=new Dictionary<RegionId,ResourceRequest>(); // Those asked for so far, loading or loaded.
