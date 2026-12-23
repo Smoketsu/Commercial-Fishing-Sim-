@@ -476,6 +476,7 @@ namespace Minnow
             for(int i=0;i<sailors.Length;i++)
             {
                 var s=world.At(i); var model=sailors[i];
+                if(s.Id==me && s.Id!=0 && self.Mode==Mode.Ski)s=self; // Their own ride is ahead of the host's word, and so are its board and rope.
                 bool visible=s.Id!=0 && s.Mode!=Mode.Ghost && (s.Id!=me || showSelf);
                 model.gameObject.SetActive(visible);
                 if (!visible) continue;
