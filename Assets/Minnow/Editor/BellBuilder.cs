@@ -66,7 +66,7 @@ namespace Minnow.Editor
                 m.SetFloat("_Smoothness",shine);
                 m.SetFloat("_SurfaceType",1);m.SetFloat("_BlendMode",0);   // See-through, with ordinary blending.
                 m.SetFloat("_EnableBlendModePreserveSpecularLighting",0);  // Otherwise the clear parts shine too.
-                m.renderQueue=name=="Slab"?2999:3000;                      // The slab's wear goes under the other marks.
+                m.SetFloat("_TransparentSortPriority",name=="Slab"?-1:0);   // The slab's wear goes under the other marks.
                 UnityEngine.Rendering.HighDefinition.HDMaterial.ValidateMaterial(m);EditorUtility.SetDirty(m);
                 var card=GameObject.CreatePrimitive(PrimitiveType.Quad);   // One flat rectangle, seen from the front only.
                 card.name="Mark "+name;
