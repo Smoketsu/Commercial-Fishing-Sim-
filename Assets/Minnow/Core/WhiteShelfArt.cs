@@ -19,7 +19,6 @@ namespace Minnow
         public const string Snow="PackedSnow"; // Sheltered snow material key.
         const string Crust="WindCrust";     // Hard snow material key.
         const string Grass="BentGrass";     // Winter grass material key.
-        const string Birds="BirdWash";      // Stained rock material key.
         const string Wood="DockTimber";     // Weathered wood material key.
         const string Pile="Pitch";          // Treated timber material key.
         const string Steel="Galvanized";    // Structural steel material key.
@@ -44,7 +43,7 @@ namespace Minnow
         const string Green="OldGreen";      // Muted green-gray sheet material key.
 
         public static readonly string[] Surfaces={
-            Rock,Dark,Wet,Gravel,Snow,Crust,Grass,Birds,
+            Rock,Dark,Wet,Gravel,Snow,Crust,Grass,
             Wood,Pile,Steel,Siding,Blue,Glass,Rubber,Rust,
             Rope,Orange,Ivory,Red,Black,Thin,Dust,
             Scree,Shingle,Cord,Ochre,Road,Zinc,Green
@@ -199,37 +198,15 @@ namespace Minnow
             return Exp(-q*q);
         }
 
-        // p is a world rock position, m. size is geological scale.
-        // seed selects a fracture family. code receives its cell identifier.
-        static float JointDepth(V p,float size,int seed,out int code)
-        {
-            float x=(p.X+.274f*p.Z)/size; // First rotated coordinate, m.
-            float z=(p.Z-.274f*p.X)/size; // Second rotated coordinate, m.
-            float y=p.Y/size; // Scaled elevation, m.
-            float warp=1.17f*Noise(x/17,z/17,seed+1)+
-                       .39f*Noise(x/6,z/6,seed+2); // Bedding offset, m.
-            float bed=y-.134f*x+.042f*z+warp; // Inclined bedding elevation, m.
-            float folded=bed+.91f*Sin(.349f*bed)+.51f*Sin(.73f*bed); // Fracture ordinate, m.
-            int layer=(int)Floor(folded/5.17f); // Bedding interval index.
-            float w=3.13f+3.73f*H(layer,seed+3); // Primary spacing, m.
-            float d=3.51f+4.28f*H(layer,seed+4); // Secondary spacing, m.
-            float u=x+.16f*y*R(layer,seed+5)+13*R(layer,seed+6); // Staggered coordinate, m.
-            float v=z+.19f*y*R(layer,seed+7)+11*R(layer,seed+8); // Second coordinate, m.
-            int i=(int)Floor((u+.36f*Sin(.49f*u))/w); // Primary block index.
-            int j=(int)Floor((v+.41f*Sin(.42f*v))/d); // Secondary block index.
-            code=unchecked(i*73856093^j*19349663^layer*83492791^seed);
-            return 2.6f*H(code,seed+9);
-        }
-
         // s is a material key. Return physical repeat distance, m.
         static float Scale(string s)
         {
             switch(s)
             {
                 case Snow:case Crust:return 14.4f;
-                case Thin:case Dust:return 12.1f;
-                case Scree:return 10.7f;
-                case Rock:case Dark:case Birds:return 6.8f;
+                case Thin:case Dust:return 14.4f; // The same as Snow, so that its ripples run on under the grass.
+                case Scree:return 14.4f;
+                case Rock:case Dark:return 6.8f;
                 case Wet:return 2.7f;
                 case Gravel:case Shingle:return 2.3f;
                 case Grass:return 3.8f;
@@ -2008,43 +1985,6 @@ namespace Minnow
             }
         }
 
-        // root is plan centre, m. t,f are horizontal unit axes.
-        // w,d are half-spans, m. floor,top are elevations, m.
-        // seed identifies a slab. side,cap are material keys.
-        void Slab(V root,V t,V f,float w,float d,float floor,float top,
-                  int seed,string side,string cap)
-        {
-            const int sides=6; // Bevelled footprint corner count.
-            V[] low=new V[sides],high=new V[sides]; // Section corners, m.
-            float bevel=.39f+.29f*H(seed,180); // First bevel fraction.
-            float shoulder=.56f+.24f*H(seed,181); // Opposite bevel fraction.
-            float taper=.79f+.17f*H(seed,182); // Upper section multiplier.
-            float rise=Max(.16f,top-floor); // Solid height, m.
-            V shift=t*(w*.16f*R(seed,183))+f*(d*.19f*R(seed,184)); // Joint offset, m.
-            V[] plan={
-                -t*w-f*(d*.73f),-t*(w*bevel)+f*d,
-                t*(w*shoulder)+f*d,t*w+f*(d*.39f),
-                t*(w*.88f)-f*d,-t*(w*.63f)-f*d
-            }; // Ordered plan offsets, m.
-            V o=Flat(root); // Plan centre, m.
-            float tilt=.12f*R(seed,185); // Cap gradient, m/m.
-            for(int i=0;i<sides;i++) // i is a footprint corner.
-            {
-                float variation=Min(.13f,rise*.073f)*R(seed,i+187); // Cap fracture relief, m.
-                low[i]=o+plan[i]+Y*floor;
-                high[i]=o+plan[i]*taper+shift+Y*(top+tilt*V.Dot(plan[i],t)+variation);
-            }
-            V lower=o+Y*floor,upper=o+shift+Y*top; // Section centres, m.
-            for(int i=0;i<sides;i++) // i is a slab flank.
-            {
-                int j=(i+1)%sides; // Wrapped corner index.
-                V outward=Flat((low[i]+low[j])*.5f-lower); // Outward direction.
-                Q(side,low[i],low[j],high[j],high[i],outward);
-                Tri(cap,upper,high[i],high[j],Y);
-                Tri(side,lower,low[j],low[i],-Y);
-            }
-        }
-
         // site is a terrain triangle. seed selects a position within its interior.
         static V StoneContact(StoneSite site,int seed)
         {
@@ -2308,248 +2248,100 @@ namespace Minnow
             return 1-Ease(.09f*width,width,d);
         }
 
-        // t is relative wall elevation. index selects the stack.
-        static float StackRadius(float t,int index)
+        // Distance of a stack's wall from its leaning axis, m. s: the stack. index: its number. angle: bearing, radians.
+        // t: height as a part of the stack's, 0 at the water and 1 at the top.
+        // Broad buttresses run from the water to the top with deep clefts between them, and tilted beds step the wall in and out.
+        static float StackWall(WhiteShelf.Stack s,int index,float angle,float t)
         {
-            float r=.778f-.695f*t; // Principal radius fraction.
-            float lower=.019f*Ease(.09f,.13f,t)-.022f*Ease(.24f,.29f,t); // Lower step fraction.
-            float upper=.017f*Ease(.59f,.63f,t)-.018f*Ease(.78f,.81f,t); // Upper step fraction.
-            return Max(.069f,r+lower+upper)*(index==0?1:index==1?1.055f:1.12f);
+            int seed=5100+index*300; // This stack's own shape.
+            V f=Rad(angle);          // Outward, level.
+            V on=s.Point+f*(s.Radius*.6f)+Y*(t*s.Tall); // Place for the fields that change over a few metres, world m.
+            float side=Cos(angle-(.6f+1.9f*index)),   // 1 on the side with the low shoulder, -1 opposite.
+                  shoulder=.50f+.05f*Sin(3*angle+index); // Height of that shoulder, as a part of the stack's.
+            float r=index==0?.82f-.37f*t-.29f*Ease(.7f,1,t):index==1?.80f-.33f*t-.27f*Ease(.55f,1,t):.80f-.30f*t-.22f*Ease(.5f,1,t); // Mean wall, parts of the radius.
+            r-=.23f*Ease(-.05f,.45f,side)*Ease(shoulder-.05f,shoulder+.03f,t)+.10f*Ease(.1f,.6f,-side)*Ease(shoulder+.24f,shoulder+.31f,t);
+            float bend=angle+.22f*Noise(t*2.3f,index*7.1f,seed+1),   // Clefts wander a little on their way up.
+                  rib=Noise(Cos(bend)*3.1f+5,Sin(bend)*3.1f+5,seed+2),       // Buttresses, about -1 to 1.
+                  thin=Noise(Cos(bend)*9.3f+5,Sin(bend)*9.3f+5,seed+3);      // Narrower ones on them.
+            float cleft=1-Ease(0,.13f,Abs(Noise(Cos(bend)*4.4f+9,Sin(bend)*4.4f+9,seed+4))); // 1 in the bottom of a crack.
+            r+=(.115f*rib+.055f*thin-.13f*cleft)*(1-.4f*t);
+            // Beds: each one sticks out at its upper edge and is worn back below.
+            float bed=(on.Y+.16f*on.X-.09f*on.Z+.9f*F(on,14,seed+5))/2.3f; // Height in beds of about 2.3 m.
+            int layer=(int)Floor(bed);float up=bed-layer;                   // Bed number, and the place in it, 0 to 1.
+            float metres=.55f*R(layer,seed+6)+.42f*(Ease(.05f,.8f,up)-Ease(.86f,1,up))*(.35f+H(layer,seed+7))
+                         +.75f*StoneField(on,3.4f,2.6f,seed+8)+.3f*StoneField(on,1.4f,1.2f,seed+9); // Relief in metres, the same on every stack.
+            return Max(s.Radius*.03f,s.Radius*r+metres*Min(1,s.Radius/14)*(1-.55f*Ease(.8f,1,t)));
         }
 
-        // x,z are normalized summit coordinates. index identifies the stack.
-        static float Crown(float x,float z,int index)
-        {
-            float notch=Abs(x+.17f*z-.018f); // Notch offset, radius fraction.
-            float cleft=(index==0?.073f:.052f)*(1-Ease(.009f,.039f,notch)); // Notch fraction.
-            float broken=.008f*Noise(x*21,z*21,360+index); // Broken cap fraction.
-            float block=1-Ease(.039f,.079f,Max(Abs(x+.034f),Abs(z-.016f))); // Upper block weight.
-            return .918f+.057f*block-.127f*x+.061f*z-cleft+broken;
-        }
-
-        // a,b,c are ordered rock corners, m. f is the outward direction.
-        // ca,cb,cc are signed snow values. substrate is the exposed rock material.
-        void LedgeSkin(V a,V b,V c,V f,float ca,float cb,float cc,string substrate)
-        {
-            bool x=ca>0,y=cb>0,z=cc>0; // Snow membership flags.
-            if(x==y && y==z)
-            {
-                Tri(x?Snow:substrate,a,b,c,f);
-                return;
-            }
-            if(x==y)
-            {
-                (a,b,c)=(c,a,b);
-                (ca,cb,cc)=(cc,ca,cb);
-            }
-            else if(x==z)
-            {
-                (a,b,c)=(b,c,a);
-                (ca,cb,cc)=(cb,cc,ca);
-            }
-            float u=Sat(ca/(ca-cb)),v=Sat(ca/(ca-cc)); // Crossing fractions.
-            V ab=V.Lerp(a,b,u),ac=V.Lerp(a,c,v); // Snow boundary, m.
-            string one=ca>0?Snow:substrate,two=ca>0?substrate:Snow; // Material keys.
-            Tri(one,a,ab,ac,f);
-            Tri(two,ab,b,c,f);
-            Tri(two,ab,c,ac,f);
-        }
-
-        // p is a ledge point, m. centre is the local stack centre, m.
-        // depth is shelf depth, m. seed selects the geological field.
-        static float LedgeCover(V p,V centre,float depth,int seed)
-        {
-            V f=Unit(Flat(p-centre),X); // Radial unit direction.
-            float lee=-.79f*f.X-.61f*f.Z; // Southwestern aspect.
-            float field=.26f*F(p,3.63f,seed)+.15f*F(p,1.47f,seed+1); // Scouring field.
-            return Min(lee-.24f,lee*.72f+field+.27f*Sat(depth/1.3f)-.53f);
-        }
-
-        // a,b,c,d are wall corners, m. f is the outward direction.
-        // phase is texture phase, repeats. source,reach are elevation and length, m.
-        void Wash(V a,V b,V c,V d,V f,float phase,float source,float reach)
-        {
-            float width=Max(.04f,(V.Distance(a,b)+V.Distance(c,d))*.5f); // Wall width, m.
-            float right=phase+width/6.8f; // Right phase, repeats.
-            float va=Max(.012f,Min(.947f,.94f+(a.Y-source)/reach)); // Lower left V, repeats.
-            float vb=Max(.012f,Min(.947f,.94f+(b.Y-source)/reach)); // Lower right V, repeats.
-            float vc=Max(.012f,Min(.947f,.94f+(c.Y-source)/reach)); // Upper right V, repeats.
-            float vd=Max(.012f,Min(.947f,.94f+(d.Y-source)/reach)); // Upper left V, repeats.
-            T(Birds,a,b,c,f,new UV(phase,va),new UV(right,vb),new UV(right,vc));
-            T(Birds,a,c,d,f,new UV(phase,va),new UV(right,vc),new UV(phase,vd));
-        }
-
-        // s is a charted stack. index selects the Priest or either neighbour.
+        // A sea stack: one skin of rock from the sea floor to a ragged top, painted with the scanned rock where there is one.
         void MakeStack(WhiteShelf.Stack s,int index)
         {
-            int count=index==0?88:index==1?50:38; // Circumference intervals.
-            int courses=index==0?25:index==1?14:9; // Vertical intervals.
-            const int caps=4; // Inward crown rings.
-            int seed=5100+index*300; // Geological seed.
-            float radius=s.Radius,tall=s.Tall; // Charted dimensions, m.
-            V lean=Unit(X-.41f*Z,X)*(tall*Tan((index==0?7.65f:6.4f)*PI/180)); // Crown shift, m.
-            V axis=Rad(.94f+.24f*index),side=V.Cross(Y,axis); // Principal axes.
-            V[] rim=new V[count],shelf=new V[count]; // Waterline and wet shelf, m.
-            V[,] ring=new V[2*courses+1,count]; // Wall rings, m.
-            V[,] cap=new V[caps+1,count]; // Summit rings, m.
-            float[,] crown=new float[caps+1,count]; // Raw summit fractions.
-            float[,] steps=new float[courses+1,count]; // Shelf depths, m.
-            float[] top=new float[count]; // Crown radii, m.
-            float[] course=new float[courses+1]; // Relative fracture elevations.
-            float highest=Crown(0,0,index); // Highest raw summit fraction.
-            float sum=0; // Sum of course weights.
-            for(int j=1;j<=courses;j++) // j is a geological interval.
+            int around=index==0?132:index==1?76:48,rows=index==0?54:index==1?26:12; // Corners round it, and steps from the foot to the top.
+            int seed=5100+index*300;
+            V lean=Unit(X-.41f*Z,X)*(s.Tall*.09f); // How far the top leans, m.
+            var skin=new V[rows+2,around];          // Rows: the sea floor, the foot, then up to the top.
+            for(int i=0;i<around;i++)
             {
-                sum+=.54f+1.01f*H(seed,j+370);
-                course[j]=sum;
+                float angle=Turn*i/around;V f=Rad(angle);
+                // The top is broken: the wall ends at another height in every direction, lowest over the shoulder.
+                float crest=1-.10f*Ease(-.2f,.8f,Cos(angle-(.6f+1.9f*index)))-.11f*H(i/4,seed+10)-.04f*H(i,seed+11);
+                for(int j=0;j<=rows;j++)
+                {
+                    float t=(float)j/rows*crest;                                            // Height, a part of the stack's.
+                    float foot=1+.09f*Ease(.055f,0,t)*(.5f+.5f*Noise(3*Cos(angle)+7,3*Sin(angle)+7,seed+12)); // Worn ledge just over the water.
+                    V p=s.Point+f*Min(s.Radius*.985f,StackWall(s,index,angle,t)*foot)+lean*t+Y*(t*s.Tall+.1f);
+                    skin[j+1,i]=p;
+                }
+                skin[0,i]=skin[1,i]+f*.4f+Y*(Bed-skin[1,i].Y);
             }
-            for(int j=1;j<=courses;j++)course[j]/=sum; // j is a normalized course.
+            V peak=V.Zero;for(int i=0;i<around;i++)peak+=skin[rows+1,i]/around;peak.Y=Min(s.Tall,peak.Y+.025f*s.Tall); // Middle of the top, m.
+            var normal=new V[rows+2,around]; // Smooth directions, so that light rolls over the rock instead of showing its squares.
+            for(int j=0;j<rows+2;j++)for(int i=0;i<around;i++)
+            {
+                V across=skin[j,(i+1)%around]-skin[j,(i+around-1)%around],up=(j<=rows?skin[j+1,i]:peak)-skin[Bigger(0,j-1),i];
+                V n=Unit(V.Cross(up,across),Rad(Turn*i/around));
+                normal[j,i]=V.Dot(n,Rad(Turn*i/around)+Y)<0?-n:n;
+            }
+            float wrap=2*Max(1,Round(s.Radius*Turn*.55f/26)); // Folds of the rock's picture round the stack: an even number, so that it closes.
+            for(int j=0;j<rows+2;j++)for(int i=0;i<around;i++)
+            {
+                int k=(i+1)%around;V f=Rad(Turn*(i+.5f)/around);
+                V a=skin[j,i],b=skin[j,k],c=j<=rows?skin[j+1,k]:peak,d=j<=rows?skin[j+1,i]:peak;
+                V na=normal[j,i],nb=normal[j,k],nc=j<=rows?normal[j+1,k]:Y,nd=j<=rows?normal[j+1,i]:Y;
+                float u0=wrap*i/around,u1=wrap*(i+1)/around; // Place round the stack, folds.
+                StackFace(a,b,c,j>rows?Y:f,u0,u1,u1,na,nb,nc,seed);
+                if(j<=rows)StackFace(a,c,d,f,u0,u1,u0,na,nc,nd,seed);
+            }
+            // Broken slabs round the foot, just out of the water.
+            int groups=index==0?4:3;
+            for(int g=0;g<groups;g++)
+            {
+                float middle=g==0?.48f:g==1?2.29f:g==2?4.73f:5.82f; // Bearing of the group, radians.
+                int count=index==0?5+(int)(5*H(seed,g+470)):3+(int)(3*H(seed,g+470));
+                for(int i=0;i<count;i++)
+                {
+                    int id=seed*13+g*31+i;
+                    float angle=middle+.34f*R(id,471);V f=Rad(angle);
+                    float w=.9f+1.7f*H(id,472),y=.2f+1.1f*H(id,474); // Half width and height over the water, m.
+                    AngularCobble(s.Point+f*(s.Radius-.6f-1.3f*H(id,475))+Y*(y-w*.55f),Unit(Y+.5f*f,Y),w,id,y>.9f?Dark:Wet);
+                }
+            }
+        }
 
-            for(int i=0;i<count;i++) // i is a geological ray.
-            {
-                float angle=Turn*i/count; // Bearing, radians.
-                V f=Rad(angle); // Radial direction.
-                float x=V.Dot(f,axis),z=V.Dot(f,side); // Principal components.
-                float broken=.013f*Noise(x*4.7f,z*4.7f,seed)+.006f*R(seed,i+371); // Rim irregularity.
-                top[i]=radius*Max(.059f,.088f+broken);
-                float group=Max(Cleft(angle,.51f,.49f),Max(Cleft(angle,2.32f,.61f),
-                                Cleft(angle,4.78f,.72f))); // Shelf group influence.
-                float reach=radius-Min(2.36f,radius*.14f)*(1-group); // Waterline radius, m.
-                rim[i]=s.Point+f*reach;
-                float shelfRadius=reach-Min(.67f,radius*.042f); // Shelf radius, m.
-                shelf[i]=s.Point+f*shelfRadius+Y*(.18f+.23f*group+.081f*H(seed,i+373));
-                for(int j=0;j<=caps;j++) // j is a crown ring.
-                {
-                    float r=top[i]*(1-(float)j/(caps+1))/radius; // Cap radius fraction.
-                    crown[j,i]=Crown(x*r,z*r,index);
-                    highest=Max(highest,crown[j,i]);
-                }
-            }
-
-            for(int i=0;i<count;i++) // i is a fracture profile.
-            {
-                float angle=Turn*i/count; // Bearing, radians.
-                V f=Rad(angle); // Radial direction.
-                float peak=tall*crown[0,i]/highest; // Crown elevation, m.
-                float baseY=.63f+.21f*H(seed,i+435); // Root elevation, m.
-                float root=radius*(.765f+.039f*F(s.Point+f*radius,5,seed+436)); // Root radius, m.
-                ring[0,i]=s.Point+f*root+Y*baseY+lean*(baseY/tall);
-                float prior=baseY; // Prior course elevation, m.
-                for(int j=1;j<courses;j++) // j is a fracture course.
-                {
-                    float t=course[j]; // Relative elevation.
-                    float main=StackRadius(t,index); // Radius fraction.
-                    float nominal=Mix(baseY,peak,t); // Nominal elevation, m.
-                    V sample=s.Point+f*(radius*main)+Y*nominal+lean*(nominal/tall); // World sample, m.
-                    float warp=.71f*StoneField(sample,8.3f,5.7f,seed+437)+
-                               .21f*V.Dot(f,axis); // Bedding shift, m.
-                    float y=Max(prior+.15f,Min(peak-.13f*(courses-j)-.13f,
-                                nominal+warp*Sin(PI*t))); // Ordered elevation, m.
-                    int code; // Geological block identifier.
-                    float block=JointDepth(sample,.83f,seed+440,out code)-1.3f; // Block displacement, m.
-                    float mass=StoneField(sample,11.8f,8.7f,seed+441); // Main mass field.
-                    float chip=StoneField(sample,1.78f,1.43f,seed+442); // Small fracture field.
-                    float broken=Min(radius*.071f,1.31f)*mass+
-                                 Min(radius*.043f,.73f)*block+.14f*chip; // Radius change, m.
-                    float faceting=.47f+.53f*(1-Ease(.83f,1,t)); // Crown attenuation.
-                    float r=radius*main+broken*faceting; // Local trunk radius, m.
-                    float patch=StoneField(sample,5.7f,3.8f,seed+443); // Ledge continuity.
-                    float shelfDepth=Ease(.02f,.61f,patch)*
-                        (.29f+1.08f*H(code,444))*(1-.32f*t); // Shelf depth, m.
-                    float outer=Min(radius*.875f,Max(radius*.063f,r+.37f*shelfDepth)); // Lip radius, m.
-                    float inner=Max(radius*.052f,outer-shelfDepth); // Rear radius, m.
-                    float lip=.031f+.083f*Sat(shelfDepth); // Shelf rise, m.
-                    steps[j,i]=outer-inner;
-                    ring[2*j-1,i]=s.Point+f*outer+Y*y+lean*(y/tall);
-                    ring[2*j,i]=s.Point+f*inner+Y*(y+lip)+lean*((y+lip)/tall);
-                    prior=y+lip;
-                }
-                ring[2*courses-1,i]=s.Point+f*top[i]+Y*(peak-.09f)+lean*((peak-.09f)/tall);
-                ring[2*courses,i]=s.Point+f*top[i]+Y*peak+lean*(peak/tall);
-                for(int j=0;j<=caps;j++) // j is a summit ring.
-                {
-                    float u=1-(float)j/(caps+1); // Remaining radius fraction.
-                    float y=tall*crown[j,i]/highest; // Summit elevation, m.
-                    cap[j,i]=s.Point+f*(top[i]*u)+Y*y+lean*(y/tall);
-                }
-                cap[0,i]=ring[2*courses,i];
-            }
-
-            V bottom=s.Point+Y*Bed; // Submerged centre, m.
-            float centreY=tall*Crown(0,0,index)/highest; // Crown centre elevation, m.
-            V centre=s.Point+lean*(centreY/tall)+Y*centreY; // Crown centre, m.
-            for(int i=0;i<count;i++) // i is a circumference interval.
-            {
-                int k=(i+1)%count; // Wrapped ray.
-                V f=Rad(Turn*(i+.5f)/count); // Radial direction.
-                V a=rim[i]+Y*Bed,b=rim[k]+Y*Bed; // Submerged edge, m.
-                Q(Wet,a,b,rim[k],rim[i],f);
-                Tri(Wet,bottom,b,a,-Y);
-                Q(Wet,rim[i],rim[k],shelf[k],shelf[i],Y);
-                Q(Wet,shelf[i],shelf[k],ring[0,k],ring[0,i],Y);
-                float source=-100; // Active colony elevation, m.
-                float reach=0; // Runoff length, m.
-                float phase=0; // Stain phase, repeats.
-                for(int j=2*courses-1;j>=0;j--) // j is a wall or ledge interval.
-                {
-                    V l=ring[j,i],r=ring[j,k]; // Lower edge, m.
-                    V q=ring[j+1,k],w=ring[j+1,i]; // Upper edge, m.
-                    V mid=(l+r+q+w)*.25f; // Patch centre, m.
-                    bool ledge=(j&1)==1 && j<2*courses-1; // Shelf flag.
-                    int layer=(j+1)/2; // Fracture layer.
-                    float shade=StoneField(mid,4.7f,4.1f,seed+450); // Fracture shading.
-                    string material=mid.Y<1.24f?Wet:shade<-.49f?Dark:Rock; // Rock finish.
-                    if(ledge)
-                    {
-                        float depth=(steps[layer,i]+steps[layer,k])*.5f; // Shelf depth, m.
-                        if(depth>.49f && mid.Y>tall*.39f && F(mid,3.9f,seed+454)>.017f)
-                        {
-                            V origin=s.Point+lean*(mid.Y/tall); // Local stack centre, m.
-                            float c0=LedgeCover(l,origin,depth,seed+451); // First snow value.
-                            float c1=LedgeCover(r,origin,depth,seed+451); // Second snow value.
-                            float c2=LedgeCover(q,origin,depth,seed+451); // Third snow value.
-                            float c3=LedgeCover(w,origin,depth,seed+451); // Fourth snow value.
-                            LedgeSkin(l,r,q,V.Zero,c0,c1,c2,material);
-                            LedgeSkin(l,q,w,V.Zero,c0,c2,c3,material);
-                        }
-                        else Q(material,l,r,q,w,V.Zero);
-                        if(depth>.59f && mid.Y>tall*.32f && F(mid,5.7f,seed+452)>.03f)
-                        {
-                            source=mid.Y;
-                            reach=2.1f+6.83f*H(seed+i/3,layer+453);
-                            phase=Turn*i*radius/6.8f+.173f*layer;
-                        }
-                    }
-                    else if(source>mid.Y && source-mid.Y<reach)
-                        Wash(l,r,q,w,V.Zero,phase,source,reach);
-                    else Q(material,l,r,q,w,V.Zero);
-                }
-                for(int j=0;j<caps;j++) // j is a crown interval.
-                {
-                    V l=cap[j,i],r=cap[j,k],q=cap[j+1,k],w=cap[j+1,i]; // Crown corners, m.
-                    Q(Rock,l,r,q,w,V.Zero);
-                }
-                Tri(Rock,centre,cap[caps,i],cap[caps,k],V.Zero);
-            }
-
-            int groups=index==0?4:3; // Isolated slab group count.
-            for(int g=0;g<groups;g++) // g is a broken shelf group.
-            {
-                float middle=g==0?.48f:g==1?2.29f:g==2?4.73f:5.82f; // Bearing, radians.
-                int fragments=index==0?5+(int)(5*H(seed,g+470)):3+(int)(3*H(seed,g+470)); // Slab count.
-                for(int i=0;i<fragments;i++) // i is a shelf slab.
-                {
-                    int id=seed*13+g*31+i; // Slab seed.
-                    float angle=middle+.34f*R(id,471); // Bearing, radians.
-                    V f=Rad(angle),t=V.Cross(Y,f); // Radial and tangential axes.
-                    float w=.49f+1.52f*H(id,472); // Slab half-width, m.
-                    float d=.51f+1.29f*H(id,473); // Slab half-depth, m.
-                    float y=.27f+1.27f*H(id,474); // Slab elevation, m.
-                    float range=Min(radius-.38f-.87f*H(id,475),
-                        Sqrt(Max(.01f,(radius+1.31f)*(radius+1.31f)-w*w))-d-.25f); // Safe radius, m.
-                    Slab(s.Point+f*range,t,f,w,d,-.61f,y,id,Wet,y>.93f?Dark:Wet);
-                }
-            }
+        // One triangle of a stack. a, b, c: corners, m. f: outward. ua, ub, uc: places round the stack, folds of the rock's picture. na, nb, nc: smooth directions.
+        void StackFace(V a,V b,V c,V f,float ua,float ub,float uc,V na,V nb,V nc,int seed)
+        {
+            if((a.Y+b.Y+c.Y)/3<.75f){Tri(Wet,a,b,c,f);return;}
+            if(scans==null){V n=Unit(V.Cross(b-a,c-a),Y);T(Rock,a,b,c,f,Project(a,n,Rock),Project(b,n,Rock),Project(c,n,Rock),na,nb,nc);return;}
+            // The same part of the sheet as in Crag, folded back and forth so that it has no seam. 13 m to a fold.
+            // Both ways lean, so that no fold stands upright and shows as a mirror.
+            UV At(V p,float u)=>new UV(.025f+.45f*Fold(u+.055f*p.Y+.5f*F(p,17,seed+22)),.525f+.45f*Fold(p.Y/13+.035f*(p.X-.7f*p.Z)));
+            // Snow blown onto level places, less near the spray.
+            float White(V p,V n)=>.9f*Sat(.5f+3*(n.Y-.66f+.16f*F(p,3.1f,seed+20)+.1f*F(p,1.3f,seed+21)))*Ease(5,13,p.Y);
+            bool turn=V.Dot(V.Cross(b-a,c-a),f)<0; // T swaps b and c.
+            int before=triangles;
+            T(Scan,a,b,c,f,At(a,ua),At(b,ub),At(c,uc),na,nb,nc);
+            if(triangles>before)Whiten(a,b,c,White(a,na),White(turn?c:b,turn?nc:nb),White(turn?b:c,turn?nb:nc));
         }
 
         // Construct all three charted sea stacks.
@@ -3855,6 +3647,7 @@ namespace Minnow
         public sealed class Maps
         {
             public const int Size=1024; // Texture side length, pixels.
+            const float Ripple=.46f; // Height of the wind ripples in the snow, as a part of the field in Fields. More shows its repeats in low sun.
             public readonly byte[] Colour=new byte[Size*Size*4]; // Albedo RGBA, bytes.
             public readonly byte[] Normal=new byte[Size*Size*4]; // Tangent normal RGBA, bytes.
             public readonly byte[] Mask=new byte[Size*Size*4]; // Metal, AO, unused, smoothness.
@@ -3968,7 +3761,7 @@ namespace Minnow
             {
                 int kind=-1; // Material index.
                 for(int i=0;i<Surfaces.Length;i++) // i is a registered surface index.
-                    if(Surfaces[i]==surface)kind=i+(i>=20?1:0)+(i>=25?1:0); // Recipes keep their old numbers: 20 and 26 went with two dropped surfaces.
+                    if(Surfaces[i]==surface)kind=i+(i>=7?1:0)+(i>=19?1:0)+(i>=24?1:0); // Recipes keep their old numbers: 7, 20 and 26 went with three dropped surfaces.
                 if(kind<0)throw new ArgumentException("Unknown White Shelf surface.",nameof(surface));
 
                 const int n=Size; // Texture resolution, pixels.
@@ -3976,7 +3769,7 @@ namespace Minnow
                 float scale=Scale(surface); // Physical repeat width, m.
                 V[] palette={
                     RGB(63,60,56),RGB(47,46,44),RGB(43,44,43),RGB(129,125,116),
-                    RGB(224,226,225),RGB(212,217,221),RGB(136,123,99),RGB(66,63,59),
+                    RGB(224,226,225),RGB(221,224,225),RGB(136,123,99),RGB(66,63,59),
                     RGB(112,99,83),RGB(52,45,39),RGB(90,97,101),RGB(148,151,151),
                     RGB(47,70,86),RGB(36,48,54),RGB(34,34,34),RGB(112,65,43),
                     RGB(153,138,106),RGB(212,81,36),RGB(211,209,193),RGB(134,84,67),
@@ -4004,7 +3797,6 @@ namespace Minnow
                     {
                         case 0:
                         case 1:
-                        case 7:
                         case 26:
                         {
                             float inclusion=Ease(.65f,.84f,.62f*tint+.38f*chip)*pebble; // Mineral inclusion.
@@ -4017,20 +3809,6 @@ namespace Minnow
                                   +.012f*inclusion-.0063f*pit-.0071f*vein;
                             ao=.96f-.28f*pit-.113f*vein;
                             smooth=.15f+.12f*run+.07f*mixture;
-                            if(kind==7)
-                            {
-                                float source=Ease(.73f,.927f,v)*(1-Ease(.957f,1,v)); // Ledge source.
-                                float streak=Ease(.41f,.74f,run+.13f*(fine-.5f)); // Runoff coverage.
-                                float length=.17f+.57f*(1-run)+.15f*(1-wear); // Lower fade coordinate.
-                                float fade=Ease(length-.091f,length+.21f,v); // Uneven fade fraction.
-                                float strength=.31f+.27f*tuft; // Stain opacity.
-                                float wash=strength*Sat((.81f*streak*fade+.39f*source)*
-                                                       (.71f+.43f*chip)); // Bird coverage.
-                                wash*=Ease(0,.067f,v)*(1-Ease(.96f,1,v));
-                                colour=V.Lerp(colour,RGB(197,194,172)*(.87f+.22f*fine),wash);
-                                height+=.0018f*wash;
-                                smooth=Mix(smooth,.16f,wash);
-                            }
                             break;
                         }
                         case 2:
@@ -4056,12 +3834,12 @@ namespace Minnow
                         {
                             float grainLight=.013f*(grain-.5f)+.019f*(fine-.5f)+
                                              .012f*(chip-.5f); // Snow colour variation.
-                            float crust=kind==5?.00134f:kind==29?.0031f:.00061f; // Relief amplitude, m.
+                            float crust=kind==5?.00094f:kind==29?.0031f:.00061f; // Relief amplitude, m.
                             colour=V.Min(RGB(230,230,230),
                                          baseColour+new V(grainLight,grainLight,grainLight));
                             height=crust*(.57f*chip+.27f*fine+.16f*grain-.5f);
                             ao=.985f+.015f*fine;
-                            smooth=(kind==5?.374f:.21f)+.098f*fine;
+                            smooth=(kind==5?.235f:.21f)+.098f*fine; // Any shinier and the edge of the crust shows as a cut line against the sun.
                             if(kind==29)
                             {
                                 float dirt=Ease(.41f,.76f,.51f*chip+.49f*wear); // Compacted mineral fraction.
@@ -4073,7 +3851,7 @@ namespace Minnow
                                 float wind=Fields.Wind[q]; // Grouped wind displacement, m.
                                 float brightness=1+.037f*Max(-1,Min(1,wind/.052f)); // Wind brightness factor.
                                 colour=V.Min(RGB(235,237,237),colour*brightness);
-                                height+=wind*(kind==5?1.18f:.77f);
+                                height+=wind*Ripple;
                             }
                             break;
                         }
@@ -4222,8 +4000,9 @@ namespace Minnow
                         {
                             float grainLight=.013f*(grain-.5f)+.019f*(fine-.5f)+
                                              .012f*(chip-.5f); // Shared snow albedo change.
-                            V white=V.Min(RGB(230,230,230),
-                                          baseColour+new V(grainLight,grainLight,grainLight)); // Snow colour.
+                            float wind=Fields.Wind[q]; // The same ripples as in the plain snow, m.
+                            V white=V.Min(RGB(235,237,237),(baseColour+new V(grainLight,grainLight,grainLight))*
+                                          (1+.037f*Max(-1,Min(1,wind/.052f)))); // Snow colour.
                             float tips=Fields.Tips[q],bunch=Fields.Bunch[q]; // Grass coverage fields.
                             float threshold=kind==23?.631f:.531f; // Exposure threshold.
                             float density=.59f*tips+.31f*bunch+.10f*tuft; // Bunched stem field.
@@ -4244,8 +4023,9 @@ namespace Minnow
                                 opening=0;
                                 stone=exposed;
                             }
+                            exposed*=.55f; // Snow lies between the stems, so seen from the water they only grey it.
                             colour=V.Lerp(white,ground,exposed);
-                            height=.00061f*(.57f*chip+.27f*fine+.16f*grain-.5f)+
+                            height=wind*Ripple*(1-exposed)+.00061f*(.57f*chip+.27f*fine+.16f*grain-.5f)+
                                    .0057f*opening*stem+.0091f*stone-.0019f*opening;
                             ao=.985f+.015f*fine-.129f*exposed;
                             smooth=.21f+.098f*fine-.087f*exposed;

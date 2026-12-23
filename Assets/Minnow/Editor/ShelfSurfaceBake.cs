@@ -14,8 +14,8 @@ namespace Minnow.Editor
         const string Art="Assets/Minnow/Art/WhiteShelf/"; // The scans, see scans.txt there.
         const float SnowWidth=14.4f;                      // Width of one repeat of the snow on the rock, metres.
         // Dims every snowy surface. Under the game's midday sun and fixed exposure bare snow washed out and looked cream.
-        // A little more blue than red balances the warm sunlight.
-        static readonly Color Shade=new Color(.74f,.755f,.775f);
+        // More blue than red balances the warm sunlight. Half of what would make it neutral, because the same snow turns blue in a squall.
+        static readonly Color Shade=new Color(.71f,.735f,.795f);
         internal static TextAsset Scans()=>Load<TextAsset>("Scans.bytes");
         static T Load<T>(string file) where T:Object
         {
@@ -104,15 +104,17 @@ namespace Minnow.Editor
             }
             return map;
         }
-        // The snow's colour, with soft noise in its alpha that frays the snow's edge.
+        // The snow's colour, with noise in its alpha that frays the snow's edge. The finest noise breaks it into crumbs, and from afar
+        // those blur into a soft edge. Without it the edge is a smooth line, like cut paper.
         static byte[] Drift(byte[] colour)
         {
             var map=(byte[])colour.Clone();
             int size=(int)Mathf.Sqrt(map.Length/4); // Side of the map, texels.
             for(int y=0;y<size;y++)for(int x=0;x<size;x++)
             {
-                float u=(x+.5f)/size,v=(y+.5f)/size; // Texel, repeats. Patches of about 1.2 m and 0.3 m follow.
-                map[(y*size+x)*4+3]=Byte(.5f+1.1f*(WhiteShelfArt.Maps.Tile(u,v,12,12,701)-.5f)+.7f*(WhiteShelfArt.Maps.Tile(u,v,45,45,702)-.5f));
+                float u=(x+.5f)/size,v=(y+.5f)/size; // Texel, repeats. Patches of about 1.2, 0.3, 0.1 and 0.04 m follow.
+                map[(y*size+x)*4+3]=Byte(.5f+.8f*(WhiteShelfArt.Maps.Tile(u,v,12,12,701)-.5f)+.55f*(WhiteShelfArt.Maps.Tile(u,v,45,45,702)-.5f)
+                    +.6f*(WhiteShelfArt.Maps.Tile(u,v,130,130,703)-.5f)+.5f*(WhiteShelfArt.Maps.Tile(u,v,340,340,704)-.5f));
             }
             return map;
         }
