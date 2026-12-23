@@ -5,7 +5,7 @@ namespace Minnow
     public sealed partial class Region
     {
         // Water of the current region. Null in Gull Inlet, whose depth, coast and schools are built into Grounds.cs.
-        internal static IPracticeWater Water {get;private set;}
+        public static IPracticeWater Water {get;private set;}
         // Water of any region, also one the game is not in. id: the region. Null for Gull Inlet.
         internal static IPracticeWater WaterOf(RegionId id)=>id switch
         {

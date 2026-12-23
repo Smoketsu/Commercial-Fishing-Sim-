@@ -74,7 +74,7 @@ namespace Minnow
         // The Blue Heron comes with her own stern net.
         // Only the Blue Heron tows a net along the bottom for shrimp.
         // Only the Northbound carries pots and live wells.
-        internal static bool Permits(MarketFish kind,Func<Installation,bool> owns)=>
+        public static bool Permits(MarketFish kind,Func<Installation,bool> owns)=>
             kind==MarketFish.KingCrab ? owns(Installation.Northbound) :
             kind==MarketFish.Shrimp ? owns(Installation.Heron) :
             kind==MarketFish.Cod || kind==MarketFish.Halibut ?
