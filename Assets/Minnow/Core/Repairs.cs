@@ -62,6 +62,21 @@ namespace Minnow
         }
         // No bolt may get ahead of the loosest one, or the plate tips and weeps.
         public static bool Turns(int plate,int bolt)=>plate!=0 && Level(plate,bolt)<Tight && Level(plate,bolt)==Lowest(plate);
+        // Which bolt the player means, or -1. near: the cosine of each bolt's angle off the middle of the view. current: the bolt
+        // so far, or -1. held: the button is down. Then the bolt being turned stays, so it can't jump from bolt to bolt by itself.
+        // Before the press, a bolt that still needs turning wins, even further from the middle.
+        public static int Aim(int plate,int current,bool held,float[] near)
+        {
+            if(held && current>=0 && Turns(plate,current) && near[current]>.7f)return current;
+            int best=-1;float most=.9f; // most: the best score so far. A bolt that is done must be within 26 degrees.
+            for(int b=0;b<Bolts;b++)
+            {
+                float score=near[b]+(b==current?.002f:0); // The current one wins a close call.
+                if(!held && Turns(plate,b) && near[b]>.7f)score+=1; // 45 degrees will do for one that needs turning.
+                if(score>most){most=score;best=b;}
+            }
+            return best;
+        }
         public static byte Tighten(int plate,int bolt)=>(byte)(plate+digit[bolt]);
         // A surge works one of the tightest bolts back a step. A plate with every bolt loose stays as it is.
         public static byte Loosen(int plate)

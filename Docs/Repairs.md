@@ -22,7 +22,7 @@ B, E, G, Space or a step away puts the hook down. Strands that are out stay out,
 
 1. Take a patch with **T** at the open stern hatch. **Left click** at the leak hangs the plate and uses the patch.
 2. Look at a bolt and hold **left mouse** until it is snug. Do all four, then go round again until they are tight.
-3. No bolt can get ahead of the loosest one. The bolt diagonally opposite the last one turns quicker.
+3. No bolt can get ahead of the loosest one, and the game picks one that still needs turning if you look near it. Let go after each bolt. The bolt diagonally opposite the last one turns quicker.
 4. Every 6 seconds the sea surges. Hold **Q** to lean on the plate, or it loses one step of one bolt.
 
 Two players can share it: one leans while the other turns bolts. The second one needs no patch. A half finished plate stays as you left it. **T** still works in place of left mouse.
@@ -72,6 +72,7 @@ The host decides everything in [Core/Repairs.cs](../Assets/Minnow/Core/Repairs.c
 | `First` | 3 | `Command.Panel` value for bolt 0 |
 | `Turn` | 100 | Turn that finishes one step of a bolt |
 | `Rate`, `Across` | 3, 5 | Turn gained a tick, and the same for the opposite bolt |
+| `Aim` | | Picks the bolt: one that needs turning within 45 degrees of the middle of the view, else the nearest within 26 |
 | `Beat` | 300 | Ticks from one surge to the next |
 | `Warn` | 60 | Ticks of warning before a surge |
 | `Surge` | 50 | Ticks a surge lasts |
