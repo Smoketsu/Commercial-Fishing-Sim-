@@ -261,7 +261,7 @@ namespace Minnow
                     }
                     else Box.Release(f,V.Zero);
                 }
-                if (s.Id==thrower && Line.State!=RingMode.Flying && !input.Has(Buttons.Reel)) thrower=0;
+                if (s.Id==thrower && Line.State!=RingMode.Flying && input.Seq>0 && !input.Has(Buttons.Reel)) thrower=0; // Seq 0: no packet came, which isn't letting go.
                 if (s.Id!=thrower && !carrying && !Fishing.Busy(s.Id) && !s.Holding && s.Mode==Mode.Deck && s.Hands<HandPose.Crate && input.Has(Buttons.Reel) &&
                     Deck.Nearby(s.Pos,s.Mode,Cargo)==Fixture.Ring) pull=true;
             }
