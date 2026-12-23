@@ -177,6 +177,65 @@ namespace Minnow
             }
         }
 
+        // The left button at the shrimp table, from the mouse to the host's rules. It once raised the hands to catch a fish instead.
+        [UnityTest]
+        public IEnumerator LeftButtonGrabsAtTheShrimpTable()
+        {
+            var board=InputSystem.AddDevice<Keyboard>();var mouse=InputSystem.AddDevice<Mouse>();
+            var settings=InputSystem.settings;
+            var away=settings.backgroundBehavior;var editor=settings.editorInputBehaviorInPlayMode;
+            settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+                var trial=SeaTrial.Active;
+                trial.HostHeronTrial();
+                var watch=(Watch)Field("sim").GetValue(trial);
+                // Wait until the host's own player is aboard: joining puts them at their spawn place. At most 20 s.
+                for(float end=Time.realtimeSinceStartup+20;(watch.Ship==null || watch.Crew[0].Id==0) && Time.realtimeSinceStartup<end;)yield return null;
+                yield return new WaitForSecondsRealtime(2);
+                if(!Application.isFocused)Assert.Ignore("The game reads no input without the focus. Click the Game view and run this again.");
+                Assert.That(watch.Ship!=null && watch.Crew[0].Id!=0,Is.True,"Blue Heron practice is running with a player aboard");
+                trial.view.heightTrial=1; // Average height. The pitch below is worked out for it.
+                var table=watch.Ship.Trawl.Table;
+                var feet=new System.Numerics.Vector3(-1.4f,0,5.17f-HeronHull.Mid);feet.Y=Deck.Floor(feet); // Where a player stands to sort.
+                watch.Crew[0].Board(feet);
+                table.Load(4,0,1,3); // One small fish, so nothing pinches.
+                bool held=false;     // The hand took it.
+                int frames=0,lost=0; // Frames so far, and those in which another mouse had taken over from the test's.
+                string seen="no press reached the host"; // What the host had at the latest press, for the failure message.
+                // start: when the presses began, in seconds.
+                for(float start=Time.realtimeSinceStartup;Time.realtimeSinceStartup<start+8 && !held;frames++)
+                {
+                    if(Mouse.current!=mouse)lost++;
+                    board.MakeCurrent();mouse.MakeCurrent(); // Every frame: the PC's own mouse takes over whenever it moves.
+                    var to=table.Strays[0].At-new System.Numerics.Vector2(feet.X,feet.Z+HeronHull.Mid); // From the feet to the fish.
+                    Field("yaw").SetValue(trial,Mathf.Repeat(Mathf.Atan2(to.X,to.Y)*Mathf.Rad2Deg,360));
+                    Field("pitch").SetValue(trial,Mathf.Atan2(Minnow.Heron.ShrimpTable.Eye-Minnow.Heron.ShrimpTable.Top-Minnow.Heron.ShrimpTable.Over,to.Length())*Mathf.Rad2Deg);
+                    // Half a second up, half a second down. Every grab needs a new press, so one that misses gets another try.
+                    bool down=(Time.realtimeSinceStartup-start)%1>.5f;
+                    InputSystem.QueueStateEvent(mouse,down?new MouseState().WithButton(MouseButton.Left):new MouseState());
+                    yield return null;
+                    held=table.Strays[0].Seat==0;
+                    var hand=watch.Ship.Plant.Crew[0]; // The sailor as the table sees them.
+                    if(hand.Input.Has(Buttons.Reel))
+                        seen=$"at {hand.Pos}, yaw {hand.Yaw:F1}, pitch {hand.Pitch:F1}, {watch.Crew[0].Mode}, {watch.Crew[0].Hands}, "+
+                            $"at the table {Minnow.Heron.ShrimpTable.At(hand)}, hand on {Minnow.Heron.ShrimpTable.Aim(hand.Pos,hand.Yaw,hand.Pitch)}, fish at {table.Strays[0].At}";
+                }
+                Assert.That((bool)Field("raised").GetValue(trial),Is.False,"no hands up for a thrown fish on this boat");
+                Assert.That(held,Is.True,$"the fish is in the hand. Host at the latest press: {seen}. "+
+                    $"Test mouse button {mouse.leftButton.isPressed}, another mouse took over in {lost} of {frames} frames, menu {Field("menu").GetValue(trial)}, focus {Application.isFocused}");
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);InputSystem.RemoveDevice(board);
+                settings.backgroundBehavior=away;settings.editorInputBehaviorInPlayMode=editor;
+                if(SeaTrial.Active && SeaTrial.Active.net.IsListening)SeaTrial.Active.net.Shutdown();
+            }
+            yield return null;
+        }
+
         static IEnumerator Picture(string name)
         {
             if(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)yield break;

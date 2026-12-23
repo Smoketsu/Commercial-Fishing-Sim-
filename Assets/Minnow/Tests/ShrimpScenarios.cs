@@ -97,13 +97,24 @@ namespace Minnow
             // From the winch to the shrimp, with the mouth where the warp really leaves it: no snag while the slack runs out.
             var fresh=Shrimping();trawl=fresh.Ship.Trawl;var ground=fresh.W.Grounds.Groups[first].Center;var start=ground-V.UnitZ*60;
             fresh.Hull=Hull(start);fresh.Stand(1,.3f,1.45f);fresh.Ship.Plant.NetPhase=0;fresh.Run(1);fresh.Must(1,Chore.Net);
-            float going=1.5f;int stuck=0,early=0; // Boat speed, ticks snagged, and ticks before the net is at its depth.
+            float going=1.5f;int stuck=0,early=0;bool said=false; // Boat speed, ticks snagged, and ticks before the net is at its depth.
             while(start.Z<ground.Z+55)
             {
+                if(trawl.Slack && fresh.Ship.Plant.NetPhase==2)
+                {
+                    string line=ShipGuide.Net(Seen(fresh));Check(line=="Rope slack   Tow on","while the rope is slack: "+line);said=true;
+                }
                 if(trawl.Deep>1)going=Math.Clamp(going+(trawl.Above<1.5f?.1f:trawl.Above>2.5f?-.1f:0)*Motor.Dt,.7f,2);else early++;
                 start.Z+=going*Motor.Dt;fresh.Hull=Hull(start,going);fresh.Run(1);if(trawl.Snagged)stuck++;
             }
             Check(stuck==0 && trawl.Bag>=6 && early>500,$"a tow from the drum: {trawl.Bag} scoops, snagged {stuck} ticks, slack for {early}");
+            Check(said && !trawl.Slack,"the rope runs out, and then it is tight");
+            // A little too slow, it slides over the mud and still catches. The tester held 2.8 knots in 20 m of water.
+            foreach(float held in new[]{1.35f,1.44f,1.6f})
+            {
+                var calm=Shrimping();TowMud(calm,first,_=>held);
+                Check(!calm.Ship.Trawl.Snagged && calm.Ship.Trawl.Bag>=6,$"{held} m/s all the way: {calm.Ship.Trawl.Bag} scoops, {calm.Ship.Trawl.Above:F1} m up, snagged {calm.Ship.Trawl.Snagged}");
+            }
             // The ordinary trawl passes over the same shrimp.
             var other=Trawling();TowMud(other,first,null);
             Check(other.Ship.Trawl.Bag==0 && !other.Ship.Trawl.Snagged,"only the shrimp net reaches them");
