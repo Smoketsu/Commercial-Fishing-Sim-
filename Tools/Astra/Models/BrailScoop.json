@@ -1,0 +1,14 @@
+{
+  "requests": [
+    "Brailing scoop for lifting small fish out of a net, hanging still as if from a crane, empty. Photorealistic working gear, seen from one metre away.\nExact fit, in metres, with the lowest point of the whole model at height 0 and everything centred on X=0, Y=0: a round hoop 0.62 across its outside, of 0.036 pipe, its pipe centre at height 0.42. One single steel ring, a plain round ring about 0.07 across standing upright, its centre at height 0.75 exactly above the hoop's centre; the crane rope meets it there. Nothing rises above 0.79. Three rope legs, evenly spaced round the hoop, run straight and taut from the hoop to that ring, each spliced round the pipe with a short whipped tuck and spliced to the ring.\nThe bag hangs from the hoop to height 0: deep and full like a heavy sock, still about 0.5 wide at height 0.2, closing in a rounded bottom gathered by a rope purse ring with a short knotted rope tail lying against it. The inside must stay completely clear, since four fish up to 0.36 long lie in it: no strand, rope or ring crosses the inside.\nThe netting is real knotted twine, not a grid, cage, basket or wire: dark green braided nylon 3 to 4 mm thick, diamond meshes about 0.06 along each side, a small lumpy knot at every crossing. Every strand sags in a soft curve between its knots; meshes are stretched long and narrow near the hoop, wider and slack lower down, a few pulled askew, one mended with a paler twine. Its top edge is laced to the hoop by a cord wound round and round the pipe. Give strands few sides and spend the triangles on their curves. Strands may be open tubes ending inside the knots.\nThe hoop is yellow-painted steel pipe with one weld: paint thick and dulled by fish slime, worn through to grey steel and brown rust where the net and the ropes rub and along the outer edge that strikes the rail, chips of many sizes, rust runs downwards. Twine and rope are faded, furry and stiff with salt, darker and wet towards the bottom, with some stuck fish scales. The picture is our boat: match only how its paint has faded, chipped and streaked, not its colours.\nTexture rules: scratches at least two texture pixels wide with soft ends, never dashes, neat parallel groups, ripple rings or even speckle. Wear is uneven and different on every side; nothing looks new. No lettering. Use at least half of the texture."
+  ],
+  "tris": 12000,
+  "stats": {
+    "triangles": 11996,
+    "width_m": 0.628,
+    "depth_m": 0.635,
+    "height_m": 0.786,
+    "base_z_m": 0.0,
+    "texture_used": 0.524
+  }
+}
