@@ -5,8 +5,8 @@ Lets a host try all of the company game quickly. It is in every build, including
 ## Use it
 
 1. In the main menu choose **Practice → More**, fill in your name and a company name, then choose **Start or resume a test company**. Friends choose **Join a friend's test company** there. The ordinary **Join a crew** page cannot join a test company, or the other way round.
-2. At the pier, press **Open test tools** at the top left, under the tabs. Depart from the desk as usual. One player is enough.
-3. At sea, press **F1**, then **Open test tools** at the top left.
+2. At the pier, click the yellow **TEST COMPANY** strip at the very top. Click it again to close the tools. Depart from the desk as usual. One player is enough.
+3. At sea, press **F1**, then click the yellow strip.
 
 | Where | What the host can do |
 | --- | --- |

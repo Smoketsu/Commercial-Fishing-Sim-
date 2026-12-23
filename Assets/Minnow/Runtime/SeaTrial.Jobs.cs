@@ -72,10 +72,11 @@ namespace Minnow
             {
                 var at=On(pick.Point);
                 float round=Mathf.Clamp(60*jobChart.Zoom,62,120); // The ground is about 60 m around its middle.
-                PaperLook.Dashes(dock,Vector2.MoveTowards(at,dock,round),PaperLook.Crimson);
+                if(jobChart.Straight(pick.Point))PaperLook.Dashes(dock,Vector2.MoveTowards(at,dock,round),PaperLook.Crimson);
                 PaperLook.Ring(at,round,PaperLook.Crimson);
                 PaintFish(new Rect(at.x-round*.8f,at.y-round*.4f,round*1.6f,round*.8f),job.Fish);
-                Name(at+Vector2.up*(round+26),pick.Name,28,PaperLook.Crimson);
+                // Under the ring, or over it where the page ends.
+                Name(at+Vector2.up*(at.y+round+50>pageHigh?-round-26:round+26),pick.Name,28,PaperLook.Crimson);
             }
             PaperLook.Fill(new Rect(dock.x-9,dock.y-9,18,18),PaperLook.Ink);
             PaperLook.Say(new Rect(dock.x-116,dock.y-18,100,36),"DOCK",28,PaperLook.Ink,PaperLook.Type.Plain,TextAnchor.MiddleRight);

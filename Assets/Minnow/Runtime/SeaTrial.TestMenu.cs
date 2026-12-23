@@ -36,6 +36,7 @@ namespace Minnow
             // Every player in a test company sees the strip, guests included.
             public bool Marked=>trial.local!=null && trial.board!=null && trial.board.Testing;
 
+            const float Bar=14;          // Height of the yellow strip, menu units.
             void OnGUI()
             {
                 if(!trial || trial.evidence!=null)return;
@@ -48,18 +49,17 @@ namespace Minnow
                 if(trial.Walking)return;
                 bool pier=trial.AtPier; // In port with the desk on screen. Otherwise at sea.
                 if(pier?trial.reviewing:!trial.menu)return;
-                float top=pier?66:20;   // Under the tabs of the desk.
-                if(GUI.Button(new Rect(8,top,146,28),open?"Close test tools":"Open test tools"))open=!open;
-                if(open)Panel(new Rect(8,top+32,292,Mathf.Min(660,height-top-44)),pier);
+                if(GUI.Button(new Rect(0,0,width,Bar),GUIContent.none,GUIStyle.none))open=!open; // The strip is the button, so nothing else is covered.
+                if(open)Panel(new Rect(8,58,292,Mathf.Min(660,height-70)),pier);
             }
             void Strip(float width)
             {
                 if(strip==null)strip=new GUIStyle(GUI.skin.label){fontSize=10,fontStyle=FontStyle.Bold,
                     alignment=TextAnchor.MiddleCenter,padding=new RectOffset()};
                 strip.normal.textColor=deep;
-                var bar=new Rect(0,0,width,14); // The game's own readouts start below this.
+                var bar=new Rect(0,0,width,Bar); // The game's own readouts start below this.
                 GUI.color=honey;GUI.DrawTexture(bar,Texture2D.whiteTexture);GUI.color=Color.white;
-                GUI.Label(bar,"TEST COMPANY   /   NOT A REAL SAVE"+(!Allowed?"":trial.AtPier?"":"   /   F1 FOR TEST TOOLS"),strip);
+                GUI.Label(bar,"TEST COMPANY   /   NOT A REAL SAVE"+(!Allowed?"":trial.AtPier || trial.menu?"   /   CLICK HERE FOR TEST TOOLS":"   /   F1 FOR TEST TOOLS"),strip);
             }
 
             // done: whether the game accepted the change. ok, refused: what to tell the host.

@@ -2,7 +2,7 @@
 
 How the menus look and work, and what each value in their code means. The first screen of the game has its own page, [Main menu](Main-Menu.md).
 
-**Status:** built and compiled. None of it has been seen in Unity yet.
+**Status:** every page has been opened and photographed in the Unity Editor at 1920 by 1080. What those pictures showed is fixed, but the fixes have not been seen in Unity, and no page has been seen in a release build.
 
 ## The rule for words
 
@@ -14,7 +14,7 @@ It opens in port. The bar at the top has the tabs, **Walk the quay (Esc)**, the 
 
 | Tab | What it shows |
 | --- | --- |
-| Trip | A sea chart of the job's region with the dock, the course and the ground where that fish really gathers. The slip on the right has the job, the quota and the button to sail. With several offers, each has its own slip |
+| Trip | A sea chart of the job's region with the dock and the ground where that fish really gathers. A dashed line joins them when the boat can go straight there. The slip on the right has the job, the quota and the button to sail. With several offers, each has its own slip |
 | Shop | One poster for each item, over the whole screen. The arrows at the sides turn the page. The poster has the fish it brings in with their prices, and the price of the item. **Buy** asks once more before it spends money |
 | Crew | A card with a photo of each player, their wallet and their rank |
 | Training | Skills, boots and coat, paid from your own wallet |
@@ -57,6 +57,9 @@ The host also sees the join code at the bottom left. Closing the menu saves the 
 | `PageWide`, `PageHigh` in `SeaTrial.Desk.cs` | Size all pages are laid out for. The page grows with the screen, and a wider screen shows more around it | 1600 by 900 |
 | `TopBar` in `SeaTrial.Desk.cs` | Height of the bar with the tabs, page units | 66 |
 | `SaleSeconds` in `SeaTrial.Desk.cs` | How long H is held to sell | 0.85 s |
+| `Lettering` in `MenuLook.cs` | The color to give words. A built game shows them darker than the Unity Editor does, and this evens it out. Use it for every new style with its own color | |
+| `Snap` in `MenuLook.cs` | Moves an edge to a whole screen pixel, so no line shows where two pictures meet | |
+| `Bar` in `SeaTrial.TestMenu.cs` | Height of the yellow strip that opens the test tools | 14 |
 | `ClickGap` in `SeaTrial.Desk.cs` | After a press on the big button, **Buy** or a leave button, how long the next press on one of them is ignored. A double click must never sign, buy or leave | 0.5 s |
 | `finalAt` in `SeaTrial.Desk.cs` | When one of those buttons last took a press | |
 | `leaveAsked` in `SeaTrial.Desk.cs` | When a leave button was pressed once. A second press within 4 s leaves | |

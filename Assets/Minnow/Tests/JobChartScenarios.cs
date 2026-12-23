@@ -58,6 +58,9 @@ namespace Minnow
                 // The picture is of this region: land is sand coloured and deep water is paper, at the places the game has them.
                 int Red(V p){var (x,y)=chart.At(p);return chart.Pixels[4*((chart.H-1-(int)(y/2))*chart.W+(int)(x/2))];}
                 Check(chart.Pixels.Length==4*chart.W*chart.H && chart.Depths.Count>30 && Red(JobChart.Pick(job).Value.Point)<0xFF,"picture");
+                // The course is drawn only where the boat can really go straight: the first job yes, through the needles no.
+                if(place.Id==RegionId.GullInlet && fish==MarketFish.Mackerel)Check(chart.Straight(JobChart.Pick(Contract.Classic(0)).Value.Point),"no course to the first job");
+                if(place.Id==RegionId.NeedleSound && fish==MarketFish.Halibut)Check(!chart.Straight(JobChart.Spots(job).First(s=>s.Name=="Island trench").Point),"a course over a rock");
                 Check(Math.Abs(Red(Harbor.Berth-V.UnitX*45)-0xE8)<12,"no land behind the dock in "+place.Name);
             }
         }
