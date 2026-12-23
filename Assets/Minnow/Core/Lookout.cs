@@ -30,7 +30,7 @@ namespace Minnow
         public const float Ladder=.7f;      // Share of Climb spent on the ladder. The rest is the walk to the seat.
         public const int Rest=25;           // Ticks after climbing down before they can climb again, so a second press of E does nothing.
         public const float Aim=1.8f;        // Degrees from the middle of the binoculars that count as looking at a flock.
-        public const float Slack=8;         // The same as the host allows, because their view leans and the click arrives late.
+        public const float Slack=6;          // What the host allows on top, because their view leans and the click arrives late.
         public const string Prompt="E  Climb on the roof";
 
         public static float Top=>Deck.Pick(2.61f,3.63f,5.93f); // Height of the roof, metres above the deck.
@@ -54,6 +54,8 @@ namespace Minnow
             s.Pos=new V(from.X+(to.X-from.X)*w*w,Top,from.Z+(to.Z-from.Z)*w*(2-w)); // Forward first, then across: past the finds from the sea.
         }
         public static bool Up(Sailor s)=>s.Mode==Mode.Lookout && s.Progress>=1; // In the seat.
+        // Degrees from the middle of the view that still count, at a flock some metres away. Gulls circle up to 4 m out.
+        public static float Width(float metres)=>MathF.Max(Aim,MathF.Atan2(4,metres)*180/MathF.PI);
         // Degrees between where they look and point p, seen from above.
         public static float Off(Sailor s,Frame hull,V p)=>
             MathF.Abs(Danger.Delta(Soundings.Bearing(Fishery.Flat(p-hull.World(s.Pos))),hull.Heading+s.Yaw));
@@ -70,7 +72,7 @@ namespace Minnow
         public void ResetLookout()
         {
             Birds=default;BirdChange++;
-            Array.Clear(flocks,0,3);Array.Clear(flocksFound,0,6);
+            Array.Clear(flocks,0,3);Array.Clear(flocksFound,0,6);Array.Fill(cameDown,-99);
         }
         // A seat that nobody has, or -1.
         int FreeSeat()
@@ -84,7 +86,7 @@ namespace Minnow
         {
             int i=Find(id);
             if(id==0 || i<0 || !Lookout.Up(Crew[i]) || Fitted==RailKit.Squid || best<0 || best>=Fishing.SchoolCount || // No gulls feed by night.
-                Lookout.Off(Crew[i],hull,Fishing.Centre(best))>Lookout.Slack)return false;
+                Lookout.Off(Crew[i],hull,Fishing.Centre(best))>Lookout.Width(Inlet.Range(hull.World(Crew[i].Pos),Fishing.Centre(best)))+Lookout.Slack)return false;
             int school=Grounds!=null?Grounds.Visible[best]:best+1; // Its lasting number.
             var at=Fishing.Centre(best);
             int place=0;       // Of Birds: the same flock's, or else the oldest.

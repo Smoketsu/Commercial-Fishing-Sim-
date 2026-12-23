@@ -70,7 +70,7 @@ namespace Minnow
             // Long after, the same flock counts again.
             Face(1,first);Check(w.SpotBirds(2,0,f,400+Lookout.Life) && w.Birds.C.Crew+w.Birds.A.Crew==w.Birds.A.Crew+2 && w.Birds.C.Found==2,"again later");
             w.Leave(2);w.Join(3);Lookout.Start(ref w.Crew[1],1);while(!Lookout.Up(w.Crew[1]))Lookout.Step(ref w.Crew[1]);
-            Face(1,second);Check(w.SpotBirds(3,1,f,9000) && w.Birds.B.Found==1,"whoever takes their place counts from one");
+            Face(1,second);Check(w.SpotBirds(3,1,f,9000) && w.Birds.A.Tick==9000 && w.Birds.A.Found==1,"whoever takes their place counts from one");
             w.Reset();Check(w.Birds.B.Tick==0,"a new day starts empty");
         }
     }
