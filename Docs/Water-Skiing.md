@@ -8,7 +8,7 @@ Anyone who is not steering can ride a hatch cover on a rope behind the boat. Sta
 2. **A** and **D** carve. The rope swings you out past the wake, and back again when you let go.
 3. **Space** jumps. Jump just as you cross the wave of the wake and you go far higher.
 4. Straighten up before you land. Land hard while still carving and you fall.
-5. A ring of bubbles shows where the next fish will leap. Carve there and **left click** to grab it out of the air.
+5. Boiling white water shows where the next fish will leap. Carve there and **left click** to grab it out of the air.
 6. After a fall, **Space** stands you up again once a second has passed. **E** reels you in, and **C** shows you from outside.
 
 - The captain decides how rough it is: speed, turns and waves all come through the rope.
@@ -25,7 +25,7 @@ Anyone who is not steering can ride a hatch cover on a rope behind the boat. Sta
 | --- | --- |
 | [Ski.cs](../Assets/Minnow/Core/Ski.cs) | Rules: rope, carving, wake, jumps, falls, fish |
 | [SeaTrial.Ski.cs](../Assets/Minnow/Runtime/SeaTrial.Ski.cs) | Keys, words, sounds, camera and the player's own hands |
-| [SkiView.cs](../Assets/Minnow/Runtime/SkiView.cs) | Draws the cover, rope, handle, fish and bubbles, and poses the rider |
+| [SkiView.cs](../Assets/Minnow/Runtime/SkiView.cs) | Draws the cover, rope, handle, fish, and poses the rider |
 | [Watch.cs](../Assets/Minnow/Core/Watch.cs) | Starts and ends a ride |
 | `Deck.cs`, `HeronHull.cs`, `NorthboundHull.cs` | `Fixture.Board`: where each boat's ride starts |
 
@@ -67,7 +67,7 @@ Anyone who is not steering can ride a hatch cover on a rope behind the boat. Sta
 | Variable | Meaning |
 | --- | --- |
 | `Dunked`, `Deck0` | Metres a fallen rider lies lower (1.05), and the board's top above the water (0.1) |
-| `SkiDrops`, `Trophy` | Drops in the air behind one board (44), and seconds that a fish is held up (1.5) |
+| `SkiDrops`, `BoilDrops`, `Trophy` | Drops in the air behind one board (44) and where water boils up over a fish (40), and seconds that a fish is held up (1.5) |
 | `grab` | The player clicked. Goes out with the next command |
 | `skiFrom` | Guest only: where the own rider was one tick ago, to draw between ticks |
 | `sunk` | How far each crew place has sunk, metres. The seventh is this player's own eyes |
@@ -75,8 +75,13 @@ Anyone who is not steering can ride a hatch cover on a rope behind the boat. Sta
 | `skiTrophy`, `skiSelf` | Until when each place holds a fish up, and this player as drawn |
 | `skiTilt` | Lean of the own view, degrees. The movement slider in the F1 menu turns it down |
 | `skiers`, `skiWash` | The drawn boards and ropes, and the rush of water |
+<<<<<<< HEAD
 | `Pieces`, `Bubbles` | Straight pieces in a rope (8), and bubbles over a fish (5) |
 | `Protocol` | 316, commercial 317, test company 320, practices 318 to 325. Everybody needs the same build |
+=======
+| `Pieces`, `Low` | Straight pieces in a rope (8), and where the handle is from the eyes of a rider in the water, metres |
+| `Protocol` | 306, commercial 307, test company 310, practices 308 to 315. Everybody needs the same build |
+>>>>>>> claude/project-thread-uo9000
 
 ## Tests
 
