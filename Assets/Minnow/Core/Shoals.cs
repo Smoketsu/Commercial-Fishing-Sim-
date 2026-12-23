@@ -59,8 +59,8 @@ namespace Minnow
         // call: the launch would come if called. leaving: the last launch is not gone yet.
         public static string Advice(bool held,bool touch,float end,bool call,bool leaving)
         {
-            if(held)return "Hard aground"+(call?" · O  Call a tow":leaving?" · Wait for the launch to clear":"");
-            return touch?"Aground · Go "+(end<0?"ahead":"astern")+(call?", or O  Call a tow":""):null;
+            if(held)return "Hard aground"+(call?"    O  Call a tow":leaving?": wait for the launch":"");
+            return touch?"Aground: go "+(end<0?"forward":"backward")+(call?"    O  Call a tow":""):null;
         }
 
         // What the bottom does to one buoyancy probe, as acceleration of that probe's share of the boat (m/s2). Zero when afloat.

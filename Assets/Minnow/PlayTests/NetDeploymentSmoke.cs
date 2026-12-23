@@ -16,10 +16,9 @@ namespace Minnow
             Assert.That(System.Runtime.InteropServices.Marshal.SizeOf<NetImage>(),Is.EqualTo(1000));
             Assert.That(System.Runtime.InteropServices.Marshal.OffsetOf<NetImage>(nameof(NetImage.Length)).ToInt32(),Is.EqualTo(988));
             var image=new NetImage{Drive=NetDrive.Stopped,Relief=1};
-            StringAssert.Contains("STOPPED",image.MotorLabel(false));
-            StringAssert.Contains("SLIP",image.MotorLabel(false));
-            StringAssert.Contains("LINK LOST",image.MotorLabel(true));
-            StringAssert.Contains("STOPPED",image.MotorLabel(true));
+            StringAssert.Contains("stopped",image.MotorLabel);
+            StringAssert.Contains("slipping",image.Trouble(false));
+            StringAssert.Contains("No signal",image.Trouble(true));
         }
 
         // One world update must fit one unreliable packet. Netcode allows 1,296 bytes and can add 56 of its own.

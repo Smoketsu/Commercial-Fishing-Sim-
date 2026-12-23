@@ -81,27 +81,23 @@ namespace Minnow
             }
         }
 
-        // Seconds until the game puts swimmer s back on deck. lead: the words in front of the number.
-        string TimeLeft(Sailor s,string lead=" · ")=>$"{lead}{Mathf.Max(0,ExposureFor(s.Id)-s.Exposed+49)/50}s"+
+        // Seconds until the game puts swimmer s back on deck.
+        string TimeLeft(Sailor s)=>$"  {Mathf.Max(0,ExposureFor(s.Id)-s.Exposed+49)/50}s"+
             (s.Mode==Mode.Towed && latest.Risk.Hauling!=0?" paused":"");
 
+        readonly DangerLines dangers=new DangerLines(); // What to show at the top of the view this frame.
+        // The worst two dangers, each with what to do about it. Returns how many players still live. others: how many are in the water.
         int DangerHud(Sailor self,float width,float height,out int others)
         {
             var r=latest.Risk;
             var water=r.Water;
             int living=0;others=0;
             float span=Mathf.Min(548,width-(menu?690:650)),left=menu?312:(width-span)*.5f,y=16;
-            void Notice(string text,Color tint,float fill=-1)
-            {
-                float wide=Mathf.Min(span,TextWidth(text,19)+56); // The words, their icon and the space around them, in the middle.
-                Tile(left+(span-wide)/2,y,wide,40,text,tint,DeckIcon.Alert,19,fill);
-                y+=45;
-            }
+            dangers.Clear();
             if(Danger.Wet(self.Mode))
-                Notice((self.Mode==Mode.Towed?"On line":"Overboard · Swim to stern ladder")+TimeLeft(self," · Back on deck in "),signalRed);
-            DepthNotice(Notice);
-            if(water.Critical>0)
-                Notice($"Sinking in {(Bilge.Grace-water.Critical+49)/50}s · Pump below 100"+(water.Holes==3?" and patch":""),signalRed,1-water.Critical/(float)Bilge.Grace);
+                dangers.Add(DangerKind.Swim,Urgency.Now,(self.Mode==Mode.Towed?"Hold on to the line":"Swim to the stern ladder")+TimeLeft(self));
+            DepthNotice();
+            dangers.Flood(water,Powered && bench.Pump && water.Pump==0);
             Sailor first=default;
             for(int i=0;i<6;i++)
             {
@@ -115,40 +111,40 @@ namespace Minnow
                 }
             }
             if(others>0)
-                Notice(NameOf(first.Id)+(first.Mode==Mode.Towed?" on line":" overboard")+" · "+DeckDisplay.Side(latest.Hull,first.Pos)+TimeLeft(first)+
-                    (others>1?$"   +{others-1}":""),signalRed);
+                dangers.Add(DangerKind.Overboard,Urgency.Now,NameOf(first.Id)+(first.Mode==Mode.Towed?" on the line: haul":
+                    $" overboard, {DeckDisplay.Side(latest.Hull,first.Pos)}: throw the ring")+TimeLeft(first)+(others>1?$"  +{others-1}":""));
             if(r.Alert)
             {
-                float turn=Danger.Delta(r.Bearing,latest.Hull.Heading);
-                string response=self.Mode!=Mode.Helm?"Brace · Q":Harbor.Speed(latest.Hull)<=5?"Speed safe":
-                    Mathf.Abs(turn)<=45?"Bow aligned":(turn<0?"Turn port":"Turn starboard")+" or slow to 5 kn";
-                float eta=r.Spatial ? r.Plan(latest.Fishing.TripSeed).Eta(latest.Hull):r.Until*Motor.Dt;
-                int seconds=Mathf.CeilToInt(eta);
-                Notice(r.Spatial ? $"Squall core in {seconds}s · from {r.Bearing:000}° · Alter course or brace · Q":
-                    $"Squall {seconds}s · {r.Bearing:000}° · {response}",honey,eta/(Motor.Dt*Danger.Warning));
+                float eta=r.Spatial ? r.Plan(latest.Fishing.TripSeed).Eta(latest.Hull):r.Until*Motor.Dt; // Seconds until it is here.
+                dangers.Squall(eta,self.Mode==Mode.Helm,self.Braced!=0 || Danger.InCabin(self.Pos),Harbor.Speed(latest.Hull),
+                    Danger.Delta(r.Bearing,latest.Hull.Heading),eta/(Motor.Dt*Danger.Warning));
             }
             string menace=ThreatNotice(out float remains);
-            if(menace!=null)Notice(menace,honey,remains);
-            if(Powered && others==0)
+            dangers.Add(DangerKind.Sharks,Urgency.Soon,menace,remains);
+            if(Powered)
             {
                 var supply=bench.Power;
-                if(supply.Warning>0)Notice($"{supply.Requested} requested / 6 available · {supply.Demand&~supply.Granted} waiting · {supply.NextTrip} trip in {(150-supply.Warning+49)/50}s",signalRed);
-                else if(bench.Held)Notice($"Cutter · {bench.CutStatus} · Hand route open",honey);
+                if(supply.Warning>0)dangers.Add(DangerKind.Power,Urgency.Now,"Overloaded: switch a machine off",1-supply.Warning/150f);
+                else if(bench.Held && bench.Jam)dangers.Add(DangerKind.Power,Urgency.Soon,"Cutter jammed: use the hand route");
             }
-            if(water.Holes!=0 || water.Alarm || water.Pump!=0 || water.Total>0)
+            var engine=latest.Panel;
+            if(engine.Red!=0 || engine.Forecast>0)
+                dangers.Add(DangerKind.Engine,Urgency.Soon,engine.Red!=0?"Engine too hot: throttle down to cool it":$"Engine too hot in {engine.Forecast}s: throttle down");
+            else if(engine.Blocked!=0)dangers.Add(DangerKind.Engine,Urgency.Soon,"Weed in the intake: open the hatch");
+            if(Region.Shoal(latest.Hull.Origin))dangers.Add(DangerKind.Shore,Urgency.Soon,"Close to shore: turn away");
+            if(r.End!=Loss.None)dangers.Add(DangerKind.Status,Urgency.Soon,"Drill ended"+(net.IsHost?"    F8  Start over":""));
+            if(net.IsServer && sim.Path!=null)dangers.Add(DangerKind.Status,Urgency.Calm,sim.Path.Status(sim.NetRig));
+            else if(net.IsServer && sim.PathOver!=PathEnd.None && sim.PathOverFor<300)dangers.Add(DangerKind.Status,Urgency.Soon,Autopilot.Words(sim.PathOver)); // For six seconds.
+            if(r.Auto!=0)dangers.Add(DangerKind.Status,Urgency.Calm,$"Holding course  {r.Course:000}°");
+            if(latest.Anchored!=AnchorState.Up)dangers.Add(DangerKind.Status,Urgency.Calm,latest.Anchored==AnchorState.Holding?"Anchor holding":"Anchor going down");
+            for(int i=0;i<dangers.Count;i++)
             {
-                string leak=water.Holes==3?"Both seams":water.Holes==1?"Port leak":water.Holes==2?"Starboard leak":"Sealed";
-                Notice((water.Alarm?"Flood alarm · ":"")+$"{leak} · Bilge {(int)water.Points} · Pump "+(water.Pump!=0?"on":Powered && bench.Pump?"waiting":"off")+
-                    (water.Holes==3 || water.Holes!=0 && water.Pump==0?" · Rising":water.Pump!=0 && water.Total>0?" · Falling":"")+
-                    (water.Slow?" · Slow":""),water.Alarm?signalRed:honey);
+                var line=dangers.At(i);
+                float wide=Mathf.Min(span,LineWidth(line.Text,19)+56); // The words, their icon and the space around them, in the middle.
+                Tile(left+(span-wide)/2,y,wide,40,line.Text,line.Level==Urgency.Now?signalRed:line.Level==Urgency.Soon?honey:seaGlass,
+                    line.Level==Urgency.Calm?DeckIcon.Check:DeckIcon.Alert,19,line.Fill);
+                y+=45;
             }
-            if(latest.Panel.Red!=0 || latest.Panel.Blocked!=0 || latest.Panel.Forecast>0)
-                Notice(latest.Panel.Red!=0?"Redline · Half speed":latest.Panel.Forecast>0?$"Redline in {latest.Panel.Forecast}s":"Intake fouled · Service hatch",honey);
-            if(r.End!=Loss.None)Notice("Drill ended · "+r.End+(net.IsHost?" · F8 to reset":""),honey);
-            if(net.IsServer && sim.Path!=null)Notice(sim.Path.Status(sim.NetRig),seaGlass);
-            else if(net.IsServer && sim.PathOver!=PathEnd.None && sim.PathOverFor<300)Notice(Autopilot.Words(sim.PathOver),honey); // For six seconds.
-            if(r.Auto!=0)Notice($"Course held · {r.Course:000}°",seaGlass);
-            if(latest.Anchored!=AnchorState.Up)Notice(latest.Anchored==AnchorState.Holding?"Anchor holding":"Anchor going down",seaGlass);
             if(menu)return living;
             if(stats)GUI.Box(new Rect(16,430,425,44),
                 $"Port {water.Left/50f:F1}    Starboard {water.Right/50f:F1}    Valve {(water.Pump==0?"off":"bilge")}\n"+
@@ -166,14 +162,14 @@ namespace Minnow
                 var s=latest.At(i);
                 if(s.Id==0)continue;
                 if(s.Id!=Me && Danger.Wet(s.Mode))
-                    PinWorld(s.Pos.U()+Vector3.up,Tagged(s.Id,$" · {V.Distance(s.Pos,self.World(latest.Hull)):F0} m"+TimeLeft(s),284),signalRed);
+                    PinWorld(s.Pos.U()+Vector3.up,Tagged(s.Id,$"  {V.Distance(s.Pos,self.World(latest.Hull)):F0} m"+TimeLeft(s),284),signalRed);
                 if(s.Mark==Signal.Port || s.Mark==Signal.Starboard)
                 {
                     int side=s.Mark==Signal.Port?1:2;
-                    if(water.Open(side))PinWorld(display.Hull.World(Danger.Seam(side)+V.UnitY).U(),"Knock · "+s.Mark,honey);
+                    if(water.Open(side))PinWorld(display.Hull.World(Danger.Seam(side)+V.UnitY).U(),side==1?"Knock, left":"Knock, right",honey);
                 }
                 if(s.Mark==Signal.Tote && display.Box.Mode==ToteMode.Deck)
-                    PinWorld(display.Hull.World(display.Box.Point).U(),"Knock · Loose tote",honey);
+                    PinWorld(display.Hull.World(display.Box.Point).U(),"Knock, loose tote",honey);
             }
             bool free=DeckDisplay.Free(self,latest.Fishing,latest.Box.Owner,latest.Line.User);
             if(others>0 && free && latest.Line.State==RingMode.Rack)
@@ -182,7 +178,7 @@ namespace Minnow
             {
                 if(self.Patch==0 && self.Mode!=Mode.Ghost && latest.Panel.Bare(water))PinWorld(display.Hull.World(Deck.Hatch).U(),"Pump and patches",honey);
                 else for(int side=1;side<=2;side++)
-                    if(water.Open(side))PinWorld(display.Hull.World(Danger.Seam(side)).U(),side==1?"Port seam":"Starboard seam",honey);
+                    if(water.Open(side))PinWorld(display.Hull.World(Danger.Seam(side)).U(),side==1?"Left leak":"Right leak",honey);
             }
         }
     }
