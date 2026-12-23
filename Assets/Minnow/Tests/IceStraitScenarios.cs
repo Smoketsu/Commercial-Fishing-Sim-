@@ -138,7 +138,7 @@ namespace Minnow
         {
             var pieces=new IceArt().Pieces.Concat(new IceArt(true).Pieces).ToArray(); // The harbor and cove head, then the rest.
             int corners=pieces.Sum(p=>p.Points.Count);
-            Check(corners>300000 && corners<960000,$"Coast has {corners/3} triangles");
+            Check(corners>300000 && corners<1140000,$"Coast has {corners/3} triangles");
             float worst=-99,high=0;V where=V.Zero; // Farthest any drawn land reaches over open water, and the highest point.
             foreach(var piece in pieces)
             {

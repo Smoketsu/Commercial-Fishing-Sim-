@@ -23,7 +23,7 @@ namespace Minnow.Editor
             Put("QuayScale",-14.4f,deck,-5.2f);
             Put("QuayGearStand",-14.6f,deck,10.2f,84);
             for(int i=0;i<5;i++)Put("QuayTrap",-15.7f+i%2*.62f,deck+i/4*.39f,6.6f+i/2%2,i*7%5-2); // Four on the deck and one on top.
-            Put("QuayRopeCoil",-13.2f,deck,2.6f);Put("QuayRopeCoil",-13,deck,-12.9f,120);
+            Put("QuayRopeCoil",-13.2f,deck,2.6f);Put("QuayRopeCoil",-13.1f,deck,-10.8f,120);
             // levels hides the whole prefab at a distance. saved is the finished prefab.
             var levels=root.gameObject.AddComponent<LODGroup>();
             levels.SetLODs(new[]{new LOD(.06f,root.GetComponentsInChildren<Renderer>())}); // Hidden below 6% of the screen's height.
