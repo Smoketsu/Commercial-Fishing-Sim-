@@ -14,7 +14,7 @@ namespace Minnow
         // Both are null in scenes generated before there were any. Without scans the rock is plain.
         public static ShelfView Visit(Material[] surfaces,TextAsset scans)
         {
-            Prepare(scans);var art=drawing.Result;drawing=null; // Waits here if nobody asked early enough.
+            Prepare(scans);var task=drawing;drawing=null;var art=task.Result; // Waits here if nobody asked early enough. After an error nothing stays behind, and the next visit tries again.
             var view=new GameObject("White Shelf").AddComponent<ShelfView>();
             view.Build(art,surfaces);
             return view;

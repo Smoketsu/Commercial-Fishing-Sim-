@@ -12,7 +12,7 @@ namespace Minnow
         // surfaces: one material for each of NeedleArt.Surfaces, in that order. Null in scenes generated before there were any.
         public static NeedleView Visit(Material[] surfaces)
         {
-            Prepare();var art=drawing.Result;drawing=null; // Waits here if nobody asked early enough.
+            Prepare();var task=drawing;drawing=null;var art=task.Result; // Waits here if nobody asked early enough. After an error nothing stays behind, and the next visit tries again.
             var view=new GameObject("Needle Sound").AddComponent<NeedleView>();
             view.Build(art,surfaces);
             return view;
