@@ -73,7 +73,7 @@ namespace Minnow
             vessel.Struck=HullStruck;
             ocean.Set(0,1,0);
             vessel.ResetAtSea(false);
-            CacheLimbs();PrepareContacts();PrepareSpray();LoadComfort();ReadDeckOptions();PrepareDeckSound();PrepareEngineering();PrepareProfile();
+            CacheLimbs();PrepareContacts();PrepareSpray();LoadComfort();PrepareGraphics();ReadDeckOptions();PrepareDeckSound();PrepareEngineering();PrepareProfile();
             evidence=VesselEvidence.Open(this,false);
 #if !MINNOW_NO_TEST_MENU
             gameObject.AddComponent<TestMenu>().trial=this;

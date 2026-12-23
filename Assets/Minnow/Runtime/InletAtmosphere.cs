@@ -27,7 +27,7 @@ namespace Minnow
             if(!material || !owner.isActiveAndEnabled || !owner.scenery || !owner.atmosphere)return;
             var camera=owner.Viewer;
             var air=owner.Air;
-            if(!camera || camera.transform.position.y<0 || (air.Clouds<.001f && (owner.lowDetail || air.Mist<.003f)))return;
+            if(!camera || camera.transform.position.y<0 || (air.Clouds<.001f && air.Mist<.003f))return;
             var sun=owner.SunDirection;
             material.SetVector("_Breeze",new Vector4(air.Shift,air.Direction,air.Clouds,air.Mist));
             material.SetVector("_Daylight",new Vector4(sun.x,sun.y,sun.z,air.Warmth));

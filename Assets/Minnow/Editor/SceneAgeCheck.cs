@@ -2,6 +2,8 @@ using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 using UnityEngine.SceneManagement;
 
 namespace Minnow.Editor
@@ -21,6 +23,9 @@ namespace Minnow.Editor
                 string missing=trial.view.MissingGear();         // Models this scene was generated without.
                 if(missing!=null)
                     throw new BuildFailedException("Generate Sea Trial again. "+scene.path+" has no "+missing+".");
+                // Off in a project last generated before the graphics levels. Low would then draw at full size without a word.
+                if(!(GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset hd) || !hd.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.enabled)
+                    throw new BuildFailedException("Generate Sea Trial again. The project can't draw a smaller picture for Low and Medium graphics.");
                 foreach(var region in new[]{RegionId.WhiteShelf,RegionId.TheSounding})
                     if(!Painted(region))
                         throw new BuildFailedException("Generate Sea Trial again. The textures of "+region+" are missing or incomplete.");
