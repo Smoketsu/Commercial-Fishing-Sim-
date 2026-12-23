@@ -68,6 +68,11 @@ namespace Minnow
         NetRigView netRigView;
         NetImage netLast,netNow;
         float netReceived;
+        float winchPress;       // When this player last pressed the winch button, in seconds since the game started.
+        // A guest has heard nothing of the net for a while.
+        bool NetStale=>!net.IsServer && Time.unscaledTime-netReceived>.45f;
+        // The button has been down longer than an order takes to reach the host and come back.
+        bool WinchHeld=>Mouse.current!=null && Mouse.current.leftButton.isPressed && Time.unscaledTime-winchPress>.5f;
         // The net is on the port rail, in practice or because the company fitted it.
         bool NetAboard=>Rigged==RailKit.Net;
         bool AtNetControl=>NetAboard && netNow.Owner==Me && netNow.Epoch==latest.Epoch;
@@ -141,6 +146,7 @@ namespace Minnow
             }
             if(AtNetControl)
             {
+                if(mouse!=null && mouse.leftButton.wasPressedThisFrame)winchPress=Time.unscaledTime;
                 // While the guest still sees the old owner image, keep routing
                 // grip release to the crew handler and suppress new motor orders.
                 if(activeGesture!=0 || self.Holding)
@@ -198,7 +204,7 @@ namespace Minnow
         void NetHud(Sailor self,float w,bool rescue)
         {
             if(chartOpen || wheel || netNow.Tick==0 || latest.Epoch!=netNow.Epoch || latest.Fishing.Busy(Me))return;
-            bool stale=!net.IsServer && Time.unscaledTime-netReceived>.45f;
+            bool stale=NetStale;
             // Show the last reported motor state, clutch and link independently.
             bool alarm=stale || netNow.Relief!=0 || netNow.Load>3500 || netNow.Drive==NetDrive.Stopped;
             float width=Mathf.Min(362,w-32);
