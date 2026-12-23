@@ -1,0 +1,76 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    // The White Shelf's coast in the main game: WhiteShelfArt's pieces as meshes, walls that stop hulls and swimmers, and the floodlights.
+    public sealed class ShelfView : CoastView
+    {
+        const float Grain=2.6f; // Width of one repeat of the fine rock grain on the scans, metres.
+        // surfaces: one material for each of WhiteShelfArt.Surfaces, in that order, then the scanned rock's. scans: Art/WhiteShelf/Scans.bytes.
+        // Both are null in scenes generated before there were any. Without scans the rock is plain.
+        public static ShelfView Visit(Material[] surfaces,TextAsset scans)
+        {
+            var view=new GameObject("White Shelf").AddComponent<ShelfView>();
+            float[] shapes=null; // The scans as numbers.
+            if(scans){var raw=scans.bytes;shapes=new float[raw.Length/4];System.Buffer.BlockCopy(raw,0,shapes,0,shapes.Length*4);}
+            view.Build(surfaces,shapes);
+            return view;
+        }
+        void Build(Material[] surfaces,float[] shapes)
+        {
+            Paint(WhiteShelfArt.Lamp);
+            var art=new WhiteShelfArt(shapes);
+            foreach(var piece in art.Pieces)
+            {
+                bool scan=piece.Surface==WhiteShelfArt.Scan;
+                var mesh=Part(piece.Surface,scan?WhiteShelfArt.Surfaces.Length:System.Array.IndexOf(WhiteShelfArt.Surfaces,piece.Surface),
+                    surfaces,piece.Points,piece.Normals,piece.Uv);
+                if(scan)Dress(mesh,piece);
+            }
+            var map=WhiteShelf.Map;
+            foreach(var shore in map.Land)Wall(shore,shore==map.Land[3]?.55f:2.6f); // 3 is the pier, whose deck is just under its wall.
+            foreach(var stack in map.Stacks)
+            {
+                var rim=new V[24]; // The round waterline that the rules know.
+                for(int i=0;i<rim.Length;i++)rim[i]=stack.Point+Soundings.Unit(i*360f/rim.Length)*stack.Radius;
+                Wall(rim,6);
+            }
+            for(int i=0;i<art.LampPoints.Length;i+=4)Flood(art.LampPoints[i],art.LampPoints[i+3]);
+        }
+        // What ShelfSurfaceBake's rock material reads besides the usual lists: snow in the red of each corner's color, and a second set of
+        // texture coordinates for the grain, laid on from the side that each triangle faces.
+        static void Dress(Mesh mesh,WhiteShelfArt.Piece piece)
+        {
+            var snow=new Color[piece.Points.Count];var grain=new Vector2[snow.Length];
+            for(int i=0;i<snow.Length;i+=3)
+            {
+                V a=piece.Points[i],face=V.Abs(V.Cross(piece.Points[i+1]-a,piece.Points[i+2]-a)); // First corner, and how much the triangle faces each axis.
+                for(int k=i;k<i+3;k++)
+                {
+                    V p=piece.Points[k]/Grain; // Corner, repeats.
+                    grain[k]=face.Y>Mathf.Max(face.X,face.Z)?new Vector2(p.X,p.Z):face.X>face.Z?new Vector2(p.Z,p.Y):new Vector2(p.X,p.Y);
+                    snow[k]=new Color(piece.Cover[k],0,0,1);
+                }
+            }
+            mesh.colors=snow;mesh.uv2=grain;
+        }
+        // One light for the four lamps of a mast, without shadows. left, right: its outer lamps, world metres.
+        void Flood(V left,V right)
+        {
+            V ahead=V.Normalize(V.Cross(right-left,V.UnitY)); // Level direction that the lamps look in.
+            var go=new GameObject("Floodlight");go.transform.SetParent(transform,false);
+            go.transform.position=((left+right)/2+ahead*.4f).U(); // Just in front of the glass.
+            go.transform.rotation=Quaternion.LookRotation((ahead-V.UnitY*.6f).U()); // Lower than the lamps, so that the light falls on the yard.
+            var beam=go.AddComponent<Light>();
+            beam.type=LightType.Spot;
+            if(!go.GetComponent<HDAdditionalLightData>())go.AddComponent<HDAdditionalLightData>();
+            beam.lightUnit=LightUnit.Candela;beam.intensity=60000; // About 100 lux on the ground 25 m away. A first value, not yet judged in the game.
+            beam.spotAngle=115;beam.range=80;
+            ColorUtility.TryParseHtmlString("#"+WhiteShelfArt.Lamp,out Color warm);beam.color=warm;
+            beam.shadows=LightShadows.None;
+        }
+    }
+}

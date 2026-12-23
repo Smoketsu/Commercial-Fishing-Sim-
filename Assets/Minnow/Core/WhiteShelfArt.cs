@@ -12,11 +12,11 @@ namespace Minnow
     {
         public const string Lamp="FFD588"; // Emissive colour, hexadecimal sRGB.
 
-        const string Rock="Andesite";       // Volcanic rock material key.
+        public const string Rock="Andesite"; // Volcanic rock material key.
         const string Dark="BlackBluff";     // Recessed fracture material key.
         const string Wet="WetCobbles";      // Intertidal stone material key.
         const string Gravel="StormGravel";  // Gravel material key.
-        const string Snow="PackedSnow";     // Sheltered snow material key.
+        public const string Snow="PackedSnow"; // Sheltered snow material key.
         const string Crust="WindCrust";     // Hard snow material key.
         const string Grass="BentGrass";     // Winter grass material key.
         const string Birds="BirdWash";      // Stained rock material key.
@@ -3870,7 +3870,7 @@ namespace Minnow
 
             // u,v are texture coordinates, repeats. nx,ny are lattice periods.
             // seed identifies the periodic field.
-            static float Tile(float u,float v,int nx,int ny,int seed)
+            public static float Tile(float u,float v,int nx,int ny,int seed)
             {
                 float x=Frac(u)*nx,y=Frac(v)*ny; // Lattice coordinates, cells.
                 int i=(int)x,j=(int)y; // Lower lattice indices.
