@@ -122,8 +122,7 @@ A hard knock leaves a dent where she was struck: sides, bow, stern or bottom. Th
 | `HullBlows.Largest` | 1 GJ | Top of the energy of one dent |
 | `HullBlows.Revision` | | Rises with every change. Guests ignore older lists |
 | `HullBlows.Last` | | Where the newest hit struck, for its sound |
-| `Vessel.struckAt` | | Time of the last contact that left a dent. A contact in the same step, or within a second and 3 m of it, counts as the same hit |
-| `Vessel.struckPlace` | | Where that contact was, in deck metres |
+| `Vessel.strikes` | | Time and place of each dent of the last second. A contact within 3 m of one counts as the same hit |
 | `Vessel.before` | | Her pose and speed just before a contact |
 | `NorthboundDents.shown`, `worked` | | Hits that should be on screen, and hits of the newest work. When they differ, the finished work is dropped |
 | `NorthboundDents.Near` | 7 m | Meshes farther than this from every hit are left alone |

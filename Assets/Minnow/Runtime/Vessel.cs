@@ -79,7 +79,7 @@ namespace Minnow
         {
             if (!body.isKinematic) {body.linearVelocity=Vector3.zero;body.angularVelocity=Vector3.zero;}
             Encounter.Clear();
-            PropWet=1;struckAt=-10;
+            PropWet=1;strikes.Clear();
             body.isKinematic=!host;
             body.position=new Vector3(0,FloatHeight,0);body.rotation=Quaternion.identity;
             body.maxAngularVelocity=1.65f;
@@ -88,8 +88,8 @@ namespace Minnow
         }
         public System.Func<HullHit,bool> Struck; // Told about every contact with something solid. True when it left a dent. Set by SeaTrial.
         Frame before;                         // Pose and speed at the start of this physics step, before a contact changes them.
-        float struckAt=-10;                   // Game time of the last contact that left a dent, in seconds.
-        V struckPlace;                        // Where that was, deck metres.
+        // Dents of the last second: game time in seconds, and place in deck metres.
+        readonly System.Collections.Generic.List<(float Time,V Place)> strikes=new System.Collections.Generic.List<(float Time,V Place)>();
         void OnCollisionEnter(Collision c)
         {
             if(Struck==null || body.isKinematic)return;
@@ -101,13 +101,13 @@ namespace Minnow
             if(V.Dot(outward,motion)>0)outward=-outward;
             V at=before.Local(touch.point.N());
             at.Y=Mathf.Clamp(at.Y,-FloatHeight,.2f); // The boxes are taller than the contact. Ice and piers strike near the water.
-            // One contact reaches both collision boxes in one step, and a bounce soon follows close by. Count that as one hit.
-            // The bow and then the stern are two.
-            float since=Time.fixedTime-struckAt; // Seconds since the last dent.
-            if(since<=0 || since<1 && V.Distance(at,struckPlace)<3)return;
+            // One contact reaches both collision boxes, and a bounce soon follows close by. Count that as one hit.
+            // Two places far apart are two, even in the same step.
+            strikes.RemoveAll(s=>Time.fixedTime-s.Time>=1);
+            if(strikes.Exists(s=>V.Distance(at,s.Place)<3))return;
             // Trial rule: the whole boat's weight counts, wherever she is struck.
             float mass=other && !other.isKinematic?Mathf.Min(other.mass,body.mass):body.mass;
-            if(Struck(HullHit.From(at,V.Transform(motion,turn),V.Transform(outward,turn),mass))){struckAt=Time.fixedTime;struckPlace=at;}
+            if(Struck(HullHit.From(at,V.Transform(motion,turn),V.Transform(outward,turn),mass)))strikes.Add((Time.fixedTime,at));
         }
         int lastSlot;
         int leftWater,rightWater;

@@ -137,6 +137,20 @@ namespace Minnow
             float both=Deepest(left,right);
             Check(both<.7f && both<=System.Math.Max(Deepest(left),Deepest(right))+.05f,"Two dents together go "+both+" m deep, and alone "+Deepest(left)+" and "+Deepest(right));
 
+            // Two hard hits round the corner of the stern. Corners of the plating that lie next to each other must stay near each other.
+            var round=Box();
+            HullDent.Bend(new[]{new HullHit(new V(4.5f,-.5f,-15.8f),left.Push,left.Energy),new HullHit(new V(3.3f,-.5f,-17),new V(-.6f,0,.8f),left.Energy)},new[]{round});
+            float widest=0;                          // Longest side of a small triangle at the corner, metres.
+            var ids=round.Parts[0];
+            for(int i=0;i<ids.Count;i++)
+            {
+                V a=round.Points[ids[i]],b=round.Points[ids[i%3==2?i-2:i+1]]; // Both ends of one side.
+                if(V.Distance(a,new V(4.5f,-.5f,-17))<1.2f)widest=System.Math.Max(widest,V.Distance(a,b));
+            }
+            Check(widest<.3f,"Plating torn "+widest+" m wide round the corner");
+            Check(round.Points.Any(p=>p.X>3 && p.X<4.1f && p.Z>-16.5f && p.Z<-15 && p.Y<-.2f && p.Y>-.8f) &&
+                round.Points.Any(p=>p.Z>-16.6f && p.Z<-16 && p.X>2.8f && p.X<3.8f && p.Y<-.2f && p.Y>-.8f),"Only one side of the corner is dented");
+
             // Running aground at speed dents the bottom of the Northbound, and of no other boat yet.
             foreach(var boat in new[]{Boat.Northbound,Boat.TinMinnow})
             {
