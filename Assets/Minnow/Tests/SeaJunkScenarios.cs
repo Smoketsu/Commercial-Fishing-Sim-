@@ -1,0 +1,119 @@
+using System;
+using V=System.Numerics.Vector3;
+using Q=System.Numerics.Quaternion;
+
+namespace Minnow
+{
+    // Sea junk: it comes by, a hook catches it, pulling in the calm brings it aboard, and prying opens it.
+    public static partial class Scenarios
+    {
+        static Frame Cruise(Frame f,float speed)=>new Frame(f.Origin+V.UnitZ*speed*Motor.Dt,Q.Identity,V.UnitZ*speed,V.Zero,f.Centre+V.UnitZ*speed*Motor.Dt);
+        // One host tick of sea junk at this boat speed, m/s.
+        static void Drift(Watch w,ref Frame f,float speed,int ticks=1)
+        {
+            for(int t=0;t<ticks;t++){var was=f;f=Cruise(f,speed);w.StepJunk(was,f,sea);}
+        }
+        static void JunkAboard()=>OnBoats(()=>
+        {
+            var w=new Watch();w.Join(1);w.Join(2);
+            var f=OpenSea;
+            w.StartJunk(0,5);
+            Drift(w,ref f,0,SeaJunk.First*2);
+            Check(w.Junk.Phase==JunkPhase.None,"nothing comes to a boat that lies still");
+            Drift(w,ref f,6,SeaJunk.First);
+            Check(w.Junk.Phase==JunkPhase.Adrift && w.Junk.Spotter==0,"junk ahead "+w.Junk.Phase);
+            // Looking at it marks it for everybody.
+            V feet=Array.Find(Deck.Stations,x=>x.Kind==Fixture.Board).Point; // Open deck near the stern.
+            w.Crew[1].Board(feet);w.Crew[0].Yaw=180;     // The other one looks back.
+            for(int t=0;t<400 && w.Junk.Spotter==0;t++)
+            {
+                V to=f.Local(w.Junk.Point)-feet;
+                w.Crew[1].Yaw=MathF.Atan2(to.X,to.Z)*57.29578f;w.Crew[1].Pitch=0;
+                Drift(w,ref f,6);
+            }
+            Check(w.Junk.Spotter==2,"spotted by whoever looks "+w.Junk.Spotter);
+            // Within reach, one aimed throw hooks it, from any open deck beside the rail.
+            V stand=default;
+            for(float x=Deck.Width/2-.7f;x>0 && stand==default;x-=.2f)for(float z=Deck.Length*.4f;z>-Deck.Length/2 && stand==default;z-=.25f)
+            {
+                V q=new V(x,0,z);
+                if(Deck.Supported(q) && !Deck.Blocked(q,1.6f,0) && !Deck.Indoors(q) && Deck.Nearby(q,Mode.Deck,0)==Fixture.None)stand=q;
+            }
+            Check(stand!=default,"room at the rail");
+            w.Crew[1].Board(stand);
+            w.Junk.Point=f.World(new V(Deck.Width/2+6,0,stand.Z));w.Junk.Point.Y=0;
+            Check(!w.ActJunk(2,JunkAct.Tug,w.Junk.Number,f) && !w.ActJunk(2,JunkAct.Throw,w.Junk.Number-1,f),"nothing to pull yet");
+            w.Crew[1].Yaw=-90;
+            Check(w.ActJunk(2,JunkAct.Throw,w.Junk.Number,f),"throw");
+            Drift(w,ref f,0,200);
+            Check(w.Junk.Phase==JunkPhase.Adrift,"thrown the wrong way, it misses "+w.Junk.Phase);
+            bool hooked=false;                           // Some angle between low and high must catch it.
+            for(int up=-30;up<=45 && !hooked;up+=5)
+            {
+                w.Crew[1].Yaw=90;w.Crew[1].Pitch=-up;
+                Check(w.ActJunk(2,JunkAct.Throw,w.Junk.Number,f),"throw again");
+                for(int t=0;t<200 && w.Junk.Phase==JunkPhase.Thrown;t++)Drift(w,ref f,0);
+                hooked=w.Junk.Phase==JunkPhase.Hooked;
+            }
+            Check(hooked,"an aimed hook catches");
+            // Too fast, the rope runs out. Slow, it does not.
+            float rope=w.Junk.Rope;
+            Drift(w,ref f,7,50);Check(w.Junk.Rope>rope+1,"a fast boat costs rope");
+            rope=w.Junk.Rope;Drift(w,ref f,3,50);Check(w.Junk.Rope==rope,"a slow one does not");
+            Check(V.Distance(w.Junk.Point,w.Junk.Rail)<rope+3,"on the rope");
+            // Pulling only in the calm brings it aboard without a slip.
+            w.Crew[1].Board(w.Junk.Rail-V.UnitX*.6f);
+            for(int t=0;t<4000 && w.Junk.Phase==JunkPhase.Hooked;t++)
+            {
+                if(w.Junk.Diving==0)w.ActJunk(2,JunkAct.Tug,w.Junk.Number,f);
+                Drift(w,ref f,3);
+            }
+            Check(w.Junk.Phase==JunkPhase.Aboard && w.Junk.Slips==0,"aboard "+w.Junk.Phase);
+            Check(Deck.Supported(w.Junk.Point) && !Deck.Blocked(w.Junk.Point,.9f,0,.2f),"stands on open deck");
+            Check(w.Junk.Prize==default,"nobody knows what is in it");
+            w.Crew[1].Board(w.Junk.Point);
+            for(int t=0;t<400 && w.Junk.Phase==JunkPhase.Aboard;t++){w.ActJunk(2,JunkAct.Pry,w.Junk.Number,f);Drift(w,ref f,3);}
+            Check(w.Junk.Phase==JunkPhase.Opened,"open");
+            Check((int)w.Junk.Prize>=SeaJunk.Keepers || (w.Junk.Kept>>(int)w.Junk.Prize&1)==1,"kept");
+            for(int i=0;i<SeaJunk.Keepers;i++){V s=SeaJunk.Shelf(i);Check(s.Y>2 && MathF.Abs(s.X)<Deck.Width/2,"on the roof "+s);}
+        });
+        static void JunkPulls()
+        {
+            var w=new Watch();w.Join(1);
+            var f=OpenSea;
+            void Hook() // On the rope beside the boat, with player 1 at the rail.
+            {
+                w.Crew[0].Board(new V(1.6f,0,-1));
+                w.Junk=new Junk{Phase=JunkPhase.Hooked,Number=3,Rail=new V(2.2f,0,-1),Point=new V(10,-.8f,-1),Rope=9,Left=100};
+            }
+            Hook();
+            int pulls=0;for(int t=0;t<50;t++){if(w.ActJunk(1,JunkAct.Tug,3,f))pulls++;Drift(w,ref f,0);}
+            Check(pulls==(50+SeaJunk.Breath-1)/SeaJunk.Breath,"mashing is no faster "+pulls);
+            // Pulling against dives: a late press is forgiven, then three slips let it go. It can be hooked again.
+            Hook();w.Junk.Left=1;Drift(w,ref f,0);
+            Check(w.Junk.Diving==1,"dives");
+            Drift(w,ref f,0,10);Check(w.ActJunk(1,JunkAct.Tug,3,f) && w.Junk.Slips==0,"forgiven");
+            for(int t=0;t<2000 && w.Junk.Phase==JunkPhase.Hooked;t++){if(w.Junk.Diving==1)w.ActJunk(1,JunkAct.Tug,3,f);Drift(w,ref f,0);}
+            Check(w.Junk.Phase==JunkPhase.Adrift,"three slips");
+            // Racing away with it on the rope loses it.
+            Hook();Drift(w,ref f,8,1200);Check(w.Junk.Phase==JunkPhase.None,"lost");
+            // Over many pieces everything comes out, the roof fills, and each piece ends by itself.
+            var seen=new int[8];w.StartJunk(0,11);
+            for(int n=0;n<200;n++)
+            {
+                w.Junk.Phase=JunkPhase.None;f=OpenSea;
+                Drift(w,ref f,6,SeaJunk.Rest+SeaJunk.First);
+                if(w.Junk.Phase!=JunkPhase.Adrift)continue;
+                w.Junk.Phase=JunkPhase.Aboard;w.Junk.Point=new V(1,0,-1);w.Junk.Left=SeaJunk.Dry;w.Junk.Hits=SeaJunk.Lid-1;
+                w.Crew[0].Board(w.Junk.Point);Drift(w,ref f,0,SeaJunk.Breath);
+                Check(w.ActJunk(1,JunkAct.Pry,w.Junk.Number,f),"open one");
+                seen[(int)w.Junk.Prize]++;
+                Check((w.Crew[0].Mode==Mode.Down)==(w.Junk.Prize==JunkPrize.Glove),"only the glove hits");
+                if(w.Junk.Prize==JunkPrize.Smaller){Drift(w,ref f,0,101);Check(w.Junk.Phase==JunkPhase.Aboard && w.Junk.Small==1,"a box in a box");}
+                Drift(w,ref f,0,SeaJunk.Dry+SeaJunk.Show);
+                Check(w.Junk.Phase==JunkPhase.None,"over");
+            }
+            Check(w.Junk.Kept==31 && Array.TrueForAll(seen,x=>x>0),"everything turns up "+string.Join(",",seen));
+        }
+    }
+}

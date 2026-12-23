@@ -81,6 +81,7 @@ namespace Minnow
         {
             if(Deck.Boat==boat)return;
             Deck.Use(boat);DropLookoutView();
+            junkView?.Dispose();junkView=null; // The finds stand on the new roof.
             shipSeen=new ShipPacket();ForgetCrab();smoothing=V.Zero;bottomKnown=false;
             if(!vessel || !view)return; // The scene is closing.
             vessel.Fit(ocean);

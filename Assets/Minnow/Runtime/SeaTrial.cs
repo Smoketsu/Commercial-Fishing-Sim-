@@ -94,7 +94,7 @@ namespace Minnow
         {
             if(outdated)return;                                  // Nothing was set up.
             evidence?.Dispose();
-            RemoveVices();RemoveSki();RemoveLookout();RemoveNet();RemoveLine();RemoveSquid();RemoveIce();iceCoast?.Dispose();IceScenery.Forget();NeedleView.Forget();BellPractice.Forget();ShelfView.Forget();SoundingView.Forget();Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
+            RemoveVices();RemoveSki();RemoveLookout();RemoveJunk();RemoveNet();RemoveLine();RemoveSquid();RemoveIce();iceCoast?.Dispose();IceScenery.Forget();NeedleView.Forget();BellPractice.Forget();ShelfView.Forget();SoundingView.Forget();Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
             DisposeEngineering();ClearChart();if(marine) Destroy(marine);if(sonarScreen)Destroy(sonarScreen);
             if (Active==this) Active=null;
 
@@ -164,7 +164,7 @@ namespace Minnow
             activeGesture=0;pendingPerson=0;eyeHeight=1.63f;
             sim.SetPranks(allowPranks);
             ClearChart();sim.Reset(); Array.Clear(sim.Crew,0,6); Array.Clear(history,0,128);
-            RemoveVices();RemoveSki();RemoveLookout();
+            RemoveVices();RemoveSki();RemoveLookout();RemoveJunk();
             towSeen=default;towIdle=1000;keelTick=-1;
             sequence=tick=epoch=0; peak=correction=0; smoothing=V.Zero; exterior=false;
             jump=false; yaw=pitch=0; wasLocal=true;
@@ -305,6 +305,7 @@ namespace Minnow
                 StowLine(company!=null && company.Left<=1);StowHaul(company!=null && company.Left<=1);StowSquid(company!=null && company.Left<=1);StowShip();
                 FreezeTrip();
                 sim.Tick(commands,previous,pose,ocean);
+                StepJunk(previous,pose);
                 StepLine(pose);StepHaul(pose);StepSquid(pose);StepTutorial(pose);
                 previous=pose;
                 SetFront();
@@ -359,6 +360,7 @@ namespace Minnow
             ShareIce();
             ShareTow();
             ShareLookout();
+            ShareJunk();
             ShareVices(pose);
         }
 
@@ -482,7 +484,7 @@ namespace Minnow
             ShowRegion();
             if(local!=null && latest.RecoveryClock.Active)
             {
-                fightCamera=default;vices?.Hide();skiers?.Hide();lookoutView?.Hide();
+                fightCamera=default;vices?.Hide();skiers?.Hide();lookoutView?.Hide();junkView?.Hide();
                 ClearGauges();
                 ShowReturn();
                 return;
@@ -495,7 +497,7 @@ namespace Minnow
             {
                 StartPending();
                 ClearPresence();DangerIdle();
-                ClearGauges();vices?.Hide();skiers?.Hide();lookoutView?.Hide();
+                ClearGauges();vices?.Hide();skiers?.Hide();lookoutView?.Hide();junkView?.Hide();
                 view.fish.Hide();
                 fightCamera=default;
                 if(buoyed){menuScene.Show(eyes,ocean,view,chosen);return;}
@@ -577,9 +579,10 @@ namespace Minnow
             EngineeringView(stalled);
             ShowSki(self);
             ShowLookout();
+            ShowJunk();
             ShowVices(self);
             if(HoldingIceTool && self.Mode==Mode.Deck)armRenderer.enabled=false; // The mallet carries its own gloves.
-            else if(!SlapHands(self) && !WorkHands(self) && !SkiHands(self))EmptyHands(self);
+            else if(!SlapHands(self) && !WorkHands(self) && !SkiHands(self) && !JunkHands(self))EmptyHands(self);
             ShowOwnGloves();
             AimDrill();
         }

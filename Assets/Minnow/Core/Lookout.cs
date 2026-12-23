@@ -47,7 +47,10 @@ namespace Minnow
         public static void Step(ref Sailor s)
         {
             s.Progress=MathF.Min(1,s.Progress+Motor.Dt/Climb);
-            s.Pos=s.Progress<Ladder ? V.Lerp(Foot,Edge,s.Progress/Ladder) : V.Lerp(Edge,Seat(s.Rescue),(s.Progress-Ladder)/(1-Ladder));
+            if(s.Progress<Ladder){s.Pos=V.Lerp(Foot,Edge,s.Progress/Ladder);return;}
+            float w=(s.Progress-Ladder)/(1-Ladder);         // Share of the walk, 0 to 1.
+            V from=Edge,to=Seat(s.Rescue);
+            s.Pos=new V(from.X+(to.X-from.X)*w*w,Top,from.Z+(to.Z-from.Z)*w*(2-w)); // Forward first, then across: past the finds from the sea.
         }
         public static bool Up(Sailor s)=>s.Mode==Mode.Lookout && s.Progress>=1; // In the seat.
         // Degrees between where they look and point p, seen from above.

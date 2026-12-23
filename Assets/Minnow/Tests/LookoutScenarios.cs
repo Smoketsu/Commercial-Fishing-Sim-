@@ -28,6 +28,15 @@ namespace Minnow
             w.Act(1,ActionKey.Use,f);
             Check(w.Crew[1].Rescue==0,"the seat is not kept");
             Climb(2);Wait();Check(w.Crew[2].Rescue==0 && w.ReleaseSeat(3).Mode==Mode.Deck,"left");
+            for(int seat=0;seat<2;seat++)              // Nobody walks through the finds from the sea.
+            {
+                var s=new Sailor();Lookout.Start(ref s,seat);
+                while(!Lookout.Up(s))
+                {
+                    Lookout.Step(ref s);
+                    for(int k=0;k<SeaJunk.Keepers;k++)Check(V.Distance(s.Pos,SeaJunk.Shelf(k))>.42f,$"find {k} in the way, {Deck.Boat} seat {seat}");
+                }
+            }
         });
         static void LookoutBirds()
         {

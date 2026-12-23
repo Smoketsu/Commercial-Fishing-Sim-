@@ -128,6 +128,7 @@ namespace Minnow
             if(returnClock.Active) return;
             if(SkiInput(self,k,mouse))return;
             if(LookoutInput(self,k,mouse))return;
+            if(JunkInput(k))return;
             if(ViceInput(self,k)) return;
             if(board!=null && board.Lines!=0 && (self.Mode==Mode.Deck || self.Mode==Mode.Helm))
             {
