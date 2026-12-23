@@ -48,9 +48,13 @@ The night was black in play because the camera kept its daylight setting while t
 | `BellNight.Stops` | BellNight.cs | How far the camera opens past daylight. Raise it to brighten everything |
 | `Ocean.OpenLens` | Ocean.cs | Sets the camera from its daylight setting, so repeated calls never add up |
 | `BellPractice.HelmLevel` | BellWatch.cs | Keeps the wheel's lamp and the gauges as bright as before while the lens is open |
-| `BellPractice.lanterns` | BellWatch.cs | Lamps on the two bell buoys, lit only at night |
+| `BellPractice.lanterns` | BellWatch.cs | Lit only at night: a lamp on each bell buoy, then the mast flood over the aft deck |
 
-The deck flood is on for the whole night return. By day, the practice's fog uses the main game's `StormLight`. `BellTests.NightAndFogStayBrightEnoughToSee` checks the sums. Contracts at Bell Bank have no night and are unchanged.
+The first fix was seen in the game on 23 December and was still too dark: the deck is painted dark, and the deck flood is weak. The sky and camera now go further, and a mast flood lights the deck.
+
+The deck flood is on for the whole night return. Pictures from Unity on 23 December show the deck, the sea and the buoys clearly.
+
+The same pictures showed the practice's day darker than its night, so `BellAir.SkyEV` and `BellAir.Stops` do the same job for the day and its fog. The day has not been seen in Unity since. `BellTests.NightAndFogStayBrightEnoughToSee` checks the sums. Contracts at Bell Bank have no night and are unchanged.
 
 ## Evidence and remaining checks
 

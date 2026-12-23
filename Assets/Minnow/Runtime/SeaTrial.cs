@@ -41,16 +41,16 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=237;
+        public const ushort Protocol=260;
 #else
-        public const ushort Protocol=236;
+        public const ushort Protocol=259;
 #endif
-        public const ushort NetPracticeProtocol=238;
-        public const ushort LinePracticeProtocol=239;
-        public const ushort TestProtocol=240; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=241;
-        public const ushort HeronPracticeProtocol=242;
-        public const ushort NorthboundPracticeProtocol=243;
+        public const ushort NetPracticeProtocol=261;
+        public const ushort LinePracticeProtocol=262;
+        public const ushort TestProtocol=263; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=264;
+        public const ushort HeronPracticeProtocol=265;
+        public const ushort NorthboundPracticeProtocol=266;
 
         void Awake()
         {
@@ -73,7 +73,7 @@ namespace Minnow
             vessel.Struck=HullStruck;
             ocean.Set(0,1,0);
             vessel.ResetAtSea(false);
-            CacheLimbs();PrepareContacts();PrepareSpray();LoadComfort();ReadDeckOptions();PrepareDeckSound();PrepareEngineering();PrepareProfile();
+            CacheLimbs();PrepareContacts();PrepareSpray();LoadComfort();PrepareGraphics();ReadDeckOptions();PrepareDeckSound();PrepareEngineering();PrepareProfile();
             evidence=VesselEvidence.Open(this,false);
 #if !MINNOW_NO_TEST_MENU
             gameObject.AddComponent<TestMenu>().trial=this;
@@ -93,7 +93,7 @@ namespace Minnow
         {
             if(outdated)return;                                  // Nothing was set up.
             evidence?.Dispose();
-            RemoveVices();RemoveNet();RemoveLine();RemoveIce();iceCoast?.Dispose();Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
+            RemoveVices();RemoveNet();RemoveLine();RemoveIce();iceCoast?.Dispose();NeedleView.Forget();ShelfView.Forget();SoundingView.Forget();Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
             DisposeEngineering();ClearChart();if(marine) Destroy(marine);if(sonarScreen)Destroy(sonarScreen);
             if (Active==this) Active=null;
 
@@ -479,8 +479,8 @@ namespace Minnow
                 return;
             }
             ClearReturn();
-            // Ice Strait's pier fills the same place, two centimetres lower, so Gull Inlet's quay would show through it.
-            bool showHarbor=local!=null && board!=null && place!=PortView.Waiting && Region.Now.Id!=RegionId.IceStrait;
+            // Ice Strait's pier fills the same place, two centimetres lower, so Gull Inlet's quay would show through it. The Sounding has its own fish dock there.
+            bool showHarbor=local!=null && board!=null && place!=PortView.Waiting && Region.Now.Id!=RegionId.IceStrait && Region.Now.Id!=RegionId.TheSounding;
             if(harbor.gameObject.activeSelf!=showHarbor) harbor.gameObject.SetActive(showHarbor);
             if(idle)
             {
@@ -558,6 +558,8 @@ namespace Minnow
             ShowVices(self);
             if(HoldingIceTool && self.Mode==Mode.Deck)armRenderer.enabled=false; // The mallet carries its own gloves.
             else if(!SlapHands(self) && !WorkHands(self))EmptyHands(self);
+            AimDrill();
         }
+        partial void AimDrill(); // Moves the camera for a scripted picture. Only development builds have it.
     }
 }

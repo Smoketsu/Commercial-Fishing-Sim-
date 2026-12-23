@@ -18,7 +18,7 @@ namespace Minnow.LiveCatch
         readonly Transform[] latches = new Transform[TankState.Slots]; // Bar across each slot. Raised = open.
         readonly Transform[] breakers = new Transform[7]; // Panel levers. Up = on, level = waiting, down = off.
         readonly Transform[] people = new Transform[TankState.Seats], bodies = new Transform[TankState.Seats];
-        AudioSource hum;                // Placeholder pump note until a recording is chosen.
+        AudioSource hum;                // Pump motor. The bilge pump recording.
         float motorTurn, vaneTurn;      // Angles of the fan and the vane, degrees.
 
         static Vector3 P(float s, float u, float f) => new Vector3(s, u, f); // Starboard, up, forward.
@@ -107,7 +107,7 @@ namespace Minnow.LiveCatch
             for (int i = 0; i < baskets.Length; i++) baskets[i] = BuildBasket(i);
             for (int i = 0; i < people.Length; i++) BuildHand(i);
             hum = deck.gameObject.AddComponent<AudioSource>();
-            hum.clip = Hum(); hum.loop = true; hum.volume = 0; hum.Play();
+            hum.clip = Resources.Load<AudioClip>("DeckAudio/Bilge"); hum.loop = true; hum.volume = 0; hum.Play();
             eyes.transform.SetPositionAndRotation(P(0, 7, 6), Quaternion.Euler(38, 0, 0));
         }
         TextMesh Label(string text, Vector3 at, float size, bool onPanel = false) // size = letter scale. .01 is about 6 cm tall. onPanel = lies flat on the power panel.
@@ -144,19 +144,6 @@ namespace Minnow.LiveCatch
             Part(body, Rubber, P(0, 1.63f, .02f), P(.3f, .32f, .3f), PrimitiveType.Sphere);
             Part(body, dye, P(0, 1.75f, .02f), P(.36f, .2f, .36f), PrimitiveType.Sphere);
             root.gameObject.SetActive(false);
-        }
-        static AudioClip Hum()
-        {
-            const int rate = 22050; // Samples in one second of sound.
-            var wave = new float[rate];
-            for (int i = 0; i < rate; i++)
-            {
-                float t = i / (float)rate * 2 * Mathf.PI; // Phase of a 1 Hz tone, radians.
-                wave[i] = .5f * Mathf.Sin(50 * t) + .25f * Mathf.Sin(100 * t) + .1f * Mathf.Sin(300 * t);
-            }
-            var clip = AudioClip.Create("Practice pump hum", rate, 1, rate, false);
-            clip.SetData(wave, 0);
-            return clip;
         }
 
         void LateUpdate()

@@ -10,7 +10,7 @@ namespace Minnow.Longline
     // They use the real crew, stock and line rules. Only the hull is a stand-in for the Unity Rigidbody.
     public static class DeckKitScenarios
     {
-        public static readonly Action[] All={ItemNumbers,WholeTrip,NeedleTrip,NoGround,Trouble,LeavingAndPower,GiveUpLine,Overboard,IceNeedsRoom,PartBoxes,GuestByPackets};
+        public static readonly Action[] All={ItemNumbers,WholeTrip,NeedleTrip,SoundingTrip,NoGround,Trouble,LeavingAndPower,GiveUpLine,Overboard,IceNeedsRoom,PartBoxes,GuestByPackets};
         public static Action<string> Log=_=>{}; // Optional sink for measured numbers.
         static void Check(bool ok,string what){if(!ok)throw new Exception("Deck kit: "+what);}
 
@@ -238,6 +238,12 @@ namespace Minnow.Longline
         static void NeedleTrip()
         {
             try{Region.Use(RegionId.NeedleSound);WholeTrip();}
+            finally{Region.Use(RegionId.GullInlet);}
+        }
+        // The same in The Sounding, whose halibut lie deeper than anywhere else.
+        static void SoundingTrip()
+        {
+            try{Region.Use(RegionId.TheSounding);WholeTrip();}
             finally{Region.Use(RegionId.GullInlet);}
         }
         // Bell Bank has no cod or halibut, so nobody is told to look for them or to bait the hooks.

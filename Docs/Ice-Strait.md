@@ -31,7 +31,7 @@ Stillwater Cove, off the south channel, is nearly calm. A crew can clear ice the
 
 She fits both channels and the cove. In the portable check she steers every course out and home with her own rudder and keeps at least 17 m of water beside her hull, except at the pier. **Leave the pier straight ahead.** Turning beside it swings her stern to within 2 m.
 
-Her pots, winch and live wells work as in her own practice. The strait has no crab ground, so a pot fills at the slow rate of poor bottom.
+Her pots, winch and live wells work as in her own practice. The strait has no crab ground, so a pot fills at the slow rate of poor bottom. The desk says so (`NoCrab`) beside the choice of boat and beside the Northbound while she is for sale, for every region whose `Fish` leaves out king crab, and still lets the crew buy or take her.
 
 ## Fish
 
@@ -144,7 +144,7 @@ On the Northbound ice forms only on the working deck, between her house and her 
 | `ExpectIceCoast` | | Calls `Prepare` unless the coast is already built |
 | `CrabGround.Here` | | True in Gull Inlet, the only region with crab grounds |
 | `Watch.Ice`, `IceHands`, `IceChanged`, `IceWash`, `IceSpray` | | The host's live copies of the same things |
-| `IcePracticeProtocol` | 244 | Network version of this practice |
+| `IcePracticeProtocol` | 267 | Network version of this practice |
 | `iceRequest`, `icePractice` | | The next connection is this practice, and the current one is |
 | `iceSeen`, `iceView`, `iceCoast` | | Newest ice this screen has, and the two things that draw it |
 | `nextIceWork` | | When a held button may act again, seconds |

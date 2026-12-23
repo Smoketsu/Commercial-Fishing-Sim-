@@ -6,14 +6,14 @@ namespace Minnow.Heron
 {
     // Draws the Blue Heron's trawl: the net astern, the cod end, loose fish, the barred hatch and the two pushers.
     // Only draws. HeronTrawl owns the rules. Every place is in model metres, Z from the transom, like the rest of HeronView.
-    // shortcut: the nets are simple shapes, until CodEnd is approved
+    // shortcut: the towed net is floats and ropes, until it gets a model
     sealed class TrawlView
     {
         const float rise=4;                 // Seconds before the end of a haul when the cod end shows at the stern.
         readonly Transform deck,root;       // The boat model, and the parent of everything here.
         readonly Transform astern;          // Floats on the headline of the towed net. Placed in the world.
         readonly Transform[] warps=new Transform[2],tools=new Transform[2]; // Towing ropes, and the pushers.
-        readonly Transform bag,knot;        // The cod end, and the rope that ties it.
+        readonly Transform bag,tie;         // The cod end, and the rope that ties it. Null in a scene without the model.
         readonly List<Transform> fish=new List<Transform>(); // One model for each slot of the deck, reused by the next bag.
         readonly List<StockKind?> kinds=new List<StockKind?>(); // The fish each of those models shows now. Null before the first.
         readonly bool[] placed=new bool[Minnow.Spill.SpillBed.Capacity]; // The slot held a fish in the last frame.
@@ -34,8 +34,7 @@ namespace Minnow.Heron
             Shader lit=Shader.Find("HDRP/Lit");
             if(!lit)lit=look.shader;
             Material Paint(string name,Color tint,float metal=.1f)=>NetRigView.Paint(paints,lit,name,tint,metal);
-            Material silver=Paint("Catch",new Color(.42f,.52f,.62f),.55f),twine=Paint("Twine",new Color(.045f,.24f,.21f),0),rope=Paint("Rope",new Color(.62f,.5f,.3f),0),
-                orange=Paint("Float",new Color(.95f,.3f,.06f),0);
+            Material rope=Paint("Rope",new Color(.62f,.5f,.3f),0),orange=Paint("Float",new Color(.95f,.3f,.06f),0);
             var bands=new[]{Paint("Band 1",new Color(1,.64f,.075f)),Paint("Band 2",new Color(.05f,.45f,.75f))};
             // The ship's own deck plate rises 1.3 cm here. Any lower, it would show between the bars instead of the dark.
             add?.Invoke("FishHatch",root,new Vector3(0,.011f,(HeronTrawl.HatchAft+HeronTrawl.HatchFore)/2),0);
@@ -46,21 +45,10 @@ namespace Minnow.Heron
                 add?.Invoke("DeckPusher",tool,Vector3.zero,0);
                 NetRigView.Part(tool,PrimitiveType.Cube,bands[n],new Vector3(0,.2f,HeronTrawl.Arm),new Vector3(2*Minnow.Spill.Blade.Half+.004f,.045f,.068f));
             }
-            // The cod end: a bulging bag inside netting, tied off at the forward end.
-            var size=HeronHull.CodEnd.Size;
+            // The cod end, the size of HeronHull.CodEnd, tied off at the forward end.
             bag=NetRigView.Group(root,"Cod end",rest);
-            NetRigView.Part(bag,PrimitiveType.Sphere,silver,Y*.42f,new Vector3(size.X*.97f,.84f,size.Z*.97f));
-            Vector3 On(float across,float along) // A place on the netting. Both from -90 to 90 degrees.
-            {
-                float a=across*Mathf.Deg2Rad,b=along*Mathf.Deg2Rad;
-                return new Vector3(size.X/2*Mathf.Sin(a)*Mathf.Cos(b),.42f+.45f*Mathf.Cos(a)*Mathf.Cos(b),size.Z/2*Mathf.Sin(b));
-            }
-            for(int i=-75;i<=75;i+=25)for(int j=-90;j<90;j+=30)
-            {
-                NetRigView.Pipe(bag,twine,On(i,j),On(i,j+30),.011f);
-                NetRigView.Pipe(bag,twine,On(j,i),On(j+30,i),.011f);
-            }
-            knot=NetRigView.Part(bag,PrimitiveType.Sphere,orange,new Vector3(0,.42f,size.Z/2+.04f),Vector3.one*.17f);
+            var net=add?.Invoke("CodEnd",bag,Vector3.zero,0);
+            if(net)tie=net.Find("Tie");
             // The towed net: a line of floats, and a rope to each end of it.
             astern=NetRigView.Group(root,"Headline",Vector3.zero);
             for(int i=-4;i<=4;i++)NetRigView.Part(astern,PrimitiveType.Sphere,orange,X*(i*HeronTrawl.HalfMouth/4),Vector3.one*.42f);
@@ -73,11 +61,13 @@ namespace Minnow.Heron
             rod.localPosition=(a+b)/2;rod.localRotation=Quaternion.FromToRotation(Y,b-a);
             rod.localScale=new Vector3(2*radius,(b-a).magnitude/2,2*radius);
         }
-        // True when crew slot seat holds a pusher. way: how it is turned now.
-        public bool Grip(HeronTrawl t,int seat,out Quaternion way)
+        // Middle of a hand on the grip bar of a pusher, in the pusher's own metres. sign: -1 left, 1 right.
+        public static Vector3 Grip(int sign)=>new Vector3(sign*.2f,1.16f,.3f);
+        // The pusher that crew slot seat holds, as Show last placed it, or null. Its origin is between the feet, higher while the blade is lifted.
+        public Transform Held(HeronTrawl t,int seat)
         {
-            for(int n=0;n<2;n++)if(t.Pushers[n].Seat==seat){way=Quaternion.Euler(0,turn[n],0);return true;}
-            way=Quaternion.identity;return false;
+            for(int n=0;n<2;n++)if(held[n]&&t.Pushers[n].Seat==seat)return tools[n];
+            return null;
         }
 
         // w: machines and crew. me: this player's crew slot. yaw: way their camera looks, degrees. sea: height of the drawn sea at a world point.
@@ -137,10 +127,11 @@ namespace Minnow.Heron
                 Vector3 a=new Vector3(rest.x,-2.2f,-2.4f),b=new Vector3(rest.x,2.9f,-1.4f),c=rest+Y*1.25f; // Start, bend and end of the path.
                 at=Vector3.Lerp(Vector3.Lerp(a,b,u),Vector3.Lerp(b,c,u),u);
             }
+            at+=Y*.01f; // The ship's deck rises up to 9 mm here, which would hide the strands that lie flat.
             bag.localPosition=hauled?Vector3.Lerp(bag.localPosition,at,near):at;
             float full=Mathf.Lerp(.3f,1,t.Bag/32f);  // Sinks as the fish run out.
             bag.localScale=new Vector3(Mathf.Lerp(.8f,1,full),full,1);
-            knot.gameObject.SetActive(!t.Open);
+            if(tie)tie.gameObject.SetActive(!t.Open);
             hauled=true;
         }
         void Deck(HeronTrawl t,float near)
