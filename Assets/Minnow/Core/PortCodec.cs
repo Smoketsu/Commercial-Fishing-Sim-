@@ -84,8 +84,10 @@ namespace Minnow
                     for(int j=0;j<4;j++)
                     {
                         t.XP[j]=r.ReadUInt16();t.Best[j]=r.ReadByte();t.Pick[j]=r.ReadByte();t.Rank[j]=r.ReadByte();
-                        Check(t.XP[j]<=2400 && t.Best[j]>=t.Level(j) && t.Best[j]<=20 && t.CanSet(j,t.Pick[j],t.Rank[j]));
+                        Check(t.XP[j]<=2400 && t.Best[j]>=t.Level(j) && t.Best[j]<=20 && t.Pick[j]<3 && t.Rank[j]<=4);
                     }
+                    t.FoldMate();
+                    foreach(Job job in Training.Jobs) Check(t.Free((int)job)>=0);
                 }
                 b.Members.Add(m);
             }
@@ -114,6 +116,8 @@ namespace Minnow
                     d.Awards=Numbers();
                     Check((d.Awards.Length==0 || d.Awards.Length==d.Crew.Length) &&
                         d.Awards.All(x=>x>=0 && x/1000<4 && x%1000<=100));
+                    // Job times 1000 plus experience. A First mate's trip counts for the captain.
+                    d.Awards=d.Awards.Select(x=>x/1000==Training.Sonar ? x%1000:x).ToArray();
                 }
                 Check((byte)d.Disaster<=(byte)Loss.Wipe && (!d.Late || d.Disaster==Loss.None));
                 if(trade) ReadCargo(r,d,format);

@@ -25,6 +25,45 @@ namespace Minnow
             t.ResetRun();Check(t.Level(0)==1 && t.Best[0]==20,"Logbook");
         }
 
+        // The First mate's sonar skills belong to the captain now, and saves from before that are converted when they are read.
+        static void MateIntoCaptain()
+        {
+            var t=new Training();t.XP[0]=400; // Level 6: 5 points for steering and sonar together.
+            t.Rank[0]=2;
+            Check(t.Free(0)==3 && t.CanSet(1,1,2) && !t.CanSet(1,1,3),"sonar shares the captain's points");
+            t.Pick[1]=1;t.Rank[1]=2;
+            Check(t.Free(0)==1 && t.Bonus(Talent.WideSweep)==2 && !t.CanSet(0,0,3) && t.CanSet(0,0,1) && t.CanSet(1,2,2),"both rows");
+
+            // An old company: focus, experience, best level and ranks per sailor as the last version wrote them.
+            // a: captain experience, b: first mate experience, ra and rb: the ranks of the two rows, left: the sonar rank afterwards.
+            void Old(int a,int b,int ra,int rb,int left)
+            {
+                var p=Staff(2,x=>{});var m=p.Book.Members[1].Training;
+                m.Focus=(Job)Training.Sonar;m.Pick[1]=2;m.Rank[0]=(byte)ra;m.Rank[1]=(byte)rb;
+                m.XP[0]=a;m.XP[1]=b;m.Best[0]=(byte)m.Level(0);m.Best[1]=(byte)Math.Max(9,m.Level(1));
+                Check(Training.Cost(ra)<=m.Points(0) && Training.Cost(rb)<=m.Points(1),"a save the old version allowed");
+                p.Book.Days.Add(new Receipt{Day=1,Opening=p.Book.Cash,Signer=0,Crew=new[]{0,1},Wages=new[]{0,0},Awards=new[]{92,1096}});
+                p.Book.Stage=TripStage.Paid;
+                var book=PortCodec.ReadReport(PortCodec.Report(p.Book));var n=book.Members[1].Training;string what=a+" + "+b;
+                Check(n.Focus==Job.Captain && n.XP[0]==Math.Min(2400,a+b) && n.XP[1]==0 && n.Best[0]==Math.Max(9,n.Level(0)) && n.Best[1]==1,"experience "+what);
+                Check(n.Rank[0]==ra && n.Rank[1]==left && n.Pick[1]==2 && n.Free(0)>=0,"skills "+what);
+                Check(book.Last.Awards[0]==92 && book.Last.Awards[1]==96,"receipt "+what);
+                Check(PortCodec.Report(PortCodec.ReadReport(PortCodec.Report(book))).AsSpan().SequenceEqual(PortCodec.Report(book)),"converted once "+what);
+            }
+            Old(0,0,0,0,0);Old(0,505,0,4,4);Old(210,210,1,2,2);
+            Old(60,130,1,2,1);Old(300,300,3,3,2); // Points left after steering: 1, then 2. The sonar keeps the rank they pay for.
+            Old(2400,2400,4,4,4);   // Over the cap.
+
+            // The company's rules: nobody can train as First mate, and the captain's sonar row goes through the usual order.
+            var c=Staff(2,x=>{});
+            Check(!c.Outfit(1,c.Book.Revision,PortAction.Train,1) && !c.Outfit(1,c.Book.Revision,PortAction.Train,4) &&
+                !c.Outfit(1,c.Book.Revision,PortAction.Train,-1) && !c.Outfit(1,c.Book.Revision,PortAction.Train,256),"no such job");
+            c.Book.Members[0].Training.Award(130);
+            Check(c.Outfit(1,c.Book.Revision,PortAction.Spec,0,0,1) && c.Outfit(1,c.Book.Revision,PortAction.Spec,1,1,1) &&
+                !c.Outfit(1,c.Book.Revision,PortAction.Spec,1,1,2) && c.Book.Members[0].Training.Free(0)==0,"one point each");
+            foreach(Job j in Training.Jobs)Check(Training.Name((int)j).Length>0,"name of "+j);
+        }
+
         static void LockerTransactions()
         {
             bool fail=false;

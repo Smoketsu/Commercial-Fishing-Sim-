@@ -2,7 +2,9 @@ using System;
 
 namespace Minnow
 {
-    public enum Job : byte { Captain, Mate, Engineer, Deckhand }
+    // The jobs a sailor can train. Saves and receipts keep these numbers. 1 was the First mate, whose sonar
+    // skills are now the captain's, so nothing may use 1 for another job.
+    public enum Job : byte { Captain=0, Engineer=2, Deckhand=3 }
     public enum Talent : byte
     {
         SoftDock, SteadyTurn, FineThrottle, FishSign, WideSweep, DeepScan,
@@ -13,13 +15,17 @@ namespace Minnow
 
     public sealed class Training
     {
-        public static readonly string[] Names={"Captain","First mate","Chief engineer","Deckhand"};
+        public const int Sonar=1; // The row of sonar skills. The captain trains it with the steering row, row 0.
+        public static readonly Job[] Jobs={Job.Captain,Job.Engineer,Job.Deckhand}; // Every job, in the order of Names.
+        public static readonly string[] Names={"Captain","Chief engineer","Deckhand"};
+        public static string Name(int job)=>Names[Array.IndexOf(Jobs,(Job)job)];
         public static readonly string[] Skills={"Soft Dock","Steady Turn","Fine Throttle","Fish Sign","Wide Sweep","Deep Scan",
             "Cold Start","Clear Intake","Early Warning","Light Touch","Quick Strike","Buoy Hook"};
         static readonly int[] Thresholds={0,60,130,210,300,400,505,615,730,850,975,1105,1240,1380,1525,1675,1835,2005,2190,2400};
+        // XP: experience of each job in this run. Best: highest level each job ever had. Both by Job number; place 1 stays 0 and 1.
         public readonly int[] XP=new int[4];
         public readonly byte[] Best=new byte[]{1,1,1,1};
-        // One selection per row. Zero refunds the whole selection.
+        // One selection per row: 0 steering, 1 sonar, 2 engine, 3 deck. Pick: the skill's column. Rank zero refunds the whole selection.
         public readonly byte[] Pick=new byte[4],Rank=new byte[4];
         public Job Focus;
         public Gear Kit;
@@ -31,7 +37,12 @@ namespace Minnow
             return n;
         }
         public int Points(int j)=>Math.Min(18,Level(j)-1);
-        public bool CanSet(int j,int column,int rank)=>j>=0 && j<4 && column>=0 && column<3 && Cost(rank)<=Points(j);
+        // The job that trains a row, and the points of job j that are not spent yet.
+        public static int JobOf(int row)=>row==Sonar ? (int)Job.Captain:row;
+        public int Free(int j)=>Points(j)-Cost(Rank[j])-(j==(int)Job.Captain ? Cost(Rank[Sonar]):0);
+        // Can this row change to that skill and rank? The points of the row's present rank come back first.
+        public bool CanSet(int row,int column,int rank)=>row>=0 && row<4 && column>=0 && column<3 &&
+            Cost(rank)<=Free(JobOf(row))+Cost(Rank[row]);
         public int Bonus(Talent t)
         {
             int j=(int)t/3;
@@ -45,6 +56,17 @@ namespace Minnow
             XP[j]+=earned;
             Best[j]=(byte)Math.Max((int)Best[j],Level(j));
             return earned;
+        }
+        // Turns a save with a First mate into one without. The experience is added to the captain's, up to the usual cap.
+        // Both rows keep their skills. If the captain's points can't pay for both, the sonar skill drops to the rank they can pay for.
+        internal void FoldMate()
+        {
+            const int c=(int)Job.Captain;
+            if((int)Focus==Sonar) Focus=Job.Captain;
+            if(XP[Sonar]==0 && Best[Sonar]==1) return; // Nothing learned as First mate, or already done.
+            XP[c]=Math.Min(2400,XP[c]+XP[Sonar]);XP[Sonar]=0;
+            Best[c]=(byte)Math.Max(Level(c),Math.Max(Best[c],Best[Sonar]));Best[Sonar]=1;
+            while(Rank[Sonar]>0 && Free(c)<0) Rank[Sonar]--;
         }
         public void ResetRun()
         {
@@ -112,7 +134,7 @@ namespace Minnow
             var t=member.Training;
             if(action==PortAction.Train)
             {
-                if(j<0 || j>3 || (int)t.Focus==j) return false;
+                if(j!=(byte)j || Array.IndexOf(Training.Jobs,(Job)j)<0 || (int)t.Focus==j) return false;
                 t.Focus=(Job)j;
             }
             else if(action==PortAction.Spec)
