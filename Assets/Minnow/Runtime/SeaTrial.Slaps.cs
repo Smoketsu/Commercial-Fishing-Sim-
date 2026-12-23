@@ -83,7 +83,7 @@ namespace Minnow
         // At sea and in port, every frame while this player can act. True when the keys belong to the game this frame.
         bool SlapInput(Keyboard k)
         {
-            if(SlapPlanted){CancelPass();return true;}
+            if(SlapPlanted){clearing=kneeling=false;aimedBolt=-1;CancelPass();return true;} // The repair waits: they look up from the hook or the bolts.
             if(k.lKey.wasPressedThisFrame)
             {
                 ulong target=slapSeen.Phase==SlapPhase.Asked && slapSeen.B==Me ? slapSeen.A:SlapTarget();

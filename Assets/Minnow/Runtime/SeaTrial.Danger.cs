@@ -180,7 +180,7 @@ namespace Minnow
                 PinWorld(display.Hull.World(Deck.Rack).U(),"Life ring",signalRed);
             if(water.Holes!=0 && (free || self.Mode==Mode.Ghost))
             {
-                if(self.Patch==0 && self.Mode!=Mode.Ghost)PinWorld(display.Hull.World(Deck.Hatch).U(),"Pump and patches",honey);
+                if(self.Patch==0 && self.Mode!=Mode.Ghost && latest.Panel.Bare(water))PinWorld(display.Hull.World(Deck.Hatch).U(),"Pump and patches",honey);
                 else for(int side=1;side<=2;side++)
                     if(water.Open(side))PinWorld(display.Hull.World(Danger.Seam(side)).U(),side==1?"Port seam":"Starboard seam",honey);
             }

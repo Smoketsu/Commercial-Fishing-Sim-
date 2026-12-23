@@ -1,6 +1,6 @@
 # Beer, cigarettes and dice
 
-Press **I** on deck or on the quay for the break menu, then a number key. It needs free hands, so not at the wheel, with a rod or while carrying something. The brands are made up.
+Press **I** on deck or on the quay for the break menu, then a number key. It needs free hands, so not at the wheel, with a rod, while carrying something, or at a [repair](Repairs.md). The brands are made up.
 
 | Key | What it does |
 | --- | --- |

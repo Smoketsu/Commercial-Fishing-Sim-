@@ -71,7 +71,7 @@ namespace Minnow
             if (k==null || local==null || !local.IsSpawned) return;
             if(ScreenState!=PortView.Sailing || menu || latest.RecoveryClock.Active || !Application.isFocused)
                 CancelPass();
-            if(ScreenState!=PortView.Sailing || menu) wheel=false;
+            if(ScreenState!=PortView.Sailing || menu){wheel=clearing=kneeling=false;aimedBolt=-1;} // Nobody keeps the hook or a bolt ashore.
             if(latest.RecoveryClock.Active)
             {
                 if(k.spaceKey.wasPressedThisFrame) SkipRecovery();
@@ -115,7 +115,7 @@ namespace Minnow
             if (self.Id==0) return;
             if(CheckChart(k,mouse,self))return;
             if(OrderInput(mouse,self)) {CancelPass();saleHeld=0;return;}
-            if (mouse!=null)
+            if(!ClearInput(self,k,mouse) && mouse!=null)
             {
                 Vector2 delta=mouse.delta.ReadValue()*sensitivity;
                 yaw=Mathf.Repeat(yaw+delta.x,360);
@@ -151,7 +151,7 @@ namespace Minnow
             }
             if(saleHeld>0 && board!=null && board.Tied && !k.hKey.isPressed)cancelledUntil=Time.unscaledTime+1;
             saleHeld=0;
-            if(!NetInput(self,k,mouse) && !HaulInput(self,k) && !LineInput(self,k,mouse) && !ShipInput(self,k) && !IceInput(self,k,mouse))
+            if(!clearing && !SealInput(self,mouse) && !NetInput(self,k,mouse) && !HaulInput(self,k) && !LineInput(self,k,mouse) && !ShipInput(self,k) && !IceInput(self,k,mouse))
             {
                 PassInput(self,k,mouse);
                 if(self.Mode==Mode.Ghost) EndGrip();
@@ -214,6 +214,7 @@ namespace Minnow
                 if (jump) cmd.Keys|=Buttons.Jump;
                 if (activeGesture!=0 && k.eKey.isPressed) cmd.Keys|=Buttons.Grip;
                 if (!raised && windRail<0 && activeGesture==0 && latest.Box.Owner!=Me && Mouse.current!=null && Mouse.current.leftButton.isPressed) cmd.Keys|=Buttons.Reel;
+                RepairCommand(latest.Get(Me),ref cmd);
             }
             jump=false;
             Stumble(ref cmd);
@@ -244,7 +245,7 @@ namespace Minnow
             var tilt=s.Local ? Quaternion.Slerp(horizon,f.Rotation.U(),HullTilt(s)) : Quaternion.identity;
             Vector3 up=s.Local ? f.Rotation.U()*Vector3.up : Vector3.up;
             bool standing=(s.Mode==Mode.Helm || s.Afoot) && s.Duck==0;
-            float target=standing ? Deck.Eye(view.heightTrial) : s.Height-.15f;
+            float target=clearing || kneeling ? KneelEye:standing ? Deck.Eye(view.heightTrial) : s.Height-.15f;
             eyeHeight=Mathf.MoveTowards(eyeHeight,target,Time.deltaTime*4.2f);
             eyes.transform.SetPositionAndRotation(s.World(f).U()+up*eyeHeight,tilt*Quaternion.Euler(pitch,yaw,0));
             FrameFishing(s);
@@ -352,7 +353,7 @@ namespace Minnow
             if(keyPage){KeyOptions();GUILayout.EndArea();return;}
             trialScroll=GUILayout.BeginScrollView(trialScroll);
             GUILayout.Label(latest.Pranks==0?"Rescues only":"Crew pranks on");
-            GUILayout.Label(Keys.Say("Tab  Trip summary     F3  Diagnostics\nWASD  Move     E  Use     Q  Brace     G  Put down\nR  Rod / fish / pack     LMB  Cast / strike / wind\nRMB  Ease     X  Cut     B  Bait / clear intake\nE  Take / leave helm     C  Camera     N  Monitor\nAt the wheel     Hold Space  Hard stop     X  Anchor\nLMB  Toss / hold to catch     E  Gloves\nMMB  Ping / hold for orders     V  Radio\nP  Pump     T  Patch     Q + T  Seal seam\nI  Take a break: beer, cigarette, dice     L  Rock paper scissors\nM  Tie / cast off     Hold H  Sell and end day"));
+            GUILayout.Label(Keys.Say("Tab  Trip summary     F3  Diagnostics\nWASD  Move     E  Use     Q  Brace     G  Put down\nR  Rod / fish / pack     LMB  Cast / strike / wind\nRMB  Ease     X  Cut     B  Bait / clear intake\nE  Take / leave helm     C  Camera     N  Monitor\nAt the wheel     Hold Space  Hard stop     X  Anchor\nLMB  Toss / hold to catch     E  Gloves\nMMB  Ping / hold for orders     V  Radio\nP  Pump     T  Patch     Leak  LMB  Tighten bolts, Q  Lean\nI  Take a break: beer, cigarette, dice     L  Rock paper scissors\nM  Tie / cast off     Hold H  Sell and end day"));
             if(Rigged==RailKit.Longline)
                 GUILayout.Label(Keys.Say("Longline     Hold LMB at a tub  Bait     E  Next step\nLMB  Run     Shift + LMB  Slow     RMB  Brake     R  Let out\nX  Emergency stop     Shift + X  Unlock cutting, then\nZ  Cut hook     Shift + Z  Cut line     Ctrl + Z  Abandon"+
                     (net.IsHost && company==null?"\nDelete  Hauler power on or off":"")));

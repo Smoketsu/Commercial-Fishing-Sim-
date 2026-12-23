@@ -1,0 +1,258 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using Box=Minnow.DeckLayout.Box;
+
+namespace Minnow
+{
+    // The player's side of the two repair games: pulling weed off the intake, and bolting a plate over a leak.
+    // The host decides everything in Core/Repairs.cs. This file reads the mouse and draws what the host sent back.
+    public sealed partial class SeaTrial
+    {
+        bool clearing;          // This player has the hook on the intake.
+        float hook;             // Where the hook points, 0 to Weed.Steps. Kept here so it follows the mouse without delay.
+        int seenClear;          // Instruments.Clear in the last frame, to notice a strand coming out or the hook slipping.
+        float movedAt;          // When the strand last moved, to tell a stuck one.
+        int nudge;              // After a slip: the way to turn, -1 left or 1 right. 0 before the first slip on a strand.
+        string letGo;           // Why the player must release the button before pulling again, or null.
+        int aimedBolt=-1;       // Bolt the player looks at, or -1.
+        bool kneeling;          // The view is down at the plate, where the bolts are easy to tell apart.
+        const float KneelEye=.98f; // Eye height at either game, metres above the deck. Only the view drops, not the body.
+        readonly float[] hung=new float[2]; // How far each side's plate has swung into place, 0 to 1.
+        Texture2D hookArc;      // The half circle the hook turns through.
+        readonly Texture2D[] boltRings=new Texture2D[Plate.Tight+1]; // A bolt's ring at each tightness.
+
+        void PrepareRepairs()
+        {
+            hookArc=BakeDial(RepairDial.Width,RepairDial.Height,RepairDial.Arc);
+            for(int n=0;n<boltRings.Length;n++)boltRings[n]=BakeDial(RepairDial.Ring,RepairDial.Ring,RepairDial.Bolt(n));
+        }
+        void DisposeRepairs()
+        {
+            Destroy(hookArc);
+            foreach(var ring in boltRings)Destroy(ring);
+        }
+        bool RepairFree(Sailor s)=>s.Mode==Mode.Deck && !CrewRules.Rescue(Focus(s)) &&
+            DeckDisplay.Free(s,latest.Fishing,latest.Box.Owner,latest.Line.User);
+        // Whether this player could work the intake now.
+        bool CanClear(Sailor s)
+        {
+            var p=latest.Panel;
+            return p.Blocked!=0 && latest.Hatch!=0 && Danger.AtLocker(s.Pos) && RepairFree(s) &&
+                (p.Engineer==0 || latest.At(p.Engineer-1).Id==Me);
+        }
+        // The leaking side this player can work at now, or 0. A plate that hangs there needs no patch in hand.
+        int SealSide(Sailor s)
+        {
+            int side=Danger.Nearby(s.Pos);
+            return side!=0 && latest.Risk.Water.Open(side) && (s.Patch!=0 || latest.Panel.Plate(side)!=0) && RepairFree(s)?side:0;
+        }
+
+        // True while the hook has the mouse, so the view stays on the strainer.
+        bool ClearInput(Sailor self,Keyboard k,Mouse mouse)
+        {
+            if(!clearing)
+            {
+                if(mouse==null || !k.bKey.wasPressedThisFrame || !CanClear(self))return false;
+                clearing=true;hook=Weed.Steps/2;nudge=0;letGo=null;seenClear=latest.Panel.Clear;movedAt=Time.unscaledTime;
+                return true;
+            }
+            bool leave=k.bKey.wasPressedThisFrame || k.eKey.wasPressedThisFrame || k.gKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame ||
+                k.wKey.isPressed || k.aKey.isPressed || k.sKey.isPressed || k.dKey.isPressed;
+            if(mouse==null || leave || !CanClear(self)){clearing=false;return leave;}
+            hook=Mathf.Clamp(hook+mouse.delta.ReadValue().x*sensitivity*.5f,0,Weed.Steps);
+            // Ease the view onto the strainer.
+            var to=Quaternion.Inverse(view.hull.rotation)*(service.Root.TransformPoint(0,.026f,0)-eyes.transform.position);
+            float flat=new Vector2(to.x,to.z).magnitude,ease=1-Mathf.Exp(-9*Time.deltaTime);
+            if(flat>.15f)yaw=Mathf.Repeat(Mathf.LerpAngle(yaw,Mathf.Atan2(to.x,to.z)*Mathf.Rad2Deg,ease),360);
+            pitch=Mathf.Lerp(pitch,Mathf.Clamp(Mathf.Atan2(-to.y,flat)*Mathf.Rad2Deg,-83,83),ease);
+            int now=latest.Panel.Clear,strand=Weed.Strand(now); // now: progress. strand: strands already out.
+            bool pulling=mouse.leftButton.isPressed;
+            if(now>seenClear)movedAt=Time.unscaledTime;
+            if(strand!=Weed.Strand(seenClear)){nudge=0;if(pulling)letGo="Strand out";}
+            else if(pulling && Weed.Pull(now)==0 && Weed.Pull(seenClear)>0)
+            {
+                letGo="Hook slipped";
+                nudge=Weed.Give(latest.Panel.Blocked,strand)<hook?-1:1;
+            }
+            if(!pulling){letGo=null;movedAt=Time.unscaledTime;}
+            seenClear=now;
+            return true;
+        }
+        // Finds the bolt the player looks at. True while the button works the plate, so it does nothing else.
+        bool SealInput(Sailor self,Mouse mouse)
+        {
+            int side=SealSide(self);
+            if(side==0 || latest.Panel.Plate(side)==0 || !plates[side-1]){aimedBolt=-1;kneeling=false;return side!=0 && mouse!=null && mouse.leftButton.isPressed;}
+            // Kneel once the player stops and looks at the plate. The looser second limit keeps it from flickering.
+            float toward=Vector3.Dot(eyes.transform.forward,(plates[side-1].position-eyes.transform.position).normalized);
+            kneeling=Fishery.Flat(self.Velocity).Length()<1 && toward>(kneeling?.5f:.75f);
+            int best=-1;float score=.9f; // score: cosine of the angle off the middle of the view.
+            for(int b=0;b<Plate.Bolts;b++)
+            {
+                var to=BoltHead(side,b)-eyes.transform.position;
+                float value=Vector3.Dot(eyes.transform.forward,to.normalized)+(b==aimedBolt?.002f:0); // The current one wins a close call.
+                if(value>score){score=value;best=b;}
+            }
+            aimedBolt=best;
+            return mouse!=null && mouse.leftButton.isPressed;
+        }
+        // Adds the repair games to this tick's input. cmd: the input so far.
+        void RepairCommand(Sailor self,ref Command cmd)
+        {
+            bool pull=Mouse.current!=null && Mouse.current.leftButton.isPressed;
+            if(clearing)
+            {
+                cmd.Panel=(byte)(Weed.Hook+Mathf.RoundToInt(hook));
+                cmd.X=cmd.Z=0;cmd.Keys=pull?Buttons.Work:0;
+                return;
+            }
+            if(SealSide(self)==0)return;
+            cmd.Panel=(byte)(aimedBolt<0?0:Plate.First+aimedBolt);
+            cmd.Keys&=~Buttons.Reel;
+            if(pull)cmd.Keys|=Buttons.Work;
+        }
+
+        // Where bolt b sits on the plate model, metres from the plate's middle. Matches Tools/Engineering/models.py.
+        static Vector3 BoltSpot(int b)=>new Vector3(b%2==0?-.165f:.165f,b<2?.1f:-.1f,-.036f);
+        // side: 1 port, 2 starboard. Where the head of bolt b is now, in the world. It moves in as the bolt tightens.
+        Vector3 BoltHead(int side,int b)=>plates[side-1].Find(boltNames[b]).TransformPoint(0,0,-.03f);
+        // side: 1 port, 2 starboard. plate: its byte. done: sealed for good.
+        void PlateView(int side,int plate,bool done)
+        {
+            int i=side-1;float sign=side==1?-1:1;
+            var root=plates[i];
+            hung[i]=done?1:Mathf.MoveTowards(hung[i],1,Time.deltaTime*3);
+            float sum=0,pitchOff=0,yawOff=0; // sum: total tightness. The others: how much further in the top and the left are.
+            for(int b=0;b<Plate.Bolts;b++)
+            {
+                int level=done?Plate.Tight:Plate.Level(plate,b);
+                bool mine=!done && b==aimedBolt && latest.Get(Me).Repair>0 && SealSide(latest.Get(Me))==side;
+                float turn=level+(mine?latest.Get(Me).Repair/(float)Plate.Turn:0);
+                sum+=turn;pitchOff+=b<2?turn:-turn;yawOff+=b%2==0?turn:-turn;
+                var bolt=root.Find(boltNames[b]);
+                bolt.localPosition=BoltSpot(b)+Vector3.back*(.015f*(Plate.Tight-turn));
+                bolt.localRotation=Quaternion.Euler(0,0,-170*turn);
+                if(mine)root.Find("wrench").SetLocalPositionAndRotation(BoltSpot(b)+Vector3.back*(.02f+.015f*(Plate.Tight-turn)),
+                    Quaternion.Euler(0,0,60-120*(turn-level)));
+            }
+            var self=latest.Get(Me);
+            root.Find("wrench").gameObject.SetActive(!done && self.Repair>0 && aimedBolt>=0 && SealSide(self)==side);
+            bool surge=Plate.Surging(latest.Risk.Until);
+            float shake=done?0:(surge?1.6f:.35f)*(1-sum/8)*Mathf.Sin(Time.time*47);
+            root.localRotation=Quaternion.Euler(0,sign*90,0)*Quaternion.Euler(pitchOff*1.1f+shake,-yawOff*1.1f,0);
+            root.localPosition=SeamPlate(side)+Vector3.down*(.39f*(1-hung[i]))+Vector3.left*(sign*.004f*(8-sum));
+            var jet=root.Find("jet");
+            jet.gameObject.SetActive(!done && hung[i]>=1);
+            jet.localScale=Vector3.one*((surge?1.12f:.98f)-.012f*sum+.03f*Mathf.Sin(Time.time*39));
+        }
+        static readonly string[] boltNames={"bolt0","bolt1","bolt2","bolt3"};
+        // p: the engine panel to show.
+        void StrainerView(Instruments p)
+        {
+            for(int n=0;n<Weed.Strands;n++)
+            {
+                int out_=Weed.Strand(p.Clear);                             // Strands already pulled out.
+                float pull=n==out_?Weed.Pull(p.Clear)/(float)Weed.Full:0; // How far this one has come.
+                service.Show(strandNames[n],p.Blocked!=0 && n>=out_);
+                var strand=service[strandNames[n]];
+                strand.localPosition=new Vector3(0,.026f,-.03f-.11f*pull);
+                strand.localScale=new Vector3(1-.25f*pull,1-.25f*pull,1+2*pull);
+            }
+            service.Show("hook",clearing);
+            if(!clearing)return;
+            // The hook's middle points up on the screen. The Tin Minnow's strainer lies flat, so there that is where the player faces.
+            float up=Deck.Big?0:yaw;
+            float lift=Weed.Pull(p.Clear)/(float)Weed.Full;
+            service["hook"].localPosition=new Vector3(0,.026f,-.05f-.08f*lift);
+            service["hook"].localRotation=Quaternion.Euler(0,0,-up-(hook-Weed.Steps/2)*3);
+        }
+        static readonly string[] strandNames={"weed0","weed1","weed2"};
+
+        // The prompt for either game, or null when this player is at neither. fill: how full the prompt's bar is, or -1.
+        string RepairHint(Sailor self,out float fill)
+        {
+            fill=-1;
+            if(clearing)
+            {
+                if(letGo!=null)return "Release LMB  "+letGo;
+                return Time.unscaledTime-movedAt>.25f && Weed.Pull(latest.Panel.Clear)>0?"Stuck. Turn the hook":"Hold LMB  Pull     Mouse  Turn hook";
+            }
+            int side=SealSide(self);
+            if(side==0)return null;
+            int plate=latest.Panel.Plate(side),phase=Plate.Phase(latest.Risk.Until);
+            if(plate==0)return "LMB  Hang plate";
+            // Stop a little after the shove, so that nobody lets go too early.
+            if(phase>=Plate.Surge-Plate.Kick-5 && phase<Plate.Surge+Plate.Warn)
+            {
+                fill=1-(phase-(Plate.Surge-Plate.Kick-5))/(float)(Plate.Warn+Plate.Kick+5);
+                return "Hold Q  Lean on the plate";
+            }
+            if(aimedBolt<0)return "Look at a bolt";
+            if(!Plate.Turns(plate,aimedBolt))return "Snug. Try another bolt";
+            fill=self.Repair/(float)Plate.Turn;
+            return "Hold LMB  Tighten";
+        }
+        // w, h: the screen in HUD units.
+        void DrawRepairs(Sailor self,float w,float h)
+        {
+            if(clearing)DrawHook(w,h);
+            int side=SealSide(self);
+            if(side!=0 && plates[side-1] && latest.Panel.Plate(side)!=0)DrawBolts(side);
+        }
+        void DrawHook(float w,float h)
+        {
+            var p=latest.Panel;
+            float x=w/2,y=h/2; // The half circle's centre: the strainer is in the middle of the view.
+            GUI.DrawTexture(new Rect(x-RepairDial.Width/2,y-RepairDial.Height+10,RepairDial.Width,RepairDial.Height),hookArc);
+            float pull=Weed.Pull(p.Clear)/(float)Weed.Full;
+            var tint=pull<.4f?signalRed:pull<.75f?honey:seaGlass; // The further it comes, the closer the hook is.
+            var old=GUI.matrix;
+            // The needle's art points right. Step 0 is left, so half a turn back.
+            GUI.matrix=old*Matrix4x4.TRS(new Vector3(x,y,0),Quaternion.Euler(0,0,hook*3-180),Vector3.one);
+            GUI.color=pull>0?tint:Color.white;
+            GUI.DrawTexture(new Rect(RepairDial.Radius-46,-FightDial.NeedleHeight/2,FightDial.NeedleWidth,FightDial.NeedleHeight),dialNeedle);
+            GUI.color=Color.white;GUI.matrix=old;
+            if(nudge!=0)
+                GUI.DrawTextureWithTexCoords(new Rect(x+nudge*(RepairDial.Radius+44)-FightDial.ArrowWidth/2,y-FightDial.ArrowHeight-10,
+                    FightDial.ArrowWidth,FightDial.ArrowHeight),brightArrow,nudge<0?new Rect(1,0,-1,1):new Rect(0,0,1,1));
+            Solid(x-90,y+62,180,14,deep);Solid(x-88,y+64,176*pull,10,tint);
+            for(int n=0;n<Weed.Strands;n++)
+            {
+                Solid(x-46+n*32,y+84,28,14,deep);
+                Solid(x-44+n*32,y+86,24,10,n<Weed.Strand(p.Clear)?seaGlass:new Color(1,1,1,.25f));
+            }
+        }
+        // side: 1 port, 2 starboard.
+        void DrawBolts(int side)
+        {
+            int plate=latest.Panel.Plate(side);
+            for(int b=0;b<Plate.Bolts;b++)
+            {
+                var at=eyes.WorldToScreenPoint(BoltHead(side,b));
+                if(at.z<=.05f)continue;
+                float size=RepairDial.Ring*(b==aimedBolt?1.35f:1);
+                float x=at.x/GUI.matrix.m00,y=layout.Height-at.y/GUI.matrix.m11;
+                GUI.color=Plate.Turns(plate,b) || Plate.Level(plate,b)==Plate.Tight?Color.white:new Color(1,1,1,.45f);
+                GUI.DrawTexture(new Rect(x-size/2,y-size/2,size,size),boltRings[Plate.Level(plate,b)]);
+                GUI.color=Color.white;
+            }
+        }
+        // Sounds and captions for what changed. n: the newer snapshot.
+        void RepairSounds(Snapshot n)
+        {
+            var was=latest.Panel;var now=n.Panel;
+            if(was.Blocked!=0 && now.Blocked==was.Blocked)
+            {
+                int left=Weed.Strands-Weed.Strand(now.Clear);
+                if(Weed.Strand(now.Clear)>Weed.Strand(was.Clear))Spot("Shift",Deck.Hatch,.5f,Bus.Gear,left==1?"One strand left":left+" strands left");
+            }
+            for(int side=1;side<=2;side++)
+            {
+                int a=was.Plate(side),b=now.Plate(side);
+                if(a==b || !n.Risk.Water.Open(side))continue;
+                if(b>a)Spot("Latch",Danger.Seam(side),.5f);
+                else if(b!=0)Spot("Shift",Danger.Seam(side),.6f,Bus.Gear,"Plate kicked. Lean on it");
+            }
+        }
+    }
+}

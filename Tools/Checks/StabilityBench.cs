@@ -68,9 +68,11 @@ static class StabilityBench
                     w.Fishing.Hold.FrozenCents=w.Fishing.Hold.CurrentCents;
                     w.Fishing.Hold.Latch();
                 }
-                if(t==5000) {Need(w.Readings.Red==1,"Expected redline");w.Throttle=0;cmd[0].Panel=2;}
-                if(t==5300) {Need(w.Readings.Blocked==0 && w.Readings.Red==0,"Intake");cmd[0].Panel=1;}
+                if(t==12100) {Need(w.Readings.Red==1,"Expected redline");w.Throttle=0;}
+                if(t>=12100 && t<12400 && w.Readings.Blocked!=0) RepairHand.Clear(ref cmd[0],w);
+                if(t==12400) {Need(w.Readings.Blocked==0 && w.Readings.Red==0,"Intake");cmd[0]=new Command{Keys=Buttons.Brace,Panel=1};}
                 w.Tick(cmd,f,f,sea);
+                if(flood && w.Risk.Spent) w.Risk.Water.Holes=1; // A stopped boat rides the squall out dry, so spring a seam for the loss.
                 fault=w.Risk.End!=Loss.None;
                 Need(!p.Tick(w.Fishing,w.Risk.End),"Unexpected commit");
                 if(fault) break;

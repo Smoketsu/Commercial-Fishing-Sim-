@@ -64,7 +64,7 @@ namespace Minnow
             }
             Active=this;Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
             Application.runInBackground=true;
-            PrepareDial();PrepareGlyphs();PrepareKeys();
+            PrepareDial();PrepareRepairs();PrepareGlyphs();PrepareKeys();
             Time.fixedDeltaTime=Motor.Dt;
             net.NetworkConfig.ProtocolVersion=Protocol;
             net.NetworkConfig.ConnectionApproval=true;
@@ -99,7 +99,7 @@ namespace Minnow
             ResetComms();
             ClearPresence();DisposeSpray();
             if(rainMesh) Destroy(rainMesh);
-            DisposeDial();DisposeGlyphs();DisposeMenu();
+            DisposeDial();DisposeRepairs();DisposeGlyphs();DisposeMenu();
             if (net!=null) net.OnClientDisconnectCallback-=Disconnected;
             Unlock();
         }
