@@ -42,13 +42,15 @@ namespace Minnow
         // View and comfort choices, shared by the F1 menu and the main menu's settings.
         void ComfortOptions()
         {
-            SetGuide(GUILayout.Toggle(guideOn,"Tips"));
-            compact=GUILayout.Toggle(compact,"Compact helm instruments");
-            showSonar=GUILayout.Toggle(showSonar,"Sonar at the wheel");
-            fov=Slider("Field of view",fov,55,105);
+            MenuLook.Title("View");
+            SetGuide(MenuLook.Switch(guideOn,"Tips"));
+            compact=MenuLook.Switch(compact,"Small instruments at the wheel");
+            showSonar=MenuLook.Switch(showSonar,"Sonar at the wheel");
             FishingFocusOption();
-            sensitivity=Slider("Mouse sensitivity",sensitivity,.025f,.45f);
-            roll=Slider("Hull tilt influence",roll,0,1);
+            fov=MenuLook.Slide("Field of view",fov,55,105,Mathf.RoundToInt(fov)+"°");
+            sensitivity=MenuLook.Slide("Mouse speed",sensitivity,.025f,.45f);
+            MenuLook.Title("Motion");
+            roll=MenuLook.Slide("Tilt with the boat",roll,0,1);
             PresenceMenu();
         }
         void Update()
@@ -103,10 +105,7 @@ namespace Minnow
                 menu=!menu;
                 captionEnd=0;
                 if (menu) {chartOpen=chartWanted=false;movingNode=-1;wheel=false;EndGrip();CancelPass();Unlock();}
-                else
-                {
-                    keyPage=false;Keys.Forget();SaveComfort();Lock();
-                }
+                else ClosePause();
                 return;
             }
             if (k.f3Key.wasPressedThisFrame) stats=!stats;
@@ -272,11 +271,6 @@ namespace Minnow
             }
             ocean.Set(index,1,index);
         }
-        static float Slider(string label,float n,float min,float max)
-        {
-            GUILayout.Label(label+"   "+n.ToString("0.00"));
-            return GUILayout.HorizontalSlider(n,min,max);
-        }
         void OnGUI()
         {
             GUI.matrix=Matrix4x4.Scale(Vector3.one*Mathf.Min(Screen.width/1120f,Mathf.Clamp(Screen.height/850f,.65f,1.7f)));
@@ -285,8 +279,9 @@ namespace Minnow
             if(latest.RecoveryClock.Active) {RecoveryHud(width,height);return;}
             if(ScreenState==PortView.Waiting)
             {
-                if(GUI.Button(new Rect(width/2-90,height/2,180,30),"Disconnect")) net.Shutdown();
-                GUI.Box(new Rect(width/2-150,height/2-38,300,32),"Synchronizing crew and day…");
+                MenuLook.Box(new Rect(width/2-190,height/2-70,380,140),MenuLook.Panel);
+                MenuLook.Head(new Rect(width/2-170,height/2-58,340,50),"Joining the crew...",28,MenuLook.Cream,TextAnchor.MiddleCenter);
+                if(MenuLook.Board(new Rect(width/2-90,height/2+6,180,46),"LEAVE",MenuLook.Red))net.Shutdown();
                 return;
             }
             if(AtPier)
@@ -294,7 +289,7 @@ namespace Minnow
                 if(reviewing)
                 {
                     PaintPlot();
-                    if(GUI.Button(new Rect(width/2-78,height-27,156,25),"Close chart    Esc"))reviewing=false;
+                    if(MenuLook.Board(new Rect(width/2-110,height-46,220,40),"CLOSE CHART  (ESC)",MenuLook.Teal,17))reviewing=false;
                 }
                 else if(Walking)QuayHud();
                 else Desk();
@@ -336,94 +331,7 @@ namespace Minnow
                     $"Spray and prints {effectCount}    Entries {WaterEntries}");
             }
             if(!menu)return;
-            GUILayout.BeginArea(new Rect(width-365,20,345,Mathf.Min(740,height-28)),GUI.skin.box);
-            GUILayout.Label("<b>SEA TRIALS     /     F1 to resume</b>");
-            JoinCodeRow();
-            if(GUILayout.Button(deckOptions ? "Back to trial controls":"HUD, captions and sound mix")){deckOptions=!deckOptions;voiceSettings=false;Keys.Forget();}
-            if(deckOptions){DeckOptions();GUILayout.EndArea();return;}
-            if(GUILayout.Button(voiceSettings ? "Back to trial controls":"Crew voice and per-player volume")){voiceSettings=!voiceSettings;Keys.Forget();}
-            if(voiceSettings)
-            {
-                VoiceControls();
-                GUILayout.Label(Keys.Say("Voices fade with distance, up to 18 m. Hold V for crew radio. Close this menu to speak."));
-                if(GUILayout.Button("Disconnect")) net.Shutdown();
-                GUILayout.EndArea();return;
-            }
-            if(GUILayout.Button(keyPage ? "Back to trial controls":"Change keys")){keyPage=!keyPage;Keys.Forget();}
-            if(keyPage){KeyOptions();GUILayout.EndArea();return;}
-            trialScroll=GUILayout.BeginScrollView(trialScroll);
-            GUILayout.Label(latest.Pranks==0?"Rescues only":"Crew pranks on");
-            GUILayout.Label(Keys.Say("Tab  Trip summary     F3  Diagnostics\nWASD  Move     E  Use     Q  Brace     G  Put down\nR  Rod / fish / pack     LMB  Cast / strike / wind\nRMB  Ease     X  Cut     B  Bait / clear intake\nE  Take / leave helm     C  Camera     N  Monitor\nAt the wheel     Hold Space  Hard stop     X  Anchor\nLMB  Toss / hold to catch     E  Gloves\nMMB  Ping / hold for orders     V  Radio\nP  Pump     T  Patch     Leak  LMB  Tighten bolts, Q  Lean\nI  Take a break: beer, cigarette, dice     L  Rock paper scissors\nM  Tie / cast off     Hold H  Sell and end day"));
-            if(Rigged==RailKit.Longline)
-                GUILayout.Label(Keys.Say("Longline     Hold LMB at a tub  Bait     E  Next step\nLMB  Run     Shift + LMB  Slow     RMB  Brake     R  Let out\nX  Emergency stop     Shift + X  Unlock cutting, then\nZ  Cut hook     Shift + Z  Cut line     Ctrl + Z  Abandon"+
-                    (net.IsHost && company==null?"\nDelete  Hauler power on or off":"")));
-            if(Deck.Boat==Boat.Northbound)
-                GUILayout.Label(Keys.Say("Northbound     E  Use a station     G  Put a basket down\nPots  Stop under 3 kn. LMB  Winch and brake     RMB  Guide, hook and pull\nOne person can work both from either pot station\nSort at the table, lower through the intake, set in a well, latch"));
-            if(Deck.Boat==Boat.BlueHeron)
-                GUILayout.Label(Keys.Say("Blue Heron     E  Use a station     R  Open or latch a rack\nG  Put a crate down     Q + walk  Push loose crates\nNet  Stop beside a school, shoot, then haul under 3 kn\nSort, cut and pack to port, feed the chute, stow below, latch"));
-
-            if(NetFishing)
-                GUILayout.Label(Keys.Say("Net     E at the lever  Take winch, hook marker     LMB  Pay out\nShift + LMB  Close the bottom, then haul     RMB  Brake     X  Stop\nAt the well     E  Scoop, tip     R  Take fish     G  Put down"+
-                    (net.IsHost && company==null?"\nDelete  Winch power on or off":"")));
-            if(IceNow!=null)
-                GUILayout.Label(Keys.Say("Ice     At the tool rack  E  Take mallet     R  Take pusher\nHold LMB  Swing or push     G  Put down\nLand to windward stops the spray"));
-            ComfortOptions();
-            view.heightTrial=GUILayout.Toolbar(view.heightTrial,new[]{"Short","Average","Tall"});
-            if(board==null && net.IsHost)GUILayout.Label("Insert  Power trial     Home  Warm intake     End  Jam cutter");
-            if(Powered)GUILayout.Label(Keys.Say("Aim + U  Use    Y  Select    J  Release    K  Stop    P  Board pump"));
-            if (board==null && GUILayout.Button("Go overboard    F6")) local.UseRpc(ActionKey.Overboard);
-            if (board==null && GUILayout.Button("Respawn aboard    F7")) local.UseRpc(ActionKey.Respawn);
-            if (net.IsHost && company==null)
-            {
-                if (net.ConnectedClientsIds.Count==1)
-                    GUILayout.Label("Solo    F10  Practice mate    F11  Catch drill");
-                if(GUILayout.Button("F2   Sinking and tow")) ReturnDrill(ReturnKind.Sinking);
-                GUILayout.BeginHorizontal();
-                if(GUILayout.Button("Moving front")) Drill(false,true);
-                if(GUILayout.Button("F4   Squall drill")) Drill(false);
-                if(GUILayout.Button("F5   Two leaks")) Drill(true);
-                GUILayout.EndHorizontal();
-                bool enabledPranks=GUILayout.Toggle(sim.Pranks,"Allow crew pranks");
-                if (enabledPranks!=sim.Pranks)
-                {
-                    allowPranks=enabledPranks;
-                    sim.SetPranks(allowPranks);
-                    PlayerPrefs.SetInt("minnow.pranks",allowPranks ? 1 : 0);
-                }
-                GUILayout.Space(8);
-                if(net.ConnectedClientsIds.Count==1 && ocean.contact)
-                {
-                    if(GUILayout.Button("Ocean comparison   /   "+oceanNames[oceanMode]+"   >"))
-                        SetOceanMode((oceanMode+1)%oceanNames.Length);
-                }
-                else GUILayout.Label("HOST     /     Ocean and vessel");
-                GUILayout.BeginHorizontal();
-                if (GUILayout.Button("1   Calm")) Preset(0);
-                if (GUILayout.Button("2   Swell")) Preset(1);
-                if (GUILayout.Button("3   Storm")) Preset(2);
-                GUILayout.EndHorizontal();
-                float gain=Slider("Wave multiplier",ocean.Gain,.1f,1.35f);
-                int weather=GUILayout.Toolbar(ocean.Weather,new[]{"Clear","Overcast","Fog"});
-                if(!sim.Risk.Spatial)ocean.Set(ocean.SeaState,gain,weather);
-                sim.Throttle=Slider("Throttle",sim.Throttle,-.55f,1);
-                GUILayout.BeginHorizontal();
-                if (GUILayout.Button("Neutral")) sim.Throttle=0;
-                if (GUILayout.Button("Stop motion")) {vessel.body.linearVelocity=Vector3.zero;sim.Throttle=0;}
-                GUILayout.EndHorizontal();
-                GUILayout.Label("Test weight   /   occupied slots block moves");
-                GUILayout.BeginHorizontal();
-                if (GUILayout.Button("Port")) sim.Shift(-1,vessel.Pose);
-                if (GUILayout.Button("Unload")) sim.Shift(0,vessel.Pose);
-                if (GUILayout.Button("Starboard")) sim.Shift(1,vessel.Pose);
-                GUILayout.EndHorizontal();
-                if (GUILayout.Button("Return tote to starboard    F9")) sim.Box.Restore();
-                if (GUILayout.Button("Reset hull and crew    F8")) ResetTrial();
-            }
-            GUILayout.Space(8);
-            if (GUILayout.Button("Disconnect")) net.Shutdown();
-            GUILayout.EndScrollView();
-            GUILayout.EndArea();
+            PauseMenu();
         }
-        Vector2 trialScroll;
     }
 }

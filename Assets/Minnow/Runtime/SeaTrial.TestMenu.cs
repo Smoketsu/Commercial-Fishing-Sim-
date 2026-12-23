@@ -24,7 +24,7 @@ namespace Minnow
         public sealed class TestMenu : MonoBehaviour
         {
             internal SeaTrial trial;     // The game this menu belongs to.
-            bool open;                   // Panel unfolded at the pier. At sea it follows the F1 menu instead.
+            bool open;                   // Panel unfolded. At sea it shows only while the F1 menu is up.
             string note="";              // Result of the last button, shown at the top of the panel.
             int contract=1,day=1;        // Day picked on the panel, not yet applied.
             Vector2 scroll;              // Panel scroll position.
@@ -47,9 +47,10 @@ namespace Minnow
                 if(!Allowed || trial.latest.RecoveryClock.Active)return;
                 if(trial.Walking)return;
                 bool pier=trial.AtPier; // In port with the desk on screen. Otherwise at sea.
-                if(pier && !trial.reviewing && GUI.Button(new Rect(8,20,146,28),open?"Close test tools":"Open test tools"))open=!open;
-                if(pier?open && !trial.reviewing:trial.menu)
-                    Panel(new Rect(8,pier?52:20,292,Mathf.Min(660,height-(pier?64:32))),pier);
+                if(pier?trial.reviewing:!trial.menu)return;
+                float top=pier?66:20;   // Under the tabs of the desk.
+                if(GUI.Button(new Rect(8,top,146,28),open?"Close test tools":"Open test tools"))open=!open;
+                if(open)Panel(new Rect(8,top+32,292,Mathf.Min(660,height-top-44)),pier);
             }
             void Strip(float width)
             {

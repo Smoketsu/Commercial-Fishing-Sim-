@@ -23,7 +23,7 @@ namespace Minnow
         int chosen=-1;                                      // Board under the pointer or picked with the arrow keys. -1: none.
         Vector2 pointer;                                    // Where the mouse was last, so arrow keys are not overruled by a still mouse.
         int menuFrame=-10;                                  // Last frame the menu was drawn.
-        bool keyPage;                                       // The F1 menu shows the keys.
+        bool keyPage;                                       // The F1 menu shows the list to change keys.
         bool wantOnline;                                    // Host with a join code. The real switch, online, is set only when hosting.
         Action pending;float pendingAt;                     // What a clicked board starts, and when, so the bell is heard first.
         readonly List<Saved> saves=new List<Saved>();       // Newest first.
@@ -365,7 +365,7 @@ namespace Minnow
                 case Page.Settings:
                     if(tab==0)KeyOptions();
                     else if(tab==1){panelScroll=GUILayout.BeginScrollView(panelScroll);ComfortOptions();GUILayout.EndScrollView();}
-                    else {DeckOptions();GUILayout.Label("Microphone and crew volume are in the F1 menu during a trip.");}
+                    else DeckOptions();
                     break;
             }
             if(menuPage!=Page.Settings)GUILayout.EndScrollView();
@@ -439,21 +439,22 @@ namespace Minnow
         void KeyOptions()
         {
             Keys.Shown();
-            GUILayout.Label(Keys.Waiting!=null?"<b>Press the new key.</b> Esc keeps the old one.":
-                Keys.Note!=""?Keys.Note:"Click a key to change it. If the new one is taken, the two trade places.");
+            string note=Keys.Waiting!=null?"Press the new key. Esc keeps the old one.":Keys.Note; // What is asked, or came of the last change.
+            var line=GUILayoutUtility.GetRect(60,30,GUILayout.ExpandWidth(true));
+            if(note!="")MenuLook.Say(line,note,MenuLook.Gold,17,TextAnchor.MiddleLeft);
             keyScroll=GUILayout.BeginScrollView(keyScroll);
             foreach(var row in KeyMap.Rows)
             {
-                GUILayout.BeginHorizontal();
-                GUILayout.Label(row.Job);
-                if(GUILayout.Button(Keys.Waiting==row.Name?"...":Keys.For(row.Name),GUILayout.Width(110))){if(local==null)Ding();Keys.Ask(row.Name);GUIUtility.keyboardControl=0;}
-                GUILayout.EndHorizontal();
+                var at=GUILayoutUtility.GetRect(60,42,GUILayout.ExpandWidth(true));
+                MenuLook.Say(new Rect(at.x,at.y,at.width-140,38),row.Job,MenuLook.Cream,17,TextAnchor.MiddleLeft);
+                if(!MenuLook.Board(new Rect(at.xMax-132,at.y+1,122,36),Keys.Waiting==row.Name?"...":Keys.For(row.Name),Keys.Waiting==row.Name?MenuLook.Orange:MenuLook.Teal,18))continue;
+                if(local==null)Ding();
+                Keys.Ask(row.Name);GUIUtility.keyboardControl=0;
             }
             GUILayout.EndScrollView();
             bool was=GUI.enabled;GUI.enabled=was && Keys.Changed;
-            if(GUILayout.Button("Back to the standard keys")){if(local==null)Ding();Keys.Reset();}
+            if(MenuLook.Board("STANDARD KEYS")){if(local==null)Ding();Keys.Reset();}
             GUI.enabled=was;
-            GUILayout.Label("The mouse, Esc, F1 to F11 and 1 to 3 stay as they are.");
         }
 
         // Makes the panel's look from Unity's own skin on first use. Only works inside OnGUI.
