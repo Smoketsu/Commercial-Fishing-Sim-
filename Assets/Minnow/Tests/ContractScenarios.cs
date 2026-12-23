@@ -151,6 +151,63 @@ namespace Minnow
                 }
             }
         }
+        // The White Shelf: a way to every ground with room for the Northbound, and shores that stop everybody.
+        static void WhiteShelfWater()
+        {
+            var map=WhiteShelf.Map;
+            try
+            {
+                Region.Use(RegionId.WhiteShelf);
+                Check(Region.Now.Code==WhiteShelf.Id && !Region.Now.Open && Region.Now.From==5 && (byte)RegionId.WhiteShelf==4,"region row");
+                Check(Soundings.Depth(Harbor.Berth)>4 && !Region.Shoal(Harbor.Berth) && map.Clearance(Harbor.Berth)>10,"berth");
+                foreach(var land in map.Land)WalkShore(map.Clearance,land);
+                foreach(var stack in map.Stacks)SailAt(map.Clearance,map.Bare,stack.Point-Soundings.Unit(0)*(stack.Radius+90),stack.Point);
+                foreach(var goal in new[]{ChartedWater.P(655,800),ChartedWater.P(900,-50),ChartedWater.P(900,1400),ChartedWater.P(2200,800)})
+                    SailAt(map.Clearance,map.Bare,ChartedWater.P(900,480),goal);
+                // room: water to keep around a leg, metres. The Northbound's farthest corner is 17.6 m from her middle.
+                bool Way(V p,float room)
+                {
+                    V quay=ChartedWater.P(270,300); // Clear of the pier, so the leg can keep more room than the berth has.
+                    if(map.Leg(quay,p,room))return true;
+                    for(int e=100;e<1900;e+=50)for(int n=100;n<1400;n+=50)
+                    {V via=ChartedWater.P(e,n);if(map.Leg(quay,via,room) && map.Leg(via,p,room))return true;}
+                    return false;
+                }
+                Check(CrabGround.All==WhiteShelf.Crab && CrabGround.All.Length==new NorthboundShip().Stock.Length,"crab grounds");
+                foreach(var g in CrabGround.All)
+                    Check(Soundings.Suitable(g.Point,CrabGround.Radius) && Soundings.Depth(g.Point)>18 && Way(g.Point,18) &&
+                        V.Distance(g.Point,WhiteShelf.Lantern)>WhiteShelf.LanternRoom+CrabGround.Radius,"no crab at "+g.Name);
+                foreach(var b in map.Banks)Check(map.Clearance(b.Point)>30 && map.Depth(b.Point)>10 && Way(b.Point,6.3f),"no way to "+b.Name);
+                Check(map.Clearance(WhiteShelf.Lantern)>WhiteShelf.LanternRoom,"room for the light");
+                var w=new Watch();w.StartTrip(5);w.EnableGrounds(5);
+                Check(w.Grounds.Groups.Length==1+map.Banks.Length && w.Grounds.Patch(w.Grounds.Groups[1].Center)==1,"schools");
+                // The same scenery checks as Needle Sound's, with the scanned rock. Unity and Tools/Checks both run from the folder that holds Assets.
+                var raw=System.IO.File.ReadAllBytes("Assets/Minnow/Art/WhiteShelf/Scans.bytes");
+                var scans=new float[raw.Length/4];Buffer.BlockCopy(raw,0,scans,0,raw.Length);
+                int faces=0; // Triangles in all.
+                var used=new System.Collections.Generic.HashSet<string>(); // Surfaces that the pieces have.
+                foreach(var part in new WhiteShelfArt(scans).Pieces)
+                {
+                    bool scan=part.Surface==WhiteShelfArt.Scan; // Scanned rock, which also says how much snow lies on each corner.
+                    used.Add(part.Surface);
+                    Check(scan || part.Surface==WhiteShelfArt.Lamp || WhiteShelfArt.Surfaces.Contains(part.Surface),"unknown surface "+part.Surface);
+                    Check(part.Points.Count%3==0 && part.Normals.Count==part.Points.Count && part.Uv.Count==part.Points.Count &&
+                        part.Cover.Count==(scan?part.Points.Count:0) && part.Cover.All(c=>c>=0 && c<=1),"lists differ");
+                    for(int i=0;i<part.Points.Count;i+=3,faces++)
+                    {
+                        V a=part.Points[i],across=V.Cross(part.Points[i+1]-a,part.Points[i+2]-a); // First corner, and the way the face looks.
+                        if(across.Length()>1e-5f && !(V.Dot(across,part.Normals[i]+part.Normals[i+1]+part.Normals[i+2])>0)) // Slivers have no side.
+                            throw new Exception("face lit from behind "+ChartedWater.EN(a));
+                        for(int k=i;k<i+3;k++) // The hills run on past the chart, which counts as land.
+                            if(!(part.Points[k].Y<=.5f || map.Clearance(part.Points[k])<=3))throw new Exception("scenery over open water "+ChartedWater.EN(part.Points[k]));
+                    }
+                }
+                Check(faces>150000 && faces<=400000 && used.Contains(WhiteShelfArt.Scan),"scenery of "+faces+" triangles");
+                Check(new WhiteShelfArt(null).Pieces.All(q=>q.Surface!=WhiteShelfArt.Scan),"no scans, no scanned rock");
+            }
+            finally{Region.Use(RegionId.GullInlet);}
+            Check(CrabGround.All!=WhiteShelf.Crab && CrabGround.All.Length==WhiteShelf.Crab.Length,"Gull Inlet's crab again, and as many grounds");
+        }
         static void NeedleWater()
         {
             var map=NeedleSound.Map;
@@ -214,6 +271,7 @@ namespace Minnow
                     }
                 }
                 Check(faces>150000 && faces<=440000,"scenery of "+faces+" triangles");
+                Check(art.FoldedStrips==0,art.FoldedStrips+" folded strips of wet rock round the island");
                 var w=new Watch();w.StartTrip(5);w.FitLine(true);w.EnableGrounds(5);
                 Check(w.Grounds.Groups.Count(g=>g.Species==StockKind.Cod)==3 && w.Grounds.Groups.Count(g=>g.Species==StockKind.Halibut)==2 &&
                     w.Grounds.Patch(w.Grounds.Groups[1].Center)==1,"schools");

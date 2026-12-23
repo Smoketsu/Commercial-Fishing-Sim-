@@ -84,7 +84,7 @@ namespace Minnow
             }
             // Real light under IceArt's three yard lamps. lamp: chart metres east and north, straight under the lantern.
             foreach(var lamp in new[]{new Vector2(211.55f,285.1f),new Vector2(190.3f,314.9f),new Vector2(158.2f,285.08f)})
-                Floodlight.Hang(root,At(lamp.x,lamp.y,5.3f),At(lamp.x,lamp.y,.65f),Floodlight.DockLux);
+                Floodlight.Quay(root,At(lamp.x,lamp.y,5.3f),.65f);
         }
         // points: three a triangle, in the parent's space.
         MeshFilter Skin(string name,Transform parent,Vector3[] points,Material paint)

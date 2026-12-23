@@ -62,6 +62,7 @@ namespace Minnow.Editor
                     Box(Shade(0x847963,.76f+.08f*((i+3*k)%6)),P(-.01f,k*.31f+.085f,z),
                         P(.32f,.298f,2.385f));
             }
+            homes=Begin("Village houses",Bank); // Every Cottage goes here, apart from what stands around it.
             Begin("Net Loft Row • tide houses",Bank);
             // The public walk faces the north approach. Regular post spacing is
             // interrupted at the two stairs and by projecting loading platforms.
@@ -114,14 +115,14 @@ namespace Minnow.Editor
                 if(i==2)continue;
                 int[] walls={0x8f4735,0x877b67,0x787f75,0xd4cdb1,0x586971,0xb6a381};
                 Cottage(P(-u,h,z-1.55f),PI*-.5f,7.54f+(i%2)*.55f,6.92f,
-                    i==3?7.48f:4.8f+(i%3)*.51f,walls[i],i+1);
+                    i==3?7.48f:4.8f+(i%3)*.51f,walls[i]);
             }
             for(int i=0;i<7;i++)
             {
                 // Gaps for the road up to the tank and for both working slips.
                 if(i==4)continue;
                 Cottage(P(-7.5f-i%3,1.42f,-54+i*10.6f),0,8.4f,9,i==5?7:5.45f,
-                    i%2==0?0x7d7667:0x9f5544,i);
+                    i%2==0?0x7d7667:0x9f5544);
             }
             Begin("Upper lane • clapboards",Bank);
             for(int j=0;j<4;j++)for(int k=0;k<6;k++)
@@ -132,7 +133,7 @@ namespace Minnow.Editor
                 int[] walls={0xdfd7bd,0x9f4932,0xb7b7a9,0xbba06c,0x64787a,0xe7dfcc,0x928875};
                 float a=k>3 && (j+k)%3!=0?-PI/2:0;
                 Cottage(P(-u,Grade(u,z)+.34f,z),a,Pick(6.7f,8.53f),Pick(8.1f,9.52f),
-                    Pick(5.95f,8.21f),walls[(k+3*j)%7],j*5+k);
+                    Pick(5.95f,8.21f),walls[(k+3*j)%7]);
             }
             Begin("Walk • festoons and porch lamps",Bank,InletMotion.Lamps,glow:true);
             for(int i=0;i<6;i++)
@@ -152,7 +153,7 @@ namespace Minnow.Editor
             }
             Begin("Gull Hill • chapel",Bank);
             V church=P(-47,Grade(47,1)+.4f,1);
-            Cottage(church,-PI/2,9,12,7.8f,0xe8e3d0,5);
+            Cottage(church,-PI/2,9,12,7.8f,0xe8e3d0);
             shift=church+Z*4.1f;
             B(white,0,6.2f,0,3.55f,12.4f,3.55f);
             B(iron,0,12.37f,0,4.05f,.28f,4.05f);
@@ -166,12 +167,29 @@ namespace Minnow.Editor
             Trees();
         }
         static V Festoon(int i,int j)=>P(-5.6f-i*10.2f+.756f*j,4.19f+i%3*.16f+.023f*j*j,34.8f-(i%3==0?0:.55f));
-        void Cottage(V p,float yaw,float w,float d,float h,int siding,int id)
+        int homes;                                // Number of the part that holds the houses.
+        // Colours the houses come in. Siding: the wall colour, as in Tools/Quay/models.py. Id: picks the plain shape's porch,
+        // canopy, roof and dormers in Cottage, to match the detailed model.
+        static readonly (string Name,int Siding,int Id)[] Homes={("Red",0x97483a,2),("Cedar",0x85796a,1),("Slate",0x5f7078,3),("Pale",0xdcd5bf,0)};
+        // p: middle of the floor. yaw: radians. w, d, h: width, depth and eaves height. siding: wanted wall colour, of which
+        // the nearest in Homes is used.
+        void Cottage(V p,float yaw,float w,float d,float h,int siding)
         {
+            static V Rgb(int c)=>P(c>>16&255,c>>8&255,c&255);
+            var home=Homes[0];                    // The nearest colour.
+            foreach(var other in Homes)
+                if((Rgb(other.Siding)-Rgb(siding)).LengthSquared()<(Rgb(home.Siding)-Rgb(siding)).LengthSquared())home=other;
+            bool tall=h>6.1f;                     // Two models, so that windows are never stretched much.
+            int id=home.Id;
+            siding=home.Name=="Pale" && !tall?0xb39b6c:home.Siding;
             angle=yaw;
             float baseH=Min(4,p.Y);
             shift=p;
             if(p.Z<20)B(0x726c5d,0,-baseH*.5f,0,d-.16f,baseH+.08f,w-.18f);
+            var around=mesh;                      // The part being made, which gets the foundation but not the house.
+            mesh=Parts[homes];
+            // The model is 8 wide, 9 deep and 5.5 or 7.2 to the eaves.
+            mesh.Models.Add(new Model("House"+(tall?"Tall":"Low")+home.Name,p,yaw*180/PI,P(d/9,h/(tall?7.2f:5.5f),w/8)));
             int roof=id%6==3?0x994831:id%3==1?0x334349:0x465358;
             Shed(p,w,d,h,siding,roof,false);
             shift=p;
@@ -220,7 +238,7 @@ namespace Minnow.Editor
                     }
                 }
             }
-            angle=0;shift=default;
+            angle=0;shift=default;mesh=around;
         }
     }
 }

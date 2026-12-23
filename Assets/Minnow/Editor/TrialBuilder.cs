@@ -26,7 +26,9 @@ namespace Minnow.Editor
             if (!AssetDatabase.IsValidFolder(Dir)) AssetDatabase.CreateFolder("Assets","MinnowGenerated");
             foreach(string cue in new[]{"Block","Exhaust","Air","Water","Spray","Bilge","Shift","Fender","Winch","Patch","Latch","Ice",
                 "Slap0","Slap1","Slap2","Bow0","Bow1","Fish0","Fish1","Fish2",
-                "Rigging","RoofRain","PaneRain","BladeOut","BladeBack"})
+                "Rigging","RoofRain","PaneRain","BladeOut","BladeBack",
+                "Thunder0","Thunder1","WinchRun","Clunk","Groan","Scrape","Splash","Cast","Snap","Shove0","Shove1","Thud","Whoosh",
+                "Dice","Can","Lighter","Smack0","Smack1","AnchorChain"})
             {
                 var clip=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Minnow/Resources/DeckAudio/"+cue+".wav");
                 if(!clip || clip.channels!=1 || clip.frequency!=24000)
@@ -68,6 +70,9 @@ namespace Minnow.Editor
             menu.gameObject.SetActive(false);trial.menuScene=menu;
             trial.bellSurfaces=BellSurfaceBake.Build(); // Bell Quay's textures.
             trial.needleSurfaces=BellSurfaceBake.Needle(); // Needle Sound's textures.
+            trial.shelfSurfaces=ShelfSurfaceBake.Build(); // The White Shelf's textures.
+            trial.shelfScans=ShelfSurfaceBake.Scans(); // And the shapes of its scanned rock.
+            trial.soundingSurfaces=BellSurfaceBake.Sounding(); // The Sounding's textures.
             trial.iceSurfaces=BellSurfaceBake.Ice(); // Ice Strait's textures.
 
             var prefab=new GameObject("CrewPeer");

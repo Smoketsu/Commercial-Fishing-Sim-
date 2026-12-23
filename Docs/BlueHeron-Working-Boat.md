@@ -123,7 +123,7 @@ The trawl, in [HeronTrawl.cs](../Assets/Minnow/Core/HeronTrawl.cs). The design h
 | `HeronHull.CodEnd`, `Bagged` | | Size and place of the bag, and whether it lies there and blocks the way |
 | `HandPose.Pusher` | after `Crate` | Both hands hold a pusher. Walking is at most 1.3 m/s with the blade down and 2.4 with it up |
 
-The loose fish slide in the same [SpillBed](../Assets/Minnow/Core/SpillBed.cs) as the [deck practice](Deck-Spill-Unity.md). [TrawlView.cs](../Assets/Minnow/Runtime/Heron/TrawlView.cs) draws everything. The hatch, pushers and loose fish are copies of the detailed models in [Tools/Astra](../Tools/Astra/README.md), so generate Sea Trial again after pulling them. A coloured band on the blade tells the two pushers apart. The nets are still simple shapes. [TrawlCrew.cs](../Assets/Minnow/Core/TrawlCrew.cs) is the scripted deckhand of the checks.
+The loose fish slide in the same [SpillBed](../Assets/Minnow/Core/SpillBed.cs) as the [deck practice](Deck-Spill-Unity.md). [TrawlView.cs](../Assets/Minnow/Runtime/Heron/TrawlView.cs) draws everything. The hatch, pushers, loose fish and the net bag on deck are copies of the detailed models in [Tools/Astra](../Tools/Astra/README.md), so generate Sea Trial again after pulling them. A coloured band on the blade tells the two pushers apart. The rope on the bag (`Tie`) is hidden once the bag is open. The towed net is still floats and ropes. [TrawlCrew.cs](../Assets/Minnow/Core/TrawlCrew.cs) is the scripted deckhand of the checks.
 
 The working deck, in [HeronShip.cs](../Assets/Minnow/Core/HeronShip.cs):
 
@@ -148,7 +148,7 @@ Code and network:
 | `HeronWatch.Fitted` | Core/HeronWatch.cs | True when the machines run in the main game, which then owns the crew, helm and hull |
 | `HeronWatch.Haul`, `Strapped` | Core/HeronWatch.cs | Crates the next haul brings, and crates per rack already sold to the books |
 | `RailKit.Drum` | Core/LineRig.cs | The Heron's own net. It switches off every rod holder |
-| `HeronPracticeProtocol` = 242 | SeaTrial.cs | Network version of the new practice. Ordinary builds are 236, commercial builds 237 and test companies 240 |
+| `HeronPracticeProtocol` = 265 | SeaTrial.cs | Network version of the new practice. Ordinary builds are 259, commercial builds 260 and test companies 263 |
 | `HeronWire.Layout` = 142 | Core/HeronWire.cs | Version of the machinery packet, and the old practice scene's protocol. Rebuild that scene for all players |
 | `ShipPacket` | Core/HeronShip.cs | About 450 bytes of deck state, and up to 850 with a full trawl bag loose on deck. Sent reliably on every change and otherwise 12 times a second |
 | `practiceBoat`, `shipSeen` | SeaTrial.Heron.cs | The boat hosted for practice, and what this screen knows about the deck |

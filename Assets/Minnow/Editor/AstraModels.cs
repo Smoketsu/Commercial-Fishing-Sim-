@@ -71,6 +71,7 @@ namespace Minnow.Editor
                 material.SetTexture("_MaskMap",Load<Texture2D>(stem+"-Mask.png"));
                 material.SetFloat("_MetallicRemapMin",0);material.SetFloat("_MetallicRemapMax",1);
                 material.SetFloat("_SmoothnessRemapMin",0);material.SetFloat("_SmoothnessRemapMax",1);
+                if(name=="CodEnd")material.SetFloat("_DoubleSidedEnable",1); // Its loose strands are single sheets, also seen from below.
                 HDMaterial.ValidateMaterial(material);
                 EditorUtility.SetDirty(material);
 

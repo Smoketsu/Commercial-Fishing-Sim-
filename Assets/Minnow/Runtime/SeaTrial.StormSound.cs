@@ -6,6 +6,10 @@ namespace Minnow
     {
         AudioSource gale,motor,strain;
         AudioClip tugHorn;
+        AudioSource thunder;            // Distant thunder, in both ears.
+        float nextThunder;              // Unscaled time in seconds of the next clap. 0 while no storm is overhead.
+        float thunderGain;              // Loudness of the clap now sounding, 0 to 1.
+        const float ThunderFrom=.6f;    // Storm strength, 0 to 1, from which it thunders.
         AudioSource rigging,roofRain,paneRain,blade;
         AudioLowPassFilter windFilter;
         Transform wiperRail;
@@ -73,6 +77,7 @@ namespace Minnow
             }
             if(!gale) return;
             gale.Stop();motor.Stop();strain.Stop();warning.Stop();
+            thunder.Stop();nextThunder=0;
         }
         void StormSound(Danger r,float severity)
         {
@@ -86,7 +91,24 @@ namespace Minnow
             Mix(roofRain,sea*mix.Roof(severity));
             Mix(paneRain,sea*mix.Pane(severity,ocean.contact?ocean.contact.Overwash:0));
             Mix(gale,severity*.52f*Level(Bus.Sea)*mix.Outside*mix.RadioGain,.78f+severity*.25f);
+            Thunder(severity);
             Mix(strain,Mathf.Clamp01((load-.3f)*1.28f)*Level(Bus.Machinery)*mix.RadioGain,1.1f-.28f*load);
+        }
+        // Now and then while a storm is overhead. severity: storm strength, 0 to 1. Snow squalls in Ice Strait have none.
+        void Thunder(float severity)
+        {
+            float now=Time.unscaledTime;
+            void Loudness()=>thunder.volume=thunderGain*Level(Bus.Sea)*mix.HullGain*mix.RadioGain;
+            Loudness();
+            if(severity<ThunderFrom || IceNow!=null){nextThunder=0;return;} // A clap already sounding rolls on.
+            if(nextThunder==0)nextThunder=now+detailRandom.Next(4,12);
+            if(now<nextThunder)return;
+            nextThunder=now+detailRandom.Next(16,45);
+            thunderGain=.35f+.4f*(float)detailRandom.NextDouble();  // Near or far.
+            thunder.clip=library[detailRandom.Next(2)==0?"Thunder0":"Thunder1"];
+            thunder.pitch=.88f+.2f*(float)detailRandom.NextDouble();
+            thunder.panStereo=-.5f+(float)detailRandom.NextDouble();
+            Loudness();thunder.Play(); // Set again, or the clap starts as loud as the last one.
         }
         void ReturnSound(float before)
         {

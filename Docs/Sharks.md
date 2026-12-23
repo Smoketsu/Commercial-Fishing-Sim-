@@ -38,7 +38,7 @@ Paths are under `Assets/Minnow`. Each field also has a comment in the code.
 | `Core/NetHaul.cs` | `StepSharks`: what draws them and what a bite takes. `HaulAct.Feed`: throwing them a fish |
 | `Core/HaulGuide.cs` | The **G** prompt while they are at the net |
 | `Runtime/SeaTrial.Threat.cs` | Sends the threat to guests. Notice, alarm, splashes and captions |
-| `Runtime/SharkView.cs` | The fins and the foam round them, and `Spot`, the place for the label. Simple shapes for now. The white water uses the boat's own foam, drawn by `Runtime/HullContact.cs` |
+| `Runtime/SharkView.cs` | The fins and the foam round them, and `Spot`, the place for the label. Each shark is a copy of the `Porbeagle` model, which **Generate Sea Trial** puts in the scene. The white water uses the boat's own foam, drawn by `Runtime/HullContact.cs` |
 | `Tests/ThreatScenarios.cs`, `PlayTests/SharkSmoke.cs` | Tests outside and inside Unity |
 
 | Value | Setting | Meaning |
@@ -50,11 +50,15 @@ Paths are under `Assets/Minnow`. Each field also has a comment in the code.
 | `Threat.SharkMeal` | 800 | Ticks one thrown fish buys |
 | `Threat.Interest` | 4500 to 7450 at the start | Lure still needed before they notice. An empty net gives 1 a tick, a net with fish 3 |
 | `Threat.Left`, `Next` | ticks | Time left in this stage, and until the next bite |
+| `SharkView.Shallow`, `Deep` | 0.36, 3 m | Depth of a shark's middle with its fin showing, and when it is hidden or passes under the boat. At 0.36, 0.26 m of fin shows, the height Nate approved |
+| `SharkView.Cut` | 0.62 m | Depth at which the fin is under. Its label and white water are gone by then |
+| `SharkView.Fore` | 0.37 m | How far the fin is ahead of the body's middle at the water. The white water and the label use it |
+| `SharkView.rest`, `skin` | set at the start | The tail's straight position in the model, and the model's paint with a least brightness, so that a dark fin shows on a dark sea |
 | `Threat.Losses` | count | Fish taken so far |
 | `Threat.Bait` | yes or no | The net holds fish they can reach |
 | `Threat.Hungry` | yes or no | A thrown fish would draw them off now. Decides the **G** prompt |
 | `Contract.Threat` | none or sharks | What the crew signed for. Set by `Contracts.Offers`, and read at each departure in `Runtime/SeaTrial.Payday.cs` |
-| `Protocol`, `TestProtocol` | 236, 237 with `MINNOW_COMMERCIAL`, 240 for test companies | Network versions. New numbers, because host and guest each work out the offers, and these now name sharks |
+| `Protocol`, `TestProtocol` | 259, 260 with `MINNOW_COMMERCIAL`, 263 for test companies | Network versions. New numbers, because host and guest each work out the offers, and these now name sharks |
 
 ### Adding another threat
 

@@ -11,6 +11,9 @@ namespace Minnow
         public const float Tide=168,Flight=24;
         public const int GullVertices=48;
         public static float Drift(float seconds)=>96*Sin(2*PI*seconds/180);
+        // The practice's daylight under cloud. mist: 0 in clear air to 1 in full fog.
+        public static float SkyEV(float mist)=>10.5f-.8f*mist; // Brightness of the sky and of the fog, in stops.
+        public static float Stops(float mist)=>1+1.1f*mist;    // How far the camera opens past its clear weather setting.
         public static float Range(float mist)=>1/((1-mist)/975+mist/106);
         public static float Contact(float metres,float mist)=>Exp(-Max(0,metres)/Range(mist));
         // Returns chart east, height and north. Align the bow with the direction of travel.
