@@ -75,9 +75,11 @@ def whistle(out):
     L = Lump(p(-.08, -.26, -.20), p(.10, -.10, -.06), .0024); L.add(ring(p(.012, -.178, -.128), (.06, -1, .12), .036, .0165, 1.35), .01); solid(out, "lips", L, "skin", 1.0, t=.35)      # puckered up
 def blep(out):
     mouth(out, 0, .096, .056, -.112, -.096, 3.4, ((-.054, .014, .015, -.096, .06), (-.018, .017, .022, -.100, -.03), (.019, .017, .020, -.099, .05), (.055, .014, .015, -.094, -.06)), (), None, smile=6.0)
-    G = Lump(p(-.08, -.30, -.27), p(.10, -.06, -.09), .0026); c = curve([p(.022, -.110, -.140), p(.022, -.232, -.110), p(.026, -.268, -.165), p(.028, -.285, -.200)], 10)          # tongue hanging out
-    for a, b in zip(c, c[1:]): G.add(ball((a + b) / 2, (.036, .018, .015), frame(b - a, (0, -1, .4))[[0, 1, 2]]), .012)
-    for a, b in zip(c[2:], c[3:]): G.cut(cone(a + unit(np.cross(b - a, (1, 0, 0))) * -.016, b + unit(np.cross(b - a, (1, 0, 0))) * -.016, .0035), .008)
+    G = Lump(p(-.08, -.32, -.27), p(.10, -.06, -.09), .0026); c = curve([p(.022, -.110, -.140), p(.022, -.232, -.110), p(.026, -.268, -.165), p(.028, -.285, -.206)], 19)          # c: middle line of the tongue hanging out, root to tip
+    left = np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1)[::-1])[::-1]          # metres from the start of each piece to the tip
+    for a, b, d in zip(c, c[1:], left): G.add(ball((a + b) / 2, (.036 * min(1, (d + .004) / .085) ** .6, .014, .015), frame(b - a, (0, -1, .4))), .012)          # half as wide, which narrows over the last 85 mm so its end still looks round when it points at you, half as long, half as thick
+    for a, b, d in zip(c[4:], c[5:], left[4:]):
+        if d > .030: G.cut(cone(a + unit(np.cross(b - a, (1, 0, 0))) * -.016, b + unit(np.cross(b - a, (1, 0, 0))) * -.016, .0035), .008)          # the groove down its middle, which stops short of the tip
     solid(out, "tongue", G, "tongue", .8)
 
 
@@ -269,8 +271,8 @@ def beanie(out):
     solid(out, "pom", R, "pom")
 
 
-def goggles(out):                                            # bathing cap, with flying goggles pushed up on the forehead
-    K = skull(.0036); P = K.copy(.030); P.keep(lambda x, y, z: .122 - .12 * y + .30 * np.maximum(-y, 0) - z + 0 * x, .008); solid(out, "cap", P, "cap", .8)
+def goggles(out):                                            # bathing cap, pulled down behind to meet the hair, with flying goggles pushed up on the forehead
+    K = skull(.0036); P = K.copy(.030); P.keep(lambda x, y, z: .122 - .12 * y - .15 * np.maximum(y, 0) + .30 * np.maximum(-y, 0) - z + 0 * x, .008); solid(out, "cap", P, "cap", .8)
     n = lambda s: unit((s * .30, -1, 1.05)); c = {s: front(K.copy(.033), s * .066, .216) for s in (1, -1)}          # way each glass faces, and its middle
     S = K.copy(.037); line = lambda y: .210 - .34 * (y + .07); S.keep(lambda x, y, z: np.maximum(np.abs(z - line(y)) - .017, -.045 - y) + 0 * x, .004); solid(out, "strap", S, "strapband")
     F, G = Lump(p(-.20, -.26, .06), p(.20, .06, .34), .0028), Lump(p(-.20, -.26, .06), p(.20, .06, .34), .0026)
