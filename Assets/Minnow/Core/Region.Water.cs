@@ -13,9 +13,11 @@ namespace Minnow
                 RegionId.BellBank=>BellWater.Map,
                 RegionId.NeedleSound=>NeedleSound.Map,
                 RegionId.IceStrait=>IceStrait.Map,
+                RegionId.WhiteShelf=>WhiteShelf.Map,
                 _=>null
             };
             if(Water!=null){Coast=Water.Clearance;Bare=Water.Bare;}
+            if(Water is WhiteShelf)Crab=WhiteShelf.Crab;
             if(Water is IceStrait strait)Breeze=p=>IceStrait.Chop*strait.Exposure(p);
         }
     }

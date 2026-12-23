@@ -62,6 +62,13 @@ In the company game the contract picks the region. The host switches as the trip
 - The map is data: [NeedleSound.cs](../Assets/Minnow/Core/NeedleSound.cs) lists coasts, needles and grounds, and [ChartedWater.cs](../Assets/Minnow/Core/ChartedWater.cs) turns any such list into water. A new region can use it instead of writing its own water.
 - [NeedleArt.cs](../Assets/Minnow/Core/NeedleArt.cs) builds the cliffs, needles, lighthouse and works from the same map, so scenery and shore cannot drift apart. Dark columns that lean, curve and break off fill the lower half of the two harbor walls. Heavy rough rock hangs over them, with bays, three sea caves and grass on top. Farther out, columns form a lower band, as on Staffa. Other stretches and the island are brown, with gullies and grassy ledges, as on Heimaey. The needles have ledges, clefts and bird stains, after Stac Lee and Súlnasker, and the birds around them are still scenery. The whole coast is 392,000 triangles; keep it under 400,000. Loose rocks and column joints fill whatever is left of that number, so detail added elsewhere leaves fewer of them. The same file paints its 32 surfaces, which are baked when the scene is generated, so **generate the scene again** or the coast stays plain grey. Astra designed the coast, working from photos of both places.
 
+## White Shelf
+
+- Closed (`Open` is false) until its scenery has been seen in the game, so no desk offers it yet.
+- King crab only, from contract five, for companies that own the Northbound. Every trip has the rough weather. A steady swell outside the harbor is not built.
+- The map is data in [WhiteShelf.cs](../Assets/Minnow/Core/WhiteShelf.cs), on top of [ChartedWater.cs](../Assets/Minnow/Core/ChartedWater.cs). The three crab grounds are about 700, 1,210 and 1,490 m from the quay in a straight line. `Share` is 80, estimated from those distances, not measured with players.
+- A circle of 250 m around `WhiteShelf.Lantern` stays empty for a drifting light that comes later.
+
 ## Kit for the contract
 
 The herring grounds of Gull Inlet are stocked on trips with Tin Minnow's net and on every trip of the Blue Heron.
@@ -90,6 +97,9 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `BellPractice.Visit`, `Present` | BellPractice.Visit.cs | Builds Bell Bank's coast for the main game, and moves its buoys, bells and quay |
 | `SeaTrial.bellSurfaces` | SeaTrial.Region.cs | Textures of Bell Quay, set when the scene is generated |
 | `NeedleSound.Map`, `Pier` | NeedleSound.cs | The region's water, and its pier outline |
+| `WhiteShelf.Map`, `Crab` | WhiteShelf.cs | The region's water, and its three crab grounds |
+| `WhiteShelf.Lantern`, `LanternRoom` | WhiteShelf.cs | Middle and radius, in metres, of the water kept free for a light that comes later |
+| `Region.Crab`, `CrabGround.All` | Region.cs, NorthboundShip.cs | Crab grounds of the region, null in Gull Inlet, and the list in use. Every region with crab has exactly three |
 | `ChartedWater.Land`, `Stacks` | ChartedWater.cs | Coast outlines, and round rocks with `Radius` at the waterline and `Tall` above it, in metres |
 | `ChartedWater.Bottom`, `Herring`, `Banks` | ChartedWater.cs | Longline, net and rod grounds. The first of each list is the easiest |
 | `ChartedWater.Floor` | ChartedWater.cs | Depth away from the shores, metres |
