@@ -148,7 +148,7 @@ namespace Minnow
         // The practice boards, and what the panel says about each.
         static readonly (string name,string about)[] Lessons={
             ("FISHING","Rods and mackerel on Tin Minnow, with schools that move with the seed. Learn to fish on the first page keeps them still."),
-            ("NETS","Set the purse net round a school, close it and haul. Best with two."),
+            ("NETS","Set the ring net round a school, close it and haul. Needs two: one steers, one works the winch."),
             ("LONGLINE","Bait a tub, run the line out, then haul it and land the fish."),
             ("BLUE HERON","The second boat: her trawl, the sorting deck and the hold."),
             ("ICE STRAIT","Freezing spray. Knock the ice off before she leans."),

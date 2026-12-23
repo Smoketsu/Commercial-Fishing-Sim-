@@ -14,22 +14,22 @@ Host and guests must use the same build.
 
 | Mode | Network version |
 | --- | --- |
-| Normal company and rod practice | 90 |
-| Net rig practice (winch only, no fish) | 47 |
-| Longline practice | 48 |
-| Commercial test build | 91 |
-| Net fishing practice | 49 |
+| Normal company and rod practice | 100 |
+| Net rig practice (winch only, no fish) | 102 |
+| Longline practice | 103 |
+| Commercial test build | 101 |
+| Net fishing practice | 105 |
 
 ## One set, step by step
 
 1. Host presses **Practice / Host net fishing**. Guests enter the address and press **Join net fishing**.
 2. Steer to a school. The top right names the nearest herring ground, with its distance and bearing. Mackerel can be ringed too. Schools keep swimming, about 14 m while you set the net, so put the ring ahead of them.
-3. A deckhand looks at the striped lever at the port quarter and presses **E** to take the winch. Hold **LMB** to pay out.
-4. The skipper turns to port, round the school, and comes back to the marker. A label shows how far it is.
-5. When the prompt says so, press **E** to hook the marker. The marker must be within 4.5 m and nearly still beside the boat, with at least 44 m of net out.
-6. Now be quick. Hold **Shift + LMB** to shut the bottom, about 13 seconds. Until it is shut, fish dive out under the net. A loud engine makes them dive sooner.
+3. A deckhand looks at the winch lever at the left rear corner and presses **E** to take the winch. Hold **LMB** to pay out.
+4. The skipper turns left round the school at 4 to 5 knots. With about 60 m of net out, steer back to the marker and slow to a crawl beside it. A label shows how far it is. If the skipper leaves the wheel, the engine order and rudder go to zero, so one player alone cannot finish a set.
+5. When the prompt says so, press **E** to hook the marker. The marker must be within 4.5 m and nearly still beside the boat, with at least 44 m of net out, below 3 knots.
+6. Now be quick. Let go of the mouse, then hold **Shift + LMB** to shut the bottom, about 13 seconds. Until it is shut, fish dive out under the net. A loud engine makes them dive sooner.
 7. Keep holding **Shift + LMB** to haul. The winch stops by itself with the last 9 m and the fish alongside.
-8. Go to the well beside the davit. **E** dips the scoop. When it hangs over the well, wait until it is steady and press **E** to tip it. Tip while it swings and one or two fish land on deck. **E** picks them up.
+8. Press **E** to leave the winch, then go to the well beside the davit. **E** dips the scoop. When it hangs over the well, wait until it is steady and press **E** to tip it. Tip while it swings and one or two fish land on deck. **E** picks them up.
 9. **R** takes up to four fish of one kind from the well. Carry them to the ice chest and press **E**. If the chest is closed, **E** opens it first.
 10. When the pocket is empty, go back to the lever and haul in the rest.
 
@@ -44,6 +44,27 @@ Host and guests must use the same build.
 | Delete | Practice host only: winch power off or on |
 
 The winch brakes by itself when someone is in the water, the engine is overheated or half flooded, or the operator lets go.
+
+## Tips on screen
+
+The top line on the right is the next step for you, in a few words. The skipper, the player at the winch and everyone else each see their own line. It starts with a key only when that key works at once. Beside the marker it shows a number only for the rule that still fails, such as "Slow down: 4.1 of 3 kn". A player alone is told that a set needs two. The shop and the practice menu say so too.
+
+`HaulGuide.Step` picks the line from the catch and `NetSight`, which holds what else the screen knows. Nothing extra is sent over the network.
+
+| Value | Now | Meaning |
+| --- | --- | --- |
+| `Job` | | Skipper, Winch or Deck: what this player is doing |
+| `Held` | | Fish in this player's arms |
+| `Crew` | | Players still in the game, you included |
+| `Manned`, `Drive`, `Load` | | Whether someone holds the winch, what it is doing, and its pull in newtons |
+| `Metres`, `Range` | | Net out, and distance from the roller to the marker, metres |
+| `Inside` | | The marker is on the boat's side of the roller, where it cannot be hooked |
+| `Pace` | | The boat's speed at the roller, metres per second. The marker's own drift is left out |
+| `Throttle` | | Size of the engine order, 0 to 1 |
+| `Ready`, `Piled` | | The marker can be hooked now, and slack net is piling up |
+| `TurnBack` | 60 | Metres of net out when the skipper is sent back to the marker |
+| `Approach` | 15 | Metres from the marker where the hook's rules start to show |
+| `Strain` | 3500 | Pull in newtons above which the tip says to let the load drop |
 
 ## Company trip
 
@@ -116,5 +137,5 @@ Paths are under `Assets/Minnow`. Each field and value has a comment in the code.
 | `Steady` | 0.12 | Largest swing in metres that spills nothing |
 | `Mass` | 150 | Dry kit weight added to the hull, kg |
 | `PurseSeconds` | 13 | Time to shut the bottom under a light load |
-| `Near`, `Closing`, `Shortest` | 4.5 m, 1.54 m/s, 40% | Hooking the marker: distance, speed, and share of the net that must be out. The winch practice keeps 3.5, 1.2 and 70% |
+| `HookNear`, `HookPace`, `HookNet` | 4.5 m, 1.54 m/s, 44 m | Hooking the marker: distance, speed, and net that must be out. The winch practice keeps 3.5, 1.2 and 77 m |
 | `HerringGround.Width` | 30 | How far a herring school wanders from its ground, m |
