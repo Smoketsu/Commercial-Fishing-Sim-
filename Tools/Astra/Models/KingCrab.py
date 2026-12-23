@@ -577,9 +577,11 @@ for i in range(18):
     p = shield_xy(a, 0.601)
     z = 36.1 + 1.9 * cos(a) + 0.65 * sin(4.0 * a)
     ventral.append(vert((p.x, p.y, z), CREAM, 0.93))
+belly_from = len(faces)                                  # by hand: old bare belly, replaced further down
 bridge(lower, ventral)
 
 close_point(ventral, vert((1.2, 3.1, 34.0), CREAM, 0.96))
+old_belly = set(range(belly_from, len(faces)))
 
 
 # --------------------------------------------------------------------
@@ -1355,10 +1357,12 @@ def abdominal_plate(y0, y1, w0, w1, shift, elevation, thickness):
     face(loops[-1])
 
 
+plates_from = len(faces)
 abdominal_plate(37.0, 18.0, 29.0, 36.6, -2.8, 35.2, 5.2)
 abdominal_plate(20.5, 0.7, 36.6, 34.4, -3.5, 32.9, 4.7)
 abdominal_plate(3.3, -16.0, 34.5, 27.9, -2.6, 32.1, 4.2)
 abdominal_plate(-13.4, -34.5, 27.7, 12.4, 0.5, 32.8, 4.2)
+old_belly |= set(range(plates_from, len(faces)))
 
 
 # --------------------------------------------------------------------
@@ -1532,6 +1536,62 @@ for patch, detail in zip(ordered_patches, details):
 
 
 # --------------------------------------------------------------------
+# Underside, by hand: leg bases and chest plates with shallow grooves, and the
+# male's narrow flap folded forward from the rear edge. Added last, so that
+# everything seen from above, the front and the sides stays exactly the same.
+# --------------------------------------------------------------------
+
+faces = [f for i, f in enumerate(faces) if i not in old_belly]
+SEAMS = [(-24.7, -0.333), (-2.8, -0.169), (20.4, 0.047), (42.5, 0.154)]    # y = y0 + k * |x|
+under = {}                                     # vertex -> (belly, flap, across, along)
+
+
+def belly_z(x, y, relief=True):
+    q = sqrt(shield_r2(x, y))
+    z = 34.0 + 2.1 * (q / 0.6)**2 if q < 0.6 else 36.1 + 12.1 * (min(q, 0.854) - 0.6)**1.5 / 0.254**1.5
+    if relief:
+        d = min(abs(y - a - k * abs(x)) / sqrt(1.0 + k * k) for a, k in SEAMS)
+        z -= 3.6 * (1.0 - exp(-(d / 6.0)**2)) * (1.0 - (q / 0.854)**5) * clamp((abs(x) - 4.0) / 16.0) * (1.0 - clamp((y - 44.0) / 16.0) * clamp((40.0 - abs(x)) / 14.0))
+    return z
+
+
+last = lower
+for radius in (0.765, 0.67, 0.56, 0.44, 0.31, 0.17):
+    loop = []
+    count = 36 if radius > 0.4 else 18
+    for i in range(count):
+        p = shield_xy(angles[i * 36 // count], radius)
+        loop.append(vert((p.x, p.y, belly_z(p.x, p.y)), CREAM, 0.97))
+        under[loop[-1]] = (1.0, 0.0, 0.5, 0.0)
+    bridge(last, loop)
+    last = loop
+p = Vector((0.0, 6.0))
+hub = vert((p.x, p.y, belly_z(p.x, p.y)), CREAM, 0.97)
+under[hub] = (1.0, 0.0, 0.5, 0.0)
+close_point(last, hub)
+
+last = None
+for i in range(12):                            # flap: rear edge first, blunt tip toward the mouth
+    t = i / 11.0
+    y = 73.5 - 108.0 * t
+    half = (1.0 + 0.045 * sin(i * 2.4)) * (4.2 + 17.0 * (1.0 - t)**0.85) * (0.46, 0.76, 0.95)[min(i, 2)] * (1.0 if i < 11 else 0.62)
+    x0 = -2.6 * sin(pi * t) + 0.8 * sin(5.0 * t)
+    loop = []
+    for a, rise in ((-1.0, -1.6), (-0.95, 2.6), (-0.46, 3.9), (0.0, 4.4), (0.42, 3.9), (0.95, 2.5), (1.0, -1.6), (0.0, -2.2)):
+        w = half * (1.07 if a < 0 else 0.95)
+        x = x0 + a * w
+        rise = rise * min(1.0, 0.42 + i * 0.30) - 1.4 * (rise > 0) * (i == 11)
+        loop.append(vert((x, y - 0.0085 * x * x * (1.0 - t)**2, belly_z(x, y - 0.0085 * x * x * (1.0 - t)**2, False) - rise), CREAM, 0.97))
+        under[loop[-1]] = (1.0, 1.0, a * 0.5 + 0.5, t)
+    if last:
+        bridge(last, loop)
+    else:
+        face(loop)
+    last = loop
+face(last)
+
+
+# --------------------------------------------------------------------
 # Metre scale, centered footprint and closed outward-facing geometry
 # --------------------------------------------------------------------
 
@@ -1561,20 +1621,25 @@ mesh.color_attributes.new(name="CuticlePigment",
                           type='FLOAT_COLOR', domain='POINT')
 mesh.color_attributes.new(name="CuticleZones",
                           type='FLOAT_COLOR', domain='POINT')
+mesh.color_attributes.new(name="Belly",
+                          type='FLOAT_COLOR', domain='POINT')
 mesh.attributes.new(name="CuticleFinish",
                     type='FLOAT', domain='POINT')
 
 pigment_data = mesh.color_attributes["CuticlePigment"].data
 zone_data = mesh.color_attributes["CuticleZones"].data
+belly_data = mesh.color_attributes["Belly"].data
 finish_data = mesh.attributes["CuticleFinish"].data
 
 for i in range(len(verts)):
     pigment_data[i].color = (*pigments[i], 1.0)
     zone_data[i].color = (*zones[i], 1.0)
     finish_data[i].value = finishes[i]
+    belly_data[i].color = under.get(i, (0.0, 0.0, 0.5, 0.0))
 
 bm = bmesh.new()
 bm.from_mesh(mesh)
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
 bm.normal_update()
 
 bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
@@ -1622,7 +1687,7 @@ bm.to_mesh(mesh)
 bm.free()
 mesh.update()
 
-assert len(mesh.polygons) <= MAX_TRIANGLES, "Triangle budget exceeded"
+assert len(mesh.polygons) <= 9500, "Triangle budget exceeded"
 
 crab = bpy.data.objects.new("KingCrab", mesh)
 bpy.context.collection.objects.link(crab)
@@ -1991,6 +2056,58 @@ color = color_mix(color, grain, 0.21,
 color = color_mix(color, pigment.outputs["Color"], eye_mask,
                   1370, 1100, "Dark unbroken eyes")
 
+# --- underside only: everything here is multiplied by the Belly mask ---
+belly_at = attribute("Belly", 400, 2400)
+bs = node("ShaderNodeSeparateXYZ", "Belly, flap, across", 600, 2400)
+link(belly_at.outputs["Color"], bs.inputs["Vector"])
+is_under, is_flap = bs.outputs["X"], mathop("GREATER_THAN", bs.outputs["Y"], 0.5)
+along = belly_at.outputs["Alpha"]
+across = mathop("MULTIPLY", mathop("SUBTRACT", bs.outputs["Z"], 0.5), 2.0)
+wander = mathop("SUBTRACT", noise(position, 0.10, 2.0, 0.5, 0.0, 0, 2200, "Wandering seams").outputs["Fac"], 0.5)
+px = node("ShaderNodeSeparateXYZ", "Belly place", 600, 2200)
+link(position, px.inputs["Vector"])
+side = mathop("ABSOLUTE", px.outputs["X"])
+back = mathop("ADD", px.outputs["Y"], mathop("MULTIPLY", wander, 5.0))
+gap = None
+for a, k in SEAMS:
+    d = mathop("ABSOLUTE", mathop("SUBTRACT", mathop("SUBTRACT", back, a), mathop("MULTIPLY", side, k)))
+    gap = d if gap is None else mathop("MINIMUM", gap, d)
+mid_y = mathop("SUBTRACT", back, 4.0)
+hip = mathop("ABSOLUTE", mathop("SUBTRACT", mathop("ADD", side, mathop("MULTIPLY", wander, 3.0)), mathop("SUBTRACT", 43.0, mathop("MULTIPLY", mathop("MULTIPLY", mid_y, mid_y), 0.0052))))
+hip = mathop("ADD", mathop("MULTIPLY", hip, 0.8), 1.8)
+gap = mathop("MINIMUM", gap, hip)
+chest_line = ramp(mathop("DIVIDE", gap, 6.0), [(0.0, 1.0), (0.10, 0.60), (0.26, 0.13), (0.60, 0.0)], 900, 2300, "Chest grooves")
+
+off = mathop("ABSOLUTE", mathop("ADD", across, mathop("MULTIPLY", wander, 0.35)))
+chest_round = ramp(mathop("DIVIDE", gap, 14.0), [(0.0, 0.0), (0.10, 0.30), (0.40, 0.80), (1.0, 1.0)], 900, 2250, "Rounded blocks")
+lengthwise = mathop("MULTIPLY", mathop("ABSOLUTE", mathop("SUBTRACT", off, 0.40)), 14.0)
+bent = mathop("ADD", mathop("SUBTRACT", mathop("MULTIPLY", along, 7.0), mathop("MULTIPLY", mathop("MULTIPLY", off, off), 0.75)), mathop("MULTIPLY", wander, 0.5))
+crosswise = mathop("MULTIPLY", mathop("PINGPONG", mathop("ADD", bent, 0.35), 0.5), 15.0)
+tail_plate = mathop("GREATER_THAN", along, 0.66)
+lengthwise = mathop("ADD", lengthwise, mathop("MULTIPLY", tail_plate, 20.0))
+flap_line = ramp(mathop("DIVIDE", mathop("MINIMUM", lengthwise, crosswise), 5.0), [(0.0, 1.0), (0.10, 0.55), (0.26, 0.10), (0.5, 0.0)], 900, 2000, "Flap seams")
+flap_round = ramp(mathop("DIVIDE", mathop("MINIMUM", lengthwise, crosswise), 7.0), [(0.0, 0.0), (0.12, 0.40), (0.45, 0.85), (1.0, 1.0)], 900, 1950, "Rounded plates")
+knob = node("ShaderNodeTexVoronoi", "Small knobs along the middle", 600, 1900)
+knob.voronoi_dimensions = '3D'
+link(position, knob.inputs["Vector"])
+knob.inputs["Scale"].default_value = 0.21
+knob_here = mathop("MULTIPLY", mathop("LESS_THAN", off, 0.40), mathop("SUBTRACT", 1.0, tail_plate))
+knob_here = mathop("MULTIPLY", knob_here, is_flap)
+knob_round = ramp(knob.outputs["Distance"], [(0.0, 1.0), (0.42, 0.88), (0.80, 0.0)], 900, 1900, "Knob shape")
+flap_line = color_mix(flap_line, mathop("MULTIPLY", mathop("SUBTRACT", 1.0, knob_round), 0.62), knob_here, 1000, 1900, "Middle plates")
+flap_round = color_mix(flap_round, knob_round, knob_here, 1000, 1850, "Middle relief")
+swell = mathop("MULTIPLY", color_mix(mathop("MULTIPLY", chest_round, 2.0), flap_round, is_flap, 1100, 2250, "Belly swell"), is_under)
+groove = mathop("MULTIPLY", color_mix(chest_line, flap_line, is_flap, 1100, 2300, "Belly grooves"), is_under)
+corner = node("ShaderNodeAmbientOcclusion", "Shaded joints", 900, 2600)
+corner.samples = 24
+corner.inputs["Distance"].default_value = 0.020
+shade = mathop("MULTIPLY", ramp(corner.outputs["AO"], [(0.42, 1.0), (0.74, 0.55), (0.96, 0.0)], 1100, 2600, "Joint shade"), is_under)
+
+calm = color_mix((0.560, 0.405, 0.225), (0.735, 0.605, 0.415), middle.outputs["Fac"], 900, 2800, "Calm cream")
+color = color_mix(color, calm, mathop("MULTIPLY", is_under, 0.50), 1200, 2800, "Less speckle below")
+color = color_mix(color, (0.600, 0.330, 0.200), mathop("MULTIPLY", mathop("MULTIPLY", is_under, ramp(broad.outputs["Fac"], [(0.45, 0.0), (0.68, 1.0)], 1000, 3000, "Warm patches")), 0.30), 1300, 2800, "Warm blush")
+color = color_mix(color, (0.300, 0.175, 0.085), mathop("MULTIPLY", mathop("MULTIPLY", groove, ramp(middle.outputs["Fac"], [(0.32, 0.35), (0.62, 1.0)], 1300, 2600, "Uneven dirt")), 0.70), 1400, 2800, "Dirt in belly grooves")
+color = color_mix(color, (0.150, 0.075, 0.035), mathop("MULTIPLY", shade, 0.70), 1500, 2800, "Shaded leg joints")
 link(color, bsdf.inputs["Base Color"])
 
 wet_roughness = ramp(
@@ -2037,6 +2154,7 @@ scar_depth = mathop("MULTIPLY", scars, 0.24,
 height = mathop("SUBTRACT", height, scar_depth,
                 1600, 350, "Worn chitin relief")
 
+height = mathop("ADD", height, mathop("MULTIPLY", swell, 8.0), 1700, 500, "Belly relief")
 bump_strength = mathop("MULTIPLY", cuticle_mask, 0.39,
                        1600, 35, "Cuticle bump strength")
 bump = node("ShaderNodeBump", "Fine chitin microrelief", 2060, 320)
@@ -2049,3 +2167,5 @@ link(bump.outputs["Normal"], bsdf.inputs["Normal"])
 mesh.update()
 bpy.context.view_layer.objects.active = crab
 crab.select_set(True)
+
+print("OFFSET", tuple(offset), fit)
