@@ -299,7 +299,8 @@ namespace Minnow
             bool attached=Line.State==RingMode.Attached;
             float side=Deck.Pick(2.74f,3.81f,5.05f);      // Metres from her middle at which the ring clears her side.
             // Hauled along her side, the ring passes between her and the quay, or it would hang on the corner of the quay.
-            bool Beside(){V q=f.Local(Line.Point);return attached && q.Z>Deck.Ladder.Z && MathF.Abs(q.X)<side+.5f;}
+            // Further ahead than half a metre past her bow it keeps clear of the land.
+            bool Beside(){V q=f.Local(Line.Point);return attached && q.Z>Deck.Ladder.Z && q.Z<Deck.Pick(7.65f,10.1f,17.9f) && MathF.Abs(q.X)<side+.5f;}
             float d=V.Distance(Line.Point,end);
             if (!attached && (d>32 || pull)) Line.State=RingMode.Returning;
             if (Line.State==RingMode.Flying) return;
@@ -322,8 +323,13 @@ namespace Minnow
                 V local=f.Local(Line.Point);
                 if (local.Z > Deck.Ladder.Z+.1f && pull)
                 {
-                    local.X=(local.X<0 ? -1:1)*MathF.Max(MathF.Abs(local.X),side);
-                    local.Z-=.09f;
+                    // On its way across behind her stern. She pushes it along when she goes astern, so it isn't sent out to the side again.
+                    if (local.Z<Deck.Ladder.Z+1 && MathF.Abs(local.X)<side-.12f) local.Z=Deck.Ladder.Z; // .12: one tick's pull is .112 m.
+                    else
+                    {
+                        local.X=(local.X<0 ? -1:1)*MathF.Max(MathF.Abs(local.X),side);
+                        local.Z-=.09f;
+                    }
                     Line.Point=f.World(local); Line.Point.Y=sea.Height(Line.Point)+.09f;
                 }
                 if (!Beside()) Line.Point=InletShore.Water(Line.Point,BuyerQuay);
