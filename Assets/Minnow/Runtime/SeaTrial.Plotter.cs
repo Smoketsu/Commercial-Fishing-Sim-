@@ -24,6 +24,7 @@ namespace Minnow
         V dragPoint;
         bool chartWanted;      // The player has opened the chart and not closed it yet.
         // Closing keeps the seat until the host has answered every change, so none is lost. PlotQueue.Patience limits the wait.
+        bool menuNext;         // The player asked for the menu. It opens once the chart has closed.
         bool KeepChart=>chartWanted || chartOpen && orders.Waiting;
         bool dragged;          // The mouse moved since it was pressed on the chart, so it isn't a click.
         int insertAt;          // Leg being bent, while movingNode is -3. -2: pressed on open water. 0 and up: a marker.
@@ -71,13 +72,16 @@ namespace Minnow
         // Sends the next change once the host has answered the last one.
         void SendOrders()
         {
-            if(orders.Next(plot,Time.unscaledTime,out var o))
+            bool send=orders.Next(plot,Time.unscaledTime,out var o); // o: the change to send now.
+            // The chart goes back to the host's own. A drag on a marker that was only expected must not move another one.
+            if(orders.GaveUp && movingNode!=-2)movingNode=-1;
+            if(send)
                 local.PlotChangeRpc(new PlotChange{Action=o.Action,Epoch=plot.Epoch,Revision=plot.Revision,
                     Index=o.Index,Lease=plot.Lease,Point=o.Point,Number=o.Number});
         }
         void ClearChart()
         {
-            chart=null;plot=default;releaseButtons=chartOpen=chartWanted=reviewing=false;orders.Clear();movingNode=-1;chartEpoch=-1;
+            chart=null;plot=default;releaseButtons=chartOpen=chartWanted=menuNext=reviewing=false;orders.Clear();movingNode=-1;chartEpoch=-1;
             if(deskScreen)Destroy(deskScreen.gameObject);
             if(chartGlass)Destroy(chartGlass);
             if(screen)Destroy(screen);
@@ -204,7 +208,7 @@ namespace Minnow
             if(menu || self.Id==0)return false;
             int holder=latest.Panel.Navigator-1; // Crew slot at the chart now, or -1.
             if(!HasChart(self) || holder>=0 && latest.At(holder).Id!=Me)chartWanted=false;
-            else if(k.nKey.wasPressedThisFrame)chartWanted=!chartWanted;
+            else if(k.nKey.wasPressedThisFrame){chartWanted=!chartWanted;menuNext=false;}
             else if(chartWanted && k.escapeKey.wasPressedThisFrame){chartWanted=false;return true;}
             return false;
         }

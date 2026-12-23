@@ -197,7 +197,7 @@ namespace Minnow
             view=host.Display;Send();Check(!queue.Waiting && view.Route.Count==1 && view.Route.A==a,"both kept");
             // No answer, and someone else at the chart.
             Ask(Plot.Add,0,b);Send();under=false;now+=PlotQueue.Patience;Send();
-            Check(!under && !queue.Waiting && queue.Show(view).Route.Count==1,"gave up");
+            Check(!under && queue.GaveUp && !queue.Waiting && queue.Show(view).Route.Count==1,"gave up");
             Ask(Plot.Add,0,b);Scan(f,2);view=host.Display;Send();
             Check(!under && queue.Show(view).Route.Count==1,"lost the chart");
         }

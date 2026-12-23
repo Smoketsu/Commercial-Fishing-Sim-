@@ -24,6 +24,7 @@ namespace Minnow
         int revision,arrived,lease,epoch;                      // The host's chart as last seen here.
         float until;                                           // Time to give up on the answer.
         public bool Waiting=>list.Count>0;                     // Some changes have no answer yet.
+        public bool GaveUp {get;private set;}                  // The last call to Next dropped changes that got no answer.
         public void Clear(){list.Clear();sent=false;}
         // host: the host's latest chart, as for the calls below.
         public void Add(ChartOrder order,PlotState host)
@@ -35,9 +36,9 @@ namespace Minnow
         // Looks at the host's answer. True when order should be sent now, with the host's revision. now: seconds.
         public bool Next(PlotState host,float now,out ChartOrder order)
         {
-            order=default;
+            order=default;GaveUp=false;
             if(list.Count==0)return false;
-            if(host.Lease!=lease || host.Epoch!=epoch){Clear();return false;}
+            if(host.Lease!=lease || host.Epoch!=epoch){Clear();GaveUp=true;return false;}
             // A new route also sets Arrived back to 0. That is not a marker being reached.
             bool reached=host.Route.Arrived!=arrived && host.Route.Arrived!=0;
             arrived=host.Route.Arrived;
@@ -49,7 +50,7 @@ namespace Minnow
             }
             else if(sent)
             {
-                if(now>=until)Clear();
+                if(now>=until){Clear();GaveUp=true;}
                 return false;
             }
             if(reached)list.RemoveAll(o=>o.Placed);

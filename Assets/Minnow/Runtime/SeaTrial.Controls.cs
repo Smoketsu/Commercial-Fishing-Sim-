@@ -63,9 +63,15 @@ namespace Minnow
                 return;
             }
             if(ChartKeys(k,latest.Get(Me)))return;
-            if (k.escapeKey.wasPressedThisFrame || k.f1Key.wasPressedThisFrame)
+            bool ask=k.escapeKey.wasPressedThisFrame || k.f1Key.wasPressedThisFrame || menuNext && !chartOpen; // Open or close the menu now.
+            if(ask && chartOpen && orders.Waiting)
             {
-                saleHeld=0;
+                // The host has not answered every chart change yet. Close the chart first, so none is lost.
+                chartWanted=ask=false;menuNext=true;
+            }
+            if (ask)
+            {
+                menuNext=false;saleHeld=0;
                 menu=!menu;
                 captionEnd=0;
                 if (menu) {chartOpen=chartWanted=false;movingNode=-1;wheel=false;EndGrip();CancelPass();Unlock();}
