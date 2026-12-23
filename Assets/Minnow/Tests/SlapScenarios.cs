@@ -90,5 +90,19 @@ namespace Minnow
                 Check(V.Distance(rest,s.Pos)>.3f,"Control given back");
             }
         }
+        // On the Blue Heron's raised side deck the loser's head hits the low roof. They must still get control back.
+        static void SlapUnderRoof()=>OnHeron(()=>
+        {
+            var hull=Docked();
+            foreach(int yaw in new[]{0,45,90}) // Which way the slap sends them, in degrees.
+            {
+                V start=hull.World(new V(-2.5f,1.08f,4.5f)); // Where the loser stands, with 2.2 m of headroom.
+                var s=new Sailor{Id=1};Quayside.Place(ref s,start); // The loser.
+                s.Velocity=Motor.Wish(new Command{Yaw=yaw,Z=1})*SlapRound.Away+V.UnitY*SlapRound.Up;s.Thrown=1;
+                float top=start.Y; // Highest the feet get. A free flight gains 1.5 m.
+                for(int n=0;n<100;n++){Quayside.Step(ref s,default,hull,sea,false);top=MathF.Max(top,s.Pos.Y);}
+                Check(top-start.Y<.6f && s.Mode==Mode.Ashore && s.Thrown==0,"Control back under a low roof "+yaw+" "+hull.Local(s.Pos));
+            }
+        });
     }
 }

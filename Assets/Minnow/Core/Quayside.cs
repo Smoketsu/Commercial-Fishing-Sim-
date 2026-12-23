@@ -186,7 +186,7 @@ namespace Minnow
             // Walking down a step follows it. Anything deeper is a fall.
             if(s.Velocity.Y==0 && s.Pos.Y-floor<=step)s.Pos.Y=floor;
             if(s.Velocity.Y==0 && s.Pos.Y<=floor && input.Has(Buttons.Jump) && s.Duck==0)s.Velocity.Y=5.15f;
-            else if(s.Pos.Y<=floor && s.Velocity.Y<=0){s.Velocity.Y=0;return;}
+            else if(s.Pos.Y<=floor && s.Velocity.Y<=0){s.Velocity.Y=0;s.Thrown=0;return;} // Down again, even straight off a low ceiling.
             s.Velocity.Y-=9.81f*Motor.Dt;
             V fall=s.Pos+V.UnitY*(s.Velocity.Y*Motor.Dt);
             if(s.Velocity.Y<=0 && fall.Y<=floor){fall.Y=floor;s.Velocity.Y=0;s.Thrown=0;}
