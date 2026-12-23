@@ -39,7 +39,7 @@ namespace Minnow
         {
             var d=at-new F(feet.X,feet.Z);
             return new Command{Seq=seq,Yaw=MathF.Atan2(d.X,d.Y)*57.29578f,
-                Pitch=MathF.Atan2(ShrimpTable.Eye-ShrimpTable.Top,d.Length())*57.29578f,Keys=down?Buttons.Reel:0};
+                Pitch=MathF.Atan2(ShrimpTable.Eye-ShrimpTable.Top-ShrimpTable.Over,d.Length())*57.29578f,Keys=down?Buttons.Reel:0};
         }
         // One person clears the table with mouse and button alone. Returns seconds for every box on it.
         static float PickClean(HeronTrip t,out int thrown)

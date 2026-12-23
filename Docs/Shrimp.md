@@ -46,6 +46,7 @@ The grounds and the table, in [Shrimp.cs](../Assets/Minnow/Core/Shrimp.cs). Posi
 | `Top`, `Left`, `Right`, `Aft`, `Fore` | .99, −2.86, −1.84, 4.48, 5.66 | Height and rim of the table, measured on the boat's model |
 | `sea` | −3.6 | Outside the port bulwark, where a thrown one is gone |
 | `Eye`, `reach` | 1.63, 2.3 | Height of the eyes, and how far a hand goes from the feet, metres |
+| `Over` | .06 | Height of the hand and of the crabs and fish above the table, metres. So the crosshair is on what you grab |
 | `grab` | .17 | How close the hand must be to take one, metres. Trial |
 | `flick` | 1.1 | Slowest hand that throws, metres a second. Trial |
 | `nipTicks`, `patience` | 60, 125 | How long a pinch hurts, and how long a crab stays quiet in a hand. 50 ticks are a second. Trial |

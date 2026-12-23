@@ -85,7 +85,7 @@ namespace Minnow.Heron
                 bool show=at!=null && at.Value.X>ShrimpTable.Left-.8f && at.Value.X<ShrimpTable.Right+.1f && at.Value.Y>ShrimpTable.Aft-.1f && at.Value.Y<ShrimpTable.Fore+.1f;
                 rings[i].gameObject.SetActive(show);
                 if(!show)continue;
-                rings[i].localPosition=new Vector3(at.Value.X,ShrimpTable.Top+.1f,at.Value.Y);
+                rings[i].localPosition=new Vector3(at.Value.X,ShrimpTable.Top+ShrimpTable.Over,at.Value.Y);
                 ringLook[i].sharedMaterial=t.Hurt(i)?hurt:free;
             }
             for(int k=0;k<ShrimpTable.Most;k++)
@@ -95,7 +95,7 @@ namespace Minnow.Heron
                 if(!s.On){seen[k]=false;continue;}
                 var spot=s.At;
                 if(s.Seat==me && me>=0 && Hand(me) is System.Numerics.Vector2 mine)spot=mine;
-                float up=s.Seat>=0?.2f:s.Air>0?.28f:.05f; // Above the table: in a hand, in flight, or on the shrimp.
+                float up=s.Seat>=0?.12f:s.Air>0?.25f:.05f; // Above the table: in a hand, in flight, or on the shrimp.
                 var at=new Vector3(spot.X,ShrimpTable.Top+up,spot.Y);
                 var way=Quaternion.Euler(0,s.Yaw*Mathf.Rad2Deg,0);
                 bool jump=!seen[k] || (one.localPosition-at).sqrMagnitude>1; // Another box, so another animal.

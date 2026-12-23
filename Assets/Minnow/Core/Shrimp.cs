@@ -51,6 +51,7 @@ namespace Minnow.Heron
         public const float Left=-2.86f,Right=-1.84f,Aft=4.48f,Fore=5.66f; // Its rim. What crosses Left goes over the bulwark.
         const float sea=-3.6f;                         // Outside the port bulwark.
         public const float Eye=1.63f;                  // Eyes above the feet, metres.
+        public const float Over=.06f;                  // Height of the hand and the strays above the table, metres. What the crosshair is on is what you grab.
         const float reach=2.3f;                        // Farthest the hand goes from the feet, metres.
         const float grab=.17f;                         // A stray this close to the hand can be taken, metres. Trial.
         const float flick=1.1f;                        // Slowest hand that throws, metres a second. Trial.
@@ -76,7 +77,7 @@ namespace Minnow.Heron
         {
             float down=pitch*.017453293f,way=yaw*.017453293f;
             if(down<.12f)return null;
-            float far=MathF.Min((feet.Y+Eye-Top)/MathF.Tan(down),reach);
+            float far=MathF.Min((feet.Y+Eye-Top-Over)/MathF.Tan(down),reach);
             return new F(feet.X+far*MathF.Sin(way),feet.Z+far*MathF.Cos(way));
         }
         // Puts a new box on the table. scoops: 1 to 4. crabs, fish: strays in it. mix: any number, spreads them differently.
