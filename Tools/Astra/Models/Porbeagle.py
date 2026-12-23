@@ -18,6 +18,7 @@ AXIS_Z = 0.432
 ORIGIN = V((0.0, 0.0, 0.0))
 HINGE = V((0.0, 0.750, AXIS_Z))
 JOINT_S = 2.250
+TRIANGLE_LIMIT = 5000
 
 
 # --------------------------------------------------------------------
@@ -77,6 +78,80 @@ def interpolate_profile(profile, s):
             return tuple(result)
 
     return profile[-1][1:]
+
+
+def monotone_sample(profile, interval, t):
+    # Shape-preserving cubic interpolation for fin outlines.
+    # Every original section remains an exact interpolation point.
+    i = interval
+    a = profile[i]
+    b = profile[i + 1]
+    h = b[0] - a[0]
+    result = [lerp(a[0], b[0], t)]
+
+    def slope(index, column):
+        p = profile[index]
+        q = profile[index + 1]
+        return (q[column] - p[column]) / (q[0] - p[0])
+
+    def tangent(index, column):
+        if index == 0:
+            return slope(0, column)
+
+        if index == len(profile) - 1:
+            return slope(index - 1, column)
+
+        d0 = slope(index - 1, column)
+        d1 = slope(index, column)
+
+        if d0 * d1 <= 0.0:
+            return 0.0
+
+        h0 = profile[index][0] - profile[index - 1][0]
+        h1 = profile[index + 1][0] - profile[index][0]
+
+        w0 = 2.0 * h1 + h0
+        w1 = h1 + 2.0 * h0
+
+        return (w0 + w1) / (w0 / d0 + w1 / d1)
+
+    t2 = t * t
+    t3 = t2 * t
+
+    for k in range(1, len(a)):
+        m0 = tangent(i, k)
+        m1 = tangent(i + 1, k)
+
+        value = (
+            (2.0 * t3 - 3.0 * t2 + 1.0) * a[k]
+            + (t3 - 2.0 * t2 + t) * h * m0
+            + (-2.0 * t3 + 3.0 * t2) * b[k]
+            + (t3 - t2) * h * m1
+        )
+
+        result.append(value)
+
+    return tuple(result)
+
+
+def densify_profile(profile, subdivisions):
+    result = []
+    original_indices = {}
+
+    for i in range(len(profile) - 1):
+        original_indices[i] = len(result)
+        result.append(profile[i])
+
+        count = subdivisions.get(i, 0)
+
+        for k in range(count):
+            t = (k + 1.0) / (count + 1.0)
+            result.append(monotone_sample(profile, i, t))
+
+    original_indices[len(profile) - 1] = len(result)
+    result.append(profile[-1])
+
+    return result, original_indices
 
 
 # --------------------------------------------------------------------
@@ -142,6 +217,7 @@ def angular_position(s, j):
     j %= 24
     sign = 1.0 if j <= 12 else -1.0
     k = j if j <= 12 else 24 - j
+
     blend = ease(1.975, 2.220, s)
 
     return sign * lerp(
@@ -186,10 +262,7 @@ def keel_amplitude(s, moving=False, exterior=False):
     if s <= JOINT_S:
         return exterior_keel(s)
 
-    return (
-        0.0200
-        * (1.0 - ease(2.252, 2.326, s))
-    )
+    return 0.0200 * (1.0 - ease(2.252, 2.326, s))
 
 
 def section_point(s, angle, moving=False, exterior=False):
@@ -205,6 +278,7 @@ def section_point(s, angle, moving=False, exterior=False):
         profile = tail_profile if moving else body_profile
 
     w, top, bottom = interpolate_profile(profile, s)
+
     mid = (top + bottom) * 0.5
     h = (top - bottom) * 0.5
 
@@ -297,6 +371,14 @@ def angle_for_height(s, z, side):
     )
 
 
+def head_at_height(s, z, side):
+    theta = angle_for_height(s, z, side)
+    p, values = section_point(s, theta)
+    n = surface_normal(s, theta)
+
+    return p, n, values, theta
+
+
 def point(x, s, z, tone=0.5, pale=-0.20,
           eye=0.0, edge=0.0, ridge=0.0, fin=0.0):
     return (
@@ -313,7 +395,7 @@ def point(x, s, z, tone=0.5, pale=-0.20,
 
 
 # --------------------------------------------------------------------
-# Watertight triangulated mesh builder
+# Closed triangulated mesh builder
 # --------------------------------------------------------------------
 
 class MeshBuilder:
@@ -325,6 +407,7 @@ class MeshBuilder:
         self.normal_overrides = {}
         self.cornea_normals = {}
         self.cornea_faces = set()
+        self.skin_chart = {}
 
     def add(self, item, normal=None):
         index = len(self.positions)
@@ -334,6 +417,16 @@ class MeshBuilder:
 
         if normal is not None:
             self.normal_overrides[index] = normal.normalized()
+
+        return index
+
+    def add_skin(self, s, a):
+        index = self.add(
+            section_point(s, a),
+            surface_normal(s, a)
+        )
+
+        self.skin_chart[index] = (s, a)
 
         return index
 
@@ -371,7 +464,11 @@ class MeshBuilder:
 
         for j in range(count):
             k = (j + 1) % count
-            self.quad(row_a[j], row_a[k], row_b[k], row_b[j])
+
+            self.quad(
+                row_a[j], row_a[k],
+                row_b[k], row_b[j]
+            )
 
         if sharp_column is not None:
             self.sharp_edge(
@@ -384,7 +481,6 @@ class MeshBuilder:
         m = len(coarse)
 
         assert n % m == 0
-
         ratio = n // m
 
         if ratio == 2:
@@ -431,6 +527,8 @@ class MeshBuilder:
             self.sharp_edge(row[sharp_column], end)
 
     def annulus(self, outer, inner):
+        # The two loops are clockwise in a common anatomical chart.
+        # Dynamic programming chooses a non-crossing triangulation.
         n = len(outer)
         m = len(inner)
 
@@ -448,58 +546,162 @@ class MeshBuilder:
 
         inf = float("inf")
 
-        cost = [
-            [inf for j in range(m + 1)]
-            for i in range(n + 1)
-        ]
+        def solve(out_loop, in_loop):
+            cost = [
+                [inf for j in range(m + 1)]
+                for i in range(n + 1)
+            ]
 
-        previous = [
-            [None for j in range(m + 1)]
-            for i in range(n + 1)
-        ]
+            prev = [
+                [None for j in range(m + 1)]
+                for i in range(n + 1)
+            ]
 
-        cost[0][0] = 0.0
+            cost[0][0] = 0.0
 
-        for i in range(n + 1):
-            for j in range(m + 1):
-                if cost[i][j] == inf:
+            for i in range(n + 1):
+                for j in range(m + 1):
+                    if cost[i][j] == inf:
+                        continue
+
+                    oi, op = out_loop[i % n]
+                    ij, ip = in_loop[j % m]
+
+                    if i < n:
+                        ok, oq = out_loop[(i + 1) % n]
+
+                        if area(op, oq, ip) < -1.0e-12:
+                            proposal = cost[i][j] + distance2(oq, ip)
+
+                            if proposal < cost[i + 1][j]:
+                                cost[i + 1][j] = proposal
+                                prev[i + 1][j] = (
+                                    i, j, (oi, ok, ij)
+                                )
+
+                    if j < m:
+                        ik, iq = in_loop[(j + 1) % m]
+
+                        if area(ip, iq, op) > 1.0e-12:
+                            proposal = cost[i][j] + distance2(op, iq)
+
+                            if proposal < cost[i][j + 1]:
+                                cost[i][j + 1] = proposal
+                                prev[i][j + 1] = (
+                                    i, j, (oi, ik, ij)
+                                )
+
+            if prev[n][m] is None:
+                return None
+
+            i, j = n, m
+            triangles = []
+
+            while i or j:
+                i0, j0, tri = prev[i][j]
+                triangles.append(tri)
+                i, j = i0, j0
+
+            return triangles
+
+        triangles = solve(outer, inner)
+
+        if triangles is None:
+            candidates = []
+
+            for i in range(n):
+                for j in range(m):
+                    candidates.append((
+                        distance2(outer[i][1], inner[j][1]),
+                        i, j
+                    ))
+
+            for distance, i, j in sorted(candidates):
+                outside = outer[i:] + outer[:i]
+                inside = inner[j:] + inner[:j]
+                triangles = solve(outside, inside)
+
+                if triangles is not None:
+                    break
+
+        assert triangles is not None, "Invalid anatomical opening"
+
+        for tri in triangles:
+            self.triangle(*tri)
+
+    def refine_skin(self, count, region):
+        # Conforming longest-edge bisection on the anatomical surface.
+        # Each shared edge is divided on both of its adjoining faces.
+        # The replacement vertex follows the original continuous profile.
+        for iteration in range(count):
+            edges = {}
+
+            for fi, face in enumerate(self.faces):
+                if not all(v in self.skin_chart for v in face):
                     continue
 
-                oi, op = outer[i % n]
-                ij, ip = inner[j % m]
+                for j in range(3):
+                    a = face[j]
+                    b = face[(j + 1) % 3]
+                    key = tuple(sorted((a, b)))
+                    edges.setdefault(key, []).append(fi)
 
-                if i < n:
-                    ok, oq = outer[(i + 1) % n]
+            best = None
+            best_score = 0.0
 
-                    if area(op, oq, ip) < -1.0e-12:
-                        proposal = cost[i][j] + distance2(oq, ip)
+            for (a, b), linked in edges.items():
+                if len(linked) != 2:
+                    continue
 
-                        if proposal < cost[i + 1][j]:
-                            cost[i + 1][j] = proposal
-                            previous[i + 1][j] = (
-                                i, j, (oi, ok, ij)
-                            )
+                if (a, b) in self.sharp:
+                    continue
 
-                if j < m:
-                    ik, iq = inner[(j + 1) % m]
+                s0, a0 = self.skin_chart[a]
+                s1, a1 = self.skin_chart[b]
 
-                    if area(ip, iq, op) > 1.0e-12:
-                        proposal = cost[i][j] + distance2(op, iq)
+                while a1 - a0 > 180.0:
+                    a1 -= 360.0
 
-                        if proposal < cost[i][j + 1]:
-                            cost[i][j + 1] = proposal
-                            previous[i][j + 1] = (
-                                i, j, (oi, ik, ij)
-                            )
+                while a1 - a0 < -180.0:
+                    a1 += 360.0
 
-        assert previous[n][m] is not None, "Invalid anatomical opening"
+                s = 0.5 * (s0 + s1)
+                angle = 0.5 * (a0 + a1)
 
-        i, j = n, m
+                weight = region(s, angle)
 
-        while i or j:
-            i0, j0, tri = previous[i][j]
-            self.triangle(*tri)
-            i, j = i0, j0
+                if weight <= 0.0:
+                    continue
+
+                length_squared = (
+                    self.positions[a] - self.positions[b]
+                ).length_squared
+
+                score = length_squared * weight
+
+                if score > best_score:
+                    best_score = score
+                    best = (a, b, linked, s, angle)
+
+            if best is None:
+                break
+
+            a, b, linked, s, angle = best
+
+            midpoint = self.add_skin(s, angle)
+
+            for fi in linked:
+                face = self.faces[fi]
+
+                for k in range(3):
+                    p = face[k]
+                    q = face[(k + 1) % 3]
+                    r = face[(k + 2) % 3]
+
+                    if {p, q} == {a, b}:
+                        self.faces[fi] = (p, midpoint, r)
+                        self.triangle(midpoint, q, r)
+                        break
 
     def orient(self):
         edge_faces = {}
@@ -613,14 +815,16 @@ class MeshBuilder:
             polygon.use_smooth = True
 
         for edge in mesh.edges:
-            key = tuple(sorted(edge.vertices))
-            edge.use_edge_sharp = key in sharp
+            edge.use_edge_sharp = (
+                tuple(sorted(edge.vertices)) in sharp
+            )
 
         bm = bmesh.new()
         bm.from_mesh(mesh)
 
         for edge in bm.edges:
             assert edge.is_manifold
+            assert edge.is_contiguous
 
         bm.free()
 
@@ -729,10 +933,31 @@ openings = {
     "PelvicL": (17, 20, -11, -8),
     "EyeR": (4, 7, 3, 7),
     "EyeL": (4, 7, -7, -3),
+    "GillsR": (7, 10, 2, 10),
+    "GillsL": (7, 10, -10, -2),
 }
 
 body_grid = []
 joint_samples = []
+
+
+def grid_station(i, j):
+    s = body_profile[i][0]
+
+    # The final gill flap and the leading pectoral fillet meet along
+    # a shared curved boundary on the original flank surface.
+    if i == 10:
+        k = j % 24
+        k = min(k, 24 - k)
+
+        if 2 <= k <= 6:
+            return 0.648
+
+        if k == 7:
+            return 0.626
+
+    return s
+
 
 for j in range(24):
     a = angular_position(JOINT_S, j)
@@ -743,14 +968,13 @@ for j in range(24):
     ))
 
 for i, profile in enumerate(body_profile):
-    s = profile[0]
     ring = []
 
     columns = range(0, 24, 3) if i == 28 else range(24)
 
     for j in columns:
+        s = grid_station(i, j)
         a = angular_position(s, j)
-
         normal = None
 
         if i == 26:
@@ -765,7 +989,11 @@ for i, profile in enumerate(body_profile):
             elif i == 27:
                 normal = surface_normal(s, a)
 
-        ring.append(body.add(item, normal))
+        idx = body.add(item, normal)
+        ring.append(idx)
+
+        if 1 <= i <= 23:
+            body.skin_chart[idx] = (s, a)
 
     body_grid.append(ring)
 
@@ -827,7 +1055,7 @@ def opening_boundary(name, center_angle, direction, scale):
     i0, i1, j0, j1 = openings[name]
 
     def chart(i, j):
-        s = body_profile[i][0]
+        s = grid_station(i, j)
         angle = unwrapped_angle(s, j)
 
         return (
@@ -896,6 +1124,25 @@ FOIL_8 = [
     (0.125, -0.76),
 ]
 
+PECTORAL_ROOT_FOIL = [
+    (0.000,  0.000),
+    (0.038,  0.438),
+    (0.125,  0.760),
+    (0.234,  0.947),
+    (0.370,  1.000),
+    (0.552,  0.838),
+    (0.735,  0.540),
+    (0.881,  0.249),
+    (1.000,  0.000),
+    (0.881, -0.249),
+    (0.735, -0.540),
+    (0.552, -0.838),
+    (0.370, -1.000),
+    (0.234, -0.947),
+    (0.125, -0.760),
+    (0.038, -0.438),
+]
+
 FOIL_6 = [
     (0.000,  0.00),
     (0.205,  0.96),
@@ -928,10 +1175,7 @@ def welded_root(name, foil, lead, trail, center_angle,
         s = lerp(lead, trail, f)
         a = center_angle + direction * half_angle * q
 
-        index = body.add(
-            section_point(s, a),
-            surface_normal(s, a)
-        )
+        index = body.add_skin(s, a)
 
         indices.append(index)
 
@@ -970,26 +1214,26 @@ def curved_root_row(foil, lead, trail, center_angle,
 
 
 # --------------------------------------------------------------------
-# Broad side-fin fillets
-# Surface-tangent cubic paths leave the body and turn smoothly into
-# the free foil. Their derivatives also control the shading normals.
+# Surface-tangent side-fin fillets
 # --------------------------------------------------------------------
 
-def side_fin_fillet(root, free_rows, side):
+def side_fin_fillet(root, first, following_positions, side,
+                    samples=(0.5,), dense=False):
     n = len(root)
     positions = body.positions
 
-    mid_positions = []
-    mid_derivatives = []
-    end_derivatives = []
+    p_start = []
+    p_end = []
+    tangent_start = []
+    tangent_end = []
 
     for j in range(n):
         prev_j = (j - 1) % n
         next_j = (j + 1) % n
 
         p0 = positions[root[j]]
-        p1 = positions[free_rows[0][j]]
-        p2 = positions[free_rows[1][j]]
+        p1 = positions[first[j]]
+        p2 = following_positions[j]
 
         n0 = body.normal_overrides[root[j]]
 
@@ -1019,68 +1263,110 @@ def side_fin_fillet(root, free_rows, side):
         if root_direction.length_squared < 1.0e-12:
             root_direction = inward.copy()
 
-        tangent0 = root_direction.normalized() * length * 1.06
-
         outer_direction = (p2 - p1).normalized()
-        tangent1 = outer_direction * length * 0.96
 
-        middle = (
-            (p0 + p1) * 0.5
-            + (tangent0 - tangent1) * 0.125
+        if dense:
+            # The underside turns outward gradually, limiting the
+            # curvature of the leading and ventral fillet.
+            underside = ease(0.0, 0.85, max(
+                0.0, -PECTORAL_ROOT_FOIL[j][1]
+            ))
+
+            start_scale = lerp(0.98, 0.83, underside)
+            end_scale = lerp(0.86, 0.76, underside)
+        else:
+            start_scale = 1.06
+            end_scale = 0.96
+
+        p_start.append(p0)
+        p_end.append(p1)
+
+        tangent_start.append(
+            root_direction.normalized() * length * start_scale
+        )
+
+        tangent_end.append(
+            outer_direction * length * end_scale
+        )
+
+    def evaluate(j, t):
+        p0 = p_start[j]
+        p1 = p_end[j]
+        m0 = tangent_start[j]
+        m1 = tangent_end[j]
+
+        t2 = t * t
+        t3 = t2 * t
+
+        p = (
+            p0 * (2.0 * t3 - 3.0 * t2 + 1.0)
+            + m0 * (t3 - 2.0 * t2 + t)
+            + p1 * (-2.0 * t3 + 3.0 * t2)
+            + m1 * (t3 - t2)
         )
 
         derivative = (
-            (p1 - p0) * 1.5
-            - (tangent0 + tangent1) * 0.25
+            p0 * (6.0 * t2 - 6.0 * t)
+            + m0 * (3.0 * t2 - 4.0 * t + 1.0)
+            + p1 * (-6.0 * t2 + 6.0 * t)
+            + m1 * (3.0 * t2 - 2.0 * t)
         )
 
-        mid_positions.append(middle)
-        mid_derivatives.append(derivative)
-        end_derivatives.append(outer_direction)
+        return p, derivative
 
-    middle_row = []
+    result = []
 
-    for j in range(n):
-        prev_j = (j - 1) % n
-        next_j = (j + 1) % n
+    for t in samples:
+        data = [evaluate(j, t) for j in range(n)]
+        row = []
 
-        root_values = body.values[root[j]]
-        free_values = body.values[free_rows[0][j]]
+        for j in range(n):
+            prev_j = (j - 1) % n
+            next_j = (j + 1) % n
 
-        chord = (
-            mid_positions[next_j]
-            - mid_positions[prev_j]
-        )
+            p, derivative = data[j]
 
-        normal = mid_derivatives[j].cross(chord) * side
+            chord = data[next_j][0] - data[prev_j][0]
+            normal = derivative.cross(chord) * side
 
-        if normal.length_squared < 1.0e-12:
-            normal = body.normal_overrides[root[j]].copy()
+            root_normal = body.normal_overrides[root[j]]
 
-        normal.normalize()
+            if normal.length_squared < 1.0e-12:
+                normal = root_normal.copy()
 
-        root_normal = body.normal_overrides[root[j]]
+            normal.normalize()
 
-        if normal.dot(root_normal) < -0.40:
-            normal.negate()
+            if not dense and normal.dot(root_normal) < -0.40:
+                normal.negate()
 
-        normal = (normal * 0.86 + root_normal * 0.14).normalized()
+            root_weight = (
+                0.28 * (1.0 - t) if dense else 0.14
+            )
 
-        values = (
-            lerp(root_values[0], free_values[0], 0.40),
-            lerp(root_values[1], free_values[1], 0.40),
-            0.0,
-            0.0,
-            0.0,
-            0.36
-        )
+            normal = (
+                normal * (1.0 - root_weight)
+                + root_normal * root_weight
+            ).normalized()
 
-        middle_row.append(body.add(
-            (mid_positions[j], values),
-            normal
-        ))
+            root_values = body.values[root[j]]
+            free_values = body.values[first[j]]
 
-    # Keep the first exposed section tangent to the length of the fin.
+            color_blend = t * (0.60 + 0.40 * t)
+            fin_blend = t * (0.62 + 0.20 * t)
+
+            values = (
+                lerp(root_values[0], free_values[0], color_blend),
+                lerp(root_values[1], free_values[1], color_blend),
+                0.0,
+                0.0,
+                0.0,
+                fin_blend
+            )
+
+            row.append(body.add((p, values), normal))
+
+        result.append(row)
+
     for j in range(n):
         if j == n // 2:
             continue
@@ -1089,27 +1375,27 @@ def side_fin_fillet(root, free_rows, side):
         next_j = (j + 1) % n
 
         chord = (
-            positions[free_rows[0][next_j]]
-            - positions[free_rows[0][prev_j]]
+            positions[first[next_j]]
+            - positions[first[prev_j]]
         )
 
+        derivative = evaluate(j, 0.5)[1].normalized()
+
         direction = (
-            end_derivatives[j]
-            + mid_derivatives[j].normalized() * 0.22
+            tangent_end[j].normalized()
+            + derivative * 0.22
         ).normalized()
 
         normal = direction.cross(chord) * side
 
         if normal.length_squared > 1.0e-12:
-            body.normal_overrides[
-                free_rows[0][j]
-            ] = normal.normalized()
+            body.normal_overrides[first[j]] = normal.normalized()
 
-    return middle_row
+    return result
 
 
 # --------------------------------------------------------------------
-# First dorsal
+# First dorsal fin
 # --------------------------------------------------------------------
 
 def dorsal_patch(s, z):
@@ -1192,7 +1478,26 @@ dorsal_profile = [
     (1.048, 1.229, 1.2450, 0.0040, 0.0000),
 ]
 
-for zr, lead, trail, thickness, rear_fall in dorsal_profile:
+dorsal_dense, dorsal_original = densify_profile(
+    dorsal_profile,
+    {
+        0: 1,
+        1: 1,
+        2: 1,
+        3: 2,
+        4: 1,
+        7: 2,
+        8: 1,
+        9: 1,
+        10: 1,
+    }
+)
+
+dorsal_dense.append(
+    (1.0510, 1.2357, 1.2440, 0.00215, 0.0)
+)
+
+for zr, lead, trail, thickness, rear_fall in dorsal_dense:
     row = []
 
     for f, q in FOIL_10:
@@ -1238,6 +1543,7 @@ body.cap(dorsal_rows[-1], dorsal_tip, 5)
 
 # --------------------------------------------------------------------
 # Long swept pectorals
+# Dense welded roots with three intermediate tangent-controlled rows.
 # --------------------------------------------------------------------
 
 pectoral_profile = [
@@ -1258,6 +1564,22 @@ def pectoral_pale(f, q):
     return -0.046 * q - 0.009 - 0.006 * f
 
 
+def pectoral_position(side, section, f, q):
+    span, lead, trail, zbase, thickness = section
+    s = lerp(lead, trail, f)
+
+    camber = thickness * (
+        0.19 * math.sin(PI * f) - 0.13 * f
+    )
+
+    z = zbase + camber + q * thickness
+
+    root_turn = 1.0 - ease(0.278, 0.415, span)
+    x = side * (span + 0.011 * root_turn * q)
+
+    return V((x, s - 1.5, z))
+
+
 for side in (-1.0, 1.0):
     name = "PectoralR" if side > 0.0 else "PectoralL"
 
@@ -1265,29 +1587,21 @@ for side in (-1.0, 1.0):
     direction = -side
 
     root = welded_root(
-        name, FOIL_8,
+        name, PECTORAL_ROOT_FOIL,
         0.626, 1.042,
         center, 17.2, direction, 0.245
     )
 
     free_rows = []
 
-    for ri, (span, lead, trail, zbase, thickness) in enumerate(
-        pectoral_profile
-    ):
+    for ri, section in enumerate(pectoral_profile):
+        span, lead, trail, zbase, thickness = section
+
+        foil = PECTORAL_ROOT_FOIL if ri == 0 else FOIL_8
         row = []
 
-        for j, (f, q) in enumerate(FOIL_8):
-            s = lerp(lead, trail, f)
-
-            camber = thickness * (
-                0.19 * math.sin(PI * f) - 0.13 * f
-            )
-
-            z = zbase + camber + q * thickness
-
-            root_turn = 1.0 - ease(0.278, 0.415, span)
-            x = side * (span + 0.011 * root_turn * q)
+        for j, (f, q) in enumerate(foil):
+            p = pectoral_position(side, section, f, q)
 
             tone = 0.22 + 0.27 * q
             pale = pectoral_pale(f, q)
@@ -1303,25 +1617,47 @@ for side in (-1.0, 1.0):
                 0.59 * ease(0.635, 0.804, span)
             )
 
-            row.append(body.add(point(
-                x, s, z, tone, pale,
-                0.0, edge, 0.0, 0.82 if ri == 0 else 1.0
+            row.append(body.add((
+                p,
+                (
+                    tone, pale, 0.0, edge, 0.0,
+                    0.82 if ri == 0 else 1.0
+                )
             )))
 
         free_rows.append(row)
 
-    fillet = side_fin_fillet(root, free_rows, side)
-    rows = [root, fillet] + free_rows
+    following_positions = [
+        pectoral_position(side, pectoral_profile[1], f, q)
+        for f, q in PECTORAL_ROOT_FOIL
+    ]
 
-    for i, (a, b) in enumerate(zip(rows[:-1], rows[1:])):
-        body.bridge(a, b, 4 if i >= 2 else None)
+    fillet_rows = side_fin_fillet(
+        root,
+        free_rows[0],
+        following_positions,
+        side,
+        samples=(0.25, 0.50, 0.75),
+        dense=True
+    )
+
+    rows = [root] + fillet_rows + [free_rows[0]]
+
+    for a, b in zip(rows[:-1], rows[1:]):
+        body.bridge(a, b)
+
+    body.bridge_reduced(free_rows[0], free_rows[1])
+    body.sharp_edge(free_rows[0][8], free_rows[1][4])
+
+    for a, b in zip(free_rows[1:-1], free_rows[2:]):
+        body.bridge(a, b, 4)
 
     tip = body.add(point(
         side * 0.802, 1.250, 0.204,
         0.20, -0.020, 0.0, 0.67, 0.0, 1.0
     ))
 
-    body.cap(rows[-1], tip, 4)
+    body.cap(free_rows[-1], tip, 4)
 
 
 # --------------------------------------------------------------------
@@ -1401,8 +1737,13 @@ for side in (-1.0, 1.0):
 
         free_rows.append(row)
 
-    fillet = side_fin_fillet(root, free_rows, side)
-    rows = [root, fillet] + free_rows
+    fillet_rows = side_fin_fillet(
+        root, free_rows[0],
+        [body.positions[i] for i in free_rows[1]],
+        side
+    )
+
+    rows = [root] + fillet_rows + free_rows
 
     for i, (a, b) in enumerate(zip(rows[:-1], rows[1:])):
         body.bridge(a, b, 3 if i >= 2 else None)
@@ -1517,9 +1858,192 @@ small_median_fin(True)
 
 
 # --------------------------------------------------------------------
-# Recessed eye sockets and domed corneas
-# A shared welded boundary retains the soft orbital skin fold.
-# Corneal normals follow the continuous convex surface.
+# Five individually curved, physically modelled gill flaps
+#
+# Each opening follows a continuous curve in station and height.
+# The same analytic curves drive the finer material relief.
+# --------------------------------------------------------------------
+
+gill_specs = [
+    # station, centre Z, half length, backward bow, lean,
+    # cubic asymmetry, opening width
+    (0.4540, 0.4390, 0.1080, 0.0260, 0.0090,  0.0010, 0.0059),
+    (0.4965, 0.4450, 0.1170, 0.0290, 0.0060, -0.0012, 0.0064),
+    (0.5410, 0.4470, 0.1150, 0.0240, 0.0040, -0.0008, 0.0061),
+    (0.5810, 0.4440, 0.1060, 0.0240, 0.0065,  0.0007, 0.0057),
+    (0.6210, 0.4410, 0.0930, 0.0250, 0.0105,  0.0005, 0.0053),
+]
+
+GILL_LEVELS = [
+    -1.055, -0.912, -0.715, -0.482, -0.240,
+    0.000,
+    0.240, 0.482, 0.715, 0.912, 1.055
+]
+
+GILL_COLUMNS = [
+    (-0.0120,  0.00000),
+    (-0.0037,  0.00162),
+    ( 0.0022, -0.00088),
+    ( 0.0090,  0.00000),
+]
+
+
+def gill_station(spec, v):
+    station, center_z, half_length, bow, lean, asymmetry, width = spec
+
+    return (
+        station
+        - bow * v * v
+        + lean * v
+        + asymmetry * v * v * v
+    )
+
+
+def gill_lift(spec, v, offset):
+    width = spec[6]
+
+    taper = 1.0 - ease(0.63, 1.045, abs(v))
+
+    roll = gaussian(offset, -0.0037, width * 0.84)
+    recess = gaussian(offset, 0.0022, width * 0.65)
+    shoulder = gaussian(offset, -0.0068, width * 1.14)
+
+    support = (
+        ease(-0.0120, -0.0070, offset)
+        * (1.0 - ease(0.0046, 0.0090, offset))
+    )
+
+    return (
+        0.00154 * roll
+        + 0.00042 * shoulder
+        - 0.00105 * recess
+    ) * taper * support
+
+
+def gill_surface(spec, v, offset, side):
+    station, center_z, half_length, bow, lean, asymmetry, width = spec
+
+    s = gill_station(spec, v) + offset
+    z = center_z + half_length * v
+
+    p, n, values, theta = head_at_height(s, z, side)
+
+    p += n * gill_lift(spec, v, offset)
+
+    return p, n, values, theta, s
+
+
+def gill_normal(spec, v, offset, side):
+    p, skin_n, values, theta, s = gill_surface(
+        spec, v, offset, side
+    )
+
+    if (
+        abs(v) >= 1.045
+        or offset <= -0.01199
+        or offset >= 0.00899
+    ):
+        return skin_n
+
+    dv = 0.0015
+    dd = 0.00016
+
+    across = (
+        gill_surface(spec, v, offset + dd, side)[0]
+        - gill_surface(spec, v, offset - dd, side)[0]
+    )
+
+    along = (
+        gill_surface(spec, v + dv, offset, side)[0]
+        - gill_surface(spec, v - dv, offset, side)[0]
+    )
+
+    normal = across.cross(along).normalized()
+
+    if normal.dot(skin_n) < 0.0:
+        normal.negate()
+
+    return normal
+
+
+for side in (-1.0, 1.0):
+    name = "GillsR" if side > 0.0 else "GillsL"
+
+    center_angle = side * 86.0
+    direction = -side
+    chart_scale = 0.207
+
+    outer = opening_boundary(
+        name, center_angle, direction, chart_scale
+    )
+
+    columns = []
+    chart_columns = []
+
+    for spec in gill_specs:
+        for offset, nominal_lift in GILL_COLUMNS:
+            column = []
+            chart_column = []
+
+            for v in GILL_LEVELS:
+                p, skin_n, values, theta, s = gill_surface(
+                    spec, v, offset, side
+                )
+
+                normal = gill_normal(spec, v, offset, side)
+
+                idx = body.add((p, values), normal)
+
+                column.append(idx)
+
+                chart_column.append((
+                    idx,
+                    (
+                        s,
+                        direction * (theta - center_angle)
+                        * RAD * chart_scale
+                    )
+                ))
+
+            columns.append(column)
+            chart_columns.append(chart_column)
+
+    col_count = len(columns)
+    row_count = len(GILL_LEVELS)
+
+    for c in range(col_count - 1):
+        for r in range(row_count - 1):
+            body.quad(
+                columns[c][r],
+                columns[c + 1][r],
+                columns[c + 1][r + 1],
+                columns[c][r + 1]
+            )
+
+    # Clockwise perimeter of the curved flap field.
+    inner = []
+    mid = row_count // 2
+
+    for r in range(mid, row_count - 1):
+        inner.append(chart_columns[0][r])
+
+    for c in range(col_count - 1):
+        inner.append(chart_columns[c][-1])
+
+    for r in range(row_count - 1, 0, -1):
+        inner.append(chart_columns[-1][r])
+
+    for c in range(col_count - 1, 0, -1):
+        inner.append(chart_columns[c][0])
+
+    for r in range(0, mid):
+        inner.append(chart_columns[0][r])
+
+    body.annulus(outer, inner)
+
+
+# --------------------------------------------------------------------
+# Recessed orbital skin and convex wet corneas
 # --------------------------------------------------------------------
 
 EYE_S = 0.284
@@ -1528,17 +2052,11 @@ EYE_Z = 0.472
 EYE_RS = 0.0254
 EYE_RZ = 0.0238
 
-CORNEA_APEX = 0.0061
-CORNEA_RECESS = 0.0014
+CORNEA_APEX = 0.0053
+CORNEA_RECESS = 0.00165
 CORNEA_DEPTH = CORNEA_APEX + CORNEA_RECESS
 
-
-def head_at_height(s, z, side):
-    theta = angle_for_height(s, z, side)
-    p, values = section_point(s, theta)
-    n = surface_normal(s, theta)
-
-    return p, n, values, theta
+EYE_SEGMENTS = 20
 
 
 def corneal_position(s, z, side, axis):
@@ -1547,20 +2065,29 @@ def corneal_position(s, z, side, axis):
     u = (s - EYE_S) / EYE_RS
     v = (z - EYE_Z) / EYE_RZ
 
-    radial_squared = u * u + v * v
+    r2 = u * u + v * v
 
-    curvature = (
-        0.86 * radial_squared
-        + 0.14 * radial_squared * radial_squared
-    )
+    # A spherical-cap section with a slightly elliptical footprint.
+    normalized_radius = 0.5 * (EYE_RS + EYE_RZ)
 
-    lift = CORNEA_APEX - CORNEA_DEPTH * curvature
+    sphere_radius = (
+        normalized_radius * normalized_radius
+        + CORNEA_DEPTH * CORNEA_DEPTH
+    ) / (2.0 * CORNEA_DEPTH)
+
+    sag = sphere_radius - math.sqrt(max(
+        1.0e-10,
+        sphere_radius * sphere_radius
+        - normalized_radius * normalized_radius * r2
+    ))
+
+    lift = CORNEA_APEX - sag
 
     return p + axis * lift
 
 
 def corneal_normal(s, z, side, axis):
-    delta = 0.00017
+    delta = 0.00012
 
     ds = (
         corneal_position(s + delta, z, side, axis)
@@ -1572,12 +2099,12 @@ def corneal_normal(s, z, side, axis):
         - corneal_position(s, z - delta, side, axis)
     )
 
-    n = ds.cross(dz).normalized()
+    normal = ds.cross(dz).normalized()
 
-    if n.dot(axis) < 0.0:
-        n.negate()
+    if normal.dot(axis) < 0.0:
+        normal.negate()
 
-    return n
+    return normal
 
 
 for side in (-1.0, 1.0):
@@ -1596,8 +2123,8 @@ for side in (-1.0, 1.0):
     rows = []
 
     orbital_sections = [
-        (0.0365, 0.0342, 0.00000, 0.000),
-        (0.0292, 0.0275, 0.00165, 0.075),
+        (0.0370, 0.0348, 0.00000, 0.000),
+        (0.0296, 0.0278, 0.00170, 0.083),
         (EYE_RS, EYE_RZ, -CORNEA_RECESS, 0.300),
     ]
 
@@ -1605,8 +2132,8 @@ for side in (-1.0, 1.0):
         row = []
         chart = []
 
-        for j in range(16):
-            a = 2.0 * PI * j / 16.0
+        for j in range(EYE_SEGMENTS):
+            a = 2.0 * PI * j / EYE_SEGMENTS
 
             s = EYE_S - rs * math.cos(a)
             z = EYE_Z + rz * math.sin(a)
@@ -1622,15 +2149,18 @@ for side in (-1.0, 1.0):
 
             elif ri == 1:
                 local_rise = rise * (
-                    1.0 + 0.22 * math.sin(a)
+                    1.0 + 0.24 * math.sin(a)
                 )
 
                 p += normal * local_rise
-                override = (normal - radial * 0.085).normalized()
+                override = (normal - radial * 0.075).normalized()
 
             else:
                 p = corneal_position(s, z, side, eye_axis)
-                override = (normal - radial * 0.47).normalized()
+
+                override = (
+                    normal - radial * 0.40
+                ).normalized()
 
             idx = body.add((
                 p,
@@ -1663,32 +2193,46 @@ for side in (-1.0, 1.0):
     body.bridge(rows[0], rows[1])
     body.bridge(rows[1], rows[2])
 
-    for j in range(16):
-        body.sharp_edge(rows[2][j], rows[2][(j + 1) % 16])
+    # Independent loop normals on the cornea retain its convexity
+    # while the surrounding orbital fold turns inward.
+    for j in range(EYE_SEGMENTS):
+        body.sharp_edge(
+            rows[2][j],
+            rows[2][(j + 1) % EYE_SEGMENTS]
+        )
 
-    inner_cornea = []
+    cornea_rows = [rows[2]]
 
-    for j in range(8):
-        a = 2.0 * PI * j / 8.0
+    for radial_fraction, segments, eye_value in [
+        (0.780, 20, 0.490),
+        (0.490, 20, 0.730),
+        (0.235, 10, 0.900),
+    ]:
+        row = []
 
-        s = EYE_S - EYE_RS * 0.54 * math.cos(a)
-        z = EYE_Z + EYE_RZ * 0.54 * math.sin(a)
+        for j in range(segments):
+            a = 2.0 * PI * j / segments
 
-        _, _, values, _ = head_at_height(s, z, side)
+            s = EYE_S - EYE_RS * radial_fraction * math.cos(a)
+            z = EYE_Z + EYE_RZ * radial_fraction * math.sin(a)
 
-        p = corneal_position(s, z, side, eye_axis)
-        n = corneal_normal(s, z, side, eye_axis)
+            _, _, values, _ = head_at_height(s, z, side)
 
-        idx = body.add((
-            p,
-            (
-                values[0], values[1], 0.720,
-                0.0, 0.0, 0.0
-            )
-        ), n)
+            p = corneal_position(s, z, side, eye_axis)
+            n = corneal_normal(s, z, side, eye_axis)
 
-        body.cornea_normals[idx] = n
-        inner_cornea.append(idx)
+            idx = body.add((
+                p,
+                (
+                    values[0], values[1], eye_value,
+                    0.0, 0.0, 0.0
+                )
+            ), n)
+
+            body.cornea_normals[idx] = n
+            row.append(idx)
+
+        cornea_rows.append(row)
 
     _, _, values, _ = head_at_height(EYE_S, EYE_Z, side)
 
@@ -1709,8 +2253,14 @@ for side in (-1.0, 1.0):
 
     first_cornea_face = len(body.faces)
 
-    body.bridge_reduced(rows[2], inner_cornea)
-    body.cap(inner_cornea, center_idx)
+    body.bridge(cornea_rows[0], cornea_rows[1])
+    body.bridge(cornea_rows[1], cornea_rows[2])
+    body.bridge_reduced(cornea_rows[2], cornea_rows[3])
+    body.cap(cornea_rows[3], center_idx)
+
+    cornea_face_count = len(body.faces) - first_cornea_face
+
+    assert cornea_face_count >= 32
 
     body.cornea_faces.update(
         range(first_cornea_face, len(body.faces))
@@ -1770,7 +2320,7 @@ for j in range(24):
 
 # --------------------------------------------------------------------
 # Crescent caudal fin
-# Thin flexible trailing margin with a small recovered nick.
+# Additional sections follow the original leading and trailing curves.
 # --------------------------------------------------------------------
 
 caudal_profile = [
@@ -1799,9 +2349,42 @@ caudal_profile = [
     (0.956, 2.955, 2.9995, 0.0030),
 ]
 
+caudal_dense, caudal_original = densify_profile(
+    caudal_profile,
+    {
+        0: 1,
+        1: 1,
+        2: 1,
+        3: 1,
+        4: 1,
+        5: 1,
+        10: 1,
+        11: 1,
+        12: 1,
+        13: 1,
+        17: 1,
+        18: 1,
+        19: 1,
+        21: 1,
+    }
+)
+
+caudal_dense.insert(
+    0, (0.0026, 2.8270, 2.8380, 0.00185)
+)
+
+caudal_original = {
+    key: value + 1
+    for key, value in caudal_original.items()
+}
+
+caudal_dense.append(
+    (0.9620, 2.9825, 2.99993, 0.00155)
+)
+
 caudal_rows = []
 
-for z, lead, trail, thickness in caudal_profile:
+for z, lead, trail, thickness in caudal_dense:
     row = []
 
     for f, q in FOIL_8:
@@ -1855,12 +2438,18 @@ for z, lead, trail, thickness in caudal_profile:
 
     caudal_rows.append(row)
 
+opening_first = caudal_original[6]
+opening_last = caudal_original[10]
+
 for i in range(len(caudal_rows) - 1):
     a = caudal_rows[i]
     b = caudal_rows[i + 1]
 
     for j in range(8):
-        if 6 <= i < 10 and j in (6, 7, 0, 1):
+        if (
+            opening_first <= i < opening_last
+            and j in (6, 7, 0, 1)
+        ):
             continue
 
         k = (j + 1) % 8
@@ -1881,23 +2470,28 @@ upper_tip = tail.add(point(
 tail.cap(caudal_rows[0], lower_tip, 4)
 tail.cap(caudal_rows[-1], upper_tip, 4)
 
+
+def caudal_vertex(original_row, column):
+    return caudal_rows[caudal_original[original_row]][column]
+
+
 caudal_opening = [
-    caudal_rows[10][0],
-    caudal_rows[10][1],
-    caudal_rows[10][2],
-    caudal_rows[9][2],
-    caudal_rows[8][2],
-    caudal_rows[7][2],
-    caudal_rows[6][2],
-    caudal_rows[6][1],
-    caudal_rows[6][0],
-    caudal_rows[6][7],
-    caudal_rows[6][6],
-    caudal_rows[7][6],
-    caudal_rows[8][6],
-    caudal_rows[9][6],
-    caudal_rows[10][6],
-    caudal_rows[10][7],
+    caudal_vertex(10, 0),
+    caudal_vertex(10, 1),
+    caudal_vertex(10, 2),
+    caudal_vertex(9, 2),
+    caudal_vertex(8, 2),
+    caudal_vertex(7, 2),
+    caudal_vertex(6, 2),
+    caudal_vertex(6, 1),
+    caudal_vertex(6, 0),
+    caudal_vertex(6, 7),
+    caudal_vertex(6, 6),
+    caudal_vertex(7, 6),
+    caudal_vertex(8, 6),
+    caudal_vertex(9, 6),
+    caudal_vertex(10, 6),
+    caudal_vertex(10, 7),
 ]
 
 stalk_correspondence = [
@@ -1932,9 +2526,78 @@ for j in range(16):
 
 
 # --------------------------------------------------------------------
+# Local surface refinement beneath the pectorals and around the snout
+# --------------------------------------------------------------------
+
+def pectoral_skin_region(side):
+    def region(s, angle):
+        a = (angle + 180.0) % 360.0 - 180.0
+
+        if a * side <= 0.0:
+            return 0.0
+
+        a = abs(a)
+
+        if not (0.555 < s < 1.113 and 96.0 < a < 163.0):
+            return 0.0
+
+        front = gaussian(s, 0.716, 0.158)
+        underside = gaussian(a, 129.0, 20.0)
+
+        return (
+            0.35
+            + 1.85 * front * underside
+            + 0.55 * gaussian(s, 0.875, 0.185)
+        )
+
+    return region
+
+
+def snout_skin_region(s, angle):
+    a = abs((angle + 180.0) % 360.0 - 180.0)
+
+    if not (0.075 < s < 0.425 and a > 101.0):
+        return 0.0
+
+    mouth = gaussian(s, 0.272, 0.096)
+    nostril = gaussian(s, 0.146, 0.047)
+
+    return (
+        0.25
+        + 1.25 * mouth
+        + 1.45 * nostril * gaussian(a, 137.0, 24.0)
+    )
+
+
+remaining_vertices = max(
+    0,
+    (TRIANGLE_LIMIT - len(body.faces) - len(tail.faces)) // 2
+)
+
+flank_vertices = min(42, remaining_vertices // 3)
+
+for side in (-1.0, 1.0):
+    body.refine_skin(
+        flank_vertices,
+        pectoral_skin_region(side)
+    )
+
+remaining_vertices = max(
+    0,
+    (TRIANGLE_LIMIT - len(body.faces) - len(tail.faces)) // 2
+)
+
+body.refine_skin(
+    remaining_vertices,
+    snout_skin_region
+)
+
+assert len(body.faces) + len(tail.faces) <= TRIANGLE_LIMIT
+
+
+# --------------------------------------------------------------------
 # Shared bake material
 # All procedural fields use anatomical rest-space coordinates.
-# The material has one Principled BSDF and four retained channels.
 # --------------------------------------------------------------------
 
 material = bpy.data.materials.new("Porbeagle_WetSharkskin")
@@ -2237,8 +2900,6 @@ keel = blend_float(joint_blend, keel, joint_ridge)
 
 # --------------------------------------------------------------------
 # Charcoal slate pigmentation and dermal grain
-# Colours are linear RGB.
-# Signed transverse coordinates provide different patterns on each side.
 # --------------------------------------------------------------------
 
 long_coordinates = vector_multiply(
@@ -2403,7 +3064,6 @@ belly_color = mix_color(
 
 # --------------------------------------------------------------------
 # Soft irregular grey-to-white transition
-# A broad blend carries scattered pigment into the ventral skin.
 # --------------------------------------------------------------------
 
 boundary_breakup = add(
@@ -2516,7 +3176,7 @@ skin = scale_color(
 
 
 # --------------------------------------------------------------------
-# Pale free rear corner of the first dorsal and subtle fin wear
+# Pale rear corner on the first dorsal and subtle fin wear
 # --------------------------------------------------------------------
 
 dorsal_region = mul(
@@ -2591,20 +3251,10 @@ skin = mix_color(
 
 
 # --------------------------------------------------------------------
-# Five curved gill openings
-#
-# Each slit has an independent smooth profile. The posterior margin
-# of the anterior flap rises gently and rolls over a narrow recess.
-# Relief is expressed in metres for the normal-map bake.
+# Curved gill flaps
+# Continuous station-height functions reproduce the modelled curves.
+# The openings taper in both width and relief toward their ends.
 # --------------------------------------------------------------------
-
-gill_specs = [
-    (0.4565, 0.439, 0.108, 0.0270, 0.0135, -0.0043, 0.0059),
-    (0.5010, 0.445, 0.117, 0.0305, 0.0100, -0.0047, 0.0064),
-    (0.5505, 0.447, 0.115, 0.0265, 0.0060, -0.0018, 0.0061),
-    (0.6000, 0.444, 0.107, 0.0220, 0.0030,  0.0015, 0.0057),
-    (0.6460, 0.437, 0.094, 0.0175, 0.0005,  0.0030, 0.0053),
-]
 
 gill_flank = mul(
     smooth(AX, 0.112, 0.166),
@@ -2631,14 +3281,14 @@ for station, center_z, half_length, bow, lean, asymmetry, width in gill_specs:
     curve = add(
         station,
         add(
-            mul(bow, v2),
+            mul(-bow, v2),
             add(mul(lean, v), mul(asymmetry, v3))
         )
     )
 
     slope = div(
         add(
-            mul(2.0 * bow, v),
+            mul(-2.0 * bow, v),
             add(lean, mul(3.0 * asymmetry, v2))
         ),
         half_length
@@ -2649,59 +3299,61 @@ for station, center_z, half_length, bow, lean, asymmetry, width in gill_specs:
         sqrt_node(add(1.0, square(slope)))
     )
 
-    end_fade = falloff(absolute(v), 0.68, 1.055)
-    taper = sub(1.0, mul(0.52, clamp01(v2)))
+    end_fade = falloff(absolute(v), 0.64, 1.045)
 
+    aperture = power(
+        maximum(0.0, sub(1.0, clamp01(v2))),
+        0.74
+    )
+
+    taper = add(0.095, mul(0.905, aperture))
     local_width = mul(width, taper)
     coverage = mul(end_fade, gill_flank)
 
-    # Broad lift of the skin over the cartilaginous flap.
     fold = mul(
         coverage,
         mul(
             bell(
-                add(d, mul(local_width, 1.48)),
-                mul(local_width, 2.08)
+                add(d, mul(local_width, 1.43)),
+                mul(local_width, 2.05)
             ),
             falloff(
                 d,
-                mul(local_width, -0.34),
-                mul(local_width, 0.49)
+                mul(local_width, -0.30),
+                mul(local_width, 0.58)
             )
         )
     )
 
-    # Rounded, raised free edge over the opening.
     roll = mul(
         coverage,
         bell(
-            add(d, mul(local_width, 0.46)),
-            mul(local_width, 0.70)
+            add(d, mul(local_width, 0.50)),
+            mul(local_width, 0.75)
         )
     )
 
-    # Narrow opening immediately behind the overlapping edge.
     recess = mul(
-        coverage,
+        mul(coverage, aperture),
         bell(
-            sub(d, mul(local_width, 0.35)),
-            mul(local_width, 0.60)
+            sub(d, mul(local_width, 0.36)),
+            mul(local_width, 0.69)
         )
     )
 
     shadow = mul(
         coverage,
         bell(
-            sub(d, mul(local_width, 0.84)),
-            mul(local_width, 1.69)
+            sub(d, mul(local_width, 0.79)),
+            mul(local_width, 1.60)
         )
     )
 
     rear = mul(
         coverage,
         bell(
-            sub(d, mul(local_width, 1.78)),
-            mul(local_width, 1.05)
+            sub(d, mul(local_width, 1.72)),
+            mul(local_width, 1.13)
         )
     )
 
@@ -2716,11 +3368,11 @@ skin = scale_color(
     sub(
         1.0,
         add(
-            mul(gill_shadow, 0.205),
-            mul(gill_recess, 0.315)
+            mul(gill_shadow, 0.185),
+            mul(gill_recess, 0.385)
         )
     ),
-    "Shallow occlusion beneath gill flaps"
+    "Soft occlusion behind overlapping gill flaps"
 )
 
 skin = scale_color(
@@ -2728,101 +3380,153 @@ skin = scale_color(
     add(
         1.0,
         add(
-            mul(gill_roll, 0.067),
-            mul(gill_fold, 0.025)
+            mul(gill_roll, 0.072),
+            mul(gill_fold, 0.030)
         )
     ),
-    "Soft reflected tone on raised gill skin"
+    "Rounded gill margins"
 )
 
+# The broad part of the fold is already physically modelled.
+# These smaller heights provide its fine transition and recess.
 gill_height = add(
-    mul(gill_fold, 0.00215),
+    mul(gill_fold, 0.00085),
     add(
-        mul(gill_roll, 0.00136),
+        mul(gill_roll, 0.00068),
         add(
-            mul(gill_recess, -0.00174),
-            mul(gill_rear, 0.00039)
+            mul(gill_recess, -0.00112),
+            mul(gill_rear, 0.00029)
         )
     )
 )
 
 
 # --------------------------------------------------------------------
-# Closed mouth, lip fold and small corner creases
+# Closed mouth
+#
+# A single implicit curve wraps underneath the snout. Its front is
+# defined in plan, then smoothly turns into a descending lateral arc.
 # --------------------------------------------------------------------
 
-jaw_x = div(AX, 0.181)
+jaw_x = div(AX, 0.175)
 
-jaw_station = add(
-    0.224,
-    mul(0.162, power(jaw_x, 2.32))
+front_station = add(
+    0.2225,
+    mul(0.1700, power(jaw_x, 2.38))
 )
 
-jaw_gradient = mul(
-    2.07646,
-    power(jaw_x, 1.32)
+front_gradient = mul(
+    2.312,
+    power(jaw_x, 1.38)
 )
 
-jaw_signed = div(
-    sub(S, jaw_station),
-    sqrt_node(add(1.0, square(jaw_gradient)))
+front_distance = div(
+    sub(S, front_station),
+    sqrt_node(add(1.0, square(front_gradient)))
+)
+
+corner_progress = maximum(
+    0.0,
+    div(sub(S, 0.297), 0.104)
+)
+
+side_height = sub(
+    0.3515,
+    add(
+        mul(0.0023, corner_progress),
+        mul(0.0148, square(corner_progress))
+    )
+)
+
+side_slope = add(
+    0.0221,
+    mul(0.2846, corner_progress)
+)
+
+side_distance = div(
+    sub(side_height, Z),
+    sqrt_node(add(1.0, square(side_slope)))
+)
+
+jaw_turn = smooth(S, 0.246, 0.311)
+
+jaw_signed = blend_float(
+    jaw_turn,
+    front_distance,
+    side_distance
 )
 
 jaw_underside = mul(
-    falloff(Z, 0.376, 0.397),
+    falloff(Z, 0.373, 0.393),
     mul(
-        smooth(S, 0.202, 0.219),
-        falloff(S, 0.380, 0.399)
+        smooth(S, 0.200, 0.217),
+        falloff(S, 0.380, 0.402)
     )
 )
 
 jaw_underside = mul(
     jaw_underside,
-    falloff(AX, 0.1785, 0.1875)
+    falloff(AX, 0.183, 0.198)
+)
+
+mouth_taper = sub(
+    1.0,
+    mul(0.64, smooth(S, 0.351, 0.402))
+)
+
+mouth_width = mul(
+    mouth_taper,
+    add(0.00315, mul(medium_c, 0.00045))
 )
 
 mouth_fold = mul(
     jaw_underside,
-    bell(jaw_signed, 0.00255)
+    bell(jaw_signed, mouth_width)
 )
 
 mouth_shadow = mul(
     jaw_underside,
-    bell(jaw_signed, 0.0078)
+    bell(jaw_signed, mul(mouth_width, 3.10))
 )
 
 upper_lip = mul(
     jaw_underside,
-    bell(add(jaw_signed, 0.0052), 0.0058)
+    bell(
+        add(jaw_signed, mul(mouth_taper, 0.0061)),
+        mul(mouth_taper, 0.0067)
+    )
 )
 
 lower_lip = mul(
     jaw_underside,
-    bell(sub(jaw_signed, 0.0064), 0.0064)
+    bell(
+        sub(jaw_signed, mul(mouth_taper, 0.0068)),
+        mul(mouth_taper, 0.0073)
+    )
 )
 
-corner_t = div(sub(S, 0.368), 0.044)
+corner_t = div(sub(S, 0.370), 0.044)
 corner_tc = clamp01(corner_t)
 
-corner_z = add(
-    0.363,
+corner_z = sub(
+    0.3426,
     add(
-        mul(corner_tc, 0.0125),
-        mul(square(corner_tc), -0.0060)
+        mul(corner_tc, 0.0084),
+        mul(square(corner_tc), 0.0043)
     )
 )
 
 corner_crease = mul(
     mul(
-        smooth(AX, 0.157, 0.176),
+        smooth(AX, 0.142, 0.167),
         mul(
-            smooth(corner_t, 0.0, 0.25),
-            falloff(corner_t, 0.52, 1.0)
+            smooth(corner_t, 0.0, 0.24),
+            falloff(corner_t, 0.54, 1.0)
         )
     ),
     bell(
         sub(Z, corner_z),
-        sub(0.0037, mul(corner_tc, 0.0014))
+        sub(0.0041, mul(corner_tc, 0.0018))
     )
 )
 
@@ -2831,97 +3535,107 @@ skin = scale_color(
     sub(
         1.0,
         add(
-            mul(mouth_shadow, 0.20),
+            mul(mouth_shadow, 0.195),
             add(
-                mul(mouth_fold, 0.51),
-                mul(corner_crease, 0.22)
+                mul(mouth_fold, 0.475),
+                mul(corner_crease, 0.195)
             )
         )
     ),
-    "Closed mouth and corner creases"
+    "Closed mouth with a soft inner shadow"
 )
 
 skin = mix_color(
     mul(upper_lip, 0.115),
     skin,
     rgba(0.340, 0.367, 0.340),
-    "Muted upper lip"
+    "Rounded upper lip"
 )
 
 skin = mix_color(
     mul(lower_lip, 0.135),
     skin,
     rgba(0.714, 0.714, 0.653),
-    "Soft lower lip fold"
+    "Rounded lower lip"
 )
 
-# Small, partly concealed tooth tips along a limited part of the seam.
-tooth_phase = add(
-    div(AX, 0.0107),
-    add(
-        mul(medium_c, 0.115),
-        mul(X, 0.73)
+
+# --------------------------------------------------------------------
+# A few partly concealed, irregular tooth tips
+# --------------------------------------------------------------------
+
+tooth_tips = 0.0
+
+tooth_specs = [
+    # Signed transverse position, half width, visible length, tilt.
+    (-0.1050, 0.00125, 0.0023, -0.11),
+    (-0.0845, 0.00155, 0.0031,  0.07),
+    (-0.0620, 0.00118, 0.0020, -0.05),
+    (-0.0435, 0.00142, 0.0027,  0.13),
+    (-0.0200, 0.00105, 0.0019,  0.06),
+    ( 0.0150, 0.00135, 0.0026, -0.08),
+    ( 0.0375, 0.00117, 0.0021,  0.12),
+    ( 0.0560, 0.00142, 0.0029, -0.05),
+    ( 0.0800, 0.00128, 0.0024,  0.09),
+    ( 0.1025, 0.00105, 0.0018, -0.14),
+]
+
+for tooth_x, half_width, visible_length, tilt in tooth_specs:
+    tooth_depth = div(
+        add(jaw_signed, 0.00125),
+        visible_length
     )
-)
 
-tooth_repeat = absolute(
-    sub(math_node('FRACT', tooth_phase), 0.5)
-)
-
-tooth_depth = div(
-    add(jaw_signed, 0.00125),
-    0.00345
-)
-
-tooth_width = mul(
-    0.152,
-    sub(1.0, clamp01(tooth_depth))
-)
-
-tooth_shape = mul(
-    falloff(
-        tooth_repeat,
-        mul(tooth_width, 0.50),
-        add(tooth_width, 0.028)
-    ),
-    mul(
-        smooth(tooth_depth, -0.04, 0.17),
-        falloff(tooth_depth, 0.68, 1.0)
+    tooth_center = add(
+        tooth_x,
+        mul(tilt, jaw_signed)
     )
-)
 
-tooth_region = mul(
-    jaw_underside,
-    mul(
-        smooth(AX, 0.036, 0.063),
-        falloff(AX, 0.111, 0.135)
+    tooth_distance = absolute(sub(X, tooth_center))
+
+    tooth_width = mul(
+        half_width,
+        sub(1.0, clamp01(tooth_depth))
     )
-)
+
+    triangular_tip = mul(
+        falloff(
+            tooth_distance,
+            mul(tooth_width, 0.56),
+            add(tooth_width, 0.00024)
+        ),
+        mul(
+            smooth(tooth_depth, -0.10, 0.12),
+            falloff(tooth_depth, 0.75, 1.0)
+        )
+    )
+
+    tooth_tips = maximum(tooth_tips, triangular_tip)
 
 tooth_tips = mul(
-    tooth_region,
+    tooth_tips,
     mul(
-        tooth_shape,
-        mapping(medium, 0.300, 0.685, 0.35, 1.0, True)
+        jaw_underside,
+        falloff(S, 0.287, 0.308)
     )
 )
 
 skin = mix_color(
-    mul(tooth_tips, 0.71),
+    mul(tooth_tips, 0.72),
     skin,
     rgba(0.688, 0.665, 0.555),
-    "Few concealed ivory tooth tips"
+    "Partly concealed uneven ivory tooth tips"
 )
 
 jaw_height = add(
-    mul(upper_lip, 0.00108),
+    mul(upper_lip, 0.00148),
     add(
-        mul(lower_lip, 0.00125),
+        mul(lower_lip, 0.00162),
         add(
-            mul(mouth_fold, -0.00168),
+            mul(mouth_fold, -0.00198),
             add(
-                mul(corner_crease, -0.00068),
-                mul(tooth_tips, 0.00027)
+                mul(corner_crease, -0.00078),
+                mul(tooth_tips, 0.00029)
             )
         )
     )
@@ -2929,37 +3643,56 @@ jaw_height = add(
 
 
 # --------------------------------------------------------------------
-# Paired curved nasal openings and small skin flaps
+# Paired curved nostrils and asymmetric skin flaps
 # --------------------------------------------------------------------
 
-nostril_u = div(sub(AX, 0.0865), 0.0174)
+nostril_u = div(sub(AX, 0.0865), 0.0182)
+nostril_u2 = square(nostril_u)
+nostril_u3 = mul(nostril_u2, nostril_u)
 
 nostril_curve = add(
     0.145,
     add(
-        mul(nostril_u, -0.0096),
-        mul(square(nostril_u), 0.0045)
-    )
-)
-
-nostril_d = div(
-    sub(S, nostril_curve),
-    sqrt_node(
+        mul(nostril_u, -0.0097),
         add(
-            1.0,
-            square(add(-0.5517, mul(nostril_u, 0.5172)))
+            mul(nostril_u2, 0.0069),
+            mul(nostril_u3, 0.0014)
         )
     )
 )
 
+nostril_slope = div(
+    add(
+        -0.0097,
+        add(
+            mul(nostril_u, 0.0138),
+            mul(nostril_u2, 0.0042)
+        )
+    ),
+    0.0182
+)
+
+nostril_d = div(
+    sub(S, nostril_curve),
+    sqrt_node(add(1.0, square(nostril_slope)))
+)
+
 nostril_extent = mul(
-    falloff(absolute(nostril_u), 0.61, 1.045),
-    falloff(Z, 0.422, 0.441)
+    falloff(absolute(nostril_u), 0.68, 1.045),
+    mul(
+        falloff(Z, 0.428, 0.447),
+        falloff(S, 0.178, 0.196)
+    )
+)
+
+nasal_aperture = power(
+    maximum(0.0, sub(1.0, clamp01(nostril_u2))),
+    0.67
 )
 
 nostril_width = mul(
-    0.00365,
-    sub(1.0, mul(0.44, clamp01(square(nostril_u))))
+    0.00385,
+    add(0.12, mul(0.88, nasal_aperture))
 )
 
 nostril = mul(
@@ -2970,48 +3703,75 @@ nostril = mul(
 nasal_shadow = mul(
     nostril_extent,
     bell(
-        sub(nostril_d, 0.0019),
-        0.0067
+        sub(nostril_d, 0.0018),
+        0.0063
+    )
+)
+
+flap_extent = mul(
+    nostril_extent,
+    mul(
+        smooth(nostril_u, -1.0, -0.54),
+        falloff(nostril_u, 0.03, 0.83)
+    )
+)
+
+flap_distance = add(
+    nostril_d,
+    add(
+        0.00335,
+        mul(nostril_u2, 0.00145)
     )
 )
 
 nasal_flap = mul(
-    nostril_extent,
-    mul(
-        bell(add(nostril_d, 0.0037), 0.0041),
-        falloff(nostril_u, 0.07, 0.89)
-    )
+    flap_extent,
+    bell(flap_distance, 0.0038)
+)
+
+flap_roll = mul(
+    flap_extent,
+    bell(add(nostril_d, 0.00175), 0.00195)
 )
 
 nasal_rim = mul(
     nostril_extent,
-    bell(sub(nostril_d, 0.0055), 0.0040)
+    bell(sub(nostril_d, 0.0050), 0.0044)
 )
 
 skin = scale_color(
     skin,
-    sub(1.0, mul(nasal_shadow, 0.29)),
-    "Nasal recess"
+    sub(1.0, mul(nasal_shadow, 0.25)),
+    "Shallow nasal recess"
 )
 
 skin = mix_color(
-    mul(nostril, 0.91),
+    mul(nostril, 0.81),
     skin,
-    rgba(0.0090, 0.0110, 0.0100),
-    "Short curved nostril slits"
+    rgba(0.0140, 0.0170, 0.0150),
+    "Curved nasal opening"
 )
 
 skin = scale_color(
     skin,
-    add(1.0, mul(nasal_flap, 0.083)),
-    "Small raised anterior nasal flaps"
+    add(
+        1.0,
+        add(
+            mul(nasal_flap, 0.081),
+            mul(flap_roll, 0.042)
+        )
+    ),
+    "Small overlapping nasal flap"
 )
 
 nasal_height = add(
-    mul(nostril, -0.00185),
+    mul(nostril, -0.00189),
     add(
-        mul(nasal_flap, 0.00163),
-        mul(nasal_rim, 0.00053)
+        mul(nasal_flap, 0.00184),
+        add(
+            mul(flap_roll, 0.00066),
+            mul(nasal_rim, 0.00049)
+        )
     )
 )
 
@@ -3185,29 +3945,42 @@ skin = mix_color(
 
 
 # --------------------------------------------------------------------
-# Dark brown iris, near-black pupil and soft orbital occlusion
-# The wet highlight is entirely a reflection on the convex cornea.
+# Dark brown iris, soft pupil and grey orbital skin
+# Corneal highlights arise entirely from the convex geometry,
+# continuous corneal normals and low surface roughness.
 # --------------------------------------------------------------------
 
 eye_mask = smooth(
-    eye_radius, 0.237, 0.296,
-    "Corneal boundary"
+    eye_radius, 0.242, 0.300,
+    "Soft corneal boundary"
 )
 
 eye_smooth_mask = smooth(
-    eye_radius, 0.177, 0.293,
-    "Polished wet cornea"
+    eye_radius, 0.202, 0.297,
+    "Smooth wet cornea"
 )
 
 orbital_shadow = mul(
-    smooth(eye_radius, 0.023, 0.183),
-    falloff(eye_radius, 0.215, 0.305)
+    smooth(eye_radius, 0.052, 0.164),
+    falloff(eye_radius, 0.218, 0.301)
+)
+
+orbital_fold = mul(
+    smooth(eye_radius, 0.010, 0.071),
+    falloff(eye_radius, 0.105, 0.222)
+)
+
+skin = mix_color(
+    mul(orbital_fold, 0.225),
+    skin,
+    rgba(0.114, 0.128, 0.130),
+    "Soft grey orbital skin"
 )
 
 skin = scale_color(
     skin,
-    sub(1.0, mul(orbital_shadow, 0.32)),
-    "Natural shadow within the shallow socket"
+    sub(1.0, mul(orbital_shadow, 0.205)),
+    "Gentle shadow under the orbital fold"
 )
 
 eye_u = div(sub(S, EYE_S), EYE_RS)
@@ -3218,45 +3991,34 @@ iris_distance = sqrt_node(
 )
 
 pupil_to_iris = smooth(
-    iris_distance, 0.42, 0.84,
-    "Soft pupil-to-iris transition"
+    iris_distance, 0.515, 0.858,
+    "Large soft-edged pupil"
 )
 
 iris_color = mix_color(
     mapping(clouds, 0.28, 0.72),
-    rgba(0.0057, 0.0035, 0.0024),
-    rgba(0.0082, 0.0050, 0.0031),
-    "Very dark brown iris"
+    rgba(0.0083, 0.0046, 0.0029),
+    rgba(0.0128, 0.0071, 0.0040),
+    "Subtle very dark brown iris"
 )
 
 eye_color = mix_color(
     pupil_to_iris,
-    rgba(0.00065, 0.00078, 0.00087),
+    rgba(0.00047, 0.00055, 0.00063),
     iris_color,
-    "Near-black pupil"
-)
-
-eye_color = scale_color(
-    eye_color,
-    sub(
-        1.0,
-        mul(smooth(iris_distance, 0.80, 1.02), 0.23)
-    ),
-    "Soft peripheral eye shadow"
+    "Near-black pupil fading into dark brown"
 )
 
 skin = mix_color(
     eye_mask,
     skin,
     eye_color,
-    "Dark wet porbeagle eye"
+    "Wet convex porbeagle eye"
 )
 
 
 # --------------------------------------------------------------------
 # Variable roughness
-# Fine matte denticles interrupt reflections across the back.
-# Irregular water films locally smooth the wet surface.
 # --------------------------------------------------------------------
 
 wet_patch = smooth(
@@ -3343,13 +4105,12 @@ rough_skin = blend_float(
 roughness = blend_float(
     eye_smooth_mask,
     rough_skin,
-    0.034
+    0.072
 )
 
 
 # --------------------------------------------------------------------
 # Fine dermal relief and anatomical relief
-# All detail contributes to the baked normal channel.
 # --------------------------------------------------------------------
 
 micro_height = add(
@@ -3370,8 +4131,6 @@ texture_strength = mul(
     sub(1.0, mul(wet_patch, 0.36))
 )
 
-# Smoothly suppress derivative-sensitive microrelief at the common
-# cross-section. Both parts retain the same rest-space roughness field.
 joint_normal_fade = smooth(
     joint_distance, 0.0035, 0.026,
     "Matched articulated surface normals"
@@ -3523,7 +4282,7 @@ for node in nodes:
 
 triangle_count = len(body.faces) + len(tail.faces)
 
-assert triangle_count <= 3000, triangle_count
+assert triangle_count <= TRIANGLE_LIMIT, triangle_count
 
 porbeagle = body.build(
     "Porbeagle", ORIGIN, material
@@ -3552,7 +4311,7 @@ final_triangles = (
 )
 
 assert final_triangles == triangle_count
-assert final_triangles <= 3000
+assert final_triangles <= TRIANGLE_LIMIT
 
 assert len(porbeagle.data.uv_layers) == 0
 assert len(moving_tail.data.uv_layers) == 0
@@ -3594,7 +4353,9 @@ assert abs(maximum_x - minimum_x - 1.604) < 0.00001
 assert abs(maximum_x + minimum_x) < 0.00001
 assert abs(maximum_y + minimum_y) < 0.00001
 
-assert (porbeagle.matrix_world.translation - ORIGIN).length < 0.00001
+assert (
+    porbeagle.matrix_world.translation - ORIGIN
+).length < 0.00001
 
 assert (
     moving_tail.matrix_world.translation - HINGE
@@ -3606,3 +4367,7 @@ assert abs(
         for vertex in moving_tail.data.vertices
     ) - 0.700
 ) < 0.00001
+
+assert len(body.cornea_faces) >= 64
+assert len(porbeagle.modifiers) == 0
+assert len(moving_tail.modifiers) == 0
