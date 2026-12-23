@@ -140,6 +140,25 @@ static class Bench
             if(last<0)empty++;
         }
         Console.WriteLine($"256 days | {pods} pods | {whales} whales | {seal} near seal surfaces | {cove} shelf surfaces | {empty} quiet days | longest cetacean gap {quiet*.1:F1}s");
+        // The cove's seal must go over the rock's edge, never through its wall, and a seal's head must not jump as a boat circles it.
+        for(float t=0;t<106;t+=.05f)
+        {
+            var p=Inlet.Seal(new InletFrame{AtSea=true,Time=t,Hull=new Vector3(0,0,-4)},0).Point-Inlet.Shelf;
+            if(p.X>-1.2f && p.Y<.8f)throw new Exception($"Seal in the rock at {t}: {p}");
+        }
+        float past=0; // Turn of the head half a degree earlier, radians.
+        for(int k=0;k<=720;k++)
+        {
+            var calm=new InletFrame{AtSea=true,Time=20};
+            while(Inlet.Seal(calm,1).Contact<.9f)         // Until it watches from the surface.
+                if((calm.Time+=.5f)>89)throw new Exception("The seal never surfaced in one full cycle");
+            var from=Inlet.Seal(calm,1).Point;
+            calm.Hull=from+40*new Vector3(MathF.Sin(k*MathF.PI/360),0,MathF.Cos(k*MathF.PI/360));
+            float look=Inlet.Seal(calm,1).Look;
+            if(k>0 && Math.Abs(look-past)>.05f)throw new Exception($"Seal's head jumps {look-past} at {k/2f} degrees");
+            past=look;
+        }
+        Console.WriteLine("Seals: over the rock's edge, and heads turn without a jump");
         foreach(int crew in new[]{2,6})
         {
             int drops=0,reads=0,joins=0;float maxError=0,phase=0;
