@@ -80,7 +80,8 @@ namespace Minnow
         void FitBoat(Boat boat)
         {
             if(Deck.Boat==boat)return;
-            Deck.Use(boat);DropTuneView();
+            Deck.Use(boat);DropTuneView();DropLookoutView();
+            junkView?.Dispose();junkView=null; // The finds stand on the new roof.
             shipSeen=new ShipPacket();ForgetCrab();smoothing=V.Zero;bottomKnown=false;
             if(!vessel || !view)return; // The scene is closing.
             vessel.Fit(ocean);

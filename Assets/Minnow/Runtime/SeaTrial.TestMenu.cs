@@ -153,6 +153,8 @@ namespace Minnow
                 if(GUILayout.Button("Sharks"))Say(trial.SharkDrill(),"Sharks will come once the net is out, away from squalls and leaks",
                     "Fit the net to Tin Minnow first, or wait until these sharks leave");
 
+                if(GUILayout.Button("Sea junk ahead"))Say(trial.JunkDrill(),"A piece of sea junk appears ahead once she sails above 5 knots","Finish the one that is here first");
+
                 GUILayout.Space(8);GUILayout.Label("<b>Fish</b>");
                 // The chest and its pads are Tin Minnow's. The Heron keeps her catch in crates in the hold.
                 if(Deck.Big)GUILayout.Label(Deck.Pick("","The Blue Heron has no ice chest to fill. Catch fish with her net.",
