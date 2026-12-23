@@ -17,7 +17,8 @@ namespace Minnow
         int shipSent;                     // Plant revision in the last reliable packet.
         float shipReceived;               // Unscaled time in seconds when shipSeen last changed.
         bool handwheel;                     // E is held at the jammed chute's handwheel.
-        float priorLevel;                 // Own feet height last frame, deck metres. A jump means an inside ladder.
+        float priorLevel;                 // Own feet height last frame, metres: above the deck in Mode.Deck, above the sea in the air or in port.
+        Mode priorMode;                   // Own mode last frame. priorLevel only compares with the height now while the mode is the same.
         float blinkEnd;                   // Unscaled time in seconds when the ladder blink is over.
         int heardRevision,heardLost;      // Plant revision and spilled crate count already heard.
         int heardFalling;                 // Fish dropping through the hatch in the last frame.
@@ -208,9 +209,10 @@ namespace Minnow
             bool below=!exterior && (port?self.Mode==Mode.Ashore && Quayside.Below(self.Pos,display.Hull,show):self.Local && Deck.InHold(self.Pos));
             if(Deck.Boat!=Boat.BlueHeron)view.Display(show,idlePlant,below,ocean);
             if(!Deck.Big && !show)return;
-            if(self.Afoot && Mathf.Abs(self.Pos.Y-priorLevel)>1 && Mathf.Abs(self.Pos.Y-priorLevel)<3)
+            // Landing from a jump changes the height from sea to deck metres, over 1 m on both big boats, and is no ladder.
+            if(self.Afoot && self.Mode==priorMode && Mathf.Abs(self.Pos.Y-priorLevel)>1 && Mathf.Abs(self.Pos.Y-priorLevel)<3)
                 blinkEnd=Time.unscaledTime+.45f;
-            priorLevel=self.Pos.Y;
+            priorLevel=self.Pos.Y;priorMode=self.Mode;
             if(!Deck.Big)return;
             self.Yaw=yaw; // The camera turns every frame, the sailor only every tick.
             if(Deck.Boat==Boat.Northbound){ShowCrab(self,below);return;}
