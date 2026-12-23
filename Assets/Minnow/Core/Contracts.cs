@@ -98,9 +98,10 @@ namespace Minnow
             var used=new List<(Region place,CatchPlan plan)>(); // Pairs already on the desk.
             while(offers.Count<Offered)
             {
-                // A pair that is not on the desk yet, then a new region, then a new fish, then the shuffle.
+                // A pair that is not on the desk yet, then a new region, then a new fish, then the shuffle. The last offer may be in a
+                // region already on the desk, or with three regions open every desk would hold one job from each.
                 var next=able.Where(x=>offers.Count>0 || x.ready).OrderBy(x=>used.Count(u=>u.place==x.place && u.plan==x.plan))
-                    .ThenBy(x=>used.Count(u=>u.place==x.place)).ThenBy(x=>used.Count(u=>u.plan.Fish==x.plan.Fish)).ThenBy(x=>x.order).First();
+                    .ThenBy(x=>offers.Count<Offered-1?used.Count(u=>u.place==x.place):0).ThenBy(x=>used.Count(u=>u.plan.Fish==x.plan.Fish)).ThenBy(x=>x.order).First();
                 int again=used.Count(u=>u.place==next.place && u.plan.Fish==next.plan.Fish); // The same fish there again gets a different length.
                 int slot=offers.Count,days=Shortest+(int)((Roll((int)next.place.Id,(int)next.plan.Fish,2)%3+again)%3);
                 // Threats this job can meet.
