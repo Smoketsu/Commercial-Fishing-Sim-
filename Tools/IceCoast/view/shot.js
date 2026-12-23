@@ -17,7 +17,7 @@ const srv=http.createServer((q,r)=>{
     else if(q.url=='/log')console.log(''+b);else if(q.url=='/done')end(''+b=='ok'?0:1,''+b)});return}
   if(q.url=='/'){r.setHeader('content-type','text/html');return r.end(PAGE)}
   if(q.url=='/viewer.js'){r.setHeader('content-type','text/javascript');return r.end(fs.readFileSync(path.join(__dirname,'viewer.js')))}
-  if(q.url=='/job')return r.end(JSON.stringify({views,cull:cull=='cull',haze:+(process.env.HAZE||2100)}));
+  if(q.url=='/job')return r.end(JSON.stringify({views,cull:cull=='cull',grey:!!process.env.GREY,haze:+(process.env.HAZE||2100)}));
   const f=path.join(from,path.basename(q.url));if(!fs.existsSync(f)){r.statusCode=404;return r.end()}fs.createReadStream(f).pipe(r)});
 const PAGE=fs.readFileSync(path.join(__dirname,'page.html'));
 srv.listen(0,'127.0.0.1',()=>{kid=spawn(chrome,['--headless=new','--no-first-run','--user-data-dir='+profile,...(process.env.SHOT_ARGS||'').split(' ').filter(Boolean),'http://127.0.0.1:'+srv.address().port+'/'],{stdio:'ignore'});kid.on('error',e=>end(1,'FAILED: '+e))});
