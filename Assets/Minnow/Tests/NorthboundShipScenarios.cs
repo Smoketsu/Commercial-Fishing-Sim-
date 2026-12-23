@@ -215,6 +215,8 @@ namespace Minnow
             t.Stand(1,NorthboundHull.Intake);t.Must(1,CrabJob.Lower);
             Check(t.W.Crew[0].Hands==HandPose.Idle,"hands free");
             t.Stand(1,NorthboundHull.Receiver);t.Must(1,CrabJob.Take);
+            Check(CrabGuide.Hint(t.Ship,0,NorthboundHull.Receiver,false,false).StartsWith("Carry to a free well") &&
+                CrabGuide.Hint(t.Ship,0,NorthboundHull.Intake+new V(0,0,-3),false,false).StartsWith("Carry to the intake hatch"),"the place on this level");
             t.Stand(1,NorthboundHull.Well(2));t.Must(1,CrabJob.Seat);
             Check(!ship.Stow(null),"an open basket is not booked");t.Must(1,CrabJob.Latch);
             var hold=new CommercialHold(1,20);
@@ -298,7 +300,7 @@ namespace Minnow
             t.Inputs[0].Keys=0;t.Run();
             Check(Hint(ship).StartsWith("Hold LMB  Brake") && Hint(Guest())==Hint(ship),"ready to brake");
             t.Inputs[0].Keys=Buttons.Reel;t.Run();
-            Check(ship.Pose.BrakeTick>=0 && Hint(ship).StartsWith("Hold LMB  Brake"),"a new press brakes");
+            Check(ship.Pose.BrakeTick>=0 && Hint(ship)=="Release LMB  Lower     RMB  Pull in","a new press brakes");
             t.Inputs[0].Keys=0;t.Run();t.Work(1,2,"lift");
             Check(ship.Table==20 && Guest().Table==20,"its crab is on the table, also for guests");
         });

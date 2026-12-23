@@ -21,7 +21,7 @@ namespace Minnow
     public static class PromptLine
     {
         const string Key=@"(?:LMB|RMB|MMB|WASD|Shift|Ctrl|Space|Tab|Esc|F\d{1,2}|[A-Z])"; // One key or mouse button.
-        static readonly Regex gap=new Regex(@"\s{4,}|\s+[/·]\s+");                         // Between two actions.
+        static readonly Regex gap=new Regex(@"\s+[/·]\s+|\s{4,}");                         // Between two actions.
         static readonly Regex keyed=new Regex($@"^(?:(Hold|Release) )?({Key}(?: ?\+ ?{Key})*)\s{{2,3}}(\S.*)$");
         static readonly Regex plus=new Regex(@" ?\+ ?");                                   // Between two keys pressed together.
         static readonly string[] none=new string[0];

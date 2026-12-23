@@ -409,7 +409,12 @@ namespace Minnow
                 case CrabJob.Power:return "E  Reset breaker";
                 case CrabJob.Ladder:return arg%2==0?"E  Climb up":"E  Climb down";
             }
-            if(s.Held(seat)>=0)return "Carry to the intake hatch     G  Put down";
+            if(s.Held(seat)>=0)
+            {
+                // The hatch is on deck and the wells are below. Name the one on this player's level.
+                bool below=Math.Abs(feet.Y-NorthboundHull.Well(0).Y)<Math.Abs(feet.Y-NorthboundHull.Intake.Y);
+                return (below?"Carry to a free well":"Carry to the intake hatch")+"     G  Put down";
+            }
             if(NorthboundShip.AtPots(feet))return s.Rail>=0?Rail(s):s.Table>0?"Clear the sorting table first":hooks && s.Full?"All four baskets are in use":null;
             return null;
         }
@@ -431,6 +436,7 @@ namespace Minnow
                     s.Pose.LowerTick>=0?"Pot coming down on the table":
                     // The brake takes a new press. LMB still held from the haul does nothing.
                     s.Winding && s.Pose.BrakeTick<0?"Let go first     Hold LMB  Brake":
+                    s.Pose.BrakeTick>=0?"Release LMB  Lower     RMB  Pull in":
                     "Hold LMB  Brake     RMB  Pull in";
             }
         }

@@ -130,7 +130,7 @@ namespace Minnow
                 case Fixture.Chart:
                     return "Chart   /   Hold N to scan and plot";
                 case Fixture.Lamp: return "E  Deck light";
-                case Fixture.Ballast: return "E  Shift ballast";
+                case Fixture.Ballast: return "E  Move ballast";
             }
             return s.Mode==Mode.Swim ? "Swim to the orange stern ladder" :
                 s.Braced==1 ? "Braced" : "";

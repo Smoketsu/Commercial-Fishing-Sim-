@@ -216,7 +216,7 @@ namespace Minnow
             string cue=stale || tips ? null : netNow.Slack!=0 ? "Slack piling up" : netNow.InReach!=0 ? "Marker alongside" : null;
             if(cue!=null)Tile(16,96,width,32,cue,netNow.Slack!=0?honey:seaGlass,DeckIcon.None,16);
             if(!stale && !tips && !rescue && AtNetControl && activeGesture==0 && !self.Holding)
-                Tile(16,cue==null?96:134,width,32,"LMB  Pay out    Shift + LMB  Haul",seaGlass,DeckIcon.None,16);
+                Tile(16,cue==null?96:134,width,32,"LMB  Pay out    Shift + LMB  Haul    X  Stop",seaGlass,DeckIcon.None,16);
             else if(NetGear.Reach(self,false) && netNow.Drive!=NetDrive.Stopped && netNow.Drive!=NetDrive.Cut)
                 Tile(16,cue==null?96:134,width,32,"X  Emergency stop",honey,DeckIcon.None,16);
             else if(!stale && !tips && cue==null && netNow.Owner==0 && netNow.Count==0 && netNow.Drive==NetDrive.Brake)

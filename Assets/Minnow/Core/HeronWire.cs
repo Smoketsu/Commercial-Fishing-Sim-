@@ -76,7 +76,7 @@ namespace Minnow.Heron
                 if(w.Shut[b])return prefix+"R  Open gate";
                 if(w.Scenario==Run.Spill&&b==2&&w.Tick<502)return prefix+"R  Secure missed latch";
                 if(w.Gate[b]<.97f)return prefix+"Opening...";
-                return prefix+(h.Box&&w.Count[b]<8?"E  Stack":(h.Box?"Full    ":w.Count[b]>w.Strapped[b]?"E  Take box    ":"")+"R  Latch");
+                return prefix+(h.Box?w.Count[b]<8?"E  Stack    ":"Full    ":w.Count[b]>w.Strapped[b]?"E  Take box    ":"")+"R  Latch";
             }
             if(w.Scenario==Run.Spill&&!w.Shut[2]&&h.Lower&&job==Job.None&&!h.Box&&w.Tick<502)
                 return "Rack P3 is open. Latch it";

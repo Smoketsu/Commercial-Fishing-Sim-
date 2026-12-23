@@ -18,18 +18,9 @@ namespace Minnow
         const string WheelPref="minnow.wheeltaught"; // How often the wheel's keys were shown, kept on this computer.
         const int WheelLessons=3;                    // Times at the wheel that show its keys.
         const float WheelSeconds=10;                 // How long they stay each time.
-        float wheelSince=-1;                         // When this player took the wheel, or -1 away from it.
-        bool wheelLesson;                            // This time at the wheel shows the keys.
-        string WheelPrompt()
-        {
-            if(wheelSince<0)
-            {
-                int shown=PlayerPrefs.GetInt(WheelPref,0); // Earlier times.
-                wheelSince=Time.unscaledTime;wheelLesson=shown<WheelLessons;
-                if(wheelLesson)PlayerPrefs.SetInt(WheelPref,shown+1);
-            }
-            return wheelLesson && Time.unscaledTime-wheelSince<WheelSeconds?Watch.Steering:"";
-        }
+        float wheelSince=-1;                         // When this time at the wheel first showed its keys, or -1 before that.
+        // The wheel's keys while they are still a lesson, or empty.
+        string WheelPrompt()=>(wheelSince<0?PlayerPrefs.GetInt(WheelPref,0)<WheelLessons:Time.unscaledTime-wheelSince<WheelSeconds)?Watch.Steering:"";
         void DeckHud(Sailor self,float w,float h)
         {
             if(Event.current.type!=EventType.Repaint)return;
@@ -113,6 +104,10 @@ namespace Minnow
                     if(dock==null && !rescue && !sealing)hint=ShipHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=IceHint(self,hint);
                     bool drawn=ActionHint(hint,progress);
+                    if(drawn && pilot && wheelSince<0 && hint==Watch.Steering) // Only a lesson that was really shown counts.
+                    {
+                        wheelSince=Time.unscaledTime;PlayerPrefs.SetInt(WheelPref,PlayerPrefs.GetInt(WheelPref,0)+1);
+                    }
 #if DEVELOPMENT_BUILD
                     if(groundsCrew!=null && drawn && hint==Plotter.OpenTable)
                         promptFrame=Time.frameCount;

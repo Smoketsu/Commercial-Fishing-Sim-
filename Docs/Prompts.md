@@ -65,7 +65,7 @@ A prompt is plain text, and the screen draws its keys as pictures. `PromptLine` 
 | `size` in `ActionHint` | 27, down to 16 | Text size. It shrinks only when a prompt is wider than 640 |
 | `WheelLessons`, `WheelSeconds` | 3, 10 | How often and how long the wheel's keys show |
 | `WheelPref` | `minnow.wheeltaught` | Where the number of times shown is kept on this computer |
-| `wheelSince`, `wheelLesson` | time, yes or no | When this player took the wheel, and whether the keys show this time |
+| `wheelSince` | seconds, or -1 | When this time at the wheel first showed its keys. Only a time they were really shown counts |
 
 ## Tests
 

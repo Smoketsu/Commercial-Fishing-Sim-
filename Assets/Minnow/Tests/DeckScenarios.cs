@@ -77,7 +77,7 @@ namespace Minnow
             foreach(var (text,want) in new[]{("E  Take wheel","[E] Take wheel"),("LMB   Strike now","[LMB] Strike now"),("Hold LMB + RMB  Tip the pot","Hold [LMB][RMB] Tip the pot"),
                 ("Hold Q+T  Seal seam","Hold [Q][T] Seal seam"),(Watch.Steering,"[W][A][S][D] Engine and steering|[E] Leave"),("Carry to pad 3     G  Put down","Carry to pad 3|[G] Put down"),
                 ("Fish escaped    R  Take rod again","Fish escaped|[R] Take rod again"),("Rescues only   ·   F1  Controls","Rescues only|[F1] Controls"),("     F  Take tote","[F] Take tote"),
-                ("A strong squall","A strong squall"),("LINE   Link lost","LINE   Link lost"),("",""),(null,"")})
+                ("Hands up    /    Grip gloves","Hands up|Grip gloves"),("A strong squall","A strong squall"),("LINE   Link lost","LINE   Link lost"),("",""),(null,"")})
                 Check(Show(PromptLine.Read(text))==want,text+" gave "+Show(PromptLine.Read(text)));
             Check(Show(PromptLine.Middle("Full    E  Take wheel     Hold E  Grab Mate 1    RMB  Shove"))=="Full|[E] Take wheel|Hold [E] Grab Mate 1","two actions at most");
             Check(PromptLine.HasKeys(PromptLine.Read("Wait    G  Put down")) && !PromptLine.HasKeys(PromptLine.Read("Heat 40% / Normal")),"which lines have keys");
