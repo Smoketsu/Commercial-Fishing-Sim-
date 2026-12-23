@@ -49,7 +49,7 @@ Give real dimensions in the request. Then in Unity choose **Minnow → Import As
 
 The quay in Gull Inlet has its own models, all named Quay..., built by `Tools/Quay` and placed by `InletArt.Quay.cs`. It also uses LineTub.
 
-LobsterTrap, RoundBuoy and TableCrab are not placed in a scene yet. TableCrab is for the Blue Heron's shrimp table: turn `ClawL` and `ClawR` to lift an arm, and `PincerL` and `PincerR`, which must first be made children of them, to open a claw. `loose_fish.py` makes a light fish, such as LooseMackerel or LooseHerring, from a detailed one.
+LobsterTrap, RoundBuoy, TableCrab and TableFish are not placed in a scene yet. The last two are for the Blue Heron's shrimp table. On TableCrab, turn `ClawL` and `ClawR` to lift an arm, and `PincerL` and `PincerR`, which must first be made children of them, to open a claw. `loose_fish.py` makes a light fish, such as LooseMackerel or LooseHerring, from a detailed one.
 
 ## Texture sizes
 
