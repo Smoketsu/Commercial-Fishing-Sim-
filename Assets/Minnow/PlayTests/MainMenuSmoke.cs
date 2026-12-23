@@ -39,6 +39,9 @@ namespace Minnow
                 Assert.That(right.x,Is.GreaterThan(down.y*2),"board "+i+" is wide enough to read");
             }
             Assert.That(Vector3.Distance(trial.view.hull.position,trial.eyes.transform.position),Is.InRange(100f,160f),"Tin Minnow is far off");
+            Assert.That(trial.inlet.enabled,Is.False,"the menu has its own view, so the inlet rests");
+            var sun=trial.ocean.sun;
+            Assert.That(-sun.transform.forward.y,Is.InRange(.05f,.2f),"a low sun");
             yield return Picture("Home");
             // The shark comes only now and then, so call it.
             typeof(MenuScene).GetField("passAt",Private).SetValue(scene,Time.time-5);
@@ -67,6 +70,8 @@ namespace Minnow
             yield return new WaitForSecondsRealtime(2);
             Assert.That(trial.net.IsHost,Is.True);
             Assert.That(scene.gameObject.activeSelf,Is.False,"no menu at sea");
+            Assert.That(trial.inlet.enabled,Is.True,"the inlet is back");
+            Assert.That(sun.intensity,Is.GreaterThan(50000),"and so is the light of day");
             Assert.That(trial.view.hull.position.magnitude,Is.LessThan(20),"Tin Minnow is back");
             yield return Picture("First trip");
             trial.net.Shutdown();

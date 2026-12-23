@@ -1,7 +1,7 @@
-"""Builds the main menu's bell buoy, its seal rock and its shark, and bakes their textures. Run: python Tools/Menu/buoy.py (needs the bpy package, 5.x).
+"""Builds the main menu's bell buoy, seals on their rock, whale's tail, gulls and shark, and bakes their textures. Run: python Tools/Menu/buoy.py (needs the bpy package, 5.x).
 
 Writes MenuBuoy.fbx and its three HDRP maps to Assets/Minnow/Art/Astra/MenuBuoy, in the layout AstraModels.cs imports.
-The boards carry no words. Runtime/MenuBuoy.cs finds them as "Board 0" to "Board 6" and "Board Quit", tilts and rocks
+The boards carry no words. Runtime/MenuScene.cs finds them as "Board 0" to "Board 6" and "Board Quit", tilts and rocks
 them, and draws the words on top, so that one board can say different things. Guide: Docs/Main-Menu.md.
 Units are metres. Blender's front (-Y) becomes Unity's forward (+Z). Height 0 is just under the waterline.
 """
@@ -55,7 +55,7 @@ def paint(name, colour, rough=.5, metal=0., mottle=.25, worn=None, scale=6., bum
 
 
 RUST = (.23, .075, .03)                     # bare metal under chipped paint
-RED = paint("Red", (.62, .055, .03), .42, 0, .3, RUST, 5)
+RED = paint("Red", (.8, .05, .022), .42, 0, .3, RUST, 5)
 CREAM = paint("Cream", (.85, .74, .5), .5, 0, .2, (.25, .1, .04))
 IRON = paint("Iron", (.05, .075, .085), .45, .6, .4, (.2, .08, .03), 7)
 BRASS = paint("Brass", (.85, .48, .12), .24, 1, .35, (.12, .3, .22), 4, .08)
@@ -66,11 +66,14 @@ GREY = paint("Wing", (.32, .36, .4), .6, 0, .1)
 BEAK = paint("Beak", (1, .5, .05), .4, 0, .05)
 EYE = paint("Eye", (.01, .01, .01), .1, 0, 0)
 BARE = (.2, .11, .055)                      # wood under chipped paint
-GREEN, ORANGE, BLUE, PLANK, CRIMSON = (paint(name, c, .6, 0, .28, BARE, 3, .35, True) for name, c in (
-    ("Green board", (.03, .16, .14)), ("Orange board", (.85, .27, .03)), ("Blue board", (.04, .14, .26)),
-    ("Plank", (.7, .55, .34)), ("Red board", (.5, .05, .03))))
-STONE = paint("Stone", (.2, .17, .15), .85, 0, .3, None, 3, .5)
-SKIN = paint("Shark skin", (.085, .115, .15), .4, 0, .12, None, 4, .05)
+TEAL, ORANGE, NAVY, PLANK = (paint(name, c, .6, 0, .28, BARE, 3, .35, True) for name, c in (
+    ("Teal board", (.016, .19, .19)), ("Orange board", (.9, .26, .02)), ("Navy board", (.016, .075, .23)), ("Plank", (.8, .64, .4))))
+STONE = paint("Stone", (.25, .2, .19), .85, 0, .22, None, 1.3, .15)
+SEALS = [paint("Light seal", (.42, .32, .24), .5, 0, .24, None, 5, .03), paint("Dark seal", (.27, .22, .2), .5, 0, .26, None, 5, .03)]
+MUZZLE = paint("Muzzle", (.62, .52, .42), .6, 0, .05)
+WHALE = paint("Whale skin", (.03, .055, .085), .35, 0, .15, None, 2, .05)
+WINGTIP = paint("Wing tip", (.08, .09, .12), .6, 0, .05)
+SKIN = paint("Shark skin", (.06, .09, .13), .4, 0, .12, None, 4, .05)
 TRIM = paint("Trim", (.95, .87, .66), .55, 0, .12, None, 9, .05)        # painted border on dark boards
 DARK_TRIM = paint("Dark trim", (.12, .04, .015), .6, 0, .1)             # and on light ones
 
@@ -141,6 +144,31 @@ def ball(at, size, material, group="Buoy", turn=(0, 0, 0), detail=12):
     return keep(piece, material, group)
 
 
+def tube(path, sizes, material, group, sides=20):
+    """A smooth body through the points of path. sizes: half its width and half its height at each point."""
+    path = [Vector(p) for p in path]
+    points, last = [], len(path) - 1
+    for i, p in enumerate(path):
+        along = (path[min(last, i + 1)] - path[max(0, i - 1)]).normalized()
+        side = along.cross(Vector((0, 0, 1)))
+        side = side.normalized() if side.length > .001 else Vector((0, 1, 0))
+        up = side.cross(along)
+        for k in range(sides):
+            a = 2 * math.pi * k / sides
+            points.append(p + side * (math.cos(a) * sizes[i][0]) + up * (math.sin(a) * sizes[i][1]))
+    return keep(skin(points, sides), material, group)
+
+
+def skin(points, sides):
+    """Joins rings of points into one closed, rounded shape. sides: points in a ring."""
+    rings = len(points) // sides
+    faces = [(i * sides + k, i * sides + (k + 1) % sides, (i + 1) * sides + (k + 1) % sides, (i + 1) * sides + k)
+             for i in range(rings - 1) for k in range(sides)]
+    piece = mesh(points, faces + [tuple(range(sides - 1, -1, -1)), tuple(range((rings - 1) * sides, rings * sides))])
+    piece.modifiers.new("Round", "SUBSURF").levels = 1
+    return piece
+
+
 # The float: fat and toy-like, with a band of weed at the waterline.
 lathe([(0, -.9), (1, -.9), (1.5, -.55), (1.72, -.15), (1.74, .12)], RED)
 lathe([(1.74, .12), (1.75, .2), (1.75, .42), (1.72, .5)], CREAM)
@@ -190,7 +218,10 @@ for i in range(6):
     x, y = .28 * math.cos(i * math.pi / 3), .28 * math.sin(i * math.pi / 3)
     bar((x, y, 6.16), (x, y, 6.66), .018, IRON, sides=6)
 lathe([(.38, 6.64), (.36, 6.7), (.12, 6.9), (.05, 6.93), (0, 7.02)], RED)
-# The bell hangs from its bar at 5.86 m and swings about it, so MenuBuoy.cs turns it about that point.
+for s in (-1, 1):                           # hammers beside the bell
+    bar((s * .62, 0, 5.75), (s * .7, -.05, 5), .03, IRON)
+    ball((s * .66, -.02, 4.93), .1, IRON)
+# The bell hangs from its bar at 5.86 m and swings about it, so MenuScene.cs turns it about that point.
 lathe([(0, 5.74), (.13, 5.73), (.24, 5.66), (.29, 5.5), (.32, 5.25), (.38, 5), (.52, 4.82), (.56, 4.76), (.53, 4.73),
        (.46, 4.8), (0, 5.4)], BRASS, "Bell")
 ring(.355, .022, (0, 0, 5.08), BRASS, "Bell")
@@ -246,31 +277,78 @@ def board(name, at, wide, high, material, trim, point=0):
         piece.location += Vector(at)
 
 
-# Material, border, arrow and sideways place of each board, top to bottom. The first is what most players want.
-SIGNS = [(ORANGE, DARK_TRIM, 1, .08, 3.15), (GREEN, TRIM, 0, -.05, 3.1), (BLUE, TRIM, -1, 0, 3.05), (GREEN, TRIM, 1, .05, 3.1),
-         (BLUE, TRIM, 0, -.1, 2.75), (GREEN, TRIM, -1, .02, 3.15), (CRIMSON, TRIM, 1, .05, 2.7)]
-for i, (colour, trim, point, x, wide) in enumerate(SIGNS):
-    board(str(i), (x, -1.17 - .02 * (i % 2), 4.05 - .485 * i), wide, .44, colour, trim, point)
-board("Quit", (-.98, -1.55, .7), 1, .34, PLANK, DARK_TRIM)
+# Material, arrow, sideways place, height above the sea, width and height of each board, top to bottom.
+# The first is what most players want, so it is the largest and the only orange one.
+SIGNS = [(ORANGE, 1, .1, 4.04, 3.5, .66), (TEAL, 0, -.08, 3.39, 3.35, .52), (NAVY, -1, .06, 2.82, 3, .52), (TEAL, 1, 0, 2.29, 2.75, .43),
+         (NAVY, 0, .05, 1.82, 2.5, .43), (TEAL, -1, -.04, 1.36, 2.35, .41), (NAVY, 0, .08, .91, 2.15, .4)]
+for i, (colour, point, x, up, wide, high) in enumerate(SIGNS):
+    board(str(i), (x, -1.17 - .03 * (i % 2), up), wide, high, colour, TRIM, point)
+board("Quit", (-.62, -1.8, .48), 1.05, .36, PLANK, DARK_TRIM)
 
-# The seal rock: a ball with slices taken off, and a flat top to lie on. It stands apart so the buoy bakes no shadow on it.
-ROCK_AT = Vector((12, 0, 0))                # where it is built, moved back to nought at the end
-bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1, location=ROCK_AT)
-rock = bpy.context.object
-points = np.array([v.co for v in rock.data.vertices])
-cuts = np.random.default_rng(3)             # the same slices on every run
-for _ in range(9):
-    out = cuts.normal(size=3)               # direction a slice faces
-    out /= np.linalg.norm(out)
-    points -= np.maximum(points @ out - cuts.uniform(.6, .8), 0)[:, None] * out
-points[:, 2] = np.minimum(points[:, 2], .62)
-points *= (2.3, 1.43, 1.35)                 # half width, half depth and height, metres. The top is .84 m up.
-for v, co in zip(rock.data.vertices, points):
-    v.co = co
-keep(rock, STONE, "Rock", 0, False)
+# Everything below stands apart, so nothing bakes a shadow on the buoy. Each is moved back to nought at the end.
+ROCK_AT = Vector((12, 0, 0))                # the rock and its two small ones, rounded by soft slices
+for at, size, seed in (((0, 0, -.12), (2, 1.25, .95), 41), ((1.75, .5, -.2), (1.1, .9, .62), 44), ((-1.9, -.3, -.2), (.55, .5, .42), 47)):
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=4, radius=1, location=ROCK_AT + Vector(at))
+    rock, cuts = bpy.context.object, np.random.default_rng(seed)    # the same slices on every run
+    out = cuts.normal(size=(12, 3))         # directions the slices face
+    out /= np.linalg.norm(out, axis=1)[:, None]
+    points = np.array([v.co for v in rock.data.vertices])
+    for way, depth in zip(out, cuts.uniform(.62, .86, 12)):
+        points -= np.maximum(points @ way - depth, 0)[:, None] * way * .93
+    for v, co in zip(rock.data.vertices, points * size):
+        v.co = co
+    ease = rock.modifiers.new("Smooth", "SMOOTH")
+    ease.factor, ease.iterations = .5, 5
+    keep(rock, STONE, "Rock")
+
+# Two seals, nose along +x, each with a head that turns about its neck.
+SEAL_AT = [Vector((18, 0, 0)), Vector((18, 4, 0))]
+NECK = [Vector((.76, 0, .83)), Vector((.76, 0, .68))]       # where each head turns, from the seal's belly
+for i, (at, neck, coat) in enumerate(zip(SEAL_AT, NECK, SEALS)):
+    body, rise = f"Seal {i}", (neck.z - .4) / .69           # rise: how far it holds its head up
+    tube([at + Vector(p) for p in ((-1.02, 0, .42), (-.85, 0, .3), (-.6, 0, .24), (-.25, 0, .29), (.12, 0, .33), (.42, 0, .4),
+                                   (.62, 0, .4 + rise * .35), (.74, 0, .4 + rise * .62), (.8, 0, .4 + rise * .8))],
+         [(.05, .05), (.1, .09), (.19, .17), (.29, .27), (.33, .31), (.28, .29), (.24, .25), (.21, .21), (.17, .17)], coat, body)
+    for s in (-1, 1):                       # front and back flippers
+        tube([at + Vector(p) for p in ((.35, s * .22, .22), (.4, s * .42, .1), (.36, s * .6, .05))], [(.1, .05), (.09, .035), (.03, .015)], coat, body)
+        tube([at + Vector(p) for p in ((-.95, s * .03, .4), (-1.15, s * .12, .52), (-1.3, s * .22, .6))], [(.05, .04), (.09, .03), (.05, .015)], coat, body)
+    middle, face = at + Vector((.86, 0, .4 + rise * .9)), f"Seal {i} head"
+    ball(middle, (.225, .215, .205), coat, face, detail=24)
+    ball(middle + Vector((.175, 0, -.05)), (.095, .12, .085), MUZZLE, face, detail=18)
+    ball(middle + Vector((.262, 0, -.005)), (.03, .042, .028), EYE, face)
+    for s in (-1, 1):
+        ball(middle + Vector((.125, s * .125, .055)), .05, EYE, face, detail=16)
+        ball(middle + Vector((.165, s * .13, .076)), .01, WHITE, face, detail=8)
+        for k in range(3):                  # whiskers
+            bar(middle + Vector((.2, s * .06, -.05 - .012 * k)), middle + Vector((.26, s * .24, -.03 - .045 * k)), .0035, MUZZLE, face, 6)
+
+# The tail of a whale going down. Its flukes spread along x.
+FLUKE_AT = Vector((26, 0, 0))
+tube([FLUKE_AT + Vector(p) for p in ((0, .6, -1.2), (0, .25, -.3), (0, .05, .6), (0, 0, 1.25), (0, 0, 1.75), (0, 0, 2.1))],
+     [(.7, .8), (.5, .6), (.3, .4), (.22, .24), (.26, .15), (.12, .07)], WHALE, "Fluke")
+edge = []                                   # rings of eight points from the left tip to the right one
+for u in np.linspace(-1, 1, 33):
+    x = abs(u)
+    low = 1.55 + 1.45 * x ** 1.75           # lower and upper edge of the flukes, with a notch in the middle
+    high = max(low + .015, 2.28 + .42 * min(1, x * 3) ** .7 * (1 - .15 * x) + .42 * x ** 2.6)
+    for k in range(8):
+        a = math.pi * k / 4
+        edge.append(FLUKE_AT + Vector((2.15 * u, -.22 * x * x + math.cos(a) * (.13 * (1 - x) ** .6 + .012),
+                                       (low + high) / 2 + math.sin(a) * (high - low) / 2)))
+keep(skin(edge, 8), WHALE, "Fluke")
+
+# A gull on the wing, beak along +x. Each wing turns about its shoulder.
+BIRD_AT, SHOULDER = Vector((32, 0, 0)), Vector((.08, .06, .05))
+tube([BIRD_AT + Vector(p) for p in ((-.42, 0, .02), (-.3, 0, .02), (0, 0, 0), (.25, 0, .02), (.38, 0, .05))],
+     [(.1, .015), (.07, .05), (.115, .1), (.09, .09), (.07, .07)], WHITE, "Bird", 12)
+tube([BIRD_AT + Vector(p) for p in ((.38, 0, .05), (.45, 0, .045), (.51, 0, .035))], [(.055, .055), (.03, .03), (.008, .008)], BEAK, "Bird", 10)
+for s, name in ((-1, "Bird wing 0"), (1, "Bird wing 1")):
+    tube([BIRD_AT + Vector((x, s * y, z)) for x, y, z in ((.08, .06, .05), (.13, .42, .24), (.02, .85, .31), (-.1, 1.1, .295))],
+         [(.13, .02), (.12, .02), (.085, .015), (.05, .01)], WHITE, name, 10)
+    tube([BIRD_AT + Vector((x, s * y, z)) for x, y, z in ((-.08, 1.05, .302), (-.22, 1.32, .26))], [(.055, .012), (.012, .004)], WINGTIP, name, 8)
 
 # The shark swims along +x with its back .16 m under the water, so only the two fins show.
-SHARK_AT = Vector((20, 0, 0))               # where it is built, moved back to nought at the end
+SHARK_AT = Vector((40, 0, 0))               # where it is built, moved back to nought at the end
 
 
 def fin(at, high, root, rake, thick):
@@ -365,14 +443,18 @@ shine = bake("EMIT")[..., 0]
 save("Mask", np.stack([shine, shade, np.zeros_like(shine), smooth], -1), "RGBA")
 
 # Zero each moving part on its own middle, as Unity turns it about that point.
-PIVOTS = {"Bell": (0, 0, 5.86), "Clapper": (0, 0, 5.4), "Gull": (0, 0, 7), "Rock": ROCK_AT, "Shark": SHARK_AT}
+PIVOTS = {"Bell": (0, 0, 5.86), "Clapper": (0, 0, 5.4), "Gull": (0, 0, 7), "Rock": ROCK_AT, "Shark": SHARK_AT, "Fluke": FLUKE_AT, "Bird": BIRD_AT,
+          "Seal 0": SEAL_AT[0], "Seal 1": SEAL_AT[1], "Seal 0 head": SEAL_AT[0] + NECK[0], "Seal 1 head": SEAL_AT[1] + NECK[1],
+          "Bird wing 0": BIRD_AT + SHOULDER * Vector((1, -1, 1)), "Bird wing 1": BIRD_AT + SHOULDER}
+HOME = {"Seal 0 head": NECK[0], "Seal 1 head": NECK[1], "Bird wing 0": SHOULDER * Vector((1, -1, 1)), "Bird wing 1": SHOULDER,
+        **{name: (0, 0, 0) for name in ("Rock", "Shark", "Fluke", "Bird", "Seal 0", "Seal 1")}}     # where each stands in the file, if not at its pivot
 for whole in finished:
     at = Vector(PIVOTS.get(whole.name, (0, 0, 0)))
     if whole.name.startswith("Board"):
         low, high = (Vector(f(c[k] for c in whole.bound_box) for k in range(3)) for f in (min, max))
         at = (low + high) / 2
     whole.data.transform(whole.matrix_world.Translation(-at))
-    whole.location = (0, 0, 0) if whole.name in ("Rock", "Shark") else at
+    whole.location = HOME.get(whole.name, at)
 bpy.ops.export_scene.fbx(filepath=str(FOLDER / "MenuBuoy.fbx"), use_selection=True, object_types={"MESH"}, axis_forward="-Z",
                          axis_up="Y", bake_space_transform=True, apply_scale_options="FBX_SCALE_ALL", mesh_smooth_type="FACE", use_tspace=True)
 print("Menu buoy:", sum(len(o.data.loop_triangles) or len(o.data.polygons) for o in finished), "faces,", [o.name for o in finished])

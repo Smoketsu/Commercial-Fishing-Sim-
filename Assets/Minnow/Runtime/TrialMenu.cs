@@ -77,7 +77,7 @@ namespace Minnow
             var head=new GUIStyle(GUI.skin.label){fontSize=30,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter};
             var small=new GUIStyle(GUI.skin.label){fontSize=13,alignment=TextAnchor.MiddleCenter,wordWrap=true};
             var button=new GUIStyle(GUI.skin.button){fontSize=17};
-            GUI.Label(new Rect(0,26,w,44),"COMMERCIAL FISHING  /  TEST BUILD",head);
+            GUI.Label(new Rect(0,26,w,44),GameName.Full+"  /  TEST BUILD",head);
             GUI.Label(new Rect(0,70,w,22),"Choose what to play. Everyone in a crew picks the same one.",small);
             float row=Mathf.Min(62,(h-170)/Mathf.Max(1,scenes.Length)),x=w/2-330,y=110;
             for(int i=0;i<scenes.Length;i++,y+=row)

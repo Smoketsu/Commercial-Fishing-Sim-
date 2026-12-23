@@ -1,29 +1,50 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
 
 namespace Minnow
 {
     /// <summary>
-    /// The view behind the main menu: the bell buoy that carries the options, seals on a rock, gulls, a shark now and then, and
-    /// Tin Minnow far off with her lines out. The coast, porpoises and whale are Gull Inlet's own, see InletView.Idle.
+    /// The view behind the main menu, at sunrise: the bell buoy that carries the options, seals on a rock, a whale's tail, gulls,
+    /// a shark now and then, and Tin Minnow far off with her lines out. Sky, mountains and shores are one painted picture.
+    /// It stands on the open sea, far from every coast, so nothing of Gull Inlet shows.
     /// Presentation only. TrialBuilder places it switched off, and SeaTrial shows it while nobody is connected.
-    /// SeaTrial.MainMenu.cs writes the words on the boards. Tools/Menu/buoy.py makes the models. Guide: Docs/Main-Menu.md.
+    /// SeaTrial.MainMenu.cs writes the words on the boards. Tools/Menu makes the models and the picture. Guide: Docs/Main-Menu.md.
     /// </summary>
     public sealed class MenuScene : MonoBehaviour
     {
         public const int Quit=7,Boards=8;       // Boards 0 to 6 hang from top to bottom. The last is the small one on the float.
         const float Lens=31;                    // Height of the camera's view, degrees.
-        const float Yaw=-22.8f;                 // Way the camera looks, degrees east of north.
-        const float Pitch=-3.1f;                // Slightly up, degrees.
+        const float Pitch=-5.4f;                // Slightly up, degrees.
         const float Half=.493f;                 // Half the width of a 16:9 view, one metre ahead of the camera.
-        static readonly Vector3 Eye=new Vector3(-10,2.6f,20);    // The camera, world metres.
-        static readonly float[] Tilts={-1.6f,1.2f,-1,1.8f,-1.3f,.8f,-1.7f,3}; // Crooked nails, degrees, one for each board.
-        static readonly Vector3 Ahead=Quaternion.Euler(0,Yaw,0)*Vector3.forward,Side=Quaternion.Euler(0,Yaw,0)*Vector3.right;
+        const float Span=1.05f,Foot=-.03f;      // Half the picture's width and its lower edge, one metre ahead. Same as in backdrop.py.
+        const float SunSide=13.85f,SunHigh=6.2f; // Where the sun stands in the picture, degrees right of the view and above the sea.
+        static readonly Vector3 Eye=new Vector3(0,2.3f,6000);    // The camera, world metres. It looks along +Z.
+        static readonly float[] Tilts={1.4f,-1.5f,1.1f,-1.3f,1.2f,-1,1.4f,-4}; // Crooked nails, degrees, one for each board.
         // Foam behind the fin, front to back: metres behind it, half width in metres, thickness.
         static readonly float[] Back={-.7f,-.3f,.2f,1,2,3.4f,5},Wide={.08f,.25f,.35f,.42f,.5f,.6f,.7f},Froth={0,1.1f,1.4f,1.1f,.8f,.4f,0};
 
+        /// <summary>A strip of white water on the sea, three points across. Drawn with the wake's own shader.</summary>
+        sealed class Strip
+        {
+            public Mesh Mesh;public MeshRenderer Sheet;     // Its shape, and what draws it.
+            public Vector3[] Points;                        // World metres.
+            public Vector4[] Looks;                         // For SailingFoam.shader, as in SharkView: across, along, thickness, 1.
+        }
+
+        /// <summary>A ring of foam round something that stands in the water.</summary>
+        struct Collar
+        {
+            public Strip Strip;
+            public Transform About;                         // What it follows, or null when it stays at At.
+            public Vector3 At;
+            public float Wide,Deep;                         // Half its size across the view and along it, metres.
+        }
+
         public Transform buoy;                  // The model, set by TrialBuilder. Front along +Z.
-        Transform bell,clapper,rock,shark;      // Its moving parts, and the two models that come with it.
+        public Texture picture;                 // The far view. Set by TrialBuilder.
+        public Shader backdrop;                 // Draws it. Set by TrialBuilder.
+        Transform bell,clapper,shark,tail;      // Moving parts, and the animals that come with the buoy. tail: the whale's.
         readonly Transform[] boards=new Transform[Boards];
         readonly Vector3[] homes=new Vector3[Boards];   // Where each board hangs, in the buoy's metres.
         readonly Bounds[] shapes=new Bounds[Boards];    // Size of each board, in its own metres.
@@ -33,22 +54,24 @@ namespace Minnow
         float swing,swingPush,level;            // Bell's swing in degrees and its speed. Smoothed height of the sea at the buoy, and its slope.
         Vector3 slope=Vector3.up;               // Smoothed direction of the sea's surface there.
         bool fresh=true;                        // The next frame is the first, so nothing is smoothed.
-        readonly List<Transform> gulls=new List<Transform>(),wings=new List<Transform>(); // Borrowed copies of the inlet's birds.
+        readonly List<Transform> gulls=new List<Transform>(),wings=new List<Transform>(); // Each gull has two wings.
         readonly List<Transform> heads=new List<Transform>();   // Heads of the seals.
-        Transform swimmer;                      // The seal in the water.
         Transform gear;                         // Rods, lines and floats of the distant boat.
         readonly List<Material> paints=new List<Material>();    // Made here, destroyed with the scene.
-        Mesh wash;                              // White water of the shark.
-        readonly Vector3[] points=new Vector3[21];
-        readonly Vector4[] looks=new Vector4[21];               // For SailingFoam.shader, as in SharkView.
-        MeshRenderer sheet;                     // Draws it.
+        readonly List<Strip> strips=new List<Strip>();          // Every piece of white water.
+        readonly List<Collar> collars=new List<Collar>();
+        Strip wash;                             // The one behind the shark's fin.
+        Material foam;                          // The wake's material in the light of this scene.
+        Mesh pane;                              // The picture's sheet, one metre ahead of the camera.
+        Light sun;                              // The game's own sun while this scene has it, and how it was before.
+        float sunPower,sunWide;Color sunColor;Quaternion sunTurn;
         float passAt;                           // When the next shark comes, seconds of Time.time.
         AudioSource ding;
 
         /// <summary>A point on the water. far: metres ahead of the camera. across: -1 is the left edge of a 16:9 view, 1 the right.</summary>
         static Vector3 At(float far,float across)
         {
-            var p=Eye+Ahead*far+Side*(far*Half*across);p.y=0;return p;
+            return new Vector3(Eye.x+far*Half*across,0,Eye.z+far);
         }
         void Awake()
         {
@@ -64,58 +87,86 @@ namespace Minnow
                 homes[i]=boards[i].localPosition;shapes[i]=boards[i].GetComponent<MeshFilter>().sharedMesh.bounds;
             }
             tint=new MaterialPropertyBlock();
-            bell=Part("Bell");clapper=Part("Clapper");rock=Part("Rock");shark=Part("Shark");
-            rock.SetParent(transform,true);shark.SetParent(transform,true);
+            bell=Part("Bell");clapper=Part("Clapper");shark=Part("Shark");tail=Part("Fluke");
+            shark.SetParent(transform,true);tail.SetParent(transform,true);tail.localScale=Vector3.one*1.25f;
+            // The models look along +Z like the buoy, so a half turn faces them to the camera.
+            var stone=At(16.5f,.6f);
+            void Rest(Transform piece,Vector3 at,float yaw){piece.SetParent(transform,true);piece.SetPositionAndRotation(stone+at,Quaternion.Euler(0,yaw,0));}
+            Rest(Part("Rock"),Vector3.zero,180);
+            for(int i=0;i<2;i++)
+            {
+                var seal=Part("Seal "+i);var head=Part("Seal "+i+" head");
+                head.SetParent(seal,true);heads.Add(head);
+                Rest(seal,i==0?new Vector3(-.15f,.5f,-.25f):new Vector3(.85f,.46f,0),i==0?-48:-120);
+                if(i==1)seal.localScale=Vector3.one*.72f;
+            }
+            var bird=Part("Bird");
+            Part("Bird wing 0").SetParent(bird,true);Part("Bird wing 1").SetParent(bird,true);
+            bird.SetParent(transform,true);
+            for(int i=0;i<3;i++)
+            {
+                var gull=i==0?bird:Instantiate(bird,transform);
+                gulls.Add(gull);wings.Add(gull.Find("Bird wing 0"));wings.Add(gull.Find("Bird wing 1"));
+            }
+            PaintBackdrop();
             var glass=Part("Lamp").GetComponent<Renderer>().material; // Its own copy, so only the lantern glows.
             glass.SetFloat("_EmissiveExposureWeight",0);glass.SetVector("_EmissiveColor",new Vector4(1.6f,.8f,.25f,1));
             paints.Add(glass);
-            rock.SetPositionAndRotation(At(24,.1f)+Vector3.down*.1f,Quaternion.Euler(0,Yaw,0));
             ding=new GameObject("Menu bell").AddComponent<AudioSource>(); // On its own, so the last ring outlives the menu.
             ding.playOnAwake=false;ding.spatialBlend=0;
             passAt=Time.time+12;
         }
+        // The picture stands twice on the same lines of sight: far off, and at the shoreline with only the land cut out. So the sea,
+        // the boat and the animals pass before or behind the right parts of it.
+        void PaintBackdrop()
+        {
+            if(!picture || !backdrop){Debug.LogWarning("The menu has no far view. Generate Sea Trial again.");return;}
+            float high=Foot+2*Span*picture.height/picture.width; // Upper edge, one metre ahead.
+            pane=new Mesh{name="Menu backdrop",vertices=new[]{new Vector3(-Span,Foot,1),new Vector3(Span,Foot,1),new Vector3(-Span,high,1),new Vector3(Span,high,1)},
+                uv=new[]{Vector2.zero,Vector2.right,Vector2.up,Vector2.one},triangles=new[]{0,2,1, 1,2,3}};
+            pane.RecalculateBounds();
+            for(int cut=0;cut<2;cut++)
+            {
+                var paint=new Material(backdrop){name="Menu backdrop",hideFlags=HideFlags.DontSave};
+                paint.SetTexture("_Picture",picture);paint.SetFloat("_Cut",cut);
+                paint.renderQueue+=cut;                         // The land goes on top.
+                paints.Add(paint);
+                var sheet=new GameObject(cut==0?"Sky":"Land",typeof(MeshFilter),typeof(MeshRenderer));
+                sheet.transform.SetParent(transform,false);sheet.transform.position=Eye;
+                sheet.transform.localScale=Vector3.one*(cut==0?3000:165); // Metres away. The land's water line lies at 165.
+                sheet.GetComponent<MeshFilter>().sharedMesh=pane;
+                var draw=sheet.GetComponent<MeshRenderer>();
+                draw.sharedMaterial=paint;draw.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;draw.receiveShadows=false;
+            }
+        }
+        // Lends the game's own sun to this scene, low and gold. OnDisable gives it back.
+        void Sunrise(Ocean ocean)
+        {
+            if(sun || !ocean.sun)return;
+            sun=ocean.sun;
+            var data=sun.GetComponent<HDAdditionalLightData>();
+            sunPower=sun.intensity;sunColor=sun.color;sunTurn=sun.transform.rotation;sunWide=data.angularDiameter;
+            sun.intensity=22000;sun.color=new Color(1,.62f,.32f).gamma; // Lux, and a linear colour.
+            sun.transform.rotation=Quaternion.Euler(SunHigh,180+SunSide,0);
+            data.angularDiameter=2.7f;                          // As wide as the painted disc, for a soft path on the water.
+        }
+        void OnDisable()
+        {
+            if(!sun)return;
+            sun.intensity=sunPower;sun.color=sunColor;sun.transform.rotation=sunTurn;
+            sun.GetComponent<HDAdditionalLightData>().angularDiameter=sunWide;sun=null;
+        }
         void OnDestroy()
         {
             foreach(var m in paints)Destroy(m);
-            if(wash)Destroy(wash);
+            foreach(var s in strips)Destroy(s.Mesh);
+            if(pane)Destroy(pane);
             if(ding)Destroy(ding.gameObject);
         }
 
-        // Borrows seals and gulls from the inlet, and rigs the distant boat. Once, on the first showing.
-        void Furnish(InletView inlet,Ocean ocean)
+        // Rigs the distant boat and lays the white water. Once, on the first showing.
+        void Furnish(Ocean ocean)
         {
-            Transform Copy(string name)
-            {
-                foreach(var piece in inlet.parts)
-                {
-                    if(piece.parent>=0 || piece.pivot.name!=name)continue;
-                    var copy=Instantiate(piece.pivot,transform);
-                    foreach(var part in copy.GetComponentsInChildren<Transform>(true))part.gameObject.SetActive(true);
-                    copy.localScale=Vector3.one*1.15f;
-                    return copy;
-                }
-                return null;
-            }
-            if(inlet)
-            {
-                for(int i=0;i<3;i++)
-                {
-                    var seal=Copy("Harbour seal "+(i==2?1:i+2)); // 2 and 3 are the resting pair.
-                    if(!seal)continue;
-                    var spot=At(i==0?24.2f:23.4f,i==0?.055f:.145f);spot.y=.89f;
-                    seal.SetPositionAndRotation(spot,Quaternion.Euler(0,Yaw+(i==0?110:62),0));
-                    if(i==2)swimmer=seal;
-                    var head=seal.Find("Whiskers");
-                    if(head)heads.Add(head);
-                }
-                for(int i=0;i<5;i++)
-                {
-                    var gull=Copy("Herring gull "+(3+i%4));
-                    if(!gull)continue;
-                    gulls.Add(gull);
-                    foreach(Transform wing in gull)if(wing.name=="Primaries")wings.Add(wing);
-                }
-            }
             var lit=Shader.Find("HDRP/Lit");
             var rod=NetRigView.Paint(paints,lit,"Menu rod",new Color(.75f,.35f,.08f));
             var cord=NetRigView.Paint(paints,lit,"Menu line",new Color(.85f,.82f,.7f),0);
@@ -131,14 +182,25 @@ namespace Minnow
                 Rope(cord,.05f,tip,mid,end);
                 NetRigView.Part(gear,PrimitiveType.Sphere,cork,end,Vector3.one*.4f);
             }
-            wash=new Mesh{name="Menu shark wash"};wash.MarkDynamic();
+            wash=Lay("Shark wash",Back.Length);
+            void Round(Transform about,float x,float z,float wide,float deep)=>
+                collars.Add(new Collar{Strip=Lay("Foam ring",33),About=about,At=At(16.5f,.6f)+new Vector3(x,0,z),Wide=wide,Deep=deep});
+            Round(buoy,0,0,1.9f,1.9f);Round(tail,0,0,.6f,.7f);
+            Round(null,0,0,1.95f,1.2f);Round(null,1.75f,.5f,1.05f,.85f);Round(null,-1.9f,-.3f,.5f,.45f); // The rock and its two small ones.
+        }
+        // A new strip of white water. rows: how many times it is three points across.
+        Strip Lay(string name,int rows)
+        {
+            var strip=new Strip{Mesh=new Mesh{name=name},Points=new Vector3[rows*3],Looks=new Vector4[rows*3]};
+            strip.Mesh.MarkDynamic();
             var corners=new List<int>();
-            for(int n=0;n<18;n++)if(n%3<2)corners.AddRange(new[]{n,n+1,n+3, n+3,n+1,n+4});
-            wash.vertices=points;wash.SetUVs(0,looks);wash.SetTriangles(corners,0);
-            var foam=new GameObject("Shark wash",typeof(MeshFilter),typeof(MeshRenderer));
-            foam.transform.SetParent(transform,false);foam.GetComponent<MeshFilter>().sharedMesh=wash;
-            sheet=foam.GetComponent<MeshRenderer>();
-            sheet.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;sheet.receiveShadows=false;
+            for(int n=0;n<rows*3-3;n++)if(n%3<2)corners.AddRange(new[]{n,n+1,n+3, n+3,n+1,n+4});
+            strip.Mesh.vertices=strip.Points;strip.Mesh.SetUVs(0,strip.Looks);strip.Mesh.SetTriangles(corners,0);
+            var piece=new GameObject(name,typeof(MeshFilter),typeof(MeshRenderer));
+            piece.transform.SetParent(transform,false);piece.GetComponent<MeshFilter>().sharedMesh=strip.Mesh;
+            strip.Sheet=piece.GetComponent<MeshRenderer>();
+            strip.Sheet.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;strip.Sheet.receiveShadows=false;
+            strips.Add(strip);return strip;
         }
         void Rope(Material paint,float thick,params Vector3[] path)
         {
@@ -148,23 +210,30 @@ namespace Minnow
         }
 
         /// <summary>Draws one frame. chosen: the board under the pointer, or -1.</summary>
-        public void Show(Camera eye,Ocean ocean,ShipView ship,InletView inlet,int chosen)
+        public void Show(Camera eye,Ocean ocean,ShipView ship,int chosen)
         {
             if(!gameObject.activeSelf){gameObject.SetActive(true);fresh=true;}
-            if(!gear)Furnish(inlet,ocean);
+            if(!gear)Furnish(ocean);
+            if(!foam && ocean.contact && ocean.contact.Foam)
+            {
+                foam=new Material(ocean.contact.Foam);
+                foam.SetVector("_FoamLight",new Vector4(8200,6500,5000,1/1800f)); // Cream in this light, and the haze of "Menu sky".
+                paints.Add(foam);foreach(var strip in strips)strip.Sheet.sharedMaterial=foam;
+            }
+            Sunrise(ocean);
             float dt=Mathf.Min(Time.deltaTime,.05f),t=Time.time;
             eye.fieldOfView=Lens;
-            eye.transform.SetPositionAndRotation(Eye,Quaternion.Euler(Pitch,Yaw,0));
+            eye.transform.SetPositionAndRotation(Eye,Quaternion.Euler(Pitch,0,0));
 
             // Keeps the buoy the same distance from the left edge on wide and narrow screens.
-            float across=.247f-Mathf.Tan(Lens*.5f*Mathf.Deg2Rad)*eye.aspect;
-            var at=Eye+(Ahead+Side*across)*17.2f;
+            float across=.229f-Mathf.Tan(Lens*.5f*Mathf.Deg2Rad)*eye.aspect;
+            var at=Eye+new Vector3(across,0,1)*16.1f;
             float height=ocean.DisplayPlane(at.N(),out var surface),ease=fresh?1:1-Mathf.Exp(-dt*3);
             level=Mathf.Lerp(level,height,ease);slope=Vector3.Slerp(slope,surface,ease);
             push+=(-26*sway-2.2f*push)*dt;sway+=push*dt;            // A heavy float: about one slow rock each second.
-            at.y=level;
+            at.y=level-.05f;
             buoy.SetPositionAndRotation(at,Quaternion.FromToRotation(Vector3.up,Vector3.Slerp(Vector3.up,slope,.6f))*
-                Quaternion.Euler(0,Yaw+180-20,0)*Quaternion.Euler(sway.x+1.2f*Mathf.Sin(t*.9f),0,3.5f+sway.y+1.6f*Mathf.Sin(t*.7f)));
+                Quaternion.Euler(0,168,0)*Quaternion.Euler(1+sway.x+1.2f*Mathf.Sin(t*.9f),0,-2.5f+sway.y+1.6f*Mathf.Sin(t*.7f)));
             swingPush+=(-60*swing-1.3f*swingPush-14*push.x)*dt;swing=Mathf.Clamp(swing+swingPush*dt,-32,32);
             bell.localRotation=Quaternion.Euler(swing,0,.5f*swing);
             clapper.localRotation=Quaternion.Euler(-.35f*swing,0,-.2f*swing); // Lags, so it meets the side of the bell.
@@ -180,55 +249,80 @@ namespace Minnow
             }
 
             // Tin Minnow, far off, stern to the open sea.
-            var berth=At(128,.7f);berth.y=.8f+.12f*Mathf.Sin(t*.8f);
-            var turn=Quaternion.Euler(1.2f*Mathf.Sin(t*.6f),Yaw-62,2*Mathf.Sin(t*.75f));
+            var berth=At(150,.435f);berth.y=.8f+.12f*Mathf.Sin(t*.8f);
+            var turn=Quaternion.Euler(1.2f*Mathf.Sin(t*.6f),-68,2*Mathf.Sin(t*.75f));
             ship.Idle(berth,turn);
             gear.SetPositionAndRotation(berth,turn);
             Animals(t,ocean);
             Shark(t,ocean);
+            foreach(var collar in collars)Lap(collar,t,ocean);
             fresh=false;
         }
         void Animals(float t,Ocean ocean)
         {
-            for(int i=0;i<heads.Count;i++)heads[i].localRotation=Quaternion.Euler(8*Mathf.Sin(t*.4f+i),30*Mathf.Sin(t*.23f+i*2),0);
-            if(swimmer)
+            for(int i=0;i<heads.Count;i++)heads[i].localRotation=Quaternion.Euler(0,30*Mathf.Sin(t*.23f+i*2),8*Mathf.Sin(t*.4f+i));
+            // The whale: every 34 seconds its tail rises, stands for a moment and slides under.
+            float turn=t%34,up=Mathf.SmoothStep(0,1,(turn-2)/3)*Mathf.SmoothStep(0,1,(16-turn)/5); // up: 1 stands clear, 0 is out of sight.
+            if(tail.gameObject.activeSelf!=up>0)tail.gameObject.SetActive(up>0);
+            if(up>0)
             {
-                var p=At(27,-.12f)+Side*(1.5f*Mathf.Sin(t*.11f));
-                p.y=ocean.DisplayHeight(p.N())-.05f+.05f*Mathf.Sin(t*1.1f)-1.6f*Mathf.SmoothStep(0,1,Mathf.Sin(t*.17f)*4-3); // Dives now and then.
-                swimmer.SetPositionAndRotation(p,Quaternion.Euler(-24,Yaw+30,0));
+                var p=At(56,.1f);p.y=ocean.DisplayHeight(p.N())-4.6f*(1-up);
+                tail.SetPositionAndRotation(p,Quaternion.Euler(0,196,0)*Quaternion.Euler(-10-12*(1-up),0,3*Mathf.Sin(t*.7f)));
             }
             for(int i=0;i<gulls.Count;i++)
             {
-                float round=t*(.16f+.02f*i)+i*1.9f;                 // Place round the circle, radians.
-                var middle=At(44+6*i,.16f+.1f*i)+Vector3.up*(8.5f+1.4f*i);
-                float reach=9+2*i;                                  // Its radius, metres.
-                gulls[i].SetPositionAndRotation(middle+new Vector3(Mathf.Cos(round)*reach,.8f*Mathf.Sin(t*.5f+i),Mathf.Sin(round)*reach),
-                    Quaternion.Euler(0,-round*Mathf.Rad2Deg,16));   // Along the circle, leaning into the turn.
+                float round=t*(.2f-.03f*i)+i*1.9f,reach=4+2*i;      // Place round the circle in radians, and its radius in metres.
+                var middle=At(30+15*i,.12f+.1f*i)+Vector3.up*(8.4f+1.7f*i);
+                var way=new Vector3(-Mathf.Sin(round),0,Mathf.Cos(round)); // Along the circle, leaning into the turn.
+                gulls[i].SetPositionAndRotation(middle+new Vector3(Mathf.Cos(round)*reach,.6f*Mathf.Sin(t*.5f+i),Mathf.Sin(round)*reach),
+                    Quaternion.LookRotation(way)*Quaternion.Euler(0,0,16)*Quaternion.Euler(0,90,0)); // The beak is along the model's -X.
             }
             for(int i=0;i<wings.Count;i++)
             {
-                float side=Mathf.Sign(wings[i].localPosition.x),glide=Mathf.SmoothStep(0,1,Mathf.Sin(t*.6f+i/2)*3); // 1: wings held still.
-                wings[i].localScale=Vector3.one;
-                wings[i].localRotation=Quaternion.Euler(0,0,side*(8+Mathf.Lerp(30,2,glide)*Mathf.Sin(t*9+i/2)));
+                float glide=Mathf.SmoothStep(0,1,Mathf.Sin(t*.6f+i/2)*3); // 1: wings held still.
+                wings[i].localRotation=Quaternion.Euler((i%2==0?-1:1)*Mathf.Lerp(28,3,glide)*Mathf.Sin(t*9+i/2),0,0);
             }
         }
-        // One shark crosses from the right every 40 to 70 seconds and sinks away before it reaches the seals.
+        // Foam that laps round something in the water.
+        void Lap(in Collar collar,float t,Ocean ocean)
+        {
+            var strip=collar.Strip;
+            strip.Sheet.enabled=foam && (!collar.About || collar.About.gameObject.activeSelf);
+            if(!strip.Sheet.enabled)return;
+            var middle=collar.About?collar.About.position:collar.At;
+            middle.y=ocean.DisplayPlane(middle.N(),out var plane)+.03f;
+            int rows=strip.Points.Length/3;
+            for(int row=0;row<rows;row++)
+            {
+                float a=row*2*Mathf.PI/(rows-1),lap=.09f*Mathf.Sin(3*a+t*.9f)+.07f*Mathf.Sin(5*a-t*.6f); // lap: how far it reaches out here, metres.
+                for(int k=-1;k<=1;k++)
+                {
+                    float far=.08f+.2f*k+(k+1)*lap;                // Metres outside the edge.
+                    var d=new Vector3((collar.Wide+far)*Mathf.Cos(a),0,(collar.Deep+far)*Mathf.Sin(a));
+                    d.y=-Vector3.Dot(plane,d)/plane.y;              // Lies on the wave.
+                    strip.Points[row*3+k+1]=middle+d;
+                    strip.Looks[row*3+k+1]=new Vector4(k,.8f,.8f+.35f*Mathf.Sin(2*a+t*.3f),1);
+                }
+            }
+            Pour(strip);
+        }
+        static void Pour(Strip strip){strip.Mesh.SetVertices(strip.Points);strip.Mesh.SetUVs(0,strip.Looks);strip.Mesh.RecalculateBounds();}
+        // One shark crosses from the right every 40 to 70 seconds behind the seals and sinks away before it reaches the buoy.
         void Shark(float t,Ocean ocean)
         {
             const float Crossing=13;                                // Seconds from first sight to last.
             float way=(t-passAt)/Crossing;                          // 0 to 1 along the pass.
             bool here=way>=0 && way<1;
-            if(shark.gameObject.activeSelf!=here){shark.gameObject.SetActive(here);sheet.gameObject.SetActive(here);}
+            if(shark.gameObject.activeSelf!=here){shark.gameObject.SetActive(here);wash.Sheet.gameObject.SetActive(here);}
             if(way>=1)passAt=t+Random.Range(27f,57f);
             if(!here)return;
-            Vector3 from=At(22,1.3f),to=At(20,.32f),along=(to-from).normalized,side=new Vector3(along.z,0,-along.x);
+            Vector3 from=At(24,1.25f),to=At(18,-.1f),along=(to-from).normalized,side=new Vector3(along.z,0,-along.x);
             var p=Vector3.Lerp(from,to,way)+side*(.4f*Mathf.Sin(t*.8f));
             float up=Mathf.SmoothStep(0,1,way*7)*Mathf.SmoothStep(0,1,(1-way)*6); // 1: the fin stands clear of the water.
             p.y=ocean.DisplayHeight(p.N())-1.15f*(1-up);
             // Its nose is along the model's -X.
             shark.SetPositionAndRotation(p,Quaternion.LookRotation(along)*Quaternion.Euler(0,90+4*Mathf.Sin(t*4),0));
-            if(!sheet.sharedMaterial && ocean.contact)sheet.sharedMaterial=ocean.contact.Foam;
-            sheet.enabled=sheet.sharedMaterial;
+            wash.Sheet.enabled=foam;
             for(int row=0;row<Back.Length;row++)
             {
                 var spot=p-along*Back[row];
@@ -237,11 +331,11 @@ namespace Minnow
                 for(int k=-1;k<=1;k++)
                 {
                     int n=row*3+k+1;
-                    points[n]=spot+lie*(k*Wide[row]);
-                    looks[n]=new Vector4(k,.2f+(Back[row]-Back[0])/1.6f,up*Froth[row],1);
+                    wash.Points[n]=spot+lie*(k*Wide[row]);
+                    wash.Looks[n]=new Vector4(k,.2f+(Back[row]-Back[0])/1.6f,up*Froth[row],1);
                 }
             }
-            wash.SetVertices(points);wash.SetUVs(0,looks);wash.RecalculateBounds();
+            Pour(wash);
         }
         public void Hide(){if(gameObject.activeSelf)gameObject.SetActive(false);}
 
