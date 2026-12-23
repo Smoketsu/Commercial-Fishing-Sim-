@@ -67,7 +67,7 @@ namespace Minnow.Heron
             Net.ConnectionApprovalCallback=Approve;
             preview.Join(0);preview.Step();
             view=new HeronView(Eyes,Hull,Paint,Glazing,Instruments);
-            engine=Sound("Block",.12f);wind=Sound("Water",.12f);winch=Sound("Winch",0);
+            engine=Sound("Block",.12f);wind=Sound("Water",.12f);winch=Sound("WinchRun",0);
             effect=gameObject.AddComponent<AudioSource>();
             latch=Resources.Load<AudioClip>("DeckAudio/Latch");
             impact=Resources.Load<AudioClip>("DeckAudio/Ice");

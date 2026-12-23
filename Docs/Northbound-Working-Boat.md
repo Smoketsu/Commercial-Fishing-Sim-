@@ -99,7 +99,7 @@ The names a change is most likely to need:
 | `NorthboundView.Chart`, `ShipView.BridgeChart` | The chart screen on her bridge. The model's own picture on it is a fixed drawing, so the game always covers it |
 | `ShowBridgeChart`, `bridgePicture` | Puts the crew's live chart on that screen while you stand on the bridge at sea, and a dark screen otherwise. `show` says which, `picture` is what goes on |
 | `NorthboundView.follow` | .08 s, the time over which a guest's pot moves from one packet to the next |
-| `NorthboundPracticeProtocol` = 243 | Network version of her practice |
+| `NorthboundPracticeProtocol` = 257 | Network version of her practice |
 
 On screen the pot and the moving table are the ones from the [pot practice](Crab-Pots-2.0.md). The pot is Astra's CrabPot model, or a plain frame if the scene was generated before it. The model's own still pot, line, table and six figures are hidden. The pot passes about 30 cm through the hauler block beside the table, because the practice was measured without that block.
 
@@ -114,7 +114,7 @@ A hard knock leaves a dent where she was struck: sides, bow, stern or bottom. Th
 1. On the host, `Vessel.OnCollisionEnter` turns a collision with anything solid into a `HullHit`. `Watch.StrikeBottom` does the same when she runs aground at over 3 m/s, `Shoals.Hard`.
 2. Any other threat calls `Watch.Strike(new HullHit(point, push, energy))` on the host. `point` is in deck metres, `push` is the way the thing moves seen from the boat, one metre long, and `energy` is in joules. `HullHit.From` works the energy out from speed and weight.
 3. `HullBlows` keeps the list. The host sends the whole list after each hit and once a second, so a late joiner gets it too.
-4. `NorthboundDents` bends copies of her hull meshes in every player's game. The same list gives the same dents. The work runs beside the game, so a dent appears some tenths of a second after the hit.
+4. `NorthboundDents` bends copies of her hull meshes in every player's game. The same list gives the same dents. The work runs beside the game, so a dent appears about a second after the hit. All dents are made again after each hit, so with many of them it takes longer. `HullDent.Cores` limits this work to half the processor cores.
 
 | Name | Value | Meaning |
 | --- | --- | --- |
@@ -124,7 +124,8 @@ A hard knock leaves a dent where she was struck: sides, bow, stern or bottom. Th
 | `HullBlows.Largest` | 1 GJ | Top of the energy of one dent |
 | `HullBlows.Revision` | | Rises with every change. Guests ignore older lists |
 | `HullBlows.Last` | | Where the newest hit struck. Nothing reads it yet |
-| `SeaTrial.bottomQuiet` | 3 s | After "Hull struck" or "Keel strikes bottom", neither is heard again for this long. The keel's caption still shows |
+| `SeaTrial.bottomQuiet` | 3 s | After "Hull struck", another dent is not heard for this long |
+| `SeaTrial.scrapeQuiet` | 3 s | After "Keel strikes bottom", the scrape is not heard again for this long. The caption still shows |
 | `Vessel.strikes` | | Time and place of each dent of the last second. A contact within 3 m of one counts as the same hit |
 | `Vessel.before` | | Her pose and speed just before a contact |
 | `NorthboundDents.shown`, `worked` | | Hits that should be on screen, and hits of the newest work. When they differ, the finished work is dropped |

@@ -68,7 +68,7 @@ namespace Minnow.Icing
             BuildHull(); BuildGear(); BuildIce(); BuildSea();
             people = new Transform[IceTrial.Seats]; bodies = new Transform[IceTrial.Seats]; tools = new Transform[IceTrial.Seats];
             for (int i = 0; i < IceTrial.Seats; i++) { BuildHand(i); BuildTool(i); }
-            once = Voice(null, false, .9f); winch = Voice("DeckAudio/Winch", true, 0); wind = Voice("FieldAudio/Gale", true, .25f);
+            once = Voice(null, false, .9f); winch = Voice("DeckAudio/WinchRun", true, 0); wind = Voice("FieldAudio/Gale", true, .25f);
             hitIce = Resources.Load<AudioClip>("FieldAudio/HitIce"); hitMetal = Resources.Load<AudioClip>("FieldAudio/HitMetal"); latch = Resources.Load<AudioClip>("DeckAudio/Latch");
             eyes.transform.SetPositionAndRotation(P(13, 9, -8), Quaternion.Euler(20, -35, 0));
         }

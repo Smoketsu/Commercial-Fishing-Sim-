@@ -96,7 +96,7 @@ namespace Minnow
                 l.generateLightingData=true;l.shadowCastingMode=ShadowCastingMode.Off;
             }
             motor=Sound(true);cue=Sound(false);
-            motor.clip=Resources.Load<AudioClip>("DeckAudio/Winch");if(motor.clip)motor.Play();
+            motor.clip=Resources.Load<AudioClip>("DeckAudio/WinchRun");if(motor.clip)motor.Play();
             Rods(false);
         }
         // Detailed cod lying on its side, nose along +X.
@@ -157,8 +157,8 @@ namespace Minnow
         }
         void Cue(Call call,float volume)
         {
-            var clip=Resources.Load<AudioClip>("DeckAudio/"+(call switch{Call.Snag=>"Block",Call.Stop=>"Block",Call.Cross=>"Rigging",
-                Call.Fish=>"Fish0",Call.Splash=>"Spray",Call.Secure=>"Slap1",Call.Power=>"Shift",_=>"Latch"}));
+            var clip=Resources.Load<AudioClip>("DeckAudio/"+(call switch{Call.Snag=>"Groan",Call.Stop=>"Clunk",Call.Cross=>"Groan",
+                Call.Fish=>"Fish0",Call.Splash=>"Splash",Call.Secure=>"Slap1",Call.Power=>"Shift",_=>"Latch"}));
             if(clip)cue.PlayOneShot(clip,volume);
         }
         static void Lay(Transform t,Vector3 at,Quaternion facing){t.gameObject.SetActive(true);t.SetPositionAndRotation(at,facing);}

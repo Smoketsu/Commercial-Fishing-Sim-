@@ -34,7 +34,7 @@ namespace Minnow
             blowsSeen=next;blowsEpoch=age;
             if(fresh && next.Hits.Count>0)HearBlow();
         }
-        // Heard all over the ship: the wheel is 24 m from the bow. Running aground can dent her too, so both share one quiet time.
+        // Heard all over the ship: the wheel is 24 m from the bow. Running aground can dent her too, and then the scrape is heard as well.
         void HearBlow()
         {
             if(Time.unscaledTime<bottomQuiet)return;

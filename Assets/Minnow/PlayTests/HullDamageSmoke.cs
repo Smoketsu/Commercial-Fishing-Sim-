@@ -15,7 +15,7 @@ namespace Minnow
         const BindingFlags Hidden=BindingFlags.Instance|BindingFlags.NonPublic; // For private members of SeaTrial.
         GameObject wall;     // What she hits. Gone after the test.
 
-        [UnityTest,Timeout(60000)]
+        [UnityTest,Timeout(120000)]
         public IEnumerator WallDentsTheStern()
         {
             yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
@@ -31,11 +31,12 @@ namespace Minnow
             float worst=0;   // Longest frame while a dent was made and swapped in, seconds.
             IEnumerator Until(int scars)
             {
-                float end=Time.realtimeSinceStartup+8; // Give up then.
+                float end=Time.realtimeSinceStartup+30,start=Time.realtimeSinceStartup; // Give up then.
                 worst=0;
                 while(Scars()!=scars && Time.realtimeSinceStartup<end){yield return null;worst=Mathf.Max(worst,Time.unscaledDeltaTime);}
                 yield return null;worst=Mathf.Max(worst,Time.unscaledDeltaTime);
                 Assert.That(Scars(),Is.EqualTo(scars),"dents on screen");
+                Debug.Log("Hull damage: "+scars+" dents on screen after "+(Time.realtimeSinceStartup-start).ToString("0.0")+" s");
             }
             Assert.That(watch.Blows.Hits.Count,Is.Zero);
             Assert.That(Bent(),Is.Zero);

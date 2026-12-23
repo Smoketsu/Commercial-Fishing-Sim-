@@ -73,7 +73,7 @@ namespace Minnow.Processing
                     cleats[i] = Model("cleats", machine, Vector3.zero);
                     lamp[i] = Bar("stop/FFBB37", machine, new Vector3(.42f, .45f, -.32f), new Vector3(.1f, .1f, .1f));
                     var audio = motors[i] = machine.gameObject.AddComponent<AudioSource>();
-                    audio.clip = Resources.Load<AudioClip>("DeckAudio/Winch");
+                    audio.clip = Resources.Load<AudioClip>("DeckAudio/WinchRun");
                     audio.loop = true;
                     audio.spatialBlend = .85f;
                     audio.volume = 0;
