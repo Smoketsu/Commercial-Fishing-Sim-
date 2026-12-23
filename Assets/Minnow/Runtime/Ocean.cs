@@ -207,6 +207,21 @@ namespace Minnow
             if(lens!=current){lens=current;clearEV=lens.fixedExposure.value;}
             lens.fixedExposure.Override(clearEV-(LegacyStormPresentation ? 0:StormLight.Stops(intensity)));
         }
+        public void Front(float amount)
+        {
+            Front(amount,true);
+        }
+        // amount: storm strength 0 to 1, or below 0 for the plain weather light.
+        // cut: false during play, so that starting, ending or skipping a storm eases instead of snapping.
+        public void Front(float amount,bool cut)
+        {
+            if(front==amount) return;
+            bool jump=front<0 || amount<0 || Mathf.Abs(amount-front)>.06f;
+            front=amount;
+            if(amount<0) {SetLighting(Weather,cut);return;}
+            Light(Mathf.Lerp(72000,11500,amount),Color.Lerp(new Color(1,.92f,.78f),new Color(.73f,.82f,1),amount),
+                Mathf.Lerp(10,8.2f,amount),amount,Mathf.Lerp(1f/2100,1f/85,amount*amount),cut,jump);
+        }
         // The weather's light. x: ln of the sun's lux. y: sky EV before StormLight.Overcast.
         // z: storm strength 0 to 1 for the camera's exposure. w: ln of the fog's density per metre.
         Vector4 light,gap;     // light: what the weather asks for now. gap: how far the screen was from it at the last jump.
@@ -238,17 +253,6 @@ namespace Minnow
             if(fade<=0)return;
             fade=Mathf.MoveTowards(fade,0,Time.deltaTime/(settings ? settings.lightSeconds:6));
             ShowLight();
-        }
-        // amount: storm strength 0 to 1, or below 0 for the plain weather light.
-        // cut: false during play, so that starting, ending or skipping a storm eases instead of snapping.
-        public void Front(float amount,bool cut=true)
-        {
-            if(front==amount) return;
-            bool jump=front<0 || amount<0 || Mathf.Abs(amount-front)>.06f;
-            front=amount;
-            if(amount<0) {SetLighting(Weather,cut);return;}
-            Light(Mathf.Lerp(72000,11500,amount),Color.Lerp(new Color(1,.92f,.78f),new Color(.73f,.82f,1),amount),
-                Mathf.Lerp(10,8.2f,amount),amount,Mathf.Lerp(1f/2100,1f/85,amount*amount),cut,jump);
         }
         void SetLighting(int weather,bool cut)=>
             Light(weather==0 ? 72000:weather==1 ? 30000:11500,weather==0 ? new Color(1,.92f,.78f):new Color(.73f,.82f,1),
