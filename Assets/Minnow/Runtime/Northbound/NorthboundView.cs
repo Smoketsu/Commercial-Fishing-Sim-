@@ -12,6 +12,10 @@ namespace Minnow
     {
         // Parts of the R6 model that stand still in a pose of work. The game draws moving ones instead.
         static readonly string[] still={"Load","Line","Table"};
+        // The rollers and rams of that table are inside these bigger parts, and would hang in the air when the moving table tilts.
+        static readonly string[] shared={"Hauling gear","Hauler - guide and drum"};
+        static readonly Bounds under=new Bounds(new Vector3(3.05f,.55f,20.015f),new Vector3(2.3f,.92f,2.27f)); // Room they fill, model metres.
+        readonly List<Mesh> cut=new List<Mesh>(); // Copies of those parts without them.
         static readonly Vector3 craneTip=new Vector3(3.9f,5.45f,20.1f); // End of the crane, model metres.
         const float follow=.08f;          // Seconds between two packets. A guest's pot moves smoothly over this time.
 
@@ -64,6 +68,7 @@ namespace Minnow
             foreach(Transform part in Object.Instantiate(prefab,model,false).transform)
             {
                 if(part.name.StartsWith("Crew - ") || Array.IndexOf(still,part.name)>=0)part.gameObject.SetActive(false);
+                if(Array.IndexOf(shared,part.name)>=0)LeaveOut(part);
                 if(part.name.StartsWith("Display - chart") && part.TryGetComponent(out Renderer screen))Chart=screen;
             }
 
@@ -114,6 +119,24 @@ namespace Minnow
             for(int i=0;i<loose.Length;i++)
                 loose[i]=Part(model,new Vector3(2.3f+i%5*.36f,.97f,19.7f+i/5*.55f),new Vector3(.26f,.12f,.2f),shell,PrimitiveType.Sphere);
             Clear();
+        }
+        // Leaves out the triangles of one part that lie wholly in "under".
+        void LeaveOut(Transform part)
+        {
+            var filter=part.GetComponent<MeshFilter>();
+            if(!filter || !filter.sharedMesh || !filter.sharedMesh.isReadable)return;
+            var mesh=Object.Instantiate(filter.sharedMesh);cut.Add(mesh);
+            bool[] inside=Array.ConvertAll(mesh.vertices,v=>under.Contains(model.InverseTransformPoint(part.TransformPoint(v))));
+            for(int k=0;k<mesh.subMeshCount;k++)
+            {
+                var corners=mesh.GetTriangles(k);
+                var rest=new List<int>(corners.Length); // Corners that stay, three to a triangle.
+                for(int i=0;i<corners.Length;i+=3)
+                    if(!inside[corners[i]] || !inside[corners[i+1]] || !inside[corners[i+2]])
+                        for(int j=0;j<3;j++)rest.Add(corners[i+j]);
+                mesh.SetTriangles(rest,k);
+            }
+            filter.sharedMesh=mesh;
         }
         // Nothing loose aboard: before the first packet, and in the menu.
         public void Clear()
@@ -195,6 +218,7 @@ namespace Minnow
             Dents.Dispose();
             if(Root)Object.Destroy(Root.gameObject);
             foreach(var m in paints)Object.Destroy(m);
+            foreach(var m in cut)Object.Destroy(m);
         }
     }
 }

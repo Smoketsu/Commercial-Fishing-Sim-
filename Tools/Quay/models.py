@@ -1726,8 +1726,13 @@ def PotTableBed():
                 bolt(iron, 4.49 + i, .02, z + k, .015, "y", .014)
         for y in (.25, .6):
             box(plain(0xe6dfc9, .5, 12, .0004), 4.49, y, z, .154, .07, .174, .004)
-        box(red, 4.53, .74, z - s * .13, .1, .24, .1, .008)  # block that carries the hinge pin
-        turned(iron, (4.56, .72, z - s * .13 - .07), [(.045, 0), (.045, .14)], 14, "z")
+        for k in (-.09, .09):                                # guide in which the table's hinge rides up 21 cm as it tilts
+            box(red, 4.61, .83, z + k, .05, .5, .024, .004)
+            for y in (.64, .84):
+                bolt(iron, 4.635, y, z + k, .009, "x", .01)
+        box(iron, 4.572, .8, z, .012, .4, .15, .002)         # wear plate behind it
+        for y in (.59, 1.07):
+            box(red, 4.61, y, z, .05, .024, .204, .004)
     for x in (2.0, 3.9):
         box(slate, x, .1, 0, .12, .12, 2.1, .006)
     z = 1.55                                                 # cradle for the marker buoy

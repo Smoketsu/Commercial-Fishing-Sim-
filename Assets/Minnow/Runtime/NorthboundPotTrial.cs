@@ -131,6 +131,7 @@ namespace Minnow.Pots
             {
                 if (pot) Destroy(pot.gameObject);
                 if (block) Destroy(block.gameObject);
+                if (hook) Destroy(hook.gameObject);
                 if (flag) Destroy(flag.gameObject);
                 if (mainLine) Destroy(mainLine.gameObject);
                 if (guideLine) Destroy(guideLine.gameObject);
