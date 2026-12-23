@@ -25,6 +25,24 @@ namespace Minnow
             Assert.AreEqual(0,Sample(270,56));
             Assert.AreEqual(255,Sample(180,4));
         }
+        [Test] public void NightAndFogStayBrightEnoughToSee()
+        {
+            // Rough picture brightness, where 0 is black and 1 is white. It leaves out the lamps, Unity's tone curve and bounced light.
+            float White(float stops)=>1.2f*(float)System.Math.Pow(2,12.6-stops); // Light that the camera shows as white, in nits.
+            float Glow(float ev,float stops)=>.75f*(float)System.Math.Pow(2,ev)/White(stops); // Sky at the horizon, and fog. .75: its paint.
+            for(float mist=0;mist<=1;mist+=.25f)
+            {
+                float sky=Glow(BellNight.SkyEV(mist),BellNight.Stops(mist));
+                Assert.That(sky,Is.InRange(.08f,.13f),"Night sky and fog, mist "+mist);
+                Assert.Greater(.5f*.67f*sky,.025f,"Shaded deck");          // Mid-grey paint under the whole sky, which averages 0.67 of the horizon.
+                Assert.Greater(.2f*sky*.7f,.01f,"Water 11 m from the eye"); // Mirrors a fifth of the sky above the horizon.
+                float day=Glow(StormLight.Overcast(9.2f-.8f*mist),StormLight.Stops(mist));
+                Assert.Greater(day,.06f,"Day fog, mist "+mist);
+            }
+            float clear=Glow(BellNight.SkyEV(0),BellNight.Stops(0)),full=Glow(BellNight.SkyEV(1),BellNight.Stops(1));
+            Assert.AreEqual(clear,full,.001f,"Fog must not darken the night");
+            Assert.Less(full,.5f*Glow(StormLight.Overcast(8.4f),StormLight.Stops(1)),"Night still darker than day fog");
+        }
         [Test] public void LoadedWatchKeepsTheApproachOnRetrace()
         {
             var trip=BellNight.Prepare();
