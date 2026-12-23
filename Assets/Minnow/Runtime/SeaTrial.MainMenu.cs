@@ -232,7 +232,8 @@ namespace Minnow
         // Words in the menu's own letters.
         void Lettering(Rect at,string text,int size,Color color)
         {
-            paint.alignment=TextAnchor.MiddleCenter;paint.fontSize=size;paint.normal.textColor=color;GUI.Label(at,text,paint);
+            // The release build shows text darker than its colour, as if it were a linear one. gamma undoes that.
+            paint.alignment=TextAnchor.MiddleCenter;paint.fontSize=size;paint.normal.textColor=color.gamma;GUI.Label(at,text,paint);
         }
 
         // stop: the bottom board cancels the connection, and the others wait.

@@ -50,6 +50,8 @@ namespace Minnow
             Assert.That(sun.intensity,Is.EqualTo(30000).Within(1),"the light of a cloudy day");
             trial.ocean.Set(0,1,0);
             yield return null;yield return null;
+            foreach(var part in scene.GetComponentsInChildren<MeshRenderer>(true))
+                Assert.That(part.sharedMaterials.Length,Is.EqualTo(1),part.name+" has parts without the menu's textures");
             // Whether the boat's hull wears its stronger menu colours.
             bool Painted()
             {

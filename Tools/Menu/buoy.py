@@ -58,7 +58,7 @@ RUST = (.23, .075, .03)                     # bare metal under chipped paint
 RED = paint("Red", (.8, .05, .022), .42, 0, .3, RUST, 5)
 CREAM = paint("Cream", (.85, .74, .5), .5, 0, .2, (.25, .1, .04))
 IRON = paint("Iron", (.05, .075, .085), .45, .6, .4, (.2, .08, .03), 7)
-BRASS = paint("Brass", (.85, .48, .12), .24, 1, .35, (.12, .3, .22), 4, .08)
+BRASS = paint("Brass", (.85, .48, .12), .3, .4, .35, (.12, .3, .22), 4, .08)
 WEED = paint("Weed", (.05, .12, .04), .75, 0, .5, None, 16, .8)
 GLASS = paint("Lamp glass", (1, .62, .22), .2, 0, .02)
 WHITE = paint("Feathers", (.9, .9, .86), .6, 0, .05)
@@ -322,10 +322,10 @@ for i, (at, neck, coat) in enumerate(zip(SEAL_AT, NECK, SEALS)):
         for k in range(3):                  # whiskers
             bar(middle + Vector((.2, s * .06, -.05 - .012 * k)), middle + Vector((.26, s * .24, -.03 - .045 * k)), .0035, MUZZLE, face, 6)
 
-# The tail of a whale going down. Its flukes spread along x. The back runs far down and ahead, as clear water shows where it ends.
+# The tail of a whale going down. Its flukes spread along x.
 FLUKE_AT = Vector((26, 0, 0))
-tube([FLUKE_AT + Vector(p) for p in ((0, 4.6, -7), (0, 4.4, -6.6), (0, 3.2, -4.6), (0, 1.5, -2.4), (0, .25, -.3), (0, .05, .6), (0, 0, 1.25), (0, 0, 1.75), (0, 0, 2.1))],
-     [(.3, .4), (1.2, 1.4), (1.3, 1.5), (.9, 1.1), (.5, .6), (.3, .4), (.22, .24), (.26, .15), (.12, .07)], WHALE, "Fluke")
+tube([FLUKE_AT + Vector(p) for p in ((0, .6, -1.2), (0, .25, -.3), (0, .05, .6), (0, 0, 1.25), (0, 0, 1.75), (0, 0, 2.1))],
+     [(.7, .8), (.5, .6), (.3, .4), (.22, .24), (.26, .15), (.12, .07)], WHALE, "Fluke")
 edge = []                                   # rings of eight points from the left tip to the right one
 for u in np.linspace(-1, 1, 33):
     x = abs(u)
@@ -380,6 +380,15 @@ for name, pieces in groups.items():
     bpy.ops.object.join()
     whole = bpy.context.object
     whole.name = whole.data.name = name
+    if name == "Fluke":                     # melt the flukes and the stem into one skin
+        melt = whole.modifiers.new("Melt", "REMESH")
+        melt.mode, melt.voxel_size, melt.use_smooth_shade = "VOXEL", .03, True
+        ease = whole.modifiers.new("Ease", "SMOOTH")
+        ease.factor, ease.iterations = .5, 6
+        whole.modifiers.new("Fewer faces", "DECIMATE").ratio = .15
+        for step in ("Melt", "Ease", "Fewer faces"):
+            bpy.ops.object.modifier_apply(modifier=step)
+        whole.data.shade_smooth()
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     finished.append(whole)
 bpy.ops.object.select_all(action="DESELECT")
@@ -455,6 +464,11 @@ for whole in finished:
         at = (low + high) / 2
     whole.data.transform(whole.matrix_world.Translation(-at))
     whole.location = HOME.get(whole.name, at)
+# One material for each part. Unity gives the baked textures to the first one only, and the others would stay plain grey.
+for whole in finished:
+    whole.data.materials.clear()
+    whole.data.materials.append(STONE)
+    whole.data.polygons.foreach_set("material_index", [0] * len(whole.data.polygons))
 bpy.ops.export_scene.fbx(filepath=str(FOLDER / "MenuBuoy.fbx"), use_selection=True, object_types={"MESH"}, axis_forward="-Z",
                          axis_up="Y", bake_space_transform=True, apply_scale_options="FBX_SCALE_ALL", mesh_smooth_type="FACE", use_tspace=True)
 print("Menu buoy:", sum(len(o.data.loop_triangles) or len(o.data.polygons) for o in finished), "faces,", [o.name for o in finished])
