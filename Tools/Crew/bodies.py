@@ -278,6 +278,7 @@ def weights(b, bones, piece, part, v):
     zc, zs = bones["chest"][0][2], bones["spine"][0][2]; tall = (b.z(1.1) - b.z(.5)) / .6
     c = ease((z - zc) / (.14 * tall) + .5); s = ease((z - zs) / (.14 * tall) + .5); narrow = .06 - .04 * ease((bones["shin.L"][0][2] + .10 - z) / .10); left = ease(x / narrow + .5)          # narrow: width of the strip both legs share, less below the knees
     hz = bones["thigh.L"][0][2]; kz = bones["shin.L"][0][2]; long = hz - kz; coat = name in ("coat", "coathem", "placket", "buttons", "coatflaps", "yoke", "coatcollar") and piece == "outfit_raincoat"
+    if name == "shorts" or piece == "outfit_lifevest" and name in ("bib", "sweater"): s = ease((z - zs) / (.14 * tall) + (.6 if name == "bib" else .7))          # the belly folds with the shirt or the vest over it, or it comes through when they crouch
     if name == "johns": left = ease(x / .024 + .5)          # legs of their own from the crotch down
     if coat: left = ease(x / .26 + .5)                       # a skirt hangs between the legs in one piece
     leg = ease((hz + .02 - z) / (long * .8) + .35) * ease((np.abs(x) + .10) / .12 if name not in ("shirt",) else np.zeros(n))

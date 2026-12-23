@@ -15,7 +15,7 @@ FACES = dict(calm=(0, (0, 0), (0, 0)), grin=(19, (.012, .003), (6, 14)), glance=
              strain=(6, (-.008, -.008), (24, 24)), sheepish=(3, (.016, .016), (-20, -20)))          # CrewFigure: jaw in degrees, then rise in metres and tilt in degrees of the left brow and the right one
 POSES = dict(stand=(0, 0), up=(0, -40), down=(0, 45), crouch=(1, 0), crouch_up=(1, -40), crouch_down=(1, 45))        # crouching, and pitch of the look in degrees
 CLOTH = ("sweater", "shirt", "vest", "coat", "bib", "collar", "coatcollar", "yoke")          # layers that beards, hair and mouths come to rest on
-LIMITS = dict(brow=3, tongue=10, thatch=20, hair=10, beard=12, mouth=12)          # brow, tongue, hair: millimetres inside a hat, a beard, the clothes. thatch: millimetres of hair outside a hat that should cover it, which locks curling over its rim do a little. beard, mouth: percent hidden behind clothes, from the side where it is worst
+LIMITS = dict(brow=3, tongue=10, thatch=20, hair=10, beard=12, mouth=12, layer=15, teeth=-3)          # brow, tongue, hair: millimetres inside a hat, a beard, the clothes. layer: millimetres an under layer comes through the one over it. teeth: millimetres a tooth stands in front of its lips, so below 0 is behind them. thatch: millimetres of hair outside a hat that should cover it, which locks curling over its rim do a little. beard, mouth: percent hidden behind clothes, from the side where it is worst
 VIEWS = [Vector(q).normalized() for q in ((0, -1, .15), (.7, -.7, .15), (-.7, -.7, .15), (0, -.8, .6))]          # towards somebody in front, on either side, and taller
 UP, DOWN = Vector((0, 1, 0)), Vector((0, -1, 0))             # out of the back, out of the chest
 
@@ -91,6 +91,36 @@ def poke(v, hat):
     return out
 
 
+def through(v, t, over, was, cloth):
+    """Metres the under layer v, t stands out of cloth where it was covered before the pose. over, was: the same of the rest pose."""
+    def facing(v):
+        f = np.array([q[:3] for q in t]); n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); o = np.zeros_like(v)
+        for i in range(3): np.add.at(o, f[:, i], n)
+        return [Vector(q).normalized() for q in o.tolist()]
+    out = 0
+    for p, n, a, m in zip(map(Vector, v.tolist()), facing(v), map(Vector, over.tolist()), facing(over)):
+        if was.ray_cast(a, m, .08)[0] is None or cloth.ray_cast(p, n, .10)[0] is not None: continue
+        _, k, _, d = cloth.ray_cast(p, -n, .05)
+        if k is not None and k.dot(n) > 0: out = max(out, d)
+    return out
+
+
+def bite(v, face):
+    """Metres the foremost of tooth points v stands in front of a line from the upper lip to the lower one, or straight down where an open jaw has swung back. face: the lower face with its open mouth."""
+    out = -1
+    for x in np.unique(np.round(v[:, 0], 2)):                # one upright slice of the mouth for every centimetre
+        rows = np.arange(.0, -.30, -.003); skin = [face.ray_cast(Vector((x, -.5, z)), UP, .36)[0] for z in rows]          # None where the ray flies into the mouth
+        near = v[np.abs(v[:, 0] - x) < .006]
+        if not len(near): continue
+        gap = [i for i, q in enumerate(skin) if q is None and near[:, 2].min() - .02 < rows[i] < near[:, 2].max() + .02]          # the opening
+        if not gap: continue
+        a, b = [[(q.y, q.z) for q in part if q is not None][:8] for part in (skin[:gap[0]][::-1], skin[gap[-1] + 1:])]          # 24 mm of skin above the opening and below it
+        if not a or not b: continue
+        (ya, za), (yb, zb) = min(a), min(b); seen = near[(near[:, 2] < rows[gap[0]] + .003) & (near[:, 2] > rows[gap[-1]] - .003)]          # the foremost point of each lip, and the part of the teeth in the opening
+        if len(seen): out = max(out, float((ya + (seen[:, 2] - za) / (zb - za) * min(0, yb - ya) - seen[:, 1]).max()))
+    return out
+
+
 def models():
     """Every game model: (file, piece, part) -> vertices, triangles, bone shares. And the bones of each file."""
     got = build.load(); bones = {f: build.joints(f, got) for f in ("Heads", *bodies.BODIES)}; out = {}; bpy.ops.wm.open_mainfile(filepath=str(build.WORK / "game.blend"))
@@ -104,7 +134,7 @@ def models():
 def main():
     parts, bones = models(); worst = {}
     def note(kind, much, *where):
-        if much >= worst.get(kind, (0,))[0]: worst[kind] = much, " ".join(where)
+        if much >= worst.get(kind, (-1e9,))[0]: worst[kind] = much, " ".join(where)
     tops = {k[1:]: q for k, q in parts.items() if k[0] == "Heads"}; lifts = {f: set() for f in FACES}          # lifts: every angle a beard is held at while showing that face
     tree = lambda v, t: BVHTree.FromPolygons(v.tolist(), t)
     for name, b in bodies.BODIES.items():
@@ -119,6 +149,10 @@ def main():
                 for (piece, _), (kind, x, t) in loose.items():
                     if kind == "hair": x = x[np.abs(x[:, 0]) < .10]          # the middle, which the shoulders never touch
                     note(kind, max(inside(x, c, UP) for c in cloth) * 1000 if kind == "hair" else hidden(x, t, cloth), piece, "in", outfit, name, pose, face)
+        r = body_pose(b, bones[name], "crouch", "calm")[0]
+        for outfit, over, unders in (("holiday", "shirt", ("sweater", "shorts", "johns")), ("lifevest", "vest", ("sweater", "bib")), ("oilskins", "bib", ("sweater",))):          # a coat's skirt depends on the legs, which this does not pose
+            get = lambda k: parts[name, "outfit_" + outfit, k]; v, t, w = get(over); was, cloth = tree(v, t), tree(r.skin(v, w), t)
+            for k in unders: v, t, w = get(k); note("layer", through(r.skin(v, w), t, v, was, cloth) * 1000, k, "through", over, outfit, name, "crouch")
     show = lambda r, k: tree(r.skin(tops[k][0], tops[k][2]), tops[k][1])
     for face in FACES:                                       # brows against hats, tongues against beards
         for hat in [k for k in tops if k[0].startswith("hat_") and k[1] != "hatband"]:
@@ -129,6 +163,8 @@ def main():
             for beard in [k for k in tops if k[0].startswith("beard_")]:
                 it = show(r, beard)
                 for k in [k for k in tops if k[1] == "tongue"]: note("tongue", inside(r.skin(tops[k][0], tops[k][2]), it) * 1000, k[0], "in", beard[0], face, str(lift))
+    for face, piece in ((f, k[0]) for f in FACES for k in tops if k[1] == "face" and k[0].startswith("mouth_")):          # teeth behind the lips. A body only stretches the head, which keeps their order
+        r = head_pose(face); note("teeth", bite(np.concatenate([r.skin(tops[k][0], tops[k][2]) for k in ((piece, "teeth"), (piece, "gold")) if k in tops]), show(r, (piece, "face"))) * 1000, piece, face)
     for up in (0, 20, 40):                                   # hair under hats, hanging and lifted
         r = Rig(heads.BONES); r.move("mane", spin("x", up))
         for hat in [("hat_beanie", "beanie"), ("hat_souwester", "hat"), ("hat_goggles", "cap"), ("hat_captain", "capband")]:
