@@ -117,6 +117,7 @@ namespace Minnow
             var self=net.IsServer?latest.Get(Me):predicted;
             if(self.Mode==Mode.Swim){if(k.rKey.wasPressedThisFrame)local.UseRpc(ActionKey.Respawn);return;}
             if(k.spaceKey.wasPressedThisFrame)jump=true;
+            if(ViceInput(self,k))return;
             var near=Quayside.Near(self.Pos);
             if(!k.eKey.wasPressedThisFrame)return;
             if(near!=Stop.None)OpenDesk(near);
@@ -160,6 +161,8 @@ namespace Minnow
             Solid(w/2-2,h/2-2,4,4,paper);
             var self=net.IsServer?latest.Get(Me):predicted;
             Tile(16,16,300,38,$"Company ${board.Cash}   ·   Esc  Full desk",honey,DeckIcon.None,17);
+            Tile(16,59,300,34,"I  Take a break",seaGlass,DeckIcon.None,17);
+            ViceHud(self,w,h);
             var near=self.Mode==Mode.Ashore?Quayside.Near(self.Pos):Stop.None;
             foreach(var stop in Quayside.Stops)
                 if(stop.kind==near)ActionHint("E  "+stop.name);

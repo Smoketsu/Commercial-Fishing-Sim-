@@ -228,6 +228,21 @@ namespace Minnow
             if(IsServer && info.Receive.SenderClientId==OwnerClientId)
                 SeaTrial.Active.SafetyRequest(Key,action,revision,epoch);
         }
+        // Beer, cigarettes and dice. act: what they asked for. target: the other player of a bet, else 0. value: the stake in
+        // dollars, or the number of the offer they accept. epoch: trial the player sees.
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void ViceOrderRpc(ViceAct act,ulong target,int value,int epoch,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.HandleVice(Key,act,target,value,epoch);
+        }
+        // At each change and once a second. Each one is complete, so a lost one needs no repair.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void ViceRpc(ViceImage image,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadVices(image);
+        }
         // The rescue launch, ten times a second while she is out. Each one is complete, so a lost one needs no repair.
         [Rpc(SendTo.NotServer,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
         public void TowRpc(TowImage image,RpcParams info=default)
