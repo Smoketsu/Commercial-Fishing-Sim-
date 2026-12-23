@@ -261,6 +261,9 @@ namespace Minnow
                                 if(past>.01f)throw new Exception($"rock {past:0.000} m outside a wall {ChartedWater.EN(cut)} height {y}");
                             }
                             if(!(V.Dot(across,part.Normals[i+k])>0))throw new Exception("face lit from behind "+ChartedWater.EN(p));
+                            var en=ChartedWater.EN(p); // Chart metres. The island's hilltop must have no face so steep that it turns black when the sun is behind it.
+                            if(k==0 && part.Surface=="Turf" && en.X>1000 && en.X<1240 && en.Z>480 && en.Z<680 &&
+                                Enumerable.Range(i,3).Min(c=>part.Points[c].Y)>66 && MathF.Abs(across.Y)<.64f*across.Length())throw new Exception("steep grass on the island "+en);
                             foreach(var stack in map.Stacks) // No rock stands outside a needle's wall. Ledges may overhang it a little, above everyone's head.
                             {
                                 float off=Inlet.Range(p,stack.Point)-stack.Radius; // Metres outside the wall.

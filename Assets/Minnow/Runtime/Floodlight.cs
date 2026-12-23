@@ -11,8 +11,9 @@ namespace Minnow
         public const float DeckLux=9000,DockLux=20000; // Light where a lamp points, lux. The clear noon sun gives 72,000.
         static readonly Color Warm=new Color(1,.86f,.67f);
         // parent: what the lamp hangs on. from: the lamp. at: the middle of what it lights. Both in the parent's metres. lux: light there.
+        // cone: degrees across. inner: share of the cone, in percent, that is lit in full before the light starts to fade toward the edge.
         // shortcut: no shadows, so light also reaches under decks and roofs. Add them if that shows, at a cost in frame time.
-        public static void Hang(Transform parent,Vector3 from,Vector3 at,float lux)
+        public static void Hang(Transform parent,Vector3 from,Vector3 at,float lux,float cone=110,float inner=0)
         {
             var lamp=new GameObject("Floodlight").AddComponent<Light>();
             lamp.transform.SetParent(parent,false);
@@ -20,7 +21,8 @@ namespace Minnow
             var way=at-from;                                    // From the lamp to the lit place.
             lamp.transform.localRotation=Quaternion.LookRotation(way,Mathf.Abs(way.normalized.y)>.99f?Vector3.forward:Vector3.up);
             if(!lamp.TryGetComponent(out HDAdditionalLightData data))data=lamp.gameObject.AddComponent<HDAdditionalLightData>(); // HDRP's own light settings.
-            lamp.type=LightType.Spot;lamp.spotAngle=110;lamp.innerSpotAngle=40; // Degrees across, at the edge and where it starts to fade.
+            lamp.type=LightType.Spot;lamp.spotAngle=cone;
+            data.innerSpotPercent=inner;                        // HDRP does not read Unity's own innerSpotAngle.
             lamp.lightUnit=LightUnit.Candela;lamp.intensity=lux*way.sqrMagnitude; // Light falls with the square of the distance.
             lamp.range=way.magnitude*3;                         // Fades to nothing here, metres.
             lamp.color=Warm;lamp.shadows=LightShadows.None;
@@ -29,12 +31,16 @@ namespace Minnow
         }
         // A lantern on the harbor quay of a charted region. lamp: its underside, world metres. floor: height of the planks.
         // On the open yard at the water it also shines up to 3 m out from the wall behind it, or most of its light would fall on that wall.
-        public static void Quay(Transform parent,Vector3 lamp,float floor)
+        // yard: 0 for a yard with many lanterns. One with few gets this light, lux, up to 14 m out, in a wide cone, so that no dark is left between them.
+        // A low lantern reaches only 2.5 times its height, or the planks close to it would be brighter than at noon.
+        public static void Quay(Transform parent,Vector3 lamp,float floor,float yard=0)
         {
-            var way=ChartedWater.P(200,300).U()-lamp;way.y=0; // Toward the middle of the yard, which every region has in the same place.
-            var at=lamp+(ChartedWater.EN(lamp.N()).X>186?Vector3.ClampMagnitude(way,3):Vector3.zero); // Farther west the lanterns hang in lanes, so straight down.
+            var way=ChartedWater.P(200,300).U()-lamp;way.y=0;   // Toward the middle of the yard, which every region has in the same place.
+            bool open=ChartedWater.EN(lamp.N()).X>186;          // Farther west the lanterns hang in lanes, so straight down.
+            var at=lamp+(open?Vector3.ClampMagnitude(way,yard>0?Mathf.Min(14,2.5f*(lamp.y-floor)):3):Vector3.zero);
             at.y=floor;
-            Hang(parent,lamp,at,DockLux);
+            if(open && yard>0)Hang(parent,lamp,at,yard,120,30);
+            else Hang(parent,lamp,at,DockLux);
         }
         // The aft or work deck lamps of the boat that sails, hung in the lamps of her model. hull: her drawn hull.
         // made: gets the material, for the caller to destroy.
