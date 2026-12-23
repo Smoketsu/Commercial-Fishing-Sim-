@@ -85,7 +85,6 @@ The host decides everything and sends the piece at each change, once a second, a
 | `junkShared`, `junkEpoch`, `junkSaved` | Host: the last change sent, the trip it started for, and the roof as last saved |
 | `junkOffer`, `junkAct`, `junkPull` | E belongs to the junk now, what it would do, and when this player last pulled |
 | `Pieces`, `Swing`, `Grown` | Straight pieces in the rope (8), seconds from the water to the deck (0.7), and times its size that the flag is drawn from 70 m away (1.6) |
-| `Boil` | Drops in the air over a diving piece (40) |
 | `near`, `from`, `under` | Where the piece is drawn, where its swing aboard began, and how far it is pulled under |
 | `flight`, `speed` | The hook as each screen flies it, and its speed |
 | `Protocol` | 326, commercial 327, test company 330, practices 328 to 335. Everybody needs the same build |

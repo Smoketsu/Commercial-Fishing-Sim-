@@ -11,6 +11,7 @@ namespace Minnow
         const float Dunked=1.05f;       // Metres a fallen rider lies lower than a standing one.
         const float Deck0=.1f;          // Height of the board's top above the water, metres.
         const int SkiDrops=44;          // Drops in the air at once behind one board.
+        const int BoilDrops=40;         // Drops in the air at once where water boils up.
         const float Trophy=1.5f;        // Seconds a grabbed fish is held up.
         bool grab;                      // This player clicked to grab a fish. Goes out with the next command.
         V skiFrom;                      // Guest only. Where the own rider was one tick before predicted.Pos.
@@ -98,9 +99,9 @@ namespace Minnow
                 bool rides=s.Id!=0 && s.Mode==Mode.Ski;
                 skiers.Rider(i,rides,s,display.Hull,me && !exterior?eyes.transform:null,Time.time<skiTrophy[i]);
                 if(!rides)continue;
-                bool leaping=Ski.Fish(s,display.Hull,out var at,out float hint);
+                bool leaping=Ski.Fish(s,display.Hull,out var at,out _);
                 var spot=Ski.World(display.Hull,at);    // On the water under the fish.
-                skiers.Fish(i,leaping,hint,new Vector3(spot.X,ocean.DisplayHeight(spot),spot.Z),at.Y,s,display.Hull);
+                skiers.Fish(i,leaping,new Vector3(spot.X,ocean.DisplayHeight(spot),spot.Z),at.Y,s,display.Hull);
             }
         }
         // Splashes and sounds of the rider in place i, from what changed since the last frame.
@@ -134,6 +135,12 @@ namespace Minnow
                 var v=Fishery.Flat(s.Velocity).U();         // Over the ground, m/s.
                 float pace=Mathf.Clamp01(v.magnitude/8);    // 1 at about 16 knots.
                 bool down=s.Mode==Mode.Ski && Ski.Down(s);
+                if(s.Id!=0 && s.Mode==Mode.Ski)
+                {
+                    Ski.Fish(s,display.Hull,out var leap,out float hint); // hint: 0 to 1, how close its leap is.
+                    var spot=Ski.World(display.Hull,leap);
+                    if(hint>0)Boil(new Vector3(spot.X,ocean.DisplayHeight(spot),spot.Z),hint);
+                }
                 if(s.Id==0 || s.Mode!=Mode.Ski || pace<.15f || !down && s.Velocity.Y!=0)continue;
                 var turn=SkiView.Facing(s,display.Hull);
                 var board=s.World(display.Hull).U();
@@ -153,6 +160,19 @@ namespace Minnow
                 }
             }
         }
+        // White water boils up at top, world metres. force: 0 to 1, how high and wide.
+        void Boil(Vector3 top,float force)
+        {
+            for(int k=0;k<BoilDrops;k++)
+            {
+                float beat=Time.time*(1.5f+Chance(k,0))+Chance(k,1),t=beat-Mathf.Floor(beat); // t: share of this drop's flight, 0 to 1.
+                int n=k+BoilDrops*((int)beat%997);      // A new drop on every flight.
+                float turn=Chance(n,2)*6.2832f,age=t*.6f,up=(1.4f+1.7f*Chance(n,3))*(.4f+.6f*force),high=age*(up-4.905f*age); // Its bearing, seconds in the air, first speed and height.
+                if(high<0)continue;
+                var way=new Vector3(Mathf.Cos(turn),0,Mathf.Sin(turn));
+                FlyingDrop(top+way*((.2f+.5f*Chance(n,4))*(.4f+.6f*force)+.5f*age)+Vector3.up*high,way*.5f+Vector3.up*(up-9.81f*age),(.015f+.035f*Chance(n,5))*(1-t));
+            }
+        }
         // One drop at p, world metres, drawn out along its speed v. r: its radius in metres.
         void FlyingDrop(Vector3 p,Vector3 v,float r)
         {
@@ -169,15 +189,16 @@ namespace Minnow
         // This player's own gloves on the handle. False when they are not skiing.
         bool SkiHands(Sailor s)
         {
-            if(s.Mode!=Mode.Ski || skiers==null || !presenceActive || exterior || Ski.Down(s))return false;
+            if(s.Mode!=Mode.Ski || skiers==null || !presenceActive || exterior)return false;
             var eye=eyes.transform.position;
             var toBoat=SkiView.Facing(s,display.Hull);
             armRenderer.enabled=true;armRenderer.transform.SetPositionAndRotation(eye,toBoat);
             oilskins.Begin();
             for(int side=-1;side<=1;side+=2)
             {
-                bool up=side>0 && Time.time<skiTrophy[Mathf.Max(0,ownSlot)]; // The right hand holds the fish up.
-                var hand=new SeaMotion.Palm(up?new V(.3f,-.02f,.42f):new V(side*.13f,-.36f,.4f),up?new V(-.1f,1,.25f):new V(0,-.05f,1),
+                bool up=side>0 && Time.time<skiTrophy[Mathf.Max(0,ownSlot)],down=Ski.Down(s); // The right hand holds the fish up. In the water both hang on.
+                float high=down?SkiView.Low.y+.01f:-.36f;    // The handle below the eyes, metres.
+                var hand=new SeaMotion.Palm(up?new V(.24f,-.12f,.5f):new V(side*.13f,high,.4f),up?new V(-.1f,1,.25f):new V(0,-.05f,1),
                     up?new V(1,0,0):V.UnitY,1);
                 oilskins.Arm(side,SkiShoulder(side,hand.Wrist,out var elbow),elbow,hand);
             }
