@@ -131,7 +131,8 @@ The working deck, in [HeronShip.cs](../Assets/Minnow/Core/HeronShip.cs):
 
 | Name | Value | Meaning |
 | --- | --- | --- |
-| `MaxBoxes`, `PerBox`, `FishGrams` | 12, 4, 600 | Crates aboard, fish per crate, grams per fish |
+| `MaxBoxes`, `PerBox` | 12, 4 | Crates aboard, fish per crate |
+| `NetHaul.MackerelGrams`, `HerringGrams` | 380, 135 | Typical weight of one fish in grams, on both boats. `NetHaul.Weigh` varies it by up to 30 percent |
 | `RingRadius`, `RingDepth` | 6, 4 | Size of the net ring, metres |
 | `RingCentre` | 10 m to port, 7 m aft | Middle of the ring beside the boat |
 | `SounderRange` | 150 | How far away a school is shown, metres |
@@ -150,7 +151,7 @@ Code and network:
 | `HeronWatch.Fitted` | Core/HeronWatch.cs | True when the machines run in the main game, which then owns the crew, helm and hull |
 | `HeronWatch.Haul`, `Strapped` | Core/HeronWatch.cs | Crates the next haul brings, and crates per rack already sold to the books |
 | `RailKit.Drum` | Core/LineRig.cs | The Heron's own net. It switches off every rod holder |
-| `HeronPracticeProtocol` = 283 | SeaTrial.cs | Network version of the new practice. Ordinary builds are 277, commercial builds 278 and test companies 281 |
+| `HeronPracticeProtocol` = 292 | SeaTrial.cs | Network version of the new practice. Ordinary builds are 286, commercial builds 287 and test companies 290 |
 | `HeronWire.Layout` = 142 | Core/HeronWire.cs | Version of the machinery packet, and the old practice scene's protocol. Rebuild that scene for all players |
 | `ShipPacket` | Core/HeronShip.cs | About 450 bytes of deck state, and up to 850 with a full trawl bag loose on deck. With shrimp on the table a few dozen bytes more. Its first byte is `layout` = 146, raised for shrimp. Sent reliably on every change and otherwise 12 times a second |
 | `practiceBoat`, `shipSeen` | SeaTrial.Heron.cs | The boat hosted for practice, and what this screen knows about the deck |

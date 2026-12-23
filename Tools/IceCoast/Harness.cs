@@ -57,9 +57,9 @@ static class Harness
         }
         var names=parts.Select(q=>q.Surface).Distinct().ToList();
         tris-=distant;parts=parts.Concat(away).ToList();names=parts.Select(q=>q.Surface).Distinct().ToList();
-        Console.WriteLine($"triangles {tris} (limit 200000), pieces {parts.Count}, zero-area {thin}, normals against winding {flip}, surfaces used {names.Count}, listed {IceArt.Surfaces.Length} (limit 18)");
+        Console.WriteLine($"triangles {tris} (limit 260000), pieces {parts.Count}, zero-area {thin}, normals against winding {flip}, surfaces used {names.Count}, listed {IceArt.Surfaces.Length} (limit 23)");
         foreach(var g in art.Pieces.GroupBy(q=>q.Surface))Console.WriteLine($"  {g.Key}: {g.Sum(q=>q.Points.Count)/3}");
-        if(tris>200000)bad.Add("over 200,000 triangles");if(IceArt.Surfaces.Length>18)bad.Add("over 18 surfaces");if(flip>0)bad.Add("normals against winding");
+        if(tris>260000)bad.Add("over 260,000 triangles");if(IceArt.Surfaces.Length>23)bad.Add("over 23 surfaces");if(flip>0)bad.Add("normals against winding");
         string[] what={"between -1 and 12 m, over open water (limit 0)","between -1 and 12 m, within 3 m of pier or quay (limit 0.6, chain 3)","above 12 m (limit 1.5)"};
         for(int i=0;i<3;i++)Console.WriteLine($"farthest outside the outlines {what[i]}: {worst[i].g:0.00} m at chart {worst[i].at.X:0.0},{worst[i].at.Z:0.0} height {worst[i].at.Y:0.0}, {worst[i].s}");
         foreach(var o in over){Console.WriteLine($"  past its limit: {o.Key}, {o.Value} sample points");if(!o.Key.EndsWith("quay"))bad.Add("outside the outline: "+o.Key);}

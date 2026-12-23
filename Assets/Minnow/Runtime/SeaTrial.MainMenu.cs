@@ -256,6 +256,7 @@ namespace Minnow
             {
                 bool bottom=board==MenuScene.Quit;
                 if(!bottom && (!idle || board>=options.Count) || bottom && !stop && !idle)return;
+                if(bottom && !Apart(true))return;           // It says BACK, then QUIT, so a double click must not do both.
                 Ding();(bottom?leave:options[board].act)();
             }
             // Arrow keys and Enter work too, unless a text box or the key page is using the keyboard.

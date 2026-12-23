@@ -42,8 +42,8 @@ namespace Minnow
         // View and comfort choices, shared by the F1 menu and the main menu's settings.
         void ComfortOptions()
         {
-            MenuLook.Title("View");
             GraphicsOptions();
+            MenuLook.Title("View");
             SetGuide(MenuLook.Switch(guideOn,"Tips"));
             compact=MenuLook.Switch(compact,"Small instruments at the wheel");
             showSonar=MenuLook.Switch(showSonar,"Sonar at the wheel");

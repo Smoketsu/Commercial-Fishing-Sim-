@@ -16,6 +16,7 @@ namespace Minnow
         {
             public string Key;                                   // Name of the body's FBX.
             public Vector3 Face,Stretch;                         // Middle of its head in metres, and how far the shared head parts are stretched to fit.
+            public float Beard,Mane;                             // Degrees a beard is lifted off the chest, and long hair off the shoulders, with the head level. Below 0 there is room to spare.
         }
         [Serializable] public sealed class Look {public int[] Worn;} // One item index per slot.
         public Slot[] Slots;

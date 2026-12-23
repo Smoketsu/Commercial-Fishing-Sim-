@@ -155,12 +155,21 @@ namespace Minnow
                 int offer=System.Array.FindIndex(company.Book.Offers(),c=>c.Region==RegionId.BellBank && c.Threat==ThreatKind.Sharks);
                 Assert.That(offer,Is.Not.Negative,"the desk worked out above");
                 Field("railChoice").SetValue(trial,RailKit.Longline); // An old pick, which signing must forget.
+                yield return new WaitForSecondsRealtime(2); // The desk shows the job meanwhile, so the coast is being prepared.
+                float before=Time.realtimeSinceStartup; // Seconds.
                 trial.PortRequest(1,new PortOrder{Action=PortAction.Depart,Revision=company.Book.Revision,Seat=offer});
+                yield return null;yield return null;
+                Debug.Log($"[BELL] departure took {Time.realtimeSinceStartup-before:0.00} s");
                 yield return new WaitForSecondsRealtime(2);
                 Assert.That(Region.Now.Id,Is.EqualTo(RegionId.BellBank));
                 Assert.That(((Watch)Field("sim").GetValue(trial)).Fitted,Is.EqualTo(RailKit.Net),"the kit for herring");
                 Assert.That(((Watch)Field("sim").GetValue(trial)).Threat.Kind,Is.EqualTo(ThreatKind.Sharks),"the sharks the crew signed for");
-                Assert.That(GameObject.Find("Bell Bank"),Is.Not.Null,"her coast is there");
+                var coast=GameObject.Find("Bell Bank");
+                Assert.That(coast,Is.Not.Null,"her coast is there");
+                var kit=Resources.Load<CoastSurfaces>(CoastSurfaces.Folder+RegionId.BellBank); // Her textures.
+                int turf=BellFinish.Kinds.Length+System.Array.IndexOf(BellArt.Surfaces,BellArt.Turf); // Place of the grass in them.
+                Assert.That(kit && kit.materials.Length==BellFinish.Kinds.Length+BellArt.Surfaces.Length &&
+                    System.Array.Exists(coast.GetComponentsInChildren<MeshRenderer>(true),r=>r.sharedMaterial==kit.materials[turf]),Is.True,"painted. If not, generate Sea Trial again");
                 Assert.That(trial.inlet.gameObject.activeSelf,Is.False,"Gull Inlet and its shore are gone");
                 Assert.That(Vector3.Distance(trial.vessel.body.position,Harbor.Berth.U()),Is.LessThan(8),"afloat at the quay");
                 Place(BellWater.P(1478,1020),Vector3.zero); // West lip, where Gull Inlet has nothing.

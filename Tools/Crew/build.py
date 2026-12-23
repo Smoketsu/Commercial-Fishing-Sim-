@@ -3,6 +3,7 @@
     python build.py sculpt [name ...]      sculpt everything, or only the parts and bodies named
     python build.py low                    game models, in WORK/game.blend
     python build.py bake SET [SIZE]        textures of one set (python build.py sets lists them)
+    python build.py check                  test the gap filling
     python build.py export                 skeletons, FBX files and Wardrobe.json into Assets/Minnow/Art/Crew
 
 Work files go to the folder named by SCULPT, /tmp/crew-sculpt by default. Bakes of different sets can run side by side."""
@@ -17,10 +18,10 @@ OUT = Path(__file__).resolve().parents[2] / "Assets/Minnow/Art/Crew"
 SKINS = {"Peach": "f6ab82", "Sunburnt": "f08a68", "Olive": "d0986a", "Tan": "b87848", "Brown": "9a5e3c", "Deep brown": "6e4230"}            # skin tones the game multiplies in
 DYES = {"White": "f4ecdc", "Grey": "a8a49c", "Blond": "e8b85c", "Ginger": "d86a24", "Brown": "7a4a2a", "Black": "33261f", "Seaweed": "4f8a4a"}         # hair colours
 # Triangles for each part of a game model. Parts not named get 500.
-BUDGET = dict(face=3200, lidU=260, eye=420, brow=360, nose=700, lips=600, mouthin=160, teeth=460, gold=140, tongue=260, beard=4600, hair=2600, hat=3400, hatband=400, beanie=1500, beaniecuff=700, pom=700, cap=700, strap=300, goggles=1300,
-              glass=300, capband=500, crown=1500, peak=500, badge=700, fish=1500, fins=500, fisheye=240, duck=1100, beak=240, duckeye=300, ice=700, neck=300, grips=300, sweater=1500, collar=600, cuff=420, glove=2100, boots=1000,
-              bootband=420, soles=560, bib=3600, hem=900, pocket=260, flap=220, patches=320, straps=700, buttons=500, vest=3000, vestband0=460, vestband1=460, buckle0=220, buckle1=220, flippers=1300, ribs=460, ankle=220,
-              sleeve=1300, coat=3600, coathem=500, placket=460, coatcollar=700, coatflaps=260, johns=1500, shorts=1500, shirt=2800, short=700)
+BUDGET = dict(face=3200, lidU=260, eye=420, brow=360, nose=700, lips=600, mouthin=160, teeth=460, gold=140, tongue=260, beard=4600, hair=4600, hat=3400, hatband=400, beanie=1500, beaniecuff=700, pom=700, cap=700, strap=300, goggles=1300,
+              glass=300, capband=500, crown=1500, peak=500, badge=700, fish=1500, fins=500, fisheye=240, duck=1100, beak=240, duckeye=300, ice=700, neck=300, grips=300, sweater=1500, collar=600, cuff=420, glove=2100, boots=1300,
+              bootband=700, soles=560, bib=3600, hem=900, pocket=260, flap=220, patches=320, straps=700, buttons=500, vest=3000, vestband0=460, vestband1=460, buckle0=220, buckle1=220, flippers=2000, ribs=800, ankle=220,
+              sleeve=1300, coat=3600, coathem=500, placket=460, coatcollar=700, coatflaps=260, yoke=600, rearpockets=260, johns=1500, shorts=1500, shirt=2800, short=700)
 FLESH, HAIR = ("skin", "nose"), ("beard", "brow")
 stem = lambda part: part[:-2] if part[-2:] in (".L", ".R") else part
 
@@ -91,8 +92,8 @@ def do_low():
 def do_bake(make, size):
     """Paint the sculpt's colour and detail onto the game models of one set."""
     import bpy
-    from PIL import Image
-    from scipy.ndimage import binary_dilation, distance_transform_edt
+    from PIL import Image, ImageDraw
+    from scipy.ndimage import binary_dilation
     from paint import surface
     got = load(); bpy.ops.wm.open_mainfile(filepath=str(WORK / "game.blend"))
     for o in list(bpy.data.objects):
@@ -110,6 +111,11 @@ def do_bake(make, size):
         low.location = away; lows.append(low)
     bpy.ops.object.select_all(action="DESELECT"); img = {}
     for o in lows: o.select_set(True)
+    owner = Image.new("I", (size, size)); pen = ImageDraw.Draw(owner)          # which part each pixel belongs to
+    for i, o in enumerate(lows, 1):
+        uv = np.empty(len(o.data.loops) * 2, np.float32); o.data.uv_layers.active.data.foreach_get("uv", uv); uv = uv.reshape(-1, 2) * (size, -size) + (0, size)
+        for f in o.data.polygons: pen.polygon([tuple(uv[k]) for k in f.loop_indices], fill=i)
+    ids = np.array(owner)
     low = bpy.context.view_layer.objects.active = lows[0]; bpy.ops.object.join()
 
     def expose(m, name):
@@ -133,11 +139,23 @@ def do_bake(make, size):
                 for l in list(p.links): o.data.materials[0].node_tree.links.remove(l)
         print(make, name, flush=True)
     px = {k: (np.array(im.pixels[:], np.float32).reshape(im.size[1], im.size[0], 4)[::-1, :, :3] * 255 + .5).astype(np.uint8) for k, im in img.items()}
-    bad = binary_dilation((px["Colour"].max(-1) < 14) | (px["Normal"][..., 2] < 128), iterations=2)      # never painted, or a bump facing inwards: use the nearest good spot
-    y, x = distance_transform_edt(bad, return_distances=False, return_indices=True); OUT.mkdir(parents=True, exist_ok=True)
+    y, x = mend(binary_dilation(px["Colour"].max(-1) < 14, iterations=2), ids); OUT.mkdir(parents=True, exist_ok=True)      # never painted: use the nearest good spot
+    n = px["Normal"] / 127.5 - 1; n[..., 2] = np.maximum(n[..., 2], .25); px["Normal"] = ((n / np.linalg.norm(n, axis=-1, keepdims=True) + 1) * 127.5 + .5).astype(np.uint8)      # a steep bump may lean over, never face inwards
     for k in ("Colour", "Normal"): Image.fromarray(px[k][y, x]).save(OUT / f"{make}-{k}.jpg", quality=91, subsampling=0)
-    r, m = px["Rough"][..., 0], px["Metal"][..., 0]; y, x = distance_transform_edt(r < 5, return_distances=False, return_indices=True); r, m = r[y, x], m[y, x]
+    r, m = px["Rough"][..., 0], px["Metal"][..., 0]; y, x = mend(r < 5, ids[::2, ::2]); r, m = r[y, x], m[y, x]
     Image.fromarray(np.dstack([m, np.full_like(m, 255), np.zeros_like(m), 255 - r])).save(OUT / f"{make}-Mask.png", optimize=True)      # HDRP: metal, occlusion, unused, smoothness
+
+
+def mend(bad, ids):
+    """Where to copy each pixel from so that no gap shows. bad: pixels the bake missed. ids: which part owns each pixel, 0 for none.
+    A gap inside a part is filled from that part alone, so no other colour leaks in. Returns rows and columns."""
+    from scipy.ndimage import distance_transform_edt, find_objects
+    y, x = distance_transform_edt(bad, return_distances=False, return_indices=True)
+    for i, box in enumerate(find_objects(ids), 1):
+        if box is None: continue
+        mine = ids[box] == i; hole = bad[box] & mine; good = ~bad[box] & mine          # this part's pixels, its gaps and what it can fill them from
+        if hole.any() and good.any(): v, u = distance_transform_edt(~good, return_distances=False, return_indices=True); y[box][hole] = v[hole] + box[0].start; x[box][hole] = u[hole] + box[1].start
+    return y, x
 
 
 def rig_up(o, bones):
@@ -177,7 +195,7 @@ def do_export():
             o = bpy.context.view_layer.objects.active; o.name = o.data.name = name; o.parent = rig; o.modifiers.new("Rig", "ARMATURE").object = rig; print(file, name, len(o.data.polygons), flush=True)
         for o in bpy.data.objects: o.select_set(True)
         bpy.ops.export_scene.fbx(filepath=str(OUT / f"{file}.fbx"), use_selection=True, object_types={"MESH", "ARMATURE"}, axis_forward="-Z", axis_up="Y", apply_scale_options="FBX_SCALE_ALL", add_leaf_bones=False, bake_anim=False, mesh_smooth_type="FACE", use_tspace=False)
-        if file != "Heads": (x, y, z), (sx, sy, sz) = bodies.BODIES[file].face; shapes.append(dict(Key=file, Face=dict(x=-x, y=z, z=-y), Stretch=dict(x=sx, y=sz, z=sy)))
+        if file != "Heads": (x, y, z), (sx, sy, sz) = bodies.BODIES[file].face; shapes.append(dict(Key=file, Face=dict(x=-x, y=z, z=-y), Stretch=dict(x=sx, y=sz, z=sy), Beard=bodies.BODIES[file].swing[0], Mane=bodies.BODIES[file].swing[1]))
     slot = lambda key, title, items: dict(Key=key, Title=title, Items=items)
     none = lambda d: ["none", *d]
     slots = [slot("body", "Body", [s["Key"] for s in shapes]), slot("outfit", "Outfit", list(bodies.OUTFITS)), slot("skin", "Skin", list(SKINS)), slot("eyes", "Eyes", list(heads.EYESETS)), slot("nose", "Nose", list(heads.NOSES)), slot("mouth", "Mouth", list(heads.MOUTHS)),
@@ -191,9 +209,11 @@ def do_export():
 
 if __name__ == "__main__":
     what, *rest = sys.argv[1:]; t = time.time()
-    if what == "sculpt": do_sculpt(rest)
+    if what == "check":                                      # mend() must fill a gap from its own part, even when another part is nearer
+        a, b = np.array([[1, 1, 1, 1, 2, 2]]), np.array([[0, 0, 0, 1, 0, 0]], bool); a[0, 2] = 0; y, x = mend(b | (a == 0), a); assert x[0, 3] == 1 and x[0, 4] == 4, x
+    elif what == "sculpt": do_sculpt(rest)
     elif what == "low": do_low()
     elif what == "sets": print(*sets(load()))
     elif what == "bake": do_bake(rest[0], int(rest[1]) if len(rest) > 1 else 4096 if rest[0] in ("Skin", "Gear") else 2048)
     elif what == "export": do_export()
-    print(what, round(time.time() - t), "s")
+    print(what, round(time.time() - t), "s", file=sys.stderr)          # not on the line that sets prints

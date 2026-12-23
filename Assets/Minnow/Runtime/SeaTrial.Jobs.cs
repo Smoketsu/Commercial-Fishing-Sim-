@@ -49,8 +49,6 @@ namespace Minnow
             }
             if(jobChart==null)return;
             GUI.DrawTexture(new Rect(0,0,jobChart.Wide,jobChart.High),chartPicture);
-            foreach(var depth in jobChart.Depths)
-                PaperLook.Say(new Rect(depth.X-20,depth.Y-10,40,20),depth.Metres.ToString(),17,PaperLook.Hex(0x4C5F66),PaperLook.Type.Plain,TextAnchor.MiddleCenter);
             if(!marks || !chartJob.Equals(job))return;
             Vector2 On(System.Numerics.Vector3 p){var (x,y)=jobChart.At(p);return new Vector2(x,y);}
             void Name(Vector2 middle,string text,int size,Color c)
