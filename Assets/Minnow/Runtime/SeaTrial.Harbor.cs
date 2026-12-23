@@ -12,7 +12,6 @@ namespace Minnow
     public sealed partial class SeaTrial
     {
         bool ashore;                      // This player closed the desk and is walking.
-        Stop section=Stop.Desk;           // Part of the desk on screen. Stop.Desk shows all of it.
 
         // This screen shows the harbor instead of the desk.
         bool Walking=>ashore && AtPier && latest.DayClock==-1;
@@ -43,19 +42,6 @@ namespace Minnow
             if(lineKitView==null)lineKitView=new LineKitView(view);
             lineKitView.Show(idleLine,display,Me,eyes.transform,0);
         }
-        // Buttons at the gear stand. Looking costs nothing and changes nothing for the others.
-        void KitPreview()
-        {
-            if(Deck.Big)return;
-            GUILayout.BeginHorizontal();
-            void Look(RailKit kit,string name)
-            {
-                if(GUILayout.Button(tryKit==kit?name+" is on the boat now":"Look at the "+name+" on the boat"))tryKit=tryKit==kit?RailKit.None:kit;
-            }
-            Look(RailKit.Net,"net");Look(RailKit.Longline,"line kit");
-            GUILayout.EndHorizontal();
-        }
-
         // Host, once per tick in port. hull: the moored boat.
         void WalkQuay(Frame hull)
         {
@@ -96,12 +82,9 @@ namespace Minnow
         void OpenDesk(Stop place)
         {
             ashore=place==Stop.None;jump=false;quoteRevision=-1;scroll=Vector2.zero;
-            section=ashore?Stop.Desk:place;
             if(ashore)Lock();else Unlock();
-            if(section!=Stop.Outfitter)return;
-            outfitting=true;previewRank=1;
-            var kit=SkillsOf(Me);
-            if(kit!=null)inspectJob=(int)kit.Focus;
+            deskTab=place==Stop.Outfitter?Tab.Training:place==Stop.Gear || place==Stop.Boats?Tab.Shop:deskTab;
+            if(place==Stop.Boats)quoted=Installation.Heron;
         }
         // Every frame in port, except while the chart is open.
         void HarborInput(Keyboard k,Mouse mouse)
@@ -125,18 +108,7 @@ namespace Minnow
             else if(Quayside.Ladder(self.Pos,latest.Hull,Quayside.OnShow(board),out _))local.UseRpc(ActionKey.Use);
         }
 
-        // The part of the desk that belongs to the stop this player walked up to. b: the company.
-        void StopDesk(Company b)
-        {
-            int seat=b.Seat(Me);
-            GUILayout.Label($"<size=20><b>Company ${b.Cash}{(seat<0?"":$"      Your wallet ${b.Members[seat].Wallet}")}</b></size>");
-            if(section==Stop.Gear && b.Trade!=null)KitPreview(); // Looking is free, so it works before the counter opens.
-            if(b.Stage==TripStage.Settlement)GUILayout.Label("Payroll comes first. The captain signs it at the buyer's desk.");
-            else if(section==Stop.Outfitter)OutfitDesk(b);
-            else if(b.Trade==null || !b.AtCounter)GUILayout.Label(b.Trade==null?"Nothing on sale here now.":"This counter opens when the crew has been paid after a trip.");
-            else CommercialDesk(b);
-        }
-        // Start of the depart button while crew are still on the quay.
+        // Crew still on the quay, whom the depart button calls aboard. Empty when there are none.
         string Stragglers()
         {
             int count=0; // Crew on the quay.
@@ -145,7 +117,7 @@ namespace Minnow
                 var s=latest.At(i);
                 if(s.Id!=0 && s.Mode==Mode.Ashore && Quayside.Ashore(s.Pos))count++;
             }
-            return count==0?"":$"Call {count} aboard from the quay    /    ";
+            return count==0?"":$"{count} still on the quay";
         }
 
         void QuayHud()

@@ -178,10 +178,10 @@ namespace Minnow
 
         void PresenceMenu()
         {
-            motion=Slider("Procedural movement",motion,0,1);
-            screenWater=Slider("Water on screen",screenWater,0,1);
-            contactVolume=Slider("Movement sounds",contactVolume,0,1);
-            quietCabin=GUILayout.Toggle(quietCabin,"Low motion inside wheelhouse");
+            motion=MenuLook.Slide("Head movement",motion,0,1);
+            screenWater=MenuLook.Slide("Water on screen",screenWater,0,1);
+            contactVolume=MenuLook.Slide("Footsteps and splashes",contactVolume,0,1);
+            quietCabin=MenuLook.Switch(quietCabin,"Less motion in the wheelhouse");
         }
     }
 }

@@ -281,71 +281,51 @@ namespace Minnow
             return (previousRadio?"Radio · ":"Speaking · ")+(near==0?"Nobody in reach":near+" in reach");
         }
         // Mic state and current talkers in one line, for the desk, where the readouts are hidden.
-        void VoiceLine()
+        string VoiceLine()
         {
             string line=MicStatus(out _);
             foreach(var pair in speakers)
                 if(!pair.Value.Muted && pair.Value.Source && Time.unscaledTime<pair.Value.Heard)line+="    /    "+NameOf(pair.Key)+" talking";
-            GUILayout.Label(line);
+            return line;
         }
         void VoiceControls()
         {
             voiceShown=Time.frameCount;
             if(preferredMic==null)RefreshInputs();
             micScroll=GUILayout.BeginScrollView(micScroll);
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("Microphone input");
-            if(GUILayout.Button("Refresh",GUILayout.Width(84)))RefreshInputs();
-            GUILayout.EndHorizontal();
             string selected=VoiceInput.Resolve(inputs,preferredMic);
-            if(inputs.Length==0)GUILayout.Label("No inputs found. Connect a mic and refresh.");
-            if(selected==null && !string.IsNullOrEmpty(preferredMic))
-                GUILayout.Label("Unavailable · "+preferredMic);
-            if(inputs.Length>0 && GUILayout.Toggle(selected=="","System default") && selected!="")
-                SelectInput("");
-            foreach(string name in inputs)
-            {
-                if(GUILayout.Toggle(name==selected,name) && name!=selected)
-                    SelectInput(name);
-            }
             // Both choices are remembered for the next game. Off works even when the mic failed or is gone.
-            bool wanted=MicWanted;
-            if(!capture && selected!=null && GUILayout.Button(wanted ? "Try the microphone again":"Enable microphone"))
-            {
-                MicWanted=true;
-                StartMic();
-            }
-            if((capture || wanted) && GUILayout.Button("Turn microphone off"))
-            {
-                MicWanted=false;
-                StopMic();
-            }
+            bool wanted=MicWanted,live=MenuLook.Switch(wanted,"Microphone"); // live: what the switch shows after this frame.
+            if(live!=wanted){MicWanted=live;if(live)StartMic();else StopMic();}
+            else if(wanted && !capture && selected!=null && MenuLook.Board("TRY THE MICROPHONE AGAIN"))StartMic();
             if(voiceHint.Length>0)GUILayout.Label(voiceHint);
             if(capture)
             {
-                GUILayout.Label("Mic test · nobody hears you while these settings are open");
-                var bar=GUILayoutUtility.GetRect(1,12,GUILayout.ExpandWidth(true));
-                Solid(bar.x,bar.y,bar.width,bar.height,deep);
-                Solid(bar.x,bar.y,bar.width*Mathf.InverseLerp(-80,0,meterDb),bar.height,meterDb>=threshold?seaGlass:paper);
-                Solid(bar.x+bar.width*Mathf.InverseLerp(-80,0,threshold),bar.y,2,bar.height,honey);
-                GUILayout.Label(MicSilent ? "No sound from this mic. Check its mute switch, pick another, or allow desktop apps to use it in Windows microphone privacy settings.":
-                    !micHeard ? "Say something.":
-                    meterDb>=threshold ? "Loud enough to be sent.":"Talk normally. The bar must pass the yellow line to be sent.");
+                var bar=GUILayoutUtility.GetRect(1,22,GUILayout.ExpandWidth(true));
+                MenuLook.Box(bar,MenuLook.Ink,8);
+                MenuLook.Box(new Rect(bar.x,bar.y,Mathf.Max(16,bar.width*Mathf.InverseLerp(-80,0,meterDb)),bar.height),meterDb>=threshold?MenuLook.Good:MenuLook.Soft,8);
+                MenuLook.Fill(new Rect(bar.x+bar.width*Mathf.InverseLerp(-80,0,threshold),bar.y,3,bar.height),MenuLook.Gold);
+                GUILayout.Label(MicSilent?"No sound from this mic. Check its mute switch, pick another, or allow desktop apps to use it in the Windows microphone privacy settings.":
+                    meterDb>=threshold?"Loud enough":"Your voice must pass the yellow line. Nobody hears this test.");
             }
-            GUILayout.Label($"Nearby voice threshold   {threshold} dB");
-            int db=Mathf.RoundToInt(GUILayout.HorizontalSlider(threshold,-65,-30));
+            int db=Mathf.RoundToInt(MenuLook.Slide("Yellow line",threshold,-65,-30,threshold+" dB"));
             if(db!=threshold){threshold=db;PlayerPrefs.SetInt(Pref+"threshold",db);}
-            GUILayout.Label("Move left for quiet voices, right for background noise.");
-            GUILayout.Space(6);
+            MenuLook.Title("Input");
+            if(inputs.Length==0)GUILayout.Label("No microphone found");
+            if(selected==null && !string.IsNullOrEmpty(preferredMic))GUILayout.Label("Not connected: "+preferredMic);
+            if(inputs.Length>0 && MenuLook.Board("SYSTEM DEFAULT",42,selected==""?MenuLook.Blue:(Color?)null) && selected!="")SelectInput("");
+            foreach(string name in inputs)
+                if(MenuLook.Board(name,42,name==selected?MenuLook.Blue:(Color?)null) && name!=selected)SelectInput(name);
+            if(MenuLook.Board("LOOK AGAIN"))RefreshInputs();
+            bool first=true;                    // No other player is listed yet.
             for(int i=0;i<6;i++)
             {
                 var id=latest.At(i).Id;
                 if(id==0 || id==Me || id==PracticeId) continue;
+                if(first){MenuLook.Title("Crew");first=false;}
                 var l=Speaker(id);
-                GUILayout.BeginHorizontal();
-                l.Muted=GUILayout.Toggle(l.Muted,"Mute "+NameOf(id),GUILayout.Width(195));
-                l.Volume=GUILayout.HorizontalSlider(l.Volume,0,1);
-                GUILayout.EndHorizontal();
+                l.Muted=!MenuLook.Switch(!l.Muted,NameOf(id));
+                if(!l.Muted)l.Volume=MenuLook.Slide("Volume",l.Volume,0,1);
             }
             GUILayout.EndScrollView();
         }

@@ -114,28 +114,22 @@ namespace Minnow
             float w=Screen.width/s,h=Screen.height/s;
             var look=Event.current;
             if(look.type==EventType.MouseDrag && look.mousePosition.x>460)turn-=look.delta.x*.6f;
-            GUI.color=new Color(.04f,.09f,.12f,.82f);
-            GUI.DrawTexture(new Rect(0,0,440,h),Texture2D.whiteTexture);
-            GUI.color=Color.white;
-            var head=new GUIStyle(GUI.skin.label){fontSize=26,fontStyle=FontStyle.Bold};
-            var label=new GUIStyle(GUI.skin.label){fontSize=16,alignment=TextAnchor.MiddleLeft};
-            var value=new GUIStyle(label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
-            var button=new GUIStyle(GUI.skin.button){fontSize=17};
-            GUI.Label(new Rect(28,22,400,40),"YOUR CREW MEMBER",head);
+            MenuLook.Box(new Rect(16,16,424,h-32),MenuLook.Panel,16);
+            MenuLook.Head(new Rect(38,28,380,44),"YOUR CREW MEMBER",30,MenuLook.Cream);
             var slots=closet.Clothes.Slots;
-            float row=Mathf.Min(48,(h-190)/slots.Length),y=80;   // Height of a row, and where the next one goes.
+            float row=Mathf.Min(48,(h-210)/slots.Length),y=84;   // Height of a row, and where the next one goes.
             for(int i=0;i<slots.Length;i++,y+=row)
             {
-                GUI.Label(new Rect(28,y,120,row-8),slots[i].Title,label);
-                if(GUI.Button(new Rect(150,y,40,row-8),"<",button))Change(i,-1);
-                GUI.Label(new Rect(192,y,178,row-8),Name(slots[i].Items[worn[i]]),value);
-                if(GUI.Button(new Rect(372,y,40,row-8),">",button))Change(i,1);
+                MenuLook.Say(new Rect(38,y,112,row-8),slots[i].Title,MenuLook.Soft,17,TextAnchor.MiddleLeft);
+                if(MenuLook.Board(new Rect(150,y,40,row-8),"<",MenuLook.Teal,18))Change(i,-1);
+                MenuLook.Head(new Rect(194,y,176,row-8),Name(slots[i].Items[worn[i]]),19,MenuLook.Cream,TextAnchor.MiddleCenter);
+                if(MenuLook.Board(new Rect(374,y,40,row-8),">",MenuLook.Teal,18))Change(i,1);
             }
-            if(GUI.Button(new Rect(28,h-88,186,38),"Surprise me",button))Shuffle();
-            if(GUI.Button(new Rect(226,h-88,186,38),"Save",button))Keep();
-            if(GUI.Button(new Rect(28,h-44,186,28),near ? "Show all of them":"Show the face"))near=!near;
-            if(GUI.Button(new Rect(226,h-44,186,28),"Cancel"))Shut();
-            if(!near)GUI.Label(new Rect(460,h-40,w-480,24),"Drag to turn them round.",new GUIStyle(label){alignment=TextAnchor.MiddleCenter,fontSize=13}); // Close up it would cover the chin.
+            if(MenuLook.Board(new Rect(38,h-116,184,40),"SURPRISE ME",MenuLook.Teal,18))Shuffle();
+            if(MenuLook.Board(new Rect(230,h-116,184,40),near?"WHOLE BODY":"FACE",MenuLook.Teal,18))near=!near;
+            if(MenuLook.Board(new Rect(38,h-68,184,40),"CANCEL",MenuLook.Red,18))Shut();
+            if(MenuLook.Board(new Rect(230,h-68,184,40),"SAVE",MenuLook.Orange,18))Keep();
+            if(!near)MenuLook.Say(new Rect(460,h-44,w-480,24),"Drag to turn",MenuLook.Cream,16,TextAnchor.MiddleCenter); // Close up it would cover the chin.
         }
     }
 }

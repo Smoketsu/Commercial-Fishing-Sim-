@@ -14,7 +14,7 @@ namespace Minnow
         public readonly int Stock;   // Keepers on the ground each new day. Trial value.
         internal CrabGround(string name,float x,float z,int stock){Name=name;Point=new V(x,0,z);Stock=stock;}
         public const float Radius=45; // A pot this close to the middle fishes at the full rate, metres.
-        static readonly CrabGround[] Gull={
+        internal static readonly CrabGround[] Gull={
             new CrabGround("South shelf",160,-300,60),
             new CrabGround("East hole",390,60,80),
             new CrabGround("Blue reach",560,250,100)};

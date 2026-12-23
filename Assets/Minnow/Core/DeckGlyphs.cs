@@ -2,7 +2,7 @@ using System;
 
 namespace Minnow
 {
-    public enum DeckIcon { None,Time,Alert,Speaker,Radio,Check,Box,Net,Home,Fish,Ice,Rock,Paper,Scissors,Arrow }
+    public enum DeckIcon { None,Time,Alert,Speaker,Radio,Check,Box,Net,Home,Fish,Ice,Rock,Paper,Scissors,Hook,Boat,Sun,Wind,Arrow }
 
     // Panel coordinates use positive Y down. Texture rows start at the bottom.
     public static class DeckGlyphs
@@ -95,6 +95,22 @@ namespace Minnow
                     Line(-4,-5,4,-5);Line(-4,0,4,0);Line(-4,5,2,5);break;
                 case DeckIcon.Scissors:
                     Line(-6,-11,4,5);Line(6,-11,-4,5);Ring(-6,8,3.2f);Ring(6,8,3.2f);break;
+                case DeckIcon.Hook:
+                    Ring(4,-10,1.4f);Line(4,-8,4,5);Line(4,5,1,9);Line(1,9,-4,9);Line(-4,9,-7,5);Line(-7,5,-7,1);Line(-7,1,-3,4);break;
+                case DeckIcon.Boat:
+                    Line(-11,3,11,3);Line(-11,3,-8,10);Line(-8,10,8,10);Line(8,10,11,3);
+                    Line(-5,3,-5,-5);Line(-5,-5,3,-5);Line(3,-5,5,3);Line(-1,-5,-1,-11);break;
+                case DeckIcon.Sun:
+                    Ring(0,0,4.5f);
+                    for(int ray=0;ray<8;ray++)
+                    {
+                        float x=MathF.Sin(ray*MathF.PI/4),y=MathF.Cos(ray*MathF.PI/4); // Direction of this ray.
+                        Line(8.5f*x,8.5f*y,11*x,11*y);
+                    }
+                    break;
+                case DeckIcon.Wind:
+                    Line(-11,-3,4,-3);Line(4,-3,8,-5);Line(8,-5,7,-9);Line(7,-9,3,-9);
+                    Line(-11,3,7,3);Line(7,3,10,6);Line(10,6,8,10);Line(8,10,4,9);break;
                 default:
                     float angle=(slot-(int)DeckIcon.Arrow)*MathF.PI/4;
                     float xTip=MathF.Sin(angle),yTip=-MathF.Cos(angle);

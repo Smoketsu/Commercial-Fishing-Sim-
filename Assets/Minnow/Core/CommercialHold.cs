@@ -23,11 +23,7 @@ namespace Minnow
         }
         public CargoItem Move(Custody place,int slot=-1,int ice=-1,bool prepare=false,bool support=false)=>
             new CargoItem(Lot,Offset,School,Sample,Kind,Air,Grams,place,slot,ice<0?Ice:ice,Prepared||prepare,Supported||support);
-        public int Fresh=>Kind switch {
-            MarketFish.Mackerel=>2500, MarketFish.Herring=>3750, MarketFish.Cod=>Prepared?5000:4000,
-            MarketFish.Halibut=>5500, MarketFish.KingCrab=>1250,
-            MarketFish.Shrimp=>3750, // A scoop. The same as a herring until prices are balanced.
-            _=>throw new InvalidDataException("Unpriced species") };
+        public int Fresh=>Kind==MarketFish.Cod && Prepared?5000:CommercialHold.Price(Kind);
         // Crab is sold alive. Its Ice is the tick it went too long without water, and then it is worth half.
         public int Cents(int tick)
         {
@@ -81,6 +77,11 @@ namespace Minnow
     {
         // Live wells of the Northbound. Their baskets come after the boxes and do not use up a box place.
         public const int LiveSlot=20,LiveSlots=4,LiveCount=20; // Number of the first well, wells, and crab in a full one.
+        /// <summary>What one fresh fish sells for, cents.</summary>
+        public static int Price(MarketFish fish)=>fish switch {
+            MarketFish.Mackerel=>2500, MarketFish.Herring=>3750, MarketFish.Cod=>4000, MarketFish.Halibut=>5500,
+            MarketFish.KingCrab=>1250, MarketFish.Shrimp=>3750, // A scoop of shrimp. The same as a herring until prices are balanced.
+            _=>throw new InvalidDataException("Unpriced species") };
         readonly Dictionary<(long,int),CargoItem> items=new Dictionary<(long,int),CargoItem>();
         public int Trip {get;}
         public int Capacity {get;}
