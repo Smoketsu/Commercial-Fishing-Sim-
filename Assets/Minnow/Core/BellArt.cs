@@ -3054,8 +3054,6 @@ namespace Minnow
                 Bar(Wood,A(x-.35f,-1.84f,z),A(x-.35f,.34f,next),.17f,.19f);
                 Bar(Wood,A(x-.29f,.32f,z),A(x-.29f,-1.7f,next),.13f,.16f);
                 Panel(Wet,A(x-.071f,.112f,mid),X,width*.81f,.23f);
-                float rust=.11f+.21f*H(i,871); // Oxide run length, m.
-                Panel(Rust,A(x-.019f,.55f-rust*.5f,z+.37f),X,.063f,rust);
                 if(i==2||i==7)
                     Panel(Iron,A(x-.018f,.531f,mid-.32f),X,1.54f,.181f);
             }
@@ -3074,11 +3072,6 @@ namespace Minnow
             {
                 Box(Stone,A(x1-.48f,.5925f,(z0+z1)*.5f),.72f,.115f,span);
                 QuayFront(x1,z0,z1);
-                for(int i=0;i<5;i++) // i is a slab joint row index.
-                {
-                    Box(Tar,A(188.2f+i*5,.65f,(z0+z1)*.5f),.045f,.02f,span); // Joints across the yard.
-                    Box(Tar,A(198.2f,.65f,z0+(i+1)*span/6),20,.02f,.045f); // Joints along it.
-                }
             }
             int bays=(int)Ceiling(length/3.85f); // Side pile bay count.
             for(int s=-1;s<=1;s+=2) // s is a quay side sign.
@@ -3272,27 +3265,6 @@ namespace Minnow
             {
                 V p=c+doorDir*(3.86f+i*.31f)+Y*(3.38f-.22f*i); // Step centre, m.
                 Slab(Stone,p,V.Cross(Y,doorDir)*.89f,Y*.125f,doorDir*.23f);
-            }
-            for(int i=0;i<9;i++) // i is a gallery rust run index.
-            {
-                float a=Tau*(i+.17f)/9; // Run azimuth, radians.
-                V n=D(a); // Outward normal.
-                float h=.32f+.81f*H(i,601); // Rust run length, m.
-                V p=c+n*2.17f+Y*24.69f; // Run origin, m.
-                Bar(Rust,p,p-Y*h+n*(h*.073f),.032f,.017f);
-            }
-            for(int i=0;i<5;i++) // i is a render fracture index.
-            {
-                float a=Tau*(i+.33f)/5; // Fracture azimuth, radians.
-                float h=7.1f+5.5f*H(i,903); // Fracture elevation, m.
-                V n=D(a),u=V.Cross(Y,n); // Radial and tangent axes.
-                V p=c+n*(3.6f-(h-3.5f)*.69f/10.5f+.007f)+Y*h; // Origin, m.
-                for(int j=0;j<4;j++) // j is a fracture segment index.
-                {
-                    V q=p-Y*.235f+n*.0154f+u*(H(i,j+601)-.5f)*.18f; // Segment end, m.
-                    Bar(Stone,p,q,.014f);
-                    p=q;
-                }
             }
         }
 

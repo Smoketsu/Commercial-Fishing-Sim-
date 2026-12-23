@@ -38,7 +38,7 @@ namespace Minnow.Editor
         static bool Painted(RegionId region)
         {
             var kit=AssetDatabase.LoadAssetAtPath<CoastSurfaces>(TrialBuilder.KitPath(region));
-            return kit && kit.materials!=null && kit.materials.Length>0 && kit.materials.All(m=>m) && (region!=RegionId.WhiteShelf || kit.scans) && (region!=RegionId.BellBank || kit.pier);
+            return kit && kit.materials!=null && kit.materials.Length>0 && kit.materials.All(m=>m) && (region!=RegionId.WhiteShelf || kit.scans) && (region!=RegionId.BellBank || kit.pier && kit.materials.Length==BellFinish.Kinds.Length+BellArt.Surfaces.Length);
         }
     }
 }
