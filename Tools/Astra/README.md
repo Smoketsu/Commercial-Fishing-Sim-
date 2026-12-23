@@ -46,7 +46,9 @@ Give real dimensions in the request. Then in Unity choose **Minnow → Import As
 | Fish-packing practice | `ProcessingBuilder.Swap` and `Fish` | LandingWell, StopPost, LiftBasket, SortingTable, FishTote, ToteLid, IceScoop, OilskinSleeve, PackingCod, PackingMackerel |
 | Longline practice | `LonglineBuilder` | BaitTable, BaitTray, LineControlBox, LineHaulerWheel, NetLever, LineWeight |
 
-LobsterTrap and RoundBuoy are not placed in a scene yet. Porbeagle has a hidden copy in Sea Trial, but nothing shows it yet. `loose_fish.py` makes a light fish, such as LooseMackerel or LooseHerring, from a detailed one.
+The quay in Gull Inlet has its own models, all named Quay..., built by `Tools/Quay` and placed by `InletArt.Quay.cs`. It also uses LineTub.
+
+LobsterTrap and RoundBuoy are not placed in a scene yet. `loose_fish.py` makes a light fish, such as LooseMackerel or LooseHerring, from a detailed one.
 
 ## Texture sizes
 
