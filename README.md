@@ -86,6 +86,8 @@ These are the standard keys for the Tin Minnow. Change them under **Settings →
 | Hold Q | Brace in place on deck |
 | E | Use a nearby station, take or leave the wheel, open or close the ice chest and stern hatch, climb from the water |
 | W/S, A/D at the wheel | Change throttle, which stays where you leave it and goes into reverse. Steer |
+| Hold Space at the wheel | [Hard stop](Docs/Anchor.md). The boat stops within a few seconds and the engine goes to neutral |
+| X at the wheel | Drop the [anchor](Docs/Anchor.md), or raise it. It stops the boat and holds her in place, also with nobody at the wheel |
 | C at the wheel | Toggle the outside view. The mouse orbits |
 | P at the wheel as last survivor | Hold or release the heading |
 
@@ -214,15 +216,15 @@ These are the names and values you are most likely to meet:
 
 | Name | Where | Meaning |
 | --- | --- | --- |
-| `Protocol` = 100 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | Network version of the company game and ordinary practice. Host and guests must match. Raise it when the layout of network data changes. |
-| `NetPracticeProtocol` = 102 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net practice. |
-| `LinePracticeProtocol` = 103 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Tin Minnow longline practice. |
-| `NetFishingProtocol` = 105 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net fishing practice. |
-| `MINNOW_COMMERCIAL` | Unity scripting define, off by default | Turns on the [commercial ledger trial](Docs/Operations/README.md). It changes `Protocol` to 101 and uses separate saves. |
-| `TestProtocol` = 104 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same as `Protocol`, for test companies. |
-| `HeronPracticeProtocol` = 106 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Blue Heron practice in the main game. |
-| `IcePracticeProtocol` = 108 | [SeaTrial.Ice.cs](Assets/Minnow/Runtime/SeaTrial.Ice.cs) | The same, for Ice Strait practice. |
-| `NorthboundPracticeProtocol` = 107 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Northbound practice in the main game. |
+| `Protocol` = 130 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | Network version of the company game and ordinary practice. Host and guests must match. Raise it when the layout of network data changes. |
+| `NetPracticeProtocol` = 132 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net practice. |
+| `LinePracticeProtocol` = 133 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Tin Minnow longline practice. |
+| `NetFishingProtocol` = 135 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net fishing practice. |
+| `MINNOW_COMMERCIAL` | Unity scripting define, off by default | Turns on the [commercial ledger trial](Docs/Operations/README.md). It changes `Protocol` to 131 and uses separate saves. |
+| `TestProtocol` = 134 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same as `Protocol`, for test companies. |
+| `HeronPracticeProtocol` = 136 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Blue Heron practice in the main game. |
+| `IcePracticeProtocol` = 138 | [SeaTrial.Ice.cs](Assets/Minnow/Runtime/SeaTrial.Ice.cs) | The same, for Ice Strait practice. |
+| `NorthboundPracticeProtocol` = 137 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Northbound practice in the main game. |
 | `MINNOW_NO_TEST_MENU` | Unity scripting define, off by default | Leaves the [test menu](Docs/Test-Menu.md) out of a build. |
 | `-Project` | `Tools/Install.ps1` | Path of the Unity project to install into. |
 | `-trial` | All-trials `Minnow.exe` | Opens a trial instead of the main menu, by number or title, such as `-trial 3`. |

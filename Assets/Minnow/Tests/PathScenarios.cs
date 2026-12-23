@@ -166,6 +166,16 @@ namespace Minnow
             float lever=b.W.Throttle; // Before the player touches anything.
             Check(b.W.Pilot==1 && b.W.Path!=null && lever>.2f,"sitting down changes nothing");
             b.Keys.X=1;b.Step();Check(b.W.PathOver==PathEnd.Helm && MathF.Abs(b.W.Throttle-lever)<.05f,"wheel");b.Keys.X=0;
+            // The hard stop and the anchor end a path, and no path starts at anchor.
+            foreach(bool anchor in new[]{false,true}) // true: the anchor. false: the hard stop.
+            {
+                b.Table();b.W.Pilot=0;b.Step();Check(b.Draw(true,far)==null,"before a stop");b.Step(100);
+                b.Keys.Panel=0;b.W.Crew[0].Board(Deck.Pilot);b.W.Act(0,ActionKey.Use,b.Hull);b.Step();
+                if(anchor)b.W.Act(0,ActionKey.DropAnchor,b.Hull);else b.Keys.Keys=Buttons.Sprint;
+                b.Step();b.Keys.Keys=0;
+                Check(b.W.Path==null && b.W.PathOver==PathEnd.Stopped && b.W.Throttle==0,"stop, anchor "+anchor);
+            }
+            b.Table();b.W.Pilot=0;b.Step();Check(b.Draw(true,far)?.Contains("ANCHOR")==true && b.W.Path==null,"at anchor");b.W.RaiseAnchor();
             // Leaving the boat stops the engine, so she waits for the swimmer.
             b.Table();b.W.Pilot=0;b.Step();Check(b.Draw(true,far)==null,"again");b.Step(200);
             b.Keys.Panel=0;b.W.Crew[0].Mode=Mode.Swim;b.W.Crew[0].Pos=b.Hull.World(new V(6,-1,0));b.Step();

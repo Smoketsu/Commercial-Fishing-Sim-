@@ -88,6 +88,7 @@ namespace Minnow
                         hint+=self.Patch==0 && water.Holes!=0?"     T  Take patch":Deck.Big?"":"     E  Close hatch";
                     }
                     else if(pilot && net.IsServer && sim.Path!=null)hint="P  Take the wheel";
+                    else if(pilot && steer=="" && Watch.HelmPrompt(latest.Anchored,latest.Throttle,Fishery.Flat(latest.Hull.Velocity).Length()) is var way && way!="")hint=way;
                     else if(pilot && steer=="" && risk.Enabled!=0 && alive==1)hint=risk.Auto!=0?"P  Stop holding course":"P  Hold course";
                     if(dock!=null && (saleHeld>0 || !service && !sealing && !fish.Busy(Me)))
                     {hint=dock;if(saleHeld>0)progress=saleHeld/SaleSeconds;}

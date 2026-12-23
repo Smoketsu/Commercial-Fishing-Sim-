@@ -119,7 +119,7 @@ Estimated lean with nobody clearing, steering north in the open. Sums from the w
 | `IceState.Grams`, `Pull` | | All ice aboard, and its sideways pull in kg·m |
 | `IceState.MostBytes`, `BoatByte`, `BigBit` | 530, 8, 8 | Largest packet, and the byte and bit that name the boat |
 | `Watch.Ice`, `IceHands`, `IceChanged`, `IceWash`, `IceSpray` | | The host's live copies of the same things |
-| `IcePracticeProtocol` | 108 | Network version of this practice |
+| `IcePracticeProtocol` | 138 | Network version of this practice |
 | `iceRequest`, `icePractice` | | The next connection is this practice, and the current one is |
 | `iceSeen`, `iceView`, `iceCoast` | | Newest ice this screen has, and the two things that draw it |
 | `nextIceWork` | | When a held button may act again, seconds |

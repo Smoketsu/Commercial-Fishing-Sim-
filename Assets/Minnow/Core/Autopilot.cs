@@ -206,6 +206,7 @@ namespace Minnow
             if(i<0 || id==0 || Readings.Navigator!=i+1)return "STAND AT THE CHART TABLE";
             if(!Solo)return "THE BOAT STEERS ITSELF ONLY WHEN YOU SAIL ALONE";
             if(Risk.End!=Loss.None || Aground || Held || Tug.Stage==TowStage.Tying || Tug.Stage==TowStage.Towing)return "NOT WHILE AGROUND OR UNDER TOW";
+            if(Anchored!=AnchorState.Up)return "RAISE THE ANCHOR FIRST. PRESS X AT THE WHEEL";
             if(drawn.Count==0)return "HOLD THE LEFT BUTTON AND DRAW THE WAY";
             var path=new Autopilot(f.Origin,drawn){Fast=fast};
             if(path.Length<Autopilot.Shortest)return "TOO SHORT. DRAW A LONGER PATH";
@@ -221,6 +222,7 @@ namespace Minnow
             if(!Solo){DropPath(PathEnd.Crew);return;}
             if(Danger.Wet(Crew[me].Mode) || Crew[me].Mode==Mode.Ghost){DropPath(PathEnd.Overboard);return;}
             if(Risk.End!=Loss.None || Tug.Stage==TowStage.Tying || Tug.Stage==TowStage.Towing){DropPath(PathEnd.Stopped);return;}
+            if(braking || Anchored!=AnchorState.Up){DropPath(PathEnd.Stopped);return;} // The hard stop and the anchor want her still.
             // Holding a heading is steering too. Both leave the throttle where it is.
             if(Risk.Auto!=0 || Pilot==Crew[me].Id && (MathF.Abs(inputs[me].X)>.05f || MathF.Abs(inputs[me].Z)>.05f)){DropPath(PathEnd.Helm);return;}
             if(Held || Stuck>100){DropPath(PathEnd.Stuck);return;}

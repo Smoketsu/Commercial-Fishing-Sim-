@@ -147,6 +147,7 @@ namespace Minnow
             if(net.IsServer && sim.Path!=null)Notice(sim.Path.Status(sim.NetRig),seaGlass);
             else if(net.IsServer && sim.PathOver!=PathEnd.None && sim.PathOverFor<300)Notice(Autopilot.Words(sim.PathOver),honey); // For six seconds.
             if(r.Auto!=0)Notice($"Course held · {r.Course:000}°",seaGlass);
+            if(latest.Anchored!=AnchorState.Up)Notice(latest.Anchored==AnchorState.Holding?"Anchor holding":"Anchor going down",seaGlass);
             if(menu)return living;
             if(stats)GUI.Box(new Rect(16,430,425,44),
                 $"Port {water.Left/50f:F1}    Starboard {water.Right/50f:F1}    Valve {(water.Pump==0?"off":"bilge")}\n"+

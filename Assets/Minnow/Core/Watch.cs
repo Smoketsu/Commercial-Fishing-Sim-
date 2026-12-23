@@ -4,7 +4,7 @@ using V = System.Numerics.Vector3;
 namespace Minnow
 {
     public enum RingMode : byte { Rack, Held, Flying, Floating, Attached, Returning }
-    public enum ActionKey : byte { Use, Throw, Drop, Overboard, Respawn, OpenIce, CloseIce, OpenHatch, CloseHatch }
+    public enum ActionKey : byte { Use, Throw, Drop, Overboard, Respawn, OpenIce, CloseIce, OpenHatch, CloseHatch, DropAnchor, RaiseAnchor }
     public struct Ring
     {
         public RingMode State;
@@ -83,7 +83,7 @@ namespace Minnow
         public void Leave(ulong id)=>ReleaseSeat(id);
         public void Reset()
         {
-            Risk=default;Threat=default;away=0;Path=null;PathOver=PathEnd.None;
+            Risk=default;Threat=default;away=0;RaiseAnchor();Path=null;PathOver=PathEnd.None;
             NetRig?.Reset();
             ResetWork();ResetGround();
             ResetFishing();
@@ -160,6 +160,11 @@ namespace Minnow
                     s.Mode=Mode.Air; s.Pos=f.World(new V(0,.35f,Deck.Pick(-7.8f,-11.2f,-19.2f)));
                     s.Velocity=f.At(s.Pos);
                 }
+                return;
+            }
+            if (action==ActionKey.DropAnchor || action==ActionKey.RaiseAnchor)
+            {
+                if (s.Mode==Mode.Helm && Pilot==s.Id) {if (action==ActionKey.DropAnchor) DropAnchor(f); else RaiseAnchor();}
                 return;
             }
             int rail=Fishing.Owned(s.Id);
@@ -255,6 +260,7 @@ namespace Minnow
                 if (!carrying && !Fishing.Busy(s.Id) && !s.Holding && s.Mode==Mode.Deck && s.Hands<HandPose.Crate && input.Has(Buttons.Reel) &&
                     Deck.Nearby(s.Pos,s.Mode,Cargo)==Fixture.Ring) pull=true;
             }
+            StepAnchor(inputs,f);
             FollowGrips(inputs);
             int steady=Pilot!=0 && Harbor.Speed(f)<=5 && MathF.Abs(Rudder)>.05f ? Rank(Find(Pilot),Talent.SteadyTurn):0;
             Box.Step(old,f,sea,Cargo,steady);

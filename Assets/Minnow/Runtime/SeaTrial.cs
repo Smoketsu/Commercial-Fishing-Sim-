@@ -41,16 +41,16 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=101;
+        public const ushort Protocol=131;
 #else
-        public const ushort Protocol=100;
+        public const ushort Protocol=130;
 #endif
-        public const ushort NetPracticeProtocol=102;
-        public const ushort LinePracticeProtocol=103;
-        public const ushort TestProtocol=104; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=105;
-        public const ushort HeronPracticeProtocol=106;
-        public const ushort NorthboundPracticeProtocol=107;
+        public const ushort NetPracticeProtocol=132;
+        public const ushort LinePracticeProtocol=133;
+        public const ushort TestProtocol=134; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=135;
+        public const ushort HeronPracticeProtocol=136;
+        public const ushort NorthboundPracticeProtocol=137;
 
         void Awake()
         {
@@ -237,6 +237,7 @@ namespace Minnow
         public void Use(ulong id,ActionKey action)
         {
             if(AtQuay){QuayAction(id,action);return;}
+            if(action==ActionKey.DropAnchor && company!=null && company.Book.Tied)return;
             if (net.IsServer && Sailing && (company==null || (action!=ActionKey.Respawn && action!=ActionKey.Overboard))) sim.Act(sim.Find(id),action,vessel.Pose);
         }
         public void HandleTote(ulong id,ToteAction action,int revision)
@@ -316,7 +317,7 @@ namespace Minnow
                     if(company!=null && company.Book.Tied)
                     {
                         sim.DropPath(PathEnd.Stopped);
-                        sim.Risk.Auto=0;sim.Throttle=sim.Rudder=0;
+                        sim.RaiseAnchor();sim.Risk.Auto=0;sim.Throttle=sim.Rudder=0;
                         vessel.HoldLines(company.TiePoint);
                     }
                     vessel.Drive(sim,ocean);KeepOffShoals(pose);
@@ -335,7 +336,7 @@ namespace Minnow
                 BookRevision=company?.Book.Revision??0,Panel=sim.Readings,
                 DayClock=company==null ? 0:company.Frozen ? -2:Sailing ? company.Left:-1,
                 Gain=ocean.Gain,Weather=(byte)ocean.Weather,OceanTime=ocean.water.simulationTime,
-                Pilot=sim.Pilot,Pranks=(byte)(sim.Pranks ? 1:0),Throttle=sim.Throttle,Rudder=sim.Rudder,Cargo=sim.Cargo,
+                Anchored=sim.Anchored,Pilot=sim.Pilot,Pranks=(byte)(sim.Pranks ? 1:0),Throttle=sim.Throttle,Rudder=sim.Rudder,Cargo=sim.Cargo,
                 Hatch=(byte)(sim.HatchOpen ? 1:0),Ice=(byte)(sim.IceOpen ? 1:0),
                 Support=vessel.Support,Lamp=(byte)(sim.Lamp ? 1:0),Line=sim.Line,Box=sim.Box,Fishing=sim.Fishing,
                 A=c[0],B=c[1],C=c[2],D=c[3],E=c[4],F=c[5]};

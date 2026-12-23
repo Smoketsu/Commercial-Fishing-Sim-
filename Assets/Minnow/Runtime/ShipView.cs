@@ -235,6 +235,20 @@ namespace Minnow
                 rope.localScale=new Vector3(.045f,.045f,Vector3.Distance(post,cleat));
             }
         }
+        Transform cable;               // Anchor rope, a copy of a mooring line made on first use.
+        float paid;                    // Share of it that is out, 0 to 1.
+        void Cable(AnchorState anchor)
+        {
+            paid=anchor==AnchorState.Up?0:Mathf.MoveTowards(paid,1,Time.deltaTime);
+            if(paid>0 && !cable)cable=Instantiate(warps[0],warps[0].parent);
+            if(!cable)return;
+            cable.gameObject.SetActive(paid>0);
+            if(paid==0)return;
+            var bow=hull.TransformPoint(Deck.Pick(new Vector3(0,.95f,7.2f),new Vector3(0,1.43f,9.3f),new Vector3(0,NorthboundHull.Fore,16.6f)));
+            var end=bow+(Vector3.ProjectOnPlane(hull.forward,Vector3.up).normalized*5+Vector3.down*8)*paid; // Well under water.
+            cable.SetPositionAndRotation((bow+end)*.5f,Quaternion.LookRotation(end-bow));
+            cable.localScale=new Vector3(.045f,.045f,Vector3.Distance(bow,end));
+        }
         [System.NonSerialized] public int heightTrial=1;
         float opening,lid;
         void Fittings(Snapshot state,bool reset)
@@ -394,7 +408,7 @@ namespace Minnow
             if (tote) tote.SetPositionAndRotation(hull.TransformPoint(Tote.Home.U()),hull.rotation);
             foreach (var t in sailors) t.gameObject.SetActive(false);
             load.gameObject.SetActive(false);
-            Mooring(false);
+            Mooring(false);Cable(AnchorState.Up);
             line.gameObject.SetActive(false);
             ring.SetPositionAndRotation(hull.TransformPoint(Deck.Rack.U()),Quaternion.identity);
         }
@@ -404,7 +418,7 @@ namespace Minnow
             hull.SetPositionAndRotation(frame.Origin.U(),frame.Rotation.U());
             load.gameObject.SetActive(world.Cargo!=0);
             load.localPosition=Deck.Cargo(world.Cargo).U();
-            Fittings(world,false);
+            Fittings(world,false);Cable(world.Anchored);
             workLight.enabled=world.Lamp!=0;
             for(int i=0;i<sailors.Length;i++)
             {
