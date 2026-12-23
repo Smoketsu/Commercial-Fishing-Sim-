@@ -57,9 +57,9 @@ namespace Minnow
 
         public static string Prompt(Sailor s,Frame f)=>s.MissingGrip switch
         {
-            Ready=>Moving(f)?"Flick up  Cast     E  Leave":"The boat is too slow     E  Leave",
-            Out=>Moving(f)?"Mouse  Lead the fish     E  Leave":"The boat is too slow     E  Leave",
-            Dip=>"Flick up  Yank!",
+            Ready=>Moving(f)?"Flick the mouse up to cast     E  Leave":"The boat is too slow     E  Leave",
+            Out=>Moving(f)?"Lead the fish with the lure     E  Leave":"The boat is too slow     E  Leave",
+            Dip=>"Yank! Flick the mouse up",
             _=>""
         };
 

@@ -13,12 +13,12 @@ One or two of the crew sit on the wheelhouse roof with binoculars and look for d
 - Flocks show up to 210 m from the boat, about four times as far as the sonar reaches.
 - A marker fades after 90 seconds, because the fish swim on. Click the flock again to bring it up to date.
 - A squall that hits the boat washes the lookouts down onto the deck.
-- No gulls feed during night squid fishing.
+- No gulls feed during night squid fishing, so the ladder is out of use then.
 - The count earns nothing.
 
 ## How it works
 
-The gulls are the ones that the game already drew over feeding schools. The host checks a click: is this player in a seat, and is a feeding school in the direction they face? It then sends all flocks on the chart at each change and once a second. How far up the ladder someone is and which seat they have travel with the crew, and a guest moves without waiting for the host.
+The gulls are the ones that the game already drew over feeding schools. The click says which school was in the binoculars. The host checks it: is this player in a seat, and is that school in the direction they face? It then sends all flocks on the chart at each change and once a second. How far up the ladder someone is and which seat they have travel with the crew, and a guest moves without waiting for the host.
 
 A quick count over a grid of open water put gulls in view in 32 to 74 percent of places, depending on the area.
 
@@ -36,6 +36,7 @@ A quick count over a grid of open water put gulls in view in 32 to 74 percent of
 | --- | --- | --- |
 | `Life` | 4500 | Ticks of 1/50 second that a flock stays on the chart |
 | `Climb`, `Ladder` | 1.1, 0.7 | Seconds to get up, and the share of them spent on the ladder |
+| `Rest` | 25 | Ticks after climbing down before someone can climb again, so a second press of E does nothing |
 | `Aim`, `Slack` | 1.8, 8 | Degrees from the middle of the view that count as looking at a flock, on the player's screen and for the host |
 | `Top` | 2.61, 3.63, 5.93 | Height of the roof of Tin Minnow, the Blue Heron and the Northbound, metres above the deck. |
 | `Foot`, `Edge`, `Seat` | per boat | Where the ladder stands, where it meets the roof, and the two seats, deck metres |
@@ -57,7 +58,9 @@ A quick count over a grid of open water put gulls in view in 32 to 74 percent of
 | `Crew` | Crew place of who found it, 1 to 6 |
 | `Found` | Flocks that player has found this trip, with this one |
 
-`FlockMarks` holds the last three as `A`, `B` and `C`. In `Watch`, `Birds` is that state, `BirdChange` goes up when it changes, `flocks` keeps the school under each place and `flocksFound` counts for each crew place.
+`FlockMarks` holds the last three as `A`, `B` and `C`. In `Watch`, `Birds` is that state, `BirdChange` goes up when it changes, `flocks` keeps the school under each place, `flocksFound` counts for each crew place, and `cameDown` is the tick at which each last climbed down.
+
+`FishView.Shoals` draws the schools and gulls on the two boats without rods, and `stowed` lists what it switched off.
 
 ### This screen, in `SeaTrial`
 
@@ -69,7 +72,7 @@ A quick count over a grid of open water put gulls in view in 32 to 74 percent of
 | `birdsSeen`, `birdsShared`, `birdsEpoch` | | Last state received, last change sent, and the trip it is for |
 | `glass`, `glassMask` | | Whether the binoculars are up, and the dark round them |
 | `chart.Birds`, `chart.BirdTick` | | The flocks and the time now, for the chart |
-| `Protocol` | 336, commercial 337, test company 340, practices 338 to 345 | Everybody needs the same build |
+| `Protocol` | 346, commercial 347, test company 350, practices 348 to 355 | Everybody needs the same build |
 
 ## Later
 
@@ -78,4 +81,4 @@ A quick count over a grid of open water put gulls in view in 32 to 74 percent of
 ## Checks
 
 - `dotnet Tools/Checks/bin/Release/net8.0/Checks.dll only Lookout`: `LookoutRoof` climbs up and down on all three boats, `LookoutBirds` finds flocks and refuses wrong clicks.
-- `LookoutSmoke` in Play Mode climbs, finds a flock and climbs down in the real scene.
+- `LookoutSmoke` in Play Mode climbs, finds a flock and climbs down in the real scene, and looks for the gulls round the Blue Heron.

@@ -36,13 +36,25 @@ namespace Minnow
                 var now=trial.Latest;
                 var to=Fishery.Flat(now.Fishing.Centre(0)-now.Hull.World(now.A.Pos));
                 turn.SetValue(trial,Danger.Delta(Soundings.Bearing(to),now.Hull.Heading));
-                trial.HandleSpot(1,now.Epoch);
+                trial.HandleSpot(1,0,now.Epoch);
                 yield return null;
             }
             Assert.That(watch.Birds.A.Found,Is.EqualTo(1),"on the chart");
             watch.Act(0,ActionKey.Use,trial.Latest.Hull);
             yield return new WaitForSecondsRealtime(.3f);
             Assert.That(trial.Latest.A.Mode,Is.EqualTo(Mode.Deck),"down again");
+        }
+        // The bigger boats have no rods, but their lookouts need the birds too.
+        [UnityTest]
+        public IEnumerator HeronDrawsTheBirds()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            trial.HostHeronTrial();
+            yield return new WaitForSecondsRealtime(2);
+            Assert.That(trial.Latest.Fishing.SchoolCount,Is.GreaterThan(0),"birds about");
+            Assert.That(trial.view.fish.groups[0].leaders[0].gull.gameObject.activeInHierarchy,Is.True,"gulls drawn");
+            foreach(var rod in trial.view.fish.rods)Assert.That(rod.grip.gameObject.activeInHierarchy,Is.False,"no rods");
         }
         [UnityTearDown]
         public IEnumerator Stop()
