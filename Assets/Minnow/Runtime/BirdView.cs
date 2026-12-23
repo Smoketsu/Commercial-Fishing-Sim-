@@ -1,0 +1,124 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    // Draws the birds of BirdLife with the shapes of BirdShape. All of them share one material.
+    public sealed class BirdView : MonoBehaviour
+    {
+        const float Far=380,FarLow=200;    // How far birds are drawn, metres. FarLow on low graphics.
+        const float Ripple=120;            // Within this distance birds follow the drawn waves, metres.
+        // Schools with birds diving over them, for the lookout game: a number that stays with the school, and its middle. Leave out
+        // the nearest schools, which FishView gives gulls of their own.
+        public readonly List<(int Number,V Point)> Schools=new List<(int Number,V Point)>();
+        // What was drawn last, for finding the bird a player looks at.
+        public IReadOnlyList<Sighting> Seen=>seen;
+        readonly List<Sighting> seen=new List<Sighting>();
+
+        // One drawn bird.
+        sealed class Puppet { public Transform Body,Left,Right; public MeshFilter Look; }
+        readonly Dictionary<BirdKind,List<Puppet>> flock=new Dictionary<BirdKind,List<Puppet>>(); // Birds made so far, by kind. Reused every frame.
+        readonly Dictionary<BirdKind,int> used=new Dictionary<BirdKind,int>();                    // How many of them this frame needs.
+        readonly Dictionary<BirdKind,(Mesh Body,Mesh Sitting,Mesh Wing,Vector3 Shoulder)> shapes=new Dictionary<BirdKind,(Mesh Body,Mesh Sitting,Mesh Wing,Vector3 Shoulder)>();
+        readonly List<Object> made=new List<Object>(); // Freed with this view.
+        Material paint;                                // Shared by all birds.
+
+        // life: the trip's birds. time: trip time, seconds. eye: the camera. boat: middle of the boat.
+        public void Show(BirdLife life,float time,Vector3 eye,V boat,Ocean ocean,bool low)
+        {
+            seen.Clear();
+            life.Near(eye.N(),low?FarLow:Far,time,boat,seen);
+            foreach(var school in Schools)life.Feed(school.Number,school.Point,time,seen);
+            foreach(var kind in flock.Keys)used[kind]=0;
+            foreach(var bird in seen)
+            {
+                if(bird.Afloat && bird.Point.Y<-1)continue;                       // Under water.
+                Vector3 at=bird.Point.U();
+                bool near=(at-eye).sqrMagnitude<Ripple*Ripple;                    // Close enough to notice the waves.
+                if(near && at.y<12)
+                {
+                    float sea=ocean.DisplayHeight(bird.Point);                    // Height of the drawn water there, metres.
+                    at.y=bird.Afloat?sea+at.y:Mathf.Max(at.y,sea+.8f);
+                }
+                var puppet=Take(bird.Kind);
+                puppet.Body.SetPositionAndRotation(at,Quaternion.LookRotation(bird.Heading.U())*Quaternion.Euler(0,0,-bird.Bank*Mathf.Rad2Deg));
+                if(puppet.Left.gameObject.activeSelf==bird.Afloat)                // It was last used for the other pose. Folded wings are part of the body.
+                {
+                    puppet.Left.gameObject.SetActive(!bird.Afloat);puppet.Right.gameObject.SetActive(!bird.Afloat);
+                    puppet.Look.sharedMesh=bird.Afloat?shapes[bird.Kind].Sitting:shapes[bird.Kind].Body;
+                }
+                float lift=bird.Wing*Mathf.Rad2Deg;
+                puppet.Right.localRotation=Quaternion.Euler(0,0,lift);
+                puppet.Left.localRotation=Quaternion.Euler(0,0,-lift);
+            }
+            foreach(var pair in flock)
+                for(int i=0;i<pair.Value.Count;i++)
+                {
+                    var body=pair.Value[i].Body.gameObject;bool show=i<used[pair.Key];
+                    if(body.activeSelf!=show)body.SetActive(show);
+                }
+        }
+        // The next free bird of a kind.
+        Puppet Take(BirdKind kind)
+        {
+            if(!flock.TryGetValue(kind,out var list)){flock[kind]=list=new List<Puppet>();used[kind]=0;}
+            int i=used[kind]++;
+            if(i==list.Count)
+            {
+                var shape=Shape(kind);
+                var body=Part(BirdType.Of(kind).Name,shape.Body,transform);
+                var puppet=new Puppet{Body=body,Look=body.GetComponent<MeshFilter>(),Right=Part("Right wing",shape.Wing,body),Left=Part("Left wing",shape.Wing,body)};
+                puppet.Right.localPosition=shape.Shoulder;
+                puppet.Left.localPosition=Vector3.Scale(shape.Shoulder,new Vector3(-1,1,1));
+                puppet.Left.localScale=new Vector3(-1,1,1);
+                list.Add(puppet);
+            }
+            return list[i];
+        }
+        Transform Part(string title,Mesh mesh,Transform parent)
+        {
+            var go=new GameObject(title);go.transform.SetParent(parent,false);
+            go.AddComponent<MeshFilter>().sharedMesh=mesh;
+            var look=go.AddComponent<MeshRenderer>();
+            look.sharedMaterial=paint;look.shadowCastingMode=ShadowCastingMode.Off;
+            return go.transform;
+        }
+        (Mesh Body,Mesh Sitting,Mesh Wing,Vector3 Shoulder) Shape(BirdKind kind)
+        {
+            if(shapes.TryGetValue(kind,out var ready))return ready;
+            var shape=new BirdShape(BirdType.Of(kind));var sitting=new BirdShape(BirdType.Of(kind),true);
+            // points: three for each triangle. colors: one for each point.
+            Mesh Build(List<V> points,List<BirdShape.Paint> colors)
+            {
+                var at=new Vector3[points.Count];var uv=new Vector2[at.Length];var ids=new int[at.Length];
+                for(int i=0;i<at.Length;i++)
+                {
+                    at[i]=points[i].U();ids[i]=i;
+                    uv[i]=new Vector2(((int)colors[i]+.5f)/BirdShape.Paints,((int)kind+.5f)/BirdType.All.Length);
+                }
+                var mesh=new Mesh{name=BirdType.Of(kind).Name,vertices=at,uv=uv,triangles=ids};
+                mesh.RecalculateNormals();made.Add(mesh);
+                return mesh;
+            }
+            return shapes[kind]=(Build(shape.Body,shape.BodyPaint),Build(sitting.Body,sitting.BodyPaint),Build(shape.Wing,shape.WingPaint),shape.Shoulder.U());
+        }
+        void Awake()
+        {
+            // One pixel for each color: a column for each part, a row for each kind.
+            var picture=new Texture2D(BirdShape.Paints,BirdType.All.Length,TextureFormat.RGBA32,false){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
+            foreach(var type in BirdType.All)
+                for(int i=0;i<BirdShape.Paints;i++)
+                {
+                    int c=type.Colors[i];
+                    picture.SetPixel(i,(int)type.Kind,new Color32((byte)(c>>16),(byte)(c>>8),(byte)c,255));
+                }
+            picture.Apply(false,true);
+            paint=new Material(Shader.Find("HDRP/Lit"));
+            paint.SetTexture("_BaseColorMap",picture);paint.SetFloat("_Smoothness",.2f);
+            made.Add(picture);made.Add(paint);
+        }
+        void OnDestroy(){foreach(var o in made)Destroy(o);}
+    }
+}
