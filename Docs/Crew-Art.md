@@ -27,6 +27,7 @@ Players choose their own on the main menu under **Your crew member**. Everyone a
 | `Tools/Crew/paint.py` | Painted surfaces |
 | `Tools/Crew/build.py` | Sculpts, makes game models, bakes textures, exports |
 | `Tools/Crew/sheet.py` | Quick contact sheet of head parts |
+| `Tools/Crew/fit.py` | Measures where any choice runs into another, in the game's own poses |
 | `Editor/CrewArt.cs` | Import settings, materials, the closet asset and the creation screen's camera and light |
 | `Runtime/CrewCloset.cs` | One asset holding every model and material. The boat and the menu use the same one |
 | `Runtime/CrewWardrobe.cs` | Reads `Wardrobe.json` and keeps this player's own look |
@@ -65,7 +66,7 @@ menu scene, which has none of its own.
 | Field | Meaning |
 |---|---|
 | `Slots` | `Key` name in code, `Title` name on screen, `Items` the choices. `none` leaves the slot bare |
-| `Shapes` | `Key` the body's FBX, `Face` middle of its head in metres, `Stretch` how the shared head is stretched to fit |
+| `Shapes` | `Key` the body's FBX, `Face` middle of its head in metres, `Stretch` how the shared head is stretched to fit. `Beard` and `Mane` degrees a beard is lifted off the chest, and long hair off the shoulders, with the head level. Below 0 there is room to spare |
 | `Skins`, `Dyes` | Hex colours the skin and hair textures are multiplied by |
 | `Looks` | `Worn`: one item index per slot. These six are used until a player chooses |
 
@@ -109,6 +110,28 @@ After changing hair, eyes or a hat, look at the pairs together, from the front a
        python sheet.py parts.pkl pairs.png eyes=fierce,nose=bulb,mouth=grin,hair=shaggy,hat=goggles --turn 150
 
 `parts.pkl` holds a dictionary from (slot, item) to that function's `out`.
+
+## Keeping every choice from clipping
+
+Run this after `low`. It lists the deepest overlap of each kind and fails past the limits in `LIMITS`:
+
+       python fit.py
+
+Head parts share one head, so it checks them pair by pair, which covers every mix, and then on each body in each outfit: standing,
+crouched, looking up and looking down.
+
+| Setting | Where | What it does |
+|---|---|---|
+| `swing` | `bodies.py`, exported as `Beard` and `Mane` | How much room a body leaves under the chin and behind the neck |
+| Bone `whiskers` | `heads.py` | Carries the part of a beard below the chin. The game lifts it as the head tips down or the jaw opens, so the beard rests on the chest |
+| Bone `mane` | `heads.py` | Carries long hair and the souwester's back brim. The game lifts it, up to 40 degrees, as the head tips up |
+| `nod`, `asked`, `down` | `CrewFigure.cs` | `nod`: how far the head tips down against the chest, degrees. `asked`: the same with room to spare. `down`: how far the eyes roll down to make up for it. Bodies whose `Beard` is above 0 have little neck. They stop at 7 degrees and tip the head back to open the mouth, or the mouth goes into the collar |
+| `rest.y` in `Arm` | `CrewFigure.cs` | Lowest a hanging wrist goes, .29 metre, so gloves stay above the deck in a crouch |
+| `brim` | `CrewFigure.cs` | True under the souwester and the captain's cap, which sit low in front. Eyebrows never rise there |
+| `leg`, `k`, `left` in `weights` | `bodies.py` | Share of a thigh, of a shin, and of the left leg in cloth below the waist. A coat has its own, so its tail neither splits on a step nor goes through the deck |
+
+The numbers marked CrewFigure in `fit.py` are copies of the ones in the game. Change them in both.
+Boots, coat tails and arms are not in `fit.py`. The `CrewLookImage` test photographs them.
 
 ## Known limits
 

@@ -52,18 +52,19 @@ namespace Minnow
             var middle=new Vector3(0,0,-1.45f);                  // Open deck, metres from the hull's origin.
             var stands=Enumerable.Range(0,3).Select(n=>CrewCreator.Stand(hull)).ToArray();
             var figures=new CrewFigure[3];
-            // name: file name. first: usual look of the first of the three. pose: 0 standing, 1 working. close: whose face fills the picture, or -1.
-            foreach(var (name,first,pose,close) in new[]{("Deck-1",0,0,-1),("Deck-2",3,0,-1),("Deck-working",0,1,-1),("Face-1",0,0,0),("Face-2",0,0,1),("Face-3",0,0,2),("Face-4",3,0,0),("Face-5",3,0,1),("Face-6",3,0,2)})
+            // name: file name. first: usual look of the first of the three. pose: 0 standing, 1 working, 2 looking down, 3 crouched and looking up. close: whose face fills the picture, or -1.
+            foreach(var (name,first,pose,close) in new[]{("Deck-1",0,0,-1),("Deck-2",3,0,-1),("Deck-working",0,1,-1),("Fit-down-1",0,2,-1),("Fit-down-2",3,2,-1),("Fit-up-1",0,3,-1),("Fit-up-2",3,3,-1),("Face-1",0,0,0),("Face-2",0,0,1),("Face-3",0,0,2),("Face-4",3,0,0),("Face-5",3,0,1),("Face-6",3,0,2)})
             {
                 for(int n=0;n<3;n++)
                 {
                     if(figures[n])figures[n].Remove();
                     var stand=stands[n];
                     stand.localPosition=middle+turn*Vector3.right*(1-n)*1.05f;stand.localRotation=turn;
-                    stand.localScale=new Vector3(1,pose==1 && n==1 ? .62f:1,1); // The game squashes the boxes to crouch.
+                    stand.localScale=new Vector3(1,pose==3 || pose==1 && n==1 ? .62f:1,1); // The game squashes the boxes to crouch.
                     foreach(Transform box in stand)if(box.name.EndsWith("shoulder"))
-                        box.localRotation=pose==0 ? Quaternion.identity:Quaternion.Euler(n==0 ? -150:n==1 ? -80:box.name[0]=='L' ? -30:30,0,0); // Reaching up, holding out, walking.
+                        box.localRotation=pose!=1 ? Quaternion.identity:Quaternion.Euler(n==0 ? -150:n==1 ? -80:box.name[0]=='L' ? -30:30,0,0); // Reaching up, holding out, walking.
                     figures[n]=CrewFigure.Dress(stand,closet,closet.Clothes.Worn(0,first+n));
+                    figures[n].Feel(new Sailor{Pitch=pose==2 ? 45:pose==3 ? -40:0},false); // Beards, long hair and brims must clear the clothes.
                 }
                 yield return null;
                 float face=close<0 ? 0:hull.InverseTransformPoint(figures[close].GetComponentsInChildren<Transform>().First(b=>b.name=="Face").position).y;

@@ -10,9 +10,10 @@ MARKS = ("ground", "boot", "crotch", "waist", "belt", "button", "shoulder", "nec
 class Body:
     """One body. marks: heights for MARKS. wide: width against the fisherman's. legs: hip, knee and trouser end of the left leg with
     their thicknesses. boot: boots() measurements. arm: shoulder, elbow and wrist of the left arm. fat: sleeve thickness.
-    hand: size and finger thickness. neck: bottom, top, thickness. face: middle of the head and the stretch of the shared head parts."""
-    def __init__(s, name, marks, wide, legs, boot, arm, fat, hand, neck, face, trunk):
-        s.name, s.marks, s.wide, s.legs, s.boot, s.fat, s.hand, s.face, s.shape = name, marks, wide, legs, boot, fat, hand, face, trunk
+    hand: size and finger thickness. neck: bottom, top, thickness. face: middle of the head and the stretch of the shared head parts.
+    swing: degrees the hanging part of a beard is lifted off the chest, and long hair off the shoulders, with the head level. Below 0 there is room to spare."""
+    def __init__(s, name, marks, wide, legs, boot, arm, fat, hand, neck, face, swing, trunk):
+        s.name, s.marks, s.wide, s.legs, s.boot, s.fat, s.hand, s.face, s.swing, s.shape = name, marks, wide, legs, boot, fat, hand, face, swing, trunk
         s.arm = [A(*q) for q in arm]; s.neck = neck
     def z(s, h): return np.interp(h, HERO_MARKS, s.marks)
     def x(s, w): return w * s.wide
@@ -56,11 +57,11 @@ def block():
 
 BODIES = {b.name: b for b in (
     Body("Fisherman", HERO_MARKS, 1.0, (((.125, 0, .56), (.140, 0, .455), (.158, 0, .345)), (.155, .148, .136)), dict(x0=.165, top=.34),
-         ((.225, 0, 1.10), (.388, .012, .905), (.545, -.030, .725)), 1.0, (1.32, .0232), ((0, .002, 1.15), (0, -.020, 1.30), .085), ((0, -.03, 1.385), (1, 1, 1)), barrel),
+         ((.225, 0, 1.10), (.388, .012, .905), (.545, -.030, .725)), 1.0, (1.32, .0232), ((0, .002, 1.15), (0, -.020, 1.30), .085), ((0, -.03, 1.385), (1, 1, 1)), (30, -8), barrel),
     Body("Beanpole", (0, .30, .82, 1.02, 1.075, 1.258, 1.375, 1.455, 1.60), .66, (((.092, 0, .93), (.082, -.030, .58), (.132, .006, .30)), (.100, .086, .097)), dict(x0=.124, top=.33, size=.96, slim=.80, turn=26),
-         ((.165, .005, 1.375), (.330, .022, 1.130), (.485, -.030, .900)), .70, (1.32, .0218), ((0, .004, 1.42), (0, -.018, 1.650), .054), ((0, -.050, 1.780), (.80, .88, 1.08)), pole),
+         ((.165, .005, 1.375), (.330, .022, 1.130), (.485, -.030, .900)), .70, (1.32, .0218), ((0, .004, 1.42), (0, -.018, 1.650), .054), ((0, -.050, 1.780), (.80, .88, 1.08)), (-3, -50), pole),
     Body("Nugget", (0, .20, .335, .52, .585, .672, .700, .790, .88), .98, (((.128, 0, .40), (.146, 0, .305), (.158, 0, .215)), (.150, .140, .128)), dict(x0=.160, top=.225, size=.98),
-         ((.200, .005, .695), (.345, .014, .540), (.482, -.030, .400)), .92, (1.32, .0232), ((0, .004, .74), (0, -.020, .88), .100), ((0, -.035, .960), (1.17, 1.05, .94)), block))}
+         ((.200, .005, .695), (.345, .014, .540), (.482, -.030, .400)), .92, (1.32, .0232), ((0, .004, .74), (0, -.020, .88), .100), ((0, -.035, .960), (1.17, 1.05, .94)), (36, -4), block))}
 
 
 def skeleton(b, fingers):
@@ -272,15 +273,17 @@ def weights(b, bones, piece, part, v):
         return {**{k: q * (1 - f) for k, q in zip(keys, w)}, "forearm" + side: f}
     if side and name in ("sweater", "sleeve", "short"):
         S, E, W = (bones[k + side][0] for k in ("arm", "forearm", "hand")); d1, d2 = unit(E - S), unit(W - E); a = ease(((v - S) @ d1 + .10) / .13); f = ease(((v - E) @ unit(d1 + d2) + .05) / .10); return {"chest": 1 - a, "arm" + side: a * (1 - f), "forearm" + side: a * f}
-    if side:                                                 # boots and flippers; the toe follows the foot however high it stands
-        a = bones["foot" + side][0]; d = (bones["foot" + side][1] - a) * A(1, 1, 0); f = np.maximum(ease((a[2] + .035 - z) / .07), ease(((v - a) @ unit(d) - .055) / .06)); return {"shin" + side: 1 - f, "foot" + side: f}
+    if side:                                                 # boots and flippers; the toe follows the foot however high it stands, the shaft above it stays with the shin
+        a = bones["foot" + side][0]; d = (bones["foot" + side][1] - a) * A(1, 1, 0); f = np.maximum(ease((a[2] + .035 - z) / .07), ease(((v - a) @ unit(d) - .055 - .080 * np.clip((z - .13) / .07, 0, 1)) / .06)); return {"shin" + side: 1 - f, "foot" + side: f}
     zc, zs = bones["chest"][0][2], bones["spine"][0][2]; tall = (b.z(1.1) - b.z(.5)) / .6
     c = ease((z - zc) / (.14 * tall) + .5); s = ease((z - zs) / (.14 * tall) + .5); narrow = .06 - .04 * ease((bones["shin.L"][0][2] + .10 - z) / .10); left = ease(x / narrow + .5)          # narrow: width of the strip both legs share, less below the knees
     hz = bones["thigh.L"][0][2]; kz = bones["shin.L"][0][2]; long = hz - kz; coat = name in ("coat", "coathem", "placket", "buttons", "coatflaps", "yoke", "coatcollar") and piece == "outfit_raincoat"
+    if name == "johns": left = ease(x / .024 + .5)          # legs of their own from the crotch down
+    if coat: left = ease(x / .26 + .5)                       # a skirt hangs between the legs in one piece
     leg = ease((hz + .02 - z) / (long * .8) + .35) * ease((np.abs(x) + .10) / .12 if name not in ("shirt",) else np.zeros(n))
     if name == "johns": leg = ease((hz + .06 - z) / .05)
-    if coat: leg = leg * .92
-    k = np.zeros(n) if coat else ease((kz - z) / (long * .7) + .5)
+    if coat: leg = ease((hz + .02 - z) / (long * .8) + .35) * .92 * (1 - .65 * ease(y / .22))     # its seat hangs from the hips, or the thighs would push it through the deck
+    k = .60 * ease((kz - z) / (long * .9) + .8) * ease(y / .16 + .5) if coat else ease((kz - z) / (long * .7) + .5)          # a coat's back hem follows the shins a little, or it goes through the deck when they crouch
     out = {"chest": c, "spine": s * (1 - c), "hips": (1 - s) * (1 - leg)}
     for t, q in ((".L", left), (".R", 1 - left)): out["thigh" + t] = (1 - s) * leg * q * (1 - k); out["shin" + t] = (1 - s) * leg * q * k
     return out

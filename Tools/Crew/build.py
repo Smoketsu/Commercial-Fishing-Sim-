@@ -195,7 +195,7 @@ def do_export():
             o = bpy.context.view_layer.objects.active; o.name = o.data.name = name; o.parent = rig; o.modifiers.new("Rig", "ARMATURE").object = rig; print(file, name, len(o.data.polygons), flush=True)
         for o in bpy.data.objects: o.select_set(True)
         bpy.ops.export_scene.fbx(filepath=str(OUT / f"{file}.fbx"), use_selection=True, object_types={"MESH", "ARMATURE"}, axis_forward="-Z", axis_up="Y", apply_scale_options="FBX_SCALE_ALL", add_leaf_bones=False, bake_anim=False, mesh_smooth_type="FACE", use_tspace=False)
-        if file != "Heads": (x, y, z), (sx, sy, sz) = bodies.BODIES[file].face; shapes.append(dict(Key=file, Face=dict(x=-x, y=z, z=-y), Stretch=dict(x=sx, y=sz, z=sy)))
+        if file != "Heads": (x, y, z), (sx, sy, sz) = bodies.BODIES[file].face; shapes.append(dict(Key=file, Face=dict(x=-x, y=z, z=-y), Stretch=dict(x=sx, y=sz, z=sy), Beard=bodies.BODIES[file].swing[0], Mane=bodies.BODIES[file].swing[1]))
     slot = lambda key, title, items: dict(Key=key, Title=title, Items=items)
     none = lambda d: ["none", *d]
     slots = [slot("body", "Body", [s["Key"] for s in shapes]), slot("outfit", "Outfit", list(bodies.OUTFITS)), slot("skin", "Skin", list(SKINS)), slot("eyes", "Eyes", list(heads.EYESETS)), slot("nose", "Nose", list(heads.NOSES)), slot("mouth", "Mouth", list(heads.MOUTHS)),
