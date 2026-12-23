@@ -250,11 +250,11 @@ namespace Minnow.Longline
         static void NoGround()
         {
             var s=new Boat(BottomGround.All[0].Point,0).Kit.Gear; // A line still on its rack.
-            Check(KitGuide.Step(s,true,true,false,false,out _)!=null && KitGuide.Step(s,false,true,false,false,out _)!=null,"a lesson where there is a ground");
+            Check(KitGuide.Step(s,true,true,false,false,false,out _)!=null && KitGuide.Step(s,false,true,false,false,false,out _)!=null,"a lesson where there is a ground");
             try
             {
                 Region.Use(RegionId.BellBank);
-                Check(KitGuide.Step(s,true,true,false,false,out _)==null && KitGuide.Step(s,false,true,false,false,out _)==null,"no lesson without a ground");
+                Check(KitGuide.Step(s,true,true,false,false,false,out _)==null && KitGuide.Step(s,false,true,false,false,false,out _)==null,"no lesson without a ground");
             }
             finally{Region.Use(RegionId.GullInlet);}
         }
@@ -372,7 +372,7 @@ namespace Minnow.Longline
             Check(Tip(s,false)=="Hook the first marker at the left rail" && Tip(s,true).StartsWith("First marker"),"the marker that is left is named");
         }
         // The lesson for a deckhand, or for the helm when steers is set.
-        static string Tip(Set s,bool steers,bool full=false,bool known=false)=>KitGuide.Step(s,steers,true,full,known,out _);
+        static string Tip(Set s,bool steers,bool full=false,bool heavy=false,bool known=false)=>KitGuide.Step(s,steers,true,full,heavy,known,out _);
         // Things that go wrong, set by hand on a line that never leaves the boat.
         static void Trouble()
         {
@@ -383,8 +383,15 @@ namespace Minnow.Longline
             s.Hooks[1].Claim=1;Check(Tip(s,true)=="Stop the boat" && Tip(s,false)=="Finish the hook being baited","a hook still in hand stops the line");
             s.Crossed=1;Check(Tip(s,false,known:true)=="Line crossed: lift and clear it","crossed line");
             s.Load=Set.LiftLimit+1;Check(Tip(s,true,known:true)=="Line crossed: back up for slack","a tight line can't be lifted");
-            s.Crossed=0;s.Load=KitGuide.Heavy+1;Check(!Tip(s,false).StartsWith("Heavy"),"no pull warning while setting");
-            s.Stage=Stage.Haul;Check(Tip(s,false,known:true).StartsWith("Heavy") && Tip(s,true,known:true).StartsWith("Heavy"),"a heavy pull warns a skilled crew too");
+            // One look at the line with this pull, so many ticks later.
+            var pull=new PullWarning();bool See(float load,int later){s.Load=load;s.Tick+=later;return pull.See(s);}
+            s.Crossed=0;Check(!See(PullWarning.Heavy+1,1),"no pull warning while setting");
+            s.Stage=Stage.Haul;Check(!See(PullWarning.Heavy-1,1) && See(PullWarning.Heavy+1,1),"starts at the limit");
+            for(int i=0;i<6;i++)Check(See(900,5) && See(2000,60) && See(PullWarning.Heavy+1,1),"stays while the pull swings");
+            Check(See(900,PullWarning.Hold-1) && !See(900,1) && !See(PullWarning.Eased+1,1),"goes when the pull stays low");
+            See(PullWarning.Heavy+1,1);s.Snagged=true;Check(!See(PullWarning.Heavy+1,1),"a snag has its own warning");s.Snagged=false;
+            Check(!See(PullWarning.Eased+1,1),"and leaves none behind");
+            Check(Tip(s,false,heavy:true,known:true).StartsWith("Heavy") && Tip(s,true,heavy:true,known:true).StartsWith("Heavy"),"a heavy pull warns a skilled crew too");
         }
         static void Overboard()
         {
@@ -462,6 +469,7 @@ namespace Minnow.Longline
             public readonly HashSet<string> Tips=new HashSet<string>(); // Every tip this guest was shown, without its numbers.
             public static int Largest; // Biggest packet seen, in bytes.
             LineCrew hands=new LineCrew(); // Walks the deck and picks the next action.
+            PullWarning pull;          // Whether the line pulls too hard, as on this guest's screen.
             public Guest(Boat boat,ulong id){b=boat;Rejoin(id);}
             public void Rejoin(ulong id){Id=id;Seat=b.W.Find(id)+1;view=new KitPacket();hands=new LineCrew();}
             public void Step()
@@ -477,9 +485,10 @@ namespace Minnow.Longline
                 if(s==null)return;
                 var self=b.W.Crew[Seat-1];
                 b.Keys[Seat-1]=hands.Deckhand(self.Ack+1,self,s,Seat,b.W.Cargo,b.W.IceOpen,view.Full,out var act,out int hook,out bool openIce);
+                bool heavy=pull.See(s);
                 foreach(bool steers in new[]{true,false})foreach(bool known in new[]{true,false})
                 {
-                    string step=KitGuide.Step(s,steers,true,view.Full,known,out bool alarm); // The tip beside the prompt.
+                    string step=KitGuide.Step(s,steers,true,view.Full,heavy,known,out bool alarm); // The tip beside the prompt.
                     Check(step==null || step.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries).Length<=8 && !PromptLine.HasKeys(PromptLine.Read(step)),"tip too long or with a key: "+step);
                     Check(!known || alarm || step==null || step.StartsWith("Let it soak"),"lesson after it was learned: "+step);
                     Check(!steers || s.Phase!=EndPhase.HeldA || step==null,"the helm is told about a marker in hand: "+step);
