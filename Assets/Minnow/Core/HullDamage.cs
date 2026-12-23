@@ -57,7 +57,17 @@ namespace Minnow
         readonly bool across;           // The plating lies across the boat, as the stern does, so its frames are spaced sideways.
         readonly int seed;              // Same hit, same crumple, on every computer.
 
-        // skins: all drawn meshes near the hit, not yet dented by it.
+        // Dents every skin with all hits, in order. Each dent finds its plate on the undamaged hull: a bent one is cut too fine to
+        // tell plating from trim, and lies deeper than the thing that struck it.
+        public static List<HullDent> Bend(IEnumerable<HullHit> hits,IReadOnlyCollection<HullSkin> skins)
+        {
+            var dents=new List<HullDent>();
+            foreach(var hit in hits)dents.Add(new HullDent(hit,skins));
+            foreach(var dent in dents)foreach(var s in skins)dent.Apply(s);
+            return dents;
+        }
+
+        // skins: all drawn meshes near the hit, undamaged.
         public HullDent(HullHit hit,IEnumerable<HullSkin> skins)
         {
             float nearest=float.MaxValue; // Squared metres from the hit to the best plate so far.
@@ -174,15 +184,33 @@ namespace Minnow
         {
             float length=V.Distance(a,b); // Metres.
             if(length<=fine)return false;
-            V u=Local(a),v=Local(b);      // Both ends in the dent's axes.
-            u.Z*=Reach/1.3f;v.Z*=Reach/1.3f; // Decks and bulkheads run far into the boat. Cut only their ends at the plating.
+            V u=Around(a),v=Around(b);    // Both ends in the dent's axes.
             V way=v-u;                    // From one end to the other.
             // How far along the edge its closest point to the middle lies, from 0 to 1.
             float t=way.LengthSquared()<1e-9f?0:Math.Clamp(-V.Dot(u,way)/way.LengthSquared(),0,1);
-            float near=(u+way*t).Length(); // Closest the edge comes to the middle, 1 at the edge of the dent.
+            return length>Finest((u+way*t).Length()); // At its closest point to the middle.
+        }
+        // Local, with depth in the same measure. Decks and bulkheads run far into the boat, and only their ends at the plating are cut.
+        V Around(V p){V q=Local(p);q.Z*=Reach/1.3f;return q;}
+        // Longest edge allowed at a place, metres. near: distance from the middle, 1 at the edge of the dent.
+        float Finest(float near)
+        {
             // The allowed length grows without end towards Reach. With a sudden limit there, a long edge just outside it is
             // never cut, and the triangles beside it are halved for ever.
-            return near<Reach && length>fine*(1+2*Max(0,near-1.1f)/(Reach-near));
+            return near<Reach?fine*(1+2*Max(0,near-1.1f)/(Reach-near)):float.MaxValue;
+        }
+        // True when a large triangle comes closest to the middle inside itself, so that its edges alone would not tell.
+        // x, y, z: how much each corner counts at that place. They add up to 1.
+        bool Covers(V a,V b,V c,out float x,out float y,out float z)
+        {
+            float longest=Sqrt(Max(V.DistanceSquared(a,b),Max(V.DistanceSquared(b,c),V.DistanceSquared(c,a)))); // Metres.
+            V u=Around(a),v=Around(b),w=Around(c),n=V.Cross(v-u,w-u); // Corners around the dent, and the way the triangle faces there.
+            float size=n.LengthSquared();
+            x=y=z=0;
+            if(longest<=fine || size<1e-10f)return false;
+            V q=n*(V.Dot(u,n)/size);                                  // Closest point of its plane.
+            x=V.Dot(V.Cross(w-v,q-v),n)/size;y=V.Dot(V.Cross(u-w,q-w),n)/size;z=1-x-y;
+            return Min(x,Min(y,z))>.001f && longest>Finest(q.Length());
         }
         void Refine(HullSkin s)
         {
@@ -199,6 +227,16 @@ namespace Minnow
                 if(s.Tangents.Count>0){V4 t=(s.Tangents[a]+s.Tangents[b])*.5f;t.W=s.Tangents[a].W;s.Tangents.Add(t);}
                 return m;
             }
+            // Corner inside a triangle. x, y, z: how much each of its corners counts there.
+            int Inside(int a,int b,int c,float x,float y,float z)
+            {
+                V n=s.Normals[a]*x+s.Normals[b]*y+s.Normals[c]*z;
+                s.Points.Add(s.Points[a]*x+s.Points[b]*y+s.Points[c]*z);
+                s.Normals.Add(n.LengthSquared()<1e-8f?s.Normals[a]:V.Normalize(n));
+                s.Uv.Add(s.Uv[a]*x+s.Uv[b]*y+s.Uv[c]*z);
+                if(s.Tangents.Count>0){V4 t=s.Tangents[a]*x+s.Tangents[b]*y+s.Tangents[c]*z;t.W=s.Tangents[a].W;s.Tangents.Add(t);}
+                return s.Points.Count-1;
+            }
             var open=new Stack<(int a,int b,int c)>(); // Triangles still to check.
             int most=s.Points.Count+Pieces;            // Corners at which it stops cutting, whatever the model looks like.
             for(int k=0;k<s.Parts.Length;k++)
@@ -213,7 +251,13 @@ namespace Minnow
                         V p=s.Points[a],q=s.Points[b],r=s.Points[c];
                         // Squared length of each edge, 0 when it is short enough. Always cut the longest one that needs it.
                         float ab=Coarse(p,q)?V.DistanceSquared(p,q):0,bc=Coarse(q,r)?V.DistanceSquared(q,r):0,ca=Coarse(r,p)?V.DistanceSquared(r,p):0;
-                        if(ab==0 && bc==0 && ca==0 || s.Points.Count>most){done.Add(a);done.Add(b);done.Add(c);}
+                        if(s.Points.Count>most){done.Add(a);done.Add(b);done.Add(c);}
+                        else if(ab==0 && bc==0 && ca==0 && Covers(p,q,r,out float x,out float y,out float z))
+                        {
+                            int m=Inside(a,b,c,x,y,z); // No edge is touched, so the triangle next to it still fits.
+                            open.Push((a,b,m));open.Push((b,c,m));open.Push((c,a,m));
+                        }
+                        else if(ab==0 && bc==0 && ca==0){done.Add(a);done.Add(b);done.Add(c);}
                         else if(ab>=bc && ab>=ca){int m=Middle(a,b);open.Push((a,m,c));open.Push((m,b,c));}
                         else if(bc>=ca){int m=Middle(b,c);open.Push((b,m,a));open.Push((m,c,a));}
                         else{int m=Middle(c,a);open.Push((c,m,b));open.Push((m,a,b));}

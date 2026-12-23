@@ -40,7 +40,8 @@ namespace Minnow
         readonly Mesh[] whole;                          // Their undamaged meshes.
         readonly Material scar;                         // Null when the prefab is older than the dents.
         readonly List<Object> made=new List<Object>();  // Meshes, pictures, materials and objects of the dents on screen.
-        HullHit[] shown=Array.Empty<HullHit>();         // Hits on screen, or being worked on.
+        HullHit[] shown=Array.Empty<HullHit>();         // Hits that should be on screen.
+        HullHit[] worked;                               // Hits of the newest job. The same array as shown when it is still wanted.
         Task<Result> job;                               // Work in progress. Null when idle.
 
         // model: parent of the ship prefab's copy, in model metres.
@@ -54,21 +55,10 @@ namespace Minnow
             scar=holder?holder.sharedMaterial:null;
             if(!scar)Debug.LogWarning("The Northbound's model is too old to show hull damage. Generate her walkable ship again.");
         }
-        public bool Busy=>job!=null;
-        public int Count=>made.Count==0?0:shown.Length; // Dents on screen.
-
         // Every frame. blows: what to show, or null for an undamaged ship.
         public void Show(HullBlows blows)
         {
             if(!scar)return;
-            if(job!=null)
-            {
-                if(!job.IsCompleted)return;
-                var done=job;job=null;
-                Restore();
-                if(done.IsFaulted)Debug.LogException(done.Exception); // She stays undamaged until the next hit.
-                else Place(done.Result);
-            }
             int count=blows?.Hits.Count??0;             // Hits wanted.
             bool same=count==shown.Length;
             for(int i=0;i<count && same;i++)
@@ -76,9 +66,17 @@ namespace Minnow
                 HullHit a=blows.Hits[i],b=shown[i];
                 same=a.Point==b.Point && a.Push==b.Push && a.Energy==b.Energy;
             }
-            if(same)return;
-            shown=count==0?Array.Empty<HullHit>():blows.Hits.ToArray();
-            if(count==0){Restore();return;}
+            if(!same)shown=count==0?Array.Empty<HullHit>():blows.Hits.ToArray();
+            if(!same && count==0)Restore();             // Whole again at once, even while a job runs.
+            if(job!=null)
+            {
+                if(!job.IsCompleted)return;
+                var done=job;job=null;
+                if(done.IsFaulted)Debug.LogException(done.Exception); // Her look stays as it is until the next hit.
+                else if(worked==shown){Restore();Place(done.Result);} // Otherwise nobody wants it any more.
+            }
+            if(count==0 || worked==shown)return;
+            worked=shown;
             var raws=new List<Raw>();                   // Undamaged meshes near any hit.
             for(int i=0;i<parts.Length;i++)
             {
@@ -104,13 +102,7 @@ namespace Minnow
                 foreach(var u in r.Uv)s.Uv.Add(new V2(u.x,u.y));
                 return s;
             });
-            var dents=new List<HullDent>();
-            foreach(var hit in hits)
-            {
-                var dent=new HullDent(hit,skins);
-                foreach(var s in skins)dent.Apply(s);
-                dents.Add(dent);
-            }
+            var dents=HullDent.Bend(hits,skins);
             var made=new Result();
             for(int i=0;i<skins.Count;i++)made.Skins.Add(Pack(skins[i],raws[i].Part));
             foreach(var dent in dents)

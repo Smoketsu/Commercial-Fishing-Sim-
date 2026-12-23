@@ -60,9 +60,23 @@ namespace Minnow
             yield return Until(2);
             Debug.Log("Hull damage: longest frame with two dents "+(worst*1000).ToString("0")+" ms");
 
-            // A new trial starts with a whole ship.
+            // As many as she keeps, all rebuilt and placed together.
+            for(int i=0;i<10;i++)Assert.That(watch.Strike(new HullHit(new V(i%2==0?4.6f:-4.6f,-.4f,-10.5f+i*2.6f),i%2==0?-V.UnitX:V.UnitX,1.5e6f)),Is.True);
+            Assert.That(watch.Blows.Hits.Count,Is.EqualTo(HullBlows.Most));
+            yield return Until(HullBlows.Most);
+            Debug.Log("Hull damage: longest frame with "+HullBlows.Most+" dents "+(worst*1000).ToString("0")+" ms");
+
+            // A new trial starts with a whole ship at once, and a dent still being worked on never appears.
+            Assert.That(watch.Strike(new HullHit(new V(4.6f,-.4f,3),-V.UnitX,1.5e6f)),Is.True);
+            yield return null;
+            yield return null;
             typeof(SeaTrial).GetMethod("ResetTrial",Hidden).Invoke(trial,null);
-            yield return Until(0);
+            yield return null;
+            yield return null;
+            Assert.That(Scars(),Is.Zero,"old dents after a reset");
+            Assert.That(Bent(),Is.Zero);
+            yield return new WaitForSecondsRealtime(3);
+            Assert.That(Scars(),Is.Zero,"a late dent after a reset");
             Assert.That(Bent(),Is.Zero);
         }
         [UnityTearDown]

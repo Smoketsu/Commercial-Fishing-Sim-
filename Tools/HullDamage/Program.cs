@@ -9,6 +9,7 @@ using V2=System.Numerics.Vector2;
 
 // Dents the Northbound's own meshes with the game's code, for picture.py to draw.
 // usage: HullDamage MESHES OUT KNOTS-OR-SPOT...
+//        HullDamage MESHES grid    strikes weakly all over the hull and checks that each dent shows where it struck
 // MESHES: folder written by "picture.py export". OUT: gets one folder for each word. A number strikes the starboard bow at that many knots. A spot from the list below takes 1.5 MJ.
 string from=args[0],to=args[1];
 const float knot=.5144f;                  // Metres a second.
@@ -24,6 +25,7 @@ var spots=new Dictionary<string,(V at,V push)>{
     {"keel",(new V(0,-4.2f,8),new V(0,.4f,-1))},{"bilge",(new V(3.8f,-3.6f,0),new V(-.3f,.6f,-1))}};
 
 HullSkin[] Load()=>Directory.GetFiles(from,"*.skin").OrderBy(f=>f,StringComparer.Ordinal).Select(Read).ToArray();
+if(to=="grid"){Grid();return;}
 new HullDent(HullHit.From(strike,new V(0,0,-1),outward,mass),Load()); // Warm up, so the first time below is honest.
 foreach(string word in args.Skip(2))
 {
@@ -50,6 +52,66 @@ foreach(string word in args.Skip(2))
         $"   ms: find {find:F1}, bend {bend-find:F1}, scar {cut-bend:F1}, picture {paint-cut:F1}");
 }
 
+// Weak hits every 0.7 m along the hull, from each side, ahead, astern and below. Throws when one leaves no dent where it struck.
+void Grid()
+{
+    const float energy=110000;               // Joules, just over HullBlows.Least.
+    var whole=Load();
+    var rays=new List<(V from,V way)>();      // Where each thing comes from, and which way it goes.
+    for(float z=-16.5f;z<17;z+=.7f)
+    {
+        for(float y=-3.5f;y<.2f;y+=.4f){rays.Add((new V(9,y,z),-V.UnitX));rays.Add((new V(-9,y,z),V.UnitX));}
+        for(float x=-3.9f;x<4;x+=.6f)rays.Add((new V(x,-9,z),V.UnitY));
+    }
+    for(float x=-3.9f;x<4;x+=.6f)for(float y=-3.5f;y<.2f;y+=.4f){rays.Add((new V(x,y,22),-V.UnitZ));rays.Add((new V(x,y,-22),V.UnitZ));}
+    var bad=new System.Collections.Concurrent.ConcurrentBag<string>();
+    int struck=0;float farthest=0,weakest=9;  // Rays that met the hull, largest gap from hit to dent in metres, and least depth against the wanted one.
+    var guard=new object();
+    System.Threading.Tasks.Parallel.ForEach(rays,ray=>
+    {
+        float far=First(whole,ray.from,ray.way); // Metres to the hull.
+        var at=ray.from+ray.way*far;
+        if(far>20 || V.Dot(at,ray.way)>0)return; // Missed her, or came in through an opening and met the far side from inside.
+        // Only what lies near the hit, so that a copy is cheap.
+        var skins=whole.Select(s=>new HullSkin{Parts=s.Parts.Select(p=>
+        {
+            var near=new List<int>();
+            for(int i=0;i<p.Count;i+=3)
+            {
+                V a=s.Points[p[i]],b=s.Points[p[i+1]],c=s.Points[p[i+2]];
+                V low=V.Min(a,V.Min(b,c)),high=V.Max(a,V.Max(b,c)); // Box around the triangle.
+                if(V.Distance(at,V.Clamp(at,low,high))<3){near.Add(p[i]);near.Add(p[i+1]);near.Add(p[i+2]);}
+            }
+            return near;
+        }).ToArray()}).ToArray();
+        for(int k=0;k<whole.Length;k++){skins[k].Points.AddRange(whole[k].Points);skins[k].Normals.AddRange(whole[k].Normals);skins[k].Uv.AddRange(whole[k].Uv);}
+        var dent=HullDent.Bend(new[]{new HullHit(at,ray.way,energy)},skins)[0];
+        float gap=V.Distance(dent.Middle,at);
+        // The tyres stand 0.32 m off her side, so a hit on one is that far from its dent.
+        // How far the plate at the middle of the dent went in, seen straight from outside.
+        float deep=(First(skins,dent.Middle+dent.Out,-dent.Out)-First(whole,dent.Middle+dent.Out,-dent.Out))/dent.Depth;
+        lock(guard){struck++;farthest=Math.Max(farthest,gap);weakest=Math.Min(weakest,deep);}
+        if(gap>.35f || deep<.5f)bad.Add($"{at} pushed {ray.way}: dent {gap:F2} m away at {dent.Middle}, out {dent.Out}, {deep*100:F0}% of its depth");
+    });
+    Console.WriteLine($"{struck} weak hits. Farthest dent {farthest:F2} m from its hit, shallowest {weakest*100:F0}% of its depth, {bad.Count} bad");
+    foreach(var line in bad.OrderBy(l=>l,StringComparer.Ordinal).Take(40))Console.WriteLine("  "+line);
+    if(struck==0 || bad.Count>0)Environment.ExitCode=1;
+}
+// Metres along a ray to the first triangle, or 1000 when it meets none. way: one metre long.
+static float First(HullSkin[] skins,V from,V way)
+{
+    float best=1000;
+    foreach(var s in skins)foreach(var part in s.Parts)for(int i=0;i<part.Count;i+=3)
+    {
+        V a=s.Points[part[i]],e=s.Points[part[i+1]]-a,f=s.Points[part[i+2]]-a,h=V.Cross(way,f); // One corner and the two sides from it.
+        float d=V.Dot(e,h);
+        if(Math.Abs(d)<1e-9f)continue;
+        V o=from-a,q=V.Cross(o,e);
+        float u=V.Dot(o,h)/d,v=V.Dot(way,q)/d,t=V.Dot(f,q)/d; // Place in the triangle, and metres along the ray.
+        if(u>=0 && v>=0 && u+v<=1 && t>0 && t<best)best=t;
+    }
+    return best;
+}
 static HullSkin Read(string file)
 {
     using var r=new BinaryReader(File.OpenRead(file));

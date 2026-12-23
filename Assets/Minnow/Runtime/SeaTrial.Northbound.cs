@@ -99,7 +99,6 @@ namespace Minnow
         void ShowCrab(Sailor self,bool below)
         {
             var s=Crab;
-            view.ShowDents(Blows);
             view.ShowNorthbound(s,!net.IsServer,display,self,Me,below,ocean);
             if(s==null){if(netWinch)netWinch.Stop();return;}
             ShipWinch(s.Winding,NorthboundHull.Brake.U()+Vector3.up);

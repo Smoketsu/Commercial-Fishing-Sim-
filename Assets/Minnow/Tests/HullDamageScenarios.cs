@@ -110,6 +110,18 @@ namespace Minnow
                 Check(ship.Points.Any(p=>V.Dot(p-dent.Middle,outward)<-.25f && V.Distance(p,dent.Middle)<1),"No dent at "+outward);
             }
 
+            // Weak hits, 19 cm deep. The second lies beside an old dent, the third in the middle of a plate far larger than itself.
+            foreach(var hits in new[]{
+                new[]{new HullHit(new V(4.5f,-.5f,0),new V(-.8f,0,.6f),3040000),new HullHit(new V(4.5f,-.5f,1.65f),push,273600)},
+                new[]{new HullHit(new V(4.5f,-1.06f,6),push,273600)}})
+            {
+                var ship=Box();
+                var last=HullDent.Bend(hits,new[]{ship}).Last(); // The weak one.
+                var at=hits.Last().Point;
+                Check(V.Distance(last.Middle,at)<.05f,"Dent is "+V.Distance(last.Middle,at)+" m from the hit");
+                Check(ship.Points.Any(p=>p.X<4.5f-.8f*last.Depth && p.X>3 && System.Math.Abs(p.Y-at.Y)<.3f && System.Math.Abs(p.Z-at.Z)<.3f),"No dent at "+at);
+            }
+
             // Running aground at speed dents the bottom of the Northbound, and of no other boat yet.
             foreach(var boat in new[]{Boat.Northbound,Boat.TinMinnow})
             {

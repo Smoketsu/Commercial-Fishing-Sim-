@@ -33,4 +33,6 @@ Needs .NET 8, NumPy and Blender's Python package (`pip install bpy`).
 
 A number is a speed in knots into an iceberg at the starboard bow. These words strike another place with 1.5 MJ: `stem`, `port-bow`, `starboard`, `port-aft`, `quarter`, `stern`, `keel`, `bilge`.
 
+To check a weak hit on every part of the hull, run `dotnet run -c Release --project Tools/HullDamage -- SKINS grid`. It names each place where no dent shows, or where it lies more than 0.35 m from the hit.
+
 Views are `wide`, `near`, `low`, `deck` and `along` for the bow, `side` for `starboard`, `stern` for `stern` and `under` for `keel`. Check the rules with `dotnet run -c Release --project Tools/Checks -- only Hull`.

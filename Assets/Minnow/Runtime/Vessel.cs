@@ -79,7 +79,7 @@ namespace Minnow
         {
             if (!body.isKinematic) {body.linearVelocity=Vector3.zero;body.angularVelocity=Vector3.zero;}
             Encounter.Clear();
-            PropWet=1;
+            PropWet=1;struckAt=-10;
             body.isKinematic=!host;
             body.position=new Vector3(0,FloatHeight,0);body.rotation=Quaternion.identity;
             body.maxAngularVelocity=1.65f;
