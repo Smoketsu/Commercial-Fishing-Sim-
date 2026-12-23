@@ -333,6 +333,9 @@ def tube(path, radius, name, coat, sides=8, closed=False, lump=0.0, squash=1.0, 
 # ---------------------------------------------------------------- old softwood
 
 STRAPS = (-.42, .42)
+dice = random.Random(23)
+BOLTS = [(x + dice.uniform(-.006, .006), y + dice.uniform(-.004, .004), dice.uniform(-.35, .35), dice.uniform(.05, .13), dice.uniform(.05, .15), dice.uniform(.55, 1))
+         for y in STRAPS for x in (-.322, -.232, -.130, -.040, .055, .145, .243, .328)]      # place, turn, rust before and behind
 
 
 def timber(c, seed, centre, knots=(), across=False, under=False):
@@ -374,6 +377,10 @@ def timber(c, seed, centre, knots=(), across=False, under=False):
         rust = m if rust is None else rust.high(m)
     if under:
         rust = rust * .55
+    else:                                                      # each bolt weeps its own streak along the grain
+        weep = p.lines([((x, y - a, 0), (x, y + b, 0), .015, k) for x, y, _, a, b, k in BOLTS if abs(x - centre) < .14], wobble)
+        weep = weep * (band * .6 + fibre * .4).smooth(.30, .56)
+        rust = rust.high((weep * 1.5).low(1.0))
     colour = p.mix(rust * .74, colour, p.mix(fibre.smooth(.4, .62), (.092, .034, .013), (.215, .092, .036)))
     # splits
     ck = (p.noise(.021, 2, .5, lean(.022), bend=.2) - .5).op("ABSOLUTE")
@@ -390,11 +397,13 @@ def timber(c, seed, centre, knots=(), across=False, under=False):
     colour = p.mix(soak * .60, colour, (.040, .034, .024))
     slime = low * (mid * .55 + broad * .3 + fine * .15).smooth(.44, .60)
     colour = p.mix(slime * .72, colour, p.mix(fine.smooth(.4, .6), (.022, .038, .010), (.070, .098, .026)))
-    worn = p.lines(c.edges, wobble) * (mid * .6 + fine * .4).smooth(.40, .56)
+    worn = p.lines(c.edges, wobble) * (mid * .6 + fine * .4).smooth(.40, .56) * (broad * .5 + band * .5).smooth(.40, .56)
+    dent = p.lines(c.knocks, wobble)
+    colour = p.mix(dent.smooth(.1, .8) * .5, colour, (.060, .042, .026))
     colour = p.mix((worn * 3.0).low(1.0) * .5, colour, (.36, .30, .215))
     rough = .82 - walk * .30 - paint * .10 + (fine - .5) * .16 - soak * .26 - slime * .12 + late * -.05
     proud = 1.0 - walk * .65
-    height = (late * .0008 + fibre * .0008 + band * .0010) * proud + mid * .0010 - split * .0022 + paint * .00015 - knot * .0004
+    height = (late * .0008 + fibre * .0008 + band * .0010) * proud + mid * .0010 - split * .0022 + paint * .00015 - knot * .0004 - dent * .0030
     weathered(p, Coat("Plain"), colour, p.x * 0.0, rough, height, wobble, .8)
 
 
@@ -436,13 +445,27 @@ def plank(k, left, right, coat, cut):
     for i in range(1, n - 2):
         for j in (0, 1, 4, 5):
             coat.edge(pts[i * 8 + j], pts[i * 8 + 8 + j], .007 * rnd.uniform(.6, 1.6), rnd.choice((.15, .35, .6, .9)))
-    coat.edge(pts[8], pts[9], .012, .8)
+    # the front edge is rubbed only where a rope ran over it and boots catch it
+    for x0, x1, wide, how in RUBBED:
+        a, b = max(x0, left + .004), min(x1, right - .004)
+        if b - a > .008:
+            coat.edge((a, front + rnd.uniform(.004, .010), -.003), (b, front + rnd.uniform(.004, .016), -.002), wide, how)
     return build(pts, faces, f"Board{k}", coat, angle=62, cut=cut)
 
 
+RUBBED = ((-.335, -.300, .010, .5), (-.215, -.120, .024, 1.0), (-.150, -.128, .034, .9), (.012, .034, .009, .45), (.118, .176, .017, .9), (.300, .318, .012, .6))
 cups = [(-.274, -.532, .4), (.288, .530, 2.3)]
+
+
+def splinter(x, wide, length, deep, lean):
+    """Tool for a sliver of wood that broke off the front edge: wide and deep in front, running out to a point."""
+    f = -LONG / 2 - .012
+    pts = [(x - wide * .5, f, -deep * .75), (x + wide * .45, f, -deep), (x + wide * .62, f, .012), (x - wide * .60, f, .012),
+           (x + lean, f + length, .0010), (x + lean + wide * .15, f + length * .8, .012)]
+    return build(pts, [(0, 1, 2, 3), (0, 4, 1), (1, 4, 5), (1, 5, 2), (2, 5, 3), (3, 5, 4), (3, 4, 0)], "Tool", blank, soft=False)
 left = -WIDE / 2
 blank = Coat("Tool")
+BROKEN = ((), ((-.142, .017, .088, .017, .004), (-.071, .008, .046, .010, -.002)), ((.047, .010, .060, .012, .003), (.134, .024, .110, .020, -.006)), ((.236, .012, .070, .014, .002),))
 for k, w in enumerate(widths):
     right = left + w if k < 3 else WIDE / 2
     c = Coat(f"Board{k}")
@@ -451,7 +474,10 @@ for k, w in enumerate(widths):
         tool = [prism(disc(.0465, 18, x, y), -.0215, .05, "Z", "Tool", blank, soft=False)]
     else:
         tool = []
+    tool += [splinter(*b) for b in BROKEN[k]]
     plank(k, left, right, c, tool)
+    for _ in range(4):                                         # dents along the front
+        c.knock((rnd.uniform(left + .02, right - .02), -.625 + rnd.uniform(.004, .05), 0), rnd.uniform(.006, .013), rnd.uniform(.5, 1))
     c.scale((rnd.uniform(left, right), rnd.choice((-.3, .3, -.5)), 0), .16)
     knots = [((left + w * rnd.uniform(.25, .75), y, 0), rnd.uniform(.008, .013)) for y in ((-.17,), (.31, -.29), (.12,), (-.33, .24))[k]]
     timber(c, 3.1 + 11.7 * k, (left + right) / 2 + (.03, -.05, .015, .06)[k], knots)
@@ -479,18 +505,21 @@ for s, y in enumerate(STRAPS):                                 # hammered flat b
         iron.edge(pts[i * 6 + 3], pts[i * 6 + 9], .005, rnd.choice((.05, .15, .3)))
     faces += [tuple(range(6))[::-1], tuple(range(n * 6 - 6, n * 6))]
     build(pts, faces, f"Strap{s}", iron, angle=50)
-    for m, x in enumerate((-.322, -.232, -.130, -.040, .055, .145, .243, .328)):
-        x, q, r = x + rnd.uniform(-.006, .006), y + rnd.uniform(-.005, .005), rnd.uniform(.0098, .0118)
-        top = rnd.uniform(.0072, .0080)
-        pts = [(x + r * f * math.cos(math.tau * i / 10), q + r * f * math.sin(math.tau * i / 10), z)
-               for f, z in ((1.0, .0042), (.86, top * .86), (.45, top)) for i in range(10)]
-        faces = [(a * 10 + i, a * 10 + (i + 1) % 10, a * 10 + 10 + (i + 1) % 10, a * 10 + 10 + i) for a in (0, 1) for i in range(10)]
-        faces.append(tuple(range(20, 30)))
-        build(pts, faces, f"Bolt{s}{m}", iron, angle=70)
-        iron.knock((x, q, top), .008, .12)
-        if m % 2 == 0:                                         # the nut below
-            prism([(x + .0105 * math.cos(math.tau * i / 6 + m), q + .0105 * math.sin(math.tau * i / 6 + m)) for i in range(6)],
-                  -.0915, -.0825, "Z", f"Nut{s}{m}", iron)
+heads = Coat("Bolts")                                          # domed carriage bolts on square washers
+for m, (x, q, turn, *_) in enumerate(BOLTS):
+    r, h = .0136 * dice.uniform(.96, 1.04), .0168 * dice.uniform(.95, 1.04)
+    top = dice.uniform(.0114, .0120)
+    box((h * 2, h * 2, .0034), (x, q, .0055), f"Washer{m}", iron, Matrix.Rotation(turn, 4, "Z"))
+    pts = [(x + r * f * math.cos(math.tau * i / 10), q + r * f * math.sin(math.tau * i / 10), z)
+           for f, z in ((1.0, .0070), (.95, .0088), (.68, top - .0009), (.32, top)) for i in range(10)]
+    faces = [(a * 10 + i, a * 10 + (i + 1) % 10, a * 10 + 10 + (i + 1) % 10, a * 10 + 10 + i) for a in range(3) for i in range(10)]
+    faces.append(tuple(range(30, 40)))
+    build(pts, faces, f"Bolt{m}", heads, angle=75)
+    heads.edge((x - .003, q, top), (x + .003, q + .002, top), .0085, .30)
+    iron.knock((x, q, .005), .024, .20)
+    if m % 2 == 0:                                             # the nut below
+        prism([(x + .0105 * math.cos(math.tau * i / 6 + m), q + .0105 * math.sin(math.tau * i / 6 + m)) for i in range(6)],
+              -.0915, -.0825, "Z", f"Nut{m}", iron)
 
 for s, (x, y, turn) in enumerate(cups):                        # sunk iron dish with a ring lying in it
     rows, m = ((.0545, .0001), (.0532, .0019), (.0470, .0016), (.0440, -.0045), (.0415, -.0165)), 18
@@ -507,4 +536,5 @@ for s, (x, y, turn) in enumerate(cups):                        # sunk iron dish 
     tube([(bx - dy * a, by + dx * a, z) for a, z in ((-.009, -.018), (-.009, -.006), (-.004, -.0008), (.004, -.0008), (.009, -.006), (.009, -.018))],
          .0033, f"Staple{s}", iron, sides=6)
     iron.edge((x - dx * .034, y - dy * .034, 0), (x - dx * .030, y - dy * .030, 0), .02, .5)
+zinc(heads, 47, (.350, .325, .290), (.170, .140, .115), rust=1.5, gloss=.06)
 zinc(iron, 41, (.215, .200, .185), (.070, .060, .054), rust=4.2, gloss=.0)
