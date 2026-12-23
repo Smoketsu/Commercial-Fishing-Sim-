@@ -182,12 +182,17 @@ namespace Minnow
         public void CompareStormPresentation(bool legacy)
         {
             LegacyStormPresentation=legacy;
-            float amount=front;
-            front=-1;
+            Relight();
+        }
+        #endif
+        /// <summary>Writes the light of the present weather again, after something else has had the sun.</summary>
+        public void Relight()
+        {
+            if(!sun || !sky || Weather<0)return;    // Below 0, no weather has been set yet, and setting it lights the sea.
+            float amount=front;front=-1;            // How far a storm front has come, 0 to 1, or -1 without one.
             if(amount<0)SetLighting(Weather);
             else Front(amount);
         }
-        #endif
         void Illuminate(float skyEV,float intensity)
         {
             var profile=sky.profile;

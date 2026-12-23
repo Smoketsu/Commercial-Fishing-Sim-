@@ -43,6 +43,14 @@ namespace Minnow
             Assert.That(trial.inlet.enabled,Is.False,"the menu has its own view, so the inlet rests");
             var sun=trial.ocean.sun;
             Assert.That(-sun.transform.forward.y,Is.InRange(.05f,.2f),"a low sun");
+            // Weather that changes behind the menu must not show there, and must be there when the menu goes.
+            trial.ocean.Set(0,1,1);
+            yield return null;yield return null;
+            Assert.That(sun.intensity,Is.EqualTo(22000).Within(1),"the menu keeps its own light");
+            scene.Hide();
+            Assert.That(sun.intensity,Is.EqualTo(30000).Within(1),"the light of a cloudy day");
+            trial.ocean.Set(0,1,0);
+            yield return null;yield return null;
             yield return Picture("Home");
             // The shark comes only now and then, so call it.
             typeof(MenuScene).GetField("passAt",Private).SetValue(scene,Time.time-5);
