@@ -286,6 +286,13 @@ namespace Minnow
             if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
                 SeaTrial.Active.ReadVices(image);
         }
+        // The engine's tuning, at each change of hands, ten times a second while somebody is at it, and else once. Each one is complete.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void TuneRpc(TuneImage image,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadTuning(image);
+        }
         // A lookout clicked on birds. school: which of the drawn ones. epoch: trial the player sees.
         [Rpc(SendTo.Server,RequireOwnership=true)]
         public void SpotRpc(byte school,int epoch,RpcParams info=default)
