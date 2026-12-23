@@ -6,7 +6,7 @@ namespace Minnow
     public sealed partial class SeaTrial
     {
         EngineeringKit service,patchTemplate;
-        readonly Transform[] plates=new Transform[2],locks=new Transform[2];
+        readonly Transform[] plates=new Transform[2];
         readonly LineRenderer[] rivulets=new LineRenderer[2];
         int priorHoles,closedSeams;
         // Where the repair plate sits on the hull wall, deck metres. side: 1 port, 2 starboard.
@@ -43,14 +43,9 @@ namespace Minnow
                     rivulets[i].startWidth=.069f+.011f*Mathf.Sin(display.Tick*.14f);
                     rivulets[i].endWidth=.022f;
                 }
-                float progress=(closedSeams&bit)!=0?1:0;
-                for(int slot=0;slot<6;slot++)
-                {
-                    var actor=display.At(slot);
-                    if(actor.Id!=0 && actor.Repair>0 && Danger.Nearby(actor.Pos)==bit)
-                        progress=Mathf.Max(progress,actor.Repair/(float)Danger.Seal);
-                }
-                if(progress>0 && !plates[i])
+                bool done=(closedSeams&bit)!=0;         // Sealed earlier on this trip.
+                int plate=display.Panel.Plate(bit);     // Its bolts, see Plate.
+                if((done || plate!=0) && !plates[i])
                 {
                     if(patchTemplate==null)
                     {
@@ -58,18 +53,15 @@ namespace Minnow
                         patchTemplate.Root.gameObject.SetActive(false);
                     }
                     plates[i]=Instantiate(patchTemplate.Root,view.hull,false);
-                    locks[i]=plates[i].Find("clamp");
                 }
                 if(!plates[i])continue;
-                var plate=plates[i];plate.gameObject.SetActive(progress>0);
-                plate.localRotation=Quaternion.Euler(0,sign*90,0);
-                plate.localPosition=SeamPlate(bit)+Vector3.down*(.39f*Mathf.Clamp01(1-progress*3));
-                locks[i].localRotation=Quaternion.Euler(0,0,90*(1-progress));
+                plates[i].gameObject.SetActive(done || plate!=0);
+                if(done || plate!=0)PlateView(bit,plate,done);else hung[i]=0;
             }
         }
         void ResetSeams()
         {
-            priorHoles=closedSeams=0;
+            priorHoles=closedSeams=0;hung[0]=hung[1]=0;
             for(int i=0;i<2;i++)
             {
                 if(rivulets[i])rivulets[i].enabled=false;
@@ -106,9 +98,7 @@ namespace Minnow
             if(open)
             {
                 service.Dial("HEAT",p.Heat*.01f);service.Dial("WATER",b.Points*.01f);
-                service.Show("weed",p.Blocked!=0);service.Show("flow",p.Blocked==0);
-                service["weed"].localScale=Vector3.one*(1-.0075f*p.Clear);
-                service["weed"].localRotation=Quaternion.Euler(0,0,p.Clear*3);
+                StrainerView(p);service.Show("flow",p.Blocked==0);
                 service["flow"].localRotation=Quaternion.Euler(0,0,display.Tick*6);
                 service.Show("hot",p.Blocked!=0);service.Show("port",b.Open(1));
                 service.Show("star",b.Open(2));service.Show("pump",b.Pump!=0);
@@ -151,23 +141,25 @@ namespace Minnow
             if(s.Mode!=Mode.Deck || !presenceActive || exterior || menu || s.Holding || s.Partner!=0 ||
                 display.Fishing.Busy(Me) || display.Line.User==Me || display.Box.Owner==Me || view.fish.hands.gameObject.activeInHierarchy)return false;
             var actor=display.Get(Me);var panel=display.Panel;
-            bool seal=actor.Repair>0;
-            bool clean=panel.Clear>0 && panel.Engineer>0 && display.At(panel.Engineer-1).Id==Me;
-            float u=seal?actor.Repair/(float)Danger.Seal:clean?panel.Clear*.01f:(Time.unscaledTime-stroke)*1.7f;
+            int side=SealSide(actor);
+            bool lean=side!=0 && panel.Plate(side)!=0 && actor.Braced!=0;             // Both palms on the plate.
+            bool seal=lean || side!=0 && actor.Repair>0 && aimedBolt>=0 && plates[side-1]; // Or one on the wrench.
+            bool clean=clearing;
+            // u: how far the reach has gone. Working hands are always all the way there.
+            float u=seal||clean?1:(Time.unscaledTime-stroke)*1.7f;
             if(!seal&&!clean&&(!Powered || u>1 || fixtures[strokeStation]==null))return false;
             Vector3 end;
             if(seal)
             {
-                int side=Danger.Nearby(actor.Pos);if(side==0)return false;
-                end=view.hull.TransformPoint(SeamPlate(side));
+                end=lean?view.hull.TransformPoint(SeamPlate(side)):plates[side-1].Find("wrench").TransformPoint(.17f,0,-.02f);
             }
-            else if(clean)end=service.Root.TransformPoint(0,.026f,-.055f);
+            else if(clean)end=service["hook"].TransformPoint(0,0,-.1f);
             else end=fixtures[strokeStation].Root.TransformPoint(ButtonPoint(strokeStation,lastPress));
             var eye=eyes.transform.position;
             if(Vector3.Dot(eyes.transform.forward,(end-eye).normalized)<.38f)return false;
             var rotation=display.Hull.Rotation.U()*Quaternion.Euler(0,yaw,0);
             armRenderer.enabled=true;armRenderer.transform.SetPositionAndRotation(eye,rotation);
-            EngineeringMotion.Reach(oilskins,(Quaternion.Inverse(rotation)*(end-eye)).N(),u,seal,clean);
+            EngineeringMotion.Reach(oilskins,(Quaternion.Inverse(rotation)*(end-eye)).N(),u,seal,clean,lean,(hook/Weed.Steps-.5f)*2);
             UploadSleeves(localArms,ref rigBuilt);return true;
         }
     }

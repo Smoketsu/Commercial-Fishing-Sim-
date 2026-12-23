@@ -34,7 +34,7 @@ namespace Minnow
         public V Entry;          // Where the launch came from, and leaves to.
 
         // Where the line is made fast aboard, and where the hand stands to do it. Deck metres.
-        public V Cleat=>Stern!=0?Deck.Pick(new V(0,.45f,-5.7f),new V(0,.9f,-9),new V(0,.9f,-16.7f)):Deck.Pick(Recovery.Bow,new V(0,1.5f,9.4f),new V(0,2.9f,16.4f));
+        public V Cleat=>Stern!=0?Deck.Pick(new V(0,.45f,-5.7f),new V(0,.9f,-9),new V(0,.9f,-16.7f)):Recovery.Bow;
         // Where the pull acts on the hull, deck metres. Level with the Northbound's middle of mass, because at her high cleat it capsizes her.
         public V Grip=>new V(Cleat.X,Deck.Pick(Cleat.Y,Cleat.Y,-1.1f),Cleat.Z);
         public V Stand=>Stern!=0?Deck.Pick(new V(0,0,-5),new V(0,0,-8.4f),new V(0,0,-16)):Deck.Pick(new V(0,.82f,5.9f),new V(0,1.43f,8.6f),new V(0,NorthboundHull.Fore,15.4f));
@@ -94,7 +94,7 @@ namespace Minnow
         }
 
         // Half width of the boat's hull at deck level, metres. z: deck metres along her.
-        static float Side(float z)
+        public static float Side(float z)
         {
             if(Deck.Big)return (Deck.Boat==Boat.Northbound?NorthboundHull.HalfBeam(z):HeronHull.HalfBeam(z))-.32f; // They add .32 for a swimmer.
             float q=Math.Clamp((z-5.35f)/2.04f,0,1);       // 0 at the shoulder, 1 at the stem.

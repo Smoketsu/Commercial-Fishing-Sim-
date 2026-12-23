@@ -12,12 +12,21 @@ namespace Minnow.Editor
     public sealed class AstraModels : AssetPostprocessor
     {
         const string Source="Assets/Minnow/Art/Astra/";          // one folder per model, written by astra.py
+        const string Backdrop="Assets/Minnow/Art/Menu/Backdrop.png"; // the main menu's far view, painted by Tools/Menu/backdrop.py
         const string Output=TrialBuilder.Dir+"/Astra";           // generated materials and prefabs, not in git
 
         void OnPreprocessTexture()
         {
-            if(!assetPath.StartsWith(Source))return;
             var importer=(TextureImporter)assetImporter;         // settings of the map being imported
+            if(assetPath==Backdrop)
+            {
+                importer.alphaSource=TextureImporterAlphaSource.FromInput;  // 1 on the land, for the cut-out
+                importer.wrapMode=TextureWrapMode.Clamp;
+                importer.textureCompression=TextureImporterCompression.CompressedHQ; // keeps the sky free of steps
+                importer.maxTextureSize=4096;
+                return;
+            }
+            if(!assetPath.StartsWith(Source))return;
             bool normal=assetPath.EndsWith("-Normal.png");       // tangent-space bumps
             bool mask=assetPath.EndsWith("-Mask.png");           // metallic, occlusion, unused, smoothness
             importer.textureType=normal?TextureImporterType.NormalMap:TextureImporterType.Default;

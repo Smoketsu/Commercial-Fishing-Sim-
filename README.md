@@ -15,15 +15,17 @@ A co-op commercial fishing game for one to six players on Windows, made in Unity
 1. Download the zip from [Releases](https://github.com/Smoketsu/Commercial-Fishing-Sim-/releases). **All trials** has everything in one menu. **Tin Minnow** has only the company game and its practice modes. These builds can be older than the code here, so check the notes on each one.
 2. Back up your company saves if you have any. An older build cannot open a save written by a newer one. Saves are in the `Payday` folder of the game's data folder, under `%USERPROFILE%\AppData\LocalLow`.
 3. Extract the whole folder and run `Minnow.exe`.
-4. To play together, everyone uses the same build and picks the same trial. The host allows the game through Windows Firewall on private networks. Guests type the host's local IPv4 address and choose **Join crew**. Builds linked to Unity Cloud can use a [join code](Docs/Online-Play.md) over the internet instead.
+4. To play together, everyone uses the same build and picks the same trial. The host allows the game through Windows Firewall on private networks. Guests choose **Join a crew** and type the host's local IPv4 address. Builds linked to Unity Cloud can use a [join code](Docs/Online-Play.md) over the internet instead.
 
 There is no password or invitation check on a direct connection. Use a network you trust and keep the port off the public internet.
 
-In the all-trials build, press Left Ctrl + Left Shift + M twice to go back to the menu. This restarts the program, and a host doing it ends the session for everyone.
+From another practice deck, press Left Ctrl + Left Shift + M twice to go back to the main menu. This restarts the program, and a host doing it ends the session for everyone.
 
 ## Your first trip
 
-**Alone.** Choose **Practice / Original fixed schools**. You start at the fish and nothing is saved.
+A card on screen tells a new crew what to do next. See [main menu, keys and the first trip](Docs/Main-Menu.md). How on-screen prompts look and are worded: [on-screen prompts](Docs/Prompts.md).
+
+**Alone.** Choose **Learn to fish**. You start at the fish and nothing is saved.
 
 1. Walk to a numbered rail and press **R** to take the rod. Face the gulls and click to cast.
 2. Click when the float dips. Hold left mouse to reel, and ease with right mouse when the fish surges. Click to swing it aboard.
@@ -32,24 +34,24 @@ In the all-trials build, press Left Ctrl + Left Shift + M twice to go back to th
 
 **With a crew.** A company needs at least two players to leave the pier.
 
-1. Enter a callsign and a save slot name. One player chooses **Host company** and the rest choose **Join crew**. Use the same slot and callsign to resume later.
-2. At the pier, choose the captain, pick a training job in the locker and turn on your microphone if you want voice. The captain signs the sales target.
-3. You have 21 minutes at sea each day, and three days to reach the first target. Look for diving gulls, or hold **N** at the chart table left of the wheel to scan.
+1. One player chooses **Start a company**, enters a name and a company name, and gives friends the join code. The rest choose **Join a crew**. Later, **Continue** opens the newest company. Always use the same name.
+2. At the pier, choose the captain, pick a training job in the locker and turn on your microphone under **Crew voice** if you want voice. The game remembers that choice. The captain signs the sales target.
+3. You have 21 minutes at sea each day, and three days to reach the first target. Look for diving gulls, or press **N** at the chart table left of the wheel to scan.
 4. Come back inside the four lamps below 2 knots and press **M** to tie up. Hold **H** until the sale confirms.
 5. The captain enters every wage, including $0, then reviews and signs. Training and gear are available again before the next day.
 6. When a contract is cleared, the captain signs one of three new ones. They differ in fish, days, weather and target, and get harder. The shop opens too, with a net, a longline kit and later the Blue Heron. See [how contracts are made](Docs/Contracts.md).
 
-More detail: [mate's guide to the chart](Docs/Navigator-Guide.md) · [reading a school and fighting a fish](Docs/FirstFish.md#reading-a-school) · [how payday works](Docs/Payday.md) · [sinking, towing and recovery](Docs/Recovery.md) · [shallow water and running aground](Docs/Shallow-Water.md)
+More detail: [the navigator](Docs/Navigator-Guide.md) · [reading a school and fighting a fish](Docs/FirstFish.md#reading-a-school) · [how payday works](Docs/Payday.md) · [sinking, towing and recovery](Docs/Recovery.md) · [shallow water and running aground](Docs/Shallow-Water.md)
 
 ## Test everything quickly
 
-**Host test company** on the start screen makes a separate company where the host can add money, fit gear, pick the day, weather and time, and sail alone. It never touches a real save. See the [test menu guide](Docs/Test-Menu.md).
+**Practice → More → Start or resume a test company** in the main menu makes a separate company where the host can add money, fit gear, pick the day, weather and time, and sail alone. It never touches a real save. See the [test menu guide](Docs/Test-Menu.md).
 
 Between trips, press **Esc** at the desk to [walk around the harbor](Docs/Harbor-1.7.md) and shop at the quay.
 
 ## Practice trials
 
-The first eight are buttons on the Tin Minnow start screen. The others each have their own scene. The menu command creates that scene in Unity. Every trial except Bell Bank can be hosted on a local network at the UDP port shown. Guests use the join button in the same trial, which for the net rig is **Join net rig**, for net fishing is **Join net fishing**, for the longline kit is **Join longline kit**, for the Blue Heron is **Join Blue Heron**, for Ice Strait is **Join**, beside its host button, and for the Northbound is **Join Northbound**.
+The first eight are in the main menu: fixed schools are **Learn to fish**, the rest are under **Practice**, and the net rig without fish is under **More**. The others each have their own scene, and a build with every trial lists them under **Practice → More**. The menu command creates that scene in Unity. Every trial except Bell Bank can be hosted on a local network at the UDP port shown. Guests open the same practice page and choose **Join a friend's practice**.
 
 | Trial | What you practice | Players | UDP port | Unity menu command, under **Minnow** |
 | --- | --- | --- | --- | --- |
@@ -73,7 +75,7 @@ The first eight are buttons on the Tin Minnow start screen. The others each have
 
 ## Controls
 
-These are for the Tin Minnow. The other trials show their own keys on screen, and their guides are linked above. The game shows a prompt when you are near something you can use.
+These are the standard keys for the Tin Minnow. Change them under **Settings → Keys**. The other trials show their own keys on screen, and their guides are linked above. The game shows a prompt when you are near something you can use.
 
 ### Moving and helm
 
@@ -82,8 +84,11 @@ These are for the Tin Minnow. The other trials show their own keys on screen, an
 | WASD, mouse | Walk or swim, look around |
 | Left Shift, Left Ctrl, Space | Sprint or swim faster, crouch, jump |
 | Hold Q | Brace in place on deck |
+| I | Take a [break](Docs/Breaks.md): beer, cigarette, or dice with the crew mate you face. Also accepts their dice offer |
 | E | Use a nearby station, take or leave the wheel, open or close the ice chest and stern hatch, climb from the water |
 | W/S, A/D at the wheel | Change throttle, which stays where you leave it and goes into reverse. Steer |
+| Hold Space at the wheel | [Hard stop](Docs/Anchor.md). The boat stops within a few seconds and the engine goes to neutral |
+| X at the wheel | Drop the [anchor](Docs/Anchor.md), or raise it. It stops the boat and holds her in place, also with nobody at the wheel |
 | C at the wheel | Toggle the outside view. The mouse orbits |
 | P at the wheel as last survivor | Hold or release the heading |
 
@@ -106,13 +111,15 @@ E also works the light switch just inside the port side of the cabin, and in pra
 
 | Input | Result |
 | --- | --- |
-| Hold N | Scan at the chart table, or watch the gauges at the wheel or open stern hatch |
+| N at the chart table | Open or close the chart and sonar |
+| Hold N | Watch the gauges at the wheel or open stern hatch |
+| At the wheel | The sonar shows bottom right. Turn it off under F1, **Sonar at the wheel** |
 | Middle mouse | Tap to mark a station or share a chart contact. Hold and drag to give an order |
-| Hold V | Talk on the crew radio, once your microphone is on |
+| Hold V | Talk on the crew radio, once your microphone is on. Without V, crew within 18 m hear you, quieter with distance. See [crew voice](Docs/Voice.md) |
 | M inside the lamps | Tie up below 2 knots, or cast off again. The clock keeps running |
 | Hold H while tied | Sell the catch and end the day. Release early to cancel |
 
-The chart needs moving schools, so it works in a company or **Moving grounds seed** practice. Hold N and press G to compare fishing banks. The [mate's guide](Docs/Navigator-Guide.md#adjust-the-trip) covers waypoints and the other chart keys.
+The chart needs moving schools, so it works in a company or **Moving grounds seed** practice. Markers set on the chart show in the world for the whole crew. The [navigator guide](Docs/Navigator-Guide.md) covers the rest.
 
 ### Rescue and damage
 
@@ -121,16 +128,17 @@ The chart needs moving schools, so it works in a company or **Moving grounds see
 | E by the orange ring | Take the ring, or grab a floating one while swimming |
 | Left click with the ring | Throw it where you look |
 | Hold left mouse by the stern rack | Reel in the ring's line |
-| G | Return the ring, let go of your tow, or drop the cargo tote |
+| G | Put down what you hold, or let go of your tow |
 | Hold E near a crew member | Grab them or stop a fall. Release E or press G to set them down |
 | Space or E while held | Break free |
 | Right click, left click while carrying | Shove, throw a lifted crew member. The host can turn pranks off |
 | P at the open stern hatch | Start or stop the bilge pump |
-| T at the open stern hatch, then hold Q + T at the leak | Take a patch, then seal the leak |
-| Hold B at the open stern hatch | Clear a blocked cooling intake |
+| T at the open stern hatch, then left click at the leak | Take a patch, then hang its plate |
+| Hold left mouse on a bolt, Q when the sea surges | [Tighten the plate over a leak](Docs/Repairs.md) |
+| B at the open stern hatch, then mouse and hold left mouse | [Turn a hook and pull weed off the cooling intake](Docs/Repairs.md) |
+| L beside a crewmate | [Rock paper scissors](Docs/Rock-Paper-Scissors.md). They press L to accept, then both press 1, 2 or 3. The winner slaps the loser off their feet. Also on the quay |
 | F near the cargo tote | Pick it up. Left click throws it |
 | O when aground | Call the rescue launch, which [tows the boat to deep water](Docs/Shallow-Water.md) |
-| T as a ghost | Point out a nearby leak or loose tote |
 | Space during a tow or return | Skip it, host only |
 
 **Try a rescue.** With the boat stopped, walk aft through the gap between the orange ladder handles, swim back to the ladder and press E. For a team rescue, take the orange ring at the starboard stern and throw it toward the swimmer, who presses E to grab it. A deckhand then holds left mouse at the rack until the swimmer climbs aboard.
@@ -166,7 +174,7 @@ This sets up the Unity project. To only play, [download a build](#play-a-ready-m
 3. Reopen the new Unity project. Wait for Package Manager and script compilation. If requested, enable the new Input System and restart. Resolve any HDRP Wizard setup warnings for the fresh template.
 4. Select **Minnow → 1  Generate and open Sea Trial**. This replaces the generated trial scene, adds it first in Build Settings, enables Water on the project's HDRP quality assets and creates the network player prefab, hull settings, volumes, materials, light, camera and boat. There are no component fields to wire manually.
 5. For an unsaved solo run, press **Play → Practice → Original fixed schools**. Walk down the center of the deck into the wheelhouse, face the console and press **E**. Use **W** for throttle and **C** to see the hull. A solo host can drive in this development scene.
-6. For a guest, stop Play Mode and use **Minnow → 2  Build Windows test player**. Start the host again. Run `Build/SeaTrial/Minnow.exe` and use **Join crew** with `127.0.0.1` for the same PC, or the host's private IPv4 address for another PC. Share that same build folder with testers. Separately generated prefabs can have different network hashes. Use a trusted LAN, UDP 7777 by default. The direct connection has no invitation check. Keep it off the public internet.
+6. For a guest, stop Play Mode and use **Minnow → 2  Build Windows test player**. Start the host again. Run `Build/SeaTrial/Minnow.exe` and use **Join a crew** with `127.0.0.1` for the same PC, or the host's private IPv4 address for another PC. Share that same build folder with testers. Separately generated prefabs can have different network hashes. Use a trusted LAN, UDP 7777 by default. The direct connection has no invitation check. Keep it off the public internet.
 
 The install script backs up the manifest and player settings in the destination, updates dependencies, enables Both if legacy-only input was selected, and copies the source. It refuses to replace an existing source folder. Keep source edits under version control. Rebuilding the trial overwrites generated scene edits. Adjust the hull settings asset or the generator for durable changes.
 
@@ -211,18 +219,18 @@ These are the names and values you are most likely to meet:
 
 | Name | Where | Meaning |
 | --- | --- | --- |
-| `Protocol` = 100 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | Network version of the company game and ordinary practice. Host and guests must match. Raise it when the layout of network data changes. |
-| `NetPracticeProtocol` = 102 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net practice. |
-| `LinePracticeProtocol` = 103 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Tin Minnow longline practice. |
-| `NetFishingProtocol` = 105 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net fishing practice. |
-| `MINNOW_COMMERCIAL` | Unity scripting define, off by default | Turns on the [commercial ledger trial](Docs/Operations/README.md). It changes `Protocol` to 101 and uses separate saves. |
-| `TestProtocol` = 104 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same as `Protocol`, for test companies. |
-| `HeronPracticeProtocol` = 106 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Blue Heron practice in the main game. |
-| `IcePracticeProtocol` = 108 | [SeaTrial.Ice.cs](Assets/Minnow/Runtime/SeaTrial.Ice.cs) | The same, for Ice Strait practice. |
-| `NorthboundPracticeProtocol` = 107 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Northbound practice in the main game. |
+| `Protocol` = 227 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | Network version of the company game and ordinary practice. Host and guests must match. Raise it when the layout of network data changes. Joined playtest builds use 200 and up, with a new block of nine for each build given to friends. |
+| `NetPracticeProtocol` = 229 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net practice. |
+| `LinePracticeProtocol` = 230 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Tin Minnow longline practice. |
+| `NetFishingProtocol` = 232 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net fishing practice. |
+| `MINNOW_COMMERCIAL` | Unity scripting define, off by default | Turns on the [commercial ledger trial](Docs/Operations/README.md). It changes `Protocol` to 228 and uses separate saves. |
+| `TestProtocol` = 231 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same as `Protocol`, for test companies. |
+| `HeronPracticeProtocol` = 233 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Blue Heron practice in the main game. |
+| `IcePracticeProtocol` = 235 | [SeaTrial.Ice.cs](Assets/Minnow/Runtime/SeaTrial.Ice.cs) | The same, for Ice Strait practice. |
+| `NorthboundPracticeProtocol` = 234 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Northbound practice in the main game. |
 | `MINNOW_NO_TEST_MENU` | Unity scripting define, off by default | Leaves the [test menu](Docs/Test-Menu.md) out of a build. |
 | `-Project` | `Tools/Install.ps1` | Path of the Unity project to install into. |
-| `-trial` | All-trials `Minnow.exe` | Opens a trial without the menu, by number or title, such as `-trial 3`. |
+| `-trial` | All-trials `Minnow.exe` | Opens a trial instead of the main menu, by number or title, such as `-trial 3`. |
 
 Further reading:
 
@@ -231,7 +239,7 @@ Further reading:
 - [Two-PC test procedure](Docs/Testing.md)
 - [Scripted two-player company tests](Docs/CrewTests.md)
 - [Full Loop playtest guide](Docs/FullLoop.md) and [0.9.1 fixes](Docs/Stabilization.md)
-- [Danger mechanics](Docs/Danger.md)
+- [Danger mechanics](Docs/Danger.md) and the [two repair games](Docs/Repairs.md)
 - [Quota results for two to six players](Docs/Payday-Economy.md)
 - [Tin Minnow model and surfaces](Docs/TinMinnow.md)
 - [Recorded sound credits](Docs/Recorded-Sound-Credits.md) and [gull audio credits](Docs/Gull-Audio-Credits.md)

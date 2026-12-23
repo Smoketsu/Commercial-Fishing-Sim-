@@ -14,19 +14,18 @@ Use `feature/0.8.1-storm-recovery`, based on [Danger 0.8](https://github.com/Smo
 | Host input | What should happen |
 | --- | --- |
 | F4 | A 25-second warning shows the wave bearing and how to reduce the hit. Watch the sky, visibility, wind, driven rain and foam. Turn toward the wave or slow to 5 knots. Brace with Q. |
-| F5 | Both seams spray in otherwise calm water. Listen on each side, inspect the hatch and switch the pump on with P. Take a patch with T and hold Q + T at the seam. Pumping alone cannot outrun both leaks. |
+| F5 | Both seams spray in otherwise calm water. Listen on each side, inspect the hatch and switch the pump on with P. Take a patch with T, then [bolt it over the seam](Repairs.md). Pumping alone cannot outrun both leaks. |
 | F2 | Skip the drill and begin the 8-second sinking shot, then 10 seconds of tow. |
-| Left Shift + F2 | Preview a full crew wipe. The tug takes the intact boat home. |
 | Left Ctrl + F2 | Preview the 10-second deadline tow and its separate caption. |
 | Space during recovery | The host skips the remaining shots for all peers. Guests cannot skip. Esc opens a disconnect option. |
 | F8 during a drill | Reset before the loss. During the return use Space. |
 
-For an unforced loss in practice, use F5 and leave both leaks open. The unpumped bilge crosses 100 after about 25 seconds, then the grace period lasts 10 seconds. Test a save by pumping early and patching a seam. On a fresh practice run, start F4 and use F6 to send the only sailor overboard. Leave them in the water to see a wipe.
+For an unforced loss in practice, use F5 and leave both leaks open. The unpumped bilge crosses 100 after about 25 seconds, then the grace period lasts 10 seconds. Test a save by pumping early and patching a seam.
 
 ## What the code does
 
 - The host runs the existing buoyancy and flood logic until loss. The local presentation uses the replicated warning time for the lighting transition and rain. The seawater preset still changes at phase boundaries. Shelter suppresses nearby rain. Stereo positioning comes from the two leak sources. Wind, pump, hull stress, alarm, wave impact, diesel and tug horn are generated locally.
-- A company loss or late arrival first commits a single settlement through Payday. If the write fails, use the existing retry screen. The sequence begins only after the write succeeds. An on-time sale goes directly to the pier. A flood or wipe loses the unsold catch. A late tow earns half of latched boxes and no quota credit. There is no extra recovery charge.
+- A company loss or late arrival first commits a single settlement through Payday. If the write fails, use the existing retry screen. The sequence begins only after the write succeeds. An on-time sale goes directly to the pier. A flood loses the unsold catch. A late tow earns half of latched boxes and no quota credit. There is no extra recovery charge.
 - The physical boat is secured at the berth during the presentation. The render hull lists toward the heavier side and settles stern-first. A fade skips salvage work. Pier 07 takes up the line, builds a wake and tows the refloated boat. This is a staged return with a level horizon. The tug has no colliders, player stations or simulated towing forces. A wipe or missed deadline starts at the tug.
 - `Core/Recovery.cs` samples both hulls, the camera and a sagging line between moving endpoints. The host advances at 50 Hz. Every snapshot carries kind, side and tick. Clients advance at most 80 ms between snapshots and take the next available pose. The shot never finishes on client time alone. The raw snapshot stays at 1,192 bytes in the portable layout check by encoding sea state and weather as bytes. Profile actual NGO traffic including headers.
 - `Runtime/SeaTrial.Recovery.cs` drives the shot and suppresses interactions and payroll until return. Its clock is intentionally transient. Loading a saved settlement opens payroll directly. A guest joining the running host sees the current shot. A skip changes only presentation and readiness for payroll.

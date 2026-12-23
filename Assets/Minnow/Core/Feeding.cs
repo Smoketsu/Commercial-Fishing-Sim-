@@ -18,7 +18,7 @@ namespace Minnow
         public float Density=>Moving?1-Loss/255f:1-Loss/510f;
         public V Offset=>new V(EastMm*.001f,0,NorthMm*.001f);
         public float Radius(int index)=>(index==2 ? 11:7)*(.6f+.4f*Density-.2f*Alert);
-        public int Count(int index)=>(int)Round((index==2 ? 16:11)*Density);
+        public int Count(int index)=>(int)Round(FeedingMotion.Members*Density);
         public void Disturb(bool caught)
         {
             if(caught) Loss=(byte)Min(255,Loss+70);
@@ -50,12 +50,13 @@ namespace Minnow
 
     public partial struct Fishery
     {
+        public const float Quiet=.36f; // Engine order that fish do not hear, 0 to 1. The rod prompt warns above it.
         public int SchoolCount=>Port.Moving ? (Port.Alarm==255?0:Starboard.Alarm==255?1:Outer.Alarm==255?2:3) : Hold.FirstLanding>0 ? 3:2;
         public Shoal Group(int i)=>i==0 ? Port:i==1 ? Starboard:Outer;
         public V Centre(int i)=>Port.Moving ? Group(i).Offset*100 : School(i,Hold.Clock)+Group(i).Offset;
         public void MoveSchools(Frame frame,float throttle)
         {
-            float noise=Math.Clamp((Abs(throttle)-.12f)/.88f,0,1);
+            float noise=Math.Clamp((Abs(throttle)-Quiet)/(1-Quiet),0,1);
             Port.Step(0,Hold.Clock,frame.Origin,noise);
             Starboard.Step(1,Hold.Clock,frame.Origin,noise);
             if(SchoolCount==3) Outer.Step(2,Hold.Clock,frame.Origin,noise);

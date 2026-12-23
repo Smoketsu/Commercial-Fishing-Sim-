@@ -97,7 +97,7 @@ namespace Minnow.Longline
             if(spot==KitSpot.None)return null;
             if(spot==KitSpot.Chest)
             {
-                if(!iceOpen)return "E  Open ice chest     G  Put fish down";
+                if(!iceOpen)return "E  Open ice chest     G  Put down";
                 if(s.At(Cargo.Table)!=null)return s.Carry(seat)!=null?(full?"Clear the fish on the chest first":"Ice the fish on the chest first"):
                     full?(s.At(Cargo.Table).Kind==Species.Cod?"No room for cod     R  Cut for bait     G  Throw back":"No room for halibut     G  Throw back"):
                     s.At(Cargo.Table).Kind==Species.Cod?"E  Ice cod     R  Cut for bait":"E  Ice halibut";
@@ -114,10 +114,10 @@ namespace Minnow.Longline
                     Act.Reseat=>$"Hold LMB  Reseat bait on {hook}",Act.Untwist=>$"Hold LMB  Untwist {hook}",_=>null};
             }
             if(s.Carry(seat)!=null)return "Carry fish to the ice chest     G  Put down";
-            if(s.Crew[seat].Portion)return "Finish the hook in your hand     G  Put bait back";
+            if(s.Crew[seat].Portion)return "Finish the hook in your hand     G  Put down";
             if(s.Estop)return "E  Reset emergency stop";
             if(overboard)return "Crew in the water   /   Hauler braked";
-            if(s.Driver==seat)return s.Drive==Drive.Ease?"Letting line out     RMB  Brake":"RMB  Brake     Shift + LMB  Slow     X  Stop";
+            if(s.Driver==seat)return s.Drive==Drive.Ease?"Letting line out     RMB  Brake":"RMB  Brake     X  Emergency stop";
             if(s.Driver!=0)return "Crew at the hauler";
             if(s.Handler!=0 && s.Handler!=seat)return "Crew holding the marker";
             if(!powered && (act==Act.Run || act==Act.Slow || act==Act.Ease))return "No power to the hauler";
@@ -125,12 +125,12 @@ namespace Minnow.Longline
             switch(act)
             {
                 case Act.ArmA:return $"E  Pick up first marker     {s.Baited}/{s.Hooks.Length} hooks baited";
-                case Act.ReleaseA:case Act.ReleaseB:return "Release LMB or press E  Throw marker     G  Put back";
-                case Act.Weight:return last?"E  Drop end weight     Boat stopped":"E  Drop first weight";
+                case Act.ReleaseA:case Act.ReleaseB:return "E  Throw marker     G  Put down";
+                case Act.Weight:return last?"E  Drop end weight     Stop the boat first":"E  Drop first weight";
                 case Act.ArmB:return "E  Pick up second marker";
                 case Act.Run:return s.Stage==Stage.Setting?"LMB  Pay out     Keep the boat near 3 kn":"LMB  Haul     Shift + LMB  Slow";
                 case Act.Slow:return "LMB  Haul up weight     Shift + LMB  Slow";
-                case Act.LiftLead:return "E  Lift crossed line     Boat stopped";
+                case Act.LiftLead:return "E  Lift crossed line     Stop the boat first";
                 case Act.Clear:return "E  Clear crossed line";
                 case Act.PickA:case Act.PickB:return "E  Hook the marker     Look straight at it";
                 case Act.Draw:return "E  Pull marker in";
@@ -144,10 +144,10 @@ namespace Minnow.Longline
                 case Act.Unhook:return s.Stage==Stage.Supported?"E  Unhook fish":"E  Take hook aboard";
                 case Act.LiftTray:return "E  Pick up fish";
                 case Act.Stow:return "E  Coil and finish the set";
-                case Act.Restow:return "E  Rack a fresh line";
+                case Act.Restow:return "E  Set up fresh line";
             }
-            if(s.Stage>=Stage.Done)return "Ice the last fish, then rack a fresh line";
-            if(s.Stage==Stage.Soak)return s.Settled?"Line soaking     Bring a marker to the port rail":"Line sinking";
+            if(s.Stage>=Stage.Done)return "Ice the last fish first";
+            if(s.Stage==Stage.Soak)return s.Settled?"Line soaking     Bring a marker to the left rail":"Line sinking";
             return s.Phase==EndPhase.LeadDown?"Weight sinking":s.Stage==Stage.Setting?"Marker going out":"Wait for the line";
         }
         // One line describing the whole set, for the corner readout.
