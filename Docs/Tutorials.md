@@ -62,6 +62,9 @@ Run them with `dotnet run -c Release --project Tools/Checks -- only Tutorial` an
 | `Tutorial.At` | The step under way, counted from 0 | |
 | `Tutorial.End` | Words on the last card | |
 | `Tutorial.Start`, `Heading` | Where the boat begins, world metres and degrees. Null leaves her where practice puts her | |
+| `Tutorial.Stand` | Where the player begins, deck metres, facing the first marker. Null for their usual place. Only the crab pots use it, because the usual place faces the pot rack | null |
+| `NorthboundHull.Clear` | That place: open deck just forward of the pot rack | 0.05 m to starboard, 17.02 m from the transom |
+| `StandPlayer()` in `SeaTrial` | Puts them there when they join and when the tutorial starts over | |
 | `help` | What is done for the player each tick | |
 | `back` | The step to return to after a mistake | |
 | `ComeBack` | Net out when the card says to come back for the marker | 60 m |
