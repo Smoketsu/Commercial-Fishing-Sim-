@@ -175,7 +175,7 @@ namespace Minnow
         }
         void Scenery()
         {
-            Coast();
+            Coast(new BellArt());
             for(int i=0;i<4;i++)
             {
                 var t=flock[i]=Root("Surface activity",V.Zero);
@@ -196,9 +196,9 @@ namespace Minnow
             wind.spatialBlend=water.spatialBlend=0;
         }
         // Shore, quay, reef and bell buoys.
-        void Coast()
+        // art: land, buildings, stacks, lighthouse and buoys.
+        void Coast(BellArt art)
         {
-            var art=new BellArt(); // Land, buildings, stacks, lighthouse and buoys.
             Terrain();Quay();
             var land=Root("Bell Bank coast",P(0,0));
             Draw(art.Pieces,land,"Coast");Draw(art.Lighthouse,land,"Lighthouse");

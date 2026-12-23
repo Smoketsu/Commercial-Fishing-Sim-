@@ -68,7 +68,7 @@ namespace Minnow.Editor
             menu.buoy=AstraModels.Place("MenuBuoy",menu.transform,Vector3.zero);
             MenuAir(menu);
             menu.gameObject.SetActive(false);trial.menuScene=menu;
-            trial.bellSurfaces=BellSurfaceBake.Build(); // Bell Quay's textures.
+            CoastKit(RegionId.BellBank,BellSurfaceBake.Build(),null); // Textures of Bell Bank's gear and coast.
             trial.needleSurfaces=BellSurfaceBake.Needle(); // Needle Sound's textures.
             CoastKit(RegionId.WhiteShelf,ShelfSurfaceBake.Build(),ShelfSurfaceBake.Scans()); // The White Shelf's textures, and the shapes of its scanned rock.
             CoastKit(RegionId.TheSounding,BellSurfaceBake.Sounding(),null); // The Sounding's textures.
