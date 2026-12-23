@@ -80,7 +80,12 @@ namespace Minnow
             // step: the crew's. pilot: this player steers. rod: what theirs does. Someone always has the wheel.
             string Say(TripStep step,bool pilot,RodPhase? rod)=>FirstTrip.Tip(step,pilot,true,rod,default,false,0,false,false);
             foreach(var rod in new[]{RodPhase.Waiting,RodPhase.Dip,RodPhase.Fighting,RodPhase.Alongside})
-                Check(Say(TripStep.Ice,false,rod)==Say(TripStep.Catch,false,rod),"still fishing while a crewmate ices: "+rod);
+                Check(FirstTrip.Own(TripStep.Ice,false,rod)==TripStep.Catch && FirstTrip.Own(TripStep.Ice,true,rod)==TripStep.Ice &&
+                    FirstTrip.Own(TripStep.Home,false,rod)==TripStep.Home,"still fishing while a crewmate ices: "+rod);
+            Check(FirstTrip.Own(TripStep.Ice,false,null)==TripStep.Ice && FirstTrip.Own(TripStep.Ice,false,RodPhase.Held)==TripStep.Ice,"hands free to ice");
+            // learned: a step done on three trips. The tip for a player with a line out follows Catch, whatever they know about ice.
+            bool Shown(TripStep learned)=>!new TripLessons{Marks=3<<2*(int)learned}.Known(FirstTrip.Own(TripStep.Ice,false,RodPhase.Waiting));
+            Check(!Shown(TripStep.Catch) && Shown(TripStep.Ice),"a learned tip stays away, the other still shows");
             Check(Say(TripStep.Ice,false,RodPhase.Held).StartsWith("Put the fish") && Say(TripStep.Sell,true,null)!=null && Say(TripStep.Sell,false,null)==null,"only the skipper stops the boat");
             foreach(var step in new[]{TripStep.Crew,TripStep.Sign,TripStep.Pay})Check(FirstTrip.Advice(step,true,"Mate 1").Length>9 && FirstTrip.Advice(step,false,"Mate 1").Length>9,"advice for "+step);
             // open: the lid is up. loose: fish on the deck. count: fish in the box.

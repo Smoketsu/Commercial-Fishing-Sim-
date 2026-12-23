@@ -45,8 +45,14 @@ namespace Minnow
         }
 
         /// <summary>
+        /// The crew's step as it is for one player: whoever still has a line out goes on catching while a crewmate ices a fish.
+        /// pilot: this player has the wheel. rod: the phase of the rod they hold, or null.
+        /// </summary>
+        public static TripStep Own(TripStep crew,bool pilot,RodPhase? rod)=>crew==TripStep.Ice && !pilot &&
+            rod is (RodPhase.Waiting or RodPhase.Dip or RodPhase.Fighting or RodPhase.Alongside)?TripStep.Catch:crew;
+        /// <summary>
         /// What this player should do now at sea, in 8 words at most, or null when there is nothing to add. The prompt in the middle names the
-        /// keys. pilot: this player has the wheel. helmed: anyone has it. rod: the phase of the rod this player holds, or null.
+        /// keys. step: their own, see Own. pilot: this player has the wheel. helmed: anyone has it. rod: the phase of the rod this player holds, or null.
         /// ice: the chest is open. loose: fish lying on the deck. tied: the lines are on at the pier. mine: this player carries the box.
         /// </summary>
         public static string Tip(TripStep step,bool pilot,bool helmed,RodPhase? rod,CatchHold hold,bool ice,int loose,bool tied,bool mine)=>step switch
@@ -61,9 +67,7 @@ namespace Minnow
                 null=>loose>0?"Pick up the fish before it slides off":"Take a rod on the gulls' side",
                 _=>"Face the gulls and cast"
             },
-            TripStep.Ice=>!pilot && rod is (RodPhase.Waiting or RodPhase.Dip or RodPhase.Fighting or RodPhase.Alongside)?
-                Tip(TripStep.Catch,pilot,helmed,rod,hold,ice,loose,tied,mine): // A crewmate landed a fish, this player still has one on the line.
-                pilot?"Hold still while they ice the fish":
+            TripStep.Ice=>pilot?"Hold still while they ice the fish":
                 hold.Carrier!=0?mine?$"Latch the box on pad {hold.Slots+1}":"A crewmate is carrying the box":
                 hold.Stage==Pack.Closed?"Carry the sealed box to a pad":
                 hold.Stage==Pack.Iced?"Seal the box at the ice chest":

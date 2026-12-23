@@ -52,6 +52,7 @@ One line at the top right names the next step of your job. The prompt in the mid
 
 | Variable | Meaning |
 | --- | --- |
+| `crew` in `Own` | The step the whole crew is on. With a line out you stay on Catch while a crewmate ices |
 | `pilot`, `helmed` in `Tip` | You have the wheel. Anyone has it |
 | `rod` | Phase of the rod you hold, or null |
 | `hold`, `mine` | The box being filled. You carry it |
