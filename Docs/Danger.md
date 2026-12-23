@@ -11,8 +11,8 @@ The original `feature/0.8-danger` branch builds on [Payday 0.7.1](https://github
 1. Back up source edits and the Payday saves in the Unity project's persistent data folder. Use [the Windows setup](../README.md#first-launch-on-windows). Use a fresh save slot for destructive tests. This version reads CFY2 and writes CFY3. Earlier builds cannot read upgraded saves.
 2. Regenerate **Minnow → 1 Generate and open Sea Trial** for the new pump locker, leak effects, water gauge and network prefab. Use protocol **13** everywhere. No new packages or manual wiring.
 3. Run Edit Mode and Play Mode tests, including `SquallAndFloodDrills` and `PaydayWaitsAtPier`. Build one Windows player with **Minnow → 2** and distribute that same build.
-4. Choose **Host practice**. F4 starts a 25-second warning. F5 skips to a double leak in calm water. F8 resets the drill. With a practice partner from F10, start F4 or F5 and use F6 to go overboard. A living partner keeps the ghost session open. F7 respawns a practice player. Reset a completed drill with F8. These shortcuts cannot inject damage into a company.
-5. For a persistent test, choose **Host company**, connect a guest, choose officers and depart. The [Payday trip](Payday.md#run-the-trial) now includes one seeded squall if you stay out long enough. Exposure is active from departure. Practice requires a drill to enable it.
+4. Choose **Host practice**. F4 starts a 25-second warning. F5 skips to a double leak in calm water. F8 resets the drill. Use F6 to go overboard. F7 respawns a practice player. Reset a completed drill with F8. These shortcuts cannot inject damage into a company.
+5. For a persistent test, choose **Host company**, connect a guest, choose officers and depart. The [Payday trip](Payday.md#run-the-trial) now includes one seeded squall if you stay out long enough. The 35-second return from the water always works, also in practice.
 
 ## What the crew can do
 
@@ -22,10 +22,23 @@ The original `feature/0.8-danger` branch builds on [Payday 0.7.1](https://github
 | Flash of foam, impact and sliding load | Unbraced deck crew can fall or stagger. A fast loose tote can knock a sailor down. Help with E. Avoid the stern opening. |
 | Hiss, spray and rising bilge | Stand within 0.88 m of the central stern hatch. With free hands tap E to open it and P to run the pump. T takes one patch from the locker. |
 | Port or starboard seam | Walk to the visible leak by the forward casting rail on that side. Hold Q and T together for three seconds. Releasing either interrupts the repair. Get another patch for a second hole. Leave the pump running to remove residual weight. |
-| Swimmer callout, bearing and distance | Turn back. At the stern rack use E, throw with left click, have the swimmer catch with E and hold left click at the rack to haul. A swimmer can also climb the orange stern ladder with E. Exposure pauses only during an attached, active haul. |
-| Washed-out deck after 35 seconds of exposure | A ghost moves with WASD within the boat and can pass through the cabin walls. Approach an open seam or loose deck tote and press T for one four-second marker and a double knock. Cooldown is eight seconds. Ghosts cannot operate equipment, sell, handle fish or scout schools. |
-| Only one survivor | At the wheel press P to hold the current course, then E to step away. The rudder needs forward motion. Steering manually, tying up or a living crewmate returning cancels heading hold. The survivor can dock and sell alone. |
-| Tug receipt | A sinking or wipe loses every unsold fish. A normal late tow still pays half for latched boxes only. Both spend one day. Everyone revives at the pier and stays eligible for that day's wages. |
+| Swimmer callout, bearing and distance | Turn back. At the stern rack use E, throw with left click, have the swimmer catch with E and hold left click at the rack to haul. A swimmer can also climb the orange stern ladder with E. The count to the automatic return pauses only during an attached, active haul. |
+| 35 seconds in the water | The game puts the swimmer back on deck, also when alone or when the boat has sailed off. The top of the screen counts down to it. With the coat it takes 30 seconds. Nobody dies. |
+| Alone aboard | At the wheel press P to hold the current course, then E to step away. The rudder needs forward motion. Steering manually, tying up or a crewmate joining cancels heading hold. One player can dock and sell alone. |
+| Tug receipt | A sinking loses every unsold fish. A normal late tow still pays half for latched boxes only. Both spend one day. Everyone stays eligible for that day's wages. |
+
+## No player death
+
+A player can no longer die, and the crew cannot be lost. A trip ends early only when the boat sinks.
+
+| Name | Where | Meaning |
+| --- | --- | --- |
+| `Danger.Exposure` = 1750 | `Core/Danger.cs` | Ticks in the water before the return, 35 seconds at 50 a second. |
+| `ExposureLimit(i)` | `Core/ShipWork.cs` | The same for crew slot `i`, 250 ticks less with the coat. `ExposureFor` in `SeaTrial.Payday.cs` is the copy for the screen. |
+| `Sailor.Exposed` | `Core/Motor.cs` | Ticks this player has been in the water. Back to 0 on deck. |
+| `StepOverboard(pull)` | `Core/Danger.cs` | Counts and does the return, every tick on every trip. `pull` is true while someone hauls the ring line. |
+| `Loss.Wipe`, `ReturnKind.Wipe` | `Core/Danger.cs`, `Core/Recovery.cs` | The old lost-crew ending. Nothing causes it now. Older saves can still hold a receipt with it. |
+| `Mode.Ghost`, `Signal`, `SignalTicks` | `Core/Motor.cs`, `Core/Danger.cs` | The old ghost and its knocks. Nothing sets the mode now. The code for it is still there and unused. |
 
 ## Rules and implementation choices
 
@@ -33,10 +46,10 @@ The Tin Minnow has **one bilge**. Two independent side loads contribute to a sin
 
 The following are tunable prototype choices. A warning begins 10–12 minutes into the day. The crest follows 25 seconds later, then 45 seconds of storm and 10 seconds of easing. The seed determines the east or west bearing. The strike is scripted, with a physical impulse, independent of HDRP's decorative wave phase. The hull gains 10 kg per point at stern-side load positions. Thrust drops to 55% at the slowdown threshold. The patch locker provides repeatable supplies. Heading hold provides rudder feedback only. There is no collision avoidance.
 
-- `Core/Danger.cs` runs on the host after the existing watch, ring and gear updates. Work and brace use the existing input window. Pump, patch pickup, heading and ghost signals check sender, simulation epoch, actor revision, mode and position as applicable.
+- `Core/Danger.cs` runs on the host after the existing watch, ring and gear updates. Work and brace use the existing input window. Pump, patch pickup and heading requests check sender, simulation epoch, actor revision, mode and position as applicable.
 - `Runtime/SeaTrial.Danger*.cs` handles drills, presentation and audio. `Vessel.cs` applies changing mass, center of mass and inertia. `CrewPeer.cs` carries compact state inside the normal unreliable snapshots. The raw portable snapshot measured 1,192 bytes before NGO and transport overhead. Check this in the profiler.
 - `Payday.Tick` settles disasters before ordinary expiry on a shared tick. Receipts retain the lost batches for audit with zero proceeds. The previous sales, fixed target and wallets remain intact. The last day still checks banked credit after signing payroll. A failed write freezes the intent for retry.
-- A disconnected guest releases tools. Rejoining the same live trip restores their life state, exposure and marker cooldown. A ghost cannot revive by reconnecting in a wall. Only connected sailors count as living. If the last living sailor loses connection while only ghosts remain, the day keeps running for 60 seconds (`Watch.RejoinTicks`) so they can rejoin, then it becomes a wipe. If the last living sailor dies, the wipe is immediate. Verify that policy during multiplayer testing. A host interruption replays an unfinished day from the existing pier checkpoint.
+- A disconnected guest releases tools. Rejoining the same live trip restores where they were and how long they have been in the water. A host interruption replays an unfinished day from the existing pier checkpoint.
 
 ## Verification and remaining work
 
@@ -50,6 +63,6 @@ The core and loft sources compiled against .NET Standard 2.1. All 65 scripts par
 
 - Compare a fast broadside and a slow or bow-on response. Check sudden water preset changes, physical stability, spray timing and whether players understand what caused the breach. Watch the hatch and seams with a full hold. Verify that both remain reachable.
 - On a real moving vessel, run the full pickup, overboard, throw, catch and reboard cycle 20 times at two and six players with the [lag proxy](Testing.md#100-ms-and-2-link). Check the last second of exposure, a stopped haul, guest disconnect and timeouts. Measure packet sizes and correction spikes.
-- Confirm an expired player can help but cannot interact with the physical world. Verify no school cues appear. Have a sole survivor leave the helm, repair, return, tie and sell. Confirm everyone receives the correct ledger and can work again.
+- Have a player who is alone leave the helm, repair, return, tie and sell. Confirm everyone receives the correct ledger and can work again.
 - Check the 10-second window, both loss receipts and an ordinary late tow. Reload before and after pay. Repeat the final day with the target already met. Confirm a single disposition in each case.
 - Capture version, commit, crew size, timestamps, logs, F3 levels, mass, heel, heading, cause of loss and screenshots. See [Storm recovery](Recovery.md) for the sinking and tug sequences added in 0.8.1.

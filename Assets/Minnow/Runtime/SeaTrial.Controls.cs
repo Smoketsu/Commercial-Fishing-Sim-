@@ -340,7 +340,7 @@ namespace Minnow
             if(voiceSettings)
             {
                 VoiceControls();
-                GUILayout.Label(Keys.Say("At sea only. Nearby by default. Hold V for crew radio. Ghosts use radio only. Close this menu to speak."));
+                GUILayout.Label(Keys.Say("At sea only. Nearby by default. Hold V for crew radio. Close this menu to speak."));
                 if(GUILayout.Button("Disconnect")) net.Shutdown();
                 GUILayout.EndArea();return;
             }

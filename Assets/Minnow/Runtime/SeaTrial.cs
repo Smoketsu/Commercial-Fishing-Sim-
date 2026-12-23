@@ -41,16 +41,16 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=201;
+        public const ushort Protocol=210;
 #else
-        public const ushort Protocol=200;
+        public const ushort Protocol=209;
 #endif
-        public const ushort NetPracticeProtocol=202;
-        public const ushort LinePracticeProtocol=203;
-        public const ushort TestProtocol=204; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=205;
-        public const ushort HeronPracticeProtocol=206;
-        public const ushort NorthboundPracticeProtocol=207;
+        public const ushort NetPracticeProtocol=211;
+        public const ushort LinePracticeProtocol=212;
+        public const ushort TestProtocol=213; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=214;
+        public const ushort HeronPracticeProtocol=215;
+        public const ushort NorthboundPracticeProtocol=216;
 
         void Awake()
         {
@@ -304,7 +304,7 @@ namespace Minnow
                 SetFront();
                 if(company==null && sim.Risk.End!=Loss.None)
                 {
-                    ReturnDrill(sim.Risk.End==Loss.Flood ? ReturnKind.Sinking:ReturnKind.Wipe);
+                    ReturnDrill(ReturnKind.Sinking);
                     pose=vessel.Pose;
                 }
                 else if(company!=null && company.Tick(sim.Fishing,sim.Risk.End))

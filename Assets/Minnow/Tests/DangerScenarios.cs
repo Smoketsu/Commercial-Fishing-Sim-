@@ -112,64 +112,57 @@ namespace Minnow
             Check(w.Box.Velocity.Length()<1 && w.Crew[0].Protected>0,"Repeated tote hit");
         }
 
-        // A lost connection must not end the day at once when only ghosts are left aboard.
-        static void LastSailorDrops()
+        // Nobody dies. A swimmer the crew never picks up is put back on deck after 35 seconds and can go on working.
+        static void SwimmerReturns()
         {
-            // w: the host's crew. f: a boat at the dock. cmd: no input from anyone.
-            var w=new Watch();var f=Dock();var cmd=new Command[6];
-            // Seat 0 is the host's ghost and seat 1 is the last living guest.
-            void Setup()
+            // danger: a trip with storms, or practice without any. crew: 1 is alone, 2 has a guest swimming as well.
+            foreach(bool danger in new[]{true,false})
+            for(int crew=1;crew<=2;crew++)
             {
-                Array.Clear(w.Crew,0,6);w.Join(1);w.Join(2);w.StartTrip(6);
-                w.Crew[0].Mode=Mode.Ghost;w.Tick(cmd,f,f,sea);
+                var w=new Watch();var cmd=new Command[6]; // cmd: no input from anyone.
+                for(int i=0;i<crew;i++)w.Join((ulong)i+1);
+                if(danger)w.StartTrip(6);
+                for(int i=0;i<crew;i++){w.Act(i,ActionKey.Overboard,Dock());w.Crew[i].Patch=1;} // Each still holds a leak patch.
+                int wet=0; // Ticks the last player spent in the water.
+                for(int n=0;n<2000;n++)
+                {
+                    // The boat sails off at 6 m/s, faster than anyone swims.
+                    var f=new Frame(new V(0,.8f,n*.12f),Quaternion.Identity,V.UnitZ*6,V.Zero,new V(0,.8f,n*.12f));
+                    w.Tick(cmd,f,f,sea);
+                    if(Danger.Wet(w.Crew[crew-1].Mode))wet++;
+                }
+                Check(wet==Danger.Exposure-1,"Time in the water");
+                for(int i=0;i<crew;i++)
+                    Check(w.Crew[i].Mode==Mode.Deck && w.Crew[i].Pos==Deck.Spawn(i) && w.Crew[i].Exposed==0 && w.Crew[i].Patch==0,"Not back on deck");
+                Check(w.Living==crew && w.Risk.End==Loss.None,"The trip must go on");
+                w.Crew[0].Board(Deck.Pilot);w.Act(0,ActionKey.Use,Dock());
+                Check(w.Pilot==1,"Back at work");
             }
-            void Run(int ticks) {for(int n=0;n<ticks;n++) w.Tick(cmd,f,f,sea);}
-
-            Setup();
-            var prior=w.ReleaseSeat(2); // prior: the guest's state, kept for their return.
-            w.Leave(2); // Sea Trial calls this again for the same guest.
-            Run(Watch.RejoinTicks-1);
-            Check(w.Risk.End==Loss.None,"Wiped while waiting for a reconnect");
-            int slot=w.Join(3);prior.Id=3;w.Crew[slot]=prior;Run(Watch.RejoinTicks);
-            Check(w.Risk.End==Loss.None && w.Living==1,"Reconnect did not save the day");
-            w.Crew[slot].Mode=Mode.Ghost;Run(1);
-            Check(w.Risk.End==Loss.Wipe,"Old wait delayed a real wipe");
-
-            Setup();w.Leave(2);Run(Watch.RejoinTicks-1);
-            Check(w.Risk.End==Loss.None,"Early wipe");
-            Run(1);Check(w.Risk.End==Loss.Wipe,"Nobody returned");
-
-            Setup();w.Leave(2);Setup();w.Crew[1].Mode=Mode.Ghost;Run(1);
-            Check(w.Risk.End==Loss.Wipe,"Wait carried into the next day");
         }
 
-        static void GhostWatch()
+        // Dropping out in the water and joining again carries on the same count.
+        static void SwimmerRejoins()
         {
             var w=new Watch();w.Join(1);w.Join(2);w.StartTrip(6);
             var cmd=new Command[6];var f=Dock();
-            ref var s=ref w.Crew[1];
-            s.Mode=Mode.Swim;s.Pos=f.World(new V(0,-2,-14));
-            for(int n=0;n<1749;n++) w.Tick(cmd,f,f,sea);
-            Check(s.Mode==Mode.Swim,"Early exposure");
-            var prior=w.ReleaseSeat(2);
+            w.Crew[1].Mode=Mode.Swim;w.Crew[1].Pos=f.World(new V(0,-2,-14));
+            for(int n=0;n<Danger.Exposure-1;n++) w.Tick(cmd,f,f,sea);
+            Check(w.Crew[1].Mode==Mode.Swim,"Back too early");
+            var prior=w.ReleaseSeat(2); // prior: the guest's state, kept for their return.
             int slot=w.Join(3);prior.Id=3;w.Crew[slot]=prior;
             w.Tick(cmd,f,f,sea);
-            Check(s.Mode==Mode.Ghost && w.Living==1 && w.Risk.End==Loss.None,"Rejoin clock");
-            s.Pos=Deck.Pilot;w.Act(slot,ActionKey.Use,f);
-            Check(w.Pilot==0 && !w.FishRequest(3,FishAction.Take,0,w.Fishing.A.Revision,f)
-                && !w.HandleTote(3,ToteAction.Take,w.Box.Revision,f),"Ghost authority");
-            w.Risk.Water.Holes=1;s.Pos=Danger.Seam(1);
-            Check(w.Safety(3,SafetyAction.Signal,s.Revision,f) && s.Mark==Signal.Port &&
-                !w.Safety(3,SafetyAction.Signal,s.Revision,f),"Ghost marker");
-            cmd[1].Z=1;
-            for(int n=0;n<200;n++) w.Tick(cmd,f,f,sea);
-            Check(s.Mark==Signal.None && s.SignalTicks==200 && s.Pos.Z<=4.2f,"Bound ghost");
+            Check(w.Crew[slot].Mode==Mode.Deck && w.Risk.End==Loss.None,"Rejoin clock");
+        }
+
+        // Alone, the captain can lock the course and leave the wheel.
+        static void SoloCourse()
+        {
+            var w=new Watch();w.Join(1);w.StartTrip(6);
+            var cmd=new Command[6];var f=Dock();
             w.Crew[0].Board(Deck.Pilot);w.Act(0,ActionKey.Use,f);
-            Check(w.Safety(1,SafetyAction.HoldCourse,w.Crew[0].Revision,f),"Last survivor");
+            Check(w.Safety(1,SafetyAction.HoldCourse,w.Crew[0].Revision,f),"Hold course");
             w.Act(0,ActionKey.Use,f);w.Tick(cmd,f,f,sea);
             Check(w.Risk.Auto==1,"Course lost on release");
-            w.Crew[0].Mode=Mode.Swim;w.Crew[0].Exposed=1749;w.Tick(cmd,f,f,sea);
-            Check(w.Risk.End==Loss.Wipe,"No living crew");
         }
 
         static void WreckLedger()

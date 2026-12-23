@@ -97,7 +97,7 @@ The names a change is most likely to need:
 | `Crab` | Her working deck: the real one on the host, the newest packet on a guest |
 | `crabEpoch`, `crabTick` | Trial and tick of that packet. Older ones are ignored |
 | `NorthboundView.follow` | .08 s, the time over which a guest's pot moves from one packet to the next |
-| `NorthboundPracticeProtocol` = 207 | Network version of her practice |
+| `NorthboundPracticeProtocol` = 216 | Network version of her practice |
 
 On screen the pot and the moving table are the ones from the [pot practice](Crab-Pots-2.0.md). The pot is Astra's CrabPot model, or a plain frame if the scene was generated before it. The model's own still pot, line, table and six figures are hidden. The pot passes about 30 cm through the hauler block beside the table, because the practice was measured without that block.
 

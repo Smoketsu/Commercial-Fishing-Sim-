@@ -151,7 +151,7 @@ namespace Minnow
             var t=new Training{Kit=Gear.Coat};w.Duties[0]=new Duty(t);
             var input=new Command[6];
             var f=new Frame(V.UnitY,Quaternion.Identity,V.Zero,V.Zero,V.Zero);
-            Check(w.ExposureLimit(0)==2000 && w.ExposureLimit(1)==1750,"Personal coat");
+            Check(w.ExposureLimit(0)==1500 && w.ExposureLimit(1)==1750,"Personal coat");
             Check(!Harbor.Safe(Dock(0,1.1f)) && Harbor.Safe(Dock(0,1.1f),2),"Soft dock");
             Check(!Instruments.Detect(f,V.UnitZ*10,2,0,0) && Instruments.Detect(f,V.UnitZ*10,2,0,4),"Depth");
             Check(!Instruments.Detect(f,new V(8,0,10),0,0,0) && Instruments.Detect(f,new V(8,0,10),0,4,0),"Cone");

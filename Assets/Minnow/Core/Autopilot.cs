@@ -192,7 +192,7 @@ namespace Minnow
         public Autopilot Path {get;private set;}       // The path being followed, or null. Host only.
         public PathEnd PathOver {get;private set;}     // Why the last one ended.
         public int PathOverFor {get;private set;}      // Ticks since then.
-        // Exactly one person aboard, alive or not. A drowned crewmate still counts, so nobody is left watching an autopilot.
+        // Exactly one person in the crew. One in the water still counts, so nobody aboard is left watching an autopilot.
         public bool Solo
         {
             get{int n=0;foreach(var s in Crew)if(s.Id!=0)n++;return n==1;}

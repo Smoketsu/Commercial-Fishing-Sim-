@@ -181,7 +181,7 @@ namespace Minnow
                     Check(found>=0,$"tip '{w}' in turn, after: {string.Join(" | ",tips.Take(at))}");at=found+1;
                 }
             }
-            Order(said[0],"Pass the school","Turn left","Steer back","Slow down: ","Stay still for the hook","Stay still while the net","Stay still while they scoop");
+            Order(said[0],"Pass the school","Turn left","Steer back","Stay still for the hook","Stay still while the net","Stay still while they scoop");
             Order(said[1],"Take the winch","LMB  Pay out","Keep holding","E  Hook","Shift + LMB  Shut","Keep holding, ","E  Leave","Scoop fish","Tip the scoop","Take the fish","Take the winch","Shift + LMB  Haul the last");
             // Moments off the normal path, one tip each.
             void Says(string tip,HaulPhase phase,NetSight n,Action<HaulState> set=null)
@@ -194,6 +194,11 @@ namespace Minnow
             var free=new NetSight{Job=NetJob.Deck,Steered=true,Metres=70};              // On deck, with nobody at the winch.
             NetSight With(NetSight n,NetDrive drive=NetDrive.Brake,bool stuck=false,bool steered=true,int held=0)
             {n.Drive=drive;n.Stuck=stuck;n.Steered=steered;n.Held=held;n.HeldKind=MarketFish.Herring;return n;}
+            var steer=new NetSight{Job=NetJob.Skipper,Steered=true,Manned=true,Metres=70,Range=8,Pace=2}; // At the wheel, close enough and slow enough to hook.
+            Says("Hold still beside the marker",HaulPhase.Setting,steer);
+            steer.Range=12;Says("Closer to the marker: 12 of 9 m",HaulPhase.Setting,steer);
+            steer.Inside=true;Says("Keep the marker on your left",HaulPhase.Setting,steer);
+            steer.Pace=4;Says("Slow down: 7.8 of 6 kn",HaulPhase.Setting,steer);
             Says("Reset the winch, left rear corner",HaulPhase.Setting,With(free,NetDrive.Stopped));
             Says("Take the wheel",HaulPhase.Ready,With(free,steered:false));
             Says("Take the wheel",HaulPhase.Setting,With(free,steered:false));
