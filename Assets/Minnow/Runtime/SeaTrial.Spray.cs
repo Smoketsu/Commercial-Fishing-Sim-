@@ -274,6 +274,7 @@ namespace Minnow
                     }
                 }
             }
+            SkiSpray();
             effectCount=spray.Flush()+soles.Flush();
         }
 
