@@ -4,12 +4,12 @@
   ],
   "tris": 6000,
   "stats": {
-    "triangles": 5878,
+    "triangles": 5998,
     "width_m": 0.57,
-    "depth_m": 1.51,
-    "height_m": 0.457,
+    "depth_m": 1.512,
+    "height_m": 0.465,
     "base_z_m": 0.0,
-    "texture_used": 0.674
+    "texture_used": 0.602
   },
-  "by_hand": "Face, neck, spots and wet coat reworked by hand."
+  "by_hand": "Face, neck and coat reworked by hand; then a younger, softer face by hand."
 }
