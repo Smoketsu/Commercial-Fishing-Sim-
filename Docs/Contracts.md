@@ -128,7 +128,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `WhiteShelfArt.LampPoints` | WhiteShelfArt.cs | Middles of the floodlights' glass, four for each mast in turn |
 | `new WhiteShelfArt(scans)` | WhiteShelfArt.cs | `scans` is Scans.bytes as numbers, or null for plain rock |
 | `CoastSurfaces.materials`, `scans` | CoastSurfaces.cs | The White Shelf's baked materials, in the order of `WhiteShelfArt.Surfaces` with the scanned rock's last, and the scans' shapes. The Sounding and Bell Bank have kits like it, without scans. Bell Bank's holds `BellFinish.Kinds` first, then `BellArt.Surfaces` |
-| `CoastSurfaces.pier`, `BellPractice.pier` | CoastSurfaces.cs, BellYard.cs | Prefab with the detailed front of Bell Bank's pier, made by `BellBuilder.Pier` from Gull Inlet's quay models. Beyond about 250 m `BellArt`'s simpler front shows instead |
+| `CoastSurfaces.pier`, `BellPractice.pier` | CoastSurfaces.cs, BellYard.cs | Prefab with the detailed front of Bell Bank's pier, made by `BellBuilder.Pier` from Gull Inlet's quay models. It also holds the port's decals: sign lettering, painted lines, rust, cracks and dirt. `Tools/BellDecals/draw.py` makes their pictures. Beyond about 250 m `BellArt`'s simpler front shows instead |
 | `CoastSurfaces.Folder` | CoastSurfaces.cs | Where the kits lie inside a Resources folder, each named after its `RegionId`. They are not part of the scene, because a scene loads all its textures at the main menu |
 | `SeaTrial.Kit`, `Ask`, `kits` | SeaTrial.Region.cs | A region's kit, which waits until it is loaded, the start of loading it in the background, and the kits asked for so far |
 | `TrialBuilder.CoastKit`, `KitPath` | TrialBuilder.cs | Saves a kit when Sea Trial is generated, and where it lies |
