@@ -15,14 +15,14 @@ Two controls for the captain, on all three boats. Status: the rules and forces p
 
 ## Where the code is, and what each value means
 
-The host decides everything. The hard stop travels as the jump button of the captain's normal input, and the anchor as two new `ActionKey` values, so a guest at the wheel has the same controls.
+The host decides everything. The hard stop travels as the run button (`Buttons.Sprint`) of the captain's normal input, which means nothing else at the wheel and is kept when a packet is late, and the anchor as two new `ActionKey` values, so a guest at the wheel has the same controls.
 
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `AnchorState` | Core/BoatAnchor.cs | `Up`, `Dropping` (sinking, and the boat is being stopped) or `Holding` |
 | `Watch.Anchored` | Core/BoatAnchor.cs | The anchor's state on the host |
 | `Watch.AnchorAt` | Core/BoatAnchor.cs | Where the boat is held, in world metres. Set when it starts to hold |
-| `Watch.HardStop` | Core/BoatAnchor.cs | True while the hull is being braked: Space is held or the anchor is dropping |
+| `Watch.HardStop` | Core/BoatAnchor.cs | True while the hull is being braked: Space is held or the anchor is dropping. Never under tow |
 | `braking` | Core/BoatAnchor.cs | The captain holds Space this tick |
 | `sinking` | Core/BoatAnchor.cs | Ticks of 1/50 second until the anchor reaches the bottom |
 | `Fall` | 12 m/s | How fast it sinks |
@@ -35,7 +35,7 @@ The host decides everything. The hard stop travels as the jump button of the cap
 | `cable`, `paid` | Runtime/ShipView.cs | The rope at the bow, and the share of it that is out, 0 to 1 |
 | `Protocol`, `TestProtocol` | Runtime/SeaTrial.cs | 124 ordinary, 125 commercial, 126 test company. All players need the same build |
 
-The practice modes keep their numbers. Their message has the same size, so an older guest can still join one, but sees no anchor.
+The practice modes keep their numbers. Their message has the same size, so an older guest can still join one, but sees no anchor and can't raise it.
 
 ## Checks
 

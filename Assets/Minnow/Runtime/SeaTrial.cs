@@ -232,6 +232,7 @@ namespace Minnow
         public void Use(ulong id,ActionKey action)
         {
             if(AtQuay){QuayAction(id,action);return;}
+            if(action==ActionKey.DropAnchor && company!=null && company.Book.Tied)return;
             if (net.IsServer && Sailing && (company==null || (action!=ActionKey.Respawn && action!=ActionKey.Overboard))) sim.Act(sim.Find(id),action,vessel.Pose);
         }
         public void HandleTote(ulong id,ToteAction action,int revision)

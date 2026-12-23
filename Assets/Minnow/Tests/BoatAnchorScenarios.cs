@@ -30,7 +30,7 @@ namespace Minnow
 
                     keys[guest].Z=1;Run(60);keys[guest].Z=0;
                     float full=Speed();V from=h.Pose.Origin;              // Full speed, and where the stop begins.
-                    keys[guest].Keys=Buttons.Jump;
+                    keys[guest].Keys=Buttons.Sprint;
                     float took=0;                                         // Seconds until she is below half a knot.
                     while(Speed()>.25f && took<20){Sail(w,h,keys);took+=Motor.Dt;}
                     float length=V.Distance(from,h.Pose.Origin);          // Metres she needed.
@@ -64,7 +64,7 @@ namespace Minnow
             w.Act(0,ActionKey.DropAnchor,h.Pose);Check(w.Anchored==AnchorState.Up,"only from the wheel");
             w.Crew[0].Mode=Mode.Helm;w.Pilot=1;
             w.Act(1,ActionKey.DropAnchor,h.Pose);Check(w.Anchored==AnchorState.Up,"only the captain");
-            keys[1].Keys=Buttons.Jump;Sail(w,h,keys);Check(!w.HardStop,"a jump on deck is no hard stop");keys[1]=default;
+            keys[1].Keys=Buttons.Sprint;Sail(w,h,keys);Check(!w.HardStop,"a run on deck is no hard stop");keys[1]=default;
             w.Act(0,ActionKey.DropAnchor,h.Pose);w.Act(0,ActionKey.DropAnchor,h.Pose);
             for(int i=0;i<150;i++)Sail(w,h,keys);
             Check(w.Anchored==AnchorState.Holding,"a repeated order changes nothing");
@@ -75,6 +75,7 @@ namespace Minnow
             w.Act(0,ActionKey.DropAnchor,h.Pose);Check(w.Anchored==AnchorState.Up,"not while dug in");
             w.Reset();w.Crew[0].Mode=Mode.Helm;w.Pilot=1;w.Act(0,ActionKey.DropAnchor,h.Pose);
             Check(w.Anchored==AnchorState.Dropping,"works again after a reset");
+            keys[0].Keys=Buttons.Sprint;Sail(w,h,keys);w.Tug.Stage=TowStage.Towing;Check(!w.HardStop,"no braking against the launch");keys[0]=default;
             w.Reset();Check(w.Anchored==AnchorState.Up,"a new trip starts with it aboard");
             Check(Watch.HelmPrompt(AnchorState.Up,1,5)=="" && Watch.HelmPrompt(AnchorState.Up,0,5).Contains("Hard stop") &&
                 !Watch.HelmPrompt(AnchorState.Up,0,.2f).Contains("Hard stop") && Watch.HelmPrompt(AnchorState.Holding,0,0).Contains("Raise"),"prompts");

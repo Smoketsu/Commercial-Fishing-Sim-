@@ -176,12 +176,12 @@ namespace Minnow
                 cmd.Panel=(byte)(k.bKey.isPressed ? 2:k.nKey.isPressed ? 1:0);
                 cmd.X=(k.dKey.isPressed ? 1:0)-(k.aKey.isPressed ? 1:0);
                 cmd.Z=(k.wKey.isPressed ? 1:0)-(k.sKey.isPressed ? 1:0);
-                if (k.leftShiftKey.isPressed) cmd.Keys|=Buttons.Sprint;
+                if (latest.Pilot==Me ? k.spaceKey.isPressed:k.leftShiftKey.isPressed) cmd.Keys|=Buttons.Sprint; // At the wheel: the hard stop.
                 if (k.leftCtrlKey.isPressed) cmd.Keys|=Buttons.Duck;
                 if (k.tKey.isPressed || handwheel) cmd.Keys|=Buttons.Work;
                 if (k.qKey.isPressed) cmd.Keys|=Buttons.Brace;
                 if (Mouse.current!=null && Mouse.current.rightButton.isPressed) cmd.Keys|=Buttons.Ease;
-                if (jump || k.spaceKey.isPressed && latest.Pilot==Me) cmd.Keys|=Buttons.Jump; // At the wheel, held: the hard stop.
+                if (jump) cmd.Keys|=Buttons.Jump;
                 if (activeGesture!=0 && k.eKey.isPressed) cmd.Keys|=Buttons.Grip;
                 if (!raised && windRail<0 && activeGesture==0 && latest.Box.Owner!=Me && Mouse.current!=null && Mouse.current.leftButton.isPressed) cmd.Keys|=Buttons.Reel;
             }

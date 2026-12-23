@@ -15,7 +15,7 @@ namespace Minnow
         public V AnchorAt {get;private set;}            // Where the boat is held, on flat water. Only means something while Holding.
         bool braking;                                   // The captain holds the hard stop this tick.
         int sinking;                                    // Ticks until the anchor reaches the bottom.
-        public bool HardStop=>braking || Anchored==AnchorState.Dropping; // Vessel.Drive brakes the hull.
+        public bool HardStop=>!Towed && (braking || Anchored==AnchorState.Dropping); // Vessel.Drive brakes the hull, but never against the launch.
 
         public void RaiseAnchor()=>Anchored=AnchorState.Up;
         // The captain's order from the wheel. f: the hull. Dug in or under tow, the anchor stays aboard.
@@ -30,7 +30,7 @@ namespace Minnow
         void StepAnchor(Command[] inputs,Frame f)
         {
             int helm=Pilot==0?-1:Find(Pilot);           // The captain's crew slot, or -1.
-            braking=helm>=0 && inputs[helm].Has(Buttons.Jump); // Space means nothing else at the wheel.
+            braking=helm>=0 && inputs[helm].Has(Buttons.Sprint); // At the wheel this bit is Space. Unlike Jump, it survives a late packet.
             if(Held || Towed)RaiseAnchor();
             if(!braking && Anchored==AnchorState.Up)return;
             Throttle=0;
