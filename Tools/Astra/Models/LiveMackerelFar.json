@@ -1,0 +1,7 @@
+{
+  "requests": [],
+  "what": "Very light version of LiveMackerel for schools under water. Same three parts, names, origins and pose. One material, every fin has two sides.",
+  "made": "by hand with far_king_crab.py from LiveMackerel, no Astra request",
+  "tris": 400,
+  "stats": {"triangles": 300, "width_m": 0.072, "depth_m": 0.41, "height_m": 0.108, "base_z_m": -0.0461, "texture_used": 0.66}
+}
