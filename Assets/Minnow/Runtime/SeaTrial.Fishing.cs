@@ -263,7 +263,7 @@ namespace Minnow
             }
             TickMark(x,height-46,320,47,Ink);
             GUI.color=Color.white;
-            GUI.Label(new Rect(x-160,height-69,320,46),Keys.Say(action),fightText);
+            GUI.Label(new Rect(x-160,height-69,320,46),action,fightText);
             GUI.color=old;
         }
 

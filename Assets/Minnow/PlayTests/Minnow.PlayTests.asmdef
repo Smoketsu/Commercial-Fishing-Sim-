@@ -1,5 +1,5 @@
 {
   "name": "Minnow.PlayTests",
-  "references": ["Minnow.Core", "Minnow.Longline", "Minnow.Runtime", "Unity.Netcode.Runtime", "Unity.InputSystem", "Unity.RenderPipelines.HighDefinition.Runtime"],
+  "references": ["Minnow.Core", "Minnow.Longline", "Minnow.Runtime", "Unity.Netcode.Runtime", "Unity.RenderPipelines.HighDefinition.Runtime"],
   "optionalUnityReferences": ["TestAssemblies"]
 }

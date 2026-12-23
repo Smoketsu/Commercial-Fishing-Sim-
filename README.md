@@ -15,17 +15,15 @@ A co-op commercial fishing game for one to six players on Windows, made in Unity
 1. Download the zip from [Releases](https://github.com/Smoketsu/Commercial-Fishing-Sim-/releases). **All trials** has everything in one menu. **Tin Minnow** has only the company game and its practice modes. These builds can be older than the code here, so check the notes on each one.
 2. Back up your company saves if you have any. An older build cannot open a save written by a newer one. Saves are in the `Payday` folder of the game's data folder, under `%USERPROFILE%\AppData\LocalLow`.
 3. Extract the whole folder and run `Minnow.exe`.
-4. To play together, everyone uses the same build and picks the same trial. The host allows the game through Windows Firewall on private networks. Guests choose **Join a crew** and type the host's local IPv4 address. Builds linked to Unity Cloud can use a [join code](Docs/Online-Play.md) over the internet instead.
+4. To play together, everyone uses the same build and picks the same trial. The host allows the game through Windows Firewall on private networks. Guests type the host's local IPv4 address and choose **Join crew**. Builds linked to Unity Cloud can use a [join code](Docs/Online-Play.md) over the internet instead.
 
 There is no password or invitation check on a direct connection. Use a network you trust and keep the port off the public internet.
 
-From another practice deck, press Left Ctrl + Left Shift + M twice to go back to the main menu. This restarts the program, and a host doing it ends the session for everyone.
+In the all-trials build, press Left Ctrl + Left Shift + M twice to go back to the menu. This restarts the program, and a host doing it ends the session for everyone.
 
 ## Your first trip
 
-A card on screen tells a new crew what to do next. See [main menu, keys and the first trip](Docs/Main-Menu.md).
-
-**Alone.** Choose **Learn to fish**. You start at the fish and nothing is saved.
+**Alone.** Choose **Practice / Original fixed schools**. You start at the fish and nothing is saved.
 
 1. Walk to a numbered rail and press **R** to take the rod. Face the gulls and click to cast.
 2. Click when the float dips. Hold left mouse to reel, and ease with right mouse when the fish surges. Click to swing it aboard.
@@ -34,7 +32,7 @@ A card on screen tells a new crew what to do next. See [main menu, keys and the 
 
 **With a crew.** A company needs at least two players to leave the pier.
 
-1. One player chooses **Start a company**, enters a name and a company name, and gives friends the join code. The rest choose **Join a crew**. Later, **Continue** opens the newest company. Always use the same name.
+1. Enter a callsign and a save slot name. One player chooses **Host company** and the rest choose **Join crew**. Use the same slot and callsign to resume later.
 2. At the pier, choose the captain, pick a training job in the locker and turn on your microphone if you want voice. The captain signs the sales target.
 3. You have 21 minutes at sea each day, and three days to reach the first target. Look for diving gulls, or hold **N** at the chart table left of the wheel to scan.
 4. Come back inside the four lamps below 2 knots and press **M** to tie up. Hold **H** until the sale confirms.
@@ -45,13 +43,13 @@ More detail: [mate's guide to the chart](Docs/Navigator-Guide.md) · [reading a 
 
 ## Test everything quickly
 
-**Practice → More → Start or resume a test company** in the main menu makes a separate company where the host can add money, fit gear, pick the day, weather and time, and sail alone. It never touches a real save. See the [test menu guide](Docs/Test-Menu.md).
+**Host test company** on the start screen makes a separate company where the host can add money, fit gear, pick the day, weather and time, and sail alone. It never touches a real save. See the [test menu guide](Docs/Test-Menu.md).
 
 Between trips, press **Esc** at the desk to [walk around the harbor](Docs/Harbor-1.7.md) and shop at the quay.
 
 ## Practice trials
 
-The first eight are in the main menu: fixed schools are **Learn to fish**, the rest are under **Practice**, and the net rig without fish is under **More**. The others each have their own scene, and a build with every trial lists them under **Practice → More**. The menu command creates that scene in Unity. Every trial except Bell Bank can be hosted on a local network at the UDP port shown. Guests open the same practice page and choose **Join a friend's practice**.
+The first eight are buttons on the Tin Minnow start screen. The others each have their own scene. The menu command creates that scene in Unity. Every trial except Bell Bank can be hosted on a local network at the UDP port shown. Guests use the join button in the same trial, which for the net rig is **Join net rig**, for net fishing is **Join net fishing**, for the longline kit is **Join longline kit**, for the Blue Heron is **Join Blue Heron**, for Ice Strait is **Join**, beside its host button, and for the Northbound is **Join Northbound**.
 
 | Trial | What you practice | Players | UDP port | Unity menu command, under **Minnow** |
 | --- | --- | --- | --- | --- |
@@ -75,7 +73,7 @@ The first eight are in the main menu: fixed schools are **Learn to fish**, the r
 
 ## Controls
 
-These are the standard keys for the Tin Minnow. Change them under **Settings → Keys**. The other trials show their own keys on screen, and their guides are linked above. The game shows a prompt when you are near something you can use.
+These are for the Tin Minnow. The other trials show their own keys on screen, and their guides are linked above. The game shows a prompt when you are near something you can use.
 
 ### Moving and helm
 
@@ -168,7 +166,7 @@ This sets up the Unity project. To only play, [download a build](#play-a-ready-m
 3. Reopen the new Unity project. Wait for Package Manager and script compilation. If requested, enable the new Input System and restart. Resolve any HDRP Wizard setup warnings for the fresh template.
 4. Select **Minnow → 1  Generate and open Sea Trial**. This replaces the generated trial scene, adds it first in Build Settings, enables Water on the project's HDRP quality assets and creates the network player prefab, hull settings, volumes, materials, light, camera and boat. There are no component fields to wire manually.
 5. For an unsaved solo run, press **Play → Practice → Original fixed schools**. Walk down the center of the deck into the wheelhouse, face the console and press **E**. Use **W** for throttle and **C** to see the hull. A solo host can drive in this development scene.
-6. For a guest, stop Play Mode and use **Minnow → 2  Build Windows test player**. Start the host again. Run `Build/SeaTrial/Minnow.exe` and use **Join a crew** with `127.0.0.1` for the same PC, or the host's private IPv4 address for another PC. Share that same build folder with testers. Separately generated prefabs can have different network hashes. Use a trusted LAN, UDP 7777 by default. The direct connection has no invitation check. Keep it off the public internet.
+6. For a guest, stop Play Mode and use **Minnow → 2  Build Windows test player**. Start the host again. Run `Build/SeaTrial/Minnow.exe` and use **Join crew** with `127.0.0.1` for the same PC, or the host's private IPv4 address for another PC. Share that same build folder with testers. Separately generated prefabs can have different network hashes. Use a trusted LAN, UDP 7777 by default. The direct connection has no invitation check. Keep it off the public internet.
 
 The install script backs up the manifest and player settings in the destination, updates dependencies, enables Both if legacy-only input was selected, and copies the source. It refuses to replace an existing source folder. Keep source edits under version control. Rebuilding the trial overwrites generated scene edits. Adjust the hull settings asset or the generator for durable changes.
 
@@ -224,7 +222,7 @@ These are the names and values you are most likely to meet:
 | `NorthboundPracticeProtocol` = 107 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Northbound practice in the main game. |
 | `MINNOW_NO_TEST_MENU` | Unity scripting define, off by default | Leaves the [test menu](Docs/Test-Menu.md) out of a build. |
 | `-Project` | `Tools/Install.ps1` | Path of the Unity project to install into. |
-| `-trial` | All-trials `Minnow.exe` | Opens a trial instead of the main menu, by number or title, such as `-trial 3`. |
+| `-trial` | All-trials `Minnow.exe` | Opens a trial without the menu, by number or title, such as `-trial 3`. |
 
 Further reading:
 

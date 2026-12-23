@@ -354,6 +354,15 @@ namespace Minnow
             }
             Figure(i)?.Feel(s,world.Box.Owner==s.Id || world.Fishing.Busy(s.Id));
         }
+        // Somebody at the wheel for the late return, whoever is aboard. Slot 0 in its usual clothes, so every screen shows the same.
+        // frame: the boat as drawn. Show and DressCrew give the slot back to its player on the next trip.
+        public void ShowSkipper(Frame frame)
+        {
+            Wear(0,0);
+            sailors[0].gameObject.SetActive(true);
+            // The id is nobody's, because 0 would count as the owner of the empty tote and raise the arms.
+            PoseCrew(0,new Sailor{Id=ulong.MaxValue,Mode=Mode.Helm,Pos=Deck.Pilot},new Snapshot{Hull=frame},default);
+        }
         // The modelled crew member in slot i, or null while the box crew is drawn.
         public CrewFigure Figure(int i)=>figures!=null && i<figures.Length ? figures[i]:null;
         // The placeholder crew have single-piece sleeves. Aim each one at the actual
@@ -369,14 +378,12 @@ namespace Minnow
                 arm.localScale=new Vector3(1,Mathf.Clamp(target.magnitude/.56f,.55f,1.4f),1);
             }
         }
-        public void Idle()=>Idle(new Vector3(0,Deck.Pick(.8f,HeronHull.Float,NorthboundHull.Float),0),Quaternion.identity);
-        // An empty boat with nobody aboard. at, turn: where her hull lies.
-        public void Idle(Vector3 at,Quaternion turn)
+        public void Idle()
         {
             LightHelm(null);
             crabber?.Clear();
             Display(false,null,false,null);
-            hull.SetPositionAndRotation(at,turn);
+            hull.SetPositionAndRotation(new Vector3(0,Deck.Pick(.8f,HeronHull.Float,NorthboundHull.Float),0),Quaternion.identity);
             if(dryView)dryView.SetActive(false);
             Fittings(default,true);
             workLight.enabled=false;

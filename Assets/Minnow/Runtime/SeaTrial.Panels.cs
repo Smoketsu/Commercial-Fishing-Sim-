@@ -102,7 +102,6 @@ namespace Minnow
         }
         void Tile(float x,float y,float w,float h,string label,Color accent,DeckIcon icon=DeckIcon.None,int size=19,float fill=-1)
         {
-            if(icon!=DeckIcon.Time)label=Keys.Say(label); // A clock has a fixed layout and no keys.
             if(layout.Place(x,y,w,h,out var b))Panel(b,label,accent,icon,0,size,fill);
         }
         void PinWorld(Vector3 point,string text,Color tint,bool directional=true)
@@ -142,9 +141,6 @@ namespace Minnow
                     key=token;text=text.Substring(at).TrimStart();
                 }
             }
-            // The two parts are looked up separately, because a second pass would swap a changed key back.
-            text=Keys.Say(text);
-            if(key!=null)key=Keys.Say(key+"  ").TrimEnd(); // The spaces mark it as a key, not a word.
             float w=Mathf.Min(560,TextWidth(text,21)+36+(key==null?0:Mathf.Max(30,TextWidth(key,17)+14)+12));
             if(!layout.Place((layout.Width-w)/2,layout.Height*.66f,w,46,out var b))return false;
             Panel(b,text,seaGlass,DeckIcon.None,0,21,fill,key);
