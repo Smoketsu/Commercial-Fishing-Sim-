@@ -8,7 +8,7 @@ namespace Minnow
 {
     // Local presentation of Tin Minnow's line kit. The solid shapes are the LineRig blocks.
     // No colliders or rigid bodies on the delayed presentation hull.
-    // shortcut: fish and crew grips are simple shapes, until the Needle Sound models are shared with the main scene.
+    // shortcut: crew grips are simple shapes, until the Needle Sound models are shared with the main scene.
     sealed class LineKitView
     {
         const int Hooks=DeckKit.HookCount;  // Hooks on the line.
@@ -24,7 +24,7 @@ namespace Minnow
         readonly Vector3[] seen=new Vector3[Hooks]; // Smoothed world position of each hook in the sea.
         Vector3 a,b,sinkA,sinkB;            // Smoothed world positions of both floats and both weights.
         readonly List<Material> paints=new List<Material>(); // Destroyed with the view.
-        readonly Material iron,gold,rope,meat,olive,white,red,green;
+        readonly Material iron,gold,rope,meat,red,green;
         readonly Renderer lamp;             // Green running, gold braked, red stopped or in trouble.
         readonly AudioSource motor,cue;     // Hauler motor loop, and single clunks and splashes.
         int used;                           // Rope lengths drawn this frame.
@@ -42,7 +42,6 @@ namespace Minnow
             iron=Paint("Steel",new Color(.49f,.58f,.61f),.65f);
             gold=Paint("Warning",new Color(1,.64f,.075f));rope=Paint("Rope",new Color(.86f,.8f,.55f),0);
             meat=Paint("Bait",new Color(.82f,.42f,.36f),0);
-            olive=Paint("Halibut",new Color(.2f,.21f,.14f),0);white=Paint("Belly",new Color(.9f,.89f,.82f),0);
             red=Paint("Stop",new Color(.93f,.038f,.02f));green=Paint("Running",new Color(.08f,.96f,.41f));
 
             // Stand, sheave and lever of the removable hauler.
@@ -81,8 +80,8 @@ namespace Minnow
                 NetRigView.Pipe(hook,iron,Vector3.zero,X*.045f-Y*.01f,.006f);
                 NetRigView.Pipe(hook,iron,X*.045f-Y*.01f,X*.05f+Y*.035f,.006f);
                 baits[i]=NetRigView.Part(hook,PrimitiveType.Sphere,meat,X*.03f+Y*.005f,new Vector3(.075f,.05f,.05f));
-                cod[i]=Cod();
-                halibut[i]=Fish("Halibut",olive,1.1f,.48f,.09f);
+                cod[i]=Fish("PackingCod",.075f,1.5f); // The model is .48 m long. A line-caught cod is .72 m.
+                halibut[i]=Fish("LandedHalibut",.09f,1);
             }
             for(int i=0;i<boxes.Length;i++)
             {
@@ -99,23 +98,12 @@ namespace Minnow
             motor.clip=Resources.Load<AudioClip>("DeckAudio/Winch");if(motor.clip)motor.Play();
             Rods(false);
         }
-        // Detailed cod lying on its side, nose along +X.
-        Transform Cod()
+        // Detailed fish lying on its side, nose along +X. thick: thickness of the model, metres. size: how much bigger it is shown.
+        Transform Fish(string model,float thick,float size)
         {
-            const float size=1.5f;            // The model is .48 m long. A line-caught cod is .72 m.
-            var t=NetRigView.Group(root,"Cod",Vector3.zero);
-            var body=view.AddGear("PackingCod",t,-Y*(.0375f*size),90); // Down by half its thickness, so it sits on the middle.
+            var t=NetRigView.Group(root,model,Vector3.zero);
+            var body=view.AddGear(model,t,-Y*(thick/2*size),90); // Down by half its thickness, so it sits on the middle.
             if(body)body.localScale=Vector3.one*size;
-            t.gameObject.SetActive(false);return t;
-        }
-        // Nose points along +X. length, wide, thick: metres.
-        Transform Fish(string name,Material skin,float length,float wide,float thick)
-        {
-            var t=NetRigView.Group(root,name,Vector3.zero);
-            NetRigView.Part(t,PrimitiveType.Sphere,skin,Vector3.zero,new Vector3(length*.86f,thick,wide));
-            NetRigView.Part(t,PrimitiveType.Sphere,white,-Y*(thick*.12f),new Vector3(length*.8f,thick*.9f,wide*.92f));
-            var tail=NetRigView.Part(t,PrimitiveType.Cube,skin,-X*(length*.46f),new Vector3(.13f,.014f,.13f));
-            tail.localRotation=Quaternion.Euler(0,45,0);
             t.gameObject.SetActive(false);return t;
         }
         AudioSource Sound(bool loop)
