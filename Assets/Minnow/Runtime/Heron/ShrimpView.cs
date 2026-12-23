@@ -65,18 +65,20 @@ namespace Minnow.Heron
         // Puts one loose scoop of shrimp under parent.
         public void Scoop(Transform parent)=>Show(parent,scoop,pink,"Scoop");
 
-        // w: machines and crew. me: this player's crew slot. yaw, pitch: way their camera looks, degrees. near: share of the way to a new place in this frame.
-        public void Show(HeronWatch w,int me,float yaw,float pitch,float near)
+        // w: machines and crew, with this player looking the way their camera does. me: this player's crew slot. near: share of the way to a new place in this frame.
+        public void Show(HeronWatch w,int me,float near)
         {
             var t=w.Trawl.Table;
             table.gameObject.SetActive(t.Busy);
             if(!t.Busy){System.Array.Clear(seen,0,seen.Length);return;}
             for(int i=0;i<heaps.Length;i++)heaps[i].gameObject.SetActive(i<2*t.Scoops);
-            // Your own hand follows the camera at once. The others follow the last packet.
+            // Your own hand follows the camera at once. The others follow the last packet, which has no correction for a rolling deck.
+            // So the ring of somebody who holds a stray is drawn on the stray, and an empty hand may be a few centimetres off.
             System.Numerics.Vector2? Hand(int seat)
             {
                 var h=w.Crew[seat];
-                return !ShrimpTable.At(h) || w.Trawl.Holds(seat)?null:ShrimpTable.Aim(h.Pos,seat==me?yaw:h.Yaw,seat==me?pitch:h.Pitch);
+                int held=seat==me?-1:System.Array.FindIndex(t.Strays,s=>s.On && s.Seat==seat); // The stray in somebody else's hand.
+                return held>=0?t.Strays[held].At:!ShrimpTable.At(h) || w.Trawl.Holds(seat)?null:ShrimpTable.Hand(h);
             }
             for(int i=0;i<6;i++)
             {
