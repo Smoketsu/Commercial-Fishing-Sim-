@@ -51,7 +51,8 @@ namespace Minnow
             Assert.IsNotNull(Resources.Load<AudioClip>("BellBank/Pair"));
             Assert.AreEqual(Harbor.DayTicks,b.Session.Left);
             Assert.IsNotNull(b.portSurfaces);
-            Assert.AreEqual(BellFinish.Kinds.Length,b.portSurfaces.Length);
+            Assert.IsTrue(b.pier && System.Array.Exists(b.GetComponentsInChildren<Transform>(true),t=>t.name=="QuayDeckA"),"the pier's detailed front");
+            Assert.AreEqual(BellFinish.Kinds.Length+BellArt.Surfaces.Length,b.portSurfaces.Length);
             foreach(var surface in b.portSurfaces)
             {
                 Assert.IsNotNull(surface.GetTexture("_BaseColorMap"));
@@ -62,19 +63,24 @@ namespace Minnow
             var gulls=b.GetComponentInChildren<InletGulls>();
             Assert.AreEqual(BellAir.Birds,gulls.birds.Length);
             Assert.AreEqual(8,gulls.calls.Length);
-            int rocks=0,flocks=0;
+            int coast=0,flocks=0; // Meshes of the coast and of the diving gulls.
             foreach(var filter in b.GetComponentsInChildren<MeshFilter>(true))
             {
                 var m=filter.sharedMesh;
                 if(!m)continue;
-                if(m.name=="Basalt facets")
+                if(m.name=="Bell coast")
                 {
-                    rocks++;
+                    coast++;
+                    string surface=filter.GetComponent<MeshRenderer>().sharedMaterial.name; // A missing texture falls back to a plain colour.
+                    Assert.IsTrue(surface.StartsWith("BellArt-")||filter.name.EndsWith(" "+BellArt.Lamp),filter.name+" uses "+surface);
                     Assert.IsTrue(m.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Tangent));
                 }
                 if(m.name=="Diving gulls")flocks++;
             }
-            Assert.AreEqual(3,rocks);
+            var art=new BellArt();
+            int drawn=0; // Pieces with triangles, so one mesh each.
+            foreach(var part in new[]{art.Pieces,art.Lighthouse,art.Buoys[0],art.Buoys[1]})foreach(var piece in part)if(piece.Points.Count>0)drawn++;
+            Assert.AreEqual(drawn,coast);
             Assert.AreEqual(4,flocks);
             Assert.AreEqual(1,Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>(
                 FindObjectsSortMode.None).Length);
@@ -98,7 +104,7 @@ namespace Minnow
                 Assert.IsTrue(filter.GetComponent<MeshRenderer>().enabled);
                 Assert.Less(Vector3.Distance(filter.transform.position,new Vector3(-225,0,-396)),.01f);
             }
-            Assert.AreEqual(new BellPort().Faces.Count,batches);
+            Assert.AreEqual(BellPort.Gear().Faces.Count,batches);
             Assert.IsNotNull(motion);
             var initial=motion.vertices;
             yield return new WaitForSeconds(.3f);

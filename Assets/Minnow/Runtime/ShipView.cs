@@ -33,8 +33,9 @@ namespace Minnow
         public static readonly string[] GearNames={"NetWinchFrame","NetDrum","NetRoller","NetControlStand","NetLever","NetBoom",
             "PackingCod","PackingMackerel","PackingHerring","FlagBuoy","FlagBuoyWhite","CrabPot",
             "LandingWell","HaulerStand","HaulerSheave","LineTub","LineWeight","FishBox","DeckPusher","FishHatch","LooseMackerel","LooseHerring",
-            "LandedHalibut","Porbeagle","CodEnd",
-            "HeronLine","HeronCanopy","HeronControls","HeronPackTable","HeronLiftCase","HeronMark","HeronFenderOrange","HeronFenderYellow","QuayRopeCoil","BrailScoop","WorkGlove"};
+            "LandedHalibut","Porbeagle","CodEnd","TableCrab","TableFish","LooseShrimp",
+            "HeronLine","HeronCanopy","HeronControls","HeronPackTable","HeronLiftCase","HeronMark","HeronFenderOrange","HeronFenderYellow","QuayRopeCoil","BrailScoop","WorkGlove",
+            "NetFloat","NetFloatYellow","PotTable","PotTableBed","PotStop","PotRam","PotMarker","PotBuoy","HookBlock","SignalLamp","CrabBasket","WellLatch","ReturnHandle"};
         // Names of the models this scene lacks, or null when it has them all. A scene generated before a model was added lacks it.
         public string MissingGear()
         {
@@ -171,11 +172,11 @@ namespace Minnow
         }
         // The Northbound's version of ShowHeron. deck: her working deck, or null before the first packet.
         // smooth: deck came in a packet, so ease the pot between two of them.
-        public void ShowNorthbound(NorthboundShip deck,bool smooth,Snapshot world,Sailor self,ulong me,bool below,Ocean sea)
+        public void ShowNorthbound(NorthboundShip deck,bool smooth,Snapshot world,Sailor self,ulong me,bool below,Ocean sea,int seat,System.Numerics.Vector2? hand)
         {
             if(crabber==null)return;
             if(dryView && dryView.activeSelf!=below)dryView.SetActive(below);
-            crabber.Show(deck,smooth,world,self,me,sea);
+            crabber.Show(deck,smooth,world,self,me,sea,seat,hand);
         }
         // blows: every mark on the Northbound's hull, or null.
         public void ShowDents(HullBlows blows)=>crabber?.Dents.Show(blows);

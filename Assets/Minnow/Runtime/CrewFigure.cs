@@ -16,6 +16,7 @@ namespace Minnow
     public sealed class CrewFigure : MonoBehaviour
     {
         CrewCloset closet;int[] worn;                            // Models and paints, and the item worn in each slot.
+        bool brim;                                               // Wearing a hat that sits low in front. Eyebrows that rise or tilt would come through it.
         GameObject ice,grips;                                    // Icicles, and the cuffs that show handling gloves are on.
         readonly Dictionary<string,Material> paints=new Dictionary<string,Material>(); // This figure's own copies by texture set, so each can be tinted and wetted.
         readonly Dictionary<string,Color> tints=new Dictionary<string,Color>();        // Colour each of those is when dry.
@@ -44,6 +45,10 @@ namespace Minnow
         Transform[] bones;
         Vector3[] places;Quaternion[] turns;                     // Rest pose of every bone, against its parent.
         Transform hips,spine,chest,head,jaw;
+        Transform whiskers,mane;                                 // The part of a beard below the chin, and what hangs behind: long hair, a rain hat's brim.
+        CrewWardrobe.Shape shape;                                // This body's measurements.
+        float down;                                              // How far the eyes roll down to make up for the head, degrees.
+        float nod;                                               // How far the head tips down against the chest, degrees. Below 0 it tips up.
         Quaternion headTurn;                                     // The head's rotation in the rest pose.
 
         float tall=1,crouch,pitch,wet,shownWet=-1,blinkAt;       // Size, 0 to 1 squat, look down in degrees, 0 to 1 soaked.
@@ -89,7 +94,8 @@ namespace Minnow
             var figure=Instantiate(System.Array.Find(closet.bodies,m=>m.name==body.Key),sailor,false).AddComponent<CrewFigure>();
             figure.name=body.Key;
             figure.closet=closet;figure.worn=worn;
-            figure.Fit(sailor,body);
+            figure.brim=closet.Clothes.Wears(worn,"hat_souwester") || closet.Clothes.Wears(worn,"hat_captain");
+            figure.shape=body;figure.Fit(sailor,body);
             return figure;
         }
         void Fit(Transform sailor,CrewWardrobe.Shape body)
@@ -122,7 +128,7 @@ namespace Minnow
             bones=System.Array.FindAll(GetComponentsInChildren<Transform>(true),b=>b!=transform && !b.GetComponent<Renderer>());
             places=new Vector3[bones.Length];turns=new Quaternion[bones.Length];
             for(int i=0;i<bones.Length;i++){places[i]=bones[i].localPosition;turns[i]=bones[i].localRotation;}
-            hips=Bone("hips");spine=Bone("spine");chest=Bone("chest");head=Bone("head");jaw=Bone("jaw");
+            hips=Bone("hips");spine=Bone("spine");chest=Bone("chest");head=Bone("head");jaw=Bone("jaw");whiskers=Bone("whiskers");mane=Bone("mane");
             headTurn=Quaternion.Inverse(transform.rotation)*head.rotation;
             for(int s=0;s<2;s++)
             {
@@ -229,7 +235,14 @@ namespace Minnow
             float breath=Mathf.Sin(Time.time*1.7f+blinkAt);
             Turn(spine,Vector3.right,24*crouch);
             Turn(chest,Vector3.right,14*crouch+.6f*breath);
-            Turn(head,Vector3.right,Mathf.Clamp(pitch,-40,45)*.7f-30*crouch);
+            // Less down than up, and a little forward with it, or the chin goes into the collar. A body with little neck keeps its
+            // head level, and throws it back to open its mouth, but not so far that long hair goes into the back. The eyes do the rest.
+            face=Face.Mix(face,Faces[(int)mood],1-Mathf.Exp(-Time.deltaTime*11));
+            float asked=Mathf.Clamp(pitch,-40,45)*(pitch>0 ? .5f:.7f)-30*crouch; // Tip of the head with room to spare, degrees.
+            nod=shape.Beard>0 ? Mathf.Clamp(asked,-46,-.9f*face.Jaw-8*crouch):asked;
+            down=Mathf.Clamp(Mathf.Clamp(pitch,0,45)*.35f+(asked-nod)*.6f,0,28);
+            Turn(head,Vector3.right,nod);
+            head.position+=transform.TransformVector(Vector3.forward*(.001f*Mathf.Max(0,nod)));
             for(int side=0;side<2;side++){Leg(side);Arm(side);}
             Expression();
             Soak();
@@ -310,9 +323,11 @@ namespace Minnow
                 var glove=transform.InverseTransformPoint(box.TransformPoint(0,-Sleeve,0));
                 // A resting arm hangs where this body's own shoulder and belly put it, and only takes the box's swing.
                 var shoulder=Local(limb.Upper);
-                var hang=Vector3.Lerp(limb.Rest,shoulder+Vector3.down*(limb.UpperLength+limb.LowerLength),.4f);
+                var hang=Vector3.Lerp(limb.Rest,shoulder+Vector3.down*(limb.UpperLength+limb.LowerLength),.25f);
                 var still=transform.InverseTransformPoint(box.parent.TransformPoint(box.localPosition+Vector3.down*Sleeve));
-                glove=Vector3.Lerp(hang+glove-still,glove,raised);
+                var rest=hang+glove-still;rest.y=Mathf.Max(rest.y,.29f); // Clear of the deck in a crouch: a glove hangs .27 metre below the wrist.
+                glove=Vector3.Lerp(rest,glove,raised);
+                limb.Upper.position+=transform.TransformVector(new Vector3(sign*.02f,0,.05f)*raised); // The shoulder rolls forward to reach, so the arm clears the chest.
                 const float Middle=.09f;                         // Wrist to the middle of the palm.
                 Reach(limb,glove,new Vector3(sign*.75f,-.45f*raised,-.6f),Middle*raised,Stretch);
                 way=(Local(limb.End)-Local(limb.Lower)).normalized;
@@ -336,7 +351,6 @@ namespace Minnow
 
         void Expression()
         {
-            face=Face.Mix(face,Faces[(int)mood],1-Mathf.Exp(-Time.deltaTime*11));
             float shut=0;                                        // 1 with the eyes closed.
             if(Time.time>blinkAt)
             {
@@ -348,16 +362,20 @@ namespace Minnow
             var up=Vector3.Cross(ahead,axis);
             var lift=transform.TransformVector(up);
             Turn(jaw,axis,face.Jaw*.6f);                         // These mouths are modelled open already.
+            // A beard comes to rest on the chest and long hair on the shoulders, not inside them.
+            Turn(whiskers,axis,-Mathf.Max(0,shape.Beard+1.1f*nod+face.Jaw*.6f));
+            Turn(mane,axis,Mathf.Clamp(shape.Mane-nod,0,40));
             for(int side=0;side<2;side++)
             {
                 float sign=side==0 ? -1:1;
-                Turn(brows[side],ahead,sign*face.Tilt[side]);
-                brows[side].position+=lift*face.Brow[side];
+                Turn(brows[side],ahead,brim ? 0:sign*face.Tilt[side]);
+                brows[side].position+=lift*(brim ? Mathf.Min(0,face.Brow[side]):face.Brow[side]);
                 lips[side].position+=lift*face.Lip[side]*.5f;
                 Turn(eyes[side],up,-face.Gaze.x);
-                Turn(eyes[side],axis,-face.Gaze.y);
+                Turn(eyes[side],axis,down-face.Gaze.y);
                 // A shell waits behind each upper lid and swings down over the eye. 14 is where a calm lid rests.
-                Turn(lids[side],axis,Mathf.Lerp(Mathf.Max(0,face.Lid[side]-14)*1.4f,120,shut));
+                Turn(lids[side],axis,Mathf.Lerp(Mathf.Max(0,face.Lid[side]-14)*1.4f,132,shut));
+                Turn(lids[side],up,sign*25*shut);                // And round the outside, where the eye shows from the side.
             }
         }
 

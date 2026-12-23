@@ -32,7 +32,7 @@ Shrimp is counted in scoops. Four scoops fill a box, and a scoop sells for $37.5
 
 ## Names and values
 
-The grounds and the table, in [Shrimp.cs](../Assets/Minnow/Core/Shrimp.cs). Positions on the boat are model metres: X starboard, Y up, Z forward from the transom.
+The grounds and the table, in [Shrimp.cs](../Assets/Minnow/Core/Shrimp.cs). The hands, the pinch and the flick are in [SortTable.cs](../Assets/Minnow/Core/SortTable.cs), which the [Northbound](Northbound-Working-Boat.md#throwing-crab-back)'s crab table shares: everything below from `Eye` on, except `rest`, `Scoops`, `Busy`, `Clean`, `At`, `Load`, `Clear` and `wait`. Positions on the boat are model metres: X starboard, Y up, Z forward from the transom.
 
 | Name | Value | Meaning |
 | --- | --- | --- |
@@ -50,11 +50,17 @@ The grounds and the table, in [Shrimp.cs](../Assets/Minnow/Core/Shrimp.cs). Posi
 | `grab` | .17 | How close the hand must be to take one, metres. Trial |
 | `flick` | 1.1 | Slowest hand that throws, metres a second. Trial |
 | `nipTicks`, `patience` | 60, 125 | How long a pinch hurts, and how long a crab stays quiet in a hand. 50 ticks are a second. Trial |
+| `room`, `crawl` | 0.3, 0.5 | A loose crab crawls this far away from the rim, metres, and how fast, metres a second. The players' side is left out. So there is always room behind it |
 | `flight`, `rest` | 22, 25 | Ticks a flicked one flies over the table, and ticks before a clean box moves on |
 | `Scoops`, `Busy`, `Count`, `Clean` | | Scoops on the table, whether there are any, strays left, and ready to move on |
 | `Hurt(seat)`, `At(hand)`, `Aim(…)` | | This crew slot was pinched, somebody stands at the table with free hands, and the spot they look at |
+| `Turn(yaw, pitch, lean)`, `TableAim` | | Turns the way the camera looks into deck directions, because by default the camera takes only 12% of the boat's lean and the table takes all of it. `TableAim` in SeaTrial.Heron.cs uses it, then `Level`, on a boat with a sorting table |
+| `ShrimpNext` | | The box on the gutting or icing bench holds shrimp, so both screens draw shrimp there instead of fish. One bit of the ship packet, layout 147 |
+| `HandYaw`, `HandPitch`, `Hand(hand)` | 0 | `Command` in Motor.cs carries what `TableAim` works out as degrees to add to the yaw and pitch. `Hand` adds them, so only the hand on the table moves. Walking and the body use the plain yaw and pitch. Only turning the look counts as a flick, so a rolling boat or a step can't throw a fish |
+| `Level(pitch, eye)` | | Corrects the camera's pitch for the SHORT and TALL eye heights of the pause menu, because the host aims every hand from `Eye`. `TableAim` uses it with the player's standing eye height, so crouching doesn't move the hand |
 | `Load`, `Clear`, `Leave`, `Step`, `Write`, `Read` | | Put a box on the table, empty it, let go for a crew slot that changes hands, run one tick, and the packet |
 | `nip`, `hand`, `speed`, `pressed` | one for each crew slot | Ticks the hand still hurts, where it was, how fast it moves, and whether the button was already down |
+| `span`, `trail` | 6 | Ticks over which a hand's speed is measured, and the way each player looked in them. The speed is how far that turn moved the hand, seen from where the feet are now. Over a single tick, a slow computer's jumps look like flicks |
 | `wait`, `clock` | | Ticks before the clean box moves on, and ticks since the trip began |
 
 The net, in [HeronTrawl.cs](../Assets/Minnow/Core/HeronTrawl.cs):
@@ -77,28 +83,30 @@ The rest:
 | `Job.FitShrimp` | HeronWatch.cs | Fits the shrimp net. At the end of the list, because the number goes over the network |
 | `FishLot.Crabs`, `Strays` | HeronShip.cs | Crabs and small fish still in a box |
 | `shrimpRange` = 5000 | HeronShip.cs | The nearest ground is always shown, metres. Other schools show at 150 |
-| `layout` = 145 | HeronShip.cs | Version of the deck packet |
+| `layout` = 147 | HeronShip.cs | Version of the deck packet |
 | `Population.WithShrimp` | Grounds.cs | Stocks the grounds, on trips of the Blue Heron only |
 | `Hand.Engaged` | HeronWatch.cs | The player is busy with a crewmate, a patch, the tote or the life ring, so their hand stays off the table |
 | `CatchPlan` row | Contracts.cs | Shrimp contracts, in Gull Inlet and for the Blue Heron only. $1,200 a day is an estimate |
-| `Protocol` and the practice numbers | SeaTrial.cs, SeaTrial.Ice.cs | 277 to 285. Everybody needs the same build |
+| `Protocol` and the practice numbers | SeaTrial.cs, SeaTrial.Ice.cs | 286 to 294. Everybody needs the same build |
 
 What the screen shows, in [ShrimpView.cs](../Assets/Minnow/Runtime/Heron/ShrimpView.cs), called from `TrawlView`:
 
 | Name | Meaning |
 | --- | --- |
-| `scoopShrimp` = 9 | Shrimp drawn in one scoop |
-| `scoop`, `crab`, `circle` | Shapes of a scoop, a crab and a hand's ring. About 1,200, 480 and 240 triangles |
-| `pink`, `shell`, `free`, `hurt` | Colours of the shrimp, the crab, a hand, and a pinched hand |
-| `table`, `heaps`, `crabs`, `fish`, `rings`, `ringLook` | Everything on the table: two heaps for each scoop, a crab and a small fish for each stray, and a ring for each crew slot |
+| `circle` | Shape of a hand's ring, about 240 triangles |
+| `add`, `free`, `hurt` | Copies a detailed model into the scene, and the colours of a hand and a pinched hand |
+| `table`, `heaps`, `crabs`, `fish`, `rings`, `ringLook` | Everything on the table: two layers of heaps, of which a small box shows only the first, a crab and a small fish for each stray, and a ring for each crew slot |
+| `bench` | The box of shrimp on the gutting or icing bench |
+| `step`, `bed`, `layer` | Metres between two heaps, height of the table's plate, and height of one layer of shrimp |
+| `claws`, `pincers`, `hinge`, `alarm` | The crab's moving parts, the axes its pincers open about, and how far it holds them up and open, 0 to 1. A hand close enough to turn its claws raises them too. A new crab starts with its own claws, not those of the last one |
 | `seen` | The stray was drawn in the last frame. Otherwise it appears in place instead of sliding there |
-| `Scoop(parent)` | Adds a loose scoop for the deck |
-| `Show(w, me, yaw, pitch, near)` | One frame: the machines, your crew slot, your camera, and how far to move toward a new place |
+| `Heap(parent, at)`, `Scoop(parent)` | Add a heap of shrimp, on the table or a bench and loose on deck |
+| `Show(w, me, near)` | One frame: the machines, your crew slot, and how far to move toward a new place |
 | `heardStrays`, `heardNip` | In SeaTrial.Heron.cs. Strays and pinch of the last frame, so the splash and the slap play once |
 
 ## Known limits
 
-- Shrimp and crabs are simple shapes made in code. The small fish is the herring model.
+- The models are `LooseShrimp`, `TableCrab` and `TableFish`. A scene generated before they were added shows none of them: generate Sea Trial again.
 - Shrimp is only in Gull Inlet.
 - On the cutting and icing benches the box still shows fish.
 - The net itself is not drawn under water. Its floats sink out of sight.

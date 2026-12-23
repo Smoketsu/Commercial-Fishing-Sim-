@@ -79,7 +79,7 @@ namespace Minnow.Heron
         {
             var t=w.Trawl;
             float near=1-Mathf.Exp(-16*Time.deltaTime); // Share of the way to a new place in this frame.
-            Net(w,t,sea);Bag(w,t);Deck(t,near);shrimp.Show(w,me,yaw,pitch,near);
+            Net(w,t,sea);Bag(w,t);Deck(t,near);shrimp.Show(w,me,near);
             for(int n=0;n<2;n++)
             {
                 var p=t.Pushers[n];var tool=tools[n];

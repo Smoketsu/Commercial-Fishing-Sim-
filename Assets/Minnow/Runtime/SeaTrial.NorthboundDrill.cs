@@ -31,7 +31,7 @@ namespace Minnow
             var cmd=crabDrill.Step(seq,self,Crab,seat,Crab.Hooks(latest.Hull),latest.Panel.Red!=0,out var job);
             // At the pot stations look at the pot, or at the buoy side while it is under water. Otherwise look ahead.
             bool atPots=NorthboundShip.AtPots(self.Pos);
-            yaw=atPots?(drillHost?45:5):cmd.Yaw;pitch=atPots?8:12;
+            yaw=atPots?(drillHost?45:5):cmd.Yaw;pitch=atPots?8:cmd.Pitch>0?cmd.Pitch:12;
             if(job!=CrabJob.None)local.ShipOrderRpc(latest.Epoch,++shipClick,(byte)job,false);
             return cmd;
         }

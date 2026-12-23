@@ -9,12 +9,13 @@ namespace Minnow
     // This file starts the Ice Strait practice, freezes the trips of contracts that ask for it, carries orders and ice between players, and shows keys and prompts.
     public sealed partial class SeaTrial
     {
-        public const ushort IcePracticeProtocol=285;
+        public const ushort IcePracticeProtocol=294;
         bool iceRequest;              // The next connection is the Ice Strait practice. Set only while Connect runs.
         bool icePractice;             // Hosting or joining that practice, without a company.
         IceState iceSeen;             // What this screen knows about the ice. Null on a trip without any.
         BoatIceView iceView;          // Ice and tools on deck. Built the first time ice is seen.
         public Material[] iceSurfaces; // Textures of Ice Strait, in the order of IceArt.Surfaces, set when the scene is generated. Older scenes get flat colours.
+        public GameObject icePier;    // Prefab with the gear on the end of her pier, or null in older scenes. See IceBuilder.Pier.
         IceScenery iceCoast;          // Shores, bergs and pier. Built on the first visit.
         AudioClip breakIce,ringMetal; // A mallet on ice and on bare steel.
         float nextIceWork;            // Unscaled time in seconds when a held button may act again.
@@ -150,7 +151,7 @@ namespace Minnow
         {
             bool here=Region.Now.Id==RegionId.IceStrait;
             if((iceCoast!=null && iceCoast.Shown)==here)return;
-            if(iceCoast==null)iceCoast=new IceScenery(iceSurfaces);
+            if(iceCoast==null)iceCoast=new IceScenery(iceSurfaces,icePier);
             iceCoast.Show(here);
         }
         // The crew may be on its way here, so have the coast ready.
