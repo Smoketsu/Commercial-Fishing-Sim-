@@ -229,7 +229,11 @@ ring(.305, .018, (0, 0, 5.48), BRASS, "Bell")
 bar((0, 0, 5.7), (0, 0, 5.86), .05, IRON, "Bell")
 bar((0, 0, 5.4), (0, 0, 4.74), .025, IRON, "Clapper")
 ball((0, 0, 4.7), .1, IRON, "Clapper")
-ring(.34, .095, (1.75, -.75, .98), ORANGE, turn=(math.pi / 2 - .45, 0, .35))  # a lifebuoy hung on the side
+lifebuoy = ring(.34, .095, (1.75, -.75, .98), ORANGE, turn=(math.pi / 2 - .45, 0, .35))  # hung on the side
+lifebuoy.data.materials.append(WHITE)
+for face in lifebuoy.data.polygons:         # four white bands, 36 degrees wide, between the quarters of the hoop
+    away = math.degrees(math.atan2(face.center.y, face.center.x)) % 90 - 45  # degrees from the middle of the nearest band
+    face.material_index = int(abs(away) < 18)
 
 # A gull on the lantern, turned to look at the boat.
 heading = -.75                              # which way it faces, radians
