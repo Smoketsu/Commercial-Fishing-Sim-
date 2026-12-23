@@ -214,7 +214,8 @@ namespace Minnow
             void Row(float y,string text,Color tint,DeckIcon icon=DeckIcon.None){Tile(16,y,width,32,text,tint,icon,17);}
             if(summary) // The readings, only while Tab is held.
             {
-                Row(16,(netNow.Owner==0 ? "Winch free" : Tagged(netNow.Owner," on winch",145))+$"    {netNow.Length:F1} m    {netNow.Load*.001f:F1} kN",seaGlass,DeckIcon.Net);
+                if(stale)Row(16,netNow.Trouble(true),honey,DeckIcon.Alert);
+                else Row(16,(netNow.Owner==0 ? "Winch free" : Tagged(netNow.Owner," on winch",145))+$"    {netNow.Length:F1} m    {netNow.Load*.001f:F1} kN",seaGlass,DeckIcon.Net);
                 return;
             }
             Row(16,netNow.MotorLabel,netNow.Drive==NetDrive.Stopped?honey:seaGlass,DeckIcon.Net);

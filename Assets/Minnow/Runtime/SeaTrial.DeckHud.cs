@@ -190,10 +190,10 @@ namespace Minnow
             if(board.Lines==0){Tile(16,112,306,36,"Look for diving gulls or use the chart",seaGlass,DeckIcon.Arrow,17);y=154;}
             if(summary) // Money and counts, only while Tab is held.
             {
-                void Row(string text,Color tint,DeckIcon icon=DeckIcon.None){Tile(16,y,310,35,text,tint,icon,17);y+=37;}
+                void Row(string text,Color tint,DeckIcon icon=DeckIcon.None){Tile(16,y,310,35,text,tint,icon,17);y+=40;}
                 Row($"Banked ${board.Banked}    Owed ${board.Owed}",paper);
                 Row($"Stored fish ${Harbor.Secured(h)+board.CargoValue(false)}",honey,DeckIcon.Box);
-                Row($"Loose fish ${Harbor.Price(h.CurrentCents,false)+board.CargoValue(true)}, can be lost",honey,DeckIcon.Fish);
+                Row($"Loose fish ${Harbor.Price(h.CurrentCents,false)+board.CargoValue(true)}, can be lost"+(latest.Fishing.Pending>0?$" · {latest.Fishing.Pending} pending":""),honey,DeckIcon.Fish);
                 Row($"If you get home late ${Harbor.Secured(h,true)+board.CargoValue(false,true)}",paper);
                 if(board.LoadCount>0)Row($"Net and pots {board.LoadCount} fish    {board.LoadGrams/1000f:F1} kg",paper,DeckIcon.Box);
                 Row($"Rod boxes {h.Slots}/{6-h.ReservedSlots}    In the tub {h.Count}/4",paper);

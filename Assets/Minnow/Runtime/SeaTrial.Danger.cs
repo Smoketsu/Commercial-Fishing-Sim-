@@ -112,7 +112,7 @@ namespace Minnow
             }
             if(others>0)
                 dangers.Add(DangerKind.Overboard,Urgency.Now,NameOf(first.Id)+(first.Mode==Mode.Towed?" on the line: haul":
-                    $" overboard, {DeckDisplay.Side(latest.Hull,first.Pos)}: throw the ring")+TimeLeft(first)+(others>1?$"  +{others-1}":""));
+                    $" overboard, {DeckDisplay.Side(latest.Hull,first.Pos)}"+(latest.Line.State==RingMode.Rack?": throw the ring":""))+TimeLeft(first)+(others>1?$"  +{others-1}":""));
             if(r.Alert)
             {
                 float eta=r.Spatial ? r.Plan(latest.Fishing.TripSeed).Eta(latest.Hull):r.Until*Motor.Dt; // Seconds until it is here.
