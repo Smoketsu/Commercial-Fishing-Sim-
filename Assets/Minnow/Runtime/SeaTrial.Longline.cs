@@ -208,7 +208,7 @@ namespace Minnow
             if(spot==KitSpot.None)return s.Carry(seat)!=null?"Carry fish to the ice chest     G  Put down":fallback;
             if(spot==KitSpot.Hauler && Time.unscaledTime<cutUntil)
                 return s.Snagged?"Z  Cut hook free     Shift + Z  Cut whole line":
-                    KitGuide.OnDeck(s)?"Ice the fish on deck before abandoning the line":"Ctrl + Z  Abandon the whole line";
+                    KitGuide.OnDeck(s)?"Ice the fish on deck first":"Ctrl + Z  Abandon the whole line";
             string hint=KitGuide.Hint(s,seat,spot,slot,latest.Ice!=0,lineSeen.Full,lineSeen.Powered,lineSeen.Overboard);
             return string.IsNullOrEmpty(hint)?fallback:hint;
         }
@@ -219,7 +219,7 @@ namespace Minnow
             bool stale=LineStale;
             bool alarm=stale || !lineSeen.Powered || lineSeen.Overboard || s.Snagged || s.Crossed!=0 || s.Estop;
             const float width=316; // Same column width as the voice and caption tiles.
-            float x=w-width-18,y=96;
+            float x=w-width-18,y=ColumnTop;
             void Row(string text,Color tint){Tile(x,y,width,32,text,tint,DeckIcon.None,16);y+=37;}
             Row("LINE   "+(stale?"Link lost":lineSeen.Overboard?"Braked for rescue":KitGuide.Status(s,lineSeen.Powered)),alarm?honey:seaGlass);
             if(s.Stage==Stage.Rack)Row($"{s.Baited}/{s.Hooks.Length} hooks baited",seaGlass);

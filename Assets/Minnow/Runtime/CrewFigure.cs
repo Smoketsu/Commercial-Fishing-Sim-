@@ -54,6 +54,8 @@ namespace Minnow
         Mood mood;
         Face face=Faces[0];
         public bool Waving;                                      // The right arm waves hello instead of following its box.
+        HandSign playSign;                                       // Shape of the right hand in rock paper scissors, for one frame. None otherwise.
+        Vector3 playReach,playWay,playPalm;                      // Where that hand is from the shoulder in arm lengths, along its fingers, and out of its palm.
         bool frozen;                                             // Freezing spray has caked on.
         float squat=1;                                           // Hip height against the .8 metre the crouch was made for.
 
@@ -176,7 +178,7 @@ namespace Minnow
         {
             pitch=s.Pitch;
             if(grips.activeSelf!=(s.Gloves!=0))grips.SetActive(s.Gloves!=0);
-            bool falling=s.Mode==Mode.Down || s.Mode==Mode.Stagger || s.Mode==Mode.Held || (s.Mode==Mode.Air && s.Thrown!=0);
+            bool falling=s.Mode==Mode.Down || s.Mode==Mode.Stagger || s.Mode==Mode.Held || ((s.Mode==Mode.Air || s.Mode==Mode.Ashore) && s.Thrown!=0);
             if(falling)mood=Mood.Alarm;
             else if(s.ShoveCooldown>19)mood=Mood.Grin;
             else if(s.Holding || s.Braced!=0 || s.Mode==Mode.Swim || s.Mode==Mode.Climbing)mood=Mood.Strain;
@@ -189,6 +191,21 @@ namespace Minnow
         public void Stroke(Vector3 eye,Quaternion basis,Oilskins hands)
         {
             stroke=true;strokeEye=eye;strokeBasis=basis;strokes[0]=hands.Left;strokes[1]=hands.Right;
+        }
+        // Puts prop, such as a cigarette, in the right corner of the mouth, pointing ahead. From then on it follows the head.
+        public void Bite(Transform prop)
+        {
+            if(prop.parent==lips[1])return;
+            prop.SetParent(lips[1],false);
+            var size=lips[1].lossyScale;                         // The model's own scale, taken out so the prop keeps its size.
+            prop.localScale=new Vector3(1/size.x,1/size.y,1/size.z);
+            prop.SetPositionAndRotation(lips[1].position,head.rotation*Quaternion.Inverse(headTurn));
+        }
+        // The right arm plays rock paper scissors, or slaps. The arguments are those of SlapMotion.Arm. Lasts one frame.
+        public void Play(HandSign shape,Vector3 reach,Vector3 way,Vector3 palm,bool grin)
+        {
+            playSign=shape;playReach=reach;playWay=way;playPalm=palm;
+            if(grin)mood=Mood.Grin;
         }
         // amount: 0 dry, 1 just out of the water.
         public void Wet(float amount)=>wet=amount;
@@ -216,7 +233,7 @@ namespace Minnow
             for(int side=0;side<2;side++){Leg(side);Arm(side);}
             Expression();
             Soak();
-            stroke=false;
+            stroke=false;playSign=HandSign.None;
         }
 
         // axis: in the model's own frame, x right and z forward. angle: degrees.
@@ -268,6 +285,12 @@ namespace Minnow
                 face=-transform.InverseTransformDirection(strokeBasis*hand.Up.U());
                 curl=hand.Curl;grip[side]=curl;
             }
+            else if(playSign!=HandSign.None && side==1)
+            {
+                Reach(limb,Local(limb.Upper)+playReach*(limb.UpperLength+limb.LowerLength),new Vector3(.8f,-.5f,-.3f));
+                way=playWay;face=playPalm;
+                curl=grip[side]=playSign==HandSign.Paper ? 0:1;
+            }
             else if(Waving && side==1)
             {
                 float swing=Mathf.Sin(Time.time*7)*.12f;         // Metres the hand travels either way.
@@ -300,8 +323,13 @@ namespace Minnow
                 Quaternion.Inverse(Quaternion.LookRotation(along[side],palm[side]))*limb.Turn;
 
             var hinge=Vector3.Cross(way,face);
-            for(int f=0;f<4;f++)for(int j=0;j<3;j++)
-                Turn(fingers[side,f,j],hinge,Mathf.Lerp(14+3*f,66,curl)*(j==2 ? .7f:1));
+            for(int f=0;f<4;f++)
+            {
+                bool blade=side==1 && playSign==HandSign.Scissors && f<2; // Index and middle finger stay out for scissors.
+                for(int j=0;j<3;j++)
+                    Turn(fingers[side,f,j],hinge,blade ? 2:Mathf.Lerp(14+3*f,66,curl)*(j==2 ? .7f:1));
+                if(blade)Turn(fingers[side,f,0],face,f==0 ? 12:-12); // Spread them.
+            }
             var thumb=Vector3.Cross(Local(thumbs[side,1])-Local(thumbs[side,0]),face).normalized;
             Turn(thumbs[side,0],thumb,Mathf.Lerp(8,50,curl));
         }

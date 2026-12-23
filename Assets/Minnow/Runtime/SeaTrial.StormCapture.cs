@@ -16,6 +16,7 @@ namespace Minnow
             ResetTrial();
             SetOceanMode(0);
             stormTake=true;
+            StopMic(); // It may already be open.
             menu=exterior=wheel=false;
             atHelm=wasLocal=true;
             yaw=0;pitch=5;fov=65;

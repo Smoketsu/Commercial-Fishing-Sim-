@@ -14,7 +14,7 @@ This branch now includes runtime code under Assets/Minnow. Start with the port w
 
 1. Use the current branch in an isolated Unity 6 HDRP project. Update Assets/Minnow including metadata, wait for compilation and regenerate **Minnow → 1 Generate and open Sea Trial**. Keep water script interactions enabled. Build the Windows clients from that same generation. No inspector wiring is required.
 2. Run Edit Mode and Play Mode including **NetDeploymentSmoke.HostRigFeedsRealWaterAndStops**. The test places a host at the controls, advances the production solver with synthetic input and actual scene water, checks the visible mesh and verifies the stop. The manual pass below exercises input, reach and networking.
-3. Select **Practice / Host net rig**. Guests enter the host IPv4 address and port and select **Join net rig**. These two buttons select protocol 102. The standard Host company, Join crew and rod practice paths keep their original protocol and deck. The rig is created at run time under the display hull as **Port net station**.
+3. Select **Practice / Host net rig**. Guests enter the host IPv4 address and port and select **Join net rig**. These two buttons select protocol 238. The standard Host company, Join crew and rod practice paths keep their original protocol and deck. The rig is created at run time under the display hull as **Port net station**.
 4. Start with a skipper and a deckhand. The skipper takes the helm and steers manually at roughly 4–5 kn. The deckhand walks aft to port, stands just inboard of the winch around local X −0.78, Z −4.12 and looks down at the striped gold lever. Use the normal F3 overlay to inspect local position.
 
 | Input | Expected behavior |
@@ -36,7 +36,7 @@ Use the same new build on both Windows PCs. Record the build SHA, host and guest
 4. **Read the controls.** Check 1280×720, 1920×1080 and the original 1954 px wide Game view at normal and enlarged UI scale. Verify payout and recovery on the upper panel, brake, stop and leave at the reticle, and the rescue prompt taking priority. Have the second player hit X. E to reset also takes control with the brake engaged. Require a fresh press to drive.
 5. **Surge under emergency stop.** With line remaining on the drum, create load above 3.6 kN while stopped. Verify STOPPED and SLIP together, no operator and no powered motion even with LMB held. Passive payout is possible. At 2.3 kN expect no slip. Interrupt guest updates for over 450 ms and check LINK LOST alongside the last drive state. Resume, disconnect the operator under power, reconnect and confirm brake and current length.
 
-Portable coverage includes the three new crew, helm and marker cases and a stopped-clutch surge. Run **NetStatusKeepsMotorAndClutchVisible** in Unity as well. The host sends the slack flag using a spare byte in the protocol 102 gear image. Verify 1,000 bytes and length offset 988 on the target build. Do not mix builds.
+Portable coverage includes the three new crew, helm and marker cases and a stopped-clutch surge. Run **NetStatusKeepsMotorAndClutchVisible** in Unity as well. The host sends the slack flag using a spare byte in the protocol 202 gear image. Verify 1,000 bytes and length offset 988 on the target build. Do not mix builds.
 
 ## Acceptance evidence requested
 

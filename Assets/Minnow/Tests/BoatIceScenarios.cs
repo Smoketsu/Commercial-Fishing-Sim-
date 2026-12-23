@@ -8,7 +8,7 @@ namespace Minnow
 {
     public static partial class Scenarios
     {
-        static void BothBoats(Action test){test();OnHeron(test);}
+        static void EveryBoat(Action test){test();OnHeron(test);OnNorthbound(test);}
         // A crew of one aboard with ice fitted. f: a level hull in open water, away from the pier.
         static Watch IcyTrip(out Frame f)
         {
@@ -33,7 +33,7 @@ namespace Minnow
         }
         static float YawTo(V from,double s,double f)=>MathF.Atan2((float)s-from.X,(float)f-from.Z)*57.29578f;
 
-        static void BoatIceDeck()=>BothBoats(()=>
+        static void BoatIceDeck()=>EveryBoat(()=>
         {
             var spots=Footing();
             Check(spots.Count>100 && Deck.Nearby(BoatIce.Rack,Mode.Deck,0)==Fixture.None,"Tool rack is blocked or shares a prompt");
@@ -64,8 +64,26 @@ namespace Minnow
             }
         });
 
+        // Ice pushed forward along the Northbound's rail stops short of her davit, and stays out of it when she leans.
+        static void BoatIceDavit()=>OnNorthbound(()=>
+        {
+            var davit=NorthboundHull.Blocks.Single(b=>b.Name=="Davit");
+            var w=IcyTrip(out var f);var input=new Command[6];
+            int from=Array.FindIndex(BoatIce.Plan.Patches,p=>p.Id=="RK1"); // The starboard half of the pot stack.
+            w.Ice.Loose[0]=new Chunk{Grams=20000,From=(byte)from,S=4,F=0};
+            w.Crew[0].Pos=new V(3.9f,0,-1.05f);w.IceHands[0]=new IceHand{Has=true,Tool=Tool.Pusher,Down=true};
+            void Out()
+            {
+                var heap=w.Ice.Loose[0];
+                Check(heap.Grams>0 && !davit.Contains(new V((float)heap.S,0,(float)heap.F),0,.4f),$"Ice in the davit at {heap.S:F2} {heap.F:F2}");
+            }
+            for(int t=1;t<=200;t++){input[0]=new Command{Seq=t,Z=1};w.Tick(input,f,f,sea);Out();}
+            Check(w.Ice.Loose[0].F>.8,"Never reached the corner");
+            for(int t=0;t<500;t++){w.Ice.Step(.3,-.3);Out();} // Starboard rail and bow down, radians.
+        });
+
         // A deck full of broken ice stops strikes that would land on it, not the ones that fall straight into the sea.
-        static void BoatIceFull()=>BothBoats(()=>
+        static void BoatIceFull()=>EveryBoat(()=>
         {
             var w=IcyTrip(out _);var plan=BoatIce.Plan;
             for(int i=0;i<plan.Patches.Length;i++)w.Ice.Place(i,2*plan.Bite);
@@ -78,7 +96,7 @@ namespace Minnow
             }
             Check(landed>1,"Nothing lands on deck");
             int inboard=Array.FindLastIndex(plan.Patches,x=>Math.Abs(x.S)<plan.Half(x.F));var mallet=new IceHand{Has=true};
-            Check(IceGuide.Hint(w.ShowIce(1,1),mallet,inboard,BoatIce.Rack).Contains("Clear the deck first"),"Offered ice with nowhere to land");
+            Check(IceGuide.Hint(w.ShowIce(1,1),mallet,inboard,BoatIce.Rack).Contains("Push the loose ice overboard"),"Offered ice with nowhere to land");
             for(int t=0;t<IceField.FallTicks;t++)w.Ice.Step(0,0);
             // The smallest piece a strike can leave can still be aimed at and broken.
             int port=Array.FindIndex(plan.Patches,x=>x.Id=="PR2");V feet=new V((float)plan.Patches[port].S+1,0,(float)plan.Patches[port].F);
@@ -89,7 +107,7 @@ namespace Minnow
         });
 
         // The drawn ice grows out of the boat, hangs down, faces outward and is the same on every screen.
-        static void BoatIceShapes()=>BothBoats(()=>
+        static void BoatIceShapes()=>EveryBoat(()=>
         {
             var plan=BoatIce.Plan;
             for(int i=0;i<plan.Patches.Length;i++)
@@ -130,7 +148,7 @@ namespace Minnow
             Check(IceCrust.Fullness(0,2)==0 && IceCrust.Fullness(150000,2)==1 && IceCrust.Fullness(9000000,2)<1.5f,"Fullness");
         });
 
-        static void BoatIceTools()=>BothBoats(()=>
+        static void BoatIceTools()=>EveryBoat(()=>
         {
             var w=IcyTrip(out var f);var input=new Command[6];
             void Wait(int ticks){for(int t=0;t<ticks;t++)w.Tick(input,f,f,sea);}
@@ -166,7 +184,7 @@ namespace Minnow
             w.Reset();Check(w.Ice==null && w.WorkIce(1,IceAct.TakeMallet)==Reply.Refused,"Ice after reset");
         });
 
-        static void BoatIceGrowth()=>BothBoats(()=>
+        static void BoatIceGrowth()=>EveryBoat(()=>
         {
             // Grams after a minute of heading through ice. at: where. squall: a storm is over the boat.
             int Minute(V at,float heading,bool squall,out double pull)
@@ -200,7 +218,7 @@ namespace Minnow
             finally{Region.Use(RegionId.GullInlet);}
         });
 
-        static void BoatIceWash()=>BothBoats(()=>
+        static void BoatIceWash()=>EveryBoat(()=>
         {
             var w=IcyTrip(out var f);var input=new Command[6];
             w.Risk=new Danger{Enabled=1,Until=100000};
@@ -219,7 +237,7 @@ namespace Minnow
             Check(Math.Abs(kg-w.Ice.Aboard*.001)<.01 && right>kg*.9,"Hull weight");
         });
 
-        static void BoatIcePacket()=>BothBoats(()=>
+        static void BoatIcePacket()=>EveryBoat(()=>
         {
             var w=IcyTrip(out _);
             for(int i=0;i<w.Ice.Attached.Length;i++)w.Ice.Place(i,123456+i);
@@ -230,10 +248,14 @@ namespace Minnow
             Check(got!=null && got.Tick==77 && got.Sea==5 && got.Attached[7]==123463 && got.Loose[39].Grams==5039 && Math.Abs(got.Loose[39].S+1.234)<.002 &&
                 got.Hands[3].Has && got.Hands[3].Down && got.Hands[3].Tool==Tool.Pusher && got.Hands[3].Since==17 && got.Hands[3].Said==Reply.Bare && !got.Hands[0].Has,"Read back");
             for(int n=0;n<raw.Length;n++)Check(IceState.Read(raw.AsSpan(0,n).ToArray())==null,"Accepted a cut packet");
+            var boat=Deck.Boat;Deck.Use(boat==Boat.TinMinnow?Boat.Northbound:Boat.TinMinnow); // Both have eight patches.
+            bool other=IceState.Read(raw)!=null;Deck.Use(boat);
+            raw[IceState.BoatByte]|=3<<IceState.BoatShift;
+            Check(!other && IceState.BoatOf(raw)==null && IceState.Read(raw)==null,"Accepted another boat's ice, or a boat that does not exist");
             Check(IceState.Read(new byte[2000])==null && IceState.Read(null)==null,"Accepted rubbish");
         });
         // Aim, prompts and the load tile agree with what a strike would do.
-        static void BoatIceGuide()=>BothBoats(()=>
+        static void BoatIceGuide()=>EveryBoat(()=>
         {
             var w=IcyTrip(out _);int port=Array.FindIndex(BoatIce.Plan.Patches,x=>x.Id=="PR2");
             var p=BoatIce.Plan.Patches[port];V feet=new V((float)p.S+1,0,(float)p.F);

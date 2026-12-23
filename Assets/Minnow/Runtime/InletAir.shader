@@ -40,9 +40,12 @@ Shader "Minnow/Inlet air"
             // Begin shared air math
             float4 CloudBank(float3 eye,float3 ray)
             {
-                if(ray.y<.012 || _Breeze.z<.001)return float4(0,0,0,0);
+                // The clouds end at Low, the sine of 2.3 degrees above the horizon. Lower down the layer is over 6 km
+                // off, and holding it at one distance there drew each column of sky as a thin vertical streak.
+                const float Low=.04;
+                if(ray.y<Low || _Breeze.z<.001)return float4(0,0,0,0);
                 float2 offset=float2(_Breeze.x*_Breeze.y,.085*_Breeze.x);
-                float elevation=max(.04,ray.y);
+                float elevation=ray.y;
                 float lod=2.3*(1-smoothstep(.033,.21,elevation));
                 float2 p=eye.xz+ray.xz*(max(24.0,240.0-eye.y)/elevation);
                 float2 uv=(p-5.8*offset)*float2(.00078,.00103);
@@ -62,7 +65,7 @@ Shader "Minnow/Inlet air"
                 float3 shade=lerp(float3(.38,.52,.66),float3(.28,.24,.33),_Daylight.w);
                 float3 lightCol=lerp(float3(1.08,1.05,.98),float3(1.15,.55,.26),_Daylight.w);
                 float3 col=lerp(shade,lightCol,lit)+rim*float3(.22,.15,.08);
-                float coverage=(airy+(1-airy)*.91*dense)*_Breeze.z*smoothstep(.012,.14,ray.y);
+                float coverage=(airy+(1-airy)*.91*dense)*_Breeze.z*smoothstep(Low,.14,ray.y);
                 return float4(col*coverage,coverage);
             }
 

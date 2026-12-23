@@ -79,12 +79,35 @@ namespace Minnow
         {
             if (!body.isKinematic) {body.linearVelocity=Vector3.zero;body.angularVelocity=Vector3.zero;}
             Encounter.Clear();
-            PropWet=1;
+            PropWet=1;strikes.Clear();
             body.isKinematic=!host;
             body.position=new Vector3(0,FloatHeight,0);body.rotation=Quaternion.identity;
             body.maxAngularVelocity=1.65f;
             body.angularDamping=.6f;
             Configure(0);
+        }
+        public System.Func<HullHit,bool> Struck; // Told about every contact with something solid. True when it left a dent. Set by SeaTrial.
+        Frame before;                         // Pose and speed at the start of this physics step, before a contact changes them.
+        // Dents of the last second: game time in seconds, and place in deck metres.
+        readonly System.Collections.Generic.List<(float Time,V Place)> strikes=new System.Collections.Generic.List<(float Time,V Place)>();
+        void OnCollisionEnter(Collision c)
+        {
+            if(Struck==null || body.isKinematic)return;
+            var touch=c.GetContact(0);
+            var other=c.rigidbody;            // Null for the shore, the pier and icebergs.
+            var turn=Q.Conjugate(before.Rotation);
+            V motion=(other?other.GetPointVelocity(touch.point).N():V.Zero)-before.At(touch.point.N()); // How it came at the hull, world axes.
+            V outward=touch.normal.N();
+            if(V.Dot(outward,motion)>0)outward=-outward;
+            V at=before.Local(touch.point.N());
+            at.Y=Mathf.Clamp(at.Y,-FloatHeight,.2f); // The boxes are taller than the contact. Ice and piers strike near the water.
+            // One contact reaches both collision boxes, and a bounce soon follows close by. Count that as one hit.
+            // Two places far apart are two, even in the same step.
+            strikes.RemoveAll(s=>Time.fixedTime-s.Time>=1);
+            if(strikes.Exists(s=>V.Distance(at,s.Place)<3))return;
+            // Trial rule: the whole boat's weight counts, wherever she is struck.
+            float mass=other && !other.isKinematic?Mathf.Min(other.mass,body.mass):body.mass;
+            if(Struck(HullHit.From(at,V.Transform(motion,turn),V.Transform(outward,turn),mass)))strikes.Add((Time.fixedTime,at));
         }
         int lastSlot;
         int leftWater,rightWater;
@@ -120,7 +143,7 @@ namespace Minnow
                 var push=watch.Risk.FromEast==1 ? Vector3.left:Vector3.right;
                 body.AddForceAtPosition(push*body.mass*.8f,body.worldCenterOfMass+Vector3.up*1.15f,ForceMode.Impulse);
             }
-            var f=Pose;
+            var f=before=Pose;
             // A supported tote transmits its weight at the contact point or carrier's feet.
             // It is independent of the heavy ballast and stops loading the vessel in flight.
             if (watch.Box.OnHull && tuning.toteKg>0)
@@ -214,10 +237,12 @@ namespace Minnow
             if(watch.Readings.Red!=0) body.AddForce(forward*((Hydro.Drag(2*surge)-Hydro.Drag(surge))*dragScale*body.mass));
             body.AddForce(forward*(thrust+Hydro.Drag(surge)*dragScale*body.mass)
                 -right*(sway*(1.3f+.4f*Mathf.Abs(sway))*body.mass));
-            float flow=surge+watch.Throttle*1.35f;
+            float flow=Hydro.RudderFlow(surge,watch.Throttle);
             body.AddForceAtPosition(-right*(watch.Rudder*flow*tuning.rudderForce*wet*Encounter.Rudder),
                 body.worldCenterOfMass-forward*arm);
             body.AddTorque(-Vector3.up*body.angularVelocity.y*body.mass*Deck.Pick(6,HeronHull.YawDamping,NorthboundHull.YawDamping));
+            if(watch.HardStop)body.AddForce((Hydro.Brake(body.linearVelocity.N())*(body.mass*wet)).U());
+            if(watch.Anchored==AnchorState.Holding)HoldLines(watch.AnchorAt);
             // Bounded restoring moment for extreme crest hits.
             Vector3 up=body.rotation*Vector3.up;
             float heel=Vector3.Angle(up,Vector3.up);

@@ -28,6 +28,7 @@ namespace Minnow
         public Vector3 SunDirection {get;private set;}
         public Camera Viewer {get;private set;}
         readonly InletDaylight daylight=new InletDaylight();
+        float skySeconds; // Time of day the sun and air show. Held during a recovery scene, which has no clock of its own.
         void OnDisable()=>daylight.Restore();
         public bool scenery=true,lowDetail;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -113,9 +114,8 @@ namespace Minnow
         {
             Queries=0;
             Viewer=camera;
-            // Another region has its own coast. Only the sun and sky here still follow the time of day, unless its practice hides this scenery.
+            // Another region has its own coast, and SeaTrial hides this one there. Only the sun and sky here still follow the time of day.
             bool away=Region.Now.Id!=RegionId.GullInlet;
-            if(gameObject.activeSelf==away)gameObject.SetActive(!away);
             if(!scenery || !solarSky)daylight.Restore();
             if(!scenery)
             {
@@ -161,9 +161,10 @@ namespace Minnow
                 if(sealDive){f.Seed=8;f.Time=34+encounterSeconds;}
             }
 #endif
-            // Hold the last view across recovery and unmatched report/snapshot pairs.
-            if(solarSky && (reviewing || !connected || (state!=PortView.Waiting && !f.Return)))
-                daylight.Show(ocean,secondsForSky);
+            // Hold the time of day across recovery and unmatched report/snapshot pairs. The sky and its
+            // reflections still follow the weather, or they catch up with it in one frame later on.
+            if(reviewing || !connected || (state!=PortView.Waiting && !f.Return))skySeconds=secondsForSky;
+            if(solarSky)daylight.Show(ocean,skySeconds);
             if(away){wasOn=false;return;}
             // Ocean.Front already blends light from clear to full rain. Read
             // its local influence so distant storms leave this coast alone.
@@ -171,7 +172,7 @@ namespace Minnow
             SunDirection=light?-light.transform.forward:Vector3.up;
             float front=light && snap.Risk.Enabled!=0?
                 Mathf.InverseLerp(72000,11500,light.intensity):0;
-            Air=new InletAir(f.Shift,secondsForSky,f.Wind,snap.Sea,snap.Weather,front);
+            Air=new InletAir(f.Shift,skySeconds,f.Wind,snap.Sea,snap.Weather,front);
             var eye=camera.transform.position;
             bool remote=Vector3.Distance(eye,Harbor.Berth.U())>175;
             updateAt=now+(lowDetail?.05f:remote?.033f:0);

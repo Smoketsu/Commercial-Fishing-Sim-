@@ -24,12 +24,12 @@ Use the [Unity 6000.0 HDRP installation instructions](../README.md#first-launch-
 
 1. Idle the engine near the gulls. A bird banking down, backs leaving the water and a patch of foam show where mackerel are feeding. Aim near the group. The school can drift clear of a cast before a bite.
 2. Watch the float. A fish can take directly, touch the bait twice and pull away, or circle before committing. Light taps keep the high-visibility stem above water. Wait for the pronounced dip and **BITE** prompt. The game never asks for a preliminary click.
-3. Right after a miss, the affected school dives and spreads out. Let it settle or try the other rail. Throttle near a school pushes it away. A quiet approach makes it easier to keep a cast on the mark. Successful landings briefly reduce the size and activity of the source school. The other school stays available.
+3. Clicking too early no longer costs the cast. The fish backs off and takes up to a second longer, so clicking all the time never hooks one. Missing the bite itself still ends the cast and briefly unsettles the school. More than 36% throttle or 8 knots near a school pushes it away. A quiet approach makes it easier to keep a cast on the mark. Successful landings briefly reduce the size and activity of the source school. The other school stays available.
 
 | Bait | Leader | First bite on an undisturbed school | First strike window | Later strike window |
 | --- | --- | --- | --- | --- |
-| Strip | 39 cm | 2.56–3.40 s | 3.30 s | 2.48–2.84 s |
-| Flash jig | 25 cm | 1.70–2.30 s | 2.40 s | 1.60–1.96 s |
+| Strip | 39 cm | 2.56–3.40 s | 4.00 s | 3.30–3.66 s |
+| Flash jig | 25 cm | 1.70–2.30 s | 3.00 s | 2.40–2.76 s |
 
 These are prototype settings. The host chooses an approach at cast time using the rail, bait, cast revision and simulation clock. The first-landing allowance is locked for every cast already in progress. A wary school gets a circling approach with a further 0.76 s wait. Off-school casts can still come up empty. A live transfer keeps the same plan and remaining time.
 
@@ -67,10 +67,20 @@ Regenerate **Minnow → 1 Generate and open Sea Trial** if you have a previous 0
 
 - The host runs `Core/FishFight.cs` at 50 Hz. The swimmer changes direction, dives, turns in and runs outward. The pattern varies by hook ID. The fish gets less room to dive as the line shortens. The pre-bite fish uses the same mesh as the hooked swimmer. Only a successful strike creates a host fish ID.
 - The host measures payout from the rail socket to the fish in three dimensions. A moving vessel can create slack or pull the line taut. Aiming into the run helps. Turning across it adds resistance. The solver projects the swimmer onto the line limit and away from the gunwale. This is an approximation of rod and drag forces. Vertical rail travel can briefly exceed the available line in steep seas.
+- The company's rods leave a beginner time. A scripted player who eases a second late lands 93 of 100 fish, up from 5. One who never eases lands about a third. Reading the fish still lands them about twice as fast as clicking without looking. The species practice keeps its harder rules.
+
+| Value in `FishFight.cs`, `DeckCatch.cs`, `FirstFish.cs` | Now | Was | Meaning |
+| --- | --- | --- | --- |
+| `Company` | 0.6 | 1 | Share of each load that reaches the line. The line breaks when the total reaches 1 |
+| `LooseLimit` | 250 | 125 | Ticks on a loose line before the fish slips off, 50 a second |
+| `r.Timer>300` in `StepCatch` | 300 | 125 | Ticks a fish lies on deck before it makes for the stern |
+| `BiteTicks` | 200 / 150, then 165 / 120 | 165 / 120, then 124 / 80 | Ticks to answer a bite with strip bait / flash jig, on the first fish and later |
+| `landed` in `FishRequest` | | | Rod timer when the float hit the water. An early click never sets the wait back further than this |
+
 - `Core/LineArc.cs` fits the replicated slack to the distance from the animated tip to the mouth. Directions on the tension gauge are relative to the holder's aim. F3 reports signed depth, loose line and lateral pull. A negative depth means the mouth has cleared the water.
 - Contact with the surface emits a short spray and two expanding rings at the point of impact. A wake follows the fish only near the surface. Reeling under slack barely bends the rod and softens the ratchet. A burst can be missed during packet loss. It has no effect on the host.
 - `Core/Feeding.cs` stores millimetre offsets, alarm and density loss per school. The host rechecks the feeding radius until the dip. A landing affects the original school even if the holder changed. Three school records add 24 bytes including alignment. The bite plan shares the existing reel flag byte. Protocol 10 distinguishes the new actions and phases.
-- `Core/FeedingMotion.cs` derives visual members from the clock and school state. Up to 11 fish per coastal group and 16 in the outer group share meshes. Only surface leaders render beyond 36 m and swimmers cull at 65 m. There are no per-member RPCs, colliders or persistent population records. The fish and birds can overlap, and the displayed visitor can disappear if a school moves out of range. Only a few surface leaders and active splash points receive extra visual water projections. Inspect their cost in HDRP.
+- `Core/FeedingMotion.cs` derives visual members from the clock and school state. Up to 24 fish (`Members`) in each of the three groups share meshes. Only surface leaders render beyond 36 m and swimmers cull at 65 m. There are no per-member RPCs, colliders or persistent population records. The fish and birds can overlap, and the displayed visitor can disappear if a school moves out of range. Only a few surface leaders and active splash points receive extra visual water projections. Inspect their cost in HDRP.
 
 ### Reproduce the previews
 

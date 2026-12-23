@@ -10,7 +10,7 @@ namespace Minnow
     sealed class BoatIceView
     {
         readonly ShipView view;
-        readonly bool big=Deck.Big;    // Built for the Blue Heron.
+        readonly Boat boat=Deck.Boat;  // The boat it was built for.
         readonly Transform root;       // Everything on deck, under the hull.
         readonly Transform ownMallet;  // The local player's mallet, under the camera.
         readonly IceCrust[] shapes;    // The ice on each patch, as points that move out as it thickens.
@@ -24,7 +24,7 @@ namespace Minnow
         readonly List<Material> paints=new List<Material>();
         readonly Material ice,icicle,broken,wood,steel,yellow,rubber;
         const int Chips=9;             // Pieces in each heap.
-        public bool Fits=>big==Deck.Big;
+        public bool Fits=>boat==Deck.Boat;
 
         public BoatIceView(ShipView ship,Transform camera)
         {
@@ -126,8 +126,8 @@ namespace Minnow
         // shortcut: the rack always looks full, change it if tools ever run out.
         void Stand()
         {
-            var rack=NetRigView.Group(root,"Ice tools",big?new Vector3(2.03f,0,-.55f):new Vector3(1.04f,0,.8f)); // On the wall.
-            rack.localRotation=Quaternion.Euler(0,big?90:180,0);                                               // Forward points away from the wall.
+            var rack=NetRigView.Group(root,"Ice tools",Deck.Pick(new Vector3(1.04f,0,.8f),new Vector3(2.03f,0,-.55f),new Vector3(-1.1f,0,-6.65f))); // On the wall.
+            rack.localRotation=Quaternion.Euler(0,Deck.Pick(180,90,0),0); // Forward points away from the wall.
             Bit(rack,PrimitiveType.Cube,steel,new Vector3(0,1.12f,.03f),new Vector3(.72f,.07f,.05f));
             for(int i=0;i<2;i++)
             {

@@ -47,12 +47,27 @@ namespace Minnow.Icing
             },
             Bite = 20000, Stern = -8.6, Bow = 3.2, Sill = .3, Half = f => 3.3, Eject = Clear
         };
+        // The Northbound's working deck, between the front of her house and her forecastle. Ice lies on her pot stack too.
+        // shortcut: her stern, house and foredeck stay clear, add patches there once loose ice can lie on a second deck
+        static readonly IcePlan crabber = new IcePlan
+        {
+            Patches = new[]
+            {
+                P("SR1", 4.5, -4.5, 1, 11, 1, 0), P("SR2", 4.5, -1, 1, 11, 1, 0), P("SR3", 4.5, 6.9, 1, 11, 1, 0),
+                P("PR1", -4.5, -4.5, 1, 11, -1, 0), P("PR2", -4.5, -1, 1, 11, -1, 0), P("PR3", -4.5, 5, 1, 11, -1, 0),
+                RackIce("RK1", 1), RackIce("RK2", -1),
+            },
+            Bite = 20000, Stern = -6.4, Bow = 9, Sill = .3, Half = f => 4.5, Eject = Clear
+        };
+        // Ice on half of the pot stack. side: 1 for starboard, -1 for port. It slides off the stack to where a pusher fits behind it.
+        static Patch RackIce(string id, int side) =>
+            new Patch { Id = id, S = 1.6 * side, F = -3.2, U = 2, Area = 9, NS = .8 * side, NF = .6, Open = .8, Up = .3, DS = side, Glide = 1.95 };
         // The boat Deck says is sailing.
-        public static IcePlan Plan => Deck.Big ? big : small;
-        // Where someone stands to take a tool: against the cabin's aft wall, or beside the chute guard on the Blue Heron.
-        public static V Rack => Deck.Big ? new V(2.5f, 0, -.8f) : new V(1.25f, 0, .35f);
+        public static IcePlan Plan => Deck.Pick(small, big, crabber);
+        // Where someone stands to take a tool: against Tin Minnow's cabin, beside the Blue Heron's chute guard, or in front of the Northbound's house.
+        public static V Rack => Deck.Pick(new V(1.25f, 0, .35f), new V(2.5f, 0, -.8f), new V(-1.1f, 0, -6.1f));
         // Sideways pull of the ice, kg times metres off the middle, that puts the low rail under. Tuned in Docs/Ice-Strait.md.
-        public static double Awash => Deck.Big ? 11000 : 900;
+        public static double Awash => Deck.Pick(900, 11000, 13000);
 
         // Slides a loose piece out of the nearest face of any solid fitting it has drifted into.
         static void Clear(ref double s, ref double f)
@@ -63,8 +78,8 @@ namespace Minnow.Icing
             {
                 double s0 = b.Centre.X - b.Size.X / 2, s1 = b.Centre.X + b.Size.X / 2, f0 = b.Centre.Z - b.Size.Z / 2, f1 = b.Centre.Z + b.Size.Z / 2; // faces, m
                 if (b.Centre.Y - b.Size.Y / 2 > .4 || b.Centre.Y + b.Size.Y / 2 < .1) continue; // overhead, or level with the deck
-                // The rails, the transom and the bow are the edges Sill, Stern and Bow already hold ice at.
-                if (s0 > plan.Half(f) - .5 || s1 < .5 - plan.Half(f) || f1 < plan.Stern || f0 > plan.Bow) continue;
+                // Sill, Stern and Bow already hold ice short of the rails, the transom and the bow.
+                if (s0 > plan.Half(f) - plan.Sill || s1 < plan.Sill - plan.Half(f) || f1 < plan.Stern || f0 > plan.Bow) continue;
                 if (s <= s0 - gap || s >= s1 + gap || f <= f0 - gap || f >= f1 + gap) continue;
                 double a = s - s0 + gap, c = s1 + gap - s, d = f - f0 + gap, e = f1 + gap - f; // depth past each face, m
                 // Fittings against a rail leave only their inboard side free.
@@ -90,7 +105,7 @@ namespace Minnow.Icing
     public sealed class IceState
     {
         public const int MostBytes = 530,         // 29 + 10 a patch + 10 a heap, for the bigger boat
-            BoatByte = 8, BigBit = 8;             // which byte says what boat it is, and the bit that is set for the Blue Heron
+            BoatByte = 8, BoatShift = 3;          // which byte says what boat it is, and the lowest of the two bits that hold its number
         public int Tick, Sea;                     // host tick, 0 when there is no ice, and the trip it belongs to
         public bool Freezing;                     // spray is freezing on now
         public byte Wash;                         // side taking water over the rail, as Bilge.Port or Bilge.Starboard
@@ -107,7 +122,7 @@ namespace Minnow.Icing
         public byte[] Write()
         {
             using var m = new MemoryStream(MostBytes); using var w = new BinaryWriter(m);
-            w.Write(Tick); w.Write(Sea); w.Write((byte)(Wash | (Freezing ? 4 : 0) | (Deck.Big ? BigBit : 0))); w.Write(Spray);
+            w.Write(Tick); w.Write(Sea); w.Write((byte)(Wash | (Freezing ? 4 : 0) | (byte)Deck.Boat << BoatShift)); w.Write(Spray);
             for (int i = 0; i < Attached.Length; i++) { w.Write(Attached[i]); w.Write(Cracked[i]); w.Write(Revision[i]); }
             foreach (var h in Hands) { w.Write((byte)((h.Has ? 1 : 0) | (h.Down ? 2 : 0) | (byte)h.Tool << 2)); w.Write(h.Since); w.Write((byte)h.Said); }
             int n = 0; foreach (var c in Loose) if (c.Grams > 0) n++;
@@ -116,16 +131,22 @@ namespace Minnow.Icing
                 if (Loose[k].Grams > 0) { w.Write((byte)k); w.Write(Loose[k].Grams); w.Write(Loose[k].From); w.Write((short)(Loose[k].S * 1000)); w.Write((short)(Loose[k].F * 1000)); } // mm
             return m.ToArray();
         }
-        // Null for a damaged message, or one written on the other boat.
+        // The boat a message was written on, or null for a damaged message.
+        public static Boat? BoatOf(byte[] raw)
+        {
+            if (raw == null || raw.Length <= BoatByte) return null;
+            int boat = raw[BoatByte] >> BoatShift; // its number in Boat
+            return boat > (int)Boat.Northbound ? null : (Boat)boat;
+        }
+        // Null for a damaged message, or one written on another boat.
         public static IceState Read(byte[] raw)
         {
-            if (raw == null || raw.Length > MostBytes) return null;
+            if (raw == null || raw.Length > MostBytes || BoatOf(raw) != Deck.Boat) return null;
             try
             {
                 using var r = new BinaryReader(new MemoryStream(raw));
                 var s = new IceState { Tick = r.ReadInt32(), Sea = r.ReadInt32() };
                 byte bits = r.ReadByte();
-                if ((bits & BigBit) != 0 != Deck.Big) return null;
                 s.Wash = (byte)(bits & 3); s.Freezing = (bits & 4) != 0; s.Spray = r.ReadByte();
                 for (int i = 0; i < s.Attached.Length; i++) { s.Attached[i] = r.ReadInt32(); s.Cracked[i] = r.ReadInt32(); s.Revision[i] = r.ReadUInt16(); }
                 for (int i = 0; i < 6; i++) { byte b = r.ReadByte(); s.Hands[i] = new IceHand { Has = (b & 1) != 0, Down = (b & 2) != 0, Tool = (Tool)(b >> 2 & 1), Since = r.ReadByte(), Said = (Reply)r.ReadByte() }; }

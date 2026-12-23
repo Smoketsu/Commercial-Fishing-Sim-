@@ -65,7 +65,7 @@ namespace Minnow.Editor
             v.bilgeLevel.gameObject.SetActive(false);
             Box(h,"Patch locker",Safety,.385f,-.126f,Deck.Hatch.Z+.29f,.2f,.13f,.27f);
             Box(h,"Locker latch",Black,.385f,-.058f,Deck.Hatch.Z+.25f,.072f,.014f,.055f);
-            v.crest=new Transform[26];
+            v.crest=new Transform[1]; // Never shown. SeaTrial.Spray.cs borrows its paint.
             for(int i=0;i<v.crest.Length;i++)
             {
                 v.crest[i]=Part(root,"Breaking foam","D5E9E6",Vector3.zero,Vector3.one,PrimitiveType.Sphere);
