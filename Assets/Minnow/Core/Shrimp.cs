@@ -56,6 +56,7 @@ namespace Minnow.Heron
         const float reach=2.3f;                        // Farthest the hand goes from the feet, metres.
         const float grab=.17f;                         // A stray this close to the hand can be taken, metres. Trial.
         const float flick=1.1f;                        // Slowest hand that throws, metres a second. Trial.
+        const float room=.3f,crawl=.5f;                // A loose crab keeps this far from the rim on every side but the players', so a hand fits behind it. Metres, and metres a second. Trial.
         const int nipTicks=60,patience=125;            // How long a pinched hand hurts, and how long a crab stays quiet in it. Trial.
         const int flight=22,rest=25;                   // Ticks a flicked stray flies, and ticks before a clean box moves on.
 
@@ -66,13 +67,36 @@ namespace Minnow.Heron
         public bool Clean=>Busy && wait<=0;            // Ready to move on.
         readonly int[] nip=new int[6];                 // Ticks each crew slot's hand still hurts.
         readonly F?[] hand=new F?[6];                  // Where each hand was in the last tick.
-        readonly F[] speed=new F[6];                   // Smoothed speed of each hand, metres a second.
+        // Ticks over which a hand's speed is measured. A slow computer sends the same place for a few ticks and then a jump, and that jump alone
+        // must not look like a flick. Six ticks hold a whole number of frames at 50, 25 and 17 a second.
+        const int span=6;
+        // Yaw (X) and pitch (Y) each player looked at in the last span ticks, by the clock, degrees without the correction. Only turning the look
+        // is a flick: a rolling boat or a step moves the hand as well, but throws nothing.
+        readonly F?[,] trail=new F?[6,span];
+        readonly F[] speed=new F[6];                   // Speed of each hand over those ticks, metres a second.
         readonly bool[] pressed=new bool[6];           // The button was down in the last tick, so holding it does not grab again.
         int wait,clock;                                // Ticks before a clean box moves on, and ticks since the trip began.
 
         public bool Hurt(int seat)=>nip[seat]>0;
         // Whether h stands at the table with free hands.
         public static bool At(Hand h)=>h.Active && !h.Lower && !h.Box && !h.Engaged && h.Stun<=0 && h.Climb<=0 && HeronDeck.Range(h.Pos,-1.77f,5.17f)<=1.15f*1.15f;
+        // The pitch that aims from Eye at what a camera at another height has in its crosshair. pitch: of the camera, degrees down.
+        // eye: height of the camera above the feet, metres. Squatting eyes too close to the table keep their own pitch.
+        public static float Level(float pitch,float eye)
+        {
+            float above=eye-Top-Over; // Camera above the hand, metres.
+            return pitch<=0 || pitch>=89 || above<.2f?pitch:MathF.Atan(MathF.Tan(pitch*.017453293f)*(Eye-Top-Over)/above)*57.29578f;
+        }
+        // The way a camera looks, in deck directions, because it leans less with the boat than the table does.
+        // yaw, pitch: of the camera against its own horizon, degrees, pitch down. lean: turns the camera's horizon into the deck's. d: the way it looks.
+        public static (float Yaw,float Pitch) Turn(float yaw,float pitch,System.Numerics.Quaternion lean)
+        {
+            float down=pitch*.017453293f,way=yaw*.017453293f; // The same angles in radians.
+            var d=V.Transform(new V(MathF.Cos(down)*MathF.Sin(way),-MathF.Sin(down),MathF.Cos(down)*MathF.Cos(way)),lean);
+            return (MathF.Atan2(d.X,d.Z)*57.29578f,-MathF.Asin(Math.Clamp(d.Y,-1,1))*57.29578f);
+        }
+        // Where h's hand is: under their crosshair, with the correction that came with their input. Null when they look past the table.
+        public static F? Hand(Hand h)=>Aim(h.Pos,h.Yaw+h.Input.HandYaw,h.Pitch+h.Input.HandPitch);
         // The spot on the table that somebody looks at, or null when they look past it. feet: model metres. yaw, pitch: degrees, pitch down.
         public static F? Aim(V feet,float yaw,float pitch)
         {
@@ -97,6 +121,7 @@ namespace Minnow.Heron
         public void Leave(int seat)
         {
             nip[seat]=0;hand[seat]=null;speed[seat]=F.Zero;pressed[seat]=false;
+            for(int n=0;n<span;n++)trail[seat,n]=null;
             for(int k=0;k<Most;k++)if(Strays[k].On && Strays[k].Seat==seat){Strays[k].Seat=-1;Strays[k].At=Inside(Strays[k].At);}
         }
         internal void Clear(){Scoops=0;Array.Clear(Strays,0,Most);}
@@ -109,13 +134,24 @@ namespace Minnow.Heron
             {
                 var h=w.Crew[i];
                 if(nip[i]>0)nip[i]--;
-                F? now=Busy && At(h) && !w.Trawl.Holds(i)?Aim(h.Pos,h.Yaw,h.Pitch):null;
+                bool here=Busy && At(h) && !w.Trawl.Holds(i);
+                F? now=here?Hand(h):null;                      // Where the hand is.
+                var look=new F(h.Yaw,h.Pitch);                 // The way they look now, as in trail.
                 bool down=now!=null && nip[i]==0 && h.Input.Has(Buttons.Reel);
-                speed[i]=now!=null && hand[i]!=null?F.Lerp(speed[i],(now.Value-hand[i].Value)/dt,.4f):F.Zero;
+                if(!here)for(int n=0;n<span;n++)trail[i,n]=null; // A hand that comes back starts afresh.
+                ref var old=ref trail[i,clock%span];           // The way they looked span ticks ago.
+                // Where that look would put the hand now, from the same feet and with the same correction.
+                F? from=old!=null?Aim(h.Pos,old.Value.X+h.Input.HandYaw,old.Value.Y+h.Input.HandPitch):null;
+                speed[i]=now!=null && from!=null?(now.Value-from.Value)/(span*dt):F.Zero;
+                old=here?look:null;
                 hand[i]=now;
                 int mine=Array.FindIndex(Strays,s=>s.On && s.Seat==i);
                 if(mine>=0)Carry(ref Strays[mine],i,down);
-                else if(down && !pressed[i])Grab(i,now.Value);
+                else if(down && !pressed[i])
+                {
+                    Grab(i,now.Value);
+                    if(Array.Exists(Strays,s=>s.On && s.Seat==i))for(int n=0;n<span;n++)trail[i,n]=look; // Reaching for it is no part of a flick.
+                }
                 pressed[i]=h.Input.Has(Buttons.Reel);
             }
             if(!Busy)return;
@@ -172,6 +208,11 @@ namespace Minnow.Heron
             {
                 float turn=MathF.IEEERemainder(MathF.Atan2(touch.X,touch.Y)-s.Yaw,2*MathF.PI);
                 s.Yaw=MathF.IEEERemainder(s.Yaw+Math.Clamp(turn,-1.1f*dt,1.1f*dt),2*MathF.PI);
+            }
+            if(s.Crab)
+            {
+                var way=new F(Math.Clamp(s.At.X,Left+room,Right),Math.Clamp(s.At.Y,Aft+room,Fore-room))-s.At; // Away from the rim.
+                if(way.Length()>0)s.At+=way*MathF.Min(1,crawl*dt/way.Length());
             }
             if(!s.Crab && (clock+k*37)%90==0) // A fish flops.
             {

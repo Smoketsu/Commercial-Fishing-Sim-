@@ -261,7 +261,8 @@ namespace Minnow.Editor
                 if(filters.Length!=67)throw new InvalidDataException("Expected 67 ship meshes, found "+filters.Length);
                 foreach(var filter in filters){
                     var cuts=layout.cuts.Where(cut=>cut.mesh==filter.name).ToArray();
-                    var mesh=Bake(filter,cuts,cutsUsed,paints,textured,tints,swatches,palette,out var materials);
+                    var marks=layout.paint.Where(mark=>mark.mesh==filter.name).ToArray();
+                    var mesh=Bake(filter,cuts,marks,cutsUsed,paints,textured,tints,swatches,palette,out var materials);
                     Save(mesh,Dir+"/Meshes/"+filter.name+".asset");
                     var part=new GameObject(filter.name);
                     part.transform.SetParent(ship,false);
@@ -275,8 +276,8 @@ namespace Minnow.Editor
                     solid.AddComponent<MeshCollider>().sharedMesh=Save(Solid(mesh),Dir+"/Meshes/"+filter.name+" solid.asset");
                 }
             }finally{Object.DestroyImmediate(model);}
-            foreach(var cut in layout.cuts)
-                if(!cutsUsed.Contains(cut.name))throw new InvalidDataException("Nothing removed for "+cut.name);
+            foreach(var cut in layout.cuts.Concat(layout.paint))
+                if(!cutsUsed.Contains(cut.name))throw new InvalidDataException("Nothing found for "+cut.name);
 
             var picture=new Texture2D(Swatches,Swatches,TextureFormat.RGBA32,false,true)
                 {name="Paint colours",filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
@@ -309,13 +310,15 @@ namespace Minnow.Editor
 
         // HDRP/Lit has no vertex paint, and this ship's colours are vertex paint. Picture slots use flat tints,
         // so each tint gets its own material. Plain slots point their unused UVs at a palette pixel instead.
-        static Mesh Bake(MeshFilter filter,NorthboundLayout.Box[] cuts,HashSet<string> cutsUsed,
+        static Mesh Bake(MeshFilter filter,NorthboundLayout.Box[] cuts,
+            NorthboundLayout.Paint[] marks,HashSet<string> cutsUsed,
             Dictionary<string,Material> paints,HashSet<string> textured,Dictionary<string,Material> tints,
             Dictionary<int,int> swatches,Color32[] palette,out Material[] materials)
         {
             var source=filter.sharedMesh;
             var place=filter.transform.localToWorldMatrix;             // FBX axes to ship axes
             var points=source.vertices.Select(place.MultiplyPoint3x4).ToArray();
+            var laid=(Vector3[])points.Clone();                        // the same points with raised paint laid flat
             var normals=source.normals.Select(n=>place.MultiplyVector(n).normalized).ToArray();
             var tangents=source.tangents;var uv=source.uv;var colours=source.colors;
             var slots=filter.GetComponent<MeshRenderer>().sharedMaterials;
@@ -337,7 +340,7 @@ namespace Minnow.Editor
                         low=Vector3.Min(low,points[corner[j]]);high=Vector3.Max(high,points[corner[j]]);
                         tint+=(colours.Length>0?colours[corner[j]]:Color.white)/3;
                     }
-                    if(Cut(cuts,low,high,cutsUsed))continue;
+                    if(Cut(cuts,low,high,cutsUsed)||Flatten(marks,corner,low,high,laid,cutsUsed))continue;
                     Color32 flat=tint;                                 // the same paint in 0 to 255 steps
                     int rgb=flat.r<<16|flat.g<<8|flat.b;
                     var paint=basePaint;var swatch=Vector2.zero;
@@ -356,7 +359,7 @@ namespace Minnow.Editor
                         var key=(old,picture||glass?-1:rgb);
                         if(!copies.TryGetValue(key,out int made)){
                             made=outPoints.Count;copies.Add(key,made);
-                            outPoints.Add(points[old]);outNormals.Add(normals[old]);
+                            outPoints.Add(laid[old]);outNormals.Add(normals[old]);
                             var tangent=tangents.Length>0?tangents[old]:new Vector4(1,0,0,1);
                             var turned=place.MultiplyVector(tangent).normalized;
                             outTangents.Add(new Vector4(turned.x,turned.y,turned.z,tangent.w));
@@ -376,11 +379,28 @@ namespace Minnow.Editor
         }
         static bool Cut(NorthboundLayout.Box[] cuts,Vector3 low,Vector3 high,HashSet<string> used)
         {
-            foreach(var cut in cuts){
-                var min=NorthboundLayout.V(cut.min);var max=NorthboundLayout.V(cut.max);
-                if(low.x>=min.x&&low.y>=min.y&&low.z>=min.z&&high.x<=max.x&&high.y<=max.y&&high.z<=max.z){
-                    used.Add(cut.name);return true;
-                }
+            foreach(var cut in cuts)
+                if(Inside(cut,low,high)){used.Add(cut.name);return true;}
+            return false;
+        }
+        static bool Inside(NorthboundLayout.Box box,Vector3 low,Vector3 high)
+        {
+            var min=NorthboundLayout.V(box.min);var max=NorthboundLayout.V(box.max);
+            return low.x>=min.x&&low.y>=min.y&&low.z>=min.z&&high.x<=max.x&&high.y<=max.y&&high.z<=max.z;
+        }
+        // Markings are flat paint. Of each raised slab only the outer face stays, moved down to the plating in laid.
+        // corner, low, high: one triangle and its bounds. True when the triangle is a side or the back, which goes.
+        static bool Flatten(NorthboundLayout.Paint[] marks,int[] corner,Vector3 low,Vector3 high,Vector3[] laid,HashSet<string> used)
+        {
+            foreach(var mark in marks){
+                if(!Inside(mark,low,high))continue;
+                var size=NorthboundLayout.V(mark.max)-NorthboundLayout.V(mark.min);
+                int across=size.x<size.y?0:1;                          // slabs lie on the hull side (x) or a deck (y)
+                float middle=(mark.min[across]+mark.max[across])/2;    // parts the outer face from the back
+                if(high[across]-low[across]>.001f||Mathf.Abs(low[across]-mark.at)<Mathf.Abs(middle-mark.at))return true;
+                foreach(int point in corner)laid[point][across]=mark.at;
+                used.Add(mark.name);
+                return false;
             }
             return false;
         }

@@ -19,7 +19,7 @@ namespace Minnow
             (Contract job,int wide,int high) key; // What the chart on screen or being drawn is for: the job and the size of the page.
             Task<JobChart> task;                // Draws the next chart, or null.
             // Asks for the chart of a job. The one before stays until it is ready. The sizes are as in JobChart.
-            public void Want(Contract job,int wide,int high,float top,float right,float fine)
+            public void Want(Contract job,int wide,int high,float top,float right,float fine,bool numbers=true)
             {
                 if(task!=null && task.IsCompleted)
                 {
@@ -29,7 +29,7 @@ namespace Minnow
                 }
                 var now=(job,wide,high);        // The chart this page needs.
                 if(task!=null || now.Equals(key))return;
-                key=now;task=Task.Run(()=>new JobChart(job,wide,high,top,right,fine));
+                key=now;task=Task.Run(()=>new JobChart(job,wide,high,top,right,fine,numbers));
             }
             void Show(JobChart drawn)
             {
@@ -67,8 +67,6 @@ namespace Minnow
             var chart=seaChart.Chart;
             if(chart==null)return;
             GUI.DrawTexture(new Rect(0,0,chart.Wide,chart.High),seaChart.Picture);
-            foreach(var depth in chart.Depths)
-                PaperLook.Say(new Rect(depth.X-20,depth.Y-10,40,20),depth.Metres.ToString(),17,PaperLook.Hex(0x4C5F66),PaperLook.Type.Plain,TextAnchor.MiddleCenter);
         }
         // The wooden table under the postcards.
         void PaintTable()
@@ -98,8 +96,8 @@ namespace Minnow
                     PaperLook.Fill(view,PaperLook.Kraft);
                     PaperLook.Say(new Rect(view.x+40,view.y+30,view.width-80,130),Region.Of(job.Region).Name,110,PaperLook.White,PaperLook.Type.Slab);
                 }
-                PaperLook.Say(new Rect(card.x+34,card.y+634,picked?790:950,92),line,picked?62:72,PaperLook.Hex(0x27405E),PaperLook.Type.Hand);
-                var fish=new Rect(card.x+470,card.y+455,picked?360:440,picked?180:220);
+                PaperLook.Say(new Rect(card.x+34,card.y+634,picked?790:950,92),line,picked?54:62,PaperLook.Hex(0x27405E),PaperLook.Type.Hand);
+                var fish=new Rect(card.x+470,card.y+455,360,180);
                 using(new PaperLook.Turned(fish.center,-7))
                 {
                     var old=GUI.color;GUI.color=new Color(0,0,0,.35f*old.a);PaintFish(new Rect(fish.x+5,fish.y+12,fish.width,fish.height),job.Fish); // Its shadow.
@@ -131,7 +129,7 @@ namespace Minnow
                     GUI.color=old;GUI.DrawTexture(at,paper);
                 }
                 else PaperLook.Fill(at,PaperLook.White);
-                stampChart.Want(job,(int)StampWide,(int)StampHigh,0,0,1);
+                stampChart.Want(job,(int)StampWide,(int)StampHigh,0,0,1,false); // Its numbers would be specks.
                 var chart=stampChart.Chart;
                 if(chart==null || !stampChart.Job.Equals(job))return;
                 var print=new Rect(at.x+11,at.y+11,at.width-22,at.height-22); // The printed part.
@@ -151,7 +149,8 @@ namespace Minnow
                 }
             }
         }
-        static string Sell(int target,int days)=>$"Sell {Money(target)} in {Days(days)}";
+        // What a card says: the fish the buyer asks for, the sales needed and the days for it. target: 0 while it is not known yet.
+        static string Sell(Contract job,int target)=>$"{MenuWords.Fish(job.Fish)}: {(target==0?"":$"sell {Money(target)} in ")}{Days(job.Days)}";
 
         // tip: the next step for a new player, or null.
         void JobsPage(Company b,string tip)
@@ -161,7 +160,7 @@ namespace Minnow
             else
             {
                 bool pay=b.Stage==TripStage.Settlement,won=b.Stage==TripStage.Cleared;
-                Picked(b.Contract,Sell(b.Target,b.Contract.Days),Dangers(b.Contract));
+                Picked(b.Contract,Sell(b.Contract,b.Target),Dangers(b.Contract));
                 var slip=new Rect(left+1180,TopBar+22,388,150);
                 PaperLook.Sheet(slip,PaperLook.White);
                 PaperLook.Say(new Rect(slip.x+20,slip.y+16,348,60),pay?"Back in port":won?"Target made":"Company lost",44,pay?PaperLook.Ink:won?PaperLook.Green:PaperLook.Crimson,PaperLook.Type.Slab);
@@ -202,7 +201,7 @@ namespace Minnow
                 if(plans[i]==null)notes.Add("No way to fish this yet");
                 else if(!b.Equipped(desk[i]))notes.Add($"Needs {MenuWords.One(plans[i].Buy.Value)}, {Money(Commercial.Cost(plans[i].Buy.Value))}");
                 else if(TwoBoats(b) && BoatFor(b,b.Rail)!=(plans[i].Heron?Boat.BlueHeron:Boat.Northbound))notes.Add("Take the "+(plans[i].Heron?"Blue Heron":"Northbound"));
-                string line=Sell(desk[i].Target,desk[i].Days);
+                string line=Sell(desk[i],desk[i].Target);
                 if(i==offer){Picked(desk[i],line,notes);continue;}
                 if(Postcard(desk[i],small==0?new Vector2(left+1096,92):new Vector2(left+1082,458),SmallCard,small==0?1.8f:-1.6f,line,notes,false))next=i;
                 small++;
@@ -232,7 +231,7 @@ namespace Minnow
             int need=(b.Owed+24)/25;
             if(b.Period==1 && b.Target>0 && BoatFor(b,b.Rail)==Boat.TinMinnow && need>days*24)notes.Add($"{(days==1?"A full boat":days+" full boats")} would fall short");
             if(replay)notes.Add("The catch from the cut trip is gone");
-            Picked(b.Contract,goal==0?Days(b.Contract.Days):Sell(goal,b.Contract.Days),Dangers(b.Contract));
+            Picked(b.Contract,Sell(b.Contract,goal),Dangers(b.Contract));
             var at=new Rect(left+1180,TopBar+22,388,162+27*notes.Count);
             PaperLook.Sheet(at,PaperLook.White);
             PaperLook.Say(new Rect(at.x+20,at.y+14,348,46),replay?$"Day {b.Last.Day} again":$"Day {b.Days.Count+1} of {b.Contract.Days}",38,PaperLook.Ink,PaperLook.Type.Slab);

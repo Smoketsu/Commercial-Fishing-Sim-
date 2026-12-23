@@ -58,7 +58,7 @@ namespace Minnow.Editor
                     ProtocolVersion = (ushort)(big ? 1212 : 1211)
                 };
                 EditorUtility.SetDirty(demo.net);
-                demo.ship.fish.gameObject.SetActive(false);
+                demo.ship.fish.Hide();
                 if (demo.ship.tote)
                     demo.ship.tote.gameObject.SetActive(false);
                 if (trial.harbor)

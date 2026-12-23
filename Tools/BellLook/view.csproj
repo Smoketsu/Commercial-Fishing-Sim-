@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>9.0</LangVersion><AllowUnsafeBlocks>true</AllowUnsafeBlocks><EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+<!-- Repo: the game checkout. Art: ART draws the game's coast, anything else the older one. -->
+<Repo Condition="'$(Repo)'==''">$(MSBuildThisFileDirectory)../..</Repo><Art Condition="'$(Art)'==''">ART</Art>
+<DefineConstants>$(DefineConstants);$(Art)</DefineConstants></PropertyGroup>
+<ItemGroup><Compile Include="$(Repo)/Assets/Minnow/Core/**/*.cs"/><Compile Include="Program.cs"/><Compile Include="Limits.cs"/></ItemGroup></Project>

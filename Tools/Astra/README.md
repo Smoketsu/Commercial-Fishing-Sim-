@@ -41,7 +41,7 @@ Give real dimensions in the request. Then in Unity choose **Minnow → Import As
 | Scene | Builder | Models |
 | --- | --- | --- |
 | Sea Trial, net and longline kits | `BoatBuilder` keeps one hidden copy of each in `ShipView.gear`. `NetRigView`, `NetCatchView` and `LineKitView` copy them when that kit is aboard | NetWinchFrame, NetDrum, NetRoller, NetControlStand, NetLever, NetBoom, PackingCod, PackingMackerel, PackingHerring, FlagBuoy, FlagBuoyWhite, LandingWell, HaulerStand, HaulerSheave, LineTub, LineWeight, FishBox, LandedHalibut, BrailScoop |
-| Player's own hands | `GloveHand` puts the glove round what a hand holds and bends it. `FishView.Hold` uses it for the rod, fish and hauler, `SeaTrial.ShowOwnArms` for empty hands | WorkGlove |
+| Player's own hands | `GloveHand` puts the glove round what a hand holds and bends it. `FishView.Hold` uses it for the rod, fish and hauler, and for a crate or pusher on the Blue Heron, `SeaTrial.ShowOwnArms` for empty hands | WorkGlove |
 | Sea Trial, Northbound | The same hidden copies. `NorthboundView` copies it for the pot at the rail | CrabPot |
 | Sea Trial, Blue Heron | The same hidden copies. `TrawlView` copies them for the trawl deck | DeckPusher, FishHatch, LooseMackerel, LooseHerring, CodEnd |
 | Fish-packing practice | `ProcessingBuilder.Swap` and `Fish` | LandingWell, StopPost, LiftBasket, SortingTable, FishTote, ToteLid, IceScoop, FilletKnife, WorkGlove, OilskinSleeve, PackingCod, PackingMackerel |
@@ -51,7 +51,7 @@ The quay in Gull Inlet has its own models, all named Quay..., built by `Tools/Qu
 
 `Tools/Quay` also builds the Blue Heron's deck fittings, named Heron.... They are among the hidden copies in `ShipView.gear`. `HeronFit` puts them aboard, with LandingWell, PackingCod and QuayRopeCoil, and leaves out the plain shapes of her mesh bundle that they replace.
 
-LobsterTrap and RoundBuoy are not placed in a scene yet. `loose_fish.py` makes a light fish, such as LooseMackerel or LooseHerring, from a detailed one.
+LobsterTrap, RoundBuoy and TableCrab are not placed in a scene yet. TableCrab is for the Blue Heron's shrimp table: turn `ClawL` and `ClawR` to lift an arm, and `PincerL` and `PincerR`, which must first be made children of them, to open a claw. `loose_fish.py` makes a light fish, such as LooseMackerel or LooseHerring, from a detailed one.
 
 ## Texture sizes
 

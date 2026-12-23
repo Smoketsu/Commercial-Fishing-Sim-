@@ -34,7 +34,8 @@ namespace Minnow
             "PackingCod","PackingMackerel","PackingHerring","FlagBuoy","FlagBuoyWhite","CrabPot",
             "LandingWell","HaulerStand","HaulerSheave","LineTub","LineWeight","FishBox","DeckPusher","FishHatch","LooseMackerel","LooseHerring",
             "LandedHalibut","Porbeagle","CodEnd",
-            "HeronLine","HeronCanopy","HeronControls","HeronPackTable","HeronLiftCase","HeronMark","HeronFenderOrange","HeronFenderYellow","QuayRopeCoil","BrailScoop","WorkGlove"};
+            "HeronLine","HeronCanopy","HeronControls","HeronPackTable","HeronLiftCase","HeronMark","HeronFenderOrange","HeronFenderYellow","QuayRopeCoil","BrailScoop","WorkGlove",
+            "NetFloat","NetFloatYellow","PotTable","PotTableBed","PotStop","PotRam","PotMarker","PotBuoy","HookBlock","SignalLamp","CrabBasket","WellLatch","ReturnHandle"};
         // Names of the models this scene lacks, or null when it has them all. A scene generated before a model was added lacks it.
         public string MissingGear()
         {
@@ -162,6 +163,12 @@ namespace Minnow
                 var tool=heron.Pusher(w,i);
                 if(tool)ReachRod(i,tool.TransformPoint(Minnow.Heron.TrawlView.Grip(-1)),tool.TransformPoint(Minnow.Heron.TrawlView.Grip(1)),.1f);
             }
+        }
+        // This player's own gloves on the crate or pusher that ShowHeron just drew. eye: camera.
+        public void HoldLoad(Transform eye)
+        {
+            if(Deck.Boat!=Boat.BlueHeron || heron==null || heron.Carried==Minnow.Heron.HeronView.Load.None)return;
+            fish.HoldLoad(eye,heron.Hand,heron.Elbow,heron.Carried==Minnow.Heron.HeronView.Load.Pusher);
         }
         // The Northbound's version of ShowHeron. deck: her working deck, or null before the first packet.
         // smooth: deck came in a packet, so ease the pot between two of them.

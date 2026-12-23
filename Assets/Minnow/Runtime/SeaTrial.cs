@@ -41,16 +41,16 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=278;
+        public const ushort Protocol=287;
 #else
-        public const ushort Protocol=277;
+        public const ushort Protocol=286;
 #endif
-        public const ushort NetPracticeProtocol=279;
-        public const ushort LinePracticeProtocol=280;
-        public const ushort TestProtocol=281; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=282;
-        public const ushort HeronPracticeProtocol=283;
-        public const ushort NorthboundPracticeProtocol=284;
+        public const ushort NetPracticeProtocol=288;
+        public const ushort LinePracticeProtocol=289;
+        public const ushort TestProtocol=290; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=291;
+        public const ushort HeronPracticeProtocol=292;
+        public const ushort NorthboundPracticeProtocol=293;
 
         void Awake()
         {
@@ -93,7 +93,7 @@ namespace Minnow
         {
             if(outdated)return;                                  // Nothing was set up.
             evidence?.Dispose();
-            RemoveVices();RemoveNet();RemoveLine();RemoveIce();iceCoast?.Dispose();NeedleView.Forget();ShelfView.Forget();SoundingView.Forget();Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
+            RemoveVices();RemoveNet();RemoveLine();RemoveIce();iceCoast?.Dispose();NeedleView.Forget();BellPractice.Forget();ShelfView.Forget();SoundingView.Forget();Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
             DisposeEngineering();ClearChart();if(marine) Destroy(marine);if(sonarScreen)Destroy(sonarScreen);
             if (Active==this) Active=null;
 
@@ -544,7 +544,11 @@ namespace Minnow
             if(!stalled && display.DayClock>=0)RenderDanger(self);
             else DangerIdle();
             ShowShip(self);
-            if(self.Mode==Mode.Ghost || Deck.Big) view.fish.Hide(); // Only Tin Minnow has rods.
+            if(self.Mode==Mode.Ghost || Deck.Big) // Only Tin Minnow has rods.
+            {
+                view.fish.Hide();
+                if(self.Mode==Mode.Deck)view.HoldLoad(eyes.transform);
+            }
             else view.fish.Draw(display,self,view,ocean,eyes,winding);
             if(PortKit==RailKit.Net)ShowPortNet();
             else if(NetAboard)ShowNet();

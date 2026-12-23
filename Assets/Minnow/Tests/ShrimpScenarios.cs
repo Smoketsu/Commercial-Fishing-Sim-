@@ -143,6 +143,28 @@ namespace Minnow
             Look(new F(-2.4f,5.1f),true,2);Check(table.Strays[0].Seat==0,"held");table.Leave(0);Check(table.Strays[0].Seat<0 && !table.Hurt(0),"their place is free again");
             Put(true);
             Look(new F(-2.9f,5.6f),false,80);
+            // Whatever the player's height, the hand is where their crosshair meets the table.
+            foreach(float eye in new[]{1.45f,1.63f,1.85f})
+                foreach(float far in new[]{.4f,.9f,1.4f}) // Metres from the feet to the spot.
+                {
+                    float seen=MathF.Atan2(eye-ShrimpTable.Top-ShrimpTable.Over,far)*57.29578f;
+                    var spot=ShrimpTable.Aim(V.Zero,0,ShrimpTable.Level(seen,eye));
+                    Check(spot!=null && MathF.Abs(spot.Value.Y-far)<.002f,$"eyes at {eye} m, {far} m away");
+                }
+            // On a leaning boat too: the camera takes 12% of the lean, the table all of it. The crosshair's ray, followed in the world, meets the hand.
+            foreach(float roll in new[]{-12f,-5f,5f,12f})
+                foreach(float way in new[]{230f,270f,300f}) // Camera's yaw, degrees.
+                {
+                    var hull=Hull(V.Zero,0,roll);                                                   // The boat.
+                    var level=System.Numerics.Quaternion.CreateFromAxisAngle(V.UnitY,hull.Heading*.017453293f); // Her heading without the lean.
+                    var cam=System.Numerics.Quaternion.Slerp(level,hull.Rotation,.12f);             // The camera's horizon.
+                    var aim=ShrimpTable.Turn(way,30,System.Numerics.Quaternion.Inverse(hull.Rotation)*cam);
+                    var spot=ShrimpTable.Aim(V.Zero,aim.Yaw,aim.Pitch);
+                    var ray=ShrimpTable.Turn(way,30,cam);                                           // The crosshair in the world.
+                    var to=hull.Direction(new V(spot.Value.X,ShrimpTable.Top+ShrimpTable.Over-ShrimpTable.Eye,spot.Value.Y)); // From the eye to the hand.
+                    float off=MathF.Abs(MathF.IEEERemainder(MathF.Atan2(to.X,to.Z)*57.29578f-ray.Yaw,360))+MathF.Abs(-MathF.Asin(to.Y/to.Length())*57.29578f-ray.Pitch);
+                    Check(off<.05f,$"roll {roll}, yaw {way}: the hand is {off} degrees off the crosshair");
+                }
             // Letting go gently leaves it on the table. A quick swing sends it over the side, from well inside the rim.
             Put(true);Look(new F(-2.4f,5.02f),false);Look(new F(-2.4f,5.02f),true,3);
             Check(table.Strays[0].Seat==0 && Seen(t).Plant.Trawl.Table.Strays[0].Seat==0,"held from behind, on every screen");
@@ -151,9 +173,87 @@ namespace Minnow
             for(int n=1;n<8;n++)Look(new F(-2.4f-.05f*n,5.1f),true);
             Look(new F(-2.8f,5.1f),false,24);
             Check(table.Count==0,"flicked over the side");
+            // Drawn at 50, 25 or 10 frames a second, a slow hand puts it down and a quick one throws it. every: ticks for each frame.
+            foreach(int every in new[]{1,2,5})
+                foreach(float pace in new[]{.6f,2.5f}) // Metres a second to port, let go on the way.
+                {
+                    Put(false);Look(new F(-2.1f,5.1f),false,10);table.Strays[0].At=new F(-2.1f,5.1f);Look(new F(-2.1f,5.1f),true,10);
+                    for(int n=0;n<11;n++)Look(new F(-2.1f-pace*Motor.Dt*(n/every*every),5.1f),n<10);
+                    Check(table.Strays[0].Seat<0 && table.Strays[0].Air>0==pace>1,$"{pace} m/s at {50/every} frames a second");
+                }
+            // The boat rolls 8 degrees each way in 5 seconds and the mouse is still. The hand follows the crosshair, but letting go at any moment throws nothing.
+            // Nor does the correction starting while they hold it. wait: ticks from the grab to letting go. late: the correction starts just before that.
+            t.Stand(1,-.85f,4.9f);var stand=t.W.Crew[0].Pos+V.UnitZ*HeronHull.Mid;float swing=0; // Where they stand now, and how far the hand moved.
+            foreach(bool late in new[]{false,true})
+                for(int wait=8;wait<270;wait+=9)
+                {
+                    var spot=new F(-2.2f,5.55f);Put(false);t.Inputs[0]=LookAt(stand,spot,++seq,false);t.Run(1); // About 1.5 m from the feet.
+                    for(int n=0;n<=wait+30 && (n<=wait || table.Strays[0].Air==0);n++)
+                    {
+                        var hull=Hull(V.Zero,0,8*MathF.Sin(n*Motor.Dt*2*MathF.PI/5));var cmd=LookAt(stand,spot,++seq,n<wait); // The boat, and the camera's own angles.
+                        var cam=System.Numerics.Quaternion.Slerp(System.Numerics.Quaternion.Identity,hull.Rotation,.12f);
+                        var aim=ShrimpTable.Turn(cmd.Yaw,cmd.Pitch,System.Numerics.Quaternion.Inverse(hull.Rotation)*cam);
+                        if(!late || n>=wait-1){cmd.HandYaw=MathF.IEEERemainder(aim.Yaw-cmd.Yaw,360);cmd.HandPitch=aim.Pitch-cmd.Pitch;}
+                        Check(cmd.Valid,"a command the host accepts");
+                        if(n==0)table.Strays[0].At=spot;
+                        t.Inputs[0]=cmd;t.Run(1);
+                        if(n==0)Check(table.Strays[0].Seat==0,"held on a rolling deck");
+                        if(n<wait)swing=Math.Max(swing,(table.Strays[0].At-spot).Length());
+                    }
+                    Check(table.Strays[0].Seat<0 && table.Strays[0].Air==0 && table.Count==1,$"the roll throws it, let go after {wait} ticks, late {late}");
+                }
+            Check(swing>.15f,"the hand moves with the crosshair, "+swing);
+            // A step back from the table, for a short player on a level boat and an average one on a boat that leans 8 degrees. The camera's own angles
+            // point past the reach there, but a real flick still throws and a gentle move still puts it down. eye: metres. lean: degrees.
+            t.Stand(1,-.8f,5.17f);stand=t.W.Crew[0].Pos+V.UnitZ*HeronHull.Mid;
+            foreach(var (eye,lean) in new[]{(1.47f,0f),(1.63f,8f),(1.63f,-8f)})
+                foreach(float pace in new[]{.7f,2.5f}) // Metres a second to port.
+                {
+                    var tilted=Hull(V.Zero,0,lean).Rotation; // The deck.
+                    var back=System.Numerics.Quaternion.Inverse(tilted)*System.Numerics.Quaternion.Slerp(System.Numerics.Quaternion.Identity,tilted,.12f); // Camera to deck.
+                    void Sweep(F at,bool down) // One tick with the hand on at, whatever that takes of the camera.
+                    {
+                        var want=LookAt(stand,at,++seq,down);var d=at-new F(stand.X,stand.Z);
+                        float dip=MathF.Atan2(eye-ShrimpTable.Top-ShrimpTable.Over,d.Length())*57.29578f; // Pitch from their own eyes, in deck directions.
+                        var cam=ShrimpTable.Turn(want.Yaw,dip,System.Numerics.Quaternion.Inverse(back));
+                        t.Inputs[0]=new Command{Seq=seq,Yaw=cam.Yaw,Pitch=cam.Pitch,HandYaw=MathF.IEEERemainder(want.Yaw-cam.Yaw,360),HandPitch=ShrimpTable.Level(dip,eye)-cam.Pitch,Keys=want.Keys};
+                        t.Run(1);
+                    }
+                    Put(false);Sweep(new F(-2.3f,5.1f),false);table.Strays[0].At=new F(-2.3f,5.1f);
+                    for(int n=0;n<8;n++)Sweep(new F(-2.3f,5.1f),true);
+                    Check(table.Strays[0].Seat==0,"held from a step back");
+                    for(int n=1;n<=10;n++)Sweep(new F(-2.3f-pace*Motor.Dt*n,5.1f),n<10);
+                    Check(table.Strays[0].Seat<0 && table.Strays[0].Air>0==pace>1,$"eyes {eye}, lean {lean}: {pace} m/s");
+                }
+            // Two steps while letting go move the hand, but throw nothing. side, on: keys held.
+            foreach(var (side,on) in new[]{(1f,0f),(0f,1f),(0f,-1f)})
+            {
+                t.Stand(1,-1.1f,5.17f);stand=t.W.Crew[0].Pos+V.UnitZ*HeronHull.Mid;Put(false);table.Strays[0].At=new F(-2.3f,5.1f);
+                for(int n=0;n<13;n++)
+                {
+                    var cmd=LookAt(stand,new F(-2.3f,5.1f),++seq,n>0 && n<12);
+                    if(n>10){cmd.X=side;cmd.Z=on;}
+                    t.Inputs[0]=cmd;t.Run(1);if(n==10)Check(table.Strays[0].Seat==0,"held before the step");
+                }
+                Check(table.Strays[0].Seat<0 && table.Strays[0].Air==0 && table.Count==1,$"a step throws it, keys {side} {on}");
+            }
+            t.Stand(1,-1.4f,5.17f);
+            Check(!new Command{Seq=1,Pitch=80,HandPitch=11}.Valid && !new Command{Seq=1,HandYaw=float.NaN}.Valid,"a wild correction is refused");
+            // A click while the hand sweeps past only picks it up and puts it down.
+            Put(false);for(int n=0;n<8;n++)Look(new F(-2.05f-.05f*n,5.1f),n==7);
+            Check(table.Strays[0].Seat==0,"grabbed in passing");Look(new F(-2.42f,5.1f),false);
+            Check(table.Strays[0].Air==0 && table.Count==1,"and not thrown");
             // Holding the button down does not collect what the hand passes over.
             Put(false);Look(new F(-2.9f,5.6f),true,5);Look(new F(-2.4f,5.1f),true,3);
             Check(table.Strays[0].Seat<0,"each grab is a new press");
+            // A crab let go in a corner crawls out by itself, so there is room behind it. A fish stays.
+            t.Inputs[0]=default;
+            foreach(float x in new[]{ShrimpTable.Left+.1f,ShrimpTable.Right-.1f})
+                foreach(float z in new[]{ShrimpTable.Aft+.1f,ShrimpTable.Fore-.1f})
+                {
+                    Put(true);table.Strays[0].At=new F(x,z);t.Run(50);var spot=table.Strays[0].At;
+                    Check(spot.X>ShrimpTable.Left+.29f && spot.Y>ShrimpTable.Aft+.29f && spot.Y<ShrimpTable.Fore-.29f,"room behind a crab from "+x+" "+z);
+                }
             // Ten minutes of heavy rolling with nobody there: they slide about but stay on the table, and the box is never clean.
             t.Inputs[0]=default;t.W.Crew[0].Board(new V(2.6f,0,-4));table.Load(4,2,2,3);
             var at=t.Hull.Origin;float moved=0;var start=table.Strays[0].At;
@@ -183,6 +283,7 @@ namespace Minnow
             float seconds=PickClean(t,out int thrown);
             Console.WriteLine($"      {bag} scoops in {boxes} boxes, {thrown} crabs and fish thrown out in {seconds:F0} s by a script that never misses, packet up to {most} bytes");
             Check(plant.Sorted==boxes && thrown>=boxes,"every box is picked clean");
+            Check(trawl.ShrimpNext && Seen(t).Plant.Trawl.ShrimpNext,"every screen shows shrimp on the bench");
             for(int n=0;n<boxes;n++)
             {
                 t.Stand(1,-1.3f,6.67f);t.Must(1,Chore.Cut);t.Stand(1,-1.3f,8.17f);t.Must(1,Chore.Pack);
@@ -190,6 +291,7 @@ namespace Minnow
             }
             foreach(int b in new[]{1,3})if(!plant.Shut[b]){t.Stand(2,-.6f,HeronDeck.BayZ[b],true);t.Must(2,Chore.Release,true);}
             t.Run(60);
+            Check(!trawl.ShrimpNext,"the benches are empty");
             Check(t.Ship.Stow(commit) && t.Ship.Booked==boxes,"every box is booked");
             return bag;
         }

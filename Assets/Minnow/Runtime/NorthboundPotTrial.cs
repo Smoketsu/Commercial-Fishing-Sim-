@@ -11,6 +11,9 @@ namespace Minnow.Pots
         public bool external;
         public Material paint;   // Lit material to copy for every colour. Null keeps the unlit practice look.
         public Transform art;    // Detailed pot to show instead of the drawn frame. Null keeps the frame.
+        public System.Func<string,Transform,Vector3,float,Transform> add; // Copies a detailed model by name, see ShipView.AddGear. Null keeps plain shapes.
+        internal static readonly Vector3 Lamp = At(1.72,1.02,18.62);      // Lens of the guide's signal lamp, on a post beside the table.
+        Transform hook;          // Detailed hauling block. "block" is then only the coloured cap on it.
         Transform deck, pot, block, flag, cameraRig, catchLoad, bait;
         LineRenderer mainLine, guideLine;
         readonly LineRenderer[] legs = new LineRenderer[4];
@@ -39,9 +42,9 @@ namespace Minnow.Pots
             t.SetParent(parent, false);
             return t;
         }
-        Transform Box(Transform parent, Vector3 pos, Vector3 size, Material material)
+        Transform Box(Transform parent, Vector3 pos, Vector3 size, Material material, PrimitiveType shape = PrimitiveType.Cube)
         {
-            var t = GameObject.CreatePrimitive(PrimitiveType.Cube).transform;
+            var t = GameObject.CreatePrimitive(shape).transform;
             t.SetParent(parent, false);
             t.localPosition = pos;
             t.localScale = size;
@@ -109,8 +112,9 @@ namespace Minnow.Pots
                 Box(pot,At(0,.414,j/6f),At(2,.018,.019),steel);
                 Box(pot,At(0,-.417,j/6f),At(2,.018,.021),steel);
             }
-            flag = Box(deck,At(1.9,1.02,19.04),At(.12,.27,.12),red);
-            block = Box(deck,Vector3.zero,At(.31,.38,.27),amber);
+            hook = add?.Invoke("HookBlock",deck,Vector3.zero,0);
+            flag = add == null ? Box(deck,At(1.9,1.02,19.04),At(.12,.27,.12),red) : Box(deck,Lamp,At(.084,.046,.084),red,PrimitiveType.Cylinder);
+            block = Box(deck,Vector3.zero,hook ? At(.11,.055,.215) : At(.31,.38,.27),amber);
             mainLine = Rope("Hoist",amber);
             guideLine = Rope("Guide",red);
             if (external) return;
@@ -127,6 +131,7 @@ namespace Minnow.Pots
             {
                 if (pot) Destroy(pot.gameObject);
                 if (block) Destroy(block.gameObject);
+                if (hook) Destroy(hook.gameObject);
                 if (flag) Destroy(flag.gameObject);
                 if (mainLine) Destroy(mainLine.gameObject);
                 if (guideLine) Destroy(guideLine.gameObject);
@@ -184,7 +189,9 @@ namespace Minnow.Pots
             }
             pot.localPosition = At(p.S,p.U);
             pot.localRotation = Quaternion.Euler(0,0,(float)p.Angle*Mathf.Rad2Deg);
-            block.localPosition = At(p.HookS,p.HookU);
+            var top = At(p.HookS,p.HookU); // Middle of the hauling block, where the line runs.
+            block.localPosition = hook ? top + Vector3.up*.22f : top;
+            if (hook) hook.localPosition = top;
             var eye = At(p.EyeS,p.EyeU);
             bool full=p.Phase!=SetPhase.HaulOnly;
             catchLoad.gameObject.SetActive(!full);
@@ -195,8 +202,8 @@ namespace Minnow.Pots
             for(int j=0;j<=12;j++)
             {
                 float f=j/12f;
-                float slack=Mathf.Clamp((float)p.Paid-Vector3.Distance(block.localPosition,eye),0,3);
-                mainLine.SetPosition(j,Vector3.Lerp(block.localPosition,eye,f)+Vector3.right*(slack*f*(1-f)));
+                float slack=Mathf.Clamp((float)p.Paid-Vector3.Distance(top,eye),0,3);
+                mainLine.SetPosition(j,Vector3.Lerp(top,eye,f)+Vector3.right*(slack*f*(1-f)));
             }
 
             for (int i = 0; i < 4; i++)

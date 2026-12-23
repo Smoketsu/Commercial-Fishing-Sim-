@@ -14,7 +14,7 @@ It opens in port. The bar at the top has the tabs, **Walk the quay (Esc)**, the 
 
 | Tab | What it shows |
 | --- | --- |
-| Trip | Each job is a postcard of its place on a wooden table. The picked one is large. Its stamp is the real chart, with the dock and a ring around the ground where that fish gathers. A dashed line joins them when the boat can go straight there. Red labels warn of weather, sharks and missing gear. Click a small card to pick it |
+| Trip | Each job is a postcard of its place on a wooden table. The picked one is large. The line under it names the fish, the sales needed and the days. Its stamp is the real chart without depth numbers, with the dock and a ring around the ground where that fish gathers. A dashed line joins them when the boat can go straight there. Red labels warn of weather, sharks and missing gear. Click a small card to pick it |
 | Shop | One poster for each item, over the whole screen. The arrows at the sides turn the page. The poster has the fish it brings in with their prices, and the price of the item. **Buy** asks once more before it spends money |
 | Crew | A card with a photo of each player, their wallet and their rank |
 | Training | Skills, boots and coat, paid from your own wallet |
@@ -40,7 +40,7 @@ The host also sees the join code at the bottom left. Closing the menu saves the 
 | File | Job |
 | --- | --- |
 | `Core/MenuWords.cs` | Words that depend on the boat, gear or job, and what each item catches. Rules only, so they are tested without Unity |
-| `Core/JobChart.cs` | Paints the chart of a job and picks its ground from the real schools |
+| `Core/JobChart.cs` | Paints the chart of a job, depth numbers included, and picks its ground from the real schools. `digits`: the strokes of 0 to 9. `Write` draws one number, so the menu has only one picture to show each frame |
 | `Runtime/PaperLook.cs` | The paper look of the desk: colors, letters, sheets, stamps, buttons |
 | `Runtime/MenuLook.cs` | The navy look of the menu at sea, the settings and the small windows: panels, boards, switches, sliders |
 | `Runtime/SeaTrial.Desk.cs` | The bar, the crew tab, and what the tabs share |
