@@ -248,8 +248,8 @@ namespace Minnow
                         if(l.Squid>0){l.Phase=JigPhase.Rail;l.Timer=RailTicks;}
                         else l.Phase=JigPhase.Down;
                     }
-                    else if(l.Gap>Slack && l.Squid>0){Drop(l);l.Gap=Slack-50;} // One more every second.
-                    else if(l.Gap>LetGo){l.Phase=JigPhase.Down;l.Since=FallTo+1;}
+                    else if(l.Gap>LetGo){l.Phase=JigPhase.Down;l.Since=FallTo+1;} // It fishes again, with the squid still on it.
+                    else if(l.Gap>Slack && (l.Gap-Slack-1)%50==0 && l.Squid>0)Drop(l); // The first at once, then one a second.
                     break;
                 case JigPhase.Rail:
                     if(--l.Timer>0)break;

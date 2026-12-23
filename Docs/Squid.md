@@ -77,7 +77,7 @@ Rules, in the same file:
 | `Ten`, `Lamps`, `MostOnLine` | 10, 4, 6 | Squid in one unit of cargo, lamps on the rack, and squid one line holds |
 | `BasketHolds`, `Armful`, `BoxHolds`, `MaxBoxes` | 3, 2, 4, 6 | Tens in a basket, in one player's arms and in a box, and boxes on deck. The first two are trial |
 | `Deepest`, `Sink`, `Pull` | 24 m, 2.6 m/s, .9 m | Longest line, how fast it runs out, and what one arm brings in. The last two are trial |
-| `Rushed`, `Slack`, `LetGo` | 5, 75, 100 | Ticks between pulls: fewer tears a squid off, more drops one a second, and this many ends the haul. Trial |
+| `Rushed`, `Slack`, `LetGo` | 5, 75, 100 | Ticks between pulls: fewer tears a squid off, more drops a squid at once and then one a second, and past the last the line fishes again with the squid still on it. Trial |
 | `Flick`, `FlickPace` | 5°, .8° a tick | How far, and at least how fast, the view must rise for a stroke. Trial |
 | `Stroke`, `FallFrom`, `FallTo`, `Bored` | 30, 12, 70, 250 | Ticks between strokes, when after one squid can grab, and when hooked ones start to leave a still line. Trial |
 | `Grab` | .021 | Chance of one squid in one tick of a perfect fall. Trial |

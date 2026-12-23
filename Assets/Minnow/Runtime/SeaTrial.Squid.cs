@@ -159,6 +159,7 @@ namespace Minnow
                 Row($"Lamps  {s.Lit} of {SquidRig.Lamps}    Squid here  {s.Gather*100:F0}%",seaGlass,DeckIcon.Sun);
                 if(s.Gather>.05f)Row($"Squid at {s.Deep} m, {side}",seaGlass,DeckIcon.Fish);
             }
+            if(s.LampHand==seat && s.Gather>.05f)Row("A + D  Lean the lamps",seaGlass,DeckIcon.Sun); // Leaning does nothing before squid come.
             if(mine>=0)Row($"Your line  {s.Lines[mine].Depth:F0} m",seaGlass,DeckIcon.Hook);
         }
         // Ink on this player's face: dark spots that shrink as they run off. w, h: size of the screen in GUI units.

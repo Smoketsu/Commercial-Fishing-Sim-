@@ -104,8 +104,7 @@ namespace Minnow
             {
                 use=SquidAct.Lamps;cut=SquidAct.Dark;
                 if(sharks && s.Shining>0)return "X  All lamps out     E  Let go";
-                // Only two actions fit. Leaning does nothing until squid have come, so until then the way out is shown.
-                return "W + S  Lamps on or off     "+(s.Gather<.25f?"E  Let go":"A + D  Lean the lamps");
+                return "W + S  Lamps on or off     E  Let go"; // Only two actions fit. The panel at the top right shows A + D.
             }
             int mine=s.LineOf(slot),held=s.Held[slot];
             if(mine>=0)
