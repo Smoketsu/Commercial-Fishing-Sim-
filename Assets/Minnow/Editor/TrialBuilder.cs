@@ -61,6 +61,11 @@ namespace Minnow.Editor
             trial.harbor=BoatBuilder.BuildHarbor();
             trial.inlet=InletBuilder.Build();
             BindGulls(trial.inlet);
+            // The main menu's view. It stays off until SeaTrial shows it, so scenes copied from this one never see it.
+            var menu=new GameObject("Main menu view").AddComponent<MenuScene>();
+            menu.buoy=AstraModels.Place("MenuBuoy",menu.transform,Vector3.zero);
+            MenuAir(menu);
+            menu.gameObject.SetActive(false);trial.menuScene=menu;
             trial.bellSurfaces=BellSurfaceBake.Build(); // Bell Quay's textures.
 
             var prefab=new GameObject("CrewPeer");
@@ -170,6 +175,38 @@ namespace Minnow.Editor
             AssetDatabase.AddObjectToAsset(c,p);
             EditorUtility.SetDirty(p);
             return c;
+        }
+        // The menu's far view, and the air and light that go with it. They count only while the menu is up.
+        static void MenuAir(MenuScene menu)
+        {
+            menu.picture=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Minnow/Art/Menu/Backdrop.png");
+            menu.backdrop=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Minnow/Runtime/MenuBackdrop.shader");
+            if(!menu.picture || !menu.backdrop)throw new InvalidOperationException("Missing the menu's Backdrop.png or MenuBackdrop.shader");
+            var volume=new GameObject("Menu air").AddComponent<Volume>();
+            volume.transform.SetParent(menu.transform,false);
+            volume.isGlobal=true;volume.priority=200;                   // Above the sea's own volume.
+            var profile=volume.sharedProfile=Asset<VolumeProfile>("Menu sky");
+            // The sea mirrors this sky, so its colours follow the picture: gold at the water, blue above. Linear colours.
+            Component<VisualEnvironment>(profile).skyType.Override((int)SkyType.Gradient);
+            var sky=Component<GradientSky>(profile);
+            sky.top.Override(new Color(.1f,.3f,.52f).gamma);
+            sky.middle.Override(new Color(.95f,.5f,.28f).gamma);
+            sky.bottom.Override(new Color(.05f,.16f,.2f).gamma);
+            sky.gradientDiffusion.Override(2);
+            sky.exposure.Override(13.126f);                             // Shows those colours as they are at the exposure below.
+            var exposure=Component<Exposure>(profile);
+            exposure.mode.Override(ExposureMode.Fixed);exposure.fixedExposure.Override(12.6f);
+            var fog=Component<Fog>(profile);
+            fog.enabled.Override(true);fog.meanFreePath.Override(1800); // Metres until two thirds is lost in haze.
+            Component<Tonemapping>(profile).mode.Override(TonemappingMode.None); // The picture's colours are final.
+            foreach(var item in profile.components)EditorUtility.SetDirty(item);
+            // Soft light from behind the viewer, so the boards can be read against the sun.
+            var fill=new GameObject("Menu fill light").AddComponent<Light>();
+            fill.transform.SetParent(menu.transform,false);
+            fill.type=LightType.Directional;
+            if(!fill.GetComponent<HDAdditionalLightData>())fill.gameObject.AddComponent<HDAdditionalLightData>();
+            fill.transform.rotation=Quaternion.LookRotation(new Vector3(.75f,-.55f,.8f));
+            fill.shadows=LightShadows.None;fill.intensity=23000;fill.color=new Color(1,.86f,.7f).gamma; // Lux.
         }
         internal static Ocean Environment(string prefix="")
         {

@@ -122,8 +122,8 @@ namespace Minnow
             if(s==null || chartOpen || wheel || latest.Fishing.Busy(Me))return;
             const float width=316; // Same column width as the voice and caption tiles.
             string load=IceGuide.Load(s,out bool heavy),sky=IceGuide.Sky(s,out bool wet);
-            Tile(w-width-18,96,width,32,load,heavy?honey:seaGlass,DeckIcon.None,16);
-            Tile(w-width-18,133,width,32,sky,s.Wash!=0?signalRed:wet?honey:seaGlass,DeckIcon.None,16);
+            Tile(w-width-18,96,width,32,load,heavy?honey:seaGlass,DeckIcon.Ice,16);
+            Tile(w-width-18,133,width,32,sky,s.Wash!=0?signalRed:wet?honey:seaGlass,DeckIcon.Ice,16);
         }
         void ShowIce(Sailor self)
         {

@@ -88,7 +88,8 @@ namespace Minnow
             float span=Mathf.Min(548,width-(menu?690:650)),left=menu?312:(width-span)*.5f,y=16;
             void Notice(string text,Color tint,float fill=-1)
             {
-                Tile(left,y,span,40,text,tint,DeckIcon.Alert,19,fill);
+                float wide=Mathf.Min(span,TextWidth(text,19)+56); // The words, their icon and the space around them, in the middle.
+                Tile(left+(span-wide)/2,y,wide,40,text,tint,DeckIcon.Alert,19,fill);
                 y+=45;
             }
             if(Danger.Wet(self.Mode))

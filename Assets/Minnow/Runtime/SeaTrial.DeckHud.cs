@@ -10,9 +10,17 @@ namespace Minnow
         float cancelledUntil;
         void ReadyType() // Makes the readouts' text style on first use. Only works inside OnGUI.
         {
-            if(type==null)type=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold,
-                alignment=TextAnchor.MiddleLeft,wordWrap=false,richText=false,clipping=TextClipping.Clip,padding=new RectOffset()};
+            if(type!=null)return;
+            var font=Resources.Load<Font>("LilitaOne"); // The menu's lettering. The menu warns when it is missing.
+            type=new GUIStyle(GUI.skin.label){font=font,fontStyle=font?FontStyle.Normal:FontStyle.Bold,
+                alignment=TextAnchor.MiddleLeft,wordWrap=false,richText=false,clipping=TextClipping.Clip,padding=new RectOffset(),margin=new RectOffset()};
         }
+        const string WheelPref="minnow.wheeltaught"; // How often the wheel's keys were shown, kept on this computer.
+        const int WheelLessons=3;                    // Times at the wheel that show its keys.
+        const float WheelSeconds=10;                 // How long they stay each time.
+        float wheelSince=-1;                         // When this time at the wheel first showed its keys, or -1 before that.
+        // The wheel's keys while they are still a lesson, or empty.
+        string WheelPrompt()=>(wheelSince<0?PlayerPrefs.GetInt(WheelPref,0)<WheelLessons:Time.unscaledTime-wheelSince<WheelSeconds)?Watch.Steering:"";
         void DeckHud(Sailor self,float w,float h)
         {
             if(Event.current.type!=EventType.Repaint)return;
@@ -51,10 +59,12 @@ namespace Minnow
                 bool free=DeckDisplay.Free(self,fish,latest.Box.Owner,latest.Line.User);
                 var station=Deck.Nearby(self.Pos,self.Mode,latest.Cargo);
                 string hint=Watch.Prompt(self,latest.Hull,latest.Line,latest.Cargo,latest.Pilot,latest.Hatch!=0,latest.Ice!=0);
-                if(latest.Box.Owner==Me)hint="G  Drop tote     LMB  Throw";
+                if(latest.Box.Owner==Me)hint="LMB  Throw tote     G  Put down";
                 else if(latest.Box.CanTake(self,latest.Cargo,latest.Line))
-                    hint=station==Fixture.None?"E  Take cargo tote":hint+"     F  Take tote";
-                if(pilot)hint="";
+                    hint=station==Fixture.None?"E  Take tote":hint+"     F  Take tote";
+                string steer=pilot?WheelPrompt():""; // The wheel's keys, or empty once the player knows them.
+                if(pilot)hint=steer;
+                else wheelSince=-1;
                 if(station==Fixture.Hatch && latest.Hatch!=0 && !Deck.Big)hint="E  Close hatch";
                 if(station==Fixture.Chart && free && !rescue)hint=TableAction(self);
                 else hint=CrewPrompt(self,hint);
@@ -74,10 +84,10 @@ namespace Minnow
                     if(sealing){hint="Hold Q+T  Seal seam";progress=self.Repair/(float)Danger.Seal;}
                     else if(service)
                     {
-                        hint=Powered?"Pump at starboard board":water.Pump==0?"P  Start pump":"P  Stop pump";
+                        hint=Powered?"Pump switch is on the right":water.Pump==0?"P  Start pump":"P  Stop pump";
                         hint+=self.Patch==0 && water.Holes!=0?"     T  Take patch":Deck.Big?"":"     E  Close hatch";
                     }
-                    else if(pilot && risk.Enabled!=0 && alive==1)hint=risk.Auto!=0?"P  Release course":"P  Hold heading";
+                    else if(pilot && steer=="" && risk.Enabled!=0 && alive==1)hint=risk.Auto!=0?"P  Stop holding course":"P  Hold course";
                     if(dock!=null && (saleHeld>0 || !service && !sealing && !fish.Busy(Me)))
                     {hint=dock;if(saleHeld>0)progress=saleHeld/SaleSeconds;}
                 }
@@ -94,6 +104,10 @@ namespace Minnow
                     if(dock==null && !rescue && !sealing)hint=ShipHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=IceHint(self,hint);
                     bool drawn=ActionHint(hint,progress);
+                    if(drawn && pilot && wheelSince<0 && hint==Watch.Steering) // Only a lesson that was really shown counts.
+                    {
+                        wheelSince=Time.unscaledTime;PlayerPrefs.SetInt(WheelPref,PlayerPrefs.GetInt(WheelPref,0)+1);
+                    }
 #if DEVELOPMENT_BUILD
                     if(groundsCrew!=null && drawn && hint==Plotter.OpenTable)
                         promptFrame=Time.frameCount;
@@ -105,6 +119,7 @@ namespace Minnow
                 if(!summary){LineHud(w,h);if(Deck.Big)ShipHud(w,h);IceHud(w);}
                 if(showGauges)DrawGauges(w,h);
                 if(!focus && !wheel && !chartOpen)Guidance(w,h);
+                if(!wheel && !chartOpen && !summary)GuideCard(w);
                 // Fixed readouts and the live action claim their space before projected labels.
                 DangerPins(self,swimmers);
                 if(showBuyer)PinWorld(Harbor.Berth.U()+Vector3.up*5,$"Below {Harbor.DockLimit(DockSkill):F1} kn",honey);
@@ -172,7 +187,7 @@ namespace Minnow
                     route=safe?"Inside berth":"Slow · "+limit;
                     if(near)route=safe?"Inside · "+DeckDisplay.SpeedText(f,DockSkill):"Too fast · "+limit;
                 }
-                Tile(16,y,274,35,route,accent,DeckIcon.None,19);
+                Tile(16,y,274,35,route,accent,DeckIcon.Home,19);
                 if(!inside && direct)
                 {
                     int spare=seconds-eta;
@@ -203,8 +218,8 @@ namespace Minnow
             }
             if(board.Lines==0 || !inside || !Harbor.Safe(f,DockSkill))return null;
             if(!board.Tied)return "M  Tie up";
-            if(saleHeld>0)return $"Hold H  Sell ${DeckDisplay.Estimate(h)+board.CargoValue(false)+board.CargoValue(true)} · Release to cancel";
-            return Time.unscaledTime<cancelledUntil?"Sale cancelled · Hold H to retry":$"Hold H  Sell ${DeckDisplay.Estimate(h)+board.CargoValue(false)+board.CargoValue(true)} · End day     M  Cast off";
+            if(saleHeld>0)return $"Hold H  Sell ${DeckDisplay.Estimate(h)+board.CargoValue(false)+board.CargoValue(true)}     Let go to stop";
+            return Time.unscaledTime<cancelledUntil?"Sale stopped     Hold H  Try again":$"Hold H  Sell ${DeckDisplay.Estimate(h)+board.CargoValue(false)+board.CargoValue(true)}, end day     M  Cast off";
         }
     }
 }

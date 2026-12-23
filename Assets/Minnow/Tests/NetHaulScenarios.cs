@@ -139,6 +139,74 @@ namespace Minnow
                 "every caught fish iced "+b.W.Grounds.Captured);
         }
 
+        // The tips of a whole set, for the skipper and the deckhand. Each stays short, and the hook's number is only for the rule that fails.
+        static void NetTips()
+        {
+            var b=new NetBoat{Script=new NetCrew()};
+            var said=new[]{new List<string>(),new List<string>()}; // Tips in order: the skipper's, then the deckhand's.
+            int waiting=0; // Ticks the skipper was told to hold still although nothing could be hooked.
+            string Tip(int slot,int crew=2)
+            {
+                var n=new NetSight{Job=b.W.Pilot==(ulong)slot+1?NetJob.Skipper:b.Rig.Owner==(ulong)slot+1?NetJob.Winch:NetJob.Deck,Held=b.Kit.Held(slot),HeldKind=b.Kit.HeldKind(slot),Crew=crew,
+                    Steered=b.W.Pilot!=0,Manned=b.Rig.Owner!=0,Drive=b.Rig.Drive,Load=b.Rig.Load,Metres=b.Rig.Length,Throttle=MathF.Abs(b.W.Throttle),Ready=b.Rig.MarkerReady,Piled=b.Rig.Piled};
+                if(b.Rig.Count>0)n.Aim(b.Hull,b.Rig.Top(0));
+                return HaulGuide.Step(HaulState.From(b.Kit,1,0),n);
+            }
+            Check(Tip(0,1).StartsWith("Needs two") && Tip(1,1).StartsWith("Needs two"),"one player is told at once");
+            b.Until(()=>
+            {
+                for(int i=0;i<2;i++)
+                {
+                    string tip=Tip(i);
+                    Check(tip.Length<=39 && !tip.Contains("port") && !tip.Contains("ecover"),"short and plain: "+tip);
+                    if(said[i].Count==0 || said[i][said[i].Count-1]!=tip)said[i].Add(tip);
+                    if(tip.StartsWith("Hold still beside"))waiting++;
+                }
+                return b.Script.Done;
+            },12000,"set with tips");
+            // Every tip that matters, in the order it is needed.
+            void Order(List<string> tips,params string[] wanted)
+            {
+                int at=0;
+                foreach(var w in wanted)
+                {
+                    int found=tips.FindIndex(at,t=>t.StartsWith(w));
+                    Check(found>=0,$"tip '{w}' in turn, after: {string.Join(" | ",tips.Take(at))}");at=found+1;
+                }
+            }
+            Order(said[0],"Pass the school","Turn left","Steer back","Slow down: ","Stay still for the hook","Stay still while the net","Stay still while they scoop");
+            Order(said[1],"Take the winch","LMB  Pay out","Keep holding","E  Hook","Shift + LMB  Shut","Keep holding, ","E  Leave","Scoop fish","Tip the scoop","Take the fish","Take the winch","Shift + LMB  Haul the last");
+            // Moments off the normal path, one tip each.
+            void Says(string tip,HaulPhase phase,NetSight n,Action<HaulState> set=null)
+            {
+                var s=new HaulState{Phase=phase,Powered=true,RoomMackerel=4,RoomHerring=4};set?.Invoke(s);
+                n.Crew=2;string got=HaulGuide.Step(s,n);
+                Check(got==tip && got.Length<=39,$"wanted '{tip}', got '{got}'");
+            }
+            var hand=new NetSight{Job=NetJob.Winch,Manned=true,Steered=true,Metres=70}; // At the winch, with the skipper steering.
+            var free=new NetSight{Job=NetJob.Deck,Steered=true,Metres=70};              // On deck, with nobody at the winch.
+            NetSight With(NetSight n,NetDrive drive=NetDrive.Brake,bool stuck=false,bool steered=true,int held=0)
+            {n.Drive=drive;n.Stuck=stuck;n.Steered=steered;n.Held=held;n.HeldKind=MarketFish.Herring;return n;}
+            Says("Reset the winch, left rear corner",HaulPhase.Setting,With(free,NetDrive.Stopped));
+            Says("Take the wheel",HaulPhase.Ready,With(free,steered:false));
+            Says("Take the wheel",HaulPhase.Setting,With(free,steered:false));
+            Says("Someone must take the wheel",HaulPhase.Setting,With(hand,steered:false));
+            Says("Let go, then hold LMB",HaulPhase.Setting,With(hand,stuck:true));
+            Says("Let go, then Shift + LMB",HaulPhase.Pursing,With(hand,stuck:true));
+            Says("Keep holding, net coming in",HaulPhase.Setting,With(hand,NetDrive.Recovering,true));
+            Says("Keep holding, net coming in",HaulPhase.Pocket,With(hand,NetDrive.Recovering,true));
+            void Full(HaulState s)=>s.RoomMackerel=s.RoomHerring=0;
+            Says("Tip the scoop when it is steady",HaulPhase.Pocket,free,s=>{Full(s);s.Pocket=4;s.Scoop=4;});
+            Says("No boxes left. Let the last fish go",HaulPhase.Pocket,free,s=>{Full(s);s.Pocket=4;});
+            Says("Throw them back at the open ice chest",HaulPhase.Pocket,With(free,held:2),s=>s.RoomHerring=0);
+            Says("Take fish from the well to the ice",HaulPhase.Pocket,free,s=>{s.RoomHerring=0;s.Herring=8;s.Pocket=4;});
+            Says("Take the winch, left rear corner",HaulPhase.Pocket,free,s=>{s.RoomHerring=0;s.Herring=3;}); // They stay in the well.
+            Says("Take fish from the well to the ice",HaulPhase.Pocket,free,s=>s.Herring=3);
+            Says("Shift + LMB  Haul the last net in",HaulPhase.Pocket,hand,s=>s.Herring=3);
+            Check(waiting<150,"holding still beside the marker leads to the hook, "+waiting);
+            if(Environment.GetEnvironmentVariable("NET_TIPS")!=null)foreach(var t in said)Console.WriteLine("  "+string.Join("\n  ",t.Distinct())+"\n");
+        }
+
         // The same crew and net at Bell Bank. Both feeding schools can be ringed, and one set usually pays at least half of the day a contract counts on.
         static void NetBellBank()
         {

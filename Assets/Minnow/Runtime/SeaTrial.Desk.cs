@@ -63,6 +63,7 @@ namespace Minnow
             else if(section!=Stop.Desk)StopDesk(b);
             else
             {
+                GuideDesk();
                 int goal=b.Target>0 ? b.Target:b.Crewed ? Harbor.Target(b.Seats):0;
                 GUILayout.Label($"<size=20><b>Company ${b.Cash}      Sold on time ${b.Banked}      Target {(goal==0 ? "—":"$"+goal)}</b></size>");
                 GUILayout.Label($"Captain    {b.Label(b.Captain)}      /      Mate    {b.Label(b.Mate)}      /      {b.Online} in the crew");
@@ -102,15 +103,15 @@ namespace Minnow
                     if(GUILayout.Button($"View {place} chart    /    Compare grounds")){reviewing=true;refreshChart=0;}
                     GUILayout.Space(8);
                     GUILayout.Label("Mackerel    $25 fresh    /    $20 after 4 min    /    $12.50 after 8 min    ·    Ice locks the grade");
-                    GUILayout.Label("21 min at sea. Check the chart and watch for diving gulls. Return below 2 kn. M ties the lines. Hold H to sell.");
+                    GUILayout.Label(Keys.Say("21 min at sea. Check the chart and watch for diving gulls. Return below 2 kn. M ties the lines. Hold H to sell."));
                     GUILayout.Label("Late return pays half for latched boxes. A sinking or wipe loses all catch. Neither earns credit.");
-                    GUILayout.Label("N monitors helm, chart or open hatch. B clears intake. Q braces. Open the stern hatch for P pump and T patches. Rescue swimmers within 35 s.");
+                    GUILayout.Label(Keys.Say("N monitors helm, chart or open hatch. B clears intake. Q braces. Open the stern hatch for P pump and T patches. Rescue swimmers within 35 s."));
                     if(replay)
                     {
                         GUILayout.Label($"<b>Replay day {b.Last.Day}</b> with everyone connected now. Original target and seed. Mid-trip cargo resets.");
                         GUILayout.Label("Replacements can join here. Prior wallets stay with their owners. Check officers before departing.");
                     }
-                    if(!b.Crewed) GUILayout.Label("Waiting for a second player. Use Join crew on another client.");
+                    if(!b.Crewed) GUILayout.Label("Waiting for a second player. They choose Join a crew in the main menu.");
                     else if(b.Seat(Me)!=b.Captain) GUILayout.Label("Waiting for the captain to depart.");
                     else if(GUILayout.Button(Stragglers()+(replay ? $"Replay day {b.Last.Day} with a crew of {b.Online}":
                         b.Days.Count==0 ? $"Sign ${goal} quota and depart" : "Same loadout    /    Start day "+(b.Days.Count+1)),
@@ -195,7 +196,7 @@ namespace Minnow
             if(gear)
             {
                 GUILayout.Label("LineKit is Tin Minnow's small longline kit. It is fitted before the next trip. Cod $40 and halibut $55 each, iced fresh.");
-                GUILayout.Label("Net is Tin Minnow's ring net. It is fitted before the next trip. Mackerel $25 and herring $37.50 each, iced fresh.");
+                GUILayout.Label("Net is Tin Minnow's ring net. It needs two: one steers, one works the winch. It is fitted before the next trip. Mackerel $25 and herring $37.50 each, iced fresh.");
                 KitPick(b);
             }
             if(boats)

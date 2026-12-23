@@ -64,7 +64,7 @@ namespace Minnow
             }
             Active=this;Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
             Application.runInBackground=true;
-            PrepareDial();PrepareGlyphs();
+            PrepareDial();PrepareGlyphs();PrepareKeys();
             Time.fixedDeltaTime=Motor.Dt;
             net.NetworkConfig.ProtocolVersion=Protocol;
             net.NetworkConfig.ConnectionApproval=true;
@@ -78,7 +78,10 @@ namespace Minnow
             gameObject.AddComponent<TestMenu>().trial=this;
 #endif
             allowPranks=PlayerPrefs.GetInt("minnow.pranks",1)!=0;
+            PrepareMenu();
         }
+        void OnEnable()=>Keys.On();
+        void OnDisable()=>Keys.Off();
         // Shown in place of the game when the scene is too old for it.
         sealed class OldScene : MonoBehaviour
         {
@@ -96,7 +99,7 @@ namespace Minnow
             ResetComms();
             ClearPresence();DisposeSpray();
             if(rainMesh) Destroy(rainMesh);
-            DisposeDial();DisposeGlyphs();
+            DisposeDial();DisposeGlyphs();DisposeMenu();
             if (net!=null) net.OnClientDisconnectCallback-=Disconnected;
             Unlock();
         }
@@ -108,7 +111,7 @@ namespace Minnow
             if (!res.Approved) res.Reason="Crew full, duplicate profile or trip underway. Rejoin with the original callsign.";
         }
         public Snapshot Latest => latest;
-        public void HostTrial() {dynamicPractice=false;Connect(true);}
+        public void HostTrial() {if(Busy)return;dynamicPractice=false;Connect(true);}
         string testSeed="83";
         int practiceSeed;
         void DynamicTrial()
@@ -118,6 +121,7 @@ namespace Minnow
         }
         public void HostCompany(string slot)
         {
+            if(net.IsListening || Busy)return;                    // The start under way keeps its own save.
             slotName=slot;
             Connect(true,true);
         }
@@ -128,9 +132,10 @@ namespace Minnow
             RelayServerData? route=null)
         {
             if (net.IsListening || Busy) return;
+            pending=null;                                         // A board clicked just before must not start a second trip.
             bool direct=host ? !online : JoinCode.IsAddress(address); // Straight to the host's IPv4 address, without Unity's servers.
-            ushort udp=0; // The typed port. Only a direct connection uses it.
-            if (direct && (!ushort.TryParse(port,out udp) || udp==0)) {status="Invalid port";return;}
+            ushort udp=0; // The port typed for hosting or for joining. Only a direct connection uses it.
+            if (direct && (!ushort.TryParse(host?port:joinPort,out udp) || udp==0)) {status="Invalid port";return;}
             string code=host || direct ? null : JoinCode.Read(address); // The guest's join code.
             if (code=="") {status="That is not a join code or an IPv4 address. Check it with the host.";return;}
             if (!direct && route==null)
@@ -419,6 +424,7 @@ namespace Minnow
             if (running && !net.IsListening && !net.ShutdownInProgress)
             {
                 RemoveNet();RemoveLine();RemoveHeron();RemoveIce();Region.Use(RegionId.GullInlet);
+                ocean.Set(0,1,0); // The last trip's storm must not follow the crew into the menu.
                 harbor.gameObject.SetActive(false);
                 ClearPower();ClearChart();ResetComms();local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);
                 if (status=="Connected" || status=="Connecting...") status="Disconnected";
@@ -435,6 +441,9 @@ namespace Minnow
             }
             view.LightHelm(local!=null && ScreenState==PortView.Sailing ? ocean : null);
             BuoyView();
+            bool idle=local==null || latest.Tick==0; // Nobody aboard yet, so the main menu is up.
+            if(menuScene && (!idle || Scouting))menuScene.Hide();
+            if(creator && creator.Open && !idle)creator.Leave(); // A trip started another way, such as by a test.
             if(netRigView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0 && PortKit!=RailKit.Net))netRigView.Hide();
             if(lineKitView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0 && PortKit!=RailKit.Longline))lineKitView.Hide();
             if(haulView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))haulView.Hide();
@@ -442,9 +451,11 @@ namespace Minnow
             if(iceView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))iceView.Hide();
             ShowIceCoast();
             if(launchDrawn && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))HideLaunch();
+            bool buoyed=idle && menuScene && evidence==null && !Scouting; // The buoy and its own view are on screen.
             // In port a new report may arrive just before or after its snapshot. Keep the quay up between them.
             var place=ScreenState==PortView.Waiting && latest.DayClock<0 && board!=null && board.Stage!=TripStage.Sailing?PortView.Desk:ScreenState;
-            if(inlet)
+            if(inlet)inlet.enabled=!buoyed;                             // Off, it gives the sun back. Its coast is far out of sight.
+            if(inlet && !buoyed)
             {
                 int held=latest.Fishing.Owned(Me);
                 bool bite=held>=0 && latest.Fishing.At(held).Phase==RodPhase.Dip;
@@ -462,13 +473,15 @@ namespace Minnow
             ClearReturn();
             bool showHarbor=local!=null && board!=null && place!=PortView.Waiting;
             if(harbor.gameObject.activeSelf!=showHarbor) harbor.gameObject.SetActive(showHarbor);
-            if (local==null || latest.Tick==0)
+            if(idle)
             {
+                StartPending();
                 ClearPresence();DangerIdle();
                 ClearGauges();
-                view.Idle();
                 view.fish.Hide();
                 fightCamera=default;
+                if(buoyed){menuScene.Show(eyes,ocean,view,chosen);return;}
+                view.Idle();
                 eyes.fieldOfView=fov;
                 eyes.transform.position=new Vector3(8,5,-12);
                 eyes.transform.LookAt(new Vector3(0,1.4f,0));

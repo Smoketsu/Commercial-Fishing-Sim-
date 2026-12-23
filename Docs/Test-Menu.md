@@ -4,7 +4,7 @@ Lets a host try all of the company game quickly. It is in every build, including
 
 ## Use it
 
-1. On the Tin Minnow start screen, fill in the callsign and save slot on the left, then choose **Host test company** in the box beside them. Friends choose **Join a friend's test company**. The ordinary **Join crew** button cannot join a test company, or the other way round.
+1. In the main menu choose **Practice → More**, fill in your name and a company name, then choose **Start or resume a test company**. Friends choose **Join a friend's test company** there. The ordinary **Join a crew** page cannot join a test company, or the other way round.
 2. At the pier, press **Open test tools** at the top left. Depart from the desk as usual. One player is enough.
 3. At sea, press **F1**. The test tools appear on the left.
 
