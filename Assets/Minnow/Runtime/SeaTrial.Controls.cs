@@ -71,7 +71,7 @@ namespace Minnow
             if (k==null || local==null || !local.IsSpawned) return;
             if(ScreenState!=PortView.Sailing || menu || latest.RecoveryClock.Active || !Application.isFocused)
                 CancelPass();
-            if(ScreenState!=PortView.Sailing || menu) wheel=false;
+            if(ScreenState!=PortView.Sailing || menu){wheel=clearing=kneeling=false;aimedBolt=-1;} // Nobody keeps the hook or a bolt ashore.
             if(latest.RecoveryClock.Active)
             {
                 if(k.spaceKey.wasPressedThisFrame) SkipRecovery();
