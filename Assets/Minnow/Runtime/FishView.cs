@@ -44,7 +44,8 @@ namespace Minnow
         public Transform[] gloves=new Transform[2]; // Detailed gloves, left then right.
         readonly GloveHand[] grasp=new GloveHand[2]; // Bends each of them. Made when first needed.
         int epoch;
-        public void Hide()=>gameObject.SetActive(false);
+        // The hands have their own place in the scene, because they also hold things on boats without rods.
+        public void Hide(){gameObject.SetActive(false);if(hands)hands.gameObject.SetActive(false);}
 
         public void Draw(Snapshot world,Sailor self,ShipView view,Ocean ocean,Camera eyes,bool winding)
         {
@@ -244,10 +245,12 @@ namespace Minnow
 
         // Closes one of your own hands round at. side: 0 left, 1 right. forward, thumb: see GloveHand.Grasp, but in at's own frame.
         // depth, curl: how thick the held thing is and how far the fingers close round it. eye: camera.
-        void Hold(int side,Transform at,Vector3 forward,Vector3 thumb,float depth,float curl,Transform eye)
+        void Hold(int side,Transform at,Vector3 forward,Vector3 thumb,float depth,float curl,Transform eye)=>
+            Hold(side,at,forward,thumb,depth,curl,eye,eye.TransformPoint(new Vector3(side*.64f-.32f,-.405f,.015f)));
+        // The same with the elbow at a given place in the world.
+        void Hold(int side,Transform at,Vector3 forward,Vector3 thumb,float depth,float curl,Transform eye,Vector3 elbow)
         {
             grasp[side]??=new GloveHand(gloves[side],side==1);
-            var elbow=eye.TransformPoint(new Vector3(side*.64f-.32f,-.405f,.015f));
             var wrist=grasp[side].Grasp(at.position,at.TransformDirection(forward),at.TransformDirection(thumb),depth,curl,elbow);
             (side==0 ? leftSleeve:rightSleeve).SetPositionAndRotation(wrist,Quaternion.LookRotation(elbow-wrist,eye.up));
         }
