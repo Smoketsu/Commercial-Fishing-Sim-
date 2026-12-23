@@ -189,7 +189,8 @@ namespace Minnow
 #if DEVELOPMENT_BUILD
             if(testCrew!=null)return TestInput(seq);
 #endif
-            var cmd=new Command{Seq=seq,Yaw=yaw,Pitch=TablePitch()};
+            var aim=TableAim(); // Correction for their hand on the shrimp table, degrees.
+            var cmd=new Command{Seq=seq,Yaw=yaw,Pitch=pitch,HandYaw=aim.Yaw,HandPitch=aim.Pitch};
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             if(netScript){DriveNetTrial(ref cmd);return cmd;}
 #endif
@@ -221,6 +222,8 @@ namespace Minnow
             if(SlapPlanted){cmd.X=cmd.Z=0;cmd.Keys=0;} // As the host does, so a guest does not predict a step.
             return cmd;
         }
+        // The horizon of the camera of sailor s aboard hull f. It leans with the boat only as far as the player's own setting.
+        Quaternion Tilt(Sailor s,Frame f)=>s.Local ? Quaternion.Slerp(Quaternion.Euler(0,f.Heading,0),f.Rotation.U(),HullTilt(s)) : Quaternion.identity;
         void CameraPose(Sailor s,Frame f)
         {
             if (s.Local!=wasLocal)
@@ -232,17 +235,16 @@ namespace Minnow
             atHelm=s.Mode==Mode.Helm;
             if (!atHelm) exterior=false;
             eyes.fieldOfView=fov;
-            var horizon=Quaternion.Euler(0,f.Heading,0);
             if (exterior)
             {
                 fightCamera=default;
-                Vector3 focus=f.Origin.U()+Vector3.up*1.95f+horizon*Vector3.forward*.7f;
+                Vector3 focus=f.Origin.U()+Vector3.up*1.95f+Quaternion.Euler(0,f.Heading,0)*Vector3.forward*.7f;
                 float distance=Mathf.Max(14.8f,8.5f/Mathf.Sin(Mathf.Deg2Rad*fov*.5f))*Deck.Pick(1,1.7f,3); // By length.
                 eyes.transform.position=focus+Quaternion.Euler(orbitHeight,f.Heading+yaw,0)*Vector3.back*distance;
                 eyes.transform.LookAt(focus);
                 return;
             }
-            var tilt=s.Local ? Quaternion.Slerp(horizon,f.Rotation.U(),HullTilt(s)) : Quaternion.identity;
+            var tilt=Tilt(s,f);
             Vector3 up=s.Local ? f.Rotation.U()*Vector3.up : Vector3.up;
             bool standing=(s.Mode==Mode.Helm || s.Afoot) && s.Duck==0;
             float target=clearing || kneeling ? KneelEye:standing ? Deck.Eye(view.heightTrial) : s.Height-.15f;
