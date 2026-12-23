@@ -58,8 +58,10 @@ namespace Minnow
         static void TutorialRods()
         {
             var t=new Trip(1);var w=t.w;
-            var l=new Lesson(Tutorial.Rods(w),()=>t.hull);t.Each=l.Step;t.Wait(1);
-            l.On("Take a rod");Check(t.Ask(0,FishAction.Take),"take");t.Wait(1);
+            var lesson=Tutorial.Rods(w);var l=new Lesson(lesson,()=>t.hull);V feet=w.Crew[0].Pos; // feet: where the script fishes from.
+            t.Each=l.Step;t.Wait(1);
+            for(int n=0;n<6;n++){w.Crew[0].Board(Deck.Casting(n));Check(lesson.Now.Pin()==Deck.Socket(n),"the marker is on the nearest rod, "+n);}
+            w.Crew[0].Board(feet);l.On("Take a rod");Check(t.Ask(0,FishAction.Take),"take");t.Wait(1);
             l.On("Cast at the gulls");Check(t.Ask(0,FishAction.Cast),"cast");t.Wait(1);
             // Too early, so the lesson goes back to the cast.
             l.On("Strike when the float dips");t.Wait(w.Fishing.A.Timer);Check(t.Ask(0,FishAction.Strike),"strike");t.Wait(1);
@@ -197,6 +199,11 @@ namespace Minnow
             var t=new CrabTrip(1);var ship=t.Ship;var lesson=Tutorial.Pots(t.W);
             t.Hull=Ship(lesson.Start.Value);
             var l=new Lesson(lesson,()=>t.Hull,()=>$"rail {ship.Rail} {ship.Pose.Phase} table {ship.Table}");t.Each=l.Step;
+            // The player begins on open deck, a few steps from the first marker, with nothing solid between their eyes and it.
+            V feet=lesson.Stand.Value,eye=feet+V.UnitY*Deck.Eye(1),mark=lesson.Now.Pin().Value;
+            Check(!NorthboundHull.Stops(feet) && ship.Context(0,feet,false,false,out _)==CrabJob.None && V.Distance(feet,NorthboundHull.Guide)<5,"where the player begins");
+            for(int i=0;i<=50;i++)foreach(var block in NorthboundHull.Blocks)
+                Check(!block.Contains(V.Lerp(eye,mark,i/50f),0,0),block.Name+" hides the first marker");
             t.Stand(1,NorthboundHull.Guide);t.Run();
             l.On("Put a pot out");t.Must(1,CrabJob.Launch);t.Run();
             l.On("Tip it over the side");t.Work(1,1,"set");t.Run(3000); // A minute, so the pot is full and stays full.

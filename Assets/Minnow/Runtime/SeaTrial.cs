@@ -224,6 +224,7 @@ namespace Minnow
                 int slot=sim.Join(peer.Key);
                 if (slot<0 || !BoardSeat(peer,slot)) {sim.Leave(peer.Key);net.DisconnectClient(peer.OwnerClientId);return;}
                 streams[slot]=new InputWindow();
+                if(peer.IsOwner)StandPlayer();
             }
             crew.Add(peer);
             if (peer.IsOwner) {local=peer; menu=false; Lock();status="Connected";}
