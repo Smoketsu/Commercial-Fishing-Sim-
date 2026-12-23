@@ -21,6 +21,8 @@ namespace Minnow
         static Task<List<Shard>> drawing; // The coast being worked out on another thread. Null until asked for, and again once it is built.
         // Starts working the coast out, so a crew likely to come here does not wait for it. Safe to call again.
         public static void Prepare()=>drawing??=Task.Run(Draw);
+        // Drops scenery that was worked out but never built, so that the next game starts afresh.
+        public static void Forget()=>drawing=null;
         static List<Shard> Draw()
         {
             const float block=400; // Pieces of one surface in the same square of this many metres become one mesh.
@@ -41,9 +43,7 @@ namespace Minnow
             // Waits here if nobody asked early enough. After an error nothing stays behind, and the next visit tries again.
             Prepare();var task=drawing;drawing=null;
             var parts=task.Result;
-            var view=new GameObject("The Sounding").AddComponent<SoundingView>();
-            view.Build(surfaces,parts);
-            return view;
+            return Raise<SoundingView>("The Sounding",view=>view.Build(surfaces,parts));
         }
         void Build(Material[] surfaces,List<Shard> parts)
         {

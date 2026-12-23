@@ -4,8 +4,7 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     // Saved by number in the company's contracts. Add new ones at the end of each list and never renumber.
-    // 4 is kept for the White Shelf.
-    public enum RegionId : byte { GullInlet=0, BellBank=1, NeedleSound=2, IceStrait=3, TheSounding=5 }
+    public enum RegionId : byte { GullInlet=0, BellBank=1, NeedleSound=2, IceStrait=3, WhiteShelf=4, TheSounding=5 }
     public enum ThreatKind : byte { None, Sharks }
     // Unsettled is the game's original mix: a squall on four days in five. Fair has none. Rough has a strong one every day.
     // Freezing is Unsettled, and spray freezes to the boat.
@@ -47,6 +46,10 @@ namespace Minnow
             new Region{Id=RegionId.IceStrait,Code="q4.ice-strait.01",Name="Ice Strait",From=4,Open=true,Share=80,
                 Fish=new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut},
                 Weather=new[]{TripWeather.Freezing}},
+            // Closed until its scenery has been seen in the game.
+            new Region{Id=RegionId.WhiteShelf,Code="q5.white-shelf.01",Name="White Shelf",From=5,Share=80,
+                Fish=new[]{MarketFish.KingCrab},
+                Weather=new[]{TripWeather.Rough}},
             // Closed until it has been tried in the game.
             new Region{Id=RegionId.TheSounding,Code="q6.the-sounding.02",Name="The Sounding",From=6,Share=85,
                 Fish=new[]{MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut},
@@ -62,11 +65,13 @@ namespace Minnow
         internal static Func<V,float> Breeze;
         // Metres to the nearest hazard without a collision shape: a reef, a mark or the map's edge. Null in Gull Inlet.
         internal static Func<V,float> Bare;
+        // Crab grounds of the region. Null where Gull Inlet's list applies. Always as many as in Gull Inlet, see CrabGround.
+        internal static CrabGround[] Crab;
         public static void Use(RegionId id)
         {
             if(Now.Id==id)return;
             Now=Of(id)??throw new ArgumentOutOfRangeException(nameof(id));
-            Coast=Bare=Breeze=null;Fill();
+            Coast=Bare=Breeze=null;Crab=null;Fill();
         }
         // Written in Region.Water.cs. Tools/Operations builds without that file, where this call drops out.
         static partial void Fill();

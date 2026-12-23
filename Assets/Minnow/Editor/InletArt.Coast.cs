@@ -42,6 +42,9 @@ namespace Minnow.Editor
         {
             Begin("Needle Point",Inlet.Light);
             Island(0,2.55f,0,.19f);
+            var point=mesh;                       // The rock, which the firs below belong to.
+            int light=Begin("Needle Point • light",Inlet.Light);
+            Put(light,"Lighthouse",0,0,0);Put(light,"LightStore",-2,2.16f,5.35f);
             Pole(white,Y*2,Y*12,2.1f,18,1.36f);
             Pole(iron,Y*11.95f,Y*12.33f,1.96f,18);
             Pole(iron,Y*12,Y*13.9f,1.13f,12);
@@ -61,6 +64,7 @@ namespace Minnow.Editor
             Loop(iron,Y*13.2f,X*1.88f,Z*1.88f,.054f,16);
             B(iron,2,3.45f,0,.24f,2.16f,1.18f);
             Shed(P(-2,2.16f,5.35f),5.3f,7,3.3f,red,red,true);
+            mesh=point;
             for(int i=0;i<6;i++)Fir(Inlet.Light-Bank+P(-7,2,-3+i*1.5f),R(3,6));
             Begin("Needle • single flash",Inlet.Light+Y*13.23f,InletMotion.Flash,glow:true);
             Pole(0xffdc91,-Y*.48f,Y*.48f,1.17f,12);
