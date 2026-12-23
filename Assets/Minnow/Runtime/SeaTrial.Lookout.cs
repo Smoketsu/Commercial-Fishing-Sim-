@@ -93,7 +93,7 @@ namespace Minnow
             {
                 var to=latest.Fishing.Centre(i).U()+Vector3.up*Flight-eyes.transform.position; // From the eyes to the middle of the flock.
                 float turn=Vector3.Angle(eyes.transform.forward,to); // Degrees between it and where they look.
-                if(turn<off && turn<Mathf.Max(Lookout.Aim,Mathf.Atan2(4,to.magnitude)*Mathf.Rad2Deg)){best=i;off=turn;} // Gulls circle up to 4 m out.
+                if(turn<off && turn<Lookout.Width(to.magnitude)){best=i;off=turn;}
             }
             return best;
         }

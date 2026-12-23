@@ -37,7 +37,8 @@ A quick count over a grid of open water put gulls in view in 32 to 74 percent of
 | `Life` | 4500 | Ticks of 1/50 second that a flock stays on the chart |
 | `Climb`, `Ladder` | 1.1, 0.7 | Seconds to get up, and the share of them spent on the ladder |
 | `Rest` | 25 | Ticks after climbing down before someone can climb again, so a second press of E does nothing |
-| `Aim`, `Slack` | 1.8, 8 | Degrees from the middle of the view that count as looking at a flock, on the player's screen and for the host |
+| `Aim`, `Slack` | 1.8, 6 | Degrees from the middle of the view that count as looking at a flock, and what the host allows on top because a click arrives late |
+| `Width` | worked out | `Aim`, or more for a flock so close that its gulls circle wider than that |
 | `Top` | 2.61, 3.63, 5.93 | Height of the roof of Tin Minnow, the Blue Heron and the Northbound, metres above the deck. |
 | `Foot`, `Edge`, `Seat` | per boat | Where the ladder stands, where it meets the roof, and the two seats, deck metres |
 | `Prompt` | text | What the ladder offers |
