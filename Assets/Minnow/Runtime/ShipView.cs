@@ -295,15 +295,15 @@ namespace Minnow
         public bool NoFloods;                                    // Set by a scene with its own deck lights, such as Bell Bank's practice.
         GameObject floods;                                       // Deck lamps of the boat in floodsOf. Null until first lit.
         Boat floodsOf;                                           // Boat they were built for.
+        bool floodsDim;                                          // Whether they were built to burn low.
         readonly System.Collections.Generic.List<Object> floodPaint=new System.Collections.Generic.List<Object>(); // Their materials.
-        public bool DimDeck;                                     // Only the small glow burns, not the floods. Set on squid nights, so the squid lamps are what lights the deck.
+        public bool DimDeck;                                     // The floods burn low. Set on squid nights: enough to walk by, and the squid lamps still make the difference.
         // Switches the deck light of the boat that sails.
         public void DeckLight(bool on)
         {
             workLight.enabled=on;
-            on&=!DimDeck;                                        // From here on, whether the floods burn.
-            if(floods && floodsOf!=Deck.Boat){ClearFloods();floods=null;}
-            if(on && !floods && !NoFloods){floods=Floodlight.Boat(hull,floodPaint);floodsOf=Deck.Boat;}
+            if(floods && (floodsOf!=Deck.Boat || floodsDim!=DimDeck)){ClearFloods();floods=null;}
+            if(on && !floods && !NoFloods){floods=Floodlight.Boat(hull,floodPaint,DimDeck?Floodlight.DimLux:Floodlight.DeckLux);floodsOf=Deck.Boat;floodsDim=DimDeck;}
             if(floods && floods.activeSelf!=on)floods.SetActive(on);
         }
         void ClearFloods()

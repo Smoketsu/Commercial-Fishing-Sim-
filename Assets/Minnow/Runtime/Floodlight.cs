@@ -8,7 +8,7 @@ namespace Minnow
     // Lamps strong enough to show under the sea's fixed exposure, for boats and docks. Presentation only.
     public static class Floodlight
     {
-        public const float DeckLux=9000,DockLux=20000; // Light where a lamp points, lux. The clear noon sun gives 72,000.
+        public const float DeckLux=9000,DockLux=20000,DimLux=500; // DimLux: the deck on a squid night, trial. Light where a lamp points, lux. The clear noon sun gives 72,000.
         static readonly Color Warm=new Color(1,.86f,.67f);
         // parent: what the lamp hangs on. from: the lamp. at: the middle of what it lights. Both in the parent's metres. lux: light there.
         // cone: degrees across. inner: share of the cone, in percent, that is lit in full before the light starts to fade toward the edge.
@@ -46,15 +46,15 @@ namespace Minnow
             else Hang(parent,lamp,at,DockLux);
         }
         // The aft or work deck lamps of the boat that sails, hung in the lamps of her model. hull: her drawn hull.
-        // made: gets the material, for the caller to destroy.
-        public static GameObject Boat(Transform hull,List<Object> made)
+        // made: gets the material, for the caller to destroy. lux: light of each lamp on the deck.
+        public static GameObject Boat(Transform hull,List<Object> made,float lux)
         {
             var root=NetRigView.Group(hull,"Deck floods",Vector3.zero);
             Material glass=null;                                // Glowing glass of Tin Minnow's lamps. The other models have bright lenses.
             if(!Deck.Big)
             {
                 glass=new Material(Shader.Find("HDRP/Lit"));made.Add(glass);
-                glass.SetColor("_BaseColor",Warm);glass.SetColor("_EmissiveColor",Warm*20000); // Nits.
+                glass.SetColor("_BaseColor",Warm);glass.SetColor("_EmissiveColor",Warm*20000*lux/DeckLux); // Nits.
             }
             foreach(int side in new[]{-1,1})
             {
@@ -62,7 +62,7 @@ namespace Minnow
                 // bridge roof. The pairs of the two big boats are not in the middle.
                 var from=Deck.Pick(new Vector3(1.03f*side,4.55f,.76f),new Vector3(1.085f*side+.635f,3.08f,3.25f),new Vector3(2.75f*side+.36f,5.78f,-6.55f));
                 var at=Deck.Pick(new Vector3(.4f*side,0,-3),new Vector3(.8f*side,0,-3),new Vector3(1.2f*side,0,2.5f));
-                Hang(root,from,at,DeckLux);
+                Hang(root,from,at,lux);
                 if(!glass)continue;
                 var pane=GameObject.CreatePrimitive(PrimitiveType.Cube);pane.name="Lamp glass";
                 Object.Destroy(pane.GetComponent<Collider>());
