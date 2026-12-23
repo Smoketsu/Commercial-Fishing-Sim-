@@ -183,7 +183,7 @@ namespace Minnow
                     V tip=m+new V(lean*tall,high*tall,lean*tall);
                     for(int s=0;s<sides;s++)
                     {
-                        float a=turn+layer*.6f+s*Tau/sides,b=turn+layer*.6f+(s+1)*Tau/sides;
+                        float a=turn+layer*.6f+s*(2*PI)/sides,b=turn+layer*.6f+(s+1)*(2*PI)/sides;
                         V da=new V(Cos(a),0,Sin(a)),db=new V(Cos(b),0,Sin(b)),up=V.UnitY*.45f;
                         V pa=m+da*wide+V.UnitY*(low*tall),pb=m+db*wide+V.UnitY*(low*tall);
                         Tri(piece,pa,tip,pb,V.Normalize(da+up),V.Normalize(da+db+up*3),V.Normalize(db+up),new UV(s/2f,low*tall/8),new UV(s/2f+.25f,high*tall/8),new UV(s/2f+.5f,low*tall/8));
@@ -268,7 +268,7 @@ namespace Minnow
                         }
                         else if(surface==Tree)
                         {
-                            float twig=Rough(x,y,32,3,4),row=.5f+.5f*Sin((y*7+(Rough(x,y,8,9,2)-.5f)*1.6f)*Tau); // Drooping rows of branches.
+                            float twig=Rough(x,y,32,3,4),row=.5f+.5f*Sin((y*7+(Rough(x,y,8,9,2)-.5f)*1.6f)*(2*PI)); // Drooping rows of branches.
                             color=V.Lerp(C(20,30,25),C(54,72,55),twig*.7f+row*.35f);bump=twig*7+row*7;shade=.45f+.55f*row;smooth=.12f;
                         }
                         else if(surface==Wall)
