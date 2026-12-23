@@ -6,10 +6,10 @@
   "stats": {
     "triangles": 5878,
     "width_m": 0.57,
-    "depth_m": 1.5,
-    "height_m": 0.465,
+    "depth_m": 1.51,
+    "height_m": 0.457,
     "base_z_m": 0.0,
-    "texture_used": 0.695
+    "texture_used": 0.674
   },
-  "by_hand": "Spots softened and varied, and the nose made smaller and duller, by hand."
+  "by_hand": "Face, neck, spots and wet coat reworked by hand."
 }

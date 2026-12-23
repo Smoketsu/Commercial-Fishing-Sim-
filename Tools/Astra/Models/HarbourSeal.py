@@ -181,6 +181,55 @@ class Shader:
         return self.mat
 
 
+# By hand: where the whiskers start: side, distance from the middle, height.
+ROOTS = [(1, 0.0138, 0.3159),
+         (1, 0.0235, 0.3154),
+         (1, 0.0326, 0.3145),
+         (1, 0.0398, 0.3127),
+         (1, 0.0515, 0.3122),
+         (1, 0.0186, 0.3078),
+         (1, 0.0266, 0.3071),
+         (1, 0.036, 0.3068),
+         (1, 0.0437, 0.3053),
+         (1, 0.0537, 0.3056),
+         (1, 0.0142, 0.3009),
+         (1, 0.0235, 0.2999),
+         (1, 0.0322, 0.299),
+         (1, 0.0397, 0.2995),
+         (1, 0.0495, 0.2974),
+         (1, 0.0189, 0.2952),
+         (1, 0.0261, 0.2944),
+         (1, 0.036, 0.293),
+         (1, 0.0443, 0.2926),
+         (1, 0.0548, 0.2917),
+         (1, 0.0146, 0.2871),
+         (1, 0.0223, 0.286),
+         (1, 0.0309, 0.2849),
+         (-1, 0.0129, 0.3157),
+         (-1, 0.0213, 0.3149),
+         (-1, 0.0314, 0.3134),
+         (-1, 0.042, 0.3128),
+         (-1, 0.0498, 0.3119),
+         (-1, 0.0181, 0.3077),
+         (-1, 0.028, 0.3067),
+         (-1, 0.0366, 0.3073),
+         (-1, 0.0438, 0.3063),
+         (-1, 0.0539, 0.305),
+         (-1, 0.0121, 0.3007),
+         (-1, 0.0218, 0.3014),
+         (-1, 0.0311, 0.3002),
+         (-1, 0.0423, 0.2996),
+         (-1, 0.0499, 0.2976),
+         (-1, 0.0176, 0.295),
+         (-1, 0.0256, 0.294),
+         (-1, 0.0367, 0.2933),
+         (-1, 0.0438, 0.2926),
+         (-1, 0.0532, 0.2906),
+         (-1, 0.0138, 0.2883),
+         (-1, 0.0223, 0.2874),
+         (-1, 0.032, 0.2854)]
+
+
 def make_coat():
     s = Shader('HarbourSeal | Atlantic wet pelage')
     p = s.attr('RestPosition')
@@ -221,8 +270,8 @@ def make_coat():
                    (0.315, 0.271, 0.209, 1.0),
                    s.smooth(middle, 0.23, 0.78))
     base = s.mix(base, saddle, s.mul(0.78, back))
-    pale = s.mix((0.285, 0.259, 0.218, 1.0),
-                 (0.469, 0.429, 0.343, 1.0), broad)
+    pale = s.mix((0.190, 0.174, 0.148, 1.0),
+                 (0.325, 0.298, 0.242, 1.0), broad)
     base = s.mix(base, pale, s.mul(0.91, belly))
 
     # Irregular pigment islands of several sizes with dissolved edges.
@@ -283,7 +332,7 @@ def make_coat():
 
     wet = s.add(s.mul(0.48, s.inv(back)), s.mul(0.44, moisture))
     wet = s.add(wet, s.mul(s.sub(bundles, 0.5), 0.40))
-    wet = s.clamp(s.add(wet, s.mul(0.13, fin)))
+    wet = s.clamp(s.add(wet, s.add(s.mul(0.45, fin), s.mul(0.30, belly))))
 
     value = s.sub(1.13, s.mul(wet, 0.29))
     value = s.add(value, s.mul(s.sub(bundles, 0.5), 0.285))
@@ -292,7 +341,7 @@ def make_coat():
     value = s.add(value, s.mul(s.sub(broken, 0.5), 0.21))
     base = s.scale(base, value)
     base = s.mix(base, (0.061, 0.062, 0.056, 1.0),
-                 s.mul(fin, 0.51))
+                 s.mul(fin, 0.68))
 
     # Face pigmentation.
     muzzle = s.mul(s.smooth(fy, 0.661, 0.739),
@@ -303,10 +352,10 @@ def make_coat():
     base = s.mix(base, muzzle_col, s.mul(0.76, muzzle))
 
     eye_d = s.ellipse(s.sub(ax, 0.0855), s.sub(fz, 0.369),
-                      0.053, 0.046)
+                      0.043, 0.036)
     eye_shadow = s.mul(s.inv(s.smooth(eye_d, 0.58, 1.30)),
                        s.smooth(fy, 0.630, 0.692))
-    eye_shadow = s.max(s.mul(0.79, eye_shadow), orbit)
+    eye_shadow = s.max(s.mul(0.62, eye_shadow), orbit)
     base = s.mix(base, (0.026, 0.023, 0.019, 1.0), eye_shadow)
 
     # Recessed pinna-free external ear opening.
@@ -326,24 +375,22 @@ def make_coat():
     groove = s.mul(s.inv(s.smooth(ax, 0.00035, 0.0019)),
                    s.band(fz, 0.282, 0.315, 0.0025))
     groove = s.mul(groove, s.smooth(fy, 0.732, 0.741))
-    lip = s.max(lip, s.mul(0.83, groove))
+    lip = s.max(lip, s.mul(0.60, groove))
     base = s.mix(base, (0.018, 0.014, 0.011, 1.0), lip)
 
-    pad_coord = s.vm('MULTIPLY', face, (1.0, 0.43, 1.08))
-    fd, fc = s.cells(pad_coord, 113.0)
-    fr, fg, fb = s.xyz(fc)
-    pores = s.mul(s.inv(s.smooth(fd, 0.064, 0.176)),
-                  s.smooth(fr, 0.08, 0.57))
-    pores = s.mul(pores, s.mul(muzzle, s.band(fz, 0.289, 0.326, 0.005)))
-    pores = s.mul(pores, s.smooth(ax, 0.008, 0.020))
+    pores = 0.0
+    for side, x0, z0 in ROOTS:
+        spot_r = s.ellipse(s.sub(fx, side*x0), s.sub(fz, z0), 0.0021, 0.0018)
+        pores = s.max(pores, s.inv(s.smooth(spot_r, 0.35, 1.35)))
+    pores = s.mul(pores, s.smooth(fy, 0.690, 0.715))
     base = s.mix(base, (0.035, 0.028, 0.020, 1.0), s.mul(0.86, pores))
 
-    rough = s.sub(0.696, s.mul(wet, 0.227))
+    rough = s.sub(0.696, s.mul(wet, 0.33))
     rough = s.add(rough, s.mul(s.sub(hairs, 0.5), 0.104))
     rough = s.add(rough, s.mul(s.sub(broken, 0.5), 0.077))
     rough = s.sub(rough, s.mul(0.096, orbit))
     rough = s.sub(rough, s.mul(0.045, lip))
-    rough = s.min(0.713, s.max(0.362, rough))
+    rough = s.min(0.713, s.max(0.27, rough))
 
     height = s.add(s.mul(hairs, 0.47), s.mul(bundles, 0.30))
     height = s.add(height, s.mul(fine, 0.23))
@@ -360,11 +407,11 @@ def make_nose():
     p = s.attr('FaceSpace')
     n = s.noise(p, 565.0, 3.0, 0.59, 0.18)
     larger = s.noise(p, 180.0, 3.0, 0.61, 0.17)
-    col = s.mix((0.012, 0.010, 0.009, 1.0),
-                (0.049, 0.041, 0.033, 1.0), larger)
+    col = s.mix((0.092, 0.081, 0.066, 1.0),
+                (0.215, 0.190, 0.150, 1.0), larger)
     h = s.add(s.mul(n, 0.69), s.mul(larger, 0.31))
     s.bump(h, 0.00031, 0.41)
-    return s.finish(col, s.add(0.27, s.mul(0.16, n)))
+    return s.finish(col, s.add(0.46, s.mul(0.24, n)))
 
 
 def make_nostril():
@@ -382,15 +429,15 @@ def make_eye():
     iris = s.mul(s.smooth(r, 0.39, 0.71),
                  s.inv(s.smooth(r, 0.78, 1.02)))
     col = s.mix((0.0018, 0.0021, 0.0025, 1.0),
-                (0.024, 0.017, 0.011, 1.0), iris)
+                (0.012, 0.009, 0.007, 1.0), iris)
     sky = s.mul(s.smooth(v, 0.02, 0.94),
                 s.inv(s.smooth(r, 0.72, 1.03)))
-    col = s.mix(col, (0.035, 0.045, 0.048, 1.0), s.mul(0.56, sky))
+    col = s.mix(col, (0.035, 0.045, 0.048, 1.0), s.mul(0.12, sky))
     shine = s.ellipse(s.add(u, s.mul(side, 0.23)),
                       s.sub(v, 0.43), 0.195, 0.135)
     shine = s.inv(s.smooth(shine, 0.08, 1.18))
     col = s.mix(col, (0.286, 0.331, 0.346, 1.0),
-                s.mul(0.70, shine))
+                s.mul(0.30, shine))
     return s.finish(col, 0.094)
 
 
@@ -398,9 +445,9 @@ def make_lid():
     s = Shader('HarbourSeal | eyelid skin')
     n = s.noise(s.attr('RestPosition'), 355.0, 2.5, 0.60, 0.12)
     c = s.mix((0.008, 0.007, 0.006, 1.0),
-              (0.038, 0.031, 0.025, 1.0), n)
+              (0.020, 0.016, 0.013, 1.0), n)
     s.bump(n, 0.00015, 0.25)
-    return s.finish(c, s.add(0.262, s.mul(n, 0.097)))
+    return s.finish(c, s.add(0.17, s.mul(n, 0.10)))
 
 
 def make_claw():
@@ -417,8 +464,8 @@ def make_claw():
 def make_whisker():
     s = Shader('HarbourSeal | ivory vibrissae')
     n = s.noise(s.attr('RestPosition'), 39.0, 2.5, 0.54, 0.07)
-    c = s.mix((0.425, 0.377, 0.299, 1.0),
-              (0.805, 0.764, 0.647, 1.0), n)
+    c = s.mix((0.300, 0.270, 0.215, 1.0),
+              (0.560, 0.520, 0.430, 1.0), n)
     return s.finish(c, 0.413)
 
 
@@ -682,10 +729,10 @@ for a, b in zip(cap, cap[1:]):
 
 # y, center x, half width, mid-height, crown, contact height, lean
 trunk_profile = [
-    (-0.390,  0.0000, 0.1900, 0.189, 0.375, 0.0090, 0.070),
-    (-0.354,  0.0010, 0.1980, 0.184, 0.379, 0.0015, 0.052),
-    (-0.323,  0.0020, 0.2030, 0.181, 0.381, 0.0000, 0.038),
-    (-0.266,  0.0045, 0.2070, 0.177, 0.380, 0.0000, 0.022),
+    (-0.390,  0.0000, 0.1880, 0.189, 0.371, 0.0090, 0.070),
+    (-0.354,  0.0010, 0.1960, 0.184, 0.374, 0.0015, 0.052),
+    (-0.323,  0.0020, 0.2020, 0.181, 0.376, 0.0000, 0.038),
+    (-0.266,  0.0045, 0.2070, 0.177, 0.377, 0.0000, 0.022),
     (-0.207,  0.0070, 0.2100, 0.174, 0.375, 0.0000, 0.010),
     (-0.153,  0.0085, 0.2110, 0.170, 0.368, 0.0000, 0.004),
     (-0.096,  0.0100, 0.2070, 0.165, 0.357, 0.0000, 0.000),
@@ -1065,12 +1112,12 @@ def skull_ring(top_f, top_z, bottom_f, bottom_z, width,
     return ring
 
 
-H1 = skull_ring(0.466, 0.397, 0.612, 0.126, 0.163, 0.0000, 0.2)
-fold_a = skull_ring(0.477, 0.405, 0.621, 0.140, 0.160, 0.0053, 0.8)
-fold_b = skull_ring(0.487, 0.416, 0.632, 0.153, 0.158, 0.0000, 1.1)
-H2 = skull_ring(0.498, 0.428, 0.641, 0.168, 0.152, 0.0047, 1.4)
-H3 = skull_ring(0.531, 0.457, 0.658, 0.204, 0.145, 0.0000, 1.8)
-H4 = skull_ring(0.565, 0.473, 0.675, 0.225, 0.138, 0.0000, 2.0)
+H1 = skull_ring(0.466, 0.406, 0.612, 0.126, 0.166, 0.0000, 0.2)
+fold_a = skull_ring(0.477, 0.412, 0.621, 0.138, 0.162, 0.0008, 0.8)
+fold_b = skull_ring(0.489, 0.419, 0.632, 0.151, 0.158, 0.0000, 1.1)
+H2 = skull_ring(0.502, 0.426, 0.641, 0.166, 0.153, 0.0010, 1.4)
+H3 = skull_ring(0.535, 0.445, 0.658, 0.204, 0.145, 0.0000, 1.8)
+H4 = skull_ring(0.568, 0.460, 0.675, 0.225, 0.138, 0.0000, 2.0)
 
 transition = [root_rings[-1], H1, fold_a, fold_b, H2, H3, H4]
 for a, b in zip(transition, transition[1:]):
@@ -1080,8 +1127,8 @@ for a, b in zip(transition, transition[1:]):
 # Half contours from crown around cheek to chin.
 face_profiles = [
     [
-        (0.000,0.600,0.476), (0.035,0.602,0.472),
-        (0.068,0.607,0.458), (0.096,0.616,0.434),
+        (0.000,0.600,0.468), (0.035,0.602,0.464),
+        (0.068,0.607,0.452), (0.096,0.616,0.434),
         (0.116,0.625,0.406), (0.130,0.632,0.374),
         (0.133,0.641,0.341), (0.127,0.651,0.310),
         (0.114,0.663,0.286), (0.096,0.672,0.267),
@@ -1089,7 +1136,7 @@ face_profiles = [
         (0.000,0.688,0.233)
     ],
     [
-        (0.000,0.635,0.467), (0.033,0.637,0.463),
+        (0.000,0.635,0.463), (0.033,0.637,0.459),
         (0.064,0.642,0.449), (0.091,0.649,0.425),
         (0.109,0.655,0.396), (0.118,0.660,0.366),
         (0.120,0.666,0.336), (0.116,0.675,0.306),
@@ -1120,7 +1167,7 @@ face_profiles = [
         (0.034,0.703,0.391), (0.047,0.708,0.381),
         (0.053,0.714,0.365), (0.058,0.721,0.346),
         (0.070,0.727,0.325), (0.075,0.730,0.304),
-        (0.072,0.730,0.284), (0.063,0.726,0.271),
+        (0.072,0.730,0.284), (0.063,0.726,0.2745),
         (0.049,0.729,0.263), (0.026,0.731,0.256),
         (0.000,0.732,0.253)
     ],
@@ -1129,7 +1176,7 @@ face_profiles = [
         (0.030,0.720,0.358), (0.041,0.722,0.350),
         (0.048,0.729,0.337), (0.055,0.734,0.324),
         (0.061,0.738,0.311), (0.062,0.739,0.297),
-        (0.058,0.737,0.285), (0.049,0.733,0.274),
+        (0.058,0.737,0.285), (0.049,0.733,0.2760),
         (0.039,0.735,0.266), (0.021,0.736,0.260),
         (0.000,0.737,0.257)
     ],
@@ -1138,7 +1185,7 @@ face_profiles = [
         (0.024,0.737,0.343), (0.037,0.736,0.329),
         (0.042,0.741,0.324), (0.047,0.744,0.316),
         (0.049,0.746,0.305), (0.048,0.745,0.296),
-        (0.044,0.743,0.286), (0.037,0.739,0.277),
+        (0.044,0.743,0.286), (0.037,0.739,0.2772),
         (0.029,0.741,0.269), (0.015,0.741,0.265),
         (0.000,0.741,0.263)
     ]
@@ -1149,13 +1196,20 @@ def lip_distance(j, row):
     if row < 6:
         return 0.08
     if j == 9:
-        return 0.00012 if row > 6 else 0.0017
+        return 0.00012 if row > 8 else 0.0060
     if j == 8:
         return 0.009
     if j == 10:
         return 0.008
     return 0.030
 
+
+# By hand: fuller, rounded whisker pads.
+for row, amount in ((8, 0.35), (9, 0.75), (10, 1.0), (11, 1.0)):
+    profile = face_profiles[row-5]
+    for j, w in ((5, 0.35), (6, 0.85), (7, 1.0), (8, 0.7)):
+        x, f, z = profile[j]
+        profile[j] = (x+0.0050*w*amount, f+0.0042*w*amount, z)
 
 facial = []
 for row, profile in enumerate(face_profiles, start=5):
@@ -1198,6 +1252,7 @@ def build_eye(side):
     ]
     center = V((side*0.0855, -0.6977, 0.3690+side*0.00065))
     normal = V((side*0.595, -0.782, 0.190)).normalized()
+    center -= normal*0.0022    # by hand: eyes sunk into the head, a quarter smaller
     across = V((side*0.796, 0.606, 0.0)).normalized()
     up = normal.cross(across)*side
     up.normalize()
@@ -1214,12 +1269,12 @@ def build_eye(side):
     previous = outer
 
     specifications = [
-        (0.0256, 0.0221, 0.0026, 0.83, COAT),
-        (0.0231, 0.0192, 0.0041, 1.00, COAT),
-        (0.0212, 0.0173, 0.0030, 1.00, LID),
-        (0.0203, 0.0165, 0.0037, 1.00, LID),
-        (0.0157, 0.0129, 0.0084, 1.00, EYE),
-        (0.0090, 0.0074, 0.0110, 1.00, EYE)
+        (0.0250, 0.0212, 0.0014, 0.40, COAT),
+        (0.0200, 0.0156, 0.0030, 0.85, COAT),
+        (0.0172, 0.0130, 0.0031, 1.00, LID),
+        (0.0154, 0.0113, 0.0016, 1.00, LID),
+        (0.0112, 0.0083, 0.0040, 1.00, EYE),
+        (0.0058, 0.0044, 0.0051, 1.00, EYE)
     ]
     for ri, (rx, rz, depth, shadow, mat) in enumerate(specifications):
         ring = []
@@ -1232,11 +1287,11 @@ def build_eye(side):
                 d += 0.0014*max(v, 0.0)-0.00045*max(-v, 0.0)
             p = center+across*(rx*u)+up*(rz*vv)+normal*d
             ring.append(head.vertex(
-                p, orbit=shadow, optic=(rx*u/0.0203, rz*vv/0.0165, side)))
+                p, orbit=shadow, optic=(rx*u/0.0154, rz*vv/0.0115, side)))
         head.bridge(previous, ring, mat)
         previous = ring
 
-    pole = head.vertex(center+normal*0.0120, orbit=1.0,
+    pole = head.vertex(center+normal*0.0054, orbit=1.0,
                        optic=(0.0, 0.0, side))
     head.fan(previous, pole, EYE)
 
@@ -1258,19 +1313,19 @@ center_profile = {
     6: (0.7418, 0.2980),
     7: (0.7416, 0.2925),
     8: (0.7415, 0.2875),
-    9: (0.7400, 0.2825),
+    9: (0.7400, 0.2796),
     10:(0.7430, 0.2765),
     11:(0.7430, 0.2695)
 }
 
 mid_profile = {
     3: (0.0205, 0.7440, 0.3150),
-    4: (0.0220, 0.7460, 0.3115),
-    5: (0.0240, 0.7475, 0.3075),
-    6: (0.0250, 0.7480, 0.3020),
-    7: (0.0240, 0.7479, 0.2960),
-    8: (0.0220, 0.7460, 0.2885),
-    9: (0.0190, 0.7420, 0.2805),
+    4: (0.0220, 0.7480, 0.3115),
+    5: (0.0240, 0.7513, 0.3075),
+    6: (0.0250, 0.7528, 0.3020),
+    7: (0.0240, 0.7525, 0.2960),
+    8: (0.0220, 0.7490, 0.2885),
+    9: (0.0190, 0.7420, 0.2785),
     10:(0.0145, 0.7440, 0.2735),
     11:(0.0075, 0.7430, 0.2680)
 }
@@ -1317,7 +1372,11 @@ nose_shape = [
 ]
 
 # By hand: a smaller, duller nose.
-nose_shape = [(x*0.86, f, 0.3365+(z-0.3365)*0.87) for x, f, z in nose_shape]
+def nose_plane(z):
+    return 0.7418-0.20*(z-0.3368)
+
+
+nose_shape = [(x*0.66, nose_plane(z)-0.0012, 0.3350+(z-0.3365)*0.80) for x, f, z in nose_shape]
 
 nose_outer = []
 for j in range(12):
@@ -1334,17 +1393,16 @@ for j in range(12):
     x, f, z = nose_shape[k]
     x *= 0.90
     z = 0.3368+(z-0.3368)*0.91
-    f = 0.7492-0.0017*(x/0.03)**2
-    f -= 0.0008*max(0.0, (z-0.338)/0.018)
+    f = nose_plane(z)-0.0010*(x/0.018)**2
     nose_front.append(head.vertex((side*x, -f, z)))
 
 head.bridge(nose_outer, nose_front, NOSE)
 
 septum = [
     nose_front[0],
-    head.vertex((0.0, -0.7502, 0.3453)),
-    head.vertex((0.0, -0.7507, 0.3368)),
-    head.vertex((0.0, -0.7501, 0.3276)),
+    head.vertex((0.0, -nose_plane(0.3453)-0.0004, 0.3453)),
+    head.vertex((0.0, -nose_plane(0.3368)-0.0004, 0.3368)),
+    head.vertex((0.0, -nose_plane(0.3276)-0.0004, 0.3276)),
     nose_front[6]
 ]
 
@@ -1353,9 +1411,9 @@ for side in (1, -1):
     boundary += [septum[3], septum[2], septum[1]]
     previous = boundary
     for ri, (ru, rv, forward, mat) in enumerate((
-        (0.0063, 0.0122, 0.7505, NOSE),
-        (0.0042, 0.0101, 0.7497, NOSE),
-        (0.0033, 0.0081, 0.7445, NOSTRIL)
+        (0.0027, 0.0102, 0.0005, NOSE),
+        (0.0015, 0.0092, -0.0004, NOSE),
+        (0.0007, 0.0080, -0.0045, NOSTRIL)
     )):
         ring = []
         for j in range(10):
@@ -1364,12 +1422,12 @@ for side in (1, -1):
             u = sin(a)
             z = 0.3369+rv*v-0.0016*u
             taper = 0.89+0.11*v
-            x = 0.0132+0.0054*v+ru*u*taper
-            f = forward-0.00065*u*u-0.00035*v
+            x = max(0.0006, 0.0082+0.0056*v+ru*u*taper)
+            f = nose_plane(z)+forward
             ring.append(head.vertex((side*x, -f, z)))
         head.bridge(previous, ring, mat)
         previous = ring
-    pole = head.vertex((side*0.0128, -0.7400, 0.3362))
+    pole = head.vertex((side*0.0082, -0.7340, 0.3362))
     head.fan(previous, pole, NOSTRIL)
 
 
@@ -1404,24 +1462,19 @@ def vibrissa(start, side, length, sweep, lift, sag, thickness, phase):
     head.fan(rings[-1], head.vertex(point(1.0)), WHISKER)
 
 
-for side in (1, -1):
-    for row, (j, count) in enumerate(((4, 4), (6, 5), (8, 4))):
-        for k in range(count):
-            u = (k+random.uniform(0.13, 0.82))/count
-            a = head.points[mid[side][j]]
-            b = head.points[H11[(side*j) % N]]
-            p = a.lerp(b, u)
-            p.x -= side*0.0018
-            p.y += 0.0015
-            p.z += random.uniform(-0.0015, 0.0015)
-            length = random.uniform(0.067, 0.104)
-            length *= 1.0-0.13*abs(u-0.50)
-            sweep = random.uniform(0.016, 0.047)+0.017*u
-            lift = 0.025-0.017*row+random.uniform(-0.011, 0.011)
-            sag = random.uniform(0.004, 0.017)
-            vibrissa(p, side, length, sweep, lift, sag,
-                      random.uniform(0.00044, 0.00061),
-                      random.uniform(0.0, 2*pi))
+pad_points = [head.points[i] for i in
+              list(H10)+list(H11)+list(mid[1].values())+list(mid[-1].values())+list(central.values())]
+for n, (side, x0, z0) in enumerate(ROOTS):
+    if n % 2 and n % 7:
+        continue
+    near = sorted(pad_points, key=lambda q: (q.x-side*x0)**2+(q.z-z0)**2)[:4]
+    weights = [1.0/(1e-7+(q.x-side*x0)**2+(q.z-z0)**2) for q in near]
+    y0 = sum(q.y*w for q, w in zip(near, weights))/sum(weights)
+    out = (x0-0.012)/0.037
+    vibrissa(V((side*x0, y0+0.0012, z0)), side,
+             random.uniform(0.045, 0.105)*(0.70+0.30*out), random.uniform(0.000, 0.030)+0.012*out,
+             random.uniform(-0.006, 0.010), random.uniform(0.016, 0.046),
+             random.uniform(0.00030, 0.00044), random.uniform(0.0, 2*pi))
 
 
 # ---------------------------------------------------------------------
