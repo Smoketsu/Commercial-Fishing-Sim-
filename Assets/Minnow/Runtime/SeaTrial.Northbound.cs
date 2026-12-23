@@ -71,7 +71,7 @@ namespace Minnow
             var s=Crab;
             if(s==null)return;
             shipColumn=w-ShipWidth-18;
-            float y=96;
+            float y=ColumnTop;
             if(!net.IsServer && Time.unscaledTime-shipReceived>.45f){ShipRow(ref y,"DECK   Link lost",true);return;}
             int aboard=0;foreach(var p in s.Pots)if(p.State==CrabPotState.Aboard)aboard++;
             if(s.Rail>=0)ShipRow(ref y,"POT   "+CrabGuide.Pot(s),s.TooFast || !s.Power);
@@ -80,7 +80,7 @@ namespace Minnow
             var ground=CrabGround.All[CrabGround.Nearest(here)];
             float range=Inlet.Range(here,ground.Point);
             int bearing=(Mathf.RoundToInt(Mathf.Atan2(ground.Point.X-here.X,ground.Point.Z-here.Z)*Mathf.Rad2Deg)+360)%360;
-            if(aboard>0)ShipRow(ref y,range<=CrabGround.Radius?"On "+ground.Name:$"{ground.Name}   {range:0} m   {bearing:000}°",false);
+            if(aboard>0 && CrabGround.Here)ShipRow(ref y,range<=CrabGround.Radius?"On "+ground.Name:$"{ground.Name}   {range:0} m   {bearing:000}°",false);
             if(s.Rail<0 && s.BuoyRange>=0)ShipRow(ref y,$"Buoy   {s.BuoyCrab} crab   {s.BuoyRange} m   {s.BuoyBearing:000}°",false);
             if(s.Table>0)ShipRow(ref y,$"{s.Table} crab on the table",false);
             int open=0,left=CrabWater.Limit; // Baskets the buyer would not count, and the shortest time left without water, in ticks.

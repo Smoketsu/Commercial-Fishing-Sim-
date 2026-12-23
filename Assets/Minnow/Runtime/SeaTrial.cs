@@ -191,7 +191,7 @@ namespace Minnow
         void Disconnected(ulong client)
         {
             if (net.IsServer) ExitSeat(client);
-            if (status!=NoNorthbound && (client==net.LocalClientId || !net.IsServer && client==NetworkManager.ServerClientId))
+            if (status!=NoNorthbound && status!=HostNorthbound && (client==net.LocalClientId || !net.IsServer && client==NetworkManager.ServerClientId))
                 status=string.IsNullOrEmpty(net.DisconnectReason) ? "Disconnected" : net.DisconnectReason;
         }
         readonly List<CrewPeer> crew=new List<CrewPeer>();       // Everyone aboard, on every computer.
@@ -476,7 +476,8 @@ namespace Minnow
                 return;
             }
             ClearReturn();
-            bool showHarbor=local!=null && board!=null && place!=PortView.Waiting;
+            // Ice Strait's pier fills the same place, two centimetres lower, so Gull Inlet's quay would show through it.
+            bool showHarbor=local!=null && board!=null && place!=PortView.Waiting && Region.Now.Id!=RegionId.IceStrait;
             if(harbor.gameObject.activeSelf!=showHarbor) harbor.gameObject.SetActive(showHarbor);
             if(idle)
             {

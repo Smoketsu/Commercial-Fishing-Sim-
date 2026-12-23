@@ -256,6 +256,28 @@ namespace Minnow
             finally{Region.Use(RegionId.GullInlet);}
         }
 
+        // The same crew and net at Ice Strait's first two herring grounds.
+        static void NetIceStrait()
+        {
+            try
+            {
+                Region.Use(RegionId.IceStrait);
+                int first=1+IceStrait.Map.Banks.Length; // Number of the first herring school. The rod schools come before it.
+                foreach(int group in new[]{first,first+1}) // West water and Berg alley.
+                {
+                    int fish=0;
+                    for(int seed=1;seed<=6;seed++)
+                    {
+                        var b=new NetBoat(seed,group){Script=new NetCrew()};
+                        b.Until(()=>b.Script.Done,12000,"set worked at Ice Strait");
+                        fish+=b.Kit.Herring;
+                    }
+                    Check(fish>=6*6,"herring at school "+group+", "+fish+" in six sets");
+                }
+            }
+            finally{Region.Use(RegionId.GullInlet);}
+        }
+
         // A new crew: the skipper passes the marker 6 m off without slowing, and the deckhand needs ten seconds to find the keys.
         static void NetRoughSet()
         {

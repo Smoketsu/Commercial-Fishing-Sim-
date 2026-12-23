@@ -145,7 +145,7 @@ namespace Minnow
             var s=HaulNow;
             if(s==null || chartOpen || wheel || latest.Fishing.Busy(Me))return;
             const float width=316; // Same column width as the voice and caption tiles.
-            float x=w-width-18,y=96;
+            float x=w-width-18,y=ColumnTop;
             void Row(string text,Color tint,DeckIcon icon){Tile(x,y,width,32,text,tint,icon,16);y+=37;}
             // No tip for a ghost or hands busy with other work, or while the net's last state is missing, old or from another trip.
             var self=latest.Get(Me);

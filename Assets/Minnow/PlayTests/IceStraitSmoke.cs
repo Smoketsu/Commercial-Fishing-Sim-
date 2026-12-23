@@ -12,18 +12,18 @@ namespace Minnow
     public sealed class IceStraitSmoke
     {
         [UnityTest]
-        public IEnumerator HostBreaksIceAndGoesHome([Values(false,true)] bool heron)
+        public IEnumerator HostBreaksIceAndGoesHome([Values] Boat boat)
         {
             yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
             var trial=SeaTrial.Active;
-            trial.HostIceTrial(heron);
+            if(boat==Boat.Northbound && !trial.view.northbound)Assert.Ignore("This scene was generated without the Northbound.");
+            trial.HostIceTrial(boat);
             yield return new WaitForSecondsRealtime(2);
             Assert.That(trial.net.IsHost,Is.True);
             Assert.That((int)trial.net.NetworkConfig.ProtocolVersion,Is.EqualTo((int)SeaTrial.IcePracticeProtocol));
-            Assert.That(Deck.Big,Is.EqualTo(heron));
+            Assert.That(Deck.Boat,Is.EqualTo(boat));
             Assert.That(Region.Now.Id,Is.EqualTo(RegionId.IceStrait));
-            Assert.That(trial.inlet.scenery,Is.False);
-            foreach(var solid in trial.inlet.GetComponentsInChildren<Collider>(true))Assert.That(solid.enabled,Is.False,solid.name);
+            Assert.That(trial.inlet.gameObject.activeSelf,Is.False);
             var world=GameObject.Find("Ice Strait • world");
             Assert.That(world,Is.Not.Null);
             // Open water at the berth, and shore ice where the chart has land.
@@ -61,7 +61,7 @@ namespace Minnow
             trial.net.Shutdown();
             yield return new WaitForSecondsRealtime(.5f);
             Assert.That(Region.Now.Id,Is.EqualTo(RegionId.GullInlet));
-            Assert.That(trial.inlet.scenery,Is.True);
+            Assert.That(trial.inlet.gameObject.activeSelf,Is.True);
             Assert.That(world.activeSelf,Is.False);
             Assert.That(Deck.Big,Is.False);
         }

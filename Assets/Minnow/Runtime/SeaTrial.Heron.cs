@@ -30,6 +30,8 @@ namespace Minnow
         bool HasNorthbound=>view && view.northbound;
         // Shown when a company owns her and this game has no model of her. Without it the host and a guest would walk on different decks.
         const string NoNorthbound="This company owns the Northbound, and this game was built without her model. See Docs/Northbound-Working-Boat.md.";
+        // Shown to a guest in Ice Strait whose game has no model of her.
+        const string HostNorthbound="The host sails the Northbound, and this game was built without her model.";
         bool Lacks(Company b)=>!HasNorthbound && b?.Trade!=null && b.Trade.Owns(Installation.Northbound);
         // The company can choose between the two bigger boats.
         bool TwoBoats(Company b)=>HasNorthbound && b?.Trade!=null && b.Trade.Owns(Installation.Heron) && b.Trade.Owns(Installation.Northbound);
@@ -177,7 +179,7 @@ namespace Minnow
             if(Plant==null)return;
             bool stale=!net.IsServer && Time.unscaledTime-shipReceived>.45f;
             shipColumn=w-ShipWidth-18;
-            float y=96;
+            float y=ColumnTop;
             void Row(string text,bool alarm)=>ShipRow(ref y,text,alarm);
             string gear=stale?"Link lost":ShipGuide.Net(shipSeen);
             Row("NET   "+gear,stale || shipSeen.Escaped || Plant.NetTime>0 && (!Plant.Power || Mathf.Abs(Plant.Knots)>=3.5f));
@@ -197,6 +199,7 @@ namespace Minnow
             if(loose>0)Row(loose+(loose==1?" loose crate below":" loose crates below"),true);
         }
         const float ShipWidth=316; // Same column as the line kit and voice tiles.
+        float ColumnTop=>IceNow!=null?170:96; // Top of the first readout of the deck, net or longline. The two ice tiles come before it.
         float shipColumn;          // Left edge of that column on this screen.
         // One readout of the working deck. y: its top, moved on for the next one.
         void ShipRow(ref float y,string text,bool alarm)
