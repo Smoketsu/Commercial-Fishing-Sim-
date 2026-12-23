@@ -27,6 +27,7 @@ namespace Minnow
         readonly NorthboundPotTrial pot;
         readonly NorthboundSetter table;
         readonly LineRenderer fall;       // Rope from the crane to the hook.
+        readonly Transform[] palms=new Transform[2],elbows=new Transform[2]; // Where this player's gloves and elbows go on a carried basket, left then right.
         readonly Transform valve;         // Handle on the return pipe. It stands across the pipe while blocked.
         readonly Transform[] buoys=new Transform[NorthboundShip.PotCount];
         readonly Transform[] baskets=new Transform[NorthboundShip.Baskets];
@@ -80,13 +81,21 @@ namespace Minnow
             source=paint;
             Root=Node(hull,"Northbound",Vector3.zero);
             model=Node(Root,"Model metres",new Vector3(0,0,-NorthboundHull.Mid));
+            bool detailed=gear.MissingGear()==null; // An older scene lacks some models, so her plain controls stay.
             foreach(Transform part in Object.Instantiate(prefab,model,false).transform)
             {
                 if(part.name.StartsWith("Crew - ") || Array.IndexOf(still,part.name)>=0)part.gameObject.SetActive(false);
-                if(Array.IndexOf(shared,part.name)>=0)LeaveOut(part);
+                if(Array.IndexOf(shared,part.name)>=0 || detailed && NorthboundFit.Touches(part.name))LeaveOut(part,detailed);
                 if(part.name.StartsWith("Display - chart") && part.TryGetComponent(out Renderer screen))Chart=screen;
             }
 
+            if(detailed)
+            {
+                NorthboundFit.Place(gear.AddGear,model);
+                var lead=Node(model,"Hauler rope",Vector3.zero).gameObject.AddComponent<LineRenderer>(); // From the drum over the sheave.
+                lead.useWorldSpace=false;lead.startWidth=lead.endWidth=.022f;lead.numCornerVertices=2;lead.sharedMaterial=Paint(new Color(.42f,.27f,.14f));
+                lead.positionCount=NorthboundFit.Lead.Length;lead.SetPositions(NorthboundFit.Lead);
+            }
             Dents=new NorthboundDents(model);
             table=new NorthboundSetter(model,Paint,false,gear.AddGear);
             potRig=Node(model,"Pot at the rail",Vector3.zero).gameObject;
@@ -101,8 +110,9 @@ namespace Minnow
             Material amber=Paint(new Color(1,.48f,.03f)),pale=Paint(new Color(.79f,.86f,.83f)),dark=Paint(new Color(.07f,.09f,.1f)),
                 red=Paint(new Color(.84f,.12f,.04f)),shell=Paint(new Color(.62f,.14f,.07f));
             fall=Node(model,"Crane fall",Vector3.zero).gameObject.AddComponent<LineRenderer>();
-            fall.useWorldSpace=false;fall.positionCount=2;fall.startWidth=fall.endWidth=.035f;fall.sharedMaterial=dark;
-            valve=Node(model,"Return valve",new Vector3(-1.2f,-1.35f,19.7f)); // Beside NorthboundHull.Valve.
+            fall.useWorldSpace=false;fall.positionCount=2;fall.startWidth=fall.endWidth=.022f;fall.sharedMaterial=dark;
+            for(int side=0;side<2;side++){palms[side]=Node(Root,"Palm",Vector3.zero);elbows[side]=Node(Root,"Elbow",Vector3.zero);}
+            valve=Node(model,"Return valve",NorthboundFit.Valve);
             if(!gear.AddGear("ReturnHandle",valve,Vector3.zero))Part(valve,Vector3.zero,new Vector3(.05f,.06f,.42f),red);
             for(int i=0;i<buoys.Length;i++)
             {
@@ -148,28 +158,37 @@ namespace Minnow
             ring=Solid("Hand",circle,free,Vector3.zero);ringLook=ring.GetComponent<Renderer>();
             Clear();
         }
-        // Leaves out the triangles of one part that lie wholly in "under".
-        void LeaveOut(Transform part)
+        // Leaves out the triangles of one part that lie wholly in "under", and with detailed those that NorthboundFit replaces.
+        void LeaveOut(Transform part,bool detailed)
         {
             var filter=part.GetComponent<MeshFilter>();
             if(!filter || !filter.sharedMesh || !filter.sharedMesh.isReadable)return;
             var mesh=Object.Instantiate(filter.sharedMesh);cut.Add(mesh);
-            bool[] inside=Array.ConvertAll(mesh.vertices,v=>under.Contains(model.InverseTransformPoint(part.TransformPoint(v))));
+            bool rollers=Array.IndexOf(shared,part.name)>=0; // This part holds pieces of the old table.
+            var at=Array.ConvertAll(mesh.vertices,v=>model.InverseTransformPoint(part.TransformPoint(v))); // Its points, model metres.
             for(int k=0;k<mesh.subMeshCount;k++)
             {
                 var corners=mesh.GetTriangles(k);
                 var rest=new List<int>(corners.Length); // Corners that stay, three to a triangle.
                 for(int i=0;i<corners.Length;i+=3)
-                    if(!inside[corners[i]] || !inside[corners[i+1]] || !inside[corners[i+2]])
-                        for(int j=0;j<3;j++)rest.Add(corners[i+j]);
+                {
+                    Vector3 a=at[corners[i]],b=at[corners[i+1]],c=at[corners[i+2]];
+                    if(rollers && under.Contains(a) && under.Contains(b) && under.Contains(c) ||
+                        detailed && NorthboundFit.Replaced(part.name,a,b,c))continue;
+                    for(int j=0;j<3;j++)rest.Add(corners[i+j]);
+                }
                 mesh.SetTriangles(rest,k);
             }
             filter.sharedMesh=mesh;
         }
+        // This player carries a basket in the last frame drawn. The main game puts its gloves there, see FishView.HoldLoad.
+        public bool Carrying {get;private set;}
+        public Transform Palm(int side)=>palms[side];   // side: 0 left, 1 right.
+        public Transform Elbow(int side)=>elbows[side];
         // Nothing loose aboard: before the first packet, and in the menu.
         public void Clear()
         {
-            Pot(null,false);
+            Pot(null,false);Carrying=false;
             foreach(var set in new[]{buoys,baskets,bars,loose,back})foreach(var t in set)t.gameObject.SetActive(false);
             ring.gameObject.SetActive(false);Array.Clear(seen,0,seen.Length);
         }
@@ -193,6 +212,7 @@ namespace Minnow
             Throwbacks(s.Back,seat,hand);
             valve.localRotation=Quaternion.Euler(0,s.Blocked?90:0,0);
             foreach(var bar in bars)bar.gameObject.SetActive(false);
+            Carrying=false;
             for(int i=0;i<baskets.Length;i++)
             {
                 var b=s.Live[i];var t=baskets[i];
@@ -210,7 +230,19 @@ namespace Minnow
                     var who=world.At(b.Where);
                     if(who.Id==me)who=self;
                     turn=Quaternion.Euler(0,who.Yaw,0);
-                    at=who.Pos.U()+turn*new Vector3(0,.9f,.5f);
+                    var feet=who.Pos.U();
+                    at=feet+turn*new Vector3(0,.9f,.5f);
+                    if(who.Id==me && me!=0)
+                    {
+                        Carrying=true;
+                        for(int side=0;side<2;side++) // Palms flat on its sides, just under the rim.
+                        {
+                            int sign=2*side-1;
+                            palms[side].SetLocalPositionAndRotation(feet+turn*new Vector3(sign*.315f,1.14f,.48f),turn);
+                            elbows[side].SetLocalPositionAndRotation(feet+turn*new Vector3(sign*.6f,1.16f,-.08f),turn);
+                        }
+                    }
+                    turn*=Quaternion.Euler(0,90,0); // Its rope handles point fore and aft, so the palms have bare sides.
                 }
                 t.localPosition=at;t.localRotation=turn;
             }

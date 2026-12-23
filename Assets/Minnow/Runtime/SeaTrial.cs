@@ -560,7 +560,7 @@ namespace Minnow
             if(self.Mode==Mode.Ghost || Deck.Big) // Only Tin Minnow has rods.
             {
                 view.fish.Hide();
-                if(self.Mode==Mode.Deck)view.HoldLoad(eyes.transform);
+                if(self.Mode==Mode.Deck && !exterior)view.HoldLoad(eyes.transform);
             }
             else view.fish.Draw(display,self,view,ocean,eyes,winding);
             if(PortKit==RailKit.Net)ShowPortNet();

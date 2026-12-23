@@ -109,6 +109,7 @@ One balance point to decide: four baskets are at most $1,000 a day, and a Blue H
 | [CrabCrew.cs](../Assets/Minnow/Core/CrabCrew.cs) | A scripted worker for the tests, never part of normal play |
 | [SeaTrial.Northbound.cs](../Assets/Minnow/Runtime/SeaTrial.Northbound.cs) | Keys, prompts, readouts and her state between players. SeaTrial.Heron.cs changes boats and calls it |
 | [NorthboundView.cs](../Assets/Minnow/Runtime/Northbound/NorthboundView.cs) | Draws the ship, the pot, buoys, baskets and wells |
+| [NorthboundFit.cs](../Assets/Minnow/Runtime/Northbound/NorthboundFit.cs) | Places the detailed buttons, levers, lamps and hauler rope, and says which plain shapes of the ship model they replace |
 | [NorthboundShipScenarios.cs](../Assets/Minnow/Tests/NorthboundShipScenarios.cs) | The tests |
 
 The names a change is most likely to need:
@@ -126,7 +127,7 @@ The names a change is most likely to need:
 | `NorthboundView.follow` | .08 s, the time over which a guest's pot moves from one packet to the next |
 | `NorthboundPracticeProtocol` = 303 | Network version of her practice |
 
-On screen the pot and the moving table are the ones from the [pot practice](Crab-Pots-2.0.md). The pot is Astra's CrabPot model, or a plain frame if the scene was generated before it. The table, its bed, the rams, hauling block, buoys, crab baskets and signal lamps are detailed models from `Tools/Quay`, and the pot practice keeps plain shapes. The guide's lamp stands on a post beside the table. The model's own still pot, line, table and six figures are hidden. The pot passes about 30 cm through the hauler block beside the table, because the practice was measured without that block.
+On screen the pot and the moving table are the ones from the [pot practice](Crab-Pots-2.0.md). The pot is Astra's CrabPot model, or a plain frame if the scene was generated before it. The table, its bed, the rams, hauling block, buoys, crab baskets and signal lamps are detailed models from `Tools/Quay`, and the pot practice keeps plain shapes. The guide's lamp stands on a post beside the table. A player who carries a basket sees their gloves on its sides, through `FishView.HoldLoad` like the Blue Heron's crates. The model's own still pot, line, table and six figures are hidden. The pot passes about 30 cm through the hauler block beside the table, because the practice was measured without that block.
 
 `Deck.Boat` says which boat sails. `Deck.Pick(tin, heron, northbound)` gives the value for that boat. `Deck.Big` is true on both bigger boats.
 
