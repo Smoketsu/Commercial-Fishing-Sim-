@@ -1,0 +1,15 @@
+{
+  "requests": [
+    "One living Dungeness-type crab standing on a wet sorting table, seen from 0.7 m away. Photorealistic, fresh and wet, front toward -Y, centred on X=0, Y=0, leg tips at z=0.\nSize in metres: shell 0.20 wide (X) and about 0.13 long, legs 0.35 across at the widest, 0.07 high at the top of the shell, claws reaching y=-0.18.\nAnatomy: a broad low domed oval shell, widest behind the middle, front edge with small uneven teeth from the eyes to the widest point and one larger tooth there, smooth rear edges, shallow grooves marking the organs. Two short stalked black eyes in sockets, small feelers between them, folded mouthparts. Four walking legs on each side, each with four flattened segments, thin joints and a sharp dark tip, the last pair shorter and flatter; all planted on the table, bent up at the knee and down again, no two posed alike, slightly uneven. Legs attach under the shell edge. Cream segmented belly with a narrow tucked tail flap.\nClaws: two thick arms resting low in front, elbows out, the claws turned inward toward each other but not touching, almost closed. Rounded, ridged hands with blunt uneven teeth, cream-white tips.\nFour moving parts, named by the crab's own left, which is +X here:\n- Move_ClawL (+X) and Move_ClawR (-X): the whole claw arm with its hand and fixed finger, origin at the shoulder joint where the arm enters the shell. The arm's rounded root sits deep inside the body so it can be raised 35 degrees with no hole.\n- Move_PincerL and Move_PincerR: only the movable upper finger of each claw, origin at its hinge on the hand, its rounded root buried in the hand so it can open 40 degrees with no hole. The fixed finger belongs to the arm.\nClose the body and the arms behind the joints too, so nothing hollow shows.\nSurface: shell purplish brown to reddish tan, finely grained and pitted, paler and creamier toward the edges, with cloudy natural variation; legs lighter with purple-brown tops and sparse stiff brown hairs along the edges drawn in the texture and as a few fine fringes; cream underside with faint orange stains. A little grey mud in the grooves, a wisp of green weed, one or two small barnacles off centre, worn dull patches. Wet: broken sharp highlights on the high parts, duller in the grooves. A real animal, never a toy or a cooked red crab.\nTexture rules: scratches at least two texture pixels wide with soft ends, never dashes, neat parallel groups, ripple rings or even speckle. Nothing is evenly repeated. No blood, no table, no lettering. Use at least half of the texture."
+  ],
+  "tris": 9000,
+  "stats": {
+    "triangles": 8852,
+    "width_m": 0.349,
+    "depth_m": 0.304,
+    "height_m": 0.07,
+    "base_z_m": 0.0,
+    "texture_used": 0.643
+  },
+  "by_hand": "Weed strand left out by hand."
+}
