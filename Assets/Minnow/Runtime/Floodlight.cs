@@ -35,9 +35,10 @@ namespace Minnow
         // A low lantern reaches only 2.5 times its height, or the planks close to it would be brighter than at noon.
         public static void Quay(Transform parent,Vector3 lamp,float floor,float yard=0)
         {
-            var way=ChartedWater.P(200,300).U()-lamp;way.y=0;   // Toward the middle of the yard, which every region has in the same place.
-            bool open=ChartedWater.EN(lamp.N()).X>186;          // Farther west the lanterns hang in lanes, so straight down.
-            var at=lamp+(open?Vector3.ClampMagnitude(way,yard>0?Mathf.Min(14,2.5f*(lamp.y-floor)):3):Vector3.zero);
+            var chart=ChartedWater.EN(lamp.N());                // The lamp's place, chart metres.
+            bool open=chart.X>186;                              // Farther west the lanterns hang in the lane between the sheds.
+            var way=(open?ChartedWater.P(200,300):ChartedWater.P(172.5f,chart.Z)).U()-lamp;way.y=0; // Toward the middle of the yard, which every region has in the same place, or of the lane.
+            var at=lamp+Vector3.ClampMagnitude(way,!open?1.5f:yard>0?Mathf.Min(14,2.5f*(lamp.y-floor)):3); // In the lane just far enough to keep the wall behind it from glaring.
             at.y=floor;
             if(open && yard>0)Hang(parent,lamp,at,yard,120,30);
             else Hang(parent,lamp,at,DockLux);
