@@ -1,6 +1,6 @@
 # Tin Minnow net: catching, icing and selling
 
-Tin Minnow can now fish with the net from the winch practice. A crew of two or more rings a school, shuts the bottom, scoops the fish aboard, ices them and sells them through the company. The net costs **$600** after the first cleared contract.
+Tin Minnow can now fish with the net from the winch practice. A crew of two or more, or one player with the [autopilot](Navigator-Guide.md#sailing-alone-draw-a-path), rings a school, shuts the bottom, scoops the fish aboard, ices them and sells them through the company. The net costs **$600** after the first cleared contract.
 
 **The scripted Unity tests pass. Nobody has tried the keys and shop buttons by hand, or played it on two separate PCs.** See [what was tested](#what-was-tested-and-what-was-not).
 
@@ -104,7 +104,7 @@ Not tested yet:
 
 ## Limits
 
-- One player cannot steer and work the winch at the same time, so a set needs two.
+- One player cannot steer and work the winch at the same time. Alone, draw a path on the chart and the boat steers and comes back to the marker. See [the navigator guide](Navigator-Guide.md#sailing-alone-draw-a-path).
 - One set holds 12 fish. The well holds 8 and the scoop 4.
 - Net boxes share the six deck pads with rod boxes. Mackerel and herring need separate boxes.
 - Fish thrown back or lost with a cut net are dead and do not return to the stock.

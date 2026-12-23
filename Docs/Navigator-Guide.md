@@ -27,6 +27,19 @@ At the pier, open the chart from the company desk to look around and compare fis
 
 A red line crosses land. Drag it around. The chart also says how much time is left after the route, the way home and docking. Fishing time comes out of that.
 
+## Sailing alone: draw a path
+
+When you are the only one aboard, the chart has two more buttons. They go away while anyone else is aboard, and a second player joining stops the autopilot.
+
+1. Press **Draw path** (P). Hold the left mouse button and draw the way from the boat. A red piece is too close to land.
+2. Let go. The boat sets off, with nobody at the helm, and stops at the end of the path. You can walk around, fish or work the winch.
+3. **Speed** (R) switches between fast, about 10 knots, and slow, about 4 knots for the net. She also slows down for bends.
+4. To stop, press **Stop boat** (P) at the chart. At the helm, steer or press **P** to take over with the throttle as it is.
+
+The boat stops her engine by herself when you fall overboard, when land is too close, or when she is stuck. **She does not see other boats, ice or squalls.** Sharp corners are rounded off, about 10 m on the Tin Minnow and 20 m on the Northbound, so leave room near rocks.
+
+**The net alone, on the Tin Minnow:** draw a path that passes a school with the fish on your left. Draw a little ahead of where they swim. Choose slow, then walk to the winch and pay out as you reach them. Where the path ends, the boat turns left round the fish. With 62 m of net out she goes back to the marker by herself, even if some of the path is left. Hook the marker, and she holds still until the net is home. If you draw the ring yourself, draw it to the left, about 35 m across.
+
 ## Find fish
 
 1. Steer toward diving birds at 5 knots or less. The sonar looks forward from the bow and sees wider when you are slow.

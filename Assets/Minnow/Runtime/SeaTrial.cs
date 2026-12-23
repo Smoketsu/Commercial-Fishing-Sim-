@@ -315,6 +315,7 @@ namespace Minnow
                 {
                     if(company!=null && company.Book.Tied)
                     {
+                        sim.DropPath(PathEnd.Stopped);
                         sim.Risk.Auto=0;sim.Throttle=sim.Rudder=0;
                         vessel.HoldLines(company.TiePoint);
                     }
