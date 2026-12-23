@@ -1,0 +1,12 @@
+diff --git a/Assets/Minnow/PlayTests/ShadeImages.cs b/Assets/Minnow/PlayTests/ShadeImages.cs
+index 2d6b240..062e660 100644
+--- a/Assets/Minnow/PlayTests/ShadeImages.cs
++++ b/Assets/Minnow/PlayTests/ShadeImages.cs
+@@ -38,6 +38,7 @@ namespace Minnow
+         {
+             if(SeaTrial.Active && SeaTrial.Active.net.IsListening)SeaTrial.Active.net.Shutdown();
+             if(holder)Object.Destroy(holder);
++            foreach(var c in Object.FindObjectsByType<Camera>(FindObjectsInactive.Include,FindObjectsSortMode.None))if(c.targetTexture==target)c.targetTexture=null; // Unity logs an error if a camera still draws into it.
+             if(target){target.Release();Object.Destroy(target);}
+             if(image)Object.Destroy(image);
+             yield return null;
