@@ -1,16 +1,13 @@
 {
-  "requests": [
-    "One low natural heap of nine raw northern pink shrimp (Pandalus borealis) just tipped on a wet table, seen from 0.7 m. Photorealistic, fresh and wet. Footprint about 0.24 (X) by 0.31 (Y), highest point about 0.05, lowest at z=0.\nEach shrimp is about 0.11 m along its curled back and 0.013 to 0.016 thick: a head shield about a third of the length with a thin toothed spike pointing forward, two round shiny black eyes on short stalks, six overlapping belly segments that curl under with the third bent most, a narrow tail and a spread fan of five blades, short leg fringes under the head and belly, thin feelers, one long pair sweeping back.\nThey really lie on each other: each touches the table or another shrimp, sunk in slightly, none floating, none standing on edge without support. Every one has its own curl, size, twist and direction, some on their sides, one or two on their backs, a couple partly covered. Loose outline with gaps, no ring, star or row. The heap is copied, turned and overlapped in the game, so no shrimp may stand out by colour, size or pose.\nColour: raw, not cooked: translucent pale pink-orange shells, glassy with greyish flesh showing through, redder at the segment edges, legs, spike and feelers, fine red dots, a darker line along some backs, a little greenish roe or dark matter inside some heads. Sharp wet highlights broken up by the segments.\nSpend the triangles on the visible upper sides and outlines; thin parts are flat double-sided strips with real thickness, buried sides stay simple. All one mesh, no moving parts.\nTexture rules: scratches at least two texture pixels wide with soft ends, never dashes, neat parallel groups, ripple rings or even speckle. Nothing is evenly repeated. No blood, no table, no lettering. Use at least half of the texture.",
-    "Good shrimp, keep their colour, shells, spots, eyes and wet look. The heap is wrong: the long feelers use up the footprint, so the bodies cover only about half of it and it reads as scattered single shrimp, not a heap.\n1. The BODIES must fill the footprint: shrimp heads, backs and tails together span about 0.23 in X and 0.29 in Y, with the finished model still 0.24 by 0.31 and 0.05 high. Each shrimp stays about 0.11 m along its curled back; do not stretch them. If nine leave it thin, use ten or eleven, still under the triangle limit.\n2. A real low heap: the middle is two to three shrimp deep, so most of the middle hides the table, with only a few small gaps; the rim is one shrimp deep and irregular. Everybody lies on, over or against others. No lone shrimp away from the rest, no star of heads pointing outward: some heads point inward, some shrimp lie parallel, some cross, several lie on their sides and one on its back.\n3. Long feelers: shorter, at most 0.07, thin, swept back along the bodies and lying over neighbours in loose, smooth, uneven curves inside the footprint. No big hoops around the heap, no visible straight pieces with corners. Some are broken short.\n4. Heads: the eyes are smaller, on short stalks close to the head, not balls sticking out on both sides. Leg fringes lie folded back under the belly as small soft paddles, not a row of stiff thorns. Tail fans vary: some folded, some half spread.\n5. Shells slightly more glassy: grey flesh showing through in uneven areas, a little less even pink; round smooth bodies without visible flat facets on the backs."
-  ],
-  "tris": 6000,
+  "requests": [],
+  "what": "Fifteen copies of PinkShrimp in one tight heap for looking at up close. One mesh, one material.",
+  "made": "by hand with shrimp_heap.py from PinkShrimp, no Astra request",
+  "tris": 9000,
   "stats": {
-    "triangles": 5976,
-    "width_m": 0.197,
-    "depth_m": 0.271,
-    "height_m": 0.041,
-    "base_z_m": 0.0,
-    "texture_used": 0.611
-  },
-  "by_hand": "Shrimp piled up by hand, twelve instead of eleven, two stray feelers shortened, and the height no longer stretched."
+    "triangles": 9000,
+    "width_m": 0.186,
+    "depth_m": 0.181,
+    "height_m": 0.027,
+    "base_z_m": 0.0
+  }
 }
