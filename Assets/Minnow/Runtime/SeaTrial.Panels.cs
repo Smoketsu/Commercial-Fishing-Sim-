@@ -156,8 +156,6 @@ namespace Minnow
         }
         // What is written on a key: the player's own key.
         static string Face(string key)=>Keys.Say(key+"  ").TrimEnd();
-        // A place across the screen moved to a whole pixel. at: in readout units. s: pixels for one unit.
-        static float Snap(float at){float s=GUI.matrix.m00;return Mathf.Round(at*s)/s;}
         // Draws or measures one key and gives its width. x: its left edge. mid: height of its middle. size: text size of the line.
         float DrawKey(string key,float x,float mid,int size,bool draw)
         {
@@ -175,9 +173,9 @@ namespace Minnow
             float end=KeyArt.CapEnd*scale,part=(float)KeyArt.CapEnd/KeyArt.CapWide; // One end of the key, on screen and in the picture.
             void Piece(float left,float across,float from,float share)=>
                 GUI.DrawTextureWithTexCoords(new Rect(left,mid-high/2,across,high),keyArt[0],new Rect(from,0,share,1));
-            // The three pieces meet on whole pixels, or a dark line shows between them. a, b: where they meet.
-            float a=Snap(x+end),b=Snap(x+wide-end);
-            Piece(x,a-x,0,part);Piece(a,b-a,part,1-2*part);Piece(b,x+wide-b,1-part,part);
+            // The middle goes first and reaches two screen pixels under both ends. However Unity rounds the pieces, no gap can show.
+            float under=2/GUI.matrix.m00;
+            Piece(x+end-under,wide-2*(end-under),part,1-2*part);Piece(x,end,0,part);Piece(x+wide-end,end,1-part,part);
             type.normal.textColor=deep;type.clipping=TextClipping.Overflow;
             GUI.Label(new Rect(x+(wide-text)/2,mid-high/2-2.5f*scale,text,high),measure,type);
             return wide;
