@@ -214,7 +214,7 @@ namespace Minnow
             if(watch.Readings.Red!=0) body.AddForce(forward*((Hydro.Drag(2*surge)-Hydro.Drag(surge))*dragScale*body.mass));
             body.AddForce(forward*(thrust+Hydro.Drag(surge)*dragScale*body.mass)
                 -right*(sway*(1.3f+.4f*Mathf.Abs(sway))*body.mass));
-            float flow=surge+watch.Throttle*1.35f;
+            float flow=Hydro.RudderFlow(surge,watch.Throttle);
             body.AddForceAtPosition(-right*(watch.Rudder*flow*tuning.rudderForce*wet*Encounter.Rudder),
                 body.worldCenterOfMass-forward*arm);
             body.AddTorque(-Vector3.up*body.angularVelocity.y*body.mass*Deck.Pick(6,HeronHull.YawDamping,NorthboundHull.YawDamping));

@@ -11,7 +11,7 @@ namespace SetBench
         const double Dt = .02;
         static (double gap, double hold, double minSide, double web) Track(bool wide, double driftX, double driftZ, bool follow, double shift, double timing = 0)
         {
-            double u = 0, v = 0, w = 0, angle = 0, x = 0, z = 0, lever = .18, rudder = wide ? -.88 : -1;
+            double u = 0, v = 0, w = 0, angle = 0, x = 0, z = 0, lever = .18, rudder = wide ? -.744 : -.846; // Wheel that holds each ring's radius.
             double period = wide ? 51.957 : 46.676, release = period - 10.2 + shift, slow = period - 3.2 + timing;
             double mx = 0, mz = 0, closest = 100, hold = 0, maxhold = 0, minSide = 100, px = 0, pz = 0, web = 0;
             for (int k = -1800; k <= (period + .8) / Dt; k++)
@@ -43,7 +43,7 @@ namespace SetBench
                     }
                 }
                 px = fx; pz = fz;
-                double flow = u + lever * 1.35;
+                double flow = Hydro.RudderFlow((float)u, (float)lever);
                 double du = lever * 13900 / 6400 + Hydro.Drag((float)u);
                 double dv = -v * (1.3 + .4 * Abs(v)) - rudder * flow * 950 / 6400;
                 w += (rudder * flow * 950 * 4.75 / 6400 - 6 * w) * Dt / 11.9; w *= 1 - .6 * Dt;
