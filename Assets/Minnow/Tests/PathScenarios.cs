@@ -83,9 +83,11 @@ namespace Minnow
                 }
             }
             // Draws a path through these points, one every five metres, as a hand does.
-            public string Draw(bool fast,params V[] corners)
+            public string Draw(bool fast,params V[] corners)=>DrawFrom(Fishery.Flat(Hull.Origin),fast,corners);
+            // from: where the pen starts, which the boat may have left since.
+            public string DrawFrom(V from,bool fast,params V[] corners)
             {
-                var points=new List<V>();V from=Fishery.Flat(Hull.Origin);
+                var points=new List<V>{from};
                 foreach(var c in corners)
                 {
                     int n=Math.Max(1,(int)(V.Distance(from,c)/5));
@@ -163,6 +165,36 @@ namespace Minnow
                 }
                 finally{Deck.Use(Boat.TinMinnow);}
             }
+        }
+        // The boat sails on while the player draws, so the path starts behind her. She joins it ahead and never turns back.
+        static void PathStartsBehind()
+        {
+            foreach(Boat boat in new[]{Boat.TinMinnow,Boat.BlueHeron,Boat.Northbound})
+            foreach(float late in new[]{4f,12f,40f}) // How far she has gone since the pen went down, metres.
+            {
+                try
+                {
+                    Deck.Use(boat);
+                    var b=new PathBoat(At(500,200));Check(b.Draw(true,At(500,600))==null,"under way");b.Step(1000);
+                    V pen=Fishery.Flat(b.Hull.Origin)+new V(3,0,-late),bend=At(503,b.Hull.Origin.Z+80),to=At(603,b.Hull.Origin.Z+180); // 3 m to one side.
+                    float speed=b.Hull.Velocity.Length(),was=b.Hull.Origin.Z;
+                    string why=b.DrawFrom(pen,true,bend,to);Check(why==null,boat+" starts: "+why);
+                    float turn=0;int ticks=0; // turn: furthest she points from straight ahead before the bend, degrees.
+                    for(;b.Hull.Origin.Z<was+50 && ticks<3000;ticks++){b.Step();turn=MathF.Max(turn,MathF.Abs(Danger.Delta(b.Hull.Heading,0)));}
+                    Check(turn<40 && b.W.Path!=null,$"{boat} {late} m late: turned {turn:F0} in {ticks/50} s at {speed:F1} m/s");
+                    b.Sail(30000,bend,to);
+                    Check(b.W.PathOver==PathEnd.Arrived && Inlet.Range(b.Hull.Origin,to)<Deck.Pick(4,5,9),$"{boat} {late} m late: {b.W.PathOver} {Inlet.Range(b.Hull.Origin,to):F1} m off");
+                }
+                finally{Deck.Use(Boat.TinMinnow);}
+            }
+            // On a list of points. The bow points north from the middle.
+            int Passed(params (float x,float z)[] p)=>Autopilot.Passed(V.Zero,V.UnitZ,p.Select(q=>new V(q.x,0,q.z)).ToList());
+            Check(Passed((0,-9),(0,-5),(0,-1),(0,3),(0,7))==3,"joins ahead");
+            Check(Passed((0,-12),(0,15),(0,40))==1,"points far apart");
+            Check(Passed((0,3),(0,7),(5,0),(0,-9))==0,"starts ahead");
+            Check(Passed((0,-4),(0,-8),(0,-20))==0,"drawn to go back");
+            Check(Passed((0,-9),(0,-5),(0,2),(0,20),(20,20),(20,0),(1,0),(0,20))==2,"a ring past the boat stays");
+            Check(Passed()==0 && Passed((0,-9),(0,-5))==1,"nothing ahead");
         }
         // Too little net for a ring at the end of the path: she waits with the winch stopped and goes on when it pays out again.
         static void PathShortNet()

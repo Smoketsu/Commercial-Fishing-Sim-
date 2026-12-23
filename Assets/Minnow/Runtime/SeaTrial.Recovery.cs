@@ -74,7 +74,8 @@ namespace Minnow
             float before=shotTime;
             shotTime=c.PresentationTime(before,Time.unscaledTime-received);
             shot=Recovery.Sample(c.Kind,shotTime,c.Side);
-            if(shot.Home) RideSea();
+            RideSea(ref shot.Boat,ref shot.BoatRotation,Deck.Pick(5,7.5f,14),Deck.Width/3);
+            if(!shot.Sinking && !shot.Home) RideSea(ref shot.Tug,ref shot.TugRotation,4,1.6f);
             // Somebody who joins now has no company report yet, so the boat drawn may be the wrong one.
             if(latest.BookRevision!=0 && board==null) shot.Fade=1;
             ReturnSound(before);
@@ -129,15 +130,17 @@ namespace Minnow
             menu=false;
             if(local!=null) {if(AtPier) Unlock();else Lock();}
         }
-        // Lifts and tilts the boat in the shot with the sea under her, so she neither hovers over a trough nor dives into a crest.
-        void RideSea()
+        // Lifts and tilts a boat of the shot with the sea under her, so she neither hovers over a trough nor dives into a crest.
+        // at, turn: her place and tilt as on flat water, changed here. half, side: metres from her middle to where the sea is
+        // measured, toward the bow and stern and toward each side.
+        void RideSea(ref V at,ref System.Numerics.Quaternion turn,float half,float side)
         {
-            float half=Deck.Pick(5,7.5f,14),side=Deck.Width/3;       // Metres from her middle to where the sea is measured.
-            float Sea(float x,float z)=>ocean.DisplayHeight(shot.Boat+new V(x,0,z)); // She runs along Z, so X is her starboard side.
+            V middle=at;
+            float Sea(float x,float z)=>ocean.DisplayHeight(middle+new V(x,0,z)); // She runs along Z, so X is her starboard side.
             float bow=Sea(0,half),stern=Sea(0,-half),port=Sea(-side,0),starboard=Sea(side,0); // Water heights, metres.
-            shot.Boat.Y+=(bow+stern+port+starboard)/4;
+            at.Y+=(bow+stern+port+starboard)/4;
             var tilt=Quaternion.Euler(-Mathf.Atan2(bow-stern,2*half)*Mathf.Rad2Deg,0,Mathf.Atan2(starboard-port,2*side)*Mathf.Rad2Deg);
-            shot.BoatRotation=(tilt*shot.BoatRotation.U()).N();
+            turn=(tilt*turn.U()).N();
         }
         void RecoveryHud(float width,float height)
         {

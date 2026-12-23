@@ -76,13 +76,15 @@ In a practice session, **Left Ctrl + F2** plays it on the host. The host can pre
 | `Recovery.Cut` | 4.6 s | When the second shot starts. The lens and the words under the picture change then too |
 | `size` | 1, 1.35 or 2.2 | How much further off the camera is for Tin Minnow, the Blue Heron and the Northbound, also in the sinking and the tug's tow. A bigger boat sinks deeper by the same share |
 | `afloat` | 0.8, 1.3 or 1.06 m | Height of each boat's deck above flat water. The sinking and the tug's tow use it too |
+| `laden` | 0.25, 0 or 0 m | How much deeper Tin Minnow sits in the late return and the tug's tow. Empty, the bottom edge of her side is only 11 cm under water and showed in every trough |
 | `Recovery.Bow` | m | Where the tow line is fast on this boat's bow. The rescue launch uses the same place |
 | `ahead` | 0, 2.26 or 9.26 m | How much further forward that is than on Tin Minnow, so the tug keeps the same distance |
 | `travel` | m | How far the boat has run |
 | `Wake` | 0.85 | Strength of the foam along her sides, 0 to 1 |
 | `Eye`, `Focus`, `Fade` | m, m, 0 to 1 | Where the camera is, what it looks at, and how black the picture is |
-| `half`, `side` | m | In `RideSea`: how far from her middle the sea is measured, towards bow and stern and to each side |
-| `bow`, `stern`, `port`, `starboard`, `tilt` | m, rotation | The water heights there, and how far they tilt her. She also rises by their average |
+| `at`, `turn` | m, rotation | In `RideSea`: a boat's place and tilt as on flat water, which it changes. It runs for the crew's boat in every scene, and for the tug |
+| `half`, `side` | m | In `RideSea`: how far from her `middle` the sea is measured, towards bow and stern and to each side. 4 and 1.6 for the tug |
+| `bow`, `stern`, `port`, `starboard`, `tilt` | m, rotation | The water heights there, and how far they tilt a boat. It also rises by their average |
 | `boat` | name | In `SeaTrial.Recovery.cs`: the boat the words name when she sinks or is towed home |
 | `tow` | true or false | In `SeaTrial.Recovery.cs`: whether the tug and line are drawn |
 | `ShowSkipper(frame)` | | In `ShipView.cs`: draws somebody at the wheel and returns that helmsman (`skipper`), so `PoseLimbs` can set the legs. `frame` is the boat as drawn |

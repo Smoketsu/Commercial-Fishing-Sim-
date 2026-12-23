@@ -32,7 +32,7 @@ namespace Minnow
                 foreach(var boat in new[]{Boat.TinMinnow,Boat.BlueHeron,Boat.Northbound})
                 {
                     Deck.Use(boat);
-                    float afloat=Deck.Pick(.8f,HeronHull.Float,NorthboundHull.Float); // Her deck above flat water.
+                    float afloat=Deck.Pick(.55f,HeronHull.Float,NorthboundHull.Float); // Her deck above flat water under tow. Tin Minnow sits 25 cm deep.
                     foreach(int side in new[]{-1,1})
                     for(int i=0;i<900;i++)
                     {
