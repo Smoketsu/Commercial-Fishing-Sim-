@@ -43,6 +43,12 @@ namespace Minnow
                         Check(Soundings.Depth(Fishery.Flat(r.Eye))>1,"Camera over land");
                         if(r.Sinking)
                         {
+                            V look=V.Normalize(r.Focus-r.Eye),right=V.Normalize(V.Cross(V.UnitY,look)); // The camera's axes.
+                            foreach(int end in new[]{-1,1})              // Her stern, then her bow.
+                            {
+                                V tip=r.Boat+V.Transform(V.UnitZ*(end*Deck.Pick(7.4f,9.5f,17.4f)),r.BoatRotation)-r.Eye; // From the camera to that end.
+                                Check(MathF.Abs(V.Dot(tip,right))<.96f*.5625f*V.Dot(tip,look),"Sinking boat runs out of a 16:9 picture"); // .5625: half the picture's width at 1 m, with the 32 mm lens.
+                            }
                             if(i==170)
                             {
                                 var bow=V.Transform(V.UnitZ,r.BoatRotation);
