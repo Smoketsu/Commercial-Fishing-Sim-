@@ -32,7 +32,8 @@ namespace Minnow
         // Every detailed model the holder must have. BoatBuilder fills it from this list.
         public static readonly string[] GearNames={"NetWinchFrame","NetDrum","NetRoller","NetControlStand","NetLever","NetBoom",
             "PackingCod","PackingMackerel","PackingHerring","FlagBuoy","FlagBuoyWhite","CrabPot",
-            "LandingWell","HaulerStand","HaulerSheave","LineTub","LineWeight","FishBox","DeckPusher","FishHatch","LooseMackerel","LooseHerring"};
+            "LandingWell","HaulerStand","HaulerSheave","LineTub","LineWeight","FishBox","DeckPusher","FishHatch","LooseMackerel","LooseHerring",
+            "HeronLine","HeronCanopy","HeronControls","HeronPackTable","HeronLiftCase","HeronMark","HeronFenderOrange","HeronFenderYellow","QuayRopeCoil"};
         // Names of the models this scene lacks, or null when it has them all. A scene generated before a model was added lacks it.
         public string MissingGear()
         {
@@ -64,8 +65,10 @@ namespace Minnow
         void BuildHeron(Ocean sea)
         {
             if(heron!=null)return;
-            heron=new Minnow.Heron.HeronView(null,heronMesh,heronPaint,heronGlass,heronDials,hull);
+            bool detailed=MissingGear()==null;                   // An older scene lacks some models, so her plain fittings stay.
+            heron=new Minnow.Heron.HeronView(null,heronMesh,heronPaint,heronGlass,heronDials,hull,detailed);
             heron.SeaLevel=p=>sea.DisplayHeight(p.N());heron.AddGear=AddGear;
+            if(detailed)Minnow.Heron.HeronFit.Place(AddGear,heron.Deck);
             heron.Deck.parent.gameObject.SetActive(false);       // Fit or Display places her first, then shows her.
             KeepLamp();
             if(dryHold)dryHold.transform.SetParent(heron.Deck.parent,false); // Follows her when she is on display.
@@ -110,6 +113,7 @@ namespace Minnow
                     // Used aboard every boat, or part of another boat.
                     foreach(var seam in seams)if(t.IsChildOf(seam))return true;
                     if(t.IsChildOf(bilgeLevel) || t.IsChildOf(ring) || t.IsChildOf(tote))return true;
+                    if(gear && t.IsChildOf(gear))return true;    // The hidden originals. A copy made while they are hidden here could stay invisible.
                     if(heron!=null && t.IsChildOf(heron.Deck.parent) || crabber!=null && t.IsChildOf(crabber.Root))return true;
                     for(;t && t!=hull;t=t.parent)if(t.name.StartsWith("Engineering") || t.name=="Wet treads" || dryHold && t==dryHold.transform)return true;
                     return false;

@@ -48,6 +48,8 @@ Give real dimensions in the request. Then in Unity choose **Minnow → Import As
 
 The quay in Gull Inlet has its own models, all named Quay..., built by `Tools/Quay` and placed by `InletArt.Quay.cs`. It also uses LineTub.
 
+`Tools/Quay` also builds the Blue Heron's deck fittings, named Heron.... They are among the hidden copies in `ShipView.gear`. `HeronFit` puts them aboard, with LandingWell, PackingCod and QuayRopeCoil, and leaves out the plain shapes of her mesh bundle that they replace.
+
 LobsterTrap and RoundBuoy are not placed in a scene yet. `loose_fish.py` makes a light fish, such as LooseMackerel or LooseHerring, from a detailed one.
 
 ## Texture sizes
