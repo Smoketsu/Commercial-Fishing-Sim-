@@ -57,6 +57,8 @@ The host also sees the join code at the bottom left. Closing the menu saves the 
 | `PageWide`, `PageHigh` in `SeaTrial.Desk.cs` | Size all pages are laid out for. The page grows with the screen, and a wider screen shows more around it | 1600 by 900 |
 | `TopBar` in `SeaTrial.Desk.cs` | Height of the bar with the tabs, page units | 66 |
 | `SaleSeconds` in `SeaTrial.Desk.cs` | How long H is held to sell | 0.85 s |
+| `ClickGap` in `SeaTrial.Desk.cs` | After a press on the big button, **Buy** or a leave button, how long the next press on one of them is ignored. A double click must never sign, buy or leave | 0.5 s |
+| `finalAt` in `SeaTrial.Desk.cs` | When one of those buttons last took a press | |
 | `leaveAsked` in `SeaTrial.Desk.cs` | When a leave button was pressed once. A second press within 4 s leaves | |
 | `AdWide`, `AdHigh` in `SeaTrial.Shop.cs` | Size of a poster in page units. It is larger than the page, so every screen shape is covered | 2240 by 1136 |
 | `PaintOf` in `SeaTrial.Shop.cs` | Colors and letters of the price boxes on each poster | |

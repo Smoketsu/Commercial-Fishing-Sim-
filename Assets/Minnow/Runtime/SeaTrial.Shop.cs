@@ -100,7 +100,7 @@ namespace Minnow
             string why=shut??(cost>b.Cash?Money(cost-b.Cash)+" short":captain?null:b.Members[b.Captain].Name+" buys");
             if(b.Trade.Owns(item))PaperLook.Stamp(spot.center,"YOURS",44,paint.Edge);
             else if(why!=null)PaperLook.Lines(spot,why,34,paint.Words,TextAnchor.MiddleCenter);
-            else if(PaperLook.Button(spot,asked?"SURE?":"BUY",52,paint.Button))
+            else if(Apart(PaperLook.Button(spot,asked?"SURE?":"BUY",52,paint.Button)))
             {
                 if(asked)local.PortRpc(new PortOrder{Action=PortAction.Install,Revision=quoteRevision,Trip=b.Generation,Seat=(int)item,A=cost});
                 quoteRevision=asked?-1:b.Revision;

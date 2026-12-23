@@ -116,7 +116,7 @@ namespace Minnow
                         using(new PaperLook.Turned(new Vector2(side,at.y),slope))PaperLook.Fill(new Rect(side,at.y,168,3),fold);
                     }
                     float y=at.y+(n<=3?56:46);  // Top of the name.
-                    PaperLook.Say(new Rect(at.x+16,y,288,50),b.Members[i].Name+(b.Connected(i)?"":" (away)"),42,PaperLook.Ink,PaperLook.Type.Hand,TextAnchor.MiddleCenter);
+                    PaperLook.Say(new Rect(at.x+16,y,288,50),CrewName(b,i)+(b.Connected(i)?"":" (away)"),42,PaperLook.Ink,PaperLook.Type.Hand,TextAnchor.MiddleCenter);
                     y+=n<=3?66:50;
                     var sum=new Rect(at.x+16,y,288,72);
                     if(!edit || checking)

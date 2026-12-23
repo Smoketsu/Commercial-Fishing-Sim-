@@ -39,7 +39,7 @@ namespace Minnow
             if(board==null)Open("PRACTICE",PausePage.Practice);
             else if(pausePage==PausePage.Practice)pausePage=PausePage.Keys;
             bool sure=Time.unscaledTime-leaveAsked<4; // Pressed once, not long ago.
-            if(Board(sure?"REALLY?":"LEAVE GAME",MenuLook.Red))
+            if(Apart(Board(sure?"REALLY?":"LEAVE GAME",MenuLook.Red)))
             {
                 if(sure){leaveAsked=-9;net.Shutdown();}else leaveAsked=Time.unscaledTime;
             }

@@ -27,6 +27,8 @@ namespace Minnow
         bool inDesk;                            // The crew is in port, as of the last frame.
         Vector2 scroll;                         // Of the list of boxes.
         float pageWide,pageHigh,left;           // Size of the screen in page units, and where the middle 1600 of it start.
+        const float ClickGap=.5f;                  // Seconds after a press before a button that ends or buys something takes another one.
+        float finalAt=-9;                     // When such a button last took a press.
         float leaveAsked=-9;                    // When the leave button was pressed once. It asks again before it leaves.
         void ResetDesk()
         {
@@ -34,6 +36,14 @@ namespace Minnow
             deskStage=default;deskTab=Tab.Trip;
             for(int i=0;i<6;i++) wage[i]=""; // Empty, so nobody signs a wage that was never written.
         }
+        // Passes a press on, unless it is the second half of a double click. For buttons that change their meaning in the same place.
+        bool Apart(bool pressed)
+        {
+            if(!pressed || Time.unscaledTime-finalAt<ClickGap)return false;
+            finalAt=Time.unscaledTime;return true;
+        }
+        // The name of a crew member, with their seat when somebody else has the same one. seat: in the company.
+        static string CrewName(Company b,int seat)=>b.Members.Count(m=>m.Name==b.Members[seat].Name)>1?b.Label(seat):b.Members[seat].Name;
         void Request(PortAction action,int target=-1)
         {
             local.PortRpc(new PortOrder{Action=action,Seat=target,Revision=board.Revision,Trip=board.Generation,Lines=board.Lines});
@@ -120,7 +130,7 @@ namespace Minnow
             PaperLook.Say(new Rect(right-wide-4,0,wide+4,TopBar),money,44,PaperLook.Sand,PaperLook.Type.Plain,TextAnchor.MiddleRight);
             right-=wide+28;
             bool sure=Time.unscaledTime-leaveAsked<4; // Pressed once, not long ago.
-            if(PaperLook.Button(new Rect(right-104,13,104,40),sure?"REALLY?":"LEAVE",24,sure?PaperLook.Crimson:PaperLook.Faint))
+            if(Apart(PaperLook.Button(new Rect(right-104,13,104,40),sure?"REALLY?":"LEAVE",24,sure?PaperLook.Crimson:PaperLook.Faint)))
             {
                 if(sure){leaveAsked=-9;net.Shutdown();}else leaveAsked=Time.unscaledTime;
             }
@@ -141,7 +151,7 @@ namespace Minnow
                 PaperLook.Lines(new Rect(slip.x+14,slip.y,slip.width-28,high),note,24,PaperLook.Ink,TextAnchor.MiddleLeft);
             }
             PaperLook.Sheet(at,PaperLook.Crimson);
-            return PaperLook.Button(at,text,46,PaperLook.Crimson,on);
+            return Apart(PaperLook.Button(at,text,46,PaperLook.Crimson,on));
         }
         void SaveFailed()
         {
@@ -198,14 +208,16 @@ namespace Minnow
             var shot=Mugshot(who.Peer,seat);
             if(shot)GUI.DrawTexture(photo,shot,ScaleMode.ScaleAndCrop);
             float money=PaperLook.Width(Money(who.Wallet),38);
-            PaperLook.Say(new Rect(card.x+22,card.y+316,296-money,60),Loud(who.Name),46,PaperLook.Ink,PaperLook.Type.Slab);
+            PaperLook.Say(new Rect(card.x+22,card.y+316,296-money,60),Loud(CrewName(b,seat)),46,PaperLook.Ink,PaperLook.Type.Slab);
             PaperLook.Say(new Rect(card.x+328-money,card.y+316,money+2,60),Money(who.Wallet),38,PaperLook.Green,PaperLook.Type.Plain,TextAnchor.MiddleRight);
             string rank=seat==b.Captain?"CAPTAIN":seat==b.Mate?"MATE":"";
             if(rank!="")PaperLook.Stamp(new Vector2(card.x+150,card.y+426),rank,38,PaperLook.Crimson);
             bool open=b.Planning || b.Continue; // Officers may be changed.
             if(!net.IsHost || seat==b.Captain || b.Finished && !b.Continue || !open && Array.IndexOf(b.Last.Crew,seat)<0)return;
-            if(PaperLook.Button(new Rect(card.x+22,card.y+(rank==""?410:506),306,58),"MAKE CAPTAIN",30))Request(PortAction.Captain,seat);
-            if(open && rank=="" && PaperLook.Button(new Rect(card.x+22,card.y+482,306,58),"MAKE MATE",30))Request(PortAction.Mate,seat);
+            bool free=!voiceSettings;           // The microphone panel lies over the cards, and must keep its clicks.
+            // While wages wait, the captain can only be replaced once they have gone.
+            if((open || !b.Connected(b.Captain)) && PaperLook.Button(new Rect(card.x+22,card.y+(rank==""?410:506),306,58),"MAKE CAPTAIN",30,on:free))Request(PortAction.Captain,seat);
+            if(open && rank=="" && PaperLook.Button(new Rect(card.x+22,card.y+482,306,58),"MAKE MATE",30,on:free))Request(PortAction.Mate,seat);
         }
 
         AudioClip bell;
