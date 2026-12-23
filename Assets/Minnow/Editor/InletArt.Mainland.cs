@@ -75,7 +75,8 @@ namespace Minnow.Editor
             }
             rows.Add(BankLine.Limit);
             Begin("Western ranges • mainland",range:10000);
-            V Ground(float z,int i)=>i==Depths.Length?P(BankLine.West,81,z):Transect(z,Depths[i]);
+            Thin(rows);
+            V Ground(int row,int i)=>Slope(rows,(row,i));
             void Skirt(V a,V b,bool tidal=false)
             {
                 V c=P(a.X,Min(.34f,a.Y*.64f),a.Z),d=P(b.X,Min(.34f,b.Y*.64f),b.Z);
@@ -83,35 +84,74 @@ namespace Minnow.Editor
                 Quad(Sand(a.Z)>.5f?0xa28462:0x696661,b,d,c,a);
                 Quad(0x334242,d,d-Y*9,c-Y*9,c);
             }
-            for(int j=0;j<rows.Count-1;j++)
+            int end=rows.Count-1,back=Depths.Length;
+            for(int i=0;i<back;i++)
             {
-                float a=rows[j],b=rows[j+1];
-                for(int i=0;i<Depths.Length;i++)
-                {
-                    V p=Ground(a,i),q=Ground(a,i+1),r=Ground(b,i+1),s=Ground(b,i);
-                    Quad(Strata(a,Depths[i]),p,q,r,s);
-                    if(j==0)Skirt(q,p);
-                    if(j==rows.Count-2)Skirt(s,r);
-                }
-                if(a<BankLine.South || a>=BankLine.North)Skirt(Ground(a,0),Ground(b,0),true);
-                Skirt(Ground(b,Depths.Length),Ground(a,Depths.Length));
+                for(int k=0;k<kept[i+1].Length-1;k++)
+                    foreach(var (p,q,r) in Cell(i,k))
+                        Tri(Strata(rows[Math.Min(p.Row,Math.Min(q.Row,r.Row))],Depths[i]),Slope(rows,p),Slope(rows,q),Slope(rows,r));
+                Skirt(Ground(0,i+1),Ground(0,i));
+                Skirt(Ground(end,i),Ground(end,i+1));
             }
+            for(int j=0;j<end;j++)
+                if(rows[j]<BankLine.South || rows[j]>=BankLine.North)Skirt(Ground(j,0),Ground(j+1,0),true);
+            for(int k=0;k<kept[back].Length-1;k++)
+                Skirt(Ground(kept[back][k+1],back),Ground(kept[back][k],back));
             Timber(rows);
             Littoral(rows);
         }
 
-        // Barycentric height on the two triangles of the actual bank, including steep ravines.
-        static V Root(List<float> rows,float z,float d)
+        int[][] kept;                             // Rows that have a point at each depth, and last at the back edge. Each list is part of the one before.
+        // The farther up the slope, the fewer rows, so that the hills have broad faces and not hundreds of thin stripes.
+        // rows: Z of every row at the shore, south to north, metres.
+        void Thin(List<float> rows)
         {
-            int j=rows.BinarySearch(z);
-            if(j<0)j=~j-1;
+            kept=new int[Depths.Length+1][];
+            kept[0]=new int[rows.Count];
+            for(int j=0;j<rows.Count;j++)kept[0][j]=j;
+            for(int i=1;i<=Depths.Length;i++)
+            {
+                float depth=i<Depths.Length?Depths[i]:BankLine.Limit;
+                float gap=depth<30?0:Min(70,.12f*depth); // Least distance between rows, metres.
+                var line=new List<int>{0};
+                foreach(int j in kept[i-1])
+                {
+                    bool town=depth<230 && rows[j]>=BankLine.South && rows[j]<=BankLine.North; // Lies just under the village's own ground.
+                    if(j>0 && (town || j==rows.Count-1 || rows[j]-rows[line[line.Count-1]]>=gap))line.Add(j);
+                }
+                kept[i]=line.ToArray();
+            }
+        }
+        // Triangles between depths i and i+1, from the k-th row kept at i+1 to the next one there. Each corner is a row and a depth number.
+        IEnumerable<((int Row,int I) A,(int Row,int I) B,(int Row,int I) C)> Cell(int i,int k)
+        {
+            int low=kept[i+1][k],high=kept[i+1][k+1];
+            int a=Array.BinarySearch(kept[i],low),b=Array.BinarySearch(kept[i],high),mid=(a+b)/2; // Their places among the rows at i.
+            yield return ((kept[i][mid],i),(low,i+1),(high,i+1));
+            for(int j=a;j<b;j++)
+                yield return ((j<mid?low:high,i+1),(kept[i][j+1],i),(kept[i][j],i));
+        }
+        // Where a corner lies. rows: as above.
+        static V Slope(List<float> rows,(int Row,int I) at)=>at.I==Depths.Length?P(BankLine.West,81,rows[at.Row]):Transect(rows[at.Row],Depths[at.I]);
+
+        // The point of the drawn bank at z, d metres inland, for trees and rocks that stand on it.
+        V Root(List<float> rows,float z,float d)
+        {
             int i=0;
             while(Depths[i+1]<d)i++;
-            float a=rows[j],b=rows[j+1],u=Depths[i],v=Depths[i+1];
-            float along=(z-a)/(b-a),inland=(d-u)/(v-u);
-            V p=Transect(a,u),r=Transect(b,v);
-            return inland>along?p*(1-inland)+r*along+Transect(a,v)*(inland-along)
-                :p*(1-along)+r*inland+Transect(b,u)*(along-inland);
+            int k=0;
+            while(k<kept[i+1].Length-2 && rows[kept[i+1][k+1]]<=z)k++;
+            V best=default;float most=float.MinValue; // most: smallest share of a corner, above 0 inside a triangle.
+            foreach(var (p,q,r) in Cell(i,k))
+            {
+                float pz=rows[p.Row],qz=rows[q.Row],rz=rows[r.Row],pd=Depths[p.I],qd=Depths[q.I],rd=Depths[r.I];
+                float area=(qz-pz)*(rd-pd)-(rz-pz)*(qd-pd);
+                float v=((z-pz)*(rd-pd)-(rz-pz)*(d-pd))/area,w=((qz-pz)*(d-pd)-(z-pz)*(qd-pd))/area,u=1-v-w; // Shares of the corners p, q and r.
+                float least=Min(u,Min(v,w));
+                if(least<=most)continue;
+                most=least;best=Slope(rows,p)*u+Slope(rows,q)*v+Slope(rows,r)*w;
+            }
+            return best;
         }
     }
 }

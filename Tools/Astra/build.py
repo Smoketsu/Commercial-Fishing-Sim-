@@ -185,7 +185,7 @@ def bake(body, size):
                 tree.links.new(glow.outputs[0], output.inputs["Surface"])
             undo.append((tree, shader, output, target, glow))
         # One sample per pixel keeps paint edges crisp. More made a full 4096 texture take over 15 minutes.
-        scene.cycles.samples = 8 if name == "AO" else 1
+        scene.cycles.samples = 64 if name == "AO" else 1
         bpy.ops.object.bake(type="EMIT" if socket else name.upper(), margin=8)
         pixels = np.empty(side * side * 4, dtype=np.float32)
         image.pixels.foreach_get(pixels)
