@@ -1142,6 +1142,220 @@ def MossSling():
     turned(steel(None, .7, .9), (0, 2.78, -2.6), [(.03, 0), (.06, .04), (.06, .12), (.03, .16)], 10)
 
 
+def laps(name, code, pitch, worn=.3, tab=.6, deep=.012, under=0x8d8373):
+    """Siding, roof shingles or brick in level courses, drawn in the texture so a whole wall stays one face.
+
+    code: colour. pitch: height of one course in metres. worn: how much colour is gone, 0 to 1.
+    tab: patches of tone per metre along a course. deep: metres the lower edge of a course stands out. under: colour below the coat.
+    """
+    if name in Paint.made:
+        return Paint.made[name]
+    p = Paint(name)
+    step = (p.z * (1 / pitch)).op("FRACT")                   # 0 at a course's lower edge, 1 at its top
+    tone = p.noise(tab, tab, 1 / pitch, detail=2, own=False)
+    cloud = p.noise(.5, own=False, detail=7)
+    run = p.noise(7, 7, .35, own=False, detail=5)            # rain streaks
+    lost = p.noise(5, 5, 22, own=False, detail=6) * .6 + cloud * .4
+    gone = lost.ramp(.80 - worn * .5, .86 - worn * .5)
+    colour = p.gain(hue(code), .66 + tone * .42 + cloud * .26)
+    colour = p.mix(colour, p.gain(hue(under), .6 + tone * .8), gone * .8)
+    colour = p.gain(colour, 1 - run.ramp(.5, .8) * .22)
+    colour = p.gain(colour, .42 + step.ramp(1, .74) * .58)   # shadow under the course above
+    colour = p.mix(p.gain(colour, .5), colour, p.shade(.3).ramp(.2, .8))
+    return p.done(colour, .82 - (1 - gone) * .12, 1 - step + tone * .15, deep)
+
+
+def sash(x, y, z, wide, high, depth, turn=0):
+    """Framed window with two sashes standing depth metres out from a wall. x, y, z: middle, on the wall.
+    turn: degrees the wall is turned from facing +x."""
+    trim, c, s = plain(0xe8e1cf, .8, 20, .001, .4, "trim"), math.cos(math.radians(turn)), math.sin(math.radians(turn))
+
+    def bar(m, out, up, along, thick, h, w):
+        """out, up, along: from the window's middle. thick, h, w: size the same way."""
+        box(m, x + c * out - s * along, y + up, z + s * out + c * along,
+            thick if c * c > .5 else w, h, w if c * c > .5 else thick, 0)
+    bar(glass(), depth * .3, 0, 0, depth * .6, high, wide)
+    for k in (-1, 1):
+        bar(trim, depth / 2, 0, k * (wide / 2 + .06), depth, high, .13)
+        bar(trim, depth / 2, k * (high / 2 + .06), 0, depth + (.1 if k < 0 else .04), .13, wide + (.42 if k < 0 else .32))
+    bar(trim, depth * .34, 0, 0, depth * .68, .06, wide)
+    bar(trim, depth * .33, 0, 0, depth * .66, high, .035)
+
+
+def house(coat, roof, tall, porch=None, worn=.48):
+    """Village house 8 wide (north), 9 deep (east), front to +x. Origin: floor, middle. The game stretches it to each plot.
+
+    coat, roof: colours. tall: 7.2 m to the eaves with dormers for some, else 5.5. porch: canopy colour or None.
+    The windows' heights and spacing match the lit panes InletArt.Village puts in front of them.
+    """
+    w, d, h = 8.0, 9.0, 7.2 if tall else 5.5                 # width, depth, height to the eaves
+    r = w * .31                                              # rise of the gable
+    wall, trim = laps(f"wall {coat:x}", coat, .17, worn), plain(0xe8e1cf, .8, 20, .001, .4, "trim")
+    top = laps(f"roof {roof:x}", roof, .13, .12, 3, .01, 0x6d6a60)
+    iron = steel(0x2b3236, .4, .7, name="gutter")
+    for s in (-1, 1):
+        x = s * d / 2
+        mesh("gable", [at(x, 0, -w / 2), at(x, 0, w / 2), at(x, h, w / 2), at(x, h + r, 0), at(x, h, -w / 2)], [(0, 1, 2, 3, 4)], wall)
+        mesh("side", [at(-d / 2, 0, s * w / 2), at(d / 2, 0, s * w / 2), at(d / 2, h, s * w / 2), at(-d / 2, h, s * w / 2)], [(0, 1, 2, 3)], wall)
+        for k in (-1, 1):                                    # corner boards
+            box(trim, x, h / 2, k * w / 2, .2, h, .2, 0)
+    slope, out = math.degrees(math.atan2(r, w / 2)), .32     # out: how far the eaves reach
+    long_ = math.hypot(w / 2 + out, r * (w / 2 + out) / (w / 2))
+    fall = r * (w / 2 + out) / (w / 2)
+    for s in (-1, 1):
+        mid = (h + r - fall / 2 + .07, s * (w / 2 + out) / 2)
+        box(top, 0, mid[0], mid[1], d + .6, .1, long_, 0, (s * slope, "x"))
+        for x in (-1, 1):                                    # barge boards
+            box(trim, x * (d / 2 + .29), mid[0] - .13, mid[1], .06, .26, long_, 0, (s * slope, "x"))
+        rod(iron, (-d / 2 - .3, h - .2, s * (w / 2 + out + .05)), (d / 2 + .3, h - .2, s * (w / 2 + out + .05)), .07, n=6)
+        tube(iron, [(d / 2 - .25, h - .22, s * (w / 2 + out)), (d / 2 - .25, h - .5, s * (w / 2 + .1)), (d / 2 - .25, .1, s * (w / 2 + .1))], .045, 6)
+    box(top, 0, h + r + .13, 0, d + .62, .06, .34, 0)
+    brick = laps("brick", 0x9a5140, .075, .25, 8, .006, 0xb9ab98)
+    box(brick, -d * .26, h + r, 1, .74, 2, .74, 0)
+    box(brick, -d * .26, h + r + .93, 1, .9, .16, .9, 0)
+    for k in (-.17, .17):
+        turned(plain(0xa8603f, .8, 20), (-d * .26 + k, h + r + 1, 1), [(.12, 0), (.1, .32), (.13, .34), (.09, .35)], 10)
+    for y in (h * .24, h * .64):
+        for s in (-1, 1):
+            sash(d / 2, y, s * w * .26, 1.02, 1.24, .22)
+            for i in (-1, 0, 1):
+                sash(i * d * .3, y, s * w / 2, 1.0, 1.24, .12, s * 90)
+    sash(d / 2, h + .65, 0, .8, .95, .16)
+    door = wood("y", paint={0x2b7a76: 0xa8402e}.get(porch, 0x2b6662), worn=.25)
+    box(trim, d / 2 + .05, 1.16, 0, .12, 2.36, 1.42, 0)
+    box(door, d / 2 + .1, 1.08, 0, .06, 2.12, 1.06, 0)
+    for y, t in ((.55, .7), (1.05, .1)):
+        box(door, d / 2 + .14, y, 0, .03, t, .8, 0)
+    box(glass(), d / 2 + .135, 1.6, 0, .02, .74, .74, 0)
+    turned(steel(0xb08a3c, .3, .3, name="brass"), (d / 2 + .14, 1.05, .43), [(.03, 0), (.045, .04), (0, .07)], 8, "x")
+    if porch is None:
+        box(wood("z", **DECK), d / 2 + .4, .1, 0, .8, .2, 1.9, 0)
+    else:
+        reach = 1.75                                         # depth of the porch
+        for i in range(9):
+            box(wood("z", **DECK), d / 2 + .1 + i * .2, .1, 0, .19, .2, w * .91, 0)
+        box(steel(porch, .4, .9, name="canopy"), d / 2 + 1, 2.66, 0, 2.04, .07, w * .93, 0, (-9.5, "z"))
+        for i in range(18):                                  # standing seams
+            box(steel(porch, .4, .9, name="canopy"), d / 2 + 1, 2.71, (i - 8.5) * w * .0545, 2.04, .05, .03, 0, (-9.5, "z"))
+        box(trim, d / 2 + reach - .1, 2.44, 0, .1, .16, w * .91, 0)
+        for i in (-2, -1, 1, 2):
+            z = i * w * .216
+            box(trim, d / 2 + reach - .1, 1.22, z, .12, 2.42, .12, 0)
+            box(trim, d / 2 + reach - .32, 2.2, z, .5, .06, .06, 0, (40, "z"))
+        for s in (-1, 1):
+            box(trim, d / 2 + reach - .1, 1.0, s * w * .324, .09, .07, w * .216, 0)
+            box(trim, d / 2 + reach - .1, .34, s * w * .324, .06, .06, w * .216, 0)
+            for i in range(9):
+                box(trim, d / 2 + reach - .1, .67, s * w * (.24 + i * .021), .035, .62, .035, 0)
+    if tall and porch == 0x2b7a76:                           # dormers on the north slope, where the plain houses have them
+        for s in (-1, 1):
+            x, y, z = s * d * .25, h + .76, w * .28
+            box(wall, x, y, z, 1.75, 1.82, 1.85, 0)
+            sash(x, y + .1, z + .925, .9, 1.12, .12, 90)
+            box(top, x, h + 1.74, z, 2.12, .12, 2.25, 0)
+            box(trim, x, h + 1.65, z, 1.95, .08, 2.05, 0)
+
+
+CEDAR, SLATE, REDS = 0x85796a, 0x5f7078, 0x97483a            # siding colours, the same in InletArt.Village.Homes
+
+
+def HouseLowRed():
+    house(REDS, 0x465358, False, 0x2b7a76)
+
+
+def HouseLowCedar():
+    house(CEDAR, 0x334349, False, None, .7)
+
+
+def HouseLowSlate():
+    house(SLATE, 0x7f4433, False, 0x933f2e)
+
+
+def HouseLowPale():
+    house(0xb39b6c, 0x465358, False, 0x2b7a76)
+
+
+def HouseTallRed():
+    house(REDS, 0x465358, True, 0x2b7a76)
+
+
+def HouseTallCedar():
+    house(CEDAR, 0x334349, True, None, .7)
+
+
+def HouseTallSlate():
+    house(SLATE, 0x7f4433, True, 0x933f2e)
+
+
+def HouseTallPale():
+    house(0xdcd5bf, 0x465358, True, 0x2b7a76)
+
+
+def Lighthouse():
+    """Needle Point light. Origin: the water under its middle. Tower from 2 to 12 m, lantern lit at 13.2 by the game."""
+    white, iron = steel(0xe9e4d6, .2, .55, rough=.6, name="tower"), steel(0x2b3236, .35, .7, name="iron")
+    stone = laps("stone", 0x8f897c, .32, .1, 1.6, .02)
+    wide = lambda y: 2.1 - .74 * (y - 2) / 10                # radius of the tower at height y
+    turned(stone, (0, 0, 0), [(2.45, 1.6), (2.45, 2.42), (2.3, 2.5), (0, 2.5)], 32)
+    turned(white, (0, 0, 0), [(wide(2.4), 2.4)] + [q for y in (4.4, 6.4, 8.4, 10.4) for q in ((wide(y), y - .03), (wide(y) + .03, y - .02), (wide(y) + .03, y + .02), (wide(y), y + .03))]
+           + [(wide(11.6), 11.6)], 36)
+    turned(iron, (0, 0, 0), [(1.4, 11.55), (1.5, 11.75), (1.9, 12.05), (2.0, 12.08), (2.0, 12.2), (0, 12.2)], 32)
+    for i in range(16):                                      # brackets, gallery posts
+        t = i * math.tau / 16
+        c, s = math.cos(t), math.sin(t)
+        rod(iron, (1.4 * c, 11.3, 1.4 * s), (1.86 * c, 12.06, 1.86 * s), .045, n=5)
+        rod(iron, (1.9 * c, 12.2, 1.9 * s), (1.9 * c, 13.2, 1.9 * s), .03, n=6)
+    for y in (12.55, 12.88, 13.2):
+        tube(iron, [(1.9 * math.cos(i * math.tau / 32), y, 1.9 * math.sin(i * math.tau / 32)) for i in range(32)], .026 if y < 13 else .04, 6, True)
+    turned(iron, (0, 0, 0), [(1.2, 12.2), (1.2, 12.72), (0, 12.72)], 24)
+    turned(glass(), (0, 0, 0), [(1.1, 12.7), (1.1, 13.86)], 24)
+    for i in range(12):
+        t = i * math.tau / 12
+        c, s = math.cos(t), math.sin(t)
+        rod(iron, (1.19 * c, 12.7, 1.19 * s), (1.19 * c, 13.86, 1.19 * s), .028, n=5)
+    turned(iron, (0, 0, 0), [(1.2, 13.8), (1.5, 13.84), (1.5, 13.92), (1.1, 14.3), (.45, 14.68), (.2, 14.74), (.22, 14.9), (.14, 15.02), (0, 15.05)], 28)
+    rod(iron, (0, 15, 0), (0, 15.8, 0), .025, n=6)
+    for k in range(4):                                       # windows up the tower
+        t = k * math.tau / 4
+        for y in (5, 7.4, 9.8):
+            if k == 0 and y == 5:
+                continue                                     # the door is under this one
+            sash(math.cos(t) * (wide(y) - .1), y, math.sin(t) * (wide(y) - .1), .46, .82, .24, k * 90)
+    box(white, 2.0, 3.65, 0, .5, 2.3, 1.36, .02)             # door, facing the harbour
+    leaf = wood("y", paint=0xa8402e, worn=.3)
+    for i in range(5):
+        box(leaf, 2.27, 3.55, (i - 2) * .19, .05, 1.96, .185, .004)
+    for y in (2.95, 4.1):
+        box(steel(None, .7, .8), 2.305, y, -.1, .012, .06, .7, 0)
+    for i in range(3):
+        box(stone, 2.55 + i * .28, 2.4 - i * .16, 0, .3, .32, 1.5, .01)
+
+
+def LightStore():
+    """Keeper's store beside the light, 5.3 wide, 7 deep, 3.3 to the eaves, front to +x. Origin: floor, middle."""
+    wall, trim = laps("wall store", 0xa8392c, .17, .3), plain(0xe8e1cf, .8, 20, .001, .4, "trim")
+    top, w, d, h = laps("roof store", 0x7c3a2e, .13, .15, 3, .01, 0x6d6a60), 5.3, 7.0, 3.3
+    r = w * .31                                              # rise of the gable
+    for s in (-1, 1):
+        x = s * d / 2
+        mesh("gable", [at(x, 0, -w / 2), at(x, 0, w / 2), at(x, h, w / 2), at(x, h + r, 0), at(x, h, -w / 2)], [(0, 1, 2, 3, 4)], wall)
+        mesh("side", [at(-d / 2, 0, s * w / 2), at(d / 2, 0, s * w / 2), at(d / 2, h, s * w / 2), at(-d / 2, h, s * w / 2)], [(0, 1, 2, 3)], wall)
+        for k in (-1, 1):
+            box(trim, x, h / 2, k * w / 2, .17, h, .17, 0)
+        fall, slope = r * (w / 2 + .25) / (w / 2), math.degrees(math.atan2(r, w / 2))
+        box(top, 0, h + r - fall / 2 + .07, s * (w / 2 + .25) / 2, d + .5, .1, math.hypot(w / 2 + .25, fall), 0, (s * slope, "x"))
+        for x in (-1, 1):
+            box(trim, x * (d / 2 + .24), h + r - fall / 2 - .06, s * (w / 2 + .25) / 2, .05, .22, math.hypot(w / 2 + .25, fall), 0, (s * slope, "x"))
+        sash(d / 2, 2.0, s * w * .3, .72, .95, .12)
+        for i in (-1, 1):
+            sash(i * d * .25, 1.9, s * w / 2, .9, 1.0, .12, s * 90)
+    box(top, 0, h + r + .13, 0, d + .52, .06, .3, 0)
+    box(trim, d / 2 + .04, 1.18, 0, .1, 2.4, 1.56, 0)
+    for i in range(7):
+        box(wood("y", paint=0x2b6662, worn=.35), d / 2 + .09, 1.12, (i - 3) * .19, .05, 2.2, .185, 0)
+    box(laps("brick", 0x9a5140, .075, .25, 8, .006, 0xb9ab98), -d * .26, h + r, 1, .6, 1.6, .6, 0)
+
+
 BUDGET = {                                                   # texture width in the game, triangles allowed
     "QuayDeckA": (2048, 9000), "QuayDeckB": (2048, 9000), "QuayFace": (1024, 3000), "QuayPost": (1024, 3000),
     "QuayTyre": (1024, 9000), "QuayFender": (512, 2000), "QuayBollard": (1024, 5000),
@@ -1155,4 +1369,6 @@ BUDGET = {                                                   # texture width in 
     "QuayHose": (512, 9000), "QuayBuyerCounter": (1024, 7000), "QuayOutfitCounter": (1024, 9000), "QuayCoats": (1024, 9000),
     "QuayGearStand": (1024, 9000), "QuayBoatBoard": (1024, 6000), "QuayLadder": (512, 5000), "QuayGangway": (1024, 3000),
     "QuayPile": (512, 1000),
-    "BerthMarkerRed": (1024, 4000), "BerthMarkerGreen": (1024, 4000), "MossBoat": (2048, 16000), "MossSling": (1024, 9000)}
+    "BerthMarkerRed": (1024, 4000), "BerthMarkerGreen": (1024, 4000), "MossBoat": (2048, 16000), "MossSling": (1024, 9000),
+    "Lighthouse": (2048, 16000), "LightStore": (1024, 3000),
+    **{f"House{size}{coat}": (1024, 6000) for size in ("Low", "Tall") for coat in ("Red", "Cedar", "Slate", "Pale")}}

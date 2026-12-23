@@ -19,6 +19,10 @@ namespace Minnow.Editor
         const float Plank=Quayside.Top;                   // Top of the decking above the water.
         const float Wall=-17.45f,Floor=.64f;              // Front of the pack house, and its floor above the water.
 
+        // Stands a detailed model on a part. part: its number. x, y, z: metres from its pivot. yaw: degrees. size: stretch.
+        void Put(int part,string name,float x,float y,float z,float yaw=0,V size=default)=>
+            Parts[part].Models.Add(new Model(name,P(x,y,z),yaw,size==default?V.One:size));
+
         // Simple rubber fenders and bollards, for the far version.
         void Fenders()
         {
@@ -33,8 +37,6 @@ namespace Minnow.Editor
         // Each argument is a part number: the pack house, its shutter, the quay, the crane's hook and the empty fish boxes.
         void Quay(int house,int door,int dock,int hook,int[] stacks)
         {
-            void Put(int part,string name,float x,float y,float z,float yaw=0,V size=default)=>
-                Parts[part].Models.Add(new Model(name,P(x,y,z),yaw,size==default?V.One:size));
             void D(string name,float x,float y,float z,float yaw=0,V size=default)=>Put(dock,name,x,y,z,yaw,size);
 
             for(int i=0;i<10;i++)                         // Decking. Two bays turned both ways give four looks.
