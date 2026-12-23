@@ -31,8 +31,17 @@ namespace Minnow
         public IEnumerator EveryPair()=>Run(true);
         [UnityTest,Timeout(540000)]
         public IEnumerator Closer()=>Run(false);  // Legs in a crouch, a closed mouth looking down, and raised arms.
+        // Runs after a failure too, so later tests don't keep the fixed frame rate.
+        [TearDown]
+        public void Restore()
+        {
+            Time.captureDeltaTime=0;
+            if(cam)cam.targetTexture=null;
+            if(rt){rt.Release();rt=null;}
+        }
         IEnumerator Run(bool pairs)
         {
+            hold=-1;aim=0;far=6.4f;found.Clear();log.Clear();cell=sheets=0; // Both tests share this object.
             if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)Assert.Ignore("Needs a graphics device.");
             const string Scene="Assets/MinnowGenerated/CrewFit.unity";
             if(!File.Exists(Scene))Assert.Ignore("Run Minnow.Editor.CrewFitScene.Make first."); // Ten minutes of pictures, so a full test run leaves it out unless asked.
@@ -87,7 +96,6 @@ namespace Minnow
             log.AppendLine("\nVisible cuts by pair: looks with any, total, most in one look, where that was");
             foreach(var f in found.OrderByDescending(f=>f.Value.most))log.AppendLine($"{f.Key}\t{f.Value.looks}\t{f.Value.cuts}\t{f.Value.most}\t{f.Value.where}");
             File.WriteAllText(Path.Combine(folder,"fit.txt"),log.ToString());
-            Time.captureDeltaTime=0;cam.targetTexture=null;rt.Release();
         }
 
         // Looks chosen so every item meets every item of every other slot. Body and outfit count as one slot of twelve.
