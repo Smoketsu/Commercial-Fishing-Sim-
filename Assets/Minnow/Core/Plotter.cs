@@ -217,6 +217,8 @@ namespace Minnow
             Line(x,y+r,x-r,y,color,0,1);Line(x-r,y,x,y-r,color,0,1);
         }
         public JobSpot? Goal;  // The ground the crew's job names. Null in a practice.
+        public Sightings Birds; // Flocks that the lookouts found.
+        public int BirdTick;    // Host tick now, for their age.
         void Route(Frame hull,PlotState state)
         {
             Follow();
@@ -243,6 +245,18 @@ namespace Minnow
                 {
                     Line(x,y,East(hit),North(hit),Amber,4,1);Diamond(East(hit),North(hit),8,Amber);
                 }
+            }
+            for(int i=0;i<3;i++)
+            {
+                if(!Birds.At(i).Fresh(BirdTick))continue;
+                int x=East(Birds.At(i).Point),y=North(Birds.At(i).Point); // Middle of the flock, drawn as three gulls.
+                for(int k=-1;k<=1;k++)
+                    for(int side=-1;side<=1;side+=2)
+                    {
+                        int gx=x+k*13,gy=y-(k==0?9:0); // The body of this gull.
+                        Line(gx,gy,gx+side*4,gy-4,Hot,0,2);Line(gx+side*4,gy-4,gx+side*8,gy-1,Hot,0,2);
+                    }
+                Text("BIRDS",x,y+12,13,Hot,60,true);
             }
             var route=state.Route;
             V last=boat;

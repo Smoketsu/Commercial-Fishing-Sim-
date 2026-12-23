@@ -286,6 +286,20 @@ namespace Minnow
             if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
                 SeaTrial.Active.ReadVices(image);
         }
+        // A lookout clicked on birds. epoch: trial the player sees.
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void SpotRpc(int epoch,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.HandleSpot(Key,epoch);
+        }
+        // Flocks on the chart, at each change and once a second. Each one is complete.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void LookoutRpc(LookoutImage image,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadLookout(image);
+        }
         // The rescue launch, ten times a second while she is out. Each one is complete, so a lost one needs no repair.
         [Rpc(SendTo.NotServer,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
         public void TowRpc(TowImage image,RpcParams info=default)
