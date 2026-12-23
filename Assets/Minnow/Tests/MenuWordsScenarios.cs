@@ -15,6 +15,8 @@ namespace Minnow
                 {
                     var parts=PromptLine.Read(line);
                     Check(parts.Count==1 && parts[0].Keys.Length>0,"no key in: "+line);
+                    // The page has room for about 24 letters on a line.
+                    Check((parts[0].Before==""?0:parts[0].Before.Length+2)+parts[0].Words.Length<=24,"too long: "+line);
                 }
                 Check(groups.Select(g=>g.Title).Distinct().Count()==groups.Count,"a group twice");
             }

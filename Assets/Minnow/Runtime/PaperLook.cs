@@ -34,7 +34,7 @@ namespace Minnow
                 types[i]=new GUIStyle{font=font,richText=false,clipping=TextClipping.Overflow};
             }
             field=new GUIStyle(types[0]){alignment=TextAnchor.MiddleCenter,clipping=TextClipping.Clip};
-            field.normal.textColor=field.hover.textColor=field.focused.textColor=Ink.gamma;
+            field.normal.textColor=field.hover.textColor=field.focused.textColor=MenuLook.Lettering(Ink);
             // size: width of the picture, pixels. alpha: how solid each pixel is, from its place.
             Texture2D Draw(int size,Func<float,float,float> alpha)
             {
@@ -56,8 +56,7 @@ namespace Minnow
         static void Write(GUIStyle style,Rect at,string text,int size,Color c,TextAnchor side,bool wrap)
         {
             if(Event.current.type!=EventType.Repaint)return;
-            // The release build shows words darker than their colour, as if it were a linear one. gamma undoes that.
-            style.fontSize=size;style.normal.textColor=c.gamma;style.alignment=side;style.wordWrap=wrap;
+            style.fontSize=size;style.normal.textColor=MenuLook.Lettering(c);style.alignment=side;style.wordWrap=wrap;
             GUI.Label(at,text,style);
         }
         /// <summary>Words on one line. They shrink when there is not enough room.</summary>

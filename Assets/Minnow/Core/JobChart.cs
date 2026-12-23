@@ -78,6 +78,16 @@ namespace Minnow
 
         /// <summary>Where a world position is on the page, page units from the top left.</summary>
         public (float X,float Y) At(V p)=>(Wide/2+(p.X-middle.X)*Zoom,High/2-(p.Z-middle.Z)*Zoom);
+        /// <summary>Whether a boat can go straight from the dock to a place with room on both sides.</summary>
+        public bool Straight(V to)
+        {
+            float far=Inlet.Range(Harbor.Berth,to); // Length of the course, metres.
+            var side=(to-Harbor.Berth)/far*10;     // Ten metres along the course. Turned, it is the room a boat needs beside her.
+            side=new V(-side.Z,0,side.X);
+            for(float d=20;d<far;d+=4)             // Leaves out the berth itself.
+                for(int i=-1;i<=1;i++)if(depth(V.Lerp(Harbor.Berth,to,d/far)+i*side)<3)return false;
+            return true;
+        }
         V World(float x,float y)=>new V(middle.X+(x-Wide/2)/Zoom,0,middle.Z-(y-High/2)/Zoom);
 
         /// <summary>
