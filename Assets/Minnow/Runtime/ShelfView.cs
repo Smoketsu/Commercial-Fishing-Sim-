@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
@@ -13,16 +14,28 @@ namespace Minnow
         // Both are null in scenes generated before there were any. Without scans the rock is plain.
         public static ShelfView Visit(Material[] surfaces,TextAsset scans)
         {
+            Prepare(scans);var art=drawing.Result;drawing=null; // Waits here if nobody asked early enough.
             var view=new GameObject("White Shelf").AddComponent<ShelfView>();
-            float[] shapes=null; // The scans as numbers.
-            if(scans){var raw=scans.bytes;shapes=new float[raw.Length/4];System.Buffer.BlockCopy(raw,0,shapes,0,shapes.Length*4);}
-            view.Build(surfaces,shapes);
+            view.Build(art,surfaces);
             return view;
         }
-        void Build(Material[] surfaces,float[] shapes)
+        static Task<WhiteShelfArt> drawing; // The scenery being worked out on another thread. Null until asked for, and again once it is built.
+        // Starts working the scenery out, which takes about two seconds, so a crew likely to come here does not wait for it. Safe to call again.
+        // scans: as in Visit.
+        public static void Prepare(TextAsset scans)
+        {
+            if(drawing!=null)return;
+            byte[] raw=scans?scans.bytes:null; // Unity's own objects can only be read on this thread.
+            drawing=Task.Run(()=>
+            {
+                float[] shapes=raw==null?null:new float[raw.Length/4]; // The scans as numbers.
+                if(raw!=null)System.Buffer.BlockCopy(raw,0,shapes,0,shapes.Length*4);
+                return new WhiteShelfArt(shapes);
+            });
+        }
+        void Build(WhiteShelfArt art,Material[] surfaces)
         {
             Paint(WhiteShelfArt.Lamp);
-            var art=new WhiteShelfArt(shapes);
             foreach(var piece in art.Pieces)
             {
                 bool scan=piece.Surface==WhiteShelfArt.Scan;

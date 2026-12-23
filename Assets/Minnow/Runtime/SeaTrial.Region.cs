@@ -15,6 +15,13 @@ namespace Minnow
         RegionId coastOf;               // Region that coast was built for. Gull Inlet when there is none.
         // Where the boat is. Between trips every company lies in Gull Inlet, whose quay has the shops. b: the company.
         static RegionId Waters(Company b)=>b.Stage==TripStage.Sailing?b.Contract.Region:RegionId.GullInlet;
+        // The crew may be on its way to this region, so have its coast ready. Does nothing for a coast that is quick to build or already there.
+        void Expect(RegionId region)
+        {
+            if(region==RegionId.IceStrait)ExpectIceCoast();
+            else if(region==RegionId.NeedleSound && !needle)NeedleView.Prepare();
+            else if(region==RegionId.WhiteShelf && !shelf)ShelfView.Prepare(shelfScans);
+        }
         // Called every frame. Gull Inlet is part of the scene and hides itself in InletView.
         void ShowRegion()
         {

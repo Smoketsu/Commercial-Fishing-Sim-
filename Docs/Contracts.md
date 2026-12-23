@@ -114,7 +114,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `NeedleArt.Rim` | NeedleArt.cs | A needle's outline for its wall |
 | `SeaTrial.needleSurfaces` | SeaTrial.Region.cs | The baked materials, in the order of `NeedleArt.Surfaces` |
 | `NeedleView.Visit` | NeedleView.cs | Builds the coast in the game, with walls that stop boats and swimmers |
-| `SeaTrial.needle` | SeaTrial.Region.cs | Needle Sound's coast once it is built. Hidden between trips and shown again, so only the first trip there waits for the meshes |
+| `SeaTrial.needle` | SeaTrial.Region.cs | Needle Sound's coast once it is built. Hidden between trips and shown again, so only the first trip there builds the meshes |
 | `CoastView.Paint`, `Part`, `Shape`, `Wall` | CoastView.cs | What both coasts share: lamp and plain materials, one piece of scenery, a mesh from triangle corners, and an unseen wall round an outline |
 | `WhiteShelfArt.Pieces` | WhiteShelfArt.cs | Scenery meshes, as in `NeedleArt.Pieces`. Scanned rock also has `Cover`, the snow on each corner from 0 to 1 |
 | `WhiteShelfArt.Surfaces`, `Scan`, `Maps`, `Lamp` | WhiteShelfArt.cs, WhiteShelfScans.cs | Names of the 29 generated surfaces, the name of the scanned rock's, the maker of one surface's three maps, and the colour that glows |
@@ -127,6 +127,8 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `WhiteShelfArt.Maps.Ripple` | WhiteShelfArt.cs | Height of the wind ripples in every snow surface, as a part of the full field |
 | `ShelfSurfaceBake.Shade` | ShelfSurfaceBake.cs | Tint of all snow, set for the game's midday sun |
 | `ShelfSurfaceBake.SnowWidth` | ShelfSurfaceBake.cs | Width of one repeat of the snow on scanned rock, metres |
+| `NeedleView.Prepare`, `ShelfView.Prepare`, `drawing` | NeedleView.cs, ShelfView.cs | Starts working the scenery out on another thread, and that work until the coast is built |
+| `SeaTrial.Expect` | SeaTrial.Region.cs | Calls `Prepare` for a region on the desk or in the contract, unless its coast is already there |
 | `SeaTrial.shelf` | SeaTrial.Region.cs | The White Shelf's coast once it is built, kept like `needle` |
 | `SeaTrial.coast`, `coastOf` | SeaTrial.Region.cs | The coast on show, and the region it was built for |
 | `Commercial.KitFor` | Commercial.cs | The kit for a contract's fish, or the captain's last pick |
