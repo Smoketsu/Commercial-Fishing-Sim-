@@ -1,5 +1,7 @@
 # Sharks at the net
 
+Sharks also come on some [squid](Squid.md) nights. There they foul lines instead of taking fish, and leave when the lamps go out. The rest of this page is about the net.
+
 Sharks are the game's first threat. They follow a net that stays in the water and take fish out of it, one at a time. They never touch the boat, the crew or fish already aboard, and nobody is paid for dealing with them.
 
 **Where they appear:** on every day of a Bell Bank herring contract whose offer says **Sharks reported**, when Tin Minnow sails with the net. About half of the Bell Bank offers for her net say so. Contract one never has them. The host of a test company can also call them with **Sharks** in the [test menu](Test-Menu.md) at sea.

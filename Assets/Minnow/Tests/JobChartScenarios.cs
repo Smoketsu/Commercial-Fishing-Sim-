@@ -26,12 +26,12 @@ namespace Minnow
                         // How the generator writes the target must not move the ground.
                         Check(JobChart.Pick(new Contract(place.Id,fish,days,0,sky,ThreatKind.None)).Value.Point==spot.Point,"target moved "+tag);
                         if(fish==MarketFish.KingCrab){Check(CrabGround.All.Any(g=>g.Point==spot.Point),"crab ground");continue;}
-                        var kind=fish==MarketFish.Shrimp?ShrimpGround.Kind:fish==MarketFish.Mackerel?StockKind.Mackerel:fish==MarketFish.Herring?StockKind.Herring:fish==MarketFish.Cod?StockKind.Cod:StockKind.Halibut;
+                        var kind=fish==MarketFish.Squid?SquidGround.Kind:fish==MarketFish.Shrimp?ShrimpGround.Kind:fish==MarketFish.Mackerel?StockKind.Mackerel:fish==MarketFish.Herring?StockKind.Herring:fish==MarketFish.Cod?StockKind.Cod:StockKind.Halibut;
                         const int days20=20; // Real days to count over.
                         float near=0;        // Fish of that kind within 60 m of the ground, all days together.
                         for(int seed=0;seed<days20;seed++)
                         {
-                            var sea=place.Id!=RegionId.GullInlet?Region.Water.Open(seed):fish==MarketFish.Herring?Population.WithHerring(seed):fish==MarketFish.Shrimp?new Population(seed).WithShrimp():new Population(seed,true);
+                            var sea=place.Id!=RegionId.GullInlet?Region.Water.Open(seed):fish==MarketFish.Herring?Population.WithHerring(seed):fish==MarketFish.Shrimp?new Population(seed).WithShrimp():fish==MarketFish.Squid?new Population(seed).WithSquid():new Population(seed,true);
                             near+=sea.Groups.Skip(1).Where(s=>s.Species==kind && Inlet.Range(s.Center,spot.Point)<60).Sum(s=>s.Stock);
                         }
                         near/=days20;

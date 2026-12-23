@@ -107,6 +107,7 @@ namespace Minnow
                     }
                     if(NetAboard && !rescue && !sealing)hint=NetHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=HaulHint(self,hint);
+                    if(dock==null && !rescue && !sealing)hint=SquidHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=LineHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=ShipHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=IceHint(self,hint);
@@ -124,7 +125,7 @@ namespace Minnow
                     {if(Powered && nearStation>=0)BoardHud(w,h);else WorkHud(self,w,h);}
                 }
                 if(NetAboard){NetHud(self,w,rescue,summary);HaulHud(w,summary);}
-                LineHud(w,summary);
+                LineHud(w,summary);SquidHud(w,summary);
                 if(!summary){if(Deck.Big)ShipHud(w,h);IceHud(w);}
                 if(showGauges)DrawGauges(w,h);
                 if(sonar)DrawSonar(w,h);

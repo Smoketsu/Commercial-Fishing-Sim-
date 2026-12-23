@@ -22,7 +22,7 @@ namespace Minnow
         float cutUntil;               // Unscaled time in seconds until which the cut keys stay armed.
 
         // The kit fitted to Tin Minnow's port rail, as this player knows it.
-        RailKit Rigged=>Deck.Big?RailKit.Drum:netPractice?RailKit.Net:linePractice?RailKit.Longline:Fitting(board,board?.Rail??RailKit.None);
+        RailKit Rigged=>Deck.Big?RailKit.Drum:netPractice?RailKit.Net:linePractice?RailKit.Longline:squidPractice?RailKit.Squid:Fitting(board,board?.Rail??RailKit.None);
         // choice: the captain's pick, used only when the company owns both kits. Neither kit fits a bigger boat.
         static RailKit Fitting(Company b,RailKit choice)=>b?.Trade!=null && b.Stage==TripStage.Sailing ? b.Trade.Fit(choice) : RailKit.None;
         Set Rope=>Rigged==RailKit.Longline && lineSeen.Sea==latest.Epoch ? lineSeen.Line : null;
@@ -51,16 +51,16 @@ namespace Minnow
         // boat: the boat to practise with. Drum means that she is a bigger one with her own gear.
         void ConfigureRig(RailKit rig,bool catching,Boat boat=Boat.TinMinnow)
         {
-            RemoveNet();RemoveLine();RemoveHeron();RemoveIce();
+            RemoveNet();RemoveLine();RemoveSquid();RemoveHeron();RemoveIce();
             practiceBoat=boat;
             FitBoat(BoatFor(company?.Book,railChoice));
             sim.Reset(); // Clears a port test weight left by an earlier session, which would block the kit.
             net.NetworkConfig.ProtocolVersion=rig switch{
-                RailKit.Net=>catching?NetFishingProtocol:NetPracticeProtocol,RailKit.Longline=>LinePracticeProtocol,
+                RailKit.Net=>catching?NetFishingProtocol:NetPracticeProtocol,RailKit.Longline=>LinePracticeProtocol,RailKit.Squid=>SquidPracticeProtocol,
                 RailKit.Drum=>boat==Boat.Northbound?NorthboundPracticeProtocol:HeronPracticeProtocol,_=>testRequest?TestProtocol:Protocol};
             StartIce();
-            netPractice=rig==RailKit.Net;linePractice=rig==RailKit.Longline;
-            sim.FitNet(netPractice,catching);sim.FitLine(linePractice);
+            netPractice=rig==RailKit.Net;linePractice=rig==RailKit.Longline;squidPractice=rig==RailKit.Squid;
+            sim.FitNet(netPractice,catching);sim.FitLine(linePractice);sim.FitSquid(squidPractice);
         }
 
         // Host, before the crew and stock clocks move on. Puts finished boxes in the company's books.

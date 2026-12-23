@@ -21,6 +21,7 @@ namespace Minnow
             }
             Check(worked.Contains((Boat.BlueHeron,RegionId.IceStrait,MarketFish.Herring)),"never worked in Ice Strait, only "+string.Join(" ",worked));
             Check(worked.Contains((Boat.BlueHeron,RegionId.GullInlet,MarketFish.Shrimp)),"never went shrimping, only "+string.Join(" ",worked));
+            Check(worked.Contains((Boat.TinMinnow,RegionId.GullInlet,MarketFish.Squid)),"never jigged for squid, only "+string.Join(" ",worked));
         }
         sealed class CareerRun : IDisposable
         {
@@ -158,7 +159,14 @@ namespace Minnow
                     while(Harbor.DayTicks-P.Left<w.Fishing.Hold.Clock)Check(!P.Tick(w.Fishing),"the day ran out"); // Same clock as the boat.
                     return P.TransferCargo(P.Book.Generation,P.HoldRevision,ref w.Fishing,box);
                 }
-                if(boat==Boat.TinMinnow)
+                if(boat==Boat.TinMinnow && fish==MarketFish.Squid)
+                {
+                    var b=new SquidBoat(4,seed);w=b.W;b.Stand(0,SquidRig.BoxFeet); // One on the lamps, three jigging.
+                    var crew=new[]{LampHand(1),Jigger(1,3),Jigger(2,4),Jigger(3,5)};
+                    b.Script=x=>{foreach(var hand in crew)hand(x);};
+                    b.Until(()=>b.Rig.Iced>=SquidRig.BoxHolds,12000,"squid iced");b.Rig.Stow(Commit,true);
+                }
+                else if(boat==Boat.TinMinnow)
                 {
                     var b=new NetBoat(seed){Script=new NetCrew()};w=b.W;
                     b.Until(()=>b.Script.Done,12000,"net set");b.Kit.Stow(Commit,true);
