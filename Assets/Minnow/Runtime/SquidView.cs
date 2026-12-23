@@ -25,6 +25,7 @@ namespace Minnow
         readonly Transform[] boxes=new Transform[SquidRig.MaxBoxes]; // Closed boxes on the deck pads.
         readonly List<Transform> near=new List<Transform>(),far=new List<Transform>(); // Reused squid models: detailed for this player's own, light for all others.
         readonly List<Material> paints=new List<Material>();  // Destroyed with the view.
+        bool started;                       // The drums have been set to their lines once.
         int usedNear,usedFar;               // Models of each list placed this frame.
         float lean;                         // Lean on screen, eased toward the real one. -1 left, 1 right.
 
@@ -127,7 +128,8 @@ namespace Minnow
             {
                 var l=s.Lines[n];var socket=Deck.Socket(n).U();float side=Mathf.Sign(socket.x);
                 // The line runs off the bottom of the drum, so hauling in turns it forward about its own X.
-                wound[n]=Mathf.MoveTowards(wound[n],-360*TurnsPerMetre*l.Depth,1080*Time.deltaTime);
+                float turn=-360*TurnsPerMetre*l.Depth; // Where the drum belongs. A line that was cut or let go puts it there at once.
+                wound[n]=!started || l.Phase is JigPhase.Free or JigPhase.Rerig?turn:Mathf.MoveTowards(wound[n],turn,3240*Time.deltaTime);
                 drums[n].localRotation=Quaternion.Euler(wound[n],0,0)*rest[n];
                 bool wet=l.Depth>.05f || l.Phase==JigPhase.Tangle || l.Phase==JigPhase.Rail; // The line hangs over the side.
                 if(lines[n].gameObject.activeSelf!=wet){lines[n].gameObject.SetActive(wet);jigs[n].gameObject.SetActive(wet);}
@@ -153,6 +155,7 @@ namespace Minnow
                     t.localScale=Vector3.one*.6f; // Stiff 36 cm squid would stick out through the sides.
                 }
             }
+            started=true;
             for(int seat=0;seat<6;seat++)
             {
                 var who=world.At(seat);                   // Crew member who may be carrying squid.
