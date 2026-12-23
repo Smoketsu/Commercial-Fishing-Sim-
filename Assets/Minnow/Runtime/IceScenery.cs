@@ -82,11 +82,9 @@ namespace Minnow
                 var solid=at.gameObject.AddComponent<CapsuleCollider>();
                 solid.radius=b.Radius*.93f;solid.height=2*b.Radius+20; // The straight part covers the waterline.
             }
-            for(int i=0;i<3;i++) // Light from the pier's lamps.
-            {
-                var lamp=NetRigView.Group(root,"Pier lamp",At(148+28*i,307.6f,6.1f)).gameObject.AddComponent<Light>();
-                lamp.type=LightType.Point;lamp.color=new Color(1,.68f,.34f);lamp.intensity=780;lamp.range=14;lamp.shadows=LightShadows.None;
-            }
+            // Real light under IceArt's three yard lamps. lamp: chart metres east and north, straight under the lantern.
+            foreach(var lamp in new[]{new Vector2(211.55f,285.1f),new Vector2(190.3f,314.9f),new Vector2(158.2f,285.08f)})
+                Floodlight.Hang(root,At(lamp.x,lamp.y,5.3f),At(lamp.x,lamp.y,.65f),Floodlight.DockLux);
         }
         // points: three a triangle, in the parent's space.
         MeshFilter Skin(string name,Transform parent,Vector3[] points,Material paint)

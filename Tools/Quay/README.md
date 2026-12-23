@@ -1,0 +1,23 @@
+# The Gull Inlet quay's models
+
+`models.py` has one function for each model on the quay, and `kit.py` has the shapes and surfaces they share. They are written by hand, with no Astra request, and use the same baking, file layout and import settings as `Tools/Astra`.
+
+```
+python Tools/Quay/build.py D:/quay-full QuayPost        # one model, about 1 to 4 minutes
+python Tools/Quay/build.py D:/quay-full                 # all of them
+python Tools/Quay/metas.py QuayPost                     # Unity's settings for a new model, with new ids
+```
+
+`D:/quay-full` holds the full-size bakes and stays out of git. Setup is in `Tools/Astra/README.md`. After a change, generate Sea Trial again.
+
+## Where things are
+
+| What | Where |
+| --- | --- |
+| Texture width and most triangles for each model | `BUDGET` at the end of `models.py` |
+| Where each model stands | `Assets/Minnow/Editor/InletArt.Quay.cs` |
+| Solid blocks people walk into | `Quayside.Props`. Models fill these sizes, so change both together |
+| Distance at which the models appear | `InletView.Near`, 70 m. Farther away, and with low detail on, the old simple shapes show |
+| Yard lights | `InletBuilder.Lamps`. They are on when the lamps glow, in the evening and in storms |
+
+Shapes use Unity's axes: x east toward the water, y up, z north. The comment under each function says where its origin is.

@@ -212,6 +212,8 @@ namespace Minnow
                     shown=step;
                     // Loose fish from above the stern, where nobody stands in the way.
                     if(step is "Fish on deck" or "Last fish")yield return DrillPicture(step,new Vector3(1.5f,3.8f,.2f),new Vector3(0,0,4),step=="Last fish"?Late:null);
+                    // The hanging bag from below, 1 m above the deck and to port of whoever waits to untie it.
+                    else if(step=="Coming aboard")yield return DrillPicture(step,new Vector3(-.6f,1,3.6f),new Vector3(1.45f,1.9f,1.4f));
                     else{yield return new WaitForSecondsRealtime(.7f);yield return DrillPicture(step);}
                 }
                 yield return null;

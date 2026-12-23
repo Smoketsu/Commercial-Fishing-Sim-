@@ -212,6 +212,10 @@ namespace Minnow
                 Assert.That(Region.Now.Id,Is.EqualTo(RegionId.NeedleSound));
                 var coast=GameObject.Find("Needle Sound");
                 Assert.That(coast,Is.Not.Null,"her coast is there");
+                Assert.That(coast.GetComponentsInChildren<Light>().Length,Is.GreaterThan(5),"her quay is lit");
+                var floods=GameObject.Find("Deck floods"); // Both deck lamps of the boat.
+                Assert.That(floods,Is.Not.Null,"deck lights are on from the start");
+                Assert.That(floods.GetComponentsInChildren<Light>(true),Has.Length.EqualTo(2).And.All.Matches<Light>(l=>l.isActiveAndEnabled),"and both lamps shine");
                 Assert.That(((Watch)Field("sim").GetValue(trial)).Fitted,Is.EqualTo(RailKit.Longline));
                 Assert.That(Vector3.Distance(trial.vessel.body.position,Harbor.Berth.U()),Is.LessThan(8),"afloat at the quay");
                 var needle=NeedleSound.Map.Stacks[0];
@@ -231,6 +235,115 @@ namespace Minnow
             {
                 Region.Use(RegionId.GullInlet);
                 bell.Open=true;
+                foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
+            }
+        }
+        // The same for the White Shelf, which only the Northbound sails to. The region is still closed, so the test opens it for a moment.
+        [UnityTest]
+        public IEnumerator SailsToWhiteShelf()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            if(!trial.view.northbound)Assert.Ignore("Generate the walkable Northbound first, then Sea Trial.");
+            var kit=Resources.Load<CoastSurfaces>(CoastSurfaces.Folder+RegionId.WhiteShelf); // Her textures.
+            Assert.That(kit && kit.scans && kit.materials.Length==WhiteShelfArt.Surfaces.Length+1,Is.True,"generate Sea Trial again");
+            string slot="qa"+System.Guid.NewGuid().ToString("N").Substring(0,14); // Throwaway save name.
+            string path=Path.Combine(Application.persistentDataPath,"Payday-Test","company-"+slot+".bin");
+            var open=System.Array.ConvertAll(Region.All,r=>r.Open); // As the game has them.
+            void Restore(){for(int i=0;i<open.Length;i++)Region.All[i].Open=open[i];}
+            try
+            {
+                foreach(var r in Region.All)r.Open=r.Id==RegionId.WhiteShelf || r.Id==RegionId.GullInlet; // Few enough that every desk offers it.
+                Field("slotName").SetValue(trial,slot);
+                trial.HostTestSession();
+                yield return new WaitForSecondsRealtime(2);
+                var company=(Payday)Field("company").GetValue(trial);
+                Assert.That(company.TestGear(Installation.Northbound,true) && company.TestDay(5,1),Is.True);
+                yield return new WaitForSecondsRealtime(.5f);
+                int offer=System.Array.FindIndex(company.Book.Offers(),c=>c.Region==RegionId.WhiteShelf);
+                Assert.That(offer,Is.Not.Negative,"a company with the Northbound is offered the White Shelf");
+                trial.PortRequest(1,new PortOrder{Action=PortAction.Depart,Revision=company.Book.Revision,Seat=offer});
+                Restore();
+                yield return new WaitForSecondsRealtime(4);
+                Assert.That(Region.Now.Id,Is.EqualTo(RegionId.WhiteShelf));
+                Assert.That(Deck.Boat,Is.EqualTo(Boat.Northbound));
+                var coast=GameObject.Find("White Shelf");
+                Assert.That(coast,Is.Not.Null,"her coast is there");
+                Assert.That(coast.GetComponentsInChildren<Light>().Length,Is.EqualTo(4),"one light for each mast");
+                var rock=kit.materials[WhiteShelfArt.Surfaces.Length];
+                Assert.That(System.Array.Exists(coast.GetComponentsInChildren<MeshRenderer>(),r=>r.sharedMaterial==rock),Is.True,"scanned rock");
+                Assert.That(rock.shader.name,Is.EqualTo("HDRP/LayeredLit"));
+                foreach(string word in new[]{"_LAYER_MASK_VERTEX_COLOR_ADD","_DENSITY_MODE","_LAYER_MAPPING_PLANAR1","_DETAIL_MAP0"})
+                    Assert.That(rock.IsKeywordEnabled(word),Is.True,word); // Snow by corner, its crisp edge, snow from above, and the grain.
+                Assert.That(Vector3.Distance(trial.vessel.body.position,Harbor.Berth.U()),Is.LessThan(12),"afloat at the quay");
+                var stack=WhiteShelf.Map.Stacks[0];
+                trial.vessel.body.rotation=Quaternion.identity;trial.vessel.body.angularVelocity=Vector3.zero;
+                trial.vessel.body.position=(stack.Point-System.Numerics.Vector3.UnitZ*(stack.Radius+30)).U()+Vector3.up*trial.vessel.FloatHeight;
+                trial.vessel.body.linearVelocity=new Vector3(0,0,5); // Straight at the tallest rock, metres a second.
+                yield return new WaitForSecondsRealtime(5);
+                Assert.That(WhiteShelf.Map.Clearance(trial.vessel.Pose.Origin),Is.GreaterThan(0),"stopped short of the rock");
+                trial.net.Shutdown();
+                yield return new WaitForSecondsRealtime(1);
+                Assert.That(GameObject.Find("White Shelf"),Is.Null);
+                Region.Use(RegionId.WhiteShelf);
+                yield return null;yield return null;
+                Assert.That(GameObject.Find("White Shelf"),Is.SameAs(coast),"shown again, not built again");
+            }
+            finally
+            {
+                Region.Use(RegionId.GullInlet);
+                Restore();
+                foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
+            }
+        }
+        // The Sounding is closed in the game, so the test opens it for one signature.
+        [UnityTest]
+        public IEnumerator SailsToTheSounding()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            string slot="qa"+System.Guid.NewGuid().ToString("N").Substring(0,14); // Throwaway save name.
+            string path=Path.Combine(Application.persistentDataPath,"Payday-Test","company-"+slot+".bin");
+            var open=System.Array.ConvertAll(Region.All,r=>r.Open); // Which regions were open before.
+            float sight=Camera.main.farClipPlane;                    // How far the camera sees at home, metres.
+            try
+            {
+                foreach(var r in Region.All)r.Open=r.Id==RegionId.TheSounding || r.Id==RegionId.GullInlet; // So every desk offers it.
+                Field("slotName").SetValue(trial,slot);
+                trial.HostTestSession();
+                yield return new WaitForSecondsRealtime(2);
+                var company=(Payday)Field("company").GetValue(trial);
+                Assert.That(company.TestGear(Installation.LineKit,true) && company.TestDay(6,1),Is.True);
+                int offer=System.Array.FindIndex(company.Book.Offers(),c=>c.Region==RegionId.TheSounding);
+                Assert.That(offer,Is.Not.Negative,"a company in contract six is offered The Sounding");
+                yield return new WaitForSecondsRealtime(4); // The coast is worked out in the background meanwhile.
+                float before=Time.realtimeSinceStartup; // Seconds.
+                trial.PortRequest(1,new PortOrder{Action=PortAction.Depart,Revision=company.Book.Revision,Seat=offer});
+                yield return null;yield return null;
+                Debug.Log($"[SOUNDING] departure took {Time.realtimeSinceStartup-before:0.00} s");
+                yield return new WaitForSecondsRealtime(2);
+                Assert.That(Region.Now.Id,Is.EqualTo(RegionId.TheSounding));
+                var coast=GameObject.Find("The Sounding");
+                Assert.That(coast,Is.Not.Null,"her coast is there");
+                var kit=Resources.Load<CoastSurfaces>(CoastSurfaces.Folder+RegionId.TheSounding); // Her textures.
+                Assert.That(kit && System.Array.Exists(coast.GetComponentsInChildren<MeshRenderer>(true),r=>r.sharedMaterial==kit.materials[0]),Is.True,"painted. If not, generate Sea Trial again");
+                Assert.That(Camera.main.farClipPlane,Is.EqualTo(SoundingView.Sight),"the mountains are in sight");
+                Assert.That(Vector3.Distance(trial.vessel.body.position,Harbor.Berth.U()),Is.LessThan(8),"afloat at the dock");
+                var arm=ChartedWater.P(560,420); // Open water beside the outer rock arm.
+                trial.vessel.body.rotation=Quaternion.identity;
+                trial.vessel.body.position=arm.U()+Vector3.up*.8f;
+                trial.vessel.body.linearVelocity=new Vector3(0,0,5); // Straight at the rock, metres a second.
+                yield return new WaitForSecondsRealtime(20);
+                Assert.That(SoundingMap.Map.Clearance(trial.vessel.Pose.Origin),Is.GreaterThan(0),"stopped short of the rock");
+                trial.net.Shutdown();
+                yield return new WaitForSecondsRealtime(1);
+                Assert.That(GameObject.Find("The Sounding"),Is.Null);
+                Assert.That(Camera.main.farClipPlane,Is.EqualTo(sight),"sees as far as before");
+            }
+            finally
+            {
+                Region.Use(RegionId.GullInlet);
+                for(int i=0;i<open.Length;i++)Region.All[i].Open=open[i];
                 foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
             }
         }

@@ -260,13 +260,25 @@ namespace Minnow
             light=next;tint=color;
             ShowLight();
         }
+        float clear=1; // How many times farther than usual one sees in good weather.
+        public void Clear(float times)
+        {
+            if(clear==times)return;
+            clear=times;
+            if(sun && sky && Weather>=0)ShowLight(); // Below 0, no weather has been set yet.
+        }
         void ShowLight()
         {
             var now=Shown;
             sun.intensity=Mathf.Exp(now.x);
             sun.color=ShownTint;
             Illuminate(now.y,now.z);
-            if(sky.profile.TryGet<Fog>(out var fog))fog.meanFreePath.Override(Mathf.Exp(-now.w));
+            if(sky.profile.TryGet<Fog>(out var fog))
+            {
+                // The clear air of a region counts fully in good weather and not at all in a storm. The two numbers are Front's fog, metres.
+                float good=Mathf.InverseLerp(Mathf.Log(85),Mathf.Log(2100),-now.w);
+                fog.meanFreePath.Override(Mathf.Exp(-now.w)*Mathf.Pow(clear,good));
+            }
         }
         // Writes nothing once settled. Bell Bank's practice sets its own light every frame.
         void Update()

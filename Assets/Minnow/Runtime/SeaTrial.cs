@@ -41,16 +41,16 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=251;
+        public const ushort Protocol=260;
 #else
-        public const ushort Protocol=250;
+        public const ushort Protocol=259;
 #endif
-        public const ushort NetPracticeProtocol=252;
-        public const ushort LinePracticeProtocol=253;
-        public const ushort TestProtocol=254; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=255;
-        public const ushort HeronPracticeProtocol=256;
-        public const ushort NorthboundPracticeProtocol=257;
+        public const ushort NetPracticeProtocol=261;
+        public const ushort LinePracticeProtocol=262;
+        public const ushort TestProtocol=263; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=264;
+        public const ushort HeronPracticeProtocol=265;
+        public const ushort NorthboundPracticeProtocol=266;
 
         void Awake()
         {
@@ -93,7 +93,7 @@ namespace Minnow
         {
             if(outdated)return;                                  // Nothing was set up.
             evidence?.Dispose();
-            RemoveVices();RemoveNet();RemoveLine();RemoveIce();iceCoast?.Dispose();Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
+            RemoveVices();RemoveNet();RemoveLine();RemoveIce();iceCoast?.Dispose();NeedleView.Forget();ShelfView.Forget();SoundingView.Forget();Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
             DisposeEngineering();ClearChart();if(marine) Destroy(marine);if(sonarScreen)Destroy(sonarScreen);
             if (Active==this) Active=null;
 
@@ -479,8 +479,8 @@ namespace Minnow
                 return;
             }
             ClearReturn();
-            // Ice Strait's pier fills the same place, two centimetres lower, so Gull Inlet's quay would show through it.
-            bool showHarbor=local!=null && board!=null && place!=PortView.Waiting && Region.Now.Id!=RegionId.IceStrait;
+            // Ice Strait's pier fills the same place, two centimetres lower, so Gull Inlet's quay would show through it. The Sounding has its own fish dock there.
+            bool showHarbor=local!=null && board!=null && place!=PortView.Waiting && Region.Now.Id!=RegionId.IceStrait && Region.Now.Id!=RegionId.TheSounding;
             if(harbor.gameObject.activeSelf!=showHarbor) harbor.gameObject.SetActive(showHarbor);
             if(idle)
             {
