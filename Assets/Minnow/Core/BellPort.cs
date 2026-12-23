@@ -9,6 +9,8 @@ namespace Minnow
     // The inherited buyer, its physical face and all four markers stay in BoatBuilder.Harbor.
     public sealed partial class BellPort
     {
+        // Undersides of the quay's lanterns, where the main game puts real light. Metres east, up and north, as in the boxes below.
+        public static readonly V[] Lanterns={At(204,6.3f,285),At(204,6.3f,315),At(190.9f,6.3f,285),At(190.9f,6.3f,297),At(186.9f,6.3f,300),At(186.9f,6.3f,314)};
         public readonly Dictionary<string,List<V>> Faces=new Dictionary<string,List<V>>();
         const string Red="A13B2B",Gold="D6A33F",Tin="536979",Tar="292E33",Lime="E4E3CE",
             Glass="203846",Rust="87462D",Beam="594539",Metal="96A1A1",Lamp="FFD588",Blue="235979";

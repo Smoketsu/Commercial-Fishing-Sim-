@@ -17,6 +17,10 @@ namespace Minnow.Editor
             public V Origin;
             public float Range;
             public bool Fine,Glow;
+            // Detailed models that stand here, placed by InletArt.Quay. With any, or with Replaced, this part's own simple
+            // shapes are drawn only from far away.
+            public readonly List<Model> Models=new List<Model>();
+            public bool Replaced;
             public List<V> Points=new List<V>();
             public List<int> Paint=new List<int>();
         }

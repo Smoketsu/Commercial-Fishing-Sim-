@@ -53,7 +53,7 @@ namespace Minnow
         static readonly V Y=V.UnitY; // Up unit vector.
         static readonly V Z=V.UnitZ; // North unit vector.
         const float Turn=2*PI; // Full revolution, radians.
-        const float Deck=.6f; // Pier elevation, m.
+        public const float Deck=.6f; // Pier elevation, m.
         const float LightE=99; // Lighthouse easting, chart m.
         const float LightN=299; // Lighthouse northing, chart m.
         const float Plinth=11.35f; // Lighthouse footing elevation, m.
@@ -1545,6 +1545,7 @@ namespace Minnow
         }
 
         public readonly List<Piece> Pieces=new List<Piece>(); // Spatial mesh streams.
+        public readonly List<V> Lamps=new List<V>(); // Undersides of the quay's lanterns, where NeedleView puts real light. World m.
         readonly Dictionary<(string,int,int),Piece> open=
             new Dictionary<(string,int,int),Piece>(); // Active material and cell buckets.
         readonly List<Front> fronts=new List<Front>(); // Shaft-bearing wall intervals.
@@ -5745,6 +5746,7 @@ namespace Minnow
             Drum(Steel,o,.34f,.09f,.21f,10);
             Drum(Lamp,o-Y*.28f,.178f,.21f,.28f,10);
             Drum(Steel,o-Y*.318f,.185f,.185f,.038f,8);
+            Lamps.Add(o-Y*.35f);
         }
 
         // o is the floor centre, m. axis is the unit ridge direction.
@@ -5971,6 +5973,7 @@ namespace Minnow
             Beam(Steel,p+Y*4.98f,arm-f*.21f,.062f,.062f);
             Drum(Steel,arm-Y*.23f,.41f,.13f,.23f,12);
             Drum(Lamp,arm-Y*.49f,.29f,.33f,.26f,12);
+            Lamps.Add(arm-Y*.65f);
         }
 
         // p is a buoy foot, m. seed selects its scale.

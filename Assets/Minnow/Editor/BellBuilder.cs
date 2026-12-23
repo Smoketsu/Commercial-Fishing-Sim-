@@ -35,7 +35,8 @@ namespace Minnow.Editor
             b.portSurfaces=BellSurfaceBake.Build();
             b.ship=srcTrial.vessel;b.view=srcTrial.view;b.ocean=srcTrial.ocean;b.eyes=srcTrial.eyes;
             var h=srcTrial.harbor;h.gameObject.SetActive(true);h.name="Bell Quay / buyer";
-            // BellArt draws timber and concrete here. The slab's separate collision stays.
+            BoatBuilder.PlainFenders(h);                 // Gull Inlet's detailed quay is not in this scene.
+            // BellArt draws timber and concrete here. The filling goes, and the pier's separate collision stays.
             h.Find("Quay").GetComponent<Renderer>().enabled=false;
             // White-list only the existing weather, presentation and vessel roots in the copy.
             foreach(var go in scene.GetRootGameObjects())

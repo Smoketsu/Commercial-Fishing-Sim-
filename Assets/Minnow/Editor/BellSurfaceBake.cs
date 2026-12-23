@@ -10,7 +10,8 @@ namespace Minnow.Editor
     internal static class BellSurfaceBake
     {
         // Keep maps out of Resources. The copied practice scene owns the references.
-        static Texture2D Write(string name,string channel,byte[] pixels)
+        // channel: Colour, Normal, Mask, Drift (a colour whose alpha is used) or Grain (plain numbers in all four).
+        internal static Texture2D Write(string name,string channel,byte[] pixels)
         {
             string path=TrialBuilder.Dir+"/"+name+"-"+channel+".png";
             int size=(int)Mathf.Sqrt(pixels.Length/4); // Square maps, four bytes a pixel.
@@ -24,9 +25,10 @@ namespace Minnow.Editor
             AssetDatabase.ImportAsset(path,ImportAssetOptions.ForceSynchronousImport);
             var importer=(TextureImporter)AssetImporter.GetAtPath(path);
             importer.textureType=channel=="Normal"?TextureImporterType.NormalMap:TextureImporterType.Default;
-            importer.sRGBTexture=channel=="Colour";
-            importer.alphaSource=channel=="Mask"?TextureImporterAlphaSource.FromInput:TextureImporterAlphaSource.None;
+            importer.sRGBTexture=channel is "Colour" or "Drift";
+            importer.alphaSource=channel is "Colour" or "Normal"?TextureImporterAlphaSource.None:TextureImporterAlphaSource.FromInput;
             importer.alphaIsTransparency=false;
+            if(name.StartsWith("Shelf-"))importer.maxTextureSize=Mathf.Max(importer.maxTextureSize,size); // Only the White Shelf has maps over Unity's usual 2048 pixels.
             importer.wrapMode=TextureWrapMode.Repeat;importer.anisoLevel=4;
             importer.mipmapEnabled=true;importer.SaveAndReimport();
             var tex=AssetDatabase.LoadAssetAtPath<Texture2D>(path);
@@ -60,10 +62,18 @@ namespace Minnow.Editor
         }
         // Needle Sound's materials, in the order of NeedleArt.Surfaces.
         internal static Material[] Needle()=>Paint("Needle-",NeedleArt.Surfaces,key=>{var m=new NeedleArt.Maps(key);return (m.Colour,m.Normal,m.Mask);});
+        // The Sounding's materials, in the order of SoundingArt.Surfaces and then SoundingLand.Surfaces.
+        internal static Material[] Sounding()
+        {
+            var harbor=Paint("Sounding-",SoundingArt.Surfaces,key=>{var m=new SoundingArt.Maps(key);return (m.Colour,m.Normal,m.Mask);});
+            var land=Paint("Sounding-",SoundingLand.Surfaces,key=>{var m=new SoundingLand.Maps(key);return (m.Colour,m.Normal,m.Mask);});
+            ArrayUtility.AddRange(ref harbor,land);
+            return harbor;
+        }
         // Ice Strait's materials, in the order of IceArt.Surfaces.
         internal static Material[] Ice()=>Paint("Ice-",IceArt.Surfaces,key=>{var m=new IceArt.Maps(key);return (m.Colour,m.Normal,m.Mask);});
         // prefix: start of the file names. keys: the surfaces. draw: makes one surface's three maps, as RGBA bytes.
-        static Material[] Paint(string prefix,string[] keys,Func<string,(byte[] Colour,byte[] Normal,byte[] Mask)> draw)
+        internal static Material[] Paint(string prefix,string[] keys,Func<string,(byte[] Colour,byte[] Normal,byte[] Mask)> draw)
         {
             var result=new Material[keys.Length];
             for(int i=0;i<result.Length;i++)

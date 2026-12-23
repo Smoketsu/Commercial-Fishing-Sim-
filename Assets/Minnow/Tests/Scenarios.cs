@@ -5,7 +5,7 @@ namespace Minnow
 {
     public static partial class Scenarios
     {
-        public static readonly Action[] All={PoweredWater,BracedRepair,WeedGives,PlateBolts,BatchRelay,OverloadRace,IsolationAndStop,PowerOwnership,ParkOrWait,AgedCut,IntakeLimits,WinchAuthority,NetDeployment,NetBreakaway,NetClearance,HoldLimits,ContractQuotas,ContractOffers,ContractThreats,ContractWeather,KitForFish,RegionSwitch,NeedleWater,CareerOldSaves,CareerEndless,CareerDesk,CareerWhole,CommercialTrip,LineKitLayout,LineKitPurchase,LineKitTestCompany,UnpaidGuestReturn,ExposureSurvivesThrow,RouteAndFix,ChartMarkers,ChartQueue,HelmSonar,SounderEvidence,PocketLedger,DynamicRail,CompoundClaims,ChartGeometry,Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,ThrownRing,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteThrow,
+        public static readonly Action[] All={PoweredWater,BracedRepair,WeedGives,PlateBolts,BatchRelay,OverloadRace,IsolationAndStop,PowerOwnership,ParkOrWait,AgedCut,IntakeLimits,WinchAuthority,NetDeployment,NetBreakaway,NetClearance,HoldLimits,ContractQuotas,ContractOffers,ContractThreats,ContractWeather,KitForFish,RegionSwitch,NeedleWater,WhiteShelfWater,CareerOldSaves,CareerEndless,CareerDesk,CareerWhole,CommercialTrip,LineKitLayout,LineKitPurchase,LineKitTestCompany,UnpaidGuestReturn,ExposureSurvivesThrow,RouteAndFix,ChartMarkers,ChartQueue,HelmSonar,SounderEvidence,PocketLedger,DynamicRail,CompoundClaims,ChartGeometry,Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,ThrownRing,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteThrow,
             PlantedBoots,LadderSightline,ImmersionRig,SprayBudget,SwimRecovery,RailTransfer,SplashDirection,BoardingPace,EntryCrown,
             CrewReach,CrewLooks,GripLifetime,SafeCarry,ThrowAndRecover,ShoveAndCatch,GripCleanup,CrewPermissions,SlapRules,SlapInPort,SlapUnderRoof,
             SixRails,TwoCrewCircuit,AccessRules,ForepeakRecovery,
@@ -16,7 +16,7 @@ namespace Minnow
             BiteEdge,PumpBudget,PauseAndRegrip,LooseHookRecovery,GuidedSix,
             FocusAndRelease,RodInFrame,DialSweep,ScaledDial,FishRoll,
             QuietApproach,BaitPlans,FalseTap,SchoolPressure,FeedingCues,LooseCatch,PendingBatch,EscapeGate,
-            TestCompanyLedger,TestCompanyDays,TestCompanySaves,TestCompanyTrip,TestCompanyNet,DiceAndDrinks,JoinCodeText,ReceiptMath,BellSafety,ReplayRelief,BuyerTrip,TowAndDeadline,CaptainRelief,FrozenWrite,
+            TestCompanyLedger,TestCompanyDays,TestCompanySaves,TestCompanyTrip,TestCompanyNet,DiceAndDrinks,JoinCodeText,GraphicsLevels,ReceiptMath,BellSafety,ReplayRelief,BuyerTrip,TowAndDeadline,CaptainRelief,FrozenWrite,
             FloodRates,SquallResponse,FrontPassage,FrontForecast,FrontShelter,HardStopAndAnchor,AnchorRules,ShoreDepths,RunningAground,StaysAground,GroundingRules,RescueTow,OddCorners,TowRules,LaunchKeepsClear,PatchRace,ExposureRescue,LooseLoad,SwimmerReturns,SwimmerRejoins,SoloCourse,SavedButReportedFailed,WreckLedger,ReturnRules,TowGeometry,JobRules,MateIntoCaptain,LockerTransactions,ReportOrdering,StationJobs,VoiceRoutes,ChartOrders,OperatorBonuses,
             InputAfterOutage,SharedStationTime,VacatedChart,OffManifestRelief,WalkingCredit,DeckContact,TurningLaunch,WetContacts,CameraComfort,
 
@@ -27,7 +27,7 @@ namespace Minnow
             LaunchControl,RudderBurst,PropWash,WakeContinuity,WetShoulder,
             MarineSpeed,MarineDrive,MarineAlarm,HelmRelief,BusyDeck,
             HeronWalk,HeronOverboard,HeronFishing,HeronTrouble,HeronDrill,HeronTrawling,HeronDeckFish,HeronStability,HeronPurchase,QuayWalk,QuayEdge,DisplayWalk,
-            IceStraitChart,IceStraitNorthbound,IceStraitShelter,IceStraitFish,IceStraitRegion,IceStraitShapes,
+            IceStraitChart,IceStraitNorthbound,IceStraitShelter,IceStraitFish,IceStraitRegion,IceStraitShapes,SoundingChart,SoundingRegion,SoundingScenery,
             BoatIceDeck,BoatIceDavit,BoatIceFull,BoatIceShapes,BoatIceTools,BoatIceGrowth,BoatIceWash,BoatIcePacket,BoatIceGuide,
             KeysTradePlaces,PromptPictures,DangerWords,FirstTripSteps,TipsRetire,
             NorthboundWalk,NorthboundOverboard,NorthboundCrab,NorthboundPrompts,NorthboundCrew,NorthboundTrouble,NorthboundStability,NorthboundPurchase,NorthboundCareer,HullDents,HullStrikes,
@@ -384,7 +384,7 @@ namespace Minnow
             w.Crew[1].Board(new V(1.6f,0,-2.5f));
             Check(!w.Shift(1,f),"Cargo overlap");
             w.Crew[1].Board(new V(-.89f,0,1.4f));w.Act(1,ActionKey.Use,f);
-            Check(w.Lamp,"Lamp switch");
+            Check(!w.Lamp,"Lamp switch");
             var input=new InputWindow();
             input.Push(new Command{Seq=1,X=float.NaN});
             Check(input.Take().Seq==0,"Invalid move");

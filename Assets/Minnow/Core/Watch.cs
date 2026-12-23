@@ -31,7 +31,7 @@ namespace Minnow
         public ulong Pilot;
         public int Cargo;
         public bool BuyerQuay;
-        public bool Lamp, HatchOpen, IceOpen;
+        public bool Lamp=true, HatchOpen, IceOpen; // Lamp: the deck light. On from the start, because decks are nearly black at dusk without it.
         public float Throttle, Rudder;
         public int Find(ulong id) => Array.FindIndex(Crew,c=>c.Id==id);
         public int Join(ulong id)
@@ -87,7 +87,7 @@ namespace Minnow
             NetRig?.Reset();
             ResetWork();ResetGround();
             ResetFishing();
-            Box.Restore(); Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; Lamp=IceOpen=false; HatchOpen=Deck.Big; // A bigger boat's service point has no lid.
+            Box.Restore(); Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; IceOpen=false; Lamp=true; HatchOpen=Deck.Big; // A bigger boat's service point has no lid.
             ResetShip();
             ResetIce();ResetVices();
             for (int i=0;i<6;i++) if (Crew[i].Id!=0)

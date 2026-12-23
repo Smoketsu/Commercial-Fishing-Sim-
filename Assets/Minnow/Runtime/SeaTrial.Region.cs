@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Minnow
@@ -7,25 +8,69 @@ namespace Minnow
     {
         public Material[] bellSurfaces; // Textures of Bell Bank's gear and coast, set when the scene is generated. Older scenes get flat colours.
         public Material[] needleSurfaces; // The same for Needle Sound, in the order of NeedleArt.Surfaces.
-        MonoBehaviour coast;            // The coast on show: a BellPractice or a NeedleView. Null in Gull Inlet.
+        // The White Shelf's and The Sounding's textures are not here, because the scene would load them at the main menu. See Kit.
+        readonly Dictionary<RegionId,ResourceRequest> kits=new Dictionary<RegionId,ResourceRequest>(); // Those asked for so far, loading or loaded.
+        MonoBehaviour coast;            // The coast on show: a BellPractice, a NeedleView, a ShelfView or a SoundingView. Null in Gull Inlet.
         NeedleView needle;             // Needle Sound's coast, once built. Hidden between trips, because building its meshes takes long enough to notice.
+        ShelfView shelf;               // The White Shelf's coast, kept the same way.
+        SoundingView sounding;          // The Sounding's coast, kept the same way.
+        float sight;                    // How far the camera sees in every other region, metres. 0 until The Sounding is first shown.
         RegionId coastOf;               // Region that coast was built for. Gull Inlet when there is none.
+        float coastRetry;               // Unscaled game time before which the next coast is not tried again, seconds. 0 unless building one failed.
         // Where the boat is. Between trips every company lies in Gull Inlet, whose quay has the shops. b: the company.
         static RegionId Waters(Company b)=>b.Stage==TripStage.Sailing?b.Contract.Region:RegionId.GullInlet;
+        // The crew may be on its way to this region, so have its coast ready. Does nothing for a coast that is quick to build or already there.
+        void Expect(RegionId region)
+        {
+            if(region==RegionId.IceStrait)ExpectIceCoast();
+            else if(region==RegionId.NeedleSound && !needle)NeedleView.Prepare();
+            else if(region==RegionId.WhiteShelf && !shelf)
+            {
+                if(Ask(region).isDone)ShelfView.Prepare(Kit(region)?.scans);
+            }
+            else if(region==RegionId.TheSounding && !sounding)
+            {
+                Ask(region);SoundingView.Prepare(); // The shapes don't need the textures.
+            }
+        }
+        // Starts loading a region's textures in the background, once. When they are there, Expect goes on.
+        ResourceRequest Ask(RegionId region)
+        {
+            if(kits.TryGetValue(region,out var load))return load;
+            kits[region]=load=Resources.LoadAsync<CoastSurfaces>(CoastSurfaces.Folder+region);
+            load.completed+=_=>{if(this)Expect(region);}; // The game may have closed meanwhile.
+            return load;
+        }
+        // A region's textures. Waits for them if nobody asked early enough. Null when the scene was generated before there were any, which gives flat colours.
+        CoastSurfaces Kit(RegionId region)
+        {
+            var kit=Ask(region).asset as CoastSurfaces;
+            return kit?kit:null; // A plain null, so that ?. works.
+        }
         // Called every frame. Gull Inlet is part of the scene and hides itself in InletView.
         void ShowRegion()
         {
-            if(coastOf!=Region.Now.Id)
+            if(coastOf!=Region.Now.Id && Time.unscaledTime>=coastRetry)
             {
+                coastRetry=Time.unscaledTime+5; // Stands only if something below fails.
                 if(needle)needle.gameObject.SetActive(Region.Now.Id==RegionId.NeedleSound);
-                if(coast && coast!=needle)Destroy(coast.gameObject); // Bell Bank's sounds would not start again after hiding.
-                coastOf=Region.Now.Id;
-                coast=coastOf switch
+                if(shelf)shelf.gameObject.SetActive(Region.Now.Id==RegionId.WhiteShelf);
+                if(sounding)sounding.gameObject.SetActive(Region.Now.Id==RegionId.TheSounding);
+                if(coast && coast!=needle && coast!=shelf && coast!=sounding)Destroy(coast.gameObject); // Bell Bank's sounds would not start again after hiding.
+                coast=Region.Now.Id switch
                 {
                     RegionId.BellBank=>BellPractice.Visit(ocean,eyes,bellSurfaces),
                     RegionId.NeedleSound=>needle?needle:needle=NeedleView.Visit(needleSurfaces),
+                    RegionId.WhiteShelf=>shelf?shelf:shelf=ShelfView.Visit(Kit(RegionId.WhiteShelf)?.materials,Kit(RegionId.WhiteShelf)?.scans),
+                    RegionId.TheSounding=>sounding?sounding:sounding=SoundingView.Visit(Kit(RegionId.TheSounding)?.materials),
                     _=>null
                 };
+                // Seward's mountains stand up to 15 km off, so the camera sees farther there and the air is clearer in good weather.
+                bool far=Region.Now.Id==RegionId.TheSounding;
+                if(far && sight==0)sight=eyes.farClipPlane;
+                if(sight>0)eyes.farClipPlane=far?SoundingView.Sight:sight;
+                ocean.Clear(far?4:1);
+                coastOf=Region.Now.Id;coastRetry=0;
             }
             if(coast is BellPractice bell && bell)bell.Present(latest.Tick*Motor.Dt,latest.Hull.Origin,EnvironmentGain);
         }

@@ -70,6 +70,8 @@ namespace Minnow.Editor
             menu.gameObject.SetActive(false);trial.menuScene=menu;
             trial.bellSurfaces=BellSurfaceBake.Build(); // Bell Quay's textures.
             trial.needleSurfaces=BellSurfaceBake.Needle(); // Needle Sound's textures.
+            CoastKit(RegionId.WhiteShelf,ShelfSurfaceBake.Build(),ShelfSurfaceBake.Scans()); // The White Shelf's textures, and the shapes of its scanned rock.
+            CoastKit(RegionId.TheSounding,BellSurfaceBake.Sounding(),null); // The Sounding's textures.
             trial.iceSurfaces=BellSurfaceBake.Ice(); // Ice Strait's textures.
 
             var prefab=new GameObject("CrewPeer");
@@ -139,12 +141,34 @@ namespace Minnow.Editor
         internal static void EnableWater(HDRenderPipelineAsset hd)
         {
             var settings=hd.currentPlatformRenderPipelineSettings;
-            if (settings.supportWater && settings.supportWaterDecals && settings.supportWaterExclusion) return;
+            var size=settings.dynamicResolutionSettings;   // Lets a player draw the 3D picture smaller than the screen, see SeaTrial.Graphics.
+            if (settings.supportWater && settings.supportWaterDecals && settings.supportWaterExclusion &&
+                size.enabled && !size.forceResolution && size.minPercentage<=50 && size.maxPercentage>=100) return;
+            size.enabled=true;size.forceResolution=false;
+            size.dynResType=DynamicResolutionType.Software;                 // Works on every graphics card.
+            size.upsampleFilter=DynamicResUpscaleFilter.EdgeAdaptiveScalingUpres; // FSR 1. Keeps edges sharp without needing earlier frames.
+            size.minPercentage=50;size.maxPercentage=100;                   // Smallest and largest size a player's level may ask for.
+            settings.dynamicResolutionSettings=size;
             settings.supportWaterExclusion=true; // Hides the sea inside the Heron's hold.
             settings.supportWaterDecals=true;
             settings.supportWater=true;
             hd.currentPlatformRenderPipelineSettings=settings;
             EditorUtility.SetDirty(hd);
+        }
+        // Where a region's CoastSurfaces asset lies.
+        internal static string KitPath(RegionId region)=>Dir+"/Resources/"+CoastSurfaces.Folder+region+".asset";
+        // Saves what a region's coast needs beside the scene, for SeaTrial.Kit to load only when the crew may sail there.
+        // materials, scans: see CoastSurfaces.
+        static void CoastKit(RegionId region,Material[] materials,TextAsset scans)
+        {
+            string path=KitPath(region);
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));AssetDatabase.Refresh();
+            var kit=AssetDatabase.LoadAssetAtPath<CoastSurfaces>(path);
+            bool fresh=!kit;
+            if(fresh)kit=ScriptableObject.CreateInstance<CoastSurfaces>();
+            kit.materials=materials;kit.scans=scans;
+            if(fresh)AssetDatabase.CreateAsset(kit,path);
+            else EditorUtility.SetDirty(kit);
         }
         static T Asset<T>(string name) where T:ScriptableObject
         {
@@ -168,6 +192,9 @@ namespace Minnow.Editor
                 data.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)f]=true;
                 data.renderingPathCustomFrameSettings.SetEnabled(f,true);
             }
+            // HDRP smears a moving picture unless told not to. Practice scenes have no switch for it, so it stays off there.
+            data.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.MotionBlur]=true;
+            data.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.MotionBlur,false);
             go.transform.position=new Vector3(8,5,-12);
             go.transform.LookAt(Vector3.up);
             return cam;

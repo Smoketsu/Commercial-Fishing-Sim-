@@ -101,7 +101,7 @@ Shader "Minnow/Inlet air"
             {
                 float4 result=float4(0,0,0,0);
                 if(openSky>.5)result=CloudBank(eye,ray);
-                if(_Simple>.5 || _Breeze.w<.003 || stop<=5 || eye.y<0 || (ray.y>.21 && eye.y>4.3))return result;
+                if(_Breeze.w<.003 || stop<=5 || eye.y<0 || (ray.y>.21 && eye.y>4.3))return result;
                 // Clip to the surface on paths toward water even without a water depth prepass.
                 if(ray.y<-.0001)stop=min(stop,-eye.y/ray.y);
                 float mass=Vapor(eye,ray,stop,float3(-106,1.45,111),float3(35,3.45,48))

@@ -31,9 +31,18 @@ namespace Minnow.Editor
                 t.localPosition=part.Origin.U();
                 var item=root.parts[i]=new InletView.Piece{pivot=t,origin=t.localPosition,kind=part.Motion,
                     id=part.Id,parent=part.Parent,range=part.Range,fine=part.Fine};
+                if(part.Models.Count>0)
+                {
+                    var near=new GameObject("Near").transform; // Holds this part's detailed models.
+                    near.SetParent(t,false);item.near=near.gameObject;
+                    foreach(var model in part.Models)
+                        AstraModels.Place(model.Name,near,model.At.U(),model.Yaw).localScale=model.Size.U();
+                }
+                if(part.Name=="Yard lamps")Lamps(t);
                 if(part.Points.Count==0)continue;
                 var renderer=go.AddComponent<MeshRenderer>();
                 renderer.sharedMaterial=part.Glow?glow:lit;
+                if(part.Replaced)item.plain=renderer;
                 if(part.Fine || part.Glow || part.Motion>=InletMotion.Back && part.Motion!=InletMotion.Gangway)renderer.shadowCastingMode=ShadowCastingMode.Off;
                 item.filter=go.AddComponent<MeshFilter>();
                 item.filter.sharedMesh=item.full=Bake(part,"Detail"+i,palette);
@@ -69,6 +78,22 @@ namespace Minnow.Editor
             return root;
         }
 
+        // Warm light under each yard lamp, on in the evening and in storms like the glow. t: the glowing bulbs' part.
+        static void Lamps(Transform t)
+        {
+            foreach(var place in InletArt.YardLamps)
+            {
+                var lamp=new GameObject("Yard light").AddComponent<Light>();
+                if(!lamp.GetComponent<HDAdditionalLightData>())lamp.gameObject.AddComponent<HDAdditionalLightData>(); // HDRP's own light settings.
+                lamp.transform.SetParent(t,false);
+                lamp.transform.localPosition=place.U()+Vector3.down*.1f;
+                lamp.transform.localRotation=Quaternion.LookRotation(new Vector3(.25f,-1,0)); // Down, and a little toward the water.
+                lamp.type=LightType.Spot;lamp.spotAngle=140;lamp.innerSpotAngle=70;
+                lamp.lightUnit=LightUnit.Candela;lamp.intensity=9000;lamp.range=9;    // Matches the boats' deck lights under the fixed exposure.
+                lamp.color=new Color(1,.76f,.46f);
+                lamp.shadows=LightShadows.None;
+            }
+        }
         static void Atmosphere(InletView owner)
         {
             var air=owner.gameObject.AddComponent<InletAtmosphere>();

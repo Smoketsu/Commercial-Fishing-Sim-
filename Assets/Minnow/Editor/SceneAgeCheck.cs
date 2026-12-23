@@ -1,12 +1,15 @@
 using System.Linq;
+using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 using UnityEngine.SceneManagement;
 
 namespace Minnow.Editor
 {
     /// <summary>
-    /// Stops every player build that would pack a Sea Trial scene generated before a model was added.
+    /// Stops every player build that would pack a Sea Trial scene generated before a model or a coast's textures were added.
     /// </summary>
     sealed class SceneAgeCheck : IProcessSceneWithReport
     {
@@ -20,7 +23,19 @@ namespace Minnow.Editor
                 string missing=trial.view.MissingGear();         // Models this scene was generated without.
                 if(missing!=null)
                     throw new BuildFailedException("Generate Sea Trial again. "+scene.path+" has no "+missing+".");
+                // Off in a project last generated before the graphics levels. Low would then draw at full size without a word.
+                if(!(GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset hd) || !hd.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.enabled)
+                    throw new BuildFailedException("Generate Sea Trial again. The project can't draw a smaller picture for Low and Medium graphics.");
+                foreach(var region in new[]{RegionId.WhiteShelf,RegionId.TheSounding})
+                    if(!Painted(region))
+                        throw new BuildFailedException("Generate Sea Trial again. The textures of "+region+" are missing or incomplete.");
             }
+        }
+        // Whether a region's textures were generated in full. The scene doesn't hold them, so without this check the coast would just be grey.
+        static bool Painted(RegionId region)
+        {
+            var kit=AssetDatabase.LoadAssetAtPath<CoastSurfaces>(TrialBuilder.KitPath(region));
+            return kit && kit.materials!=null && kit.materials.Length>0 && kit.materials.All(m=>m) && (region!=RegionId.WhiteShelf || kit.scans);
         }
     }
 }
