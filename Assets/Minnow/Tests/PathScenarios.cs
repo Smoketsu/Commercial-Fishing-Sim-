@@ -190,6 +190,7 @@ namespace Minnow
             // On a list of points. The bow points north from the middle.
             int Passed(params (float x,float z)[] p)=>Autopilot.Passed(V.Zero,V.UnitZ,p.Select(q=>new V(q.x,0,q.z)).ToList());
             Check(Passed((0,-9),(0,-5),(0,-1),(0,3),(0,7))==3,"joins ahead");
+            Check(Passed((0,-12),(0,15),(0,40))==1,"points far apart");
             Check(Passed((0,3),(0,7),(5,0),(0,-9))==0,"starts ahead");
             Check(Passed((0,-4),(0,-8),(0,-20))==0,"drawn to go back");
             Check(Passed((0,-9),(0,-5),(0,2),(0,20),(20,20),(20,0),(1,0),(0,20))==2,"a ring past the boat stays");

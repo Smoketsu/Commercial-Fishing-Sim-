@@ -64,7 +64,7 @@ namespace Minnow
                 if(gap<best){best=gap;near=i;}
                 else if(gap>best+2*Gap)break;
             }
-            return near<drawn.Count-1 && near>0 && Behind(near)?near+1:near;
+            return near<drawn.Count-1 && Behind(near) && !Behind(near+1)?near+1:near;
         }
         // Can the boat go straight from a to b? Looks for land, and for water too shallow for her keel.
         // pad: clear water wanted on each side, metres. deep: the bottom at a point, metres down.
