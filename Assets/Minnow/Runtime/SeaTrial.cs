@@ -459,6 +459,7 @@ namespace Minnow
             bool buoyed=idle && menuScene && evidence==null && !Scouting; // The buoy and its own view are on screen.
             // In port a new report may arrive just before or after its snapshot. Keep the quay up between them.
             var place=ShownScreen;
+            if(inlet)inlet.gameObject.SetActive(Region.Now.Id==RegionId.GullInlet); // Also behind the menu, so leaving another region brings it back.
             if(inlet)inlet.enabled=!buoyed;                             // Off, it gives the sun back. Its coast is far out of sight.
             if(inlet && !buoyed)
             {
