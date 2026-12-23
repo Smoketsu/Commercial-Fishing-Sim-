@@ -16,7 +16,7 @@ namespace Minnow
             var low=GraphicsChoice.Of(GraphicsLevel.Low);var middle=GraphicsChoice.Of(GraphicsLevel.Medium);var high=GraphicsChoice.Of(GraphicsLevel.High);
             Check(low.Scale<middle.Scale && middle.Scale<high.Scale && high.Scale==100,"picture size");
             Check(low.Scale>=50,"below half size the upscaler smears"); // Also the project's lowest size, TrialBuilder.EnableWater.
-            Check(low.ShadowLayers<middle.ShadowLayers && low.ShadowReach<middle.ShadowReach && high.ShadowLayers==0,"shadows");
+            Check(low.ShadowLayers<middle.ShadowLayers && low.ShadowReach<middle.ShadowReach && middle.ShadowReach<high.ShadowReach,"shadows");
             Check(!low.Polish && middle.Polish && high.Polish,"only Low goes without the finish");
         }
     }
