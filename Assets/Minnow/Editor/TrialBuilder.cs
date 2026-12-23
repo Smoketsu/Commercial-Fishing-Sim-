@@ -67,6 +67,7 @@ namespace Minnow.Editor
             MenuAir(menu);
             menu.gameObject.SetActive(false);trial.menuScene=menu;
             trial.bellSurfaces=BellSurfaceBake.Build(); // Bell Quay's textures.
+            trial.iceSurfaces=BellSurfaceBake.Ice(); // Ice Strait's textures.
 
             var prefab=new GameObject("CrewPeer");
             prefab.AddComponent<NetworkObject>();
