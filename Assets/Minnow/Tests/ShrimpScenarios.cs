@@ -143,6 +143,14 @@ namespace Minnow
             Look(new F(-2.4f,5.1f),true,2);Check(table.Strays[0].Seat==0,"held");table.Leave(0);Check(table.Strays[0].Seat<0 && !table.Hurt(0),"their place is free again");
             Put(true);
             Look(new F(-2.9f,5.6f),false,80);
+            // Whatever the player's height, the hand is where their crosshair meets the table.
+            foreach(float eye in new[]{1.45f,1.63f,1.85f})
+                foreach(float far in new[]{.4f,.9f,1.4f}) // Metres from the feet to the spot.
+                {
+                    float seen=MathF.Atan2(eye-ShrimpTable.Top-ShrimpTable.Over,far)*57.29578f;
+                    var spot=ShrimpTable.Aim(V.Zero,0,ShrimpTable.Level(seen,eye));
+                    Check(spot!=null && MathF.Abs(spot.Value.Y-far)<.002f,$"eyes at {eye} m, {far} m away");
+                }
             // Letting go gently leaves it on the table. A quick swing sends it over the side, from well inside the rim.
             Put(true);Look(new F(-2.4f,5.02f),false);Look(new F(-2.4f,5.02f),true,3);
             Check(table.Strays[0].Seat==0 && Seen(t).Plant.Trawl.Table.Strays[0].Seat==0,"held from behind, on every screen");

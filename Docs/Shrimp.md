@@ -53,6 +53,7 @@ The grounds and the table, in [Shrimp.cs](../Assets/Minnow/Core/Shrimp.cs). Posi
 | `flight`, `rest` | 22, 25 | Ticks a flicked one flies over the table, and ticks before a clean box moves on |
 | `Scoops`, `Busy`, `Count`, `Clean` | | Scoops on the table, whether there are any, strays left, and ready to move on |
 | `Hurt(seat)`, `At(hand)`, `Aim(…)` | | This crew slot was pinched, somebody stands at the table with free hands, and the spot they look at |
+| `Level(pitch, eye)`, `TablePitch` | | Corrects the camera's pitch for the SHORT and TALL eye heights of the pause menu, because the host aims every hand from `Eye`. `TablePitch` in SeaTrial.Heron.cs uses it, at a busy table only |
 | `Load`, `Clear`, `Leave`, `Step`, `Write`, `Read` | | Put a box on the table, empty it, let go for a crew slot that changes hands, run one tick, and the packet |
 | `nip`, `hand`, `speed`, `pressed` | one for each crew slot | Ticks the hand still hurts, where it was, how fast it moves, and whether the button was already down |
 | `wait`, `clock` | | Ticks before the clean box moves on, and ticks since the trip began |

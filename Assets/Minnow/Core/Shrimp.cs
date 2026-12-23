@@ -73,6 +73,13 @@ namespace Minnow.Heron
         public bool Hurt(int seat)=>nip[seat]>0;
         // Whether h stands at the table with free hands.
         public static bool At(Hand h)=>h.Active && !h.Lower && !h.Box && !h.Engaged && h.Stun<=0 && h.Climb<=0 && HeronDeck.Range(h.Pos,-1.77f,5.17f)<=1.15f*1.15f;
+        // The pitch that aims from Eye at what a camera at another height has in its crosshair. pitch: of the camera, degrees down.
+        // eye: height of the camera above the feet, metres. Squatting eyes too close to the table keep their own pitch.
+        public static float Level(float pitch,float eye)
+        {
+            float above=eye-Top-Over; // Camera above the hand, metres.
+            return pitch<=0 || pitch>=89 || above<.2f?pitch:MathF.Atan(MathF.Tan(pitch*.017453293f)*(Eye-Top-Over)/above)*57.29578f;
+        }
         // The spot on the table that somebody looks at, or null when they look past it. feet: model metres. yaw, pitch: degrees, pitch down.
         public static F? Aim(V feet,float yaw,float pitch)
         {

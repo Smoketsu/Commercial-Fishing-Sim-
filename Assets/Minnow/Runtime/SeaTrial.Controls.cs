@@ -189,7 +189,7 @@ namespace Minnow
 #if DEVELOPMENT_BUILD
             if(testCrew!=null)return TestInput(seq);
 #endif
-            var cmd=new Command{Seq=seq,Yaw=yaw,Pitch=pitch};
+            var cmd=new Command{Seq=seq,Yaw=yaw,Pitch=TablePitch()};
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             if(netScript){DriveNetTrial(ref cmd);return cmd;}
 #endif
