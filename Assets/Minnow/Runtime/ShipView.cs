@@ -369,14 +369,12 @@ namespace Minnow
                 arm.localScale=new Vector3(1,Mathf.Clamp(target.magnitude/.56f,.55f,1.4f),1);
             }
         }
-        public void Idle()=>Idle(new Vector3(0,Deck.Pick(.8f,HeronHull.Float,NorthboundHull.Float),0),Quaternion.identity);
-        // An empty boat with nobody aboard. at, turn: where her hull lies.
-        public void Idle(Vector3 at,Quaternion turn)
+        public void Idle()
         {
             LightHelm(null);
             crabber?.Clear();
             Display(false,null,false,null);
-            hull.SetPositionAndRotation(at,turn);
+            hull.SetPositionAndRotation(new Vector3(0,Deck.Pick(.8f,HeronHull.Float,NorthboundHull.Float),0),Quaternion.identity);
             if(dryView)dryView.SetActive(false);
             Fittings(default,true);
             workLight.enabled=false;

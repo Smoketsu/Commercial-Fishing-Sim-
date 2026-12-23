@@ -84,7 +84,7 @@ namespace Minnow
             lineDrill=new LineCrew();
             QualitySettings.vSyncCount=0;Application.targetFrameRate=60;
             yield return null;
-            port=joinPort=udp.ToString();address="127.0.0.1";skipper=drillHost?"DrillHost":"DrillGuest";
+            port=udp.ToString();address="127.0.0.1";skipper=drillHost?"DrillHost":"DrillGuest";
             float until=Time.realtimeSinceStartup+900; // Whole drill, in seconds.
             bool Late()=>Time.realtimeSinceStartup>until;
             if(drillCompany)

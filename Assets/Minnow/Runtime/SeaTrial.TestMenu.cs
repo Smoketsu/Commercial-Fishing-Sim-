@@ -18,7 +18,7 @@ namespace Minnow
             finally{testRequest=false;} // The ordinary buttons must never inherit it.
         }
 
-        // Tools panel and the TEST COMPANY strip. A component of its own so it draws over the desk.
+        // Start box, tools panel and the TEST COMPANY strip. A component of its own so it draws over the desk.
         // No button here sends anything to another player. The host changes its own game, and guests see the result
         // through the normal updates, so a guest has no order to send or forge.
         public sealed class TestMenu : MonoBehaviour
@@ -42,7 +42,8 @@ namespace Minnow
                 GUI.depth=-50; // In front of the game's own screens.
                 GUI.matrix=Matrix4x4.Scale(Vector3.one*Mathf.Min(Screen.width/1120f,Mathf.Clamp(Screen.height/850f,.65f,1.7f)));
                 float width=Screen.width/GUI.matrix.m00,height=Screen.height/GUI.matrix.m11; // Screen size in menu units.
-                if(!Marked)return; // The main menu starts it, under Practice and More.
+                if(trial.local==null){StartBox();return;}
+                if(!Marked)return;
                 Strip(width);
                 if(!Allowed || trial.latest.RecoveryClock.Active)return;
                 if(trial.Walking)return;
@@ -50,6 +51,17 @@ namespace Minnow
                 if(pier && !trial.reviewing && GUI.Button(new Rect(8,20,146,28),open?"Close test tools":"Open test tools"))open=!open;
                 if(pier?open && !trial.reviewing:trial.menu)
                     Panel(new Rect(8,pier?52:20,292,Mathf.Min(660,height-(pier?64:32))),pier);
+            }
+            void StartBox()
+            {
+                GUILayout.BeginArea(new Rect(408,40,320,196),GUI.skin.box);
+                GUILayout.Label("<b> TEST COMPANY    /    Separate saves </b>");
+                GUILayout.Label("Add money, fit any gear, pick the day, weather and time, and sail alone. Uses the callsign, slot, address and port on the left.");
+                GUI.enabled=!trial.Busy;
+                if(GUILayout.Button("Host test company    /    Start or resume",GUILayout.Height(32)))trial.HostTestSession();
+                if(GUILayout.Button("Join a friend's test company",GUILayout.Height(28)))trial.JoinTestSession();
+                GUI.enabled=true;
+                GUILayout.EndArea();
             }
             void Strip(float width)
             {

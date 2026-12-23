@@ -27,8 +27,6 @@ namespace Minnow
         readonly InletDaylight daylight=new InletDaylight();
         void OnDisable()=>daylight.Restore();
         public bool scenery=true,lowDetail;
-        /// <summary>Behind the main menu: early morning, with porpoises and a whale passing in turn, 90 seconds a round.</summary>
-        public bool Idle {get;set;}
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         [Header("Local review only • no simulation input")]
         public bool scrub;
@@ -150,14 +148,6 @@ namespace Minnow
             if(snap.Line.State>=RingMode.Flying)rescue[f.Rescues++]=snap.Line.Point;
             bool reviewing=false;
             float secondsForSky=f.Time;
-            bool menu=Idle && !connected;
-            if(menu)
-            {
-                float turn=now%90; // Seconds into the round. Each pass takes 36.
-                f.AtSea=true;secondsForSky=70;
-                if(turn<36){f.Preview=Crossing.Porpoises;f.Time=turn;}
-                else if(turn>=45 && turn<81){f.Preview=Crossing.Whale;f.Time=turn-45;}
-            }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if(scrub && !f.Return)
             {
@@ -230,7 +220,7 @@ namespace Minnow
                 t.SetLocalPositionAndRotation(position,p.Rotation.U());
                 t.localScale=p.Scale.U();
             }
-            bool quiet=cut || reviewing || !connected && !menu || f.Return || radio || snap.Risk.Alert || snap.Risk.Water.Alarm || f.Storm;
+            bool quiet=cut || reviewing || !connected || f.Return || radio || snap.Risk.Alert || snap.Risk.Water.Alarm || f.Storm;
             if(gulls)gulls.Present(now,eye,ListenerGain,quiet || !underway || age>.32f || snap.RecoveryClock.Active);
             var a=motion.Surface;
             Sound(0,f.Buyer && Mathf.Cos(f.Shift*.108f)<-.85f,new V(-16.7f,2,-96),quiet);

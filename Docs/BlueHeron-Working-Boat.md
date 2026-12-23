@@ -16,7 +16,7 @@ Still untested in Unity: playing by keyboard, buying her in a company, the boat 
 
 A company can buy her at the shop for $1,800 after two cleared contracts. She replaces Tin Minnow from the next trip.
 
-The quickest way in a company is **Practice → More → Start or resume a test company** in the main menu, which works in any build. Tick **Heron** in the [test menu](Test-Menu.md) at the pier, then depart. You can do this alone.
+The quickest way in a company is **Host test company** on the start screen, which works in any build. Tick **Heron** in the [test menu](Test-Menu.md) at the pier, then depart. You can do this alone.
 
 ## One catch, start to finish
 

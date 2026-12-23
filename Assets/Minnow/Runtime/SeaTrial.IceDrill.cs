@@ -37,7 +37,7 @@ namespace Minnow
             bool heron=Array.IndexOf(args,"-iceHeron")>=0; // Sail the Blue Heron. The guest is not told in advance.
             QualitySettings.vSyncCount=0;Application.targetFrameRate=60;
             yield return null;
-            port=joinPort=udp.ToString();address="127.0.0.1";skipper=drillHost?"DrillHost":"DrillGuest";
+            port=udp.ToString();address="127.0.0.1";skipper=drillHost?"DrillHost":"DrillGuest";
             float until=Time.realtimeSinceStartup+180; // Whole drill, in seconds.
             bool Late()=>!running || Time.realtimeSinceStartup>until;
             if(drillHost){testSeed="83";HostIceTrial(heron);}

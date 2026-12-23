@@ -73,8 +73,16 @@ namespace Minnow
             shot=Recovery.Sample(c.Kind,shotTime,c.Side);
             ReturnSound(before);
             view.hull.SetPositionAndRotation(shot.Boat.U(),shot.BoatRotation.U());
-            view.workLight.enabled=shot.Sinking && shotTime<3.85f;
-            bool tow=!shot.Sinking;
+            view.workLight.enabled=shot.Home || shot.Sinking && shotTime<3.85f;
+            bool tow=!shot.Sinking && !shot.Home; // The tug and her line are in the picture.
+            // Somebody has the wheel on the way home. ShipView.Show places everyone again at the next trip.
+            var skipper=view.sailors[0];
+            if(skipper.gameObject.activeSelf!=shot.Home) skipper.gameObject.SetActive(shot.Home);
+            if(shot.Home)
+            {
+                skipper.localScale=Vector3.one;
+                skipper.SetPositionAndRotation(view.hull.TransformPoint(Deck.Pilot.U()),view.hull.rotation);
+            }
             if(tug.gameObject.activeSelf!=tow) tug.gameObject.SetActive(tow);
             if(tow)
             {
@@ -114,7 +122,7 @@ namespace Minnow
                     p+=new Vector3(sign*(2.12f+.62f*u),0,(j-12.5f)*.48f);
                 else
                 {
-                    if(j%4<2) p=shot.Tug.U();
+                    if(j%4<2 && !shot.Home) p=shot.Tug.U();
                     p+=new Vector3(sign*(2.24f+1.7f*u),0,3-13*u);
                 }
                 p.y=ocean.DisplayHeight(p.N())+.025f;
@@ -146,12 +154,12 @@ namespace Minnow
             GUI.DrawTexture(new Rect(0,0,width,height),Texture2D.whiteTexture);
             GUI.color=old;
             string title=shot.Sinking ? "FLOODING     /     Tin Minnow sinking" :
+                shot.Home ? shot.TowTime<4.6f ? "DAY OVER     /     Heading home" : "BUYER CLOSED     /     Half price, no credit" :
                 shot.TowTime>=3.6f ? "PIER 07     /     Towing Tin Minnow home" :
                 c.Kind==ReturnKind.Sinking ? "LATER     /     Refloated and under tow" :
-                c.Kind==ReturnKind.Late ? "DEADLINE PASSED     /     Tow dispatched" :
                 "CREW RECOVERED     /     Tow dispatched";
             GUI.Box(new Rect(width/2-236,height-92,472,28),title);
-            GUI.Label(new Rect(26,height-48,530,28),net.IsHost ? Keys.Say("Space    Skip for crew        Esc    Menu"):"Esc    Menu");
+            GUI.Label(new Rect(26,height-48,530,28),net.IsHost ? "Space    Skip for crew        Esc    Menu":"Esc    Menu");
             if(menu && GUI.Button(new Rect(width/2-90,height/2-18,180,36),"Disconnect")) net.Shutdown();
         }
     }

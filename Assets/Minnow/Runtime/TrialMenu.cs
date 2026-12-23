@@ -4,11 +4,9 @@ using UnityEngine.SceneManagement;
 
 namespace Minnow
 {
-    // First scene of the combined build. It opens the game at once, whose main menu lists the other decks and comes back here to
-    // start one. Each still runs as its own practice scene. Guide: Docs/Main-Menu.md.
+    // First scene of the combined test build. Each trial still runs as its own practice scene.
     public sealed class TrialMenu : MonoBehaviour
     {
-        public const string Game="Tin Minnow";      // Title of the full game.
         public string[] titles, notes, scenes;
         public CrewCreator creator;                              // The character creation screen. Null when the crew models are missing.
         bool picked;
@@ -19,13 +17,7 @@ namespace Minnow
             // "-trial 3" or "-trial Blue Heron" skips the menu, for scripted launchers and tests.
             var args=System.Environment.GetCommandLineArgs();
             int at=System.Array.IndexOf(args,"-trial");
-            if(at<0||at+1>=args.Length)
-            {
-                // The list below shows only in the editor and in a build without the game.
-                int game=System.Array.IndexOf(titles,Game);
-                if(!Application.isEditor && game>=0)Open(game);
-                return;
-            }
+            if(at<0||at+1>=args.Length)return;
             int pick=int.TryParse(args[at+1],out int n)?n-1:System.Array.IndexOf(titles,args[at+1]);
             if(pick>=0&&pick<scenes.Length)Open(pick);
             else Debug.LogError("Unknown -trial "+args[at+1]);
@@ -46,15 +38,9 @@ namespace Minnow
             {
                 // The same keys crouch, sprint and tie up in Sea Trial, so one press must not end a crew's session.
                 if(Time.unscaledTime>leaveBy){leaveBy=Time.unscaledTime+3;return;}
-                Restart(-1);
+                System.Diagnostics.Process.Start(System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName);
+                Application.Quit();
             }
-        }
-        /// <summary>Starts the program again. i: the trial to open, or -1 for the main menu.</summary>
-        public void Restart(int i)
-        {
-            string program=System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
-            if(i<0)System.Diagnostics.Process.Start(program);else System.Diagnostics.Process.Start(program,"-trial "+(i+1));
-            Application.Quit();
         }
 
         void OnGUI()
@@ -87,7 +73,7 @@ namespace Minnow
                     Open(i);
                 GUI.Label(new Rect(x+266,y,400,row-12),notes[i],new GUIStyle(small){alignment=TextAnchor.MiddleLeft});
             }
-            GUI.Label(new Rect(0,h-50,w,22),"Left Ctrl + Left Shift + M, pressed twice, returns to the main menu from any trial (the program restarts).",small);
+            GUI.Label(new Rect(0,h-50,w,22),"Left Ctrl + Left Shift + M, pressed twice, returns here from any trial (the program restarts).",small);
             if(creator && GUI.Button(new Rect(w-214,28,190,40),"Your crew member",button))creator.Show();
             if(GUI.Button(new Rect(w/2-60,h-28,120,24),"Quit"))Application.Quit();
         }

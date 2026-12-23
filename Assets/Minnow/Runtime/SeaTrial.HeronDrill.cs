@@ -118,7 +118,7 @@ namespace Minnow
             if(trawling)trawlDrill=new TrawlCrew(!drillHost);
             QualitySettings.vSyncCount=0;Application.targetFrameRate=-1;
             yield return null;
-            port=joinPort=udp.ToString();address="127.0.0.1";skipper=drillHost?"DrillHost":"DrillGuest";
+            port=udp.ToString();address="127.0.0.1";skipper=drillHost?"DrillHost":"DrillGuest";
             float until=Time.realtimeSinceStartup+(trawling?600:420); // Whole drill, in seconds.
             bool Late()=>Time.realtimeSinceStartup>until;
             if(drillHost){testSeed="83";HostHeronTrial();}

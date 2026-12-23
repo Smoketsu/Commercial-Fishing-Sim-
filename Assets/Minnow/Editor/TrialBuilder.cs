@@ -61,10 +61,6 @@ namespace Minnow.Editor
             trial.harbor=BoatBuilder.BuildHarbor();
             trial.inlet=InletBuilder.Build();
             BindGulls(trial.inlet);
-            // The main menu's view. It stays off until SeaTrial shows it, so scenes copied from this one never see it.
-            var menu=new GameObject("Main menu view").AddComponent<MenuScene>();
-            menu.buoy=AstraModels.Place("MenuBuoy",menu.transform,Vector3.zero);
-            menu.gameObject.SetActive(false);trial.menuScene=menu;
             trial.bellSurfaces=BellSurfaceBake.Build(); // Bell Quay's textures.
 
             var prefab=new GameObject("CrewPeer");
