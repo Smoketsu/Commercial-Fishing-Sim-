@@ -313,7 +313,9 @@ namespace Minnow
                 if(nearby.Challenger==Me) return "Wait for the angler to let go";
                 if(nearby.Challenger!=0) return "Rod handoff in progress";
                 if(nearby.Owner!=0) return $"R  Request rod {n+1} from {NameOf(nearby.Owner)}";
-                if(h.Full && !nearby.Fishing) return "Hold is full. Return to port";
+                bool rides=!string.IsNullOrEmpty(fallback) && Ski.Ready(latest.Hull) && Deck.Nearby(self.Pos,self.Mode,latest.Cargo)==Fixture.Board; // At the water ski, which a rod is close to.
+                if(h.Full && !nearby.Fishing) return rides?fallback:"Hold is full. Return to port";
+                if(rides)return fallback+$"     R  Take rod {n+1}";
                 return $"R  Take rod {n+1}"+(nearby.Fish!=0 ? "   /   Fish on!" : "");
             }
 
