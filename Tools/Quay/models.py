@@ -1188,8 +1188,8 @@ def house(coat, roof, tall, porch=None, worn=.48):
     iron = steel(0x2b3236, .4, .7, name="gutter")
     for s in (-1, 1):
         x = s * d / 2
-        mesh("gable", [at(x, 0, -w / 2), at(x, 0, w / 2), at(x, h, w / 2), at(x, h + r, 0), at(x, h, -w / 2)], [(0, 1, 2, 3, 4)], wall)
-        mesh("side", [at(-d / 2, 0, s * w / 2), at(d / 2, 0, s * w / 2), at(d / 2, h, s * w / 2), at(-d / 2, h, s * w / 2)], [(0, 1, 2, 3)], wall)
+        mesh("gable", [at(x, 0, -w / 2), at(x, 0, w / 2), at(x, h, w / 2), at(x, h + r, 0), at(x, h, -w / 2)], [(0, 1, 2, 3, 4)], wall, out=(s, 0, 0))
+        mesh("side", [at(-d / 2, 0, s * w / 2), at(d / 2, 0, s * w / 2), at(d / 2, h, s * w / 2), at(-d / 2, h, s * w / 2)], [(0, 1, 2, 3)], wall, out=(0, 0, s))
         for k in (-1, 1):                                    # corner boards
             box(trim, x, h / 2, k * w / 2, .2, h, .2, 0)
     slope, out = math.degrees(math.atan2(r, w / 2)), .32     # out: how far the eaves reach
@@ -1331,8 +1331,8 @@ def LightStore():
     r = w * .31                                              # rise of the gable
     for s in (-1, 1):
         x = s * d / 2
-        mesh("gable", [at(x, 0, -w / 2), at(x, 0, w / 2), at(x, h, w / 2), at(x, h + r, 0), at(x, h, -w / 2)], [(0, 1, 2, 3, 4)], wall)
-        mesh("side", [at(-d / 2, 0, s * w / 2), at(d / 2, 0, s * w / 2), at(d / 2, h, s * w / 2), at(-d / 2, h, s * w / 2)], [(0, 1, 2, 3)], wall)
+        mesh("gable", [at(x, 0, -w / 2), at(x, 0, w / 2), at(x, h, w / 2), at(x, h + r, 0), at(x, h, -w / 2)], [(0, 1, 2, 3, 4)], wall, out=(s, 0, 0))
+        mesh("side", [at(-d / 2, 0, s * w / 2), at(d / 2, 0, s * w / 2), at(d / 2, h, s * w / 2), at(-d / 2, h, s * w / 2)], [(0, 1, 2, 3)], wall, out=(0, 0, s))
         for k in (-1, 1):
             box(trim, x, h / 2, k * w / 2, .17, h, .17, 0)
         fall, slope = r * (w / 2 + .25) / (w / 2), math.degrees(math.atan2(r, w / 2))
