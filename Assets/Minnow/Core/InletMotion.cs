@@ -7,7 +7,8 @@ namespace Minnow
     public enum InletMotion
     {
         Fixed,Flash,Door,Lamps,Buyer,Cable,Stack,Boat,Unload,Flag,Worker,Joint,
-        Back,Fluke,Blow,Seal,Rest,Look,Bird,Wing,Fry,
+        Back,Fluke,Blow,Seal,Rest,Look,
+        Bird=19,Wing,Fry, // 19 is kept from older scenes; 18 was the animals' waterline rings.
         Gangway // In port only. id is the Boat it serves, or 3 for the Blue Heron on display.
     }
 
