@@ -1,0 +1,15 @@
+{
+  "requests": [
+    "One old hand reel for a squid jigging line, clamped on the rail of a small wooden and fibreglass North Atlantic boat. A player stands over it and cranks it, eyes 0.5 to 1 m away, at night by lamp light. Finish: photorealistic, home-repaired working gear, not new and not a sport-fishing reel.\n\nFRAME, metres: Z up, outboard is -Y, X runs along the rail. The origin is the centre of the underside of its foot, which stands on the flat top of the rail at Z = 0. Total about 0.24 wide (X), 0.30 high above the rail and 0.30 deep (Y); only the clamp's jaw and screw may reach below Z = 0, to -0.070 at most. The rail itself is NOT part of the model. At most 5,000 triangles in total, one material.\n\nFIXED PART:\n1. A cast bracket: a foot plate about 0.090 x 0.100, 8 mm thick, with a rounded edge, rising in one sturdy curved, ribbed upright at the -X side of the drum to a round axle boss at about Z = 0.160. Cast corners are rounded.\n2. A clamp under the foot at the inboard (+Y) side: a C-shaped jaw with a threaded screw and a small T-handle.\n3. A short arm of bent flat steel or tube from the bracket outboard and slightly down, ending in a small grooved guide wheel about 0.045 across on a pin between two cheeks, turning about X. The wheel's outer lip is at Y = -0.120, Z = +0.100 on X = 0: the game's line starts exactly there.\n\nMOVING PART named exactly Move_Drum, with its pivot on the axle centre at about (0, 0.03, 0.160), turning about the X axis: an open drum with two thin round flanges 0.200 in diameter, about 0.085 apart, each with five or six large round lightening holes that are real openings, a hub, and between them a wound pack of clear greenish-white monofilament about 0.130 to 0.150 across, slightly uneven and higher on one side, with the line wraps in the normal and colour maps. On the +X flange or on the axle's +X end a flat steel crank with a turned wooden knob, dark from hands, slightly out of line, and a hex nut with washer. Flanges at least 24 sided and 3 mm thick, so they look round at 0.5 m. The drum must clear the bracket, foot, guide and rail through a full turn, the crank too.\n\nSURFACE: old grey-green marine paint on the casting, worn through to primer and dull bare metal on edges, foot corners and where the line rubs the guide wheel; flanges in dull salt-stained aluminium with fine scuffs; rust-brown streaks from the screw, nut and pin; white dried salt in corners; a few dried dark ink drops. One flange has a small bend. Wear is uneven, never repeated or symmetric.\nWear, salt, rust, ink and scratches are texture only, never geometry. No lettering, numbers, labels or markings of any kind.\n\nNo holes in the surface, no loose or floating parts, no overlapping faces that flicker. Use at least half of the texture."
+  ],
+  "tris": 6000,
+  "stats": {
+    "triangles": 5988,
+    "width_m": 0.241,
+    "depth_m": 0.25,
+    "height_m": 0.329,
+    "base_z_m": -0.069,
+    "texture_used": 0.664
+  },
+  "by_hand": "Line colour, wooden knob, side plates (rim, dents, rivets, wear) and bracket corners reworked by hand."
+}
