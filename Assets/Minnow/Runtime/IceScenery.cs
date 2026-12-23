@@ -44,8 +44,8 @@ namespace Minnow
             return to;
         }
 
-        // surfaces: one material for each of IceArt.Surfaces, in that order. Null in scenes generated before there were any.
-        public IceScenery(Material[] surfaces)
+        // surfaces: one material for each of IceArt.Surfaces, in that order. Null in scenes generated before there were any. pier: SeaTrial.icePier.
+        public IceScenery(Material[] surfaces,GameObject pier)
         {
             // Waits here if nobody asked early enough. After an error the failed task stays, so the next frame does not spend seconds on it again.
             Prepare();var parts=drawing.Result;drawing=null;
@@ -67,6 +67,7 @@ namespace Minnow
                 var mesh=Skin("Coast "+part.Surface,root,part.Points,at<0?glow:surfaces!=null && at<surfaces.Length && surfaces[at]?surfaces[at]:bare).sharedMesh;
                 mesh.normals=part.Normals;mesh.uv=part.Uv;mesh.RecalculateTangents();
             }
+            if(pier)Object.Instantiate(pier,Harbor.Berth.U(),Quaternion.identity,root);
             for(int i=0;i<IceStrait.Land.Length;i++) // Unseen walls along the charted outlines, the pier's included.
             {
                 var wall=new List<V>();IceCoast.Foot(i,wall,new List<V>());
