@@ -73,6 +73,19 @@ def mesh(name, q):
     o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o); return o
 
 
+def eye_uv(o, grow=None):
+    """Lay eyeball o out as two discs, the seen side in one piece. grow: only make the seen disc that many times larger, and the other one smaller."""
+    layer = o.data.uv_layers.active.data; look = np.array(o["gaze"]); look /= np.linalg.norm(look); side = np.cross(look, (0, 0, 1)); side /= np.linalg.norm(side); up = np.cross(side, look)
+    for back in (0, 1):                                      # back: the half inside the head
+        loops = [i for f in o.data.polygons if ((np.array(f.center) - o["mid"]) @ look < 0) == back for i in f.loop_indices]
+        if grow:
+            uv = np.array([layer[i].uv for i in loops]); mid = uv.mean(0); uv = mid + (uv - mid) * (.4 if back else grow)
+        else:
+            d = np.array([o.data.vertices[o.data.loops[i].vertex_index].co for i in loops]) - o["mid"]; far = d @ look * (-1 if back else 1); x, z = d @ side, d @ up
+            uv = np.stack([x, z], 1) / np.maximum(np.hypot(x, z), 1e-9)[:, None] * np.arctan2(np.hypot(x, z), far)[:, None] * .1 + (5.0 * back, 0)          # distance from the middle is the angle from the gaze
+        for i, q in zip(loops, uv): layer[i].uv = q
+
+
 def do_low():
     """Cut every part down to game size and lay out its textures."""
     import bpy
@@ -80,12 +93,21 @@ def do_low():
     for file, piece, part, make, _, q in pieces(got):
         o = mesh(f"{file}|{piece}|{part}|{make}", q); n = len(q[1]); m = o.modifiers.new("d", "DECIMATE"); m.ratio = min(1, BUDGET.get(stem(part), 500) / n); m.use_collapse_triangulate = True
         bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier="d"); o.data.polygons.foreach_set("use_smooth", [True] * len(o.data.polygons))
+        if stem(part) == "eye": v, t = np.asarray(q[0]), q[3]["t"]; mid = v.mean(0); o["gaze"] = (v[np.argmin(t)] - mid).tolist(); o["mid"] = mid.tolist()          # where it looks, and its middle
         for a in [a.name for a in o.data.attributes if a.name in ("place", "t", "u", "cx", "cy")]: o.data.attributes.remove(o.data.attributes[a])
     for make in sets(got):
         bpy.ops.object.select_all(action="DESELECT"); them = [o for o in bpy.data.objects if o.name.endswith("|" + make)]
         for o in them: o.select_set(True)
         bpy.context.view_layer.objects.active = them[0]; bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-        bpy.ops.uv.smart_project(angle_limit=math.radians(75), island_margin=.0025 if make in ("Skin", "Gear") else .004); bpy.ops.object.mode_set(mode="OBJECT"); print(make, len(them), sum(len(o.data.polygons) for o in them), flush=True)
+        bpy.ops.uv.smart_project(angle_limit=math.radians(75), island_margin=.0025 if make in ("Skin", "Gear") else .004); bpy.ops.object.mode_set(mode="OBJECT")
+        if make == "Gear":                                   # no seam may cross a pupil
+            for o in them:
+                if "gaze" in o: eye_uv(o)
+            bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode="OBJECT")
+            for o in them:
+                if "gaze" in o: eye_uv(o, 2.4)
+            bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.uv.pack_islands(margin=.0012, shape_method="AABB"); bpy.ops.object.mode_set(mode="OBJECT")
+        print(make, len(them), sum(len(o.data.polygons) for o in them), flush=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(WORK / "game.blend"))
 
 
