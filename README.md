@@ -41,6 +41,8 @@ A card on screen tells a new crew what to do next. See [main menu, keys and the 
 5. The captain enters every wage, including $0, then reviews and signs. Training and gear are available again before the next day.
 6. When a contract is cleared, the captain signs one of three new ones. They differ in fish, days, weather and target, and get harder. The shop opens too, with a net, a longline kit and later the Blue Heron. See [how contracts are made](Docs/Contracts.md).
 
+Every region has the sea birds of the real place it stands for: see [birds](Docs/Birds.md).
+
 More detail: [the navigator](Docs/Navigator-Guide.md) · [reading a school and fighting a fish](Docs/FirstFish.md#reading-a-school) · [how payday works](Docs/Payday.md) · [sinking, towing and recovery](Docs/Recovery.md) · [shallow water and running aground](Docs/Shallow-Water.md)
 
 ## Test everything quickly
