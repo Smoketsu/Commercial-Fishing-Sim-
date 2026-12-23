@@ -109,6 +109,7 @@ namespace Minnow
                 {
                     // Used aboard every boat, or part of another boat.
                     foreach(var seam in seams)if(t.IsChildOf(seam))return true;
+                    if(floods && t.IsChildOf(floods.transform))return true; // Belong to whichever boat sails.
                     if(t.IsChildOf(bilgeLevel) || t.IsChildOf(ring) || t.IsChildOf(tote))return true;
                     if(heron!=null && t.IsChildOf(heron.Deck.parent) || crabber!=null && t.IsChildOf(crabber.Root))return true;
                     for(;t && t!=hull;t=t.parent)if(t.name.StartsWith("Engineering") || t.name=="Wet treads" || dryHold && t==dryHold.transform)return true;

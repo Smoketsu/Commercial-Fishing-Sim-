@@ -25,6 +25,7 @@ namespace Minnow
             lamp.range=way.magnitude*2.2f;                      // Fades to nothing here, metres.
             lamp.color=Warm;lamp.shadows=LightShadows.None;
             data.fadeDistance=250;                              // Costs nothing for a camera farther away, metres.
+            data.volumetricDimmer=0;                            // No glowing cones in haze.
         }
         // The aft or work deck lamps of the boat that sails: a housing, a glowing glass and the light of each. hull: her drawn hull.
         // made: gets the materials, for the caller to destroy.

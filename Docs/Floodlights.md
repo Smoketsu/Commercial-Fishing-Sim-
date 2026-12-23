@@ -17,4 +17,4 @@ Shade in the game is nearly black at dusk and in storms. These lamps light the p
 | `Watch.Lamp` | Watch.cs | The switch. True from the start |
 | `NeedleArt.Lamps`, `BellPort.Lanterns` | Core | Where the quays' lanterns hang |
 
-Limits: the lamps cast no shadows, so some light also reaches under decks and roofs. Each fades out 250 m from the camera.
+Limits: the lamps cast no shadows, so some light also reaches under decks and roofs. Each fades out 250 m from the camera. They draw no glowing cones in haze (`volumetricDimmer` 0).
