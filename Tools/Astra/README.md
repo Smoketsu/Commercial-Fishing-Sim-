@@ -44,12 +44,12 @@ Give real dimensions in the request. Then in Unity choose **Minnow → Import As
 | Player's own hands | `GloveHand` puts the glove round what a hand holds and bends it. `FishView.Hold` uses it for the rod, fish and hauler, and for a crate or pusher on the Blue Heron, `SeaTrial.ShowOwnArms` for empty hands | WorkGlove |
 | Sea Trial, Northbound | The same hidden copies. `NorthboundView` copies it for the pot at the rail | CrabPot |
 | Sea Trial, Blue Heron | The same hidden copies. `TrawlView` copies them for the trawl deck | DeckPusher, FishHatch, LooseMackerel, LooseHerring, CodEnd |
-| Fish-packing practice | `ProcessingBuilder.Swap` and `Fish` | LandingWell, StopPost, LiftBasket, SortingTable, FishTote, ToteLid, IceScoop, FilletKnife, WorkGlove, OilskinSleeve, PackingCod, PackingMackerel |
+| Fish-packing practice | `ProcessingBuilder.Swap` and `Fish` | LandingWell, StopPost, LiftBasket, SortingTable, FishTote, ToteLid, IceScoop, FilletKnife, WorkGlove, OilskinSleeve, PackingCod, PackingMackerel, CodLoin |
 | Longline practice | `LonglineBuilder` | BaitTable, BaitTray, LineControlBox, LineHaulerWheel, NetLever, LineWeight |
 
 The quay in Gull Inlet has its own models, all named Quay..., built by `Tools/Quay` and placed by `InletArt.Quay.cs`. It also uses LineTub.
 
-LobsterTrap, RoundBuoy, TableCrab and TableFish are not placed in a scene yet. The last two are for the Blue Heron's shrimp table. On TableCrab, turn `ClawL` and `ClawR` to lift an arm, and `PincerL` and `PincerR`, which must first be made children of them, to open a claw. `loose_fish.py` makes a light fish, such as LooseMackerel or LooseHerring, from a detailed one.
+LobsterTrap, RoundBuoy, TableCrab, TableFish, ShrimpScoop, LooseShrimp, KingCrab, KingCrabFar, HarbourSeal, HarbourPorpoise and MinkeWhale are not placed in a scene yet. TableCrab, TableFish, ShrimpScoop and LooseShrimp are for the Blue Heron's shrimp table. LooseShrimp is a very light heap for shrimp more than half a metre from the player. KingCrabFar is the light king crab for more than a metre away. HarbourSeal turns its `Head`; HarbourPorpoise and MinkeWhale swing their `Flukes`. On TableCrab, turn `ClawL` and `ClawR` to lift an arm, and `PincerL` and `PincerR`, which must first be made children of them, to open a claw. `loose_fish.py` makes a light fish, such as LooseMackerel or LooseHerring, from a detailed one. `shrimp_heap.py` piles copies of PinkShrimp into the two heaps, and `far_king_crab.py` makes KingCrabFar from KingCrab. PinkShrimp has only its script here; `build.py` makes the model again.
 
 ## Texture sizes
 
@@ -57,8 +57,8 @@ LobsterTrap, RoundBuoy, TableCrab and TableFish are not placed in a scene yet. T
 
 | Width of colour and normal maps | Models |
 | --- | --- |
-| 2048 | CrabPot, LobsterTrap, NetWinchFrame, NetBoom, SortingTable, BaitTable, LineControlBox, OilskinSleeve, LandingWell, HaulerStand, LineTub, DeckPusher, FishHatch, Porbeagle, LandedHalibut, CodEnd, BrailScoop |
-| 512 | LooseMackerel, LooseHerring |
+| 2048 | CrabPot, LobsterTrap, NetWinchFrame, NetBoom, SortingTable, BaitTable, LineControlBox, OilskinSleeve, LandingWell, HaulerStand, LineTub, DeckPusher, FishHatch, Porbeagle, LandedHalibut, CodEnd, BrailScoop, KingCrab, HarbourSeal, MinkeWhale |
+| 512 | LooseMackerel, LooseHerring, LooseShrimp |
 | 1024 | All others |
 
 The mask map is 1024 wide at most, except LobsterTrap's. The large pieces and the sleeve, which is always close to the player's eyes, looked blurred at 1024 from normal playing distance. The others did not.

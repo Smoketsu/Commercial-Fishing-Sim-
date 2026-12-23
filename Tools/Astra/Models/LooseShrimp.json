@@ -1,0 +1,13 @@
+{
+  "requests": [],
+  "what": "Very light version of the ShrimpScoop heap, the same fifteen shrimp in the same places, for many heaps on deck at once. One mesh, one material.",
+  "made": "by hand with shrimp_heap.py from PinkShrimp, no Astra request",
+  "tris": 885,
+  "stats": {
+    "triangles": 885,
+    "width_m": 0.185,
+    "depth_m": 0.181,
+    "height_m": 0.025,
+    "base_z_m": 0.001
+  }
+}
