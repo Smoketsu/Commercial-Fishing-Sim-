@@ -18,6 +18,8 @@ namespace Minnow
         static Task<List<CoastView.Shard>> drawing; // The coast being worked out on another thread. Null until asked for, and again once it is built.
         // Starts working the coast out, which takes seconds, so a crew likely to come here does not wait for it. Safe to call again.
         public static void Prepare()=>drawing??=Task.Run(Draw);
+        // Drops a coast that was worked out but never built, so that the next game starts afresh.
+        public static void Forget()=>drawing=null;
         static List<CoastView.Shard> Draw()
         {
             var parts=new List<CoastView.Shard>();
@@ -36,9 +38,9 @@ namespace Minnow
         // surfaces: one material for each of IceArt.Surfaces, in that order. Null in scenes generated before there were any. pier: SeaTrial.icePier.
         public IceScenery(Material[] surfaces,GameObject pier)
         {
-            // Waits here if nobody asked early enough. After an error the failed task stays, so the next frame does not spend seconds on it again.
+            // Waits here if nobody asked early enough. After an error the next visit works the coast out again.
             float from=Time.realtimeSinceStartup;                // When the visit began, seconds.
-            Prepare();var parts=drawing.Result;drawing=null;
+            Prepare();var task=drawing;drawing=null;var parts=task.Result;
             float done=Time.realtimeSinceStartup;                // When the shapes were there, seconds.
             root=new GameObject("Ice Strait • world").transform;
             var lit=Shader.Find("HDRP/Lit");

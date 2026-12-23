@@ -146,7 +146,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `[NEEDLE]`, `[ICE]` log lines | NeedleView.cs, IceScenery.cs | In development builds and the Editor: seconds that the first arrival waited for the shapes, and then took to build the coast |
 | `NeedleArt.Washed`, `wash`, `washSplits` | NeedleArt.cs | Draws a face with its part below the wet band's top (`wash`, metres at a point) in wet rock. `washSplits` counts the triangles this adds, which the fallen rocks' allowances leave out |
 | `CoastView.Raise` | CoastView.cs | Makes a coast (`title`: its name, `build`: fills it in), and removes it again if that fails |
-| `NeedleView.Forget`, `ShelfView.Forget`, `SoundingView.Forget` | NeedleView.cs, ShelfView.cs, SoundingView.cs | Drops scenery that was worked out but never built, when the game scene closes |
+| `NeedleView.Forget`, `ShelfView.Forget`, `SoundingView.Forget`, `IceScenery.Forget` | NeedleView.cs, ShelfView.cs, SoundingView.cs, IceScenery.cs | Drops scenery that was worked out but never built, when the game scene closes |
 | `NeedleView.Prepare`, `ShelfView.Prepare`, `drawing` | NeedleView.cs, ShelfView.cs | Starts working the scenery out on another thread, and that work until the coast is built |
 | `SeaTrial.Expect` | SeaTrial.Region.cs | Calls `Prepare` for a region on the desk or in the contract, unless its coast is already there |
 | `SeaTrial.shelf` | SeaTrial.Region.cs | The White Shelf's coast once it is built, kept like `needle` |

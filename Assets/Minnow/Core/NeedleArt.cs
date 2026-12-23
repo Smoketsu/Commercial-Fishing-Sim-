@@ -259,9 +259,10 @@ namespace Minnow
             if(vp!=up && vp!=wp){(a,b,c)=(b,c,a);(x,y,z)=(y,z,x);up=vp;} // Bring the corner that is alone on its side to a.
             else if(wp!=up && wp!=vp){(a,b,c)=(c,a,b);(x,y,z)=(z,x,y);up=wp;}
             V l=V.Lerp(a,b,x/(x-y)),r=V.Lerp(a,c,x/(x-z)); // Where the band's top crosses the two sides from a, m.
+            int before=triangles; // Triangle count before this face.
             Tri(up?s:Tide,a,l,r,f);
             Q(up?Tide:s,l,b,c,r,f);
-            washSplits+=2;
+            washSplits+=triangles-before-1; // Empty triangles are left out, as where a corner lies on the band's top.
         }
 
         // edge is the deposit origin, m. t,f are shore tangent and seaward units.
@@ -1483,7 +1484,7 @@ namespace Minnow
                 float support=wet?-.21f:Max(.02f,ground.Y-.12f*size); // Seat elevation, m.
                 float crest=wet?.73f*size:
                             Max(support+.43f*size,Min(support+.87f*size,slope+.47f*size)); // Block top, m.
-                string mat=wet?(k==0?Ravine:Tide):
+                string mat=wet?(k==0 || a.Island?Ravine:Tide):
                            scar>.61f && H(id,3612)>.68f?Ochre:
                            H(id,3613)>.76f?Rust:H(id,3614)>.31f?Brown:Ravine; // Mineral key.
                 int before=triangles-washSplits; // Triangle count before this block.
@@ -5536,13 +5537,17 @@ namespace Minnow
             {
                 for(int j=1;j<4;j+=2) // j is a drawn row.
                 for(int pass=0;pass<3;pass++) // pass is a round of lowering. Three settle it.
-                for(int i=0;i<count;i++) // i is an inland anchor.
                 {
-                    V p=grid[i,j].Point,below=grid[i,j/2].Point; // The point and the drawn one below it, m.
-                    V left=grid[i==0?count-2:i-1,j].Point,right=grid[i==count-1?1:i+1,j].Point; // Neighbours along the ring, m.
-                    p.Y=Min(p.Y,Min(below.Y+.7f*Flat(p-below).Length(),
-                              Min(left.Y+.25f*Flat(p-left).Length(),right.Y+.25f*Flat(p-right).Length())));
-                    grid[i,j].Point=p;
+                    for(int i=0;i<count;i++) // i is an inland anchor.
+                    {
+                        V p=grid[i,j].Point,below=grid[i,j/2].Point; // The point and the drawn one below it, m.
+                        V left=grid[i==0?count-2:i-1,j].Point,right=grid[i==count-1?1:i+1,j].Point; // Neighbours along the ring, m.
+                        p.Y=Min(p.Y,Min(below.Y+.7f*Flat(p-below).Length(),
+                                  Min(left.Y+.25f*Flat(p-left).Length(),right.Y+.25f*Flat(p-right).Length())));
+                        grid[i,j].Point=p;
+                    }
+                    // The ring's last anchor is its first again, so both keep one height, or the hilltop would crack open there.
+                    grid[0,j].Point.Y=grid[count-1,j].Point.Y=Min(grid[0,j].Point.Y,grid[count-1,j].Point.Y);
                 }
                 float top=0; // Summit height that leaves a rounded top over the lowered row, m.
                 for(int i=0;i<count;i++) // i is an inland anchor.
