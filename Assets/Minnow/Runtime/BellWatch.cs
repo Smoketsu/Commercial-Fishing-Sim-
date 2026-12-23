@@ -22,9 +22,9 @@ namespace Minnow
         Light helmLamp;
         MaterialPropertyBlock dayDash,nightDash;
         float appliedDimmer=-1;
-        readonly GameObject[] lanterns=new GameObject[2]; // Lamps on the two bell buoys, lit only at night.
+        readonly GameObject[] lanterns=new GameObject[3]; // Lit only at night: a lamp on each bell buoy, then the boat's mast flood.
         // Dims the wheel's lamp and the gauges by as much as the open lens brightens them.
-        float HelmLevel=>helmDimmer*Mathf.Pow(2,-BellNight.Stops(mist));
+        float HelmLevel=>helmDimmer*Mathf.Pow(2,-BellNight.Stops);
 
         void SetHelmLight(float level)
         {
@@ -115,9 +115,22 @@ namespace Minnow
             {
                 var bulb=Prop("Night lantern",marks[i],Vector3.up*(i==0?4.3f:5.4f),Vector3.one*.7f,lit,PrimitiveType.Sphere); // On top of the spar.
                 var glow=bulb.gameObject.AddComponent<Light>();glow.type=LightType.Point; // Lights the buoy itself.
+                if(!bulb.GetComponent<HDAdditionalLightData>())bulb.gameObject.AddComponent<HDAdditionalLightData>();
+                glow.lightUnit=UnityEngine.Rendering.LightUnit.Candela;
                 glow.color=new Color(1,.74f,.39f);glow.intensity=900;glow.range=8;glow.shadows=LightShadows.None;
                 lanterns[i]=bulb.gameObject;
             }
+            // The boat's own deck flood is too weak to show the dark deck. Hull coordinates, up by the mast's floodlights and aimed at the aft deck.
+            var mast=new GameObject("Night mast flood").transform;
+            mast.SetParent(view.hull,false);
+            mast.localPosition=new Vector3(0,5.2f,-.2f);
+            mast.localRotation=Quaternion.LookRotation(new Vector3(0,0,-3.5f)-mast.localPosition);
+            var flash=mast.gameObject.AddComponent<Light>(); // Lights the deck and the water beside it.
+            flash.type=LightType.Spot;flash.spotAngle=130;flash.innerSpotAngle=70;flash.range=25;
+            if(!mast.GetComponent<HDAdditionalLightData>())mast.gameObject.AddComponent<HDAdditionalLightData>();
+            flash.lightUnit=UnityEngine.Rendering.LightUnit.Candela;flash.intensity=20000;
+            flash.color=new Color(1,.86f,.67f);flash.shadows=LightShadows.None;
+            lanterns[2]=mast.gameObject;
         }
 
         public void StartNightReturn()
