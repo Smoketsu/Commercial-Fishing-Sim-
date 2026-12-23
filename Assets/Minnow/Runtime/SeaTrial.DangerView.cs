@@ -132,7 +132,9 @@ namespace Minnow
             {
                 var p=display.Hull.Origin;
                 offset=1000;way=Mathf.Sign(cell.Speed);
-                if(cell.Active && cell.Exposure(p)>.45f)
+                // One wave a storm: after the hit, only let the one in view finish.
+                bool due=!risk.Spent || strikeWave!=null && strikeWave.Showing;
+                if(due && cell.Active && cell.Exposure(p)>.45f)
                 {
                     float z=(p.Z-cell.Center.Z)/cell.Z;
                     float span=StormFront.Core*StormFront.Core-z*z;

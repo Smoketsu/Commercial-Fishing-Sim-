@@ -483,7 +483,7 @@ namespace Minnow
             if(stalled){ocean.ReleaseClock();if(ocean.contact)ocean.contact.Clear();}
             else if(!net.IsServer)ocean.Follow(Mathf.Lerp(older.OceanTime,latest.OceanTime,alpha),false);
             Sailor self=net.IsServer || predicted.Mode==Mode.Held ? display.Get(Me) : predicted;
-            if (self.Id==0) {if(ocean.contact)ocean.contact.Clear();return;}
+            if (self.Id==0) {if(ocean.contact)ocean.contact.Clear();strikeWave?.Hide();return;}
             if(ocean.contact && display.DayClock>=0 && !stalled)
             {
                 float clock=(older.Tick+(latest.Tick-older.Tick)*alpha)*Motor.Dt;

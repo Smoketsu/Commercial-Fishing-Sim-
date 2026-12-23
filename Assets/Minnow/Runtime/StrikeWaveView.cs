@@ -17,7 +17,9 @@ namespace Minnow
         readonly List<Vector3> points=new List<Vector3>();
         readonly List<Vector4> looks=new List<Vector4>(); // Per corner, the four values SailingFoam.shader reads.
         readonly List<int> faces=new List<int>();
-        float shown;                                // Eases in and out over a second when the wave starts or stops away from its usual range.
+        float shown;                                // 0 hidden to 1 full. Eases over a second when the wave starts or stops close to the boat.
+        float at,facing;                            // The offset and way last drawn. Kept while the wave fades out.
+        public bool Showing=>shown>0;
 
         // Build it once contact.Foam exists.
         public StrikeWaveView(HullContact contact)
@@ -49,10 +51,12 @@ namespace Minnow
         // hull: the drawn boat. s: its size at the waterline. offset, way, clock: see StrikeWave.Step.
         public void Show(Frame hull,OceanSettings s,float offset,float way,float clock)
         {
-            bool near=Mathf.Abs(offset)<StrikeWave.Reach && !float.IsNaN(offset);
+            // A wave that is gone, or suddenly somewhere else, fades out where it was. Only then can another start.
+            bool near=Mathf.Abs(offset)<StrikeWave.Reach && (shown<=0 || Mathf.Abs(offset-at)<6);
+            if(near){at=offset;facing=way;}
             shown=Mathf.MoveTowards(shown,near ? 1:0,Time.deltaTime);
-            if(!near || shown<=0){Hide(near);return;}
-            wave.Step(hull,s.halfBeam,s.stem,s.transom,offset,way,Mathf.SmoothStep(0,1,shown),clock,contact);
+            if(shown<=0){Hide();return;}
+            wave.Step(hull,s.halfBeam,s.stem,s.transom,at,facing,Mathf.SmoothStep(0,1,shown),clock,contact);
             for(int i=0;i<lifts.Length;i++)
             {
                 var w=wave.Water[i];
@@ -90,10 +94,10 @@ namespace Minnow
                 faces.Add(a-1);faces.Add(a-across);faces.Add(a);
             }
         }
-        // keep: it is only starting to show, so keep its easing.
-        public void Hide(bool keep=false)
+        // At once, for a change of scene.
+        public void Hide()
         {
-            if(!keep)shown=0;
+            shown=0;
             if(root && root.activeSelf)root.SetActive(false);
         }
         public void Dispose()

@@ -32,12 +32,14 @@ Wave heights are unchanged, so boats float and handle as before in steady weathe
 | `Reach` | 24 m | Distance from the boat where the wave first shows and where it is gone. |
 | `Peak` | 1.15 m | Height it lifts the drawn water at full strength. |
 | `Swells`, `Deep` | 9, 9 m | Lifted patches along the crest, and their size across it. |
-| `Rows`, `Foams`, `Lips` | 21, 7, 5 | Foam rows along the crest, points across the white water and points across the falling lip. |
+| `Rows`, `Foams`, `Lips` | 61, 21, 9 | Foam rows along the crest, points across the white water and points across the falling lip. |
+| `Readings` | 21 | Rows that read the sea's height, in `behind` and `before` the crest. Straight lines join them. |
+| `Above` | .1 m | Height of the foam over the water, so the curved wave does not poke through the flat pieces. |
 | `Water`, `White`, `Lip`, `Valid` | | The lifted patches, the two foam sheets, and which rows have a known sea height. |
 
 - `Step(hull, beam, stem, stern, offset, way, size, clock, sea)`: the boat and its size, metres from the boat to the crest, the direction it rolls (1 is +X), its strength, the time and the drawn sea.
 - Inside `Step`, `strength` fades the ends, `torn` makes parts of the crest break harder, and `Clear` is the distance from the hull, so the wave gives way around the boat and stays off the deck.
-- `StrikeWaveView.shown` eases the wave in over a second when the boat leaves shelter close to it. `HullContact.Lifts` is how many decals the boat's own waves may use.
+- `StrikeWaveView.shown` eases the wave in and out over a second when it starts or stops close to the boat. `at` and `facing` hold where it was while it fades. A moving storm sends one wave: after the hit only the one in view finishes. `HullContact.Lifts` is how many decals the boat's own waves may use.
 
 **Check the storm wave in Unity** with F4 (Drill), from the deck and from outside, on all three boats: no spheres, no foam on the deck, no gap between foam and water, and the wake still draws while it passes.
 

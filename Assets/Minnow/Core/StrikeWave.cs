@@ -11,7 +11,9 @@ namespace Minnow
         public const float Reach=24;                    // Metres from the boat where it first shows and where it is gone.
         public const float Peak=1.15f;                  // Height of the lifted water at full strength, metres.
         public const int Swells=9;                      // Lifted patches of water along the crest.
-        public const int Rows=21,Foams=7,Lips=5;        // Foam rows along the crest, points across the white water, points across the lip.
+        public const int Rows=61,Foams=21,Lips=9;       // Foam rows along the crest, points across the white water, points across the lip.
+        const int Readings=(Rows-1)/3+1;                // Every third row reads the sea's height. Straight lines join them.
+        const float Above=.1f;                         // Foam's height over the water, metres. Flat pieces of foam span a curved wave.
         const float Deep=9;                             // Size of a lifted patch across the crest, metres.
 
         // One lifted patch, in the shape SailingRidge.shader draws.
@@ -22,6 +24,7 @@ namespace Minnow
 
         public readonly Swell[] Water=new Swell[Swells];
         public readonly Point[] White=new Point[Rows*Foams],Lip=new Point[Rows*Lips];
+        readonly float[] behind=new float[Readings],before=new float[Readings]; // Sea's height behind and in front of the crest, metres.
         public readonly bool[] Valid=new bool[Rows];    // False where the sea's height is unknown, so no foam is drawn there.
 
         // Smooth, slow wobble from about -1 to 1 along the crest. s: metres along it.
@@ -53,13 +56,20 @@ namespace Minnow
                 V p=Crest(s);p.X-=way*.5f;              // The lip falls ahead of the top.
                 Water[i]=new Swell{At=p,Long=2.86f*gap,Lift=Peak*Strength(s)*SeaMotion.Ease((Clear(p)-1.2f)/4)};
             }
+            // Two readings of the sea, behind and in front, with straight lines between them.
+            for(int k=0;k<Readings;k++)
+            {
+                V top=Crest(half*(2*k/(Readings-1f)-1));
+                behind[k]=sea.Height(top-V.UnitX*way*4);before[k]=sea.Height(top+V.UnitX*way*1.5f);
+            }
             for(int row=0;row<Rows;row++)
             {
                 float s=half*(2*row/(Rows-1f)-1);
                 V top=Crest(s);
                 float strength=Strength(s);
-                // Two readings of the sea a row, in front and behind, with straight lines between them.
-                float back=sea.Height(top-V.UnitX*way*4),front=sea.Height(top+V.UnitX*way*1.5f);
+                int a=row/3,b=Math.Min(a+1,Readings-1);      // The readings on each side of this row.
+                float mix=row%3/3f;                     // How far it is from the first to the second.
+                float back=behind[a]+(behind[b]-behind[a])*mix,front=before[a]+(before[b]-before[a])*mix;
                 Valid[row]=!float.IsNaN(back) && !float.IsNaN(front);
                 if(!Valid[row])continue;
                 V On(float ahead,float above)           // ahead: metres in front of the crest. above: metres over the water.
@@ -74,13 +84,13 @@ namespace Minnow
                 {
                     float u=2*k/(Foams-1f)-1;           // -1 at the back edge, 1 at the front edge.
                     float ahead=u<0 ? u*(4.2f+1.3f*Wobble(o.Z+s*2.3f)):u*1.1f;
-                    V p=On(ahead,.06f);
+                    V p=On(ahead,Above);
                     White[row*Foams+k]=new Point{At=p,Across=u,Along=.3f+Max(0,-ahead)*.9f,Foam=1.25f*Foam(p),Kind=2};
                 }
                 for(int k=0;k<Lips;k++)
                 {
                     float v=k/(Lips-1f);                // 0 at the top of the wave, 1 where the lip lands.
-                    V p=On(-.35f+2.1f*v,.05f+.42f*strength*Sin(PI*Min(1,v*1.05f)));
+                    V p=On(-.35f+2.1f*v,Above+.42f*strength*Sin(PI*Min(1,v*1.05f)));
                     Lip[row*Lips+k]=new Point{At=p,Across=v*.86f,Along=o.Z+s,Foam=.95f*Foam(p),Kind=9};
                 }
             }

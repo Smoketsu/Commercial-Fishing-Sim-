@@ -25,7 +25,7 @@ static class StrikeWaveBench
                 var turn=Quaternion.CreateFromAxisAngle(V.UnitY,heading);
                 var hull=new Frame(new V(41,.4f,-63),turn,V.Zero,V.Zero,V.Zero);
                 var sea=new Swell{Time=offset*.11f};
-                wave.Step(hull,b[0],b[1],b[2],-way*offset,way,1,offset/9,sea);
+                wave.Step(hull,b[0],b[1],b[2],way*offset,way,1,offset/9,sea);
                 float top=0;
                 foreach(var w in wave.Water)top=MathF.Max(top,w.Lift);
                 if(MathF.Abs(offset)>=StrikeWave.Reach && top>0)throw new Exception("The storm wave pops in");
@@ -40,6 +40,16 @@ static class StrikeWaveBench
                     if(aboard && p.Foam>0)throw new Exception("Storm wave foam on the deck");
                     if(aboard && wave.Lift(p.At)>.12f)throw new Exception($"Storm wave floods the deck by {wave.Lift(p.At):F2} m");
                 }
+            }
+            // Halfway along every edge of the flat foam pieces, the curved water must not poke through.
+            wave.Step(new Frame(V.Zero,Quaternion.CreateFromAxisAngle(V.UnitY,heading),V.Zero,V.Zero,V.Zero),b[0],b[1],b[2],-10*way,way,1,2,new Flat());
+            foreach(var (sheet,across) in new[]{(wave.White,StrikeWave.Foams),(wave.Lip,StrikeWave.Lips)})
+            for(int n=0;n<sheet.Length;n++)
+            foreach(int next in new[]{1,across,across-1}) // Across, along and diagonal, the three edges of a piece.
+            {
+                if(next!=across && n%across==(next==1 ? across-1:0) || n+next>=sheet.Length)continue;
+                var mid=(sheet[n].At+sheet[n+next].At)*.5f;
+                if(mid.Y<wave.Lift(mid)+.005f)throw new Exception($"Water pokes {wave.Lift(mid)-mid.Y:F3} m through the storm wave's foam");
             }
             if(best<.8f*StrikeWave.Peak)throw new Exception($"The storm wave is only {best:F2} m high");
         }
