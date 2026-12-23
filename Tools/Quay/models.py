@@ -542,6 +542,20 @@ def QuayCrane():
     words("SWL 1.0 t", 0x20282a, [house], 1.12, 0, .17)
 
 
+def dialface(base, y, z):
+    """A copy of a surface with 24 tick marks painted flat round a dial that faces +x. base: the surface. y, z: middle of the dial."""
+    p = Paint("dial ticks", base)
+    slot = p.shader.inputs["Base Color"]
+    up, side = p.z - y, p.y * -1.0 - z                       # metres from the middle
+    r = (up * up + side * side).op("SQRT")
+    turn = side.op("ARCTAN2", up) * (24 / math.tau) + 24.5   # one unit per mark, whole halfway between two
+    off = (turn.op("FRACT") - .5).op("ABSOLUTE") * r * (math.tau / 24)                   # metres from the nearest mark's line
+    long_ = ((turn.op("FLOOR") * (1 / 6)).op("FRACT")).op("LESS_THAN", .08)              # 1 at every sixth mark
+    ink = off.op("LESS_THAN", .0026) * r.op("LESS_THAN", .156) * r.op("GREATER_THAN", .144 - long_ * .02)
+    put(p.t, slot, p.mix(Value(p.t, slot.links[0].from_socket), hue(0x1c2224), ink))
+    return p.m
+
+
 def QuayScale():
     """Platform scale with a roller table and a dial post. Origin: deck under the platform's middle."""
     frame, zinc = steel(0x3f5558, .5, .8), steel(None, .35, .5, True)
@@ -564,12 +578,8 @@ def QuayScale():
     turned(frame, (post[0], 0, post[1]), [(.12, 0), (.12, .02), (.042, .03), (.042, 1.12), (0, 1.13)], 14)
     box(white, -.765, 1.32, .69, .2, .42, .58, .03)
     turned(white, (-.68, 1.32, .69), [(.2, 0), (.2, .022), (.182, .024)], 28, "x")
-    dial = turned(plain(0xf0ead7, .3, 8, .0002, .15), (-.655, 1.32, .69), [(.18, 0), (0, .003)], 28, "x")
+    dial = turned(dialface(plain(0xf0ead7, .3, 8, .0002, .15), 1.32, .69), (-.655, 1.32, .69), [(.18, 0), (0, .003)], 28, "x")
     ink = plain(0x1c2224, .5, 20, .0002, .1, "ink")
-    for i in range(24):
-        t = i * math.tau / 24
-        r = .15 if i % 6 else .14
-        box(ink, -.6495, 1.32 + r * math.cos(t), .69 + r * math.sin(t), .002, .012 if i % 6 else .032, .005, 0, (math.degrees(t), "x"))
     box(plain(0xb23a2a, .5, 10), -.647, 1.375, .725, .003, .15, .008, 0, (33, "x"))
     turned(ink, (-.65, 1.32, .69), [(.014, 0), (.014, .007), (0, .008)], 10, "x")
     words("KG", 0x1c2224, [dial], 1.265, .69, .03, worn=0)
@@ -986,11 +996,32 @@ def QuayHook():
 
 # ---------------------------------------------------------------- around the quay
 
+def striped(base, code, bands):
+    """A copy of a finished surface with level bands painted flat into its colour. It adds no geometry.
+
+    base: the surface. code: paint colour. bands: (low, high) heights in metres above the origin of the whole model, for a box() too.
+    """
+    name = f"{base.name} striped {code:x} {bands}"[:60]
+    if name in Paint.made:
+        return Paint.made[name]
+    p = Paint(name, base)
+    slot = p.shader.inputs["Base Color"]
+    under = Value(p.t, slot.links[0].from_socket)
+    colour = p.gain(hue(code), .8 + p.noise(5, own=False, detail=6) * .34)
+    height = p.z + (p.noise(30, own=False) - .5) * .004      # brushed edge
+    worn = p.noise(9, own=False, detail=9).ramp(.70, .64)    # 1 where the paint still holds
+    on = under
+    for low, high in bands:
+        on = p.mix(on, colour, height.op("GREATER_THAN", low) * height.op("LESS_THAN", high) * worn)
+    put(p.t, slot, on)
+    Paint.made[name] = p.m
+    return p.m
+
+
 def marker(coat, band):
     """Moored can buoy at a corner of the berth. Origin: the water. Lamp at 1.65."""
-    skin, stripe, iron = steel(coat, .32, .8, rough=.5, name="marker"), steel(band, .3, .7, name="band"), steel(None, .75, .9)
-    turned(skin, (0, -.72, 0), [(.3, 0), (.37, .05), (.385, .12), (.385, 1.0), (.37, 1.02), (.37, 1.05), (.385, 1.07), (.385, 1.52)], 28)
-    turned(stripe, (0, .8, 0), [(.385, 0), (.388, .005), (.388, .235), (.385, .24)], 28)
+    skin, iron = steel(coat, .32, .8, rough=.5, name="marker"), steel(None, .75, .9)
+    turned(striped(skin, band, ((.8, 1.04),)), (0, -.72, 0), [(.3, 0), (.37, .05), (.385, .12), (.385, 1.0), (.37, 1.02), (.37, 1.05), (.385, 1.07), (.385, 1.76)], 28)
     turned(skin, (0, 1.04, 0), [(.385, 0), (.385, .3), (.36, .35), (.2, .38), (0, .385)], 28)
     turned(plain(0x3c4425, .9, 50, .004), (0, -.03, 0), [(.386, 0), (.394, .03), (.392, .1), (.386, .14)], 28)     # weed at the water line
     for i in range(3):                                       # cage round the lamp
@@ -1041,7 +1072,7 @@ def MossBoat():
             mesh("end", [at(-x0, y0, z), at(x0, y0, z), at(x1, y1, z), at(-x1, y1, z)], [(0, 1, 2, 3)], material, out=(0, 0, end * way))
     band(wood("z", paint=0x4a2620, worn=.35), -1, .02, 3)
     band(wood("z", paint=0x20584d, worn=.22), .02, .84, 5)
-    band(wood("z", paint=WHITE, worn=.3), .84, .94, 1, .004)
+    band(wood("z", paint=WHITE, worn=.3), .84, .94, 1)
     band(wood("z", paint=0x2a6a5c, worn=.3), .94, 1.225, 2)
     band(wood("z", paint=WHITE, worn=.35), .5, 1.225, 3, -.05, -1)               # inside of the bulwark
     cap, deck = wood("z", light=0xb58f62, dark=0x5f452e, rough=.6), wood("z", **DECK)
@@ -1616,8 +1647,7 @@ def HeronLiftCase():
 def HeronMark():
     """Striped marker for the top of a deck post, .22 high. Origin: its underside, on the post's centre."""
     turned(steel(None, .4, .6, True), (0, -.05, 0), [(.036, 0), (.036, .05), (.05, .055)], 14)
-    for i in range(3):
-        turned(plain((0xdf5a24, 0xe9e5d6, 0xdf5a24)[i], .4, 16, .0004, .3, f"band {i}"), (0, i * .07, 0), [(.055, 0), (.058, .004), (.058, .066), (.055, .07)], 22)
+    turned(striped(plain(0xdf5a24, .4, 16, .0004, .3), 0xe9e5d6, ((.07, .14),)), (0, 0, 0), [(.055, 0), (.058, .004), (.058, .206), (.055, .21)], 22)
     turned(steel(None, .4, .6, True), (0, .21, 0), [(.06, 0), (.06, .008), (.03, .02), (0, .022)], 22)
 
 
@@ -1718,14 +1748,12 @@ def PotTableBed():
         for k in (-.055, .055):                              # ears that hold the foot of the ram
             box(slate, 2.95, .33, z + k, .2, .16, .018, .006)
         turned(iron, (2.95, .3, z - .075), [(.028, 0), (.028, .15)], 12, "z")
-        box(red, 4.49, .46, z, .15, .92, .17, .012)          # end post
+        box(striped(red, 0xe6dfc9, ((.215, .285), (.565, .635))), 4.49, .46, z, .15, .92, .17, .012)          # end post
         box(red, 4.49, .925, z, .19, .02, .21, .006)
         box(iron, 4.49, .01, z, .3, .02, .32, .004)
         for i in (-.115, .115):
             for k in (-.125, .125):
                 bolt(iron, 4.49 + i, .02, z + k, .015, "y", .014)
-        for y in (.25, .6):
-            box(plain(0xe6dfc9, .5, 12, .0004), 4.49, y, z, .154, .07, .174, .004)
         for k in (-.09, .09):                                # guide in which the table's hinge rides up 21 cm as it tilts
             box(red, 4.61, .83, z + k, .05, .5, .024, .004)
             for y in (.64, .84):
@@ -1767,10 +1795,9 @@ def PotRam():
 
 def buoyant(r, half):
     """Inflated red pot float with a white band and a rope eye at each end. r: radius. half: half its height. Returns the float."""
-    skin = plain(0xc6321d, .4, 8, .0012, .45, "vinyl red")
+    skin = striped(plain(0xc6321d, .4, 8, .0012, .45, "vinyl red"), 0xe9e5d6, ((-half * .17, half * .17),))
     shape = [(math.sin(t) ** .85, -math.cos(t)) for t in (i * math.pi / 16 for i in range(17))]
     body = turned(skin, (0, 0, 0), [(max(.0, r * a), half * .88 * b) for a, b in shape], 28)
-    turned(plain(0xe9e5d6, .45, 10, .0008, .4, "band white"), (0, -half * .17, 0), [(r * .97, 0), (r * 1.004, .004), (r * 1.006, half * .17), (r * 1.004, half * .34 - .004), (r * .97, half * .34)], 28)
     for s in (-1, 1):
         cap = plain(0x1b3f5c, .5, 20, .0004, .4)
         turned(cap, (0, s * half * .84, 0), [(r * .28, 0), (r * .3, s * .02), (r * .2, s * half * .12), (.02, s * half * .16)], 16)
