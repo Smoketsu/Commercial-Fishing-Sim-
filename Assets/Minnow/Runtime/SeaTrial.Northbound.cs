@@ -83,15 +83,15 @@ namespace Minnow
             if(aboard>0 && CrabGround.Here)ShipRow(ref y,range<=CrabGround.Radius?"On "+ground.Name:$"{ground.Name}   {range:0} m   {bearing:000}°",false);
             if(s.Rail<0 && s.BuoyRange>=0)ShipRow(ref y,$"Buoy   {s.BuoyCrab} crab   {s.BuoyRange} m   {s.BuoyBearing:000}°",false);
             if(s.Table>0)ShipRow(ref y,$"{s.Table} crab on the table",false);
-            int open=0,left=CrabWater.Limit; // Baskets the buyer would not count, and the shortest time left without water, in ticks.
+            int open=0; // Baskets the buyer would not count.
             foreach(var b in s.Live)
             {
                 if(b.Place==BasketPlace.None)continue;
                 if(!b.Booked)open++;
-                if(b.Clock && b.LostAt==0)left=Mathf.Min(left,CrabWater.Limit-b.Debt);
             }
             if(open+s.Booked>0)ShipRow(ref y,$"Wells {s.Booked}/{NorthboundShip.Baskets}    {CrabGuide.Water(s)}",!s.Flow);
-            if(left<CrabWater.Limit)ShipRow(ref y,$"Crab needs water within {(left+49)/50} s",left<30*50);
+            string dry=CrabGuide.Dry(s,out int left); // left: seconds until the price drops.
+            if(dry!=null)ShipRow(ref y,dry,left<30);
             if(open>0 && board!=null && board.Tied)ShipRow(ref y,$"{open} not latched   Will not sell",true);
             if(!s.Power)ShipRow(ref y,"Breaker tripped   Engine room",true);
         }
