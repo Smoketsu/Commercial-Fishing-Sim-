@@ -89,10 +89,10 @@ namespace Minnow
         public System.Func<HullHit,bool> Struck; // Told about every contact with something solid. True when it left a dent. Set by SeaTrial.
         Frame before;                         // Pose and speed at the start of this physics step, before a contact changes them.
         float struckAt=-10;                   // Game time of the last contact that left a dent, in seconds.
+        V struckPlace;                        // Where that was, deck metres.
         void OnCollisionEnter(Collision c)
         {
-            // One contact reaches both collision boxes, and a bounce soon follows. Count that as one hit.
-            if(Struck==null || body.isKinematic || Time.fixedTime-struckAt<1)return;
+            if(Struck==null || body.isKinematic)return;
             var touch=c.GetContact(0);
             var other=c.rigidbody;            // Null for the shore, the pier and icebergs.
             var turn=Q.Conjugate(before.Rotation);
@@ -101,9 +101,13 @@ namespace Minnow
             if(V.Dot(outward,motion)>0)outward=-outward;
             V at=before.Local(touch.point.N());
             at.Y=Mathf.Clamp(at.Y,-FloatHeight,.2f); // The boxes are taller than the contact. Ice and piers strike near the water.
+            // One contact reaches both collision boxes in one step, and a bounce soon follows close by. Count that as one hit.
+            // The bow and then the stern are two.
+            float since=Time.fixedTime-struckAt; // Seconds since the last dent.
+            if(since<=0 || since<1 && V.Distance(at,struckPlace)<3)return;
             // Trial rule: the whole boat's weight counts, wherever she is struck.
             float mass=other && !other.isKinematic?Mathf.Min(other.mass,body.mass):body.mass;
-            if(Struck(HullHit.From(at,V.Transform(motion,turn),V.Transform(outward,turn),mass)))struckAt=Time.fixedTime;
+            if(Struck(HullHit.From(at,V.Transform(motion,turn),V.Transform(outward,turn),mass))){struckAt=Time.fixedTime;struckPlace=at;}
         }
         int lastSlot;
         int leftWater,rightWater;

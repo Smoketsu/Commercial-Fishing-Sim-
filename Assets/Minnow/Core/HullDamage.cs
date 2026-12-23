@@ -57,13 +57,13 @@ namespace Minnow
         readonly bool across;           // The plating lies across the boat, as the stern does, so its frames are spaced sideways.
         readonly int seed;              // Same hit, same crumple, on every computer.
 
-        // Dents every skin with all hits, in order. Each dent finds its plate on the undamaged hull: a bent one is cut too fine to
+        // Dents every skin with all hits. Each dent finds its plate on the undamaged hull: a bent one is cut too fine to
         // tell plating from trim, and lies deeper than the thing that struck it.
         public static List<HullDent> Bend(IEnumerable<HullHit> hits,IReadOnlyCollection<HullSkin> skins)
         {
             var dents=new List<HullDent>();
             foreach(var hit in hits)dents.Add(new HullDent(hit,skins));
-            foreach(var dent in dents)foreach(var s in skins)dent.Apply(s);
+            foreach(var s in skins)Apply(dents,s);
             return dents;
         }
 
@@ -159,24 +159,34 @@ namespace Minnow
             return reach*(Depth*(dish+sag+fold+rim)+(.13f-.09f*Rib(p))*Split(q));
         }
 
-        // Cuts the plating into small enough pieces, then bends it.
-        public void Apply(HullSkin s)
+        // Cuts the undamaged plating of s into small enough pieces for all dents, then bends it. Where dents overlap the deepest one
+        // counts, not their sum, so no corner goes deeper than a single dent can.
+        public static void Apply(IReadOnlyList<HullDent> dents,HullSkin s)
         {
-            Refine(s);
-            const float d=.01f; // Metres between the two depths that give a slope.
+            foreach(var dent in dents)dent.Refine(s);
             for(int i=0;i<s.Points.Count;i++)
             {
-                V p=s.Points[i],q=Local(p); // The corner, in deck metres and in the dent's axes.
-                if(Abs(q.X)>Reach || Abs(q.Y)>Reach || q.Z<-1.3f)continue;
-                float sink=Sink(p); // Metres it moves in.
-                // The face turns with the slope of the dent. Hard corners stay hard.
-                V slope=new V(Sink(p+V.UnitX*d)-Sink(p-V.UnitX*d),Sink(p+V.UnitY*d)-Sink(p-V.UnitY*d),Sink(p+V.UnitZ*d)-Sink(p-V.UnitZ*d))/(2*d);
-                V n=s.Normals[i];                  // Way it faces.
-                float along=1-V.Dot(slope,Out);    // How much the bend stretches the space straight out of the hull.
-                n+=slope*(V.Dot(n,Out)/(Abs(along)<.2f?.2f:along));
-                s.Normals[i]=n.LengthSquared()<1e-8f?s.Normals[i]:V.Normalize(n);
-                s.Points[i]=p-Out*sink;
+                HullDent deepest=null;float most=0; // Dent that moves this corner, and how far in metres. Negative on a raised rim.
+                foreach(var dent in dents)
+                {
+                    float sink=dent.Sink(s.Points[i]);
+                    if(sink>Max(most,0) || most<=0 && sink<most){most=sink;deepest=dent;}
+                }
+                deepest?.Press(s,i,most);
             }
+        }
+        // Moves corner i in by sink metres.
+        void Press(HullSkin s,int i,float sink)
+        {
+            const float d=.01f; // Metres between the two depths that give a slope.
+            V p=s.Points[i];    // Where the corner was, deck metres.
+            // The face turns with the slope of the dent. Hard corners stay hard.
+            V slope=new V(Sink(p+V.UnitX*d)-Sink(p-V.UnitX*d),Sink(p+V.UnitY*d)-Sink(p-V.UnitY*d),Sink(p+V.UnitZ*d)-Sink(p-V.UnitZ*d))/(2*d);
+            V n=s.Normals[i];                  // Way it faces.
+            float along=1-V.Dot(slope,Out);    // How much the bend stretches the space straight out of the hull.
+            n+=slope*(V.Dot(n,Out)/(Abs(along)<.2f?.2f:along));
+            s.Normals[i]=n.LengthSquared()<1e-8f?s.Normals[i]:V.Normalize(n);
+            s.Points[i]=p-Out*sink;
         }
 
         // An edge is split by its own ends alone. Two triangles that share it always agree, so no gap opens between them.

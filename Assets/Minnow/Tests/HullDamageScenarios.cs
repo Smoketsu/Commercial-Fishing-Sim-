@@ -28,7 +28,7 @@ namespace Minnow
             {
                 skins=new[]{Plate(-8,0),Plate(0,8)};
                 var dent=new HullDent(HullHit.From(amid+V.UnitX*.7f,V.Normalize(way)*knots*.5144f,V.UnitX,mass),skins);
-                foreach(var s in skins)dent.Apply(s);
+                foreach(var s in skins)HullDent.Apply(new[]{dent},s);
                 return dent;
             }
             static float Deepest(HullSkin[] skins)=>skins.Max(s=>s.Points.Max(p=>side-p.X)); // Metres pushed in at the worst place.
@@ -104,7 +104,7 @@ namespace Minnow
                 var ship=Box();
                 var at=new V(outward.X*5,outward.Y==0?-.5f:-5,outward.Z*17.6f);
                 var dent=new HullDent(new HullHit(at,-outward,1.5e6f),new[]{ship});
-                dent.Apply(ship);
+                HullDent.Apply(new[]{dent},ship);
                 Check(ship.Points.Count<60000,"Hit at "+outward+" made "+ship.Points.Count+" corners");
                 Check(V.Dot(dent.Out,outward)>.99f,"Dent went to another side than "+outward);
                 Check(ship.Points.Any(p=>V.Dot(p-dent.Middle,outward)<-.25f && V.Distance(p,dent.Middle)<1),"No dent at "+outward);
@@ -120,7 +120,22 @@ namespace Minnow
                 var at=hits.Last().Point;
                 Check(V.Distance(last.Middle,at)<.05f,"Dent is "+V.Distance(last.Middle,at)+" m from the hit");
                 Check(ship.Points.Any(p=>p.X<4.5f-.8f*last.Depth && p.X>3 && System.Math.Abs(p.Y-at.Y)<.3f && System.Math.Abs(p.Z-at.Z)<.3f),"No dent at "+at);
+                var old=Box();                           // The same ship before the weak hit.
+                HullDent.Bend(hits.Take(hits.Length-1),new[]{old});
+                float In(HullSkin k)=>k.Points.Where(p=>p.X>3 && V.Distance(new V(4.5f,p.Y,p.Z),at)<.1f).Select(p=>4.5f-p.X).DefaultIfEmpty(0).Average(); // Metres that it went in at the hit.
+                Check(In(ship)>In(old)+.03f,"The weak hit beside the old dent went from "+In(old)+" to "+In(ship)+" m");
             }
+
+            // Two hard hits side by side. Their dents overlap, and must not add up until they reach the rooms 0.7 m inside.
+            float Deepest(params HullHit[] hits)     // Metres that the side goes in.
+            {
+                var ship=Box();
+                HullDent.Bend(hits,new[]{ship});
+                return 4.5f-ship.Points.Where(p=>p.X>3 && p.Y<-.01f && p.Y>-3.7f && p.Z>-10 && p.Z<10).Min(p=>p.X); // The side alone, without the deck and bottom.
+            }
+            HullHit left=new HullHit(new V(4.5f,-.5f,-.5f),new V(-.8f,0,.6f),3040000),right=new HullHit(new V(4.5f,-.5f,1.1f),left.Push,left.Energy);
+            float both=Deepest(left,right);
+            Check(both<.7f && both<=System.Math.Max(Deepest(left),Deepest(right))+.05f,"Two dents together go "+both+" m deep, and alone "+Deepest(left)+" and "+Deepest(right));
 
             // Running aground at speed dents the bottom of the Northbound, and of no other boat yet.
             foreach(var boat in new[]{Boat.Northbound,Boat.TinMinnow})

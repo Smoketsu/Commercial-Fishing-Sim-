@@ -35,7 +35,7 @@ foreach(string word in args.Skip(2))
     int before=skins.Sum(s=>s.Points.Count),faces=skins.Sum(s=>s.Parts.Sum(p=>p.Count/3)); // Size of the hull as modelled.
     var watch=Stopwatch.StartNew();
     var dent=new HullDent(hit,skins);double find=watch.Elapsed.TotalMilliseconds;
-    foreach(var s in skins)dent.Apply(s);
+    foreach(var s in skins)HullDent.Apply(new[]{dent},s);
     double bend=watch.Elapsed.TotalMilliseconds;
     var scar=dent.Scar(skins);double cut=watch.Elapsed.TotalMilliseconds;
     string folder=Path.Combine(to,word);Directory.CreateDirectory(folder);
