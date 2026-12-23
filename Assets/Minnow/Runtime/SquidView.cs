@@ -12,7 +12,7 @@ namespace Minnow
         const float BoxLux=1500;            // Light on the lamp box, lux. Trial.
         const float LeanDegrees=15;         // How far the lamps swing at full lean.
         const float Hands=.42f;             // Where a held line starts, metres above the rod socket.
-        const float Arm=.53f;               // It is drawn in to the holder when they stand farther from it than this, metres.
+        const float Arm=.45f;               // It is drawn in to the holder when they stand farther from it than this, metres.
         const float JigGap=.2f;             // Between two jigs on a line, metres.
         const float TurnsPerMetre=1;        // How fast a reel turns with its line. A real one turns faster, which would only blur. Trial.
         static readonly int[] Order={1,2,0,3}; // Lamps in the order they are lit, from the middle out.
