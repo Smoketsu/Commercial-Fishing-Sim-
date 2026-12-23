@@ -52,6 +52,7 @@ namespace Minnow
                 case InletMotion.Door:
                     p.Scale.Y=f.Storm?1:.09f+.91f*S(-.82f,-1,Cos(.108f*t));
                     p.Position.Y+=3.23f*(1-p.Scale.Y);break;
+                case (InletMotion)18:p.Visible=false;break; // The animals' waterline rings, still there in older scenes.
                 case InletMotion.Lamps:p.Visible=f.Late>.38f || f.Storm;break;
                 case InletMotion.Buyer:p.Visible=f.Buyer && !f.Return;break;
                 case InletMotion.Gangway:p.Visible=f.Buyer && !f.AtSea && !f.Return && (id==3?f.OnShow:(int)Deck.Boat==id);break;
