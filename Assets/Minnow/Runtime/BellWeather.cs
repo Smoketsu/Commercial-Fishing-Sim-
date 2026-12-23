@@ -103,7 +103,7 @@ namespace Minnow
             // By day the fog is lit like the main game's.
             if(skyTint)skyTint.exposure.Override(NightReturn?BellNight.SkyEV(mist):StormLight.Overcast(9.2f-.8f*mist));
             ocean.sun.intensity=NightReturn?BellNight.Moon(mist):Mathf.Lerp(25000,11500,mist);
-            ocean.OpenLens(NightReturn?BellNight.Stops(mist):StormLight.Stops(mist));
+            ocean.OpenLens(NightReturn?BellNight.Stops:StormLight.Stops(mist));
             if(NightReturn)LightStation();
             var eye=eyes.transform.position;
             if(skyLayer && eye.y>=0)
