@@ -165,7 +165,7 @@ namespace Minnow
         }
         void HideSpray()
         {
-            if(armRenderer) armRenderer.enabled=false;
+            if(armRenderer){armRenderer.enabled=false;ShowOwnGloves();}
             for(int i=0;i<6;i++) CrewSleeves(i,false);
             spray.Flush();soles.Flush();effectCount=0;
         }

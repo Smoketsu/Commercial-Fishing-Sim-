@@ -24,7 +24,7 @@ namespace Minnow
         public sealed class TestMenu : MonoBehaviour
         {
             internal SeaTrial trial;     // The game this menu belongs to.
-            bool open;                   // Panel unfolded at the pier. At sea it follows the F1 menu instead.
+            bool open;                   // Panel unfolded. At sea it shows only while the F1 menu is up.
             string note="";              // Result of the last button, shown at the top of the panel.
             int contract=1,day=1;        // Day picked on the panel, not yet applied.
             Vector2 scroll;              // Panel scroll position.
@@ -36,6 +36,7 @@ namespace Minnow
             // Every player in a test company sees the strip, guests included.
             public bool Marked=>trial.local!=null && trial.board!=null && trial.board.Testing;
 
+            const float Bar=14;          // Height of the yellow strip, menu units.
             void OnGUI()
             {
                 if(!trial || trial.evidence!=null)return;
@@ -47,18 +48,18 @@ namespace Minnow
                 if(!Allowed || trial.latest.RecoveryClock.Active)return;
                 if(trial.Walking)return;
                 bool pier=trial.AtPier; // In port with the desk on screen. Otherwise at sea.
-                if(pier && !trial.reviewing && GUI.Button(new Rect(8,20,146,28),open?"Close test tools":"Open test tools"))open=!open;
-                if(pier?open && !trial.reviewing:trial.menu)
-                    Panel(new Rect(8,pier?52:20,292,Mathf.Min(660,height-(pier?64:32))),pier);
+                if(pier?trial.reviewing:!trial.menu)return;
+                if(GUI.Button(new Rect(0,0,width,Bar),GUIContent.none,GUIStyle.none))open=!open; // The strip is the button, so nothing else is covered.
+                if(open)Panel(new Rect(8,58,292,Mathf.Min(660,height-70)),pier);
             }
             void Strip(float width)
             {
                 if(strip==null)strip=new GUIStyle(GUI.skin.label){fontSize=10,fontStyle=FontStyle.Bold,
                     alignment=TextAnchor.MiddleCenter,padding=new RectOffset()};
                 strip.normal.textColor=deep;
-                var bar=new Rect(0,0,width,14); // The game's own readouts start below this.
+                var bar=new Rect(0,0,width,Bar); // The game's own readouts start below this.
                 GUI.color=honey;GUI.DrawTexture(bar,Texture2D.whiteTexture);GUI.color=Color.white;
-                GUI.Label(bar,"TEST COMPANY   /   NOT A REAL SAVE"+(!Allowed?"":trial.AtPier?"":"   /   F1 FOR TEST TOOLS"),strip);
+                GUI.Label(bar,"TEST COMPANY   /   NOT A REAL SAVE"+(!Allowed?"":trial.AtPier || trial.menu?"   /   CLICK HERE FOR TEST TOOLS":"   /   F1 FOR TEST TOOLS"),strip);
             }
 
             // done: whether the game accepted the change. ok, refused: what to tell the host.

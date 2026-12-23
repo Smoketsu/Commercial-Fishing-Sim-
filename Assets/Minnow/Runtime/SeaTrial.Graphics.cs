@@ -65,8 +65,8 @@ namespace Minnow
         void GraphicsOptions()
         {
             GUILayout.Label("Graphics");
-            int level=GUILayout.Toolbar((int)graphics,levelNames);          // The one clicked, or the one in use.
-            bool smear=GUILayout.Toggle(blur,"Motion blur");
+            int level=MenuLook.Row((int)graphics,levelNames);              // The one clicked, or the one in use.
+            bool smear=MenuLook.Switch(blur,"Motion blur");
             if(level==(int)graphics && smear==blur)return;
             UseGraphics((GraphicsLevel)level,smear);
             PlayerPrefs.SetInt(GraphicsPref,level);PlayerPrefs.SetInt(BlurPref,smear ? 1:0);

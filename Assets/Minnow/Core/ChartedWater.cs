@@ -27,7 +27,7 @@ namespace Minnow
         public abstract HerringGround[] Herring {get;}
         protected abstract float Floor(V chart);   // Depth away from the shores, metres. chart: chart metres.
         readonly (V Low,V High)[] boxes;           // The corners of the box round each polygon of Land.
-        const int Mackerel=24;                     // Fish in each mackerel school on a new day.
+        internal const int Mackerel=24;                     // Fish in each mackerel school on a new day.
 
         protected ChartedWater()
         {

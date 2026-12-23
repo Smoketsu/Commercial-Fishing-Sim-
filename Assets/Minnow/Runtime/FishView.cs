@@ -39,7 +39,10 @@ namespace Minnow
         public Transform[] schools=new Transform[3];
         public Transform[] lids=new Transform[6],batch=new Transform[4];
         public Transform crate,marker,contents,ice;
-        public Transform hands,right,left,rightSleeve,leftSleeve;
+        public Transform hands,rightSleeve,leftSleeve;
+        public Transform right,left;            // Middle of what each hand holds. The gloves are placed round them.
+        public Transform[] gloves=new Transform[2]; // Detailed gloves, left then right.
+        readonly GloveHand[] grasp=new GloveHand[2]; // Bends each of them. Made when first needed.
         int epoch;
         public void Hide()=>gameObject.SetActive(false);
 
@@ -108,8 +111,9 @@ namespace Minnow
                 grip.SetPositionAndRotation(eye.TransformPoint(gripPoint.U()),eye.rotation*gripRotation.U());
                 right.SetPositionAndRotation(grip.position,grip.rotation);
                 left.SetPositionAndRotation(grip.TransformPoint(pose.Left.U()),grip.rotation);
-                Sleeve(rightSleeve,right,eye,1);
-                Sleeve(leftSleeve,left,eye,-1);
+                // Fingers round the rod from above, thumb toward its tip. The other hand is on the crank's knob, which lies along X.
+                Hold(1,right,new Vector3(-.35f,-.85f,.35f),Vector3.forward,.03f,1,eye);
+                Hold(0,left,new Vector3(0,-.35f,1),Vector3.right,.03f,.9f,eye);
             }
             else
             {
@@ -209,8 +213,9 @@ namespace Minnow
                     SettleGrip(rail,r,basis,ref centre,ref body);
                     right.SetPositionAndRotation(eye.TransformPoint(centre+new Vector3(.098f,-.019f,0)),eye.rotation*Quaternion.Euler(0,84,0));
                     left.SetPositionAndRotation(eye.TransformPoint(centre+new Vector3(-.083f,-.015f,0)),eye.rotation);
-                    Sleeve(rightSleeve,right,eye,1);
-                    Sleeve(leftSleeve,left,eye,-1);
+                    // Both palms under the fish, fingers up its far side.
+                    Hold(1,right,Quaternion.Euler(0,-84,0)*new Vector3(0,.3f,1),Quaternion.Euler(0,-84,0)*Vector3.right,.05f,.4f,eye);
+                    Hold(0,left,new Vector3(0,.3f,1),Vector3.left,.05f,.4f,eye);
                 }
                 else for(int j=0;j<6;j++)
                 {
@@ -237,12 +242,14 @@ namespace Minnow
             rig.fork.localRotation=pose.Fin.U();
         }
 
-        static void Sleeve(Transform sleeve,Transform hand,Transform eye,int side)
+        // Closes one of your own hands round at. side: 0 left, 1 right. forward, thumb: see GloveHand.Grasp, but in at's own frame.
+        // depth, curl: how thick the held thing is and how far the fingers close round it. eye: camera.
+        void Hold(int side,Transform at,Vector3 forward,Vector3 thumb,float depth,float curl,Transform eye)
         {
-            Vector3 wrist=hand.TransformPoint(side>0 ? new Vector3(.047f,-.017f,-.043f):
-                new Vector3(-.049f,-.012f,-.025f));
-            var elbow=eye.TransformPoint(new Vector3(side*.32f,-.405f,.015f));
-            sleeve.SetPositionAndRotation(wrist,Quaternion.LookRotation(elbow-wrist,eye.up));
+            grasp[side]??=new GloveHand(gloves[side],side==1);
+            var elbow=eye.TransformPoint(new Vector3(side*.64f-.32f,-.405f,.015f));
+            var wrist=grasp[side].Grasp(at.position,at.TransformDirection(forward),at.TransformDirection(thumb),depth,curl,elbow);
+            (side==0 ? leftSleeve:rightSleeve).SetPositionAndRotation(wrist,Quaternion.LookRotation(elbow-wrist,eye.up));
         }
 
         static void Disturb(Rig rig,Vector3 mouth,float time,Ocean ocean)

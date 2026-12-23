@@ -1,0 +1,154 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    /// <summary>A place where the fish of a job really gather.</summary>
+    public readonly struct JobSpot
+    {
+        public readonly string Name; // Shown on the chart.
+        public readonly V Point;     // Middle of the ground, world metres.
+        public readonly float Fish;  // Fish to expect within 60 m of the middle on a normal day.
+        public JobSpot(string name,V point,float fish){Name=name;Point=point;Fish=fish;}
+    }
+
+    /// <summary>
+    /// The sea chart behind the jobs. It draws the game's own coast and depths, and marks the grounds the schools are placed on.
+    /// No Unity here, so it can be drawn on another thread and tested. SeaTrial.Jobs.cs shows it. Guide: Docs/Menus.md.
+    /// </summary>
+    public sealed class JobChart
+    {
+        const int Choices=3;      // A job names one of this many good grounds, so not every job goes to the same place.
+        const float Good=.75f;    // A good ground has at least this share of the fish of the best one.
+
+        /// <summary>Every ground for the fish of a job, nearest to the dock first.</summary>
+        public static JobSpot[] Spots(Contract job)
+        {
+            var water=Region.WaterOf(job.Region); // Null in Gull Inlet.
+            IEnumerable<JobSpot> found=job.Fish switch
+            {
+                MarketFish.Mackerel=>(water?.Banks??Banks.Gull).Select((b,i)=>new JobSpot(b.Name,b.Point,Mackerel(water,b,i))),
+                MarketFish.Herring=>(water?.Herring??HerringGround.Gull).Select(g=>new JobSpot(g.Name,g.Point,g.Stock)),
+                MarketFish.KingCrab=>(water==null?CrabGround.Gull:water is WhiteShelf?WhiteShelf.Crab:Array.Empty<CrabGround>()).Select(g=>new JobSpot(g.Name,g.Point,g.Stock)),
+                MarketFish.Shrimp=>(water==null?ShrimpGround.All:Array.Empty<ShrimpGround>()).Select(g=>new JobSpot(g.Name,g.Point,g.Stock)),
+                _=>(water?.Bottom??BottomGround.Gull).Where(g=>g.Species==(job.Fish==MarketFish.Halibut?StockKind.Halibut:StockKind.Cod))
+                    .Select(g=>new JobSpot(g.Name,g.Point,g.Stock))
+            };
+            return found.OrderBy(s=>Inlet.Range(s.Point,Harbor.Berth)).ToArray();
+        }
+        // Mackerel to expect near a bank. water: its region, null in Gull Inlet. index: place of the bank in its list.
+        static float Mackerel(IPracticeWater water,Bank b,int index)
+        {
+            if(water!=null)return ChartedWater.Mackerel; // One school keeps to each bank.
+            int schools=(Population.PerDay-1-index)/Banks.Gull.Length+1; // Schools are dealt to the banks in turn.
+            return 30*schools*Math.Min(1,3600/(b.Width*b.Width));         // About 30 fish each, anywhere in the bank.
+        }
+        /// <summary>The good grounds among all, nearest first, at most three.</summary>
+        static JobSpot[] Best(JobSpot[] all)
+        {
+            float most=all.Length==0?0:all.Max(s=>s.Fish); // Fish at the best ground.
+            return all.Where(s=>s.Fish>=Good*most).Take(Choices).ToArray();
+        }
+        /// <summary>
+        /// The ground a job sends the crew to, or null when its fish has none. The same job always gives the same ground. The money is
+        /// left out of the choice, because the first contract only gets its target when the crew signs.
+        /// </summary>
+        public static JobSpot? Pick(Contract job)
+        {
+            var best=Best(Spots(job));
+            return best.Length==0?(JobSpot?)null:best[(job.Days+(int)job.Weather+(int)job.Threat)%best.Length];
+        }
+
+        /// <summary>A depth printed on the chart.</summary>
+        public readonly struct Sounding
+        {
+            public readonly float X,Y;  // Middle of the number, page units from the top left.
+            public readonly int Metres; // Depth there.
+            public Sounding(float x,float y,int metres){X=x;Y=y;Metres=metres;}
+        }
+        public readonly float Wide,High;     // Size of the page the chart fills, page units.
+        public readonly int W,H;             // Size of the picture, pixels.
+        public readonly byte[] Pixels;       // RGBA, bottom row first, as Unity wants it.
+        public readonly List<Sounding> Depths=new List<Sounding>();
+        public readonly float Zoom;          // Page units to a metre.
+        readonly V middle;                   // World position in the middle of the page.
+        readonly Func<V,float> depth;        // Depth of the region at a world position.
+
+        /// <summary>Where a world position is on the page, page units from the top left.</summary>
+        public (float X,float Y) At(V p)=>(Wide/2+(p.X-middle.X)*Zoom,High/2-(p.Z-middle.Z)*Zoom);
+        /// <summary>Whether a boat can go straight from the dock to a place with room on both sides.</summary>
+        public bool Straight(V to)
+        {
+            float far=Inlet.Range(Harbor.Berth,to); // Length of the course, metres.
+            var side=(to-Harbor.Berth)/far*10;     // Ten metres along the course. Turned, it is the room a boat needs beside her.
+            side=new V(-side.Z,0,side.X);
+            for(float d=20;d<far;d+=4)             // Leaves out the berth itself.
+                for(int i=-1;i<=1;i++)if(depth(V.Lerp(Harbor.Berth,to,d/far)+i*side)<3)return false;
+            return true;
+        }
+        V World(float x,float y)=>new V(middle.X+(x-Wide/2)/Zoom,0,middle.Z-(y-High/2)/Zoom);
+
+        /// <summary>
+        /// Draws the chart of a job. wide, high: size of the page, page units. top, right: how much of it the menu covers there.
+        /// fine: pixels to a page unit.
+        /// </summary>
+        public JobChart(Contract job,float wide,float high,float top,float right,float fine)
+        {
+            Wide=wide;High=high;W=(int)(wide*fine);H=(int)(high*fine);Pixels=new byte[W*H*4];
+            var water=Region.WaterOf(job.Region);
+            if(water==null)depth=Soundings.GullDepth;else depth=water.Depth;
+            // The window holds the dock and every good ground, in the part of the page the menu leaves free.
+            const float edge=95;             // Page units kept free around them, for the ring and the names.
+            var show=Best(Spots(job)).Select(s=>s.Point).Append(Harbor.Berth).ToArray(); // What has to be in view.
+            float x0=show.Min(p=>p.X),x1=show.Max(p=>p.X),z0=show.Min(p=>p.Z),z1=show.Max(p=>p.Z);
+            float freeW=wide-right,freeH=high-top; // Size of the free part.
+            Zoom=Math.Min(2,Math.Min((freeW-2*edge)/Math.Max(1,x1-x0),(freeH-2*edge)/Math.Max(1,z1-z0)));
+            middle=new V((x0+x1)/2+right/2/Zoom,0,(z0+z1)/2+top/2/Zoom);
+            Paint(fine);
+            // Numbers on a loose grid, moved a little so they do not stand in rows.
+            var dice=new Random(5);
+            for(float y=34;y<high;y+=78)for(float x=34;x<wide;x+=92)
+            {
+                float u=x+dice.Next(-18,19),v=y+dice.Next(-16,17),d=depth(World(u,v));
+                if(d>2)Depths.Add(new Sounding(u,v,(int)Math.Round(d)));
+            }
+        }
+        const int Paper=0xF7F4E8,Mid=0xD6E8E8,Near=0xB2D5DC,Shoal=0x92C3D0,Ground=0xE8CD8F,Contour=0x749EAC,Shore=0x3A342C; // Colours of the picture.
+        void Paint(float fine)
+        {
+            const int cell=4;                          // Pixels between two measured depths. Between them it is a straight line.
+            int cols=W/cell+2,rows=H/cell+2;           // Measured depths across and down.
+            var d=new float[cols*rows];
+            for(int r=0;r<rows;r++)for(int c=0;c<cols;c++)d[r*cols+c]=depth(World(c*cell/fine,r*cell/fine));
+            float thin=.75f*fine,thick=2*fine;         // Half the width of a depth line and of the coast, pixels.
+            for(int y=0;y<H;y++)for(int x=0;x<W;x++)
+            {
+                int i=y/cell*cols+x/cell;              // The measured depth to the top left.
+                float s=x%cell/(float)cell,t=y%cell/(float)cell,a=d[i],b=d[i+1],e=d[i+cols],f=d[i+cols+1];
+                float z=(a+(b-a)*s)*(1-t)+(e+(f-e)*s)*t;
+                float gx=((b-a)*(1-t)+(f-e)*t)/cell,gy=((e-a)*(1-s)+(f-b)*s)/cell; // How fast it changes, metres a pixel.
+                float slope=(float)Math.Sqrt(gx*gx+gy*gy);
+                int color=z<=.25f?Ground:z<5?Shoal:z<10?Near:z<20?Mid:Paper;
+                if(slope>1e-5f)
+                {
+                    float line=Math.Max(5,(float)Math.Round(z/5)*5),far=Math.Abs(z-line)/slope; // The nearest depth line and how far off it is, pixels.
+                    if(z>.25f && far<thin+.5f)color=Mix(color,Contour,Math.Min(1,thin+.5f-far));
+                    far=Math.Abs(z-.25f)/slope;
+                    if(far<thick+.5f)color=Mix(color,Shore,Math.Min(1,thick+.5f-far));
+                }
+                int grain=(unchecked((x*73856093)^(y*19349663))>>8&15)-8; // Paper is not quite even.
+                int to=4*((H-1-y)*W+x);
+                Pixels[to]=Tone((color>>16)+grain);Pixels[to+1]=Tone((color>>8&255)+grain);Pixels[to+2]=Tone((color&255)+grain);Pixels[to+3]=255;
+            }
+        }
+        static byte Tone(int c)=>(byte)Math.Clamp(c,0,255);
+        // share: how much of b, 0 to 1.
+        static int Mix(int a,int b,float share)
+        {
+            int Part(int shift)=>(int)((a>>shift&255)+((b>>shift&255)-(a>>shift&255))*share)<<shift;
+            return Part(16)|Part(8)|Part(0);
+        }
+    }
+}

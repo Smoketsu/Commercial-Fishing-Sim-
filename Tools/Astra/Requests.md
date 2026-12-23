@@ -144,3 +144,16 @@ Four pieces that the trawling work still draws with simple shapes. Forward is -Y
 | FishHatch | 5000 | Flush barred fish hatch, 1.24 m wide, 1.6 m long, at most 0.04 m high. Heavy steel grating polished by boots in the middle, a chipped yellow edge frame with bolts, darkness below the bars, scales caught in the corners. |
 | LooseMackerel | 300 | Very light version of the approved PackingMackerel, 0.31 m long, for up to 48 fish on deck at once. Lying on its side, head toward -Y, origin at the middle of the body, one material. |
 | LooseHerring | 300 | The same for an Atlantic herring, 0.26 m long, silver with a blue-green back. |
+
+## Third round: animals still made of plain balls
+
+Not approved by Nate yet. For after Astra's allowance resets on 26 December 2026. Animals only: gear, buildings and boats of simple parts are made by the scripts in `Tools/Quay`, without Astra. Listed by how close the crew gets to them. Sizes are in metres, forward is -Y, and up is +Z.
+
+**Finish:** "Photorealistic wild North Atlantic or Bering Sea animal, wet, with natural colour variation. One continuous sculpted body, with no parts that look stuck on. No blood."
+
+| Name | Budget | Texture | Request | Replaces |
+| --- | --- | --- | --- | --- |
+| KingCrab | 1500 | 1024 | Live red king crab for a crew to sort by hand, shell 0.19 m wide and 0.17 m long. Spiny domed dark red shell, paler underneath, three pairs of walking legs and one pair of claws, the right claw larger. Legs folded in close, so that the whole crab fits in 0.36 m wide, 0.30 m long and 0.14 m high. Base at 0, one material. | The red balls on the Northbound's sorting table and in her crab baskets (`NorthboundView.cs`), and in the live crab practice (`TankDeck.View.cs`). Up to nine show in each basket, so the budget is small. |
+| HarbourSeal | 6000 | 1024 | Harbour seal hauled out on a ledge, 1.5 m from nose to hind flippers, 0.57 m across. Plump body, short front flippers, hind flippers together, grey-brown coat with dark spots and pale rings, large dark eyes, V-shaped nostrils, whiskers. The head and neck are one moving object named Move_Head, its origin 0.45 m ahead of the middle of the body, overlapping the body so no gap shows when it turns. | Harbour seals in `InletArt.Animals.cs`, body and head made of balls. |
+| HarbourPorpoise | 4000 | 1024 | Harbour porpoise, 1.7 m from snout to flukes. Stout body, blunt head without a beak, small triangular back fin, dark grey back fading to pale belly. The tail flukes are one moving object named Move_Flukes, its origin at the narrow end of the body, overlapping it. | The two porpoises in `InletArt.Animals.cs`. |
+| MinkeWhale | 5000 | 2048 | Common minke whale, 8.5 m from snout to flukes. Slim body, pointed flat head with one ridge, small hooked back fin two thirds of the way back, white band on each flipper, throat grooves. Move_Flukes as for the porpoise. | The minke in `InletArt.Animals.cs`. It is about 13.6 m long today, too long for a minke, so its motion scale changes with it. |

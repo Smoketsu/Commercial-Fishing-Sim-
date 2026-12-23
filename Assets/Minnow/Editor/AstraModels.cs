@@ -42,7 +42,10 @@ namespace Minnow.Editor
             if(!assetPath.StartsWith(Source))return;
             var importer=(ModelImporter)assetImporter;           // settings of the FBX being imported
             importer.materialImportMode=ModelImporterMaterialImportMode.None;
-            importer.animationType=ModelImporterAnimationType.None;
+            bool bones=assetPath.EndsWith("/WorkGlove.fbx");     // the only model with a skeleton; GloveHand bends it
+            importer.animationType=bones?ModelImporterAnimationType.Generic:ModelImporterAnimationType.None;
+            if(bones)importer.avatarSetup=ModelImporterAvatarSetup.NoAvatar;
+            importer.preserveHierarchy=bones;                    // keeps a plain root above Blender's turned skeleton
             importer.importAnimation=false;
         }
 

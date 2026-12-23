@@ -24,6 +24,8 @@ namespace Minnow
         int heardLost;                    // Spilled crate count already heard.
         int heardFalling;                 // Fish dropping through the hatch in the last frame.
         bool heardOpen;                   // The cod end was open in the last frame.
+        int heardStrays;                  // Crabs and fish on the sorting table in the last frame.
+        bool heardNip;                    // This player's hand was pinched in the last frame.
         AudioSource netWinch;             // Winch loop of the big boats.
         readonly HeronWatch idlePlant=new HeronWatch{Fitted=true,Trawl=new HeronTrawl()}; // An empty working deck to draw until a trip starts.
 
@@ -187,8 +189,8 @@ namespace Minnow
             var trawl=Plant.Trawl;
             if(Plant.NetPhase!=1 && Plant.NetPhase!=3 && !shipSeen.Full && !trawl.Landed)
                 Row(shipSeen.InRing>0 && !trawl.On?$"{shipSeen.InRing} fish beside the port rail":shipSeen.SchoolRange>0?
-                    $"School   {shipSeen.SchoolRange} m   {shipSeen.SchoolBearing:000}°":"No school in net range",false);
-            if(trawl.Loose.Count>0)Row(trawl.Loose.Count+" fish loose on deck",false);
+                    (trawl.Shrimping?"Shrimp":"School")+$"   {shipSeen.SchoolRange} m   {shipSeen.SchoolBearing:000}°":trawl.Shrimping?"No shrimp here":"No school in net range",false);
+            if(trawl.Loose.Count>0)Row(trawl.Loose.Count+(trawl.Shrimping?" scoops":" fish")+" loose on deck",false);
             if(Plant.Raw+Plant.Sorted+Plant.Cut>0)
                 Row($"Sort {Plant.Raw}    Cut {Plant.Sorted}    Iced {Plant.Cut}",false);
             Row($"Hold {shipSeen.Booked}/{HeronShip.MaxBoxes}    Chute {ShipGuide.Chute(Plant)}",Plant.Fault!=0 || Plant.Damage);
@@ -219,7 +221,7 @@ namespace Minnow
                 blinkEnd=Time.unscaledTime+.45f;
             priorLevel=self.Pos.Y;priorMode=self.Mode;
             if(!Deck.Big)return;
-            self.Yaw=yaw; // The camera turns every frame, the sailor only every tick.
+            self.Yaw=yaw;self.Pitch=pitch; // The camera turns every frame, the sailor only every tick.
             if(Deck.Boat==Boat.Northbound){ShowCrab(self,below);return;}
             var w=Plant;
             view.ShowHeron(w??idlePlant,display,self,Me,below,exterior,ocean);
@@ -236,6 +238,11 @@ namespace Minnow
             if(first){}
             else if(w.Trawl.Open && !heardOpen)Spot("Fish1",new V(HeronTrawl.Knot.X,.2f,HeronTrawl.Knot.Y-HeronHull.Mid),1,Bus.Gear,"Fish spill out on deck");
             else if(falling>heardFalling)Spot("Fish1",new V(0,0,HeronTrawl.HatchAft-HeronHull.Mid),.35f,Bus.Gear);
+            var table=w.Trawl.Table;int seat=LineSeat()-1;
+            bool nip=seat>=0 && table.Hurt(seat);
+            if(!first && table.Busy && table.Count<heardStrays)Spot("Splash",new V(-4,-1.2f,5.1f-HeronHull.Mid),.35f);
+            if(nip && !heardNip)Spot("Slap1",self.Pos+V.UnitY,.5f,Bus.Gear,"A crab pinches you");
+            heardStrays=table.Busy?table.Count:0;heardNip=nip;
             heardOpen=w.Trawl.Open;heardFalling=falling;
         }
         // The winch loop of either big boat. at: where the winch stands, deck metres.
