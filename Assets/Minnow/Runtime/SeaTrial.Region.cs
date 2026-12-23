@@ -30,7 +30,7 @@ namespace Minnow
             }
             else if(region==RegionId.TheSounding && !sounding)
             {
-                if(Ask(region).isDone)SoundingView.Prepare();
+                Ask(region);SoundingView.Prepare(); // The shapes don't need the textures.
             }
         }
         // Starts loading a region's textures in the background, once. When they are there, Expect goes on.

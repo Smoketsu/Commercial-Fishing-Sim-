@@ -148,12 +148,14 @@ namespace Minnow.Editor
             hd.currentPlatformRenderPipelineSettings=settings;
             EditorUtility.SetDirty(hd);
         }
+        // Where a region's CoastSurfaces asset lies.
+        internal static string KitPath(RegionId region)=>Dir+"/Resources/"+CoastSurfaces.Folder+region+".asset";
         // Saves what a region's coast needs beside the scene, for SeaTrial.Kit to load only when the crew may sail there.
         // materials, scans: see CoastSurfaces.
         static void CoastKit(RegionId region,Material[] materials,TextAsset scans)
         {
-            string folder=Dir+"/Resources/"+CoastSurfaces.Folder,path=folder+region+".asset";
-            System.IO.Directory.CreateDirectory(folder);AssetDatabase.Refresh();
+            string path=KitPath(region);
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));AssetDatabase.Refresh();
             var kit=AssetDatabase.LoadAssetAtPath<CoastSurfaces>(path);
             bool fresh=!kit;
             if(fresh)kit=ScriptableObject.CreateInstance<CoastSurfaces>();
