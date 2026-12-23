@@ -201,8 +201,9 @@ namespace Minnow.Pots
             if (hook) hook.localPosition = top;
             var eye = At(p.EyeS,p.EyeU);
             bool full=p.Phase!=SetPhase.HaulOnly;
-            catchLoad.gameObject.SetActive(!full);
-            bait.gameObject.SetActive(full);
+            bool loaded=!full || p.Phase>=SetPhase.Power; // On its way up with a catch.
+            catchLoad.gameObject.SetActive(loaded);
+            bait.gameObject.SetActive(!loaded);
             mainLine.enabled=!full || p.Feed>=1;
             guideLine.enabled=!full || p.TransferAt>=0 && p.Tick-p.TransferAt>=150;
             mainLine.positionCount=13;
