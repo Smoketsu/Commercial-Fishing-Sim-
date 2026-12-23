@@ -11,6 +11,7 @@ namespace Minnow
             Water=Now.Id switch
             {
                 RegionId.BellBank=>BellWater.Map,
+                RegionId.NeedleSound=>NeedleSound.Map,
                 RegionId.IceStrait=>IceStrait.Map,
                 _=>null
             };

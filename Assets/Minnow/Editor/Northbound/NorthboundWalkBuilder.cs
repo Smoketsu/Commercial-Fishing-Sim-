@@ -109,6 +109,7 @@ namespace Minnow.Editor
             Hull(layout,walk.Ship,collision);
             Stairs(layout,walk.Ship,collision);
             Lamps(layout,walk.Ship);
+            Scar(walk.Ship);
             // An invisible sheet just under the main deck that stops the sea being drawn in the open stairwells.
             var sheet=Sheet("Water exclusion",walk.Ship,exclusion);
             sheet.localPosition=new Vector3(0,-.2f,16);
@@ -428,6 +429,18 @@ namespace Minnow.Editor
                 solid.localPosition=(min+max)/2;
                 solid.gameObject.AddComponent<BoxCollider>().size=max-min;
             }
+        }
+        // Draws nothing. It carries the material for scraped paint into the game, so that a build keeps the shader it needs.
+        static void Scar(Transform ship)
+        {
+            var paint=new Material(Shader.Find("HDRP/Lit")){name="Hull scar"};
+            var filler=AssetDatabase.LoadAssetAtPath<Texture2D>(Dir+"/Materials/Paint colours.asset"); // Any picture will do. NorthboundDents puts in its own.
+            paint.SetTexture("_BaseColorMap",filler);paint.SetTexture("_MaskMap",filler);
+            paint.SetFloat("_AlphaCutoffEnable",1);paint.SetFloat("_AlphaCutoff",.5f);
+            HDMaterial.ValidateMaterial(paint);
+            var holder=new GameObject(NorthboundDents.ScarName);
+            holder.transform.SetParent(ship,false);
+            holder.AddComponent<MeshRenderer>().sharedMaterial=Save(paint,Dir+"/Materials/Hull scar.mat");
         }
         static void Lamps(NorthboundLayout layout,Transform ship)
         {

@@ -85,7 +85,7 @@ namespace Minnow
                 s.Boat=new V(0,afloat-.34f-.98f*a-8.25f*size*b+.16f*Sin(2.8f*time),time*.2f);
                 s.BoatRotation=Tilt(2+20*a-7*b+1.6f*Sin(time*2),side*(6+15*a+12*b)+3*Sin(time*3));
                 s.Wash=Ease(.15f,2,time)*(1-Ease(6.55f,7.65f,time));
-                s.Eye=new V(15.7f*size+time*.26f,4.15f+time*.36f,-8+time*1.98f);
+                s.Eye=new V(Deck.Pick(15.7f,21.2f,41)+time*.26f,4.15f+time*.36f,-8+time*1.98f);
                 s.Focus=new V(0,1.46f-a,.6f+2.6f*a);
                 s.Fade=Max(1-Ease(0,.33f,time),Ease(7.18f,7.87f,time));
             }
