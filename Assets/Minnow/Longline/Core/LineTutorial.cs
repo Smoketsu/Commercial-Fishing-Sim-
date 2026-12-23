@@ -32,8 +32,8 @@ namespace Minnow.Longline
                 if(!s.Snagged)foreach(var h in s.Hooks)h.Snag=false; // A snag needs someone at the wheel to clear it.
                 bool sail=s.Stage==Stage.Setting && s.Phase>=EndPhase.FloatA || s.Stage>=Stage.Soak && s.Stage<Stage.Done;
                 if(!sail){if(w.Path!=null)w.DropPath(PathEnd.Arrived);return;}
-                if(w.Path==null && w.Pilot==0)w.Lead(hull.Origin+Soundings.Unit(Course)*150,hull,Pace);
-                if(w.Path==null)return;               // The player has the wheel.
+                w.Lead(hull.Origin+Soundings.Unit(Course)*80,hull,Pace); // Further than the line reaches.
+                if(w.Path==null)return;               // The player has the wheel, or land is in the way.
                 bool paying=s.Stage==Stage.Setting && s.Phase==EndPhase.Paying && !All() && s.Crossed==0;
                 bool fetch=s.Stage==Stage.Soak && KitGuide.Gap(s,s.B)>(w.Path.Beside!=null?Close:Near);
                 w.Path.Beside=fetch?s.B:(V?)null;
@@ -41,7 +41,7 @@ namespace Minnow.Longline
             }
             Func<V?> rail=()=>LineRig.Control,tub=()=>LineRig.TubA.Centre+V.UnitY*.5f,chest=()=>IceStation.Opening;
             return new Tutorial(TutorialKind.Line,"Alone? Set 3 kn, then leave the wheel",new[]{
-                new TutorialStep("Bait every hook",()=>S()!=null && S().Stage!=Stage.Closed && S().Baited==S().Hooks.Length || At(Stage.Setting),tub),
+                new TutorialStep("Bait every hook",()=>S()!=null && S().Stage!=Stage.Closed && S().Baited==S().Hooks.Length || At(Stage.Setting),()=>S()?.Stage==Stage.Closed?rail():tub()),
                 new TutorialStep("Throw the first marker",()=>Out(EndPhase.CastA) && At(Stage.Setting),rail,fact:""),
                 new TutorialStep("Drop the first weight",()=>Out(EndPhase.LeadDown),rail,fact:""),
                 new TutorialStep("Pay out the hooks",()=>All() || At(Stage.Soak),rail,"The boat steers herself here"),

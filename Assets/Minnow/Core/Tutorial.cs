@@ -55,8 +55,6 @@ namespace Minnow
         static Sailor Player(Watch w)=>w.Crew.FirstOrDefault(s=>s.Id!=0); // The one player aboard.
         // Keeps a school where it is, so the lesson doesn't swim away. pen: where that is, world metres.
         public static void Keep(Population.School fish,V pen){fish.Center=pen;fish.Velocity=V.Zero;fish.Alarm=0;}
-        // The boat steers herself, unless the player has the wheel.
-        static bool Unled(Watch w)=>w.Path==null && w.Pilot==0;
 
         /// <summary>Rods on Tin Minnow, beside a school that stays put.</summary>
         public static Tutorial Rods(Watch w)
@@ -94,7 +92,7 @@ namespace Minnow
                 if(w.NetRig.Count==0 && w.Path==null)pen=Fishery.Flat(hull.World(side)); // The boat may drift before the player begins.
                 if(!From(HaulPhase.Gathering) && Iced()+Aboard()==0)Keep(fish,pen);
                 // As soon as net goes out she runs a short way ahead. Autopilot then rings to port and comes back to the marker.
-                if(w.NetRig.Count>0 && !w.NetRig.Pinned && Unled(w))w.Lead(Fishery.Flat(hull.World(new V(0,0,14))),hull,Autopilot.Slow);
+                if(w.NetRig.Count>0 && !w.NetRig.Pinned)w.Lead(Fishery.Flat(hull.World(new V(0,0,14))),hull,Autopilot.Slow);
             }
             Func<V?> winch=()=>NetGear.Lever,well=()=>NetHaul.Well;
             return new Tutorial(TutorialKind.Net,"Alone? Draw a path at the chart table",new[]{
@@ -197,15 +195,10 @@ namespace Minnow
             {
                 if(P().NetPhase<3 && !Ashore())Keep(fish,pen);
                 bool tow=(P().NetPhase==1 || P().NetPhase==2) && T().Bag<Enough;
-                if(tow && Unled(w))               // Through the fish and out the other side. Again if she missed.
+                if(tow && w.Path==null)           // Through the fish and out the other side. Again if she missed.
                 {
-                    V from=Fishery.Flat(hull.Origin),to=pen-from,end=pen+(to.Length()>1?V.Normalize(to):Soundings.Unit(course))*Past;
-                    if(!Autopilot.Clear(from,end,w.Bottom)) // Land is in the way, so the fish are put on a clear run from here.
-                    {
-                        V way=Soundings.Unit(Course(w,from,gone+Past));
-                        pen=from+way*gone;end=pen+way*Past;
-                    }
-                    w.Lead(end,hull,Pace);
+                    V to=pen-Fishery.Flat(hull.Origin);
+                    w.Lead(pen+(to.Length()>1?V.Normalize(to):Soundings.Unit(course))*Past,hull,Pace);
                 }
                 if(w.Path!=null)w.Path.Still=!tow;    // Stops for the haul.
                 if(w.Path!=null && P().NetPhase==0)w.DropPath(PathEnd.Arrived);
@@ -264,14 +257,19 @@ namespace Minnow
     {
         /// <summary>Host. Drops the anchor without the captain's order, for a tutorial. Does nothing while somebody steers. f: the hull now.</summary>
         public void Park(Frame f){if(Pilot==0)DropAnchor(f);}
+        /// <summary>Host. Land stopped Lead or is in its way. She waits until the player has taken the wheel and left it again.</summary>
+        public bool Blocked {get;private set;}
         /// <summary>
         /// Host. The boat steers herself straight to a place, for a tutorial. Unlike TakePath nobody has to stand at the chart.
-        /// Does nothing when land or shallow water is in the way.
+        /// Call it every tick she should be under way. She keeps the path she has, and somebody at the wheel steers her instead.
         /// to: world metres. f: the hull now. pace: metres a second.
         /// </summary>
         public void Lead(V to,Frame f,float pace)
         {
-            if(!Autopilot.Clear(Fishery.Flat(f.Origin),Fishery.Flat(to),Bottom))return;
+            if(Path!=null)return;
+            if(Pilot!=0){Blocked=false;PathOver=PathEnd.None;return;}
+            Blocked|=PathOver==PathEnd.Land || !Autopilot.Clear(Fishery.Flat(f.Origin),Fishery.Flat(to),Bottom);
+            if(Blocked)return;
             Path=new Autopilot(f.Origin,new[]{to}){Pace=pace};PathOver=PathEnd.None;Risk.Auto=0;
         }
     }

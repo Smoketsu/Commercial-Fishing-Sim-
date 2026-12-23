@@ -548,7 +548,7 @@ namespace Minnow.Longline
                 {
                     giveUp=false;b.Do(1,Act.Inspect);b.Do(1,Act.Abandon);
                     lesson.Step(b.H.Pose);
-                    Check(lesson.At==0 && lesson.Now.Fact==null && Tip(b.Kit.Gear,false)=="Set up a fresh line","a line given up starts the tutorial over, and the card says how");
+                    Check(lesson.At==0 && lesson.Now.Fact==null && lesson.Now.Pin()==LineRig.Control && Tip(b.Kit.Gear,false)=="Set up a fresh line","a line given up starts the tutorial over, and the card says how");
                     at=0;log+="given up, ";
                 }
                 if(lesson.At==at)continue;

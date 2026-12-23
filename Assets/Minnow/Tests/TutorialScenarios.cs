@@ -125,7 +125,7 @@ namespace Minnow
         });
 
         // She tows through the fish by herself, stops for the haul, and the rest is the deck.
-        // from: where the net goes in, world metres, or null for where the tutorial puts her.
+        // from: where the net goes in, world metres, with land in the way of the school. Null for where the tutorial puts her.
         static void Towed(bool shrimp,V? from=null)=>OnHeron(()=>
         {
             var water=new HeronTrip(1);var start=Tutorial.Tow(water.W,shrimp);
@@ -139,6 +139,17 @@ namespace Minnow
                 t.Must(1,Chore.FitTrawl,true);t.Run(2);if(shrimp){t.Must(1,Chore.FitShrimp,true);t.Run(2);}
                 l.On(shrimp?"Shoot the shrimp net":"Shoot the trawl");t.Must(1,Chore.Net);t.Run(2);
                 string tow=shrimp?"Tow along the bottom":"Tow through the school",haul=shrimp?"Haul the shrimp net":"Haul the trawl";
+                if(from!=null)
+                {
+                    var school=b.W.Grounds.Groups.First(g=>g!=null && g.Species==StockKind.Herring);V pen=school.Center;
+                    t.Run(500);l.On(tow);
+                    Check(b.W.Blocked && b.W.Path==null && b.W.Throttle==0 && school.Center==pen,"she waits, and the fish stay");
+                    b.W.Crew[0].Board(Deck.Pilot);b.W.Act(0,ActionKey.Use,t.Hull);t.Run(2);
+                    Check(b.W.Pilot==1 && !b.W.Blocked && b.W.Path==null,"the player steers");
+                    b.Hull=new Frame(start.Start.Value+V.UnitY*t.Hull.Origin.Y,t.Hull.Rotation,V.Zero,V.Zero,start.Start.Value); // Out to open water.
+                    b.W.Act(0,ActionKey.Use,b.Hull);t.Run(2);Check(b.W.Pilot==0 && b.W.Path!=null,"and she goes on by herself");
+                    t.Stand(1,.3f,1.45f);
+                }
                 l.On(tow);for(int i=0;i<15000 && trawl.Bag<8;i++)t.Run(1);
                 t.Run(300);l.On(haul);Check(Harbor.Speed(t.Hull)<1,"she waits for the haul");
                 t.Must(1,Chore.Net);t.Stand(1,2.6f,5);t.Run(1000);
@@ -150,10 +161,10 @@ namespace Minnow
         });
         static void TutorialTrawl()=>Towed(false);
         static void TutorialShrimp()=>Towed(true);
-        // The run through the school is blocked by land from here, as it can be on a second pass. The tutorial still ends.
+        // The run through the school is blocked by land from here. She waits for the player to steer clear, and the tutorial still ends.
         static void TutorialTowByLand()
         {
-            V at=default;bool found=false;            // The closest such place that has a clear run of its own.
+            V at=default;bool found=false;            // The closest such place she floats in.
             OnHeron(()=>
             {
                 var w=new HeronTrip(1).W;var plan=Tutorial.Tow(w,false);
@@ -161,8 +172,7 @@ namespace Minnow
                 for(int far=60;far<900 && !found;far+=20)for(int a=0;a<360 && !found;a+=15)
                 {
                     at=pen+Soundings.Unit(a)*far;
-                    if(!Autopilot.Clear(at,at,w.Bottom) || Autopilot.Clear(at,pen-Soundings.Unit(a)*75,w.Bottom))continue;
-                    for(int c=0;c<360;c+=15)found|=Autopilot.Clear(at,at+Soundings.Unit(c)*105,w.Bottom);
+                    found=Autopilot.Clear(at,at,w.Bottom) && !Autopilot.Clear(at,pen-Soundings.Unit(a)*75,w.Bottom);
                 }
             });
             Check(found,"no place with land in the way");Towed(false,at);
