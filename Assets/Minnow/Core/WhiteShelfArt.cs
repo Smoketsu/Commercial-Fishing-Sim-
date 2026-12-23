@@ -2331,11 +2331,10 @@ namespace Minnow
         // One triangle of a stack. a, b, c: corners, m. f: outward. ua, ub, uc: places round the stack, folds of the rock's picture. na, nb, nc: smooth directions.
         void StackFace(V a,V b,V c,V f,float ua,float ub,float uc,V na,V nb,V nc,int seed)
         {
-            if((a.Y+b.Y+c.Y)/3<.75f){Tri(Wet,a,b,c,f);return;}
             if(scans==null){V n=Unit(V.Cross(b-a,c-a),Y);T(Rock,a,b,c,f,Project(a,n,Rock),Project(b,n,Rock),Project(c,n,Rock),na,nb,nc);return;}
             // The same part of the sheet as in Crag, folded back and forth so that it has no seam. 13 m to a fold.
-            // Both ways lean, so that no fold stands upright and shows as a mirror.
-            UV At(V p,float u)=>new UV(.025f+.45f*Fold(u+.055f*p.Y+.5f*F(p,17,seed+22)),.525f+.45f*Fold(p.Y/13+.035f*(p.X-.7f*p.Z)));
+            // Both ways lean a little, so that no fold stands upright and shows as a mirror. Much more would smear the rock into streaks.
+            UV At(V p,float u)=>new UV(.025f+.45f*Fold(u+.03f*p.Y+.15f*F(p,17,seed+22)),.525f+.45f*Fold(p.Y/13+.012f*(p.X-.7f*p.Z)));
             // Snow blown onto level places, less near the spray.
             float White(V p,V n)=>.9f*Sat(.5f+3*(n.Y-.66f+.16f*F(p,3.1f,seed+20)+.1f*F(p,1.3f,seed+21)))*Ease(5,13,p.Y);
             bool turn=V.Dot(V.Cross(b-a,c-a),f)<0; // T swaps b and c.

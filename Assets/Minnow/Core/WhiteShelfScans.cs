@@ -263,7 +263,7 @@ namespace Minnow
                   south=Walk(new[]{P(138,252),P(290,185),P(430,95),P(620,60),P(800,130),P(900,90),P(1040,40),P(1110,8)},30,18);
             int Upto(float part)=>start+(int)(limit*part);
             RockShore(all,head,18,false,0,0,61000,Upto(.52f));Fallen(all,head,13,6.5f,62000,Upto(.56f));
-            RockShore(all,bluff,30,false,.1f,.7f,63000,Upto(.78f));Fallen(all,bluff,11,3.4f,64000,Upto(.82f));Tussocks(bluff,17,67000,Upto(.85f));
+            RockShore(all,bluff,30,false,0,.7f,63000,Upto(.78f));Fallen(all,bluff,11,3.4f,64000,Upto(.82f));Tussocks(bluff,17,67000,Upto(.85f));
             RockShore(all,south,30,true,.14f,.12f,65000,Upto(.96f));Fallen(all,south,15,3.4f,66000,Upto(.98f));Tussocks(south,22,68000,Upto(1));
         }
     }
