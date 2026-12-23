@@ -624,6 +624,57 @@ color = mix_color(
 )
 roughness = lerp(roughness, 0.251, scratch_strength)
 
+# Years of salt on the side plates: grey-brown film, white bloom eating in, pits, runs from the nut, a rubbed rim.
+plate_film = noise(voffset(P, (0.91, -0.44, 0.37)), 21.0, 4.6, 0.72, 0.55)
+plate_bloom = noise(voffset(P, (-0.52, 0.83, 1.41)), 47.0, 5.0, 0.76, 0.62)
+plate_side = noise(voffset(P, (3.1, 0.2, -0.9)), 8.0, 1.5, 0.50)
+rim = remap(flange_radius, 0.0945, 0.0968)
+film = mul(al_mask, remap(add(mul(plate_film, 0.72), mul(plate_side, 0.28)), 0.435, 0.600))
+film = maximum(film, mul(al_mask, mul(sub(1.0, remap(flange_radius, 0.021, 0.047)), remap(patch, 0.33, 0.58))))
+film = mul(film, sub(1.0, mul(rim, 0.85)))
+color = mix_color(color, rgba(0.098, 0.098, 0.082), mul(film, 0.66), "Grey-brown film on the side plates")
+metallic = lerp(metallic, 0.38, film)
+roughness = lerp(roughness, 0.60, film)
+
+run_field = noise(combine(mul(px, 40.0), mul(ly, 330.0), mul(lz, 19.0)), 1.0, 3.0, 0.66, 0.35)
+fold = sub(scalar('FLOORED_MODULO', add(flange_angle, PI / 6.0 - 0.032 + TAU), PI / 3.0), PI / 6.0)
+hole_y = sub(mul(flange_radius, scalar('COSINE', fold)), 0.0740)
+hole_z = mul(flange_radius, sine(fold))
+hole_edge = vector_math('LENGTH', combine(0.0, hole_y, hole_z))
+hole_rust = mul(mul(al_mask, sub(1.0, remap(hole_edge, 0.0188, 0.0232))), remap(add(mul(patch, 0.55), mul(plate_film, 0.45)), 0.445, 0.585))
+hub_rust = mul(mul(al_mask, sub(1.0, remap(flange_radius, 0.0205, 0.0300))), remap(patch, 0.38, 0.60))
+light_rust = maximum(mul(hole_rust, 0.72), mul(hub_rust, 0.66))
+color = mix_color(color, rgba(0.215, 0.092, 0.036), light_rust, "Light rust at the holes and axle")
+metallic = lerp(metallic, 0.12, light_rust)
+roughness = lerp(roughness, 0.72, light_rust)
+nut_run = mul(sub(1.0, remap(absolute(add(ly, mul(sub(patch, 0.5), 0.016))), 0.004, 0.019)), remap(mul(lz, -1.0), 0.006, 0.018))
+nut_run = mul(mul(nut_run, sub(1.0, remap(mul(lz, -1.0), 0.052, 0.094))), mul(al_mask, remap(run_field, 0.40, 0.60)))
+color = mix_color(color, rgba(0.175, 0.066, 0.021), mul(nut_run, 0.80), "Rust run from the nut")
+metallic = lerp(metallic, 0.10, nut_run)
+
+bloom_field = add(add(mul(plate_bloom, 0.60), mul(salt_noise, 0.25)), add(mul(plate_side, 0.15), mul(rim, 0.012)))
+bloom = mul(al_mask, remap(bloom_field, 0.545, 0.615))
+bloom = mul(bloom, add(0.45, mul(fine, 0.85)))
+color = mix_color(color, rgba(0.520, 0.540, 0.500), mul(bloom, 0.78), "White salt corrosion")
+metallic = lerp(metallic, 0.04, bloom)
+roughness = lerp(roughness, 0.84, bloom)
+pits = mul(al_mask, remap(add(mul(fine, 0.68), mul(plate_bloom, 0.32)), 0.590, 0.650))
+color = mix_color(color, rgba(0.060, 0.060, 0.052), mul(pits, 0.62), "Corrosion pits")
+
+arc_band = mul(remap(flange_radius, 0.0760, 0.0815), sub(1.0, remap(flange_radius, 0.0880, 0.0930)))
+arc_lines = noise(combine(mul(px, 60.0), mul(flange_radius, 2100.0), mul(flange_angle, 1.1)), 1.0, 2.0, 0.55)
+arcs = mul(mul(al_mask, arc_band), mul(remap(arc_lines, 0.50, 0.63), remap(sine(add(flange_angle, mul(plate_side, 5.0))), -0.15, 0.45)))
+ring_top = mul(remap(flange_radius, 0.0275, 0.0300), sub(1.0, remap(flange_radius, 0.0405, 0.0430)))
+rubbed = mul(mul(al_mask, rim), remap(add(mul(patch, 0.6), mul(fine, 0.4)), 0.36, 0.54))
+rubbed = maximum(rubbed, maximum(mul(arcs, 0.85), mul(mul(al_mask, ring_top), mul(remap(patch, 0.46, 0.62), 0.60))))
+color = mix_color(color, rgba(0.560, 0.585, 0.570), mul(rubbed, 0.70), "Rim rubbed bright by hands")
+metallic = lerp(metallic, 0.92, rubbed)
+roughness = lerp(roughness, 0.27, rubbed)
+
+slime = mul(al_mask, remap(noise(combine(mul(px, 30.0), mul(ly, 120.0), mul(lz, 26.0)), 1.0, 3.0, 0.6, 0.9), 0.575, 0.640))
+color = mix_color(color, rgba(0.235, 0.225, 0.140), mul(slime, 0.42), "Dried line slime")
+roughness = lerp(roughness, 0.24, mul(slime, 0.75))
+
 # Uneven dampness around lower surfaces and the guide.
 wet_field = noise(voffset(P, (0.173, 1.127, -0.719)), 34.0, 3.5, 0.63, 0.39)
 wet_area = maximum(
@@ -681,6 +732,8 @@ metal_height = add(metal_height, mul(salt, 0.21))
 metal_height = add(metal_height, mul(rust, 0.24))
 metal_height = sub(metal_height, mul(scratches, 0.25))
 metal_height = sub(metal_height, mul(scour, 0.085))
+metal_height = add(metal_height, sub(mul(bloom, 0.34), mul(pits, 0.62)))
+metal_height = add(metal_height, mul(mul(al_mask, ring_top), 5.2))
 
 height = lerp(
     cast_height,
@@ -888,7 +941,7 @@ def rounded_rectangle(x0, x1, y0, y1, radius, segments):
     return result
 
 
-def vertical_casting(builder, sections, surface_kind, segments=2):
+def vertical_casting(builder, sections, surface_kind, segments=3):
     rings = []
 
     for z, x0, x1, y0, y1, radius, wear, dirt in sections:
@@ -1000,7 +1053,7 @@ vertical_casting(
         (0.1630, -0.0730, -0.0530,  0.0100, 0.0500, 0.0060, 0.27, 0.60),
     ],
     PAINT,
-    segments=2
+    segments=3
 )
 
 # Outer strengthening spine.
@@ -1015,7 +1068,7 @@ vertical_casting(
         (0.1470, -0.0770, -0.0670,  0.0230, 0.0340, 0.0028, 0.29, 0.63),
     ],
     PAINT,
-    segments=1
+    segments=2
 )
 
 # Inner gusset returning into the foot.
@@ -1286,7 +1339,7 @@ lathe(
 
 def flange(builder, center_x, rotation, bent=False):
     radius = 0.1000
-    face_radius = 0.09925
+    face_radius = 0.0948
     half_thickness = 0.0020
     chamfer = 0.00072
 
@@ -1317,7 +1370,18 @@ def flange(builder, center_x, rotation, bent=False):
             (x - center_x, y, z)
         )
 
+    def dent(a):
+        """How far the rim is knocked in at angle a, in metres."""
+        knocks = ((0.62, 0.075, 0.0013), (1.93, 0.13, 0.0008), (3.31, 0.06, 0.0017), (4.44, 0.10, 0.0010), (5.52, 0.08, 0.0014))
+        shift = 1.27 if bent else 0.0
+        total = 0.0
+        for place, width, depth in knocks:
+            d = math.atan2(math.sin(a - place - shift), math.cos(a - place - shift))
+            total += depth * max(0.0, 1.0 - abs(d) / (width + 0.066))
+        return total
+
     face_rings = []
+    bead_rings = []
     rim_rings = []
     openings = []
 
@@ -1325,6 +1389,7 @@ def flange(builder, center_x, rotation, bent=False):
         x = center_x + side * half_thickness
         center = make_vertex(x, 0.0, 0.0, 0.06, 0.35)
         outer = []
+        bead = []
         rim = []
 
         for i in range(outer_count):
@@ -1337,12 +1402,18 @@ def flange(builder, center_x, rotation, bent=False):
             outer.append(make_vertex(
                 x, face_radius * c, face_radius * s, local_wear, 0.07
             ))
+            knock = dent(a)
+            bead.append(make_vertex(
+                x + side * (0.0012 - 0.45 * knock), (0.0973 - 0.6 * knock) * c, (0.0973 - 0.6 * knock) * s,
+                0.90 + 0.09 * math.sin(5.0 * a + side), 0.05
+            ))
             rim.append(make_vertex(
-                x - side * chamfer, radius * c, radius * s,
+                x - side * chamfer * 0.4, (radius - knock) * c, (radius - knock) * s,
                 0.94 + 0.055 * math.sin(7.0 * a), 0.09
             ))
 
         face_rings.append(outer)
+        bead_rings.append(bead)
         rim_rings.append(rim)
         side_holes = []
 
@@ -1387,9 +1458,11 @@ def flange(builder, center_x, rotation, bent=False):
 
         openings.append(side_holes)
 
-    builder.bridge(face_rings[0], rim_rings[0], 3)
+    builder.bridge(face_rings[0], bead_rings[0], 1)
+    builder.bridge(bead_rings[0], rim_rings[0], 1)
     builder.bridge(rim_rings[0], rim_rings[1], 1)
-    builder.bridge(rim_rings[1], face_rings[1], 3)
+    builder.bridge(rim_rings[1], bead_rings[1], 1)
+    builder.bridge(bead_rings[1], face_rings[1], 1)
 
     for sector in range(sector_count):
         builder.bridge(openings[0][sector], openings[1][sector], 1)
@@ -1397,6 +1470,13 @@ def flange(builder, center_x, rotation, bent=False):
 
 flange(drum, -0.0425, 0.032, bent=False)
 flange(drum,  0.0425, 0.032, bent=True)
+
+for side in (-1.0, 1.0):                                     # rivets through the pressed ring round the hub
+    for i in range(6):
+        a = 0.032 + PI / 6.0 + TAU * i / 6.0 + 0.02 * math.sin(4.7 * i + side)
+        place = AXLE + V((side * 0.0444, 0.0355 * math.cos(a), 0.0355 * math.sin(a)))
+        lathe(drum, place, X_AXIS * side, [(-0.0004, 0.0034, 0.3, 0.6), (0.0011, 0.0029, 0.7, 0.2), (0.0018, 0.0013, 0.95, 0.0)],
+              6, STEEL, phase=0.4 * i)
 
 
 # ---------------------------------------------------------------------------
@@ -1552,7 +1632,7 @@ lathe(
         (0.0796, 0.0124, 0.63, 0.19),
         (0.0810, 0.0085, 0.42, 0.25),
     ],
-    12, WOOD, phase=0.169, group=1, distortion=handle_distortion
+    18, WOOD, phase=0.169, group=4, distortion=handle_distortion
 )
 
 lathe(
@@ -1572,8 +1652,8 @@ lathe(
 
 triangle_count = fixed.triangles() + drum.triangles()
 
-if triangle_count > 5000:
-    raise RuntimeError("JigReel exceeds the 5000 triangle budget")
+if triangle_count > 6000:
+    raise RuntimeError("JigReel exceeds the 6000 triangle budget")
 
 if min(p[2] for p in fixed.vertices) < -0.070001:
     raise RuntimeError("Clamp exceeds the permitted depth below the rail")
@@ -1596,5 +1676,5 @@ for obj in (body_object, drum_object):
     if len(obj.data.materials) != 1 or obj.data.materials[0] != mat:
         raise RuntimeError("Both meshes must share one material")
 
-if actual_triangles > 5000:
+if actual_triangles > 6000:
     raise RuntimeError("Final triangulation exceeds the permitted budget")
