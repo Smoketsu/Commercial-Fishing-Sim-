@@ -62,6 +62,7 @@ namespace Minnow.Editor
             trial.inlet=InletBuilder.Build();
             BindGulls(trial.inlet);
             trial.bellSurfaces=BellSurfaceBake.Build(); // Bell Quay's textures.
+            trial.iceSurfaces=BellSurfaceBake.Ice(); // Ice Strait's textures.
 
             var prefab=new GameObject("CrewPeer");
             prefab.AddComponent<NetworkObject>();

@@ -91,7 +91,8 @@ Estimated lean with nobody clearing, steering north in the open. Sums from the w
 | [BoatIce.cs](../Assets/Minnow/Core/IceStrait/BoatIce.cs) | Where ice forms on each boat, the rack, reach, and the network packet |
 | [IceWatch.cs](../Assets/Minnow/Core/IceStrait/IceWatch.cs) | Host rules: weather, growth, orders, loads and flooding |
 | [IceGuide.cs](../Assets/Minnow/Core/IceStrait/IceGuide.cs) | Aim and words on screen |
-| [IceCoast.cs](../Assets/Minnow/Core/IceStrait/IceCoast.cs) | Shapes of the mountains, shore ice and icebergs |
+| [IceArt.cs](../Assets/Minnow/Core/IceStrait/IceArt.cs) | Astra's coast: cliffs, snow, shore ice, pier and harbor, with their textures. [Tools/IceCoast](../Tools/IceCoast/README.md) checks and draws it |
+| [IceCoast.cs](../Assets/Minnow/Core/IceStrait/IceCoast.cs) | Unseen shore walls that stop hulls, and the icebergs |
 | [SeaTrial.Ice.cs](../Assets/Minnow/Runtime/SeaTrial.Ice.cs) | Starts the practice, sends orders and ice, keys and tiles |
 | [SeaTrial.IceDrill.cs](../Assets/Minnow/Runtime/SeaTrial.IceDrill.cs) | The scripted host and guest. `iceDrill` is on in a window that plays the script |
 | [IceCrust.cs](../Assets/Minnow/Core/IceStrait/IceCrust.cs) | The shape of the ice: a crust round the rails, roof and net drum, with icicles, and the broken pieces |
@@ -123,7 +124,8 @@ Estimated lean with nobody clearing, steering north in the open. Sums from the w
 | `iceRequest`, `icePractice` | | The next connection is this practice, and the current one is |
 | `iceSeen`, `iceView`, `iceCoast` | | Newest ice this screen has, and the two things that draw it |
 | `nextIceWork` | | When a held button may act again, seconds |
-| `IceCoast.Shelf`, `Cell` | 2.6, 11 | Height of the shore ice and size of the mountain grid, metres |
+| `IceCoast.Shelf` | 2.6 | Height of the shore ice, metres |
+| `SeaTrial.iceSurfaces` | | The coast's materials, in the order of `IceArt.Surfaces`. Generate the scene again to make them |
 
 ## Checks
 
