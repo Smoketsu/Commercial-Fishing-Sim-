@@ -18,8 +18,10 @@ namespace Minnow
         readonly List<Vector4> looks=new List<Vector4>(); // Per corner, the four values SailingFoam.shader reads.
         readonly List<int> faces=new List<int>();
         float shown;                                // 0 hidden to 1 full. Eases over a second when the wave starts or stops close to the boat.
-        float at,facing;                            // The offset and way last drawn. Kept while the wave fades out.
         public bool Showing=>shown>0;
+        // Last drawn: metres from the boat to the crest along world X, and which way it rolls, 1 or -1. Kept while it fades out.
+        public float Offset {get;private set;}
+        public float Way {get;private set;}
 
         // Build it once contact.Foam exists.
         public StrikeWaveView(HullContact contact)
@@ -52,11 +54,11 @@ namespace Minnow
         public void Show(Frame hull,OceanSettings s,float offset,float way,float clock)
         {
             // A wave that is gone, or suddenly somewhere else, fades out where it was. Only then can another start.
-            bool near=Mathf.Abs(offset)<StrikeWave.Reach && (shown<=0 || Mathf.Abs(offset-at)<6);
-            if(near){at=offset;facing=way;}
+            bool near=Mathf.Abs(offset)<StrikeWave.Reach && (shown<=0 || Mathf.Abs(offset-Offset)<6);
+            if(near){Offset=offset;Way=way;}
             shown=Mathf.MoveTowards(shown,near ? 1:0,Time.deltaTime);
             if(shown<=0){Hide();return;}
-            wave.Step(hull,s.halfBeam,s.stem,s.transom,at,facing,Mathf.SmoothStep(0,1,shown),clock,contact);
+            wave.Step(hull,s.halfBeam,s.stem,s.transom,Offset,Way,Mathf.SmoothStep(0,1,shown),clock,contact);
             for(int i=0;i<lifts.Length;i++)
             {
                 var w=wave.Water[i];

@@ -132,9 +132,17 @@ namespace Minnow
             {
                 var p=display.Hull.Origin;
                 offset=1000;way=Mathf.Sign(cell.Speed);
-                // One wave a storm: after the hit, only let the one in view finish.
-                bool due=!risk.Spent || strikeWave!=null && strikeWave.Showing;
-                if(due && cell.Active && cell.Exposure(p)>.45f)
+                if(risk.Spent)
+                {
+                    // One wave a storm. After the hit it rolls on by itself at the drill's 9 m/s. Following the
+                    // storm's edge would bring it back over a boat that sails along the storm.
+                    if(strikeWave!=null && strikeWave.Showing)
+                    {
+                        way=strikeWave.Way;
+                        offset=strikeWave.Offset+way*9*Time.deltaTime;
+                    }
+                }
+                else if(cell.Active && cell.Exposure(p)>.45f)
                 {
                     float z=(p.Z-cell.Center.Z)/cell.Z;
                     float span=StormFront.Core*StormFront.Core-z*z;

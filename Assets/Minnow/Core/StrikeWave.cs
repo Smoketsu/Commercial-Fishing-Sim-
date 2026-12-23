@@ -67,7 +67,7 @@ namespace Minnow
                 float s=half*(2*row/(Rows-1f)-1);
                 V top=Crest(s);
                 float strength=Strength(s);
-                int a=row/3,b=Math.Min(a+1,Readings-1);      // The readings on each side of this row.
+                int a=row/3,b=row%3==0 ? a:a+1;              // The readings on each side of this row, or its own twice.
                 float mix=row%3/3f;                     // How far it is from the first to the second.
                 float back=behind[a]+(behind[b]-behind[a])*mix,front=before[a]+(before[b]-before[a])*mix;
                 Valid[row]=!float.IsNaN(back) && !float.IsNaN(front);

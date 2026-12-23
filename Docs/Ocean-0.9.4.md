@@ -39,7 +39,7 @@ Wave heights are unchanged, so boats float and handle as before in steady weathe
 
 - `Step(hull, beam, stem, stern, offset, way, size, clock, sea)`: the boat and its size, metres from the boat to the crest, the direction it rolls (1 is +X), its strength, the time and the drawn sea.
 - Inside `Step`, `strength` fades the ends, `torn` makes parts of the crest break harder, and `Clear` is the distance from the hull, so the wave gives way around the boat and stays off the deck.
-- `StrikeWaveView.shown` eases the wave in and out over a second when it starts or stops close to the boat. `at` and `facing` hold where it was while it fades. A moving storm sends one wave: after the hit only the one in view finishes. `HullContact.Lifts` is how many decals the boat's own waves may use.
+- `StrikeWaveView.shown` eases the wave in and out over a second when it starts or stops close to the boat. `Offset` and `Way` hold where it was while it fades. A moving storm sends one wave: after the hit it rolls on by itself at 9 m/s until it is gone. `HullContact.Lifts` is how many decals the boat's own waves may use.
 
 **Check the storm wave in Unity** with F4 (Drill), from the deck and from outside, on all three boats: no spheres, no foam on the deck, no gap between foam and water, and the wake still draws while it passes.
 
