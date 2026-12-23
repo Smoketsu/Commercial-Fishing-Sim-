@@ -42,6 +42,8 @@ namespace Minnow
             // Twelve boxes from her stern net.
             new CatchPlan{Fish=MarketFish.Mackerel,Gear="Blue Heron net",Day=1200,Buy=Installation.Heron,Heron=true},
             new CatchPlan{Fish=MarketFish.Herring,Gear="Blue Heron net",Day=1800,Buy=Installation.Heron,Heron=true},
+            // Eight boxes of four scoops at $37.50. Fewer than herring, because each box is picked clean by hand. An estimate.
+            new CatchPlan{Fish=MarketFish.Shrimp,Gear="Blue Heron shrimp net",Day=1200,Buy=Installation.Heron,Heron=true},
             // Four live baskets of 20 crab at $12.50.
             new CatchPlan{Fish=MarketFish.KingCrab,Gear="Northbound crab pots",Day=1000,Buy=Installation.Northbound},
         };

@@ -20,6 +20,7 @@ namespace Minnow
                 finally{c.Dispose();}
             }
             Check(worked.Contains((Boat.BlueHeron,RegionId.IceStrait,MarketFish.Herring)),"never worked in Ice Strait, only "+string.Join(" ",worked));
+            Check(worked.Contains((Boat.BlueHeron,RegionId.GullInlet,MarketFish.Shrimp)),"never went shrimping, only "+string.Join(" ",worked));
         }
         sealed class CareerRun : IDisposable
         {
@@ -36,8 +37,8 @@ namespace Minnow
             {
                 this.worked=worked;
                 Directory.CreateDirectory(folder);
-                // Fixed profiles, because the first one decides which offers the company gets. With 171, every crew size is offered all the jobs Play checks.
-                crew=Enumerable.Range(1,seats).Select(i=>new Guid(i,(short)seats,171,new byte[8])).ToArray();
+                // Fixed profiles, because the first one decides which offers the company gets. With 9, every crew size is offered all the jobs Play checks.
+                crew=Enumerable.Range(1,seats).Select(i=>new Guid(i,(short)seats,9,new byte[8])).ToArray();
                 Open();
             }
             public void Dispose(){Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);Directory.Delete(folder,true);}
@@ -162,6 +163,7 @@ namespace Minnow
                     var b=new NetBoat(seed){Script=new NetCrew()};w=b.W;
                     b.Until(()=>b.Script.Done,12000,"net set");b.Kit.Stow(Commit,true);
                 }
+                else if(fish==MarketFish.Shrimp){var t=Shrimping(seed);w=t.W;LandShrimp(t,1,Commit);}
                 else if(boat==Boat.BlueHeron)
                 {
                     var t=new HeronTrip(2,seed);w=t.W;
