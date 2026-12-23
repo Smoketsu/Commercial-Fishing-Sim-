@@ -196,7 +196,7 @@ namespace Minnow
             if(gear)
             {
                 GUILayout.Label("LineKit is Tin Minnow's small longline kit. It is fitted before the next trip. Cod $40 and halibut $55 each, iced fresh.");
-                GUILayout.Label("Net is Tin Minnow's ring net. It is fitted before the next trip. Mackerel $25 and herring $37.50 each, iced fresh.");
+                GUILayout.Label("Net is Tin Minnow's ring net. It needs two: one steers, one works the winch. It is fitted before the next trip. Mackerel $25 and herring $37.50 each, iced fresh.");
                 KitPick(b);
             }
             if(boats)
