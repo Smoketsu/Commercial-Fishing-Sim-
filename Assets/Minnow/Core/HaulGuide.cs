@@ -132,16 +132,18 @@ namespace Minnow
         /// </summary>
         public static string Step(HaulState s,NetSight n)
         {
-            bool steers=n.Job==NetJob.Skipper,winch=n.Job==NetJob.Winch; // Which of the two jobs this player has now.
+            bool alone=n.Crew<2;                            // Nobody else aboard, so only the autopilot can steer while this player hauls.
+            bool steers=n.Job==NetJob.Skipper && !alone,winch=n.Job==NetJob.Winch; // Which of the two jobs this player has now. Alone, the next one is always on deck.
             if(s.Overboard)return "Get the swimmer aboard first";
             if(!s.Powered)return "No power to the winch";
             if(n.Held>0)return s.Room(n.HeldKind)>0?"Take the fish to the ice chest":"Throw them back at the open ice chest";
-            if(n.Crew<2 && s.Phase<=HaulPhase.Setting)return "Needs two: one steers, one hauls";
             if(s.Phase>=HaulPhase.Pursing && s.Phase<=HaulPhase.Gathering && steers)
                 return n.Throttle>.05f?"Put the engine in neutral":"Stay still while the net comes in";
             string take=n.Drive==NetDrive.Stopped?"Reset the winch, left rear corner":"Take the winch, left rear corner";
             bool fits=s.Mackerel>0 && s.RoomMackerel>0 || s.Herring>0 && s.RoomHerring>0; // Some fish in the well still have a box to go in.
             const string wheel="Someone must take the wheel";
+            if(alone && (!n.Steered || n.Job==NetJob.Skipper) && (s.Phase==HaulPhase.Ready && !fits || s.Phase==HaulPhase.Setting && !n.Ready))
+                return "Alone? Draw a path on the chart (P)";
             switch(s.Phase)
             {
                 case HaulPhase.Spare:return $"Spare net ready in {(s.Spare+49)/50} s";
@@ -196,11 +198,11 @@ namespace Minnow
     /// <summary>What one player's screen knows besides the catch, for the tip about the next step.</summary>
     public struct NetSight
     {
-        public NetJob Job;       // This player's job at the moment.
+        public NetJob Job;       // This player's job at the moment. Deck at the wheel too while the autopilot steers.
         public int Held;         // Fish in this player's arms,
         public MarketFish HeldKind; // and their kind.
-        public int Crew;         // Players still in the game, this one included.
-        public bool Steered;     // Someone has the wheel.
+        public int Crew;         // Players aboard, this one included. The autopilot works only for one.
+        public bool Steered;     // Someone has the wheel, or the autopilot steers.
         public bool Manned;      // Someone holds the winch.
         public bool Stuck;       // The winch button is still down from an earlier press, so holding it does nothing.
         public NetDrive Drive;   // What the winch is doing.
