@@ -987,6 +987,161 @@ def QuayHook():
     tube(line, [(0, -2.8, -.01), (.01, -2.95, -.09), (0, -3.05, -.03), (0, -3.05, .06), (-.01, -2.95, .1), (0, -2.8, .01)], .014, 6)
 
 
+# ---------------------------------------------------------------- around the quay
+
+def marker(coat, band):
+    """Moored can buoy at a corner of the berth. Origin: the water. Lamp at 1.65."""
+    skin, stripe, iron = steel(coat, .32, .8, rough=.5, name="marker"), steel(band, .3, .7, name="band"), steel(None, .75, .9)
+    turned(skin, (0, -.72, 0), [(.3, 0), (.37, .05), (.385, .12), (.385, 1.0), (.37, 1.02), (.37, 1.05), (.385, 1.07), (.385, 1.52)], 28)
+    turned(stripe, (0, .8, 0), [(.385, 0), (.388, .005), (.388, .235), (.385, .24)], 28)
+    turned(skin, (0, 1.04, 0), [(.385, 0), (.385, .3), (.36, .35), (.2, .38), (0, .385)], 28)
+    turned(plain(0x3c4425, .9, 50, .004), (0, -.03, 0), [(.386, 0), (.394, .03), (.392, .1), (.386, .14)], 28)     # weed at the water line
+    for i in range(3):                                       # cage round the lamp
+        t = i * math.tau / 3
+        c, s = math.cos(t), math.sin(t)
+        tube(iron, [(.2 * c, 1.41, .2 * s), (.17 * c, 1.62, .17 * s), (.08 * c, 1.79, .08 * s), (0, 1.81, 0)], .012, 6)
+    turned(iron, (0, 1.42, 0), [(.12, 0), (.12, .05), (.09, .07)], 16)
+    turned(plain(0xffdf9a, .15, 5, .0001, .1), (0, 1.49, 0), [(.075, 0), (.085, .06), (.08, .14), (.05, .2), (0, .215)], 16)
+    for s in (-1, 1):                                        # lifting eyes
+        tube(iron, [(s * .26, 1.4, -.05), (s * .27, 1.48, -.035), (s * .27, 1.5, 0), (s * .27, 1.48, .035), (s * .26, 1.4, .05)], .014, 6)
+
+
+def BerthMarkerRed():
+    marker(0xc23a2a, 0xe9e2cf)
+
+
+def BerthMarkerGreen():
+    marker(0x1d7d62, 0xe9e2cf)
+
+
+def MossBoat():
+    """Moss, the wooden seiner beside the quay. 10 m long. Origin: water line amidships, bow to +z."""
+    rng = random.Random(31)
+
+    def rib(z, y):
+        """Point on the starboard side. y: height between keel and rail, 0 to 1 by strake."""
+        bow, stern = max(0, (z - .6) / 4.42), max(0, (-z - 3) / 1.98)
+        beam = 1.95 - .21 * stern ** 2 - 1.89 * bow ** 2.8   # half width at this station, full enough to hold the wheelhouse corners
+        lift = .61 * bow ** 2 + .092 * stern                 # sheer
+        fill = .68 + .33 * min(1, max(0, (y + 1) / 1.9)) ** .6
+        return beam * fill, y + max(0, y) * lift
+
+    def band(material, low, high, rows, out=0.0):
+        """Skin both sides between two heights with overlapping strakes. out: metres proud of the hull."""
+        for r in range(rows):
+            a, b = low + (high - low) * r / rows, low + (high - low) * (r + 1) / rows
+            for side in (-1, 1):
+                pts, n = [], 41
+                for j in range(n):
+                    z = -4.98 + j * .25
+                    for y, o in ((a, .014 + out), (b, .002 + out)):
+                        x, h = rib(z, y)
+                        pts.append(at(side * (x + o), h, z))
+                thing = mesh("strake", pts, [(2 * j, 2 * j + 2, 2 * j + 3, 2 * j + 1) for j in range(n - 1)], material, True)
+                if side < 0:
+                    thing.data.flip_normals()
+        for z, bow in ((-4.98, False),):                     # transom
+            (x0, y0), (x1, y1) = rib(z, low), rib(z, high)
+            mesh("transom", [at(-x0, y0, z - out), at(x0, y0, z - out), at(x1, y1, z - out), at(-x1, y1, z - out)], [(0, 1, 2, 3)], material)
+    band(wood("z", paint=0x4a2620, worn=.35), -1, .02, 3)
+    band(wood("z", paint=0x20584d, worn=.22), .02, .84, 5)
+    band(wood("z", paint=WHITE, worn=.3), .84, .94, 1, .004)
+    band(wood("z", paint=0x2a6a5c, worn=.3), .94, 1.225, 2)
+    cap, deck = wood("z", light=0xb58f62, dark=0x5f452e, rough=.6), wood("z", **DECK)
+    guard = wood("z", **PILE)
+    for side in (-1, 1):
+        for y, r, m in ((.89, .045, guard), (1.235, .05, cap)):
+            tube(m, [(side * (rib(-4.98 + k * .5, y)[0] + (.02 if m is guard else -.03)), rib(-4.98 + k * .5, y)[1], -4.98 + k * .5) for k in range(21)], r, 6)
+    box(cap, 0, 1.36, -4.96, 3.45, .06, .12)
+    for i in range(17):                                      # deck planks, narrower toward the bow
+        x, w = -1.72 + i * .215, .207
+        far = max(q for q in [-4.9 + k * .1 for k in range(100)] if rib(q, .9)[0] - .06 > abs(x) + w / 2) if abs(x) < 1.75 else 1
+        box(deck, x, .9, (-4.93 + far) / 2, w, .04, far + 4.93, 0)
+    house, trim = wood("y", paint=0xece5d3, worn=.22), wood("z", paint=0x2b7a76, worn=.3)
+    for s in (-1, 1):                                        # wheelhouse, z -.55 to 2.67
+        for i in range(17):
+            box(house, s * 1.6, 1.45, -.44 + i * .19, .04, 1.1, .186, .005)
+        for i in range(16):
+            box(house, -1.5 + i * .2, 1.45, 1.06 + s * 1.6, .196, 1.1, .04, .005)
+        for i in range(4):
+            box(house, s * 1.6, 2.55, -.5 + i * 1.04, .06, 1.15, .13)
+            box(house, -1.55 + i * 1.033, 2.55, 1.06 + s * 1.6, .13, 1.15, .06)
+        for i in range(3):
+            box(glass(), s * 1.6, 2.5, .02 + i * 1.04, .02, .98, .93, 0)
+            box(glass(), -1.033 + i * 1.033, 2.5, 1.06 + s * 1.6, .92, .98, .02, 0)
+        box(trim, s * 1.62, 2.0, 1.06, .07, .08, 3.3)
+        box(wood("x", paint=0x2b7a76, worn=.3), 0, 2.0, 1.06 + s * 1.62, 3.3, .08, .07)
+        box(house, s * 1.6, 3.05, 1.06, .07, .18, 3.28)
+        box(house, 0, 3.05, 1.06 + s * 1.6, 3.28, .18, .07)
+    box(steel(0x2b7a76, .4, .8, name="house top"), 0, 3.2, 1.06, 3.6, .12, 3.85, .03)
+    box(wood("y", paint=0x2b7a76, worn=.35), .8, 1.75, -.57, .75, 1.7, .05)     # door aft
+    turned(steel(0xb08a3c, .3, .3, name="brass"), (1.08, 1.7, -.6), [(.03, -.02), (.04, 0), (.03, .02)], 10, "z")
+    iron, zinc, white = steel(None, .7, .9), steel(None, .35, .6, True), plain(0xe6e3d8, .35, 12, .0003, .4)
+    turned(white, (-.83, 3.27, 1.3), [(.12, 0), (.1, .3), (.3, .33), (.33, .4), (.33, .58), (.28, .64), (0, .67)], 24)             # radar
+    turned(white, (.85, 3.5, .5), [(.02, -.42), (.24, -.4), (.26, 0), (.24, .4), (.02, .42)], 18, "z")                           # life raft
+    for z in (.25, .75):
+        box(iron, .85, 3.36, z, .5, .2, .05, .004)
+    mast = wood("y", light=0xb58f62, dark=0x5f452e, rough=.6)
+    turned(mast, (0, 3.2, 1), [(.11, 0), (.055, 4.6), (0, 4.62)], 14)
+    rod(wood("x", light=0xb58f62, dark=0x5f452e), (-1.71, 6, 1), (1.71, 6, 1), .05, n=10)
+    turned(white, (0, 7.8, 1), [(.06, 0), (.08, .05), (.08, .2), (0, .25)], 12)
+    wire = steel(None, .3, .4, True, name="wire")
+    for s in (-1, 1):
+        for a, b in (((0, 6.9, 1), (s * 1.56, 6, 1)), ((s * 1.56, 6, 1), (s * 1.85, 1.3, -3.65)), ((0, 7.28, 1), (1.7 * s, 1.3, -4.83)),
+                     ((0, 7, 1), (s * 1.93, 1.28, .2))):
+            rod(wire, a, b, .011, n=5)
+        lamp = steel(0x2b2f31, .4, .6, name="side light")
+        box(lamp, s * 1.66, 3.42, 2.58, .16, .26, .3)
+        box(plain(0x1f8f5f if s > 0 else 0xc2362a, .2, 6, .0002, .1), s * 1.745, 3.42, 2.62, .03, .16, .18, .02)
+        tube(zinc, [(s * (rib(z, 1.2)[0] - .08), rib(z, 1.2)[1] + .5, z) for z in [2.9 + k * .3 for k in range(8)]], .02, 6)     # bow rail
+        for k in range(0, 8, 2):
+            z = 2.9 + k * .3
+            x, y = rib(z, 1.2)
+            rod(zinc, (s * (x - .08), y, z), (s * (x - .08), y + .5, z), .016, n=6)
+        for i in range(3):                                   # fenders on lanyards
+            z = -1.3 + .6 * i
+            rod(cord(0xc7ab78), (s * 2.03, 1.27, z), (s * 2.06, .98, z), .011, n=5)
+            turned(plain((0xd8622f, 0xe4dfcf, 0xe4dfcf)[i], .4, 14, .0008), (s * 2.1, .38, z), [(.02, 0), (.1, .06), (.13, .16), (.13, .44), (.1, .54), (.035, .6), (.03, .64), (0, .65)], 14)
+        rod(cord(0xc7ab78), (-1.85, 1.28, s * 4), (-2.4, 1.38, s * 5.8), .02, n=7)
+    rod(wire, (0, 7.25, 1), (0, 1.95, 4.95), .011, n=5)
+    gantry = steel(0xd98f2b, .45, .75, name="crane")
+    for s in (-1, 1):                                        # stern gantry
+        rod(gantry, (s * 1.53, .9, -2.6), (s * 1.53, 4.55, -2.6), .07, n=12)
+    rod(gantry, (-1.6, 4.55, -2.6), (1.6, 4.55, -2.6), .07, n=12)
+    box(cap, 0, 1.02, -1.55, 1.3, .24, 1.1)                  # fish hatch
+    for i in range(6):
+        box(deck, -.55 + i * .22, 1.16, -1.55, .212, .05, 1.14)
+    twine = netting(0x3a7a55)
+    for i in range(9):                                       # seine flaked down at the stern
+        turned(twine, (rng.uniform(-.75, .75), .9, rng.uniform(-4.3, -3.6)),
+               [(rng.uniform(.4, .55), 0), (.5, .1), (.36, rng.uniform(.2, .32)), (.12, .38), (0, .4)], 14)
+    for i in range(12):
+        t = i * .5
+        turned(plain(0xd97b2f, .7, 40, .001), (.95 * math.cos(t), 1.12 + .1 * math.sin(i * 2), -3.95 + .5 * math.sin(t)),
+               [(.016, -.05), (.05, -.03), (.055, 0), (.05, .03), (.016, .05)], 9, "x")
+    letters = plain(0x20282a, .6, 20, .0002, .2, "decal")
+    for turn in (0, 180):                                    # name on both sides of the house, and under it her port
+        for text, y, z, h in (("MOSS", 1.76, 1.06, .27), ("GULL INLET", 1.5, 1.06, .12)):
+            thing = words(text, letters, 1.632, y, z, h, .008)
+            if turn:
+                thing.matrix_world = Matrix.Rotation(math.pi, 4, "Z") @ Matrix.Translation((0, 2 * z, 0)) @ thing.matrix_world
+
+
+def MossSling():
+    """Six fish boxes on a cargo board, hanging under the gantry. Origin: water line amidships of Moss."""
+    line = cord(0xb9a883, .04)
+    for i in range(7):
+        box(wood("x", light=0xb49a78, dark=0x6a5540), 0, 1.2, -2.94 + i * .115, 2.1, .04, .108, .004)
+    for i in range(3):
+        for j in range(2):
+            crate(-.66 + i * .66, 1.225 + j * .315, -2.6, (i - 1) * 1.5, (0x2b7dac, 0x2673a0, 0x2f82ab)[(i + j) % 3])
+    for s in (-1, 1):
+        for k in (-1, 1):
+            rod(line, (0, 2.85, -2.6), (s * 1.0, 1.23, -2.6 + k * .34), .014, n=6)
+    rod(steel(None, .3, .4, True, name="wire"), (0, 2.85, -2.6), (0, 4.5, -2.6), .011, n=5)
+    turned(steel(None, .7, .9), (0, 2.78, -2.6), [(.03, 0), (.06, .04), (.06, .12), (.03, .16)], 10)
+
+
 BUDGET = {                                                   # texture width in the game, triangles allowed
     "QuayDeckA": (2048, 9000), "QuayDeckB": (2048, 9000), "QuayFace": (1024, 3000), "QuayPost": (1024, 3000),
     "QuayTyre": (1024, 9000), "QuayFender": (512, 2000), "QuayBollard": (1024, 5000),
@@ -999,4 +1154,5 @@ BUDGET = {                                                   # texture width in 
     "QuayWallRope": (1024, 9000), "QuayBuoyRow": (1024, 9000), "QuayRopeCoil": (1024, 9000),
     "QuayHose": (512, 9000), "QuayBuyerCounter": (1024, 7000), "QuayOutfitCounter": (1024, 9000), "QuayCoats": (1024, 9000),
     "QuayGearStand": (1024, 9000), "QuayBoatBoard": (1024, 6000), "QuayLadder": (512, 5000), "QuayGangway": (1024, 3000),
-    "QuayPile": (512, 1000)}
+    "QuayPile": (512, 1000),
+    "BerthMarkerRed": (1024, 4000), "BerthMarkerGreen": (1024, 4000), "MossBoat": (2048, 16000), "MossSling": (1024, 9000)}

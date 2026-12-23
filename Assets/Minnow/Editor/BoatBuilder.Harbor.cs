@@ -17,10 +17,7 @@ namespace Minnow.Editor
             foreach(int end in new[]{-1,1})
             {
                 float x=8*s,z=12*end;
-                var p=Part(t,"Berth marker",s<0 ? "DF432A":"158E6E",
-                    new Vector3(x,.33f,z),new Vector3(.77f,1.07f,.77f),PrimitiveType.Cylinder);
-                Part(p,"Reflector",White,new Vector3(0,.62f,0),new Vector3(1.04f,.11f,1.04f),PrimitiveType.Cylinder);
-                Part(p,"Lamp",Yellow,new Vector3(0,1.05f,0),Vector3.one*.46f,PrimitiveType.Sphere);
+                AstraModels.Place(s<0?"BerthMarkerRed":"BerthMarkerGreen",t,new Vector3(x,0,z),end*40);
                 var lamp=Root(t,"Beacon",new Vector3(x,1.92f,z)).gameObject.AddComponent<Light>();
                 lamp.type=LightType.Point;lamp.intensity=820;lamp.range=6;
                 lamp.color=s<0 ? new Color(1,.28f,.12f):new Color(.15f,1,.58f);

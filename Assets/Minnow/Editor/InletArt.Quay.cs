@@ -107,6 +107,19 @@ namespace Minnow.Editor
                     if(show)Put(part,"QuayPile",(Quayside.ShowLeft+Quayside.ShowRight)/2+s*1.3f,0,to+.2f);
                     else for(float x=to-.15f;x>-11;x-=3)Put(part,"QuayPile",x,0,mid+s*1.1f);
             }
+            for(int part=0;part<Parts.Count;part++)       // The seiner beside the quay, and the boxes under her gantry.
+            {
+                if(Parts[part].Name=="Moss • coasting seiner")
+                {
+                    Put(part,"MossBoat",0,0,0);
+                    for(int side=-1;side<=1;side+=2)      // A tyre fore and aft on each side; the hull is narrower forward.
+                    {
+                        Put(part,"QuayTyre",side*1.97f,.74f,-3,side<0?180:0);
+                        Put(part,"QuayTyre",side*1.84f,.8f,2.1f,side<0?180:0);
+                    }
+                }
+                if(Parts[part].Name=="Moss • offload")Put(part,"MossSling",0,0,0);
+            }
             foreach(var part in Parts)
                 part.Replaced=part.Models.Count>0 || part.Name=="Scale and ice" || part.Name=="Hose • ropes • fasteners" ||
                     part.Name=="Quay stops" || part.Name=="Rescue ladder";
