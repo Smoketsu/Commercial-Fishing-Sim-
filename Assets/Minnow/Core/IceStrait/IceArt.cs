@@ -6170,6 +6170,8 @@ namespace Minnow
             for (int i = 0; i < 3; i++) // Heap of net.
                 Lee(WharfPoint(192.4f+3.7f*i,286.6f,Deck),1.45f,.8f,.39f,4400+i*3);
             Lee(WharfPoint(195.6f,288.8f,Deck),4.31f,.73f,.63f,4430);
+            Lee(WharfPoint(192.9f,290.9f,Deck),1.84f,.9f,.39f,4412); // West net heap of the north row.
+            Lee(WharfPoint(200.5f,290.9f,Deck),1.77f,.9f,.39f,4418); // East net heap of the north row.
         }
 
         // Drifts behind the crab pots and fish boxes, which IceBuilder stands here.
@@ -6186,7 +6188,7 @@ namespace Minnow
         void FuelYard()
         {
             Lee(WharfPoint(167.6f,285.74f,Deck),2.39f,1.17f,.76f,4642);
-            Lee(WharfPoint(167.07f,288.49f,Deck),2.39f,1.17f,.76f,4646);
+            Lee(WharfPoint(167.07f,288.7f,Deck),2.39f,1.17f,.76f,4646);
             Lee(WharfPoint(172,285,Deck),1.54f,.85f,.47f,4684);
             V hut = WharfPoint(157.34f,286.37f,Deck); // Watch hut, m.
             Box(Stone,hut+Y*.13f,3.08f,.31f,2.48f);

@@ -82,7 +82,7 @@ namespace Minnow.Editor
                 foreach(Transform group in root)
                 {
                     var levels=group.gameObject.AddComponent<LODGroup>();
-                    levels.SetLODs(new[]{new LOD(.03f,group.GetComponentsInChildren<Renderer>())}); // Hidden below 3% of the screen's height, 300 m and more away.
+                    levels.SetLODs(new[]{new LOD(.01f,group.GetComponentsInChildren<Renderer>())}); // Hidden below 1% of the screen's height: the fuel yard at about 570 m, or 350 m at the widest view.
                     levels.RecalculateBounds();
                 }
                 // saved is the finished prefab.
