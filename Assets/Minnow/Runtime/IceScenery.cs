@@ -29,7 +29,7 @@ namespace Minnow
             var berg=Paint("Berg ice",new Color(.66f,.84f,.92f),.7f);
             var bare=Paint("Untextured shore",new Color(.6f,.64f,.68f),.2f);
             ColorUtility.TryParseHtmlString("#"+IceArt.Lamp,out Color warm);
-            var glow=Paint("Lit window",warm,.4f);glow.SetColor("_EmissiveColor",warm*2500); // Nits, as bright as Bell Quay's.
+            var glow=Paint("Lit window",warm,.4f);glow.SetColor("_EmissiveColor",new Color(2900,1310,410)); // Linear, nits, the same as Bell Quay's.
             foreach(bool far in new[]{false,true}) // The harbor and the cove head, then the rest of the coast.
                 foreach(var piece in new IceArt(far).Pieces)
                 {
