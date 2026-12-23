@@ -64,7 +64,7 @@ def mouth(out, x0, w, h, z, top, arch, teeth, gold=(), tongue=(.056, .040, .022,
 def grin(out): mouth(out, .004, .104, .078, -.108, -.088, 3.2, ((-.056, .015, .018, -.088, .10), (-.0215, .018, .027, -.094, -.05), (.0215, .019, .029, -.096, .05), (.060, .015, .018, -.086, -.12), (-.034, .012, .016, -.158, .10)), (3,))
 def beam(out): mouth(out, 0, .116, .082, -.102, -.076, 2.8, ((-.080, .016, .017, -.080, .08), (-.052, .015, .021, -.086, .05), (-.020, .016, .030, -.092, -.04), (.020, .018, .032, -.094, .05), (.080, .015, .017, -.080, -.10), (.030, .013, .015, -.152, -.08)), (1,), (.066, .042, .022, -.156), smile=5.0)
 def buck(out): mouth(out, .004, .066, .052, -.130, -.112, 3.0, ((-.019, .0175, .034, -.124, .05), (.019, .0185, .031, -.121, -.04)), (), (.036, .034, .017, -.166), .0125, .7, (-.085, -.215, (.066, .056, .046)), 8.0, .008)
-def grump(out): mouth(out, 0, .078, .022, -.138, -.122, -7.0, ((-.046, .012, .018, -.138, .06), (.044, .013, .021, -.136, -.05)), (), None, .0175, .8, (-.110, -.205, (.096, .062, .048)), -7.0, .000, .016)
+def grump(out): mouth(out, 0, .078, .024, -.138, -.120, -7.0, ((-.034, .013, .017, -.137, .06), (.030, .014, .020, -.134, -.05)), (), None, .0175, .8, (-.110, -.205, (.096, .062, .048)), -7.0, -.016, .016)
 def whistle(out):
     mouth(out, .012, .032, .034, -.128, -.080, 0, ((.000, .012, .012, -.108, .06),), (0,), None, .001, .6, (-.10, -.205, (.070, .050, .040)), 0)
     L = Lump(p(-.08, -.26, -.20), p(.10, -.10, -.06), .0024); L.add(ring(p(.012, -.178, -.128), (.06, -1, .12), .036, .0165, 1.35), .01); solid(out, "lips", L, "skin", 1.0, t=.35)      # puckered up
@@ -91,7 +91,7 @@ def eyes(out, left, right, brow):
             q = np.sqrt((x - c[0]) ** 2 + (y - c[1]) ** 2 + (z - c[2]) ** 2); a = turn(z - c[2], c[1] - y)                  # a: angle up from the resting edge
             return np.maximum(np.abs(q - r - .0030) - .0017, np.maximum(-a, a - math.radians(150)) * r)
         S.add((shell, c - r * 1.2, c + r * 1.2), .001); solid(out, "lidU" + tag, S, "skin", t=3.0)
-    X, Y, Z = L.ax; L.d = L.d + .0016 * np.clip((.0035 - seam(X, Y, Z)) / .008, 0, 1)      # tucked in where the lower face overlaps
+    X, Y, Z = L.ax; L.d = L.d + .0006 * np.clip((.0035 - seam(X, Y, Z)) / .008, 0, 1)      # tucked in where the lower face overlaps
     solid(out, "face", L, "skin", 1.0, lambda x, y, z: seam(x, y, z) + .012, t=flush)
     hl, hr, tilt, long, thick = brow
     for s, tag, zz in ((1, ".L", hl), (-1, ".R", hr)):
@@ -159,42 +159,79 @@ def whiskers(out, make, low=-.50):
 
 
 def beard(out): whiskers(out, lambda B: (mane(B, 104, 1.0), tache(B)))
-def walrus(out): whiskers(out, lambda B: tache(B, .86, 1.42, 1.12), -.38)
+def walrus(out):                                             # a broom: three rows of locks that hang over the mouth
+    def make(B):
+        rng = np.random.default_rng(12)
+        for s in (1, -1):
+            B.add(cone(p(s * .010, -.212, -.056), p(s * .105, -.182, -.082), .028, .022), .02)      # solid middle so no gaps show
+            for row, (n, dy, dz, ln, th) in enumerate(((8, .004, -.014, 1.00, .0215), (7, -.014, -.002, .84, .0205), (6, -.024, .012, .62, .0190))):      # locks, forward, up, length, thickness
+                for u in np.linspace(.02, 1, n):
+                    x = .010 + .118 * u; root = p(s * x, -.214 + .050 * u ** 1.6 + dy, -.054 - .030 * u ** 1.5 + dz); l = (.074 + .062 * u ** 1.5) * ln * rng.uniform(.90, 1.10); o = .004 + .050 * u      # l: how far it hangs. o: how far it leans out
+                    lock(B, (root, root + A(s * o * .5, -.022, -.10 * l), root + A(s * o, -.020, -.62 * l), root + A(s * o * .92, -.002, -l)), (th * .8, th, th * .85, th * .20), .006, 9)
+    whiskers(out, make, -.38)
 def handlebar(out): whiskers(out, lambda B: tache(B, 1.12, 1.0, .86, .085), -.20)
 def goatee(out): whiskers(out, lambda B: (mane(B, 26, .92, 3), tache(B, .66, .92, .72)), -.50)
 def chops(out):                                              # sideburns that forgot to stop
+    (f1, _, _), (f2, _, _) = ball(p(0, .010, .020), (.172, .172, .200)), ball(p(0, -.030, -.115), (.166, .150, .108))          # the two halves of skull()
+    mid, half = (lambda z: np.interp(z, (-.17, -.10, .00, .07), (-.098, -.088, -.058, -.050))), (lambda z: np.interp(z, (-.17, -.10, .00, .07), (.034, .050, .024, .014)))      # middle and half width of the whiskers at each height
+    side = lambda y, z: max(.172 * math.sqrt(max(0, 1 - ((y - .010) / .172) ** 2 - ((z - .020) / .200) ** 2)), .166 * math.sqrt(max(0, 1 - ((y + .030) / .150) ** 2 - ((z + .115) / .108) ** 2)))      # x of the cheek
     def make(B):
         rng = np.random.default_rng(5)
+        B.add((lambda x, y, z: np.maximum(np.minimum(f1(x, y, z), f2(x, y, z)) - .016, np.maximum(np.maximum(np.abs(y - mid(z)) - half(z), np.maximum(z - .068, -.165 - z)), .09 - np.abs(x)) * .8), p(-.24, -.24, -.20), p(.24, .06, .10)), .004)
         for s in (1, -1):
-            for i, u in enumerate(np.linspace(0, 1, 9)):
-                c = curve([p(s * .168, -.050, .060), p(s * .186, -.085, -.080), p(s * .150, -.140, -.165)], 9)[i]
-                for k in (-1, 1): q = c + A(0, k * .017, 0); l = .050 + .030 * u; lock(B, (q, q + A(s * .030, -.012, -.35 * l), q + A(s * .034, -.020, -l) + A(0, rng.uniform(-.008, .008), 0)), (.022, .026, .007), .008, 7)
-    whiskers(out, make, -.32)
+            for z in np.linspace(.055, -.150, 8):
+                n = 1 if z > .03 else 2 if z > -.05 else 4; big = np.interp(z, (-.15, .055), (1, .45))
+                for v in (np.linspace(-.8, .8, n) if n > 1 else (0,)):
+                    y = mid(z) + v * half(z) + rng.uniform(-.004, .004); q = p(s * (side(y, z) + .012), y, z); l = .085 * big * rng.uniform(.85, 1.15); o = .034 * big
+                    lock(B, (q + A(0, 0, .012), q + A(s * o * .9, -.004 + .010 * v, -.25 * l), q + A(s * o, .004 + .016 * v, -.70 * l), q + A(s * o * .75, .010 + .022 * v, -l)), (.013 + .006 * big, .015 + .007 * big, .015 * big + .004, .005), .0055, 8)
+    whiskers(out, make, -.34)
 
 
 # ---------------------------------------------------------------- hair that shows under any hat
-def locks(out, lo, hi, n, short, long, flick):
-    """Hair round the back of the head. lo, hi: angles covered. n: number of locks. short, long: lengths. flick: how far the ends kick out."""
-    B = Lump(p(-.32, -.24, -.46), p(.32, .34, .16), .0030); rng = np.random.default_rng(int(n))
-    for a in np.linspace(lo, hi, n):
-        t = math.radians(a); d = A(math.sin(t), -math.cos(t), 0); c = p(0, .01, .055) + d * .165; l = rng.uniform(short, long); B.add(ball(p(0, .01, .055) + d * .155, .030), .02)
-        lock(B, (c, c + d * .022 + A(0, 0, -.35 * l), c + d * .012 + A(rng.uniform(-.02, .02), 0, -.75 * l), c + d * flick + A(rng.uniform(-.02, .02), 0, -l)), (.022, .028, .022, .005), .0065)
+def scalp(a, up, off=0.0):
+    """Point on the upper head. a: degrees round it, 0 straight ahead. up: degrees above its middle. off: metres off the skin."""
+    a, e = math.radians(a), math.radians(up); d = A(math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)); return p(0, .010, .020) + d * (1 / math.sqrt(float(((d / A(.172, .172, .200)) ** 2).sum())) + off)
+
+
+def hang(B, rng, a, up, l, flick, th):
+    """One lock from the scalp at (a, up), falling l metres. flick: how far the end kicks out. th: thickness."""
+    c = scalp(a, up, .004); d = unit((c - p(0, .010, .020)) * A(1, 1, 0)); w = A(-d[1], d[0], 0) * rng.uniform(-.022, .022)
+    lock(B, (c, c + d * .034 + A(0, 0, -.12 * l), c + d * .018 + w * .6 + A(0, 0, -.68 * l), c + d * flick + w + A(0, 0, -l)), (th * .8, th, th * .82, th * .20), .0060)
+
+
+def fringe(out):                                             # bald on top, wild round the sides: tufts over the ears, long at the back
+    B = Lump(p(-.34, -.24, -.30), p(.34, .34, .20), .0030); rng = np.random.default_rng(15)
+    for row, (up, ln, kick, th) in enumerate(((4, 1.0, .050, .0230), (15, .85, .060, .0225), (25, .62, .056, .0200))):      # height, length, flick, thickness
+        for a in np.linspace(72 + 4 * row, 288 - 4 * row, 20 - row):
+            over = math.exp(-((min(a, 360 - a) - 88) / 20) ** 2)          # 1 above an ear, 0 behind it
+            hang(B, rng, a + rng.uniform(-3, 3), up + over * (24 - .45 * up), (.135 - .075 * over) * ln * rng.uniform(.88, 1.12), kick + .016 * over, th)
     solid(out, "hair", B, "beard", .9)
 
 
-def fringe(out): locks(out, 112, 248, 15, .13, .17, .040)
-def shaggy(out): locks(out, 98, 262, 17, .24, .32, .050)
+def shaggy(out):                                             # parted in the middle and never cut. Thin on top, so every hat still fits over it
+    B = Lump(p(-.34, -.26, -.34), p(.34, .36, .28), .0032); rng = np.random.default_rng(17); f, lo, hi = ball(p(0, .010, .020), (.178, .178, .206))
+    B.add((lambda x, y, z: np.maximum(f(x, y, z), .8 * (.110 + .085 * np.clip(-y / .09, 0, 1) - z)), lo, hi), .004)          # thin layer that hides the scalp between locks
+    for s in (1, -1):
+        for i, b in enumerate(np.linspace(30, 176, 14)):         # b: where the lock leaves the hat line, degrees round from the front
+            back = -.095 + .19 * i / 13; top = p(s * .006, back, .020 + .200 * math.sqrt(max(0, 1 - ((back - .010) / .172) ** 2)) - .002)      # its root on the parting
+            m1, m2 = scalp(s * (b - 6 + rng.uniform(-4, 4)), 54, .008), scalp(s * b, 26, .008); lock(B, (top, (4 * m1 - top - m2) / 2, m2), (.012, .0165, .0190), .0028, 10)
+        for row, (n, up, ln, th) in enumerate(((10, 27, .82, .0250), (9, 14, 1.0, .0255))):      # locks, height, length, thickness
+            for b in np.linspace(52 + 8 * row, 176, n):
+                side = np.clip((100 - b) / 40, 0, 1); ear = math.exp(-((b - 88) / 22) ** 2); c = scalp(s * (b + rng.uniform(-4, 4)), up, .006 + .012 * ear)          # side: 1 at the temple. ear: 1 above an ear
+                d = unit((c - p(0, .010, .020)) * A(1, 1, 0)); w = A(-d[1], d[0], 0); l = (.235 - .060 * side) * ln * rng.uniform(.80, 1.15); k = rng.uniform(.020, .034) * rng.choice((-1, 1)); o = .040 + .016 * ear          # l: length. k: how wavy. o: how far it stands off
+                lock(B, (c, c + d * o + A(0, 0, -.15 * l), c + d * (o - .010) + w * k * 2 + A(0, 0, -.45 * l), c + d * (o - .024) - w * k * 2 + A(0, 0, -.75 * l), c + d * (o + .034) + w * k + A(0, 0, -l)), (th * .8, th, th, th * .85, th * .20), .0040, 13)
+    solid(out, "hair", B, "beard", .8)
 
 
 # ---------------------------------------------------------------- headgear
 def souwester(out):
-    hz, dome, rim = .140, (.198, .206, .200), (.292, .350, .017)
+    hz, dome, rim, mid = .140, (.212, .224, .200), (.300, .352, .017), .030          # mid: how far back the dome sits, to leave room for hair
     def move(x, y, z):                                       # brim turns up in front, droops behind and at the sides
         Z = z - hz; fr, back = np.clip(-y - .10, 0, 1), np.clip(y, 0, 1)
-        return x, y, Z - .13 * x - .9 * fr ** 1.5 + .62 * back + 1.0 * np.maximum(np.abs(x) - .12, 0) ** 1.4
-    at0 = A(0, 0, hz); lo, hi = A(-.36, -.40, -.16), A(.36, .46, .40)
+        return x, y, Z - .06 * x - .9 * fr ** 1.5 + .62 * back + 1.0 * np.maximum(np.abs(x) - .12, 0) ** 1.4
+    at0 = A(0, 0, hz); lo, hi = A(-.36, -.40, -.32), A(.36, .46, .40)
     L = Lump(lo, hi, .0040)
-    L.add(warp(ball((0, .01, 0), dome), move, .16, at0), .01); L.keep(lambda x, y, z: -move(x, y, z)[2] - .012, .012)
+    L.add(warp(ball((0, mid, 0), dome), move, .16, at0), .01); L.keep(lambda x, y, z: -move(x, y, z)[2] - .012, .012)
     L.add(warp(ball((0, .055, 0), rim), move, .2, at0), .030)
     q_ = lambda X, Y: np.sqrt((X / rim[0]) ** 2 + ((Y - .055) / rim[1]) ** 2)
     def edge(x, y, z): X, Y, Z = move(x, y, z); return np.sqrt(((q_(X, Y) - .965) * .31) ** 2 + (Z / 1.1) ** 2) - .0125           # wired edge of the brim
@@ -202,20 +239,20 @@ def souwester(out):
     for a in (0, 60, 120):                                   # welted seams between the six panels
         d = A(math.cos(math.radians(a)), math.sin(math.radians(a)), 0)
         def welt(x, y, z, d=d):
-            X, Y, Z = move(x, y, z); q = np.sqrt((X / dome[0]) ** 2 + ((Y - .01) / dome[1]) ** 2 + (Z / dome[2]) ** 2)
-            return np.sqrt((np.abs(q - 1) * .2) ** 2 + (X * d[0] + (Y - .01) * d[1]) ** 2 + np.minimum(Z - .02, 0) ** 2) - .0058
+            X, Y, Z = move(x, y, z); q = np.sqrt((X / dome[0]) ** 2 + ((Y - mid) / dome[1]) ** 2 + (Z / dome[2]) ** 2)
+            return np.sqrt((np.abs(q - 1) * .2) ** 2 + (X * d[0] + (Y - mid) * d[1]) ** 2 + np.minimum(Z - .02, 0) ** 2) - .0058
         L.add((welt, A(-.3, -.3, -.3), A(.3, .3, .4)), .007)
-    L.add(warp(ball((0, .01, dome[2]), (.022, .022, .012)), move, .16, at0), .006)        # button on top
+    L.add(warp(ball((0, mid, dome[2]), (.022, .022, .012)), move, .16, at0), .006)        # button on top
     L.dent(.0060, .13, 41)
     def rows(v): X, Y, Z = move(*v.T); return np.where(Z < .035, q_(X, Y), 0)
     solid(out, "hat", L, "hat", .9, t=rows)
-    M = Lump(A(-.3, -.3, 0), A(.3, .34, .3), .0034); M.add(warp(ring((0, .01, .034), (0, 0, 1), dome[0] - .002, .009, 1.9), move, .16, at0), .005); solid(out, "hatband", M, "band")
+    M = L.copy(.0070); M.keep(lambda x, y, z: np.abs(move(x, y, z)[2] - .052) - .013, .004); M.d = np.maximum(M.d, -(L.d + .020)); solid(out, "hatband", M, "band", .6)
 
 
 def beanie(out):
     at0 = p(0, .012, .118); dome = (.192, .200, .225)
     def move(x, y, z):                                       # leans back and to one side as it rises
-        X, Y, Z = x - at0[0], y - at0[1], z - at0[2]; k = np.clip(Z, 0, 1); return X - .9 * k ** 2, Y - 1.1 * k ** 2, Z - .16 * Y
+        X, Y, Z = x - at0[0], y - at0[1], z - at0[2]; k = np.clip(Z, 0, 1); return X - .9 * k ** 2, Y - 1.1 * k ** 2, Z + .16 * Y - .01       # higher in front, clear of the eyelids
     L = Lump(p(-.28, -.32, .00), p(.36, .38, .46), .0038); L.add(warp(ball((0, 0, 0), dome), move, .16, at0), .01); L.keep(lambda x, y, z: -move(x, y, z)[2] - .004, .01); L.dent(.0045, .10, 9)
     turn = lambda v: np.arctan2(*move(*v.T)[:2]); wool(out, "beanie", L, turn, lambda v: move(*v.T)[2] + .02, 1.0)
     M = Lump(p(-.28, -.32, .02), p(.28, .34, .30), .0036); M.add(warp(ring((0, 0, .018), (0, 0, 1), .189, .022, 1.9), lambda x, y, z: (lambda a, b, c: (a, b * .96, c))(*move(x, y, z)), .16, at0), .01); wool(out, "beaniecuff", M, turn, PLAIN, 1.0)
@@ -224,33 +261,42 @@ def beanie(out):
     solid(out, "pom", R, "pom")
 
 
-def goggles(out):                                            # swim cap, goggles pushed up on the forehead
-    K = skull(.0036); P = K.copy(.012); P.keep(lambda x, y, z: .150 + .30 * y - z + .30 * np.maximum(np.abs(x) - .1, 0), .008); solid(out, "cap", P, "cap", .8)
-    level = lambda y, z: (z - .214 - .42 * (y + .12)) * .92; S = K.copy(.017); S.keep(lambda x, y, z: np.maximum(np.abs(z - .196 + .30 * (y + .10)) - .017, -.105 - y) + 0 * x, .004); solid(out, "strap", S, "strapband")
-    rr = lambda a, b, w, h, r: np.sqrt(np.maximum(np.abs(a) - w + r, 0) ** 2 + np.maximum(np.abs(b) - h + r, 0) ** 2) + np.minimum(np.maximum(np.abs(a) - w + r, np.abs(b) - h + r), 0) - r
-    X, Y, Z = K.ax; X, Z = np.abs(X), level(Y, Z) / 1.05
-    shape = np.maximum(np.maximum(rr(X, Z, .148, .056, .046), -rr(X - .070, Z, .052, .037, .032)), -(np.sqrt(X ** 2 + (Z + .078) ** 2) - .034)); front_ = np.maximum(shape, Y + .02)
-    F = K.copy(); F.d = np.maximum(front_, np.abs(K.d - .022) - .015); solid(out, "goggles", smooth(F, 1.0), "goggle")
-    G = K.copy(); G.d = np.maximum(np.maximum(rr(X - .070, Z, .056, .046, .038), Y + .02), np.abs(K.d - .018) - .007); solid(out, "glass", smooth(G, .6), "glass")
+def goggles(out):                                            # bathing cap, with flying goggles pushed up on the forehead
+    K = skull(.0036); P = K.copy(.030); P.keep(lambda x, y, z: .104 - .42 * y - z + 0 * x, .008); solid(out, "cap", P, "cap", .8)
+    n = lambda s: unit((s * .30, -1, 1.05)); c = {s: front(K.copy(.033), s * .066, .200) for s in (1, -1)}          # way each glass faces, and its middle
+    S = K.copy(.037); line = lambda y: .196 - .34 * (y + .07); S.keep(lambda x, y, z: np.maximum(np.abs(z - line(y)) - .017, -.045 - y) + 0 * x, .004); solid(out, "strap", S, "strapband")
+    F, G = Lump(p(-.20, -.26, .06), p(.20, .06, .34), .0028), Lump(p(-.20, -.26, .06), p(.20, .06, .34), .0026)
+    for s in (1, -1):
+        F.add(cone(c[s] - n(s) * .012, c[s] + n(s) * .010, .056), .010).cut(cone(c[s] + n(s) * .040, c[s] + n(s) * .075, .046), .003)          # cup, hollowed for the glass
+        F.add(ring(c[s] + n(s) * .030, n(s), .053, .0125, 1.25), .006); side = unit(np.cross(n(s), (0, 0, 1))) * -s; F.add(box(c[s] + side * .066 + n(s) * .012, (.020, .017, .010), .006, frame((0, .5, .5), n(s))), .008)
+        G.add(ball(c[s] + n(s) * .026, (.046, .046, .022), frame((0, .5, .5), n(s))), .001)
+    F.add(cone(c[1] + n(1) * .020 - A(.050, 0, 0), c[-1] + n(-1) * .020 + A(.050, 0, 0), .0105), .012); solid(out, "goggles", F, "goggle", .8)
+    solid(out, "glass", G, "glass", t=lambda v: np.where(v[:, 0] > 0, (v - c[1]) @ unit((.8, -.35, .75)), (v - c[-1]) @ unit((.8, -.35, .75))) / .046)
 
 
 def captain(out):
-    K = skull(.0036); tilt = lambda x, y, z: z - .200 - .06 * y - .08 * x                    # a jaunty lean
-    B = K.copy(.020); B.keep(lambda x, y, z: np.abs(tilt(x, y, z) - .004) - .030, .006); solid(out, "capband", B, "navy", .8)
-    f, lo, hi = ball(p(.012, .015, .288), (.232, .236, .066)); C = Lump(p(-.30, -.30, .10), p(.32, .32, .42), .0038)
-    C.add((f, lo, hi), .01).add(ball(p(.006, .010, .205), (.195, .200, .080)), .04); C.keep(lambda x, y, z: .022 - tilt(x, y, z), .01); C.dent(.006, .12, 4); solid(out, "crown", C, "white", 1.0)
-    V = Lump(p(-.24, -.40, .02), p(.24, -.06, .22), .0030)          # shiny peak
+    base = lambda x, y: .152 - .20 * y + .07 * x                 # lower edge of the cap: higher in front, with a jaunty lean
+    move = lambda x, y, z: (x, y - .010, z - base(x, y)); at0 = A(0, .010, .152); oval = lambda q: np.sqrt((q[0] / .160) ** 2 + (q[1] / .168) ** 2)
+    def band(grow, low, high):                               # upright oval between two heights
+        def g(x, y, z): q = move(x, y, z); return np.maximum((oval(q) - 1) * .164 - grow, np.maximum(low - q[2], q[2] - high))
+        return g, A(-.20, -.20, .06), A(.20, .22, .28)
+    lo, hi = p(-.28, -.28, .06), p(.28, .30, .36); B, C = Lump(lo, hi, .0034), Lump(lo, hi, .0036)
+    B.add(band(0, 0, .072), .001); solid(out, "capband", B, "navy", 1.0)
+    C.add(warp(ball((0, -.004, .104), (.214, .226, .040)), move, .08, at0), .01).add(band(-.004, .060, .100), .030)          # flat top on a short neck
+    C.add(warp(ring((0, -.004, .102), (0, 0, 1), .200, .012), move, .08, at0), .012); C.dent(.0050, .11, 4); C.cut(band(.06, -.1, .058), .003); solid(out, "crown", C, "white", 1.0)
+    V = Lump(p(-.24, -.40, .06), p(.24, -.04, .28), .0030)       # shiny peak, joined to the lower edge of the band
     def peak(x, y, z):
-        q = np.sqrt((x / .205) ** 2 + ((y + .125) / .185) ** 2) - 1; return np.maximum(np.maximum(q * .185, y + .10), np.abs(tilt(x, y, z) + .004 + .10 * (-.14 - y) + .5 * x * x) - .008)
-    V.add((peak, p(-.22, -.36, .02), p(.22, -.08, .22)), .004); solid(out, "peak", V, "gloss", 1.2)
-    M = Lump(p(-.24, -.34, .08), p(.24, .02, .32), .0024)          # gold cord and anchor
-    c = drape(K.copy(.026), [(-.165, .172), (-.09, .178), (0, .182), (.09, .194), (.165, .206)], 30)
-    for a, b in zip(c, c[1:]): M.add(cone(a, b, .0075), .003)
-    q = front(K.copy(.024), 0, .214); n = unit((0, -1, .10)); up = unit((.10, .1, 1)); r = unit(np.cross(up, n)) 
-    M.add(cone(q - up * .026, q + up * .024, .0065), .003).add(ring(q + up * .032, n, .0095, .0045), .003).add(cone(q + up * .012 - r * .016, q + up * .012 + r * .016, .005), .003)
+        X, Y, Z = move(x, y, z); q = np.sqrt((x / .158) ** 2 + ((y + .125) / .180) ** 2) - 1; return np.maximum(np.maximum(q * .16, y + .085), np.abs(Z - .006 + .42 * np.maximum(-.13 - y, 0) + 1.3 * x * x) - .0085) * .9
+    V.add((peak, p(-.20, -.34, .08), p(.20, -.08, .26)), .004); solid(out, "peak", V, "gloss", 1.0)
+    M = Lump(p(-.24, -.34, .08), p(.24, .02, .34), .0024); W = B.copy(.003)          # gold cord, and an anchor on the band
+    c = [q for q in (front(W, x, base(x, -.13) + .017 + .10 * abs(x)) for x in np.linspace(-.150, .150, 34)) if q is not None]
+    for a, b in zip(c, c[1:]): M.add(cone(a, b, .0072), .003)
+    for q in (c[0], c[-1]): M.add(ball(q, .0125), .003)
+    q = front(W, 0, base(0, -.158) + .046) - A(0, .002, 0); n = unit((0, -1, .05)); up = unit((.07, .05, 1)); r = unit(np.cross(up, n)); k = 1.15          # k: size of the anchor
+    M.add(cone(q - up * .026 * k, q + up * .024 * k, .0070), .003).add(ring(q + up * .034 * k, n, .0105, .0050), .003).add(cone(q + up * .012 * k - r * .018 * k, q + up * .012 * k + r * .018 * k, .0056), .003)
     for s in (1, -1):
-        a = curve([q - up * .028, q - up * .030 + r * s * .026, q + r * s * .032 - up * .004], 6)
-        for u, v in zip(a, a[1:]): M.add(cone(u, v, .0060), .003)
+        a = curve([q - up * .028 * k, q - up * .030 * k + r * s * .028 * k, q + r * s * .036 * k - up * .002], 7)
+        for u, v in zip(a, a[1:]): M.add(cone(u, v, .0066), .003)
     solid(out, "badge", M, "gold")
 
 

@@ -167,8 +167,8 @@ namespace Minnow
             internal HabitatProfile habitat;
             internal V den;       // Middle of the water this school keeps to.
             internal float range; // How far it may wander from den, in metres.
-            // Cod and halibut lie on the bottom, below any rod, so rods and gulls ignore them.
-            public bool Bottom=>Species==StockKind.Cod || Species==StockKind.Halibut;
+            // Cod, halibut and shrimp lie on the bottom, below any rod, so rods and gulls ignore them.
+            public bool Bottom=>Species==StockKind.Cod || Species==StockKind.Halibut || Species==ShrimpGround.Kind;
             internal bool netOnly; // Gulls and the chart show this school, but rods cannot catch from it.
             internal uint alive,held;
             public uint Free=>alive&~held;
@@ -268,6 +268,25 @@ namespace Minnow
                 s.Velocity=Soundings.Unit(s.course)*s.cruise;
             }
             return day;
+        }
+        // Adds the shrimp grounds after the schools already there, with their own random numbers, as WithHerring does.
+        public Population WithShrimp()
+        {
+            int first=Groups.Length; // Index of the first patch of shrimp.
+            var all=Groups;Array.Resize(ref all,first+ShrimpGround.All.Length);Groups=all;
+            var dice=new Random(Seed^0x5348524d);
+            for(int k=0;k<ShrimpGround.All.Length;k++)
+            {
+                var g=ShrimpGround.All[k];
+                var habitat=new HabitatProfile(ShrimpGround.Kind,12,58,Soundings.Depth(g.Point),ShrimpGround.Radius,.05f);
+                var s=all[first+k]=new School{Id=first+k,Home=0,den=g.Point,range=ShrimpGround.Width,habitat=habitat,netOnly=true,
+                    Center=g.Point+Soundings.Unit((float)dice.NextDouble()*360)*(ShrimpGround.Width*.7f*(float)dice.NextDouble()),
+                    Species=ShrimpGround.Kind,Radius=habitat.Radius,cruise=habitat.Speed,CoreDepth=100,
+                    course=(float)dice.NextDouble()*360,phase=(float)dice.NextDouble()*6.28f};
+                s.Start(g.Stock,0);
+                s.Velocity=Soundings.Unit(s.course)*s.cruise;
+            }
+            return this;
         }
         public Population(int seed)
         {
@@ -450,7 +469,8 @@ namespace Minnow
         {
             if(Region.Water!=null)Grounds=Region.Water.Open(seed);
             else if(Fitted==RailKit.Longline)Grounds=new Population(seed,true);
-            else if(NetRig?.Catching==true || Deck.Boat==Boat.BlueHeron)Grounds=Population.WithHerring(seed);
+            else if(Deck.Boat==Boat.BlueHeron)Grounds=Population.WithHerring(seed).WithShrimp();
+            else if(NetRig?.Catching==true)Grounds=Population.WithHerring(seed);
         }
     }
 }
