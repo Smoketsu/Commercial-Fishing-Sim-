@@ -76,7 +76,7 @@ Anyone who is not steering can ride a hatch cover on a rope behind the boat. Sta
 | `skiTilt` | Lean of the own view, degrees. The movement slider in the F1 menu turns it down |
 | `skiers`, `skiWash` | The drawn boards and ropes, and the rush of water |
 | `Pieces`, `Bubbles` | Straight pieces in a rope (8), and bubbles over a fish (5) |
-| `Protocol` | 306, commercial 307, test company 310, practices 308 to 315. Everybody needs the same build |
+| `Protocol` | 316, commercial 317, test company 320, practices 318 to 325. Everybody needs the same build |
 
 ## Tests
 
