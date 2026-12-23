@@ -8,7 +8,7 @@ FLESH, HAIR = ("skin", "nose"), ("beard", "brow")            # kinds of surface 
 # Colour of each kind of surface. "<kind> <part>" dyes one part only.
 DYES = dict(skin="ececec", nose="ecb4b6", beard="d8d8d8", brow="cfcfcf", oil="ee9d10", oil2="d9820c", hat="f2a412", patch="c9731a", strap="5d4030", knit="efe6d0", stripe="24507e",
             glove="1f8f8c", boot="8c5230", bootband="e8d9b4", sole="d8c394", metal="d9a441", gold="e6ab35", band="7a3b24", thread="fff0c4", mouth="5a1418", tongue="d65a62", teeth="f8f0da",
-            pom="f4ead6", vest="f0531e", vestband="20242c", strapband="20242c", cap="2b6c9e", goggle="f6c51e", glass="2c6f86", flipper="22b0b8", rib="127a86", navy="1f2f55", white="f3ede0", gloss="17181d",
+            pom="f4ead6", vest="f0531e", vestband="20242c", strapband="20242c", cap="23262e", goggle="f6c51e", glass="2c6f86", flipper="22b0b8", rib="127a86", navy="1f2f55", white="f3ede0", gloss="17181d",
             duck="f8c81c", beak="ef6a1c", ice="dff2fa", grip="f0641e", coat="e8b21a", coat2="c98f12", shirt="d8364a", shorts="c8b07a", button="f4ead0",
             period=.098, freckles=.65, print1="fff1dc", print2="f7b52c", print3="2f8f5c",
             **{"stripe beanie": "c8322a", "stripe beaniecuff": "c8322a", "period beanie": .110, "metal badge": "e6ab35"})
@@ -71,10 +71,7 @@ def surface(kind, part, dyes=None, tint=None, worn_low=True):
         t = N.attr(); wob = N.m("ADD", N.attr("u"), N.m("MULTIPLY", N.noise(14, 2), .05)); bar = N.m("MULTIPLY", N.ramp(N.m("SINE", N.m("MULTIPLY", wob, 210)), -.1, .35), N.ramp(t, .56, .70))
         c = N.mix(srgb("dfe6e2"), srgb("8fb8bb"), N.ramp(t, .30, .52)); c = N.mix(c, srgb("1f7f86"), N.ramp(t, .50, .64)); c = N.mix(c, srgb("0f3340"), N.m("MULTIPLY", bar, .85))
         set_("Base Color", c); set_("Roughness", .24); return mat
-    if kind == "glass":                                      # t: across the glass; two pale streaks read as a shine in any light
-        t = N.attr(); shine = N.m("MAXIMUM", N.m("MULTIPLY", N.ramp(t, .02, .08), N.ramp(t, .38, .32)), N.m("MULTIPLY", N.ramp(t, .50, .55), N.ramp(t, .68, .63)))
-        set_("Base Color", N.mix(N.mix(srgb("123f52"), col, N.ramp(t, -.9, .6)), srgb("c8ecf0"), N.m("MULTIPLY", shine, .75))); set_("Roughness", .08); return mat
-    if kind in ("ice", "gloss", "button"): set_("Base Color", col); set_("Roughness", .08 if kind != "button" else .3); return mat
+    if kind in ("glass", "ice", "gloss", "button"): set_("Base Color", col); set_("Roughness", .08 if kind != "button" else .3); return mat
     if kind == "thread": set_("Base Color", col); set_("Roughness", .7); return mat
     wool, cloth, rubber, hairy, flesh = kind == "knit", kind in ("oil", "oil2", "hat", "patch", "vest", "coat", "coat2", "shirt", "shorts", "navy", "white"), kind in ("glove", "boot", "sole", "bootband", "cap", "goggle", "flipper", "rib", "grip", "duck", "beak"), kind in ("beard", "brow", "pom"), kind in ("skin", "nose", "tongue")
     n = None
@@ -90,11 +87,17 @@ def surface(kind, part, dyes=None, tint=None, worn_low=True):
         height = N.m("MULTIPLY", rib, N.m("ADD", .72, N.m("MULTIPLY", loop, N.m("SUBTRACT", .28, N.m("MULTIPLY", plain, .28)))))
         n = N.bump(height, .0032, .9); col = N.mix(N.mix(col, srgb("1c1420"), .42), col, N.ramp(height, .05, .60))
     if kind == "shirt":                                      # big flowers and leaves, larger than good taste allows
-        for k, key in (("u", "print3"), ("t", "print1"), ("cx", "print2")): col = N.mix(col, srgb(own(key)), N.ramp(N.attr(k), -.03, .03))      # leaves, petals, middles from print_on()
+        v = N.n("ShaderNodeTexVoronoi"); N.put(v.inputs["Vector"], N.pos); v.inputs["Scale"].default_value = 9.5; v.inputs["Randomness"].default_value = .55
+        d = N.n("ShaderNodeVectorMath", operation="SUBTRACT"); N.put(d.inputs[0], N.pos); N.put(d.inputs[1], v.outputs["Position"])
+        big = N.n("ShaderNodeVectorMath", operation="SCALE"); N.put(big.inputs[0], d.outputs[0]); big.inputs["Scale"].default_value = 9.5
+        q = N.n("ShaderNodeSeparateXYZ"); N.put(q.inputs[0], big.outputs[0]); r = N.m("SQRT", N.m("ADD", N.m("MULTIPLY", q.outputs[0], q.outputs[0]), N.m("MULTIPLY", q.outputs[2], q.outputs[2])))
+        a = N.m("ARCTAN2", q.outputs[2], q.outputs[0]); petal = N.m("ADD", .30, N.m("MULTIPLY", .085, N.m("COSINE", N.m("MULTIPLY", a, 5)))); leaf = N.m("ADD", .30, N.m("MULTIPLY", .24, N.m("COSINE", N.m("ADD", N.m("MULTIPLY", a, 2), 1.2))))
+        edge_ = lambda size: N.ramp(N.m("SUBTRACT", size, r), -.012, .012)
+        col = N.mix(col, srgb(own("print3")), edge_(leaf)); col = N.mix(col, srgb(own("print1")), edge_(petal)); col = N.mix(col, srgb(own("print2")), N.ramp(r, .115, .090))
     base = col
     # Broad hand-painted tone: few, soft changes instead of blotches all over.
     tone = N.noise(5.5, 2, N.scale((1, 1, .7)), .5, .6)
-    base = N.mix(base, N.mix(base, srgb("664070" if kind in FLESH else "5a2436"), .34), N.ramp(tone, .52, .26, 0, .45)); base = N.mix(base, N.mix(base, srgb("ffe6a0"), .16 if kind in ("oil", "coat") else .30), N.ramp(tone, .48, .76, 0, .45))
+    base = N.mix(base, N.mix(base, srgb("664070" if kind in FLESH else "5a2436"), .34), N.ramp(tone, .52, .26, 0, .45)); base = N.mix(base, N.mix(base, srgb("ffe6a0"), .30), N.ramp(tone, .48, .76, 0, .45))
     brush = N.noise(38, 2, N.scale((1, 1, .3)), .5, 1.2); base = N.mix(base, N.mix(base, srgb("ffe6a0"), .10), N.ramp(brush, .44, .72, 0, .4))
     if kind == "skin":
         t = N.attr(); base = N.mix(base, srgb("e47c7a"), N.ramp(t, 1.15, .20, 0, .62))
@@ -111,7 +114,7 @@ def surface(kind, part, dyes=None, tint=None, worn_low=True):
     edge = N.ramp(ed.outputs["AO"], .66, .36)
     if cloth or rubber or kind in ("strap", "band"):
         worn = N.m("MULTIPLY", edge, N.ramp(brush, .38, .60, .15, .9)); base = N.mix(base, N.mix(base, srgb("ffe9b0"), .45), worn)
-        dirt = N.m("MULTIPLY", N.ramp(N.noise(13, 5, None, .65), .50, .68), N.ramp(z, .60, .22, .10, .75) if worn_low else .06); base = N.mix(base, srgb("5b452f"), N.m("MULTIPLY", dirt, .9 if kind == "sole" else .4 if cloth else .7))
+        dirt = N.m("MULTIPLY", N.ramp(N.noise(13, 5, None, .65), .50, .68), N.ramp(z, .60, .22, .10, .75)); base = N.mix(base, srgb("5b452f"), N.m("MULTIPLY", dirt, .7 if kind != "sole" else .9))
     if kind == "hat":                                        # rows of stitching round the brim
         t = N.attr(); row = N.m("ABSOLUTE", N.m("SUBTRACT", N.m("FRACT", N.m("MULTIPLY", t, 13)), .5)); on = N.m("MULTIPLY", N.ramp(row, .12, .03), N.m("GREATER_THAN", t, .74))
         base = N.mix(base, srgb("b8690c"), N.m("MULTIPLY", on, .75)); n = N.bump(N.m("SUBTRACT", 1.0, on), .0016, 1.0)
