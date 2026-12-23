@@ -103,6 +103,150 @@ namespace Minnow
             for(int i=0;i<600;i++)dive.Advance(V.Zero,0,0);
             Check(dive.Groups[4].Feeding>0,"Quiet recovery");
         }
+        // Markers: quick clicks, bending a leg, removing one, reaching one, and the reason given when a button can't work.
+        static void ChartMarkers()
+        {
+            var w=new Watch();w.Join(1);w.EnableGrounds(83);
+            var keys=new Command[6];var f=NavHull(At(300,263)); // The boat, in open water.
+            w.Crew[0].Board(Deck.Stations[1].Point);keys[0].Panel=1;w.Tick(keys,f,f,sea);
+            var seen=w.Mate.Display;int sent=0; // The chart as the player still sees it, and changes made since.
+            bool Ask(Plot a,int i,V p)=>w.PlotRequest(1,a,i,p,seen.Revision+sent++,seen.Lease,0,f);
+            Check(Ask(Plot.Add,0,At(300,330)) && Ask(Plot.Add,0,At(400,330)) && Ask(Plot.Insert,1,At(350,400)),"quick clicks");
+            var r=w.Mate.Display.Route;
+            Check(r.Count==3 && r.A.X==300 && r.B.X==350 && r.C.X==400,"bent leg");
+            var own=seen.Route;own.Change(Plot.Add,0,r.A);own.Change(Plot.Add,0,r.C);own.Change(Plot.Insert,1,r.B);
+            Check(own.Equals(r),"the player's copy matches");
+            Check(Ask(Plot.Drop,0,default) && !Ask(Plot.Drop,2,default) && w.Mate.Display.Route.A.X==350,"removed one");
+            f=NavHull(At(350,400-Navigator.Near-2));w.Tick(keys,f,f,sea);Check(w.Mate.Display.Route.Count==2,"not there yet");
+            f=NavHull(At(350,400-Navigator.Near+2));w.Tick(keys,f,f,sea);Check(w.Mate.Display.Route.Count==1,"reached");
+
+            // A marker that leads around land stays until the boat is round it.
+            V bend=At(78,34),past=At(120,-16),shy=default; // shy: near the bend, with land still in the way.
+            for(int i=0;i<360;i+=5)
+            {
+                V p=bend+Unit(i)*15;
+                if(Leg(p,bend) && !Leg(p,past)){shy=p;break;}
+            }
+            Check(shy!=default,"blocked spot");
+            var pop=Pool();var mate=new Navigator();mate.Display.Route=new Course{A=bend,B=past,Count=2};
+            mate.Scan(pop,NavHull(shy),0,0,0,0);Check(mate.Display.Route.Count==2,"bend kept");
+            mate.Scan(pop,NavHull(bend),0,0,0,0);Check(mate.Display.Route.Count==1,"bend reached");
+
+            var s=new PlotState{Tick=100};
+            Check(Plotter.Why(Plot.Add,s,f)==null && Plotter.Why(Plot.Remove,s,f)!=null && Plotter.Why(Plot.Clear,s,f)!=null &&
+                Plotter.Why(Plot.Mark,s,f)!=null && Plotter.Why(Plot.Lead,s,f)!=null && Plotter.Why(Plot.Home,s,f)==null,"empty chart");
+            s.Route.Change(Plot.Home,0,default);Check(Plotter.Why(Plot.Home,s,f)!=null,"home twice");
+            while(s.Route.Count<5)s.Route.Change(Plot.Add,0,At(300,300));
+            Check(Plotter.Why(Plot.Add,s,f)!=null,"full");
+            s.A=new Echo{Number=1,Fix=f.Origin+V.UnitZ*20,Progress=100,Passes=1,Seen=100};
+            Check(Plotter.Why(Plot.Mark,s,f)==null && Plotter.Why(Plot.Lead,s,f)!=null,"one look");
+
+            var chart=new Plotter(new byte[48*60*44]){Center=At(300,300),Zoom=1};
+            var road=new Course{Count=2,A=At(300,340),B=At(380,340)};
+            Check(chart.PickLeg(road,At(300,260),Plotter.MidX+3,Plotter.MidY)==0 && chart.PickLeg(road,At(300,260),Plotter.MidX+40,Plotter.MidY-43)==1 &&
+                chart.PickLeg(road,At(300,260),Plotter.MidX+40,Plotter.MidY)==-1,"leg under the mouse");
+            Check(Plotter.ToolAt(30,650)==ChartTool.Home && Plotter.ToolAt(300,300)==ChartTool.None,"buttons");
+            // Dragging the chart draws only the new strip. It must match a chart drawn from nothing.
+            var plan=new PlotState();
+            foreach(var step in new[]{At(0,0),At(40,-25),At(-90,13),At(7,60),At(0,0)})
+            {chart.Center=At(300,300)+step;chart.Draw(f,plan,600,false,0,0);}
+            var fresh=new Plotter(new byte[48*60*44]){Center=At(300,300),Zoom=1};fresh.Draw(f,plan,600,false,0,0);
+            Check(((ReadOnlySpan<byte>)chart.Pixels).SequenceEqual(fresh.Pixels),"dragged chart");
+        }
+        // A guest's quick changes, with an answer from the host only every few steps.
+        static void ChartQueue()
+        {
+            var host=new Navigator();var f=NavHull(At(300,263));var pop=Pool();
+            void Scan(Frame at,ulong who){pop.Advance(V.Zero,0,0);host.Scan(pop,at,who,0,0,0);}
+            Scan(f,1);
+            var queue=new PlotQueue();var view=host.Display; // view: the host's chart as the guest last got it.
+            float now=0;bool under=false;ChartOrder next=default; // under: next is on its way to the host.
+            void Ask(Plot a,int i=0,V p=default)=>queue.Add(new ChartOrder{Action=a,Index=i,Point=p},view);
+            void Send(){if(queue.Next(view,now,out var o)){next=o;under=true;}}
+            bool Land(){under=false;return host.Edit(next.Action,next.Index,next.Point,view.Revision,view.Lease,next.Number,f);}
+            void Settle(){for(int i=0;i<12;i++){Send();if(under)Land();view=host.Display;now+=.1f;}}
+            V a=At(300,330),b=At(400,330),c=At(350,400);
+            Ask(Plot.Add,0,a);Ask(Plot.Add,0,b);Ask(Plot.Insert,1,c);
+            Check(queue.Show(view).Route.Count==3 && view.Route.Count==0,"shown at once");
+            Settle();
+            Check(view.Route.Count==3 && view.Route.B==c && queue.Show(view).Route.Equals(view.Route),"quick changes in order");
+            // Marker 1 is reached while a change that names a marker is under way. It must not hit another one.
+            Ask(Plot.Drop,1);Ask(Plot.Drop,0);Ask(Plot.Add,0,a);Send();
+            Scan(NavHull(a),1);Check(host.Display.Route.Count==2 && !Land(),"reached first");
+            view=host.Display;Settle();
+            Check(view.Route.Count==3 && view.Route.A==c && view.Route.B==b && view.Route.C==a,"later marker kept, new one sent");
+            // The same for a change that doesn't name one. It is sent again.
+            Ask(Plot.Add,0,b);Send();Scan(NavHull(c),1);Check(!Land(),"turned down");
+            view=host.Display;Settle();Check(view.Route.Count==3 && view.Route.C==b,"sent again");
+            Ask(Plot.Clear);Check(queue.Show(view).Route.Count==0,"clear shown at once");
+            Ask(Plot.Add,0,a);Settle();Check(view.Route.Count==1 && view.Route.A==a,"clear, then a marker");
+            // Undo a marker just added while the boat reaches two. It must not take the last one of the old route.
+            Ask(Plot.Clear);Ask(Plot.Add,0,a);Ask(Plot.Add,0,b);Ask(Plot.Add,0,c);Settle();
+            Ask(Plot.Add,0,At(300,400));Ask(Plot.Remove);Send();
+            Scan(NavHull(a),1);Scan(NavHull(b),1);Check(!Land() && host.Display.Route.Count==1,"reached two");
+            view=host.Display;Settle();Check(view.Route.A==c,"undo spared the old marker");
+            // Meet fish and mark fish show before the answer, so what follows is about the new route.
+            var seen=view;seen.A=new Echo{Number=7,Fix=b};seen.Selected=0; // A fish on the sonar.
+            Ask(Plot.Lead);Ask(Plot.Add,0,a);var plan=queue.Show(seen);
+            Check(plan.Route.Count==2 && plan.Route.A==b && plan.Route.B==a,"old route gone at once");
+            queue.Clear();queue.Add(new ChartOrder{Action=Plot.Mark,Number=7},seen);plan=queue.Show(seen);
+            Check(plan.MarkNumber==7 && plan.Mark==b,"mark shown at once");queue.Clear();
+            // Closing waits for this: every change answered.
+            Ask(Plot.Clear);Ask(Plot.Add,0,a);Send();Check(Land() && queue.Waiting,"second still waiting");
+            view=host.Display;Send();Check(under && Land() && queue.Waiting,"second under way");
+            view=host.Display;Send();Check(!queue.Waiting && view.Route.Count==1 && view.Route.A==a,"both kept");
+            // No answer, and someone else at the chart.
+            Ask(Plot.Add,0,b);Send();under=false;now+=PlotQueue.Patience;Send();
+            Check(!under && queue.GaveUp && !queue.Waiting && queue.Show(view).Route.Count==1,"gave up");
+            Ask(Plot.Add,0,b);Scan(f,2);view=host.Display;Send();
+            Check(!under && queue.Show(view).Route.Count==1,"lost the chart");
+        }
+        // The sonar runs for whoever drives while the chart table is empty, with their own training. The table comes first.
+        static void HelmSonar()
+        {
+            foreach(Boat boat in new[]{Boat.TinMinnow,Boat.BlueHeron,Boat.Northbound})
+            {
+                try
+                {
+                    Deck.Use(boat);
+                    var w=new Watch();w.Join(1);w.Join(2);w.EnableGrounds(83);
+                    var keys=new Command[6];var s=w.Grounds.Groups[4];s.Start(18,18);s.Center=At(300,300);
+                    var f=NavHull(At(300,263)); // A school 37 m ahead of the bow.
+                    void Tick(int n){for(int i=0;i<n;i++)w.Tick(keys,f,f,sea);}
+                    Tick(200);Check(w.Mate.Display.Focus.Number==0,"nobody at the wheel or the table");
+                    w.Crew[0].Board(Deck.Pilot);w.Act(0,ActionKey.Use,f);Check(w.Pilot==1,"driving");
+                    Tick(200);var d=w.Mate.Display;
+                    Check(d.Focus.Number>0 && d.Focus.Progress==100 && w.Readings.Navigator==0,boat+" fish at the wheel");
+                    int cone=d.Cone;
+                    Check(!w.PlotRequest(1,Plot.Add,0,At(300,330),d.Revision,d.Lease,0,f),"the chart is still changed only at its table");
+                    w.Duties[0]=new Duty(new Training());w.Duties[0].Skills.Pick[1]=1;w.Duties[0].Skills.Rank[1]=2;
+                    Tick(1);Check(w.Mate.Display.Cone>cone,"the driver's own training");
+                    // Someone sits down at the table and takes over the sonar. The driver still gets the same picture.
+                    V table=Array.Find(Deck.Stations,x=>x.Kind==Fixture.Chart).Point;
+                    for(int i=0;i<49;i++)
+                    {
+                        w.Crew[1].Board(table+new V(i%7-3,0,i/7-3)*.2f); // Close by, where the table is the nearest thing to use.
+                        if(Deck.Nearby(w.Crew[1].Pos,w.Crew[1].Mode,w.Cargo)==Fixture.Chart)break;
+                    }
+                    int lease=d.Lease;   // Goes up with each new owner, so an order meant for the last one is refused.
+                    keys[1].Panel=1;Tick(1);d=w.Mate.Display;
+                    Check(w.Readings.Navigator==2 && d.Focus.Progress==100 && d.Lease!=lease,boat+" the table keeps the driver's find");
+                    Tick(200);d=w.Mate.Display;
+                    Check(w.Readings.Navigator==2 && d.Cone==cone && d.Focus.Progress==100,boat+" table first");
+                    Check(w.PlotRequest(2,Plot.Mark,0,default,d.Revision,d.Lease,d.Focus.Number,f),"mark from the table");
+                    keys[1].Panel=0;Tick(1);
+                    Check(w.Readings.Navigator==0 && w.Mate.Display.Cone>cone && w.Mate.Display.MarkNumber>0 && w.Mate.Display.Focus.Progress==100,"back to the driver, mark kept");
+                    // Both gone: the sonar stops.
+                    w.Act(0,ActionKey.Use,f);Tick(1);
+                    Check(w.Pilot==0 && w.Mate.Display.Focus.Progress==0,"wheel left");
+                    // A driver with Fish Sign needs 120 ticks instead of 150. The find stays with someone who would need longer.
+                    w.Duties[0].Skills.Pick[1]=0;w.Crew[0].Board(Deck.Pilot);w.Act(0,ActionKey.Use,f);Tick(125);
+                    keys[1].Panel=1;Tick(1);
+                    Check(w.Pilot==1 && w.Readings.Navigator==2 && w.Mate.Display.Focus.Progress==100,boat+" quick find kept");
+                }
+                finally{Deck.Use(Boat.TinMinnow);}
+            }
+        }
         static void DynamicRail()
         {
             var w=new Watch();w.Join(1);w.Join(2);w.EnableGrounds(83);
@@ -116,7 +260,7 @@ namespace Minnow
             bool Mark(ulong who)=>w.PlotRequest(who,Plot.Mark,0,default,d.Revision,d.Lease,d.Focus.Number,f);
             Check(w.Readings.Navigator==1 && !Mark(2)&&Mark(1)&&!Mark(1),"Mark lease");
             var saved=w.Mate.Display.Mark;
-            keys[0].Panel=0;Tick();Check(!Mark(1)&&w.Readings.Navigator==2&&w.Readings.Confidence<2,"Seat migration");
+            keys[0].Panel=0;Tick();Check(!Mark(1)&&w.Readings.Navigator==2&&w.Readings.Confidence==100,"Seat migration");
             keys[1].Panel=0;
             f=NavHull(s.Center+At(13,1.5f));
             for(int i=0;i<2;i++){w.Crew[i].Board(Deck.Casting(0));keys[i].Yaw=w.Crew[i].Yaw=-90;}

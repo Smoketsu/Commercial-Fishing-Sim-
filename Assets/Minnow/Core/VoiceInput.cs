@@ -11,10 +11,12 @@ namespace Minnow
         int remaining;
         bool pending;
         public float LevelDb {get;private set;}=-80;
+        // Device to open. preferred: the player's saved choice, where "" follows the system default.
+        // Unity opens the default for "". Null means there is nothing to open. A missing choice is never replaced.
         public static string Resolve(string[] devices,string preferred)
         {
             if(devices==null || devices.Length==0)return null;
-            if(string.IsNullOrEmpty(preferred))return devices[0];
+            if(string.IsNullOrEmpty(preferred))return "";
             return Array.IndexOf(devices,preferred)>=0 ? preferred : null;
         }
         public static int Backlog(int start,int end,int length,int frame)=>

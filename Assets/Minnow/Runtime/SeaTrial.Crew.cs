@@ -171,14 +171,14 @@ namespace Minnow
 
         string CrewPrompt(Sailor self,string fallback)
         {
-            if (self.Mode==Mode.Held) return $"Held by {NameOf(self.Partner)}     Space or E  Break free";
-            if (self.Mode==Mode.Down) return $"Down   /   Recovering in {self.Recovery*Motor.Dt:F1} s";
+            if (self.Mode==Mode.Held) return $"Held by {NameOf(self.Partner)}     Space  Break free";
+            if (self.Mode==Mode.Down) return $"Down for {self.Recovery*Motor.Dt:F1} s";
             if (self.Mode==Mode.Stagger) return "Off balance";
             if (self.Holding)
             {
-                if (self.Lift<CrewRules.LiftTicks) return $"Lifting {NameOf(self.Partner)}    Keep holding E";
-                return $"Carrying {NameOf(self.Partner)}    Release E to set down"+
-                    (self.Rescue==0 && latest.Pranks!=0 ? "    LMB  Throw":"    Rescue");
+                if (self.Lift<CrewRules.LiftTicks) return $"Hold E  Lift {NameOf(self.Partner)}";
+                return $"Release E  Put down {NameOf(self.Partner)}"+
+                    (self.Rescue==0 && latest.Pranks!=0 ? "    LMB  Throw":"");
             }
             var target=Focus(self);
             if (target.Id==0) return fallback;
@@ -186,8 +186,7 @@ namespace Minnow
                 return target.Mode==Mode.Down ? $"Hold E  Help {NameOf(target.Id)} up" : $"E  Catch {NameOf(target.Id)} now";
             string hint=$"Hold E  Grab {NameOf(target.Id)}";
             if (Focus(self,true).Id==target.Id) hint+="    RMB  Shove";
-            if (fallback.Length>0) hint+="    /    "+fallback;
-            return hint;
+            return fallback.Length>0 ? fallback+"     "+hint:hint; // The work here comes first. Two actions fit.
         }
     }
 }

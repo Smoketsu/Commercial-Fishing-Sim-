@@ -1,0 +1,6 @@
+{
+  "requests": ["Very light version of the PackingHerring, 0.26 m long, for dozens of fish on deck at once. Lying on its side, head toward -Y, origin at the middle of the body, one material."],
+  "made": "by loose_fish.py from PackingHerring, no Astra request",
+  "tris": 300,
+  "stats": {"triangles": 294, "width_m": 0.055, "depth_m": 0.259, "height_m": 0.026, "base_z_m": -0.013}
+}

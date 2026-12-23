@@ -121,6 +121,11 @@ namespace Minnow
             Assert.IsTrue(station.gameObject.activeInHierarchy);
             var optic=station.Find("Rotating optic");
             yield return null;
+            Assert.AreEqual(12.6f-BellNight.Stops(0),b.ocean.CameraEV,.01f,"The camera must open up at night");
+            Assert.IsTrue(b.view.workLight.enabled,"The deck flood must be on at night");
+            var lanterns=System.Array.FindAll(b.GetComponentsInChildren<Transform>(true),t=>t.name=="Night lantern"); // One on each bell buoy.
+            Assert.AreEqual(2,lanterns.Length);
+            foreach(var lantern in lanterns)Assert.IsTrue(lantern.gameObject.activeInHierarchy,"The buoys carry lamps at night");
             var mount=b.view.hull.Find("Night helm downlight");
             Assert.IsNotNull(mount);
             var downlight=mount.GetComponent<Light>();
@@ -167,6 +172,7 @@ namespace Minnow
             Assert.AreEqual(original.GetVector("_EmissiveColor"),props.GetVector("_EmissiveColor"));
             Assert.AreSame(original.GetTexture("_BaseColorMap"),props.GetTexture("_BaseColorMap"));
             Assert.IsFalse(station.gameObject.activeSelf);
+            foreach(var lantern in lanterns)Assert.IsFalse(lantern.gameObject.activeSelf);
             Assert.AreEqual(0,b.Session.Boxes);
             Assert.AreEqual(Harbor.DayTicks,b.Session.Left);
             Assert.IsTrue(b.FogRun);

@@ -6,13 +6,13 @@ The host gets a short code, the friends type it in, and Unity's servers (Unity R
 
 ## Play
 
-**Host:** on the Tin Minnow start screen tick **Host online**, then start a company, a test company or a practice as usual. The code is at the top of the port desk and of the F1 menu, with a **Copy** button. It lasts until you stop hosting. Every new session has a new code.
+**Host:** in the main menu leave **Get a join code for friends** ticked when you start a company or a test company. In practice, choose **Start with friends**. The code is at the top of the port desk and of the F1 menu, with a **Copy** button. It lasts until you stop hosting. Every new session has a new code.
 
-**Guest:** type the code in **Host's join code** and use the join button that matches what the host started. Capitals, spaces and dashes do not matter. A full IPv4 address in the same box connects directly instead.
+**Guest:** choose **Join a crew** and type the code. For a practice or a test company, join from the same page the host started it on. Capitals, spaces and dashes do not matter. A full IPv4 address in the same box connects directly instead.
 
-Anyone with the code can try to join, so share it only with your crew. The tick box is off after every launch, because solo play needs no internet.
+Anyone with the code can try to join, so share it only with your crew. The game remembers the tick box. Learn to fish and the plain **Start** buttons in practice never use the internet.
 
-Join codes cover everything on the Tin Minnow start screen. The trials with their own scene, such as Processing and Needle Sound, still use an IPv4 address.
+Join codes cover everything in the main menu except the other practice decks. The trials with their own scene, such as Processing and Needle Sound, still use an IPv4 address.
 
 ## Set up Unity once
 

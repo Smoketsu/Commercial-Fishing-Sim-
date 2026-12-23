@@ -26,11 +26,11 @@ namespace Minnow.Icing
         public static string Hint(IceState s, IceHand h, int aim, V feet)
         {
             if (!h.Has) return AtRack(feet) ? "E  Take mallet     R  Take pusher" : null;
-            if (h.Tool == Tool.Pusher) return "Hold LMB  Push ice over the side     G  Put away";
-            if (aim < 0) return "G  Put mallet away";
-            if (IceField.Full(BoatIce.Plan, aim, s.Cracked, s.Loose)) return "Too much loose ice   Clear the deck first     G  Put away";
+            if (h.Tool == Tool.Pusher) return "Hold LMB  Push ice overboard     G  Put down";
+            if (aim < 0) return "G  Put down mallet";
+            if (IceField.Full(BoatIce.Plan, aim, s.Cracked, s.Loose)) return "Push the loose ice overboard first     G  Put down";
             string left = s.Attached[aim] < 1000 ? "under 1" : ((s.Attached[aim] + 500) / 1000).ToString(); // Kilograms on the patch.
-            return $"Hold LMB  Break ice   {left} kg     G  Put away";
+            return $"Hold LMB  Break ice, {left} kg     G  Put down";
         }
         // Total and the side it hangs on. bad: enough to start worrying.
         public static string Load(IceState s, out bool bad)

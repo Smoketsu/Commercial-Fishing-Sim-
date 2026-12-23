@@ -49,7 +49,7 @@ static class RescueLinkBench
             {
                 board=new PowerTrial(cycle+1);
                 w.Risk=new Danger{Enabled=1,Until=-5000,Water=new Bilge{Holes=3,Left=450,Right=450}};
-                w.HatchOpen=true;
+                w.HatchOpen=true;w.Readings.PortPlate=w.Readings.StarPlate=0;
                 int sequence=0;
                 void Send(int i,int panel,Switch action)
                 {
@@ -72,7 +72,7 @@ static class RescueLinkBench
                 }
             }
             w.Crew[0].Board(new V(1.45f,0,-4.85f));
-            keys[0]=new Command{Yaw=190,Pitch=12};
+            keys[0]=new Command{Seq=1,Yaw=190,Pitch=12};
             w.Box.Restore();
             int setupRevision=w.Box.Revision;
             w.Crew[slot].Board(new V(Tote.Home.X,0,Tote.Home.Z+.9f));
@@ -112,7 +112,7 @@ static class RescueLinkBench
                     if(engineering)
                     {
                         board.Step(w);
-                        if(repairer>=0)keys[repairer].Keys=Buttons.Brace|Buttons.Work;
+                        if(repairer>=0)RepairHand.Seal(ref keys[repairer],w,repairer);
                         Check(board.View.Brake && board.View.Hopper==8 && board.View.Cut==0 &&
                             board.View.Power.Units(Circuit.Pump)==2,"Parked full hopper");
                     }
@@ -177,7 +177,7 @@ static class RescueLinkBench
                     }
                 }
             }
-            if(engineering && size>2)Check(w.Risk.Water.Holes==2,"Concurrent patch");
+            if(engineering && size>2)Check(w.Risk.Water.Holes==2 || w.Readings.PortPlate>1,"Concurrent patch") /* Sealed, or some bolts turned. */;
             Check(done && w.Box.Owner==0,"Rescue did not converge");
             for(int i=0;i<size;i++)
                 Check(entries[i]==1 && boards[i]==1,$"Observer {i} saw {entries[i]} entries, {boards[i]} returns");

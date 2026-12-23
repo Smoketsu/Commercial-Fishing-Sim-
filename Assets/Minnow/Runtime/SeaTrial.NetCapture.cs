@@ -40,7 +40,7 @@ namespace Minnow
                 {
                     if(!netPilot && Array.IndexOf(args,"-net111Sound")>=0)
                         netTrack=eyes.gameObject.AddComponent<NetTrialTrack>();
-                    port="17771";
+                    port=joinPort="17771";
                     dynamicPractice=false;
                     QualitySettings.vSyncCount=0;
                     Application.targetFrameRate=netPilot ? 30:60;

@@ -28,13 +28,14 @@ namespace Minnow
         {
             optionsScroll=GUILayout.BeginScrollView(optionsScroll);
             hudScale=Slider("HUD scale",hudScale,.9f,1.24f);
-            contrast=Slider("Panel opacity",contrast,.72f,1);
+            contrast=Slider("Text outline",contrast,.72f,1);
             captions=GUILayout.Toggle(captions,"Caption game sounds");
             reducedFlashes=GUILayout.Toggle(reducedFlashes,"Reduced flashes · steady tow beacon");
             for(int i=0;i<levels.Length;i++)levels[i]=Slider(channels[i],levels[i],0,1);
             GUILayout.BeginHorizontal();
             if(GUILayout.Button("Test bell"))Chime();
-            if(GUILayout.Button("Test latch"))Spot("Latch",latest.Hull.Local(eyes.transform.position.N()),.63f);
+            if(local!=null && GUILayout.Button("Test latch")) // Heard from the boat, so only on a trip.
+                Spot("Latch",latest.Hull.Local(eyes.transform.position.N()),.63f);
             GUILayout.EndHorizontal();
             if(GUILayout.Button("Reset HUD and mix"))
             {
