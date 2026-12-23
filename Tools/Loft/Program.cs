@@ -239,16 +239,16 @@ foreach(int side in new[]{-1,1})
 }
 Console.WriteLine($"PASS  {2*Loft.Ports.Length} open passages and {panels} plating probes");
 
-// Two paints in one plane flicker in Unity. Look at the stern and bow from outside and above,
+// Two paints in one plane flicker in Unity. Look at the stern, bow and wheelhouse from outside, and into the doorway,
 // and fail when the surface seen shares its place with another finish facing the same way.
-// skins: every triangle of the hull and floor at either end, with its finish, facing and corners in deck metres.
+// skins: every triangle of the wheelhouse, and of the hull and floor at either end, with its finish, facing and corners in deck metres.
 var skins=new List<(string Finish,Vector3 Normal,Vector3 A,Vector3 B,Vector3 C)>();
-foreach(string name in new[]{"Welded hull","Working deck"})
+foreach(string name in new[]{"Welded hull","Working deck","Pilothouse"})
     foreach(var batch in boat.Parts[name].Faces)
         for(int i=0;i<batch.Value.Count;i+=3)
         {
             Vector3 pivot=boat.Parts[name].Pivot,a=batch.Value[i]+pivot,b=batch.Value[i+1]+pivot,c=batch.Value[i+2]+pivot;
-            if(MathF.Min(a.Z,MathF.Min(b.Z,c.Z))<-4.9f || MathF.Max(a.Z,MathF.Max(b.Z,c.Z))>5.3f)
+            if(name=="Pilothouse" || MathF.Min(a.Z,MathF.Min(b.Z,c.Z))<-4.9f || MathF.Max(a.Z,MathF.Max(b.Z,c.Z))>5.3f)
                 skins.Add((batch.Key,Vector3.Normalize(Vector3.Cross(b-a,c-a)),a,b,c));
         }
 int looks=0;                                        // Rays checked.
@@ -275,7 +275,16 @@ for(float x=-2.4137f;x<2.42f;x+=.0231f)
     for(float z=-5.5713f;z<-4.95f;z+=.0231f) Look(new Vector3(x,3,z),-Vector3.UnitY);
     for(float z=5.3013f;z<7.5f;z+=.0231f) Look(new Vector3(x,3,z),-Vector3.UnitY);
 }
-Console.WriteLine($"PASS  {looks} looks at stern and bow without flickering surfaces");
+for(float y=.0137f;y<2.6f;y+=.0231f)
+{
+    for(float x=-1.5137f;x<1.6f;x+=.0231f) Look(new Vector3(x,y,.3f),Vector3.UnitZ);
+    foreach(int side in new[]{-1,1})                // -1 port, 1 starboard.
+    {
+        for(float z=.7513f;z<1.05f;z+=.0231f) Look(new Vector3(0,y,z),side*Vector3.UnitX);
+        for(float z=.7513f;z<4.9f;z+=.0231f) Look(new Vector3(side*4,y,z),-side*Vector3.UnitX);
+    }
+}
+Console.WriteLine($"PASS  {looks} looks at stern, bow and wheelhouse without flickering surfaces");
 
 for(int preset=0;preset<3;preset++)
 {
