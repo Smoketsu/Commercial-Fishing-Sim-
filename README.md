@@ -84,6 +84,7 @@ These are the standard keys for the Tin Minnow. Change them under **Settings →
 | WASD, mouse | Walk or swim, look around |
 | Left Shift, Left Ctrl, Space | Sprint or swim faster, crouch, jump |
 | Hold Q | Brace in place on deck |
+| I | Take a [break](Docs/Breaks.md): beer, cigarette, or dice with the crew mate you face. Also accepts their dice offer |
 | E | Use a nearby station, take or leave the wheel, open or close the ice chest and stern hatch, climb from the water |
 | W/S, A/D at the wheel | Change throttle, which stays where you leave it and goes into reverse. Steer |
 | Hold Space at the wheel | [Hard stop](Docs/Anchor.md). The boat stops within a few seconds and the engine goes to neutral |

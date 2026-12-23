@@ -123,7 +123,7 @@ namespace Minnow
                 if(!summary){LineHud(w,h);if(Deck.Big)ShipHud(w,h);IceHud(w);}
                 if(showGauges)DrawGauges(w,h);
                 if(sonar)DrawSonar(w,h);
-                if(!focus && !wheel && !chartOpen)Guidance(w,h);
+                if(!focus && !wheel && !chartOpen){Guidance(w,h);ViceHud(self,w,h);}
                 if(!wheel && !chartOpen && !summary)GuideCard(w);
                 // Fixed readouts and the live action claim their space before projected labels.
                 DangerPins(self,swimmers);

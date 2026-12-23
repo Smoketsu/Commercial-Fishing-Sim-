@@ -190,6 +190,15 @@ namespace Minnow
         {
             stroke=true;strokeEye=eye;strokeBasis=basis;strokes[0]=hands.Left;strokes[1]=hands.Right;
         }
+        // Puts prop, such as a cigarette, in the right corner of the mouth, pointing ahead. From then on it follows the head.
+        public void Bite(Transform prop)
+        {
+            if(prop.parent==lips[1])return;
+            prop.SetParent(lips[1],false);
+            var size=lips[1].lossyScale;                         // The model's own scale, taken out so the prop keeps its size.
+            prop.localScale=new Vector3(1/size.x,1/size.y,1/size.z);
+            prop.SetPositionAndRotation(lips[1].position,head.rotation*Quaternion.Inverse(headTurn));
+        }
         // amount: 0 dry, 1 just out of the water.
         public void Wet(float amount)=>wet=amount;
         // Icicles and a cold look for freezing spray.

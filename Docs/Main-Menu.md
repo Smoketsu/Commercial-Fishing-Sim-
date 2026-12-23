@@ -31,7 +31,7 @@ Open **Settings → Keys**, or **Change keys** in the F1 menu during a trip. Cli
 
 A key you are already holding is never taken as the new one. Any key held while the keys change must be let go and pressed again. Leaving the page stops the choice.
 
-The mouse, Esc, F1 to F11 and 1 to 3 cannot be changed. Trials with their own scene print fixed keys, so they always use the standard ones.
+The mouse, Esc, F1 to F11 and 1 to 6 cannot be changed. Trials with their own scene print fixed keys, so they always use the standard ones.
 
 ## The first-trip guide
 

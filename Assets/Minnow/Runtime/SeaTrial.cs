@@ -92,7 +92,7 @@ namespace Minnow
         {
             if(outdated)return;                                  // Nothing was set up.
             evidence?.Dispose();
-            RemoveNet();RemoveLine();RemoveIce();iceCoast?.Dispose();Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
+            RemoveVices();RemoveNet();RemoveLine();RemoveIce();iceCoast?.Dispose();Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
             DisposeEngineering();ClearChart();if(marine) Destroy(marine);if(sonarScreen)Destroy(sonarScreen);
             if (Active==this) Active=null;
 
@@ -162,6 +162,7 @@ namespace Minnow
             activeGesture=0;pendingPerson=0;eyeHeight=1.63f;
             sim.SetPranks(allowPranks);
             ClearChart();sim.Reset(); Array.Clear(sim.Crew,0,6); Array.Clear(history,0,128);
+            RemoveVices();
             towSeen=default;towIdle=1000;keelTick=-1;
             sequence=tick=epoch=0; peak=correction=0; smoothing=V.Zero; exterior=false;
             jump=false; yaw=pitch=0; wasLocal=true;
@@ -350,6 +351,7 @@ namespace Minnow
             ShareShip();
             ShareIce();
             ShareTow();
+            ShareVices(pose);
         }
 
         void Predict(Command cmd)
@@ -467,7 +469,7 @@ namespace Minnow
             ShowRegion();
             if(local!=null && latest.RecoveryClock.Active)
             {
-                fightCamera=default;
+                fightCamera=default;vices?.Hide();
                 ClearGauges();
                 ShowReturn();
                 return;
@@ -479,7 +481,7 @@ namespace Minnow
             {
                 StartPending();
                 ClearPresence();DangerIdle();
-                ClearGauges();
+                ClearGauges();vices?.Hide();
                 view.fish.Hide();
                 fightCamera=default;
                 if(buoyed){menuScene.Show(eyes,ocean,view,chosen);return;}
@@ -525,6 +527,7 @@ namespace Minnow
             ShowTable(self);
             CameraPose(self,display.Hull);
             EyeMotion(self);
+            Tipsy(self);
             DressCrew();
             view.Show(display,Me,exterior,self);
             ShowPresence();
@@ -546,6 +549,7 @@ namespace Minnow
             ShowIce(self);
             ShowLaunch();
             EngineeringView(stalled);
+            ShowVices(self);
             if(HoldingIceTool && self.Mode==Mode.Deck)armRenderer.enabled=false; // The mallet carries its own gloves.
             else if(!WorkHands(self))EmptyHands(self);
         }

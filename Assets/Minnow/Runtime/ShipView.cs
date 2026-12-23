@@ -385,14 +385,16 @@ namespace Minnow
         // grip after its animated pose is known. PoseCrew restores ordinary reach next frame.
         public void ReachRod(int index,Vector3 left,Vector3 right)
         {
-            for(int side=0;side<2;side++)
-            {
-                var arm=shoulders[2*index+side];
-                if(!arm) continue;
-                Vector3 target=arm.parent.InverseTransformPoint(side==0 ? left:right)-arm.localPosition;
-                arm.localRotation=Quaternion.FromToRotation(Vector3.down,target);
-                arm.localScale=new Vector3(1,Mathf.Clamp(target.magnitude/.56f,.55f,1.4f),1);
-            }
+            Reach(index,0,left);Reach(index,1,right);
+        }
+        // One arm. side: 0 left, 1 right. point: what the glove holds, world metres.
+        public void Reach(int index,int side,Vector3 point)
+        {
+            var arm=shoulders[2*index+side];
+            if(!arm) return;
+            Vector3 target=arm.parent.InverseTransformPoint(point)-arm.localPosition;
+            arm.localRotation=Quaternion.FromToRotation(Vector3.down,target);
+            arm.localScale=new Vector3(1,Mathf.Clamp(target.magnitude/.56f,.55f,1.4f),1);
         }
         public void Idle()=>Idle(new Vector3(0,Deck.Pick(.8f,HeronHull.Float,NorthboundHull.Float),0),Quaternion.identity);
         // An empty boat with nobody aboard. at, turn: where her hull lies.
