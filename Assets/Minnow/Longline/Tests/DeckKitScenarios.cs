@@ -9,7 +9,7 @@ namespace Minnow.Longline
     // They use the real crew, stock and line rules. Only the hull is a stand-in for the Unity Rigidbody.
     public static class DeckKitScenarios
     {
-        public static readonly Action[] All={ItemNumbers,WholeTrip,LeavingAndPower,GiveUpLine,Overboard,IceNeedsRoom,PartBoxes,GuestByPackets};
+        public static readonly Action[] All={ItemNumbers,WholeTrip,NeedleTrip,LeavingAndPower,GiveUpLine,Overboard,IceNeedsRoom,PartBoxes,GuestByPackets};
         public static Action<string> Log=_=>{}; // Optional sink for measured numbers.
         static void Check(bool ok,string what){if(!ok)throw new Exception("Deck kit: "+what);}
 
@@ -231,6 +231,12 @@ namespace Minnow.Longline
                 b.Do(2,Act.Take);
             }
             Check(total>0,"the grounds hold fish");
+        }
+        // The same trip on every ground of Needle Sound.
+        static void NeedleTrip()
+        {
+            try{Region.Use(RegionId.NeedleSound);WholeTrip();}
+            finally{Region.Use(RegionId.GullInlet);}
         }
         static float YawTo(Boat b,V target,V from)
         {

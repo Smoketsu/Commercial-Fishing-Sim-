@@ -274,6 +274,7 @@ namespace Minnow
         // baked HDRP display material, with an independent property block and UVs.
         void ShowTable(Sailor self)
         {
+            if(Deck.Boat==Boat.Northbound)ShowBridgeChart(self);
             bool show=latest.Fishing.Port.Moving && !latest.RecoveryClock.Active &&
                 latest.DayClock>=0 && self.Local && !Deck.Big && self.Pos.Z>-.6f && !exterior && view.panel;
             if(deskScreen)deskScreen.enabled=show;
@@ -297,6 +298,21 @@ namespace Minnow
                 deskScreen.SetPropertyBlock(block);
             }
             if(!chartOpen)RefreshPlot(false);
+        }
+        MaterialPropertyBlock bridgePicture; // Puts the live chart on the Northbound's bridge screen.
+        // The live chart on the Northbound's bridge, for whoever stands there at sea. A dark screen for everybody else.
+        void ShowBridgeChart(Sailor self)
+        {
+            var glass=view.BridgeChart;
+            if(!glass)return;
+            bool show=latest.Fishing.Port.Moving && !latest.RecoveryClock.Active && latest.DayClock>=0 &&
+                self.Local && self.Pos.Y>NorthboundHull.Bridge-.5f && !exterior;
+            if(show)InitChart();
+            Texture picture=show?screen:Texture2D.blackTexture; // Set every frame, because every trip makes a new screen.
+            bridgePicture??=new MaterialPropertyBlock();
+            bridgePicture.SetTexture("_BaseColorMap",picture);bridgePicture.SetTexture("_EmissiveColorMap",picture);
+            glass.SetPropertyBlock(bridgePicture);
+            if(show && !chartOpen)RefreshPlot(false);
         }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         bool inspect;

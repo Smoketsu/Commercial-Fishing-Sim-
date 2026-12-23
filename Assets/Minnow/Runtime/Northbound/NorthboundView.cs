@@ -15,7 +15,9 @@ namespace Minnow
         static readonly Vector3 craneTip=new Vector3(3.9f,5.45f,20.1f); // End of the crane, model metres.
         const float follow=.08f;          // Seconds between two packets. A guest's pot moves smoothly over this time.
 
+        public readonly NorthboundDents Dents; // Bends and scrapes her hull where she was hit.
         public readonly Transform Root;   // Everything of hers. Switched off while another boat sails.
+        public readonly Renderer Chart;   // Chart screen on her bridge. Its own picture is a fixed drawing of another place, so SeaTrial.ShowBridgeChart always covers it.
         readonly Transform model;         // Same axes, but measured forward from the transom like the R6 files.
         readonly GameObject potRig;       // The pot, its lines and the hook. Off while the rail is clear.
         readonly NorthboundPotTrial pot;
@@ -60,8 +62,12 @@ namespace Minnow
             Root=Node(hull,"Northbound",Vector3.zero);
             model=Node(Root,"Model metres",new Vector3(0,0,-NorthboundHull.Mid));
             foreach(Transform part in Object.Instantiate(prefab,model,false).transform)
+            {
                 if(part.name.StartsWith("Crew - ") || Array.IndexOf(still,part.name)>=0)part.gameObject.SetActive(false);
+                if(part.name.StartsWith("Display - chart") && part.TryGetComponent(out Renderer screen))Chart=screen;
+            }
 
+            Dents=new NorthboundDents(model);
             table=new NorthboundSetter(model,Paint,false);
             potRig=Node(model,"Pot at the rail",Vector3.zero).gameObject;
             potRig.SetActive(false); // Its Awake must see the fields below.
@@ -181,6 +187,7 @@ namespace Minnow
         }
         public void Dispose()
         {
+            Dents.Dispose();
             if(Root)Object.Destroy(Root.gameObject);
             foreach(var m in paints)Object.Destroy(m);
         }
