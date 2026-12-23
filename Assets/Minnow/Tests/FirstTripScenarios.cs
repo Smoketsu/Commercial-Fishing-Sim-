@@ -141,6 +141,7 @@ namespace Minnow
                 return l.Marks;
             }
             Check(Marks(TripStep.Sell,TripStep.Pay,a,1,1)!=0 && Marks(TripStep.Sign,TripStep.Catch,a,1,1)!=0,"the two that carry on");
+            Check(Marks(TripStep.Sign,TripStep.Catch,a,1,1)!=0 && l.Times(TripStep.Sign)==1 && l.Times(TripStep.Find)==1 && l.Times(TripStep.Catch)==0,"a trip that starts beside a school");
             Check(Marks(TripStep.Find,TripStep.Catch,a,1,1)==0 && Marks(TripStep.Sell,TripStep.Pay,a,1,0)==0 && Marks(TripStep.Catch,TripStep.Pay,a,1,1)==0 && Marks(TripStep.Catch,TripStep.Pay,a,0,0)==0,"restart and sinking");
             Check(Marks(TripStep.Find,TripStep.Sell,a,0,0)==0 && Marks(TripStep.Catch,TripStep.Sell,a,0,0)==0 && Marks(TripStep.Home,TripStep.Sell,a,0,0)!=0,"home without a fish");
             Check(Marks(TripStep.Sell,TripStep.Pay,b,1,1)==0 && Marks(TripStep.Sign,TripStep.Find,b,0,0)==0,"another company");
