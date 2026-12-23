@@ -78,6 +78,8 @@ In a practice session, **Left Ctrl + F2** plays it on the host. The host can pre
 | `travel` | m | How far the boat has run |
 | `Wake` | 0.85 | Strength of the foam along her sides, 0 to 1 |
 | `Eye`, `Focus`, `Fade` | m, m, 0 to 1 | Where the camera is, what it looks at, and how black the picture is |
+| `half`, `side` | m | In `RideSea`: how far from her middle the sea is measured, towards bow and stern and to each side |
+| `bow`, `stern`, `port`, `starboard`, `tilt` | m, rotation | The water heights there, and how far they tilt her. She also rises by their average |
 | `boat` | name | In `SeaTrial.Recovery.cs`: the boat the words name when she sinks or is towed home |
 | `tow` | true or false | In `SeaTrial.Recovery.cs`: whether the tug and line are drawn |
 | `ShowSkipper(frame)` | | In `ShipView.cs`: draws somebody at the wheel and returns that helmsman (`skipper`), so `PoseLimbs` can set the legs. `frame` is the boat as drawn |
