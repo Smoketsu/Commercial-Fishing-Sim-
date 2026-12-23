@@ -156,7 +156,7 @@ namespace Minnow
             testCrew=new TestCrew();
             QualitySettings.vSyncCount=0;Application.targetFrameRate=60;AudioListener.volume=0;
             yield return null;
-            port=udp.ToString();address="127.0.0.1";
+            port=joinPort=udp.ToString();address="127.0.0.1";
             slotName="test-"+DateTime.Now.ToString("HHmmssfff"); // A new company save for every run.
 
             yield return TestConnect();

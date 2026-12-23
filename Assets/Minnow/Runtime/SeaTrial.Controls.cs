@@ -5,7 +5,7 @@ namespace Minnow
 {
     public sealed partial class SeaTrial
     {
-        string address="127.0.0.1",port="7777";
+        string address="127.0.0.1",port="7777",joinPort="7777"; // Host to join, the port this player hosts on, and that host's port.
         float orbitHeight=24;
         bool waiting,voiceSettings,menu,stats=false,jump,exterior,wasLocal=true,atHelm;
         float pitch,yaw,fov,sensitivity,roll,fps,eyeHeight=1.63f;
@@ -22,6 +22,31 @@ namespace Minnow
             screenWater=PlayerPrefs.GetFloat("minnow.screenWater",.75f);
             contactVolume=PlayerPrefs.GetFloat("minnow.contacts",1);
             quietCabin=PlayerPrefs.GetInt("minnow.quietCabin",0)!=0;
+            guideOn=PlayerPrefs.GetInt(GuidePref,1)!=0;
+        }
+        // Keeps the choices of the F1 menu and the main menu's settings on this computer.
+        void SaveComfort()
+        {
+            PlayerPrefs.SetFloat("minnow.look",sensitivity);
+            PlayerPrefs.SetFloat("minnow.fov",fov);
+            PlayerPrefs.SetFloat("minnow.roll",roll);
+            PlayerPrefs.SetFloat("minnow.motion",motion);
+            PlayerPrefs.SetFloat("minnow.screenWater",screenWater);
+            PlayerPrefs.SetFloat("minnow.contacts",contactVolume);
+            PlayerPrefs.SetInt("minnow.quietCabin",quietCabin ? 1:0);
+            PlayerPrefs.SetInt("minnow.compact",compact ? 1:0);
+            SaveDeckOptions();PlayerPrefs.Save();
+        }
+        // View and comfort choices, shared by the F1 menu and the main menu's settings.
+        void ComfortOptions()
+        {
+            SetGuide(GUILayout.Toggle(guideOn,"First-trip guide"));
+            compact=GUILayout.Toggle(compact,"Compact helm instruments");
+            fov=Slider("Field of view",fov,55,105);
+            FishingFocusOption();
+            sensitivity=Slider("Mouse sensitivity",sensitivity,.025f,.45f);
+            roll=Slider("Hull tilt influence",roll,0,1);
+            PresenceMenu();
         }
         void Update()
         {
@@ -70,15 +95,7 @@ namespace Minnow
                 if (menu) {chartOpen=false;movingNode=-1;wheel=false;EndGrip();CancelPass();Unlock();}
                 else
                 {
-                    PlayerPrefs.SetFloat("minnow.look",sensitivity);
-                    PlayerPrefs.SetFloat("minnow.fov",fov);
-                    PlayerPrefs.SetFloat("minnow.roll",roll);
-                    PlayerPrefs.SetFloat("minnow.motion",motion);
-                    PlayerPrefs.SetFloat("minnow.screenWater",screenWater);
-                    PlayerPrefs.SetFloat("minnow.contacts",contactVolume);
-                    PlayerPrefs.SetInt("minnow.quietCabin",quietCabin ? 1:0);
-                    PlayerPrefs.SetInt("minnow.compact",compact ? 1:0);
-                    SaveDeckOptions();PlayerPrefs.Save();Lock();
+                    keyPage=false;Keys.Forget();SaveComfort();Lock();
                 }
                 return;
             }
@@ -246,71 +263,7 @@ namespace Minnow
         {
             GUI.matrix=Matrix4x4.Scale(Vector3.one*Mathf.Min(Screen.width/1120f,Mathf.Clamp(Screen.height/850f,.65f,1.7f)));
             float width=Screen.width/GUI.matrix.m00, height=Screen.height/GUI.matrix.m11;
-            if (local==null)
-            {
-                GUILayout.BeginArea(new Rect(34,40,360,748),GUI.skin.box);
-#if MINNOW_COMMERCIAL
-                GUILayout.Label("<b> COMMERCIAL LEDGER TRIAL    /    Separate save </b>");
-#else
-                GUILayout.Label("<b> TIN MINNOW    /    FULL LOOP    0.9 </b>");
-#endif
-                GUILayout.Space(8);
-                GUI.enabled=!Busy; // Locks the text too, so it cannot change while a join code is looked up.
-                GUILayout.Label("Callsign    /    Use the same name to rejoin");
-                skipper=GUILayout.TextField(skipper,16);
-                GUILayout.Label("Host save slot    /    New name for a new company");
-                slotName=GUILayout.TextField(slotName,16);
-                GUILayout.Label("Host's join code    /    Or their IPv4 address");
-                address=GUILayout.TextField(address,48);
-                GUILayout.Label("UDP port    /    Not used with a join code");port=GUILayout.TextField(port,5);
-                online=GUILayout.Toggle(online,"Host online    /    Code is on the desk and in F1");
-#if MINNOW_COMMERCIAL
-                ledgerOnly=GUILayout.Toggle(ledgerOnly,"Host simulated fittings in this trial slot");
-#endif
-                allowPranks=GUILayout.Toggle(allowPranks,"Allow crew pranks when hosting");
-                if (GUILayout.Button("Host company    /    Start or resume",GUILayout.Height(34))) Connect(true,true);
-#if MINNOW_COMMERCIAL && (UNITY_EDITOR || DEVELOPMENT_BUILD)
-                if (GUILayout.Button("New test company    /    First contract already cleared",GUILayout.Height(26))) HostTestCompany();
-#endif
-                if (GUILayout.Button("Join crew",GUILayout.Height(34))) Connect(false);
-                GUILayout.BeginHorizontal();
-                if (GUILayout.Button("Practice    /    Moving grounds seed",GUILayout.Height(30))) DynamicTrial();
-                testSeed=GUILayout.TextField(testSeed,11,GUILayout.Width(90));
-                GUILayout.EndHorizontal();
-                if (GUILayout.Button("Practice    /    Original fixed schools",GUILayout.Height(30))) HostTrial();
-                GUILayout.BeginHorizontal();
-                if(GUILayout.Button("Practice  /  Host net rig",GUILayout.Height(30))) HostNetTrial();
-                if(GUILayout.Button("Join net rig",GUILayout.Height(30))) Connect(false,false,true);
-                GUILayout.EndHorizontal();
-                GUILayout.BeginHorizontal();
-                if(GUILayout.Button("Practice  /  Host net fishing",GUILayout.Height(30))) HostNetFishing();
-                if(GUILayout.Button("Join net fishing",GUILayout.Height(30))) Connect(false,netRig:true,catching:true);
-                GUILayout.EndHorizontal();
-                GUILayout.BeginHorizontal();
-                if(GUILayout.Button("Practice  /  Host longline kit",GUILayout.Height(30))) HostLineTrial();
-                if(GUILayout.Button("Join longline kit",GUILayout.Height(30))) Connect(false,lineRig:true);
-                GUILayout.EndHorizontal();
-                GUILayout.BeginHorizontal();
-                if(GUILayout.Button("Practice  /  Host Blue Heron",GUILayout.Height(30))) HostHeronTrial();
-                if(GUILayout.Button("Join Blue Heron",GUILayout.Height(30))) Connect(false,boat:Boat.BlueHeron);
-                GUILayout.EndHorizontal();
-                GUILayout.BeginHorizontal();
-                if(GUILayout.Button("Practice  /  Host Ice Strait",GUILayout.Height(30))) HostIceTrial(false);
-                if(GUILayout.Button("On Blue Heron",GUILayout.Height(30))) HostIceTrial(true);
-                if(GUILayout.Button("Join",GUILayout.Height(30))) JoinIceTrial();
-                GUILayout.EndHorizontal();
-                if(HasNorthbound)
-                {
-                    GUILayout.BeginHorizontal();
-                    if(GUILayout.Button("Practice  /  Host Northbound",GUILayout.Height(30))) HostNorthboundTrial();
-                    if(GUILayout.Button("Join Northbound",GUILayout.Height(30))) Connect(false,boat:Boat.Northbound);
-                    GUILayout.EndHorizontal();
-                }
-                GUI.enabled=true;
-                if ((running || dialing) && GUILayout.Button("Cancel")) CancelStart();
-                GUILayout.Label(status);
-                GUILayout.EndArea();return;
-            }
+            if(local==null){MainMenu(width,height);return;}
             if(latest.RecoveryClock.Active) {RecoveryHud(width,height);return;}
             if(ScreenState==PortView.Waiting)
             {
@@ -368,41 +321,38 @@ namespace Minnow
             GUILayout.BeginArea(new Rect(width-365,20,345,Mathf.Min(740,height-28)),GUI.skin.box);
             GUILayout.Label("<b>SEA TRIALS     /     F1 to resume</b>");
             JoinCodeRow();
-            if(GUILayout.Button(deckOptions ? "Back to trial controls":"HUD, captions and sound mix")){deckOptions=!deckOptions;voiceSettings=false;}
+            if(GUILayout.Button(deckOptions ? "Back to trial controls":"HUD, captions and sound mix")){deckOptions=!deckOptions;voiceSettings=false;Keys.Forget();}
             if(deckOptions){DeckOptions();GUILayout.EndArea();return;}
-            if(GUILayout.Button(voiceSettings ? "Back to trial controls":"Crew voice and per-player volume"))voiceSettings=!voiceSettings;
+            if(GUILayout.Button(voiceSettings ? "Back to trial controls":"Crew voice and per-player volume")){voiceSettings=!voiceSettings;Keys.Forget();}
             if(voiceSettings)
             {
                 VoiceControls();
-                GUILayout.Label("At sea only. Nearby by default. Hold V for crew radio. Ghosts use radio only. Close this menu to speak.");
+                GUILayout.Label(Keys.Say("At sea only. Nearby by default. Hold V for crew radio. Ghosts use radio only. Close this menu to speak."));
                 if(GUILayout.Button("Disconnect")) net.Shutdown();
                 GUILayout.EndArea();return;
             }
+            if(GUILayout.Button(keyPage ? "Back to trial controls":"Change keys")){keyPage=!keyPage;Keys.Forget();}
+            if(keyPage){KeyOptions();GUILayout.EndArea();return;}
             trialScroll=GUILayout.BeginScrollView(trialScroll);
             GUILayout.Label(latest.Pranks==0?"Rescues only":"Crew pranks on");
-            GUILayout.Label("Tab  Trip summary     F3  Diagnostics\nWASD  Move     E  Use     Q  Brace     G  Drop\nR  Rod / fish / pack     LMB  Cast / strike / wind\nRMB  Ease     X  Cut     B  Bait / clear intake\nE  Take / leave helm     C  Camera     N  Monitor\nLMB  Toss / hold to catch     E  Gloves\nMMB  Ping / hold for orders     V  Radio\nP  Pump     T  Patch     Q + T  Seal seam\nM  Tie / cast off     Hold H  Sell and end day");
+            GUILayout.Label(Keys.Say("Tab  Trip summary     F3  Diagnostics\nWASD  Move     E  Use     Q  Brace     G  Drop\nR  Rod / fish / pack     LMB  Cast / strike / wind\nRMB  Ease     X  Cut     B  Bait / clear intake\nE  Take / leave helm     C  Camera     N  Monitor\nLMB  Toss / hold to catch     E  Gloves\nMMB  Ping / hold for orders     V  Radio\nP  Pump     T  Patch     Q + T  Seal seam\nM  Tie / cast off     Hold H  Sell and end day"));
             if(Rigged==RailKit.Longline)
-                GUILayout.Label("Longline     Hold LMB at a tub  Bait     E  Next step\nLMB  Run     Shift + LMB  Slow     RMB  Brake     R  Let out\nX  Emergency stop     Shift + X  Unlock cutting, then\nZ  Cut hook     Shift + Z  Cut line     Ctrl + Z  Abandon"+
-                    (net.IsHost && company==null?"\nDelete  Hauler power on or off":""));
+                GUILayout.Label(Keys.Say("Longline     Hold LMB at a tub  Bait     E  Next step\nLMB  Run     Shift + LMB  Slow     RMB  Brake     R  Let out\nX  Emergency stop     Shift + X  Unlock cutting, then\nZ  Cut hook     Shift + Z  Cut line     Ctrl + Z  Abandon"+
+                    (net.IsHost && company==null?"\nDelete  Hauler power on or off":"")));
             if(Deck.Boat==Boat.Northbound)
-                GUILayout.Label("Northbound     E  Use a station     G  Put a basket down\nPots  Stop under 3 kn. LMB  Winch and brake     RMB  Guide, hook and pull\nOne person can work both from either pot station\nSort at the table, lower through the intake, set in a well, latch");
+                GUILayout.Label(Keys.Say("Northbound     E  Use a station     G  Put a basket down\nPots  Stop under 3 kn. LMB  Winch and brake     RMB  Guide, hook and pull\nOne person can work both from either pot station\nSort at the table, lower through the intake, set in a well, latch"));
             if(Deck.Boat==Boat.BlueHeron)
-                GUILayout.Label("Blue Heron     E  Use a station     R  Open or latch a rack\nG  Put a crate down     Q + walk  Push loose crates\nNet  Stop beside a school, shoot, then haul under 3 kn\nSort, cut and pack to port, feed the chute, stow below, latch");
+                GUILayout.Label(Keys.Say("Blue Heron     E  Use a station     R  Open or latch a rack\nG  Put a crate down     Q + walk  Push loose crates\nNet  Stop beside a school, shoot, then haul under 3 kn\nSort, cut and pack to port, feed the chute, stow below, latch"));
 
             if(NetFishing)
-                GUILayout.Label("Net     E at the lever  Take winch, hook marker     LMB  Pay out\nShift + LMB  Close the bottom, then haul     RMB  Brake     X  Stop\nAt the well     E  Scoop, tip     R  Take fish     G  Put down"+
-                    (net.IsHost && company==null?"\nDelete  Winch power on or off":""));
+                GUILayout.Label(Keys.Say("Net     E at the lever  Take winch, hook marker     LMB  Pay out\nShift + LMB  Close the bottom, then haul     RMB  Brake     X  Stop\nAt the well     E  Scoop, tip     R  Take fish     G  Put down"+
+                    (net.IsHost && company==null?"\nDelete  Winch power on or off":"")));
             if(IceNow!=null)
-                GUILayout.Label("Ice     At the tool rack  E  Take mallet     R  Take pusher\nHold LMB  Swing or push     G  Put away\nLand to windward stops the spray");
-            compact=GUILayout.Toggle(compact,"Compact helm instruments");
-            fov=Slider("Field of view",fov,55,105);
-            FishingFocusOption();
-            sensitivity=Slider("Mouse sensitivity",sensitivity,.025f,.45f);
-            roll=Slider("Hull tilt influence",roll,0,1);
-            PresenceMenu();
+                GUILayout.Label(Keys.Say("Ice     At the tool rack  E  Take mallet     R  Take pusher\nHold LMB  Swing or push     G  Put away\nLand to windward stops the spray"));
+            ComfortOptions();
             view.heightTrial=GUILayout.Toolbar(view.heightTrial,new[]{"Short","Average","Tall"});
             if(board==null && net.IsHost)GUILayout.Label("Insert  Power trial     Home  Warm intake     End  Jam cutter");
-            if(Powered)GUILayout.Label("Aim + U  Use    Y  Select    J  Release    K  Stop    P  Board pump");
+            if(Powered)GUILayout.Label(Keys.Say("Aim + U  Use    Y  Select    J  Release    K  Stop    P  Board pump"));
             if (board==null && GUILayout.Button("Go overboard    F6")) local.UseRpc(ActionKey.Overboard);
             if (board==null && GUILayout.Button("Respawn aboard    F7")) local.UseRpc(ActionKey.Respawn);
             if (net.IsHost && company==null)

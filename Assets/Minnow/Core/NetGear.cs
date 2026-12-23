@@ -11,6 +11,10 @@ namespace Minnow
     public sealed class NetGear
     {
         public const float Capacity=110, Pitch=3, Drop=5;
+        // What it takes to hook the marker of a net that catches fish. The tips on screen name the same numbers.
+        public const float HookNear=4.5f;         // Farthest the marker may be from the roller, metres.
+        public const float HookPace=1.54f;        // Fastest the boat may pass it, metres per second. This is 3 knots.
+        public const float HookNet=Capacity*.4f;  // Least net that must be out, metres.
         public const int MaxNodes=37; // ceil(110 / 3)
         public static readonly V Roller=new V(-2.38f,1.24f,-5.12f);
         public static readonly V Lever=new V(-1.28f,1.08f,-4.42f);
@@ -60,9 +64,9 @@ namespace Minnow
         public bool Locked {get;private set;}
         const float PurseSeconds=13;  // Time to draw the bottom shut under a light load.
         const float Gathered=.03f;    // Spacing of the weights when shut, as a share of Pitch.
-        float Near=>Catching?4.5f:3.5f;       // Marker must be this close to the roller, metres.
-        float Closing=>Catching?1.54f:1.2f;   // and this slow beside it, metres per second (1.54 is 3 knots),
-        float Shortest=>Capacity*(Catching?.4f:.7f); // with at least this much net out, metres.
+        float Near=>Catching?HookNear:3.5f;       // Marker must be this close to the roller, metres.
+        float Closing=>Catching?HookPace:1.2f;   // and this slow beside it, metres per second,
+        float Shortest=>Catching?HookNet:Capacity*.7f; // with at least this much net out, metres.
         public bool MarkerReady=>ReturnTicks==50;
         public void Lock(bool locked)
         {

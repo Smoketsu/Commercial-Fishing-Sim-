@@ -127,6 +127,18 @@ namespace Minnow
             if(NetGear.Reach(self,true) && s.Held[seat-1]==0)return fallback; // Looking at the lever, which answers E first.
             return HaulGuide.Find(self,s,seat-1,latest.Cargo,latest.Ice!=0,out _,out _,out _,Menace.Hungry)??fallback;
         }
+        // What this screen knows besides the catch, for the tip.
+        NetSight Sight(HaulState s)
+        {
+            int seat=LineSeat(),crew=0; // seat: this player's crew slot from 1, or 0. crew: players still in the game.
+            for(int i=0;i<6;i++){var c=latest.At(i);if(c.Id!=0 && c.Mode!=Mode.Ghost)crew++;}
+            var n=new NetSight{Job=latest.Pilot==Me?NetJob.Skipper:AtNetControl?NetJob.Winch:NetJob.Deck,Held=seat==0?0:s.Held[seat-1],
+                Crew=crew,Manned=netNow.Owner!=0,Drive=netNow.Drive,Load=netNow.Load,Metres=netNow.Length,Throttle=Mathf.Abs(latest.Throttle),
+                Ready=CanHook,Piled=netNow.Slack!=0};
+            if(netNow.Count>0)n.Aim(latest.Hull,netNow.At(0).Top);
+            return n;
+        }
+        // The next step on top, then what is worth knowing at this point of the set.
         void HaulHud(float w)
         {
             var s=HaulNow;
@@ -134,7 +146,7 @@ namespace Minnow
             const float width=316; // Same column width as the voice and caption tiles.
             float x=w-width-18,y=96;
             void Row(string text,Color tint){Tile(x,y,width,32,text,tint,DeckIcon.None,16);y+=37;}
-            Row(HaulGuide.Status(s,netNow.InReach!=0,netNow.Slack!=0),
+            Row(HaulGuide.Step(s,Sight(s)),
                 s.Overboard || !s.Powered || s.Phase==HaulPhase.Spare || s.Phase==HaulPhase.Pursing?honey:seaGlass);
             if(s.Phase>=HaulPhase.Gathering && s.Phase!=HaulPhase.Spare && s.Escaped>0)Row($"{s.Escaped} dived out before it shut",honey);
             if(s.IcedMackerel+s.IcedHerring>0)
