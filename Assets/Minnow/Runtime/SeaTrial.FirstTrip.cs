@@ -23,7 +23,9 @@ namespace Minnow
         void SetGuide(bool on)
         {
             if(on==guideOn)return;
-            guideOn=on;PlayerPrefs.SetInt(GuidePref,on?1:0);PlayerPrefs.Save();
+            guideOn=on;PlayerPrefs.SetInt(GuidePref,on?1:0);
+            if(on)PlayerPrefs.DeleteKey(WheelPref); // Brings back the keys at the wheel as well.
+            PlayerPrefs.Save();
         }
 
         // The card at sea, on the right under the voice readouts. w: screen width in readout units.
@@ -33,16 +35,14 @@ namespace Minnow
             var step=GuideStep;
             int rail=latest.Fishing.Owned(Me); // The rod this player holds, or below nought.
             string title=step==TripStep.Done?"That is the whole job":$"{(int)step+1} of {FirstTrip.Titles.Length}   {FirstTrip.Titles[(int)step]}";
-            if(guideText==null)guideText=new GUIStyle(type){wordWrap=true,fontStyle=FontStyle.Normal,alignment=TextAnchor.UpperLeft,fontSize=16};
-            guideText.normal.textColor=paper;
+            if(guideText==null)guideText=new GUIStyle(type){wordWrap=true,clipping=TextClipping.Overflow,alignment=TextAnchor.UpperLeft,fontSize=16};
             measure.text=GuideAdvice(step,rail>=0?latest.Fishing.At(rail).Phase:(RodPhase?)null);
             const float wide=316;              // Width of the card.
             float high=guideText.CalcHeight(measure,wide-28)+46;
             if(!layout.Place(w-wide-18,94,wide,high,out Box b))return;
-            var back=deep;back.a=contrast;
-            Solid(b.X,b.Y,b.W,b.H,back);Solid(b.X,b.Y,4,b.H,honey);
-            Print(new Rect(b.X+14,b.Y+6,b.W-24,28),title,18,honey);
-            GUI.Label(new Rect(b.X+14,b.Y+36,b.W-28,b.H-40),measure,guideText);
+            // The advice first: printing the title puts other words in measure.
+            Outlined(new Rect(b.X+4,b.Y+36,wide-28,b.H-40),measure,guideText,paper);
+            Print(new Rect(b.X+4,b.Y+6,b.W-8,28),title,19,Tone(honey,out _));
         }
         // The same step at the desk, above the books.
         void GuideDesk()

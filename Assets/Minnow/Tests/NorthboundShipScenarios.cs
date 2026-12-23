@@ -288,7 +288,7 @@ namespace Minnow
                 if(ship.Pose.Phase==SetPhase.Feeding)t.Do(2,CrabJob.Lead);
                 t.Run();
             }
-            void Held(string when)=>Check(ship.Pose.BrakeTick<0 && Hint(ship).StartsWith("Let go of LMB") && Hint(Guest())==Hint(ship),
+            void Held(string when)=>Check(ship.Pose.BrakeTick<0 && Hint(ship).StartsWith("Let go first") && Hint(Guest())==Hint(ship),
                 "the held key does not brake "+when+", "+Hint(ship));
             t.Run(400);Held("after the haul");
             int first=ship.Pose.TransferAt; // When it left the water. A new lift changes it.

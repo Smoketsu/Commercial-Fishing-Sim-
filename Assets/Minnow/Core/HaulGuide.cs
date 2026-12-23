@@ -99,7 +99,7 @@ namespace Minnow
                 string load=$"{held} {s.HeldKind[slot].ToString().ToLowerInvariant()}";
                 if(Fishery.AtIce(self.Pos,cargo))
                 {
-                    if(!iceOpen)return "E  Open ice chest     G  Put fish down";
+                    if(!iceOpen)return "E  Open ice chest     G  Put down";
                     if(s.Room(s.HeldKind[slot])==0)return $"No box left for {load}     G  Throw back";
                     use=HaulAct.Ice;return $"E  Ice {load}     G  Put down";
                 }

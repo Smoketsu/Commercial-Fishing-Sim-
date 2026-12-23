@@ -2,7 +2,7 @@ using System;
 
 namespace Minnow
 {
-    public enum DeckIcon { None,Time,Alert,Speaker,Radio,Check,Box,Arrow }
+    public enum DeckIcon { None,Time,Alert,Speaker,Radio,Check,Box,Net,Home,Fish,Ice,Arrow }
 
     // Panel coordinates use positive Y down. Texture rows start at the bottom.
     public static class DeckGlyphs
@@ -19,7 +19,7 @@ namespace Minnow
             if(slot<=0 || slot>=Count)throw new ArgumentOutOfRangeException(nameof(slot));
             var mask=new byte[Pixels*Pixels];
             const int scale=Pixels/Size;
-            const float stroke=1.2f;
+            const float stroke=1.9f; // Half the width of a line. Bold, because it is drawn small on a coloured disc.
             void Ink(int i,int j,float distance)
             {
                 int at=(Pixels-1-j)*Pixels+i;
@@ -32,7 +32,7 @@ namespace Minnow
                 for(int j=0;j<Pixels;j++)
                 {
                     float y=(j+.5f)/scale-Size/2-b;
-                    if(y<MathF.Min(dy,0)-2 || y>MathF.Max(dy,0)+2)continue;
+                    if(y<MathF.Min(dy,0)-3 || y>MathF.Max(dy,0)+3)continue;
                     for(int i=0;i<Pixels;i++)
                     {
                         float x=(i+.5f)/scale-Size/2-a;
@@ -66,6 +66,16 @@ namespace Minnow
                 case DeckIcon.Box:
                     Line(-10,-7,10,-7);Line(-10,8,10,8);Line(-10,-7,-10,8);Line(10,-7,10,8);
                     Line(-9,-2,9,-2);Line(0,-6,0,6);break;
+                case DeckIcon.Net:
+                    Line(-11,-8,11,-8);Line(-11,-8,-6,5);Line(11,-8,6,5);Line(-6,5,0,10);Line(6,5,0,10);
+                    Line(-4,-8,0,10);Line(4,-8,0,10);Line(-9,-1,9,-1);break;
+                case DeckIcon.Home:
+                    Line(-11,0,0,-10);Line(0,-10,11,0);Line(-7,0,-7,10);Line(7,0,7,10);Line(-7,10,7,10);break;
+                case DeckIcon.Fish:
+                    Line(-11,0,-5,-6);Line(-5,-6,2,-5);Line(2,-5,7,0);Line(7,0,2,5);Line(2,5,-5,6);Line(-5,6,-11,0);
+                    Line(7,0,11,-6);Line(11,-6,11,6);Line(11,6,7,0);break;
+                case DeckIcon.Ice:
+                    Line(0,-11,0,11);Line(-9.5f,-5.5f,9.5f,5.5f);Line(-9.5f,5.5f,9.5f,-5.5f);break;
                 default:
                     float angle=(slot-(int)DeckIcon.Arrow)*MathF.PI/4;
                     float xTip=MathF.Sin(angle),yTip=-MathF.Cos(angle);

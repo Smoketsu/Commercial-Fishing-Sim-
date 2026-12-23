@@ -110,28 +110,29 @@ namespace Minnow
             Cargo=side; return true;
         }
 
+        public const string Steering="WASD  Engine and steering     E  Leave"; // The prompt at the wheel of every boat.
         public static string Prompt(Sailor s, Frame f, Ring line, int cargo, ulong pilot, bool hatch=false, bool ice=false)
         {
-            if (s.Mode==Mode.Helm) return "E  Leave helm     C  Camera     W/S  Throttle     A/D  Rudder";
-            if (s.Mode==Mode.Towed) return "On rescue line   /   G  Let go";
+            if (s.Mode==Mode.Helm) return Steering;
+            if (s.Mode==Mode.Towed) return "G  Let go of the line";
             if (s.Mode==Mode.Climbing) return "Boarding";
-            if (line.State==RingMode.Held && line.User==s.Id) return "LMB  Throw ring     G  Return";
+            if (line.State==RingMode.Held && line.User==s.Id) return "LMB  Throw ring     G  Put down";
             if (s.Mode==Mode.Swim && line.State==RingMode.Floating && Reach(s,line))
                 return "E  Catch ring";
             switch (Deck.Nearby(f.Local(s.World(f)),s.Mode,cargo))
             {
-                case Fixture.Helm: return pilot==0 ? "E  Take helm" : "Helm occupied";
+                case Fixture.Helm: return pilot==0 ? "E  Take the wheel" : "Wheel in use";
                 case Fixture.Ring: return line.State==RingMode.Rack ? "E  Take life ring" :
                     line.State==RingMode.Held ? "Ring in use" : "Hold LMB  Haul line";
                 case Fixture.Ladder: return "E  Climb ladder";
-                case Fixture.Ice: return ice ? "E  Close ice box" : "E  Open ice box";
-                case Fixture.Hatch: return Deck.Big ? "Engine intake   /   Bilge pump   /   Patches" : hatch ? "E  Close hatch     Engine (port)   /   Bilge pump (starboard)" : "E  Open service hatch";
+                case Fixture.Ice: return ice ? "E  Close ice chest" : "E  Open ice chest";
+                case Fixture.Hatch: return Deck.Big ? "Engine intake, bilge pump and patches" : hatch ? "E  Close hatch" : "E  Open hatch";
                 case Fixture.Chart:
                     return "Chart   /   Hold N to scan and plot";
                 case Fixture.Lamp: return "E  Deck light";
                 case Fixture.Ballast: return "E  Shift ballast";
             }
-            return s.Mode==Mode.Swim ? "Overboard   /   Swim to the orange stern ladder" :
+            return s.Mode==Mode.Swim ? "Swim to the orange stern ladder" :
                 s.Braced==1 ? "Braced" : "";
         }
 

@@ -23,7 +23,7 @@ From another practice deck, press Left Ctrl + Left Shift + M twice to go back to
 
 ## Your first trip
 
-A card on screen tells a new crew what to do next. See [main menu, keys and the first trip](Docs/Main-Menu.md).
+A card on screen tells a new crew what to do next. See [main menu, keys and the first trip](Docs/Main-Menu.md). How on-screen prompts look and are worded: [on-screen prompts](Docs/Prompts.md).
 
 **Alone.** Choose **Learn to fish**. You start at the fish and nothing is saved.
 
@@ -123,7 +123,7 @@ The chart needs moving schools, so it works in a company or **Moving grounds see
 | E by the orange ring | Take the ring, or grab a floating one while swimming |
 | Left click with the ring | Throw it where you look |
 | Hold left mouse by the stern rack | Reel in the ring's line |
-| G | Return the ring, let go of your tow, or drop the cargo tote |
+| G | Put down what you hold, or let go of your tow |
 | Hold E near a crew member | Grab them or stop a fall. Release E or press G to set them down |
 | Space or E while held | Break free |
 | Right click, left click while carrying | Shove, throw a lifted crew member. The host can turn pranks off |

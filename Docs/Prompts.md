@@ -1,0 +1,74 @@
+# On-screen prompts
+
+How every prompt and readout looks at sea and on the quay, and how to write a new one. Status: the look, the prompt in the middle and the wheel's keys are in. The corner readouts and danger lines keep their old wording until the next updates.
+
+## The rules
+
+1. **Two actions at most** in the middle of the view. A short note may stand beside them.
+2. **Up to 5 words after a key, up to 8 in a tip.** If it needs more, it is two steps.
+3. **Say what to do,** not only what is wrong.
+4. **One name for each thing:**
+
+| Use | Instead of |
+| --- | --- |
+| Put down (G) | Drop, Put away, Put back, Return, Park, Rack |
+| Haul | Recover |
+| Winch lever | Gold lever, striped lever |
+| Ice chest | Ice box, ice station |
+| Left, right | Port, starboard (the chart and gauges keep these) |
+| kn | Knots |
+| Wheel | Helm |
+
+## Writing a prompt
+
+A prompt is plain text, and the screen draws its keys as pictures. `PromptLine` finds them by the spaces:
+
+| Write | Result |
+| --- | --- |
+| `E  Close hatch` | Two or three spaces after a key: the key as a picture, then the words |
+| `RMB  Brake     E  Leave` | Four or more spaces, or ` / ` or ` · `, between two actions |
+| `Hold LMB + RMB  Tip the pot` | `Hold` or `Release` in front, `+` between keys pressed together |
+| `Carry to pad 3     G  Put down` | An action without a key is a note |
+
+`LMB`, `RMB` and `MMB` become a mouse with that button lit. `WASD` becomes four keys. Always write the game's own keys: each player's changed keys are put in when it is drawn. A key inside a sentence stays text.
+
+## The look
+
+- Words are in Lilita One, the menu's lettering, with a dark outline and no box behind them. **Settings → Text outline** sets how strong the outline is.
+- Icons sit on a round disc. Its colour says how urgent the line is: teal for calm, orange for soon, red for now.
+- Everything is drawn by `Tile`, `Panel`, `PinWorld`, `ActionHint`, `Centred` and `Print` in `SeaTrial.Panels.cs`. A new readout that uses them gets the look by itself.
+- At the wheel, the keys show for 10 seconds, the first three times. Turning the first-trip guide off and on again brings them back.
+
+## Files and variables
+
+| File | What it does |
+| --- | --- |
+| [PromptLine.cs](../Assets/Minnow/Core/PromptLine.cs) | Splits a text into actions |
+| [KeyArt.cs](../Assets/Minnow/Core/KeyArt.cs) | Paints the key and the three mouse pictures when the scene loads |
+| [DeckGlyphs.cs](../Assets/Minnow/Core/DeckGlyphs.cs) | Paints the icons |
+| [SeaTrial.Panels.cs](../Assets/Minnow/Runtime/SeaTrial.Panels.cs) | Draws everything |
+
+| Variable | Value | Meaning |
+| --- | --- | --- |
+| `PromptPart.Before` | text | `Hold`, `Release` or empty, drawn in front of the keys |
+| `PromptPart.Keys` | list | Keys to draw, by the game's own names. Empty for a note |
+| `PromptPart.Words` | text | What the keys do |
+| `KeyArt.Scale` | 3 | Pixels for one readout unit |
+| `KeyArt.High` | 40 | Height of each picture, readout units |
+| `KeyArt.CapWide`, `MouseWide` | 40, 30 | Width of a key and of a mouse |
+| `KeyArt.CapEnd` | 16 | Part at each end of a key that keeps its shape when the key is wide |
+| `Ring`, `Cream`, `Lip`, `Lit` | colours | Outline, face, lower edge of a key, and the mouse button to press |
+| `keyArt`, `disc` | textures | The pictures of `KeyArt`, and the white circle behind the icons |
+| `KeyRoom` | 6 | Space inside a key beside its letters |
+| `contrast` | 0.72 to 1 | Strength of the outline, from Settings |
+| `rim` in `Outlined` | 2 or 2.6 | Width of the outline. The wider one is for text of size 20 and up |
+| `size` in `ActionHint` | 27, down to 16 | Text size. It shrinks only when a prompt is wider than 640 |
+| `WheelLessons`, `WheelSeconds` | 3, 10 | How often and how long the wheel's keys show |
+| `WheelPref` | `minnow.wheeltaught` | Where the number of times shown is kept on this computer |
+| `wheelSince`, `wheelLesson` | time, yes or no | When this player took the wheel, and whether the keys show this time |
+
+## Tests
+
+`PromptPictures` checks the splitting and the pictures, and `PanelIcons` the icons: `dotnet run -c Release --project Tools/Checks -- only P`.
+
+Still to check in the game: how the words read over bright fog, foam and snow, and the time the nine draws for each text take on a slow computer.

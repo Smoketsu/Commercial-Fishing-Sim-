@@ -145,17 +145,17 @@ namespace Minnow
             if(s==null || chartOpen || wheel || latest.Fishing.Busy(Me))return;
             const float width=316; // Same column width as the voice and caption tiles.
             float x=w-width-18,y=96;
-            void Row(string text,Color tint){Tile(x,y,width,32,text,tint,DeckIcon.None,16);y+=37;}
+            void Row(string text,Color tint,DeckIcon icon){Tile(x,y,width,32,text,tint,icon,16);y+=37;}
             Row(HaulGuide.Step(s,Sight(s)),
-                s.Overboard || !s.Powered || s.Phase==HaulPhase.Spare || s.Phase==HaulPhase.Pursing?honey:seaGlass);
-            if(s.Phase>=HaulPhase.Gathering && s.Phase!=HaulPhase.Spare && s.Escaped>0)Row($"{s.Escaped} dived out before it shut",honey);
+                s.Overboard || !s.Powered || s.Phase==HaulPhase.Spare || s.Phase==HaulPhase.Pursing?honey:seaGlass,DeckIcon.Net);
+            if(s.Phase>=HaulPhase.Gathering && s.Phase!=HaulPhase.Spare && s.Escaped>0)Row($"{s.Escaped} dived out before it shut",honey,DeckIcon.Fish);
             if(s.IcedMackerel+s.IcedHerring>0)
-                Row($"Iced  {s.IcedMackerel} mackerel  {s.IcedHerring} herring    {s.Boxes} boxed",seaGlass);
+                Row($"Iced  {s.IcedMackerel} mackerel  {s.IcedHerring} herring    {s.Boxes} boxed",seaGlass,DeckIcon.Ice);
             if(s.Phase==HaulPhase.Ready && HerringGround.All.Length>0)
             {
                 var at=latest.Hull.Origin;var g=HerringGround.All[HerringGround.Nearest(at)]; // Closest charted herring ground.
                 float range=Inlet.Range(at,g.Point);
-                Row(range<=HerringGround.Width?$"Herring   On {g.Name}":$"Herring   {g.Name}   {range:F0} m   {Soundings.Bearing(g.Point-at):000}°",seaGlass);
+                Row(range<=HerringGround.Width?$"Herring   On {g.Name}":$"Herring   {g.Name}   {range:F0} m   {Soundings.Bearing(g.Point-at):000}°",seaGlass,DeckIcon.Fish);
             }
             // A floating label, so the skipper can circle back to the end of the net.
             if(s.Phase!=HaulPhase.Setting || netNow.Count==0)return;

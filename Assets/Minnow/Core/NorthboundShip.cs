@@ -396,41 +396,42 @@ namespace Minnow
         {
             switch(s.Context(seat,feet,hooks,red,out int arg))
             {
-                case CrabJob.Launch:return "E  Put a pot on the launcher";
+                case CrabJob.Launch:return "E  Put pot on launcher";
                 case CrabJob.Recover:return "E  Lift this pot";
-                case CrabJob.Lead:return s.Pose.Phase==SetPhase.Feeding?"E  Lead the line into the hauler":"E  Shut the table latch";
-                case CrabJob.Sort:return $"E  Sort {s.Table} crab into a basket";
-                case CrabJob.Lower:return "E  Lower the basket to the hold     G  Put down";
+                case CrabJob.Lead:return s.Pose.Phase==SetPhase.Feeding?"E  Lead line into hauler":"E  Shut the table latch";
+                case CrabJob.Sort:return $"E  Sort {s.Table} crab";
+                case CrabJob.Lower:return "E  Lower the basket     G  Put down";
                 case CrabJob.Take:return "E  Take the basket";
-                case CrabJob.Seat:return $"E  Set the basket in well {arg+1}     G  Put down";
+                case CrabJob.Seat:return $"E  Set in well {arg+1}     G  Put down";
                 case CrabJob.Latch:return $"E  Latch well {arg+1}";
                 case CrabJob.Pickup:return "E  Pick up the basket";
                 case CrabJob.Clear:return "E  Clear the return pipe";
                 case CrabJob.Power:return "E  Reset breaker";
                 case CrabJob.Ladder:return arg%2==0?"E  Climb up":"E  Climb down";
             }
-            if(s.Held(seat)>=0)return "Live crab   /   Intake hatch or a free well     G  Put down";
+            if(s.Held(seat)>=0)return "Carry to the intake hatch     G  Put down";
             if(NorthboundShip.AtPots(feet))return s.Rail>=0?Rail(s):s.Table>0?"Clear the sorting table first":hooks && s.Full?"All four baskets are in use":null;
             return null;
         }
         // What the pot at the rail needs next.
         public static string Rail(NorthboundShip s)
         {
-            if(s.TooFast)return "Slow down   /   Under 3 knots";
-            if(!s.Power && s.Pose.Phase!=SetPhase.Set)return "No power   /   Reset the breaker below";
+            if(s.TooFast)return "Slow down to under 3 kn";
+            if(!s.Power && s.Pose.Phase!=SetPhase.Set)return "No power. Reset the breaker below";
             switch(s.Pose.Phase)
             {
-                case SetPhase.Ready:case SetPhase.Tilting:return "Hold LMB + RMB  Tip the pot over the rail";
-                case SetPhase.Rolling:case SetPhase.Released:case SetPhase.Sinking:case SetPhase.Settling:return "Pot going down   /   Stand clear";
-                case SetPhase.Set:case SetPhase.Casting:case SetPhase.Recovering:return "Hold RMB  Throw the hook and pull in the buoy line";
-                case SetPhase.Feeding:return "Lead the line into the hauler from the rail";
+                case SetPhase.Ready:case SetPhase.Tilting:return "Hold LMB + RMB  Tip the pot";
+                case SetPhase.Rolling:case SetPhase.Released:case SetPhase.Sinking:case SetPhase.Settling:return "Stand clear, pot going down";
+                case SetPhase.Set:case SetPhase.Casting:return "Hold RMB  Hook the buoy line";
+                case SetPhase.Recovering:return "Hold RMB  Pull in the buoy line";
+                case SetPhase.Feeding:return "Lead the line into the hauler";
                 case SetPhase.Gate:return "Hauler gate closing";
                 case SetPhase.Power:case SetPhase.Hauling:return "Hold LMB  Haul";
-                default:return s.Pose.Seated?"Shut the table latch from the rail":
+                default:return s.Pose.Seated?"Shut the table latch":
                     s.Pose.LowerTick>=0?"Pot coming down on the table":
                     // The brake takes a new press. LMB still held from the haul does nothing.
-                    s.Winding && s.Pose.BrakeTick<0?"Let go of LMB, then hold it to brake":
-                    "Hold LMB  Brake     RMB  Pull the pot in     Release LMB  Lower";
+                    s.Winding && s.Pose.BrakeTick<0?"Let go first     Hold LMB  Brake":
+                    "Hold LMB  Brake     RMB  Pull in";
             }
         }
         // What the pot is doing, short enough for the readout at the top right. Rail tells the two people at the stations what to do.

@@ -28,7 +28,7 @@ namespace Minnow
         {
             optionsScroll=GUILayout.BeginScrollView(optionsScroll);
             hudScale=Slider("HUD scale",hudScale,.9f,1.24f);
-            contrast=Slider("Panel opacity",contrast,.72f,1);
+            contrast=Slider("Text outline",contrast,.72f,1);
             captions=GUILayout.Toggle(captions,"Caption game sounds");
             reducedFlashes=GUILayout.Toggle(reducedFlashes,"Reduced flashes · steady tow beacon");
             for(int i=0;i<levels.Length;i++)levels[i]=Slider(channels[i],levels[i],0,1);

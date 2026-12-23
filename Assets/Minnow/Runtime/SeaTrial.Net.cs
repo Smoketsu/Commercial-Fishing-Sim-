@@ -183,9 +183,9 @@ namespace Minnow
         {
             if(netNow.Epoch!=latest.Epoch || netNow.Tick==0 || self.Holding)return fallback;
             if(AtNetControl)
-                return CanHook ? "E  Hook marker    RMB  Brake    X  Stop" : "RMB  Brake    X  Stop    E  Leave";
+                return CanHook ? "E  Hook marker    RMB  Brake" : "RMB  Brake    E  Leave";
             if(!NetGear.Reach(self,false))return fallback;
-            if(netNow.Drive==NetDrive.Cut)return NetFishing ? "Net cut   /   Rigging the spare":"Net cut   /   Host F8 to reset";
+            if(netNow.Drive==NetDrive.Cut)return NetFishing ? "Net cut. Rigging the spare":"Net cut. Host can press F8";
             if(!NetGear.Reach(self,true))return string.IsNullOrEmpty(fallback) ? "Face the winch lever" : fallback;
             if(FishInHand>0)return fallback;
             if(CanHook && NetHandsFree(self))return "E  Hook marker";
@@ -202,7 +202,7 @@ namespace Minnow
             // Show the last reported motor state, clutch and link independently.
             bool alarm=stale || netNow.Relief!=0 || netNow.Load>3500 || netNow.Drive==NetDrive.Stopped;
             float width=Mathf.Min(362,w-32);
-            Tile(16,16,width,36,netNow.MotorLabel(stale),alarm?honey:seaGlass,DeckIcon.None,17);
+            Tile(16,16,width,36,netNow.MotorLabel(stale),alarm?honey:seaGlass,DeckIcon.Net,17);
             string owner=netNow.Owner==0 ? "Unattended" : Tagged(netNow.Owner," on winch",145);
             Tile(16,58,width,32,$"{owner}    {netNow.Length:F1} m    {netNow.Load*.001f:F1} kN",
                 seaGlass,DeckIcon.None,16);
