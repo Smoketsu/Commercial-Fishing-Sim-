@@ -133,23 +133,25 @@ namespace Minnow
         public static string Step(HaulState s,NetSight n)
         {
             bool alone=n.Crew<2;                            // Nobody else aboard, so only the autopilot can steer while this player hauls.
+            bool solo=alone || n.Living==1;                 // One player left to do both jobs. With a ghost aboard the autopilot won't steer either.
             bool steers=n.Job==NetJob.Skipper && !alone,winch=n.Job==NetJob.Winch; // Which of the two jobs this player has now. Alone, the next one is always on deck.
             if(s.Overboard)return "Get the swimmer aboard first";
             if(!s.Powered)return "No power to the winch";
             if(n.Held>0)return s.Room(n.HeldKind)>0?"Take the fish to the ice chest":"Throw them back at the open ice chest";
-            if(s.Phase>=HaulPhase.Pursing && s.Phase<=HaulPhase.Gathering && steers)
+            // A lone player who took the wheel back still has to stop the engine before leaving it for the winch.
+            if(s.Phase>=HaulPhase.Pursing && s.Phase<=HaulPhase.Gathering && (steers || n.Job==NetJob.Skipper && n.Throttle>.05f))
                 return n.Throttle>.05f?"Put the engine in neutral":"Stay still while the net comes in";
             string take=n.Drive==NetDrive.Stopped?"Reset the winch, left rear corner":"Take the winch, left rear corner";
             bool fits=s.Mackerel>0 && s.RoomMackerel>0 || s.Herring>0 && s.RoomHerring>0; // Some fish in the well still have a box to go in.
             const string wheel="Someone must take the wheel";
-            if(alone && (!n.Steered || n.Job==NetJob.Skipper) && (s.Phase==HaulPhase.Ready && !fits || s.Phase==HaulPhase.Setting && !n.Ready))
-                return "Alone? Draw a path on the chart (P)";
+            if(solo && (!alone || !n.Steered || n.Job==NetJob.Skipper) && (s.Phase==HaulPhase.Ready && !fits || s.Phase==HaulPhase.Setting && !n.Ready))
+                return alone?"Alone? Draw a path on the chart (P)":"Needs two: one steers, one hauls";
             switch(s.Phase)
             {
                 case HaulPhase.Spare:return $"Spare net ready in {(s.Spare+49)/50} s";
                 case HaulPhase.Ready:
                     if(steers)return "Pass the school on your left, 4 to 5 kn";
-                    if(winch)return n.Steered?Pay("Pay out beside the school"):wheel;
+                    if(winch && (n.Steered || !solo || !fits))return n.Steered?Pay("Pay out beside the school"):wheel;
                     return fits?"Ice the fish left in the well":!n.Steered?"Take the wheel":n.Manned?"Wait for the skipper to line up":take;
                 case HaulPhase.Setting:
                     if(n.Ready)return steers?"Stay still for the hook":winch?"E  Hook the net marker now":"Hook the marker at the winch";
@@ -202,6 +204,7 @@ namespace Minnow
         public int Held;         // Fish in this player's arms,
         public MarketFish HeldKind; // and their kind.
         public int Crew;         // Players aboard, this one included. The autopilot works only for one.
+        public int Living;       // Those of them who are not ghosts.
         public bool Steered;     // Someone has the wheel, or the autopilot steers.
         public bool Manned;      // Someone holds the winch.
         public bool Stuck;       // The winch button is still down from an earlier press, so holding it does nothing.
