@@ -1,8 +1,13 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
+using System.Text;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
+using Unity.Profiling;
+using Unity.Profiling.LowLevel.Unsafe;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
 using UnityEngine.SceneManagement;
@@ -61,6 +66,69 @@ namespace Minnow
                     File.WriteAllBytes(Path.Combine(folder,name+".png"),shot.EncodeToPNG());
                     Object.Destroy(shot);
                     Debug.Log("Picture: "+Path.Combine(folder,name+".png"));
+                }
+            }
+            finally{QualitySettings.vSyncCount=sync;trial.net.Shutdown();}
+        }
+
+        // Which part of the game takes the time on Low, lying still and under way. Only logs: a slow PC is no failure.
+        [UnityTest,Timeout(120000)]
+        public IEnumerator WhereTheTimeGoes()
+        {
+            if(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)
+                Assert.Ignore("This test requires a graphics device and HDRP.");
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            yield return null;
+            const BindingFlags hidden=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
+            var yaw=typeof(SeaTrial).GetField("yaw",hidden);     // Where the player looks, degrees.
+            var watch=(Watch)typeof(SeaTrial).GetField("sim",hidden).GetValue(trial); // The host's rules, which hold the throttle.
+            // Unity's own timers worth reading: whole threads and phases, and every script of the game.
+            var wanted=new Regex(@"Minnow|\[Invoke\]|Thread Frame Time|GPU Frame Time|PlayerLoop$|BehaviourUpdate$|GUI\.|RenderLoop|WaitFor|Physics\.(Simulate|Processing)|Cull|Water|GC\.Collect");
+            int sync=QualitySettings.vSyncCount;                 // Put back at the end.
+            try
+            {
+                QualitySettings.vSyncCount=0;
+                trial.HostTrial();
+                yield return new WaitForSecondsRealtime(4);
+                Assert.That(trial.net.IsHost,Is.True);
+                trial.UseGraphics(GraphicsLevel.Low,false);
+                foreach(var (name,throttle) in new[]{("lying still",0f),("under way",1f)})
+                {
+                    watch.Throttle=throttle;
+                    yield return new WaitForSecondsRealtime(throttle>0 ? 12:2); // Speed and a full wake take a while.
+                    var all=new List<ProfilerRecorderHandle>();  // Listed late, because a timer exists only after its first use.
+                    ProfilerRecorderHandle.GetAvailable(all);
+                    var timers=new List<(string name,ProfilerRecorder timer)>();
+                    foreach(var handle in all)
+                    {
+                        var about=ProfilerRecorderHandle.GetDescription(handle);
+                        if(about.UnitType!=ProfilerMarkerDataUnit.TimeNanoseconds || !wanted.IsMatch(about.Name))continue;
+                        var timer=new ProfilerRecorder(handle,1,ProfilerRecorderOptions.Default);
+                        timer.Start();timers.Add((about.Name,timer));
+                    }
+                    try
+                    {
+                        const int frames=300;
+                        var sum=new double[timers.Count];        // Nanoseconds over all frames.
+                        yield return null;                       // A timer's first value comes a frame later.
+                        float start=Time.realtimeSinceStartup;   // Seconds.
+                        int samples=trial.ocean.Samples+trial.ocean.DisplaySamples; // Water heights asked for so far.
+                        for(int f=0;f<frames;f++)
+                        {
+                            yaw.SetValue(trial,Mathf.Repeat((float)yaw.GetValue(trial)+120*Time.unscaledDeltaTime,360));
+                            yield return null;
+                            for(int i=0;i<sum.Length;i++)sum[i]+=timers[i].timer.LastValue;
+                        }
+                        float average=(Time.realtimeSinceStartup-start)*1000/frames; // Milliseconds a frame.
+                        samples=trial.ocean.Samples+trial.ocean.DisplaySamples-samples;
+                        // Timers sit inside each other, so the lines do not add up to the frame.
+                        var text=new StringBuilder($"Time {name}: {average:F2} ms a frame, {samples/(float)frames:F1} water heights a frame\n");
+                        foreach(int i in Enumerable.Range(0,sum.Length).OrderByDescending(i=>sum[i]).Take(45))
+                            text.AppendLine($"{sum[i]/frames/1e6:F3} ms  {timers[i].name}");
+                        Debug.Log(text);
+                    }
+                    finally{foreach(var (_,timer) in timers)timer.Dispose();}
                 }
             }
             finally{QualitySettings.vSyncCount=sync;trial.net.Shutdown();}
