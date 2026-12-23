@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using static System.MathF;
 using V=System.Numerics.Vector3;
 using V2=System.Numerics.Vector2;
@@ -57,13 +58,17 @@ namespace Minnow
         readonly bool across;           // The plating lies across the boat, as the stern does, so its frames are spaced sideways.
         readonly int seed;              // Same hit, same crumple, on every computer.
 
+        // Half the processor cores, so that the game keeps running smoothly beside this work.
+        public static readonly ParallelOptions Cores=new ParallelOptions{MaxDegreeOfParallelism=Math.Max(1,Environment.ProcessorCount/2)};
+
         // Dents every skin with all hits. Each dent finds its plate on the undamaged hull: a bent one is cut too fine to
         // tell plating from trim, and lies deeper than the thing that struck it.
         public static List<HullDent> Bend(IEnumerable<HullHit> hits,IReadOnlyCollection<HullSkin> skins)
         {
             var dents=new List<HullDent>();
             foreach(var hit in hits)dents.Add(new HullDent(hit,skins));
-            foreach(var s in skins)Apply(dents,s);
+            Parallel.ForEach(skins,Cores,s=>{foreach(var dent in dents)dent.Refine(s);});
+            foreach(var s in skins)Press(dents,s);
             return dents;
         }
 
@@ -163,18 +168,22 @@ namespace Minnow
         public static void Apply(IReadOnlyList<HullDent> dents,HullSkin s)
         {
             foreach(var dent in dents)dent.Refine(s);
+            Press(dents,s);
+        }
+        static void Press(IReadOnlyList<HullDent> dents,HullSkin s)
+        {
             const float d=.01f; // Metres between the two places that give a slope.
             // How the space around p is stretched along one axis. step: that axis, d long.
             V Stretch(V p,V step)=>(step*2+Move(dents,p+step)-Move(dents,p-step))/(2*d);
-            for(int i=0;i<s.Points.Count;i++)
+            Parallel.For(0,s.Points.Count,Cores,i=>
             {
                 V p=s.Points[i],move=Move(dents,p),n=s.Normals[i]; // Where the corner was, how far it goes, and the way it faces.
-                if(move==V.Zero)continue;
+                if(move==V.Zero)return;
                 V x=Stretch(p,V.UnitX*d),y=Stretch(p,V.UnitY*d),z=Stretch(p,V.UnitZ*d);
                 n=V.Cross(y,z)*n.X+V.Cross(z,x)*n.Y+V.Cross(x,y)*n.Z; // The face turns with the plating. Hard corners stay hard.
                 if(n.LengthSquared()>1e-8f)s.Normals[i]=V.Normalize(n);
                 s.Points[i]=p+move;
-            }
+            });
         }
         // How far all dents together move a place on the undamaged hull, deck metres. Each one adds only what is missing in its own
         // direction. So on one side the deepest dent counts, not their sum, and round a corner both do.
