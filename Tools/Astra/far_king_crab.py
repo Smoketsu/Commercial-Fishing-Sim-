@@ -164,11 +164,11 @@ for name, source, alpha in (("Colour", "Colour", False), ("Mask", "Mask", False)
     baked.colorspace_settings.name = "sRGB" if name == "Colour" else "Non-Color"
     target.image = baked
     bpy.ops.object.bake(type="NORMAL" if name == "Normal" else "EMIT", use_selected_to_active=True,
-                        cage_extrusion=.0025 if SQUID else .005, max_ray_distance=.007 if SQUID else .014, margin=8)
+                        cage_extrusion=.0035 if SQUID else .005, max_ray_distance=.009 if SQUID else .014, margin=8)
     pixels = np.empty(SIZE * SIZE * 4, np.float32)
     baked.pixels.foreach_get(pixels)
     maps[name] = pixels.reshape(SIZE, SIZE, 4)
-hit = maps["Smooth"][..., 0] > .23                            # where pieces meet, some rays find nothing: fill from beside
+hit = (maps["Smooth"][..., 0] > .23) & ((not SQUID) | (maps["Colour"][..., :3].sum(2) > .06))                            # where pieces meet, some rays find nothing: fill from beside
 for _ in range(80):
     count = sum(np.roll(hit, st, ax) for st, ax in ((1, 0), (-1, 0), (1, 1), (-1, 1)))
     fill = ~hit & (count > 0)
