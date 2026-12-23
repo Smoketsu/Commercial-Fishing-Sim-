@@ -142,6 +142,46 @@ namespace Minnow
                 finally{Deck.Use(Boat.TinMinnow);}
             }
         }
+        // A short path to one side ends at its last point, not beside it, and a point she can't turn to never makes her circle.
+        static void PathToTheSide()
+        {
+            foreach(Boat boat in new[]{Boat.TinMinnow,Boat.BlueHeron,Boat.Northbound})
+            foreach(int side in new[]{-1,1})
+            foreach(int size in new[]{1,2,6,12}) // Length of the path in tens of metres.
+            {
+                try
+                {
+                    Deck.Use(boat);
+                    var b=new PathBoat(At(500,300));V to=At(500+side*size*10,300); // The path goes straight out to the side.
+                    string why=b.Draw(true,to);Check(why==null,boat+" starts: "+why);
+                    float turned=0,was=b.Hull.Heading; // Degrees turned in all.
+                    for(int i=0;i<15000 && b.W.Path!=null;i++){b.Step();turned+=Danger.Delta(b.Hull.Heading,was);was=b.Hull.Heading;}
+                    float end=Inlet.Range(b.Hull.Origin,to);string note=$"{boat} {side*size*10} m: {b.W.PathOver} end {end:F1} m, turned {turned:F0}, {b.Tick/50} s";
+                    Check(b.W.PathOver==PathEnd.Arrived && MathF.Abs(turned)<300,note);
+                    // She can turn onto the longer ones. A point inside her turning circle stays out of reach.
+                    if(size>=Deck.Pick(6,6,12))Check(end<Deck.Pick(4,5,9),note);
+                }
+                finally{Deck.Use(Boat.TinMinnow);}
+            }
+        }
+        // Too little net for a ring at the end of the path: she waits with the winch stopped and goes on when it pays out again.
+        static void PathShortNet()
+        {
+            var b=new PathBoat(At(500,250),0,true);
+            Check(b.Draw(false,At(500,300))==null,"start");
+            b.Keys.Panel=0;b.W.Crew[0].Board(NetDrill.Feet);
+            while(b.Hull.Origin.Z<275)b.Step();
+            var rig=b.W.NetRig;
+            b.Script=new NetCrew();                  // Pays out.
+            for(int i=0;i<4000 && rig.Length<20;i++)b.Step();
+            b.Script=null;                           // Lets go of the lever, which brakes the winch.
+            b.Step(3000);Check(rig.Drive!=NetDrive.Paying,"winch stopped");var path=b.W.Path;V here=b.Hull.Origin;
+            Check(path!=null && path.Waiting && Harbor.Speed(b.Hull)<1 && path.Status(rig).Contains("more net"),$"waits: {path?.Waiting} {Harbor.Speed(b.Hull):F1} kn, net {rig.Length:F0} m");
+            b.Step(1500);Check(Inlet.Range(here,b.Hull.Origin)<6,"stays there");
+            b.Script=new NetCrew();
+            for(int i=0;i<9000 && !path.Returning;i++)b.Step();
+            Check(path.Returning && rig.Length>=rig.Shortest,"goes on when the net pays out");
+        }
         // Only alone, only with clear water, and the player can always take over.
         static void PathRules()
         {
@@ -165,12 +205,21 @@ namespace Minnow
             b.Step(200);b.Keys.Panel=0;b.W.Crew[0].Board(Deck.Pilot);b.W.Act(0,ActionKey.Use,b.Hull);b.Step(50);
             float lever=b.W.Throttle; // Before the player touches anything.
             Check(b.W.Pilot==1 && b.W.Path!=null && lever>.2f,"sitting down changes nothing");
-            b.Keys.X=1;b.Step();Check(b.W.PathOver==PathEnd.Helm && MathF.Abs(b.W.Throttle-lever)<.05f,"wheel");b.Keys.X=0;
+            b.W.Rudder=.5f;b.Keys.X=1;b.Step();Check(b.W.PathOver==PathEnd.Helm && MathF.Abs(b.W.Throttle-lever)<.05f && b.W.Rudder>.4f,"wheel");b.Keys.X=0;
             // Leaving the boat stops the engine, so she waits for the swimmer.
             b.Table();b.W.Pilot=0;b.Step();Check(b.Draw(true,far)==null,"again");b.Step(200);
             b.Keys.Panel=0;b.W.Crew[0].Mode=Mode.Swim;b.W.Crew[0].Pos=b.Hull.World(new V(6,-1,0));b.Step();
             Check(b.W.PathOver==PathEnd.Overboard && b.W.Throttle==0,"overboard");
-            b.Table();b.Step();Check(b.Draw(true,far)==null,"back aboard");b.W.Reset();Check(b.W.Path==null,"new trip");
+            b.Table();b.Step();Check(b.Draw(true,far)==null,"back aboard");
+            foreach(var act in new[]{ActionKey.Respawn,ActionKey.Overboard})
+            {
+                b.Step(200);b.W.Act(0,act,b.Hull);Check(b.W.PathOver==PathEnd.Overboard && b.W.Path==null && b.W.Throttle==0,act+" ends it");
+                b.Table();b.Step();Check(b.Draw(true,far)==null,"after "+act);
+            }
+            // Letting go of the helm leaves her on the path.
+            b.Step(200);b.Keys.Panel=0;b.W.Crew[0].Board(Deck.Pilot);b.W.Act(0,ActionKey.Use,b.Hull);b.Step();lever=b.W.Throttle;
+            b.W.Act(0,ActionKey.Use,b.Hull);Check(b.W.Pilot==0 && b.W.Path!=null && b.W.Throttle==lever,"left the helm");
+            b.W.Reset();Check(b.W.Path==null,"new trip");
             foreach(PathEnd end in Enum.GetValues(typeof(PathEnd)))Check(end==PathEnd.None==(Autopilot.Words(end)==null),"words "+end);
         }
         // Round the point below Lamp Run in Gull Inlet, and blown toward the shore.

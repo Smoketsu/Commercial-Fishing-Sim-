@@ -129,9 +129,9 @@ namespace Minnow
                 case ChartTool.Clear when !look:Ask(Plot.Clear);break;
                 case ChartTool.Mark when !look:Ask(Plot.Mark);break;
                 case ChartTool.Meet when !look:Ask(Plot.Lead);break;
-                case ChartTool.Path when !look:
+                case ChartTool.Path when !look && CanDraw:
                     if(sim.Path!=null)sim.DropPath(PathEnd.Stopped);
-                    else {chart.Drawing=!chart.Drawing && CanDraw;chart.Notice=null;}
+                    else {chart.Drawing=!chart.Drawing;chart.Notice=null;}
                     chart.Pen.Clear();movingNode=-1;break;
                 case ChartTool.Speed when !look && CanDraw:
                     chart.Quick=!chart.Quick;if(sim.Path!=null)sim.Path.Fast=chart.Quick;break;
@@ -144,7 +144,7 @@ namespace Minnow
         // Draws while the left button is down, and sets off when it is let go. over: the mouse is on the map. x, y: chart pixel.
         void DrawPath(Mouse m,bool over,float x,float y)
         {
-            if(m.rightButton.wasPressedThisFrame){chart.Drawing=false;chart.Pen.Clear();refreshChart=0;return;}
+            if(m.rightButton.wasPressedThisFrame){chart.Drawing=false;chart.Pen.Clear();movingNode=-1;refreshChart=0;return;}
             if(m.leftButton.wasPressedThisFrame && over){movingNode=-4;chart.Pen.Clear();}
             if(movingNode!=-4)return;
             if(m.leftButton.isPressed)
