@@ -27,7 +27,7 @@ namespace Minnow
             var root=trial.view.hull.Find("Squid gear");
             Assert.That(root,Is.Not.Null);
             Assert.That(root.GetComponentsInChildren<Collider>(true),Is.Empty);
-            foreach(string name in new[]{"SquidLamp","SquidBasket","SquidJig"}) // Models put aboard when the gear is fitted.
+            foreach(string name in new[]{"SquidLamp","SquidBasket","SquidJig","JigReel","Drum"}) // Models put aboard when the gear is fitted.
                 Assert.That(System.Array.Exists(root.GetComponentsInChildren<Transform>(true),t=>t.name==name),Is.True,name);
             foreach(var rod in trial.view.fish.rods)Assert.That(rod.grip.gameObject.activeSelf,Is.False,"rods ashore");
             Assert.That(trial.LatestSquid.Near,Is.True,"starts over squid");
