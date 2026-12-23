@@ -149,14 +149,19 @@ namespace Minnow
                     if(high<0)continue;
                     var speed=turn*new Vector3(side*(.5f+1.5f*Chance(n,3))*edge,0,0)-v*(.25f+.4f*Chance(n,4)); // Seen from the board, which leaves it behind.
                     var p=board+turn*new Vector3(side*(down?.25f:.37f),0,-.5f+.8f*Chance(n,5))+speed*age+Vector3.up*(high-(down?0:.06f));
-                    float far=(p-eyes.transform.position).magnitude;
-                    float r=Mathf.Min(far*.006f,.005f+.012f*Chance(n,6))*(1-t)*Mathf.Clamp01(t*12)*Mathf.Clamp01((far-.3f)*3); // Never a big blot near the eyes.
-                    if(r<.0004f)continue;
-                    var along=(speed+Vector3.up*(up-9.81f*age)).normalized;
-                    var across=Vector3.Cross(along,Mathf.Abs(along.y)>.9f?Vector3.right:Vector3.up).normalized;
-                    spray.Drop(p,across*r,Vector3.Cross(along,across)*r,along*(r*2.6f));
+                    FlyingDrop(p,speed+Vector3.up*(up-9.81f*age),(.005f+.012f*Chance(n,6))*(1-t)*Mathf.Clamp01(t*12));
                 }
             }
+        }
+        // One drop at p, world metres, drawn out along its speed v. r: its radius in metres.
+        void FlyingDrop(Vector3 p,Vector3 v,float r)
+        {
+            float far=(p-eyes.transform.position).magnitude;
+            r=Mathf.Min(far*.006f,r)*Mathf.Clamp01((far-.3f)*3); // Never a big blot near the eyes.
+            if(r<.0004f)return;
+            var along=v.normalized;
+            var across=Vector3.Cross(along,Mathf.Abs(along.y)>.9f?Vector3.right:Vector3.up).normalized;
+            spray.Drop(p,across*r,Vector3.Cross(along,across)*r,along*(r*2.6f));
         }
         // The same number from 0 to 1 every time for drop n and use k.
         static float Chance(int n,int k)=>Mathf.Repeat(Mathf.Sin(n*12.9898f+k*78.233f)*43758.547f,1);
