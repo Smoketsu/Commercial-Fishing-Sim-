@@ -25,6 +25,8 @@ namespace Minnow
         static Task<List<Shard>> drawing; // The shapes being worked out on another thread. Null until asked for, and again once a coast has them.
         Task<List<Shard>> shapes;        // The same, once this coast has taken them. Null again when they are all built.
         IEnumerator<bool> steps;         // Builds one mesh or wall for each step.
+        bool built;                      // All steps are done.
+        public static bool Ready=>ready && ready.built; // The coast is complete, so sailing there does not wait for it.
         // Starts working the shapes out, which needs no textures. Safe to call again.
         public static void Prepare(){if(!ready)drawing??=Task.Run(Draw);}
         // Drops whatever was made ready or shown, so that the next game starts afresh.
@@ -43,8 +45,11 @@ namespace Minnow
         public static SoundingView Visit(Material[] surfaces)
         {
             Prepare(surfaces);var view=ready;
-            while(view.Next()){} // Waits here if nobody asked early enough.
+            float from=Time.realtimeSinceStartup;int left=0; // When the wait began, seconds, and the steps nobody had done yet.
+            while(view.Next())left++; // Waits here if nobody asked early enough.
+            float done=Time.realtimeSinceStartup;            // When the coast was complete, seconds.
             view.under.gameObject.SetActive(true);
+            if(Debug.isDebugBuild)Debug.Log($"[SOUNDING] {left} steps left at arrival took {done-from:0.00} s, showing the coast {Time.realtimeSinceStartup-done:0.00} s");
             return view;
         }
         void Begin(Material[] surfaces)
@@ -67,7 +72,7 @@ namespace Minnow
         // Does the next step. False when the coast is complete. After an error nothing stays behind, and the next visit tries again.
         bool Next()
         {
-            try{return steps.MoveNext();}
+            try{return !(built=!steps.MoveNext());}
             catch{Forget();throw;}
         }
         // Runs on another thread, so it touches no Unity objects.
