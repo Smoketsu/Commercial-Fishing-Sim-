@@ -161,6 +161,12 @@ namespace Minnow
             foreach(var thing in made)Object.Destroy(thing);
             made.Clear();
         }
-        public void Dispose()=>Restore();
+        public void Dispose()
+        {
+            Restore();
+            // Nobody waits for a job that still runs, but its failure must reach the log.
+            job?.ContinueWith(t=>Debug.LogException(t.Exception),TaskContinuationOptions.OnlyOnFaulted);
+            job=null;
+        }
     }
 }
