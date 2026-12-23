@@ -94,7 +94,11 @@ namespace Minnow.Editor
                 }
                 B(ochre,end-.06f,Quayside.Landing+.004f,mid,.1f,.012f,fore-aft);   // Painted edge over the water.
                 B(ochre,(end-11.4f)/2,Quayside.Landing+.004f,aft+.06f,end+11.4f,.012f,.1f);
-                if(boat==Minnow.Boat.BlueHeron)Steps(Quayside.Moored(boat)-Harbor.Berth+Y*HeronHull.Float);
+                if(boat==Minnow.Boat.BlueHeron)
+                {
+                    Begin("Steps • Blue Heron",default,InletMotion.Gangway,(int)boat,dock,200);
+                    Steps(Quayside.Moored(boat)-Harbor.Berth+Y*HeronHull.Float);
+                }
             }
 
             // Platform and steps to the Blue Heron on display off the quay's south end.
@@ -108,6 +112,7 @@ namespace Minnow.Editor
                 Pole(wood,P((left+right)/2+s*(wide/2-.3f),-1.6f,back+.2f),P((left+right)/2+s*(wide/2-.3f),Quayside.Landing-.05f,back+.2f),.12f,8);
                 B(ochre,s<0?left+.06f:right-.06f,Quayside.Landing+.004f,(back+front)/2,.1f,.012f,front-back);
             }
+            Begin("Steps • Display",default,InletMotion.Gangway,3,dock,200);
             shift=Quayside.Display.Origin-Harbor.Berth;angle=PI;   // She points south.
             Steps(default);
         }

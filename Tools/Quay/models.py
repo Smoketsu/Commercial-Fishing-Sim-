@@ -1,0 +1,1002 @@
+# Every model on the Gull Inlet quay, one function each. The comment beside a name says where its origin is.
+# InletArt.Quay.cs places them. Sizes agree with Quayside.Props, which holds the solid blocks people walk into.
+
+DECK = dict(light=0xb0a28d, dark=0x5b4d40)                   # planks bleached by sun and salt
+PILE = dict(light=0x85735f, dark=0x37291f)                   # tarred piles and wales
+TEAL, OCHRE, WHITE, RED = 0x2b7a76, 0xdf982f, 0xe9e2cf, 0xb23a2a
+DARK = 0x173c43                                              # sign boards
+
+
+def planks(seed):
+    """3.4 m of decking, 4.98 m wide. Origin: middle of the bay at the water, so tops are at .702."""
+    rng = random.Random(seed)
+    face, joist, nail = wood("x", **DECK), wood("z", **PILE), steel(None, .9, .8)
+    pitch = 3.4 / 14
+    for i in range(14):
+        z = -1.7 + pitch * (i + .5)
+        lift = rng.uniform(-.0045, .002)                     # boards cup and settle a little
+        parts = [(-2.49, 2.49)]
+        if i % 4 == seed % 4:                                # a butt joint over a joist
+            cut = rng.choice((-1.24, 0, 1.24))
+            parts = [(-2.49, cut - .003), (cut + .003, 2.49)]
+        for a, b in parts:
+            trim = rng.uniform(0, .012)
+            box(face, (a + b) / 2, .674 + lift, z, b - a - trim, .052, pitch - rng.uniform(.007, .014), .005,
+                (rng.uniform(-.1, .1), "x"))
+        for x in (-2.42, -1.24, 0, 1.24, 2.42):
+            for s in (-.06, .06):
+                turned(nail, (x + rng.uniform(-.012, .012), .7 + lift, z + s), [(.0085, 0), (.007, .0016)], 6)
+    for x in (-1.24, 0, 1.24):
+        box(joist, x, .54, 0, .14, .21, 3.4, 0)
+
+
+def QuayDeckA():
+    planks(3)
+
+
+def QuayDeckB():
+    planks(10)
+
+
+def QuayFace():
+    """2.51 m of the quay's timber face. Origin: post line at the water, sea to +x."""
+    rng = random.Random(5)
+    timber, pile, iron = wood("z", wet=.12, **PILE), wood("y", wet=.12, **PILE), steel(None, .9, .8)
+    rod(pile, (0, -1.6, 0), (0, .62, 0), .2, .192, 14)
+    for y, h, x in ((.545, .235, .235), (.285, .225, .245), (.02, .215, .235)):
+        box(timber, x, y, 0, .105, h, 2.5, .012)
+        for s in (-1, 1):
+            bolt(iron, x + .052, y + rng.uniform(-.02, .02), s * 1.13)
+            bolt(iron, x + .052, y + rng.uniform(-.02, .02), s * .1)
+    for i in range(9):                                       # sheet timbers behind the wales close off the dark under the deck
+        box(pile, .1, -.35, -1.11 + i * .2775, .06, 1.95, .262, .006)
+    box(timber, .06, .655, 0, .42, .06, 2.5, .01)            # cap plank at the deck's edge
+
+
+def QuayPost():
+    """Mooring post above the deck with rope round it. Origin: its middle at deck height. Solid: .4 x .7 x .4."""
+    pile, iron = wood("y", **PILE), steel(None, .8, .9)
+    turned(pile, (0, -.03, 0), [(.2, 0), (.203, .3), (.2, .6), (.185, .688), (.17, .705), (.04, .712), (0, .712)], 18)
+    turned(iron, (0, .53, 0), [(.2, 0), (.209, .002), (.209, .05), (.2, .052)], 18)
+    bolt(iron, .207, .555, 0, .016)
+    line = cord(0xc7ab78)
+    ring(line, (0, .2, 0), .222, .021, rise=.043, turns=4.6, n=22, m=6, wobble=.003)
+    tube(line, [(-.09, .41, .205), (-.02, .36, .235), (.07, .27, .243), (.12, .14, .23), (.15, .03, .25), (.21, .022, .31),
+                (.18, .022, .42), (.05, .022, .45), (-.04, .022, .38)], .021, 6)
+
+
+def QuayTyre():
+    """Truck tyre hung on chains as a fender. Origin: middle of the tyre, quay face to -x."""
+    rubber, iron = plain(0x24262a, .82, 60, .001, .6), steel(None, .8, .9)
+    profile = [(.29, -.075), (.255, -.09), (.25, -.105), (.3, -.125), (.42, -.135), (.475, -.115), (.495, -.085), (.497, 0),
+               (.495, .085), (.475, .115), (.42, .135), (.3, .125), (.25, .105), (.255, .09), (.29, .075)]
+    turned(rubber, (.135, 0, 0), profile, 40, "x")
+    for i in range(40):                                      # tread blocks
+        t = (i + .5) * math.tau / 40
+        for s in (-1, 1):
+            box(rubber, .135 + s * .062, .502 * math.cos(t), .502 * math.sin(t), .085, .024, .054, .004,
+                (math.degrees(t), "x"))
+    for s in (-1, 1):
+        top = (.02, .55, s * .3)
+        for i in range(9):                                   # chain links, turned a quarter each
+            f = i / 8
+            c = (top[0] + .1 * f, top[1] + (.36 - top[1]) * f, top[2] + (s * .2 - top[2]) * f)
+            a, b = (.013, .03) if i % 2 else (.004, .03)
+            pts = [(c[0] + a * math.cos(q * math.tau / 8) * (1 if i % 2 else 0), c[1] + b * math.sin(q * math.tau / 8) * 1.25,
+                    c[2] + (0 if i % 2 else .016 * math.cos(q * math.tau / 8))) for q in range(8)]
+            tube(iron, pts, .0055, 5, True)
+        box(iron, .01, .56, s * .3, .02, .09, .07, .004)
+
+
+def QuayFender():
+    """Rubber D-fender on a timber backing. Origin: quay face at mid height. .28 deep, 1.28 high, .45 wide."""
+    rubber, back, iron = plain(0x2a2c2f, .78, 50, .0012, .6), wood("y", wet=-.1, **PILE), steel(None, .8, .9)
+    box(back, .035, 0, 0, .07, 1.28, .45, .012)
+    n, pts, faces = 12, [], []
+    outline = [(.07, -.17), (.13, -.17)] + [(.13 + .13 * math.cos(q), .17 * math.sin(q)) for q in
+                                            [(-90 + 180 * i / 8) * math.pi / 180 for i in range(1, 8)]] + [(.13, .17), (.07, .17)]
+    for y in (-.6, -.58, .58, .6):
+        k = .93 if abs(y) == .6 else 1
+        pts += [at(.07 + (x - .07) * k, y, z * k) for x, z in outline]
+    m = len(outline)
+    for j in range(3):
+        faces += [(j * m + i, j * m + (i + 1) % m, j * m + m + (i + 1) % m, j * m + m + i) for i in range(m)]
+    faces += [tuple(range(m)), tuple(range(3 * m, 4 * m))]
+    d = mesh("fender", pts, faces, rubber, True)
+    d.data.set_sharp_from_angle(angle=math.radians(38))
+    for y in (-.42, 0, .42):
+        box(iron, .085, y, 0, .024, .055, .43, .005)
+        for s in (-1, 1):
+            bolt(iron, .095, y, s * .195, .017)
+
+
+def QuayBollard():
+    """Cast iron bollard with a mooring line made fast. Origin: deck height under its middle."""
+    iron, bare = steel(0x33383a, .5, .7, rough=.5), steel(None, .8, .9)
+    cap = steel(0xd9a22e, .55, .7, name="bollard cap")
+    box(iron, 0, .018, 0, .44, .036, .44, .008)
+    for i in (-1, 1):
+        for k in (-1, 1):
+            turned(bare, (i * .17, .034, k * .17), [(.03, 0), (.03, .008), (.022, .009), (.022, .028), (.016, .031)], 6, "y", False)
+    turned(iron, (0, .03, 0), [(.17, 0), (.15, .02), (.125, .06), (.112, .16), (.112, .28), (.122, .34), (.15, .385)], 24)
+    turned(cap, (0, .41, 0), [(.15, 0), (.19, .012), (.198, .04), (.185, .07), (.14, .092), (.07, .104), (0, .106)], 24)
+    line = cord(0xd6cbb0)
+    ring(line, (0, .1, 0), .148, .024, rise=.05, turns=3.7, n=20, m=7, wobble=.004)
+    tube(line, [(-.1, .29, .115), (.03, .28, .155), (.12, .23, .14), (.2, .12, .11), (.27, .045, .1), (.4, .02, .12)], .024, 7)
+
+
+# ---------------------------------------------------------------- pack house. Origin of every wall: its middle, floor level, sea to +x.
+
+LOW, WIDE, EAVE, RISE = 2.7, 9.3, 5.5, 9.3 * .31             # top of the lower wall, width, eaves, ridge above the eaves
+
+
+def shingles(tint, low, high, half, holes=(), seed=1, top=None):
+    """Cedar shingles from low to high. half: half width. holes: (z0, z1, y0, y1) left open. top: function z -> wall height there."""
+    rng, skin = random.Random(seed), wood("y", light=tint, dark=0x4b4136, rough=.88)
+    y = low
+    while y < high - .02:
+        z = -half - rng.uniform(0, .1)
+        while z < half:
+            w = rng.uniform(.13, .27)
+            a, b = max(z, -half) + .002, min(z + w, half) - .002
+            z += w
+            if b - a < .02:
+                continue
+            h = min(.235, high - y)
+            if top:
+                h = min(h, min(top(a), top(b)) - y)
+            if h < .03 or any(a < q[1] and b > q[0] and y < q[3] and y + h > q[2] for q in holes):
+                keep = [(a, min(b, q[0])) for q in holes if a < q[0] - .02 and y < q[3] and y + h > q[2] and b > q[0]] + \
+                       [(max(a, q[1]), b) for q in holes if b > q[1] + .02 and y < q[3] and y + h > q[2] and a < q[1]]
+                if h < .03 or not keep:
+                    continue
+                a, b = keep[0]
+            drop, thick = rng.uniform(-.012, .006), rng.uniform(.017, .024)
+            c = [(thick, y + drop, a), (thick, y + drop, b), (.004, y + h, b), (.004, y + h, a), (0, y + drop, a), (0, y + drop, b)]
+            mesh("shingle", [at(*q) for q in c], [(0, 1, 2, 3), (4, 5, 1, 0), (0, 3, 4), (1, 5, 2)], skin)
+        y += .2
+
+
+def boards(tint, low, high, half, holes=(), top=None):
+    """Upright boards with battens over the joints."""
+    skin = wood("y", light=tint, dark=0x55453a)
+    n = round(half * 2 / .186)
+    for i in range(n + 1):
+        z = -half + i * half * 2 / n
+        spans = [(low, min(high, top(z) if top else high))]
+        for q in holes:
+            if q[0] - .02 < z < q[1] + .02:
+                spans = [p for a, b in spans for p in ((a, min(b, q[2])), (max(a, q[3]), b)) if p[1] - p[0] > .03]
+        for a, b in spans:
+            box(skin, .024, (a + b) / 2, z, .022, b - a, .042, .004)
+            if i < n:
+                box(skin, .006, (a + b) / 2, z + half / n, .014, b - a, half * 2 / n - .006, 0)
+
+
+def window(y, z, wide=1.05, high=1.26, frame=WHITE, axis="x"):
+    """Four-pane sash with a sill, on the wall. y, z: middle."""
+    trim, sash = wood("z", paint=frame, worn=.42), wood("y", paint=frame, worn=.42)
+    box(glass(), .012, y, z, .012, high, wide, 0)
+    for s in (-1, 1):
+        box(sash, .035, y, z + s * (wide / 2 + .05), .07, high + .2, .11)
+        box(sash, .03, y, z + s * (wide / 2 - .02), .05, high, .045, .004)
+    box(trim, .035, y + high / 2 + .055, z, .075, .12, wide + .28)
+    box(trim, .055, y + high / 2 + .125, z, .12, .025, wide + .34, .004)
+    box(trim, .06, y - high / 2 - .03, z, .13, .05, wide + .32)
+    for q in (-high / 2 + .025, 0, high / 2 - .025):
+        box(trim, .03 if q else .038, y + q, z, .045, .045, wide, .004)
+    box(sash, .028, y, z, .032, high, .028, .003)
+
+
+def shedlow(style, tint, seed):
+    """Lower front of an outer shed: plank door under a small tin roof."""
+    door = (-.86, .86, 0, 2.47)
+    if style == "shingle":
+        shingles(tint, .0, LOW, WIDE / 2 - .16, [door], seed)
+    box(plain(0x2a241f, .9), -.04, LOW / 2, 0, .06, LOW, WIDE, 0)
+    corner, rail = wood("y", paint=WHITE, worn=.5), wood("z", paint=WHITE, worn=.5)
+    for s in (-1, 1):
+        box(corner, .02, LOW / 2, s * (WIDE / 2 - .08), .1, LOW, .17)
+        box(corner, .035, 1.2, s * .855, .09, 2.4, .14)
+    box(rail, .035, 2.46, 0, .1, .15, 1.95)
+    leaf = wood("y", paint=0x2f6d68, worn=.55)
+    for i in range(8):
+        box(leaf, .012, 1.2, -.686 + i * .196, .036, 2.36, .19, .005)
+    brace, iron = wood("z", paint=0x2f6d68, worn=.62), steel(None, .8, .9)
+    for y in (.35, 1.2, 2.05):
+        box(brace, .045, y, 0, .032, .16, 1.5)
+    for y, a in ((.78, 27), (1.63, -27)):
+        box(brace, .042, y, 0, .028, .12, 1.52, .006, (a, "x"))
+    for y in (.35, 2.05):
+        box(iron, .066, y, -.42, .008, .055, .62, .002)
+        for k in range(4):
+            bolt(iron, .069, y, -.67 + k * .17, .009, out=.006)
+        rod(iron, (.07, y - .06, -.77), (.07, y + .06, -.77), .016, n=8)
+    box(iron, .066, 1.12, .58, .008, .24, .06, .002)
+    tube(iron, [(.07, 1.04, .58), (.115, 1.06, .58), (.12, 1.12, .58), (.115, 1.18, .58), (.07, 1.2, .58)], .008, 6)
+    box(wood("z", **DECK), .13, .035, 0, .34, .06, 1.75)     # worn doorstep
+    canopy()
+
+
+def canopy():
+    """Small roof of corrugated steel on timber brackets over a shed door, 3.2 m wide and 1.85 m deep."""
+    tin, wood_, beam = steel(0x2f7f7a, .5, .9, name="tin"), wood("z", paint=WHITE, worn=.6), wood("x", paint=WHITE, worn=.6)
+    n, pts, faces = 84, [], []
+    for i in range(n + 1):
+        z = -1.6 + 3.2 * i / n
+        wave = .011 * math.cos(i * math.pi / 2)
+        pts += [at(.0, 2.715 + wave, z), at(1.88, 2.475 + wave, z)]
+    faces = [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(n)]
+    sheet = mesh("tin", pts, faces, tin, True)
+    thick = sheet.modifiers.new("t", "SOLIDIFY")
+    thick.thickness = .005
+    box(wood_, 1.8, 2.435, 0, .05, .09, 3.12)
+    for z in (-1.42, 0, 1.42):
+        box(beam, .92, 2.56, z, 1.8, .07, .06, .006, (-7.3, "z"))
+        if z:
+            box(beam, .55, 2.2, z, 1.2, .07, .06, .006, (38, "z"))
+
+
+def QuayWallSouth():
+    """Lower front of the south shed, brown shingles."""
+    shedlow("shingle", 0xa98d6e, 4)
+
+
+def QuayWallNorth():
+    """Lower front of the north shed, silver shingles."""
+    shedlow("shingle", 0xaaa595, 9)
+
+
+def QuayWallCold():
+    """Lower front of the cold store: a loading door 4.8 m wide, open to a lit lobby behind plastic strips.
+    The roller shutter is its own model, because the game raises it."""
+    hole = (-2.56, 2.56, -1, 9)
+    boards(0xa28a6b, 0, LOW, WIDE / 2 - .16, [hole])
+    for s in (-1, 1):
+        box(plain(0x2a241f, .9), -.04, LOW / 2, s * 3.62, .06, LOW, 2.04, 0)
+    corner = wood("y", paint=WHITE, worn=.5)
+    for s in (-1, 1):
+        box(corner, .02, LOW / 2, s * (WIDE / 2 - .08), .1, LOW, .17)
+        box(wood("y", light=0x6d5d4c, dark=0x33291f), -.05, LOW / 2, s * 4.74, .05, LOW, .3)   # closes the gap to the next shed
+
+
+def QuayDoor():
+    """Frame, lobby and strip curtain of the cold store's loading door. Origin as the walls. 5.1 wide, 3.9 high."""
+    frame, iron = steel(0x2b5556, .45, .8), steel(None, .8, .9)
+    panel, floor = plain(0xb9bcb2, .55, 30, .0006, .5), plain(0x77756c, .85, 20, .002, .4)
+    guard = steel(0xd9a22e, .6, .7, name="guard")
+    for s in (-1, 1):
+        box(frame, .33, 1.65, s * 2.47, .5, 3.3, .16, .012)                 # shutter guides
+        box(frame, .33, 1.65, s * 2.385, .09, 3.3, .02, .004)
+        box(panel, -.55, 1.7, s * 2.42, 1.5, 3.4, .06, 0)
+        turned(guard, (.86, 0, s * 2.44), [(.085, 0), (.085, .92), (.07, .975), (.03, .995), (0, 1)], 14)
+        turned(iron, (.86, 0, s * 2.44), [(.15, 0), (.15, .014), (.085, .016)], 14)
+    box(frame, .34, 3.52, 0, .56, .52, 5.1, .02)             # drum housing
+    for k in range(6):
+        box(frame, .625, 3.52, -2.3 + k * .92, .012, .47, .05, .004)
+        for y in (3.33, 3.71):
+            bolt(iron, .63, y, -2.3 + k * .92, .012, out=.01)
+    box(panel, -1.3, 1.7, 0, .06, 3.4, 4.9, 0)
+    box(panel, -.55, 3.42, 0, 1.5, .06, 4.9, 0)
+    box(floor, -.35, .015, 0, 1.9, .03, 4.9, 0)
+    strip = plain(0x5f7772, .25, 12, .0006, .35)
+    rng = random.Random(8)
+    for i in range(24):                                      # the curtain hangs well back, some strips pushed aside
+        z = -2.28 + i * .2
+        if i in (9, 10, 14):                                 # torn off long ago
+            continue
+        box(strip, -.35 + (i % 2) * .03, 1.75, z, .005, 3.3 - rng.uniform(0, .12), rng.uniform(.17, .21), 0, (rng.uniform(-2, 2), "z"))
+    rod(iron, (-.35, 3.38, -2.4), (-.35, 3.38, 2.4), .025)
+    for z in (-1.2, 1.2):                                    # tube lights in the lobby
+        box(plain(0xf2efe2, .4, 10, .0002, .1), .02, 3.36, z, .09, .05, 1.2, .012)
+
+
+def QuayShutter():
+    """Roller shutter, 4.8 m wide and 3.23 m high. Origin: bottom middle, sea to +x."""
+    slat, iron = steel(None, .35, .7, True), steel(None, .8, .9)
+    pts, faces, n = [], [], 34
+    for i in range(n):
+        y = i * 3.23 / n
+        for x, h in ((.02, 0), (.05, .018), (.055, .05), (.05, .078), (.02, .092)):
+            pts += [at(x, y + h, -2.4), at(x, y + h, 2.4)]
+    for i in range(n * 5 - 1):
+        faces.append((2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2))
+    sheet = mesh("shutter", pts, faces, slat, True)
+    sheet.data.set_sharp_from_angle(angle=math.radians(50))
+    box(slat, .0, 1.61, 0, .02, 3.23, 4.8, 0)
+    box(steel(0xd9a22e, .6, .7, name="guard"), .045, .05, 0, .07, .1, 4.8, .008)
+    for s in (-1, 1):
+        tube(iron, [(.08, .13, s * .7 - .09), (.12, .13, s * .7 - .07), (.12, .13, s * .7 + .07), (.08, .13, s * .7 + .09)], .01, 6)
+
+
+def gable(z):
+    """Height of the wall top under the roof, above the floor."""
+    return EAVE + RISE * (1 - abs(z) / (WIDE / 2))
+
+
+def shedhigh(style, tint, seed):
+    """Upper front with two windows, white rakes and a hoist beam or vent in the gable."""
+    wins = [(s * WIDE * .26 - .66, s * WIDE * .26 + .66, 2.7, 4.32) for s in (-1, 1)] if style == "shingle" else [(-2.5, 2.5, 0, 3.4)]
+    top = lambda z: gable(z) - .02
+    if style == "shingle":
+        shingles(tint, LOW, EAVE + RISE, WIDE / 2 - .16, wins, seed, top)
+    else:
+        boards(tint, LOW, EAVE + RISE, WIDE / 2 - .16, wins, top)
+    back = [at(-.02, LOW, -WIDE / 2), at(-.02, LOW, WIDE / 2), at(-.02, EAVE, WIDE / 2), at(-.02, EAVE + RISE, 0), at(-.02, EAVE, -WIDE / 2)]
+    if style != "shingle":                                   # leave the door opening
+        back[1:1] = [at(-.02, *q) for q in ((LOW, -2.5), (3.4, -2.5), (3.4, 2.5), (LOW, 2.5))]
+    mesh("back", back, [tuple(range(len(back)))], plain(0x2a241f, .9))
+    for q in wins if style == "shingle" else ():             # the cold store has its loading door there instead
+        window(3.52, (q[0] + q[1]) / 2)
+    corner = wood("y", paint=WHITE, worn=.5)
+    slope = math.degrees(math.atan2(RISE, WIDE / 2))
+    for s in (-1, 1):
+        box(corner, .02, (LOW + EAVE) / 2, s * (WIDE / 2 - .08), .1, EAVE - LOW, .17)
+        long_ = math.hypot(WIDE / 2 + .2, RISE * (WIDE / 2 + .2) / (WIDE / 2))
+        mid = (EAVE + RISE - RISE * (WIDE / 2 + .2) / WIDE - .04, s * (WIDE / 2 + .2) / 2)
+        box(wood("z", paint=WHITE, worn=.45), .28, mid[0], mid[1], .045, .24, long_, .008, (s * slope, "x"))
+        box(wood("z", light=0x8d7c66, dark=0x4a3c30), .13, mid[0] + .06, mid[1], .27, .03, long_, 0, (s * slope, "x"))
+    if style == "shingle":                                   # louvred vent
+        box(corner, .04, 6.95, 0, .06, .95, .9)
+        for i in range(7):
+            box(wood("z", paint=WHITE, worn=.6), .075, 6.6 + i * .115, 0, .06, .02, .74, .004, (-38, "z"))
+
+
+def QuayGableSouth():
+    """Upper front of the south shed."""
+    shedhigh("shingle", 0xa98d6e, 14)
+
+
+def QuayGableNorth():
+    """Upper front of the north shed."""
+    shedhigh("shingle", 0xaaa595, 19)
+
+
+def QuayGableCold():
+    """Upper front of the cold store."""
+    shedhigh("board", 0xa28a6b, 24)
+    for s in (-1, 1):
+        box(wood("y", light=0x6d5d4c, dark=0x33291f), -.05, (LOW + EAVE) / 2 + .1, s * 4.74, .05, EAVE - LOW + .2, .3)   # closes the gap to the next shed
+
+
+def QuayRoof():
+    """Standing-seam roof of one shed, 12 m deep. Origin: middle of the front wall at floor level."""
+    tin = steel(0x2f7f7a, .42, 1.0, name="roof")
+    flue, cap = steel(None, .5, .9, True), steel(None, .8, .9)
+    slope = math.degrees(math.atan2(RISE, WIDE / 2))
+    reach = WIDE / 2 + .28
+    fall = RISE * reach / (WIDE / 2)
+    long_, x = math.hypot(reach, fall), -5.75
+    for s in (-1, 1):
+        box(tin, x, EAVE + RISE - fall / 2 + .09, s * reach / 2, 12.04, .05, long_, .01, (s * slope, "x"))
+        for i in range(28):
+            box(tin, x - 5.99 + i * .4437, EAVE + RISE - fall / 2 + .125, s * reach / 2, .03, .05, long_, 0, (s * slope, "x"))
+        rod(steel(None, .5, .9, True), (.28, EAVE - .22, s * (WIDE / 2 + .3)), (-11.7, EAVE - .22, s * (WIDE / 2 + .3)), .06, n=8)
+    for s in (-1, 1):
+        box(tin, x, EAVE + RISE + .115, s * .12, 12.06, .03, .28, .005, (s * slope, "x"))
+    y = EAVE + RISE
+    turned(flue, (-8.7, y - .5, 1), [(.24, 0), (.24, 1.45), (.27, 1.46), (.27, 1.5), (.2, 1.52)], 16)
+    turned(flue, (-8.7, y + 1.12, 1), [(.4, 0), (.38, .05), (.1, .22), (0, .24)], 16)
+    for i in range(3):
+        t = i * math.tau / 3
+        rod(cap, (-8.7 + .22 * math.cos(t), y + .9, 1 + .22 * math.sin(t)), (-8.7 + .3 * math.cos(t), y + 1.14, 1 + .3 * math.sin(t)), .012, n=5)
+
+
+def QuaySide():
+    """End wall of the pack house, 11.5 m deep, shingled. Origin: its middle, floor level, outside to +x."""
+    wins = [(k * 3.45 - .66, k * 3.45 + .66, 2.7, 4.32) for k in (-1, 0, 1)]
+    skin = wood("y", light=0xa89a83, dark=0x4b4136, rough=.88)
+    rng = random.Random(3)
+    for r in range(28):                                      # wider shingles than the front, seen from farther off
+        y, z = r * .2, -5.7
+        while z < 5.7:
+            w = rng.uniform(.3, .55)
+            a, b = z, min(z + w, 5.7)
+            z += w
+            if any(a < q[1] and b > q[0] and y < q[3] and y + .2 > q[2] for q in wins):
+                continue
+            c = [(.022, y, a + .003), (.022, y, b - .003), (.004, min(y + .23, EAVE), b - .003), (.004, min(y + .23, EAVE), a + .003)]
+            mesh("shingle", [at(*q) for q in c], [(0, 1, 2, 3)], skin)
+    box(plain(0x2a241f, .9), -.04, EAVE / 2, 0, .06, EAVE, 11.5, 0)
+    for q in wins:
+        window(3.52, (q[0] + q[1]) / 2)
+    for s in (-1, 1):
+        box(wood("y", paint=WHITE, worn=.5), .02, EAVE / 2, s * 5.67, .1, EAVE, .17)
+    box(wood("z", paint=WHITE, worn=.5), .03, EAVE - .08, 0, .1, .2, 11.5)
+
+
+# ---------------------------------------------------------------- signs. Origin: middle of the board's back, reading from +x.
+
+def QuayNameBoard():
+    """GULL INLET CO-OP, 12.6 m long."""
+    back = wood("z", paint=0x23615f, worn=.3)
+    for i in range(6):
+        box(back, .05, -.72 + i * .288, 0, .045, .282, 12.6, .006)
+    edge = wood("z", paint=WHITE, worn=.35)
+    for s in (-1, 1):
+        box(edge, .075, s * .885, 0, .1, .075, 12.74)
+        box(wood("y", paint=WHITE, worn=.35), .075, 0, s * 6.33, .1, 1.72, .08)
+    words("GULL INLET CO-OP", wood("y", paint=0xf1e8cf, worn=.16), .085, .0, 0, .84, .03, 1.12, .012)
+    lamp = steel(0x26393a, .4, .8, name="lamp")
+    for z in (-5.2, -1.8, 1.8, 5.2):
+        tube(lamp, [(.05, .93, z), (.2, 1.06, z), (.42, 1.1, z), (.56, 1.02, z), (.6, .95, z)], .017, 6)
+        turned(lamp, (.62, .8, z), [(.12, 0), (.1, .06), (.045, .13), (.03, .17), (0, .18)], 14)
+
+
+def board(text, posts=False):
+    """Small hanging sign. The width follows the letters, as in InletArt.Sign."""
+    wide = len(text) * 6 * .062 + .24
+    back, edge = wood("z", paint=DARK, worn=.3), wood("z", paint=OCHRE, worn=.4)
+    for i in range(3):
+        box(back, .03, -.215 + i * .215, 0, .04, .211, wide, .006)
+    for s in (-1, 1):
+        box(edge, .045, s * .33, 0, .06, .04, wide + .05, .005)
+        box(wood("y", paint=OCHRE, worn=.4), .045, 0, s * (wide / 2 + .005), .06, .64, .035, .005)
+        tube(steel(None, .8, .9), [(.03, .34, s * wide * .36), (.02, .42, s * wide * .36), (.0, .5, s * wide * .36)], .008, 5)
+        if posts:                                            # stands beyond the end of the wall
+            box(wood("y", light=0x9b856a, dark=0x4b3b2e), -.05, -.86, s * .7, .1, 2.42, .1)
+        else:                                                # arm back to the wall
+            rod(steel(None, .8, .9), (-1.02, .62, s * wide * .36), (.03, .5, s * wide * .36), .013, n=6)
+            rod(steel(None, .8, .9), (-1.02, .3, s * wide * .36), (-.4, .55, s * wide * .36), .009, n=6)
+    words(text, wood("y", paint=0xf1e8cf, worn=.18), .056, .0, 0, .36, .014, 1.0, .006)
+
+
+def QuaySignBuyer():
+    board("BUYER")
+
+
+def QuaySignOutfit():
+    board("OUTFIT")
+
+
+def QuaySignGear():
+    board("GEAR", True)
+
+
+def QuaySignBoats():
+    board("BOATS")
+
+
+# ---------------------------------------------------------------- working gear
+
+def QuayLamp():
+    """Gooseneck yard lamp. Origin: the bulb. The wall is .92 m behind it."""
+    enamel, inside = steel(0x24534d, .4, .8, name="shade"), plain(0xe9e6d8, .35, 8, .0002, .3)
+    iron = steel(None, .7, .8)
+    tube(iron, [(-.92, .1, 0), (-.7, .12, 0), (-.42, .34, 0), (-.18, .42, 0), (-.04, .36, 0), (0, .24, 0)], .02, 8)
+    turned(iron, (-.93, .1, 0), [(.075, 0), (.075, .012), (.03, .02)], 12, "x")
+    turned(enamel, (0, .02, 0), [(.285, 0), (.29, .006), (.27, .03), (.19, .085), (.1, .135), (.07, .17), (.065, .235), (.03, .25)], 28)
+    turned(inside, (0, .02, 0), [(.283, .002), (.262, .024), (.182, .078), (.06, .12)], 28)
+    turned(plain(0xf6e3b8, .15, 5, .0001, .1), (0, -.04, 0), [(0, -.045), (.05, -.03), (.066, .01), (.05, .055), (.03, .09)], 14)
+    for i in range(6):                                       # wire guard
+        t = i * math.tau / 6
+        c, s = math.cos(t), math.sin(t)
+        tube(iron, [(.15 * c, .06, .15 * s), (.135 * c, -.04, .135 * s), (.08 * c, -.11, .08 * s), (0, -.13, 0)], .0035, 4)
+    ring(iron, (0, -.02, 0), .142, .0035, n=18, m=4)
+
+
+def QuayCrane():
+    """Landing crane. Origin: deck under its post. Solid base: 1.38 x 1.5 x 1.6, .1 toward the wall from the post."""
+    coat, dark = steel(0xd98f2b, .45, .75, name="crane"), steel(0x2c3436, .5, .7)
+    iron, chrome, hose = steel(None, .75, .9), steel(None, .2, .3, True, name="ram"), plain(0x1d2022, .5, 30, .0004)
+    box(steel(0x4c5557, .6, .9), -.1, .03, 0, 1.38, .06, 1.6, .01)
+    box(coat, -.1, .74, 0, 1.18, 1.36, 1.36, .03)            # winch house
+    for s in (-1, 1):
+        box(coat, -.1, .73, s * .69, .9, 1.05, .02, .008)    # doors
+        for i in range(5):
+            box(dark, -.1, .95 + i * .07, s * .703, .5, .022, .012, .003)
+    box(coat, -.1, 1.45, 0, 1.26, .05, 1.44, .015)
+    for i in (-1, 1):
+        for k in (-1, 1):
+            turned(iron, (-.1 + i * .62, .06, k * .73), [(.04, 0), (.04, .01), (.028, .012), (.028, .04)], 6, "y", False)
+    turned(coat, (0, 1.47, 0), [(.42, 0), (.42, .05), (.33, .06), (.33, .14), (.29, .16), (.225, 4.2), (.24, 4.22), (.24, 4.3), (0, 4.31)], 28)
+    turned(dark, (0, 1.6, 0), [(.37, 0), (.385, .02), (.385, .07), (.37, .09)], 28)
+    foot, tip = Vector((0, 4.3, 0)), Vector((2.03, 8.85, -4))
+    way = (tip - foot).normalized()
+    flat = Vector((way.z, 0, -way.x)).normalized()           # level, square to the boom
+    over = way.cross(flat).normalized()
+    if over.y < 0:
+        over = -over
+
+    def beam(m, a, b, w0, w1, h0, h1):
+        """Tapered box from a to b. w: width, h: depth, at each end."""
+        c = [p + flat * i * w + over * k * h for p, w, h in ((a, w0 / 2, h0 / 2), (b, w1 / 2, h1 / 2)) for i, k in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        thing = mesh("beam", [at(*q) for q in c], [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], m)
+        e = thing.modifiers.new("edge", "BEVEL")
+        e.width, e.segments = .012, 1
+
+    join = foot + way * 3.35
+    beam(coat, foot, join, .3, .25, .4, .3)
+    beam(coat, join - way * .3, tip, .19, .15, .22, .16)
+    beam(dark, join - way * .04, join + way * .03, .28, .28, .33, .33)
+    pin = lambda c, r, m: rod(m, tuple(c - flat * .24), tuple(c + flat * .24), r, n=14)
+    pin(foot, .09, iron)
+    box(coat, *foot, .5, .34, .5, .02)
+    low, grip = Vector((0, 1.95, 0)) + Vector((way.x, 0, way.z)).normalized() * .3, foot + way * 2.35 - over * .24
+    box(coat, *(low - Vector((way.x, 0, way.z)).normalized() * .06), .34, .3, .34, .02)
+    half = low + (grip - low) * .56
+    rod(dark, tuple(low), tuple(half), .085, n=16)
+    rod(chrome, tuple(half), tuple(grip), .048, n=14)
+    turned_gland = low + (grip - low) * .54
+    rod(iron, tuple(turned_gland), tuple(half), .1, n=16)
+    pin(grip, .045, iron)
+    pin(low, .05, iron)
+    beam(coat, grip - over * .05 - way * .1, grip + over * .1 + way * .1, .26, .26, .16, .16)
+    for s in (-1, 1):                                        # hoses up the post
+        tube(hose, [tuple(Vector((-.26, 1.5, s * .1))), (-.31, 2.4, s * .1), (-.27, 3.8, s * .1), (-.12, 4.62, s * .1),
+                    tuple(foot + way * .7 + over * .24 + flat * s * .07), tuple(join - way * .3 + over * .2 + flat * s * .07)], .018, 6)
+    wire = steel(None, .3, .4, True, name="wire")
+    head = Vector((2.03, 8.75, -4))
+    for s in (-1, 1):
+        beam(coat, tip + flat * s * .075 - way * .25, tip + flat * s * .075 + way * .1, .02, .02, .34, .24)
+    c = at(*(tip - over * .06))                              # sheave at the tip
+    rod(dark, tuple(tip - over * .06 - flat * .03), tuple(tip - over * .06 + flat * .03), .14, n=18)
+    rod(iron, tuple(tip - over * .06 - flat * .1), tuple(tip - over * .06 + flat * .1), .03, n=8)
+    tube(wire, [tuple(foot + over * .3), tuple(join + over * .24), tuple(tip + over * .09)], .009, 5)
+    rod(wire, (2.03, 8.8, -4), (2.03, 6.2, -4), .009, n=5)
+    rod(dark, tuple(foot + over * .3 - flat * .16), tuple(foot + over * .3 + flat * .16), .15, n=18)     # winch drum
+    for s in (-1, 1):
+        rod(iron, tuple(foot + over * .3 + flat * s * .16), tuple(foot + over * .3 + flat * s * .19), .21, n=18)
+    turned(coat, (0, 4.28, 0), [(.07, 0), (.045, 1.6), (.06, 1.61), (.06, 1.66), (0, 1.67)], 12)       # mast for the pennant
+    for i in range(3):                                       # levers beside the base
+        rod(iron, (.5, 1.47, .3 + i * .12), (.56, 1.76, .3 + i * .12), .011, n=6)
+        turned(plain(0xb23a2a if i == 1 else 0x1d2022, .4, 5), (.565, 1.76, .3 + i * .12), [(.012, 0), (.03, .02), (.03, .045), (0, .062)], 10)
+    words("SWL 1.0 t", plain(0x20282a, .6, 20, .0002, .2, "decal"), .492, 1.12, 0, .17, .004)
+
+
+def QuayScale():
+    """Platform scale with a roller table and a dial post. Origin: deck under the platform's middle."""
+    frame, zinc = steel(0x3f5558, .5, .8), steel(None, .35, .5, True)
+    iron, white = steel(None, .75, .9), steel(0xdcd8c8, .4, .6, name="dial case")
+    box(frame, 0, .19, 0, .8, .12, .95, .012)
+    box(zinc, 0, .28, 0, .82, .05, .97, .01)
+    for i in range(6):                                       # raised tread bars
+        for k in range(7):
+            box(zinc, -.33 + i * .13, .308, -.4 + k * .134, .07, .006, .012, .002, (45 if (i + k) % 2 else -45, "y"))
+    for i in (-1, 1):
+        for k in (-1, 1):
+            turned(iron, (i * .34, .0, k * .42), [(.05, 0), (.05, .02), (.025, .03), (.025, .14)], 10)
+    for s in (-1, 1):
+        box(frame, .87, .245, s * .46, .82, .13, .035, .006)
+        for x in (.52, 1.22):
+            box(frame, x, .1, s * .46, .06, .2, .05, .004)
+    for i in range(7):
+        rod(zinc, (.525 + i * .115, .255, -.44), (.525 + i * .115, .255, .44), .042, n=12)
+    post = (-.765, .69)
+    turned(frame, (post[0], 0, post[1]), [(.12, 0), (.12, .02), (.042, .03), (.042, 1.12), (0, 1.13)], 14)
+    box(white, -.765, 1.32, .69, .2, .42, .58, .03)
+    turned(white, (-.665, 1.32, .69), [(.2, 0), (.2, .022), (.182, .024)], 28, "x")
+    turned(plain(0xf0ead7, .3, 8, .0002, .15), (-.655, 1.32, .69), [(.18, 0), (0, .003)], 28, "x")
+    ink = plain(0x1c2224, .5, 20, .0002, .1, "ink")
+    for i in range(24):
+        t = i * math.tau / 24
+        r = .15 if i % 6 else .14
+        box(ink, -.6495, 1.32 + r * math.cos(t), .69 + r * math.sin(t), .002, .012 if i % 6 else .032, .005, 0, (math.degrees(t), "x"))
+    box(plain(0xb23a2a, .5, 10), -.647, 1.375, .725, .003, .15, .008, 0, (33, "x"))
+    turned(ink, (-.65, 1.32, .69), [(.014, 0), (.014, .007), (0, .008)], 10, "x")
+    words("KG", ink, -.649, 1.265, .69, .03, .002)
+    tube(plain(0x1d2022, .5, 30, .0004), [(-.72, .25, .69), (-.6, .06, .6), (-.45, .1, .5)], .012, 6)
+
+
+def QuayIceChute():
+    """Ice chute from the cold store wall. Origin: deck under its mouth. Rises 1.8 m going 1.69 m toward the wall."""
+    zinc, iron, frame = steel(None, .4, .8, True), steel(None, .75, .9), steel(0x2b5556, .45, .8)
+    a, b = Vector((-1.62, 2.74, 0)), Vector((.0, 1.06, 0))
+    way = (b - a).normalized()
+    up = Vector((-way.y, way.x, 0))
+    if up.y < 0:
+        up = -up
+    pts, faces, n = [], [], 9
+    for f in range(2):
+        for i in range(n):                                   # open half-round trough
+            t = math.pi * (1 + i / (n - 1))
+            q = (a, b)[f] + up * (.27 * math.sin(t) + .1) + Vector((0, 0, .27 * math.cos(t)))
+            pts.append(at(*q))
+    faces = [(i, i + 1, n + i + 1, n + i) for i in range(n - 1)]
+    sheet = mesh("trough", pts, faces, zinc, True)
+    sheet.modifiers.new("t", "SOLIDIFY").thickness = .008
+    for s in (-1, 1):
+        rod(zinc, tuple(a + up * .1 + Vector((0, 0, s * .27))), tuple(b + up * .1 + Vector((0, 0, s * .27))), .018, n=8)
+    for f in (.12, .5, .88):                                 # stiffening bands
+        c = a + (b - a) * f
+        tube(frame, [tuple(c + up * (.283 * math.sin(math.pi * (1 + i / 8)) + .1) + Vector((0, 0, .283 * math.cos(math.pi * (1 + i / 8))))) for i in range(9)], .014, 5)
+    box(frame, -1.66, 2.78, 0, .1, .82, .8, .015)
+    for s in (-1, 1):
+        for y in (2.45, 3.1):
+            bolt(iron, -1.61, y, s * .34, .018)
+        rod(frame, (-.32, .0, s * .3), (-.32, 1.42, s * .3), .024, n=8)
+        turned(iron, (-.32, 0, s * .3), [(.06, 0), (.06, .012), (.024, .014)], 10)
+    rod(frame, (-.32, .55, -.3), (-.32, .55, .3), .018, n=8)
+    ice = plain(0xd8e6ea, .3, 24, .006, .25)
+    rng = random.Random(6)
+    for i in range(26):                                      # crushed ice left in the bottom
+        f = rng.random()
+        c = a + (b - a) * f + up * (-.145 + rng.uniform(0, .02)) + Vector((0, 0, rng.uniform(-.09, .09)))
+        r = rng.uniform(.018, .04)
+        box(ice, *c, r, r, r, 0, (rng.uniform(0, 90), "xyz"[i % 3]))
+
+
+def QuayPallet():
+    """Timber pallet, 1.88 x 1.36, part of QuayCratesFull."""
+    slat, block = wood("z", light=0xb49a78, dark=0x6a5540), wood("x", light=0xa58b6b, dark=0x5b4736)
+    nail = steel(None, .9, .8)
+    for i in (-1, 0, 1):
+        box(block, 0, .07, i * .5, 1.88, .1, .1)
+        for k in (-1, 0, 1):
+            box(slat, k * .85, .01, i * .0, .12, .02, 1.3, .004) if i == 0 else None
+    for k in range(9):
+        x = -.875 + k * .2188
+        box(slat, x, .131, 0, .15, .022, 1.36, .004)
+        for i in (-1, 0, 1):
+            for s in (-.03, .03):
+                turned(nail, (x + s, .1415, i * .5 + s * .4), [(.006, 0), (.005, .0014)], 5)
+
+
+def QuayWallRope():
+    """Coil of rope and two lobster buoys on an iron hook. Origin: the hook, wall to -x."""
+    iron = steel(None, .75, .9)
+    tube(iron, [(-.36, .02, 0), (.0, .0, 0), (.13, -.02, 0), (.175, .03, 0), (.17, .1, 0)], .022, 8)
+    box(iron, -.355, .02, 0, .02, .2, .09, .005)
+    line, rng = cord(0xa98f63), random.Random(2)
+    for k in range(5):
+        r = .58 + k * .025
+        x = -.03 + k * .036
+        pts = []
+        for i in range(26):
+            t = i * math.tau / 26
+            sag = .3 + .06 * math.cos(t)
+            pts.append((x + .018 * math.sin(3 * t + k), .015 - r * 1.12 + r * 1.12 * math.cos(t) + rng.uniform(-.006, .006),
+                        sag * r / .62 * math.sin(t) * (1.05 + .1 * math.cos(t)) + .006 * math.sin(2 * t + k * 2)))
+        tube(line, pts, .019, 7, True)
+    ring(line, (.045, -.22, .0), .13, .018, "y", 16, 6, .55, rise=.035, turns=3)
+    for k, colour in ((0, RED), (1, OCHRE)):
+        z, y = .5 + .27 * k, -1.2 + .37 * k
+        tube(cord(0xb9a883, .04), [(.03, .02, .01), (.05, -.03, .1), (.05, y + .42, z - .03), (.05, y + .22, z)], .009, 5)
+        lobsterbuoy(.05, y, z, colour, WHITE)
+
+
+def lobsterbuoy(x, y, z, top, low):
+    """Painted foam buoy on a stick, .5 m long. y: its middle."""
+    coat = [wood("y", light=0xc9bca4, paint=c, worn=.22, rough=.7) for c in (top, low)]
+    turned(coat[1], (x, y - .2, z), [(.03, 0), (.075, .02), (.092, .07), (.095, .2)], 14)
+    turned(coat[0], (x, y, z), [(.095, 0), (.094, .09), (.08, .15), (.045, .19), (.02, .2)], 14)
+    rod(wood("y"), (x, y - .33, z), (x, y + .24, z), .016, n=8)
+
+
+def QuayBuoyRow():
+    """Five buoys on a rail against the wall. Origin: the middle one, deck level under it is -1.13 below."""
+    rail = wood("z", light=0x9b8a73, dark=0x4d3f33)
+    box(rail, -.11, .33, 0, .05, .12, 2.05)
+    for s in (-1, 1):
+        box(wood("y", light=0x9b8a73, dark=0x4d3f33), -.17, -.38, s * .9, .08, 1.64, .08)
+    for i in range(5):
+        z = (i - 2) * .39
+        rod(steel(None, .75, .9), (-.1, .33, z), (.04, .36, z), .01, n=6)
+        tube(cord(0xb9a883, .04), [(.03, .36, z), (.015, .3, z + .015), (.0, .22, z)], .008, 5)
+        lobsterbuoy(0, 0, z, (RED, 0x2f6fa0, OCHRE, RED, 0x2f7f5a)[i], (WHITE, OCHRE, WHITE, 0x20282a, WHITE)[i])
+
+
+def QuayRopeCoil():
+    """Mooring line coiled on the deck. Origin: deck under its middle. 1 m across."""
+    line, rng = cord(0xcdbf9d, .07), random.Random(5)
+    for k in range(6):
+        ring(line, (rng.uniform(-.02, .02), .03 + k * .046, rng.uniform(-.02, .02)), .41 - .012 * k + rng.uniform(-.02, .02), .027,
+             n=30, m=7, squash=1.12, wobble=.008, start=k)
+    ring(line, (.01, .03, 0), .3, .027, n=26, m=7, squash=1.1, wobble=.008)
+    ring(line, (0, .03, .01), .21, .027, n=22, m=7, squash=1.1, wobble=.008)
+    tube(line, [(.36, .3, .1), (.44, .2, .25), (.52, .06, .36), (.62, .028, .44), (.6, .028, .62), (.42, .028, .7)], .027, 7)
+
+
+def QuayHose():
+    """Wash-down hose on a wall bracket. Origin: the bracket, wall to -x."""
+    iron, rubber = steel(None, .75, .9), plain(0x2d6a5b, .45, 30, .0004, .5)
+    turned(iron, (-.3, 0, 0), [(.12, 0), (.12, .012), (.03, .014), (.03, .25), (.12, .252), (.12, .264)], 16, "x")
+    rng = random.Random(4)
+    for k in range(7):
+        r = .36 + .02 * (k % 3)
+        pts = [(-.25 + k * .035, .1 - r * 1.15 + r * 1.15 * math.cos(t) + rng.uniform(-.004, .004), r * .86 * math.sin(t))
+               for t in (i * math.tau / 26 for i in range(26))]
+        tube(rubber, pts, .0165, 7, True)
+    tube(rubber, [(-.02, -.62, .2), (.0, -.75, .24), (.0, -.9, .25), (.01, -1.0, .24)], .0165, 7)
+    turned(steel(0xb08a3c, .3, .3, name="brass"), (.01, -1.2, .24), [(.012, 0), (.016, .02), (.014, .1), (.024, .13), (.024, .21)], 12)
+
+
+def counter(paint, wide):
+    """Shop counter of vee boards with a thick plank top. Origin: deck under its middle, customer at +x."""
+    skin, top = wood("y", paint=paint, worn=.2), wood("z", light=0xb99c74, dark=0x6b5038, rough=.6)
+    trim = wood("z", paint=paint, worn=.3)
+    n = round((wide - .1) / .13)
+    step = (wide - .1) / n
+    for i in range(n):
+        box(skin, .285, .52, -wide / 2 + .05 + step * (i + .5), .024, .84, step - .004, .007)
+    for s in (-1, 1):
+        for i in range(4):
+            box(skin, -.225 + i * .145, .52, s * (wide / 2 - .065), .14, .84, .024, .006)
+        box(skin, .29, .52, s * (wide / 2 - .075), .05, .88, .07)
+    box(trim, .3, .1, 0, .03, .14, wide - .23)
+    box(trim, .3, .91, 0, .03, .08, wide - .23)
+    for i in range(3):
+        box(top, -.24 + i * .24, 1.0, 0, .237, .05, wide, .008)
+    box(plain(0x241e19, .9), .0, .5, 0, .5, .8, wide - .16, 0)
+
+
+def QuayBuyerCounter():
+    """The buyer's counter with an open ledger, a cash box and a pencil jar."""
+    counter(0x2f7672, 1.7)
+    paper, ink = plain(0xe8e0c8, .8, 60, .0002, .25), plain(0x4f5560, .8, 20, .0001, .1)
+    leather = plain(0x5b3524, .6, 60, .0006)
+    box(leather, .08, 1.03, -.25, .36, .01, .5, .003)
+    for s in (-1, 1):
+        box(paper, .08, 1.044, -.25 + s * .117, .33, .02, .226, .004, (s * 3, "x"))
+        for i in range(11):
+            box(ink, -.05 + i * .025, 1.0555, -.25 + s * .117, .002, .002, .18, 0, (s * 3, "x"))
+    tin = steel(0x33474a, .5, .6, name="cash box")
+    box(tin, -.1, 1.11, .5, .25, .17, .33, .012)
+    box(tin, -.1, 1.205, .5, .262, .03, .342, .01)
+    tube(steel(None, .3, .4, True), [(-.1, 1.22, .43), (-.1, 1.25, .45), (-.1, 1.25, .55), (-.1, 1.22, .57)], .006, 6)
+    box(steel(0xb08a3c, .3, .3, name="brass"), .03, 1.18, .5, .012, .05, .045, .003)
+    turned(tin, (.1, 1.025, .22), [(.04, 0), (.042, .1), (.037, .1), (.037, .02)], 14)
+    for i in range(3):
+        rod(plain((OCHRE, RED, 0x2f6fa0)[i], .5, 9), (.1, 1.04, .22), (.1 + .03 * (i - 1), 1.2, .22 + .025 * (i % 2)), .004, n=6)
+
+
+def QuayOutfitCounter():
+    """The outfitter's counter with two pairs of boots, folded oilskins and gloves."""
+    counter(0x7a5540, 2.2)
+    for i, colour in ((0, 0x2f5d4c), (1, OCHRE)):
+        rubber, sole = plain(colour, .32, 14, .0004, .55), plain(0x1d2022, .7, 40, .001)
+        for s in (-1, 1):
+            x, z = .02, -.45 + i * .62 + s * .085
+            turned(rubber, (x - .045, 1.05, z), [(.05, 0), (.053, .06), (.056, .14), (.066, .28), (.069, .34), (.073, .342), (.073, .355), (.062, .355), (.055, .2)], 16)
+            pts, faces, m = [], [], 12                       # foot
+            for j, (dx, w, y) in enumerate(((-.095, .035, .03), (-.05, .05, .075), (.02, .05, .085), (.08, .05, .062), (.125, .043, .048), (.155, .02, .03))):
+                for k in range(m):
+                    t = k * math.tau / m
+                    pts.append(at(x + dx, 1.05 + max(0, y * .5 + y * .62 * math.sin(t)), z + w * math.cos(t)))
+            faces = [(j * m + k, j * m + (k + 1) % m, j * m + m + (k + 1) % m, j * m + m + k) for j in range(5) for k in range(m)]
+            faces += [tuple(range(m)), tuple(range(5 * m, 6 * m))]
+            mesh("foot", pts, faces, rubber, True)
+            box(sole, x + .03, 1.035, z, .2, .02, .07, .01)
+    for i, colour in enumerate((OCHRE, OCHRE, 0x2b6a67)):
+        box(plain(colour, .38, 9, .003, .5), -.04, 1.05 + i * .046, .78, .34 - i * .015, .044, .3, .018, (i * 3 - 3, "y"))
+    box(plain(0xd8622f, .7, 40, .001), .1, 1.2, .76, .09, .022, .19, .01, (12, "y"))
+
+
+def QuayCoats():
+    """Three oilskin jackets on pegs, .65 m apart. Origin: middle of the peg rail, wall to -x."""
+    box(wood("z", light=0x9b8a73, dark=0x4d3f33), .02, .02, 0, .03, .12, 1.95)
+    for i, colour in enumerate((OCHRE, RED, 0x2b6a67)):
+        z0, cloth = (i - 1) * .65, plain(colour, .4, 7, .006, .6)
+        rod(wood("x"), (.03, .03, z0), (.13, .05, z0), .013, n=8)
+        rows = [(-.0, .05, .045), (-.05, .1, .06), (-.09, .19, .07), (-.2, .185, .085), (-.42, .19, .09), (-.62, .215, .1), (-.72, .225, .1)]
+        pts, m = [], 20
+        for y, w, d in rows:
+            for k in range(m):
+                t = k * math.tau / m
+                fold = 1 + .1 * math.sin(5 * t + i) * min(1, -y * 2)
+                pts.append(at(.1 + d * .8 * math.sin(t) * fold, y, z0 + w * math.cos(t) * fold))
+        faces = [(j * m + k, j * m + (k + 1) % m, j * m + m + (k + 1) % m, j * m + m + k) for j in range(len(rows) - 1) for k in range(m)]
+        mesh("coat", pts, faces, cloth, True).modifiers.new("t", "SOLIDIFY").thickness = .006
+        for s in (-1, 1):
+            tube(cloth, [(.1, -.11, z0 + s * .15), (.11, -.2, z0 + s * .235), (.12, -.4, z0 + s * .27), (.12, -.6, z0 + s * .265)], .055, 9)
+        ring(cloth, (.1, -.02, z0), .062, .026, n=16, m=6)
+        box(cloth, .182, -.4, z0, .012, .58, .045, .004)
+        for k in range(4):
+            turned(steel(None, .3, .4, True), (.187, -.18 - k * .14, z0), [(.009, 0), (.008, .004), (0, .005)], 8, "x")
+
+
+def QuayGearStand():
+    """Trestle with a net wound on a roller. Origin: deck under its middle. Solid: 2.6 x 1.2 x 1.1. The tub is a LineTub."""
+    top, leg = wood("x", light=0xb49a78, dark=0x64503c), wood("y", light=0x9b856a, dark=0x4b3b2e)
+    iron = steel(0x3f5558, .5, .8)
+    for i in range(5):
+        box(top, 0, .35, -.44 + i * .22, 2.6, .045, .214, .006)
+    for s in (-1, 1):
+        box(wood("z", light=0x9b856a, dark=0x4b3b2e), s * 1.1, .28, 0, .09, .09, 1.02)
+        for k in (-1, 1):
+            box(leg, s * 1.1, .14, k * .42, .09, .28, .09)
+    for s in (-1, 1):
+        box(iron, -.55 + s * .47, .62, 0, .035, .5, .22, .008)
+        box(iron, -.55 + s * .47, .385, 0, .14, .02, .34, .004)
+        turned(iron, (-.55 + s * .47, .75, 0), [(.06, -.03), (.06, .03)], 14, "x")
+    rod(steel(None, .4, .6, True), (-1.15, .75, 0), (.05, .75, 0), .03)
+    twine = netting(0x2f7d6c)
+    prof = [(.03, -.42)] + [(.29 + .035 * math.sin(i * 2.1) + .012 * math.sin(i * 5.3), -.4 + i * .8 / 16) for i in range(17)] + [(.03, .42)]
+    turned(twine, (-.55, .75, 0), prof, 26, "x")
+    line = cord(0x2a5f86, .03)
+    for i in range(4):
+        ring(line, (-.86 + i * .2, .75, 0), .325 + .01 * (i % 2), .012, "x", 24, 5, wobble=.01)
+    for i in range(7):                                       # corks along the head rope
+        a = .5 + i * .32
+        turned(plain(0xd97b2f, .7, 40, .001), (-.88 + i * .105, .75 + .345 * math.sin(a), .345 * math.cos(a) * -1),
+               [(.016, -.045), (.036, -.03), (.04, 0), (.036, .03), (.016, .045)], 10, "x")
+
+
+def netting(code):
+    """Many layers of knotted twine, seen as a wound bundle."""
+    p = Paint(f"net {code:x}")
+    a, b = (p.x + p.z * .7 + p.y * .3) * 150, (p.x - p.z * .7 - p.y * .3) * 150
+    bend = p.noise(9, detail=2) * 9
+    mesh_ = (a + bend).op("SINE").high((b - bend).op("SINE")).ramp(.45, .95)
+    colour = p.mix(p.gain(hue(code), .16), p.gain(hue(code), .75 + p.noise(5) * .7), mesh_)
+    return p.done(p.mix(p.gain(colour, .4), colour, p.shade(.1).ramp(.1, .8)), .85, mesh_, .006)
+
+
+def QuayBoatBoard():
+    """Painted board with both boats for sale, drawn to one scale. Origin: deck under its middle, reading from +x."""
+    face = wood("z", light=0xd8cfb9, paint=0xe9e2cf, worn=.28)
+    post, frame = wood("y", light=0x9b856a, dark=0x4b3b2e), wood("z", paint=0x23615f, worn=.4)
+    for i in range(8):
+        box(face, .015, .25 + i * .2145, 0, .03, .211, 2.36, .004)
+    for s in (-1, 1):
+        box(post, -.03, 1.01, s * 1.1, .09, 2.02, .1)
+        box(wood("y", paint=0x23615f, worn=.4), .03, 1.0, s * 1.2, .06, 1.69, .06)
+    for y in (.12, 1.88):
+        box(frame, .03, y, 0, .06, .06, 2.46)
+    zinc = steel(None, .3, .4, True)
+
+    def drawing(code, low, size, heron):
+        """One boat in cut and painted board. low: waterline. size: half length on the board."""
+        hull = wood("z", paint=code, worn=.15)
+        cut = [(-1, 0), (.96, 0), (1.16, .27 / size * 1), (.98, .2 / size), (.5, .165 / size), (-1, .155 / size)]
+        n = len(cut)
+        pts = [at(x, low + y * size, z * size) for x in (.028, .045) for z, y in cut]
+        mesh("hull", pts, [tuple(range(n)), tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], hull)
+        dark, white = plain(0x20282a, .6, 20, .0002, .2, "decal"), wood("z", paint=0xf4efe0, worn=.1)
+        box(white, .037, low + .245, size * (.42 if heron else .25), .016, .18, size * .5, .003)
+        box(dark, .039, low + .29, size * (.45 if heron else .28), .016, .06, size * .4, .002)
+        box(white, .037, low + .175, 0, .02, .014, size * 1.9, .002)
+        rod(dark, (.04, low + .33, size * .35), (.04, low + .33 + size * .42, size * .35), .008, n=6)
+        rod(dark, (.04, low + .3 + size * .3, size * .35), (.04, low + .2, -size * .7), .005, n=5)
+        rod(dark, (.04, low + .16, -size * .62), (.04, low + .32, -size * .62), .008, n=5)
+        for k in range(9):
+            box(wood("z", paint=0x2f6fa0, worn=.2), .034, low - .035 + .008 * (k % 2), -.96 + k * .24, .012, .022, .23, .003)
+        for q in (-.7, .75):
+            turned(zinc, (.045, low + .09, q * size), [(.007, 0), (0, .003)], 6, "x")
+        words("BLUE HERON" if heron else "TIN MINNOW", dark, .032, low - .115, 0, .075, .004)
+    drawing(0xb23a2a, 1.38, .5, False)
+    drawing(0x2b7a9a, .52, .86, True)
+
+
+def QuayLadder():
+    """Rescue ladder up the quay's face. Origin: the water under it."""
+    coat = steel(0xe0a02c, .4, .7, name="ladder")
+    iron = steel(None, .8, .9)
+    for s in (-1, 1):
+        z = s * .24
+        tube(coat, [(0, -1.1, z), (0, 1.35, z), (-.03, 1.52, z), (-.12, 1.61, z), (-.24, 1.6, z), (-.33, 1.5, z), (-.35, 1.34, z), (-.35, .72, z)], .028, 9)
+        turned(iron, (-.35, .705, z), [(.07, 0), (.07, .012), (.028, .014)], 12)
+        for y in (.05, .5):
+            box(iron, -.06, y, z, .12, .05, .012, .003)
+    for i in range(9):
+        y = -.95 + i * .245
+        rod(coat, (0, y, -.24), (0, y, .24), .02, n=8)
+
+
+def QuayGangway():
+    """.8 m of gangway, 2.7 m wide, with a yellow edge on one side. Origin: its middle at the water. Top at .75."""
+    rng = random.Random(12)
+    face, beam, nail = wood("z", **DECK), wood("x", wet=-.2, **PILE), steel(None, .9, .8)
+    edge = wood("z", light=0xb0a28d, paint=OCHRE, worn=.55)
+    for i in range(5):
+        x = -.32 + i * .16
+        lift = rng.uniform(-.003, .001)
+        box(face, x, .722 + lift, .06, .151, .052, 2.58, .005, (rng.uniform(-.1, .1), "z"))
+        box(edge, x, .7225 + lift, -1.29, .151, .053, .118, .005)
+        for z in (-1.1, 0, 1.1):
+            for s in (-.04, .04):
+                turned(nail, (x + s, .7475 + lift, z), [(.0085, 0), (.007, .0016)], 6)
+    for s in (-1, 1):
+        box(beam, 0, .59, s * 1.1, .8, .21, .14, .01)
+
+
+def QuayPile():
+    """Pile under a gangway. Origin: the water line."""
+    turned(wood("y", wet=.12, **PILE), (0, -1.6, 0), [(.13, 0), (.125, 2.1)], 14)
+    turned(steel(None, .8, .9), (0, .3, 0), [(.128, 0), (.136, .002), (.136, .05), (.128, .052)], 14)
+
+
+def QuayApron():
+    """3.4 m of boards between the decking and the pack house wall, .97 m wide. Origin: its middle at the water."""
+    face, nail, rng = wood("z", **DECK), steel(None, .9, .8), random.Random(21)
+    for i in range(4):
+        lift, cut = rng.uniform(-.003, .001), rng.uniform(-.9, .9)
+        for a, b in ((-1.7, cut - .003), (cut + .003, 1.7)):
+            box(face, -.364 + i * .2427, .674 + lift, (a + b) / 2, .234, .052, b - a - .004, .005)
+            for z in (a + .06, (a + b) / 2, b - .06):
+                for s in (-.07, .07):
+                    turned(nail, (-.364 + i * .2427 + s, .7 + lift, z), [(.0085, 0), (.007, .0016)], 6)
+
+
+def crate(x, y, z, turn, code):
+    """Blue plastic fish box, .6 x .36 x .78 outside. x, y, z: middle of its base. turn: degrees."""
+    skin, dark = plain(code, .5, 26, .0008, .55), plain(0x18384a, .7, 20, .0006, .6)
+    c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+
+    def put_(m, dx, dy, dz, w, h, d, r=.008):
+        box(m, x + dx * c + dz * s, y + dy, z - dx * s + dz * c, w, h, d, r, (turn, "y"))
+    put_(skin, 0, .02, 0, .5, .04, .68)
+    for q in (-1, 1):
+        put_(skin, q * .262, .18, 0, .022, .33, .72)
+        put_(skin, 0, .18, q * .352, .52, .33, .022)
+        put_(skin, q * .282, .335, 0, .05, .045, .79, .01)   # rolled rim
+        put_(skin, 0, .335, q * .369, .5, .043, .05, .01)
+        put_(skin, q * .276, .23, 0, .02, .02, .7, .004)     # ribs
+        for k in (-.3, -.1, .1, .3):
+            put_(skin, q * .277, .13, k, .018, .2, .022, .004)
+        for k in (-.16, 0, .16):
+            put_(skin, k, .13, q * .366, .022, .2, .018, .004)
+        put_(dark, 0, .275, q * .365, .17, .035, .008, .003) # hand holes
+    put_(plain(0xe3dfd0, .6, 30, .0003, .4), .289, .285, 0, .006, .055, .16, 0)                      # label
+
+
+def QuayCrates():
+    """Four empty fish boxes, nested upright. Origin: deck under the middle."""
+    for i in range(4):
+        crate((i * 7 % 3 - 1) * .006, i * .315, 0, (0, 1.6, -1.2, .9)[i], (0x2b7dac, 0x2673a0, 0x2f82ab, 0x2a789f)[i])
+
+
+def QuayCratesFull():
+    """Pallet with two stacks of full, iced boxes. Origin: deck under the middle."""
+    QuayPallet()
+    ice, rng = plain(0xdce8ea, .32, 24, .01, .3), random.Random(3)
+    for k, high in ((-1, 5), (1, 4)):
+        for i in range(high):
+            crate(k * .38 - .05, .142 + i * .315, 0, rng.uniform(-1.8, 1.8), (0x2b7dac, 0x2673a0, 0x2f82ab)[(i + k) % 3])
+        top = .142 + high * .315
+        pts, n = [], 7
+        for a in range(n):
+            for b in range(n):
+                edge = min(a, b, n - 1 - a, n - 1 - b)
+                pts.append(at(k * .38 - .05 + (a / 6 - .5) * .5, top - .05 + (rng.uniform(.0, .05) + .02 if edge else -.02), (b / 6 - .5) * .68))
+        mesh("ice", pts, [(a * n + b, a * n + b + 1, a * n + n + b + 1, a * n + n + b) for a in range(n - 1) for b in range(n - 1)], ice)
+
+
+def QuayTrap():
+    """Wooden lobster trap with a round top, light enough to stack. .56 wide, .92 long, .38 high. Origin: under its middle."""
+    lath, sill = wood("z", light=0xb09b7d, dark=0x5b4a39), wood("x", light=0x9b866a, dark=0x4b3b2e)
+    bow, twine = wood("x", light=0xa48f72, dark=0x54432f), netting(0x3a5f58)
+    arch = [(.255 * math.cos(i * math.pi / 8), .1 + .265 * math.sin(i * math.pi / 8)) for i in range(9)]
+    for z in (-.42, 0, .42):
+        box(sill, 0, .03, z, .55, .045, .05)
+        tube(bow, [(.255, .04, z)] + [(x, y, z) for x, y in arch] + [(-.255, .04, z)], .014, 5)
+    for i in range(6):
+        box(lath, -.23 + i * .092, .06, 0, .045, .014, .92, .003)
+    for i in range(9):
+        t = (i + .5) * math.pi / 9
+        x, y = .272 * math.cos(t), .1 + .282 * math.sin(t)
+        box(lath, x, y, 0, .013, .05, .92, .003, (math.degrees(t), "z"))
+    for s in (-1, 1):
+        box(lath, s * .272, .065, 0, .013, .045, .92, .003)
+        n = [at(x * .97, y * .98, s * .41) for x, y in arch] + [at(-.25, .05, s * .41), at(.25, .05, s * .41), at(0, .2, s * .24)]
+        mesh("head", n, [(i, (i + 1) % 11, 11) for i in range(11)], twine)
+        ring(cord(0xc0aa7d, .03), (0, .2, s * .3), .075, .008, "z", 12, 5)
+    box(plain(0xd5ccb5, .8, 40), .0, .3, .12, .16, .12, .1, .012)       # bait bag
+    tube(cord(0xc7ab78, .04), [(.2, .33, -.3), (.1, .4, -.2), (-.05, .392, -.05), (-.12, .395, .15), (.02, .4, .27), (.13, .375, .18)], .009, 5)
+
+
+def QuayHook():
+    """Hook block hanging from the crane. Origin: the top of the weight. Hangs 2.9 m."""
+    coat, iron = steel(0xd98f2b, .55, .8, name="crane"), steel(None, .7, .9)
+    wire = steel(None, .3, .4, True, name="wire")
+    turned(coat, (0, -.3, 0), [(.02, 0), (.09, .03), (.135, .1), (.135, .17), (.09, .24), (.03, .28), (.03, .32), (0, .33)], 20)
+    rod(wire, (0, -.28, 0), (0, -2.45, 0), .009, n=5)
+    turned(iron, (0, -2.55, 0), [(.018, 0), (.03, .02), (.03, .08), (.014, .11)], 10)
+    tube(iron, [(0, -2.54, 0), (0, -2.62, .01), (0, -2.68, .05), (0, -2.76, .06), (0, -2.83, .01), (0, -2.82, -.06), (0, -2.75, -.085)], .018, 8)
+    line = cord(0xd98f2b, .05)
+    tube(line, [(0, -2.8, -.01), (.01, -2.95, -.09), (0, -3.05, -.03), (0, -3.05, .06), (-.01, -2.95, .1), (0, -2.8, .01)], .014, 6)
+
+
+BUDGET = {                                                   # texture width in the game, triangles allowed
+    "QuayDeckA": (2048, 9000), "QuayDeckB": (2048, 9000), "QuayFace": (1024, 3000), "QuayPost": (1024, 3000),
+    "QuayTyre": (1024, 9000), "QuayFender": (512, 2000), "QuayBollard": (1024, 5000),
+    "QuayWallSouth": (2048, 14000), "QuayWallNorth": (2048, 14000), "QuayWallCold": (1024, 6000), "QuayDoor": (1024, 9000),
+    "QuayShutter": (1024, 3000), "QuayGableSouth": (2048, 14000), "QuayGableNorth": (2048, 14000), "QuayGableCold": (2048, 9000),
+    "QuayRoof": (1024, 5000), "QuaySide": (1024, 9000), "QuayNameBoard": (2048, 12000),
+    "QuaySignBuyer": (1024, 4000), "QuaySignOutfit": (1024, 4000), "QuaySignGear": (1024, 4000), "QuaySignBoats": (1024, 4000),
+    "QuayLamp": (512, 5000), "QuayCrane": (2048, 12000), "QuayScale": (1024, 9000), "QuayIceChute": (1024, 5000),
+    "QuayApron": (1024, 3000), "QuayCrates": (1024, 6000), "QuayCratesFull": (2048, 14000), "QuayTrap": (1024, 2500), "QuayHook": (512, 2000),
+    "QuayWallRope": (1024, 9000), "QuayBuoyRow": (1024, 9000), "QuayRopeCoil": (1024, 9000),
+    "QuayHose": (512, 9000), "QuayBuyerCounter": (1024, 7000), "QuayOutfitCounter": (1024, 9000), "QuayCoats": (1024, 9000),
+    "QuayGearStand": (1024, 9000), "QuayBoatBoard": (1024, 6000), "QuayLadder": (512, 5000), "QuayGangway": (1024, 3000),
+    "QuayPile": (512, 1000)}

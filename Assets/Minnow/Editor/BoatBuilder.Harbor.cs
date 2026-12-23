@@ -9,16 +9,10 @@ namespace Minnow.Editor
         {
             var t=new GameObject("Gull Inlet buyer").transform;
             t.position=Harbor.Berth.U();
-            Box(t,"Quay","48585E",-14,.19f,0,5,.96f,34);
+            // Dark filling under the planks. InletArt draws the planks, posts, fenders and bollards.
+            Box(t,"Quay","2E2A26",-14.35f,.12f,0,4.5f,.82f,33);
             // One continuous fender face avoids catching the hull between rubber blocks.
             Solid(t,new Vector3(-13.91f,-.85f,0),new Vector3(5.18f,3.5f,34));
-            for(int i=-4;i<=4;i++)
-                Box(t,"Quay fender",Black,-11.46f,.28f,i*3.65f,.28f,1.28f,.45f);
-            foreach(int end in new[]{-1,1})
-            {
-                Part(t,"Bollard",Black,new Vector3(-11.77f,.91f,end*14),new Vector3(.32f,.25f,.32f),PrimitiveType.Cylinder);
-                Part(t,"Bollard cap",Yellow,new Vector3(-11.77f,1.17f,end*14),new Vector3(.43f,.04f,.43f),PrimitiveType.Cylinder);
-            }
             foreach(int s in new[]{-1,1})
             foreach(int end in new[]{-1,1})
             {
@@ -33,6 +27,18 @@ namespace Minnow.Editor
             }
             t.gameObject.SetActive(false);
             return t;
+        }
+        // Simple fenders and bollards for a quay without the detailed ones. t: the harbor.
+        public static void PlainFenders(Transform t)
+        {
+            Box(t,"Quay face","48585E",-14,.19f,0,5,.96f,34);
+            for(int i=-4;i<=4;i++)
+                Box(t,"Quay fender",Black,-11.46f,.28f,i*3.65f,.28f,1.28f,.45f);
+            foreach(int end in new[]{-1,1})
+            {
+                Part(t,"Bollard",Black,new Vector3(-11.77f,.91f,end*14),new Vector3(.32f,.25f,.32f),PrimitiveType.Cylinder);
+                Part(t,"Bollard cap",Yellow,new Vector3(-11.77f,1.17f,end*14),new Vector3(.43f,.04f,.43f),PrimitiveType.Cylinder);
+            }
         }
     }
 }

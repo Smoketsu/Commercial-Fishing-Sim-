@@ -36,7 +36,7 @@ namespace Minnow.Editor
         }
         void Wharf()
         {
-            Begin("Co-op • pack house",Harbor.Berth);
+            int house=Begin("Co-op • pack house",Harbor.Berth);
             B(0x504941,-23.25f,-1.85f,0,13.5f,5,34);
             for(int i=0;i<3;i++) Shed(P(-23.2f,.64f,(i-1)*9.5f),9.3f,11.5f,5.5f,
                 i==0?0x796b5d:i==1?0x917e64:0x8d8f80,teal,true);
@@ -46,10 +46,10 @@ namespace Minnow.Editor
             Lettering("GULL INLET CO-OP",P(-16.69f,5.6f,-5.86f),.124f);
             B(iron,-16.81f,3.9f,0,.22f,.17f,5.65f);
             for(int i=0;i<8;i++)B(0x605a50,-16.56f,-.16f,i*4.4f-15.4f,.3f,2.7f,.4f);
-            Begin("Cold store • shutter",P(-16.76f,.67f,-96),InletMotion.Door);
+            int door=Begin("Cold store • shutter",P(-16.76f,.67f,-96),InletMotion.Door);
             for(int i=0;i<19;i++)B(Shade(0x879493,R(.91f,1)),0,.09f+i*.17f,0,.12f,.164f,4.8f);
             Begin("Yard lamps",Harbor.Berth,InletMotion.Lamps,glow:true);
-            for(int i=-2;i<=2;i++)Ball(0xffbd63,P(-16.55f,3.76f,i*5),P(.22f,.13f,.24f));
+            foreach(var lamp in YardLamps)Ball(0xffbd63,lamp,P(.2f,.055f,.2f)); // Glows inside the shade.
             int dock=Begin("Buyer • landing",Harbor.Berth,InletMotion.Buyer,range:350);
             for(int i=0;i<144;i++)B(Shade(wood,R(.77f,1.19f)),-14,.68f,-16.88f+i*.236f,4.98f,.044f,.225f);
             for(int i=-6;i<=6;i++)
@@ -67,7 +67,7 @@ namespace Minnow.Editor
             Pole(iron,P(-14,2.3f,8),P(-12.88f,7.6f,5.8f),.12f);
             Pole(iron,P(-11.97f,9.55f,4),P(-11.97f,7,4),.025f);
             Ball(ochre,P(-11.97f,6.9f,4),P(.19f,.27f,.18f));
-            Begin("Tag line",P(-11.97f,6.9f,4),InletMotion.Cable,parent:dock);
+            int hook=Begin("Tag line",P(-11.97f,6.9f,4),InletMotion.Cable,parent:dock);
             Pole(iron,V.Zero,-Y*2.64f,.02f);
             Loop(ochre,-Y*2.84f,Z*.14f,Y*.2f,.047f);
             Begin("Scale and ice",default,parent:dock,range:125);
@@ -98,6 +98,7 @@ namespace Minnow.Editor
                 Pole(white,P(-16.42f,1.61f,5+i*.39f),P(-16.42f,2.06f,5+i*.39f),.135f);
                 Pole(red,P(-16.42f,2,5+i*.39f),P(-16.42f,2.26f,5+i*.39f),.14f,8,.074f);
             }
+            Fenders();                                   // Into the scale's part, which shows from as far as the quay stops.
             Begin("Hose • ropes • fasteners",default,parent:dock,range:58,fine:true);
             Outfit();
             for(int i=0;i<6;i++)
@@ -112,9 +113,10 @@ namespace Minnow.Editor
                 B(rust,-11.49f,.48f,z,.032f,.39f,.05f);
                 Pole(iron,P(-11.56f,.62f,z),P(-11.41f,.62f,z),.044f);
             }
+            var stacks=new int[3];                       // Part numbers of the empty boxes.
             for(int i=0;i<3;i++)
             {
-                Begin("Empty stack "+i,P(-13.55f,.72f,-5.5f-i),InletMotion.Stack,i,dock,100);
+                stacks[i]=Begin("Empty stack "+i,P(-13.55f,.72f,-5.5f-i),InletMotion.Stack,i,dock,100);
                 for(int j=0;j<4;j++)Tote(Y*j*.33f);
             }
             Worker(0,dock);Worker(1,dock);
@@ -122,6 +124,7 @@ namespace Minnow.Editor
             Tri(red,V.Zero,-Y*.44f,P(1.22f,-.26f,0));Tri(red,-Y*.44f,V.Zero,P(1.22f,-.26f,0));
             Boat();
             Business(dock);
+            Quay(house,door,dock,hook,stacks);
         }
         void Boat()
         {
