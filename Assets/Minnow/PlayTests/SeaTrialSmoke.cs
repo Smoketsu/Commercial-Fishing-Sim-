@@ -428,16 +428,6 @@ namespace Minnow
             trial.SkipRecovery();
             yield return new WaitForSecondsRealtime(.5f);
             Assert.That(trial.tug.gameObject.activeInHierarchy,Is.False);
-            // Running out of time has its own ending, with no tug and somebody at the wheel.
-            Assert.That(trial.ReturnDrill(ReturnKind.Late),Is.True);
-            yield return new WaitForSecondsRealtime(.5f);
-            Assert.That(trial.Latest.RecoveryClock.Kind,Is.EqualTo(ReturnKind.Late));
-            Assert.That(trial.tug.gameObject.activeInHierarchy,Is.False);
-            Assert.That(trial.hawser[0].gameObject.activeInHierarchy,Is.False);
-            Assert.That(trial.view.sailors[0].gameObject.activeInHierarchy,Is.True);
-            trial.SkipRecovery();
-            yield return new WaitForSecondsRealtime(.5f);
-            Assert.That(trial.Latest.RecoveryClock.Active,Is.False);
             Assert.That(trial.Latest.Risk.Enabled,Is.Zero);
             Assert.That(trial.Ledger,Is.Null);
         }

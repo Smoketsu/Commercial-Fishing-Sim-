@@ -4,7 +4,7 @@ A cold sound between two coasts, split by Anvil Island. The wind blows in from t
 
 **Status:** passes the portable checks and compiles without Unity. Not run in Unity yet.
 
-**To play:** on the Tin Minnow start screen choose **Practice / Host Ice Strait**, or **On Blue Heron** beside it. Guests type the host's join code or IPv4 address, then choose **Join** in the same row. The seed box above sets the day's fish and squall. Nothing is saved.
+**To play:** in the main menu choose **Practice → Ice Strait**, then **Start**, or **Start on the Blue Heron**. Guests type the host's join code or IPv4 address on the same page, then choose **Join a friend's practice**. The seed box sets the day's fish and squall. Nothing is saved.
 
 ![Chart of Ice Strait. Pink water takes the full wind and blue water is sheltered.](IceStrait/Chart.png)
 

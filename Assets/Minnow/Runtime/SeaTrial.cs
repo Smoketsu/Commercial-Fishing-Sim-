@@ -78,7 +78,10 @@ namespace Minnow
             gameObject.AddComponent<TestMenu>().trial=this;
 #endif
             allowPranks=PlayerPrefs.GetInt("minnow.pranks",1)!=0;
+            PrepareMenu();
         }
+        void OnEnable()=>Keys.On();
+        void OnDisable()=>Keys.Off();
         // Shown in place of the game when the scene is too old for it.
         sealed class OldScene : MonoBehaviour
         {
@@ -96,7 +99,7 @@ namespace Minnow
             ResetComms();
             ClearPresence();DisposeSpray();
             if(rainMesh) Destroy(rainMesh);
-            DisposeDial();DisposeGlyphs();
+            DisposeDial();DisposeGlyphs();DisposeMenu();
             if (net!=null) net.OnClientDisconnectCallback-=Disconnected;
             Unlock();
         }
@@ -118,6 +121,7 @@ namespace Minnow
         }
         public void HostCompany(string slot)
         {
+            if(net.IsListening || Busy)return;                    // The start under way keeps its own save.
             slotName=slot;
             Connect(true,true);
         }
@@ -128,9 +132,10 @@ namespace Minnow
             RelayServerData? route=null)
         {
             if (net.IsListening || Busy) return;
+            pending=null;                                         // A board clicked just before must not start a second trip.
             bool direct=host ? !online : JoinCode.IsAddress(address); // Straight to the host's IPv4 address, without Unity's servers.
-            ushort udp=0; // The typed port. Only a direct connection uses it.
-            if (direct && (!ushort.TryParse(port,out udp) || udp==0)) {status="Invalid port";return;}
+            ushort udp=0; // The port typed for hosting or for joining. Only a direct connection uses it.
+            if (direct && (!ushort.TryParse(host?port:joinPort,out udp) || udp==0)) {status="Invalid port";return;}
             string code=host || direct ? null : JoinCode.Read(address); // The guest's join code.
             if (code=="") {status="That is not a join code or an IPv4 address. Check it with the host.";return;}
             if (!direct && route==null)
@@ -416,6 +421,7 @@ namespace Minnow
             if (running && !net.IsListening && !net.ShutdownInProgress)
             {
                 RemoveNet();RemoveLine();RemoveHeron();RemoveIce();Region.Use(RegionId.GullInlet);
+                ocean.Set(0,1,0); // The last trip's storm must not follow the crew into the menu.
                 harbor.gameObject.SetActive(false);
                 ClearPower();ClearChart();ResetComms();local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);
                 if (status=="Connected" || status=="Connecting...") status="Disconnected";
@@ -432,6 +438,9 @@ namespace Minnow
             }
             view.LightHelm(local!=null && ScreenState==PortView.Sailing ? ocean : null);
             BuoyView();
+            bool idle=local==null || latest.Tick==0; // Nobody aboard yet, so the main menu is up.
+            if(menuScene && (!idle || Scouting))menuScene.Hide();
+            if(creator && creator.Open && !idle)creator.Leave(); // A trip started another way, such as by a test.
             if(netRigView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0 && PortKit!=RailKit.Net))netRigView.Hide();
             if(lineKitView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0 && PortKit!=RailKit.Longline))lineKitView.Hide();
             if(haulView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))haulView.Hide();
@@ -444,9 +453,10 @@ namespace Minnow
             if(inlet)
             {
                 int held=latest.Fishing.Owned(Me);
-                bool bite=held>=0 && latest.Fishing.At(held).Phase==RodPhase.Dip;
-                inlet.ListenerGain=EnvironmentGain;
-                inlet.Show(latest,board,local!=null,place,ocean,eyes,Time.unscaledTime-received,Radiocall || bite);
+                bool bite=!idle && held>=0 && latest.Fishing.At(held).Phase==RodPhase.Dip;
+                inlet.ListenerGain=EnvironmentGain;inlet.Idle=idle;
+                // The menu gets a fresh snapshot, because the last trip's one may still say storm or alarm.
+                inlet.Show(idle?default:latest,board,local!=null,place,ocean,eyes,Time.unscaledTime-received,Radiocall || bite);
             }
             ShowRegion();
             if(local!=null && latest.RecoveryClock.Active)
@@ -459,13 +469,15 @@ namespace Minnow
             ClearReturn();
             bool showHarbor=local!=null && board!=null && place!=PortView.Waiting;
             if(harbor.gameObject.activeSelf!=showHarbor) harbor.gameObject.SetActive(showHarbor);
-            if (local==null || latest.Tick==0)
+            if(idle)
             {
+                StartPending();
                 ClearPresence();DangerIdle();
                 ClearGauges();
-                view.Idle();
                 view.fish.Hide();
                 fightCamera=default;
+                if(menuScene && evidence==null && !Scouting){menuScene.Show(eyes,ocean,view,inlet,chosen);return;}
+                view.Idle();
                 eyes.fieldOfView=fov;
                 eyes.transform.position=new Vector3(8,5,-12);
                 eyes.transform.LookAt(new Vector3(0,1.4f,0));

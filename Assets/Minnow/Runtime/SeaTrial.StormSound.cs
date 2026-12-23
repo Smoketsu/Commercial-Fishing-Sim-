@@ -95,11 +95,11 @@ namespace Minnow
             float level=1-shot.Fade;
             Mix(gale,Level(Bus.Sea)*level*(shot.Sinking ? .62f+shot.Wash*.38f:.24f+shot.Wake*.22f),shot.Sinking ? .78f:1);
             Mix(strain,shot.Sinking ? Level(Bus.Machinery)*level:0,Mathf.Lerp(.96f,.53f,shotTime/7));
-            Mix(motor,shot.Sinking ? 0:Level(Bus.Machinery)*level*(shot.Home ? .5f:.44f+.5f*shot.Tension),shot.Home ? .85f:.61f+shot.Tension*.36f);
+            Mix(motor,shot.Sinking ? 0:Level(Bus.Machinery)*level*(.44f+.5f*shot.Tension),.61f+shot.Tension*.36f);
             // Test crossings rather than exact ticks. Never replay a horn on late join.
             bool Cross(float mark)=>shotTime-before<.32f && t>=mark && t-(shotTime-before)<mark && t-mark<.18f;
             if(Cross(-3.8f)) warning.PlayOneShot(crash);
-            if(!shot.Home && Cross(.72f)) warning.PlayOneShot(tugHorn);
+            if(Cross(.72f)) warning.PlayOneShot(tugHorn);
         }
     }
 }

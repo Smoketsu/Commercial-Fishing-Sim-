@@ -34,7 +34,7 @@ namespace Minnow
         {
             string slip=Relief!=0 ? "   SLIP":"";
             string link=stale ? "   LINK LOST":"";
-            return $"NET   {Drive.ToString().ToUpperInvariant()}{slip}{link}";
+            return $"NET   {(Drive==NetDrive.Recovering?"HAULING":Drive.ToString().ToUpperInvariant())}{slip}{link}";
         }
         public Pair At(int i)
         {
@@ -68,6 +68,11 @@ namespace Minnow
         NetRigView netRigView;
         NetImage netLast,netNow;
         float netReceived;
+        float winchPress;       // When this player last pressed the winch button, in seconds since the game started.
+        // A guest has heard nothing of the net for a while.
+        bool NetStale=>!net.IsServer && Time.unscaledTime-netReceived>.45f;
+        // The button has been down longer than an order takes to reach the host and come back.
+        bool WinchHeld=>Mouse.current!=null && Mouse.current.leftButton.isPressed && Time.unscaledTime-winchPress>.5f;
         // The net is on the port rail, in practice or because the company fitted it.
         bool NetAboard=>Rigged==RailKit.Net;
         bool AtNetControl=>NetAboard && netNow.Owner==Me && netNow.Epoch==latest.Epoch;
@@ -141,6 +146,7 @@ namespace Minnow
             }
             if(AtNetControl)
             {
+                if(mouse!=null && mouse.leftButton.wasPressedThisFrame)winchPress=Time.unscaledTime;
                 // While the guest still sees the old owner image, keep routing
                 // grip release to the crew handler and suppress new motor orders.
                 if(activeGesture!=0 || self.Holding)
@@ -186,7 +192,7 @@ namespace Minnow
                 return CanHook ? "E  Hook marker    RMB  Brake    X  Stop" : "RMB  Brake    X  Stop    E  Leave";
             if(!NetGear.Reach(self,false))return fallback;
             if(netNow.Drive==NetDrive.Cut)return NetFishing ? "Net cut   /   Rigging the spare":"Net cut   /   Host F8 to reset";
-            if(!NetGear.Reach(self,true))return string.IsNullOrEmpty(fallback) ? "Face the striped winch lever" : fallback;
+            if(!NetGear.Reach(self,true))return string.IsNullOrEmpty(fallback) ? "Face the winch lever" : fallback;
             if(FishInHand>0)return fallback;
             if(CanHook && NetHandsFree(self))return "E  Hook marker";
             if(netNow.Owner!=0)return NameOf(netNow.Owner)+" at winch";
@@ -198,22 +204,23 @@ namespace Minnow
         void NetHud(Sailor self,float w,bool rescue)
         {
             if(chartOpen || wheel || netNow.Tick==0 || latest.Epoch!=netNow.Epoch || latest.Fishing.Busy(Me))return;
-            bool stale=!net.IsServer && Time.unscaledTime-netReceived>.45f;
+            bool stale=NetStale;
             // Show the last reported motor state, clutch and link independently.
             bool alarm=stale || netNow.Relief!=0 || netNow.Load>3500 || netNow.Drive==NetDrive.Stopped;
             float width=Mathf.Min(362,w-32);
             Tile(16,16,width,36,netNow.MotorLabel(stale),alarm?honey:seaGlass,DeckIcon.None,17);
-            string owner=netNow.Owner==0 ? "Unattended" : Tagged(netNow.Owner," on drum",145);
+            string owner=netNow.Owner==0 ? "Unattended" : Tagged(netNow.Owner," on winch",145);
             Tile(16,58,width,32,$"{owner}    {netNow.Length:F1} m    {netNow.Load*.001f:F1} kN",
                 seaGlass,DeckIcon.None,16);
-            string cue=stale ? null : netNow.Slack!=0 ? "Slack piling up" : netNow.InReach!=0 ? "Marker alongside" : null;
+            bool tips=HaulNow!=null; // The tip on the right already says what to do, so this side only shows the winch.
+            string cue=stale || tips ? null : netNow.Slack!=0 ? "Slack piling up" : netNow.InReach!=0 ? "Marker alongside" : null;
             if(cue!=null)Tile(16,96,width,32,cue,netNow.Slack!=0?honey:seaGlass,DeckIcon.None,16);
-            if(!stale && !rescue && AtNetControl && activeGesture==0 && !self.Holding)
-                Tile(16,cue==null?96:134,width,32,HaulNow?.Phase>=HaulPhase.Pursing ? "Shift + LMB  Haul" : "LMB  Pay out    Shift + LMB  Recover",seaGlass,DeckIcon.None,16);
+            if(!stale && !tips && !rescue && AtNetControl && activeGesture==0 && !self.Holding)
+                Tile(16,cue==null?96:134,width,32,"LMB  Pay out    Shift + LMB  Haul",seaGlass,DeckIcon.None,16);
             else if(NetGear.Reach(self,false) && netNow.Drive!=NetDrive.Stopped && netNow.Drive!=NetDrive.Cut)
                 Tile(16,cue==null?96:134,width,32,"X  Emergency stop",honey,DeckIcon.None,16);
-            else if(!stale && cue==null && netNow.Owner==0 && netNow.Count==0 && netNow.Drive==NetDrive.Brake)
-                Tile(16,96,width,32,"Port quarter   /   Gold lever",seaGlass,DeckIcon.None,16);
+            else if(!stale && !tips && cue==null && netNow.Owner==0 && netNow.Count==0 && netNow.Drive==NetDrive.Brake)
+                Tile(16,96,width,32,"Winch lever, left rear corner",seaGlass,DeckIcon.None,16);
         }
     }
 }

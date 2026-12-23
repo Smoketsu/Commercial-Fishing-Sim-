@@ -39,7 +39,6 @@ namespace Minnow
         public V Boat,Tug,Eye,Focus;
         public Quaternion BoatRotation,TugRotation;
         public float TowTime,Fade,Tension,Wake,Wash;
-        public bool Home; // The day ran out. She runs home on her own engine, with no tug and no line.
         public bool Sinking=>TowTime<0;
         public static readonly V Bow=new V(0,1.12f,7.14f),Bitt=new V(0,1.99f,-4.22f);
         public V Hawser(float u)
@@ -59,21 +58,8 @@ namespace Minnow
         public static Recovery Sample(ReturnKind kind,float time,int side)
         {
             float t=kind==ReturnKind.Sinking ? time-ReturnClock.SinkTicks*Motor.Dt:time;
-            var s=new Recovery{TowTime=t,TugRotation=Quaternion.Identity,Home=kind==ReturnKind.Late};
-            if(s.Home)
-            {
-                const float speed=5,turn=4.6f;               // Her speed in m/s, and the second the second shot starts.
-                float size=Deck.Pick(1,1.35f,2.2f);          // Bigger boats are filmed from further off.
-                float travel=speed*t;                        // Metres run since the start.
-                s.Wake=.85f;                                 // Strength of the foam along her sides, 0 to 1.
-                s.Boat=new V(.2f*Sin(t*.6f),Deck.Pick(.8f,HeronHull.Float,NorthboundHull.Float)+.1f*Sin(2*t),travel);
-                s.BoatRotation=Tilt(2+1.2f*Sin(1.7f*t),2*Sin(2.2f*t),1.2f*Sin(t*.7f));
-                // First she passes a low camera off her starboard bow, with the evening sun behind her. Then she draws away from one astern.
-                s.Eye=t<turn?new V(12*size,2.8f,speed*turn+3*size):new V(-11*size,5+.5f*(t-turn),speed*turn-14*size+2.5f*(t-turn));
-                s.Focus=new V(0,1.8f,travel+(t<turn?1:3));
-                s.Fade=Max(1-Ease(0,.56f,t),Ease(9.18f,9.93f,t));
-            }
-            else if(t<0)
+            var s=new Recovery{TowTime=t,TugRotation=Quaternion.Identity};
+            if(t<0)
             {
                 float a=Ease(0,5.8f,time),b=Ease(3.7f,7.58f,time);
                 s.Boat=new V(0,.46f-.98f*a-8.25f*b+.16f*Sin(2.8f*time),time*.2f);
