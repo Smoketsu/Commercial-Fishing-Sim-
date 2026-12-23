@@ -111,7 +111,7 @@ namespace Minnow
             if (!res.Approved) res.Reason="Crew full, duplicate profile or trip underway. Rejoin with the original callsign.";
         }
         public Snapshot Latest => latest;
-        public void HostTrial() {dynamicPractice=false;Connect(true);}
+        public void HostTrial() {if(Busy)return;dynamicPractice=false;Connect(true);}
         string testSeed="83";
         int practiceSeed;
         void DynamicTrial()
@@ -448,15 +448,16 @@ namespace Minnow
             if(iceView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))iceView.Hide();
             ShowIceCoast();
             if(launchDrawn && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))HideLaunch();
+            bool buoyed=idle && menuScene && evidence==null && !Scouting; // The buoy and its own view are on screen.
             // In port a new report may arrive just before or after its snapshot. Keep the quay up between them.
             var place=ScreenState==PortView.Waiting && latest.DayClock<0 && board!=null && board.Stage!=TripStage.Sailing?PortView.Desk:ScreenState;
-            if(inlet)
+            if(inlet)inlet.enabled=!buoyed;                             // Off, it gives the sun back. Its coast is far out of sight.
+            if(inlet && !buoyed)
             {
                 int held=latest.Fishing.Owned(Me);
-                bool bite=!idle && held>=0 && latest.Fishing.At(held).Phase==RodPhase.Dip;
-                inlet.ListenerGain=EnvironmentGain;inlet.Idle=idle;
-                // The menu gets a fresh snapshot, because the last trip's one may still say storm or alarm.
-                inlet.Show(idle?default:latest,board,local!=null,place,ocean,eyes,Time.unscaledTime-received,Radiocall || bite);
+                bool bite=held>=0 && latest.Fishing.At(held).Phase==RodPhase.Dip;
+                inlet.ListenerGain=EnvironmentGain;
+                inlet.Show(latest,board,local!=null,place,ocean,eyes,Time.unscaledTime-received,Radiocall || bite);
             }
             ShowRegion();
             if(local!=null && latest.RecoveryClock.Active)
@@ -476,7 +477,7 @@ namespace Minnow
                 ClearGauges();
                 view.fish.Hide();
                 fightCamera=default;
-                if(menuScene && evidence==null && !Scouting){menuScene.Show(eyes,ocean,view,inlet,chosen);return;}
+                if(buoyed){menuScene.Show(eyes,ocean,view,chosen);return;}
                 view.Idle();
                 eyes.fieldOfView=fov;
                 eyes.transform.position=new Vector3(8,5,-12);

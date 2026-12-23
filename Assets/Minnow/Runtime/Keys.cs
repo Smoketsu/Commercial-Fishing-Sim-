@@ -29,7 +29,8 @@ namespace Minnow
         /// <summary>The game key that is waiting for a new key, or null. It stops waiting when the key page is no longer shown.</summary>
         public static string Waiting=>asked!=null && Time.frameCount-shownAt<3?asked:null;
         /// <summary>A key is being chosen, or the last press is still held. Menus must not act on that press as well.</summary>
-        public static bool Busy=>Waiting!=null || muted.Count>0 || Time.frameCount-chosenAt<3;
+        public static bool Busy=>Waiting!=null || muted.Contains(chosen) || Time.frameCount-chosenAt<3;
+        static Key chosen;                                       // The key pressed as the last choice. Muted until it is released.
         static int chosenAt=-10;                                 // Frame of the last choice.
         /// <summary>What to tell the player about the last change. Empty when there is nothing to say.</summary>
         public static string Note {get;private set;}="";
@@ -50,7 +51,7 @@ namespace Minnow
         public static void Off()
         {
             if(!on)return;
-            on=false;asked=null;
+            on=false;asked=null;muted.Clear();
             InputSystem.onEvent-=Swap;InputSystem.onDeviceChange-=Released;
         }
         // Unity lets go of every key without an event when the window loses focus or the keyboard is unplugged.
@@ -83,7 +84,7 @@ namespace Minnow
         // key: pressed just now, so it is the new one. Escape keeps the old one. The game never sees the press itself.
         static void Choose(KeyControl key)
         {
-            muted.Add(key.keyCode);chosenAt=Time.frameCount;
+            chosen=key.keyCode;muted.Add(chosen);chosenAt=Time.frameCount;
             string game=asked,name=key.keyCode.ToString();       // The key being changed, and the one pressed.
             if(key.keyCode==Key.Escape){asked=null;Note="";return;}
             string other=null;                                   // Whose key this was, when it was taken.

@@ -1,12 +1,12 @@
 # Main menu, keys and the first trip
 
-![Picture of the menu made in Blender from the game's own models](MainMenu/Scene.jpg)
+![The approved look of the menu, painted in Blender](MainMenu/Scene.jpg)
 
-This is a picture made in Blender, not a screenshot. The boards, the page panel and the moving animals have not been seen in Unity yet.
+This is the approved picture, made in Blender. It is not a screenshot. Nothing of the sunrise menu has been seen in Unity yet, so its light and colours may need a small adjustment there.
 
 ## The menu
 
-The options hang on a bell buoy in Gull Inlet. Click a board, or use the arrow keys and Enter. The buoy lurches and its bell rings. Esc goes back a page.
+The options hang on a bell buoy at sunrise. Seals rest on a rock, a whale's tail rises now and then, gulls circle, a shark swims past, and Tin Minnow fishes far off. Click a board, or use the arrow keys and Enter. The buoy lurches and its bell rings. Esc goes back a page.
 
 | Board | What it does |
 | --- | --- |
@@ -46,9 +46,12 @@ A card on the right at sea, and a line at the top of the desk, say what to do ne
 | `Core/FirstTrip.cs` | Works out the step and its advice from state every player already has. Sends and saves nothing |
 | `Runtime/SeaTrial.FirstTrip.cs` | Draws the card and the line at the desk |
 | `Runtime/SeaTrial.MainMenu.cs` | The boards' words, the pages and the panel |
-| `Runtime/MenuScene.cs` | The buoy, bell, seals, gulls, shark, distant boat and camera |
-| `Runtime/InletView.cs` | `Idle` sends porpoises and a whale past, at sunrise |
-| `Tools/Menu/buoy.py` | Makes the buoy, the seals' rock and the shark |
+| `Core/GameName.cs` | The game's name on every screen |
+| `Runtime/MenuScene.cs` | The buoy, bell, animals, foam, distant boat, sun and camera |
+| `Runtime/MenuBackdrop.shader` | Shows the painted far view in its own colours, without light, fog or exposure |
+| `Editor/TrialBuilder.cs` | `MenuAir` makes the menu's sky, haze and soft light. They count only while the menu is up |
+| `Tools/Menu/buoy.py` | Makes the buoy, seals, rock, whale's tail, gulls and shark |
+| `Tools/Menu/backdrop.py` | Paints the sky, sun, mountains, mist and wooded shores |
 
 ### Settings kept on the computer
 
@@ -64,22 +67,40 @@ All are in `Runtime/MenuScene.cs` unless another file is named.
 
 | Value | Meaning | Now |
 | --- | --- | --- |
-| `Eye`, `Yaw`, `Pitch`, `Lens` | Place, heading, tilt and height of view of the camera | (-10, 2.6, 20) m, -22.8°, -3.1°, 31° |
-| `Tilts` | How crooked each board hangs, degrees | up to 3 |
+| `Eye`, `Pitch`, `Lens` | Place, tilt and height of view of the camera | (0, 2.3, 6000) m, along +Z, -5.4°, 31° |
+| `Tilts` | How crooked each board hangs, degrees | up to 4 |
 | `passAt`, `Crossing` | When the next shark comes, and how long it takes to cross | first after 12 s, then every 40 to 70 s; 13 s |
 | Range in `Shark` | Seconds between passes | 27 to 57 |
-| `Idle` round in `InletView.cs` | Porpoises from 0 to 36 s, whale from 45 to 81 s, then again | 90 s |
-| `secondsForSky` in `InletView.cs` | Time of day behind the menu, seconds after sunrise | 70 |
+| `turn`, `up` in `Animals` | When the whale's tail rises and sinks | up from 2 to 16 s, every 34 s |
+| `SunSide`, `SunHigh`, `Span`, `Foot` | Place of the sun, and size of the far view. The same values stand in `backdrop.py`, so change both | 13.85°, 6.2°, 1.05, -0.03 |
+| `sun.intensity` in `Sunrise` | Strength of the low sun, lux. It makes the bright path on the water | 22,000 |
+| `fill.intensity` in `MenuAir`, `TrialBuilder.cs` | Strength of the soft light on the boards, lux | 23,000 |
+| `meanFreePath` in `MenuAir`, `TrialBuilder.cs` | Haze: metres until two thirds is lost. `_FoamLight` in `MenuScene.cs` uses the same number | 1,800 |
+| `Room`, `Gap`, `Flag` in `Title`, `SeaTrial.MainMenu.cs` | Widest line of the name, distance between lines, height of the ribbon | 470, 0.9, 0.54 |
 | Delay in `Begin`, `SeaTrial.MainMenu.cs` | How long the bell is heard before a trip starts | 0.45 s |
 | `HomeSeconds` in `Core/FirstTrip.cs` | Time left when the guide says to head home | 300 s |
 
-## Making the buoy again
+## Changing the name
 
-`python Tools/Menu/buoy.py` takes about 2.5 minutes and needs the `bpy` package, 5.x. It replaces the files in `Assets/Minnow/Art/Astra/MenuBuoy`. Then run **Minnow → Import Astra models** and **Minnow → 1  Generate and open Sea Trial**. A scene generated before this menu existed shows plain buttons instead of the buoy.
+Edit `Lines` and `Ribbon` in `Core/GameName.cs`. `Lines` holds the large words, one entry a line, and `Ribbon` the small ones on the red ribbon. The letters are drawn by the game, so nothing has to be painted again, and they shrink until the longest line fits.
+
+Two places do not follow by themselves:
+
+- **The window's title and the `.exe` details** come from **Edit → Project Settings → Player → Product Name** in Unity. That name is also part of the folder where companies are saved, so after a change the game no longer finds old companies until their files are moved to the new folder.
+- `README.md` and older documents name the game in their own text.
+
+## Making the models and the picture again
+
+Both need the `bpy` package, 5.x.
+
+- `python Tools/Menu/buoy.py` takes about 4 minutes and replaces the files in `Assets/Minnow/Art/Astra/MenuBuoy`.
+- `python Tools/Menu/backdrop.py` takes about 5 minutes on four cores and replaces `Assets/Minnow/Art/Menu/Backdrop.png`. A number after it sets the light paths per pixel, such as `4` for a quick draft.
+
+Then run **Minnow → Import Astra models** and **Minnow → 1  Generate and open Sea Trial**. A scene generated before this menu existed shows plain buttons instead of the buoy.
 
 The menu's letters are Lilita One, by Juan Montoreano, under the [SIL Open Font License](../Assets/Minnow/Runtime/Resources/LilitaOne-OFL.txt).
 
 ## Tests
 
 - **Without Unity:** `dotnet run -c Release --project Tools/Checks` runs `KeysTradePlaces` and `FirstTripSteps`.
-- **In Unity, Play Mode:** `MainMenuSmoke` checks the boards, the shark, starting and leaving a trip, and that a changed key reaches the game. With a screen it saves pictures of every page to `MainMenu` in the program's temporary folder.
+- **In Unity, Play Mode:** `MainMenuSmoke` checks the boards, the shark, the light, starting and leaving a trip, and that a changed key reaches the game. With a screen it saves pictures of every page to `MainMenu` in the program's temporary folder.

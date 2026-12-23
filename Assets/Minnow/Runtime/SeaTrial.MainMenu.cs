@@ -31,6 +31,7 @@ namespace Minnow
         TrialMenu decks;                                    // The other practice decks. Null when the game was opened without them.
         Vector2 keyScroll,panelScroll;
         GUISkin menuSkin;                                   // Look of the panel. Made on first use.
+        Texture2D ribbon;                                   // Behind the small words of the title. Made on first use.
         GUIStyle paint;                                     // Lettering of the boards and the title.
         readonly List<UnityEngine.Object> dressing=new List<UnityEngine.Object>(); // Made for the skin, destroyed with the game.
 
@@ -86,15 +87,15 @@ namespace Minnow
         {
             if(menuPage==Page.Settings)SaveComfort();
             menuPage=to;chosen=-1;Pick(0);
+            if(!ValidPort(port))port="7777";                // Their boxes may be out of sight on the new page.
+            if(!ValidPort(joinPort))joinPort="7777";
             if(to==Page.Home || to==Page.Company)FindSaves();
             if(to==Page.Join && Linked && address=="127.0.0.1")address=""; // Friends send a code, not this computer's own address.
         }
-        // Opens another part of the same page. to: which one. What the player typed is checked, as its box may be out of sight now.
+        // Opens another part of the same page. to: which one. The name is checked, as only some parts show its box.
         void Pick(int to)
         {
             tab=to;Keys.Forget();panelScroll=keyScroll=default;
-            if(!ValidPort(port))port="7777";
-            if(!ValidPort(joinPort))joinPort="7777";
             if(Payday.ValidName(skipper))return;
             skipper=PlayerPrefs.GetString(Application.isEditor?"minnow.editor":"minnow.name",""); // The last name that worked.
             if(!Payday.ValidName(skipper))skipper="Captain";
@@ -175,23 +176,73 @@ namespace Minnow
             }
             GUI.skin=old;
         }
+        // The game's name in the top right corner: large cream letters on a dark rim, and a red ribbon. The words are in GameName.
         void Title(float width)
         {
             if(Event.current.type!=EventType.Repaint)return;
-            Lettering(new Rect(width-640,20,610,70),"COMMERCIAL",62,new Color(.98f,.93f,.78f),TextAnchor.MiddleRight,4);
-            Lettering(new Rect(width-640,80,422,70),"FISHING",62,new Color(.98f,.93f,.78f),TextAnchor.MiddleRight,4);
-            Lettering(new Rect(width-240,84,210,70),"SIMULATOR",35,new Color(1,.65f,.24f),TextAnchor.MiddleRight,3);
-        }
-        // Words in the menu's own letters. rim: width of the dark outline, or 0.
-        void Lettering(Rect at,string text,int size,Color color,TextAnchor side,float rim)
-        {
-            paint.alignment=side;paint.fontSize=size;paint.normal.textColor=new Color(.04f,.15f,.2f);
-            if(rim>0)for(int i=0;i<12;i++)
+            bool home=menuPage==Page.Home;                  // The other pages have a panel below, so the name is smaller there.
+            const float Room=470,Gap=.9f,Flag=.54f;         // Widest line, distance between lines and height of the ribbon. The last two are shares of the letters' size.
+            int lines=GameName.Lines.Length;
+            paint.fontSize=100;float widest=1;
+            foreach(string line in GameName.Lines){measure.text=line;widest=Mathf.Max(widest,paint.CalcSize(measure).x);}
+            int size=Mathf.FloorToInt(Mathf.Min((home?172:122)/(lines*Gap+Flag),100*Room/widest));
+            float middle=width-(home?295:250),top=home?26:14,high=size*1.3f; // high: room for one line, so no letter is cut off.
+            Rect Line(int i)=>new Rect(middle-320,top+size*Gap*(i+.5f)-high/2,640,high);
+            for(int i=0;i<lines;i++)Rim(Line(i),GameName.Lines[i],size);
+            for(int i=0;i<lines;i++)
             {
-                float a=i*Mathf.PI/6;                       // Twelve dark copies in a circle make the outline.
-                GUI.Label(new Rect(at.x+rim*Mathf.Cos(a),at.y+rim*Mathf.Sin(a)+1.5f,at.width,at.height),text,paint);
+                const int Bands=8;                          // Cream above runs into gold below, in steps too small to see.
+                var all=Line(i);
+                for(int b=0;b<Bands;b++)
+                {
+                    float from=b==0?0:.25f+.5f*b/Bands,to=b==Bands-1?1:.25f+.5f*(b+1)/Bands; // This step's part of the line's height.
+                    GUI.BeginClip(new Rect(all.x,all.y+all.height*from,all.width,all.height*(to-from)));
+                    Lettering(new Rect(0,-all.height*from,all.width,all.height),GameName.Lines[i],size,
+                        Color.Lerp(new Color(1,.97f,.87f),new Color(1,.8f,.52f),(b+.5f)/Bands));
+                    GUI.EndClip();
+                }
             }
-            paint.normal.textColor=color;GUI.Label(at,text,paint);
+            if(GameName.Ribbon=="")return;
+            int small=Mathf.RoundToInt(size*.34f);
+            string words=string.Join(" ",GameName.Ribbon.ToCharArray()); // Letters set wide.
+            paint.fontSize=small;measure.text=words;
+            float tall=size*Flag,wide=Mathf.Max(paint.CalcSize(measure).x+tall*2.4f,widest*size/160);
+            if(!ribbon)ribbon=Ribbon(wide/tall);
+            var at=new Rect(middle-wide/2,top+size*(lines*Gap+.03f),wide,tall);
+            GUI.DrawTexture(at,ribbon);
+            Lettering(at,words,small,new Color(1,.95f,.82f));
+        }
+        // The dark rim behind large letters, thicker below. size: height of the letters.
+        void Rim(Rect at,string text,int size)
+        {
+            float rim=size*.1f;
+            for(int layer=0;layer<2;layer++)for(int i=0;i<16;i++)
+            {
+                float a=i*Mathf.PI/8;                       // Sixteen copies in a circle, then sixteen a little lower.
+                Lettering(new Rect(at.x+rim*Mathf.Cos(a),at.y+rim*Mathf.Sin(a)+layer*size*.07f,at.width,at.height),text,size,new Color(.02f,.12f,.18f));
+            }
+        }
+        // Paints a red ribbon with pointed ends and a dark rim. shape: its width as a share of its height.
+        Texture2D Ribbon(float shape)
+        {
+            const int Tall=96;                              // Pixels.
+            int wide=Mathf.RoundToInt(Tall*shape);
+            float half=Tall/2f,tip=Tall*.36f,slant=Mathf.Sqrt(1+tip*tip/(half*half)); // tip: length of a point. slant: turns a sideways distance into one straight from its edge.
+            var t=new Texture2D(wide,Tall,TextureFormat.RGBA32,true){hideFlags=HideFlags.HideAndDontSave,wrapMode=TextureWrapMode.Clamp};
+            var dots=new Color[wide*Tall];
+            for(int y=0;y<Tall;y++)for(int x=0;x<wide;x++)
+            {
+                float up=Mathf.Abs(y+.5f-half),aside=Mathf.Abs(x+.5f-wide/2f);
+                float inside=Mathf.Min(half-1-up,(wide/2f-1-aside-tip*up/half)/slant); // Pixels from the edge.
+                var c=Color.Lerp(new Color(.02f,.12f,.18f),new Color(.88f,.27f,.14f),inside-9);
+                c.a=Mathf.Clamp01(inside+.5f);dots[y*wide+x]=c;
+            }
+            t.SetPixels(dots);t.Apply();dressing.Add(t);return t;
+        }
+        // Words in the menu's own letters.
+        void Lettering(Rect at,string text,int size,Color color)
+        {
+            paint.alignment=TextAnchor.MiddleCenter;paint.fontSize=size;paint.normal.textColor=color;GUI.Label(at,text,paint);
         }
 
         // stop: the bottom board cancels the connection, and the others wait.
@@ -250,14 +301,14 @@ namespace Minnow
                     if(e.type==EventType.MouseDown && e.button==0){e.Use();GUIUtility.keyboardControl=0;GUI.matrix=old;Press(i);return;}
                 }
                 if(e.type!=EventType.Repaint)continue;
-                // Dark letters on the two light boards, cream on the rest.
-                var ink=bottom || i==0?new Color(.27f,.1f,.03f):new Color(.96f,.9f,.72f);
+                // Dark letters on the plank, cream on the painted boards.
+                var ink=bottom?new Color(.27f,.1f,.03f):new Color(.96f,.9f,.72f);
                 if(!idle && !(bottom && stop))ink.a=.45f;
-                int size=Mathf.Max(8,Mathf.RoundToInt(face.height*(bottom?.52f:.6f)));
+                int size=Mathf.Max(8,Mathf.RoundToInt(face.height*(bottom?.56f:.72f)));
                 paint.fontSize=size;measure.text=text;
                 float wide=paint.CalcSize(measure).x,room=face.width*.8f; // Long words shrink to fit between the nails.
                 if(wide>room)size=Mathf.Max(8,Mathf.FloorToInt(size*room/wide));
-                Lettering(face,text,size,ink,TextAnchor.MiddleCenter,0);
+                Lettering(face,text,size,ink);
             }
             GUI.matrix=old;
             if(moved)chosen=under;
