@@ -61,6 +61,7 @@ namespace Minnow.Heron
                     triangles[i]=i%3==0?i:i%3==1?i+1:i-1;
                 }
                 if(fitted&&name=="02_Rescue")DropRing(vertices,offset,triangles);
+                if(detailed)HeronFit.Leave(name,vertices,offset,triangles);
                 var mesh=new Mesh{name=name,indexFormat=IndexFormat.UInt32,vertices=vertices,normals=normals,uv=uv,triangles=triangles};
                 mesh.RecalculateBounds();meshes.Add(mesh);
                 var obj=new GameObject(name);
@@ -162,12 +163,13 @@ namespace Minnow.Heron
             foreach(var lamp in work)lamp.intensity=on?14500:640;
         }
         readonly bool fitted;                 // Drawn on the main game's hull.
+        readonly bool detailed;               // HeronFit will put detailed fittings aboard, so leave out the plain ones.
         public Transform Deck=>deck;          // Parent of every part. Model metres, Z from the transom.
         // camera: moved only in the practice scene. source: the mesh bundle. coat, pane, dials: materials to copy.
-        // hull: the main game's drawn hull, or null in the practice scene.
-        public HeronView(Camera camera,TextAsset source,Material coat,Material pane,Material dials,Transform hull=null)
+        // hull: the main game's drawn hull, or null in the practice scene. detailed: see the field.
+        public HeronView(Camera camera,TextAsset source,Material coat,Material pane,Material dials,Transform hull=null,bool detailed=false)
         {
-            fitted=hull;eyes=camera;
+            fitted=hull;this.detailed=detailed;eyes=camera;
             if(!fitted)eyes.fieldOfView=74;
             root=new GameObject("Heron motion").transform;if(hull)root.SetParent(hull,false);
             deck=new GameObject("B3 model").transform;deck.SetParent(root,false);deck.localPosition=Vector3.back*9;
