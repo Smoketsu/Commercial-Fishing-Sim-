@@ -37,7 +37,7 @@ namespace Minnow
         const string Tar="Tar";           // Tar and rubber key.
 
         // Internal selections share the GreyLava atlas. They never become additional surfaces.
-        const string Rush="RushGrass";    // Moist grass selection.
+        const string Rush="RushGrass";    // Moist grass selection. Not drawn now, but its place in the atlas stays.
         const string Grey="NorthLava";    // Northern mountain slope selection.
         const string DarkFan="NorthFan";  // Northern scree selection.
         const string DarkBed="NorthBed";  // Northern cliff selection.
@@ -546,7 +546,6 @@ namespace Minnow
                 return;
             }
             const float dryEdge=.29f; // Exposed turf contour, signed moisture units.
-            const float wetEdge=-.43f; // Rush contour, signed moisture units.
             float wet=Min(a.F.Z,Min(b.F.Z,c.F.Z)); // Minimum dryness.
             float dry=Max(a.F.Z,Max(b.F.Z,c.F.Z)); // Maximum dryness.
             if(wet>=dryEdge)
@@ -554,22 +553,12 @@ namespace Minnow
                 Emit(Dry,a,b,c);
                 return;
             }
-            if(dry<=wetEdge)
-            {
-                Emit(Rush,a,b,c);
-                return;
-            }
-            if(dry>dryEdge&&wet>=wetEdge)
+            if(dry>dryEdge)
             {
                 a.F.Z-=dryEdge;b.F.Z-=dryEdge;c.F.Z-=dryEdge;
                 Cut(a,b,c,2,Dry,Turf);
             }
-            else if(wet<wetEdge&&dry<=dryEdge)
-            {
-                a.F.Z-=wetEdge;b.F.Z-=wetEdge;c.F.Z-=wetEdge;
-                Cut(a,b,c,2,Turf,Rush);
-            }
-            else Emit(Turf,a,b,c);
+            else Emit(Turf,a,b,c); // Damp ground too: rushes were flat pale patches with sharp edges.
         }
 
         // a,b,c are ground samples. bed is the outcrop material.
@@ -1869,7 +1858,9 @@ namespace Minnow
             float finer=N((z+.029f*h)/5.8f+11,h/56); // Narrow vegetation field.
             float bench=Strong(k)||Thin(k)?LayerStrength(k,z):0; // Upper bench shelter.
             if(Strong(k-1)||Thin(k-1))bench=Max(bench,LayerStrength(k-1,z));
-            float meadow=(grassline-h)/31-1.04f*water-2.33f*debris-
+            float tatter=.55f+.9f*N(z/4.7f+23,h/41)+.45f*N(z/11+5,h/23); // Grass fingers in the scree, share of its cover.
+            float meadow=(grassline-h)/31-1.04f*water-
+                         1.75f*debris*Math.Clamp(tatter,0,1.5f)*S(.02f,.2f,t)-
                          1.19f*ravine+1.07f*streak+.47f*finer+
                          1.28f*bench*S(85,144,h); // Vegetation suitability.
             meadow=Min(meadow,(232-h)/14+.18f*streak);
@@ -3659,6 +3650,8 @@ namespace Minnow
                                 float gravel=S(.35f,.77f,.45f*chip+.31f*f+.24f*wear); // Loose gravel.
                                 h+=.022f*(gravel-.5f);
                                 colour*=.88f+.25f*gravel;
+                                float sod=S(.44f,.62f,.55f*Detail.Cushion[q]+.45f*wear); // Turf between the stones, share.
+                                colour=V.Lerp(colour,RGB(76,82,56)*(.86f+.28f*grain),.8f*sod);
                                 gloss=.13f+.1f*rain;
                             }
                             if(birdSurface)

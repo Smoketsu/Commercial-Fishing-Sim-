@@ -17,9 +17,9 @@ namespace Minnow.Editor
             const string src=TrialBuilder.Dir+"/SeaTrial.unity";
             if(!AssetDatabase.LoadAssetAtPath<SceneAsset>(src))throw new InvalidOperationException("Generate Sea Trial first.");
             if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
-            string file=AssetDatabase.GenerateUniqueAssetPath(TrialBuilder.Dir+"/BellBank.unity");
-            if(!AssetDatabase.CopyAsset(src,file))throw new InvalidOperationException("Cannot copy Sea Trial");
-            var scene=EditorSceneManager.OpenScene(file);
+            const string file=TrialBuilder.Dir+"/BellBank.unity"; // Replaces the last build, so tests and the menu open the new one.
+            var scene=EditorSceneManager.OpenScene(src);
+            if(!EditorSceneManager.SaveScene(scene,file))throw new InvalidOperationException("Cannot copy Sea Trial"); // From here on the open scene is the copy.
             SeaTrial srcTrial=null;
             foreach(var go in scene.GetRootGameObjects())if(go.TryGetComponent<SeaTrial>(out var t))srcTrial=t;
             if(!srcTrial)throw new InvalidOperationException("Missing generated trial");

@@ -90,6 +90,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `Region.Bare`, `BellWater.Bare` | Region.cs, BellWater.cs | Metres to the nearest reef, buoy or map edge, which have no collision shape. The boat's middle stays 6.3 m off them in Tin Minnow and 10 m in the Blue Heron, so no part of the hull reaches them |
 | `BellPractice.Visit`, `Present` | BellPractice.Visit.cs | Builds Bell Bank's coast for the main game, and moves its buoys, bells and quay |
 | `SeaTrial.bellSurfaces` | SeaTrial.Region.cs | Textures of Bell Bank, set when the scene is generated: `BellFinish.Kinds` first, then `BellArt.Surfaces` |
+| `BellSurfaceBake.FadeShine` | BellSurfaceBake.cs | Turns on HDRP's Specular Fade for the whole project when the scene is generated, so grass with a black `_SpecularColor` has no shine |
 | `BellArt.Surfaces`, `Lamp` | BellArt.cs | Names of the coast's textures, and the one that glows |
 | `BellArt.Pieces`, `Lighthouse`, `Buoys` | BellArt.cs | Triangles of the coast, the tower and the two buoys, one piece for each surface. Points in metres, three for each triangle |
 | `BellArt.Maps` | BellArt.cs | Draws one surface's colour, normal and mask pictures, `Size` pixels wide |

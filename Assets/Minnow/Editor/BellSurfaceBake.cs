@@ -36,10 +36,27 @@ namespace Minnow.Editor
         // Bell Bank's materials: BellFinish.Kinds for the working gear, then BellArt.Surfaces for the coast.
         internal static Material[] Build()
         {
+            FadeShine();
             var gear=Paint("Bell-",BellFinish.Kinds,key=>{var m=new BellFinish.Maps(key);return (m.Colour,m.Normal,m.Mask);}); // Tubs, crane, boat.
             var coast=Paint("BellArt-",BellArt.Surfaces,key=>{var m=new BellArt.Maps(key);return (m.Colour,m.Normal,m.Mask);}); // Land, buildings, buoys.
             var all=new Material[gear.Length+coast.Length];gear.CopyTo(all,0);coast.CopyTo(all,gear.Length);
             return all;
+        }
+        // Switches on HDRP's Specular Fade, a project setting. Without it paint with a black _SpecularColor still turns white
+        // at a flat angle to the sun. It only dims paint that reflects under 2%, and every other material here reflects 4%.
+        static void FadeShine()
+        {
+            bool found=false; // True once the switch was seen in a settings file.
+            foreach(string id in AssetDatabase.FindAssets("t:HDRenderPipelineGlobalSettings"))
+            {
+                var file=AssetDatabase.LoadMainAssetAtPath(AssetDatabase.GUIDToAssetPath(id)); // HDRP's settings for the whole project.
+                var settings=new SerializedObject(file); // Its class has no public setter.
+                var at=settings.GetIterator();            // Walks every field, down into the lists.
+                while(at.Next(true))
+                    if(at.name=="m_SpecularFade"&&at.propertyType==SerializedPropertyType.Boolean){at.boolValue=found=true;break;}
+                if(settings.ApplyModifiedPropertiesWithoutUndo())EditorUtility.SetDirty(file); // Paint saves it with the materials.
+            }
+            if(!found)Debug.LogWarning("Specular Fade not found in HDRP's global settings. Bell Bank's grass will shine against the sun.");
         }
         // Needle Sound's materials, in the order of NeedleArt.Surfaces.
         internal static Material[] Needle()=>Paint("Needle-",NeedleArt.Surfaces,key=>{var m=new NeedleArt.Maps(key);return (m.Colour,m.Normal,m.Mask);});
@@ -64,7 +81,7 @@ namespace Minnow.Editor
                 // Grass blades shade each other. As plain plastic they would shine like snow against a low sun.
                 bool grass=prefix=="BellArt-"&&(keys[i]==BellArt.Turf||keys[i]==BellArt.Dry); // True for the two grass surfaces.
                 m.SetFloat("_MaterialID",grass?4:1); // 4 takes the shine from _SpecularColor, 1 is the usual paint or metal.
-                m.SetColor("_SpecularColor",grass?Color.black:Color.white); // Black is no shine at all.
+                m.SetColor("_SpecularColor",grass?Color.black:Color.white); // Black is no shine at all, with FadeShine.
                 HDMaterial.ValidateMaterial(m);
                 if(fresh)AssetDatabase.CreateAsset(m,path);
                 else EditorUtility.SetDirty(m);
