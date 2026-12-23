@@ -211,7 +211,7 @@ namespace Minnow
                 Symbol(icon,b.X+round/2,b.Y+b.H*.5f,round,badge,bearing);
                 x=b.X+round+8;
             }
-            if(icon==DeckIcon.Time)PrintTime(b,x,label,size,words);
+            if(icon==DeckIcon.Time && DeckGlyphs.EndsInClock(label))PrintTime(b,x,label,size,words);
             else Line(new Rect(x,b.Y,b.X+b.W-x-4,b.H),label,size,words);
             if(fill<0)return;
             float left=x,room=Mathf.Min(b.X+b.W-x-4,TextWidth(label,size)); // The bar's place, as wide as the words.
