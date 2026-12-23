@@ -94,7 +94,7 @@ namespace Minnow
             var figure=Instantiate(System.Array.Find(closet.bodies,m=>m.name==body.Key),sailor,false).AddComponent<CrewFigure>();
             figure.name=body.Key;
             figure.closet=closet;figure.worn=worn;
-            figure.brim=closet.Clothes.Wears(worn,"hat_souwester") || closet.Clothes.Wears(worn,"hat_captain");
+            figure.brim=closet.Clothes.Wears(worn,"hat_souwester") || closet.Clothes.Wears(worn,"hat_captain") || closet.Clothes.Wears(worn,"hat_goggles");
             figure.shape=body;figure.Fit(sailor,body);
             return figure;
         }
@@ -361,6 +361,7 @@ namespace Minnow
             Vector3 axis=turned*Vector3.right,ahead=turned*Vector3.forward;
             var up=Vector3.Cross(ahead,axis);
             var lift=transform.TransformVector(up);
+            var back=-transform.TransformVector(ahead);
             Turn(jaw,axis,face.Jaw*.6f);                         // These mouths are modelled open already.
             // A beard comes to rest on the chest and long hair on the shoulders, not inside them.
             Turn(whiskers,axis,-Mathf.Max(0,shape.Beard+1.1f*nod+face.Jaw*.6f));
@@ -369,7 +370,8 @@ namespace Minnow
             {
                 float sign=side==0 ? -1:1;
                 Turn(brows[side],ahead,brim ? 0:sign*face.Tilt[side]);
-                brows[side].position+=lift*(brim ? Mathf.Min(0,face.Brow[side]):face.Brow[side]);
+                float rise=brim ? Mathf.Min(0,face.Brow[side]):face.Brow[side]; // Metres. The forehead slopes, so a brow slides back as it rises.
+                brows[side].position+=lift*rise+back*(.7f*Mathf.Max(0,rise));
                 lips[side].position+=lift*face.Lip[side]*.5f;
                 Turn(eyes[side],up,-face.Gaze.x);
                 Turn(eyes[side],axis,down-face.Gaze.y);

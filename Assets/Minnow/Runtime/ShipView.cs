@@ -34,7 +34,7 @@ namespace Minnow
             "PackingCod","PackingMackerel","PackingHerring","FlagBuoy","FlagBuoyWhite","CrabPot",
             "HaulerBrake","CraneStand","IntakePanel","CircBox","SortButtons","ReturnPipe","BreakerSet","HelmWheel","HelmDash","HelmThrottle","HelmClutch","HelmOverhead",
             "LandingWell","HaulerStand","HaulerSheave","LineTub","LineWeight","FishBox","DeckPusher","FishHatch","LooseMackerel","LooseHerring",
-            "LandedHalibut","Porbeagle","CodEnd","TableCrab","TableFish","LooseShrimp",
+            "LandedHalibut","LineCod","Porbeagle","CodEnd","TableCrab","TableFish","LooseShrimp",
             "HeronLine","HeronCanopy","HeronControls","HeronPackTable","HeronLiftCase","HeronMark","HeronFenderOrange","HeronFenderYellow","QuayRopeCoil","BrailScoop","WorkGlove",
             "NetFloat","NetFloatYellow","PotTable","PotTableBed","PotStop","PotRam","PotMarker","PotBuoy","HookBlock","SignalLamp","CrabBasket","KingCrab","KingCrabFar","KingCrabEggs","WellLatch","ReturnHandle",
             "Squid","SquidFar","SquidLamp","SquidBasket","SquidJig","JigReel"};
@@ -296,10 +296,12 @@ namespace Minnow
         GameObject floods;                                       // Deck lamps of the boat in floodsOf. Null until first lit.
         Boat floodsOf;                                           // Boat they were built for.
         readonly System.Collections.Generic.List<Object> floodPaint=new System.Collections.Generic.List<Object>(); // Their materials.
+        public bool DimDeck;                                     // Only the small glow burns, not the floods. Set on squid nights, so the squid lamps are what lights the deck.
         // Switches the deck light of the boat that sails.
         public void DeckLight(bool on)
         {
             workLight.enabled=on;
+            on&=!DimDeck;                                        // From here on, whether the floods burn.
             if(floods && floodsOf!=Deck.Boat){ClearFloods();floods=null;}
             if(on && !floods && !NoFloods){floods=Floodlight.Boat(hull,floodPaint);floodsOf=Deck.Boat;}
             if(floods && floods.activeSelf!=on)floods.SetActive(on);

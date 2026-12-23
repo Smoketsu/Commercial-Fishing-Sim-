@@ -80,8 +80,8 @@ namespace Minnow
                 NetRigView.Pipe(hook,iron,Vector3.zero,X*.045f-Y*.01f,.006f);
                 NetRigView.Pipe(hook,iron,X*.045f-Y*.01f,X*.05f+Y*.035f,.006f);
                 baits[i]=NetRigView.Part(hook,PrimitiveType.Sphere,meat,X*.03f+Y*.005f,new Vector3(.075f,.05f,.05f));
-                cod[i]=Fish("PackingCod",.075f,1.5f); // The model is .48 m long. A line-caught cod is .72 m.
-                halibut[i]=Fish("LandedHalibut",.09f,1);
+                cod[i]=Fish("LineCod",.136f);
+                halibut[i]=Fish("LandedHalibut",.09f);
             }
             for(int i=0;i<boxes.Length;i++)
             {
@@ -98,12 +98,11 @@ namespace Minnow
             motor.clip=Resources.Load<AudioClip>("DeckAudio/WinchRun");if(motor.clip)motor.Play();
             Rods(false);
         }
-        // Detailed fish lying on its side, nose along +X. thick: thickness of the model, metres. size: how much bigger it is shown.
-        Transform Fish(string model,float thick,float size)
+        // Detailed fish lying on its side, nose along +X. thick: its thickness, metres.
+        Transform Fish(string model,float thick)
         {
             var t=NetRigView.Group(root,model,Vector3.zero);
-            var body=view.AddGear(model,t,-Y*(thick/2*size),90); // Down by half its thickness, so it sits on the middle.
-            if(body)body.localScale=Vector3.one*size;
+            view.AddGear(model,t,-Y*(thick/2),90); // Down by half its thickness, so it sits on the middle.
             t.gameObject.SetActive(false);return t;
         }
         AudioSource Sound(bool loop)
@@ -263,7 +262,7 @@ namespace Minnow
                 // A lifted fish lies along the side rail just aft of the hauler, on top of the rod holder there (1.044 m up),
                 // and stays there until someone picks it up. Over the controls, the hauler's lever stuck up through it.
                 case Cargo.Tray:
-                case Cargo.Cradle when s.Stage==Stage.Supported:Lay(body,hull.TransformPoint(new Vector3(-2.25f,h.Kind==Species.Cod?1.11f:1.09f,-2.82f-half)),hull.rotation*Quaternion.Euler(0,90,0));break;
+                case Cargo.Cradle when s.Stage==Stage.Supported:Lay(body,hull.TransformPoint(new Vector3(-2.25f,h.Kind==Species.Cod?1.12f:1.09f,-2.82f-half)),hull.rotation*Quaternion.Euler(0,90,0));break;
                 case Cargo.Cradle:Lay(body,line-hull.up*(.2f+half),hang);break;
                 case Cargo.Table:Lay(body,hull.TransformPoint(IceStation.Opening.U()+Y*.1f),hull.rotation*Quaternion.Euler(0,90,0));break;
                 case Cargo.Dropped:Lay(body,hull.TransformPoint(h.Drop.U()+Y*.07f),hull.rotation*Quaternion.Euler(0,37*i,0));break;
