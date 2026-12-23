@@ -123,7 +123,7 @@ namespace Minnow
                     if(!rescue && !sealing && free && dock==null)
                     {if(Powered && nearStation>=0)BoardHud(w,h);else WorkHud(self,w,h);}
                 }
-                if(NetAboard && !summary){NetHud(self,w,rescue);HaulHud(w);}
+                if(NetAboard){NetHud(self,w,rescue,summary);HaulHud(w,summary);}
                 if(!summary){LineHud(w,h);if(Deck.Big)ShipHud(w,h);IceHud(w);}
                 if(showGauges)DrawGauges(w,h);
                 if(sonar)DrawSonar(w,h);
@@ -131,7 +131,8 @@ namespace Minnow
                 if(!wheel && !chartOpen && !summary)GuideCard(w);
                 // Fixed readouts and the live action claim their space before projected labels.
                 DangerPins(self,swimmers);
-                if(showBuyer)PinWorld(Harbor.Berth.U()+Vector3.up*5,$"Below {Harbor.DockLimit(DockSkill):F1} kn",honey);
+                if(showBuyer)PinWorld(Harbor.Berth.U()+Vector3.up*5,
+                    Harbor.Speed(latest.Hull)<Harbor.DockLimit(DockSkill)?"Buyer":$"Buyer, below {Harbor.DockLimit(DockSkill):0.#} kn",honey);
                 if(fish.Hold.Carrier==Me && fish.Hold.Slots<6)
                     PinWorld(display.Hull.World(Deck.Pad(fish.Hold.Slots)).U(),"Pad "+(fish.Hold.Slots+1),seaGlass);
                 OrderHud(w,h);
@@ -155,6 +156,8 @@ namespace Minnow
         }
         static bool LegToBuyer(Frame hull)=>Soundings.Leg(hull.Origin,Harbor.Berth);
         bool showBuyer;
+        // The clock, the way home when it is time to go and, while Tab is held, the money. Returns the prompt for tying up or selling, or null.
+        // summary: Tab is held.
         string TripHud(Sailor self,bool summary)
         {
             showBuyer=false;
@@ -174,58 +177,31 @@ namespace Minnow
             bool urgent=seconds<=120 || raw>=seconds;
             var accent=seconds<=30?signalRed:urgent||seconds<=180?honey:seaGlass;
             Tile(16,16,222,49,$"DAY {board.Last.Day}    {seconds/60:00}:{seconds%60:00}",accent,DeckIcon.Time,23);
-            string reminder=seconds<=30?"Last call":seconds<=120?"Return now":raw>=seconds?"Little time":seconds<=180?"Plan return":null;
-            if(reminder==null && Region.Shoal(f.Origin))reminder="Shoal water · Turn away";
-            if(board.Tied && seconds>30)reminder="Tied · Clock running";
-            if(reminder!=null)Tile(16,71,255,34,reminder,accent,DeckIcon.Alert,18);
-            if(board.Lines==0)
+            float y=71; // Top of the next line in this corner.
+            bool hurry=!board.Tied && (seconds<=180 || urgent); // Time to go home.
+            if(board.Lines!=0 && (returning || sentHome || summary || hurry))
             {
-                Tile(16,112,306,36,"Look for diving gulls or use the chart",seaGlass,DeckIcon.Arrow,17);
-                if(!summary)return null;
-            }
-            if(returning || sentHome || summary || seconds<=180 || urgent)
-            {
-                float y=reminder!=null?111:71;
-                if(board.Lines==0)y=154;
                 int bearing=(Mathf.RoundToInt(Mathf.Atan2(to.X,to.Z)*Mathf.Rad2Deg)+360)%360;
-                string limit=$"Below {Harbor.DockLimit(DockSkill):F1} kn";
-                bool direct=!latest.Fishing.Port.Moving || LegToBuyer(f);
-                string route=$"Buyer    {to.Length():F0} m    {bearing:000}°";
-                if(inside)
+                bool clear=!latest.Fishing.Port.Moving || LegToBuyer(f); // No land between the boat and the buyer.
+                string way=DangerLines.WayHome(inside,Harbor.Speed(f),Harbor.DockLimit(DockSkill),to.Length(),bearing,eta<0?null:seconds-eta,clear,hurry);
+                if(way!=null){Tile(16,y,350,35,way,inside?honey:accent,DeckIcon.Home,19);y+=40;}
+                showBuyer=!menu && !inside && clear && to.Length()<350;
+            }
+            if(board.Lines==0){Tile(16,112,306,36,"Look for diving gulls or use the chart",seaGlass,DeckIcon.Arrow,17);y=154;}
+            if(summary) // Money and counts, only while Tab is held.
+            {
+                void Row(string text,Color tint,DeckIcon icon=DeckIcon.None){Tile(16,y,310,35,text,tint,icon,17);y+=40;}
+                Row($"Banked ${board.Banked}    Owed ${board.Owed}",paper);
+                Row($"Stored fish ${Harbor.Secured(h)+board.CargoValue(false)}",honey,DeckIcon.Box);
+                Row($"Loose fish ${Harbor.Price(h.CurrentCents,false)+board.CargoValue(true)}, can be lost"+(latest.Fishing.Pending>0?$" · {latest.Fishing.Pending} pending":""),honey,DeckIcon.Fish);
+                Row($"If you get home late ${Harbor.Secured(h,true)+board.CargoValue(false,true)}",paper);
+                if(board.LoadCount>0)Row($"Net and pots {board.LoadCount} fish    {board.LoadGrams/1000f:F1} kg",paper,DeckIcon.Box);
+                Row($"Rod boxes {h.Slots}/{6-h.ReservedSlots}    In the tub {h.Count}/4",paper);
+                if(h.NextGradeTicks>=0 && h.Stage==Pack.Filling && h.Count>0)Row($"Price drops in {(h.NextGradeTicks+49)/50}s",honey);
+                if(!latest.Fishing.Port.Moving && h.FirstLanding>0 && h.Slots<6 && self.Mode!=Mode.Ghost)
                 {
-                    bool safe=Harbor.Safe(f,DockSkill);
-                    bool near=Mathf.Abs(Harbor.Speed(f)-Harbor.DockLimit(DockSkill))<.05f;
-                    route=safe?"Inside berth":"Slow · "+limit;
-                    if(near)route=safe?"Inside · "+DeckDisplay.SpeedText(f,DockSkill):"Too fast · "+limit;
-                }
-                Tile(16,y,274,35,route,accent,DeckIcon.Home,19);
-                if(!inside && direct)
-                {
-                    int spare=seconds-eta;
-                    string time=eta<0?limit:$"Est. {eta/60:00}:{eta%60:00}    {Mathf.Abs(spare)} s "+(spare>=0?"spare":"late");
-                    Tile(16,y+=40,274,35,time,accent,DeckIcon.None,18);
-                    showBuyer=!menu && to.Length()<350;
-                }
-                else if(!inside)Tile(16,y+=40,274,35,"Land between · Plot around it",accent,DeckIcon.None,18);
-                Tile(16,y+=40,294,35,$"Banked ${board.Banked}    Owed ${board.Owed}",paper,DeckIcon.None,18);
-                Tile(16,y+=40,294,35,$"Secured est. ${Harbor.Secured(h)+board.CargoValue(false)} · Sell to count",honey,DeckIcon.Box,17);
-                if(summary || inside || h.Count>0 || latest.Fishing.Pending>0)
-                {
-                    Tile(16,y+=40,294,35,$"Loose ${Harbor.Price(h.CurrentCents,false)+board.CargoValue(true)} at risk · {latest.Fishing.Pending} pending",honey,DeckIcon.None,17);
-                    Tile(16,y+=40,294,35,$"If late ${Harbor.Secured(h,true)+board.CargoValue(false,true)} cash · No credit",paper,DeckIcon.None,17);
-                }
-                if(summary)
-                {
-                    if(board.LoadCount>0)
-                        Tile(16,y+=40,294,35,$"Commercial {board.LoadCount} fish · {board.LoadGrams/1000f:F1} kg",paper,DeckIcon.Box,17);
-                    Tile(16,y+=40,294,35,$"{h.Slots}/{6-h.ReservedSlots} rod boxes · {h.Count}/4 in tub",paper,DeckIcon.None,17);
-                    if(h.NextGradeTicks>=0 && h.Stage==Pack.Filling && h.Count>0)
-                        Tile(16,y+=40,294,35,$"Next price drop in {(h.NextGradeTicks+49)/50}s",honey,DeckIcon.None,17);
-                    if(!latest.Fishing.Port.Moving && h.FirstLanding>0 && h.Slots<6 && self.Mode!=Mode.Ghost)
-                    {
-                        Vector3 d=latest.Fishing.Centre(2).U()-f.Origin.U();
-                        Tile(16,y+40,294,35,$"Larger school   {d.magnitude:F0} m    {Mathf.Repeat(Mathf.Atan2(d.x,d.z)*Mathf.Rad2Deg,360):000}°",paper,DeckIcon.None,17);
-                    }
+                    Vector3 d=latest.Fishing.Centre(2).U()-f.Origin.U(); // From the boat to the larger school.
+                    Row($"Larger school  {d.magnitude:F0} m  {Mathf.Repeat(Mathf.Atan2(d.x,d.z)*Mathf.Rad2Deg,360):000}°",paper);
                 }
             }
             if(board.Lines==0 || !inside || !Harbor.Safe(f,DockSkill))return null;

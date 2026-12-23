@@ -86,12 +86,12 @@ namespace Minnow
             int seconds=Mathf.CeilToInt(MenaceLeft*Motor.Dt);
             if(t.Stage==ThreatStage.Warning)
             {
-                if(seconds==0)return "Sharks trailing the net · Haul it in or cut it";
+                if(seconds==0)return "Sharks behind: haul or cut the net";
                 fill=MenaceLeft/Threat.Warning;
-                return $"Sharks closing in · {seconds}s · Get the net and fish aboard";
+                return $"Sharks in {seconds}s: get the net aboard";
             }
             fill=MenaceLeft/Threat.Longest;
-            return $"Sharks at the net · {seconds}s · {(t.Hungry?"Scoop, or throw them one":"Scoop now")}"+(t.Losses>0?$" · {t.Losses} lost":"");
+            return "Sharks at the net: "+(t.Hungry?"throw them a fish":"scoop fast")+(t.Losses>0?$"  {t.Losses} lost":"");
         }
         void ShowThreat()
         {

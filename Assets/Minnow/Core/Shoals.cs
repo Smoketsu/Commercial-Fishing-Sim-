@@ -59,8 +59,8 @@ namespace Minnow
         // call: the launch would come if called. leaving: the last launch is not gone yet.
         public static string Advice(bool held,bool touch,float end,bool call,bool leaving)
         {
-            if(held)return "Hard aground"+(call?" · O  Call a tow":leaving?" · Wait for the launch to clear":"");
-            return touch?"Aground · Go "+(end<0?"ahead":"astern")+(call?", or O  Call a tow":""):null;
+            if(held)return "Hard aground"+(call?"    O  Call a tow":leaving?": wait for the launch":"");
+            return touch?"Aground: go "+(end<0?"forward":"backward")+(call?"    O  Call a tow":""):null;
         }
 
         // What the bottom does to one buoyancy probe, as acceleration of that probe's share of the boat (m/s2). Zero when afloat.
@@ -91,7 +91,7 @@ namespace Minnow
         // Bottom of the water this trip sails in, metres down at a world point.
         public float Bottom(V p)=>Bed!=null?Bed(p):Mate?.Water?.Depth(p)??Soundings.Depth(p);
 
-        void ResetGround(){Aground=false;Stuck=0;ResetTow();}
+        void ResetGround(){Aground=false;Blows.Clear();Stuck=0;ResetTow();}
         // Host, once a tick. f: the hull. Hitting the bottom at speed opens the seam on the side that struck.
         void StepGround(Frame f)
         {
@@ -101,6 +101,7 @@ namespace Minnow
             bool hit=touch && !Aground && Stuck==0 && speed>Shoals.Hard;
             if(hit && Risk.Enabled!=0 && Risk.End==Loss.None)
                 Risk.Water.Holes|=(byte)(where.X<0?Bilge.Port:Bilge.Starboard);
+            if(hit)StrikeBottom(f,where);
             Aground=touch;
             // The cap lets her count as afloat a second after she floats free, however long she lay there.
             Stuck=touch?speed<.5f?Math.Min(Stuck+1,250):Math.Max(Stuck,1):Math.Max(0,Stuck-5);

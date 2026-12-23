@@ -2,7 +2,7 @@
 
 Contract one is always the same. From contract two, the game writes three offers for the crew to choose from. This page is for anyone adding a region, a fish or a threat.
 
-**Status:** a company that clears contract one goes on, and its captain signs one of three offers at the desk each time. Gull Inlet, Bell Bank and Needle Sound are open. Bell Bank herring jobs for Tin Minnow's net can have [sharks](Sharks.md). Freezing weather is saved with a contract but does nothing in the main game yet.
+**Status:** a company that clears contract one goes on, and its captain signs one of three offers at the desk each time. Gull Inlet, Bell Bank, Needle Sound and [Ice Strait](Ice-Strait.md) are open. Bell Bank herring jobs for Tin Minnow's net can have [sharks](Sharks.md). Ice Strait contracts have freezing weather, which puts ice on the boat.
 
 **Turn it off:** set `Career` to false in [Payday.cs](../Assets/Minnow/Core/Payday.cs). Ordinary companies then stop after contract one, as before. A company already past it still opens and goes on.
 
@@ -61,7 +61,7 @@ In the company game the contract picks the region. The host switches as the trip
 - Three cod grounds and two halibut grounds. The nearest cod are 190 m from the quay, and the nearest halibut 730 m, which is under three minutes at 4.6 m/s. Mackerel for the rods sit beside them. `Share` is 90, worked out from the chart, not measured with players.
 - A scripted crew sets and hauls one line on every ground in `Tools/Longline`.
 - The map is data: [NeedleSound.cs](../Assets/Minnow/Core/NeedleSound.cs) lists coasts, needles and grounds, and [ChartedWater.cs](../Assets/Minnow/Core/ChartedWater.cs) turns any such list into water. A new region can use it instead of writing its own water.
-- [NeedleArt.cs](../Assets/Minnow/Core/NeedleArt.cs) builds the cliffs, needles, lighthouse and works from the same map, so scenery and shore cannot drift apart. Dark columns that lean, curve and break off fill the lower half of the two harbor walls. Heavy rough rock hangs over them, with bays, three sea caves and grass on top. Farther out, columns form a lower band, as on Staffa. Other stretches and the island are steep, bare brown rock, broken into slabs and ledges under a grass cap, as on Heimaey. The needles have ledges, clefts and bird stains, after Stac Lee and Súlnasker, and the birds around them are still scenery. The whole coast is 398,000 triangles; keep it under 400,000. The columns have a fixed share, and loose rocks fill whatever is left, so detail added elsewhere leaves fewer of them. The same file paints its 32 surfaces, which are baked when the scene is generated, so **generate the scene again** or the coast stays plain grey. Astra designed the coast, working from photos of both places.
+- [NeedleArt.cs](../Assets/Minnow/Core/NeedleArt.cs) builds the cliffs, needles, lighthouse and works from the same map, so scenery and shore cannot drift apart. Dark columns that lean, curve and break off fill the lower half of the two harbor walls. Heavy rough rock hangs over them, with bays, three sea caves and grass on top. Farther out, columns form a lower band, as on Staffa. Other stretches and the island are steep, bare brown rock, broken into slabs and ledges under a grass cap, as on Heimaey. On the mainland that rock steps back in bays with beaches or low rock at the foot, and three deep gullies cut it from top to bottom. The charted shore stays where it was, and every loose stone lies fully inside it. The needles have ledges, clefts and bird stains, after Stac Lee and Súlnasker, and the birds around them are still scenery. The whole coast is 398,000 triangles; keep it under 400,000. The columns have a fixed share, and loose rocks fill whatever is left, so detail added elsewhere leaves fewer of them. The same file paints its 32 surfaces, which are baked when the scene is generated, so **generate the scene again** or the coast stays plain grey. Astra designed the coast, working from photos of both places.
 
 ## White Shelf
 
@@ -117,12 +117,15 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `SeaTrial.needle` | SeaTrial.Region.cs | Needle Sound's coast once it is built. Hidden between trips and shown again, so only the first trip there waits for the meshes |
 | `CoastView.Paint`, `Part`, `Shape`, `Wall` | CoastView.cs | What both coasts share: lamp and plain materials, one piece of scenery, a mesh from triangle corners, and an unseen wall round an outline |
 | `WhiteShelfArt.Pieces` | WhiteShelfArt.cs | Scenery meshes, as in `NeedleArt.Pieces`. Scanned rock also has `Cover`, the snow on each corner from 0 to 1 |
-| `WhiteShelfArt.Surfaces`, `Scan`, `Maps`, `Lamp` | WhiteShelfArt.cs, WhiteShelfScans.cs | Names of the 30 generated surfaces, the name of the scanned rock's, the maker of one surface's three maps, and the colour that glows |
+| `WhiteShelfArt.Surfaces`, `Scan`, `Maps`, `Lamp` | WhiteShelfArt.cs, WhiteShelfScans.cs | Names of the 29 generated surfaces, the name of the scanned rock's, the maker of one surface's three maps, and the colour that glows |
+| `WhiteShelfArt.StackWall`, `StackFace` | WhiteShelfArt.cs | Shape of a sea stack: the wall's distance from its axis by bearing and height, and one triangle of it with its rock and snow |
 | `WhiteShelfArt.LampPoints` | WhiteShelfArt.cs | Middles of the floodlights' glass, four for each mast in turn |
 | `new WhiteShelfArt(scans)` | WhiteShelfArt.cs | `scans` is Scans.bytes as numbers, or null for plain rock |
 | `SeaTrial.shelfSurfaces`, `shelfScans` | SeaTrial.Region.cs | The baked materials, in the order of `WhiteShelfArt.Surfaces` with the scanned rock's last, and the scans' shapes |
 | `ShelfView.Visit` | ShelfView.cs | Builds the coast in the game, with walls and four floodlights |
 | `ShelfView.Grain` | ShelfView.cs | Width of one repeat of the fine rock grain, metres |
+| `WhiteShelfArt.Maps.Ripple` | WhiteShelfArt.cs | Height of the wind ripples in every snow surface, as a part of the full field |
+| `ShelfSurfaceBake.Shade` | ShelfSurfaceBake.cs | Tint of all snow, set for the game's midday sun |
 | `ShelfSurfaceBake.SnowWidth` | ShelfSurfaceBake.cs | Width of one repeat of the snow on scanned rock, metres |
 | `SeaTrial.shelf` | SeaTrial.Region.cs | The White Shelf's coast once it is built, kept like `needle` |
 | `SeaTrial.coast`, `coastOf` | SeaTrial.Region.cs | The coast on show, and the region it was built for |
@@ -174,4 +177,4 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 
 `dotnet run -c Release --project Tools/Checks -- only Contract`, `only Region` and `only Career`. The last one opens four real saves from the version before this, plays 30 contracts in a row, and runs `CareerWhole`.
 
-`CareerWhole` plays one ordinary company with two, four and six crew from its first day until it clears a crab contract. It buys the net, the Blue Heron and the Northbound, works Gull Inlet and Bell Bank, pays everyone $25 a day, uses the lockers, and reopens the save after every step. On the first day of each job a scripted crew really catches fish of the kind the contract asks for. Tin Minnow's rods use a ready-filled chest instead. The rest of each day is topped up to seven eighths of `CatchPlan.Day`, the most any contract asks. It does not test the longline kit, sailing time, or anything drawn by Unity.
+`CareerWhole` plays one ordinary company with two, four and six crew from its first day until it clears a crab contract. It buys the net, the Blue Heron and the Northbound, works Gull Inlet, Bell Bank and Ice Strait, pays everyone $25 a day, uses the lockers, and reopens the save after every step. On the first day of each job a scripted crew really catches fish of the kind the contract asks for. Tin Minnow's rods use a ready-filled chest instead. The rest of each day is topped up to seven eighths of `CatchPlan.Day`, the most any contract asks. It does not test the longline kit, sailing time, or anything drawn by Unity.

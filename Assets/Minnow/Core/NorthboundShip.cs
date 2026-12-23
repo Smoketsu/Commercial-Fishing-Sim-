@@ -19,6 +19,7 @@ namespace Minnow
             new CrabGround("East hole",390,60,80),
             new CrabGround("Blue reach",560,250,100)};
         public static CrabGround[] All=>Region.Crab??Gull; // In the region the game is in.
+        public static bool Here=>Region.Now.Id==RegionId.GullInlet || Region.Crab!=null; // The grounds are in the water she sails.
         public static int Nearest(V p) // Index into All. p: world position.
         {
             int best=0;
@@ -268,7 +269,7 @@ namespace Minnow
                 V at=Fishery.Flat(hull.World(NorthboundHull.Launcher));
                 int ground=CrabGround.Nearest(at);
                 Pots[Rail]=new CrabPot{State=CrabPotState.Down,Point=at,Since=clock,
-                    Ground=(byte)(Inlet.Range(at,CrabGround.All[ground].Point)<=CrabGround.Radius?ground+1:0)};
+                    Ground=(byte)(CrabGround.Here && Inlet.Range(at,CrabGround.All[ground].Point)<=CrabGround.Radius?ground+1:0)};
                 Rail=-1;Search(hull,clock);
             }
             else if(Pose.Phase==SetPhase.Secured)

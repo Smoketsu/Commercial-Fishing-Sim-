@@ -24,6 +24,7 @@ namespace Minnow
         [Header("Northbound")]
         public GameObject northbound;                            // Ship prefab from NorthboundWalkBuilder. Null when her model was never generated.
         NorthboundView crabber;                                  // Built the first time she sails. Kept until the scene ends.
+        public Renderer BridgeChart=>crabber?.Chart;             // Chart screen on the Northbound's bridge. Null before she is built.
         Renderer[] small;                                        // Tin Minnow's own parts, hidden while a bigger boat sails.
         Light[] smallLamps;                                      // Tin Minnow's cabin light.
         Vector3 lampPlace;                                       // Where Tin Minnow's deck light hangs.
@@ -159,6 +160,8 @@ namespace Minnow
             if(dryView && dryView.activeSelf!=below)dryView.SetActive(below);
             crabber.Show(deck,smooth,world,self,me,sea);
         }
+        // blows: every mark on the Northbound's hull, or null.
+        public void ShowDents(HullBlows blows)=>crabber?.Dents.Show(blows);
         [Range(0,1.5f),Tooltip("Tin Minnow wheel and gauge lighting in low light. Set to zero to compare.")]
         public float helmDimmer=1;
         public float HelmLevel {get;private set;}

@@ -96,8 +96,10 @@ The names a change is most likely to need:
 | `ShipView.northbound` | That model, saved by the walkable ship's generator |
 | `Crab` | Her working deck: the real one on the host, the newest packet on a guest |
 | `crabEpoch`, `crabTick` | Trial and tick of that packet. Older ones are ignored |
+| `NorthboundView.Chart`, `ShipView.BridgeChart` | The chart screen on her bridge. The model's own picture on it is a fixed drawing, so the game always covers it |
+| `ShowBridgeChart`, `bridgePicture` | Puts the crew's live chart on that screen while you stand on the bridge at sea, and a dark screen otherwise. `show` says which, `picture` is what goes on |
 | `NorthboundView.follow` | .08 s, the time over which a guest's pot moves from one packet to the next |
-| `NorthboundPracticeProtocol` = 234 | Network version of her practice |
+| `NorthboundPracticeProtocol` = 243 | Network version of her practice |
 
 On screen the pot and the moving table are the ones from the [pot practice](Crab-Pots-2.0.md). The pot is Astra's CrabPot model, or a plain frame if the scene was generated before it. The model's own still pot, line, table and six figures are hidden. The pot passes about 30 cm through the hauler block beside the table, because the practice was measured without that block.
 
@@ -105,7 +107,35 @@ On screen the pot and the moving table are the ones from the [pot practice](Crab
 
 In the company's books a basket is up to 20 crab in slot 20 to 23, `CommercialHold.LiveSlot` onwards, and does not use a box place. `CargoItem.Ice` of a crab is the tick its grade was lost, or -1. The save layout did not change, so older saves still open. An older build cannot open a save that holds crab or the Northbound.
 
+## Hull damage
+
+A hard knock leaves a dent where she was struck: sides, bow, stern or bottom. The dents stay until the trip ends or is reset. They are only drawn. Collision shapes, leaks, saves and money do not change. Only the Northbound shows them.
+
+1. On the host, `Vessel.OnCollisionEnter` turns a collision with anything solid into a `HullHit`. `Watch.StrikeBottom` does the same when she runs aground at over 3 m/s, `Shoals.Hard`.
+2. Any other threat calls `Watch.Strike(new HullHit(point, push, energy))` on the host. `point` is in deck metres, `push` is the way the thing moves seen from the boat, one metre long, and `energy` is in joules. `HullHit.From` works the energy out from speed and weight.
+3. `HullBlows` keeps the list. The host sends the whole list after each hit and once a second, so a late joiner gets it too.
+4. `NorthboundDents` bends copies of her hull meshes in every player's game. The same list gives the same dents. The work runs beside the game, so a dent appears some tenths of a second after the hit.
+
+| Name | Value | Meaning |
+| --- | --- | --- |
+| `HullBlows.Least` | 100 kJ | Weaker hits leave no mark. About 1.4 knots square against a pier |
+| `HullBlows.Together` | 1.5 m | Hits closer than this make one deeper dent |
+| `HullBlows.Most` | 12 | Dents kept. After that a hit deepens the nearest one |
+| `HullBlows.Largest` | 1 GJ | Top of the energy of one dent |
+| `HullBlows.Revision` | | Rises with every change. Guests ignore older lists |
+| `HullBlows.Last` | | Where the newest hit struck. Nothing reads it yet |
+| `SeaTrial.bottomQuiet` | 3 s | After "Hull struck" or "Keel strikes bottom", neither is heard again for this long. The keel's caption still shows |
+| `Vessel.strikes` | | Time and place of each dent of the last second. A contact within 3 m of one counts as the same hit |
+| `Vessel.before` | | Her pose and speed just before a contact |
+| `NorthboundDents.shown`, `worked` | | Hits that should be on screen, and hits of the newest work. When they differ, the finished work is dropped |
+| `NorthboundDents.Near` | 7 m | Meshes farther than this from every hit are left alone |
+| `NorthboundDents.Wide`, `High` | 512, 256 | Size of the scraped paint picture of one dent |
+
+The shape of a dent has its own values, listed in [Tools/HullDamage](../Tools/HullDamage/README.md) with a way to draw it without Unity. The scraped paint uses a material that the walkable ship's generator saves. A ship generated before it shows no dents and logs a warning.
+
 ## Check
+
+`dotnet run -c Release --project Tools/Checks -- only Hull` checks the dents. In Play Mode, `HullDamageSmoke` backs her into a wall.
 
 `dotnet run -c Release --project Tools/Checks -- only Northbound`
 

@@ -384,16 +384,24 @@ namespace Minnow
                 case "NETS":host=HostNetFishing;join=()=>Connect(false,netRig:true,catching:true);break;
                 case "LONGLINE":host=HostLineTrial;join=()=>Connect(false,lineRig:true);break;
                 case "BLUE HERON":host=HostHeronTrial;join=()=>Connect(false,boat:Boat.BlueHeron);break;
-                case "ICE STRAIT":host=()=>HostIceTrial(false);join=JoinIceTrial;break;
+                case "ICE STRAIT":ExpectIceCoast();host=()=>HostIceTrial(Boat.TinMinnow);join=JoinIceTrial;break;
                 case "NORTHBOUND":host=HostNorthboundTrial;join=()=>Connect(false,boat:Boat.Northbound);break;
             }
             if(Press("Start"))Begin(host);
-            if(lesson.name=="ICE STRAIT" && Press("Start on the Blue Heron"))Begin(()=>HostIceTrial(true));
+            if(lesson.name=="ICE STRAIT")
+            {
+                if(Press("Start on the Blue Heron"))Begin(()=>HostIceTrial(Boat.BlueHeron));
+                if(HasNorthbound && Press("Start on the Northbound"))Begin(()=>HostIceTrial(Boat.Northbound));
+            }
             GUILayout.Space(10);
             OnlineChoice("Get a join code for friends");
             if(Press("Start with friends"))Begin(host,true);
             if(lesson.name=="FISHING" && Press("Learn to fish with friends"))Begin(HostTrial,true); // The schools that stay put.
-            if(lesson.name=="ICE STRAIT" && Press("Start on the Blue Heron with friends"))Begin(()=>HostIceTrial(true),true);
+            if(lesson.name=="ICE STRAIT")
+            {
+                if(Press("Start on the Blue Heron with friends"))Begin(()=>HostIceTrial(Boat.BlueHeron),true);
+                if(HasNorthbound && Press("Start on the Northbound with friends"))Begin(()=>HostIceTrial(Boat.Northbound),true);
+            }
             GUILayout.Space(10);
             JoinFields();
             if(Press("Join a friend's practice"))Begin(join);
