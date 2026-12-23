@@ -47,10 +47,12 @@ namespace Minnow
 
         // The host works out a hand on the shrimp table from an average eye height. This is the camera's pitch,
         // corrected there for a short or tall player, so the hand is where their crosshair is.
+        // Deck.Eye(view.heightTrial): the player's standing eye height, metres. Not the moving camera's, so crouching doesn't move the hand.
+        // seat: their crew slot. w: the deck as last received.
         float TablePitch()
         {
             int seat=LineSeat()-1;var w=Plant;
-            return seat>=0 && w?.Trawl!=null && w.Trawl.Table.Busy && ShrimpTable.At(w.Crew[seat])?ShrimpTable.Level(pitch,eyeHeight):pitch;
+            return seat>=0 && w?.Trawl!=null && w.Trawl.Table.Busy && ShrimpTable.At(w.Crew[seat])?ShrimpTable.Level(pitch,Deck.Eye(view.heightTrial)):pitch;
         }
         public void HostHeronTrial()
         {
