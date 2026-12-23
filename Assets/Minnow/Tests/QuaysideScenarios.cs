@@ -183,23 +183,39 @@ namespace Minnow
                 Check(s.Mode==Mode.Ashore,$"{Deck.Boat}: stuck at {s.Pos}");
                 // A crewmate hauls them on the ring from near her bow, past the middle, to the ladder: on the quay side, then on the open side.
                 float bow=Math.Min(end,10);               // Metres ahead of her middle. The line is 30 m long.
-                foreach(V start in new[]{Come(At(bow)),new V(hull.Origin.X+6,-1.22f,hull.Origin.Z+bow)})
+                Haul(hull,Come(At(bow)),0);
+                Haul(hull,new V(hull.Origin.X+6,-1.22f,hull.Origin.Z+bow),0);
+                // The same while she goes astern, from 1 to 6 knots. The ladder then moves back past the ring.
+                foreach(float knots in new[]{1f,2,3,6})
+                foreach(int side in new[]{-1,1})
                 {
-                    var watch=new Watch{BuyerQuay=true};
-                    watch.Join(1);watch.Join(2);watch.Crew[0].Board(Deck.Rack-V.UnitY*1.08f);
-                    var keys=new Command[6];keys[0].Keys=Buttons.Reel;keys[0].Seq=1;
-                    watch.Crew[1].Mode=Mode.Towed;watch.Crew[1].Pos=last=start;
-                    watch.Line=new Ring{State=RingMode.Attached,User=2,Point=start+V.UnitY*1.3f};
-                    int t=0;                              // Ticks hauled.
-                    for(;t<600 && watch.Crew[1].Mode==Mode.Towed;t++)
-                    {
-                        watch.Tick(keys,hull,hull,sea);
-                        if(watch.Crew[1].Mode!=Mode.Towed)break;
-                        V now=watch.Crew[1].Pos;
-                        Check(V.Distance(now,last)<.7f && Fishery.Flat(now-watch.Line.Point).Length()<1,$"{Deck.Boat} hauled from {last} to {now}, ring at {watch.Line.Point}");last=now;
-                    }
-                    Check(watch.Crew[1].Mode==Mode.Climbing,$"{Deck.Boat}: hauled from {start} but never reached the ladder");
+                    var open=Alongside(new V(40,0,-60),hull.Origin.Y); // Clear of the quay and the shore.
+                    Haul(open,new V(40+side*6,-1.22f,-60),knots*.5144f);
                 }
+                // She lies south of the quay with its corner just ahead of her bow. The swimmer is beside the quay, 40 cm wide of
+                // her side. The Northbound is longer than the 30 m line, so nobody on it is ahead of her.
+                if(Deck.Boat!=Boat.Northbound)
+                    Haul(Alongside(new V(Harbor.Berth.X-11.4f-Deck.Pick(2.74f,3.81f,0),0,Harbor.Berth.Z-18-end-1.5f),hull.Origin.Y),new V(Harbor.Berth.X-11,-1.22f,Harbor.Berth.Z-13),0);
+            }
+            // ship: where the boat starts. start: the swimmer's feet. astern: her speed backwards, m/s.
+            void Haul(Frame ship,V start,float astern)
+            {
+                var watch=new Watch{BuyerQuay=true};
+                watch.Join(1);watch.Join(2);watch.Crew[0].Board(Deck.Rack-V.UnitY*1.08f);
+                var keys=new Command[6];keys[0].Keys=Buttons.Reel;keys[0].Seq=1;
+                watch.Crew[1].Mode=Mode.Towed;watch.Crew[1].Pos=start;V last=start;
+                watch.Line=new Ring{State=RingMode.Attached,User=2,Point=start+V.UnitY*1.3f};
+                for(int t=0;t<600;t++)
+                {
+                    var next=Alongside(ship.Origin-V.UnitZ*(astern*Motor.Dt),ship.Origin.Y); // The hull one tick on.
+                    watch.Tick(keys,ship,next,sea);ship=next;
+                    if(watch.Crew[1].Mode!=Mode.Towed)break;
+                    V now=watch.Crew[1].Pos,ring=watch.Line.Point;
+                    string where=$"{Deck.Boat} at {ship.Origin}, astern {astern} m/s: hauled from {last} to {now}, ring at {ring}";
+                    Check(V.Distance(now,last)<.7f && Fishery.Flat(now-ring).Length()<1,where);last=now;
+                    Check(ship.Local(ring).Z<Deck.Pick(7.65f,10.1f,17.9f) || InletShore.Open(ring,true,.1f),where+", through the land");
+                }
+                Check(watch.Crew[1].Mode==Mode.Climbing,$"{Deck.Boat} at {ship.Origin}, astern {astern} m/s: hauled from {start} but never reached the ladder, last at {last}");
             }
             Gap();OnHeron(Gap);OnNorthbound(Gap);
             Splash(false);Splash(true);OnHeron(()=>Splash(false));OnNorthbound(()=>{Splash(false);Splash(true);});
