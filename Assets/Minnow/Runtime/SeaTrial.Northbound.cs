@@ -11,6 +11,8 @@ namespace Minnow
         NorthboundShip crabSeen;             // Guest: the working deck in the newest packet, null before the first.
         int crabEpoch=-1,crabTick=-1;        // Guest: trial and tick of that packet. Older ones are ignored.
         int heardRail=-1;                    // Pot at the rail in the last frame, -1 when it was clear.
+        int heardBack;                       // Crab still to throw back in the last frame.
+        bool heardPinch;                     // This player's hand hurt in the last frame.
         int heardDown;                       // Pots on the bottom in the last frame.
 
         // Her working deck now, or null aboard another boat and before the first packet of this trial.
@@ -60,7 +62,8 @@ namespace Minnow
             var job=CrabTask(self,seat);
             if(k.eKey.wasPressedThisFrame && job!=CrabJob.None)local.ShipOrderRpc(latest.Epoch,++shipClick,(byte)job,false);
             // The mouse works the winch at the pot stations, so it must not also start a throw or a shove.
-            return crate || job!=CrabJob.None && k.eKey.isPressed || Crab.Rail>=0 && NorthboundShip.AtPots(CrabFeet(self));
+            return crate || job!=CrabJob.None && k.eKey.isPressed || Crab.Rail>=0 && NorthboundShip.AtPots(CrabFeet(self)) ||
+                self.Patch==0 && Crab.Back.Count>0 && CrabTable.At(CrabFeet(self)); // It also sorts the crab.
         }
         string CrabHint(Sailor self,string fallback)
         {
@@ -84,7 +87,7 @@ namespace Minnow
             int bearing=(Mathf.RoundToInt(Mathf.Atan2(ground.Point.X-here.X,ground.Point.Z-here.Z)*Mathf.Rad2Deg)+360)%360;
             if(aboard>0 && CrabGround.Here)ShipRow(ref y,range<=CrabGround.Radius?"On "+ground.Name:$"{ground.Name}   {range:0} m   {bearing:000}°",false);
             if(s.Rail<0 && s.BuoyRange>=0)ShipRow(ref y,$"Buoy   {s.BuoyCrab} crab   {s.BuoyRange} m   {s.BuoyBearing:000}°",false);
-            if(s.Table>0)ShipRow(ref y,$"{s.Table} crab on the table",false);
+            if(s.Table>0)ShipRow(ref y,s.Back.Count>0?$"{s.Table} crab to keep    {s.Back.Count} to throw back":$"{s.Table} crab to pack",false);
             int open=0; // Baskets the buyer would not count.
             foreach(var b in s.Live)
             {
@@ -101,7 +104,13 @@ namespace Minnow
         void ShowCrab(Sailor self,bool below)
         {
             var s=Crab;
-            view.ShowNorthbound(s,!net.IsServer,display,self,Me,below,ocean);
+            int seat=CrabSeat(self);
+            System.Numerics.Vector2? hand=null; // Where this player's hand is over the sorting table, model metres.
+            if(seat>=0 && self.Patch==0 && self.Hands<HandPose.Crate && s.Back.Count>0 && CrabTable.At(CrabFeet(self)))
+            {
+                var aim=TableAim();hand=CrabTable.Aim(CrabFeet(self),yaw+aim.Yaw,pitch+aim.Pitch);
+            }
+            view.ShowNorthbound(s,!net.IsServer,display,self,Me,below,ocean,seat,hand);
             if(s==null){heardRevision=-1;if(netWinch)netWinch.Stop();return;}
             ShipWinch(s.Winding,NorthboundHull.Brake.U()+Vector3.up);
             int down=0;foreach(var p in s.Pots)if(p.State==CrabPotState.Down)down++; // Pots on the bottom now.
@@ -113,6 +122,10 @@ namespace Minnow
                 else if(s.Rail>=0 && heardRail<0)Spot("Clunk",rail,.35f);
                 else Spot("Latch",self.Pos+V.UnitY,.3f);
             }
+            bool pinch=seat>=0 && s.Back.Hurt(seat);
+            if(heardRevision>=0 && s.Back.Count<heardBack)Spot("Splash",new V(5.2f,-1,NorthboundHull.Sorting.Z),.35f);
+            if(pinch && !heardPinch)Spot("Slap1",self.Pos+V.UnitY,.5f,Bus.Gear,"A crab pinches you");
+            heardBack=s.Back.Count;heardPinch=pinch;
             heardRevision=s.Revision;heardRail=s.Rail;heardDown=down;
         }
     }

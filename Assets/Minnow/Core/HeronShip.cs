@@ -268,7 +268,7 @@ namespace Minnow
     // of about 450 bytes, up to 900 with a full bag of fish on deck. Every packet is complete, so a lost one needs no repair.
     public sealed class ShipPacket
     {
-        const byte layout=146;                        // Raise when the fields below or in HeronTrawl.Write change.
+        const byte layout=147;                        // Raise when the fields below or in HeronTrawl.Write change.
         public HeronWatch Plant {get;private set;}    // Null until the first packet.
         public int Epoch {get;private set;}=-1;       // Trial the packet belongs to, the same number as Snapshot.Epoch.
         public int InRing,Aboard,Booked,SchoolRange,SchoolBearing; // Same meaning as in HeronShip.

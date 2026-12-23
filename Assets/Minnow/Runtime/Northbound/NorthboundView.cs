@@ -31,7 +31,14 @@ namespace Minnow
         readonly Transform[] buoys=new Transform[NorthboundShip.PotCount];
         readonly Transform[] baskets=new Transform[NorthboundShip.Baskets];
         readonly Transform[] bars=new Transform[NorthboundShip.Baskets]; // Latch across each live well.
-        readonly Transform[] loose=new Transform[10]; // Crab on the sorting table. Each stands for two.
+        readonly Transform[] loose=new Transform[10]; // Keepers on the sorting table. Each stands for two.
+        // shortcut: these crab are the shape that ShrimpView builds, with a king crab's legs, until there is a detailed model
+        readonly Transform[] back=new Transform[CrabTable.Most];  // Crab that must go back. The females carry eggs.
+        readonly bool[] seen=new bool[CrabTable.Most];            // That one was drawn in the last frame.
+        readonly Transform ring;          // Where this player's hand is over the table.
+        readonly Renderer ringLook;
+        readonly Material free,hurt;      // Colours of that ring.
+        readonly Mesh crab,circle;        // Shapes of a crab and the ring.
         readonly List<Material> paints=new List<Material>();
         readonly Material source;         // Plain painted metal that every colour here is copied from.
         CrabHaulHost.Pose from,to,shown;  // Pot pose at the last packet, in the newest packet, and on screen.
@@ -54,6 +61,14 @@ namespace Minnow
             go.transform.SetParent(parent,false);go.transform.localPosition=at;go.transform.localScale=size;
             go.GetComponent<Renderer>().sharedMaterial=paint;
             return go.transform;
+        }
+        // A copy of mesh on the model. at: model metres.
+        Transform Solid(string name,Mesh mesh,Material paint,Vector3 at)
+        {
+            var t=Node(model,name,at);
+            t.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
+            t.gameObject.AddComponent<MeshRenderer>().sharedMaterial=paint;
+            return t;
         }
         // Bottom of a basket in live well i, model metres. The well comes from Stations.json. The model's water is at -1.73,
         // so the crab are under it and the basket's rim shows.
@@ -116,8 +131,21 @@ namespace Minnow
                     Part(b,new Vector3((n%3-1)*.18f,.14f+n%2*.06f,(n/3-1)*.18f),new Vector3(.19f,.09f,.15f),shell,PrimitiveType.Sphere);
                 bars[i]=gear.AddGear("WellLatch",model,Seat(i)+Vector3.up*.36f) ?? Part(model,Seat(i)+Vector3.up*.36f,new Vector3(.75f,.05f,.08f),amber);
             }
+            var body=new Minnow.Heron.ShrimpView.Shape();body.Crab(3);crab=body.Finish("King crab");circle=Minnow.Heron.ShrimpView.Shape.Ring();
             for(int i=0;i<loose.Length;i++)
-                loose[i]=Part(model,new Vector3(2.3f+i%5*.36f,.97f,19.7f+i/5*.55f),new Vector3(.26f,.12f,.2f),shell,PrimitiveType.Sphere);
+            {
+                loose[i]=Solid("Keeper",crab,shell,new Vector3(2.3f+i%5*.36f,.91f,19.85f+i/5*.6f));
+                loose[i].localRotation=Quaternion.Euler(0,i*97,0);loose[i].localScale=Vector3.one*1.3f; // A big male, against .75 and .9 below.
+            }
+            var eggs=Paint(new Color(.95f,.45f,.75f)); // Pink stands out from the red shell at a glance.
+            for(int k=0;k<back.Length;k++)
+            {
+                back[k]=Solid(CrabTable.Female(k)?"Female crab":"Small crab",crab,shell,Vector3.zero);
+                back[k].localScale=Vector3.one*(CrabTable.Female(k)?.9f:.75f);
+                if(CrabTable.Female(k))Part(back[k],new Vector3(0,.03f,-.075f),new Vector3(.13f,.06f,.09f),eggs,PrimitiveType.Sphere); // Under her tail, and wider than it.
+            }
+            free=Paint(new Color(1,.8f,.2f));hurt=Paint(new Color(.9f,.1f,.05f));
+            ring=Solid("Hand",circle,free,Vector3.zero);ringLook=ring.GetComponent<Renderer>();
             Clear();
         }
         // Leaves out the triangles of one part that lie wholly in "under".
@@ -142,11 +170,13 @@ namespace Minnow
         public void Clear()
         {
             Pot(null,false);
-            foreach(var set in new[]{buoys,baskets,bars,loose})foreach(var t in set)t.gameObject.SetActive(false);
+            foreach(var set in new[]{buoys,baskets,bars,loose,back})foreach(var t in set)t.gameObject.SetActive(false);
+            ring.gameObject.SetActive(false);Array.Clear(seen,0,seen.Length);
         }
         // s: the working deck now. smooth: s came in a packet, so ease the pot between two of them.
-        // world, self, me: the crew on this screen. sea: the drawn water.
-        public void Show(NorthboundShip s,bool smooth,Snapshot world,Sailor self,ulong me,Ocean sea)
+        // world, self, me: the crew on this screen. sea: the drawn water. seat: this player's crew slot, or -1.
+        // hand: where their hand is over the sorting table, model metres, or null away from it.
+        public void Show(NorthboundShip s,bool smooth,Snapshot world,Sailor self,ulong me,Ocean sea,int seat,System.Numerics.Vector2? hand)
         {
             if(s==null){Clear();return;}
             Pot(s,smooth);
@@ -160,6 +190,7 @@ namespace Minnow
                     Quaternion.Euler(7*Mathf.Sin(Time.time*1.3f+i),i*70,6*Mathf.Sin(Time.time*1.1f+i*2)));
             }
             for(int i=0;i<loose.Length;i++)loose[i].gameObject.SetActive(i*2<s.Table);
+            Throwbacks(s.Back,seat,hand);
             valve.localRotation=Quaternion.Euler(0,s.Blocked?90:0,0);
             foreach(var bar in bars)bar.gameObject.SetActive(false);
             for(int i=0;i<baskets.Length;i++)
@@ -182,6 +213,32 @@ namespace Minnow
                     at=who.Pos.U()+turn*new Vector3(0,.9f,.5f);
                 }
                 t.localPosition=at;t.localRotation=turn;
+            }
+        }
+        // Crab that must go back, and this player's hand. seat, hand: see Show.
+        void Throwbacks(CrabTable table,int seat,System.Numerics.Vector2? hand)
+        {
+            bool show=table.Count>0 && hand is System.Numerics.Vector2 h && h.X>CrabTable.Left-.1f && h.Y>CrabTable.Aft-.1f && h.Y<CrabTable.Fore+.1f;
+            ring.gameObject.SetActive(show);
+            if(show)
+            {
+                ring.localPosition=new Vector3(hand.Value.X,CrabTable.Top+SortTable.Over,hand.Value.Y);
+                ringLook.sharedMaterial=seat>=0 && table.Hurt(seat)?hurt:free;
+            }
+            float near=1-Mathf.Exp(-16*Time.deltaTime); // Share of the way to a new place in this frame.
+            for(int k=0;k<back.Length;k++)
+            {
+                var s=table.Strays[k];
+                back[k].gameObject.SetActive(s.On);
+                if(!s.On){seen[k]=false;continue;}
+                var spot=s.Seat==seat && seat>=0 && hand!=null?hand.Value:s.At; // Your own hand moves at once.
+                float past=Mathf.Max(0,spot.X-4.6f);              // Metres beyond the rail, where it drops into the sea.
+                float up=s.Seat>=0?.12f:s.Air>0?.25f-2.2f*past*past:.05f; // Above the keepers: in a hand, in flight, or lying on them.
+                var at=new Vector3(spot.X,CrabTable.Top+up,spot.Y);
+                var way=Quaternion.Euler(0,s.Yaw*Mathf.Rad2Deg,0);
+                back[k].localPosition=seen[k]?Vector3.Lerp(back[k].localPosition,at,near):at;
+                back[k].localRotation=seen[k]?Quaternion.Slerp(back[k].localRotation,way,near):way;
+                seen[k]=true;
             }
         }
         // The pot on the rail, or only the idle table when s is null or the rail is clear.
@@ -219,6 +276,7 @@ namespace Minnow
             if(Root)Object.Destroy(Root.gameObject);
             foreach(var m in paints)Object.Destroy(m);
             foreach(var m in cut)Object.Destroy(m);
+            Object.Destroy(crab);Object.Destroy(circle);
         }
     }
 }

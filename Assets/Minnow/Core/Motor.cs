@@ -9,7 +9,7 @@ namespace Minnow
     {
         public int Seq;
         public float X, Z, Yaw, Pitch;
-        // Degrees to add to Yaw and Pitch for the hand on the shrimp table only, see ShrimpTable.Hand. Walking and the body never use them.
+        // Degrees to add to Yaw and Pitch for the hand on a sorting table only, see SortTable. Walking and the body never use them.
         public float HandYaw, HandPitch;
         public Buttons Keys;
         public byte Panel;
