@@ -999,7 +999,7 @@ def QuayHook():
 def striped(base, code, bands):
     """A copy of a finished surface with level bands painted flat into its colour. It adds no geometry.
 
-    base: the surface. code: paint colour. bands: (low, high) heights in metres, from the middle of a box() or the origin of a turned().
+    base: the surface. code: paint colour. bands: (low, high) heights in metres above the origin of the whole model, for a box() too.
     """
     name = f"{base.name} striped {code:x} {bands}"[:60]
     if name in Paint.made:
@@ -1748,7 +1748,7 @@ def PotTableBed():
         for k in (-.055, .055):                              # ears that hold the foot of the ram
             box(slate, 2.95, .33, z + k, .2, .16, .018, .006)
         turned(iron, (2.95, .3, z - .075), [(.028, 0), (.028, .15)], 12, "z")
-        box(striped(red, 0xe6dfc9, ((-.245, -.175), (.105, .175))), 4.49, .46, z, .15, .92, .17, .012)          # end post
+        box(striped(red, 0xe6dfc9, ((.215, .285), (.565, .635))), 4.49, .46, z, .15, .92, .17, .012)          # end post
         box(red, 4.49, .925, z, .19, .02, .21, .006)
         box(iron, 4.49, .01, z, .3, .02, .32, .004)
         for i in (-.115, .115):
