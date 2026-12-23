@@ -150,7 +150,8 @@ static class Bench
         for(int k=0;k<=720;k++)
         {
             var calm=new InletFrame{AtSea=true,Time=20};
-            while(Inlet.Seal(calm,1).Contact<.9f)calm.Time+=.5f; // Until it watches from the surface.
+            while(Inlet.Seal(calm,1).Contact<.9f)         // Until it watches from the surface.
+                if((calm.Time+=.5f)>89)throw new Exception("The seal never surfaced in one full cycle");
             var from=Inlet.Seal(calm,1).Point;
             calm.Hull=from+40*new Vector3(MathF.Sin(k*MathF.PI/360),0,MathF.Cos(k*MathF.PI/360));
             float look=Inlet.Seal(calm,1).Look;

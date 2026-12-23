@@ -161,8 +161,8 @@ namespace Minnow
                 p=V.Lerp(Shelf+over,p,free);
                 dip*=1-free;
             }
-            // Half a turn under water, so that it climbs out nose first, and the other half once it lies on the rock.
-            if(cove && !stay)yaw+=PI*(Ease(41,45,t)+Ease(49.3f,52.5f,t));
+            // Half a turn under water, so that it climbs out nose first, and the other half once it lies on the rock. Also in a storm, so that one never snaps it round.
+            if(cove)yaw+=PI*(Ease(41,45,t)+Ease(49.3f,52.5f,t));
             // From straight ahead to the boat, radians, -PI to PI. It loses interest in a boat behind it, so its head never swaps sides.
             float side=IEEERemainder(Atan2(f.Hull.X-p.X,f.Hull.Z-p.Z)-yaw,2*PI);
             return new SurfacePose{Active=true,Point=p,Rotation=Lie(yaw,dip/Bank)*Q.CreateFromYawPitchRoll(0,-.47f*watch,0),
