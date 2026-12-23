@@ -1,0 +1,15 @@
+{
+  "requests": [
+    "One dead juvenile pollock (Pollachius virens), 0.20 m from snout to tail, just caught, lying flat on its side, seen from 0.7 m. Photorealistic, fresh and wet. Head toward -Y, its back toward -X, its belly on the other side, lowest point z=0.\nA slim, streamlined cod relative: body about 0.042 deep and 0.024 thick, small pointed head, lower jaw jutting slightly past the upper, a tiny chin barbel, mouth a little open, large clear eye with a dark pupil and a thin uneven silvery ring. Three clearly separate soft back fins with gaps between them, two belly-side fins behind the vent, small pelvic fins ahead of the breast fin, a slightly forked tail. Fins thin, soft and wet, half folded, some stuck to the body or drooping onto the table. The body sags a little under its own weight with a faint natural bend, not stiff or symmetrical.\nColour: greenish-brown to olive back fading through brassy flanks to a silvery white belly, a pale, almost straight side line, no spots or bars, dusky fins. Very small scales, a few rubbed off, thin clear slime, soft pink at the gill edge, sharp broken wet highlights.\nNo moving parts.\nTexture rules: scratches at least two texture pixels wide with soft ends, never dashes, neat parallel groups, ripple rings or even speckle. Nothing is evenly repeated. No blood, no table, no lettering. Use at least half of the texture."
+  ],
+  "tris": 4000,
+  "stats": {
+    "triangles": 3222,
+    "width_m": 0.056,
+    "depth_m": 0.2,
+    "height_m": 0.025,
+    "base_z_m": 0.0,
+    "texture_used": 0.648
+  },
+  "by_hand": "Scales, mottling, silver, eye, fin edges and side line reworked by hand."
+}
