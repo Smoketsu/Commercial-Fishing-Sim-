@@ -121,7 +121,7 @@ namespace Minnow
                 if(skiAir[i] && !air && !down){Burst(i,p,.45f,true,s);Sound(i,FootCue.Splash,p,.3f,1.2f);}
                 if(s.Lift>skiCaught[i]){skiTrophy[i]=Time.time+Trophy;Spot("Fish0",display.Hull.Local(feet),.7f);}
             }
-            if(rides && !skiing[i])skiTrophy[i]=0;
+            if(down || rides && !skiing[i])skiTrophy[i]=0; // A fall takes both hands.
             skiing[i]=rides;skiDown[i]=down;skiAir[i]=air;skiCaught[i]=rides?s.Lift:(byte)0;
         }
 
@@ -144,6 +144,7 @@ namespace Minnow
                 if(s.Id==0 || s.Mode!=Mode.Ski || pace<.15f || !down && s.Velocity.Y!=0)continue;
                 var turn=SkiView.Facing(s,display.Hull);
                 var board=s.World(display.Hull).U();
+                if(down)board.y=ocean.DisplayHeight(board.N()); // They lie under it.
                 float carve=down?0:SkiView.Lean(s,display.Hull)/32; // -1 to 1. Above 0 they lean to port.
                 for(int j=0;j<SkiDrops;j++)
                 {
