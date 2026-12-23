@@ -41,7 +41,7 @@ namespace Minnow
             trial.HandleSquid(1,SquidAct.LampUp,-1,trial.Latest.Epoch);
             yield return new WaitForSecondsRealtime(.3f);
             Assert.That(trial.LatestSquid.Shining,Is.EqualTo(1));
-            Assert.That(root.GetComponentsInChildren<Light>().Length,Is.EqualTo(1),"one lamp shines");
+            Assert.That(root.GetComponentsInChildren<Light>().Length,Is.EqualTo(2),"one lamp shines, and the one over the box");
 
             trial.HandleSquid(1,SquidAct.Lamps,-1,trial.Latest.Epoch);
             Put(watch,Deck.Casting(3));

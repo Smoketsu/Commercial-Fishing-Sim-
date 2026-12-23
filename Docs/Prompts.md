@@ -130,7 +130,7 @@ A prompt is plain text, and the screen draws its keys as pictures. `PromptLine` 
 | `keyArt`, `disc` | textures | The pictures of `KeyArt`, and the white circle behind the icons |
 | `KeyRoom` | 6 | Space inside a key beside its letters |
 | `contrast` | 0.72 to 1 | Strength of the outline, from Settings |
-| `rim` in `Outlined` | 2 or 2.6 | Width of the outline. The wider one is for text of size 20 and up |
+| `rim` in `Outlined` | 2 or 2.6 | Width of the outline. The wider one is for text of size 16 and up |
 | `size` in `ActionHint` | 27, down to 16 | Text size. It shrinks only when a prompt is wider than 640 |
 | `WheelLessons`, `WheelSeconds` | 3, 10 | How often and how long the wheel's keys show |
 | `WheelPref` | `minnow.wheeltaught` | Where the number of times shown is kept on this computer |
