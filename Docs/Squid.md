@@ -23,7 +23,7 @@ A night trip in Gull Inlet on Tin Minnow. One player works the lamps that gather
 - **One lamp at a time.** Two switches within 4 seconds, or all of them at once, scare the school down for 10 seconds.
 - **Fewer lamps bring them closer but hold fewer.** They leak away slowly, so the lamp hand gathers them again.
 - **Too fast a haul tears squid off, too slow drops them,** because the jigs have no barbs.
-- **Sharks** may come on a contract that says so. They wind up in the lines, one every 10 seconds. Untangle with 14 pulls, or cut the line and wait 15 seconds for a new one. Putting all lamps out sends them away, and scares the squid too.
+- **Sharks** may come on a contract that says so. They wind up in the lines, one every 10 seconds. Untangle with 14 pulls, or cut the line or let go of it and wait 15 seconds for a new one. Putting all lamps out sends them away, and scares the squid too.
 - **A squall, a running engine or a moving boat** loses the school.
 
 Ten squid travel together and sell as one, for $37.50, the same as a herring until prices are balanced. Four tens fill a box, and six boxes fill the deck.
@@ -77,7 +77,7 @@ Rules, in the same file:
 | `Ten`, `Lamps`, `MostOnLine` | 10, 4, 6 | Squid in one unit of cargo, lamps on the rack, and squid one line holds |
 | `BasketHolds`, `Armful`, `BoxHolds`, `MaxBoxes` | 3, 2, 4, 6 | Tens in a basket, in one player's arms and in a box, and boxes on deck. The first two are trial |
 | `Deepest`, `Sink`, `Pull` | 24 m, 2.6 m/s, .9 m | Longest line, how fast it runs out, and what one arm brings in. The last two are trial |
-| `Rushed`, `Slack`, `LetGo` | 8, 42, 100 | Ticks between pulls: fewer tears a squid off, more drops one, and this many ends the haul. Trial |
+| `Rushed`, `Slack`, `LetGo` | 5, 75, 100 | Ticks between pulls: fewer tears a squid off, more drops one a second, and this many ends the haul. Trial |
 | `Flick`, `FlickPace` | 5°, .8° a tick | How far, and at least how fast, the view must rise for a stroke. Trial |
 | `Stroke`, `FallFrom`, `FallTo`, `Bored` | 30, 12, 70, 250 | Ticks between strokes, when after one squid can grab, and when hooked ones start to leave a still line. Trial |
 | `Grab` | .021 | Chance of one squid in one tick of a perfect fall. Trial |
@@ -112,6 +112,7 @@ Screen and network:
 | `AtLamps` | SeaTrial.Squid.cs | This player has the lamps, so W, S, A and D do not walk |
 | `SquidSmoke` | PlayTests | Hosts the practice in the real scene: night, lamps, a line, and the rods and daylight back afterwards. Not run yet |
 | `sentJig`, `caughtHeard`, `lostHeard`, `heardLit`, `heardSquidIced`, `heardTangles`, `heardSquid` | SeaTrial.Squid.cs | What was last sent or last made a sound, and the trip it belongs to |
+| `MenuFish-Squid.png` | Runtime/Resources | The squid on job slips |
 | `InkOverlay`, `JigMiddle` | SeaTrial.Squid.cs | Draws ink on the screen, and the place sharks circle |
 | `JigNext` | SeaTrial.Payday.cs | The signed contract goes out with the jigging gear, so there is no kit to pick |
 | `SquidView` | SquidView.cs | Draws it all. `Glow` 4,000 lux is one lamp's light, `LeanDegrees` 15° its swing at full lean, `Order` the lamps from the middle out. The first is trial |

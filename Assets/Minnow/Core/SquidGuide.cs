@@ -103,14 +103,16 @@ namespace Minnow
             if(s.LampHand==slot+1)
             {
                 use=SquidAct.Lamps;cut=SquidAct.Dark;
-                return sharks && s.Shining>0?"X  All lamps out     W + S  Lamps on or off":"W + S  Lamps on or off     A + D  Lean the lamps";
+                if(sharks && s.Shining>0)return "X  All lamps out     E  Let go";
+                // Only two actions fit. Leaning does nothing until squid have come, so until then the way out is shown.
+                return "W + S  Lamps on or off     "+(s.Gather<.25f?"E  Let go":"A + D  Lean the lamps");
             }
             int mine=s.LineOf(slot),held=s.Held[slot];
             if(mine>=0)
             {
                 place=mine;use=SquidAct.Line;var l=s.Lines[mine];
                 bool wet=(l.Phase==JigPhase.Down || l.Phase==JigPhase.Haul) && l.Depth>.5f; // The line is out.
-                if(!wet && l.Tens>0)take=SquidAct.Take;
+                if(!wet && l.Squid==0 && l.Tens>0)take=SquidAct.Take;
                 switch(l.Phase)
                 {
                     case JigPhase.Haul:return "LMB + RMB  Haul in turn";

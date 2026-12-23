@@ -66,8 +66,8 @@ namespace Minnow
         public const float Deepest=24;        // Length of a line, metres.
         public const float Sink=2.6f;         // How fast a line runs out, metres a second. Trial.
         public const float Pull=.9f;          // Metres of line one arm brings in. Trial.
-        public const int Rushed=8;            // Pulls closer together than this tear a squid off, ticks. Trial.
-        public const int Slack=42;            // Longer than this between pulls and a squid drops off the barbless jigs, ticks. Trial.
+        public const int Rushed=5;            // Pulls closer together than this tear a squid off, ticks. Trial.
+        public const int Slack=75;            // Longer than this between pulls and a squid drops off the barbless jigs, ticks. Trial.
         public const int LetGo=100;           // This long without a pull and the line fishes again, ticks.
         public const float Flick=5;           // Degrees the view must jump up for one stroke of the jigs. Trial.
         public const float FlickPace=.8f;     // Slower than this many degrees a tick is looking around, not a stroke. Trial.
@@ -248,7 +248,7 @@ namespace Minnow
                         if(l.Squid>0){l.Phase=JigPhase.Rail;l.Timer=RailTicks;}
                         else l.Phase=JigPhase.Down;
                     }
-                    else if(l.Gap>Slack && l.Squid>0){Drop(l);l.Gap=Slack-25;} // Two a second hang on by nothing.
+                    else if(l.Gap>Slack && l.Squid>0){Drop(l);l.Gap=Slack-50;} // One more every second.
                     else if(l.Gap>LetGo){l.Phase=JigPhase.Down;l.Since=FallTo+1;}
                     break;
                 case JigPhase.Rail:
@@ -306,7 +306,8 @@ namespace Minnow
         {
             var l=lines[n];l.Owner=0;l.Depth=0;
             if(l.Squid>0){l.Squid=0;l.Lost++;}
-            if(l.Phase!=JigPhase.Rerig)l.Phase=JigPhase.Free;
+            if(l.Phase==JigPhase.Tangle){l.Phase=JigPhase.Rerig;l.Timer=RerigTicks;} // Letting go of a tangle is as good as cutting it.
+            else if(l.Phase!=JigPhase.Rerig)l.Phase=JigPhase.Free;
         }
         // Sharks come for squid under a light. They wind themselves up in the lines. In the dark they lose interest.
         void StepSharks(Frame hull)
@@ -360,7 +361,7 @@ namespace Minnow
                     lines[mine].Phase=JigPhase.Rerig;lines[mine].Timer=RerigTicks;lines[mine].Depth=0;return true;
                 case SquidAct.Take:
                     if(n<0 || n>=6 || mine>=0 && mine!=n || LampHand==id || held>=Armful || Basket(n)==0 || !Fishery.Reach(at,n))return false;
-                    if(mine==n){if(lines[n].Wet)return false;LetLine(n);} // Both hands are needed.
+                    if(mine==n){if(lines[n].Wet || lines[n].Squid>0)return false;LetLine(n);} // Both hands are needed.
                     foreach(var b in tens.Where(b=>b.At==Berth.Well && b.Seat==n).Take(Armful-held)){b.At=Berth.Held;b.Seat=slot;}
                     return true;
                 case SquidAct.Ice:
@@ -388,8 +389,9 @@ namespace Minnow
                 }
         }
 
-        // Box rules are the net kit's, with one kind of catch. Pads promised: closed boxes, and one for loose iced squid.
-        int Reserved=>Boxes+(Count(Berth.Iced)>0?1:0);
+        // Box rules are the net kit's, with one kind of catch. Pads promised: closed boxes, and enough for all loose iced squid,
+        // which can be more than one box when several people ice between two ticks.
+        int Reserved=>Boxes+(Count(Berth.Iced)+BoxHolds-1)/BoxHolds;
         /// <summary>How many more tens the boxes can take.</summary>
         public int Room
         {
@@ -397,8 +399,7 @@ namespace Minnow
             {
                 var hold=watch.Fishing.Hold;
                 int rods=hold.Slots+(hold.Count+watch.Fishing.Pending>0?1:0); // Pads used by rod fish.
-                int part=Count(Berth.Iced)%BoxHolds;                            // Tens in the open box.
-                return (part>0?BoxHolds-part:0)+BoxHolds*Math.Max(0,MaxBoxes-Reserved-rods);
+                return Math.Max(0,(MaxBoxes-Boxes-rods)*BoxHolds-Count(Berth.Iced));
             }
         }
         void Reserve()

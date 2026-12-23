@@ -162,7 +162,8 @@ namespace Minnow
                 b.Keys[1].Keys=0;b.Run(SquidRig.RailTicks+1);return b.Rig.Loose(4);
             }
             Check(Haul(Ready(),20)==6,"an even haul keeps all six");
-            int fast=Haul(Ready(),5),slow=Haul(Ready(),60);
+            Check(Haul(Ready(),44)==6,"so does a slow beginner");
+            int fast=Haul(Ready(),3),slow=Haul(Ready(),90);
             Check(fast<4 && slow<6,$"rushing leaves {fast}, dawdling {slow}");
             var t=Ready();
             for(int i=0;i<200;i++){t.Keys[1].Keys=i%20==0?Buttons.Reel:0;t.Run(1);}
@@ -193,9 +194,41 @@ namespace Minnow
                 if(how==0 && inked)hit++;if(how==1 && inked)ducked++;if(how==2 && inked)away++;
             }
             Check(hit>3 && hit<12 && ducked==0 && away==0,$"ink on {hit} of 12 faces");
+            // Squid at the rail are not thrown away to empty the basket.
+            t=Ready();var own=t.Rig.Lines[4];own.Squid=6;t.Rig.Lines[4].Phase=JigPhase.Haul;t.Rig.Lines[4].Depth=.3f;
+            Check(Tens(t,4,1),"a ten in the basket");
+            Check(!t.Do(1,SquidAct.Take,4) && own.Squid==6 && own.Owner==2,"not while squid hang on the line");
+            SquidGuide.Find(t.W.Crew[1],t.Seen,1,0,true,false,out _,out var offered,out _,out _,out _);Check(offered==SquidAct.None,"and R is not offered");
+            own.Squid=0;Check(t.Do(1,SquidAct.Take,4) && t.Rig.Held(1)==1,"then it works");
             // Letting go or going overboard frees the line, and nothing else.
             t=Ready();t.Stand(1,ChestFeet);t.Run(1);
             Check(t.Rig.Lines[4].Owner==0 && t.Rig.Lines[4].Phase==JigPhase.Free,"walking off lets go");
+        }
+
+        // Lands squid until the basket at socket n has this many tens. slot 1 keeps the line, and its phase is put back.
+        static bool Tens(SquidBoat b,int n,int tens)
+        {
+            var l=b.Rig.Lines[n];var was=(l.Phase,l.Depth,l.Squid); // The line before.
+            for(int i=0;i<20 && b.Rig.Basket(n)<tens;i++){l.Squid=6;l.Phase=JigPhase.Rail;l.Timer=1;b.Run(1);}
+            (l.Phase,l.Depth,l.Squid)=was;return b.Rig.Basket(n)==tens;
+        }
+        // Several people ice between two ticks. The boxes must still hold it all, or the sale is refused.
+        static void SquidIcing()
+        {
+            var b=new SquidBoat(4);
+            void Carry(int slot,int tens)                     // Lands tens and puts them in slot's arms, at the ice chest.
+            {
+                b.TakeLine(slot,4);b.Run(1);Check(Tens(b,4,tens),"landed");b.Rig.Lines[4].Squid=0;
+                b.Rig.Lines[4].Phase=JigPhase.Down;b.Rig.Lines[4].Depth=0;
+                Check(b.Do(slot,SquidAct.Take,4),"carried");b.Stand(slot,ChestFeet);b.Run(1);
+            }
+            while(b.Rig.Iced<19){Carry(0,b.Rig.Iced==18?1:2);Check(b.Do(0,SquidAct.Ice),"iced");b.Rig.Stow(null,false);}
+            Check(b.Rig.Boxes==4 && b.Rig.Count(Berth.Iced)==3 && b.Rig.Room==5,$"four boxes and three tens, room {b.Rig.Room}");
+            for(int i=1;i<4;i++)Carry(i,2);
+            for(int i=1;i<4;i++)b.Do(i,SquidAct.Ice);         // No tick in between.
+            Check(b.Rig.Iced==24 && b.Rig.Room==0 && b.Rig.Held(3)==1,$"{b.Rig.Iced} iced, the last ten stays in hand");
+            Check(b.W.Fishing.Hold.ReservedSlots==SquidRig.MaxBoxes,"both boxes have a pad");
+            b.Rig.Stow(null,true);Check(b.Rig.Boxes==SquidRig.MaxBoxes && b.Rig.Count(Berth.Iced)==0,"and all of it is boxed");
         }
 
         // A whole night for each crew size. Reports what they land, and books it like the company does.
@@ -245,6 +278,8 @@ namespace Minnow
             Check(l.Phase==JigPhase.Down,"worked free");
             a.Until(()=>a.W.Threat.Losses>1,SquidRig.SharkTangle+5,"again");
             Check(a.Do(1,SquidAct.Cut) && l.Phase==JigPhase.Rerig,"or cut");a.Run(SquidRig.RerigTicks);Check(l.Phase==JigPhase.Down,"new line");
+            l.Phase=JigPhase.Tangle;l.Timer=SquidRig.Knots;
+            Check(a.Do(1,SquidAct.Line) && l.Phase==JigPhase.Rerig && l.Timer==SquidRig.RerigTicks,"letting go does not undo a tangle");
             a=Hunted();Check(a.Do(0,SquidAct.Dark),"lamps out");a.Run(2);
             Check(a.W.Threat.Stage==ThreatStage.Over && a.W.Threat.Losses==0 && a.Rig.Fright>0,"the dark sends them off, and scares the squid");
         }
