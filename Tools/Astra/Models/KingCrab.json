@@ -1,0 +1,15 @@
+{
+  "requests": [
+    "One live red king crab (Paralithodes) for a crew to sort by hand, seen from half a metre and by the dozen, so the triangle budget is very small: 1500. Finish: photorealistic wild animal, wet, with natural colour variation. One continuous sculpted body with no parts that look stuck on. No blood.\nMetres, front toward -Y, centred on X=0, Y=0, base at z=0, up +Z. Shell 0.19 wide and 0.17 long. The whole crab with legs folded in close must fit in 0.36 wide (X), 0.30 long (Y) and 0.14 high. One material, no moving parts.\nAnatomy: domed, rounded, slightly heart-shaped spiny shell; three pairs of long walking legs and one pair of claws, the crab's right claw (-X) clearly larger. Legs folded naturally, knees up and out, tips tucked back down to the table, every leg a little different, not mirrored. Small short eyes and a small beak-like spike between them, short feelers. Broad flat belly flap underneath.\nSpend triangles on the outline of the legs, claws and the larger spines: legs of four or five sides with clear joints, about 25 to 35 larger cone spines of three sides on the shell rim, the top of the shell and the knees, uneven in size and direction. All the small spines, bumps, pits and leg spines go in the normal and colour map, not the mesh. The hidden underside needs very few triangles. Buried ends stay closed.\nColour: living, not cooked: dark brownish red to deep burgundy shell with purple-brown patches, brighter red on spine bases, dark spine tips, pale cream to yellowish underside and inner legs, claw tips dark and horny. A few pale scuffs, one or two small barnacles painted in the texture. Wet uneven highlights, dull in the pits. Never bright plastic red.\nTexture rules: scratches at least two texture pixels wide with soft ends, never dashes, neat parallel groups, ripple rings or even speckle. Nothing is evenly repeated. No lettering. Use at least half of the texture."
+  ],
+  "tris": 1500,
+  "stats": {
+    "triangles": 1498,
+    "width_m": 0.35,
+    "depth_m": 0.275,
+    "height_m": 0.127,
+    "base_z_m": 0.0,
+    "texture_used": 0.585
+  },
+  "by_hand": "Shell made less glossy, with more small spines and duller colour, by hand."
+}
