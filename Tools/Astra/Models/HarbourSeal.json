@@ -1,0 +1,15 @@
+{
+  "requests": [
+    "One harbour seal (Phoca vitulina) hauled out on a ledge, resting on its belly, alert, seen from a small boat 3 to 10 m away and sometimes nearer. Finish: photorealistic wild animal, wet, with natural colour variation. One continuous sculpted body with no parts that look stuck on. No blood.\nMetres, nose toward -Y, base at z=0, up +Z, centred on X=0, Y=0. 1.5 long from nose to the end of the hind flippers, 0.57 wide across the front flippers, body plump, about 0.38 high at the chest, sagging and flattened where it rests on rock, tapering to the hips.\nAnatomy: rounded head with a dog-like short muzzle, no outer ears, a small ear hole, large dark round wet eyes facing forward and up with a soft highlight and darker wet skin around them, V-shaped nostrils close together, whisker pads with thin pale whiskers, a soft mouth line. Thick neck with a couple of soft skin folds. Short front flippers with five short claws lying at the sides, hind flippers held together backward and slightly raised, with clear toes, a tiny tail between them. Slightly turned body, not mirrored.\nOne moving part, Move_Head: the head and neck, origin on the middle line 0.45 in front of the body's middle (y=-0.45) inside the neck. Its rounded root runs deep inside the body, and the body is closed behind it, so that it can turn 20 degrees any way with no gap and no visible step. The skin colour and pattern run on across the joint.\nCoat: SHORT WET FUR, never smooth plastic: fine short hair flow in the colour and normal map running from nose to tail, clumped and darker where wet, drier and paler grey-brown along the top of the back; roughness mostly 0.45 to 0.7 with broken wet sheen, only the eyes and nose really glossy. Grey-brown to tan with uneven dark spots and pale broken rings, denser on the back, pale belly, all irregular.\nSpend triangles on the head, eyes, flippers and the outline; the resting underside needs few.\nTexture rules: scratches at least two texture pixels wide with soft ends, never dashes, neat parallel groups, ripple rings or even speckle. Nothing is evenly repeated. No lettering. Use at least half of the texture."
+  ],
+  "tris": 6000,
+  "stats": {
+    "triangles": 5878,
+    "width_m": 0.57,
+    "depth_m": 1.5,
+    "height_m": 0.465,
+    "base_z_m": 0.0,
+    "texture_used": 0.695
+  },
+  "by_hand": "Spots softened and varied, and the nose made smaller and duller, by hand."
+}
