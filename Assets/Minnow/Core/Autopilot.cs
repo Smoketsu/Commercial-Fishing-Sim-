@@ -249,7 +249,7 @@ namespace Minnow
             var path=new Autopilot(f.Origin,drawn.Skip(Autopilot.Passed(Fishery.Flat(f.Origin),bow,drawn)).ToList()){Fast=fast};
             if(path.Length<Autopilot.Shortest)return "TOO SHORT. DRAW A LONGER PATH";
             for(int n=1;n<path.Count;n++)if(!Autopilot.Clear(path.At(n-1),path.At(n),Bottom))return "THE PATH IS TOO CLOSE TO LAND. DRAW IT AGAIN";
-            Path=path;PathOver=PathEnd.None;Risk.Auto=0;Blocked=false;
+            Path=path;PathOver=PathEnd.None;Risk.Auto=0;Blocked=led=false;
             return null;
         }
         // Host, once a tick, after everything else that moves the wheel. f: the hull.

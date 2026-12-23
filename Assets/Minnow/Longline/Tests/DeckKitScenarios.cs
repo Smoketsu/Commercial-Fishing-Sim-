@@ -560,6 +560,10 @@ namespace Minnow.Longline
             Check(lesson.Finished,$"tutorial stuck in {s.Stage}/{s.Phase}/{s.Recovery}, drive {s.Drive}, load {s.Load:F0}, marker {KitGuide.Gap(s,s.B):F1} m, path {b.W.Path?.Status(null)} {b.W.PathOver}: {log}");
             Check(b.Kit.Cod+b.Kit.Halibut>0,"no fish in the tutorial");
             b.Step();Check(b.W.Path==null && b.W.Throttle==0,"she is the player's again");
+            // And a path they draw then is left alone.
+            b.Stand(1,Array.Find(Deck.Stations,x=>x.Kind==Fixture.Chart).Point);b.Keys[0].Panel=1;b.Step();
+            string no=b.W.TakePath(1,new[]{b.H.Pose.Origin+b.H.Pose.Direction(V.UnitZ)*60},false,b.H.Pose);Check(no==null,"the chart takes the path: "+no);
+            var drawn=b.W.Path;LineTutorial.Make(b.W,()=>b.Kit).Step(b.H.Pose);Check(b.W.Path==drawn && !drawn.Still && !b.W.Led,"the drawn path goes on");
             foreach(var step in lesson.Steps)
                 Check(step.Goal.Split(' ').Length<=5 && (step.Fact==null || step.Fact.Split(' ').Length<=8),"too long: "+step.Goal);
             Log("Tutorial: "+log);

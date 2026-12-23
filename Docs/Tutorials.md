@@ -78,6 +78,8 @@ Run them with `dotnet run -c Release --project Tools/Checks -- only Tutorial` an
 | `Autopilot.away` | She sails on to make room, because the buoy is inside her turning circle | |
 | `Watch.Lead(to, f, pace)` | Steers her straight to a place without anyone at the chart | |
 | `Watch.Blocked` | Land or being stuck stopped her, or land is in her way. True until the player takes the wheel | false |
+| `Watch.led` | `Lead` made the newest path. `TakePath` clears it when the player draws one | false |
+| `Watch.Led` | She is on a path `Lead` made. Only then may a tutorial change or end it | false |
 | `Watch.Park(f)` | Drops the anchor without the captain's order | |
 | `asked`, `tutorial`, `tutorialEnd` in `SeaTrial` | The one the menu is starting, the one under way, and when its last card goes away | |
 | `TutorialRoom` | Height the card takes. The other readouts on the right move down by it | |

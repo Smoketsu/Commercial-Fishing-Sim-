@@ -31,9 +31,9 @@ namespace Minnow.Longline
                 Tutorial.Keep(w.Grounds.Groups.First(g=>g!=null && g.Species==StockKind.Cod),pen);
                 if(!s.Snagged)foreach(var h in s.Hooks)h.Snag=false; // A snag needs someone at the wheel to clear it.
                 bool sail=s.Stage==Stage.Setting && s.Phase>=EndPhase.FloatA || s.Stage>=Stage.Soak && s.Stage<Stage.Done;
-                if(!sail){if(w.Path!=null)w.DropPath(PathEnd.Arrived);return;}
+                if(!sail){if(w.Led)w.DropPath(PathEnd.Arrived);return;}
                 w.Lead(hull.Origin+Soundings.Unit(Course)*(s.Stage>=Stage.Soak?12:80),hull,Pace); // Further than the line reaches. From the soak on she only holds still or goes to the buoy.
-                if(w.Path==null)return;               // The player has the wheel, or land is in the way.
+                if(!w.Led)return;                     // The player has the wheel or drew a path, or land is in the way.
                 bool paying=s.Stage==Stage.Setting && s.Phase==EndPhase.Paying && !All() && s.Crossed==0;
                 bool fetch=s.Stage==Stage.Soak && KitGuide.Gap(s,s.B)>(w.Path.Beside!=null?Close:Near);
                 w.Path.Beside=fetch?s.B:(V?)null;
