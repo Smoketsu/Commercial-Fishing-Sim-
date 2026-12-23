@@ -50,7 +50,9 @@ namespace Minnow
                 MenuLook.Head(new Rect(card.x+24,card.y+14,302,50),"CODE "+joinCode,38,MenuLook.Cream);
                 if(MenuLook.Board(new Rect(card.x+24,card.y+78,302,54),"COPY",MenuLook.Teal,24))GUIUtility.systemCopyBuffer=joinCode;
             }
-            var panel=new Rect(x+374,40,1046,h-80);
+            // Top of the page. It moves down to leave room for the warnings, which DangerHud draws 45 menu units apart from 16 on.
+            float top=dangers.Count==0?40:(16+45*dangers.Count)*old.m11/s+6;
+            var panel=new Rect(x+374,top,1046,h-40-top);
             MenuLook.Box(panel,MenuLook.Panel,16);
             var a=new Rect(panel.x+34,panel.y+26,panel.width-68,panel.height-52); // Room for the page.
             switch(pausePage)

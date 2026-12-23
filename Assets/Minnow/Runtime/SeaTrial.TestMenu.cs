@@ -44,22 +44,23 @@ namespace Minnow
                 GUI.matrix=Matrix4x4.Scale(Vector3.one*Mathf.Min(Screen.width/1120f,Mathf.Clamp(Screen.height/850f,.65f,1.7f)));
                 float width=Screen.width/GUI.matrix.m00,height=Screen.height/GUI.matrix.m11; // Screen size in menu units.
                 if(!Marked)return; // The main menu starts it, under Practice and More.
-                Strip(width);
-                if(!Allowed || trial.latest.RecoveryClock.Active)return;
-                if(trial.Walking)return;
-                bool pier=trial.AtPier; // In port with the desk on screen. Otherwise at sea.
-                if(pier?trial.reviewing:!trial.menu)return;
-                if(GUI.Button(new Rect(0,0,width,Bar),GUIContent.none,GUIStyle.none))open=!open; // The strip is the button, so nothing else is covered.
+                bool pier=trial.AtPier; // In port. Otherwise at sea.
+                bool desk=pier && !trial.Walking && !trial.reviewing; // The desk is on screen.
+                bool ready=Allowed && !trial.latest.RecoveryClock.Active && (pier?desk:trial.menu); // The tools can be opened now.
+                var bar=new Rect(0,desk?height-Bar:0,width,Bar); // The strip. At the bottom of the desk, whose tabs are at the top.
+                Strip(bar,ready?"   /   CLICK HERE FOR TEST TOOLS":Allowed && !pier?"   /   F1 FOR TEST TOOLS":"");
+                if(!ready)return;
+                if(GUI.Button(bar,GUIContent.none,GUIStyle.none))open=!open; // The strip is the button, so nothing else is covered.
                 if(open)Panel(new Rect(8,58,292,Mathf.Min(660,height-70)),pier);
             }
-            void Strip(float width)
+            // bar: where it goes. how: the way to open the tools, or nothing.
+            void Strip(Rect bar,string how)
             {
                 if(strip==null)strip=new GUIStyle(GUI.skin.label){fontSize=10,fontStyle=FontStyle.Bold,
                     alignment=TextAnchor.MiddleCenter,padding=new RectOffset()};
                 strip.normal.textColor=deep;
-                var bar=new Rect(0,0,width,Bar); // The game's own readouts start below this.
                 GUI.color=honey;GUI.DrawTexture(bar,Texture2D.whiteTexture);GUI.color=Color.white;
-                GUI.Label(bar,"TEST COMPANY   /   NOT A REAL SAVE"+(!Allowed?"":trial.AtPier || trial.menu?"   /   CLICK HERE FOR TEST TOOLS":"   /   F1 FOR TEST TOOLS"),strip);
+                GUI.Label(bar,"TEST COMPANY   /   NOT A REAL SAVE"+how,strip);
             }
 
             // done: whether the game accepted the change. ok, refused: what to tell the host.

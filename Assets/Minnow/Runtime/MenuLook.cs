@@ -67,7 +67,8 @@ namespace Minnow
             if(Event.current.type!=EventType.Repaint)return;
             Ready();
             at=Rect.MinMaxRect(Snap(at.x),Snap(at.y),Snap(at.xMax),Snap(at.yMax));
-            float r=Mathf.Min(Snap(round),Snap(Mathf.Min(at.width,at.height)/2)),up=top?r:0,down=foot?r:0; // Height of the two rows with corners.
+            float s=GUI.matrix.m00;             // Pixels to a unit.
+            float r=Mathf.Min(Snap(round),Mathf.Floor(Mathf.Min(at.width,at.height)*s/2+.01f)/s),up=top?r:0,down=foot?r:0; // Height of the two rows with corners.
             var old=GUI.color;c.a*=old.a;GUI.color=c;
             void Corner(float x,float y,float u,float v)=>GUI.DrawTextureWithTexCoords(new Rect(x,y,r,r),disc,new Rect(u,v,.5f,.5f));
             if(top)

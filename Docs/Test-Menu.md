@@ -5,7 +5,7 @@ Lets a host try all of the company game quickly. It is in every build, including
 ## Use it
 
 1. In the main menu choose **Practice → More**, fill in your name and a company name, then choose **Start or resume a test company**. Friends choose **Join a friend's test company** there. The ordinary **Join a crew** page cannot join a test company, or the other way round.
-2. At the pier, click the yellow **TEST COMPANY** strip at the very top. Click it again to close the tools. Depart from the desk as usual. One player is enough.
+2. At the pier, click the yellow **TEST COMPANY** strip at the very bottom. Click it again to close the tools. Depart from the desk as usual. One player is enough.
 3. At sea, press **F1**, then click the yellow strip.
 
 | Where | What the host can do |
@@ -22,7 +22,7 @@ Lets a host try all of the company game quickly. It is in every build, including
 
 - Test saves have their own folder, `Payday-Test`, and their own file mark. Neither kind of company opens or replaces the other's file, even if one is copied into the wrong folder.
 - Only the host's own game can make these changes. No message exists that lets a guest ask for one.
-- Every player in a test company sees a yellow **TEST COMPANY** strip across the top of the screen.
+- Every player in a test company sees a yellow **TEST COMPANY** strip across the screen. It is at the bottom at the desk, and at the top everywhere else.
 - Prices are the same in both. A test company has its shop open from the first day. An ordinary company opens it after contract one.
 
 ## Remove it for a serious playthrough
