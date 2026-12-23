@@ -43,6 +43,7 @@ namespace Minnow
         void ComfortOptions()
         {
             MenuLook.Title("View");
+            GraphicsOptions();
             SetGuide(MenuLook.Switch(guideOn,"Tips"));
             compact=MenuLook.Switch(compact,"Small instruments at the wheel");
             showSonar=MenuLook.Switch(showSonar,"Sonar at the wheel");
