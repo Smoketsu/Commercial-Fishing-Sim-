@@ -206,6 +206,7 @@ namespace Minnow
             int n=SquidNow?.LineOf(LineSeat()-1)??-1;           // Rod socket of the line.
             if(n<0 || squidView==null || !squidView.Held(n))return false;
             Vector3 up=view.hull.up,ahead=Vector3.ProjectOnPlane(squidView.Grip(n,0)-eye,up); // The body faces the line, wherever the head looks.
+            if(ahead.sqrMagnitude>.81f)return false;            // Beyond 90 cm the arms would stretch.
             var body=Quaternion.LookRotation(ahead,up);
             armRenderer.transform.SetPositionAndRotation(eye,body);
             oilskins.Begin();

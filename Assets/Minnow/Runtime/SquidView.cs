@@ -10,6 +10,7 @@ namespace Minnow
     {
         const float Glow=4000;              // Light of one lamp where it points, lux. The deck floods give 9,000. Trial.
         const float LeanDegrees=15;         // How far the lamps swing at full lean.
+        const float Hands=.42f;             // Where a held line starts, metres above the rod socket.
         const float JigGap=.2f;             // Between two jigs on a line, metres.
         const float TurnsPerMetre=1;        // How fast a reel turns with its line. A real one turns faster, which would only blur. Trial.
         static readonly int[] Order={1,2,0,3}; // Lamps in the order they are lit, from the middle out.
@@ -19,7 +20,7 @@ namespace Minnow
         readonly Transform hull,root;       // Drawn hull, and the parent of everything here.
         readonly Transform[] lamps=new Transform[SquidRig.Lamps]; // Swing with the lean.
         readonly GameObject[] beams=new GameObject[SquidRig.Lamps]; // Light and bright glass of each lamp. Off when it is out.
-        readonly Transform[] lines=new Transform[6],baskets=new Transform[6],jigs=new Transform[6],drums=new Transform[6]; // One at each rod socket. jigs: the string on the line's end. drums: the turning part of the reels.
+        readonly Transform[] lines=new Transform[6],baskets=new Transform[6],jigs=new Transform[6],drums=new Transform[6],leads=new Transform[6]; // One at each rod socket. leads: the line from the reel up to the hands. jigs: the string on the line's end. drums: the turning part of the reels.
         readonly Quaternion[] rest=new Quaternion[6]; // How each drum stands in its reel before it turns.
         readonly float[] wound=new float[6]; // Turn of each drum on screen, degrees. Eased toward the length of its line.
         readonly Transform[] boxes=new Transform[SquidRig.MaxBoxes]; // Closed boxes on the deck pads.
@@ -67,6 +68,7 @@ namespace Minnow
                 lines[n]=NetRigView.Part(root,PrimitiveType.Cylinder,cord,at,Vector3.one);
                 baskets[n]=NetRigView.Group(root,"Squid basket "+(n+1),new Vector3(1.86f*side,0,at.z+.5f));
                 view.AddGear("SquidBasket",baskets[n],Vector3.zero);
+                leads[n]=NetRigView.Pipe(root,cord,at+new Vector3(.12f*side,.1f,0),at+new Vector3(.12f*side,Hands,0),.004f);
                 jigs[n]=NetRigView.Group(root,"Squid jigs "+(n+1),at);
                 for(int i=0;i<SquidRig.MostOnLine;i++)view.AddGear("SquidJig",jigs[n],Y*(JigGap*i)); // The lowest is at the line's end.
                 var reel=view.AddGear("JigReel",root,at,90*side); // Its guide wheel points outboard.
@@ -114,8 +116,6 @@ namespace Minnow
         public void Show(SquidState s,in Snapshot world,ulong me,Transform eye,Ocean ocean)
         {
             Rods(false);usedNear=usedFar=0;
-            // FishView just drew the fish that rods catch, feeding at the surface. They belong to the day.
-            if(view.fish)foreach(var school in view.fish.schools)if(school)school.gameObject.SetActive(false);
             lean=Mathf.MoveTowards(lean,s.Tilt,Time.deltaTime);
             for(int i=0;i<lamps.Length;i++)
             {
@@ -142,9 +142,10 @@ namespace Minnow
                 bool wet=l.Depth>.05f || l.Phase==JigPhase.Tangle || l.Phase==JigPhase.Rail; // The line hangs over the side.
                 if(lines[n].gameObject.activeSelf!=wet){lines[n].gameObject.SetActive(wet);jigs[n].gameObject.SetActive(wet);}
                 held[n]=wet && l.Owner!=0;
+                if(leads[n].gameObject.activeSelf!=held[n])leads[n].gameObject.SetActive(held[n]);
                 if(wet)
                 {
-                    Vector3 top=socket+new Vector3(.12f*side,held[n]?.42f:.1f,0),foot=hull.TransformPoint(socket+X*(.75f*side)); // Its two ends. The lower one is in world metres.
+                    Vector3 top=socket+new Vector3(.12f*side,held[n]?Hands:.1f,0),foot=hull.TransformPoint(socket+X*(.75f*side)); // Its two ends. The lower one is in world metres.
                     if(l.Phase==JigPhase.Tangle)foot+=hull.forward*(1.2f*Mathf.Sin(Time.time*3+n)); // The shark drags it about.
                     foot.y=ocean.DisplayHeight(foot.N())-(l.Phase==JigPhase.Rail?-.1f:.5f);
                     Vector3 end=hull.InverseTransformPoint(foot),way=end-top;
@@ -152,7 +153,7 @@ namespace Minnow
                     lines[n].localScale=new Vector3(.008f,way.magnitude*.5f,.008f);
                     if(held[n])
                     {
-                        float stroke=.1f*Mathf.Cos(wound[n]/(360*TurnsPerMetre*SquidRig.Pull)*Mathf.PI); // One hand goes up as the other goes down, once a pull.
+                        float stroke=.075f+.03f*Mathf.Cos(wound[n]/(360*TurnsPerMetre*SquidRig.Pull)*Mathf.PI); // Half the space between the fists. They move apart and together once a pull, and never meet.
                         for(int hand=0;hand<2;hand++)grips[2*n+hand]=hull.TransformPoint(top+way.normalized*(.13f+(hand==0?stroke:-stroke)));
                         if(world.At(l.Owner-1).Id!=me)view.ReachRod(l.Owner-1,grips[2*n],grips[2*n+1]);
                     }
