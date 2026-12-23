@@ -39,6 +39,7 @@ namespace Minnow
         {
             float gap=Clearance(p),floor=Floor(EN(p)); // Metres to anything solid, and the measured depth.
             if(gap<=0)return 0;
+            floor=Max(.01f,floor); // The survey rounds shallow mud to 0, which Shoals would take for a wall.
             if(Shoals.Shelve(p,gap)>=floor)return floor; // The shore is no nearer than that, so its beach is lower still.
             p=Fishery.Flat(p);
             float shore=float.MaxValue; // Metres to the nearest natural shore or breakwater.

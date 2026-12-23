@@ -38,18 +38,19 @@ namespace Minnow
         // surfaces: one material for each of SoundingArt.Surfaces and then SoundingLand.Surfaces. Null in scenes generated before there were any.
         public static SoundingView Visit(Material[] surfaces)
         {
+            // Waits here if nobody asked early enough. After an error nothing stays behind, and the next visit tries again.
+            Prepare();var task=drawing;drawing=null;
+            var parts=task.Result;
             var view=new GameObject("The Sounding").AddComponent<SoundingView>();
-            view.Build(surfaces);
+            view.Build(surfaces,parts);
             return view;
         }
-        void Build(Material[] surfaces)
+        void Build(Material[] surfaces,List<Shard> parts)
         {
             Paint(SoundingArt.Lamp);
             var names=new List<string>(SoundingArt.Surfaces);names.AddRange(SoundingLand.Surfaces); // In the order of surfaces.
-            // Waits here if nobody asked early enough. After an error the failed task stays, so nothing spends seconds on it again.
-            Prepare();var parts=drawing.Result;drawing=null;
             foreach(var part in parts)
-                Part(part.Surface,names.IndexOf(part.Surface),surfaces,part.Points,part.Normals,part.Uv); // -1 for a lamp.
+                Part(part.Surface,names.IndexOf(part.Surface),surfaces,part.Points,part.Normals,part.Uv).UploadMeshData(true); // -1 for a lamp. True frees the copy in main memory.
             foreach(var shore in SoundingWater.Land)Wall(shore,2.6f);
             foreach(var dock in SoundingWater.Docks)Wall(dock,.55f); // Just under the planks.
             foreach(var row in SoundingWater.Floats)Wall(row,.55f);

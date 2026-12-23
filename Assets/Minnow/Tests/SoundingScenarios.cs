@@ -40,6 +40,7 @@ namespace Minnow
                 Region.Use(RegionId.TheSounding);
                 Check(Soundings.Depth(Harbor.Berth)>4 && !Region.Shoal(Harbor.Berth),"berth");
                 Check(map.Depth(ChartedWater.P(300,1100))<1 && map.Clearance(ChartedWater.P(300,1100))>25,"mud flats are open but shallow");
+                Check(Shoals.Touches(NavHull(ChartedWater.P(300,1100)),Soundings.Depth,out _),"the mud holds a keel");
                 foreach(var route in SoundingWater.Routes)for(int i=1;i<route.Length;i++)Check(map.Leg(route[i-1],route[i],9),"a clear way out");
                 foreach(var land in map.Land)WalkShore(map.Clearance,land);
                 foreach(var goal in new[]{ChartedWater.P(700,300),ChartedWater.P(1300,100),ChartedWater.P(1300,1700),ChartedWater.P(2200,800)})

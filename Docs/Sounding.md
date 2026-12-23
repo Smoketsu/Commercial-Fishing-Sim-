@@ -74,7 +74,7 @@ The harbor itself is [SoundingArt.cs](../Assets/Minnow/Core/SoundingArt.cs), mod
 | `Id`, `Map` | The region's name in the code, and the one copy of its water |
 | `Land`, `Stacks` | Everything solid: shore, docks, floats and other things, then pile clusters |
 | `Bottom`, `Herring`, `Banks` | Longline, net and rod grounds, with the fish in each |
-| `Floor`, `Depth` | Measured depth, and the depth the hull meets, which rises to a beach at the real shore |
+| `Floor`, `Depth` | Measured depth, and the depth the hull meets, which rises to a beach at the real shore and is never 0 in open water |
 
 [SoundingView.cs](../Assets/Minnow/Runtime/SoundingView.cs) shows it: `Sight` is how far the camera sees there (16,000 m), `Shard` is one mesh to be, `Prepare` works the coast out in the background, and `block` (400 m) is the square whose pieces are joined. `SeaTrial.soundingSurfaces` holds its 27 materials, `sight` the camera's usual distance, and `Ocean.Clear` thins the haze in good weather, four times here. Generate the Sea Trial scene again to get the textures.
 
