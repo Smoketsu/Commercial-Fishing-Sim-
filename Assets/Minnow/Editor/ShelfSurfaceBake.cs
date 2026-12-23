@@ -105,7 +105,7 @@ namespace Minnow.Editor
             return map;
         }
         // The snow's colour, with noise in its alpha that frays the snow's edge. The finest noise breaks it into crumbs, and from afar
-        // those blur into a soft edge. Without it the edge is a smooth line, like cut paper.
+        // those blur into a soft edge. Without it the edge is a smooth line, like cut paper. More of it shimmers from 100 m, because the game has no edge smoothing.
         static byte[] Drift(byte[] colour)
         {
             var map=(byte[])colour.Clone();
@@ -114,7 +114,7 @@ namespace Minnow.Editor
             {
                 float u=(x+.5f)/size,v=(y+.5f)/size; // Texel, repeats. Patches of about 1.2, 0.3, 0.1 and 0.04 m follow.
                 map[(y*size+x)*4+3]=Byte(.5f+.8f*(WhiteShelfArt.Maps.Tile(u,v,12,12,701)-.5f)+.55f*(WhiteShelfArt.Maps.Tile(u,v,45,45,702)-.5f)
-                    +.6f*(WhiteShelfArt.Maps.Tile(u,v,130,130,703)-.5f)+.5f*(WhiteShelfArt.Maps.Tile(u,v,340,340,704)-.5f));
+                    +.45f*(WhiteShelfArt.Maps.Tile(u,v,130,130,703)-.5f)+.2f*(WhiteShelfArt.Maps.Tile(u,v,340,340,704)-.5f));
             }
             return map;
         }
