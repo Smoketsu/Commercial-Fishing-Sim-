@@ -15,8 +15,8 @@ namespace Minnow
         const string Ash="GreyLava";      // Mountain mineral atlas key.
         const string Wet="Wrack";         // Offshore wet basalt and timber key.
         const string Talus="Scree";       // Gravel and scree key.
-        const string Turf="BentGrass";    // Maritime bent grass key.
-        const string Dry="WindGrass";     // Exposed grass key.
+        public const string Turf="BentGrass";    // Maritime bent grass key.
+        public const string Dry="WindGrass";     // Exposed grass key.
         const string Brine="ShoreWet";    // Wet coastal lava key.
         const string Snow="OldSnow";      // Residual snow key.
         const string Birds="BirdLedge";   // Nesting ledge and cliff key.
@@ -3329,7 +3329,7 @@ namespace Minnow
             Coast(2);
             Mountains();
             Teeth();
-            Quay(130,208.4f,283,317,true);
+            Quay(130,213.5f,283,317,true); // Out to the solid pier edge that boats touch.
             Quay(128,187,326,350,false);
             Stubs();
             Works();
@@ -3566,13 +3566,13 @@ namespace Minnow
                 int id=Array.IndexOf(Surfaces,surface); // Material table index.
                 if(id<0)throw new ArgumentException("Unknown Bell Bank surface.",nameof(surface));
                 V[] palette={
-                    RGB(52,53,52),RGB(104,98,88),RGB(32,36,34),RGB(122,112,97),
-                    RGB(69,76,51),RGB(72,78,52),RGB(64,58,51),RGB(187,194,195),
+                    RGB(74,76,75),RGB(104,98,88),RGB(44,49,47),RGB(122,112,97),
+                    RGB(69,76,51),RGB(72,78,52),RGB(82,75,66),RGB(158,163,162),
                     RGB(82,77,70),RGB(132,55,44),RGB(88,80,70),RGB(91,117,127),
                     RGB(57,67,72),RGB(211,208,192),RGB(100,121,108),RGB(173,180,174),
                     RGB(203,154,43),RGB(85,67,53),RGB(88,91,85),RGB(75,82,82),
                     RGB(37,55,65),RGB(66,49,43),RGB(135,62,43),RGB(29,33,34)
-                }; // Base albedos, normalised sRGB.
+                }; // Base albedos, normalised sRGB. Dry rock reflects 5 to 12% of the light: darker paint goes black in the game's shade.
                 V baseColour=palette[id]; // Selected material albedo.
                 float[] depth=new float[Size*Size]; // Surface displacement, m.
                 float scale=Scale(surface); // Physical repeat width, m.
@@ -3651,7 +3651,7 @@ namespace Minnow
                             {
                                 float kelp=S(.37f,.72f,.39f*rain+.32f*chip+.29f*wear); // Algal coverage.
                                 colour=V.Lerp(colour,RGB(41,47,32),kelp*.49f);
-                                gloss=.49f+.27f*rain-.076f*chip;
+                                gloss=.32f+.16f*rain-.05f*chip; // Damp, not polished: more turns white against the sun.
                                 h*=.75f;
                             }
                             if(gravelSurface)
@@ -3692,7 +3692,7 @@ namespace Minnow
                             h=.027f*(wear-.5f)+.025f*(chip-.5f)+.013f*(f-.5f)+
                               .004f*(g-.5f)-.039f*seam-.015f*pit;
                             ao=.98f-.43f*seam-.19f*pit;
-                            gloss=damp?.36f+.22f*rain:.13f+.11f*rain;
+                            gloss=damp?.26f+.14f*rain:.13f+.11f*rain;
                             break;
                         }
                         case 7:
@@ -3702,7 +3702,7 @@ namespace Minnow
                             colour=V.Lerp(colour,RGB(137,139,132),grit*.43f);
                             h=.018f*(chip-.5f)+.009f*(f-.5f)+.004f*(g-.5f);
                             ao=.89f+.1f*grain;
-                            gloss=.29f+.21f*rain;
+                            gloss=.15f+.1f*rain;
                             break;
                         }
                         case 9:

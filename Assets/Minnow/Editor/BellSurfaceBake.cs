@@ -59,6 +59,10 @@ namespace Minnow.Editor
                 m.SetTexture("_MaskMap",Write(name,"Mask",maps.Mask));
                 m.SetFloat("_MetallicRemapMin",0);m.SetFloat("_MetallicRemapMax",1);
                 m.SetFloat("_SmoothnessRemapMin",0);m.SetFloat("_SmoothnessRemapMax",1);
+                // Grass blades shade each other. As plain plastic they would shine like snow against a low sun.
+                bool grass=prefix=="BellArt-"&&(keys[i]==BellArt.Turf||keys[i]==BellArt.Dry); // True for the two grass surfaces.
+                m.SetFloat("_MaterialID",grass?4:1); // 4 takes the shine from _SpecularColor, 1 is the usual paint or metal.
+                m.SetColor("_SpecularColor",grass?Color.black:Color.white); // Black is no shine at all.
                 HDMaterial.ValidateMaterial(m);
                 if(fresh)AssetDatabase.CreateAsset(m,path);
                 else EditorUtility.SetDirty(m);

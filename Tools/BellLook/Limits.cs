@@ -23,7 +23,7 @@ static class Limits
             if(V.Dot(n,p.Normals[i]+p.Normals[i+1]+p.Normals[i+2])<=0)turned++;
             foreach(var q in new[]{a,b,c})
             {
-                if(q.Z>283&&q.Z<317&&q.X>208.45f&&q.X<260)berth++;
+                if(q.Z>283&&q.Z<317&&q.X>213.55f&&q.X<260)berth++;
                 if(q.X>190.7f&&q.X<209&&q.Z>283.2f&&q.Z<316.8f&&q.Y>.75f&&q.Y<2.2f)apron++;
                 if(q.X>198&&q.X<209&&q.Z>304.8f&&q.Z<307.2f&&q.Y>.75f&&q.Y<2.2f)lane++;
                 if(q.Y<=.5f||q.X<0||q.Z<0||q.Z>Height||q.X>Width)continue;
