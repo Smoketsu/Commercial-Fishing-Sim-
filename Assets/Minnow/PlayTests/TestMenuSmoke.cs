@@ -316,11 +316,16 @@ namespace Minnow
                 Assert.That(company.TestGear(Installation.LineKit,true) && company.TestDay(6,1),Is.True);
                 int offer=System.Array.FindIndex(company.Book.Offers(),c=>c.Region==RegionId.TheSounding);
                 Assert.That(offer,Is.Not.Negative,"a company in contract six is offered The Sounding");
-                yield return new WaitForSecondsRealtime(4); // The coast is worked out in the background meanwhile.
                 float before=Time.realtimeSinceStartup; // Seconds.
+                while(!SoundingView.Ready && Time.realtimeSinceStartup-before<30)yield return null; // The coast is built out of sight meanwhile.
+                Assert.That(SoundingView.Ready,Is.True,"the coast is built before anybody sails");
+                Debug.Log($"[SOUNDING] ready after {Time.realtimeSinceStartup-before:0.00} s");
+                yield return new WaitForSecondsRealtime(1);
+                before=Time.realtimeSinceStartup;
                 trial.PortRequest(1,new PortOrder{Action=PortAction.Depart,Revision=company.Book.Revision,Seat=offer});
-                yield return null;yield return null;
-                Debug.Log($"[SOUNDING] departure took {Time.realtimeSinceStartup-before:0.00} s");
+                float ordered=Time.realtimeSinceStartup;yield return null; // When the order was carried out, and after the next frame, seconds.
+                float first=Time.realtimeSinceStartup;yield return null;
+                Debug.Log($"[SOUNDING] departure took {Time.realtimeSinceStartup-before:0.00} s: order {ordered-before:0.00}, first frame {first-ordered:0.00}, second {Time.realtimeSinceStartup-first:0.00}");
                 yield return new WaitForSecondsRealtime(2);
                 Assert.That(Region.Now.Id,Is.EqualTo(RegionId.TheSounding));
                 var coast=GameObject.Find("The Sounding");
