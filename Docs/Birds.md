@@ -39,7 +39,7 @@ Not in yet: the new birds have no calls, they don't perch on rocks or the quay, 
 
 ## For programmers
 
-Nothing is sent over the network. Every bird follows from the region, the trip's seed and the trip's time, so all players see the same ones.
+Nothing is sent over the network. Every bird follows from the region, the trip's seed (`TripSeed` in the snapshot) and the trip's time, so all players see the same ones.
 
 | Name | File | What it holds |
 | --- | --- | --- |
@@ -48,6 +48,7 @@ Nothing is sent over the network. Every bird follows from the region, the trip's
 | `BirdRoll.Of(region)` | BirdKinds.cs | `Common`, `Colony`, `Feeders` and `Rare` kinds of a region |
 | `BirdLife(region, seed)` | BirdLife.cs | All birds of one trip |
 | `BirdLife.Near(p, range, time, boat, found)` | BirdLife.cs | Adds each bird within `range` metres of `p` to `found`. `time` is the trip's time in seconds, `boat` the middle of the crew's boat |
+| `BirdLife.Depth(p)` | BirdLife.cs | Metres of water at `p` in the trip's region, 0 on land |
 | `BirdLife.Feed(number, school, time, found)` | BirdLife.cs | Adds ten birds diving over a school. `number` must stay with the school |
 | `Sighting` | BirdLife.cs | One bird: `Id`, `Kind`, `Rare`, `Afloat`, `Point`, `Heading`, `Bank`, `Wing`. `Id` stays the same all trip on every computer |
 | `BirdLife.Cell`, `High`, `Rarities`, `Shy` | BirdLife.cs | Width of the squares flocks are dealt out in, lowest height of circling birds, rare flocks in a trip, and how close a boat may come |
@@ -56,4 +57,4 @@ Nothing is sent over the network. Every bird follows from the region, the trip's
 | `BirdView.Seen` | BirdView.cs | The birds drawn in the last frame |
 | `birdLife`, `birdView`, `birdTime` | SeaTrial.Birds.cs | This trip's birds, what draws them, and their clock in seconds |
 
-`BirdsShared`, `BirdsClear`, `BirdsRare`, `BirdsFeeding` and `BirdShapes` in BirdScenarios.cs check all of this. Run them with `dotnet run --project Tools/Checks -- only Bird`.
+`BirdsShared`, `BirdsClear`, `BirdsMakeWay`, `BirdsRare`, `BirdsFeeding` and `BirdShapes` in BirdScenarios.cs check all of this. Run them with `dotnet run --project Tools/Checks -- only Bird`.

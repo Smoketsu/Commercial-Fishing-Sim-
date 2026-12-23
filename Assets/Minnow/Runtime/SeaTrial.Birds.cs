@@ -11,8 +11,9 @@ namespace Minnow
         // Called every frame, after the coast.
         void ShowBirds()
         {
-            if(local==null || latest.Tick==0 || latest.RecoveryClock.Active){if(birdView)birdView.gameObject.SetActive(false);return;}
-            int seed=board?.Last?.Seed ?? 0;                                     // Guests have it from the company's report.
+            // Waiting: a guest has the first snapshot, but not yet the company's report, which names the region.
+            if(local==null || latest.Tick==0 || latest.RecoveryClock.Active || ShownScreen==PortView.Waiting){if(birdView)birdView.gameObject.SetActive(false);return;}
+            int seed=latest.Fishing.TripSeed;                                    // 0 between trips.
             if(birdLife==null || !birdLife.Matches(Region.Now.Id,seed))birdLife=new BirdLife(Region.Now.Id,seed);
             if(!birdView)birdView=new GameObject("Birds").AddComponent<BirdView>();
             birdView.gameObject.SetActive(true);

@@ -32,7 +32,7 @@ namespace Minnow
         {
             foreach(var place in birdPlaces)
             {
-                var roll=BirdRoll.Of(place);var water=Region.WaterOf(place);
+                var roll=BirdRoll.Of(place);
                 int most=0,none=0,looks=0;                         // Most birds in one look, looks without any, and looks.
                 foreach(int seed in new[]{1,77})
                 {
@@ -40,7 +40,7 @@ namespace Minnow
                     for(int x=0;x<6;x++)for(int z=0;z<4;z++)
                     {
                         V boat=Harbor.Berth+new V(x*230,0,z*230-200);float time=x*97+z*31;
-                        if((water?.Depth(boat) ?? Soundings.GullDepth(boat))<=0)continue;
+                        if(life.Depth(boat)<=0)continue;
                         var seen=BirdsNear(life,boat,380,time,boat);
                         looks++;most=Math.Max(most,seen.Count);if(seen.Count==0)none++;
                         foreach(var bird in seen)
@@ -49,7 +49,7 @@ namespace Minnow
                             Check(MathF.Abs(bird.Heading.Length()-1)<.001f,"heading");
                             V flat=Fishery.Flat(bird.Point);
                             if(bird.Afloat){Check(V.Distance(flat,boat)>25,$"{place}: a {bird.Kind} sits under the hull");continue;}
-                            Check((water?.Depth(flat) ?? Soundings.GullDepth(flat))>0,$"{place}: a {bird.Kind} flies through land at {flat}");
+                            Check(life.Depth(flat)>0,$"{place}: a {bird.Kind} flies through land at {flat}");
                             var way=BirdType.Of(bird.Kind).Way;
                             if(way==BirdWay.Soar && !roll.Colony.Contains(bird.Kind))Check(bird.Point.Y>=BirdLife.High,$"{place}: a {bird.Kind} circles as low as over fish");
                             if(way!=BirdWay.Soar && V.Distance(flat,boat)<12)Check(bird.Point.Y>12,$"{place}: a {bird.Kind} flies into the boat");
@@ -59,6 +59,15 @@ namespace Minnow
                 Console.WriteLine($"      {place}: up to {most} birds in sight, none in {none} of {looks} places");
                 Check(most<=140 && none*4<=looks,$"{place}: {most} birds at once, {none} of {looks} places empty");
             }
+        }
+        // A bird that sits exactly where the boat's middle is still gets out of the way.
+        static void BirdsMakeWay()
+        {
+            var life=new BirdLife(RegionId.BellBank,3);V far=new V(9000,0,9000);
+            var sitting=BirdsNear(life,Harbor.Berth+new V(300,0,100),600,4,far).First(b=>b.Afloat);
+            V spot=Fishery.Flat(sitting.Point);
+            var moved=BirdsNear(life,spot,600,4,spot).First(b=>b.Id==sitting.Id);
+            Check(V.Distance(Fishery.Flat(moved.Point),spot)>25,"a bird stayed under the middle of the boat");
         }
         // Every trip has its rarities, on water the boat can reach.
         static void BirdsRare()

@@ -115,7 +115,7 @@ namespace Minnow
             V at=f.Middle+new V(r*Sin(a)+1.2f*Sin(drift),0,r*Cos(a)+1.2f*Cos(1.3f*drift));
             V off=at-boat;float gap=off.Length();
             float close=1-RodMotion.Ramp(gap/Shy);                        // 0 away from the boat, 1 right beside it.
-            if(gap>.01f)at+=off/gap*close*(Shy-gap);                      // Never under the hull.
+            at+=(gap>.01f?off/gap:V.UnitX)*close*(Shy-gap);               // Never under the hull. Right in the middle, any way out will do.
             float under=f.Type.Dives?RodMotion.Ramp(2*close-j%3*.2f):0;   // They go down one after another.
             float h=f.Phase+.4f*Sin(drift*.7f)+j%3*.3f;                   // Where it looks, radians.
             return new Sighting(f.Id+j,f.Type.Kind,f.Rare,true,at+V.UnitY*(.05f*f.Type.Length-1.5f*under),new V(Sin(h),0,Cos(h)),0,0);
@@ -196,7 +196,9 @@ namespace Minnow
             }
             return true;
         }
-        bool Deep(V p)=>(water!=null?water.Depth(p):Soundings.GullDepth(p))>Shallow;
+        // Metres of water at p in this trip's region, 0 on land.
+        public float Depth(V p)=>water!=null?water.Depth(p):Soundings.GullDepth(p);
+        bool Deep(V p)=>Depth(p)>Shallow;
 
         // Random numbers that come out the same on every computer.
         struct Dice
