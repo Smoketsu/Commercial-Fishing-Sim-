@@ -217,7 +217,7 @@ namespace Minnow
             // Start both recorded six-second stems together. Keep their
             // sample clocks together across throttle changes and radio fades.
             // The two big boats have a slower, deeper engine than Tin Minnow.
-            engine.pitch=exhaust.pitch=mix.Pitch*(Deck.Big?BigEngine:1);
+            engine.pitch=exhaust.pitch=mix.Pitch*(Deck.Big?BigEngine:1)*(1+.06f*TuneNow.Share); // A tuned engine runs a little higher.
             engine.volume=power*mix.BlockGain;
             exhaust.volume=power*mix.ExhaustGain(load);
             if(power<=.001f)

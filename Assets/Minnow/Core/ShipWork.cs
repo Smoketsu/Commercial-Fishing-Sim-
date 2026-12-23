@@ -44,7 +44,7 @@ namespace Minnow
         {
             Array.Clear(Duties,0,6);
             markedBy=null;markUntil=0;
-            Readings=default;heat=0;soundTicks=0;cleaner=sounder=0;ResetRepairs();
+            Readings=default;heat=0;soundTicks=0;cleaner=sounder=0;ResetRepairs();ResetTuning();
         }
         void ReleaseWork(int slot)
         {
@@ -79,7 +79,7 @@ namespace Minnow
                 var c=input[i];
                 bool free=CrewRules.Available(s,Box.Owner,Line.User) && !Fishing.Busy(s.Id);
                 bool chart=free && c.Panel==1 && Deck.Nearby(s.Pos,s.Mode,Cargo)==Fixture.Chart;
-                bool panel=free && (c.Panel==1 || c.Panel>=Weed.Hook) && HatchOpen && Danger.AtLocker(s.Pos);
+                bool panel=free && (c.Panel==1 || c.Panel>=Weed.Hook && c.Panel!=Tuning.Panel) && HatchOpen && Danger.AtLocker(s.Pos);
                 if(chart && (nav<0 || sounder==s.Id)) nav=i;
                 if(panel && (eng<0 || cleaner==s.Id)) eng=i;
                 if(free && c.Panel==2 && Readings.Buoy==0 && MathF.Abs(s.Pos.X)>1.3f &&
@@ -106,6 +106,7 @@ namespace Minnow
             }
             Scan(nav,f);
             Engine(eng,eng>=0 ? input[eng]:default);
+            StepTuning(input);
         }
         void Scan(int i,Frame f)
         {

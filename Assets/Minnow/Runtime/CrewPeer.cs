@@ -286,6 +286,13 @@ namespace Minnow
             if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
                 SeaTrial.Active.ReadVices(image);
         }
+        // The engine's tuning, at each change of hands, ten times a second while somebody is at it, and else once. Each one is complete.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void TuneRpc(TuneImage image,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadTuning(image);
+        }
         // The rescue launch, ten times a second while she is out. Each one is complete, so a lost one needs no repair.
         [Rpc(SendTo.NotServer,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
         public void TowRpc(TowImage image,RpcParams info=default)

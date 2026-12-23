@@ -36,4 +36,4 @@ The host decides everything in [Vices.cs](../Assets/Minnow/Core/Vices.cs) and se
 
 `ViceView` draws the simple can, cigarette and dice. The smoke is one soft thread per smoker, drawn by [CigaretteSmoke.shader](../Assets/Minnow/Resources/Vices/CigaretteSmoke.shader). Its `_FoamLight` is the daylight on the boat's white water, so it darkens at night, and `_Place` is the crew place, which gives each smoker different curls.
 
-Company games use protocol 306, commercial builds 307 and test companies 310.
+Company games use protocol 336, commercial builds 337 and test companies 340.
