@@ -64,10 +64,10 @@ namespace Minnow
         void StandPlayer()
         {
             int me=sim.Find(Me);                      // Their crew slot, or -1.
-            if(me<0 || tutorial?.Stand==null)return;
-            V feet=tutorial.Stand.Value;              // Deck metres, as is the marker.
+            if(me<0 || tutorial?.Stand==null || !(tutorial.Now?.Pin?.Invoke() is V pin))return; // pin: the first marker.
+            V feet=tutorial.Stand.Value;              // Deck metres, as is pin.
             sim.Crew[me].Board(feet);
-            sim.Crew[me].Yaw=yaw=Soundings.Bearing(tutorial.Steps[0].Pin().Value-feet);
+            sim.Crew[me].Yaw=yaw=Soundings.Bearing(pin-feet);
             pitch=5;wasLocal=true;                    // Slightly down. The way they look now counts from the bow, not from north.
         }
         // at: world metres. heading: degrees.
