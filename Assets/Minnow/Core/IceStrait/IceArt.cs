@@ -11,25 +11,30 @@ namespace Minnow
     {
         public const string Lamp = "FFD588"; // Emissive glazing colour, hexadecimal sRGB.
 
-        const string Rock = "Gneiss";    // Massive dark bedrock material key.
-        const string Shale = "Shale";    // Broken laminated rock material key.
-        const string Wet = "TideRock";   // Wet intertidal stone material key.
-        const string Snow = "Snow";      // Settled snow material key.
-        const string Ice = "BlueIce";    // Frozen spray material key.
-        const string Wood = "Oak";       // Weathered board material key.
-        const string Pile = "Creosote";  // Treated timber material key.
-        const string Yellow = "Ochre";   // Yellow painted boarding material key.
-        const string Red = "Oxide";      // Red painted boarding material key.
-        const string Steel = "Iron";     // Dark galvanised steel material key.
-        const string Rust = "Rust";      // Corroded iron material key.
-        const string Roof = "Zinc";      // Corrugated roofing material key.
-        const string Cloth = "Windsock"; // Woven windsock material key.
+        const string Rock = "Gneiss";            // Massive dark bedrock.
+        const string Shale = "Shale";            // Broken laminated rock.
+        const string Wet = "TideRock";           // Wet intertidal stone.
+        const string Snow = "Snow";              // Settled snow.
+        const string Ice = "BlueIce";            // Frozen spray.
+        const string Wood = "Oak";               // Weathered boards.
+        const string Pile = "Creosote";          // Treated timber.
+        const string Yellow = "Ochre";           // Yellow painted boarding.
+        const string Red = "Oxide";              // Red painted boarding.
+        const string Steel = "Iron";             // Dark galvanised steel.
+        const string Rust = "Rust";              // Corroded iron.
+        const string Roof = "Zinc";              // Corrugated roofing.
+        const string Cloth = "Windsock";         // Woven windsock material.
+        const string DustRock = "GneissDust";    // Lightly frosted massive basalt.
+        const string CoatRock = "GneissPlaster"; // Plastered massive basalt.
+        const string DustShale = "ShaleDust";    // Lightly frosted laminated basalt.
+        const string CoatShale = "ShalePlaster"; // Plastered laminated basalt.
 
         public static readonly string[] Surfaces =
         {
             Rock, Shale, Wet, Snow, Ice, Wood, Pile,
-            Yellow, Red, Steel, Rust, Roof, Cloth
-        }; // Non-emissive material keys in texture generation order.
+            Yellow, Red, Steel, Rust, Roof, Cloth,
+            DustRock, CoatRock, DustShale, CoatShale
+        }; // Material keys in texture generation order.
 
         static readonly V X = V.UnitX; // East unit vector.
         static readonly V Y = V.UnitY; // Up unit vector.
@@ -41,24 +46,23 @@ namespace Minnow
         const float Bed = -1.85f;        // Submerged mesh termination elevation, m.
         const float Cell = 92;           // Horizontal mesh bucket width, m.
         const float QueryCell = 8;       // Ground lookup grid spacing, m.
-        const float SnowUp = .615662f;   // Minimum upward normal component at 52 degrees.
-        const float SnowGrade = 1.264f;  // Snow fitting rise per metre of horizontal run.
-
-        // f is a terrain facet. Result is the least upward normal component that still holds snow.
-        // Wind-packed snow cones may reach 66 degrees in the tight corners of the coast.
-        static float SnowLimit(Facet f) => f.Kind == 3 ? .40f : SnowUp;
-        const int Bands = 22;            // Geological intervals above the fans.
-        const int FanRows = 12;          // Intervals along a snow fan.
+        const float SnowUp = .615662f;   // Minimum upward normal at 52 degrees.
+        const float SnowGrade = 1.264f;  // Conservative snow rise per horizontal metre.
+        const float ConeUp = .406737f;   // Minimum upward normal at 66 degrees.
+        const int Bands = 22;            // Geological intervals before burial.
+        const int FanRows = 21;          // Available uphill snow fan intervals.
+        const int ToeRows = 9;           // Intervals reserved for avalanche debris.
+        const int ShoulderRow = 17;      // First interval of the fan-head detail.
         const int FootRows = 6;          // Intervals across the intertidal foot.
         const int Limit = 200000;        // Maximum harbour triangle count.
-        const int FarLimit = 120000;      // Maximum distant coast triangle count.
+        const int FarLimit = 120000;     // Maximum distant coast triangle count.
         const int BlockLimit = 260;      // Maximum optional fallen block count.
+        const float ArcMin = .60f;       // Minimum horizontal bed texture scale.
+        const float ArcMax = 1.70f;      // Maximum horizontal bed texture scale.
 
-        // Ordinary 106 m station, heel at 2 m, with 100 m measured inland.
-        // 34 m fan / .70 = 48.57 m. The 22 steps have 40 m rock at
-        // .22 m run per metre rise = 8.80 m and 30 m snow at 1.04 = 31.20 m.
-        // 48.57 + 8.80 + 31.20 + 4.00 crown + 3.00 incision = 95.57 m.
-        // The remaining 4.43 m accommodates local dip and the upper shoulder.
+        // f is a terrain triangle. Result is its minimum physical snow support.
+        static float SnowLimit(Facet f) => f.Kind == 3 ? ConeUp : SnowUp;
+
         static readonly float[] Steps =
         {
             1.50f,1.85f,1.55f,1.72f,4.65f,
@@ -66,7 +70,7 @@ namespace Minnow
             1.52f,1.76f,1.54f,2.09f,4.81f,
             1.54f,1.85f,1.60f,3.86f,
             1.72f,1.52f,1.95f,4.17f
-        }; // Unscaled rock thickness weights, relative metres.
+        }; // Relative bed thicknesses, m.
 
         static readonly float[] Aprons =
         {
@@ -75,30 +79,29 @@ namespace Minnow
             .69f,.87f,.72f,1.16f,4.12f,
             .75f,1.01f,.88f,3.27f,
             .83f,.71f,1.28f,3.61f
-        }; // Unscaled snow rise weights, relative metres.
+        }; // Relative supporting shelf widths, m.
 
         public sealed class Piece
         {
-            public string Surface;                  // Material key or emissive colour key.
-            public List<V> Points = new List<V>();  // Consecutive triangle vertices, world m.
+            public string Surface;                  // Material or emissive colour key.
+            public List<V> Points = new List<V>();  // Triangle vertices, world m.
             public List<V> Normals = new List<V>(); // Outward unit shading normals.
             public List<UV> Uv = new List<UV>();    // Texture coordinates, repeats.
-            internal V Low, High;                   // World-space bounding corners, m.
+            internal V Low, High;                   // World bounding corners, m.
         }
 
-        public readonly List<Piece> Pieces = new List<Piece>(); // Finished spatial mesh streams.
+        public readonly List<Piece> Pieces = new List<Piece>(); // Finished mesh streams.
 
         readonly Dictionary<(string, int, int), Piece> open =
-            new Dictionary<(string, int, int), Piece>(); // Current spatial material buckets.
+            new Dictionary<(string, int, int), Piece>(); // Spatial material buckets.
 
-        readonly List<StoneSite> sites = new List<StoneSite>(); // Rooted rockfall candidates.
-        readonly List<IceSite> iceSites = new List<IceSite>(); // Frozen spray attachment sites.
-        readonly List<IceSite> dockIce = new List<IceSite>(); // Pier and quay icicle sites.
+        readonly List<StoneSite> sites = new List<StoneSite>(); // Rockfall candidates.
+        readonly List<IceSite> iceSites = new List<IceSite>(); // Frozen spray attachments.
+        readonly List<IceSite> dockIce = new List<IceSite>(); // Waterfront attachments.
         readonly HeightIndex index = new HeightIndex(); // Generated terrain height lookup.
         readonly bool distant; // Selects the coast outside the harbour and cove.
 
-        static HeightIndex published; // Last completed deterministic terrain height lookup.
-
+        static HeightIndex published; // Most recent completed local height lookup.
         int triangles; // Number of emitted nondegenerate triangles.
 
         // e,n are chart easting and northing, m.
@@ -148,7 +151,7 @@ namespace Minnow
         // a,b are integer sample coordinates. Result is a signed fraction.
         static float R(int a, int b) => 2 * H(a, b) - 1;
 
-        // x is a continuous lattice coordinate. seed selects an independent field.
+        // x is a lattice coordinate. seed selects the independent field.
         static float Field(float x, int seed)
         {
             int i = (int)Floor(x);
@@ -174,7 +177,11 @@ namespace Minnow
         {
             switch (s)
             {
+                case DustRock:
+                case CoatRock:
                 case Rock: return 23.8f;
+                case DustShale:
+                case CoatShale:
                 case Shale: return 18.7f;
                 case Wet: return 7.6f;
                 case Snow: return 13.7f;
@@ -188,6 +195,20 @@ namespace Minnow
                 case Cloth: return 1.3f;
                 default: return 1.8f;
             }
+        }
+
+        // s is a material key. Result identifies all bedrock variants.
+        static bool Bedrock(string s) =>
+            s == Rock || s == Shale || s == DustRock || s == CoatRock ||
+            s == DustShale || s == CoatShale;
+
+        // s is the substrate. level is the frost concentration class.
+        static string Frost(string s, int level)
+        {
+            bool shale = s == Shale || s == DustShale || s == CoatShale;
+            if (level >= 2) return shale ? CoatShale : CoatRock;
+            if (level == 1) return shale ? DustShale : DustRock;
+            return shale ? Shale : Rock;
         }
 
         // s is a material key. a,b,c are world positions, m.
@@ -230,11 +251,10 @@ namespace Minnow
             return V.Dot(n, face) > .32f ? n : face;
         }
 
-        // s is a material key. a,b,c are triangle corners, world m.
+        // s is a material key. a,b,c are world corners, m.
         // outward is the desired visible direction, or zero for ordered geometry.
-        // ua,ub,uc are texture coordinates in repeats.
-        // na,nb,nc are optional unit shading normals.
-        // ground includes the triangle in the terrain height lookup.
+        // ua,ub,uc are UV repeats. na,nb,nc are optional unit shading normals.
+        // ground includes this triangle in the terrain height lookup.
         void T(string s, V a, V b, V c, V outward,
                UV ua, UV ub, UV uc, V na = default, V nb = default,
                V nc = default, bool ground = false)
@@ -270,7 +290,7 @@ namespace Minnow
             float scale = Scale(s);
             float x = Abs(n.X), y = Abs(n.Y), z = Abs(n.Z);
 
-            if (s == Rock || s == Shale)
+            if (Bedrock(s))
             {
                 if (y > .92f) return new UV(p.X, p.Z) / scale;
                 return new UV(x >= z ? p.Z : p.X, p.Y) / scale;
@@ -285,8 +305,8 @@ namespace Minnow
             return new UV(x >= z ? p.Z : p.X, p.Y) / scale;
         }
 
-        // s is a material key. a,b,c are corners, m. f is the outward direction.
-        // ground selects participation in the terrain height lookup.
+        // s is a material key. a,b,c are world positions, m.
+        // f is the outward direction. ground selects terrain lookup.
         void Tri(string s, V a, V b, V c, V f, bool ground = false)
         {
             V n = Unit(V.Cross(b - a, c - a), Y);
@@ -295,7 +315,7 @@ namespace Minnow
         }
 
         // s is a material key. a,b,c,d are perimeter corners, m.
-        // f is the outward direction. ground selects terrain height lookup.
+        // f is the outward direction. ground selects terrain lookup.
         void Q(string s, V a, V b, V c, V d, V f, bool ground = false)
         {
             V n = Unit(V.Cross(b - a, d - a), Y);
@@ -306,8 +326,8 @@ namespace Minnow
         }
 
         // s is a material key. a,b,c,d are perimeter positions, m.
-        // f is the outward direction. u0,u1,v0,v1 are texture bounds in repeats.
-        // l,r are optional shading directions on the first and second edges.
+        // f is outward. u0,u1,v0,v1 are texture bounds in repeats.
+        // l,r are optional shading directions.
         void Sheet(string s, V a, V b, V c, V d, V f,
                    float u0, float u1, float v0, float v1,
                    V l = default, V r = default)
@@ -441,9 +461,9 @@ namespace Minnow
 
         readonly struct GroundFace
         {
-            internal readonly V A, B, C; // Terrain triangle corners, world m.
+            internal readonly V A, B, C; // Terrain corners, world m.
 
-            // a,b,c are terrain triangle corners, world m.
+            // a,b,c are terrain corners, world m.
             internal GroundFace(V a, V b, V c)
             {
                 A = a;
@@ -459,12 +479,10 @@ namespace Minnow
                 double px = x - A.X, pz = z - A.Z;
                 double det = bx * cz - bz * cx;
                 y = 0;
-
                 if (Math.Abs(det) < 1e-11) return false;
 
                 double u = (px * cz - pz * cx) / det;
                 double v = (bx * pz - bz * px) / det;
-
                 if (u < -.00001 || v < -.00001 || u + v > 1.00001)
                     return false;
 
@@ -476,12 +494,12 @@ namespace Minnow
         sealed class HeightIndex
         {
             readonly Dictionary<(int, int), List<GroundFace>> cells =
-                new Dictionary<(int, int), List<GroundFace>>(); // Terrain faces by grid cell.
+                new Dictionary<(int, int), List<GroundFace>>();
 
             // x is a world distance, m. Result is a signed grid index.
             static int Grid(float x) => (int)Floor(x / QueryCell);
 
-            // a,b,c are upward-facing terrain triangle corners, world m.
+            // a,b,c are upward-facing terrain corners, world m.
             internal void Add(V a, V b, V c)
             {
                 GroundFace face = new GroundFace(a, b, c);
@@ -518,9 +536,7 @@ namespace Minnow
             }
         }
 
-        // e,n are chart easting and northing, m.
-        // Returns the upper drawn terrain elevation or finished deck elevation, m.
-        // Water and undrawn chart areas return sea level.
+        // e,n are chart easting and northing, m. Result is dry ground elevation, m.
         public static float Ground(float e, float n)
         {
             if (e >= 130 && e <= 213.68f && n >= 283 && n <= 317)
@@ -543,13 +559,13 @@ namespace Minnow
             internal V Edge;       // Charted waterline point, world m.
             internal V Heel;       // Rear edge of the ice foot, world m.
             internal V Back;       // Rear shoulder point, world m.
-            internal float Top;    // Elevation of the rear shoulder, m.
+            internal float Top;    // Rear shoulder elevation, m.
             internal float Along;  // Cumulative shoreline distance, m.
             internal float Run;    // Effective perpendicular section width, m.
-            internal int Tag;      // Reach identifier.
+            internal int Tag;      // Following reach identifier.
 
-            // edge,heel,back are horizontal guide points, world m.
-            // top is rear shoulder elevation, m. tag identifies the following reach.
+            // edge,heel,back are horizontal world positions, m.
+            // top is shoulder elevation, m. tag identifies the following reach.
             internal Guide(V edge, V heel, V back, float top, int tag)
             {
                 Edge = edge;
@@ -562,18 +578,17 @@ namespace Minnow
 
         readonly struct Drain
         {
-            internal readonly float At;      // Channel centre at its mouth, m alongshore.
-            internal readonly float Width;   // Width of the drainage basin, m.
-            internal readonly float Depth;   // Maximum channel incision, m.
-            internal readonly float Lean;    // Lateral displacement through the wall, m.
-            internal readonly float Start;   // Lower activity limit, height fraction.
-            internal readonly float End;     // Upper activity limit, height fraction.
-            internal readonly int Seed;      // Local erosion variation index.
-            internal readonly bool Deep;     // Selects a major couloir.
+            internal readonly float At;     // Mouth chainage, m.
+            internal readonly float Width;  // Catchment width, m.
+            internal readonly float Depth;  // Maximum incision, m.
+            internal readonly float Lean;   // Horizontal displacement, m.
+            internal readonly float Start;  // Lower activity limit, height fraction.
+            internal readonly float End;    // Upper activity limit, height fraction.
+            internal readonly int Seed;     // Local erosion variation index.
+            internal readonly bool Deep;    // Principal couloir flag.
 
-            // at,width,depth,lean are distances, m.
-            // start,end are height fractions. seed selects local variation.
-            // deep identifies a principal drainage.
+            // at,width,depth,lean are distances, m. start,end are height fractions.
+            // seed identifies the channel. deep selects a principal drainage.
             internal Drain(float at, float width, float depth, float lean,
                            float start, float end, int seed, bool deep)
             {
@@ -600,11 +615,15 @@ namespace Minnow
             internal float Bowl;         // Sheltered snow-bowl coverage, fraction.
             internal float Channel;      // Lower channel coverage, fraction.
             internal float Incision;     // Reserved incision, m.
-            internal float Drainage;     // Lateral distance to the closest drainage, m.
-            internal float Catchment;    // Width of its drainage basin, m.
+            internal float Drainage;     // Lateral distance to nearest drainage, m.
+            internal float Catchment;    // Drainage basin width, m.
             internal int Region;         // Geological region index.
-            internal int Seed;           // Local deterministic variation index.
-            internal bool Fixed;         // Preserves shared terminal profiles.
+            internal int Seed;           // Local variation index.
+            internal bool Fixed;         // Preserves a shared terminal profile.
+            internal float Nose;         // Exposed buttress fraction.
+            internal float Shelter;      // Large-scale snow shelter fraction.
+            internal float DockZone;     // Protected waterfront influence, fraction.
+            internal float Pitch;        // Local coarse fan station spacing, m.
 
             // d is effective horizontal run, m. y is world elevation, m.
             internal V At(float d, float y) =>
@@ -613,27 +632,51 @@ namespace Minnow
 
         sealed class Node
         {
-            internal V Point;     // Shared mesh position, world m.
-            internal V SnowSum;   // Accumulated snow shading direction.
-            internal V RockSum;   // Accumulated stone shading direction.
-            internal float U;     // Geological chainage, m.
-            internal float Mark;  // Signed snow retention field, dimensionless.
-            internal bool Fixed;  // Holds a boundary position during slope fitting.
-            internal float Home;  // Elevation before slope fitting, m.
+            internal V Point;      // Shared mesh position, world m.
+            internal V SnowSum;    // Accumulated snow shading direction.
+            internal V RockSum;    // Accumulated rock shading direction.
+            internal float U;      // Geological chainage, m.
+            internal float Mark;   // Continuous snow concentration.
+            internal bool Fixed;   // Holds a shared boundary during fitting.
+            internal float Home;   // Elevation before slope fitting, m.
             internal float Travel = 2; // Maximum fitting displacement, m.
             internal float Lower, Upper; // Permitted elevation interval, m.
-            internal float Gully; // Fraction of the drainage floor at this sample.
-            internal float Ribbon; // Signed extent of snow along a ledge.
+            internal float Gully;  // Drainage-floor coverage, fraction.
+            internal float Ribbon; // Ledge snow supply, fraction.
             internal string Joint; // Material of the common edge ending here.
-            internal int Id;      // Stable node serial number.
+            internal int Id;       // Stable node serial number.
+            internal float Height; // Relative elevation through the whole wall.
+            internal float Shade;  // Shelter from prevailing wind, fraction.
+            internal float Nose;   // Exposed buttress fraction.
+            internal float Halo = 20; // Distance to a snow-bearing edge, m.
+            internal float SumUp;  // Weighted sum of upward normal components.
+            internal float Weight; // Accumulated normal weight.
+            internal float BestUp; // Greatest incident upward normal component.
+            internal float Debris; // Broken avalanche snow coverage, fraction.
+            internal float Scar;   // Exposed fan-head rock coverage, fraction.
+            internal int Region;   // Geological region index.
+            internal bool Wall;    // Participates in wall weathering.
+            internal bool Canon;   // Uses a canonical joint concentration.
+            internal float Arc;    // Continuous horizontal texture distance, m.
+            internal float JointDepth; // Local fracture indentation, m.
+            internal float Wind;   // Signed windward normal contribution.
+            internal float Shelter; // Signed local concavity, fraction.
+            internal float Under;  // Exposure below a projecting lip, fraction.
+            internal float Fan;    // Uphill position on a fan, fraction.
+            internal bool CutPoint; // Already interpolated concentration sample.
+            internal float ReturnArc; // Alternate U at the island chimney, m.
+            internal bool SplitArc; // Has two texture coordinates at one position.
+            internal V FanSum;     // Separate smooth distant fan shading direction.
+            internal float Mass;   // Regional concentration displacement.
+            internal float Wash;   // Dirty snow in a persistent runnel, fraction.
+            internal float Dock;   // Protected waterfront influence, fraction.
 
-            // p is a world position, m. u is alongshore distance, m.
-            // mark is the signed retention field. hold fixes the node during fitting.
-            // id is its stable serial number.
+            // p is a world position, m. u is chainage, m.
+            // mark is retention. hold fixes fitting. id is a stable serial.
             internal Node(V p, float u, float mark, bool hold, int id)
             {
                 Point = p;
-                U = u;
+                U = Arc = ReturnArc = u;
                 Mark = mark;
                 Fixed = hold;
                 Home = p.Y;
@@ -644,380 +687,36 @@ namespace Minnow
         sealed class Profile
         {
             internal readonly List<Node> Rows = new List<Node>(); // Ordered section samples.
-            internal readonly float[] Cover = new float[Bands]; // Snow burial by bed, fraction.
-            internal readonly float[] Face = new float[Bands]; // Exposed face rise by bed, m.
+            internal readonly float[] Cover = new float[Bands]; // Snow burial by bed.
+            internal readonly float[] Face = new float[Bands]; // Exposed face rise, m.
             internal Station S; // Measured coastal section.
             internal bool Full; // Retain every geological contact at this section.
+            internal int FanStep = 1; // Middle fan sampling stride, intervals.
+            internal float FanHeight; // Height of the talus contact above the heel, m.
+            internal float FanRun; // Effective run to the talus contact, m.
+            internal int ToeStep = 1; // Debris sampling stride, intervals.
+            internal int HeadStep = 1; // Fan-head sampling stride, intervals.
+            internal bool ArcStart; // First texture column at the island chimney.
+            internal float FanGrade; // Effective design grade before rounding.
+            internal float RoundedHeight; // Smoothed distant contact height, m.
+            internal float RoundedGrade; // Smoothed distant fan grade.
         }
 
         sealed class Facet
         {
-            internal Node A, B, C; // Triangle corners in outside winding order.
-            internal string Stone; // Stone or ice material key.
-            internal int Kind;     // Surface classification index.
-            internal int Layer;    // Geological interval index, or minus one.
-            internal bool Fit;     // Enables snow grade projection.
-            internal bool Buried;  // Suppresses a small isolated exposure.
-            internal V Normal;     // Geometric face unit normal.
-            internal float Area;   // Three-dimensional face area, square m.
-        }
-
-        // The measured snow fraction selects the next ledge-width trial.
-        // This value is local to one deterministic mesh construction.
-        float ledgeClimate;
-
-        // q is shore chainage, m. t is fractional wall elevation.
-        // cuts supplies the major valley spacing. far selects wider landforms.
-        // nose is the surviving buttress fraction. spur is lesser relief, m.
-        // Result is the seaward projection of the rock surface, m.
-        static float Promontory(Drain[] cuts, float q, float t, bool far,
-                                out float nose, out float spur)
-        {
-            nose = 0;
-            spur = 0;
-            float projection = 0;
-            int previous = -1;
-            t = Sat(t);
-
-            float first = Ease(.18f, .30f, t);
-            float second = Ease(.43f, .56f, t);
-            float third = Ease(.69f, .82f, t);
-
-            for (int i = 0; i < cuts.Length; i++)
-            {
-                if (!cuts[i].Deep) continue;
-                if (previous >= 0)
-                {
-                    Drain a = cuts[previous], b = cuts[i];
-                    int seed = a.Seed + 4310;
-                    float span = b.At - a.At;
-                    float centre = a.At + span * (.37f + .26f * H(seed, 1));
-                    float exposure = far ? CoastExposure(centre, cuts[0].Seed) : 1;
-                    float prominence = far ? .63f + .59f * H(seed, 4750) : 1;
-
-                    float breadth = Min(span * .94f,
-                                        40 + 80 * H(seed, 2));
-                    float amplitude = far ? 15 + 30 * H(seed, 4)
-                                          : 10 + 25 * H(seed, 4);
-                    amplitude *= exposure * prominence;
-
-                    float shift0 = (2 + 4 * H(seed, 4751)) *
-                                   (H(seed, 4752) < .5f ? -1 : 1);
-                    float shift1 = (2 + 4 * H(seed, 4753)) *
-                                   (H(seed, 4754) < .5f ? -1 : 1);
-                    float shift2 = (2 + 4 * H(seed, 4755)) *
-                                   (H(seed, 4756) < .5f ? -1 : 1);
-
-                    centre += first * shift0 + second * shift1 + third * shift2;
-                    centre += 3.2f * (t - .4f) * R(seed, 4757);
-
-                    float left = breadth * (.39f + .22f * H(seed, 3));
-                    float right = breadth - left;
-                    float x = q - centre;
-                    int side = x < 0 ? 0 : 13;
-
-                    float scale = 1 + .15f * R(seed, 4760 + side) * first
-                                    + .15f * R(seed, 4761 + side) * second
-                                    + .15f * R(seed, 4762 + side) * third
-                                    - .26f * t;
-                    float radius = (x < 0 ? left : right) * Max(.49f, scale);
-
-                    if (Abs(x) < radius + 18)
-                    {
-                        float u = Abs(x) / Max(1, radius);
-                        float brow = .21f + .15f * H(seed, 4763 + side);
-                        float shoulder = brow + .26f + .15f * H(seed, 4764 + side);
-                        float angle = .022f + .045f * H(seed, 4765 + side);
-
-                        float mass;
-                        if (u <= brow)
-                            mass = 1 - angle * u / brow;
-                        else if (u < shoulder)
-                            mass = Mix(1 - angle, .58f,
-                                       (u - brow) / (shoulder - brow));
-                        else
-                            mass = .58f * Sat((1 - u) / (1 - shoulder));
-
-                        float retreat = 1 - .11f * first - .15f * second
-                                          - (.12f + .18f * H(seed, 4766)) * third;
-                        float fracture = 1 - .36f * third *
-                            (1 - Ease(.08f, .39f, Abs(x / Max(1, radius)
-                                                  - .42f * R(seed, 4767))));
-                        float relief = amplitude * mass * retreat * fracture;
-
-                        projection = Max(projection, relief);
-                        nose = Max(nose, mass * exposure * fracture);
-
-                        int ribs = 2 + (int)(3 * H(seed, 9));
-                        for (int j = 0; j < ribs; j++)
-                        {
-                            int key = seed + 71 * (j + 1);
-                            float at = centre - left + breadth *
-                                ((j + .14f + .72f * H(key, 10)) / ribs);
-                            at += first * 3.2f * R(key, 11)
-                                + second * 4.1f * R(key, 12);
-                            float half = (4 + 8.5f * H(key, 13)) * (1 - .29f * t);
-                            float d = Abs(q - at) / Max(1, half);
-                            float shape = 1 - Sat((d - .14f) / .86f);
-                            float end = .48f + .65f * H(key, 14);
-                            float active = 1 - Ease(end - .13f, end, t);
-                            float small = (2 + 5 * H(key, 15)) * shape *
-                                          active * exposure;
-                            spur = Max(spur, small);
-                        }
-                    }
-                }
-                previous = i;
-            }
-
-            return projection + spur;
-        }
-
-        // s is a measured station. t is height fraction within its snow cone.
-        // cuts is the drainage network. Result is lateral snow relief, m.
-        static float ConeDeposit(Station s, Drain[] cuts, float t)
-        {
-            float first = 0, second = 0;
-            foreach (Drain g in cuts)
-            {
-                if (g.Start > 0) continue;
-                if (!g.Deep && H(g.Seed, 4101) < .36f) continue;
-                float spread = 25 + 35 * H(g.Seed, 4100);
-                float half = Mix(.50f * spread, .16f * spread, t);
-                float axis = g.At + (1 - t) * 4.5f * R(g.Seed, 4320);
-                float d = Abs(s.Along - axis);
-                if (d >= half) continue;
-                float u = d / half;
-                float section = (1 - u * u);
-                float h = section * section * (g.Deep ? 3.9f : 2.5f);
-                h *= .66f + .34f * H(g.Seed, 4321);
-                if (h > first)
-                {
-                    second = first;
-                    first = h;
-                }
-                else second = Max(second, h);
-            }
-            return (first + .40f * second) * Sin(PI * t);
-        }
-
-        // s is a section. cuts is the drainage network.
-        // Result is the broad overlapping cone influence at the wall foot.
-        static float ConeHead(Station s, Drain[] cuts)
-        {
-            float strongest = 0, next = 0;
-            foreach (Drain g in cuts)
-            {
-                if (g.Start > 0) continue;
-                if (!g.Deep && H(g.Seed, 4101) < .36f) continue;
-                float half = 12.5f + 17.5f * H(g.Seed, 4100);
-                float u = Abs(s.Along - g.At) / half;
-                if (u >= 1.22f) continue;
-                float h = (1 - Ease(.04f, 1.22f, u))
-                        * (g.Deep ? 1 : .58f + .29f * H(g.Seed, 4322));
-                if (h > strongest)
-                {
-                    next = strongest;
-                    strongest = h;
-                }
-                else next = Max(next, h);
-            }
-            return Sat(strongest + .26f * next);
-        }
-
-        // q is shore chainage, m. k identifies a geological contact.
-        // Discontinuous deposition removes weaker ledges over long stretches.
-        // The remaining tongues taper in both width and vertical thickness.
-        static float LedgeStrength(float q, int k, int region, bool far)
-        {
-            int seed = region + 463 * k;
-            float x = q + .38f * BedOffset(q, k, region);
-            float interval = far ? 118 + 72 * H(seed, 4810)
-                                 : 59 + 38 * H(seed, 4810);
-            float coordinate = x + interval * H(seed, 4811);
-            int cell = (int)Floor(coordinate / interval);
-            float best = 0;
-
-            for (int i = cell - 1; i <= cell + 1; i++)
-            {
-                float centre = interval * (i + .5f + .16f * R(i, seed + 4812));
-                float length = far ? 57 + 93 * H(i, seed + 4813)
-                                   : 23 + 57 * H(i, seed + 4813);
-                float half = length * .5f;
-                float fade = Min(half * .94f, 6 + 9 * H(i, seed + 4814));
-                float d = Abs(coordinate - centre);
-                float taper = Sat((half - d) / Max(.1f, fade));
-                taper = .64f * taper + .36f * Ease(0, 1, taper);
-
-                float deposit = .56f + 1.17f * H(i, seed + 4815);
-                float survivor = MajorTerrace(k) ? 1 :
-                    Ease(.12f, .38f, H(i, seed + 4818));
-                best = Max(best, taper * deposit * survivor);
-            }
-
-            float broad = 1 + .32f * Field(x / (far ? 61 : 24), seed + 4816);
-            float small = 1 + .16f * Field(x / (far ? 31 : 10), seed + 4817);
-
-            if (MajorTerrace(k))
-                best = Max(best, .98f * TerraceReach(q, k, region));
-
-            return Min(2.06f, best * broad * small);
-        }
-
-        // q is shoreline chainage, m. seed identifies the coastal survey.
-        // The northern mainland has two dominant promontory groups.
-        // The island retains its separate pattern of erosion.
-        static float CoastExposure(float q, int seed)
-        {
-            if (seed == 4103)
-            {
-                float east = 1 - Ease(43, 137, Abs(q - 347));
-                float west = 1 - Ease(56, 158, Abs(q - 1518));
-                float secondary = .18f * (1 - Ease(35, 134, Abs(q - 1050)));
-                return Sat(.17f + .83f * Max(east, west) + secondary
-                         + .055f * Field(q / 132, seed + 4704));
-            }
-
-            float x = q + 197 * H(seed, 4700);
-            int cell = (int)Floor(x / 526);
-            float best = 0;
-            for (int i = cell - 1; i <= cell + 1; i++)
-            {
-                float centre = 526 * (i + .39f + .16f * R(i, seed + 4701));
-                float half = 75 + 50 * H(i, seed + 4702);
-                float d = Abs(x - centre);
-                best = Max(best, 1 - Ease(half, half + 54, d));
-            }
-            return 1 - .89f * best;
-        }
-
-        // s is a coastal section. t is fractional wall elevation.
-        // Each selected cape has a short front and unequal planar flanks.
-        // The upper front retreats independently of the lower rock.
-        static float CornerProjection(Station s, float t)
-        {
-            if (s.Region != 1301 && s.Region != 7109) return 0;
-
-            float best = 0;
-            float lower = Ease(.21f, .33f, t);
-            float middle = Ease(.46f, .58f, t);
-            float upper = Ease(.70f, .82f, t);
-
-            // c is a chart corner, axis its local shoreline direction.
-            // radius and depth are distances, m. seed selects its fractures.
-            void Corner(V c, V axis, float radius, float depth, int seed)
-            {
-                V delta = s.Edge - c;
-                float d = delta.Length();
-                if (d > radius + 16) return;
-
-                float sign = V.Dot(delta, axis) < 0 ? -1 : 1;
-                float x = sign * d;
-                float shift = lower * 3.7f * R(seed, 4710)
-                            + middle * 4.8f * R(seed, 4711)
-                            + upper * 3.1f * R(seed, 4712);
-                x -= shift;
-
-                float width = radius * (x < 0 ? .81f : 1.12f);
-                width *= 1 - .09f * lower - .13f * middle - .09f * upper;
-                float u = Abs(x) / Max(1, width);
-
-                float front = x < 0 ? .18f : .27f;
-                float corner = x < 0 ? .49f : .63f;
-                float shape = u <= front ? 1 - .055f * u / front
-                            : u <= corner ? Mix(.945f, .52f,
-                                             (u - front) / (corner - front))
-                            : .52f * Sat((1 - u) / (1 - corner));
-
-                float notch = 1 - Ease(.8f, 4.8f,
-                    Abs(x - width * (.38f + .085f * middle)));
-                float relief = depth * shape *
-                    (1 - .11f * lower - .14f * middle - .17f * upper);
-                best = Max(best, relief * (1 - .28f * notch));
-            }
-
-            if (s.Region == 1301)
-            {
-                V[] land = IceStrait.Land[0];
-                Corner(land[4], Z, 43, 24, 4711);
-                Corner(land[16], X, 38, 24, 4714);
-                Corner(land[17], Z, 35, 20, 4712);
-                Corner(land[18], X, 39, 22, 4713);
-            }
-            else
-            {
-                V[] land = IceStrait.Land[2];
-                Corner(land[0], Z, 43, 27, 4715);
-                Corner(land[1], X, 33, 19, 4716);
-                Corner(land[5], Z, 46, 29, 4717);
-                Corner(land[6], X, 32, 19, 4718);
-            }
-
-            return best;
-        }
-
-        // k is the original geological interval index.
-        // Result identifies the major supporting terraces at both resolutions.
-        static bool MajorTerrace(int k) =>
-            k == 4 || k == 10 || k == 14 || k == 18;
-
-        // q is shoreline chainage, m. k is a bed index.
-        // Result is the extent of the snow terrace along the rock face.
-        static float TerraceReach(float q, int k, int region)
-        {
-            int seed = region + 491 * k;
-            float length = 85 + 69 * H(seed, 4720);
-            float x = q + length * H(seed, 4721);
-            int cell = (int)Floor(x / length);
-            float best = 0;
-
-            for (int j = cell - 1; j <= cell + 1; j++)
-            {
-                float middle = length * (j + .5f + .11f * R(j, seed + 4722));
-                float half = length * (.28f + .23f * H(j, seed + 4723));
-                float fade = 10 + 12 * H(j, seed + 4724);
-                best = Max(best, 1 - Ease(half - fade, half, Abs(x - middle)));
-            }
-
-            return best;
-        }
-
-        // s is a measured section. cuts supplies the drainage mouths.
-        // t is fractional cone height. Result is snow relief in elevation, m.
-        static float TalusRelief(Station s, Drain[] cuts, float t, bool far)
-        {
-            float q = s.Along;
-            float envelope = Ease(.03f, .18f, t) * (1 - Ease(.86f, 1, t));
-            float runnel = 0, valley = 0, bank = 0;
-
-            foreach (Drain g in cuts)
-            {
-                if (g.Start > 0 || Abs(q - g.At) > 40) continue;
-                if (!g.Deep && H(g.Seed, 4101) < .36f) continue;
-
-                float axis = g.At + (1 - t) *
-                    (3.8f * R(g.Seed, 4730) +
-                     1.7f * Field(t * 3, g.Seed + 4731));
-                float width = Mix(4.3f, 1.95f, t);
-                float d = Abs(q - axis) / width;
-                float hollow = 1 - Ease(.04f, 1.31f, d);
-                float depth = .50f + .70f * H(g.Seed, 4960);
-                if (g.Deep) depth = Max(.86f, depth);
-
-                runnel = Max(runnel, depth * hollow);
-                bank = Max(bank, .14f *
-                    (1 - Ease(.06f, .77f, Abs(d - 1.32f))));
-
-                float reach = 12.5f + 17.5f * H(g.Seed, 4100);
-                float trough = Abs(Abs(q - axis) / reach - .91f);
-                valley = Max(valley, .43f *
-                    (1 - Ease(.04f, .39f, trough)));
-            }
-
-            float deposit = .35f * ConeDeposit(s, cuts, t);
-            float detail = (far ? .085f : .15f) * FanRelief(s, t);
-            float wind = .18f * Noise(q / 12, t * 3, s.Region + 4732);
-            return deposit + envelope * (bank - runnel - valley + detail + wind);
+            internal Node A, B, C; // Corners in outward winding order.
+            internal string Stone; // Underlying material key.
+            internal int Kind;     // Terrain classification index.
+            internal int Layer;    // Geological interval index or boundary code.
+            internal bool Fit;     // Enables bounded grade fitting.
+            internal bool Buried;  // Settled snow flag.
+            internal V Normal;     // Geometric unit normal.
+            internal float Area;   // Three-dimensional area, square m.
+            internal string Material; // Selected final material key.
+            internal string Joint; // Prescribed material along a shared terminal edge.
+            internal V MapAxis;    // Horizontal contour coefficients for fitting.
+            internal float MapPhase; // Nominal contour difference, m.
+            internal bool ReturnSide; // Incoming side of the island texture seam.
         }
 
         struct StoneSite
@@ -1040,18 +739,19 @@ namespace Minnow
             internal float Length; // Icicle length below attachment, m.
             internal float Radius; // Root radius, m.
             internal int Seed;     // Icicle shape variation index.
-            internal float Rank;   // Deterministic selection priority, fraction.
+            internal float Rank;   // Deterministic selection priority.
         }
 
-        readonly List<Facet> terrain = new List<Facet>(); // Terrain before material clipping.
-        readonly List<Node> nodes = new List<Node>(); // Shared terrain vertices.
+        readonly List<Facet> terrain = new List<Facet>(); // Terrain before emission.
+        readonly List<Node> nodes = new List<Node>(); // Original and cut samples.
         readonly Dictionary<(int, int), Node> intersections =
-            new Dictionary<(int, int), Node>(); // Shared snow contour intersections.
-        readonly List<(V, V, V)> backs = new List<(V, V, V)>(); // Inland snow triangles, m.
-        int serial; // Next stable terrain node serial number.
+            new Dictionary<(int, int), Node>(); // Shared intersections for one contour.
+        readonly List<(V, V, V)> backs = new List<(V, V, V)>(); // Rear triangles, m.
+        int serial; // Next stable terrain sample number.
+        float ledgeClimate; // Fixed dimensionless ledge supply adjustment.
 
         // p is a world position, m. u is chainage, m.
-        // mark is signed retention. hold preserves a shared boundary.
+        // mark is retention. hold preserves the position during fitting.
         Node Sample(V p, float u, float mark, bool hold = false)
         {
             Node n = new Node(p, u, mark, hold, serial++);
@@ -1059,12 +759,12 @@ namespace Minnow
             return n;
         }
 
-        // a,b,c are positions, world m. Result is twice signed plan area, square m.
+        // a,b,c are world positions, m. Result is twice signed plan area, square m.
         static double Plan(V a, V b, V c) =>
             ((double)b.Z - a.Z) * ((double)c.X - a.X)
             - ((double)b.X - a.X) * ((double)c.Z - a.Z);
 
-        // p is a horizontal world point, m. land identifies the supporting polygon.
+        // p is a world position, m. land is its outline index.
         // margin is the required inward clearance, m.
         static bool Inside(V p, int land, float margin)
         {
@@ -1086,7 +786,7 @@ namespace Minnow
             return inside && gap >= margin;
         }
 
-        // a,b are charted edge endpoints, world m. n is chart northing, m.
+        // a,b are chart edge endpoints, world m. n is chart northing, m.
         static V AtNorth(V a, V b, float n)
         {
             V p = V.Lerp(a, b, (n - 396 - a.Z) / (b.Z - a.Z));
@@ -1094,7 +794,7 @@ namespace Minnow
             return p;
         }
 
-        // edge and back are horizontal world positions, m.
+        // edge,back are horizontal world positions, m.
         // h is shoulder elevation, m. tag identifies the following reach.
         static Guide G(V edge, V back, float h, int tag)
         {
@@ -1103,7 +803,7 @@ namespace Minnow
                              back, h, tag);
         }
 
-        // line is a coastal polyline. closed selects a cyclic island outline.
+        // line is a coastal guide polyline. closed selects a cyclic island.
         static void Measure(Guide[] line, bool closed)
         {
             float q = 0;
@@ -1128,8 +828,8 @@ namespace Minnow
             if (closed) line[last].Run = line[0].Run;
         }
 
-        // length is coastal chainage, m. region selects the drainage pattern.
-        // far selects the wider distant drainage basins.
+        // length is shoreline chainage, m. region selects the drainage network.
+        // far selects the wider distant catchments.
         static Drain[] Drainages(float length, int region, bool far)
         {
             List<Drain> list = new List<Drain>();
@@ -1169,77 +869,83 @@ namespace Minnow
             return list.ToArray();
         }
 
-        // cuts is the drainage network. q is shore chainage, m.
-        // t is fractional height above the cone. k is the bed index.
-        // depth is excavation and notch is skyline loss, m.
-        // offset,width describe the nearest contributing catchment, m.
-        // Result is coverage of the sloping snow floor between the rock banks.
+        // cuts is the sorted drainage network. q is chainage, m.
+        // Result is the first potentially relevant drainage index.
+        static int FirstDrain(Drain[] cuts, float q)
+        {
+            int lo = 0, hi = cuts.Length;
+            while (lo < hi)
+            {
+                int mid = (lo + hi) >> 1;
+                if (cuts[mid].At < q) lo = mid + 1;
+                else hi = mid;
+            }
+            return lo;
+        }
+
+        // cuts is the drainage network. q is chainage, m.
+        // t is wall height fraction. k is the geological interval.
+        // depth and notch are excavation and crest loss, m.
+        // offset and width describe the nearest lower catchment, m.
         static float Channel(Drain[] cuts, float q, float t, int k,
                              out float depth, out float notch,
                              out float offset, out float width)
         {
-            depth = 0;
-            notch = 0;
+            depth = notch = 0;
             offset = 1000;
             width = 32;
             float floor = 0;
             t = Sat(t);
 
-            foreach (Drain g in cuts)
+            for (int i = FirstDrain(cuts, q - 62);
+                 i < cuts.Length && cuts[i].At <= q + 62; i++)
             {
+                Drain g = cuts[i];
                 float raw = q - g.At;
-                if (Abs(raw) > 78) continue;
                 int seed = g.Seed;
+
                 if (g.Start == 0 && Abs(raw) < Abs(offset))
                 {
                     offset = raw;
                     width = 25 + 35 * H(seed, 4100);
                 }
 
-                if (!g.Deep && H(seed, 4101) < .36f) continue;
-                float alive = g.Start == 0 ? 1
-                            : Ease(g.Start - .09f, g.Start + .12f, t);
+                if (!g.Deep && H(seed, 4101) < .30f) continue;
+                float alive = g.Start == 0 ? 1 :
+                    Ease(g.Start - .09f, g.Start + .12f, t);
                 alive *= 1 - Ease(g.End - .16f, g.End + .035f, t);
                 if (alive <= .001f) continue;
 
                 float bends = 2 + Floor(3 * H(seed, 4102));
                 float curve = Field(t * bends + .17f, seed + 4103)
                             - Field(.17f, seed + 4103);
-                float axis = g.At + g.Lean * (1.14f * t)
-                           + curve * (1.9f + 2.2f * H(seed, 4104));
-
-                float half = Mix(1.9f + .60f * H(seed, 4800),
-                                 1.0f + .66f * H(seed, 4801), t);
-                float bank = Mix(5.2f + 3.8f * H(seed, 4802),
-                                 2.3f + 1.8f * H(seed, 4803), t);
-                float full = g.Deep ? 17 + 13 * H(seed, 4107)
-                                    : 10 + 10 * H(seed, 4108);
-
+                float axis = g.At + g.Lean * t
+                           + curve * (1.35f + 1.8f * H(seed, 4104));
+                float half = Mix(g.Deep ? 4.45f : 2.55f,
+                                 g.Deep ? 3.05f : 1.45f, t);
+                half *= .88f + .32f * H(seed, 4105);
+                float bank = half + Mix(5.8f, 2.8f, t);
                 float d = Abs(q - axis);
-                float bed = 1 - Ease(half * .73f, half + .88f, d);
-                float shape = 1 - Sat((d - half * .62f) /
-                                      Max(.1f, bank - half * .62f));
-                shape = .73f * shape + .27f * Ease(0, 1, shape);
+                float bed = 1 - Ease(.53f * half, half + 1.35f, d);
+                float shape = 1 - Sat((d - half * .48f) / (bank - half * .48f));
 
-                if (g.Deep || H(seed, 4109) > .54f)
+                if (g.Deep || H(seed, 4109) > .61f)
                 {
-                    float fork = .21f + .26f * H(seed, 4110);
+                    float fork = .24f + .29f * H(seed, 4110);
                     float u = Ease(fork, 1, t);
                     float direction = H(seed, 4111) < .5f ? -1 : 1;
-                    float arm = axis + direction * u * (9 + 13 * H(seed, 4112))
-                              + u * 2.1f * Field(t * 4, seed + 4113);
+                    float arm = axis + direction * u * (8 + 12 * H(seed, 4112))
+                              + u * 1.8f * Field(t * 4, seed + 4113);
                     float distance = Abs(q - arm);
-                    float active = Ease(fork - .04f, fork + .11f, t);
-                    float branch = 1 - Ease(.62f * half, half + .66f, distance);
-                    float wall = 1 - Sat((distance - .53f * half) /
-                                          Max(.1f, bank * .91f - .53f * half));
-                    bed = Max(bed, branch * active);
-                    shape = Max(shape, wall * active * .88f);
+                    float active = Ease(fork - .05f, fork + .12f, t);
+                    bed = Max(bed, active *
+                        (1 - Ease(.38f * half, half + .7f, distance)));
+                    shape = Max(shape, .82f * active *
+                        (1 - Sat((distance - .33f * half) / Max(1, bank * .83f))));
                 }
 
-                float strength = g.Deep ? 1 : .70f + .30f * H(seed, 4804);
-                floor = Max(floor, bed * alive * strength);
-                depth = Max(depth, full * shape * alive);
+                floor = Max(floor, bed * alive);
+                depth = Max(depth, g.Depth * shape * alive);
                 if (g.End >= 1)
                     notch = Max(notch, shape * alive *
                         (g.Deep ? 5.6f + 5.7f * H(seed, 4115)
@@ -1248,8 +954,263 @@ namespace Minnow
             return floor;
         }
 
-        // q is chainage, m. k is a bed index. region is a geology seed.
-        // Result is independent lateral displacement of a flow termination, m.
+        // q is chainage, m. seed selects the coastal survey.
+        // Result is regional headland prominence, fraction.
+        static float CoastExposure(float q, int seed)
+        {
+            if (seed == 4103)
+            {
+                float east = 1 - Ease(43, 137, Abs(q - 347));
+                float west = 1 - Ease(56, 158, Abs(q - 1518));
+                float secondary = .18f * (1 - Ease(35, 134, Abs(q - 1050)));
+                return Sat(.17f + .83f * Max(east, west) + secondary
+                         + .055f * Field(q / 132, seed + 4704));
+            }
+
+            float x = q + 197 * H(seed, 4700);
+            int cell = (int)Floor(x / 526);
+            float best = 0;
+            for (int i = cell - 1; i <= cell + 1; i++)
+            {
+                float centre = 526 * (i + .39f + .16f * R(i, seed + 4701));
+                float half = 75 + 50 * H(i, seed + 4702);
+                best = Max(best, 1 - Ease(half, half + 54, Abs(x - centre)));
+            }
+            return 1 - .89f * best;
+        }
+
+        readonly struct Cape
+        {
+            internal readonly float Centre; // Centre chainage, m.
+            internal readonly float Left, Right; // Unequal half-widths, m.
+            internal readonly float Depth; // Projection beyond the regional wall, m.
+            internal readonly int Seed; // Joint and block variation index.
+
+            // centre,left,right,depth are distances, m. seed selects rock structure.
+            internal Cape(float centre, float left, float right, float depth, int seed)
+            {
+                Centre = centre;
+                Left = left;
+                Right = right;
+                Depth = depth;
+                Seed = seed;
+            }
+        }
+
+        // cuts is the drainage network. q is chainage, m.
+        // far selects mainland or island prominence.
+        static Cape CapeAt(Drain[] cuts, float q, bool far)
+        {
+            int i = Math.Min(cuts.Length - 1, FirstDrain(cuts, q));
+            while (i > 0 && (cuts[i].At > q || !cuts[i].Deep)) i--;
+            int j = i + 1;
+            while (j < cuts.Length && !cuts[j].Deep) j++;
+            if (j >= cuts.Length) return new Cape(q, 1, 1, 0, 0);
+
+            Drain a = cuts[i], b = cuts[j];
+            int seed = a.Seed + 4310;
+            float span = b.At - a.At;
+            float centre = a.At + span * (.37f + .26f * H(seed, 1));
+            float breadth = Min(span * .94f, 54 + 59 * H(seed, 2));
+            float left = Min(centre - a.At - 1, breadth * (.40f + .19f * H(seed, 3)));
+            float right = Min(b.At - centre - 1, breadth - left);
+            float depth = 13 + 21 * H(seed, 4);
+            if (far && cuts[0].Seed == 4103)
+                depth *= .45f + .75f * CoastExposure(centre, 4103);
+            return new Cape(centre, Max(8, left), Max(8, right), depth, seed);
+        }
+
+        // c is a cape. x is signed distance from its axis, m.
+        // tier identifies one of the four superposed plans.
+        // Result is seaward projection of the unfractured block, m.
+        static float BlockPlan(Cape c, float x, int tier)
+        {
+            int seed = c.Seed + 131 * tier;
+            float moved = x - (tier == 0 ? 0 : 4.8f * R(seed, 1));
+            float retreat = 0;
+            for (int j = 1; j <= tier; j++)
+                retreat += 3.1f + 4.8f * H(c.Seed, 7300 + j);
+
+            float height = Max(2.2f, c.Depth - retreat);
+            float left = Max(6, c.Left - tier * (1 + 2.3f * H(seed, 2)));
+            float right = Max(6, c.Right - tier * (1 + 2.3f * H(seed, 3)));
+            float l = Min(.54f * left, 5 + 9 * H(seed, 4));
+            float r = Min(.52f * right, 5 + 11 * H(seed, 5));
+            float tilt = .21f * R(seed, 6);
+            float front = height + moved * tilt;
+            float flankL = (moved + left) * (height - l * tilt) / Max(1, left - l);
+            float flankR = (right - moved) * (height + r * tilt) / Max(1, right - r);
+            float shape = Min(front, Min(flankL, flankR));
+
+            float side = H(seed, 7) < .5f ? -1 : 1;
+            float shoulder = side < 0 ? l : r;
+            float truncation = height - .42f * (side * moved - shoulder * .45f);
+            shape = Min(shape, truncation);
+
+            if (H(seed, 8) > .46f)
+            {
+                float corner = height + .92f - .30f * (-side * moved - 3);
+                shape = Min(shape, corner);
+            }
+            return Max(0, shape);
+        }
+
+        // c is a cape. q is chainage, m. t is relative wall height.
+        // crack and chute receive joint and chimney coverage.
+        // notch is local loss of block-top elevation, m.
+        static float BlockCut(Cape c, float q, float t,
+                              out float crack, out float chute, out float notch)
+        {
+            crack = chute = notch = 0;
+            float x = q - c.Centre;
+            if (x < -c.Left - 3 || x > c.Right + 3 || c.Depth < 4) return 0;
+
+            float cut = 0;
+            float at = -c.Left + 3.2f + 4.8f * H(c.Seed, 7400);
+            for (int j = 0; j < 18 && at < c.Right - 1; j++)
+            {
+                int seed = c.Seed + 43 * (j + 1);
+                float start = H(seed, 7401) < .48f ? 0 : .23f + .26f * H(seed, 7402);
+                float end = Min(1.12f, start + .28f + .64f * H(seed, 7403));
+                float alive = Ease(start - .06f, start + .025f, t)
+                            * (1 - Ease(end - .045f, end + .035f, t));
+                float half = .43f + 1.07f * H(seed, 7404);
+                float axis = at + .68f * R(seed, 7405) * (t - .4f);
+                float d = Abs(x - axis);
+                float section = 1 - Sat((d - .17f * half) / (.83f * half));
+                float amount = alive * section;
+                crack = Max(crack, amount);
+                cut = Max(cut, amount * (2 + 4 * H(seed, 7406)));
+                at += 4.2f + 9.6f * H(seed, 7407);
+            }
+
+            int count = H(c.Seed, 7410) < .61f ? 1 : 2;
+            for (int j = 0; j < count; j++)
+            {
+                int seed = c.Seed + 127 * j;
+                float centre = j == 0 ? 8 * R(seed, 7411) :
+                    (H(seed, 7412) < .5f ? -.53f * c.Left : .53f * c.Right);
+                float half = 2.1f + 1.85f * H(seed, 7413);
+                float axis = centre + 2.2f * R(seed, 7414) * (t - .5f);
+                float d = Abs(x - axis);
+                float floor = 1 - Ease(.48f * half, half + .93f, d);
+                float bank = 1 - Sat((d - .35f * half) / (half + 1.65f));
+                chute = Max(chute, floor);
+                cut = Max(cut, bank * (8.1f + 3.8f * H(seed, 7415)));
+                notch = Max(notch, bank * (4.3f + 4.6f * H(seed, 7416)));
+            }
+            return cut;
+        }
+
+        // c is a cape. q is chainage, m. t is relative height.
+        // nose receives exposed mass. spur receives fracture depth, m.
+        // chute receives chimney coverage. notch receives skyline loss, m.
+        static float CapeShape(Cape c, float q, float t, out float nose,
+                               out float spur, out float chute, out float notch)
+        {
+            float x = q - c.Centre;
+            nose = spur = chute = notch = 0;
+            if (x < -c.Left - 6 || x > c.Right + 6 || c.Depth <= 0) return 0;
+
+            float a = Ease(.215f, .269f, t);
+            float b = Ease(.464f, .519f, t);
+            float d = Ease(.708f, .752f, t);
+            float shape = BlockPlan(c, x, 0);
+            nose = Sat(shape / Max(1, c.Depth));
+            if (a > 0) shape = Mix(shape, BlockPlan(c, x, 1), a);
+            if (b > 0) shape = Mix(shape, BlockPlan(c, x, 2), b);
+            if (d > 0) shape = Mix(shape, BlockPlan(c, x, 3), d);
+            spur = BlockCut(c, q, t, out _, out chute, out notch);
+            float edge = Ease(.03f, .32f, nose);
+            spur *= edge;
+            chute *= edge;
+            notch *= edge;
+            return shape - spur;
+        }
+
+        // cuts is the drainage network. q is chainage, m. t is wall fraction.
+        // far selects the survey. nose is mass fraction. spur is incision, m.
+        static float Promontory(Drain[] cuts, float q, float t, bool far,
+                                out float nose, out float spur)
+        {
+            Cape c = CapeAt(cuts, q, far);
+            return CapeShape(c, q, Sat(t), out nose, out spur, out _, out _);
+        }
+
+        // s is a section. Result is a chart-anchored headland where present.
+        static Cape LocalCape(Station s)
+        {
+            Cape result = new Cape(0, 1, 1, 0, 0);
+            float best = 0;
+
+            // p is a landmark, m. axis points in increasing chainage.
+            // left,right,depth are distances, m. seed selects the joint system.
+            void Anchor(V p, V axis, float left, float right, float depth, int seed)
+            {
+                V delta = s.Edge - p;
+                float x = V.Dot(delta, axis);
+                float lateral = (delta - axis * x).Length();
+                float strength = 1 - Ease(9, 31, lateral);
+                if (x < -left - 5 || x > right + 5 || strength <= 0) return;
+                float score = strength * depth * (1 - Sat(Abs(x) / (x < 0 ? left : right)));
+                if (score <= best) return;
+                best = score;
+                result = new Cape(s.Along - x, left, right, depth * strength, seed);
+            }
+
+            if (s.Region == 1301)
+            {
+                Anchor(P(212,222), Unit(new V(162,0,-62), X), 43, 48, 33, 6731);
+                Anchor(P(100,545), Unit(new V(24,0,-140), -Z), 41, 38, 30, 6737);
+                V[] land = IceStrait.Land[0];
+                Anchor(land[4], -Z, 38, 44, 25, 4711);
+                Anchor(land[16], X, 36, 37, 23, 4714);
+                Anchor(land[17], Z, 32, 38, 21, 4712);
+                Anchor(land[18], X, 35, 40, 23, 4713);
+            }
+            else if (s.Region == 7109)
+            {
+                V[] land = IceStrait.Land[2];
+                Anchor(land[0], Z, 39, 44, 27, 4715);
+                Anchor(land[1], X, 30, 36, 21, 4716);
+                Anchor(land[5], -Z, 43, 45, 29, 4717);
+                Anchor(land[6], -X, 31, 37, 22, 4718);
+            }
+            return result;
+        }
+
+        // s is a coastal section. t is relative wall elevation.
+        // Result is the projection of its chart-anchored corner, m.
+        static float CornerProjection(Station s, float t)
+        {
+            Cape c = LocalCape(s);
+            return CapeShape(c, s.Along, t, out _, out _, out _, out _);
+        }
+
+        // c is the block system. q is chainage, m. nose is mass fraction.
+        // Result is relative summit block elevation, m.
+        static float BlockTop(Cape c, float q, float nose)
+        {
+            if (nose < .04f) return 0;
+            float x = q - c.Centre;
+            float first = -5 + 8 * R(c.Seed, 7510);
+            float second = first + 12 + 10 * H(c.Seed, 7511);
+            float a = 2.2f + 2.5f * H(c.Seed, 7512);
+            float b = a - 3.2f - 4.7f * H(c.Seed, 7513);
+            float d = b + 3.1f + 4.9f * H(c.Seed, 7514);
+            float h = Mix(a, b, Ease(first - 1.4f, first + 1.4f, x));
+            h = Mix(h, d, Ease(second - 1.1f, second + 1.1f, x));
+            h -= 3.7f * (1 - Ease(.6f, 3.4f, Abs(x - first)));
+            h -= 2.2f * (1 - Ease(.4f, 2.7f, Abs(x - second)));
+            return Ease(.04f, .51f, nose) * h;
+        }
+
+        // k is a geological interval index.
+        static bool MajorTerrace(int k) =>
+            k == 4 || k == 8 || k == 13 || k == 17 || k == 21;
+
+        // q is chainage, m. k is the geological interval. region is a seed.
+        // Result is an independent flow termination displacement, m.
         static float BedOffset(float q, int k, int region)
         {
             int seed = region + 173 * k;
@@ -1260,36 +1221,82 @@ namespace Minnow
                  + .74f * Field(q / 9.3f, seed + 17);
         }
 
-        // q is chainage, m. k is a bed index. region selects the geological field.
-        // Result is the surviving fraction of one flow, including tapered ends.
-        static float Persistence(float q, int k, int region)
+        // q is chainage, m. k is the geological interval. region is a geology seed.
+        // Result is the surviving fraction of a discontinuous shelf.
+        static float TerraceReach(float q, int k, int region)
         {
-            int seed = region + 229 * k;
-            bool marker = k == 4 || k == 13;
-            float reach = marker ? 185 + 86 * H(seed, 80)
-                                 : 39 + 81 * H(seed, 80);
-            float x = q + reach * H(seed, 81);
-            int cell = (int)Floor(x / reach);
+            int seed = region + 491 * k;
+            float length = 52 + 27 * H(seed, 4720);
+            float x = q + length * H(seed, 4721);
+            int cell = (int)Floor(x / length);
+            float best = 0;
+            for (int j = cell - 1; j <= cell + 1; j++)
+            {
+                float middle = length * (j + .5f + .13f * R(j, seed + 4722));
+                float half = 14 + 16 * H(j, seed + 4723);
+                float fade = 5 + 9 * H(j, seed + 4724);
+                best = Max(best, Ease(0, fade, half - Abs(x - middle)));
+            }
+            return best;
+        }
+
+        // q is chainage, m. k is a bed number. region is a geology seed.
+        // far selects the more widely sampled distant ledges.
+        static float LedgeStrength(float q, int k, int region, bool far)
+        {
+            int seed = region + 463 * k;
+            float x = q + .37f * BedOffset(q, k, region);
+            float interval = far ? 49 + 23 * H(seed, 4810)
+                                 : 31 + 29 * H(seed, 4810);
+            float coordinate = x + interval * H(seed, 4811);
+            int cell = (int)Floor(coordinate / interval);
+            float best = 0;
+
+            for (int i = cell - 1; i <= cell + 1; i++)
+            {
+                float centre = interval * (i + .5f + .17f * R(i, seed + 4812));
+                float half = Min(30, interval * (.29f + .26f * H(i, seed + 4813)));
+                float fade = Min(half, 5 + 9 * H(i, seed + 4814));
+                float taper = Ease(0, fade, half - Abs(coordinate - centre));
+                float deposit = .78f + .46f * H(i, seed + 4815);
+                float survivor = MajorTerrace(k) ? 1 :
+                    Ease(.035f, .17f, H(i, seed + 4818));
+                best = Max(best, taper * deposit * survivor);
+            }
+            if (MajorTerrace(k))
+                best = Max(best, .98f * TerraceReach(q, k, region));
+            float gap = Field(x / (far ? 15 : 7.4f), seed + 4819);
+            float breakup = .57f + .43f * Ease(-.88f, -.27f, gap);
+            return Sat(best * breakup * (1 + .16f * Field(x / 20, seed + 4816)));
+        }
+
+        // q is chainage, m. k is the bed number. region selects geology.
+        // crack is local joint depth, m. Result is the remaining thin ledge.
+        static float ShortLedge(float q, int k, int region, float crack)
+        {
+            int seed = region + 673 * k;
+            float interval = 17 + 8 * H(seed, 8700);
+            float x = q + interval * H(seed, 8701)
+                    + 1.37f * Field(q / 11, seed + 8702);
+            int cell = (int)Floor(x / interval);
             float best = 0;
 
             for (int j = cell - 1; j <= cell + 1; j++)
             {
-                float centre = reach * (j + .5f + .074f * R(j, seed + 82));
-                float half = reach * (marker ? .535f : .421f + .105f * H(j, seed + 83));
-                float left = centre - half;
-                float right = centre + half;
-                float rise = 3 + 5 * H(j, seed + 84);
-                float fall = 3 + 5 * H(j, seed + 85);
-                float a = Ease(left, left + rise, x);
-                float b = 1 - Ease(right - fall, right, x);
-                best = Max(best, a * b);
+                float centre = interval * (j + .5f + .14f * R(j, seed + 8703));
+                float half = 2.5f + 7.5f * H(j, seed + 8704);
+                float end = half - Abs(x - centre);
+                float fade = Min(half, 1.4f + 2.9f * H(j, seed + 8705));
+                float survive = H(j, seed + 8706) < .13f ? .13f : 1;
+                best = Max(best, survive * Ease(0, fade, end));
             }
 
-            return marker ? .81f + .19f * best : best;
+            float broken = 1 - .84f * Ease(.42f, 3.6f, crack);
+            return Sat(best * broken);
         }
 
-        // q is shore chainage, m. region selects the geological province.
-        // Result is the regional dip and reversal of the bedding, m.
+        // q is chainage, m. region identifies the geological province.
+        // Result is regional bedding displacement, m.
         static float BeddingDip(float q, int region)
         {
             float x = q + 190 * H(region, 871);
@@ -1301,16 +1308,17 @@ namespace Minnow
                  + .38f * Field(q / 57, region + 873);
         }
 
-        // cuts is the channel network. q is shoreline chainage, m.
-        // Result is the local displacement of the adjoining beds, m.
+        // cuts is the drainage network. q is chainage, m.
+        // Result is the geological fault displacement, m.
         static float BeddingFault(Drain[] cuts, float q)
         {
             float h = 0;
-            foreach (Drain g in cuts)
+            for (int i = FirstDrain(cuts, q - 64);
+                 i < cuts.Length && cuts[i].At <= q + 64; i++)
             {
+                Drain g = cuts[i];
                 if (!g.Deep && H(g.Seed, 881) < .78f) continue;
                 float x = q - g.At;
-                if (Abs(x) > 64) continue;
                 float sign = H(g.Seed, 882) < .5f ? -1 : 1;
                 float throwHeight = .5f + 1.5f * H(g.Seed, 883);
                 float step = Ease(-2.7f, 2.7f, x) - .5f;
@@ -1319,34 +1327,19 @@ namespace Minnow
             return Max(-2, Min(2, h));
         }
 
-        // q is chainage, m. k is the flow index. region selects the geology.
-        // Result is the relative local thickness of a basalt flow.
-        static float FlowWave(float q, int k, int region)
-        {
-            int seed = region + k * 317;
-            float length = 15 + 45 * H(seed, 891);
-            float phase = Turn * H(seed, 892);
-            float x = q + 2.8f * Field(q / 31, seed + 893);
-            float broad = Sin(Turn * x / length + phase);
-            float shortWave = Field(x / (length * .42f), seed + 894);
-            float wave = .95f + .77f * broad + .28f * shortWave;
-            if (k == 4 || k == 13)
-                return 1.04f + .19f * broad + .11f * shortWave;
-            return Max(0, Min(1.9f, wave));
-        }
-
-        // q is chainage, m. k is the bed index. region selects the geology.
-        // Result is the displacement of a contact relative to its neighbours, m.
+        // q is chainage, m. k is flow index. region selects geology.
+        // Result is independent contact displacement, m.
         static float ContactDrift(float q, int k, int region)
         {
             int seed = region + k * 353;
             float length = 26 + 34 * H(seed, 895);
             float phase = Turn * H(seed, 896);
-            return .82f * Sin(Turn * q / length + phase)
-                 + .38f * Field(q / 11.4f, seed + 897);
+            return .54f * Sin(Turn * q / length + phase)
+                 + .32f * Field(q / 9.4f, seed + 897)
+                 + .17f * Field(q / 3.9f, seed + 898);
         }
 
-        // n is chart northing, m. Result is harbour saddle influence, fraction.
+        // n is chart northing, m. Result is the harbour saddle fraction.
         static float PierSaddle(float n) =>
             Ease(200, 302, n) * (1 - Ease(399, 505, n));
 
@@ -1359,8 +1352,8 @@ namespace Minnow
         }
 
         // a,b are guide endpoints. t is interpolation fraction.
-        // region identifies the coast. cuts is its drainage network.
-        // hold selects a shared end section.
+        // region is the geological survey. cuts is the drainage network.
+        // hold selects a terminal section.
         static Station Describe(Guide a, Guide b, float t, int region,
                                 Drain[] cuts, bool hold)
         {
@@ -1379,7 +1372,7 @@ namespace Minnow
             }
 
             float channel = Channel(cuts, q, 0, 0, out float incision,
-                                    out float ignored, out float offset, out float width);
+                                    out _, out float offset, out float width);
             Channel(cuts, q, 1, Bands - 1, out float highCut,
                     out float notch, out _, out _);
 
@@ -1399,12 +1392,10 @@ namespace Minnow
             if (harbour)
             {
                 float saddle = PierSaddle(n);
-                float floor = Mix(92, 70, saddle);
-                float ceiling = Mix(112, 79, saddle);
-                crest = Max(floor, Min(ceiling, crest));
+                crest = Max(Mix(92, 70, saddle), Min(Mix(112, 79, saddle), crest));
             }
-            else
-                crest = Max(36, Min(123, crest));
+            else crest = Max(36, Min(123, crest));
+
             float elevation = 2.06f + .31f * Field(q / 9, region + 111)
                                     + .12f * Field(q / 2.4f, region + 112);
 
@@ -1412,10 +1403,8 @@ namespace Minnow
             {
                 float pierDistance = Max(0, Max(283 - n, n - 317));
                 float quayDistance = Max(0, Max(326 - n, n - 350));
-                float pierBlend = 1 - Ease(0, 7, pierDistance);
-                float quayBlend = 1 - Ease(0, 6, quayDistance);
-                elevation = Mix(elevation, Quay - .12f, quayBlend);
-                elevation = Mix(elevation, Deck - .12f, pierBlend);
+                elevation = Mix(elevation, Quay - .12f, 1 - Ease(0, 6, quayDistance));
+                elevation = Mix(elevation, Deck - .12f, 1 - Ease(0, 7, pierDistance));
             }
             if (dock > 0) elevation = dock - .12f;
 
@@ -1427,79 +1416,334 @@ namespace Minnow
 
             return new Station
             {
-                Edge = edge,
-                Heel = heel,
-                Back = back,
-                Along = q,
+                Edge = edge, Heel = heel, Back = back, Along = q,
                 Run = Min(V.Distance(heel, back), Max(3, run)),
-                Top = top,
-                Crest = crest,
-                Base = elevation,
-                Dock = dock,
-                Bowl = bowl,
-                Channel = channel,
-                Incision = Max(incision, highCut),
-                Drainage = offset,
-                Catchment = width,
-                Region = region,
-                Seed = region + (int)Round(q * 17),
-                Fixed = hold
+                Top = top, Crest = crest, Base = elevation, Dock = dock,
+                Bowl = bowl, Channel = channel, Incision = Max(incision, highCut),
+                Drainage = offset, Catchment = width, Region = region,
+                Seed = region + (int)Round(q * 17), Fixed = hold,
+                DockZone = harbour ? Ease(254, 275, n) * (1 - Ease(360, 385, n)) : 0
             };
         }
 
-        // s is a section. t is height fraction on the lower fan.
-        // Result is wind and slide relief in elevation, m.
+        // s is the measured station. cuts is the drainage network.
+        // Result is the fraction of a fully developed cone head.
+        static float ConeHead(Station s, Drain[] cuts)
+        {
+            float strongest = 0, next = 0;
+            float q = s.Along;
+            for (int i = FirstDrain(cuts, q - 57);
+                 i < cuts.Length && cuts[i].At <= q + 57; i++)
+            {
+                Drain g = cuts[i];
+                if (g.Start > 0 || (!g.Deep && H(g.Seed, 4101) < .30f)) continue;
+                float x = q - g.At;
+                float half = 11 + 25 * H(g.Seed, 4100);
+                half *= x < 0 ? .73f + .49f * H(g.Seed, 7610)
+                              : .73f + .49f * H(g.Seed, 7611);
+                float u = Abs(x) / half;
+                if (u >= 1) continue;
+                float shape = Mix(1 - u, 1 - Ease(.03f, 1, u), H(g.Seed, 7612));
+                float height = g.Deep ? .79f + .21f * H(g.Seed, 7613)
+                                      : .38f + .56f * H(g.Seed, 7614);
+                float h = height * shape;
+                if (h > strongest)
+                {
+                    next = strongest;
+                    strongest = h;
+                }
+                else next = Max(next, h);
+            }
+            return Sat(strongest + .25f * next);
+        }
+
+        // s is a measured station. cuts is the drainage network.
+        // t is uphill fan fraction. Result is overlapping slide relief, m.
+        static float ConeDeposit(Station s, Drain[] cuts, float t)
+        {
+            float first = 0, second = 0;
+            float q = s.Along;
+            for (int i = FirstDrain(cuts, q - 52);
+                 i < cuts.Length && cuts[i].At <= q + 52; i++)
+            {
+                Drain g = cuts[i];
+                if (g.Start > 0) continue;
+                int seed = g.Seed;
+                float young = H(seed, 7620);
+                float spread = 18 + 24 * H(seed, 4100);
+                float axis = g.At + (1 - t) * (2 + 6 * H(seed, 7621)) * R(seed, 4320);
+                float x = q - axis;
+                float half = spread * Mix(.75f, .13f, t) *
+                             (x < 0 ? .76f + .47f * H(seed, 7622) : 1);
+                float u = Abs(x) / Max(.5f, half);
+                if (u >= 1.1f) continue;
+                float cap = 1 - Ease(.04f, 1, u);
+                float edge = 1 - Ease(.66f, .98f, u);
+                float deposit = Mix(cap, .56f * cap + .44f * edge, young);
+                deposit *= (g.Deep ? 2.45f : 1.42f) * (.63f + .50f * H(seed, 7623));
+                if (deposit > first)
+                {
+                    second = first;
+                    first = deposit;
+                }
+                else second = Max(second, deposit);
+            }
+            return (first + .33f * second) * Sin(PI * t);
+        }
+
+        // s is a station. t is relative fan height.
+        // Result is background relief, m.
         static float FanRelief(Station s, float t)
         {
             float q = s.Along;
             int seed = s.Region + 350;
-            float x = q + .58f * Field(q / 23, seed);
-            int i = (int)Floor(x / 6);
-            float slide = 0;
+            return .16f * Noise(q / 12, t * 4.6f, seed)
+                 + .11f * Noise(q / 4.1f, t * 8.7f, seed + 1);
+        }
 
-            for (int j = i - 2; j <= i + 2; j++)
+        // s is a coarse station. t is uphill fraction.
+        // Only broad features capable of spanning several intervals survive.
+        static float FarFan(Station s, Drain[] cuts, float t)
+        {
+            float q = s.Along;
+            float down = 1 - t;
+            float pitch = Max(s.Region == 7109 ? 5.7f : 7.3f, s.Pitch);
+            float hollow = 0, shoulder = 0;
+
+            for (int i = FirstDrain(cuts, q - 54);
+                 i < cuts.Length && cuts[i].At <= q + 54; i++)
             {
-                float centre = 6 * j + 1.48f * R(j, seed + 1);
-                float w = .55f + .92f * H(j, seed + 2);
-                float d = Abs(x - centre) / w;
-                float end = .10f + .38f * H(j, seed + 3);
-                float upper = .77f + .23f * H(j, seed + 4);
-                float active = Ease(end, end + .13f, t)
-                             * (1 - Ease(upper, upper + .14f, t));
-                float hollow = (1 - Ease(.07f, 1.15f, d))
-                             * (.4f + .60f * H(j, seed + 5));
-                float edge = H(j, seed + 6) > .43f
-                           ? .21f * (1 - Ease(.03f, .52f, Abs(d - 1.21f))) : 0;
-                float lobe = .27f * (1 - Ease(.03f, .14f, Abs(t - end)))
-                           * (1 - Ease(.3f, 1.6f, d));
-                slide += active * (edge - hollow) + lobe;
+                Drain g = cuts[i];
+                if (g.Start > 0 || (!g.Deep && H(g.Seed, 4101) < .30f)) continue;
+                int seed = g.Seed;
+                float axis = g.At + down * (5.4f * R(seed, 7700)
+                           + 2.3f * Field(t * 1.65f, seed + 7701));
+                float half = Max(1.72f * pitch, 10.6f + 6.7f * H(seed, 7702));
+                float d = Abs(q - axis) / half;
+                float depth = .8f + .8f * H(seed, 7704);
+                float section = 1 - Ease(.025f, 1, d);
+                hollow = Max(hollow, depth * section);
+                float ridge = 1 - Ease(.04f, .92f, Abs(d - 1.16f));
+                shoulder = Max(shoulder, (.19f + .28f * H(seed, 7708)) * ridge);
             }
 
-            float d0 = Abs(s.Drainage) / Max(8, s.Catchment * .62f);
-            float fan = (1 - Ease(.06f, 1.05f, d0))
-                      * (1.52f + .68f * Field(q / 37, seed + 7));
-            float cross = .23f * Sin(Turn * (t * 4.3f + .18f * Field(q / 11, seed + 8)))
-                        + .14f * Noise(q / 5, t * 8, seed + 9);
-            float wind = .25f * Noise(q / 8, t * 4.3f, seed + 10);
-            float fade = Ease(0, .18f, t) * (1 - Ease(.83f, 1, t));
-            return fade * (fan + slide + cross + wind);
+            float broad = .34f * Noise(q / 32, t * 1.7f, s.Region + 7780);
+            float live = Ease(0, .105f, t) * (1 - Ease(.905f, 1, t));
+            return live * (shoulder - hollow + broad);
         }
 
-        // p is the sample position, world m. u is chainage, m.
-        // fill is snow burial and ledge is local supporting width, m.
-        // seed selects geological variation.
+        // q is chainage, m. along is distance uphill from the heel, m.
+        // seed selects one tongue. Result is individual avalanche relief, m.
+        static float TongueBlocks(float q, float along, int seed)
+        {
+            float x = (q + .23f * along) / 4.1f;
+            float y = along / 3.92f;
+            int ix = (int)Floor(x), iy = (int)Floor(y);
+            float best = 0;
+
+            for (int j = iy - 1; j <= iy + 1; j++)
+            for (int i = ix - 1; i <= ix + 1; i++)
+            {
+                int key = seed + 157 * i + 1193 * j;
+                float cx = i + .5f + .24f * R(key, 7781);
+                float cy = j + .5f + .25f * R(key, 7782);
+                float dx = (x - cx) * 4.1f;
+                float dy = (y - cy) * 3.92f;
+                float rx = 1.5f + H(key, 7783);
+                float ry = 1.5f + H(key, 7784);
+                float d = dx * dx / (rx * rx) + dy * dy / (ry * ry);
+                if (d >= 1) continue;
+
+                float cap = 1 - d;
+                float height = .8f + .8f * H(key, 7785);
+                best = Max(best, height * cap * (.66f + .34f * cap));
+            }
+
+            return best;
+        }
+
+        // s is a section. height and run describe its fan, m.
+        // t is uphill fraction. far selects the coarse coast.
+        // debris,scar and wash receive avalanche, rib and dirty snow coverage.
+        // Result is vertical relief above the underlying fan plane, m.
+        static float FanShape(Station s, Drain[] cuts, float height, float run,
+                              float t, bool far, out float debris, out float scar,
+                              out float wash)
+        {
+            debris = scar = wash = 0;
+            if (far) return FarFan(s, cuts, t);
+
+            float q = s.Along;
+            float down = 1 - t;
+            float along = run * t;
+            float headDistance = down * Sqrt(height * height + run * run);
+            float hollow = 0, bank = 0, tongue = 0;
+            float ribHeight = 0;
+
+            for (int i = FirstDrain(cuts, q - 42);
+                 i < cuts.Length && cuts[i].At <= q + 42; i++)
+            {
+                Drain g = cuts[i];
+                if (g.Start > 0 || (!g.Deep && H(g.Seed, 4101) < .30f)) continue;
+                int seed = g.Seed;
+                float axis = g.At + down * (6.8f * R(seed, 7700)
+                           + 1.5f * Field(t * 2.7f, seed + 7701));
+
+                bool large = g.Deep || H(seed, 4100) > .56f;
+                int paths = large ? 3 + (int)(3 * H(seed, 7705)) : 1;
+                float spacing = 5.35f + 1.68f * H(seed, 7706);
+                float spread = Mix(.81f, 1.17f, down);
+                float live = Ease(.055f, .19f, t) * (1 - Ease(.94f, 1, t));
+
+                for (int r = 0; r < paths; r++)
+                {
+                    int key = seed + 83 * r;
+                    float side = r - .5f * (paths - 1);
+                    float centre = axis + side * spacing * spread
+                                 + .73f * Field(t * 2.7f, key + 7760)
+                                 + .52f * R(key, 7761);
+                    float half = 2.2f + 1.4f * H(key, 7702);
+                    float distance = Abs(q - centre);
+                    float d = distance / half;
+                    float depth = .8f + .7f * H(key, 7704);
+                    float cut = depth * (1 - Sat(d)) * live;
+                    hollow = Max(hollow, cut);
+
+                    float rim = 1 - Sat(Abs(distance - half) / 1.83f);
+                    bank = Max(bank, (.13f + .19f * H(key, 7762)) * rim * live);
+
+                    // Thin mineral traces survive on a few long drainage paths.
+                    if (large && r == 1 && H(seed, 7763) < .23f)
+                    {
+                        float start = 4.5f + 4.6f * H(seed, 7764);
+                        float extent = 11 + 17 * H(seed, 7765);
+                        float active = Ease(start, start + 2.8f, headDistance)
+                                     * (1 - Ease(start + extent - 3.1f,
+                                                  start + extent, headDistance));
+                        float stripe = 1 - Ease(.16f, 1.48f, distance);
+                        wash = Max(wash, active * stripe);
+                    }
+                }
+
+                if (headDistance > 13.5f) continue;
+                int ribs = 2 + (int)(4 * H(seed, 7730));
+                for (int r = 0; r < ribs; r++)
+                {
+                    int key = seed + 71 * r;
+                    float side = (r & 1) == 0 ? -1 : 1;
+                    float separation = 3.4f + 3.9f * (r / 2) + 1.6f * H(key, 7731);
+                    float reachM = 3.1f + 8.8f * H(key, 7732);
+                    float taper = 1 - Sat(headDistance / reachM);
+                    if (taper <= 0) continue;
+                    float centre = g.At + side * separation
+                                 + .19f * headDistance * R(key, 7733);
+                    float width = (1.45f + 1.03f * H(key, 7734))
+                                * (.42f + .58f * taper);
+                    float section = 1 - Sat(Abs(q - centre) / width);
+                    float strength = Ease(.01f, .39f, taper) * section;
+                    scar = Max(scar, strength);
+                    ribHeight = Max(ribHeight, strength * (.37f + .47f * H(key, 7735)));
+                }
+            }
+
+            // Each sector contributes a broad track and a separate debris tongue.
+            int sector = (int)Floor(q / 39);
+            for (int j = sector - 1; j <= sector + 1; j++)
+            {
+                int seed = s.Region + 811 * j;
+                float at = 39 * (j + .5f + .24f * R(seed, 7710));
+                float axis = at + down * (7 * R(seed, 7711)
+                           + 1.8f * Field(t * 3, seed + 7712));
+                float half = 3.55f + 3.4f * H(seed, 7713);
+                float lateral = Abs(q - axis);
+                if (lateral > 17) continue;
+                float d = lateral / half;
+                float bottom = .13f + .09f * H(seed, 7714);
+                float top = .76f + .23f * H(seed, 7715);
+                float live = Ease(bottom, bottom + .10f, t)
+                           * (1 - Ease(top, top + .08f, t));
+                float depth = .77f + .73f * H(seed, 7716);
+                hollow = Max(hollow, depth * (1 - Ease(.16f, .97f, d)) * live);
+                float rim = 1 - Sat(Abs(lateral - half) / 1.72f);
+                bank = Max(bank, (.42f + .37f * H(seed, 7717)) * rim * live);
+
+                if (t > .37f) continue;
+                float spread = 6.15f + 6.25f * H(seed, 7740);
+                float cross = lateral / spread;
+                float front = 1.24f + 1.37f * H(seed, 7741)
+                            + 1.52f * cross * cross
+                            + .63f * Field(q / 3.4f, seed + 7718);
+                float length = Max(3.4f, Min(15, run * (.19f + .07f * H(seed, 7742))));
+                float side = 1 - Ease(.71f, 1.02f, cross);
+                float end = Ease(front - .57f, front + .67f, along);
+                float tail = 1 - Ease(front + length * .49f, front + length, along);
+                float lobe = side * end * tail;
+                if (lobe <= .001f) continue;
+
+                float blocks = TongueBlocks(q, along, seed);
+                float lip = (1.21f + .73f * H(seed, 7743)) *
+                    (1 - Ease(.24f, 3.05f, Abs(along - front - .83f)));
+                float mass = .38f + blocks + .12f * Noise(q / 3.6f, along / 3.4f,
+                                                           seed + 7720);
+                tongue = Max(tongue, lobe * Max(lip, mass));
+                debris = Max(debris, lobe);
+            }
+
+            float lower = Ease(.005f, .085f, t);
+            float upper = 1 - Ease(.94f, 1, t);
+            float relief = .48f * ConeDeposit(s, cuts, t)
+                         + lower * upper * (bank - hollow + FanRelief(s, t))
+                         + tongue + ribHeight * (1 - Ease(.94f, 1, t));
+            return relief;
+        }
+
+        // s is a section. height,run are fan dimensions, m.
+        // t is uphill fraction. far selects the coarse survey.
+        static float FanShape(Station s, Drain[] cuts, float height, float run,
+                              float t, bool far, out float debris, out float scar) =>
+            FanShape(s, cuts, height, run, t, far, out debris, out scar, out _);
+
+        // s is a measured section. cuts supplies the drainage mouths.
+        // t is uphill fraction. far selects distant features.
+        // debris and scar receive the two local coverage fractions.
+        static float TalusRelief(Station s, Drain[] cuts, float t, bool far,
+                                 out float debris, out float scar)
+        {
+            float h = Max(1, .38f * (s.Crest - s.Base));
+            return FanShape(s, cuts, h, h / .8f, t, far, out debris, out scar);
+        }
+
+        // s is a section. cuts supplies drainage. t is uphill fraction.
+        // far selects the distant survey. Result is snow relief, m.
+        static float TalusRelief(Station s, Drain[] cuts, float t, bool far) =>
+            TalusRelief(s, cuts, t, far, out _, out _);
+
+        // j is an uphill row. height is fan rise, m.
+        // Result is the nonuniform fraction of the heel-to-head distance.
+        static float FanFraction(int j, float height)
+        {
+            float toe = Min(.265f, 12.6f / Max(1, height));
+            float shoulder = Max(.72f, 1 - 8.5f / Max(1, height));
+            if (j <= ToeRows) return toe * j / ToeRows;
+            if (j <= ShoulderRow)
+                return Mix(toe, shoulder, (float)(j - ToeRows) / (ShoulderRow - ToeRows));
+            return Mix(shoulder, 1, (float)(j - ShoulderRow) / (FanRows - ShoulderRow));
+        }
+
+        // p is a world position, m. u is chainage, m.
+        // fill is shelter fraction. ledge is physical shelf width, m.
+        // seed selects a continuous weather field.
         static float Mark(V p, float u, float fill, float ledge, int seed)
         {
-            float x = p.X + .371f * p.Z + .13f * u;
-            float y = p.Y + .121f * p.Z;
-            float coarse = Noise(x / 6, y / 5.2f, seed + 1);
-            float medium = Noise(x / 2, y / 1.7f, seed + 2);
-            float fine = Noise(x / .53f, y / .51f, seed + 3);
-            return 2.55f * (fill - .5f) + .16f * Min(2.5f, ledge)
-                 + .22f * coarse + .31f * medium + .22f * fine;
+            float x = u + .11f * p.X - .07f * p.Z;
+            float y = p.Y;
+            return .57f * (fill - .5f) + .12f * Min(2, ledge)
+                 + .54f * Noise(x / 32, y / 23, seed + 1)
+                 + .32f * Noise(x / 12, y / 10, seed + 2)
+                 + .19f * Noise(x / 3.7f, y / 3.2f, seed + 3);
         }
 
-        // q is chainage, m. seed identifies the coastal weather pattern.
+        // q is chainage, m. seed selects the coastal weather pattern.
         // id receives the shelf number. phase is distance from its centre, m.
         // span is the full length of the shelf, m.
         static bool ShelfAt(float q, int seed, out int id, out float phase, out float span)
@@ -1523,8 +1767,7 @@ namespace Minnow
         }
 
         // s is the measured section. q is the shelf coordinate, m.
-        // fine selects close-range frozen spray.
-        // p receives the six shared foreshore intervals.
+        // fine selects close-range frozen spray. p receives the foreshore intervals.
         void ShelfProfile(Station s, float q, bool fine, Profile p)
         {
             int seed = s.Region + 510;
@@ -1594,7 +1837,7 @@ namespace Minnow
             }
         }
 
-        // s is the coastal section. p receives its complete foreshore profile.
+        // s is the coastal section. p receives the complete foreshore profile.
         // fine selects the detailed near-water surface.
         void IceFoot(Station s, Profile p, bool fine)
         {
@@ -1607,125 +1850,26 @@ namespace Minnow
             heel.Travel = .25f;
         }
 
-        // s is a measured section. cuts is the drainage network.
+        // s is a section. cuts is the drainage network.
         // fine selects the existing close-range shoreline details.
-        // Wall rows are populated together after the whole reach is measured.
         Profile MakeProfile(Station s, Drain[] cuts, bool fine)
         {
             Profile p = new Profile { S = s };
             IceFoot(s, p, fine);
-
             for (int j = 1; j <= FanRows + 2 * Bands; j++)
                 p.Rows.Add(Sample(s.Heel + Y * s.Base, s.Along, 1, true));
-
             p.Rows.Add(Sample(s.Back + Y * s.Top, s.Along, 2, true));
             return p;
         }
 
-        // a,b,c are ordered terrain samples. stone is the exposed substrate.
-        // kind selects the terrain region. layer identifies its geological bed.
-        // Common edges receive their material from the canonical section.
-        void Face(Node a, Node b, Node c, string stone, int kind, int layer, bool fit)
-        {
-            V normal = V.Cross(b.Point - a.Point, c.Point - a.Point);
-            if (normal.LengthSquared() < 1e-13f) return;
-
-            Node u = null, v = null;
-            if (a.Joint != null && b.Joint != null)
-            {
-                u = a;
-                v = b;
-            }
-            else if (b.Joint != null && c.Joint != null)
-            {
-                u = b;
-                v = c;
-            }
-            else if (c.Joint != null && a.Joint != null)
-            {
-                u = c;
-                v = a;
-            }
-
-            if (u != null && kind != 3 && kind < 7)
-            {
-                string material = u.Id > v.Id ? u.Joint : v.Joint;
-                if (material == Snow)
-                    layer = -3;
-                else
-                {
-                    layer = -2;
-                    stone = material;
-                }
-            }
-
-            terrain.Add(new Facet
-            {
-                A = a, B = b, C = c, Stone = stone,
-                Kind = kind, Layer = layer, Fit = fit
-            });
-        }
-
-        // a,b,c,d are shared grid corners in outside order.
-        // stone is the substrate. kind selects the terrain region.
-        // layer is the interval index. fit enables snow grade projection.
-        void CellFaces(Node a, Node b, Node c, Node d,
-                       string stone, int kind, int layer, bool fit)
-        {
-            V p = a.Point, q = b.Point, r = c.Point, s = d.Point;
-            double ac0 = Plan(p, q, r), ac1 = Plan(p, r, s);
-            double bd0 = Plan(p, q, s), bd1 = Plan(q, r, s);
-            double ac = Math.Min(ac0, ac1);
-            double bd = Math.Min(bd0, bd1);
-
-            bool first;
-            if (kind == 0 && Max(Abs((float)ac), Abs((float)bd)) < .000001f)
-                first = V.DistanceSquared(p, r) <= V.DistanceSquared(q, s);
-            else if (ac <= 1e-8 || bd <= 1e-8)
-                first = ac > bd;
-            else if (fit)
-            {
-                float ga = Max(Grade(p, q, r), Grade(p, r, s));
-                float gb = Max(Grade(p, q, s), Grade(q, r, s));
-                float bias = .009f * (V.Distance(p, r) - V.Distance(q, s));
-                first = ga + bias <= gb;
-            }
-            else
-                first = V.DistanceSquared(p, r) <= V.DistanceSquared(q, s);
-
-            if (first)
-            {
-                Face(a, b, c, stone, kind, layer, fit);
-                Face(a, c, d, stone, kind, layer, fit);
-            }
-            else
-            {
-                Face(a, b, d, stone, kind, layer, fit);
-                Face(b, c, d, stone, kind, layer, fit);
-            }
-        }
-
-        // profiles is a contiguous row of sections. first,last bound a bed run.
-        // k is the geological interval. Result is approximate face area, square m.
-        static float ExposureArea(List<Profile> profiles, int first, int last, int k)
-        {
-            float area = 0;
-            for (int j = first; j < last; j++)
-            {
-                float span = profiles[j + 1].S.Along - profiles[j].S.Along;
-                area += span * .5f * (profiles[j].Face[k] + profiles[j + 1].Face[k]);
-            }
-            return area;
-        }
-
-        // p is a measured section. Result is its wall-toe row index.
+        // p is a section. Result is the wall-toe row index.
         static int WallToe(Profile p) => FootRows + FanRows;
 
-        // p is a measured section. Result is its front crest row index.
+        // p is a section. Result is the front crest row index.
         static int WallHead(Profile p) => WallToe(p) + 2 * Bands;
 
-        // n is a shared sample. point is its designed position, world m.
-        // mark is the signed snow field. hold fixes a common profile.
+        // n is a shared sample. point is its designed position, m.
+        // mark is its retention value. hold fixes its fitted position.
         static void SetSample(Node n, V point, float mark, bool hold)
         {
             n.Point = point;
@@ -1734,27 +1878,615 @@ namespace Minnow
             n.Fixed = hold;
         }
 
-        // p is a terminal or neighbouring section. weight is its common fraction.
-        // cuts is the drainage network of the measured mainland.
-        // Both constructors evaluate the same fine geological section with
-        // neutral snow supply. The existing foreshore joint is retained.
+        // s is a northern mainland section. Result is regional excavation, m.
+        static float NorthernCarving(Station s)
+        {
+            if (s.Region != 4103) return 0;
+            float q = s.Along;
+
+            // at is chainage, m. left,right are unequal basin half-widths, m.
+            float Basin(float at, float left, float right)
+            {
+                float x = q - at;
+                return 1 - Ease(.12f, 1, Abs(x) / (x < 0 ? left : right));
+            }
+
+            return 6 * Basin(706, 144, 113) + 9 * Basin(1853, 152, 129)
+                 - 27 * Basin(347, 106, 83) - 32 * Basin(1518, 94, 121);
+        }
+
+        // x is chart easting, m. Result is northern front-wall elevation, m.
+        static float NorthFront(float x)
+        {
+            float saddle = Max(1 - Ease(36, 148, Abs(x - 398)),
+                           Max(1 - Ease(51, 169, Abs(x - 858)),
+                           Max(1 - Ease(24, 114, Abs(x - 1165)),
+                               1 - Ease(68, 189, Abs(x - 1678)))));
+            float broad = 5.6f * Field(x / 177, 7810)
+                        + 2.1f * Field(x / 47, 7811);
+            return Max(55, Min(119, 108 + broad - 43 * saddle));
+        }
+
+        // s is a measured section. cuts supplies regional drainage.
+        // far selects the distant bed spacing. Result is the dominant local cape.
+        static Cape DominantCape(Station s, Drain[] cuts, bool far)
+        {
+            Cape a = CapeAt(cuts, s.Along, far);
+            Cape b = LocalCape(s);
+            if (b.Depth <= 0) return a;
+            float x = s.Along - b.Centre;
+            float weight = 1 - Sat(Abs(x) / (x < 0 ? b.Left : b.Right));
+            float ordinary = BlockPlan(a, s.Along - a.Centre, 0);
+            return weight * b.Depth + 5 > ordinary ? b : a;
+        }
+
+        // profiles are ordered distant sections. loop identifies the island.
+        // Round contact heights and the underlying fan grades together.
+        static void RoundFans(List<Profile> profiles, bool loop)
+        {
+            int count = profiles.Count - (loop ? 1 : 0);
+            if (count < 4) return;
+
+            for (int i = 0; i < count; i++)
+            {
+                Profile p = profiles[i];
+                Station s = p.S;
+                float x = s.Edge.X + 225;
+                float broad = s.Region == 4103 ?
+                    Ease(429, 482, x) * (1 - Ease(620, 677, x)) : 0;
+
+                int left = i > 0 ? i - 1 : loop ? count - 1 : i;
+                int right = i + 1 < count ? i + 1 : loop ? 0 : i;
+                float pitch = Max(V.Distance(s.Edge, profiles[left].S.Edge),
+                                  V.Distance(s.Edge, profiles[right].S.Edge));
+                p.S.Pitch = pitch;
+
+                float radius = Max(21, 3.1f * pitch) + 28 * broad;
+                float sumH = p.FanHeight;
+                float sumG = p.FanGrade;
+                float sum = 1;
+
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    int previous = i;
+                    float distance = 0;
+                    for (int k = 1; k < count; k++)
+                    {
+                        int j = i + side * k;
+                        if (!loop && (j < 0 || j >= count)) break;
+                        j = (j + count) % count;
+                        Profile other = profiles[j];
+                        distance += V.Distance(profiles[previous].S.Edge, other.S.Edge);
+                        if (distance >= radius) break;
+
+                        float w = 1 - Ease(.08f, 1, distance / radius);
+                        sumH += w * other.FanHeight;
+                        sumG += w * other.FanGrade;
+                        sum += w;
+                        previous = j;
+                    }
+                }
+
+                float blend = .75f + .23f * broad;
+                p.RoundedHeight = Mix(p.FanHeight, sumH / sum, blend);
+                p.RoundedGrade = Mix(p.FanGrade, sumG / sum, .94f + .05f * broad);
+            }
+        }
+
+        // p is a measured profile. cuts supplies the drainage network.
+        // low is the fraction of a rock nose descending to the water.
+        // distant selects the coarse wall survey. ledgeClimate is snow supply.
+        // survey measures the fan contact without creating any wall rows.
+        void CarveSection(Profile p, Drain[] cuts, float low,
+                          bool distant, float ledgeClimate, bool survey = false)
+        {
+            Station s = p.S;
+            float q = s.Along;
+            float north = s.Edge.Z + 396;
+            int region = s.Region;
+            bool harbour = HarbourStation(s);
+            bool island = region == 7109;
+            int root = WallToe(p);
+            int stride = distant ? 2 : 1;
+            int count = Bands / stride;
+            float dock = s.DockZone;
+            float saddle = harbour ? PierSaddle(north) : 0;
+
+            Cape cape = DominantCape(s, cuts, distant);
+            float front = CapeShape(cape, q, 0, out float nose,
+                                    out float basalCut, out float mouth, out _);
+            CapeShape(cape, q, 1, out _, out _, out _, out float blockNotch);
+            float cone = ConeHead(s, cuts);
+            float bay = Sat(.54f * (1 - nose) + .27f * cone + .23f * s.Bowl);
+            float shelter = Sat(.14f + .65f * bay + .22f * mouth + .15f * s.Bowl);
+            s.Nose = nose;
+            s.Shelter = shelter;
+
+            Channel(cuts, q, 1, Bands - 1, out _, out float notch, out _, out _);
+            float skyline = s.Top + 1.6f + BlockTop(cape, q, nose)
+                          - .76f * notch - .74f * blockNotch
+                          + 1.45f * Field(q / 68, region + 4501)
+                          + .57f * Field(q / 13, region + 4502);
+
+            if (island)
+                skyline = 108.2f + BlockTop(cape, q, nose)
+                        + 3.7f * Field(q / 131, region + 4503)
+                        - .62f * notch - .82f * blockNotch;
+
+            if (region == 4103)
+            {
+                float x = s.Back.X + 225;
+                float regional = NorthFront(x);
+                float edge = Ease(0, 80, x) * (1 - Ease(1940, 2000, x));
+                skyline = Mix(s.Top, regional + BlockTop(cape, q, nose)
+                             - .61f * notch - .63f * blockNotch, edge);
+                s.Top = Mix(s.Top, regional + 2.1f, edge);
+            }
+
+            if (harbour)
+                skyline = Max(Mix(91, 69, saddle),
+                          Min(Mix(119, 80, saddle), skyline));
+            else skyline = Max(28, Min(122, skyline));
+
+            float h = skyline - s.Base;
+            float crown = Min(.105f * s.Run, Max(2.4f, .046f * s.Run));
+            float room = Max(.7f, s.Run - crown);
+            float fanGrade = .73f + .16f * H(cape.Seed, 7820)
+                           + .055f * Field(q / 38, region + 7821);
+            float natural = .245f + .23f * bay + .145f * cone
+                          + .038f * Field(q / 51, region + 7822);
+            float rockHead = (.405f * h - .77f * front)
+                           / Max(.67f, 1 / fanGrade - .38f);
+            float fanH = Mix(h * Max(.20f, Min(.60f, natural)),
+                             Max(.17f * h, rockHead), Ease(.10f, .76f, nose));
+            fanH += 2.1f * mouth;
+            fanH = Mix(fanH, Min(fanH, 19.4f - s.Base), dock);
+            fanH = Mix(fanH, Min(fanH, 2.8f + 1.6f * H(region, 4505)), low);
+            fanH = Max(.48f, Min(fanH, Min(.60f * h, room * .56f)));
+            if (dock > .999f) fanH = Max(fanH, 13.2f - s.Base);
+
+            if (survey)
+            {
+                p.FanHeight = fanH;
+                p.FanGrade = fanGrade;
+                return;
+            }
+
+            if (distant && p.RoundedHeight > 0 && !s.Fixed)
+            {
+                fanH = Max(.48f, Min(p.RoundedHeight, Min(.60f * h, room * .56f)));
+                fanGrade = Max(.61f, Min(1.02f, p.RoundedGrade));
+            }
+
+            float wallH = h - fanH;
+            float reserve = Min(.39f * wallH, room * .54f);
+            float fanRun = Max(.19f, Min(fanH / fanGrade, room - reserve));
+            float northCut = NorthernCarving(s);
+            float available = Max(.04f, room - fanRun);
+            float shelterRun = .085f * Ease(.33f, .74f, bay);
+            float endD = fanRun + Min(available, wallH * (.54f + .11f * bay + shelterRun)
+                         + .24f * northCut + .28f * Max(0, front));
+            endD = Min(room, Max(fanRun + Min(available, .27f * wallH), endD));
+
+            p.S = s;
+            p.S.Crest = skyline;
+            p.FanHeight = fanH;
+            p.FanRun = fanRun;
+            p.Full = !distant;
+            float previousY = s.Base;
+            float toeActivity = 0;
+            float ribActivity = 0;
+
+            for (int j = 1; j <= FanRows; j++)
+            {
+                float t = FanFraction(j, fanH);
+                float relief = FanShape(s, cuts, fanH, fanRun, t, distant,
+                                        out float debris, out float scar, out float wash);
+                float scale = Min(1, fanH / 14) * (1 - dock);
+                float y = s.Base + fanH * t + relief * scale;
+                float separation = Max(.002f, .062f * fanH / FanRows);
+                float ceiling = s.Base + fanH - (FanRows - j) * separation;
+                y = Min(ceiling, Max(previousY + separation, y));
+                if (j == FanRows) y = s.Base + fanH;
+                previousY = y;
+
+                Node n = p.Rows[FootRows + j];
+                SetSample(n, s.At(fanRun * t, y), 2.8f, true);
+                n.Debris = debris * scale;
+                n.Scar = scar * scale * (1 - .52f * s.Channel);
+                n.Wash = wash * scale * Ease(19, 34, fanH);
+                n.Dock = dock;
+                n.Gully = j == FanRows ? Max(s.Channel, mouth) : 0;
+                n.Region = region;
+                n.Height = (y - s.Base) / h;
+                n.Shade = shelter;
+                n.Nose = nose;
+                n.Fan = t;
+                toeActivity = Max(toeActivity, n.Debris);
+                ribActivity = Max(ribActivity, n.Scar);
+
+                if (j == FanRows)
+                {
+                    n.Wall = true;
+                    n.Ribbon = .85f;
+                    n.Halo = 0;
+                    n.JointDepth = basalCut;
+                }
+            }
+
+            // Plain fan interiors release triangles for the toe and head.
+            p.ToeStep = distant ? 3 : fanH < 13 || dock > .85f ? 3 :
+                        toeActivity > .055f ? 1 : 3;
+            p.FanStep = distant ? (island ? 2 : 4) :
+                        fanH < 15 ? 4 : fanH < 29 ? 2 : 1;
+            p.HeadStep = distant ? 2 : fanH < 14 ? 2 :
+                         ribActivity > .08f || s.Channel > .12f ? 1 : 2;
+
+            float[] level = new float[count + 1]; // Contact elevations above heel, m.
+            float[] ledge = new float[count]; // Supporting widths, m.
+            float[] apron = new float[count]; // Snow-bearing rises, m.
+            float[] reach = new float[count]; // Surviving lens fractions.
+            float[] gully = new float[count + 1]; // Drainage floor fractions.
+            float[] incision = new float[count + 1]; // Channel incision, m.
+            float[] fracture = new float[count + 1]; // Local fracture depth, m.
+            float[] shape = new float[count + 1]; // Block projection, m.
+            float[] minimum = new float[count]; // Mandatory positive advances, m.
+            float[] distance = new float[count + 1]; // Ordered effective runs, m.
+            float[] target = new float[count + 1]; // Desired effective runs, m.
+            float[] ceilingD = new float[count + 1]; // Latest feasible runs, m.
+
+            float fault = BeddingFault(cuts, q);
+            float dip = BeddingDip(q, region) + .42f * fault;
+            float spacing = 103f / count;
+            float spacingMin = Max(.16f, Min(.32f * spacing, h / (count * 1.86f)));
+            level[0] = fanH;
+            shape[0] = front;
+            fracture[0] = basalCut;
+            gully[0] = Max(s.Channel, mouth);
+            float totalCost = 0;
+            float channelNeed = 0;
+            float transferred = 0;
+
+            for (int j = 1; j <= count; j++)
+            {
+                int k = (j - 1) * stride;
+                float u = (float)j / count;
+                float drift = ContactDrift(q, k, region);
+                float offset = (.46f + .43f * (stride - 1)) * R(k, region + 4511);
+                if (MajorTerrace(k)) offset += .76f;
+                if (MajorTerrace(k + stride)) offset -= .54f;
+
+                bool broad = MajorTerrace(k) || (stride == 2 && MajorTerrace(k + 1));
+                float shift = broad ? 0 :
+                    .51f * fault * R(k, region + 8710) * (1 - dock);
+                float y = 5.4f + j * spacing - s.Base + dip + drift + offset + shift
+                        + (h - (108.4f - s.Base)) * Pow(u, 4.7f);
+                y = Min(y, h - (count - j) * spacingMin);
+                y = Max(fanH, Max(level[j - 1], y));
+                if (j == count) y = h;
+                if (j < count && y - level[j - 1] < .38f)
+                    y = level[j - 1];
+                level[j] = y;
+
+                float t = Sat((y - fanH) / Max(.01f, wallH));
+                float channel = Channel(cuts, q, t, k, out float cut,
+                                        out _, out _, out _);
+                shape[j] = CapeShape(cape, q, t, out _, out float crack,
+                                     out float chute, out _);
+                fracture[j] = crack;
+                gully[j] = Max(channel, chute);
+                incision[j] = cut;
+                float rise = y - level[j - 1];
+                if (rise <= .001f) continue;
+
+                float floor = Min(gully[j - 1], gully[j]);
+                channelNeed += rise * Ease(.28f, .87f, floor);
+                float strength = LedgeStrength(q, k, region, distant);
+                float localHeight = (s.Base + y) / Max(1, skyline);
+                float highBay = Ease(.37f, .75f, bay) * Ease(.49f, .78f, localHeight);
+                float tier = 1 - Ease(.018f, .076f, Abs(t - .735f));
+                float shoulder = tier * Ease(.20f, .67f, nose);
+                float survivor = 1;
+
+                if (!broad && shoulder < .35f)
+                {
+                    float shortLens = ShortLedge(q, k, region, crack);
+                    float breakup = distant ? .64f : .79f;
+                    breakup *= (1 - dock) * (1 - .53f * highBay);
+                    survivor = Mix(1, shortLens, breakup);
+                    if (shortLens < .025f && dock < .1f && highBay < .35f)
+                        survivor *= .36f;
+                    transferred += (1 - survivor) * strength * .67f;
+                    strength *= survivor;
+                }
+
+                if (shoulder > .06f)
+                    strength = Max(strength, shoulder *
+                        (.84f + .16f * Field(q / 17, cape.Seed + 7856)));
+
+                float supply = .91f + .29f * shelter
+                             + .21f * Ease(.48f, .86f, localHeight)
+                             - .09f * nose + .12f * ledgeClimate;
+                float width = broad ? 3.65f + 2.33f * H(k, region + 7830)
+                                    : 1.03f + 1.27f * H(k, region + 7831);
+                if (stride == 2) width *= broad ? 1.13f : 1.61f;
+                width *= strength * supply;
+                width *= 1 + .16f * Field(q / 9.5f, region + 7832 + k);
+                width = Max(width, shoulder * 5.85f);
+                width = Max(width, highBay * (1.13f + 1.52f * strength) *
+                                   (broad ? 1 : .32f + .68f * survivor));
+
+                // A major shelf collects some of the neighbouring failed lenses.
+                if (broad)
+                {
+                    width += Min(1.78f, transferred) * Ease(.15f, .65f, strength);
+                    transferred = 0;
+                }
+
+                // Secondary fans descend across the broad support shelves.
+                float apronFan = 0;
+                if (broad || shoulder > .05f)
+                {
+                    int seed = region + 137 * k;
+                    float sector = 27 + 22 * H(seed, 7857);
+                    float phase = q / sector + H(seed, 7858);
+                    int id = (int)Floor(phase);
+                    float dx = Abs(Frac(phase) - .5f - .16f * R(id, seed + 7859));
+                    apronFan = (1 - Sat(dx * 4.7f)) * strength;
+                    width += 1.51f * apronFan;
+                }
+
+                width = Min(6, width);
+                float grade = broad ? .70f + .15f * H(k, region + 7833)
+                                    : .76f + .13f * H(k, region + 7834);
+                float lip = .22f * Field(q / 5.7f, region + 7835 + k);
+                float snowRise = Max(0, grade * width + lip * strength + .26f * apronFan);
+                snowRise = Min(rise * (.78f + .11f * highBay), snowRise);
+                width = Min(width, Max(.01f, snowRise) / .52f);
+                if (width < .27f || snowRise < .13f) width = snowRise = 0;
+
+                ledge[j - 1] = width;
+                apron[j - 1] = snowRise;
+                reach[j - 1] = Max(strength, Max(shoulder, .74f * highBay * survivor));
+                totalCost += width;
+            }
+
+            // Continuous couloirs reserve a larger part of the available run.
+            float channelShare = channelNeed / Max(.01f, wallH);
+            float gullyRun = wallH * Mix(.57f, .99f, Ease(.18f, .85f, channelShare));
+            endD = Min(room, Max(endD, fanRun + gullyRun));
+            float budget = endD - fanRun;
+            float rockReserve = Min(.145f * wallH, .35f * budget);
+            float ledgeScale = Min(1, Max(0, budget - rockReserve) / Max(.001f, totalCost));
+            float mandatory = 0;
+            float accumulated = 0;
+            float rockHeight = wallH;
+
+            for (int j = 0; j < count; j++)
+            {
+                ledge[j] *= ledgeScale;
+                apron[j] *= ledgeScale;
+                accumulated += ledge[j];
+                rockHeight -= apron[j];
+                float rise = level[j + 1] - level[j];
+                float floor = Min(gully[j], gully[j + 1]);
+                float ordinary = .068f * Max(0, rise - apron[j]) + ledge[j];
+                minimum[j] = Max(ordinary, .965f * rise * Ease(.38f, .88f, floor));
+                mandatory += minimum[j];
+            }
+
+            if (mandatory > budget)
+            {
+                float compression = budget / Max(.001f, mandatory);
+                for (int j = 0; j < count; j++)
+                {
+                    minimum[j] *= compression;
+                    ledge[j] *= compression;
+                    apron[j] *= compression;
+                }
+                accumulated *= compression;
+                rockHeight = wallH;
+                for (int j = 0; j < count; j++) rockHeight -= apron[j];
+            }
+
+            float rockRun = Max(.025f, (budget - accumulated) / Max(.01f, rockHeight));
+            float walked = fanRun;
+            distance[0] = target[0] = fanRun;
+            for (int j = 1; j <= count; j++)
+            {
+                int k = (j - 1) * stride;
+                float rise = level[j] - level[j - 1];
+                if (rise <= .001f)
+                {
+                    target[j] = target[j - 1];
+                    continue;
+                }
+
+                float t = Sat((level[j] - fanH) / Max(.01f, wallH));
+                walked += (rise - apron[j - 1]) * rockRun + ledge[j - 1];
+                float line = Mix(shape[0], shape[count], t);
+                float block = line - shape[j];
+                float bedRoughness = .29f * Field(q / 5.7f, region + 7840 + k);
+                float setback = 2.8f * nose * (Ease(.68f, .755f, t) - t);
+                float wall = walked + block * (.77f + .18f * nose) + setback
+                           + Sin(PI * t) * (bedRoughness + .72f * incision[j]);
+                float floor = fanRun + budget * t
+                            + .085f * Min(budget, wallH) * Sin(PI * t);
+                float blend = Ease(.18f, .86f, gully[j]);
+                target[j] = Mix(wall, floor, blend);
+            }
+
+            ceilingD[count] = endD;
+            for (int j = count - 1; j >= 0; j--)
+                ceilingD[j] = ceilingD[j + 1] - minimum[j];
+
+            for (int j = 1; j <= count; j++)
+            {
+                if (level[j] == level[j - 1])
+                {
+                    distance[j] = distance[j - 1];
+                    continue;
+                }
+                float lower = distance[j - 1] + minimum[j - 1];
+                distance[j] = Max(lower, Min(ceilingD[j], target[j]));
+                distance[j] = Min(endD, distance[j]);
+            }
+            distance[count] = endD;
+
+            for (int j = 0; j < count; j++)
+            {
+                int k = j * stride;
+                int row = root + 2 * k;
+                float y0 = level[j], y2 = level[j + 1];
+                float d0 = distance[j], d2 = distance[j + 1];
+                float rise = y2 - y0;
+                Node foot = p.Rows[row];
+
+                if (rise <= .001f || d2 - d0 <= .0001f)
+                {
+                    for (int m = 1; m <= 2 * stride; m++)
+                        p.Rows[row + m] = foot;
+                    for (int m = 0; m < stride; m++)
+                    {
+                        p.Face[k + m] = 0;
+                        p.Cover[k + m] = 1;
+                    }
+                    continue;
+                }
+
+                float t0 = (y0 - fanH) / wallH;
+                float t2 = (y2 - fanH) / wallH;
+                float tMid = .5f * (t0 + t2);
+                float middle = Channel(cuts, q, tMid, k, out _, out _, out _, out _);
+                CapeShape(cape, q, tMid, out _, out float crackMid,
+                          out float shaft, out _);
+                middle = Max(middle, shaft);
+
+                float floor = Ease(.20f, .82f, middle);
+                float snowH = Min(.86f * rise, apron[j]);
+                float width = Min(ledge[j], (d2 - d0) * .935f);
+                bool shelf = snowH > .075f && width > .12f;
+                float y1 = shelf ? y2 - snowH : y2;
+                float d1 = shelf ? d2 - width : d2;
+
+                if (floor > .08f)
+                {
+                    y1 = Mix(y1, (y0 + y2) * .5f, floor);
+                    d1 = Mix(d1, (d0 + d2) * .5f, floor);
+                    shelf = true;
+                }
+
+                if (shelf)
+                {
+                    float gap = Min(.035f, .17f * (d2 - d0));
+                    float verticalGap = Min(.05f, .16f * rise);
+                    d1 = Max(d0 + gap, Min(d2 - gap, d1));
+                    y1 = Max(y0 + verticalGap, Min(y2 - verticalGap, y1));
+                }
+
+                float fill = Sat(.34f + .47f * shelter + .19f * reach[j] - .13f * nose);
+                float strength = shelf ? Sat((.32f + .82f * reach[j]) *
+                    Ease(.09f, .94f, d2 - d1)) : 0;
+
+                // n is a contact. d,y are effective run and relative elevation, m.
+                // g,ribbon are channel and ledge fractions. depth is joint depth, m.
+                void Put(Node n, float d, float y, float g, float ribbon, float depth)
+                {
+                    V point = s.At(d, s.Base + y);
+                    SetSample(n, point, Mark(point, q, fill, 0, region + 7850), true);
+                    n.Height = Sat(y / h);
+                    n.Shade = shelter;
+                    n.Nose = nose;
+                    n.Region = region;
+                    n.Wall = true;
+                    n.Gully = g;
+                    n.Ribbon = ribbon;
+                    n.JointDepth = depth;
+                    n.Halo = g > .45f || ribbon > .47f ? 0 : 20;
+                    n.Dock = dock;
+                }
+
+                for (int m = 1; m < 2 * stride - 1; m++)
+                    p.Rows[row + m] = foot;
+
+                int lipRow = row + 2 * stride - 1;
+                int topRow = row + 2 * stride;
+                Node lipNode = p.Rows[lipRow];
+                Node topNode = p.Rows[topRow];
+                if (shelf)
+                {
+                    float ragged = .13f * Field(q / 5.1f, region + 7851 + k);
+                    Put(lipNode, d1, y1, middle, Sat(strength + ragged), crackMid);
+                    Put(topNode, d2, y2, gully[j + 1],
+                        Sat(strength + .16f * Field(q / 7.3f, region + 7852 + k)),
+                        fracture[j + 1]);
+
+                    float overhang = Ease(.8f, 3.7f, d2 - d1) * (1 - middle);
+                    foot.Under = Max(foot.Under, overhang);
+                }
+                else
+                {
+                    Put(topNode, d2, y2, gully[j + 1], 0, fracture[j + 1]);
+                    p.Rows[lipRow] = topNode;
+                }
+
+                for (int m = 0; m < stride; m++)
+                {
+                    p.Face[k + m] = (y1 - y0) / stride;
+                    p.Cover[k + m] = fill;
+                }
+            }
+
+            float backY = island ? 108.6f + 1.15f * Field(q / 138, region + 4570)
+                                 : s.Top;
+            Node rear = p.Rows[WallHead(p) + 1];
+            SetSample(rear, s.Back + Y * backY, 2.8f, true);
+            rear.Region = region;
+            rear.Height = 1;
+            rear.Shade = shelter;
+            p.S.Top = backY;
+        }
+
+        // p is a measured profile. cuts supplies drainage. far selects survey.
+        // Keep the fractured plans on the original ordered guide rays.
+        static void ShapeRockFront(Profile p, Drain[] cuts, bool far)
+        {
+            int root = WallToe(p), head = WallHead(p);
+            Station s = p.S;
+            V ray = s.Back - s.Heel;
+            float norm = Max(.001f, ray.LengthSquared());
+            float prior = 0;
+            Node previous = p.Rows[root];
+            for (int j = root; j <= head; j++)
+            {
+                Node n = p.Rows[j];
+                if (j > root && ReferenceEquals(n, previous)) continue;
+                float d = V.Dot(n.Point - s.Heel, ray) * s.Run / norm;
+                if (j > root && d <= prior)
+                {
+                    d = Min(s.Run - .001f, prior + .001f);
+                    n.Point = s.At(d, n.Point.Y);
+                }
+                previous = n;
+                prior = d;
+            }
+        }
+
+        // p is a terminal or neighbouring profile. weight is the canonical fraction.
+        // cuts is the original mainland drainage network.
         void CommonEnd(Profile p, float weight, Drain[] cuts)
         {
             if (weight <= 0) return;
-
-            Station s = p.S;
             bool exact = weight >= .999999f;
-            int root = WallToe(p), head = WallHead(p);
-
-            // The northwestern mainland joint belongs to two different surveys.
-            // Give it one absolute geological coordinate and drainage network.
-            bool northwest = V.DistanceSquared(s.Back, P(0,980)) < .001f;
+            Station s = p.S;
             Station common = s;
             common.Fixed = true;
             common.Base = 1.82f;
             common.Dock = 0;
+            common.DockZone = 0;
+            common.Pitch = 0;
 
-            if (northwest)
+            if (V.DistanceSquared(s.Back, P(0,980)) < .001f)
             {
                 common.Region = 1301;
                 common.Along = 0;
@@ -1762,18 +2494,21 @@ namespace Minnow
                 common.Seed = 1301;
                 common.Drainage = 0;
                 common.Catchment = 34;
-                common.Channel = 0;
-                common.Incision = 0;
-                common.Bowl = 0;
+                common.Channel = common.Incision = common.Bowl = 0;
+                common.Top = 60;
                 cuts = Drainages(1, 1301, false);
             }
 
-            Profile model = MakeProfile(common, cuts, false);
+            Profile model = new Profile { S = common };
+            for (int j = 0; j <= FootRows + FanRows + 2 * Bands + 1; j++)
+                model.Rows.Add(Sample(common.Heel + Y * common.Base, common.Along, 1, true));
             CarveSection(model, cuts, 0, false, 0);
             ShapeRockFront(model, cuts, false);
 
-            // j is a foreshore row. point is its canonical position, world m.
-            // mark is its signed snow retention field.
+            int root = WallToe(p), head = WallHead(p);
+
+            // j is a foot row. point is its canonical position, m.
+            // mark is the canonical retention value.
             void Foot(int j, V point, float mark)
             {
                 Node n = p.Rows[j];
@@ -1789,726 +2524,101 @@ namespace Minnow
             Foot(5, V.Lerp(s.Edge, s.Heel, .69f) + Y * 1.48f, 1);
             Foot(6, s.Heel + Y * common.Base, 2);
 
-            for (int j = FootRows + 1; j <= head + 1; j++)
+            if (exact)
             {
-                Node n = p.Rows[j], m = model.Rows[j];
-                V point = exact ? m.Point : V.Lerp(n.Point, m.Point, weight);
-                float mark = exact ? m.Mark : Mix(n.Mark, m.Mark, weight);
-                SetSample(n, point, mark, true);
-                n.Gully = exact ? m.Gully : Mix(n.Gully, m.Gully, weight);
-                n.Ribbon = exact ? m.Ribbon : Mix(n.Ribbon, m.Ribbon, weight);
+                for (int j = FootRows + 1; j <= head + 1; j++)
+                    p.Rows[j] = model.Rows[j];
+                p.S = model.S;
+                p.S.Base = common.Base;
+                p.S.Fixed = true;
+                p.FanHeight = model.FanHeight;
+                p.FanRun = model.FanRun;
+            }
+            else
+            {
+                Node[] old = p.Rows.ToArray();
+                for (int j = FootRows + 1; j <= head + 1; j++)
+                {
+                    Node a = old[j], b = model.Rows[j];
+                    if (j > FootRows + 1 && ReferenceEquals(a, old[j - 1]) &&
+                        ReferenceEquals(b, model.Rows[j - 1]))
+                    {
+                        p.Rows[j] = p.Rows[j - 1];
+                        continue;
+                    }
+
+                    Node n = Sample(V.Lerp(a.Point, b.Point, weight), s.Along,
+                                    Mix(a.Mark, b.Mark, weight), true);
+                    n.Gully = Mix(a.Gully, b.Gully, weight);
+                    n.Ribbon = Mix(a.Ribbon, b.Ribbon, weight);
+                    n.Height = Mix(a.Height, b.Height, weight);
+                    n.Shade = Mix(a.Shade, b.Shade, weight);
+                    n.Nose = Mix(a.Nose, b.Nose, weight);
+                    n.Halo = Mix(a.Halo, b.Halo, weight);
+                    n.Debris = distant ? 0 : Mix(a.Debris, b.Debris, weight);
+                    n.Scar = Mix(a.Scar, b.Scar, weight);
+                    n.JointDepth = Mix(a.JointDepth, b.JointDepth, weight);
+                    n.Under = Mix(a.Under, b.Under, weight);
+                    n.Fan = Mix(a.Fan, b.Fan, weight);
+                    n.Wash = distant ? 0 : Mix(a.Wash, b.Wash, weight);
+                    n.Dock = Mix(a.Dock, b.Dock, weight);
+                    n.Wall = a.Wall || b.Wall;
+                    n.Region = s.Region;
+                    p.Rows[j] = n;
+                }
             }
 
+            p.FanStep = p.ToeStep = p.HeadStep = 1;
             for (int k = 0; k < Bands; k++)
             {
-                p.Face[k] = exact ? model.Face[k]
-                                  : Mix(p.Face[k], model.Face[k], weight);
-                p.Cover[k] = exact ? model.Cover[k]
-                                   : Mix(p.Cover[k], model.Cover[k], weight);
+                p.Face[k] = exact ? model.Face[k] : Mix(p.Face[k], model.Face[k], weight);
+                p.Cover[k] = exact ? model.Cover[k] : Mix(p.Cover[k], model.Cover[k], weight);
             }
-
             p.S.Crest = p.Rows[head].Point.Y;
             p.Full = true;
             if (!exact) return;
 
-            p.S.Base = common.Base;
-            p.S.Fixed = true;
-
-            // Record each shared edge independently of its adjoining triangle.
-            // The final geometric snow test still applies to both sides.
             for (int j = 0; j <= head + 1; j++)
             {
                 Node n = p.Rows[j];
+                if (j > 0 && ReferenceEquals(n, p.Rows[j - 1])) continue;
+                n.Canon = true;
                 n.Lower = n.Upper = n.Point.Y;
+                n.Wash = 0;
+                if (distant) n.Debris = 0;
                 if (j <= 3)
+                {
                     n.Joint = Wet;
+                    n.Mark = -2;
+                }
                 else if (j <= root || j == head + 1)
+                {
                     n.Joint = Snow;
+                    n.Mark = 2.8f;
+                }
                 else
                 {
-                    int relative = j - root - 1;
-                    int k = relative / 2;
-                    bool ledge = (relative & 1) != 0;
+                    int k = (j - root - 1) / 2;
                     Node previous = p.Rows[j - 1];
                     float horizontal = V.Distance(Flat(n.Point), Flat(previous.Point));
                     float rise = n.Point.Y - previous.Point.Y;
-                    bool support = horizontal > .001f && rise <= horizontal * 1.14f;
-                    bool snow = support && ((ledge && n.Ribbon > .045f) ||
-                                Min(n.Gully, previous.Gully) > .61f);
-                    n.Joint = snow ? Snow :
-                        k == 4 || k == 13 || Steps[k] >= 3.7f ||
-                        H(k, common.Region) < .19f ? Rock : Shale;
+                    float up = horizontal / Max(.0001f, Sqrt(horizontal * horizontal + rise * rise));
+                    string stone = Substrate(k, common.Region);
+                    float weather = -.16f + 1.01f * Ease(.48f, .93f, n.Height)
+                                  + .49f * n.Shade + .74f * n.Gully
+                                  + .29f * n.Ribbon + .12f * n.JointDepth
+                                  - .43f * n.Under;
+                    n.Mark = weather;
+                    bool shelf = up > .84f && n.Ribbon > .35f;
+                    bool chute = up > .84f && Min(n.Gully, previous.Gully) > .67f;
+                    n.Joint = shelf || chute ? Snow :
+                        Frost(stone, weather >= 1 ? 2 : weather >= 0 ? 1 : 0);
+                    if (n.Joint == Snow) n.Mark = 2.6f;
                 }
             }
         }
 
-        // Both resolutions use the same absolute geological contacts.
-
-        // Crest relief is now part of the carved distance field.
-
-        // Snow eligibility is measured on the finished triangles.
-
-        // The drainage network excavates the individual bed contacts.
-
-        // Independent straight chute profiles have been removed.
-
-        // Branching valleys retain their geological steps.
-
-        // p is a measured coastal section. cuts supplies the drainage network.
-        // low is the strength of a promontory descending to the water.
-        // All twelve fan intervals reach the actual rock contact.
-        // Buried geological contacts share that contact until they emerge.
-        void CarveSection(Profile p, Drain[] cuts, float low,
-                          bool distant, float ledgeClimate)
-        {
-            Station s = p.S;
-            float q = s.Along;
-            float north = s.Edge.Z + 396;
-            int region = s.Region;
-            int stride = distant ? 2 : 1;
-            int count = Bands / stride;
-            int root = WallToe(p);
-            float run = s.Run;
-            bool harbour = HarbourStation(s);
-            bool island = region == 7109;
-            float saddle = harbour ? PierSaddle(north) : 0;
-            float dock = harbour ? Ease(254, 275, north) *
-                                   (1 - Ease(360, 385, north)) : 0;
-            float climate = ledgeClimate;
-
-            float projection = Promontory(cuts, q, .37f, distant,
-                                          out float nose, out float spur);
-            float corner = CornerProjection(s, .37f);
-            projection = Max(projection, corner);
-            nose = Max(nose, Sat(corner / 21));
-
-            float cone = ConeHead(s, cuts);
-            float bay = Sat((1 - nose) * (.64f + .36f * cone));
-
-            float summitProjection = Promontory(cuts, q, 1, distant,
-                                                 out float summitNose, out _);
-            summitProjection = Max(summitProjection, CornerProjection(s, 1));
-
-            float lowerProjection = Max(CornerProjection(s, 0),
-                Promontory(cuts, q, 0, distant, out _, out _));
-
-            float flank = Abs(
-                Promontory(cuts, q + 2, .45f, distant, out _, out _) -
-                Promontory(cuts, q - 2, .45f, distant, out _, out _)) * .25f;
-            flank = Ease(.40f, 1.72f, flank);
-
-            Channel(cuts, q, 1, Bands - 1, out _, out float notch, out _, out _);
-
-            float exposure = distant ? CoastExposure(q, cuts[0].Seed) : 1;
-            float skyline = s.Top + 1.35f + 4.6f * nose + 3.1f * summitNose
-                          + .21f * spur - 2.2f * bay - .78f * notch;
-            skyline += 1.62f * Field(q / 71, region + 4501)
-                     + .63f * Field(q / (distant ? 29 : 14), region + 4502);
-
-            if (distant)
-                skyline += 5.2f * Field(q / 171, region + 4820)
-                         + 2.7f * Field(q / 74, region + 4821)
-                         - 3.2f * (1 - exposure);
-
-            float broken = Ease(.42f, .86f, nose) *
-                           (1 - Ease(.18f, .52f, summitNose));
-            skyline -= broken * (3.3f + 3.7f *
-                (.5f + .5f * Field(q / 27, region + 4822)));
-
-            if (island)
-                skyline = 107.6f + 4.2f * nose + 1.8f * summitNose
-                        - 1.9f * bay + 2.6f * Field(q / 145, region + 4503)
-                        - .54f * notch - 2.5f * broken;
-
-            if (harbour)
-                skyline = Max(Mix(94, 70, saddle),
-                          Min(Mix(114.5f, 79.5f, saddle), skyline));
-            else
-                skyline = Max(26, Min(119, skyline));
-
-            float h = skyline - s.Base;
-            float crown = Min(.12f * run, Max(2.8f, run * .047f));
-            float room = Max(.5f, run - crown);
-
-            float ratio = Mix(.147f, .456f, bay)
-                        + .092f * cone * (1 - .57f * nose)
-                        + .018f * Field(q / 36, region + 4504)
-                        + .021f * climate;
-            ratio = Max(.105f, Min(.565f, ratio));
-
-            float fanH = h * ratio;
-            fanH = Mix(fanH, Min(fanH, 19.4f - s.Base), dock);
-            fanH = Mix(fanH, Min(fanH, 2.8f + 1.6f * H(region, 4505)), low);
-            fanH = Max(.48f, Min(fanH, Min(.57f * h, room * .55f)));
-
-            if (dock > .999f)
-                fanH = Max(fanH, 13.2f - s.Base);
-
-            float wallH = h - fanH;
-            float floorInfluence = Channel(cuts, q, 0, 0, out _, out _, out _, out _);
-
-            float fanGrade = .846f + .019f * Field(q / 86, region + 4506);
-            fanGrade += .060f * floorInfluence;
-            float fanRun = fanH / fanGrade;
-            float wallMinimum = Min(wallH * .475f, room * .55f);
-            fanRun = Min(fanRun, Max(.2f, room - wallMinimum));
-            fanRun = Max(.15f, fanRun);
-
-            float nominal = room - Min(4.8f, room * .048f)
-                          - Min(room * .33f, summitProjection * .72f);
-            float headD = Max(fanRun + .47f * wallH, nominal);
-            headD = Min(headD, fanRun + .695f * wallH);
-            headD = Min(room, headD);
-
-            float available = Max(.01f, headD - fanRun);
-            float dip = BeddingDip(q, region) + .42f * BeddingFault(cuts, q);
-            float[] level = new float[count + 1];
-            float[] ledge = new float[count];
-            float[] apron = new float[count];
-            float[] ribbon = new float[count];
-            float[] desired = new float[count + 1];
-            float[] distance = new float[count + 1];
-            float[] minimum = new float[count + 1];
-            float[] core = new float[count + 1];
-            float[] channelRun = new float[count + 1];
-
-            level[0] = fanH;
-            float spacing = 103f / count;
-            float spacingMin = Max(.15f, Min(.35f * spacing,
-                                      (h - 1) / (count * 1.85f)));
-
-            // Preserve absolute contact elevations across differently buried
-            // sections. The top of each major flow has extra vertical room.
-            for (int j = 1; j < count; j++)
-            {
-                int k = (j - 1) * stride;
-                float t = (float)j / count;
-                float drift = distant
-                    ? .63f * Field(q / 71, region + 4510 + k)
-                    : .39f * ContactDrift(q, k, region);
-                float offset = (distant ? 1.19f : .52f) * R(k, region + 4511);
-
-                if (MajorTerrace(k)) offset += distant ? 1.34f : .91f;
-                if (MajorTerrace(k + stride)) offset -= distant ? .76f : .62f;
-
-                float y = 5.4f + j * spacing - s.Base + dip + drift + offset
-                        + (h - (108.4f - s.Base)) * Pow(t, 4.7f);
-                y = Min(y, h - (count - j) * spacingMin);
-                y = Max(fanH, y);
-
-                if (y - level[j - 1] < .29f)
-                    y = level[j - 1];
-
-                level[j] = Max(level[j - 1], y);
-            }
-            level[count] = h;
-
-            // Cone relief is continuous from the bank to the actual fan head.
-            // The D coordinates remain regularly spaced along each section.
-            for (int j = 1; j <= FanRows; j++)
-            {
-                float t = (float)j / FanRows;
-                float relief = TalusRelief(s, cuts, t, distant);
-                float scale = Min(1, fanH / 18);
-                float y = s.Base + fanH * t + scale * relief;
-                float bound = .31f * fanH / FanRows;
-                y = Max(s.Base + fanH * t - bound,
-                    Min(s.Base + fanH * t + bound, y));
-                if (j == FanRows) y = s.Base + fanH;
-
-                Node n = p.Rows[FootRows + j];
-                float mark = 2;
-                SetSample(n, s.At(fanRun * t, y), mark, true);
-                n.Gully = j == FanRows ? floorInfluence : 0;
-            }
-
-            float ledgeTotal = 0, snowRise = 0;
-            float terraceTotal = 0, ordinaryTotal = 0;
-            core[0] = floorInfluence;
-            channelRun[0] = fanRun;
-
-            for (int j = 0; j < count; j++)
-            {
-                int k = j * stride;
-                float rise = level[j + 1] - level[j];
-                float t = Sat((level[j + 1] - fanH) / Max(.01f, wallH));
-                float bed = Channel(cuts, q, t, k, out float cut,
-                                    out _, out _, out _);
-
-                float quiet = distant ? .30f + .70f * exposure : 1;
-                core[j + 1] = bed * quiet;
-
-                // A continuous gully floor spends its run first on the lower
-                // two thirds. Its head becomes progressively steeper.
-                float lower = Min(t, .667f);
-                float upper = Max(0, t - .667f);
-                float travel = wallH * (1.095f * lower + .32f * upper);
-                float bankRun = fanRun + travel;
-                float remaining = wallH * (1 - t) * .062f;
-                channelRun[j + 1] = Min(room - remaining, bankRun);
-
-                if (rise <= .001f) continue;
-
-                float force = LedgeStrength(q, k, region, distant);
-                bool terrace = MajorTerrace(k);
-                float reach = terrace ? TerraceReach(q, k, region) : 0;
-                float taper = Sat(force / .36f);
-                float size = Mix(.94f, 2.31f, bay) + .35f * cone;
-                size *= distant ? 1.61f : 1;
-                size *= 1 - .24f * flank;
-                size *= 1 + .32f * climate;
-                size *= force;
-
-                if (terrace)
-                {
-                    float bold = 3.1f + 4.8f *
-                        (.5f + .5f * Field(q / (distant ? 81 : 39),
-                                             region + 4830 + k));
-                    size = Max(size, bold * reach * (1 + .17f * climate));
-                }
-
-                size *= 1 - .36f * core[j + 1];
-                if (dock > 0) size *= 1 - .27f * dock;
-
-                float grade = terrace ? .52f + .16f * H(k, region + 4831)
-                                      : .70f + .14f * H(k, region + 4832);
-                grade *= 1 - .23f * flank;
-                grade *= 1 - .12f * nose;
-
-                float rockMin = Min(rise * .52f, distant ? 2.35f : 1.32f);
-                float w = Min(terrace ? 8 : 5.3f,
-                              Min(size, (rise - rockMin) / Max(.25f, grade)));
-
-                ledge[j] = Max(0, w);
-                apron[j] = ledge[j] * grade;
-                ribbon[j] = Max(taper, reach);
-
-                float cost = ledge[j] - .105f * apron[j];
-                if (terrace) terraceTotal += cost;
-                else ordinaryTotal += cost;
-            }
-
-            // Reserve the bold terraces before distributing the smaller ledges.
-            float capacity = Max(0, available - .105f * wallH);
-            float terraceScale = Min(1, capacity * .71f /
-                                          Max(.001f, terraceTotal));
-            float ordinaryScale = Min(1, Max(0, capacity -
-                terraceTotal * terraceScale) / Max(.001f, ordinaryTotal));
-
-            if (ordinaryScale >= .999f)
-                terraceScale = Min(1, Max(0, capacity - ordinaryTotal) /
-                                          Max(.001f, terraceTotal));
-
-            for (int j = 0; j < count; j++)
-            {
-                float scale = MajorTerrace(j * stride) ? terraceScale : ordinaryScale;
-                ledge[j] *= scale;
-                apron[j] *= scale;
-                ledgeTotal += ledge[j];
-                snowRise += apron[j];
-            }
-
-            float rockSlope = Max(.045f, (available - ledgeTotal) /
-                                          Max(.01f, wallH - snowRise));
-            float walked = fanRun;
-            desired[0] = distance[0] = fanRun;
-
-            for (int j = 0; j < count; j++)
-            {
-                int k = j * stride;
-                float rise = level[j + 1] - level[j];
-                if (rise <= .001f)
-                {
-                    desired[j + 1] = desired[j];
-                    minimum[j + 1] = minimum[j];
-                    continue;
-                }
-
-                float t = Sat((level[j + 1] - fanH) / Max(.01f, wallH));
-                walked += (rise - apron[j]) * rockSlope + ledge[j];
-
-                float shape = Promontory(cuts, q, t, distant, out _, out _);
-                shape = Max(shape, CornerProjection(s, t));
-                float reference = Mix(lowerProjection, summitProjection, t);
-                float carving = .76f * (reference - shape) * Sin(PI * t);
-
-                float rough = (.17f + .39f * H(k, region + 4550))
-                    * Field(q / (distant ? 15 : 3.6f + 2.8f *
-                        H(k, region + 4551)), region + 4560 + k);
-
-                Channel(cuts, q, t, k, out float cut, out _, out _, out _);
-                float fade = distant ? .22f + .78f * exposure : 1;
-                float bankCut = cut * fade * Ease(0, .22f, t);
-                float natural = walked + carving + rough * Sin(PI * t)
-                              + bankCut * (.67f - .42f * core[j + 1]);
-                float floor = channelRun[j + 1];
-                float blend = Ease(.13f, .86f, core[j + 1]);
-
-                desired[j + 1] = Mix(natural, floor, blend);
-
-                float support = .049f * rise + .63f * ledge[j];
-                float floorSupport = Min(rise * 1.035f,
-                    Max(0, channelRun[j + 1] - channelRun[j]));
-                float floorWeight = Min(core[j], core[j + 1]);
-                support = Max(support, floorSupport *
-                              Ease(.58f, .96f, floorWeight));
-                minimum[j + 1] = minimum[j] + support;
-            }
-
-            // A projected monotone residual retains positive advance after
-            // every tier setback, lateral incision and individual ledge.
-            float budget = Max(.01f, room - fanRun);
-            float baseAdvance = .045f * wallH;
-            float excess = Max(.001f, minimum[count] - baseAdvance);
-            float squeeze = Min(1, Max(0, budget - baseAdvance) / excess);
-
-            for (int j = 1; j <= count; j++)
-            {
-                float basePart = .045f * (level[j] - fanH);
-                minimum[j] = basePart + (minimum[j] - basePart) * squeeze;
-            }
-
-            float endD = Min(room, Max(fanRun + minimum[count],
-                                        desired[count]));
-            float maximum = Max(0, endD - fanRun - minimum[count]);
-            float residual = 0;
-
-            for (int j = 1; j <= count; j++)
-            {
-                float value = desired[j] - fanRun - minimum[j];
-                residual = Max(residual, Min(maximum, value));
-                distance[j] = fanRun + minimum[j] + residual;
-            }
-
-            float reverse = maximum;
-            for (int j = count - 1; j > 0; j--)
-            {
-                float value = desired[j] - fanRun - minimum[j];
-                reverse = Min(reverse, Max(0, value));
-                distance[j] = Mix(distance[j], fanRun + minimum[j] + reverse, .50f);
-            }
-            distance[count] = endD;
-
-            for (int j = 0; j < count; j++)
-            {
-                int k = j * stride;
-                int row = root + 2 * k;
-                float y0 = level[j], y2 = level[j + 1];
-                float d0 = distance[j], d2 = distance[j + 1];
-                float rise = y2 - y0;
-
-                if (rise <= .001f)
-                {
-                    Node foot = p.Rows[row];
-                    for (int m = 1; m <= 2 * stride; m++)
-                    {
-                        Node n = p.Rows[row + m];
-                        SetSample(n, foot.Point, 2, true);
-                        n.Gully = foot.Gully;
-                        n.Ribbon = 1;
-                    }
-                    for (int m = 0; m < stride; m++)
-                    {
-                        p.Face[k + m] = 0;
-                        p.Cover[k + m] = 1;
-                    }
-                    continue;
-                }
-
-                float t0 = (y0 - fanH) / Max(.01f, wallH);
-                float t2 = (y2 - fanH) / Max(.01f, wallH);
-                float centre = Channel(cuts, q, (t0 + t2) * .5f, k,
-                                       out _, out _, out _, out _);
-                if (distant) centre *= .30f + .70f * exposure;
-                float floor = Ease(.19f, .86f, centre);
-
-                float snowH = Max(.018f * rise, Min(.86f * rise, apron[j]));
-                float y1 = Mix(y2 - snowH, (y0 + y2) * .5f, floor);
-                float width = d2 - d0;
-                float ledgeWidth = Max(.012f * width, ledge[j]);
-                float d1 = Mix(d2 - ledgeWidth, (d0 + d2) * .5f, floor);
-
-                d1 = Max(d0 + .043f * (y1 - y0),
-                     Min(d2 - .043f * (y2 - y1), d1));
-
-                V a = p.Rows[row].Point;
-                V b = s.At(d1, s.Base + y1);
-                V c = s.At(d2, s.Base + y2);
-
-                float fill = Sat(.44f + .30f * bay + .26f * ribbon[j]
-                               - .15f * flank - .12f * nose);
-                float mark = Mark(b, q, fill, d2 - d1, region + 97 * k);
-                float edge = Mark(c, q, fill + .09f, d2 - d1,
-                                  region + 97 * k + 37);
-
-                if (dock > .999f)
-                {
-                    if (b.Y > 20) mark -= .12f;
-                    if (c.Y > 20) edge -= .12f;
-                }
-
-                float retained = ribbon[j] * 1.54f - .16f;
-                retained += .21f * bay + .075f * climate;
-                retained -= .045f * flank;
-
-                // n is a bed sample. point is its carved position, world m.
-                // v is its retention field. g is drainage-floor coverage.
-                void Put(Node n, V point, float v, float g)
-                {
-                    SetSample(n, point, v, true);
-                    n.Gully = g;
-                    n.Ribbon = retained;
-                }
-
-                if (stride == 1)
-                {
-                    Put(p.Rows[row + 1], b, mark, centre);
-                    Put(p.Rows[row + 2], c, edge, core[j + 1]);
-                }
-                else
-                {
-                    Put(p.Rows[row + 1], V.Lerp(a, b, .5f), mark,
-                        Mix(core[j], centre, .5f));
-                    Put(p.Rows[row + 2], b, mark, centre);
-                    Put(p.Rows[row + 3], V.Lerp(b, c, .5f), edge,
-                        Mix(centre, core[j + 1], .5f));
-                    Put(p.Rows[row + 4], c, edge, core[j + 1]);
-                }
-
-                for (int m = 0; m < stride; m++)
-                {
-                    p.Cover[k + m] = fill;
-                    p.Face[k + m] = (y1 - y0) / stride;
-                }
-            }
-
-            // Mainland bank elevations remain affine along each original guide.
-            // The island shoulder rises towards the continuous snow plateau.
-            float backY = island ? 108.6f + 1.15f *
-                Field(q / 138, region + 4570) : s.Top;
-
-            SetSample(p.Rows[WallHead(p) + 1], s.Back + Y * backY, 2, true);
-            p.S.Crest = skyline;
-        }
-
-        // s is a measured northern mainland section.
-        // Positive values excavate bays, negative values advance headlands, m.
-        static float NorthernCarving(Station s)
-        {
-            if (s.Region != 4103) return 0;
-            float q = s.Along;
-
-            // at is chainage, m. left,right are the unequal half-widths, m.
-            float Basin(float at, float left, float right)
-            {
-                float x = q - at;
-                float u = Abs(x) / (x < 0 ? left : right);
-                return 1 - Ease(.12f, 1, u);
-            }
-
-            float bays = 6 * Basin(706, 144, 113)
-                       + 9 * Basin(1853, 152, 129);
-            float noses = 27 * Basin(347, 106, 83)
-                        + 32 * Basin(1518, 94, 121);
-            return bays - noses;
-        }
-
-        // p is the originally carved profile. cuts supplies the valley spacing.
-        // far selects the bed spacing used to build this particular profile.
-        // Redistribute existing horizontal run between rock faces and terraces.
-        // Every adjustment remains on the original heel-to-back ray.
-        static void ShapeRockFront(Profile p, Drain[] cuts, bool far)
-        {
-            Station s = p.S;
-            int root = WallToe(p), head = WallHead(p);
-            int stride = far ? 2 : 1;
-            int intervals = (head - root) / stride;
-            float q = s.Along;
-            V ray = s.Back - s.Heel;
-            float length2 = ray.LengthSquared();
-            if (length2 < .01f) return;
-
-            // n is an existing shared sample. Result is effective inland run, m.
-            float Position(Node n) =>
-                V.Dot(n.Point - s.Heel, ray) * s.Run / length2;
-
-            float d0 = Position(p.Rows[root]);
-            float oldEnd = Position(p.Rows[head]);
-            float height = p.Rows[head].Point.Y - p.Rows[root].Point.Y;
-            if (height <= 2 || oldEnd <= d0 + .5f) return;
-
-            float front = Promontory(cuts, q, .37f, far,
-                                     out float mass, out float spur);
-            float corner = CornerProjection(s, .37f);
-            mass = Max(mass, Sat(corner / 22));
-            float nose = Ease(.24f, .79f, mass);
-            float cornerWeight = Ease(3, 20, corner);
-            float north = NorthernCarving(s);
-
-            if (nose < .001f && Abs(north) < .01f &&
-                cornerWeight < .001f) return;
-
-            float[] original = new float[intervals + 1];
-            float[] advance = new float[intervals + 1];
-            float[] reserve = new float[intervals + 1];
-            float[] priority = new float[intervals + 1];
-
-            original[0] = d0;
-            float mandatory = 0, requested = 0, ordinary = 0;
-            float peak = Max(front, corner);
-
-            for (int j = 1; j <= intervals; j++)
-            {
-                int row = root + j * stride;
-                Node a = p.Rows[row - stride], b = p.Rows[row];
-                original[j] = Position(b);
-                float rise = Max(0, b.Point.Y - a.Point.Y);
-                float width = Max(0, original[j] - original[j - 1]);
-                if (rise < .0001f && width < .0001f) continue;
-
-                float t = Sat((b.Point.Y - p.Rows[root].Point.Y) / height);
-                float floor = Max(a.Gully, b.Gully);
-                float protect = Ease(.15f, .70f, floor);
-                float minimum = Max(.047f * rise, .0007f);
-                minimum = Max(minimum, width * protect);
-
-                int k = ((j - 1) / 2) * stride;
-                bool apron = (j & 1) == 0;
-                bool main = k == 14 || k == 18;
-                float force = 0;
-
-                if (apron && main && rise > .08f)
-                {
-                    int seed = s.Region + 239 * k;
-                    float cut = .5f + .5f * Field(q / 29, seed + 4950);
-                    float broken = .46f + .54f *
-                        Ease(.13f, .62f, cut);
-                    float depth = 4.2f + 3.6f *
-                        (.5f + .5f * Field(q / 41, seed + 4951));
-                    float physical = depth * s.Run / Sqrt(length2);
-                    force = nose * broken * (1 - protect);
-                    float target = Max(width, physical);
-                    priority[j] = Max(0, Mix(width, target, force) - minimum);
-                    requested += priority[j];
-
-                    b.Ribbon = Max(b.Ribbon, force * 1.4f - .08f);
-                    a.Ribbon = Max(a.Ribbon, force * 1.4f - .08f);
-                }
-
-                reserve[j] = minimum;
-                mandatory += minimum;
-
-                float free = Max(0, width - minimum);
-                if (priority[j] <= 0)
-                {
-                    float local = Max(CornerProjection(s, t),
-                        Promontory(cuts, q, t, far, out _, out _));
-                    float change = (peak - local) * .024f;
-                    float factor = 1 + nose * Max(-.33f, Min(.51f, change));
-                    advance[j] = free * factor;
-                    ordinary += advance[j];
-                }
-            }
-
-            float retreat = Min(8.5f, .31f * peak) * nose;
-            float end = oldEnd - retreat + north;
-            float lower = d0 + Max(mandatory, height * .40f);
-            float upper = s.Run - Max(1.9f, .031f * s.Run);
-            if (upper <= d0 + mandatory + .05f) return;
-
-            end = Max(Min(lower, upper), Min(upper, end));
-            float budget = Max(0, end - d0 - mandatory);
-            float mainScale = Min(1, budget * .69f / Max(.001f, requested));
-            float balance = Max(0, budget - requested * mainScale);
-
-            if (ordinary < .0001f)
-            {
-                if (requested < .0001f) return;
-                mainScale = budget / requested;
-                balance = 0;
-            }
-
-            float walked = d0;
-            for (int j = 1; j <= intervals; j++)
-            {
-                int row = root + j * stride;
-                Node n = p.Rows[row];
-                float delta = reserve[j] + priority[j] * mainScale
-                            + advance[j] * balance / Max(.0001f, ordinary);
-                walked += delta;
-                if (j == intervals) walked = end;
-                float y = n.Point.Y;
-                n.Point = s.At(walked, y);
-
-                if (stride == 2)
-                {
-                    Node previous = p.Rows[row - 2];
-                    Node middle = p.Rows[row - 1];
-                    middle.Point = V.Lerp(previous.Point, n.Point, .5f);
-                    middle.Home = middle.Point.Y;
-                }
-            }
-        }
-
-        // profiles is a completed reach. count excludes a repeated island end.
-        // Lower narrow peaks using an unchanged copy of the original skyline.
-        // Wider shoulders and the bottoms of the notches retain their heights.
-        static void TrimRockHorns(List<Profile> profiles, int count, bool loop)
-        {
-            if (count < 3) return;
-            float[] crest = new float[count];
-            for (int i = 0; i < count; i++)
-                crest[i] = profiles[i].Rows[WallHead(profiles[i])].Point.Y;
-
-            for (int i = 0; i < count; i++)
-            {
-                Profile p = profiles[i];
-                if (p.S.Fixed) continue;
-
-                int l = i, r = i;
-                float left = 0, right = 0;
-
-                while (left < 2.15f)
-                {
-                    int j = l > 0 ? l - 1 : loop ? count - 1 : l;
-                    if (j == l || j == i) break;
-                    left += V.Distance(profiles[l].S.Edge, profiles[j].S.Edge);
-                    l = j;
-                }
-
-                while (right < 2.15f)
-                {
-                    int j = r + 1 < count ? r + 1 : loop ? 0 : r;
-                    if (j == r || j == i) break;
-                    right += V.Distance(profiles[r].S.Edge, profiles[j].S.Edge);
-                    r = j;
-                }
-
-                if (l == i || r == i || left > 5 || right > 5) continue;
-
-                float shoulder = Max(crest[l], crest[r]);
-                float reduction = Max(0, crest[i] - shoulder - 1.46f);
-                if (reduction < .001f) continue;
-
-                int root = WallToe(p), head = WallHead(p);
-                float top = crest[i];
-                float bottom = p.Rows[root].Point.Y;
-                float thickness = Min(19, Max(1, top - bottom));
-                reduction = Min(reduction, thickness * .49f);
-
-                for (int j = root + 1; j <= head; j++)
-                {
-                    Node n = p.Rows[j];
-                    float t = Sat((n.Point.Y - (top - thickness)) / thickness);
-                    n.Point.Y -= reduction * t;
-                    n.Home = n.Point.Y;
-                }
-                p.S.Crest = p.Rows[head].Point.Y;
-            }
-        }
-
-        // a,b are neighbouring sections. A buried contact may terminate
-        // on one side of a span. Its surviving triangle must face upwards.
+        // a,b are adjacent sections. Result checks the available plan diagonals.
         static bool OrderedStrip(Profile a, Profile b)
         {
             int last = WallHead(a) + 1;
@@ -2516,189 +2626,74 @@ namespace Minnow
             {
                 V p = a.Rows[j].Point, q = b.Rows[j].Point;
                 V r = b.Rows[j + 1].Point, s = a.Rows[j + 1].Point;
-                bool left = p == s;
-                bool right = q == r;
+                bool left = p == s, right = q == r;
                 if (left && right) continue;
                 if (left)
                 {
-                    if (Plan(p, q, r) <= .00000001) return false;
-                    continue;
+                    if (Plan(p, q, r) <= 1e-8) return false;
                 }
-                if (right)
+                else if (right)
                 {
-                    if (Plan(p, q, s) <= .00000001) return false;
-                    continue;
+                    if (Plan(p, q, s) <= 1e-8) return false;
                 }
-
-                double ac = Math.Min(Plan(p, q, r), Plan(p, r, s));
-                double bd = Math.Min(Plan(p, q, s), Plan(q, r, s));
-                if (Math.Max(ac, bd) <= .00000001) return false;
+                else
+                {
+                    double ac = Math.Min(Plan(p, q, r), Plan(p, r, s));
+                    double bd = Math.Min(Plan(p, q, s), Plan(q, r, s));
+                    if (Math.Max(ac, bd) <= 1e-8) return false;
+                }
             }
             return true;
         }
 
-        // profiles is one connected coast. loop selects the closed island.
-        // The middle of each ray follows a 42 m moving average of the guides.
-        // The heel, actual rear bank and common end remain untouched.
+        // profiles is a connected coast. loop selects a cyclic island.
+        // Consolidate coincident contacts without averaging the fractured plans.
         static void RoundCoast(List<Profile> profiles, bool loop)
         {
             int count = profiles.Count - (loop ? 1 : 0);
-            if (count < 3) return;
-
-            int last = WallHead(profiles[0]);
-            V[][] original = new V[count][];
-            V[] shift = new V[count];
-            float[] amount = new float[count];
-            float length = profiles[count - 1].S.Along;
-            if (loop)
-                length += V.Distance(profiles[count - 1].S.Edge,
-                                     profiles[0].S.Edge);
-
             for (int i = 0; i < count; i++)
             {
                 Profile p = profiles[i];
-                original[i] = new V[last + 1];
-                for (int j = FootRows; j <= last; j++)
-                    original[i][j] = p.Rows[j].Point;
                 if (p.S.Fixed) continue;
-
-                V centre = V.Lerp(p.S.Heel, p.S.Back, .5f);
-                V sum = V.Zero;
-                float weight = 0;
-
-                for (int j = 0; j < count; j++)
+                int head = WallHead(p);
+                for (int j = FootRows + 1; j <= head; j++)
                 {
-                    Station s = profiles[j].S;
-                    float d = Abs(s.Along - p.S.Along);
-                    if (loop) d = Min(d, length - d);
-                    if (d >= 43) continue;
-
-                    int before = j > 0 ? j - 1 : loop ? count - 1 : j;
-                    int after = j + 1 < count ? j + 1 : loop ? 0 : j;
-                    float ds = .5f * (V.Distance(s.Edge, profiles[before].S.Edge)
-                                    + V.Distance(s.Edge, profiles[after].S.Edge));
-                    float w = (1 - Ease(0, 43, d)) * Max(.01f, ds);
-                    sum += V.Lerp(s.Heel, s.Back, .5f) * w;
-                    weight += w;
-                }
-
-                if (weight <= .001f) continue;
-                V offset = sum / weight - centre;
-                V axis = Unit(p.S.Back - p.S.Heel, -X);
-                offset -= axis * V.Dot(offset, axis);
-                float magnitude = offset.Length();
-                if (magnitude > 10) offset *= 10 / magnitude;
-                shift[i] = offset;
-                amount[i] = .91f;
-            }
-
-            // i is a profile index. Its transverse correction vanishes at
-            // both ends of the ray and preserves its projected distance D.
-            void Apply(int i)
-            {
-                Profile p = profiles[i];
-                V ray = p.S.Back - p.S.Heel;
-                float denominator = Max(.001f, ray.LengthSquared());
-                int land = p.S.Region == 4103 ? 1 : p.S.Region == 7109 ? 2 : 0;
-                for (int j = FootRows + 1; j <= last; j++)
-                {
-                    V point = original[i][j];
-                    float t = Sat(V.Dot(point - p.S.Heel, ray) / denominator);
-                    float w = 4 * t * (1 - t);
-                    V trial = point + shift[i] * (amount[i] * w);
-                    if (amount[i] > 0 && !Inside(trial, land, .002f))
-                    {
-                        amount[i] = 0;
-                        for (int k = FootRows + 1; k <= last; k++)
-                            p.Rows[k].Point = original[i][k];
-                        return;
-                    }
-                    p.Rows[j].Point = trial;
+                    Node a = p.Rows[j - 1], b = p.Rows[j];
+                    if (!ReferenceEquals(a, b) && a.Point == b.Point) p.Rows[j] = a;
                 }
             }
-
-            for (int i = 0; i < count; i++) Apply(i);
-
-            for (int pass = 0; pass < 12; pass++)
-            {
-                bool[] reduce = new bool[count];
-                bool changed = false;
-                int spans = loop ? count : count - 1;
-                for (int i = 0; i < spans; i++)
-                {
-                    int j = (i + 1) % count;
-                    if (OrderedStrip(profiles[i], profiles[j])) continue;
-                    if (amount[i] > 0) reduce[i] = true;
-                    if (amount[j] > 0) reduce[j] = true;
-                }
-                for (int i = 0; i < count; i++)
-                {
-                    if (!reduce[i]) continue;
-                    amount[i] = pass >= 7 ? 0 : amount[i] * .43f;
-                    Apply(i);
-                    changed = true;
-                }
-                if (!changed) break;
-            }
-
-            // The original straight guide strips provide the final fallback.
-            bool retry;
-            do
-            {
-                retry = false;
-                int spans = loop ? count : count - 1;
-                for (int i = 0; i < spans; i++)
-                {
-                    int j = (i + 1) % count;
-                    if (OrderedStrip(profiles[i], profiles[j])) continue;
-                    if (amount[i] == 0 && amount[j] == 0) continue;
-                    amount[i] = amount[j] = 0;
-                    Apply(i);
-                    Apply(j);
-                    retry = true;
-                }
-            }
-            while (retry);
         }
 
-        // p is a completed section. Consolidate wholly buried bed contacts.
-        // Each remaining sample has a bounded elevation interval with a strict
-        // positive separation from both its uphill and downhill neighbours.
+        // p is a completed section. Record bounded vertical fitting intervals.
         static void PrepareTalus(Profile p)
         {
             int root = WallToe(p), head = WallHead(p);
-            if (p.S.Fixed) return;
-
             for (int j = root + 1; j <= head; j++)
             {
                 Node a = p.Rows[j - 1], b = p.Rows[j];
-                if (a.Point == b.Point)
-                    p.Rows[j] = a;
+                if (a.Point == b.Point) p.Rows[j] = a;
             }
+            if (p.S.Fixed) return;
 
             for (int j = FootRows + 1; j < head; j++)
             {
                 Node n = p.Rows[j];
                 if (ReferenceEquals(n, p.Rows[j - 1])) continue;
-                if (j > root && n.Gully < .32f) continue;
-
+                if (j > root && n.Gully < .39f && n.Ribbon < .39f) continue;
                 int k = j + 1;
                 while (k <= head && ReferenceEquals(n, p.Rows[k])) k++;
                 if (k > head) continue;
-
-                Node a = p.Rows[j - 1], b = p.Rows[k];
-                float below = Max(0, n.Point.Y - a.Point.Y);
-                float above = Max(0, b.Point.Y - n.Point.Y);
-                float travel = j <= root ? 1.35f : 1.6f;
-
-                n.Lower = n.Point.Y - Min(travel, .43f * below);
-                n.Upper = n.Point.Y + Min(travel, .43f * above);
+                float below = Max(0, n.Point.Y - p.Rows[j - 1].Point.Y);
+                float above = Max(0, p.Rows[k].Point.Y - n.Point.Y);
+                float travel = j <= root ? .29f : n.Gully > .42f ? .88f : .39f;
+                if (n.Debris > .2f) travel = .13f;
+                n.Lower = n.Point.Y - Min(travel, .34f * below);
+                n.Upper = n.Point.Y + Min(travel, .34f * above);
             }
         }
 
-        // f is a finished fan or drainage-floor triangle.
-        // grade is the required maximum rise per horizontal metre.
-        // Projection changes elevation only within the precomputed intervals.
+        // f is a fan or supported shelf triangle.
+        // grade is maximum permitted rise per horizontal metre.
         static float SettleTalus(Facet f, float grade)
         {
             Node a = f.A, b = f.B, c = f.C;
@@ -2710,16 +2705,15 @@ namespace Minnow
             double ax = (q.Z - r.Z) / det, az = (r.X - q.X) / det;
             double bx = (r.Z - p.Z) / det, bz = (p.X - r.X) / det;
             double cx = (p.Z - q.Z) / det, cz = (q.X - p.X) / det;
-
             double gx = bx * (q.Y - p.Y) + cx * (r.Y - p.Y);
             double gz = bz * (q.Y - p.Y) + cz * (r.Y - p.Y);
             double slope = Math.Sqrt(gx * gx + gz * gz);
             if (slope <= grade) return 0;
 
-            // n is a sample. d is the derivative of the slope at that sample.
+            // n is a fitted node. d is the derivative of grade with elevation.
             double Free(Node n, double d)
             {
-                if (n.Upper <= n.Lower) return 0;
+                if (n.Upper <= n.Lower || n.Canon) return 0;
                 if (d > 0 && n.Point.Y <= n.Lower + .00001f) return 0;
                 if (d < 0 && n.Point.Y >= n.Upper - .00001f) return 0;
                 return d;
@@ -2730,18 +2724,15 @@ namespace Minnow
             double dc = Free(c, (gx * cx + gz * cz) / slope);
             double norm = da * da + db * db + dc * dc;
             if (norm < 1e-14) return 0;
+            double move = .76 * (slope - grade) / norm;
+            double largest = Math.Max(Math.Abs(da), Math.Max(Math.Abs(db), Math.Abs(dc)));
+            move = Math.Min(move, .23 / Math.Max(.000001, largest));
 
-            double move = .81 * (slope - grade) / norm;
-            double largest = Math.Max(Math.Abs(da),
-                             Math.Max(Math.Abs(db), Math.Abs(dc)));
-            move = Math.Min(move, .32 / Math.Max(.000001, largest));
-
-            // n is a fitted sample. d is its gradient coefficient.
+            // n is a fitted node. d is its grade derivative.
             void Move(Node n, double d)
             {
-                if (d == 0) return;
-                n.Point.Y = Max(n.Lower, Min(n.Upper,
-                    n.Point.Y - (float)(move * d)));
+                if (d != 0)
+                    n.Point.Y = Max(n.Lower, Min(n.Upper, n.Point.Y - (float)(move * d)));
             }
 
             Move(a, da);
@@ -2750,51 +2741,198 @@ namespace Minnow
             return (float)(slope - grade);
         }
 
-        // Fit the connected cone surface and the complete drainage floor.
-        // The wider support test includes the sides of a bending tributary.
-        // Each node remains inside its original ordered elevation interval.
+        // Fit genuine snow supports while retaining avalanche relief.
         void FinishTalus()
         {
-            List<Facet> fan = new List<Facet>();
-            List<Facet> floor = new List<Facet>();
-
+            List<Facet> fit = new List<Facet>();
             foreach (Facet f in terrain)
             {
-                if (f.Kind == 3)
-                    fan.Add(f);
-                else if (f.Kind == 4 || f.Kind == 5)
+                if (f.Kind == 3 ||
+                    ((f.Kind == 4 || f.Kind == 5) &&
+                     Min(f.A.Gully, Min(f.B.Gully, f.C.Gully)) > .42f) ||
+                    (f.Kind == 5 && f.A.Ribbon + f.B.Ribbon + f.C.Ribbon > 1.45f))
                 {
-                    float low = Min(f.A.Gully, Min(f.B.Gully, f.C.Gully));
-                    float mean = (f.A.Gully + f.B.Gully + f.C.Gully) / 3;
-                    if (low > .32f && mean > .49f)
-                        floor.Add(f);
+                    float grade = f.Kind == 3 ? 2.14f : 1.23f;
+                    if (Grade(f.A.Point, f.B.Point, f.C.Point) > grade * .95f)
+                        fit.Add(f);
                 }
             }
 
-            for (int pass = 0; pass < 36; pass++)
+            for (int pass = 0; pass < 5; pass++)
             {
                 float error = 0;
-                for (int j = 0; j < floor.Count; j++)
+                for (int j = 0; j < fit.Count; j++)
                 {
-                    int i = (pass & 1) == 0 ? j : floor.Count - 1 - j;
-                    Facet f = floor[i];
-                    float mean = (f.A.Gully + f.B.Gully + f.C.Gully) / 3;
-                    float grade = Mix(1.17f, .966f, Ease(.49f, .79f, mean));
+                    Facet f = fit[(pass & 1) == 0 ? j : fit.Count - 1 - j];
+                    float grade = f.Kind == 3 ? 2.14f : 1.23f;
                     error = Max(error, SettleTalus(f, grade));
                 }
-
-                for (int j = 0; j < fan.Count; j++)
-                {
-                    int i = (pass & 1) == 0 ? j : fan.Count - 1 - j;
-                    error = Max(error, SettleTalus(fan[i], 1.148f));
-                }
-                if (error < .0002f) break;
+                if (error < .001f) break;
             }
         }
 
-        // profiles is one continuous reach. cuts supplies its drainage network.
-        // The common geological sample uses fine resolution in both constructors.
-        // The island has a cyclic outline and needs no artificial end profile.
+        // p is a section. height is world elevation, m. row is a monotone cursor.
+        // arc receives interpolated texture distance, m.
+        // Result is the intersection of the section with a horizontal plane.
+        static V AtHeight(Profile p, float height, ref int row, out float arc)
+        {
+            int head = WallHead(p);
+            while (row < head && p.Rows[row + 1].Point.Y <= height) row++;
+            Node a = p.Rows[row];
+            if (row == head || height <= a.Point.Y)
+            {
+                arc = a.Arc;
+                return Flat(a.Point);
+            }
+            Node b = p.Rows[row + 1];
+            float t = Sat((height - a.Point.Y) / Max(.00001f, b.Point.Y - a.Point.Y));
+            arc = Mix(a.Arc, b.Arc, t);
+            return Flat(V.Lerp(a.Point, b.Point, t));
+        }
+
+        // profiles is the closed island. count excludes its repeated end.
+        // Select a persistent, deeply incised chimney for the one UV seam.
+        static int ChimneySeam(List<Profile> profiles, int count)
+        {
+            int root = WallToe(profiles[0]), head = WallHead(profiles[0]);
+            int best = 0;
+            float score = float.NegativeInfinity;
+
+            for (int i = 0; i < count; i++)
+            {
+                Profile p = profiles[i];
+                float depth = 0, coverage = 0, total = 0;
+                for (int j = root + 1; j <= head; j++)
+                {
+                    Node a = p.Rows[j - 1], b = p.Rows[j];
+                    if (ReferenceEquals(a, b)) continue;
+                    float rise = Max(0, b.Point.Y - a.Point.Y);
+                    depth += rise * Min(12, .5f * (a.JointDepth + b.JointDepth));
+                    coverage += rise * Min(a.Gully, b.Gully);
+                    total += rise;
+                }
+                float value = (depth + 4.2f * coverage) / Max(.1f, total);
+                if (value > score)
+                {
+                    score = value;
+                    best = i;
+                }
+            }
+            return best;
+        }
+
+        // profiles is a complete reach. loop selects the cyclic survey.
+        // Integrate horizontal contours from the chosen start, retaining
+        // one coordinate per shared node and both sides of the closing cut.
+        static void MeasureWall(List<Profile> profiles, bool loop)
+        {
+            int count = profiles.Count - (loop ? 1 : 0);
+            if (count < 2) return;
+            int root = WallToe(profiles[0]), head = WallHead(profiles[0]);
+            int start = loop ? ChimneySeam(profiles, count) : 0;
+            if (loop) profiles[start].ArcStart = true;
+            float reference = loop ? 0 : profiles[0].S.Along;
+            float origin = reference;
+
+            for (int step = 0; step < count + (loop ? 1 : 0); step++)
+            {
+                int i = (start + step) % count;
+                bool closing = loop && step == count;
+                Profile p = profiles[i];
+                Profile l = profiles[i > 0 ? i - 1 : loop ? count - 1 : 0];
+                Profile r = profiles[i + 1 < count ? i + 1 : loop ? 0 : i];
+                int left = FootRows, right = FootRows;
+                float span = V.Distance(p.S.Edge, l.S.Edge);
+                if (step > 0)
+                {
+                    int a = root, b = root;
+                    float y = .68f * Min(l.S.Crest, p.S.Crest);
+                    V u = AtHeight(l, y, ref a, out _);
+                    V v = AtHeight(p, y, ref b, out _);
+                    reference += Max(.35f * span, V.Distance(u, v));
+                }
+
+                V inland = Unit(p.S.Back - p.S.Heel, -X);
+                float priorArc = reference;
+                Node prior = null;
+
+                for (int j = FootRows; j <= head; j++)
+                {
+                    Node n = p.Rows[j];
+                    if (j > FootRows && ReferenceEquals(n, p.Rows[j - 1])) continue;
+                    V centre = Flat(n.Point);
+                    V before = AtHeight(l, n.Point.Y, ref left, out float previousArc);
+                    V after = AtHeight(r, n.Point.Y, ref right, out _);
+                    float distance = V.Distance(before, centre);
+                    float arc = reference;
+
+                    if (step > 0)
+                    {
+                        float accumulated = previousArc + distance;
+                        float error = accumulated - reference;
+                        arc += Max(-11, Min(11, error * .946f));
+                        if (prior != null)
+                        {
+                            float dy = Abs(n.Point.Y - prior.Point.Y);
+                            float limit = .37f + .83f * dy;
+                            arc = Max(priorArc - limit, Min(priorArc + limit, arc));
+                        }
+                    }
+
+                    prior = n;
+                    priorArc = arc;
+                    if (closing)
+                    {
+                        n.SplitArc = true;
+                        n.ReturnArc = arc;
+                        continue;
+                    }
+
+                    n.Arc = arc;
+                    if (!n.Wall || n.Canon) continue;
+                    V first = Unit(centre - before, V.Zero);
+                    V second = Unit(after - centre, V.Zero);
+                    float bend = V.Dot(first - second, inland);
+                    float inset = V.Dot(centre - .5f * (before + after), inland);
+                    n.Shelter = Max(-1, Min(1, .58f * bend + .21f * inset));
+                }
+
+                Node rear = p.Rows[head + 1];
+                if (closing)
+                {
+                    rear.SplitArc = true;
+                    rear.ReturnArc = p.Rows[head].ReturnArc;
+                }
+                else rear.Arc = p.Rows[head].Arc;
+            }
+
+            if (loop) return;
+
+            // Both independently built reaches use the same terminal phase.
+            // Distribute the difference over the full reach.
+            Profile last = profiles[count - 1];
+            bool north = profiles[0].S.Region == 4103;
+            float targetStart = north ? -reference : origin;
+            float targetEnd = north ? 0 : last.S.Along;
+            float spanArc = Max(.01f, reference - origin);
+            float ratio = (targetEnd - targetStart) / spanArc;
+
+            for (int i = 0; i < count; i++)
+            {
+                Profile p = profiles[i];
+                for (int j = FootRows; j <= head + 1; j++)
+                {
+                    Node n = p.Rows[j];
+                    if (j > FootRows && ReferenceEquals(n, p.Rows[j - 1])) continue;
+                    float arc = targetStart + (n.Arc - origin) * ratio;
+                    if (i == 0) arc = targetStart;
+                    if (i == count - 1) arc = targetEnd;
+                    n.Arc = arc;
+                }
+            }
+        }
+
+        // profiles is a connected reach. cuts supplies its drainage network.
         void CleanBowls(List<Profile> profiles, Drain[] cuts)
         {
             bool loop = ReferenceEquals(profiles[0], profiles[profiles.Count - 1]);
@@ -2816,16 +2954,15 @@ namespace Minnow
                         float n = s.Edge.Z + 396;
                         if (n > 249 && n < 395) continue;
                         if (s.Along - start < 36 || end - s.Along < 36) continue;
-
                         bool clear = true;
                         foreach (float existing in low)
                             if (Abs(s.Along - existing) < 103) clear = false;
                         if (!clear) continue;
 
-                        float front = Promontory(cuts, s.Along, .22f, false,
-                                                 out float nose, out float spur);
-                        float score = front + 6 * nose + .39f * spur
-                                    - 7 * ConeHead(s, cuts);
+                        Cape c = DominantCape(s, cuts, false);
+                        float front = CapeShape(c, s.Along, .10f, out float nose,
+                                                out _, out _, out _);
+                        float score = front + 6 * nose - 7 * ConeHead(s, cuts);
                         if (score > best)
                         {
                             best = score;
@@ -2836,19 +2973,21 @@ namespace Minnow
                 }
             }
 
+            if (distant)
+            {
+                for (int i = 0; i < count; i++)
+                    CarveSection(profiles[i], cuts, 0, true, ledgeClimate, true);
+                RoundFans(profiles, loop);
+            }
+
             for (int i = 0; i < count; i++)
             {
                 Profile p = profiles[i];
                 bool terminal = !loop && (i == 0 || i == count - 1);
                 p.S.Fixed = terminal;
-                p.Full = !distant;
-
                 float descent = 0;
                 foreach (float at in low)
-                {
-                    float d = Abs(p.S.Along - at);
-                    descent = Max(descent, 1 - Ease(3.8f, 17.5f, d));
-                }
+                    descent = Max(descent, 1 - Ease(3.8f, 17.5f, Abs(p.S.Along - at)));
 
                 CarveSection(p, cuts, descent, distant, ledgeClimate);
                 ShapeRockFront(p, cuts, distant);
@@ -2856,34 +2995,27 @@ namespace Minnow
                 if (!loop)
                 {
                     float distance = Min(p.S.Along - start, end - p.S.Along);
-                    float weight = 1 - Ease(2, 23, distance);
+                    float weight = 1 - Ease(1.3f, 18, distance);
                     if (!terminal) weight = Min(.995f, weight);
-                    if (weight > .002f)
-                        CommonEnd(p, weight, cuts);
+                    if (weight > .002f) CommonEnd(p, weight, cuts);
                 }
-
-                for (int j = FootRows; j < p.Rows.Count; j++)
-                    p.Rows[j].Fixed = true;
             }
 
-            TrimRockHorns(profiles, count, loop);
             RoundCoast(profiles, loop);
-
             for (int i = 0; i < count; i++)
             {
                 Profile p = profiles[i];
                 PrepareTalus(p);
-
                 if (p.S.Region != 7109)
                 {
                     V back = p.S.Back;
                     if (Abs(back.X + 225) < .001f) back.X = -225;
                     if (Abs(back.Z + 396) < .001f) back.Z = -396;
                     if (Abs(back.X - 1775) < .001f) back.X = 1775;
-                    SetSample(p.Rows[WallHead(p) + 1],
-                              back + Y * p.S.Top, 2, true);
+                    SetSample(p.Rows[WallHead(p) + 1], back + Y * p.S.Top, 2.8f, true);
                 }
             }
+            MeasureWall(profiles, loop);
         }
 
         // a,b are adjoining foreshore sections.
@@ -3062,133 +3194,308 @@ namespace Minnow
             }
         }
 
-        // a,b are neighbouring profiles. region selects their geological province.
-        // A change of resolution retains every vertex on the finer profile.
+        // k is a bed number. region is a geology seed.
+        static string Substrate(int k, int region) =>
+            k == 4 || k == 13 || Steps[k] >= 3.7f || H(k, region) < .19f
+                ? Rock : Shale;
+
+        // a,b are vertices of a potential common section.
+        static string JointMaterial(Node a, Node b)
+        {
+            if (a.Joint == null || b.Joint == null) return null;
+            return a.Point.Y > b.Point.Y ? a.Joint : b.Joint;
+        }
+
+        // a,b,c are shared samples. stone is the substrate.
+        // kind selects terrain region. layer is the geological interval.
+        // fit enables bounded slope fitting.
+        void Face(Node a, Node b, Node c, string stone, int kind, int layer, bool fit)
+        {
+            if (ReferenceEquals(a, b) || ReferenceEquals(b, c) || ReferenceEquals(c, a))
+                return;
+            V cross = V.Cross(b.Point - a.Point, c.Point - a.Point);
+            if (cross.LengthSquared() < 1e-13f) return;
+            if (kind >= 3 && Plan(a.Point, b.Point, c.Point) < 0)
+                (b, c) = (c, b);
+
+            string joint = kind < 7 ? JointMaterial(a, b) ?? JointMaterial(b, c)
+                                      ?? JointMaterial(c, a) : null;
+            terrain.Add(new Facet
+            {
+                A = a, B = b, C = c, Stone = stone, Kind = kind,
+                Layer = layer, Fit = fit, Joint = joint
+            });
+        }
+
+        // a,b,c,d are shared grid corners in outward order.
+        // stone is the substrate. kind is the terrain class.
+        // layer is the bed number. fit selects grade-aware triangulation.
+        void CellFaces(Node a, Node b, Node c, Node d,
+                       string stone, int kind, int layer, bool fit)
+        {
+            V p = a.Point, q = b.Point, r = c.Point, s = d.Point;
+            if (p == s && q == r) return;
+            if (p == s)
+            {
+                Face(a, b, c, stone, kind, layer, fit);
+                return;
+            }
+            if (q == r)
+            {
+                Face(a, b, d, stone, kind, layer, fit);
+                return;
+            }
+
+            double ac = Math.Min(Plan(p, q, r), Plan(p, r, s));
+            double bd = Math.Min(Plan(p, q, s), Plan(q, r, s));
+            bool first;
+            if (kind == 0 && Max(Abs((float)ac), Abs((float)bd)) < .000001f)
+                first = V.DistanceSquared(p, r) <= V.DistanceSquared(q, s);
+            else if (ac <= 1e-8 || bd <= 1e-8)
+                first = ac > bd;
+            else if (fit)
+            {
+                float ga = Max(Grade(p, q, r), Grade(p, r, s));
+                float gb = Max(Grade(p, q, s), Grade(q, r, s));
+                first = ga + .009f * (V.Distance(p, r) - V.Distance(q, s)) <= gb;
+            }
+            else first = V.DistanceSquared(p, r) <= V.DistanceSquared(q, s);
+
+            if (first)
+            {
+                Face(a, b, c, stone, kind, layer, fit);
+                Face(a, c, d, stone, kind, layer, fit);
+            }
+            else
+            {
+                Face(a, b, d, stone, kind, layer, fit);
+                Face(b, c, d, stone, kind, layer, fit);
+            }
+        }
+
+        // p is a profile. row is its current uphill fan interval.
+        // Result is the next retained interval, including each transition row.
+        static int NextFan(Profile p, int row)
+        {
+            if (row < ToeRows) return Math.Min(ToeRows, row + p.ToeStep);
+            if (row < ShoulderRow) return Math.Min(ShoulderRow, row + p.FanStep);
+            return Math.Min(FanRows, row + p.HeadStep);
+        }
+
+        // a,b are neighbouring profiles. region is their geological province.
         void WallSpan(Profile a, Profile b, int region)
         {
+            int first = terrain.Count;
             int toe = WallToe(a), head = WallHead(a);
-
-            // j is the first row. step is the number of row intervals.
-            // left,right select the extra edge vertices at a resolution change.
-            void Strip(int j, int step, string stone, int kind, int bed,
-                       bool left, bool right)
+            int left = 0, right = 0;
+            while (left < FanRows || right < FanRows)
             {
-                Node p = a.Rows[j], q = b.Rows[j];
-                Node r = b.Rows[j + step], s = a.Rows[j + step];
+                int l = NextFan(a, left);
+                int r = NextFan(b, right);
+                Node p = a.Rows[FootRows + left], q = b.Rows[FootRows + right];
+                Node s = a.Rows[FootRows + l], t = b.Rows[FootRows + r];
 
-                if (p.Point == s.Point && q.Point == r.Point) return;
-
-                if (left && right)
+                if (l == r && l > left && r > right)
                 {
-                    for (int m = j; m < j + step; m++)
-                        CellFaces(a.Rows[m], b.Rows[m], b.Rows[m + 1],
-                                  a.Rows[m + 1], stone, kind, bed, true);
-                    return;
+                    CellFaces(p, q, t, s, Shale, 3, -1, true);
+                    left = l;
+                    right = r;
                 }
-
-                if (left)
+                else if (left < FanRows && (right == FanRows || l < r))
                 {
-                    int middle = j + step / 2;
-                    for (int m = j; m < middle; m++)
-                        Face(a.Rows[m], q, a.Rows[m + 1], stone, kind, bed, false);
-                    Face(a.Rows[middle], q, r, stone, kind, bed, false);
-                    for (int m = middle; m < j + step; m++)
-                        Face(a.Rows[m], r, a.Rows[m + 1], stone, kind, bed, false);
-                    return;
+                    Face(p, q, s, Shale, 3, -1, true);
+                    left = l;
                 }
-
-                if (right)
+                else
                 {
-                    int middle = j + step / 2;
-                    for (int m = j; m < middle; m++)
-                        Face(p, b.Rows[m], b.Rows[m + 1], stone, kind, bed, false);
-                    Face(p, b.Rows[middle], s, stone, kind, bed, false);
-                    for (int m = middle; m < j + step; m++)
-                        Face(s, b.Rows[m], b.Rows[m + 1], stone, kind, bed, false);
-                    return;
+                    Face(p, q, t, Shale, 3, -1, true);
+                    right = r;
                 }
-
-                if (p.Point == s.Point)
-                {
-                    Face(p, q, r, stone, kind, bed, false);
-                    return;
-                }
-                if (q.Point == r.Point)
-                {
-                    Face(p, q, s, stone, kind, bed, false);
-                    return;
-                }
-
-                if (step > 1)
-                {
-                    double ac = Math.Min(Plan(p.Point, q.Point, r.Point),
-                                         Plan(p.Point, r.Point, s.Point));
-                    double bd = Math.Min(Plan(p.Point, q.Point, s.Point),
-                                         Plan(q.Point, r.Point, s.Point));
-                    if (Math.Max(ac, bd) <= .00000001)
-                    {
-                        for (int m = j; m < j + step; m++)
-                            CellFaces(a.Rows[m], b.Rows[m], b.Rows[m + 1],
-                                      a.Rows[m + 1], stone, kind, bed, true);
-                        return;
-                    }
-                }
-
-                CellFaces(p, q, r, s, stone, kind, bed, true);
             }
 
-            int fanStep = distant ? 3 : 1;
-            for (int j = FootRows; j < toe; j += fanStep)
-                Strip(j, fanStep, Shale, 3, -1,
-                      fanStep > 1 && a.S.Fixed, fanStep > 1 && b.S.Fixed);
-
-            int stride = a.Full && b.Full ? 1 : 2;
-
-            for (int j = toe; j < head; j += stride)
+            for (int j = toe; j < head; j++)
             {
                 int relative = j - toe;
-                int bed = (relative / (2 * stride)) * stride;
-                bool step = (relative / stride & 1) == 0;
-                bool buried = a.Face[bed] == 0 && b.Face[bed] == 0;
-                int kind = buried ? 3 : step ? 4 : 5;
-                string rock = bed == 4 || bed == 13 ||
-                              (stride == 2 && bed == 12) ||
-                              Steps[bed] >= 3.7f || H(bed, region) < .19f
-                            ? Rock : Shale;
-
-                Strip(j, stride, rock, kind, bed,
-                      stride > 1 && a.Full, stride > 1 && b.Full);
+                int bed = relative / 2;
+                int kind = (relative & 1) == 0 ? 4 : 5;
+                Node p = a.Rows[j], q = b.Rows[j];
+                Node r = b.Rows[j + 1], s = a.Rows[j + 1];
+                if (ReferenceEquals(p, s) && ReferenceEquals(q, r)) continue;
+                CellFaces(p, q, r, s, Substrate(bed, region), kind, bed, true);
             }
+            CellFaces(a.Rows[head], b.Rows[head], b.Rows[head + 1],
+                      a.Rows[head + 1], Rock, 6, -1, true);
 
-            CellFaces(a.Rows[head], b.Rows[head],
-                      b.Rows[head + 1], a.Rows[head + 1],
-                      Rock, 6, -1, true);
+            // The closing span uses the second side of the same geometric nodes.
+            if (b.ArcStart)
+                for (int i = first; i < terrain.Count; i++)
+                    terrain[i].ReturnSide = true;
         }
 
-        // cuts is the geological drainage network. q is shore chainage, m.
-        // Result is the preferred horizontal sampling interval on the far coast.
+        // cuts is a drainage network. q is chainage, m.
+        // Result is preferred distant horizontal sampling interval, m.
         static float FarSpacing(Drain[] cuts, float q)
         {
-            float a = Promontory(cuts, q - 5, .57f, true, out _, out _);
-            float b = Promontory(cuts, q, .57f, true, out _, out _);
-            float c = Promontory(cuts, q + 5, .57f, true, out _, out _);
-            float bend = Max(Abs(a - 2 * b + c) * .26f,
-                             Abs(c - a) * .105f);
-            float channel = Channel(cuts, q, .47f, 0, out float cut,
+            Cape c = CapeAt(cuts, q, true);
+            float x = q - c.Centre;
+            float nose = Sat(BlockPlan(c, x, 0) / Max(1, c.Depth));
+            float channel = Channel(cuts, q, .37f, 0, out float cut,
                                     out _, out _, out _);
-
-            float focus = Max(Sat(bend), Max(channel, Sat(cut / 7)));
-            foreach (Drain g in cuts)
-            {
-                if (!g.Deep) continue;
-                focus = Max(focus, 1 - Ease(5, 18, Abs(q - g.At)));
-            }
-            return Mix(7.6f, 4.15f, focus);
+            float focus = Max(.75f * nose, Max(channel, Sat(cut / 8)));
+            return Mix(8.15f, 4.55f, focus);
         }
 
-        // line is a polyline of coastal guides. region is its geological seed.
-        // closed selects a cyclic coast. density controls horizontal resolution.
-        // rear receives the exact shared shoulder vertices of each guide segment.
+        // line is the measured outline. index selects its current guide segment.
+        // cuts is the drainage network. far selects the distant survey.
+        // density scales normal station spacing. Result is ordered segment fractions.
+        static List<float> Stations(Guide[] line, int index, Drain[] cuts,
+                                    bool far, float density)
+        {
+            Guide a = line[index], b = line[index + 1];
+            float length = b.Along - a.Along;
+            List<float> samples = new List<float>();
+            float walked = 0;
+
+            while (walked < length)
+            {
+                float q = a.Along + walked;
+                float t = walked / Max(.001f, length);
+                Station s = new Station
+                {
+                    Edge = V.Lerp(a.Edge, b.Edge, t), Along = q, Region = cuts[0].Seed
+                };
+                Cape c = DominantCape(s, cuts, far);
+                float x = q - c.Centre;
+                float mass = Sat(BlockPlan(c, x, 0) / Max(1, c.Depth));
+                float channel = Channel(cuts, q, 0, 0, out _, out _, out _, out _);
+                float step;
+                if (far)
+                {
+                    step = FarSpacing(cuts, q);
+                    if (s.Region == 7109) step *= .87f;
+                }
+                else
+                {
+                    float focus = Max(mass, channel);
+                    step = Mix(a.Tag == 2 ? 2.48f : 2.16f, 1.36f, focus);
+                    float n = s.Edge.Z + 396;
+                    if (n >= 275 && n <= 360) step = 1.75f;
+                }
+                step *= density;
+                float next = walked + step;
+                if (length - next < .52f * step) next = length;
+                samples.Add(Min(length, next));
+                walked = next;
+            }
+
+            // Insert explicit joint axes and lips.
+            if (!far || cuts[0].Seed == 7109)
+            {
+                List<float> joints = new List<float>();
+                float increment = far ? 4.1f : 2.8f;
+                int previousSeed = int.MinValue;
+                float previousCentre = float.MinValue;
+                for (float d = 0; d <= length + increment; d += increment)
+                {
+                    float position = Min(length, d);
+                    float q = a.Along + position;
+                    Station s = new Station
+                    {
+                        Edge = V.Lerp(a.Edge, b.Edge, position / Max(.001f, length)),
+                        Along = q, Region = cuts[0].Seed
+                    };
+                    Cape c = DominantCape(s, cuts, far);
+                    if (c.Depth < 15 || (c.Seed == previousSeed &&
+                        Abs(c.Centre - previousCentre) < 4)) continue;
+                    previousSeed = c.Seed;
+                    previousCentre = c.Centre;
+
+                    // at is an absolute survey chainage, m.
+                    void Insert(float at)
+                    {
+                        float local = at - a.Along;
+                        if (local > .56f && local < length - .56f) joints.Add(local);
+                    }
+
+                    float at = -c.Left + 3.2f + 4.8f * H(c.Seed, 7400);
+                    for (int j = 0; j < 18 && at < c.Right - 1; j++)
+                    {
+                        int seed = c.Seed + 43 * (j + 1);
+                        float half = .43f + 1.07f * H(seed, 7404);
+                        float axis = c.Centre + at;
+                        if (!far || H(seed, 7860) > .56f)
+                        {
+                            Insert(axis);
+                            if (!far)
+                            {
+                                Insert(axis - Max(.78f, half));
+                                Insert(axis + Max(.78f, half));
+                            }
+                        }
+                        at += 4.2f + 9.6f * H(seed, 7407);
+                    }
+
+                    float chimney = c.Centre + 8 * R(c.Seed, 7411);
+                    Insert(chimney);
+                    Insert(chimney - 2.6f);
+                    Insert(chimney + 2.6f);
+                }
+
+                joints.Sort();
+                float spacing = (far ? 1.75f : .66f) * density;
+                List<float> merged = new List<float>();
+                foreach (float d in joints)
+                    if (merged.Count == 0 || d - merged[merged.Count - 1] >= spacing)
+                        merged.Add(d);
+
+                foreach (float d in samples)
+                {
+                    int i = merged.BinarySearch(d);
+                    if (i >= 0) continue;
+                    i = ~i;
+                    if (d == length)
+                    {
+                        if (i > 0 && d - merged[i - 1] < .49f)
+                            merged.RemoveAt(i - 1);
+                        merged.Add(length);
+                        continue;
+                    }
+                    float minimum = far ? 2.7f * density : 1.02f * density;
+                    if ((i == 0 || d - merged[i - 1] >= minimum) &&
+                        (i == merged.Count || merged[i] - d >= minimum))
+                        merged.Insert(i, d);
+                }
+                samples = merged;
+            }
+
+            if (samples.Count == 0 || samples[samples.Count - 1] != length)
+                samples.Add(length);
+
+            // Move a nearby distant sample onto a drainage mouth where the
+            // adjacent intervals can retain adequate horizontal separation.
+            if (far)
+            {
+                for (int j = 0; j + 1 < samples.Count; j++)
+                {
+                    float at = a.Along + samples[j];
+                    int i = FirstDrain(cuts, at - 2.45f);
+                    if (i >= cuts.Length || cuts[i].Start > 0) continue;
+                    float next = cuts[i].At - a.Along;
+                    float before = j == 0 ? 0 : samples[j - 1];
+                    if (Abs(next - samples[j]) < 2.45f &&
+                        next - before > 1.7f && samples[j + 1] - next > 1.7f)
+                        samples[j] = next;
+                }
+            }
+
+            for (int j = 0; j < samples.Count; j++)
+                samples[j] = samples[j] == length ? 1 : samples[j] / length;
+            return samples;
+        }
+
+        // line is a coastal polyline. region is the survey seed.
+        // closed selects a cyclic island. density scales horizontal spacing.
+        // rear receives exact shared shoulder vertices for each guide segment.
         void Cliffs(Guide[] line, int region, bool closed, float density,
                     List<Node>[] rear)
         {
@@ -3198,14 +3505,14 @@ namespace Minnow
             Profile firstIsland = null;
             Profile previous = null;
 
-            // p is a section shared by the two adjoining terrain spans.
+            // p is a profile shared by consecutive terrain spans.
             void Add(Profile p)
             {
                 reach.Add(p);
                 previous = p;
             }
 
-            // Complete the distance field before selecting terrain materials.
+            // Complete the ordered geometry before material subdivision.
             void Finish()
             {
                 if (reach.Count >= 2)
@@ -3233,33 +3540,7 @@ namespace Minnow
                     continue;
                 }
 
-                float length = V.Distance(a.Edge, b.Edge);
-                float n = (a.Edge.Z + b.Edge.Z) * .5f + 396;
-                float step = a.Tag == 2 ? 1.85f
-                           : n >= 245 && n <= 570 ? 1.10f : 1.83f;
-
-                List<float> fractions = new List<float>();
-
-                if (!distant)
-                {
-                    int count = Math.Max(1, (int)Ceiling(length / (step * density)));
-                    for (int j = 1; j <= count; j++)
-                        fractions.Add((float)j / count);
-                }
-                else
-                {
-                    float walked = 0;
-                    while (walked < length)
-                    {
-                        float spacing = FarSpacing(cuts, a.Along + walked) * density;
-                        float next = walked + spacing;
-                        if (length - next < .54f * spacing) next = length;
-                        fractions.Add(next >= length ? 1 : next / length);
-                        walked = next;
-                    }
-                    if (fractions.Count == 0) fractions.Add(1);
-                }
-
+                List<float> fractions = Stations(line, i, cuts, distant, density);
                 List<Node> bank = rear[i] = new List<Node>();
                 if (previous == null)
                 {
@@ -3289,79 +3570,557 @@ namespace Minnow
             Finish();
         }
 
-        // a,b,c are world positions, m. Result is the absolute rise per metre.
+        // a,b,c are world corners, m. Result is rise per horizontal metre.
         static float Grade(V a, V b, V c)
         {
             V n = V.Cross(b - a, c - a);
             return Sqrt(n.X * n.X + n.Z * n.Z) / Max(.000001f, Abs(n.Y));
         }
 
-        // Elevations and minimum horizontal advances are fixed during carving.
-
-        // The carved mesh requires no post-construction vertex displacement.
-
-        // Snow is classified on the finished geometric slope.
-
-        // Fan elevations are integrated into the ordered geological profile.
-
-        // The connected talus and crown use the same geometric snow test.
-
-        // f is a terrain facet. Result is the outward unit face normal.
+        // f is an ordered terrain facet. Result is its geometric unit normal.
         static V Geometric(Facet f) =>
             Unit(V.Cross(f.B.Point - f.A.Point, f.C.Point - f.A.Point), Y);
 
-        // f is a terrain facet. Result selects a predominantly exposed rock face.
-        static bool Exposed(Facet f)
+        // f is a finished terrain facet. Result identifies an exposed bed.
+        static bool Exposed(Facet f) =>
+            (f.Kind == 4 || f.Kind == 5) && !f.Buried;
+
+        // One horizontal unit-distance constraint on three shared U values.
+        readonly struct ArcFit
         {
-            if (f.Kind != 4 && f.Kind != 5) return false;
-            if (f.Buried) return false;
-            if (f.Normal.Y < SnowLimit(f)) return true;
-            return f.Kind == 4 && (f.A.Mark + f.B.Mark + f.C.Mark) < -.6f;
+            internal readonly int A, B, C; // Coordinate indices.
+            internal readonly float X, Y, Z; // Normalised contour coefficients.
+            internal readonly float Length; // Nominal coordinate difference, m.
+            internal readonly float Inverse; // Reciprocal free coefficient norm.
+            internal readonly int Free; // Movable corner bit mask.
+
+            // a,b,c are shared coordinate indices. axis contains coefficients.
+            // length is nominal contour difference, m. free selects movable corners.
+            internal ArcFit(int a, int b, int c, V axis, float length, int free)
+            {
+                A = a;
+                B = b;
+                C = c;
+                X = axis.X;
+                Y = axis.Y;
+                Z = axis.Z;
+                Length = length;
+                Free = free;
+                float norm = ((free & 1) != 0 ? X * X : 0)
+                           + ((free & 2) != 0 ? Y * Y : 0)
+                           + ((free & 4) != 0 ? Z * Z : 0);
+                Inverse = norm > .00001f ? 1 / norm : 0;
+            }
+
+            // values are horizontal texture distances, m.
+            // min,max bound the acceptable contour scale.
+            internal void Fit(float[] values, float min, float max, float strength)
+            {
+                float a = values[A];
+                float d = Y * (values[B] - a) + Z * (values[C] - a);
+                float low = Length * min, high = Length * max;
+                if (d >= low && d <= high) return;
+
+                float move = ((d < low ? low : high) - d) * Inverse * strength;
+                if ((Free & 1) != 0) values[A] += X * move;
+                if ((Free & 2) != 0) values[B] += Y * move;
+                if ((Free & 4) != 0) values[C] += Z * move;
+            }
         }
+
+        // f is an original fitted facet. cross is its geometric area vector.
+        // The elevation terms measure U along the horizontal intersection
+        // of the facet, including flanks perpendicular to the survey chain.
+        static bool BedProjection(Facet f, V cross)
+        {
+            float ab = f.B.Point.Y - f.A.Point.Y;
+            float ac = f.C.Point.Y - f.A.Point.Y;
+            V axis = new V(ab - ac, ac, -ab);
+            float norm = axis.LengthSquared();
+            float horizontal = cross.X * cross.X + cross.Z * cross.Z;
+            if (norm < 1e-10f || horizontal < 1e-12f) return false;
+
+            float inverse = 1 / Sqrt(norm);
+            axis *= inverse;
+            float length = Sqrt(horizontal) * inverse;
+
+            if (f.Kind == 6)
+            {
+                float a = ArcOf(f.A, f.ReturnSide);
+                float difference = axis.Y * (ArcOf(f.B, f.ReturnSide) - a)
+                                 + axis.Z * (ArcOf(f.C, f.ReturnSide) - a);
+                if (difference < 0) axis = -axis;
+            }
+
+            f.MapAxis = axis;
+            f.MapPhase = length;
+            return true;
+        }
+
+        // n is a shared node. other selects the incoming side of the island cut.
+        static float ArcOf(Node n, bool other) =>
+            other && n.SplitArc ? n.ReturnArc : n.Arc;
+
+        // Adjust shared horizontal coordinates before any material cuts.
+        // Alternating traversal removes a preferred direction along the wall.
+        // The first two sweeps favour nominal scale and the later sweeps
+        // concentrate on excursions outside the accepted interval.
+        void RelaxBedCoordinates()
+        {
+            int size = serial;
+            float[] values = new float[distant ? size * 2 : size];
+            foreach (Node n in nodes)
+            {
+                values[n.Id] = n.Arc;
+                if (n.SplitArc) values[n.Id + size] = n.ReturnArc;
+            }
+
+            ArcFit[] fits = new ArcFit[terrain.Count];
+            int count = 0;
+
+            // n is an original corner. other selects the return coordinate.
+            int Index(Node n, bool other) =>
+                other && n.SplitArc ? n.Id + size : n.Id;
+
+            foreach (Facet f in terrain)
+            {
+                if (f.MapPhase <= .00001f) continue;
+                if (f.Kind == 3 && f.A.Scar + f.B.Scar + f.C.Scar < .015f &&
+                    f.A.Wash + f.B.Wash + f.C.Wash < .015f &&
+                    f.Normal.Y >= ConeUp) continue;
+                if (f.Kind == 6 && f.Normal.Y >= SnowUp) continue;
+                if (f.Kind == 7 && f.Normal.Y > .92f) continue;
+
+                int free = (f.A.Canon ? 0 : 1) | (f.B.Canon ? 0 : 2)
+                         | (f.C.Canon ? 0 : 4);
+                if (free == 0) continue;
+
+                bool side = f.ReturnSide;
+                fits[count++] = new ArcFit(Index(f.A, side), Index(f.B, side),
+                    Index(f.C, side), f.MapAxis, f.MapPhase, free);
+            }
+
+            for (int pass = 0; pass < 8; pass++)
+            {
+                float low = pass < 2 ? .86f : ArcMin + .035f;
+                float high = pass < 2 ? 1.23f : ArcMax - .045f;
+                float strength = pass < 2 ? .61f : .98f;
+                if ((pass & 1) == 0)
+                {
+                    for (int j = 0; j < count; j++)
+                        fits[j].Fit(values, low, high, strength);
+                }
+                else
+                {
+                    for (int j = count - 1; j >= 0; j--)
+                        fits[j].Fit(values, low, high, strength);
+                }
+            }
+
+            foreach (Node n in nodes)
+            {
+                n.Arc = values[n.Id];
+                n.ReturnArc = n.SplitArc ? values[n.Id + size] : n.Arc;
+            }
+        }
+
+        // a,b are neighbours. Propagate physical distance to a snow edge, m.
+        static void Spread(Node a, Node b)
+        {
+            if (!a.Wall || !b.Wall || (a.Halo >= 4 && b.Halo >= 4)) return;
+            float run = V.Distance(a.Point, b.Point);
+            a.Halo = Min(a.Halo, b.Halo + run);
+            b.Halo = Min(b.Halo, a.Halo + run);
+        }
+
+        // n is a terrain sample. normal is its incident unit normal.
+        // w is a bounded face-size weight.
+        static void Support(Node n, V normal, float w)
+        {
+            n.SumUp += normal.Y * w;
+            n.Weight += w;
+            n.BestUp = Max(n.BestUp, normal.Y);
+            n.Wind += (.826f * normal.X - .564f * normal.Z) * w;
+        }
+
+        // q and height are alongshore distance and elevation, m.
+        // seed selects a regional pattern. Result is signed concentration.
+        static float RegionalWeather(float q, float height, int seed)
+        {
+            float warp = 9.4f * Field(height / 38, seed + 8800);
+            float lift = 5.7f * Field(q / 79, seed + 8801);
+            float x = q + warp;
+            float y = height + lift;
+            float broad = Noise(x / 69, y / 36, seed + 8802);
+            float secondary = Noise(x / 103, y / 43, seed + 8803);
+            float medium = Noise(x / 46, y / 27, seed + 8804);
+            return Max(-1, Min(1, 1.49f * broad + .68f * secondary + .39f * medium));
+        }
+
+        // Construct a continuous concentration field. Steep faces remain
+        // eligible for both frost materials regardless of inclination.
+        void Weather()
+        {
+            foreach (Facet f in terrain)
+            {
+                V cross = V.Cross(f.B.Point - f.A.Point, f.C.Point - f.A.Point);
+                f.Normal = Unit(cross, Y);
+                f.Area = .5f * cross.Length();
+                if (f.Kind < 3) continue;
+                if (Bedrock(f.Stone)) BedProjection(f, cross);
+                float w = Min(2.1f, Sqrt(Max(.001f, f.Area)));
+                Support(f.A, f.Normal, w);
+                Support(f.B, f.Normal, w);
+                Support(f.C, f.Normal, w);
+
+                if (distant && f.Kind == 3)
+                {
+                    V normal = f.Normal * w;
+                    f.A.FanSum += normal;
+                    f.B.FanSum += normal;
+                    f.C.FanSum += normal;
+                }
+            }
+
+            RelaxBedCoordinates();
+
+            for (int pass = 0; pass < 2; pass++)
+            {
+                for (int j = 0; j < terrain.Count; j++)
+                {
+                    Facet f = terrain[pass == 0 ? j : terrain.Count - 1 - j];
+                    if (f.Kind != 4 && f.Kind != 5) continue;
+                    Spread(f.A, f.B);
+                    Spread(f.B, f.C);
+                    Spread(f.C, f.A);
+                }
+            }
+
+            foreach (Node n in nodes)
+            {
+                if (n.Canon || !n.Wall || n.Weight <= 0) continue;
+                float up = n.SumUp / n.Weight;
+                float wind = n.Wind / n.Weight;
+                float height = n.Point.Y;
+                float q = n.U;
+                int seed = n.Region;
+                float joint = Ease(.35f, 4.7f, n.JointDepth);
+                float shelter = Sat(.71f * n.Shade + .45f * Max(0, n.Shelter)
+                                  + .51f * joint + .39f * n.Gully);
+                float crest = Ease(.60f, .94f, n.Height);
+                float steep = 1 - Ease(.17f, .59f, up);
+                float windward = Ease(-.17f, .82f, wind);
+                float convex = Max(0, -n.Shelter);
+                float scour = steep * (.36f + .77f * windward + .69f * convex)
+                            * (1 - .84f * joint) * (1 - .78f * n.Gully);
+
+                float offset = 3.7f * Field(height / 23, seed + 8510)
+                             + 1.35f * Noise(q / 13, height / 16, seed + 8511);
+                float block = Noise((q + offset) / 19, height / 39, seed + 8512);
+                float small = Noise((q + offset) / 5.4f, height / 12, seed + 8513);
+                float weather = .66f * n.Mark + .62f * block + .29f * small;
+                float support = Ease(.18f, .69f, up);
+                float background = -.34f + .84f * crest + .93f * shelter
+                                 + .70f * support + .65f * n.Shelter
+                                 + .82f * joint - 1.23f * scour
+                                 - .43f * n.Under + weather;
+
+                float width = .64f + 2.27f * Sat(.57f * shelter + .26f * crest
+                                              + .17f * n.Gully);
+                float halo = 1 - Ease(.06f, width, n.Halo);
+                float plaster = 1.07f + .39f * shelter + .29f * weather
+                              - .39f * scour;
+                float value = Mix(background, Max(background, plaster), halo * .76f);
+
+                float channel = 2.18f + 2.43f * (n.Gully - .39f)
+                              + .19f * weather + .19f * support;
+                float lens = 1.57f + 1.29f * n.Ribbon + .36f * support
+                           + .17f * weather + .12f * crest;
+
+                if (n.Ribbon > .02f)
+                    value = Max(value, Mix(background, lens,
+                                Ease(.025f, .44f, n.Ribbon)));
+                if (n.Gully > .04f)
+                    value = Max(value, Mix(background, channel,
+                                Ease(.045f, .37f, n.Gully)));
+
+                float bay = Ease(.50f, .79f, n.Shade) * Ease(.48f, .72f, n.Height);
+                value = Max(value, Mix(background,
+                    2.46f + .34f * weather + .21f * support, bay));
+
+                if (n.Fan > .99f)
+                    value = Max(value, 2.65f - 3.33f * Ease(.16f, .62f, n.Scar));
+
+                if (n.Scar > .10f)
+                    value = Mix(value, -.69f + .29f * weather,
+                                Ease(.10f, .59f, n.Scar));
+
+                n.Mark = Max(-1.6f, Min(3.35f, value));
+
+                // A single broad weather pattern persists across several beds.
+                // Genuine shelves, chimneys and the working harbour retain snow.
+                float slow = RegionalWeather(q, height, seed);
+                float aspect = .37f * (shelter - .43f)
+                             - .42f * (n.Nose - .39f) - .24f * (scour - .42f);
+                float occupied = Max(Ease(.36f, .86f, n.Gully),
+                    Ease(.51f, .91f, n.Ribbon) * Ease(.39f, .72f, up));
+                float keep = (1 - .88f * occupied) * (1 - n.Dock);
+                if (n.Fan > .99f || n.Scar > .12f) keep = 0;
+                n.Mass = (1.52f * slow + aspect) * keep;
+            }
+
+            BalanceMasses();
+            BalanceSnow();
+        }
+
+        // Measure area at the two original frost thresholds, then redistribute
+        // that area over the larger weather masses without changing the tiles.
+        void BalanceMasses()
+        {
+            const int bins = 192; // Histogram resolution in concentration units.
+            float[] distribution = new float[bins];
+            double bare = 0, light = 0, total = 0;
+
+            // old is original concentration. value includes regional exposure.
+            // area is the sampled wall area, square m.
+            void Add(float old, float value, float area)
+            {
+                if (old < 0) bare += area;
+                if (old < 1) light += area;
+                total += area;
+                int i = Math.Max(0, Math.Min(bins - 1, (int)((value + 4) * 20)));
+                distribution[i] += area;
+            }
+
+            foreach (Facet f in terrain)
+            {
+                if ((f.Kind != 4 && f.Kind != 5) || f.Joint != null) continue;
+                float mean = (f.A.Mark + f.B.Mark + f.C.Mark) / 3;
+                float delta = (f.A.Mass + f.B.Mass + f.C.Mass) / 3;
+                float area = f.Area / 3;
+
+                // n is one shared corner of the original face.
+                void Corner(Node n)
+                {
+                    float old = Mix(mean, n.Mark, .5f);
+                    Add(old, old + Mix(delta, n.Mass, .5f), area);
+                }
+
+                Corner(f.A);
+                Corner(f.B);
+                Corner(f.C);
+            }
+
+            if (total <= 0) return;
+
+            // wanted is area below the requested material threshold, square m.
+            float Quantile(double wanted)
+            {
+                double sum = 0;
+                for (int i = 0; i < bins; i++)
+                {
+                    float weight = distribution[i];
+                    if (weight > 0 && sum + weight >= wanted)
+                        return (i + (float)((wanted - sum) / weight)) / 20 - 4;
+                    sum += weight;
+                }
+                return 4;
+            }
+
+            float zero = Max(-.76f, Min(.76f, Quantile(bare)));
+            float one = Max(zero + .43f, Min(1.78f, Quantile(light)));
+            float span = one - zero;
+
+            foreach (Node n in nodes)
+            {
+                if (!n.Wall || n.Canon || n.Weight <= 0 || n.Fan > .99f ||
+                    n.Scar > .12f || n.Dock >= .999f) continue;
+
+                float v = n.Mark + n.Mass;
+                float mapped = v < zero ? v - zero :
+                    v < one ? (v - zero) / span :
+                    v < 2.65f ? 1 + (v - one) * 1.65f / (2.65f - one) : v;
+                float influence = 1 - n.Dock;
+                n.Mark = Max(-2.6f, Min(4.1f, Mix(n.Mark, mapped, influence)));
+            }
+        }
+
+        // Estimate the supported concentration distribution in a single pass.
+        // The adjustment leaves every position, physical slope and joint fixed.
+        void BalanceSnow()
+        {
+            const int bins = 128; // Number of concentration histogram cells.
+            float[] histogram = new float[bins]; // Eligible wall area, square m.
+            double total = 0, eligible = 0;
+
+            // value is a concentration. area is its sample weight, square m.
+            void Add(float value, float area)
+            {
+                int i = Math.Max(0, Math.Min(bins - 1, (int)((value + 1.6f) * 25)));
+                histogram[i] += area;
+            }
+
+            foreach (Facet f in terrain)
+            {
+                if (f.Kind != 4 && f.Kind != 5) continue;
+                total += f.Area;
+                if (f.Normal.Y < SnowUp + .00005f || f.Joint != null) continue;
+                eligible += f.Area;
+                float mean = (f.A.Mark + f.B.Mark + f.C.Mark) / 3;
+                float area = f.Area / 3;
+                Add(Mix(mean, f.A.Mark, .5f), area);
+                Add(Mix(mean, f.B.Mark, .5f), area);
+                Add(Mix(mean, f.C.Mark, .5f), area);
+            }
+
+            double wanted = Math.Min(.301 * total, eligible * .955);
+            if (wanted <= 0) return;
+            double sum = 0;
+            float threshold = 2;
+            for (int i = bins - 1; i >= 0; i--)
+            {
+                if (sum + histogram[i] >= wanted && histogram[i] > 0)
+                {
+                    float fraction = (float)((wanted - sum) / histogram[i]);
+                    threshold = (i + 1 - fraction) / 25 - 1.6f;
+                    break;
+                }
+                sum += histogram[i];
+            }
+
+            float correction = Max(-.23f, Min(.72f, 2 - threshold));
+            foreach (Node n in nodes)
+            {
+                if (!n.Wall || n.Canon || n.Weight <= 0 || n.Scar > .24f) continue;
+                float support = Ease(.48f, .72f, n.BestUp);
+                float amount = support * Ease(.36f, 1.48f, n.Mark);
+                n.Mark += correction * amount;
+            }
+        }
+
+        // f is a finished face. n is a shared corner.
+        // The ice foot retains its own continuous mark. Cut nodes already
+        // contain the interpolated concentration coordinate.
+        static float Retention(Facet f, Node n)
+        {
+            if (f.Kind < 2) return -2;
+            if (f.Kind == 2) return n.Wall ? n.Mark : 2 + n.Mark;
+            if (f.Kind == 3 && !n.Wall)
+            {
+                float snow = 2.75f - 3.48f * Ease(.10f, .58f, n.Scar);
+                if (n.Wash > 0)
+                    snow = Min(snow, 2.75f - 1.09f * Ease(.12f, .98f, n.Wash));
+                return snow;
+            }
+            if (f.Kind == 6 && !n.Wall) return 2.8f;
+            return n.Mark;
+        }
+
+        // f is a material triangle. a,b,c receive its snow contour offsets.
+        static int Coverage(Facet f, out float a, out float b, out float c)
+        {
+            a = Retention(f, f.A) - 2;
+            b = Retention(f, f.B) - 2;
+            c = Retention(f, f.C) - 2;
+            return (a >= 0 ? 1 : 0) + (b >= 0 ? 1 : 0) + (c >= 0 ? 1 : 0);
+        }
+
+        sealed class EdgeCut
+        {
+            internal Node A, B; // Original edge endpoints.
+            internal float X, Y; // Signed concentration offsets.
+            internal float Priority; // Relative visual importance.
+            internal int Cost; // Incident triangle count.
+            internal bool Wanted; // At least one side requires this contour.
+            internal int Next = -1; // Next candidate in the priority bucket.
+        }
+
+        // a,b are edge samples. Result is the canonical undirected edge key.
+        static (int, int) EdgeKey(Node a, Node b) =>
+            a.Id < b.Id ? (a.Id, b.Id) : (b.Id, a.Id);
 
         // a,b are endpoints of a previously intersected terrain edge.
         Node Crossing(Node a, Node b)
         {
-            var key = a.Id < b.Id ? (a.Id, b.Id) : (b.Id, a.Id);
-            intersections.TryGetValue(key, out Node n);
+            intersections.TryGetValue(EdgeKey(a, b), out Node n);
             return n;
         }
 
-        // result receives the clipped terrain. f is the original terrain facet.
-        // a,b,c are shared corner samples. snow selects the resulting material.
-        static void Fragment(List<Facet> result, Facet f, Node a, Node b, Node c,
-                             bool snow)
+        // a,b are original edge endpoints. x,y are signed contour offsets.
+        // level identifies the current concentration boundary.
+        Node Cut(Node a, Node b, float x, float y, float level)
         {
+            if (a.Id > b.Id) return Cut(b, a, y, x, level);
+            var key = (a.Id, b.Id);
+            if (intersections.TryGetValue(key, out Node previous)) return previous;
+            float t = Max(.035f, Min(.965f, x / (x - y)));
+            V point = V.Lerp(a.Point, b.Point, t);
+            Node n = Sample(point, Mix(a.U, b.U, t), level, a.Fixed && b.Fixed);
+            n.Home = Mix(a.Home, b.Home, t);
+            n.Travel = Min(a.Travel, b.Travel);
+            n.Gully = Mix(a.Gully, b.Gully, t);
+            n.Ribbon = Mix(a.Ribbon, b.Ribbon, t);
+            n.Height = Mix(a.Height, b.Height, t);
+            n.Shade = Mix(a.Shade, b.Shade, t);
+            n.Nose = Mix(a.Nose, b.Nose, t);
+            n.Halo = Mix(a.Halo, b.Halo, t);
+            n.Debris = Mix(a.Debris, b.Debris, t);
+            n.Scar = Mix(a.Scar, b.Scar, t);
+            n.Wash = Mix(a.Wash, b.Wash, t);
+            n.Dock = Mix(a.Dock, b.Dock, t);
+            n.Arc = Mix(a.Arc, b.Arc, t);
+            n.SplitArc = a.SplitArc || b.SplitArc;
+            n.ReturnArc = n.SplitArc ?
+                Mix(ArcOf(a, true), ArcOf(b, true), t) : n.Arc;
+            n.Fan = Mix(a.Fan, b.Fan, t);
+            if (distant) n.FanSum = V.Lerp(a.FanSum, b.FanSum, t);
+            n.Region = a.Region;
+            n.Wall = true;
+            n.CutPoint = true;
+            intersections.Add(key, n);
+            return n;
+        }
+
+        // a,b are edge endpoints. x,y are signed snow retention values.
+        Node Cut(Node a, Node b, float x, float y) => Cut(a, b, x, y, 2);
+
+        // result receives the subdivision. f is the original face.
+        // a,b,c are its new shared corners in parent winding order.
+        static void Fragment(List<Facet> result, Facet f, Node a, Node b, Node c)
+        {
+            if (ReferenceEquals(a, b) || ReferenceEquals(b, c) || ReferenceEquals(c, a))
+                return;
             V cross = V.Cross(b.Point - a.Point, c.Point - a.Point);
             if (cross.LengthSquared() < 1e-13f) return;
             V normal = Unit(cross, f.Normal);
-            if (normal.Y < SnowLimit(f)) snow = false;
+            if (V.Dot(normal, f.Normal) < 0)
+            {
+                (b, c) = (c, b);
+                normal = -normal;
+            }
             result.Add(new Facet
             {
-                A = a, B = b, C = c,
-                Kind = f.Kind,
-                Layer = f.Layer,
-                Stone = f.Stone,
-                Fit = snow,
-                Buried = snow,
-                Area = cross.Length() * .5f,
-                Normal = normal
+                A = a, B = b, C = c, Kind = f.Kind, Layer = f.Layer,
+                Stone = f.Stone, Fit = f.Fit, Area = cross.Length() * .5f,
+                Normal = normal, MapAxis = f.MapAxis, MapPhase = f.MapPhase,
+                ReturnSide = f.ReturnSide,
+                Joint = f.Joint == null ? null :
+                    JointMaterial(a, b) ?? JointMaterial(b, c) ?? JointMaterial(c, a)
             });
         }
 
-        // result receives one conforming subdivision. f is its original triangle.
-        // Intersections made by the opposite face are included in this subdivision.
+        // result receives the conforming subdivision of f.
+        // Every intersection requested by either incident face is retained.
         void ClipFacet(List<Facet> result, Facet f)
         {
             Node a = f.A, b = f.B, c = f.C;
             Node ab = Crossing(a, b), bc = Crossing(b, c), ca = Crossing(c, a);
-            int cover = Coverage(f, out float x, out float y, out float z);
             int cuts = (ab == null ? 0 : 1) + (bc == null ? 0 : 1)
                      + (ca == null ? 0 : 1);
 
             if (cuts == 0)
             {
-                Fragment(result, f, a, b, c, cover == 3);
+                result.Add(f);
                 return;
             }
 
@@ -3380,8 +4139,8 @@ namespace Minnow
                         ab = ca;
                     }
                 }
-                Fragment(result, f, a, ab, c, cover == 3);
-                Fragment(result, f, ab, b, c, cover == 3);
+                Fragment(result, f, a, ab, c);
+                Fragment(result, f, ab, b, c);
                 return;
             }
 
@@ -3390,72 +4149,195 @@ namespace Minnow
                 if (ab == null)
                 {
                     (a, b, c) = (c, a, b);
-                    (x, y, z) = (z, x, y);
                     (ab, bc, ca) = (ca, ab, bc);
                 }
                 else if (ca == null)
                 {
                     (a, b, c) = (b, c, a);
-                    (x, y, z) = (y, z, x);
                     (ab, bc, ca) = (bc, ca, ab);
                 }
 
-                bool isolated = x >= 0;
-                bool other = cover == 3 || (cover != 0 && !isolated);
-                Fragment(result, f, a, ab, ca, isolated);
-                Fragment(result, f, ab, b, c, other);
-                Fragment(result, f, ab, c, ca, other);
+                Fragment(result, f, a, ab, ca);
+                if (V.DistanceSquared(ab.Point, c.Point) <=
+                    V.DistanceSquared(b.Point, ca.Point))
+                {
+                    Fragment(result, f, ab, b, c);
+                    Fragment(result, f, ab, c, ca);
+                }
+                else
+                {
+                    Fragment(result, f, ab, b, ca);
+                    Fragment(result, f, b, c, ca);
+                }
                 return;
             }
 
-            Fragment(result, f, a, ab, ca, x >= 0);
-            Fragment(result, f, ab, b, bc, y >= 0);
-            Fragment(result, f, ca, bc, c, z >= 0);
-            Fragment(result, f, ab, bc, ca, cover >= 2);
+            Fragment(result, f, a, ab, ca);
+            Fragment(result, f, ab, b, bc);
+            Fragment(result, f, ca, bc, c);
+            Fragment(result, f, ab, bc, ca);
         }
 
-        // Performs clipping once before measuring connected material patches.
-        void ClipTerrain()
+        // level is a concentration boundary. allowance is the available
+        // number of additional triangles for this conforming subdivision.
+        void ClipTerrain(float level, int allowance)
         {
+            if (allowance < 2) return;
             intersections.Clear();
+            Dictionary<(int, int), EdgeCut> requests =
+                new Dictionary<(int, int), EdgeCut>();
+            List<EdgeCut> ordered = new List<EdgeCut>();
+            bool[] touched = new bool[serial]; // Original nodes adjoining a candidate.
+
+            // a,b are edge endpoints. x,y are their contour offsets.
+            // f is the incident face requesting a material boundary.
+            void Request(Node a, Node b, float x, float y, Facet f)
+            {
+                if (a.Canon && b.Canon) return;
+                if (x * y >= 0 || Abs(x) < .0001f || Abs(y) < .0001f) return;
+                float length2 = V.DistanceSquared(a.Point, b.Point);
+                if (level < 2 && length2 < .32f &&
+                    Max(a.Gully, b.Gully) < .26f) return;
+
+                var key = EdgeKey(a, b);
+                if (!requests.TryGetValue(key, out EdgeCut edge))
+                {
+                    edge = new EdgeCut { A = a, B = b, X = x, Y = y, Wanted = true };
+                    requests.Add(key, edge);
+                    ordered.Add(edge);
+                    touched[a.Id] = touched[b.Id] = true;
+                }
+
+                float length = Sqrt(length2);
+                float balance = 2 * Min(Abs(x), Abs(y)) / Max(.001f, Abs(x - y));
+                float priority = Min(8, length) * (.35f + .65f * balance);
+                priority *= 1 + .71f * Max(a.Gully, b.Gully);
+                if (f.Kind == 5) priority *= 1.22f;
+                if (f.Kind == 2) priority += 100;
+                if (f.Kind == 3) priority *= .81f;
+                if (level < 2 && length < 1.5f)
+                    priority *= .18f + .82f * Ease(.45f, 1.5f, length);
+                edge.Priority = Max(edge.Priority, priority);
+            }
+
+            foreach (Facet f in terrain)
+            {
+                if (f.Kind < 2 || f.Joint != null) continue;
+                if (level >= 2)
+                {
+                    if (f.Normal.Y < SnowLimit(f)) continue;
+                }
+                else if (f.Kind < 3) continue;
+
+                float a = Retention(f, f.A) - level;
+                float b = Retention(f, f.B) - level;
+                float c = Retention(f, f.C) - level;
+                if (Min(a, Min(b, c)) >= 0 || Max(a, Max(b, c)) <= 0) continue;
+                Request(f.A, f.B, a, b, f);
+                Request(f.B, f.C, b, c, f);
+                Request(f.C, f.A, c, a, f);
+            }
+
+            if (ordered.Count == 0) return;
+
+            // Count both incident faces even where only one permits snow.
+            foreach (Facet f in terrain)
+            {
+                bool a = touched[f.A.Id], b = touched[f.B.Id], c = touched[f.C.Id];
+                if (a && b && requests.TryGetValue(EdgeKey(f.A, f.B), out EdgeCut ab))
+                    ab.Cost++;
+                if (b && c && requests.TryGetValue(EdgeKey(f.B, f.C), out EdgeCut bc))
+                    bc.Cost++;
+                if (c && a && requests.TryGetValue(EdgeKey(f.C, f.A), out EdgeCut ca))
+                    ca.Cost++;
+            }
+
+            // Fixed buckets avoid a comparison sort on every concentration pass.
+            const int buckets = 257; // Priority groups, including the waterline.
+            int[] first = new int[buckets]; // One-based indices into the candidate list.
+            for (int i = ordered.Count - 1; i >= 0; i--)
+            {
+                EdgeCut edge = ordered[i];
+                int rank = edge.Priority >= 100 ? buckets - 1 :
+                    Math.Min(buckets - 2, (int)(edge.Priority * 15));
+                edge.Next = first[rank] - 1;
+                first[rank] = i + 1;
+            }
+
+            int used = 0;
+            for (int rank = buckets - 1; rank >= 0 && used < allowance; rank--)
+            {
+                for (int i = first[rank] - 1; i >= 0; i = ordered[i].Next)
+                {
+                    EdgeCut edge = ordered[i];
+                    if (edge.Cost <= 0 || used + edge.Cost > allowance) continue;
+                    Cut(edge.A, edge.B, edge.X, edge.Y, level);
+                    used += edge.Cost;
+                }
+            }
+            if (used == 0) return;
+
+            List<Facet> clipped = new List<Facet>(terrain.Count + used);
+            foreach (Facet f in terrain)
+            {
+                bool a = touched[f.A.Id], b = touched[f.B.Id], c = touched[f.C.Id];
+                if ((a && b) || (b && c) || (c && a)) ClipFacet(clipped, f);
+                else clipped.Add(f);
+            }
+            terrain.Clear();
+            terrain.AddRange(clipped);
+            intersections.Clear();
+        }
+
+        // f is a final material fragment. Result is the physical surface key.
+        static string SurfaceOf(Facet f)
+        {
+            float up = f.Normal.Y;
+            float mark = (Retention(f, f.A) + Retention(f, f.B) + Retention(f, f.C)) / 3;
+            if (f.Joint != null)
+            {
+                if (f.Joint == Snow && up < SnowLimit(f))
+                    return Bedrock(f.Stone) ? Frost(f.Stone, 2) : f.Stone;
+                return f.Joint;
+            }
+            if (f.Kind < 2) return f.Stone;
+            if (f.Kind == 2)
+                return mark >= 2 && up >= SnowLimit(f) ? Snow : f.Stone;
+            if (f.Kind == 6 && up >= SnowLimit(f)) return Snow;
+            if (mark >= 2 && up >= SnowLimit(f) + .00005f) return Snow;
+            if (!Bedrock(f.Stone)) return f.Stone;
+            return Frost(f.Stone, mark >= 1 ? 2 : mark >= 0 ? 1 : 0);
+        }
+
+        // allowance is the terrain triangle budget after chart closure.
+        // The waterline and settled snow precede both frost contours.
+        void CleanIslands(int allowance)
+        {
+            Weather();
+            int free = MaxInt(0, allowance - terrain.Count - backs.Count);
+            ClipTerrain(2, (int)(free * .59f));
+            free = MaxInt(0, allowance - terrain.Count - backs.Count);
+            ClipTerrain(1, (int)(free * .56f));
+            free = MaxInt(0, allowance - terrain.Count - backs.Count);
+            ClipTerrain(0, free);
+
             foreach (Facet f in terrain)
             {
                 f.Normal = Geometric(f);
-                int cover = Coverage(f, out float x, out float y, out float z);
-                if (cover == 0 || cover == 3) continue;
-                if ((x >= 0) != (y >= 0)) Cut(f.A, f.B, x, y);
-                if ((y >= 0) != (z >= 0)) Cut(f.B, f.C, y, z);
-                if ((z >= 0) != (x >= 0)) Cut(f.C, f.A, z, x);
+                f.Material = SurfaceOf(f);
+                f.Buried = f.Material == Snow;
             }
 
-            List<Facet> clipped = new List<Facet>(terrain.Count + intersections.Count * 2);
-            foreach (Facet f in terrain) ClipFacet(clipped, f);
-            terrain.Clear();
-            terrain.AddRange(clipped);
-        }
+            Dictionary<(int, int), int> edges = new Dictionary<(int, int), int>();
+            int[] parent = new int[terrain.Count]; // Edge-connected snow components.
+            float[] area = new float[terrain.Count]; // Component area, square m.
+            float[] low = new float[terrain.Count]; // Lowest elevation, m.
+            float[] high = new float[terrain.Count]; // Highest elevation, m.
+            float[] left = new float[terrain.Count]; // First chainage, m.
+            float[] right = new float[terrain.Count]; // Last chainage, m.
+            bool[] protectedSnow = new bool[terrain.Count]; // Cone, gully or joint contact.
 
-        // Measure edge-connected components on the actual clipped surface.
-        // Independent wall snow below 12 square metres survives only where
-        // its horizontal length exceeds six times its vertical extent.
-        // Gully snow must connect downhill to a cone or a continuous snow bed.
-        void CleanIslands()
-        {
-            ClipTerrain();
-            int count = terrain.Count;
-            int[] parent = new int[count];
-            float[] area = new float[count];
-            float[] lowY = new float[count], highY = new float[count];
-            float[] lowU = new float[count], highU = new float[count];
-            V[] low = new V[count], high = new V[count];
-            bool[] boundary = new bool[count];
-            bool[] eligible = new bool[count];
-            bool[] joint = new bool[count];
-            bool[] wall = new bool[count];
-            float[] channelArea = new float[count];
-            Dictionary<(int, int), int> edges =
-                new Dictionary<(int, int), int>();
-
-            // i is a triangle index. Result is its component root.
+            // i is a terrain triangle index. Result is its component root.
             int Root(int i)
             {
                 while (parent[i] != i)
@@ -3466,166 +4348,66 @@ namespace Minnow
                 return i;
             }
 
-            // a,b are node serial numbers. i is the incident triangle.
-            void Join(int a, int b, int i)
+            // a,b are shared endpoints. i identifies the incident snow triangle.
+            void Join(Node a, Node b, int i)
             {
-                var key = a < b ? (a, b) : (b, a);
+                var key = EdgeKey(a, b);
                 if (!edges.TryGetValue(key, out int j))
                 {
                     edges.Add(key, i);
                     return;
                 }
-
-                if (terrain[i].Buried != terrain[j].Buried) return;
                 int u = Root(i), v = Root(j);
                 if (u != v) parent[u] = v;
             }
 
-            // r is the component root. n is one of its clipped vertices.
-            void Include(int r, Node n)
+            for (int i = 0; i < terrain.Count; i++)
             {
-                lowY[r] = Min(lowY[r], n.Point.Y);
-                highY[r] = Max(highY[r], n.Point.Y);
-                lowU[r] = Min(lowU[r], n.U);
-                highU[r] = Max(highU[r], n.U);
-                low[r] = V.Min(low[r], n.Point);
-                high[r] = V.Max(high[r], n.Point);
+                Facet f = terrain[i];
+                parent[i] = i;
+                low[i] = left[i] = float.MaxValue;
+                high[i] = right[i] = float.MinValue;
+                if (!f.Buried || f.Kind < 3) continue;
+                Join(f.A, f.B, i);
+                Join(f.B, f.C, i);
+                Join(f.C, f.A, i);
             }
 
-            for (int pass = 0; pass < 3; pass++)
+            for (int i = 0; i < terrain.Count; i++)
             {
-                edges.Clear();
-                Array.Clear(area, 0, count);
-                Array.Clear(boundary, 0, count);
-                Array.Clear(joint, 0, count);
-                Array.Clear(wall, 0, count);
-                Array.Clear(channelArea, 0, count);
+                Facet f = terrain[i];
+                if (!f.Buried || f.Kind < 3) continue;
+                int r = Root(i);
+                area[r] += f.Area;
+                low[r] = Min(low[r], Min(f.A.Point.Y, Min(f.B.Point.Y, f.C.Point.Y)));
+                high[r] = Max(high[r], Max(f.A.Point.Y, Max(f.B.Point.Y, f.C.Point.Y)));
+                left[r] = Min(left[r], Min(f.A.U, Min(f.B.U, f.C.U)));
+                right[r] = Max(right[r], Max(f.A.U, Max(f.B.U, f.C.U)));
+                if (f.Kind == 3 || f.Kind == 6 || f.Kind == 7 || f.Joint != null ||
+                    Max(f.A.Gully, Max(f.B.Gully, f.C.Gully)) > .42f)
+                    protectedSnow[r] = true;
+            }
 
-                for (int i = 0; i < count; i++)
+            for (int i = 0; i < terrain.Count; i++)
+            {
+                Facet f = terrain[i];
+                if (!f.Buried || f.Kind < 3) continue;
+                int r = Root(i);
+                float vertical = high[r] - low[r];
+                float horizontal = right[r] - left[r];
+                if (!protectedSnow[r] && area[r] < 2.6f &&
+                    horizontal < 3.5f * Max(.12f, vertical))
                 {
-                    Facet f = terrain[i];
-                    parent[i] = i;
-                    eligible[i] = true;
-                    lowY[i] = lowU[i] = float.MaxValue;
-                    highY[i] = highU[i] = float.MinValue;
-                    low[i] = new V(float.MaxValue);
-                    high[i] = new V(float.MinValue);
-                    if (f.Kind < 3) continue;
-
-                    if (f.Normal.Y < SnowLimit(f) + .0001f) f.Buried = false;
-
-                    Join(f.A.Id, f.B.Id, i);
-                    Join(f.B.Id, f.C.Id, i);
-                    Join(f.C.Id, f.A.Id, i);
+                    f.Buried = false;
+                    f.Material = Frost(f.Stone, 2);
                 }
-
-                for (int i = 0; i < count; i++)
-                {
-                    Facet f = terrain[i];
-                    if (f.Kind < 3) continue;
-                    int r = Root(i);
-                    area[r] += f.Area;
-
-                    Include(r, f.A);
-                    Include(r, f.B);
-                    Include(r, f.C);
-
-                    if (f.Kind == 3 || f.Kind == 6 ||
-                        (f.Kind == 7 && (f.A.Fixed || f.B.Fixed || f.C.Fixed)))
-                        boundary[r] = true;
-
-                    if (f.Kind == 4 || f.Kind == 5) wall[r] = true;
-                    if (f.Layer == -2 || f.Layer == -3) joint[r] = true;
-
-                    float g = (f.A.Gully + f.B.Gully + f.C.Gully) / 3;
-                    if (g > .34f && (f.Kind == 4 || f.Kind == 5))
-                        channelArea[r] += f.Area;
-
-                    if (f.Normal.Y < SnowLimit(f) + .0001f ||
-                        f.A.Mark <= -2.5f || f.B.Mark <= -2.5f ||
-                        f.C.Mark <= -2.5f)
-                        eligible[r] = false;
-                }
-
-                bool changed = false;
-
-                for (int i = 0; i < count; i++)
-                {
-                    Facet f = terrain[i];
-                    if (f.Kind < 3) continue;
-                    int r = Root(i);
-                    if (joint[r]) continue;
-
-                    float vertical = highY[r] - lowY[r];
-                    V extent = Flat(high[r] - low[r]);
-                    float horizontal = Min(highU[r] - lowU[r], extent.Length());
-                    bool ribbon = horizontal > 6 * Max(.035f, vertical);
-                    float threshold = wall[r] ? 12 : 6;
-                    bool detached = !boundary[r] && channelArea[r] > .62f * area[r];
-
-                    if (f.Buried && !boundary[r] &&
-                        ((area[r] < threshold && !ribbon) ||
-                         (detached && !ribbon)))
-                    {
-                        f.Buried = false;
-                        changed = true;
-                    }
-                    else if (pass == 0 && !f.Buried && eligible[r] &&
-                             area[r] < 25 && channelArea[r] < .20f * area[r])
-                    {
-                        f.Buried = true;
-                        changed = true;
-                    }
-                }
-
-                if (!changed) break;
             }
         }
 
-        // f is a finished terrain face. n is a shared corner.
-        // Tributaries use a continuous lateral field across geological contacts.
-        // Actual face inclination remains authoritative.
-        static float Retention(Facet f, Node n)
-        {
-            if (f.Kind < 2 || f.Layer == -2) return -2;
-            if (f.Normal.Y < SnowLimit(f) + .0005f) return -2;
-            if (f.Layer == -3) return 2;
-            if (f.Kind == 2 || f.Kind == 7) return n.Mark;
-            if (f.Kind == 6) return 2;
-            if (f.Kind == 3) return n.Mark;
+        // a,b are signed integer values. Result is their maximum.
+        static int MaxInt(int a, int b) => a > b ? a : b;
 
-            float support = Ease(SnowUp, .86f, f.Normal.Y);
-            float influence = Max(f.A.Gully, Max(f.B.Gully, f.C.Gully));
-            float drainage = (n.Gully - .395f) * 3.7f;
-            float ordinary;
-
-            if (f.Kind == 5)
-                ordinary = n.Ribbon + .075f * n.Mark + .12f * support - .10f;
-            else
-            {
-                float marker = f.Layer == 4 || f.Layer == 13 ? -.35f : -.17f;
-                ordinary = .61f * n.Mark + marker + .20f * support;
-            }
-
-            if (influence <= .12f) return ordinary;
-
-            float floor = Ease(.12f, .59f, influence);
-            float combined = f.Kind == 5
-                ? Max(drainage, ordinary - .38f * floor)
-                : drainage;
-            return Mix(ordinary, combined, floor);
-        }
-
-        // f is a material-clipped face. a,b,c receive its signed corner values.
-        static int Coverage(Facet f, out float a, out float b, out float c)
-        {
-            a = Retention(f, f.A);
-            b = Retention(f, f.B);
-            c = Retention(f, f.C);
-            return (a >= 0 ? 1 : 0) + (b >= 0 ? 1 : 0) + (c >= 0 ? 1 : 0);
-        }
-
-        // Count the already clipped triangles and accumulate their shading normals.
+        // Count the finished mesh and accumulate separate snow and rock normals.
         int Candidate()
         {
             int count = backs.Count;
@@ -3640,7 +4422,10 @@ namespace Minnow
                 V cross = V.Cross(f.B.Point - f.A.Point, f.C.Point - f.A.Point);
                 if (cross.LengthSquared() < 1e-13f) continue;
                 f.Normal = Unit(cross, Y);
-                if (f.Normal.Y < SnowLimit(f)) f.Buried = false;
+                if (f.Material == null) f.Material = SurfaceOf(f);
+                if (f.Material == Snow && f.Normal.Y < SnowLimit(f))
+                    f.Material = Bedrock(f.Stone) ? Frost(f.Stone, 2) : f.Stone;
+                f.Buried = f.Material == Snow;
                 count++;
                 V normal = f.Normal * Min(2.5f, Sqrt(Max(.01f, cross.Length())));
                 if (f.Buried)
@@ -3659,59 +4444,49 @@ namespace Minnow
             return count;
         }
 
-        // a,b are edge samples. x,y are their signed snow retention values.
-        // Each edge owns one intersection, including the adjoining uncut face.
-        Node Cut(Node a, Node b, float x, float y)
-        {
-            if (a.Id > b.Id) return Cut(b, a, y, x);
-            var key = (a.Id, b.Id);
-            if (intersections.TryGetValue(key, out Node previous)) return previous;
-
-            float t = Max(.018f, Min(.982f, x / (x - y)));
-            V point = V.Lerp(a.Point, b.Point, t);
-            Node n = new Node(point, Mix(a.U, b.U, t), 0,
-                              a.Fixed && b.Fixed, serial++);
-            n.Home = Mix(a.Home, b.Home, t);
-            n.Travel = Min(a.Travel, b.Travel);
-            n.Gully = Mix(a.Gully, b.Gully, t);
-            n.Ribbon = Mix(a.Ribbon, b.Ribbon, t);
-            intersections.Add(key, n);
-            nodes.Add(n);
-            return n;
-        }
-
-        // material is the final material key. a,b,c are ordered shared samples.
-        // f is the geometric parent face.
+        // material is the final key. a,b,c are shared samples. f is the parent facet.
         void TerrainTriangle(string material, Node a, Node b, Node c, Facet f)
         {
             V cross = V.Cross(b.Point - a.Point, c.Point - a.Point);
-            if (cross.LengthSquared() < 1e-8f) return;
+            if (cross.LengthSquared() < 1e-13f) return;
             V face = Unit(cross, f.Normal);
-            if (material == Snow && face.Y < SnowLimit(f)) material = f.Stone;
+            if (material == Snow && face.Y < SnowLimit(f))
+                material = Bedrock(f.Stone) ? Frost(f.Stone, 2) : f.Stone;
             bool snow = material == Snow;
-            float blend = snow ? .91f : material == Wet ? .32f : .19f;
-            V na = V.Lerp(face, Unit(snow ? a.SnowSum : a.RockSum, face), blend);
-            V nb = V.Lerp(face, Unit(snow ? b.SnowSum : b.RockSum, face), blend);
-            V nc = V.Lerp(face, Unit(snow ? c.SnowSum : c.RockSum, face), blend);
+            bool smoothFan = distant && snow && f.Kind == 3;
+            float debris = (a.Debris + b.Debris + c.Debris) / 3;
+            float blend = snow ? (f.Kind == 3 ?
+                Mix(.55f, .035f, Ease(.035f, .60f, debris)) : .65f)
+                : material == Wet ? .32f : .16f;
 
-            // p is a shared terrain sample. Result is its texture coordinate, repeats.
+            // p is a shared terrain node. Result is a unit shading direction.
+            V NormalAt(Node p)
+            {
+                if (smoothFan)
+                    return Unit(p.FanSum, Unit(p.SnowSum, face));
+                V smooth = Unit(snow ? p.SnowSum : p.RockSum, face);
+                if (!snow && V.Dot(face, smooth) < .77f) return face;
+                return V.Lerp(face, smooth, blend);
+            }
+
+            // p is a shared terrain node. Result is a texture coordinate in repeats.
             UV Map(Node p)
             {
-                if (material == Rock || material == Shale)
-                    return new UV(p.U + .13f * p.Point.X - .09f * p.Point.Z, p.Point.Y)
-                         / Scale(material);
+                if (Bedrock(material))
+                    return new UV(ArcOf(p, f.ReturnSide), p.Point.Y) / Scale(material);
+                if (smoothFan)
+                    return new UV(p.Point.X + .213f * p.Point.Z,
+                                  p.Point.Z - .213f * p.Point.X) / Scale(Snow);
                 return Project(p.Point, face, material);
             }
 
             T(material, a.Point, b.Point, c.Point, V.Zero,
-              Map(a), Map(b), Map(c), na, nb, nc, true);
+              Map(a), Map(b), Map(c), NormalAt(a), NormalAt(b), NormalAt(c), true);
         }
 
-        // f is a fitted, clipped and connected terrain triangle.
-        void Emit(Facet f)
-        {
-            TerrainTriangle(f.Buried ? Snow : f.Stone, f.A, f.B, f.C, f);
-        }
+        // f is one fitted and material-clipped terrain triangle.
+        void Emit(Facet f) =>
+            TerrainTriangle(f.Material ?? (f.Buried ? Snow : f.Stone), f.A, f.B, f.C, f);
 
         // a,b,c are rear terrain corners, world m. Winding follows land in plan.
         void InlandTriangle(V a, V b, V c)
@@ -3723,7 +4498,7 @@ namespace Minnow
         }
 
         // p is a rear island sample. centre is the plateau centre, world m.
-        // t is inward radial fraction. The two rings share a continuous dome.
+        // t is inward radial fraction.
         static V PlateauPoint(V p, V centre, float t)
         {
             V point = V.Lerp(Flat(p), Flat(centre), t);
@@ -3736,62 +4511,30 @@ namespace Minnow
             return point;
         }
 
-        // bank is one continuous island shoulder segment.
-        // centre is the common plateau summit, world m.
-        // The original shoulder remains intact and both inner rings are shared.
+        // bank is a continuous island shoulder. centre is the plateau centre, m.
+        // One inner ring preserves every shoulder edge and shares radial ends.
         void IslandPlateau(List<Node> bank, V centre)
         {
             if (bank == null || bank.Count < 2) return;
-
             int last = bank.Count - 1;
-            V[] outer = new V[last + 1];
-            V[] first = new V[last + 1];
-            V[] second = new V[last + 1];
-
-            for (int i = 0; i <= last; i++)
-            {
-                outer[i] = bank[i].Point;
-                first[i] = PlateauPoint(outer[i], centre, .31f);
-                second[i] = PlateauPoint(outer[i], centre, .70f);
-            }
-
+            V[] inner = new V[last + 1]; // Inset plateau ring, world m.
             V summit = PlateauPoint(centre, centre, 1);
+            for (int i = 0; i <= last; i++)
+                inner[i] = PlateauPoint(bank[i].Point, centre, .49f);
 
             for (int i = 0; i < last; i++)
             {
-                int j = i + 1;
-                InlandTriangle(outer[i], outer[j], first[j]);
-                InlandTriangle(outer[i], first[j], first[i]);
-                InlandTriangle(first[i], first[j], second[j]);
-                InlandTriangle(first[i], second[j], second[i]);
-            }
-
-            // Reduce the number of summit triangles without leaving unmatched
-            // vertices on the inner ring.
-            int start = 0;
-            while (start < last)
-            {
-                int end = Math.Min(last, start + 5);
-                int middle = (start + end) / 2;
-                V inner = V.Lerp(second[middle], summit, .42f);
-                inner.Y = Mix(second[middle].Y, summit.Y, .68f);
-
-                for (int j = start; j < end; j++)
-                    InlandTriangle(second[j], second[j + 1], inner);
-
-                InlandTriangle(second[start], inner, summit);
-                InlandTriangle(inner, second[end], summit);
-                start = end;
+                V a = bank[i].Point, b = bank[i + 1].Point;
+                InlandTriangle(a, b, inner[i + 1]);
+                InlandTriangle(a, inner[i + 1], inner[i]);
+                InlandTriangle(inner[i], inner[i + 1], summit);
             }
         }
 
-        // bank is a mainland shoulder. centre is its interior anchor.
-        // The inset row ends at the original segment endpoints so that
-        // adjoining sectors retain exactly the same common radial edges.
+        // bank is a mainland shoulder. centre is its interior anchor, world m.
         void MainlandShoulder(List<Node> bank, V centre)
         {
             if (bank == null || bank.Count < 2) return;
-
             int last = bank.Count - 1;
             V a = bank[0].Point, b = bank[last].Point;
             double orientation = Plan(centre, a, b);
@@ -3807,10 +4550,8 @@ namespace Minnow
             V[] inner = new V[last + 1];
             inner[0] = a;
             inner[last] = b;
-
             float span = V.Distance(Flat(a), Flat(b));
             float altitude = (float)(Math.Abs(orientation) / Max(.01f, span));
-
             for (int i = 1; i < last; i++)
             {
                 V p = bank[i].Point;
@@ -3829,83 +4570,119 @@ namespace Minnow
             {
                 V p = bank[i].Point, q = bank[i + 1].Point;
                 V r = inner[i + 1], s = inner[i];
-
-                if (i == 0)
-                    InlandTriangle(p, q, r);
-                else if (i + 1 == last)
-                    InlandTriangle(p, q, s);
+                if (i == 0) InlandTriangle(p, q, r);
+                else if (i + 1 == last) InlandTriangle(p, q, s);
                 else
                 {
                     InlandTriangle(p, q, r);
                     InlandTriangle(p, r, s);
                 }
-
                 InlandTriangle(centre, s, r);
             }
         }
 
-        // bank is a sampled rear guide. centre is the interior sector anchor.
-        // The island receives two inner rings and the mainland one inset row.
+        // bank is a sampled rear guide. centre is its interior sector anchor, m.
         void JoinBanks(List<Node> bank, V centre)
         {
             if (bank == null || bank.Count < 2) return;
-            if (Flat(centre) == P(970,561))
-                IslandPlateau(bank, centre);
-            else
-                MainlandShoulder(bank, centre);
+            if (Flat(centre) == P(970,561)) IslandPlateau(bank, centre);
+            else MainlandShoulder(bank, centre);
         }
 
-        // x is chart easting, m. Result is ridge elevation, m.
+        // The northern skyline is a surveyed sequence of unequal basalt masses.
+        // Each pair gives chart easting and crest elevation, m.
+        static readonly UV[] RidgeProfile =
+        {
+            new UV(0,91), new UV(51,108), new UV(110,145),
+            new UV(135,148), new UV(163,174), new UV(202,176),
+            new UV(239,174), new UV(258,154), new UV(277,151),
+            new UV(316,109), new UV(361,86), new UV(417,83),
+
+            new UV(449,106), new UV(477,144), new UV(486,167),
+            new UV(509,169), new UV(530,209), new UV(544,229),
+            new UV(582,231), new UV(628,230), new UV(679,232),
+            new UV(697,226), new UV(709,198), new UV(741,195),
+            new UV(753,170), new UV(773,168), new UV(805,120),
+            new UV(846,91), new UV(887,87),
+
+            new UV(933,101), new UV(974,130), new UV(994,131),
+            new UV(1011,150), new UV(1025,181), new UV(1032,184),
+            new UV(1045,154), new UV(1066,139), new UV(1085,112),
+            new UV(1127,90), new UV(1169,86),
+
+            new UV(1193,112), new UV(1228,137), new UV(1249,163),
+            new UV(1292,174), new UV(1334,181), new UV(1376,183),
+            new UV(1417,198), new UV(1456,202), new UV(1482,201),
+            new UV(1497,184), new UV(1519,180), new UV(1531,159),
+            new UV(1562,157), new UV(1607,113), new UV(1656,86),
+            new UV(1723,86), new UV(1783,105),
+
+            new UV(1820,120), new UV(1841,152), new UV(1883,155),
+            new UV(1905,151), new UV(1944,126), new UV(2000,96)
+        };
+
+        // x is chart easting, m. Result is the irregular northern crest, m.
         static float RidgeHeight(float x)
         {
-            float saddle0 = 1 - Ease(32, 178, Abs(x - 606));
-            float saddle1 = 1 - Ease(26, 148, Abs(x - 1438));
-            float longForm = 5.1f * Field(x / 306, 3021);
-            float medium = 2.65f * Field(x / 77, 3022);
-            float small = 1.18f * Field(x / 19, 3023);
-            float shelf = 1 - .68f * Max(1 - Ease(60, 154, Abs(x - 343)),
-                                        1 - Ease(70, 161, Abs(x - 1138)));
-            return 174 + longForm + shelf * (medium + small)
-                 - 28 * saddle0 - 24 * saddle1;
+            int lo = 0, hi = RidgeProfile.Length - 1;
+            while (hi - lo > 1)
+            {
+                int mid = (lo + hi) >> 1;
+                if (RidgeProfile[mid].X <= x) lo = mid;
+                else hi = mid;
+            }
+            UV a = RidgeProfile[lo], b = RidgeProfile[hi];
+            float t = Sat((x - a.X) / Max(.01f, b.X - a.X));
+            float height = Mix(a.Y, b.Y, t);
+            float rough = 1.72f * Field(x / 24, 7901)
+                        + .81f * Field(x / 8.7f, 7902);
+            float notch = 1 - Ease(1.8f, 9.6f, Abs(x - 617));
+            return Min(235, height + rough - 5.8f * notch);
         }
 
-        // x is chart easting, m. t is the fractional climb behind the coast.
-        // head receives rock-head relief, m. trough receives channel depth, m.
+        // x is chart easting, m. t is fractional ridge climb.
+        // head receives convex relief, m. trough receives incision, m.
+        // Result is exposed buttress coverage, fraction.
         static float RidgeRib(float x, float t, out float head, out float trough)
         {
-            float result = 0;
-            head = 0;
-            trough = 0;
-            float centre = -96;
-            for (int j = 0; j < 48 && centre < 2150; j++)
+            head = trough = 0;
+            float exposure = 0;
+            int cell = (int)Floor(x / 91);
+            for (int j = cell - 1; j <= cell + 1; j++)
             {
-                float spacing = 30 + 110 * H(j, 3040);
-                float axis = centre + (1 - t) * (12 + 27 * R(j, 3041))
-                           + 2.7f * Field(t * 4, 3050 + j);
-                float width = 7.6f + 21.4f * H(j, 3042);
-                float start = .12f + .53f * H(j, 3043);
-                float funnel = Max(.03f, Sat((t - start) / Max(.1f, 1 - start)));
-                float d = Abs(x - axis);
-                float w = width * (.13f + .87f * Sqrt(funnel));
-                float rock = (1 - Ease(.28f, 1.09f, d / Max(1, w)))
-                           * Ease(start - .08f, start + .12f, t);
-                float blank = 1 - Ease(.66f, .91f, Field(centre / 168, 3044));
-                result = Max(result, rock * blank);
-                float nose = 1 - Ease(.04f, 1.26f, d / Max(1, width));
-                head = Max(head, nose * blank * (3.1f + 5.6f * H(j, 3045)));
-                float groove = Abs(x - axis - .41f * spacing) / Max(4, spacing * .21f);
-                trough = Max(trough, (1 - Ease(.05f, 1, groove))
-                                     * (1.6f + 3.1f * H(j, 3046)));
-                centre += spacing;
+                float centre = 91 * (j + .5f + .31f * R(j, 7930));
+                float axis = centre + (1 - t) * 35 * R(j, 7931)
+                           + 4.6f * Field(t * 3, 7945 + j);
+                float width = 12 + 35 * H(j, 7932);
+                float start = .08f + .40f * H(j, 7933);
+                float end = .67f + .48f * H(j, 7934);
+                float live = Ease(start - .11f, start + .07f, t)
+                           * (1 - Ease(end - .045f, end + .12f, t));
+                float d = Abs(x - axis) / width;
+                float plane = 1 - Sat((d - .23f) / .83f);
+                float strength = .35f + .65f * H(j, 7935);
+                float rock = plane * live * strength;
+                exposure = Max(exposure, rock);
+                head = Max(head, rock * (7.4f + 13.1f * H(j, 7936)));
+                float channel = Abs(x - axis - width * 1.14f);
+                trough = Max(trough, (1 - Ease(2.6f, 12 + 10 * H(j, 7937), channel))
+                             * (6.2f + 9.7f * H(j, 7938)));
             }
-            return result;
+            return exposure;
         }
 
-        // banks contains the connected front shoulder of the northern mainland.
+        // banks contains the connected rear shoulder of the northern mainland.
         void NorthernRidge(List<Node>[] banks)
         {
-            const int rows = 12; // Number of intervals up the secondary mountain.
+            float[] advance = { 0, .082f, .125f, .236f, .274f, .399f,
+                                .444f, .591f, .633f, .776f, .804f, 1 };
+            // Nominal horizontal fractions of the rear climb.
+            float[] rise = { 0, .095f, .225f, .296f, .427f, .51f,
+                             .645f, .715f, .815f, .85f, .978f, 1 };
+            // Nominal elevation fractions of the rear climb.
+            int rows = advance.Length - 1;
             Node[] previous = null;
+
             foreach (List<Node> bank in banks)
             {
                 if (bank == null) continue;
@@ -3916,49 +4693,101 @@ namespace Minnow
                     V p = front.Point;
                     float x = p.X + 225;
                     float run = 1500 - (p.Z + 396);
-                    float shoulder = RidgeHeight(x);
+                    float summit = Min(235, Max(p.Y + 3, RidgeHeight(x)));
+                    float climb = summit - p.Y;
+                    float cliff = Min(.34f * climb,
+                        15 + 25 * (.5f + .5f * Field(x / 113, 7950)));
+                    float lowerTop = summit - cliff;
+                    float apron = .55f + .21f * Field(x / 152, 7951);
+                    float plateau = .79f + .10f * Field(x / 178, 7952);
                     Node[] line = new Node[rows + 1];
                     line[0] = front;
+
                     for (int j = 1; j <= rows; j++)
                     {
-                        float t = (float)j / rows;
+                        float t = rise[j];
                         float rock = RidgeRib(x, t, out float head, out float trough);
-                        float slope = t * (.79f + .21f * t);
-                        float drift = 1.37f * Noise(x / 34, t * 4, 3091);
-                        float slide = .74f * Field((x + 4 * t) / 6, 3092)
-                                    * Ease(.09f, .32f, t) * (1 - Ease(.72f, 1, t));
-                        float relief = (head - trough) * Ease(.06f, .8f, t)
-                                     + drift * Sin(PI * t) + slide;
-                        float y = Mix(p.Y, shoulder, slope) + relief;
-                        float advance = -.13f * run * Sin(PI * t) * rock;
-                        float interval = run / rows;
-                        float previousZ = line[j - 1].Point.Z;
-                        float minimumZ = previousZ + .32f * interval;
-                        float maximumZ = p.Z + run - (rows - j) * .32f * interval;
-                        float z = j == rows ? p.Z + run
-                                : Max(minimumZ, Min(maximumZ, p.Z + run * t + advance));
-                        V point = new V(p.X, y, z);
-                        float mark = .56f - rock - .13f * Ease(.79f, 1, t)
-                                   + .18f * Noise(x / 6, y / 4, 3093);
-                        line[j] = Sample(point, front.U, mark, j == rows);
+                        float gully = Sat(trough / 11);
+                        float wave = Noise(x / 41, t * 4.1f, 7940);
+                        float survival = Ease(-.64f, .47f,
+                            Field(x / (31 + 9 * (j % 3)), 7960 + j / 2))
+                            * (1 - .91f * gully);
+                        float tier = Mix(advance[j], rise[j], 1 - survival);
+                        float y;
+
+                        if (j < rows - 2)
+                        {
+                            float lift = Mix(advance[j], rise[j], survival);
+                            lift = Sat(lift / rise[rows - 2]);
+                            y = Mix(p.Y, lowerTop, lift);
+                            y += (head - trough + 3.2f * wave) * Sin(PI * t);
+                        }
+                        else if (j == rows - 2)
+                            y = lowerTop + .22f * head - .49f * trough;
+                        else if (j == rows - 1)
+                            y = summit - Min(2.6f, .08f * cliff) - .21f * trough;
+                        else y = summit;
+
+                        float remaining = (rows - j) * .08f;
+                        y = Min(summit - remaining, Max(line[j - 1].Point.Y + .08f, y));
+                        if (j == rows) y = summit;
+
+                        float horizontal = tier * (.77f + .27f * apron);
+                        if (j == rows - 2) horizontal = plateau - .046f - .042f * gully;
+                        if (j == rows - 1) horizontal = plateau + .055f * gully;
+                        float shift = (-.064f * rock + .037f * gully + .019f * wave)
+                                    * run * Sin(PI * t);
+                        float minimum = line[j - 1].Point.Z + .006f * run;
+                        float maximum = p.Z + run - (rows - j) * .006f * run;
+                        float z = j == rows ? p.Z + run :
+                            Max(minimum, Min(maximum, p.Z + horizontal * run + shift));
+                        V point = new V(p.X, Min(235, y), z);
+
+                        float supply = 1.27f + 1.56f * gully - 1.68f * rock
+                                     + .81f * Noise(x / 52, y / 37, 7941)
+                                     + .31f * Noise(x / 13, y / 12, 7942);
+                        supply += .94f * (1 - survival);
+
+                        // The summit cliff is one broad exposed rock unit.
+                        // Deep drainage cuts interrupt it and feed white shoulders.
+                        float mass = RegionalWeather(x, y, 4103);
+                        float cap = Ease(29, 67, climb);
+                        supply += .73f * mass;
+                        if (j == rows - 3 || j == rows - 4)
+                        {
+                            float shoulder = 2.94f + .37f * mass
+                                           - .78f * rock + .52f * gully;
+                            supply = Mix(supply, shoulder, .88f * cap);
+                        }
+                        else if (j == rows - 2 || j == rows - 1)
+                        {
+                            float dark = (j == rows - 2 ? -.31f : -.82f)
+                                       + .54f * mass - .46f * rock
+                                       + 3.64f * Ease(.32f, .93f, gully);
+                            supply = Mix(supply, dark, cap);
+                        }
+                        if (j == rows) supply = 2.8f;
+
+                        Node n = Sample(point, front.U, supply, true);
+                        n.Arc = Mix(front.Arc, -x, Ease(0, .58f, t));
+                        n.Region = 4103;
+                        n.Height = t;
+                        n.Shade = 1 - rock;
+                        n.Gully = gully;
+                        line[j] = n;
                     }
                     if (previous != null)
                     {
                         for (int j = 0; j < rows; j++)
-                        {
-                            Node a = previous[j], b = line[j];
-                            Node c = line[j + 1], d = previous[j + 1];
-                            bool fit = Min(Min(a.Mark, b.Mark), Min(c.Mark, d.Mark)) > -.12f;
-                            CellFaces(a, b, c, d, Rock, 7, -1, fit);
-                        }
+                            CellFaces(previous[j], line[j], line[j + 1], previous[j + 1],
+                                      Rock, 7, -1, true);
                     }
                     previous = line;
                 }
             }
         }
 
-        // density is the dimensionless horizontal resolution multiplier.
-        // Each local and distant reach uses the same boundary section.
+        // density is the dimensionless horizontal station spacing multiplier.
         void Mainland(float density)
         {
             V[] land = IceStrait.Land[0];
@@ -4084,14 +4913,13 @@ namespace Minnow
             foreach (List<Node> bank in islandBanks) JoinBanks(bank, centre);
         }
 
-        // Result is the snow fraction by actual three-dimensional surface area.
-        // The ice foot, rear banks and secondary mountain are excluded.
+        // Result is the pure snow fraction of the exposed wall by surface area.
         float WallSnowFraction()
         {
             double total = 0, snow = 0;
             foreach (Facet f in terrain)
             {
-                if (f.Kind < 3 || f.Kind > 6) continue;
+                if (f.Kind != 4 && f.Kind != 5) continue;
                 total += f.Area;
                 if (f.Buried && f.Normal.Y >= SnowLimit(f)) snow += f.Area;
             }
@@ -4099,8 +4927,7 @@ namespace Minnow
         }
 
         // a,b are adjoining rear boundary points, world m.
-        // The chart perimeter is closed down to the submerged termination.
-        // Shared coast profiles and the visible shoreline are excluded.
+        // Result identifies the chart perimeter.
         static bool ChartBoundary(V a, V b)
         {
             const float epsilon = .001f;
@@ -4113,8 +4940,6 @@ namespace Minnow
         }
 
         // Close the chart boundary using the actual unpaired terrain edges.
-        // Each perimeter segment uses exactly the two elevation samples
-        // already present on the rear mesh, including every intermediate bend.
         void CloseChart()
         {
             Dictionary<(V, V), int> edges = new Dictionary<(V, V), int>();
@@ -4175,16 +5000,14 @@ namespace Minnow
             }
         }
 
-        // Build complete candidates before committing any coast geometry.
-        // allowance includes clipped triangles, rear banks and chart closures.
-        // Snow trials change physical ledge dimensions before triangulation.
+        // allowance is the available terrain triangle count, including rear closure.
         void Coast(int allowance)
         {
             float density = 1;
             int iceStart = iceSites.Count;
+            ledgeClimate = .17f;
 
-            // climate changes the supply of snow and the width of its ledges.
-            int Build(float climate)
+            while (true)
             {
                 terrain.Clear();
                 nodes.Clear();
@@ -4193,60 +5016,31 @@ namespace Minnow
                 intersections.Clear();
                 iceSites.RemoveRange(iceStart, iceSites.Count - iceStart);
                 serial = 0;
-                ledgeClimate = climate;
 
                 Mainland(density);
                 FinishTalus();
-                CleanIslands();
                 CloseChart();
-                return Candidate();
-            }
 
-            while (true)
-            {
-                float lo = -1, hi = 1;
-                float bestClimate = 0, bestError = float.MaxValue;
-                float current = 0;
-                int count = 0;
-
-                for (int trial = 0; trial < 5; trial++)
+                int raw = terrain.Count + backs.Count;
+                if (raw <= allowance)
                 {
-                    float climate = trial == 0 ? 0
-                                  : trial == 1 ? (lo == 0 ? 1 : -1)
-                                  : (lo + hi) * .5f;
-
-                    count = Build(climate);
-                    current = climate;
-                    float share = WallSnowFraction();
-                    float error = Abs(share - .57f);
-
-                    if (error < bestError)
-                    {
-                        bestError = error;
-                        bestClimate = climate;
-                    }
-
-                    if (share >= .535f && share <= .605f) break;
-                    if (share < .57f) lo = climate;
-                    else hi = climate;
-                    if (hi - lo < .001f) break;
+                    int target = distant ? Math.Min(allowance, 116000)
+                                         : Math.Min(allowance, Limit - triangles - 20200);
+                    target = Math.Max(raw, target);
+                    CleanIslands(target);
+                    if (Candidate() <= allowance) break;
                 }
 
-                if (bestClimate != current)
-                    count = Build(bestClimate);
-
-                if (count <= allowance) break;
-                density *= Max(1.045f, (float)count / allowance * 1.018f);
+                // The emergency fallback depends only on uncut geometry.
+                density *= Max(1.07f, (float)raw / Max(1, allowance) * 1.055f);
             }
 
             foreach (Facet f in terrain) Emit(f);
-
             foreach (var triangle in backs)
             {
                 V a = triangle.Item1, b = triangle.Item2, c = triangle.Item3;
                 bool rim = Math.Abs(Plan(a, b, c)) < .000001;
-                string material = !rim && Grade(a, b, c) <= SnowGrade
-                                ? Snow : Rock;
+                string material = !rim && Grade(a, b, c) <= SnowGrade ? Snow : Rock;
                 Tri(material, a, b, c, rim ? V.Zero : Y, true);
             }
 
@@ -4257,8 +5051,7 @@ namespace Minnow
         }
 
         // p is the block contact point, m. along,inland are horizontal unit axes.
-        // size is the long radius, m. seed is the local shape variation index.
-        // ground includes the block cap in the ground lookup.
+        // size is the long radius, m. seed selects the shape. ground selects lookup.
         void FallenBlock(V p, V along, V inland, float size, int seed, bool ground)
         {
             const int sides = 6; // Number of irregular block outline corners.
@@ -4452,7 +5245,6 @@ namespace Minnow
 
         // p is a timber pile axis at sea level, m.
         // top is the finished pile elevation, m. radius is the dry radius, m.
-        // seed selects the cap variation.
         void TimberPile(V p, float top, float radius, int seed)
         {
             Cylinder(Pile, p + Y * Bed, p + Y * top,
@@ -4619,8 +5411,8 @@ namespace Minnow
         }
 
         // a,b are sea-level endpoints of a pier edge, world m.
-        // outward is its horizontal outside direction. count is its pile count.
-        // seed selects the edge variation. front selects the east fender line.
+        // outward is its outside unit direction. count is pile count.
+        // seed selects edge variation. front selects the east fender line.
         void PierEdge(V a, V b, V outward, int count, int seed, bool front)
         {
             V along = Unit(b - a, X);
@@ -4748,7 +5540,7 @@ namespace Minnow
         }
 
         // p is a doorway threshold, m. u,f are horizontal wall and outward axes.
-        // w,h are door dimensions, m. shed selects the braced net shed door.
+        // w,h are the clear opening dimensions, m. shed selects the braced net shed door.
         void Door(V p, V u, V f, float w, float h, bool shed)
         {
             V o = p + Y * (h * .5f) + f * .06f;
@@ -4788,7 +5580,7 @@ namespace Minnow
                   u * .034f, Y * .117f, f * .04f);
         }
 
-        // p is the wall mounting point, m. f is the outward unit direction.
+        // p is a wall mounting point, m. f is the outward horizontal axis.
         void WallLight(V p, V f)
         {
             V o = p + f * .44f;
@@ -4798,9 +5590,9 @@ namespace Minnow
             Drum(Steel, o - Y * .25f, .143f, .143f, .035f, 8);
         }
 
-        // a,b are wall-foot endpoints, world m. f is the outward horizontal unit axis.
+        // a,b are wall-foot endpoints, world m. f is the outward horizontal axis.
         // height is maximum drift height, m. width is maximum spread, m.
-        // seed is the snow variation index.
+        // seed selects the snow variation index.
         void WallDrift(V a, V b, V f, float height, float width, int seed)
         {
             float length = V.Distance(a, b);
@@ -5005,7 +5797,7 @@ namespace Minnow
             }
         }
 
-        // p is the centre of a rivet head, m. f is its outward unit axis.
+        // p is the centre of a rivet head, m. f is its outward unit direction.
         void Rivet(V p, V f)
         {
             Cylinder(Steel, p, p + f * .041f, .044f, .033f, 5, false);
@@ -5233,7 +6025,7 @@ namespace Minnow
         // a,b are the endpoints of the bank crest at deck level, world m.
         // f is the outward horizontal unit direction.
         // spread is the horizontal half-width, m. rise is the maximum height, m.
-        // seed selects the drift variation.
+        // seed selects independent drift variation.
         void SnowBank(V a, V b, V f, float spread, float rise, int seed)
         {
             float length = V.Distance(a, b);
@@ -5507,7 +6299,7 @@ namespace Minnow
 
             public readonly byte[] Colour = new byte[Size * Size * 4]; // Albedo RGBA, bytes.
             public readonly byte[] Normal = new byte[Size * Size * 4]; // Tangent normal RGBA, bytes.
-            public readonly byte[] Mask = new byte[Size * Size * 4]; // Metallic, AO, detail, smoothness, bytes.
+            public readonly byte[] Mask = new byte[Size * Size * 4]; // Metallic, AO, detail, smoothness.
 
             // x is a normalised channel. Result is an unsigned byte.
             static byte Byte(float x) => (byte)(Sat(x) * 255 + .5f);
@@ -5526,7 +6318,7 @@ namespace Minnow
                     1.055f * Pow(x, 1 / 2.4f) - .055f;
             }
 
-            // u,v are texture coordinates in repeats. nx,ny are lattice periods per tile.
+            // u,v are coordinates in repeats. nx,ny are lattice periods per tile.
             // seed selects the independent periodic field.
             static float Tile(float u, float v, int nx, int ny, int seed)
             {
@@ -5546,27 +6338,43 @@ namespace Minnow
             static class Fields
             {
                 internal static readonly float[] Broad = new float[Size * Size]; // Large patches, fraction.
-                internal static readonly float[] Body = new float[Size * Size]; // Medium mineral patches, fraction.
-                internal static readonly float[] Chip = new float[Size * Size]; // Broken flakes, fraction.
-                internal static readonly float[] Fine = new float[Size * Size]; // Fine granular relief, fraction.
-                internal static readonly float[] Grain = new float[Size * Size]; // Pixel-scale grain, fraction.
-                internal static readonly float[] Run = new float[Size * Size]; // Long water streaks, fraction.
-                internal static readonly float[] Fibre = new float[Size * Size]; // Narrow vertical fibres, fraction.
-                internal static readonly float[] Beds = new float[Size * Size]; // Thin rock laminations, fraction.
-                internal static readonly float[] Joint = new float[Size * Size]; // Broken seams, fraction.
-                internal static readonly float[] Split = new float[Size * Size]; // Vertical cracks, fraction.
-                internal static readonly float[] Drift = new float[Size * Size]; // Wind-packed snow deposits, fraction.
-                internal static readonly float[] Warp = new float[Size * Size]; // Independent displacement, fraction.
-                internal static readonly float[] Shelf = new float[Size * Size]; // Local snow deposits, fraction.
-                internal static readonly float[] Slab = new float[Size * Size]; // Flow composition, fraction.
-                internal static readonly float[] Dust = new float[Size * Size]; // Snow speck coverage, fraction.
-                internal static readonly float[] Rough = new float[Size * Size]; // Bed friability, fraction.
+                internal static readonly float[] Body = new float[Size * Size]; // Mineral patches.
+                internal static readonly float[] Chip = new float[Size * Size]; // Broken flakes.
+                internal static readonly float[] Fine = new float[Size * Size]; // Fine granular relief.
+                internal static readonly float[] Grain = new float[Size * Size]; // Pixel grain.
+                internal static readonly float[] Run = new float[Size * Size]; // Water streaks.
+                internal static readonly float[] Fibre = new float[Size * Size]; // Vertical fibres.
+                internal static readonly float[] Beds = new float[Size * Size]; // Thin laminations.
+                internal static readonly float[] Joint = new float[Size * Size]; // Broken seams.
+                internal static readonly float[] Split = new float[Size * Size]; // Vertical cracks.
+                internal static readonly float[] Drift = new float[Size * Size]; // Wind-packed deposits.
+                internal static readonly float[] Warp = new float[Size * Size]; // Texture displacement.
+                internal static readonly float[] Shelf = new float[Size * Size]; // Original snow deposits.
+                internal static readonly float[] Slab = new float[Size * Size]; // Flow composition.
+                internal static readonly float[] Dust = new float[Size * Size]; // Original snow specks.
+                internal static readonly float[] Rough = new float[Size * Size]; // Bed friability.
+                internal static readonly float[] FrostField = new float[Size * Size]; // Snow affinity.
+                internal static readonly float LightThreshold; // Affinity at 20 percent coverage.
+                internal static readonly float HeavyThreshold; // Affinity at 59 percent coverage.
 
-                // u,v are periodic tile coordinates. grain,chip,fine are mineral fractions.
-                // joint,split,shelf,slab,dust,rough receive periodic material fractions.
+                // Exposed ledge strength for each existing basalt contact.
+                // Neighbouring strong courses form groups separated by bare rock.
+                static readonly float[] Courses =
+                {
+                    .96f,.34f,.04f,.07f,.42f,
+                    .92f,.82f,.35f,.06f,.03f,
+                    .98f,.45f,.27f,.89f,.08f,
+                    .03f,.31f,.97f,.86f,.37f,
+                    .04f,.08f,.93f,.42f,.28f
+                };
+
+                // u,v are periodic coordinates. grain,chip,fine are mineral fractions.
+                // joint,split,shelf,slab,dust,rough receive original material fractions.
+                // affinity is the independent frost adhesion field.
                 static void Basalt(float u, float v, float grain, float chip, float fine,
                                    out float joint, out float split, out float shelf,
-                                   out float slab, out float dust, out float rough)
+                                   out float slab, out float dust, out float rough,
+                                   out float affinity)
                 {
                     const int layers = 25; // Unequal basalt laminations per tile.
                     float w = Tile(u, v, 13, 11, 177);
@@ -5643,12 +6451,168 @@ namespace Minnow
 
                     float fleck = Ease(.685f, .847f,
                         .27f * chip + .26f * fine + .24f * grain + .23f * erosion);
-
                     dust = fleck * shelter * (1 - Ease(.04f, .25f, nearest));
+
+                    // The original mineral outputs above remain independent.
+                    // Warped shelter patches interrupt and bridge individual beds.
+                    float px = u + .037f * (w - .5f) + .013f * (chip - .5f);
+                    float py = v + .033f * (z - .5f) + .018f * (body - .5f);
+                    float patch = .59f * Tile(px, py, 6, 7, 8110)
+                                + .26f * Tile(py, px, 13, 16, 8111)
+                                + .15f * broken;
+                    float packed = Ease(.25f, .76f, patch);
+                    float scour = 1 - Ease(.19f, .43f, patch);
+                    float ragged = .14f * (chip - .5f)
+                                 + .076f * (fine - .5f)
+                                 + .069f * (erosion - .5f)
+                                 + .026f * (grain - .5f);
+                    float weight = Courses[layer];
+                    float yLocal = relative + ragged;
+                    float cap = Cap(u, yLocal, layer, weight, 8120);
+                    float thin = 0;
+
+                    // Only selected rough beds carry closely spaced subsidiary lines.
+                    if (weight > .23f && H(layer, 8130) > .43f)
+                    {
+                        float offset = .13f + .19f * H(layer, 8131);
+                        thin = Cap(u, yLocal - offset, layer, .34f, 8132);
+                        if (weight > .79f)
+                            thin = Max(thin,
+                                Cap(u, yLocal + offset * .74f, layer, .26f, 8140));
+                    }
+
+                    float seam = Max(cap, .75f * thin);
+                    float edge = 1 - Ease(.018f, .135f, Abs(yLocal - .03f));
+                    float hanging = (1 - Ease(.015f, .35f, Abs(yLocal + .12f)))
+                                  * Ease(.47f, .76f, .60f * chip + .40f * fracture)
+                                  * weight;
+                    float flecks = Ease(.53f, .84f,
+                        .36f * fine + .30f * grain + .21f * chip + .13f * erosion);
+                    float mineralDust = .46f * crumble + .26f * fine
+                                      + .17f * grain + .11f * erosion;
+                    float snow = (.47f * seam + .105f * weight * edge
+                                + .14f * hanging) * (1 - .88f * scour);
+                    float veil = .38f * packed + .095f * cloud
+                               + .125f * mineralDust + .075f * flecks * packed;
+                    float brokenEdge = .067f * (grain - .5f) + .053f * (fine - .5f);
+                    affinity = Sat(.035f + snow + veil + brokenEdge
+                                 + .14f * Max(joint, split) - .11f * scour);
+                }
+
+                // u is horizontal tile phase. y is signed bed distance in courses.
+                // layer is the contact number. weight selects its carrying strength.
+                // seed identifies the irregular family of tapered deposits.
+                static float Cap(float u, float y, int layer, float weight, int seed)
+                {
+                    if (weight < .10f || Abs(y) > .52f) return 0;
+                    int cells = 4 + (int)(7 * H(layer, seed));
+                    float phase = Frac(u + H(layer, seed + 1)) * cells;
+                    int cell = (int)Floor(phase);
+                    float best = 0;
+
+                    for (int j = cell - 1; j <= cell + 1; j++)
+                    {
+                        int id = layer * 53 + (j + cells) % cells;
+                        float centre = j + .5f + .25f * R(id, seed + 2);
+                        float half = .095f + .47f * H(id, seed + 3);
+                        float x = Abs(phase - centre) / half;
+                        if (x >= 1.12f) continue;
+                        float taper = 1 - Ease(.05f, 1.10f, x);
+                        float width = .024f + .35f * weight * H(id, seed + 4);
+                        float offset = .026f + .047f * R(id, seed + 5);
+                        float distance = Abs(y - offset);
+                        float thickness = width * (.08f + .92f * taper);
+                        float strip = 1 - Ease(.035f * thickness, thickness, distance);
+                        float supply = .51f + .49f * H(id, seed + 6);
+                        float survivor = Ease(.08f, .27f, H(id, seed + 7));
+                        best = Max(best, strip * supply * survivor *
+                            (.19f + .81f * taper) * (.48f + .63f * weight));
+                    }
+                    return best;
+                }
+
+                // Stamp periodic inclined snow-filled fractures and the fine
+                // deposits immediately below their lower ends. Distances are
+                // measured in metres on an intermediate 21 m basalt tile.
+                static void Fractures()
+                {
+                    const float tile = 21; // Representative physical tile width, m.
+                    const float pixels = Size / tile; // Pixel density, pixels per m.
+                    for (int j = 0; j < 39; j++)
+                    {
+                        int seed = 8600 + 73 * j;
+                        float x = tile * H(seed, 1);
+                        float y = tile * H(seed, 2);
+                        float length = 1 + 2.94f * H(seed, 3);
+                        float width = .052f + .097f * H(seed, 4);
+                        float lean = .49f * R(seed, 5);
+                        float bend = .13f * R(seed, 6);
+                        float fan = .31f + .76f * H(seed, 7);
+                        int first = (int)Floor((y - length - fan) * pixels);
+                        int last = (int)Ceiling((y + .15f) * pixels);
+
+                        for (int row = first; row <= last; row++)
+                        {
+                            float down = y - (row + .5f) / pixels;
+                            float t = Sat(down / length);
+                            float axis = x + lean * length * t
+                                       + bend * Sin(PI * t)
+                                       + .045f * Field(down / .36f, seed + 8);
+                            float below = Max(0, down - length);
+                            float spread = width + .61f * below;
+                            int left = (int)Floor((axis - spread - .12f) * pixels);
+                            int right = (int)Ceiling((axis + spread + .12f) * pixels);
+                            int v = (row % Size + Size) % Size;
+
+                            for (int column = left; column <= right; column++)
+                            {
+                                int u = (column % Size + Size) % Size;
+                                int q = v * Size + u;
+                                float rough = .047f * (Chip[q] - .5f)
+                                            + .028f * (Fine[q] - .5f);
+                                float d = Abs((column + .5f) / pixels - axis + rough);
+                                float coverage;
+
+                                if (down <= length)
+                                {
+                                    float edge = width * (.48f + .52f * Sin(PI * t));
+                                    float start = Ease(-.06f, .22f, down);
+                                    coverage = start * (1 - Ease(.15f * edge, edge, d));
+                                }
+                                else
+                                {
+                                    float plume = 1 - Ease(.02f, fan, below);
+                                    coverage = plume * (1 - Ease(.10f * spread, spread, d))
+                                             * (.32f + .56f * Fine[q] + .12f * Grain[q]);
+                                }
+
+                                float shelter = .64f + .36f * Body[q];
+                                float value = FrostField[q];
+                                FrostField[q] = Sat(value + (.41f + .18f * Grain[q])
+                                                  * coverage * shelter);
+                            }
+                        }
+                    }
+                }
+
+                // histogram is the affinity distribution. cover is target area fraction.
+                // Result is a deterministic material threshold.
+                static float Threshold(int[] histogram, float cover)
+                {
+                    int wanted = (int)(Size * Size * cover);
+                    int sum = 0;
+                    for (int i = histogram.Length - 1; i >= 0; i--)
+                    {
+                        sum += histogram[i];
+                        if (sum >= wanted)
+                            return (i + .5f) / histogram.Length;
+                    }
+                    return 0;
                 }
 
                 static Fields()
                 {
+                    int[] histogram = new int[2048]; // Distribution of frost affinity.
                     for (int j = 0; j < Size; j++)
                     for (int i = 0; i < Size; i++)
                     {
@@ -5675,7 +6639,8 @@ namespace Minnow
 
                         Basalt(u, v, grain, chip, fine,
                                out float joint, out float split, out float shelf,
-                               out float slab, out float dust, out float rough);
+                               out float slab, out float dust, out float rough,
+                               out float affinity);
 
                         float wind = Tile(u + .034f * w, v + .051f * z, 9, 31, 79);
                         float ripple = Tile(u + .012f * body, v + .027f * wind, 24, 97, 83);
@@ -5696,7 +6661,16 @@ namespace Minnow
                         Slab[q] = slab;
                         Dust[q] = dust;
                         Rough[q] = rough;
+                        FrostField[q] = affinity;
                     }
+
+                    Fractures();
+                    for (int i = 0; i < FrostField.Length; i++)
+                        histogram[Math.Min(histogram.Length - 1,
+                            (int)(FrostField[i] * histogram.Length))]++;
+
+                    LightThreshold = Threshold(histogram, .20f);
+                    HeavyThreshold = Threshold(histogram, .59f);
                 }
             }
 
@@ -5707,13 +6681,30 @@ namespace Minnow
                     throw new ArgumentException("Unknown Ice Strait material.", nameof(surface));
 
                 const int n = Size; // Texture side length, pixels.
-                float[] relief = new float[n * n];
+                float[] relief = new float[n * n]; // Physical relief, m.
                 float scale = Scale(surface);
                 V baseColour = RGB(59, 55, 50);
-                int kind = 0;
+                int kind = 0; // Material family index.
+                int frost = 0; // Added bedrock frost concentration class.
 
                 switch (surface)
                 {
+                    case DustRock:
+                        frost = 1;
+                        baseColour = RGB(55, 52, 49);
+                        break;
+                    case CoatRock:
+                        frost = 2;
+                        baseColour = RGB(55, 52, 49);
+                        break;
+                    case DustShale:
+                        frost = 1;
+                        baseColour = RGB(63, 58, 53);
+                        break;
+                    case CoatShale:
+                        frost = 2;
+                        baseColour = RGB(63, 58, 53);
+                        break;
                     case Rock:
                         baseColour = RGB(55, 52, 49);
                         break;
@@ -5776,14 +6767,15 @@ namespace Minnow
                     float grit = .43f * fine + .36f * grain + .21f * chip;
 
                     float metal = 0, ao = 1, gloss = .23f;
-                    float h = 0;
+                    float h = 0; // Physical relief, m.
                     V colour = baseColour;
 
                     switch (kind)
                     {
                         case 0:
                         {
-                            bool shale = surface == Shale;
+                            bool shale = surface == Shale || surface == DustShale ||
+                                         surface == CoatShale;
                             float slab = Fields.Slab[q];
                             float shelf = Fields.Shelf[q];
                             float dust = Fields.Dust[q];
@@ -5834,6 +6826,32 @@ namespace Minnow
                             gloss = .12f + .17f * (1 - rough)
                                   + .14f * stain + .061f * run;
                             gloss = Mix(gloss, .21f, deposit);
+
+                            if (frost != 0)
+                            {
+                                float threshold = frost == 1 ? Fields.LightThreshold :
+                                                              Fields.HeavyThreshold;
+                                float affinity = Fields.FrostField[q];
+                                float edge = Ease(threshold - .046f, threshold + .048f,
+                                                  affinity);
+                                float veil = Ease(threshold - .145f, threshold + .067f,
+                                                  affinity);
+                                float packed = Ease(threshold, threshold + .18f, affinity);
+                                float cap = Sat(.72f * edge + .28f * veil);
+                                float brightness = .594f + .049f * (drift - .5f)
+                                                 + .030f * (fine - .5f)
+                                                 + .014f * (grain - .5f)
+                                                 + .023f * packed;
+                                V frostColour = new V(Encode(brightness - .029f),
+                                                       Encode(brightness),
+                                                       Encode(brightness + .029f));
+                                colour = V.Lerp(colour, frostColour, cap);
+                                float lift = frost == 1 ? .008f : .013f;
+                                h += cap * (lift + .006f * packed
+                                   + .0025f * (fine - .5f) + .006f * fracture);
+                                ao = Mix(ao, .965f + .019f * body, cap);
+                                gloss = Mix(gloss, .195f + .064f * drift, cap);
+                            }
                             break;
                         }
 
@@ -5948,9 +6966,9 @@ namespace Minnow
 
                                 if (!treated)
                                 {
-                                    float frost = Ease(.60f, .81f,
+                                    float frostAmount = Ease(.60f, .81f,
                                         .42f * broad + .29f * run + .19f * chip + .1f * fine);
-                                    colour = V.Lerp(colour, RGB(194, 198, 194), .31f * frost);
+                                    colour = V.Lerp(colour, RGB(194, 198, 194), .31f * frostAmount);
                                 }
                             }
 
@@ -6041,20 +7059,17 @@ namespace Minnow
                     Colour[k + 1] = Byte(colour.Y);
                     Colour[k + 2] = Byte(colour.Z);
                     Colour[k + 3] = 255;
-
                     Mask[k] = Byte(metal);
                     Mask[k + 1] = Byte(ao);
                     Mask[k + 2] = 255;
                     Mask[k + 3] = Byte(gloss);
                 }
 
-                float separation = 2 * scale / n;
-
+                float separation = 2 * scale / n; // Central difference separation, m.
                 for (int j = 0; j < n; j++)
                 {
                     int up = ((j + 1) % n) * n;
                     int down = ((j + n - 1) % n) * n;
-
                     for (int i = 0; i < n; i++)
                     {
                         int q = j * n + i, k = q * 4;
@@ -6062,7 +7077,6 @@ namespace Minnow
                                  - relief[j * n + (i + 1) % n];
                         float dy = relief[down + i] - relief[up + i];
                         V normal = Unit(new V(dx, dy, separation), Z);
-
                         Normal[k] = Byte(.5f + .5f * normal.X);
                         Normal[k + 1] = Byte(.5f + .5f * normal.Y);
                         Normal[k + 2] = Byte(.5f + .5f * normal.Z);
