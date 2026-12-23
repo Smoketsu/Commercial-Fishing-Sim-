@@ -36,8 +36,9 @@ namespace Minnow.Editor
         }
         void Wharf()
         {
-            int house=Begin("Co-op • pack house",Harbor.Berth);
+            Begin("Pack house foundation",Harbor.Berth); // Its own part, so it stays under the detailed models too.
             B(0x504941,-23.25f,-1.85f,0,13.5f,5,34);
+            int house=Begin("Co-op • pack house",Harbor.Berth);
             for(int i=0;i<3;i++) Shed(P(-23.2f,.64f,(i-1)*9.5f),9.3f,11.5f,5.5f,
                 i==0?0x796b5d:i==1?0x917e64:0x8d8f80,teal,true);
             B(0x183335,-17.1f,2.47f,0,.46f,3.75f,5.1f);

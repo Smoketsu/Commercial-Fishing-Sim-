@@ -84,6 +84,7 @@ namespace Minnow.Editor
             foreach(var place in InletArt.YardLamps)
             {
                 var lamp=new GameObject("Yard light").AddComponent<Light>();
+                if(!lamp.GetComponent<HDAdditionalLightData>())lamp.gameObject.AddComponent<HDAdditionalLightData>(); // HDRP's own light settings.
                 lamp.transform.SetParent(t,false);
                 lamp.transform.localPosition=place.U()+Vector3.down*.1f;
                 lamp.transform.localRotation=Quaternion.LookRotation(new Vector3(.25f,-1,0)); // Down, and a little toward the water.
