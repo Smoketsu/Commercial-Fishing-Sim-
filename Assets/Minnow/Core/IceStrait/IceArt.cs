@@ -5404,9 +5404,9 @@ namespace Minnow
             float e = p.X+225, n = p.Z+396; // Chart coordinates, m.
             float d = n-LaneNorth(e), b = e-BranchEast(n); // Traffic offsets, m.
             float x = at.X+225, z = at.Z+396; // Middle's chart coordinates, m.
-            if (z<320 && Abs(z-LaneNorth(x))<2.7f)
+            if (z<320 && Abs(z-LaneNorth(x))<3f)
                 return new UV(e/5.76f,.5f+d/5.76f);
-            if (z>302 && z<320 && Abs(x-BranchEast(z))<2.7f)
+            if (z>302 && z<320 && Abs(x-BranchEast(z))<3f)
                 return new UV(n/5.76f,.5f+b/5.76f);
             return Project(p,Y,s);
         }
