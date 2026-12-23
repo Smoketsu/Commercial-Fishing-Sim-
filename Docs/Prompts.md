@@ -37,10 +37,10 @@ How every prompt and readout looks at sea and on the quay, and how to write a ne
 | --- | --- |
 | Swim to the stern ladder, or Hold on to the line | You are in the water. The seconds are until you are put back on deck |
 | Sinking in 9s, with what to do | 100 points of water aboard |
-| Mate overboard, left: throw the ring | A crewmate is in the water |
+| Mate overboard, left: throw the ring | A crewmate is in the water. The ring is named only while it hangs on its rack |
 | Squall in 17s: turn left or slow down | At the wheel. On deck it says to hold Q, and turns red for the last 10 seconds |
 | Shore ahead: turn or stop, Shallow ahead: slow down | Less than 1 or 3 m under the keel on this course |
-| Flooding: start the pump, free power for the pump, patch the left side | A leak. The bar is the water, full when she starts to sink |
+| Flooding: start the pump, patch both sides, free power for the pump, patch the left side | A leak. The bar is the water, full when she starts to sink. A red leak comes before a crewmate in the water |
 | Sharks, power, engine, close to shore, the launch | As they come |
 | Autopilot, course, anchor | Teal, only when there is room |
 

@@ -111,9 +111,12 @@ namespace Minnow
                 lines.Clear();lines.Flood(new Bilge{Holes=(byte)holes,Left=points*50,Pump=(byte)pump,Critical=(ushort)(under*50)},waiting);
                 return Show();
             }
-            foreach(var (got,want) in new[]{(Flood(0,0,0),""),(Flood(0,0,1),""),(Flood(3,20,0),"Flooding: start the pump"),(Flood(3,20,1),"Flooding: patch both sides"),(Flood(1,20,1),"Flooding: patch the left side"),
+            foreach(var (got,want) in new[]{(Flood(0,0,0),""),(Flood(0,0,1),""),(Flood(3,20,0),"Flooding: start the pump, patch both sides"),(Flood(3,20,0,true),"Flooding: power the pump, patch both sides"),(Flood(1,20,0),"Flooding: start the pump"),(Flood(3,20,1),"Flooding: patch both sides"),(Flood(1,20,1),"Flooding: patch the left side"),
                 (Flood(2,20,1),"Flooding: patch the right side"),(Flood(2,20,0,true),"Flooding: free power for the pump"),(Flood(0,20,0),"Water aboard: start the pump"),(Flood(0,20,1),"Pumping out the last water"),
-                (Flood(3,100,0,false,2),"Sinking in 8s: start the pump"),(Flood(0,100,1,false,1),"Sinking in 9s: keep pumping")})Check(got==want,got+" instead of "+want);
+                (Flood(3,100,0,false,2),"Sinking in 8s: start the pump, patch both sides"),(Flood(0,100,1,false,1),"Sinking in 9s: keep pumping")})Check(got==want,got+" instead of "+want);
+            lines.Clear();lines.Add(DangerKind.Overboard,Urgency.Now,"crew");lines.Add(DangerKind.Ground,Urgency.Now,"ground");
+            lines.Flood(new Bilge{Holes=1,Left=4000,Pump=1},false);
+            Check(Show()=="Flooding: patch the left side|crew","a red leak is never hidden");
             string Squall(bool helm,bool safe,float knots,float turn,float seconds=20){lines.Clear();lines.Squall(seconds,helm,safe,knots,turn,1);return Show();}
             Check(Squall(true,false,9,-90)=="Squall in 20s: turn left or slow down" && Squall(true,false,9,90)=="Squall in 20s: turn right or slow down","which way to turn");
             Check(Squall(true,false,9,30)=="Squall in 20s: hold this course" && Squall(true,false,4,90)=="Squall in 20s: stay slow","helm is ready");

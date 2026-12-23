@@ -41,15 +41,18 @@ namespace Minnow
         static string Side(bool left)=>left?"left":"right";
         // What helps against the water. pumping: the pump runs. waiting: it is switched on but has no power.
         static string Bail(Bilge b,bool pumping,bool waiting)=>
+            !pumping && b.Holes==3?(waiting?"power":"start")+" the pump, patch both sides": // Both leaks let in more than the pump takes out.
             waiting?"free power for the pump":!pumping?"start the pump":b.Holes==3?"patch both sides":
             b.Holes!=0?$"patch the {Side(b.Open(Bilge.Port))} side":"keep pumping";
         /// <summary>The line about water in the boat. waiting: the pump is on at the switchboard but gets no power.</summary>
         public void Flood(Bilge b,bool waiting)
         {
             bool pumping=b.Pump!=0;
+            bool red=b.Alarm || b.Holes==3;                       // Nearly full, or two leaks.
             int seconds=Math.Max(0,Bilge.Grace-b.Critical+49)/50; // Until she sinks.
             if(b.Critical>0)Add(DangerKind.Sinking,Urgency.Now,$"Sinking in {seconds}s: {Bail(b,pumping,waiting)}",1-b.Critical/(float)Bilge.Grace);
-            else if(b.Holes!=0 || b.Alarm)Add(DangerKind.Flood,b.Alarm || b.Holes==3?Urgency.Now:Urgency.Soon,"Flooding: "+Bail(b,pumping,waiting),b.Points/100);
+            else if(b.Holes!=0 || b.Alarm)Add(red && b.Holes!=0?DangerKind.Sinking:DangerKind.Flood, // Water still coming in can end the trip, so it goes before a swimmer.
+                red?Urgency.Now:Urgency.Soon,"Flooding: "+Bail(b,pumping,waiting),b.Points/100);
             else if(b.Total>0)Add(DangerKind.Flood,pumping?Urgency.Calm:Urgency.Soon,pumping?"Pumping out the last water":"Water aboard: "+Bail(b,false,waiting),b.Points/100);
         }
         /// <summary>
