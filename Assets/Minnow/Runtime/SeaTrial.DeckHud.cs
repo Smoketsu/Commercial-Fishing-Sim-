@@ -77,6 +77,7 @@ namespace Minnow
                         hint=Powered?"Pump at starboard board":water.Pump==0?"P  Start pump":"P  Stop pump";
                         hint+=self.Patch==0 && water.Holes!=0?"     T  Take patch":Deck.Big?"":"     E  Close hatch";
                     }
+                    else if(pilot && net.IsServer && sim.Path!=null)hint="P  Take the wheel from the autopilot";
                     else if(pilot && risk.Enabled!=0 && alive==1)hint=risk.Auto!=0?"P  Release course":"P  Hold heading";
                     if(dock!=null && (saleHeld>0 || !service && !sealing && !fish.Busy(Me)))
                     {hint=dock;if(saleHeld>0)progress=saleHeld/SaleSeconds;}

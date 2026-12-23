@@ -83,7 +83,7 @@ namespace Minnow
         public void Leave(ulong id)=>ReleaseSeat(id);
         public void Reset()
         {
-            Risk=default;Threat=default;away=0;
+            Risk=default;Threat=default;away=0;Path=null;PathOver=PathEnd.None;
             NetRig?.Reset();
             ResetWork();ResetGround();
             ResetFishing();
@@ -261,6 +261,7 @@ namespace Minnow
             StepFishing(inputs,old,f,sea);
             StepGround(f);
             StepDanger(inputs,f,pull);
+            StepPath(inputs,f);
             StepWork(inputs,f);
             StepNet(inputs,f,sea);
             StepShip(inputs,f);

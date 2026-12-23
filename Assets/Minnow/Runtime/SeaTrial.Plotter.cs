@@ -27,7 +27,7 @@ namespace Minnow
         bool menuNext;         // The player asked for the menu. It opens once the chart has closed.
         bool KeepChart=>chartWanted || chartOpen && orders.Waiting;
         bool dragged;          // The mouse moved since it was pressed on the chart, so it isn't a click.
-        int insertAt;          // Leg being bent, while movingNode is -3. -2: pressed on open water. 0 and up: a marker.
+        int insertAt;          // Leg being bent, while movingNode is -3. -2: pressed on open water. -4: drawing a path. 0 and up: a marker.
         int dragCount,dragArrived; // Number of markers, and when the host last saw one reached, as the drag began.
         V grabbed;             // World point under the mouse when it was pressed.
         Vector2 chartPressedAt;// Screen pixel it was pressed at.
@@ -129,8 +129,34 @@ namespace Minnow
                 case ChartTool.Clear when !look:Ask(Plot.Clear);break;
                 case ChartTool.Mark when !look:Ask(Plot.Mark);break;
                 case ChartTool.Meet when !look:Ask(Plot.Lead);break;
+                case ChartTool.Path when !look:
+                    if(sim.Path!=null)sim.DropPath(PathEnd.Stopped);
+                    else {chart.Drawing=!chart.Drawing && CanDraw;chart.Notice=null;}
+                    chart.Pen.Clear();movingNode=-1;break;
+                case ChartTool.Speed when !look && CanDraw:
+                    chart.Quick=!chart.Quick;if(sim.Path!=null)sim.Path.Fast=chart.Quick;break;
                 case ChartTool.Next when !look && Seen.NextFish()>=0:Submit(Plot.Select,Seen.NextFish());break;
             }
+        }
+        // Help for a player sailing alone: draw a path and the boat steers along it. The host is then the only player,
+        // so this window runs the boat and needs no network messages.
+        bool CanDraw=>net.IsServer && sim.Solo;
+        // Draws while the left button is down, and sets off when it is let go. over: the mouse is on the map. x, y: chart pixel.
+        void DrawPath(Mouse m,bool over,float x,float y)
+        {
+            if(m.rightButton.wasPressedThisFrame){chart.Drawing=false;chart.Pen.Clear();refreshChart=0;return;}
+            if(m.leftButton.wasPressedThisFrame && over){movingNode=-4;chart.Pen.Clear();}
+            if(movingNode!=-4)return;
+            if(m.leftButton.isPressed)
+            {
+                if(over)chart.Pen.Move(chart.World(x,y),latest.Hull.Origin,Mathf.Max(Autopilot.Gap,3/chart.Zoom),sim.Bottom);
+                refreshChart=Mathf.Min(refreshChart,Time.unscaledTime+.04f);
+                return;
+            }
+            movingNode=-1;refreshChart=0;
+            chart.Notice=board!=null && board.Tied?"CAST OFF FIRST":sim.TakePath(Me,chart.Pen.Points,chart.Quick,vessel.Pose);noticeUntil=Time.unscaledTime+5;
+            chart.Pen.Clear();
+            if(chart.Notice==null)chart.Drawing=false; // Under way. Otherwise the player can try again at once.
         }
         // times: how much closer, below 1 for wider. x, y: chart pixel that stays where it is.
         void ZoomChart(float times,float x,float y)
@@ -150,6 +176,8 @@ namespace Minnow
             #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if(net.IsHost && k.f12Key.wasPressedThisFrame)inspect=!inspect;
 #endif
+            if(k.pKey.wasPressedThisFrame)UseTool(ChartTool.Path);
+            if(k.rKey.wasPressedThisFrame)UseTool(ChartTool.Speed);
             if(k.gKey.wasPressedThisFrame)UseTool(ChartTool.Grounds);
             if(k.cKey.wasPressedThisFrame)UseTool(ChartTool.Boat);
             if(k.tabKey.wasPressedThisFrame)UseTool(ChartTool.Next);
@@ -162,13 +190,14 @@ namespace Minnow
             Vector2 mouse=m.position.ReadValue();
             float x=(mouse.x-Screen.width*.5f)/PlotScale+Plotter.W*.5f;
             float y=(Screen.height*.5f-mouse.y)/PlotScale+Plotter.H*.5f;
-            var tool=Plotter.ToolAt(x,y);
+            var tool=Plotter.ToolAt(x,y,!reviewing && CanDraw);
             bool over=tool==ChartTool.None && Plotter.OnMap(x,y),fixedPlan=reviewing||chart.Compare;
             if(tool!=chart.Hover){chart.Hover=tool;refreshChart=0;}
             if(over && m.scroll.ReadValue().y!=0)ZoomChart(m.scroll.ReadValue().y>0?1.28f:.78125f,x,y);
             bool left=m.leftButton.wasPressedThisFrame,right=m.rightButton.wasPressedThisFrame;
             var route=Seen.Route; // Markers as the player sees them.
             if(left && tool!=ChartTool.None)UseTool(tool);
+            else if(chart.Drawing){if(CanDraw && !fixedPlan)DrawPath(m,over,x,y);else {chart.Drawing=false;movingNode=-1;}return;}
             else if(over && (left || right) && movingNode==-1)
             {
                 int marker=fixedPlan?-1:chart.Pick(route,x,y); // Marker under the mouse.
@@ -184,7 +213,7 @@ namespace Minnow
             // Reaching or removing a marker renumbers the rest. Drop the drag, so it can't change the wrong one.
             // Ask the host's own chart: a change still waiting here sets Arrived back to 0 and would hide it.
             bool reached=plot.Route.Arrived!=dragArrived && plot.Route.Arrived!=0;
-            if(movingNode!=-2 && (route.Count!=dragCount || reached))movingNode=-1;
+            if(movingNode>-4 && movingNode!=-2 && (route.Count!=dragCount || reached))movingNode=-1;
             if(movingNode==-1)return;
             dragged|=(mouse-chartPressedAt).sqrMagnitude>36; // More than 6 pixels. Less is a click.
             if(movingNode==-2)
@@ -218,7 +247,8 @@ namespace Minnow
                 latest.Panel.Navigator>0 && latest.At(latest.Panel.Navigator-1).Id==Me;
             if(active!=chartOpen)
             {
-                chartOpen=active;orders.Clear();movingNode=-1;wheel=false;CancelPass();EndGrip();jump=false;saleHeld=0;
+                chartOpen=active;orders.Clear();movingNode=-1;if(chart!=null){chart.Drawing=false;chart.Pen.Clear();}
+                wheel=false;CancelPass();EndGrip();jump=false;saleHeld=0;
                 refreshChart=0;
                 if(active){releaseButtons=false;Unlock();}
                 else {Lock();releaseButtons=true;}
@@ -286,6 +316,7 @@ namespace Minnow
                 string alert=reviewing?"PIER PREVIEW   /   ESC CLOSE":latest.Risk.Water.Alarm?"BILGE ALARM":
                     latest.Risk.Alert?"SQUALL. HOLD Q TO BRACE":null;
                 for(int i=0;i<6;i++)if(latest.At(i).Id!=0 && Danger.Wet(latest.At(i).Mode))alert="CREW OVERBOARD";
+                chart.Solo=!reviewing && CanDraw;chart.Track=chart.Solo?sim.Path:null;
                 var here=Region.Now.Id; // The boat's own region, put back after drawing.
                 try
                 {

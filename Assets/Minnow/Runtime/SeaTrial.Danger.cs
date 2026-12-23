@@ -62,6 +62,10 @@ namespace Minnow
             }
             if(k.oKey.wasPressedThisFrame) CallTow();
             var risk=latest.Risk;
+            if(net.IsServer && sim.Path!=null && s.Mode==Mode.Helm && k.pKey.wasPressedThisFrame)
+            {
+                sim.DropPath(PathEnd.Helm);return; // Takes over the wheel. The throttle stays where it is.
+            }
             if(risk.Enabled==0) return;
             void Send(SafetyAction action)=>local.SafetyRpc(action,s.Revision,latest.Epoch);
             if(s.Mode==Mode.Ghost)
@@ -139,6 +143,8 @@ namespace Minnow
             if(latest.Panel.Red!=0 || latest.Panel.Blocked!=0 || latest.Panel.Forecast>0)
                 Notice(latest.Panel.Red!=0?"Redline · Half speed":latest.Panel.Forecast>0?$"Redline in {latest.Panel.Forecast}s":"Intake fouled · Service hatch",honey);
             if(r.End!=Loss.None)Notice("Drill ended · "+r.End+(net.IsHost?" · F8 to reset":""),honey);
+            if(net.IsServer && sim.Path!=null)Notice(sim.Path.Status(sim.NetRig),seaGlass);
+            else if(net.IsServer && sim.PathOver!=PathEnd.None && sim.PathOverFor<300)Notice(Autopilot.Words(sim.PathOver),honey); // For six seconds.
             if(r.Auto!=0)Notice($"Course held · {r.Course:000}°",seaGlass);
             if(menu)return living;
             if(stats)GUI.Box(new Rect(16,430,425,44),
