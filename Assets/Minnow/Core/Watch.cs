@@ -232,7 +232,8 @@ namespace Minnow
                 {
                     float delay=input.Z<0 && Throttle>0 ? 1-.08f*Rank(i,Talent.FineThrottle):1;
                     Throttle=Math.Clamp(Throttle+input.Z*Motor.Dt*.54f/delay,-.55f,1);
-                    Rudder+=.12f*(input.X-Rudder);
+                    // Hands off, the wheel is the autopilot's. Easing it back here would keep it from ever going hard over.
+                    if(Path==null || MathF.Abs(input.X)>.05f)Rudder+=.12f*(input.X-Rudder);
                 }
                 bool carrying=Box.Owner==s.Id;
                 bool onDeck=s.Mode==Mode.Deck;

@@ -22,6 +22,7 @@ namespace Minnow
             public NetCrew Script;                    // Works the net instead of the player when set.
             public bool Burst;                        // Use the stronger rudder at low speed from PR 55.
             public int Tick;
+            public float Wheel;                       // Furthest the wheel has been turned, 0 to 1.
             float heading,surge,sway,yaw;             // Radians, metres per second ahead and to starboard, radians per second.
             // at: start, world metres. facing: degrees.  net: fit it.
             public PathBoat(V at,float facing=0,bool net=false)
@@ -78,6 +79,7 @@ namespace Minnow
                     heading+=yaw*Motor.Dt;
                     var next=Place(Hull.Origin+Hull.Velocity*Motor.Dt);
                     W.Tick(keys,Hull,next,sea);Hull=next;Kit?.Step(next);
+                    Wheel=MathF.Max(Wheel,MathF.Abs(W.Rudder));
                 }
             }
             // Draws a path through these points, one every five metres, as a hand does.
@@ -111,11 +113,13 @@ namespace Minnow
         }
 
         // Each boat follows a path with two bends, in a side current, and stops at its end.
+        // seated: the player sits at the helm with hands off, which must not weaken the autopilot's wheel.
         static void PathFollow()
         {
             foreach(Boat boat in new[]{Boat.TinMinnow,Boat.BlueHeron,Boat.Northbound})
             foreach(bool burst in new[]{false,true})
             foreach(bool fast in new[]{false,true})
+            foreach(bool seated in new[]{false,true})
             {
                 try
                 {
@@ -123,12 +127,17 @@ namespace Minnow
                     var b=new PathBoat(At(500,200),45){Burst=burst,Push=new V(.3f,0,0)};
                     V[] way={At(560,320),At(480,440),At(600,560)};
                     string why=b.Draw(fast,way);Check(why==null,boat+" starts: "+why);
+                    if(seated)
+                    {
+                        b.Keys.Panel=0;b.W.Crew[0].Board(Deck.Pilot);b.W.Act(0,ActionKey.Use,b.Hull);
+                        Check(b.W.Pilot==1,"at the helm");
+                    }
                     var trip=b.Sail(30000,way);
                     float end=Inlet.Range(b.Hull.Origin,way[2]); // Metres from the end of the path.
-                    string note=$"{boat} burst {burst} fast {fast}: {b.W.PathOver} stray {trip.stray:F1} m, end {end:F1} m, {b.Tick/50} s";
+                    string note=$"{boat} burst {burst} fast {fast} seated {seated}: wheel {b.Wheel:F2} {b.W.PathOver} stray {trip.stray:F1} m, end {end:F1} m, {b.Tick/50} s";
 
                     Check(b.W.PathOver==PathEnd.Arrived && b.W.Throttle==0 && b.W.Rudder==0,note);
-                    Check(trip.stray<Deck.Pick(12,18,26) && end<Deck.Pick(4,5,9),note);
+                    Check(b.Wheel>.95f && trip.stray<Deck.Pick(12,18,26) && end<Deck.Pick(4,5,9),note);
                 }
                 finally{Deck.Use(Boat.TinMinnow);}
             }
