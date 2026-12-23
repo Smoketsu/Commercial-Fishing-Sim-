@@ -26,6 +26,7 @@ class Body:
             if stop: continue
             L.add(cone(v, w, rb + grow, rc + grow), .04).add(ring(w + A(0, 0, .010), (m * .1, -.05, 1), rc * .76, rc * .28, .9), .03)
             L.cut(ball((w[0], w[1], w[2] - rc * .72), (rc * .80, rc * .80, rc * .5)), .01)
+        if s.wide < .8 and not stop: L.cut(ball((0, 0, c[2] - .06), (.013, .3, b[2] - c[2] + .14)), .025)          # thin legs would grow together and tear on a step
         return L
 
 
@@ -56,7 +57,7 @@ def block():
 BODIES = {b.name: b for b in (
     Body("Fisherman", HERO_MARKS, 1.0, (((.125, 0, .56), (.140, 0, .455), (.158, 0, .345)), (.155, .148, .136)), dict(x0=.165, top=.34),
          ((.225, 0, 1.10), (.388, .012, .905), (.545, -.030, .725)), 1.0, (1.32, .0232), ((0, .002, 1.15), (0, -.020, 1.30), .085), ((0, -.03, 1.385), (1, 1, 1)), barrel),
-    Body("Beanpole", (0, .30, .82, 1.02, 1.075, 1.258, 1.375, 1.455, 1.60), .66, (((.092, 0, .93), (.082, -.030, .58), (.122, .005, .30)), (.100, .080, .086)), dict(x0=.124, top=.33, size=.96, slim=.80, turn=26),
+    Body("Beanpole", (0, .30, .82, 1.02, 1.075, 1.258, 1.375, 1.455, 1.60), .66, (((.092, 0, .93), (.082, -.030, .58), (.132, .006, .30)), (.100, .086, .097)), dict(x0=.124, top=.33, size=.96, slim=.80, turn=26),
          ((.165, .005, 1.375), (.330, .022, 1.130), (.485, -.030, .900)), .70, (1.32, .0218), ((0, .004, 1.42), (0, -.018, 1.650), .054), ((0, -.050, 1.780), (.80, .88, 1.08)), pole),
     Body("Nugget", (0, .20, .335, .52, .585, .672, .700, .790, .88), .98, (((.128, 0, .40), (.146, 0, .305), (.158, 0, .215)), (.150, .140, .128)), dict(x0=.160, top=.225, size=.98),
          ((.200, .005, .695), (.345, .014, .540), (.482, -.030, .400)), .92, (1.32, .0232), ((0, .004, .74), (0, -.020, .88), .100), ((0, -.035, .960), (1.17, 1.05, .94)), block))}
@@ -90,18 +91,31 @@ def reach(b, out, bones, kind="knit", **more):
         glove(out, t, w, way, unit(np.cross(way, (0, 1, 0)) * -m), b.fat, *b.hand, bones)
 
 
-def folds(b, B, rows):
-    """Press mirrored creases into cloth B. rows: (points, depth, softness) with the fisherman's measurements."""
+def folds(b, B, rows, back=False):
+    """Press mirrored creases into cloth B. rows: (points, depth, softness) with the fisherman's measurements. back: on the back."""
     for pts, r, k in rows:
-        for s in (1, -1): crease(B, [(s * b.x(x), b.z(z)) for x, z in pts], r, k)
+        for s in (1, -1): crease(B, [(s * b.x(x), b.z(z)) for x, z in pts], r, k, back=back)
 
 
 LEGS = (([(.02, .545), (.10, .575), (.20, .625)], .012, .035), ([(.02, .515), (.11, .515), (.23, .56)], .010, .030), ([(.06, .455), (.15, .430), (.25, .465)], .010, .030), ([(.05, .400), (.15, .375), (.24, .405)], .009, .025))
 
 
+SEAT = (([(.03, .635), (.10, .600), (.21, .640)], .013, .034), ([(.02, .570), (.10, .560), (.20, .590)], .010, .030), ([(.07, .480), (.15, .455), (.25, .485)], .011, .028), ([(.06, .425), (.15, .400), (.24, .430)], .010, .025),
+        ([(.06, .80), (.12, .745), (.22, .725)], .009, .034))   # the same behind: under the seat, behind the knees and below the waist
+
+
+def rear(b, out, L, up):
+    """Work the back of trousers L: two patch pockets, and the line of a sewn seam down the middle, which it returns. up: height the seam starts at."""
+    w = max(b.wide, .72); lines = [drape(L, [(0, up), (0, b.z(.70)), (0, b.z(.57))], 50, True)]; pz, px = b.z(.715), .108 * b.wide + .010; h, q = .046 * w, .050 * w          # pz, px: middle of a pocket. h, q: half its height and width
+    K = L.copy(.0075); K.keep(lambda x, y, z: np.maximum(np.maximum(np.abs(np.abs(x) - px) - q, np.maximum(z - pz - h, pz - h + .30 * np.abs(np.abs(x) - px) - z)), -y), .010); solid(out, "rearpockets", K, "oil2")
+    e = q - .010; thread(out, "rearpockets", [drape(K, [(s * px + a, pz + c), (s * px + d, pz + g)], 18, True) for s in (1, -1) for a, c, d, g in ((-e, h - .012, e, h - .012), (-e, h - .012, -e, .014 - h + .30 * e), (e, h - .012, e, .014 - h + .30 * e), (-e, .014 - h + .30 * e, 0, .012 - h), (e, .014 - h + .30 * e, 0, .012 - h))]); return lines
+
+
 def slacks(b, out, top=.845, dye="oil", key="bib"):
     """Baggy oilskin trousers up to height top."""
-    B = b.trousers(b.trunk().copy(.015)); folds(b, B, LEGS); hi = b.z(top); B.keep(lambda x, y, z: z - hi + 0 * x + 0 * y, .01); solid(out, key, B, dye, 1.0)
+    B = b.trousers(b.trunk().copy(.015)); folds(b, B, LEGS); folds(b, B, SEAT, True); hi = b.z(top)
+    if top > .7: thread(out, key, [drape(B, [(0, hi - .02), (0, b.z(.66)), (0, b.z(.57))], 50, True)])          # seam behind; a long coat hides it
+    B.keep(lambda x, y, z: z - hi + 0 * x + 0 * y, .01); solid(out, key, B, dye, 1.0)
 
 
 def buttons(L, spots, r, up=(0, .2, 1)):
@@ -118,10 +132,10 @@ def oilskins(b, out, bones):
     """Bib and braces over a striped sweater, with boots."""
     jumper(b, out); reach(b, out, bones); boots(out, **b.boot); skin = b.trunk(); B = b.trousers(skin.copy(.018)); whole = B.copy(); w = b.wide
     folds(b, B, LEGS + (([(.105, 1.02), (.13, .95), (.20, .885)], .010, .030), ([(.245, .75), (.22, .70), (.15, .665)], .009, .035)))
-    lo, hi, rear = b.z(.845), b.z(1.095), b.z(.95)
-    top = lambda x, y, z: z - (lo + (hi - lo) / (1 + np.exp((np.abs(x) - .165 * w) / .012)) / (1 + np.exp((y + .02) / .02)) + (rear - lo) / (1 + np.exp(-(y - .1 * w) / .02)) / (1 + np.exp((np.abs(x) - .11 * w) / .015)))
+    folds(b, B, SEAT, True); lo, hi, high = b.z(.845), b.z(1.095), b.z(.95)          # high: top edge at the back
+    top = lambda x, y, z: z - (lo + (hi - lo) / (1 + np.exp((np.abs(x) - .165 * w) / .012)) / (1 + np.exp((y + .02) / .02)) + (high - lo) / (1 + np.exp(-(y - .1 * w) / .02)) / (1 + np.exp((np.abs(x) - .11 * w) / .015)))
     hem = B.copy(.0055); hem.keep(lambda x, y, z: np.abs(top(x, y, z) + .013) - .014, .006); B.keep(top, .014); solid(out, "bib", B, "oil", 1.0); solid(out, "hem", hem, "oil2")
-    thread(out, "bib", [drape(whole, [(0, b.z(.84)), (0, b.z(.76)), (0, b.z(.66)), (0, b.z(.56))], 60)])
+    thread(out, "bib", [drape(whole, [(0, b.z(.84)), (0, b.z(.76)), (0, b.z(.66)), (0, b.z(.56))], 60), *rear(b, out, whole, high - .03)])
     c, h, pw = b.z(.945), max(.040, (b.z(1.0) - b.z(.888)) / 2), .088 * max(w, .76)          # chest pocket: middle, half height, half width
     P = whole.copy(.012); P.keep(lambda x, y, z: np.maximum(np.maximum(np.abs(x) - pw, np.maximum(c - h - z + .35 * np.abs(x) ** 1.5, z - c - h)), y), .010); solid(out, "pocket", P, "oil")
     u = pw - .013; thread(out, "pocket", [drape(P, [(-u, c + h * .7), (-u, c - h + .022)], 20), drape(P, [(-u, c - h + .020), (0, c - h + .008), (u, c - h + .020)], 40), drape(P, [(u, c + h * .7), (u, c - h + .022)], 20)])
@@ -162,22 +176,23 @@ def flippers(b, out):
         u = lambda x, y: (x - o[0]) * d[0] + (y - o[1]) * d[1]; w = lambda x, y: (x - o[0]) * e[0] + (y - o[1]) * e[1]
         def blade(x, y, z):                                  # tips curl up
             U, W = u(x, y), w(x, y); half = .066 + .30 * np.clip(U, 0, .4); tip = .430 - .040 * np.cos(np.clip(np.abs(W) / np.maximum(half, .01), 0, 1) * 2 * math.pi) - 2.2 * np.maximum(np.abs(W) - .10, 0)
-            return np.maximum(np.maximum(np.abs(W) - half, np.maximum(U - tip, .02 - U)) * .8, np.abs(z - .020 - .55 * np.clip(U - .20, 0, 1) ** 2) - .011)
+            return np.maximum(np.maximum(np.abs(W) - half, np.maximum(U - tip, .02 - U)) * .8, np.abs(z - .020 - .55 * np.clip(U - .20, 0, 1) ** 2) - .0140)
         F.add((blade, np.minimum(at(0, 0), at(.45, 0)) - A(.2, .2, .02), np.maximum(at(0, 0), at(.45, 0)) + A(.2, .2, .12)), .016)
         for k in (-1, -.36, .36, 1):
-            pts = [at(q, .020 + .55 * max(q - .20, 0) ** 2 + .011, k * (.058 + .30 * q)) for q in np.linspace(.12, .385, 9)]
-            for i, (a_, b_) in enumerate(zip(pts, pts[1:])): R.add(cone(a_, b_, .0105 - .0008 * i, .0105 - .0008 * (i + 1)), .003)
+            pts = [at(q, .020 + .55 * max(q - .20, 0) ** 2 + .013, k * (.050 + .27 * q)) for q in np.linspace(.12, .385 - .080 * abs(k), 9)]          # the outer ribs stop short, as the blade does
+            for i, (a_, b_) in enumerate(zip(pts, pts[1:])): R.add(cone(a_, b_, .0125 - .0006 * i, .0125 - .0006 * (i + 1)), .004)
         S.add(ring(at(0, hi - .045), (0, 0, 1), .084 * slim, .012, 1.4), .004); F.keep(lambda x, y, z: .004 - z + 0 * x + 0 * y, .006)
-        solid(out, "flippers" + t, F, "flipper", .8); solid(out, "ribs" + t, R, "rib", .6); solid(out, "ankle" + t, S, "rib", .8)
+        solid(out, "flippers" + t, F, "flipper", 1.1); solid(out, "ribs" + t, R, "rib", .8); solid(out, "ankle" + t, S, "rib", .8)
 
 
 def raincoat(b, out, bones):
     """Long slicker with a storm flap, done up with big buttons."""
-    reach(b, out, bones, "coat", grow=.018); boots(out, **b.boot); slacks(b, out, .74); jumper(b, out, low=1.10); w = b.wide; (hip, _, _), (rh, _, _) = b.legs
+    reach(b, out, bones, "coat", grow=.018); boots(out, **b.boot); slacks(b, out, .56); jumper(b, out, low=1.10); w = b.wide; (hip, _, _), (rh, _, _) = b.legs
     end = b.z(.43); C = b.trunk().copy(.030); C.add(cone((0, -.005, b.z(.66)), (0, -.005, end - .05), .235 * w + .01, .275 * w + .03), .08)
     for s in (1, -1): C.add(cone((s * hip[0], 0, b.z(.60)), (s * (hip[0] + .02), 0, end), rh + .045, rh + .050), .06)
     whole = C.copy()
     folds(b, C, (([(.10, .62), (.13, .54), (.14, .44)], .012, .035), ([(.20, .64), (.24, .55), (.25, .45)], .011, .035), ([(.24, .80), (.20, .74), (.12, .71)], .009, .032), ([(.10, 1.06), (.15, .98), (.22, .93)], .009, .030)))
+    folds(b, C, (([(.07, .90), (.09, .70), (.10, .45)], .013, .040), ([(.17, .84), (.20, .64), (.21, .45)], .012, .036), ([(.03, .80), (.12, .775), (.22, .80)], .010, .030)), True)
     n = b.neck[2] + .014; hi = b.z(1.185)
     def shut(L):                                             # hollow skirt, open neck
         L.keep(lambda x, y, z: np.maximum(z - hi, end - z) + 0 * x + 0 * y, .012); L.cut(cone((0, -.01, b.z(1.13)), (0, -.02, b.z(1.30)), n, n + .02), .012); return L
@@ -186,39 +201,41 @@ def raincoat(b, out, bones):
     P = shut(whole.copy(.010)); P.keep(lambda x, y, z: np.maximum(np.abs(x) - .036, y), .006); solid(out, "placket", P, "coat2", .5)      # storm flap down the front
     thread(out, "placket", [drape(P, [(s * .028, b.z(1.10)), (s * .028, b.z(.80)), (s * .028, b.z(.47))], 90) for s in (1, -1)])
     solid(out, "buttons", buttons(P, [(0, z) for z in np.linspace(b.z(1.09), b.z(.52), 5)], .021), "button")
-    q = [A(x, 0, 0) for x in ()]; K = Lump((-.30, -.32, b.z(1.0)), (.30, .30, b.z(1.30) + .06), .0038); c = A(0, -.012, b.z(1.185))                # wide collar lying on the shoulders
-    def lapel(x, y, z):
-        X, Y = x - c[0], y - c[1]; r = np.sqrt(X * X + Y * Y); fall = np.clip(r - n, 0, 1); gap = np.where(Y < 0, .012 + .55 * np.maximum(r - n, 0) - np.abs(X), -1)
-        return np.maximum(np.maximum(np.maximum(n - .004 - r, r - n - .085 * max(w, .85)), np.abs(z - c[2] - .022 + .75 * fall) - .011), gap) * .8
-    K.add((lapel, c - .24, c + .24), .004); solid(out, "coatcollar", K, "coat2", 1.1)
+    Y_ = shut(whole.copy(.013)); low = b.z(.985); Y_.keep(lambda x, y, z: np.maximum(.012 - y, low + .30 * np.maximum(np.abs(x) - .02, 0) ** 1.4 - z), .009); solid(out, "yoke", Y_, "coat2", .8)          # rain cape across the shoulders
+    thread(out, "yoke", [drape(Y_, [(s * .004, low + .016), (s * .09 * w, low + .018), (s * .19 * w, low + .034)], 40, True) for s in (1, -1)])
+    K = whole.copy(.017); X, Y, Z = K.ax; r = np.sqrt(X * X + (Y + .012) ** 2); wide = .080 * max(w, .8)          # collar lying on the shoulders, open in front. wide: how far it reaches
+    K.d = np.maximum(np.maximum(np.maximum(K.d, -(whole.d + .004)), np.maximum(n - .006 - r, r - n - wide)), np.maximum(np.where(Y < 0, .010 + .45 * np.maximum(r - n, 0) - np.abs(X), -1) * .9, Z - hi - .016)); K.d = np.maximum(K.d, b.z(1.02) - Z); solid(out, "coatcollar", K, "coat2", 1.0)
     zp = b.z(.70); Q = whole.copy(.012); px = .165 * w + .012; Q.keep(lambda x, y, z: np.maximum(np.maximum(np.abs(np.abs(x) - px) - .056, np.abs(z - zp + .10 * (np.abs(x) - px)) - .022), y), .009); solid(out, "coatflaps", Q, "coat2", .6)      # hip pockets
 
 
 def holiday(b, out, bones):
     """Aloha shirt and shorts, worn sensibly over striped long johns."""
-    reach(b, out, bones); jumper(b, out, collar=False, low=1.0); boots(out, **b.boot); w = b.wide; (hip, knee, _), (rh, rk, _) = b.legs; J = Lump((-.42, -.36, b.legs[0][2][2] - .06), (.42, .34, b.z(.80)), .0044)
+    reach(b, out, bones); jumper(b, out, collar=False, low=1.0); boots(out, **b.boot, cuff=.014); w = b.wide; (hip, knee, _), (rh, rk, _) = b.legs; J = Lump((-.42, -.36, b.legs[0][2][2] - .06), (.42, .34, b.z(.80)), .0044)
     for m in (1, -1):                                        # long johns, loose in the boots
-        u, v, e = (A(q[0] * m, *q[1:]) for q in b.legs[0]); J.add(cone(u, v, rh * .80, rk * .74), .04).add(cone(v, A(m * b.boot["x0"], .005, e[2] - .02), rk * .74, .078 * b.boot.get("slim", 1)), .03)
+        u, v, e = (A(q[0] * m, *q[1:]) for q in b.legs[0]); J.add(cone(u, v, rh * .62, rk * .70), .04).add(cone(v, A(m * b.boot["x0"], .010, e[2] - .02), rk * .70, .078 * b.boot.get("slim", 1)), .03)
     hi = b.z(.70); J.keep(lambda x, y, z: z - hi + 0 * x + 0 * y, .02); wool(out, "johns", J, lambda v: np.arctan2(np.abs(v[:, 0]) - .14 * w, v[:, 1]))
-    T = b.trousers(b.trunk().copy(.006), .022, stop=1); end = knee[2] - .005 if b.name != "Beanpole" else knee[2] + .06
+    T = b.trousers(b.trunk().copy(.006), .022, stop=1); end = max(knee[2] - .045, b.boot["top"] + .045) if b.name != "Beanpole" else knee[2] + .06
     if b.name == "Beanpole":
         for m in (1, -1): T.add(cone((m * hip[0], 0, hip[2]), (m * knee[0] * 1.1, -.02, end), rh + .02, rk + .045), .04)
-    f, lo, hi_ = ball((0, 0, end - .01), (.045 * w + .008, .5, b.z(.52) - end + .02)); T.cut((f, lo, hi_), .03)      # two legs, not a skirt
-    folds(b, T, LEGS[:2]); up = b.z(.74); T.keep(lambda x, y, z: np.maximum(z - up, end - z) + 0 * x + 0 * y, .010)
-    for m in (1, -1): T.cut(ball((m * (knee[0] + .003), knee[1], end - .01), (rk + .008, rk + .008, .05)), .008)
+    else:
+        for m in (1, -1): T.add(cone((m * knee[0], knee[1], knee[2]), (m * knee[0], knee[1], end - .02), rk + .020), .03)
+    T.cut(ball((0, 0, end - .02), (.030 * w + .006, .5, hip[2] - rh * .55 - end + .02)), .02)      # two legs, not a skirt
+    folds(b, T, LEGS[:2]); folds(b, T, SEAT[:2], True); up = b.z(.74); T.keep(lambda x, y, z: np.maximum(z - up, end - z) + 0 * x + 0 * y, .010)
+    for m in (1, -1): T.cut(ball((m * (knee[0] + .012), knee[1], end - .01), (rk * .70 + .020, rk * .70 + .020, .05)), .006)
     solid(out, "shorts", T, "shorts", 1.0)
-    S = b.trunk().copy(.030); foot = b.z(.63); S.add(cone((0, -.02, b.z(.74)), (0, -.015, foot), .29 * w, .30 * w + .012), .06)
+    S = b.trunk().copy(.030); foot = b.z(.63); S.add(cone((0, -.02, b.z(.74)), (0, -.015, foot), max(.29 * w, hip[0] + rh + .026), max(.30 * w + .012, hip[0] + rh + .038)), .06)          # always wider than the shorts
     for m in (1, -1): s, e, _ = (q * A(m, 1, 1) for q in b.arm); d = unit(e - s); S.add(cone(s * A(.6, 1, .98), s + d * .02, .112 * b.fat + .012), .03)
     whole = S.copy(); folds(b, S, (([(.24, .82), (.20, .76), (.12, .73)], .010, .032), ([(.05, .70), (.14, .68), (.24, .72)], .010, .030), ([(.10, 1.05), (.16, .98), (.22, .94)], .009, .030)))
+    folds(b, S, (([(.045, 1.02), (.050, .85), (.055, .64)], .011, .028), ([(.02, 1.045), (.10, 1.040), (.20, 1.060)], .008, .012), ([(.12, .76), (.20, .79), (.27, .86)], .010, .032)), True)      # box pleat below a yoke seam
     n = b.neck[2] + .016; hi = b.z(1.19); cz = b.z(1.03)
     def tee(L):                                              # deep open neck
-        L.keep(lambda x, y, z: np.maximum(np.maximum(z - hi, foot + .02 * np.cos(x * 9) - z), np.where(y < 0, (z - cz) * .55 - np.abs(x), -1)), .010); L.cut(cone((0, -.01, b.z(1.13)), (0, -.02, b.z(1.30)), n, n + .02), .010); return L
+        L.keep(lambda x, y, z: np.maximum(np.maximum(z - hi, foot + .02 * np.cos(x * 9) - z), np.where(y < 0, (z - cz) * .55 * max(w, .72) - np.abs(x), -1)), .010); L.cut(cone((0, -.01, b.z(1.13)), (0, -.02, b.z(1.30)), n, n + .02), .010); return L
     tee(S); S.cut(cone((0, 0, foot - .10), (0, 0, foot + .02), .23 * w), .02); solid(out, "shirt", S, "shirt", 1.0)
-    P = tee(whole.copy(.007)); P.keep(lambda x, y, z: np.maximum(np.maximum(np.abs(x) - .020, y), z - cz), .005); solid(out, "placket", P, "shirt", .5); solid(out, "buttons", buttons(P, [(0, z) for z in np.linspace(cz - .035, foot + .06, 4)], .012), "button")
-    K = Lump((-.30, -.34, cz - .02), (.30, .26, b.z(1.30) + .04), .0036); c = A(0, -.010, b.z(1.17)); sk = b.trunk(); mid = sk.ax
-    F = b.trunk().copy(.042); X, Y, Z = F.ax; r = np.sqrt(X * X + (Y + .01) ** 2); wing = np.where(Y < 0, np.abs(np.abs(X) - .055 * max(w, .8) - (Z - cz) * .42) - .034, r - n - .050)            # collar points lying on the chest
-    F.d = np.maximum(np.maximum(np.maximum(F.d, -(F.d + .012)), np.maximum(wing, np.where(Y < 0, cz + .030 - Z, -1))), np.maximum(n - r, Z - hi - .012)); solid(out, "collar", F, "shirt", 1.0)
-    for m, t in ((1, ".L"), (-1, ".R")): s, e, wr = (q * A(m, 1, 1) for q in b.arm); T_ = {}; sleeve(T_, t, s, e, wr, b.fat, 0, "shirt", .020, np.linalg.norm(e - s) * .72); out["short" + t] = T_["sleeve" + t]
+    size = .046 * max(w, .85); blooms = scatter(*out["shirt"][:2], size * 2.15, 4); dye = lambda key, own=None: out[key][3].update(print_on(out[key][0], own or blooms, size)); dye("shirt")          # size: half a flower. blooms: where they are. own: a piece cut from other cloth
+    P = tee(whole.copy(.007)); P.keep(lambda x, y, z: np.maximum(np.maximum(np.abs(x) - .020, y), z - cz), .005); solid(out, "placket", P, "shirt", .5); dye("placket"); solid(out, "buttons", buttons(P, [(0, z) for z in np.linspace(cz - .035, foot + .06, 4)], .012), "button")
+    F = whole.copy(.012); X, Y, Z = F.ax; r = np.sqrt(X * X + (Y + .01) ** 2); wing = np.where(Y < 0, np.abs(np.abs(X) - .055 * max(w, .8) - (Z - cz) * .42 * max(w, .72)) - .034 * max(w, .85), r - n - .050)            # collar points lying on the chest
+    F.d = np.maximum(np.maximum(np.maximum(F.d, -(whole.d + .004)), np.maximum(wing, np.where(Y < 0, cz + .030 - Z, -1))), np.maximum(n - r, np.maximum(Z - hi - .012, b.z(1.0) - Z))); solid(out, "collar", F, "shirt", 1.0); dye("collar", scatter(*out["collar"][:2], size * 2.15, 9))
+    for m, t in ((1, ".L"), (-1, ".R")): s, e, wr = (q * A(m, 1, 1) for q in b.arm); T_ = {}; sleeve(T_, t, s, e, wr, b.fat, 0, "shirt", .020, np.linalg.norm(e - s) * .72); out["short" + t] = T_["sleeve" + t]; dye("short" + t, scatter(*T_["sleeve" + t][:2], size * 2.15, 5 + m))
 
 
 OUTFITS = dict(oilskins=oilskins, lifevest=lifevest, raincoat=raincoat, holiday=holiday)
@@ -255,11 +272,11 @@ def weights(b, bones, piece, part, v):
         return {**{k: q * (1 - f) for k, q in zip(keys, w)}, "forearm" + side: f}
     if side and name in ("sweater", "sleeve", "short"):
         S, E, W = (bones[k + side][0] for k in ("arm", "forearm", "hand")); d1, d2 = unit(E - S), unit(W - E); a = ease(((v - S) @ d1 + .10) / .13); f = ease(((v - E) @ unit(d1 + d2) + .05) / .10); return {"chest": 1 - a, "arm" + side: a * (1 - f), "forearm" + side: a * f}
-    if side:                                                 # boots and flippers
-        f = ease((bones["foot" + side][0][2] + .035 - z) / .07); return {"shin" + side: 1 - f, "foot" + side: f}
+    if side:                                                 # boots and flippers; the toe follows the foot however high it stands
+        a = bones["foot" + side][0]; d = (bones["foot" + side][1] - a) * A(1, 1, 0); f = np.maximum(ease((a[2] + .035 - z) / .07), ease(((v - a) @ unit(d) - .055) / .06)); return {"shin" + side: 1 - f, "foot" + side: f}
     zc, zs = bones["chest"][0][2], bones["spine"][0][2]; tall = (b.z(1.1) - b.z(.5)) / .6
-    c = ease((z - zc) / (.14 * tall) + .5); s = ease((z - zs) / (.14 * tall) + .5); left = ease(x / .06 + .5)
-    hz = bones["thigh.L"][0][2]; kz = bones["shin.L"][0][2]; long = hz - kz; coat = name in ("coat", "coathem", "placket", "buttons", "coatflaps") and piece == "outfit_raincoat"
+    c = ease((z - zc) / (.14 * tall) + .5); s = ease((z - zs) / (.14 * tall) + .5); narrow = .06 - .04 * ease((bones["shin.L"][0][2] + .10 - z) / .10); left = ease(x / narrow + .5)          # narrow: width of the strip both legs share, less below the knees
+    hz = bones["thigh.L"][0][2]; kz = bones["shin.L"][0][2]; long = hz - kz; coat = name in ("coat", "coathem", "placket", "buttons", "coatflaps", "yoke", "coatcollar") and piece == "outfit_raincoat"
     leg = ease((hz + .02 - z) / (long * .8) + .35) * ease((np.abs(x) + .10) / .12 if name not in ("shirt",) else np.zeros(n))
     if name == "johns": leg = ease((hz + .06 - z) / .05)
     if coat: leg = leg * .92
