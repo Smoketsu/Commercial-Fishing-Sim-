@@ -157,6 +157,7 @@ namespace Minnow
             for(int i=0;i<Crew.Length;i++)
             {
                 ref var s=ref Crew[i];
+                if(s.Id!=0 && s.Mode==Mode.Trail) s.Board(s.Pos); // The line is gone.
                 if(s.Id!=0 && s.Mode==Mode.Lookout) s.Board(Lookout.Foot); // Washed off the roof, and hit like anyone on deck.
                 if(s.Id==0 || s.Mode!=Mode.Deck || s.Braced!=0 || s.Protected!=0 || Danger.InCabin(s.Pos)) continue;
                 Release(s.Id);

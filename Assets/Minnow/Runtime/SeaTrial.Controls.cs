@@ -127,6 +127,7 @@ namespace Minnow
             DamageInput(k,self);
             if(returnClock.Active) return;
             if(SkiInput(self,k,mouse))return;
+            if(TrailInput(self,k))return;
             if(LookoutInput(self,k,mouse))return;
             if(JunkInput(k))return;
             if(ViceInput(self,k)) return;
@@ -240,7 +241,8 @@ namespace Minnow
             }
             if (s.Mode==Mode.Helm && !atHelm) yaw=pitch=0;
             if (s.Mode==Mode.Ski && !riding) yaw=pitch=0; // Towards the boat, so A and D are the right way round.
-            atHelm=s.Mode==Mode.Helm;riding=s.Mode==Mode.Ski;
+            if (s.Mode==Mode.Trail && !trailing) {yaw=180;pitch=TrailPitch;} // Over the stern.
+            atHelm=s.Mode==Mode.Helm;riding=s.Mode==Mode.Ski;trailing=s.Mode==Mode.Trail;
             if (!atHelm && !riding) exterior=false;
             eyes.fieldOfView=fov;
             if (exterior)
