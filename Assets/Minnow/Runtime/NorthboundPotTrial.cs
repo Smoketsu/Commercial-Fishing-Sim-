@@ -104,9 +104,14 @@ namespace Minnow.Pots
                     if(!external || side%2==0 || Mathf.Abs(j)>=2)
                     Box(face,At(0,.143*j,-1),At(2.07,.04,.04),Mathf.Abs(j)==3 ? amber : steel);
             }
-            catchLoad=add==null ? Box(pot,At(0,-.28,0),At(1.91,.26,1.91),red) : Node(pot,"Catch");
-            for(int j=0;j<14 && add!=null;j++) // Crab on the bottom of a hauled pot, spread evenly from the middle.
-                add("KingCrabFar",catchLoad,At(.24*System.Math.Sqrt(j)*System.Math.Cos(j*2.4),j%3==0 ? -.33:-.41,.24*System.Math.Sqrt(j)*System.Math.Sin(j*2.4)),j*83);
+            catchLoad=Node(pot,"Catch");
+            for(int j=0;j<14;j++) // Crab on the bottom of a hauled pot, spread evenly from the middle.
+            {
+                var spot=At(.24*System.Math.Sqrt(j)*System.Math.Cos(j*2.4),j%3==0 ? -.33:-.41,.24*System.Math.Sqrt(j)*System.Math.Sin(j*2.4));
+                if(add?.Invoke("KingCrabFar",catchLoad,spot,j*83))continue;
+                Box(catchLoad,At(0,-.28,0),At(1.91,.26,1.91),red); // Pot practice, and scenes without that model.
+                break;
+            }
             bait=Box(pot,At(0,0,0),At(.24,.5,.24),amber);
             for(int j=-6;j<=6 && !art;j++)
             {
