@@ -3,8 +3,8 @@ namespace Minnow
 {
     public sealed partial class FishView
     {
-        public Transform[] cuffs=new Transform[2],openPalms=new Transform[2],clasps=new Transform[2];
-        public Transform[] digits=new Transform[8];
+        public Transform[] cuffs=new Transform[2],openPalms=new Transform[2], // Middle of each open palm, which faces along +Y.
+            clasps=new Transform[2];
         readonly float[] pull=new float[6],reaction=new float[6];
         readonly HandPose[] previousPose=new HandPose[6];
         float spread,seal;
@@ -54,10 +54,7 @@ namespace Minnow
                     var offset=new Vector3(sign*(.185f-.115f*tug),-.35f+.22f*spread+sign*.055f*tug+.068f*push,.45f+.13f*push-.11f*tug);
                     offset+=new Vector3(sign*.084f,.12f,-.09f)*flinch;
                     palm.SetPositionAndRotation(eye.TransformPoint(offset),eye.rotation*Quaternion.Euler(-12-20*tug,-sign*16,sign*31));
-                    for(int j=0;j<4;j++) digits[side*4+j].localRotation=Quaternion.Euler(-12-41*tug-28*(1-spread),sign*(j-1.5f)*6,0);
-                    var sleeve=side==0 ? leftSleeve:rightSleeve;
-                    Vector3 wrist=palm.TransformPoint(new Vector3(0,0,-.048f));
-                    sleeve.SetPositionAndRotation(wrist,Quaternion.LookRotation(eye.TransformPoint(new Vector3(sign*.32f,-.405f,.015f))-wrist,eye.up));
+                    Hold(side,palm,Vector3.forward,Vector3.right*sign,.028f,.12f+.55f*tug+.38f*(1-spread),eye);
                 }
             }
         }
@@ -122,8 +119,8 @@ namespace Minnow
             openPalms[0].gameObject.SetActive(false);openPalms[1].gameObject.SetActive(false);
             left.SetPositionAndRotation(bar,hull.rotation*Quaternion.Euler(0,-90,0));
             right.SetPositionAndRotation(lever,hull.rotation*Quaternion.Euler(-90,-90,0));
-            Sleeve(leftSleeve,left,eye,-1);
-            Sleeve(rightSleeve,right,eye,1);
+            Hold(0,left,new Vector3(0,-.3f,1),Vector3.right,.034f,.85f,eye);   // Over the rail bar, which lies along X here.
+            Hold(1,right,new Vector3(0,-1,-.2f),Vector3.forward,.034f,.9f,eye); // Round the upright lever, thumb up.
         }
     }
 }

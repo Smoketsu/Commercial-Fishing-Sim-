@@ -43,6 +43,19 @@ namespace Minnow
             root.localPosition=hand.Wrist.U();root.localRotation=turn;
             Bend(hand.Curl,scissors,Quaternion.Inverse(turn)*arm);
         }
+        // Closes the hand round something. All places and directions are in the world. centre: middle of what is held.
+        // forward: from the wrist to the knuckles. thumb: the way along the held bar to the thumb's side, made square to forward.
+        // depth: how far the wrist's middle line passes from centre, metres. curl: 0 open to 1 fist. Returns the wrist.
+        public Vector3 Grasp(Vector3 centre,Vector3 forward,Vector3 thumb,float depth,float curl,Vector3 elbow)
+        {
+            forward=forward.normalized;
+            var up=Vector3.Cross(forward,root.localScale.x<0 ? -thumb:thumb).normalized; // Out of the back of the hand.
+            var turn=Quaternion.LookRotation(forward,up);
+            var wrist=centre-forward*.07f+up*depth;              // Held in the palm, just behind the knuckles.
+            root.SetPositionAndRotation(wrist,turn);
+            Bend(curl,false,Quaternion.Inverse(turn)*(elbow-wrist));
+            return wrist;
+        }
         // Closes the hand. curl: 0 open to 1 fist, the same measure as SeaMotion.Palm. scissors: index and middle finger stay out.
         // arm: from the wrist toward the elbow, in the glove's own frame. The cuff follows it.
         // The angles are those of the drawn hands in Oilskins.Arm, so grips made for them still fit.

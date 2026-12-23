@@ -80,6 +80,7 @@ namespace Minnow.Editor
                 Swap("scoop", "IceScoop", new Vector3(0, -.042f, .031f), 0, 1, demo.templates, "B1DFEA"); // grip at the hand; the ice stays
                 Swap("knife", "FilletKnife", new Vector3(.044f, -.005f, -.02f), 0, 1, demo.templates) // the middle of its grip where the hand holds it
                     .localRotation = Quaternion.LookRotation(Vector3.right, Vector3.forward); // it lies flat; stand it on its edge with the point toward +X
+                Swap("glove", "WorkGlove", Vector3.zero, 0, 1, demo.templates);         // GloveHand moves it to each grip and bends it
                 Swap("tote", "FishTote", Vector3.down * .017f, 0, 1, demo.templates);      // its floor meets the fish
                 Swap("cap", "ToteLid", Vector3.up * .099f, 0, 1, demo.templates);          // rests on the tote's rim
                 Sleeve(demo.templates);
