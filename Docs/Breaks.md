@@ -34,4 +34,4 @@ The host decides everything in [Vices.cs](../Assets/Minnow/Core/Vices.cs) and se
 | `Watch.ViceChange` | Rises when guests must hear something at once |
 | `Payday.Wager` | The only place that moves bet money |
 
-`ViceView` draws the simple can, cigarette and dice. Company games use protocol 209, commercial builds 210 and test companies 213.
+`ViceView` draws the simple can, cigarette and dice. Company games use protocol 218, commercial builds 219 and test companies 222.

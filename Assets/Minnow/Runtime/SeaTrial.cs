@@ -41,16 +41,16 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=210;
+        public const ushort Protocol=219;
 #else
-        public const ushort Protocol=209;
+        public const ushort Protocol=218;
 #endif
-        public const ushort NetPracticeProtocol=211;
-        public const ushort LinePracticeProtocol=212;
-        public const ushort TestProtocol=213; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=214;
-        public const ushort HeronPracticeProtocol=215;
-        public const ushort NorthboundPracticeProtocol=216;
+        public const ushort NetPracticeProtocol=220;
+        public const ushort LinePracticeProtocol=221;
+        public const ushort TestProtocol=222; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=223;
+        public const ushort HeronPracticeProtocol=224;
+        public const ushort NorthboundPracticeProtocol=225;
 
         void Awake()
         {
