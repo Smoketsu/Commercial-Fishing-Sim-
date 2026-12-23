@@ -48,4 +48,16 @@ Where the scenery stands is in [SoundingPlan.cs](../Assets/Minnow/Core/SoundingP
 | `House.Name`, `Tall`, `A` to `D` | A building: real name, height to the eaves (mostly a guess) and its four corners |
 | `Houses` | The mapped buildings around the harbor |
 
+The land around the water is [SoundingLand.cs](../Assets/Minnow/Core/SoundingLand.cs): 130,991 triangles and 7 surfaces. [land.py](../Tools/Seward/land.py) writes its tables, `SoundingLand.Data.cs`, from the USGS survey and open elevation tiles. The tiles hold false towers on the bay and in the valley, which the script removes. The home places are mapped where the map has them and guessed along the real streets elsewhere. Home colors, home heights and single trees are guesses. The kind of ground follows height and steepness.
+
+| Name | Meaning |
+| --- | --- |
+| `Surfaces` | `LandNear`, `LandFar`, `ShoreRock`, `ShoreStone`, `Spruce`, `HomeWall`, `HomeRoof` |
+| `Pieces` | The finished shapes. Each `Piece` has `Surface`, `Group` (always `Fixed`), `Points`, `Normals` and `Uv` |
+| `Maps.Colour`, `Normal`, `Mask`, `Size` | The three pictures of a surface, and their width in pixels |
+| `NearPoint`, `NearFace`, `FarPoint`, `FarFace` | Packed corners and triangles of the harbor land and of the mountains |
+| `NearE`, `NearN`, `NearSize`, `FarE`, `FarN`, `FarSize` | Edges and size of those two squares, chart metres |
+| `NearKind`, `FarKind` | Packed kind of ground: forest, brush, rust, rock, snow, grass, yard, road, mud, lake |
+| `Shore`, `Homes`, `Trees` | Packed shore line, homes and spruces |
+
 Check: `dotnet run -c Release --project Tools/Checks -- only Sounding`.
