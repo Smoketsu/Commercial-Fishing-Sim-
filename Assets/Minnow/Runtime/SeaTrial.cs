@@ -537,7 +537,7 @@ namespace Minnow
             BodyFrame();
             RefreshGauges();
             ShowTable(self);
-            CameraPose(self,display.Hull);
+            if(!net.IsServer || latest.Epoch==epoch)CameraPose(self,display.Hull); // Not for the one frame that still shows the old trip: it would turn the new view by the old heading.
             EyeMotion(self);
             Tipsy(self);
             DressCrew();
