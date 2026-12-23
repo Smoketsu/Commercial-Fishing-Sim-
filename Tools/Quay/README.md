@@ -22,6 +22,8 @@ python Tools/Quay/metas.py QuayPost                     # Unity's settings for a
 
 The Northbound's working deck (`Pot…`, `HookBlock`, `SignalLamp`, `CrabBasket`, `WellLatch`, `ReturnHandle`) stands where `NorthboundSetter.cs`, `NorthboundPotTrial.cs` and `NorthboundView.cs` put it. The game draws the coloured lens of a signal lamp, the coloured cap on the hauling block and the rods of the rams itself, because they change. The separate pot practice keeps plain shapes. `NetFloat` and `NetFloatYellow` are strung along the net in `NetRigView.cs`, three to a panel. All of them must be listed in `ShipView.GearNames`.
 
+Ice Strait's winter gear (`Ice…`: nets, boxes, pots, drums, tank, pump, boats, sledge, cart, timber, derrick) stands on the pier and quay where `Assets/Minnow/Editor/IceBuilder.cs` puts it, together with some of Gull Inlet's models. `snow`, `dome` and `ridge` lay the snow on it; `skiff`, `netbay`, `netheap` and `frozenboxes` make the kinds that come in more than one version.
+
 Letters, bands, stripes and dial marks are always flat paint in the texture, never shapes. Use `words` for letters, `striped` for level bands, and `hazard` and `dialface` as patterns for anything else.
 
 Shapes use Unity's axes: x east toward the water, y up, z north. The comment under each function says where its origin is.
