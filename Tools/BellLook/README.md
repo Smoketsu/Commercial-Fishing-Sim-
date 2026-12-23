@@ -2,12 +2,10 @@
 
 Draws eight views from a boat's height without Unity, with the game's textures, sun, shadows and haze. All eight take about 8 seconds.
 
-`ArtFile` is only for a checkout that has no `Assets/Minnow/Core/BellArt.cs` yet.
+In this folder:
 
-Copy this folder to your own disk, then:
-
-    dotnet build -c Debug -p:Repo=GAME_CHECKOUT              # the older coast
-    dotnet build -c Debug -p:Repo=GAME_CHECKOUT -p:Art=ART   # Astra's coast, from the game's BellArt.cs
+    dotnet build -c Debug               # Astra's coast, from the game's BellArt.cs
+    dotnet build -c Debug -p:Art=OLD    # the older coast
     dotnet bin/Debug/net8.0/view.dll OUT [check] [view names]
 
 `check` paints triangles seen from behind magenta. Use Debug: Release draws garbage on .NET 8.0.134.
@@ -16,7 +14,7 @@ Copy this folder to your own disk, then:
 
 | Name | Meaning |
 | --- | --- |
-| `Repo`, `Art`, `ArtFile` | The game checkout, the switch for Astra's coast, and its file |
+| `Repo`, `Art` | The game checkout, two folders up unless given, and the switch for the older coast |
 | `tris`, `paints` | All triangles, and their textures by colour or surface name |
 | `shots` | Picture name, eye and target (chart east, north, height, metres), half the horizontal view angle (radians) |
 | `sun`, `Fog` | Direction to the sun, and haze length in metres |
