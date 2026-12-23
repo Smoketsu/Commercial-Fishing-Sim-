@@ -66,7 +66,7 @@ The host also sees the join code at the bottom left. Closing the menu saves the 
 
 ## The pictures
 
-The posters are `MenuAd-<item>.jpg` in `Assets/Minnow/Runtime/Resources`, 3360 by 1704. `<item>` is the name in the `Installation` list. An item without one shows its name on plain paper. The fish are `MenuFish-<fish>.png`, named as in `MarketFish`. Prices are never painted into a picture. The game writes them, so they cannot go out of date.
+The posters are `MenuAd-<item>.jpg` in `Assets/Minnow/Runtime/Resources`, 3360 by 1704. `<item>` is the name in the `Installation` list. An item without one shows its name on plain paper. The fish are `MenuFish-<fish>.png`, named as in `MarketFish`. Prices are never painted into a picture. The game writes them, so they cannot go out of date. With three fish on a poster, the box with their prices is drawn smaller, so it never touches the price of the item.
 
 The letters are Alfa Slab One, Barlow Condensed, Kalam, Lilita One and Nunito, all under the SIL Open Font License. Each license is beside its font.
 

@@ -1,0 +1,202 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Minnow.Heron;
+using V=System.Numerics.Vector3;
+using F=System.Numerics.Vector2;
+using Chore=Minnow.Heron.Job;
+
+namespace Minnow
+{
+    // Shrimping aboard the Blue Heron: the net along the bottom, the sorting table, and what the buyer pays.
+    public static partial class Scenarios
+    {
+        static int FirstShrimp(HeronTrip t)=>Array.FindIndex(t.W.Grounds.Groups,g=>g.Species==ShrimpGround.Kind);
+        static HeronTrip Shrimping(int seed=83) // Shrimp net fitted and in the water, nothing caught yet.
+        {
+            var t=new HeronTrip(2,seed);
+            t.Stand(1,.3f,1.45f);t.Must(1,Chore.FitTrawl,true);t.Must(1,Chore.FitShrimp,true);
+            t.Must(1,Chore.Net);t.Run(420);
+            return t;
+        }
+        // Tows across a patch of shrimp. pace: speed in metres a second for a depth of water in metres, or null for a skipper who watches the readout.
+        static void TowMud(HeronTrip t,int patch,Func<float,float> pace)
+        {
+            var at=t.W.Grounds.Groups[patch].Center-V.UnitZ*40;float speed=1.2f;
+            t.Ship.Trawl.Shoot(Hull(at-V.UnitZ*HeronTrawl.Warp));
+            while(at.Z<t.W.Grounds.Groups[patch].Center.Z+55)
+            {
+                var trawl=t.Ship.Trawl;
+                // The readout is all this skipper knows. They change speed by a tenth of a metre a second each second.
+                if(pace==null)speed=Math.Clamp(speed+(trawl.Above<1.5f?.1f:trawl.Above>2.5f?-.1f:0)*Motor.Dt,.7f,2);
+                else speed=pace(Soundings.Depth(at));
+                at.Z+=speed*Motor.Dt;t.Hull=Hull(at,speed);t.Run(1);
+            }
+        }
+        // Way to look, in degrees, from feet to a place on the table.
+        static Command LookAt(V feet,F at,int seq,bool down)
+        {
+            var d=at-new F(feet.X,feet.Z);
+            return new Command{Seq=seq,Yaw=MathF.Atan2(d.X,d.Y)*57.29578f,
+                Pitch=MathF.Atan2(ShrimpTable.Eye-ShrimpTable.Top-ShrimpTable.Over,d.Length())*57.29578f,Keys=down?Buttons.Reel:0};
+        }
+        // One person clears the table with mouse and button alone. Returns seconds for every box on it.
+        static float PickClean(HeronTrip t,out int thrown)
+        {
+            t.Stand(2,-1.4f,5.17f);
+            var table=t.Ship.Trawl.Table;var feet=t.W.Crew[1].Pos+V.UnitZ*HeronHull.Mid;
+            thrown=0;int ticks=0,seq=0,step=0,left=table.Count;var from=F.Zero;
+            for(;t.Ship.Plant.Raw>0;ticks++)
+            {
+                Check(ticks<30000,"the table is never clean");
+                int k=Array.FindIndex(table.Strays,s=>s.On && s.Air==0);
+                var cmd=LookAt(feet,new F(-2.3f,5.2f),++seq,false);
+                if(k>=0)
+                {
+                    var s=table.Strays[k];
+                    if(s.Seat==1){from.X-=2.5f*Motor.Dt;cmd=LookAt(feet,from,seq,++step<10);} // A quick swing to port, then let go.
+                    else
+                    {
+                        from=s.At-new F(MathF.Sin(s.Yaw),MathF.Cos(s.Yaw))*.08f;step=0; // From behind.
+                        cmd=LookAt(feet,from,seq,ticks%20==0);
+                    }
+                }
+                t.Inputs[1]=cmd;t.Run(1);
+                if(table.Count<left)thrown+=left-table.Count;
+                left=table.Count;
+            }
+            t.Inputs[1]=default;
+            return ticks*Motor.Dt;
+        }
+
+        static void ShrimpTow()=>OnHeron(()=>
+        {
+            var t=Shrimping();var trawl=t.Ship.Trawl;int first=FirstShrimp(t);
+            Check(t.W.Grounds.Groups.Length-first==ShrimpGround.All.Length && t.Ship.SchoolRange>0,"grounds are stocked and shown");
+            foreach(var g in ShrimpGround.All)
+            {
+                for(int a=0;a<360;a+=30)
+                {
+                    float deep=Soundings.Depth(g.Point+Soundings.Unit(a)*ShrimpGround.Radius);
+                    Check(deep>14 && deep<34,"a depth she can tow at, "+deep);
+                }
+                Check(InletShore.Open(g.Point,true,30),"open water at "+g.Point);
+            }
+            // Fast lifts the net over the shrimp. Slow puts it in the mud. A skipper who watches the readout fills it.
+            TowMud(t,first,_=>2);
+            Check(trawl.Bag==0 && !trawl.Snagged && trawl.Above>HeronTrawl.Band,"too fast, metres off the bottom "+trawl.Above);
+            Check(ShipGuide.Net(Seen(t)).Contains("Too fast"),"and the readout says so");
+            TowMud(t,first,_=>.7f);
+            Check(trawl.Bag==0 && trawl.Snagged && ShipGuide.Net(Seen(t)).StartsWith("Snagged"),"too slow, stuck in the mud");
+            var caught=new List<int>(); // Scoops from each patch.
+            for(int k=first;k<t.W.Grounds.Groups.Length;k++){var day=Shrimping();TowMud(day,k,null);caught.Add(day.Ship.Trawl.Bag);}
+            Console.WriteLine("      scoops from one tow of each patch: "+string.Join(", ",caught));
+            Check(caught.All(n=>n>=6),"a careful skipper catches on every patch");
+            Check(t.W.Grounds.Captured==0,"they still belong to the sea");
+            // From the winch to the shrimp, with the mouth where the warp really leaves it: no snag while the slack runs out.
+            var fresh=Shrimping();trawl=fresh.Ship.Trawl;var ground=fresh.W.Grounds.Groups[first].Center;var start=ground-V.UnitZ*60;
+            fresh.Hull=Hull(start);fresh.Stand(1,.3f,1.45f);fresh.Ship.Plant.NetPhase=0;fresh.Run(1);fresh.Must(1,Chore.Net);
+            float going=1.5f;int stuck=0,early=0; // Boat speed, ticks snagged, and ticks before the net is at its depth.
+            while(start.Z<ground.Z+55)
+            {
+                if(trawl.Deep>1)going=Math.Clamp(going+(trawl.Above<1.5f?.1f:trawl.Above>2.5f?-.1f:0)*Motor.Dt,.7f,2);else early++;
+                start.Z+=going*Motor.Dt;fresh.Hull=Hull(start,going);fresh.Run(1);if(trawl.Snagged)stuck++;
+            }
+            Check(stuck==0 && trawl.Bag>=6 && early>500,$"a tow from the drum: {trawl.Bag} scoops, snagged {stuck} ticks, slack for {early}");
+            // The ordinary trawl passes over the same shrimp.
+            var other=Trawling();TowMud(other,first,null);
+            Check(other.Ship.Trawl.Bag==0 && !other.Ship.Trawl.Snagged,"only the shrimp net reaches them");
+        });
+
+        static void ShrimpSorting()=>OnHeron(()=>
+        {
+            // A box with a crab in the middle of the table. Its claws point forward.
+            var t=new HeronTrip(2);var table=t.Ship.Trawl.Table;
+            t.Stand(1,-1.4f,5.17f);var feet=t.W.Crew[0].Pos+V.UnitZ*HeronHull.Mid;int seq=0;
+            void Put(bool crab){table.Load(4,crab?1:0,crab?0:1,0);table.Strays[0].At=new F(-2.4f,5.1f);table.Strays[0].Yaw=0;}
+            void Look(F at,bool down,int ticks=1){while(ticks-->0){t.Inputs[0]=LookAt(feet,at,++seq,down);t.Run(1);}}
+            Put(true);t.Run(1);
+            Check(t.Ship.Plant.Context(0)==Chore.None && ShipGuide.Hint(Seen(t),0).Contains("flick"),"no key sorts it");
+            Look(new F(-2.4f,5.16f),false);Look(new F(-2.4f,5.16f),true);
+            Check(table.Hurt(0) && table.Strays[0].Seat<0 && ShipGuide.Hint(Seen(t),0).StartsWith("Pinched"),"the claws pinch");
+            Look(new F(-2.9f,5.6f),false,80);Check(!table.Hurt(0),"it stops hurting");
+            Put(true);Look(new F(-2.4f,5.02f),false);Look(new F(-2.4f,5.02f),true,130);
+            Check(table.Hurt(0) && table.Strays[0].On,"a crab held for too long pinches too");
+            for(int n=0;n<90;n++){Look(table.Strays[0].At-new F(MathF.Sin(table.Strays[0].Yaw),MathF.Cos(table.Strays[0].Yaw))*.08f,true);Check(table.Strays[0].Seat<0,"the button is still down from before");}
+            // Nor does a button held while looking away. Hands on a patch pick up nothing.
+            Put(false);t.Inputs[0]=new Command{Seq=++seq,Keys=Buttons.Reel};t.Run(2);Look(new F(-2.4f,5.1f),true,2);Check(table.Strays[0].Seat<0,"looked away and back");
+            Look(new F(-2.4f,5.1f),false);t.W.Crew[0].Patch=1;Look(new F(-2.4f,5.1f),true,2);Check(table.Strays[0].Seat<0,"busy with a patch");
+            t.W.Crew[0].Patch=0;Look(new F(-2.4f,5.1f),false);
+            // Somebody who leaves the crew lets go.
+            Look(new F(-2.4f,5.1f),true,2);Check(table.Strays[0].Seat==0,"held");table.Leave(0);Check(table.Strays[0].Seat<0 && !table.Hurt(0),"their place is free again");
+            Put(true);
+            Look(new F(-2.9f,5.6f),false,80);
+            // Letting go gently leaves it on the table. A quick swing sends it over the side, from well inside the rim.
+            Put(true);Look(new F(-2.4f,5.02f),false);Look(new F(-2.4f,5.02f),true,3);
+            Check(table.Strays[0].Seat==0 && Seen(t).Plant.Trawl.Table.Strays[0].Seat==0,"held from behind, on every screen");
+            Look(new F(-2.4f,5.02f),false,40);Check(table.Count==1,"put down again");
+            Put(false);Look(new F(-2.4f,5.02f),false);Look(new F(-2.4f,5.1f),true,2);
+            for(int n=1;n<8;n++)Look(new F(-2.4f-.05f*n,5.1f),true);
+            Look(new F(-2.8f,5.1f),false,24);
+            Check(table.Count==0,"flicked over the side");
+            // Holding the button down does not collect what the hand passes over.
+            Put(false);Look(new F(-2.9f,5.6f),true,5);Look(new F(-2.4f,5.1f),true,3);
+            Check(table.Strays[0].Seat<0,"each grab is a new press");
+            // Ten minutes of heavy rolling with nobody there: they slide about but stay on the table, and the box is never clean.
+            t.Inputs[0]=default;t.W.Crew[0].Board(new V(2.6f,0,-4));table.Load(4,2,2,3);
+            var at=t.Hull.Origin;float moved=0;var start=table.Strays[0].At;
+            for(int n=0;n<30000;n++)
+            {
+                t.Hull=Hull(at,0,14*MathF.Sin(n*.021f));t.Run(1);
+                Check(table.Count==4 && table.Strays.All(s=>s.At.X>ShrimpTable.Left && s.At.X<ShrimpTable.Right &&
+                    s.At.Y>ShrimpTable.Aft && s.At.Y<ShrimpTable.Fore),"off the table at tick "+n);
+                moved=Math.Max(moved,(table.Strays[0].At-start).Length());
+            }
+            Check(moved>.3f,"the roll slides them");
+        });
+
+        // A whole trip for two: patches of shrimp towed, sorted, iced and stowed behind latched racks. commit: puts each box in a company's books.
+        // Returns the scoops caught.
+        static int LandShrimp(HeronTrip t,int patches,Func<CargoItem[],bool> commit)
+        {
+            var trawl=t.Ship.Trawl;var plant=t.Ship.Plant;int first=FirstShrimp(t);
+            for(int k=first;k<first+patches && !t.Ship.Full;k++)TowMud(t,k,null);
+            int bag=trawl.Bag,before=t.W.Grounds.Captured;
+            t.Hull=Hull(t.Hull.Origin);t.Stand(2,2.6f,5);t.Run(1);t.Must(1,Chore.Net);t.Run(720);
+            Check(trawl.Landed && trawl.Bag==bag && t.W.Grounds.Captured==before+bag,"cod end on deck");
+            ClearDeck(t,2,true,out int most);
+            Check(most<1150,"packet of "+most+" bytes");
+            int boxes=plant.Raw+plant.Sorted;
+            Check(Raw(t.Ship)==bag && !t.Do(1,Chore.Sort),"all in boxes, and a key press sorts none of them");
+            float seconds=PickClean(t,out int thrown);
+            Console.WriteLine($"      {bag} scoops in {boxes} boxes, {thrown} crabs and fish thrown out in {seconds:F0} s by a script that never misses, packet up to {most} bytes");
+            Check(plant.Sorted==boxes && thrown>=boxes,"every box is picked clean");
+            for(int n=0;n<boxes;n++)
+            {
+                t.Stand(1,-1.3f,6.67f);t.Must(1,Chore.Cut);t.Stand(1,-1.3f,8.17f);t.Must(1,Chore.Pack);
+                t.Lower(1);t.Shelve(2,n<8?1:3);
+            }
+            foreach(int b in new[]{1,3})if(!plant.Shut[b]){t.Stand(2,-.6f,HeronDeck.BayZ[b],true);t.Must(2,Chore.Release,true);}
+            t.Run(60);
+            Check(t.Ship.Stow(commit) && t.Ship.Booked==boxes,"every box is booked");
+            return bag;
+        }
+
+        static void ShrimpTrip()=>OnHeron(()=>
+        {
+            var t=Shrimping();var trawl=t.Ship.Trawl;var hold=new CommercialHold(1,12); // The company's own strict hold.
+            int bag=LandShrimp(t,ShrimpGround.All.Length,box=>hold.Transfer(1,hold.Revision,t.W.Fishing.Hold.Clock,0,box));
+            Check(hold.Aboard==bag && hold.Items.All(p=>p.Kind==MarketFish.Shrimp && p.Fresh==3750),"the whole bag is sold as shrimp, "+hold.Aboard);
+            // Only a company with the Blue Heron is asked for it, and only where the grounds are.
+            var offers=Enumerable.Range(0,300).SelectMany(n=>Contracts.Offers(new Guid(n,1,2,new byte[8]),4,4,600,x=>x==Installation.Heron)).ToArray();
+            Check(offers.Any(o=>o.Fish==MarketFish.Shrimp) && offers.All(o=>o.Fish!=MarketFish.Shrimp || o.Region==RegionId.GullInlet),"offered in Gull Inlet");
+            Check(!Enumerable.Range(0,300).SelectMany(n=>Contracts.Offers(new Guid(n,1,2,new byte[8]),2,4,0,x=>x==Installation.Net)).Any(o=>o.Fish==MarketFish.Shrimp),
+                "not to Tin Minnow");
+            // Damaged packets with a box on the table are refused or read, and never throw.
+            trawl.Table.Load(4,2,2,1);byte[] data=ShipPacket.Write(t.Ship,2);
+            for(int n=0;n<data.Length;n++)Check(!new ShipPacket().Read(data.Take(n).ToArray()),"cut at "+n);
+            for(int n=15;n<80 && n<data.Length;n++){var bad=(byte[])data.Clone();bad[n]=255;new ShipPacket().Read(bad);}
+        });
+    }
+}

@@ -32,6 +32,7 @@ namespace Minnow
                 MarketFish.Mackerel=>(water?.Banks??Banks.Gull).Select((b,i)=>new JobSpot(b.Name,b.Point,Mackerel(water,b,i))),
                 MarketFish.Herring=>(water?.Herring??HerringGround.Gull).Select(g=>new JobSpot(g.Name,g.Point,g.Stock)),
                 MarketFish.KingCrab=>(water==null?CrabGround.Gull:water is WhiteShelf?WhiteShelf.Crab:Array.Empty<CrabGround>()).Select(g=>new JobSpot(g.Name,g.Point,g.Stock)),
+                MarketFish.Shrimp=>(water==null?ShrimpGround.All:Array.Empty<ShrimpGround>()).Select(g=>new JobSpot(g.Name,g.Point,g.Stock)),
                 _=>(water?.Bottom??BottomGround.Gull).Where(g=>g.Species==(job.Fish==MarketFish.Halibut?StockKind.Halibut:StockKind.Cod))
                     .Select(g=>new JobSpot(g.Name,g.Point,g.Stock))
             };

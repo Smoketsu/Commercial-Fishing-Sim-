@@ -42,7 +42,7 @@ What can go wrong:
 - Let go of LMB after the haul. The brake needs a new press.
 - Above 3 knots the pot stops until the boat slows down.
 - A pot that is not braked in time swings past the table. After 20 seconds it hangs over the water again for another try.
-- Crab that was in a well loses half its value after 60 seconds without moving water. Water gives the time back at the same rate, but a lost grade stays lost.
+- Crab that was in a well loses half its value after 60 seconds without moving water. Water gives the time back at the same rate, but a lost grade stays lost. While a basket is dry the readout says "Crab needs water: half price in 40 s" (`CrabGuide.Dry`; `left` is the seconds until then).
 - The return pipe of the wells blocks once a trip. Clear it at the valve beside them.
 - An overheated engine trips the breaker. The winch and the wells stop until someone resets it in the engine room.
 

@@ -22,7 +22,7 @@ namespace Minnow
         public static MarketFish[] Catches(Installation item)=>item switch
         {
             Installation.Net=>new[]{MarketFish.Mackerel,MarketFish.Herring},Installation.LineKit=>new[]{MarketFish.Cod,MarketFish.Halibut},
-            Installation.Heron=>new[]{MarketFish.Mackerel,MarketFish.Herring},Installation.Northbound=>new[]{MarketFish.KingCrab},_=>Array.Empty<MarketFish>()
+            Installation.Heron=>new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Shrimp},Installation.Northbound=>new[]{MarketFish.KingCrab},_=>Array.Empty<MarketFish>()
         };
         /// <summary>Why the shop does not sell an item now, or null when it does. b: the company.</summary>
         public static string Closed(Company b,Installation item)
@@ -52,7 +52,7 @@ namespace Minnow
                 ("Walking",new[]{"WASD  Walk","Shift  Run","Space  Jump","E  Use what you look at","G  Put down","Q  Hold on"}),
                 ("Wheel",practice?new[]{"E  Take or leave the wheel","WASD  Engine and steering","Hold Space  Hard stop","X  Anchor","C  Outside camera","N  Chart and sonar"}:
                     new[]{"E  Take or leave the wheel","WASD  Engine and steering","Hold Space  Hard stop","X  Anchor","C  Outside camera","N  Chart and sonar","M  Tie up or cast off","Hold H  Sell and end the day"})};
-            if(boat==Boat.BlueHeron)groups.Add(("Blue Heron",new[]{"E  Use a station","R  Open or latch a rack","G  Put a crate down","Hold Q  Push loose crates"}));
+            if(boat==Boat.BlueHeron)groups.Add(("Blue Heron",new[]{"E  Use a station","R  Open or latch a rack","G  Put a crate down","Hold Q  Push loose crates","Hold LMB  Pick crabs out of the shrimp"}));
             else if(boat==Boat.Northbound)groups.Add(("Crab pots",new[]{"E  Use a station","LMB  Winch and brake","RMB  Guide, hook and pull","G  Put a basket down"}));
             else if(rig==RailKit.Net)groups.Add(("Ring net",new[]{"E  Take winch or marker","LMB  Pay out","Shift + LMB  Close, then haul","RMB  Brake","X  Stop","R  Take a fish"}));
             else if(rig==RailKit.Longline)groups.Add(("Longline",new[]{"Hold LMB  Bait at a tub","E  Next step","LMB  Run the line","Shift + LMB  Run it slowly","RMB  Brake","R  Let line out",

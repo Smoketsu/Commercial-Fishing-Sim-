@@ -72,9 +72,11 @@ namespace Minnow
             Allowed(item,Period-(b.Stage==TripStage.Cleared?0:1),Owns);
         // Gear that may land this species: longline gear of either size for cod and halibut, a net for the rest.
         // The Blue Heron comes with her own stern net.
+        // Only the Blue Heron tows a net along the bottom for shrimp.
         // Only the Northbound carries pots and live wells.
         internal static bool Permits(MarketFish kind,Func<Installation,bool> owns)=>
             kind==MarketFish.KingCrab ? owns(Installation.Northbound) :
+            kind==MarketFish.Shrimp ? owns(Installation.Heron) :
             kind==MarketFish.Cod || kind==MarketFish.Halibut ?
                 owns(Installation.Rack) || owns(Installation.LineKit) : owns(Installation.Net) || owns(Installation.Heron);
         internal int Cash(Company b)

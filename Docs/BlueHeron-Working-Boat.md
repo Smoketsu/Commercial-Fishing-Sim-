@@ -47,6 +47,8 @@ She carries a second net on the same drum. It takes more fish at once and more w
 | Throw a fish by hand that a blade cannot reach | Beside the fish | R, with free hands |
 | Put the pusher back | Anywhere, or at the bulwark | G, or E |
 
+The winch has a third net, for [shrimp](Shrimp.md).
+
 Below the hatch the fish fill crates by school, and from the sorting table on it is the ordinary work above. The fish count as caught once the bag is on deck. The bag is solid, and the next haul waits until it is empty. Fish left on deck slide with the roll, and the next bag may be opened on top of them.
 
 In the scripted checks a full bag of 44 fish takes two people with pushers 17 seconds, one person 33 seconds, and one person throwing by hand 53 seconds. A real crew will be slower.
@@ -71,7 +73,7 @@ These are the easiest versions to change later. None of them is approved yet.
 | Choice | Now |
 | --- | --- |
 | Fishing gear | The ring net and the trawl. The six rod holders are not used on this boat |
-| Trawl | Comes with the boat at no cost, because the design has no price for one. It catches mackerel and herring only |
+| Trawl | Comes with the boat at no cost, because the design has no price for one. It catches mackerel and herring only. The [shrimp net](Shrimp.md) comes with the boat too |
 | Hold | 12 crates of 4 fish, the size the ledger already had for her |
 | Buying her | She becomes the only boat the company sails. Tin Minnow's net and longline kit do not fit her |
 | What she may sell | Net fish, without buying the separate Net |
@@ -123,7 +125,7 @@ The trawl, in [HeronTrawl.cs](../Assets/Minnow/Core/HeronTrawl.cs). The design h
 | `HeronHull.CodEnd`, `Bagged` | | Size and place of the bag, and whether it lies there and blocks the way |
 | `HandPose.Pusher` | after `Crate` | Both hands hold a pusher. Walking is at most 1.3 m/s with the blade down and 2.4 with it up |
 
-The loose fish slide in the same [SpillBed](../Assets/Minnow/Core/SpillBed.cs) as the [deck practice](Deck-Spill-Unity.md). [TrawlView.cs](../Assets/Minnow/Runtime/Heron/TrawlView.cs) draws everything. The hatch, pushers, loose fish and the net bag on deck are copies of the detailed models in [Tools/Astra](../Tools/Astra/README.md), so generate Sea Trial again after pulling them. A coloured band on the blade tells the two pushers apart. The rope on the bag (`Tie`) is hidden once the bag is open. The towed net is still floats and ropes. [TrawlCrew.cs](../Assets/Minnow/Core/TrawlCrew.cs) is the scripted deckhand of the checks.
+The loose fish slide in the same [SpillBed](../Assets/Minnow/Core/SpillBed.cs) as the [deck practice](Deck-Spill-Unity.md). [TrawlView.cs](../Assets/Minnow/Runtime/Heron/TrawlView.cs) draws everything. The hatch, pushers, loose fish and the net bag on deck are copies of the detailed models in [Tools/Astra](../Tools/Astra/README.md), so generate Sea Trial again after pulling them. A coloured band on the blade tells the two pushers apart. While it comes aboard it hangs, tied end down, from two ropes to the port power block and the starboard post (`hoists`). The rope on the bag (`Tie`) is hidden once the bag is open. The towed net is still floats and ropes. [TrawlCrew.cs](../Assets/Minnow/Core/TrawlCrew.cs) is the scripted deckhand of the checks.
 
 The working deck, in [HeronShip.cs](../Assets/Minnow/Core/HeronShip.cs):
 
@@ -150,7 +152,7 @@ Code and network:
 | `RailKit.Drum` | Core/LineRig.cs | The Heron's own net. It switches off every rod holder |
 | `HeronPracticeProtocol` = 283 | SeaTrial.cs | Network version of the new practice. Ordinary builds are 277, commercial builds 278 and test companies 281 |
 | `HeronWire.Layout` = 142 | Core/HeronWire.cs | Version of the machinery packet, and the old practice scene's protocol. Rebuild that scene for all players |
-| `ShipPacket` | Core/HeronShip.cs | About 450 bytes of deck state, and up to 850 with a full trawl bag loose on deck. Sent reliably on every change and otherwise 12 times a second |
+| `ShipPacket` | Core/HeronShip.cs | About 450 bytes of deck state, and up to 850 with a full trawl bag loose on deck. With shrimp on the table a few dozen bytes more. Its first byte is `layout` = 144, raised for shrimp. Sent reliably on every change and otherwise 12 times a second |
 | `practiceBoat`, `shipSeen` | SeaTrial.Heron.cs | The boat hosted for practice, and what this screen knows about the deck |
 | `Permits` | Core/Commercial.cs | Which gear may sell a species. Owning the Heron now counts as a net |
 
@@ -160,7 +162,7 @@ Code and network:
 dotnet run -c Release --project Tools/Checks -- only Heron
 ```
 
-`only` runs the checks whose names start with that text. The nine Heron checks cover every walkway and station, going overboard and climbing back, a full hold, all the failures above, floating and turning in a storm swell, a scripted two-player catch, buying her and selling twelve fish for $300 with a reload, a whole trawl catch from the tow to the company's hold, and loose fish through ten minutes of storm without losing or doubling one.
+`only` runs the checks whose names start with that text. `only Shrimp` runs the three for [shrimp](Shrimp.md). The nine Heron checks cover every walkway and station, going overboard and climbing back, a full hold, all the failures above, floating and turning in a storm swell, a scripted two-player catch, buying her and selling twelve fish for $300 with a reload, a whole trawl catch from the tow to the company's hold, and loose fish through ten minutes of storm without losing or doubling one.
 
 For Unity, build the Windows development player and run:
 

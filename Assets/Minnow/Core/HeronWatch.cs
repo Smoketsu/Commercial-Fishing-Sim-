@@ -8,10 +8,11 @@ namespace Minnow.Heron
     public enum Run : byte { Fishing, Even, Port, Spill, Jam }
     public enum Job : byte { None, Helm, Net, Sort, Cut, Pack, Load, Lock, Take, Brake, Wind, Inspect, Reset, Gate, Stow, Pickup, Power, Ladder, Escape, Chart, Repair, Remove, Release, Return, Unlock,
         // The trawl in the main game, see HeronTrawl. Each names what it leads to, so a press that arrives too late does nothing.
-        FitTrawl, FitRing, Untie, TakePusher, HangUp, Toss }
+        FitTrawl, FitRing, Untie, TakePusher, HangUp, Toss, FitShrimp }
     public sealed class Hand
     {
         public bool Active,Box,Brace,Duck;
+        public bool Engaged; // Busy with a crewmate, a patch, the tote or the life ring. Set in the main game only.
         public V Pos;
         public float Yaw,Pitch,Stun,Climb;
         public int Ease,Seq,Click;
@@ -136,7 +137,7 @@ namespace Minnow.Heron
                 if(Near(1.58f,3.45f,1.09f))return Job.Ladder;
                 if(Near(-.48f,1.45f,1.47f))return Job.Net;
                 if(Near(1.13f,8.67f,1.17f))return Locked?Job.Unlock:Job.Lock;
-                if(Near(-1.77f,5.17f,1.15f))return Job.Sort;
+                if(Near(-1.77f,5.17f,1.15f))return Trawl!=null&&Trawl.Table.Busy?Job.None:Job.Sort; // Shrimp is sorted with the mouse, see ShrimpTable.
                 if(Near(-1.77f,6.67f,1.15f))return Job.Cut;
                 if(Near(-1.77f,8.17f,1.21f))return Job.Pack;
                 return Job.None;
@@ -222,7 +223,7 @@ namespace Minnow.Heron
                 case Job.Pickup:
                     int n=Nearest(h.Pos);if(n<0)return false;
                     h.Box=true;Loose[n]=default;break;
-                case Job.FitTrawl:case Job.FitRing:case Job.Untie:case Job.TakePusher:case Job.HangUp:case Job.Toss:
+                case Job.FitTrawl:case Job.FitRing:case Job.Untie:case Job.TakePusher:case Job.HangUp:case Job.Toss:case Job.FitShrimp:
                     if(Trawl==null||!Trawl.Use(this,i,expected))return false;
                     break;
                 default:return false;

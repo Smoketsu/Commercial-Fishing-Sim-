@@ -72,14 +72,17 @@ namespace Minnow
             }
             // What it catches, with the prices.
             var fish=MenuWords.Catches(item);
-            var box=new Rect(left+76,pageHigh-138,fish.Length*318+30,102);
+            // Three fish beside a high price are drawn smaller, so the two boxes never touch.
+            float room=1600-2*76-24-30-316-PaperLook.Width(Money(Commercial.Cost(item)),82,PaperLook.Type.Slab); // Left for the fish by the price in Till.
+            float k=Mathf.Min(1,room/(318*Mathf.Max(1,fish.Length))),wide=318*k; // Size against the full one, and the width of one fish.
+            var box=new Rect(left+76,pageHigh-36-102*k,fish.Length*wide+30,102*k);
             if(fish.Length>0){PaperLook.Fill(box,paint.Ground);PaperLook.Frame(box,paint.Edge,5);}
             for(int i=0;i<fish.Length;i++)
             {
-                float x=box.x+20+i*318;         // Left edge of this fish.
-                PaintFish(new Rect(x,box.y+14,150,75),fish[i]);
-                PaperLook.Say(new Rect(x+160,box.y+12,150,32),MenuWords.Fish(fish[i]),30,paint.Words);
-                PaperLook.Say(new Rect(x+160,box.y+44,150,46),Cents(CommercialHold.Price(fish[i])),40,paint.Price,PaperLook.Type.Slab);
+                float x=box.x+20+i*wide;         // Left edge of this fish.
+                PaintFish(new Rect(x,box.y+14*k,150*k,75*k),fish[i]);
+                PaperLook.Say(new Rect(x+160*k,box.y+12*k,150*k,32*k),fish[i]==MarketFish.Shrimp?"Shrimp scoop":MenuWords.Fish(fish[i]),Mathf.RoundToInt(30*k),paint.Words);
+                PaperLook.Say(new Rect(x+160*k,box.y+44*k,150*k,46*k),Cents(CommercialHold.Price(fish[i])),Mathf.RoundToInt(40*k),paint.Price,PaperLook.Type.Slab);
             }
             Till(b,item,paint);
         }

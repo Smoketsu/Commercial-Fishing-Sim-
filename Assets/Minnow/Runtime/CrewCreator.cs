@@ -129,7 +129,7 @@ namespace Minnow
             if(MenuLook.Board(new Rect(230,h-116,184,40),near?"WHOLE BODY":"FACE",MenuLook.Teal,18))near=!near;
             if(MenuLook.Board(new Rect(38,h-68,184,40),"CANCEL",MenuLook.Red,18))Shut();
             if(MenuLook.Board(new Rect(230,h-68,184,40),"SAVE",MenuLook.Orange,18))Keep();
-            MenuLook.Say(new Rect(460,h-44,w-480,24),"Drag to turn",MenuLook.Cream,16,TextAnchor.MiddleCenter);
+            if(!near)MenuLook.Say(new Rect(460,h-44,w-480,24),"Drag to turn",MenuLook.Cream,16,TextAnchor.MiddleCenter); // Close up it would cover the chin.
         }
     }
 }
