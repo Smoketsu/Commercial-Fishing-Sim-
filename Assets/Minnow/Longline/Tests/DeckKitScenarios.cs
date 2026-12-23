@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using static System.MathF;
 using V=System.Numerics.Vector3;
 using Q=System.Numerics.Quaternion;
@@ -416,6 +417,7 @@ namespace Minnow.Longline
             KitPacket view=new KitPacket(); // Everything this guest has been told.
             public ulong Id;           // Network id. Changes when the guest rejoins.
             public int Seat,Orders;    // Seat 1-6, and orders the host accepted.
+            public readonly HashSet<string> Tips=new HashSet<string>(); // Every tip this guest was shown, without its numbers.
             public static int Largest; // Biggest packet seen, in bytes.
             LineCrew hands=new LineCrew(); // Walks the deck and picks the next action.
             public Guest(Boat boat,ulong id){b=boat;Rejoin(id);}
@@ -433,6 +435,13 @@ namespace Minnow.Longline
                 if(s==null)return;
                 var self=b.W.Crew[Seat-1];
                 b.Keys[Seat-1]=hands.Deckhand(self.Ack+1,self,s,Seat,b.W.Cargo,b.W.IceOpen,view.Full,out var act,out int hook,out bool openIce);
+                foreach(bool steers in new[]{true,false})foreach(bool known in new[]{true,false})
+                {
+                    string step=KitGuide.Step(s,steers,true,known,out bool alarm); // The tip beside the prompt.
+                    Check(step==null || step.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries).Length<=8 && !PromptLine.HasKeys(PromptLine.Read(step)),"tip too long or with a key: "+step);
+                    Check(!known || alarm || step==null || step.StartsWith("Let it soak"),"lesson after it was learned: "+step);
+                    if(step!=null && !steers)Tips.Add(step.Split(new[]{"  "},StringSplitOptions.None)[0]);
+                }
                 if(openIce)b.W.Act(Seat-1,ActionKey.OpenIce,b.H.Pose);
                 if(act==Act.None)return;
                 var spot=KitGuide.Find(self,s,Seat,b.W.Cargo,out _);
@@ -462,6 +471,8 @@ namespace Minnow.Longline
             Check(b.Kit.Gear.Epoch==2,$"guest stuck in {s.Stage}/{s.Phase}/{s.Recovery}, drive {s.Drive}, call {s.Call}, at {b.W.Crew[1].Pos}");
             Check(left && b.Kit.Cod+b.Kit.Halibut==b.W.Grounds.Captured,"every fish counted once after the rejoin");
             Check(b.Kit.Cod>0,"guest iced a fish");
+            foreach(string tip in new[]{"Bait the hooks","Pay out the hooks","Drop the end weight","Let it soak","Haul the line","Take the fish aboard","Coil the line"})
+                Check(guest.Tips.Contains(tip),"never shown: "+tip);
             Log($"Guest trip: {guest.Orders} accepted orders, one rejoin, {b.Kit.Cod} cod, largest packet {Guest.Largest} bytes");
         }
     }

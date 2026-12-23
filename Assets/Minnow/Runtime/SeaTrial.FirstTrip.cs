@@ -20,7 +20,7 @@ namespace Minnow
         {
             if(on==guideOn)return;
             guideOn=on;PlayerPrefs.SetInt(GuidePref,on?1:0);
-            if(on){PlayerPrefs.DeleteKey(WheelPref);PlayerPrefs.DeleteKey(TipPref);lessons=new TripLessons();} // Every tip and the wheel's keys start again.
+            if(on){PlayerPrefs.DeleteKey(WheelPref);PlayerPrefs.DeleteKey(TipPref);PlayerPrefs.DeleteKey(LinePref);lessons=new TripLessons();} // Every tip and the wheel's keys start again.
             PlayerPrefs.Save();
         }
 
@@ -41,8 +41,7 @@ namespace Minnow
             if(!(NextTip() is TripStep step))return;
             string tip=FirstTrip.Tip(step,latest.Pilot==Me,latest.Pilot!=0,MyRod,
                 latest.Fishing.Hold,latest.Ice!=0,LooseFish,board!=null && board.Tied,latest.Fishing.Hold.Carrier==Me);
-            if(tip!=null)Tile(w-334,96,316,32,tip,seaGlass,step==TripStep.Ice?DeckIcon.Ice:step==TripStep.Done?DeckIcon.Check:
-                step==TripStep.Home || step==TripStep.Sell?DeckIcon.Home:DeckIcon.Fish,16);
+            if(tip!=null)Tile(w-334,96,316,32,tip,seaGlass,step==TripStep.Ice?DeckIcon.Ice:step==TripStep.Home || step==TripStep.Sell?DeckIcon.Home:DeckIcon.Fish,16);
         }
         // The same step at the desk, above the books.
         void GuideDesk()

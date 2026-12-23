@@ -130,7 +130,7 @@ namespace Minnow
             for(trial=1;trial<=5;trial++)
             {
                 l.See(TripStep.Find,trial,null,default);l.See(TripStep.Catch,trial,null,default);l.See(TripStep.Ice,trial,null,default);l.See(TripStep.Done,trial,null,new CatchHold{Slots=1});
-                Check(l.Times(TripStep.Find)==Math.Min(trial,3) && l.Known(TripStep.Ice)==trial>=3 && l.Known(TripStep.Done)==trial>=3 && l.Times(TripStep.Home)==0,"practice "+trial);
+                Check(l.Times(TripStep.Find)==Math.Min(trial,3) && l.Known(TripStep.Ice)==trial>=3 && l.Times(TripStep.Home)==0,"practice "+trial);
             }
             // A restart, a sinking or another company finishes nothing.
             var a=Company.Trial();var b=Company.Trial();

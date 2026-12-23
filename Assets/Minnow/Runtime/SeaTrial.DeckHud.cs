@@ -124,7 +124,8 @@ namespace Minnow
                     {if(Powered && nearStation>=0)BoardHud(w,h);else WorkHud(self,w,h);}
                 }
                 if(NetAboard){NetHud(self,w,rescue,summary);HaulHud(w,summary);}
-                if(!summary){LineHud(w,h);if(Deck.Big)ShipHud(w,h);IceHud(w);}
+                LineHud(w,summary);
+                if(!summary){if(Deck.Big)ShipHud(w,h);IceHud(w);}
                 if(showGauges)DrawGauges(w,h);
                 if(sonar)DrawSonar(w,h);
                 if(!focus && !wheel && !chartOpen){Guidance(w,h);ViceHud(self,w,h);}

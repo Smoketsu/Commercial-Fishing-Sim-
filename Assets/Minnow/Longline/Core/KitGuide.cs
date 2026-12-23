@@ -124,15 +124,15 @@ namespace Minnow.Longline
             bool last=s.Released==s.Hooks.Length; // Every hook is over the side.
             switch(act)
             {
-                case Act.ArmA:return $"E  Pick up first marker     {s.Baited}/{s.Hooks.Length} hooks baited";
+                case Act.ArmA:return "E  Pick up first marker"+(s.Baited<s.Hooks.Length?$"     {s.Baited}/{s.Hooks.Length} hooks baited":"");
                 case Act.ReleaseA:case Act.ReleaseB:return "E  Throw marker     G  Put down";
                 case Act.Weight:return last?"E  Drop end weight     Stop the boat first":"E  Drop first weight";
                 case Act.ArmB:return "E  Pick up second marker";
-                case Act.Run:return s.Stage==Stage.Setting?"LMB  Pay out     Keep the boat near 3 kn":"LMB  Haul     Shift + LMB  Slow";
+                case Act.Run:return s.Stage==Stage.Setting?"LMB  Pay out":"LMB  Haul     Shift + LMB  Slow";
                 case Act.Slow:return "LMB  Haul up weight     Shift + LMB  Slow";
                 case Act.LiftLead:return "E  Lift crossed line     Stop the boat first";
                 case Act.Clear:return "E  Clear crossed line";
-                case Act.PickA:case Act.PickB:return "E  Hook the marker     Look straight at it";
+                case Act.PickA:case Act.PickB:return "E  Hook the marker";
                 case Act.Draw:return "E  Pull marker in";
                 case Act.Belay:return "E  Tie line to cleat";
                 case Act.Thread:return "E  Thread hauler";
@@ -150,23 +150,38 @@ namespace Minnow.Longline
             if(s.Stage==Stage.Soak)return s.Settled?"Line soaking     Bring a marker to the left rail":"Line sinking";
             return s.Phase==EndPhase.LeadDown?"Weight sinking":s.Stage==Stage.Setting?"Marker going out":"Wait for the line";
         }
-        // One line describing the whole set, for the corner readout.
-        public static string Status(Set s,bool powered)
+        const float Enough=60;            // Seconds of soaking after which the tip says to go and fetch the line.
+        /// <summary>
+        /// What this player should do next with the line, in 8 words at most, or null when there is nothing they need to know. The prompt in the
+        /// middle names the keys. steers: this player has the wheel. known: they have finished enough sets to need no lesson, so only trouble
+        /// and the soaking time are left. alarm: something is wrong.
+        /// </summary>
+        public static string Step(Set s,bool steers,bool powered,bool known,out bool alarm)
         {
-            if(s.Estop)return "Stopped";
-            if(!powered)return "No power";
-            if(s.Snagged)return "Snagged";
-            if(s.Crossed!=0)return "Line crossed";
+            alarm=true;
+            if(s.Estop)return "Reset the stop at the hauler";
+            if(s.Snagged)return steers?"Snagged: steer along the rope":"Snagged: let line out, brake, test it";
+            if(s.Crossed!=0)return steers?"Line crossed: stop the boat":"Line crossed: lift and clear it";
+            if(!powered && s.Stage>Stage.Rack && s.Stage<Stage.Done)return "No power to the hauler";
+            alarm=false;
+            int all=s.Hooks.Length;
+            if(s.Stage==Stage.Soak && s.Settled && s.SoakTime<Enough)return $"Let it soak  {s.SoakTime:F0} of {Enough:F0} s";
+            if(known)return null;
             switch(s.Stage)
             {
-                case Stage.Rack:return "On deck";
-                case Stage.Setting:return $"Setting   {s.Released}/{s.Hooks.Length} out";
-                case Stage.Soak:return $"Soaking   {s.SoakTime:F0} s";
-                case Stage.Picked:return "End weight coming up";
-                case Stage.Haul:return s.Drive>=Drive.Slow?$"Hauling hook {s.Next+1}":$"Hook {s.Next+1} next   Brake on";
-                case Stage.Rail:case Stage.Supported:return $"Hook {s.Next+1} at the rail";
-                case Stage.Tail:return "All hooks aboard";
-                default:return "Set finished";
+                case Stage.Rack:return steers?"Steer to a cod or halibut ground":s.Baited<all?$"Bait the hooks  {s.Baited}/{all}":"Throw the first marker";
+                case Stage.Setting:
+                    if(s.Phase==EndPhase.HeldA)return steers?null:"Throw the first marker";
+                    if(s.Phase==EndPhase.FloatA)return steers?null:"Drop the first weight";
+                    if(s.Phase==EndPhase.Paying)return s.Released==all?steers?"Stop the boat":"Drop the end weight":
+                        steers?"Hold 3 kn":$"Pay out the hooks  {s.Released}/{all}";
+                    return !steers && (s.Phase==EndPhase.TailDown || s.Phase==EndPhase.HeldB)?"Throw the second marker":null;
+                case Stage.Soak:return !s.Settled?null:steers?"Marker to the left rail, under 3 kn":"Hook the marker at the left rail";
+                case Stage.Picked:return steers?"Hold still":"Haul up the end weight";
+                case Stage.Haul:return steers?"Hold still":$"Haul the line  {s.Returned}/{all}";
+                case Stage.Rail:case Stage.Supported:return steers?"Hold still":s.Current!=null && s.Current.Kind!=Species.None?"Take the fish aboard":"Take the hook aboard";
+                case Stage.Tail:return steers?null:"Coil the line";
+                default:return steers?null:OnDeck(s)?"Ice the last fish":"Set up a fresh line";
             }
         }
     }
