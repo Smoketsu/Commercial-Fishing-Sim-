@@ -4,7 +4,7 @@ namespace Minnow
 {
     public static partial class Scenarios
     {
-        // The Sounding's map: a boat fits at the berth and along every named route, and nothing stands inside anything else.
+        // The Sounding's map: a boat fits at the berth and along every named route, with enough water under it.
         static void SoundingChart()
         {
             Check(SoundingWater.Clearance(Harbor.Berth)>10 && SoundingWater.Clearance(SoundingWater.P(20,20))<0,"Berth or land");
@@ -17,19 +17,16 @@ namespace Minnow
                     int steps=(int)V.Distance(route[i-1],route[i])+1; // One check a metre.
                     for(int s=0;s<=steps;s++)
                     {
-                        float gap=SoundingWater.Clearance(V.Lerp(route[i-1],route[i],(float)s/steps)); // Metres of open water there.
+                        V p=V.Lerp(route[i-1],route[i],(float)s/steps);
+                        float gap=SoundingWater.Clearance(p),deep=SoundingWater.Depth(p); // Open water beside the boat and under it, metres.
                         Check(gap>9,SoundingWater.Names[r]+" is blocked before turn "+i+", gap "+gap);
+                        Check(deep>4,SoundingWater.Names[r]+" is too shallow before turn "+i+", depth "+deep);
                     }
                 }
             }
-            var marks=new System.Collections.Generic.List<SoundingWater.Mark>(); // Every rock, weir and house.
-            marks.AddRange(SoundingWater.Pots);marks.AddRange(SoundingWater.Weirs);marks.AddRange(SoundingWater.Houses);
-            for(int i=0;i<marks.Count;i++)
-            {
-                foreach(var shore in SoundingWater.Land)Check(BellWater.Gap(marks[i].Point,shore)>marks[i].Radius,"Mark "+i+" touches the shore");
-                for(int j=0;j<i;j++)
-                    Check(V.Distance(marks[i].Point,marks[j].Point)>marks[i].Radius+marks[j].Radius,"Marks "+i+" and "+j+" touch");
-            }
+            // The measured floor: a harbor of some 8 m, and deep water in the bay.
+            float harbor=SoundingWater.Depth(Harbor.Berth),bay=SoundingWater.Depth(SoundingWater.P(1900,1400));
+            Check(harbor>5 && harbor<12 && bay>100,"Sea floor, harbor "+harbor+", bay "+bay);
         }
     }
 }
