@@ -18,6 +18,8 @@ namespace Minnow.Editor
                 {
                     var m=group.members[j]=new FishView.Member();
                     m.body=kit.Fish(school,Vector3.zero,out m.rear,out m.fin);
+                    // Three moving parts a fish, drawn again for each of the sun's four shadow cascades. Nobody sees a shadow under water.
+                    foreach(var part in m.body.GetComponentsInChildren<Renderer>())part.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 }
                 for(int j=0;j<group.leaders.Length;j++)
                 {
