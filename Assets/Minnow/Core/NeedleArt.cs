@@ -6287,7 +6287,7 @@ namespace Minnow
                 const int n=Size; // Texture resolution, pixels.
                 float[] relief=new float[n*n]; // Surface displacement, m.
                 float scale=Scale(surface); // Physical repeat width, m.
-                V baseColour=RGB(49,53,57); // Default basalt albedo.
+                V baseColour=RGB(70,75,80); // Default basalt albedo. Dry rock reflects 5 to 12% of the light: darker paint goes black in the game's shade.
                 int kind=0; // Surface family index.
                 float roughness=1; // Relative displacement strength.
                 float baseAO=1; // Undisturbed ambient occlusion fraction.
@@ -6295,21 +6295,21 @@ namespace Minnow
 
                 switch(surface)
                 {
-                    case Rock:baseColour=RGB(49,53,57);break;
-                    case Joint:baseColour=RGB(35,39,43);baseAO=.79f;break;
-                    case Ash:baseColour=RGB(66,66,61);roughness=1.34f;break;
-                    case Brown:baseColour=RGB(85,75,56);kind=16;break;
-                    case Rust:baseColour=RGB(87,73,55);kind=16;break;
-                    case Breccia:baseColour=RGB(61,61,55);roughness=1.38f;break;
-                    case Ochre:baseColour=RGB(90,79,59);kind=16;break;
-                    case Ravine:baseColour=RGB(82,72,55);kind=16;baseAO=.98f;break;
-                    case Tide:baseColour=RGB(29,35,35);kind=1;break;
+                    case Rock:baseColour=RGB(70,75,80);break;
+                    case Joint:baseColour=RGB(50,55,60);baseAO=.79f;break;
+                    case Ash:baseColour=RGB(86,86,79);roughness=1.34f;break;
+                    case Brown:baseColour=RGB(107,94,71);kind=16;break;
+                    case Rust:baseColour=RGB(109,92,69);kind=16;break;
+                    case Breccia:baseColour=RGB(81,81,73);roughness=1.38f;break;
+                    case Ochre:baseColour=RGB(112,99,74);kind=16;break;
+                    case Ravine:baseColour=RGB(103,90,69);kind=16;baseAO=.98f;break;
+                    case Tide:baseColour=RGB(40,48,48);kind=1;break;
                     case Salt:baseColour=RGB(128,128,119);kind=2;break;
                     case Moss:baseColour=RGB(61,73,39);kind=3;break;
                     case Grass:baseColour=RGB(60,83,34);kind=4;break;
                     case Lip:baseColour=RGB(87,93,46);kind=4;break;
-                    case CaveRock:baseColour=RGB(12,13,14);kind=17;baseAO=.1f;break;
-                    case Birds:baseColour=RGB(49,53,57);kind=5;break;
+                    case CaveRock:baseColour=RGB(20,22,24);kind=17;baseAO=.1f;break;
+                    case Birds:baseColour=RGB(70,75,80);kind=5;break;
                     case Chalk:kind=6;break;
                     case Red:case Old:case Roof:case Green:case Tile:kind=7;break;
                     case Wood:case Pile:kind=8;break;
